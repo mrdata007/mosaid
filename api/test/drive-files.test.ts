@@ -312,6 +312,27 @@ describe('plan gate', () => {
 });
 
 describe('ops flow', () => {
+  it('runs a manager-defined workspace button as an uploader and preserves the uploaded file on replay', async () => {
+    const owner = tok('owner');
+    const buyer = tok('achats');
+    const { doc, file } = await createDoc(buyer, PDF, 'TEST classement.pdf');
+    const destinationId = (await op<{ id: string }>('drive_folders.save', owner, {
+      clientEventId: randomUUID(), name: 'TEST classés',
+    })).data.id;
+    const input = { clientEventId: randomUUID(), folderId: folder, label: 'Classer', destinationId, tagId: null };
+    expect((await op('drive_actions.save', buyer, input)).status).toBe(403);
+    expect((await op('drive_actions.list', buyer, { folderId: folder, config: true })).status).toBe(403);
+    const saved = await op<{ id: string }>('drive_actions.save', owner, input);
+    expect(saved.status).toBe(200);
+    const actionId = saved.data.id;
+    expect((await op('drive_actions.list', buyer, { folderId: folder })).data).toMatchObject([{ id: actionId, label: 'Classer', revision: 1 }]);
+    const run = { documentId: doc, actionId, revision: 1, clientEventId: randomUUID() };
+    expect((await op('drive_actions.run', tok('owner', 'B'), run)).status).toBe(404);
+    expect(await op('drive_actions.run', buyer, run)).toMatchObject({ status: 200, data: { id: doc } });
+    expect(await op('drive_actions.run', buyer, run)).toMatchObject({ status: 200, data: { id: doc } });
+    expect((await op('drive_documents.get', owner, { id: doc })).data).toMatchObject({ folderId: destinationId, fileId: file });
+  });
+
   it('create -> list -> tags -> move -> new version -> versions -> restore -> bin -> record button -> log', async () => {
     const { doc, file } = await createDoc(tok('achats'), PDF, 'Devis fournisseur.pdf', { linked: { recordType: 'item', recordId: cat.wood } });
     const list = await op<{ rows: { id: string; mime: string; fileId: string; currentVersion: number }[]; total: number }>('drive_documents.list', tok('achats'), {

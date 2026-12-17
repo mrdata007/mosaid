@@ -90,6 +90,68 @@ afterAll(async () => {
 });
 
 describe('release-projects-timesheets: Services project & timesheet lifecycle', () => {
+  it('files projects by revision, excludes inactive drafts from lists and totals, and keeps restoration company-scoped', async () => {
+    const owner = tok(A, 'owner');
+    const { id: projectId } = await data<{ id: string }>('projects.create', owner, {
+      clientEventId: randomUUID(), name: 'TEST dossier de chantier',
+    });
+    const inList = async (filters: string[]) => {
+      const page = await data<{ rows: { id: string }[] }>('projects.list', owner, { filters });
+      return page.rows.some(row => row.id === projectId);
+    };
+    const count = async () => {
+      const totals = await data<{ byStatus: { status: string; count: number }[] }>('projects.aggregate', owner);
+      return totals.byStatus.find(x => x.status === 'draft')?.count ?? 0;
+    };
+    const detail = () => data('projects.get', owner, { projectId });
+    const change = (action: string, version: number) => ({ clientEventId: randomUUID(), projectId, action, version });
+    const initial = await count();
+    const archive = change('archive', 0);
+    expect(await inList([])).toBe(true);
+    expect(await inList(['archived'])).toBe(false);
+    expect((await op('projects.set_filing', tok(A, 'worker'), archive)).status).toBe(403);
+    expect((await op('projects.set_filing', tok(B, 'owner'), archive)).status).toBe(404);
+    expect(await data('projects.set_filing', owner, archive)).toEqual({ id: projectId });
+    expect(await data('projects.set_filing', owner, archive)).toEqual({ id: projectId });
+    expect(await detail()).toMatchObject({ filingState: 'archived', filingVersion: 1, status: 'draft' });
+    expect(await inList([])).toBe(false);
+    expect(await inList(['archived'])).toBe(true);
+    expect(await count()).toBe(initial - 1);
+    expect(await op('projects.set_filing', owner, change('restore', 0))).toMatchObject({ status: 409, body: { code: 'value_changed' } });
+    await data('projects.set_filing', owner, change('restore', 1));
+    expect(await count()).toBe(initial);
+    await data('projects.set_filing', owner, change('remove', 2));
+    expect(await detail()).toMatchObject({ filingState: 'removed', filingVersion: 3 });
+    const archived = await data<{ rows: { id: string; filingState: string }[] }>('projects.list', owner, { filters: ['archived'] });
+    expect(archived.rows.find(row => row.id === projectId)).toMatchObject({ filingState: 'removed' });
+    const visible = await data<{ rows: { id: string }[] }>('projects.list', tok(A, 'production'), { filters: ['archived'] });
+    expect(visible.rows.some(row => row.id === projectId)).toBe(false);
+    expect(await data('projects.get', tok(A, 'production'), { projectId })).toBeNull();
+    expect(await inList([])).toBe(false);
+    await data('projects.set_filing', owner, change('restore', 3));
+    expect(await detail()).toMatchObject({ filingState: 'active', filingVersion: 4 });
+    expect(await inList([])).toBe(true);
+  });
+
+  it('limits project collaborators to internal members and authorized project managers', async () => {
+    const owner = tok(A, 'owner');
+    const { id: projectId } = await data<{ id: string }>('projects.create', owner, {
+      clientEventId: randomUUID(), name: 'TEST équipe projet',
+    });
+    const userId = A.userIds.worker;
+    const list = () => data<{ userId: string; assigned: boolean; revision: number }[]>('projects.collaborators', owner, { projectId });
+    const change = { projectId, clientEventId: randomUUID(), userId, revision: 0, assigned: true };
+    expect((await list()).find(p => p.userId === userId)).toMatchObject({ assigned: false, revision: 0 });
+    expect((await op('projects.collaborators', tok(A, 'worker'), { projectId })).status).toBe(403);
+    expect((await op('projects.set_collaborator', tok(A, 'worker'), change)).status).toBe(403);
+    expect((await op('projects.collaborators', tok(B, 'owner'), { projectId })).status).toBe(404);
+    expect((await op('projects.set_collaborator', owner, { ...change, userId: B.userIds.worker })).status).toBe(404);
+    expect(await data('projects.set_collaborator', owner, change)).toEqual({ id: projectId });
+    expect((await list()).find(p => p.userId === userId)).toMatchObject({ assigned: true, revision: 1 });
+    await data('projects.set_collaborator', owner, { ...change, clientEventId: randomUUID(), revision: 1, assigned: false });
+    expect((await list()).find(p => p.userId === userId)).toMatchObject({ assigned: false, revision: 2 });
+  });
+
   it('project timesheets: create service project & task, log/edit/delete draft timesheets, validate to freeze labour cost into project sheet & margin, and enforce costs.view wall', async () => {
     const ownerA = tok(A, 'owner');
     const prodA = tok(A, 'production');

@@ -228,6 +228,32 @@
     "validate": "Valider",
     "deleteLine": "Supprimer"
   },
+  "team": {
+    "assigned": "Équipe du projet",
+    "available": "Membres de l’entreprise",
+    "add": "Ajouter",
+    "remove": "Retirer",
+    "empty": "Aucun collaborateur pour le moment.",
+    "noMatch": "Aucun autre membre trouvé.",
+    "inactive": "(inactif)",
+    "help": "Cette liste est interne à votre entreprise. Ajouter une personne ne modifie pas ses droits d’accès.",
+    "search": "Rechercher un membre à ajouter",
+    "changed": "L’équipe a changé. Vérifiez la liste mise à jour."
+  },
+  "filing": {
+    "deleted": "Supprimé",
+    "readOnly": "Projet archivé. Seule la consultation est disponible.",
+    "archive": "Archiver « {{name}} » ? Le projet restera accessible avec le filtre Archivé. Ses heures et ses documents seront conservés.",
+    "restore": "Remettre « {{name}} » dans la liste des projets actifs ?",
+    "remove": "Supprimer le brouillon « {{name}} » ? Vous pourrez le restaurer avec le filtre Archivé.",
+    "archived": "Projet archivé. Pour le modifier, choisissez Désarchiver dans les actions.",
+    "removed": "Brouillon supprimé. Choisissez Désarchiver pour le restaurer.",
+    "linked": "Ce projet contient des heures ou des éléments liés. Archivez-le pour conserver son historique.",
+    "changed": "Ce projet a changé. Vérifiez son état avant de réessayer."
+  },
+  "projectCopy": {
+    "help": "La copie reprend le nom, la description, le client visible, les étiquettes et le temps prévu. Vérifiez ces informations avant de l’enregistrer. Le budget, l’équipe, les tâches, les heures saisies et les documents restent sur le projet d’origine."
+  },
   "taskCopy": {
     "prepare": "Préparer la copie",
     "help": "Vérifiez le titre, le projet, la description, le temps prévu, la priorité et les étiquettes avant d’enregistrer la copie. Les personnes, la date limite, les heures passées, les documents et les sous-tâches restent sur la tâche d’origine.",

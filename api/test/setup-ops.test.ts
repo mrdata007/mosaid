@@ -844,6 +844,15 @@ const BODIES: Record<string, () => Promise<object>> = {
   // document per call. create / new_version use an owner file: for another role the database answers
   // invalid_event (a file is used by the person who uploaded it), which is past the guard.
   'drive_folders.list': async () => ({ includeArchived: true }),
+  'drive_actions.list': async () => ({ folderId: await driveFolder(), config: false }),
+  'drive_actions.save': async () => ({
+    clientEventId: randomUUID(), folderId: await driveFolder(), label: `Classement ${uniq()}`, destinationId: await newDriveFolder(), tagId: null,
+  }),
+  'drive_actions.run': async () => ({
+    clientEventId: randomUUID(), documentId: await driveDoc(), revision: 1,
+    actionId: await asOwner(`SELECT app.drive_save_workspace_action_once(gen_random_uuid(), $1, NULL, 0, $2, $3, NULL, true)::text AS id`,
+      [await driveFolder(), `Classement ${uniq()}`, await newDriveFolder()]),
+  }),
   'drive_folders.get': async () => ({ id: await driveFolder() }),
   'drive_folders.roles': async () => ({}),
   'drive_folders.save': async () => ({ clientEventId: randomUUID(), name: `Dossier ${uniq()}`, parentId: await driveFolder() }),
@@ -922,6 +931,9 @@ const BODIES: Record<string, () => Promise<object>> = {
   'projects.get': async () => ({ projectId: await pjProject() }),
   'projects.create': async () => ({ clientEventId: randomUUID(), name: `Projet ${uniq()}`, customerId: customer, tagIds: [await pjTag()] }),
   'projects.update': async () => ({ projectId: await pjProject(), fields: { description: 'Probe', allocatedMinutes: 60 } }),
+  'projects.collaborators': async () => ({ projectId: await pjProject(), q: null }),
+  'projects.set_collaborator': async () => ({ projectId: randomUUID(), clientEventId: randomUUID(), userId: randomUUID(), revision: 0, assigned: true }),
+  'projects.set_filing': async () => ({ projectId: randomUUID(), clientEventId: randomUUID(), action: 'archive', version: 0 }),
   'projects.set_health': async () => ({ projectId: await pjProject(), health: 'on_track' }),
   'projects.accept': async () => ({ projectId: await newProject(), salePriceCentimes: 120000, saleVatCentimes: 20000 }),
   'projects.close': async () => ({ projectId: await acceptedProject() }),

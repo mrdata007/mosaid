@@ -225,6 +225,7 @@ export const READ_OPS = new Set([
   // Plan 4b V6 Produits
   'items.get',
   // Drive (0064)
+  'drive_actions.list',
   'drive_folders.list',
   'drive_folders.get',
   'drive_folders.roles',
@@ -261,6 +262,7 @@ export const READ_OPS = new Set([
   'projects.list',
   'projects.aggregate',
   'projects.get',
+  'projects.collaborators',
   'projects.sheet',
   'projects.cost_lines',
   'projects.journal',

@@ -4,8 +4,8 @@
 // projects.manage), the Bilan = projects.sheet, close refused while hours wait (decision 13) and allowed after
 // validation, "À valider" (flags, tick several -> timesheets.validate), the task's timesheet tab (log h:mm, no
 // future day, lock on validated lines) and the journal's next page.
-import { chantiersGet, mePermissions, projectsClose, projectsJournal, projectsSheet, tasksCreate, tasksList, tasksSetStage, tasksSetState, timesheetsLog, timesheetsValidate, type OpInput } from '@erp/contract';
-import { driveRecordDocuments } from '@erp/contract';
+import { chantiersGet, mePermissions, projectsClose, projectsGet, projectsJournal, projectsSetFiling, projectsSheet, tasksCreate, tasksList, tasksSetStage, tasksSetState, timesheetsList, timesheetsLog, timesheetsValidate, type OpInput } from '@erp/contract';
+import { driveRecordDocuments, projectsCollaborators, projectsSetCollaborator } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -46,10 +46,12 @@ const VIEWS: ViewRenderers = {
 
 type Role = keyof typeof ROLE_CODES;
 
-function renderAt(path: string, opts: { role?: Role; codes?: readonly string[]; first?: FixtureEntry[]; server?: ProjetsOptions } = {}) {
+function renderAt(path: string, opts: { role?: Role; codes?: readonly string[]; first?: FixtureEntry[]; overrides?: FixtureEntry[]; server?: ProjetsOptions } = {}) {
   const codes = opts.codes ?? ROLE_CODES[opts.role ?? 'owner'];
   const pj = projetsServer({ codes, ...opts.server });
-  const transport = fixtureTransport([...(opts.first ?? []), fixture(mePermissions, [...codes]), ...companyServer(), ...pj.entries, ...chatterServer().entries], {
+  const overrides = opts.overrides ?? [];
+  const entries = pj.entries.filter(entry => !overrides.some(o => o.op.name === entry.op.name));
+  const transport = fixtureTransport([...(opts.first ?? []), fixture(mePermissions, [...codes]), ...companyServer(), ...overrides, ...entries, ...chatterServer().entries], {
     'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
   });
   const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
@@ -62,6 +64,140 @@ function renderAt(path: string, opts: { role?: Role; codes?: readonly string[]; 
   );
   return { router, pj, user: userEvent.setup(), calls: (name: string) => transport.calls.filter((c) => c.name === name) };
 }
+
+describe('Project filing', () => {
+  function setup(id = 2, role: Role = 'owner', linked = false, extra: FixtureEntry[] = []) {
+    const source = projetsServer({ codes: ROLE_CODES[role] }).entries.find(e => e.op.name === projectsGet.name)!;
+    let filingState: 'active' | 'archived' | 'removed' = 'active';
+    let filingVersion = 0;
+    const overrides = [
+      ...extra,
+      fixture(projectsGet, q => {
+        const { data } = source.answer(q).body as { data: unknown };
+        const rec = projectsGet.output.parse(data);
+        return rec && { ...rec, filingState, filingVersion };
+      }),
+      linked ? failure(projectsSetFiling, 409, 'document_linked') : fixture(projectsSetFiling, input => {
+        filingState = input.action === 'archive' ? 'archived' : input.action === 'remove' ? 'removed' : 'active';
+        filingVersion++;
+        return { id: input.projectId };
+      }),
+    ];
+    const view = renderAt(`/a/projet/projets/${projId(id)}`, { role, overrides });
+    const open = async () => view.user.click(await screen.findByRole('button', { name: 'Actions' }));
+    const choose = async (name: string, accept = true) => {
+      await view.user.click(await screen.findByRole('menuitem', { name }));
+      const confirm = within(await screen.findByRole('dialog'));
+      expect(confirm.getByText(id === 2 ? /Portail atelier/ : /Cuisine villa Anfa/)).toBeVisible();
+      await view.user.click(confirm.getByRole('button', { name: accept ? name : 'Annuler' }));
+    };
+    return { ...view, open, choose };
+  }
+
+  it('adds and removes an internal collaborator through the smart button, with no access changes', async () => {
+    const userId = projId(11);
+    const person = { userId, name: 'Salma TEST', assigned: false, available: true, revision: 0 };
+    const { user, calls, router } = setup(2, 'owner', false, [
+      fixture(projectsCollaborators, () => [{ ...person }]),
+      fixture(projectsSetCollaborator, input => {
+        person.assigned = input.assigned;
+        person.revision++;
+        return { id: input.projectId };
+      }),
+    ]);
+    expect(calls('projects.collaborators')).toHaveLength(0);
+    await user.click(await screen.findByRole('link', { name: 'Collaborateurs' }));
+    const modal = within(await screen.findByRole('dialog', { name: 'Collaborateurs' }));
+    expect(modal.getByText(/Cette liste est interne/)).toBeVisible();
+    const finder = modal.getByRole('searchbox', { name: /Rechercher un membre/ });
+    await user.type(finder, 'Sa');
+    expect(calls('projects.collaborators').at(-1)?.input).toMatchObject({ projectId: projId(2), q: 'Sa' });
+    await user.click(await modal.findByRole('button', { name: 'Ajouter Salma TEST' }));
+    await user.click(await modal.findByRole('button', { name: 'Retirer Salma TEST' }));
+    expect(await modal.findByText('Aucun collaborateur pour le moment.')).toBeVisible();
+    expect(calls('projects.set_collaborator').map(c => c.input)).toEqual([
+      { projectId: projId(2), userId, revision: 0, assigned: true, clientEventId: expect.any(String) },
+      { projectId: projId(2), userId, revision: 1, assigned: false, clientEventId: expect.any(String) },
+    ]);
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(router.state.location.search).toBe(''));
+    expect(router.state.location.pathname).toBe(`/a/projet/projets/${projId(2)}`);
+    expect(calls('projects.update')).toHaveLength(0);
+  });
+
+  it('keeps project controls and restricted panels out of a name-only response', async () => {
+    const projectId = projId(1);
+    const source = projetsServer({ codes: ROLE_CODES.owner }).entries.find(e => e.op.name === projectsGet.name)!;
+    const { data } = source.answer({ projectId }).body as { data: unknown };
+    const record = projectsGet.output.parse(data)!;
+    const { calls } = renderAt(`/a/projet/projets/${projectId}?collaborators=1`, {
+      overrides: [fixture(projectsGet, { ...record, filingState: null, filingVersion: null })],
+    });
+    await screen.findByRole('heading', { name: 'Cuisine villa Anfa' });
+    expect(screen.queryByRole('link', { name: 'Collaborateurs' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Clôturer' })).toBeNull();
+    for (const name of ['Bilan', 'Journal', 'Feuilles de temps']) expect(screen.queryByRole('tab', { name })).toBeNull();
+    for (const op of ['projects.collaborators', 'projects.journal', 'projects.sheet', 'timesheets.list']) {
+      expect(calls(op)).toHaveLength(0);
+    }
+  });
+
+  it('does not open or query the roster for a non-manager with the direct URL', async () => {
+    const { calls } = renderAt(`/a/projet/projets/${projId(1)}?collaborators=1`, { role: 'production' });
+    await screen.findByRole('heading', { name: 'Cuisine villa Anfa' });
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Collaborateurs' })).toBeNull();
+    expect(calls('projects.collaborators')).toHaveLength(0);
+  });
+
+  it('archives and restores an accepted project by version, with no delete or lifecycle change', async () => {
+    const { open, choose, calls } = setup(1);
+    await open();
+    expect(screen.queryByRole('menuitem', { name: 'Supprimer' })).toBeNull();
+    await choose('Archiver', false);
+    expect(calls('projects.set_filing')).toHaveLength(0);
+    await open();
+    await choose('Archiver');
+    expect(await screen.findByText(/Projet archivé/)).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Clôturer' })).toBeNull();
+    await open();
+    await choose('Désarchiver');
+    await screen.findByRole('button', { name: 'Clôturer' });
+    expect(calls('projects.set_filing').map(c => c.input)).toEqual([
+      { projectId: projId(1), action: 'archive', version: 0, clientEventId: expect.any(String) },
+      { projectId: projId(1), action: 'restore', version: 1, clientEventId: expect.any(String) },
+    ]);
+    expect(calls('projects.close')).toHaveLength(0);
+  });
+
+  it('keeps a removed draft restorable and hides edits until restoration', async () => {
+    const { open, choose, calls } = setup();
+    await open();
+    await choose('Supprimer');
+    expect(await screen.findByText(/Brouillon supprimé/)).toBeVisible();
+    expect(screen.queryByRole('button', { name: 'Accepter' })).toBeNull();
+    await open();
+    expect(screen.queryByRole('menuitem', { name: 'Dupliquer' })).toBeNull();
+    await choose('Désarchiver');
+    await screen.findByRole('button', { name: 'Accepter' });
+    expect(calls('projects.set_filing')[0]!.input).toMatchObject({ action: 'remove', version: 0 });
+  });
+
+  it('explains why a draft with links must be kept', async () => {
+    const { open, choose } = setup(2, 'owner', true);
+    await open();
+    await choose('Supprimer');
+    expect(await screen.findByText(/Ce projet contient des heures/)).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Accepter' })).toBeVisible();
+  });
+
+  it('keeps timesheets available without granting managers’ controls to production', async () => {
+    const { open } = setup(2, 'production');
+    await open();
+    expect(screen.getByRole('menuitem', { name: 'Feuilles de temps' })).toBeVisible();
+    for (const name of ['Archiver', 'Supprimer', 'Dupliquer']) expect(screen.queryByRole('menuitem', { name })).toBeNull();
+  });
+});
 
 describe('Projet app by right', () => {
   it('every member has the tile; À valider needs timesheets.approve; stubs only in the replica build', () => {
@@ -239,6 +375,53 @@ describe('project form by role', () => {
     for (const r of bilanRows(sheet)) if (r.actual !== null) expect(table.textContent?.replace(/\s/g, '')).toContain(formatMoney(r.actual).replace(/\s/g, ''));
     expect(flat(document.querySelector('[data-row="margin"]')?.textContent)).toContain(flat(formatMoney(sheet.actual.grossMarginCentimes!)));
     expect(screen.getByRole('tab', { name: 'Journal' })).toBeInTheDocument();
+  });
+
+  it('opens timesheets only for this project from its gear menu and keeps the form in place', async () => {
+    const path = `/a/projet/projets/${projId(1)}`;
+    const { user, calls, router } = renderAt(path, { role: 'owner' });
+    await user.click(await screen.findByRole('button', { name: 'Actions' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Feuilles de temps' }));
+    const modal = within(await screen.findByRole('dialog', { name: 'Feuilles de temps' }));
+    expect(modal.getByText('Cuisine villa Anfa')).toBeVisible();
+    await waitFor(() => expect(calls(timesheetsList.name).length).toBeGreaterThan(0));
+    for (const call of calls(timesheetsList.name)) expect(call.input).toMatchObject({ projectId: projId(1), taskId: null, offset: 0 });
+    await user.click(modal.getByText('Fermer', { selector: 'button' }));
+    expect(router.state.location.pathname).toBe(path);
+    expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('hides the timesheet action for a user without timesheets.log', async () => {
+    const { user, calls } = renderAt(`/a/projet/projets/${projId(1)}`, { role: 'ventes' });
+    await screen.findByRole('heading', { name: 'Cuisine villa Anfa' });
+    const actions = screen.queryByRole('button', { name: 'Actions' });
+    if (actions) await user.click(actions);
+    expect(screen.queryByRole('menuitem', { name: 'Feuilles de temps' })).toBeNull();
+    expect(calls(timesheetsList.name)).toHaveLength(0);
+  });
+
+  it('prepares a project copy and creates only the edited draft, preserving the original work and finances', async () => {
+    const { user, router, calls } = renderAt(`/a/projet/projets/${projId(1)}`, { role: 'owner' });
+    await user.click(await screen.findByRole('button', { name: 'Actions' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Dupliquer' }));
+    await user.click(await screen.findByRole('button', { name: 'Préparer la copie' }));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/a/projet/projets/new'));
+    const title = await screen.findByDisplayValue('Cuisine villa Anfa');
+    expect(calls('projects.create')).toHaveLength(0);
+    await user.type(title, ' B');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls('projects.create')).toHaveLength(1));
+    const input = calls('projects.create')[0]!.input;
+    expect(input).toMatchObject({
+      name: 'Cuisine villa Anfa B', description: 'Cuisine complète, caissons chêne.',
+      allocatedMinutes: 2400, tagIds: [expect.any(String)], customerId: expect.any(String),
+    });
+    for (const key of ['id', 'health', 'status', 'managerUserId', 'salePriceCentimes', 'saleVatCentimes']) {
+      expect(input).not.toHaveProperty(key);
+    }
+    for (const op of ['projects.update', 'projects.accept', 'projects.set_health', 'tasks.create', 'timesheets.log']) {
+      expect(calls(op)).toHaveLength(0);
+    }
   });
 
   it('admin: no Bilan tab and projects.sheet never called; ventes: no Journal and no journal call', async () => {

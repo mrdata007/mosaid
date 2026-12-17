@@ -1,6 +1,6 @@
 // The Documents screens, loaded on first use of the app (its own chunk). DO-01 / DO-02 and the configuration
 // lists are pages of their own (the workspace panel and the inspector are not generic views); M-DO-31 is a
-// generic list over drive_documents.list; DO-90 a settings page; DO-21 / 22 / 23 stub lists (replica only).
+// generic list over drive_documents.list; DO-90 a settings page; DO-21 workspace workflows; DO-22 / 23 stub lists (replica only).
 // Catalogues first (i18n/index.ts): the text these screens read loads with them.
 import '../../i18n/ns/documents';
 import '../../i18n/ns/compta';
@@ -16,6 +16,7 @@ import { EspacesPage, ESPACE_FORM } from './espaces';
 import { EtiquettesPage } from './etiquettes';
 import { docTypeName } from './Inspector';
 import { PaperFilters } from './PaperFilters';
+import { WorkspaceActionsPage } from './WorkspaceActions';
 import '../../views/bureau/bureau.css';
 import './documents.css';
 import './library.css';
@@ -73,10 +74,9 @@ export const PIECES_LIST = defineList({
   emptyHelp: { titleKey: k('pieces.empty.title'), bodyKeys: [k('pieces.empty.help')], link: { labelKey: k('menu.documents'), to: '/a/documents/documents' } },
 });
 
-/** DO-21 Actions du flux de travail, DO-22 Partager les liens, DO-23 Modèles de feuille de calcul: no table (stubs). */
+/** DO-22 Partager les liens, DO-23 Modèles de feuille de calcul: no table (stubs). */
 const stubCol = (id: string, o: { width?: number; grow?: boolean } = {}): ColumnDef<never> => ({ id, labelKey: k(`stubs.columns.${id}`), widget: 'text', value: () => null, ...o });
 const noSearch = { filters: [], groupBys: [], searchFields: [], defaultFilters: [], maxGroupBys: 1 };
-export const ACTIONS_LIST = defineStubList({ key: 'documents.actions', columns: [{ ...stubCol('handle'), widget: 'handle' }, stubCol('workspace', { width: 300 }), stubCol('button', { width: 400 }), stubCol('created', { grow: true })], search: noSearch, sortFields: [], defaultSort: { field: 'sequence', dir: 'asc' } });
 export const PARTAGES_LIST = defineStubList({ key: 'documents.partages', columns: [stubCol('workspace', { width: 180 }), stubCol('name', { width: 180 }), stubCol('shareType', { width: 150 }), stubCol('allows', { width: 150 }), stubCol('createdBy', { width: 150 }), stubCol('created', { width: 150 }), stubCol('status', { grow: true })], search: noSearch, sortFields: [], defaultSort: { field: 'created', dir: 'desc' }, noCreate: true });
 export const MODELES_LIST = defineStubList({ key: 'documents.modeles', columns: [stubCol('name', { width: 300 }), stubCol('createdBy', { width: 250 }), stubCol('created', { width: 250 }), stubCol('file', { grow: true })], search: noSearch, sortFields: [], defaultSort: { field: 'name', dir: 'asc' }, noCreate: true });
 
@@ -154,7 +154,7 @@ export const SCREENS: AppScreens = {
   pieces: { list: PIECES_LIST },
   espaces: { page: EspacesPage, form: ESPACE_FORM },
   etiquettes: { page: EtiquettesPage },
-  actions: { list: ACTIONS_LIST },
+  actions: { page: WorkspaceActionsPage },
   partages: { list: PARTAGES_LIST },
   modeles: { list: MODELES_LIST },
   parametres: { settings: DOCS_PARAMETRES },
