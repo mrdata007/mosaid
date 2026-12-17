@@ -9,6 +9,7 @@ export type EinvoiceErrorCode =
   | 'einvoice_not_posted'
   | 'einvoice_holdback_unsupported'
   | 'einvoice_unsupported_kind'
+  | 'einvoice_deposit_unsupported'
   | 'einvoice_invalid_input';
 
 export class EinvoiceError extends Error {
@@ -77,6 +78,8 @@ export interface EinvoiceLine {
   /** Optional legal reference recorded on the issued line by ledger migration 0324. */
   vatExemptionCode?: string | null;
   vatExemptionNote?: string | null;
+  /** 1568: a deduction line taking back a deposit invoice. Unsupported until the UBL mapping is verified. */
+  deductsInvoiceId?: string | null;
 }
 
 /** Stored VAT subtotal per rate (`public.invoice_vat_totals`). */
@@ -161,6 +164,11 @@ export interface EinvoiceInput {
   correctedInvoiceDisplayNumber?: string | null;
   /** Issue date (YYYY-MM-DD) of the corrected invoice, if available. */
   correctedInvoiceDate?: string | null;
+  /**
+   * 1568: a facture d'acompte, or a credit note correcting one. Deposit invoices and invoices with deduction lines are
+   * refused with `einvoice_deposit_unsupported` until their UBL mapping is verified (lead decision 2026-12-17).
+   */
+  isDeposit?: boolean;
   /** Stored invoice lines. */
   lines: readonly EinvoiceLine[];
   /** Frozen document discount shares in centimes. The renderer does not allocate a global discount. */

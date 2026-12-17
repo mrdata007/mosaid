@@ -519,6 +519,11 @@ export function invoiceToUbl(input: EinvoiceInput): string {
     throw new EinvoiceError('einvoice_unsupported_kind', `Unsupported invoice kind "${input.kind}"`);
   }
 
+  // 3. 1568: deposit invoices and deduction lines have no verified UBL mapping yet (lead decision 2026-12-17).
+  if (input.isDeposit || input.lines.some((l) => l.deductsInvoiceId)) {
+    throw new EinvoiceError('einvoice_deposit_unsupported', 'Deposit invoices and deposit deductions cannot be sent as e-invoices yet');
+  }
+
   const certificates = input.rasWithholdings ?? (input.rasWithholding ? [input.rasWithholding] : []);
   if (input.rasWithholding && input.rasWithholdings) {
     throw new EinvoiceError('einvoice_invalid_input', 'Conflicting Art. 117 certificate inputs');

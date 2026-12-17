@@ -307,6 +307,26 @@ export const INVOICING_ENTRIES = [
                            'corrects', (SELECT json_build_object('invoiceId', ci.id, 'displayNumber', ci.display_number, 'invoiceDate', ci.invoice_date)
                                           FROM public.invoices ci WHERE ci.company_id = i.company_id AND ci.id = i.corrects_invoice_id),
                            'paymentTermsText', i.payment_terms_text,
+                           -- 1568: a facture d'acompte names its order (number, date, TTC) and the percentage asked
+                           'isDeposit', i.is_deposit,
+                           'depositOf', CASE WHEN i.is_deposit THEN (
+                             SELECT json_build_object('salesOrderId', so.id, 'displayNumber', app._doc_display_number('sales_order', so.year, so.number),
+                                                      'orderDate', so.order_date, 'orderTtcCentimes', so.ttc_centimes, 'percentBp', i.deposit_percent_bp)
+                               FROM public.sales_orders so WHERE so.company_id = i.company_id AND so.id = i.sales_order_id) END,
+                           -- 1568: the deposits this document deducts (its lines with deducts_invoice_id), per deposit and rate
+                           'deductions', coalesce((
+                             SELECT json_agg(json_build_object('invoiceId', d.id, 'displayNumber', d.display_number, 'invoiceDate', d.invoice_date,
+                                                               'htCentimes', x.ht, 'vatCentimes', x.vat, 'ttcCentimes', x.ttc, 'vatBreakdown', x.br)
+                                             ORDER BY d.invoice_date, d.year, d.number, d.id)
+                               FROM (SELECT r.did, sum(r.ht)::bigint AS ht, sum(r.vat)::bigint AS vat, sum(r.ttc)::bigint AS ttc,
+                                            json_agg(json_build_object('vatRateBp', r.rate, 'htCentimes', r.ht, 'vatCentimes', r.vat) ORDER BY r.rate) AS br
+                                       FROM (SELECT l.deducts_invoice_id AS did, l.vat_rate_bp AS rate, sum(l.ht_centimes)::bigint AS ht,
+                                                    sum(l.vat_centimes)::bigint AS vat, sum(l.ttc_centimes)::bigint AS ttc
+                                               FROM public.invoice_lines l
+                                              WHERE l.company_id = i.company_id AND l.invoice_id = i.id AND l.deducts_invoice_id IS NOT NULL
+                                              GROUP BY 1, 2) r
+                                      GROUP BY r.did) x
+                               JOIN public.invoices d ON d.company_id = i.company_id AND d.id = x.did), '[]'::json),
                            'deliveryNotes', coalesce((
                              SELECT json_agg(json_build_object('id', d.id, 'displayNumber',
                                       app._doc_display_number('delivery_note', d.year, d.number)) ORDER BY d.year, d.number, d.id)
@@ -346,7 +366,8 @@ export const INVOICING_ENTRIES = [
                                       'vatOutOfScope', l.vat_out_of_scope, 'vatExemptionNote', l.vat_exemption_note,
                                       'legacyVatKindForReview', CASE WHEN l.vat_rate_bp=0 THEN app.ledger_sales_basis_review(l.id) END,
                                       'vatExemptionArticle', l.vat_exemption_article, 'vatExemptionReference', l.vat_exemption_reference,
-                                      'deliveryNoteLineId', l.delivery_note_line_id, 'salesOrderLineId', l.sales_order_line_id)
+                                      'deliveryNoteLineId', l.delivery_note_line_id, 'salesOrderLineId', l.sales_order_line_id,
+                                      'deductsInvoiceId', l.deducts_invoice_id)
                                     ORDER BY l.position)
                                FROM public.invoice_lines l
                                LEFT JOIN public.items item ON item.company_id = l.company_id AND item.id = l.item_id

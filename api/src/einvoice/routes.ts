@@ -25,11 +25,25 @@ export function registerUbl(app: FastifyInstance, deps: ExecDeps, cookies: WebCo
         );
         const mod = await conn.query<{ enabled: boolean }>(`SELECT app.company_module_enabled('ubl') AS enabled`);
         if (!mod[0]?.enabled) throw new ApiError(403, 'module_disabled');
+        // 1568 (lead decision 2026-12-17): no UBL for a facture d'acompte, a document deducting one, or a credit note
+        // correcting one, until that mapping is verified. Read here as the caller (RLS), whatever the source carries.
+        const dep = await conn.query<{ blocked: boolean }>(
+          `SELECT i.is_deposit
+                  OR EXISTS (SELECT 1 FROM public.invoice_lines l
+                              WHERE l.company_id = i.company_id AND l.invoice_id = i.id AND l.deducts_invoice_id IS NOT NULL)
+                  OR EXISTS (SELECT 1 FROM public.invoices c
+                              WHERE c.company_id = i.company_id AND c.id = i.corrects_invoice_id AND c.is_deposit) AS blocked
+             FROM public.invoices i
+            WHERE i.company_id = app.current_company_id() AND i.id = $1`,
+          [req.params.id],
+        );
+        if (dep[0]?.blocked) return { blocked: true as const };
         const rows = await conn.query<{ invoice: EinvoiceInput | null }>('SELECT app.invoice_ubl_source($1) AS invoice', [
           req.params.id,
         ]);
         return rows[0]?.invoice;
       });
+      if (source && 'blocked' in source) return reply.code(422).send({ code: 'einvoice_deposit_unsupported' });
       if (!source) throw new ApiError(404, 'not_found');
       try {
         const { validatedInvoiceToUbl } = await import('./validate.js');
