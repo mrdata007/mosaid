@@ -308,6 +308,9 @@ describe('Configuration › Coûts IA', () => {
     const recent = screen.getByRole('table', { name: 'Derniers appels' });
     expect(recent).toHaveTextContent('18/11/2026 10:05');
     expect(flat(recent.textContent)).toContain('1,15 USD');
+    expect(months).toHaveTextContent('Claude');
+    expect(recent).toHaveTextContent('Claude');
+    expect(document.body.textContent).not.toContain('claude-sonnet-5-5');
     noRawKeys();
   });
 });

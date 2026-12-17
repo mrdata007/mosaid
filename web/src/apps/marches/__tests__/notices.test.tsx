@@ -116,10 +116,11 @@ describe('M-MP-05 Avis publiés', () => {
     noRawKeys();
   });
 
-  it('imported text is text: a literal "<b>" is shown, never made bold', async () => {
+  it('imported text is stripped of HTML tags and never rendered bold (BUG-043)', async () => {
     renderAt('/a/marches/avis');
     const card = await screen.findByRole('article', { name: 'AO 31/2026' });
-    expect(within(card).getByText('Aménagement de la place <b>centrale</b>')).toBeInTheDocument();
+    expect(within(card).getByText('Aménagement de la place centrale')).toBeInTheDocument();
+    expect(card.textContent).not.toContain('<b>');
     expect(card.querySelector('b')).toBeNull();
   });
 
@@ -335,9 +336,10 @@ describe('M-MP-06 notice sheet', () => {
     expect(screen.queryByRole('button', { name: 'Suivre cet appel d’offres' })).toBeNull();
   });
 
-  it('imported text on the sheet is text too', async () => {
+  it('imported text on the sheet strips HTML tags too (BUG-043)', async () => {
     renderAt(`/a/marches/avis/${noticeId(1)}`);
-    const object = await screen.findByText('Aménagement de la place <b>centrale</b>');
+    const object = await screen.findByText('Aménagement de la place centrale');
+    expect(object.closest('dd')!.textContent).not.toContain('<b>');
     expect(object.closest('dd')!.querySelector('b')).toBeNull();
   });
 

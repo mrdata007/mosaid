@@ -268,7 +268,7 @@ export function InventaireOverview() {
       [label(card.titleKey), card.id === 'manufacturing' ? label(k('allStores')) : depot, ...card.links.map(l => l.text)]
         .some(text => fold(text).includes(term))) : cards;
     if (!visible.length) return <Empty help={label(k('noMatches'))} />;
-    const primary = visible.find((c) => c.todo && c.todo.count > 0) ?? visible[0];
+    const primary = visible.find((c) => c.todo && c.todo.count > 0) ?? (!showStubs() && grants(granted, ['stock.post']) ? null : visible[0]);
     return (
       <div className="o-opcards">
         {visible.map((c) => (

@@ -28,6 +28,24 @@ export const HEADER_KIND: Record<HeaderKey, HeaderKind> = {
 /** Longest text the server takes per text field (contract AiTenderHeader). */
 const TEXT_MAX: Partial<Record<HeaderKey, number>> = { reference: 100, buyer_name: 200, object: 2000, place: 200, qualification_text: 1000 };
 
+const AI_MODEL_FAMILIES: readonly [string, string][] = [
+  ['claude', 'Claude'],
+  ['gemini', 'Gemini'],
+  ['gpt', 'GPT'],
+  ['qwen', 'Qwen'],
+  ['glm', 'GLM'],
+];
+
+/** Human-friendly AI family label so internal model IDs (e.g. claude-sonnet-5-5) never show raw in UI. */
+export function aiModelLabel(raw: string): string {
+  const s = raw.trim();
+  const lower = s.toLowerCase();
+  for (const [prefix, label] of AI_MODEL_FAMILIES) {
+    if (lower === prefix || lower.startsWith(`${prefix}-`)) return label;
+  }
+  return s;
+}
+
 /** The proposed value as the person sees it in the input. */
 export function headerInput(key: HeaderKey, value: unknown): string {
   if (value === undefined || value === null) return '';

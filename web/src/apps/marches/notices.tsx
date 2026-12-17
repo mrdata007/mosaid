@@ -53,6 +53,11 @@ const nk = (s: string) => mk(`notices.${s}`);
 
 // ---- pure helpers (tested) -----------------------------------------------------------------------------
 
+/** Strip HTML tags from portal-imported notice text so raw markup (e.g. <b>) never appears in the UI. */
+export function stripNoticeHtml(text: string): string {
+  return text.replace(/<\/?[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+}
+
 /** The value the sheet shows for one field: the text as imported, or null when it must be checked on the portal. */
 export function noticeText(n: Notice, field: NoticeField): string | null {
   if (n.missingFields.includes(field)) return null;
@@ -64,7 +69,7 @@ export function noticeText(n: Notice, field: NoticeField): string | null {
     case 'reference':
       return n.reference;
     case 'object':
-      return n.object;
+      return n.object === null ? null : stripNoticeHtml(n.object);
     case 'buyer':
       return buyerText(n);
     case 'place':
@@ -167,7 +172,7 @@ export const NOTICES_LIST = defineList({
     { id: 'procedure', labelKey: nk('columns.procedure'), widget: 'text', value: (r: NoticeRow) => (r.procedure ? mt(`procedure.${r.procedure}`) : ''), width: 150, optional: 'show' },
     { id: 'reference', labelKey: mk('columns.reference'), widget: 'text', value: (r: NoticeRow) => r.reference ?? mt('notices.missing'), strong: true, width: 130 },
     { id: 'buyer', labelKey: mk('columns.buyer'), widget: 'text', value: (r: NoticeRow) => buyerText(r) ?? mt('notices.missing'), width: 180 },
-    { id: 'object', labelKey: mk('columns.object'), widget: 'text', value: (r: NoticeRow) => r.object ?? mt('notices.missing'), grow: true },
+    { id: 'object', labelKey: mk('columns.object'), widget: 'text', value: (r: NoticeRow) => (r.object ? stripNoticeHtml(r.object) : mt('notices.missing')), grow: true },
     { id: 'deadline', labelKey: mk('columns.deadline'), widget: 'text', value: (r: NoticeRow) => localText(r.submissionDeadlineLocal), sort: 'deadline', width: 140 },
     { id: 'chip', labelKey: mk('columns.chip'), widget: 'text', value: chipText, danger: (r: NoticeRow) => deadlineTone(daysFromToday(r.submissionDeadlineLocal) ?? r.daysLeft, r.deadlineChip) === 'red', width: 90 },
     { id: 'estimate', labelKey: mk('columns.estimate'), widget: 'money', value: (r: NoticeRow) => r.estimateCentimes, sort: 'estimate', width: 150 },
@@ -269,8 +274,9 @@ function Missing() {
 
 export function NoticeCard({ n }: { n: NoticeRow }) {
   const label = useLabel();
+  const cleanObject = n.object ? stripNoticeHtml(n.object) : null;
   return (
-    <article className="o-mp-card o-mp-notice-card" aria-label={n.reference ?? n.object ?? label(nk('sheet'))}>
+    <article className="o-mp-card o-mp-notice-card" aria-label={n.reference ?? cleanObject ?? label(nk('sheet'))}>
       <div className="o-mp-card__top">
         <span className="o-mp-muted o-mp-notice-card__procedure">{n.procedure ? label(mk(`procedure.${n.procedure}`)) : label(nk('missing'))}</span>
         {n.followedTenderId && (
@@ -284,7 +290,7 @@ export function NoticeCard({ n }: { n: NoticeRow }) {
         {n.reference ?? label(nk('missing'))}
       </Link>
       <span className="o-mp-card__buyer">{buyerText(n) ?? <Missing />}</span>
-      <span className="o-mp-card__object">{n.object ?? <Missing />}</span>
+      <span className="o-mp-card__object">{cleanObject ?? <Missing />}</span>
       <span className="o-mp-card__amount" title={label(mk('fields.estimate'))}>
         {n.estimateCentimes !== null ? <Money centimes={n.estimateCentimes} /> : <Missing />}
       </span>
@@ -436,7 +442,7 @@ function NoticeLots({ n }: { n: Notice }) {
             {n.lots.map((l) => (
               <tr key={l.lotNo} data-lot={l.lotNo}>
                 <td dir="ltr">{l.lotNo}</td>
-                <td dir="auto">{l.object ?? dash}</td>
+                <td dir="auto">{l.object ? stripNoticeHtml(l.object) : dash}</td>
                 <td className="o-num">{l.estimateCentimes === null ? dash : <Money centimes={l.estimateCentimes} />}</td>
                 <td className="o-num">{l.cautionCentimes === null ? dash : <Money centimes={l.cautionCentimes} />}</td>
                 <td dir="auto">{[l.qualificationText, l.agrements].filter((x) => x !== null).join(' ; ') || dash}</td>
