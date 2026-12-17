@@ -19,6 +19,7 @@ import { companyServer, DEMO_COMPANY_ID, demoCostBasisSwitchReport, type DemoSwi
 import { salesServer } from '../../ventes/fixtures';
 import { taxesServer, type DemoVatRate } from '../fixtures';
 import { parseRatePercent, taxRefusalOf } from '../taxes.dialogs';
+import { TAXES_LIST } from '../configuration';
 
 const VIEWS: ViewRenderers = {
   list: (p) => <ListView {...p} />,
@@ -609,24 +610,34 @@ describe('Comptabilité › Taxes (C-67)', () => {
     expect(screen.getAllByRole('cell', { name: 'TVA 20 %' })).toHaveLength(1);
   });
 
-  it('Arabic taxes list translates Exonéré and isolates percentage values (BUG-025)', async () => {
+  it('Arabic taxes list translates Exonéré, isolates percentage values, and searches visible names without bidi breaks (BUG-025)', async () => {
     const { currentLanguage, i18n, setLanguage } = await import('../../../i18n');
     const initial = currentLanguage();
     await setLanguage('ar');
     try {
-      renderAt('/a/comptabilite/taxes', {
-        rates: [
-          { rateBp: 2000, label: 'TVA 20 %', active: true },
-          { rateBp: 1400, label: null, active: true },
-          { rateBp: 1000, label: 'ضريبة 10 %', active: true },
-          { rateBp: 0, label: 'Exonéré (0 %)', active: true },
-        ],
-      });
+      const sample: DemoVatRate[] = [
+        { rateBp: 2000, label: 'TVA 20 %', active: true },
+        { rateBp: 1400, label: null, active: true },
+        { rateBp: 1000, label: 'ضريبة 10 %', active: true },
+        { rateBp: 0, label: 'Exonéré (0 %)', active: true },
+      ];
+      const local = TAXES_LIST.source as { kind: 'local'; page: (all: DemoVatRate[], q: { filters: []; groupBy: null; search: { field: string; text: string } | null; sort: { field: string; dir: 'asc' | 'desc' }; offset: number; limit: number }) => { rows: DemoVatRate[]; total: number } };
+      for (const qText of ['ضريبة 10 %', 'ضريبة 10', 'TVA 20 %', 'معفى (0 %)']) {
+        const res = local.page(sample, { filters: [], groupBy: null, search: { field: 'name', text: qText }, sort: { field: 'rate', dir: 'desc' }, offset: 0, limit: 80 });
+        expect(res.total, `TAXES_LIST.source.page("${qText}")`).toBe(1);
+      }
+
+      const { user } = renderAt('/a/comptabilite/taxes', { rates: sample });
       expect(await screen.findByRole('cell', { name: /معفى/ })).toBeInTheDocument();
       expect(screen.queryByRole('cell', { name: /Exonéré/ })).toBeNull();
       expect(screen.getAllByRole('cell', { name: /\u2066TVA 20 %\u2069/ }).length).toBeGreaterThanOrEqual(1);
       expect(screen.getAllByRole('cell', { name: /\u206614 %\u2069/ }).length).toBeGreaterThanOrEqual(1);
       expect(screen.getByRole('cell', { name: 'ضريبة \u206610 %\u2069' })).toBeInTheDocument();
+
+      const search = screen.getByRole('combobox');
+      await user.type(search, 'ضريبة 10 %{Enter}');
+      expect(await screen.findByRole('cell', { name: 'ضريبة \u206610 %\u2069' })).toBeInTheDocument();
+      await waitFor(() => expect(screen.queryByRole('cell', { name: /معفى/ })).toBeNull());
     } finally {
       await setLanguage(initial);
       expect(i18n.language).toBe(initial);

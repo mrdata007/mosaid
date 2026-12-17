@@ -217,6 +217,8 @@ export interface LocalPage<Row> {
 /** The op of a 'none' source: never called (the list is a stub); it only types the definition. */
 export const NO_DATA = defineOp({ name: 'web.no_data', input: z.strictObject({}), output: listPage(z.never()) });
 
+const stripBidi = (s: string) => s.replace(/[\u2066-\u2069]/gu, '');
+
 /**
  * Cuts a page from a small whole set: contains-search (case-insensitive) on the chosen field, sort, offset /
  * limit. Nothing is summed; the total is the number of matching rows.
@@ -226,9 +228,9 @@ export function localPage<Row>(
   query: ListQueryLike,
   fields: { search: Record<string, (r: Row) => string>; sort: Record<string, (r: Row) => string | number> },
 ): LocalPage<Row> {
-  const text = query.search?.text.trim().toLocaleLowerCase('fr') ?? '';
+  const text = stripBidi(query.search?.text.trim() ?? '').toLocaleLowerCase('fr');
   const searchOf = query.search ? fields.search[query.search.field] : undefined;
-  const found = text && searchOf ? all.filter((r) => searchOf(r).toLocaleLowerCase('fr').includes(text)) : [...all];
+  const found = text && searchOf ? all.filter((r) => stripBidi(searchOf(r)).toLocaleLowerCase('fr').includes(text)) : [...all];
   const key = fields.sort[query.sort.field];
   if (key) {
     const dir = query.sort.dir === 'asc' ? 1 : -1;

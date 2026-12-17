@@ -465,7 +465,7 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
                   </Dropdown>
                 )}
                 <span className="o-form-dirty" data-visible={dirty || isNew || undefined}>
-                  <button type="button" className={savingForm ? 'o-btn o-btn--primary' : 'o-form-dirty__btn'} aria-label={saveLabel} title={saveLabel} disabled={(!dirty && !isNew) || !editable || busy} onClick={() => void save()}>
+                  <button type="button" className={savingForm ? 'o-btn o-btn--primary' : 'o-form-dirty__btn'} aria-label={saveLabel} title={saveLabel} disabled={(!dirty && !isNew) || !editable} onClick={() => void save()}>
                     <SaveIcon />{(savingForm || showActionLabels) && saveLabel}
                   </button>
                   <button type="button" className="o-form-dirty__btn" aria-label={t('form.discard')} title={t('form.discard')} disabled={(!dirty && !isNew) || busy} onClick={discard}>

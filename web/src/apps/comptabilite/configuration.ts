@@ -229,6 +229,8 @@ function taxDisplayName(r: Rate): string {
   return r.label;
 }
 
+const taxSearchName = (r: Rate) => taxDisplayName(r).replace(/[\u2066-\u2069]/gu, '');
+
 export const TAXES_LIST = defineLocalList<typeof vatRates, Rate>({
   op: vatRates,
   key: 'compta.taxes.list',
@@ -251,5 +253,5 @@ export const TAXES_LIST = defineLocalList<typeof vatRates, Rate>({
   createNeeds: ['company.edit'],
   createDialog: NewTaxDialog,
   rowOpens: false,
-  page: (all, q) => localPage(all, q, { search: { name: taxDisplayName }, sort: { name: taxDisplayName, rate: (r) => r.rateBp } }),
+  page: (all, q) => localPage(all, q, { search: { name: taxSearchName }, sort: { name: taxSearchName, rate: (r) => r.rateBp } }),
 });
