@@ -159,14 +159,19 @@ export function currentLanguage(): AppLanguage {
 }
 
 /** Switches the UI language ('fr' or 'ar'), lazily loading Arabic catalogues and applying dir="rtl" / lang. */
-export async function setLanguage(lng: AppLanguage, doc?: Document, search?: string): Promise<void> {
+export async function setLanguage(
+  lng: AppLanguage,
+  doc?: Document,
+  search?: string,
+  options?: { persist?: boolean },
+): Promise<void> {
   const targetDoc = doc ?? (typeof document !== 'undefined' ? document : undefined);
   if (lng === 'ar') {
     if (targetDoc) preloadArabicFonts(targetDoc);
     await loadArabicCore();
     await Promise.all([...loadedNamespaces].map(loadArabicNamespace));
   }
-  saveLanguage(lng);
+  if (options?.persist !== false) saveLanguage(lng);
   const targetSearch = search ?? (typeof window !== 'undefined' ? window.location.search : '');
   if (targetDoc) applyDirection(targetDoc, targetSearch, lng);
   await i18n.changeLanguage(lng);

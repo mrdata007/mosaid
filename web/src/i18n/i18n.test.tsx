@@ -1,8 +1,8 @@
 import { render, screen } from '@testing-library/react';
 import { describe, expect, it } from 'vitest';
-import { applyDirection, directionFromSearch } from './direction';
+import { applyDirection, directionFromSearch, storedLanguage } from './direction';
 import { formatLongDate, formatMoney, formatNumber0, formatPhone } from './format';
-import { i18n } from './index';
+import { i18n, setLanguage } from './index';
 import { Money } from './Money';
 
 const plain = (s: string) => s.replace(/\s/g, ' ');
@@ -84,5 +84,21 @@ describe('i18n', () => {
   it('reads the French catalogue', () => {
     expect(i18n.t('states.retry')).toBe('Réessayer');
     expect(i18n.t('status.draft')).toBe('Brouillon');
+  });
+
+  it('keeps ?lang=ar preview temporary without persisting to localStorage (BUG-020)', async () => {
+    localStorage.clear();
+    try {
+      await setLanguage('ar', document, '?lang=ar', { persist: false });
+      expect(i18n.language).toBe('ar');
+      expect(document.documentElement.dir).toBe('rtl');
+      expect(storedLanguage()).toBeNull();
+
+      await setLanguage('ar', document, '');
+      expect(storedLanguage()).toBe('ar');
+    } finally {
+      localStorage.clear();
+      await setLanguage('fr', document, '', { persist: false });
+    }
   });
 });

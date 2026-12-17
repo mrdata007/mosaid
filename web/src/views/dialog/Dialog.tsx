@@ -17,7 +17,7 @@ function available(el: HTMLElement): boolean {
   return true;
 }
 
-function tabStops(root: HTMLElement) {
+export function tabStops(root: HTMLElement) {
   return Array.from(root.querySelectorAll<HTMLElement>('button, input, select, textarea, a[href], [tabindex], [contenteditable]'))
     .filter(el => el.tabIndex >= 0 && available(el));
 }
