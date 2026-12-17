@@ -548,13 +548,6 @@ html[data-customer] [data-bureau="form"]:has(.o-sheet__group-title) {
   }
 }
 
-html[data-customer] [data-bureau]:has(.o-directory-filters) .o-list-empty {
-  background: transparent;
-  border: none;
-  box-shadow: none;
-  padding: 0 var(--bureau-pad);
-}
-
 @media (width < 48em) {
   html[data-customer] .o-contacts-page[data-bureau][data-std] > .o-cp {
     .o-breadcrumbs { order: -1; margin-inline-end: auto; }

@@ -114,7 +114,7 @@ html[data-customer] [data-bureau] .o-list-empty > .o-state--empty {
   border-radius: 0;
   box-shadow: none;
 }
-html[data-customer] [data-bureau] .o-list-empty[data-filter-active] > .o-btn { margin-block-start: var(--mo-s-4); }
+html[data-customer] [data-bureau] .o-list-empty > .o-btn { margin-block-start: var(--mo-s-4); }
 html[data-customer] [data-bureau] .o-state__title { font-size: var(--mo-text-xl); }
 html[data-customer] [data-bureau] .o-state__help { color: var(--mo-muted); font-size: var(--mo-text-md); line-height: 1.55; }
 html[data-customer] [data-bureau] .o-skeleton { block-size: var(--mo-s-11); border-radius: var(--mo-r-md); background: var(--bureau-card); animation: none; }
@@ -921,12 +921,6 @@ html[data-customer] .o-kanban-view[data-bureau="list"] {
   .o-kanban__column-toggle { flex: 1; min-block-size: var(--bureau-hit); }
   .o-kanban__column-title { font-weight: var(--mo-weight-bold); color: var(--mo-text); }
   .o-kanban__quick { display: inline-grid; place-items: center; min-inline-size: var(--bureau-hit); min-block-size: var(--bureau-hit); color: var(--bureau-link); }
-  .o-list-empty {
-    background: transparent;
-    border: none;
-    box-shadow: none;
-    padding: 0 var(--bureau-pad);
-  }
 }
 
 /* Named-section Bureau sheets: clean 2-column primary section + tinted right summary section. */
