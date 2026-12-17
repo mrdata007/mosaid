@@ -152,13 +152,15 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
     setErrors({});
   };
 
-  async function saveCore(): Promise<boolean> {
+  function validateDraft(): boolean {
     const errs = def.validate(current, rec);
-    if (Object.keys(errs).length) {
-      setErrors(errs);
-      setRefused((n) => n + 1);
-      return false;
-    }
+    if (!Object.keys(errs).length) return true;
+    setErrors(errs);
+    setRefused((n) => n + 1);
+    return false;
+  }
+
+  async function saveCore(): Promise<boolean> {
     setFailure(null);
     setFailureText(null);
     try {
@@ -180,6 +182,7 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
 
   async function save(): Promise<boolean> {
     if (actionBusyRef.current) return false;
+    if (!validateDraft()) return false;
     actionBusyRef.current = true;
     setBusy(true);
     try {
@@ -201,6 +204,7 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
 
   async function run(action: FormAction<unknown>) {
     if (actionBusyRef.current) return;
+    if (dirty && !validateDraft()) return;
     actionBusyRef.current = true;
     // PDF: the tab is opened now, inside the click, before any await; popup blockers let a tab opened by a
     // click through but eat one opened after a network wait (W10c-7). It gets its address when the server
@@ -276,6 +280,7 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
   const stepRun = rec && def.stepTo && editable ? def.stepTo(rec) : null;
   async function moveTo(stepId: string) {
     if (!stepRun || actionBusyRef.current) return;
+    if (dirty && !validateDraft()) return;
     actionBusyRef.current = true;
     setBusy(true);
     setFailure(null);
