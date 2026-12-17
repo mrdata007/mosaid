@@ -84,13 +84,13 @@ const TOPIC_OF = {
 };
 const TOPIC = new Map(Object.entries(TOPIC_OF).flatMap(([topic, names]) => names.map((n) => [n, topic])));
 
-// Révision des prix pages: rebuilt by another session (2026-12-17); they get their blocks once that work is merged.
-const SKIP = /revision-prix/;
+// The révision des prix reference page (FR + AR, guides/revision-page.mjs) brings its own sign-up block and end block.
+export const SKIP = new Set(['guides/revision-prix-marches-btp-index-bat6.html', 'guides/ar-revision-prix-marches-btp-index-bat6.html']);
 
 /** The sign-up block of a page, or null: articles and guides only (not their lists), FR and AR. */
 export function signupOf(page) {
   const m = /^(articles|guides)\/(?:(ar)-)?([a-z0-9-]+)\.html$/.exec(page.file);
-  if (!m || !page.article || !['fr', 'ar'].includes(page.lang) || SKIP.test(page.file)) return null;
+  if (!m || !page.article || !['fr', 'ar'].includes(page.lang) || SKIP.has(page.file)) return null;
   const topic = TOPIC.get(m[3]) ?? 'erp';
   const [title, text] = SIGNUP_TOPICS[topic][page.lang];
   return { topic, source: page.file.split('/')[1].replace(/\.html$/, ''), title, text, page: SIGNUP_TOPICS[topic].page[page.lang] };

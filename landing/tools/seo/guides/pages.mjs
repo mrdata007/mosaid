@@ -1,5 +1,7 @@
 // 2026 Moroccan regulatory & business pillar guides under /guides/ (French).
 // Honest scope rules per docs/seo/README.md; cross-linked to /outils/, /modeles/, and Mosaid modules.
+import revisionPages from './revision-page.mjs';
+
 const updated = '2026-12-06';
 const extraCss = ['outils.css'];
 
@@ -139,41 +141,8 @@ const GUIDES = [
       ['Une offre de travaux à -21 % sous l’estimation peut-elle être retenue ?', 'Non : sous le décret 2-22-431, toute offre de travaux inférieure de plus de 20 % à l’estimation du maître d’ouvrage est écartée comme anormalement basse.'],
     ],
   },
-  {
-    file: 'guides/revision-prix-marches-btp-index-bat6.html',
-    lang: 'fr',
-    updated,
-    parent: 'guides/index.html',
-    crumb: 'Révision des prix BTP (BAT6)',
-    article: true,
-    title: 'Révision des prix marchés publics Maroc (index BAT6) | Mosaid',
-    description: 'Guide chiffré de la révision des prix des marchés BTP au Maroc (arrêté 3-302-15) : formule P/P0, index BAT6, BAT1 et TP, et impact sur vos décomptes.',
-    h1: 'Révision des prix des marchés BTP (arrêté 3-302-15 et index BAT6 / BAT1 / TP)',
-    lead: 'Comment appliquer la formule de révision des prix prévue dans votre CPS sur un marché de travaux pluriannuel au Maroc, avec un exemple chiffré sur l’index BAT6.',
-    card: ['Révision des prix BTP & BAT6', 'Arrêté 3-302-15, formule P/P0, index BAT6/BAT1/TP et exemple chiffré.'],
-    related: ['logiciel-btp-suivi-chantier.html', 'outils/calculateur-retenue-garantie-btp.html', 'articles/revision-prix-marches-publics-travaux.html'],
-    sections: [
-      {
-        id: 'formule',
-        h2: 'La formule réglementaire P / P0 (arrêté n° 3-302-15)',
-        toc: 'Formule P/P0',
-        body: `<p>Pour les marchés publics de travaux à prix révisables, la révision des prix marchés publics Maroc s’appuie sur l’arrêté du Chef du gouvernement n° 3-302-15 et les index mensuels publiés par le ministère de l’Équipement (tels que <strong>BAT6</strong> pour le bâtiment tous corps d’état, <strong>BAT1</strong> ou les index <strong>TP</strong>).</p>
-<p>La formule type est : <strong>P / P0 = k + a × (BAT6 / BAT6₀)</strong>, où <em>k</em> est la partie fixe (souvent 0,15) et <em>a</em> le coefficient pondérateur (souvent 0,85, avec k + a = 1). BAT6₀ correspond à l’index du mois de la date limite de remise des offres, et BAT6 à celui du mois d’exécution des travaux.</p>`,
-      },
-      {
-        id: 'exemple',
-        h2: 'Exemple chiffré sur l’index BAT6',
-        toc: 'Exemple chiffré',
-        body: `<p>Supposons un décompte de travaux HT de <strong>500 000 DH</strong>, avec la formule <code>0,15 + 0,85 × (BAT6 / BAT6₀)</code>, un index de base BAT6₀ = 180,0 et un index du mois d’exécution BAT6 = 189,0 :</p>
-<ul><li>Coefficient : <code>0,15 + 0,85 × (189,0 / 180,0) = 0,15 + 0,8925 = 1,0425</code> (soit +4,25 %).</li><li>Montant HT révisé : <code>500 000 × 1,0425 = 521 250 DH HT</code> (+21 250 DH de révision).</li></ul>
-<p>Pensez ensuite à intégrer la TVA et la retenue de garantie (7 % CCAG-T) avec notre <a href="outils/calculateur-retenue-garantie-btp.html">calculateur de retenue de garantie BTP</a>.</p>`,
-      },
-    ],
-    faq: [
-      ['Où trouver les valeurs officielles des index BAT6, BAT1 et TP ?', 'Les index globaux mensuels sont publiés officiellement par le ministère de l’Équipement et de l’Eau au Maroc.'],
-      ['Un marché à prix ferme peut-il faire l’objet d’une révision des prix ?', 'Non, sauf dispositions exceptionnelles prévues par la réglementation (variation du taux de TVA par exemple). Seuls les marchés stipulés à prix révisables dans le CPS appliquent la formule d’indexation.'],
-    ],
-  },
+  // The price revision reference page (French and Arabic) lives in revision-page.mjs.
+  ...revisionPages,
   {
     file: 'guides/gestion-lcn-cheques-maroc-incidents-bam.html',
     lang: 'fr',
@@ -281,7 +250,7 @@ const HUB = {
   <li><a class="outils-card" href="guides/loi-69-21-delais-paiement-simpl-maroc.html"><span class="outils-card__tag">Délais de paiement</span><strong>Loi 69-21 et déclaration trimestrielle SIMPL</strong><span>Seuil de 2 MDH, calcul des amendes BAM + 0,85 %/mois et pièges à éviter.</span></a></li>
   <li><a class="outils-card" href="guides/tva-maroc-2026-retenue-source-timbre.html"><span class="outils-card__tag">Fiscalité 2026</span><strong>TVA 2026 (20 % / 10 %), RAS TVA et timbre 0,25 %</strong><span>Fin du 7 % et 14 %, retenue à la source et paiement en espèces.</span></a></li>
   <li><a class="outils-card" href="guides/marches-publics-tpme-offre-basse-enregistrement.html"><span class="outils-card__tag">Décret 2-22-431</span><strong>Marchés réservés TPME (30 %) et offre basse</strong><span>Quota TPME, seuils 20 % / 25 % et enregistrement à 0,1 %.</span></a></li>
-  <li><a class="outils-card" href="guides/revision-prix-marches-btp-index-bat6.html"><span class="outils-card__tag">BTP &amp; Index</span><strong>Révision des prix BTP (arrêté 3-302-15 &amp; BAT6)</strong><span>Formule P/P0, index BAT6 / BAT1 / TP et exemple chiffré.</span></a></li>
+  <li><a class="outils-card" href="guides/revision-prix-marches-btp-index-bat6.html"><span class="outils-card__tag">BTP &amp; Index</span><strong>Index de révision des prix 2026 (BAT6, TR, OA)</strong><span>Barème d’indexation officiel par mois, calculateur et modèle Excel.</span></a></li>
   <li><a class="outils-card" href="guides/gestion-lcn-cheques-maroc-incidents-bam.html"><span class="outils-card__tag">Trésorerie</span><strong>Chèque et LCN au Maroc : règles, rejet et recours</strong><span>Délais de présentation, protêt, recours, aval, escompte et incidents Bank Al-Maghrib.</span></a></li>
   <li><a class="outils-card" href="guides/paie-marocaine-2026-cnss-amo-damancom.html"><span class="outils-card__tag">Paie &amp; Social</span><strong>Paie marocaine 2026 : CNSS, AMO et Damancom</strong><span>Barème IR 2026, prime d’ancienneté, STC et fichier BDS.</span></a></li>
 </ul>`,

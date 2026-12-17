@@ -106,8 +106,26 @@ const files = readdirSync(dir).filter((f) => f.endsWith('.xlsx'));
 // The only money-free formulas allowed to divide/multiply without ROUND: an hourly RATE (not an amount of a total).
 const rateOnly = /^G\d+\/\$B\$3$/;
 
-test('the site ships the six workbooks', () => {
-  assert.equal(files.length, 6);
+test('the site ships the seven workbooks', () => {
+  assert.equal(files.length, 7);
+});
+
+test('price revision model: live formulas across the two sheets give the worked example of the guide', () => {
+  const [saisie, resultat] = readWorkbook('modele-revision-prix-index-bat6.xlsx');
+  assert.equal(saisie.name, 'Saisie');
+  assert.equal(resultat.name, 'Résultat');
+  // inputs are typed values, results are formulas reading the input sheet
+  assert.equal(saisie.cells.get('B7').v, 500000);
+  assert.equal(saisie.cells.get('C11').v, 252.1);
+  assert.equal(saisie.cells.get('D11').v, 251.9);
+  for (const ref of ['B3', 'B6', 'B8', 'B9', 'B10']) assert.match(resultat.cells.get(ref).f, /Saisie!/, ref);
+  // cached values (what a viewer shows before recalculation): 0,9992 ; 0,9993 ; 499 650 ; -350 (same as the calculator)
+  assert.equal(resultat.cells.get('B3').v, 0.9992);
+  assert.equal(resultat.cells.get('B6').v, 1);
+  assert.match(resultat.cells.get('B7').f, /"OK"/); // text result (this reader keeps numbers only)
+  assert.equal(resultat.cells.get('B8').v, 0.9993);
+  assert.equal(resultat.cells.get('B9').v, 499650);
+  assert.equal(resultat.cells.get('B10').v, -350);
 });
 
 for (const file of files) {

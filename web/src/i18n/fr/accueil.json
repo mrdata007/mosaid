@@ -226,7 +226,7 @@
     "title": "Prévision de trésorerie (13 semaines)",
     "disabled": "La prévision de trésorerie est désactivée pour cette entreprise.",
     "refresh": "Actualiser",
-    "retry": "Impossible de lire la prévision. Réessayer",
+    "error": "Impossible de lire la prévision.",
     "scope": "Projection sur les flux visibles et datés. Les chèques émis sont comptés dès aujourd’hui. Les retards et les lignes sans échéance restent à part.",
     "bank": "Solde bancaire manquant, futur ou vieux de plus de 7 jours. Seuls les flux connus sont affichés.",
     "bankDay": "Date du solde bancaire",
@@ -269,6 +269,7 @@
     }
   },
   "bankGaps": {
+    "error": "Impossible de charger le rapprochement bancaire.",
     "title": "Rapprochement bancaire",
     "scope": "Lignes de relevé non personnelles et règlements hors espèces au",
     "overlap": "Un règlement peut apparaître dans plusieurs listes. Ne cumulez pas les montants.",
@@ -549,7 +550,7 @@
     "lineTotal": "Montant de la ligne",
     "more": "Précisez votre recherche pour voir les autres résultats.",
     "empty": "Aucun résultat visible.",
-    "retry": "Réessayer",
+    "error": "Impossible de charger les marges.",
     "back": "Changer de sélection",
     "hint": "Depuis le début. Ventes facturées HT moins les avoirs comptabilisés. Seuls les coûts enregistrés sont déduits.",
     "basis": {

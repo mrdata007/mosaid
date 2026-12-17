@@ -154,8 +154,19 @@ describe('Receivables', () => {
     await click('Voir le détail');
     await click('Page suivante');
     expect(await screen.findByText('FA-2')).toBeVisible();
+    expect(screen.getByRole('alert')).toHaveTextContent('Les données ont changé');
     expect(screen.queryByText('FA-1')).toBeNull();
     expect(transport.calls.map(c => c.input)).toEqual([{ after: null }, { after: next }, { after: null }]);
+  });
+
+  it('offers an explicit retry for a stale first page instead of resetting repeatedly', async () => {
+    const { click, transport } = show(fixture(moneyReceivables, { ...blank, state: 'stale' }), page());
+    expect(await screen.findByRole('alert')).toHaveTextContent('Impossible de vérifier les soldes');
+    expect(transport.calls).toHaveLength(1);
+    await click('Réessayer');
+    expect(await screen.findByRole('region')).toBeVisible();
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(transport.calls.map(c => c.input)).toEqual([{ after: null }, { after: null }]);
   });
 
   it('keeps RTL totals and drafts exact with Western digits', async () => {

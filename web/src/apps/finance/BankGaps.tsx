@@ -73,10 +73,14 @@ export function BankGaps() {
   const [selection, select] = useState<{ bucket?: BankGapBucket; page: number; revision?: string }>({ page: 1 });
   const { bucket, page } = selection;
   const { data, isFetching, error, isPaused, refetch } = useOp(moneyBankGaps, selection, { retry: false });
-  if (error?.status === 403 || data?.state === 'off') return null;
+  if (error?.status === 403 || data?.state === 'off') return <p role="status">{t('finance.pageUnavailable')}</p>;
   if (isFetching) return <Loading rows={3} />;
-  if (error || isPaused) return <button type="button" className="o-btn o-btn--secondary" onClick={() => void refetch()}>{t('retry')}</button>;
-  if (!data) return null;
+  if (error || isPaused || !data) return (
+    <div role="alert" className="o-finance-retry">
+      {t('bankGaps.error')}
+      <button type="button" className="o-btn o-btn--secondary" onClick={() => void refetch()}>{t('retry')}</button>
+    </div>
+  );
   if (data.state === 'changed') return (
     <div role="status">
       <p>{t('bankGaps.changed')}</p>

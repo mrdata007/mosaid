@@ -1,7 +1,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { DEFAULT_PRINT_PROFILE } from '@erp/contract';
-import { afterAll, beforeAll, expect, it } from 'vitest';
+import { afterAll, beforeAll, expect, it, vi } from 'vitest';
 import { seedCompany, type SeededCompany } from '../../db/src/seed.js';
 import { openPg } from '../../db/src/db.js';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
@@ -206,9 +206,27 @@ it('rolls back an entire live batch on a fit error and retires a lost leaf only 
   expect((await print('live',batch,'owner')).json().code).toBe('payee_too_long');
   for (const id of [a,b]) expect((await print('history',{id})).json()).toEqual([]);
   expect((await op('issued.save',{...paper(bookId),id:b,payeeName:'Essai lot'})).statusCode).toBe(200);
-  const delivered=await print('live',batch,'owner');
+  // Observe the real route on either database adapter without replacing the transaction.
+  const connect = pool.connect.bind(pool);
+  let deliveryQueries = 0;
+  const spy = vi.spyOn(pool, 'connect').mockImplementation(async () => {
+    const conn = await connect();
+    return {
+      ...conn,
+      query<T>(sql: string, params?: unknown[]) {
+        if (sql.includes('app.instrument_print_delivered')) deliveryQueries++;
+        return conn.query<T>(sql, params);
+      },
+    };
+  });
+  const delivered = await print('live', batch, 'owner').finally(() => spy.mockRestore());
+  expect(deliveryQueries).toBe(1);
   expect(delivered.statusCode,delivered.rawPayload.subarray(0,50).toString()).toBe(200);
   expect(delivered.rawPayload.toString('latin1')).toMatch(/\/Count\s+2\b/);
+  const hash = createHash('sha256').update(delivered.rawPayload).digest('hex');
+  const jobs = await db.asAdmin(q => q<{ sha256: string }>(
+    'SELECT sha256 FROM print_jobs WHERE issued_instrument_id = ANY($1::uuid[])', [[a, b]]));
+  expect(jobs).toEqual([{ sha256: hash }, { sha256: hash }]);
   const [row]=(await print('history',{id:a})).json();
   const lost={jobId:row.jobId,answer:'lost',reason:'Perdue avant remise'};
   expect((await print('answer',{...lost,photoFileId:randomUUID()},'owner')).statusCode).toBe(404);
