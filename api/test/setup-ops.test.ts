@@ -1262,6 +1262,7 @@ const BODIES: Record<string, () => Promise<object>> = {
   'inbox.list': async () => ({}),
   'inbox.counts': async () => ({}),
   'inbox.get': async () => ({ id: randomUUID() }),
+  'inbox.bill_arithmetic': async () => ({ id: randomUUID() }),
   'inbox.upload': async () => ({ clientEventId: randomUUID(), fileIds: [randomUUID()] }),
   'inbox.reclassify': async () => ({ id: randomUUID(), class: 'other' }),
   'inbox.create_draft': async () => ({ id: randomUUID() }),

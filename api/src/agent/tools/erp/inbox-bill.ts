@@ -1,4 +1,5 @@
-import { inboxGet, mePermissions, suppliersGet } from '@erp/contract';
+import { inboxBillArithmetic, inboxGet, mePermissions, suppliersGet } from '@erp/contract';
+import { verifyInvoice } from '../../verify/invoice.js';
 import { verifyLegalIds } from '../../verify/legal-ids.js';
 import { ToolStop, type Lang, type Prepared, type ReadOp } from './shared.js';
 
@@ -7,7 +8,7 @@ export async function prepareInboxBill(read: ReadOp, lang: Lang, itemId: string)
   const rights = await read(mePermissions, {});
   if (!['inbox.process', 'purchases.view', 'purchases.draft', 'partners.view'].every(p => rights.includes(p)))
     throw new ToolStop('denied');
-  const item = await read(inboxGet, { id: itemId, includeArithmetic: true });
+  const item = await read(inboxGet, { id: itemId });
   const f = item.fields;
   if (item.id !== itemId || !item.full || item.hrGate !== 'clear' || (item.external && !item.acceptedAtLocal)
       || item.class !== 'supplier_invoice' || item.status !== 'needs_check' || !item.partnerId
@@ -15,9 +16,19 @@ export async function prepareInboxBill(read: ReadOp, lang: Lang, itemId: string)
         || (item.checkReason === 'no_draft_right' && item.matchBasis === 'ice'))
       || item.duplicateOf || item.linkedId || item.linkedType || !item.firstFileId || !item.files.length
       || !f || f.lowConfidence.length || !f.lines.length || !f.documentDate || !f.reference?.trim()
-      || !f.totalCentimes || f.vatCentimes === null || f.vatCentimes > f.totalCentimes
-      || item.arithmetic?.status !== 'valid' || item.arithmetic.codes.length)
+      || !f.totalCentimes || f.vatCentimes === null || f.vatCentimes > f.totalCentimes)
     throw new ToolStop('manual_only');
+  const arithmetic = await read(inboxBillArithmetic, { id: itemId });
+  if (!arithmetic || arithmetic.vat !== f.vatCentimes || arithmetic.lines.length !== f.lines.length)
+    throw new ToolStop('manual_only');
+  const check = verifyInvoice({
+    htCentimes: arithmetic.ht, vatCentimes: arithmetic.vat, totalCentimes: f.totalCentimes,
+    lines: arithmetic.lines.map((line, i) => ({
+      qty: f.lines[i]!.qty, totalCentimes: f.lines[i]!.totalCentimes,
+      htCentimes: line.ht, unitHtCentimes: line.unit, vatRateBp: line.rate,
+    })),
+  }, new Set(arithmetic.lines.map(line => line.rate))); // SQL validates every rate against the VAT schedule.
+  if (check.status !== 'valid' || check.issues.length) throw new ToolStop('manual_only');
   const supplierId = item.partnerId;
   const supplier = await read(suppliersGet, { supplierId });
   if (!supplier?.active || supplier.id !== supplierId) throw new ToolStop('supplier_not_found');
@@ -32,7 +43,7 @@ export async function prepareInboxBill(read: ReadOp, lang: Lang, itemId: string)
   const title = ar ? 'مسودة فاتورة مورد' : 'Brouillon de facture fournisseur';
   return {
     requiredPermission: 'purchases.draft',
-    payload: { id: itemId, supplierId, expected: { fields: f, supplier: label, fileId: item.firstFileId } },
+    payload: { id: itemId, supplierId, expected: { fields: f, supplier: label, fileId: item.firstFileId, arithmetic } },
     preview: {
       title,
       summary: [ar ? 'تحقق من المورد والسطور في المستند قبل الموافقة. لن يتم ترحيل الفاتورة.'

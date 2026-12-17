@@ -31,7 +31,7 @@ export const erpSales = {
     reads: ['customers.get','me.company','items.list','prices.for_line'], write: 'quotes.create' },
   acceptQuote: { input: quote, reads: ['quotes.get'], write: 'quotes.confirm' },
   draftInboxBill: { input: z.strictObject({ itemId: z.uuid() }),
-    reads: ['me.permissions','inbox.get','suppliers.get'], write: 'inbox.create_draft' },
+    reads: ['me.permissions','inbox.get','inbox.bill_arithmetic','suppliers.get'], write: 'inbox.create_draft' },
   draftReceipt: { input: z.strictObject({ purchaseOrderId: z.uuid() }),
     reads: ['me.permissions','purchase_orders.get','suppliers.get','locations.list','items.list','units.list'],
     write: 'receipts.draft' },
