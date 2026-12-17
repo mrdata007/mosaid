@@ -9,9 +9,10 @@
 --     Lines without it keep the old >= 0 rules (the four inline 0029 checks are replaced by one named check).
 --
 -- Deposit: app.create_deposit_invoice_once(event, order, mode, percent_bp, amount_ttc_centimes, invoice_date) -> draft.
---   The order must be open and not locked (else invalid_transition, as app.cancel_sales_order / close_sales_order).
---   D = round(order TTC x bp / 10000) or the typed TTC; D + live deposits (draft + posted, minus posted credit notes)
---   must stay STRICTLY under the order TTC (else deposit_over_order). D is split over the order's VAT rates pro rata to
+--   The order must be open (else invalid_transition); a locked order takes deposits (it is still invoiced, 0059).
+--   D = round(order TTC x bp / 10000) or the typed TTC; D must stay STRICTLY under the order TTC minus what is invoiced
+--   on the order and minus what live deposits still hold beyond their deductions (app._order_deposit_room; else
+--   deposit_over_order). D is split over the order's VAT rates pro rata to
 --   the order TTC per rate (largest remainder: the parts sum to D exactly). TTC mode, vat_rounding 'rate': one line per
 --   rate, qty 1, unit price D_r, VAT_r = round(D_r x r / (10000 + r)), HT_r = D_r - VAT_r. Posting = app.post_invoice.
 --   A deposit's lines are never rewritten (app._write_invoice_lines -> document_linked); its 0 % lines take their
@@ -29,8 +30,9 @@
 --
 -- Credit notes: a deposit is credited like any invoice but only within what is left of it (a deducted part cannot be
 --   credited, over_credit); a deduction line is credited whole at its own figures (the deposit opens again when the note
---   is posted); a note on an invoice with deduction lines stays >= 0 per rate and, with the other notes, under the
---   invoice's net TTC (over_credit). The per-rate VAT allocator and the cancel re-pricing skip deposits and deduction
+--   is posted); a note on an invoice with deduction lines stays >= 0 per rate and, with the other notes (draft and
+--   posted), within the invoice's net HT, VAT and TTC at every rate (over_credit, at creation and at posting).
+--   Deposit lines are credited by money (what is left), not by quantity, so a deposit opened again can be refunded. The per-rate VAT allocator and the cancel re-pricing skip deposits and deduction
 --   lines.
 -- Orders: a deposit fully credited by posted notes no longer blocks app.cancel_sales_order (any other live deposit
 --   does). Closing an order with a deposit left over stays allowed (lead decision 1, no change).
@@ -41,7 +43,8 @@
 --   app.ledger_checks_by_partner) and the sales HT check leave those advance lines out of the document side.
 -- Credit exposure (app._credit_rows): per order, the posted deposits not yet taken by a posted invoice are already in the
 --   receivable, so they come off that order's open (then delivered-not-invoiced) amount.
--- Reads: invoices.is_deposit, invoice_lines.deducts_invoice_id (table grants), app.order_deposit_totals(order).
+-- Reads: invoices.is_deposit, invoice_lines.deducts_invoice_id (table grants), app.order_deposit_totals(order)
+--   (max_new_deposit_ttc_centimes = the largest deposit accepted now).
 -- Unchanged: order_line_invoicing / over_invoiced, VAT returns (both regimes read line and header sums, which net),
 --   aging, payments, CA facturé (keeps the deposit HT, lead decision 4). With no deposit on an order nothing above runs:
 --   no lock, no line, no check changes.
@@ -57,6 +60,7 @@
 --   - app.post_invoice(uuid, uuid)            1499_delivery_invoice_allocation.sql:194
 --   - app.update_invoice_draft(uuid, jsonb, jsonb)  0077_invoice_policy.sql:316
 --   - app.create_credit_note                  0737_credit_note_per_rate.sql:164
+--   - app.post_credit_note                    0901_multi_line_stock_lock_order.sql:45
 --   - app._credit_note_vat_allocate           0737_credit_note_per_rate.sql:20
 --   - app.tg_credit_note_cancel_reprice       0737_credit_note_per_rate.sql:295
 --   - app._sales_order_linked                 0029_invoices.sql:1136
@@ -333,17 +337,99 @@ CREATE FUNCTION app._invoice_apply_deposits(p_invoice uuid) RETURNS boolean
 
 -- Per posted invoice / credit note of p_company: the HT of its lines on customer advances (deposit lines, lines of a
 -- credit note on a deposit, deduction lines; signed as stored). The ledger checks take them off the document side.
+-- Nothing is read when the company has no deposit (the partial index answers); else three indexed branches.
 CREATE FUNCTION app._advance_line_ht(p_company uuid) RETURNS TABLE (invoice_id uuid, ht bigint)
+  LANGUAGE plpgsql STABLE
+  SET search_path = app, public, pg_temp
+  AS $$
+  BEGIN
+    IF NOT EXISTS (SELECT 1 FROM public.invoices d WHERE d.company_id = p_company AND d.is_deposit) THEN
+      RETURN;
+    END IF;
+    RETURN QUERY
+      SELECT z.inv, sum(z.ht)::bigint
+        FROM (SELECT x.invoice_id AS inv, x.ht_centimes AS ht                          -- deduction lines
+                FROM public.invoice_lines x
+                JOIN public.invoices k ON k.company_id = x.company_id AND k.id = x.invoice_id
+               WHERE x.company_id = p_company AND x.deducts_invoice_id IS NOT NULL AND k.status = 'posted'
+              UNION ALL
+              SELECT x.invoice_id, x.ht_centimes                                       -- deposit lines
+                FROM public.invoices d
+                JOIN public.invoice_lines x ON x.company_id = d.company_id AND x.invoice_id = d.id
+               WHERE d.company_id = p_company AND d.is_deposit AND d.status = 'posted'
+              UNION ALL
+              SELECT x.invoice_id, x.ht_centimes                                       -- credit notes on a deposit
+                FROM public.invoices d
+                JOIN public.invoices k ON k.company_id = d.company_id AND k.corrects_invoice_id = d.id
+                JOIN public.invoice_lines x ON x.company_id = k.company_id AND x.invoice_id = k.id
+               WHERE d.company_id = p_company AND d.is_deposit AND k.kind = 'credit_note' AND k.status = 'posted'
+                 AND x.deducts_invoice_id IS NULL) z
+       GROUP BY z.inv;
+  END
+  $$;
+
+-- True when, at some VAT rate, the credit notes on invoice p_invoice (posted, drafts too when p_drafts, and p_note in
+-- any case) together credit more HT, VAT or TTC than the invoice carries at that rate (deduction lines included, so
+-- the invoice's net). The per-rate ceiling of an invoice with deduction lines.
+CREATE FUNCTION app._credit_notes_over_rate(p_company uuid, p_invoice uuid, p_note uuid, p_drafts boolean) RETURNS boolean
   LANGUAGE sql STABLE
   SET search_path = app, public, pg_temp
   AS $$
-    SELECT x.invoice_id, sum(x.ht_centimes)::bigint
-      FROM public.invoice_lines x
-      JOIN public.invoices k ON k.company_id = x.company_id AND k.id = x.invoice_id
-      LEFT JOIN public.invoices d ON d.company_id = k.company_id AND d.id = k.corrects_invoice_id
-     WHERE x.company_id = p_company AND k.status = 'posted'
-       AND (x.deducts_invoice_id IS NOT NULL OR k.is_deposit OR coalesce(d.is_deposit, false))
-     GROUP BY x.invoice_id
+    SELECT EXISTS (
+      SELECT 1
+        FROM (SELECT x.vat_rate_bp AS rate, sum(x.ht_centimes) AS ht, sum(x.vat_centimes) AS vat, sum(x.ttc_centimes) AS ttc
+                FROM public.invoices k
+                JOIN public.invoice_lines x ON x.company_id = k.company_id AND x.invoice_id = k.id
+               WHERE k.company_id = p_company AND k.corrects_invoice_id = p_invoice AND k.kind = 'credit_note'
+                 AND (k.id = p_note OR k.status = 'posted' OR (p_drafts AND k.status = 'draft'))
+               GROUP BY x.vat_rate_bp) c
+        LEFT JOIN (SELECT x.vat_rate_bp AS rate, sum(x.ht_centimes) AS ht, sum(x.vat_centimes) AS vat, sum(x.ttc_centimes) AS ttc
+                     FROM public.invoice_lines x WHERE x.company_id = p_company AND x.invoice_id = p_invoice
+                    GROUP BY x.vat_rate_bp) iv ON iv.rate = c.rate
+       WHERE c.ht > coalesce(iv.ht, 0) OR c.vat > coalesce(iv.vat, 0) OR c.ttc > coalesce(iv.ttc, 0))
+  $$;
+
+-- What a new deposit on order p_order must stay strictly under (TTC): the order TTC - what is invoiced on it (ordinary
+-- lines of draft and posted invoices, minus posted credit notes on them) - what its live deposits (draft and posted,
+-- minus posted credit notes on them) still hold beyond their deductions (deduction lines of draft and posted invoices,
+-- minus credited deductions). A deducted part is already inside "invoiced", so it is not counted twice.
+-- A line's order = its order line's, else its document's header order.
+CREATE FUNCTION app._order_deposit_room(p_company uuid, p_order uuid) RETURNS bigint
+  LANGUAGE sql STABLE
+  SET search_path = app, public, pg_temp
+  AS $$
+    WITH o AS (
+      SELECT o.id, o.customer_id, o.ttc_centimes FROM public.sales_orders o WHERE o.company_id = p_company AND o.id = p_order
+    ),
+    docs AS (   -- invoices and credit notes of the order's customer (index invoices_customer_idx), with the corrected invoice
+      SELECT k.id, k.kind, k.status, k.is_deposit, k.sales_order_id, c.is_deposit AS corrects_deposit, c.status AS c_status
+        FROM o
+        JOIN public.invoices k ON k.company_id = p_company AND k.customer_id = o.customer_id
+                              AND k.kind IN ('invoice', 'credit_note') AND k.status IN ('draft', 'posted')
+        LEFT JOIN public.invoices c ON c.company_id = k.company_id AND c.id = k.corrects_invoice_id
+    ),
+    ln AS (
+      SELECT d.kind, d.status, d.is_deposit, d.corrects_deposit, x.deducts_invoice_id, x.ttc_centimes AS ttc,
+             coalesce(ol.sales_order_id, d.sales_order_id) AS order_id
+        FROM docs d
+        JOIN public.invoice_lines x ON x.company_id = p_company AND x.invoice_id = d.id
+        LEFT JOIN public.sales_order_lines ol ON ol.company_id = x.company_id AND ol.id = x.sales_order_line_id
+    )
+    SELECT (SELECT o.ttc_centimes FROM o)
+           - coalesce(sum(CASE
+               -- ordinary lines: invoiced (draft + posted), credited back (posted notes)
+               WHEN l.deducts_invoice_id IS NULL AND l.kind = 'invoice' AND NOT l.is_deposit THEN l.ttc
+               WHEN l.deducts_invoice_id IS NULL AND l.kind = 'credit_note' AND l.status = 'posted'
+                    AND NOT coalesce(l.corrects_deposit, false) THEN -l.ttc
+               -- deposits (draft + posted), credited back (posted notes)
+               WHEN l.kind = 'invoice' AND l.is_deposit THEN l.ttc
+               WHEN l.kind = 'credit_note' AND l.status = 'posted' AND coalesce(l.corrects_deposit, false) THEN -l.ttc
+               -- deduction lines (stored negative): deducted on live invoices, given back by posted notes
+               WHEN l.deducts_invoice_id IS NOT NULL AND l.kind = 'invoice' THEN l.ttc
+               WHEN l.deducts_invoice_id IS NOT NULL AND l.kind = 'credit_note' AND l.status = 'posted' THEN -l.ttc
+               ELSE 0 END), 0)::bigint
+      FROM ln l
+     WHERE l.order_id = p_order
   $$;
 
 -- ---------------------------------------------------------------------------------------------
@@ -383,7 +469,8 @@ CREATE FUNCTION app._create_deposit_invoice(p_order uuid, p_mode text, p_percent
     END IF;
     -- The order row: the deposit lock (app._lock_deposit_orders takes the same row once a deposit exists).
     SELECT * INTO o FROM public.sales_orders x WHERE x.company_id = v_company AND x.id = p_order FOR NO KEY UPDATE;
-    IF o.status <> 'open' OR o.locked THEN
+    -- A locked order is still invoiced (0059), so it takes deposits too (lead decision, review of #790).
+    IF o.status <> 'open' THEN
       RAISE EXCEPTION 'invalid_transition';
     END IF;
     PERFORM app._require_open_project(o.project_id);
@@ -397,17 +484,9 @@ CREATE FUNCTION app._create_deposit_invoice(p_order uuid, p_mode text, p_percent
     IF v_d <= 0 THEN
       RAISE EXCEPTION 'invalid_amount';
     END IF;
-    -- Live deposits of the order: drafts and posted, minus posted credit notes on them. Strictly under the order TTC.
-    SELECT coalesce(sum(d.ttc_centimes), 0)::bigint
-           - coalesce((SELECT sum(k.ttc_centimes) FROM public.invoices k
-                        WHERE k.company_id = v_company AND k.kind = 'credit_note' AND k.status = 'posted'
-                          AND k.corrects_invoice_id IN (SELECT d2.id FROM public.invoices d2
-                                                         WHERE d2.company_id = v_company AND d2.sales_order_id = o.id
-                                                           AND d2.is_deposit)), 0)::bigint
-      INTO v_live
-      FROM public.invoices d
-     WHERE d.company_id = v_company AND d.sales_order_id = o.id AND d.is_deposit AND d.status IN ('draft', 'posted');
-    IF v_d + v_live >= o.ttc_centimes THEN
+    -- Strictly under what is neither invoiced nor held by a live deposit (app._order_deposit_room).
+    v_live := app._order_deposit_room(v_company, o.id);
+    IF v_d >= v_live THEN
       RAISE EXCEPTION 'deposit_over_order';
     END IF;
 
@@ -479,10 +558,12 @@ CREATE FUNCTION app.create_deposit_invoice_once(p_event uuid, p_order uuid, p_mo
   END
   $$;
 
--- sales.view. One order: its TTC, its live deposits (draft + posted, minus posted credit notes: what
--- deposit_over_order counts) and what its posted deposits still have to deduct (minus draft and posted deductions).
+-- sales.view. One order: its TTC, its live deposits (draft + posted, minus posted credit notes), what its posted
+-- deposits still have to deduct (minus draft and posted deductions), and the largest deposit (TTC) accepted now
+-- (app._order_deposit_room - 1, never below 0; deposit_over_order above it).
 CREATE FUNCTION app.order_deposit_totals(p_order uuid)
-  RETURNS TABLE (order_ttc_centimes bigint, deposits_ttc_centimes bigint, available_ttc_centimes bigint)
+  RETURNS TABLE (order_ttc_centimes bigint, deposits_ttc_centimes bigint, available_ttc_centimes bigint,
+                 max_new_deposit_ttc_centimes bigint)
   LANGUAGE plpgsql STABLE SECURITY DEFINER
   SET search_path = app, public, pg_temp
   AS $$
@@ -507,7 +588,8 @@ CREATE FUNCTION app.order_deposit_totals(p_order uuid)
                          JOIN public.invoice_lines l ON l.company_id = d.company_id AND l.invoice_id = d.id
                          CROSS JOIN LATERAL app._deposit_line_left(v_company, l.id, NULL) lf
                         WHERE d.company_id = v_company AND d.sales_order_id = o.id AND d.is_deposit
-                          AND d.status = 'posted'), 0)::bigint
+                          AND d.status = 'posted'), 0)::bigint,
+             greatest(app._order_deposit_room(v_company, o.id) - 1, 0)::bigint
         FROM public.sales_orders o
        WHERE o.company_id = v_company AND o.id = p_order;
   END
@@ -1222,7 +1304,7 @@ AS $function$
       END IF;
       v_qty := v_qty::numeric(14,3);
       SELECT * INTO cr FROM app._credited(il.id, ARRAY['draft', 'posted']::app.invoice_status[]);
-      IF cr.qty + v_qty > il.qty THEN
+      IF NOT i.is_deposit AND cr.qty + v_qty > il.qty THEN -- 1568: deposit lines: by money, below
         RAISE EXCEPTION 'over_credit';
       END IF;
       IF il.deducts_invoice_id IS NOT NULL THEN
@@ -1234,22 +1316,28 @@ AS $function$
         v_vat := il.vat_centimes;
         v_ttc := il.ttc_centimes;
       ELSIF i.is_deposit THEN
-        -- 1568: a deposit line, within what is left of it (not credited, not deducted). All of the quantity left = all
-        -- that is left, exactly; a part = its TTC on the cumulative quantity, VAT re-split inside what is left.
+        -- 1568: a deposit line is credited by money, within what is left of it (not credited, not deducted), never by
+        -- the quantity already credited (a deduction credited back opens the deposit again). qty = the share of the
+        -- line: the whole line quantity = all that is left, exactly; a part = round(line TTC x qty / line qty), VAT
+        -- re-split inside what is left (equal to what is left = its exact HT / VAT).
+        IF v_qty > il.qty THEN
+          RAISE EXCEPTION 'over_credit';
+        END IF;
         SELECT * INTO lf FROM app._deposit_line_left(v_company, il.id, NULL);
-        IF cr.qty + v_qty = il.qty THEN
+        v_ttc := CASE WHEN v_qty = il.qty THEN lf.ttc ELSE round(il.ttc_centimes::numeric * v_qty / il.qty)::bigint END;
+        IF v_ttc IS NULL OR v_ttc <= 0 OR v_ttc > lf.ttc THEN
+          RAISE EXCEPTION 'over_credit';
+        END IF;
+        IF v_ttc = lf.ttc THEN
           v_ht := lf.ht;
           v_vat := lf.vat;
-          v_ttc := lf.ttc;
         ELSE
-          SELECT * INTO a FROM app._line_amounts(cr.qty + v_qty, il.unit_price_centimes, il.vat_rate_bp, true);
-          v_ttc := a.ttc - cr.ttc;
           v_lo := greatest(0, v_ttc - lf.ht);
           v_hi := least(v_ttc, lf.vat);
           v_vat := greatest(v_lo, least(v_hi, round(v_ttc::numeric * il.vat_rate_bp / (10000 + il.vat_rate_bp))::bigint));
           v_ht := v_ttc - v_vat;
         END IF;
-        IF v_ttc <= 0 OR v_ttc > lf.ttc OR v_ht < 0 OR v_vat < 0 OR v_ht > lf.ht OR v_vat > lf.vat THEN
+        IF v_ht < 0 OR v_vat < 0 OR v_ht > lf.ht OR v_vat > lf.vat THEN
           RAISE EXCEPTION 'over_credit';
         END IF;
       ELSIF i.vat_rounding = 'rate' THEN
@@ -1308,18 +1396,14 @@ AS $function$
     IF i.vat_rounding = 'rate' THEN
       PERFORM app._credit_note_vat_allocate(v_company, v_id, i.id, i.prices_include_vat, NULL, NULL);
     END IF;
-    -- 1568: on an invoice with deduction lines, the note stays >= 0 at every rate and all its notes (draft and posted)
-    -- stay within the invoice's net TTC.
+    -- 1568: on an invoice with deduction lines, the note stays >= 0 at every rate, and all its notes (draft and posted,
+    -- this one included) stay within the invoice's net HT, VAT and TTC at every rate.
     IF EXISTS (SELECT 1 FROM public.invoice_lines x
                 WHERE x.company_id = v_company AND x.invoice_id = i.id AND x.deducts_invoice_id IS NOT NULL) THEN
       IF EXISTS (SELECT 1 FROM public.invoice_lines x WHERE x.company_id = v_company AND x.invoice_id = v_id
                   GROUP BY x.vat_rate_bp
                  HAVING sum(x.ht_centimes) < 0 OR sum(x.vat_centimes) < 0 OR sum(x.ttc_centimes) < 0)
-         OR coalesce((SELECT sum(k.ttc_centimes) FROM public.invoices k
-                       WHERE k.company_id = v_company AND k.corrects_invoice_id = i.id AND k.kind = 'credit_note'
-                         AND k.status IN ('draft', 'posted') AND k.id <> v_id), 0)
-            + (SELECT coalesce(sum(x.ttc_centimes), 0) FROM public.invoice_lines x
-                WHERE x.company_id = v_company AND x.invoice_id = v_id) > i.ttc_centimes THEN
+         OR app._credit_notes_over_rate(v_company, i.id, v_id, true) THEN
         RAISE EXCEPTION 'over_credit';
       END IF;
     END IF;
@@ -1329,6 +1413,256 @@ AS $function$
               FROM public.invoice_lines l2 WHERE l2.invoice_id = v_id) s
      WHERE x.id = v_id;
     RETURN v_id;
+  END
+  $function$;
+
+-- Restated from 0901:45. 1568: deposit lines are checked by money (what is left of them), not by quantity; on an
+-- invoice with deduction lines the per-rate ceiling against the net applies in both rounding modes.
+CREATE OR REPLACE FUNCTION app.post_credit_note(p_credit_note_id uuid)
+ RETURNS integer
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+ SET search_path TO 'app', 'public', 'pg_temp'
+AS $function$
+  DECLARE
+    v_company uuid;
+    cn public.invoices%ROWTYPE;
+    inv public.invoices%ROWTYPE;
+    l public.invoice_lines%ROWTYPE;
+    il public.invoice_lines%ROWTYPE;
+    cr record;
+    ol_ret record;
+    v_posted_ret numeric;
+    v_n integer;
+    v_date date;
+    v_seller jsonb;
+    v_buyer jsonb;
+    v_stock uuid;
+    v_damaged uuid;
+    v_loc uuid;
+    v_year integer;
+    v_number integer;
+    v_tracks boolean;
+    v_left numeric(14,3);
+    v_take numeric(14,3);
+    db record;
+    v_ded boolean; -- 1568
+  BEGIN
+    PERFORM app.require_permission('sales.post');
+    v_company := app.current_company_id();
+    SELECT * INTO cn FROM public.invoices x WHERE x.company_id = v_company AND x.id = p_credit_note_id FOR UPDATE;
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'not_found';
+    END IF;
+    IF cn.kind <> 'credit_note' THEN
+      RAISE EXCEPTION 'invalid_event';
+    END IF;
+    IF cn.status <> 'draft' THEN
+      RAISE EXCEPTION 'already_decided';
+    END IF;
+    PERFORM app._require_invoicing_live();
+    SELECT count(*) INTO v_n FROM public.invoice_lines x WHERE x.company_id = v_company AND x.invoice_id = cn.id;
+    IF v_n = 0 THEN
+      RAISE EXCEPTION 'empty_document';
+    END IF;
+    IF EXISTS (
+         SELECT 1 FROM (SELECT sum(x.ht_centimes) AS ht, sum(x.vat_centimes) AS vat, sum(x.ttc_centimes) AS ttc
+                          FROM public.invoice_lines x WHERE x.company_id = v_company AND x.invoice_id = cn.id) s
+          WHERE (s.ht, s.vat, s.ttc) IS DISTINCT FROM (cn.ht_centimes::numeric, cn.vat_centimes::numeric, cn.ttc_centimes::numeric)) THEN
+      RAISE EXCEPTION 'totals_mismatch';
+    END IF;
+
+    -- The corrected invoice, locked: credit notes on one invoice post one at a time.
+    SELECT * INTO inv FROM public.invoices x WHERE x.company_id = v_company AND x.id = cn.corrects_invoice_id FOR UPDATE;
+    -- 1568: a deposit, or an invoice with deduction lines: the orders of those deposits, locked (deposit lock; same
+    -- order as app.create_credit_note: document rows, then order rows).
+    v_ded := EXISTS (SELECT 1 FROM public.invoice_lines x
+                      WHERE x.company_id = v_company AND x.invoice_id = inv.id AND x.deducts_invoice_id IS NOT NULL);
+    IF inv.is_deposit OR v_ded THEN
+      PERFORM app._lock_deposit_orders(ARRAY(
+        SELECT d.sales_order_id FROM public.invoices d
+         WHERE d.company_id = v_company AND d.is_deposit
+           AND (d.id = inv.id OR d.id IN (SELECT x.deducts_invoice_id FROM public.invoice_lines x
+                                           WHERE x.company_id = v_company AND x.invoice_id = inv.id))));
+    END IF;
+    IF inv.vat_rounding = 'rate' THEN
+      -- 0737: per-line qty + primary amount (HT in HT mode, TTC in TTC mode).
+      FOR l IN SELECT * FROM public.invoice_lines x WHERE x.company_id = v_company AND x.invoice_id = cn.id ORDER BY x.position LOOP
+        SELECT * INTO il FROM public.invoice_lines x WHERE x.id = l.corrects_line_id;
+        SELECT * INTO cr FROM app._credited(il.id, ARRAY['posted']::app.invoice_status[]);
+        IF (NOT inv.is_deposit AND cr.qty + l.qty > il.qty) -- 1568: deposit lines: by money, below
+           OR (NOT inv.prices_include_vat AND cr.ht + l.ht_centimes > il.ht_centimes)
+           OR (inv.prices_include_vat AND cr.ttc + l.ttc_centimes > il.ttc_centimes) THEN
+          RAISE EXCEPTION 'over_credit';
+        END IF;
+      END LOOP;
+      -- 0737: per-rate ceiling across all posted credit notes + this note against the invoice.
+      IF EXISTS (
+           SELECT 1
+             FROM (SELECT x.vat_rate_bp, sum(x.ht_centimes)::bigint AS ht, sum(x.vat_centimes)::bigint AS vat,
+                          sum(x.ttc_centimes)::bigint AS ttc
+                     FROM public.invoice_lines x WHERE x.company_id = v_company AND x.invoice_id = cn.id
+                    GROUP BY x.vat_rate_bp) c
+             JOIN (SELECT x.vat_rate_bp, sum(x.ht_centimes)::bigint AS ht, sum(x.vat_centimes)::bigint AS vat,
+                          sum(x.ttc_centimes)::bigint AS ttc
+                     FROM public.invoice_lines x WHERE x.company_id = v_company AND x.invoice_id = inv.id
+                    GROUP BY x.vat_rate_bp) iv ON iv.vat_rate_bp = c.vat_rate_bp
+             LEFT JOIN (SELECT x.vat_rate_bp, sum(x.ht_centimes)::bigint AS ht, sum(x.vat_centimes)::bigint AS vat,
+                               sum(x.ttc_centimes)::bigint AS ttc
+                          FROM public.invoice_lines x
+                          JOIN public.invoices p ON p.company_id = x.company_id AND p.id = x.invoice_id
+                         WHERE x.company_id = v_company AND p.corrects_invoice_id = inv.id
+                           AND p.kind = 'credit_note' AND p.status = 'posted'
+                         GROUP BY x.vat_rate_bp) pr ON pr.vat_rate_bp = c.vat_rate_bp
+            WHERE coalesce(pr.ht, 0) + c.ht > iv.ht
+               OR coalesce(pr.vat, 0) + c.vat > iv.vat
+               OR coalesce(pr.ttc, 0) + c.ttc > iv.ttc) THEN
+        RAISE EXCEPTION 'over_credit';
+      END IF;
+    ELSE
+      FOR l IN SELECT * FROM public.invoice_lines x WHERE x.company_id = v_company AND x.invoice_id = cn.id ORDER BY x.position LOOP
+        SELECT * INTO il FROM public.invoice_lines x WHERE x.id = l.corrects_line_id;
+        SELECT * INTO cr FROM app._credited(il.id, ARRAY['posted']::app.invoice_status[]);
+        IF (NOT inv.is_deposit AND cr.qty + l.qty > il.qty) OR cr.ht -- 1568: deposit lines: by money, below
+            + l.ht_centimes > il.ht_centimes OR cr.vat + l.vat_centimes > il.vat_centimes
+           OR cr.ttc + l.ttc_centimes > il.ttc_centimes THEN
+          RAISE EXCEPTION 'over_credit';
+        END IF;
+      END LOOP;
+    END IF;
+
+    -- 1568: a deposit: nothing of a line credited beyond what is left of it (this draft counted in). An invoice with
+    -- deduction lines: this note >= 0 at every rate, and the posted notes + this one within the net at every rate (both
+    -- rounding modes).
+    IF inv.is_deposit AND EXISTS (
+         SELECT 1 FROM public.invoice_lines x CROSS JOIN LATERAL app._deposit_line_left(v_company, x.id, NULL) lf
+          WHERE x.company_id = v_company AND x.invoice_id = inv.id AND (lf.ht < 0 OR lf.vat < 0 OR lf.ttc < 0)) THEN
+      RAISE EXCEPTION 'over_credit';
+    END IF;
+    IF v_ded AND (
+         EXISTS (SELECT 1 FROM public.invoice_lines x WHERE x.company_id = v_company AND x.invoice_id = cn.id
+                  GROUP BY x.vat_rate_bp
+                 HAVING sum(x.ht_centimes) < 0 OR sum(x.vat_centimes) < 0 OR sum(x.ttc_centimes) < 0)
+         OR app._credit_notes_over_rate(v_company, inv.id, cn.id, false)) THEN
+      RAISE EXCEPTION 'over_credit';
+    END IF;
+
+    -- Lock order lines touched by stock-returning lines and enforce delivered ceiling at post time.
+    PERFORM 1 FROM public.sales_order_lines ol
+     WHERE ol.company_id = v_company
+       AND ol.id IN (SELECT x.sales_order_line_id
+                       FROM public.invoice_lines x
+                      WHERE x.company_id = v_company AND x.invoice_id = cn.id
+                        AND x.sales_order_line_id IS NOT NULL AND x.return_to IN ('stock', 'damaged'))
+     ORDER BY ol.id FOR NO KEY UPDATE;
+    FOR ol_ret IN
+      SELECT x.sales_order_line_id AS ol_id, sum(coalesce(x.qty_base, x.qty)) AS q
+        FROM public.invoice_lines x
+       WHERE x.company_id = v_company AND x.invoice_id = cn.id
+         AND x.sales_order_line_id IS NOT NULL AND x.return_to IN ('stock', 'damaged')
+       GROUP BY x.sales_order_line_id
+       ORDER BY x.sales_order_line_id
+    LOOP
+      SELECT coalesce(sum(coalesce(x.qty_base, x.qty)), 0) INTO v_posted_ret
+        FROM public.invoice_lines x
+        JOIN public.invoices i ON i.company_id = x.company_id AND i.id = x.invoice_id
+       WHERE x.company_id = v_company AND x.sales_order_line_id = ol_ret.ol_id
+         AND i.kind = 'credit_note' AND i.status = 'posted' AND x.return_to IN ('stock', 'damaged');
+      IF app._order_line_returned(ol_ret.ol_id) + v_posted_ret + ol_ret.q
+         > app._order_line_delivered(ol_ret.ol_id) THEN
+        RAISE EXCEPTION 'over_credit';
+      END IF;
+    END LOOP;
+
+    v_date := coalesce(cn.invoice_date, app.today());
+    IF v_date > app.today() OR v_date < inv.invoice_date THEN
+      RAISE EXCEPTION 'invalid_date';
+    END IF;
+    v_seller := app._seller_legal();
+    v_buyer := app._buyer_legal(cn.customer_id);
+    IF cardinality(app._missing_mentions('credit_note', v_seller, v_buyer, '{}'::jsonb)) > 0 THEN
+      RAISE EXCEPTION 'missing_mentions';
+    END IF;
+    PERFORM app._require_legal_approved(cn.customer_id);
+
+    IF EXISTS (SELECT 1 FROM public.invoice_lines x WHERE x.company_id = v_company AND x.invoice_id = cn.id AND x.return_to IS NOT NULL) THEN
+      SELECT x.id INTO v_stock FROM public.locations x WHERE x.company_id = v_company AND x.is_default;
+      SELECT x.id INTO v_damaged FROM public.locations x WHERE x.company_id = v_company AND x.kind = 'damaged' AND x.active
+       ORDER BY x.created_at LIMIT 1;
+      IF EXISTS (SELECT 1 FROM public.invoice_lines x WHERE x.company_id = v_company AND x.invoice_id = cn.id
+                    AND ((x.return_to = 'stock'
+                          AND coalesce(app._credit_return_location(v_company, x.corrects_line_id, x.sales_order_line_id, x.item_id, x.return_batch_id),
+                                       app._credit_return_location(v_company, x.corrects_line_id, x.sales_order_line_id, x.item_id, NULL),
+                                       v_stock) IS NULL)
+                         OR (x.return_to = 'damaged' AND v_damaged IS NULL))) THEN
+        RAISE EXCEPTION 'invalid_event';
+      END IF;
+      -- 0666: a lot-tracked line goes back into its chosen lot (return_batch_id), else into the lots this
+      -- invoice line delivered (what is left of them after earlier returns); nothing to cover it -> batch_required.
+      IF EXISTS (SELECT 1 FROM public.invoice_lines x JOIN public.items it ON it.company_id = x.company_id AND it.id = x.item_id
+                  WHERE x.company_id = v_company AND x.invoice_id = cn.id AND x.return_to IS NOT NULL AND it.tracks_batches
+                    AND x.return_batch_id IS NULL
+                    AND coalesce((SELECT sum(d.qty_base) FROM app._credit_delivered_batches(x.corrects_line_id) d), 0) < x.qty_base) THEN
+        RAISE EXCEPTION 'batch_required';
+      END IF;
+    END IF;
+
+    PERFORM app._date_guard('sales_credit_note', v_date);
+    v_year := extract(year FROM v_date)::integer;
+    v_number := app.next_document_number(v_company, 'sales_credit_note', v_year);
+
+    -- 0901: company row (share), then the item_costs row of every returned item in item_id order, before any
+    -- stock write (the 0756 order of app._post_delivery_note / app.transfer_stock_batch_once).
+    PERFORM app._lock_stock_items(v_company, ARRAY(
+      SELECT x.item_id FROM public.invoice_lines x
+       WHERE x.company_id = v_company AND x.invoice_id = cn.id AND x.return_to IS NOT NULL));
+
+    FOR l IN SELECT * FROM public.invoice_lines x
+              WHERE x.company_id = v_company AND x.invoice_id = cn.id AND x.return_to IS NOT NULL ORDER BY x.position LOOP
+      v_loc := CASE l.return_to
+        WHEN 'stock' THEN coalesce(
+          app._credit_return_location(v_company, l.corrects_line_id, l.sales_order_line_id, l.item_id, l.return_batch_id),
+          app._credit_return_location(v_company, l.corrects_line_id, l.sales_order_line_id, l.item_id, NULL),
+          v_stock)
+        ELSE v_damaged END;
+      SELECT it.tracks_batches INTO v_tracks FROM public.items it WHERE it.company_id = v_company AND it.id = l.item_id;
+      IF NOT v_tracks THEN
+        PERFORM app._post_stock_movement(
+          l.item_id, v_loc, NULL, 'customer_return', l.qty_base, NULL, 'invoice_line', l.id,
+          CASE WHEN app._is_made_item(l.item_id) THEN NULL ELSE cn.project_id END, now(), 0);
+      ELSIF l.return_batch_id IS NOT NULL THEN
+        PERFORM app._post_stock_movement(
+          l.item_id, v_loc, l.return_batch_id, 'customer_return', l.qty_base, NULL, 'invoice_line', l.id,
+          CASE WHEN app._is_made_item(l.item_id) THEN NULL ELSE cn.project_id END, now(), 0);
+      ELSE
+        v_left := l.qty_base;
+        FOR db IN SELECT * FROM app._credit_delivered_batches(l.corrects_line_id) d
+                   ORDER BY d.expiry_date DESC NULLS FIRST, d.batch_number, d.batch_id LOOP
+          EXIT WHEN v_left <= 0;
+          v_take := least(v_left, db.qty_base);
+          v_loc := CASE l.return_to
+            WHEN 'stock' THEN coalesce(
+              app._credit_return_location(v_company, l.corrects_line_id, l.sales_order_line_id, l.item_id, db.batch_id),
+              app._credit_return_location(v_company, l.corrects_line_id, l.sales_order_line_id, l.item_id, NULL),
+              v_stock)
+            ELSE v_damaged END;
+          PERFORM app._post_stock_movement(
+            l.item_id, v_loc, db.batch_id, 'customer_return', v_take, NULL, 'invoice_line', l.id,
+            CASE WHEN app._is_made_item(l.item_id) THEN NULL ELSE cn.project_id END, now(), 0);
+          v_left := v_left - v_take;
+        END LOOP;
+        IF v_left > 0 THEN
+          RAISE EXCEPTION 'batch_required';
+        END IF;
+      END IF;
+    END LOOP;
+
+    UPDATE public.invoices
+       SET status = 'posted', number = v_number, year = v_year,
+           display_number = app._company_display_number('credit_note', v_year, v_number), invoice_date = v_date,
+           seller_legal = v_seller, buyer_legal = v_buyer, posted_by = app.current_user_id(), posted_at = now()
+     WHERE id = cn.id;
+    RETURN v_number;
   END
   $function$;
 
@@ -2219,6 +2553,8 @@ ALTER FUNCTION app._invoice_deposit_plan(uuid) OWNER TO app_owner;
 ALTER FUNCTION app._invoice_deposits_match(uuid) OWNER TO app_owner;
 ALTER FUNCTION app._invoice_apply_deposits(uuid) OWNER TO app_owner;
 ALTER FUNCTION app._advance_line_ht(uuid) OWNER TO app_owner;
+ALTER FUNCTION app._credit_notes_over_rate(uuid, uuid, uuid, boolean) OWNER TO app_owner;
+ALTER FUNCTION app._order_deposit_room(uuid, uuid) OWNER TO app_owner;
 ALTER FUNCTION app._create_deposit_invoice(uuid, text, integer, bigint, date) OWNER TO app_owner;
 ALTER FUNCTION app.create_deposit_invoice_once(uuid, uuid, text, integer, bigint, date) OWNER TO app_owner;
 ALTER FUNCTION app.order_deposit_totals(uuid) OWNER TO app_owner;
@@ -2231,6 +2567,8 @@ REVOKE ALL ON FUNCTION app._invoice_deposit_plan(uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION app._invoice_deposits_match(uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION app._invoice_apply_deposits(uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION app._advance_line_ht(uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION app._credit_notes_over_rate(uuid, uuid, uuid, boolean) FROM PUBLIC;
+REVOKE ALL ON FUNCTION app._order_deposit_room(uuid, uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION app._create_deposit_invoice(uuid, text, integer, bigint, date) FROM PUBLIC;
 REVOKE ALL ON FUNCTION app.create_deposit_invoice_once(uuid, uuid, text, integer, bigint, date) FROM PUBLIC;
 REVOKE ALL ON FUNCTION app.order_deposit_totals(uuid) FROM PUBLIC;

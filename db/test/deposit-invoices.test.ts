@@ -236,7 +236,7 @@ describe('deposit creation', () => {
     ).rejects.toThrow('invalid_event');
   });
 
-  it('only on an open, unlocked order of the company (invalid_transition / not_found); sales.manage needed', async () => {
+  it('only on an open order of the company, locked or not (invalid_transition / not_found); sales.manage needed', async () => {
     const cu = await newCustomer(C, 'Client Etats');
     const closed = await order(C, cu, [{ rate: 2000, price: 100_000 }]);
     await t.asUser(owner(), (q) => q('SELECT app.close_sales_order($1)', [closed.id]));
@@ -246,7 +246,9 @@ describe('deposit creation', () => {
     await expect(deposit(C, cancelled, 'percent', 1000)).rejects.toThrow('invalid_transition');
     const locked = await order(C, cu, [{ rate: 2000, price: 100_000 }]);
     await t.asUser(owner(), (q) => q('SELECT app.lock_sales_order($1)', [locked.id]));
-    await expect(deposit(C, locked, 'percent', 1000)).rejects.toThrow('invalid_transition');
+    // A locked order is still invoiced (0059), so it takes a deposit (lead decision, review of #790).
+    const onLocked = await deposit(C, locked, 'percent', 1000);
+    expect(await header(onLocked)).toMatchObject({ is_deposit: true, ttc: 10_000 });
     const open = await order(C, cu, [{ rate: 2000, price: 100_000 }]);
     await expect(deposit(X, open, 'percent', 1000)).rejects.toThrow('not_found'); // another company's order
     await expect(t.asUser(owner(X), (q) => q('SELECT * FROM app.order_deposit_totals($1)', [open.id]))).rejects.toThrow('not_found');
@@ -583,5 +585,335 @@ describe('unchanged without a deposit', () => {
     await approveAndPost(C, fin);
     expect(await totals(o)).toEqual({ order: 600_000, deposits: 0, available: 0 });
     await salesChecksClean(C);
+  });
+});
+
+// ---------------------------------------------------------------------------------------------------------------------
+// Money review of #790 (2026-12-17): per-rate credit ceiling, re-opened deposit refund, room left for a deposit,
+// partial payments in encaissement, a long centime-exact sequence, an HT-price company, the 0 % buckets.
+// ---------------------------------------------------------------------------------------------------------------------
+type Vat = { line: string; rate: number; base: number; vat: number };
+const vatRows = (c: InvoicingCo): Promise<Vat[]> =>
+  admin<Vat>(
+    `SELECT r_line AS line, r_rate AS rate, sum(r_base)::int AS base, sum(r_vat)::int AS vat FROM app._ledger_vat_sales($1, app.today())
+      GROUP BY 1, 2 ORDER BY 1, 2 DESC`,
+    [c.co.companyId],
+  );
+const vatDelta = (a: Vat[], b: Vat[]): Vat[] =>
+  b
+    .map((r) => {
+      const o = a.find((x) => x.line === r.line && x.rate === r.rate);
+      return { line: r.line, rate: r.rate, base: r.base - (o?.base ?? 0), vat: r.vat - (o?.vat ?? 0) };
+    })
+    .filter((r) => r.base !== 0 || r.vat !== 0);
+const pay = (c: InvoicingCo, cu: string, doc: string, amount: number): Promise<unknown> =>
+  t.asUser(office(c), (q) =>
+    q(`SELECT app.record_customer_payment($1, 'transfer'::app.payment_method, $2, app.today(), '{}'::jsonb, NULL, $3::jsonb, NULL, NULL)`, [
+      cu,
+      amount,
+      JSON.stringify([{ document_id: doc, amount_centimes: amount }]),
+    ]),
+  );
+/** Posted documents' lines per rate, credit notes negative. */
+const postedPerRate = (docs: string[]): Promise<{ rate: number; ht: number; vat: number; ttc: number }[]> =>
+  admin(
+    `SELECT x.vat_rate_bp AS rate, sum(CASE WHEN i.kind = 'credit_note' THEN -x.ht_centimes ELSE x.ht_centimes END)::int AS ht,
+            sum(CASE WHEN i.kind = 'credit_note' THEN -x.vat_centimes ELSE x.vat_centimes END)::int AS vat,
+            sum(CASE WHEN i.kind = 'credit_note' THEN -x.ttc_centimes ELSE x.ttc_centimes END)::int AS ttc
+       FROM invoice_lines x JOIN invoices i ON i.id = x.invoice_id
+      WHERE i.id = ANY ($1::uuid[]) AND i.status = 'posted' GROUP BY 1 ORDER BY 1 DESC`,
+    [docs],
+  );
+const maxDeposit = async (o: Order, c: InvoicingCo = C): Promise<number> =>
+  (
+    await t.asUser(owner(c), (q) =>
+      q<{ m: number }>('SELECT max_new_deposit_ttc_centimes::int AS m FROM app.order_deposit_totals($1)', [o.id]),
+    )
+  )[0]!.m;
+
+describe('review of #790: credit notes on an invoice with deductions, per rate', () => {
+  for (const mode of ['rate', 'line'] as const) {
+    it(`${mode} rounding: all notes stay within the net at each rate (HT, VAT, TTC)`, async () => {
+      const cu = await newCustomer(C, `Client Plafond Taux ${mode}`);
+      // 20 %: 12 x 100 DH = 1 200 DH (1 000 + 200); 10 %: 1 100 DH (1 000 + 100). Deposit 50 %: 600 + 550.
+      const o = await order(C, cu, [{ rate: 2000, price: 10_000, qty: 12 }, { rate: 1000, price: 110_000 }]);
+      if (mode === 'line') {
+        await t.asAdmin(async (q) => {
+          await q('SET session_replication_role = replica');
+          await q(`UPDATE sales_orders SET vat_rounding = 'line' WHERE id = $1`, [o.id]);
+          await q('SET session_replication_role = origin');
+        });
+      }
+      const dep = await deposit(C, o, 'percent', 5000);
+      await approveAndPost(C, dep);
+      const fin = await finalInvoice(C, o, [{ line: 0, qty: 12, price: 10_000, rate: 2000 }, { line: 1, qty: 1, price: 110_000, rate: 1000 }]);
+      expect((await admin<{ r: string }>('SELECT vat_rounding AS r FROM invoices WHERE id = $1', [fin]))[0]!.r).toBe(mode);
+      await approveAndPost(C, fin); // net: 20 % 600 DH (500 + 100), 10 % 550 DH (500 + 50)
+      const [goods] = await lineIds(fin);
+      // 11 x 100 DH at 20 % = 1 100 DH > 600 DH net at 20 % (the total 1 150 DH would have let it through).
+      await expect(creditNote(C, fin, [{ line: goods!, qty: 11 }])).rejects.toThrow('over_credit');
+      const six = await creditNote(C, fin, [{ line: goods!, qty: 6 }]); // exactly the net at 20 %
+      expect(await header(six)).toMatchObject({ ht: 50_000, vat: 10_000, ttc: 60_000 });
+      await expect(creditNote(C, fin, [{ line: goods!, qty: 1 }])).rejects.toThrow('over_credit'); // the draft counts
+      await postCredit(C, six);
+      await expect(creditNote(C, fin, [{ line: goods!, qty: 1 }])).rejects.toThrow('over_credit');
+      expect(await customerAdvances(C, cu)).toBe(0);
+      await salesChecksClean(C);
+    });
+  }
+});
+
+describe('review of #790: a deposit opened again can be refunded', () => {
+  it('credited in part, a deduction credited back, then the rest credited: 4421 back to 0', async () => {
+    const cu = await newCustomer(C, 'Client Remboursement');
+    const o = await order(C, cu, [{ rate: 2000, price: 400_000, qty: 3 }]);
+    const dep = await deposit(C, o, 'percent', 5000); // 600 000 = 500 000 + 100 000
+    await approveAndPost(C, dep);
+    const f1 = await finalInvoice(C, o, [{ line: 0, qty: 1, price: 400_000, rate: 2000 }]); // deducts 400 000, net 0
+    await approveAndPost(C, f1);
+    const [depLine] = await lineIds(dep);
+    const c1 = await creditNote(C, dep, [{ line: depLine!, qty: 1 }]); // all that is left: 200 000
+    expect(await header(c1)).toMatchObject({ ht: 166_667, vat: 33_333, ttc: 200_000 });
+    await postCredit(C, c1);
+    await expect(creditNote(C, dep, [{ line: depLine!, qty: 1 }])).rejects.toThrow('over_credit'); // nothing left
+    const c2 = await creditNote(C, f1, (await lineIds(f1)).map((line) => ({ line, qty: 1 }))); // goods + deduction = 0
+    expect(await header(c2)).toMatchObject({ ttc: 0 });
+    await postCredit(C, c2);
+    expect((await totals(o)).available).toBe(400_000);
+    const c3 = await creditNote(C, dep, [{ line: depLine!, qty: 1 }]); // the 400 000 opened again
+    expect(await header(c3)).toMatchObject({ ht: 333_333, vat: 66_667, ttc: 400_000 });
+    await postCredit(C, c3);
+    expect(await totals(o)).toEqual({ order: 1_200_000, deposits: 0, available: 0 });
+    expect(await customerAdvances(C, cu)).toBe(0);
+    expect(await booked(C, [dep, f1], '7')).toBe(-333_333);
+    await salesChecksClean(C);
+    // The deposit no longer links the order; the credited ordinary invoice still does (0029 rule, unchanged): the
+    // order is closed, not cancelled.
+    await expect(t.asUser(owner(), (q) => q('SELECT app.cancel_sales_order($1)', [o.id]))).rejects.toThrow('document_linked');
+    await t.asUser(owner(), (q) => q('SELECT app.close_sales_order($1)', [o.id]));
+  });
+
+  it('a deposit with nothing deducted: cancelled in two notes by money, then the order is cancelled', async () => {
+    const cu = await newCustomer(C, 'Client Remboursement Seul');
+    const o = await order(C, cu, [{ rate: 2000, price: 500_000 }]);
+    const dep = await deposit(C, o, 'amount', 300_000);
+    await approveAndPost(C, dep);
+    const [l] = await lineIds(dep);
+    await expect(creditNote(C, dep, [{ line: l!, qty: 1.5 }])).rejects.toThrow('over_credit');
+    const a = await creditNote(C, dep, [{ line: l!, qty: 0.3 }]); // 90 000
+    expect(await header(a)).toMatchObject({ ttc: 90_000, vat: 15_000, ht: 75_000 });
+    await postCredit(C, a);
+    const b = await creditNote(C, dep, [{ line: l!, qty: 1 }]); // the rest, exactly
+    expect(await header(b)).toMatchObject({ ttc: 210_000, vat: 35_000, ht: 175_000 });
+    await postCredit(C, b);
+    await t.asUser(owner(), (q) => q('SELECT app.cancel_sales_order($1)', [o.id]));
+    expect(await customerAdvances(C, cu)).toBe(0);
+  });
+});
+
+describe('review of #790: room left for a deposit', () => {
+  it('the order TTC minus what is invoiced minus what live deposits still hold; exposed as max_new_deposit_ttc_centimes', async () => {
+    const cu = await newCustomer(C, 'Client Reste');
+    const o = await order(C, cu, [{ rate: 2000, price: 100_000, qty: 10 }]); // 1 000 000
+    expect(await maxDeposit(o)).toBe(999_999);
+    const f = await finalInvoice(C, o, [{ line: 0, qty: 8, price: 100_000, rate: 2000 }]); // a draft counts
+    expect(await maxDeposit(o)).toBe(199_999);
+    await approveAndPost(C, f);
+    await expect(deposit(C, o, 'amount', 900_000)).rejects.toThrow('deposit_over_order');
+    await expect(deposit(C, o, 'amount', 200_000)).rejects.toThrow('deposit_over_order');
+    await deposit(C, o, 'amount', 199_999);
+    expect(await maxDeposit(o)).toBe(0);
+  });
+
+  it('a deducted deposit is not counted twice; a credited invoice gives room back', async () => {
+    const cu = await newCustomer(C, 'Client Reste Deduit');
+    const o = await order(C, cu, [{ rate: 2000, price: 100_000, qty: 10 }]);
+    const dep = await deposit(C, o, 'amount', 300_000);
+    expect(await maxDeposit(o)).toBe(699_999);
+    await approveAndPost(C, dep);
+    const f = await finalInvoice(C, o, [{ line: 0, qty: 4, price: 100_000, rate: 2000 }]); // 400 000, deducts 300 000
+    await approveAndPost(C, f);
+    expect(await maxDeposit(o)).toBe(599_999); // 1 000 000 - 400 000 invoiced - 0 held
+    const [goods, ded] = await lineIds(f);
+    const cn = await creditNote(C, f, [{ line: goods!, qty: 4 }, { line: ded!, qty: 1 }]);
+    await postCredit(C, cn); // goods back, deduction back: 700 000 held by nobody but the deposit (300 000)
+    expect(await maxDeposit(o)).toBe(699_999);
+  });
+});
+
+describe('review of #790: encaissement with partial payments on the deposit and on the final', () => {
+  it('VAT due follows each payment; at the end the order VAT, once', async () => {
+    const cu = await newCustomer(C, 'Client Paiements Partiels');
+    const o = await order(C, cu, [{ rate: 2000, price: 600_000 }, { rate: 1000, price: 400_000 }]);
+    const b0 = await vatRows(C);
+    const dep = await deposit(C, o, 'percent', 3000); // 20 %: 180 000 (30 000); 10 %: 120 000 (10 909)
+    await approveAndPost(C, dep);
+    await pay(C, cu, dep, 150_000);
+    expect(vatDelta(b0, await vatRows(C))).toEqual([
+      { line: 'sales', rate: 2000, base: 75_000, vat: 15_000 },
+      { line: 'sales', rate: 1000, base: 54_546, vat: 5_455 },
+    ]);
+    const fin = await finalInvoice(C, o, [{ line: 0, qty: 1, price: 600_000, rate: 2000 }, { line: 1, qty: 1, price: 400_000, rate: 1000 }]);
+    await approveAndPost(C, fin); // net 700 000: VAT 70 000 + 25 455
+    expect(vatDelta(b0, await vatRows(C))).toEqual([
+      { line: 'sales', rate: 2000, base: 75_000, vat: 15_000 },
+      { line: 'sales', rate: 1000, base: 54_546, vat: 5_455 },
+    ]);
+    await pay(C, cu, fin, 350_000);
+    expect(vatDelta(b0, await vatRows(C))).toEqual([
+      { line: 'sales', rate: 2000, base: 250_000, vat: 50_000 },
+      { line: 'sales', rate: 1000, base: 181_819, vat: 18_183 },
+    ]);
+    await pay(C, cu, dep, 150_000);
+    await pay(C, cu, fin, 350_000);
+    expect(vatDelta(b0, await vatRows(C))).toEqual([
+      { line: 'sales', rate: 2000, base: 500_000, vat: 100_000 },
+      { line: 'sales', rate: 1000, base: 363_636, vat: 36_364 },
+    ]);
+    await salesChecksClean(C);
+  });
+});
+
+describe('review of #790: two deposits, three rates with 0 %, three partial finals, a credit note, a re-invoice', () => {
+  it('every centime accounted for', async () => {
+    const cu = await newCustomer(C, 'Client Sequence');
+    // Per rate: 20 % 99 999 (83 332 + 16 667), 10 % 33 333 (30 303 + 3 030), 0 % 23 331. TTC 156 663.
+    const o = await order(C, cu, [
+      { rate: 2000, price: 33_333, qty: 3 },
+      { rate: 1000, price: 11_111, qty: 3 },
+      { rate: 0, price: 7_777, qty: 3 },
+    ]);
+    const d1 = await deposit(C, o, 'percent', 3333);
+    const d2 = await deposit(C, o, 'amount', 12_345);
+    const fig = async (id: string) => (await lines(id)).map(({ rate, ht, vat, ttc }) => ({ rate, ht, vat, ttc }));
+    expect(await fig(d1)).toEqual([
+      { rate: 2000, ht: 27_775, vat: 5_555, ttc: 33_330 },
+      { rate: 1000, ht: 10_100, vat: 1_010, ttc: 11_110 },
+      { rate: 0, ht: 7_776, vat: 0, ttc: 7_776 },
+    ]);
+    expect(await fig(d2)).toEqual([
+      { rate: 2000, ht: 6_567, vat: 1_313, ttc: 7_880 },
+      { rate: 1000, ht: 2_388, vat: 239, ttc: 2_627 },
+      { rate: 0, ht: 1_838, vat: 0, ttc: 1_838 },
+    ]);
+    await approveAndPost(C, d1);
+    await approveAndPost(C, d2);
+    const one = [
+      { line: 0, qty: 1, price: 33_333, rate: 2000 },
+      { line: 1, qty: 1, price: 11_111, rate: 1000 },
+      { line: 2, qty: 1, price: 7_777, rate: 0 },
+    ];
+    const ded = async (id: string) => (await deductions(id)).map(({ rate, ht, vat, ttc }) => ({ rate, ht, vat, ttc }));
+    const f1 = await finalInvoice(C, o, one);
+    expect(await ded(f1)).toEqual([
+      { rate: 2000, ht: -27_775, vat: -5_555, ttc: -33_330 },
+      { rate: 1000, ht: -10_100, vat: -1_010, ttc: -11_110 },
+      { rate: 0, ht: -7_776, vat: 0, ttc: -7_776 },
+      { rate: 2000, ht: -2, vat: -1, ttc: -3 },
+      { rate: 1000, ht: -1, vat: 0, ttc: -1 },
+      { rate: 0, ht: -1, vat: 0, ttc: -1 },
+    ]);
+    expect(await header(f1)).toMatchObject({ ht: 0, vat: 0, ttc: 0 });
+    await approveAndPost(C, f1);
+    const rest = [
+      { rate: 2000, ht: -6_565, vat: -1_312, ttc: -7_877 },
+      { rate: 1000, ht: -2_387, vat: -239, ttc: -2_626 },
+      { rate: 0, ht: -1_837, vat: 0, ttc: -1_837 },
+    ];
+    const f2 = await finalInvoice(C, o, one);
+    expect(await ded(f2)).toEqual(rest);
+    expect(await header(f2)).toMatchObject({ ht: 34_866, vat: 5_015, ttc: 39_881 });
+    await approveAndPost(C, f2);
+    expect((await totals(o)).available).toBe(0);
+    const cn = await creditNote(C, f2, (await lineIds(f2)).map((line) => ({ line, qty: 1 })));
+    expect(await header(cn)).toMatchObject({ ht: 34_866, vat: 5_015, ttc: 39_881 });
+    await postCredit(C, cn);
+    expect((await totals(o)).available).toBe(12_340);
+    const f3 = await finalInvoice(C, o, one);
+    expect(await ded(f3)).toEqual(rest);
+    await approveAndPost(C, f3);
+    const f4 = await finalInvoice(C, o, one); // the third part again (the one credited): nothing left to deduct
+    expect(await ded(f4)).toEqual([]);
+    expect(await header(f4)).toMatchObject({ ht: 45_655, vat: 6_566, ttc: 52_221 });
+    await approveAndPost(C, f4);
+    const docs = [d1, d2, f1, f2, cn, f3, f4];
+    // Three invoices of 33 333 at 20 % round to 5 556 VAT each: 1 centime more VAT than the order's 16 667 (the same
+    // without a deposit); the deposits change nothing to it.
+    expect(await postedPerRate(docs)).toEqual([
+      { rate: 2000, ht: 83_331, vat: 16_668, ttc: 99_999 },
+      { rate: 1000, ht: 30_303, vat: 3_030, ttc: 33_333 },
+      { rate: 0, ht: 23_331, vat: 0, ttc: 23_331 },
+    ]);
+    expect(await customerAdvances(C, cu)).toBe(0);
+    expect(await booked(C, docs, '7')).toBe(-136_965);
+    expect(await booked(C, docs, '4455')).toBe(-19_698);
+    expect(await booked(C, docs, '3421')).toBe(156_663);
+    await salesChecksClean(C);
+  });
+});
+
+describe('review of #790: a company with prices before VAT (HT)', () => {
+  it('deposit in TTC, deductions on HT invoices, exact rest, ledger clean', async () => {
+    const H = await seedInvoicing(t, 'Atelier Acompte HT');
+    await admin('UPDATE companies SET prices_include_vat = false WHERE id = $1', [H.co.companyId]);
+    await ledgerOn(t, H.co.companyId);
+    const cu = await newCustomer(H, 'Client HT');
+    const o = await order(H, cu, [{ rate: 2000, price: 100_000, qty: 3 }]); // 300 000 HT, 360 000 TTC
+    expect(await totals(o, H)).toMatchObject({ order: 360_000 });
+    const dep = await deposit(H, o, 'percent', 5000); // 180 000 TTC = 150 000 + 30 000
+    expect(await header(dep)).toMatchObject({ ht: 150_000, vat: 30_000, ttc: 180_000 });
+    await approveAndPost(H, dep);
+    const a = await finalInvoice(H, o, [{ line: 0, qty: 1, price: 100_000, rate: 2000 }]); // 120 000 TTC: all deducted
+    expect((await deductions(a)).map(({ ht, vat, ttc }) => ({ ht, vat, ttc }))).toEqual([{ ht: -100_000, vat: -20_000, ttc: -120_000 }]);
+    const unit = (await admin<{ u: number }>('SELECT unit_price_centimes::int AS u FROM invoice_lines WHERE invoice_id = $1 AND deducts_invoice_id IS NOT NULL', [a]))[0]!.u;
+    expect(unit).toBe(-100_000); // an HT invoice shows the deduction at its HT
+    expect(await header(a)).toMatchObject({ ht: 0, vat: 0, ttc: 0 });
+    await approveAndPost(H, a);
+    const b = await finalInvoice(H, o, [{ line: 0, qty: 2, price: 100_000, rate: 2000 }]);
+    expect((await deductions(b)).map(({ ht, vat, ttc }) => ({ ht, vat, ttc }))).toEqual([{ ht: -50_000, vat: -10_000, ttc: -60_000 }]);
+    expect(await header(b)).toMatchObject({ ht: 150_000, vat: 30_000, ttc: 180_000 });
+    await approveAndPost(H, b);
+    expect(await customerAdvances(H, cu)).toBe(0);
+    expect(await booked(H, [dep, a, b], '7')).toBe(-300_000);
+    expect(await booked(H, [dep, a, b], '4455')).toBe(-60_000);
+    await salesChecksClean(H);
+  });
+});
+
+describe('review of #790: 0 % deduction lines and the exemption buckets', () => {
+  it('a deduction takes the deposit line evidence: it nets the bucket the deposit was declared in', async () => {
+    const cu = await newCustomer(D, 'Client Exoneration');
+    const o = await order(D, cu, [{ rate: 0, price: 100_000 }, { rate: 2000, price: 120_000 }]);
+    const before = await vatRows(D);
+    const dep = await deposit(D, o, 'percent', 5000); // 0 %: 50 000; 20 %: 60 000
+    await addZeroRateEvidence(t, office(D), dep, '92');
+    await approveAndPost(D, dep);
+    const fin = await finalInvoice(D, o, [{ line: 0, qty: 1, price: 100_000, rate: 0 }, { line: 1, qty: 1, price: 120_000, rate: 2000 }]);
+    const zero = (await lines(fin)).filter((l) => l.rate === 0);
+    expect(zero.map((l) => l.ttc)).toEqual([100_000, -50_000]);
+    const ev = await admin<{ a: string | null }>(
+      'SELECT vat_exemption_article AS a FROM invoice_lines WHERE invoice_id = $1 AND vat_rate_bp = 0 AND deducts_invoice_id IS NOT NULL',
+      [fin],
+    );
+    expect(ev).toEqual([{ a: '92' }]);
+    // Same evidence on the invoice's own 0 % line: one bucket, the order's 0 % once.
+    await addZeroRateEvidence(t, office(D), fin, '92');
+    await approveAndPost(D, fin);
+    const kind = (await admin<{ k: string }>(`SELECT app._sales_vat_exemption_kind('92') AS k`))[0]!.k;
+    expect(vatDelta(before, await vatRows(D)).filter((r) => r.rate === 0)).toEqual([{ line: `exempt:${kind}`, rate: 0, base: 100_000, vat: 0 }]);
+    // Another article on the final's own 0 % line: the deposit's bucket nets to 0, the final's carries the whole 0 %.
+    const cu2 = await newCustomer(D, 'Client Exoneration Autre');
+    const o2 = await order(D, cu2, [{ rate: 0, price: 100_000 }]);
+    const b2 = await vatRows(D);
+    const dep2 = await deposit(D, o2, 'percent', 5000);
+    await addZeroRateEvidence(t, office(D), dep2, '92');
+    await approveAndPost(D, dep2);
+    const fin2 = await finalInvoice(D, o2, [{ line: 0, qty: 1, price: 100_000, rate: 0 }]);
+    await addZeroRateEvidence(t, office(D), fin2, '91');
+    await approveAndPost(D, fin2);
+    const k91 = (await admin<{ k: string }>(`SELECT app._sales_vat_exemption_kind('91') AS k`))[0]!.k;
+    const d = vatDelta(b2, await vatRows(D));
+    expect(d.find((r) => r.line === `exempt:${kind}`)?.base ?? 0).toBe(k91 === kind ? 100_000 : 0);
+    expect(d.find((r) => r.line === `exempt:${k91}`)!.base).toBe(100_000);
   });
 });
