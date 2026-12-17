@@ -9,10 +9,11 @@ const CDG = 'Demande de constitution de cautionnement provisoire et notice au ve
 export default [
   {
     slug: 'repondre-appel-offres-maroc',
-    title: 'Répondre à un appel d’offres au Maroc, étape par étape',
-    description: 'Répondre à un appel d’offres de marché public au Maroc : décision, lecture du dossier, pièces, prix, caution, dépôt électronique et suites.',
+    title: 'Répondre à un appel d’offres au Maroc : étapes et pièces',
+    description: 'Répondre à un appel d’offres public au Maroc en 6 étapes : décision, dossier, pièces administratives et techniques, offre financière, caution, dépôt.',
+    modified: '2026-12-17',
     h1: 'Comment répondre à un appel d’offres au Maroc, étape par étape',
-    lead: 'Un pli écarté pour une pièce manquante coûte autant de travail qu’un pli retenu. Voici l’ordre des opérations, de la décision de soumissionner jusqu’à la notification.',
+    lead: 'Pour répondre à un appel d’offres au Maroc, téléchargez le dossier sur le portail des marchés publics, réunissez les pièces administratives et techniques, chiffrez le bordereau, faites établir la caution provisoire si elle est exigée, puis déposez le pli signé électroniquement avant l’heure limite. Voici chaque étape dans l’ordre.',
     crumb: 'Répondre à un appel d’offres',
     card: ['Répondre à un appel d’offres', 'De la décision de soumissionner au dépôt électronique, puis aux suites de l’ouverture des plis.'],
     keywords: [
@@ -34,7 +35,7 @@ export default [
       },
       {
         id: 'dossier', h2: 'Étape 2 : télécharger le dossier et lever les doutes', toc: 'Le dossier',
-        body: `<p>Le dossier se télécharge sur le portail et il est remis gratuitement, à l’exception de certains plans et documents techniques. Il réunit notamment le cahier des prescriptions spéciales, le règlement de consultation, les modèles de l’acte d’engagement et du bordereau, et la déclaration sur l’honneur. Notre article <a href="articles/lire-cps-reglement-consultation.html">lire le CPS et le règlement de consultation</a> propose une grille de lecture.</p>
+        body: `<p>Le dossier se télécharge sur le portail et il est remis gratuitement, à l’exception de certains plans et documents techniques. Il réunit notamment le cahier des prescriptions spéciales, le règlement de consultation, les modèles de l’acte d’engagement et du bordereau, et la déclaration sur l’honneur. Notre article <a href="articles/lire-cps-reglement-consultation.html">lire le CPS et le règlement de consultation</a> propose une grille de lecture, et notre <a href="guide-marches-publics-maroc.html">guide des marchés publics</a> explique les mots du dossier.</p>
 <p>Une question se pose par écrit, avec une date certaine. Elle doit parvenir au maître d’ouvrage au moins sept jours avant l’ouverture des plis, et la réponse intervient au plus tard trois jours avant. Elle est communiquée aux autres concurrents. Si le délai de préparation vous paraît trop court pour des prestations complexes, un report peut être demandé pendant la première moitié du délai de publicité ; il n’est accordé qu’une fois, à l’appréciation de l’acheteur.</p>
 <p>Surveillez aussi les modifications du dossier : elles peuvent intervenir jusqu’à sept jours avant la séance, et au-delà par un avis rectificatif qui la reporte.</p>`,
       },
@@ -78,10 +79,11 @@ export default [
   },
   {
     slug: 'cautionnement-provisoire',
-    title: 'Cautionnement provisoire : constituer et récupérer',
-    description: 'Cautionnement provisoire d’un marché public au Maroc : montant maximal, constitution, motifs de rejet, cas de confiscation et mainlevée.',
-    h1: 'Le cautionnement provisoire : à quoi il sert, comment le constituer et le récupérer',
-    lead: 'Cette garantie accompagne votre offre. Mal rédigée, elle fait écarter le pli ; oubliée après la procédure, elle immobilise inutilement votre trésorerie ou votre plafond bancaire.',
+    title: 'Cautionnement provisoire : montant (2 % max) et mainlevée',
+    description: 'Cautionnement provisoire : au plus 2 % de l’estimation, fixé par l’avis, rendu 48 h après l’envoi de la lettre aux concurrents écartés. Constitution.',
+    modified: '2026-12-17',
+    h1: 'Cautionnement provisoire : montant, constitution et mainlevée',
+    lead: 'Le cautionnement provisoire est la garantie qui accompagne votre offre dans un marché public. Son montant, écrit dans l’avis, ne dépasse pas 2 % de l’estimation du maître d’ouvrage. Il vous est rendu si votre offre est écartée ; il peut rester acquis à l’acheteur si vous retirez l’offre ou refusez de signer.',
     crumb: 'Cautionnement provisoire',
     card: ['Cautionnement provisoire', 'Montant, constitution, rejet, confiscation et restitution de la garantie de soumission.'],
     keywords: [
@@ -98,7 +100,7 @@ export default [
       {
         id: 'role', h2: 'À quoi sert cette garantie', toc: 'Rôle',
         body: `<p>Le cautionnement provisoire couvre le sérieux de la soumission. Il protège l’acheteur public contre un concurrent qui retire son offre, refuse de signer ou ne donne pas suite à l’attribution. Il ne garantit pas la bonne exécution des travaux : ce rôle revient au cautionnement définitif, expliqué dans <a href="articles/caution-definitive-retenue-garantie.html">caution définitive et retenue de garantie</a>.</p>
-<p>Il n’est pas systématique. Lorsque le maître d’ouvrage l’exige, le cahier des prescriptions spéciales fixe la garantie à produire et l’avis indique sa valeur en dirhams.</p>`,
+<p>Il n’est pas systématique. Lorsque le maître d’ouvrage l’exige, le cahier des prescriptions spéciales fixe la garantie à produire et l’avis indique sa valeur en dirhams. Les autres mots du dossier sont expliqués dans notre <a href="guide-marches-publics-maroc.html">guide des marchés publics</a>.</p>`,
       },
       {
         id: 'montant', h2: 'Montant du cautionnement provisoire : un plafond de 2 %', toc: 'Montant',
@@ -145,10 +147,11 @@ export default [
   },
   {
     slug: 'caution-definitive-retenue-garantie',
-    title: 'Caution définitive et retenue de garantie au Maroc',
-    description: 'Marchés de travaux au Maroc : taux, délais, remplacement par caution bancaire et mainlevée du cautionnement définitif et de la retenue de garantie.',
-    h1: 'Cautionnement définitif et retenue de garantie : différences, mainlevée et restitution',
-    lead: 'Les deux protègent le maître d’ouvrage jusqu’à la réception définitive, mais ils ne se constituent ni au même moment ni de la même façon. Leur coût en trésorerie se prévoit avant de soumissionner.',
+    title: 'Caution définitive et retenue de garantie : taux et calcul',
+    description: 'Sauf clause du CPS : caution définitive de 3 % du marché sous 20 jours, retenue de 10 % par acompte plafonnée à 7 %, rendues à la réception définitive.',
+    modified: '2026-12-17',
+    h1: 'Caution définitive et retenue de garantie au Maroc : taux, calcul et mainlevée',
+    lead: 'Sauf clause contraire du CPS, le cautionnement définitif vaut 3 % du montant initial du marché et se constitue dans les 20 jours suivant la notification de l’approbation ; la retenue de garantie prélève 10 % de chaque acompte jusqu’à 7 % du marché. Les deux sont libérés à la réception définitive.',
     crumb: 'Caution définitive et retenue',
     card: ['Caution définitive et retenue de garantie', 'Taux, délais, exemple chiffré et restitution des garanties d’un marché de travaux.'],
     keywords: [
@@ -163,8 +166,9 @@ export default [
     sections: [
       {
         id: 'difference', h2: 'Deux garanties, deux mécanismes', toc: 'Différences',
-        body: `<p>Dans les marchés de travaux régis par le CCAG-Travaux, les garanties pécuniaires sont le cautionnement provisoire, le cautionnement définitif et la retenue de garantie. Le cahier des prescriptions spéciales fixe leur importance et peut dispenser le titulaire de tout ou partie.</p>
-<table><thead><tr><th></th><th>Cautionnement définitif</th><th>Retenue de garantie</th></tr></thead><tbody><tr><td>Naissance</td><td>Constitué après la notification de l’approbation</td><td>Prélevée sur les acomptes au fil des paiements</td></tr><tr><td>Taux à défaut de clause du CPS</td><td>3 % du montant initial</td><td>10 % de chaque acompte</td></tr><tr><td>Limite</td><td>Montant fixé au départ</td><td>Arrêt à 7 % du montant initial augmenté des avenants</td></tr><tr><td>Fin</td><td>Réception définitive</td><td>Réception définitive</td></tr></tbody></table>`,
+        body: `<p>Dans les marchés de travaux régis par le CCAG-Travaux, les garanties pécuniaires sont le <a href="articles/cautionnement-provisoire.html">cautionnement provisoire</a>, le cautionnement définitif et la retenue de garantie. Le cahier des prescriptions spéciales fixe leur importance et peut dispenser le titulaire de tout ou partie.</p>
+<table><thead><tr><th></th><th>Cautionnement définitif</th><th>Retenue de garantie</th></tr></thead><tbody><tr><td>Naissance</td><td>Constitué après la notification de l’approbation</td><td>Prélevée sur les acomptes au fil des paiements</td></tr><tr><td>Taux à défaut de clause du CPS</td><td>3 % du montant initial</td><td>10 % de chaque acompte</td></tr><tr><td>Limite</td><td>Montant fixé au départ</td><td>Arrêt à 7 % du montant initial augmenté des avenants</td></tr><tr><td>Fin</td><td>Réception définitive</td><td>Réception définitive</td></tr></tbody></table>
+<p>Les définitions de ces garanties figurent aussi dans notre <a href="guide-marches-publics-maroc.html">guide des marchés publics</a>.</p>`,
       },
       {
         id: 'definitif', h2: 'Constituer le cautionnement définitif', toc: 'Cautionnement définitif',
@@ -177,7 +181,7 @@ export default [
         body: `<p>Le calcul de la retenue de garantie d’un marché public au Maroc part des acomptes. À défaut de clause différente, chaque acompte est payé après retenue d’un dixième. La retenue cesse de croître lorsqu’elle atteint 7 % du montant initial, augmenté le cas échéant des avenants. Le CPS peut aussi prévoir un paiement sans retenue.</p>
 <p><strong>Exemple inventé :</strong> marché de 1 500 000 DH toutes taxes comprises, sans avenant. Le cautionnement définitif est de 45 000 DH et le plafond de retenue de 105 000 DH.</p>
 <table><thead><tr><th>Acompte</th><th>Travaux de la période</th><th>Retenue</th><th>Retenue cumulée</th><th>Net</th></tr></thead><tbody><tr><td>1</td><td>300 000</td><td>30 000</td><td>30 000</td><td>270 000</td></tr><tr><td>2</td><td>500 000</td><td>50 000</td><td>80 000</td><td>450 000</td></tr><tr><td>3</td><td>400 000</td><td>25 000</td><td>105 000</td><td>375 000</td></tr><tr><td>4</td><td>300 000</td><td>0</td><td>105 000</td><td>300 000</td></tr></tbody></table>
-<p>Au troisième acompte, un dixième ferait 40 000 DH, mais seuls 25 000 DH manquent pour atteindre le plafond. L’exemple ignore les avances, la révision des prix et les pénalités, qui modifient un décompte réel.</p>`,
+<p>Au troisième acompte, un dixième ferait 40 000 DH, mais seuls 25 000 DH manquent pour atteindre le plafond. L’exemple ignore les avances, la révision des prix et les pénalités, qui modifient un décompte réel. Refaites le calcul avec vos chiffres dans notre <a href="outils/calculateur-retenue-garantie-btp.html">calculateur de retenue de garantie</a> ; la retenue s’inscrit sur chaque <a href="articles/attachements-decomptes-travaux.html">décompte provisoire</a>.</p>`,
       },
       {
         id: 'remplacer', h2: 'Remplacer la retenue par une caution', toc: 'Remplacement',
@@ -267,10 +271,11 @@ export default [
   },
   {
     slug: 'bordereau-prix-offre-financiere',
-    title: 'Bordereau des prix et offre financière au Maroc',
-    description: 'Préparer le bordereau des prix et le détail estimatif d’un marché public : sous-détail, contrôles, offres excessives et prix de référence.',
-    h1: 'Bordereau des prix et détail estimatif : préparer son offre financière',
-    lead: 'Un bon prix couvre le chantier réel, laisse une marge et reste lisible pour la commission. Méthode, contrôles de forme et calcul du prix de référence avec un exemple inventé.',
+    title: 'Bordereau des prix (BPDE) : remplir l’offre financière',
+    description: 'Le bordereau des prix-détail estimatif (BPDE) donne le prix de chaque poste et le total de l’offre. Sous-détail chiffré, contrôles et modèle Excel.',
+    modified: '2026-12-17',
+    h1: 'Bordereau des prix-détail estimatif (BPDE) : préparer son offre financière',
+    lead: 'Le bordereau des prix-détail estimatif (BPDE) donne un prix unitaire pour chaque poste du dossier et le multiplie par les quantités prévues : son total, reporté sur l’acte d’engagement, est votre offre. Voici la méthode, les contrôles de forme, le prix de référence avec un exemple inventé, et un modèle Excel.',
     crumb: 'Offre financière',
     card: ['Bordereau et offre financière', 'Construire ses prix, éviter les erreurs de forme et comprendre le prix de référence.'],
     keywords: [
@@ -286,7 +291,7 @@ export default [
       {
         id: 'composition', h2: 'Ce que comprend l’offre', toc: 'Composition',
         body: `<p>L’offre financière d’un marché public au Maroc comprend l’acte d’engagement et, pour un marché à prix unitaires, le bordereau des prix et le détail estimatif, parfois réunis en un seul bordereau des prix-détail estimatif. Pour un marché à prix global, il s’agit du bordereau du prix global et de la décomposition du montant global. S’ajoutent, quand le dossier les demande, le sous-détail des prix et le bordereau des prix pour approvisionnements.</p>
-<p>Partez toujours du modèle remis dans le dossier. Le bordereau des prix-détail estimatif, que l’on appelle aussi bordereau des prix estimatif, se remplit ligne par ligne sans en changer la forme. L’acte d’engagement d’un marché public, lui, vous lie sur le prix total.</p>
+<p>Partez toujours du modèle remis dans le dossier. Le bordereau des prix-détail estimatif, que l’on appelle aussi bordereau des prix estimatif, se remplit ligne par ligne sans en changer la forme. Pour vous entraîner ou contrôler vos totaux, notre <a href="modeles/modele-bordereau-prix-bpde-checklist-marches-publics.html">modèle Excel de BPDE</a> calcule le HT, la TVA et le TTC. L’acte d’engagement d’un marché public, lui, vous lie sur le prix total.</p>
 <p>La différence a des effets pendant l’exécution. À prix unitaires, les sommes dues résultent des quantités réellement exécutées. À prix global, le forfait couvre les prestations prévues, même si une quantité de la décomposition était mal estimée.</p>`,
       },
       {

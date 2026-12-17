@@ -1,10 +1,11 @@
 export default [
   {
     slug: 'facture-avoir-retour-client',
-    title: 'Comment faire une facture d’avoir après un retour ?',
-    description: 'Préparez un avoir client, calculez le montant au prix net et suivez séparément le retour en stock et le règlement. Exemple chiffré en dirhams.',
-    h1: 'Comment faire une facture d’avoir après un retour client ?',
-    lead: 'Quand un client retourne une partie d’une vente déjà facturée, l’avoir garde la trace du montant corrigé. Il faut aussi décider du sort des articles et de ce que le client doit encore payer ou recevoir.',
+    title: 'Facture d’avoir après un retour : calcul et exemple en DH',
+    description: 'L’avoir corrige une facture émise : son numéro, la facture d’origine, les unités reprises au prix net (3 × 225 DH = 675 DH HT) et le solde client.',
+    modified: '2026-12-17',
+    h1: 'Comment faire une facture d’avoir après un retour client : calcul et exemple',
+    lead: 'La facture d’avoir corrige une facture déjà émise : elle porte son propre numéro et sa date, renvoie à la facture d’origine et crédite le client des unités reprises, calculées au prix net. Il reste ensuite à décider du sort des articles et de ce que le client doit encore payer ou recevoir.',
     crumb: 'Facture d’avoir',
     card: ['Facture d’avoir après un retour', 'Relier retour, facture et avoir, puis calculer le solde client en dirhams.'],
     keywords: [

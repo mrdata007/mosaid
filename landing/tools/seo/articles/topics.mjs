@@ -24,7 +24,7 @@ export const TOPICS = [
   ['tva-maroc-preparer-declaration', 'factures', 'comptabilite-facturation-maroc.html', 'ar-mouhasaba-fawtara.html', 'TVA au Maroc : préparer les pièces avant la déclaration'],
   ['facturation-electronique-maroc', 'factures', 'comptabilite-facturation-maroc.html', 'ar-mouhasaba-fawtara.html', 'Facturation électronique au Maroc : ce qui est officiel et comment se préparer'],
   ['delais-paiement-relance-impayes', 'factures', 'comptabilite-facturation-maroc.html', 'ar-mouhasaba-fawtara.html', 'Délais de paiement et relance des impayés'],
-  ['cheques-lcn-portefeuille', 'factures', 'logiciel-gestion-commerciale-negoce.html', 'ar-mouhasaba-fawtara.html', 'Chèques et lettres de change (LCN) : suivre son portefeuille d’effets'],
+  ['cheques-lcn-portefeuille', 'factures', 'logiciel-cheques-lcn-maroc.html', 'ar-cheques-lcn.html', 'Chèques et lettres de change (LCN) : suivre son portefeuille d’effets'],
   ['inventaire-stock-minimum', 'terrain', 'logiciel-gestion-stock-achats.html', 'ar-mouhasaba-fawtara.html', 'Inventaire, stock minimum et lots : tenir un stock juste'],
   ['pointage-ouvriers-chantier', 'terrain', 'logiciel-btp-suivi-chantier.html', 'ar-erp.html', 'Le pointage des ouvriers sur chantier : la fiche, les contrôles et les erreurs courantes'],
   ['situation-travaux-suivi-chantier', 'terrain', 'logiciel-btp-suivi-chantier.html', 'ar-safaqat-oumoumia.html', 'La situation de travaux : suivre l’avancement et facturer'],

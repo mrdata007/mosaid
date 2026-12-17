@@ -10,10 +10,11 @@ const LOI0908 = 'Loi n° 09-08 sur la protection des données à caractère pers
 export default [
   {
     slug: 'attachements-decomptes-travaux',
-    title: 'Attachements et décomptes d’un marché de travaux',
-    description: 'Attachement des travaux, décompte provisoire et définitif d’un marché public au Maroc : délais, exemple chiffré, réserves et paiement.',
-    h1: 'Attachements et décomptes dans un marché de travaux',
-    lead: 'Être payé suppose de prouver ce qui a été exécuté. La chaîne va du relevé sur le chantier au décompte, puis au règlement : chaque maillon a sa date.',
+    title: 'Attachement des travaux : exemple, modèle et décompte',
+    description: 'L’attachement relève chaque mois les quantités exécutées ; le décompte les valorise et fixe l’acompte. Exemple chiffré, délais CCAG-Travaux, modèle Excel.',
+    modified: '2026-12-17',
+    h1: 'Attachement des travaux et décompte : exemple, délais et modèle',
+    lead: 'L’attachement des travaux est le relevé, au moins mensuel, des quantités exécutées par l’entreprise ; le décompte applique ensuite les prix du bordereau à ces quantités et fixe l’acompte à payer. Voici un exemple, les délais du CCAG-Travaux et un modèle Excel à télécharger.',
     crumb: 'Attachements et décomptes',
     card: ['Attachements et décomptes', 'Du relevé de chantier au paiement : délais du CCAG-Travaux, exemple et réserves.'],
     keywords: [
@@ -32,7 +33,7 @@ export default [
 <p>C’est l’entrepreneur qui l’établit, au fur et à mesure et au moins à la fin de chaque mois, à partir des constatations sur le chantier. Les ouvrages qui seront cachés, comme des fondations ou des réseaux enterrés, doivent être relevés contradictoirement avec l’agent chargé du suivi avant d’être recouverts.</p>
 <h3>Exemple d’attachement des travaux (données inventées)</h3>
 <table><thead><tr><th>Poste</th><th>Désignation</th><th>Unité</th><th>Antérieur</th><th>Mois</th><th>Cumul</th></tr></thead><tbody><tr><td>2.1</td><td>Béton de fondation</td><td>m3</td><td>40</td><td>25</td><td>65</td></tr><tr><td>3.4</td><td>Maçonnerie en agglos</td><td>m2</td><td>0</td><td>180</td><td>180</td></tr></tbody></table>
-<p>Joignez les métrés détaillés, des photos datées et les résultats d’essais utiles.</p>`,
+<p>Joignez les métrés détaillés, des photos datées et les résultats d’essais utiles. Pour partir d’une trame, téléchargez notre <a href="modeles/modele-situation-travaux-decompte-btp-excel.html">modèle Excel d’attachement, de situation et de décompte</a> ; le vocabulaire du marché est repris dans notre <a href="guide-marches-publics-maroc.html">guide des marchés publics</a>.</p>`,
       },
       {
         id: 'delais', h2: 'Remise, rectifications et acceptation', toc: 'Acceptation',
@@ -130,10 +131,11 @@ export default [
   },
   {
     slug: 'penalites-retard-reception-travaux',
-    title: 'Pénalités de retard et réception des travaux',
-    description: 'Pénalités de retard d’un marché public de travaux au Maroc : calcul, plafond, réception provisoire, garantie et réception définitive.',
-    h1: 'Pénalités de retard et réception des travaux, provisoire puis définitive',
-    lead: 'La fin d’un chantier public se joue sur des dates. Comprendre comment le retard se compte et comment les réceptions se prononcent évite de découvrir les retenues sur le dernier paiement.',
+    title: 'Pénalités de retard travaux publics : calcul, plafond 8 %',
+    description: 'Pénalités de retard d’un marché public de travaux : 1/1000 du montant par jour calendaire, plafond de 8 %, sauf clause du CPS. Exemple et réceptions.',
+    modified: '2026-12-17',
+    h1: 'Pénalités de retard d’un marché de travaux : calcul, plafond et réception des travaux',
+    lead: 'Sauf clause différente du CPS, la pénalité de retard d’un marché de travaux est de 1/1000 du montant du marché par jour calendaire, plafonnée à 8 % ; elle est déduite d’office des sommes dues. Voici le calcul avec un exemple, puis les réceptions provisoire et définitive qui ferment le chantier.',
     crumb: 'Pénalités et réceptions',
     card: ['Pénalités et réception des travaux', 'Calcul du retard, plafonds, force majeure, réceptions et délai de garantie.'],
     keywords: [
@@ -150,7 +152,7 @@ export default [
         id: 'delai', h2: 'D’abord, bien compter le délai', toc: 'Délai',
         body: `<p>Dans le CCAG-Travaux, le délai d’exécution court à partir de la date fixée par l’ordre de service de commencement. Un délai exprimé en jours se compte en jours de calendrier. S’il finit un jour férié ou chômé, il est prolongé jusqu’à la fin du premier jour ouvrable suivant. Le CPS peut ajouter des délais partiels.</p>
 <p>Des délais supplémentaires sont possibles en cas de force majeure, d’ajournement partiel, d’augmentation de la masse des travaux ou de travaux supplémentaires. Ils se formalisent ; un accord verbal sur le chantier ne protège pas.</p>
-<p>Un ordre de service que vous contestez se retourne signé avec la mention « signé avec réserve », et les réserves s’expliquent par écrit dans les dix jours.</p>`,
+<p>Un ordre de service que vous contestez se retourne signé avec la mention « signé avec réserve », et les réserves s’expliquent par écrit dans les dix jours. Les termes du marché (ordre de service, réception, décompte) sont définis dans notre <a href="guide-marches-publics-maroc.html">guide des marchés publics</a>.</p>`,
       },
       {
         id: 'calcul', h2: 'Calcul de la pénalité de retard', toc: 'Calcul',

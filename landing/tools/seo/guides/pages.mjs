@@ -147,22 +147,31 @@ const GUIDES = [
     file: 'guides/gestion-lcn-cheques-maroc-incidents-bam.html',
     lang: 'fr',
     updated,
+    modified: '2026-12-17',
     parent: 'guides/index.html',
     crumb: 'Guide LCN et chèques Maroc',
     article: true,
-    title: 'LCN et chèques au Maroc : aval, escompte et impayés | Mosaid',
-    description: 'Guide complet de la lettre de change normalisée (LCN) et du chèque au Maroc : mentions obligatoires, aval, escompte, prorogation et incidents Bank Al-Maghrib.',
-    h1: 'Gestion des LCN (lettres de change normalisées) et chèques au Maroc',
-    lead: 'Maîtrisez le cycle complet de vos effets de commerce et chèques au Maroc : mentions obligatoires, aval, escompte, prorogation d’échéance et gestion des incidents Bank Al-Maghrib.',
-    card: ['Guide LCN & chèques Maroc', 'Mentions obligatoires, aval, escompte, prorogation et impayés BAM.'],
-    related: ['logiciel-cheques-lcn-maroc.html', 'modeles/modele-echeancier-cheques-lcn-excel.html', 'outils/convertisseur-montant-lettres-ice-tva.html'],
+    title: 'Chèque et LCN au Maroc : règles, rejet et recours | Mosaid',
+    description: 'Chèque rejeté ou LCN impayée : présentation sous 20 jours ou 5 jours ouvrables, protêt, mise en demeure de 30 jours (loi 71-24) et recours du porteur.',
+    h1: 'Chèque et LCN au Maroc : règles, rejet et recours du porteur',
+    lead: 'Un chèque se présente dans les 20 jours de sa date ; une LCN, le jour de l’échéance ou l’un des cinq jours ouvrables suivants. En cas de rejet, gardez le justificatif de la banque, faites dresser le protêt de la LCN dans les cinq jours ouvrables et agissez avant la prescription. Voici les règles, l’aval, l’escompte et les recours.',
+    card: ['Chèque et LCN : rejet et recours', 'Délais de présentation, protêt, mise en demeure, prescription, aval et escompte.'],
+    related: ['articles/cheques-lcn-portefeuille.html', 'logiciel-cheques-lcn-maroc.html', 'modeles/modele-echeancier-cheques-lcn-excel.html'],
     sections: [
       {
         id: 'regles-lcn',
-        h2: 'Chèque vs LCN Maroc (lettre de change normalisée)',
-        toc: 'Chèque vs LCN',
-        body: `<p>Au Maroc, le chèque est un instrument de paiement payable à vue (il ne sert pas légalement d’instrument de crédit), tandis que la <strong>LCN Maroc (lettre de change normalisée)</strong> permet d’accorder un délai de paiement à une date d’échéance précise.</p>
+        h2: 'Les règles : chèque, LCN, aval et escompte',
+        toc: 'Règles',
+        body: `<p>Au Maroc, le chèque est un instrument de paiement payable à vue (il ne sert pas légalement d’instrument de crédit), tandis que la <strong>LCN Maroc (lettre de change normalisée)</strong> permet d’accorder un délai de paiement à une date d’échéance précise. Ce qu’est une LCN et comment la contrôler à la réception est expliqué dans notre article <a href="articles/cheques-lcn-portefeuille.html">LCN banque : définition, délais et impayés</a>.</p>
 <ul><li><strong>Aval :</strong> garantie donnée par un tiers (ou une banque) qui s’engage solidairement au paiement de la LCN à l’échéance.</li><li><strong>Escompte :</strong> cession de la LCN à votre banque avant échéance pour obtenir de la trésorerie immédiate moyennant agios.</li><li><strong>Prorogation :</strong> report exceptionnel de l’échéance demandé par écrit avant la présentation en banque afin d’éviter un incident de paiement.</li></ul>`,
+      },
+      {
+        id: 'rejet',
+        h2: 'Chèque ou LCN rejeté : délais et recours du porteur',
+        toc: 'Rejet et recours',
+        body: `<p>Les délais ci-dessous viennent du code de commerce (loi n° 15-95), dans sa version modifiée par la loi n° 71-24 publiée au Bulletin officiel fin janvier 2026, d’après le texte consolidé de la Présidence du ministère public. Ils courent vite : notez-les dès la remise en banque.</p>
+<table><thead><tr><th>Situation</th><th>Délai ou règle</th></tr></thead><tbody><tr><td>Chèque émis et payable au Maroc : présentation</td><td>20 jours à compter de la date portée</td></tr><tr><td>Chèque sans provision : avant les poursuites</td><td>Mise en demeure du tireur, qui dispose de 30 jours pour régulariser</td></tr><tr><td>Provision insuffisante</td><td>La banque tirée propose un paiement à hauteur de la somme disponible ; le porteur ne peut pas le refuser (article 273)</td></tr><tr><td>Porteur d’un chèque contre le tireur et les endosseurs</td><td>1 an après l’expiration du délai de présentation (article 295)</td></tr><tr><td>LCN à date fixe : présentation</td><td>Le jour de l’échéance ou l’un des cinq jours ouvrables suivants</td></tr><tr><td>LCN impayée : protêt faute de paiement</td><td>Dans les cinq jours ouvrables suivant le jour de paiement</td></tr><tr><td>Porteur d’une LCN contre les endosseurs et le tireur</td><td>1 an à compter du protêt ou, avec clause sans frais, de l’échéance</td></tr><tr><td>Action contre le tiré qui a accepté la LCN</td><td>3 ans à compter de l’échéance</td></tr></tbody></table>
+<p>En pratique, le jour du rejet : conservez le justificatif remis par la banque, prévenez le commercial, demandez le protêt de la LCN sans attendre et envoyez une relance écrite. Un chèque ne peut faire l’objet d’une opposition qu’en cas de perte, de vol, d’utilisation frauduleuse, de falsification ou de redressement ou liquidation judiciaire du porteur : un litige commercial se règle à part. Pour un dossier ancien ou contesté, faites-vous conseiller par un avocat.</p>`,
       },
       {
         id: 'incidents',
@@ -174,7 +183,12 @@ const GUIDES = [
     ],
     faq: [
       ['Quelle est la principale différence entre un chèque et une LCN au Maroc ?', 'Le chèque est payable à vue dès sa présentation en banque, alors que la LCN comporte une date d’échéance future permettant un crédit fournisseur encadré.'],
+      ['Que faire quand une LCN revient impayée ?', 'Conservez le justificatif de la banque et faites dresser le protêt dans les cinq jours ouvrables suivant le jour de paiement : sans protêt utile, vous pouvez perdre vos recours contre les endosseurs et le tireur.'],
       ['Comment éviter les rejets matériels sur les chèques et LCN émis ?', 'En veillant à la concordance exacte entre le montant en chiffres et en lettres (en français ou en arabe) et en utilisant une impression calibrée sur vos formules bancaires.'],
+    ],
+    sources: [
+      'Loi n° 15-95 formant code de commerce — Trésorerie Générale du Royaume — https://www.tgr.gov.ma/wps/wcm/connect/a923fb5e-ae74-423e-b5d1-78be1d281d89/Dahir+1-96-83+code+de+commerce.pdf?MOD=AJPERES — consulté le 2026-11-27',
+      'مدونة التجارة وفق آخر تعديلات القانون رقم 71.24 (code de commerce consolidé, version arabe, février 2026, art. 273, 295, 316) — Présidence du ministère public — https://www.pmp.ma/wp-content/uploads/2025/09/%D9%85%D8%AF%D9%88%D9%86%D8%A9-%D8%A7%D9%84%D8%AA%D8%AC%D8%A7%D8%B1%D8%A9-%D9%86%D8%B3%D8%AE%D8%A9-%D9%86%D9%87%D8%A7%D8%A6%D9%8A%D8%A9-2.pdf — consulté le 2026-11-27',
     ],
   },
   {
@@ -237,7 +251,7 @@ const HUB = {
   <li><a class="outils-card" href="guides/tva-maroc-2026-retenue-source-timbre.html"><span class="outils-card__tag">Fiscalité 2026</span><strong>TVA 2026 (20 % / 10 %), RAS TVA et timbre 0,25 %</strong><span>Fin du 7 % et 14 %, retenue à la source et paiement en espèces.</span></a></li>
   <li><a class="outils-card" href="guides/marches-publics-tpme-offre-basse-enregistrement.html"><span class="outils-card__tag">Décret 2-22-431</span><strong>Marchés réservés TPME (30 %) et offre basse</strong><span>Quota TPME, seuils 20 % / 25 % et enregistrement à 0,1 %.</span></a></li>
   <li><a class="outils-card" href="guides/revision-prix-marches-btp-index-bat6.html"><span class="outils-card__tag">BTP &amp; Index</span><strong>Index de révision des prix 2026 (BAT6, TR, OA)</strong><span>Barème d’indexation officiel par mois, calculateur et modèle Excel.</span></a></li>
-  <li><a class="outils-card" href="guides/gestion-lcn-cheques-maroc-incidents-bam.html"><span class="outils-card__tag">Trésorerie</span><strong>Gestion des LCN et chèques au Maroc</strong><span>Aval, escompte, prorogation et incidents Bank Al-Maghrib.</span></a></li>
+  <li><a class="outils-card" href="guides/gestion-lcn-cheques-maroc-incidents-bam.html"><span class="outils-card__tag">Trésorerie</span><strong>Chèque et LCN au Maroc : règles, rejet et recours</strong><span>Délais de présentation, protêt, recours, aval, escompte et incidents Bank Al-Maghrib.</span></a></li>
   <li><a class="outils-card" href="guides/paie-marocaine-2026-cnss-amo-damancom.html"><span class="outils-card__tag">Paie &amp; Social</span><strong>Paie marocaine 2026 : CNSS, AMO et Damancom</strong><span>Barème IR 2026, prime d’ancienneté, STC et fichier BDS.</span></a></li>
 </ul>`,
     },

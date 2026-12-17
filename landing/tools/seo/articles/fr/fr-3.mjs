@@ -197,10 +197,11 @@ export default [
   },
   {
     slug: 'delais-paiement-relance-impayes',
-    title: 'Délais de paiement au Maroc et relance des impayés',
-    description: 'Loi 69-21 au Maroc : délais de 60 et 120 jours, amende, déclaration trimestrielle, et méthode de relance des factures clients impayées.',
-    h1: 'Délais de paiement et relance des impayés',
-    lead: 'La loi fixe une limite, mais elle n’encaisse pas à votre place. Il faut connaître la règle et tenir un rythme de relance dès avant l’échéance.',
+    title: 'Délais de paiement Maroc (loi 69-21) : 60 jours et relance',
+    description: 'Loi 69-21 : 60 jours sans accord, 120 jours maximum par accord, amende au taux BAM puis 0,85 % par mois, déclaration trimestrielle, relance.',
+    modified: '2026-12-17',
+    h1: 'Délais de paiement au Maroc (loi 69-21) et relance des impayés',
+    lead: 'Entre entreprises, la loi 69-21 fixe 60 jours à compter de la facture quand rien n’est convenu, et 120 jours au plus par accord ; le dépassement coûte une amende au débiteur. Voici la règle, la déclaration et un calendrier de relance pour être payé à temps.',
     crumb: 'Délais et impayés',
     card: ['Délais de paiement et impayés', 'La loi 69-21 expliquée, la déclaration et un calendrier de relance prêt à adapter.'],
     keywords: [
@@ -217,7 +218,7 @@ export default [
         body: `<p>La loi 69-21 sur le délai de paiement au Maroc a modifié le code de commerce et s’applique aux factures émises à compter du 1er juillet 2023. Elle fixe :</p>
 <ul><li><strong>60 jours</strong> lorsque les parties n’ont rien convenu ;</li><li><strong>120 jours au maximum</strong> lorsqu’elles conviennent d’un délai ; un délai convenu plus court doit être respecté ;</li><li>jusqu’à 180 jours pour certains secteurs, seulement lorsqu’un décret le fixe.</li></ul>
 <p>Le décompte part en principe de la date de la facture, qui doit être émise au plus tard le dernier jour du mois de la livraison, des travaux ou de la prestation ; à défaut, il part de la fin de ce mois. Des règles particulières existent pour les établissements publics, à partir du service fait, et pour les transactions périodiques. Une échéance tombant un jour férié passe au premier jour ouvrable.</p>
-<p>Les clients dont le chiffre d’affaires annuel ne dépasse pas 2 millions de dirhams hors taxe ne sont pas soumis à ces dispositions sur les délais.</p>`,
+<p>Les clients dont le chiffre d’affaires annuel ne dépasse pas 2 millions de dirhams hors taxe ne sont pas soumis à ces dispositions sur les délais. La déclaration SIMPL est détaillée dans notre <a href="guides/loi-69-21-delais-paiement-simpl-maroc.html">guide loi 69-21 et SIMPL</a>, et le montant de l’amende se simule avec le <a href="outils/calculateur-amendes-loi-69-21.html">calculateur d’amendes</a>.</p>`,
       },
       {
         id: 'amende', h2: 'L’amende et sa déclaration', toc: 'Amende',
@@ -255,12 +256,13 @@ export default [
   },
   {
     slug: 'cheques-lcn-portefeuille',
-    title: 'Chèques et LCN : suivre son portefeuille d’effets',
-    description: 'Chèques et lettres de change au Maroc : mentions, délais de présentation, protêt, prescription et méthode de suivi du portefeuille.',
-    h1: 'Chèques et lettres de change (LCN) : suivre son portefeuille d’effets',
-    lead: 'Un effet rangé dans un tiroir n’est pas encaissé. Chaque chèque et chaque traite a une date à partir de laquelle l’inaction vous coûte des droits.',
+    title: 'LCN banque au Maroc : définition, délais et impayés',
+    description: 'La LCN est la lettre de change normalisée que votre banque présente à l’échéance : présentation et protêt en 5 jours ouvrables, recours de 1 à 3 ans.',
+    modified: '2026-12-17',
+    h1: 'LCN (lettre de change normalisée) : définition, délais en banque et impayés',
+    lead: 'La LCN est la lettre de change normalisée au Maroc : un effet par lequel vous, le tireur, ordonnez à votre client, le tiré, de payer une somme fixe à une date d’échéance, et que votre banque présente à l’encaissement. Elle se présente le jour de l’échéance ou l’un des cinq jours ouvrables suivants ; si elle revient impayée, le protêt se fait dans le même délai.',
     crumb: 'Chèques et LCN',
-    card: ['Portefeuille de chèques et LCN', 'Délais, protêt, nouveautés sur le chèque et routine de suivi des effets.'],
+    card: ['LCN et chèques : définition et délais', 'Ce qu’est une LCN, délais de présentation, protêt, prescription et suivi du portefeuille.'],
     keywords: [
       { k: 'lettre de change normalisée maroc', intent: 'informationnel' },
       { k: 'lettre de change impayée maroc', intent: 'informationnel' },
@@ -269,13 +271,15 @@ export default [
       { k: 'validité LCN maroc', intent: 'informationnel' },
       { k: 'remplir lettre de change maroc', intent: 'informationnel' },
       { k: 'suivi des chèques et effets', intent: 'commercial' },
+      { k: 'lcn banque', intent: 'informationnel' },
     ],
     sections: [
       {
         id: 'mentions', h2: 'Vérifier l’effet à la réception', toc: 'Réception',
         body: `<p>La LCN désigne la lettre de change normalisée au Maroc, le format que traitent les banques. Pour remplir une lettre de change au Maroc ou la contrôler, partez de l’article 159 du code de commerce :</p>
 <ol><li>la dénomination « lettre de change » dans le texte du titre ;</li><li>l’ordre pur et simple de payer une somme déterminée ;</li><li>le nom du tiré ;</li><li>l’échéance ;</li><li>le lieu de paiement ;</li><li>le nom du bénéficiaire ;</li><li>la date et le lieu de création ;</li><li>le nom et la signature du tireur.</li></ol>
-<p>Le code prévoit quelques rattrapages, par exemple une lettre sans échéance est payable à vue. Hors de ces cas, un titre incomplet ne vaut pas lettre de change. Pour un chèque, contrôlez la dénomination, la somme, le tiré, le lieu de paiement, la date et le lieu de création et la signature, sur une formule délivrée par la banque.</p>`,
+<p>Le code prévoit quelques rattrapages, par exemple une lettre sans échéance est payable à vue. Hors de ces cas, un titre incomplet ne vaut pas lettre de change. Pour un chèque, contrôlez la dénomination, la somme, le tiré, le lieu de paiement, la date et le lieu de création et la signature, sur une formule délivrée par la banque.</p>
+<p>Que faire quand un chèque ou une LCN est rejeté ? Notre <a href="guides/gestion-lcn-cheques-maroc-incidents-bam.html">guide chèque et LCN : règles, rejet et recours</a> détaille les démarches. Pour tenir les échéances, partez du <a href="modeles/modele-echeancier-cheques-lcn-excel.html">modèle Excel d’échéancier chèques et LCN</a>.</p>`,
       },
       {
         id: 'dates', h2: 'Les dates à ne pas dépasser', toc: 'Délais',
@@ -302,7 +306,7 @@ export default [
       },
       {
         id: 'mosaid', h2: 'Avec Mosaid', toc: 'Mosaid',
-        body: `<p>Mosaid enregistre les règlements ; la formule Pro ajoute le portefeuille de chèques et d’effets et le bordereau de remise. Il ne se connecte pas à votre banque ; le relevé s’importe en CSV ou Excel pour le rapprochement. Voir la <a href="logiciel-gestion-commerciale-negoce.html">gestion commerciale</a>.</p>`,
+        body: `<p>Mosaid enregistre les règlements ; la formule Pro ajoute le portefeuille de chèques et d’effets et le bordereau de remise. Il ne se connecte pas à votre banque ; le relevé s’importe en CSV ou Excel pour le rapprochement. Voir le <a href="logiciel-cheques-lcn-maroc.html">module Chèques et LCN</a>.</p>`,
       },
     ],
     faq: [
