@@ -12,6 +12,9 @@ import { REGISTRY } from '../registry/index.js';
 import { decideAction } from './decide.js';
 import { createAgentGateway } from './gateway.js';
 import { AgentMessage, TurnExhausted, claimTurn, currentThread, runTurn, type Emit, type Tools } from './loop.js';
+import { documentTools } from './tools/document/index.js';
+import { financeTools } from './tools/finance/index.js';
+import type { FinanceRuntime } from './tools/finance/runtime.js';
 import { salesTools } from './tools/erp/index.js';
 import { AGENT_BUDGETS, assertNoTenantFields, opsNeedPin, type ToolDef } from './types.js';
 
@@ -19,14 +22,14 @@ const decisionBody=z.strictObject({agentVersion:z.literal(1),clientEventId:z.uui
 const params=z.strictObject({id:z.uuid()});
 
 export function agentTools(exec:ExecDeps,additional:readonly ToolDef<any>[]=[]):Tools {
-  const sales=salesTools({
+  const runtime: FinanceRuntime = {
     read:(ctx,work)=>runBatch({...exec,aiChannel:true},ctx.token,{name:'agent.read',stepUp:false,shop:false},{},work,{
       commit:false,requireFullPlan:true,allowEntry:entry=>REGISTRY.get(entry.op.name)===entry && isPlanReadOp(entry.op.name)
         && !isPayrollOp(entry.op.name) && !opsNeedPin([entry.op.name]),
     }),
-  });
+  };
   const tools=new Map<string,ToolDef<any>>();
-  for(const tool of [...Object.values(sales),...additional]){
+  for(const tool of [...Object.values(salesTools(runtime)),...Object.values(documentTools(runtime)),...Object.values(financeTools(runtime)),...additional]){
     assertNoTenantFields(tool.input,tool.name);
     if(tools.has(tool.name) || !tool.ops.length || opsNeedPin(tool.ops)) throw new Error('agent_tool_policy');
     for(const name of tool.ops){
