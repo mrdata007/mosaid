@@ -164,6 +164,25 @@ test.describe('CR-02 list', () => {
 });
 
 for (const lang of ['fr', 'ar']) {
+  test(`an empty pipeline has one full creation action and no repeated stage prompts in ${lang}`, async ({ page, isMobile }) => {
+    const codes = [...CRM_ROLE_CODES.owner];
+    const seen = await mockApi(page, { routes: signedIn, permissions: codes, first: crmServer({ codes, empty: true }).entries });
+    await page.goto(`/a/crm/pipeline?lang=${lang}`);
+    const create = page.getByRole('button', { name: lang === 'ar' ? 'إنشاء فرصة تجارية' : 'Créer une opportunité', exact: true });
+    await expect(create).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('[data-bureau="pipeline"] .o-btn--primary')).toHaveCount(1);
+    await expect(page.locator('.o-dragboard__column')).toHaveCount(4);
+    await expect(page.locator('.o-dragboard__empty')).toHaveCount(0);
+    if (isMobile) {
+      const board = page.locator('.o-dragboard');
+      expect(await board.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+      await expect(board.locator('.o-dragboard__column').last()).toBeInViewport({ ratio: 1 });
+    }
+    await create.click();
+    await expect(page).toHaveURL(/\/a\/crm\/pipeline\/new(?:\?|$)/);
+    expect(ops(seen, 'opportunities.create')).toHaveLength(0);
+  });
+
   test(`CRM settings keep both stage arrows reachable and every color selectable in ${lang}`, async ({ page, isMobile }) => {
     await page.setViewportSize(isMobile ? { width: 390, height: 844 } : { width: 1280, height: 800 });
     const seen = await crm(page);
