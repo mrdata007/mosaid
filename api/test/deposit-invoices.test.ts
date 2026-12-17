@@ -447,6 +447,8 @@ describe('deposit invoices: through the API', () => {
     expect(o.invoices).toEqual([expect.objectContaining({ id, kind: 'invoice', status: 'draft', isDeposit: true })]);
     expect(o.depositsAvailableCentimes).toBe(0);
     expect(o.depositsLiveCentimes).toBe(52500);
+    // the largest new deposit now: 1 750,00 - 525,00 - 0,01
+    expect(o.depositRoomCentimes).toBe(175000 - 52500 - 1);
     // invoices.list: the row says it is a deposit (the list's "Facture d'acompte" tag)
     const page = await data<{ rows: { id: string; isDeposit?: boolean }[] }>('invoices.list', tok(L, 'owner'), { filters: ['draft'] });
     expect(page.rows.find((r) => r.id === id)?.isDeposit).toBe(true);
@@ -469,8 +471,11 @@ describe('deposit invoices: through the API', () => {
     expect(await deposit(L, order, { amountTtcCentimes: 70000 })).toEqual({ status: 400, body: { code: 'deposit_over_order' } });
     expect(await deposit(L, order, { percentBp: 4000 })).toEqual({ status: 400, body: { code: 'deposit_over_order' } });
     expect((await getOrder(L, order)).invoices).toHaveLength(before);
-    // just under stays allowed
+    // exactly the room the order reports stays allowed; then nothing is left
+    expect((await getOrder(L, order)).depositRoomCentimes).toBe(69999);
     expect((await deposit(L, order, { amountTtcCentimes: 69999 })).status).toBe(200);
+    expect((await getOrder(L, order)).depositRoomCentimes).toBe(0);
+    expect(await deposit(L, order, { amountTtcCentimes: 1 })).toEqual({ status: 400, body: { code: 'deposit_over_order' } });
   });
 
   it('replay: the same clientEventId and content gives the same draft; other content -> invalid_event', async () => {
@@ -504,6 +509,14 @@ describe('deposit invoices: through the API', () => {
     expect(r.body.code).toBe('forbidden_role');
     expect(await deposit(B, order, { percentBp: 1000 })).toEqual({ status: 404, body: { code: 'not_found' } });
     expect((await getOrder(L, order)).invoices).toHaveLength(0);
+  });
+
+  it('a locked order still takes a deposit (it is still invoiced, 0059)', async () => {
+    const order = await newOrder(L);
+    await data('orders.lock', tok(L, 'owner'), { orderId: order });
+    const r = await deposit(L, order, { percentBp: 1000 });
+    expect(r.status, JSON.stringify(r.body)).toBe(200);
+    expect((await getInvoice(L, idOf(r))).ttcCentimes).toBe(17500);
   });
 
   it('order not open: a cancelled order -> invalid_transition', async () => {

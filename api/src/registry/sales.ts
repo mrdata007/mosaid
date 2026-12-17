@@ -414,6 +414,7 @@ export const SALES_ENTRIES = [
                            -- draft and posted deductions, credited deductions given back)
                            'depositsAvailableCentimes', coalesce(dep.available_ttc_centimes, 0),
                            'depositsLiveCentimes', coalesce(dep.deposits_ttc_centimes, 0),
+                           'depositRoomCentimes', coalesce(dep.max_new_deposit_ttc_centimes, 0),
                            'lines', coalesce((
                              SELECT json_agg(json_build_object(
                                       'orderLineId', l.id, 'position', l.position, 'itemId', l.item_id, 'description', l.description, 'unitId', l.unit_id,
