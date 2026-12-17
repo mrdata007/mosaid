@@ -344,6 +344,10 @@ export const SALES_ENTRIES = [
               JOIN public.customers c ON c.company_id = o.company_id AND c.id = o.customer_id
              WHERE o.company_id = app.current_company_id() AND o.id = $1
           ),
+          -- 1568: the order's deposit figures, one call (only when the order is found: the function answers not_found)
+          dep AS (
+            SELECT t.* FROM o CROSS JOIN LATERAL app.order_deposit_totals(o.id) t
+          ),
           -- 0780: goods returned by posted bons de retour or posted credit notes with return to stock
           returned AS (
             SELECT r.id, sum(r.q) AS q
@@ -408,7 +412,8 @@ export const SALES_ENTRIES = [
                            'toInvoiceQty', p.qty_left::numeric(14,3)::text, 'toInvoiceHtCentimes', p.ht_left,
                            -- 1568: what the next final invoice deducts (app.order_deposit_totals: posted deposits minus
                            -- draft and posted deductions, credited deductions given back)
-                           'depositsAvailableCentimes', coalesce((SELECT dt.available_ttc_centimes FROM app.order_deposit_totals(o.id) dt), 0),
+                           'depositsAvailableCentimes', coalesce(dep.available_ttc_centimes, 0),
+                           'depositsLiveCentimes', coalesce(dep.deposits_ttc_centimes, 0),
                            'lines', coalesce((
                              SELECT json_agg(json_build_object(
                                       'orderLineId', l.id, 'position', l.position, 'itemId', l.item_id, 'description', l.description, 'unitId', l.unit_id,
@@ -452,7 +457,7 @@ export const SALES_ENTRIES = [
                                 AND (i.sales_order_id = o.id OR EXISTS (
                                        SELECT 1 FROM public.invoice_lines il JOIN lines l ON l.id = il.sales_order_line_id
                                         WHERE il.company_id = i.company_id AND il.invoice_id = i.id))), '[]'::json))
-                    FROM o CROSS JOIN p) AS order_row
+                    FROM o CROSS JOIN p LEFT JOIN dep ON true) AS order_row
             FROM g`,
     params: (i) => [i.orderId],
     guard: { permission: 'sales.view' },

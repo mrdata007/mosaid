@@ -363,6 +363,8 @@ type OrderRead = {
   displayNumber: string;
   ttcCentimes: number;
   depositsAvailableCentimes?: number;
+  depositsLiveCentimes?: number;
+  depositRoomCentimes?: number;
   invoices: { id: string; kind: string; status: string; isDeposit?: boolean }[];
   lines: { orderLineId: string; toInvoiceQty: string }[];
 };
@@ -444,6 +446,7 @@ describe('deposit invoices: through the API', () => {
     // orders.get: the deposit is listed; a draft deposit is not available to deduct yet
     expect(o.invoices).toEqual([expect.objectContaining({ id, kind: 'invoice', status: 'draft', isDeposit: true })]);
     expect(o.depositsAvailableCentimes).toBe(0);
+    expect(o.depositsLiveCentimes).toBe(52500);
     // invoices.list: the row says it is a deposit (the list's "Facture d'acompte" tag)
     const page = await data<{ rows: { id: string; isDeposit?: boolean }[] }>('invoices.list', tok(L, 'owner'), { filters: ['draft'] });
     expect(page.rows.find((r) => r.id === id)?.isDeposit).toBe(true);

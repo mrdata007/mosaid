@@ -301,6 +301,14 @@ export const ordersGet = defineOp({
      * this API; optional so older answers still parse.
      */
     depositsAvailableCentimes: z.number().int().nonnegative().optional(),
+    /**
+     * 1568 (app.order_deposit_totals): TTC of the order's live deposits (draft + posted, minus posted credit notes on
+     * them), and what can still be taken as a deposit now (the database ceiling of invoices.create_deposit: a deposit
+     * must stay strictly under it, 0 = none possible). The web shows these; it never computes them. Always sent by
+     * this API; optional so older answers still parse.
+     */
+    depositsLiveCentimes: z.number().int().nonnegative().optional(),
+    depositRoomCentimes: z.number().int().nonnegative().optional(),
   }).nullable(),
 });
 
