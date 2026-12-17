@@ -24,8 +24,11 @@ type Rate = OpOutput<typeof vatRates>[number];
 const k = (s: string) => `compta:parametres.taxes.${s}` as LabelKey;
 export const LABEL_MAX = 60;
 
-/** 2000 -> "20 %", 550 -> "5,5 %". */
-export const pct = (bp: number) => `${formatNumber(bp / 100, { maximumFractionDigits: 2 })} %`;
+/** 2000 -> "20 %", 550 -> "5,5 %", wrapped in LRI under RTL so digits and % stay in reading order. */
+export const pct = (bp: number) => {
+  const value = `${formatNumber(bp / 100, { maximumFractionDigits: 2 })} %`;
+  return i18n.dir() === 'rtl' ? `\u2066${value}\u2069` : value;
+};
 
 /** "20", "5,5", "5.50", "7 %" -> basis points (2000, 550, 550, 700); null when not a rate 0..100 with 2 decimals at most. */
 export function parseRatePercent(text: string): number | null {

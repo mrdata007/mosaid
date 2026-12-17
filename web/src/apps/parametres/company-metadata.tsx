@@ -1,8 +1,9 @@
-import { companyOnboardingGet, companySetOnboarding, CompanyVatLabel, COMPANY_VAT_LABEL_MAX, FILE_MAX_BYTES, FileUploadAnswer, type OpInput } from '@erp/contract';
+import { companyOnboardingGet, companySetOnboarding, CompanyVatLabel, COMPANY_VAT_LABEL_MAX, FILE_MAX_BYTES, FileUploadAnswer, meCompany, type OpInput } from '@erp/contract';
+import { useQueryClient } from '@tanstack/react-query';
 import { useId, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { request } from '../../api/client';
-import { useApiClient, useOp } from '../../api/query';
+import { refreshAfterWrite, useApiClient, useOp } from '../../api/query';
 import { apiBase } from '../../api/transport';
 import { useSession } from '../../auth/session';
 import { usePlan } from '../../plan/context';
@@ -17,6 +18,7 @@ function CompanyMetadataFields() {
   const { t } = useTranslation('parametres', { keyPrefix: 'onboardingMetadata' });
   const { identity, transport } = useSession();
   const client = useApiClient();
+  const queryClient = useQueryClient();
   const plan = usePlan();
   const restricted = plan !== null && plan.access !== 'full';
   const metadata = useOp(companyOnboardingGet, {});
@@ -71,6 +73,7 @@ function CompanyMetadataFields() {
       }
       if (scope.current !== currentScope) return;
       await client.callOp(companySetOnboarding, input);
+      await refreshAfterWrite(queryClient, { only: [meCompany.name] });
       const refreshed = await metadata.refetch();
       if (scope.current !== currentScope) return;
       if (refreshed.error) throw refreshed.error;
