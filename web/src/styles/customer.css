@@ -104,8 +104,9 @@ html[data-customer] {
   --o-color-home-tile: var(--design-sheet);
   --o-color-danger: var(--mo-danger-ink);
   --o-color-text-danger: var(--mo-danger-ink);
-  --o-color-plan-trial-bg: var(--mo-warn-bg);
-  --o-color-plan-trial-text: var(--mo-warn-ink);
+  --o-color-plan-trial-bg: var(--mo-indigo); /* the site's announcement bar, both themes: white on it 7.37:1 */
+  --o-color-plan-trial-text: #fff;
+  --o-plan-strip-trial-inset: var(--design-gap); /* the bar's top lines up with the rail's */
   --o-color-warning: var(--mo-warn);
   --o-color-warning-text: var(--mo-warn-ink);
   --o-color-jcard-warning: var(--mo-warn-ink); /* the copied screens' "Écarts" warning text follows the status ink (2026-12-14) */

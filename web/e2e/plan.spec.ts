@@ -1,5 +1,5 @@
 // Plan 4b Brief W in the built app (plan.status and the refusals answered by invented fixtures): the
-// owner's trial home with the gold strip; an expired (read-only) company: the order PDF still opens, a new
+// owner's trial home with the indigo trial bar; an expired (read-only) company: the order PDF still opens, a new
 // customer is refused with the plain sentence; a blocked company: the lock page, /abonnement, sign-out.
 import { aiCreditsStatus, customersCreate } from '@erp/contract';
 import { expect, test } from '@playwright/test';
@@ -11,15 +11,18 @@ import { mockApi, signedIn } from './mock-api';
 
 const READ_ONLY = 'Essai terminé. Vous pouvez consulter et imprimer vos documents, mais vous ne pouvez plus rien ajouter.';
 
-test('trial home: the gold strip above the navbar with the days left and the offers link', async ({ page }) => {
+test('trial home: the indigo bar above the navbar with the days left and the offers link', async ({ page }) => {
   await mockApi(page, { plan: [withOffers(demoPlan({ daysLeft: 12 }))], first: [fixture(aiCreditsStatus, creditFixture())] });
   await page.goto('/');
   const strip = page.locator('.o-plan-strip');
   await expect(strip).toHaveText(/Essai gratuit : il vous reste 12 jours\./);
   await expect(strip).toHaveAttribute('data-tone', 'trial');
   const [s, n] = await Promise.all([strip.boundingBox(), page.locator('.o-navbar').boundingBox()]);
-  expect(s!.y).toBe(0);
-  expect(n!.y).toBeGreaterThanOrEqual(s!.height - 1);
+  // the site's announcement bar: inset from the top edge by the page gap, 32 px high, above the navbar
+  expect(s!.y).toBeGreaterThan(0);
+  expect(s!.y).toBeLessThanOrEqual(24);
+  expect(s!.height).toBeLessThanOrEqual(40);
+  expect(n!.y).toBeGreaterThanOrEqual(s!.y + s!.height - 1);
   await strip.getByRole('link', { name: 'Voir les offres' }).click();
   await expect(page).toHaveURL(/\/abonnement$/);
   await expect(page.locator('.o-offer')).toHaveCount(3);

@@ -1,6 +1,6 @@
 /* The plan strip, the lock page (plan 4b Brief W). Mosaid-only parts: no reference was
-   measured; the strip's place follows the brief (full width above the navbar), its colours the J01-06 (gold)
-   and J01b (red) screenshots. Every value is provisional (odoo-metrics.css, brand-map.css). */
+   measured; the strip's place follows the brief (full width above the navbar), the read-only red the J01b
+   screenshot; the trial tone is the site's indigo announcement bar (below). Every value is provisional (odoo-metrics.css, brand-map.css). */
 .o-plan-strip {
   display: flex;
   flex: none;
@@ -12,9 +12,99 @@
   line-height: var(--o-line-height);
 }
 
+/* Trial tone = the site's indigo announcement bar (landing/styles.css .announce a, owner 2026-12-17): a rounded
+   indigo bar inset by the page gutter, centred bold white text, the same shadow, a light sheen that sweeps across
+   and an arrow after "Voir les offres" that nudges. The sheen is a background on ::before (not an overflowing
+   element), so the bar needs no overflow: hidden and the 44 px tap areas that overflow it stay tappable. */
 .o-plan-strip[data-tone='trial'] {
+  position: relative;
+  isolation: isolate;
+  justify-content: center;
+  gap: var(--o-plan-strip-trial-gap);
+  min-block-size: var(--o-plan-strip-trial-min-h);
+  margin-block-start: var(--o-plan-strip-trial-inset);
+  padding: var(--o-plan-strip-trial-pad-block) var(--o-plan-strip-trial-pad-inline);
+  border-radius: var(--o-plan-strip-trial-radius);
   background: var(--o-color-plan-trial-bg);
+  box-shadow: var(--o-shadow-plan-trial);
   color: var(--o-color-plan-trial-text);
+  font-weight: var(--mo-weight-bold);
+  text-align: center;
+}
+
+/* the close cross leaves the flow (inline end, centred on the bar): the text stays centred on the whole bar */
+.o-plan-strip[data-tone='trial']:has(> .o-plan-strip__close) {
+  padding-inline: var(--o-plan-strip-tap);
+}
+
+.o-plan-strip[data-tone='trial']::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: linear-gradient(120deg, transparent, var(--o-color-plan-trial-sheen), transparent) no-repeat;
+  background-position: -66.667% 0;
+  background-size: 40% 100%;
+  pointer-events: none;
+  animation: o-plan-strip-sweep 4.5s ease-in-out 1s infinite;
+}
+
+.o-plan-strip[data-tone='trial'] .o-plan-strip__link {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--o-plan-strip-trial-gap);
+  font-weight: var(--mo-weight-bold);
+}
+
+.o-plan-strip[data-tone='trial'] :is(.o-plan-strip__link, .o-plan-strip__close, summary):focus-visible {
+  outline: var(--o-plan-strip-focus) solid currentColor;
+  outline-offset: var(--o-plan-strip-focus);
+  box-shadow: none;
+}
+
+.o-plan-strip__arrow {
+  flex: none;
+  inline-size: var(--o-plan-strip-arrow);
+  block-size: var(--o-plan-strip-arrow);
+  animation: o-plan-strip-nudge 1.6s ease-in-out infinite;
+}
+
+[dir='rtl'] .o-plan-strip__arrow {
+  animation-name: o-plan-strip-nudge-rtl;
+}
+
+.o-plan-strip[data-tone='trial'] .o-plan-strip__close {
+  position: absolute;
+  inset-block: 0;
+  inset-inline-end: 0;
+  min-inline-size: var(--o-plan-strip-tap);
+  min-block-size: var(--o-plan-strip-tap);
+  margin: auto 0;
+}
+
+/* background-position with a 40 % wide sheen: -66.667 % puts it at -40 % of the bar, 200 % at 120 % (the site's left) */
+@keyframes o-plan-strip-sweep {
+  0% { background-position: -66.667% 0; }
+  45%, 100% { background-position: 200% 0; }
+}
+
+@keyframes o-plan-strip-nudge {
+  0%, 60%, 100% { transform: translateX(0); }
+  30% { transform: translateX(var(--o-plan-strip-nudge)); }
+}
+
+/* Arabic: the arrow is mirrored (.mo-mirror) and nudges the other way */
+@keyframes o-plan-strip-nudge-rtl {
+  0%, 60%, 100% { transform: scaleX(-1) translateX(0); }
+  30% { transform: scaleX(-1) translateX(var(--o-plan-strip-nudge)); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .o-plan-strip[data-tone='trial']::before,
+  .o-plan-strip[data-tone='trial'] .o-plan-strip__arrow {
+    animation: none;
+  }
 }
 
 .o-plan-strip[data-tone='read-only'] {
@@ -87,7 +177,7 @@
 
   .o-plan-strip__link {
     flex: none;
-    display: inline-grid;
+    display: inline-flex;
     align-items: center;
     min-block-size: var(--o-plan-strip-tap);
     margin-block: var(--o-plan-strip-tap-pull);
@@ -104,6 +194,23 @@
     min-block-size: var(--o-plan-strip-tap);
     margin-block: var(--o-plan-strip-tap-pull);
     margin-inline-end: var(--o-plan-strip-tap-pull);
+  }
+
+  /* trial bar on a phone: the site's phone height, inset like the page; the cross keeps its 44 px at the end */
+  .o-plan-strip[data-tone='trial'] {
+    gap: var(--o-plan-strip-trial-gap);
+    min-block-size: var(--o-plan-strip-trial-phone-min-h);
+    margin-block-start: var(--o-plan-strip-trial-phone-inset);
+    padding-block: var(--mo-s-1);
+    padding-inline: var(--mo-s-4);
+  }
+
+  .o-plan-strip[data-tone='trial']:has(> .o-plan-strip__close) {
+    padding-inline: var(--mo-s-4) var(--o-plan-strip-tap);
+  }
+
+  .o-plan-strip[data-tone='trial'] .o-plan-strip__close {
+    margin: auto 0;
   }
 }
 

@@ -1,7 +1,7 @@
 // The company's plan in the shell (plan 4b Brief T, web part): plan.status is read once with the session and
-// again after any account_* refusal (session.onAccountRefused). Gold strip = the owner's trial days; red strip
+// again after any account_* refusal (session.onAccountRefused). Indigo bar (the site's announcement bar) = the owner's trial days; red strip
 // = read-only, for everyone; lock page = blocked (replaces the shell; /abonnement stays reachable).
-// Plain Mosaid wording; colours provisional (J01-06 / J01b screenshots, not measured).
+// Plain Mosaid wording; the read-only red is provisional (J01b screenshot, not measured).
 import { planStatus } from '@erp/contract';
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -9,6 +9,7 @@ import { Link } from 'react-router';
 import { useOp } from '../api/query';
 import { useSession } from '../auth/session';
 import { readPref, writePref } from '../lib/prefs';
+import { ArrowRightIcon } from '../views/icons';
 import { CloseIcon, LockIcon } from '../views/icons-shell';
 import { Loading, useToast } from '../views/states/states';
 import { contactHref } from './contact';
@@ -52,7 +53,8 @@ export function todayKey(now = new Date()): string {
 
 const isString = (v: unknown): v is string => typeof v === 'string';
 
-function Links({ offers, contact }: { offers: boolean; contact: boolean }) {
+/** `arrow`: the trial bar's nudging arrow after "Voir les offres" (the site's announcement bar); hidden from readers. */
+function Links({ offers, contact, arrow = false }: { offers: boolean; contact: boolean; arrow?: boolean }) {
   const { t } = useTranslation('plan');
   const href = contact ? contactHref() : null;
   return (
@@ -60,6 +62,7 @@ function Links({ offers, contact }: { offers: boolean; contact: boolean }) {
       {offers && (
         <Link className="o-plan-strip__link" to="/abonnement">
           {t('links.offers')}
+          {arrow && <ArrowRightIcon className="o-plan-strip__arrow" />}
         </Link>
       )}
       {offers && href && <span className="o-plan-strip__dot o-plan-strip__more" aria-hidden="true" />}
@@ -227,7 +230,7 @@ export function PlanStrip() {
     <div className="o-plan-strip" data-tone="trial" data-owner-warning={!mayHide || undefined} role="status">
       <span className="o-plan-strip__text" title={t(trial.key, { count: trial.n })}>{t(trial.key, { count: trial.n })}</span>
       {!mayHide && <TransferInstructions />}
-      <Links offers contact />
+      <Links offers contact arrow />
       {mayHide && (
         <button
           type="button"
