@@ -66,6 +66,9 @@ export const AUDITED_TABLES = [
   'ledger_activations',
   // CRM (0145): cards carry an expected revenue.
   'opportunities',
+  'contact_directory',
+  'contact_classifications',
+  'crm_teams',
   'companies',
   'memberships',
   'owner_transfers',

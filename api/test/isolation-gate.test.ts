@@ -172,7 +172,10 @@ const FAMILY_PROBES: readonly FamilyProbe[] = [
   { family: 'credit_notes', op: 'credit_notes.return_lots', expect: 'foreign_refuse', payload: (r) => ({ invoiceId: r.invoice }) },
   { family: 'crm_lost_reasons', op: 'crm_lost_reasons.list', expect: 'own_200', payload: () => ({}) },
   { family: 'crm_stages', op: 'crm_stages.list', expect: 'own_200', payload: () => ({}) },
+  { family: 'contact_classification', op: 'contact_classification.get', expect: 'foreign_refuse', payload: (r) => ({ kind: 'customer', id: r.customer }) },
+  { family: 'contact_directory', op: 'contact_directory.list', expect: 'own_200', payload: () => ({}) },
   { family: 'crm_tags', op: 'crm_tags.list', expect: 'own_200', payload: () => ({}) },
+  { family: 'crm_teams', op: 'crm_teams.list', expect: 'own_200', payload: () => ({}) },
   {
     family: 'customer_open_items',
     op: 'customer_open_items.add',

@@ -23,6 +23,24 @@
     "etiquettes": "Étiquettes",
     "motifs": "Motifs de la perte"
   },
+  "teams": {
+    "help": "Chaque équipe regroupe les opportunités ouvertes de ses vendeurs. L’affectation à une équipe ne change aucun droit d’accès.",
+    "new": "Nouvelle équipe",
+    "edit": "Modifier l’équipe",
+    "name": "Nom de l’équipe",
+    "leader": "Responsable",
+    "members": "Membres",
+    "open": "Opportunités ouvertes",
+    "active": "Équipe active",
+    "archived": "Archivée",
+    "inactive": "Accès CRM retiré",
+    "none": "Aucune équipe commerciale",
+    "empty": "Sélectionnez les vendeurs et leur responsable pour créer votre première équipe.",
+    "missing": "Choisissez un responsable parmi les membres actifs.",
+    "duplicate": "Une équipe porte déjà ce nom.",
+    "stale": "Les données ont changé. Rechargez la liste avant de recommencer.",
+    "select": "Choisir le responsable"
+  },
   "state": {
     "open": "En cours",
     "won": "Gagnée",

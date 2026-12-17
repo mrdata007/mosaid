@@ -32,7 +32,14 @@ describe('assistant panel CSS (BUG-039)', () => {
     expect(block).toMatch(/\.mo-asst-panel\s+\.mo-asst-credits\s*\{[^}]*max-block-size:\s*35%/);
     expect(block).toMatch(/\.mo-asst-panel\s+\.mo-asst-credits\s+\.mo-credits\s*\{[^}]*font-size:\s*var\(--mo-text-xs\)/);
     expect(block).toMatch(/\.mo-asst-panel\s+\.mo-asst-credits\s+\.mo-credits__warning\s+:is\(button,\s*a\)\s*\{[^}]*min-block-size:\s*var\(--asst-target\)/);
-    expect(block).toMatch(/@media \(width >= 64em\) and \(height < 35em\)/);
+    expect(block).not.toMatch(/\b(left|right|top|bottom|margin-left|margin-right|padding-left|padding-right):/);
+  });
+
+  it('clears the design rail on the start side across all desktop heights (width >= 64em) (REG-001 / REG-004)', () => {
+    const start = css.indexOf('@media (width >= 64em) {');
+    expect(start).toBeGreaterThan(-1);
+    const block = css.slice(start, css.indexOf('/* Credit warning active'));
+    expect(css).not.toContain('@media (width >= 64em) and (height < 35em)');
     expect(block).toContain(
       'inset-inline-start: calc(var(--design-gap) + var(--design-rail) + var(--mo-s-4))',
     );

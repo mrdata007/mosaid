@@ -1,4 +1,4 @@
-// 1569 (REVIEW STOP: money), PG 16 ONLY: deposits under parallel callers. The order row lock
+// 1570 (REVIEW STOP: money), PG 16 ONLY: deposits under parallel callers. The order row lock
 // (app._lock_deposit_orders / app._create_deposit_invoice) serialises them:
 //   - two stale final drafts refreshed at once cannot both take one deposit (the second sees the first's draft);
 //   - two deposits created at once cannot together reach the order total (one gets deposit_over_order).
