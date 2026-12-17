@@ -210,7 +210,7 @@ const QUOTE_WORDS = {
 } as const;
 
 /**
- * 1568: words of a facture d'acompte and of the deposit blocks of a final invoice. The Arabic words are suggestions
+ * 1569: words of a facture d'acompte and of the deposit blocks of a final invoice. The Arabic words are suggestions
  * awaiting the owner's review (lead decision 3, 2026-12-17). Today the route prints every invoice in French; the
  * Arabic words are used only when a caller passes 'ar' for a deposit document.
  */
@@ -243,7 +243,7 @@ export type SalesPdfKind = 'quote' | 'delivery_note' | 'delivery_return' | 'orde
 /** The PdfDoc of a sales document from what the ops answered (pure: nothing read here). */
 export function salesPdfDoc(kind: SalesPdfKind, h: Header, legal: LegalAnswer, now: Date, lang: PdfLang = 'fr'): { doc: PdfDoc; posted: boolean } {
   const proForma = kind === 'order_proforma' || kind === 'quote_proforma';
-  // 1568: a facture d'acompte, or a document deducting deposits (final invoice; credit note giving one back).
+  // 1569: a facture d'acompte, or a document deducting deposits (final invoice; credit note giving one back).
   const deductions = kind === 'invoice' ? (h.deductions ?? []) : [];
   const deposit = kind === 'invoice' && h.kind === 'invoice' && h.isDeposit === true;
   const depositDoc = deposit || deductions.length > 0;
@@ -308,7 +308,7 @@ export function salesPdfDoc(kind: SalesPdfKind, h: Header, legal: LegalAnswer, n
   // W3-A1: the stated payment terms, beside the due date (invoices and credit notes).
   if (kind === 'invoice' && h.paymentTermsText) dates.push([depositDoc ? dw.paymentTerms : 'Conditions de paiement', h.paymentTermsText]);
 
-  // 1568: with deductions, the totals and VAT per rate printed above the deposit blocks are the document's own lines
+  // 1569: with deductions, the totals and VAT per rate printed above the deposit blocks are the document's own lines
   // before deduction = the stored header (net) minus the deduction sums the database gave (per rate likewise).
   const sumOf = (k: 'htCentimes' | 'vatCentimes' | 'ttcCentimes') => deductions.reduce((t, x) => t + x[k], 0);
   const before = { ht: (h.htCentimes ?? 0) - sumOf('htCentimes'), vat: (h.vatCentimes ?? 0) - sumOf('vatCentimes'), ttc: (h.ttcCentimes ?? 0) - sumOf('ttcCentimes') };
@@ -332,7 +332,7 @@ export function salesPdfDoc(kind: SalesPdfKind, h: Header, legal: LegalAnswer, n
     buyer: partyOf(buyer, h.customerName, bilingual ? lang : undefined),
     legacySeller: { name: (seller?.legal_name as string | undefined) ?? legal.companyName, lines: legalLines(seller, { legacy: true }) },
     legacyBuyer: { name: (buyer?.legal_name as string | undefined) ?? h.customerName, lines: legalLines({ ...(buyer ?? {}), legal_name: null }, { legacy: true }) },
-    // Order lines: the ordered quantity in the line unit (qty), not the progress fields. 1568: deduction lines are
+    // Order lines: the ordered quantity in the line unit (qty), not the progress fields. 1569: deduction lines are
     // printed in their deposit's block below the totals, not here.
     lines: (deductions.length > 0 ? h.lines.filter((l) => !l.deductsInvoiceId) : h.lines).map((l) => ({
       description: l.description,
