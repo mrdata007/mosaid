@@ -59,6 +59,41 @@ html[data-customer] .o-crm-page[data-bureau="crm-settings"] {
   }
   .o-crm-refusal { color: var(--o-color-text-danger); }
 
+  .o-crm-team-summary {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 2fr);
+    align-items: start;
+    gap: var(--mo-s-3) var(--mo-s-6);
+    margin: 0;
+  }
+  .o-crm-team-summary dt { color: var(--mo-muted); }
+  .o-crm-team-summary dd { margin: 0; text-align: start; }
+  .o-crm-team-summary dd bdi + bdi::before { content: " · "; }
+
+  .o-crm-settings-row {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--mo-s-3) var(--mo-s-6);
+    margin-block-end: var(--bureau-gap);
+    padding: var(--mo-s-5) var(--config-cell);
+    background: var(--bureau-card);
+    border-radius: var(--bureau-radius);
+    box-shadow: var(--bureau-shadow);
+    overflow-wrap: anywhere;
+  }
+  .o-crm-settings-row > div { flex: 1 1 var(--mo-s-11); min-inline-size: min(100%, 30ch); }
+  .o-crm-settings-row h2 { margin: 0; font-size: inherit; }
+  .o-crm-settings-row p { margin: 0; color: var(--mo-muted); }
+  .o-crm-settings-row :is(.o-btn, .o-link) {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--mo-s-2);
+    min-block-size: max(var(--crm-hit), var(--mo-s-10));
+  }
+  .o-crm-settings-row svg { inline-size: var(--mo-s-5); block-size: var(--mo-s-5); }
+
   .o-crm-table {
     inline-size: 100%;
     max-inline-size: none;
@@ -357,6 +392,23 @@ html[data-customer] .o-crm-page[data-bureau="crm-settings"] {
   @media (height < 34rem) {
     > .o-cp { padding-block: var(--mo-s-3); }
   }
+}
+
+.o-crm-team-fields, .o-crm-team-fields fieldset {
+  display: grid;
+  gap: var(--mo-s-3);
+  min-inline-size: 0;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  overflow-wrap: anywhere;
+}
+.o-crm-team-fields {
+  label { display: grid; gap: var(--mo-s-2); min-inline-size: 0; }
+  fieldset { max-block-size: 30dvh; overflow-y: auto; gap: 0; }
+  fieldset label, .o-crm-team-active { display: flex; align-items: center; }
+  fieldset label, .o-field__input, .o-crm-team-active { min-block-size: var(--mo-s-10); }
+  .o-field__input { inline-size: 100%; min-inline-size: 0; }
 }
 
 html[data-customer][data-theme="dark"] .o-crm-page[data-bureau="crm-settings"] {

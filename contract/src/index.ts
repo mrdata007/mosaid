@@ -9,8 +9,10 @@ import { AUTH_OPS } from './ops/auth.js';
 import { CHATTER_OPS } from './ops/chatter.js';
 import { CATALOG_OPS } from './ops/catalog.js';
 import { CONNECTORS_OPS } from './ops/connectors.js';
+import { CONTACT_DIRECTORY_OPS } from './ops/contact-directory.js';
 import { CORE_OPS } from './ops/core.js';
 import { CRM_OPS } from './ops/crm.js';
+import { CRM_TEAMS_OPS } from './ops/crm-teams.js';
 import { DRIVE_OPS } from './ops/drive.js';
 import { moneyDirectorAccess } from './ops/money-director-access.js';
 import { moneyFinanceWeekly, moneyFinanceWeeklyRows } from './ops/money-finance-weekly.js';
@@ -117,7 +119,9 @@ export * from './ops/checks.js';
 export * from './ops/stock-count.js';
 export * from './ops/supplier-returns.js';
 export * from './ops/connectors.js';
+export * from './ops/contact-directory.js';
 export * from './ops/crm.js';
+export * from './ops/crm-teams.js';
 export * from './ops/inbox.js';
 export * from './ops/ai.js';
 export * from './imports/index.js';
@@ -226,6 +230,8 @@ export const ALL_OPS: readonly OpDef[] = [...CORE_OPS, ...AUTH_OPS, ...PEOPLE_OP
   moneyFinanceWeeklyRows,
   ...CHECKS_OPS, ...STOCK_COUNT_OPS, ...SUPPLIER_RETURNS_OPS,
   // sage-task-1
+  ...CONTACT_DIRECTORY_OPS,
+  ...CRM_TEAMS_OPS,
   ...BANK_ACCOUNTS_OPS,
   // Payroll C2 (0952-0954): personal pay data, never a model tool (PAYROLL_OP_PREFIXES)
   ...PAYROLL_OPS,

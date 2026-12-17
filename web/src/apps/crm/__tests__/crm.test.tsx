@@ -4,7 +4,7 @@
 // drop put back with its sentence, quick create), the list and its filters, a rep who sees only his own cards, the
 // form (Perdu needs a reason, Restaurer, Gagné, Nouveau devis with and without a customer, the server's
 // customer_required said in plain words, the ordered-quote hint) and the configuration pages.
-import { crmStagesList, mePermissions, opportunitiesAggregate, opportunitiesCreate, opportunitiesCreateQuote, opportunitiesList, opportunitiesSetStage, opportunitiesUpdate, type OpInput } from '@erp/contract';
+import { crmStagesList, crmTeamsList, crmTeamsSave, mePermissions, opportunitiesAggregate, opportunitiesCreate, opportunitiesCreateQuote, opportunitiesList, opportunitiesSetStage, opportunitiesUpdate, type OpInput } from '@erp/contract';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import type { ReactNode } from 'react';
@@ -114,6 +114,110 @@ describe('CRM app by right', () => {
     expect(owner).toContain('"motifs"');
     expect(owner).not.toContain('"equipes"');
     expect(JSON.stringify(visibleMenu(CRM, new Set(CRM_ROLE_CODES.owner), true))).toContain('"equipes"');
+  });
+});
+
+describe('CRM settings', () => {
+  it.each([
+    ['Nouvelle étape', "Nom de l'étape", 'Relance', 'crm_stages.save', 'etapes'],
+    ['Nouvelle étiquette', "Nom de l'étiquette", 'Salon', 'crm_tags.save', 'etiquettes'],
+    ['Nouveau motif', 'Motif', 'Délais', 'crm_lost_reasons.save', 'motifs'],
+  ])('saves %s once and opens the updated list', async (actionName, field, value, op, route) => {
+    const { user, calls, router } = renderAt('/a/crm/parametres');
+    await user.click(await screen.findByRole('button', { name: actionName }));
+    const dialog = within(screen.getByRole('dialog', { name: actionName }));
+    await user.type(dialog.getByLabelText(field), value);
+    await user.click(dialog.getByRole('button', { name: 'Enregistrer' }));
+    expect(await screen.findByRole('button', { name: value })).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe('/a/crm/' + route);
+    expect(calls(op)).toHaveLength(1);
+    expect(calls(op)[0]!.input).toMatchObject({ id: null, name: value });
+  });
+
+  it('a configurator without crm.manage can edit stages and reasons but sees no tag control', async () => {
+    const codes = ['crm.view', 'crm.configure'];
+    expect(JSON.stringify(visibleMenu(CRM, new Set(codes)))).toContain('"parametres"');
+    const { user, calls, router } = renderAt('/a/crm/parametres', { codes });
+    const stage = await screen.findByRole('region', { name: 'Étapes' });
+    expect(screen.queryByRole('region', { name: 'Étiquettes' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Nouvelle étiquette' })).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Nouveau motif' })).toBeInTheDocument();
+    await user.click(within(stage).getByRole('link', { name: 'Étapes' }));
+    expect(router.state.location.pathname).toBe('/a/crm/etapes');
+    expect(calls('crm_tags.list')).toHaveLength(0);
+  });
+});
+
+describe('CRM sales teams', () => {
+  const codes = [...CRM_ROLE_CODES.owner, 'users.manage'];
+  const a = '0cd49a0e-d7e6-4661-a61c-3ee8ad62cff5';
+  const b = 'e03e5942-ddc4-4649-9a8f-0f0cde16351a';
+  const teamId = 'e7511952-3da7-4fd5-a300-c7b2cb2f080f';
+  const members = [
+    { userId: a, displayName: 'Sana TEST', eligible: true },
+    { userId: b, displayName: 'Amine TEST', eligible: true },
+  ];
+  const team = {
+    id: teamId, revision: 4, name: 'Nord TEST', active: true,
+    leaderId: a, memberIds: [a, b], openCount: 7,
+  };
+
+  it.each(['users.manage', 'crm.configure', 'crm.view_all'])('requires %s before reading the roster', async (right) => {
+    const limited = codes.filter((c) => c !== right);
+    expect(JSON.stringify(visibleMenu(CRM, new Set(limited)))).not.toContain('"equipes"');
+    const { calls } = renderAt('/a/crm/equipes', { codes: limited });
+    await waitFor(() => expect(document.querySelector('[data-no-access]')).toBeInTheDocument());
+    expect(calls('crm_teams.list')).toHaveLength(0);
+  });
+
+  it('creates a roster with a real leader, reloads the open count and never changes user rights', async () => {
+    const teams: (typeof team)[] = [];
+    expect(JSON.stringify(visibleMenu(CRM, new Set(codes)))).toContain('"equipes"');
+    const { user, calls } = renderAt('/a/crm/equipes', {
+      codes,
+      first: [
+        fixture(crmTeamsList, () => ({ members, teams: [...teams] })),
+        fixture(crmTeamsSave, (i) => {
+          teams.push({ ...team, ...i.team });
+          return { id: teamId };
+        }),
+      ],
+    });
+    await user.click(await screen.findByRole('button', { name: 'Nouvelle équipe' }, { timeout: 8000 }));
+    const dlg = within(screen.getByRole('dialog'));
+    await user.type(dlg.getByLabelText('Nom de l’équipe'), team.name);
+    await user.click(dlg.getByLabelText('Sana TEST'));
+    expect(dlg.queryByRole('option', { name: 'Amine TEST' })).toBeNull();
+    await user.click(dlg.getByRole('button', { name: 'Enregistrer' }));
+    expect(dlg.getByRole('alert')).toHaveTextContent('Choisissez un responsable');
+    expect(calls('crm_teams.save')).toHaveLength(0);
+    await user.click(dlg.getByLabelText('Amine TEST'));
+    await user.selectOptions(dlg.getByRole('combobox'), a);
+    await user.click(dlg.getByRole('button', { name: 'Enregistrer' }));
+    const card = within(await screen.findByRole('region', { name: team.name }));
+    expect(card.getByText('7')).toBeVisible();
+    expect(calls('crm_teams.save')).toHaveLength(1);
+    expect(calls('crm_teams.save')[0]!.input).toMatchObject({
+      target: { id: null, revision: null },
+      team: { leaderId: a, memberIds: [a, b], name: team.name, active: true },
+    });
+    expect(calls('people.set_role')).toHaveLength(0);
+    expect(calls('opportunities.update')).toHaveLength(0);
+  });
+
+  it('retains the team revision during an archive and explains a stale write', async () => {
+    const { user, calls } = renderAt('/a/crm/equipes', {
+      codes, first: [fixture(crmTeamsList, { teams: [team], members }), failure(crmTeamsSave, 409, 'stale')],
+    });
+    await user.click(await screen.findByRole('button', { name: team.name }));
+    const dlg = within(screen.getByRole('dialog'));
+    await user.click(dlg.getByLabelText('Équipe active'));
+    await user.click(dlg.getByRole('button', { name: 'Enregistrer' }));
+    expect(await dlg.findByRole('alert')).toHaveTextContent('Les données ont changé');
+    expect(calls('crm_teams.save')[0]!.input).toMatchObject({
+      target: { id: teamId, revision: 4 }, team: { active: false },
+    });
+    expect(calls('crm_teams.save')).toHaveLength(1);
   });
 });
 
