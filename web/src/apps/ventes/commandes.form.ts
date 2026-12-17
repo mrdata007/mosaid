@@ -12,9 +12,14 @@
 // N1: "Créer une livraison" (sales.manage) opens a dialog of what is left to deliver and makes a DRAFT delivery note
 // (stock moves only when it is validated in Inventaire). V5: "Créer une facture" (sales.manage) opens the Créer les factures dialog; "Factures 1" opens the invoice.
 // E-mail needs Ali's OK; PRO FORMA later (gaps file V-05).
+// 1568 Facture d'acompte: "Créer une facture" also shows on an open, unlocked order with nothing to invoice yet (a
+// deposit is asked before delivery); the order shows its deposit invoices, the deposit still to deduct, and a
+// warning once closed or fully invoiced with a deposit left over (factures.deposit.tsx).
 import { CustomerAddress } from './customer-address';
 import { OrderCreditAlert } from './wholesale/CreditAlert';
 import { CopyToQuoteDialog } from './order-copy';
+import { OrderDeposits } from './factures.deposit';
+import { createElement } from 'react';
 import { OrderProFormaDialog, OrderSendDialog } from './sales-mail-dialog';
 import { showStubs } from '../../views/replica';
 import { shareRecord } from '../../views/form/share-record';
@@ -134,6 +139,11 @@ export function orderSmartButtons(r: Order): SmartButton[] {
   return out;
 }
 
+/** Above the order: the credit alert (GW2c), then its deposits (1568). */
+export function OrderNotice({ rec }: { rec: Order }) {
+  return createElement('div', null, createElement(OrderCreditAlert, { rec }), createElement(OrderDeposits, { rec }));
+}
+
 export const COMMANDE_FORM: FormDef<Order, OrderDraft, OrderLine> = {
   key: 'ventes.commandes.form',
   document: {
@@ -147,7 +157,8 @@ export const COMMANDE_FORM: FormDef<Order, OrderDraft, OrderLine> = {
   refresh: 'document',
   usesCompany: true,
   // GW2c (V-46): the credit alert while the order is open (its own amount excluded from the open orders)
-  notice: OrderCreditAlert,
+  // 1568: then the order's deposit invoices and what is left to deduct
+  notice: OrderNotice,
   sheetBadge: (r) => (r.locked ? { labelKey: 'ventes:commandeForm.locked', icon: 'lock' } : null),
   // V-03: "Nouveau" on an order starts a new quotation
   newPath: '/a/ventes/devis/new',
@@ -181,11 +192,13 @@ export const COMMANDE_FORM: FormDef<Order, OrderDraft, OrderLine> = {
     const preview = a('preview', { opens: 'preview' });
     if (r.status === 'cancelled') return [preview];
     const toInvoice = r.invoiceStatus === 'to_invoice';
+    // 1568: a deposit can be asked on an open, unlocked order not fully invoiced (the dialog says which choice applies)
+    const depositable = r.status === 'open' && !r.locked && r.invoiceStatus !== 'fully_invoiced';
     // N1 (stock): a draft delivery note from what is left to deliver; stock moves only when the note is validated
     const deliver = r.status === 'open' && canDeliver(r) ? [a('deliver', { primary: !toInvoice, needs: MANAGE, dialog: CreateDeliveryDialog })] : [];
     return [
       ...deliver,
-      ...(toInvoice ? [a('invoice', { primary: true, needs: MANAGE, dialog: OrderInvoiceDialog })] : []),
+      ...(toInvoice || depositable ? [a('invoice', { primary: toInvoice, needs: MANAGE, dialog: OrderInvoiceDialog })] : []),
       ...(r.status === 'open' ? [a('proforma', { needs: MANAGE, dialog: OrderProFormaDialog })] : []),
       showStubs() ? a('email', { stub: true, opens: 'email', needs: MANAGE }) : a('email', { needs: MANAGE, dialog: OrderSendDialog }),
       preview,
