@@ -102,7 +102,7 @@ export function DiscountLimitsPage() {
     const roleName = (id: string) => roleLabel(roles.find((r) => r.roleId === id)?.roleName ?? '');
     return (
       <>
-        <p className="mo-ws-note">{label(k('help'))}</p>
+        <p className="mo-ws-note o-wholesale-muted">{label(k('help'))}</p>
         {error && <p className="mo-ws-alert mo-limit-error" role="alert">{error}</p>}
         <section className="mo-ws-panel mo-limit-panel">
           <header>
