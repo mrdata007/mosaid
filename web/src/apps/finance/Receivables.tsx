@@ -130,6 +130,18 @@ export function Receivables() {
   const after = pages.at(-1) ?? null;
   const { data, isFetching, isPaused, error, refetch } = useOp(moneyReceivables, { after }, { retry: false });
 
+  const restart = after !== null && data?.state === 'stale' && !isFetching && !error && !isPaused;
+  useEffect(() => {
+    if (!restart) return;
+    // Cancel the reset if the cursor changes or the query recovers before the next task.
+    const reset = window.setTimeout(() => {
+      setPages([null]);
+      setEditing(null);
+      setNotice('changed');
+    }, 0);
+    return () => window.clearTimeout(reset);
+  }, [after, restart]);
+
   function page(next: (string | null)[]) {
     setEditing(null);
     setNotice(null);
@@ -141,13 +153,7 @@ export function Receivables() {
     if (!after) void refetch();
   }
   if (error?.status === 403 || data?.state === 'off') return <p role="status">{t('finance.pageUnavailable')}</p>;
-  if (isFetching) return <Loading rows={1} />;
-  if (after && data?.state === 'stale' && !error && !isPaused) {
-    setPages([null]);
-    setEditing(null);
-    setNotice('changed');
-    return null;
-  }
+  if (isFetching || restart) return <Loading rows={1} />;
   if (!data || error || isPaused || data.state === 'stale') return (
     <div role="alert" className="o-receivables">
       {t('moneyReceivables.error')}

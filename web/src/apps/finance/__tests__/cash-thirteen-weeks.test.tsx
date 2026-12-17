@@ -94,7 +94,10 @@ it('keeps Western digits and exact centimes in the Arabic proof', async () => {
 
 it('retries failed reads and shows no card or figures when access is revoked', async () => {
   const { user, client } = show(failure(op, 500, 'internal'), failure(op, 403, 'forbidden_role'));
-  await user.click(await screen.findByRole('button', { name: /Réessayer/ }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('Impossible de lire la prévision.');
+  await user.click(screen.getByRole('button', { name: 'Réessayer' }));
+  expect(await screen.findByText('Cette page n’est pas disponible pour votre compte.')).toHaveAttribute('role', 'status');
+  expect(screen.queryByRole('alert')).toBeNull();
   await waitFor(() => expect(client.isFetching()).toBe(0));
   expect(screen.queryByRole('region')).toBeNull();
   expect(screen.queryByText(/DH/)).toBeNull();
