@@ -1,8 +1,9 @@
-// Generates 6 real, formula-backed .xlsx templates for mosaid.ma/modeles/files/.
+// Generates 7 real, formula-backed .xlsx templates for mosaid.ma/modeles/files/.
 // Pure Node (node:zlib + minimal OOXML ZIP writer), zero external dependencies.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { deflateRawSync } from 'node:zlib';
+import { BULLETINS, CHECKED, OFFICIAL_PAGE, valueOf } from '../guides/revision-index-data.mjs';
 
 const outDir = resolve(import.meta.dirname, '../../../modeles/files');
 mkdirSync(outDir, { recursive: true });
@@ -116,15 +117,17 @@ const STYLES_XML = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
   </cellXfs>
 </styleSheet>`;
 
-// Tiny evaluator for the formulas used below (+ - * / comparisons, SUM, MIN, MAX, IF, ROUND, A1 refs, ranges),
-// so every formula also carries a cached value: previews and Protected View do not show empty cells.
+// Tiny evaluator for the formulas used below (+ - * / comparisons, SUM, MIN, MAX, IF, ROUND, A1 refs, ranges,
+// Sheet!A1 refs to another sheet of the same workbook), so every formula also carries a cached value: previews and
+// Protected View do not show empty cells.
 const refToIdx = (ref) => {
   const m = /^([A-Z]+)(\d+)$/.exec(ref);
   let c = 0;
   for (const ch of m[1]) c = c * 26 + (ch.charCodeAt(0) - 64);
   return [Number(m[2]) - 1, c - 1];
 };
-function evaluateSheet(sheet) {
+function evaluateSheet(sheet, book = [sheet], cache = new Map()) {
+  if (cache.has(sheet.name)) return cache.get(sheet.name);
   const memo = new Map();
   const cellAt = (ref) => {
     if (memo.has(ref)) return memo.get(ref);
@@ -161,15 +164,23 @@ function evaluateSheet(sheet) {
   const run = (f) => {
     const js = f
       .replace(/\$/g, '')
+      .replace(/([A-Za-z\u00c0-\u00ff]+)!([A-Z]+\d+)/g, (_, s, a) => `X("${s}","${a}")`)
       .replace(/([A-Z]+\d+):([A-Z]+\d+)/g, (_, a, b) => `R("${a}","${b}")`)
       .replace(/(?<![A-Z"])([A-Z]{1,2}\d+)(?![\d"(])/g, (_, a) => `C("${a}")`);
-    return new Function('R', 'C', 'SUM', 'MIN', 'MAX', 'IF', 'ROUND', `return (${js});`)(range, cellAt, fns.SUM, fns.MIN, fns.MAX, fns.IF, fns.ROUND);
+    return new Function('R', 'C', 'X', 'SUM', 'MIN', 'MAX', 'IF', 'ROUND', `return (${js});`)(range, cellAt, other, fns.SUM, fns.MIN, fns.MAX, fns.IF, fns.ROUND);
   };
-  return { cellAt };
+  const other = (name, ref) => {
+    const target = book.find((s) => s.name === name);
+    if (!target) throw new Error(`formula refers to an unknown sheet: ${name}`);
+    return evaluateSheet(target, book, cache).cellAt(ref);
+  };
+  const out = { cellAt };
+  cache.set(sheet.name, out);
+  return out;
 }
 
-function buildSheetXml(sheet) {
-  const calc = evaluateSheet(sheet);
+function buildSheetXml(sheet, book, cache) {
+  const calc = evaluateSheet(sheet, book, cache);
   const cols = (sheet.widths ?? [])
     .map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`)
     .join('');
@@ -208,6 +219,7 @@ const NOTE = 'Estimation indicative, à vérifier avec votre comptable. Modèle 
 
 function writeWorkbook(filename, rawSheets) {
   const sheets = rawSheets.map((s) => ({ ...s, rows: [...s.rows, [], [NOTE]] }));
+  const cache = new Map();
   const entries = [
     [
       '[Content_Types].xml',
@@ -246,7 +258,7 @@ function writeWorkbook(filename, rawSheets) {
 </Relationships>`,
     ],
     ['xl/styles.xml', STYLES_XML],
-    ...sheets.map((s, i) => [`xl/worksheets/sheet${i + 1}.xml`, buildSheetXml(s)]),
+    ...sheets.map((s, i) => [`xl/worksheets/sheet${i + 1}.xml`, buildSheetXml(s, sheets, cache)]),
   ];
   const buf = makeZip(entries);
   writeFileSync(join(outDir, filename), buf);
@@ -451,6 +463,58 @@ writeWorkbook('pack-bl-bc-fiche-stock-maroc.xlsx', [
       ['03/12/2026', 'Dépôt Principal', 'BL-2026-0001', 0, 180, F('F5+D6-E6'), F('IF(F6<E2,"Bas","OK")')],
       ['05/12/2026', 'Dépôt Principal', 'BL-2026-0002', 0, 50, F('F6+D7-E7'), F('IF(F7<E2,"Bas","OK")')],
       ['06/12/2026', 'Dépôt Principal', 'Réception BC-001', 200, 0, F('F7+D8-E8'), F('IF(F8<E2,"Bas","OK")')],
+    ],
+  },
+]);
+
+// 7. Révision des prix (arrêté n° 3-302-15, articles 4, 7 and 8), linked from guides/revision-prix-marches-btp-index-bat6.html.
+// One input sheet, one result sheet; the example index values come from the official barème (revision-index-data.mjs).
+// Coefficients, index values, ratios and the coefficient use the General format (s: 0) so their 4 decimals show.
+const N = (v) => ({ v, s: 0 });
+const G = (f) => ({ f, s: 0 });
+const num = (fr) => Number(fr.replace(',', '.'));
+const checkedFr = CHECKED.split('-').reverse().join('/');
+writeWorkbook('modele-revision-prix-index-bat6.xlsx', [
+  {
+    name: 'Saisie',
+    widths: [50, 16, 22, 18, 56],
+    rows: [
+      [B('RÉVISION DES PRIX D’UN DÉCOMPTE — P = P0 × [k + a × (I / I0) + b × (J / J0) + c × (K / K0)] (mosaid.ma)')],
+      ['Marché n° :', 'MP-2026-01'],
+      ['Décompte n° :', 'DP n° 03'],
+      ['Mois d’exécution des prestations :', 'octobre 2026'],
+      [],
+      [H('Donnée'), H('Valeur'), H('Explication')],
+      ['Montant initial HT des prestations du mois, P0 (DH)', 500000, 'Aux prix du marché, hors taxes'],
+      ['Partie fixe k', N(0.15), 'Fixée par le CPS ; au moins 0,15 (article 4 de l’arrêté n° 3-302-15)'],
+      [],
+      [H('Index (symbole)'), H('Coefficient'), H('Index de référence I0'), H('Index du mois I'), H('Mois et barème des valeurs')],
+      ['BAT6', N(0.85), N(num(valueOf('BAT6', '2026-09'))), N(num(valueOf('BAT6', '2026-10'))), 'I0 : septembre 2026 ; I : octobre 2026 (barème daté du 27/11/2026)'],
+      ['', N(0), N(0), N(0), 'Ligne libre (formule à plusieurs index)'],
+      ['', N(0), N(0), N(0), 'Ligne libre (formule à plusieurs index)'],
+      [],
+      ['I0 : index du mois de la date limite de remise des offres (ou de la signature pour un marché négocié), article 7.'],
+      ['I : index du mois des prestations ; la révision se calcule avec les valeurs définitives de ce mois (article 12).'],
+      [`Valeurs de l’exemple lues le ${checkedFr} sur : ${BULLETINS.septembre.fr}.`],
+      [`Source officielle des index : ${OFFICIAL_PAGE}`],
+    ],
+  },
+  {
+    name: 'Résultat',
+    widths: [46, 18, 60],
+    rows: [
+      [B('RÉSULTAT DE LA RÉVISION DES PRIX (calcul automatique à partir de l’onglet Saisie)')],
+      [H('Étape'), H('Valeur'), H('Règle')],
+      ['Rapport ligne 1 (I / I0)', G('IF(Saisie!C11>0,ROUND(Saisie!D11/Saisie!C11,4),0)'), 'Arrêté à la 4e décimale (article 8), arrondi au plus proche'],
+      ['Rapport ligne 2', G('IF(Saisie!C12>0,ROUND(Saisie!D12/Saisie!C12,4),0)'), 'Arrêté à la 4e décimale (article 8)'],
+      ['Rapport ligne 3', G('IF(Saisie!C13>0,ROUND(Saisie!D13/Saisie!C13,4),0)'), 'Arrêté à la 4e décimale (article 8)'],
+      ['Somme des coefficients k + a + b + c', G('Saisie!B8+Saisie!B11+Saisie!B12+Saisie!B13'), 'Doit être égale à 1 (articles 4 et 7)'],
+      ['Contrôle', G('IF(ROUND(B6,4)>1,"À vérifier : la somme des coefficients doit être égale à 1",IF(ROUND(B6,4)<1,"À vérifier : la somme des coefficients doit être égale à 1",IF(Saisie!B8<0.15,"À vérifier : k doit être au moins égal à 0,15","OK")))')],
+      [T('Coefficient de révision P / P0'), G('ROUND(Saisie!B8+Saisie!B11*B3+Saisie!B12*B4+Saisie!B13*B5,4)'), 'k + somme des coefficients × rapports, arrêté à la 4e décimale'],
+      [T('Montant révisé P (DH HT)'), F('ROUND(Saisie!B7*B8,2)', true), 'P0 × coefficient, au centime'],
+      [T('Révision des prix P − P0 (DH HT)'), F('ROUND(B9-Saisie!B7,2)', true), 'Montant à reporter sur le décompte (hors taxes)'],
+      [],
+      ['Si le maître d’ouvrage tronque à la 4e décimale au lieu d’arrondir, le résultat peut différer de quelques dirhams : vérifiez sa note de calcul (article 13).'],
     ],
   },
 ]);
