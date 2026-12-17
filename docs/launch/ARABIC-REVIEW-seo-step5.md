@@ -17,13 +17,16 @@ Target search: "lcn banque en arabe", "LCN بالعربية", "ما هي LCN". T
 
 Changes: new title, H1 (ما هي LCN؟ الكمبيالة الموحدة في البنك: بياناتها وآجالها وتتبعها) and card; the LCN section now
 comes first; added "three separate clocks" sentence, link to the rejection guide, daily count and safe keeping.
+Cut after review (not on the French page): "LCN model set by Bank Al-Maghrib, compulsory from 17 March 2008" (Le Matin),
+the 6-month row for actions between endorsers, and the prison/fine amounts; added the spouses/first-degree
+family item that the French page has.
 
 | Arabic term | French term |
 |---|---|
 | الكمبيالة الموحدة (LCN) | lettre de change normalisée |
 | الساحب / المسحوب عليه / المستفيد | tireur / tiré / bénéficiaire |
 | تاريخ الاستحقاق | échéance |
-| الاحتجاج لعدم الوفاء | protêt faute de paiement |
+| احتجاج عدم الوفاء | protêt faute de paiement |
 | التقادم | prescription |
 | القابل | tiré accepteur |
 | شرط الرجوع بدون مصاريف | clause sans frais |
@@ -34,7 +37,7 @@ comes first; added "three separate clocks" sentence, link to the rejection guide
 
 | French title | Arabic title | Arabic description |
 |---|---|---|
-| Chèque et LCN au Maroc : règles, rejet et recours \| Mosaid | رفض الشيك أو الكمبيالة (LCN) بالمغرب: الآجال والرجوع \| Mosaid | شيك مرفوض أو كمبيالة LCN غير مؤداة: التقديم خلال 20 يوماً أو 5 أيام عمل، والاحتجاج، وإعذار 30 يوماً (القانون 71.24)، وحق الحامل في الرجوع. |
+| Chèque et LCN au Maroc : règles, rejet et recours \| Mosaid | رفض الشيك أو الكمبيالة LCN بالمغرب: الآجال والرجوع \| Mosaid | شيك مرفوض أو كمبيالة LCN غير مؤداة: التقديم خلال 20 يوماً أو 5 أيام عمل، والاحتجاج، وإعذار 30 يوماً (القانون 71.24)، وحق الحامل في الرجوع. |
 
 | Arabic term | French term |
 |---|---|
@@ -165,5 +168,5 @@ Only change: it now links to the method page (no. 5).
 ## Terms the writer was unsure about
 - المصلحة المركزية لعوارض الأداء: the writer's rendering of Bank Al-Maghrib's SCIP; please check against BAM's Arabic name.
 - المنع البنكي من إصدار الشيكات for "interdiction bancaire": the code says "المنع من إصدار الشيكات".
-- الاحتجاج لعدم الوفاء (guide) and احتجاج عدم الوفاء (article, older text): same notion, two wordings.
+- Protest: one wording everywhere, احتجاج عدم الوفاء (guide and article).
 - فوائد الخصم وعمولاته for "agios".
