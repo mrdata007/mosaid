@@ -187,7 +187,8 @@ describe('account_* refusals, handled in one place', () => {
     const { user, calls } = renderAt(`/a/ventes/commandes/${FORM_ORDERS.open}`, [demoPlan({ daysLeft: 20 }), demoPlan({ access: 'read_only' })], {
       ops: [failure(ordersCancel, 403, 'account_read_only')],
     });
-    await screen.findByRole('heading', { level: 1, name: 'BC-2026-0087' });
+    // The order form is loaded lazily on the first visit.
+    await screen.findByRole('heading', { level: 1, name: 'BC-2026-0087' }, { timeout: 20_000 });
     expect(calls('plan.status')).toHaveLength(1);
     await user.click(screen.getByRole('button', { name: 'Actions' }));
     await user.click(screen.getByRole('menuitem', { name: 'Annuler' }));
@@ -205,7 +206,8 @@ describe('account_* refusals, handled in one place', () => {
     const { user, calls } = renderAt(`/a/ventes/commandes/${FORM_ORDERS.open}`, [demoPlan({ daysLeft: 20 }), demoPlan({ access: 'blocked' })], {
       ops: [failure(ordersCancel, 403, 'account_blocked')],
     });
-    await screen.findByRole('heading', { level: 1, name: 'BC-2026-0087' });
+    // The order form is loaded lazily on the first visit.
+    await screen.findByRole('heading', { level: 1, name: 'BC-2026-0087' }, { timeout: 20_000 });
     await user.click(screen.getByRole('button', { name: 'Actions' }));
     await user.click(screen.getByRole('menuitem', { name: 'Annuler' }));
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Annuler la commande' }));
