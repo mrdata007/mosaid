@@ -87,14 +87,14 @@ function TransferInstructions() {
     <details className="o-plan-transfer">
       <summary>{t('transfer.method')}</summary>
       {sub && sub.monthlyClosed && sub.nextOptions && sub.nextOptions.length > 0 ? (
-        // review C of #646: an old monthly choice takes no payment. Never its monthly amount: the next payment, quarterly or
+        // review C of #646: an old monthly choice takes no payment. Never its monthly amount: the next payment, semiannual or
         // yearly, with the database's figures (the very amounts staff can record), and the reference a new choice gets.
         <>
           <p data-testid="plan-monthly-ended">{t('transfer.monthlyEnded')}</p>
           <ul className="o-plan-transfer__options">
-            {sub.nextOptions.map((o) => (
+            {sub.nextOptions.filter(o => o.period === 'semiannual' || o.period === 'yearly').map((o) => (
               <li key={o.period}>
-                {t(o.period === 'yearly' ? 'transfer.optionYearly' : 'transfer.optionQuarterly', {
+                {t(o.period === 'yearly' ? 'transfer.optionYearly' : 'transfer.optionSemiannual', {
                   ttc: ltr(formatMoney(o.amountTtcCentimes)),
                   ht: ltr(formatMoney(o.amountHtCentimes + o.setupHtCentimes)),
                 })}
@@ -309,9 +309,9 @@ function InvoicesList() {
 
 /**
  * /abonnement: one card per plan of the price grid (plan.status offers: the grid's own names and prices). The TTC price is the
- * big figure (the amount to pay: RISMA invoices at 20 % VAT), HT and VAT under it; per quarter, and per year (12 months for the
+ * big figure (the amount to pay: RISMA invoices at 20 % VAT), HT and VAT under it; per six months, and per year (12 months for the
  * price of 10), the one-time setup fee (1518: first quarterly invoice only, waived with a yearly one; shown while the company has
- * never paid), and the terms (quarterly or yearly in advance, bank transfer only). "Nous contacter" opens the WhatsApp link of the build config (hidden when not configured). The owner also sees
+ * never paid), and the terms (semiannual or yearly in advance, bank transfer only). "Nous contacter" opens the WhatsApp link of the build config (hidden when not configured). The owner also sees
  * the RISMA invoices to download. Mosaid layer: no reference, no gate.
  */
 export function SubscriptionPage() {
@@ -342,9 +342,9 @@ export function SubscriptionPage() {
                 </h2>
                 {isCurrent && <p className="o-offer__current">{t('offers.current')}</p>}
                 <p className="o-offer__price">
-                  <strong>{ltr(formatMoney(o.quarterlyTtcCentimes))}</strong> {t('offers.perQuarterTtc')}
+                  <strong>{ltr(formatMoney(o.quarterlyTtcCentimes * 2))}</strong> {t('offers.perSixMonthsTtc')}
                 </p>
-                <p className="o-offer__ht">{t('offers.htLine', { ht: ltr(formatMoney(o.quarterlyHtCentimes)), vat })}</p>
+                <p className="o-offer__ht">{t('offers.htLine', { ht: ltr(formatMoney(o.quarterlyHtCentimes * 2)), vat })}</p>
                 <p className="o-offer__year">
                   {t('offers.yearLine', { ttc: ltr(formatMoney(o.yearlyTtcCentimes)), ht: ltr(formatMoney(o.yearlyHtCentimes)) })}
                 </p>
@@ -356,7 +356,7 @@ export function SubscriptionPage() {
                   </p>
                 )}
                 <ul className="o-offer__included">
-                  <li>{t('offers.logins', { count: o.maxLogins })}</li>
+                  {o.maxLogins !== null && <li>{t('offers.logins', { count: o.maxLogins })}</li>}
                   <li>{t('offers.aiDocs', { count: o.monthlyAiDocs })}</li>
                 </ul>
                 {href && (

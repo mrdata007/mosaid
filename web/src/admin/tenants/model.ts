@@ -36,11 +36,11 @@ export function addDays(day: string, n: number): string {
   return d.toISOString().slice(0, 10);
 }
 
-/** Last day of a period that starts on `start` (inclusive): quarterly 3 months, yearly 12 months, minus one day. Same rule as the database. */
-export function periodEnd(start: string, period: 'quarterly' | 'yearly'): string {
+/** Last day of a period that starts on `start` (inclusive): quarterly 3 months, semiannual 6 months, yearly 12 months, minus one day. Same rule as the database. */
+export function periodEnd(start: string, period: 'quarterly' | 'semiannual' | 'yearly'): string {
   const m = DAY_RE.exec(start);
   if (!m) return start;
-  const months = period === 'yearly' ? 12 : 3;
+  const months = period === 'yearly' ? 12 : period === 'semiannual' ? 6 : 3;
   const target = new Date(Date.UTC(Number(m[1]), Number(m[2]) - 1 + months, 1));
   const lastDay = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
   target.setUTCDate(Math.min(Number(m[3]), lastDay));
@@ -60,13 +60,13 @@ export function ttcOf(htCentimes: number, vatBp: number): number {
 }
 
 /** The grid price HT (centimes) of a plan and period, or null. */
-export function gridHt(o: TenantOverview, tier: string, period: 'quarterly' | 'yearly'): number | null {
+export function gridHt(o: TenantOverview, tier: string, period: 'quarterly' | 'semiannual' | 'yearly'): number | null {
   const row = o.priceGrid.find((g) => g.planTier === tier);
-  return row ? (period === 'yearly' ? row.yearlyHtCentimes : row.quarterlyHtCentimes) : null;
+  return row ? (period === 'yearly' ? row.yearlyHtCentimes : row.quarterlyHtCentimes * (period === 'semiannual' ? 2 : 1)) : null;
 }
 
 /** 1518: the setup fee HT this payment carries: a trial company's first quarterly payment only (never yearly, never after a payment). */
-export function setupHt(o: TenantOverview, tier: string, period: 'quarterly' | 'yearly'): number {
+export function setupHt(o: TenantOverview, tier: string, period: 'quarterly' | 'semiannual' | 'yearly'): number {
   if (o.subscription && o.subscription.planTier === tier && o.subscription.period === period) return o.subscription.setupHtCentimes ?? 0; // absent on an answer of an older server = no fee
   if (o.setupDue !== true || period !== 'quarterly') return 0;
   return o.priceGrid.find((g) => g.planTier === tier)?.setupHtCentimes ?? 0;
@@ -78,7 +78,7 @@ export function setupHt(o: TenantOverview, tier: string, period: 'quarterly' | '
  * records a new plan choice first, which gets the next reference. Null while the read is missing or failed: no reference is
  * shown rather than a wrong one.
  */
-export function activationRef(r: ActivationRefAnswer | null, tier: string, period: 'quarterly' | 'yearly'): string | null {
+export function activationRef(r: ActivationRefAnswer | null, tier: string, period: 'quarterly' | 'semiannual' | 'yearly'): string | null {
   if (!r) return null;
   if (r.planTier === tier && r.period === period) return r.paymentRef;
   return r.nextPaymentRef;
@@ -88,7 +88,7 @@ export function activationRef(r: ActivationRefAnswer | null, tier: string, perio
  * 1519: changing plan or period drops a discount only when one was really recorded: the price below its own list price. No
  * warning without the read (missing or failed) and none without a plan choice; a monthly price is never compared with a quarter.
  */
-export function discountDroppedBy(r: ActivationRefAnswer | null, tier: string, period: 'quarterly' | 'yearly'): boolean {
+export function discountDroppedBy(r: ActivationRefAnswer | null, tier: string, period: 'quarterly' | 'semiannual' | 'yearly'): boolean {
   if (!r || r.planTier === null || (r.planTier === tier && r.period === period)) return false;
   return r.amountHtCentimes !== null && r.listHtCentimes !== null && r.amountHtCentimes < r.listHtCentimes;
 }
@@ -97,11 +97,11 @@ export function discountDroppedBy(r: ActivationRefAnswer | null, tier: string, p
  * The TTC amount of a plan and period (the chosen subscription's own price when it is the same plan, else the grid), or null.
  * 1518: includes the setup fee when this payment carries it (VAT on the total, as the server computes it).
  */
-export function gridTtc(o: TenantOverview, tier: string, period: 'quarterly' | 'yearly'): number | null {
+export function gridTtc(o: TenantOverview, tier: string, period: 'quarterly' | 'semiannual' | 'yearly'): number | null {
   if (o.subscription && o.subscription.planTier === tier && o.subscription.period === period) return o.subscription.amountTtcCentimes;
   const row = o.priceGrid.find((g) => g.planTier === tier);
   if (!row) return null;
-  return ttcOf((period === 'yearly' ? row.yearlyHtCentimes : row.quarterlyHtCentimes) + setupHt(o, tier, period), o.vatBp);
+  return ttcOf((period === 'yearly' ? row.yearlyHtCentimes : row.quarterlyHtCentimes * (period === 'semiannual' ? 2 : 1)) + setupHt(o, tier, period), o.vatBp);
 }
 
 /** '1 234,56' or '1234.5' -> centimes; null when it is not an amount. Western digits only. */

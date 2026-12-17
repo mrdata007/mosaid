@@ -1,4 +1,4 @@
-import { AgentPreview, AgentThreadDetail, TextChatPage, TEXT_CHAT_MAX_MESSAGE, z } from '@erp/contract';
+import { AiCreditStatus, AgentPreview, AgentThreadDetail, TextChatPage, TEXT_CHAT_MAX_MESSAGE, z } from '@erp/contract';
 import { ApiError, mapDbError } from '../errors.js';
 import { runBatch, runOp, type BatchTx, type ExecDeps } from '../executor.js';
 import { fingerprint } from '../mcp/audit.js';
@@ -22,7 +22,11 @@ const get = REGISTRY.get('agent.thread_get')!;
 const append = INTERNAL_REGISTRY.get('agent._step_append')!;
 const propose = INTERNAL_REGISTRY.get('agent._action_propose')!;
 const publish = INTERNAL_REGISTRY.get('agent._action_publish')!;
-const allow = new Set([open,get,append,propose,publish]);
+const credits = REGISTRY.get('ai.credits_status')!;
+export class TurnExhausted extends ApiError {
+  constructor(readonly balance: AiCreditStatus) { super(402, 'AI_CREDITS_EXHAUSTED'); }
+}
+const allow = new Set([credits,open,get,append,propose,publish]);
 
 function batch<T>(exec: ExecDeps, token: string, work: (tx: BatchTx)=>Promise<T>) {
   return runBatch({...exec,aiChannel:true},token,{name:'agent.message',shop:false,stepUp:false},{},work,{
@@ -45,9 +49,12 @@ export async function claimTurn(exec:ExecDeps,token:string,input:Input) {
       if (thread.steps[0]?.argsSha256!==digest) throw new ApiError(409,'invalid_event');
       return {id,key,replay:thread};
     }
+    // Roll back a fresh thread on refusal. An authenticated digest match above needs no model.
+    const balance=AiCreditStatus.parse(await tx.run(credits,{}));
+    if (balance.throttleState==='exhausted') throw new TurnExhausted(balance);
     await tx.run(append,{threadId:id,clientEventId:deriveOpEventId(key,0),argsSha256:digest,
       kind:'route',outcome:'received',runState:'received'});
-    return {id,key,replay:null};
+    return {id,key,replay:null,balance};
   });
 }
 

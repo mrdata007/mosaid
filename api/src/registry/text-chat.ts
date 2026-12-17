@@ -3,6 +3,7 @@
 // by api/src/text-chat/.
 import {
   AI_USAGE_LEVELS,
+  aiCreditsStatus, AiCreditStatus, PaidPricingTier, TOPUP_PACKS,
   TEXT_CHAT_MODEL,
   type AiUsage,
   type AiUsageLevel,
@@ -91,6 +92,19 @@ export function companyEnableTextChatEntry(available: boolean): RegistryEntry {
 }
 
 export const TEXT_CHAT_ENTRIES = [
+  registerOp(aiCreditsStatus, {
+    sql: 'SELECT app.ai_credits_status() AS balance',
+    params: () => [],
+    guard: 'member_no_shop',
+    map: rows => {
+      const raw = rows[0]?.balance;
+      if (!raw || typeof raw !== 'object') throw new Error('invalid credit status');
+      const balance = AiCreditStatus.parse({ ...raw, topupPacks: [...TOPUP_PACKS], upgradeOptions: [] });
+      const tiers = PaidPricingTier.options;
+      const index = tiers.findIndex(t => t === balance.currentTier);
+      return { ...balance, upgradeOptions: tiers.slice(index + 1) };
+    },
+  }),
   textChatStatusEntry({
     available: false,
     inboxReaderAvailable: false,

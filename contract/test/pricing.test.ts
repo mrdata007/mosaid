@@ -43,7 +43,10 @@ it('limits the tenant status to public fields even when provider spend triggers 
   expect(aiCreditsStatus.input.safeParse({ companyId: 'other' }).success).toBe(false);
   expect(aiCreditsStatus.output.parse(status)).toEqual(status);
   expect(aiCreditsStatus.output.safeParse({ ...status, usedCredits: 5500, pctUsed: 100, throttleState: 'exhausted' }).success).toBe(true);
+  expect(aiCreditsStatus.output.safeParse({ ...status, usedCredits: 5600, pctUsed: 100, throttleState: 'exhausted' }).success).toBe(true);
   for (const change of [
+    { usedCredits: 5600, pctUsed: 99, throttleState: 'warning_80' },
+    { usedCredits: 5600, pctUsed: 100, throttleState: 'ok' },
     { usedCredits: 5500, pctUsed: 100, throttleState: 'ok' },
     { usedCredits: 5500, pctUsed: 0, throttleState: 'ok' },
     { usedCredits: 4400, pctUsed: 79, throttleState: 'ok' },

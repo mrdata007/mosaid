@@ -1,4 +1,5 @@
-import { AgentToken, type z } from '@erp/contract';
+import { randomUUID } from 'node:crypto';
+import { AgentToken, type AiCreditStatus, type z } from '@erp/contract';
 import {
   completeStructured, createRouter, DEFAULT_PRICES, DEFAULT_ROUTES, RouterError, type ModelRouter,
 } from '../ai/router/index.js';
@@ -15,14 +16,15 @@ import { TEXT_TURN_LIMITS } from '../text-chat/routes.js';
 import { AGENT_BUDGETS } from './types.js';
 
 type Workflow = 'agent_route' | 'agent_plan' | 'agent_summary';
-type Usage = Pick<ChatUsage, 'inputTokens' | 'outputTokens'>;
+type Usage = Pick<ChatUsage, 'inputTokens' | 'outputTokens'> & Partial<ChatUsage>;
 type Reservation = { model: string; hash: string; usage?: Usage; ok: boolean };
 
 // One instance per message. The router invokes reserve for every physical call,
 // including a repair or fallback hidden inside one structured request.
 export function createAgentGateway(
-  config: Config, exec: ExecDeps, token: string, signal: AbortSignal, routerOverride?: ModelRouter,
+  config: Config, exec: ExecDeps, token: string, signal: AbortSignal, routerOverride?: ModelRouter, credits?: AiCreditStatus,
 ) {
+  const turnId = randomUUID(); // Shared by all workflow steps and retries for this message only.
   let attempts = 0;
   let metrics:Record<string,unknown> = {};
   const takeMetrics = () => {
@@ -75,14 +77,17 @@ export function createAgentGateway(
           row.usage = reservations.reduce<Usage>((remaining, attempt) => ({
             inputTokens: Math.max(0, remaining.inputTokens - (attempt.usage?.inputTokens ?? 0)),
             outputTokens: Math.max(0, remaining.outputTokens - (attempt.usage?.outputTokens ?? 0)),
+            cachedTokens: Math.max(0, (remaining.cachedTokens ?? 0) - (attempt.usage?.cachedTokens ?? 0)),
+            cacheWriteTokens: Math.max(0, (remaining.cacheWriteTokens ?? 0) - (attempt.usage?.cacheWriteTokens ?? 0)),
+            thoughtsTokens: Math.max(0, (remaining.thoughtsTokens ?? 0) - (attempt.usage?.thoughtsTokens ?? 0)),
           }), total);
         }
         const usage = row.usage;
         settled++;
         const aborted = !row.ok && deadline.aborted;
-        await authTx(exec.pool, conn => conn.query('SELECT auth.text_chat_finish_by_token($1, $2, $3, $4, $5)', [
+        await authTx(exec.pool, conn => conn.query('SELECT auth.text_chat_finish_by_token($1, $2, $3, $4, $5, $6::uuid, $7, $8, $9)', [
           row.hash, row.model, usage.inputTokens || (aborted ? 4000 : 0), usage.outputTokens || (aborted ? 500 : 0),
-          row.ok ? 'ok' : 'echec',
+          row.ok ? 'ok' : 'echec', turnId, usage.cachedTokens ?? 0, usage.cacheWriteTokens ?? 0, usage.thoughtsTokens ?? 0,
         ]));
       }
     }
@@ -111,7 +116,7 @@ export function createAgentGateway(
         system, cacheable: '', messages: [{ role: 'user', parts: [{ kind: 'text', text }] }],
       }, schema, deadline, {
         policy: {
-          aiOn: true,
+          aiOn: true, credits,
           async reserve({ model }) {
             try {
               // The next budget check must include what the previous attempt spent.
@@ -123,7 +128,7 @@ export function createAgentGateway(
                 // 1535 _agent_gate checks agent_actions, text_chat and current
                 // ai_data consent. No thread content enters the model request.
                 await tx.run(gate, { limit: 1 });
-                const row = await tx.run(begin, { model, ...TEXT_TURN_LIMITS }) as { limited: string | null };
+                const row = await tx.run(begin, { model, turnId, ...TEXT_TURN_LIMITS }) as { limited: string | null };
                 if (row.limited) throw new ApiError(429, 'rate_limited');
                 checkTime();
                 return tx.session.customerSessionHash ?? sha256hex(token);

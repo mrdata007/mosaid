@@ -83,7 +83,7 @@ const refOfMonth = async (co: string, monthsBack: number) =>
 async function legacyMonthlyLastMonth(name: string): Promise<SeededCompany> {
   const seeded = await seedCompany(t, name);
   const co = seeded.companyId;
-  await choose(co, 'atelier', 'quarterly');
+  await choose(co, 'atelier', 'semiannual');
   const old = await refOfMonth(co, 1);
   // the row as an old version wrote it: the 1518 guards are newer than it, so they are bypassed here only
   await t.asAdmin(async (q) => {
@@ -116,34 +116,34 @@ describe('1519: staff reads show the reference the activation records', () => {
 
     // the activation of the quarter with an empty reference records exactly that reference, on replay too
     const ev = randomUUID();
-    const a = await activate(co, 'atelier', 'quarterly', ev);
-    expect(a).toMatchObject({ period: 'quarterly', ttcCentimes: 226440, reference: next });
-    expect(await activate(co, 'atelier', 'quarterly', ev)).toMatchObject({ reference: next, invoiceNumber: a.invoiceNumber });
+    const a = await activate(co, 'atelier', 'semiannual', ev);
+    expect(a).toMatchObject({ period: 'semiannual', ttcCentimes: 215280, reference: next });
+    expect(await activate(co, 'atelier', 'semiannual', ev)).toMatchObject({ reference: next, invoiceNumber: a.invoiceNumber });
     expect(await sql(`SELECT reference FROM app.subscription_payments WHERE company_id = $1`, [co])).toEqual([{ reference: next }]);
   });
 
-  it('a quarterly choice of last month keeps its stored reference in both reads (the activation with the same plan records it)', async () => {
-    const seeded = await seedCompany(t, 'Trimestre mois passé SARL');
+  it('a semiannual choice of last month keeps its stored reference in both reads (the activation with the same plan records it)', async () => {
+    const seeded = await seedCompany(t, 'Semestre mois passé SARL');
     const co = seeded.companyId;
-    await choose(co, 'atelier', 'quarterly');
+    await choose(co, 'atelier', 'semiannual');
     const old = await refOfMonth(co, 1);
     await sql(`UPDATE app.company_subscriptions SET payment_ref = $2 WHERE company_id = $1`, [co, old]);
     const next = await refOfMonth(co, 0);
     expect((await ownerStatus(seeded)).paymentRef).toBe(old);
     expect(((await staffGet(co)).subscription as R).paymentRef).toBe(old);
     // nextPaymentRef: what an activation changing the plan or the period would record (it records a new choice first)
-    expect((await drawer(co)).subscription).toMatchObject({ period: 'quarterly', paymentRef: old });
-    expect(await activationRef(co)).toMatchObject({ period: 'quarterly', paymentRef: old, nextPaymentRef: next });
-    expect(await activate(co, 'atelier', 'quarterly', randomUUID())).toMatchObject({ reference: old });
+    expect((await drawer(co)).subscription).toMatchObject({ period: 'semiannual', paymentRef: old });
+    expect(await activationRef(co)).toMatchObject({ period: 'semiannual', paymentRef: old, nextPaymentRef: next });
+    expect(await activate(co, 'atelier', 'semiannual', randomUUID())).toMatchObject({ reference: old });
   });
 
   it('activation_ref_get: the recorded discount (none at full price, list and reason when agreed); no choice yet; unknown company; no session', async () => {
     const full = await seedCompany(t, 'Plein tarif SARL');
-    await choose(full.companyId, 'pro', 'quarterly');
-    expect(await activationRef(full.companyId)).toMatchObject({ amountHtCentimes: 239700, listHtCentimes: 239700, discountReason: null });
+    await choose(full.companyId, 'pro', 'semiannual');
+    expect(await activationRef(full.companyId)).toMatchObject({ amountHtCentimes: 479400, listHtCentimes: 479400, discountReason: null });
     const disc = await seedCompany(t, 'Remise convenue SARL');
-    await choose(disc.companyId, 'pro', 'quarterly', 120000, 'Remise de lancement');
-    expect(await activationRef(disc.companyId)).toMatchObject({ amountHtCentimes: 120000, listHtCentimes: 239700, discountReason: 'Remise de lancement' });
+    await choose(disc.companyId, 'pro', 'semiannual', 120000, 'Remise de lancement');
+    expect(await activationRef(disc.companyId)).toMatchObject({ amountHtCentimes: 120000, listHtCentimes: 479400, discountReason: 'Remise de lancement' });
     // no plan choice yet: an activation records one, which gets the next reference
     const bare = await seedCompany(t, 'Sans choix SARL');
     expect(await activationRef(bare.companyId)).toEqual({ companyId: bare.companyId, planTier: null, period: null, paymentRef: null,

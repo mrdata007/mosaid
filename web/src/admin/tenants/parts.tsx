@@ -32,7 +32,7 @@ export function useLabels() {
   const { t } = useTn();
   return {
     plan: (code: string) => (['atelier', 'pro', 'marches'].includes(code) ? t(`plan.${code}`) : code),
-    period: (code: string) => (['quarterly', 'yearly', 'monthly'].includes(code) ? t(`periodShort.${code}`) : code),
+    period: (code: string) => (['quarterly', 'semiannual', 'yearly', 'monthly'].includes(code) ? t(`periodShort.${code}`) : code),
     sector: (code: string) => (['btp', 'amenagement', 'negoce', 'fabrication'].includes(code) ? t(`sector.${code}`) : code),
   };
 }

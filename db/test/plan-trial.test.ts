@@ -1,10 +1,10 @@
-// 0060 (plan 4b verdict, Brief T, REVIEW STOP): the 30-day trial at the database level.
+// 0060 (plan 4b verdict, Brief T, REVIEW STOP): the 7-day trial at the database level.
 //   - a company that exists before 0060 becomes 'active'; a new one starts a trial ending
-//     Casablanca-today + 30; a trial without an end date is refused (CHECK)
+//     Casablanca-today + 7; a trial without an end date is refused (CHECK)
 //   - app._casablanca_day uses the Casablanca zone, not UTC (a date when Morocco was UTC+1; tz-data note below)
 //   - app._plan_access: read-only on the trial deadline, blocked on the grace deadline;
 //     active always full; locked always blocked
-//   - app.plan_status: days_left 30 / 1 / 0 (end moved by the admin), access per state, dates for the
+//   - app.plan_status: days_left 7 / 1 / 0 (end moved by the admin), access per state, dates for the
 //     owner only, company wall (A expired, B untouched)
 //   - no app role can update plan_state / trial_ends_on, read or write company_plan_events, or run
 //     app.admin_set_plan
@@ -52,12 +52,12 @@ const plan = async (c: SeededCompany) =>
   (await t.asAdmin((q) => q<{ s: string; e: string | null }>('SELECT plan_state::text AS s, trial_ends_on::text AS e FROM companies WHERE id = $1', [c.companyId])))[0]!;
 
 describe('0060 data', () => {
-  it('a new company starts a trial that ends Casablanca-today + 30', async () => {
+  it('a new company starts a trial that ends Casablanca-today + 7', async () => {
     const d = await today();
-    const end = (await t.asAdmin((q) => q<{ e: string }>(`SELECT ($1::date + 30)::text AS e`, [d])))[0]!.e;
+    const end = (await t.asAdmin((q) => q<{ e: string }>(`SELECT ($1::date + 7)::text AS e`, [d])))[0]!.e;
     expect(await plan(A)).toEqual({ s: 'trial', e: end });
     const s = await status(A);
-    expect(s).toEqual({ state: 'trial', access: 'full', is_owner: true, trial_ends_on: end, days_left: 30 });
+    expect(s).toEqual({ state: 'trial', access: 'full', is_owner: true, trial_ends_on: end, days_left: 7 });
   });
 
   it('a trial without an end date is refused (CHECK); active / locked may have none', async () => {

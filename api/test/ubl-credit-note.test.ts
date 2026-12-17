@@ -112,3 +112,19 @@ describe('UBL export of credit notes', () => {
     expect(res.json()).toEqual({ code: 'einvoice_not_posted' });
   });
 });
+
+it('manual invoice posting and UBL export still work with exhausted AI credits', async () => {
+  await t.asAdmin(q => q('SELECT app.admin_set_ai_budget($1,0)', [L.co.companyId]));
+  try {
+    const balance = () => data<{ throttleState: string; usedCredits: number }>('ai.credits_status', tok(L, 'owner'));
+    const before = await balance();
+    expect(before.throttleState).toBe('exhausted');
+    const { inv } = await invoicedOrder(1);
+    const xml = await ubl(inv);
+    expect(xml.statusCode).toBe(200);
+    expect(xml.body).toContain('<Invoice');
+    expect((await balance()).usedCredits).toBe(before.usedCredits);
+  } finally {
+    await t.asAdmin(q => q('SELECT app.admin_set_ai_budget($1,NULL)', [L.co.companyId]));
+  }
+});

@@ -136,7 +136,7 @@ beforeAll(async () => {
   t = await createTestDb();
   A = await seedCompany(t, 'Calcul IA A');
   B = await seedCompany(t, 'Calcul IA B');
-  await admin(`UPDATE companies SET plan_tier = 'marches', construction_pack = true WHERE id IN ($1, $2)`, [A.companyId, B.companyId]);
+  await admin(`UPDATE companies SET plan_state = 'active', plan_tier = 'marches', construction_pack = true WHERE id IN ($1, $2)`, [A.companyId, B.companyId]);
   // the production role holds calc.use only (the métreur): no calc.templates, no calc.price
   await admin(`INSERT INTO role_permissions (company_id, role_id, permission_code) VALUES ($1, $2, 'calc.use')`, [A.companyId, A.roleIds.production]);
   dir = mkdtempSync(join(tmpdir(), 'erp-calc-ai-'));
@@ -461,7 +461,7 @@ describe('quota and budget: the existing caps', () => {
       await admin(`DELETE FROM ai_usage WHERE company_id = $1 AND cost_micro_usd = 0 AND task = 'calc_lines'`, [A.companyId]);
       await admin(`SELECT app.admin_set_ai_budget($1, 1)`, [A.companyId]);
       r = await run(OWNER(), { ...SUGGEST, clientEventId: randomUUID() });
-      expect([r.statusCode, (r.json() as { code?: string }).code]).toEqual([409, 'ai_budget_exceeded']);
+      expect([r.statusCode, (r.json() as { code?: string }).code]).toEqual([402, 'AI_CREDITS_EXHAUSTED']);
     } finally {
       await admin(`DELETE FROM ai_usage WHERE company_id = $1 AND cost_micro_usd = 0 AND task = 'calc_lines'`, [A.companyId]);
       await admin(`SELECT app.admin_set_ai_budget($1, NULL)`, [A.companyId]);

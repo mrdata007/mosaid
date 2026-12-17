@@ -394,6 +394,7 @@ export const READ_OPS = new Set([
   // Parler à Said (0225)
   'voice_chat.status',
   // Mosaid IA text chat (0850)
+  'ai.credits_status',
   'text_chat.status',
   // 1130: the sign-in gate, one text, Paramètres > Documents acceptés
   'terms.pending',

@@ -24,10 +24,10 @@
     "amountLine": "Montant à virer : {{ttc}} TTC ({{ht}} HT)",
     "referenceLine": "Référence à écrire sur le virement : {{ref}}",
     "setupLine": "Dont mise en service (une seule fois) : {{ht}} HT",
-    "monthlyEnded": "Le paiement mensuel a pris fin. Votre prochain paiement est trimestriel ou annuel, au choix :",
-    "optionQuarterly": "Trimestriel (3 mois) : {{ttc}} TTC ({{ht}} HT)",
+    "monthlyEnded": "Choisissez la durée de votre abonnement avant le virement.",
+    "optionSemiannual": "Semestriel (6 mois) : {{ttc}} TTC ({{ht}} HT)",
     "optionYearly": "Annuel (12 mois) : {{ttc}} TTC ({{ht}} HT)",
-    "optionProof": "Indiquez la formule choisie (trimestrielle ou annuelle) avec votre preuve de paiement."
+    "optionProof": "Indiquez la formule choisie (semestrielle ou annuelle) avec votre preuve de paiement."
   },
   "readOnly": {
     "owner": "Essai terminé. Vous pouvez consulter et imprimer vos documents, mais vous ne pouvez plus rien ajouter.",
@@ -66,7 +66,7 @@
       "marches": "Marchés"
     },
     "current": "Votre formule actuelle",
-    "perQuarterTtc": "TTC par trimestre",
+    "perSixMonthsTtc": "TTC pour 6 mois",
     "htLine": "soit {{ht}} HT + TVA {{vat}}",
     "yearLine": "Ou {{ttc}} TTC par an ({{ht}} HT) : 12 mois pour le prix de 10.",
     "logins_one": "{{count}} utilisateur",
@@ -77,7 +77,7 @@
     "setupLine": "Mise en service : {{ht}} HT ({{ttc}} TTC), une seule fois, sur la première facture trimestrielle. Offerte avec l’abonnement annuel.",
     "setupDone": "Mise en service déjà réglée ou offerte : rien de plus à payer.",
     "terms": {
-      "periods": "Paiement d’avance, par trimestre ou par an (12 mois pour le prix de 10). Pas de paiement au mois.",
+      "periods": "Paiement d’avance, par semestre ou par an (12 mois pour le prix de 10). Pas de paiement au mois.",
       "transfer": "Paiement par virement bancaire uniquement : pas de chèque, pas de carte.",
       "setup": "La mise en service comprend l’ouverture de votre entreprise, l’import de vos données (clients, fournisseurs, articles, stock de départ, factures ouvertes) et une séance de formation."
     }

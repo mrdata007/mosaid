@@ -91,6 +91,27 @@ describe('agent gateway', () => {
     ]);
   });
 
+  it('charges one credit per message while recording every workflow step and repair', async () => {
+    for (let message = 0; message < 2; message++) {
+      let calls = 0;
+      const { ask } = fixture(() => textAnswer(++calls === 2 ? 'not json' : valid,
+        { inputTokens: 501 + message, outputTokens: 20, cachedTokens: 0, cacheWriteTokens: 0 }));
+      await ask('agent_route', 'route', 'two chairs', schema);
+      await ask('agent_plan', 'plan', 'two chairs', schema);
+      await ask('agent_summary', 'summary', 'result', schema);
+    }
+    const turns = await db.asAdmin(q => q(`SELECT count(*)::int AS attempts,
+      sum(l.credits_deducted)::int AS credits, sum(l.prompt_tokens)::int AS tokens
+      FROM ai_usage u JOIN app.ai_credit_ledger l ON l.usage_id = u.id
+      WHERE u.company_id = $1 AND u.task = 'text_chat' AND u.text_turn_id IS NOT NULL
+        AND u.input_tokens IN (501,502)
+      GROUP BY u.text_turn_id ORDER BY sum(l.prompt_tokens)`, [company.companyId]));
+    expect(turns).toEqual([
+      { attempts: 4, credits: 1, tokens: 2004 },
+      { attempts: 4, credits: 1, tokens: 2008 },
+    ]);
+  });
+
   it('rechecks the agent switch before a repair and settles the rejected answer', async () => {
     const { ask, adapter } = fixture(() => textAnswer('invalid'));
     const complete = adapter.complete.bind(adapter);
@@ -158,4 +179,77 @@ describe('agent gateway', () => {
       timer.mockRestore();
     }
   });
+});
+
+it('repairs an invalid answer on the last Pro credit but refuses a new turn', async () => {
+    const co = await seedCompany(db, 'Last credit');
+    await enable(co, true);
+    await db.asAdmin(async q => {
+      await q("UPDATE companies SET plan_state='active', plan_tier='pro' WHERE id=$1", [co.companyId]);
+      // 249 x 22 + 7 x 3 = 5,499 of Pro's 5,500 credits.
+      await q(`INSERT INTO ai_usage(company_id,user_id,task,model,input_tokens,output_tokens,cost_micro_usd,outcome)
+        SELECT $1,$2,CASE WHEN n<=249 THEN 'tender_read' ELSE 'inbox_read' END,
+          'gemini-4-hydrogen',100,10,100,'ok' FROM generate_series(1,256) n`, [co.companyId,co.userIds.owner]);
+    });
+    const deps = { ...exec, sessions: fakeSessions({ last: {
+      userId: co.userIds.owner, companyId: co.companyId, deviceId: co.deviceId,
+    } }) };
+    let calls = 0;
+    const { router } = fixture(() => textAnswer(++calls === 1 ? 'not json' : valid,
+      { inputTokens: 501, outputTokens: 20, cachedTokens: 0, cacheWriteTokens: 0 }));
+    const turn = () => createAgentGateway(config, deps, 'last', new AbortController().signal, router)
+      .ask('agent_plan', 'plan', 'question', schema);
+    expect(await turn()).toEqual({ answer: 'ok' });
+    await expect(turn()).rejects.toThrow('ai_budget_exceeded');
+    expect(calls).toBe(2);
+    expect(await db.asAdmin(q => q(`SELECT count(*)::int AS attempts, sum(credits_deducted)::int AS credits
+      FROM app.ai_credit_ledger WHERE company_id=$1 AND route_tag='text_chat'`, [co.companyId])))
+      .toEqual([{ attempts: 2, credits: 1 }]);
+});
+
+it('keeps the last unit held by a concurrent message when an earlier turn settles its summary', async () => {
+  const co = await seedCompany(db, 'Concurrent messages');
+  await enable(co, true);
+  await db.asAdmin(async q => {
+    await q("UPDATE companies SET plan_state='active', plan_tier='pro' WHERE id=$1", [co.companyId]);
+    // 249 x 22 + 6 x 3 + 2 = 5,498 credits.
+    await q(`INSERT INTO ai_usage(company_id,user_id,task,model,input_tokens,output_tokens,cost_micro_usd,outcome)
+      SELECT $1,$2,CASE WHEN n<=249 THEN 'tender_read' WHEN n<=255 THEN 'inbox_read' ELSE 'text_chat' END,
+        'gemini-4-hydrogen',100,10,100,'ok' FROM generate_series(1,257) n`, [co.companyId,co.userIds.owner]);
+  });
+  const deps = { ...exec, sessions: fakeSessions({ concurrent: {
+    userId: co.userIds.owner, companyId: co.companyId, deviceId: co.deviceId,
+  } }) };
+  const balance = () => db.asAdmin(q => q(`SELECT sum(credits_deducted)::int AS used,
+    (SELECT coalesce(sum(units),0)::int FROM app.ai_credit_holds WHERE company_id=$1) AS held
+    FROM app.ai_credit_ledger WHERE company_id=$1`, [co.companyId]));
+  const gateway = (router: ReturnType<typeof fixture>['router']) =>
+    createAgentGateway(config, deps, 'concurrent', new AbortController().signal, router);
+  const a = gateway(fixture(() => textAnswer(valid)).router);
+  const b = fixture(() => textAnswer(valid));
+  const c = fixture(() => textAnswer(valid));
+  let resume!: () => void;
+  let entered!: () => void;
+  const paused = new Promise<void>(resolve => { entered = resolve; });
+  const release = new Promise<void>(resolve => { resume = resolve; });
+  const complete = b.adapter.complete.bind(b.adapter);
+  b.adapter.complete = async (...args) => {
+    entered();
+    await release;
+    return complete(...args);
+  };
+  await a.ask('agent_route', 'route', 'A', schema);
+  const pending = gateway(b.router).ask('agent_route', 'route', 'B', schema);
+  try {
+    await Promise.race([paused, pending]);
+    expect(await balance()).toEqual([{ used: 5499, held: 1 }]);
+    await a.ask('agent_summary', 'summary', 'A', schema);
+    expect(await balance()).toEqual([{ used: 5499, held: 1 }]);
+    await expect(gateway(c.router).ask('agent_route', 'route', 'C', schema)).rejects.toThrow('ai_budget_exceeded');
+    expect(c.adapter.calls).toHaveLength(0);
+  } finally {
+    resume();
+    await pending;
+  }
+  expect(await balance()).toEqual([{ used: 5500, held: 0 }]);
 });

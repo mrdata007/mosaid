@@ -95,7 +95,7 @@ describe('tenants: auth walls', () => {
 
   it('lecture and exploitation read, but cannot activate; admin only', async () => {
     const co = await company('Droits tenants');
-    const body = { clientEventId: cid(), tier: 'atelier', period: 'quarterly', receivedOn: await today() };
+    const body = { clientEventId: cid(), tier: 'atelier', period: 'semiannual', receivedOn: await today() };
     for (const cookie of [lectCookie, explCookie]) {
       const r = await post(cookie, `/admin/v1/tenants/${co.companyId}/activate-virement`, body);
       expect([r.status, r.body.code]).toEqual([403, 'forbidden_role']);
@@ -179,7 +179,7 @@ describe('tenants: command palette search, overview, renewals', () => {
       status: 'trial',
       city: 'Rabat',
       hasIce: true,
-      seats: { maxLogins: expect.any(Number), activeUsers: expect.any(Number) },
+      seats: { maxLogins: null, activeUsers: expect.any(Number) },
       modules: { sectors: ['btp'] },
       subscription: null,
       payments: [],
@@ -221,14 +221,14 @@ describe('tenants: command palette search, overview, renewals', () => {
     });
     const r = await get(lectCookie, '/admin/v1/renewals?days=14');
     const row = (r.body.rows as Record<string, unknown>[]).find((x) => x.companyId === co.companyId);
-    expect(row).toMatchObject({ period: 'monthly', monthlyClosed: true, amountTtcCentimes: 107640, yearlyTtcCentimes: 358800 });
+    expect(row).toMatchObject({ period: 'monthly', monthlyClosed: true, amountTtcCentimes: 215280, yearlyTtcCentimes: 358800 });
     const o = await get(lectCookie, `/admin/v1/tenants/${co.companyId}/overview`);
     expect(o.status).toBe(200);
     expect((o.body as { subscription: Record<string, unknown> }).subscription).toMatchObject({
       period: 'monthly',
       monthlyClosed: true,
       nextOptions: [
-        { period: 'quarterly', amountHtCentimes: 89700, setupHtCentimes: 0, vatCentimes: 17940, amountTtcCentimes: 107640 },
+        { period: 'semiannual', amountHtCentimes: 179400, setupHtCentimes: 0, vatCentimes: 35880, amountTtcCentimes: 215280 },
         { period: 'yearly', amountHtCentimes: 299000, setupHtCentimes: 0, vatCentimes: 59800, amountTtcCentimes: 358800 },
       ],
     });
@@ -237,18 +237,18 @@ describe('tenants: command palette search, overview, renewals', () => {
   it('1519: the overview of a subscribed tenant keeps the shape older API versions parse; the activation form reads its references apart', async () => {
     const ref = (co: string, back: number) =>
       sql<{ r: string }>(`SELECT app._subscription_ref($1, to_char(app._casablanca_day(now()) - make_interval(months => $2::int), 'YYMM')) AS r`, [co, back]).then((x) => x[0]!.r);
-    // a legacy monthly trial chosen last month, and a full-price quarterly choice
+    // a legacy monthly trial chosen last month, and a full-price semiannual choice
     const legacy = await company('Activation Ref Mensuel');
-    const quarterly = await company('Activation Ref Trimestre');
+    const semiannual = await company('Activation Ref Semestre');
     const bare = await company('Activation Ref Sans Choix');
     const legacyOld = await ref(legacy.companyId, 1);
-    const quarterlyOld = await ref(quarterly.companyId, 1);
+    const semiannualOld = await ref(semiannual.companyId, 1);
     await t.asAdmin(async (q) => {
       await q(`SET LOCAL session_replication_role = replica`);
       await q(`INSERT INTO app.company_subscriptions (company_id, plan_tier, period, amount_ht_centimes, list_ht_centimes, payment_ref, status)
                VALUES ($1::uuid, 'atelier', 'monthly', 29900, 29900, $2, 'pending')`, [legacy.companyId, legacyOld]);
       await q(`INSERT INTO app.company_subscriptions (company_id, plan_tier, period, amount_ht_centimes, list_ht_centimes, discount_reason, payment_ref, status)
-               VALUES ($1::uuid, 'pro', 'quarterly', 120000, 239700, 'Remise de lancement', $2, 'pending')`, [quarterly.companyId, quarterlyOld]);
+               VALUES ($1::uuid, 'pro', 'semiannual', 120000, 479400, 'Remise de lancement', $2, 'pending')`, [semiannual.companyId, semiannualOld]);
     });
     // the overview: 200 for a subscribed tenant (no key beyond 1518's), the legacy row with the next reference
     const o = await get(lectCookie, `/admin/v1/tenants/${legacy.companyId}/overview`);
@@ -256,7 +256,7 @@ describe('tenants: command palette search, overview, renewals', () => {
     const sub = (o.body as { subscription: Record<string, unknown> }).subscription;
     expect(sub.paymentRef).toBe(await ref(legacy.companyId, 0));
     expect(Object.keys(sub)).not.toContain('nextPaymentRef');
-    expect((await get(lectCookie, `/admin/v1/tenants/${quarterly.companyId}/overview`)).status).toBe(200);
+    expect((await get(lectCookie, `/admin/v1/tenants/${semiannual.companyId}/overview`)).status).toBe(200);
     // the new read
     const a = await get(lectCookie, `/admin/v1/tenants/${legacy.companyId}/activation-ref`);
     expect(a.status).toBe(200);
@@ -264,9 +264,9 @@ describe('tenants: command palette search, overview, renewals', () => {
       companyId: legacy.companyId, planTier: 'atelier', period: 'monthly', paymentRef: await ref(legacy.companyId, 0), nextPaymentRef: await ref(legacy.companyId, 0),
       amountHtCentimes: 29900, listHtCentimes: 29900, discountReason: null,
     });
-    expect((await get(lectCookie, `/admin/v1/tenants/${quarterly.companyId}/activation-ref`)).body).toEqual({
-      companyId: quarterly.companyId, planTier: 'pro', period: 'quarterly', paymentRef: await ref(quarterly.companyId, 1), nextPaymentRef: await ref(quarterly.companyId, 0),
-      amountHtCentimes: 120000, listHtCentimes: 239700, discountReason: 'Remise de lancement',
+    expect((await get(lectCookie, `/admin/v1/tenants/${semiannual.companyId}/activation-ref`)).body).toEqual({
+      companyId: semiannual.companyId, planTier: 'pro', period: 'semiannual', paymentRef: await ref(semiannual.companyId, 1), nextPaymentRef: await ref(semiannual.companyId, 0),
+      amountHtCentimes: 120000, listHtCentimes: 479400, discountReason: 'Remise de lancement',
     });
     expect((await get(lectCookie, `/admin/v1/tenants/${bare.companyId}/activation-ref`)).body).toEqual({
       companyId: bare.companyId, planTier: null, period: null, paymentRef: null, nextPaymentRef: await ref(bare.companyId, 0),
@@ -284,10 +284,10 @@ describe('tenants: executive KPIs', () => {
     const before0 = (await get(lectCookie, '/admin/v1/executive')).body as { paying: { value: number }; trials: { value: number } };
     // a trial that has not ended: the payment is recorded but its period starts at the end of the trial, so it is not paying yet
     const early = await company('Kpi Essai Paye');
-    expect((await post(admCookie, `/admin/v1/tenants/${early.companyId}/activate-virement`, { clientEventId: cid(), tier: 'atelier', period: 'quarterly', receivedOn: await today() })).status).toBe(200);
+    expect((await post(admCookie, `/admin/v1/tenants/${early.companyId}/activate-virement`, { clientEventId: cid(), tier: 'atelier', period: 'semiannual', receivedOn: await today() })).status).toBe(200);
     expect(((await get(lectCookie, '/admin/v1/executive')).body as { paying: { value: number } }).paying.value).toBe(before0.paying.value);
     await sql(`UPDATE companies SET trial_ends_on = app._casablanca_day(now()) - 1 WHERE id = $1`, [a.companyId]);
-    const choice = await post(admCookie, `/admin/v1/tenants/${a.companyId}/activate-virement`, { clientEventId: cid(), tier: 'atelier', period: 'quarterly', receivedOn: await today() });
+    const choice = await post(admCookie, `/admin/v1/tenants/${a.companyId}/activate-virement`, { clientEventId: cid(), tier: 'atelier', period: 'semiannual', receivedOn: await today() });
     expect(choice.status).toBe(200);
     const before = await get(lectCookie, '/admin/v1/executive');
     expect(before.status).toBe(200);
@@ -334,9 +334,9 @@ describe('tenants: activate by transfer', () => {
   it('no date can be typed: a renewal date is refused, paid-until is the computed end', async () => {
     const co = await company('Activ Date');
     const url = `/admin/v1/tenants/${co.companyId}/activate-virement`;
-    const refused = await post(admCookie, url, { clientEventId: cid(), tier: 'atelier', period: 'quarterly', receivedOn: await today(), paidUntil: await plusDays(400) });
+    const refused = await post(admCookie, url, { clientEventId: cid(), tier: 'atelier', period: 'semiannual', receivedOn: await today(), paidUntil: await plusDays(400) });
     expect(refused.status).toBe(400);
-    const r = await post(admCookie, url, { clientEventId: cid(), tier: 'atelier', period: 'quarterly', receivedOn: await today() });
+    const r = await post(admCookie, url, { clientEventId: cid(), tier: 'atelier', period: 'semiannual', receivedOn: await today() });
     expect(r.status).toBe(200);
     const rows = await sql<{ paid_until: string; end: string }>(`SELECT c.paid_until::text, p.period_end::text AS end FROM companies c JOIN app.subscription_payments p ON p.company_id = c.id WHERE c.id = $1`, [co.companyId]);
     expect(rows[0]!.paid_until).toBe(rows[0]!.end);
@@ -347,7 +347,7 @@ describe('tenants: activate by transfer', () => {
     const r = await post(admCookie, `/admin/v1/tenants/${co.companyId}/activate-virement`, {
       clientEventId: cid(),
       tier: 'atelier',
-      period: 'quarterly',
+      period: 'semiannual',
       receivedOn: await today(),
       amountTtcCentimes: 100,
     });
@@ -361,8 +361,9 @@ describe('tenants: activate by transfer', () => {
     const co = await company('Activ Erreurs');
     const day = await today();
     const url = `/admin/v1/tenants/${co.companyId}/activate-virement`;
-    const base = { tier: 'atelier', period: 'quarterly', receivedOn: day };
+    const base = { tier: 'atelier', period: 'semiannual', receivedOn: day };
     expect((await post(admCookie, url, { ...base, clientEventId: cid(), period: 'monthly' })).status).toBe(400);
+    expect((await post(admCookie, url, { ...base, clientEventId: cid(), period: 'quarterly' })).status).toBe(400);
     expect((await post(admCookie, url, { ...base, clientEventId: cid(), reference: '!!' })).status).toBe(400);
     expect((await post(admCookie, url, { ...base, clientEventId: cid(), extra: 1 })).status).toBe(400);
     expect((await post(admCookie, url, { ...base, clientEventId: cid(), paidUntil: '2000-01-01' })).status).toBe(400);

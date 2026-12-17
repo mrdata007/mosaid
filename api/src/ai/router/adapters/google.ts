@@ -102,6 +102,7 @@ export function googleAdapter(fetchFn: HttpFetch, apiKey: string): ChatAdapter {
       const um = data.usageMetadata ?? {};
       const usage: ChatUsage = {
         inputTokens: n(um.promptTokenCount),
+        ...(n(um.thoughtsTokenCount) ? { thoughtsTokens: n(um.thoughtsTokenCount) } : {}),
         // Thinking is billed as output.
         outputTokens: n(um.candidatesTokenCount) + n(um.thoughtsTokenCount),
         cachedTokens: n(um.cachedContentTokenCount),

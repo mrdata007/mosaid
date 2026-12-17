@@ -73,7 +73,7 @@ export function SubscriptionSection({ companyId, currentTier, onChanged }: { com
   const [open, setOpen] = useState<Kind | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [tier, setTier] = useState<Tier>(currentTier);
-  const [period, setPeriod] = useState<Period>('quarterly');
+  const [period, setPeriod] = useState<Period>('semiannual');
   const [amount, setAmount] = useState('');
   const [receivedOn, setReceivedOn] = useState(todayIso());
   const [reference, setReference] = useState('');
@@ -95,7 +95,7 @@ export function SubscriptionSection({ companyId, currentTier, onChanged }: { com
     if (eventId.current?.kind !== k) eventId.current = { kind: k, id: crypto.randomUUID() };
     setFailure(null);
     setTier(d?.subscription?.planTier ?? currentTier);
-    setPeriod(d?.subscription?.period === 'yearly' ? 'yearly' : 'quarterly'); // an old monthly row is never offered again
+    setPeriod(d?.subscription?.period === 'yearly' ? 'yearly' : 'semiannual'); // an old monthly row is never offered again
     setAmount(d?.subscription ? dhField(d.subscription.amountTtcCentimes) : '');
     setReceivedOn(todayIso());
     setReference('');
@@ -168,13 +168,13 @@ export function SubscriptionSection({ companyId, currentTier, onChanged }: { com
   const canFix = canGrace; // a correction needs a first payment (paid_until set)
   // the grid price of the tier and period being chosen, and a price below it (a discount, with its reason)
   const gridRow = d?.priceGrid.find((g) => g.planTier === tier);
-  const gridPrice = gridRow ? (period === 'yearly' ? gridRow.yearlyHtCentimes : gridRow.quarterlyHtCentimes) : null;
+  const gridPrice = gridRow ? (period === 'yearly' ? gridRow.yearlyHtCentimes : gridRow.quarterlyHtCentimes * 2) : null;
   const agreedCentimes = agreed.trim() === '' ? null : dhToCentimes(agreed);
   const discount = agreedCentimes !== null && gridPrice !== null && agreedCentimes < gridPrice;
   const choiceOk = agreed.trim() === '' || (agreedCentimes !== null && agreedCentimes > 0 && (gridPrice === null || agreedCentimes <= gridPrice) && (!discount || discountWhy.trim().length >= 3));
   // 1518 review B: an old monthly choice never takes a new payment (the database refuses it: monthly_closed); staff record a
-  // quarterly or yearly choice first, at the next renewal. Its old invoices stay listed and printable below.
-  const monthlyClosed = d?.subscription?.period === 'monthly';
+  // semiannual or yearly choice first, at the next renewal. Its old invoices stay listed and printable below.
+  const monthlyClosed = d?.subscription?.period === 'monthly' || d?.subscription?.period === 'quarterly';
   const mayPay = d !== null && d.invoiceIdentityComplete && !d.testCompany && !monthlyClosed;
   const fixOk = /^\d{4}-\d{2}-\d{2}$/.test(fixDate);
 

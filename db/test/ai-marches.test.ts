@@ -92,8 +92,8 @@ beforeAll(async () => {
   t = await createTestDb();
   A = await seedCompany(t, 'IA Marches A');
   B = await seedCompany(t, 'IA Marches B');
-  // 0422: the default AI limit is the plan's (Marchés: 24 USD); pinned here, the budget test counts on it
-  await admin(`UPDATE companies SET plan_tier = 'marches' WHERE id IN ($1, $2)`, [A.companyId, B.companyId]);
+  // 0422: the default AI limit is the plan's (Marchés: 44 USD); pinned here, the budget test counts on it
+  await admin(`UPDATE companies SET plan_state = 'active', plan_tier = 'marches' WHERE id IN ($1, $2)`, [A.companyId, B.companyId]);
   T = await createTender(as(A, 'ventes'), 'AO 12/2030');
   doc = await newDoc(as(A, 'ventes'), await folderOf(T));
 });
@@ -127,6 +127,22 @@ describe('begin', () => {
     await fails(beginRead(as(A, 'ventes'), T, [await newDoc(as(A, 'ventes'), await rootFolderOf(T))]), 'not_found');
     await fails(beginRead(as(A, 'ventes'), T, [png]), 'not_found');
     await fails(beginRead(as(A, 'ventes'), T, []), 'invalid_input');
+  });
+
+  it('replay and zero-token failure release the only reading allowed under a one-dollar cap', async () => {
+    await admin('SELECT app.admin_set_ai_budget($1,1000000)', [A.companyId]);
+    try {
+      const who = as(A, 'ventes');
+      const event = randomUUID();
+      const first = await beginRead(who, T, [doc], event);
+      expect(await beginRead(who, T, [doc], event)).toMatchObject({ replay: true, proposalId: first.proposalId });
+      await finish(who, first.proposalId as string, false, null, [0, 0, 0, 0], [], 'model_error');
+      const next = await beginRead(who, T, [doc]);
+      expect(next).toMatchObject({ replay: false, status: 'en_cours' });
+      await finish(who, next.proposalId as string, false, null, [0, 0, 0, 0], [], 'model_error');
+    } finally {
+      await admin('SELECT app.admin_set_ai_budget($1,NULL)', [A.companyId]);
+    }
   });
 
   it('begins once: model from the switch, replay = same proposal, a second run while one runs -> ai_busy', async () => {
@@ -188,7 +204,7 @@ describe('finish and cost', () => {
       t.asUser(ctx, (q) =>
         q<Record<string, unknown>>('SELECT limit_micro_usd::text AS l, spent_micro_usd::text AS s, warn, blocked, can_read, can_advise FROM app.ai_budget_state()'),
       );
-    expect((await st(as(A, 'owner')))[0]).toEqual({ l: '5000000', s: '12400', warn: false, blocked: false, can_read: true, can_advise: false });
+    expect((await st(as(A, 'owner')))[0]).toEqual({ l: '44000000', s: '12400', warn: false, blocked: false, can_read: true, can_advise: false });
     expect((await st(as(A, 'ventes')))[0]).toEqual({ l: null, s: null, warn: false, blocked: false, can_read: true, can_advise: false });
     // Sonnet worst case of a reading: 400 000 x 2 + 16 000 x 10 = 960 000. Limit 0.97 USD: 12 400 + 960 000 > 970 000.
     await admin('SELECT app.admin_set_ai_budget($1, 970000)', [A.companyId]);
@@ -207,7 +223,7 @@ describe('finish and cost', () => {
     await admin('SELECT app.admin_set_ai_budget($1, 12400)', [A.companyId]);
     expect((await st(as(A, 'ventes')))[0]).toEqual({ l: null, s: null, warn: true, blocked: true, can_read: false, can_advise: false });
     await admin('SELECT app.admin_set_ai_budget($1, NULL)', [A.companyId]);
-    expect((await st(as(A, 'owner')))[0]).toMatchObject({ l: '5000000' });
+    expect((await st(as(A, 'owner')))[0]).toMatchObject({ l: '44000000' });
   });
 
   it('the budget and the summary are not reachable by app_user directly; summary is owner only', async () => {
