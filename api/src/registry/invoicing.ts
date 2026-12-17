@@ -308,14 +308,14 @@ export const INVOICING_ENTRIES = [
                            'corrects', (SELECT json_build_object('invoiceId', ci.id, 'displayNumber', ci.display_number, 'invoiceDate', ci.invoice_date)
                                           FROM public.invoices ci WHERE ci.company_id = i.company_id AND ci.id = i.corrects_invoice_id),
                            'paymentTermsText', i.payment_terms_text,
-                           -- 1568: a facture d'acompte names its order (number, date, TTC). 1568 keeps the percentage in the line text only
+                           -- 1569: a facture d'acompte names its order (number, date, TTC). 1568 keeps the percentage in the line text only
                            -- (percentBp null)
                            'isDeposit', i.is_deposit,
                            'depositOf', CASE WHEN i.is_deposit THEN (
                              SELECT json_build_object('salesOrderId', so.id, 'displayNumber', app._doc_display_number('sales_order', so.year, so.number),
                                                       'orderDate', so.order_date, 'orderTtcCentimes', so.ttc_centimes, 'percentBp', NULL::integer)
                                FROM public.sales_orders so WHERE so.company_id = i.company_id AND so.id = i.sales_order_id) END,
-                           -- 1568: the deposits this document deducts (its lines with deducts_invoice_id), per deposit and rate
+                           -- 1569: the deposits this document deducts (its lines with deducts_invoice_id), per deposit and rate
                            'deductions', coalesce((
                              SELECT json_agg(json_build_object('invoiceId', d.id, 'displayNumber', d.display_number, 'invoiceDate', d.invoice_date,
                                                                'htCentimes', x.ht, 'vatCentimes', x.vat, 'ttcCentimes', x.ttc, 'vatBreakdown', x.br)

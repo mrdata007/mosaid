@@ -2,8 +2,7 @@
 // accounting.dashboard (one call). Each section is null when the person may not see it: then its card is not
 // drawn (never a 0). Sales card: drafts to validate, unpaid, late (count + server sum), each a link to the
 // customer invoices with that filter; bills card: to validate (+ unpaid / late with supplier_payments.view);
-// cash / bank cards: the cash position (a bank balance only when one was typed). Bank connection,
-// the Point de vente card and the bar / line charts are stubs of the replica build (gaps C-01).
+// cash / bank cards: cash position and weekly balances. Live bank connection and POS are replica-only.
 import '../../i18n/ns/compta';
 import '../../i18n/ns/ventes';
 import '../../i18n/ns/views';
@@ -14,11 +13,13 @@ import { useApiClient, useOp } from '../../api/query';
 import { grants } from '../permissions';
 import { i18n } from '../../i18n';
 import { Money } from '../../i18n/Money';
+import { formatBigIntMoney } from '../../i18n/format';
 import { usePlan } from '../../plan/context';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
 import { Dialog } from '../../views/dialog/Dialog';
+import { Dropdown } from '../../views/Dropdown';
 import { DateInput } from '../../views/form/DateInput';
 import { ArrowRightIcon } from '../../views/icons';
 import { ClockIcon } from '../../views/icons-shell';
@@ -26,7 +27,7 @@ import { moneyInput, parseMoney } from '../../views/form/parse';
 import { formatDateValue } from '../../views/list/widgets';
 import { showStubs } from '../../views/replica';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
-import { planLockedToken, type LabelKey } from '../registry';
+import { COMPTABILITE, grantsAction, planLockedToken, type LabelKey } from '../registry';
 import { RefusalLine, todayIso, useActiveBankAccounts, useMoneyWrite } from './money';
 import { canImportBill } from '../inbox/app';
 import { InvoiceGaps } from './invoice-gaps';
@@ -62,6 +63,8 @@ export interface Card {
   /** A muted line under the title (Odoo: the journal's e-mail alias; stub). */
   subStub?: boolean;
   stats: StatLine[];
+  due?: NonNullable<Dashboard['charts']>['sales'];
+  positions?: NonNullable<Dashboard['charts']>['positions'];
   chart: 'bars' | 'line' | null;
   stub?: boolean;
 }
@@ -89,7 +92,7 @@ export function dashboardCards(d: Dashboard, granted: ReadonlySet<string>, fullP
         { id: 'unpaid', text: count('unpaid', d.sales.unpaid.count), centimes: d.sales.unpaid.centimes, to: `${BASE}/factures?f=unpaid` },
         { id: 'overdue', text: count('overdue', d.sales.overdue.count), centimes: d.sales.overdue.centimes, to: `${BASE}/factures?f=overdue` },
       ],
-      chart: 'bars',
+      chart: 'bars', due: d.charts?.sales,
     });
   }
   if (d.bills) {
@@ -109,7 +112,7 @@ export function dashboardCards(d: Dashboard, granted: ReadonlySet<string>, fullP
         ...(b.unpaid ? [{ id: 'unpaid', text: count('billsUnpaid', b.unpaid.count), centimes: b.unpaid.centimes, to: `${BASE}/factures-fournisseurs?f=unpaid` }] : []),
         ...(b.overdue ? [{ id: 'overdue', text: count('billsOverdue', b.overdue.count), centimes: b.overdue.centimes, to: `${BASE}/factures-fournisseurs?f=overdue` }] : []),
       ],
-      chart: 'bars',
+      chart: 'bars', due: d.charts?.bills,
     });
   }
   if (grants(granted, ['ledger.view', 'ledger.post_manual'])) {
@@ -155,7 +158,7 @@ export function dashboardCards(d: Dashboard, granted: ReadonlySet<string>, fullP
           centimes: a.closingCentimes,
         })),
       ],
-      chart: 'line',
+      chart: 'line', positions: d.charts?.positions,
     });
     cards.push({
       id: 'cash',
@@ -163,7 +166,7 @@ export function dashboardCards(d: Dashboard, granted: ReadonlySet<string>, fullP
       primary: canManageCash ? { labelKey: k('defaultRegister'), action: 'defaultRegister' } : null,
       links: canManageCash ? [{ id: 'cashDeposit', labelKey: k('cashDeposit'), action: 'cashDeposit' }] : [],
       stats: [{ id: 'cash', text: i18n.t('dashboard.cashBalance', { ns: 'compta' }), centimes: c.cashCentimes }],
-      chart: 'line',
+      chart: 'line', positions: d.charts?.positions,
     });
   }
   cards.push({ id: 'pos', titleKey: k('pos'), primary: { labelKey: k('newEntry'), stub: true }, links: [], stats: [], chart: null, stub: true });
@@ -174,6 +177,81 @@ export function dashboardCards(d: Dashboard, granted: ReadonlySet<string>, fullP
 const MENU_GLYPH = '⋮';
 
 const BUCKETS = ['due', 'lastWeek', 'thisWeek', 'nextWeek', 'week2', 'notDue'] as const;
+
+const duePeriods = ['earlier', 'lastWeek', 'thisWeek', 'nextWeek', 'week2', 'later', 'undated'] as const;
+
+function PositionChart({ positions, bank }: { positions: NonNullable<Card['positions']>; bank: boolean }) {
+  const label = useLabel();
+  const points = positions.flatMap((p, index) => {
+    const amount = bank ? p.bankCentimes : p.cashCentimes;
+    return amount === null ? [] : [{ index, date: p.asOf, source: bank ? p.bankAsOf : null, amount: BigInt(amount) }];
+  });
+  // A single observation carried forward is not evidence of a trend.
+  if (points.length < 2 || (bank && new Set(points.map(p => p.source)).size < 2)) return null;
+  const low = points.reduce((v, p) => p.amount < v ? p.amount : v, points[0]!.amount);
+  const high = points.reduce((v, p) => p.amount > v ? p.amount : v, points[0]!.amount);
+  const coords = points.map(p => ({
+    ...p, x: 5 + p.index * 290 / (positions.length - 1),
+    y: high === low ? 30 : 55 - Number((p.amount - low) * 500n / (high - low)) / 10,
+  }));
+  return (
+    <figure className="o-jcard__history">
+      <figcaption>{label(k('weeklyBalance'))}</figcaption>
+      <svg aria-hidden="true" viewBox="0 0 300 60" preserveAspectRatio="none">
+        {coords.map((p, i) => {
+          const prev = coords[i - 1];
+          return (
+            <g key={p.date}>
+              {prev && p.index === prev.index + 1 && (
+                <line x1={prev.x} y1={prev.y} x2={p.x} y2={p.y} stroke="currentColor" strokeWidth="2" />
+              )}
+              <circle cx={p.x} cy={p.y} r="3" fill="currentColor" />
+            </g>
+          );
+        })}
+      </svg>
+      <details>
+        <summary>{label(k('balanceDetails'))}</summary>
+        <dl>
+          {points.map(p => (
+            <div key={p.date}>
+              <dt>
+                <bdi dir="ltr">{formatDateValue(p.date)}</bdi>
+                {p.source && p.source !== p.date && (
+                  <small>{i18n.t('dashboard.bankBalance', { ns: 'compta', date: formatDateValue(p.source) })}</small>
+                )}
+              </dt>
+              <dd><bdi dir="ltr">{formatBigIntMoney(p.amount)}</bdi></dd>
+            </div>
+          ))}
+        </dl>
+      </details>
+    </figure>
+  );
+}
+
+function DueChart({ values }: { values: NonNullable<Card['due']> }) {
+  const label = useLabel();
+  const amounts = duePeriods.map(period => ({ period, amount: BigInt(values[period]) })).filter(row => row.amount > 0n);
+  if (!amounts.length) return null;
+  const maximum = amounts.reduce((max, row) => row.amount > max ? row.amount : max, 0n);
+  return (
+    <figure className="o-jcard__due">
+      <figcaption>{label(k('dueChart'))}</figcaption>
+      <dl>
+        {amounts.map(({ period, amount }) => (
+          <div key={period}>
+            <dt>{label(k(`buckets.${period}`))}</dt>
+            <dd><bdi dir="ltr">{formatBigIntMoney(amount)}</bdi></dd>
+            <svg aria-hidden="true" viewBox="0 0 1000 1" preserveAspectRatio="none">
+              <rect width={Number(amount * 1000n / maximum)} height="1" />
+            </svg>
+          </div>
+        ))}
+      </dl>
+    </figure>
+  );
+}
 
 function BankBalanceDialog({ initialCentimes, onClose }: { initialCentimes: number | null; onClose: () => void }) {
   const label = useLabel();
@@ -475,6 +553,34 @@ function JournalStat({ stat: s, stubs, featured }: { stat: StatLine; stubs: bool
   );
 }
 
+const journalShortcuts: Record<string, readonly string[]> = {
+  sales: ['balance-clients', 'paiements', 'avoirs', 'releve-client'],
+  bills: ['balance-fournisseurs', 'paiements-fournisseurs', 'remboursements', 'factures-hors-delai'],
+  bank: ['remises', 'lettres-banque', 'tresorerie-previsionnelle', 'alertes-finance'],
+  cash: ['tresorerie-previsionnelle', 'alertes-finance'],
+  misc: ['grand-livre-cgnc', 'balance-cgnc', 'cloture-periode'],
+};
+
+function JournalMenu({ card }: { card: Card }) {
+  const label = useLabel();
+  const granted = usePermissions();
+  const links = (journalShortcuts[card.id] ?? []).flatMap(id => {
+    const destination = COMPTABILITE.actions[id];
+    return destination && !destination.replicaOnly && grantsAction(granted, destination)
+      ? [{ id, text: label(destination.titleKey) }] : [];
+  });
+  if (!links.length) return null;
+  return (
+    <Dropdown align="end" buttonClassName="o-btn o-btn--secondary o-jcard__more" menuClassName="o-menu"
+      label={i18n.t('dashboard.actions', { ns: 'compta', journal: label(card.titleKey) })}
+      button={<span aria-hidden="true">{MENU_GLYPH}</span>}>
+      {close => links.map(({ id, text }) => (
+        <Link key={id} role="menuitem" className="o-menu__item" to={`${BASE}/${id}`} onClick={() => close()}>{text}</Link>
+      ))}
+    </Dropdown>
+  );
+}
+
 function CardView({ card, onAction }: { card: Card; onAction: (action: DashboardDialogAction) => void }) {
   const label = useLabel();
   const stubs = showStubs();
@@ -495,11 +601,9 @@ function CardView({ card, onAction }: { card: Card; onAction: (action: Dashboard
             {label(card.titleKey)}
           </span>
         )}
-        {stubs && (
-          <span className="o-jcard__menu" aria-disabled="true">
-            {MENU_GLYPH}
-          </span>
-        )}
+        {stubs ? (
+          <span className="o-jcard__menu" aria-disabled="true">{MENU_GLYPH}</span>
+        ) : <JournalMenu card={card} />}
       </div>
       {card.subStub && stubs && <div className="o-jcard__sub" aria-hidden="true" />}
       <div className="o-jcard__body">
@@ -535,15 +639,20 @@ function CardView({ card, onAction }: { card: Card; onAction: (action: Dashboard
             ),
           )}
         </div>
-        {card.id === 'bank' && !card.stats.length && !stubs && <p className="o-jcard__hint">{label(k('bankMissing'))}</p>}
+        {card.id === 'bank' && !stubs && !stats.some(s => s.id === 'bank') && (
+          <p className="o-jcard__hint">
+            {label(k(card.primary?.action === 'bankBalance' ? 'bankMissingManage' : 'bankMissing'))}
+          </p>
+        )}
         <ul className="o-jcard__stats">
           {ordered.map((s) => (
             <JournalStat key={s.id} stat={s} stubs={stubs} featured={s === featured} />
           ))}
         </ul>
       </div>
+      {!stubs && card.due && <DueChart values={card.due} />}
+      {!stubs && card.positions && <PositionChart positions={card.positions} bank={card.id === 'bank'} />}
       {card.chart && stubs && (
-        // the reference's chart strip: no per-week figures in the database (gaps C-01), drawn empty
         <div className="o-jcard__chart" data-kind={card.chart} aria-hidden="true">
           {card.chart === 'bars' &&
             BUCKETS.map((b) => (
@@ -562,7 +671,7 @@ export function ComptaDashboard() {
   const label = useLabel();
   const granted = usePermissions();
   const plan = usePlan();
-  const q = useOp(accountingDashboard, {});
+  const q = useOp(accountingDashboard, { includeCharts: true });
   const [dialog, setDialog] = useState<DashboardDialogAction | null>(null);
   const body = () => {
     if (q.isPending) return showStubs() ? <Loading rows={4} /> : (
