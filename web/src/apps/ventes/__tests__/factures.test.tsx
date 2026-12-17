@@ -576,16 +576,14 @@ describe('V5 screens', () => {
       openCentimes: null, paymentState: null, creditCentimes: null };
     const { user, calls } = renderAt(`/a/comptabilite/avoirs/${note.id}`, {
       permissions: [...ALL, 'payments.record'],
-      // 1568: the form's read of the corrected invoice and the dialog's each get the original
-      first: [fixture(invoicesGet, note), fixture(invoicesGet, original), fixture(invoicesGet, original)],
+      first: [fixture(invoicesGet, note), fixture(invoicesGet, original)],
     });
     expect(await screen.findByRole('button', { name: 'Envoyer & Imprimer' })).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Enregistrer un paiement' }));
     const dlg = within(screen.getByRole('dialog'));
     expect(await dlg.findByText(new RegExp(text))).toBeVisible();
     expect(dlg.getByRole('link')).toHaveAttribute('href', expect.stringContaining(original.id));
-    // 1568: the form reads the corrected invoice once (a deposit? -> Net à rembourser), the dialog checks it again
-    expect(calls('invoices.get').map((c) => c.input)).toEqual([{ invoiceId: note.id }, { invoiceId: original.id }, { invoiceId: original.id }]);
+    expect(calls('invoices.get').map((c) => c.input)).toEqual([{ invoiceId: note.id }, { invoiceId: original.id }]);
     expect(dlg.queryAllByRole('button', { name: 'Enregistrer un paiement' })).toHaveLength(openCentimes > 0 ? 1 : 0);
     expect(calls('payments.record')).toHaveLength(0);
   });

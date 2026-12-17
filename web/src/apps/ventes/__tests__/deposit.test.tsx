@@ -505,9 +505,10 @@ describe('polish: gross rows, Net à rembourser', () => {
     const r = finalWithDeduction();
     const restoring = { ...r, kind: 'credit_note' as const };
     expect(invoiceTotals(restoring).at(-1)).toMatchObject({ labelKey: 'ventes:factureForm.totals.netRefund', big: true });
-    const onDeposit = { ...demoInvoice('posted', demoOrder('invoiced')), kind: 'credit_note' as const, correctsDeposit: true, payments: [], openCentimes: null };
+    const base = demoInvoice('posted', demoOrder('invoiced'));
+    const onDeposit = { ...base, kind: 'credit_note' as const, corrects: { invoiceId: base.id, displayNumber: 'FA-2026-0010', invoiceDate: '2026-11-17', isDeposit: true }, payments: [], openCentimes: null };
     expect(invoiceTotals(onDeposit).map((x) => x.labelKey)).toContain('ventes:factureForm.totals.netRefund');
-    const ordinary = { ...onDeposit, correctsDeposit: false };
+    const ordinary = { ...onDeposit, corrects: { ...onDeposit.corrects, isDeposit: false } };
     expect(invoiceTotals(ordinary).map((x) => x.labelKey)).not.toContain('ventes:factureForm.totals.netRefund');
     expect(invoiceTotals(r).map((x) => x.labelKey)).toContain('ventes:factureForm.totals.net');
     expect(ar.factureForm.totals.netRefund).toBe('الصافي للاسترداد:');
