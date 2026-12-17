@@ -13,6 +13,7 @@
 
   const ONE = 10000n; // 1 = 10000 ten-thousandths
   const MIN_FIXED = 1500n; // k >= 0,15 (article 4)
+  const MAX_CENTS = 99999999999999n; // 999 999 999 999,99 DH, the largest amount the site's tools accept
 
   // input: { p0, k, terms: [{ a, i0, i }], mode: 'round' | 'cut' }, typed strings (French or dotted decimals).
   // Returns { ok, errors: [code], warnings: [code], terms, p0, coef, sum, revised, revision } with BigInt values:
@@ -21,16 +22,24 @@
     const errors = [];
     const warnings = [];
     const read4 = (raw) => (String(raw ?? '').trim() === '' ? null : W.parseScaled(raw, 4));
+    // A coefficient typed with more than 4 decimals is refused (never rounded silently): the CPS gives them exactly.
+    const tooPrecise = (raw) => {
+      const v4 = read4(raw);
+      const v8 = String(raw ?? '').trim() === '' ? null : W.parseScaled(raw, 8);
+      return v4 !== null && v8 !== null && v4 * ONE !== v8;
+    };
     const cut = input.mode === 'cut';
     const stop = (num, den) => (cut ? num / den : W.divRound(num, den));
 
     const p0Text = String(input.p0 ?? '').trim();
     const p0Scaled = p0Text === '' ? null : W.parseScaled(p0Text, 2);
     if (p0Scaled === null || p0Scaled <= 0n) errors.push('p0');
-    const p0 = p0Scaled !== null && p0Scaled > 0n ? W.toCents(p0Text) : 0n;
+    else if (p0Scaled > MAX_CENTS) errors.push('p0-max');
+    const p0 = p0Scaled !== null && p0Scaled > 0n && p0Scaled <= MAX_CENTS ? W.toCents(p0Text) : 0n;
 
     const k = read4(input.k);
     if (k === null || k < 0n || k > ONE) errors.push('k');
+    else if (tooPrecise(input.k)) errors.push('k-dec');
     else if (k < MIN_FIXED) warnings.push('k-min');
 
     const terms = [];
@@ -41,12 +50,13 @@
       const i0 = read4(t.i0);
       const i = read4(t.i);
       if (a === null || a < 0n || a > ONE) errors.push(`a${n + 1}`);
+      else if (tooPrecise(t.a)) errors.push(`adec${n + 1}`);
       if (i0 === null || i0 <= 0n) errors.push(`i0${n + 1}`);
       if (i === null || i <= 0n) errors.push(`i${n + 1}`);
-      if (a === null || i0 === null || i === null || a < 0n || i0 <= 0n || i <= 0n) return;
+      if (a === null || i0 === null || i === null || a < 0n || i0 <= 0n || i <= 0n || tooPrecise(t.a)) return;
       terms.push({ line: n + 1, a, i0, i, ratio: stop(i * ONE, i0) });
     });
-    if (!terms.length && !errors.some((e) => /^(a|i0|i)\d/.test(e))) errors.push('terms');
+    if (!terms.length && !errors.some((e) => /^(a|adec|i0|i)\d/.test(e))) errors.push('terms');
 
     const sum = (k ?? 0n) + terms.reduce((s, t) => s + t.a, 0n);
     if (!errors.length && sum !== ONE) errors.push('sum');
@@ -82,6 +92,9 @@
       dh: 'DH HT',
       errors: {
         p0: 'Saisissez le montant P0 hors taxes (supérieur à 0).',
+        'p0-max': 'Le montant P0 dépasse le maximum accepté (999 999 999 999,99 DH).',
+        'k-dec': 'La partie fixe k a plus de 4 décimales : saisissez-la telle qu’écrite dans le CPS.',
+        adec: (n) => `Ligne ${n} : le coefficient a plus de 4 décimales ; saisissez-le tel qu’écrit dans le CPS.`,
         k: 'Saisissez la partie fixe k, entre 0 et 1 (par exemple 0,15).',
         terms: 'Saisissez au moins une ligne d’index : coefficient, index de référence I0 et index du mois I.',
         sum: (s) => `La somme des coefficients k + a + b + c doit être égale à 1 (articles 4 et 7) : elle vaut ${s}.`,
@@ -95,11 +108,15 @@
       revised: 'Montant révisé P',
       revision: 'Révision des prix (P − P0)',
       formula: 'Calcul :',
+      provisional: 'Si un index utilisé est encore provisoire, la révision devra être régularisée avec la valeur définitive dès sa publication (article 12 de l’arrêté n° 3-302-15).',
     },
     ar: {
       dh: 'درهم دون احتساب الرسوم',
       errors: {
         p0: 'أدخل المبلغ الأصلي P0 دون احتساب الرسوم (أكبر من 0).',
+        'p0-max': 'يتجاوز المبلغ P0 الحد الأقصى المقبول (999 999 999 999,99 درهم).',
+        'k-dec': 'للجزء الثابت k أكثر من أربعة أرقام عشرية: أدخله كما ورد في دفتر الشروط الخاصة.',
+        adec: (n) => `السطر ${n}: للمعامل أكثر من أربعة أرقام عشرية، أدخله كما ورد في دفتر الشروط الخاصة.`,
         k: 'أدخل الجزء الثابت k بين 0 و1 (مثلاً 0,15).',
         terms: 'أدخل سطراً واحداً على الأقل: المعامل والمؤشر المرجعي I0 ومؤشر الشهر I.',
         sum: (s) => `يجب أن يساوي مجموع المعاملات k + a + b + c العدد 1 (المادتان 4 و7)، وهو الآن ${s}.`,
@@ -113,6 +130,7 @@
       revised: 'المبلغ بعد المراجعة P',
       revision: 'مبلغ المراجعة (P − P0)',
       formula: 'الحساب:',
+      provisional: 'إذا كان أحد المؤشرات المستعملة مؤقتاً، وجبت تسوية المراجعة بالقيمة النهائية فور نشرها (المادة 12 من القرار رقم 3.302.15).',
     },
   };
 
@@ -123,7 +141,7 @@
     const t = TEXT[lang] ?? TEXT.fr;
     if (!r.ok) {
       const msgs = r.errors.map((e) => {
-        const m = /^(a|i0|i)(\d+)$/.exec(e);
+        const m = /^(a|adec|i0|i)(\d+)$/.exec(e);
         if (m) return t.errors[m[1]](m[2]);
         if (e === 'sum') return t.errors.sum(fixed4(r.sum));
         return t.errors[e];
@@ -140,7 +158,8 @@
 <div class="calc__kpi"><span class="calc__kpi-label">${t.coef}</span><span class="calc__kpi-val">${ltr(fixed4(r.coef), lang)}</span></div>
 <div class="calc__kpi"><span class="calc__kpi-label">${t.revised}</span><span class="calc__kpi-val">${ltr(money(r.revised), lang)} ${t.dh}</span></div>
 <div class="calc__kpi calc__kpi--accent"><span class="calc__kpi-label">${t.revision}</span><span class="calc__kpi-val">${ltr(money(r.revision), lang)} ${t.dh}</span></div>
-</div>`;
+</div>
+<p class="calc__hint">${t.provisional}</p>`;
   }
 
   function mount(doc) {

@@ -13,6 +13,8 @@ export const BULLETINS = {
     url: 'https://www.equipement.gov.ma/Ingenierie/Documents/bareme-aout-2026-.pdf',
     months: ['2026-08', '2026-09', '2026-10'],
     stamp: '2026-11-19', // date stamped on every page of the PDF
+    ref: 'DATRP/32/987 bis', // reference on the title page of the index globaux section (page 5/7)
+    definitive: ['2026-08'], // '*' on that title page; the other months carry '**' (provisional)
     fr: 'Barème d’indexation valable pour août, septembre et octobre 2026 (daté du 19 novembre 2026)',
     ar: 'جدول المؤشرات الخاص بشهور غشت وشتنبر وأكتوبر 2026 (مؤرخ في 19 نونبر 2026)',
   },
@@ -20,19 +22,28 @@ export const BULLETINS = {
     url: 'https://www.equipement.gov.ma/Ingenierie/Documents/Bareme-septembre-2026.pdf',
     months: ['2026-09', '2026-10', '2026-11'],
     stamp: '2026-11-27',
+    ref: 'DATRP/32/988 bis',
+    definitive: ['2026-09'],
     fr: 'Barème d’indexation valable pour septembre, octobre et novembre 2026 (daté du 27 novembre 2026)',
     ar: 'جدول المؤشرات الخاص بشهور شتنبر وأكتوبر ونونبر 2026 (مؤرخ في 27 نونبر 2026)',
   },
 };
 
 // The columns shown on the page: month, label, bulletin it is read from (the latest bulletin wins for a month
-// printed in two bulletins).
+// printed in two bulletins) and its status in THAT bulletin: the title page of the index globaux section marks
+// definitive months with '*' and provisional months with '**' (legend under the table: "* : index définitifs ;
+// ** : Index provisoires").
 export const COLUMNS = [
-  { month: '2026-08', fr: 'août 2026', ar: 'غشت 2026', from: 'aout' },
-  { month: '2026-09', fr: 'sept. 2026', ar: 'شتنبر 2026', from: 'septembre' },
-  { month: '2026-10', fr: 'oct. 2026', ar: 'أكتوبر 2026', from: 'septembre' },
-  { month: '2026-11', fr: 'nov. 2026', ar: 'نونبر 2026', from: 'septembre' },
+  { month: '2026-08', fr: 'août 2026', ar: 'غشت 2026', from: 'aout', status: 'definitif' },
+  { month: '2026-09', fr: 'sept. 2026', ar: 'شتنبر 2026', from: 'septembre', status: 'definitif' },
+  { month: '2026-10', fr: 'oct. 2026', ar: 'أكتوبر 2026', from: 'septembre', status: 'provisoire' },
+  { month: '2026-11', fr: 'nov. 2026', ar: 'نونبر 2026', from: 'septembre', status: 'provisoire' },
 ];
+for (const c of COLUMNS) {
+  if ((BULLETINS[c.from].definitive.includes(c.month)) !== (c.status === 'definitif')) throw new Error(`status of ${c.month} differs from its barème`);
+}
+/** The latest month whose values are definitive: the headline figure of the page. */
+export const LATEST_DEFINITIVE = COLUMNS.filter((c) => c.status === 'definitif').at(-1).month;
 
 // [symbol, group, French label (as in the bulletin, shortened), Arabic label, values in COLUMNS order]
 export const GROUPS = {
