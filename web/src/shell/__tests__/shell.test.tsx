@@ -334,6 +334,14 @@ describe('routes and view state', () => {
     expect(ids(true)).toContain('"config-equipes"');
   });
 
+  it('Comptabilité visibleMenu has no duplicate action entries such as comptes-bancaires (BUG-030)', () => {
+    const collect = (nodes: ReturnType<typeof visibleMenu>): string[] =>
+      nodes.flatMap((n) => (n.action ? [n.action] : collect(n.children ?? [])));
+    const actions = collect(visibleMenu(COMPTABILITE, new Set(PERMISSION_CODES), false));
+    expect(actions.filter((id) => id === 'comptes-bancaires')).toHaveLength(1);
+    expect(new Set(actions).size).toBe(actions.length);
+  });
+
   // Codex re-review finding 6: the accountant's ledger screens open only after the accountant's review.
   const LEDGER_SCREENS = ['plan-comptable', 'journaux', 'pieces', 'ecritures', 'verrouillage', 'bilan', 'compte-resultat', 'grand-livre', 'balance-generale', 'rapport-journal', 'livre-tiers'];
 

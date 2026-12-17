@@ -117,7 +117,10 @@ export function Margins() {
       <h2>{t('margins.title')}</h2>
       {id && <button className="o-btn o-btn--secondary" type="button" onClick={() => setId(null)}>{t('margins.back')}</button>}
       {query.isFetching ? <Loading rows={2} /> : query.isPaused || query.error ?
-        <button className="o-btn o-btn--secondary" type="button" onClick={() => void query.refetch()}>{t('margins.retry')}</button>
+        <div role="alert" className="o-finance-retry">
+          {t('margins.error')}
+          <button className="o-btn o-btn--secondary" type="button" onClick={() => void query.refetch()}>{t('retry')}</button>
+        </div>
         : data?.state === 'detail' ? <Detail data={data} scope={scope} /> : data?.state === 'list' && <>
           <nav aria-label={t('margins.title')}>
             {data.scopes.map(k => <button key={k} type="button" aria-pressed={scope === k}

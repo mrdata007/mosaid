@@ -19,7 +19,7 @@ import { APPS, findAction } from './apps/registry';
 import { prefetchApp } from './shell/app-screens';
 import { App } from './App';
 import { SessionGate } from './auth/SessionGate';
-import { applyDirection, initialLanguage } from './i18n/direction';
+import { applyDirection, initialLanguage, languageFromSearch } from './i18n/direction';
 import { i18n, setLanguage } from './i18n';
 import { applyMoLayer } from './mosaid/layer';
 import { captureInstallPrompt } from './pwa/install';
@@ -39,6 +39,7 @@ if (route && !showStubs()) {
 }
 
 const startLang = initialLanguage(window.location.search);
+const previewLang = languageFromSearch(window.location.search);
 if (startLang === 'ar') preloadArabicFonts(document);
 applyDirection(document, window.location.search, startLang);
 applyMoLayer(document);
@@ -77,7 +78,8 @@ function renderApp() {
 }
 
 if (startLang === 'ar') {
-  void setLanguage('ar', document, window.location.search).finally(renderApp);
+  // Keep URL ?lang=ar preview temporary so subsequent unqualified routes restore the user's saved preference.
+  void setLanguage('ar', document, window.location.search, { persist: !previewLang }).finally(renderApp);
 } else {
   renderApp();
 }

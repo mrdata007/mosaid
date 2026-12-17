@@ -6,7 +6,7 @@ import { itemsSave, mePermissions, unitsList, unitsSave } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createQueryClient } from '../../../api/query';
 import { fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
 import { SessionGate } from '../../../auth/SessionGate';
@@ -48,6 +48,10 @@ async function pickCustomer(user: ReturnType<typeof userEvent.setup>) {
   await user.type(client, 'Ourika');
   await user.click(await screen.findByRole('option', { name: 'Tapis Ourika' }));
 }
+
+beforeAll(async () => {
+  await import('../screens');
+});
 
 afterEach(() => {
   vi.restoreAllMocks();

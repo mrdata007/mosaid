@@ -7,7 +7,7 @@ import { QueryClient } from '@tanstack/react-query';
 import { cleanup, render, screen, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import {
   customersList,
   mePermissions,
@@ -36,6 +36,14 @@ const VIEWS: ViewRenderers = {
 };
 
 afterEach(cleanup);
+
+beforeAll(async () => {
+  await Promise.all([
+    import('../ventes/screens'),
+    import('../comptabilite/screens'),
+    import('../contacts/screens'),
+  ]);
+});
 
 const READ_ONLY_ACCOUNTANT = [
   'numbering.view',

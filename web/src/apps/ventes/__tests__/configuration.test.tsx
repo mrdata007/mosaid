@@ -87,6 +87,10 @@ describe('values', () => {
         { rateBp: 1400, label: null, active: true },
         { rateBp: 2000, label: null, active: true },
       ])).toBe('\u206620 %\u2069، \u206614 %\u2069 (غير معمول بها في 2026)، Réduit (\u206610 %\u2069)، معفى (\u20660 %\u2069)');
+      expect(vatRatesText([
+        { rateBp: 2000, label: '20 %', active: true },
+        { rateBp: 0, label: 'Exonéré (0 %)', active: true },
+      ])).toBe('\u206620 %\u2069، معفى (\u20660 %\u2069)');
     } finally {
       await setLanguage(initial);
     }

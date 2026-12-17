@@ -5,7 +5,7 @@
 // with company.edit, read only otherwise. The days and amounts are the server's.
 import { billsLateList, companySetLateBillDays, type OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { ApiFailure } from '../../api/errors';
 import { useApiClient, useOp } from '../../api/query';
@@ -56,10 +56,13 @@ function Thresholds({ firstDays, secondDays }: { firstDays: number; secondDays: 
   const [first, setFirst] = useState(String(firstDays));
   const [second, setSecond] = useState(String(secondDays));
   const [busy, setBusy] = useState(false);
+  const savingRef = useRef(false);
   const [refused, setRefused] = useState<LabelKey | null>(null);
   async function save() {
+    if (savingRef.current) return;
     const t = parseThresholds(first, second);
     if (!t) return setRefused(k('settings.invalid'));
+    savingRef.current = true;
     setBusy(true);
     setRefused(null);
     try {
@@ -69,6 +72,7 @@ function Thresholds({ firstDays, secondDays }: { firstDays: number; secondDays: 
     } catch (e) {
       setRefused(e instanceof ApiFailure && e.code === 'invalid_event' ? k('settings.invalid') : e instanceof ApiFailure && e.status === 403 ? ('compta:money.refusal.forbidden' as LabelKey) : ('compta:money.refusal.other' as LabelKey));
     } finally {
+      savingRef.current = false;
       setBusy(false);
     }
   }

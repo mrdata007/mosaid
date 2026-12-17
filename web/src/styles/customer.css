@@ -155,6 +155,7 @@ html[data-customer][data-theme='dark'] {
   --design-selected: #30295e;
   --design-selected-ink: #d7d3ff;
   --mo-ok: #4ade80;
+  --o-color-following: var(--mo-ok);
   --mo-ok-ink: #9de7ba;
   --mo-ok-bg: #17382d;
   /* 2026-12-14 orange braise: fill 8.07:1 on page, 7.23 on sheet, 6.34 on inset, 6.78 on its tint; ink on tint 8.87:1 */

@@ -5,7 +5,7 @@ import userEvent from '@testing-library/user-event';
 import { afterEach, expect, it } from 'vitest';
 import { createClient } from '../../../api/client';
 import { ApiProvider, createQueryClient } from '../../../api/query';
-import { fixture, fixtureTransport } from '../../../api/transport';
+import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
 import { setLanguage } from '../../../i18n';
 import { grantsAction } from '../../registry';
 import { FINANCE } from '../app';
@@ -14,15 +14,28 @@ import { Margins } from '../Margins';
 const id = '00000000-0000-4000-8000-000000000001';
 const base = { id, date: '2026-04-01', reference: 'F-001', quantity: null, minutes: null, amount: null };
 function show(detail: MarginDetail) {
-  const transport = fixtureTransport([fixture(op, input => input.id ? detail : op.output.parse({
+  return showEntries(fixture(op, input => input.id ? detail : op.output.parse({
     state: 'list', scopes: ['site','price','product'], items: [{ id, name: 'Atlas' }], more: false,
-  }))]);
+  })));
+}
+function showEntries(...entries: FixtureEntry[]) {
+  const transport = fixtureTransport(entries);
   render(<QueryClientProvider client={createQueryClient()}><ApiProvider client={createClient(transport)}>
     <Margins />
   </ApiProvider></QueryClientProvider>);
   return userEvent.setup();
 }
 afterEach(async () => { cleanup(); await setLanguage('fr'); });
+
+it('announces a failed read in Arabic, then retries without exposing revoked details', async () => {
+  await setLanguage('ar');
+  const user = showEntries(failure(op, 500, 'internal'), failure(op, 403, 'forbidden_role'));
+  expect(await screen.findByRole('alert')).toHaveTextContent('تعذّر تحميل بيانات الهوامش.');
+  await user.click(screen.getByRole('button', { name: 'إعادة المحاولة' }));
+  expect(await screen.findByText('هذه الصفحة غير متاحة لحسابك.')).toHaveAttribute('role', 'status');
+  expect(screen.queryByRole('alert')).toBeNull();
+  expect(screen.queryByRole('region')).toBeNull();
+});
 
 it('requires both the company capability and the right to see costs', () => {
   const grants = new Set<string>(marginPermissions);
