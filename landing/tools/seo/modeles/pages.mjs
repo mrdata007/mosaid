@@ -161,7 +161,7 @@ const MODELES = [
     h1: 'Modèle Excel d’échéancier chèques et LCN (en coffre, remise et impayés)',
     lead: 'Suivez dans un seul tableau Excel vos chèques et lettres de change normalisées (LCN) reçus des clients ou émis aux fournisseurs, par date d’échéance et par statut.',
     card: ['Échéancier chèques & LCN Excel', 'Tableau de suivi des chèques et LCN reçus/émis par échéance et statut.'],
-    related: ['logiciel-cheques-lcn-maroc.html', 'articles/cheques-lcn-portefeuille.html', 'outils/convertisseur-montant-lettres-ice-tva.html'],
+    related: ['logiciel-cheques-lcn-maroc.html', 'articles/cheques-lcn-portefeuille.html', 'guides/gestion-lcn-cheques-maroc-incidents-bam.html'],
     sections: [
       {
         id: 'telecharger',

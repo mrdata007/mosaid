@@ -419,7 +419,7 @@ ${(page.extraJs ?? []).map((f) => `<script src="${f}?v=${stamp(f)}" defer></scri
 <a class="skip" href="#main">${esc(c.skip)}</a>
 ${sprite}
 ${header(c, page)}
-${page.hero ? body.replace(/^[ \t]+$/gm, '') : body}
+${page.hero ? body.replace(/^[ \t]+$/gm, '') : signup ? body.replaceAll(`href="${c.signupHref}"`, `href="${signupHref}"`) : body}
 
 ${footer(c, page)}
 ${dialog}

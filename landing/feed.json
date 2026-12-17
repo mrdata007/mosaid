@@ -344,15 +344,15 @@
     {
       "id": "https://mosaid.ma/guides/gestion-lcn-cheques-maroc-incidents-bam.html",
       "url": "https://mosaid.ma/guides/gestion-lcn-cheques-maroc-incidents-bam.html",
-      "title": "Gestion des LCN (lettres de change normalisées) et chèques au Maroc",
-      "summary": "Guide complet de la lettre de change normalisée (LCN) et du chèque au Maroc : mentions obligatoires, aval, escompte, prorogation et incidents Bank Al-Maghrib.",
+      "title": "Chèque et LCN au Maroc : règles, rejet et recours du porteur",
+      "summary": "Chèque rejeté ou LCN impayée : présentation sous 20 jours ou 5 jours ouvrables, protêt, mise en demeure de 30 jours (loi 71-24) et recours du porteur.",
       "date_published": "2026-12-06",
       "tags": [
         "guides"
       ],
       "_mosaid": {
         "section": "guides",
-        "linkedin_text": "Gestion des LCN (lettres de change normalisées) et chèques au Maroc\n\nMaîtrisez le cycle complet de vos effets de commerce et chèques au Maroc : mentions obligatoires, aval, escompte, prorogation d’échéance et gestion des incidents Bank Al-Maghrib.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/guides/gestion-lcn-cheques-maroc-incidents-bam.html\n\n#GuidesMaroc #FiscaliteMaroc #PMEMaroc #Mosaid"
+        "linkedin_text": "Chèque et LCN au Maroc : règles, rejet et recours du porteur\n\nUn chèque se présente dans les 20 jours de sa date ; une LCN, le jour de l’échéance ou l’un des cinq jours ouvrables suivants. En cas de rejet, gardez le justificatif de la banque, faites dresser le protêt de la LCN dans les cinq jours ouvrables et agissez avant la prescription. Voici les règles, l’aval, l’escompte et les recours.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/guides/gestion-lcn-cheques-maroc-incidents-bam.html\n\n#GuidesMaroc #FiscaliteMaroc #PMEMaroc #Mosaid"
       }
     },
     {
@@ -806,15 +806,15 @@
     {
       "id": "https://mosaid.ma/articles/facture-avoir-retour-client.html",
       "url": "https://mosaid.ma/articles/facture-avoir-retour-client.html",
-      "title": "Comment faire une facture d’avoir après un retour client ?",
-      "summary": "Préparez un avoir client, calculez le montant au prix net et suivez séparément le retour en stock et le règlement. Exemple chiffré en dirhams.",
+      "title": "Comment faire une facture d’avoir après un retour client : calcul et exemple",
+      "summary": "L’avoir corrige une facture émise : son numéro, la facture d’origine, les unités reprises au prix net (3 × 225 DH = 675 DH HT) et le solde client.",
       "date_published": "2026-12-05",
       "tags": [
         "articles"
       ],
       "_mosaid": {
         "section": "articles",
-        "linkedin_text": "Comment faire une facture d’avoir après un retour client ?\n\nQuand un client retourne une partie d’une vente déjà facturée, l’avoir garde la trace du montant corrigé. Il faut aussi décider du sort des articles et de ce que le client doit encore payer ou recevoir.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/articles/facture-avoir-retour-client.html\n\n#GestionPME #Maroc #ERPMaroc #Mosaid"
+        "linkedin_text": "Comment faire une facture d’avoir après un retour client : calcul et exemple\n\nLa facture d’avoir corrige une facture déjà émise : elle porte son propre numéro et sa date, renvoie à la facture d’origine et crédite le client des unités reprises, calculées au prix net. Il reste ensuite à décider du sort des articles et de ce que le client doit encore payer ou recevoir.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/articles/facture-avoir-retour-client.html\n\n#GestionPME #Maroc #ERPMaroc #Mosaid"
       }
     },
     {
@@ -932,15 +932,15 @@
     {
       "id": "https://mosaid.ma/articles/attachements-decomptes-travaux.html",
       "url": "https://mosaid.ma/articles/attachements-decomptes-travaux.html",
-      "title": "Attachements et décomptes dans un marché de travaux",
-      "summary": "Attachement des travaux, décompte provisoire et définitif d’un marché public au Maroc : délais, exemple chiffré, réserves et paiement.",
+      "title": "Attachement des travaux et décompte : exemple, délais et modèle",
+      "summary": "L’attachement relève chaque mois les quantités exécutées ; le décompte les valorise et fixe l’acompte. Exemple chiffré, délais CCAG-Travaux, modèle Excel.",
       "date_published": "2026-11-27",
       "tags": [
         "articles"
       ],
       "_mosaid": {
         "section": "articles",
-        "linkedin_text": "Attachements et décomptes dans un marché de travaux\n\nÊtre payé suppose de prouver ce qui a été exécuté. La chaîne va du relevé sur le chantier au décompte, puis au règlement : chaque maillon a sa date.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/articles/attachements-decomptes-travaux.html\n\n#GestionPME #Maroc #ERPMaroc #Mosaid"
+        "linkedin_text": "Attachement des travaux et décompte : exemple, délais et modèle\n\nL’attachement des travaux est le relevé, au moins mensuel, des quantités exécutées par l’entreprise ; le décompte applique ensuite les prix du bordereau à ces quantités et fixe l’acompte à payer. Voici un exemple, les délais du CCAG-Travaux et un modèle Excel à télécharger.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/articles/attachements-decomptes-travaux.html\n\n#GestionPME #Maroc #ERPMaroc #Mosaid"
       }
     },
     {
@@ -960,57 +960,57 @@
     {
       "id": "https://mosaid.ma/articles/bordereau-prix-offre-financiere.html",
       "url": "https://mosaid.ma/articles/bordereau-prix-offre-financiere.html",
-      "title": "Bordereau des prix et détail estimatif : préparer son offre financière",
-      "summary": "Préparer le bordereau des prix et le détail estimatif d’un marché public : sous-détail, contrôles, offres excessives et prix de référence.",
+      "title": "Bordereau des prix-détail estimatif (BPDE) : préparer son offre financière",
+      "summary": "Le bordereau des prix-détail estimatif (BPDE) donne le prix de chaque poste et le total de l’offre. Sous-détail chiffré, contrôles et modèle Excel.",
       "date_published": "2026-11-27",
       "tags": [
         "articles"
       ],
       "_mosaid": {
         "section": "articles",
-        "linkedin_text": "Bordereau des prix et détail estimatif : préparer son offre financière\n\nUn bon prix couvre le chantier réel, laisse une marge et reste lisible pour la commission. Méthode, contrôles de forme et calcul du prix de référence avec un exemple inventé.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/articles/bordereau-prix-offre-financiere.html\n\n#GestionPME #Maroc #ERPMaroc #Mosaid"
+        "linkedin_text": "Bordereau des prix-détail estimatif (BPDE) : préparer son offre financière\n\nLe bordereau des prix-détail estimatif (BPDE) donne un prix unitaire pour chaque poste du dossier et le multiplie par les quantités prévues : son total, reporté sur l’acte d’engagement, est votre offre. Voici la méthode, les contrôles de forme, le prix de référence avec un exemple inventé, et un modèle Excel.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/articles/bordereau-prix-offre-financiere.html\n\n#GestionPME #Maroc #ERPMaroc #Mosaid"
       }
     },
     {
       "id": "https://mosaid.ma/articles/caution-definitive-retenue-garantie.html",
       "url": "https://mosaid.ma/articles/caution-definitive-retenue-garantie.html",
-      "title": "Cautionnement définitif et retenue de garantie : différences, mainlevée et restitution",
-      "summary": "Marchés de travaux au Maroc : taux, délais, remplacement par caution bancaire et mainlevée du cautionnement définitif et de la retenue de garantie.",
+      "title": "Caution définitive et retenue de garantie au Maroc : taux, calcul et mainlevée",
+      "summary": "Sauf clause du CPS : caution définitive de 3 % du marché sous 20 jours, retenue de 10 % par acompte plafonnée à 7 %, rendues à la réception définitive.",
       "date_published": "2026-11-27",
       "tags": [
         "articles"
       ],
       "_mosaid": {
         "section": "articles",
-        "linkedin_text": "Cautionnement définitif et retenue de garantie : différences, mainlevée et restitution\n\nLes deux protègent le maître d’ouvrage jusqu’à la réception définitive, mais ils ne se constituent ni au même moment ni de la même façon. Leur coût en trésorerie se prévoit avant de soumissionner.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/articles/caution-definitive-retenue-garantie.html\n\n#GestionPME #Maroc #ERPMaroc #Mosaid"
+        "linkedin_text": "Caution définitive et retenue de garantie au Maroc : taux, calcul et mainlevée\n\nSauf clause contraire du CPS, le cautionnement définitif vaut 3 % du montant initial du marché et se constitue dans les 20 jours suivant la notification de l’approbation ; la retenue de garantie prélève 10 % de chaque acompte jusqu’à 7 % du marché. Les deux sont libérés à la réception définitive.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/articles/caution-definitive-retenue-garantie.html\n\n#GestionPME #Maroc #ERPMaroc #Mosaid"
       }
     },
     {
       "id": "https://mosaid.ma/articles/cautionnement-provisoire.html",
       "url": "https://mosaid.ma/articles/cautionnement-provisoire.html",
-      "title": "Le cautionnement provisoire : à quoi il sert, comment le constituer et le récupérer",
-      "summary": "Cautionnement provisoire d’un marché public au Maroc : montant maximal, constitution, motifs de rejet, cas de confiscation et mainlevée.",
+      "title": "Cautionnement provisoire : montant, constitution et mainlevée",
+      "summary": "Cautionnement provisoire : au plus 2 % de l’estimation, montant fixé par l’avis, rendu 48 h après l’élimination de l’offre. Constitution, rejet, CDG.",
       "date_published": "2026-11-27",
       "tags": [
         "articles"
       ],
       "_mosaid": {
         "section": "articles",
-        "linkedin_text": "Le cautionnement provisoire : à quoi il sert, comment le constituer et le récupérer\n\nCette garantie accompagne votre offre. Mal rédigée, elle fait écarter le pli ; oubliée après la procédure, elle immobilise inutilement votre trésorerie ou votre plafond bancaire.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/articles/cautionnement-provisoire.html\n\n#GestionPME #Maroc #ERPMaroc #Mosaid"
+        "linkedin_text": "Cautionnement provisoire : montant, constitution et mainlevée\n\nLe cautionnement provisoire est la garantie qui accompagne votre offre dans un marché public. Son montant, écrit dans l’avis, ne dépasse pas 2 % de l’estimation du maître d’ouvrage. Il vous est rendu si votre offre est écartée ; il peut rester acquis à l’acheteur si vous retirez l’offre ou refusez de signer.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/articles/cautionnement-provisoire.html\n\n#GestionPME #Maroc #ERPMaroc #Mosaid"
       }
     },
     {
       "id": "https://mosaid.ma/articles/cheques-lcn-portefeuille.html",
       "url": "https://mosaid.ma/articles/cheques-lcn-portefeuille.html",
-      "title": "Chèques et lettres de change (LCN) : suivre son portefeuille d’effets",
-      "summary": "Chèques et lettres de change au Maroc : mentions, délais de présentation, protêt, prescription et méthode de suivi du portefeuille.",
+      "title": "LCN (lettre de change normalisée) : définition, délais en banque et impayés",
+      "summary": "La LCN est la lettre de change normalisée que votre banque présente à l’échéance : présentation et protêt en 5 jours ouvrables, recours de 1 à 3 ans.",
       "date_published": "2026-11-27",
       "tags": [
         "articles"
       ],
       "_mosaid": {
         "section": "articles",
-        "linkedin_text": "Chèques et lettres de change (LCN) : suivre son portefeuille d’effets\n\nUn effet rangé dans un tiroir n’est pas encaissé. Chaque chèque et chaque traite a une date à partir de laquelle l’inaction vous coûte des droits.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/articles/cheques-lcn-portefeuille.html\n\n#GestionPME #Maroc #ERPMaroc #Mosaid"
+        "linkedin_text": "LCN (lettre de change normalisée) : définition, délais en banque et impayés\n\nLa LCN est la lettre de change normalisée au Maroc : un effet par lequel vous, le tireur, ordonnez à votre client, le tiré, de payer une somme fixe à une date d’échéance, et que votre banque présente à l’encaissement. Elle se présente le jour de l’échéance ou l’un des cinq jours ouvrables suivants ; si elle revient impayée, le protêt se fait dans le même délai.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/articles/cheques-lcn-portefeuille.html\n\n#GestionPME #Maroc #ERPMaroc #Mosaid"
       }
     },
     {
@@ -1044,15 +1044,15 @@
     {
       "id": "https://mosaid.ma/articles/delais-paiement-relance-impayes.html",
       "url": "https://mosaid.ma/articles/delais-paiement-relance-impayes.html",
-      "title": "Délais de paiement et relance des impayés",
-      "summary": "Loi 69-21 au Maroc : délais de 60 et 120 jours, amende, déclaration trimestrielle, et méthode de relance des factures clients impayées.",
+      "title": "Délais de paiement au Maroc (loi 69-21) et relance des impayés",
+      "summary": "Loi 69-21 : 60 jours sans accord, 120 jours maximum par accord, amende BAM + 0,85 % par mois, déclaration trimestrielle, puis relance des impayés.",
       "date_published": "2026-11-27",
       "tags": [
         "articles"
       ],
       "_mosaid": {
         "section": "articles",
-        "linkedin_text": "Délais de paiement et relance des impayés\n\nLa loi fixe une limite, mais elle n’encaisse pas à votre place. Il faut connaître la règle et tenir un rythme de relance dès avant l’échéance.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/articles/delais-paiement-relance-impayes.html\n\n#GestionPME #Maroc #ERPMaroc #Mosaid"
+        "linkedin_text": "Délais de paiement au Maroc (loi 69-21) et relance des impayés\n\nEntre entreprises, la loi 69-21 fixe 60 jours à compter de la facture quand rien n’est convenu, et 120 jours au plus par accord ; le dépassement coûte une amende au débiteur. Voici la règle, la déclaration et un calendrier de relance pour être payé à temps.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/articles/delais-paiement-relance-impayes.html\n\n#GestionPME #Maroc #ERPMaroc #Mosaid"
       }
     },
     {
@@ -1142,15 +1142,15 @@
     {
       "id": "https://mosaid.ma/articles/penalites-retard-reception-travaux.html",
       "url": "https://mosaid.ma/articles/penalites-retard-reception-travaux.html",
-      "title": "Pénalités de retard et réception des travaux, provisoire puis définitive",
-      "summary": "Pénalités de retard d’un marché public de travaux au Maroc : calcul, plafond, réception provisoire, garantie et réception définitive.",
+      "title": "Pénalités de retard d’un marché public : calcul, plafond et réception des travaux",
+      "summary": "Pénalités de retard d’un marché public de travaux : 1/1000 du montant par jour calendaire, plafond de 8 %, sauf clause du CPS. Exemple et réceptions.",
       "date_published": "2026-11-27",
       "tags": [
         "articles"
       ],
       "_mosaid": {
         "section": "articles",
-        "linkedin_text": "Pénalités de retard et réception des travaux, provisoire puis définitive\n\nLa fin d’un chantier public se joue sur des dates. Comprendre comment le retard se compte et comment les réceptions se prononcent évite de découvrir les retenues sur le dernier paiement.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/articles/penalites-retard-reception-travaux.html\n\n#GestionPME #Maroc #ERPMaroc #Mosaid"
+        "linkedin_text": "Pénalités de retard d’un marché public : calcul, plafond et réception des travaux\n\nSauf clause différente du CPS, la pénalité de retard d’un marché de travaux est de 1/1000 du montant du marché par jour calendaire, plafonnée à 8 % ; elle est déduite d’office des sommes dues. Voici le calcul avec un exemple, puis les réceptions provisoire et définitive qui ferment le chantier.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/articles/penalites-retard-reception-travaux.html\n\n#GestionPME #Maroc #ERPMaroc #Mosaid"
       }
     },
     {
@@ -1171,14 +1171,14 @@
       "id": "https://mosaid.ma/articles/repondre-appel-offres-maroc.html",
       "url": "https://mosaid.ma/articles/repondre-appel-offres-maroc.html",
       "title": "Comment répondre à un appel d’offres au Maroc, étape par étape",
-      "summary": "Répondre à un appel d’offres de marché public au Maroc : décision, lecture du dossier, pièces, prix, caution, dépôt électronique et suites.",
+      "summary": "Répondre à un appel d’offres public au Maroc en 6 étapes : décision, dossier, pièces administratives et techniques, offre financière, caution, dépôt.",
       "date_published": "2026-11-27",
       "tags": [
         "articles"
       ],
       "_mosaid": {
         "section": "articles",
-        "linkedin_text": "Comment répondre à un appel d’offres au Maroc, étape par étape\n\nUn pli écarté pour une pièce manquante coûte autant de travail qu’un pli retenu. Voici l’ordre des opérations, de la décision de soumissionner jusqu’à la notification.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/articles/repondre-appel-offres-maroc.html\n\n#GestionPME #Maroc #ERPMaroc #Mosaid"
+        "linkedin_text": "Comment répondre à un appel d’offres au Maroc, étape par étape\n\nPour répondre à un appel d’offres au Maroc, téléchargez le dossier sur le portail des marchés publics, réunissez les pièces administratives et techniques, chiffrez le bordereau, faites établir la caution provisoire si elle est exigée, puis déposez le pli signé électroniquement avant l’heure limite. Voici chaque étape dans l’ordre.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/articles/repondre-appel-offres-maroc.html\n\n#GestionPME #Maroc #ERPMaroc #Mosaid"
       }
     },
     {

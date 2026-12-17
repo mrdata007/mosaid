@@ -158,6 +158,23 @@ for (const p of indexable) {
   }
 }
 
+// Sign-up blocks of the articles and guides (tools/seo/signup.mjs): one compact block right after the first section, one
+// at the end, and every sign-up link of the page's content says which page it came from (?source=<file name>).
+for (const p of pages.values()) {
+  const m = /^(?:articles|guides)\/([a-z0-9-]+)\.html$/.exec(p.file);
+  if (!m || m[1] === 'index' || m[1] === 'ar' || /revision-prix/.test(p.file)) continue;
+  const main = p.body.slice(p.body.indexOf('<main'), p.body.indexOf('</main>'));
+  const blocks = main.split('<aside class="sgn"').length - 1;
+  if (blocks !== 1) fail(p.file, `${blocks} sign-up blocks (want 1 after the first section)`);
+  const firstEnd = main.indexOf('</section>');
+  const block = main.indexOf('<aside class="sgn"');
+  if (blocks === 1 && main.slice(firstEnd, block).includes('<section')) fail(p.file, 'sign-up block is not right after the first section');
+  const want = `${p.lang === 'ar' ? '../inscription/ar.html' : '../inscription/'}?source=${m[1]}`;
+  const hrefs = [...main.matchAll(/href="([^"]*inscription\/[^"]*)"/g)].map((x) => decode(x[1]));
+  if (hrefs.length < 3 || hrefs.some((h) => h !== want)) fail(p.file, `sign-up links should all be ${want}: ${hrefs.join(', ')}`);
+  if (!/<aside class="doc__end">/.test(main)) fail(p.file, 'no sign-up block at the end');
+}
+
 // Every local link and picture leads somewhere.
 for (const p of pages.values()) {
   for (const m of p.body.matchAll(/<(?:a|img|source|use)\b[^>]*?\s(?:href|src|srcset)="([^"]*)"/g)) {

@@ -104,7 +104,7 @@ export default enrichMoney([
     ],
   },
   {
-    file: 'guide-marches-publics-maroc.html', lang: 'fr', updated, crumb: 'Guide des marchés publics', parent: 'logiciel-marches-publics-maroc.html',
+    file: 'guide-marches-publics-maroc.html', lang: 'fr', updated, modified: '2026-12-17', crumb: 'Guide des marchés publics', parent: 'logiciel-marches-publics-maroc.html',
     title: 'Marchés publics au Maroc : guide et lexique | Mosaid',
     description: 'Appel d’offres, CPS, cautionnement provisoire et définitif, retenue de garantie, attachement et décompte : les mots des marchés publics au Maroc.',
     h1: 'Marchés publics au Maroc : le guide des mots à connaître',
@@ -128,16 +128,16 @@ export default enrichMoney([
           ['appel-offres', 'Appel d’offres au Maroc', 'Procédure par laquelle un maître d’ouvrage met des entreprises en concurrence et attribue le marché selon les critères annoncés dans le dossier.'],
           ['avis', 'Avis d’appel d’offres', 'Publication qui annonce la consultation : objet, acheteur, dates, estimation éventuelle et lieu de retrait du dossier.'],
           ['cps', 'CPS de marché public : définition', 'Le cahier des prescriptions spéciales fixe les clauses du marché : prestations, délais, prix, garanties et pénalités.'],
-          ['bordereau', 'Bordereau des prix unitaires', 'Liste des prestations avec un prix pour chaque unité. Le détail estimatif multiplie ces prix par les quantités prévues.'],
-          ['caution-provisoire', 'Cautionnement provisoire au Maroc', 'Garantie demandée au concurrent pour assurer le sérieux de son offre. Son montant figure dans le dossier et sa restitution obéit aux règles du décret.'],
+          ['bordereau', 'Bordereau des prix unitaires', 'Liste des prestations avec un prix pour chaque unité. Le détail estimatif multiplie ces prix par les quantités prévues. Méthode et exemple : <a href="articles/bordereau-prix-offre-financiere.html">bordereau des prix (BPDE) et offre financière</a>.'],
+          ['caution-provisoire', 'Cautionnement provisoire au Maroc', 'Garantie demandée au concurrent pour assurer le sérieux de son offre. Son montant figure dans le dossier et sa restitution obéit aux règles du décret. Voir <a href="articles/cautionnement-provisoire.html">le cautionnement provisoire : montant et mainlevée</a>.'],
         ],
       },
       {
         id: 'apres', h2: 'Après l’attribution', toc: 'Après l’attribution',
         terms: [
-          ['caution-definitive', 'Cautionnement définitif', 'Le cautionnement définitif d’un marché public au Maroc est la garantie constituée par le titulaire pour assurer la bonne exécution. Elle est libérée dans les conditions prévues par les textes et le CPS.'],
+          ['caution-definitive', 'Cautionnement définitif', 'Le cautionnement définitif d’un marché public au Maroc est la garantie constituée par le titulaire pour assurer la bonne exécution. Elle est libérée dans les conditions prévues par les textes et le CPS. Taux et calcul : <a href="articles/caution-definitive-retenue-garantie.html">caution définitive et retenue de garantie</a>.'],
           ['ordre-service', 'Ordre de service de marché public : définition', 'Décision écrite du maître d’ouvrage adressée au titulaire, par exemple pour commencer, arrêter ou reprendre les travaux.'],
-          ['attachement', 'Attachement de travaux : définition', 'Constat écrit des quantités réellement exécutées. L’attachement de travaux au Maroc sert de base au décompte.'],
+          ['attachement', 'Attachement de travaux : définition', 'Constat écrit des quantités réellement exécutées. L’attachement de travaux au Maroc sert de base au décompte. Exemple et modèle : <a href="articles/attachements-decomptes-travaux.html">attachement des travaux et décompte</a>.'],
           ['retenue', 'Retenue de garantie', 'La retenue de garantie de travaux en marché public est une somme prélevée sur les paiements pour couvrir la réparation des défauts. Elle peut être remplacée par une caution lorsque les textes le permettent.'],
           ['revision', 'Révision des prix au Maroc', 'Ajustement du montant selon la formule et les index prévus par le marché, lorsque les prix sont révisables.'],
         ],
@@ -146,7 +146,7 @@ export default enrichMoney([
         id: 'paiement', h2: 'Paiement et réception', toc: 'Paiement et réception',
         terms: [
           ['decompte', 'Décompte provisoire et décompte définitif', 'Les décomptes provisoires établissent les acomptes au fil de l’exécution. Le décompte définitif arrête le montant total résultant de l’exécution ; lorsqu’il y a des décomptes partiels définitifs, le décompte général définitif les récapitule. On cherche souvent ce solde sous les noms de décompte final d’un marché public ou de décompte général d’un marché public.'],
-          ['reception', 'Réception provisoire et définitive d’un marché public', 'La réception provisoire constate l’achèvement des travaux et ouvre le délai de garantie. La réception définitive intervient à la fin de ce délai.'],
+          ['reception', 'Réception provisoire et définitive d’un marché public', 'La réception provisoire constate l’achèvement des travaux et ouvre le délai de garantie. La réception définitive intervient à la fin de ce délai. Voir <a href="articles/penalites-retard-reception-travaux.html">pénalités de retard et réception des travaux</a>.'],
           ['bon-commande', 'Bon de commande de marché public au Maroc', 'Procédure simplifiée pour des achats de faible montant, dans la limite fixée par la réglementation.'],
         ],
       },
