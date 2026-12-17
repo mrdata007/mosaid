@@ -126,7 +126,7 @@ const FR = {
   lead: 'Les valeurs des index globaux BTP publiées par le ministère chargé de l’Équipement, mois par mois, avec le lien vers chaque barème officiel. Puis la formule, un exemple en dirhams, un calculateur et un modèle Excel.',
   card: ['Index de révision des prix 2026 (BAT6, TR)', 'Barème d’indexation officiel par mois, calculateur P = P0 × (k + a × I/I0) et modèle Excel.'],
   related: ['articles/revision-prix-marches-publics-travaux.html', 'modeles/modele-situation-travaux-decompte-btp-excel.html', 'logiciel-marches-publics-maroc.html'],
-  end: ['Préparez vos décomptes dans Mosaid', 'Attachements, décomptes, cautions et retenues de garantie de chaque marché ; la révision calculée ici se reporte en montant sur le décompte. 30 jours gratuits, sans carte bancaire.'],
+  end: ['Préparez vos décomptes dans Mosaid', 'Attachements, décomptes, cautions et retenues de garantie de chaque marché ; la révision calculée ici se reporte en montant sur le décompte. Essai gratuit 7 jours (200 Crédits IA inclus, sans carte bancaire).'],
   sections: [
     {
       id: 'index-2026',
@@ -209,7 +209,7 @@ const AR = {
   lead: 'قيم المؤشرات الإجمالية لقطاع البناء والأشغال العمومية كما تنشرها الوزارة المكلفة بالتجهيز، شهراً بشهر، مع رابط كل جدول رسمي. ثم الصيغة ومثال مرقم بالدرهم وحاسبة ونموذج Excel.',
   card: ['مؤشرات مراجعة الأثمان 2026', 'جدول المؤشرات الرسمي شهراً بشهر، وحاسبة P = P0 × (k + a × I/I0) ونموذج Excel.'],
   related: ['ar-safaqat-oumoumia.html', 'articles/ar-attachements-decomptes-travaux.html', 'ar-awrach-btp.html'],
-  end: ['حضّر كشوفك في Mosaid', 'المحاضر والكشوف والضمانات والاقتطاع الضامن لكل صفقة؛ وتُنقل المراجعة المحسوبة هنا كمبلغ إلى الكشف. 30 يوماً مجاناً، دون بطاقة بنكية.'],
+  end: ['حضّر كشوفك في Mosaid', 'المحاضر والكشوف والضمانات والاقتطاع الضامن لكل صفقة؛ وتُنقل المراجعة المحسوبة هنا كمبلغ إلى الكشف. تجربة مجانية لمدة 7 أيام (تشمل 200 رصيد للذكاء الاصطناعي، دون بطاقة بنكية).'],
   sections: [
     {
       id: 'index-2026',

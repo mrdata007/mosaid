@@ -8,7 +8,7 @@ const dlBox = (file, label, details) => `<div class="calc">
   <p class="calc__disclaimer">Estimation indicative, à vérifier avec votre comptable. Ce modèle est un point de départ à adapter à votre situation.</p>
   <div class="calc__actions">
     <a class="btn btn--primary btn--lg" href="modeles/files/${file}" download>Télécharger le fichier Excel (.xlsx)</a>
-    <a class="btn btn--ghost btn--lg" href="inscription/" data-cta="signup">Essayer Mosaid 30 jours</a>
+    <a class="btn btn--ghost btn--lg" href="inscription/" data-cta="signup">Essayer Mosaid 7 jours</a>
   </div>
 </div>`;
 

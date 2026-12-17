@@ -29,6 +29,11 @@ async function syncDirectory(path: string) {
   const handle = await open(path, 'r');
   try {
     await handle.sync();
+  } catch (err) {
+    // Windows NTFS FlushFileBuffers returns EPERM on read-only directory handles; keep strict fsync on POSIX.
+    const code = (err as NodeJS.ErrnoException).code;
+    if (process.platform === 'win32' && (code === 'EPERM' || code === 'EINVAL' || code === 'EBADF')) return;
+    throw err;
   } finally {
     await handle.close();
   }

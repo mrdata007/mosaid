@@ -163,7 +163,7 @@
       "id": "https://mosaid.ma/comparatifs/alternative-odoo-maroc.html",
       "url": "https://mosaid.ma/comparatifs/alternative-odoo-maroc.html",
       "title": "Alternative à Odoo au Maroc : Mosaid face à Odoo, point par point",
-      "summary": "Alternative à Odoo pour une PME marocaine : modèle de prix, mise en service, téléphone, français et arabe, import. Et quand il vaut mieux garder Odoo.",
+      "summary": "Alternative à Odoo pour une PME marocaine : modèle de prix, démarrage, téléphone, français et arabe, import. Et quand il vaut mieux garder Odoo.",
       "date_published": "2026-12-08",
       "tags": [
         "comparatifs"
@@ -177,7 +177,7 @@
       "id": "https://mosaid.ma/maroc/logiciel-gestion-pme-casablanca.html",
       "url": "https://mosaid.ma/maroc/logiciel-gestion-pme-casablanca.html",
       "title": "Logiciel de gestion pour PME à Casablanca : ateliers, BTP, négoce et imprimerie",
-      "summary": "Logiciel de gestion pour PME à Casablanca et autour : ateliers et métallerie, BTP, négoce multi-dépôts, imprimerie. Essai gratuit de 30 jours.",
+      "summary": "Logiciel de gestion pour PME à Casablanca et autour : ateliers et métallerie, BTP, négoce multi-dépôts, imprimerie. Essai gratuit de 7 jours.",
       "date_published": "2026-12-08",
       "tags": [
         "maroc"
@@ -316,15 +316,15 @@
     {
       "id": "https://mosaid.ma/comparatifs/quitter-excel-migration-erp-pme-maroc.html",
       "url": "https://mosaid.ma/comparatifs/quitter-excel-migration-erp-pme-maroc.html",
-      "title": "Quitter Excel et les cahiers dans une PME marocaine : plan de migration en 30 jours",
-      "summary": "Coût caché d’Excel et des cahiers dans une PME marocaine et plan concret en 30 jours pour migrer vos clients, articles, stocks et factures sans blocage.",
+      "title": "Quitter Excel et les cahiers dans une PME marocaine : plan de migration en trente jours",
+      "summary": "Coût caché d’Excel et des cahiers dans une PME marocaine et plan concret en trente jours pour migrer vos clients, articles, stocks et factures sans blocage.",
       "date_published": "2026-12-06",
       "tags": [
         "comparatifs"
       ],
       "_mosaid": {
         "section": "comparatifs",
-        "linkedin_text": "Quitter Excel et les cahiers dans une PME marocaine : plan de migration en 30 jours\n\nFactures ressaisies, stocks inexacts, chèques oubliés : voici comment calculer le coût réel d’Excel et migrer votre équipe vers un ERP en 30 jours sans arrêter l’activité.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/comparatifs/quitter-excel-migration-erp-pme-maroc.html\n\n#ERPMaroc #TransformationDigitale #PMEMaroc #Mosaid"
+        "linkedin_text": "Quitter Excel et les cahiers dans une PME marocaine : plan de migration en trente jours\n\nFactures ressaisies, stocks inexacts, chèques oubliés : voici comment calculer le coût réel d’Excel et migrer votre équipe vers un ERP en trente jours sans arrêter l’activité.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/comparatifs/quitter-excel-migration-erp-pme-maroc.html\n\n#ERPMaroc #TransformationDigitale #PMEMaroc #Mosaid"
       }
     },
     {
@@ -443,7 +443,7 @@
       "id": "https://mosaid.ma/maroc/logiciel-gestion-pme-agadir.html",
       "url": "https://mosaid.ma/maroc/logiciel-gestion-pme-agadir.html",
       "title": "Logiciel de gestion PME et facturation à Agadir",
-      "summary": "Logiciel de gestion PME et facturation BTP à Agadir : devis, factures ICE/TVA, stock, chantiers, paie CNSS et LCN en dirhams. Essai 30 jours.",
+      "summary": "Logiciel de gestion PME et facturation BTP à Agadir : devis, factures ICE/TVA, stock, chantiers, paie CNSS et LCN en dirhams. Essai 7 jours.",
       "date_published": "2026-12-06",
       "tags": [
         "maroc"
@@ -457,7 +457,7 @@
       "id": "https://mosaid.ma/maroc/logiciel-gestion-pme-el-jadida.html",
       "url": "https://mosaid.ma/maroc/logiciel-gestion-pme-el-jadida.html",
       "title": "Logiciel de gestion PME et facturation à El Jadida",
-      "summary": "Logiciel de gestion PME et facturation BTP à El Jadida : devis, factures ICE/TVA, stock, chantiers, paie CNSS et LCN en dirhams. Essai 30 jours.",
+      "summary": "Logiciel de gestion PME et facturation BTP à El Jadida : devis, factures ICE/TVA, stock, chantiers, paie CNSS et LCN en dirhams. Essai 7 jours.",
       "date_published": "2026-12-06",
       "tags": [
         "maroc"
@@ -471,7 +471,7 @@
       "id": "https://mosaid.ma/maroc/logiciel-gestion-pme-fes.html",
       "url": "https://mosaid.ma/maroc/logiciel-gestion-pme-fes.html",
       "title": "Logiciel de gestion PME et facturation à Fès",
-      "summary": "Logiciel de gestion PME et facturation BTP à Fès : devis, factures ICE/TVA, stock, chantiers, paie CNSS et LCN en dirhams. Essai 30 jours.",
+      "summary": "Logiciel de gestion PME et facturation BTP à Fès : devis, factures ICE/TVA, stock, chantiers, paie CNSS et LCN en dirhams. Essai 7 jours.",
       "date_published": "2026-12-06",
       "tags": [
         "maroc"
@@ -485,7 +485,7 @@
       "id": "https://mosaid.ma/maroc/logiciel-gestion-pme-kenitra.html",
       "url": "https://mosaid.ma/maroc/logiciel-gestion-pme-kenitra.html",
       "title": "Logiciel de gestion PME et facturation à Kénitra",
-      "summary": "Logiciel de gestion PME et facturation BTP à Kénitra : devis, factures ICE/TVA, stock, chantiers, paie CNSS et LCN en dirhams. Essai 30 jours.",
+      "summary": "Logiciel de gestion PME et facturation BTP à Kénitra : devis, factures ICE/TVA, stock, chantiers, paie CNSS et LCN en dirhams. Essai 7 jours.",
       "date_published": "2026-12-06",
       "tags": [
         "maroc"
@@ -499,7 +499,7 @@
       "id": "https://mosaid.ma/maroc/logiciel-gestion-pme-marrakech.html",
       "url": "https://mosaid.ma/maroc/logiciel-gestion-pme-marrakech.html",
       "title": "Logiciel de gestion PME et facturation à Marrakech",
-      "summary": "Logiciel de gestion PME et facturation BTP à Marrakech : devis, factures ICE/TVA, stock, chantiers, paie CNSS et LCN en dirhams. Essai 30 jours.",
+      "summary": "Logiciel de gestion PME et facturation BTP à Marrakech : devis, factures ICE/TVA, stock, chantiers, paie CNSS et LCN en dirhams. Essai 7 jours.",
       "date_published": "2026-12-06",
       "tags": [
         "maroc"
@@ -513,7 +513,7 @@
       "id": "https://mosaid.ma/maroc/logiciel-gestion-pme-meknes.html",
       "url": "https://mosaid.ma/maroc/logiciel-gestion-pme-meknes.html",
       "title": "Logiciel de gestion PME et facturation à Meknès",
-      "summary": "Logiciel de gestion PME et facturation BTP à Meknès : devis, factures ICE/TVA, stock, chantiers, paie CNSS et LCN en dirhams. Essai 30 jours.",
+      "summary": "Logiciel de gestion PME et facturation BTP à Meknès : devis, factures ICE/TVA, stock, chantiers, paie CNSS et LCN en dirhams. Essai 7 jours.",
       "date_published": "2026-12-06",
       "tags": [
         "maroc"
@@ -527,7 +527,7 @@
       "id": "https://mosaid.ma/maroc/logiciel-gestion-pme-oujda.html",
       "url": "https://mosaid.ma/maroc/logiciel-gestion-pme-oujda.html",
       "title": "Logiciel de gestion PME et facturation à Oujda",
-      "summary": "Logiciel de gestion PME et facturation BTP à Oujda : devis, factures ICE/TVA, stock, chantiers, paie CNSS et LCN en dirhams. Essai 30 jours.",
+      "summary": "Logiciel de gestion PME et facturation BTP à Oujda : devis, factures ICE/TVA, stock, chantiers, paie CNSS et LCN en dirhams. Essai 7 jours.",
       "date_published": "2026-12-06",
       "tags": [
         "maroc"
@@ -541,7 +541,7 @@
       "id": "https://mosaid.ma/maroc/logiciel-gestion-pme-rabat-sale-temara.html",
       "url": "https://mosaid.ma/maroc/logiciel-gestion-pme-rabat-sale-temara.html",
       "title": "Logiciel de gestion PME et facturation à Rabat-Salé-Témara",
-      "summary": "Logiciel de gestion PME et facturation BTP à Rabat-Salé-Témara : devis, factures ICE/TVA, stock, chantiers, paie CNSS et LCN en dirhams. Essai 30 jours.",
+      "summary": "Logiciel de gestion PME et facturation BTP à Rabat-Salé-Témara : devis, factures ICE/TVA, stock, chantiers, paie CNSS et LCN en dirhams. Essai 7 jours.",
       "date_published": "2026-12-06",
       "tags": [
         "maroc"
@@ -555,7 +555,7 @@
       "id": "https://mosaid.ma/maroc/logiciel-gestion-pme-tanger.html",
       "url": "https://mosaid.ma/maroc/logiciel-gestion-pme-tanger.html",
       "title": "Logiciel de gestion PME et facturation à Tanger",
-      "summary": "Logiciel de gestion PME et facturation BTP à Tanger : devis, factures ICE/TVA, stock, chantiers, paie CNSS et LCN en dirhams. Essai 30 jours.",
+      "summary": "Logiciel de gestion PME et facturation BTP à Tanger : devis, factures ICE/TVA, stock, chantiers, paie CNSS et LCN en dirhams. Essai 7 jours.",
       "date_published": "2026-12-06",
       "tags": [
         "maroc"

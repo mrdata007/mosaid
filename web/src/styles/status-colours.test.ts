@@ -18,8 +18,9 @@ function block(source: string, selector: string): Record<string, string> {
   return out;
 }
 const tokens = block(css('src/styles/tokens.css'), ':root');
+const brandMap = block(css('src/styles/brand-map.css'), ':root');
 const customer = css('src/styles/customer.css');
-const light = { ...tokens, ...block(customer, 'html[data-customer]') };
+const light = { ...tokens, ...brandMap, ...block(customer, 'html[data-customer]') };
 const dark = { ...light, ...block(customer, "html[data-customer][data-theme='dark']") };
 function value(map: Record<string, string>, name: string, depth = 0): string {
   const v = map[name];
@@ -115,5 +116,16 @@ describe('status colours: orange braise for watch, indigo for draft (2026-12-14)
 
   it('the dashed border still marks a draft (it is what tells it from an info pill on the same tint)', () => {
     expect(tokens['--mo-draft-border']).toBe('1px dashed var(--mo-draft-ink)');
+  });
+
+  it('chatter --o-color-following meets WCAG 2.2 AA (>= 4.5:1) in light and dark themes (BUG-042)', () => {
+    const lightInk = value(light, '--o-color-following');
+    for (const s of ['#ffffff', '#f3f3f8', '#f8f8fc']) {
+      expect(ratio(lightInk, s)).toBeGreaterThanOrEqual(4.5);
+    }
+    const darkInk = value(dark, '--o-color-following');
+    for (const s of ['#121119', '#1d1c29', '#27263a']) {
+      expect(ratio(darkInk, s)).toBeGreaterThanOrEqual(4.5);
+    }
   });
 });

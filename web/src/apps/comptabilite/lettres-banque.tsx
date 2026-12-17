@@ -94,7 +94,7 @@ function RibEditor({ supplierId, current, onSaved }: { supplierId: string; curre
   return (
     <span className="o-pf-rib">
       <input className="o-field__input" dir="ltr" inputMode="numeric" aria-label={label(k('ribField'))} value={rib} maxLength={40} onChange={(e) => setRib(e.target.value)} />
-      <button type="button" className="o-button" disabled={busy || rib.trim() === ''} onClick={() => void save()}>{label(k('ribSave'))}</button>
+      <button type="button" className="o-btn" disabled={busy || rib.trim() === ''} onClick={() => void save()}>{label(k('ribSave'))}</button>
       {error && <span role="alert" className="o-field__error">{error}</span>}
     </span>
   );
@@ -320,7 +320,7 @@ function LettersTable({ kind, canReprint, onReprint }: { kind: 'transfer_order' 
               <td data-num>{kind === 'transfer_order' ? l.lineCount : l.quantity}</td>
               {kind === 'transfer_order' && <td data-num><Money centimes={l.totalCentimes ?? 0} /></td>}
               <td data-num>{l.printCount}</td>
-              <td>{canReprint && <button type="button" className="o-button" onClick={() => onReprint(l)}>{label(k('reprint.button'))}</button>}</td>
+              <td>{canReprint && <button type="button" className="o-btn" onClick={() => onReprint(l)}>{label(k('reprint.button'))}</button>}</td>
             </tr>
           ))}
         </tbody>
@@ -390,7 +390,7 @@ export function LettresBanque() {
         {mixed && <p role="alert" className="o-field__error">{label(k('err.mixed_debit_accounts'))}</p>}
         {canOrder && (
           <p>
-            <button type="button" className="o-button o-button--primary" disabled={chosen.length === 0 || mixed} onClick={() => setOrdering(true)}>
+            <button type="button" className="o-btn o-btn--primary" disabled={chosen.length === 0 || mixed} onClick={() => setOrdering(true)}>
               {label(k('orders.make'))}
             </button>
           </p>
@@ -419,7 +419,7 @@ export function LettresBanque() {
                         <td dir="ltr">{[b.series, b.firstNumber, b.lastNumber].filter(Boolean).join(' · ')}</td>
                         <td>{dash(b.accountLabel, b.bankName)}</td>
                         <td data-num>{b.freeLeaves}{b.suggest ? ` — ${label(k('books.low'))}` : ''}</td>
-                        <td><button type="button" className="o-button" onClick={() => setBook(b)}>{label(k('books.request'))}</button></td>
+                        <td><button type="button" className="o-btn" onClick={() => setBook(b)}>{label(k('books.request'))}</button></td>
                       </tr>
                     ))}
                   </tbody>

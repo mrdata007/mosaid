@@ -8,7 +8,7 @@ const EST = '<p class="calc__disclaimer">Estimation indicative, à vérifier ave
 const CTA = `<div class="calc__cta">
     <p class="calc__cta-q">Vous voulez automatiser ce calcul chaque mois pour toute votre entreprise ?</p>
     <a class="calc__cta-btn" href="https://mosaid.ma/inscription/">Testez Mosaid</a>
-    <p class="calc__cta-note">30 jours gratuits, sans carte bancaire.</p>
+    <p class="calc__cta-note">Essai gratuit 7 jours (200 Crédits IA inclus, sans carte bancaire).</p>
   </div>`;
 
 // One field of the free invoice generator form (outils/generateur-facture-gratuit.html). The ids are read by landing/outils-facture.js.
@@ -313,14 +313,14 @@ const TOOLS = [
         toc: 'Hypothèses',
         body: `<p class="doc__note"><strong>Vérifiez le texte en vigueur</strong> (loi 69-21 au Bulletin officiel, notes de la DGI sur tax.gov.ma) : les points ci-dessous sont les hypothèses de départ du calculateur, pas une lecture juridique de la loi.</p>
 <p>La <strong>loi n° 69-21</strong> encadre les délais de paiement entre entreprises au Maroc :</p>
-<ul><li><strong>Délai (hypothèse) :</strong> 60 jours par défaut à compter de la date d’émission de la facture, ou 90 à 120 jours si un accord écrit le prévoit.</li><li><strong>Calcul (hypothèse) :</strong> pourcentage appliqué sur le <strong>montant TTC</strong> payé hors délai : taux directeur de Bank Al-Maghrib pour le 1er mois de retard, plus une majoration par mois supplémentaire (0,85 % au départ). Le calculateur compte chaque tranche de 30 jours entamée comme un mois, ce qui simplifie le calendrier de la loi.</li><li><strong>Déclaration :</strong> les modalités et les dates de déclaration ne sont pas calculées ici : consultez les notes de la DGI.</li></ul>
+<ul><li><strong>Délai (hypothèse) :</strong> 60 jours par défaut à compter de la date d’émission de la facture, ou 90 à 120 jours si un accord écrit le prévoit.</li><li><strong>Calcul (hypothèse) :</strong> pourcentage appliqué sur le <strong>montant TTC</strong> payé hors délai : taux directeur de Bank Al-Maghrib pour le 1er mois de retard, plus une majoration par mois supplémentaire (0,85 % au départ). Le calculateur compte chaque tranche de trente jours entamée comme un mois, ce qui simplifie le calendrier de la loi.</li><li><strong>Déclaration :</strong> les modalités et les dates de déclaration ne sont pas calculées ici : consultez les notes de la DGI.</li></ul>
 <p class="doc__note">Mosaid recense vos factures fournisseurs dépassant les délais de paiement pour les remettre à votre comptable, mais ne dépose pas la déclaration SIMPL à votre place. Consultez notre <a href="comptabilite-facturation-maroc.html">page Facturation et comptabilité</a>.</p>`,
       },
     ],
     faq: [
       ['Quelles entreprises sont concernées par la loi 69-21 ?', 'Le champ d’application (seuil de chiffre d’affaires, obligations de déclaration) doit être vérifié dans le texte en vigueur et dans les notes de la DGI sur tax.gov.ma. Ce calculateur ne les applique pas à votre place.'],
       ['Ce calcul est-il une base de déclaration ?', 'Non. C’est une estimation indicative à vérifier avec votre comptable et avec le texte en vigueur : les taux saisis sont des hypothèses modifiables.'],
-      ['Comment le calculateur traite-t-il 10 jours de retard ?', 'Dans ce modèle, toute tranche de 30 jours de retard entamée compte pour un mois : 10 jours de retard appliquent le taux du 1er mois que vous avez saisi sur le montant TTC.'],
+      ['Comment le calculateur traite-t-il 10 jours de retard ?', 'Dans ce modèle, toute tranche de trente jours de retard entamée compte pour un mois : 10 jours de retard appliquent le taux du 1er mois que vous avez saisi sur le montant TTC.'],
     ],
   },
   {
@@ -637,7 +637,7 @@ const TOOLS = [
 <tr><td><strong>Prix TTC du lot (marge de 25 %)</strong></td><td class="num"><strong>7 480,16</strong></td></tr>
 </tbody></table></div>
 <p>Le même 25 % donne donc 6 233,47 DH ou 5 843,88 DH selon qu’on le lit sur le prix ou sur le coût. Dans le premier cas, la porte coûte 389,59 DH et se vend 519,46 DH HT. Un prix de revient juste ne dit rien sur le marché : comparez-le ensuite aux prix de vos concurrents.</p>
-<p>Ce calcul porte sur un lot. Pour suivre les consommations réelles de matière et le temps passé fabrication par fabrication, découvrez le <a href="logiciel-gestion-production-atelier.html">logiciel de gestion de production d’atelier Mosaid</a> ; vous pouvez <a href="logiciel-erp-maroc.html">l’essayer gratuitement pendant 30 jours</a>. Pour chiffrer un devis de chantier, voir aussi le <a href="outils/calculateur-devis-marge-btp-atelier.html">calculateur de devis BTP et atelier</a>.</p>`,
+<p>Ce calcul porte sur un lot. Pour suivre les consommations réelles de matière et le temps passé fabrication par fabrication, découvrez le <a href="logiciel-gestion-production-atelier.html">logiciel de gestion de production d’atelier Mosaid</a> ; vous pouvez <a href="logiciel-erp-maroc.html">l’essayer gratuitement pendant 7 jours</a>. Pour chiffrer un devis de chantier, voir aussi le <a href="outils/calculateur-devis-marge-btp-atelier.html">calculateur de devis BTP et atelier</a>.</p>`,
       },
     ],
     faq: [
@@ -876,7 +876,7 @@ const TOOLS = [
   <aside class="inv-cta" aria-label="Mosaid">
     <p class="inv-cta__q">Vous voulez automatiser ce calcul chaque mois pour toute votre entreprise ?</p>
     <a class="btn btn--primary btn--lg" href="https://mosaid.ma/inscription/">Testez Mosaid</a>
-    <p class="inv-cta__note">30 jours gratuits, sans carte bancaire.</p>
+    <p class="inv-cta__note">Essai gratuit 7 jours (200 Crédits IA inclus, sans carte bancaire).</p>
   </aside>
   ${EST}
 </div>`,
@@ -947,7 +947,7 @@ const HUB = {
       h2: 'Des outils autonomes reliés à votre gestion quotidienne',
       toc: 'À propos',
       body: `<p>Ces calculateurs répondent aux questions ponctuelles des PME marocaines : vérifier un prix de référence avant un dépôt sur marchespublics.gov.ma, simuler un recrutement au barème IR 2026, contrôler une retenue de garantie ou relire un chèque en lettres.</p>
-<p>Lorsque vous souhaitez réunir vos devis, vos factures, vos stocks, vos chantiers, votre paie, vos chèques et vos marchés publics au même endroit sans ressaisie, vous pouvez essayer <a href="logiciel-erp-maroc.html">Mosaid gratuitement pendant 30 jours</a>.</p>`,
+<p>Lorsque vous souhaitez réunir vos devis, vos factures, vos stocks, vos chantiers, votre paie, vos chèques et vos marchés publics au même endroit sans ressaisie, vous pouvez essayer <a href="logiciel-erp-maroc.html">Mosaid gratuitement pendant 7 jours</a>.</p>`,
     },
   ],
   faq: [

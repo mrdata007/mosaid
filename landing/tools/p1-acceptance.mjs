@@ -1,9 +1,8 @@
 // P1 Acceptance & Regression Test Suite for mosaid.ma (landing/).
 // Verifies all P1 requirements:
 //  1. 7 FR + 7 AR module pages exist, connected in nav, homepage, footer, sitemap.xml
-//  2. Pricing page (FR + AR): Atelier/Pro/Marchés accurate to plan.ts, 0060, 0420-0424, 0972; 30d trial + 30d read-only
-//  3. Demo form (FR + AR + dialog): the step-by-step chat of form.js (posts to the API only on the final "send"; the full flow is
-//     covered by tools/chat-e2e.mjs), works at 375px
+//  2. Pricing (FR + AR), monthly and annual plans, seven-day trial, credits and read-only grace
+//  3. Check the three-step demo form through the ICE step at 375px without submitting.
 //  4. Arabic RTL on every key page: dir="rtl", lang="ar", reciprocal hreflang/canonical, bidirectional switcher, 375px no overflow
 //  5. Strict content & compliance rules: no CNDP/certification/compliance claims, no unshipped features, no testimonials, fictitious data labelled
 //  6. Broken local link & anchor check
@@ -112,23 +111,23 @@ const tarifsAr = read('ar-tarifs.html');
 
 for (const [label, html, checks] of [
   ['tarifs.html', tarifsFr, [
-    ['Atelier plan', /Atelier/],
+    ['Basic plan', /Basic/],
     ['Pro plan', /Pro/],
     ['Marchés plan', /Marchés/],
-    ['Official prices 299/799/1 499', /299[\s\S]*799[\s\S]*1[\s\u202f]499/],
-    ['Annual prices 2 990 / 7 990 / 14 990', /2[\s\u202f]990[\s\S]*7[\s\u202f]990[\s\S]*14[\s\u202f]990/],
-    ['30-day free trial', /30\s*jours/i],
-    ['30-day read-only grace', /lecture seule/i],
+    ['Monthly prices', /299[\s\S]*799[\s\S]*1[\s\u202f]600/],
+    ['Annual prices', /2[\s\u202f]990[\s\S]*7[\s\u202f]990[\s\S]*16[\s\u202f]000/],
+    ['Seven-day trial with credits', /7 jours \(200 Crédits IA inclus, sans carte bancaire\)/],
+    ['Read-only grace', /lecture seule pendant trente jours/i],
     ['Paie included on Pro & Marchés', /Paie/],
     ['No Bientôt unshipped promise', null, /Bientôt/i],
   ]],
   ['ar-tarifs.html', tarifsAr, [
-    ['Atelier plan', /Atelier/],
+    ['Basic plan', /Basic/],
     ['Pro plan', /Pro/],
     ['Marchés plan', /Marchés/],
-    ['Official prices 299/799/1 499', /299[\s\S]*799[\s\S]*1[\s\u202f]499/],
-    ['30-day free trial', /30/],
-    ['30-day read-only grace', /قراءة فقط/],
+    ['Monthly prices', /299[\s\S]*799[\s\S]*1[\s\u202f]600/],
+    ['Seven-day trial with credits', /7 أيام \(تشمل 200 رصيد للذكاء الاصطناعي، دون بطاقة بنكية\)/],
+    ['Read-only grace', /للقراءة فقط لمدة ثلاثين يوماً/],
     ['Paie included on Pro & Marchés', /الأجور/],
     ['No قريباً unshipped promise', null, /قريباً/],
   ]],
@@ -139,13 +138,13 @@ for (const [label, html, checks] of [
   }
 }
 
-// Verify Paie row in tarifs.html has Atelier=Non inclus, Pro=Inclus, Marchés=Inclus (0972)
-const paieRowFr = tarifsFr.match(/<tr class="cmp__row"[^>]*><th[^>]*>[\s\S]*?Paie[\s\S]*?<\/tr>/)?.[0] || '';
-check('tarifs.html Paie row matches 0972 (Atelier off, Pro/Marchés on)',
+// Verify Paie row in tarifs.html has Basic=Non inclus, Pro=Inclus, Marchés=Inclus (0972)
+const paieRowFr = tarifsFr.match(/<tr class="cmp__row"[^>]*><th[^>]*>Paie[^<]*<\/th>.*?<\/tr>/)?.[0] || '';
+check('tarifs.html Paie row matches 0972 (Basic off, Pro/Marchés on)',
   /Non inclus[\s\S]*Inclus[\s\S]*Inclus/.test(paieRowFr), paieRowFr.slice(0, 120));
 
-const paieRowAr = tarifsAr.match(/<tr class="cmp__row"[^>]*><th[^>]*>[\s\S]*?الأجور[\s\S]*?<\/tr>/)?.[0] || '';
-check('ar-tarifs.html Paie row matches 0972 (Atelier off, Pro/Marchés on)',
+const paieRowAr = tarifsAr.match(/<tr class="cmp__row"[^>]*><th[^>]*>أجور.*?<\/th>.*?<\/tr>/)?.[0] || '';
+check('ar-tarifs.html Paie row matches 0972 (Basic off, Pro/Marchés on)',
   /غير مشمول[\s\S]*مشمول[\s\S]*مشمول/.test(paieRowAr), paieRowAr.slice(0, 120));
 
 // =========================================================================
@@ -160,17 +159,42 @@ check('form.js keeps the e-mail + WhatsApp fallback', formJs.includes('contact@m
 // =========================================================================
 // 5. COMPLIANCE & BROKEN-LINK AUDIT ACROSS ALL LANDING HTML FILES
 // =========================================================================
+// Include all public subdirectories, including generated articles, signup and sector pages.
+// A workshop is still an "atelier", and statutory deadlines and stock expiry can be 30 days.
+function checkPublishedPrices(dir = '') {
+  for (const item of readdirSync(join(root, dir), { withFileTypes: true })) {
+    const file = dir + item.name;
+    if (item.isDirectory() && !item.name.startsWith('.') && !['node_modules', 'tools'].includes(item.name)) {
+      checkPublishedPrices(file + '/');
+    } else if (item.isFile() && item.name.endsWith('.html')) {
+      const html = read(file);
+      const text = html.replace(/<[^>]+>/g, ' ').replace(/&(?:nbsp|#160|#8239);/g, ' ').replace(/\s+/g, ' ');
+      const oldTrial = /(?:essai|essayez|testez|gratuit\w*|تجرب|جرّ?ب|مجان)[^.!?؟]{0,50}\b30 (?:jours|يوم)|\b30 (?:jours|يوم\S*) (?:d.essai|gratuits?|مجان)|30[- ]day (?:free )?trial/i;
+      const oldPlan = /(?:formule|abonnement|offre|plan|باقة|صيغة) [«"“]? *Atelier\b|Atelier *(?:[,/·–]|et|ou) *Pro\b|Atelier +249\b/i;
+      const oldPrices = /\b(?:1 ?499|14 ?990|897|2 ?397|4 ?497|[13] ?990|(?<!\d )990) *(?:DH|MAD|درهم)/i;
+      check(file + ' current trial', !oldTrial.test(text), text.match(oldTrial)?.[0]);
+      check(file + ' current plan names', !oldPlan.test(text) && !/value="Atelier"/.test(html));
+      check(file + ' no obsolete price', !oldPrices.test(text), text.match(oldPrices)?.[0]);
+      // 249 is the rounded annual equivalent on the two pricing pages only.
+      const legacy = text.match(/\b249 *(?:DH|MAD|درهم)/gi) || [];
+      check(file + ' Basic amount', legacy.length === (/^(ar-)?tarifs\.html$/.test(file) ? 1 : 0), legacy.join(','));
+      check(file + ' no setup charges', !/frais (?:d.installation|de mise en (?:place|route))|رسوم (?:التثبيت|الإعداد)/i.test(text));
+    }
+  }
+}
+checkPublishedPrices();
+
 const htmlFiles = readdirSync(root)
   .filter((f) => f.endsWith('.html') && !/^google[0-9a-f]+\.html$/.test(f))
   .concat(readdirSync(join(root, 'articles')).filter((f) => f.endsWith('.html')).map((f) => `articles/${f}`));
 
+// Finance now includes a 13-week cash forecast.
 const FORBIDDEN_TOP_LEVEL = [
   ['CNDP mention/claim', /\bCNDP\b/i],
   ['certification claim', /\b(certifi[ée]|certification|homologu[ée]|agr[ée]{2}\s+DGI)\b/i],
   ['Arabic certification claim', /(معتمد من|شهادة مطابقة|مرخّص من)/],
   ['Wave 5 card payment promise', /(paiement en ligne par carte|liens? de paiement par carte|الدفع الإلكتروني بالبطاقة)/i],
   ['Wave 5 customer portal promise', /(portail client|بوابة الزبناء)/i],
-  ['Wave 5 cash forecast promise', /(pr[ée]vision de tr[ée]sorerie|توقعات السيولة)/i],
   ['Testimonials / ratings schema', /(AggregateRating|"Review"|blockquote)/],
 ];
 
@@ -181,7 +205,6 @@ const FORBIDDEN_ARTICLES = [
   ['Arabic certification claim', /(معتمد من|شهادة مطابقة|مرخّص من)/],
   ['Wave 5 card payment promise', /(paiement en ligne par carte|liens? de paiement par carte|الدفع الإلكتروني بالبطاقة)/i],
   ['Wave 5 customer portal promise', /(portail client|بوابة الزبناء)/i],
-  ['Wave 5 cash forecast promise', /(pr[ée]vision de tr[ée]sorerie|توقعات السيولة)/i],
   ['Testimonials / ratings schema', /(AggregateRating|"Review"|blockquote)/],
 ];
 
@@ -231,6 +254,89 @@ for (const f of ['ar.html', 'ar-erp.html', 'ar-safaqat-oumoumia.html', 'ar-mouha
 // =========================================================================
 // 6. BROWSER PLAYWRIGHT CHECKS (375px mobile-first, demo chat, no request before the final send, RTL)
 // =========================================================================
+// Check the rendered price, not just the presence of both numbers in the HTML.
+async function checkPricing(browser, baseUrl) {
+  const monthly = [299, 799, 1600];
+  const yearly = monthly.map((n) => n * 10);
+  const equivalent = yearly.map((n) => Math.round(n / 12));
+  const amounts = (texts) => texts.map((t) => Number(t.replace(/\D/g, '')));
+  const same = (a, b) => a.length === b.length && a.every((n, i) => n === b[i]);
+
+  for (const ar of [false, true]) {
+    const file = ar ? 'ar-tarifs.html' : 'tarifs.html';
+    const page = await browser.newPage({ reducedMotion: 'reduce' });
+    const texts = (selector) => page.locator(selector).allInnerTexts();
+    const prices = async (selector) => amounts(await page.locator(selector).allTextContents());
+    const unit = ar ? 'درهم دون احتساب الرسوم' : 'DH HT';
+    try {
+      for (const width of [1440, 375, 320]) {
+        await page.setViewportSize({ width, height: 1000 });
+        await page.goto(baseUrl + '/' + file, { waitUntil: 'load' });
+        await page.evaluate(() => document.fonts.ready);
+        const label = file + ' ' + width + 'px';
+        const layout = await page.locator('.plans').evaluate((grid) => ({
+          dir: getComputedStyle(grid).direction,
+          left: [...grid.querySelectorAll('.plan')].map((card) => card.getBoundingClientRect().left),
+        }));
+        check(label + ' direction', layout.dir === (ar ? 'rtl' : 'ltr'));
+        if (width > 1000) {
+          check(label + ' plan order', layout.left.every((x, i, a) =>
+            !i || (ar ? x < a[i - 1] : x > a[i - 1])), layout.left.join(','));
+        }
+        check(label + ' plans', same(await texts('.plan__name'), ['Basic', 'Pro', 'Marchés']));
+        check(label + ' Pro highlighted', await page.locator('.plan--pick #plan-pro').isVisible()
+          && await page.locator('.plan__pill').innerText() === (ar ? 'الأكثر اختياراً' : 'Le plus choisi'));
+        check(label + ' credits', same(await prices('.plan__caps strong'), [2000, 5500, 11000]));
+        check(label + ' packs', same(await prices('.extra__price'), [1000, 3000, 8000])
+          && same(await prices('.extra p:last-child'), [119, 349, 899]));
+        check(label + ' annual offer', await page.locator('.bill__tag').innerText() === (ar ? 'شهران مجاناً' : '2 mois offerts'));
+        if (ar) check(label + ' isolated prices', await page.locator('.plan__num bdi[dir=ltr]').count() === 6);
+
+        const imports = ar ? 'استيراد Excel وCSV' : 'Import Excel et CSV';
+        const roles = ar ? 'الأدوار والصلاحيات لكل مستخدم' : 'Rôles et droits par utilisateur';
+        const included = ar ? 'مشمول' : 'Inclus';
+        const excluded = ar ? 'غير مشمول' : 'Non inclus';
+        const featureRow = (name) => page.locator('.cmp__row')
+          .filter({ has: page.getByRole('rowheader', { name, exact: true }) })
+          .locator('td .sr-only').allTextContents();
+        const basicFeatures = await page.locator('[aria-labelledby="plan-basic"] .plan__feats li').allTextContents();
+        check(label + ' Basic includes imports without individual roles',
+          basicFeatures.includes(imports) && !basicFeatures.some((s) => /rôle|صلاحيات|أدوار/i.test(s)));
+        check(label + ' Pro includes individual roles',
+          (await page.locator('[aria-labelledby="plan-pro"] .plan__feats li').allTextContents()).includes(roles));
+
+        for (const period of ['initial', 'y', 'm']) {
+          const annual = period === 'y';
+          const step = label + ' ' + period;
+          if (period !== 'initial') await page.locator('.bill label:has(#bill-' + period + ')').click();
+          check(step + ' Excel and CSV import on all plans',
+            same(await featureRow(imports), [included, included, included]));
+          check(step + ' individual roles only on Pro and Marchés',
+            same(await featureRow(roles), [excluded, included, included]));
+          const visible = await prices('.plan__num:visible');
+          check(step + ' monthly equivalent', same(visible, annual ? equivalent : monthly), visible.join(','));
+          const totals = await prices('.plan__bill .is-y:visible');
+          check(step + ' annual totals', same(totals, annual ? yearly : []), totals.join(','));
+          const units = await texts('.plan__unit:visible');
+          check(step + ' before tax', units.length === 3 && units.every((text) => text.includes(unit)));
+          // Narrow tables keep the plan names in view and leave prices on the cards.
+          const comparison = await prices('.cmp__price > span:visible');
+          const header = width <= 760 ? [] : annual ? yearly : monthly;
+          check(step + ' comparison', same(comparison, header), comparison.join(','));
+          check(step + ' fits viewport', await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1
+            && [...document.querySelectorAll('.plan, .plan__btn, .bill')].every((el) => el.scrollWidth <= el.clientWidth + 1)));
+          if (shotsDir && period !== 'm') {
+            await page.evaluate(() => window.scrollTo(0, 0));
+            await page.screenshot({ path: join(shotsDir, file + '-' + width + '-' + period + '.png') });
+          }
+        }
+      }
+    } finally {
+      await page.close();
+    }
+  }
+}
+
 function startServer() {
   return new Promise((resolvePromise) => {
     const server = createServer((req, res) => {
@@ -268,6 +374,8 @@ const srv = await startServer();
 const browser = await launchBrowser();
 
 try {
+  await checkPricing(browser, srv.baseUrl);
+
   // 6a. Test 375px mobile viewport on EVERY core + module page (FR + AR)
   const mobileCtx = await browser.newContext({ viewport: { width: 375, height: 812 }, isMobile: true });
   const page = await mobileCtx.newPage();
@@ -292,7 +400,7 @@ try {
     }
   }
 
-  // 6b. FR + AR demo pages at 375px: the chat is there, one question, refuses an empty answer, moves on, and nothing is sent before the final "send"
+  // 6b. FR + AR demo pages at 375px: the form asks for company and size, refuses empty answers, moves on, and nothing is sent before the final "send"
   const demoRequests = [];
   page.on('request', (req) => {
     if (req.method() !== 'GET' || !req.url().startsWith(srv.baseUrl)) {
@@ -303,19 +411,22 @@ try {
     await page.goto(`${srv.baseUrl}/${file}`, { waitUntil: 'networkidle' });
     await page.evaluate(() => sessionStorage.clear()); // the chat resumes from this tab's earlier answers
     await page.reload({ waitUntil: 'networkidle' });
-    check(`${file}: chat shows the first question and one field`, ((await page.textContent('#chat-q')) || '') === firstQ && (await page.locator('.chat__step input').count()) === 1);
+    check(`${file}: chat shows the first step and team size`, ((await page.textContent('#chat-q')) || '') === firstQ
+      && await page.locator('#cf-entreprise').isVisible() && await page.locator('#cf-taille .chat__chip').count() === 4);
     check(`${file}: plain fields hidden behind the chat`, !(await page.locator('#f-prenom-d').isVisible()));
     await page.click('.chat__next');
-    check(`${file}: empty answer flagged (aria-invalid)`, (await page.locator('.chat__step [aria-invalid="true"]').count()) === 1);
-    await page.fill('#cf-entreprise', rtl ? 'مقاولة النور' : 'Atelier Atlas');
+    check(`${file}: required answers flagged (aria-invalid)`,
+      await page.locator('#cf-entreprise[aria-invalid="true"], #cf-taille[aria-invalid="true"]').count() === 2);
+    await page.locator('#cf-taille .chat__chip').first().click();
+    await page.fill('#cf-entreprise', rtl ? 'مقاولة النور' : 'Société Atlas');
     await page.keyboard.press('Enter');
-    await page.waitForTimeout(150);
+    await page.locator('#cf-ice').waitFor({ state: 'visible' });
     check(`${file}: Enter moves to the ICE question`, ((await page.textContent('#chat-q')) || '').includes('ICE'));
     check(`${file}: chat keeps its answers in sessionStorage only (no cookie, no localStorage)`, await page.evaluate(() => sessionStorage.length === 1 && localStorage.length === 0 && document.cookie.length === 0));
     if (shotsDir) await page.screenshot({ path: join(shotsDir, `p1-${rtl ? 'demo-ar' : 'demo-fr'}-375px.png`), fullPage: true });
   };
-  await chatFlow('demo.html', 'Comment s’appelle votre entreprise ?', false);
-  await chatFlow('ar-demo.html', 'ما اسم مقاولتك؟', true);
+  await chatFlow('demo.html', 'Parlez-nous de votre entreprise', false);
+  await chatFlow('ar-demo.html', 'أخبرنا عن مقاولتك', true);
 
   // Verify ZERO POST / outside requests until the visitor sends
   check('demo chats make ZERO POST / outside requests before the final send', demoRequests.length === 0, demoRequests.join(', '));
