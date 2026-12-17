@@ -212,7 +212,8 @@ BEGIN
   PERFORM pg_advisory_xact_lock(hashtextextended('ai_budget:' || NEW.company_id::text, 0));
   DELETE FROM app.ai_credit_holds WHERE id=(
     SELECT id FROM app.ai_credit_holds WHERE company_id=NEW.company_id AND user_id=NEW.user_id
-      AND task=NEW.task AND model=NEW.model ORDER BY expires_at,id LIMIT 1);
+      AND task=NEW.task AND model=NEW.model AND turn_id IS NOT DISTINCT FROM NEW.text_turn_id
+      ORDER BY expires_at,id LIMIT 1);
   IF (NEW.outcome='echec' AND NEW.cost_micro_usd=0) OR
     (NEW.text_turn_id IS NOT NULL AND EXISTS (
       SELECT 1 FROM public.ai_usage a JOIN app.ai_credit_ledger l ON l.usage_id=a.id
@@ -354,6 +355,7 @@ CREATE TABLE IF NOT EXISTS app.ai_credit_holds(
   worst_micro bigint NOT NULL CHECK(worst_micro>=0),
   expires_at timestamptz NOT NULL DEFAULT now()+interval '15 minutes'
 );
+ALTER TABLE app.ai_credit_holds ADD COLUMN IF NOT EXISTS turn_id uuid;
 ALTER TABLE app.ai_credit_holds OWNER TO app_owner;
 REVOKE ALL ON app.ai_credit_holds FROM PUBLIC,app_user;
 CREATE INDEX IF NOT EXISTS ai_credit_holds_company_idx ON app.ai_credit_holds(company_id,expires_at);
@@ -412,8 +414,8 @@ BEGIN
     PERFORM app._credit_guard(c,lvl,worst,held_units,held_cost);
   END IF;
   IF p_task IN ('tender_read','tender_go','voice_chat','inbox_read','calc_lines','calc_prices') THEN RETURN; END IF;
-  INSERT INTO app.ai_credit_holds(company_id,user_id,task,model,level,units,worst_micro)
-    VALUES(c,app.current_user_id(),p_task,p_model,lvl,reserve_units,worst);
+  INSERT INTO app.ai_credit_holds(company_id,user_id,task,model,level,units,worst_micro,turn_id)
+    VALUES(c,app.current_user_id(),p_task,p_model,lvl,reserve_units,worst,p_turn);
 END $$;
 ALTER FUNCTION app._ai_budget_reserve(text,text,uuid) OWNER TO app_owner;
 REVOKE ALL ON FUNCTION app._ai_budget_reserve(text,text,uuid) FROM PUBLIC,app_user;
