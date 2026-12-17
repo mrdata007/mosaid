@@ -180,3 +180,29 @@ describe('agent gateway', () => {
     }
   });
 });
+
+it('repairs an invalid answer on the last Pro credit but refuses a new turn', async () => {
+    const co = await seedCompany(db, 'Last credit');
+    await enable(co, true);
+    await db.asAdmin(async q => {
+      await q("UPDATE companies SET plan_state='active', plan_tier='pro' WHERE id=$1", [co.companyId]);
+      // 249 x 22 + 7 x 3 = 5,499 of Pro's 5,500 credits.
+      await q(`INSERT INTO ai_usage(company_id,user_id,task,model,input_tokens,output_tokens,cost_micro_usd,outcome)
+        SELECT $1,$2,CASE WHEN n<=249 THEN 'tender_read' ELSE 'inbox_read' END,
+          'gemini-4-hydrogen',100,10,100,'ok' FROM generate_series(1,256) n`, [co.companyId,co.userIds.owner]);
+    });
+    const deps = { ...exec, sessions: fakeSessions({ last: {
+      userId: co.userIds.owner, companyId: co.companyId, deviceId: co.deviceId,
+    } }) };
+    let calls = 0;
+    const { router } = fixture(() => textAnswer(++calls === 1 ? 'not json' : valid,
+      { inputTokens: 501, outputTokens: 20, cachedTokens: 0, cacheWriteTokens: 0 }));
+    const turn = () => createAgentGateway(config, deps, 'last', new AbortController().signal, router)
+      .ask('agent_plan', 'plan', 'question', schema);
+    expect(await turn()).toEqual({ answer: 'ok' });
+    await expect(turn()).rejects.toThrow('ai_budget_exceeded');
+    expect(calls).toBe(2);
+    expect(await db.asAdmin(q => q(`SELECT count(*)::int AS attempts, sum(credits_deducted)::int AS credits
+      FROM app.ai_credit_ledger WHERE company_id=$1 AND route_tag='text_chat'`, [co.companyId])))
+      .toEqual([{ attempts: 2, credits: 1 }]);
+});

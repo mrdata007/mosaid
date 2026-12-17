@@ -149,6 +149,33 @@ describe('authenticated agent messages and decisions', () => {
     expect(calls).toBe(before);
   });
 
+  it('replays the saved preview on the last Pro credit and refuses a fresh message', async () => {
+    const co = company.co;
+    await db.asAdmin(async q => {
+      await q("UPDATE companies SET plan_state='active', plan_tier='pro' WHERE id=$1", [co.companyId]);
+      // 249 x 22 + 7 x 3 = 5,499 of Pro's 5,500 credits.
+      await q(`INSERT INTO ai_usage(company_id,user_id,task,model,input_tokens,output_tokens,cost_micro_usd,outcome)
+        SELECT $1,$2,CASE WHEN n<=249 THEN 'tender_read' ELSE 'inbox_read' END,
+          'gemini-4-hydrogen',100,10,100,'ok' FROM generate_series(1,256) n`, [co.companyId,co.userIds.owner]);
+    });
+    try {
+      const payload = request();
+      const events = await stream(payload);
+      expect(events.at(-1)).toMatchObject({ state: 'awaiting_approval' });
+      const proposal = events.find(e => e.preview);
+      expect(proposal.id).toBeTruthy();
+      const after = calls;
+      const replay = await stream(payload);
+      expect(replay).toContainEqual(proposal);
+      expect(replay.at(-1)).toMatchObject({ replay: true, state: 'awaiting_approval' });
+      expect((await browser.post(path,{...payload,message:'Autre demande'})).status).toBe(409);
+      expect(await browser.post(path,request())).toMatchObject({ status: 402, body: { code: 'AI_CREDITS_EXHAUSTED' } });
+      expect(calls).toBe(after);
+    } finally {
+      await db.asAdmin(q => q("UPDATE companies SET plan_tier='marches' WHERE id=$1", [co.companyId]));
+    }
+  });
+
   it('publishes a durable preview, deduplicates retries and executes once on explicit approval',async()=>{
     const payload=request();
     const n=calls;

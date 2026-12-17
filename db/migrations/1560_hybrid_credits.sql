@@ -358,11 +358,13 @@ ALTER TABLE app.ai_credit_holds OWNER TO app_owner;
 REVOKE ALL ON app.ai_credit_holds FROM PUBLIC,app_user;
 CREATE INDEX IF NOT EXISTS ai_credit_holds_company_idx ON app.ai_credit_holds(company_id,expires_at);
 
-CREATE OR REPLACE FUNCTION app._ai_budget_reserve(p_task text,p_model text) RETURNS void
+CREATE OR REPLACE FUNCTION app._ai_budget_reserve(p_task text,p_model text,p_turn uuid) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=app,public,pg_temp AS $$
 DECLARE
   c uuid := app.current_company_id();
   worst bigint;
+  reserve_units integer;
+  balance record;
   held_units bigint;
   held_cost bigint;
   lvl text := app._credit_level(p_task);
@@ -393,11 +395,85 @@ BEGIN
        WHERE a.company_id=c AND a.status='en_cours' AND a.created_at>=now()-interval '15 minutes'
     ) r;
   worst := app._ai_worst_case(p_task,p_model);
-  PERFORM app._credit_guard(c,lvl,worst,held_units,held_cost);
+  reserve_units := app._credit_units(lvl);
+  IF p_task='text_chat' AND p_turn IS NOT NULL AND EXISTS (
+    SELECT 1 FROM public.ai_usage a JOIN app.ai_credit_ledger l ON l.usage_id=a.id
+    WHERE a.company_id=c AND a.user_id=app.current_user_id() AND a.task='text_chat'
+      AND a.text_turn_id=p_turn AND l.credits_deducted>0
+  ) THEN
+    -- A settled turn has paid its unit, but each provider attempt must fit the cost ceiling.
+    reserve_units := 0;
+    SELECT * INTO balance FROM app._credit_balance(c);
+    IF worst IS NULL OR worst<0 OR balance.spent_micro>=balance.cap_micro
+       OR balance.spent_micro+held_cost+worst>balance.cap_micro THEN
+      RAISE EXCEPTION 'ai_budget_exceeded';
+    END IF;
+  ELSE
+    PERFORM app._credit_guard(c,lvl,worst,held_units,held_cost);
+  END IF;
   IF p_task IN ('tender_read','tender_go','voice_chat','inbox_read','calc_lines','calc_prices') THEN RETURN; END IF;
   INSERT INTO app.ai_credit_holds(company_id,user_id,task,model,level,units,worst_micro)
-    VALUES(c,app.current_user_id(),p_task,p_model,lvl,app._credit_units(lvl),worst);
+    VALUES(c,app.current_user_id(),p_task,p_model,lvl,reserve_units,worst);
 END $$;
+ALTER FUNCTION app._ai_budget_reserve(text,text,uuid) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app._ai_budget_reserve(text,text,uuid) FROM PUBLIC,app_user;
+
+CREATE OR REPLACE FUNCTION app._ai_budget_reserve(p_task text,p_model text) RETURNS void
+LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path=app,public,pg_temp AS $$
+  SELECT app._ai_budget_reserve(p_task,p_model,NULL::uuid)
+$$;
+
+-- Keep the membership, device, plan and rate gates of 1542 and forward the server turn.
+CREATE OR REPLACE FUNCTION app.text_chat_begin(p_model text, p_per_minute integer, p_company_per_day integer, p_turn uuid)
+  RETURNS TABLE (company_id uuid, limited text)
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  #variable_conflict use_column
+  DECLARE
+    c uuid;
+    u uuid := app.current_user_id();
+    d uuid := app.current_device_id();
+    v_access text;
+  BEGIN
+    PERFORM app.require_member();
+    c := app.current_company_id();
+    IF p_model IS NULL OR length(p_model) NOT BETWEEN 1 AND 100
+       OR p_per_minute IS NULL OR p_per_minute < 1
+       OR p_company_per_day IS NULL OR p_company_per_day < 1 THEN
+      RAISE EXCEPTION 'invalid_input';
+    END IF;
+    PERFORM app._ai_price(p_model, 0);
+    IF NOT app._voice_chat_allowed()
+       OR EXISTS (SELECT 1 FROM public.users x WHERE x.id = u AND x.is_shop_account)
+       OR EXISTS (SELECT 1 FROM public.enrolled_devices x WHERE x.id = d AND x.kind IN ('shop', 'connector')) THEN
+      RAISE EXCEPTION 'forbidden_role';
+    END IF;
+    SELECT p.access INTO v_access FROM app.plan_status() p;
+    IF v_access = 'read_only' THEN
+      RAISE EXCEPTION 'account_read_only';
+    ELSIF v_access IS DISTINCT FROM 'full' THEN
+      RAISE EXCEPTION 'account_blocked';
+    END IF;
+    IF NOT EXISTS (SELECT 1 FROM public.companies x WHERE x.id = c AND x.text_chat) THEN
+      RAISE EXCEPTION 'text_chat_off';
+    END IF;
+    PERFORM pg_advisory_xact_lock(hashtextextended('ai_budget:' || c::text, 0));
+    -- Only a previously settled call in this same question can continue.
+    -- Recheck access and reserve budget even on these continuations.
+    IF NOT EXISTS (SELECT 1 FROM public.ai_usage a
+                    WHERE a.company_id = c AND a.user_id = u AND a.task = 'text_chat' AND a.text_turn_id = p_turn)
+       AND ((SELECT count(DISTINCT coalesce(a.text_turn_id, a.id)) FROM public.ai_usage a
+         WHERE a.company_id = c AND a.user_id = u AND a.task = 'text_chat' AND a.created_at > now() - interval '1 minute') >= p_per_minute
+       OR (SELECT count(DISTINCT coalesce(a.text_turn_id, a.id)) FROM public.ai_usage a
+            WHERE a.company_id = c AND a.task = 'text_chat' AND a.created_at >= app._voice_chat_day_start()) >= p_company_per_day) THEN
+      RETURN QUERY SELECT c, 'rate_limited'::text;
+      RETURN;
+    END IF;
+    PERFORM app._ai_budget_reserve('text_chat', p_model, p_turn);
+    RETURN QUERY SELECT c, NULL::text;
+  END
+  $$;
 
 -- A quarterly row remains a historical record. All new manual transfers
 -- require an explicit six- or twelve-month choice.
