@@ -23,12 +23,22 @@ const VIEWS: ViewRenderers = {
   form: (p) => (p.action.form && p.recordId ? <FormView def={p.action.form} recordId={p.recordId} /> : null),
 };
 
-function renderForm(path: string, seed = [demoQuote('draft')], routes = {}, permissions = ['sales.view', 'sales.manage']) {
+function renderForm(path: string, seed = [demoQuote('draft')], routes = {}, permissions = ['sales.view', 'sales.manage'], holdOp?: { name: string; wait: Promise<void> }) {
   const server = salesServer(seed);
-  const transport = fixtureTransport([fixture(mePermissions, permissions), quotesFixture(), ...server.entries, ...chatterServer().entries, ...companyServer()], {
+  const baseTransport = fixtureTransport([fixture(mePermissions, permissions), quotesFixture(), ...server.entries, ...chatterServer().entries, ...companyServer()], {
     'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
     ...routes,
   });
+  const transport = holdOp
+    ? {
+        ...baseTransport,
+        async post(p: string, b: unknown, h?: Record<string, string>, s?: AbortSignal) {
+          const ans = await baseTransport.post(p, b, h, s);
+          if (p === `/v1/op/${holdOp.name}`) await holdOp.wait;
+          return ans;
+        },
+      }
+    : baseTransport;
   const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
   const user = userEvent.setup();
   render(
@@ -38,7 +48,7 @@ function renderForm(path: string, seed = [demoQuote('draft')], routes = {}, perm
       </ShellConfigProvider>
     </SessionGate>,
   );
-  const calls = (name: string) => transport.calls.filter((c) => c.name === name);
+  const calls = (name: string) => baseTransport.calls.filter((c) => c.name === name);
   return { router, user, server, calls };
 }
 
@@ -600,5 +610,22 @@ describe('form: synchronous re-entry guard (BUG-011)', () => {
     await user.type(qtyAfterSave, '5');
     fireEvent.click(screen.getByRole('button', { name: 'Aperçu' }));
     await waitFor(() => expect(calls('quotes.update')).toHaveLength(2));
+  });
+
+  it('disables the dirty-bar Enregistrer button immediately while save is in flight (NEW-001)', async () => {
+    let release!: () => void;
+    const gate = new Promise<void>((r) => { release = r; });
+    const { user, calls } = renderForm(path(), [demoQuote('draft')], {}, ['sales.view', 'sales.manage'], { name: 'quotes.update', wait: gate });
+    await screen.findByRole('heading', { level: 1, name: 'Devis' });
+    const qty = within(lineRows()[0]!).getByRole('textbox', { name: 'Quantité 1' });
+    await user.clear(qty);
+    await user.type(qty, '6');
+    const saveBtn = screen.getByRole('button', { name: 'Enregistrer' });
+    expect(saveBtn).toBeEnabled();
+    fireEvent.click(saveBtn);
+    await waitFor(() => expect(saveBtn).toBeDisabled());
+    expect(calls('quotes.update')).toHaveLength(1);
+    release();
+    await waitFor(() => expect(within(lineRows()[0]!).getByRole('textbox', { name: 'Quantité 1' })).toBeEnabled());
   });
 });

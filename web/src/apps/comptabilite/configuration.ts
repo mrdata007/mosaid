@@ -221,8 +221,10 @@ function taxDisplayName(r: Rate): string {
     return `${i18n.t('parametres.vatExempt', { ns: 'ventes' })} (${pct(0)})`;
   }
   if (!r.label) return pct(r.rateBp);
-  if (i18n.dir() === 'rtl' && /[\p{N}.,]+\s*%/u.test(r.label) && !/\p{Letter}/u.test(r.label)) {
-    return `\u2066${r.label}\u2069`;
+  if (i18n.dir() === 'rtl' && /[\p{N}.,]+\s*%/u.test(r.label)) {
+    return /\p{Script=Arabic}/u.test(r.label)
+      ? r.label.replace(/[\p{N}.,]+\s*%/gu, (m) => `\u2066${m}\u2069`)
+      : `\u2066${r.label}\u2069`;
   }
   return r.label;
 }

@@ -616,13 +616,17 @@ describe('Comptabilité › Taxes (C-67)', () => {
     try {
       renderAt('/a/comptabilite/taxes', {
         rates: [
-          { rateBp: 2000, label: null, active: true },
+          { rateBp: 2000, label: 'TVA 20 %', active: true },
+          { rateBp: 1400, label: null, active: true },
+          { rateBp: 1000, label: 'ضريبة 10 %', active: true },
           { rateBp: 0, label: 'Exonéré (0 %)', active: true },
         ],
       });
       expect(await screen.findByRole('cell', { name: /معفى/ })).toBeInTheDocument();
       expect(screen.queryByRole('cell', { name: /Exonéré/ })).toBeNull();
-      expect(screen.getAllByRole('cell', { name: /\u206620 %\u2069/ }).length).toBeGreaterThanOrEqual(1);
+      expect(screen.getAllByRole('cell', { name: /\u2066TVA 20 %\u2069/ }).length).toBeGreaterThanOrEqual(1);
+      expect(screen.getAllByRole('cell', { name: /\u206614 %\u2069/ }).length).toBeGreaterThanOrEqual(1);
+      expect(screen.getByRole('cell', { name: 'ضريبة \u206610 %\u2069' })).toBeInTheDocument();
     } finally {
       await setLanguage(initial);
       expect(i18n.language).toBe(initial);
