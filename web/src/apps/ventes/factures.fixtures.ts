@@ -13,6 +13,9 @@
 // re-checked here: the api tests own it). Making or
 // cancelling a draft moves the order's Facturé / À facturer like the database does (drafts count as
 // invoiced). Every answer is parsed by the op's output schema. Test data only: the app never sums.
+// 1568: invoices.create_deposit (one open, unlocked order; replay-safe; deposit_over_order when this deposit and the
+// order's live deposits reach its TTC; one TTC line per VAT rate, largest remainder); posting a deposit adds its TTC
+// to the order's depositsAvailableCentimes.
 import {
   creditNotesCreate,
   creditNotesReturnLots,
@@ -22,6 +25,7 @@ import {
   deliveriesList,
   invoicesCancelDraft,
   invoicesCreate,
+  invoicesCreateDeposit,
   invoicesCreateFromDeliveries,
   invoicesAggregate,
   invoicesGet,
@@ -336,6 +340,53 @@ export function invoicingServer(orders: OrdersState, opts: InvoicingOptions = {}
     }
   };
 
+  /** 1568: a draft facture d'acompte on one open order (test data: same rounding rules as the brief, 0 % rates kept). */
+  function createDeposit(i: OpInput<typeof invoicesCreateDeposit>): Answer {
+    const { clientEventId, ...content } = i;
+    const hash = JSON.stringify(content);
+    const seen = events.get(clientEventId);
+    if (seen) return seen.hash === hash ? data({ invoiceId: seen.id }) : fail(400, 'invalid_event');
+    const order = orders.orderOf(i.salesOrderId);
+    if (!order) return fail(404, 'not_found');
+    if (order.status !== 'open' || order.locked) return fail(409, 'invalid_transition');
+    const ttc = i.mode === 'percent' ? Number((BigInt(order.ttcCentimes) * BigInt(i.percentBp!) * 2n + 10000n) / 20000n) : i.amountTtcCentimes!;
+    const live = [...invoices.values()].filter((x) => x.isDeposit && x.salesOrderId === order.id && x.status !== 'cancelled').reduce((n, x) => n + x.ttcCentimes, 0);
+    if (ttc + live >= order.ttcCentimes) return fail(400, 'deposit_over_order');
+    // split per rate pro rata to the order's TTC per rate, largest remainder
+    const byRate = new Map<number, number>();
+    for (const l of order.lines) byRate.set(l.vatRateBp, (byRate.get(l.vatRateBp) ?? 0) + l.ttcCentimes);
+    const rates = [...byRate].sort(([a], [b]) => a - b);
+    const parts = rates.map(([rate, t]) => ({ rate, exact: (ttc * t) / order.ttcCentimes }));
+    const floor = parts.map((x) => ({ ...x, d: Math.floor(x.exact) }));
+    let left = ttc - floor.reduce((n, x) => n + x.d, 0);
+    for (const x of [...floor].sort((a, b) => b.exact - b.d - (a.exact - a.d))) if (left-- > 0) x.d += 1;
+    const pct = i.mode === 'percent' ? `${(i.percentBp! / 100).toString().replace('.', ',')} %` : null;
+    const id = invoiceId(++seq);
+    const lines = floor.filter((x) => x.d > 0).map((x, n) => {
+      const vat = Math.round((x.d * x.rate) / (10000 + x.rate));
+      return {
+        lineId: invoiceLineId(id, n + 1), position: n + 1, itemId: null,
+        description: pct ? `Acompte de ${pct} sur commande ${order.displayNumber} (TVA ${x.rate / 100} %)` : `Acompte sur commande ${order.displayNumber} (TVA ${x.rate / 100} %)`,
+        unitId: null, qty: '1.000', unitPriceCentimes: x.d, vatRateBp: x.rate, htCentimes: x.d - vat, vatCentimes: vat, ttcCentimes: x.d,
+        deliveryNoteLineId: null, salesOrderLineId: null, deductsInvoiceId: null,
+      };
+    });
+    const inv: DemoInvoice = {
+      id, kind: 'invoice', status: 'draft', number: null, year: null, displayNumber: null, openingRef: null,
+      invoiceDate: i.invoiceDate, dueDate: null, customerId: order.customerId, customerName: order.customerName, salesOrderId: order.id,
+      htCentimes: lines.reduce((n, l) => n + l.htCentimes, 0), vatCentimes: lines.reduce((n, l) => n + l.vatCentimes, 0), ttcCentimes: ttc,
+      createdAt: `${today}T09:00:00Z`, openCentimes: null, paymentState: null, overdueDays: null, pricesIncludeVat: true, creditCentimes: null, payments: [],
+      isDeposit: true,
+      depositOf: { salesOrderId: order.id, displayNumber: order.displayNumber, orderDate: order.orderDate, orderTtcCentimes: order.ttcCentimes, percentBp: i.mode === 'percent' ? i.percentBp! : null },
+      deductions: [],
+      lines,
+    };
+    invoices.set(id, inv);
+    events.set(clientEventId, { hash, id });
+    orders.put({ ...order, invoices: [...order.invoices, { id, kind: 'invoice', displayNumber: null, status: 'draft', isDeposit: true }] });
+    return data({ invoiceId: id });
+  }
+
   function createFromDeliveries(i: OpInput<typeof invoicesCreateFromDeliveries>): Answer {
     const ids = [...i.deliveryNoteIds].sort();
     const hash = JSON.stringify([ids, i.invoiceDate]);
@@ -443,6 +494,11 @@ export function invoicingServer(orders: OrdersState, opts: InvoicingOptions = {}
     };
     invoices.set(done.id, done);
     syncOrders(done);
+    // 1568: a posted deposit is there to deduct on the order
+    if (done.isDeposit && done.salesOrderId) {
+      const o = orders.orderOf(done.salesOrderId);
+      if (o) orders.put({ ...o, depositsAvailableCentimes: (o.depositsAvailableCentimes ?? 0) + done.ttcCentimes });
+    }
     return data({ number });
   }
 
@@ -544,6 +600,7 @@ export function invoicingServer(orders: OrdersState, opts: InvoicingOptions = {}
       return { ...rowOf(f.order, f.note), locationId: LOCATION, lines, returns: [] };
     }),
     { op: invoicesCreate, answer: (i) => create(i as OpInput<typeof invoicesCreate>) },
+    { op: invoicesCreateDeposit, answer: (i) => createDeposit(i as OpInput<typeof invoicesCreateDeposit>) },
     { op: invoicesCreateFromDeliveries, answer: (i) => createFromDeliveries(i as OpInput<typeof invoicesCreateFromDeliveries>) },
     fixture(invoicesGet, (i) => invoices.get(i.invoiceId) ?? null),
     invoicesAggregateFixture(() => invoices.values()),

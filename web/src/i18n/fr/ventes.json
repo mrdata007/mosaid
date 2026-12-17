@@ -328,6 +328,11 @@
     "documentLinked": "Un bon de livraison ou une facture existe déjà pour cette commande.",
     "preview": {
       "doc": "Bon de commande"
+    },
+    "deposits": {
+      "title": "Factures d'acompte",
+      "available": "Acomptes à déduire :",
+      "leftOver": "Acompte non déduit sans montant restant à facturer : établir un avoir sur la facture d'acompte."
     }
   },
   "parametres": {
@@ -855,7 +860,48 @@
       "forbidden": "Vous n'avez pas le droit de créer des factures.",
       "other": "L'opération n'a pas pu être enregistrée."
     },
-    "helpMark": "?"
+    "helpMark": "?",
+    "deposit": {
+      "why": {
+        "loading": "Lecture du bon de commande…",
+        "several": "Facture d'acompte disponible pour un seul bon de commande.",
+        "deliveries": "Facture d'acompte disponible depuis un bon de commande uniquement.",
+        "notOpen": "Facture d'acompte indisponible : bon de commande clôturé ou annulé.",
+        "locked": "Facture d'acompte indisponible : bon de commande verrouillé.",
+        "unreadable": "Lecture du bon de commande impossible : fermer la fenêtre et réessayer.",
+        "full": "Facture d'acompte indisponible : le total des acomptes atteint le montant TTC de la commande."
+      },
+      "percentLabel": "Pourcentage",
+      "amountLabel": "Montant TTC",
+      "percentPlaceholder": "30",
+      "amountPlaceholder": "0,00",
+      "percentUnit": "%",
+      "amountUnit": "DH",
+      "orderTtc": "Montant TTC de la commande :",
+      "room": "Montant disponible pour un acompte :",
+      "ttc": "Montant TTC de l'acompte :",
+      "problem": {
+        "required": "Valeur obligatoire.",
+        "percentInvalid": "Pourcentage non valide : format attendu 30 ou 12,5.",
+        "percentRange": "Le pourcentage doit être compris entre 1 et 99 %.",
+        "amountInvalid": "Montant non valide : format attendu 5000,00.",
+        "amountZero": "Le montant TTC doit être supérieur à 0.",
+        "amountOver": "Le total des acomptes doit rester inférieur au montant TTC de la commande.",
+        "percentOver": "Le total des acomptes doit rester inférieur au montant TTC de la commande."
+      },
+      "refusal": {
+        "over": "Le total des acomptes doit rester inférieur au montant TTC de la commande.",
+        "changed": "Acomptes de la commande modifiés entre-temps : fermer la fenêtre et recommencer.",
+        "state": "Bon de commande clôturé, annulé ou verrouillé : facture d'acompte impossible.",
+        "event": "Demande déjà envoyée avec d'autres valeurs : vérifier les factures du bon de commande.",
+        "notFound": "Bon de commande introuvable.",
+        "network": "Serveur sans réponse : réessayer (aucun acompte ne sera créé en double).",
+        "forbidden": "Droit de création des factures non accordé.",
+        "invalid": "Valeur refusée par le serveur : vérifier la saisie.",
+        "other": "Opération non enregistrée."
+      }
+    },
+    "createDeposit": "Créer la facture d'acompte"
   },
   "creditNoteDialog": {
     "title": "Avoir",
@@ -1007,7 +1053,10 @@
       "vat": "TVA :",
       "ttc": "Total :",
       "due": "Montant dû :",
-      "paidOn": "Payé le {{date}}"
+      "paidOn": "Payé le {{date}}",
+      "deduction": "Acompte",
+      "net": "Net à payer :",
+      "gross": "Montant TTC :"
     },
     "steps": {
       "draft": "Brouillon",
@@ -1119,7 +1168,18 @@
     "descriptionKeptLines_one": "Ligne {{lines}} : l'article a changé mais le libellé tapé est resté. Vérifiez-le avant d'enregistrer.",
     "descriptionKeptLines_other": "Lignes {{lines}} : l'article a changé mais le libellé tapé est resté. Vérifiez-les avant d'enregistrer.",
     "corrects": "Facture corrigée",
-    "correctsOf": "{{number}} du {{date}}"
+    "correctsOf": "{{number}} du {{date}}",
+    "depositSubtitle": "Facture d'acompte",
+    "depositOf": "Bon de commande",
+    "depositOfPercent": "{{number}} du {{date}} (acompte de {{rate}} %)",
+    "depositOfOrder": "{{number}} du {{date}}",
+    "deduction": "Acompte {{number}} du {{date}}",
+    "deductionNoDate": "Acompte {{number}}",
+    "deductionsTitle": "Acomptes déduits",
+    "deductionsDeposit": "Facture d'acompte",
+    "deductionsHt": "HT",
+    "deductionsVat": "TVA",
+    "deductionsTtc": "TTC"
   },
   "postConfirm": {
     "notLiveTitle": "La facturation officielle n'est pas active",

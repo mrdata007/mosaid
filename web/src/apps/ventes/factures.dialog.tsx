@@ -1,27 +1,54 @@
 // V5 "Créer les factures" (catalogue buttons-ventes A1, R-A1-creer-facture-dialog.jpg): one field "Créer une
-// facture" with three choices — Facture normale (the only live one) and the two Acompte options drawn
-// disabled with "Bientôt" (no deposit invoice in the database; verdict A3 V5-14) — then "Créer une facture
-// brouillon" / "Annuler". Opened from an order (V-03), on a selection of orders (V-01 / V-05 / V-08
+// facture" with three choices — Facture normale and the two Acompte options (1568, invoices.create_deposit) — then
+// "Créer une facture brouillon" / "Annuler". Opened from an order (V-03), on a selection of orders (V-01 / V-05 / V-08
 // "Créer des factures") or on chosen delivery notes (Bons de livraison à facturer).
 // The event ids are made when the dialog opens (InvoiceRun) and reused on "Réessayer"; the button is
 // blocked from the first click (a double click sends one request; a retry after a lost answer sends the
 // same id and body, so the database answers the same draft). One order made -> its draft opens.
 // V5-fix (Verdict 0077): an order is invoiced by its lines (invoices.create); 'over' (already invoiced or a
 // draft exists) shows "Voir les factures" (its one live invoice, else the order with its Factures button).
-import { useQueryClient } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+// Facture d'acompte (REVIEW STOP: money): the two Acompte choices are live only for ONE open, unlocked order; several
+// orders or delivery notes keep them disabled with the reason said. A percentage (1 to 99 %) or a TTC amount (above 0,
+// strictly under the order TTC minus its live deposits) is checked here first and the deposit TTC shown; the database
+// splits the VAT and checks the ceiling again (deposit_over_order). Its event id is made when the dialog opens
+// (DepositWrite) and reused on "Réessayer"; the draft deposit invoice opens once made.
+import { ordersGet } from '@erp/contract';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useId, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
-import { useApiClient } from '../../api/query';
+import { useApiClient, useOp } from '../../api/query';
+import { Money } from '../../i18n/Money';
 import { useLabel } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
 import type { LabelKey } from '../registry';
 import { i18n } from '../../i18n';
-import { DELIVERIES_KEY, INVOICE_PATH, invoiceDeliveries, invoiceOrders, InvoiceRun, type InvoiceResult } from './factures.logic';
+import {
+  DELIVERIES_KEY,
+  depositAvailability,
+  depositBasisOf,
+  depositRetryable,
+  depositRoom,
+  DepositWrite,
+  INVOICE_PATH,
+  invoiceDeliveries,
+  invoiceOrders,
+  InvoiceRun,
+  planDeposit,
+  type DepositMode,
+  type DepositProblem,
+  type DepositRefusal,
+  type InvoiceResult,
+} from './factures.logic';
 import './factures.css';
 
 export { INVOICE_PATH };
 
 const k = (s: string) => `ventes:invoiceDialog.${s}` as LabelKey;
+
+const NO_ORDER = '00000000-0000-4000-8000-000000000000';
+
+type Choice = 'normal' | DepositMode;
+const SEP = ' · ';
 
 export function CreateInvoicesDialog({ kind, ids, onClose }: { kind: 'orders' | 'deliveries'; ids: string[]; onClose: () => void }) {
   const label = useLabel();
@@ -29,11 +56,40 @@ export function CreateInvoicesDialog({ kind, ids, onClose }: { kind: 'orders' | 
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const location = useLocation();
+  const fieldId = useId();
   // made once, when the dialog opens: one event per order (or one for the chosen notes)
   const [run] = useState(() => new InvoiceRun(kind === 'orders' ? ids : [DELIVERIES_KEY]));
+  // and one for a deposit (kept on "Réessayer"; renewed only after a refusal that wrote nothing)
+  const [deposit] = useState(() => new DepositWrite());
   const sending = useRef(false);
   const [busy, setBusy] = useState(false);
   const [results, setResults] = useState<InvoiceResult[] | null>(null);
+  const [choice, setChoice] = useState<Choice>('normal');
+  const [value, setValue] = useState('');
+  const [tried, setTried] = useState(false);
+  const [refusal, setRefusal] = useState<DepositRefusal | null>(null);
+
+  // a deposit is on ONE order: read it (status, lock, TTC) and its live deposits
+  const single = kind === 'orders' && ids.length === 1;
+  const orderId = single ? ids[0]! : NO_ORDER;
+  const order = useOp(ordersGet, { orderId }, { enabled: single });
+  const basis = useQuery({
+    queryKey: ['ventes.depositBasis', orderId, order.data ?? null],
+    queryFn: () => depositBasisOf(client, order.data!),
+    enabled: single && !!order.data,
+  });
+  const available = depositAvailability(
+    kind,
+    ids.length,
+    order.isPending ? undefined : (order.data ?? null),
+    order.data === null ? null : basis.isPending ? undefined : (basis.data ?? null),
+    order.isError || basis.isError,
+  );
+  const live = available === 'live' && !!basis.data;
+  const isDeposit = choice !== 'normal' && live;
+  const plan = isDeposit ? planDeposit(basis.data!, choice, value) : null;
+  const problem: DepositProblem | 'required' | null = !plan || !('error' in plan) ? null : value.trim() === '' ? (tried ? 'required' : null) : plan.error;
+  const locked = deposit.fixed;
 
   const go = (path: string) => {
     onClose();
@@ -64,16 +120,58 @@ export function CreateInvoicesDialog({ kind, ids, onClose }: { kind: 'orders' | 
     }
   }
 
+  async function createDeposit() {
+    if (sending.current || !isDeposit || !basis.data) return;
+    setTried(true);
+    // nothing is sent while the figure is wrong (a fixed body is sent again as it was)
+    if (!deposit.fixed && (!plan || 'error' in plan)) return;
+    sending.current = true;
+    setBusy(true);
+    setRefusal(null);
+    try {
+      const sent = await deposit.send(client, () => planDeposit(basis.data!, choice as DepositMode, value));
+      if ('invoiceId' in sent) {
+        await queryClient.invalidateQueries();
+        openInvoice(sent.invoiceId);
+        return;
+      }
+      if ('refusal' in sent) {
+        setRefusal(sent.refusal);
+        // the order's deposits moved (another deposit, a credit note): read them again for the next try
+        if (sent.refusal === 'over' || sent.refusal === 'state' || sent.refusal === 'changed') void queryClient.invalidateQueries({ queryKey: ['ventes.depositBasis'] });
+      }
+    } finally {
+      sending.current = false;
+      setBusy(false);
+    }
+  }
+
   const canRetry = results?.some((r) => r.retry) ?? false;
+  const depositRetry = isDeposit && refusal !== null && depositRetryable(refusal) && locked;
   const buttons = results
     ? [
         ...(canRetry ? [{ label: label(k('retry')), primary: true, disabled: busy, onClick: () => void create() }] : []),
         { label: label(k('close')), primary: !canRetry, onClick: onClose },
       ]
     : [
-        { label: label(k('create')), primary: true, disabled: busy, onClick: () => void create() },
+        {
+          label: label(k(depositRetry ? 'retry' : isDeposit ? 'createDeposit' : 'create')),
+          primary: true,
+          disabled: busy || (isDeposit && refusal === 'event'),
+          onClick: () => void (isDeposit ? createDeposit() : create()),
+        },
         { label: label(k('cancel')), onClick: onClose },
       ];
+
+  const pick = (c: Choice) => {
+    if (locked) return;
+    setChoice(c);
+    setValue('');
+    setTried(false);
+    setRefusal(null);
+  };
+  const room = basis.data ? depositRoom(basis.data) : null;
+  const why = available === 'live' ? null : label(k(`deposit.why.${available}`));
 
   return (
     <Dialog title={label(k('title'))} onClose={onClose} buttons={buttons} centered>
@@ -112,17 +210,84 @@ export function CreateInvoicesDialog({ kind, ids, onClose }: { kind: 'orders' | 
           </span>
           <div className="o-invoice-choice__options" role="radiogroup" aria-labelledby="invoice-kind-label">
             <label className="o-radio o-invoice-choice__option">
-              <input type="radio" name="invoice-kind" value="normal" defaultChecked />
+              <input type="radio" name="invoice-kind" value="normal" checked={choice === 'normal'} disabled={locked} onChange={() => pick('normal')} />
               {label(k('normal'))}
             </label>
-            {(['percent', 'fixed'] as const).map((x) => (
-              <label key={x} className="o-radio o-invoice-choice__option" data-soon>
-                <input type="radio" name="invoice-kind" value={x} disabled />
-                {label(k(x))}
-                <span className="o-invoice-choice__soon">{label(k('soon'))}</span>
+            {(['percent', 'amount'] as const).map((x) => (
+              <label key={x} className="o-radio o-invoice-choice__option" data-soon={live ? undefined : true}>
+                <input
+                  type="radio"
+                  name="invoice-kind"
+                  value={x === 'amount' ? 'fixed' : x}
+                  checked={choice === x && live}
+                  disabled={!live || (locked && choice !== x)}
+                  aria-describedby={why ? `${fieldId}-why` : undefined}
+                  onChange={() => pick(x)}
+                />
+                {label(k(x === 'amount' ? 'fixed' : 'percent'))}
               </label>
             ))}
+            {why && (
+              <span className="o-invoice-choice__soon" id={`${fieldId}-why`}>
+                {why}
+              </span>
+            )}
           </div>
+          {isDeposit && (
+            <>
+              <label className="o-invoice-choice__label o-invoice-deposit__label" htmlFor={`${fieldId}-value`}>
+                {label(k(`deposit.${choice}Label`))}
+              </label>
+              <div className="o-invoice-deposit">
+                <span className="o-invoice-deposit__input">
+                  <input
+                    id={`${fieldId}-value`}
+                    className="o-field__input"
+                    inputMode="decimal"
+                    autoComplete="off"
+                    dir="ltr"
+                    value={value}
+                    disabled={locked}
+                    aria-invalid={problem ? true : undefined}
+                    aria-describedby={`${fieldId}-hint${problem ? ` ${fieldId}-problem` : ''}`}
+                    placeholder={label(k(`deposit.${choice}Placeholder`))}
+                    onChange={(e) => {
+                      setValue(e.target.value);
+                      setRefusal(null);
+                    }}
+                    onKeyDown={(e) => {
+                      if (e.key === 'Enter') void createDeposit();
+                    }}
+                  />
+                  <span className="o-invoice-deposit__unit">{label(k(choice === 'percent' ? 'deposit.percentUnit' : 'deposit.amountUnit'))}</span>
+                </span>
+                <span className="o-invoice-deposit__hint" id={`${fieldId}-hint`}>
+                  {label(k('deposit.orderTtc'))} <Money centimes={basis.data!.orderTtcCentimes} />
+                  {basis.data!.liveDepositsCentimes > 0 && (
+                    <>
+                      {SEP}
+                      {label(k('deposit.room'))} <Money centimes={room!} />
+                    </>
+                  )}
+                </span>
+                {plan && 'input' in plan && (
+                  <strong className="o-invoice-deposit__ttc" role="status">
+                    {label(k('deposit.ttc'))} <Money centimes={plan.ttcCentimes} />
+                  </strong>
+                )}
+                {problem && (
+                  <span className="o-invoice-deposit__problem" id={`${fieldId}-problem`} role="alert">
+                    {label(k(`deposit.problem.${problem}`))}
+                  </span>
+                )}
+                {refusal && (
+                  <span className="o-invoice-deposit__problem" role="alert">
+                    {label(k(`deposit.refusal.${refusal}`))}
+                  </span>
+                )}
+              </div>
+            </>
+          )}
           {ids.length > 1 && (
             <p className="o-invoice-choice__count">{i18n.t(kind === 'orders' ? 'invoiceDialog.count' : 'invoiceDialog.deliveriesCount', { ns: 'ventes', count: ids.length })}</p>
           )}
