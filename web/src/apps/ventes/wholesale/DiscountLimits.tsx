@@ -28,8 +28,8 @@ export function limitValue(text: string): number | null | 'invalid' {
 
 function LimitCell({ id, current, readOnly, personal, busy, onSave }: { id: string; current: number | null; readOnly: boolean; personal?: boolean; busy: boolean; onSave: (bp: number | null) => Promise<boolean> }) {
   const label = useLabel();
-  const [text, setText] = useState<string | null>(null);
-  const [saved, setSaved] = useState(false);
+  const [edit, setEdit] = useState<{ text: string | null; saved: boolean }>({ text: null, saved: false });
+  const { text, saved } = edit;
   const feedback = useId();
   const shown = text ?? (current === null ? '' : percentInput(current) || '0');
   const v = limitValue(shown);
@@ -47,16 +47,14 @@ function LimitCell({ id, current, readOnly, personal, busy, onSave }: { id: stri
       event.preventDefault();
       if (text === null || v === 'invalid' || busy) return;
       void onSave(v).then((ok) => {
-        if (ok) {
-          setText(null);
-          setSaved(true);
-        }
+        // Only the submitted edit can be cleared or marked as saved.
+        if (ok) setEdit((latest) => latest === edit ? { text: null, saved: true } : latest);
       });
     }}>
       <span className="mo-limit-field">
         <input className="o-field__input" aria-label={id} inputMode="decimal" dir={shown || !personal ? 'ltr' : 'auto'}
           value={shown} placeholder={fallback} aria-invalid={invalid || undefined} aria-describedby={invalid ? feedback : undefined}
-          onChange={(event) => { setText(event.target.value); setSaved(false); }} />
+          onChange={(event) => setEdit({ text: event.target.value, saved: false })} />
         {(!personal || shown) && <span aria-hidden="true">{label('ventes:wholesale.percentSign')}</span>}
       </span>
       {text !== null && (
