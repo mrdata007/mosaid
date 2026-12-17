@@ -424,6 +424,10 @@ html[data-customer] [data-bureau] .o-bureau-totals [data-big] .mo-money { font: 
   html[data-customer] [data-bureau="list"] .o-status-tabs { margin-block-start: 0; }
   html[data-customer] [data-bureau="list"] .o-status-tabs .o-status-tabs__chip { padding-inline: var(--mo-s-3); font-size: var(--bureau-small); }
   html[data-customer] [data-bureau="list"] .o-list[data-phone-cards] .o-list__row { margin-block: var(--mo-s-3); border: 0; padding: var(--mo-s-4) var(--mo-s-3); border-radius: var(--bureau-radius); box-shadow: var(--bureau-shadow); }
+  /* A long, unbroken total must fit inside the card on either writing direction. */
+  html[data-customer] [data-bureau="list"][data-documents] .o-list[data-phone-cards] .o-list__row:has(> [data-emphasis] .mo-money) {
+    grid-template-columns: var(--mo-tap-min) minmax(0, 1fr) minmax(min-content, .95fr);
+  }
   .o-bureau-summary dl {
     grid-auto-flow: row;
     grid-template-columns: minmax(0,1fr) minmax(0,1.9fr);
@@ -445,6 +449,39 @@ html[data-customer] [data-bureau] .o-bureau-totals [data-big] .mo-money { font: 
 /* Keep the outer content gutter on the scroll end, with aligned card edges. */
 html[data-customer] .o-webclient [data-bureau][data-std] > .o-content,
 html[data-customer] .o-webclient [data-bureau][data-form] > .o-content { padding-inline-end: 0; }
+
+/* On split lists the filters own the outer edge. Keep their scroll area above
+   the launcher without narrowing the table. Other lists and boards have one
+   scroll area and already share the page's outer gap. */
+@media (width >= 48em) {
+  html[data-customer] .o-webclient:has(.mo-asst-root[data-side="end"]) [data-bureau="list"][data-std] {
+    &[data-panel] .o-bureau-filters {
+      margin-block-end: var(--mo-scroll-clearance);
+
+      /* A touch pager also raises the toolbar. Keep all five statuses in view
+         with a full gap between the panel and the launcher. */
+      @media (height < 45em) {
+        &:has(.o-status-tabs) {
+          margin-block-end: calc(var(--mo-scroll-clearance) - var(--mo-s-2));
+          padding-block: var(--mo-s-3);
+          gap: var(--mo-s-3);
+        }
+        .o-status-tabs {
+          padding-block: 0;
+          gap: 0;
+          .o-status-tabs__chip { min-block-size: var(--bureau-hit); }
+        }
+      }
+    }
+    &:not([data-panel]) > .o-content {
+      padding-inline-end: var(--mo-s-11);
+      @media (width >= 64em) {
+        padding-inline-end: max(0rem, calc(var(--mo-s-11) - var(--design-gap, 0rem)));
+      }
+    }
+  }
+}
+
 html[data-customer] .o-list-view[data-bureau][data-std] .o-list__scroll > .o-list { background: transparent; }
 html[data-customer] .o-list-view[data-bureau][data-std] .o-list[data-phone-cards] thead tr { background: var(--bureau-page); }
 html[data-customer] .o-list-view[data-bureau][data-std] .o-list__scroll > .o-list .o-list__row > td { border-block: none; background: transparent; }
