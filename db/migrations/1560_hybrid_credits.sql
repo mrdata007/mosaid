@@ -334,8 +334,16 @@ BEGIN
   DELETE FROM app.ai_credit_holds WHERE company_id=c AND expires_at<=now();
   SELECT coalesce(sum(units),0),coalesce(sum(worst_micro),0) INTO held_units,held_cost
     FROM app.ai_credit_holds WHERE company_id=c;
+  -- Tender begin inserts an in-flight proposal under this same lock. Count
+  -- that row directly so even a cancellation with no usage releases the hold.
+  SELECT held_units + coalesce(sum(app._credit_units(app._credit_level(p.task))),0),
+         held_cost + coalesce(sum(app._ai_worst_case(p.task,p.model)),0)
+    INTO held_units,held_cost
+    FROM public.tender_ai_proposals p
+    WHERE p.company_id=c AND p.status='en_cours';
   worst := app._ai_worst_case(p_task,p_model);
   PERFORM app._credit_guard(c,lvl,worst,held_units,held_cost);
+  IF p_task IN ('tender_read','tender_go') THEN RETURN; END IF;
   INSERT INTO app.ai_credit_holds(company_id,user_id,task,model,level,units,worst_micro)
     VALUES(c,app.current_user_id(),p_task,p_model,lvl,app._credit_units(lvl),worst);
 END $$;
