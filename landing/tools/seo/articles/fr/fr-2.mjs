@@ -33,7 +33,7 @@ export default [
 <p>C’est l’entrepreneur qui l’établit, au fur et à mesure et au moins à la fin de chaque mois, à partir des constatations sur le chantier. Les ouvrages qui seront cachés, comme des fondations ou des réseaux enterrés, doivent être relevés contradictoirement avec l’agent chargé du suivi avant d’être recouverts.</p>
 <h3>Exemple d’attachement des travaux (données inventées)</h3>
 <table><thead><tr><th>Poste</th><th>Désignation</th><th>Unité</th><th>Antérieur</th><th>Mois</th><th>Cumul</th></tr></thead><tbody><tr><td>2.1</td><td>Béton de fondation</td><td>m3</td><td>40</td><td>25</td><td>65</td></tr><tr><td>3.4</td><td>Maçonnerie en agglos</td><td>m2</td><td>0</td><td>180</td><td>180</td></tr></tbody></table>
-<p>Joignez les métrés détaillés, des photos datées et les résultats d’essais utiles. Pour partir d’une trame, téléchargez notre <a href="modeles/modele-situation-travaux-decompte-btp-excel.html">modèle Excel d’attachement, de situation et de décompte</a> ; le vocabulaire du marché est repris dans notre <a href="guide-marches-publics-maroc.html">guide des marchés publics</a>.</p>`,
+<p>Joignez les métrés détaillés, des photos datées et les résultats d’essais utiles. Pour partir d’une trame, téléchargez notre <a href="modeles/modele-attachement-travaux-excel.html">modèle Excel d’attachement de travaux</a> et notre <a href="modeles/modele-situation-travaux-decompte-btp-excel.html">modèle de décompte provisoire</a> ; le vocabulaire du marché est repris dans notre <a href="guide-marches-publics-maroc.html">guide des marchés publics</a>.</p>`,
       },
       {
         id: 'delais', h2: 'Remise, rectifications et acceptation', toc: 'Acceptation',
