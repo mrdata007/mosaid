@@ -4,8 +4,9 @@ const updated = '2026-12-02';
 
 import { fig } from './shots.mjs';
 import { enrichMoney } from './fr-money.mjs';
+import { enrichBuy } from './fr-buy.mjs';
 
-export default enrichMoney([
+export default enrichBuy(enrichMoney([
   {
     file: 'logiciel-erp-maroc.html', lang: 'fr', updated: '2026-12-06', crumb: 'ERP pour PME',
     alternates: { ar: 'ar-erp.html', en: 'erp-software-morocco.html' },
@@ -42,7 +43,7 @@ export default enrichMoney([
       },
       {
         id: 'prix', h2: 'ERP : prix au Maroc avec Mosaid', toc: 'Prix',
-        body: `<p>Choisissez entre trois formules mensuelles. Basic à 299 DH HT, Pro à 799 DH HT et Marchés à 1 600 DH HT par mois. Chaque abonnement inclut des Crédits IA. L’abonnement annuel offre 2 mois. Pour une activation mensuelle, contactez Mosaid. Le virement bancaire est disponible pour 6 ou 12 mois payés d’avance.</p>
+        body: `<p>Choisissez entre trois formules mensuelles. Basic à 299 DH HT, Pro à 799 DH HT et Marchés à 1 600 DH HT par mois. Prix en DH HT, TVA 20 % en sus. Chaque abonnement inclut des Crédits IA. L’abonnement annuel offre 2 mois. Pour une activation mensuelle, contactez Mosaid. Le virement bancaire est disponible pour 6 ou 12 mois payés d’avance.</p>
 <p>Le détail des modules et du nombre d’accès figure sur la <a href="tarifs.html">page des tarifs</a>.</p>`,
       },
       {
@@ -584,4 +585,4 @@ export default enrichMoney([
       ['Dans quelle formule trouve-t-on le module Chèques et LCN ?', 'Le portefeuille de chèques et de LCN est inclus dans les formules Pro (799 DH HT/mois) et Marchés (1 600 DH HT/mois).'],
     ],
   },
-]);
+]));

@@ -38,7 +38,13 @@
    "name": "Mosaid",
    "url": "https://mosaid.ma/",
    "logo": "https://mosaid.ma/img/mosaid_horizontal_color.svg",
+   "legalName": "RISMA Technologies",
    "email": "contact@mosaid.ma",
+   "address": {
+    "@type": "PostalAddress",
+    "addressLocality": "Casablanca",
+    "addressCountry": "MA"
+   },
    "sameAs": [
     "https://www.linkedin.com/company/147073685"
    ]
@@ -73,7 +79,7 @@
    "breadcrumb": {
     "@id": "https://mosaid.ma/comptabilite-facturation-maroc.html#breadcrumb"
    },
-   "dateModified": "2026-12-07"
+   "dateModified": "2026-12-17"
   },
   {
    "@type": "BreadcrumbList",
@@ -196,7 +202,7 @@
 </script>
 <link rel="preload" href="fonts/archivo-latin-var.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="styles.css?v=1aacc646">
-<link rel="stylesheet" href="pages.css?v=bf546f96">
+<link rel="stylesheet" href="pages.css?v=8c558e9d">
 <script>document.documentElement.classList.add('js')</script>
 <script src="consent.js?v=ba2198d5" defer></script>
 <script src="main.js?v=fc55bf5d" defer></script>
@@ -291,7 +297,7 @@
     </div>
   </div>
   <div class="wrap doc__wrap">
-    <nav class="toc" aria-label="Sur cette page"><p class="toc__h">Sur cette page</p><ul><li><a href="#factures">Devis et factures</a></li><li><a href="#exemple">Exemple</a></li><li><a href="#avoirs-acomptes">Avoirs et acomptes</a></li><li><a href="#tva">TVA</a></li><li><a href="#impayes">Règlements</a></li><li><a href="#choisir">Bien choisir</a></li><li><a href="#comptabilite">Comptabilité</a></li><li><a href="#demarrer">Démarrer</a></li><li><a href="#prix">Prix</a></li><li><a href="#ressources">Guides pratiques</a></li><li><a href="#autres-pages">Autres métiers</a></li><li><a href="#faq">Questions fréquentes</a></li></ul></nav>
+    <nav class="toc" aria-label="Sur cette page"><p class="toc__h">Sur cette page</p><ul><li><a href="#factures">Devis et factures</a></li><li><a href="#exemple">Exemple</a></li><li><a href="#ecran-facture">Écran d’une facture</a></li><li><a href="#avoirs-acomptes">Avoirs et acomptes</a></li><li><a href="#tva">TVA</a></li><li><a href="#impayes">Règlements</a></li><li><a href="#choisir">Bien choisir</a></li><li><a href="#comptabilite">Comptabilité</a></li><li><a href="#demarrer">Démarrer</a></li><li><a href="#mosaid-finance">Mosaid Finance (Beta)</a></li><li><a href="#prix">Prix</a></li><li><a href="#ressources">Guides pratiques</a></li><li><a href="#creer-compte">Créer mon compte</a></li><li><a href="#autres-pages">Autres métiers</a></li><li><a href="#faq">Questions fréquentes</a></li></ul></nav>
     <section class="doc__sec" id="factures" aria-labelledby="h-factures">
       <h2 id="h-factures">Devis et facture au Maroc : le même fil</h2>
       <p>Pensé comme un logiciel de devis et facture en ligne et un logiciel de facturation avec bon de livraison, Mosaid transforme un devis accepté en commande, puis en bon de livraison et en facture, sans ressaisie. Les numéros se suivent sans trou, les avoirs restent liés à la facture d’origine et chaque document sort en PDF prêt à envoyer.</p>
@@ -303,6 +309,10 @@
       <p>Voici le parcours d’une vente dans un atelier, avec des chiffres inventés pour l’exemple. Le devis est de 48 000 DH hors taxes. À la commande, le client verse un acompte de 30 %, soit 14 400 DH HT, ce qui fait 17 280 DH avec une TVA à 20 %.</p>
 <ol><li><strong>Devis accepté</strong> : il devient une commande, sans ressaisie des lignes.</li><li><strong>Facture d’acompte</strong> : 14 400 DH HT, TVA de 2 880 DH, total 17 280 DH. Le règlement est enregistré (chèque ou virement).</li><li><strong>Livraison</strong> : un bon de livraison signé par le client.</li><li><strong>Facture de solde</strong> : 48 000 DH HT, moins l’acompte de 14 400 DH HT, soit 33 600 DH HT, 6 720 DH de TVA et 40 320 DH à payer.</li></ol>
 <p>Les deux factures s’additionnent à 57 600 DH TTC, le total du devis. Sur l’écran du client, vous voyez d’un coup d’œil ce qui est payé et ce qui reste dû.</p>
+    </section>
+    <section class="doc__sec" id="ecran-facture" aria-labelledby="h-ecran-facture">
+      <h2 id="h-ecran-facture">Une facture dans Mosaid, payée en partie</h2>
+      <p>Une facture comptabilisée montre le montant dû, l’échéance, le total hors taxes, la TVA et ce qui a déjà été payé. Depuis la même page, vous l’envoyez par e-mail, téléchargez son XML (UBL 2.1) ou créez un avoir.</p><figure class="doc__fig"><img src="img/shots/app-facture-fr.webp" width="1280" height="631" alt="Facture client comptabilisée dans Mosaid, payée en partie, avec le montant dû, la TVA et le téléchargement XML UBL 2.1 (données fictives)" loading="lazy" decoding="async"><figcaption>Une facture client payée en partie (Données fictives).</figcaption></figure>
     </section>
     <section class="doc__sec" id="avoirs-acomptes" aria-labelledby="h-avoirs-acomptes">
       <h2 id="h-avoirs-acomptes">Avoirs, acomptes, remises et facturation partielle</h2>
@@ -336,16 +346,28 @@
 <ol><li>importez vos clients et vos articles depuis Excel ou CSV, avec un contrôle des lignes avant validation ;</li><li>reprenez les factures encore ouvertes, pour que la balance par ancienneté soit juste dès le premier jour ;</li><li>renseignez vos identifiants (ICE, IF, RC, patente) et le premier numéro de facture à utiliser ;</li><li>émettez la prochaine facture dans Mosaid, puis rapprochez le relevé bancaire à la fin du mois.</li></ol>
 <p>L’import guidé est inclus dans toutes les formules. Pour la méthode complète, lisez l’article <a href="articles/passer-excel-logiciel-facturation.html">Quitter Excel pour un logiciel de facturation</a>.</p>
     </section>
+    <section class="doc__sec" id="mosaid-finance" aria-labelledby="h-mosaid-finance">
+      <h2 id="h-mosaid-finance"><bdi dir="ltr">Mosaid Finance</bdi> <small class="tag-beta">Beta</small> : la trésorerie de la semaine</h2>
+      <p>Une facture émise n’est pas encore de l’argent en banque. <bdi dir="ltr">Mosaid Finance</bdi> <small class="tag-beta">Beta</small> lit les pièces déjà saisies dans Mosaid et répond à une question simple : aurez-vous de quoi payer vendredi ?</p>
+<ul><li><strong>Synthèse hebdomadaire</strong> : factures fournisseurs à payer cette semaine, factures clients impayées plus de 45 jours après leur échéance, et, si le portefeuille est activé, chèques et LCN à encaisser et LCN émises à décaisser ;</li><li><strong>Créances clients</strong> : le solde par client et par document, les jours de retard et un brouillon de relance que vous adaptez et envoyez vous-même ;</li><li><strong>Chèques et LCN</strong> : les effets en attente séparés de ceux dont le rejet a été enregistré ;</li><li><strong>Prévision de trésorerie sur 13 semaines</strong>, avec et sans les encaissements attendus.</li></ul>
+<p>Mosaid Finance est en version Beta. Dans les entreprises où elle est activée, le propriétaire et les personnes qui disposent des droits financiers l’ouvrent ; les pages disponibles dépendent de la formule et des droits de chacun. Détail des quatre vues : <a href="mosaid-finance.html">Mosaid Finance</a>.</p>
+    </section>
     <section class="doc__sec" id="prix" aria-labelledby="h-prix">
       <h2 id="h-prix">Prix : ce que coûte Mosaid</h2>
       <p>La facturation, les avoirs, les règlements et le résumé de TVA sont inclus dès la formule Basic. Les formules plus grandes ajoutent des métiers, pas de la facturation en plus.</p>
 <table><thead><tr><th scope="col">Formule</th><th scope="col">Prix mensuel</th><th scope="col">Utilisateurs</th><th scope="col">Crédits IA par mois</th></tr></thead><tbody><tr><th scope="row">Basic</th><td>299 DH HT</td><td>1 à 2</td><td>2 000</td></tr><tr><th scope="row">Pro</th><td>799 DH HT</td><td>3 à 8</td><td>5 500</td></tr><tr><th scope="row">Marchés</th><td>1 600 DH HT</td><td>Illimités</td><td>11 000</td></tr></tbody></table>
-<p>Pour la facturation seule, la formule Basic à 299 DH HT par mois suffit. L’abonnement annuel inclut 2 mois offerts. Pour une activation mensuelle, contactez Mosaid. Le virement bancaire est disponible pour 6 ou 12 mois payés d’avance. L’essai de 7 jours inclut 200 Crédits IA, sans carte bancaire. Consultez les <a href="tarifs.html">tarifs et les recharges de Crédits IA</a>.</p>
+<p>Pour la facturation seule, la formule Basic à 299 DH HT par mois suffit. L’abonnement annuel inclut 2 mois offerts. Prix en DH HT, TVA 20 % en sus. Pour une activation mensuelle, contactez Mosaid. Le virement bancaire est disponible pour 6 ou 12 mois payés d’avance. L’essai de 7 jours inclut 200 Crédits IA, sans carte bancaire. Consultez les <a href="tarifs.html">tarifs et les recharges de Crédits IA</a>.</p>
     </section>
     <section class="doc__sec" id="ressources" aria-labelledby="h-ressources">
       <h2 id="h-ressources">Guides pratiques sur la facturation au Maroc</h2>
       <p>Pour approfondir vos obligations et structurer votre cycle de vente, consultez nos dossiers dédiés :</p>
 <ul><li><a href="articles/choisir-logiciel-facturation-maroc.html">Comment choisir un logiciel de facturation au Maroc pour une PME</a> ;</li><li><a href="articles/numerotation-factures-maroc.html">Numérotation des factures au Maroc : règles et erreurs à éviter</a> ;</li><li><a href="articles/mentions-facture-maroc.html">Les mentions habituelles d’une facture au Maroc (ICE, IF, RC)</a> ;</li><li><a href="articles/facture-acompte-maroc.html">Facture d’acompte au Maroc : émission, TVA et déduction sur le solde</a> ;</li><li><a href="articles/facture-proforma-devis-maroc.html">Facture proforma et devis au Maroc : différences et passage en facture</a> ;</li><li><a href="articles/passer-excel-logiciel-facturation.html">Quitter Excel pour un logiciel de facturation : méthode de migration</a> ;</li><li><a href="articles/facture-avoir-retour-client.html">Comment faire une facture d’avoir après un retour client</a>.</li></ul>
+    </section>
+    <section class="doc__sec" id="creer-compte" aria-labelledby="h-creer-compte">
+      <h2 id="h-creer-compte">Créer mon compte : démarrer l’essai gratuit</h2>
+      <ol><li><strong>Remplissez le formulaire</strong> « Créer mon compte » : nom de l’entreprise, ICE (15 chiffres), métier principal, ville, langue de l’application, puis nom du gérant, e-mail professionnel et téléphone.</li><li><strong>Confirmez votre adresse e-mail</strong> avec le lien reçu, choisissez votre mot de passe et votre code PIN.</li><li><strong>Émettez votre prochaine facture</strong></li><li><strong>Décidez après l’essai</strong> : sans abonnement, le compte reste en lecture seule pendant trente jours avant verrouillage, et vos données sont conservées.</li></ol>
+<p>Essai gratuit 7 jours (200 Crédits IA inclus, sans carte bancaire). Pour vous abonner, consultez les <a href="tarifs.html">tarifs</a>.</p>
+<div class="doc__actions"><a class="btn btn--primary btn--lg" href="inscription/" data-cta="signup">Créer mon compte</a></div>
     </section>
     <section class="doc__sec" id="autres-pages" aria-labelledby="h-autres-pages">
       <h2 id="h-autres-pages">Les autres pages métier de Mosaid</h2>

@@ -268,7 +268,7 @@ function footer(c, page) {
 function structuredData(page, c, crumbs) {
   const url = urlOf(page.file);
   const graph = [
-    { '@type': 'Organization', '@id': `${SITE}/#organization`, name: 'Mosaid', url: `${SITE}/`, logo: `${SITE}/img/mosaid_horizontal_color.svg`, email: 'contact@mosaid.ma', sameAs: [LI_URL] },
+    { '@type': 'Organization', '@id': `${SITE}/#organization`, name: 'Mosaid', url: `${SITE}/`, logo: `${SITE}/img/mosaid_horizontal_color.svg`, legalName: 'RISMA Technologies', email: 'contact@mosaid.ma', address: { '@type': 'PostalAddress', addressLocality: 'Casablanca', addressCountry: 'MA' }, sameAs: [LI_URL] },
     { '@type': 'WebSite', '@id': `${SITE}/#website`, url: `${SITE}/`, name: 'Mosaid', publisher: { '@id': `${SITE}/#organization` }, inLanguage: ['fr', 'ar', 'en'] },
     {
       '@type': 'WebPage', '@id': `${url}#webpage`, url, name: page.title, description: page.description, inLanguage: page.lang,

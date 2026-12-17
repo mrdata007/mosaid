@@ -39,7 +39,13 @@
    "name": "Mosaid",
    "url": "https://mosaid.ma/",
    "logo": "https://mosaid.ma/img/mosaid_horizontal_color.svg",
+   "legalName": "RISMA Technologies",
    "email": "contact@mosaid.ma",
+   "address": {
+    "@type": "PostalAddress",
+    "addressLocality": "Casablanca",
+    "addressCountry": "MA"
+   },
    "sameAs": [
     "https://www.linkedin.com/company/147073685"
    ]
@@ -74,7 +80,7 @@
    "breadcrumb": {
     "@id": "https://mosaid.ma/logiciel-erp-maroc.html#breadcrumb"
    },
-   "dateModified": "2026-12-07"
+   "dateModified": "2026-12-17"
   },
   {
    "@type": "BreadcrumbList",
@@ -189,7 +195,7 @@
 </script>
 <link rel="preload" href="fonts/archivo-latin-var.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="styles.css?v=1aacc646">
-<link rel="stylesheet" href="pages.css?v=bf546f96">
+<link rel="stylesheet" href="pages.css?v=8c558e9d">
 <script>document.documentElement.classList.add('js')</script>
 <script src="consent.js?v=ba2198d5" defer></script>
 <script src="main.js?v=fc55bf5d" defer></script>
@@ -284,7 +290,7 @@
     </div>
   </div>
   <div class="wrap doc__wrap">
-    <nav class="toc" aria-label="Sur cette page"><p class="toc__h">Sur cette page</p><ul><li><a href="#definition">Définition</a></li><li><a href="#exemple">Exemple</a></li><li><a href="#avant-apres">ERP ou Excel</a></li><li><a href="#modules">Modules</a></li><li><a href="#par-metier">Par métier</a></li><li><a href="#cloud">ERP cloud</a></li><li><a href="#demarrage">Mise en route</a></li><li><a href="#prix">Prix</a></li><li><a href="#choisir">Choisir</a></li><li><a href="#autres-pages">Autres métiers</a></li><li><a href="#faq">Questions fréquentes</a></li></ul></nav>
+    <nav class="toc" aria-label="Sur cette page"><p class="toc__h">Sur cette page</p><ul><li><a href="#definition">Définition</a></li><li><a href="#exemple">Exemple</a></li><li><a href="#avant-apres">ERP ou Excel</a></li><li><a href="#modules">Modules</a></li><li><a href="#par-metier">Par métier</a></li><li><a href="#cloud">ERP cloud</a></li><li><a href="#demarrage">Mise en route</a></li><li><a href="#mosaid-finance">Mosaid Finance (Beta)</a></li><li><a href="#prix">Prix</a></li><li><a href="#choisir">Choisir</a></li><li><a href="#creer-compte">Créer mon compte</a></li><li><a href="#autres-pages">Autres métiers</a></li><li><a href="#faq">Questions fréquentes</a></li></ul></nav>
     <section class="doc__sec" id="definition" aria-labelledby="h-definition">
       <h2 id="h-definition">Système ERP : définition</h2>
       <p>Un système ERP (ou logiciel ERP, définition courante du progiciel de gestion intégré) réunit dans une même base les opérations d’une entreprise : le devis devient commande, la livraison sort du stock, la facture attend son règlement. L’information est saisie une fois, puis reprise à chaque étape.</p>
@@ -324,15 +330,27 @@
 <ol><li><strong>Les données de base</strong> : importez clients, fournisseurs, articles et quantités de départ depuis Excel ou CSV (un export Odoo est accepté), avec un contrôle des lignes avant validation.</li><li><strong>Un flux complet</strong> : choisissez l’opération la plus fréquente, par exemple devis, livraison et facture, et faites-la de bout en bout avec vos vraies pièces.</li><li><strong>Les autres métiers</strong> : ajoutez ensuite le stock, les chantiers ou la fabrication, un module à la fois, quand l’équipe est à l’aise.</li></ol>
 <p>L’essai de 7 jours inclut 200 Crédits IA, sans carte bancaire. Sans abonnement, vous conservez un accès en lecture seule pendant trente jours.</p>
     </section>
+    <section class="doc__sec" id="mosaid-finance" aria-labelledby="h-mosaid-finance">
+      <h2 id="h-mosaid-finance"><bdi dir="ltr">Mosaid Finance</bdi> <small class="tag-beta">Beta</small> : la trésorerie de la semaine</h2>
+      <p>Un ERP sert aussi à savoir où en est l’argent. <bdi dir="ltr">Mosaid Finance</bdi> <small class="tag-beta">Beta</small> lit les pièces déjà saisies dans Mosaid et répond à une question simple : aurez-vous de quoi payer vendredi ?</p>
+<ul><li><strong>Synthèse hebdomadaire</strong> : factures fournisseurs à payer cette semaine, factures clients impayées plus de 45 jours après leur échéance, et, si le portefeuille est activé, chèques et LCN à encaisser et LCN émises à décaisser ;</li><li><strong>Créances clients</strong> : le solde par client et par document, les jours de retard et un brouillon de relance que vous adaptez et envoyez vous-même ;</li><li><strong>Chèques et LCN</strong> : les effets en attente séparés de ceux dont le rejet a été enregistré ;</li><li><strong>Prévision de trésorerie sur 13 semaines</strong>, avec et sans les encaissements attendus.</li></ul>
+<p>Mosaid Finance est en version Beta. Dans les entreprises où elle est activée, le propriétaire et les personnes qui disposent des droits financiers l’ouvrent ; les pages disponibles dépendent de la formule et des droits de chacun. Détail des quatre vues : <a href="mosaid-finance.html">Mosaid Finance</a>.</p>
+    </section>
     <section class="doc__sec" id="prix" aria-labelledby="h-prix">
       <h2 id="h-prix">ERP : prix au Maroc avec Mosaid</h2>
-      <p>Choisissez entre trois formules mensuelles. Basic à 299 DH HT, Pro à 799 DH HT et Marchés à 1 600 DH HT par mois. Chaque abonnement inclut des Crédits IA. L’abonnement annuel offre 2 mois. Pour une activation mensuelle, contactez Mosaid. Le virement bancaire est disponible pour 6 ou 12 mois payés d’avance.</p>
+      <p>Choisissez entre trois formules mensuelles. Basic à 299 DH HT, Pro à 799 DH HT et Marchés à 1 600 DH HT par mois. Prix en DH HT, TVA 20 % en sus. Chaque abonnement inclut des Crédits IA. L’abonnement annuel offre 2 mois. Pour une activation mensuelle, contactez Mosaid. Le virement bancaire est disponible pour 6 ou 12 mois payés d’avance.</p>
 <p>Le détail des modules et du nombre d’accès figure sur la <a href="tarifs.html">page des tarifs</a>.</p>
     </section>
     <section class="doc__sec" id="choisir" aria-labelledby="h-choisir">
       <h2 id="h-choisir">Quel ERP pour une PME marocaine ?</h2>
       <p>Avant de comparer les logiciels, écrivez les trois opérations qui vous coûtent le plus de temps, puis demandez à les voir faites avec vos propres pièces. Vérifiez ensuite :</p>
 <ul><li>les montants en dirhams, la TVA et les identifiants de votre société sur les factures ;</li><li>ce que votre comptable pourra consulter ou reprendre ;</li><li>la reprise de vos clients, fournisseurs, articles et stocks ;</li><li>le prix complet : abonnement, mise en route, formation et nombre d’accès ;</li><li>ce que l’éditeur ne fait pas encore. Mosaid ne propose pas de connexion bancaire directe ni de télédéclaration automatique.</li></ul>
+    </section>
+    <section class="doc__sec" id="creer-compte" aria-labelledby="h-creer-compte">
+      <h2 id="h-creer-compte">Créer mon compte : démarrer l’essai gratuit</h2>
+      <ol><li><strong>Remplissez le formulaire</strong> « Créer mon compte » : nom de l’entreprise, ICE (15 chiffres), métier principal, ville, langue de l’application, puis nom du gérant, e-mail professionnel et téléphone.</li><li><strong>Confirmez votre adresse e-mail</strong> avec le lien reçu, choisissez votre mot de passe et votre code PIN.</li><li><strong>Commencez par vos données de base</strong></li><li><strong>Décidez après l’essai</strong> : sans abonnement, le compte reste en lecture seule pendant trente jours avant verrouillage, et vos données sont conservées.</li></ol>
+<p>Essai gratuit 7 jours (200 Crédits IA inclus, sans carte bancaire). Pour vous abonner, consultez les <a href="tarifs.html">tarifs</a>.</p>
+<div class="doc__actions"><a class="btn btn--primary btn--lg" href="inscription/" data-cta="signup">Créer mon compte</a></div>
     </section>
     <section class="doc__sec" id="autres-pages" aria-labelledby="h-autres-pages">
       <h2 id="h-autres-pages">Les autres pages métier de Mosaid</h2>

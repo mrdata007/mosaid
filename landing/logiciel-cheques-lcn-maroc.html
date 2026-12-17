@@ -38,7 +38,13 @@
    "name": "Mosaid",
    "url": "https://mosaid.ma/",
    "logo": "https://mosaid.ma/img/mosaid_horizontal_color.svg",
+   "legalName": "RISMA Technologies",
    "email": "contact@mosaid.ma",
+   "address": {
+    "@type": "PostalAddress",
+    "addressLocality": "Casablanca",
+    "addressCountry": "MA"
+   },
    "sameAs": [
     "https://www.linkedin.com/company/147073685"
    ]
@@ -73,7 +79,7 @@
    "breadcrumb": {
     "@id": "https://mosaid.ma/logiciel-cheques-lcn-maroc.html#breadcrumb"
    },
-   "dateModified": "2026-12-06"
+   "dateModified": "2026-12-17"
   },
   {
    "@type": "BreadcrumbList",
@@ -140,6 +146,30 @@
       "@type": "Answer",
       "text": "Le portefeuille de chèques et de LCN est inclus dans les formules Pro (799 DH HT/mois) et Marchés (1 600 DH HT/mois)."
      }
+    },
+    {
+     "@type": "Question",
+     "name": "Comment suivre une LCN impayée ?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Vous enregistrez la date de l’avis et le motif de rejet. Le titre passe en impayé et le solde du client ou du fournisseur reflète aussitôt la réalité."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Mosaid se connecte-t-il à ma banque pour les remises ?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Non. Le suivi bancaire repose sur l’import de votre relevé CSV ou Excel. Le rapprochement retrouve les titres par leur numéro pour marquer les encaissements et repérer un rejet."
+     }
+    },
+    {
+     "@type": "Question",
+     "name": "Peut-on escompter ou endosser une LCN dans Mosaid ?",
+     "acceptedAnswer": {
+      "@type": "Answer",
+      "text": "Non. L’escompte de LCN, l’endossement d’un effet reçu vers un fournisseur et les virements internationaux ne font pas partie de l’offre actuelle."
+     }
     }
    ]
   }
@@ -148,7 +178,7 @@
 </script>
 <link rel="preload" href="fonts/archivo-latin-var.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="styles.css?v=1aacc646">
-<link rel="stylesheet" href="pages.css?v=bf546f96">
+<link rel="stylesheet" href="pages.css?v=8c558e9d">
 <script>document.documentElement.classList.add('js')</script>
 <script src="consent.js?v=ba2198d5" defer></script>
 <script src="main.js?v=fc55bf5d" defer></script>
@@ -243,11 +273,15 @@
     </div>
   </div>
   <div class="wrap doc__wrap">
-    <nav class="toc" aria-label="Sur cette page"><p class="toc__h">Sur cette page</p><ul><li><a href="#portefeuille">Portefeuille</a></li><li><a href="#remises">Remises en banque</a></li><li><a href="#impression">Carnets et impression</a></li><li><a href="#limites-cheques">Limites et formule</a></li><li><a href="#faq">Questions fréquentes</a></li></ul></nav>
+    <nav class="toc" aria-label="Sur cette page"><p class="toc__h">Sur cette page</p><ul><li><a href="#portefeuille">Portefeuille</a></li><li><a href="#ecran-portefeuille">Écran du portefeuille</a></li><li><a href="#remises">Remises en banque</a></li><li><a href="#impression">Carnets et impression</a></li><li><a href="#limites-cheques">Limites et formule</a></li><li><a href="#prix">Prix</a></li><li><a href="#mosaid-finance">Mosaid Finance (Beta)</a></li><li><a href="#creer-compte">Créer mon compte</a></li><li><a href="#faq">Questions fréquentes</a></li></ul></nav>
     <section class="doc__sec" id="portefeuille" aria-labelledby="h-portefeuille">
       <h2 id="h-portefeuille">Un seul portefeuille pour vos chèques et LCN</h2>
       <p>Entre entreprises au Maroc, une large part des règlements passe par chèque ou par lettre de change normalisée (LCN de banque au Maroc). Dans Mosaid, chaque titre reçu d’un client ou émis à un fournisseur suit un cycle clair : <strong>en portefeuille → déposé → encaissé</strong>, ou <strong>impayé / annulé</strong>.</p>
 <ul><li>filtres directs : « À déposer cette semaine », « En retard », « Impayés » et vue « Fournisseurs » pour les titres émis ;</li><li>recherche par client, fournisseur ou numéro de titre ;</li><li>lien direct entre le titre, les factures réglées et le relevé du partenaire.</li></ul>
+    </section>
+    <section class="doc__sec" id="ecran-portefeuille" aria-labelledby="h-ecran-portefeuille">
+      <h2 id="h-ecran-portefeuille">Le portefeuille de chèques et LCN dans Mosaid</h2>
+      <p>Le portefeuille classe les titres par état : en portefeuille, déposé, encaissé. Chaque carte montre le client, le numéro du chèque ou de la LCN, l’échéance, le montant et les jours de retard ; les totaux en portefeuille et impayés sont en haut.</p><figure class="doc__fig"><img src="img/shots/app-portefeuille-fr.webp" width="1280" height="631" alt="Portefeuille de chèques et LCN dans Mosaid, classé en portefeuille, déposé et encaissé, avec les jours de retard (données fictives)" loading="lazy" decoding="async"><figcaption>Le portefeuille de chèques et LCN d’une entreprise de démonstration (Données fictives).</figcaption></figure>
     </section>
     <section class="doc__sec" id="remises" aria-labelledby="h-remises">
       <h2 id="h-remises">Bordereaux de remise et rapprochement bancaire</h2>
@@ -264,7 +298,25 @@
       <p>Mosaid ne se connecte pas directement à votre banque : le suivi bancaire repose sur l’import de votre relevé CSV ou Excel. L’escompte de LCN, l’endossement d’un effet reçu vers un fournisseur et les virements internationaux ne font pas partie de l’offre actuelle.</p>
 <p>Le portefeuille de chèques et LCN fait partie des formules <strong>Pro</strong> (799 DH HT/mois) et <strong>Marchés</strong> (1 600 DH HT/mois), avec 7 jours d’essai et 200 Crédits IA inclus, puis trente jours en lecture seule. Voir la <a href="tarifs.html">page des tarifs</a>.</p>
     </section>
-    <section class="doc__sec faq" id="faq" aria-labelledby="h-faq"><h2 id="h-faq">Questions fréquentes</h2><details><summary>Mosaid imprime-t-il le montant en lettres en français et en arabe ?</summary><p>Oui. Lors de l’impression d’un chèque ou d’une LCN sur vos formules bancaires, Mosaid génère le PDF à taille réelle avec le montant en chiffres et en toutes lettres, en français ou en arabe, calibré pour votre imprimante.</p></details><details><summary>Un chèque imprimé puis gâché fausse-t-il mes comptes ?</summary><p>Non. L’écriture de paiement n’est passée qu’au moment où vous confirmez la remise effective avec votre code PIN. Une feuille gâchée ou annulée avant remise est simplement archivée dans le registre du carnet sans mouvement financier.</p></details><details><summary>Dans quelle formule trouve-t-on le module Chèques et LCN ?</summary><p>Le portefeuille de chèques et de LCN est inclus dans les formules Pro (799 DH HT/mois) et Marchés (1 600 DH HT/mois).</p></details></section>
+    <section class="doc__sec" id="prix" aria-labelledby="h-prix">
+      <h2 id="h-prix">Prix : ce que coûte Mosaid</h2>
+      <p>Le portefeuille de chèques et LCN est dans les formules Pro et Marchés.</p>
+<table><thead><tr><th scope="col">Formule</th><th scope="col">Prix mensuel</th><th scope="col">Utilisateurs</th><th scope="col">Crédits IA par mois</th></tr></thead><tbody><tr><th scope="row">Basic</th><td>299 DH HT</td><td>1 à 2</td><td>2 000</td></tr><tr><th scope="row">Pro</th><td>799 DH HT</td><td>3 à 8</td><td>5 500</td></tr><tr><th scope="row">Marchés</th><td>1 600 DH HT</td><td>Illimités</td><td>11 000</td></tr></tbody></table>
+<p>Pour suivre vos chèques et LCN, prenez au moins la formule Pro à 799 DH HT par mois. L’abonnement annuel inclut 2 mois offerts. Prix en DH HT, TVA 20 % en sus. Pour une activation mensuelle, contactez Mosaid. Le virement bancaire est disponible pour 6 ou 12 mois payés d’avance. L’essai de 7 jours inclut 200 Crédits IA, sans carte bancaire. Consultez les <a href="tarifs.html">tarifs et les recharges de Crédits IA</a>.</p>
+    </section>
+    <section class="doc__sec" id="mosaid-finance" aria-labelledby="h-mosaid-finance">
+      <h2 id="h-mosaid-finance"><bdi dir="ltr">Mosaid Finance</bdi> <small class="tag-beta">Beta</small> : la trésorerie de la semaine</h2>
+      <p>Un chèque déposé peut encore être rejeté : la trésorerie doit le savoir. <bdi dir="ltr">Mosaid Finance</bdi> <small class="tag-beta">Beta</small> lit les pièces déjà saisies dans Mosaid et répond à une question simple : aurez-vous de quoi payer vendredi ?</p>
+<ul><li><strong>Synthèse hebdomadaire</strong> : factures fournisseurs à payer cette semaine, factures clients impayées plus de 45 jours après leur échéance, et, si le portefeuille est activé, chèques et LCN à encaisser et LCN émises à décaisser ;</li><li><strong>Créances clients</strong> : le solde par client et par document, les jours de retard et un brouillon de relance que vous adaptez et envoyez vous-même ;</li><li><strong>Chèques et LCN</strong> : les effets en attente séparés de ceux dont le rejet a été enregistré ;</li><li><strong>Prévision de trésorerie sur 13 semaines</strong>, avec et sans les encaissements attendus.</li></ul>
+<p>Mosaid Finance est en version Beta. Dans les entreprises où elle est activée, le propriétaire et les personnes qui disposent des droits financiers l’ouvrent ; les pages disponibles dépendent de la formule et des droits de chacun. Détail des quatre vues : <a href="mosaid-finance.html">Mosaid Finance</a>.</p>
+    </section>
+    <section class="doc__sec" id="creer-compte" aria-labelledby="h-creer-compte">
+      <h2 id="h-creer-compte">Créer mon compte : démarrer l’essai gratuit</h2>
+      <ol><li><strong>Remplissez le formulaire</strong> « Créer mon compte » : nom de l’entreprise, ICE (15 chiffres), métier principal, ville, langue de l’application, puis nom du gérant, e-mail professionnel et téléphone.</li><li><strong>Confirmez votre adresse e-mail</strong> avec le lien reçu, choisissez votre mot de passe et votre code PIN.</li><li><strong>Enregistrez les chèques et LCN que vous avez en main</strong></li><li><strong>Décidez après l’essai</strong> : sans abonnement, le compte reste en lecture seule pendant trente jours avant verrouillage, et vos données sont conservées.</li></ol>
+<p>Essai gratuit 7 jours (200 Crédits IA inclus, sans carte bancaire). Pour vous abonner, consultez les <a href="tarifs.html">tarifs</a>.</p>
+<div class="doc__actions"><a class="btn btn--primary btn--lg" href="inscription/" data-cta="signup">Créer mon compte</a></div>
+    </section>
+    <section class="doc__sec faq" id="faq" aria-labelledby="h-faq"><h2 id="h-faq">Questions fréquentes</h2><details><summary>Mosaid imprime-t-il le montant en lettres en français et en arabe ?</summary><p>Oui. Lors de l’impression d’un chèque ou d’une LCN sur vos formules bancaires, Mosaid génère le PDF à taille réelle avec le montant en chiffres et en toutes lettres, en français ou en arabe, calibré pour votre imprimante.</p></details><details><summary>Un chèque imprimé puis gâché fausse-t-il mes comptes ?</summary><p>Non. L’écriture de paiement n’est passée qu’au moment où vous confirmez la remise effective avec votre code PIN. Une feuille gâchée ou annulée avant remise est simplement archivée dans le registre du carnet sans mouvement financier.</p></details><details><summary>Dans quelle formule trouve-t-on le module Chèques et LCN ?</summary><p>Le portefeuille de chèques et de LCN est inclus dans les formules Pro (799 DH HT/mois) et Marchés (1 600 DH HT/mois).</p></details><details><summary>Comment suivre une LCN impayée ?</summary><p>Vous enregistrez la date de l’avis et le motif de rejet. Le titre passe en impayé et le solde du client ou du fournisseur reflète aussitôt la réalité.</p></details><details><summary>Mosaid se connecte-t-il à ma banque pour les remises ?</summary><p>Non. Le suivi bancaire repose sur l’import de votre relevé CSV ou Excel. Le rapprochement retrouve les titres par leur numéro pour marquer les encaissements et repérer un rejet.</p></details><details><summary>Peut-on escompter ou endosser une LCN dans Mosaid ?</summary><p>Non. L’escompte de LCN, l’endossement d’un effet reçu vers un fournisseur et les virements internationaux ne font pas partie de l’offre actuelle.</p></details></section>
     
     
     <section class="doc__sec" aria-labelledby="h-related"><h2 id="h-related">À lire aussi</h2><ul class="related"><li><a href="logiciel-gestion-commerciale-negoce.html"><strong>Ventes et gestion commerciale</strong><span>Devis, factures, tarifs de gros, crédit client, retours et CRM.</span></a></li><li><a href="comptabilite-facturation-maroc.html"><strong>Logiciel de facturation Maroc</strong><span>Devis, factures, TVA du mois, règlements et rapprochement bancaire.</span></a></li><li><a href="securite-donnees.html"><strong>Sécurité et données</strong><span>Code PIN à 6 chiffres, rôles, sauvegardes nocturnes et transparence sur les données.</span></a></li></ul></section>

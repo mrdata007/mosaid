@@ -3,11 +3,11 @@
 // (docs/seo/README.md, "What the pages may claim"); prices exactly as on tarifs.html; no customer, rating or statistic invented;
 // worked examples are labelled as invented figures.
 
-const PRICE = (lead, formule) => ({
+export const PRICE = (lead, formule) => ({
   id: 'prix', h2: 'Prix : ce que coûte Mosaid', toc: 'Prix',
   body: `<p>${lead}</p>
 <table><thead><tr><th scope="col">Formule</th><th scope="col">Prix mensuel</th><th scope="col">Utilisateurs</th><th scope="col">Crédits IA par mois</th></tr></thead><tbody><tr><th scope="row">Basic</th><td>299 DH HT</td><td>1 à 2</td><td>2 000</td></tr><tr><th scope="row">Pro</th><td>799 DH HT</td><td>3 à 8</td><td>5 500</td></tr><tr><th scope="row">Marchés</th><td>1 600 DH HT</td><td>Illimités</td><td>11 000</td></tr></tbody></table>
-<p>${formule} L’abonnement annuel inclut 2 mois offerts. Pour une activation mensuelle, contactez Mosaid. Le virement bancaire est disponible pour 6 ou 12 mois payés d’avance. L’essai de 7 jours inclut 200 Crédits IA, sans carte bancaire. Consultez les <a href="tarifs.html">tarifs et les recharges de Crédits IA</a>.</p>`,
+<p>${formule} L’abonnement annuel inclut 2 mois offerts. Prix en DH HT, TVA 20 % en sus. Pour une activation mensuelle, contactez Mosaid. Le virement bancaire est disponible pour 6 ou 12 mois payés d’avance. L’essai de 7 jours inclut 200 Crédits IA, sans carte bancaire. Consultez les <a href="tarifs.html">tarifs et les recharges de Crédits IA</a>.</p>`,
 });
 
 const CLUSTER = {
