@@ -95,6 +95,8 @@ export interface ColumnDef<Row> {
 /** What a live selection action's dialog gets: the chosen rows' ids (in the list's order) and a way to close. */
 export interface SelectionDialogProps {
   ids: string[];
+  /** The matching rows as shown at click time, for revisions on a bulk write. */
+  rows?: readonly unknown[];
   onClose: () => void;
 }
 

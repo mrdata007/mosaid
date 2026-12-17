@@ -28,6 +28,16 @@ describe('delivery plan (pure)', () => {
   const open = demoOrder('open');
   const [l1, l2] = open.lines;
 
+  it('offers only the ordered quantities still available to new drafts', () => {
+    const linked = { ...l1!, availableLineQty: '0.000' };
+    const partial = { ...l2!, availableLineQty: '2.125' };
+    expect(canDeliver({ ...open, lines: [linked] })).toBe(false);
+    expect(deliverableLines({ ...open, lines: [linked, partial] })).toMatchObject([
+      { orderLineId: partial.orderLineId, remaining: 2.125 },
+    ]);
+  });
+
+
   it('only item lines of an open order with something left; quantities start at what is left', () => {
     expect(deliverableLines(open).map((l) => [l.orderLineId, l.remaining])).toEqual([
       [l1!.orderLineId, 2],

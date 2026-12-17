@@ -368,11 +368,15 @@ export const SALES_ENTRIES = [
           -- 0077 / 0780: app.order_line_invoicing (basis by the item invoice policy, posted credit notes with return lower delivered & basis).
           lines AS (
             SELECT l.*, f.ordered, f.invoice_policy, f.delivered, f.invoiced, f.basis, coalesce(rt.q, 0) AS returned,
+                   coalesce(a.allocated, 0) AS allocated,
                    CASE WHEN l.qty_base IS NULL OR l.qty_base = 0 THEN 1::numeric ELSE l.qty / l.qty_base END AS to_line
               FROM public.sales_order_lines l JOIN o ON o.id = l.sales_order_id
               JOIN app.order_line_invoicing(ARRAY(SELECT x.id FROM public.sales_order_lines x JOIN o ON o.id = x.sales_order_id
                                                    WHERE x.company_id = app.current_company_id())) f ON f.order_line_id = l.id
               LEFT JOIN returned rt ON rt.id = l.id
+               LEFT JOIN (SELECT order_line_id, sum(allocated) AS allocated
+                            FROM app.draft_order_allocations('delivery', $1)
+                           GROUP BY order_line_id) a ON a.order_line_id = l.id
              WHERE l.company_id = app.current_company_id()
           ),
           p AS (
@@ -419,6 +423,8 @@ export const SALES_ENTRIES = [
                                       -- Line unit (verdict V4 doubt a): base figure x qty / qty_base, 3 decimals,
                                       -- the base figure itself when the line has no base quantity.
                                       'deliveredLineQty', round(l.delivered * l.to_line, 3)::numeric(14,3)::text,
+                                      'availableLineQty', CASE WHEN l.delivered IS NOT NULL THEN
+                                        round(greatest(l.ordered - l.delivered - l.returned - l.allocated, 0) * l.to_line, 3)::numeric(14,3)::text END,
                                       'invoicedLineQty', round(l.invoiced * l.to_line, 3)::numeric(14,3)::text,
                                       'toInvoiceLineQty',
                                         round(greatest(l.basis - l.invoiced, 0) * l.to_line, 3)::numeric(14,3)::text,

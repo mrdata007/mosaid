@@ -466,3 +466,24 @@ describe('§3 orders.calendar', () => {
     expect([r.rows.length, r.truncated]).toEqual([500, true]);
   });
 });
+
+it('allocates a draft delivery against the order, releases it once and keeps delivered quantities unchanged', async () => {
+  const company = await seedInvoicing(t, 'TEST sales draft allocation');
+  const sales = tok(company, 'ventes');
+  const orderId = await woodOrder(company, 10);
+  const id = await draftDn(company, orderId, 6);
+  const note = () => data('deliveries.get', sales, { deliveryNoteId: id });
+  const order = () => data('orders.get', sales, { orderId });
+  expect(await note()).toMatchObject({ allocationReleased: false, allocationVersion: 0, lines: [{ allocatedQtyBase: '6.000' }] });
+  expect(await order()).toMatchObject({ lines: [{ deliveredLineQty: '0.000', availableLineQty: '4.000' }] });
+  const release = { clientEventId: randomUUID(), drafts: [{ id, version: 0 }], allocate: false };
+  expect((await call('deliveries.set_allocation', tok(company, 'worker'), release)).status).toBe(403);
+  expect(await data('deliveries.set_allocation', sales, release)).toEqual({ id });
+  expect(await data('deliveries.set_allocation', sales, release)).toEqual({ id });
+  expect(await note()).toMatchObject({ status: 'draft', allocationReleased: true, allocationVersion: 1 });
+  expect(await order()).toMatchObject({ lines: [{ deliveredLineQty: '0.000', availableLineQty: '10.000' }] });
+  expect(await data('deliveries.set_allocation', sales, {
+    clientEventId: randomUUID(), drafts: [{ id, version: 1 }], allocate: true,
+  })).toEqual({ id });
+  expect(await note()).toMatchObject({ allocationReleased: false, allocationVersion: 2 });
+});

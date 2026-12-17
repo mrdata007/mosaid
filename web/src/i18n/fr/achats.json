@@ -301,6 +301,7 @@
       "keptDraft": "La réception est gardée en brouillon : validez-la depuis son écran.",
       "posted": "Réception validée : le stock est mis à jour",
       "drafted": "Réception enregistrée en brouillon",
+      "allAllocated": "Les quantités restantes sont réservées sur des réceptions en brouillon. Ouvrez la réception concernée pour la valider ou annuler sa réservation.",
       "allReceived": "Tout est déjà reçu sur cette commande."
     },
     "cancel": {

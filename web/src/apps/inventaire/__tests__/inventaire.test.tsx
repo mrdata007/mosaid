@@ -4,7 +4,7 @@
 // that wrote nothing), stock on hand (a site store only when the server sends it), the ledger, the product smart
 // buttons and the location form's save input.
 import { checkReorder, missingQty, reorderState } from '../reassort.dialog';
-import { itemsList, receiptsGet, stockOnHand, deliveriesGet, deliveriesList, deliveriesPost, deliveriesSetLocation, receiptsUpdate, invoicesCreateFromDeliveries, mePermissions, stockByLocation, stockMoves, stockReorder, stockTransferBatch, receiptsDraft, receiptsPost, stockScrap, stockTransfer, transfersGet, type OpInput } from '@erp/contract';
+import { itemsList, receiptsSetAllocation, deliveriesSetAllocation, deliveriesCreate, receiptsGet, stockOnHand, deliveriesGet, deliveriesList, deliveriesPost, deliveriesSetLocation, receiptsUpdate, invoicesCreateFromDeliveries, mePermissions, stockByLocation, stockMoves, stockReorder, stockTransferBatch, receiptsDraft, receiptsPost, stockScrap, stockTransfer, transfersGet, type OpInput } from '@erp/contract';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -26,7 +26,7 @@ import { APPS, firstAction, visibleApps, visibleMenu } from '../../registry';
 import { INVENTAIRE } from '../app';
 import { LOCATION_FORM, locationSaveInput, locationDraft } from '../configuration';
 import { StockEvent, withStockEvent } from '../events';
-import { demoReceipts, INV_DELIVERIES, INV_LOCATIONS, INV_RECEIPTS, invItemId, inventaireServer, locId, onlyMissing, type InventaireOptions } from '../fixtures';
+import { demoReceipts, demoDeliveries, INV_DELIVERIES, INV_LOCATIONS, INV_RECEIPTS, invItemId, inventaireServer, locId, onlyMissing, type InventaireOptions } from '../fixtures';
 import { overviewCards } from '../overview';
 import { DEFAULT_LOCATION, newReceiptLines, receiptActions, receiptDraft, receiptCreateEvent, saveReceipt, validateReceipt } from '../receptions';
 import { isStockSiteScoped, movePath, stockSmartButtons, type StockProduct } from '../stock';
@@ -1316,5 +1316,177 @@ describe('W3-D: multi-store BL, multi-line transfers, per-store stock, reorder o
     const rowPartial = screen.getByRole('row', { name: /IT-0103/ });
     expect(within(rowPartial).getByText('5,00')).toBeInTheDocument();
     expect(within(rowPartial).getByText('3,00')).toBeInTheDocument();
+  });
+});
+
+describe('Inventaire · interventions sur un bon', () => {
+  async function gear(user: ReturnType<typeof userEvent.setup>, name: string) {
+    await user.click(await screen.findByRole('button', { name: 'Actions' }));
+    await user.click(await screen.findByRole('menuitem', { name }));
+    return within(await screen.findByRole('dialog', { name }));
+  }
+
+  it('releases the linked receipt version once on retry, with no cancellation or posting', async () => {
+    const rec = { ...demoReceipts()[0]!, allocationVersion: 7, allocationReleased: false };
+    const { user, calls } = renderAt(`/a/inventaire/receptions/${rec.id}`, {
+      first: [failure(receiptsSetAllocation, 503, 'internal')],
+      overrides: [fixture(receiptsGet, rec), fixture(receiptsSetAllocation, { id: rec.id })],
+    });
+    const modal = await gear(user, 'Annuler la réservation');
+    expect(modal.getByText(/Le stock physique ne change pas/)).toBeInTheDocument();
+    expect(calls(receiptsSetAllocation.name)).toHaveLength(0);
+    const submit = modal.getByRole('button', { name: 'Libérer les quantités réservées' });
+    await user.click(submit);
+    expect(await modal.findByRole('alert')).toHaveTextContent(/réessayez/);
+    await user.click(submit);
+    await waitFor(() => expect(calls(receiptsSetAllocation.name)).toHaveLength(2));
+    const sent = calls(receiptsSetAllocation.name);
+    expect(sent[0]!.input).toEqual({ clientEventId: expect.any(String), drafts: [{ id: rec.id, version: 7 }], allocate: false });
+    expect(sent[1]!.input).toEqual(sent[0]!.input);
+    expect(calls('receipts.cancel')).toHaveLength(0);
+    expect(calls(receiptsPost.name)).toHaveLength(0);
+  });
+
+  it('offers reallocation instead of posting on a released delivery and handles a stale version', async () => {
+    const rec = { ...demoDeliveries()[0]!, allocationVersion: 2, allocationReleased: true };
+    const { user, calls } = renderAt(`/a/inventaire/livraisons/${rec.id}`, {
+      permissions: [...STOREKEEPER, 'sales.manage'],
+      overrides: [fixture(deliveriesGet, rec), failure(deliveriesSetAllocation, 409, 'value_changed')],
+    });
+    const reserve = await screen.findByRole('button', { name: 'Réserver à nouveau' });
+    expect(screen.queryByRole('button', { name: 'Valider' })).toBeNull();
+    await user.click(reserve);
+    const modal = within(await screen.findByRole('dialog', { name: 'Réserver à nouveau' }));
+    await user.click(modal.getByRole('button', { name: 'Réserver à nouveau' }));
+    expect(await modal.findByRole('alert')).toHaveTextContent(/Vérifiez les quantités/);
+    expect(calls(deliveriesSetAllocation.name)[0]!.input).toMatchObject({ drafts: [{ id: rec.id, version: 2 }], allocate: true });
+    expect(calls(deliveriesPost.name)).toHaveLength(0);
+  });
+
+  it('shows planned operations on an unnumbered note and preserves the query when closing', async () => {
+    const rec = demoDeliveries()[0]!;
+    rec.lines[0]!.allocatedQtyBase = '21.000';
+    const { user, router, calls } = renderAt(`/a/inventaire/livraisons/${rec.id}?f=draft`, {
+      overrides: [fixture(deliveriesGet, rec)],
+    });
+    await user.click(await screen.findByRole('button', { name: 'Opérations détaillées' }));
+    const modal = within(await screen.findByRole('dialog', { name: 'Opérations détaillées' }));
+    expect(calls(stockMoves.name)).toHaveLength(0);
+    expect(modal.getByText(/Ces quantités sont prévues/)).toBeInTheDocument();
+    expect(modal.getByText(/Réservé sur la commande/)).toHaveTextContent('21');
+    await user.click(modal.getByText('Fermer', { selector: 'button' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(router.state.location.search).toBe('?f=draft');
+  });
+
+  it('a receipt copy retains the quantities, no order, old lot, scan, or financial amounts', async () => {
+    const { user, inv, calls } = renderAt(`/a/inventaire/receptions/${INV_RECEIPTS.posted}`);
+    const source = inv.receipts.get(INV_RECEIPTS.posted)!;
+    Object.assign(source.lines[0]!, { batchNumber: 'TEST-L1', expiryDate: '2028-01-01', lineTotalCentimes: 56565 });
+    const modal = await gear(user, 'Dupliquer');
+    expect(calls(receiptsDraft.name)).toHaveLength(0);
+    await user.click(modal.getByRole('button', { name: 'Créer le brouillon' }));
+    await waitFor(() => expect(calls(receiptsDraft.name)).toHaveLength(1));
+    const sent = calls(receiptsDraft.name)[0]!.input as OpInput<typeof receiptsDraft>;
+    expect(sent).toMatchObject({ supplierId: source.supplierId, purchaseOrderId: null, photoPath: null,
+      lines: [{ itemId: invItemId(2), qty: 500, batchNumber: null, expiryDate: null, poLineId: null }] });
+    expect(sent.lines![0]).not.toHaveProperty('lineTotalCentimes');
+    expect(calls(receiptsPost.name)).toHaveLength(0);
+    expect(source.status).toBe('posted');
+  });
+
+  it('delivery duplication keeps the store and client but does not transfer goods or reopen the order', async () => {
+    const { user, calls, inv } = renderAt(`/a/inventaire/livraisons/${INV_DELIVERIES.posted}`, {
+      permissions: [...STOREKEEPER, 'sales.manage'],
+    });
+    const source = inv.deliveries.get(INV_DELIVERIES.posted)!;
+    const modal = await gear(user, 'Dupliquer');
+    await user.click(modal.getByRole('button', { name: 'Créer le brouillon' }));
+    await waitFor(() => expect(calls(deliveriesCreate.name)).toHaveLength(1));
+    expect(calls(deliveriesCreate.name)[0]!.input).toMatchObject({ customerId: source.customerId,
+      salesOrderId: null, locationId: source.locationId, lines: [{ itemId: invItemId(2), qty: 50 }] });
+    expect(calls(deliveriesPost.name)).toHaveLength(0);
+    expect(source.status).toBe('posted');
+  });
+
+  it('list release uses the selected receipt revision and rejects mixed valid and posted rows as a whole', async () => {
+    const { user, inv, calls } = renderAt('/a/inventaire/receptions', {
+      overrides: [fixture(receiptsSetAllocation, { id: INV_RECEIPTS.draft })],
+    });
+    Object.assign(inv.receipts.get(INV_RECEIPTS.draft)!, { allocationVersion: 5, allocationReleased: false });
+    const draft = await screen.findByRole('row', { name: /17\/11\/2026/ });
+    const posted = screen.getByRole('row', { name: /BRF-2026-0041/ });
+    await user.click(within(draft).getByRole('checkbox'));
+    await user.click(within(posted).getByRole('checkbox'));
+    const button = () => screen.getByRole('button', { name: 'Annuler la réservation' });
+    await user.click(button());
+    const modal = within(await screen.findByRole('dialog', { name: 'Annuler la réservation' }));
+    expect(modal.getByRole('alert')).toHaveTextContent(/Sélectionnez uniquement/);
+    expect(modal.queryByRole('button', { name: 'Libérer les quantités réservées' })).toBeNull();
+    await user.click(modal.getByRole('button', { name: 'Annuler' }));
+    await user.click(within(posted).getByRole('checkbox'));
+    await user.click(button());
+    await user.click(await screen.findByRole('button', { name: 'Libérer les quantités réservées' }));
+    await waitFor(() => expect(calls(receiptsSetAllocation.name)).toHaveLength(1));
+    expect(calls(receiptsSetAllocation.name)[0]!.input).toMatchObject({
+      allocate: false, drafts: [{ id: INV_RECEIPTS.draft, version: 5 }],
+    });
+  });
+
+  it('quarantines only after a reason, explicit lot, available quantity and confirmation, with safe retry', async () => {
+    const lot = lotRow(77, 'TEST-OLD', '2020-01-01', '3.000');
+    const { user, inv, calls } = renderAt(`/a/inventaire/livraisons/${INV_DELIVERIES.draft}`, {
+      first: [failure(stockScrap, 503, 'internal')],
+      overrides: [fixture(stockOnHand, lotPage([lot, lotRow(2, 'TEST-OTHER', null, '25.000', locId(2))]))],
+    });
+    const modal = await gear(user, 'Mettre au rebut');
+    const select = await modal.findByRole('combobox', { name: 'Lot' });
+    expect(modal.queryByText(/TEST-OTHER/)).toBeNull();
+    await user.selectOptions(select, lot.batchId);
+    expect(modal.getByText('01/01/2020')).toBeInTheDocument();
+    const qty = modal.getByRole('textbox', { name: /Quantité/ });
+    await user.type(qty, '4');
+    await user.type(modal.getByRole('textbox', { name: /Motif/ }), 'Périmé');
+    const check = modal.getByRole('button', { name: 'Vérifier le mouvement' });
+    await user.click(check);
+    expect(modal.getByRole('alert')).toHaveTextContent(/quantité disponible/);
+    await user.clear(qty);
+    await user.type(qty, '2,5');
+    await user.click(check);
+    expect(qty).toBeDisabled();
+    expect(calls(stockScrap.name)).toHaveLength(0);
+    const confirm = modal.getByRole('button', { name: 'Confirmer la mise au rebut' });
+    await user.click(confirm);
+    expect(await modal.findByRole('alert')).toHaveTextContent(/réessayez/);
+    expect(select).toBeDisabled();
+    await user.click(confirm);
+    await waitFor(() => expect(calls(stockScrap.name)).toHaveLength(2));
+    const sent = calls(stockScrap.name);
+    expect(sent[0]!.input).toMatchObject({ itemId: invItemId(1), fromLocationId: locId(1),
+      batchId: lot.batchId, qtyBase: 2.5, reason: 'Périmé' });
+    expect(sent[1]!.input).toEqual(sent[0]!.input);
+    expect(inv.deliveries.get(INV_DELIVERIES.draft)!.status).toBe('draft');
+  });
+
+  it('a posted receipt constrains quarantine to its own lot and store', async () => {
+    const here = lotRow(1, 'TEST-HERE', null, '8.000');
+    const other = lotRow(2, 'TEST-ELSE', null, '25.000');
+    const { user, inv, calls } = renderAt(`/a/inventaire/receptions/${INV_RECEIPTS.posted}`, {
+      overrides: [fixture(stockOnHand, lotPage([other, here]))],
+    });
+    Object.assign(inv.receipts.get(INV_RECEIPTS.posted)!.lines[0]!, { itemId: invItemId(1), batchNumber: here.batchNumber });
+    const modal = await gear(user, 'Mettre au rebut');
+    expect(await modal.findByText('TEST-HERE')).toBeInTheDocument();
+    expect(modal.queryByText(/TEST-ELSE/)).toBeNull();
+    expect(calls(stockScrap.name)).toHaveLength(0);
+  });
+
+  it('an observer can print a receipt without seeing stock writes', async () => {
+    const { user } = renderAt(`/a/inventaire/receptions/${INV_RECEIPTS.posted}`, {
+      permissions: ['stock.view_movements', 'purchases.view'],
+    });
+    await user.click(await screen.findByRole('button', { name: 'Actions' }));
+    expect(screen.getByRole('menuitem', { name: 'Imprimer' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: /Dupliquer|Mettre au rebut|Annuler la réservation/ })).toBeNull();
   });
 });

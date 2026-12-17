@@ -3,6 +3,7 @@
 // partners.view, so prices and suppliers are visible). Amounts are the stored line values summed.
 import { z } from 'zod';
 import { defineOp } from '../op.js';
+import { SetDraftAllocation } from './draft-allocation.js';
 import { Decimal, GroupKey, Id, IdAnswer, listPage, listQuery, Ok, PhotoPath, PositiveQty, Timestamp } from './common.js';
 import { ActivityState, IsoDate } from './sales.js';
 
@@ -301,7 +302,15 @@ export const itemsPurchaseHistory = defineOp({
   ),
 });
 
+export const receiptsSetAllocation = defineOp({
+  name: 'receipts.set_allocation',
+  input: SetDraftAllocation,
+  output: IdAnswer,
+});
+
 export const ReceiptRow = z.strictObject({
+  allocationReleased: z.boolean().optional(),
+  allocationVersion: z.number().int().nonnegative().optional(),
   id: Id,
   number: z.number().int().nullable(),
   year: z.number().int().nullable(),
@@ -352,6 +361,7 @@ export const receiptsGet = defineOp({
         lineTotalCentimes: z.number().int().nullable(),
         vatCentimes: z.number().int().nullable(),
         poLineId: Id.nullable(),
+        allocatedQtyBase: Decimal.nullable().optional(),
         /** W2-C: the item's name and whether it is lot-tracked (lot + expiry asked on the line); absent on older answers. */
         itemName: z.string().nullable().optional(),
         tracksBatches: z.boolean().optional(),
@@ -466,7 +476,7 @@ export const purchaseOrdersRemaining = defineOp({
   name: 'purchase_orders.remaining',
   input: z.strictObject({ purchaseOrderId: Id }),
   output: z.array(
-    z.strictObject({ poLineId: Id, itemId: Id, orderedQtyBase: Decimal, receivedQtyBase: Decimal, remainingQtyBase: Decimal, overQtyBase: Decimal }),
+    z.strictObject({ poLineId: Id, itemId: Id, orderedQtyBase: Decimal, receivedQtyBase: Decimal, remainingQtyBase: Decimal, availableQtyBase: Decimal.optional(), overQtyBase: Decimal }),
   ),
 });
 
@@ -556,6 +566,7 @@ export const PURCHASING_OPS = [
   purchaseOrdersGet,
   receiptsList,
   receiptsGet,
+  receiptsSetAllocation,
   purchaseOrdersCreate,
   purchaseOrdersUpdate,
   purchaseOrdersSend,

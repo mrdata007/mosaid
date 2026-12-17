@@ -520,3 +520,28 @@ it('reconciles a committed 5-unit draft to 2 units after a lost reply and posts 
   expect(await sql(`SELECT qty_base::text qty, value_centimes::int cost, vat_centimes::int vat FROM stock_movements
     WHERE company_id=$1 AND item_id=$2 AND movement_type='receipt'`, [B.co.companyId, B.cat.wood])).toEqual([{ qty: '2.000', cost: company!.basis === 'ht' ? 2000 : 2400, vat: 400 }]);
 });
+
+it('separates physical PO quantities from allocated drafts and rejects a stale release', async () => {
+  const company = await seedInvoicing(t, 'TEST purchase draft allocation');
+  const buyer = tok(company, 'achats');
+  const po = (await op('purchase_orders.create', buyer, {
+    clientEventId: randomUUID(), supplierId: company.p.supplier,
+    lines: [{ itemId: company.cat.wood, unitId: company.cat.piece, qty: 10, lineTotalCentimes: 12000, vatCentimes: 2000 }],
+  })).body.data!.id as string;
+  expect((await op('purchase_orders.send', buyer, { clientEventId: randomUUID(), purchaseOrderId: po })).status).toBe(200);
+  const remaining = async () => (await op('purchase_orders.remaining', buyer, { purchaseOrderId: po })).body.data as unknown as { poLineId: string }[];
+  const line = (await remaining())[0]!.poLineId;
+  const id = (await op('receipts.draft', buyer, { clientEventId: randomUUID(), supplierId: company.p.supplier,
+    purchaseOrderId: po, lines: [{ itemId: company.cat.wood, qty: 6, poLineId: line }] })).body.data!.id as string;
+  const receipt = async () => (await op('receipts.get', buyer, { receiptId: id })).body.data;
+  expect(await receipt()).toMatchObject({ allocationReleased: false, allocationVersion: 0, lines: [{ allocatedQtyBase: '6.000' }] });
+  expect(await remaining()).toMatchObject([{ receivedQtyBase: '0.000', remainingQtyBase: '10.000', availableQtyBase: '4.000' }]);
+  const release = { clientEventId: randomUUID(), drafts: [{ id, version: 0 }], allocate: false };
+  expect((await op('receipts.set_allocation', tok(company, 'worker'), release)).status).toBe(403);
+  expect(await op('receipts.set_allocation', buyer, release)).toMatchObject({ status: 200, body: { data: { id } } });
+  expect(await receipt()).toMatchObject({ status: 'draft', allocationReleased: true, allocationVersion: 1 });
+  expect(await remaining()).toMatchObject([{ receivedQtyBase: '0.000', remainingQtyBase: '10.000', availableQtyBase: '10.000' }]);
+  expect(await op('receipts.set_allocation', buyer, { ...release, clientEventId: randomUUID() })).toMatchObject({
+    status: 409, body: { code: 'value_changed' },
+  });
+});
