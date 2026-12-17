@@ -32,6 +32,22 @@ const legal: LegalAnswer = {
 const NOW = new Date('2026-12-06T10:00:00Z');
 const make = (lang?: 'fr' | 'ar') => salesPdfDoc('quote', header, legal, NOW, lang).doc;
 
+describe('non-fiscal pro forma attachment', () => {
+  it.each(['quote_proforma', 'order_proforma'] as const)('labels %s in both languages and prints a source reference only', (kind) => {
+    const source = kind === 'quote_proforma' ? 'DV-2026-0010' : 'BC-2026-0010';
+    for (const lang of ['fr', 'ar'] as const) {
+      const { doc, posted } = salesPdfDoc(kind, { ...header, status: kind === 'quote_proforma' ? 'sent' : 'open', displayNumber: source }, legal, NOW, lang);
+      expect(posted).toBe(false);
+      expect(doc.title).toBe(lang === 'fr' ? 'FACTURE PRO FORMA' : 'فاتورة أولية');
+      expect(doc.lang ?? 'fr').toBe(lang);
+      expect(doc.number).toBeNull();
+      expect(doc.dates.some(([, value]) => value === source)).toBe(true);
+      expect(doc.vatBreakdown).toBeNull();
+      expect(doc.totals).toEqual(make().totals);
+    }
+  });
+});
+
 /** Where each Latin (Helvetica) text piece starts on the page: the x of the Tm before its TJ. Arabic pieces are skipped. */
 function startsOf(bytes: Buffer): Map<string, number> {
   const out = new Map<string, number>();

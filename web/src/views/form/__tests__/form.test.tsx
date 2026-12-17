@@ -71,12 +71,12 @@ describe('form: read and states', () => {
   });
 
   it.each([
-    // pilot build: stubs (PRO FORMA, Annuler of an order) are not drawn; Envoyer par e-mail is live (flow gap #2)
-    ['sent', 'Envoyé', ['Envoyer par e-mail', 'Confirmer', 'Aperçu']],
+    // The production actions include pro formas for live quotes. Terminal states remain read-only.
+    ['sent', 'Envoyé', ['Envoyer par e-mail', 'Confirmer', 'Envoyer la facture pro forma', 'Aperçu']],
     // cancelled: read-only, no "Mettre en devis" (Fable task D)
     ['cancelled', 'Annulé', ['Aperçu']],
     // accepted: « Créer la facture » (the quote's order, flow gap #3)
-    ['accepted', 'Bon de commande', ['Créer la facture', 'Aperçu']],
+    ['accepted', 'Bon de commande', ['Créer la facture', 'Envoyer la facture pro forma', 'Aperçu']],
     ['refused', 'Refusé', ['Aperçu']],
   ] as const)('%s quote: current step "%s", buttons %j, nothing editable', async (status, step, buttons) => {
     renderForm(path(), [demoQuote(status)]);
@@ -335,7 +335,7 @@ describe('form: actions', () => {
       const { user, calls } = renderForm(path());
       await screen.findByRole('heading', { level: 1, name: 'Devis' });
       const bar = document.querySelector('.o-statusbar__buttons') as HTMLElement;
-      expect(within(bar).getAllByRole('button').map((b) => b.textContent)).toEqual(['Envoyer par e-mail', 'Confirmer', 'Aperçu']);
+      expect(within(bar).getAllByRole('button').map((b) => b.textContent)).toEqual(['Envoyer par e-mail', 'Envoyer la facture pro forma', 'Confirmer', 'Aperçu']);
       await user.click(within(bar).getByRole('button', { name: 'Confirmer' }));
       await waitFor(() => expect(calls('quotes.confirm')).toHaveLength(1));
       expect(await screen.findByText('Bon de commande', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');

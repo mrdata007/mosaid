@@ -1,6 +1,7 @@
 // ventes.md — Devis record rows. Real API, seeded volume. Each row checks the EFFECT (state / record / PDF), not "no error".
 import { test, type Page } from '@playwright/test';
 import { roleContext } from './ui.js';
+import { checkSalesMail } from './sales-mail.js';
 import { apiFor, clickForPdf, expect, fmt, gearItems, module_, openMenu, pdfText, ready, seed, Skip, take, takeBy, watch } from './kit.js';
 
 let page: Page | undefined;
@@ -59,7 +60,13 @@ test('ventes: devis record', async ({ browser }) => {
     expect(mail.attachments.length).toBe(1);
   });
 
-  await m.row(S, 'Envoyer la facture pro forma', async () => { throw new Skip('not in live: replica stub (absent from the live toolbar)'); });
+  await m.row(S, 'Envoyer la facture pro forma', async () => {
+    const { quoteId } = take('draft');
+    await go(quoteId);
+    const before = await quote(quoteId);
+    await checkSalesMail(page!, 'quote_proforma', quoteId, null);
+    expect(await quote(quoteId)).toMatchObject({ status: 'draft', displayNumber: before.displayNumber, ttcCentimes: before.ttcCentimes });
+  });
 
   await m.row(S, 'Confirmer', async () => {
     const c = take('draft');

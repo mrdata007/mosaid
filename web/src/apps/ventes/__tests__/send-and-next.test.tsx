@@ -18,10 +18,11 @@ import { ListView } from '../../../views/list/ListView';
 import { chatterServer } from '../../chatter-fixtures';
 import { comptaServer, ledgerInvoiceId } from '../../comptabilite/fixtures';
 import { companyServer, demoPlan } from '../../fixtures';
-import { ordersServer, ordersState } from '../commandes.fixtures';
+import { FORM_ORDERS, ordersServer, ordersState } from '../commandes.fixtures';
 import { FORM_INVOICES, invoicingServer, type InvoicingOptions } from '../factures.fixtures';
 import { demoQuote, demoQuotes, quotesFixture, salesServer } from '../fixtures';
 import { resetNextSteps } from '../next-step';
+import { SCREENS } from '../screens';
 import { defaultSendMessage } from '../send-document.messages';
 
 const VIEWS: ViewRenderers = {
@@ -82,6 +83,44 @@ const openSend = async (user: ReturnType<typeof userEvent.setup>, title = 'Envoy
 };
 const sendButton = (dialog: HTMLElement) => within(dialog).getByRole('button', { name: 'Envoyer' });
 
+describe('Pro forma and customer order mail', () => {
+  it.each([
+    ['quote_proforma', 'devis', DRAFT, null],
+    ['order_proforma', 'commandes', FORM_ORDERS.toInvoice, 'BC-2026-0087'],
+    ['order', 'commandes', FORM_ORDERS.toInvoice, 'BC-2026-0087'],
+  ] as const)('previews and explicitly sends %s once', async (kind, path, id, displayNumber) => {
+    const pro = kind !== 'order';
+    const action = pro ? 'Envoyer la facture pro forma' : 'Envoyer par e-mail';
+    const { user, sends, calls } = renderAt(`/a/ventes/${path}/${id}`, { routes: {
+      [PREPARE]: { status: 200, body: prepared({ kind, id, displayNumber, status: displayNumber ? 'open' : 'draft' }) },
+      [SEND]: { status: 200, body: { ...ok.body, markedSent: false } },
+    } });
+    const button = await screen.findByRole('button', { name: action });
+    expect(button.closest('[data-form]')).toHaveAttribute('data-form', SCREENS[path]!.form!.key);
+    await user.click(button);
+    const dialog = await screen.findByRole('dialog', { name: pro ? action : 'Envoyer le bon de commande par e-mail' });
+    const preview = await within(dialog).findByTestId('send-preview');
+    expect(preview).toHaveTextContent(pro ? 'Facture pro forma' : 'Bon de commande');
+    expect(preview).toHaveTextContent(pro ? (displayNumber ? 'Pro-forma-BC-2026-0087.pdf' : 'Pro-forma.pdf') : 'BC-2026-0087.pdf');
+    if (pro) expect(dialog).toHaveTextContent('aucun numéro fiscal');
+    expect(dialog).not.toHaveTextContent('le devis reçoit son numéro');
+    expect(sends()).toHaveLength(0);
+    await user.click(within(dialog).getByRole('button', { name: 'العربية' }));
+    expect(preview).toHaveTextContent(pro ? 'فاتورة أولية' : 'طلبية');
+    await user.dblClick(sendButton(dialog));
+    await waitFor(() => expect(sends()).toHaveLength(1));
+    expect(sends()[0]!.input).toMatchObject({ kind, id, language: 'ar' });
+    expect(calls('quotes.send')).toHaveLength(0);
+    expect(calls('invoices.create')).toHaveLength(0);
+  });
+
+  it('does not offer either order email to a read-only user', async () => {
+    renderAt(`/a/ventes/commandes/${FORM_ORDERS.toInvoice}`, { permissions: ['sales.view'] });
+    await screen.findByRole('heading', { name: 'BC-2026-0087' });
+    expect(screen.queryByRole('button', { name: /Envoyer/ })).toBeNull();
+  });
+});
+
 describe('Envoyer par e-mail — a quote', () => {
   it('shows what leaves (From, Reply-To, To, subject, message, PDF) and sends once, on the click only', async () => {
     const { user, sends, calls } = renderAt(`/a/ventes/devis/${DRAFT}`, { routes: { [PREPARE]: { status: 200, body: prepared() }, [SEND]: ok } });
@@ -113,8 +152,19 @@ describe('Envoyer par e-mail — a quote', () => {
     expect(sends()).toHaveLength(1);
   });
 
+  it('a sender without partners.edit can send once without offering or requesting a change to the customer', async () => {
+    const { user, sends } = renderAt(`/a/ventes/devis/${DRAFT}`, { permissions: [...MANAGER, 'partners.view'], routes: { [PREPARE]: { status: 200, body: prepared({ customerEmail: null }) }, [SEND]: ok } });
+    const dialog = await openSend(user);
+    const field = await within(dialog).findByLabelText('E-mail du client');
+    expect(within(dialog).queryByRole('checkbox', { name: 'Enregistrer cette adresse sur la fiche client' })).toBeNull();
+    await user.type(field, 'demande@example.test');
+    await user.click(sendButton(dialog));
+    await waitFor(() => expect(sends()).toHaveLength(1));
+    expect(sends()[0]!.input).toMatchObject({ to: 'demande@example.test', saveToCustomer: false });
+  });
+
   it('a card without e-mail: the person types the address; "Enregistrer cette adresse" is ticked by default and sent', async () => {
-    const { user, sends } = renderAt(`/a/ventes/devis/${DRAFT}`, { routes: { [PREPARE]: { status: 200, body: prepared({ customerEmail: null }) }, [SEND]: ok } });
+    const { user, sends } = renderAt(`/a/ventes/devis/${DRAFT}`, { permissions: [...MANAGER, 'partners.view', 'partners.edit'], routes: { [PREPARE]: { status: 200, body: prepared({ customerEmail: null }) }, [SEND]: ok } });
     const dialog = await openSend(user);
     expect(await within(dialog).findByText("Ce client n'a pas d'e-mail sur sa fiche. Tapez son adresse ci-dessous.")).toBeInTheDocument();
     const box = within(dialog).getByRole('checkbox', { name: 'Enregistrer cette adresse sur la fiche client' });
@@ -130,7 +180,7 @@ describe('Envoyer par e-mail — a quote', () => {
   });
 
   it('unticked: the address is used once and not kept; a card that has an e-mail shows no such box', async () => {
-    const { user, sends } = renderAt(`/a/ventes/devis/${DRAFT}`, { routes: { [PREPARE]: { status: 200, body: prepared({ customerEmail: null }) }, [SEND]: ok } });
+    const { user, sends } = renderAt(`/a/ventes/devis/${DRAFT}`, { permissions: [...MANAGER, 'partners.view', 'partners.edit'], routes: { [PREPARE]: { status: 200, body: prepared({ customerEmail: null }) }, [SEND]: ok } });
     const dialog = await openSend(user);
     await user.click(await within(dialog).findByRole('checkbox', { name: 'Enregistrer cette adresse sur la fiche client' }));
     await user.type(within(dialog).getByLabelText('E-mail du client'), 'une-fois@exemple.ma');
@@ -210,6 +260,35 @@ describe('Envoyer par e-mail — a quote', () => {
     await within(dialog).findByTestId('send-preview');
     await user.click(sendButton(dialog));
     expect(await within(dialog).findByRole('alert')).toHaveTextContent("L'e-mail n'est pas parti. Le devis est maintenant numéroté et marqué envoyé ; réessayez.");
+  });
+
+  it('keeps the quote numbering warning after refreshing a failed attachment against the sent status', async () => {
+    const { user, sends } = renderAt(`/a/ventes/devis/${DRAFT}`, { routes: {
+      [PREPARE]: [{ status: 200, body: prepared() }, { status: 200, body: prepared({ status: 'sent', displayNumber: 'DV-2026-0008' }) }],
+      [SEND]: [{ status: 502, body: { code: 'mail_send_failed', markedSent: true } }, ok],
+    } });
+    const dialog = await openSend(user);
+    await within(dialog).findByTestId('send-preview');
+    await user.click(sendButton(dialog));
+    await waitFor(() => expect(within(dialog).getByTestId('send-preview')).toHaveTextContent('DV-2026-0008'));
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('numéroté et marqué envoyé');
+    expect(sends()).toHaveLength(1);
+    await user.click(sendButton(dialog));
+    await waitFor(() => expect(sends()).toHaveLength(2));
+    expect(sends()[1]!.input).toMatchObject({ kind: 'quote', id: DRAFT });
+  });
+
+  it('blocks a second click after the provider response is lost on a numbered draft', async () => {
+    const { user, sends } = renderAt(`/a/ventes/devis/${DRAFT}`, { routes: {
+      [PREPARE]: { status: 200, body: prepared() },
+      [SEND]: { status: 502, body: { code: 'mail_send_failed', markedSent: true, deliveryUnknown: true } },
+    } });
+    const dialog = await openSend(user);
+    await within(dialog).findByTestId('send-preview');
+    await user.click(sendButton(dialog));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Vérifiez auprès du client');
+    expect(sendButton(dialog)).toBeDisabled();
+    expect(sends()).toHaveLength(1);
   });
 
   it('without sales.manage the button is not drawn; a sent quote has it, an accepted one does not', async () => {

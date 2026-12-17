@@ -1720,6 +1720,8 @@
   },
   "send": {
     "titleQuote": "Envoyer le devis par e-mail",
+    "titleOrder": "Envoyer le bon de commande par e-mail",
+    "proformaNote": "Cette facture pro forma est indicative. Elle ne reçoit aucun numéro fiscal et ne modifie ni la comptabilité ni la TVA.",
     "titleInvoice": "Envoyer la facture par e-mail",
     "intro": "Le client reçoit un e-mail avec le PDF du document en pièce jointe. Rien ne part avant votre clic sur « Envoyer ».",
     "draftNote": "En envoyant, le devis reçoit son numéro et passe à l'état « Envoyé ».",
@@ -1759,6 +1761,8 @@
       "unavailable": "L'envoi d'e-mails n'est pas disponible pour le moment. Rien n'a été envoyé.",
       "failed": "Le message n'est pas parti. Réessayez dans un instant.",
       "failedMarked": "L'e-mail n'est pas parti. Le devis est maintenant numéroté et marqué envoyé ; réessayez.",
+      "unknownDelivery": "L’envoi n’a pas pu être confirmé. Vérifiez auprès du destinataire avant de renvoyer le document.",
+      "unknownMarked": "Le devis a reçu son numéro et porte la mention « Envoyé ». La réception de l’e-mail reste incertaine. Vérifiez auprès du client avant de renvoyer le devis.",
       "forbidden": "Vous n'avez pas le droit d'envoyer ce document.",
       "changed": "Ce document a changé : il ne peut plus être envoyé tel quel. Fermez et rouvrez-le.",
       "generic": "L'envoi n'a pas abouti. Réessayez."

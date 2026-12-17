@@ -4,7 +4,8 @@
 // - refused without a company e-mail, before anything is marked or written; a customer card without e-mail: the typed address is used (and kept on the card when asked)
 // - a double tap sends one e-mail (two requests at once: one answer 200, one 409 send_in_progress)
 // - sales.manage only; a draft invoice is refused; the daily cap; the provider's refusal leaves a failed row
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import * as renderer from '../src/pdf/render.js';
 import type { Role } from '../../db/src/seed.js';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import { approveInvoiceText, createInvoice, postInvoice, seedInvoicing, serviceLine, type InvoicingCo } from '../../db/test/fixtures/invoicing.js';
@@ -12,6 +13,7 @@ import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { recordingMailer } from '../src/mail/mailer.js';
 import { salesMailSubject, salesPdfName } from '../src/sales-send/routes.js';
+import { pdfTextLayer } from './pdf-text.js';
 import { buildServer } from '../src/server.js';
 import { bearer, mirrorSessions, poolFor, testConfig } from './helpers.js';
 
@@ -65,7 +67,7 @@ describe('POST /v1/sales/send-document', () => {
   const quoteStatus = async (id: string) => (await admin<{ s: string }>('SELECT status::text AS s FROM quotes WHERE id = $1', [id]))[0]!.s;
   const send = (role: Role, payload: object) =>
     app.inject({ method: 'POST', url: '/v1/sales/send-document', headers: bearer(tok(role)), payload });
-  const body = (kind: 'quote' | 'invoice', id: string, extra: object = {}) => ({ kind, id, to: 'client@example.ma', language: 'fr', message: 'Bonjour, voici votre document.', ...extra });
+  const body = (kind: 'quote' | 'invoice' | 'order' | 'quote_proforma' | 'order_proforma', id: string, extra: object = {}) => ({ kind, id, to: 'client@example.ma', language: 'fr', message: 'Bonjour, voici votre document.', ...extra });
 
   beforeAll(async () => {
     t = await createTestDb();
@@ -142,6 +144,29 @@ describe('POST /v1/sales/send-document', () => {
     expect(mailer.sent[mailer.sent.length - 1]!.to).toBe('Tape@Exemple.ma');
     expect(await quoteStatus(id)).toBe('sent');
     expect(await customerEmail()).toBe('tape@exemple.ma');
+  });
+
+  it('uses a one-off address but cannot update a contact without partners.edit even when requested', async () => {
+    const id = await newQuote();
+    const r = C.co.roleIds.ventes;
+    const params = [C.co.companyId, r];
+    await setCustomerMail(null);
+    await admin("DELETE FROM role_permissions WHERE company_id=$1 AND role_id=$2 AND permission_code='partners.edit'", params);
+    try {
+      const rights = await t.asUser(C.as('ventes'), q => q(
+        "SELECT app.has_permission('sales.manage') AS send, app.has_permission('partners.edit') AS edit",
+      ));
+      expect(rights).toEqual([{ send: true, edit: false }]);
+      const before = mailer.sent.length;
+      const res = await send('ventes', body('quote_proforma', id, { to: 'new@example.test', saveToCustomer: true }));
+      expect(res.statusCode).toBe(200);
+      expect(mailer.sent).toHaveLength(before + 1);
+      expect(await customerEmail()).toBeNull();
+      expect(await quoteStatus(id)).toBe('draft');
+    } finally {
+      await admin("INSERT INTO role_permissions(company_id,role_id,permission_code) VALUES ($1,$2,'partners.edit')", params);
+      await setCustomerMail('client@example.ma');
+    }
   });
 
   it('not kept when not asked, and never overwrites an address already on the card; no address = refused', async () => {
@@ -236,7 +261,7 @@ describe('POST /v1/sales/send-document', () => {
     const before = mailer.sent.length;
     const res = await send('office', body('quote', id));
     expect(res.statusCode).toBe(502);
-    expect(res.json()).toEqual({ code: 'mail_send_failed' });
+    expect(res.json()).toEqual({ code: 'mail_send_failed', markedSent: true, deliveryUnknown: false });
     expect(mailer.sent.length).toBe(before);
     const row = await admin<{ status: string; error_code: string }>(`SELECT status, error_code FROM mail_outbox WHERE company_id = $1 ORDER BY created_at DESC LIMIT 1`, [C.co.companyId]);
     expect(row[0]).toEqual({ status: 'failed', error_code: 'mail_send_status:503' });
@@ -246,6 +271,65 @@ describe('POST /v1/sales/send-document', () => {
     expect(again.statusCode).toBe(200);
     expect(again.json()).toMatchObject({ markedSent: false });
     expect(mailer.sent.length - before).toBe(1);
+  });
+
+  it('reports committed numbering after PDF failure and retries the same numbered quote', async () => {
+    const id = await newQuote();
+    const original = mailer.sent.length;
+    const spy = vi.spyOn(renderer, 'renderPdf').mockRejectedValueOnce(new Error('TEST rendering failure'));
+    try {
+      const result = await send('office', body('quote', id));
+      expect(result.statusCode).toBe(502);
+      expect(result.json()).toEqual({ code: 'mail_send_failed', markedSent: true });
+    } finally {
+      spy.mockRestore();
+    }
+    expect(mailer.sent).toHaveLength(original);
+    const record = async () => (await admin('SELECT status::text, number, year FROM quotes WHERE id=$1', [id]))[0]!;
+    const numbered = await record();
+    expect(numbered).toMatchObject({ status: 'sent', number: expect.any(Number), year: expect.any(Number) });
+    const retry = await send('office', body('quote', id));
+    expect(retry.statusCode).toBe(200);
+    expect(retry.json()).toMatchObject({ markedSent: false });
+    expect(await record()).toEqual(numbered);
+    expect(mailer.sent).toHaveLength(original + 1);
+  });
+
+  it('distinguishes a lost provider response from rejection without pretending to know the delivery outcome', async () => {
+    const id = await newQuote();
+    const lost = vi.spyOn(mailer, 'send').mockRejectedValueOnce(new Error('TEST socket closed'));
+    try {
+      const result = await send('office', body('quote', id));
+      expect(result.statusCode).toBe(502);
+      expect(result.json()).toEqual({ code: 'mail_send_failed', markedSent: true, deliveryUnknown: true });
+      expect(await quoteStatus(id)).toBe('sent');
+      expect((await admin("SELECT status FROM mail_outbox WHERE company_id=$1 AND period_key LIKE $2", [C.co.companyId, 'doc:quote:' + id + ':%']))[0]).toEqual({ status: 'unknown' });
+    } finally {
+      lost.mockRestore();
+    }
+  });
+
+  it('does not deliver a pro forma twice when acceptance is followed by a lost response', async () => {
+    const id = await newQuote();
+    const request = body('quote_proforma', id);
+    const before = mailer.sent.length;
+    const lost = vi.spyOn(mailer, 'send').mockImplementationOnce(async (m) => {
+      await real(m);
+      throw new Error('TEST response lost after delivery');
+    });
+    try {
+      const first = await send('office', request);
+      expect(first.statusCode).toBe(502);
+      expect(first.json()).toMatchObject({ deliveryUnknown: true, markedSent: false });
+      const retry = await send('office', request);
+      expect(retry.statusCode).toBe(409);
+      expect(retry.json()).toMatchObject({ code: 'send_in_progress' });
+      expect(lost).toHaveBeenCalledTimes(1);
+      expect(mailer.sent).toHaveLength(before + 1);
+      expect(await quoteStatus(id)).toBe('draft');
+    } finally {
+      lost.mockRestore();
+    }
   });
 
   it('answers 503 when no provider is configured, before anything is marked', async () => {
@@ -302,6 +386,57 @@ describe('POST /v1/sales/send-document', () => {
     expect(await admin(`SELECT 1 FROM record_notes WHERE record_type = 'quote' AND record_id = $1`, [id])).toHaveLength(1);
     expect((await admin<{ e: string | null }>('SELECT email AS e FROM customers WHERE id = $1', [C.p.customer]))[0]!.e).toBe('late@exemple.ma');
     await setCustomerMail('client@example.ma');
+  });
+
+  it('previews a draft pro forma without numbering, sends once and keeps the draft editable', async () => {
+    const id = await newQuote();
+    const initial = mailer.sent.length;
+    const preview = await app.inject({ method: 'POST', url: '/v1/sales/send-document/prepare', headers: bearer(tok('office')), payload: { kind: 'quote_proforma', id } });
+    expect(preview.statusCode).toBe(200);
+    expect(preview.json()).toMatchObject({ kind: 'quote_proforma', status: 'draft', displayNumber: null });
+    expect(mailer.sent).toHaveLength(initial);
+    expect((await send('worker', body('quote_proforma', id))).statusCode).toBe(403);
+    const result = await send('office', body('quote_proforma', id));
+    expect(result.statusCode).toBe(200);
+    expect(result.json()).toMatchObject({ markedSent: false });
+    expect((await send('office', body('quote_proforma', id))).statusCode).toBe(409);
+    expect(mailer.sent).toHaveLength(initial + 1);
+    const mail = mailer.sent[initial]!;
+    expect(mail.subject).toMatch(/^Facture pro forma — /);
+    const pdf = mail.attachments![0]!;
+    expect(pdf.name).toBe('Pro-forma.pdf');
+    const words = pdfTextLayer(Buffer.from(pdf.content, 'base64'));
+    expect(words).toContain('FACTURE PRO FORMA');
+    expect(words).not.toMatch(/BROUILLON|FA-\d{4}-/);
+    expect(await quoteStatus(id)).toBe('draft');
+  });
+
+  it('uses the order source for both emails, including an Arabic pro forma and an edited recipient', async () => {
+    const quote = await newQuote();
+    const [row] = await t.asUser(C.as('office'), (q) => q<{ id: string }>('SELECT app.confirm_quote($1) AS id', [quote]));
+    const id = row!.id;
+    for (const kind of ['order_proforma', 'order'] as const) {
+      const first = mailer.sent.length;
+      const preview = await app.inject({ method: 'POST', url: '/v1/sales/send-document/prepare', headers: bearer(tok('office')), payload: { kind, id } });
+      expect(preview.statusCode).toBe(200);
+      expect(preview.json()).toMatchObject({ kind, id, status: 'open', displayNumber: expect.stringMatching(/^BC-/) });
+      expect(mailer.sent).toHaveLength(first);
+      expect((await send('worker', body(kind, id))).statusCode).toBe(403);
+      const ar = kind === 'order_proforma';
+      const payload = body(kind, id, { language: ar ? 'ar' : 'fr', to: 'recipient@example.test' });
+      const responses = await Promise.all([send('office', payload), send('office', payload)]);
+      expect(responses.map(r => r.statusCode).sort()).toEqual([200, 409]);
+      expect(mailer.sent).toHaveLength(first + 1);
+      const mail = mailer.sent[first]!;
+      expect(mail.to).toBe('recipient@example.test');
+      expect(mail.subject).toContain(ar ? 'فاتورة أولية BC-' : 'Bon de commande BC-');
+      const pdf = mail.attachments![0]!;
+      expect(pdf.name).toBe(`${ar ? 'Pro-forma-' : ''}${preview.json().displayNumber}.pdf`);
+      const words = pdfTextLayer(Buffer.from(pdf.content, 'base64'));
+      expect(words).toContain(preview.json().displayNumber);
+      if (!ar) expect(words).toContain('Bon de commande');
+    }
+    expect(await admin("SELECT 1 FROM record_notes WHERE record_type = 'sales_order' AND record_id = $1", [id])).toHaveLength(2);
   });
 
   it("respects the company's daily e-mail cap", async () => {

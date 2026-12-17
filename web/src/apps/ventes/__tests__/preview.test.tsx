@@ -145,8 +145,7 @@ describe('Aperçu (V9, J12)', () => {
 });
 
 describe('e-mail composer preview (V-03-email): nothing is ever sent', () => {
-  // flow gap #2: the QUOTE's "Envoyer par e-mail" is live (send-and-next.test.tsx covers the send). It never opens the
-  // inert composer below; that composer remains on the order form (still a stub, replica build only).
+  // Live quote and order actions require an explicit send. The replica order composer stays inert.
   it('quote, pilot build: "Envoyer par e-mail" opens the real send dialog, not the composer; nothing leaves before the click', async () => {
     const { user, calls } = renderAt(`/a/ventes/devis/${SENT}`);
     await screen.findByRole('heading', { level: 1, name: 'DV-2026-1042' });
@@ -157,10 +156,30 @@ describe('e-mail composer preview (V-03-email): nothing is ever sent', () => {
     expect(calls.some((c) => c.name === 'POST /v1/sales/send-document')).toBe(false);
   });
 
-  it('order, pilot build: no "Envoyer par e-mail" button at all (still a stub)', async () => {
-    renderAt(`/a/ventes/commandes/${FORM_ORDERS.open}`);
+  it('order, pilot build: the manager can inspect the order and cancel without sending it', async () => {
+    const id = FORM_ORDERS.open;
+    const { user, calls, posts } = renderAt(`/a/ventes/commandes/${id}`, {
+      'POST /v1/sales/send-document/prepare': { status: 200, body: {
+        id, kind: 'order', status: 'open', displayNumber: 'BC-2026-0087',
+        companyName: 'Atelier Démo', companyEmail: 'demo@example.test', customerId: SENT,
+        customerName: 'TEST', customerEmail: 'client@example.test', language: 'fr', lastSentAt: null,
+      } },
+    });
+    await screen.findByRole('heading', { level: 1, name: 'BC-2026-0087' });
+    await user.click(screen.getByRole('button', { name: 'Envoyer par e-mail' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Envoyer le bon de commande par e-mail' });
+    expect(await within(dialog).findByTestId('send-preview')).toHaveTextContent('BC-2026-0087.pdf');
+    await user.click(within(dialog).getByRole('button', { name: 'Annuler' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(calls.filter((c) => c.name === 'POST /v1/sales/send-document')).toHaveLength(0);
+    expect(posts()).toHaveLength(0);
+  });
+
+  it('order, pilot build: a viewer cannot send an order or pro forma', async () => {
+    renderAt(`/a/ventes/commandes/${FORM_ORDERS.open}`, {}, ['sales.view']);
     await screen.findByRole('heading', { level: 1, name: 'BC-2026-0087' });
     expect(screen.queryByRole('button', { name: 'Envoyer par e-mail' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Envoyer la facture pro forma' })).toBeNull();
   });
 
   it('order, replica build: the composer filled from the record; Envoyer inert; the attachment is the server PDF', async () => {

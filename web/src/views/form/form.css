@@ -1146,6 +1146,16 @@ a.o-smart {
     --o-sheet-bg-pad-inline: var(--mo-s-2);
     --o-group-gap: var(--mo-s-3);
   }
+  /* Let long labels wrap inside the buttons so the first product stays in view. */
+  [data-customer] [data-form="ventes.devis.form"]:has(.o-sheet__saved) .o-statusbar__buttons {
+    flex: 1 1 100%;
+    gap: var(--mo-s-3);
+    > .o-btn:not(.o-btn--primary) {
+      flex: 1 1 min-content;
+      padding-inline: var(--mo-s-3);
+      white-space: normal;
+    }
+  }
   .o-sheet__saved strong { margin-inline-start: 0; }
   [data-customer] :is([data-form="ventes.devis.form"], [data-form="ventes.commandes.form"], [data-form="ventes.factures.form"]) {
     .o-lines__table {

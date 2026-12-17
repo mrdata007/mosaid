@@ -15,6 +15,8 @@
 import { CustomerAddress } from './customer-address';
 import { OrderCreditAlert } from './wholesale/CreditAlert';
 import { CopyToQuoteDialog } from './order-copy';
+import { OrderProFormaDialog, OrderSendDialog } from './sales-mail-dialog';
+import { showStubs } from '../../views/replica';
 import { shareRecord } from '../../views/form/share-record';
 import { packagingCellOf } from './wholesale/lines';
 import { percentText } from './wholesale/pricing';
@@ -171,25 +173,21 @@ export const COMMANDE_FORM: FormDef<Order, OrderDraft, OrderLine> = {
     { id: 'closed', labelKey: 'ventes:commandeForm.steps.closed' },
     { id: 'cancelled', labelKey: 'ventes:commandeForm.steps.cancelled' },
   ],
-  // Buttons per state as catalogued: to invoice (V-03) = Créer une facture primary; nothing / fully invoiced
-  // (V-03-invoiced) = all grey; cancelled (V-03-cancelled) = PRO FORMA, Aperçu, Mettre en devis. Live:
-  // Aperçu (every state), Annuler (open, unlocked), Verrouiller / Déverrouiller after it (Odoo 17 header).
-  // With the setting off (the default and the reference account) an unlocked order shows no lock button,
-  // so the form equals the catalogued V-03. Live since V5: Créer une facture. Stubs: e-mail (Ali's OK), PRO FORMA (later);
-  // A cancelled order keeps its number. Dupliquer → Mettre en devis starts another quotation.
+  // Open orders support a pro forma. Numbered orders can be emailed until cancellation.
+  // The replica keeps its read-only composer and never makes a mail request.
   actions(r, ctx) {
     if (!r) return [];
-    // V9: Aperçu = the order as the customer would see it (in the app only); e-mail = stub, composer preview
-    // in the replica build only (no e-mail is sent)
+    // Cancelled orders remain available for preview only.
     const preview = a('preview', { opens: 'preview' });
-    if (r.status === 'cancelled') return [a('proforma', { stub: true }), preview];
+    if (r.status === 'cancelled') return [preview];
     const toInvoice = r.invoiceStatus === 'to_invoice';
     // N1 (stock): a draft delivery note from what is left to deliver; stock moves only when the note is validated
     const deliver = r.status === 'open' && canDeliver(r) ? [a('deliver', { primary: !toInvoice, needs: MANAGE, dialog: CreateDeliveryDialog })] : [];
     return [
       ...deliver,
-      ...(toInvoice ? [a('invoice', { primary: true, needs: MANAGE, dialog: OrderInvoiceDialog }), a('proforma', { stub: true })] : []),
-      a('email', { stub: true, opens: 'email' }),
+      ...(toInvoice ? [a('invoice', { primary: true, needs: MANAGE, dialog: OrderInvoiceDialog })] : []),
+      ...(r.status === 'open' ? [a('proforma', { needs: MANAGE, dialog: OrderProFormaDialog })] : []),
+      showStubs() ? a('email', { stub: true, opens: 'email', needs: MANAGE }) : a('email', { needs: MANAGE, dialog: OrderSendDialog }),
       preview,
       ...(r.status !== 'open' ? [] : r.locked ? [unlockAction] : [cancelAction, ...(ctx.company?.lockConfirmedOrders ? [lockAction] : [])]),
     ];
