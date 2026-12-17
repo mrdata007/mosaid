@@ -18,8 +18,8 @@ const sample: BankGapReport = {
   totals: [{ bucket: 'incoming', count: 1, centimes: '1201', revision: 'a'.repeat(64) }], rows: [],
 };
 
-function show(entry: FixtureEntry) {
-  const transport = fixtureTransport([entry]);
+function show(...entries: FixtureEntry[]) {
+  const transport = fixtureTransport(entries);
   const client = createQueryClient();
   render(<QueryClientProvider client={client}><ApiProvider client={createClient(transport)}><BankGaps /></ApiProvider></QueryClientProvider>);
   return { user: userEvent.setup(), transport, client };
@@ -73,5 +73,24 @@ it('shows missing sources without invented zeroes', async () => {
 it('does not render financial information after a refusal', async () => {
   const { client } = show(failure(op, 403, 'forbidden_role'));
   await waitFor(() => expect(client.getQueryCache().getAll()[0]?.state.status).toBe('error'));
+  expect(await screen.findByText('Cette page n’est pas disponible pour votre compte.')).toHaveAttribute('role', 'status');
   expect(screen.queryByRole('region')).toBeNull();
+  expect(screen.queryByRole('button')).toBeNull();
+});
+
+it('explains disabled access in Arabic without rendering any account details', async () => {
+  await setLanguage('ar');
+  show(fixture(op, { state: 'off' }));
+  expect(await screen.findByText('هذه الصفحة غير متاحة لحسابك.')).toHaveAttribute('role', 'status');
+  expect(screen.queryByRole('region')).toBeNull();
+  expect(screen.queryByRole('button')).toBeNull();
+});
+
+it('announces failed reads and clears the alert when the retry succeeds', async () => {
+  const { user } = show(failure(op, 500, 'internal'), fixture(op, sample));
+  const alert = await screen.findByRole('alert');
+  expect(alert).toHaveTextContent('Impossible de charger le rapprochement bancaire.');
+  await user.click(within(alert).getByRole('button', { name: 'Réessayer' }));
+  expect(await screen.findByRole('region')).toBeVisible();
+  expect(screen.queryByRole('alert')).toBeNull();
 });
