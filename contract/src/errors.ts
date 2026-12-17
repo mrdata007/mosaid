@@ -259,6 +259,10 @@ export const DB_CODES = [
   'over_credit',
   'over_delivered',
   'over_invoiced',
+  // 1568 (deposit invoices): invoices.create_deposit would take the order's live deposits to or above its TTC (400)
+  'deposit_over_order',
+  // 1568: invoices.post, a deposit the draft deducts was credited or taken by another invoice since (409, re-save the draft)
+  'deposit_changed',
   // 0168: a bon de retour above delivered - already returned - already credited (400)
   'over_returned',
   // 0732 (GA-03): receipts.post above what is still open on an order line without confirmOver (409)

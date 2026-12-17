@@ -291,8 +291,16 @@ export const ordersGet = defineOp({
         kind: z.enum(['invoice', 'credit_note']),
         displayNumber: z.string().nullable(),
         status: z.enum(['draft', 'posted', 'cancelled']),
+        /** 1568: a facture d'acompte (invoices.create_deposit). Always sent by this API; optional so older answers still parse. */
+        isDeposit: z.boolean().optional(),
       }),
     ),
+    /**
+     * 1568: TTC of the order's POSTED deposit invoices not yet taken by deduction lines on live (draft or posted)
+     * invoices, credited deductions given back (what the next final invoice will deduct). 0 when none. Always sent by
+     * this API; optional so older answers still parse.
+     */
+    depositsAvailableCentimes: z.number().int().nonnegative().optional(),
   }).nullable(),
 });
 
@@ -312,6 +320,37 @@ export const invoicesCreate = defineOp({
     salesOrderId: Id.nullable().default(null),
   }),
   output: IdAnswer,
+});
+
+/**
+ * sales.manage, no PIN (1568 app.create_deposit_invoice_once). A DRAFT facture d'acompte on one open (confirmed, not
+ * locked) sales order: 'percent' -> TTC = round(order TTC x percentBp / 10000); 'amount' -> the typed TTC. Split over
+ * the order's VAT rates pro rata to its TTC per rate (one line per rate, prices TTC). Same series and numbering as
+ * every invoice; posted with invoices.post. Its HT goes to 4421 (customer advances) until a final invoice of the
+ * order deducts it. Exactly one of percentBp / amountTtcCentimes, the one of the mode.
+ * Errors: not_found (order); invalid_transition (order not open, or locked); deposit_over_order (this deposit plus the
+ * order's live deposits would reach the order TTC: deposits stay strictly under 100 %, nothing made);
+ * invalid_event (same clientEventId with other content). Same clientEventId + same content -> the same draft.
+ */
+export const invoicesCreateDeposit = defineOp({
+  name: 'invoices.create_deposit',
+  input: z
+    .strictObject({
+      clientEventId: Id,
+      salesOrderId: Id,
+      mode: z.enum(['percent', 'amount']),
+      /** 1..9999 basis points (0,01 % .. 99,99 %); only with mode 'percent'. */
+      percentBp: z.number().int().min(1).max(9999).optional(),
+      /** TTC the customer pays, centimes > 0; only with mode 'amount'. */
+      amountTtcCentimes: z.number().int().positive().optional(),
+      invoiceDate: IsoDate.nullable().default(null),
+    })
+    .refine((i) =>
+      i.mode === 'percent'
+        ? i.percentBp !== undefined && i.amountTtcCentimes === undefined
+        : i.amountTtcCentimes !== undefined && i.percentBp === undefined,
+    ),
+  output: z.strictObject({ invoiceId: Id }),
 });
 
 /**
@@ -474,6 +513,7 @@ export const SALES_OPS = [
   ordersList,
   ordersGet,
   invoicesCreate,
+  invoicesCreateDeposit,
   invoicesUpdate,
   invoicesRequestCheck,
   invoicesMissingChecks,
