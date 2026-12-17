@@ -106,7 +106,7 @@ describe('front door: layout', () => {
     expect(text.compareDocumentPosition(manual()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(manual().compareDocumentPosition(screen.getByRole('heading', { name: 'Calculs récents' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // it gives a model and its measures, never a price
-    expect(screen.getByText('Mosaid IA choisit le modèle et remplit les mesures. Les prix viennent de vos tarifs.')).toBeTruthy();
+    expect(screen.getByText('Mosaid IA choisit le modèle et les mesures. Prix : vos tarifs.')).toBeTruthy();
   });
 
   it('Mosaid IA off (switch off by default, or the role): no box, the manual button is the big primary action, one quiet line', () => {
@@ -115,7 +115,7 @@ describe('front door: layout', () => {
     expect(box()).toBeNull();
     expect(primary(manual('Créer un devis'))).toBe(true);
     expect(manual('Créer un devis').classList.contains('o-calc-big')).toBe(true);
-    expect(screen.getByText("Mosaid IA n'est pas activée pour ce module.")).toBeTruthy();
+    expect(screen.getByText('Mosaid IA non activée.')).toBeTruthy();
     expect(screen.queryByRole('alert')).toBeNull();
   });
 
@@ -124,7 +124,7 @@ describe('front door: layout', () => {
     expect(manual().getAttribute('aria-expanded')).toBe('false');
     await userEvent.click(manual());
     expect(manual().getAttribute('aria-expanded')).toBe('true');
-    expect(screen.getByRole('heading', { name: 'Choisissez un modèle' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Modèles' })).toBeTruthy();
     expect(screen.getByRole('button', { name: /Calcul libre/ })).toBeTruthy();
   });
 
@@ -142,7 +142,7 @@ describe('front door: layout', () => {
 
   it('arriving from Ventes or a CRM card still opens the models at once', () => {
     show({ calcNew: { customerId: null, customerName: 'Riad SARL', title: null, origin: 'ventes' } });
-    expect(screen.getByRole('heading', { name: 'Choisissez un modèle' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Modèles' })).toBeTruthy();
     expect(manual().getAttribute('aria-expanded')).toBe('true');
   });
 });
@@ -188,7 +188,7 @@ describe('front door: when Mosaid IA cannot help', () => {
     expect(document.querySelector('.o-calc-door__box [aria-busy="true"]')).toBeTruthy();
     expect(manual().disabled).toBe(false);
     await userEvent.click(manual());
-    expect(screen.getByRole('heading', { name: 'Choisissez un modèle' })).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Modèles' })).toBeTruthy();
   });
 
   it('the month limit (ai_budget_exceeded): one polite line, manual primary, remembered for the session; the box stays usable (the next click is the real check)', async () => {
@@ -289,10 +289,10 @@ describe('front door: when Mosaid IA cannot help', () => {
 });
 
 describe('front door: the empty list says only what is on the page', () => {
-  const AI_FR = 'Décrivez le travail à Mosaid IA, ou cliquez sur « Nouveau devis à la main » et choisissez un modèle.';
-  const MANUAL_FR = 'Cliquez sur « Créer un devis » et choisissez un modèle.';
-  const AI_AR = 'صف العمل لـ Mosaid IA، أو اضغط على «عرض سعر جديد يدويا» واختر نموذجا.';
-  const MANUAL_AR = 'اضغط على «إنشاء عرض سعر» واختر نموذجا.';
+  const AI_FR = 'Décrivez le travail ou créez un devis à la main.';
+  const MANUAL_FR = 'Cliquez sur « Créer un devis ».';
+  const AI_AR = 'صف العمل أو أنشئ عرض سعر يدويا.';
+  const MANUAL_AR = 'اضغط على «إنشاء عرض سعر».';
 
   it('French: the box shown -> the Mosaid IA sentence; off, role, state error or still loading -> the manual one only', () => {
     show();
@@ -361,6 +361,6 @@ describe('front door: French and Arabic', () => {
     reads.set(calcAiState.name, { suggest: false, bordereau: false, prices: false });
     show();
     expect(primary(screen.getByRole('button', { name: 'إنشاء عرض سعر' }))).toBe(true);
-    expect(screen.getByText('Mosaid IA غير مفعّلة لهذه الوحدة.')).toBeTruthy();
+    expect(screen.getByText('Mosaid IA غير مفعّلة.')).toBeTruthy();
   });
 });

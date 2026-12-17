@@ -59,7 +59,7 @@ describe('the line picker', () => {
   it('no list yet: says so and points to the import page', () => {
     reads.set(calcPriceLists.name, []);
     show(estimate(), line('kg'));
-    expect(screen.getByText(/pas encore importé de liste de prix/)).toBeTruthy();
+    expect(screen.getByText('Aucune liste importée.')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Importer une liste' }).getAttribute('href')).toBe('/a/calculateur/listes-prix');
     expect(screen.queryByRole('combobox')).toBeNull();
   });

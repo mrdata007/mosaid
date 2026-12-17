@@ -84,9 +84,9 @@ describe('N2: empty calculation', () => {
     expect(isEmptyCalc(0, 100)).toBe(false);
     expect(isEmptyCalc(100, 0)).toBe(false);
   });
-  it('shows « Ajoutez les prix pour voir la marge », never the red « Marge trop basse »', () => {
+  it('shows « Ajoutez les prix », never the red « Marge trop basse »', () => {
     show(estimate());
-    expect(screen.getByText('Ajoutez les prix pour voir la marge')).toBeTruthy();
+    expect(screen.getByText('Ajoutez les prix')).toBeTruthy();
     expect(screen.queryByText(/Marge trop basse/)).toBeNull();
     expect(document.querySelector('.o-calc-light')!.getAttribute('data-tone')).toBe('neutral');
   });
@@ -97,7 +97,7 @@ describe('N2: empty calculation', () => {
   it('Arabic wording, Western digits', async () => {
     await setLanguage('ar', document, '');
     show(estimate());
-    expect(screen.getByText('أضف الأسعار لترى الهامش')).toBeTruthy();
+    expect(screen.getByText('أضف الأسعار')).toBeTruthy();
   });
 });
 

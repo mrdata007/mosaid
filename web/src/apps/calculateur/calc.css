@@ -522,3 +522,12 @@
 
 .o-calc .o-calc-pricing > .o-field__label { display: grid; gap: var(--mo-s-2); margin-block: var(--mo-s-2); }
 .o-calc .o-calc-pricing > output { display: flex; flex-wrap: wrap; gap: var(--mo-s-3); padding: var(--mo-s-3); background: var(--o-color-surface); }
+
+/* Text cut (2026-12-17): a phone step already says its name above the panel; numbers right-aligned; forms at a reading width;
+   the desktop customer label sits next to its box. */
+.o-calc-editor[data-phone] > .o-calc-panel > .o-calc-h2 {
+  position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+.o-calc .o-calc-num { text-align: end; font-variant-numeric: tabular-nums; }
+.o-calc .o-calc-form { max-inline-size: 40rem; }
+.o-calc-header__customer .o-calc-customer > .o-field { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mo-s-3); }

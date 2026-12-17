@@ -123,7 +123,7 @@ export function CalcEditor({ id }: { id: string }) {
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} message={t('errors.load')} />;
   const e = q.data;
   const lang: Lang = i18n.language === 'ar' ? 'ar' : 'fr';
-  const steps = STEPS.filter((s) => (s === 'mesures' ? e.variables.length > 0 : s === 'tarifs' ? e.canPrice : s === 'resultat' ? e.canSell : true));
+  const steps = STEPS.filter((s) => (s === 'mesures' ? e.variables.length > 0 : s === 'tarifs' ? e.canPrice && e.rateKeys.length > 0 : s === 'resultat' ? e.canSell : true));
   const cur = steps.includes(step) ? step : steps[0]!;
   const at = steps.indexOf(cur);
   const lastQuestion = Math.max(0, e.variables.length - 1);
@@ -632,11 +632,15 @@ function LineRow({ e, l, lang, phone }: { e: CalcEstimate; l: CalcLine; lang: La
   );
   const chips = (
     <span className="o-calc-tags">
-      {/* where the figures come from, in plain words (no jargon pill): « quantité calculée · prix de vos tarifs » */}
-      <span className="o-calc-source" data-badge={l.qtyOrigin}>
-        {t(`sources.qty.${l.qtyOrigin}`)}
-        {e.canPrice && l.costSource && !(l.manufactured && l.costSource === 'factory') && cat(' · ', t(`sources.cost.${l.costSource}`))}
-      </span>
+      {/* where the figures come from, one or two short words (« Formule · Tarif »); a typed quantity says nothing */}
+      {(l.qtyOrigin !== 'typed' || (e.canPrice && l.costSource && !(l.manufactured && l.costSource === 'factory'))) && (
+        <span className="o-calc-source" data-badge={l.qtyOrigin}>
+          {[
+            ...(l.qtyOrigin !== 'typed' ? [t(`badges.qty.${l.qtyOrigin}`)] : []),
+            ...(e.canPrice && l.costSource && !(l.manufactured && l.costSource === 'factory') ? [t(`badges.cost.${l.costSource}`)] : []),
+          ].join(' · ')}
+        </span>
+      )}
       {l.manufactured && <span className="o-calc-badge" data-badge="manufactured">{t('editor.manufactured')}</span>}
     </span>
   );
@@ -688,7 +692,7 @@ function LineRow({ e, l, lang, phone }: { e: CalcEstimate; l: CalcLine; lang: La
           <span className="o-calc-kind__pic" data-kind={l.kind}><KindIcon kind={l.kind} /></span>
           <span className="o-calc-lc__name">
             <span className="o-calc-lc__label">{l.label}</span>
-            <span className="o-calc-kind">{kindWord}</span>
+            <span className="o-calc-kind o-sr-only">{kindWord}</span>
           </span>
           {menu}
         </div>
@@ -743,7 +747,7 @@ function LineRow({ e, l, lang, phone }: { e: CalcEstimate; l: CalcLine; lang: La
       <span role="cell" className="o-calc-line__label">
         <span className="o-calc-kind" data-kind={l.kind}>
           <span className="o-calc-kind__pic" data-kind={l.kind}><KindIcon kind={l.kind} /></span>
-          {kindWord}
+          <span className="o-sr-only">{kindWord}</span>
         </span>
         {labelEditor}
       </span>
@@ -1268,7 +1272,7 @@ function QuoteStep({ e, lang, phone }: { e: CalcEstimate; lang: Lang; phone: boo
           <button type="button" className="o-btn o-btn--primary o-calc-big" disabled={s.busy || (replace === 'ask' && !e.quoteId) || blocked} onClick={() => void make(false)}>
             {t(e.quoteId ? 'editor.updateQuote' : 'editor.makeQuote')}
           </button>
-          {blocked && <p className="o-calc-note" data-tone="danger" role="status">{NO}{t(`blockers.${p.blockers[0]}`, { defaultValue: t('blockers.other') })}</p>}
+          {blocked && p.blockers.every((b) => b === 'to_price') && <p className="o-calc-note" data-tone="danger" role="status">{NO}{t(`blockers.${p.blockers[0]}`, { defaultValue: t('blockers.other') })}</p>}
         </>
       )}
     </div>
@@ -1375,9 +1379,8 @@ function QuoteStep({ e, lang, phone }: { e: CalcEstimate; lang: Lang; phone: boo
   if (phone) return quotePanel;
   return (
     <>
-      {e.canSell && <Result e={e} lang={lang} quoteAction={<>{success}{besidePrice && <>{makeAction}{refusal}</>}</>} />}
+      {e.canSell && <Result e={e} lang={lang} tools={e.canPrice ? <ResultTools e={e} /> : undefined} quoteAction={<>{success}{besidePrice && <>{makeAction}{refusal}</>}</>} />}
       {e.canPrice && <RatesStep e={e} lang={lang} />}
-      {e.canPrice && e.canSell && <ResultTools e={e} />}
       {quotePanel}
     </>
   );

@@ -51,17 +51,17 @@ export function RatesPage() {
     body = (
       <>
         <section className="o-calc-panel" aria-labelledby="calc-rate-card">
-          <h2 id="calc-rate-card" className="o-calc-h2">{t('rates.card')}</h2>
+          <h2 id="calc-rate-card" className="o-sr-only">{t('rates.card')}</h2>
           {amounts.data.length === 0 ? (
             <Empty title={t('rates.emptyTitle')} help={t('rates.emptyHelp')} />
           ) : (
             <table className="o-calc-sections">
-              <thead><tr><th>{t('rates.name')}</th><th>{t('rates.amount')}</th><th>{t('rates.origin')}</th></tr></thead>
+              <thead><tr><th>{t('rates.name')}</th><th className="o-calc-num">{t('rates.amount')}</th><th>{t('rates.origin')}</th></tr></thead>
               <tbody>
                 {amounts.data.map((r) => (
                   <tr key={r.id}>
                     <td>{ar ? r.labelAr : r.labelFr}</td>
-                    <td><bdi dir="ltr">{money(r.amountCentimes)}</bdi> {t('editor.perUnit', { unit: unitText(r.unit, ar ? 'ar' : 'fr') })}</td>
+                    <td className="o-calc-num"><bdi dir="ltr">{money(r.amountCentimes)}</bdi> {t('editor.perUnit', { unit: unitText(r.unit, ar ? 'ar' : 'fr') })}</td>
                     <td>
                       {t(`rates.origins.${r.origin}`, { date: dayText(r.originDate ?? r.validFrom) })}
                       <RateBase rateKey={r.key} onUse={(key) => void write.run(() => client.callOp(calcPriceBaseUseRate, { key }))} />
@@ -71,7 +71,7 @@ export function RatesPage() {
               </tbody>
             </table>
           )}
-          <form className="o-calc-pricing" onSubmit={(e) => { e.preventDefault(); void add(); }}>
+          <form className="o-calc-pricing o-calc-form" onSubmit={(e) => { e.preventDefault(); void add(); }}>
             <h3>{t('rates.add')}</h3>
             <label className="o-field__label">{t('rates.labelFr')}<input className="o-field__input" required value={draft.labelFr} onChange={(e) => setDraft({ ...draft, labelFr: e.target.value })} /></label>
             <label className="o-field__label">{t('rates.labelAr')}<input className="o-field__input" dir="rtl" value={draft.labelAr} onChange={(e) => setDraft({ ...draft, labelAr: e.target.value })} /></label>
