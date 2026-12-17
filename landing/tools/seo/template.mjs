@@ -1,6 +1,8 @@
 // HTML of one topic page of the public site. Used by tools/seo/build.mjs; the content is in tools/seo/pages/.
 // Same header, footer, fonts and scripts as index.html / ar.html, so the pages look and behave alike.
 
+import { signupOf } from './signup.mjs';
+
 export const SITE = 'https://mosaid.ma';
 export const urlOf = (file) => `${SITE}/${file.replace(/(^|\/)index\.html$/, '$1')}`;
 
@@ -38,7 +40,8 @@ const CHROME = {
     cta: 'Créer mon compte', announce: 'Essayez Mosaid gratuitement pendant 30 jours', pricing: ['tarifs.html', 'Tarifs'],
     crumbs: 'Fil d’Ariane', toc: 'Sur cette page', faq: 'Questions fréquentes', related: 'À lire aussi',
     endTitle: 'Essayez avec vos propres pièces', endText: '30 jours gratuits avec votre équipe, sans carte bancaire.',
-    articles: ['articles/index.html', 'Articles'], actus: ['actualites/index.html', 'Actualités'], published: (date) => `Publié le ${date} par l’équipe Mosaid`, sources: 'Sources',
+    signupShort: '30 jours gratuits, sans carte bancaire.', signupMore: 'Voir le module',
+    articles: ['articles/index.html', 'Articles'], actus: ['actualites/index.html', 'Actualités'], published: (date) => `Publié le ${date} par l’équipe Mosaid`, modified: (date) => `mis à jour le ${date}`, sources: 'Sources',
     disclaimer: 'Article d’information générale. Les textes et les montants peuvent changer : vérifiez la version en vigueur et demandez conseil pour votre situation.',
     legalLink: 'Mentions légales',
     menus: [
@@ -89,7 +92,8 @@ const CHROME = {
     cta: 'أنشئ حسابي', announce: 'جرّب Mosaid مجاناً لمدة 30 يوماً', pricing: ['ar-tarifs.html', 'الأسعار'],
     crumbs: 'مسار التصفح', toc: 'في هذه الصفحة', faq: 'أسئلة متكررة', related: 'اقرأ أيضاً',
     endTitle: 'جرّبه على وثائق مقاولتك', endText: '30 يوماً مجاناً مع فريقك، دون بطاقة بنكية.',
-    articles: ['articles/ar.html', 'مقالات'], actus: ['actualites/index.html', 'Actualités', 'français uniquement'], published: (date) => `نشره فريق Mosaid يوم ${date}`, sources: 'المصادر',
+    signupShort: '30 يوماً مجاناً، دون بطاقة بنكية.', signupMore: 'تعرّف على الوحدة',
+    articles: ['articles/ar.html', 'مقالات'], actus: ['actualites/index.html', 'Actualités', 'français uniquement'], published: (date) => `نشره فريق Mosaid يوم ${date}`, modified: (date) => `وحُدِّث يوم ${date}`, sources: 'المصادر',
     disclaimer: 'هذا المقال للإخبار العام. قد تتغير النصوص والمبالغ: تحقق من الصيغة الجاري بها العمل واستشر مختصاً في حالتك.',
     legalLink: 'إشعارات قانونية',
     menus: [
@@ -267,7 +271,7 @@ function structuredData(page, c, crumbs) {
     { '@type': 'WebSite', '@id': `${SITE}/#website`, url: `${SITE}/`, name: 'Mosaid', publisher: { '@id': `${SITE}/#organization` }, inLanguage: ['fr', 'ar', 'en'] },
     {
       '@type': 'WebPage', '@id': `${url}#webpage`, url, name: page.title, description: page.description, inLanguage: page.lang,
-      isPartOf: { '@id': `${SITE}/#website` }, about: { '@id': `${SITE}/#software` }, breadcrumb: { '@id': `${url}#breadcrumb` }, dateModified: page.updated,
+      isPartOf: { '@id': `${SITE}/#website` }, about: { '@id': `${SITE}/#software` }, breadcrumb: { '@id': `${url}#breadcrumb` }, dateModified: page.modified ?? page.updated,
     },
     {
       '@type': 'BreadcrumbList', '@id': `${url}#breadcrumb`,
@@ -288,7 +292,7 @@ function structuredData(page, c, crumbs) {
   if (page.article) {
     graph.push({
       '@type': 'Article', '@id': `${url}#article`, headline: plain(page.h1), description: page.description, inLanguage: page.lang,
-      datePublished: page.updated, dateModified: page.updated, mainEntityOfPage: { '@id': `${url}#webpage` },
+      datePublished: page.updated, dateModified: page.modified ?? page.updated, mainEntityOfPage: { '@id': `${url}#webpage` },
       author: { '@id': `${SITE}/#organization` }, publisher: { '@id': `${SITE}/#organization` }, image: `${SITE}/img/og/mosaid-${page.lang}.png`,
     });
   }
@@ -308,6 +312,14 @@ function structuredData(page, c, crumbs) {
   return JSON.stringify({ '@context': 'https://schema.org', '@graph': graph }, null, 1).replace(/</g, '\\u003c');
 }
 
+const dateOf = (c, d) => new Intl.DateTimeFormat(c.locale.replace('_', '-'), { dateStyle: 'long', timeZone: 'UTC', numberingSystem: 'latn' }).format(new Date(d));
+
+// Compact sign-up block placed after the first section of an article or guide (no pop-up, no script, no layout shift).
+const signupBlock = (c, s, href, attrs) => `<aside class="sgn" aria-label="${esc(c.cta)}">
+      <p class="sgn__t"><strong>${s.title}</strong> <span>${esc(s.text)} ${esc(c.signupShort)}</span></p>
+      <p class="sgn__a"><a class="btn btn--primary" href="${href}"${attrs}>${esc(c.cta)}</a> <a class="sgn__more" href="${s.page}">${esc(c.signupMore)}</a></p>
+    </aside>`;
+
 function section(s) {
   const terms = s.terms ? `<div class="terms">${s.terms.map(([id, name, text]) => `<div class="term" id="${id}"><h3>${name}</h3><p>${text}</p></div>`).join('')}</div>` : '';
   const figure = s.image
@@ -323,6 +335,10 @@ export function renderPage(page, pages, stamp, dialogs = {}) {
   // The request dialog of the home page in the same language; without it (English) the buttons open demo.html.
   const dialog = dialogs[page.lang] ?? '';
   const c = CHROME[page.lang];
+  // Articles and guides: contextual sign-up blocks, and every sign-up link of the page says where the visitor came from.
+  const signup = signupOf(page);
+  const signupHref = signup ? `${c.signupHref}?source=${signup.source}` : c.signupHref;
+  const signupAttrs = signup ? ` data-cta="signup" data-source="${signup.source}"` : ' data-cta="signup"';
   const url = urlOf(page.file);
   const crumbs = [[c.home === './' ? 'index.html' : c.home, c.homeName], ...(page.parent ? [[page.parent, pages.find((p) => p.file === page.parent).crumb]] : []), [page.file, page.crumb]];
   const alternates = page.alternates ? { ...page.alternates, [page.lang]: page.file } : null;
@@ -343,8 +359,8 @@ export function renderPage(page, pages, stamp, dialogs = {}) {
       ${breadcrumb}
       <h1>${page.h1}</h1>
       <p class="doc__lead">${page.lead}</p>
-      ${page.article ? `<p class="doc__date"><time datetime="${page.updated}">${c.published(new Intl.DateTimeFormat(c.locale.replace('_', '-'), { dateStyle: 'long', timeZone: 'UTC', numberingSystem: 'latn' }).format(new Date(page.updated)))}</time></p>` : ''}
-      <p class="doc__actions"><a class="btn btn--primary btn--lg" href="${c.signupHref}" data-cta="signup">${esc(c.cta)}</a> ${waBtn(c)} <a class="btn btn--ghost btn--lg" href="${c.pricing[0]}">${esc(c.pricing[1])}</a></p>
+      ${page.article ? `<p class="doc__date"><time datetime="${page.updated}">${c.published(dateOf(c, page.updated))}</time>${page.modified && page.modified !== page.updated ? ` · <time datetime="${page.modified}">${c.modified(dateOf(c, page.modified))}</time>` : ''}</p>` : ''}
+      <p class="doc__actions"><a class="btn btn--primary btn--lg" href="${signupHref}"${signupAttrs}>${esc(c.cta)}</a> ${waBtn(c)} <a class="btn btn--ghost btn--lg" href="${c.pricing[0]}">${esc(c.pricing[1])}</a></p>
     </div>
   </div>`;
   const body = `
@@ -352,12 +368,12 @@ export function renderPage(page, pages, stamp, dialogs = {}) {
   ${hero}
   <div class="wrap doc__wrap">${page.hero ? `\n    ${breadcrumb}` : ''}
     ${page.noToc ? '' : `<nav class="toc" aria-label="${esc(c.toc)}"><p class="toc__h">${esc(c.toc)}</p><ul>${toc}</ul></nav>`}
-    ${page.sections.map(section).join('\n    ')}
+    ${page.sections.map(section).map((html, i) => (signup && i === 0 ? `${html}\n    ${signupBlock(c, signup, signupHref, signupAttrs)}` : html)).join('\n    ')}
     ${page.faq?.length ? `<section class="doc__sec faq" id="faq" aria-labelledby="h-faq"><h2 id="h-faq">${esc(c.faq)}</h2>${page.faq.map(([q, a]) => `<details><summary>${q}</summary><p>${a}</p></details>`).join('')}</section>` : ''}
     ${page.sources?.length ? `<section class="doc__sec sources" id="sources" aria-labelledby="h-sources"><h2 id="h-sources">${c.sources}</h2><ul>${page.sources.map((x) => `<li><bdi>${esc(x)}</bdi></li>`).join('')}</ul></section>` : ''}
     ${page.article ? `<p class="doc__note">${c.disclaimer}</p>` : ''}
     ${related.length ? `<section class="doc__sec" aria-labelledby="h-related"><h2 id="h-related">${esc(c.related)}</h2><ul class="related">${related.map((p) => `<li><a href="${p.file}"><strong>${p.card[0]}</strong><span>${p.card[1]}</span></a></li>`).join('')}</ul></section>` : ''}
-    <aside class="doc__end"><h2>${esc(c.endTitle)}</h2><p>${esc(c.endText)}</p><a class="btn btn--light btn--lg" href="${c.signupHref}" data-cta="signup">${esc(c.cta)}</a> ${waBtn(c, ' btn--wa-dark')}</aside>
+    <aside class="doc__end"><h2>${signup ? signup.title : esc(c.endTitle)}</h2><p>${signup ? `${esc(signup.text)} ${esc(c.endText)}` : esc(c.endText)}</p><a class="btn btn--light btn--lg" href="${signupHref}"${signupAttrs}>${esc(c.cta)}</a> ${waBtn(c, ' btn--wa-dark')}</aside>
   </div>
 </main>`;
   const html = `<!doctype html>
@@ -394,7 +410,7 @@ ${structuredData(page, c, crumbs)}
 ${fonts.map((f) => `<link rel="preload" href="fonts/${f}.woff2" as="font" type="font/woff2" crossorigin>`).join('\n')}
 <link rel="stylesheet" href="styles.css?v=${stamp('styles.css')}">
 <link rel="stylesheet" href="pages.css?v=${stamp('pages.css')}">
-${(page.extraCss ?? []).map((f) => `<link rel="stylesheet" href="${f}?v=${stamp(f)}">\n`).join('')}${JS_FLAG}
+${[...(page.extraCss ?? []), ...(signup ? ['signup-cta.css'] : [])].map((f) => `<link rel="stylesheet" href="${f}?v=${stamp(f)}">\n`).join('')}${JS_FLAG}
 <script src="consent.js?v=${stamp('consent.js')}" defer></script>
 <script src="main.js?v=${stamp('main.js')}" defer></script>
 ${(page.extraJs ?? []).map((f) => `<script src="${f}?v=${stamp(f)}" defer></script>\n`).join('')}${dialog ? `<script src="form.js?v=${stamp('form.js')}" defer></script>

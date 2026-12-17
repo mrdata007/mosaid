@@ -1,0 +1,97 @@
+// Sign-up blocks of the articles and guides (SEO plan 2026-12-17, step 4): one compact block after the first section
+// and one at the end, whose sentence follows the page's topic. Used by template.mjs; checked by check.mjs.
+// Every sentence repeats a claim already made on the matching product page (named in `page`): say nothing more.
+// The link carries ?source=<page file name> (the sign-up page ignores unknown query parameters; see inscription/signup.js).
+
+// Mosaid Finance is in Beta: the name always carries the small "Beta" tag (no circumflex).
+const FINANCE = '<bdi dir="ltr">Mosaid Finance</bdi> <small class="sgn__tag">Beta</small>';
+
+export const SIGNUP_TOPICS = {
+  finance: {
+    page: { fr: 'mosaid-finance.html', ar: 'ar-mosaid-finance.html' },
+    fr: [`Suivez vos chèques, LCN et créances dans ${FINANCE}`, 'Portefeuille par échéance, bordereaux de remise, impayés et retards clients au même endroit.'],
+    ar: [`تابع شيكاتك وكمبيالاتك (LCN) ومستحقاتك في ${FINANCE}`, 'المحفظة حسب تاريخ الاستحقاق، جداول الإيداع في البنك، والأوراق غير المؤداة وتأخر الزبناء في مكان واحد.'],
+  },
+  cautions: {
+    page: { fr: 'logiciel-marches-publics-maroc.html', ar: 'ar-safaqat-oumoumia.html' },
+    fr: ['Suivez vos cautions et retenues de garantie dans Mosaid', 'Formule Marchés : chaque caution reste visible jusqu’à sa libération, à côté du contrat, des décomptes et de la retenue de garantie.'],
+    ar: ['تابع ضماناتك والاقتطاع الضامن في Mosaid', 'صيغة الصفقات: يبقى كل ضمان ظاهراً إلى أن يُسجَّل رفع اليد عنه، بجانب العقد وكشوف الحساب والاقتطاع الضامن.'],
+  },
+  decomptes: {
+    page: { fr: 'logiciel-btp-suivi-chantier.html', ar: 'ar-awrach-btp.html' },
+    fr: ['Préparez attachements, situations et décomptes dans Mosaid', 'Formule Marchés : les quantités constatées mènent au décompte puis à la facture, avec l’avance et la retenue de garantie.'],
+    ar: ['أعدّ جداول المنجزات والوضعيات وكشوف الحساب في Mosaid', 'صيغة الصفقات: الكميات المثبتة تقود إلى كشف الحساب ثم إلى الفاتورة، مع التسبيق والاقتطاع الضامن.'],
+  },
+  marches: {
+    page: { fr: 'logiciel-marches-publics-maroc.html', ar: 'ar-safaqat-oumoumia.html' },
+    fr: ['Gardez vos dossiers d’appel d’offres complets dans Mosaid', 'Formule Marchés : pièces à réunir et à renouveler, cautions, bordereau des prix et calendrier de chaque consultation. Le dépôt reste à faire sur le portail.'],
+    ar: ['اجمع ملفات طلبات العروض كاملة في Mosaid', 'صيغة الصفقات: الوثائق الواجب جمعها وتجديدها، والضمانات، وجدول الأثمان، وجدولة كل استشارة. أما الإيداع فيبقى على البوابة.'],
+  },
+  facturation: {
+    page: { fr: 'comptabilite-facturation-maroc.html', ar: 'ar-mouhasaba-fawtara.html' },
+    fr: ['Faites vos devis, factures et avoirs dans Mosaid', 'Factures numérotées sans trou, avoir lié à la facture d’origine, règlements et impayés suivis.'],
+    ar: ['أنجز عروض الأثمان والفواتير والإشعارات الدائنة في Mosaid', 'ترقيم متسلسل دون فراغ، وإشعار دائن مرتبط بفاتورته الأصلية، وتتبع الأداءات والمبالغ غير المؤداة.'],
+  },
+  stock: {
+    page: { fr: 'logiciel-gestion-stock-achats.html', ar: 'ar-moushtarayat-makhzoun.html' },
+    fr: ['Suivez votre stock par dépôt dans Mosaid', 'Dépôts, transferts, lots, inventaires, commandes et réceptions fournisseurs.'],
+    ar: ['تابع مخزونك حسب كل مستودع في Mosaid', 'المستودعات والتحويلات والحصص والجرد وطلبيات الموردين واستلامها.'],
+  },
+  chantier: {
+    page: { fr: 'logiciel-btp-suivi-chantier.html', ar: 'ar-awrach-btp.html' },
+    fr: ['Pointez vos ouvriers sur téléphone avec Mosaid', 'Les journées pointées alimentent la paie, et l’avancement la situation de travaux.'],
+    ar: ['سجّل حضور عمالك على الهاتف مع Mosaid', 'أيام العمل المسجلة تغذي الأجور، وتقدم الأشغال يغذي وضعية الأشغال.'],
+  },
+  paie: {
+    page: { fr: 'logiciel-paie-maroc.html', ar: 'ar-oujour-paie.html' },
+    fr: ['Préparez la paie et la déclaration CNSS dans Mosaid', 'Bulletins, CNSS, AMO et IR, virements, et fichier BDS à vérifier avant dépôt sur Damancom.'],
+    ar: ['حضّر الأجور والتصريح للضمان الاجتماعي في Mosaid', 'بيانات الأجور، والضمان الاجتماعي والتأمين الإجباري عن المرض والضريبة على الدخل، والتحويلات، وملف BDS للمراجعة قبل إيداعه في Damancom.'],
+  },
+  atelier: {
+    page: { fr: 'logiciel-gestion-production-atelier.html', ar: 'ar-tasnii-warcha.html' },
+    fr: ['Suivez vos ordres de fabrication et leur coût dans Mosaid', 'L’atelier pointe ses étapes et ses matières sur téléphone ; vous lisez le coût réel en dirhams.'],
+    ar: ['تابع أوامر التصنيع وكلفتها في Mosaid', 'تسجل الورشة مراحلها وموادها على الهاتف، وتقرأ أنت الكلفة الحقيقية بالدرهم.'],
+  },
+  ventes: {
+    page: { fr: 'logiciel-gestion-commerciale-negoce.html', ar: 'ar-mabiate-tijara.html' },
+    fr: ['Gérez devis, livraisons et factures dans Mosaid', 'Devis, commandes, bons de livraison, factures et tarifs de gros, reliés au stock.'],
+    ar: ['دبّر عروض الأثمان والتسليمات والفواتير في Mosaid', 'عروض الأثمان والطلبيات ووصولات التسليم والفواتير وأثمان الجملة، مرتبطة بالمخزون.'],
+  },
+  erp: {
+    page: { fr: 'logiciel-erp-maroc.html', ar: 'ar-erp.html' },
+    fr: ['Réunissez ventes, stock et chantiers dans Mosaid', 'Ventes, achats, stock, chantiers, atelier et marchés publics dans un seul logiciel.'],
+    ar: ['اجمع المبيعات والمخزون والأوراش في Mosaid', 'المبيعات والمشتريات والمخزون والأوراش والورشة والصفقات العمومية في برنامج واحد.'],
+  },
+};
+
+// Page (article slug, or guide file name) -> topic. Pages not listed get "erp".
+const TOPIC_OF = {
+  finance: ['cheques-lcn-portefeuille', 'delais-paiement-relance-impayes', 'plan-tresorerie-pme', 'gestion-lcn-cheques-maroc-incidents-bam', 'loi-69-21-delais-paiement-simpl-maroc'],
+  cautions: ['cautionnement-provisoire', 'caution-definitive-retenue-garantie'],
+  decomptes: ['attachements-decomptes-travaux', 'situation-travaux-suivi-chantier', 'penalites-retard-reception-travaux', 'avenant-marche-public-travaux'],
+  marches: ['repondre-appel-offres-maroc', 'lire-cps-reglement-consultation', 'bordereau-prix-offre-financiere', 'bon-de-commande-public', 'marches-publics-tpme-offre-basse-enregistrement'],
+  facturation: [
+    'mentions-facture-maroc', 'tva-maroc-preparer-declaration', 'facturation-electronique-maroc', 'facture-avoir-retour-client', 'devis-travaux-maroc',
+    'retenue-source-prestations-services-maroc', 'frais-tpe-rapprochement-carte-maroc', 'cloture-caisse-journaliere', 'choisir-logiciel-facturation-maroc',
+    'numerotation-factures-maroc', 'facture-acompte-maroc', 'facture-proforma-devis-maroc', 'passer-excel-logiciel-facturation',
+    'facturation-electronique-maroc-2026-2027', 'tva-maroc-2026-retenue-source-timbre',
+  ],
+  stock: ['inventaire-stock-minimum', 'fiche-stock-par-depot', 'suivi-commandes-fournisseurs', 'cout-importation-rendu-depot-maroc'],
+  chantier: ['pointage-ouvriers-chantier'],
+  paie: ['paie-marocaine-2026-cnss-amo-damancom'],
+  atelier: ['cout-de-revient-atelier', 'planifier-ordres-fabrication-atelier'],
+  ventes: ['calcul-marge-commerciale', 'prix-transport-marchandises', 'bon-livraison-client'],
+};
+const TOPIC = new Map(Object.entries(TOPIC_OF).flatMap(([topic, names]) => names.map((n) => [n, topic])));
+
+// Révision des prix pages: rebuilt by another session (2026-12-17); they get their blocks once that work is merged.
+const SKIP = /revision-prix/;
+
+/** The sign-up block of a page, or null: articles and guides only (not their lists), FR and AR. */
+export function signupOf(page) {
+  const m = /^(articles|guides)\/(?:(ar)-)?([a-z0-9-]+)\.html$/.exec(page.file);
+  if (!m || !page.article || !['fr', 'ar'].includes(page.lang) || SKIP.test(page.file)) return null;
+  const topic = TOPIC.get(m[3]) ?? 'erp';
+  const [title, text] = SIGNUP_TOPICS[topic][page.lang];
+  return { topic, source: page.file.split('/')[1].replace(/\.html$/, ''), title, text, page: SIGNUP_TOPICS[topic].page[page.lang] };
+}
