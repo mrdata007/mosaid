@@ -85,7 +85,7 @@ for (const lang of ['fr', 'ar'] as const) {
   test(`Lettres à la banque: the transfer-order dialog fits (${lang})`, async ({ page }, info) => {
     await lettersPage(page, lang);
     await page.getByRole('checkbox').first().check();
-    await page.locator('button.o-button--primary').first().click();
+    await page.locator('button.o-btn--primary').first().click();
     await expect(page.getByTestId(`order-line-${id(1)}`)).toBeVisible();
     await shot(page, 'ordre', info.project.name, lang, false);
     await noIsoDate(page);
