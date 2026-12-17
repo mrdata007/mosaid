@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { createTestDb, type TestDb } from '../src/testing.js';
@@ -126,4 +127,26 @@ it('prices six prepaid months without changing historical quarterly periods', as
     app._subscription_period_end('2026-01-01','semiannual')::text AS finish,
     app._subscription_period_end('2026-01-01','quarterly')::text AS legacy`));
   expect(rows).toEqual([{months:6,ht:179400,annual:799000,finish:'2026-06-30',legacy:'2026-03-31'}]);
+});
+
+it('preserves pre-upgrade monthly spend once and refuses another unit at the existing staff cap', async () => {
+  const c = await seedInvoicing(db, 'Opening spend');
+  const id = c.co.companyId;
+  const sql = readFileSync(new URL('../migrations/1560_hybrid_credits.sql', import.meta.url), 'utf8');
+  await db.asAdmin(async q => {
+    await q("UPDATE companies SET plan_state='active', plan_tier='pro' WHERE id=$1", [id]);
+    await q('SELECT app.admin_set_ai_budget($1,10000)', [id]);
+    // Reproduce 1557 usage without any corresponding ledger rows.
+    await q('ALTER TABLE public.ai_usage DISABLE TRIGGER ai_credit_settle');
+    await q(`INSERT INTO public.ai_usage(company_id,user_id,task,model,input_tokens,output_tokens,cost_micro_usd,outcome,created_at)
+      VALUES ($1,$2,'text_chat','gemini-4-hydrogen',10,10,10000,'ok',now()),
+             ($1,$2,'text_chat','gemini-4-hydrogen',10,10,9000,'ok',now()-interval '40 days')`, [id,c.co.userIds.owner]);
+    await q('ALTER TABLE public.ai_usage ENABLE TRIGGER ai_credit_settle');
+  });
+  for (let replay = 0; replay < 2; replay++) {
+    await db.db.exec(sql);
+    expect(await db.asAdmin(q => q('SELECT spent_micro::int AS spent, used::int AS used, pct FROM app._credit_balance($1)', [id])))
+      .toEqual([{ spent: 10000, used: 0, pct: 100 }]);
+    await expect(db.asAdmin(q => q("SELECT app._credit_guard($1,'low',1,0,0)", [id]))).rejects.toThrow('ai_budget_exceeded');
+  }
 });

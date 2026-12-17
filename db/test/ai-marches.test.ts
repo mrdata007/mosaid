@@ -129,6 +129,22 @@ describe('begin', () => {
     await fails(beginRead(as(A, 'ventes'), T, []), 'invalid_input');
   });
 
+  it('replay and zero-token failure release the only reading allowed under a one-dollar cap', async () => {
+    await admin('SELECT app.admin_set_ai_budget($1,1000000)', [A.companyId]);
+    try {
+      const who = as(A, 'ventes');
+      const event = randomUUID();
+      const first = await beginRead(who, T, [doc], event);
+      expect(await beginRead(who, T, [doc], event)).toMatchObject({ replay: true, proposalId: first.proposalId });
+      await finish(who, first.proposalId as string, false, null, [0, 0, 0, 0], [], 'model_error');
+      const next = await beginRead(who, T, [doc]);
+      expect(next).toMatchObject({ replay: false, status: 'en_cours' });
+      await finish(who, next.proposalId as string, false, null, [0, 0, 0, 0], [], 'model_error');
+    } finally {
+      await admin('SELECT app.admin_set_ai_budget($1,NULL)', [A.companyId]);
+    }
+  });
+
   it('begins once: model from the switch, replay = same proposal, a second run while one runs -> ai_busy', async () => {
     const ev = randomUUID();
     const r = await beginRead(as(A, 'ventes'), T, [doc], ev);

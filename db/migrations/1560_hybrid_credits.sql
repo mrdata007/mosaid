@@ -7,7 +7,7 @@ UPDATE public.plan_tiers t SET price_month_dh=v.monthly, price_year_dh=v.annual,
 FROM (VALUES ('atelier',299,2990,2,2000),('pro',799,7990,8,5500),('marches',1600,16000,NULL,11000))
   AS v(tier,monthly,annual,seats,credits) WHERE t.code=v.tier;
 
-CREATE TABLE app.tenant_subscriptions (
+CREATE TABLE IF NOT EXISTS app.tenant_subscriptions (
   company_id uuid PRIMARY KEY REFERENCES public.companies(id),
   billing_cycle text NOT NULL CHECK (billing_cycle IN ('monthly','annual')),
   payment_method text NOT NULL CHECK (payment_method IN ('cmi','virement')),
@@ -18,9 +18,10 @@ CREATE TABLE app.tenant_subscriptions (
 ALTER TABLE app.tenant_subscriptions OWNER TO app_owner;
 REVOKE ALL ON app.tenant_subscriptions FROM PUBLIC, app_user;
 INSERT INTO app.tenant_subscriptions(company_id,billing_cycle,payment_method,prepaid_months)
-SELECT company_id,'annual','virement',12 FROM app.company_subscriptions WHERE status='active' AND period='yearly';
+SELECT company_id,'annual','virement',12 FROM app.company_subscriptions WHERE status='active' AND period='yearly'
+ON CONFLICT (company_id) DO NOTHING;
 
-CREATE TABLE app.ai_credit_packs (
+CREATE TABLE IF NOT EXISTS app.ai_credit_packs (
   event_id uuid PRIMARY KEY,
   company_id uuid NOT NULL REFERENCES public.companies(id),
   pack text NOT NULL CHECK (pack IN ('pack_boost','pack_pro','pack_marches')),
@@ -29,9 +30,9 @@ CREATE TABLE app.ai_credit_packs (
 );
 ALTER TABLE app.ai_credit_packs OWNER TO app_owner;
 REVOKE ALL ON app.ai_credit_packs FROM PUBLIC, app_user;
-CREATE INDEX ai_credit_packs_company ON app.ai_credit_packs(company_id,created_at);
+CREATE INDEX IF NOT EXISTS ai_credit_packs_company ON app.ai_credit_packs(company_id,created_at);
 
-CREATE TABLE app.ai_credit_ledger (
+CREATE TABLE IF NOT EXISTS app.ai_credit_ledger (
   -- Expired reservations are deleted and replaced by the real usage at settlement.
   usage_id uuid PRIMARY KEY REFERENCES public.ai_usage(id) ON DELETE CASCADE,
   company_id uuid NOT NULL REFERENCES public.companies(id),
@@ -49,13 +50,13 @@ CREATE TABLE app.ai_credit_ledger (
 );
 ALTER TABLE app.ai_credit_ledger OWNER TO app_owner;
 REVOKE ALL ON app.ai_credit_ledger FROM PUBLIC, app_user;
-CREATE INDEX ai_credit_ledger_period ON app.ai_credit_ledger(company_id,created_at);
+CREATE INDEX IF NOT EXISTS ai_credit_ledger_period ON app.ai_credit_ledger(company_id,created_at);
 
-ALTER TABLE public.ai_usage ADD COLUMN thoughts_tokens bigint NOT NULL DEFAULT 0 CHECK (thoughts_tokens BETWEEN 0 AND output_tokens);
+ALTER TABLE public.ai_usage ADD COLUMN IF NOT EXISTS thoughts_tokens bigint NOT NULL DEFAULT 0 CHECK (thoughts_tokens BETWEEN 0 AND output_tokens);
 
 -- The provider counts cache hits in the prompt and reasoning in the output. Split only
 -- the input for _ai_cost_micro; keep output inclusive. Existing clients retain 5/6-arg overloads.
-CREATE FUNCTION auth.text_chat_finish_by_token(
+CREATE OR REPLACE FUNCTION auth.text_chat_finish_by_token(
   p_token_hash text, p_model text, p_in bigint, p_out bigint, p_outcome text, p_turn uuid,
   p_cached bigint, p_written bigint, p_thoughts bigint
 ) RETURNS bigint LANGUAGE plpgsql VOLATILE SECURITY DEFINER
@@ -89,14 +90,14 @@ GRANT EXECUTE ON FUNCTION auth.text_chat_finish_by_token(text,text,bigint,bigint
 
 -- Every settled attempt retains its own actual cost. The same logical text turn
 -- (including a fallback) consumes the action fee only once.
-CREATE FUNCTION app._credit_level(p_task text) RETURNS text LANGUAGE sql IMMUTABLE
+CREATE OR REPLACE FUNCTION app._credit_level(p_task text) RETURNS text LANGUAGE sql IMMUTABLE
 SET search_path = pg_catalog AS $$
   SELECT CASE p_task WHEN 'tender_read' THEN 'xhigh' WHEN 'text_chat' THEN 'low'
     WHEN 'tender_go' THEN 'high' ELSE 'medium' END
 $$;
 ALTER FUNCTION app._credit_level(text) OWNER TO app_owner;
 REVOKE ALL ON FUNCTION app._credit_level(text) FROM PUBLIC;
-CREATE FUNCTION app._credit_units(p_level text) RETURNS integer LANGUAGE sql IMMUTABLE
+CREATE OR REPLACE FUNCTION app._credit_units(p_level text) RETURNS integer LANGUAGE sql IMMUTABLE
 SET search_path = pg_catalog AS $$
   SELECT CASE p_level WHEN 'minimal' THEN 1 WHEN 'low' THEN 1 WHEN 'medium' THEN 3 WHEN 'high' THEN 3 WHEN 'xhigh' THEN 22 END
 $$;
@@ -106,7 +107,7 @@ REVOKE ALL ON FUNCTION app._credit_units(text) FROM PUBLIC;
 
 -- One row per company and local calendar month. Trials use one bucket even
 -- across a month boundary. Never carry forward already rolled credits.
-CREATE TABLE app.ai_credit_periods (
+CREATE TABLE IF NOT EXISTS app.ai_credit_periods (
   company_id uuid NOT NULL REFERENCES public.companies(id),
   starts_on date NOT NULL,
   is_trial boolean NOT NULL,
@@ -120,7 +121,7 @@ CREATE TABLE app.ai_credit_periods (
 ALTER TABLE app.ai_credit_periods OWNER TO app_owner;
 REVOKE ALL ON app.ai_credit_periods FROM PUBLIC,app_user;
 
-CREATE FUNCTION app._credit_period(p_company uuid,p_persist boolean DEFAULT true) RETURNS app.ai_credit_periods
+CREATE OR REPLACE FUNCTION app._credit_period(p_company uuid,p_persist boolean DEFAULT true) RETURNS app.ai_credit_periods
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=app,public,pg_temp AS $$
 DECLARE
   today date := app._casablanca_day(now());
@@ -202,7 +203,7 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
   WHERE c.id=p_company
 $$;
 
-CREATE FUNCTION app._credit_record_usage() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
+CREATE OR REPLACE FUNCTION app._credit_record_usage() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
 SET search_path = app, public, pg_temp AS $$
 DECLARE
   lvl text := app._credit_level(NEW.task);
@@ -225,10 +226,28 @@ BEGIN
 END $$;
 ALTER FUNCTION app._credit_record_usage() OWNER TO app_owner;
 REVOKE ALL ON FUNCTION app._credit_record_usage() FROM PUBLIC;
+DROP TRIGGER IF EXISTS ai_credit_settle ON public.ai_usage;
 CREATE TRIGGER ai_credit_settle AFTER INSERT ON public.ai_usage
   FOR EACH ROW EXECUTE FUNCTION app._credit_record_usage();
 
-CREATE FUNCTION app.admin_grant_credit_pack(p_company uuid,p_event uuid,p_pack text) RETURNS bigint
+-- Preserve spend booked before 1560 without charging retrospective credits.
+-- ai_usage.id is stable on replay and follows the normal late-settlement
+-- deletion path. Existing post-upgrade entries retain their original period.
+INSERT INTO app.ai_credit_ledger(usage_id,company_id,user_id,period_start,route_tag,
+  thinking_level,prompt_tokens,cached_tokens,output_tokens,thoughts_tokens,
+  actual_usd_cost_micro_usd,credits_deducted,created_at)
+SELECT u.id,u.company_id,u.user_id,
+       CASE WHEN c.plan_state='trial' THEN DATE '1970-01-01'
+            ELSE date_trunc('month',app._casablanca_day(now()))::date END,
+       u.task,app._credit_level(u.task),
+       u.input_tokens::bigint+u.cache_read_tokens+u.cache_write_tokens,
+       u.cache_read_tokens,u.output_tokens,u.thoughts_tokens,u.cost_micro_usd,0,u.created_at
+FROM public.ai_usage u JOIN public.companies c ON c.id=u.company_id
+WHERE u.created_at >= (date_trunc('month',now() AT TIME ZONE 'Africa/Casablanca') AT TIME ZONE 'Africa/Casablanca')
+  AND u.created_at < ((date_trunc('month',now() AT TIME ZONE 'Africa/Casablanca') + interval '1 month') AT TIME ZONE 'Africa/Casablanca')
+ON CONFLICT (usage_id) DO NOTHING;
+
+CREATE OR REPLACE FUNCTION app.admin_grant_credit_pack(p_company uuid,p_event uuid,p_pack text) RETURNS bigint
 LANGUAGE plpgsql VOLATILE SET search_path=app,public,pg_temp AS $$
 DECLARE
   current_period app.ai_credit_periods;
@@ -256,7 +275,7 @@ REVOKE ALL ON FUNCTION app.admin_grant_credit_pack(uuid,uuid,text) FROM PUBLIC,a
 
 -- Never grant this internal cost breakdown to a tenant role. Explicit lower
 -- staff caps and the no-spend default on cloned companies remain effective.
-CREATE FUNCTION app._credit_balance(p_company uuid)
+CREATE OR REPLACE FUNCTION app._credit_balance(p_company uuid)
 RETURNS TABLE(tier text, base bigint, bonus bigint, rollover bigint, used bigint,
               cap_micro bigint, spent_micro bigint, pct integer)
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=app,public,pg_temp AS $$
@@ -290,7 +309,7 @@ END $$;
 ALTER FUNCTION app._credit_balance(uuid) OWNER TO app_owner;
 REVOKE ALL ON FUNCTION app._credit_balance(uuid) FROM PUBLIC;
 
-CREATE FUNCTION app.ai_credits_status() RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+CREATE OR REPLACE FUNCTION app.ai_credits_status() RETURNS jsonb LANGUAGE plpgsql VOLATILE SECURITY DEFINER
 SET search_path=app,public,pg_temp AS $$
 DECLARE
   b record;
@@ -309,7 +328,7 @@ REVOKE ALL ON FUNCTION app.ai_credits_status() FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.ai_credits_status() TO app_user;
 
 -- Serialize both limits under the same company lock as the legacy consent gate.
-CREATE FUNCTION app._credit_guard(p_company uuid,p_level text,p_worst bigint,p_pending_units bigint,p_pending_cost bigint)
+CREATE OR REPLACE FUNCTION app._credit_guard(p_company uuid,p_level text,p_worst bigint,p_pending_units bigint,p_pending_cost bigint)
 RETURNS text LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=app,public,pg_temp AS $$
 DECLARE b record;
 BEGIN
@@ -326,7 +345,7 @@ END $$;
 ALTER FUNCTION app._credit_guard(uuid,text,bigint,bigint,bigint) OWNER TO app_owner;
 REVOKE ALL ON FUNCTION app._credit_guard(uuid,text,bigint,bigint,bigint) FROM PUBLIC;
 
-CREATE TABLE app.ai_credit_holds(
+CREATE TABLE IF NOT EXISTS app.ai_credit_holds(
   id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
   company_id uuid NOT NULL REFERENCES public.companies(id),
   user_id uuid NOT NULL REFERENCES public.users(id),
@@ -337,7 +356,7 @@ CREATE TABLE app.ai_credit_holds(
 );
 ALTER TABLE app.ai_credit_holds OWNER TO app_owner;
 REVOKE ALL ON app.ai_credit_holds FROM PUBLIC,app_user;
-CREATE INDEX ai_credit_holds_company_idx ON app.ai_credit_holds(company_id,expires_at);
+CREATE INDEX IF NOT EXISTS ai_credit_holds_company_idx ON app.ai_credit_holds(company_id,expires_at);
 
 CREATE OR REPLACE FUNCTION app._ai_budget_reserve(p_task text,p_model text) RETURNS void
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path=app,public,pg_temp AS $$
@@ -382,10 +401,10 @@ END $$;
 
 -- A quarterly row remains a historical record. All new manual transfers
 -- require an explicit six- or twelve-month choice.
-ALTER TABLE app.company_subscriptions DROP CONSTRAINT company_subscriptions_period_check;
+ALTER TABLE app.company_subscriptions DROP CONSTRAINT IF EXISTS company_subscriptions_period_check;
 ALTER TABLE app.company_subscriptions ADD CONSTRAINT company_subscriptions_period_check
   CHECK (period IN ('monthly','quarterly','semiannual','yearly'));
-ALTER TABLE app.subscription_payments DROP CONSTRAINT subscription_payments_period_check;
+ALTER TABLE app.subscription_payments DROP CONSTRAINT IF EXISTS subscription_payments_period_check;
 ALTER TABLE app.subscription_payments ADD CONSTRAINT subscription_payments_period_check
   CHECK (period IN ('monthly','quarterly','semiannual','yearly'));
 
@@ -979,7 +998,7 @@ CREATE OR REPLACE FUNCTION staff.activation_ref_get(p_token_hash text, p_company
 
 -- Start an annual period even if the customer makes no requests in month one.
 -- Otherwise the first read in month two has no unused base to carry forward.
-CREATE FUNCTION app._start_annual_credits() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
+CREATE OR REPLACE FUNCTION app._start_annual_credits() RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER
 SET search_path=pg_catalog AS $$
 BEGIN
   IF NEW.billing_cycle='annual' THEN
@@ -989,6 +1008,7 @@ BEGIN
 END $$;
 ALTER FUNCTION app._start_annual_credits() OWNER TO app_owner;
 REVOKE ALL ON FUNCTION app._start_annual_credits() FROM PUBLIC;
+DROP TRIGGER IF EXISTS start_annual_credits ON app.tenant_subscriptions;
 CREATE TRIGGER start_annual_credits AFTER INSERT OR UPDATE OF billing_cycle ON app.tenant_subscriptions
   FOR EACH ROW EXECUTE FUNCTION app._start_annual_credits();
 
