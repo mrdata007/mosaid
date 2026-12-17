@@ -34,6 +34,26 @@
     "comptes-bancaires": "Comptes bancaires"
   },
   "config": {
+    "tab": "Classement",
+    "hub": "Classement, pays et banques",
+    "none": "Aucun",
+    "choose": "Choisir",
+    "manage": "Ouvrir la liste",
+    "duplicate": "Ce nom ou ce code existe déjà. Vérifiez aussi les éléments archivés.",
+    "stale": "Les données ont changé. Rechargez la fiche avant de recommencer.",
+    "invalid": "Vérifiez les champs et les liens. Un pays encore utilisé doit rester actif.",
+    "empty": "Aucun élément dans cette liste",
+    "search": "Rechercher dans la liste",
+    "archive": "Archiver",
+    "showArchived": "Afficher les éléments archivés",
+    "codeHint": "2 lettres, par exemple MA",
+    "regionHint": "1 à 12 lettres latines, chiffres ou tirets",
+    "bicHint": "8 ou 11 caractères. Laissez vide si le code est inconnu.",
+    "saveDone": "Classement enregistré",
+    "countryFirst": "Ajoutez un pays pour continuer.",
+    "derived": "Groupes du pays",
+    "active": "Actif",
+    "fields": "Complétez les champs et vérifiez les codes.",
     "archived": "Archivé",
     "handle": "Ordre",
     "etiquettes": { "name": "Nom", "color": "Couleur" },
@@ -43,7 +63,7 @@
     "etats": { "name": "Nom de l'État", "code": "Code de l'État", "country": "Pays" },
     "groupesPays": { "name": "Nom" },
     "banques": { "name": "Nom", "bic": "Code BIC (SWIFT)", "country": "Pays" },
-    "comptes": { "number": "Numéro de compte", "bank": "Banque", "holder": "Titulaire du compte", "send": "Envoyer de l'argent" }
+    "comptes": { "number": "Numéro de compte", "bank": "Banque", "holder": "Titulaire du compte", "send": "Envoyer de l'argent", "prepare": "Préparer un ordre de virement", "explain": "Choisissez les paiements fournisseurs à inclure dans le PDF à remettre à la banque. Aucun virement n’est effectué ici." }
   },
   "fieldErrors": {
     "phone": "Téléphone invalide : des chiffres, espaces et un + au début, 8 à 15 chiffres (ex. 06 12 34 56 78 ou +212 6 12 34 56 78).",

@@ -8,6 +8,7 @@ activity_types ai_proposals attachement_lines attachements attendance_days atten
 bank_accounts bank_balance_entries bank_deposit_lines bank_deposits bank_matches bank_statement_lines bank_statements
 batches cash_movements cash_recurring_items cash_registers chantiers company_drive_retention company_industries company_legal_details company_onboarding_metadata
 company_qualifications company_roles company_sectors company_storage contract_amendments contract_price_lines
+contact_directory contact_classifications
 contract_receptions contract_term_sets contracts cost_basis_switch_lines cost_basis_switch_project_adjustments cost_basis_switches crm_lost_reasons crm_stages crm_tags customer_item_prices customers
 decompte_adjustments decompte_lines decomptes delivery_note_lines delivery_notes delivery_return_lines delivery_returns
 delivery_zones discount_limits document_counters document_date_guards drive_document_tags drive_document_versions
@@ -38,6 +39,7 @@ export const skippedTables = {
     'project_collaborators', // The roster references source company memberships, never clone test seats into it.
     'record_followers',
     'mail_member_prefs',
+    'crm_teams', // Members and leaders refer to the original company's user IDs.
     'app.weekly_money_subscriptions', // Verified personal opt-ins never follow a company copy.
     'tender_reco_alerts',
     'tender_reco_visits',
