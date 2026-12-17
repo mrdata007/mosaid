@@ -190,6 +190,11 @@ export const InvoiceRow = z.strictObject({
   paymentState: PaymentState.nullable(),
   /** Days past the due date (the invoice date when none) while something is owed; null otherwise. */
   overdueDays: z.number().int().nullable(),
+  /**
+   * 1568: a facture d'acompte (invoices.create_deposit; kind 'invoice', same series), in invoices.list and
+   * invoices.get. Always sent by this API; optional so older answers still parse.
+   */
+  isDeposit: z.boolean().optional(),
 });
 
 /**
@@ -243,13 +248,9 @@ export const invoicesGet = defineOp({
      */
     vatBreakdown: z.array(z.strictObject({ vatRateBp: z.number().int(), htCentimes: z.number().int(), vatCentimes: z.number().int() })).optional(),
     /**
-     * 1568: a facture d'acompte (invoices.create_deposit; kind 'invoice', same series). Always sent by this API;
-     * optional so older answers still parse.
-     */
-    isDeposit: z.boolean().optional(),
-    /**
-     * 1568: on a deposit invoice, the order it is a deposit on (printed number, date, TTC) and the percentage asked
-     * (null when a TTC amount was typed); null otherwise. Optional so older answers still parse.
+     * 1568: on a deposit invoice, the order it is a deposit on (printed number, date, TTC); null otherwise. percentBp:
+     * the percentage asked when the database keeps it; null today (1568 writes it in the line text only, "Acompte de
+     * 30 % sur la commande …"). Optional so older answers still parse.
      */
     depositOf: z.strictObject({
       salesOrderId: Id,

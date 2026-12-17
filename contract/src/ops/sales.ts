@@ -301,6 +301,15 @@ export const ordersGet = defineOp({
      * this API; optional so older answers still parse.
      */
     depositsAvailableCentimes: z.number().int().nonnegative().optional(),
+    /**
+     * 1568 (app.order_deposit_totals): depositsLiveCentimes = TTC of the order's live deposits (draft + posted, minus
+     * posted credit notes on them); depositRoomCentimes = the LARGEST TTC a new deposit may have now, inclusive
+     * (max_new_deposit_ttc_centimes: order TTC minus live ordinary invoicing minus what live deposits still hold,
+     * minus 1 centime because deposits stay strictly under; 0 = no deposit possible). The web shows these; it never
+     * computes them. Always sent by this API; optional so older answers still parse.
+     */
+    depositsLiveCentimes: z.number().int().nonnegative().optional(),
+    depositRoomCentimes: z.number().int().nonnegative().optional(),
   }).nullable(),
 });
 
@@ -323,13 +332,14 @@ export const invoicesCreate = defineOp({
 });
 
 /**
- * sales.manage, no PIN (1568 app.create_deposit_invoice_once). A DRAFT facture d'acompte on one open (confirmed, not
- * locked) sales order: 'percent' -> TTC = round(order TTC x percentBp / 10000); 'amount' -> the typed TTC. Split over
+ * sales.manage, no PIN (1568 app.create_deposit_invoice_once). A DRAFT facture d'acompte on one open (confirmed; locked
+ * allowed) sales order: 'percent' -> TTC = round(order TTC x percentBp / 10000); 'amount' -> the typed TTC. Split over
  * the order's VAT rates pro rata to its TTC per rate (one line per rate, prices TTC). Same series and numbering as
  * every invoice; posted with invoices.post. Its HT goes to 4421 (customer advances) until a final invoice of the
  * order deducts it. Exactly one of percentBp / amountTtcCentimes, the one of the mode.
- * Errors: not_found (order); invalid_transition (order not open, or locked); deposit_over_order (this deposit plus the
- * order's live deposits would reach the order TTC: deposits stay strictly under 100 %, nothing made);
+ * Errors: not_found (order); invalid_transition (order not open; a LOCKED open order takes deposits, it is still
+ * invoiced, 0059); invalid_amount; deposit_over_order (above orders.get depositRoomCentimes: order TTC minus live
+ * ordinary invoicing minus live deposits, strictly under; nothing made);
  * invalid_event (same clientEventId with other content). Same clientEventId + same content -> the same draft.
  */
 export const invoicesCreateDeposit = defineOp({
