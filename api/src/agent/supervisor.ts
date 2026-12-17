@@ -1,3 +1,4 @@
+import { specialistPlan } from './specialist-plan.js';
 import { parseJournalRequest } from './journal-request.js';
 import { parseTransferRequest } from './transfer-request.js';
 import { isInboxBillRequest } from './inbox-bill-request.js';
@@ -222,6 +223,11 @@ export async function planTurn(
     /\b(?:banques?|bancaires?|releves?|lignes?|virements?|transactions?|ecritures?|comptes?)\b/u.test(bankText);
   if (reconciliation || /\b(?:releves?(?: de comptes?(?: bancaires?)?| de banque| bancaires?)|lignes? bancaires?)\b|كشف (?:ال)?حساب|كشف (?:ال)?بنكي|كشف (?:ال)?مصرفي|المطابقة البنكية|طابق.*(?:السطر|البنك)|ريلوفي|المطابقات.*فالكشف/u.test(bankText))
     return stop('bank_handoff');
+  const specialist = specialistPlan(message, page, tools);
+  if (specialist) {
+    await onRoute?.(specialist.agent);
+    return specialist;
+  }
   if (parseJournalRequest(message)) {
     const tool = tools.get('erp.draft_journal');
     if (tool?.name !== 'erp.draft_journal' || tool.agent !== 'accounting_clerk' || tool.kind !== 'write') return stop('op_not_allowed');

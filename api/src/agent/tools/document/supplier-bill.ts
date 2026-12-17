@@ -1,4 +1,4 @@
-import { AgentPreview, billsPropose, inboxGet, mePermissions, suppliersGet, z } from '@erp/contract';
+import { AgentPreview, billsPropose, inboxGet, mePermissions, suppliersGet, suppliersList, z } from '@erp/contract';
 import { fingerprint } from '../../../mcp/audit.js';
 import { pinOp } from '../../../mcp/run.js';
 import { REGISTRY } from '../../../registry/index.js';
@@ -7,17 +7,27 @@ import { ToolStop, type Lang, type ReadOp } from '../erp/shared.js';
 import { approval, reader, type FinanceRuntime } from '../finance/runtime.js';
 
 const name = 'document.draft_supplier_bill';
-const input = z.strictObject({ itemId: z.uuid(), supplierId: z.uuid() });
-const ops = Object.freeze([mePermissions.name, inboxGet.name, suppliersGet.name, billsPropose.name]);
+const input = z.union([
+  z.strictObject({ itemId: z.uuid(), supplierId: z.uuid() }),
+  z.strictObject({ itemId: z.uuid(), supplierName: z.string().trim().min(1).max(100) }),
+]);
+const ops = Object.freeze([mePermissions.name, inboxGet.name, suppliersList.name, suppliersGet.name, billsPropose.name]);
 
 async function prepare(read: ReadOp, selection: z.output<typeof input>, lang: Lang) {
   const rights = await read(mePermissions, {});
-  if (!['inbox.process', 'purchases.view', 'purchases.draft'].every(p => rights.includes(p))) throw new ToolStop('denied');
-  const { itemId, supplierId } = selection;
+  if (!['inbox.process', 'purchases.view', 'purchases.draft', 'partners.view'].every(p => rights.includes(p))) throw new ToolStop('denied');
+  const { itemId } = selection;
+  let supplierId: string;
+  if ('supplierName' in selection) {
+    const matches = await read(suppliersList, { exactName: true, search: { field: 'name', text: selection.supplierName }, limit: 2 });
+    const match = matches.rows[0];
+    if (matches.total !== 1 || !match?.active || match.name.normalize('NFC') !== selection.supplierName)
+      throw new ToolStop('supplier_not_found');
+    supplierId = match.id;
+  } else supplierId = selection.supplierId;
   const item = await read(inboxGet, { id: itemId });
   // 1513 accepts manual entry from an unread item only. An extracted
-  // proposal must use the inbox screen until inbox.create_draft supports
-  // the action's replay key. Never detach the file or bypass its status.
+  // invoice belongs to erp.draft_inbox_bill. Never detach the file or bypass its status.
   if (item.id !== itemId || !item.full || item.hrGate !== 'clear' || !item.firstFileId || item.files.length === 0
       || (item.external && !item.acceptedAtLocal) || item.duplicateOf || item.linkedId
       || (item.partnerId && item.partnerId !== supplierId)
@@ -45,7 +55,7 @@ async function prepare(read: ReadOp, selection: z.output<typeof input>, lang: La
     itemId, supplierId, label, files: item.files, status: item.status, classification: item.class,
     partnerId: item.partnerId, acceptedAt: item.acceptedAtLocal,
   });
-  return { preview, sourceDigest };
+  return { preview, sourceDigest, supplierId };
 }
 
 export function supplierBillTool(runtime: FinanceRuntime) {
@@ -54,7 +64,8 @@ export function supplierBillTool(runtime: FinanceRuntime) {
     async propose(ctx, raw) {
       ctx.signal.throwIfAborted();
       const selection = input.parse(raw);
-      return runtime.read(ctx, tx => prepare(reader(tx, ops, ctx.signal), selection, ctx.lang));
+      const { preview, sourceDigest } = await runtime.read(ctx, tx => prepare(reader(tx, ops, ctx.signal), selection, ctx.lang));
+      return { preview, sourceDigest };
     },
     async commit(ctx, raw, clientEventId) {
       const { tx, stored, preview } = approval(ctx, name, input.parse(raw), clientEventId);
@@ -74,7 +85,7 @@ export function supplierBillTool(runtime: FinanceRuntime) {
           || !/^\s*SELECT\s+app\.propose_supplier_bill_with_source_once\(/i.test(entry.sql)) throw new ToolStop('op_not_allowed');
       ctx.signal.throwIfAborted();
       const payload = billsPropose.input.parse({
-        clientEventId: deriveOpEventId(clientEventId, 0), inboxItemId: selection.itemId, header: { supplierId: selection.supplierId },
+        clientEventId: deriveOpEventId(clientEventId, 0), inboxItemId: selection.itemId, header: { supplierId: current.supplierId },
       });
       const { id } = billsPropose.output.parse(await tx.run(entry, payload));
       return { resultRefs: [{ type: 'supplier_invoice', id }, { type: 'inbox_item', id: selection.itemId }] };

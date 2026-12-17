@@ -9,6 +9,7 @@ import { useApiClient } from '../api/query';
 import { findAction, grantsAction, grantsApp } from '../apps/registry';
 import { grantedRecordPath } from '../apps/record-links';
 import { usePermissions, useShellConfig } from '../shell/context';
+import { formatBigIntMoney } from '../i18n/format';
 import { currentLanguage } from '../i18n';
 import { pageContext } from './page-context';
 import { streamAgent, type AgentEvent } from './AgentStream';
@@ -27,6 +28,11 @@ type Props = {
 
 function statusKey(state: string, code?: string) {
   if (code === 'ai_budget_exceeded') return 'budgetReached';
+  if (code === 'follow_up_handoff') return 'agent.followUpHandoff';
+  if (code === 'receivables_handoff') return 'agent.receivablesHandoff';
+  if (code === 'weekly_handoff') return 'agent.weeklyHandoff';
+  if (code === 'forecast_handoff') return 'agent.forecastHandoff';
+  if (code === 'treasury_handoff') return 'agent.treasuryHandoff';
   if (code === 'bank_handoff') return 'agent.bankHandoff';
   if (code === 'payment_handoff') return 'agent.paymentHandoff';
   if (code === 'instrument_required') return 'agent.instrumentRequired';
@@ -63,6 +69,7 @@ export default function AgentPanel({ threads, onBack, onLink, onCreditsExhausted
   const [proposal, setProposal] = useState<Proposal>();
   const [bankHandoff, setBankHandoff] = useState(false);
   const bank = bankHandoff && findAction(apps, 'comptabilite', 'rapprocher');
+  const [documentResult, setDocumentResult] = useState('');
   const [refs, setRefs] = useState<Citation[]>([]);
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
@@ -83,6 +90,7 @@ export default function AgentPanel({ threads, onBack, onLink, onCreditsExhausted
     setProposal(undefined);
     setResolvedId(undefined);
     setRefs([]);
+    setDocumentResult('');
     setBankHandoff(false);
     setStatus('');
     setRetry(false);
@@ -114,8 +122,18 @@ export default function AgentPanel({ threads, onBack, onLink, onCreditsExhausted
       setDraft('');
       await streamAgent(task, controller.signal, event => {
         if (event.kind === 'proposal') setProposal(event);
-        else if (event.kind === 'citation') setRefs(previous => [...previous, ...event.recordRefs]);
-        else {
+        else if (event.kind === 'citation') {
+          setRefs(previous => [...previous, ...event.recordRefs]);
+          const row = event.rows?.[0];
+          if (event.tool === 'document.read_extraction' && row) {
+            const amount = (value?: number | null) => value == null ? '—' : formatBigIntMoney(BigInt(value));
+            setDocumentResult(t('agent.documentAmounts', { total: amount(row.totalCentimes), vat: amount(row.vatCentimes) }));
+          }
+          if (event.tool === 'document.verify_invoice' && row?.arithmetic) {
+            setDocumentResult(t(row.arithmetic.status === 'valid' ? 'agent.documentValid'
+              : row.arithmetic.status === 'mismatch' ? 'agent.documentMismatch' : 'agent.documentIncomplete'));
+          }
+        } else {
           setThreadId(event.threadId);
           setBankHandoff(event.kind === 'result' && event.state === 'blocked' && event.code === 'bank_handoff');
           setStatus(t(statusKey(event.state, event.kind === 'result' ? event.code : undefined)));
@@ -147,6 +165,7 @@ export default function AgentPanel({ threads, onBack, onLink, onCreditsExhausted
       <div className="mo-asst-thread" ref={scroll} data-testid="agent-turn" data-thread-id={threadId}>
         {message && <div className="mo-asst-msg mo-asst-msg--user"><bdi className="mo-asst-msg__text">{message.message}</bdi></div>}
         {!resolved && <div role="status" className="mo-asst-msg__text">{status || t('agent.intro')}</div>}
+        {documentResult && <p className="mo-asst-msg__text">{documentResult}</p>}
         {bank && granted.has('bank.view') && grantsApp(granted, bank.app) && grantsAction(granted, bank.action) && (
           <Link className="mo-asst-link" to="/a/comptabilite/rapprocher" onClick={onLink}>{t('agent.bankLink')}</Link>
         )}
