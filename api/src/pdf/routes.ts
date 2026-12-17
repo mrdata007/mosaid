@@ -366,6 +366,7 @@ export function salesPdfDoc(kind: SalesPdfKind, h: Header, legal: LegalAnswer, n
             vat: x.vatCentimes,
             ttc: x.ttcCentimes,
           })),
+          ...(h.kind === 'credit_note' ? { deductionsRestored: true } : {}),
           // The stored header: what is left to pay after the deductions.
           net: { ht: h.htCentimes ?? 0, vat: h.vatCentimes ?? 0, ttc: h.ttcCentimes ?? 0 },
         }

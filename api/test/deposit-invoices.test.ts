@@ -252,11 +252,25 @@ describe('deposit invoices: PDF (pure)', () => {
     expect(text).toContain('1 105,00 DH');
   });
 
+  it('a credit note giving a deduction back: the block is headed Acomptes rétablis (AR: الدفعات المسبقة المسترجعة)', async () => {
+    const credit: Header = { ...FINAL, kind: 'credit_note', displayNumber: 'AV-2026-0004', corrects: { displayNumber: 'FA-2026-0009', invoiceDate: '2026-12-15' } };
+    const { doc } = salesPdfDoc('invoice', credit, OLD_LEGAL, NOW);
+    expect(doc.title).toBe('Avoir');
+    expect(doc.deductionsRestored).toBe(true);
+    const text = pdfTextLayer(await renderPdf(doc));
+    expect(text).toContain('Acomptes rétablis');
+    expect(text).not.toContain('Acomptes déduits');
+    expect(text).toContain('Acompte FA-2026-0003 du 01/12/2026');
+    expect(salesPdfDoc('invoice', FINAL, OLD_LEGAL, NOW).doc.deductionsRestored).toBeUndefined();
+    expect(hasWords(pdfTextLayer(await render(credit, 'ar')), 'الدفعات المسبقة المسترجعة')).toBe(true);
+  });
+
   it('a final invoice in Arabic: the deposit block and the net to pay in Arabic words, Western digits', async () => {
     const text = pdfTextLayer(await render(FINAL, 'ar'));
     expect(hasWords(text, 'دفعة مسبقة FA-2026-0003 بتاريخ 01/12/2026')).toBe(true);
     expect(hasWords(text, 'الصافي للأداء')).toBe(true);
     expect(hasWords(text, 'الدفعات المسبقة المخصومة')).toBe(true);
+    expect(hasWords(text, 'المبلغ شامل الضريبة (TTC)')).toBe(true);
     expect(hasWords(text, 'فاتورة FA-2026-0009')).toBe(true);
     expect(hasWords(text, 'شروط الأداء')).toBe(true);
     expect(text).not.toContain('Conditions de paiement');
@@ -430,6 +444,10 @@ describe('deposit invoices: through the API', () => {
     // orders.get: the deposit is listed; a draft deposit is not available to deduct yet
     expect(o.invoices).toEqual([expect.objectContaining({ id, kind: 'invoice', status: 'draft', isDeposit: true })]);
     expect(o.depositsAvailableCentimes).toBe(0);
+    // invoices.list: the row says it is a deposit (the list's "Facture d'acompte" tag)
+    const page = await data<{ rows: { id: string; isDeposit?: boolean }[] }>('invoices.list', tok(L, 'owner'), { filters: ['draft'] });
+    expect(page.rows.find((r) => r.id === id)?.isDeposit).toBe(true);
+    expect(page.rows.filter((r) => r.id !== id).every((r) => r.isDeposit === false || r.isDeposit === true)).toBe(true);
   });
 
   it('amount: the typed TTC, split the same way; two deposits allowed while strictly under the order TTC', async () => {

@@ -192,7 +192,8 @@ export const INVOICING_ENTRIES = [
           me AS MATERIALIZED (SELECT app.current_company_id() AS company_id, app.current_user_id() AS user_id),
           cand AS (
             SELECT i.id, i.kind, i.status, i.number, i.year, i.display_number, i.opening_ref, i.invoice_date, i.due_date, i.customer_id,
-                   c.name AS customer_name, i.sales_order_id, i.ht_centimes, i.vat_centimes, i.ttc_centimes, i.created_at
+                   c.name AS customer_name, i.sales_order_id, i.ht_centimes, i.vat_centimes, i.ttc_centimes, i.created_at,
+                   i.is_deposit
               FROM me
               JOIN public.invoices i ON i.company_id = me.company_id
               JOIN public.customers c ON c.company_id = i.company_id AND c.id = i.customer_id
@@ -270,7 +271,7 @@ export const INVOICING_ENTRIES = [
                            'customerId', r.customer_id, 'customerName', r.customer_name, 'salesOrderId', r.sales_order_id,
                            'htCentimes', r.ht_centimes, 'vatCentimes', r.vat_centimes, 'ttcCentimes', r.ttc_centimes,
                            'createdAt', r.created_at, 'openCentimes', r.open_c, 'paymentState', r.pay_state,
-                           'overdueDays', r.overdue) ORDER BY r.rn)
+                           'overdueDays', r.overdue, 'isDeposit', r.is_deposit) ORDER BY r.rn)
                     FROM page r) AS list,
                  (SELECT json_agg(json_build_object('key', x.key, 'label', x.label, 'count', x.n, 'htCentimes', x.ht, 'ttcCentimes', x.ttc,
                                                     'openCentimes', CASE WHEN (SELECT ok FROM pv) THEN x.open END)

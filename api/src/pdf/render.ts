@@ -12,9 +12,9 @@ export type PdfLang = 'fr' | 'ar';
 
 /** The fixed words of the page (the document's own title and date labels are chosen where the PdfDoc is made). */
 export const PDF_WORDS = {
-  fr: { designation: 'Désignation', qty: 'Qté', unitPrice: 'Prix unitaire', discount: 'Rem. %', vat: 'TVA', amountHt: 'Montant HT', vatRate: 'Taux TVA', baseHt: 'Base HT', vatAmount: 'Montant TVA', totalHt: 'Total HT', totalTtc: 'Total TTC', netHt: 'Net HT', netToPay: 'Net à payer', amountTtc: 'Montant TTC', depositsDeducted: 'Acomptes déduits' },
+  fr: { designation: 'Désignation', qty: 'Qté', unitPrice: 'Prix unitaire', discount: 'Rem. %', vat: 'TVA', amountHt: 'Montant HT', vatRate: 'Taux TVA', baseHt: 'Base HT', vatAmount: 'Montant TVA', totalHt: 'Total HT', totalTtc: 'Total TTC', netHt: 'Net HT', netToPay: 'Net à payer', amountTtc: 'Montant TTC', depositsDeducted: 'Acomptes déduits', depositsRestored: 'Acomptes rétablis' },
   // Arabic follows the quote screens (ar/ventes.json) and the Calculateur annex.
-  ar: { designation: 'البيان', qty: 'الكمية', unitPrice: 'ثمن الوحدة', discount: 'تخفيض %', vat: 'الضريبة', amountHt: 'المبلغ (HT)', vatRate: 'نسبة الضريبة', baseHt: 'الأساس دون ضريبة', vatAmount: 'مبلغ الضريبة', totalHt: 'المبلغ دون ضريبة (HT)', totalTtc: 'المجموع شامل الضريبة (TTC)', netHt: 'الصافي دون ضريبة (HT)', netToPay: 'الصافي للأداء', amountTtc: 'المبلغ (TTC)', depositsDeducted: 'الدفعات المسبقة المخصومة' },
+  ar: { designation: 'البيان', qty: 'الكمية', unitPrice: 'ثمن الوحدة', discount: 'تخفيض %', vat: 'الضريبة', amountHt: 'المبلغ (HT)', vatRate: 'نسبة الضريبة', baseHt: 'الأساس دون ضريبة', vatAmount: 'مبلغ الضريبة', totalHt: 'المبلغ دون ضريبة (HT)', totalTtc: 'المجموع شامل الضريبة (TTC)', netHt: 'الصافي دون ضريبة (HT)', netToPay: 'الصافي للأداء', amountTtc: 'المبلغ شامل الضريبة (TTC)', depositsDeducted: 'الدفعات المسبقة المخصومة', depositsRestored: 'الدفعات المسبقة المسترجعة' },
 } as const;
 /** Labels of the seller / buyer legal lines on an Arabic page (#457). The French page keeps its own words. */
 const LEGAL_AR = { capital: 'رأس المال', ice: 'التعريف الموحد للمقاولة (ICE)', if: 'التعريف الضريبي (IF)', rc: 'السجل التجاري (RC)', patente: 'الرسم المهني (TP)', cnss: 'الصندوق الوطني للضمان الاجتماعي (CNSS)' } as const;
@@ -70,6 +70,8 @@ export interface PdfDoc {
    * Absent or empty: nothing printed (the bytes as before).
    */
   deductions?: PdfDeduction[] | null;
+  /** 1568: a credit note giving deductions back heads the blocks "Acomptes rétablis" instead of "Acomptes déduits". */
+  deductionsRestored?: boolean;
   /** 1568: printed after the deduction blocks: Net HT, TVA, Net à payer (the document's stored header). Absent: nothing. */
   net?: { ht: number; vat: number; ttc: number } | null;
   /** Fixed for a posted invoice so the bytes are the same every time. */
@@ -347,7 +349,7 @@ export function renderPdf(d: PdfDoc): Promise<Buffer> {
         doc.moveTo(40, y - 3).lineTo(W - 40, y - 3).stroke('#999999');
         doc.font('Helvetica-Bold').fontSize(9);
         if (n === 0) {
-          arText(doc, w.depositsDeducted, X(40, W - 80), y, { width: W - 80, ...START });
+          arText(doc, d.deductionsRestored ? w.depositsRestored : w.depositsDeducted, X(40, W - 80), y, { width: W - 80, ...START });
           y += 18;
         }
         arText(doc, b.label, X(40, W - 80), y, { width: W - 80, ...START });
