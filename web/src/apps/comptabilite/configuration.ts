@@ -221,11 +221,16 @@ function taxDisplayName(r: Rate): string {
     return `${i18n.t('parametres.vatExempt', { ns: 'ventes' })} (${pct(0)})`;
   }
   if (!r.label) return pct(r.rateBp);
-  if (i18n.dir() === 'rtl' && /[\p{N}.,]+\s*%/u.test(r.label) && !/\p{Letter}/u.test(r.label)) {
-    return `\u2066${r.label}\u2069`;
+  if (i18n.dir() === 'rtl' && /[\p{N}.,]+\s*%/u.test(r.label)) {
+    return /\p{Script=Arabic}/u.test(r.label)
+      ? r.label.replace(/[\p{N}.,]+\s*%/gu, (m) => `\u2066${m}\u2069`)
+      : `\u2066${r.label}\u2069`;
   }
   return r.label;
 }
+
+const stripBidi = (s: string) => s.replace(/[\u2066-\u2069]/gu, '');
+const taxSearchName = (r: Rate) => stripBidi(taxDisplayName(r));
 
 export const TAXES_LIST = defineLocalList<typeof vatRates, Rate>({
   op: vatRates,
@@ -249,5 +254,9 @@ export const TAXES_LIST = defineLocalList<typeof vatRates, Rate>({
   createNeeds: ['company.edit'],
   createDialog: NewTaxDialog,
   rowOpens: false,
-  page: (all, q) => localPage(all, q, { search: { name: taxDisplayName }, sort: { name: taxDisplayName, rate: (r) => r.rateBp } }),
+  page: (all, q) => localPage(
+    all,
+    q.search ? { ...q, search: { ...q.search, text: stripBidi(q.search.text) } } : q,
+    { search: { name: taxSearchName }, sort: { name: taxSearchName, rate: (r) => r.rateBp } },
+  ),
 });
