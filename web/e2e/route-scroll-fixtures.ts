@@ -2,6 +2,7 @@
 // A single answer per operation keeps repeated visits independent of navigation order.
 import {
   accountGet, bankAccountsList, bankStatementsList, calcStats, collectionQueue, collectionSettingsGet, financeAlertsList,
+  contactClassificationGet, contactDirectoryList, crmTeamsList,
   instrumentBookAccounts, instrumentBooksList, issuedList, ledgerJournals, ledgerEntries, ledgerChecks, noticesOwnerAdmins, noticesOwnerNotActivated,
   payablesAging, paymentsProposals, statementAccounts, stockCountsList, supplierReturnsList, vatSummary,
   aiConnectionsList, aiConnectionsMine, aiCreditsStatus, aiToolCallsList, driveRetention, payrollRunsList,
@@ -118,6 +119,12 @@ export async function scrollFixtures(page: Page) {
     fixture(aiCreditsStatus, creditFixture()),
     fixture(aiConnectionsList, []), fixture(aiConnectionsMine, []), fixture(aiToolCallsList, []),
     fixture(payrollRunsList, []),
+    fixture(crmTeamsList, { teams: [], members: [] }),
+    fixture(contactDirectoryList, []),
+    fixture(contactClassificationGet, {
+      revision: null,
+      classification: { tagIds: [], titleId: null, industryId: null, countryId: null, regionId: null, bankId: null },
+    }),
     fixture(driveRetention, { binDays: 30, refusedPhotoDays: 7, leftWorkerMonths: 12, unattachedHours: 24 }),
     fixture(aiDraftsList, []), fixture(calcAiDrafts, []), fixture(calcHome, { templates: [], recent: [], orderedBy: 'none' }),
     fixture(calcAiState, { suggest: false, bordereau: false, prices: false }),
