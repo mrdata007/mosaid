@@ -57,8 +57,41 @@ async function order(kind: Kind, qty = 10) {
   const post = (doc: string) => value(co.as('owner'), receipt
     ? 'SELECT app.post_receipt_once($1,$2,false)::text AS v'
     : 'SELECT app.post_delivery_note_once($1,$2)::text AS v', [randomUUID(), doc]);
-  return { id, draft, allocated, set, post };
+  return { id, line, draft, allocated, set, post };
 }
+
+it('rejects stale release and reclaim after editing quantities on the same PO through either draft path', async () => {
+  const o = await order('receipt');
+  const id = await o.draft(2);
+  const lines = (qty: number) => JSON.stringify([{
+    item_id: co.cat.wood, unit_id: co.cat.piece, po_line_id: o.line, qty,
+  }]);
+  const version = () => value(co.as('achats'),
+    'SELECT allocation_version::text AS v FROM public.receipts WHERE id = $1', [id]);
+  const before = await movements();
+  expect(await version()).toBe('0');
+  expect(await o.allocated(id)).toBe('2.000');
+  await value(co.as('owner'), "SELECT app.update_receipt_draft($1,'{}',$2::jsonb) AS v", [id, lines(7)]);
+  expect(await version()).toBe('1');
+  await expect(o.set([id], false, [0])).rejects.toThrow('value_changed');
+  expect(await o.allocated(id)).toBe('7.000');
+  const sibling = await o.draft(1);
+  await expect(o.set([sibling, id], false, [0, 0])).rejects.toThrow('value_changed');
+  expect(await o.allocated(sibling)).toBe('1.000');
+  expect(await o.allocated(id)).toBe('7.000');
+  await o.set([id], false, [1]);
+  const event = randomUUID();
+  const edit = () => value(co.as('owner'),
+    "SELECT app.update_receipt_draft_once($1,$2,'{}',$3::jsonb) AS v", [event, id, lines(4)]);
+  await edit();
+  await edit();
+  expect(await version()).toBe('3');
+  await expect(o.set([id], true, [2])).rejects.toThrow('value_changed');
+  expect(await o.allocated(id)).toBe('0.000');
+  await o.set([id], true, [3]);
+  expect(await o.allocated(id)).toBe('4.000');
+  expect(await movements()).toBe(before);
+});
 
 describe.each(['receipt', 'delivery'] as const)('%s order allocations', kind => {
   it('caps split lines, transfers the released share to a waiting draft and never moves stock on release', async () => {

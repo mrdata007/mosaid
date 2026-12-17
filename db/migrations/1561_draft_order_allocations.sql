@@ -2,23 +2,23 @@
 -- movement, lot, accounting, or posted quantity is created by an allocation.
 -- Both headers already have RLS, draft immutability and an audit_row trigger.
 ALTER TABLE public.receipts
-  ADD COLUMN allocation_released boolean NOT NULL DEFAULT false,
-  ADD COLUMN allocation_version integer NOT NULL DEFAULT 0,
-  ADD COLUMN reallocated_at timestamptz;
+  ADD COLUMN IF NOT EXISTS allocation_released boolean NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS allocation_version integer NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS reallocated_at timestamptz;
 ALTER TABLE public.delivery_notes
-  ADD COLUMN allocation_released boolean NOT NULL DEFAULT false,
-  ADD COLUMN allocation_version integer NOT NULL DEFAULT 0,
-  ADD COLUMN reallocated_at timestamptz;
+  ADD COLUMN IF NOT EXISTS allocation_released boolean NOT NULL DEFAULT false,
+  ADD COLUMN IF NOT EXISTS allocation_version integer NOT NULL DEFAULT 0,
+  ADD COLUMN IF NOT EXISTS reallocated_at timestamptz;
 
-CREATE INDEX receipts_draft_allocation_idx ON public.receipts (company_id, purchase_order_id)
+CREATE INDEX IF NOT EXISTS receipts_draft_allocation_idx ON public.receipts (company_id, purchase_order_id)
   WHERE status = 'draft' AND NOT allocation_released;
-CREATE INDEX deliveries_draft_allocation_idx ON public.delivery_notes (company_id, sales_order_id)
+CREATE INDEX IF NOT EXISTS deliveries_draft_allocation_idx ON public.delivery_notes (company_id, sales_order_id)
   WHERE status = 'draft' AND NOT allocation_released;
 
 -- Recompute from live draft lines. Earlier drafts take priority, including
 -- when a line has been split across lots. Re-enter at the back on reacquisition.
 -- Use the same net received / actually delivered base quantities as posting.
-CREATE FUNCTION app.draft_order_allocations(p_kind text, p_order uuid)
+CREATE OR REPLACE FUNCTION app.draft_order_allocations(p_kind text, p_order uuid)
 RETURNS TABLE (document_id uuid, line_id uuid, order_line_id uuid, requested numeric, allocated numeric)
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path = app, public, pg_temp
 AS $$
@@ -69,7 +69,7 @@ GRANT EXECUTE ON FUNCTION app.draft_order_allocations(text,uuid) TO app_user;
 -- A released draft must be explicitly reallocated before posting. Enforce
 -- this at the header transition, including direct and legacy posting paths.
 -- Cancelling a draft remains a separate, permitted operation.
-CREATE FUNCTION app.tg_draft_allocation() RETURNS trigger
+CREATE OR REPLACE FUNCTION app.tg_draft_allocation() RETURNS trigger
 LANGUAGE plpgsql SET search_path = app, public, pg_temp
 AS $$
 BEGIN
@@ -77,9 +77,15 @@ BEGIN
     RAISE EXCEPTION 'invalid_transition';
   END IF;
   IF TG_TABLE_NAME = 'receipts' THEN
+    -- update_receipt_draft (also called by its event wrapper) writes the
+    -- purchase_order_id column after replacing lines even for the same PO.
+    -- Bump once per edit, including on a released draft. Only an actual
+    -- change of order can reset release status and queue position.
+    IF OLD.status = 'draft' AND NEW.status = 'draft' THEN
+      NEW.allocation_version := OLD.allocation_version + 1;
+    END IF;
     IF OLD.purchase_order_id IS DISTINCT FROM NEW.purchase_order_id THEN
       NEW.allocation_released := false;
-      NEW.allocation_version := OLD.allocation_version + 1;
       NEW.reallocated_at := clock_timestamp();
     END IF;
   END IF;
@@ -88,14 +94,14 @@ END
 $$;
 ALTER FUNCTION app.tg_draft_allocation() OWNER TO app_owner;
 REVOKE EXECUTE ON FUNCTION app.tg_draft_allocation() FROM PUBLIC, app_user;
-CREATE TRIGGER draft_receipt_allocation BEFORE UPDATE OF status, purchase_order_id ON public.receipts
+CREATE OR REPLACE TRIGGER draft_receipt_allocation BEFORE UPDATE OF status, purchase_order_id ON public.receipts
   FOR EACH ROW EXECUTE FUNCTION app.tg_draft_allocation();
-CREATE TRIGGER draft_delivery_allocation BEFORE UPDATE OF status ON public.delivery_notes
+CREATE OR REPLACE TRIGGER draft_delivery_allocation BEFORE UPDATE OF status ON public.delivery_notes
   FOR EACH ROW EXECUTE FUNCTION app.tg_draft_allocation();
 
 -- One event for one selection. The selection is all-or-nothing. Lock draft
 -- headers and then orders, in stable order, matching the posting paths.
-CREATE FUNCTION app.set_draft_allocation_once(
+CREATE OR REPLACE FUNCTION app.set_draft_allocation_once(
   p_event uuid, p_kind text, p_ids uuid[], p_versions integer[], p_allocate boolean
 ) RETURNS uuid
 LANGUAGE plpgsql VOLATILE SECURITY DEFINER SET search_path = app, public, pg_temp
