@@ -292,10 +292,27 @@ async function checkPricing(browser, baseUrl) {
         check(label + ' annual offer', await page.locator('.bill__tag').innerText() === (ar ? 'شهران مجاناً' : '2 mois offerts'));
         if (ar) check(label + ' isolated prices', await page.locator('.plan__num bdi[dir=ltr]').count() === 6);
 
+        const imports = ar ? 'استيراد Excel وCSV' : 'Import Excel et CSV';
+        const roles = ar ? 'الأدوار والصلاحيات لكل مستخدم' : 'Rôles et droits par utilisateur';
+        const included = ar ? 'مشمول' : 'Inclus';
+        const excluded = ar ? 'غير مشمول' : 'Non inclus';
+        const featureRow = (name) => page.locator('.cmp__row')
+          .filter({ has: page.getByRole('rowheader', { name, exact: true }) })
+          .locator('td .sr-only').allTextContents();
+        const basicFeatures = await page.locator('[aria-labelledby="plan-basic"] .plan__feats li').allTextContents();
+        check(label + ' Basic includes imports without individual roles',
+          basicFeatures.includes(imports) && !basicFeatures.some((s) => /rôle|صلاحيات|أدوار/i.test(s)));
+        check(label + ' Pro includes individual roles',
+          (await page.locator('[aria-labelledby="plan-pro"] .plan__feats li').allTextContents()).includes(roles));
+
         for (const period of ['initial', 'y', 'm']) {
           const annual = period === 'y';
           const step = label + ' ' + period;
           if (period !== 'initial') await page.locator('.bill label:has(#bill-' + period + ')').click();
+          check(step + ' Excel and CSV import on all plans',
+            same(await featureRow(imports), [included, included, included]));
+          check(step + ' individual roles only on Pro and Marchés',
+            same(await featureRow(roles), [excluded, included, included]));
           const visible = await prices('.plan__num:visible');
           check(step + ' monthly equivalent', same(visible, annual ? equivalent : monthly), visible.join(','));
           const totals = await prices('.plan__bill .is-y:visible');
