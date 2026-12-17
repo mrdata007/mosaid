@@ -131,10 +131,10 @@ export default [
   },
   {
     slug: 'penalites-retard-reception-travaux',
-    title: 'Pénalités de retard marché public : calcul et plafond 8 %',
+    title: 'Pénalités de retard travaux publics : calcul, plafond 8 %',
     description: 'Pénalités de retard d’un marché public de travaux : 1/1000 du montant par jour calendaire, plafond de 8 %, sauf clause du CPS. Exemple et réceptions.',
     modified: '2026-12-17',
-    h1: 'Pénalités de retard d’un marché public : calcul, plafond et réception des travaux',
+    h1: 'Pénalités de retard d’un marché de travaux : calcul, plafond et réception des travaux',
     lead: 'Sauf clause différente du CPS, la pénalité de retard d’un marché de travaux est de 1/1000 du montant du marché par jour calendaire, plafonnée à 8 % ; elle est déduite d’office des sommes dues. Voici le calcul avec un exemple, puis les réceptions provisoire et définitive qui ferment le chantier.',
     crumb: 'Pénalités et réceptions',
     card: ['Pénalités et réception des travaux', 'Calcul du retard, plafonds, force majeure, réceptions et délai de garantie.'],

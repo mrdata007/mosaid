@@ -9,8 +9,8 @@ const FINANCE = '<bdi dir="ltr">Mosaid Finance</bdi> <small class="sgn__tag">Bet
 export const SIGNUP_TOPICS = {
   finance: {
     page: { fr: 'mosaid-finance.html', ar: 'ar-mosaid-finance.html' },
-    fr: [`Suivez vos chèques, LCN et créances dans ${FINANCE}`, 'Portefeuille par échéance, bordereaux de remise, impayés et retards clients au même endroit.'],
-    ar: [`تابع شيكاتك وكمبيالاتك (LCN) ومستحقاتك في ${FINANCE}`, 'المحفظة حسب تاريخ الاستحقاق، جداول الإيداع في البنك، والأوراق غير المؤداة وتأخر الزبناء في مكان واحد.'],
+    fr: [`Découvrez ${FINANCE} pour vos chèques, LCN et créances`, 'Synthèse hebdomadaire, créances clients en retard, chèques et LCN en attente ou rejetés, prévision de trésorerie sur 13 semaines.'],
+    ar: [`اكتشف ${FINANCE} لشيكاتك وكمبيالاتك (LCN) ومستحقاتك`, 'الملخص الأسبوعي، ومستحقات الزبناء المتأخرة، والشيكات والكمبيالات المعلقة أو المرفوضة، وتوقعات الخزينة على 13 أسبوعاً.'],
   },
   cautions: {
     page: { fr: 'logiciel-marches-publics-maroc.html', ar: 'ar-safaqat-oumoumia.html' },
@@ -35,7 +35,7 @@ export const SIGNUP_TOPICS = {
   stock: {
     page: { fr: 'logiciel-gestion-stock-achats.html', ar: 'ar-moushtarayat-makhzoun.html' },
     fr: ['Suivez votre stock par dépôt dans Mosaid', 'Dépôts, transferts, lots, inventaires, commandes et réceptions fournisseurs.'],
-    ar: ['تابع مخزونك حسب كل مستودع في Mosaid', 'المستودعات والتحويلات والحصص والجرد وطلبيات الموردين واستلامها.'],
+    ar: ['تابع مخزونك حسب كل مستودع في Mosaid', 'المستودعات والتحويلات والدفعات والجرد وطلبيات الموردين واستلامها.'],
   },
   chantier: {
     page: { fr: 'logiciel-btp-suivi-chantier.html', ar: 'ar-awrach-btp.html' },

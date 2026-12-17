@@ -80,7 +80,7 @@ export default [
   {
     slug: 'cautionnement-provisoire',
     title: 'Cautionnement provisoire : montant (2 % max) et mainlevée',
-    description: 'Cautionnement provisoire : au plus 2 % de l’estimation, montant fixé par l’avis, rendu 48 h après l’élimination de l’offre. Constitution, rejet, CDG.',
+    description: 'Cautionnement provisoire : au plus 2 % de l’estimation, fixé par l’avis, rendu 48 h après l’envoi de la lettre aux concurrents écartés. Constitution.',
     modified: '2026-12-17',
     h1: 'Cautionnement provisoire : montant, constitution et mainlevée',
     lead: 'Le cautionnement provisoire est la garantie qui accompagne votre offre dans un marché public. Son montant, écrit dans l’avis, ne dépasse pas 2 % de l’estimation du maître d’ouvrage. Il vous est rendu si votre offre est écartée ; il peut rester acquis à l’acheteur si vous retirez l’offre ou refusez de signer.',

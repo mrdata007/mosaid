@@ -198,7 +198,7 @@ export default [
   {
     slug: 'delais-paiement-relance-impayes',
     title: 'Délais de paiement Maroc (loi 69-21) : 60 jours et relance',
-    description: 'Loi 69-21 : 60 jours sans accord, 120 jours maximum par accord, amende BAM + 0,85 % par mois, déclaration trimestrielle, puis relance des impayés.',
+    description: 'Loi 69-21 : 60 jours sans accord, 120 jours maximum par accord, amende au taux BAM puis 0,85 % par mois, déclaration trimestrielle, relance.',
     modified: '2026-12-17',
     h1: 'Délais de paiement au Maroc (loi 69-21) et relance des impayés',
     lead: 'Entre entreprises, la loi 69-21 fixe 60 jours à compter de la facture quand rien n’est convenu, et 120 jours au plus par accord ; le dépassement coûte une amende au débiteur. Voici la règle, la déclaration et un calendrier de relance pour être payé à temps.',
