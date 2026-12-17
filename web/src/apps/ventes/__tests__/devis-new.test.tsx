@@ -10,14 +10,14 @@ import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createQueryClient } from '../../../api/query';
 import { fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
 import { SessionGate } from '../../../auth/SessionGate';
-import '../../../i18n';
+import { currentLanguage, i18n, setLanguage } from '../../../i18n';
 import { appRoutes } from '../../../router';
 import { ShellConfigProvider, type ViewRenderers } from '../../../shell/context';
 import { FormView } from '../../../views/form/FormView';
 import { ListView } from '../../../views/list/ListView';
 import { chatterServer } from '../../chatter-fixtures';
 import { DEMO_CUSTOMERS, quotesFixture, salesServer } from '../fixtures';
-import { DEVIS_FORM, isBlankLine, newQuoteLine, quoteFromPrefill } from '../devis.form';
+import { DEVIS_FORM, formatVatOptionLabel, isBlankLine, newQuoteLine, quoteFromPrefill } from '../devis.form';
 
 const VIEWS: ViewRenderers = {
   list: (p) => <ListView {...p} />,
@@ -63,7 +63,8 @@ afterEach(() => {
 describe('new quote: starter line and the add button (design review)', () => {
   it('opens with one empty product line, ready to type in', async () => {
     renderNew();
-    expect(await screen.findByRole('heading', { level: 1, name: 'Nouveau' }, { timeout: 5000 })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Nouveau devis' }, { timeout: 5000 })).toBeInTheDocument();
+    expect(screen.getByRole('tab', { name: 'Lignes du devis' })).toBeInTheDocument();
     expect(lineRows()).toHaveLength(1);
     expect(screen.getByRole('combobox', { name: 'Produit 1' })).toHaveValue('');
     expect(screen.getByRole('textbox', { name: 'Quantité 1' })).toHaveValue('1');
@@ -107,7 +108,7 @@ describe('new quote: starter line and the add button (design review)', () => {
 
   it('"Ajouter un produit" is a visible button (not a small link) and adds a line', async () => {
     const { user } = renderNew();
-    await screen.findByRole('heading', { level: 1, name: 'Nouveau' }, { timeout: 5000 });
+    await screen.findByRole('heading', { level: 1, name: 'Nouveau devis' }, { timeout: 5000 });
     const add = screen.getByRole('button', { name: 'Ajouter un produit' });
     expect(add).toHaveClass('o-btn');
     expect(add).not.toHaveClass('o-link');
@@ -223,5 +224,24 @@ describe('new quote: the product list is drawn on top of the page (Ali: "the lis
     await user.type(product, 'lampe');
     const option = await screen.findByRole('option', { name: 'Lampe en cuivre' }, { timeout: 5000 });
     expect(option.closest('ul')).not.toHaveAttribute('popover');
+  });
+});
+
+describe('quote form Arabic VAT option labels (BUG-025) & new quote title/tab (BUG-031)', () => {
+  it('translates Exonéré in Arabic and isolates LTR percentage tokens under RTL', async () => {
+    const initial = currentLanguage();
+    await setLanguage('ar');
+    try {
+      expect(formatVatOptionLabel({ rateBp: 0, label: 'Exonéré' })).toBe('معفى');
+      expect(formatVatOptionLabel({ rateBp: 0, label: 'Exonéré (0 %)' })).toBe('معفى (\u20660 %\u2069)');
+      expect(formatVatOptionLabel({ rateBp: 2000, label: 'TVA 20 %' })).toBe('\u2066TVA 20 %\u2069');
+      expect(formatVatOptionLabel({ rateBp: 1000, label: 'ضريبة 10 %' })).toBe('ضريبة \u206610 %\u2069');
+      expect(DEVIS_FORM.title(null)).toBe('عرض أثمان جديد');
+      expect(i18n.t('devisForm.tabLines', { ns: 'ventes' })).toBe('سطور عرض الأثمان');
+    } finally {
+      await setLanguage(initial);
+    }
+    expect(formatVatOptionLabel({ rateBp: 0, label: 'Exonéré (0 %)' })).toBe('Exonéré (0 %)');
+    expect(DEVIS_FORM.title(null)).toBe('Nouveau devis');
   });
 });

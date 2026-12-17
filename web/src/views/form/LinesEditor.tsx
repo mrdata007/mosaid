@@ -23,6 +23,7 @@ const noHidden = (): readonly string[] => [];
 export function Cell<L>({ col, line, editable, onChange, rowLabel, ctx }: { col: LinesDef<unknown, L>['columns'][number]; line: L; editable: boolean; onChange: (l: L) => void; rowLabel: string; ctx?: FormContext }) {
   const { t } = useTranslation('views');
   const label = useLabel();
+  const cellId = useId();
   const errorId = useId();
   const shared = (col.useOptions ?? noOptions)();
   const own = (col.useLineOptions ?? noLineOptions)(line);
@@ -67,9 +68,9 @@ export function Cell<L>({ col, line, editable, onChange, rowLabel, ctx }: { col:
     case 'selection': {
       const s = typeof v === 'string' ? v : '';
       const text = options.find((o) => o.value === s)?.label ?? '';
-      if (ro) return col.id === 'vat' && text ? <bdi dir="ltr" className="o-tag">{text}</bdi> : <span>{text}</span>;
+      if (ro) return col.id === 'vat' && text ? <bdi dir="auto" className="o-tag">{text}</bdi> : <span>{text}</span>;
       return (
-        <select className="o-field__input" dir={col.id === 'vat' ? 'ltr' : undefined} aria-label={name} value={s} onChange={(e) => set(e.target.value || null)}>
+        <select id={cellId} name={`${col.id}-${rowLabel}`} className="o-field__input" dir={col.id === 'vat' ? 'auto' : undefined} aria-label={name} value={s} onChange={(e) => set(e.target.value || null)}>
           <option value="" />
           {options.map((o) => (
             <option key={o.value} value={o.value}>
@@ -88,6 +89,8 @@ export function Cell<L>({ col, line, editable, onChange, rowLabel, ctx }: { col:
       const message = invalidQty ? t('form.positiveQuantity') : invalidPrice ? t('form.nonnegativePrice') : null;
       return (
         <><input
+          id={cellId}
+          name={`${col.id}-${rowLabel}`}
           aria-invalid={message ? true : undefined}
           aria-describedby={message ? errorId : undefined}
           className="o-field__input"

@@ -175,11 +175,26 @@ export function useUnitOptions(): Option[] {
   return (q.data ?? []).map((u) => ({ value: u.id, label: u.code }));
 }
 
+export function formatVatOptionLabel(r: { rateBp: number; label: string | null }): string {
+  if (r.rateBp === 0 && r.label === 'Exonéré') return i18n.t('parametres.vatExempt', { ns: 'ventes' });
+  if (r.rateBp === 0 && r.label === 'Exonéré (0 %)') {
+    const pct0 = i18n.dir() === 'rtl' ? '\u20660 %\u2069' : '0 %';
+    return `${i18n.t('parametres.vatExempt', { ns: 'ventes' })} (${pct0})`;
+  }
+  const raw = r.label ?? i18n.t('devisForm.vatRate', { ns: 'ventes', rate: String(r.rateBp / 100).replace('.', ',') });
+  if (i18n.dir() === 'rtl' && /[\p{N}.,]+\s*%/u.test(raw)) {
+    return /\p{Script=Arabic}/u.test(raw)
+      ? raw.replace(/[\p{N}.,]+\s*%/gu, (m) => `\u2066${m}\u2069`)
+      : `\u2066${raw}\u2069`;
+  }
+  return raw;
+}
+
 export function useVatOptions(): Option[] {
   const q = useOp(vatRates, {});
   return (q.data ?? [])
     .filter((r) => r.active)
-    .map((r) => ({ value: String(r.rateBp), label: r.label ?? i18n.t('devisForm.vatRate', { ns: 'ventes', rate: String(r.rateBp / 100).replace('.', ',') }) }));
+    .map((r) => ({ value: String(r.rateBp), label: formatVatOptionLabel(r) }));
 }
 
 /** VAT 2026: the rates a NEW sales line may take (7 % / 14 % hidden from 2026; the document is dated today). */
@@ -351,7 +366,7 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
   },
   recordId: (r) => r.id,
   chatter: (r) => ({ recordType: 'quote', recordId: r.id }),
-  title: (r) => (r ? titleNumber(r) : null),
+  title: (r) => (r ? titleNumber(r) : i18n.t('devisForm.newTitle', { ns: 'ventes' })),
   savedDraft: (r) => r.status === 'draft' ? {
     status: 'ventes:devisForm.savedDraft', total: 'ventes:devisForm.savedTotal', centimes: r.ttcCentimes,
   } : null,
