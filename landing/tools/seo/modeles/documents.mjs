@@ -153,7 +153,8 @@ ${table(
       h2: 'Décompte provisoire et retenue de garantie : le CCAG-Travaux',
       toc: 'Règles',
       body: `<ul><li><strong>Article 62</strong> : l’agent chargé du suivi de l’exécution dresse, chaque fois qu’il est nécessaire et au moins une fois par mois, un décompte provisoire à partir des attachements ; il sert de base aux versements d’acomptes. Une copie est communiquée à l’entrepreneur dans un délai n’excédant pas 10 jours après sa signature par le maître d’ouvrage. En cas d’omission ou d’erreur, un décompte provisoire rectificatif est établi.</li><li><strong>Article 64</strong> : les acomptes sont payés au rythme des décomptes provisoires, sauf retenue d’un dixième pour garantie (sauf si le CPS prévoit expressément un paiement sans retenue). À défaut de stipulation particulière du CPS, la retenue cesse de croître quand elle atteint 7 % du montant initial du marché, augmenté le cas échéant des avenants. Elle peut être remplacée par une caution personnelle et solidaire.</li><li><strong>Approvisionnements</strong> (article 64-4) : si le CPS prévoit un bordereau des prix des approvisionnements, des acomptes sont possibles jusqu’aux quatre cinquièmes de leur valeur, sous les conditions de l’article.</li></ul>
-<p>Texte consulté le ${checked}. Le CPS de votre marché peut fixer d’autres taux ou une autre base de calcul de la retenue : adaptez les cellules du modèle.</p>`,
+<p>L’article 64 ne précise pas si la retenue et le plafond se calculent sur des montants hors taxes ou toutes taxes comprises : <strong>le modèle prend le TTC, par hypothèse</strong> (10 % du total TTC cumulé, 7 % du montant du marché TTC). Le CPS de votre marché peut fixer d’autres taux ou une autre base : adaptez les cellules du modèle.</p>
+<p>Texte consulté le ${checked} : il s’agit du décret n° 2-14-394 tel que publié (copie de la Trésorerie générale du Royaume) ; vérifiez qu’il est toujours en vigueur et s’applique à votre marché avant de vous y fier.</p>`,
     },
     {
       id: 'mosaid',
@@ -163,7 +164,7 @@ ${table(
     },
   ],
   faq: [
-    ['La retenue de garantie s’arrête-t-elle automatiquement à 7 % ?', 'Oui. La cellule de retenue prend le plus petit de deux montants : 10 % du total TTC cumulé, ou 7 % du montant du marché. Les deux taux sont modifiables si votre CPS en prévoit d’autres.'],
+    ['La retenue de garantie s’arrête-t-elle automatiquement à 7 % ?', 'Oui. À défaut de stipulation particulière du CPS, l’article 64 du CCAG-Travaux arrête la retenue à 7 % du montant initial du marché, avenants compris. La cellule de retenue prend le plus petit de deux montants : 10 % du total TTC cumulé, ou 7 % du montant du marché TTC (la base TTC est une hypothèse du modèle). Les taux sont modifiables si votre CPS en prévoit d’autres.'],
     ['Puis-je utiliser ce modèle pour des marchés privés comme publics ?', 'Oui. Sur un marché privé, on parle souvent de situation de travaux : ajustez les taux et les lignes selon votre contrat.'],
   ],
   sources: [SOURCES.ccagt('articles 62 et 64', 50)],
@@ -281,8 +282,8 @@ ${table(
       id: 'remplir',
       h2: 'Remplir la facture d’acompte',
       toc: 'Mode d’emploi',
-      body: `<ol><li>Reprenez le numéro et la date du devis ou du bon de commande signé.</li><li>Numérotez la facture d’acompte dans la même série continue que vos autres factures.</li><li>Indiquez le pourcentage d’acompte et la désignation, par exemple « Acompte de 30 % sur le devis DV-2026-0012 ».</li><li>À la livraison ou à la fin des travaux, faites la facture de solde : commande entière, moins l’acompte, avec la référence de la facture d’acompte.</li></ol>
-<p>Si la commande mélange plusieurs taux de TVA, faites un acompte par taux et déduisez chacun à son taux. Les explications détaillées sont dans notre article <a href="articles/facture-acompte-maroc.html">facture d’acompte au Maroc</a>.</p>`,
+      body: `<ol><li>Reprenez le numéro et la date du devis ou du bon de commande signé.</li><li>Numérotez la facture d’acompte dans la même série continue que vos autres factures : l’article 145-III du CGI demande des factures pré-numérotées tirées d’une série continue.</li><li>Indiquez le pourcentage d’acompte et la désignation, par exemple « Acompte de 30 % sur le devis DV-2026-0012 ».</li><li>À la livraison ou à la fin des travaux, faites la facture de solde : commande entière, moins l’acompte, avec la référence de la facture d’acompte.</li></ol>
+<p>Usage courant : si la commande mélange plusieurs taux de TVA, faites un acompte par taux et déduisez chacun à son taux. Les explications détaillées sont dans notre article <a href="articles/facture-acompte-maroc.html">facture d’acompte au Maroc</a>.</p>`,
     },
     {
       id: 'regles',
@@ -300,7 +301,7 @@ ${table(
   ],
   faq: [
     ['La TVA est-elle due sur un acompte encaissé ?', 'Oui, dans le régime de l’encaissement : l’article 95 du CGI place le fait générateur à l’encaissement total ou partiel du prix. Dans le régime des débits, les encaissements partiels effectués avant la facturation sont aussi taxables.'],
-    ['Faut-il un numéro de facture spécial pour l’acompte ?', 'Non. La facture d’acompte prend le numéro suivant de votre série continue, comme toute facture ; la facture de solde rappelle son numéro et sa date.'],
+    ['Faut-il un numéro de facture spécial pour l’acompte ?', 'Non. C’est une facture : elle prend le numéro suivant de votre série continue (article 145-III du CGI : factures pré-numérotées tirées d’une série continue). Par usage courant, la facture de solde rappelle son numéro et sa date.'],
   ],
   sources: [SOURCES.cgi('article 95 (fait générateur de la TVA)', 174), SOURCES.cgi('article 99 (taux normal de la TVA)', 178), SOURCES.cgi('article 145-III (mentions des factures)', 271)],
   end: ['Faites vos devis et factures dans Mosaid', `Devis, commandes, factures numérotées sans trou, règlements et impayés suivis. Facture d’acompte : bientôt. ${TRIAL}`],
@@ -343,8 +344,8 @@ ${table(
       id: 'remplir',
       h2: 'Faire un avoir propre, en quatre points',
       toc: 'Mode d’emploi',
-      body: `<ol><li>Partez de la facture d’origine : recopiez son numéro, sa date, le client et les prix et taux de TVA des lignes concernées.</li><li>Saisissez uniquement les quantités annulées ou retournées ; ne modifiez jamais la facture d’origine.</li><li>Indiquez le motif (retour, erreur de prix, remise accordée après facture) et numérotez l’avoir dans sa propre série continue.</li><li>Déduisez le TTC de l’avoir du solde du client, ou remboursez-le s’il avait déjà payé.</li></ol>
-<p>L’avoir réduit la TVA collectée du montant qu’il annule : gardez-le avec la facture d’origine pour votre déclaration et vérifiez le traitement avec votre comptable. Les mentions de la facture elle-même sont listées à l’article 145-III du Code général des impôts (voir notre <a href="articles/mentions-facture-maroc.html">article sur les mentions obligatoires</a>).</p>`,
+      body: `<ol><li>Partez de la facture d’origine : recopiez son numéro, sa date, le client et les prix et taux de TVA des lignes concernées.</li><li>Saisissez uniquement les quantités annulées ou retournées ; ne modifiez jamais la facture d’origine.</li><li>Indiquez le motif (retour, erreur de prix, remise accordée après facture) et numérotez l’avoir dans sa propre série continue (usage courant).</li><li>Déduisez le TTC de l’avoir du solde du client, ou remboursez-le s’il avait déjà payé.</li></ol>
+<p>Usage courant : l’avoir vient diminuer la TVA collectée du montant qu’il annule ; gardez-le avec la facture d’origine pour votre déclaration et faites confirmer le traitement par votre comptable. Les mentions de la facture elle-même sont listées à l’article 145-III du Code général des impôts (voir notre <a href="articles/mentions-facture-maroc.html">article sur les mentions obligatoires</a>).</p>`,
     },
     {
       id: 'mosaid',
@@ -354,7 +355,7 @@ ${table(
     },
   ],
   faq: [
-    ['Peut-on supprimer une facture au lieu de faire un avoir ?', 'Une facture émise garde son numéro dans la série continue : on la corrige par un avoir qui l’annule en tout ou en partie, puis, si besoin, par une nouvelle facture.'],
+    ['Peut-on supprimer une facture au lieu de faire un avoir ?', 'Une facture émise garde son numéro dans la série continue que demande l’article 145-III du CGI. Par usage courant, on la corrige par un avoir qui l’annule en tout ou en partie, puis, si besoin, par une nouvelle facture.'],
     ['L’avoir doit-il reprendre le taux de TVA de la facture ?', 'Oui, chaque ligne de l’avoir reprend le prix et le taux de TVA de la ligne de facture qu’elle annule ; le modèle calcule la TVA ligne par ligne.'],
   ],
   sources: [SOURCES.cgi('article 145-III (mentions des factures)', 271)],
@@ -407,14 +408,14 @@ ${table(
       id: 'mosaid',
       h2: 'Vos remises en banque dans Mosaid',
       toc: 'Dans Mosaid',
-      body: `<p>Dans Mosaid, l’écran Remises en banque prépare le bordereau : vous choisissez la banque, le compte et la date, puis les chèques parmi ceux du portefeuille qui peuvent être remis. Le brouillon s’enregistre ; la validation, protégée par votre code PIN, donne au bordereau son numéro REM-. L’impression du bordereau en PDF : <strong>Bientôt</strong>. Voir le <a href="logiciel-cheques-lcn-maroc.html">module chèques et LCN</a>.</p>`,
+      body: `<p>Dans Mosaid, l’écran Remises en banque prépare le bordereau : vous choisissez la banque, le compte et la date, puis les chèques parmi ceux du portefeuille qui peuvent être remis. Le brouillon s’enregistre ; la validation, protégée par votre code PIN, donne au bordereau son numéro REM-. Le bordereau s’imprime en PDF (« Bordereau de remise à l’encaissement »), avec les chèques remis, leur total et le montant en lettres. Voir le <a href="logiciel-cheques-lcn-maroc.html">module chèques et LCN</a>.</p>`,
     },
   ],
   faq: [
     ['Ce modèle remplace-t-il le bordereau de ma banque ?', 'Non. Chaque banque a son propre bordereau de remise. Ce modèle sert à préparer la remise, à vérifier le total et à garder une liste de vos chèques remis.'],
     ['Peut-on mettre des LCN sur le même bordereau ?', 'Les banques utilisent en général des bordereaux distincts pour les chèques et pour les effets : demandez à votre agence. Le modèle est prévu pour les chèques.'],
   ],
-  end: ['Préparez vos bordereaux de remise dans Mosaid', `Les chèques reçus entrent dans le portefeuille, la remise en banque se prépare depuis ce portefeuille et chaque bordereau validé garde son numéro. ${TRIAL}`],
+  end: ['Préparez vos bordereaux de remise dans Mosaid', `Les chèques reçus entrent dans le portefeuille, la remise en banque se prépare depuis ce portefeuille, chaque bordereau validé garde son numéro et s’imprime en PDF. ${TRIAL}`],
 };
 
 const RELANCE = {
@@ -426,7 +427,7 @@ const RELANCE = {
   h1: 'Modèle de lettre de relance pour facture impayée (Word) : 3 niveaux',
   lead: 'Un fichier Word avec trois lettres prêtes à compléter : la relance amiable, la deuxième relance avec un délai, puis la mise en demeure en recommandé. Les champs à remplir sont entre crochets.',
   card: ['Lettre de relance pour impayé', 'Word : relance amiable, deuxième relance et mise en demeure, avec exemple chiffré.'],
-  related: ['articles/delais-paiement-relance-impayes.html', 'outils/calculateur-amendes-loi-69-21.html', 'modeles/modele-facture-devis-maroc-excel.html'],
+  related: ['articles/delais-paiement-relance-impayes.html', 'modeles/modele-facture-avoir-excel.html', 'modeles/modele-facture-devis-maroc-excel.html'],
   sections: [
     {
       id: 'telecharger',
@@ -454,8 +455,8 @@ ${table(
       id: 'quand',
       h2: 'Quelle lettre envoyer, et quand',
       toc: 'Trois niveaux',
-      body: `<ol><li><strong>Relance amiable</strong>, quelques jours après l’échéance : ton courtois, copie de la facture, rappel des moyens de paiement. Beaucoup d’impayés sont des oublis ou une facture égarée.</li><li><strong>Deuxième relance</strong>, si rien ne bouge : rappel du premier courrier, délai précis pour payer (par exemple 8 jours), invitation à signaler un éventuel désaccord sur la facture.</li><li><strong>Mise en demeure</strong>, en lettre recommandée avec accusé de réception : dernier délai avant d’engager une action de recouvrement. Pour un montant important ou un litige, faites-vous conseiller par un avocat ou votre comptable.</li></ol>
-<p>Avant chaque envoi, vérifiez le relevé du client : un règlement arrivé entre-temps rend la lettre inutile. Les délais de paiement entre entreprises sont encadrés par la loi n° 69-21 ; leurs règles et leurs sanctions sont détaillées dans notre article <a href="articles/delais-paiement-relance-impayes.html">délais de paiement et relance</a>.</p>`,
+      body: `<ol><li><strong>Relance amiable</strong>, quelques jours après l’échéance : ton courtois, copie de la facture, rappel des moyens de paiement. Beaucoup d’impayés sont des oublis ou une facture égarée.</li><li><strong>Deuxième relance</strong>, si rien ne bouge : rappel du premier courrier, délai précis pour payer (par exemple 8 jours), invitation à signaler un éventuel désaccord sur la facture.</li><li><strong>Mise en demeure</strong>, en lettre recommandée avec accusé de réception (usage courant) : dernier délai avant d’engager une action de recouvrement. Pour un montant important ou un litige, faites-vous conseiller par un avocat ou votre comptable.</li></ol>
+<p>Ces trois niveaux sont un usage courant, pas une obligation légale. Avant chaque envoi, vérifiez le relevé du client : un règlement arrivé entre-temps rend la lettre inutile. Les règles légales sur les délais de paiement entre entreprises sont présentées dans notre article <a href="articles/delais-paiement-relance-impayes.html">délais de paiement et relance</a>.</p>`,
     },
     {
       id: 'mosaid',
@@ -465,8 +466,8 @@ ${table(
     },
   ],
   faq: [
-    ['Faut-il envoyer la mise en demeure en recommandé ?', 'C’est le plus sûr : l’accusé de réception prouve que le client a reçu la lettre et à quelle date, ce qui compte si le dossier va plus loin.'],
-    ['Peut-on réclamer des pénalités de retard dans la lettre ?', 'Les modèles n’en chiffrent pas : les sanctions des retards de paiement entre entreprises relèvent de la loi n° 69-21, dont les règles sont détaillées dans notre article sur les délais de paiement. Vérifiez votre cas avec votre comptable avant d’en parler dans une lettre.'],
+    ['Faut-il envoyer la mise en demeure en recommandé ?', 'C’est l’usage courant et le plus sûr : l’accusé de réception prouve que le client a reçu la lettre et à quelle date, ce qui compte si le dossier va plus loin.'],
+    ['Peut-on réclamer des pénalités de retard dans la lettre ?', 'Les modèles n’en chiffrent pas. Les règles sur les retards de paiement entre entreprises sont présentées dans notre article sur les délais de paiement ; vérifiez votre cas avec votre comptable avant d’en parler dans une lettre.'],
   ],
   end: ['Suivez vos impayés et vos relances dans Mosaid', `Clients classés par montant dû et jours de retard, trois paliers de relance, messages préparés ou envoyés automatiquement par e-mail, pause par client. ${TRIAL}`],
 };

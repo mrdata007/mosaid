@@ -295,7 +295,7 @@ writeWorkbook('modele-facture-devis-maroc-2026.xlsx', [
       ['', '', '', '', T('Total TVA'), F('SUM(G8:G12)-SUM(F8:F12)', true)],
       ['', '', '', '', T('Total TTC (DH)'), F('SUM(G8:G12)', true)],
       [],
-      ['Mode de règlement :', 'Virement / Chèque / LCN / Espèces (droit de timbre 0,25 % si espèces)'],
+      ['Mode de règlement :', 'Virement / Chèque / LCN / Espèces (droit de timbre 0,25 % si espèces, selon votre régime : mosaid.ma/outils/calculateur-droit-de-timbre-maroc.html)'],
       ['Arrêtée la présente facture à la somme de :', '(Utilisez mosaid.ma/outils/convertisseur-montant-lettres-ice-tva.html)'],
     ],
   },
@@ -352,7 +352,7 @@ writeWorkbook('modele-situation-travaux-decompte-btp.xlsx', [
       ['', '', '', '', '', 'Plafond de la retenue de garantie (DH)', F('ROUND($G$2*$G$5/100,2)')],
       ['', '', '', '', '', 'Plafond atteint ?', { f: 'IF(ROUND(G17*$G$4/100,2)>=G24,"Oui : la retenue ne croît plus","Non")', s: 0 }],
       [],
-      ['Le CPS peut fixer d’autres taux ou une autre base : adaptez les cellules G3 à G5. Les approvisionnements, l’avance et son remboursement ne sont pas calculés ici.'],
+      ['Base TTC de la retenue et du plafond : hypothèse du modèle (l’article 64 ne dit pas HT ou TTC). Le CPS peut fixer d’autres taux ou une autre base : adaptez les cellules G3 à G5. Les approvisionnements, l’avance et son remboursement ne sont pas calculés ici.'],
     ],
   },
 ]);
@@ -703,6 +703,7 @@ writeWorkbook('modele-droit-timbre-especes.xlsx', [
       [],
       ['Ne notez que la part réglée en espèces : les quittances réglées par chèque, virement ou mandat sont exonérées sous conditions (article 250-II-2°).'],
       ['Droits d’un mois à verser avant la fin du mois suivant (article 254-II), sur déclaration (article 179-II-2°). À vérifier avec votre comptable.'],
+      ['Montants calculés au centime. L’article 167 du CGI pose une règle générale d’arrondi (base à la dizaine de dirhams supérieure, versement au dirham supérieur) : son application à ce droit est à confirmer avec votre comptable.'],
     ],
   },
 ]);

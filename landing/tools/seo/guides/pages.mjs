@@ -86,7 +86,8 @@ const GUIDES = [
     h1: 'TVA au Maroc en 2026 (20 % et 10 %), retenue à la source et droit de timbre 0,25 %',
     lead: 'Tour d’horizon des règles de TVA applicables aux PME marocaines en 2026 : deux taux principaux (20 % et 10 %), attestation de régularité fiscale pour la retenue à la source et timbre sur espèces.',
     card: ['Guide TVA Maroc 2026', 'Taux 20 % et 10 %, retenue à la source TVA et droit de timbre 0,25 %.'],
-    related: ['comptabilite-facturation-maroc.html', 'outils/convertisseur-montant-lettres-ice-tva.html', 'articles/retenue-source-prestations-services-maroc.html'],
+    modified: '2026-12-17',
+    related: ['outils/calculateur-droit-de-timbre-maroc.html', 'outils/convertisseur-montant-lettres-ice-tva.html', 'articles/retenue-source-prestations-services-maroc.html'],
     sections: [
       {
         id: 'taux-2026',
@@ -98,7 +99,7 @@ const GUIDES = [
         id: 'ras-timbre',
         h2: 'Retenue à la source sur la TVA (RAS/TVA) et droit de timbre 0,25 %',
         toc: 'RAS TVA et timbre',
-        body: `<ul><li><strong>Retenue à la source TVA 2026 :</strong> pour les prestations de services et fournitures concernées, le client retient 75 % (ou 100 % en l’absence d’attestation de régularité fiscale de moins de 6 mois) du montant de la TVA selon le statut du prestataire et du client. Vérifiez systématiquement les cas applicables avec votre comptable.</li><li><strong>Droit de timbre espèces 0,25 % :</strong> tout règlement en espèces d’une facture commerciale supporte un droit de timbre proportionnel de 0,25 % (et la déductibilité fiscale des achats réglés en espèces reste plafonnée par le CGI).</li></ul>
+        body: `<ul><li><strong>Retenue à la source TVA 2026 :</strong> pour les prestations de services et fournitures concernées, le client retient 75 % (ou 100 % en l’absence d’attestation de régularité fiscale de moins de 6 mois) du montant de la TVA selon le statut du prestataire et du client. Vérifiez systématiquement les cas applicables avec votre comptable.</li><li><strong>Droit de timbre espèces 0,25 % :</strong> les quittances de factures, tickets de caisse et reçus réglés en espèces supportent un droit de timbre proportionnel de 0,25 % (article 252-I-B du CGI 2026, lu le 17/12/2026). Ne sont pas soumis à ce droit les contribuables n’ayant pas la qualité de commerçant, les professionnels non soumis à la comptabilité du régime du résultat net réel, les stations de distribution de carburant au détail pour leurs ventes de produits pétroliers et les débitants de tabac vendant au détail. Pour calculer le montant facture par facture, utilisez notre <a href="outils/calculateur-droit-de-timbre-maroc.html">calculateur du droit de timbre 0,25 %</a> et son registre Excel (et la déductibilité fiscale des achats réglés en espèces reste plafonnée par le CGI).</li></ul>
 <p class="doc__note">Mosaid affiche un résumé mensuel de TVA collectée et déductible par taux (20 %, 10 %, 0 %) pour votre comptable, mais ne dépose pas vos déclarations sur SIMPL-TVA et ne calcule pas automatiquement la retenue à la source.</p>`,
       },
     ],
