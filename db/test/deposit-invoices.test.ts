@@ -1,4 +1,4 @@
-// 1568 (REVIEW STOP: money): deposit invoices (facture d'acompte) and their deduction on the later invoices of the order.
+// 1569 (REVIEW STOP: money): deposit invoices (facture d'acompte) and their deduction on the later invoices of the order.
 // Design: deposit-invoice-design.md (lead, 2026-12-17), "A: database". Companies with prices INCLUDING VAT
 // (seedInvoicing), ledger on. Every figure is worked out by hand below. Test values only.
 //
