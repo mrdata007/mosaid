@@ -171,6 +171,7 @@ describe('RLS meta', () => {
   // sage-task-1: bank accounts use forced RLS and definer-only access.
   OWNER_POLICY.add('bank_accounts');
   OWNER_POLICY.add('legal_parameter_signoffs');
+  for (const name of ['contact_directory', 'contact_classifications', 'crm_teams']) OWNER_POLICY.add(name);
   // Payroll C2 (0952-0954): pay data, forced RLS, definer functions behind app._payroll_guard only.
   for (const name of ['payroll_settings', 'pay_rubrics', 'employee_pay_terms', 'employee_pay_facts']) OWNER_POLICY.add(name);
   // Payroll C4 (0956): pay runs, same rules.

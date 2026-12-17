@@ -5,7 +5,7 @@
 import { crmLostReasonsList, crmLostReasonsSave, crmStagesList, crmStagesReorder, crmStagesSave, crmTagsList, crmTagsSave } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
-import { Navigate } from 'react-router';
+import { Link, Navigate, useNavigate } from 'react-router';
 import { ApiFailure } from '../../api/errors';
 import { useApiClient, useOp } from '../../api/query';
 import { i18n } from '../../i18n';
@@ -17,6 +17,8 @@ import { normalizeDigits } from '../../views/form/parse';
 import { ArrowRightIcon, CheckIcon, PencilIcon, PlusIcon } from '../../views/icons';
 import { Empty, ErrorState, Loading, errorKey } from '../../views/states/states';
 import { grants } from '../permissions';
+import { grantsAction } from '../registry';
+import { CRM } from './app';
 import { stageLabel, ck } from './logic';
 import { Refusal, Row } from './ui';
 import './config.css';
@@ -53,6 +55,44 @@ function useSave(listName: string, onClose: () => void) {
 }
 
 type ConfigKind = 'stages' | 'tags' | 'reasons';
+
+/** The same permissions and editors as the individual CRM lists. */
+export function SettingsPage() {
+  const { crumbs } = useAction();
+  const label = useLabel();
+  const granted = usePermissions();
+  const [editing, setEditing] = useState<ConfigKind | null>(null);
+  const navigate = useNavigate();
+  const close = () => setEditing(null);
+  const sections = [
+    { route: 'etapes', kind: 'stages' },
+    { route: 'etiquettes', kind: 'tags' },
+    { route: 'motifs', kind: 'reasons' },
+  ] as const;
+  return (
+    <div className="o-view o-crm-page" data-bureau="crm-settings" data-config="settings">
+      <ControlPanel start={<Breadcrumbs crumbs={crumbs} />} />
+      <div className="o-content">
+        {sections.filter(({ route }) => grantsAction(granted, CRM.actions[route]!)).map(({ route, kind }) => (
+          <section key={route} className="o-crm-settings-row" aria-labelledby={`crm-settings-${route}`}>
+            <div>
+              <h2 id={`crm-settings-${route}`}>
+                <Link className="o-link" to={`/a/crm/${route}`}>{label(ck(`menu.${route}`))}</Link>
+              </h2>
+              <p>{label(ck(`${kind}.description`))}</p>
+            </div>
+            <button type="button" className="o-btn" onClick={() => setEditing(kind)}>
+              <PlusIcon />{label(ck(`${kind}.new`))}
+            </button>
+          </section>
+        ))}
+      </div>
+      {editing === 'stages' && <StageDialog stage={null} onClose={close} onSaved={() => navigate('/a/crm/etapes')} />}
+      {editing === 'tags' && <TagDialog tag={null} onClose={close} onSaved={() => navigate('/a/crm/etiquettes')} />}
+      {editing === 'reasons' && <ReasonDialog reason={null} onClose={close} onSaved={() => navigate('/a/crm/motifs')} />}
+    </div>
+  );
+}
 
 function ConfigError({ kind, error, retry }: { kind: ConfigKind; error: unknown; retry: () => void }) {
   const label = useLabel();
@@ -122,10 +162,10 @@ function ConfigName({ name, onEdit, children }: { name: string; onEdit?: () => v
 
 type Stage = { id: string; name: string; folded: boolean; isWon: boolean };
 
-export function StageDialog({ stage, onClose }: { stage: Stage | null; onClose: () => void }) {
+export function StageDialog({ stage, onClose, onSaved = onClose }: { stage: Stage | null; onClose: () => void; onSaved?: () => void }) {
   const label = useLabel();
   const client = useApiClient();
-  const w = useSave(crmStagesList.name, onClose);
+  const w = useSave(crmStagesList.name, onSaved);
   const [name, setName] = useState(stage?.name ?? '');
   const [folded, setFolded] = useState(stage?.folded ?? false);
   const [isWon, setIsWon] = useState(stage?.isWon ?? false);
@@ -239,10 +279,10 @@ export function StagesPage() {
 
 type Tag = { id: string; name: string; color: number };
 
-function TagDialog({ tag, onClose }: { tag: Tag | null; onClose: () => void }) {
+function TagDialog({ tag, onClose, onSaved = onClose }: { tag: Tag | null; onClose: () => void; onSaved?: () => void }) {
   const label = useLabel();
   const client = useApiClient();
-  const w = useSave(crmTagsList.name, onClose);
+  const w = useSave(crmTagsList.name, onSaved);
   const [name, setName] = useState(tag?.name ?? '');
   const [color, setColor] = useState(tag?.color ?? 0);
   const save = () => name.trim() && void w.run(() => client.callOp(crmTagsSave, { id: tag?.id ?? null, name: name.trim(), color }));
@@ -321,10 +361,10 @@ export function TagsPage() {
 
 type Reason = { id: string; name: string; active: boolean };
 
-function ReasonDialog({ reason, onClose }: { reason: Reason | null; onClose: () => void }) {
+function ReasonDialog({ reason, onClose, onSaved = onClose }: { reason: Reason | null; onClose: () => void; onSaved?: () => void }) {
   const label = useLabel();
   const client = useApiClient();
-  const w = useSave(crmLostReasonsList.name, onClose);
+  const w = useSave(crmLostReasonsList.name, onSaved);
   const [name, setName] = useState(reason?.name ?? '');
   const [active, setActive] = useState(reason?.active ?? true);
   const save = () => name.trim() && void w.run(() => client.callOp(crmLostReasonsSave, { id: reason?.id ?? null, name: name.trim(), active }));
