@@ -1,3 +1,4 @@
+import { randomUUID } from 'node:crypto';
 import { AgentToken, type AiCreditStatus, type z } from '@erp/contract';
 import {
   completeStructured, createRouter, DEFAULT_PRICES, DEFAULT_ROUTES, RouterError, type ModelRouter,
@@ -23,6 +24,7 @@ type Reservation = { model: string; hash: string; usage?: Usage; ok: boolean };
 export function createAgentGateway(
   config: Config, exec: ExecDeps, token: string, signal: AbortSignal, routerOverride?: ModelRouter, credits?: AiCreditStatus,
 ) {
+  const turnId = randomUUID(); // Shared by all workflow steps and retries for this message only.
   let attempts = 0;
   let metrics:Record<string,unknown> = {};
   const takeMetrics = () => {
@@ -83,9 +85,9 @@ export function createAgentGateway(
         const usage = row.usage;
         settled++;
         const aborted = !row.ok && deadline.aborted;
-        await authTx(exec.pool, conn => conn.query('SELECT auth.text_chat_finish_by_token($1, $2, $3, $4, $5, NULL::uuid, $6, $7, $8)', [
+        await authTx(exec.pool, conn => conn.query('SELECT auth.text_chat_finish_by_token($1, $2, $3, $4, $5, $6::uuid, $7, $8, $9)', [
           row.hash, row.model, usage.inputTokens || (aborted ? 4000 : 0), usage.outputTokens || (aborted ? 500 : 0),
-          row.ok ? 'ok' : 'echec', usage.cachedTokens ?? 0, usage.cacheWriteTokens ?? 0, usage.thoughtsTokens ?? 0,
+          row.ok ? 'ok' : 'echec', turnId, usage.cachedTokens ?? 0, usage.cacheWriteTokens ?? 0, usage.thoughtsTokens ?? 0,
         ]));
       }
     }
@@ -126,7 +128,7 @@ export function createAgentGateway(
                 // 1535 _agent_gate checks agent_actions, text_chat and current
                 // ai_data consent. No thread content enters the model request.
                 await tx.run(gate, { limit: 1 });
-                const row = await tx.run(begin, { model, ...TEXT_TURN_LIMITS }) as { limited: string | null };
+                const row = await tx.run(begin, { model, turnId, ...TEXT_TURN_LIMITS }) as { limited: string | null };
                 if (row.limited) throw new ApiError(429, 'rate_limited');
                 checkTime();
                 return tx.session.customerSessionHash ?? sha256hex(token);

@@ -91,6 +91,27 @@ describe('agent gateway', () => {
     ]);
   });
 
+  it('charges one credit per message while recording every workflow step and repair', async () => {
+    for (let message = 0; message < 2; message++) {
+      let calls = 0;
+      const { ask } = fixture(() => textAnswer(++calls === 2 ? 'not json' : valid,
+        { inputTokens: 501 + message, outputTokens: 20, cachedTokens: 0, cacheWriteTokens: 0 }));
+      await ask('agent_route', 'route', 'two chairs', schema);
+      await ask('agent_plan', 'plan', 'two chairs', schema);
+      await ask('agent_summary', 'summary', 'result', schema);
+    }
+    const turns = await db.asAdmin(q => q(`SELECT count(*)::int AS attempts,
+      sum(l.credits_deducted)::int AS credits, sum(l.prompt_tokens)::int AS tokens
+      FROM ai_usage u JOIN app.ai_credit_ledger l ON l.usage_id = u.id
+      WHERE u.company_id = $1 AND u.task = 'text_chat' AND u.text_turn_id IS NOT NULL
+        AND u.input_tokens IN (501,502)
+      GROUP BY u.text_turn_id ORDER BY sum(l.prompt_tokens)`, [company.companyId]));
+    expect(turns).toEqual([
+      { attempts: 4, credits: 1, tokens: 2004 },
+      { attempts: 4, credits: 1, tokens: 2008 },
+    ]);
+  });
+
   it('rechecks the agent switch before a repair and settles the rejected answer', async () => {
     const { ask, adapter } = fixture(() => textAnswer('invalid'));
     const complete = adapter.complete.bind(adapter);
