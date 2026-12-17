@@ -1,4 +1,4 @@
--- 1568 Deposit invoices (facture d'acompte), work package A (REVIEW STOP: money).
+-- 1569 Deposit invoices (facture d'acompte), work package A (REVIEW STOP: money).
 -- Design: deposit-invoice-design.md (lead, 2026-12-17), sections 3-4 and "A: database". Owner approved the feature.
 --
 -- Model: a header flag and negative deduction lines; no new table, no new receivable kind.
@@ -13,7 +13,8 @@
 --   D = round(order TTC x bp / 10000) or the typed TTC; D must stay STRICTLY under the order TTC minus what is invoiced
 --   on the order and minus what live deposits still hold beyond their deductions (app._order_deposit_room; else
 --   deposit_over_order). D is split over the order's VAT rates pro rata to
---   the order TTC per rate (largest remainder: the parts sum to D exactly). TTC mode, vat_rounding 'rate': one line per
+--   what is left to invoice per rate (app._order_deposit_room_rates; nothing invoiced yet = the order TTC per rate;
+--   largest remainder: the parts sum to D exactly). TTC mode, vat_rounding 'rate': one line per
 --   rate, qty 1, unit price D_r, VAT_r = round(D_r x r / (10000 + r)), HT_r = D_r - VAT_r. Posting = app.post_invoice.
 --   A deposit's lines are never rewritten (app._write_invoice_lines -> document_linked); its 0 % lines take their
 --   exemption evidence through app.update_invoice_draft like any invoice.
@@ -54,7 +55,7 @@
 -- invoice_lines_ttc_centimes_check (qty stays invoice_lines_qty_check, qty > 0).
 --
 -- Every restated function below is copied from its installed definition (pg_get_functiondef after all migrations,
--- which is its latest migration body plus any in-place patch), changes marked "1568":
+-- which is its latest migration body plus any in-place patch), changes marked "1569":
 --   - app._write_invoice_lines               0735_vat_rounding_per_rate.sql:525
 --   - app.create_invoice_from_delivery_notes  1499_delivery_invoice_allocation.sql:33
 --   - app.post_invoice(uuid, uuid)            1499_delivery_invoice_allocation.sql:194
@@ -432,6 +433,48 @@ CREATE FUNCTION app._order_deposit_room(p_company uuid, p_order uuid) RETURNS bi
      WHERE l.order_id = p_order
   $$;
 
+-- Per VAT rate of order p_order: what is left to invoice there (TTC) and not held by a live deposit, as
+-- app._order_deposit_room counts it, with the order side = the order lines' TTC at that rate. A new deposit is split
+-- over the rates in proportion to these (review of #790), so no rate holds more deposit than it can still deduct.
+CREATE FUNCTION app._order_deposit_room_rates(p_company uuid, p_order uuid) RETURNS TABLE (rate integer, room bigint)
+  LANGUAGE sql STABLE
+  SET search_path = app, public, pg_temp
+  AS $$
+    WITH o AS (
+      SELECT o.id, o.customer_id FROM public.sales_orders o WHERE o.company_id = p_company AND o.id = p_order
+    ),
+    ord AS (
+      SELECT l.vat_rate_bp AS rate, sum(l.ttc_centimes)::bigint AS t
+        FROM public.sales_order_lines l WHERE l.company_id = p_company AND l.sales_order_id = p_order
+       GROUP BY l.vat_rate_bp
+    ),
+    docs AS (
+      SELECT k.id, k.kind, k.status, k.is_deposit, k.sales_order_id, c.is_deposit AS corrects_deposit
+        FROM o
+        JOIN public.invoices k ON k.company_id = p_company AND k.customer_id = o.customer_id
+                              AND k.kind IN ('invoice', 'credit_note') AND k.status IN ('draft', 'posted')
+        LEFT JOIN public.invoices c ON c.company_id = k.company_id AND c.id = k.corrects_invoice_id
+    ),
+    used AS (
+      SELECT x.vat_rate_bp AS rate,
+             sum(CASE
+               WHEN x.deducts_invoice_id IS NULL AND d.kind = 'invoice' AND NOT d.is_deposit THEN x.ttc_centimes
+               WHEN x.deducts_invoice_id IS NULL AND d.kind = 'credit_note' AND d.status = 'posted'
+                    AND NOT coalesce(d.corrects_deposit, false) THEN -x.ttc_centimes
+               WHEN d.kind = 'invoice' AND d.is_deposit THEN x.ttc_centimes
+               WHEN d.kind = 'credit_note' AND d.status = 'posted' AND coalesce(d.corrects_deposit, false) THEN -x.ttc_centimes
+               WHEN x.deducts_invoice_id IS NOT NULL AND d.kind = 'invoice' THEN x.ttc_centimes
+               WHEN x.deducts_invoice_id IS NOT NULL AND d.kind = 'credit_note' AND d.status = 'posted' THEN -x.ttc_centimes
+               ELSE 0 END)::bigint AS u
+        FROM docs d
+        JOIN public.invoice_lines x ON x.company_id = p_company AND x.invoice_id = d.id
+        LEFT JOIN public.sales_order_lines ol ON ol.company_id = x.company_id AND ol.id = x.sales_order_line_id
+       WHERE coalesce(ol.sales_order_id, d.sales_order_id) = p_order
+       GROUP BY x.vat_rate_bp
+    )
+    SELECT ord.rate, (ord.t - coalesce(used.u, 0))::bigint FROM ord LEFT JOIN used ON used.rate = ord.rate
+  $$;
+
 -- ---------------------------------------------------------------------------------------------
 -- 3. Deposit creation
 -- ---------------------------------------------------------------------------------------------
@@ -489,6 +532,11 @@ CREATE FUNCTION app._create_deposit_invoice(p_order uuid, p_mode text, p_percent
     IF v_d >= v_live THEN
       RAISE EXCEPTION 'deposit_over_order';
     END IF;
+    -- The split follows what is left per rate (app._order_deposit_room_rates); no part may pass its rate's room.
+    SELECT coalesce(sum(z.room), 0)::bigint INTO v_sum FROM app._order_deposit_room_rates(v_company, o.id) z WHERE z.room > 0;
+    IF v_d > v_sum THEN
+      RAISE EXCEPTION 'deposit_over_order';
+    END IF;
 
     INSERT INTO public.invoices (company_id, kind, is_deposit, customer_id, project_id, sales_order_id, invoice_date,
                                  prices_include_vat, vat_rounding, created_by)
@@ -500,12 +548,12 @@ CREATE FUNCTION app._create_deposit_invoice(p_order uuid, p_mode text, p_percent
                    THEN format('Acompte de %s %% sur la commande %s du %s', app._bp_text(p_percent_bp), v_order_no,
                                to_char(o.order_date, 'DD/MM/YYYY'))
                    ELSE format('Acompte sur la commande %s du %s', v_order_no, to_char(o.order_date, 'DD/MM/YYYY')) END;
-    -- D over the order's rates pro rata to their TTC; largest remainder (ties: higher rate first) so the parts sum to D.
+    -- D over the order's rates pro rata to what is left to invoice at each rate (nothing invoiced yet: the order TTC
+    -- per rate); largest remainder (ties: higher rate first) so the parts sum to D. D <= the sum, so no part passes
+    -- its rate's room.
     FOR r IN
       WITH s AS (
-        SELECT l.vat_rate_bp AS rate, sum(l.ttc_centimes)::numeric AS t
-          FROM public.sales_order_lines l WHERE l.company_id = v_company AND l.sales_order_id = o.id
-         GROUP BY l.vat_rate_bp HAVING sum(l.ttc_centimes) > 0
+        SELECT z.rate, z.room::numeric AS t FROM app._order_deposit_room_rates(v_company, o.id) z WHERE z.room > 0
       ),
       b AS (
         SELECT s.rate, floor(v_d * s.t / v_sum)::bigint AS base, v_d * s.t - floor(v_d * s.t / v_sum) * v_sum AS rem FROM s
@@ -599,7 +647,7 @@ CREATE FUNCTION app.order_deposit_totals(p_order uuid)
 -- 4. Invoice writers and posting (restated)
 -- ---------------------------------------------------------------------------------------------
 
--- Restated from 0735:525. 1568: a deposit's lines are never rewritten; deposits are deducted after the lines.
+-- Restated from 0735:525. 1569: a deposit's lines are never rewritten; deposits are deducted after the lines.
 CREATE OR REPLACE FUNCTION app._write_invoice_lines(p_invoice_id uuid, p_include_vat boolean, p_order_id uuid, p_lines jsonb)
  RETURNS void
  LANGUAGE plpgsql
@@ -614,7 +662,7 @@ AS $function$
     v_discount integer; -- 0717
     a record; -- 0717
   BEGIN
-    -- 1568: a deposit invoice's lines are made by app.create_deposit_invoice_once only.
+    -- 1569: a deposit invoice's lines are made by app.create_deposit_invoice_once only.
     IF EXISTS (SELECT 1 FROM public.invoices i WHERE i.company_id = v_company AND i.id = p_invoice_id AND i.is_deposit) THEN
       RAISE EXCEPTION 'document_linked';
     END IF;
@@ -652,12 +700,12 @@ AS $function$
     END LOOP;
     -- 0735: allocate per-rate VAT (no-op on 'line' drafts) and update header totals from stored lines.
     PERFORM app._doc_vat_allocate('invoice', p_invoice_id);
-    -- 1568: the order's posted deposits, deducted after the lines (nothing without a deposit).
+    -- 1569: the order's posted deposits, deducted after the lines (nothing without a deposit).
     PERFORM app._invoice_apply_deposits(p_invoice_id);
   END
   $function$;
 
--- Restated from 1499:33. 1568: orders with a deposit locked before their lines; deposits deducted after the lines.
+-- Restated from 1499:33. 1569: orders with a deposit locked before their lines; deposits deducted after the lines.
 CREATE OR REPLACE FUNCTION app.create_invoice_from_delivery_notes(p_delivery_note_ids uuid[], p_invoice_date date DEFAULT NULL::date)
  RETURNS uuid
  LANGUAGE plpgsql
@@ -725,7 +773,7 @@ AS $function$
                   AND app._dn_line_invoiced(l.id)) THEN
       RAISE EXCEPTION 'document_linked';
     END IF;
-    -- 1568: orders that have a deposit: their rows before their lines (the order of app._invoice_apply_deposits and
+    -- 1569: orders that have a deposit: their rows before their lines (the order of app._invoice_apply_deposits and
     -- app.post_invoice).
     PERFORM app._lock_deposit_orders(ARRAY(
       SELECT ol.sales_order_id FROM public.delivery_note_lines dl
@@ -822,13 +870,13 @@ AS $function$
     END IF;
     -- 0735: allocate per-rate VAT and update header totals from stored lines.
     PERFORM app._doc_vat_allocate('invoice', v_id);
-    PERFORM app._invoice_apply_deposits(v_id); -- 1568
+    PERFORM app._invoice_apply_deposits(v_id); -- 1569
     PERFORM app._invoice_over_order(v_id);
     RETURN v_id;
   END
   $function$;
 
--- Restated from 1499:194. 1568: orders with a deposit locked first; line arithmetic on ordinary lines only; the
+-- Restated from 1499:194. 1569: orders with a deposit locked first; line arithmetic on ordinary lines only; the
 -- deduction lines must match the deposits (deposit_changed).
 CREATE OR REPLACE FUNCTION app.post_invoice(p_invoice_id uuid, p_deliver_location_id uuid DEFAULT NULL::uuid)
  RETURNS integer
@@ -858,7 +906,7 @@ AS $function$
     v_number integer;
     v_delivery date;
     k integer;
-    v_deposits boolean; -- 1568
+    v_deposits boolean; -- 1569
   BEGIN
     PERFORM app.require_permission('sales.post');
     v_company := app.current_company_id();
@@ -873,7 +921,7 @@ AS $function$
       RAISE EXCEPTION 'already_decided';
     END IF;
     PERFORM app._require_invoicing_live();
-    -- 1568: the invoice's orders that have a deposit, locked before their lines (app._invoice_over_order below).
+    -- 1569: the invoice's orders that have a deposit, locked before their lines (app._invoice_over_order below).
     v_deposits := app._lock_deposit_orders(app._invoice_orders(i.id));
 
     -- Lines and arithmetic.
@@ -888,7 +936,7 @@ AS $function$
       -- 0736: per-rate VAT rounding. Each line keeps its primary amount (HT or TTC) and a VAT
       -- allocation within 1 centime of its own rounded VAT; per rate, line VATs sum to the rule.
       FOR l IN SELECT * FROM public.invoice_lines x WHERE x.company_id = v_company AND x.invoice_id = i.id
-                  AND x.deducts_invoice_id IS NULL ORDER BY x.position LOOP -- 1568: ordinary lines
+                  AND x.deducts_invoice_id IS NULL ORDER BY x.position LOOP -- 1569: ordinary lines
         IF l.delivery_offset_base IS NOT NULL THEN
           SELECT * INTO a FROM app._delivery_amounts(l.sales_order_line_id, l.delivery_offset_base, l.qty_base, i.prices_include_vat, l.delivery_prior_centimes);
         ELSE
@@ -909,7 +957,7 @@ AS $function$
                           sum(x.vat_centimes)::bigint AS vat,
                           sum(x.ttc_centimes)::bigint AS ttc
                      FROM public.invoice_lines x
-                    WHERE x.company_id = v_company AND x.invoice_id = i.id AND x.deducts_invoice_id IS NULL -- 1568
+                    WHERE x.company_id = v_company AND x.invoice_id = i.id AND x.deducts_invoice_id IS NULL -- 1569
                     GROUP BY x.vat_rate_bp) r
             WHERE r.vat IS DISTINCT FROM (
               CASE WHEN i.prices_include_vat
@@ -919,7 +967,7 @@ AS $function$
       END IF;
     ELSE
       FOR l IN SELECT * FROM public.invoice_lines x WHERE x.company_id = v_company AND x.invoice_id = i.id
-                  AND x.deducts_invoice_id IS NULL ORDER BY x.position LOOP -- 1568: ordinary lines
+                  AND x.deducts_invoice_id IS NULL ORDER BY x.position LOOP -- 1569: ordinary lines
         -- 0717: a discounted line is checked on the 0716 rule (its own list price / discount; NULL = the old rule).
         IF l.delivery_offset_base IS NOT NULL THEN
           SELECT * INTO a FROM app._delivery_amounts(l.sales_order_line_id, l.delivery_offset_base, l.qty_base, i.prices_include_vat, l.delivery_prior_centimes);
@@ -946,7 +994,7 @@ AS $function$
           WHERE (s.ht, s.vat, s.ttc) IS DISTINCT FROM (i.ht_centimes::numeric, i.vat_centimes::numeric, i.ttc_centimes::numeric)) THEN
       RAISE EXCEPTION 'totals_mismatch';
     END IF;
-    -- 1568: the deduction lines must be exactly what the order's posted deposits give now (save the draft again).
+    -- 1569: the deduction lines must be exactly what the order's posted deposits give now (save the draft again).
     IF (v_deposits OR EXISTS (SELECT 1 FROM public.invoice_lines x
                                WHERE x.company_id = v_company AND x.invoice_id = i.id AND x.deducts_invoice_id IS NOT NULL))
        AND NOT app._invoice_deposits_match(i.id) THEN
@@ -1059,7 +1107,7 @@ AS $function$
   END
   $function$;
 
--- Restated from 0077:316. 1568: without lines, the deduction lines are refreshed (a change bumps text_rev and
+-- Restated from 0077:316. 1569: without lines, the deduction lines are refreshed (a change bumps text_rev and
 -- supersedes the waiting invoice check, as a line change does in app.update_invoice).
 CREATE OR REPLACE FUNCTION app.update_invoice_draft(p_invoice_id uuid, p_header jsonb, p_lines jsonb)
  RETURNS void
@@ -1068,13 +1116,13 @@ CREATE OR REPLACE FUNCTION app.update_invoice_draft(p_invoice_id uuid, p_header 
  SET search_path TO 'app', 'public', 'pg_temp'
 AS $function$
   DECLARE
-    v_before jsonb; -- 1568
-    v_changed boolean; -- 1568
+    v_before jsonb; -- 1569
+    v_changed boolean; -- 1569
   BEGIN
     PERFORM app.require_permission('sales.manage');
     PERFORM app.update_invoice(p_invoice_id, p_header, p_lines);
     IF p_lines IS NULL THEN
-      -- 1568: refresh the deposit deductions (nothing at all without a deposit on the invoice's orders). Separate
+      -- 1569: refresh the deposit deductions (nothing at all without a deposit on the invoice's orders). Separate
       -- statements: app._invoice_text is STABLE and must read the lines after the rewrite.
       v_before := app._invoice_text(p_invoice_id);
       v_changed := app._invoice_apply_deposits(p_invoice_id);
@@ -1095,7 +1143,7 @@ AS $function$
 -- 5. Credit notes (restated)
 -- ---------------------------------------------------------------------------------------------
 
--- Restated from 0737:20. 1568: deposits are not re-allocated (their notes are priced on what is left); deduction lines
+-- Restated from 0737:20. 1569: deposits are not re-allocated (their notes are priced on what is left); deduction lines
 -- and lines crediting them stay out of the per-rate sums.
 CREATE OR REPLACE FUNCTION app._credit_note_vat_allocate(p_company uuid, p_cn_id uuid, p_inv_id uuid, p_include_vat boolean, p_before_at timestamp with time zone DEFAULT NULL::timestamp with time zone, p_before_id uuid DEFAULT NULL::uuid)
  RETURNS boolean
@@ -1129,14 +1177,14 @@ AS $function$
     v_new_ht bigint;
     v_new_ttc bigint;
   BEGIN
-    -- 1568: a deposit's credit notes are priced on what is left of it (app.create_credit_note): not re-allocated.
+    -- 1569: a deposit's credit notes are priced on what is left of it (app.create_credit_note): not re-allocated.
     IF EXISTS (SELECT 1 FROM public.invoices d WHERE d.company_id = p_company AND d.id = p_inv_id AND d.is_deposit) THEN
       RETURN false;
     END IF;
     FOR v_rate IN
       SELECT DISTINCT l.vat_rate_bp
         FROM public.invoice_lines l
-       WHERE l.company_id = p_company AND l.invoice_id = p_cn_id AND l.deducts_invoice_id IS NULL -- 1568
+       WHERE l.company_id = p_company AND l.invoice_id = p_cn_id AND l.deducts_invoice_id IS NULL -- 1569
        ORDER BY l.vat_rate_bp
     LOOP
       SELECT coalesce(sum(l.ht_centimes), 0)::bigint,
@@ -1144,7 +1192,7 @@ AS $function$
              coalesce(sum(l.ttc_centimes), 0)::bigint
         INTO v_inv_ht, v_inv_vat, v_inv_ttc
         FROM public.invoice_lines l
-       WHERE l.company_id = p_company AND l.invoice_id = p_inv_id AND l.vat_rate_bp = v_rate AND l.deducts_invoice_id IS NULL; -- 1568
+       WHERE l.company_id = p_company AND l.invoice_id = p_inv_id AND l.vat_rate_bp = v_rate AND l.deducts_invoice_id IS NULL; -- 1569
 
       SELECT coalesce(sum(l.ht_centimes), 0)::bigint,
              coalesce(sum(l.vat_centimes), 0)::bigint,
@@ -1153,7 +1201,7 @@ AS $function$
         FROM public.invoice_lines l
         JOIN public.invoices c ON c.company_id = l.company_id AND c.id = l.invoice_id
        WHERE l.company_id = p_company AND c.corrects_invoice_id = p_inv_id
-         AND c.kind = 'credit_note' AND c.id <> p_cn_id AND l.vat_rate_bp = v_rate AND l.deducts_invoice_id IS NULL -- 1568
+         AND c.kind = 'credit_note' AND c.id <> p_cn_id AND l.vat_rate_bp = v_rate AND l.deducts_invoice_id IS NULL -- 1569
          AND (CASE WHEN p_before_at IS NULL
                    THEN c.status IN ('draft', 'posted')
                    ELSE c.status = 'posted'
@@ -1178,7 +1226,7 @@ AS $function$
                       THEN round(l.ttc_centimes::numeric * v_rate / (10000 + v_rate))::bigint
                       ELSE round(l.ht_centimes::numeric * v_rate / 10000)::bigint END AS init_vat
             FROM public.invoice_lines l
-           WHERE l.company_id = p_company AND l.invoice_id = p_cn_id AND l.vat_rate_bp = v_rate AND l.deducts_invoice_id IS NULL -- 1568
+           WHERE l.company_id = p_company AND l.invoice_id = p_cn_id AND l.vat_rate_bp = v_rate AND l.deducts_invoice_id IS NULL -- 1569
         ) x;
 
       v_n := coalesce(cardinality(v_ids), 0);
@@ -1233,7 +1281,7 @@ AS $function$
   END
   $function$;
 
--- Restated from 0737:164. 1568: deposit lines within what is left; deduction lines whole; net and per-rate ceilings.
+-- Restated from 0737:164. 1569: deposit lines within what is left; deduction lines whole; net and per-rate ceilings.
 CREATE OR REPLACE FUNCTION app.create_credit_note(p_invoice_id uuid, p_lines jsonb, p_date date DEFAULT NULL::date)
  RETURNS uuid
  LANGUAGE plpgsql
@@ -1256,9 +1304,9 @@ AS $function$
     v_vat bigint;
     v_ttc bigint;
     v_id uuid;
-    lf record; -- 1568
-    v_lo bigint; -- 1568
-    v_hi bigint; -- 1568
+    lf record; -- 1569
+    v_lo bigint; -- 1569
+    v_hi bigint; -- 1569
   BEGIN
     PERFORM app.require_permission('sales.manage');
     v_company := app.current_company_id();
@@ -1269,7 +1317,7 @@ AS $function$
     IF i.kind <> 'invoice' OR i.status <> 'posted' THEN
       RAISE EXCEPTION 'invalid_transition';
     END IF;
-    -- 1568: a deposit, or an invoice with deduction lines: the orders of those deposits, locked (deposit lock).
+    -- 1569: a deposit, or an invoice with deduction lines: the orders of those deposits, locked (deposit lock).
     PERFORM app._lock_deposit_orders(ARRAY(
       SELECT d.sales_order_id FROM public.invoices d
        WHERE d.company_id = v_company AND d.is_deposit
@@ -1304,11 +1352,11 @@ AS $function$
       END IF;
       v_qty := v_qty::numeric(14,3);
       SELECT * INTO cr FROM app._credited(il.id, ARRAY['draft', 'posted']::app.invoice_status[]);
-      IF NOT i.is_deposit AND cr.qty + v_qty > il.qty THEN -- 1568: deposit lines: by money, below
+      IF NOT i.is_deposit AND cr.qty + v_qty > il.qty THEN -- 1569: deposit lines: by money, below
         RAISE EXCEPTION 'over_credit';
       END IF;
       IF il.deducts_invoice_id IS NOT NULL THEN
-        -- 1568: a deduction line is credited whole, at its own (negative) figures; posted, the deposit opens again.
+        -- 1569: a deduction line is credited whole, at its own (negative) figures; posted, the deposit opens again.
         IF v_qty <> il.qty THEN
           RAISE EXCEPTION 'invalid_quantity';
         END IF;
@@ -1316,7 +1364,7 @@ AS $function$
         v_vat := il.vat_centimes;
         v_ttc := il.ttc_centimes;
       ELSIF i.is_deposit THEN
-        -- 1568: a deposit line is credited by money, within what is left of it (not credited, not deducted), never by
+        -- 1569: a deposit line is credited by money, within what is left of it (not credited, not deducted), never by
         -- the quantity already credited (a deduction credited back opens the deposit again). qty = the share of the
         -- line: the whole line quantity = all that is left, exactly; a part = round(line TTC x qty / line qty), VAT
         -- re-split inside what is left (equal to what is left = its exact HT / VAT).
@@ -1380,7 +1428,7 @@ AS $function$
           v_ttc := a.ttc - cr.ttc;
         END IF;
       END IF;
-      IF il.deducts_invoice_id IS NULL AND (v_ht < 0 OR v_vat < 0 OR v_ttc < 0) THEN -- 1568: deduction lines are negative
+      IF il.deducts_invoice_id IS NULL AND (v_ht < 0 OR v_vat < 0 OR v_ttc < 0) THEN -- 1569: deduction lines are negative
         RAISE EXCEPTION 'over_credit';
       END IF;
       INSERT INTO public.invoice_lines (company_id, invoice_id, position, item_id, description, unit_id, qty, qty_base,
@@ -1391,12 +1439,12 @@ AS $function$
               CASE WHEN il.item_id IS NOT NULL THEN app.to_base_qty(il.item_id, il.unit_id, v_qty) END,
               il.unit_price_centimes, il.vat_rate_bp, v_ht, v_vat, v_ttc,
               il.sales_order_line_id, il.id, v_ret, il.vat_exemption_note,
-              il.list_price_centimes, il.discount_bp, il.deducts_invoice_id); -- 0717, 1568
+              il.list_price_centimes, il.discount_bp, il.deducts_invoice_id); -- 0717, 1569
     END LOOP;
     IF i.vat_rounding = 'rate' THEN
       PERFORM app._credit_note_vat_allocate(v_company, v_id, i.id, i.prices_include_vat, NULL, NULL);
     END IF;
-    -- 1568: on an invoice with deduction lines, the note stays >= 0 at every rate, and all its notes (draft and posted,
+    -- 1569: on an invoice with deduction lines, the note stays >= 0 at every rate, and all its notes (draft and posted,
     -- this one included) stay within the invoice's net HT, VAT and TTC at every rate.
     IF EXISTS (SELECT 1 FROM public.invoice_lines x
                 WHERE x.company_id = v_company AND x.invoice_id = i.id AND x.deducts_invoice_id IS NOT NULL) THEN
@@ -1416,7 +1464,7 @@ AS $function$
   END
   $function$;
 
--- Restated from 0901:45. 1568: deposit lines are checked by money (what is left of them), not by quantity; on an
+-- Restated from 0901:45. 1569: deposit lines are checked by money (what is left of them), not by quantity; on an
 -- invoice with deduction lines the per-rate ceiling against the net applies in both rounding modes.
 CREATE OR REPLACE FUNCTION app.post_credit_note(p_credit_note_id uuid)
  RETURNS integer
@@ -1446,7 +1494,7 @@ AS $function$
     v_left numeric(14,3);
     v_take numeric(14,3);
     db record;
-    v_ded boolean; -- 1568
+    v_ded boolean; -- 1569
   BEGIN
     PERFORM app.require_permission('sales.post');
     v_company := app.current_company_id();
@@ -1474,7 +1522,7 @@ AS $function$
 
     -- The corrected invoice, locked: credit notes on one invoice post one at a time.
     SELECT * INTO inv FROM public.invoices x WHERE x.company_id = v_company AND x.id = cn.corrects_invoice_id FOR UPDATE;
-    -- 1568: a deposit, or an invoice with deduction lines: the orders of those deposits, locked (deposit lock; same
+    -- 1569: a deposit, or an invoice with deduction lines: the orders of those deposits, locked (deposit lock; same
     -- order as app.create_credit_note: document rows, then order rows).
     v_ded := EXISTS (SELECT 1 FROM public.invoice_lines x
                       WHERE x.company_id = v_company AND x.invoice_id = inv.id AND x.deducts_invoice_id IS NOT NULL);
@@ -1490,7 +1538,7 @@ AS $function$
       FOR l IN SELECT * FROM public.invoice_lines x WHERE x.company_id = v_company AND x.invoice_id = cn.id ORDER BY x.position LOOP
         SELECT * INTO il FROM public.invoice_lines x WHERE x.id = l.corrects_line_id;
         SELECT * INTO cr FROM app._credited(il.id, ARRAY['posted']::app.invoice_status[]);
-        IF (NOT inv.is_deposit AND cr.qty + l.qty > il.qty) -- 1568: deposit lines: by money, below
+        IF (NOT inv.is_deposit AND cr.qty + l.qty > il.qty) -- 1569: deposit lines: by money, below
            OR (NOT inv.prices_include_vat AND cr.ht + l.ht_centimes > il.ht_centimes)
            OR (inv.prices_include_vat AND cr.ttc + l.ttc_centimes > il.ttc_centimes) THEN
           RAISE EXCEPTION 'over_credit';
@@ -1523,7 +1571,7 @@ AS $function$
       FOR l IN SELECT * FROM public.invoice_lines x WHERE x.company_id = v_company AND x.invoice_id = cn.id ORDER BY x.position LOOP
         SELECT * INTO il FROM public.invoice_lines x WHERE x.id = l.corrects_line_id;
         SELECT * INTO cr FROM app._credited(il.id, ARRAY['posted']::app.invoice_status[]);
-        IF (NOT inv.is_deposit AND cr.qty + l.qty > il.qty) OR cr.ht -- 1568: deposit lines: by money, below
+        IF (NOT inv.is_deposit AND cr.qty + l.qty > il.qty) OR cr.ht -- 1569: deposit lines: by money, below
             + l.ht_centimes > il.ht_centimes OR cr.vat + l.vat_centimes > il.vat_centimes
            OR cr.ttc + l.ttc_centimes > il.ttc_centimes THEN
           RAISE EXCEPTION 'over_credit';
@@ -1531,7 +1579,7 @@ AS $function$
       END LOOP;
     END IF;
 
-    -- 1568: a deposit: nothing of a line credited beyond what is left of it (this draft counted in). An invoice with
+    -- 1569: a deposit: nothing of a line credited beyond what is left of it (this draft counted in). An invoice with
     -- deduction lines: this note >= 0 at every rate, and the posted notes + this one within the net at every rate (both
     -- rounding modes).
     IF inv.is_deposit AND EXISTS (
@@ -1666,7 +1714,7 @@ AS $function$
   END
   $function$;
 
--- Restated from 0737:295. 1568: drafts on a deposit keep the amounts they were given (each within what was left).
+-- Restated from 0737:295. 1569: drafts on a deposit keep the amounts they were given (each within what was left).
 CREATE OR REPLACE FUNCTION app.tg_credit_note_cancel_reprice()
  RETURNS trigger
  LANGUAGE plpgsql
@@ -1690,7 +1738,7 @@ AS $function$
     SELECT * INTO inv FROM public.invoices x
      WHERE x.company_id = NEW.company_id AND x.id = NEW.corrects_invoice_id;
     IF inv.is_deposit THEN
-      RETURN NULL; -- 1568: drafts on a deposit were priced within what was left; a cancelled one only frees more
+      RETURN NULL; -- 1569: drafts on a deposit were priced within what was left; a cancelled one only frees more
     END IF;
     IF FOUND AND inv.vat_rounding = 'rate' THEN
       -- 0737: for a 'rate' invoice, cancelling a draft affects per-rate cumulative VAT on every
@@ -1827,7 +1875,7 @@ AS $function$
 -- 6. Orders and credit exposure (restated)
 -- ---------------------------------------------------------------------------------------------
 
--- Restated from 0029:1136. 1568: a posted deposit fully covered by posted credit notes (and those notes) no longer
+-- Restated from 0029:1136. 1569: a posted deposit fully covered by posted credit notes (and those notes) no longer
 -- links the order; every other live invoice or credit note still does (a fully credited ordinary invoice included).
 CREATE OR REPLACE FUNCTION app._sales_order_linked(p_order_id uuid)
  RETURNS boolean
@@ -1840,7 +1888,7 @@ AS $function$
         OR EXISTS (SELECT 1 FROM public.invoices i
                     WHERE i.company_id = app.current_company_id() AND i.sales_order_id = p_order_id
                       AND i.status IN ('draft', 'posted')
-                      AND NOT EXISTS (SELECT 1 FROM public.invoices dep -- 1568
+                      AND NOT EXISTS (SELECT 1 FROM public.invoices dep -- 1569
                                        WHERE dep.company_id = i.company_id AND dep.id = coalesce(i.corrects_invoice_id, i.id)
                                          AND dep.is_deposit AND dep.status = 'posted'
                                          AND dep.ttc_centimes <= (SELECT coalesce(sum(k.ttc_centimes), 0) FROM public.invoices k
@@ -1848,7 +1896,7 @@ AS $function$
                                                                      AND k.kind = 'credit_note' AND k.status = 'posted')))
   $function$;
 
--- Restated from 0169:29. 1568: per order, posted deposits not yet taken by a posted invoice come off the order's open
+-- Restated from 0169:29. 1569: per order, posted deposits not yet taken by a posted invoice come off the order's open
 -- amount, then its delivered-not-invoiced amount (they are already in the receivable).
 CREATE OR REPLACE FUNCTION app._credit_rows(p_customers uuid[], p_exclude_order uuid)
  RETURNS TABLE(customer_id uuid, credit_limit_centimes bigint, max_overdue_days integer, warn_pct integer, invoices_open_centimes bigint, pending_instruments_centimes bigint, on_account_centimes bigint, receivable_centimes bigint, delivered_not_invoiced_centimes bigint, open_orders_centimes bigint, exposure_centimes bigint, oldest_overdue_days integer, bounced_count integer, bounced_centimes bigint, bounced_unsettled boolean)
@@ -1909,7 +1957,7 @@ AS $function$
        GROUP BY pay.cid
     ),
     ol AS MATERIALIZED (
-      SELECT o.customer_id AS cid, o.id AS oid /* 1568 */, o.status = 'closed' AS closed, l.id, l.item_id, coalesce(l.qty_base, l.qty) AS ordered, l.ttc_centimes
+      SELECT o.customer_id AS cid, o.id AS oid /* 1569 */, o.status = 'closed' AS closed, l.id, l.item_id, coalesce(l.qty_base, l.qty) AS ordered, l.ttc_centimes
         FROM public.sales_orders o CROSS JOIN co
         JOIN public.sales_order_lines l ON l.company_id = o.company_id AND l.sales_order_id = o.id
        WHERE o.company_id = co.id AND o.customer_id IN (SELECT cu.id FROM cu) AND o.status <> 'cancelled'
@@ -1936,7 +1984,7 @@ AS $function$
        GROUP BY x.sales_order_line_id
     ),
     lq AS (
-      SELECT ol.cid, ol.oid /* 1568 */, ol.ordered, ol.ttc_centimes,
+      SELECT ol.cid, ol.oid /* 1569 */, ol.ordered, ol.ttc_centimes,
              CASE WHEN ol.item_id IS NULL THEN 0
                   ELSE greatest(coalesce(dl.q, 0) - coalesce(rt.q, 0) - coalesce(il.q, 0), 0) END AS dni_q,
              CASE WHEN ol.item_id IS NULL THEN greatest(ol.ordered - coalesce(il.q, 0), 0)
@@ -1945,7 +1993,7 @@ AS $function$
                                 - greatest(coalesce(dl.q, 0) - coalesce(rt.q, 0), coalesce(il.q, 0)), 0) END AS open_q
         FROM ol LEFT JOIN dl ON dl.id = ol.id LEFT JOIN rt ON rt.id = ol.id LEFT JOIN il ON il.id = ol.id
     ),
-    -- 1568: per order first, then the order's posted deposits not yet taken by a posted invoice come off its open
+    -- 1569: per order first, then the order's posted deposits not yet taken by a posted invoice come off its open
     -- amount, then its delivered-not-invoiced amount (they are already in the receivable above).
     oa_o AS (
       SELECT lq.cid, lq.oid, sum(round(lq.ttc_centimes::numeric * least(lq.dni_q, lq.ordered) / lq.ordered)) AS dni,
@@ -2001,7 +2049,7 @@ AS $function$
 -- 7. Ledger (restated)
 -- ---------------------------------------------------------------------------------------------
 
--- Restated from 0315:135. 1568: deposit lines, lines of a credit note on a deposit and deduction lines go to customer
+-- Restated from 0315:135. 1569: deposit lines, lines of a credit note on a deposit and deduction lines go to customer
 -- advances (4421) with the customer; a negative amount goes on the other side.
 CREATE OR REPLACE FUNCTION app._ledger_lines_invoice(p_invoice_id uuid)
  RETURNS jsonb
@@ -2033,8 +2081,8 @@ AS $function$
     v_orig_rec   boolean := false;
     v_orig_acc   uuid;
     v_cands      jsonb;
-    v_dep        boolean; -- 1568
-    v_adv        uuid; -- 1568
+    v_dep        boolean; -- 1569
+    v_adv        uuid; -- 1569
   BEGIN
     SELECT * INTO i FROM public.invoices x WHERE x.id = p_invoice_id;
     IF NOT FOUND THEN
@@ -2064,7 +2112,7 @@ AS $function$
     v_label := CASE WHEN v_swap THEN 'Avoir' ELSE 'Facture' END
                || CASE WHEN i.number IS NOT NULL THEN ' ' || i.year::text || '/' || i.number::text ELSE '' END;
 
-    -- 1568: a deposit, a credit note on a deposit, or deduction lines: customer advances (4421).
+    -- 1569: a deposit, a credit note on a deposit, or deduction lines: customer advances (4421).
     v_dep := i.is_deposit OR (i.kind = 'credit_note' AND EXISTS (SELECT 1 FROM public.invoices d
                                                                   WHERE d.id = i.corrects_invoice_id AND d.is_deposit));
     IF v_dep OR EXISTS (SELECT 1 FROM public.invoice_lines x WHERE x.invoice_id = i.id AND x.deducts_invoice_id IS NOT NULL) THEN
@@ -2095,13 +2143,13 @@ AS $function$
     v_lines := v_lines || jsonb_build_array(jsonb_build_object('account_id', v_cust, v_dr, i.ttc_centimes, 'customer_id', i.customer_id, 'label', v_label));
 
     FOR l IN SELECT x.id, x.position, x.item_id, x.description, x.vat_rate_bp, x.ht_centimes, x.vat_centimes, x.corrects_line_id,
-                    x.deducts_invoice_id -- 1568
+                    x.deducts_invoice_id -- 1569
                FROM public.invoice_lines x WHERE x.invoice_id = i.id ORDER BY x.position LOOP
       v_acc := NULL;
       v_proj := i.project_id;
       v_cands := NULL;
 
-      -- 1568: HT on customer advances with the customer; a negative amount (deduction line) on the other side.
+      -- 1569: HT on customer advances with the customer; a negative amount (deduction line) on the other side.
       IF v_dep OR l.deducts_invoice_id IS NOT NULL THEN
         v_lines := v_lines || jsonb_build_array(jsonb_build_object('account_id', v_adv,
                      CASE WHEN l.ht_centimes >= 0 THEN v_cr ELSE v_dr END, abs(l.ht_centimes),
@@ -2215,7 +2263,7 @@ AS $function$
   END
   $function$;
 
--- Restated from the installed body (0313:53 + 1485). 1568: advance lines out of the receivables and sales HT document
+-- Restated from the installed body (0313:53 + 1485). 1569: advance lines out of the receivables and sales HT document
 -- sides.
 CREATE OR REPLACE FUNCTION app._ledger_checks_sales(p_as_of date DEFAULT NULL::date)
  RETURNS TABLE(code text, label text, expected_centimes bigint, actual_centimes bigint, diff_centimes bigint, blocking boolean)
@@ -2259,7 +2307,7 @@ AS $function$
                     JOIN public.invoices i ON i.company_id = h.company_id AND i.id = h.invoice_id
                    WHERE h.company_id = v_company AND h.kind IN ('penalite', 'autre') AND i.status = 'posted' AND i.kind = 'invoice'
                      AND (p_as_of IS NULL OR i.invoice_date <= p_as_of)), 0)
-      -- 1568: deposit HT sits on customer advances (4421, a customer account), off the document side.
+      -- 1569: deposit HT sits on customer advances (4421, a customer account), off the document side.
       - coalesce((SELECT sum(CASE WHEN i.kind = 'credit_note' THEN -av.ht ELSE av.ht END)
                     FROM app._advance_line_ht(v_company) av
                     JOIN public.invoices i ON i.company_id = v_company AND i.id = av.invoice_id
@@ -2289,9 +2337,9 @@ AS $function$
     RETURN QUERY
       WITH docs AS (
         SELECT to_char(i.invoice_date, 'YYYY-MM') AS m,
-               sum(CASE WHEN i.kind = 'credit_note' THEN -1 ELSE 1 END * (i.ht_centimes - coalesce(av.ht, 0)))::bigint AS v -- 1568
+               sum(CASE WHEN i.kind = 'credit_note' THEN -1 ELSE 1 END * (i.ht_centimes - coalesce(av.ht, 0)))::bigint AS v -- 1569
           FROM public.invoices i
-          LEFT JOIN app._advance_line_ht(v_company) av ON av.invoice_id = i.id -- 1568
+          LEFT JOIN app._advance_line_ht(v_company) av ON av.invoice_id = i.id -- 1569
          WHERE i.company_id = v_company AND i.status = 'posted' AND i.kind IN ('invoice', 'credit_note')
            AND i.invoice_date >= v_start AND (p_as_of IS NULL OR i.invoice_date <= p_as_of)
          GROUP BY 1),
@@ -2331,7 +2379,7 @@ AS $function$
   END
   $function$;
 
--- Restated from the installed body (0329:685 + 1485). 1568: advance lines out of the per-customer document side.
+-- Restated from the installed body (0329:685 + 1485). 1569: advance lines out of the per-customer document side.
 CREATE OR REPLACE FUNCTION app.ledger_checks_by_partner(p_kind text, p_as_of date DEFAULT NULL::date)
  RETURNS TABLE(partner_id uuid, partner_name text, expected_centimes bigint, actual_centimes bigint, diff_centimes bigint)
  LANGUAGE plpgsql
@@ -2355,7 +2403,7 @@ AS $function$
            WHERE i.company_id = v_company AND i.status = 'posted' AND (p_as_of IS NULL OR i.invoice_date <= p_as_of)
            GROUP BY 1
           UNION ALL
-          -- 1568: deposit HT on customer advances, off the document side.
+          -- 1569: deposit HT on customer advances, off the document side.
           SELECT i.customer_id, -sum(CASE WHEN i.kind = 'credit_note' THEN -av.ht ELSE av.ht END)::bigint
             FROM app._advance_line_ht(v_company) av
             JOIN public.invoices i ON i.company_id = v_company AND i.id = av.invoice_id
@@ -2459,7 +2507,7 @@ AS $function$
 -- 8. CGI payment evidence (restated)
 -- ---------------------------------------------------------------------------------------------
 
--- Restated from 0328:320. 1568: an invoice with deduction lines is weighted per rate on its net (a negative weight is
+-- Restated from 0328:320. 1569: an invoice with deduction lines is weighted per rate on its net (a negative weight is
 -- refused by app._cgi_apportion).
 CREATE OR REPLACE FUNCTION app._cgi_document_lines(p_company uuid, p_direction text, p_doc uuid, p_total bigint, p_tax bigint)
  RETURNS jsonb
@@ -2478,7 +2526,7 @@ BEGIN
       WHERE l.company_id=p_company AND l.supplier_invoice_id=p_doc;
   ELSIF EXISTS (SELECT 1 FROM public.invoice_lines d
                  WHERE d.company_id=p_company AND d.invoice_id=p_doc AND d.deducts_invoice_id IS NOT NULL) THEN
-    -- 1568: deposit deductions net per rate: one entry per rate (net TTC and VAT, both >= 0), under the id of the
+    -- 1569: deposit deductions net per rate: one entry per rate (net TTC and VAT, both >= 0), under the id of the
     -- rate's first ordinary line (app._cgi_credit_lines maps credit lines onto the same id).
     SELECT jsonb_agg(jsonb_build_object('id',r.id,'gross',r.gross,'vat',r.vat,'rate_bp',r.rate) ORDER BY r.pos)
       INTO lines
@@ -2497,7 +2545,7 @@ BEGIN
   RETURN lines;
 END $function$;
 
--- Restated from 0328:343. 1568: credit lines of such an invoice count on their rate's entry.
+-- Restated from 0328:343. 1569: credit lines of such an invoice count on their rate's entry.
 CREATE OR REPLACE FUNCTION app._cgi_credit_lines(p_company uuid, p_direction text, p_doc uuid, p_lines jsonb)
  RETURNS jsonb
  LANGUAGE plpgsql
@@ -2514,7 +2562,7 @@ BEGIN
      ((p_direction='in' AND a.invoice_id=p_doc) OR (p_direction='out' AND a.supplier_invoice_id=p_doc))) THEN RETURN NULL; END IF;
  WITH original AS (SELECT l AS body,(l->>'id')::uuid AS id,n::int FROM jsonb_array_elements(p_lines) WITH ORDINALITY x(l,n)),
  credits AS (
-   -- 1568: on an invoice with deduction lines, a credit line counts on its rate's entry (app._cgi_document_lines).
+   -- 1569: on an invoice with deduction lines, a credit line counts on its rate's entry (app._cgi_document_lines).
    SELECT CASE WHEN EXISTS (SELECT 1 FROM public.invoice_lines d
                              WHERE d.company_id=p_company AND d.invoice_id=p_doc AND d.deducts_invoice_id IS NOT NULL)
                THEN (SELECT (array_agg(o.id ORDER BY o.position))[1] FROM public.invoice_lines o
@@ -2555,6 +2603,7 @@ ALTER FUNCTION app._invoice_apply_deposits(uuid) OWNER TO app_owner;
 ALTER FUNCTION app._advance_line_ht(uuid) OWNER TO app_owner;
 ALTER FUNCTION app._credit_notes_over_rate(uuid, uuid, uuid, boolean) OWNER TO app_owner;
 ALTER FUNCTION app._order_deposit_room(uuid, uuid) OWNER TO app_owner;
+ALTER FUNCTION app._order_deposit_room_rates(uuid, uuid) OWNER TO app_owner;
 ALTER FUNCTION app._create_deposit_invoice(uuid, text, integer, bigint, date) OWNER TO app_owner;
 ALTER FUNCTION app.create_deposit_invoice_once(uuid, uuid, text, integer, bigint, date) OWNER TO app_owner;
 ALTER FUNCTION app.order_deposit_totals(uuid) OWNER TO app_owner;
@@ -2569,6 +2618,7 @@ REVOKE ALL ON FUNCTION app._invoice_apply_deposits(uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION app._advance_line_ht(uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION app._credit_notes_over_rate(uuid, uuid, uuid, boolean) FROM PUBLIC;
 REVOKE ALL ON FUNCTION app._order_deposit_room(uuid, uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION app._order_deposit_room_rates(uuid, uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION app._create_deposit_invoice(uuid, text, integer, bigint, date) FROM PUBLIC;
 REVOKE ALL ON FUNCTION app.create_deposit_invoice_once(uuid, uuid, text, integer, bigint, date) FROM PUBLIC;
 REVOKE ALL ON FUNCTION app.order_deposit_totals(uuid) FROM PUBLIC;
