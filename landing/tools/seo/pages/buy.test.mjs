@@ -63,3 +63,22 @@ test('house rules: Western digits, no assistant nickname, no hosting, certificat
     assert.doesNotMatch(text, /Bêta/, `${p.file}: "Beta" has no circumflex`);
   }
 });
+
+test('no claim the app does not support: deposit invoices are « Bientôt », reminders can be automatic', () => {
+  for (const p of pages) {
+    const text = textOf(p);
+    assert.doesNotMatch(text, /facture d’acompte est enregistrée|Factures d’acompte et de solde|Facture d’acompte : \d/, `${p.file}: deposit invoice claimed`);
+    assert.doesNotMatch(text, /relances ne partent pas automatiquement/i, `${p.file}: reminders said never automatic`);
+  }
+  const fact = pages.find((p) => p.file === 'comptabilite-facturation-maroc.html');
+  assert.match(textOf(fact), /la facture d’acompte est « Bientôt »/);
+  assert.match(textOf(fact), /Par défaut, Mosaid prépare les relances[^.]*\. Si le gérant choisit l’envoi automatique par e-mail/);
+});
+
+test('Mosaid Finance: the plan and rights hedge sits right after the 13-week forecast, no plan named', () => {
+  for (const p of pages) {
+    const body = p.sections.find((s) => s.id === 'mosaid-finance').body;
+    assert.match(body, /Prévision de trésorerie sur 13 semaines<\/strong>, avec et sans les encaissements attendus\.<\/li><\/ul>\n<p>Les pages disponibles dépendent de la formule et des droits de chacun\./);
+    assert.doesNotMatch(body, /Basic|Pro\b|Marchés/, `${p.file}: plan named in the Finance block`);
+  }
+});

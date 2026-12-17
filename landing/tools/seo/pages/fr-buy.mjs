@@ -15,7 +15,7 @@ const finance = (hook) => ({
   id: 'mosaid-finance', h2: `${FINANCE_NAME} : la trésorerie de la semaine`, toc: 'Mosaid Finance (Beta)',
   body: `<p>${hook} ${FINANCE_NAME} lit les pièces déjà saisies dans Mosaid et répond à une question simple : aurez-vous de quoi payer vendredi ?</p>
 <ul><li><strong>Synthèse hebdomadaire</strong> : factures fournisseurs à payer cette semaine, factures clients impayées plus de 45 jours après leur échéance, et, si le portefeuille est activé, chèques et LCN à encaisser et LCN émises à décaisser ;</li><li><strong>Créances clients</strong> : le solde par client et par document, les jours de retard et un brouillon de relance que vous adaptez et envoyez vous-même ;</li><li><strong>Chèques et LCN</strong> : les effets en attente séparés de ceux dont le rejet a été enregistré ;</li><li><strong>Prévision de trésorerie sur 13 semaines</strong>, avec et sans les encaissements attendus.</li></ul>
-<p>Mosaid Finance est en version Beta. Dans les entreprises où elle est activée, le propriétaire et les personnes qui disposent des droits financiers l’ouvrent ; les pages disponibles dépendent de la formule et des droits de chacun. Détail des quatre vues : <a href="mosaid-finance.html">Mosaid Finance</a>.</p>`,
+<p>Les pages disponibles dépendent de la formule et des droits de chacun. Mosaid Finance est en version Beta : dans les entreprises où elle est activée, le propriétaire et les personnes qui disposent des droits financiers l’ouvrent. Détail des quatre vues : <a href="mosaid-finance.html">Mosaid Finance</a>.</p>`,
 });
 
 /** How to start: the sign-up form of inscription/ and the trial wording of tarifs.html. */
