@@ -435,7 +435,10 @@ export function registerPdfRoutes(app: FastifyInstance, deps: PdfDeps): void {
       return reply.code(409).send({ code: 'opening_not_issued', message: 'Un solde d’ouverture est un montant repris. Aucune facture ne peut être émise pour ce solde.' });
     }
     const legal = (await runOp(exec, ops.legal, token, { customerId: h.customerId, invoiceId: kind === 'invoice' ? id : null })) as LegalAnswer;
-    const { doc, posted } = salesPdfDoc(kind, h, legal, deps.now(), quoteLanguage(legal.buyerLanguage, body.data.lang));
+    // Only quote downloads follow the session. A recipient language chosen in the email
+    // dialog applies to its attachment, never to the ordinary order download (#444).
+    const lang = kind === 'quote' ? quoteLanguage(legal.buyerLanguage, body.data.lang) : 'fr';
+    const { doc, posted } = salesPdfDoc(kind, h, legal, deps.now(), lang);
     if (posted) {
       // A posted invoice already printed with an older layout is served from that stored file
       // (byte-identical re-print), only when it matches the exact legacy rendering of this invoice (kind, mime, hash).

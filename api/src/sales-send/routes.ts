@@ -123,6 +123,12 @@ export function registerSalesSendRoutes(app: FastifyInstance, deps: SalesSendRou
       attachment = { name: salesPdfName(kind, header.status === 'draft' ? null : header.displayNumber ?? null), content: bytes.toString('base64') };
     } catch (err) {
       await finish('failed', 'prepare_failed').catch(() => undefined);
+      // A quote number is permanent even if generating the attachment failed. A retry must
+      // reuse that quote. No provider call has taken place at this point.
+      if (markedSent) {
+        const code = err instanceof ApiError ? err.code : 'mail_send_failed';
+        return reply.code(err instanceof ApiError ? err.status : 502).send({ code, markedSent });
+      }
       throw err;
     }
 
@@ -139,7 +145,7 @@ export function registerSalesSendRoutes(app: FastifyInstance, deps: SalesSendRou
       const msg = err instanceof Error ? err.message : '';
       const isStatus = /^mail_send_status:\d{3}$/.test(msg);
       await finish(isStatus ? 'failed' : 'unknown', isStatus ? msg : 'mail_send_unknown').catch(() => undefined);
-      throw new ApiError(502, 'mail_send_failed');
+      return reply.code(502).send({ code: 'mail_send_failed', markedSent, deliveryUnknown: !isStatus });
     }
 
     // the e-mail has left: a failure to write the history line must not tell the person it did not

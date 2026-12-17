@@ -248,6 +248,35 @@ describe('Envoyer par e-mail — a quote', () => {
     expect(await within(dialog).findByRole('alert')).toHaveTextContent("L'e-mail n'est pas parti. Le devis est maintenant numéroté et marqué envoyé ; réessayez.");
   });
 
+  it('keeps the quote numbering warning after refreshing a failed attachment against the sent status', async () => {
+    const { user, sends } = renderAt(`/a/ventes/devis/${DRAFT}`, { routes: {
+      [PREPARE]: [{ status: 200, body: prepared() }, { status: 200, body: prepared({ status: 'sent', displayNumber: 'DV-2026-0008' }) }],
+      [SEND]: [{ status: 502, body: { code: 'mail_send_failed', markedSent: true } }, ok],
+    } });
+    const dialog = await openSend(user);
+    await within(dialog).findByTestId('send-preview');
+    await user.click(sendButton(dialog));
+    await waitFor(() => expect(within(dialog).getByTestId('send-preview')).toHaveTextContent('DV-2026-0008'));
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('numéroté et marqué envoyé');
+    expect(sends()).toHaveLength(1);
+    await user.click(sendButton(dialog));
+    await waitFor(() => expect(sends()).toHaveLength(2));
+    expect(sends()[1]!.input).toMatchObject({ kind: 'quote', id: DRAFT });
+  });
+
+  it('blocks a second click after the provider response is lost on a numbered draft', async () => {
+    const { user, sends } = renderAt(`/a/ventes/devis/${DRAFT}`, { routes: {
+      [PREPARE]: { status: 200, body: prepared() },
+      [SEND]: { status: 502, body: { code: 'mail_send_failed', markedSent: true, deliveryUnknown: true } },
+    } });
+    const dialog = await openSend(user);
+    await within(dialog).findByTestId('send-preview');
+    await user.click(sendButton(dialog));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Vérifiez auprès du client');
+    expect(sendButton(dialog)).toBeDisabled();
+    expect(sends()).toHaveLength(1);
+  });
+
   it('without sales.manage the button is not drawn; a sent quote has it, an accepted one does not', async () => {
     renderAt(`/a/ventes/devis/${DRAFT}`, { permissions: ['sales.view'] });
     await screen.findByRole('heading', { level: 1, name: 'Devis' });

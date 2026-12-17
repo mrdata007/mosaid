@@ -4,7 +4,8 @@
 // - refused without a company e-mail, before anything is marked or written; a customer card without e-mail: the typed address is used (and kept on the card when asked)
 // - a double tap sends one e-mail (two requests at once: one answer 200, one 409 send_in_progress)
 // - sales.manage only; a draft invoice is refused; the daily cap; the provider's refusal leaves a failed row
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
+import * as renderer from '../src/pdf/render.js';
 import type { Role } from '../../db/src/seed.js';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import { approveInvoiceText, createInvoice, postInvoice, seedInvoicing, serviceLine, type InvoicingCo } from '../../db/test/fixtures/invoicing.js';
@@ -237,7 +238,7 @@ describe('POST /v1/sales/send-document', () => {
     const before = mailer.sent.length;
     const res = await send('office', body('quote', id));
     expect(res.statusCode).toBe(502);
-    expect(res.json()).toEqual({ code: 'mail_send_failed' });
+    expect(res.json()).toEqual({ code: 'mail_send_failed', markedSent: true, deliveryUnknown: false });
     expect(mailer.sent.length).toBe(before);
     const row = await admin<{ status: string; error_code: string }>(`SELECT status, error_code FROM mail_outbox WHERE company_id = $1 ORDER BY created_at DESC LIMIT 1`, [C.co.companyId]);
     expect(row[0]).toEqual({ status: 'failed', error_code: 'mail_send_status:503' });
@@ -247,6 +248,42 @@ describe('POST /v1/sales/send-document', () => {
     expect(again.statusCode).toBe(200);
     expect(again.json()).toMatchObject({ markedSent: false });
     expect(mailer.sent.length - before).toBe(1);
+  });
+
+  it('reports committed numbering after PDF failure and retries the same numbered quote', async () => {
+    const id = await newQuote();
+    const original = mailer.sent.length;
+    const spy = vi.spyOn(renderer, 'renderPdf').mockRejectedValueOnce(new Error('TEST rendering failure'));
+    try {
+      const result = await send('office', body('quote', id));
+      expect(result.statusCode).toBe(502);
+      expect(result.json()).toEqual({ code: 'mail_send_failed', markedSent: true });
+    } finally {
+      spy.mockRestore();
+    }
+    expect(mailer.sent).toHaveLength(original);
+    const record = async () => (await admin('SELECT status::text, number, year FROM quotes WHERE id=$1', [id]))[0]!;
+    const numbered = await record();
+    expect(numbered).toMatchObject({ status: 'sent', number: expect.any(Number), year: expect.any(Number) });
+    const retry = await send('office', body('quote', id));
+    expect(retry.statusCode).toBe(200);
+    expect(retry.json()).toMatchObject({ markedSent: false });
+    expect(await record()).toEqual(numbered);
+    expect(mailer.sent).toHaveLength(original + 1);
+  });
+
+  it('distinguishes a lost provider response from rejection without pretending to know the delivery outcome', async () => {
+    const id = await newQuote();
+    const lost = vi.spyOn(mailer, 'send').mockRejectedValueOnce(new Error('TEST socket closed'));
+    try {
+      const result = await send('office', body('quote', id));
+      expect(result.statusCode).toBe(502);
+      expect(result.json()).toEqual({ code: 'mail_send_failed', markedSent: true, deliveryUnknown: true });
+      expect(await quoteStatus(id)).toBe('sent');
+      expect((await admin("SELECT status FROM mail_outbox WHERE company_id=$1 AND period_key LIKE $2", [C.co.companyId, 'doc:quote:' + id + ':%']))[0]).toEqual({ status: 'unknown' });
+    } finally {
+      lost.mockRestore();
+    }
   });
 
   it('answers 503 when no provider is configured, before anything is marked', async () => {

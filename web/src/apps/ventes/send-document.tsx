@@ -24,7 +24,7 @@ export const SEND_URL = '/v1/sales/send-document';
 
 const ADDRESS = /^[^\s@,;<>"']+@[^\s@,;<>"']+\.[^\s@,;<>"']+$/;
 
-type ErrorKey = 'inProgress' | 'quota' | 'unavailable' | 'failed' | 'badAddress' | 'noCompanyEmail' | 'forbidden' | 'changed' | 'generic';
+type ErrorKey = 'inProgress' | 'quota' | 'unavailable' | 'failed' | 'failedMarked' | 'unknownDelivery' | 'unknownMarked' | 'badAddress' | 'noCompanyEmail' | 'forbidden' | 'changed' | 'generic';
 
 function errorKeyOf(e: unknown): ErrorKey {
   if (!(e instanceof ApiFailure)) return 'generic';
@@ -135,31 +135,44 @@ export function SendDocumentDialog({ kind, id, onClose, credit = false }: { kind
     sending.current = true;
     setBusy(true);
     setError(null);
+    let marked: boolean | undefined;
+    let unknown = false;
     try {
-      await client.route(() => transport.post(SEND_URL, { kind, id, to: address, language, message: text.trim(), saveToCustomer: noCardEmail && save }), SalesSendOutput);
+      await client.route(async () => {
+        const res = await transport.post(SEND_URL, { kind, id, to: address, language, message: text.trim(), saveToCustomer: noCardEmail && save });
+        if (res.status >= 400 && res.body && typeof res.body === 'object') {
+          if ('markedSent' in res.body && typeof res.body.markedSent === 'boolean') marked = res.body.markedSent;
+          unknown = 'deliveryUnknown' in res.body && res.body.deliveryUnknown === true;
+        }
+        return res;
+      }, SalesSendOutput);
       await qc.invalidateQueries();
       toast.success(t('send.sent', { to: address }));
       onClose();
     } catch (e) {
       const key = errorKeyOf(e);
-      setError(key);
-      // a draft quote was already marked sent before the provider refused: show it as it now is
-      if (key === 'failed') await qc.invalidateQueries();
-      // keep the lock after "in progress": a second tap must not start another send
-      sending.current = key === 'inProgress';
+      // Save the confirmed state before invalidating the preview. A refetch now shows a sent
+      // quote, even when no PDF was delivered. Older API responses lack markedSent.
+      const numbered = marked ?? (draftQuote && key === 'failed');
+      const uncertain = unknown || (e instanceof ApiFailure && e.code === 'network');
+      const warning = uncertain ? (marked ? 'unknownMarked' : 'unknownDelivery')
+        : numbered ? 'failedMarked' : key;
+      setError(warning);
+      sending.current = key === 'inProgress' || uncertain;
+      if (numbered || key === 'failed' || uncertain) await qc.invalidateQueries();
     } finally {
       setBusy(false);
     }
   }
 
-  const failedKey = error === 'failed' && draftQuote ? 'send.errors.failedMarked' : error ? `send.errors.${error}` : null;
+  const failedKey = error ? `send.errors.${error}` : null;
 
   return (
     <Dialog
       title={title}
       onClose={onClose}
       buttons={[
-        { label: busy ? t('send.sending') : t('send.send'), primary: true, disabled: busy || error === 'inProgress', onClick: () => void send() },
+        { label: busy ? t('send.sending') : t('send.send'), primary: true, disabled: busy || error === 'inProgress' || error === 'unknownDelivery' || error === 'unknownMarked', onClick: () => void send() },
         ...print,
         { label: t('send.cancel'), onClick: onClose },
       ]}
