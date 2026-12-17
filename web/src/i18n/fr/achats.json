@@ -1,4 +1,12 @@
 {
+  "mail": {
+    "titleRfq": "Envoyer la demande de prix par e-mail",
+    "to": "E-mail du fournisseur",
+    "save": "Enregistrer cette adresse sur la fiche fournisseur",
+    "rfqIntro": "Le fournisseur recevra les quantités et les dates, sans les prix. La demande passera à l’état « Envoyée ». Vous pourrez ensuite confirmer la commande.",
+    "orderIntro": "Le fournisseur recevra le bon de commande en PDF avec les prix et les totaux.",
+    "historyUnavailable": "E-mail envoyé. L’historique n’a pas pu être mis à jour. Vérifiez l’envoi avant de réessayer."
+  },
   "openOrders": "Bons de commande en cours",
   "orderCount": "Commandes ouvertes · {{n}}",
   "app": "Achats",

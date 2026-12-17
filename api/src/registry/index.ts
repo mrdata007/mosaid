@@ -96,6 +96,7 @@ import { COLLECTION_ENTRIES, COLLECTION_INTERNAL_ENTRIES } from './collection.js
 import { MONEY_EMAIL_INTERNAL_ENTRIES, MONEY_RECEIVABLE_ENTRIES } from './money-receivables.js';
 // 1452: send a quote / invoice by e-mail (POST /v1/sales/send-document)
 import { SALES_SEND_INTERNAL_ENTRIES } from './sales-send.js';
+import { PURCHASE_SEND_INTERNAL_ENTRIES } from './purchase-send.js';
 // 1310: Mosaid IA drafts (transfer / partner / filing proposals)
 import { AI_DRAFTS_ENTRIES } from './ai-drafts.js';
 // 1535: Mosaid IA agent runtime (threads, steps, approval queue)
@@ -228,6 +229,7 @@ export const INTERNAL_REGISTRY: ReadonlyMap<string, RegistryEntry> = toRegistry(
   ...MONEY_EMAIL_INTERNAL_ENTRIES,
   // 1452: POST /v1/sales/send-document (prepare, claim, finish)
   ...SALES_SEND_INTERNAL_ENTRIES,
+  ...PURCHASE_SEND_INTERNAL_ENTRIES,
   // 1130: POST /v1/terms/accept
   ...TERMS_INTERNAL_ENTRIES,
   // 1441: POST /v1/ai/calc-run

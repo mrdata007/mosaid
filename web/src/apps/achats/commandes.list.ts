@@ -47,6 +47,8 @@ export function poNumber(r: { displayNumber: string | null }): string {
 }
 
 const draftRow = (r: PoRow) => r.status === 'draft';
+const sentRfq: Badge = { tone: 'info', s: 'info', labelKey: k('form.steps.sentRfq') };
+const poBadge = (r: PoRow) => r.status === 'draft' && r.rfqSentAt ? sentRfq : PO_STATUS[r.status];
 
 const filters = {
   mine: { id: 'mine', labelKey: k('filters.mine'), group: 1 },
@@ -57,6 +59,7 @@ const filters = {
   toReceive: { id: 'to_receive', labelKey: k('filters.toReceive'), group: 3 },
   toBill: { id: 'to_bill', labelKey: k('filters.toBill'), group: 3 },
   // the KPI tiles' filters (A3d: the SQL of purchase_orders.kpis, word for word)
+  toSend: { id: 'to_send', labelKey: k('kpis.toSend'), group: 4 },
   waiting: { id: 'waiting', labelKey: k('filters.waiting'), group: 4 },
   late: { id: 'late', labelKey: k('filters.late'), group: 4 },
 };
@@ -65,7 +68,7 @@ function search(kind: 'rfq' | 'po'): SearchDef {
   return {
     filters:
       kind === 'rfq'
-        ? [filters.mine, filters.draft, filters.sent, filters.closed, filters.cancelled, filters.toReceive, filters.toBill, filters.waiting, filters.late]
+        ? [filters.mine, filters.draft, filters.sent, filters.closed, filters.cancelled, filters.toReceive, filters.toBill, filters.toSend, filters.waiting, filters.late]
         : [{ ...filters.mine, labelKey: k('filters.mineOrders') }, filters.toReceive, filters.toBill],
     groupBys: [
       { id: 'supplier', labelKey: k('groupBy.supplier') },
@@ -88,7 +91,7 @@ const statusCol: ColumnDef<PoRow> = {
   widget: 'badge',
   singleLineBadge: true,
   value: (r) => r.status,
-  badge: (r) => PO_STATUS[r.status] ?? null,
+  badge: (r) => poBadge(r) ?? null,
   sort: 'status',
   optional: 'show',
   width: 131,
@@ -158,14 +161,14 @@ function poKanban(list: ListViewDef<typeof purchaseOrdersList>) {
     amount: (r) => r.totalCentimes,
     subtitle: (r) => [poNumber(r), r.orderDate ? formatDateValue(r.orderDate) : ''].filter(Boolean).join(' '),
     activity: (r) => r.activityState,
-    badge: (r) => PO_STATUS[r.status] ?? PO_STATUS.draft!,
+    badge: (r) => poBadge(r) ?? PO_STATUS.draft!,
     groupLabelKey: (g, key) => (g === 'status' && key !== null && key in PO_STATUS ? PO_STATUS[key]!.labelKey : null),
   });
 }
 export const DEMANDES_KANBAN = poKanban(DEMANDES_LIST);
 export const BONS_KANBAN = poKanban(BONS_LIST);
 
-const OP_FILTERS = ['mine', 'draft', 'sent', 'closed', 'cancelled', 'to_receive', 'to_bill', 'waiting', 'late'] as const;
+const OP_FILTERS = ['mine', 'draft', 'sent', 'closed', 'cancelled', 'to_receive', 'to_bill', 'to_send', 'waiting', 'late'] as const;
 const statusLabel = (dim: string, key: string | null): LabelKey | null => (dim === 'status' && key !== null && key in PO_STATUS ? PO_STATUS[key]!.labelKey : null);
 
 /** A-01 Mesures (Montant hors taxes · Taxes · Total · Nombre); quantities and bill counts are not money measures here. */

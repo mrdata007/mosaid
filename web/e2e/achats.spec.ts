@@ -83,7 +83,7 @@ test.describe('A-01 / A-02 Commandes', () => {
   });
 
   test('the tile opens Demandes de prix with the KPI header; a tile filters; kanban keeps it, pivot does not', async ({ page }) => {
-    await mockApi(page, { permissions: BUYER });
+    const seen = await mockApi(page, { permissions: BUYER });
     await page.goto('/');
     await page.getByRole('link', { name: 'Achats', exact: true }).click();
     await expect(page).toHaveURL(/\/a\/achats\/demandes$/);
@@ -100,8 +100,11 @@ test.describe('A-01 / A-02 Commandes', () => {
     await draftQueue.click();
     await expect(draftQueue).toHaveAttribute('aria-pressed', 'false');
     await draftQueue.click();
-    await expect(page).toHaveURL(/f=draft/);
+    // "À envoyer" excludes already emailed RFQs even while their order is still a draft.
+    await expect(page).toHaveURL(/[?&]f=to_send(?:&|$)/);
+    await expect(page.getByRole('row', { name: /Brouillon/ })).toBeVisible();
     await expect(page.getByRole('row', { name: /BCF-2026-0041/ })).toHaveCount(0);
+    expect(seen.filter(r => r.path === '/v1/op/purchase_orders.list').at(-1)?.body).toMatchObject({ filters: ['to_send'] });
     // En retard = the late filter: exactly the late order
     await kpis.locator('[data-kpi="late"]').click();
     await expect(page).toHaveURL(/f=late/);
@@ -112,6 +115,15 @@ test.describe('A-01 / A-02 Commandes', () => {
     await page.goto('/a/achats/demandes?view=pivot');
     await expect(page.locator('.o-pivot')).toBeVisible();
     await expect(page.getByRole('region', { name: 'Tableau de bord des achats' })).toHaveCount(0);
+  });
+
+  test('the shareable draft filter still opens all draft RFQs independently of the send queue', async ({ page }) => {
+    const seen = await mockApi(page, { permissions: BUYER });
+    await page.goto('/a/achats/demandes?f=draft');
+    await expect(page).toHaveURL(/f=draft/);
+    await expect(page.getByRole('row', { name: /Brouillon/ })).toBeVisible();
+    await expect(page.getByRole('row', { name: /BCF-2026-0041/ })).toHaveCount(0);
+    expect(seen.filter(r => r.path === '/v1/op/purchase_orders.list').at(-1)?.body).toMatchObject({ filters: ['draft'] });
   });
 
   test('Bons de commande: confirmed orders, billing status, no KPI header', async ({ page }) => {

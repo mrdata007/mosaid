@@ -1,6 +1,6 @@
 // Achats: Demande de prix -> Bon de commande -> Recevoir (partial, rest) -> Créer une facture -> Verrouiller / Annuler; stock checked.
 import { test, type Page } from '@playwright/test';
-import { login, op, rec, shot, sql, pinIfAsked, status, expect, pickMany2One, fmt } from './lib';
+import { CONTROL, login, op, rec, shot, sql, pinIfAsked, status, expect, pickMany2One, fmt } from './lib';
 import { downloadText } from './dl';
 import { buttonsOf, dialogText, suppliers } from './h';
 
@@ -16,6 +16,38 @@ const stock = async (itemId: string) => {
 let poId = '';
 let supName = '';
 let woodQty0 = 0;
+
+async function checkPurchaseEmail(kind: 'rfq' | 'purchase_order') {
+  const rfq = kind === 'rfq';
+  const to = `${kind}-${poId}@localhost.test`;
+  const deliveries = async () => {
+    const response = await owner.request.get(CONTROL + '/sent');
+    expect(response.ok()).toBe(true);
+    const messages = await response.json() as { to: string; subject: string; attachments: string[]; bytes: number[] }[];
+    return messages.filter((m) => m.to === to);
+  };
+  const prepare = owner.waitForResponse((r) => r.url().endsWith('/v1/purchases/send-document/prepare'));
+  const label = rfq ? 'Envoyer par e-mail' : 'Envoyer le bon de commande par e-mail';
+  await owner.getByRole('button', { name: label, exact: true }).click();
+  const preview = await (await prepare).json() as { id: string; kind: string; displayNumber: string | null };
+  expect(preview).toMatchObject({ id: poId, kind });
+  const dialog = owner.getByRole('dialog');
+  await dialog.getByLabel('E-mail du fournisseur').fill(to);
+  if (!rfq) await dialog.getByRole('button', { name: 'العربية' }).click();
+  const file = rfq ? 'Demande-de-prix.pdf' : preview.displayNumber + '.pdf';
+  await expect(dialog.getByTestId('send-preview')).toContainText(file);
+  expect(await deliveries()).toHaveLength(0);
+  await dialog.getByRole('button', { name: 'Envoyer', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  const sent = await deliveries();
+  expect(sent).toHaveLength(1);
+  expect(sent[0]!.subject).toContain(rfq ? 'Demande de prix' : 'أمر شراء');
+  expect(sent[0]!.attachments).toEqual([file]);
+  expect(sent[0]!.bytes[0]).toBeGreaterThan(500);
+  const result = await op(owner, 'purchase_orders.get', { purchaseOrderId: poId });
+  expect(result.data).toMatchObject({ status: rfq ? 'draft' : 'sent', displayNumber: preview.displayNumber, rfqSentAt: expect.any(String) });
+  rec('achats', label, '✅', 'one PDF received in the local test outbox');
+}
 
 test('new Demande de prix: lines, totals, Enregistrer, PDF', async () => {
   const sup = (await suppliers(owner))[2]!;
@@ -51,6 +83,8 @@ test('new Demande de prix: lines, totals, Enregistrer, PDF', async () => {
     rec('achats', 'Imprimer la demande de prix', f.bytes > 1200 && /Planche/.test(f.text) ? '✅' : '❌', `${f.bytes} bytes`);
   } else if (p) { console.log('RFQ new page', p.url()); rec('achats', 'Imprimer la demande de prix', '⚠️', `opens ${p.url().slice(0, 60)} (not downloaded)`); await p.close(); }
   else rec('achats', 'Imprimer la demande de prix', '❌', 'nothing opened');
+  await checkPurchaseEmail('rfq');
+  await expect(owner.getByText('Envoyée', { exact: true }).first()).toBeVisible();
   await owner.getByRole('button', { name: 'Aperçu', exact: true }).click();
   await expect(owner.getByRole('button', { name: 'Télécharger' })).toBeVisible({ timeout: 20_000 });
   rec('achats', 'Aperçu', '✅', 'preview opens');
@@ -68,6 +102,7 @@ test('Confirmer la commande, Recevoir (partial then rest), stock moves', async (
   await expect(owner.locator('.o-form-crumbs__current')).toContainText(/BCF-\d{4}-\d{4}/, { timeout: 15_000 });
   rec('achats', 'Confirmer la commande', '✅', 'numbered BCF-');
   await shot(owner, 'achats', 'po-confirmed');
+  await checkPurchaseEmail('purchase_order');
   console.log('PO BTN', JSON.stringify(await buttonsOf(owner, 'main')));
   // partial receipt: 4 of 10
   await owner.getByRole('button', { name: 'Recevoir les produits' }).first().click();
