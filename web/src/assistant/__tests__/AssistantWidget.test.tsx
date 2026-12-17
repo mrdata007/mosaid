@@ -467,7 +467,8 @@ describe('Claude-style window: small non-modal window, suggestions, composer, pa
     const { transport } = renderInShell({ routes: ANSWER });
     await user.click(await screen.findByRole('button', { name: 'Ouvrir Mosaid IA' }));
     const dialog = await screen.findByRole('dialog', { name: 'Mosaid IA' }, { timeout: 10_000 });
-    expect(within(dialog).getByText('Comment puis-je vous aider ?')).toBeInTheDocument();
+    expect(within(dialog).getByText('Questions et analyses')).toBeInTheDocument();
+    expect(within(dialog).queryByText(/Comment puis-je vous aider/)).toBeNull();
     const group = within(dialog).getByRole('group', { name: 'Analyses suggérées' });
     const chips = within(group).getAllByRole('button');
     expect(chips.map((c) => c.textContent)).toEqual([
@@ -490,6 +491,8 @@ describe('Claude-style window: small non-modal window, suggestions, composer, pa
     const { transport } = renderInShell({ routes: ANSWER });
     await user.click(await screen.findByRole('button', { name: 'فتح Mosaid IA' }));
     const dialog = await screen.findByRole('dialog', { name: 'Mosaid IA' }, { timeout: 10_000 });
+    expect(within(dialog).getByText('الأسئلة والتحليلات')).toBeInTheDocument();
+    expect(within(dialog).queryByText(/كيف يمكنني مساعدتك/)).toBeNull();
     const group = within(dialog).getByRole('group', { name: 'تحليلات مقترحة' });
     expect(within(group).getAllByRole('button').map(c => c.textContent)).toEqual([
       'مستحقات الزبناء', 'الفواتير المتأخرة', 'مخزون منخفض', 'مبيعات هذا الشهر',
@@ -549,7 +552,8 @@ describe('Claude-style window: small non-modal window, suggestions, composer, pa
     const mic = within(composer).getByRole('button', { name: 'Parler' });
     expect(mic).toHaveAttribute('aria-disabled', 'true');
     await user.click(mic);
-    expect(within(dialog).getByText('Bientôt disponible pour votre société')).toBeInTheDocument();
+    expect(within(dialog).getByText('Assistance vocale non activée pour votre société.')).toBeInTheDocument();
+    expect(within(dialog).queryByText(/Bientôt disponible/i)).toBeNull();
   });
 
   it('Nouvelle conversation clears the thread and brings the suggestions back', async () => {
@@ -623,6 +627,8 @@ describe('UX-03: Mosaid IA budget-reached state & naming (FR & AR)', () => {
     });
     await user.click(await screen.findByRole('button', { name: 'فتح Mosaid IA' }));
     const dialog = await screen.findByRole('dialog', { name: 'Mosaid IA' }, { timeout: 10_000 });
+    expect(within(dialog).getByText('الأسئلة والتحليلات')).toBeInTheDocument();
+    expect(within(dialog).queryByText(/كيف يمكنني مساعدتك/)).toBeNull();
 
     expect(within(dialog).getByRole('heading', { name: 'Mosaid IA' })).toBeInTheDocument();
     expect(within(dialog).getAllByText('بلغت ميزانية Mosaid IA لهذا الشهر حدها.')).toHaveLength(1);
