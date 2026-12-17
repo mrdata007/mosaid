@@ -406,9 +406,9 @@ export const SALES_ENTRIES = [
                                                  WHEN coalesce(p.all_done, false) THEN 'fully_invoiced'
                                                  ELSE 'nothing_to_invoice' END,
                            'toInvoiceQty', p.qty_left::numeric(14,3)::text, 'toInvoiceHtCentimes', p.ht_left,
-                           -- 1568: what the next final invoice deducts (the database figure, the deposit function is
-                           -- named here only)
-                           'depositsAvailableCentimes', coalesce(app.order_deposits_available(o.id), 0),
+                           -- 1568: what the next final invoice deducts (app.order_deposit_totals: posted deposits minus
+                           -- draft and posted deductions, credited deductions given back)
+                           'depositsAvailableCentimes', coalesce((SELECT dt.available_ttc_centimes FROM app.order_deposit_totals(o.id) dt), 0),
                            'lines', coalesce((
                              SELECT json_agg(json_build_object(
                                       'orderLineId', l.id, 'position', l.position, 'itemId', l.item_id, 'description', l.description, 'unitId', l.unit_id,

@@ -12,9 +12,9 @@ export type PdfLang = 'fr' | 'ar';
 
 /** The fixed words of the page (the document's own title and date labels are chosen where the PdfDoc is made). */
 export const PDF_WORDS = {
-  fr: { designation: 'Désignation', qty: 'Qté', unitPrice: 'Prix unitaire', discount: 'Rem. %', vat: 'TVA', amountHt: 'Montant HT', vatRate: 'Taux TVA', baseHt: 'Base HT', vatAmount: 'Montant TVA', totalHt: 'Total HT', totalTtc: 'Total TTC', netHt: 'Net HT', netToPay: 'Net à payer' },
+  fr: { designation: 'Désignation', qty: 'Qté', unitPrice: 'Prix unitaire', discount: 'Rem. %', vat: 'TVA', amountHt: 'Montant HT', vatRate: 'Taux TVA', baseHt: 'Base HT', vatAmount: 'Montant TVA', totalHt: 'Total HT', totalTtc: 'Total TTC', netHt: 'Net HT', netToPay: 'Net à payer', amountTtc: 'Montant TTC', depositsDeducted: 'Acomptes déduits' },
   // Arabic follows the quote screens (ar/ventes.json) and the Calculateur annex.
-  ar: { designation: 'البيان', qty: 'الكمية', unitPrice: 'ثمن الوحدة', discount: 'تخفيض %', vat: 'الضريبة', amountHt: 'المبلغ (HT)', vatRate: 'نسبة الضريبة', baseHt: 'الأساس دون ضريبة', vatAmount: 'مبلغ الضريبة', totalHt: 'المبلغ دون ضريبة (HT)', totalTtc: 'المجموع شامل الضريبة (TTC)', netHt: 'الصافي دون ضريبة (HT)', netToPay: 'الصافي للأداء' },
+  ar: { designation: 'البيان', qty: 'الكمية', unitPrice: 'ثمن الوحدة', discount: 'تخفيض %', vat: 'الضريبة', amountHt: 'المبلغ (HT)', vatRate: 'نسبة الضريبة', baseHt: 'الأساس دون ضريبة', vatAmount: 'مبلغ الضريبة', totalHt: 'المبلغ دون ضريبة (HT)', totalTtc: 'المجموع شامل الضريبة (TTC)', netHt: 'الصافي دون ضريبة (HT)', netToPay: 'الصافي للأداء', amountTtc: 'المبلغ (TTC)', depositsDeducted: 'الدفعات المسبقة المخصومة' },
 } as const;
 /** Labels of the seller / buyer legal lines on an Arabic page (#457). The French page keeps its own words. */
 const LEGAL_AR = { capital: 'رأس المال', ice: 'التعريف الموحد للمقاولة (ICE)', if: 'التعريف الضريبي (IF)', rc: 'السجل التجاري (RC)', patente: 'الرسم المهني (TP)', cnss: 'الصندوق الوطني للضمان الاجتماعي (CNSS)' } as const;
@@ -341,17 +341,21 @@ export function renderPdf(d: PdfDoc): Promise<Buffer> {
           y = doc.page.margins.top;
         }
       };
-      for (const b of d.deductions ?? []) {
-        fits(20 + 15 * Math.max(3, b.vatBreakdown.length + 1) + 10);
+      (d.deductions ?? []).forEach((b, n) => {
+        fits((n === 0 ? 18 : 0) + 20 + 15 * Math.max(3, b.vatBreakdown.length + 1) + 10);
         y += 8;
         doc.moveTo(40, y - 3).lineTo(W - 40, y - 3).stroke('#999999');
         doc.font('Helvetica-Bold').fontSize(9);
+        if (n === 0) {
+          arText(doc, w.depositsDeducted, X(40, W - 80), y, { width: W - 80, ...START });
+          y += 18;
+        }
         arText(doc, b.label, X(40, W - 80), y, { width: W - 80, ...START });
         y += 16;
         const left = b.vatBreakdown.length > 0 ? rateRows(b.vatBreakdown, y) : y;
-        const right = totalRows([[w.totalHt, b.ht, false], [w.vat, b.vat, false], [w.totalTtc, b.ttc, true]], y);
+        const right = totalRows([[w.amountHt, b.ht, false], [w.vat, b.vat, false], [w.amountTtc, b.ttc, true]], y);
         y = Math.max(left, right);
-      }
+      });
       if (d.net) {
         fits(15 * 3 + 12);
         y += 8;

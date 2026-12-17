@@ -220,10 +220,9 @@ const DEPOSIT_WORDS = {
     invoice: 'Facture',
     paymentTerms: 'Conditions de paiement',
     order: 'Commande',
-    deposit: 'Acompte',
+    orderTtc: 'Montant TTC de la commande',
+    rate: "Taux de l'acompte",
     of: 'du',
-    percentOf: (pct: string, ttc: string) => `${pct} de la commande (${ttc} TTC)`,
-    amountOf: (amount: string, ttc: string) => `${amount} TTC sur ${ttc} TTC`,
     block: (number: string, date: string | null) => (date ? `Acompte ${number} du ${date}` : `Acompte ${number}`),
   },
   ar: {
@@ -231,10 +230,9 @@ const DEPOSIT_WORDS = {
     invoice: 'فاتورة',
     paymentTerms: 'شروط الأداء',
     order: 'الطلبية',
-    deposit: 'الدفعة المسبقة',
+    orderTtc: 'مبلغ الطلبية (TTC)',
+    rate: 'نسبة الدفعة المسبقة',
     of: 'بتاريخ',
-    percentOf: (pct: string, ttc: string) => `${pct} من الطلبية (${ttc} TTC)`,
-    amountOf: (amount: string, ttc: string) => `${amount} TTC من ${ttc} TTC`,
     block: (number: string, date: string | null) => (date ? `دفعة مسبقة ${number} بتاريخ ${date}` : `دفعة مسبقة ${number}`),
   },
 } as const;
@@ -301,13 +299,9 @@ export function salesPdfDoc(kind: SalesPdfKind, h: Header, legal: LegalAnswer, n
     const od = frDate(h.depositOf.orderDate);
     const on = h.depositOf.displayNumber ?? '';
     dates.push([dw.order, od ? `${on} ${dw.of} ${od}` : on]);
-    const orderTtc = `${money(h.depositOf.orderTtcCentimes)} ${CURRENCY_LABEL}`;
-    dates.push([
-      dw.deposit,
-      h.depositOf.percentBp !== null
-        ? dw.percentOf(DEPOSIT_PCT(h.depositOf.percentBp), orderTtc)
-        : dw.amountOf(`${money(h.ttcCentimes ?? 0)} ${CURRENCY_LABEL}`, orderTtc),
-    ]);
+    // The deposit itself is the document's Total TTC; the percentage when the database gives it (the lines name it too).
+    dates.push([dw.orderTtc, `${money(h.depositOf.orderTtcCentimes)} ${CURRENCY_LABEL}`]);
+    if (h.depositOf.percentBp !== null) dates.push([dw.rate, DEPOSIT_PCT(h.depositOf.percentBp)]);
   }
   add(qw.validUntil, h.validUntil);
   add(qw.due, h.dueDate);

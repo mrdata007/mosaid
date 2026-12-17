@@ -99,8 +99,8 @@ const DEPOSIT: Header = {
     { vatRateBp: 2000, htCentimes: 30000, vatCentimes: 6000 },
   ],
   lines: [
-    { description: 'Acompte de 30 % sur commande BC-2026-0004 (TVA 20 %)', qty: '1.000', unitPriceCentimes: 36000, vatRateBp: 2000, htCentimes: 30000, deductsInvoiceId: null },
-    { description: 'Acompte de 30 % sur commande BC-2026-0004 (TVA 10 %)', qty: '1.000', unitPriceCentimes: 16500, vatRateBp: 1000, htCentimes: 15000, deductsInvoiceId: null },
+    { description: 'Acompte de 30 % sur la commande BC-2026-0004 du 28/11/2026 (TVA 20 %)', qty: '1.000', unitPriceCentimes: 36000, vatRateBp: 2000, htCentimes: 30000, deductsInvoiceId: null },
+    { description: 'Acompte de 30 % sur la commande BC-2026-0004 du 28/11/2026 (TVA 10 %)', qty: '1.000', unitPriceCentimes: 16500, vatRateBp: 1000, htCentimes: 15000, deductsInvoiceId: null },
   ],
 };
 const DEPOSIT_ID = '00000000-0000-4000-8000-0000000000d1';
@@ -169,15 +169,18 @@ describe('deposit invoices: PDF (pure)', () => {
     expect(text).toContain("Facture d'acompte FA-2026-0003");
     expect(text).not.toMatch(/^Facture FA-/m);
     expect(text).toContain('Commande : BC-2026-0004 du 28/11/2026');
-    expect(text).toContain('Acompte : 30 % de la commande (1 750,00 DH TTC)');
-    expect(text).toContain('Acompte de 30 % sur commande BC-2026-0004 (TVA 20 %)');
+    expect(text).toContain('Montant TTC de la commande : 1 750,00 DH');
+    expect(text).toContain("Taux de l'acompte : 30 %");
+    expect(text.replace(/\s+/g, ' ')).toContain('Acompte de 30 % sur la commande BC-2026-0004 du 28/11/2026 (TVA 20 %)');
     expect(text).toContain('525,00 DH');
     expect(text).not.toMatch(/[٠-٩۰-۹]/);
   });
 
-  it('a deposit typed as an amount names the amount TTC and the order TTC', async () => {
+  it('without a stored percentage: the order TTC, the deposit as the Total TTC, no rate row', async () => {
     const text = pdfTextLayer(await render({ ...DEPOSIT, depositOf: { ...DEPOSIT.depositOf!, percentBp: null } }));
-    expect(text).toContain('Acompte : 525,00 DH TTC sur 1 750,00 DH TTC');
+    expect(text).toContain('Montant TTC de la commande : 1 750,00 DH');
+    expect(text).not.toContain("Taux de l'acompte");
+    expect(text).toContain('525,00 DH');
   });
 
   it('a deposit invoice in Arabic: the title (owner review pending), the order, Western digits only', async () => {
@@ -216,7 +219,9 @@ describe('deposit invoices: PDF (pure)', () => {
 
     const text = pdfTextLayer(await renderPdf(doc));
     expect(text).toContain('Facture FA-2026-0009');
+    expect(text).toContain('Acomptes déduits');
     expect(text).toContain('Acompte FA-2026-0003 du 01/12/2026');
+    expect(text).toContain('Montant TTC');
     expect(text).toContain('-525,00 DH');
     expect(text).toContain('-300,00 DH');
     expect(text).toContain('-60,00 DH');
@@ -243,6 +248,7 @@ describe('deposit invoices: PDF (pure)', () => {
     const text = pdfTextLayer(await renderPdf(doc));
     expect(text.indexOf('Acompte FA-2026-0005 du 05/12/2026')).toBeGreaterThan(text.indexOf('Acompte FA-2026-0003 du 01/12/2026'));
     expect(text.match(/Net à payer/g)).toHaveLength(1);
+    expect(text.match(/Acomptes déduits/g)).toHaveLength(1);
     expect(text).toContain('1 105,00 DH');
   });
 
@@ -250,6 +256,7 @@ describe('deposit invoices: PDF (pure)', () => {
     const text = pdfTextLayer(await render(FINAL, 'ar'));
     expect(hasWords(text, 'دفعة مسبقة FA-2026-0003 بتاريخ 01/12/2026')).toBe(true);
     expect(hasWords(text, 'الصافي للأداء')).toBe(true);
+    expect(hasWords(text, 'الدفعات المسبقة المخصومة')).toBe(true);
     expect(hasWords(text, 'فاتورة FA-2026-0009')).toBe(true);
     expect(hasWords(text, 'شروط الأداء')).toBe(true);
     expect(text).not.toContain('Conditions de paiement');
@@ -391,6 +398,8 @@ describe('deposit invoices: through the API', () => {
     L = await seedInvoicing(t, 'Atelier Acompte', { live: true });
     B = await seedInvoicing(t, 'Atelier Autre', { live: true });
     for (const c of [L, B]) {
+      // orders typed HT (the figures below); the deposit itself is always written TTC
+      await t.asUser(c.as('owner'), (q) => q('SELECT app.set_company_prices_include_vat(false)'));
       await t.asAdmin((q) =>
         q(`INSERT INTO vat_rates (company_id, rate_bp, label) VALUES ($1, 1000, '10 %') ON CONFLICT (company_id, rate_bp) DO UPDATE SET active = true`, [c.co.companyId]),
       );
@@ -411,7 +420,9 @@ describe('deposit invoices: through the API', () => {
     const inv = await getInvoice(L, id);
     const o = await getOrder(L, order);
     expect(inv).toMatchObject({ kind: 'invoice', status: 'draft', salesOrderId: order, isDeposit: true, pricesIncludeVat: true, ttcCentimes: 52500, htCentimes: 45000, vatCentimes: 7500 });
-    expect(inv.depositOf).toMatchObject({ salesOrderId: order, displayNumber: o.displayNumber, orderTtcCentimes: 175000, percentBp: 3000 });
+    // 1568 keeps the percentage in the line text only (percentBp null)
+    expect(inv.depositOf).toMatchObject({ salesOrderId: order, displayNumber: o.displayNumber, orderTtcCentimes: 175000, percentBp: null });
+    expect(inv.lines.every((l) => l.description.startsWith(`Acompte de 30 % sur la commande ${o.displayNumber} du `))).toBe(true);
     expect(inv.deductions).toEqual([]);
     const byRate = Object.fromEntries(inv.lines.map((l) => [l.vatRateBp, l]));
     expect(byRate[2000]).toMatchObject({ unitPriceCentimes: 36000, ttcCentimes: 36000, vatCentimes: 6000, htCentimes: 30000, salesOrderLineId: null, deductsInvoiceId: null });
@@ -494,7 +505,9 @@ describe('deposit invoices: through the API', () => {
     const o = await getOrder(L, order);
     expect(depText).toContain(`Facture d'acompte ${posted.displayNumber}`);
     expect(depText).toContain(`Commande : ${o.displayNumber} du `);
-    expect(depText).toContain('Acompte : 30 % de la commande (1 750,00 DH TTC)');
+    expect(depText).toContain('Montant TTC de la commande : 1 750,00 DH');
+    expect(depText).toContain('525,00 DH');
+    expect(depText.replace(/\s+/g, ' ')).toContain(`Acompte de 30 % sur la commande ${o.displayNumber} du `);
 
     // final invoice of every order line: the deposit is deducted per rate
     const { id: fin } = await data<{ id: string }>('invoices.create', tok(L, 'owner'), {

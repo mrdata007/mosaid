@@ -248,8 +248,9 @@ export const invoicesGet = defineOp({
      */
     isDeposit: z.boolean().optional(),
     /**
-     * 1568: on a deposit invoice, the order it is a deposit on (printed number, date, TTC) and the percentage asked
-     * (null when a TTC amount was typed); null otherwise. Optional so older answers still parse.
+     * 1568: on a deposit invoice, the order it is a deposit on (printed number, date, TTC); null otherwise. percentBp:
+     * the percentage asked when the database keeps it; null today (1568 writes it in the line text only, "Acompte de
+     * 30 % sur la commande …"). Optional so older answers still parse.
      */
     depositOf: z.strictObject({
       salesOrderId: Id,
