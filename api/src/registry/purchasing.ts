@@ -21,6 +21,7 @@ import {
   receiptsGet,
   receiptsList,
   receiptsPost,
+  receiptsSetAllocation,
   receiptsUpdate,
   suppliersList,
 } from '@erp/contract';
@@ -332,6 +333,7 @@ export const PURCHASING_ENTRIES = [
           candidates AS (
             SELECT r.id, r.number, r.year, r.status::text AS status, r.receipt_date, r.supplier_id, s.name AS supplier_name, r.supplier_ref,
                    r.purchase_order_id, r.needs_check, r.drafted_at,
+                   r.allocation_released, r.allocation_version,
                    CASE WHEN r.status = 'draft' AND r.purchase_order_id IS NULL AND EXISTS (
                      SELECT 1 FROM public.receipt_lines l WHERE l.company_id = r.company_id AND l.receipt_id = r.id
                        AND l.po_line_id IS NULL AND l.line_total_centimes IS NULL
@@ -380,6 +382,7 @@ export const PURCHASING_ENTRIES = [
                                                     'status', r.status, 'receiptDate', r.receipt_date,
                                                     'supplierId', r.supplier_id, 'supplierName', r.supplier_name, 'supplierRef', r.supplier_ref,
                                                     'purchaseOrderId', r.purchase_order_id, 'needsCheck', r.needs_check,
+                                                    'allocationVersion', r.allocation_version, 'allocationReleased', r.allocation_released,
                                                     'valuation', r.valuation) ORDER BY r.rn)
                     FROM ranked r WHERE r.rn > $7::int AND r.rn <= $7::int + $8::int) AS list,
                  (SELECT json_agg(json_build_object('key', x.key, 'label', x.label, 'count', x.n, 'htCentimes', NULL, 'ttcCentimes', NULL)
@@ -402,6 +405,7 @@ export const PURCHASING_ENTRIES = [
                            'displayNumber', app._doc_display_number('receipt', r.year, r.number), 'status', r.status, 'receiptDate', r.receipt_date,
                            'supplierId', r.supplier_id, 'supplierName', s.name, 'supplierRef', r.supplier_ref,
                            'purchaseOrderId', r.purchase_order_id, 'needsCheck', r.needs_check, 'locationId', r.location_id,
+                           'allocationVersion', r.allocation_version, 'allocationReleased', r.allocation_released,
                            -- Decide before masking prices. A masked amount never puts a priced receipt back in the queue.
                            'valuation', CASE WHEN r.status = 'draft' AND r.purchase_order_id IS NULL AND EXISTS (
                              SELECT 1 FROM public.receipt_lines l WHERE l.company_id = r.company_id AND l.receipt_id = r.id
@@ -417,6 +421,7 @@ export const PURCHASING_ENTRIES = [
                                                                'poLineId', l.po_line_id,
                                                                -- W2-C: the line's item name and lot tracking (the precise per-line refusals)
                                                                'itemName', it.name, 'tracksBatches', coalesce(it.tracks_batches, false),
+                                                               'allocatedQtyBase', alloc.allocated::numeric(14,3)::text,
                                                                -- 0732 (GA-03, review S1): the excess per ORDER LINE (all this receipt's lines on it,
                                                                -- base units computed, other posted receipts), the sum the server checks: the same
                                                                -- figures on each line of that order line, null without an order line
@@ -430,11 +435,13 @@ export const PURCHASING_ENTRIES = [
                                                                    FROM public.receipt_lines l2
                                                                    JOIN public.receipts r2 ON r2.company_id = l2.company_id AND r2.id = l2.receipt_id
                                                                   WHERE l2.company_id = l.company_id AND l.po_line_id IS NOT NULL
-                                                                    AND l2.po_line_id = l.po_line_id AND r2.status = 'draft' AND r2.id <> r.id), '[]'::json))
+                                                                    AND l2.po_line_id = l.po_line_id AND r2.status = 'draft' AND NOT r2.allocation_released AND r2.id <> r.id), '[]'::json))
                                              ORDER BY l.position)
                                FROM public.receipt_lines l
                                LEFT JOIN public.items it ON it.company_id = l.company_id AND it.id = l.item_id
                                LEFT JOIN app.receipt_po_lines(r.id) g ON g.po_line_id = l.po_line_id
+                               LEFT JOIN app.draft_order_allocations('receipt', r.purchase_order_id) alloc
+                                      ON alloc.document_id = r.id AND alloc.line_id = l.id
                               WHERE l.company_id = r.company_id AND l.receipt_id = r.id), '[]'::json))
                     FROM public.receipts r
                     LEFT JOIN public.suppliers s ON s.company_id = r.company_id AND s.id = r.supplier_id
@@ -487,8 +494,12 @@ export const PURCHASING_ENTRIES = [
     // 0732 (GA-03): left never below 0 (max(ordered - received, 0)), the excess apart ("Reçu en trop : +N")
     sql: `SELECT po_line_id::text AS po_line_id, item_id::text AS item_id, ordered_qty_base::text AS ordered,
                  received_qty_base::text AS received, greatest(remaining_qty_base, 0)::numeric(14,3)::text AS remaining,
+                 greatest(remaining_qty_base - coalesce(a.allocated, 0), 0)::numeric(14,3)::text AS available,
                  greatest(-remaining_qty_base, 0)::numeric(14,3)::text AS over
-            FROM app.po_remaining($1)`,
+            FROM app.po_remaining($1) p
+            LEFT JOIN (SELECT order_line_id, sum(allocated) AS allocated
+                         FROM app.draft_order_allocations('receipt', $1)
+                        GROUP BY order_line_id) a ON a.order_line_id = p.po_line_id`,
     params: (i) => [i.purchaseOrderId],
     guard: { permission: 'purchases.view' },
     map: (rows) =>
@@ -498,6 +509,7 @@ export const PURCHASING_ENTRIES = [
         orderedQtyBase: str(r.ordered),
         receivedQtyBase: str(r.received),
         remainingQtyBase: str(r.remaining),
+        availableQtyBase: str(r.available),
         overQtyBase: str(r.over),
       })),
   }),
@@ -808,6 +820,12 @@ export const PURCHASING_ENTRIES = [
     map: (rows) => arr(col(rows, 'list')) as never,
   }),
 
+  registerOp(receiptsSetAllocation, {
+    sql: `SELECT app.set_draft_allocation_once($1::uuid, 'receipt', $2::uuid[], $3::integer[], $4::boolean)::text AS id`,
+    params: (i) => [i.clientEventId, i.drafts.map(d => d.id), i.drafts.map(d => d.version), i.allocate],
+    guard: { permission: 'purchases.manage' },
+    map: idOf,
+  }),
   // 1550 preserves legacy drafts unless the caller binds warehouse and date.
   registerOp(receiptsDraft, {
     sql: `SELECT app.draft_receipt_once($1, $2, $3, $4::jsonb, $5, $6::uuid, $7::date)::text AS id`,

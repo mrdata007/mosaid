@@ -36,6 +36,7 @@ import { StockPrint } from './stock-print';
 import { noteReturnsButton, ReturnDialog } from './retours';
 import { deliveryStoreHintText, useDeliveryStores } from './stock-by-store';
 import { ShortStockDetail } from './short-stock';
+import { allocationAction, AllocationNotice, DeliveryDetails, pickingGear, releaseSelected } from './picking-actions';
 
 const k = (s: string) => `inventaire:deliveries.${s}` as LabelKey;
 const p = (s: string) => `inventaire:picking.${s}` as LabelKey;
@@ -97,7 +98,7 @@ export const LIVRAISONS_LIST = defineList({
   defaultSort: { field: 'date', dir: 'desc' },
   pageSize: 80,
   selectionActions: [
-    { id: 'unreserve', labelKey: p('actions.unreserve'), stub: true },
+    releaseSelected('delivery'),
     { id: 'checkAvailability', labelKey: p('actions.checkAvailability'), stub: true },
     { id: 'print', labelKey: p('actions.print'), stub: true },
   ],
@@ -191,7 +192,7 @@ export const returnDeliveryAction = da('return', { needs: ['sales.manage'], dial
 /** Buttons by state (I-11 delivery): Brouillon = Valider · Annuler; Fait = Créer une facture (when not invoiced yet) · Imprimer (BL PDF) · Retourner · Annuler; Annulé = none. */
 export function deliveryActions(r: Delivery | null): FormAction<Delivery>[] {
   if (!r) return [];
-  if (r.status === 'draft') return [validateDeliveryAction, cancelAction];
+  if (r.status === 'draft') return [r.allocationReleased ? allocationAction(r) : validateDeliveryAction, cancelAction];
   // N2: a posted note not yet on a live invoice is invoiced from here (the draft opens; posting stays in Comptabilité)
   const invoice: FormAction<Delivery>[] = r.toInvoice ? [{ id: 'invoice', labelKey: 'ventes:commandeForm.actions.invoice' as LabelKey, primary: true, needs: ['sales.manage'], dialog: DeliveryInvoiceDialog }] : [];
   if (r.status === 'posted') return [...invoice, printAction, returnDeliveryAction, cancelAction];
@@ -323,7 +324,7 @@ export const LIVRAISON_FORM: FormDef<Delivery, DeliveryDraft, DeliveryLine> = {
   key: 'inventaire.delivery.form',
   createStub: true,
   // 0186: a draft note of a customer on manual credit hold: the red strip (Valider is refused, 409 credit_hold)
-  notice: DeliveryHoldNotice,
+  notice: ({ rec }) => <><DeliveryHoldNotice rec={rec} /><AllocationNotice rec={rec} /><DeliveryDetails rec={rec} /></>,
   editNeeds: [['sales.manage', 'sales.post']],
   useRecord(rid) {
     const q = useOp(deliveriesGet, { deliveryNoteId: rid ?? NO_ID }, { enabled: rid !== null });
@@ -367,7 +368,7 @@ export const LIVRAISON_FORM: FormDef<Delivery, DeliveryDraft, DeliveryLine> = {
   actions: (r) => deliveryActions(r),
   gear: (r) => (r ? [
     ...(r.status === 'posted' ? [da('printLabels', { dialog: (props) => <StockPrint {...props} reference={deliveryNumber(props.rec)} labels /> })] : []),
-    da('duplicate', { stub: true }), da('unreserve', { stub: true }), da('scrap', { stub: true }),
+    ...pickingGear(r),
   ] : []),
   left: [
     { id: 'customer', labelKey: k('fields.customer'), widget: 'many2one', opens: 'customer', get: (_d, r) => (r ? ({ value: r.customerId, label: r.customerName } satisfies Option) : null), readOnly: ro } satisfies DF,

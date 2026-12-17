@@ -34,6 +34,7 @@ import { overReceiptDialog } from './over-receipt';
 import { scanIntoUnitLines } from '../../views/scan/lines';
 import { qtyText, type ScanHit } from '../../views/scan/resolve';
 import { iso } from '../../views/scan/bidi';
+import { allocationAction, AllocationNotice, pickingGear, releaseSelected } from './picking-actions';
 
 const k = (s: string) => `inventaire:receipts.${s}` as LabelKey;
 const p = (s: string) => `inventaire:picking.${s}` as LabelKey;
@@ -127,7 +128,7 @@ export const RECEPTIONS_LIST = defineList({
   defaultSort: { field: 'date', dir: 'desc' },
   pageSize: 80,
   selectionActions: [
-    { id: 'unreserve', labelKey: p('actions.unreserve'), stub: true },
+    releaseSelected('receipt'),
     { id: 'checkAvailability', labelKey: p('actions.checkAvailability'), stub: true },
     { id: 'print', labelKey: p('actions.print'), stub: true },
   ],
@@ -493,7 +494,7 @@ const labelsAction = ra('printLabels', { dialog: (props) => <StockPrint {...prop
 /** Buttons by state (I-11): Brouillon = Valider · Annuler; Fait = Annuler (Odoo: Retourner, mirrored here); Annulé = none. */
 export function receiptActions(r: Receipt | null): FormAction<Receipt>[] {
   if (!r) return [];
-  if (r.status === 'draft') return [receiptPostAction(r, validateReceiptAction), cancelAction];
+  if (r.status === 'draft') return [r.allocationReleased ? allocationAction(r) : receiptPostAction(r, validateReceiptAction), cancelAction];
   if (r.status === 'posted') return [returnToSupplierAction, cancelAction];
   return [];
 }
@@ -573,11 +574,11 @@ export const RECEPTION_FORM: FormDef<Receipt, ReceiptDraft, ReceiptLineDraft> = 
         ? { tone: 'warning', labelKey: k('banner.needsCheck') }
         : null,
   smartButtons: receiptSmartButtons,
-  notice: ValuationNotice,
+  notice: ({ rec }) => <><ValuationNotice rec={rec} /><AllocationNotice rec={rec} /></>,
   actions: (r) => receiptActions(r),
   gear: (r) => (r ? [
     ...(r.status === 'posted' ? [printAction, labelsAction] : []),
-    ra('duplicate', { stub: true }), ra('unreserve', { stub: true }), ra('scrap', { stub: true }),
+    ...pickingGear(r),
   ] : []),
   left: [
     {

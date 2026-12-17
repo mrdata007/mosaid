@@ -20,6 +20,7 @@ import { Dialog } from '../../views/dialog/Dialog';
 import { parseDateText, parseStockQty, qtyInput } from '../../views/form/parse';
 import type { FormAction, FormDef } from '../../views/form/types';
 import { RECEPTION_FORM as INV_RECEPTION_FORM, receiptPostAction, valuationBadge, valuationFilter, type Receipt as InvReceipt, type ReceiptDraft as InvReceiptDraft, type ReceiptLineDraft as InvReceiptLineDraft } from '../inventaire/receptions';
+import { allocationAction } from '../inventaire/picking-actions';
 import { checkedReceiptPost, expiredLotConfirm, hasExpiredLot, OverReceiptRefusal, receiptRefusalText, useReceivingLocations, useTrackedItems, type OverLine } from '../inventaire/receipt-lots';
 import { OverReceiptQuestion, overReceiptDialog } from '../inventaire/over-receipt';
 import type { ApiClient } from '../../api/client';
@@ -130,13 +131,16 @@ export function ReceiveDialog({ rec, onClose }: { rec: PurchaseOrder; onClose: (
       </Dialog>
     );
   const names = new Map(rec.lines.map((l) => [l.poLineId, l.itemName]));
-  const lines = (remaining.data ?? [])
-    .filter((l) => Number(l.remainingQtyBase) > 0)
-    .map((l) => ({ poLineId: l.poLineId, itemId: l.itemId, itemName: names.get(l.poLineId) ?? '', remaining: l.remainingQtyBase, ordered: l.orderedQtyBase, received: l.receivedQtyBase, qty: qtyInput(l.remainingQtyBase) }));
-  return <ReceiveForm rec={rec} initial={lines} onClose={onClose} />;
+  const outstanding = (remaining.data ?? []).filter(l => Number(l.remainingQtyBase) > 0);
+  const lines = outstanding
+    .map(l => ({ ...l, available: l.availableQtyBase ?? l.remainingQtyBase }))
+    .filter(l => Number(l.available) > 0)
+    .map(l => ({ poLineId: l.poLineId, itemId: l.itemId, itemName: names.get(l.poLineId) ?? '', remaining: l.available,
+      ordered: l.orderedQtyBase, received: l.receivedQtyBase, qty: qtyInput(l.available) }));
+  return <ReceiveForm rec={rec} initial={lines} allAllocated={outstanding.length > 0 && lines.length === 0} onClose={onClose} />;
 }
 
-function ReceiveForm({ rec, initial, onClose }: { rec: PurchaseOrder; initial: ReceiveLine[]; onClose: () => void }) {
+function ReceiveForm({ rec, initial, allAllocated, onClose }: { rec: PurchaseOrder; initial: ReceiveLine[]; allAllocated: boolean; onClose: () => void }) {
   const label = useLabel();
   const client = useApiClient();
   const granted = usePermissions();
@@ -325,7 +329,7 @@ function ReceiveForm({ rec, initial, onClose }: { rec: PurchaseOrder; initial: R
         </div>
       )}
       {lines.length === 0 ? (
-        <p className="o-dialog__text">{label(k('receive.allReceived'))}</p>
+        <p className="o-dialog__text">{label(k(allAllocated ? 'receive.allAllocated' : 'receive.allReceived'))}</p>
       ) : (
         <div className="o-po-receive__scroll">
         <table className="o-po-receive">
@@ -405,7 +409,7 @@ async function freshLines(client: ApiClient, purchaseOrderId: string, lines: Rec
   const by = new Map(rows.map((r) => [r.poLineId, r]));
   return lines.map((l) => {
     const r = by.get(l.poLineId);
-    return r ? { ...l, remaining: r.remainingQtyBase, ordered: r.orderedQtyBase, received: r.receivedQtyBase } : l;
+    return r ? { ...l, remaining: r.availableQtyBase ?? r.remainingQtyBase, ordered: r.orderedQtyBase, received: r.receivedQtyBase } : l;
   });
 }
 
@@ -589,7 +593,7 @@ const cancelReceiptAction = ra('cancel', { needs: ['purchases.post'], dialog: Ca
 
 export function receiptActions(r: Receipt | null): FormAction<Receipt>[] {
   if (!r) return [];
-  if (r.status === 'draft') return [receiptPostAction(r, postReceiptAction), cancelReceiptAction];
+  if (r.status === 'draft') return [r.allocationReleased ? allocationAction(r) : receiptPostAction(r, postReceiptAction), cancelReceiptAction];
   if (r.status === 'posted') return [cancelReceiptAction];
   return [];
 }
@@ -615,6 +619,7 @@ export const RECEPTION_FORM: FormDef<Receipt, ReceiptDraft, ReceiptLineDraft> = 
   extraSteps: [{ id: 'cancelled', labelKey: k('status.cancelled') }],
   smartButtons: (r) => (r.purchaseOrderId ? [{ id: 'po', labelKey: k('smart.po'), count: null, icon: 'sales', fit: true, to: `/a/achats/bons/${r.purchaseOrderId}` }] : []),
   actions: (r) => receiptActions(r),
-  gear: () => [],
+  gear: r => r?.status === 'draft' && r.purchaseOrderId && !r.allocationReleased && r.lines.some(l => l.poLineId)
+    ? [allocationAction(r)] : [],
   tabs: [{ id: 'lines', labelKey: k('tabs.lines') }],
 };

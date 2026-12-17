@@ -15,6 +15,7 @@ import {
   purchaseOrdersCreate,
   purchaseOrdersKpis,
   purchaseOrdersList,
+  purchaseOrdersRemaining,
   purchaseOrdersSend,
   purchaseOrdersSetSupplierRef,
   purchaseOrdersUpdate,
@@ -300,6 +301,25 @@ describe('screens', () => {
     const { user } = renderAt(`/a/achats/demandes/${FORM_POS.draft}`, { first: [failure(purchaseOrdersSend, 409, 'empty_document')] });
     await user.click(await screen.findByRole('button', { name: 'Confirmer la commande' }));
     expect(await screen.findByText(/aucune ligne/)).toBeInTheDocument();
+  });
+
+  it.each(['0.000', '2.500'])('receives only available open quantities by default (%s), without calling a reserved draft received', async availableQtyBase => {
+    const line = po('late').lines[0]!;
+    const { user, calls } = renderAt(`/a/achats/bons/${FORM_POS.late}`, {
+      overrides: [fixture(purchaseOrdersRemaining, [{
+        poLineId: line.poLineId, itemId: line.itemId!, orderedQtyBase: '6.000',
+        receivedQtyBase: '0.000', remainingQtyBase: '6.000', overQtyBase: '0.000', availableQtyBase,
+      }])],
+    });
+    await user.click(await screen.findByRole('button', { name: 'Recevoir les produits' }));
+    if (availableQtyBase === '0.000') {
+      expect(await screen.findByText(/Les quantités restantes sont réservées/)).toBeInTheDocument();
+      expect(screen.queryByRole('button', { name: 'Valider la réception' })).toBeNull();
+    } else {
+      expect(await screen.findByRole('textbox', { name: /Quantité reçue Lampe en cuivre/ })).toHaveValue('2,5');
+    }
+    expect(calls(receiptsDraft.name)).toHaveLength(0);
+    expect(calls(receiptsPost.name)).toHaveLength(0);
   });
 
   it('Recevoir les produits, partial: a draft then a posted receipt; the order becomes partly received', async () => {

@@ -277,6 +277,7 @@ export const ordersGet = defineOp({
          * (service line). deliveredLineQty is null where deliveredQty is null. The web never converts.
          */
         deliveredLineQty: Decimal.nullable(),
+        availableLineQty: Decimal.nullable().optional(),
         invoicedLineQty: Decimal,
         toInvoiceLineQty: Decimal,
         /** Posted returns (delivery returns + credit notes with return to stock) in the line unit; returned goods are not re-delivered on the same line. */
