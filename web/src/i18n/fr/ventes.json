@@ -1324,7 +1324,12 @@
     },
     "limits": {
       "title": "Limites de remise",
-      "help": "De combien chacun peut descendre sous le prix proposé. Un rôle sans valeur = 0 %. Une personne sans valeur suit son rôle. Le propriétaire n’a pas de limite.",
+      "help": "Fixez la remise maximale sur le prix proposé. Le propriétaire n’a pas de limite.",
+      "roleHint": "Sans valeur, la limite est de 0 %.",
+      "peopleHint": "Sans valeur, la limite du rôle s’applique.",
+      "readOnly": "Lecture seule",
+      "inherited": "Selon le rôle",
+      "invalid": "Saisissez un nombre de 0 à 100 avec deux décimales au maximum.",
       "roles": "Rôles",
       "people": "Personnes",
       "columns": {

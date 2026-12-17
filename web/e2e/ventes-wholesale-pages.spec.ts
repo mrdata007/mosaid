@@ -76,6 +76,49 @@ test('scope: own settings stay read-only, inherited access reflects the server r
 });
 
 for (const lang of ['fr', 'ar']) {
+  test(`discount limits (${lang}): own rows stay locked and the applied percentage follows saved changes`, async ({ page, isMobile }) => {
+    const base = defaultOps({ permissions: office });
+    const sales = wholesaleServer({ create: base.find((e) => e.op === quotesCreate)!, update: base.find((e) => e.op === quotesUpdate)! });
+    await mockApi(page, { permissions: office, first: sales.entries });
+    const body = await open(page, 'limites-remise', lang);
+    const roles = body.getByRole('table', { name: lang === 'fr' ? 'Rôles' : 'الأدوار' });
+    const people = body.getByRole('table', { name: lang === 'fr' ? 'Personnes' : 'الأشخاص' });
+    await expect(roles.getByRole('textbox')).toHaveCount(2);
+    await expect(people.getByRole('textbox')).toHaveCount(1);
+    await expect(roles.locator('.mo-ws-read')).toContainText('100,00 %');
+    const mine = people.locator('tr').filter({ hasText: 'Samir Démo' });
+    await expect(mine.getByRole('textbox')).toHaveCount(0);
+    await expect(mine.locator('.mo-ws-read')).toContainText(lang === 'fr' ? 'Selon le rôle' : 'حسب الدور');
+
+    const role = roles.getByRole('textbox', { name: lang === 'fr' ? 'Remise max. Ventes' : 'التخفيض الأقصى المبيعات' });
+    const row = people.locator('tr').filter({ hasText: 'Nadia Bureau' });
+    const applied = row.locator('td:last-child');
+    const own = row.getByRole('textbox');
+    const save = roles.getByRole('button', { name: lang === 'fr' ? 'Enregistrer' : 'حفظ' });
+    await expect(applied).toHaveText('0,00 %');
+    expect(await role.evaluate(el => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(isMobile ? 48 : 44);
+    await role.fill('101');
+    await expect(role).toHaveAttribute('aria-invalid', 'true');
+    await expect(role).toHaveAccessibleDescription(/0.*100/);
+    await expect(save).toBeDisabled();
+    await fits(page);
+    await role.fill('5,25');
+    await expect(save).toBeEnabled();
+    await role.press('Enter');
+    await expect(applied).toHaveText('5,25 %');
+    await expect(roles.getByRole('status')).toHaveText(lang === 'fr' ? 'Enregistré' : 'تم الحفظ');
+    await expect(own).toHaveValue('');
+    await own.fill('0');
+    await fits(page);
+    await row.getByRole('button').click();
+    await expect(applied).toHaveText('0,00 %');
+    await expect(own).toHaveValue('0');
+    await own.fill('');
+    await own.press('Enter');
+    await expect(applied).toHaveText('5,25 %');
+    await fits(page);
+  });
+
   test(`customer directory (${lang}): search by zone, clear, and start an order`, async ({ page }) => {
     const credit = creditRepsServer();
     const permissions = ['sales.own', 'sale_prices.view', 'chatter.post'];
