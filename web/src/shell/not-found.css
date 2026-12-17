@@ -1,0 +1,75 @@
+.o-content.mo-recovery {
+  display: grid;
+  grid-template-columns: minmax(0, calc(var(--mo-sheet-max) / 2));
+  align-content: safe center;
+  justify-content: center;
+  padding: var(--mo-s-7) var(--mo-s-3) var(--mo-s-11);
+}
+
+.mo-recovery__card {
+  padding: var(--mo-s-9);
+  background: var(--design-sheet);
+  color: var(--design-ink);
+  border: var(--o-hairline) solid var(--design-rule);
+  border-radius: var(--design-radius);
+  box-shadow: 0 var(--mo-s-1) var(--mo-s-3) color-mix(in srgb, var(--mo-ink) 5%, transparent);
+  text-align: center;
+  overflow-wrap: anywhere;
+}
+
+.mo-recovery__icon {
+  display: block;
+  inline-size: var(--mo-s-11);
+  margin: 0 auto var(--mo-s-7);
+  color: var(--design-accent);
+}
+
+.mo-recovery__card h1 {
+  margin: 0;
+  font: var(--mo-weight-wordmark) var(--mo-touch-num-md) / var(--mo-leading-tight) var(--mo-font-display);
+  text-wrap: balance;
+}
+
+.mo-recovery__card p {
+  margin: var(--mo-s-4) auto var(--mo-s-7);
+  color: var(--design-muted);
+  font-size: var(--mo-text-md);
+  line-height: var(--o-line-height);
+  text-wrap: balance;
+}
+
+.mo-recovery .o-not-found__links {
+  gap: var(--mo-s-3);
+}
+
+.mo-recovery .o-not-found__links .o-btn {
+  min-block-size: var(--design-target);
+  block-size: auto;
+  max-inline-size: 100%;
+  padding-inline: var(--mo-s-6);
+  gap: var(--mo-s-3);
+  white-space: normal;
+}
+
+.mo-recovery .o-btn svg {
+  flex: none;
+  inline-size: var(--mo-s-5);
+  block-size: var(--mo-s-5);
+}
+
+@media (width < 48rem) {
+  .mo-recovery__card { padding: var(--mo-s-8) var(--mo-s-6); }
+  .mo-recovery__card h1 { font-size: var(--mo-text-2xl); }
+  html[data-customer] .mo-recovery .o-not-found__links .o-btn {
+    inline-size: 100%;
+    block-size: auto;
+    min-block-size: max(var(--mo-s-10), var(--design-target));
+  }
+}
+
+@media (height < 34rem) and (width >= 48rem) {
+  .o-content.mo-recovery { padding-block: var(--mo-s-3); }
+  .mo-recovery__card { padding: var(--mo-s-6) var(--mo-s-8); }
+  .mo-recovery__icon { inline-size: var(--mo-s-9); margin-block-end: var(--mo-s-3); }
+  .mo-recovery__card p { margin-block: var(--mo-s-3) var(--mo-s-5); }
+}
