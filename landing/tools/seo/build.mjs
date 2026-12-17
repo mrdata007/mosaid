@@ -21,6 +21,7 @@ import secteurs from './secteurs/pages.mjs';
 import comparatifs from './comparatifs/pages.mjs';
 import maroc from './maroc/pages.mjs';
 import actualites from './actualites/pages.mjs';
+import { withProductLinks } from './product-links.mjs';
 
 const root = resolve(import.meta.dirname, '../..');
 const lf = (s) => s.replace(/\r\n/g, '\n');
@@ -34,7 +35,8 @@ const finance = [financeFr, financeAr].map((page) => ({
   extraCss: ['finance.css'],
   extraJs: ['finance.js'],
 }));
-export const PAGES = [...fr, ...ar, ...en, ...finance, ...articles, ...outils, ...modeles, ...guides, ...secteurs, ...comparatifs, ...maroc, ...actualites];
+// Every article and guide also links to its matching "logiciel" page (tools/seo/product-links.mjs).
+export const PAGES = withProductLinks([...fr, ...ar, ...en, ...finance, ...articles, ...outils, ...modeles, ...guides, ...secteurs, ...comparatifs, ...maroc, ...actualites]);
 
 // Only this section of the two hand-written home pages belongs to the generator.
 function homeWithFinance(file, lang) {

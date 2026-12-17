@@ -67,3 +67,5 @@ html:lang(ar) .doc__sec p, html:lang(ar) .doc__sec li { font-size: 18px; line-he
 .doc__sec th, .doc__sec td { padding: 10px 12px; border: 1px solid var(--border); text-align: start; vertical-align: top; }
 .doc__sec th { background: var(--surface-2); }
 .sources li { font-size: 14px; overflow-wrap: anywhere; }
+/* Small "Beta" tag after the Mosaid Finance name on the product pages (tools/seo/pages/fr-buy.mjs). */
+.tag-beta { display: inline-block; padding: 1px 7px; border-radius: 999px; background: var(--indigo-100); color: var(--indigo); font: 600 12px/1.5 var(--body); letter-spacing: .02em; vertical-align: middle; }

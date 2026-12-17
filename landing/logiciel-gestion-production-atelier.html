@@ -38,7 +38,13 @@
    "name": "Mosaid",
    "url": "https://mosaid.ma/",
    "logo": "https://mosaid.ma/img/mosaid_horizontal_color.svg",
+   "legalName": "RISMA Technologies",
    "email": "contact@mosaid.ma",
+   "address": {
+    "@type": "PostalAddress",
+    "addressLocality": "Casablanca",
+    "addressCountry": "MA"
+   },
    "sameAs": [
     "https://www.linkedin.com/company/147073685"
    ]
@@ -73,7 +79,7 @@
    "breadcrumb": {
     "@id": "https://mosaid.ma/logiciel-gestion-production-atelier.html#breadcrumb"
    },
-   "dateModified": "2026-12-07"
+   "dateModified": "2026-12-17"
   },
   {
    "@type": "BreadcrumbList",
@@ -180,7 +186,7 @@
 </script>
 <link rel="preload" href="fonts/archivo-latin-var.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="styles.css?v=1aacc646">
-<link rel="stylesheet" href="pages.css?v=bf546f96">
+<link rel="stylesheet" href="pages.css?v=8c558e9d">
 <link rel="stylesheet" href="outils.css?v=952c2f96">
 <script>document.documentElement.classList.add('js')</script>
 <script src="consent.js?v=ba2198d5" defer></script>
@@ -276,7 +282,7 @@
     </div>
   </div>
   <div class="wrap doc__wrap">
-    <nav class="toc" aria-label="Sur cette page"><p class="toc__h">Sur cette page</p><ul><li><a href="#produits">Produits et étapes</a></li><li><a href="#matieres">Matières</a></li><li><a href="#ordres">Ordres de fabrication</a></li><li><a href="#poste">Poste d’atelier</a></li><li><a href="#stock">Stock et rebut</a></li><li><a href="#cout">Coût de revient</a></li><li><a href="#exemple">Exemple en DH</a></li><li><a href="#metiers-atelier">Métiers</a></li><li><a href="#liens">Reliée au reste</a></li><li><a href="#limites">Limites</a></li><li><a href="#prix">Prix</a></li><li><a href="#autres-pages">Autres métiers</a></li><li><a href="#faq">Questions fréquentes</a></li></ul></nav>
+    <nav class="toc" aria-label="Sur cette page"><p class="toc__h">Sur cette page</p><ul><li><a href="#produits">Produits et étapes</a></li><li><a href="#matieres">Matières</a></li><li><a href="#ordres">Ordres de fabrication</a></li><li><a href="#ecran-ordres">Écran des ordres</a></li><li><a href="#poste">Poste d’atelier</a></li><li><a href="#stock">Stock et rebut</a></li><li><a href="#cout">Coût de revient</a></li><li><a href="#exemple">Exemple en DH</a></li><li><a href="#metiers-atelier">Métiers</a></li><li><a href="#liens">Reliée au reste</a></li><li><a href="#limites">Limites</a></li><li><a href="#mosaid-finance">Mosaid Finance (Beta)</a></li><li><a href="#prix">Prix</a></li><li><a href="#creer-compte">Créer mon compte</a></li><li><a href="#autres-pages">Autres métiers</a></li><li><a href="#faq">Questions fréquentes</a></li></ul></nav>
     <section class="doc__sec" id="produits" aria-labelledby="h-produits">
       <h2 id="h-produits">Produits fabriqués et étapes de travail</h2>
       <p>Un logiciel GPAO Maroc de grande usine demande des mois de paramétrage. Pour la gestion de production Maroc d’un atelier, le point de départ est plus simple : la liste de ce que vous fabriquez et, pour chaque produit, ses étapes dans l’ordre (par exemple découpe, soudure, finition). Chaque étape a un nom et une photo, parce que l’écran de l’atelier montre des images plutôt que des mots.</p>
@@ -293,6 +299,10 @@
       <p>Un ordre de fabrication PME se crée en quelques champs : le produit, la quantité, le dépôt où l’atelier prend ses matières et, si besoin, le projet ou chantier concerné. Les ordres s’affichent en liste ou en tableau par état :</p>
 <ul><li><strong>en cours</strong> : l’atelier travaille dessus ;</li><li><strong>fait</strong> : l’ordre est clôturé, la quantité réellement produite entre en stock ;</li><li><strong>annulé</strong> : l’ordre lancé par erreur est annulé avec un motif, tant qu’aucune matière n’a été validée dessus (sinon, annulez d’abord la ligne).</li></ul>
 <p>Un ordre peut être marqué « anormal », puis l’anomalie levée. L’écran « Atelier en direct » montre les ordres ouverts, les étapes dans l’ordre et qui travaille sur quelle étape en ce moment. L’écran de vue d’ensemble d’un ordre donne les minutes par étape et par employé.</p>
+    </section>
+    <section class="doc__sec" id="ecran-ordres" aria-labelledby="h-ecran-ordres">
+      <h2 id="h-ecran-ordres">Les ordres de fabrication dans Mosaid</h2>
+      <p>La liste des ordres de fabrication montre la référence, la date de début, le produit, la quantité, l’état des composants et le statut de chaque ordre. Les consommations à valider et l’atelier en direct sont à un clic.</p><figure class="doc__fig"><img src="img/shots/app-fabrication-fr.webp" width="1280" height="631" alt="Liste des ordres de fabrication dans Mosaid, avec le produit, la quantité et le statut des composants (données fictives)" loading="lazy" decoding="async"><figcaption>Les ordres de fabrication d’un atelier de démonstration (Données fictives).</figcaption></figure>
     </section>
     <section class="doc__sec" id="poste" aria-labelledby="h-poste">
       <h2 id="h-poste">Un poste d’atelier à gros boutons et photos</h2>
@@ -333,11 +343,23 @@
       <p>Soyons clairs avant que vous testiez. Mosaid ne fait ni dessin ni DAO/CAO : il ne dessine pas vos ouvrages et n’optimise pas les découpes. Il ne pilote pas de machine à commande numérique. Il ne fait ni planification de capacité, ni calcul des besoins en matière (MRP), ni maintenance des machines, ni compte de pièces par étape. Il n’y a pas de nomenclature : un produit fabriqué n’est pas une recette qui calcule à l’avance les matières d’un ordre. Les frais généraux ne sont pas répartis automatiquement.</p>
 <p>Les formules Pro et Marchés incluent la comptabilité CGNC. Mosaid n’est pas relié à la facturation électronique de la DGI. Ce n’est pas un logiciel de gestion de production industrielle. Si vous avez besoin d’une GPAO complète, d’une planification fine ou d’un pilotage de machines, il vous faudra un autre outil.</p>
     </section>
+    <section class="doc__sec" id="mosaid-finance" aria-labelledby="h-mosaid-finance">
+      <h2 id="h-mosaid-finance"><bdi dir="ltr">Mosaid Finance</bdi> <small class="tag-beta">Beta</small> : la trésorerie de la semaine</h2>
+      <p>Un atelier avance les matières avant d’être payé. <bdi dir="ltr">Mosaid Finance</bdi> <small class="tag-beta">Beta</small> lit les pièces déjà saisies dans Mosaid et répond à une question simple : aurez-vous de quoi payer vendredi ?</p>
+<ul><li><strong>Synthèse hebdomadaire</strong> : factures fournisseurs à payer cette semaine, factures clients impayées plus de 45 jours après leur échéance, et, si le portefeuille est activé, chèques et LCN à encaisser et LCN émises à décaisser ;</li><li><strong>Créances clients</strong> : le solde par client et par document, les jours de retard et un brouillon de relance que vous adaptez et envoyez vous-même ;</li><li><strong>Chèques et LCN</strong> : les effets en attente séparés de ceux dont le rejet a été enregistré ;</li><li><strong>Prévision de trésorerie sur 13 semaines</strong>, avec et sans les encaissements attendus.</li></ul>
+<p>Les pages disponibles dépendent de la formule et des droits de chacun. Mosaid Finance est en version Beta : dans les entreprises où elle est activée, le propriétaire et les personnes qui disposent des droits financiers l’ouvrent. Détail des quatre vues : <a href="mosaid-finance.html">Mosaid Finance</a>.</p>
+    </section>
     <section class="doc__sec" id="prix" aria-labelledby="h-prix">
       <h2 id="h-prix">Prix : ce que coûte Mosaid</h2>
       <p>La fabrication et l’écran d’atelier sont dans la formule Pro et dans la formule Marchés. Ils ne sont pas dans la formule Basic, qui contient la facturation, les achats et le stock.</p>
 <table><thead><tr><th scope="col">Formule</th><th scope="col">Prix mensuel</th><th scope="col">Utilisateurs</th><th scope="col">Crédits IA par mois</th></tr></thead><tbody><tr><th scope="row">Basic</th><td>299 DH HT</td><td>1 à 2</td><td>2 000</td></tr><tr><th scope="row">Pro</th><td>799 DH HT</td><td>3 à 8</td><td>5 500</td></tr><tr><th scope="row">Marchés</th><td>1 600 DH HT</td><td>Illimités</td><td>11 000</td></tr></tbody></table>
-<p>Un atelier qui veut les ordres de fabrication prend au moins la formule Pro, à 799 DH HT par mois. L’abonnement annuel inclut 2 mois offerts. Pour une activation mensuelle, contactez Mosaid. Le virement bancaire est disponible pour 6 ou 12 mois payés d’avance. L’essai de 7 jours inclut 200 Crédits IA, sans carte bancaire. Consultez les <a href="tarifs.html">tarifs et les recharges de Crédits IA</a>.</p>
+<p>Un atelier qui veut les ordres de fabrication prend au moins la formule Pro, à 799 DH HT par mois. L’abonnement annuel inclut 2 mois offerts. Prix en DH HT, TVA 20 % en sus. Pour une activation mensuelle, contactez Mosaid. Le virement bancaire est disponible pour 6 ou 12 mois payés d’avance. L’essai de 7 jours inclut 200 Crédits IA, sans carte bancaire. Consultez les <a href="tarifs.html">tarifs et les recharges de Crédits IA</a>.</p>
+    </section>
+    <section class="doc__sec" id="creer-compte" aria-labelledby="h-creer-compte">
+      <h2 id="h-creer-compte">Créer mon compte : démarrer l’essai gratuit</h2>
+      <ol><li><strong>Remplissez le formulaire</strong> « Créer mon compte » : nom de l’entreprise, ICE (15 chiffres), métier principal, ville, langue de l’application, puis nom du gérant, e-mail professionnel et téléphone.</li><li><strong>Confirmez votre adresse e-mail</strong> avec le lien reçu, choisissez votre mot de passe et votre code PIN.</li><li><strong>Lancez votre premier ordre de fabrication</strong></li><li><strong>Décidez après l’essai</strong> : sans abonnement, le compte reste en lecture seule pendant trente jours avant verrouillage, et vos données sont conservées.</li></ol>
+<p>Essai gratuit 7 jours (200 Crédits IA inclus, sans carte bancaire). Pour vous abonner, consultez les <a href="tarifs.html">tarifs</a>.</p>
+<div class="doc__actions"><a class="btn btn--primary btn--lg" href="inscription/" data-cta="signup">Créer mon compte</a></div>
     </section>
     <section class="doc__sec" id="autres-pages" aria-labelledby="h-autres-pages">
       <h2 id="h-autres-pages">Les autres pages métier de Mosaid</h2>

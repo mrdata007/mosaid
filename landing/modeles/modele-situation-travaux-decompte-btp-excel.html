@@ -4,15 +4,15 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="referrer" content="strict-origin-when-cross-origin">
-<title>Modèle situation de travaux et décompte BTP Excel | Mosaid</title>
-<meta name="description" content="Téléchargez notre modèle Excel d’attachement, situation de travaux et décompte provisoire BTP au Maroc : quantités cumulées, TVA 20 % et retenue de garantie 7 %.">
+<title>Modèle décompte provisoire BTP Excel (Maroc) | Mosaid</title>
+<meta name="description" content="Modèle Excel de décompte provisoire BTP : cumul HT, TVA, retenue de garantie 10 % plafonnée à 7 % (CCAG-T), acompte à payer. Exemple en DH.">
 <meta name="theme-color" content="#F1EEFF">
 <link rel="canonical" href="https://mosaid.ma/modeles/modele-situation-travaux-decompte-btp-excel.html">
 <link rel="alternate" hreflang="fr" href="https://mosaid.ma/modeles/modele-situation-travaux-decompte-btp-excel.html">
 <link rel="icon" href="../img/mosaid_favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="../img/favicon_180.png">
-<meta property="og:title" content="Modèle situation de travaux et décompte BTP Excel | Mosaid">
-<meta property="og:description" content="Téléchargez notre modèle Excel d’attachement, situation de travaux et décompte provisoire BTP au Maroc : quantités cumulées, TVA 20 % et retenue de garantie 7 %.">
+<meta property="og:title" content="Modèle décompte provisoire BTP Excel (Maroc) | Mosaid">
+<meta property="og:description" content="Modèle Excel de décompte provisoire BTP : cumul HT, TVA, retenue de garantie 10 % plafonnée à 7 % (CCAG-T), acompte à payer. Exemple en DH.">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="Mosaid">
 <meta property="og:locale" content="fr_MA">
@@ -22,8 +22,8 @@
 <meta property="og:image:height" content="630">
 <meta property="og:image:alt" content="Mosaid, logiciel de gestion pour les PME au Maroc">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Modèle situation de travaux et décompte BTP Excel | Mosaid">
-<meta name="twitter:description" content="Téléchargez notre modèle Excel d’attachement, situation de travaux et décompte provisoire BTP au Maroc : quantités cumulées, TVA 20 % et retenue de garantie 7 %.">
+<meta name="twitter:title" content="Modèle décompte provisoire BTP Excel (Maroc) | Mosaid">
+<meta name="twitter:description" content="Modèle Excel de décompte provisoire BTP : cumul HT, TVA, retenue de garantie 10 % plafonnée à 7 % (CCAG-T), acompte à payer. Exemple en DH.">
 <meta name="twitter:image" content="https://mosaid.ma/img/og/mosaid-fr.png">
 <meta name="twitter:image:alt" content="Mosaid, logiciel de gestion pour les PME au Maroc">
 <script type="application/ld+json">
@@ -36,7 +36,13 @@
    "name": "Mosaid",
    "url": "https://mosaid.ma/",
    "logo": "https://mosaid.ma/img/mosaid_horizontal_color.svg",
+   "legalName": "RISMA Technologies",
    "email": "contact@mosaid.ma",
+   "address": {
+    "@type": "PostalAddress",
+    "addressLocality": "Casablanca",
+    "addressCountry": "MA"
+   },
    "sameAs": [
     "https://www.linkedin.com/company/147073685"
    ]
@@ -59,8 +65,8 @@
    "@type": "WebPage",
    "@id": "https://mosaid.ma/modeles/modele-situation-travaux-decompte-btp-excel.html#webpage",
    "url": "https://mosaid.ma/modeles/modele-situation-travaux-decompte-btp-excel.html",
-   "name": "Modèle situation de travaux et décompte BTP Excel | Mosaid",
-   "description": "Téléchargez notre modèle Excel d’attachement, situation de travaux et décompte provisoire BTP au Maroc : quantités cumulées, TVA 20 % et retenue de garantie 7 %.",
+   "name": "Modèle décompte provisoire BTP Excel (Maroc) | Mosaid",
+   "description": "Modèle Excel de décompte provisoire BTP : cumul HT, TVA, retenue de garantie 10 % plafonnée à 7 % (CCAG-T), acompte à payer. Exemple en DH.",
    "inLanguage": "fr",
    "isPartOf": {
     "@id": "https://mosaid.ma/#website"
@@ -71,7 +77,7 @@
    "breadcrumb": {
     "@id": "https://mosaid.ma/modeles/modele-situation-travaux-decompte-btp-excel.html#breadcrumb"
    },
-   "dateModified": "2026-12-06"
+   "dateModified": "2026-12-17"
   },
   {
    "@type": "BreadcrumbList",
@@ -92,7 +98,7 @@
     {
      "@type": "ListItem",
      "position": 3,
-     "name": "Situation de travaux et décompte BTP",
+     "name": "Décompte provisoire BTP",
      "item": "https://mosaid.ma/modeles/modele-situation-travaux-decompte-btp-excel.html"
     }
    ]
@@ -123,10 +129,10 @@
    "mainEntity": [
     {
      "@type": "Question",
-     "name": "La formule de retenue de garantie s’arrête-t-elle automatiquement à 7 % ?",
+     "name": "La retenue de garantie s’arrête-t-elle automatiquement à 7 % ?",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "Oui. La cellule de retenue de garantie compare 10 % du décompte de la période avec le reliquat restant avant d’atteindre 7 % du montant du marché."
+      "text": "Oui. À défaut de stipulation particulière du CPS, l’article 64 du CCAG-Travaux arrête la retenue à 7 % du montant initial du marché, avenants compris. La cellule de retenue prend le plus petit de deux montants : 10 % du total TTC cumulé, ou 7 % du montant du marché TTC (la base TTC est une hypothèse du modèle). Les taux sont modifiables si votre CPS en prévoit d’autres."
      }
     },
     {
@@ -134,7 +140,7 @@
      "name": "Puis-je utiliser ce modèle pour des marchés privés comme publics ?",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "Oui. Vous pouvez ajuster les taux ou les lignes de travaux selon votre contrat ou votre CPS."
+      "text": "Oui. Sur un marché privé, on parle souvent de situation de travaux : ajustez les taux et les lignes selon votre contrat."
      }
     }
    ]
@@ -144,8 +150,9 @@
 </script>
 <link rel="preload" href="../fonts/archivo-latin-var.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../styles.css?v=1aacc646">
-<link rel="stylesheet" href="../pages.css?v=bf546f96">
+<link rel="stylesheet" href="../pages.css?v=8c558e9d">
 <link rel="stylesheet" href="../outils.css?v=952c2f96">
+<link rel="stylesheet" href="../signup-cta.css?v=02be926f">
 <script>document.documentElement.classList.add('js')</script>
 <script src="../consent.js?v=ba2198d5" defer></script>
 <script src="../main.js?v=fc55bf5d" defer></script>
@@ -232,38 +239,67 @@
 <main id="main" class="doc">
   <div class="doc__head">
     <div class="wrap doc__wrap">
-      <nav class="crumbs" aria-label="Fil d’Ariane"><ol><li><a href="../">Accueil</a></li><li><a href="../modeles/index.html">Modèles Excel gratuits</a></li><li aria-current="page">Situation de travaux et décompte BTP</li></ol></nav>
-      <h1>Modèle Excel d’attachement, situation de travaux et décompte provisoire BTP</h1>
-      <p class="doc__lead">Suivez vos quantités exécutées cumulées, vos déductions antérieures, la TVA à 20 % et le plafond de retenue de garantie de 7 % (CCAG-T) sur chaque décompte provisoire.</p>
+      <nav class="crumbs" aria-label="Fil d’Ariane"><ol><li><a href="../">Accueil</a></li><li><a href="../modeles/index.html">Modèles Excel gratuits</a></li><li aria-current="page">Décompte provisoire BTP</li></ol></nav>
+      <h1>Modèle Excel de décompte provisoire BTP (situation de travaux) avec exemple chiffré</h1>
+      <p class="doc__lead">Un décompte provisoire cumulatif sur Excel : travaux cumulés aux prix du marché, révision des prix, TVA, retenue de garantie de 10 % plafonnée à 7 % du marché, pénalités et acomptes déjà payés, jusqu’à l’acompte du mois.</p>
       
-      <p class="doc__actions"><a class="btn btn--primary btn--lg" href="../inscription/" data-cta="signup">Créer mon compte</a> <a class="btn btn--wa btn--lg" href="https://wa.me/212660904166?text=Bonjour%2C%20je%20souhaite%20une%20d%C3%A9mo%20de%20Mosaid." target="_blank" rel="noopener" data-cta="whatsapp"><svg class="wa-ico" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38a9.9 9.9 0 0 0 4.74 1.21c5.46 0 9.91-4.45 9.91-9.91S17.5 2 12.04 2Zm0 18.15c-1.48 0-2.93-.4-4.2-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.2 8.2 0 0 1-1.26-4.38c0-4.54 3.7-8.23 8.25-8.23s8.23 3.69 8.23 8.23-3.7 8.24-8.23 8.24Zm4.52-6.16c-.25-.12-1.47-.72-1.69-.81-.23-.08-.39-.12-.56.12-.17.25-.64.81-.78.97-.14.17-.29.19-.54.06-.25-.12-1.05-.39-2-1.23-.74-.66-1.23-1.47-1.38-1.72-.14-.25-.02-.38.11-.5.11-.11.25-.29.37-.43.12-.15.17-.25.25-.41.08-.17.04-.31-.02-.43-.06-.12-.56-1.34-.76-1.84-.2-.48-.41-.42-.56-.43h-.48c-.17 0-.43.06-.66.31-.23.25-.87.85-.87 2.07s.89 2.4 1.01 2.56c.12.17 1.75 2.67 4.23 3.74.59.26 1.05.41 1.41.52.59.19 1.13.16 1.56.1.48-.07 1.47-.6 1.67-1.18.21-.58.21-1.07.14-1.18-.06-.1-.23-.16-.48-.29Z"/></svg>Demander une démo sur WhatsApp</a> <a class="btn btn--ghost btn--lg" href="../tarifs.html">Tarifs</a></p>
+      <p class="doc__actions"><a class="btn btn--primary btn--lg" href="../inscription/?source=modele-situation-travaux-decompte-btp-excel" data-cta="signup" data-source="modele-situation-travaux-decompte-btp-excel">Créer mon compte</a> <a class="btn btn--wa btn--lg" href="https://wa.me/212660904166?text=Bonjour%2C%20je%20souhaite%20une%20d%C3%A9mo%20de%20Mosaid." target="_blank" rel="noopener" data-cta="whatsapp"><svg class="wa-ico" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38a9.9 9.9 0 0 0 4.74 1.21c5.46 0 9.91-4.45 9.91-9.91S17.5 2 12.04 2Zm0 18.15c-1.48 0-2.93-.4-4.2-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.2 8.2 0 0 1-1.26-4.38c0-4.54 3.7-8.23 8.25-8.23s8.23 3.69 8.23 8.23-3.7 8.24-8.23 8.24Zm4.52-6.16c-.25-.12-1.47-.72-1.69-.81-.23-.08-.39-.12-.56.12-.17.25-.64.81-.78.97-.14.17-.29.19-.54.06-.25-.12-1.05-.39-2-1.23-.74-.66-1.23-1.47-1.38-1.72-.14-.25-.02-.38.11-.5.11-.11.25-.29.37-.43.12-.15.17-.25.25-.41.08-.17.04-.31-.02-.43-.06-.12-.56-1.34-.76-1.84-.2-.48-.41-.42-.56-.43h-.48c-.17 0-.43.06-.66.31-.23.25-.87.85-.87 2.07s.89 2.4 1.01 2.56c.12.17 1.75 2.67 4.23 3.74.59.26 1.05.41 1.41.52.59.19 1.13.16 1.56.1.48-.07 1.47-.6 1.67-1.18.21-.58.21-1.07.14-1.18-.06-.1-.23-.16-.48-.29Z"/></svg>Demander une démo sur WhatsApp</a> <a class="btn btn--ghost btn--lg" href="../tarifs.html">Tarifs</a></p>
     </div>
   </div>
   <div class="wrap doc__wrap">
-    <nav class="toc" aria-label="Sur cette page"><p class="toc__h">Sur cette page</p><ul><li><a href="#telecharger">Télécharger</a></li><li><a href="#utilisation">Mode d’emploi</a></li><li><a href="#faq">Questions fréquentes</a></li></ul></nav>
+    <nav class="toc" aria-label="Sur cette page"><p class="toc__h">Sur cette page</p><ul><li><a href="#telecharger">Télécharger</a></li><li><a href="#exemple">Exemple</a></li><li><a href="#utilisation">Mode d’emploi</a></li><li><a href="#regles">Règles</a></li><li><a href="#mosaid">Dans Mosaid</a></li><li><a href="#faq">Questions fréquentes</a></li></ul></nav>
     <section class="doc__sec" id="telecharger" aria-labelledby="h-telecharger">
-      <h2 id="h-telecharger">Télécharger le modèle Excel de décompte provisoire BTP</h2>
+      <h2 id="h-telecharger">Télécharger le modèle Excel de décompte provisoire</h2>
       <div class="calc">
-  <p><strong>modele-situation-travaux-decompte-btp.xlsx</strong> — Formules automatiques cumul HT, période HT, TVA, retenue de garantie 10 % plafonnée à 7 % (taux dans des cellules modifiables) et net à payer.</p>
-  <p class="calc__disclaimer">Estimation indicative, à vérifier avec votre comptable. Ce modèle est un point de départ à adapter à votre situation.</p>
+  <p><strong>modele-situation-travaux-decompte-btp.xlsx</strong> — quantités cumulées × prix du marché, révision et pénalités saisies en montant, TVA, retenue de garantie plafonnée et acompte à payer ; taux dans des cellules modifiables.</p>
+  <p class="calc__disclaimer">Modèle gratuit, sans inscription, à adapter à votre situation. Les exemples sont inventés ; vérifiez vos montants avec votre comptable.</p>
   <div class="calc__actions">
     <a class="btn btn--primary btn--lg" href="../modeles/files/modele-situation-travaux-decompte-btp.xlsx" download>Télécharger le fichier Excel (.xlsx)</a>
-    <a class="btn btn--ghost btn--lg" href="../inscription/" data-cta="signup">Essayer Mosaid 7 jours</a>
   </div>
 </div>
-<p>Ce modèle décompte provisoire BTP et situation de travaux Excel au Maroc vous permet d’aligner les quantités du chantier avec les montants facturés au maître d’ouvrage. Pour simuler plusieurs décomptes successifs en ligne, essayez aussi notre <a href="../outils/calculateur-retenue-garantie-btp.html">calculateur de retenue de garantie 7 % BTP</a>.</p>
+<p>Ce modèle de situation de travaux Excel pour le Maroc suit la logique cumulative du décompte provisoire : on recalcule tout depuis le début du marché, puis on retire ce qui a déjà été payé. Les quantités viennent de vos attachements ; partez de notre <a href="../modeles/modele-attachement-travaux-excel.html">modèle d’attachement de travaux</a>.</p>
+    </section>
+    <aside class="sgn" aria-label="Créer mon compte">
+      <p class="sgn__t"><strong>Préparez attachements, situations et décomptes dans Mosaid</strong> <span>Formule Marchés : les quantités constatées mènent au décompte puis à la facture, avec l’avance et la retenue de garantie. Essai gratuit 7 jours (200 Crédits IA inclus, sans carte bancaire).</span></p>
+      <p class="sgn__a"><a class="btn btn--primary" href="../inscription/?source=modele-situation-travaux-decompte-btp-excel" data-cta="signup" data-source="modele-situation-travaux-decompte-btp-excel">Créer mon compte</a> <a class="sgn__more" href="../logiciel-btp-suivi-chantier.html">Voir le module</a></p>
+    </aside>
+    <section class="doc__sec" id="exemple" aria-labelledby="h-exemple">
+      <h2 id="h-exemple">Exemple de décompte provisoire en dirhams</h2>
+      <p>Marché de 1 330 800,00 DH TTC (1 109 000,00 DH HT, TVA 20 %), décompte provisoire n° 2 de novembre 2026, sans révision ni pénalité (chiffres inventés, mêmes quantités que l’exemple d’attachement).</p>
+<div class="calc__table-wrap"><table class="calc__table">
+<thead><tr><th scope="col">Ligne du décompte</th><th scope="col" class="num">Montant (DH)</th></tr></thead>
+<tbody>
+<tr><th scope="row">Travaux cumulés HT (attachements n° 1 et 2)</th><td class="num">347 950,00</td></tr>
+<tr><th scope="row">TVA 20 %</th><td class="num">69 590,00</td></tr>
+<tr><th scope="row">Total TTC cumulé</th><td class="num">417 540,00</td></tr>
+<tr><th scope="row">Retenue de garantie : 10 % de 417 540,00 (plafond : 7 % de 1 330 800,00 = 93 156,00)</th><td class="num">− 41 754,00</td></tr>
+<tr><th scope="row">Montant cumulé dû</th><td class="num">375 786,00</td></tr>
+<tr><th scope="row">Acomptes déjà payés (décompte n° 1)</th><td class="num">− 139 860,00</td></tr>
+<tr><th scope="row"><strong>Acompte à payer sur le décompte n° 2</strong></th><td class="num"><strong>235 926,00</strong></td></tr>
+</tbody>
+</table></div>
+<p>Contrôle : le mois ajoute 218 450,00 DH HT, soit 262 140,00 DH TTC ; moins 10 % de retenue (26 214,00), il reste bien 235 926,00 DH. Quand les travaux cumulés dépassent 931 560,00 DH TTC, la retenue atteint son plafond de 93 156,00 DH et ne croît plus : la cellule « Plafond atteint ? » passe à « Oui ».</p>
     </section>
     <section class="doc__sec" id="utilisation" aria-labelledby="h-utilisation">
-      <h2 id="h-utilisation">Comment remplir une situation de travaux sans erreur de cumul</h2>
-      <ol><li>Renseignez en haut de feuille le montant total TTC du marché et la retenue de garantie déjà prélevée sur les décomptes précédents.</li><li>Saisissez par ligne les quantités antérieures et les quantités exécutées sur la période.</li><li>Le fichier calcule automatiquement le cumul HT, le montant de la période, la TVA à 20 %, la retenue de garantie plafonnée à 7 % et le net à payer.</li></ol>
-<p>Si votre marché est à prix révisables, calculez la révision du mois avec nos <a href="../guides/revision-prix-marches-btp-index-bat6.html">index de révision des prix 2026 et le calculateur</a>, puis reportez le montant sur le décompte.</p>
-<p>Pour suivre vos chantiers, vos attachements et vos décomptes sans multiplier les onglets Excel, découvrez le <a href="../logiciel-btp-suivi-chantier.html">logiciel de suivi de chantier BTP Mosaid</a>.</p>
+      <h2 id="h-utilisation">Remplir le décompte sans erreur de cumul</h2>
+      <ol><li>En haut, saisissez le montant initial du marché TTC (avenants compris), le taux de TVA, le taux de retenue par acompte et le plafond prévus par votre CPS.</li><li>Pour chaque poste, reportez la quantité cumulée du dernier attachement accepté.</li><li>Saisissez en montant la révision des prix cumulée (calculez-la avec nos <a href="../guides/revision-prix-marches-btp-index-bat6.html">index de révision des prix 2026 et le calculateur</a>) et les pénalités éventuelles.</li><li>Saisissez la somme des acomptes déjà payés : le classeur donne l’acompte du décompte.</li></ol>
+<p>Pour simuler plusieurs décomptes successifs en ligne, essayez aussi notre <a href="../outils/calculateur-retenue-garantie-btp.html">calculateur de retenue de garantie 7 % BTP</a>. Le modèle ne calcule ni l’avance ni son remboursement : ajoutez une ligne si votre marché en prévoit une.</p>
     </section>
-    <section class="doc__sec faq" id="faq" aria-labelledby="h-faq"><h2 id="h-faq">Questions fréquentes</h2><details><summary>La formule de retenue de garantie s’arrête-t-elle automatiquement à 7 % ?</summary><p>Oui. La cellule de retenue de garantie compare 10 % du décompte de la période avec le reliquat restant avant d’atteindre 7 % du montant du marché.</p></details><details><summary>Puis-je utiliser ce modèle pour des marchés privés comme publics ?</summary><p>Oui. Vous pouvez ajuster les taux ou les lignes de travaux selon votre contrat ou votre CPS.</p></details></section>
+    <section class="doc__sec" id="regles" aria-labelledby="h-regles">
+      <h2 id="h-regles">Décompte provisoire et retenue de garantie : le CCAG-Travaux</h2>
+      <ul><li><strong>Article 62</strong> : l’agent chargé du suivi de l’exécution dresse, chaque fois qu’il est nécessaire et au moins une fois par mois, un décompte provisoire à partir des attachements ; il sert de base aux versements d’acomptes. Une copie est communiquée à l’entrepreneur dans un délai n’excédant pas 10 jours après sa signature par le maître d’ouvrage. En cas d’omission ou d’erreur, un décompte provisoire rectificatif est établi.</li><li><strong>Article 64</strong> : les acomptes sont payés au rythme des décomptes provisoires, sauf retenue d’un dixième pour garantie (sauf si le CPS prévoit expressément un paiement sans retenue). À défaut de stipulation particulière du CPS, la retenue cesse de croître quand elle atteint 7 % du montant initial du marché, augmenté le cas échéant des avenants. Elle peut être remplacée par une caution personnelle et solidaire.</li><li><strong>Approvisionnements</strong> (article 64-4) : si le CPS prévoit un bordereau des prix des approvisionnements, des acomptes sont possibles jusqu’aux quatre cinquièmes de leur valeur, sous les conditions de l’article.</li></ul>
+<p>L’article 64 ne précise pas si la retenue et le plafond se calculent sur des montants hors taxes ou toutes taxes comprises : <strong>le modèle prend le TTC, par hypothèse</strong> (10 % du total TTC cumulé, 7 % du montant du marché TTC). Le CPS de votre marché peut fixer d’autres taux ou une autre base : adaptez les cellules du modèle.</p>
+<p>Texte consulté le 17/12/2026 : il s’agit du décret n° 2-14-394 tel que publié (copie de la Trésorerie générale du Royaume) ; vérifiez qu’il est toujours en vigueur et s’applique à votre marché avant de vous y fier.</p>
+    </section>
+    <section class="doc__sec" id="mosaid" aria-labelledby="h-mosaid">
+      <h2 id="h-mosaid">Vos décomptes dans Mosaid</h2>
+      <p>Dans la formule Marchés, le décompte part des attachements du marché : Mosaid calcule les totaux cumulés et de la période, la retenue de garantie avec son plafond et les pénalités, et met vos chiffres à côté de ceux du maître d’ouvrage, que vous saisissez à réception de son décompte. Le bouton « Créer la facture » prépare ensuite la facture en brouillon. Voir le <a href="../logiciel-btp-suivi-chantier.html">logiciel de suivi de chantier BTP</a> et le <a href="../logiciel-marches-publics-maroc.html">logiciel marchés publics</a>.</p>
+    </section>
+    <section class="doc__sec faq" id="faq" aria-labelledby="h-faq"><h2 id="h-faq">Questions fréquentes</h2><details><summary>La retenue de garantie s’arrête-t-elle automatiquement à 7 % ?</summary><p>Oui. À défaut de stipulation particulière du CPS, l’article 64 du CCAG-Travaux arrête la retenue à 7 % du montant initial du marché, avenants compris. La cellule de retenue prend le plus petit de deux montants : 10 % du total TTC cumulé, ou 7 % du montant du marché TTC (la base TTC est une hypothèse du modèle). Les taux sont modifiables si votre CPS en prévoit d’autres.</p></details><details><summary>Puis-je utiliser ce modèle pour des marchés privés comme publics ?</summary><p>Oui. Sur un marché privé, on parle souvent de situation de travaux : ajustez les taux et les lignes selon votre contrat.</p></details></section>
+    <section class="doc__sec sources" id="sources" aria-labelledby="h-sources"><h2 id="h-sources">Sources</h2><ul><li><bdi>Décret n° 2-14-394 du 13 mai 2016 approuvant le cahier des clauses administratives générales des marchés de travaux (CCAG-Travaux), articles 62 et 64, copie de la Trésorerie générale du Royaume consultée le 17/12/2026 — https://www.tgr.gov.ma/wps/wcm/connect/48e2b53e-6fa9-4ee9-a6ae-bbde89b37b6f/2-14-394ccag.pdf?MOD=AJPERES#page=50</bdi></li></ul></section>
     
-    
-    <section class="doc__sec" aria-labelledby="h-related"><h2 id="h-related">À lire aussi</h2><ul class="related"><li><a href="../logiciel-btp-suivi-chantier.html"><strong>Chantiers et BTP</strong><span>Pointage sur téléphone, matériaux, stock de chantier et situations.</span></a></li><li><a href="../outils/calculateur-retenue-garantie-btp.html"><strong>Retenue de garantie 7 % BTP</strong><span>Suivi du plafond CCAG-T et net à payer par décompte provisoire.</span></a></li><li><a href="../articles/attachements-decomptes-travaux.html"><strong>Attachements et décomptes</strong><span>Du relevé de chantier au paiement : délais du CCAG-Travaux, exemple et réserves.</span></a></li></ul></section>
-    <aside class="doc__end"><h2>Essayez avec vos propres pièces</h2><p>Essai gratuit 7 jours (200 Crédits IA inclus, sans carte bancaire).</p><a class="btn btn--light btn--lg" href="../inscription/" data-cta="signup">Créer mon compte</a> <a class="btn btn--wa btn--wa-dark btn--lg" href="https://wa.me/212660904166?text=Bonjour%2C%20je%20souhaite%20une%20d%C3%A9mo%20de%20Mosaid." target="_blank" rel="noopener" data-cta="whatsapp"><svg class="wa-ico" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38a9.9 9.9 0 0 0 4.74 1.21c5.46 0 9.91-4.45 9.91-9.91S17.5 2 12.04 2Zm0 18.15c-1.48 0-2.93-.4-4.2-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.2 8.2 0 0 1-1.26-4.38c0-4.54 3.7-8.23 8.25-8.23s8.23 3.69 8.23 8.23-3.7 8.24-8.23 8.24Zm4.52-6.16c-.25-.12-1.47-.72-1.69-.81-.23-.08-.39-.12-.56.12-.17.25-.64.81-.78.97-.14.17-.29.19-.54.06-.25-.12-1.05-.39-2-1.23-.74-.66-1.23-1.47-1.38-1.72-.14-.25-.02-.38.11-.5.11-.11.25-.29.37-.43.12-.15.17-.25.25-.41.08-.17.04-.31-.02-.43-.06-.12-.56-1.34-.76-1.84-.2-.48-.41-.42-.56-.43h-.48c-.17 0-.43.06-.66.31-.23.25-.87.85-.87 2.07s.89 2.4 1.01 2.56c.12.17 1.75 2.67 4.23 3.74.59.26 1.05.41 1.41.52.59.19 1.13.16 1.56.1.48-.07 1.47-.6 1.67-1.18.21-.58.21-1.07.14-1.18-.06-.1-.23-.16-.48-.29Z"/></svg>Demander une démo sur WhatsApp</a></aside>
+    <section class="doc__sec" aria-labelledby="h-related"><h2 id="h-related">À lire aussi</h2><ul class="related"><li><a href="../modeles/modele-attachement-travaux-excel.html"><strong>Modèle d’attachement de travaux</strong><span>Excel : quantités du mois et cumulées, % exécuté, métré et valeur en dirhams.</span></a></li><li><a href="../outils/calculateur-retenue-garantie-btp.html"><strong>Retenue de garantie 7 % BTP</strong><span>Suivi du plafond CCAG-T et net à payer par décompte provisoire.</span></a></li><li><a href="../articles/attachements-decomptes-travaux.html"><strong>Attachements et décomptes</strong><span>Du relevé de chantier au paiement : délais du CCAG-Travaux, exemple et réserves.</span></a></li></ul></section>
+    <aside class="doc__end"><h2>Préparez vos décomptes dans Mosaid</h2><p>Formule Marchés : attachements, décomptes cumulés, retenue de garantie plafonnée et pénalités, comparés aux chiffres du maître d’ouvrage, puis facture en brouillon. Essai gratuit 7 jours (200 Crédits IA inclus, sans carte bancaire).</p><a class="btn btn--light btn--lg" href="../inscription/?source=modele-situation-travaux-decompte-btp-excel" data-cta="signup" data-source="modele-situation-travaux-decompte-btp-excel">Créer mon compte</a> <a class="btn btn--wa btn--wa-dark btn--lg" href="https://wa.me/212660904166?text=Bonjour%2C%20je%20souhaite%20une%20d%C3%A9mo%20de%20Mosaid." target="_blank" rel="noopener" data-cta="whatsapp"><svg class="wa-ico" viewBox="0 0 24 24" width="20" height="20" aria-hidden="true" focusable="false"><path fill="currentColor" d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38a9.9 9.9 0 0 0 4.74 1.21c5.46 0 9.91-4.45 9.91-9.91S17.5 2 12.04 2Zm0 18.15c-1.48 0-2.93-.4-4.2-1.15l-.3-.18-3.12.82.83-3.04-.2-.31a8.2 8.2 0 0 1-1.26-4.38c0-4.54 3.7-8.23 8.25-8.23s8.23 3.69 8.23 8.23-3.7 8.24-8.23 8.24Zm4.52-6.16c-.25-.12-1.47-.72-1.69-.81-.23-.08-.39-.12-.56.12-.17.25-.64.81-.78.97-.14.17-.29.19-.54.06-.25-.12-1.05-.39-2-1.23-.74-.66-1.23-1.47-1.38-1.72-.14-.25-.02-.38.11-.5.11-.11.25-.29.37-.43.12-.15.17-.25.25-.41.08-.17.04-.31-.02-.43-.06-.12-.56-1.34-.76-1.84-.2-.48-.41-.42-.56-.43h-.48c-.17 0-.43.06-.66.31-.23.25-.87.85-.87 2.07s.89 2.4 1.01 2.56c.12.17 1.75 2.67 4.23 3.74.59.26 1.05.41 1.41.52.59.19 1.13.16 1.56.1.48-.07 1.47-.6 1.67-1.18.21-.58.21-1.07.14-1.18-.06-.1-.23-.16-.48-.29Z"/></svg>Demander une démo sur WhatsApp</a></aside>
   </div>
 </main>
 

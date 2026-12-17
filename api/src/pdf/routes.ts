@@ -115,7 +115,7 @@ export interface Header {
 const frDate = (iso: string | null | undefined): string | null => (iso ? iso.split('-').reverse().join('/') : null);
 
 /** purchase_orders.get as the PDF reads it (A3d). */
-interface PoHeader {
+export interface PoHeader {
   pricesIncludeVat: boolean;
   displayNumber: string | null;
   status: string;
@@ -129,6 +129,43 @@ interface PoHeader {
   vatCentimes: number;
   totalCentimes: number;
   lines: { itemName: string; qty: string; unitPriceCentimes: number | null; vatRateBp: number | null; htCentimes: number }[];
+}
+
+export interface PoLegal {
+  companyName: string;
+  company: Record<string, unknown> | null;
+  supplier: Record<string, unknown> | null;
+}
+
+/** The RFQ is a request for the supplier's price. Keep every amount out of its PDF model. */
+export function purchasePdfDoc(kind: 'purchase_order' | 'rfq', po: PoHeader, legal: PoLegal, lang: PdfLang = 'fr'): PdfDoc {
+  const rfq = kind === 'rfq';
+  const ar = lang === 'ar';
+  const dates: [string, string][] = [];
+  const date = frDate(po.orderDate ?? po.createdAt.slice(0, 10));
+  if (date) dates.push([ar ? 'التاريخ' : 'Date', date]);
+  const expected = frDate(po.expectedDate);
+  if (expected) dates.push([ar ? 'التسليم المتوقع' : 'Livraison prévue', expected]);
+  if (po.supplierRef) dates.push([ar ? 'مرجع المورد' : 'Réf. fournisseur', po.supplierRef]);
+  const draft = !rfq && po.status === 'draft';
+  return {
+    lang,
+    title: rfq ? (ar ? 'طلب عرض سعر' : 'Demande de prix') : (ar ? 'أمر شراء' : 'Bon de commande'),
+    number: draft ? null : po.displayNumber,
+    dates,
+    draft,
+    cancelled: po.status === 'cancelled',
+    seller: partyOf(legal.company, legal.companyName, lang),
+    buyer: partyOf(legal.supplier, po.supplierName, lang),
+    lines: po.lines.map((l) => ({
+      description: l.itemName,
+      qty: l.qty,
+      ...(rfq ? {} : { unitPriceCentimes: l.unitPriceCentimes, vatRateBp: l.vatRateBp, htCentimes: l.htCentimes }),
+    })),
+    unitPriceBasis: rfq ? null : po.pricesIncludeVat ? 'TTC' : 'HT',
+    totals: rfq ? null : { ht: po.htCentimes, vat: po.vatCentimes, ttc: po.totalCentimes },
+    creationDate: new Date(po.createdAt),
+  };
 }
 
 /** documents.legal as the PDF reads it. */
@@ -158,34 +195,40 @@ const QUOTE_WORDS = {
   ar: { title: 'عرض أثمان', date: 'التاريخ', validUntil: 'صالح إلى غاية', due: 'تاريخ الاستحقاق' },
 } as const;
 
-export type SalesPdfKind = 'quote' | 'delivery_note' | 'delivery_return' | 'order' | 'invoice';
+export type SalesPdfKind = 'quote' | 'delivery_note' | 'delivery_return' | 'order' | 'invoice' | 'order_proforma' | 'quote_proforma';
 
 /** The PdfDoc of a sales document from what the ops answered (pure: nothing read here). */
 export function salesPdfDoc(kind: SalesPdfKind, h: Header, legal: LegalAnswer, now: Date, lang: PdfLang = 'fr'): { doc: PdfDoc; posted: boolean } {
-  // Only the quote is printed in Arabic so far (#444); the other documents keep the French page, byte for byte.
-  const qw = QUOTE_WORDS[kind === 'quote' ? lang : 'fr'];
+  const proForma = kind === 'order_proforma' || kind === 'quote_proforma';
+  const bilingual = kind === 'quote' || kind === 'order' || proForma;
+  const qw = QUOTE_WORDS[bilingual ? lang : 'fr'];
   const posted = kind === 'invoice' && h.status === 'posted';
 
   const seller = posted && legal.sellerSnapshot ? legal.sellerSnapshot : legal.seller;
   const buyer = posted && legal.buyerSnapshot ? legal.buyerSnapshot : legal.buyer;
-  const draft = kind === 'invoice' ? !posted : h.status === 'draft';
+  const draft = kind === 'invoice' ? !posted : !proForma && h.status === 'draft';
   const cancelled = kind !== 'invoice' && h.status === 'cancelled';
   const title =
-    kind === 'quote'
+    proForma ? (lang === 'ar' ? 'فاتورة أولية' : 'FACTURE PRO FORMA') : kind === 'quote'
       ? qw.title
       : kind === 'delivery_note'
         ? 'Bon de livraison'
         : kind === 'delivery_return'
           ? 'Bon de retour'
         : kind === 'order'
-          ? 'Bon de commande'
+          ? (lang === 'ar' ? 'طلبية' : 'Bon de commande')
           : h.kind === 'credit_note'
             ? 'Avoir'
             : 'Facture';
   // The printed number comes from the database (invoices: stored; quotes / delivery notes: 0056
   // DV- / BL-YYYY-NNNN); the PDF never builds it.
-  const number = draft ? null : (h.displayNumber ?? null);
+  // A pro forma only references its source. It never carries an invoice number.
+  const number = draft || proForma ? null : (h.displayNumber ?? null);
   const dates: [string, string][] = [];
+  if (proForma && h.status !== 'draft' && h.displayNumber) {
+    const source = kind === 'quote_proforma' ? qw.title : (lang === 'ar' ? 'طلبية' : 'Bon de commande');
+    dates.push([source, h.displayNumber]);
+  }
   const add = (k: string, v: string | null | undefined) => {
     const f = frDate(v);
     if (f) dates.push([k, f]);
@@ -210,8 +253,8 @@ export function salesPdfDoc(kind: SalesPdfKind, h: Header, legal: LegalAnswer, n
     dates,
     draft,
     cancelled,
-    seller: partyOf(seller, legal.companyName, kind === 'quote' ? lang : undefined),
-    buyer: partyOf(buyer, h.customerName, kind === 'quote' ? lang : undefined),
+    seller: partyOf(seller, legal.companyName, bilingual ? lang : undefined),
+    buyer: partyOf(buyer, h.customerName, bilingual ? lang : undefined),
     legacySeller: { name: (seller?.legal_name as string | undefined) ?? legal.companyName, lines: legalLines(seller, { legacy: true }) },
     legacyBuyer: { name: (buyer?.legal_name as string | undefined) ?? h.customerName, lines: legalLines({ ...(buyer ?? {}), legal_name: null }, { legacy: true }) },
     // Order lines: the ordered quantity in the line unit (qty), not the progress fields.
@@ -237,7 +280,7 @@ export function salesPdfDoc(kind: SalesPdfKind, h: Header, legal: LegalAnswer, n
         : kind === 'order' && h.createdAt
           ? new Date(h.createdAt)
           : now,
-    ...(kind === 'quote' && lang === 'ar' ? { lang } : {}),
+    ...(bilingual && lang === 'ar' ? { lang } : {}),
   };
   return { doc, posted };
 }
@@ -380,35 +423,8 @@ export function registerPdfRoutes(app: FastifyInstance, deps: PdfDeps): void {
       // carries the draft mark; a request never does (it is a draft by nature). Cancelled -> ANNULÉ.
       const po = (await runOp(exec, ops.purchase, token, { purchaseOrderId: id })) as PoHeader | null;
       if (!po) return reply.code(404).send({ code: 'not_found' });
-      const legal = (await runOp(exec, ops.legalPurchase, token, { supplierId: po.supplierId })) as {
-        companyName: string;
-        company: Record<string, unknown> | null;
-        supplier: Record<string, unknown> | null;
-      };
-      const rfq = kind === 'rfq';
-      const dates: [string, string][] = [];
-      const date = frDate(po.orderDate ?? po.createdAt.slice(0, 10));
-      if (date) dates.push(['Date', date]);
-      const expected = frDate(po.expectedDate);
-      if (expected) dates.push(['Livraison prévue', expected]);
-      if (po.supplierRef) dates.push(['Réf. fournisseur', po.supplierRef]);
-      const draft = !rfq && po.status === 'draft';
-      const doc: PdfDoc = {
-        title: rfq ? 'Demande de prix' : 'Bon de commande',
-        // BCF-YYYY-NNNN from the database (0099); none before confirmation.
-        number: draft ? null : po.displayNumber,
-        dates,
-        draft,
-        cancelled: po.status === 'cancelled',
-        seller: partyOf(legal.company, legal.companyName),
-        buyer: partyOf(legal.supplier, po.supplierName),
-        // Typed-total lines (priceSource typed_total) have no unit price / rate: printed as a dash.
-        lines: po.lines.map((l) => ({ description: l.itemName, qty: l.qty, unitPriceCentimes: l.unitPriceCentimes, vatRateBp: l.vatRateBp, htCentimes: l.htCentimes })),
-        unitPriceBasis: po.pricesIncludeVat ? 'TTC' : 'HT',
-        totals: rfq ? null : { ht: po.htCentimes, vat: po.vatCentimes, ttc: po.totalCentimes },
-        creationDate: new Date(po.createdAt),
-      };
-      const bytes = await renderPdf(doc);
+      const legal = (await runOp(exec, ops.legalPurchase, token, { supplierId: po.supplierId })) as PoLegal;
+      const bytes = await renderPdf(purchasePdfDoc(kind, po, legal));
       const sha256 = createHash('sha256').update(bytes).digest('hex');
       return saveFixed(token, orderFileId(id, sha256, deps.idKey, kind), bytes, sha256);
     }
@@ -429,7 +445,10 @@ export function registerPdfRoutes(app: FastifyInstance, deps: PdfDeps): void {
       return reply.code(409).send({ code: 'opening_not_issued', message: 'Un solde d’ouverture est un montant repris. Aucune facture ne peut être émise pour ce solde.' });
     }
     const legal = (await runOp(exec, ops.legal, token, { customerId: h.customerId, invoiceId: kind === 'invoice' ? id : null })) as LegalAnswer;
-    const { doc, posted } = salesPdfDoc(kind, h, legal, deps.now(), quoteLanguage(legal.buyerLanguage, body.data.lang));
+    // Only quote downloads follow the session. A recipient language chosen in the email
+    // dialog applies to its attachment, never to the ordinary order download (#444).
+    const lang = kind === 'quote' ? quoteLanguage(legal.buyerLanguage, body.data.lang) : 'fr';
+    const { doc, posted } = salesPdfDoc(kind, h, legal, deps.now(), lang);
     if (posted) {
       // A posted invoice already printed with an older layout is served from that stored file
       // (byte-identical re-print), only when it matches the exact legacy rendering of this invoice (kind, mime, hash).

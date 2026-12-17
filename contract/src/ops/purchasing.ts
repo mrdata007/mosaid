@@ -37,7 +37,7 @@ export const PO_STATUSES = ['draft', 'sent', 'closed', 'cancelled'] as const;
  * waiting / late (A3d) = the purchase_orders.kpis counts, word for word: sent, not fully received,
  * expected date today or later or none (waiting) / before today (late); today = Africa/Casablanca.
  */
-export const PO_FILTERS = ['mine', 'draft', 'sent', 'closed', 'cancelled', 'to_receive', 'to_bill', 'waiting', 'late'] as const;
+export const PO_FILTERS = ['mine', 'draft', 'sent', 'closed', 'cancelled', 'to_receive', 'to_bill', 'to_send', 'waiting', 'late'] as const;
 /**
  * Received = base quantity on POSTED receipts (app.po_remaining's rule), per order line: nothing = no
  * line received; full = every line received >= ordered; partial otherwise. No lines -> nothing.
@@ -59,6 +59,8 @@ export const PurchaseOrderRow = z.strictObject({
   /** BCF-YYYY-NNNN (0099, app._doc_display_number); null for a draft ("demande de prix": no number yet). */
   displayNumber: z.string().nullable(),
   status: z.enum(PO_STATUSES),
+  /** A delivered RFQ is still a draft until the buyer confirms the order. */
+  rfqSentAt: Timestamp.nullable().optional(),
   orderDate: IsoDate.nullable(),
   expectedDate: IsoDate.nullable(),
   supplierId: Id,
@@ -167,7 +169,7 @@ export const purchaseOrdersGet = defineOp({
 const PoCounts = z.strictObject({ toSend: z.number().int(), waiting: z.number().int(), late: z.number().int() });
 /**
  * purchases.view. Header figures of the order list, all made in SQL (today = Africa/Casablanca):
- *   toSend  = drafts
+ *   toSend  = drafts without a successful RFQ delivery
  *   waiting = sent, not fully received, expected date today or later, or none
  *   late    = sent, not fully received, expected date before today
  *   mine    = the same three on the orders I made

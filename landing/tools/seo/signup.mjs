@@ -57,6 +57,15 @@ export const SIGNUP_TOPICS = {
     fr: ['Gérez devis, livraisons et factures dans Mosaid', 'Devis, commandes, bons de livraison, factures et tarifs de gros, reliés au stock.'],
     ar: ['دبّر عروض الأثمان والتسليمات والفواتير في Mosaid', 'عروض الأثمان والطلبيات ووصولات التسليم والفواتير وأثمان الجملة، مرتبطة بالمخزون.'],
   },
+  // French only (used by French template pages): no Arabic twin page carries these topics.
+  cheques: {
+    page: { fr: 'logiciel-cheques-lcn-maroc.html' },
+    fr: ['Préparez vos bordereaux de remise de chèques dans Mosaid', 'Portefeuille de chèques et LCN par échéance, bordereaux de remise et suivi des impayés.'],
+  },
+  relances: {
+    page: { fr: 'comptabilite-facturation-maroc.html' },
+    fr: ['Suivez vos impayés et préparez vos relances dans Mosaid', 'Factures en retard, balance par ancienneté et relevé par client pour préparer chaque relance de facture impayée.'],
+  },
   erp: {
     page: { fr: 'logiciel-erp-maroc.html', ar: 'ar-erp.html' },
     fr: ['Réunissez ventes, stock et chantiers dans Mosaid', 'Ventes, achats, stock, chantiers, atelier et marchés publics dans un seul logiciel.'],
@@ -64,17 +73,27 @@ export const SIGNUP_TOPICS = {
   },
 };
 
-// Page (article slug, or guide file name) -> topic. Pages not listed get "erp".
+// Page (article slug, guide file name, or template / tool file name) -> topic. Articles and guides not listed get "erp";
+// template and tool pages (modeles/, outils/) carry the blocks only when they are listed here (SEO plan step 3).
 const TOPIC_OF = {
   finance: ['cheques-lcn-portefeuille', 'delais-paiement-relance-impayes', 'plan-tresorerie-pme', 'gestion-lcn-cheques-maroc-incidents-bam', 'loi-69-21-delais-paiement-simpl-maroc'],
   cautions: ['cautionnement-provisoire', 'caution-definitive-retenue-garantie'],
-  decomptes: ['attachements-decomptes-travaux', 'situation-travaux-suivi-chantier', 'penalites-retard-reception-travaux', 'avenant-marche-public-travaux'],
-  marches: ['repondre-appel-offres-maroc', 'lire-cps-reglement-consultation', 'bordereau-prix-offre-financiere', 'bon-de-commande-public', 'marches-publics-tpme-offre-basse-enregistrement'],
+  decomptes: [
+    'attachements-decomptes-travaux', 'situation-travaux-suivi-chantier', 'penalites-retard-reception-travaux', 'avenant-marche-public-travaux',
+    'modele-attachement-travaux-excel', 'modele-situation-travaux-decompte-btp-excel',
+  ],
+  marches: [
+    'repondre-appel-offres-maroc', 'lire-cps-reglement-consultation', 'bordereau-prix-offre-financiere', 'bon-de-commande-public', 'marches-publics-tpme-offre-basse-enregistrement',
+    'modele-bordereau-prix-bpde-checklist-marches-publics',
+  ],
+  cheques: ['modele-bordereau-remise-cheques-excel'],
+  relances: ['modele-lettre-relance-impaye'],
   facturation: [
     'mentions-facture-maroc', 'tva-maroc-preparer-declaration', 'facturation-electronique-maroc', 'facture-avoir-retour-client', 'devis-travaux-maroc',
     'retenue-source-prestations-services-maroc', 'frais-tpe-rapprochement-carte-maroc', 'cloture-caisse-journaliere', 'choisir-logiciel-facturation-maroc',
     'numerotation-factures-maroc', 'facture-acompte-maroc', 'facture-proforma-devis-maroc', 'passer-excel-logiciel-facturation',
     'facturation-electronique-maroc-2026-2027', 'tva-maroc-2026-retenue-source-timbre',
+    'modele-facture-acompte-excel', 'modele-facture-avoir-excel', 'calculateur-droit-de-timbre-maroc',
   ],
   stock: ['inventaire-stock-minimum', 'fiche-stock-par-depot', 'suivi-commandes-fournisseurs', 'cout-importation-rendu-depot-maroc'],
   chantier: ['pointage-ouvriers-chantier'],
@@ -83,14 +102,23 @@ const TOPIC_OF = {
   ventes: ['calcul-marge-commerciale', 'prix-transport-marchandises', 'bon-livraison-client'],
 };
 const TOPIC = new Map(Object.entries(TOPIC_OF).flatMap(([topic, names]) => names.map((n) => [n, topic])));
+/** Topic of an article slug or guide file name (pages not listed: "erp"). */
+export const topicOf = (name) => TOPIC.get(name) ?? 'erp';
 
 // The révision des prix reference page (FR + AR, guides/revision-page.mjs) brings its own sign-up block and end block.
 export const SKIP = new Set(['guides/revision-prix-marches-btp-index-bat6.html', 'guides/ar-revision-prix-marches-btp-index-bat6.html']);
 
-/** The sign-up block of a page, or null: articles and guides only (not their lists), FR and AR. */
+/** True for a template or tool page (modeles/, outils/) that opted in to the sign-up blocks by being listed above. */
+export const optedIn = (file) => {
+  const m = /^(modeles|outils)\/([a-z0-9-]+)\.html$/.exec(file);
+  return Boolean(m && TOPIC.has(m[2]));
+};
+
+/** The sign-up block of a page, or null: articles and guides (not their lists), FR and AR; listed template and tool pages. */
 export function signupOf(page) {
-  const m = /^(articles|guides)\/(?:(ar)-)?([a-z0-9-]+)\.html$/.exec(page.file);
-  if (!m || !page.article || !['fr', 'ar'].includes(page.lang) || SKIP.has(page.file)) return null;
+  const m = /^(articles|guides|modeles|outils)\/(?:(ar)-)?([a-z0-9-]+)\.html$/.exec(page.file);
+  if (!m || !['fr', 'ar'].includes(page.lang) || SKIP.has(page.file)) return null;
+  if (m[1] === 'modeles' || m[1] === 'outils' ? !optedIn(page.file) : !page.article) return null;
   const topic = TOPIC.get(m[3]) ?? 'erp';
   const [title, text] = SIGNUP_TOPICS[topic][page.lang];
   return { topic, source: page.file.split('/')[1].replace(/\.html$/, ''), title, text, page: SIGNUP_TOPICS[topic].page[page.lang] };

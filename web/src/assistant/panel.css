@@ -816,12 +816,25 @@ html[data-theme="dark"] .mo-asst-panel {
 
 /* Short screens (a laptop at 150 %, a small phone): a lighter empty state so the suggestions stay in view. */
 @media (height < 47.5em) {
+  .mo-asst-panel .mo-asst-credits {
+    padding-block: var(--mo-s-2);
+  }
+
+  .mo-asst-panel .mo-asst-credits .mo-credits {
+    gap: var(--mo-s-1);
+  }
+
   .mo-asst-thread {
     padding-block: var(--mo-s-3);
   }
 
+  .mo-asst-empty {
+    gap: var(--mo-s-1);
+    padding-block: 0;
+  }
+
   .mo-asst-empty .mo-mascot {
-    inline-size: var(--mo-s-9);
+    inline-size: var(--mo-s-7);
     block-size: auto;
   }
 
@@ -835,7 +848,13 @@ html[data-theme="dark"] .mo-asst-panel {
   }
 
   .mo-asst-suggestions {
-    margin-block-start: var(--mo-s-2);
+    gap: var(--mo-s-2);
+    margin-block-start: var(--mo-s-1);
+  }
+
+  .mo-asst-suggestion {
+    padding-block: var(--mo-s-2);
+    padding-inline: var(--mo-s-3);
   }
 }
 
@@ -843,6 +862,40 @@ html[data-theme="dark"] .mo-asst-panel {
 @media (width >= 48em) and (height < 47.5em) {
   .mo-asst-panel {
     max-block-size: calc(100dvh - var(--asst-lift) - 124px);
+  }
+}
+
+/* Phone landscape & zoomed short screens (e.g. 844x390, 1093x520): sit beside the floating button (BUG-039). */
+@media (width >= 48em) and (height < 35em) {
+  .mo-asst-panel {
+    inset-block-end: 12px;
+    inset-inline-end: 84px;
+    inline-size: min(420px, calc(100vw - 100px));
+    block-size: min(396px, calc(100dvh - 24px));
+    max-block-size: calc(100dvh - 24px);
+  }
+
+  .mo-asst-panel[data-side="start"] {
+    inset-inline-end: auto;
+    inset-inline-start: 84px;
+  }
+
+  .mo-asst-thread {
+    padding-block: var(--mo-s-1);
+  }
+
+  .mo-asst-empty .mo-mascot {
+    display: none;
+  }
+
+  .mo-asst-panel .mo-asst-credits .mo-credits__warning p {
+    padding-block: var(--mo-s-2);
+  }
+}
+
+@media (width >= 64em) and (height < 35em) {
+  [data-customer] .o-webclient:has(.design-rail) .mo-asst-panel[data-side="start"] {
+    inset-inline-start: calc(var(--design-gap) + (var(--design-rail) + var(--asst-button-size)) / 2 + var(--mo-s-4));
   }
 }
 

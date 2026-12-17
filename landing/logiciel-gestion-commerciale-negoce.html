@@ -38,7 +38,13 @@
    "name": "Mosaid",
    "url": "https://mosaid.ma/",
    "logo": "https://mosaid.ma/img/mosaid_horizontal_color.svg",
+   "legalName": "RISMA Technologies",
    "email": "contact@mosaid.ma",
+   "address": {
+    "@type": "PostalAddress",
+    "addressLocality": "Casablanca",
+    "addressCountry": "MA"
+   },
    "sameAs": [
     "https://www.linkedin.com/company/147073685"
    ]
@@ -73,7 +79,7 @@
    "breadcrumb": {
     "@id": "https://mosaid.ma/logiciel-gestion-commerciale-negoce.html#breadcrumb"
    },
-   "dateModified": "2026-12-07"
+   "dateModified": "2026-12-17"
   },
   {
    "@type": "BreadcrumbList",
@@ -172,7 +178,7 @@
 </script>
 <link rel="preload" href="fonts/archivo-latin-var.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="styles.css?v=1aacc646">
-<link rel="stylesheet" href="pages.css?v=bf546f96">
+<link rel="stylesheet" href="pages.css?v=8c558e9d">
 <script>document.documentElement.classList.add('js')</script>
 <script src="consent.js?v=ba2198d5" defer></script>
 <script src="main.js?v=fc55bf5d" defer></script>
@@ -267,7 +273,7 @@
     </div>
   </div>
   <div class="wrap doc__wrap">
-    <nav class="toc" aria-label="Sur cette page"><p class="toc__h">Sur cette page</p><ul><li><a href="#tarifs-clients">Tarifs</a></li><li><a href="#circuit-vente">Circuit de vente</a></li><li><a href="#credit">Crédit</a></li><li><a href="#exemple-credit">Exemple de crédit</a></li><li><a href="#cheques">Chèques et LCN</a></li><li><a href="#comparer">Bien choisir</a></li><li><a href="#ventes">Ventes et CRM</a></li><li><a href="#prix">Prix</a></li><li><a href="#autres-pages">Autres métiers</a></li><li><a href="#faq">Questions fréquentes</a></li></ul></nav>
+    <nav class="toc" aria-label="Sur cette page"><p class="toc__h">Sur cette page</p><ul><li><a href="#tarifs-clients">Tarifs</a></li><li><a href="#circuit-vente">Circuit de vente</a></li><li><a href="#ecran-commandes">Écran des commandes</a></li><li><a href="#credit">Crédit</a></li><li><a href="#exemple-credit">Exemple de crédit</a></li><li><a href="#cheques">Chèques et LCN</a></li><li><a href="#comparer">Bien choisir</a></li><li><a href="#ventes">Ventes et CRM</a></li><li><a href="#mosaid-finance">Mosaid Finance (Beta)</a></li><li><a href="#prix">Prix</a></li><li><a href="#creer-compte">Créer mon compte</a></li><li><a href="#autres-pages">Autres métiers</a></li><li><a href="#faq">Questions fréquentes</a></li></ul></nav>
     <section class="doc__sec" id="tarifs-clients" aria-labelledby="h-tarifs-clients">
       <h2 id="h-tarifs-clients">Tarifs de gros, demi-gros et détail</h2>
       <p>Un logiciel pour grossiste ou un logiciel de négoce doit retrouver le bon prix sans consulter un cahier. Pour la gestion commerciale au Maroc et la gestion d’entreprise au Maroc au quotidien, Mosaid gère des listes de prix, des prix par quantité, des prix propres à un client et des limites de remise.</p>
@@ -277,6 +283,10 @@
       <p>Une gestion commerciale tient dans une chaîne de pièces qui se transforment l’une en l’autre. Chaque étape reprend les lignes de la précédente, sans ressaisie :</p>
 <ol><li><strong>Devis</strong> envoyé au client, avec le tarif qui lui correspond.</li><li><strong>Commande</strong>, qui passe par le contrôle du plafond de crédit.</li><li><strong>Bon de livraison</strong>, total ou partiel : la marchandise sort du stock.</li><li><strong>Facture</strong> numérotée, regroupant au besoin plusieurs livraisons.</li><li><strong>Règlement</strong> en espèces, chèque, LCN ou virement, imputé sur une ou plusieurs factures.</li><li><strong>Avoir</strong> en cas de retour ou d’erreur de prix, lié à la facture d’origine.</li></ol>
 <p>À chaque instant, le gérant voit ce qui est devisé, livré, facturé et encaissé. Pour les détails de la facture, voir <a href="comptabilite-facturation-maroc.html">le logiciel de facturation</a>.</p>
+    </section>
+    <section class="doc__sec" id="ecran-commandes" aria-labelledby="h-ecran-commandes">
+      <h2 id="h-ecran-commandes">Les bons de commande dans Mosaid</h2>
+      <p>La liste des bons de commande donne pour chaque commande le client, la date, le total et le statut de facturation, avec le total hors taxes et TTC de la sélection en haut de l’écran.</p><figure class="doc__fig"><img src="img/shots/app-commandes-fr.webp" width="1280" height="631" alt="Liste des bons de commande clients dans Mosaid, avec le total HT, le total TTC et le statut de facturation (données fictives)" loading="lazy" decoding="async"><figcaption>Les bons de commande clients d’une entreprise de démonstration (Données fictives).</figcaption></figure>
     </section>
     <section class="doc__sec" id="credit" aria-labelledby="h-credit">
       <h2 id="h-credit">Plafond de crédit client et commandes bloquées</h2>
@@ -305,11 +315,23 @@
 <ul><li>devis, commandes, bons de livraison, factures numérotées et avoirs en dirhams ;</li><li>suivi des impayés, balance par ancienneté et relevés clients ;</li><li>retours clients rattachés à la livraison ;</li><li>un CRM simple pour suivre les opportunités jusqu’à la commande ;</li><li>lots et dates de péremption, utiles à un grossiste en agroalimentaire.</li></ul>
 <p>Mosaid ne calcule pas les tournées de livraison : la zone et la note de visite d’un client se saisissent sur sa fiche.</p>
     </section>
+    <section class="doc__sec" id="mosaid-finance" aria-labelledby="h-mosaid-finance">
+      <h2 id="h-mosaid-finance"><bdi dir="ltr">Mosaid Finance</bdi> <small class="tag-beta">Beta</small> : la trésorerie de la semaine</h2>
+      <p>Vendre à crédit, c’est aussi suivre ce qui reste à encaisser. <bdi dir="ltr">Mosaid Finance</bdi> <small class="tag-beta">Beta</small> lit les pièces déjà saisies dans Mosaid et répond à une question simple : aurez-vous de quoi payer vendredi ?</p>
+<ul><li><strong>Synthèse hebdomadaire</strong> : factures fournisseurs à payer cette semaine, factures clients impayées plus de 45 jours après leur échéance, et, si le portefeuille est activé, chèques et LCN à encaisser et LCN émises à décaisser ;</li><li><strong>Créances clients</strong> : le solde par client et par document, les jours de retard et un brouillon de relance que vous adaptez et envoyez vous-même ;</li><li><strong>Chèques et LCN</strong> : les effets en attente séparés de ceux dont le rejet a été enregistré ;</li><li><strong>Prévision de trésorerie sur 13 semaines</strong>, avec et sans les encaissements attendus.</li></ul>
+<p>Les pages disponibles dépendent de la formule et des droits de chacun. Mosaid Finance est en version Beta : dans les entreprises où elle est activée, le propriétaire et les personnes qui disposent des droits financiers l’ouvrent. Détail des quatre vues : <a href="mosaid-finance.html">Mosaid Finance</a>.</p>
+    </section>
     <section class="doc__sec" id="prix" aria-labelledby="h-prix">
       <h2 id="h-prix">Prix : ce que coûte Mosaid</h2>
       <p>La vente, les achats et le stock sont dans la formule Basic. Les fonctions de négoce (listes de prix, plafonds de remise et de crédit, commerciaux, chèques et LCN, retours) et le CRM sont dans la formule Pro.</p>
 <table><thead><tr><th scope="col">Formule</th><th scope="col">Prix mensuel</th><th scope="col">Utilisateurs</th><th scope="col">Crédits IA par mois</th></tr></thead><tbody><tr><th scope="row">Basic</th><td>299 DH HT</td><td>1 à 2</td><td>2 000</td></tr><tr><th scope="row">Pro</th><td>799 DH HT</td><td>3 à 8</td><td>5 500</td></tr><tr><th scope="row">Marchés</th><td>1 600 DH HT</td><td>Illimités</td><td>11 000</td></tr></tbody></table>
-<p>Un petit commerce démarre à 299 DH HT par mois ; un grossiste avec des commerciaux prendra la formule Pro à 799 DH HT par mois. L’abonnement annuel inclut 2 mois offerts. Pour une activation mensuelle, contactez Mosaid. Le virement bancaire est disponible pour 6 ou 12 mois payés d’avance. L’essai de 7 jours inclut 200 Crédits IA, sans carte bancaire. Consultez les <a href="tarifs.html">tarifs et les recharges de Crédits IA</a>.</p>
+<p>Un petit commerce démarre à 299 DH HT par mois ; un grossiste avec des commerciaux prendra la formule Pro à 799 DH HT par mois. L’abonnement annuel inclut 2 mois offerts. Prix en DH HT, TVA 20 % en sus. Pour une activation mensuelle, contactez Mosaid. Le virement bancaire est disponible pour 6 ou 12 mois payés d’avance. L’essai de 7 jours inclut 200 Crédits IA, sans carte bancaire. Consultez les <a href="tarifs.html">tarifs et les recharges de Crédits IA</a>.</p>
+    </section>
+    <section class="doc__sec" id="creer-compte" aria-labelledby="h-creer-compte">
+      <h2 id="h-creer-compte">Créer mon compte : démarrer l’essai gratuit</h2>
+      <ol><li><strong>Remplissez le formulaire</strong> « Créer mon compte » : nom de l’entreprise, ICE (15 chiffres), métier principal, ville, langue de l’application, puis nom du gérant, e-mail professionnel et téléphone.</li><li><strong>Confirmez votre adresse e-mail</strong> avec le lien reçu, choisissez votre mot de passe et votre code PIN.</li><li><strong>Faites votre premier devis</strong></li><li><strong>Décidez après l’essai</strong> : sans abonnement, le compte reste en lecture seule pendant trente jours avant verrouillage, et vos données sont conservées.</li></ol>
+<p>Essai gratuit 7 jours (200 Crédits IA inclus, sans carte bancaire). Pour vous abonner, consultez les <a href="tarifs.html">tarifs</a>.</p>
+<div class="doc__actions"><a class="btn btn--primary btn--lg" href="inscription/" data-cta="signup">Créer mon compte</a></div>
     </section>
     <section class="doc__sec" id="autres-pages" aria-labelledby="h-autres-pages">
       <h2 id="h-autres-pages">Les autres pages métier de Mosaid</h2>

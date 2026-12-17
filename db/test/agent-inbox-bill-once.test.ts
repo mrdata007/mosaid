@@ -116,3 +116,60 @@ it('preserves the manual workflow but cannot adopt its draft', async () => {
   expect(await legacy()).toBe(bill);
   await fails(run(), 'value_changed');
 });
+
+it('returns only current numeric evidence and rechecks it under the draft lock', async () => {
+  const migration = readFileSync(new URL('../migrations/1567_inbox_bill_arithmetic.sql', import.meta.url), 'utf8');
+  await t.db.exec(migration);
+  await t.db.exec(migration);
+  const fileId = await page(C.as('rep'));
+  const id = await upload(C.as('rep'), [fileId]);
+  const payload = invoice({ htCentimes: 10000, vatCentimes: 2000, totalCentimes: 12000 }, {
+    lines: [{ description: 'SECRET OCR', qty: 1, htCentimes: 10000, unitHtCentimes: 10000, vatRateBp: 2000, totalCentimes: 12000 }],
+  });
+  expect(await read(id, payload)).toBe('needs_check');
+  const evidence = (who: UserCtx) => val(who, 'SELECT app.inbox_bill_arithmetic($1) AS v', [id]);
+  const arithmetic = await evidence(C.as('achats'));
+  expect(arithmetic).toEqual({ revision: expect.any(Number), ht: 10000, vat: 2000, lines: [{ ht: 10000, unit: 10000, rate: 2000 }] });
+  const missing = await t.asUser(C.as('finance'), q => q("SELECT p FROM unnest(ARRAY['inbox.process','purchases.view','purchases.draft','partners.view']) p WHERE NOT app.has_permission(p)"));
+  expect(missing).toEqual([{ p: 'purchases.draft' }]);
+  await fails(evidence(C.as('finance')), 'forbidden_role');
+  await admin("INSERT INTO role_permissions(company_id,role_id,permission_code) SELECT company_id,id,'purchases.draft' FROM company_roles WHERE company_id=$1 AND template_key='finance' ON CONFLICT DO NOTHING", [C.co.companyId]);
+  expect(await evidence(C.as('finance'))).toEqual(arithmetic);
+  await fails(evidence(C.as('worker')), 'forbidden_role');
+  expect(await evidence(Z.as('owner'))).toBeNull();
+  const { fields } = await get(C.as('achats'), id);
+  const supplier = await val<string>(C.as('owner'), "SELECT coalesce(nullif(legal_name, ''), name) AS v FROM suppliers WHERE id=$1", [C.p.supplier]);
+  const expected = { fields, supplier, fileId, arithmetic };
+  const commit = () => val(C.as('achats'), 'SELECT app.inbox_verified_bill_once($1,$2,$3,$4::jsonb) AS v',
+    [id, C.p.supplier, randomUUID(), JSON.stringify(expected)]);
+  await admin("UPDATE inbox_items SET hr_gate='pending' WHERE id=$1", [id]);
+  expect(await evidence(C.as('achats'))).toBeNull();
+  await admin("UPDATE inbox_items SET hr_gate='clear' WHERE id=$1", [id]);
+  const proposal = (await item(id)).ai_proposal_id;
+  await admin("UPDATE ai_proposals SET source_ref='inbox:wrong' WHERE id=$1", [proposal]);
+  expect(await evidence(C.as('achats'))).toBeNull();
+  await fails(commit(), 'value_changed');
+  await admin("UPDATE ai_proposals SET source_ref=$2, payload=jsonb_set(payload,'{lines,0,htCentimes}',to_jsonb('SECRET OCR'::text)) WHERE id=$1", [proposal, 'inbox:' + id]);
+  expect(await evidence(C.as('achats'))).toBeNull();
+  await admin('UPDATE ai_proposals SET payload=$2::jsonb WHERE id=$1', [proposal, JSON.stringify(payload)]);
+  expect(await evidence(C.as('achats'))).toEqual(arithmetic);
+  const [replacement] = await admin(`INSERT INTO ai_proposals(company_id,kind,source_ref,model,input_tokens,output_tokens,cost_micro_usd,payload,created_by,created_at)
+    SELECT company_id,kind,source_ref,model,0,0,0,payload,created_by,created_at+interval '1 second' FROM ai_proposals WHERE id=$1 RETURNING id`, [proposal]);
+  expect(await evidence(C.as('achats'))).toBeNull();
+  await admin('UPDATE inbox_items SET ai_proposal_id=$2 WHERE id=$1', [id, replacement!.id]);
+  await fails(commit(), 'value_changed');
+  expect((await item(id)).linked_id).toBeNull();
+
+  const current = await evidence(C.as('achats')) as { revision: number; vat: number };
+  const event = randomUUID();
+  const retry = (patch: object = {}) => val<string>(C.as('achats'),
+    'SELECT app.inbox_verified_bill_once($1,$2,$3,$4::jsonb) AS v',
+    [id, C.p.supplier, event, JSON.stringify({ ...expected, arithmetic: { ...current, ...patch } })]);
+  await fails(retry({ revision: current.revision + 1 }), 'value_changed');
+  const bill = await retry();
+  expect(await retry()).toBe(bill);
+  await fails(retry({ vat: current.vat + 1 }), 'invalid_event');
+  await fails(retry({ ht: 10001 }), 'invalid_event');
+  await fails(retry({ revision: current.revision + 1 }), 'invalid_event');
+  expect(await retry()).toBe(bill);
+});

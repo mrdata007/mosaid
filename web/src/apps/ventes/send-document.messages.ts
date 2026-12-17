@@ -1,7 +1,8 @@
 // The short message of "Envoyer par e-mail" (quote or invoice), French and Arabic. A starting text the person edits:
 // the words are here (not in i18n) because the dialog fills BOTH languages, whatever the screen's own language is.
 // Western digits only (the number is printed as the database gives it).
-export type SendKind = 'quote' | 'invoice';
+import type { SalesSendKind as SendKind } from '@erp/contract';
+export type { SendKind };
 export type SendLang = 'fr' | 'ar';
 
 interface Facts {
@@ -12,8 +13,8 @@ interface Facts {
 }
 
 const WORD: Record<SendLang, Record<SendKind | 'credit_note', string>> = {
-  fr: { quote: 'notre devis', invoice: 'notre facture', credit_note: 'notre avoir' },
-  ar: { quote: 'عرض الأثمان', invoice: 'فاتورتنا', credit_note: 'الإشعار الدائن' },
+  fr: { quote: 'notre devis', invoice: 'notre facture', credit_note: 'notre avoir', order: 'votre bon de commande', quote_proforma: 'la facture pro forma liée au devis', order_proforma: 'la facture pro forma liée à la commande' },
+  ar: { quote: 'عرض الأثمان', invoice: 'فاتورتنا', credit_note: 'الإشعار الدائن', order: 'طلبيتكم', quote_proforma: 'فاتورة أولية لعرض الأثمان', order_proforma: 'فاتورة أولية للطلبية' },
 };
 
 export function defaultSendMessage(kind: SendKind | 'credit_note', lang: SendLang, f: Facts): string {

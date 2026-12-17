@@ -4,8 +4,9 @@ const updated = '2026-12-02';
 
 import { fig } from './shots.mjs';
 import { enrichMoney } from './fr-money.mjs';
+import { enrichBuy } from './fr-buy.mjs';
 
-export default enrichMoney([
+export default enrichBuy(enrichMoney([
   {
     file: 'logiciel-erp-maroc.html', lang: 'fr', updated: '2026-12-06', crumb: 'ERP pour PME',
     alternates: { ar: 'ar-erp.html', en: 'erp-software-morocco.html' },
@@ -42,7 +43,7 @@ export default enrichMoney([
       },
       {
         id: 'prix', h2: 'ERP : prix au Maroc avec Mosaid', toc: 'Prix',
-        body: `<p>Choisissez entre trois formules mensuelles. Basic à 299 DH HT, Pro à 799 DH HT et Marchés à 1 600 DH HT par mois. Chaque abonnement inclut des Crédits IA. L’abonnement annuel offre 2 mois. Pour une activation mensuelle, contactez Mosaid. Le virement bancaire est disponible pour 6 ou 12 mois payés d’avance.</p>
+        body: `<p>Choisissez entre trois formules mensuelles. Basic à 299 DH HT, Pro à 799 DH HT et Marchés à 1 600 DH HT par mois. Prix en DH HT, TVA 20 % en sus. Chaque abonnement inclut des Crédits IA. L’abonnement annuel offre 2 mois. Pour une activation mensuelle, contactez Mosaid. Le virement bancaire est disponible pour 6 ou 12 mois payés d’avance.</p>
 <p>Le détail des modules et du nombre d’accès figure sur la <a href="tarifs.html">page des tarifs</a>.</p>`,
       },
       {
@@ -177,7 +178,7 @@ export default enrichMoney([
       {
         id: 'avoirs-acomptes', h2: 'Avoirs, acomptes, remises et facturation partielle', toc: 'Avoirs et acomptes',
         body: `<p>Dans le quotidien d’une PME marocaine, une vente ne se résume pas toujours à une seule facture payée comptant. Mosaid couvre les cas réels du négoce, des services et du BTP :</p>
-<ul><li><strong>Factures d’acompte et de solde</strong> : encaissez une avance à la commande ou au démarrage d’un chantier, puis déduisez-la clairement sur la facture finale ;</li><li><strong>Avoirs clients</strong> : corrigez une erreur de prix, appliquez une remise après facturation ou enregistrez un retour marchandise sans jamais supprimer la facture initiale ;</li><li><strong>Livraisons partielles</strong> : facturez uniquement ce qui a été livré, ou regroupez plusieurs bons de livraison sur une même facture mensuelle ;</li><li><strong>Remises et tarifs</strong> : appliquez des remises par ligne ou par document et conservez l’historique exact du prix net facturé à chaque client.</li></ul>`,
+<ul><li><strong>Factures d’acompte</strong> : Bientôt. Aujourd’hui, une avance reçue s’enregistre comme un règlement partiel sur la facture, qui montre le reste à payer ;</li><li><strong>Avoirs clients</strong> : corrigez une erreur de prix, appliquez une remise après facturation ou enregistrez un retour marchandise sans jamais supprimer la facture initiale ;</li><li><strong>Livraisons partielles</strong> : facturez uniquement ce qui a été livré, ou regroupez plusieurs bons de livraison sur une même facture mensuelle ;</li><li><strong>Remises et tarifs</strong> : appliquez des remises par ligne ou par document et conservez l’historique exact du prix net facturé à chaque client.</li></ul>`,
       },
       {
         id: 'tva', h2: 'TVA au Maroc : voir le mois avant de déclarer', toc: 'TVA',
@@ -187,7 +188,7 @@ export default enrichMoney([
       {
         id: 'impayes', h2: 'Règlements, retards et relance de facture impayée', toc: 'Règlements',
         body: `<ul><li>règlements en espèces, par chèque, lettre de change (LCN) ou virement bancaire, avec suivi des paiements partiels ;</li><li>liste des factures en retard, balance par ancienneté et relevé par client pour préparer chaque relance de facture impayée ;</li><li>import du relevé bancaire en CSV ou Excel, puis rapprochement bancaire ligne par ligne ;</li><li>liste des factures fournisseurs qui dépassent les délais de paiement au Maroc (loi 69-21), à remettre à votre comptable.</li></ul>
-<p>Les relances ne partent pas automatiquement : vous contactez le client avec les chiffres exacts sous les yeux. Pour le portefeuille de chèques et d’effets, voir la <a href="logiciel-cheques-lcn-maroc.html">gestion des chèques et LCN</a> et la <a href="logiciel-gestion-commerciale-negoce.html">gestion commerciale</a>.</p>`,
+<p>Par défaut, Mosaid prépare les relances des factures en retard et chacune part sur votre clic, avec les chiffres exacts sous les yeux. Si le gérant choisit l’envoi automatique par e-mail dans les paramètres, les relances partent seules aux étapes de retard qu’il fixe (en jours), avec la facture en PDF jointe s’il le souhaite. Pour le portefeuille de chèques et d’effets, voir la <a href="logiciel-cheques-lcn-maroc.html">gestion des chèques et LCN</a> et la <a href="logiciel-gestion-commerciale-negoce.html">gestion commerciale</a>.</p>`,
       },
       {
         id: 'comptabilite', h2: 'Comptabilité marocaine : ce que Mosaid prépare', toc: 'Comptabilité',
@@ -584,4 +585,4 @@ export default enrichMoney([
       ['Dans quelle formule trouve-t-on le module Chèques et LCN ?', 'Le portefeuille de chèques et de LCN est inclus dans les formules Pro (799 DH HT/mois) et Marchés (1 600 DH HT/mois).'],
     ],
   },
-]);
+]));

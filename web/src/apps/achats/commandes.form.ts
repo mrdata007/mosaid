@@ -10,6 +10,7 @@
 // HT / VAT / TTC per line and the totals are the database's (app._line_amounts), shown once saved — never
 // multiplied or summed here. An older line typed as printed (priceSource 'typed_total': its TTC / VAT, no unit
 // price) is shown read only with a note and sent back as it is.
+import { PurchaseSendDialog } from './purchase-mail-dialog';
 import { RequestDetails } from './request-details';
 import { RECEIPT_DRAFT_NEEDS } from '../permissions';
 import {
@@ -216,7 +217,7 @@ const items: Many2OneSource = purchasePicker('item', itemPickSource({ option: (h
 
 /** Statusbar step of an order (A-03: Demande de prix › Envoyé › Bon de commande; Verrouillé / Annulé added). */
 export function poStep(r: PurchaseOrder | null): string {
-  if (!r || r.status === 'draft') return 'draft';
+  if (!r || r.status === 'draft') return r?.rfqSentAt ? 'sentRfq' : 'draft';
   return r.status === 'sent' ? 'purchase' : r.status === 'closed' ? 'done' : 'cancel';
 }
 
@@ -264,13 +265,13 @@ export function poActions(r: PurchaseOrder | null): FormAction<PurchaseOrder>[] 
   if (!r) return [stub('email', true), stub('printRfq', true), stub('confirm'), stub('cancel')];
   switch (r.status) {
     case 'draft':
-      return [stub('email', true), printRfqAction(true), sendAction(false), previewAction, cancelAction];
+      return [act('email', { primary: true, needs: MANAGE, dialog: PurchaseSendDialog }), printRfqAction(true), sendAction(false), previewAction, cancelAction];
     case 'sent': {
       const toReceive = r.receiptStatus !== 'full' && r.lines.some(l => l.itemId !== null);
       const toBill = r.billingStatus === 'to_bill';
       return [
         ...(toReceive ? [receiveAction(true)] : []),
-        stub('emailPo'),
+        act('emailPo', { needs: MANAGE, dialog: PurchaseSendDialog }),
         // as Odoo: offered while something received is not billed yet
         ...(toBill ? [createBillAction(!toReceive)] : []),
         previewAction,

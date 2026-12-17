@@ -20,14 +20,12 @@ import {
   type TermsPendingAnswerValue,
   type TermsPendingDocValue,
 } from '@erp/contract';
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiFailure } from '../api/errors';
-import { MosaidLogo } from '../shell/MosaidLogo';
 import { useSession } from '../auth/session';
 import { SessionLoading } from '../auth/pages';
 import { withStepUp } from '../auth/step-up';
-import { AuthLanguageToggle } from '../i18n/LanguageSwitch';
 import { isStringArray, readPref, writePref } from '../lib/prefs';
 import { AiGateProvider } from './ai-gate';
 import { TermsMarkdown } from './markdown';
@@ -123,16 +121,14 @@ export function TermsGate({ children }: { children: ReactNode }) {
   );
 }
 
+// Load the Bureau layout only when a document or a retry screen is shown.
+const TermsFrame = lazy(() => import('./TermsFrame'));
+
 function Frame({ children, label }: { children: ReactNode; label: string }) {
-  const { t } = useTranslation('auth');
   return (
-    <main className="mo-terms" aria-label={label}>
-      <header className="mo-terms__bar">
-        <MosaidLogo className="mo-terms__logo" alt={t('logo')} />
-        <AuthLanguageToggle />
-      </header>
-      {children}
-    </main>
+    <Suspense fallback={<SessionLoading />}>
+      <TermsFrame label={label}>{children}</TermsFrame>
+    </Suspense>
   );
 }
 
@@ -266,7 +262,7 @@ export function TermsScreen({
                   </p>
                 ))}
                 {b.optional && <p className="mo-terms__help">{t('terms.aiOptionalHelp')}</p>}
-                <div className="mo-terms__check">
+                <label className="mo-terms__check" htmlFor={boxId}>
                   <input
                     id={boxId}
                     type="checkbox"
@@ -279,8 +275,8 @@ export function TermsScreen({
                       setTicked(next);
                     }}
                   />
-                  <label htmlFor={boxId}>{first.texts[lang].checkbox}</label>
-                </div>
+                  <span>{first.texts[lang].checkbox}</span>
+                </label>
                 <p className="mo-terms__links">
                   {b.docs.map((d) => (
                     <button

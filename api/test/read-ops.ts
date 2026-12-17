@@ -411,6 +411,7 @@ export const READ_OPS = new Set([
   'inbox.list',
   'inbox.counts',
   'inbox.get',
+  'inbox.bill_arithmetic',
   'inbox.bin_list',
   'inbox_public.status',
   'inbox_links.list',

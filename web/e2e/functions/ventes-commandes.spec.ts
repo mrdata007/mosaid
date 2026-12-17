@@ -1,6 +1,7 @@
 // ventes.md — Commandes (bons de commande) record rows.
 import { test, type Page } from '@playwright/test';
 import { roleContext } from './ui.js';
+import { checkSalesMail } from './sales-mail.js';
 import { apiFor, clickForPdf, expect, fmt, gearItems, module_, openMenu, pdfText, ready, Skip, take, takeBy, watch } from './kit.js';
 
 let page: Page | undefined;
@@ -47,8 +48,17 @@ test('ventes: commandes record', async ({ browser }) => {
     expect(inv.ttcCentimes).toBeGreaterThan(0);
   });
 
-  await m.row(S, 'Envoyer la facture pro forma', async () => { throw new Skip('not in live: replica stub'); });
-  await m.row(S, 'Envoyer par e-mail', async () => { throw new Skip('not in live: replica stub on the order form'); });
+  for (const kind of ['order_proforma', 'order'] as const) {
+    await m.row(S, kind === 'order' ? 'Envoyer par e-mail' : 'Envoyer la facture pro forma', async () => {
+      const { orderId } = await takeBy('order', async (x) => (await order(x.orderId)).status === 'open');
+      await go(orderId);
+      const before = await order(orderId);
+      await checkSalesMail(page!, kind, orderId, before.displayNumber);
+      const after = await order(orderId);
+      expect(after.invoices).toEqual(before.invoices);
+      expect(after.status).toBe('open');
+    });
+  }
 
   await m.row(S, 'Aperçu', async () => {
     const c = take('order');

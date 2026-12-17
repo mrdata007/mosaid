@@ -1,4 +1,4 @@
-// Send a quote or a confirmed invoice by e-mail from Ventes (migration 1452, flow gap #2).
+// Sales e-mail includes quotes, orders, their non-fiscal pro formas and posted invoices or credits.
 // Routes, not ops: they make the PDF and call the mailer on the server (api/src/sales-send/routes.ts).
 //   POST /v1/sales/send-document/prepare  what the preview shows (nothing is sent)
 //   POST /v1/sales/send-document          sends: marks a draft quote as sent first, attaches the same PDF as
@@ -7,11 +7,16 @@ import { z } from 'zod';
 import { Id, Timestamp } from './common.js';
 import { MailLanguage } from './mail.js';
 
-export const SalesSendKind = z.enum(['quote', 'invoice']);
+export const SalesSendKind = z.enum(['quote', 'invoice', 'quote_proforma', 'order_proforma', 'order']);
+export type SalesSendKind = z.infer<typeof SalesSendKind>;
+
+export function isProForma(kind: SalesSendKind): boolean {
+  return kind === 'quote_proforma' || kind === 'order_proforma';
+}
 
 export const SalesSendPrepareInput = z.strictObject({ kind: SalesSendKind, id: Id });
 
-/** What the preview shows. `customerEmail` / `companyEmail` null = the send is refused (the dialog says why). */
+/** A customer address can be typed in the preview. A company Reply-To is required. */
 export const SalesSendPrepared = z.strictObject({
   kind: SalesSendKind,
   id: Id,
@@ -50,8 +55,8 @@ export const SalesSendOutput = z.strictObject({
 
 // The words of the e-mail that both sides need (the server sends them, the preview shows them): one source.
 const WORDS = {
-  fr: { quote: 'Devis', invoice: 'Facture', credit_note: 'Avoir' },
-  ar: { quote: 'عرض سعر', invoice: 'فاتورة', credit_note: 'إشعار دائن' },
+  fr: { quote: 'Devis', invoice: 'Facture', credit_note: 'Avoir', order: 'Bon de commande', quote_proforma: 'Facture pro forma', order_proforma: 'Facture pro forma' },
+  ar: { quote: 'عرض سعر', invoice: 'فاتورة', credit_note: 'إشعار دائن', order: 'طلبية', quote_proforma: 'فاتورة أولية', order_proforma: 'فاتورة أولية' },
 } as const;
 
 // \s covers CR, LF and the Unicode line / paragraph separators: no line break survives into a subject or a file name
@@ -63,7 +68,11 @@ export function salesMailSubject(kind: keyof typeof WORDS.fr, lang: 'fr' | 'ar',
 }
 
 /** The attachment's name from the printed number: "DV-2026-0001.pdf" (letters, digits, dot, dash, underscore only). */
-export function salesPdfName(kind: 'quote' | 'invoice', number: string | null): string {
+export function salesPdfName(kind: SalesSendKind, number: string | null): string {
+  if (isProForma(kind)) {
+    const source = number ? '-' + oneLine(number).replace(/[^A-Za-z0-9._-]/g, '_') : '';
+    return `Pro-forma${source}.pdf`;
+  }
   const base = oneLine(number ?? WORDS.fr[kind]).replace(/[^A-Za-z0-9._-]/g, '_') || WORDS.fr[kind];
   return `${base}.pdf`;
 }

@@ -32,13 +32,15 @@ const fields = { documentDate: '2026-12-10', dueDate: null, partnerName: 'Atlas'
   totalCentimes: 12000, vatCentimes: 2000, reference: 'PRIVATE-REF', lowConfidence: [],
   lines: [{ qty: 1, totalCentimes: 12000, description: 'PRIVATE-OCR' }] };
 function readDoc(change: object = {}, supplier: object = {}): ReadOp {
+  const { arithmetic, ...doc } = { arithmetic: { revision: 1, ht: 10000, vat: 2000, lines: [{ ht: 10000, unit: 10000, rate: 2000 }] }, ...change };
   return (async (op, input) => {
+    if (op.name === 'inbox.bill_arithmetic') return arithmetic;
     if (op.name === 'me.permissions') return ['inbox.process', 'purchases.view', 'purchases.draft', 'partners.view'];
     if (op.name === 'inbox.get') {
-      expect(input).toEqual({ id: itemId, includeArithmetic: true });
+      expect(input).toEqual({ id: itemId });
       return { id: itemId, full: true, hrGate: 'clear', class: 'supplier_invoice', status: 'needs_check',
         partnerId: supplierId, matchBasis: 'name', checkReason: 'partner_suggested', firstFileId: randomUUID(),
-        files: [{}], arithmetic: { status: 'valid', codes: [] }, fields, ...change };
+        files: [{}], fields, ...doc };
     }
     if (op.name === 'suppliers.get') return { id: supplierId, active: true, name: 'Atlas', ...supplier };
     throw Error('unexpected operation');
@@ -54,7 +56,7 @@ it.each(['fr','ar'] as const)('previews verified amounts without OCR text (%s)',
 
 it.each([{ hrGate: 'pending' }, { full: false }, { external: true }, { linkedId: randomUUID() },
   { duplicateOf: randomUUID() }, { class: 'delivery_slip' }, { checkReason: 'duplicate_ref' },
-  { arithmetic: undefined }, { arithmetic: { status: 'mismatch' } }, { arithmetic: { status: 'incomplete' } },
+  { arithmetic: undefined }, { arithmetic: { ht: 9999, vat: 2000, lines: [{ ht: 9999, unit: 9999, rate: 2000 }] } }, { arithmetic: { vat: 2000, lines: [] } },
   { fields: { ...fields, lowConfidence: ['reference'] } }, { fields: { ...fields, partnerIce: 'invalid' } },
 ])('stops before preparing an ineligible draft (%#)', async change => {
   await expect(prepareInboxBill(readDoc(change), 'fr', itemId)).rejects.toThrow('manual_only');
