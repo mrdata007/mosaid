@@ -4,7 +4,7 @@ import {
   accountGet, bankAccountsList, bankStatementsList, calcStats, collectionQueue, collectionSettingsGet, financeAlertsList,
   instrumentBookAccounts, instrumentBooksList, issuedList, ledgerJournals, ledgerEntries, ledgerChecks, noticesOwnerAdmins, noticesOwnerNotActivated,
   payablesAging, paymentsProposals, statementAccounts, stockCountsList, supplierReturnsList, vatSummary,
-  aiConnectionsList, aiConnectionsMine, aiToolCallsList, driveRetention, payrollRunsList,
+  aiConnectionsList, aiConnectionsMine, aiCreditsStatus, aiToolCallsList, driveRetention, payrollRunsList,
   aiDraftsList, calcHome, calcAiDrafts, calcAiState, calcRatesAmounts, calcUnvaluedItems, calcPriceLists, calcSettingsGet, stockCountsAreaOptions,
   mailOutboxList, mailSettingsGet, mailPrefsGet, payrollOccasionalRate, payrollDtsYear, payrollDtsDeclarant, payrollDtsIdentities, payrollIrRemittances,
   ledgerAccounts, ledgerBalanceSheet, ledgerCpc, ledgerPeriods, ledgerSettings, ledgerTrialBalance, ledgerVatHistory, ledgerVatReview,
@@ -15,7 +15,7 @@ import {
 } from '@erp/contract';
 import { fixture, type FixtureEntry } from '../src/api/transport';
 import { PLAN_ACTIVE } from '../src/apps/fixtures';
-import { withOffers } from '../src/plan/__tests__/offers.fixtures';
+import { creditFixture, withOffers } from '../src/plan/__tests__/offers.fixtures';
 import { accueilServer } from '../src/apps/accueil/fixtures';
 import { chantiersServer } from '../src/apps/chantiers/fixtures';
 import { taxesServer } from '../src/apps/comptabilite/fixtures';
@@ -115,6 +115,7 @@ export async function scrollFixtures(page: Page) {
     fixture(collectionQueue, []),
     fixture(stockCountsList, { rows: [], groups: [], totals: null, total: 0 }),
     fixture(supplierReturnsList, { rows: [], groups: [], totals: null, total: 0 }),
+    fixture(aiCreditsStatus, creditFixture()),
     fixture(aiConnectionsList, []), fixture(aiConnectionsMine, []), fixture(aiToolCallsList, []),
     fixture(payrollRunsList, []),
     fixture(driveRetention, { binDays: 30, refusedPhotoDays: 7, leftWorkerMonths: 12, unattachedHours: 24 }),

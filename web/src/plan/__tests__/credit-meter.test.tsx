@@ -147,7 +147,7 @@ describe('credit choices', () => {
     const { rerender } = render(<BillingPeriod period="monthly" onChange={change} freeMonths={2} />);
     const monthly = screen.getByRole('button', { name: 'شهري', pressed: true });
     const semiannual = screen.getByRole('button', { name: '6 أشهر', pressed: false });
-    const annual = screen.getByRole('button', { name: /سنوي.*شهران مجاناً/, pressed: false });
+    const annual = screen.getByRole('button', { name: /سنوي.*أشهر مجانية \(2\)/, pressed: false });
     await user.tab();
     expect(monthly).toHaveFocus();
     await user.tab();
@@ -162,7 +162,8 @@ describe('credit choices', () => {
     await user.keyboard('{Enter}');
     expect(change).toHaveBeenCalledTimes(2);
     expect(change).toHaveBeenLastCalledWith('yearly');
-    rerender(<BillingPeriod period="yearly" onChange={change} freeMonths={2} />);
+    rerender(<BillingPeriod period="yearly" onChange={change} freeMonths={3} />);
+    expect(annual).toHaveAccessibleName(/سنوي.*أشهر مجانية \(3\)/);
     expect(semiannual).toHaveAttribute('aria-pressed', 'false');
     expect(annual).toHaveAttribute('aria-pressed', 'true');
     expect(monthly).toHaveAttribute('aria-pressed', 'false');
