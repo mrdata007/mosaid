@@ -41,7 +41,7 @@ export const TOPICS = [
   ['facture-avoir-retour-client', 'factures', 'comptabilite-facturation-maroc.html', 'ar-mouhasaba-fawtara.html', 'Facture d’avoir après un retour client', '2026-12-05'],
   ['avenant-marche-public-travaux', 'marches', 'logiciel-marches-publics-maroc.html', 'ar-safaqat-oumoumia.html', 'Avenant d’un marché de travaux publics', '2026-12-05'],
   ['retenue-source-prestations-services-maroc', 'factures', 'comptabilite-facturation-maroc.html', null, 'Retenue à la source sur les prestations de services en 2027', '2026-12-05'],
-  ['revision-prix-marches-publics-travaux', 'marches', 'logiciel-marches-publics-maroc.html', null, 'Révision des prix d’un marché public de travaux', '2026-12-17'],
+  ['revision-prix-marches-publics-travaux', 'marches', 'logiciel-marches-publics-maroc.html', 'ar-safaqat-oumoumia.html', 'Révision des prix d’un marché public de travaux', '2026-12-17'],
   ['frais-tpe-rapprochement-carte-maroc', 'factures', 'comptabilite-facturation-maroc.html', null, 'Frais TPE et rapprochement des versements par carte', '2026-12-05'],
   ['cout-importation-rendu-depot-maroc', 'terrain', 'logiciel-gestion-stock-achats.html', null, 'Coût rendu au dépôt d’une importation', '2026-12-05'],
   ['planifier-ordres-fabrication-atelier', 'terrain', 'logiciel-gestion-production-atelier.html', null, 'Planifier les ordres de fabrication et les besoins en matières', '2026-12-05'],
