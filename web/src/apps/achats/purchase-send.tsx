@@ -15,6 +15,26 @@ import '../ventes/send-document.css';
 
 const URL = '/v1/purchases/send-document';
 type Lang = 'fr' | 'ar';
+
+// The message language belongs to the recipient. Both templates travel with this lazy
+// dialog even if the buyer has only loaded the French interface.
+function purchaseMessage(kind: 'rfq' | 'purchase_order', lang: Lang, p: {
+  supplierName: string; displayNumber: string | null; companyName: string;
+}): string {
+  const rfq = kind === 'rfq';
+  const number = p.displayNumber ?? '';
+  if (lang === 'ar') {
+    const body = rfq
+      ? 'يرجى تزويدنا بالأسعار وآجال التسليم للمواد الواردة في الملف المرفق.'
+      : `نرفق لكم أمر الشراء ${number}. يرجى تأكيد الاستلام.`;
+    return [`مرحباً ${p.supplierName}،`, '', body, '', p.companyName].join('\n');
+  }
+  const body = rfq
+    ? 'Merci de nous communiquer vos prix et vos délais de livraison pour les articles du document joint.'
+    : `Vous trouverez en pièce jointe notre bon de commande ${number}. Merci de nous confirmer sa réception.`;
+  return [`Bonjour ${p.supplierName},`, '', body, '', p.companyName].join('\n');
+}
+
 const ADDRESS = /^[^\s@,;<>"']+@[^\s@,;<>"']+\.[^\s@,;<>"']+$/;
 
 type ErrorKey = 'inProgress' | 'quota' | 'unavailable' | 'failed' | 'badAddress' | 'noCompanyEmail' | 'forbidden' | 'changed' | 'generic';
@@ -96,10 +116,7 @@ export default function PurchaseSendDialog({ rec, onClose }: { rec: PurchaseOrde
 
   const address = (to ?? p.supplierEmail ?? '').trim();
   const noCardEmail = p.supplierEmail === null;
-  const text = messages[language] ?? buy(kind === 'rfq' ? 'mail.rfqMessage' : 'mail.orderMessage', {
-    lng: language, supplier: p.supplierName, company: p.companyName, number: p.displayNumber ?? '',
-    interpolation: { escapeValue: false },
-  });
+  const text = messages[language] ?? purchaseMessage(kind, language, p);
   const subject = purchaseMailSubject(kind, language, p.displayNumber, p.companyName);
   const addressOk = address.length <= 254 && ADDRESS.test(address);
   const textOk = text.trim() !== '';

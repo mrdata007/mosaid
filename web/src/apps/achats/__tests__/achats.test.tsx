@@ -134,9 +134,14 @@ describe('supplier mail actions', () => {
       expect(preview).toHaveTextContent(rfq ? 'طلب عرض سعر' : 'أمر شراء');
       const message = screen.getByLabelText('Message');
       expect(message).toHaveAttribute('dir', 'rtl');
+      expect(screen.getByTestId('send-preview-body')).toHaveTextContent(rfq ? 'آجال التسليم' : 'نرفق لكم أمر الشراء');
       await user.clear(message);
       await user.type(message, 'اختبار');
       expect(preview).toHaveTextContent('اختبار');
+      await user.click(screen.getByRole('button', { name: 'Français' }));
+      expect(screen.getByTestId('send-preview-body')).toHaveTextContent(rfq ? 'délais de livraison' : 'bon de commande');
+      await user.click(screen.getByRole('button', { name: 'العربية' }));
+      expect(message).toHaveValue('اختبار');
       await user.click(screen.getByRole('button', { name: 'Envoyer' }));
       await waitFor(() => expect(calls(url)).toHaveLength(1));
       expect(calls(url)[0]!.input).toEqual({
