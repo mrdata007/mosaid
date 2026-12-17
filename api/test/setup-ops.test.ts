@@ -1401,11 +1401,26 @@ const BODIES: Record<string, () => Promise<object>> = {
   // 1421 Calculateur phase 2d: the card's calculations and « Calculer »
   'opportunities.calcs': async () => ({ opportunityId: await crmCard() }),
   'opportunities.create_calc': async () => ({ clientEventId: randomUUID(), opportunityId: await crmCard() }),
+  'contact_directory.list': async () => ({}),
+  'contact_directory.save': async () => ({
+    clientEventId: randomUUID(), target: { id: null, revision: null },
+    entry: { details: { kind: 'tag', color: 4 }, name: `Contact ${uniq()}`, active: true },
+  }),
+  'contact_classification.get': async () => ({ kind: 'customer', id: customer }),
+  'contact_classification.save': async () => ({
+    clientEventId: randomUUID(), partner: { kind: 'customer', id: await newCustomer() }, revision: null,
+    classification: { tagIds: [], titleId: null, industryId: null, countryId: null, regionId: null, bankId: null },
+  }),
   'crm_stages.list': async () => ({}),
   'crm_stages.save': async () => ({ id: (await crmStageIds())[0]!, name: 'Nouveau' }),
   'crm_stages.reorder': async () => ({ stageIds: await crmStageIds() }),
   'crm_lost_reasons.list': async () => ({}),
   'crm_lost_reasons.save': async () => ({ name: `Motif ${uniq()}` }),
+  'crm_teams.list': async () => ({}),
+  'crm_teams.save': async () => ({
+    clientEventId: randomUUID(), target: { id: null, revision: null },
+    team: { name: `Équipe ${uniq()}`, active: true, leaderId: A.userIds.owner, memberIds: [A.userIds.owner] },
+  }),
   'crm_tags.list': async () => ({}),
   'crm_tags.save': async () => ({ name: `Tag ${uniq()}`, color: 3 }),
   // Imports (0195): data.import. An unknown job -> not_found past the guard.

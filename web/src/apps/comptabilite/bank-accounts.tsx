@@ -12,7 +12,7 @@ import {
   readRib,
   type OpOutput,
 } from '@erp/contract';
-import { useId, useState } from 'react';
+import { useId, useState, type ReactNode } from 'react';
 import { useApiClient, useOp } from '../../api/query';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../shell/context';
@@ -224,7 +224,7 @@ function SetDefaultDialog({ account, onClose }: { account: BankAccount; onClose:
   );
 }
 
-export function BankAccounts() {
+export function BankAccounts({ summary }: { summary?: ReactNode } = {}) {
   const action = useAction();
   const label = useLabel();
   const granted = usePermissions();
@@ -253,6 +253,7 @@ export function BankAccounts() {
         }
       />
       <div className="o-content o-pf-content">
+        {summary}
         {q.isPending ? (
           <Loading rows={3} />
         ) : q.error ? (

@@ -936,7 +936,7 @@ html[data-theme="dark"] .mo-asst-panel {
   }
 }
 
-@media (width >= 64em) and (height < 35em) {
+@media (width >= 64em) {
   [data-customer] .o-webclient:has(.design-rail) .mo-asst-panel[data-side="start"] {
     inset-inline-start: calc(var(--design-gap) + var(--design-rail) + var(--mo-s-4));
   }

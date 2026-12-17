@@ -18,6 +18,15 @@ const none = () => new Set<string>();
 const ids = (text: string, granted: string[]) => findPages(APPS, new Set(granted), text, label, none).map((p) => p.id);
 
 describe('findPages', () => {
+  it.each(['civilites', "secteurs d'activité", 'régions', 'groupes de pays', 'BIC', 'وسوم جهات الاتصال', 'الألقاب', 'مجموعات البلدان'])(
+    'offers the Contacts directory for %s to partner editors only',
+    (word) => {
+      expect(ids(word, ['partners.view', 'partners.edit'])).toContain('contacts/classement');
+      expect(ids(word, ['partners.view'])).not.toContain('contacts/classement');
+      expect(ids(word, ['partners.edit'])).not.toContain('contacts/classement');
+    },
+  );
+
   it.each(['compter', 'compter une zone', 'عدّ المخزون', 'عد المخزون'])('finds stock counts by task with the same rights as the menu (%s)', (word) => {
     expect(ids(word, ['stock.view_movements'])).toContain('inventaire/ajustements');
     expect(ids(word, ['sales.view'])).not.toContain('inventaire/ajustements');

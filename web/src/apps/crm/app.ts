@@ -2,9 +2,10 @@
 // the screens load on first use (screens.ts, one lazy chunk). Live: Mon pipeline (CR-01 drag board by stage, CR-02
 // list, CR-10 form), Mes activités (CR-04), Mes devis / Clients (the Ventes screens), Prévision (CR-20, cards by
 // month of expected close), Analyse du pipeline (CR-21, grouped list with the server's sums), Étapes, Étiquettes
-// (CR-31) and Motifs de la perte (CR-32). Replica build only: Équipes (CR-03 / CR-30), Paramètres (CR-90). Rights:
+// (CR-31), Motifs de la perte (CR-32), Paramètres (CR-90) and the sales roster (CR-03 / CR-30). Rights:
 // crm.view opens the app (own cards; crm.view_all every card), crm.manage writes cards and tags, crm.configure
 // (admin template) the stages and lost reasons; the database decides.
+import { showStubs } from '../../views/replica';
 import type { PermissionCode } from '../permissions';
 import type { ActionDef, AppDef, LabelKey, MenuNode, ViewType } from '../registry';
 
@@ -20,9 +21,15 @@ export const CRM: AppDef = {
   hue: 'teal',
   needs: ['crm.view'],
   menu: [
-    head('ventes-menu', [leaf('pipeline'), leaf('mes-activites'), leaf('mes-devis'), leaf('equipes', 'equipes', true), leaf('clients')]),
+    head('ventes-menu', [
+      leaf('pipeline'), leaf('mes-activites'), leaf('mes-devis'),
+      // Keep the reference preview for a representative. Only roster managers may open the live editor.
+      leaf('equipes', 'apercu-equipes', true),
+      ...(showStubs() ? [] : [{ id: 'gestion-equipes', labelKey: m('equipes'), action: 'equipes' }]),
+      leaf('clients'),
+    ]),
     head('analyse-menu', [leaf('prevision'), leaf('analyse')]),
-    head('configuration-menu', [leaf('parametres', 'parametres', true), leaf('etapes'), leaf('etiquettes'), leaf('motifs')]),
+    head('configuration-menu', [leaf('parametres'), leaf('etapes'), leaf('etiquettes'), leaf('motifs')]),
   ],
   loadScreens: () => import('./screens').then((x) => x.SCREENS),
   actions: {
@@ -40,7 +47,8 @@ export const CRM: AppDef = {
     etapes: act(m('etapes'), ['crm.configure']),
     etiquettes: act(m('etiquettes'), ['crm.manage']),
     motifs: act(m('motifs'), ['crm.configure']),
-    equipes: act(m('equipes'), ['crm.manage']),
+    'apercu-equipes': act(m('equipes'), ['crm.manage'], [], { replicaOnly: true }),
+    equipes: act(m('equipes'), ['crm.configure', 'crm.view_all', 'users.manage']),
     parametres: act(m('parametres'), ['crm.configure']),
   },
 };

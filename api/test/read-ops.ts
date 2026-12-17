@@ -279,9 +279,12 @@ export const READ_OPS = new Set([
   'opportunities.aggregate',
   'opportunities.get',
   'opportunities.calcs',
+  'contact_classification.get',
+  'contact_directory.list',
   'crm_stages.list',
   'crm_lost_reasons.list',
   'crm_tags.list',
+  'crm_teams.list',
   // Pointage (0080)
   'attendance.sheet_get',
   'attendance.list',

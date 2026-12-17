@@ -2,9 +2,11 @@
 // Comptabilité records: the same list, kanban and form definitions (no second copy of a partner screen).
 // Catalogues first (i18n/index.ts): the text these screens read loads with them.
 import '../../i18n/ns/contacts';
+import '../../i18n/ns/crm';
 import '../../i18n/ns/compta';
 import '../../i18n/ns/ventes';
 import '../../i18n/ns/views';
+import { lazy } from 'react';
 import { i18n } from '../../i18n';
 import { defineKanban } from '../../views/kanban/types';
 import type { AppScreens } from '../registry';
@@ -16,14 +18,28 @@ import { withPartnerFieldMessages } from './form';
 import { DirectoryFilters, invoiceCaption, PartnerCard } from './Directory';
 import './contacts.css';
 
+const CustomerClassification = lazy(() => import('./ClassificationPanel').then((m) => ({ default: m.CustomerClassification })));
+const SupplierClassification = lazy(() => import('./ClassificationPanel').then((m) => ({ default: m.SupplierClassification })));
+const classification = {
+  id: 'classification',
+  labelKey: 'contacts:config.tab',
+  needs: ['partners.view', 'partners.edit'],
+  when: (rec: { id: string } | null) => rec !== null,
+} as const;
+
 // G10: the same forms, with the field messages of form.ts (phone rule, one message per legal id).
 const CONTACT_FORM = withPartnerFieldMessages({
   ...CLIENT_FORM,
+  tabs: [...CLIENT_FORM.tabs, { ...classification, panel: CustomerClassification }],
   smartButtons: row => customerSmartButtons(row).map(button => button.id === 'invoices'
     ? { ...button, searchCaption: invoiceCaption(row) }
     : button),
 });
-const SUPPLIER_FORM = withPartnerFieldMessages(supplierFormDef(CLIENT_FORM as never));
+const supplier = supplierFormDef(CLIENT_FORM as never);
+const SUPPLIER_FORM = withPartnerFieldMessages({
+  ...supplier,
+  tabs: [...supplier.tabs, { ...classification, needs: [...classification.needs, 'purchases.view'], panel: SupplierClassification }],
+});
 
 // Keep the dialling prefix and spaced groups together, including in an Arabic card.
 export function contactSubtitle(phone: string | null, city: string): string {
@@ -49,8 +65,14 @@ const suppliers = defineKanban({
   subtitle: (row) => contactSubtitle(row.phone, FOURNISSEURS_KANBAN.subtitle(row)),
 });
 
+const ContactAccounts = lazy(() => import('./ContactAccounts').then((mod) => ({ default: mod.ContactAccounts })));
+
+const DirectorySettings = lazy(() => import('./DirectorySettings').then((mod) => ({ default: mod.DirectorySettings })));
+
 export const SCREENS: AppScreens = {
   contacts: { list: CLIENTS_LIST, kanban: customers, form: CONTACT_FORM },
   fournisseurs: { list: FOURNISSEURS_LIST, kanban: suppliers, form: SUPPLIER_FORM },
-  ...Object.fromEntries(Object.entries(CONFIG_LISTS).map(([id, list]) => [id, { list }])),
+  ...Object.fromEntries(Object.entries(CONFIG_LISTS).map(([id, list]) => [id, { list, page: DirectorySettings }])),
+  classement: { page: DirectorySettings },
+  'comptes-bancaires': { page: ContactAccounts },
 };
