@@ -79,14 +79,14 @@
   border-radius: var(--mo-r-full);
 }
 .o-directory-dot[data-color="0"] { background: transparent; }
-.o-directory-dot[data-color="1"] { background: var(--mo-danger); }
-.o-directory-dot[data-color="2"] { background: var(--mo-warn); }
-.o-directory-dot[data-color="3"] { background: color-mix(in oklch, var(--mo-warn) 65%, var(--mo-ok)); }
+.o-directory-dot[data-color="1"] { background: var(--o-color-badge-danger); }
+.o-directory-dot[data-color="2"] { background: var(--o-color-badge-warning); }
+.o-directory-dot[data-color="3"] { background: color-mix(in oklch, var(--o-color-badge-warning) 65%, var(--o-color-badge-success)); }
 .o-directory-dot[data-color="4"] { background: var(--mo-app-teal); }
 .o-directory-dot[data-color="5"] { background: var(--mo-app-violet); }
-.o-directory-dot[data-color="6"] { background: color-mix(in srgb, var(--mo-danger) 50%, var(--mo-warn-bg)); }
-.o-directory-dot[data-color="7"] { background: color-mix(in srgb, var(--mo-app-teal) 50%, var(--mo-ok)); }
+.o-directory-dot[data-color="6"] { background: color-mix(in srgb, var(--o-color-badge-danger) 50%, var(--o-color-badge-warning)); }
+.o-directory-dot[data-color="7"] { background: color-mix(in srgb, var(--mo-app-teal) 50%, var(--o-color-badge-success)); }
 .o-directory-dot[data-color="8"] { background: var(--mo-app-blue); }
 .o-directory-dot[data-color="9"] { background: var(--mo-app-pink); }
-.o-directory-dot[data-color="10"] { background: var(--mo-ok); }
+.o-directory-dot[data-color="10"] { background: var(--o-color-badge-success); }
 .o-directory-dot[data-color="11"] { background: color-mix(in srgb, var(--mo-app-violet) 45%, var(--mo-indigo-50)); }
