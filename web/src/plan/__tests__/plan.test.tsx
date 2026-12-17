@@ -254,11 +254,11 @@ describe('/abonnement', () => {
     expect(screen.queryByText(/Prix sur demande/)).toBeNull();
     // the amounts are isolated left-to-right (U+2066 / U+2069) and may carry a narrow no-break space
     const text = (c: HTMLElement) => c.textContent!.replace(/[\u2066\u2069]/g, '').replace(/[\s\u202f]+/g, ' ');
-    expect(text(cards[0]!)).toContain('1 076,40 DH TTC par trimestre');
-    expect(text(cards[0]!)).toContain('soit 897,00 DH HT + TVA 20 %');
+    expect(text(cards[0]!)).toContain('2 152,80 DH TTC pour 6 mois');
+    expect(text(cards[0]!)).toContain('soit 1 794,00 DH HT + TVA 20 %');
     expect(text(cards[0]!)).toContain('Ou 3 588,00 DH TTC par an (2 990,00 DH HT) : 12 mois pour le prix de 10.');
-    expect(text(cards[1]!)).toContain('2 876,40 DH TTC par trimestre');
-    expect(text(cards[2]!)).toContain('5 396,40 DH TTC par trimestre');
+    expect(text(cards[1]!)).toContain('5 752,80 DH TTC pour 6 mois');
+    expect(text(cards[2]!)).toContain('10 792,80 DH TTC pour 6 mois');
     expect(text(cards[2]!)).toContain('Jusqu\'à 25 utilisateurs');
     expect(text(cards[2]!)).toContain('600 documents lus par Mosaid IA par mois');
     for (const c of cards) expect(within(c).queryByRole('link')).toBeNull();

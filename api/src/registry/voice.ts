@@ -1,6 +1,6 @@
 // Voice settings (0110): voice.status, company.set_voice (owner only), voice.set_language (own).
 // Names spoken at run time (0111): internal ops used only by POST /v1/voice/name (api/src/voice/).
-import { defineOp, VOICE_MONTHLY_CAP_MICRO_USD, VOICE_PACK_VERSION, Voice, VoiceLanguage, companySetVoice, voiceSetLanguage, voiceStatus, z } from '@erp/contract';
+import { PricingTier, defineOp, VOICE_MONTHLY_CAP_MICRO_USD, VOICE_PACK_VERSION, Voice, VoiceLanguage, companySetVoice, voiceSetLanguage, voiceStatus, z } from '@erp/contract';
 import { ApiError } from '../errors.js';
 import { registerOp, type RegistryEntry } from '../op-registry.js';
 import { ok, str, strOrNull } from '../rows.js';
@@ -70,7 +70,7 @@ const NameRow = {
 export const voiceNameLookup = defineOp({
   name: 'voice.name_lookup',
   input: z.strictObject(NameKey),
-  output: z.strictObject({ status: z.enum(['stored', 'missing', 'off']), ...NameRow }),
+  output: z.strictObject({ status: z.enum(['stored', 'missing', 'off']), exhaustedTier: PricingTier.nullable(), ...NameRow }),
   shop: true,
 });
 
@@ -103,13 +103,15 @@ const nameRow = (r: Record<string, unknown>) => ({
 
 export const VOICE_INTERNAL_ENTRIES = [
   registerOp(voiceNameLookup, {
-    sql: `SELECT * FROM app.voice_name_lookup($1, $2, $3)`,
+    sql: `SELECT v.*, CASE WHEN v.status='missing' THEN
+             (SELECT b->>'currentTier' FROM app.ai_credits_status() AS b WHERE b->>'throttleState'='exhausted')
+           END AS exhausted_tier FROM app.voice_name_lookup($1, $2, $3) v`,
     params: (i) => [i.lang, i.pack, i.text],
     guard: 'member',
     map: (rows) => {
       const r = rows[0];
       if (!r) throw new ApiError(403, 'not_member');
-      return { status: str(r.status) as 'stored' | 'missing' | 'off', ...nameRow(r) };
+      return { status: str(r.status) as 'stored' | 'missing' | 'off', exhaustedTier: PricingTier.nullable().parse(r.exhausted_tier), ...nameRow(r) };
     },
   }),
   registerOp(voiceNameBegin, {

@@ -167,7 +167,7 @@ describe('login limit enforcement (0421)', () => {
 describe('AI document monthly quota, budget cap, and +100 doc packs (0422)', () => {
   it('enforces monthly AI doc quota in intake.read_reserve and lifts both quota and USD cap when staff adds a pack', async () => {
     const co = await createMinimalCompany('Quota AI SARL');
-    await t.asAdmin(q => q("UPDATE companies SET plan_state='active' WHERE id=const co = await createMinimalCompany('Quota AI SARL');", [co.companyId]));
+    await t.asAdmin(q => q("UPDATE companies SET plan_state='active' WHERE id=$1", [co.companyId]));
     // 1131: this test is about quotas, not terms: the owner has accepted the AI data text (the wall is open)
     await t.asAdmin((q) => acceptTestAiData(q, co.companyId, co.ownerId));
     await asStaff((q) => q('SELECT staff.set_plan_tier_once($1, $2, $3, $4, $5)', [explToken, randomUUID(), co.companyId, 'atelier', 'client en formule atelier']));
@@ -224,7 +224,7 @@ describe('AI document monthly quota, budget cap, and +100 doc packs (0422)', () 
     )[0]!.r;
     expect(packReplay.extraAiDocs).toBe(100);
 
-    // Budget cap is now 0.80 + 4 = 4.80 USD (plan default after 0912 + one 4 USD pack).
+    // Budget cap is now 8 + 4 = 12 USD (paid Basic plus one document pack).
     const limitAfter = await t.asAdmin((q) => q<{ l: string }>('SELECT app._ai_limit($1)::text AS l', [co.companyId]));
     expect(limitAfter[0]!.l).toBe('12000000');
 
@@ -241,7 +241,7 @@ describe('AI document monthly quota, budget cap, and +100 doc packs (0422)', () 
   });
 });
 
-describe('Atelier AI budget is 8 USD (0912)', () => {
+describe('Basic AI budget is 8 USD (1560)', () => {
   const limit = (companyId: string) => t.asAdmin((q) => q<{ l: string }>('SELECT app._ai_limit($1)::text AS l', [companyId])).then((r) => r[0]!.l);
   const setTier = (companyId: string, tier: string) =>
     asStaff((q) => q('SELECT staff.set_plan_tier_once($1, $2, $3, $4, $5)', [explToken, randomUUID(), companyId, tier, 'test budget 0912']));
@@ -271,7 +271,7 @@ describe('Atelier AI budget is 8 USD (0912)', () => {
 
   it('never touches a manual per-company budget (ai_budgets row stays as staff set it)', async () => {
     const co = await createMinimalCompany('Atelier Override SARL');
-    await t.asAdmin(q => q("UPDATE companies SET plan_state='active' WHERE id=const co = await createMinimalCompany('Atelier Override SARL');", [co.companyId]));
+    await t.asAdmin(q => q("UPDATE companies SET plan_state='active' WHERE id=$1", [co.companyId]));
     await setTier(co.companyId, 'atelier');
     await t.asAdmin((q) => q('SELECT app.admin_set_ai_budget($1, 3000000)', [co.companyId]));
     expect(await limit(co.companyId)).toBe('3000000');
@@ -294,7 +294,7 @@ describe('Trial AI budget (1560)', () => {
     const trialMarches = await createMinimalCompany('Trial Marches SARL');
     await setTier(trialMarches.companyId, 'marches');
 
-    // Real trial companies (plan_state = 'trial', not in app.test_companies) get Atelier's 800 000 micro-USD.
+    // Real trial companies (plan_state = 'trial', not in app.test_companies) get the 800 000 micro-USD trial cap.
     expect(await limit(trialPro.companyId)).toBe('800000');
     expect(await limit(trialMarches.companyId)).toBe('800000');
 
@@ -312,7 +312,7 @@ describe('Trial AI budget (1560)', () => {
     );
     expect(await limit(trialPro.companyId)).toBe('4800000');
 
-    // Explicit staff ai_budgets override still takes precedence on trial companies, and NULL reverts to Atelier (0.80 USD).
+    // Explicit staff ai_budgets override still takes precedence on trial companies, and NULL restores the trial default (0.80 USD).
     await t.asAdmin((q) => q('SELECT app.admin_set_ai_budget($1, 8000000)', [trialMarches.companyId]));
     expect(await limit(trialMarches.companyId)).toBe('8000000');
     await t.asAdmin((q) => q('SELECT app.admin_set_ai_budget($1, 0)', [trialMarches.companyId]));

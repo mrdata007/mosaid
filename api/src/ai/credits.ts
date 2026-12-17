@@ -8,7 +8,7 @@ export async function creditStatus(exec: ExecDeps, token: string): Promise<AiCre
   return AiCreditStatus.parse(result);
 }
 
-export function exhausted(reply: FastifyReply, status: AiCreditStatus) {
+export function exhausted(reply: FastifyReply, status: Pick<AiCreditStatus, 'upgradeOptions' | 'topupPacks'>) {
   return reply.header('cache-control', 'no-store').code(402).send({
     code: 'AI_CREDITS_EXHAUSTED', upgrade_options: status.upgradeOptions, topup_packs: status.topupPacks,
   });

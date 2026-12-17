@@ -60,7 +60,8 @@ describe('plan names and prices', () => {
     await screen.findByRole('heading', { level: 1, name: i18n.t('plan:offers.title') });
     const cards = [...document.querySelectorAll('.o-offer')] as HTMLElement[];
     expect(cards.map((c) => within(c).getByRole('heading', { level: 2 }).textContent)).toEqual(['أتولييه', 'برو', 'الصفقات']);
-    expect(plain(cards[1]!)).toContain('2 876,40 DH');
+    expect(plain(cards[1]!)).toContain('5 752,80 DH');
+    expect(plain(cards[1]!)).toContain('لمدة 6 أشهر');
     expect(plain(cards[1]!)).toContain('بعد احتساب الضريبة');
     expect(document.body.textContent).not.toMatch(/[٠-٩۰-۹]/);
   });
@@ -89,7 +90,7 @@ describe('1518: the terms of the site (quarterly or yearly, transfer only, setup
       'Mise en service : 3 990,00 DH HT (4 788,00 DH TTC), une seule fois, sur la première facture trimestrielle. Offerte avec l’abonnement annuel.',
     ]);
     const terms = plain(document.querySelector('.o-offers__terms'));
-    expect(terms).toContain('par trimestre ou par an');
+    expect(terms).toContain('par semestre ou par an');
     expect(terms).toContain('Pas de paiement au mois.');
     expect(terms).toContain('virement bancaire uniquement : pas de chèque, pas de carte');
     expect(terms).toContain('import de vos données');
@@ -143,9 +144,9 @@ describe('1518: the terms of the site (quarterly or yearly, transfer only, setup
 });
 
 // review C of #646: a company still on an old monthly choice is never asked for a monthly amount (staff could not record it)
-describe('a legacy monthly company: monthly payment has ended, the next payment is quarterly or yearly', () => {
-  const QUARTER = { period: 'quarterly' as const, amountHtCentimes: 89700, setupHtCentimes: 0, vatCentimes: 17940, amountTtcCentimes: 107640 };
-  const QUARTER_FIRST = { period: 'quarterly' as const, amountHtCentimes: 89700, setupHtCentimes: 99000, vatCentimes: 37740, amountTtcCentimes: 226440 };
+describe('a legacy monthly company: monthly payment has ended, the next payment is semiannual or yearly', () => {
+  const HALF = { period: 'semiannual' as const, amountHtCentimes: 179400, setupHtCentimes: 0, vatCentimes: 35880, amountTtcCentimes: 215280 };
+  const LEGACY = { period: 'quarterly' as const, amountHtCentimes: 89700, setupHtCentimes: 0, vatCentimes: 17940, amountTtcCentimes: 107640 };
   const YEAR = { period: 'yearly' as const, amountHtCentimes: 299000, setupHtCentimes: 0, vatCentimes: 59800, amountTtcCentimes: 358800 };
   const monthly = (state: 'active' | 'trial', nextOptions: SubscriptionNextOptionValue[]) =>
     withOffers(demoPlan(state === 'active' ? { state: 'active' } : { daysLeft: 20 }), {
@@ -165,34 +166,35 @@ describe('a legacy monthly company: monthly payment has ended, the next payment 
       },
     });
 
-  it('already paid: no monthly amount; quarterly 1 076,40 or yearly 3 588,00 TTC, no setup fee, the reference', async () => {
-    renderAt(monthly('active', [QUARTER, YEAR]));
+  it('already paid: no monthly amount; semiannual 2 152,80 or yearly 3 588,00 TTC, no setup fee, the reference', async () => {
+    renderAt(monthly('active', [HALF, YEAR]));
     await screen.findByRole('heading', { level: 1, name: 'Nos offres' });
     const box = plain(document.querySelector('.o-plan-transfer'));
-    expect(box).toContain('Le paiement mensuel a pris fin. Votre prochain paiement est trimestriel ou annuel, au choix :');
-    expect(box).toContain('Trimestriel (3 mois) : 1 076,40 DH TTC (897,00 DH HT)');
+    expect(box).toContain('Choisissez la durée de votre abonnement avant le virement.');
+    expect(box).toContain('Semestriel (6 mois) : 2 152,80 DH TTC (1 794,00 DH HT)');
     expect(box).toContain('Annuel (12 mois) : 3 588,00 DH TTC (2 990,00 DH HT)');
     expect(box).toContain('Référence à écrire sur le virement : MOS-ab12-2702');
-    expect(box).toContain('Indiquez la formule choisie (trimestrielle ou annuelle) avec votre preuve de paiement.');
+    expect(box).toContain('Indiquez la formule choisie (semestrielle ou annuelle) avec votre preuve de paiement.');
     expect(box).not.toMatch(/358,80|299,00|Montant à virer|mise en service/);
   });
 
-  it('still on trial, never paid: the first quarter carries the setup fee, the year does not', async () => {
-    renderAt(monthly('trial', [QUARTER_FIRST, YEAR]));
+  it('on trial, excludes the retired quarterly choice and charges no setup fee', async () => {
+    renderAt(monthly('trial', [LEGACY, HALF, YEAR]));
     await screen.findByRole('heading', { level: 1, name: 'Nos offres' });
     const box = plain(document.querySelector('.o-plan-transfer'));
-    expect(box).toContain('Trimestriel (3 mois) : 2 264,40 DH TTC (1 887,00 DH HT) Dont mise en service (une seule fois) : 990,00 DH HT');
+    expect(box).toContain('Semestriel (6 mois) : 2 152,80 DH TTC (1 794,00 DH HT)');
+    expect(box).not.toMatch(/Trimestriel|1 076,40|mise en service/);
     expect(box).toContain('Annuel (12 mois) : 3 588,00 DH TTC (2 990,00 DH HT)');
     expect(box).not.toMatch(/358,80 DH|Montant à virer/);
   });
 
   it('in Arabic: the same, Western digits only', async () => {
     await setLanguage('ar');
-    renderAt(monthly('active', [QUARTER, YEAR]));
+    renderAt(monthly('active', [HALF, YEAR]));
     await screen.findByRole('heading', { level: 1, name: i18n.t('plan:offers.title') });
     const box = plain(document.querySelector('.o-plan-transfer'));
-    expect(box).toContain('انتهى الدفع الشهري');
-    expect(box).toContain('1 076,40 DH');
+    expect(box).toContain('نصف سنوي (6 أشهر)');
+    expect(box).toContain('2 152,80 DH');
     expect(box).toContain('3 588,00 DH');
     expect(box).not.toMatch(/[٠-٩۰-۹]/);
   });

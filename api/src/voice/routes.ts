@@ -1,4 +1,4 @@
-import { creditStatus, exhausted } from '../ai/credits.js';
+import { exhausted } from '../ai/credits.js';
 // POST /v1/voice/name   body JSON { text, lang }   -> 200 audio/mpeg (the clip) or { code }
 // Voice slice 6 (plan docs/superpowers/plans/2026-11-18-voice-slice-6-names.md; spec §5, §6.4, §9).
 // Same order of checks as the file routes: per-IP limit -> session BEFORE the body is read (401: an
@@ -13,7 +13,7 @@ import { creditStatus, exhausted } from '../ai/credits.js';
 // Two requests at once for the same new name share one provider call (in memory, per company and
 // hash; across servers the database lock + the stored-clip check inside begin keep the budget
 // exact). Only the bare name ever goes to the provider; it is never logged.
-import { VOICE_MONTHLY_CAP_MICRO_USD, VOICE_PACK_VERSION, VoiceNameBody, parseVoiceName, type SpeechLang } from '@erp/contract';
+import { PaidPricingTier, TOPUP_PACKS, type PricingTier, VOICE_MONTHLY_CAP_MICRO_USD, VOICE_PACK_VERSION, VoiceNameBody, parseVoiceName, type SpeechLang } from '@erp/contract';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { DbPool } from '../db.js';
 import { ApiError } from '../errors.js';
@@ -55,7 +55,7 @@ interface Row {
   nameHash: string;
   filePath: string | null;
 }
-type Lookup = Row & { status: 'stored' | 'missing' | 'off' };
+type Lookup = Row & { exhaustedTier: PricingTier | null; status: 'stored' | 'missing' | 'off' };
 type Begin = Row & { status: 'new' | 'stored' | 'busy' | 'off' | 'budget' | 'rate_minute' | 'rate_day'; callId: string | null };
 
 const BODY_LIMIT = 4 * 1024;
@@ -184,8 +184,13 @@ export function registerVoiceRoutes(app: FastifyInstance, deps: VoiceDeps): void
       if (look.status === 'stored') return send(reply, await stored(req, look));
       if (!deps.speech) throw new ApiError(503, 'voice_off');
 
-      const balance = await creditStatus(exec, token);
-      if (balance.throttleState === 'exhausted') return exhausted(reply, balance);
+      if (look.exhaustedTier) {
+        const tiers = PaidPricingTier.options;
+        return exhausted(reply, {
+          upgradeOptions: tiers.slice(tiers.findIndex(t => t === look.exhaustedTier) + 1),
+          topupPacks: [...TOPUP_PACKS],
+        });
+      }
       const key = `${look.companyId}|${look.nameHash}`;
       let job = making.get(key);
       if (!job) {

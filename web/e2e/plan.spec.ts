@@ -25,7 +25,8 @@ test('trial home: the gold strip above the navbar with the days left and the off
   await expect(page.locator('.o-offer')).toHaveCount(3);
   // 1455: the grid's names and the TTC price first; no "Prix sur demande"
   await expect(page.locator('.o-offer__name')).toHaveText(['Atelier', 'Pro', 'Marchés']);
-  await expect(page.locator('.o-offer').first()).toContainText('TTC par trimestre');
+  await expect(page.locator('.o-offer').first()).toContainText('TTC pour 6 mois');
+  await expect(page.locator('.o-offer__price').first()).not.toContainText('par trimestre');
   await expect(page.locator('.o-offers')).not.toContainText('Prix sur demande');
   // hidden for the day (12 > 7), stays hidden after a reload
   await page.goto('/');
