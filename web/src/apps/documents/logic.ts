@@ -172,6 +172,7 @@ export const DRIVE_REFUSALS = [
   'document_linked',
   'invalid_transition',
   'code_taken',
+  'value_changed',
   'not_found',
   'forbidden',
   'read_only',

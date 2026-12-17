@@ -13,6 +13,7 @@ import { i18n } from '../../i18n';
 import { Money } from '../../i18n/Money';
 import { useLabel, usePermissions } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
+import { Pager } from '../../views/Pager';
 import { DateInput } from '../../views/form/DateInput';
 import type { FieldDef, FormAction, FormDef, Many2OneSource, Option } from '../../views/form/types';
 import { defineList, defineLocalList, localPage, type ColumnDef, type RowOf, type SelectionDialogProps } from '../../views/list/types';
@@ -509,14 +510,29 @@ export function TaskLinesPanel({ rec }: { rec: { id: string; projectId: string; 
   );
 }
 
+export function ProjectLinesDialog({ rec, onClose }: { rec: Project; onClose: () => void }) {
+  const label = useLabel();
+  return (
+    <Dialog title={label(pk('actions.timesheets'))} onClose={onClose}
+      buttons={[{ label: i18n.t('dialog.close', { ns: 'views' }), onClick: onClose }]}>
+      <strong><bdi>{rec.name}</bdi></strong>
+      <ProjectLinesPanel key={rec.id} rec={rec} />
+    </Dialog>
+  );
+}
+
 /** The project's "Feuilles de temps" tab: every line of the job and the way to "À valider". */
 export function ProjectLinesPanel({ rec }: { rec: Project }) {
   const label = useLabel();
   const granted = usePermissions();
-  const q = useOp(timesheetsList, { ...LINES_INPUT, filters: [], projectId: rec.id, taskId: null });
+  const [page, setPage] = useState(1);
+  const q = useOp(timesheetsList, { ...LINES_INPUT, offset: (page - 1) * LIST_LIMIT, filters: [], projectId: rec.id, taskId: null });
   return (
     <div className="o-pj-tab">
       {q.isPending ? <Loading rows={3} /> : q.isError ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : q.data.rows.length === 0 ? <Empty help={label(pk('lines.empty'))} /> : <LinesTable answer={q.data} />}
+      {q.data && (page > 1 || q.data.total > LIST_LIMIT) && (
+        <Pager page={page} pageSize={LIST_LIMIT} total={q.data.total} onPage={setPage} />
+      )}
       {!isFrozen(rec.status) && grants(granted, ['timesheets.approve']) && (
         <Link className="o-pj-link" to={toValidatePath(rec.name)}>
           {label(pk('lines.toValidate'))}

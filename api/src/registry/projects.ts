@@ -18,6 +18,9 @@ import {
   projectsJournal,
   projectsList,
   projectsReopen,
+  projectsCollaborators,
+  projectsSetCollaborator,
+  projectsSetFiling,
   projectsSetCostKind,
   projectsSetHealth,
   projectsSheet,
@@ -63,6 +66,7 @@ export const PROJECTS_ENTRIES = [
           base AS (
             SELECT p.id, p.number, p.year, p.name, CASE WHEN dt.id IS NOT NULL THEN p.photo_path ELSE 'placeholder:web' END AS photo_path,
                    p.status::text AS status, CASE WHEN dt.id IS NOT NULL THEN p.health END AS health,
+                   CASE WHEN dt.id IS NOT NULL THEN p.filing_state END AS filing_state,
                    CASE WHEN dt.id IS NOT NULL THEN p.customer_id END AS customer_id,
                    CASE WHEN dt.id IS NOT NULL THEN cu.name END AS customer_name,
                    CASE WHEN dt.id IS NOT NULL THEN p.manager_user_id END AS manager_user_id,
@@ -76,6 +80,10 @@ export const PROJECTS_ENTRIES = [
               LEFT JOIN public.customers cu ON cu.company_id = p.company_id AND cu.id = p.customer_id
               LEFT JOIN public.users mu ON mu.id = p.manager_user_id
              WHERE p.company_id = app.current_company_id()
+               AND CASE WHEN 'archived' = ANY ($1::text[]) THEN
+                 dt.id IS NOT NULL AND (p.filing_state = 'archived'
+                   OR (p.filing_state = 'removed' AND app.has_permission('projects.manage')))
+                 ELSE p.filing_state = 'active' END
                AND (NOT ($1::text[] && ARRAY['open', 'draft', 'accepted', 'closed', 'cancelled'])
                     OR ('open' = ANY ($1::text[]) AND p.status IN ('draft', 'accepted'))
                     OR p.status::text = ANY ($1::text[]))
@@ -111,6 +119,7 @@ export const PROJECTS_ENTRIES = [
                  (SELECT json_build_object('count', count(*)::int, 'htCentimes', NULL, 'ttcCentimes', NULL) FROM filtered) AS totals,
                  (SELECT json_agg(json_build_object(
                            'id', r.id, 'number', r.number, 'year', r.year, 'name', r.name, 'photoPath', r.photo_path, 'status', r.status,
+                           'filingState', r.filing_state,
                            'health', r.health, 'customerId', r.customer_id, 'customerName', r.customer_name,
                            'managerUserId', r.manager_user_id, 'managerName', r.manager_name, 'allocatedMinutes', r.allocated_minutes,
                            'spentMinutes', coalesce((SELECT s.minutes FROM spent s WHERE s.project_id = r.id), 0),
@@ -147,10 +156,10 @@ export const PROJECTS_ENTRIES = [
   registerOp(projectsAggregate, {
     sql: `SELECT coalesce((SELECT json_agg(json_build_object('status', x.s, 'count', x.n) ORDER BY x.s)
                             FROM (SELECT p.status::text AS s, count(*)::int AS n FROM public.projects p
-                                   WHERE p.company_id = app.current_company_id() AND p.id IN (SELECT app.visible_projects(false)) GROUP BY 1) x), '[]'::json) AS by_status,
+                                   WHERE p.company_id = app.current_company_id() AND p.filing_state = 'active' AND p.id IN (SELECT app.visible_projects(false)) GROUP BY 1) x), '[]'::json) AS by_status,
                  coalesce((SELECT json_agg(json_build_object('health', x.h, 'count', x.n) ORDER BY x.h NULLS LAST)
                             FROM (SELECT p.health AS h, count(*)::int AS n FROM public.projects p
-                                   WHERE p.company_id = app.current_company_id() AND p.id IN (SELECT app.visible_projects(false)) GROUP BY 1) x), '[]'::json) AS by_health`,
+                                   WHERE p.company_id = app.current_company_id() AND p.filing_state = 'active' AND p.id IN (SELECT app.visible_projects(false)) GROUP BY 1) x), '[]'::json) AS by_health`,
     params: () => [],
     guard: 'member_no_shop',
     map: (rows) => ({ byStatus: arr(rows, 'by_status'), byHealth: arr(rows, 'by_health') }),
@@ -162,6 +171,8 @@ export const PROJECTS_ENTRIES = [
     sql: `WITH det AS MATERIALIZED (SELECT coalesce(app.can_see_project($1::uuid), false) AS ok),
           p AS (
             SELECT p.id, p.company_id, p.number, p.year, p.name,
+                   CASE WHEN d.ok THEN p.filing_state END AS filing_state,
+                   CASE WHEN d.ok THEN p.filing_version END AS filing_version,
                    CASE WHEN d.ok THEN p.photo_path ELSE 'placeholder:web' END AS photo_path, p.status,
                    CASE WHEN d.ok THEN p.health END AS health, CASE WHEN d.ok THEN p.customer_id END AS customer_id,
                    CASE WHEN d.ok THEN p.manager_user_id END AS manager_user_id, CASE WHEN d.ok THEN p.allocated_minutes END AS allocated_minutes,
@@ -171,12 +182,14 @@ export const PROJECTS_ENTRIES = [
                    CASE WHEN d.ok THEN cu.name END AS customer_name, CASE WHEN d.ok THEN mu.display_name END AS manager_name, d.ok AS det
               FROM det d
               JOIN public.projects p ON p.company_id = app.current_company_id() AND p.id = $1::uuid
+                 AND (p.filing_state <> 'removed' OR (d.ok AND app.has_permission('projects.manage')))
               LEFT JOIN public.customers cu ON cu.company_id = p.company_id AND cu.id = p.customer_id
               LEFT JOIN public.users mu ON mu.id = p.manager_user_id
           ),
           mk AS MATERIALIZED (SELECT * FROM app.project_cost_basis_markers(ARRAY(SELECT p.id FROM p WHERE p.det)))
           SELECT (SELECT json_build_object(
                     'id', p.id, 'number', p.number, 'year', p.year, 'name', p.name, 'photoPath', p.photo_path, 'status', p.status,
+                    'filingState', p.filing_state, 'filingVersion', p.filing_version,
                     'health', p.health, 'customerId', p.customer_id, 'customerName', p.customer_name,
                     'managerUserId', p.manager_user_id, 'managerName', p.manager_name, 'allocatedMinutes', p.allocated_minutes,
                     'spentMinutes', CASE WHEN p.det THEN coalesce((SELECT s.minutes FROM app.project_spent_minutes(ARRAY[p.id]) s), 0) ELSE 0 END,
@@ -236,6 +249,27 @@ export const PROJECTS_ENTRIES = [
     guard: { permission: 'projects.manage' },
     map: ok,
   }),
+  registerOp(projectsCollaborators, {
+    sql: `SELECT app.project_collaborators($1,$2) AS list`,
+    params: (i) => [i.projectId, i.q],
+    guard: { permission: 'projects.manage' },
+    map: (rows) => arr(rows, 'list'),
+  }),
+
+  registerOp(projectsSetCollaborator, {
+    sql: `SELECT app.project_collaborator_once($1,$2,$3,$4,$5)::text AS id`,
+    params: (i) => [i.clientEventId, i.projectId, i.userId, i.revision, i.assigned],
+    guard: { permission: 'projects.manage' },
+    map: idOf,
+  }),
+
+  registerOp(projectsSetFiling, {
+    sql: `SELECT app.project_file_once($1,$2,$3,$4)::text AS id`,
+    params: (i) => [i.clientEventId, i.projectId, i.version, i.action],
+    guard: { permission: 'projects.manage' },
+    map: idOf,
+  }),
+
   registerOp(projectsSetHealth, {
     sql: `SELECT app.project_set_health($1, $2)`,
     params: (i) => [i.projectId, i.health],

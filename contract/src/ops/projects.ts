@@ -52,6 +52,7 @@ export const ProjectRow = z.strictObject({
   name: z.string(),
   photoPath: z.string(),
   status: ProjectStatus,
+  filingState: z.enum(['active', 'archived', 'removed']).nullable().optional(),
   health: ProjectHealth.nullable(),
   customerId: Id.nullable(),
   /** Null without partners.view (the id stays). */
@@ -77,7 +78,7 @@ export const ProjectRow = z.strictObject({
  * (contains, any case). Groups: status, health, manager, customer. tagId: projects with that tag.
  */
 export const ProjectsQuery = listQuery({
-  filters: ['open', 'draft', 'accepted', 'closed', 'cancelled', 'mine'],
+  filters: ['open', 'draft', 'accepted', 'closed', 'cancelled', 'mine', 'archived'],
   groupBys: ['status', 'health', 'manager', 'customer'],
   searchFields: ['name', 'customer'],
   sortFields: ['name', 'number', 'created'],
@@ -105,6 +106,7 @@ export const projectsGet = defineOp({
   name: 'projects.get',
   input: z.strictObject({ projectId: Id }),
   output: ProjectRow.extend({
+    filingVersion: z.number().int().nonnegative().nullable().optional(),
     description: z.string(),
     taskLabel: z.string().nullable(),
     cancelReason: z.string().nullable(),
@@ -182,6 +184,43 @@ export const projectsCancel = defineOp({
 });
 /** projects.close. Closed -> accepted (cancelled -> 409 already_decided; else 409 invalid_transition). */
 export const projectsReopen = defineOp({ name: 'projects.reopen', input: z.strictObject({ projectId: Id }), output: Ok });
+
+/** projects.manage. Restoring and archiving do not change a project's business status. */
+/** Internal roster only. Assigning a member does not change access rights. */
+export const projectsCollaborators = defineOp({
+  name: 'projects.collaborators',
+  input: z.strictObject({ projectId: Id, q: z.string().trim().max(60).nullable().default(null) }),
+  output: z.array(z.strictObject({
+    userId: Id,
+    name: z.string(),
+    assigned: z.boolean(),
+    available: z.boolean(),
+    revision: z.number().int().nonnegative(),
+  })),
+});
+
+export const projectsSetCollaborator = defineOp({
+  name: 'projects.set_collaborator',
+  input: z.strictObject({
+    projectId: Id,
+    userId: Id,
+    clientEventId: Id,
+    revision: z.number().int().min(0).max(2_147_483_647),
+    assigned: z.boolean(),
+  }),
+  output: IdAnswer,
+});
+
+export const projectsSetFiling = defineOp({
+  name: 'projects.set_filing',
+  input: z.strictObject({
+    projectId: Id,
+    clientEventId: Id,
+    version: z.number().int().min(0).max(2_147_483_647),
+    action: z.enum(['archive', 'restore', 'remove']),
+  }),
+  output: IdAnswer,
+});
 
 /**
  * costs.view (owner-only figure). The Bilan tab (M-PR-60): planned (frozen budget totals by kind;
@@ -621,6 +660,9 @@ export const PROJECTS_OPS = [
   projectsClose,
   projectsCancel,
   projectsReopen,
+  projectsCollaborators,
+  projectsSetCollaborator,
+  projectsSetFiling,
   projectsSheet,
   projectsCostLines,
   projectsSetCostKind,

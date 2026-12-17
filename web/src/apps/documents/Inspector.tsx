@@ -7,6 +7,8 @@ import { folderLabel } from './folder-label';
 import {
   CALC_ANNEX_DOC_TYPE,
   driveDocumentsDeletePermanently,
+  driveActionsList,
+  driveActionsRun,
   driveDocumentsGet,
   driveDocumentsLock,
   driveDocumentsMove,
@@ -179,6 +181,53 @@ export function Inspector({ docId, folders, categories, onGone, onMissing, onRea
 
 type Doc = DocDetail;
 
+/** DO-21. See the effect of a configured button before filing this document. */
+function WorkspaceButtons({ doc, folders, categories, write }: {
+  doc: Doc;
+  folders: readonly Folder[];
+  categories: readonly TagCategory[];
+  write: ReturnType<typeof useDriveWrite>;
+}) {
+  const label = useLabel();
+  const client = useApiClient();
+  const actions = useOp(driveActionsList, { folderId: doc.folderId, config: false }, { retry: false });
+  type Action = NonNullable<typeof actions.data>[number];
+  const [selected, select] = useState<Action | null>(null);
+  if (actions.isPending) return <Loading rows={1} />;
+  if (actions.error) return <p className="o-docs__muted" role="status">{label(k('workflow.unavailable'))}</p>;
+  if (!actions.data?.length) return null;
+  const destination = folders.find(f => f.id === selected?.destinationId);
+  const tag = selected?.tagId ? tagLabels(categories, [selected.tagId])[0] : null;
+  const close = () => select(null);
+  const apply = async (action: Action) => {
+    const key = `drive.action.${doc.id}.${action.id}.${action.revision}`;
+    await write.run(() => withEvent(key, clientEventId => client.callOp(driveActionsRun, {
+      documentId: doc.id, actionId: action.id, revision: action.revision, clientEventId,
+    })), k('workflow.applied'));
+    close();
+  };
+  return (
+    <div className="o-docs__actions" role="group" aria-label={label(k('workflow.title'))}>
+      {actions.data.map(action => (
+        <button key={action.id} type="button" className="o-btn o-btn--secondary o-docs-workflow-btn"
+          disabled={write.busy} onClick={() => select(action)}>
+          <bdi>{action.label}</bdi>
+        </button>
+      ))}
+      {selected && <Dialog title={selected.label} onClose={close} busy={write.busy}
+        buttons={[
+          { label: label(k('workflow.apply')), primary: true, onClick: () => void apply(selected),
+            disabled: (!!selected.destinationId && !destination) || (!!selected.tagId && !tag) },
+          { label: label(k('workflow.cancel')), onClick: close },
+        ]}>
+        <strong><bdi>{doc.name}</bdi></strong>
+        {selected.destinationId && <p>{label(k('workflow.destination'))} <bdi>{destination ? folderLabel(destination) : label(k('workflow.unavailable'))}</bdi></p>}
+        {selected.tagId && <p>{label(k('workflow.tag'))} <bdi>{tag?.text ?? label(k('workflow.unavailable'))}</bdi></p>}
+      </Dialog>}
+    </div>
+  );
+}
+
 function InspectorBody({ doc, folders, categories, readOnlyCompany, canLog, canPortalShare, onGone }: { doc: Doc; folders: readonly Folder[]; categories: readonly TagCategory[]; readOnlyCompany: boolean; canLog: boolean; canPortalShare: boolean; onGone: () => void }) {
   const label = useLabel();
   const client = useApiClient();
@@ -347,6 +396,7 @@ function InspectorBody({ doc, folders, categories, readOnlyCompany, canLog, canP
             </button>
           )}
         </div>
+        {canWrite && <WorkspaceButtons key={doc.folderId} doc={doc} folders={folders} categories={categories} write={w} />}
         {w.busy && <p role="status">{label(k('working'))}</p>}
         <Refusal refusal={w.refusal} />
       </div>

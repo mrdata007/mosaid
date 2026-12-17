@@ -19,14 +19,19 @@ import {
 } from '../src/index.js';
 
 describe('drive contract', () => {
-  it('32 ops, all in ALL_OPS, none for the shop phone, step-up only on drive.set_retention (0101) and drive_documents.delete_permanently (0107)', () => {
-    expect(DRIVE_OPS.length).toBe(32);
+  it('35 ops, all in ALL_OPS, none for the shop phone, step-up only on drive.set_retention (0101) and drive_documents.delete_permanently (0107)', () => {
+    expect(DRIVE_OPS.length).toBe(35);
+    const actions = DRIVE_OPS.map(o => o.name).filter(name => name.startsWith('drive_actions.'));
+    expect(actions.sort()).toEqual(['drive_actions.list', 'drive_actions.run', 'drive_actions.save']);
+    expect(PLAN_READ_OPS).toContain('drive_actions.list');
+    expect(PLAN_READ_OPS).not.toContain('drive_actions.save');
+    expect(PLAN_READ_OPS).not.toContain('drive_actions.run');
     expect(ALL_OPS).toContain(driveFoldersRoles);
     expect(PLAN_READ_OPS).toContain('drive_folders.roles');
     for (const o of DRIVE_OPS) {
       expect(ALL_OPS).toContain(o);
       expect([o.name, o.shop, o.stepUp]).toEqual([o.name, false, ['drive.set_retention', 'drive_documents.delete_permanently'].includes(o.name)]);
-      expect(o.name).toMatch(/^(drive_folders|drive_documents|drive_versions|drive_tags|drive_events|drive)\.[a-z_]+$/);
+      expect(o.name).toMatch(/^(drive_folders|drive_documents|drive_versions|drive_tags|drive_events|drive_actions|drive)\.[a-z_]+$/);
     }
   });
 

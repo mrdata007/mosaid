@@ -205,6 +205,8 @@ describe('0251: a sales.own-only rep gets the name and nothing else; aggregate c
       name: 'Projet Siège',
       status: 'draft',
       photoPath: 'placeholder:web',
+      filingState: null,
+      filingVersion: null,
       health: null,
       customerId: null,
       customerName: null,
