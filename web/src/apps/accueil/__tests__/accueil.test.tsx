@@ -381,17 +381,17 @@ describe('Accueil page', () => {
     expect(transport.asked()).toContain(marchesRecoDigest.name);
   });
 
-  it('strips portal HTML tags from Marchés recommandés pick objects (BUG-043)', async () => {
+  it('strips portal HTML tags from Marchés recommandés pick objects before 48-char truncation (BUG-043)', async () => {
     renderAt('/a/accueil/accueil', OWNER, [
       fixture(marchesRecoDigest, {
         ...DIGEST,
-        picks: [{ ...DIGEST.picks[0]!, object: 'Travaux <br>de <b>voirie</b> < 50 000 DH' }],
+        picks: [{ ...DIGEST.picks[0]!, object: 'Travaux de voirie et assainissement <span class="x">du quartier nord</span> lot 1' }],
       }),
     ]);
     await waitFor(() => expect(tile('reco')).toBeInTheDocument());
     const reco = tile('reco')!;
-    expect(reco.textContent).toContain('Travaux de voirie < 50 000 DH');
-    expect(reco.textContent).not.toContain('<b>');
+    expect(reco.textContent).toContain('Travaux de voirie et assainissement du quartier…');
+    expect(reco.textContent).not.toMatch(/<span|<b/);
   });
 
   it('the digest refused (403 pack_off): only the reco tile is left out, no Réessayer line', async () => {

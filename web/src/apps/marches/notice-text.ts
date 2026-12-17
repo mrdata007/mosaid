@@ -3,8 +3,9 @@ export function stripNoticeHtml(text: string): string {
   return text
     .replace(/<!--[\s\S]*?-->/g, ' ')
     .replace(/<(script|style|iframe|object|embed)\b[\s\S]*?<\/\1\s*>/gi, ' ')
-    .replace(/<\s*br\s*\/?\s*>|<\/\s*(?:p|div|li|h[1-6]|ul|ol|tr)\s*>/gi, ' ')
+    .replace(/<\s*\/?\s*(?:br|p|div|li|h[1-6]|ul|ol|tr|td|th)\b[^>]*>/gi, ' ')
     .replace(/<\/?[a-z!?][^>]*>/gi, '')
+    .replace(/<[a-z!?/][^>]*$/i, '')
     .replace(/\s+/g, ' ')
     .trim();
 }

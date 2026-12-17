@@ -104,6 +104,7 @@ describe('AI logic (pure)', () => {
     expect(aiModelLabel('eu.anthropic.claude-sonnet-4-5-20250929-v1:0')).toBe('Claude');
     expect(aiModelLabel('global.amazon.ergo-1.0')).toBe('Ergo');
     expect(aiModelLabel('gemini-4-hydrogen')).toBe('Gemini');
+    expect(aiModelLabel('gpt-5-mini')).toBe('GPT');
     expect(fileTree(all.filter((f) => f.id !== 'a'), top)).toEqual([]);
   });
 });

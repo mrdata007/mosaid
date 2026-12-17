@@ -78,7 +78,9 @@ describe('notices (pure)', () => {
 
   it('stripNoticeHtml removes HTML tags without corrupting comparisons or gluing words across breaks (BUG-043)', () => {
     expect(stripNoticeHtml('Lot 1<br>Voirie et <b>assainissement</b>')).toBe('Lot 1 Voirie et assainissement');
+    expect(stripNoticeHtml('Lot 1<p>Voirie</p><td>A</td><td>B</td>')).toBe('Lot 1 Voirie A B');
     expect(stripNoticeHtml('Travaux < 50 000 DH et > 10 000 DH')).toBe('Travaux < 50 000 DH et > 10 000 DH');
+    expect(stripNoticeHtml('Travaux <span class="x"')).toBe('Travaux');
   });
 
   it('typed amounts: empty = not sent, French figures to centimes, anything else refused', () => {
