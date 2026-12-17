@@ -96,7 +96,8 @@ function useCustomerTerms(customer: Partner | null): number | null {
 
 /** Never copy links to order/delivery lines, verification, exemption evidence or settlement. */
 export function copiedInvoiceLines(source: Invoice, pricesIncludeVat: boolean): Row[] {
-  return source.lines.map((l) => ({
+  // 1568: a deposit deducted is not copied (a copy deducts nothing; the database writes deductions from an order only)
+  return source.lines.filter((l) => !l.deductsInvoiceId).map((l) => ({
     ...blank(), itemId: l.itemId, description: l.description, unitId: l.unitId,
     qty: qtyInput(l.qty), vatRateBp: String(l.vatRateBp),
     price: source.pricesIncludeVat === pricesIncludeVat ? moneyInput(l.unitPriceCentimes) : '',

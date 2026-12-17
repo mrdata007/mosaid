@@ -15,11 +15,15 @@
 // invoices.get line ids). A credit note (C-13, "Note de crédit client", no Avoir) is confirmed by
 // credit_notes.post (sales.post, PIN; its event id made once per page and credit note). Payment figures
 // (openCentimes, paymentState, overdueDays) are null without payments.view: then nothing is drawn, never 0.
+// 1568 (REVIEW STOP: money): a facture d'acompte is titled so and names its order; its lines are the database's (read
+// only, no line added). A final invoice's deduction lines (deductsInvoiceId) are never typed nor sent: they are shown
+// read-only under the lines (factures.deposit.tsx), the totals then read Total TTC, each deposit deducted, Net à payer
+// (the stored header TTC); the database writes them again on every save (update_invoice_draft).
 import { CustomerAddress } from './customer-address';
 import { SaleFiscalDialog } from '../comptabilite/fiscal-operation';
 import { shareRecord } from '../../views/form/share-record';
 import { DuplicateInvoice } from './factures.new';
-import { createElement } from 'react';
+import { createElement, Fragment } from 'react';
 import { creditNotesPost, customersGet, invoicesCancelDraft, invoicesGet, invoicesPost, invoicesRequestCheck, invoicesUpdate, type OpOutput } from '@erp/contract';
 import { itemPickSource } from '../items-pick';
 import { useOp } from '../../api/query';
@@ -52,8 +56,15 @@ import { InvoiceScan } from './InvoiceScan';
 import { InvoiceLatePayerNotice } from './wholesale/CreditAlert';
 import { InvoiceDraftNeeds } from './customer-needs';
 import { lineAmountOf, netOf, percentText } from './wholesale/pricing';
+import { DeductionLines, depositOfText, grossOf } from './factures.deposit';
 
 export type Invoice = NonNullable<OpOutput<typeof invoicesGet>>;
+
+/**
+ * 1569 (owner): a credit note concerning a deposit (on a deposit invoice: invoices.get corrects.isDeposit, or giving
+ * deposits back: deductions) ends on Net à rembourser, as its PDF.
+ */
+export const refundsDeposit = (r: Pick<Invoice, 'kind' | 'deductions' | 'corrects'>): boolean => r.kind === 'credit_note' && (r.corrects?.isDeposit === true || (r.deductions ?? []).length > 0);
 
 export interface InvoiceLine {
   key: string;
@@ -75,13 +86,24 @@ export interface InvoiceLine {
   discountBp?: number | null;
   /** The item was changed and the description typed for the old one was kept: the cell says to check it. */
   descriptionKept?: boolean;
+  /** 1568: a line of a facture d'acompte (written by the database from the order; read-only). */
+  deposit?: boolean;
 }
+
+/** 1568: the deposits a final invoice deducts (invoices.get deductions; read-only, never sent). */
+export type InvoiceDeduction = NonNullable<Invoice['deductions']>[number];
 
 export interface InvoiceDraft {
   customer: Option | null;
   invoiceDate: string | null;
   dueDate: string | null;
   lines: InvoiceLine[];
+  /** 1568: a facture d'acompte (its lines are the database's). */
+  deposit?: boolean;
+  /** 1568: what this invoice deducts (shown under the lines, never edited). */
+  deductions?: InvoiceDeduction[];
+  /** 1568: a credit note: its deduction lines give deposits back (Acomptes rétablis). */
+  credit?: boolean;
 }
 
 const k = (s: string) => `ventes:factureForm.${s}` as LabelKey;
@@ -94,11 +116,16 @@ const TYPED = { qty: qtyInput, price: moneyInput };
 
 function toDraft(rec: Invoice | null): InvoiceDraft {
   if (!rec) return { customer: null, invoiceDate: null, dueDate: null, lines: [] };
+  const deposit = rec.isDeposit === true;
   return {
     customer: { value: rec.customerId, label: rec.customerName },
     invoiceDate: rec.invoiceDate,
     dueDate: rec.dueDate,
-    lines: rec.lines.map((l) => ({
+    deposit,
+    deductions: rec.deductions ?? [],
+    ...(rec.kind === 'credit_note' ? { credit: true } : {}),
+    // 1568: deduction lines are the database's (shown apart, read-only); they are never typed nor sent back
+    lines: rec.lines.filter((l) => !l.deductsInvoiceId).map((l) => ({
       key: `${rec.id}-${l.position}`,
       item: l.itemId ? { value: l.itemId, label: '' } : null,
       description: l.description,
@@ -111,6 +138,7 @@ function toDraft(rec: Invoice | null): InvoiceDraft {
       deliveryNoteLineId: l.deliveryNoteLineId,
       listPriceCentimes: l.listPriceCentimes ?? null,
       discountBp: l.discountBp ?? null,
+      ...(deposit ? { deposit: true } : {}),
     })),
   };
 }
@@ -200,6 +228,11 @@ export function KeptDescriptionNote({ draft }: { draft: InvoiceDraft }) {
   const rows = draft.lines.flatMap((l, i) => (l.descriptionKept ? [i + 1] : []));
   if (rows.length === 0) return null;
   return createElement('p', { className: 'o-new-invoice__note', role: 'note' }, i18n.t('factureForm.descriptionKeptLines', { ns: 'ventes', lines: rows.join(', '), count: rows.length }));
+}
+
+/** Under the lines: the kept-description note, then the deposits deducted (1568). */
+export function InvoiceLinesExtra({ draft }: { draft: InvoiceDraft }) {
+  return createElement(Fragment, null, createElement(KeptDescriptionNote, { draft }), createElement(DeductionLines, { deductions: draft.deductions ?? [], restored: draft.credit === true }));
 }
 
 /** Field errors before invoices.update (nothing is sent while one is shown). */
@@ -388,9 +421,25 @@ export function invoiceTotals(r: Invoice | null): { labelKey: LabelKey; centimes
     { labelKey: k('totals.vat'), centimes: r.vatCentimes },
     { labelKey: k('totals.ttc'), centimes: r.ttcCentimes, big: true },
   ];
-  // Group the posted line values themselves so rounding and exemptions stay the database's.
+  // 1568: a document deducting deposits: the order's figures first (header minus the deductions, both the database's),
+  // then each deposit deducted, then Net à payer (the stored header TTC)
+  const deductions = r.kind === 'opening' ? [] : (r.deductions ?? []);
+  if (deductions.length > 0) {
+    const gross = grossOf(r, deductions);
+    rows[0] = { ...rows[0]!, centimes: gross.htCentimes };
+    rows[1] = { ...rows[1]!, centimes: gross.vatCentimes };
+    rows[2] = { labelKey: k('totals.gross'), centimes: gross.ttcCentimes };
+    rows.push(
+      ...deductions.map((x) => ({ labelKey: k('totals.deduction'), centimes: x.ttcCentimes, text: depositOfText(x) })),
+      { labelKey: k(refundsDeposit(r) ? 'totals.netRefund' : 'totals.net'), centimes: r.ttcCentimes, big: true },
+    );
+  } else if (r.kind !== 'opening' && refundsDeposit(r)) {
+    // a credit note on a deposit invoice: its TTC is what is refunded
+    rows[2] = { ...rows[2]!, labelKey: k('totals.netRefund') };
+  }
+  // Group the posted line values themselves so rounding and exemptions stay the database's (deduction lines apart).
   const rates = new Map<number, { base: number; tax: number }>();
-  for (const line of r.kind === 'opening' ? [] : r.lines) {
+  for (const line of r.kind === 'opening' ? [] : r.lines.filter((l) => !l.deductsInvoiceId)) {
     const bucket = rates.get(line.vatRateBp) ?? { base: 0, tax: 0 };
     bucket.base += line.htCentimes;
     bucket.tax += line.vatCentimes;
@@ -448,7 +497,7 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
   },
   recordId: (r) => r.id,
   chatter: (r) => ({ recordType: 'invoice', recordId: r.id }),
-  titleLabelKey: (r) => (r?.kind === 'credit_note' ? k('creditSubtitle') : r?.kind === 'opening' ? k('openingSubtitle') : k('subtitle')),
+  titleLabelKey: (r) => (r?.kind === 'credit_note' ? k('creditSubtitle') : r?.kind === 'opening' ? k('openingSubtitle') : r?.isDeposit ? k('depositSubtitle') : k('subtitle')),
   // a draft has no number: "Brouillon" (C-11); an opening invoice shows its original opening_ref (or Solde d'ouverture)
   title: (r) =>
     r
@@ -509,7 +558,8 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
     if (!r) return [];
     const release = r.payments.some((p) => !p.released) ? [releaseAction] : [];
     if (r.kind === 'opening') return release;
-    const copy: FormAction<Invoice>[] = r.kind === 'invoice'
+    // 1568: a facture d'acompte is made from its order only (a copy would be an ordinary invoice of its lines)
+    const copy: FormAction<Invoice>[] = r.kind === 'invoice' && !r.isDeposit
       ? [{ id: 'duplicate', labelKey: k('gear.duplicate'), opens: 'duplicate', needs: MANAGE }] : [];
     const remove: FormAction<Invoice>[] = r.status === 'draft' ? [{
       ...cancelDraftAction, id: 'delete', labelKey: k('gear.delete'),
@@ -550,6 +600,15 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
       readOnly: () => true,
       hidden: (r) => r === null || !r.corrects,
     },
+    // 1568: a facture d'acompte names its order (number, date) and the percentage or amount asked
+    {
+      id: 'depositOf',
+      labelKey: k('depositOf'),
+      widget: 'char',
+      get: (_d, r) => (r?.depositOf ? i18n.t(r.depositOf.percentBp !== null ? 'factureForm.depositOfPercent' : 'factureForm.depositOfOrder', { ns: 'ventes', number: r.depositOf.displayNumber ?? '', date: formatDateValue(r.depositOf.orderDate), rate: r.depositOf.percentBp !== null ? percentText(r.depositOf.percentBp).replace(/,00$/, '') : '' }) : null),
+      readOnly: () => true,
+      hidden: (r) => r === null || !r.depositOf,
+    },
     {
       id: 'dueDate',
       labelKey: k('dueDate'),
@@ -586,13 +645,15 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
     stubLinks: [],
     addKey: k('addLine'),
     // a line made from a delivery note is the note's: shown, never edited (invoices.update refuses: document_linked)
-    lineReadOnly: (l) => l.deliveryNoteLineId !== null,
+    // 1568: and a facture d'acompte's lines are the database's (one per VAT rate of the order)
+    lineReadOnly: (l) => l.deliveryNoteLineId !== null || l.deposit === true,
     // and its rows are given: no line added or removed (the server keeps the note's lines)
-    fixed: (d) => d.lines.some((l) => l.deliveryNoteLineId !== null),
+    fixed: (d) => d.deposit === true || d.lines.some((l) => l.deliveryNoteLineId !== null),
     // GA-09: Prix catalogue and Rem.% appear when a line has them (read-only: the server keeps the order line's)
     useHiddenColumns: useNoDiscountColumns,
     // the kept-description warning as a visible line under the table too (the cell's mark is a hover title only)
-    extra: KeptDescriptionNote,
+    // 1568: and a final invoice's deposits deducted, read-only (never sent: the database writes them on every save)
+    extra: InvoiceLinesExtra,
     // widths as measured (C-11-invoice-draft.metrics.json lines_th_widths); no Compte / Distribution analytique (no ledger)
     columns: [
       {
@@ -641,7 +702,7 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
   preview: {
     pdf: 'invoice',
     unavailable: (r) => r.kind === 'opening' ? k('openingNoPdf') : null,
-    docKey: (r) => k(r.kind === 'credit_note' ? 'creditSubtitle' : 'subtitle'),
+    docKey: (r) => k(r.kind === 'credit_note' ? 'creditSubtitle' : r.isDeposit ? 'depositSubtitle' : 'subtitle'),
     number: (r) => r.status === 'draft' ? null : r.displayNumber,
     mark: (r) => r.status === 'draft' ? 'draft' : r.status === 'cancelled' ? 'cancelled' : null,
     customer: (r) => r.customerName,

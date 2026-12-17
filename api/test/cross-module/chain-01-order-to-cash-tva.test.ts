@@ -13,6 +13,7 @@
 //      accountant export reconciles to 0.00 MAD and the ledger trial balance is 0.
 //   9. restore from a dump, later issuance evidence and a checked counter, then post the next invoice.
 //   10. keep quotes held through a publisher outage until the lead reconciles the issued documents.
+//   11. 1570: a 30 % deposit invoice (4421), then the final invoice deducting it (revenue and VAT once, 4421 = 0).
 //
 // After every step: document status / number, stock per store and lot, and the ledger: every entry the step
 // posted is balanced, the cumulative trial balance is 0, and the CGNC accounts moved are exactly the expected ones.
@@ -39,6 +40,7 @@ import type { DbPool } from '../../src/db.js';
 import type { Session, SessionResolver } from '../../src/executor.js';
 import { buildServer } from '../../src/server.js';
 import { bearer, poolFor, testConfig, mirrorSessions } from '../helpers.js';
+import { pdfTextLayer } from '../pdf-text.js';
 
 let t: TestDb;
 let C: InvoicingCo;
@@ -724,5 +726,97 @@ describe('Chain 01 — order to cash + VAT', () => {
       FROM numbering_register.recovery_audit WHERE target=$1 AND company_id=$2 AND family='documents'
         AND scope->>'doc_type'='quote' AND (scope->>'year')::int=$5`, [target.target, C.co.companyId, publishedAt, lastAliveAt, year]);
     expect(audit).toEqual([{ gap: 2, reason: 'reprise après restauration', publish_time_matches: true, last_alive_matches: true }]);
+  });
+
+  it('step 11: a 30 % deposit invoice (4421) then the final invoice deducts it: revenue once, 4421 back to 0, VAT once', async () => {
+    const sales = tok('ventes');
+    const finance = tok('finance');
+    type VatReturnLine = { side: string; line: string; vatRateBp: number | null; baseCentimes: string; vatCentimes: string };
+    const collected = async () => {
+      const rows = await op<VatReturnLine[]>('ledger.vat_return', finance, { year, period: month });
+      return rows.filter((r) => r.side === 'collected').reduce((a, r) => ({ base: a.base + Number(r.baseCentimes), vat: a.vat + Number(r.vatCentimes) }), { base: 0, vat: 0 });
+    };
+    const checked = async (invoiceId: string) => {
+      const missing = await op<{ firstInvoice: boolean }>('invoices.missing_checks', sales, { invoiceId });
+      if (missing.firstInvoice) {
+        const { checkId } = await op<{ checkId: string }>('invoices.request_check', sales, { invoiceId });
+        await op('checks.decide', tok('checker'), { checkId, approve: true });
+      }
+    };
+    await op('ledger.settings_save', tok('owner'), { fields: { vatRegime: 'debit' } });
+    const vatBefore = await collected();
+    await op('ledger.settings_save', tok('owner'), { fields: { vatRegime: 'encaissement' } });
+    const encBefore = await collected();
+    await ledgerStep();
+
+    // 1 000,00 HT service @ 20 % = 1 200,00 TTC
+    const { id: q } = await op<{ id: string }>('quotes.create', sales, {
+      customerId: customer, lines: [{ description: 'Installation (fictive)', qty: 1, unitPriceCentimes: 100_000, vatRateBp: 2000 }],
+    });
+    await op('quotes.send', sales, { quoteId: q });
+    const order = (await op<{ orderId: string }>('quotes.accept', sales, { quoteId: q })).orderId;
+
+    // Deposit 30 % = 360,00 TTC = 300,00 HT + 60,00 TVA, posted with the next invoice number (same series).
+    const { invoiceId: dep } = await op<{ invoiceId: string }>('invoices.create_deposit', sales, {
+      clientEventId: ev(), salesOrderId: order, mode: 'percent', percentBp: 3000, invoiceDate: null,
+    });
+    expect(await op('invoices.get', sales, { invoiceId: dep })).toMatchObject({ isDeposit: true, status: 'draft', htCentimes: 30_000, vatCentimes: 6_000, ttcCentimes: 36_000 });
+    await checked(dep);
+    expect(await op('invoices.post', sales, { invoiceId: dep })).toMatchObject({ number: 9 });
+    const deposit = await op<{ displayNumber: string; invoiceDate: string }>('invoices.get', sales, { invoiceId: dep });
+    expect(deposit.displayNumber).toBe(`FA-${year}-0009`);
+    // Ledger: Dr 3421 customer 360,00 / Cr 4421 advances 300,00 / Cr 4455 VAT 60,00 (no revenue yet).
+    expect((await ledgerStep()).net).toEqual({ '3421': 36_000, '4421': -30_000, '4455': -6_000 });
+    const o1 = await op<{ depositsAvailableCentimes: number; invoices: { id: string; isDeposit: boolean }[]; lines: { orderLineId: string }[] }>('orders.get', sales, { orderId: order });
+    expect(o1.depositsAvailableCentimes).toBe(36_000);
+    expect(o1.invoices).toEqual([expect.objectContaining({ id: dep, isDeposit: true })]);
+
+    // Final invoice of the whole order: 1 200,00 TTC minus the 360,00 deposit = 840,00 to pay.
+    const { id: fin } = await op<{ id: string }>('invoices.create', sales, {
+      clientEventId: ev(), customerId: customer, salesOrderId: order,
+      lines: [{ description: 'Installation (fictive)', qty: 1, unitPriceCentimes: 100_000, vatRateBp: 2000, salesOrderLineId: o1.lines[0]!.orderLineId }],
+    });
+    const draft = await op<{ ttcCentimes: number; deductions: { invoiceId: string; ttcCentimes: number }[] }>('invoices.get', sales, { invoiceId: fin });
+    expect(draft).toMatchObject({ ttcCentimes: 84_000, deductions: [{ invoiceId: dep, ttcCentimes: -36_000 }] });
+    await checked(fin);
+    expect(await op('invoices.post', sales, { invoiceId: fin })).toMatchObject({ number: 10 });
+    // Ledger: Dr 3421 840,00 + Dr 4421 300,00 / Cr 7124 1 000,00 (the full HT, once) / Cr 4455 140,00.
+    expect((await ledgerStep()).net).toEqual({ '3421': 84_000, '4421': 30_000, '7124': -100_000, '4455': -14_000 });
+    const [adv] = await sql<{ net: string }>(
+      `SELECT coalesce(sum(l.debit_centimes - l.credit_centimes), 0)::text AS net FROM ledger_lines l
+         JOIN ledger_accounts a ON a.company_id = l.company_id AND a.id = l.account_id WHERE l.company_id = $1 AND a.code LIKE '4421%'`,
+      [C.co.companyId],
+    );
+    expect(Number(adv!.net)).toBe(0);
+    expect((await op<{ depositsAvailableCentimes: number }>('orders.get', sales, { orderId: order })).depositsAvailableCentimes).toBe(0);
+
+    // VAT: debit regime collects the order VAT once (60,00 + 140,00); nothing paid yet -> encaissement unchanged.
+    expect(await collected()).toEqual(encBefore);
+    await op('ledger.settings_save', tok('owner'), { fields: { vatRegime: 'debit' } });
+    const vatAfter = await collected();
+    await op('ledger.settings_save', tok('owner'), { fields: { vatRegime: 'encaissement' } });
+    expect({ base: vatAfter.base - vatBefore.base, vat: vatAfter.vat - vatBefore.vat }).toEqual({ base: 100_000, vat: 20_000 });
+
+    // Every ledger-vs-documents check stays at 0 difference (sales HT, VAT, receivables).
+    const checks = await op<{ code: string; diffCentimes: string }[]>('ledger.checks', tok('owner'), { asOf: today });
+    expect(checks.filter((k) => Number(k.diffCentimes) !== 0)).toEqual([]);
+
+    // The PDFs say it; the e-invoice is refused for both (lead decision 2).
+    const text = async (id: string) => {
+      const r = await app.inject({ method: 'POST', url: `/v1/documents/invoice/${id}/pdf`, headers: bearer(sales) });
+      expect(r.statusCode, r.body).toBe(200);
+      const f = await app.inject({ method: 'GET', url: `/v1/files/${(r.json() as { fileId: string }).fileId}`, headers: bearer(sales) });
+      return pdfTextLayer(f.rawPayload);
+    };
+    expect(await text(dep)).toContain(`Facture d'acompte FA-${year}-0009`);
+    const finText = await text(fin);
+    expect(finText).toContain(`Acompte FA-${year}-0009 du ${deposit.invoiceDate.split('-').reverse().join('/')}`);
+    expect(finText).toContain('Net à payer');
+    expect(finText).toContain('840,00 DH');
+    for (const id of [dep, fin]) {
+      const r = await app.inject({ method: 'GET', url: `/v1/invoices/${id}/ubl`, headers: bearer(sales) });
+      expect(r.statusCode).toBe(422);
+      expect(r.json()).toEqual({ code: 'einvoice_deposit_unsupported' });
+    }
   });
 });

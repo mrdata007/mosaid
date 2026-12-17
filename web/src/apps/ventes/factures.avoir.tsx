@@ -11,6 +11,9 @@
 // EPI-004 (0666): a lot-tracked item going back to stock asks for its lot (credit_notes.return_lots): the lot that
 // invoice line delivered is chosen first; "Lots livrés" (no lot sent) lets the database put it back into the
 // delivered lots. The delivery-note return of an invoiced line stays refused ("Déjà facturé").
+// 1568: a deposit invoice's line is credited by MONEY (the database takes what is left of it, not deducted, not yet
+// credited); a deduction line is credited whole at its own figures. Neither offers a quantity: the whole line is sent
+// and the row says the amount in money (the line TTC as the ceiling for a deposit line), never a quantity.
 import { creditNotesCreate, creditNotesReturnLots, type OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
@@ -22,6 +25,7 @@ import { useLabel } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
 import { parseQty, qtyInput } from '../../views/form/parse';
 import { i18n } from '../../i18n';
+import { formatMoney } from '../../i18n/format';
 import type { LabelKey } from '../registry';
 import { useUnitOptions } from './devis.form';
 import type { Invoice } from './factures.form';
@@ -177,6 +181,7 @@ export function CreditNoteDialog({ rec, onClose }: { rec: Invoice; onClose: () =
             <CreditRow
               key={l.lineId}
               line={l}
+              money={rec.isDeposit ? 'deposit' : l.deductsInvoiceId ? 'deduction' : null}
               edit={edits[l.lineId]!}
               disabled={busy || fixed}
               lots={lotsByLine.get(l.lineId)}
@@ -196,6 +201,7 @@ export function CreditNoteDialog({ rec, onClose }: { rec: Invoice; onClose: () =
 
 function CreditRow({
   line,
+  money,
   edit,
   lots,
   disabled,
@@ -206,6 +212,8 @@ function CreditRow({
   choices,
 }: {
   line: Invoice['lines'][number];
+  /** 1568: credited by money, whole line (a deposit line: what is left of it; a deduction line: its own figures). */
+  money?: 'deposit' | 'deduction' | null;
   edit: CreditEdit;
   /** EPI-004: the item's lots when it is lot-tracked (undefined = not tracked, or not loaded). */
   lots?: ReturnLots[number]['lots'] | undefined;
@@ -219,6 +227,17 @@ function CreditRow({
   const label = useLabel();
   const unit = useUnitOptions().find((u) => u.value === line.unitId)?.label ?? '';
   const lot = edit.batchId ?? defaultLot(lots);
+  if (money) {
+    const amount = formatMoney(Math.abs(line.ttcCentimes));
+    return (
+      <li className="o-delivery-lines__row o-delivery-lines__row--credit">
+        <span className="o-delivery-lines__name">{line.description}</span>
+        <span className="o-delivery-lines__money">
+          {i18n.t(money === 'deposit' ? 'creditNoteDialog.depositLeft' : 'creditNoteDialog.deductionWhole', { ns: 'ventes', amount })}
+        </span>
+      </li>
+    );
+  }
   return (
     <li className="o-delivery-lines__row o-delivery-lines__row--credit">
       <span className="o-delivery-lines__name">{line.description}</span>

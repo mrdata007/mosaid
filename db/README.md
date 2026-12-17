@@ -103,6 +103,7 @@ PGlite has one connection, so true concurrency (numbering race, cost-basis race)
 | `cost_basis_set` (`app.set_company_cost_basis_once`; result = the company id) | 0727 (GA-01 phase 1, the owner question "Votre société récupère-t-elle la TVA sur ses achats ?") |
 | `payment_propose` (`app.propose_customer_payment_once`; result = the proposal id). The confirm (`app.confirm_customer_payment_proposal_once`) reuses its event id for `customer_payment` (the payment it records) | 1300 |
 | `cost_basis_switch` (`app.switch_cost_basis_to_ht_once`; result = the switch id) | 0728 (W3-A5, GA-01 phase 2: controlled TTC → HT switch with per-item justification report) |
+| `deposit_invoice` (`app.create_deposit_invoice_once`; result = the draft deposit invoice id) | 1570 (deposit invoices, REVIEW STOP: money) |
 
 ## Fallback / concurrency run: Docker `postgres:16`
 

@@ -298,14 +298,15 @@ describe('V5 logic: event ids and results', () => {
 });
 
 describe('V5 screens', () => {
-  it('order -> Créer une facture: the dialog (Acompte disabled, Bientôt) -> one draft opens, not_live banner and dialog on Confirmer', async () => {
+  it('order -> Créer une facture: the dialog (Acompte live on one open order, Facture normale chosen) -> one draft opens, not_live banner and dialog on Confirmer', async () => {
     const { user, router, calls } = renderAt(`/a/ventes/commandes/${FORM_ORDERS.toInvoice}`);
     await user.click(await screen.findByRole('button', { name: 'Créer une facture' }));
     const dialog = screen.getByRole('dialog', { name: 'Créer les factures' });
     expect(within(dialog).getByRole('radio', { name: 'Facture normale' })).toBeChecked();
-    expect(within(dialog).getByRole('radio', { name: /Acompte \(pourcentage\)/ })).toBeDisabled();
-    expect(within(dialog).getByRole('radio', { name: /Acompte \(montant fixe\)/ })).toBeDisabled();
-    expect(within(dialog).getAllByText('Bientôt')).toHaveLength(2);
+    // 1568: one open order: the two Acompte choices are live (deposit.test.tsx covers them)
+    await waitFor(() => expect(within(dialog).getByRole('radio', { name: /Acompte \(pourcentage\)/ })).toBeEnabled());
+    expect(within(dialog).getByRole('radio', { name: /Acompte \(montant fixe\)/ })).toBeEnabled();
+    expect(within(dialog).queryByText('Bientôt')).toBeNull();
     const create = within(dialog).getByRole('button', { name: 'Créer une facture en brouillon' });
     await user.dblClick(create);
     await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/a\/ventes\/factures\/0{8}-0000-4000-8002-/));

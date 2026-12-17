@@ -3,7 +3,8 @@ import type { FastifyInstance } from 'fastify';
 import { enterAsCaller, inTransaction, type ExecDeps } from '../executor.js';
 import { sessionToken, type WebCookies } from '../http.js';
 import { ApiError } from '../errors.js';
-import { EinvoiceError, type EinvoiceInput } from './types.js';
+import { readUblSource } from './source.js';
+import { EinvoiceError } from './types.js';
 import { checkVatRounding } from './ubl.js';
 
 /** Export from the issued legal snapshots under the existing invoices.get entitlement. */
@@ -25,11 +26,13 @@ export function registerUbl(app: FastifyInstance, deps: ExecDeps, cookies: WebCo
         );
         const mod = await conn.query<{ enabled: boolean }>(`SELECT app.company_module_enabled('ubl') AS enabled`);
         if (!mod[0]?.enabled) throw new ApiError(403, 'module_disabled');
-        const rows = await conn.query<{ invoice: EinvoiceInput | null }>('SELECT app.invoice_ubl_source($1) AS invoice', [
-          req.params.id,
-        ]);
-        return rows[0]?.invoice;
+        // 1570: the shared reader refuses deposit content (einvoice_deposit_unsupported) before building a source.
+        return readUblSource((sql, params) => conn.query(sql, params), req.params.id);
+      }).catch((error: unknown) => {
+        if (error instanceof EinvoiceError) return error;
+        throw error;
       });
+      if (source instanceof EinvoiceError) return reply.code(422).send({ code: source.code });
       if (!source) throw new ApiError(404, 'not_found');
       try {
         const { validatedInvoiceToUbl } = await import('./validate.js');

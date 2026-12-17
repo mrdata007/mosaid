@@ -590,6 +590,7 @@ const BODIES: Record<string, () => Promise<object>> = {
     return { orderId: o };
   },
   'invoices.create': async () => ({ clientEventId: randomUUID(), customerId: customer, lines: [LINE] }),
+  'invoices.create_deposit': async () => ({ clientEventId: randomUUID(), salesOrderId: await order(), mode: 'percent', percentBp: 1000, invoiceDate: null }),
   'invoices.request_check': async () => ({ invoiceId: await draftInvoice() }),
   'invoices.post': async () => ({ invoiceId: await draftInvoice() }),
   'invoices.update': async () => ({ invoiceId: await draftInvoice(), dueDate: '2027-01-31', lines: [LINE] }),

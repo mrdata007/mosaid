@@ -3,6 +3,7 @@
 // totals from the server, the payment pill (null without payments.view: nothing drawn, never "Non payées"),
 // the status pill. The full C-10 screen (optional columns, kanban, Comptabilité menus) is the W3 step.
 // N2: "Nouveau" (sales.manage) opens the "Nouvelle facture" dialog (factures.new.tsx): a free-form draft.
+// 1568: a facture d'acompte carries the "Facture d'acompte" tag (invoices.list isDeposit); other rows show nothing there.
 import { customersGet, invoicesList } from '@erp/contract';
 import { useTranslation } from 'react-i18next';
 import { useOp } from '../../api/query';
@@ -14,6 +15,8 @@ import type { LabelKey } from '../registry';
 import { showStubs } from '../../views/replica';
 import { FacturesTabs } from './status-tabs';
 import { NewInvoiceDialog } from './factures.new';
+import { DEPOSIT_TAG } from './deposit-tag';
+import './factures.css';
 
 const f = (s: string) => `ventes:factures.${s}` as LabelKey;
 type Badge = { tone: BadgeTone; s: Status; labelKey: LabelKey };
@@ -24,6 +27,7 @@ export const INVOICE_STATE: Record<string, Badge> = {
   opening: { tone: 'neutral', s: 'info', labelKey: f('status.opening') },
   cancelled: { tone: 'neutral', s: 'danger', labelKey: f('status.cancelled') },
 };
+
 
 /** Paiement pill (C-10: Non payées danger, Partiellement réglé / En paiement warning-info, Payé success). */
 export const PAYMENT_STATE: Record<string, Badge> = {
@@ -47,7 +51,7 @@ function useInvoiceCustomerLabel(value: string) {
 export const FACTURES_LIST = defineList({
   op: invoicesList,
   key: 'ventes.factures.list',
-  phoneOrder: ['customer', 'total', 'dueDate', 'payment', 'number', 'status', 'invoiceDate'],
+  phoneOrder: ['customer', 'total', 'dueDate', 'payment', 'number', 'type', 'status', 'invoiceDate'],
   totalsOnly: 'posted',
   phoneCards: true,
   banner: FacturesTabs,
@@ -55,6 +59,8 @@ export const FACTURES_LIST = defineList({
   recordPreview: (r) => ({ id: r.id, name: r.customerName, number: r.displayNumber, status: r.status }),
   columns: [
     { id: 'number', labelKey: f('columns.number'), widget: 'text', value: (r) => r.displayNumber ?? r.openingRef ?? (r.kind === 'opening' ? i18n.t('factures.opening', { ns: 'ventes' }) : i18n.t('factureForm.draftTitle', { ns: 'ventes' })), sort: 'number', strong: true, width: 110 },
+    // 1568: Facture d'acompte tag (empty for an ordinary invoice)
+    { id: 'type', labelKey: f('columns.type'), widget: 'badge', value: (r) => (r.isDeposit ? 'deposit' : null), badge: (r) => (r.isDeposit ? DEPOSIT_TAG : null), width: 150 },
     { id: 'customer', labelKey: f('columns.customer'), widget: 'avatar', value: (r) => r.customerName, sort: 'customer', grow: true },
     { id: 'invoiceDate', labelKey: f('columns.invoiceDate'), widget: 'date', value: (r) => r.invoiceDate, sort: 'date', width: 150 },
     { id: 'dueDate', labelKey: f('columns.dueDate'), widget: 'date', value: (r) => r.dueDate, sort: 'due', optional: 'show', width: 150 },

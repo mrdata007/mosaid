@@ -358,9 +358,12 @@ export interface EditDraft {
   lines: readonly TypedLine[];
 }
 
-/** The draft invoices.get gives (lines as the form shows them for typing; nothing rounded). */
+/**
+ * The draft invoices.get gives (lines as the form shows them for typing; nothing rounded). 1568: deduction lines
+ * (deductsInvoiceId) are the database's, never typed nor sent: left out.
+ */
 export function typedLinesOf(rec: Invoice, fmt: { qty: (decimal: string) => string; price: (centimes: number) => string }): TypedLine[] {
-  return rec.lines.map((l) => ({
+  return rec.lines.filter((l) => !l.deductsInvoiceId).map((l) => ({
     itemId: l.itemId,
     description: l.description,
     qty: fmt.qty(l.qty),
