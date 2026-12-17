@@ -104,7 +104,7 @@ describe('N2: empty calculation', () => {
 describe('N3: « Voir la ligne » goes to the price box', () => {
   it('scrolls to the line and puts the cursor in its price field', async () => {
     show(estimate(), preview({ checks: [{ code: 'unpriced', lineId: 'l2' }] }));
-    await userEvent.click(screen.getByRole('link', { name: /Voir « Main-d’œuvre »/ }));
+    await userEvent.click(screen.getByRole('link', { name: 'Main-d’œuvre' }));
     expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
     await waitFor(() => {
       const box = document.querySelector('#calc-line-l2 input[data-price-field]');
@@ -120,7 +120,7 @@ describe('N3: « Voir la ligne » goes to the price box', () => {
     show(estimate({ variables: [] }), preview({ checks: [{ code: 'unpriced', lineId: 'l2' }] }));
     await userEvent.click(screen.getByRole('button', { name: /Devis/ }));
     expect(document.querySelector('#calc-line-l2')).toBeNull();
-    await userEvent.click(screen.getByRole('link', { name: /Voir « Main-d’œuvre »/ }));
+    await userEvent.click(screen.getByRole('link', { name: 'Main-d’œuvre' }));
     await waitFor(() => {
       const box = document.querySelector('#calc-line-l2 input[data-price-field]');
       expect(box).toBeTruthy();

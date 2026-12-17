@@ -284,7 +284,9 @@
     "askPrice": "À chiffrer : envoyer au responsable",
     "toPrice": "À chiffrer",
     "asked": "Envoyé au responsable : il le voit dans ses activités.",
-    "askedAlready": "Déjà envoyé au responsable : il le voit dans ses activités."
+    "askedAlready": "Déjà envoyé au responsable : il le voit dans ses activités.",
+    "missingValue": "valeur à saisir",
+    "checkSep": " : "
   },
   "cols": {
     "line": "Ligne",
@@ -295,7 +297,8 @@
     "actions": "Actions",
     "section": "Section",
     "rate": "Marge (%)",
-    "customerView": "Le client voit"
+    "customerView": "Le client voit",
+    "unitCostShort": "Coût unit. (DH)"
   },
   "kinds": {
     "material": "Matière",
@@ -684,7 +687,7 @@
   },
   "door": {
     "title": "Décrivez le travail",
-    "help": "Mosaid IA choisit le modèle et les mesures. Prix : vos tarifs.",
+    "help": "Modèle et mesures, pas les prix.",
     "go": "Préparer le calcul",
     "more": "Autres aides de Mosaid IA",
     "startTitle": "Commencer un calcul",

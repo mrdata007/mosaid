@@ -106,7 +106,7 @@ describe('front door: layout', () => {
     expect(text.compareDocumentPosition(manual()) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(manual().compareDocumentPosition(screen.getByRole('heading', { name: 'Calculs récents' })) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     // it gives a model and its measures, never a price
-    expect(screen.getByText('Mosaid IA choisit le modèle et les mesures. Prix : vos tarifs.')).toBeTruthy();
+    expect(screen.getByText('Modèle et mesures, pas les prix.')).toBeTruthy();
   });
 
   it('Mosaid IA off (switch off by default, or the role): no box, the manual button is the big primary action, one quiet line', () => {

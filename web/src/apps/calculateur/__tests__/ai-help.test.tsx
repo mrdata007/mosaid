@@ -67,7 +67,7 @@ describe('the three helps', () => {
     expect(screen.getByRole('textbox', { name: 'Décrivez le travail' })).toBeTruthy();
     expect(screen.getByRole('button', { name: 'Lire un bordereau' })).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Lire une liste de prix' })).toBeNull();
-    expect(screen.getByText(/choisit le modèle et les mesures/)).toBeTruthy();
+    expect(screen.getByText('Modèle et mesures, pas les prix.')).toBeTruthy();
     cleanup();
     reads.set(calcAiState.name, { suggest: false, bordereau: false, prices: false });
     show();
