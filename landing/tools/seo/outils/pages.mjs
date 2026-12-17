@@ -1,5 +1,7 @@
 // Free no-signup interactive calculators under /outils/ (French).
 // Built by landing/tools/seo/build.mjs via template.mjs (uses ../outils.css and ../outils.js).
+// The stamp duty calculator (SEO plan step 3) is in timbre-page.mjs.
+import TIMBRE from './timbre-page.mjs';
 const updated = '2026-12-09';
 const extraCss = ['outils.css'];
 const extraJs = ['words.js', 'outils.js'];
@@ -915,14 +917,14 @@ const TOOLS = [
 const HUB = {
   file: 'outils/index.html',
   lang: 'fr',
-  updated,
+  updated: '2026-12-17',
   crumb: 'Outils gratuits',
   extraCss,
   title: 'Outils et calculateurs gratuits pour PME au Maroc | Mosaid',
-  description: '9 outils gratuits pour les PME au Maroc : facture, prix de référence 2-22-431, retenue de garantie, salaire 2026, loi 69-21, devis, prix de revient, TVA et marge.',
+  description: '10 outils gratuits pour PME au Maroc : facture, prix de référence, retenue de garantie, salaire 2026, loi 69-21, droit de timbre, devis, TVA, marge.',
   h1: 'Outils et calculateurs gratuits pour les PME au Maroc',
-  lead: 'Neuf outils gratuits pour les PME au Maroc, sans inscription et sans suivi, conçus pour le quotidien des gérants, comptables et conducteurs de travaux.',
-  card: ['Outils et calculateurs gratuits', '9 outils Maroc : facture, marchés publics, BTP, paie 2026, loi 69-21, devis, prix de revient, TVA et marge.'],
+  lead: 'Dix outils gratuits pour les PME au Maroc, sans inscription et sans suivi, conçus pour le quotidien des gérants, comptables et conducteurs de travaux.',
+  card: ['Outils et calculateurs gratuits', '10 outils Maroc : facture, marchés publics, BTP, paie 2026, loi 69-21, droit de timbre, devis, prix de revient, TVA et marge.'],
   related: ['logiciel-erp-maroc.html', 'comptabilite-facturation-maroc.html', 'logiciel-marches-publics-maroc.html'],
   sections: [
     {
@@ -939,6 +941,7 @@ const HUB = {
   <li><a class="outils-card" href="outils/calculateur-prix-de-revient-atelier.html"><span class="outils-card__tag">Atelier &amp; fabrication</span><strong>Calculateur de prix de revient d’atelier</strong><span>Coût de revient par lot et par unité, prix de vente selon la marge visée, prix TTC.</span></a></li>
   <li><a class="outils-card" href="outils/convertisseur-montant-lettres-ice-tva.html"><span class="outils-card__tag">Factures &amp; Chèques</span><strong>Montant en lettres (FR / AR), vérificateur ICE et TVA</strong><span>Conversion en dirhams français/arabe, contrôle ICE 15 chiffres Modulo 97 et TVA HT/TTC.</span></a></li>
   <li><a class="outils-card" href="outils/calculateur-tva-marge.html"><span class="outils-card__tag">Prix &amp; marges</span><strong>Calculateur TVA et marge commerciale</strong><span>HT ↔ TTC aux cinq taux de TVA, prix de vente, marge en DH, taux de marge, taux de marque et coefficient.</span></a></li>
+  <li><a class="outils-card" href="outils/calculateur-droit-de-timbre-maroc.html"><span class="outils-card__tag">Fiscalité 2026</span><strong>Calculateur du droit de timbre 0,25 % (espèces)</strong><span>Droit de timbre sur les factures réglées en espèces (CGI 2026, article 252-I-B) et registre Excel mensuel.</span></a></li>
   <li><a class="outils-card" href="outils/generateur-facture-gratuit.html"><span class="outils-card__tag">Facturation</span><strong>Générateur de facture gratuit (Maroc)</strong><span>Facture avec ICE, IF, RC, TVA par taux et montant en lettres, à imprimer ou à enregistrer en PDF.</span></a></li>
 </ul>`,
     },
@@ -951,9 +954,9 @@ const HUB = {
     },
   ],
   faq: [
-    ['Faut-il créer un compte pour utiliser ces outils ?', 'Non. Les neuf outils sont gratuits, ouverts sans inscription et sans carte bancaire.'],
+    ['Faut-il créer un compte pour utiliser ces outils ?', 'Non. Les dix outils sont gratuits, ouverts sans inscription et sans carte bancaire.'],
     ['Les chiffres que je saisis sont-ils enregistrés par Mosaid ?', 'Non. Tous les calculs tournent localement dans votre navigateur ; aucune donnée saisie dans les simulateurs n’est envoyée à un serveur.'],
   ],
 };
 
-export default [HUB, ...TOOLS];
+export default [HUB, ...TOOLS, TIMBRE];
