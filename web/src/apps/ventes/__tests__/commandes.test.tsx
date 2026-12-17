@@ -68,7 +68,7 @@ describe('Commandes list (V-05)', () => {
 
 // N1: an open order with something left to deliver offers "Créer une livraison" first
 const DELIVER = 'Créer une livraison';
-// 1568: an open, unlocked order not fully invoiced offers Créer une facture (a facture d'acompte before delivery)
+// 1568: an open order (locked too) not fully invoiced offers Créer une facture (a facture d'acompte before delivery)
 const INVOICE = 'Créer une facture';
 const buttons = () => [...document.querySelectorAll('.o-statusbar__buttons button')].map((b) => b.textContent);
 
@@ -270,7 +270,7 @@ describe('Order lock as Odoo 17 (plan 4b Brief W, 0059)', () => {
     expect(screen.queryByText('Verrouillé')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Verrouiller' }));
     expect(screen.queryByRole('dialog')).toBeNull();
-    await waitFor(() => expect(buttons()).toEqual([DELIVER, 'Envoyer la facture pro forma', 'Envoyer par e-mail', 'Aperçu', 'Déverrouiller']));
+    await waitFor(() => expect(buttons()).toEqual([DELIVER, INVOICE, 'Envoyer la facture pro forma', 'Envoyer par e-mail', 'Aperçu', 'Déverrouiller']));
     expect(calls('orders.lock').map((c) => c.input)).toEqual([{ orderId: FORM_ORDERS.open }]);
     expect(screen.getByText('Verrouillé').closest('.o-sheet__badge')).not.toBeNull();
     expect(screen.queryByRole('button', { name: 'Annuler' })).toBeNull();
@@ -280,7 +280,7 @@ describe('Order lock as Odoo 17 (plan 4b Brief W, 0059)', () => {
   it('locked (setting off): badge + Déverrouiller where Annuler was; one click unlocks, no dialog, Annuler is back', async () => {
     const { user, calls } = renderAt(`/a/ventes/commandes/${FORM_ORDERS.locked}`);
     await screen.findByRole('heading', { level: 1, name: 'BC-2026-0087' });
-    expect(buttons()).toEqual([DELIVER, 'Envoyer la facture pro forma', 'Envoyer par e-mail', 'Aperçu', 'Déverrouiller']);
+    expect(buttons()).toEqual([DELIVER, INVOICE, 'Envoyer la facture pro forma', 'Envoyer par e-mail', 'Aperçu', 'Déverrouiller']);
     expect(screen.getByText('Verrouillé')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Déverrouiller' }));
     expect(screen.queryByRole('dialog')).toBeNull();

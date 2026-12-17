@@ -12,7 +12,7 @@
 // else 'nothing'. The server's ceiling (over_invoiced) gives 'over' too. Posting moves no stock for
 // order lines (0077), so the draft posts without a location.
 // "Bons de livraison à facturer" stays on invoices.create_from_deliveries (one draft from chosen notes).
-import { invoicesCreate, invoicesCreateDeposit, invoicesCreateFromDeliveries, invoicesGet, ordersGet, type OpInput, type OpOutput } from '@erp/contract';
+import { invoicesCreate, invoicesCreateDeposit, invoicesCreateFromDeliveries, ordersGet, type OpInput, type OpOutput } from '@erp/contract';
 import type { ApiClient } from '../../api/client';
 import { ApiFailure } from '../../api/errors';
 import { parseMoney } from '../../views/form/parse';
@@ -175,60 +175,48 @@ export async function invoiceDeliveries(client: ApiClient, run: InvoiceRun, note
 }
 
 // ---- Facture d'acompte (1568, invoices.create_deposit) ------------------------------------------------------------
-// Live only for ONE open (confirmed, not locked) order: several orders or delivery notes keep the two Acompte
-// choices disabled with their reason. Mode 'percent': 1 to 99 % typed (2 decimals at most), sent as basis points;
-// mode 'amount': a TTC in dirhams above 0 and strictly under what remains (order TTC minus its live deposits:
-// draft + posted deposit invoices, minus posted credit notes on them). The figure shown is the TTC the database will
-// write (percent: round(order TTC x bp / 10000), the same half-up rounding); the database checks the ceiling again
-// (deposit_over_order) and splits the VAT. Money rule as "Nouvelle facture" (factures.draft.ts NewInvoiceWrite): one
-// event id made when the dialog opens; the body is fixed by the first click; "Réessayer" sends the same id and body;
-// only a refusal certain to have written nothing frees the fields and makes a new id.
+// Live only for ONE open order (locked or not: a locked order is still invoiced, 0059); several orders or delivery
+// notes keep the two Acompte choices disabled with their reason. Mode 'percent': 1 to 99 % typed (2 decimals at most),
+// sent as basis points; mode 'amount': a TTC in dirhams above 0. Both up to orders.get depositRoomCentimes, the
+// LARGEST TTC a new deposit may have (inclusive, the database's figure: order TTC minus live ordinary invoicing minus
+// live deposits, strictly under; 0 = none possible). Nothing about the order's deposits is computed here; the percent
+// TTC shown is round(order TTC x bp / 10000), the database's half-up rule, and the database checks the ceiling again
+// (deposit_over_order). Money rule as "Nouvelle facture" (factures.draft.ts NewInvoiceWrite): one event id made when the
+// dialog opens; the body is fixed by the first click; "Réessayer" sends the same id and body; only a refusal certain to
+// have written nothing frees the fields and makes a new id.
 
 export type DepositMode = 'percent' | 'amount';
 export type DepositInput = Omit<OpInput<typeof invoicesCreateDeposit>, 'clientEventId'>;
 
 /** Why the Acompte choices stay disabled (said beside them); 'live' = they can be chosen. */
-export type DepositAvailability = 'live' | 'loading' | 'several' | 'deliveries' | 'notOpen' | 'locked' | 'unreadable' | 'full';
+export type DepositAvailability = 'live' | 'loading' | 'several' | 'deliveries' | 'notOpen' | 'unreadable' | 'full';
 
-/** The order figures the deposit checks need: its TTC and the TTC its live deposits already take. */
+/** The order figures the deposit checks need, as orders.get gives them. */
 export interface DepositBasis {
   orderId: string;
   orderTtcCentimes: number;
-  liveDepositsCentimes: number;
+  /** orders.get depositsLiveCentimes: TTC of the order's live deposits (shown only). */
+  liveCentimes: number;
+  /** orders.get depositRoomCentimes: the largest TTC a new deposit may have, inclusive (0 = none). */
+  roomCentimes: number;
 }
 
-/** What is left for a new deposit: order TTC minus live deposits (a new deposit must stay strictly under it). */
-export const depositRoom = (b: DepositBasis): number => b.orderTtcCentimes - b.liveDepositsCentimes;
+/** orders.get -> the deposit figures; null when the answer has no room figure (an older server: no deposit offered). */
+export function depositBasisOf(order: Pick<Order, 'id' | 'ttcCentimes' | 'depositsLiveCentimes' | 'depositRoomCentimes'>): DepositBasis | null {
+  if (order.depositRoomCentimes === undefined) return null;
+  return { orderId: order.id, orderTtcCentimes: order.ttcCentimes, liveCentimes: order.depositsLiveCentimes ?? 0, roomCentimes: order.depositRoomCentimes };
+}
 
-/** Whether the Acompte choices are live for what the dialog was opened on. */
-export function depositAvailability(kind: 'orders' | 'deliveries', count: number, order: { status: string; locked: boolean } | null | undefined, basis: DepositBasis | null | undefined, failed = false): DepositAvailability {
+/** Whether the Acompte choices are live for what the dialog was opened on. order undefined = still loading. */
+export function depositAvailability(kind: 'orders' | 'deliveries', count: number, order: Pick<Order, 'id' | 'status' | 'ttcCentimes' | 'depositsLiveCentimes' | 'depositRoomCentimes'> | null | undefined, failed = false): DepositAvailability {
   if (kind === 'deliveries') return 'deliveries';
   if (count !== 1) return 'several';
   if (failed) return 'unreadable';
-  if (order === undefined || basis === undefined) return 'loading';
-  if (order === null || basis === null || order.status !== 'open') return 'notOpen';
-  if (order.locked) return 'locked';
-  return depositRoom(basis) <= 1 ? 'full' : 'live';
-}
-
-/**
- * The order's live deposits (TTC): its deposit invoices not cancelled, minus the posted credit notes on them. Read
- * from invoices.get (orders.get names them, without amounts); credit notes are read only when there is a deposit.
- */
-export async function depositBasisOf(client: ApiClient, order: Order): Promise<DepositBasis> {
-  const deposits = order.invoices.filter((x) => x.kind === 'invoice' && x.isDeposit === true && x.status !== 'cancelled');
-  let live = 0;
-  if (deposits.length > 0) {
-    const ids = new Set(deposits.map((x) => x.id));
-    const credits = order.invoices.filter((x) => x.kind === 'credit_note' && x.status === 'posted');
-    const read = await Promise.all([...deposits, ...credits].map((x) => client.callOp(invoicesGet, { invoiceId: x.id })));
-    for (const inv of read) {
-      if (!inv) continue;
-      if (inv.kind === 'invoice' && ids.has(inv.id)) live += inv.ttcCentimes;
-      else if (inv.kind === 'credit_note' && inv.status === 'posted' && inv.corrects && ids.has(inv.corrects.invoiceId)) live -= inv.ttcCentimes;
-    }
-  }
-  return { orderId: order.id, orderTtcCentimes: order.ttcCentimes, liveDepositsCentimes: Math.max(live, 0) };
+  if (order === undefined) return 'loading';
+  if (order === null || order.status !== 'open') return 'notOpen';
+  const basis = depositBasisOf(order);
+  if (!basis) return 'unreadable';
+  return basis.roomCentimes <= 0 ? 'full' : 'live';
 }
 
 /** "30", "12,5", "12.25 %" -> basis points (1250); null when not a number with at most 2 decimals. */
@@ -254,21 +242,21 @@ export type DepositProblem = 'percentInvalid' | 'percentRange' | 'amountInvalid'
 
 /** The typed figure -> the op's body and the TTC it makes, or why not. */
 export function planDeposit(basis: DepositBasis, mode: DepositMode, text: string, invoiceDate: string | null = null): { input: DepositInput; ttcCentimes: number } | { error: DepositProblem } {
-  const room = depositRoom(basis);
+  const room = basis.roomCentimes;
   if (mode === 'percent') {
     const bp = percentBpOf(text);
     if (bp === null) return { error: 'percentInvalid' };
     if (bp < PERCENT_MIN_BP || bp > PERCENT_MAX_BP) return { error: 'percentRange' };
     const ttc = depositOfPercent(basis.orderTtcCentimes, bp);
     if (ttc <= 0) return { error: 'amountZero' };
-    if (ttc >= room) return { error: 'percentOver' };
+    if (ttc > room) return { error: 'percentOver' };
     return { input: { salesOrderId: basis.orderId, mode: 'percent', percentBp: bp, invoiceDate }, ttcCentimes: ttc };
   }
   if (priceDotAmbiguous(text)) return { error: 'amountInvalid' };
   const ttc = parseMoney(text);
   if (ttc === null) return { error: 'amountInvalid' };
   if (ttc <= 0) return { error: 'amountZero' };
-  if (ttc >= room) return { error: 'amountOver' };
+  if (ttc > room) return { error: 'amountOver' };
   return { input: { salesOrderId: basis.orderId, mode: 'amount', amountTtcCentimes: ttc, invoiceDate }, ttcCentimes: ttc };
 }
 

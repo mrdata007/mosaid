@@ -554,7 +554,8 @@
       "total": "Total",
       "open": "Montant dû",
       "payment": "Paiement",
-      "status": "Statut"
+      "status": "Statut",
+      "type": "Type"
     },
     "status": {
       "draft": "Brouillon",
@@ -590,6 +591,9 @@
     "selection": {
       "pay": "Enregistrer un paiement",
       "print": "Imprimer"
+    },
+    "tag": {
+      "deposit": "Facture d'acompte"
     }
   },
   "paiements": {

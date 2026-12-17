@@ -2,7 +2,7 @@
 // Acompte choices are live, the bounds of the figure, the body sent, the event id kept on Réessayer, the refusals said
 // in FR and AR), the invoice form (title, deposit lines read-only, deductions under the lines, Net à payer) and the
 // order's deposits panel. Every figure the screens show comes from the invented server (factures.fixtures.ts).
-import { invoicesCreateDeposit, invoicesGet, mePermissions, ordersGet, type OpOutput } from '@erp/contract';
+import { invoicesCreateDeposit, invoicesGet, invoicesList, mePermissions, ordersGet, type OpOutput } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -72,8 +72,9 @@ function renderAt(path: string, first: FixtureEntry[] = [], live = false) {
 }
 
 /** The dialog alone (several orders, delivery notes): no page around it. */
-function renderDialog(kind: 'orders' | 'deliveries', ids: string[]) {
+function renderDialog(kind: 'orders' | 'deliveries', ids: string[], tweak?: (orders: ReturnType<typeof ordersState>) => void) {
   const s = setup();
+  tweak?.(s.orders);
   const router = createMemoryRouter([{ path: '*', element: <CreateInvoicesDialog kind={kind} ids={ids} onClose={() => undefined} /> }], { initialEntries: ['/'] });
   render(
     <SessionGate transport={s.transport} queryClient={createQueryClient()}>
@@ -85,7 +86,9 @@ function renderDialog(kind: 'orders' | 'deliveries', ids: string[]) {
   return s;
 }
 
-const basis = (live = 0): DepositBasis => ({ orderId: FORM_ORDERS.toInvoice, orderTtcCentimes: 1704000, liveDepositsCentimes: live });
+/** The deposit figures as orders.get gives them: room = the largest TTC a new deposit may have (inclusive). */
+const basis = (room = 1704000 - 1, live = 0): DepositBasis => ({ orderId: FORM_ORDERS.toInvoice, orderTtcCentimes: 1704000, liveCentimes: live, roomCentimes: room });
+const order = (patch: Partial<Order> = {}): Order => ({ ...demoOrder('toInvoice'), ...patch });
 
 describe('deposit logic', () => {
   it('a typed percentage -> basis points (2 decimals at most), else null', () => {
@@ -103,21 +106,27 @@ describe('deposit logic', () => {
     expect(depositOfPercent(999_999_999_999_99, 3333)).toBe(Number((99999999999999n * 3333n * 2n + 10000n) / 20000n));
   });
 
-  it('the Acompte choices are live only for one open, unlocked order with room left', () => {
-    const open = { status: 'open', locked: false };
-    expect(depositAvailability('deliveries', 1, open, basis())).toBe('deliveries');
-    expect(depositAvailability('orders', 2, open, basis())).toBe('several');
-    expect(depositAvailability('orders', 1, undefined, undefined)).toBe('loading');
-    expect(depositAvailability('orders', 1, open, undefined)).toBe('loading');
-    expect(depositAvailability('orders', 1, null, null)).toBe('notOpen');
-    expect(depositAvailability('orders', 1, { status: 'closed', locked: false }, basis())).toBe('notOpen');
-    expect(depositAvailability('orders', 1, { status: 'open', locked: true }, basis())).toBe('locked');
-    expect(depositAvailability('orders', 1, open, basis(1704000 - 1))).toBe('full');
-    expect(depositAvailability('orders', 1, open, basis(), true)).toBe('unreadable');
-    expect(depositAvailability('orders', 1, open, basis(1000))).toBe('live');
+  it('the figures come from orders.get (depositRoomCentimes, depositsLiveCentimes); none computed here', () => {
+    expect(depositBasisOf(order({ depositsLiveCentimes: 300000, depositRoomCentimes: 1103999 }))).toEqual({ orderId: FORM_ORDERS.toInvoice, orderTtcCentimes: 1704000, liveCentimes: 300000, roomCentimes: 1103999 });
+    // an older answer without the room: no deposit offered
+    expect(depositBasisOf(order({ depositRoomCentimes: undefined }))).toBeNull();
   });
 
-  it('percentage: 1 to 99 %, sent as basis points, the TTC shown; over the room refused', () => {
+  it('the Acompte choices are live for one open order (locked too) with room left', () => {
+    expect(depositAvailability('deliveries', 1, order())).toBe('deliveries');
+    expect(depositAvailability('orders', 2, order())).toBe('several');
+    expect(depositAvailability('orders', 1, undefined)).toBe('loading');
+    expect(depositAvailability('orders', 1, null)).toBe('notOpen');
+    expect(depositAvailability('orders', 1, order({ status: 'closed' }))).toBe('notOpen');
+    expect(depositAvailability('orders', 1, order({ status: 'cancelled' }))).toBe('notOpen');
+    expect(depositAvailability('orders', 1, order({ locked: true }))).toBe('live');
+    expect(depositAvailability('orders', 1, order({ depositRoomCentimes: 0 }))).toBe('full');
+    expect(depositAvailability('orders', 1, order({ depositRoomCentimes: undefined }))).toBe('unreadable');
+    expect(depositAvailability('orders', 1, order(), true)).toBe('unreadable');
+    expect(depositAvailability('orders', 1, order({ depositRoomCentimes: 1 }))).toBe('live');
+  });
+
+  it('percentage: 1 to 99 %, sent as basis points, the TTC shown; above the room refused', () => {
     expect(planDeposit(basis(), 'percent', '30')).toEqual({ input: { salesOrderId: FORM_ORDERS.toInvoice, mode: 'percent', percentBp: 3000, invoiceDate: null }, ttcCentimes: 511200 });
     expect(planDeposit(basis(), 'percent', '1')).toMatchObject({ input: { percentBp: 100 } });
     expect(planDeposit(basis(), 'percent', '99')).toMatchObject({ input: { percentBp: 9900 } });
@@ -125,12 +134,12 @@ describe('deposit logic', () => {
     expect(planDeposit(basis(), 'percent', '99,5')).toEqual({ error: 'percentRange' });
     expect(planDeposit(basis(), 'percent', '100')).toEqual({ error: 'percentRange' });
     expect(planDeposit(basis(), 'percent', 'trente')).toEqual({ error: 'percentInvalid' });
-    // 60 % already taken: 40 % would reach the order TTC
-    expect(planDeposit(basis(1022400), 'percent', '40')).toEqual({ error: 'percentOver' });
-    expect(planDeposit(basis(1022400), 'percent', '39')).toMatchObject({ ttcCentimes: 664560 });
+    // room 5 112,00: 30 % (5 112,00) is allowed (inclusive), 31 % is not
+    expect(planDeposit(basis(511200), 'percent', '30')).toMatchObject({ ttcCentimes: 511200 });
+    expect(planDeposit(basis(511200), 'percent', '31')).toEqual({ error: 'percentOver' });
   });
 
-  it('fixed amount: TTC above 0 and strictly under the order TTC minus live deposits', () => {
+  it('fixed amount: TTC above 0 and up to the room, inclusive', () => {
     expect(planDeposit(basis(), 'amount', '5000')).toEqual({ input: { salesOrderId: FORM_ORDERS.toInvoice, mode: 'amount', amountTtcCentimes: 500000, invoiceDate: null }, ttcCentimes: 500000 });
     expect(planDeposit(basis(), 'amount', '5 000,50')).toMatchObject({ input: { amountTtcCentimes: 500050 } });
     expect(planDeposit(basis(), 'amount', '0')).toEqual({ error: 'amountZero' });
@@ -138,9 +147,10 @@ describe('deposit logic', () => {
     expect(planDeposit(basis(), 'amount', '1.500')).toEqual({ error: 'amountInvalid' });
     expect(planDeposit(basis(), 'amount', '17040')).toEqual({ error: 'amountOver' });
     expect(planDeposit(basis(), 'amount', '17039,99')).toMatchObject({ ttcCentimes: 1703999 });
-    expect(planDeposit(basis(1000000), 'amount', '7040')).toEqual({ error: 'amountOver' });
-    expect(planDeposit(basis(1000000), 'amount', '7039,99')).toMatchObject({ ttcCentimes: 703999 });
+    expect(planDeposit(basis(703999), 'amount', '7040')).toEqual({ error: 'amountOver' });
+    expect(planDeposit(basis(703999), 'amount', '7039,99')).toMatchObject({ ttcCentimes: 703999 });
   });
+
 
   it('refusals: the deposit codes and the order state get their own reason', () => {
     expect(depositRefusalOf(new ApiFailure(400, 'deposit_over_order'))).toBe('over');
@@ -179,32 +189,6 @@ describe('deposit logic', () => {
     // a problem sends nothing
     expect(await w2.send(createClient(refused.transport), () => planDeposit(basis(), 'amount', '0'))).toEqual({ problem: 'amountZero' });
     expect(refused.calls('invoices.create_deposit')).toHaveLength(1);
-  });
-
-  it('live deposits: the order deposit invoices not cancelled, minus posted credit notes on them', async () => {
-    const order = demoOrder('toInvoice');
-    const dep = (id: string, status: Invoice['status'], ttc: number): Invoice => ({ ...demoInvoice('draft', order), id, status, ttcCentimes: ttc, isDeposit: true });
-    const ids = ['00000000-0000-4000-8002-00000000d001', '00000000-0000-4000-8002-00000000d002', '00000000-0000-4000-8002-00000000d003', '00000000-0000-4000-8002-00000000d004'];
-    const byId: Record<string, Invoice> = {
-      [ids[0]!]: dep(ids[0]!, 'posted', 300000),
-      [ids[1]!]: dep(ids[1]!, 'draft', 100000),
-      [ids[3]!]: { ...demoInvoice('draft', order), id: ids[3]!, kind: 'credit_note', status: 'posted', ttcCentimes: 50000, corrects: { invoiceId: ids[0]!, displayNumber: 'FA-2026-0010', invoiceDate: '2026-11-17' } },
-    };
-    const t = fixtureTransport([fixture(invoicesGet, (i) => byId[i.invoiceId] ?? null)]);
-    const withDeposits: Order = {
-      ...order,
-      invoices: [
-        { id: ids[0]!, kind: 'invoice', displayNumber: 'FA-2026-0010', status: 'posted', isDeposit: true },
-        { id: ids[1]!, kind: 'invoice', displayNumber: null, status: 'draft', isDeposit: true },
-        { id: ids[2]!, kind: 'invoice', displayNumber: null, status: 'cancelled', isDeposit: true },
-        { id: ids[3]!, kind: 'credit_note', displayNumber: 'AV-2026-0001', status: 'posted' },
-      ],
-    };
-    expect(await depositBasisOf(createClient(t), withDeposits)).toEqual({ orderId: order.id, orderTtcCentimes: 1704000, liveDepositsCentimes: 350000 });
-    // no deposit: nothing read
-    const none = fixtureTransport([]);
-    expect(await depositBasisOf(createClient(none), order)).toEqual({ orderId: order.id, orderTtcCentimes: 1704000, liveDepositsCentimes: 0 });
-    expect(none.calls).toHaveLength(0);
   });
 });
 
@@ -262,11 +246,20 @@ describe('Créer une facture: the Acompte choices', () => {
     expect(within(dialog).getByText("Facture d'acompte disponible depuis un bon de commande uniquement.")).toBeInTheDocument();
   });
 
-  it('a locked order: disabled, the reason said', async () => {
+  it('a locked order takes a deposit (it is still invoiced): the choices are live', async () => {
     renderDialog('orders', [FORM_ORDERS.locked]);
     const dialog = await screen.findByRole('dialog', { name: 'Créer les factures' });
-    expect(await within(dialog).findByText("Facture d'acompte indisponible : bon de commande verrouillé.")).toBeInTheDocument();
-    expect(within(dialog).getByRole('radio', { name: /Acompte \(montant fixe\)/ })).toBeDisabled();
+    await waitFor(() => expect(within(dialog).getByRole('radio', { name: /Acompte \(montant fixe\)/ })).toBeEnabled());
+    expect(within(dialog).queryByText(/verrouillé/)).toBeNull();
+  });
+
+  it('no room left (depositRoomCentimes 0): disabled, montant restant à facturer insuffisant', async () => {
+    const s = renderDialog('orders', [FORM_ORDERS.toInvoice], (o) => o.put({ ...o.orderOf(FORM_ORDERS.toInvoice)!, depositRoomCentimes: 0 }));
+    const dialog = await screen.findByRole('dialog', { name: 'Créer les factures' });
+    expect(await within(dialog).findByText("Facture d'acompte indisponible : montant restant à facturer insuffisant.")).toBeInTheDocument();
+    expect(within(dialog).getByRole('radio', { name: /Acompte \(pourcentage\)/ })).toBeDisabled();
+    // the order was read once; no invoice read for the deposit figures
+    expect(s.calls('invoices.get')).toHaveLength(0);
   });
 
   it('one open order: percentage checked first, then one create_deposit (double click), the draft deposit opens', async () => {
@@ -278,7 +271,9 @@ describe('Créer une facture: the Acompte choices', () => {
     await waitFor(() => expect(percent).toBeEnabled());
     await user.click(percent);
     const field = within(dialog).getByRole('textbox', { name: 'Pourcentage' });
+    // the database's figures: order TTC and the room (17 039,99, inclusive)
     expect(within(dialog).getByText(/Montant TTC de la commande/)).toHaveTextContent('17 040,00');
+    expect(within(dialog).getByText(/Montant TTC de la commande/)).toHaveTextContent('Montant disponible pour un acompte : 17 039,99');
     const create = within(dialog).getByRole('button', { name: "Créer la facture d'acompte" });
     // empty, then out of bounds: said, nothing sent
     await user.click(create);
@@ -297,11 +292,12 @@ describe('Créer une facture: the Acompte choices', () => {
     ]);
     // the form: Facture d'acompte, its order named, its line read-only (no line added)
     expect(await screen.findByText("Facture d'acompte")).toBeInTheDocument();
-    expect(screen.getByText(/BC-2026-0087 du 16\/11\/2026 \(acompte de 30 %\)/)).toBeInTheDocument();
+    // percentBp is null today (the percentage is in the line text): the order alone
+    expect(screen.getByText('BC-2026-0087 du 16/11/2026')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Ajouter/ })).toBeNull();
   });
 
-  it('fixed amount: at or over the order TTC refused before sending; deposit_over_order said in plain words, fields open again with a new id', async () => {
+  it('fixed amount: above the room refused before sending; deposit_over_order said in plain words, fields open again with a new id', async () => {
     const { user, calls } = renderAt(`/a/ventes/commandes/${FORM_ORDERS.open}`, [failure(invoicesCreateDeposit, 400, 'deposit_over_order')]);
     await user.click(await screen.findByRole('button', { name: 'Créer une facture' }));
     const dialog = screen.getByRole('dialog', { name: 'Créer les factures' });
@@ -310,11 +306,11 @@ describe('Créer une facture: the Acompte choices', () => {
     await user.click(fixed);
     const field = within(dialog).getByRole('textbox', { name: 'Montant TTC' });
     await user.type(field, '17040');
-    expect(within(dialog).getByRole('alert')).toHaveTextContent('Le total des acomptes doit rester inférieur au montant TTC de la commande.');
+    expect(within(dialog).getByRole('alert')).toHaveTextContent("Le montant TTC de l'acompte doit rester inférieur ou égal au montant disponible pour un acompte.");
     await user.clear(field);
     await user.type(field, '5000');
     await user.click(within(dialog).getByRole('button', { name: "Créer la facture d'acompte" }));
-    await waitFor(() => expect(within(dialog).getByRole('alert')).toHaveTextContent('Le total des acomptes doit rester inférieur au montant TTC de la commande.'));
+    await waitFor(() => expect(within(dialog).getByRole('alert')).toHaveTextContent("Le montant TTC de l'acompte dépasse le montant disponible pour un acompte : saisir un montant inférieur."));
     expect(field).toBeEnabled();
     // the next try is a new event (the refused one wrote nothing)
     await user.click(within(dialog).getByRole('button', { name: "Créer la facture d'acompte" }));
@@ -352,7 +348,7 @@ describe('Créer une facture: the Acompte choices', () => {
     }
     expect(Object.keys(d.refusal).sort()).toEqual(Object.keys(fr.invoiceDialog.deposit.refusal).sort());
     expect(ar.factureForm.depositSubtitle).toBe('فاتورة دفعة مسبقة');
-    expect(ar.factureForm.totals.net).toBe('الصافي المستحق:');
+    expect(ar.factureForm.totals.net).toBe('الصافي للأداء:');
   });
 });
 
@@ -398,5 +394,67 @@ describe('final invoice form', () => {
     expect(block).toHaveTextContent('-500,00');
     expect(block).toHaveTextContent('-3 000,00');
     expect(within(block).queryByRole('textbox')).toBeNull();
+  });
+});
+
+describe('1568 alignment: list tag, Acomptes rétablis, Avoir by money, Arabic terms', () => {
+  it('invoices.list isDeposit: the Facture d\'acompte tag on that row only', async () => {
+    const base = demoInvoice('posted', demoOrder('invoiced'));
+    const { pricesIncludeVat: _p, creditCentimes: _c, payments: _y, lines: _l, ...row } = base;
+    const rows = [
+      { ...row, isDeposit: false },
+      { ...row, id: '00000000-0000-4000-8002-00000000d020', displayNumber: 'FA-2026-0020', number: 20, isDeposit: true },
+    ];
+    renderAt('/a/ventes/factures', [fixture(invoicesList, { rows, total: 2, groups: [], totals: null })]);
+    expect(await screen.findByText('FA-2026-0020')).toBeInTheDocument();
+    const tags = screen.getAllByText("Facture d'acompte");
+    expect(tags).toHaveLength(1);
+    expect(tags[0]!.closest('tr')).toHaveTextContent('FA-2026-0020');
+  });
+
+  it('a credit note giving a deposit back titles its block Acomptes rétablis', () => {
+    const r = finalWithDeduction();
+    render(<RouterProvider router={createMemoryRouter([{ path: '*', element: <DeductionLines deductions={r.deductions!} restored /> }])} />);
+    expect(screen.getByRole('heading', { name: 'Acomptes rétablis' })).toBeInTheDocument();
+  });
+
+  it('several VAT rates: the deducted VAT per rate from invoices.get vatBreakdown', () => {
+    const r = finalWithDeduction();
+    const d = { ...r.deductions![0]!, vatBreakdown: [{ vatRateBp: 1000, htCentimes: -100000, vatCentimes: -10000 }, { vatRateBp: 2000, htCentimes: -150000, vatCentimes: -30000 }] };
+    render(<RouterProvider router={createMemoryRouter([{ path: '*', element: <DeductionLines deductions={[d]} /> }])} />);
+    const block = screen.getByTestId('deposit-deductions');
+    expect(within(block).getByText('TVA à 10 %').closest('tr')).toHaveTextContent('-100,00');
+    expect(within(block).getByText('TVA à 20 %').closest('tr')).toHaveTextContent('-300,00');
+  });
+
+  it('Avoir on a deposit invoice: no quantity field, the amount said in money; the whole line is sent', async () => {
+    const { user, router, calls } = renderAt(`/a/ventes/commandes/${FORM_ORDERS.open}`, [], true);
+    await user.click(await screen.findByRole('button', { name: 'Créer une facture' }));
+    const dialog = screen.getByRole('dialog', { name: 'Créer les factures' });
+    const fixed = within(dialog).getByRole('radio', { name: /Acompte \(montant fixe\)/ });
+    await waitFor(() => expect(fixed).toBeEnabled());
+    await user.click(fixed);
+    await user.type(within(dialog).getByRole('textbox', { name: 'Montant TTC' }), '3000');
+    await user.click(within(dialog).getByRole('button', { name: "Créer la facture d'acompte" }));
+    await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/a\/ventes\/factures\//));
+    await user.click(await screen.findByRole('button', { name: 'Confirmer' }));
+    await user.click(await screen.findByRole('button', { name: 'Confirmer la facture' }));
+    await user.click(await screen.findByRole('button', { name: 'Avoir' }));
+    const avoir = await screen.findByRole('dialog', { name: 'Avoir' });
+    expect(within(avoir).queryByRole('textbox')).toBeNull();
+    expect(avoir).toHaveTextContent('Reste à rembourser : totalité du montant non déduit, au plus 3 000,00 DH TTC.');
+    await user.click(within(avoir).getByRole('button', { name: 'Extourner' }));
+    await waitFor(() => expect(calls('credit_notes.create')).toHaveLength(1));
+    const sent = calls('credit_notes.create')[0]!.input as { lines: { qty: number }[] };
+    expect(sent.lines).toEqual([expect.objectContaining({ qty: 1 })]);
+  });
+
+  it('Arabic terms as the PDF: Net à payer = الصافي للأداء, Montant TTC = المبلغ شامل الضريبة (TTC)', () => {
+    expect(ar.factureForm.totals.net).toBe('الصافي للأداء:');
+    expect(ar.factureForm.totals.gross).toBe('المبلغ شامل الضريبة (TTC):');
+    expect(ar.invoiceDialog.deposit.amountLabel).toBe('المبلغ شامل الضريبة (TTC)');
+    expect(ar.factureForm.restoredTitle).toBe('الدفعات المسبقة المسترجعة');
+    expect(JSON.stringify(ar)).not.toContain('الصافي المستحق');
+    expect('locked' in fr.invoiceDialog.deposit.why).toBe(false);
   });
 });

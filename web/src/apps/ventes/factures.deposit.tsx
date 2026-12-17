@@ -23,6 +23,8 @@ export interface Deduction {
   htCentimes: number;
   vatCentimes: number;
   ttcCentimes: number;
+  /** invoices.get: the deducted HT / VAT per rate (the database's sums of the deduction lines). */
+  vatBreakdown?: { vatRateBp: number; htCentimes: number; vatCentimes: number }[];
 }
 
 /** "Acompte FA-2026-0003 du 12/12/2026" (the number alone when the deposit has no date). */
@@ -43,14 +45,19 @@ export function grossOf(r: { htCentimes: number; vatCentimes: number; ttcCentime
   };
 }
 
-/** Under a final invoice's lines: each deposit deducted, read-only. Nothing drawn when there is none. */
-export function DeductionLines({ deductions }: { deductions: readonly Deduction[] }) {
+const rateText = (bp: number) => (bp / 100).toFixed(bp % 100 === 0 ? 0 : 2).replace('.', ',');
+
+/**
+ * Under a final invoice's lines: each deposit deducted, read-only (with its VAT per rate when it has several). On a
+ * credit note giving deposits back (restored) the block is titled "Acomptes rétablis". Nothing drawn when there is none.
+ */
+export function DeductionLines({ deductions, restored = false }: { deductions: readonly Deduction[]; restored?: boolean }) {
   const { t } = useTranslation('ventes');
   if (deductions.length === 0) return null;
   return (
     <section className="o-deposit-deductions" aria-labelledby="deposit-deductions-title" data-testid="deposit-deductions">
       <h3 className="o-deposit-deductions__title" id="deposit-deductions-title">
-        {t('factureForm.deductionsTitle')}
+        {t(restored ? 'factureForm.restoredTitle' : 'factureForm.deductionsTitle')}
       </h3>
       <table className="o-deposit-deductions__table">
         <thead>
@@ -68,7 +75,7 @@ export function DeductionLines({ deductions }: { deductions: readonly Deduction[
           </tr>
         </thead>
         <tbody>
-          {deductions.map((x) => (
+          {deductions.flatMap((x) => [
             <tr key={x.invoiceId}>
               <th scope="row">
                 <Link className="o-link" to={recordPath(INVOICE_PATH, x.invoiceId)}>
@@ -84,8 +91,22 @@ export function DeductionLines({ deductions }: { deductions: readonly Deduction[
               <td data-num>
                 <Money centimes={x.ttcCentimes} />
               </td>
-            </tr>
-          ))}
+            </tr>,
+            ...((x.vatBreakdown ?? []).length > 1
+              ? x.vatBreakdown!.map((b) => (
+                  <tr key={`${x.invoiceId}-${b.vatRateBp}`} className="o-deposit-deductions__rate">
+                    <th scope="row">{t('factureForm.totals.rateTax', { rate: rateText(b.vatRateBp) })}</th>
+                    <td data-num>
+                      <Money centimes={b.htCentimes} />
+                    </td>
+                    <td data-num>
+                      <Money centimes={b.vatCentimes} />
+                    </td>
+                    <td data-num />
+                  </tr>
+                ))
+              : []),
+          ])}
         </tbody>
       </table>
     </section>

@@ -439,3 +439,9 @@
   margin: 0;
   font-weight: var(--o-font-weight-strong);
 }
+
+/* 1568: a deposit or deduction line in the Avoir dialog: the money said in place of the quantity (spans the row). */
+.o-delivery-lines__money {
+  grid-column: 2 / -1;
+  color: var(--o-color-muted);
+}

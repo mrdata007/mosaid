@@ -13,9 +13,9 @@
 // re-checked here: the api tests own it). Making or
 // cancelling a draft moves the order's Facturé / À facturer like the database does (drafts count as
 // invoiced). Every answer is parsed by the op's output schema. Test data only: the app never sums.
-// 1568: invoices.create_deposit (one open, unlocked order; replay-safe; deposit_over_order when this deposit and the
-// order's live deposits reach its TTC; one TTC line per VAT rate, largest remainder); posting a deposit adds its TTC
-// to the order's depositsAvailableCentimes.
+// 1568: invoices.create_deposit (one open order, locked too; replay-safe; deposit_over_order above the order's
+// depositRoomCentimes; one TTC line per VAT rate, largest remainder) moves depositsLiveCentimes / depositRoomCentimes;
+// an ordinary draft lowers the room by its TTC; posting a deposit adds its TTC to depositsAvailableCentimes.
 import {
   creditNotesCreate,
   creditNotesReturnLots,
@@ -247,7 +247,9 @@ export function invoicingServer(orders: OrdersState, opts: InvoicingOptions = {}
       toInvoiceQty: lines.reduce((n, l) => n + Number(l.toInvoiceQty), 0).toFixed(3),
       toInvoiceHtCentimes: lines.reduce((n, l) => n + Math.round(Number(l.toInvoiceLineQty) * l.unitPriceCentimes), 0),
       lines,
-      invoices: [...o.invoices, { id: inv.id, kind: 'invoice', displayNumber: inv.displayNumber, status: inv.status }],
+      invoices: [...o.invoices, { id: inv.id, kind: 'invoice', displayNumber: inv.displayNumber, status: inv.status, isDeposit: false }],
+      // 1568: ordinary invoicing takes room from a new deposit
+      depositRoomCentimes: Math.max((o.depositRoomCentimes ?? 0) - inv.ttcCentimes, 0),
     };
   };
 
@@ -348,10 +350,9 @@ export function invoicingServer(orders: OrdersState, opts: InvoicingOptions = {}
     if (seen) return seen.hash === hash ? data({ invoiceId: seen.id }) : fail(400, 'invalid_event');
     const order = orders.orderOf(i.salesOrderId);
     if (!order) return fail(404, 'not_found');
-    if (order.status !== 'open' || order.locked) return fail(409, 'invalid_transition');
+    if (order.status !== 'open') return fail(409, 'invalid_transition');
     const ttc = i.mode === 'percent' ? Number((BigInt(order.ttcCentimes) * BigInt(i.percentBp!) * 2n + 10000n) / 20000n) : i.amountTtcCentimes!;
-    const live = [...invoices.values()].filter((x) => x.isDeposit && x.salesOrderId === order.id && x.status !== 'cancelled').reduce((n, x) => n + x.ttcCentimes, 0);
-    if (ttc + live >= order.ttcCentimes) return fail(400, 'deposit_over_order');
+    if (ttc > (order.depositRoomCentimes ?? 0)) return fail(400, 'deposit_over_order');
     // split per rate pro rata to the order's TTC per rate, largest remainder
     const byRate = new Map<number, number>();
     for (const l of order.lines) byRate.set(l.vatRateBp, (byRate.get(l.vatRateBp) ?? 0) + l.ttcCentimes);
@@ -377,13 +378,18 @@ export function invoicingServer(orders: OrdersState, opts: InvoicingOptions = {}
       htCentimes: lines.reduce((n, l) => n + l.htCentimes, 0), vatCentimes: lines.reduce((n, l) => n + l.vatCentimes, 0), ttcCentimes: ttc,
       createdAt: `${today}T09:00:00Z`, openCentimes: null, paymentState: null, overdueDays: null, pricesIncludeVat: true, creditCentimes: null, payments: [],
       isDeposit: true,
-      depositOf: { salesOrderId: order.id, displayNumber: order.displayNumber, orderDate: order.orderDate, orderTtcCentimes: order.ttcCentimes, percentBp: i.mode === 'percent' ? i.percentBp! : null },
+      depositOf: { salesOrderId: order.id, displayNumber: order.displayNumber, orderDate: order.orderDate, orderTtcCentimes: order.ttcCentimes, percentBp: null }, // 1568 keeps the percentage in the line text only (null today)
       deductions: [],
       lines,
     };
     invoices.set(id, inv);
     events.set(clientEventId, { hash, id });
-    orders.put({ ...order, invoices: [...order.invoices, { id, kind: 'invoice', displayNumber: null, status: 'draft', isDeposit: true }] });
+    orders.put({
+      ...order,
+      depositsLiveCentimes: (order.depositsLiveCentimes ?? 0) + ttc,
+      depositRoomCentimes: Math.max((order.depositRoomCentimes ?? 0) - ttc, 0),
+      invoices: [...order.invoices, { id, kind: 'invoice', displayNumber: null, status: 'draft', isDeposit: true }],
+    });
     return data({ invoiceId: id });
   }
 
@@ -579,7 +585,7 @@ export function invoicingServer(orders: OrdersState, opts: InvoicingOptions = {}
   }
 
   const row = (inv: DemoInvoice): OpOutput<typeof invoicesList>['rows'][number] => {
-    const { pricesIncludeVat: _p, creditCentimes: _c, payments: _y, lines: _l, ...r } = inv;
+    const { pricesIncludeVat: _p, creditCentimes: _c, payments: _y, lines: _l, depositOf: _d, deductions: _x, ...r } = inv;
     return r;
   };
 

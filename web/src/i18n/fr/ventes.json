@@ -867,9 +867,8 @@
         "several": "Facture d'acompte disponible pour un seul bon de commande.",
         "deliveries": "Facture d'acompte disponible depuis un bon de commande uniquement.",
         "notOpen": "Facture d'acompte indisponible : bon de commande clôturé ou annulé.",
-        "locked": "Facture d'acompte indisponible : bon de commande verrouillé.",
         "unreadable": "Lecture du bon de commande impossible : fermer la fenêtre et réessayer.",
-        "full": "Facture d'acompte indisponible : le total des acomptes atteint le montant TTC de la commande."
+        "full": "Facture d'acompte indisponible : montant restant à facturer insuffisant."
       },
       "percentLabel": "Pourcentage",
       "amountLabel": "Montant TTC",
@@ -886,13 +885,13 @@
         "percentRange": "Le pourcentage doit être compris entre 1 et 99 %.",
         "amountInvalid": "Montant non valide : format attendu 5000,00.",
         "amountZero": "Le montant TTC doit être supérieur à 0.",
-        "amountOver": "Le total des acomptes doit rester inférieur au montant TTC de la commande.",
-        "percentOver": "Le total des acomptes doit rester inférieur au montant TTC de la commande."
+        "amountOver": "Le montant TTC de l'acompte doit rester inférieur ou égal au montant disponible pour un acompte.",
+        "percentOver": "Le montant TTC de l'acompte doit rester inférieur ou égal au montant disponible pour un acompte."
       },
       "refusal": {
-        "over": "Le total des acomptes doit rester inférieur au montant TTC de la commande.",
+        "over": "Le montant TTC de l'acompte dépasse le montant disponible pour un acompte : saisir un montant inférieur.",
         "changed": "Acomptes de la commande modifiés entre-temps : fermer la fenêtre et recommencer.",
-        "state": "Bon de commande clôturé, annulé ou verrouillé : facture d'acompte impossible.",
+        "state": "Bon de commande clôturé ou annulé : facture d'acompte impossible.",
         "event": "Demande déjà envoyée avec d'autres valeurs : vérifier les factures du bon de commande.",
         "notFound": "Bon de commande introuvable.",
         "network": "Serveur sans réponse : réessayer (aucun acompte ne sera créé en double).",
@@ -934,7 +933,9 @@
       "network": "Pas de réponse du serveur : réessayez (aucune note de crédit ne sera faite en double).",
       "forbidden": "Vous n'avez pas le droit de créer des notes de crédit.",
       "other": "L'opération n'a pas pu être enregistrée."
-    }
+    },
+    "depositLeft": "Reste à rembourser : totalité du montant non déduit, au plus {{amount}} TTC.",
+    "deductionWhole": "Acompte rétabli : {{amount}} TTC."
   },
   "factures": {
     "title": "Factures clients",
@@ -946,7 +947,8 @@
       "ht": "Montant hors taxes",
       "total": "Total",
       "payment": "Statut du paiement",
-      "status": "Statut"
+      "status": "Statut",
+      "type": "Type"
     },
     "tabs": {
       "label": "Filtrer par état",
@@ -1179,7 +1181,8 @@
     "deductionsDeposit": "Facture d'acompte",
     "deductionsHt": "HT",
     "deductionsVat": "TVA",
-    "deductionsTtc": "TTC"
+    "deductionsTtc": "TTC",
+    "restoredTitle": "Acomptes rétablis"
   },
   "postConfirm": {
     "notLiveTitle": "La facturation officielle n'est pas active",

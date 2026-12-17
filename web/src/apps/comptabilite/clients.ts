@@ -64,6 +64,8 @@ const late = (r: { overdueDays: number | null }) => r.overdueDays !== null && r.
  * subtracted from the invoice it corrects, app._document_open_rows "credits"): the pill says so. Draft / cancelled: none.
  */
 export const paymentValue = (r: { kind: string; status: string; paymentState: string | null }): string | null => (r.kind === 'credit_note' ? (r.status === 'posted' ? 'applied' : null) : r.paymentState);
+/** 1568: a facture d'acompte's tag. */
+const DEPOSIT_TAG: Badge = { tone: 'info', s: 'info', labelKey: f('tag.deposit') };
 const APPLIED_PILL: Badge = { tone: 'success', s: 'ok', labelKey: f('paymentState.applied') };
 export const paymentBadge = (r: { kind: string; status: string; paymentState: string | null }): Badge | null =>
   r.kind === 'credit_note' ? (r.status === 'posted' ? APPLIED_PILL : null) : r.paymentState === null ? null : (PAYMENT_PILL[r.paymentState] ?? null);
@@ -86,6 +88,8 @@ function invoicesListDef(kind: 'invoices' | 'credit_notes') {
       info: draftRow,
     },
     { id: 'customer', labelKey: f('columns.customer'), widget: 'text', value: (r) => r.customerName, sort: 'customer', grow: true, info: draftRow },
+    // 1568: the Facture d'acompte tag (invoices.list isDeposit), from the optional columns menu
+    { id: 'type', labelKey: f('columns.type'), widget: 'badge', value: (r) => (r.isDeposit ? 'deposit' : null), badge: (r) => (r.isDeposit ? DEPOSIT_TAG : null), optional: 'hide', width: 150 },
     { id: 'invoiceDate', labelKey: 'compta:journal.date', widget: 'date', value: (r) => r.invoiceDate, sort: 'date', optional: 'show', width: 128, info: draftRow },
     { id: 'dueDate', labelKey: 'compta:journal.dueDate', widget: 'text', value: dueCell, sort: 'due', priority: 2, optional: 'show', width: 116, danger: late, info: draftRow },
     { id: 'activity', labelKey: f('columns.activity'), widget: 'text', value: () => null, optional: 'show', width: 63, stub: true },

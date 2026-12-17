@@ -96,6 +96,8 @@ export interface InvoiceDraft {
   deposit?: boolean;
   /** 1568: what this invoice deducts (shown under the lines, never edited). */
   deductions?: InvoiceDeduction[];
+  /** 1568: a credit note: its deduction lines give deposits back (Acomptes rétablis). */
+  credit?: boolean;
 }
 
 const k = (s: string) => `ventes:factureForm.${s}` as LabelKey;
@@ -115,6 +117,7 @@ function toDraft(rec: Invoice | null): InvoiceDraft {
     dueDate: rec.dueDate,
     deposit,
     deductions: rec.deductions ?? [],
+    ...(rec.kind === 'credit_note' ? { credit: true } : {}),
     // 1568: deduction lines are the database's (shown apart, read-only); they are never typed nor sent back
     lines: rec.lines.filter((l) => !l.deductsInvoiceId).map((l) => ({
       key: `${rec.id}-${l.position}`,
@@ -223,7 +226,7 @@ export function KeptDescriptionNote({ draft }: { draft: InvoiceDraft }) {
 
 /** Under the lines: the kept-description note, then the deposits deducted (1568). */
 export function InvoiceLinesExtra({ draft }: { draft: InvoiceDraft }) {
-  return createElement(Fragment, null, createElement(KeptDescriptionNote, { draft }), createElement(DeductionLines, { deductions: draft.deductions ?? [] }));
+  return createElement(Fragment, null, createElement(KeptDescriptionNote, { draft }), createElement(DeductionLines, { deductions: draft.deductions ?? [], restored: draft.credit === true }));
 }
 
 /** Field errors before invoices.update (nothing is sent while one is shown). */

@@ -7,13 +7,13 @@
 // same id and body, so the database answers the same draft). One order made -> its draft opens.
 // V5-fix (Verdict 0077): an order is invoiced by its lines (invoices.create); 'over' (already invoiced or a
 // draft exists) shows "Voir les factures" (its one live invoice, else the order with its Factures button).
-// Facture d'acompte (REVIEW STOP: money): the two Acompte choices are live only for ONE open, unlocked order; several
-// orders or delivery notes keep them disabled with the reason said. A percentage (1 to 99 %) or a TTC amount (above 0,
-// strictly under the order TTC minus its live deposits) is checked here first and the deposit TTC shown; the database
-// splits the VAT and checks the ceiling again (deposit_over_order). Its event id is made when the dialog opens
+// Facture d'acompte (REVIEW STOP: money): the two Acompte choices are live only for ONE open order (locked or not);
+// several orders or delivery notes keep them disabled with the reason said. A percentage (1 to 99 %) or a TTC amount
+// (above 0, up to orders.get depositRoomCentimes, the database's figure) is checked here first and the deposit TTC
+// shown; the database splits the VAT and checks the ceiling again (deposit_over_order). Its event id is made when the dialog opens
 // (DepositWrite) and reused on "Réessayer"; the draft deposit invoice opens once made.
 import { ordersGet } from '@erp/contract';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 import { useId, useRef, useState } from 'react';
 import { useLocation, useNavigate } from 'react-router';
 import { useApiClient, useOp } from '../../api/query';
@@ -27,7 +27,6 @@ import {
   depositAvailability,
   depositBasisOf,
   depositRetryable,
-  depositRoom,
   DepositWrite,
   INVOICE_PATH,
   invoiceDeliveries,
@@ -69,25 +68,15 @@ export function CreateInvoicesDialog({ kind, ids, onClose }: { kind: 'orders' | 
   const [tried, setTried] = useState(false);
   const [refusal, setRefusal] = useState<DepositRefusal | null>(null);
 
-  // a deposit is on ONE order: read it (status, lock, TTC) and its live deposits
+  // a deposit is on ONE order: read it (status, TTC, the database's deposit room)
   const single = kind === 'orders' && ids.length === 1;
   const orderId = single ? ids[0]! : NO_ORDER;
   const order = useOp(ordersGet, { orderId }, { enabled: single });
-  const basis = useQuery({
-    queryKey: ['ventes.depositBasis', orderId, order.data ?? null],
-    queryFn: () => depositBasisOf(client, order.data!),
-    enabled: single && !!order.data,
-  });
-  const available = depositAvailability(
-    kind,
-    ids.length,
-    order.isPending ? undefined : (order.data ?? null),
-    order.data === null ? null : basis.isPending ? undefined : (basis.data ?? null),
-    order.isError || basis.isError,
-  );
-  const live = available === 'live' && !!basis.data;
+  const available = depositAvailability(kind, ids.length, order.isPending ? undefined : (order.data ?? null), order.isError);
+  const basis = order.data ? depositBasisOf(order.data) : null;
+  const live = available === 'live' && basis !== null;
   const isDeposit = choice !== 'normal' && live;
-  const plan = isDeposit ? planDeposit(basis.data!, choice, value) : null;
+  const plan = isDeposit ? planDeposit(basis!, choice, value) : null;
   const problem: DepositProblem | 'required' | null = !plan || !('error' in plan) ? null : value.trim() === '' ? (tried ? 'required' : null) : plan.error;
   const locked = deposit.fixed;
 
@@ -121,7 +110,7 @@ export function CreateInvoicesDialog({ kind, ids, onClose }: { kind: 'orders' | 
   }
 
   async function createDeposit() {
-    if (sending.current || !isDeposit || !basis.data) return;
+    if (sending.current || !isDeposit || !basis) return;
     setTried(true);
     // nothing is sent while the figure is wrong (a fixed body is sent again as it was)
     if (!deposit.fixed && (!plan || 'error' in plan)) return;
@@ -129,7 +118,7 @@ export function CreateInvoicesDialog({ kind, ids, onClose }: { kind: 'orders' | 
     setBusy(true);
     setRefusal(null);
     try {
-      const sent = await deposit.send(client, () => planDeposit(basis.data!, choice as DepositMode, value));
+      const sent = await deposit.send(client, () => planDeposit(basis, choice as DepositMode, value));
       if ('invoiceId' in sent) {
         await queryClient.invalidateQueries();
         openInvoice(sent.invoiceId);
@@ -138,7 +127,7 @@ export function CreateInvoicesDialog({ kind, ids, onClose }: { kind: 'orders' | 
       if ('refusal' in sent) {
         setRefusal(sent.refusal);
         // the order's deposits moved (another deposit, a credit note): read them again for the next try
-        if (sent.refusal === 'over' || sent.refusal === 'state' || sent.refusal === 'changed') void queryClient.invalidateQueries({ queryKey: ['ventes.depositBasis'] });
+        if (sent.refusal === 'over' || sent.refusal === 'state' || sent.refusal === 'changed') void order.refetch();
       }
     } finally {
       sending.current = false;
@@ -170,7 +159,6 @@ export function CreateInvoicesDialog({ kind, ids, onClose }: { kind: 'orders' | 
     setTried(false);
     setRefusal(null);
   };
-  const room = basis.data ? depositRoom(basis.data) : null;
   const why = available === 'live' ? null : label(k(`deposit.why.${available}`));
 
   return (
@@ -262,13 +250,9 @@ export function CreateInvoicesDialog({ kind, ids, onClose }: { kind: 'orders' | 
                   <span className="o-invoice-deposit__unit">{label(k(choice === 'percent' ? 'deposit.percentUnit' : 'deposit.amountUnit'))}</span>
                 </span>
                 <span className="o-invoice-deposit__hint" id={`${fieldId}-hint`}>
-                  {label(k('deposit.orderTtc'))} <Money centimes={basis.data!.orderTtcCentimes} />
-                  {basis.data!.liveDepositsCentimes > 0 && (
-                    <>
-                      {SEP}
-                      {label(k('deposit.room'))} <Money centimes={room!} />
-                    </>
-                  )}
+                  {label(k('deposit.orderTtc'))} <Money centimes={basis!.orderTtcCentimes} />
+                  {SEP}
+                  {label(k('deposit.room'))} <Money centimes={basis!.roomCentimes} />
                 </span>
                 {plan && 'input' in plan && (
                   <strong className="o-invoice-deposit__ttc" role="status">

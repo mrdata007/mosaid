@@ -12,7 +12,7 @@
 // N1: "Créer une livraison" (sales.manage) opens a dialog of what is left to deliver and makes a DRAFT delivery note
 // (stock moves only when it is validated in Inventaire). V5: "Créer une facture" (sales.manage) opens the Créer les factures dialog; "Factures 1" opens the invoice.
 // E-mail needs Ali's OK; PRO FORMA later (gaps file V-05).
-// 1568 Facture d'acompte: "Créer une facture" also shows on an open, unlocked order with nothing to invoice yet (a
+// 1568 Facture d'acompte: "Créer une facture" also shows on an open order (locked too) with nothing to invoice yet (a
 // deposit is asked before delivery); the order shows its deposit invoices, the deposit still to deduct, and a
 // warning once closed or fully invoiced with a deposit left over (factures.deposit.tsx).
 import { CustomerAddress } from './customer-address';
@@ -192,8 +192,8 @@ export const COMMANDE_FORM: FormDef<Order, OrderDraft, OrderLine> = {
     const preview = a('preview', { opens: 'preview' });
     if (r.status === 'cancelled') return [preview];
     const toInvoice = r.invoiceStatus === 'to_invoice';
-    // 1568: a deposit can be asked on an open, unlocked order not fully invoiced (the dialog says which choice applies)
-    const depositable = r.status === 'open' && !r.locked && r.invoiceStatus !== 'fully_invoiced';
+    // 1568: a deposit can be asked on an open order (locked too: it is still invoiced) not fully invoiced
+    const depositable = r.status === 'open' && r.invoiceStatus !== 'fully_invoiced';
     // N1 (stock): a draft delivery note from what is left to deliver; stock moves only when the note is validated
     const deliver = r.status === 'open' && canDeliver(r) ? [a('deliver', { primary: !toInvoice, needs: MANAGE, dialog: CreateDeliveryDialog })] : [];
     return [
