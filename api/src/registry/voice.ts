@@ -103,9 +103,7 @@ const nameRow = (r: Record<string, unknown>) => ({
 
 export const VOICE_INTERNAL_ENTRIES = [
   registerOp(voiceNameLookup, {
-    sql: `SELECT v.*, CASE WHEN v.status='missing' THEN
-             (SELECT b->>'currentTier' FROM app.ai_credits_status() AS b WHERE b->>'throttleState'='exhausted')
-           END AS exhausted_tier FROM app.voice_name_lookup($1, $2, $3) v`,
+    sql: `SELECT * FROM app.voice_name_credit_lookup($1, $2, $3)`,
     params: (i) => [i.lang, i.pack, i.text],
     guard: 'member',
     map: (rows) => {

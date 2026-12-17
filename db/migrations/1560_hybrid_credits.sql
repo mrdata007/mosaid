@@ -1067,3 +1067,16 @@ CREATE OR REPLACE FUNCTION app._lifecycle_on_plan_choice() RETURNS trigger
     RETURN NULL;
   END
   $$;
+
+-- Only a cache miss requires a credit check. Preserve the caller's membership context.
+CREATE OR REPLACE FUNCTION app.voice_name_credit_lookup(p_lang text, p_pack text, p_text text)
+  RETURNS TABLE (status text, company_id uuid, voice text, name_hash text, file_path text, exhausted_tier text)
+  LANGUAGE sql VOLATILE SECURITY INVOKER SET search_path = pg_catalog
+  AS $$
+    SELECT v.*, CASE WHEN v.status = 'missing' THEN
+      (SELECT b->>'currentTier' FROM app.ai_credits_status() AS b WHERE b->>'throttleState' = 'exhausted')
+    END FROM app.voice_name_lookup($1, $2, $3) AS v
+  $$;
+ALTER FUNCTION app.voice_name_credit_lookup(text,text,text) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app.voice_name_credit_lookup(text,text,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.voice_name_credit_lookup(text,text,text) TO app_user;
