@@ -56,6 +56,7 @@ export const sales: Record<string, Column[]> = {
   ],
   'invoices.list': [
     column('number', 'Numéro', 'الرقم', 'code', value.number),
+    choice('type', 'Type', 'النوع', 'invoiceType', (r) => (r.isDeposit === true ? 'deposit' : null)),
     column('customer', 'Client', 'الزبون', 'text', 'customerName'),
     column('invoiceDate', 'Date de facture', 'تاريخ الفاتورة', 'date'),
     column('dueDate', 'Échéance', 'تاريخ الاستحقاق', 'date'),
