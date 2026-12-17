@@ -917,3 +917,22 @@ describe('review of #790: 0 % deduction lines and the exemption buckets', () => 
     expect(d.find((r) => r.line === `exempt:${k91}`)!.base).toBe(100_000);
   });
 });
+
+describe('review of #790: the deposit split follows what is left to invoice per rate', () => {
+  it('20 % already invoiced: a deposit goes all to the 0 % left; the last invoice nets to 1 centime', async () => {
+    const cu = await newCustomer(C, 'Client Reste Par Taux');
+    const o = await order(C, cu, [{ rate: 2000, price: 600_000 }, { rate: 0, price: 400_000 }]);
+    const f1 = await finalInvoice(C, o, [{ line: 0, qty: 1, price: 600_000, rate: 2000 }]);
+    await approveAndPost(C, f1);
+    const dep = await deposit(C, o, 'amount', 399_999);
+    expect((await lines(dep)).map(({ rate, ht, vat, ttc }) => ({ rate, ht, vat, ttc }))).toEqual([{ rate: 0, ht: 399_999, vat: 0, ttc: 399_999 }]);
+    await approveAndPost(C, dep);
+    const f2 = await finalInvoice(C, o, [{ line: 1, qty: 1, price: 400_000, rate: 0 }]);
+    expect((await deductions(f2)).map(({ rate, ttc }) => ({ rate, ttc }))).toEqual([{ rate: 0, ttc: -399_999 }]);
+    expect(await header(f2)).toMatchObject({ ht: 1, vat: 0, ttc: 1 });
+    await approveAndPost(C, f2);
+    expect(await customerAdvances(C, cu)).toBe(0);
+    expect(await booked(C, [f1, dep, f2], '3421')).toBe(1_000_000);
+    await salesChecksClean(C);
+  });
+});

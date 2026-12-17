@@ -13,7 +13,8 @@
 --   D = round(order TTC x bp / 10000) or the typed TTC; D must stay STRICTLY under the order TTC minus what is invoiced
 --   on the order and minus what live deposits still hold beyond their deductions (app._order_deposit_room; else
 --   deposit_over_order). D is split over the order's VAT rates pro rata to
---   the order TTC per rate (largest remainder: the parts sum to D exactly). TTC mode, vat_rounding 'rate': one line per
+--   what is left to invoice per rate (app._order_deposit_room_rates; nothing invoiced yet = the order TTC per rate;
+--   largest remainder: the parts sum to D exactly). TTC mode, vat_rounding 'rate': one line per
 --   rate, qty 1, unit price D_r, VAT_r = round(D_r x r / (10000 + r)), HT_r = D_r - VAT_r. Posting = app.post_invoice.
 --   A deposit's lines are never rewritten (app._write_invoice_lines -> document_linked); its 0 % lines take their
 --   exemption evidence through app.update_invoice_draft like any invoice.
@@ -432,6 +433,48 @@ CREATE FUNCTION app._order_deposit_room(p_company uuid, p_order uuid) RETURNS bi
      WHERE l.order_id = p_order
   $$;
 
+-- Per VAT rate of order p_order: what is left to invoice there (TTC) and not held by a live deposit, as
+-- app._order_deposit_room counts it, with the order side = the order lines' TTC at that rate. A new deposit is split
+-- over the rates in proportion to these (review of #790), so no rate holds more deposit than it can still deduct.
+CREATE FUNCTION app._order_deposit_room_rates(p_company uuid, p_order uuid) RETURNS TABLE (rate integer, room bigint)
+  LANGUAGE sql STABLE
+  SET search_path = app, public, pg_temp
+  AS $$
+    WITH o AS (
+      SELECT o.id, o.customer_id FROM public.sales_orders o WHERE o.company_id = p_company AND o.id = p_order
+    ),
+    ord AS (
+      SELECT l.vat_rate_bp AS rate, sum(l.ttc_centimes)::bigint AS t
+        FROM public.sales_order_lines l WHERE l.company_id = p_company AND l.sales_order_id = p_order
+       GROUP BY l.vat_rate_bp
+    ),
+    docs AS (
+      SELECT k.id, k.kind, k.status, k.is_deposit, k.sales_order_id, c.is_deposit AS corrects_deposit
+        FROM o
+        JOIN public.invoices k ON k.company_id = p_company AND k.customer_id = o.customer_id
+                              AND k.kind IN ('invoice', 'credit_note') AND k.status IN ('draft', 'posted')
+        LEFT JOIN public.invoices c ON c.company_id = k.company_id AND c.id = k.corrects_invoice_id
+    ),
+    used AS (
+      SELECT x.vat_rate_bp AS rate,
+             sum(CASE
+               WHEN x.deducts_invoice_id IS NULL AND d.kind = 'invoice' AND NOT d.is_deposit THEN x.ttc_centimes
+               WHEN x.deducts_invoice_id IS NULL AND d.kind = 'credit_note' AND d.status = 'posted'
+                    AND NOT coalesce(d.corrects_deposit, false) THEN -x.ttc_centimes
+               WHEN d.kind = 'invoice' AND d.is_deposit THEN x.ttc_centimes
+               WHEN d.kind = 'credit_note' AND d.status = 'posted' AND coalesce(d.corrects_deposit, false) THEN -x.ttc_centimes
+               WHEN x.deducts_invoice_id IS NOT NULL AND d.kind = 'invoice' THEN x.ttc_centimes
+               WHEN x.deducts_invoice_id IS NOT NULL AND d.kind = 'credit_note' AND d.status = 'posted' THEN -x.ttc_centimes
+               ELSE 0 END)::bigint AS u
+        FROM docs d
+        JOIN public.invoice_lines x ON x.company_id = p_company AND x.invoice_id = d.id
+        LEFT JOIN public.sales_order_lines ol ON ol.company_id = x.company_id AND ol.id = x.sales_order_line_id
+       WHERE coalesce(ol.sales_order_id, d.sales_order_id) = p_order
+       GROUP BY x.vat_rate_bp
+    )
+    SELECT ord.rate, (ord.t - coalesce(used.u, 0))::bigint FROM ord LEFT JOIN used ON used.rate = ord.rate
+  $$;
+
 -- ---------------------------------------------------------------------------------------------
 -- 3. Deposit creation
 -- ---------------------------------------------------------------------------------------------
@@ -489,6 +532,11 @@ CREATE FUNCTION app._create_deposit_invoice(p_order uuid, p_mode text, p_percent
     IF v_d >= v_live THEN
       RAISE EXCEPTION 'deposit_over_order';
     END IF;
+    -- The split follows what is left per rate (app._order_deposit_room_rates); no part may pass its rate's room.
+    SELECT coalesce(sum(z.room), 0)::bigint INTO v_sum FROM app._order_deposit_room_rates(v_company, o.id) z WHERE z.room > 0;
+    IF v_d > v_sum THEN
+      RAISE EXCEPTION 'deposit_over_order';
+    END IF;
 
     INSERT INTO public.invoices (company_id, kind, is_deposit, customer_id, project_id, sales_order_id, invoice_date,
                                  prices_include_vat, vat_rounding, created_by)
@@ -500,12 +548,12 @@ CREATE FUNCTION app._create_deposit_invoice(p_order uuid, p_mode text, p_percent
                    THEN format('Acompte de %s %% sur la commande %s du %s', app._bp_text(p_percent_bp), v_order_no,
                                to_char(o.order_date, 'DD/MM/YYYY'))
                    ELSE format('Acompte sur la commande %s du %s', v_order_no, to_char(o.order_date, 'DD/MM/YYYY')) END;
-    -- D over the order's rates pro rata to their TTC; largest remainder (ties: higher rate first) so the parts sum to D.
+    -- D over the order's rates pro rata to what is left to invoice at each rate (nothing invoiced yet: the order TTC
+    -- per rate); largest remainder (ties: higher rate first) so the parts sum to D. D <= the sum, so no part passes
+    -- its rate's room.
     FOR r IN
       WITH s AS (
-        SELECT l.vat_rate_bp AS rate, sum(l.ttc_centimes)::numeric AS t
-          FROM public.sales_order_lines l WHERE l.company_id = v_company AND l.sales_order_id = o.id
-         GROUP BY l.vat_rate_bp HAVING sum(l.ttc_centimes) > 0
+        SELECT z.rate, z.room::numeric AS t FROM app._order_deposit_room_rates(v_company, o.id) z WHERE z.room > 0
       ),
       b AS (
         SELECT s.rate, floor(v_d * s.t / v_sum)::bigint AS base, v_d * s.t - floor(v_d * s.t / v_sum) * v_sum AS rem FROM s
@@ -2555,6 +2603,7 @@ ALTER FUNCTION app._invoice_apply_deposits(uuid) OWNER TO app_owner;
 ALTER FUNCTION app._advance_line_ht(uuid) OWNER TO app_owner;
 ALTER FUNCTION app._credit_notes_over_rate(uuid, uuid, uuid, boolean) OWNER TO app_owner;
 ALTER FUNCTION app._order_deposit_room(uuid, uuid) OWNER TO app_owner;
+ALTER FUNCTION app._order_deposit_room_rates(uuid, uuid) OWNER TO app_owner;
 ALTER FUNCTION app._create_deposit_invoice(uuid, text, integer, bigint, date) OWNER TO app_owner;
 ALTER FUNCTION app.create_deposit_invoice_once(uuid, uuid, text, integer, bigint, date) OWNER TO app_owner;
 ALTER FUNCTION app.order_deposit_totals(uuid) OWNER TO app_owner;
@@ -2569,6 +2618,7 @@ REVOKE ALL ON FUNCTION app._invoice_apply_deposits(uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION app._advance_line_ht(uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION app._credit_notes_over_rate(uuid, uuid, uuid, boolean) FROM PUBLIC;
 REVOKE ALL ON FUNCTION app._order_deposit_room(uuid, uuid) FROM PUBLIC;
+REVOKE ALL ON FUNCTION app._order_deposit_room_rates(uuid, uuid) FROM PUBLIC;
 REVOKE ALL ON FUNCTION app._create_deposit_invoice(uuid, text, integer, bigint, date) FROM PUBLIC;
 REVOKE ALL ON FUNCTION app.create_deposit_invoice_once(uuid, uuid, text, integer, bigint, date) FROM PUBLIC;
 REVOKE ALL ON FUNCTION app.order_deposit_totals(uuid) FROM PUBLIC;
