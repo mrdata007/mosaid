@@ -99,8 +99,8 @@ const DEPOSIT: Header = {
     { vatRateBp: 2000, htCentimes: 30000, vatCentimes: 6000 },
   ],
   lines: [
-    { description: 'Acompte de 30 % sur la commande BC-2026-0004 du 28/11/2026 (TVA 20 %)', qty: '1.000', unitPriceCentimes: 36000, vatRateBp: 2000, htCentimes: 30000, deductsInvoiceId: null },
-    { description: 'Acompte de 30 % sur la commande BC-2026-0004 du 28/11/2026 (TVA 10 %)', qty: '1.000', unitPriceCentimes: 16500, vatRateBp: 1000, htCentimes: 15000, deductsInvoiceId: null },
+    { description: 'Acompte de 30 % sur le bon de commande BC-2026-0004 du 28/11/2026 (TVA 20 %)', qty: '1.000', unitPriceCentimes: 36000, vatRateBp: 2000, htCentimes: 30000, deductsInvoiceId: null },
+    { description: 'Acompte de 30 % sur le bon de commande BC-2026-0004 du 28/11/2026 (TVA 10 %)', qty: '1.000', unitPriceCentimes: 16500, vatRateBp: 1000, htCentimes: 15000, deductsInvoiceId: null },
   ],
 };
 const DEPOSIT_ID = '00000000-0000-4000-8000-0000000000d1';
@@ -170,17 +170,17 @@ describe('deposit invoices: PDF (pure)', () => {
     const text = pdfTextLayer(await render(DEPOSIT));
     expect(text).toContain("Facture d'acompte FA-2026-0003");
     expect(text).not.toMatch(/^Facture FA-/m);
-    expect(text).toContain('Commande : BC-2026-0004 du 28/11/2026');
-    expect(text).toContain('Montant TTC de la commande : 1 750,00 DH');
+    expect(text).toContain('Bon de commande : BC-2026-0004 du 28/11/2026');
+    expect(text).toContain('Montant TTC du bon de commande : 1 750,00 DH');
     expect(text).toContain("Taux de l'acompte : 30 %");
-    expect(text.replace(/\s+/g, ' ')).toContain('Acompte de 30 % sur la commande BC-2026-0004 du 28/11/2026 (TVA 20 %)');
+    expect(text.replace(/\s+/g, ' ')).toContain('Acompte de 30 % sur le bon de commande BC-2026-0004 du 28/11/2026 (TVA 20 %)');
     expect(text).toContain('525,00 DH');
     expect(text).not.toMatch(/[٠-٩۰-۹]/);
   });
 
   it('without a stored percentage: the order TTC, the deposit as the Total TTC, no rate row', async () => {
     const text = pdfTextLayer(await render({ ...DEPOSIT, depositOf: { ...DEPOSIT.depositOf!, percentBp: null } }));
-    expect(text).toContain('Montant TTC de la commande : 1 750,00 DH');
+    expect(text).toContain('Montant TTC du bon de commande : 1 750,00 DH');
     expect(text).not.toContain("Taux de l'acompte");
     expect(text).toContain('525,00 DH');
   });
@@ -514,7 +514,7 @@ describe('deposit invoices: through the API', () => {
     expect(inv).toMatchObject({ kind: 'invoice', status: 'draft', salesOrderId: order, isDeposit: true, pricesIncludeVat: true, ttcCentimes: 52500, htCentimes: 45000, vatCentimes: 7500 });
     // 1568 keeps the percentage in the line text only (percentBp null)
     expect(inv.depositOf).toMatchObject({ salesOrderId: order, displayNumber: o.displayNumber, orderTtcCentimes: 175000, percentBp: null });
-    expect(inv.lines.every((l) => l.description.startsWith(`Acompte de 30 % sur la commande ${o.displayNumber} du `))).toBe(true);
+    expect(inv.lines.every((l) => l.description.startsWith(`Acompte de 30 % sur le bon de commande ${o.displayNumber} du `))).toBe(true);
     expect(inv.deductions).toEqual([]);
     const byRate = Object.fromEntries(inv.lines.map((l) => [l.vatRateBp, l]));
     expect(byRate[2000]).toMatchObject({ unitPriceCentimes: 36000, ttcCentimes: 36000, vatCentimes: 6000, htCentimes: 30000, salesOrderLineId: null, deductsInvoiceId: null });
@@ -689,10 +689,10 @@ describe('deposit invoices: through the API', () => {
     const depText = await pdfOf(L, dep);
     const o = await getOrder(L, order);
     expect(depText).toContain(`Facture d'acompte ${posted.displayNumber}`);
-    expect(depText).toContain(`Commande : ${o.displayNumber} du `);
-    expect(depText).toContain('Montant TTC de la commande : 1 750,00 DH');
+    expect(depText).toContain(`Bon de commande : ${o.displayNumber} du `);
+    expect(depText).toContain('Montant TTC du bon de commande : 1 750,00 DH');
     expect(depText).toContain('525,00 DH');
-    expect(depText.replace(/\s+/g, ' ')).toContain(`Acompte de 30 % sur la commande ${o.displayNumber} du `);
+    expect(depText.replace(/\s+/g, ' ')).toContain(`Acompte de 30 % sur le bon de commande ${o.displayNumber} du `);
 
     // final invoice of every order line: the deposit is deducted per rate
     const { id: fin } = await data<{ id: string }>('invoices.create', tok(L, 'owner'), {

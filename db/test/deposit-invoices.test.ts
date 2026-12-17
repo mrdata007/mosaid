@@ -193,7 +193,7 @@ describe('deposit creation', () => {
     expect(l.map(({ rate, ht, vat, ttc, deducts }) => ({ rate, ht, vat, ttc, deducts }))).toEqual([
       { rate: 2000, ht: 300_000, vat: 60_000, ttc: 360_000, deducts: null },
     ]);
-    expect(l[0]!.description).toMatch(/^Acompte de 30 % sur la commande BC-\d{4}-\d{4,} du \d{2}\/\d{2}\/\d{4} \(TVA 20 %\)$/);
+    expect(l[0]!.description).toMatch(/^Acompte de 30 % sur le bon de commande BC-\d{4}-\d{4,} du \d{2}\/\d{2}\/\d{4} \(TVA 20 %\)$/);
     const inv = (await admin<{ incl: boolean; rounding: string; order: string; customer: string }>(
       'SELECT prices_include_vat AS incl, vat_rounding AS rounding, sales_order_id::text AS "order", customer_id::text AS customer FROM invoices WHERE id = $1',
       [dep],
@@ -214,7 +214,7 @@ describe('deposit creation', () => {
       { rate: 0, ht: 33_333, vat: 0, ttc: 33_333 },
     ]);
     expect(await header(dep)).toMatchObject({ ht: 290_909, vat: 42_424, ttc: 333_333 });
-    expect((await lines(dep))[0]!.description).toMatch(/^Acompte sur la commande BC-\d{4}-\d{4,} du .* \(TVA 20 %\)$/);
+    expect((await lines(dep))[0]!.description).toMatch(/^Acompte sur le bon de commande BC-\d{4}-\d{4,} du .* \(TVA 20 %\)$/);
     expect((await lines(dep))[2]!.description).toMatch(/\(TVA 0 %\)$/);
   });
 
