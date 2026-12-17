@@ -22,6 +22,7 @@ import { FORM_ORDERS, ordersServer, ordersState } from '../commandes.fixtures';
 import { FORM_INVOICES, invoicingServer, type InvoicingOptions } from '../factures.fixtures';
 import { demoQuote, demoQuotes, quotesFixture, salesServer } from '../fixtures';
 import { resetNextSteps } from '../next-step';
+import { SCREENS } from '../screens';
 import { defaultSendMessage } from '../send-document.messages';
 
 const VIEWS: ViewRenderers = {
@@ -94,7 +95,9 @@ describe('Pro forma and customer order mail', () => {
       [PREPARE]: { status: 200, body: prepared({ kind, id, displayNumber, status: displayNumber ? 'open' : 'draft' }) },
       [SEND]: { status: 200, body: { ...ok.body, markedSent: false } },
     } });
-    await user.click(await screen.findByRole('button', { name: action }));
+    const button = await screen.findByRole('button', { name: action });
+    expect(button.closest('[data-form]')).toHaveAttribute('data-form', SCREENS[path]!.form!.key);
+    await user.click(button);
     const dialog = await screen.findByRole('dialog', { name: pro ? action : 'Envoyer le bon de commande par e-mail' });
     const preview = await within(dialog).findByTestId('send-preview');
     expect(preview).toHaveTextContent(pro ? 'Facture pro forma' : 'Bon de commande');
