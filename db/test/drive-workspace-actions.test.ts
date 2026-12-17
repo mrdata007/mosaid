@@ -136,6 +136,30 @@ it('rejects cross-company or unrelated tags, inaccessible folders and non-manage
   expect(await state(doc)).toEqual({ folder: destination, tags: [] });
 });
 
+it('hides manual buttons and denies save and run on an AI channel using the same owner seat', async () => {
+  const folder = await newFolder('TEST manual source');
+  const destination = await newFolder('TEST manual target');
+  const doc = await newDoc(as('owner'), folder);
+  const id = await save({ folder, destination });
+  const viaAi = (sql: string, args: unknown[]) => t.asUser(as('owner'), async q => {
+    await q("SET LOCAL app.ai_channel = '1'");
+    return q(sql, args);
+  });
+  expect(await list(folder)).toMatchObject([{ id }]);
+  for (const config of [true, false]) {
+    expect(await viaAi('SELECT app.drive_workspace_actions($1,$2) AS buttons', [folder, config]))
+      .toEqual([{ buttons: [] }]);
+  }
+  await expect(viaAi('SELECT app.drive_save_workspace_action_once($1,$2,NULL,0,$3,$4,NULL,true)',
+    [randomUUID(), folder, 'TEST hidden', destination])).rejects.toThrow(/forbidden_role/);
+  await expect(viaAi('SELECT app.drive_run_workspace_action_once($1,$2,$3,1)',
+    [randomUUID(), doc, id])).rejects.toThrow(/forbidden_role/);
+  expect(await state(doc)).toEqual({ folder, tags: [] });
+  expect(await list(folder, true)).toMatchObject([{ id, revision: 1 }]);
+  await run(doc, id);
+  expect(await state(doc)).toEqual({ folder: destination, tags: [] });
+});
+
 it('rejects locked documents and archived destinations even when the operator has a stale button', async () => {
   const folder = await newFolder('TEST source');
   const destination = await newFolder('TEST archive');

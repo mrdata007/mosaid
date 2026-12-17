@@ -299,9 +299,10 @@ ALTER TABLE public.drive_workspace_actions OWNER TO app_owner;
 ALTER TABLE public.drive_workspace_actions ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.drive_workspace_actions FORCE ROW LEVEL SECURITY;
 REVOKE ALL ON public.drive_workspace_actions FROM PUBLIC, app_user;
+-- These manual buttons can name sensitive folders. Never expose their metadata to an AI channel.
 CREATE POLICY drive_workspace_actions_owner ON public.drive_workspace_actions FOR ALL TO app_owner
-  USING (company_id = (SELECT app.current_company_id()))
-  WITH CHECK (company_id = (SELECT app.current_company_id()));
+  USING (company_id = (SELECT app.current_company_id()) AND NOT (SELECT app._payroll_ai_channel()))
+  WITH CHECK (company_id = (SELECT app.current_company_id()) AND NOT (SELECT app._payroll_ai_channel()));
 CREATE TRIGGER audit_row AFTER INSERT OR UPDATE OR DELETE ON public.drive_workspace_actions
   FOR EACH ROW EXECUTE FUNCTION app.audit_row();
 
@@ -366,6 +367,7 @@ DECLARE
   digest text;
 BEGIN
   PERFORM app.require_permission('drive.manage');
+  IF app._payroll_ai_channel() THEN RAISE EXCEPTION 'forbidden_role'; END IF;
   IF p_event IS NULL OR p_folder IS NULL OR p_revision IS NULL OR p_revision < 0
      OR (p_action IS NULL) <> (p_revision = 0) OR p_enabled IS NULL
      OR v_label IS NULL OR length(v_label) NOT BETWEEN 1 AND 80
@@ -427,6 +429,7 @@ DECLARE
   tags uuid[];
 BEGIN
   PERFORM app.require_permission('drive.upload');
+  IF app._payroll_ai_channel() THEN RAISE EXCEPTION 'forbidden_role'; END IF;
   IF p_event IS NULL OR p_document IS NULL OR p_action IS NULL OR p_revision IS NULL OR p_revision < 1 THEN
     RAISE EXCEPTION 'invalid_event';
   END IF;
