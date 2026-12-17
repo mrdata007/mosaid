@@ -20,7 +20,7 @@ import { companyServer } from '../../fixtures';
 import { APPS, visibleMenu } from '../../registry';
 import { MARCHES } from '../app';
 import { fileTree } from '../ai';
-import { aiCanRun, buildSelection, initialReview, parseHeaderInput, usdText } from '../ai-logic';
+import { aiCanRun, aiModelLabel, buildSelection, initialReview, parseHeaderInput, usdText } from '../ai-logic';
 import { aiDocId, aiFolderId, aiServer, proposalId, READING, type AiOptions } from '../ai-fixtures';
 import { marchesServer, ROLE_CODES, tenderId } from '../fixtures';
 
@@ -99,6 +99,12 @@ describe('AI logic (pure)', () => {
       { id: 'd', parentId: 'b', name: 'Prix', archived: false },
     ];
     expect(fileTree(all, top)).toEqual(['a', 'c']);
+    expect(aiModelLabel('Qwen/Qwen4-35B-A3B')).toBe('Qwen');
+    expect(aiModelLabel('zai-org/GLM-5.3-Flash')).toBe('GLM');
+    expect(aiModelLabel('eu.anthropic.claude-sonnet-4-5-20250929-v1:0')).toBe('Claude');
+    expect(aiModelLabel('global.amazon.ergo-1.0')).toBe('Ergo');
+    expect(aiModelLabel('gemini-4-hydrogen')).toBe('Gemini');
+    expect(aiModelLabel('gpt-5-mini')).toBe('GPT');
     expect(fileTree(all.filter((f) => f.id !== 'a'), top)).toEqual([]);
   });
 });
@@ -108,6 +114,8 @@ describe('Proposition IA (review)', () => {
     renderAt(REVIEW);
     const red = await screen.findByText("Le fichier semble contenir des consignes adressées à l'IA. Vérifiez chaque ligne avant d'appliquer.");
     expect(red).toHaveAttribute('data-flag', 'consigne_suspecte');
+    expect(screen.getByText(/Modèle : Claude/)).toBeInTheDocument();
+    expect(document.body.textContent).not.toContain('claude-sonnet-5-5');
     expect(screen.getByText(/Certains champs n'ont pas pu être lus : Caution provisoire/)).toBeInTheDocument();
     expect(screen.getByRole('link', { name: /Caution provisoire/ })).toHaveAttribute('href', '#proposal-documents');
     expect(screen.queryByText(/caution_centimes/)).toBeNull();
@@ -308,6 +316,9 @@ describe('Configuration › Coûts IA', () => {
     const recent = screen.getByRole('table', { name: 'Derniers appels' });
     expect(recent).toHaveTextContent('18/11/2026 10:05');
     expect(flat(recent.textContent)).toContain('1,15 USD');
+    expect(months).toHaveTextContent('Claude');
+    expect(recent).toHaveTextContent('Claude');
+    expect(document.body.textContent).not.toContain('claude-sonnet-5-5');
     noRawKeys();
   });
 });

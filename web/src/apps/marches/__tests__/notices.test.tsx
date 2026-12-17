@@ -24,7 +24,7 @@ import { companyServer } from '../../fixtures';
 import { APPS } from '../../registry';
 import { marchesServer, ROLE_CODES, tenderId } from '../fixtures';
 import { noticeId, noticesServer, type NoticesOptions } from '../notice-fixtures';
-import { followErrorKey, noticeText, rangeCentimes, resetNoticeRange, type Notice } from '../notices';
+import { followErrorKey, noticeText, rangeCentimes, resetNoticeRange, stripNoticeHtml, type Notice } from '../notices';
 
 const VIEWS: ViewRenderers = {
   list: (p) => <ListView {...p} />,
@@ -76,6 +76,13 @@ describe('notices (pure)', () => {
     expect(noticeText({ ...clean, missingFields: ['place'] }, 'place')).toBeNull();
   });
 
+  it('stripNoticeHtml removes HTML tags without corrupting comparisons or gluing words across breaks (BUG-043)', () => {
+    expect(stripNoticeHtml('Lot 1<br>Voirie et <b>assainissement</b>')).toBe('Lot 1 Voirie et assainissement');
+    expect(stripNoticeHtml('Lot 1<p>Voirie</p><td>A</td><td>B</td>')).toBe('Lot 1 Voirie A B');
+    expect(stripNoticeHtml('Travaux < 50 000 DH et > 10 000 DH')).toBe('Travaux < 50 000 DH et > 10 000 DH');
+    expect(stripNoticeHtml('Travaux <span class="x"')).toBe('Travaux');
+  });
+
   it('typed amounts: empty = not sent, French figures to centimes, anything else refused', () => {
     expect(rangeCentimes('')).toBeNull();
     expect(rangeCentimes('1 404 000,00')).toBe(140_400_000);
@@ -116,16 +123,19 @@ describe('M-MP-05 Avis publiés', () => {
     noRawKeys();
   });
 
-  it('imported text is text: a literal "<b>" is shown, never made bold', async () => {
+  it('imported text is stripped of HTML tags and never rendered bold (BUG-043)', async () => {
     renderAt('/a/marches/avis');
     const card = await screen.findByRole('article', { name: 'AO 31/2026' });
-    expect(within(card).getByText('Aménagement de la place <b>centrale</b>')).toBeInTheDocument();
+    expect(within(card).getByText('Aménagement de la place centrale')).toBeInTheDocument();
+    expect(card.textContent).not.toContain('<b>');
     expect(card.querySelector('b')).toBeNull();
   });
 
   it('the list: columns from the same op, the Suivi badge, the closed ones with the filter', async () => {
     renderAt('/a/marches/avis?view=list&f=show_closed');
     const row = (await screen.findByText('AO 31/2026')).closest('tr')!;
+    expect(flat(row.textContent)).toContain('Aménagement de la place centrale');
+    expect(row.textContent).not.toContain('<b>');
     expect(flat(row.textContent)).toContain('Commune Démo');
     expect(flat(row.textContent)).toContain('30/11/2026 10:00');
     expect(flat(row.textContent)).toContain('Dans 12 jours');
@@ -335,10 +345,12 @@ describe('M-MP-06 notice sheet', () => {
     expect(screen.queryByRole('button', { name: 'Suivre cet appel d’offres' })).toBeNull();
   });
 
-  it('imported text on the sheet is text too', async () => {
+  it('imported text on the sheet strips HTML tags too (BUG-043)', async () => {
     renderAt(`/a/marches/avis/${noticeId(1)}`);
-    const object = await screen.findByText('Aménagement de la place <b>centrale</b>');
+    const object = await screen.findByText('Aménagement de la place centrale');
+    expect(object.closest('dd')!.textContent).not.toContain('<b>');
     expect(object.closest('dd')!.querySelector('b')).toBeNull();
+    expect(document.body.textContent).not.toContain('<b>');
   });
 
   it('an unknown notice: not found, no crash', async () => {

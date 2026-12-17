@@ -5,6 +5,7 @@ import type { accountingDashboard, marchesRecoDigest, OpOutput, purchaseOrdersKp
 import { findAction, grantsAction, grantsApp, type AppDef } from '../registry';
 // the app's own Casablanca day and calendar arithmetic (same as Comptabilité money.tsx todayIso), not a new helper
 import { addDays } from '../pointage/logic';
+import { stripNoticeHtml } from '../marches/notice-text';
 
 export type Dashboard = OpOutput<typeof accountingDashboard>;
 export type PoKpis = OpOutput<typeof purchaseOrdersKpis>;
@@ -359,9 +360,9 @@ export function homeTiles(s: Sources, to: (id: TileId) => string | null, opts: H
   return tiles;
 }
 
-/** A notice's object cut on a word for the tile. */
+/** A notice's object cut on a word for the tile after stripping portal HTML. */
 export function cutObject(text: string | null, max = 48): string {
-  const s = (text ?? '').trim();
+  const s = stripNoticeHtml(text ?? '');
   if (s.length <= max) return s;
   const cut = s.slice(0, max);
   const space = cut.lastIndexOf(' ');

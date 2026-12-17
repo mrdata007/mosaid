@@ -101,4 +101,9 @@ describe('i18n', () => {
       await setLanguage('fr', document, '', { persist: false });
     }
   });
+
+  it('uses professional read-only wording in views.settings.readOnly (BUG-023)', () => {
+    expect(i18n.getResource('fr', 'views', 'settings.readOnly')).toBe('Paramètre en lecture seule.');
+    expect(i18n.getResource('ar', 'views', 'settings.readOnly')).toBe('إعداد للقراءة فقط.');
+  });
 });
