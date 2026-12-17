@@ -210,12 +210,15 @@ const QUOTE_WORDS = {
 } as const;
 
 /**
- * 1568: words of a facture d'acompte and of the deposit blocks of a final invoice. The Arabic title is a suggestion
- * awaiting the owner's review (lead decision 3, 2026-12-17).
+ * 1568: words of a facture d'acompte and of the deposit blocks of a final invoice. The Arabic words are suggestions
+ * awaiting the owner's review (lead decision 3, 2026-12-17). Today the route prints every invoice in French; the
+ * Arabic words are used only when a caller passes 'ar' for a deposit document.
  */
 const DEPOSIT_WORDS = {
   fr: {
     title: "Facture d'acompte",
+    invoice: 'Facture',
+    paymentTerms: 'Conditions de paiement',
     order: 'Commande',
     deposit: 'Acompte',
     of: 'du',
@@ -225,6 +228,8 @@ const DEPOSIT_WORDS = {
   },
   ar: {
     title: 'فاتورة دفعة مسبقة',
+    invoice: 'فاتورة',
+    paymentTerms: 'شروط الأداء',
     order: 'الطلبية',
     deposit: 'الدفعة المسبقة',
     of: 'بتاريخ',
@@ -267,7 +272,9 @@ export function salesPdfDoc(kind: SalesPdfKind, h: Header, legal: LegalAnswer, n
             ? 'Avoir'
             : deposit
               ? dw.title
-              : 'Facture';
+              : depositDoc && lang === 'ar'
+                ? dw.invoice
+                : 'Facture';
   // The printed number comes from the database (invoices: stored; quotes / delivery notes: 0056
   // DV- / BL-YYYY-NNNN); the PDF never builds it.
   // A pro forma only references its source. It never carries an invoice number.
@@ -305,7 +312,7 @@ export function salesPdfDoc(kind: SalesPdfKind, h: Header, legal: LegalAnswer, n
   add(qw.validUntil, h.validUntil);
   add(qw.due, h.dueDate);
   // W3-A1: the stated payment terms, beside the due date (invoices and credit notes).
-  if (kind === 'invoice' && h.paymentTermsText) dates.push(['Conditions de paiement', h.paymentTermsText]);
+  if (kind === 'invoice' && h.paymentTermsText) dates.push([depositDoc ? dw.paymentTerms : 'Conditions de paiement', h.paymentTermsText]);
 
   // 1568: with deductions, the totals and VAT per rate printed above the deposit blocks are the document's own lines
   // before deduction = the stored header (net) minus the deduction sums the database gave (per rate likewise).
