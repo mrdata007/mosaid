@@ -159,4 +159,17 @@ it('returns only current numeric evidence and rechecks it under the draft lock',
   await admin('UPDATE inbox_items SET ai_proposal_id=$2 WHERE id=$1', [id, replacement!.id]);
   await fails(commit(), 'value_changed');
   expect((await item(id)).linked_id).toBeNull();
+
+  const current = await evidence(C.as('achats')) as { revision: number; vat: number };
+  const event = randomUUID();
+  const retry = (patch: object = {}) => val<string>(C.as('achats'),
+    'SELECT app.inbox_verified_bill_once($1,$2,$3,$4::jsonb) AS v',
+    [id, C.p.supplier, event, JSON.stringify({ ...expected, arithmetic: { ...current, ...patch } })]);
+  await fails(retry({ revision: current.revision + 1 }), 'value_changed');
+  const bill = await retry();
+  expect(await retry()).toBe(bill);
+  await fails(retry({ vat: current.vat + 1 }), 'invalid_event');
+  await fails(retry({ ht: 10001 }), 'invalid_event');
+  await fails(retry({ revision: current.revision + 1 }), 'invalid_event');
+  expect(await retry()).toBe(bill);
 });

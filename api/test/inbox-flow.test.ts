@@ -390,3 +390,27 @@ it('keeps hostile extraction separate from approval and links a manually request
   expect(await t.asAdmin(q => q('SELECT id FROM supplier_invoices WHERE company_id=$1 AND client_event_id=$2',
     [C.co.companyId, billEvent]))).toEqual([{ id: linked }]);
 });
+
+it('binds every verified arithmetic field to the draft event on HTTP retries', async () => {
+  const doc = invoiceReading('Retry-' + randomUUID().slice(0, 8));
+  const { item: id, file: fileId } = await send('rep', {
+    ...doc, fields: { ...doc.fields, htCentimes: 10000, vatCentimes: 2000, totalCentimes: 12000 },
+    lines: [{ description: 'PRIVATE', qty: 1, unitHtCentimes: 10000, htCentimes: 10000, totalCentimes: 12000, vatRateBp: 2000 }],
+  });
+  expect((await worker())[id]).toBe('needs_check');
+  const buyer = tok('achats');
+  const { fields } = (await op<{ fields: object }>('inbox.get', buyer, { id })).data;
+  const arithmetic = (await op<{ revision: number }>('inbox.bill_arithmetic', buyer, { id })).data;
+  const clientEventId = randomUUID();
+  const retry = (patch: object = {}) => op<{ id: string }>('inbox.create_draft', buyer, {
+    id, supplierId: C.p.supplier, clientEventId,
+    expected: { fields, fileId, supplier: 'Fournisseur 1 SARL', arithmetic: { ...arithmetic, ...patch } },
+  });
+  const first = await retry();
+  expect(first.status, first.code).toBe(200);
+  expect(await retry()).toEqual(first);
+  for (const patch of [{ ht: 10001 }, { vat: 2001 }, { revision: arithmetic.revision + 1 }])
+    expect(await retry(patch)).toMatchObject({ status: 400, code: 'invalid_event' });
+  expect(await retry()).toEqual(first);
+  expect((await row(id)).linked_id).toBe(first.data.id);
+});
