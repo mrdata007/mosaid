@@ -87,7 +87,10 @@ describe('Lettres à la banque', () => {
     await userEvent.click(c1);
     await userEvent.click(screen.getByLabelText('Choisir PF-2026-0003'));
     expect((await screen.findByRole('alert')).textContent).toContain('pas du même compte bancaire');
-    expect((screen.getByRole('button', { name: 'Faire l’ordre de virement' }) as HTMLButtonElement).disabled).toBe(true);
+    const makeBtn = screen.getByRole('button', { name: 'Faire l’ordre de virement' }) as HTMLButtonElement;
+    expect(makeBtn.disabled).toBe(true);
+    expect(makeBtn).toHaveClass('o-btn', 'o-btn--primary');
+    expect(document.querySelectorAll('.o-button')).toHaveLength(0);
   }, 20_000);
 
   it('missing RIB blocks the letter; typing it on the spot unblocks; the PDF link appears; no PIN header', async () => {

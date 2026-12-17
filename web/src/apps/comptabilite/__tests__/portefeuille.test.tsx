@@ -43,9 +43,9 @@ const chequeBook = {
   receivedOn: '2025-01-01', status: 'active' as const, note: null,
 };
 
-function renderAt(path: string, opts: { permissions?: string[]; first?: FixtureEntry[]; arabicConfirmed?: boolean; routes?: RouteFixtures } = {}) {
+function renderAt(path: string, opts: { permissions?: string[]; first?: FixtureEntry[]; arabicConfirmed?: boolean; routes?: RouteFixtures; holdOp?: { name: string; wait: Promise<void> } } = {}) {
   const pf = portfolioServer();
-  const transport = fixtureTransport(
+  const baseTransport = fixtureTransport(
     [...(opts.first ?? []), fixture(mePermissions, opts.permissions ?? ACCOUNTANT), ...companyServer(), ...pf.entries, ...salesServer().entries, ...chatterServer().entries],
     {
       'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
@@ -53,6 +53,16 @@ function renderAt(path: string, opts: { permissions?: string[]; first?: FixtureE
       ...opts.routes,
     },
   );
+  const transport = opts.holdOp
+    ? {
+        ...baseTransport,
+        async post(p: string, b: unknown, h?: Record<string, string>, s?: AbortSignal) {
+          const ans = await baseTransport.post(p, b, h, s);
+          if (p === `/v1/op/${opts.holdOp!.name}`) await opts.holdOp!.wait;
+          return ans;
+        },
+      }
+    : baseTransport;
   const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
   const { unmount } = render(
     <SessionGate transport={transport} queryClient={createQueryClient()}>
@@ -61,7 +71,7 @@ function renderAt(path: string, opts: { permissions?: string[]; first?: FixtureE
       </ShellConfigProvider>
     </SessionGate>,
   );
-  return { router, pf, unmount, user: userEvent.setup(), calls: (name: string) => transport.calls.filter((c) => c.name === name) };
+  return { router, pf, unmount, user: userEvent.setup(), calls: (name: string) => baseTransport.calls.filter((c) => c.name === name) };
 }
 
 describe('the cheque issue date', () => {
@@ -628,5 +638,26 @@ describe('M-C-83 Factures fournisseurs hors délai', () => {
     renderAt('/a/comptabilite/factures-hors-delai');
     expect(await screen.findByText('Seuils : 60 et 120 jours.')).toBeInTheDocument();
     expect(screen.queryByRole('textbox', { name: 'Premier seuil (jours)' })).toBeNull();
+  });
+
+  it('prevents double submission while threshold save is in flight (BUG-013)', async () => {
+    let releaseSave!: () => void;
+    const first = new Promise<void>((r) => {
+      releaseSave = r;
+    });
+    const { calls } = renderAt('/a/comptabilite/factures-hors-delai', {
+      permissions: [...ACCOUNTANT, 'company.edit'],
+      holdOp: { name: companySetLateBillDays.name, wait: first },
+    });
+    const input = await screen.findByRole('textbox', { name: 'Premier seuil (jours)' });
+    fireEvent.change(input, { target: { value: '75' } });
+    const submit = screen.getByRole('button', { name: 'Enregistrer les seuils' });
+    const form = submit.closest('form')!;
+    fireEvent.submit(form);
+    fireEvent.submit(form);
+    expect(calls(companySetLateBillDays.name)).toHaveLength(1);
+    releaseSave();
+    expect(await screen.findByRole('status')).toHaveTextContent('Seuils enregistrés');
+    expect(calls(companySetLateBillDays.name)).toHaveLength(1);
   });
 });

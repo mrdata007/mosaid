@@ -609,6 +609,26 @@ describe('Comptabilité › Taxes (C-67)', () => {
     expect(screen.getAllByRole('cell', { name: 'TVA 20 %' })).toHaveLength(1);
   });
 
+  it('Arabic taxes list translates Exonéré and isolates percentage values (BUG-025)', async () => {
+    const { currentLanguage, i18n, setLanguage } = await import('../../../i18n');
+    const initial = currentLanguage();
+    await setLanguage('ar');
+    try {
+      renderAt('/a/comptabilite/taxes', {
+        rates: [
+          { rateBp: 2000, label: null, active: true },
+          { rateBp: 0, label: 'Exonéré (0 %)', active: true },
+        ],
+      });
+      expect(await screen.findByRole('cell', { name: /معفى/ })).toBeInTheDocument();
+      expect(screen.queryByRole('cell', { name: /Exonéré/ })).toBeNull();
+      expect(screen.getAllByRole('cell', { name: /\u206620 %\u2069/ }).length).toBeGreaterThanOrEqual(1);
+    } finally {
+      await setLanguage(initial);
+      expect(i18n.language).toBe(initial);
+    }
+  });
+
   it.each(['7', '14', '13', '5,5'])('Nouveau: "%s" is refused in 2026 before any call, in plain words', async (typed) => {
     const { user, calls } = renderAt('/a/comptabilite/taxes', { rates: [{ rateBp: 2000, label: 'TVA 20 %', active: true }] });
     await user.click(await screen.findByRole('button', { name: 'Nouveau' }));

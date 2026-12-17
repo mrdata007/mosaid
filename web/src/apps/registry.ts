@@ -351,7 +351,7 @@ export const COMPTABILITE: AppDef = {
   menu: [
     cl('tableau-de-bord'),
     ch('clients-menu', [cl('factures'), cl('avoirs'), cs('montants-a-regler'), cl('paiements'), cl('paiements-proposes'), cl('portefeuille'), cl('remises'), cl('releve-client'), cl('relances'), cs('produits'), cl('clients')]),
-    ch('fournisseurs-menu', [cl('factures-fournisseurs'), cl('remboursements'), cs('montants-fournisseurs'), cl('paiements-fournisseurs'), cl('cheques-emis'), cl('lettres-banque'), cl('carnets'), cl('factures-hors-delai'), cs('notes-de-frais'), cl('comptes-bancaires'), cs('produits-fournisseurs'), cl('fournisseurs')]),
+    ch('fournisseurs-menu', [cl('factures-fournisseurs'), cl('remboursements'), cs('montants-fournisseurs'), cl('paiements-fournisseurs'), cl('cheques-emis'), cl('lettres-banque'), cl('carnets'), cl('factures-hors-delai'), cs('notes-de-frais'), cs('produits-fournisseurs'), cl('fournisseurs')]),
     ch('comptabilite-menu', [ch('h-journaux', [cs('pieces'), cs('ecritures')]), ch('h-gestion', [cs('transferts'), cs('analytiques'), cs('immobilisations')]), ch('h-actions', [cl('rapprocher'), cl('cloture-periode'), cs('verrouillage')])]),
     ch('analyse-menu', [
       ch('h-cgnc', [...cgncReports.map(cl), cl('declaration-tva')]),
