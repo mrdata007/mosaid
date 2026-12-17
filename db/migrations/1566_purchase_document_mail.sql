@@ -1,11 +1,11 @@
--- 1559: supplier mail. An RFQ remains a draft for purchase confirmation and numbering.
+-- 1566: supplier mail. An RFQ remains a draft for purchase confirmation and numbering.
 -- Only a successful delivery can set the RFQ step. An order is never edited by sending mail.
-ALTER TABLE public.suppliers ADD COLUMN email text
+ALTER TABLE public.suppliers ADD COLUMN IF NOT EXISTS email text
   CHECK (email IS NULL OR (email = lower(btrim(email)) AND length(email) <= 254
     AND email ~ '^[^@[:space:],;<>"'']+@[^@[:space:],;<>"'']+\.[^@[:space:],;<>"'']+$'));
-ALTER TABLE public.purchase_orders ADD COLUMN rfq_sent_at timestamptz;
+ALTER TABLE public.purchase_orders ADD COLUMN IF NOT EXISTS rfq_sent_at timestamptz;
 
-ALTER TABLE public.mail_outbox DROP CONSTRAINT mail_outbox_recipient_kind_check;
+ALTER TABLE public.mail_outbox DROP CONSTRAINT IF EXISTS mail_outbox_recipient_kind_check;
 ALTER TABLE public.mail_outbox ADD CONSTRAINT mail_outbox_recipient_kind_check
   CHECK (recipient_kind IN ('customer', 'member') OR (recipient_kind = 'supplier' AND kind = 'document_send'));
 
@@ -35,7 +35,7 @@ CREATE OR REPLACE FUNCTION app.mail_outbox_list(p_limit integer)
   END
   $$;
 
-CREATE FUNCTION app.purchase_send_prepare(p_kind text, p_id uuid) RETURNS jsonb
+CREATE OR REPLACE FUNCTION app.purchase_send_prepare(p_kind text, p_id uuid) RETURNS jsonb
   LANGUAGE plpgsql STABLE SECURITY DEFINER
   SET search_path = app, public, pg_temp
   AS $$
@@ -78,7 +78,7 @@ CREATE FUNCTION app.purchase_send_prepare(p_kind text, p_id uuid) RETURNS jsonb
   END
   $$;
 
-CREATE FUNCTION app.purchase_send_claim(p_kind text, p_id uuid, p_to text, p_event uuid) RETURNS jsonb
+CREATE OR REPLACE FUNCTION app.purchase_send_claim(p_kind text, p_id uuid, p_to text, p_event uuid) RETURNS jsonb
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = app, public, pg_temp
   AS $$
@@ -127,7 +127,7 @@ CREATE FUNCTION app.purchase_send_claim(p_kind text, p_id uuid, p_to text, p_eve
   END
   $$;
 
-CREATE FUNCTION app.purchase_send_finish(p_outbox_id uuid, p_kind text, p_id uuid, p_to text,
+CREATE OR REPLACE FUNCTION app.purchase_send_finish(p_outbox_id uuid, p_kind text, p_id uuid, p_to text,
                                         p_status text, p_error text, p_save boolean) RETURNS void
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = app, public, pg_temp

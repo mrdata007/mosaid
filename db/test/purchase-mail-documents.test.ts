@@ -3,7 +3,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTestDb, type TestDb } from '../src/testing.js';
 import { seedInvoicing, type InvoicingCo } from './fixtures/invoicing.js';
 
-describe('1559 supplier document mail', () => {
+describe('1566 supplier document mail', () => {
   let t: TestDb;
   let C: InvoicingCo;
   let other: InvoicingCo;
