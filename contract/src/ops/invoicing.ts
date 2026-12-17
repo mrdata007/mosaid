@@ -239,7 +239,13 @@ export const invoicesGet = defineOp({
      * FIN-05.2 (CGI art. 145): a credit note names the invoice it corrects (id, printed number, date); null on an
      * invoice. Optional so older answers still parse.
      */
-    corrects: z.strictObject({ invoiceId: Id, displayNumber: z.string().nullable(), invoiceDate: IsoDate.nullable() }).nullable().optional(),
+    corrects: z.strictObject({
+      invoiceId: Id,
+      displayNumber: z.string().nullable(),
+      invoiceDate: IsoDate.nullable(),
+      /** 1569: the corrected invoice is a facture d'acompte. Optional so older answers still parse. */
+      isDeposit: z.boolean().optional(),
+    }).nullable().optional(),
     /** Stated payment terms (invoices.payment_terms_text), printed beside the due date. Optional so older answers still parse. */
     paymentTermsText: z.string().nullable().optional(),
     /**

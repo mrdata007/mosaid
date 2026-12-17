@@ -1,4 +1,5 @@
 export { DGI_PROFILE } from './profile.js';
+export { readUblSource, type UblQuery } from './source.js';
 export {
   EinvoiceError,
   type EinvoiceErrorCode,

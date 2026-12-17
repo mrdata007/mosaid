@@ -305,7 +305,8 @@ export const INVOICING_ENTRIES = [
                                                 THEN 'credited' ELSE o.state END,
                            'fiscalOperation', i.cgi_operation, 'creditCentimes', o.credit_centimes,
                            -- FIN-05.2 (CGI art. 145): the corrected invoice of a credit note
-                           'corrects', (SELECT json_build_object('invoiceId', ci.id, 'displayNumber', ci.display_number, 'invoiceDate', ci.invoice_date)
+                           'corrects', (SELECT json_build_object('invoiceId', ci.id, 'displayNumber', ci.display_number, 'invoiceDate', ci.invoice_date,
+                                                           'isDeposit', ci.is_deposit)
                                           FROM public.invoices ci WHERE ci.company_id = i.company_id AND ci.id = i.corrects_invoice_id),
                            'paymentTermsText', i.payment_terms_text,
                            -- 1569: a facture d'acompte names its order (number, date, TTC). 1568 keeps the percentage in the line text only
