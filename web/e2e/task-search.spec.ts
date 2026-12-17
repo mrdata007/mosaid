@@ -9,6 +9,64 @@ const customerName = 'Résidences Atlas et Aménagement du Littoral SARL';
 const rows = demoQuotes(3).map(row => ({ ...row, customerName, htCentimes: 10_500_000_000, vatCentimes: 2_100_000_000, ttcCentimes: 12_600_000_000 }));
 
 for (const lang of ['fr', 'ar'] as const) {
+  test('Quote filters, rows and Contacts cards stay clear of Mosaid IA · ' + lang, async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 600 });
+    await mockApi(page, { permissions: [...PERMISSION_CODES] });
+    await page.goto(`/a/ventes/devis?lang=${lang}`);
+    const launcher = page.locator('.mo-asst-fab');
+    const filters = page.locator('.o-bureau-filters');
+    const closed = filters.locator('[data-tab="closed"]');
+    await expect(launcher).toBeInViewport({ ratio: 1 });
+    await expect(closed).toBeVisible();
+    await page.evaluate(() => document.fonts.ready);
+    const choices = filters.locator('.o-status-tabs__chip');
+    await expect(choices).toHaveCount(5);
+    // The first and last choices fit together without scrolling the filter panel.
+    await expect(choices.first()).toBeInViewport({ ratio: 1 });
+    await expect(closed).toBeInViewport({ ratio: 1 });
+    expect(await choices.evaluateAll(items => items.every(item => item.getBoundingClientRect().height >= 44))).toBe(true);
+    // All filter choices must pass above the launcher, including during a scroll.
+    expect(await filters.evaluate(el => el.getBoundingClientRect().bottom))
+      .toBeLessThanOrEqual(await launcher.evaluate(el => el.getBoundingClientRect().top));
+    await closed.click();
+    await expect(closed).toHaveAttribute('aria-pressed', 'true');
+
+    await page.setViewportSize({ width: 1093, height: 520 });
+    await expect(filters).toHaveCount(0);
+    const strip = page.locator('.o-list-view > .o-status-tabs');
+    const all = strip.locator('[data-tab="all"]');
+    await all.click();
+    await expect(all).toHaveAttribute('aria-pressed', 'true');
+    const table = page.locator('.o-list__scroll .o-list').first();
+    await expect(table.locator('tr.o-list__row').first()).toBeVisible();
+    await expect(strip.locator('[data-tab="closed"]')).toBeInViewport({ ratio: 1 });
+    expect(await strip.evaluate(el => el.clientHeight)).toBeGreaterThanOrEqual(44);
+    await expect(launcher).toBeInViewport({ ratio: 1 });
+    const edge = await launcher.boundingBox();
+    const grid = await table.boundingBox();
+    expect(lang === 'ar' ? grid!.x - edge!.x - edge!.width : edge!.x - grid!.x - grid!.width).toBeGreaterThanOrEqual(0);
+
+    await page.goto(`/a/contacts/contacts?lang=${lang}`);
+    const cards = page.locator('.o-kanban-view .o-kanban__card');
+    const checkCards = async () => {
+      await expect(launcher).toBeInViewport({ ratio: 1 });
+      await expect(cards.first()).toBeVisible();
+      const button = await launcher.boundingBox();
+      const boundaries = await cards.evaluateAll(items => items.map(item => {
+        const { left, right } = item.getBoundingClientRect();
+        return { left, right };
+      }));
+      for (const { left, right } of boundaries) {
+        if (lang === 'ar') expect(left).toBeGreaterThanOrEqual(button!.x + button!.width);
+        else expect(right).toBeLessThanOrEqual(button!.x);
+      }
+    };
+    await checkCards();
+    await page.setViewportSize({ width: 844, height: 390 });
+    await cards.last().scrollIntoViewIfNeeded();
+    await checkCards();
+  });
+
   test('Mosaid IA leaves the rail footer and launcher clear after a drag · ' + lang, async ({ page }) => {
     await mockApi(page, { permissions: [...PERMISSION_CODES] });
     await page.goto(`/apps?lang=${lang}`);
@@ -120,6 +178,14 @@ for (const lang of ['fr', 'ar'] as const) {
       await mockApi(page, { ops: [...ops, quotes, chat] });
       await page.goto(`/a/ventes/devis?lang=${lang}`);
       await expect(page.locator('tr.o-list__row').first()).toContainText(customerName);
+      await page.evaluate(() => document.fonts.ready);
+      const amount = page.locator('tr.o-list__row [data-col="total"] .mo-money').first();
+      await expect(amount).toBeVisible();
+      expect(await amount.evaluate(el => {
+        const money = el.getBoundingClientRect();
+        const card = el.closest('tr')!.getBoundingClientRect();
+        return money.left >= card.left && money.right <= card.right && el.scrollWidth <= el.clientWidth + 1;
+      })).toBe(true);
       const content = page.locator('.o-action-manager');
       const bottom = () => content.evaluate(el => el.getBoundingClientRect().bottom);
       const closed = await bottom();
