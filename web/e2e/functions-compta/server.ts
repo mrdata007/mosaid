@@ -88,7 +88,14 @@ createServer((req, res) => {
           res.end(JSON.stringify(rows));
           return;
         }
-        if (req.method === 'GET' && req.url === '/sent') { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify(mailer.sent.map((m) => ({ to: m.to, subject: m.subject, attachments: (m as { attachments?: { filename: string }[] }).attachments?.map((a) => a.filename) })))); return; }
+        if (req.method === 'GET' && req.url === '/sent') {
+          res.setHeader('Content-Type', 'application/json');
+          res.end(JSON.stringify(mailer.sent.map((m) => ({
+            to: m.to, subject: m.subject, attachments: m.attachments?.map((a) => a.name),
+            bytes: m.attachments?.map((a) => Buffer.from(a.content, 'base64').length),
+          }))));
+          return;
+        }
         // a fresh one-time enrolment code for a role (codes expire after about an hour)
         const m = /^\/code\?role=([a-z_]+)$/.exec(req.url ?? '');
         if (req.method === 'GET' && m && (m[1]! in co.userIds)) {

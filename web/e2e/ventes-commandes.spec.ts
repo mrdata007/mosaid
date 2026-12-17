@@ -94,11 +94,11 @@ test('lock as Odoo: tick the setting in Paramètres, Verrouiller (no dialog) -> 
   expect(seen.filter((r) => r.path === '/v1/op/company.set_lock_confirmed_orders').map((r) => r.body)).toEqual([{ on: true }]);
   // back on the order: Verrouiller after Annuler, one click, no dialog
   await page.goto(`/a/ventes/commandes/${FORM_ORDERS.open}`);
-  await expect(page.locator('.o-statusbar__buttons button')).toHaveText(['Créer une livraison', 'Aperçu', 'Verrouiller']);
+  await expect(page.locator('.o-statusbar__buttons button')).toHaveText(['Créer une livraison', 'Envoyer la facture pro forma', 'Envoyer par e-mail', 'Aperçu', 'Verrouiller']);
   await page.getByRole('button', { name: 'Verrouiller', exact: true }).click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.locator('.o-sheet__badge')).toHaveText('Verrouillé');
-  await expect(page.locator('.o-statusbar__buttons button')).toHaveText(['Créer une livraison', 'Aperçu', 'Déverrouiller']);
+  await expect(page.locator('.o-statusbar__buttons button')).toHaveText(['Créer une livraison', 'Envoyer la facture pro forma', 'Envoyer par e-mail', 'Aperçu', 'Déverrouiller']);
   await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Bon de commande');
   // unlock, then cancel works
   await page.getByRole('button', { name: 'Déverrouiller', exact: true }).click();

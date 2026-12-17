@@ -144,7 +144,7 @@ export const PURCHASING_ENTRIES = [
       FROM pol GROUP BY po_id
   ),
   pos AS (
-    SELECT o.id, o.number, o.year, o.status::text AS status, o.order_date, o.expected_date, o.supplier_id, s.name AS supplier_name,
+    SELECT o.id, o.number, o.year, o.status::text AS status, o.rfq_sent_at, o.order_date, o.expected_date, o.supplier_id, s.name AS supplier_name,
            o.supplier_ref, o.created_at, o.created_by, u.display_name AS buyer_name, coalesce(o.order_date, o.created_at::date) AS d,
            coalesce(p.total, 0)::bigint AS total, coalesce(p.vat, 0)::bigint AS vat,
            CASE WHEN p.services_only THEN 'not_required'
@@ -165,6 +165,7 @@ export const PURCHASING_ENTRIES = [
   AND (CASE WHEN $1::text[] && ARRAY['draft', 'sent', 'closed', 'cancelled'] THEN b.status = ANY ($1::text[]) ELSE NOT (b.status = 'cancelled' AND false::boolean) END)
   AND (NOT ('to_receive' = ANY ($1::text[])) OR (b.status = 'sent' AND b.receipt_status NOT IN ('full','not_required')))
   AND (NOT ('to_bill' = ANY ($1::text[])) OR b.billing_status = 'to_bill')
+  AND (NOT ('to_send' = ANY ($1::text[])) OR (b.status = 'draft' AND b.rfq_sent_at IS NULL))
   AND (NOT ('waiting' = ANY ($1::text[])) OR (b.status = 'sent' AND b.receipt_status NOT IN ('full','not_required') AND (b.expected_date IS NULL OR b.expected_date >= app.today())))
   AND (NOT ('late' = ANY ($1::text[])) OR (b.status = 'sent' AND b.receipt_status NOT IN ('full','not_required') AND b.expected_date < app.today()))
   AND ($3::text IS NULL
@@ -202,7 +203,7 @@ export const PURCHASING_ENTRIES = [
                                            'ttcCentimes', coalesce(sum(total), 0)::bigint) FROM base) AS totals,
                  (SELECT json_agg(json_build_object('id', r.id, 'number', r.number, 'year', r.year,
                                                     'displayNumber', app._doc_display_number('purchase_order', r.year, r.number),
-                                                    'status', r.status, 'orderDate', r.order_date,
+                                                    'status', r.status, 'rfqSentAt', r.rfq_sent_at, 'orderDate', r.order_date,
                                                     'expectedDate', r.expected_date, 'supplierId', r.supplier_id, 'supplierName', r.supplier_name,
                                                     'supplierRef', r.supplier_ref,
                                                     'totalCentimes', r.total, 'vatCentimes', r.vat, 'htCentimes', r.total - r.vat,
@@ -284,6 +285,7 @@ export const PURCHASING_ENTRIES = [
                  (SELECT json_build_object(
                            'id', o.id, 'number', o.number, 'year', o.year,
                            'displayNumber', app._doc_display_number('purchase_order', o.year, o.number), 'status', o.status,
+                           'rfqSentAt', o.rfq_sent_at,
                            'orderDate', o.order_date, 'expectedDate', o.expected_date, 'supplierId', o.supplier_id, 'supplierName', s.name,
                            'supplierRef', o.supplier_ref, 'note', o.note, 'projectId', o.project_id, 'createdAt', o.created_at, 'pricesIncludeVat', o.prices_include_vat,
                            'totalCentimes', a.total, 'vatCentimes', a.vat, 'htCentimes', a.total - a.vat,
@@ -553,7 +555,7 @@ export const PURCHASING_ENTRIES = [
       FROM pol GROUP BY po_id
   ),
   pos AS (
-    SELECT o.id, o.number, o.year, o.status::text AS status, o.order_date, o.expected_date, o.supplier_id, s.name AS supplier_name,
+    SELECT o.id, o.number, o.year, o.status::text AS status, o.rfq_sent_at, o.order_date, o.expected_date, o.supplier_id, s.name AS supplier_name,
            o.supplier_ref, o.created_at, o.created_by, u.display_name AS buyer_name, coalesce(o.order_date, o.created_at::date) AS d,
            coalesce(p.total, 0)::bigint AS total, coalesce(p.vat, 0)::bigint AS vat,
            CASE WHEN p.services_only THEN 'not_required'
@@ -576,11 +578,11 @@ export const PURCHASING_ENTRIES = [
           )
           SELECT g.ok IS NULL AS checked,
                  (SELECT json_build_object(
-                           'toSend', count(*) FILTER (WHERE status = 'draft'),
+                           'toSend', count(*) FILTER (WHERE status = 'draft' AND rfq_sent_at IS NULL),
                            'waiting', count(*) FILTER (WHERE open_rcv AND (expected_date IS NULL OR expected_date >= app.today())),
                            'late', count(*) FILTER (WHERE open_rcv AND expected_date < app.today()),
                            'mine', json_build_object(
-                             'toSend', count(*) FILTER (WHERE mine AND status = 'draft'),
+                             'toSend', count(*) FILTER (WHERE mine AND status = 'draft' AND rfq_sent_at IS NULL),
                              'waiting', count(*) FILTER (WHERE mine AND open_rcv AND (expected_date IS NULL OR expected_date >= app.today())),
                              'late', count(*) FILTER (WHERE mine AND open_rcv AND expected_date < app.today())),
                            'avgOrderCentimes', round(avg(total) FILTER (WHERE last7))::bigint,
@@ -636,7 +638,7 @@ export const PURCHASING_ENTRIES = [
       FROM pol GROUP BY po_id
   ),
   pos AS (
-    SELECT o.id, o.number, o.year, o.status::text AS status, o.order_date, o.expected_date, o.supplier_id, s.name AS supplier_name,
+    SELECT o.id, o.number, o.year, o.status::text AS status, o.rfq_sent_at, o.order_date, o.expected_date, o.supplier_id, s.name AS supplier_name,
            o.supplier_ref, o.created_at, o.created_by, u.display_name AS buyer_name, coalesce(o.order_date, o.created_at::date) AS d,
            coalesce(p.total, 0)::bigint AS total, coalesce(p.vat, 0)::bigint AS vat,
            CASE WHEN p.services_only THEN 'not_required'
@@ -657,6 +659,7 @@ export const PURCHASING_ENTRIES = [
   AND (CASE WHEN $3::text[] && ARRAY['draft', 'sent', 'closed', 'cancelled'] THEN b.status = ANY ($3::text[]) ELSE NOT (b.status = 'cancelled' AND true::boolean) END)
   AND (NOT ('to_receive' = ANY ($3::text[])) OR (b.status = 'sent' AND b.receipt_status NOT IN ('full','not_required')))
   AND (NOT ('to_bill' = ANY ($3::text[])) OR b.billing_status = 'to_bill')
+  AND (NOT ('to_send' = ANY ($3::text[])) OR (b.status = 'draft' AND b.rfq_sent_at IS NULL))
   AND (NOT ('waiting' = ANY ($3::text[])) OR (b.status = 'sent' AND b.receipt_status NOT IN ('full','not_required') AND (b.expected_date IS NULL OR b.expected_date >= app.today())))
   AND (NOT ('late' = ANY ($3::text[])) OR (b.status = 'sent' AND b.receipt_status NOT IN ('full','not_required') AND b.expected_date < app.today()))
   AND ($6::text IS NULL
@@ -754,7 +757,7 @@ export const PURCHASING_ENTRIES = [
       FROM pol GROUP BY po_id
   ),
   pos AS (
-    SELECT o.id, o.number, o.year, o.status::text AS status, o.order_date, o.expected_date, o.supplier_id, s.name AS supplier_name,
+    SELECT o.id, o.number, o.year, o.status::text AS status, o.rfq_sent_at, o.order_date, o.expected_date, o.supplier_id, s.name AS supplier_name,
            o.supplier_ref, o.created_at, o.created_by, u.display_name AS buyer_name, coalesce(o.order_date, o.created_at::date) AS d,
            coalesce(p.total, 0)::bigint AS total, coalesce(p.vat, 0)::bigint AS vat,
            CASE WHEN p.services_only THEN 'not_required'
@@ -775,6 +778,7 @@ export const PURCHASING_ENTRIES = [
   AND (CASE WHEN $3::text[] && ARRAY['draft', 'sent', 'closed', 'cancelled'] THEN b.status = ANY ($3::text[]) ELSE NOT (b.status = 'cancelled' AND false::boolean) END)
   AND (NOT ('to_receive' = ANY ($3::text[])) OR (b.status = 'sent' AND b.receipt_status NOT IN ('full','not_required')))
   AND (NOT ('to_bill' = ANY ($3::text[])) OR b.billing_status = 'to_bill')
+  AND (NOT ('to_send' = ANY ($3::text[])) OR (b.status = 'draft' AND b.rfq_sent_at IS NULL))
   AND (NOT ('waiting' = ANY ($3::text[])) OR (b.status = 'sent' AND b.receipt_status NOT IN ('full','not_required') AND (b.expected_date IS NULL OR b.expected_date >= app.today())))
   AND (NOT ('late' = ANY ($3::text[])) OR (b.status = 'sent' AND b.receipt_status NOT IN ('full','not_required') AND b.expected_date < app.today()))
   AND ($4::text IS NULL

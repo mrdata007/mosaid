@@ -261,6 +261,7 @@ export function achatsServer(opts: AchatsOptions = {}) {
     if (filters.includes('to_receive')) rows = rows.filter((p) => p.status === 'sent' && p.receiptStatus !== 'full');
     if (filters.includes('to_bill')) rows = rows.filter((p) => p.billingStatus === 'to_bill');
     if (search?.field === 'supplier') rows = rows.filter((p) => p.supplierName.toLowerCase().includes(search.text.toLowerCase()));
+    if (filters.includes('to_send')) rows = rows.filter((p) => p.status === 'draft' && !p.rfqSentAt);
     // waiting / late = the KPI rules word for word (sent, not fully received, expected today or later or none / before today)
     if (filters.includes('waiting')) rows = rows.filter((p) => p.status === 'sent' && p.receiptStatus !== 'full' && (p.expectedDate === null || p.expectedDate >= today));
     if (filters.includes('late')) rows = rows.filter((p) => p.status === 'sent' && p.receiptStatus !== 'full' && p.expectedDate !== null && p.expectedDate < today);
@@ -318,7 +319,7 @@ export function achatsServer(opts: AchatsOptions = {}) {
 
   const kpis = (): OpOutput<typeof purchaseOrdersKpis> => {
     const counts = (rs: DemoPo[]) => ({
-      toSend: rs.filter((p) => p.status === 'draft').length,
+      toSend: rs.filter((p) => p.status === 'draft' && !p.rfqSentAt).length,
       waiting: rs.filter((p) => p.status === 'sent' && p.receiptStatus !== 'full' && (p.expectedDate === null || p.expectedDate >= today)).length,
       late: rs.filter((p) => p.status === 'sent' && p.receiptStatus !== 'full' && p.expectedDate !== null && p.expectedDate < today).length,
     });

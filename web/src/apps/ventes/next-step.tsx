@@ -15,7 +15,7 @@ import { usePermissions } from '../../shell/context';
 import { InvoicePaymentDialog } from '../comptabilite/money';
 import { CreateInvoicesDialog } from './factures.dialog';
 import { INVOICE_PATH, ORDER_PATH, QUOTE_PATH, recordPath } from './links';
-import { InvoiceSendDialog } from './send-document';
+import { InvoiceSendDialog } from './sales-mail-dialog';
 import './next-step.css';
 
 export type NextStepKind = 'quote-confirmed' | 'invoice-posted' | 'payment-recorded';

@@ -403,6 +403,10 @@ export const PLAN_WRITE_OPS: readonly string[] = [
   'purchase_orders.send',
   'purchase_orders.set_supplier_ref',
   'purchase_orders.update',
+  // 1566: the entire supplier mail flow is gated like the sales mail flow.
+  'purchases._send_claim',
+  'purchases._send_finish',
+  'purchases._send_prepare',
   'quotes.accept',
   'quotes.cancel',
   'quotes.confirm',
