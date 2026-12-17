@@ -13,7 +13,7 @@
 //      accountant export reconciles to 0.00 MAD and the ledger trial balance is 0.
 //   9. restore from a dump, later issuance evidence and a checked counter, then post the next invoice.
 //   10. keep quotes held through a publisher outage until the lead reconciles the issued documents.
-//   11. 1569: a 30 % deposit invoice (4421), then the final invoice deducting it (revenue and VAT once, 4421 = 0).
+//   11. 1570: a 30 % deposit invoice (4421), then the final invoice deducting it (revenue and VAT once, 4421 = 0).
 //
 // After every step: document status / number, stock per store and lot, and the ledger: every entry the step
 // posted is balanced, the cumulative trial balance is 0, and the CGNC accounts moved are exactly the expected ones.

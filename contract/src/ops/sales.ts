@@ -291,12 +291,12 @@ export const ordersGet = defineOp({
         kind: z.enum(['invoice', 'credit_note']),
         displayNumber: z.string().nullable(),
         status: z.enum(['draft', 'posted', 'cancelled']),
-        /** 1569: a facture d'acompte (invoices.create_deposit). Always sent by this API; optional so older answers still parse. */
+        /** 1570: a facture d'acompte (invoices.create_deposit). Always sent by this API; optional so older answers still parse. */
         isDeposit: z.boolean().optional(),
       }),
     ),
     /**
-     * 1569: TTC of the order's POSTED deposit invoices not yet taken by deduction lines on live (draft or posted)
+     * 1570: TTC of the order's POSTED deposit invoices not yet taken by deduction lines on live (draft or posted)
      * invoices, credited deductions given back (what the next final invoice will deduct). 0 when none. Always sent by
      * this API; optional so older answers still parse.
      */

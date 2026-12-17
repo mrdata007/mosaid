@@ -344,7 +344,7 @@ export const SALES_ENTRIES = [
               JOIN public.customers c ON c.company_id = o.company_id AND c.id = o.customer_id
              WHERE o.company_id = app.current_company_id() AND o.id = $1
           ),
-          -- 1569: the order's deposit figures, one call (only when the order is found: the function answers not_found)
+          -- 1570: the order's deposit figures, one call (only when the order is found: the function answers not_found)
           dep AS (
             SELECT t.* FROM o CROSS JOIN LATERAL app.order_deposit_totals(o.id) t
           ),
@@ -410,7 +410,7 @@ export const SALES_ENTRIES = [
                                                  WHEN coalesce(p.all_done, false) THEN 'fully_invoiced'
                                                  ELSE 'nothing_to_invoice' END,
                            'toInvoiceQty', p.qty_left::numeric(14,3)::text, 'toInvoiceHtCentimes', p.ht_left,
-                           -- 1569: what the next final invoice deducts (app.order_deposit_totals: posted deposits minus
+                           -- 1570: what the next final invoice deducts (app.order_deposit_totals: posted deposits minus
                            -- draft and posted deductions, credited deductions given back)
                            'depositsAvailableCentimes', coalesce(dep.available_ttc_centimes, 0),
                            'depositsLiveCentimes', coalesce(dep.deposits_ttc_centimes, 0),
@@ -501,7 +501,7 @@ export const SALES_ENTRIES = [
     guard: { permission: 'sales.manage' },
     map: idOf,
   }),
-  // 1569: a draft facture d'acompte on one open order (replay-safe like invoices.create). The mode's figure only;
+  // 1570: a draft facture d'acompte on one open order (replay-safe like invoices.create). The mode's figure only;
   // the other one is null (the contract refuses both or neither). The amounts, VAT split and ceiling are the database's.
   registerOp(invoicesCreateDeposit, {
     sql: `SELECT app.create_deposit_invoice_once($1, $2, $3, $4::integer, $5::bigint, $6::date)::text AS id`,
