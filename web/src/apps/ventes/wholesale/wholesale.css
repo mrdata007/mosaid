@@ -1,5 +1,5 @@
 /* Wholesale screens (GW1 / GW2): the orange mark of a line under its proposal, the pricing row under the
-   lines, the Remise dialog, the rules / customer prices / discount limits tables and the packaging tags. */
+   lines, the Remise dialog, the rules / customer prices tables and the packaging tags. */
 
 /* M-: a line under the server's proposal (or its list price skipped): orange underline + text */
 .o-lines td[data-mark='warning'] {
@@ -13,7 +13,7 @@
 
 .o-lines__said {
   display: block;
-  color: #d23f3a;
+  color: var(--o-color-text-danger);
   font-size: 12px;
 }
 
@@ -26,12 +26,12 @@
 }
 
 .o-wholesale-pricing__state {
-  color: #495057;
+  color: var(--mo-muted);
   font-size: 13px;
 }
 
 .o-wholesale-pricing__error {
-  color: #d23f3a;
+  color: var(--o-color-text-danger);
   font-size: 13px;
 }
 
@@ -57,16 +57,16 @@
 }
 
 .o-wholesale-table th {
-  color: #495057;
+  color: var(--mo-muted);
   font-weight: 400;
   text-align: start;
   padding: 8px 4.8px;
-  border-bottom: 1px solid #dee2e6;
+  border-bottom: var(--o-hairline) solid var(--o-color-border);
 }
 
 .o-wholesale-table td {
   padding: 8px 4.8px;
-  border-bottom: 1px solid #dee2e6;
+  border-bottom: var(--o-hairline) solid var(--o-color-border);
   vertical-align: middle;
 }
 
@@ -80,7 +80,7 @@
 }
 
 .o-wholesale-table tr[data-clickable]:hover {
-  background: rgb(0 0 0 / 4%);
+  background: var(--o-color-hover);
 }
 
 .o-wholesale-muted {
@@ -119,10 +119,10 @@
   align-items: center;
   gap: 4px;
   padding: 3px 9.8px;
-  border: 1px solid #8f8f8f;
+  border: var(--o-hairline) solid var(--o-color-border);
   border-radius: 800px;
-  background: #d7d7d7;
-  color: #3d3d3d;
+  background: var(--mo-surface-2);
+  color: var(--mo-text);
   font-size: 12px;
   font-weight: 500;
 }

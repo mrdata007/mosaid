@@ -1,4 +1,4 @@
-// Generates 7 real, formula-backed .xlsx templates for mosaid.ma/modeles/files/.
+// Generates 12 real, formula-backed .xlsx templates and 1 Word letter (.docx) for mosaid.ma/modeles/files/.
 // Pure Node (node:zlib + minimal OOXML ZIP writer), zero external dependencies.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
@@ -269,6 +269,8 @@ const H = (v) => ({ v, s: 2 });
 const B = (v) => ({ v, s: 1 });
 const T = (v) => ({ v, s: 3 });
 const F = (f, bold = false) => ({ f, s: bold ? 5 : 4 });
+// A plain number (General format): counts, rates and coefficients, not money.
+const N = (v) => ({ v, s: 0 });
 
 // 1. Facture et Devis Maroc 2026
 writeWorkbook('modele-facture-devis-maroc-2026.xlsx', [
@@ -293,7 +295,7 @@ writeWorkbook('modele-facture-devis-maroc-2026.xlsx', [
       ['', '', '', '', T('Total TVA'), F('SUM(G8:G12)-SUM(F8:F12)', true)],
       ['', '', '', '', T('Total TTC (DH)'), F('SUM(G8:G12)', true)],
       [],
-      ['Mode de règlement :', 'Virement / Chèque / LCN / Espèces (droit de timbre 0,25 % si espèces)'],
+      ['Mode de règlement :', 'Virement / Chèque / LCN / Espèces (droit de timbre 0,25 % si espèces, selon votre régime : mosaid.ma/outils/calculateur-droit-de-timbre-maroc.html)'],
       ['Arrêtée la présente facture à la somme de :', '(Utilisez mosaid.ma/outils/convertisseur-montant-lettres-ice-tva.html)'],
     ],
   },
@@ -316,27 +318,41 @@ writeWorkbook('modele-facture-devis-maroc-2026.xlsx', [
   },
 ]);
 
-// 2. Attachement, Situation de Travaux & Décompte Provisoire BTP
+// 2. Décompte provisoire BTP (situation de travaux), cumulative as in the CCAG-Travaux (articles 62 and 64).
+// Worked example of modeles/modele-situation-travaux-decompte-btp-excel.html: the quantities of attachement n° 2
+// (modele-attachement-travaux.xlsx) at the prices of the BPDE (modele-bpde-dossier-marches-publics.xlsx).
 writeWorkbook('modele-situation-travaux-decompte-btp.xlsx', [
   {
-    name: 'Décompte Provisoire BTP',
-    widths: [10, 34, 8, 26, 14, 12, 26, 16, 16],
+    name: 'Décompte provisoire',
+    widths: [10, 34, 8, 12, 12, 40, 18],
     rows: [
-      [B('SITUATION DE TRAVAUX & DÉCOMPTE PROVISOIRE BTP — CCAG-T Maroc (mosaid.ma)')],
-      ['Marché n° :', 'MP-2026-01', '', 'Montant Marché TTC (DH) :', 1500000, '', 'Plafond RG (montant) :', F('ROUND(E2*H3/100,2)', true)],
-      ['Décompte n° :', 'DP n° 02', '', 'RG cumulée antérieure :', 35000, '', 'Taux plafond RG (%) :', 7],
-      ['', '', '', 'Taux de TVA (%) :', 20, '', 'Taux RG par décompte (%) :', 10],
-      [H('N° Prix'), H('Désignation des travaux'), H('Unité'), H('Qté Marché'), H('PU HT (DH)'), H('Qté antér.'), H('Qté période'), H('Cumul HT (DH)'), H('Période HT (DH)')],
-      ['1.1', 'Terrassements généraux', 'm³', 500, 95, 300, 150, F('ROUND((F6+G6)*E6,2)'), F('ROUND(G6*E6,2)')],
-      ['1.2', 'Béton armé fondations', 'm³', 220, 1450, 80, 90, F('ROUND((F7+G7)*E7,2)'), F('ROUND(G7*E7,2)')],
-      ['1.3', 'Maçonnerie agglos 15 cm', 'm²', 800, 160, 0, 320, F('ROUND((F8+G8)*E8,2)'), F('ROUND(G8*E8,2)')],
-      ['1.4', 'Enduit ciment intérieur/extérieur', 'm²', 1600, 75, 0, 400, F('ROUND((F9+G9)*E9,2)'), F('ROUND(G9*E9,2)')],
+      [B('DÉCOMPTE PROVISOIRE (SITUATION DE TRAVAUX) — CCAG-Travaux, articles 62 et 64 (mosaid.ma)')],
+      ['Marché n° :', 'MP-2026-014', '', '', '', 'Montant initial du marché TTC, avenants compris (DH) :', 1330800],
+      ['Décompte n° :', N(2), '', '', '', 'Taux de TVA (%) :', N(20)],
+      ['Période :', 'novembre 2026', '', '', '', 'Retenue de garantie par acompte (%) :', N(10)],
+      ['Attachement n° :', N(2), '', '', '', 'Plafond de la retenue (% du marché) :', N(7)],
       [],
-      ['', '', '', '', '', '', T('Total HT'), F('SUM(H6:H9)', true), F('SUM(I6:I9)', true)],
-      ['', '', '', '', '', '', T('TVA (taux en E4)'), F('ROUND(H11*$E$4/100,2)', true), F('ROUND(I11*$E$4/100,2)', true)],
-      ['', '', '', '', '', '', T('Total TTC'), F('H11+H12', true), F('I11+I12', true)],
-      ['', '', '', '', '', '', T('RG prélevée (taux H4, plafond H2)'), '', F('MIN(ROUND(I13*$H$4/100,2),MAX(0,H2-E3))', true)],
-      ['', '', '', '', '', '', T('Net à payer (DH)'), '', F('I13-I14', true)],
+      [H('N° prix'), H('Désignation des travaux'), H('Unité'), H('Qté marché'), H('PU HT (DH)'), H('Qté cumulée (attachements)'), H('Montant cumulé HT (DH)')],
+      ['1.1', 'Terrassements en déblai', 'm³', 1200, 45, 450, F('ROUND(F8*E8,2)')],
+      ['2.1', 'Béton armé pour fondations', 'm³', 300, 1450, 170, F('ROUND(F9*E9,2)')],
+      ['3.4', 'Maçonnerie en agglos de 15 cm', 'm²', 2000, 160, 320, F('ROUND(F10*E10,2)')],
+      ['4.2', 'Enduit au mortier de ciment', 'm²', 4000, 75, 400, F('ROUND(F11*E11,2)')],
+      [],
+      ['', '', '', '', '', T('Travaux cumulés HT'), F('SUM(G8:G11)', true)],
+      ['', '', '', '', '', T('Révision des prix cumulée HT (montant saisi)'), 0],
+      ['', '', '', '', '', T('Total HT'), F('G13+G14', true)],
+      ['', '', '', '', '', T('TVA (taux en G3)'), F('ROUND(G15*$G$3/100,2)', true)],
+      ['', '', '', '', '', T('Total TTC cumulé'), F('G15+G16', true)],
+      ['', '', '', '', '', T('Retenue de garantie cumulée (taux G4, plafond G5)'), F('MIN(ROUND(G17*$G$4/100,2),ROUND($G$2*$G$5/100,2))', true)],
+      ['', '', '', '', '', T('Pénalités cumulées (montant saisi)'), 0],
+      ['', '', '', '', '', T('Montant cumulé dû'), F('G17-G18-G19', true)],
+      ['', '', '', '', '', T('Acomptes déjà payés (décomptes précédents)'), 139860],
+      ['', '', '', '', '', T('Acompte à payer sur ce décompte (DH)'), F('G20-G21', true)],
+      [],
+      ['', '', '', '', '', 'Plafond de la retenue de garantie (DH)', F('ROUND($G$2*$G$5/100,2)')],
+      ['', '', '', '', '', 'Plafond atteint ?', { f: 'IF(ROUND(G17*$G$4/100,2)>=G24,"Oui : la retenue ne croît plus","Non")', s: 0 }],
+      [],
+      ['Base TTC de la retenue et du plafond : hypothèse du modèle (l’article 64 ne dit pas HT ou TTC). Le CPS peut fixer d’autres taux ou une autre base : adaptez les cellules G3 à G5. Les approvisionnements, l’avance et son remboursement ne sont pas calculés ici.'],
     ],
   },
 ]);
@@ -361,31 +377,35 @@ writeWorkbook('modele-feuille-pointage-ouvriers.xlsx', [
   },
 ]);
 
-// 4. BPDE & Checklist Dossier Administratif (Marchés Publics)
+// 4. BPDE & Checklist Dossier Administratif (Marchés Publics). Worked example of
+// modeles/modele-bordereau-prix-bpde-checklist-marches-publics.html (same prices as the décompte model).
 writeWorkbook('modele-bpde-dossier-marches-publics.xlsx', [
   {
     name: 'BPDE',
-    widths: [10, 42, 10, 12, 16, 18],
+    widths: [10, 42, 10, 12, 16, 18, 22],
     rows: [
-      [B('BORDEREAU DES PRIX — DÉTAIL ESTIMATIF (BPDE — Décret 2-22-431 — mosaid.ma)')],
+      [B('BORDEREAU DES PRIX — DÉTAIL ESTIMATIF (BPDE) — décret n° 2-22-431, articles 4 et 30 (mosaid.ma)')],
       ['Appel d’offres n° :', 'AO-2026-XXX', '', 'Maître d’ouvrage :', 'Administration / Commune'],
-      ['Taux de TVA (%) :', 20],
-      [H('N° Prix'), H('Désignation des prestations'), H('Unité'), H('Quantité'), H('PU HT (DH)'), H('Prix Total HT (DH)')],
-      ['1', 'Installation et repli de chantier', 'Forfait', 1, 25000, F('ROUND(D5*E5,2)')],
-      ['2', 'Fourniture et pose menuiserie aluminium', 'm²', 180, 1150, F('ROUND(D6*E6,2)')],
-      ['3', 'Peinture acrylique deux couches', 'm²', 950, 68, F('ROUND(D7*E7,2)')],
-      ['4', 'Électricité et appareillage', 'Lot', 1, 64000, F('ROUND(D8*E8,2)')],
+      ['Taux de TVA (%) :', N(20)],
+      [H('N° prix'), H('Désignation des prestations'), H('Unité'), H('Quantité'), H('PU HT (DH)'), H('Prix total HT (DH)'), H('Contrôle')],
+      ['1.1', 'Terrassements en déblai', 'm³', 1200, 45, F('ROUND(D5*E5,2)'), { f: 'IF(E5>0,"OK","Prix unitaire manquant")', s: 0 }],
+      ['2.1', 'Béton armé pour fondations', 'm³', 300, 1450, F('ROUND(D6*E6,2)'), { f: 'IF(E6>0,"OK","Prix unitaire manquant")', s: 0 }],
+      ['3.4', 'Maçonnerie en agglos de 15 cm', 'm²', 2000, 160, F('ROUND(D7*E7,2)'), { f: 'IF(E7>0,"OK","Prix unitaire manquant")', s: 0 }],
+      ['4.2', 'Enduit au mortier de ciment', 'm²', 4000, 75, F('ROUND(D8*E8,2)'), { f: 'IF(E8>0,"OK","Prix unitaire manquant")', s: 0 }],
       [],
       ['', '', '', '', T('Total HT'), F('SUM(F5:F8)', true)],
       ['', '', '', '', T('TVA (taux en B3)'), F('ROUND(F10*$B$3/100,2)', true)],
       ['', '', '', '', T('Total TTC (DH)'), F('F10+F11', true)],
+      [],
+      ['Montant TTC en toutes lettres (acte d’engagement) :', 'mosaid.ma/outils/convertisseur-montant-lettres-ice-tva.html'],
+      ['Le BPDE officiel du dossier d’appel d’offres fait foi : recopiez-y vos prix unitaires en chiffres (article 30 du décret n° 2-22-431).'],
     ],
   },
   {
     name: 'Checklist Dossier Admin',
     widths: [8, 44, 24, 16],
     rows: [
-      [B('CHECKLIST DOSSIER ADMINISTRATIF & TECHNIQUE (Arrêté 1689-23 / PMMP)')],
+      [B('CHECKLIST DOSSIER ADMINISTRATIF & TECHNIQUE — pièces usuelles, à vérifier dans le règlement de consultation')],
       [],
       [H('#'), H('Pièce à préparer'), H('Validité / Source'), H('Statut')],
       [1, 'Déclaration sur l’honneur (modèle réglementaire)', 'Signée et cachetée', 'À vérifier'],
@@ -470,7 +490,6 @@ writeWorkbook('pack-bl-bc-fiche-stock-maroc.xlsx', [
 // 7. Révision des prix (arrêté n° 3-302-15, articles 4, 7 and 8), linked from guides/revision-prix-marches-btp-index-bat6.html.
 // One input sheet, one result sheet; the example index values come from the official barème (revision-index-data.mjs).
 // Coefficients, index values, ratios and the coefficient use the General format (s: 0) so their 4 decimals show.
-const N = (v) => ({ v, s: 0 });
 const G = (f) => ({ f, s: 0 });
 const num = (fr) => Number(fr.replace(',', '.'));
 const checkedFr = CHECKED.split('-').reverse().join('/');
@@ -518,4 +537,265 @@ writeWorkbook('modele-revision-prix-index-bat6.xlsx', [
       ['Ce modèle arrondit à la 4e décimale. Si le maître d’ouvrage tronque, le résultat peut différer : utilisez l’option « Troncature » du calculateur en ligne (mosaid.ma) et comparez avec sa note de calcul (article 13).'],
     ],
   },
+]);
+
+// ---- SEO plan step 3 (2026-12-17): one model per template page. Every example figure is the worked example of its page.
+const IF_ = (f) => ({ f, s: 0 }); // text or count result (General format)
+
+// 8. Attachement des travaux (CCAG-Travaux, article 61): modeles/modele-attachement-travaux-excel.html.
+// The month quantity of price 3.4 comes from the Metre sheet; the other lines are typed.
+writeWorkbook('modele-attachement-travaux.xlsx', [
+  {
+    name: 'Attachement',
+    widths: [9, 32, 7, 13, 11, 11, 11, 11, 10, 11, 16, 16, 26],
+    rows: [
+      [B('ATTACHEMENT DES TRAVAUX — relevé des quantités exécutées (CCAG-Travaux, article 61) — mosaid.ma')],
+      ['Marché n° :', 'MP-2026-014', '', 'Attachement n° :', N(2), '', 'Période :', 'novembre 2026'],
+      ['Entreprise :', 'Votre société', '', 'Maître d’ouvrage :', 'Administration / Commune', '', 'Remis le :', '30/11/2026'],
+      [],
+      [H('N° prix'), H('Désignation (poste du BPDE)'), H('Unité'), H('Partie'), H('Qté marché'), H('Qté antérieure'), H('Qté du mois'), H('Qté cumulée'), H('% exécuté'), H('PU HT (DH)'), H('Montant du mois HT'), H('Montant cumulé HT'), H('Contrôle')],
+      ['1.1', 'Terrassements en déblai', 'm³', 'Non terminé', 1200, 300, 150, F('F6+G6'), IF_('IF(E6>0,ROUND(H6/E6*100,1),0)'), 45, F('ROUND(G6*J6,2)'), F('ROUND(H6*J6,2)'), IF_('IF(H6>E6,"Dépasse la quantité du marché","OK")')],
+      ['2.1', 'Béton armé pour fondations', 'm³', 'Non terminé', 300, 80, 90, F('F7+G7'), IF_('IF(E7>0,ROUND(H7/E7*100,1),0)'), 1450, F('ROUND(G7*J7,2)'), F('ROUND(H7*J7,2)'), IF_('IF(H7>E7,"Dépasse la quantité du marché","OK")')],
+      ['3.4', 'Maçonnerie en agglos de 15 cm (feuille Metre)', 'm²', 'Non terminé', 2000, 0, F('Metre!G9'), F('F8+G8'), IF_('IF(E8>0,ROUND(H8/E8*100,1),0)'), 160, F('ROUND(G8*J8,2)'), F('ROUND(H8*J8,2)'), IF_('IF(H8>E8,"Dépasse la quantité du marché","OK")')],
+      ['4.2', 'Enduit au mortier de ciment', 'm²', 'Non terminé', 4000, 0, 400, F('F9+G9'), IF_('IF(E9>0,ROUND(H9/E9*100,1),0)'), 75, F('ROUND(G9*J9,2)'), F('ROUND(H9*J9,2)'), IF_('IF(H9>E9,"Dépasse la quantité du marché","OK")')],
+      [],
+      ['', '', '', '', '', '', '', '', '', T('Totaux HT'), F('SUM(K6:K9)', true), F('SUM(L6:L9)', true)],
+      [],
+      ['Partie : Terminé, Non terminé ou Approvisionnement (les trois parties de l’article 61). Qté antérieure = Qté cumulée de l’attachement précédent.'],
+      ['Établi par l’entrepreneur (nom, date, signature) :', '', '', '', 'Vérifié et signé par l’agent chargé du suivi (date) :'],
+    ],
+  },
+  {
+    name: 'Metre',
+    widths: [9, 40, 10, 14, 14, 14, 16],
+    rows: [
+      [B('MÉTRÉ DU MOIS — prix 3.4, maçonnerie en agglos de 15 cm (m²)')],
+      ['Mettez 1 dans une colonne inutile (par exemple la largeur pour une surface de mur).'],
+      [],
+      [H('N° prix'), H('Ouvrage et localisation'), H('Nombre'), H('Longueur (m)'), H('Largeur (m)'), H('Hauteur (m)'), H('Quantité')],
+      ['3.4', 'Murs de façade, niveau RDC', N(2), N(20), N(1), N(3), IF_('ROUND(C5*D5*E5*F5,3)')],
+      ['3.4', 'Murs pignons, niveau RDC', N(2), N(12.5), N(1), N(3), IF_('ROUND(C6*D6*E6*F6,3)')],
+      ['3.4', 'Murs de refend, niveau RDC', N(5), N(5), N(1), N(3), IF_('ROUND(C7*D7*E7*F7,3)')],
+      ['3.4', 'Cloisons du local technique', N(2), N(10), N(1), N(2.5), IF_('ROUND(C8*D8*E8*F8,3)')],
+      ['', T('Total du mois, reporté sur l’attachement'), '', '', '', '', IF_('SUM(G5:G8)')],
+    ],
+  },
+]);
+
+// 9. Facture d'acompte et facture de solde: modeles/modele-facture-acompte-excel.html.
+writeWorkbook('modele-facture-acompte-maroc-2026.xlsx', [
+  {
+    name: 'Acompte',
+    widths: [40, 30, 4, 20, 28],
+    rows: [
+      [B('FACTURE D’ACOMPTE — modèle Maroc 2026 (mosaid.ma)')],
+      ['Votre société :', 'SARL Exemple', '', 'Facture n° :', 'FA-2026-0101'],
+      ['IF / Taxe professionnelle :', 'IF 00000000 — TP 00000000', '', 'Date :', '02/11/2026'],
+      ['ICE :', '000000000000000', '', 'Client :', 'Client Exemple SARL'],
+      ['Adresse :', 'Casablanca', '', 'ICE client :', '000000000000000'],
+      ['Devis ou commande :', 'DV-2026-0012 du 28/10/2026', '', 'Mode de paiement :', 'Virement'],
+      [],
+      [H('Donnée'), H('Valeur')],
+      ['Montant de la commande HT (DH)', 120000],
+      ['Taux de TVA (%)', N(20)],
+      ['Acompte demandé (% de la commande HT)', N(30)],
+      [],
+      [T('Acompte HT (DH)'), F('ROUND(B9*B11/100,2)', true)],
+      [T('TVA sur l’acompte (DH)'), F('ROUND(B13*B10/100,2)', true)],
+      [T('Acompte TTC à payer (DH)'), F('B13+B14', true)],
+      [],
+      ['Désignation à porter sur la facture : « Acompte de 30 % sur le devis DV-2026-0012 » (adaptez le texte).'],
+    ],
+  },
+  {
+    name: 'Solde',
+    widths: [36, 18, 18, 18],
+    rows: [
+      [B('FACTURE DE SOLDE — déduction de l’acompte (calcul automatique depuis l’onglet Acompte)')],
+      ['Facture n° :', 'FA-2026-0127', '', 'Date : 15/12/2026'],
+      ['Acompte déduit :', 'FA-2026-0101 du 02/11/2026'],
+      [],
+      [H(''), H('HT (DH)'), H('TVA (DH)'), H('TTC (DH)')],
+      ['Total de la commande', F('Acompte!B9'), F('ROUND(B6*Acompte!B10/100,2)'), F('B6+C6')],
+      ['Moins l’acompte déjà facturé', F('-Acompte!B13'), F('-Acompte!B14'), F('B7+C7')],
+      [T('Reste à payer'), F('B6+B7', true), F('C6+C7', true), F('D6+D7', true)],
+      [],
+      ['Plusieurs taux de TVA sur la commande : faites une facture d’acompte par taux, puis déduisez chaque acompte à son taux.'],
+    ],
+  },
+]);
+
+// 10. Facture d'avoir: modeles/modele-facture-avoir-excel.html.
+const avoirLine = (r, ref, label, billed, credited, pu) => [
+  ref, label, billed, credited, pu, N(20), F(`ROUND(D${r}*E${r},2)`), F(`ROUND(G${r}*F${r}/100,2)`), F(`G${r}+H${r}`), IF_(`IF(D${r}>C${r},"Dépasse la facture","OK")`),
+];
+writeWorkbook('modele-facture-avoir-maroc.xlsx', [
+  {
+    name: 'Avoir',
+    widths: [10, 32, 11, 11, 12, 8, 15, 14, 15, 18],
+    rows: [
+      [B('FACTURE D’AVOIR — modèle Maroc (mosaid.ma)')],
+      ['Votre société :', 'SARL Exemple', '', '', 'Avoir n° :', 'AV-2026-0007'],
+      ['IF / TP / ICE :', 'IF 00000000 — TP 00000000 — ICE 000000000000000', '', '', 'Date :', '20/12/2026'],
+      ['Client :', 'Client Exemple SARL', '', '', 'ICE client :', '000000000000000'],
+      ['Facture d’origine :', 'FA-2026-0042 du 05/12/2026', '', '', 'Motif :', 'Retour de marchandise abîmée'],
+      [],
+      [H('Réf.'), H('Désignation'), H('Qté facturée'), H('Qté de l’avoir'), H('PU HT (DH)'), H('TVA %'), H('Montant HT (DH)'), H('TVA (DH)'), H('Total TTC (DH)'), H('Contrôle')],
+      avoirLine(8, 'MAT-01', 'Ciment CPJ 45 (sac de 50 kg)', 200, 8, 72),
+      avoirLine(9, 'MAT-02', 'Fer à béton Ø10 (barre de 12 m)', 150, 5, 96),
+      avoirLine(10, '', '', 0, 0, 0),
+      [],
+      ['', '', '', '', '', T('Totaux'), F('SUM(G8:G10)', true), F('SUM(H8:H10)', true), F('SUM(I8:I10)', true)],
+      [],
+      ['Reprenez les prix et le taux de TVA de la facture d’origine. Le total TTC de l’avoir vient en déduction de ce que le client doit.'],
+    ],
+  },
+]);
+
+// 11. Bordereau de remise de chèques: modeles/modele-bordereau-remise-cheques-excel.html.
+const chq = (r, n, num, drawer, bank, date, amount) => [n, num, drawer, bank, date, amount, IF_(`IF(F${r}>0,1,0)`)];
+writeWorkbook('modele-bordereau-remise-cheques.xlsx', [
+  {
+    name: 'Bordereau de remise',
+    widths: [6, 16, 30, 18, 14, 16, 10],
+    rows: [
+      [B('BORDEREAU DE REMISE DE CHÈQUES — modèle (mosaid.ma)')],
+      ['Banque :', 'Votre banque', '', 'Bordereau n° :', 'REM-2026-0031'],
+      ['Agence :', 'Agence Casablanca Centre', '', 'Date de remise :', '17/12/2026'],
+      ['Titulaire du compte :', 'SARL Exemple', '', 'N° de compte (RIB) :', '000 000 0000000000000000 00'],
+      [],
+      [H('N°'), H('N° du chèque'), H('Tireur (client)'), H('Banque tirée'), H('Date du chèque'), H('Montant (DH)'), H('Compté')],
+      chq(7, 1, '4589012', 'Atlas Négoce SARL', 'Banque A', '10/12/2026', 12500),
+      chq(8, 2, '0073415', 'Entreprise Souss Travaux', 'Banque B', '11/12/2026', 8740.5),
+      chq(9, 3, '1120987', 'Rif Matériaux SARL', 'Banque A', '12/12/2026', 23000),
+      chq(10, 4, '5501236', 'Client comptoir (M. Alami)', 'Banque C', '15/12/2026', 4260),
+      chq(11, '', '', '', '', '', 0),
+      chq(12, '', '', '', '', '', 0),
+      [],
+      ['', '', '', '', T('Nombre de chèques'), IF_('SUM(G7:G12)')],
+      ['', '', '', '', T('Total de la remise (DH)'), F('SUM(F7:F12)', true)],
+      [],
+      ['Montant total en lettres :', 'mosaid.ma/outils/convertisseur-montant-lettres-ice-tva.html'],
+      ['Signature du déposant :', '', '', 'Cachet de la banque :'],
+    ],
+  },
+]);
+
+// 12. Registre du droit de timbre sur les paiements en espèces (CGI 2026, articles 252-I-B and 254-II):
+// outils/calculateur-droit-de-timbre-maroc.html. Same figures as the calculator's worked example.
+const tb = (r, date, doc, client, total, cash) => [date, doc, client, total, cash, F(`ROUND(E${r}*$B$3/100,2)`), IF_(`IF(E${r}>D${r},"Espèces > facture","OK")`)];
+writeWorkbook('modele-droit-timbre-especes.xlsx', [
+  {
+    name: 'Droit de timbre',
+    widths: [12, 16, 24, 18, 18, 16, 18],
+    rows: [
+      [B('DROIT DE TIMBRE SUR LES PAIEMENTS EN ESPÈCES — CGI 2026, article 252-I-B (mosaid.ma)')],
+      ['Mois :', 'novembre 2026'],
+      ['Taux (%) :', N(0.25)],
+      [],
+      [H('Date'), H('Facture / ticket n°'), H('Client'), H('Montant TTC (DH)'), H('Réglé en espèces (DH)'), H('Droit de timbre (DH)'), H('Contrôle')],
+      tb(6, '03/11/2026', 'FA-2026-0110', 'Client A', 4800, 4800),
+      tb(7, '12/11/2026', 'TK-2026-0458', 'Client comptoir', 1250, 1250),
+      tb(8, '25/11/2026', 'FA-2026-0121', 'Client B', 18000, 6000),
+      tb(9, '', '', '', 0, 0),
+      [],
+      ['', '', T('Totaux du mois'), F('SUM(D6:D9)', true), F('SUM(E6:E9)', true), F('SUM(F6:F9)', true)],
+      [],
+      ['Ne notez que la part réglée en espèces : les quittances réglées par chèque, virement ou mandat sont exonérées sous conditions (article 250-II-2°).'],
+      ['Droits d’un mois à verser avant la fin du mois suivant (article 254-II), sur déclaration (article 179-II-2°). À vérifier avec votre comptable.'],
+      ['Montants calculés au centime. L’article 167 du CGI pose une règle générale d’arrondi (base à la dizaine de dirhams supérieure, versement au dirham supérieur) : son application à ce droit est à confirmer avec votre comptable.'],
+    ],
+  },
+]);
+
+// 13. Lettre de relance pour facture impayée (Word): modeles/modele-lettre-relance-impaye.html. Three letters, one per page.
+// Minimal WordprocessingML: one paragraph per line, bold runs for the subject line, a page break between letters.
+function writeDocx(filename, letters) {
+  const run = (text, bold = false) => `<w:r>${bold ? '<w:rPr><w:b/></w:rPr>' : ''}<w:t xml:space="preserve">${xmlEsc(text)}</w:t></w:r>`;
+  const para = (line) => {
+    if (line === '') return '<w:p/>';
+    const bold = line.startsWith('**');
+    return `<w:p>${run(bold ? line.slice(2) : line, bold)}</w:p>`;
+  };
+  const pageBreak = '<w:p><w:r><w:br w:type="page"/></w:r></w:p>';
+  const body = letters.map((lines) => lines.map(para).join('')).join(pageBreak);
+  const entries = [
+    ['[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types">
+  <Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/>
+  <Default Extension="xml" ContentType="application/xml"/>
+  <Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/>
+  <Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/>
+</Types>`],
+    ['_rels/.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/>
+</Relationships>`],
+    ['word/_rels/document.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships">
+  <Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>
+</Relationships>`],
+    ['word/styles.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:docDefaults>
+    <w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri"/><w:sz w:val="22"/><w:lang w:val="fr-FR"/></w:rPr></w:rPrDefault>
+    <w:pPrDefault><w:pPr><w:spacing w:after="120" w:line="276" w:lineRule="auto"/></w:pPr></w:pPrDefault>
+  </w:docDefaults>
+</w:styles>`],
+    ['word/document.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main">
+  <w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1418" w:right="1418" w:bottom="1418" w:left="1418" w:header="709" w:footer="709" w:gutter="0"/></w:sectPr></w:body>
+</w:document>`],
+  ];
+  const buf = makeZip(entries);
+  writeFileSync(join(outDir, filename), buf);
+  console.log(`wrote modeles/files/${filename} (${buf.length} bytes)`);
+}
+
+const HEAD = [
+  '[Votre société] — [adresse] — ICE [000000000000000] — IF [00000000]',
+  '[Téléphone] — [e-mail]',
+  '',
+  '[Nom ou raison sociale du client]',
+  '[Adresse du client]',
+  '',
+  '[Ville], le [date]',
+  '',
+];
+const FACTS = 'la facture n° [FA-2026-0118] du [16/10/2026], d’un montant de [36 000,00] DH TTC, arrivée à échéance le [15/11/2026]';
+const PAID = 'Nous avons reçu un règlement partiel de [10 000,00] DH le [20/11/2026] ; le montant restant dû s’élève à [26 000,00] DH.';
+const SIGN = ['', 'Nous vous prions d’agréer, Madame, Monsieur, nos salutations distinguées.', '', '[Nom, fonction et signature]', '', 'Pièce jointe : copie de la facture.'];
+writeDocx('modele-lettre-relance-facture-impayee.docx', [
+  [
+    ...HEAD,
+    '**Objet : Relance — facture n° [FA-2026-0118] du [16/10/2026]',
+    '',
+    'Madame, Monsieur,',
+    `Sauf erreur ou omission de notre part, ${FACTS}, n’a pas encore été entièrement réglée. ${PAID}`,
+    'Nous vous remercions de bien vouloir procéder au règlement de ce solde dans les meilleurs délais, par virement sur notre compte [RIB] ou par chèque à l’ordre de [Votre société].',
+    'Si votre règlement a été effectué entre-temps, nous vous prions de ne pas tenir compte de ce courrier. Pour toute question sur cette facture, vous pouvez nous joindre au [téléphone].',
+    ...SIGN,
+  ],
+  [
+    ...HEAD,
+    '**Objet : Deuxième relance — facture n° [FA-2026-0118] du [16/10/2026]',
+    '',
+    'Madame, Monsieur,',
+    `Malgré notre courrier du [01/12/2026], ${FACTS}, reste impayée pour partie. ${PAID}`,
+    'Nous vous demandons de régler cette somme dans un délai de [8] jours à compter de la réception de la présente lettre, par virement sur notre compte [RIB] ou par chèque à l’ordre de [Votre société].',
+    'Si un désaccord sur cette facture explique ce retard, merci de nous le faire savoir par écrit dans ce même délai afin que nous puissions l’examiner.',
+    ...SIGN,
+  ],
+  [
+    ...HEAD,
+    'Lettre recommandée avec accusé de réception',
+    '',
+    '**Objet : Mise en demeure de payer — facture n° [FA-2026-0118] du [16/10/2026]',
+    '',
+    'Madame, Monsieur,',
+    `Nos courriers du [01/12/2026] et du [15/12/2026] sont restés sans effet : ${FACTS}, n’est toujours pas entièrement réglée. ${PAID}`,
+    'Par la présente, nous vous mettons en demeure de nous payer la somme de [26 000,00] DH dans un délai de [8] jours à compter de la réception de cette lettre.',
+    'À défaut de règlement dans ce délai, nous nous réservons le droit d’engager toute action utile au recouvrement de notre créance, sans autre avis.',
+    ...SIGN,
+  ],
 ]);

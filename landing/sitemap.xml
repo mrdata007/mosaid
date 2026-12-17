@@ -474,6 +474,9 @@
   <url>
     <loc>https://mosaid.ma/articles/revision-prix-marches-publics-travaux.html</loc>
     <lastmod>2026-12-17</lastmod>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/articles/ar-revision-prix-marches-publics-travaux.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/articles/revision-prix-marches-publics-travaux.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/articles/revision-prix-marches-publics-travaux.html"/>
   </url>
   <url>
     <loc>https://mosaid.ma/articles/suivi-commandes-fournisseurs.html</loc>
@@ -686,6 +689,13 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/articles/prix-transport-marchandises.html"/>
   </url>
   <url>
+    <loc>https://mosaid.ma/articles/ar-revision-prix-marches-publics-travaux.html</loc>
+    <lastmod>2026-12-17</lastmod>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/articles/ar-revision-prix-marches-publics-travaux.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/articles/revision-prix-marches-publics-travaux.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/articles/revision-prix-marches-publics-travaux.html"/>
+  </url>
+  <url>
     <loc>https://mosaid.ma/articles/ar-suivi-commandes-fournisseurs.html</loc>
     <lastmod>2026-12-05</lastmod>
     <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/articles/ar-suivi-commandes-fournisseurs.html"/>
@@ -694,7 +704,7 @@
   </url>
   <url>
     <loc>https://mosaid.ma/outils/</loc>
-    <lastmod>2026-12-09</lastmod>
+    <lastmod>2026-12-17</lastmod>
   </url>
   <url>
     <loc>https://mosaid.ma/outils/simulateur-prix-reference-marches-publics.html</loc>
@@ -733,23 +743,19 @@
     <lastmod>2026-12-09</lastmod>
   </url>
   <url>
+    <loc>https://mosaid.ma/outils/calculateur-droit-de-timbre-maroc.html</loc>
+    <lastmod>2026-12-17</lastmod>
+  </url>
+  <url>
     <loc>https://mosaid.ma/modeles/</loc>
-    <lastmod>2026-12-06</lastmod>
+    <lastmod>2026-12-17</lastmod>
   </url>
   <url>
     <loc>https://mosaid.ma/modeles/modele-facture-devis-maroc-excel.html</loc>
     <lastmod>2026-12-06</lastmod>
   </url>
   <url>
-    <loc>https://mosaid.ma/modeles/modele-situation-travaux-decompte-btp-excel.html</loc>
-    <lastmod>2026-12-06</lastmod>
-  </url>
-  <url>
     <loc>https://mosaid.ma/modeles/modele-feuille-pointage-ouvriers-excel.html</loc>
-    <lastmod>2026-12-06</lastmod>
-  </url>
-  <url>
-    <loc>https://mosaid.ma/modeles/modele-bordereau-prix-bpde-checklist-marches-publics.html</loc>
     <lastmod>2026-12-06</lastmod>
   </url>
   <url>
@@ -759,6 +765,34 @@
   <url>
     <loc>https://mosaid.ma/modeles/pack-bon-livraison-commande-fiche-stock-excel.html</loc>
     <lastmod>2026-12-06</lastmod>
+  </url>
+  <url>
+    <loc>https://mosaid.ma/modeles/modele-attachement-travaux-excel.html</loc>
+    <lastmod>2026-12-17</lastmod>
+  </url>
+  <url>
+    <loc>https://mosaid.ma/modeles/modele-situation-travaux-decompte-btp-excel.html</loc>
+    <lastmod>2026-12-17</lastmod>
+  </url>
+  <url>
+    <loc>https://mosaid.ma/modeles/modele-bordereau-prix-bpde-checklist-marches-publics.html</loc>
+    <lastmod>2026-12-17</lastmod>
+  </url>
+  <url>
+    <loc>https://mosaid.ma/modeles/modele-facture-acompte-excel.html</loc>
+    <lastmod>2026-12-17</lastmod>
+  </url>
+  <url>
+    <loc>https://mosaid.ma/modeles/modele-facture-avoir-excel.html</loc>
+    <lastmod>2026-12-17</lastmod>
+  </url>
+  <url>
+    <loc>https://mosaid.ma/modeles/modele-bordereau-remise-cheques-excel.html</loc>
+    <lastmod>2026-12-17</lastmod>
+  </url>
+  <url>
+    <loc>https://mosaid.ma/modeles/modele-lettre-relance-impaye.html</loc>
+    <lastmod>2026-12-17</lastmod>
   </url>
   <url>
     <loc>https://mosaid.ma/guides/</loc>
@@ -774,7 +808,7 @@
   </url>
   <url>
     <loc>https://mosaid.ma/guides/tva-maroc-2026-retenue-source-timbre.html</loc>
-    <lastmod>2026-12-06</lastmod>
+    <lastmod>2026-12-17</lastmod>
   </url>
   <url>
     <loc>https://mosaid.ma/guides/marches-publics-tpme-offre-basse-enregistrement.html</loc>
@@ -797,6 +831,16 @@
   <url>
     <loc>https://mosaid.ma/guides/gestion-lcn-cheques-maroc-incidents-bam.html</loc>
     <lastmod>2026-12-17</lastmod>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/guides/ar-gestion-lcn-cheques-maroc-incidents-bam.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/guides/gestion-lcn-cheques-maroc-incidents-bam.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/guides/gestion-lcn-cheques-maroc-incidents-bam.html"/>
+  </url>
+  <url>
+    <loc>https://mosaid.ma/guides/ar-gestion-lcn-cheques-maroc-incidents-bam.html</loc>
+    <lastmod>2026-12-17</lastmod>
+    <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/guides/ar-gestion-lcn-cheques-maroc-incidents-bam.html"/>
+    <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/guides/gestion-lcn-cheques-maroc-incidents-bam.html"/>
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/guides/gestion-lcn-cheques-maroc-incidents-bam.html"/>
   </url>
   <url>
     <loc>https://mosaid.ma/guides/paie-marocaine-2026-cnss-amo-damancom.html</loc>

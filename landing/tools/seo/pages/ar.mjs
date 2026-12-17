@@ -321,7 +321,7 @@ export default [
     h1: 'الشيكات والكمبيالات بالمغرب: المحفظة والإيداع والطباعة',
     lead: 'تابع كل شيك وكمبيالة (LCN) واردة أو صادرة في محفظة الشيكات، جهّز جداول الإيداع البنكي، واطبع على مطبوعات بنكك دون أخطاء.',
     card: ['الشيكات والكمبيالات', 'المحفظة الواردة والصادرة، الإيداع البنكي، الدفاتر والطباعة.'],
-    related: ['ar-mabiate-tijara.html', 'ar-mouhasaba-fawtara.html', 'ar-amn-al-bayanat.html'],
+    related: ['ar-mabiate-tijara.html', 'ar-mouhasaba-fawtara.html', 'ar-amn-al-bayanat.html', 'guides/ar-gestion-lcn-cheques-maroc-incidents-bam.html'],
     sections: [
       {
         id: 'mahfaza', h2: 'محفظة موحّدة للشيكات والكمبيالات (LCN)', toc: 'المحفظة',
