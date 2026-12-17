@@ -46,6 +46,7 @@ describe('inbox ops', () => {
       ['inbox.list', true, false],
       ['inbox.counts', true, false],
       ['inbox.get', true, false],
+      ['inbox.bill_arithmetic', false, false],
       ['inbox.upload', true, false],
       ['inbox.reclassify', false, false],
       ['inbox.create_draft', false, false],

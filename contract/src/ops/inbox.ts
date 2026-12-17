@@ -151,6 +151,18 @@ export const inboxCounts = defineOp({
   shop: true,
 });
 
+// Supplement for verified supplier bill drafts. Never expose proposal content or identifiers.
+const BillAmount = z.int().min(0).max(9_999_999_999_999);
+const BillArithmetic = z.strictObject({
+  revision: z.int().positive(), ht: BillAmount, vat: BillAmount,
+  lines: z.array(z.strictObject({ ht: BillAmount, unit: BillAmount, rate: z.int().min(0).max(10000) })).min(1).max(200),
+});
+export const inboxBillArithmetic = defineOp({
+  name: 'inbox.bill_arithmetic',
+  input: z.strictObject({ id: Id }),
+  output: BillArithmetic.nullable(),
+});
+
 /** inbox.submit or inbox.view; an item the caller may not see -> not_found. */
 export const inboxGet = defineOp({
   name: 'inbox.get',
@@ -199,7 +211,7 @@ export const inboxCreateDraft = defineOp({
   input: z.strictObject({
     id: Id, supplierId: Id.nullable().default(null),
     clientEventId: Id.optional(),
-    expected: z.strictObject({ fields: InboxFields, supplier: z.string().min(1).max(200), fileId: Id }).optional(),
+    expected: z.strictObject({ fields: InboxFields, supplier: z.string().min(1).max(200), fileId: Id, arithmetic: BillArithmetic }).optional(),
   }).refine(i => (i.clientEventId === undefined) === (i.expected === undefined)),
   output: IdAnswer,
 });
@@ -349,6 +361,7 @@ export const INBOX_OPS = [
   inboxList,
   inboxCounts,
   inboxGet,
+  inboxBillArithmetic,
   inboxUpload,
   inboxReclassify,
   inboxCreateDraft,

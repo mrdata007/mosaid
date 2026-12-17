@@ -11,6 +11,7 @@ import {
   inboxCounts,
   inboxCreateDraft,
   inboxGet,
+  inboxBillArithmetic,
   inboxLinksCreate,
   inboxLinksList,
   inboxLinksRevoke,
@@ -125,6 +126,12 @@ export const INBOX_ENTRIES = [
     guard: { permission: 'inbox.submit' },
     map: ([r]) => json(r?.requested === true ? checkedInboxItem(r.item, r.evidence) : r?.item),
   }),
+  registerOp(inboxBillArithmetic, {
+    sql: 'SELECT app.inbox_bill_arithmetic($1) AS evidence',
+    params: i => [i.id],
+    guard: { allOf: ['inbox.process', 'purchases.view', 'purchases.draft', 'partners.view'] },
+    map: ([r]) => json(r?.evidence),
+  }),
   registerOp(inboxUpload, {
     sql: `SELECT app.inbox_upload_once($1, $2::uuid[], $3)::text AS id`,
     params: (i) => [i.clientEventId, i.fileIds, i.note],
@@ -138,7 +145,7 @@ export const INBOX_ENTRIES = [
     map: ok,
   }),
   registerOp(inboxCreateDraft, {
-    sql: `SELECT app.inbox_create_bill_draft_once($1, $2, $3, $4::jsonb)::text AS id`,
+    sql: `SELECT app.inbox_verified_bill_once($1, $2, $3, $4::jsonb)::text AS id`,
     params: (i) => [i.id, i.supplierId, i.clientEventId ?? null, i.expected ? JSON.stringify(i.expected) : null],
     guard: { permission: 'inbox.process' },
     map: idOf,
