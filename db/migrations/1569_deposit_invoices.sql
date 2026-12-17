@@ -545,9 +545,9 @@ CREATE FUNCTION app._create_deposit_invoice(p_order uuid, p_mode text, p_percent
 
     v_order_no := coalesce(app._doc_display_number('sales_order', o.year, o.number), '-');
     v_head := CASE WHEN p_mode = 'percent'
-                   THEN format('Acompte de %s %% sur la commande %s du %s', app._bp_text(p_percent_bp), v_order_no,
+                   THEN format('Acompte de %s %% sur le bon de commande %s du %s', app._bp_text(p_percent_bp), v_order_no,
                                to_char(o.order_date, 'DD/MM/YYYY'))
-                   ELSE format('Acompte sur la commande %s du %s', v_order_no, to_char(o.order_date, 'DD/MM/YYYY')) END;
+                   ELSE format('Acompte sur le bon de commande %s du %s', v_order_no, to_char(o.order_date, 'DD/MM/YYYY')) END;
     -- D over the order's rates pro rata to what is left to invoice at each rate (nothing invoiced yet: the order TTC
     -- per rate); largest remainder (ties: higher rate first) so the parts sum to D. D <= the sum, so no part passes
     -- its rate's room.
