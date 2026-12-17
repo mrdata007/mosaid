@@ -35,7 +35,12 @@ export function depositOfText(x: Pick<Deduction, 'displayNumber' | 'invoiceDate'
     : i18n.t('factureForm.deductionNoDate', { ns: 'ventes', number });
 }
 
-/** The invoice before its deductions: the stored header minus the (negative) deducted sums, both the database's. */
+/**
+ * The invoice before its deductions (the Montant HT / TVA / TTC rows above "Acompte …" and Net à payer): the stored
+ * header minus the server's deduction lines (invoices.get deductions, their sums, negative). Integer centimes, the same
+ * subtraction the PDF makes (api/src/pdf), so gross + deductions = the stored header exactly; nothing is re-rounded or
+ * re-split here.
+ */
 export function grossOf(r: { htCentimes: number; vatCentimes: number; ttcCentimes: number }, deductions: readonly Deduction[]): { htCentimes: number; vatCentimes: number; ttcCentimes: number } {
   const sum = (f: (x: Deduction) => number) => deductions.reduce((n, x) => n + f(x), 0);
   return {

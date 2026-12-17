@@ -445,3 +445,8 @@
   grid-column: 2 / -1;
   color: var(--o-color-muted);
 }
+
+/* 1568: phone cards of the invoice lists: the Type cell takes a line only when it holds the Facture d'acompte tag. */
+.o-list[data-phone-cards] td[data-col="type"]:not(:has(.o-badge)) {
+  display: none;
+}

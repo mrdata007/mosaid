@@ -12,6 +12,7 @@ import { i18n } from '../../i18n';
 import { formatMoney } from '../../i18n/format';
 import type { FormAction, FormDef, SmartButton } from '../../views/form/types';
 import { BILL_PATH, CUSTOMER_PATH, listWith, NEEDS, recordPath, SUPPLIER_PATH } from '../ventes/links';
+import { DEPOSIT_TAG } from '../ventes/deposit-tag';
 import { defineList, type BadgeTone, type ColumnDef } from '../../views/list/types';
 import { formatDateValue } from '../../views/list/widgets';
 import type { Status } from '../../mosaid/Shape';
@@ -64,8 +65,6 @@ const late = (r: { overdueDays: number | null }) => r.overdueDays !== null && r.
  * subtracted from the invoice it corrects, app._document_open_rows "credits"): the pill says so. Draft / cancelled: none.
  */
 export const paymentValue = (r: { kind: string; status: string; paymentState: string | null }): string | null => (r.kind === 'credit_note' ? (r.status === 'posted' ? 'applied' : null) : r.paymentState);
-/** 1568: a facture d'acompte's tag. */
-const DEPOSIT_TAG: Badge = { tone: 'info', s: 'info', labelKey: f('tag.deposit') };
 const APPLIED_PILL: Badge = { tone: 'success', s: 'ok', labelKey: f('paymentState.applied') };
 export const paymentBadge = (r: { kind: string; status: string; paymentState: string | null }): Badge | null =>
   r.kind === 'credit_note' ? (r.status === 'posted' ? APPLIED_PILL : null) : r.paymentState === null ? null : (PAYMENT_PILL[r.paymentState] ?? null);

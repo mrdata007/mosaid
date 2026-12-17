@@ -63,7 +63,8 @@ export function CreateInvoicesDialog({ kind, ids, onClose }: { kind: 'orders' | 
   const sending = useRef(false);
   const [busy, setBusy] = useState(false);
   const [results, setResults] = useState<InvoiceResult[] | null>(null);
-  const [choice, setChoice] = useState<Choice>('normal');
+  // null = not picked yet: the default below (Facture normale, or a deposit when nothing is left to invoice)
+  const [picked, setChoice] = useState<Choice | null>(null);
   const [value, setValue] = useState('');
   const [tried, setTried] = useState(false);
   const [refusal, setRefusal] = useState<DepositRefusal | null>(null);
@@ -75,6 +76,9 @@ export function CreateInvoicesDialog({ kind, ids, onClose }: { kind: 'orders' | 
   const available = depositAvailability(kind, ids.length, order.isPending ? undefined : (order.data ?? null), order.isError);
   const basis = order.data ? depositBasisOf(order.data) : null;
   const live = available === 'live' && basis !== null;
+  // an open order with no line left to invoice: Facture normale is not possible (said), a deposit is chosen first
+  const normalBlocked = single && order.data?.status === 'open' && !order.data.lines.some((l) => Number(l.toInvoiceLineQty) > 0);
+  const choice: Choice = picked ?? (normalBlocked && live ? 'percent' : 'normal');
   const isDeposit = choice !== 'normal' && live;
   const plan = isDeposit ? planDeposit(basis!, choice, value) : null;
   const problem: DepositProblem | 'required' | null = !plan || !('error' in plan) ? null : value.trim() === '' ? (tried ? 'required' : null) : plan.error;
@@ -146,7 +150,7 @@ export function CreateInvoicesDialog({ kind, ids, onClose }: { kind: 'orders' | 
         {
           label: label(k(depositRetry ? 'retry' : isDeposit ? 'createDeposit' : 'create')),
           primary: true,
-          disabled: busy || (isDeposit && refusal === 'event'),
+          disabled: busy || (isDeposit && refusal === 'event') || (choice === 'normal' && normalBlocked),
           onClick: () => void (isDeposit ? createDeposit() : create()),
         },
         { label: label(k('cancel')), onClick: onClose },
@@ -197,10 +201,23 @@ export function CreateInvoicesDialog({ kind, ids, onClose }: { kind: 'orders' | 
             </sup>
           </span>
           <div className="o-invoice-choice__options" role="radiogroup" aria-labelledby="invoice-kind-label">
-            <label className="o-radio o-invoice-choice__option">
-              <input type="radio" name="invoice-kind" value="normal" checked={choice === 'normal'} disabled={locked} onChange={() => pick('normal')} />
+            <label className="o-radio o-invoice-choice__option" data-soon={normalBlocked ? true : undefined}>
+              <input
+                type="radio"
+                name="invoice-kind"
+                value="normal"
+                checked={choice === 'normal'}
+                disabled={locked || normalBlocked}
+                aria-describedby={normalBlocked ? `${fieldId}-normal-why` : undefined}
+                onChange={() => pick('normal')}
+              />
               {label(k('normal'))}
             </label>
+            {normalBlocked && (
+              <span className="o-invoice-choice__soon" id={`${fieldId}-normal-why`}>
+                {label(k('normalBlocked'))}
+              </span>
+            )}
             {(['percent', 'amount'] as const).map((x) => (
               <label key={x} className="o-radio o-invoice-choice__option" data-soon={live ? undefined : true}>
                 <input

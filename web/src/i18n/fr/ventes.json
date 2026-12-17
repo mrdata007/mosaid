@@ -332,7 +332,7 @@
     "deposits": {
       "title": "Factures d'acompte",
       "available": "Acomptes à déduire :",
-      "leftOver": "Acompte non déduit sans montant restant à facturer : établir un avoir sur la facture d'acompte."
+      "leftOver": "Acompte non déduit alors qu'il ne reste plus rien à facturer : établir un avoir sur la facture d'acompte."
     }
   },
   "parametres": {
@@ -876,7 +876,7 @@
       "amountPlaceholder": "0,00",
       "percentUnit": "%",
       "amountUnit": "DH",
-      "orderTtc": "Montant TTC de la commande :",
+      "orderTtc": "Montant TTC du bon de commande :",
       "room": "Montant disponible pour un acompte :",
       "ttc": "Montant TTC de l'acompte :",
       "problem": {
@@ -885,22 +885,23 @@
         "percentRange": "Le pourcentage doit être compris entre 1 et 99 %.",
         "amountInvalid": "Montant non valide : format attendu 5000,00.",
         "amountZero": "Le montant TTC doit être supérieur à 0.",
-        "amountOver": "Le montant TTC de l'acompte doit rester inférieur ou égal au montant disponible pour un acompte.",
-        "percentOver": "Le montant TTC de l'acompte doit rester inférieur ou égal au montant disponible pour un acompte."
+        "amountOver": "Le montant TTC de l'acompte ne peut pas dépasser le montant disponible.",
+        "percentOver": "Le montant TTC de l'acompte ne peut pas dépasser le montant disponible."
       },
       "refusal": {
         "over": "Le montant TTC de l'acompte dépasse le montant disponible pour un acompte : saisir un montant inférieur.",
-        "changed": "Acomptes de la commande modifiés entre-temps : fermer la fenêtre et recommencer.",
+        "changed": "Acomptes du bon de commande modifiés entre-temps : fermer la fenêtre et recommencer.",
         "state": "Bon de commande clôturé ou annulé : facture d'acompte impossible.",
         "event": "Demande déjà envoyée avec d'autres valeurs : vérifier les factures du bon de commande.",
         "notFound": "Bon de commande introuvable.",
-        "network": "Serveur sans réponse : réessayer (aucun acompte ne sera créé en double).",
+        "network": "Le serveur n'a pas répondu : réessayer (aucune facture d'acompte ne sera créée en double).",
         "forbidden": "Droit de création des factures non accordé.",
         "invalid": "Valeur refusée par le serveur : vérifier la saisie.",
-        "other": "Opération non enregistrée."
+        "other": "Opération non enregistrée : réessayer."
       }
     },
-    "createDeposit": "Créer la facture d'acompte"
+    "createDeposit": "Créer la facture d'acompte",
+    "normalBlocked": "Facture normale indisponible : aucune ligne à facturer."
   },
   "creditNoteDialog": {
     "title": "Avoir",
@@ -934,7 +935,7 @@
       "forbidden": "Vous n'avez pas le droit de créer des notes de crédit.",
       "other": "L'opération n'a pas pu être enregistrée."
     },
-    "depositLeft": "Reste à rembourser : totalité du montant non déduit, au plus {{amount}} TTC.",
+    "depositLeft": "Montant remboursable : solde non déduit de l'acompte, dans la limite de {{amount}} TTC.",
     "deductionWhole": "Acompte rétabli : {{amount}} TTC."
   },
   "factures": {
@@ -1058,7 +1059,8 @@
       "paidOn": "Payé le {{date}}",
       "deduction": "Acompte",
       "net": "Net à payer :",
-      "gross": "Montant TTC :"
+      "gross": "Montant TTC :",
+      "netRefund": "Net à rembourser :"
     },
     "steps": {
       "draft": "Brouillon",

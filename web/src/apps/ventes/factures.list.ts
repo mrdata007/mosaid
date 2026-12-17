@@ -15,6 +15,8 @@ import type { LabelKey } from '../registry';
 import { showStubs } from '../../views/replica';
 import { FacturesTabs } from './status-tabs';
 import { NewInvoiceDialog } from './factures.new';
+import { DEPOSIT_TAG } from './deposit-tag';
+import './factures.css';
 
 const f = (s: string) => `ventes:factures.${s}` as LabelKey;
 type Badge = { tone: BadgeTone; s: Status; labelKey: LabelKey };
@@ -26,8 +28,6 @@ export const INVOICE_STATE: Record<string, Badge> = {
   cancelled: { tone: 'neutral', s: 'danger', labelKey: f('status.cancelled') },
 };
 
-/** 1568: the type tag of a facture d'acompte (no tag on an ordinary invoice). */
-export const DEPOSIT_TAG: Badge = { tone: 'info', s: 'info', labelKey: 'ventes:factureForm.depositSubtitle' as LabelKey };
 
 /** Paiement pill (C-10: Non payées danger, Partiellement réglé / En paiement warning-info, Payé success). */
 export const PAYMENT_STATE: Record<string, Badge> = {

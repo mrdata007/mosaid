@@ -619,9 +619,6 @@
     "selection": {
       "pay": "تسجيل أداء",
       "print": "طباعة"
-    },
-    "tag": {
-      "deposit": "فاتورة دفعة مسبقة"
     }
   },
   "paiements": {

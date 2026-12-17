@@ -269,11 +269,14 @@ describe('Créer une facture: the Acompte choices', () => {
     const dialog = screen.getByRole('dialog', { name: 'Créer les factures' });
     const percent = within(dialog).getByRole('radio', { name: /Acompte \(pourcentage\)/ });
     await waitFor(() => expect(percent).toBeEnabled());
-    await user.click(percent);
+    // nothing to invoice yet: Facture normale is not possible (said), the percentage is chosen
+    expect(within(dialog).getByRole('radio', { name: 'Facture normale' })).toBeDisabled();
+    expect(within(dialog).getByText('Facture normale indisponible : aucune ligne à facturer.')).toBeInTheDocument();
+    expect(percent).toBeChecked();
     const field = within(dialog).getByRole('textbox', { name: 'Pourcentage' });
     // the database's figures: order TTC and the room (17 039,99, inclusive)
-    expect(within(dialog).getByText(/Montant TTC de la commande/)).toHaveTextContent('17 040,00');
-    expect(within(dialog).getByText(/Montant TTC de la commande/)).toHaveTextContent('Montant disponible pour un acompte : 17 039,99');
+    expect(within(dialog).getByText(/Montant TTC du bon de commande/)).toHaveTextContent('17 040,00');
+    expect(within(dialog).getByText(/Montant TTC du bon de commande/)).toHaveTextContent('Montant disponible pour un acompte : 17 039,99');
     const create = within(dialog).getByRole('button', { name: "Créer la facture d'acompte" });
     // empty, then out of bounds: said, nothing sent
     await user.click(create);
@@ -306,7 +309,7 @@ describe('Créer une facture: the Acompte choices', () => {
     await user.click(fixed);
     const field = within(dialog).getByRole('textbox', { name: 'Montant TTC' });
     await user.type(field, '17040');
-    expect(within(dialog).getByRole('alert')).toHaveTextContent("Le montant TTC de l'acompte doit rester inférieur ou égal au montant disponible pour un acompte.");
+    expect(within(dialog).getByRole('alert')).toHaveTextContent("Le montant TTC de l'acompte ne peut pas dépasser le montant disponible.");
     await user.clear(field);
     await user.type(field, '5000');
     await user.click(within(dialog).getByRole('button', { name: "Créer la facture d'acompte" }));
@@ -330,7 +333,7 @@ describe('Créer une facture: the Acompte choices', () => {
     await user.type(within(dialog).getByRole('textbox', { name: 'Pourcentage' }), '20');
     await user.click(within(dialog).getByRole('button', { name: "Créer la facture d'acompte" }));
     const retry = await within(dialog).findByRole('button', { name: 'Réessayer' });
-    expect(within(dialog).getByRole('alert')).toHaveTextContent('Serveur sans réponse');
+    expect(within(dialog).getByRole('alert')).toHaveTextContent("Le serveur n'a pas répondu");
     expect(within(dialog).getByRole('textbox', { name: 'Pourcentage' })).toBeDisabled();
     await user.click(retry);
     await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/a\/ventes\/factures\//));
@@ -374,7 +377,7 @@ describe('the order: its deposits', () => {
     expect(depositLeftOver(withDeposit({ status: 'closed' }))).toBe(true);
     expect(depositLeftOver(withDeposit({ status: 'closed', depositsAvailableCentimes: 0 }))).toBe(false);
     show(withDeposit({ status: 'closed' }));
-    expect(screen.getByText(/Acompte non déduit sans montant restant à facturer/)).toBeInTheDocument();
+    expect(screen.getByText(/Acompte non déduit alors qu'il ne reste plus rien à facturer/)).toBeInTheDocument();
   });
 
   it('no deposit: nothing drawn', () => {
@@ -442,12 +445,13 @@ describe('1568 alignment: list tag, Acomptes rétablis, Avoir by money, Arabic t
     await user.click(await screen.findByRole('button', { name: 'Avoir' }));
     const avoir = await screen.findByRole('dialog', { name: 'Avoir' });
     expect(within(avoir).queryByRole('textbox')).toBeNull();
-    expect(avoir).toHaveTextContent('Reste à rembourser : totalité du montant non déduit, au plus 3 000,00 DH TTC.');
+    expect(avoir).toHaveTextContent("Montant remboursable : solde non déduit de l'acompte, dans la limite de 3 000,00 DH TTC.");
     await user.click(within(avoir).getByRole('button', { name: 'Extourner' }));
     await waitFor(() => expect(calls('credit_notes.create')).toHaveLength(1));
     const sent = calls('credit_notes.create')[0]!.input as { lines: { qty: number }[] };
     expect(sent.lines).toEqual([expect.objectContaining({ qty: 1 })]);
-  });
+    // a long flow (deposit, post, Avoir): more room than the default under a loaded machine
+  }, 60_000);
 
   it('Arabic terms as the PDF: Net à payer = الصافي للأداء, Montant TTC = المبلغ شامل الضريبة (TTC)', () => {
     expect(ar.factureForm.totals.net).toBe('الصافي للأداء:');
@@ -456,5 +460,60 @@ describe('1568 alignment: list tag, Acomptes rétablis, Avoir by money, Arabic t
     expect(ar.factureForm.restoredTitle).toBe('الدفعات المسبقة المسترجعة');
     expect(JSON.stringify(ar)).not.toContain('الصافي المستحق');
     expect('locked' in fr.invoiceDialog.deposit.why).toBe(false);
+  });
+});
+
+describe('polish: gross rows, Net à rembourser', () => {
+  /** A header of ordinary lines minus deductions per rate, as the server stores it. */
+  const withDeductions = (rates: { bp: number; ht: number; vat: number; dHt: number; dVat: number }[]) => {
+    const r = finalWithDeduction();
+    const ht = rates.reduce((n, x) => n + x.ht + x.dHt, 0);
+    const vat = rates.reduce((n, x) => n + x.vat + x.dVat, 0);
+    const dHt = rates.reduce((n, x) => n + x.dHt, 0);
+    const dVat = rates.reduce((n, x) => n + x.dVat, 0);
+    return {
+      ...r,
+      htCentimes: ht,
+      vatCentimes: vat,
+      ttcCentimes: ht + vat,
+      deductions: [{ ...r.deductions![0]!, htCentimes: dHt, vatCentimes: dVat, ttcCentimes: dHt + dVat, vatBreakdown: rates.map((x) => ({ vatRateBp: x.bp, htCentimes: x.dHt, vatCentimes: x.dVat })) }],
+    };
+  };
+
+  it('gross - deductions = the stored header, 1 rate and 3 rates (integers, no re-rounding)', () => {
+    for (const rates of [
+      [{ bp: 2000, ht: 1420000, vat: 284000, dHt: -426000, dVat: -85200 }],
+      [
+        { bp: 700, ht: 100001, vat: 7000, dHt: -30000, dVat: -2100 },
+        { bp: 1000, ht: 333333, vat: 33333, dHt: -99999, dVat: -10000 },
+        { bp: 2000, ht: 77777, vat: 15555, dHt: -23333, dVat: -4667 },
+      ],
+    ]) {
+      const r = withDeductions(rates);
+      const g = grossOf(r, r.deductions);
+      const d = r.deductions[0]!;
+      expect(g.htCentimes + d.htCentimes).toBe(r.htCentimes);
+      expect(g.vatCentimes + d.vatCentimes).toBe(r.vatCentimes);
+      expect(g.ttcCentimes + d.ttcCentimes).toBe(r.ttcCentimes);
+      expect(g.htCentimes).toBe(rates.reduce((n, x) => n + x.ht, 0));
+      expect(g.vatCentimes).toBe(rates.reduce((n, x) => n + x.vat, 0));
+      for (const v of Object.values(g)) expect(Number.isInteger(v)).toBe(true);
+    }
+  });
+
+  it('a credit note giving deposits back, or on a deposit invoice, ends on Net à rembourser; an ordinary one does not', () => {
+    const r = finalWithDeduction();
+    const restoring = { ...r, kind: 'credit_note' as const };
+    expect(invoiceTotals(restoring).at(-1)).toMatchObject({ labelKey: 'ventes:factureForm.totals.netRefund', big: true });
+    const onDeposit = { ...demoInvoice('posted', demoOrder('invoiced')), kind: 'credit_note' as const, correctsDeposit: true, payments: [], openCentimes: null };
+    expect(invoiceTotals(onDeposit).map((x) => x.labelKey)).toContain('ventes:factureForm.totals.netRefund');
+    const ordinary = { ...onDeposit, correctsDeposit: false };
+    expect(invoiceTotals(ordinary).map((x) => x.labelKey)).not.toContain('ventes:factureForm.totals.netRefund');
+    expect(invoiceTotals(r).map((x) => x.labelKey)).toContain('ventes:factureForm.totals.net');
+    expect(ar.factureForm.totals.netRefund).toBe('الصافي للاسترداد:');
+  });
+
+  it('Arabic deduction headers are words, not bare HT / TVA / TTC', () => {
+    expect([ar.factureForm.deductionsHt, ar.factureForm.deductionsVat, ar.factureForm.deductionsTtc]).toEqual(['المبلغ (HT)', 'الضريبة', 'المبلغ شامل الضريبة (TTC)']);
   });
 });

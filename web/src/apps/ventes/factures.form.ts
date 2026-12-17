@@ -58,7 +58,13 @@ import { InvoiceDraftNeeds } from './customer-needs';
 import { lineAmountOf, netOf, percentText } from './wholesale/pricing';
 import { DeductionLines, depositOfText, grossOf } from './factures.deposit';
 
-export type Invoice = NonNullable<OpOutput<typeof invoicesGet>>;
+export type Invoice = NonNullable<OpOutput<typeof invoicesGet>> & {
+  /** 1568 (web only): a credit note on a facture d'acompte (read from the corrected invoice's isDeposit). */
+  correctsDeposit?: boolean;
+};
+
+/** 1568 (owner): a credit note concerning a deposit (on a deposit invoice, or giving deposits back) ends on Net à rembourser. */
+export const refundsDeposit = (r: Pick<Invoice, 'kind' | 'deductions' | 'correctsDeposit'>): boolean => r.kind === 'credit_note' && (r.correctsDeposit === true || (r.deductions ?? []).length > 0);
 
 export interface InvoiceLine {
   key: string;
@@ -425,8 +431,11 @@ export function invoiceTotals(r: Invoice | null): { labelKey: LabelKey; centimes
     rows[2] = { labelKey: k('totals.gross'), centimes: gross.ttcCentimes };
     rows.push(
       ...deductions.map((x) => ({ labelKey: k('totals.deduction'), centimes: x.ttcCentimes, text: depositOfText(x) })),
-      { labelKey: k('totals.net'), centimes: r.ttcCentimes, big: true },
+      { labelKey: k(refundsDeposit(r) ? 'totals.netRefund' : 'totals.net'), centimes: r.ttcCentimes, big: true },
     );
+  } else if (r.kind !== 'opening' && refundsDeposit(r)) {
+    // a credit note on a deposit invoice: its TTC is what is refunded
+    rows[2] = { ...rows[2]!, labelKey: k('totals.netRefund') };
   }
   // Group the posted line values themselves so rounding and exemptions stay the database's (deduction lines apart).
   const rates = new Map<number, { base: number; tax: number }>();
@@ -484,7 +493,11 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
   duplicateDialog: DuplicateInvoice,
   useRecord(id) {
     const q = useOp(invoicesGet, { invoiceId: id ?? '00000000-0000-4000-8000-000000000000' }, { enabled: id !== null });
-    return { data: q.data, isPending: q.isPending, error: q.error, refetch: () => void q.refetch() };
+    // 1568: a credit note reads the invoice it corrects once, to know whether it refunds a deposit (Net à rembourser)
+    const corrected = q.data?.kind === 'credit_note' ? (q.data.corrects?.invoiceId ?? null) : null;
+    const c = useOp(invoicesGet, { invoiceId: corrected ?? '00000000-0000-4000-8000-000000000000' }, { enabled: corrected !== null });
+    const data = q.data && corrected && c.data?.isDeposit ? { ...q.data, correctsDeposit: true } : q.data;
+    return { data, isPending: q.isPending, error: q.error, refetch: () => void q.refetch() };
   },
   recordId: (r) => r.id,
   chatter: (r) => ({ recordType: 'invoice', recordId: r.id }),

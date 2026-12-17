@@ -165,7 +165,10 @@ for (const width of [375, 894]) {
     await expect(page.getByRole('heading', { level: 1, name: 'BC-2026-0087' })).toBeVisible();
     await page.getByRole('button', { name: 'Créer une facture', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: 'Créer les factures' });
-    await dialog.getByRole('radio', { name: /Acompte \(pourcentage\)/ }).check();
+    // nothing to invoice yet: Facture normale is disabled with its reason, the percentage is chosen
+    await expect(dialog.getByRole('radio', { name: 'Facture normale' })).toBeDisabled();
+    await expect(dialog.getByText('Facture normale indisponible : aucune ligne à facturer.')).toBeVisible();
+    await expect(dialog.getByRole('radio', { name: /Acompte \(pourcentage\)/ })).toBeChecked();
     const field = dialog.getByRole('textbox', { name: 'Pourcentage' });
     await field.fill('150');
     await expect(dialog.getByRole('alert')).toHaveText('Le pourcentage doit être compris entre 1 et 99 %.');
@@ -187,7 +190,7 @@ for (const width of [375, 894]) {
     const ar = page.getByRole('dialog', { name: 'إنشاء الفواتير' });
     await ar.getByRole('radio', { name: /دفعة مسبقة \(مبلغ ثابت\)/ }).check();
     await ar.getByRole('textbox', { name: 'المبلغ شامل الضريبة (TTC)' }).fill('17040');
-    await expect(ar.getByRole('alert')).toHaveText('يجب ألا يتجاوز المبلغ شامل الضريبة للدفعة المسبقة المبلغ المتاح للدفعة المسبقة.');
+    await expect(ar.getByRole('alert')).toHaveText('لا يمكن أن يتجاوز المبلغ شامل الضريبة للدفعة المسبقة المبلغ المتاح.');
     await expect(ar).not.toContainText(/[\u0660-\u0669]/);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });

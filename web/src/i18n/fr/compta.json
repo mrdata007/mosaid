@@ -599,9 +599,6 @@
     "selection": {
       "pay": "Enregistrer un paiement",
       "print": "Imprimer"
-    },
-    "tag": {
-      "deposit": "Facture d'acompte"
     }
   },
   "paiements": {
