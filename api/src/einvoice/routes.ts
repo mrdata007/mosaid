@@ -26,7 +26,7 @@ export function registerUbl(app: FastifyInstance, deps: ExecDeps, cookies: WebCo
         );
         const mod = await conn.query<{ enabled: boolean }>(`SELECT app.company_module_enabled('ubl') AS enabled`);
         if (!mod[0]?.enabled) throw new ApiError(403, 'module_disabled');
-        // 1569: the shared reader refuses deposit content (einvoice_deposit_unsupported) before building a source.
+        // 1570: the shared reader refuses deposit content (einvoice_deposit_unsupported) before building a source.
         return readUblSource((sql, params) => conn.query(sql, params), req.params.id);
       }).catch((error: unknown) => {
         if (error instanceof EinvoiceError) return error;

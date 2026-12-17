@@ -519,7 +519,7 @@ export function invoiceToUbl(input: EinvoiceInput): string {
     throw new EinvoiceError('einvoice_unsupported_kind', `Unsupported invoice kind "${input.kind}"`);
   }
 
-  // 3. 1569: deposit invoices and deduction lines have no verified UBL mapping yet (lead decision 2026-12-17).
+  // 3. 1570: deposit invoices and deduction lines have no verified UBL mapping yet (lead decision 2026-12-17).
   if (input.isDeposit || input.lines.some((l) => l.deductsInvoiceId)) {
     throw new EinvoiceError('einvoice_deposit_unsupported', 'Deposit invoices and deposit deductions cannot be sent as e-invoices yet');
   }

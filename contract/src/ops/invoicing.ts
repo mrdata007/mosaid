@@ -191,7 +191,7 @@ export const InvoiceRow = z.strictObject({
   /** Days past the due date (the invoice date when none) while something is owed; null otherwise. */
   overdueDays: z.number().int().nullable(),
   /**
-   * 1569: a facture d'acompte (invoices.create_deposit; kind 'invoice', same series), in invoices.list and
+   * 1570: a facture d'acompte (invoices.create_deposit; kind 'invoice', same series), in invoices.list and
    * invoices.get. Always sent by this API; optional so older answers still parse.
    */
   isDeposit: z.boolean().optional(),
@@ -243,7 +243,7 @@ export const invoicesGet = defineOp({
       invoiceId: Id,
       displayNumber: z.string().nullable(),
       invoiceDate: IsoDate.nullable(),
-      /** 1569: the corrected invoice is a facture d'acompte. Optional so older answers still parse. */
+      /** 1570: the corrected invoice is a facture d'acompte. Optional so older answers still parse. */
       isDeposit: z.boolean().optional(),
     }).nullable().optional(),
     /** Stated payment terms (invoices.payment_terms_text), printed beside the due date. Optional so older answers still parse. */
@@ -254,7 +254,7 @@ export const invoicesGet = defineOp({
      */
     vatBreakdown: z.array(z.strictObject({ vatRateBp: z.number().int(), htCentimes: z.number().int(), vatCentimes: z.number().int() })).optional(),
     /**
-     * 1569: on a deposit invoice, the order it is a deposit on (printed number, date, TTC); null otherwise. percentBp:
+     * 1570: on a deposit invoice, the order it is a deposit on (printed number, date, TTC); null otherwise. percentBp:
      * the percentage asked when the database keeps it; null today (1568 writes it in the line text only, "Acompte de
      * 30 % sur la commande …"). Optional so older answers still parse.
      */
@@ -266,7 +266,7 @@ export const invoicesGet = defineOp({
       percentBp: z.number().int().nullable(),
     }).nullable().optional(),
     /**
-     * 1569: the deposit invoices this invoice (or credit note) deducts with lines carrying deductsInvoiceId, oldest
+     * 1570: the deposit invoices this invoice (or credit note) deducts with lines carrying deductsInvoiceId, oldest
      * first, with what is deducted from each (sums of those lines, negative). Empty when none. Optional so older
      * answers still parse.
      */
@@ -308,7 +308,7 @@ export const invoicesGet = defineOp({
         deliveryNoteLineId: Id.nullable(),
         salesOrderLineId: Id.nullable(),
         /**
-         * 1569: a deduction line takes back that posted deposit invoice (qty 1, negative unit price and amounts, no
+         * 1570: a deduction line takes back that posted deposit invoice (qty 1, negative unit price and amounts, no
          * item / order line). null on every other line. Always sent by this API; optional so older answers still parse.
          */
         deductsInvoiceId: Id.nullable().optional(),

@@ -38,7 +38,7 @@ export interface PdfLine {
   htCentimes?: number;
   vatEvidence?: string | null;
 }
-/** 1569: one deducted deposit on a final invoice (amounts as stored on the deduction lines: negative). */
+/** 1570: one deducted deposit on a final invoice (amounts as stored on the deduction lines: negative). */
 export interface PdfDeduction {
   label: string;
   vatBreakdown: { rateBp: number; htCentimes: number; vatCentimes: number }[];
@@ -65,19 +65,19 @@ export interface PdfDoc {
    */
   vatBreakdown?: { rateBp: number; htCentimes: number; vatCentimes: number }[] | null;
   /**
-   * 1569: deposits a final invoice (or a credit note) deducts, one block each after the totals (which are then the
+   * 1570: deposits a final invoice (or a credit note) deducts, one block each after the totals (which are then the
    * document's lines before deduction): its label ("Acompte FA-… du jj/mm/aaaa"), VAT per rate and totals, negative.
    * Absent or empty: nothing printed (the bytes as before).
    */
   deductions?: PdfDeduction[] | null;
-  /** 1569: a credit note giving deductions back heads the blocks "Acomptes rétablis" instead of "Acomptes déduits". */
+  /** 1570: a credit note giving deductions back heads the blocks "Acomptes rétablis" instead of "Acomptes déduits". */
   deductionsRestored?: boolean;
   /**
    * 1569 (owner decision): a credit note with deposit content (on a deposit invoice, or giving deductions back) labels
    * its amount "Net à rembourser": the Total TTC row (no deduction block) or the net row. Absent: the bytes as before.
    */
   refund?: boolean;
-  /** 1569: printed after the deduction blocks: Net HT, TVA, Net à payer (the document's stored header). Absent: nothing. */
+  /** 1570: printed after the deduction blocks: Net HT, TVA, Net à payer (the document's stored header). Absent: nothing. */
   net?: { ht: number; vat: number; ttc: number } | null;
   /** Fixed for a posted invoice so the bytes are the same every time. */
   creationDate: Date;
@@ -317,7 +317,7 @@ export function renderPdf(d: PdfDoc): Promise<Buffer> {
       }
     }
 
-    // 1569: the deposits deducted (one block each), then the net to pay. Only documents carrying them reach this code.
+    // 1570: the deposits deducted (one block each), then the net to pay. Only documents carrying them reach this code.
     if (d.totals && (d.deductions?.length || d.net)) {
       const cols: [number, number][] = [[40, 70], [115, 95], [215, 95]];
       const rateRows = (rows: { rateBp: number; htCentimes: number; vatCentimes: number }[], top: number): number => {
