@@ -24,7 +24,7 @@ import { companyServer } from '../../fixtures';
 import { APPS } from '../../registry';
 import { marchesServer, ROLE_CODES, tenderId } from '../fixtures';
 import { noticeId, noticesServer, type NoticesOptions } from '../notice-fixtures';
-import { followErrorKey, noticeText, rangeCentimes, resetNoticeRange, type Notice } from '../notices';
+import { followErrorKey, noticeText, rangeCentimes, resetNoticeRange, stripNoticeHtml, type Notice } from '../notices';
 
 const VIEWS: ViewRenderers = {
   list: (p) => <ListView {...p} />,
@@ -74,6 +74,11 @@ describe('notices (pure)', () => {
     expect(noticeText(partial, 'nature')).toBeNull();
     expect(noticeText(partial, 'estimate')).toBeNull();
     expect(noticeText({ ...clean, missingFields: ['place'] }, 'place')).toBeNull();
+  });
+
+  it('stripNoticeHtml removes HTML tags without corrupting comparisons or gluing words across breaks (BUG-043)', () => {
+    expect(stripNoticeHtml('Lot 1<br>Voirie et <b>assainissement</b>')).toBe('Lot 1 Voirie et assainissement');
+    expect(stripNoticeHtml('Travaux < 50 000 DH et > 10 000 DH')).toBe('Travaux < 50 000 DH et > 10 000 DH');
   });
 
   it('typed amounts: empty = not sent, French figures to centimes, anything else refused', () => {
@@ -127,6 +132,8 @@ describe('M-MP-05 Avis publiés', () => {
   it('the list: columns from the same op, the Suivi badge, the closed ones with the filter', async () => {
     renderAt('/a/marches/avis?view=list&f=show_closed');
     const row = (await screen.findByText('AO 31/2026')).closest('tr')!;
+    expect(flat(row.textContent)).toContain('Aménagement de la place centrale');
+    expect(row.textContent).not.toContain('<b>');
     expect(flat(row.textContent)).toContain('Commune Démo');
     expect(flat(row.textContent)).toContain('30/11/2026 10:00');
     expect(flat(row.textContent)).toContain('Dans 12 jours');
@@ -341,6 +348,7 @@ describe('M-MP-06 notice sheet', () => {
     const object = await screen.findByText('Aménagement de la place centrale');
     expect(object.closest('dd')!.textContent).not.toContain('<b>');
     expect(object.closest('dd')!.querySelector('b')).toBeNull();
+    expect(document.body.textContent).not.toContain('<b>');
   });
 
   it('an unknown notice: not found, no crash', async () => {

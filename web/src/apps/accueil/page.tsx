@@ -41,6 +41,7 @@ import { Money } from '../../i18n/Money';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { usePermissions, useShellConfig } from '../../shell/context';
 import { FinanceName } from '../../shell/FinanceName';
+import { stripNoticeHtml } from '../marches/notice-text';
 import { firstAction, grantsApp } from '../registry';
 import { ControlPanel } from '../../views/ControlPanel';
 import {
@@ -175,7 +176,7 @@ function Picks({ picks }: { picks: Pick[] }) {
           {p.daysLeft !== null && p.daysLeft >= 0 ? <Chip d={{ id: p.id, reference: '', buyerName: '', daysLeft: p.daysLeft, chip: p.chip }} /> : <span />}
           <span className="o-accueil__ref">{t('line.score', { score: p.score })}</span>
           <span className="o-accueil__buyer">
-            {p.object}
+            {stripNoticeHtml(p.object)}
             {p.ia && (
               <span className="o-accueil__ia" title={t('line.iaChipTitle')}>
                 {t('line.iaChip')}

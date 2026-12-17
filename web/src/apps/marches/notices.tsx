@@ -1,5 +1,6 @@
 import { daysFromToday } from '../../lib/calendarDay';
 import { PvUpload } from './pv-upload';
+import { stripNoticeHtml } from './notice-text';
 // Marchés › Appels d'offres › Avis publiés (plan new-apps §6.10: M-MP-05 list + cards, M-MP-06 notice sheet). The
 // notices are read from the official portal by the importer (contract ops/notices.ts); this screen only reads them and
 // "follows" one (tenders.create_from_notice). Rules:
@@ -53,10 +54,7 @@ const nk = (s: string) => mk(`notices.${s}`);
 
 // ---- pure helpers (tested) -----------------------------------------------------------------------------
 
-/** Strip HTML tags from portal-imported notice text so raw markup (e.g. <b>) never appears in the UI. */
-export function stripNoticeHtml(text: string): string {
-  return text.replace(/<\/?[^>]+>/g, '').replace(/\s+/g, ' ').trim();
-}
+export { stripNoticeHtml };
 
 /** The value the sheet shows for one field: the text as imported, or null when it must be checked on the portal. */
 export function noticeText(n: Notice, field: NoticeField): string | null {
