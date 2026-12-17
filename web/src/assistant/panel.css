@@ -846,6 +846,31 @@ html[data-theme="dark"] .mo-asst-panel {
   }
 }
 
+/* Phone landscape (e.g. 844x390): sit beside the floating button and use the full viewport height (BUG-039). */
+@media (width >= 48em) and (height < 32em) {
+  .mo-asst-panel {
+    inset-block-end: 12px;
+    inset-inline-end: 84px;
+    inline-size: min(420px, calc(100vw - 100px));
+    block-size: calc(100dvh - 24px);
+    max-block-size: calc(100dvh - 24px);
+  }
+
+  .mo-asst-panel[data-side="start"] {
+    inset-inline-end: auto;
+    inset-inline-start: 84px;
+  }
+
+  .mo-asst-empty {
+    gap: var(--mo-s-1);
+    padding-block: 0;
+  }
+
+  .mo-asst-empty .mo-mascot {
+    inline-size: var(--mo-s-7);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .mo-asst-panel,
   .mo-asst-panel[data-state="closing"],
