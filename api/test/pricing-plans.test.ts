@@ -203,3 +203,36 @@ describe('pricing plans API enforcement & admin dashboard controls', () => {
     expect(detail.body).toMatchObject({ planTier: 'atelier', maxLogins: 2, monthlyAiDocs: 100, extraAiDocs: 100 });
   });
 });
+
+it('retains audited spend across a downgrade and applies a top-up to the reduced allowance', async () => {
+  const co = await seedCompany(t, 'Downgrade SARL');
+  const owner = tok(co, 'owner');
+  const other = tok(B, 'owner');
+  const status = (token: string) => op('ai.credits_status', token);
+  const before = await status(other);
+  expect(before.status).toBe(200);
+  await t.asAdmin(async q => {
+    await q("UPDATE companies SET plan_state='active' WHERE id=$1", [co.companyId]);
+    await q(`INSERT INTO ai_usage(company_id,user_id,task,model,input_tokens,output_tokens,cost_micro_usd,outcome)
+      SELECT $1,$2,'tender_read','gemini-4-hydrogen',100,10,100,'ok' FROM generate_series(1,91)`,
+      [co.companyId, co.userIds.owner]);
+  });
+  expect(await status(owner)).toMatchObject({ status: 200, body: { data: {
+    currentTier: 'marches', usedCredits: 2002, totalCredits: 11000,
+  } } });
+  const downgrade = await adminCall(adm.app, 'POST', `/admin/v1/companies/${co.companyId}/plan-tier`, {
+    cookie: explCookie,
+    body: { clientEventId: randomUUID(), reason: 'passage en formule atelier', tier: 'atelier' },
+  });
+  expect(downgrade.status).toBe(200);
+  expect(await status(owner)).toMatchObject({ status: 200, body: { data: {
+    currentTier: 'basic', usedCredits: 2002, totalCredits: 2000, pctUsed: 100,
+    throttleState: 'exhausted', xhighAllowed: false,
+  } } });
+  await t.asAdmin(q => q("SELECT app.admin_grant_credit_pack($1,$2,'pack_boost')", [co.companyId, randomUUID()]));
+  expect(await status(owner)).toMatchObject({ status: 200, body: { data: {
+    currentTier: 'basic', usedCredits: 2002, baseCredits: 2000, bonusCredits: 1000,
+    totalCredits: 3000, pctUsed: 66, throttleState: 'ok', xhighAllowed: false,
+  } } });
+  expect(await status(other)).toEqual(before);
+});
