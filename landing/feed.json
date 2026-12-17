@@ -6,6 +6,34 @@
   "language": "fr",
   "items": [
     {
+      "id": "https://mosaid.ma/articles/revision-prix-marches-publics-travaux.html",
+      "url": "https://mosaid.ma/articles/revision-prix-marches-publics-travaux.html",
+      "title": "Méthode : réviser les prix d’un décompte de travaux à partir du CPS",
+      "summary": "Méthode pas à pas pour lire la clause de révision des prix du CPS et réviser un décompte de travaux : mois de référence, index définitifs, exemple en DH.",
+      "date_published": "2026-12-17",
+      "tags": [
+        "articles"
+      ],
+      "_mosaid": {
+        "section": "articles",
+        "linkedin_text": "Méthode : réviser les prix d’un décompte de travaux à partir du CPS\n\nVotre chantier avance et les prix des intrants ont bougé depuis l’offre. Cet article donne la méthode de calcul de la révision des prix des marchés publics au Maroc, décompte par décompte. Les valeurs des index du mois (BAT6, TR, OA…), un calculateur et un modèle Excel sont sur notre page de référence des index de révision des prix 2026.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/articles/revision-prix-marches-publics-travaux.html\n\n#GestionPME #Maroc #ERPMaroc #Mosaid"
+      }
+    },
+    {
+      "id": "https://mosaid.ma/guides/revision-prix-marches-btp-index-bat6.html",
+      "url": "https://mosaid.ma/guides/revision-prix-marches-btp-index-bat6.html",
+      "title": "Index de révision des prix au Maroc 2026 : barème d’indexation BAT6, TR, OA et calculateur",
+      "summary": "BAT6 : 253,2 en octobre 2026 (barème du 27/11/2026). Index BAT, TR, OA, SF et CEP avec source officielle, calculateur et modèle Excel.",
+      "date_published": "2026-12-17",
+      "tags": [
+        "guides"
+      ],
+      "_mosaid": {
+        "section": "guides",
+        "linkedin_text": "Index de révision des prix au Maroc 2026 : barème d’indexation BAT6, TR, OA et calculateur\n\nLes valeurs des index globaux BTP publiées par le ministère chargé de l’Équipement, mois par mois, avec le lien vers chaque barème officiel. Puis la formule, un exemple en dirhams, un calculateur et un modèle Excel.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/guides/revision-prix-marches-btp-index-bat6.html\n\n#GuidesMaroc #FiscaliteMaroc #PMEMaroc #Mosaid"
+      }
+    },
+    {
       "id": "https://mosaid.ma/outils/calculateur-amendes-loi-69-21.html",
       "url": "https://mosaid.ma/outils/calculateur-amendes-loi-69-21.html",
       "title": "Calculateur d’amendes loi 69-21 (délais de paiement)",
@@ -395,20 +423,6 @@
       "_mosaid": {
         "section": "guides",
         "linkedin_text": "Paie marocaine 2026 : calcul CNSS/AMO, prime d’ancienneté et Damancom\n\nTout ce qu’un gérant ou responsable RH de PME doit savoir en 2026 pour préparer des bulletins de paie conformes au Code du travail marocain et au portail Damancom.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/guides/paie-marocaine-2026-cnss-amo-damancom.html\n\n#GuidesMaroc #FiscaliteMaroc #PMEMaroc #Mosaid"
-      }
-    },
-    {
-      "id": "https://mosaid.ma/guides/revision-prix-marches-btp-index-bat6.html",
-      "url": "https://mosaid.ma/guides/revision-prix-marches-btp-index-bat6.html",
-      "title": "Révision des prix des marchés BTP (arrêté 3-302-15 et index BAT6 / BAT1 / TP)",
-      "summary": "Guide chiffré de la révision des prix des marchés BTP au Maroc (arrêté 3-302-15) : formule P/P0, index BAT6, BAT1 et TP, et impact sur vos décomptes.",
-      "date_published": "2026-12-06",
-      "tags": [
-        "guides"
-      ],
-      "_mosaid": {
-        "section": "guides",
-        "linkedin_text": "Révision des prix des marchés BTP (arrêté 3-302-15 et index BAT6 / BAT1 / TP)\n\nComment appliquer la formule de révision des prix prévue dans votre CPS sur un marché de travaux pluriannuel au Maroc, avec un exemple chiffré sur l’index BAT6.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/guides/revision-prix-marches-btp-index-bat6.html\n\n#GuidesMaroc #FiscaliteMaroc #PMEMaroc #Mosaid"
       }
     },
     {
@@ -899,20 +913,6 @@
       "_mosaid": {
         "section": "articles",
         "linkedin_text": "Retenue à la source sur les prestations de services au Maroc\n\nVotre client vous annonce un versement inférieur à la facture en raison d’une retenue à la source. Identifiez l’impôt concerné, vérifiez la base du calcul et rapprochez le montant retenu du virement. Le calendrier fiscal prévoit une nouvelle étape en janvier 2027 pour certaines entreprises clientes.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/articles/retenue-source-prestations-services-maroc.html\n\n#GestionPME #Maroc #ERPMaroc #Mosaid"
-      }
-    },
-    {
-      "id": "https://mosaid.ma/articles/revision-prix-marches-publics-travaux.html",
-      "url": "https://mosaid.ma/articles/revision-prix-marches-publics-travaux.html",
-      "title": "Calcul de la révision des prix des marchés publics au Maroc",
-      "summary": "Lisez la formule du CPS, retrouvez les index de référence et calculez la révision d’un décompte de travaux. Exemple détaillé en dirhams.",
-      "date_published": "2026-12-05",
-      "tags": [
-        "articles"
-      ],
-      "_mosaid": {
-        "section": "articles",
-        "linkedin_text": "Calcul de la révision des prix des marchés publics au Maroc\n\nVotre chantier avance et les prix des intrants ont bougé depuis l’offre. Pour estimer la révision d’un décompte, partez de la formule de votre marché, des index qu’elle désigne et des prestations constatées sur la période.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/articles/revision-prix-marches-publics-travaux.html\n\n#GestionPME #Maroc #ERPMaroc #Mosaid"
       }
     },
     {

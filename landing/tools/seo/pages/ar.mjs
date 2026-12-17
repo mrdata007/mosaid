@@ -90,7 +90,7 @@ export default [
     h1: 'الصفقات العمومية بالمغرب: تتبّع ملفاتك من الإعلان إلى التسلّم',
     lead: 'الوثائق والضمانات وجدول الأثمان وكشوف كل صفقة في ملف واحد، مع شرح مبسط للمصطلحات.',
     card: ['الصفقات العمومية', 'المصطلحات الأساسية وتتبع ملف الصفقة.'],
-    related: ['ar-erp.html', 'ar-mouhasaba-fawtara.html'],
+    related: ['ar-erp.html', 'ar-mouhasaba-fawtara.html', 'guides/ar-revision-prix-marches-btp-index-bat6.html'],
     sections: [
       {
         id: 'itar', h2: 'الإطار العام',

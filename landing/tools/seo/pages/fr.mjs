@@ -89,7 +89,7 @@ export default enrichMoney([
       {
         id: 'execution', h2: 'Exécution : ordres de service, attachements et décomptes', toc: 'Exécution',
         body: `<p>Après l’attribution, le contrat réunit les délais, les ordres de service, les avenants, les réceptions et les attachements. Le décompte provisoire d’un marché public se prépare à partir des quantités constatées, puis conduit à la facture.</p>
-<ul><li>retenue de garantie, avance et pénalités de retard sont calculées à partir des conditions que vous saisissez ;</li><li>la révision des prix se saisit en montant : Mosaid n’applique pas de formule d’index ;</li><li>pour les marchés publics, le suivi du délai de paiement donne une estimation des intérêts moratoires ;</li><li>la marge se lit par marché, à partir des dépenses enregistrées.</li></ul>
+<ul><li>retenue de garantie, avance et pénalités de retard sont calculées à partir des conditions que vous saisissez ;</li><li>la révision des prix se saisit en montant : Mosaid n’applique pas de formule d’index (pour préparer ce montant, voir nos <a href="guides/revision-prix-marches-btp-index-bat6.html">index de révision des prix et calculateur</a>) ;</li><li>pour les marchés publics, le suivi du délai de paiement donne une estimation des intérêts moratoires ;</li><li>la marge se lit par marché, à partir des dépenses enregistrées.</li></ul>
 <p>Vérifiez toujours ces montants avec le CPS et le CCAG applicable à votre marché.</p>`,
       },
       {
@@ -139,7 +139,7 @@ export default enrichMoney([
           ['ordre-service', 'Ordre de service de marché public : définition', 'Décision écrite du maître d’ouvrage adressée au titulaire, par exemple pour commencer, arrêter ou reprendre les travaux.'],
           ['attachement', 'Attachement de travaux : définition', 'Constat écrit des quantités réellement exécutées. L’attachement de travaux au Maroc sert de base au décompte.'],
           ['retenue', 'Retenue de garantie', 'La retenue de garantie de travaux en marché public est une somme prélevée sur les paiements pour couvrir la réparation des défauts. Elle peut être remplacée par une caution lorsque les textes le permettent.'],
-          ['revision', 'Révision des prix au Maroc', 'Ajustement du montant selon la formule et les index prévus par le marché, lorsque les prix sont révisables.'],
+          ['revision', 'Révision des prix au Maroc', 'Ajustement du montant selon la formule et les index prévus par le marché, lorsque les prix sont révisables. Les valeurs des index du mois et un calculateur sont sur notre page <a href="guides/revision-prix-marches-btp-index-bat6.html">index de révision des prix 2026</a>.'],
         ],
       },
       {
