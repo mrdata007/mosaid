@@ -6,7 +6,7 @@ export default [
     file: 'erp-software-morocco.html', lang: 'en', updated: '2026-12-06', crumb: 'ERP software in Morocco',
     alternates: { fr: 'logiciel-erp-maroc.html', ar: 'ar-erp.html' },
     title: 'ERP software in Morocco for small businesses | Mosaid',
-    description: 'ERP Morocco: invoicing and stock from MAD 299 a month, construction and payroll from MAD 799, public tenders MAD 1,499, before tax.',
+    description: 'ERP in Morocco from 299 DH HT a month. Compare Basic, Pro and Marchés. Try Mosaid free for 7 days with 200 AI credits and no card.',
     h1: 'ERP software in Morocco for small and mid-sized companies',
     lead: 'Mosaid brings invoicing software for Morocco, purchasing, stock, payroll, cheques and LCN, workshops, construction sites and public tenders into one web application. The interface is in French, with Arabic screens; it is not available in English.',
     card: ['ERP software in Morocco', 'English overview.'],
@@ -27,7 +27,7 @@ export default [
       },
       {
         id: 'price', h2: 'Price and trial',
-        body: `<p>Prices per month before tax, billed quarterly in advance: Atelier MAD 299 (sales, purchasing, stock), Pro MAD 799 (adds construction, workshops and trade), Marchés MAD 1,499 (adds public tenders). A yearly subscription is billed as ten months. The trial lasts 30 days with no bank card, and our team opens the account.</p>`,
+        body: `<p>Basic costs 299 DH HT per month for 1–2 users, Pro 799 DH HT for 3–8 users, and Marchés 1,600 DH HT for unlimited users. Monthly AI allowances are 2,000, 5,500 and 11,000 credits respectively. Annual subscriptions include two months free. Contact Mosaid for monthly activation. Bank transfers are available for 6 or 12 months prepaid. 7-day free trial (200 AI credits included, no card required).</p>`,
       },
     ],
     faq: [

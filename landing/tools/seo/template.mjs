@@ -8,6 +8,7 @@ export const urlOf = (file) => `${SITE}/${file.replace(/(^|\/)index\.html$/, '$1
 const JS_FLAG = "<script>document.documentElement.classList.add('js')</script>";
 
 const esc = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const trialText = (text, lang) => lang === 'ar' ? esc(text).replace(/\d+/g, '<bdi dir="ltr">$&</bdi>') : esc(text);
 export const plain = (html) => String(html).replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
 
 // French typography: no break before ? ! : ; » and after «. Applied to text only, never inside tags.
@@ -35,9 +36,9 @@ const CHROME = {
     dir: 'ltr', locale: 'fr_MA', home: './', homeLabel: 'Mosaid, accueil', homeName: 'Accueil', signupHref: 'inscription/',
     skip: 'Aller au contenu', navLabel: 'Navigation principale', openMenu: 'Ouvrir le menu', login: 'Se connecter',
     wa: ['Demander une démo sur WhatsApp', 'Bonjour, je souhaite une démo de Mosaid.'],
-    cta: 'Créer mon compte', announce: 'Essayez Mosaid gratuitement pendant 30 jours', pricing: ['tarifs.html', 'Tarifs'],
+    cta: 'Créer mon compte', announce: 'Essai gratuit 7 jours (200 Crédits IA inclus, sans carte bancaire)', pricing: ['tarifs.html', 'Tarifs'],
     crumbs: 'Fil d’Ariane', toc: 'Sur cette page', faq: 'Questions fréquentes', related: 'À lire aussi',
-    endTitle: 'Essayez avec vos propres pièces', endText: '30 jours gratuits avec votre équipe, sans carte bancaire.',
+    endTitle: 'Essayez avec vos propres pièces', endText: 'Essai gratuit 7 jours (200 Crédits IA inclus, sans carte bancaire).',
     articles: ['articles/index.html', 'Articles'], actus: ['actualites/index.html', 'Actualités'], published: (date) => `Publié le ${date} par l’équipe Mosaid`, sources: 'Sources',
     disclaimer: 'Article d’information générale. Les textes et les montants peuvent changer : vérifiez la version en vigueur et demandez conseil pour votre situation.',
     legalLink: 'Mentions légales',
@@ -86,9 +87,9 @@ const CHROME = {
     dir: 'rtl', locale: 'ar_MA', home: 'ar.html', homeLabel: 'Mosaid، الصفحة الرئيسية', homeName: 'الرئيسية', signupHref: 'inscription/ar.html',
     skip: 'الانتقال إلى المحتوى', navLabel: 'التصفح الرئيسي', openMenu: 'فتح القائمة', login: 'تسجيل الدخول',
     wa: ['اطلب عرضاً على واتساب', 'السلام عليكم، أريد عرضاً تجريبياً لـ Mosaid.'],
-    cta: 'أنشئ حسابي', announce: 'جرّب Mosaid مجاناً لمدة 30 يوماً', pricing: ['ar-tarifs.html', 'الأسعار'],
+    cta: 'أنشئ حسابي', announce: 'تجربة مجانية لمدة 7 أيام (تشمل 200 رصيد للذكاء الاصطناعي، دون بطاقة بنكية)', pricing: ['ar-tarifs.html', 'الأسعار'],
     crumbs: 'مسار التصفح', toc: 'في هذه الصفحة', faq: 'أسئلة متكررة', related: 'اقرأ أيضاً',
-    endTitle: 'جرّبه على وثائق مقاولتك', endText: '30 يوماً مجاناً مع فريقك، دون بطاقة بنكية.',
+    endTitle: 'جرّبه على وثائق مقاولتك', endText: 'تجربة مجانية لمدة 7 أيام (تشمل 200 رصيد للذكاء الاصطناعي، دون بطاقة بنكية).',
     articles: ['articles/ar.html', 'مقالات'], actus: ['actualites/index.html', 'Actualités', 'français uniquement'], published: (date) => `نشره فريق Mosaid يوم ${date}`, sources: 'المصادر',
     disclaimer: 'هذا المقال للإخبار العام. قد تتغير النصوص والمبالغ: تحقق من الصيغة الجاري بها العمل واستشر مختصاً في حالتك.',
     legalLink: 'إشعارات قانونية',
@@ -133,9 +134,9 @@ const CHROME = {
     dir: 'ltr', locale: 'en', home: './', homeLabel: 'Mosaid, home (French)', homeName: 'Home', signupHref: 'inscription/',
     skip: 'Skip to content', navLabel: 'Main navigation', openMenu: 'Open the menu', login: 'Sign in',
     wa: ['Request a demo on WhatsApp', 'Hello, I would like a demo of Mosaid.'],
-    cta: 'Create my account', announce: 'Try Mosaid free for 30 days', pricing: ['tarifs.html', 'Pricing (in French)'],
+    cta: 'Create my account', announce: '7-day free trial (200 AI credits included, no card required)', pricing: ['tarifs.html', 'Pricing (in French)'],
     crumbs: 'Breadcrumb', toc: 'On this page', faq: 'Frequently asked questions', related: 'Read next (in French)',
-    endTitle: 'Try it on your own documents', endText: '30 days free with your team, no bank card.',
+    endTitle: 'Try it on your own documents', endText: '7-day free trial (200 AI credits included, no card required).',
     articles: ['articles/index.html', 'Articles (French)'], actus: ['actualites/index.html', 'News (French)'],
     legalLink: 'Legal notice',
     menus: [
@@ -210,7 +211,7 @@ function header(c, page) {
     return `${home.extra}${home.head.replace(/\r\n/g, '\n')}\n\n${panel.replace(/\r\n/g, '\n')}`;
   }
   return `<header class="nav" id="nav">
-  <div class="announce"><div><a href="${c.signupHref}" data-cta="signup"><span>${esc(c.announce)}</span> <svg class="icon arrow-flip" width="16" height="16" aria-hidden="true"><use href="#i-arrow"/></svg></a></div></div>
+  <div class="announce"><div><a href="${c.signupHref}" data-cta="signup"><span>${trialText(c.announce, page.lang)}</span> <svg class="icon arrow-flip" width="16" height="16" aria-hidden="true"><use href="#i-arrow"/></svg></a></div></div>
   <div class="nav__row">
     <a class="nav__box nav__logo" href="${c.home}" aria-label="${esc(c.homeLabel)}"><img src="img/mosaid_horizontal_color.svg" alt="Mosaid" width="152" height="44"></a>
     <nav class="nav__box nav__links" aria-label="${esc(c.navLabel)}">
@@ -275,7 +276,7 @@ function structuredData(page, c, crumbs) {
     },
     {
       '@type': 'SoftwareApplication', '@id': `${SITE}/#software`, name: 'Mosaid', url: `${SITE}/`, applicationCategory: 'BusinessApplication', operatingSystem: 'Web', publisher: { '@id': `${SITE}/#organization` },
-      offers: { '@type': 'AggregateOffer', url: `${SITE}/${page.lang === 'ar' ? 'ar-tarifs' : 'tarifs'}.html`, priceCurrency: 'MAD', lowPrice: 299, highPrice: 1499, offerCount: 3 },
+      offers: { '@type': 'AggregateOffer', url: `${SITE}/${page.lang === 'ar' ? 'ar-tarifs' : 'tarifs'}.html`, priceCurrency: 'MAD', lowPrice: 299, highPrice: 1600, offerCount: 3 },
     },
   ];
   if (page.webApp) {
@@ -357,7 +358,7 @@ export function renderPage(page, pages, stamp, dialogs = {}) {
     ${page.sources?.length ? `<section class="doc__sec sources" id="sources" aria-labelledby="h-sources"><h2 id="h-sources">${c.sources}</h2><ul>${page.sources.map((x) => `<li><bdi>${esc(x)}</bdi></li>`).join('')}</ul></section>` : ''}
     ${page.article ? `<p class="doc__note">${c.disclaimer}</p>` : ''}
     ${related.length ? `<section class="doc__sec" aria-labelledby="h-related"><h2 id="h-related">${esc(c.related)}</h2><ul class="related">${related.map((p) => `<li><a href="${p.file}"><strong>${p.card[0]}</strong><span>${p.card[1]}</span></a></li>`).join('')}</ul></section>` : ''}
-    <aside class="doc__end"><h2>${esc(c.endTitle)}</h2><p>${esc(c.endText)}</p><a class="btn btn--light btn--lg" href="${c.signupHref}" data-cta="signup">${esc(c.cta)}</a> ${waBtn(c, ' btn--wa-dark')}</aside>
+    <aside class="doc__end"><h2>${esc(c.endTitle)}</h2><p>${trialText(c.endText, page.lang)}</p><a class="btn btn--light btn--lg" href="${c.signupHref}" data-cta="signup">${esc(c.cta)}</a> ${waBtn(c, ' btn--wa-dark')}</aside>
   </div>
 </main>`;
   const html = `<!doctype html>
