@@ -20,7 +20,11 @@ CREATE TABLE public.project_collaborators (
 );
 ALTER TABLE public.project_collaborators OWNER TO app_owner;
 ALTER TABLE public.project_collaborators ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.project_collaborators FORCE ROW LEVEL SECURITY;
 REVOKE ALL ON public.project_collaborators FROM PUBLIC, app_user;
+CREATE POLICY project_collaborators_owner ON public.project_collaborators FOR ALL TO app_owner
+  USING (company_id = (SELECT app.current_company_id()))
+  WITH CHECK (company_id = (SELECT app.current_company_id()));
 CREATE TRIGGER audit_row AFTER INSERT OR UPDATE OR DELETE ON public.project_collaborators
   FOR EACH ROW EXECUTE FUNCTION app.audit_row('project_id', 'user_id');
 
@@ -293,7 +297,11 @@ CREATE TABLE public.drive_workspace_actions (
 CREATE UNIQUE INDEX drive_workspace_action_label ON public.drive_workspace_actions(company_id, folder_id, lower(label));
 ALTER TABLE public.drive_workspace_actions OWNER TO app_owner;
 ALTER TABLE public.drive_workspace_actions ENABLE ROW LEVEL SECURITY;
+ALTER TABLE public.drive_workspace_actions FORCE ROW LEVEL SECURITY;
 REVOKE ALL ON public.drive_workspace_actions FROM PUBLIC, app_user;
+CREATE POLICY drive_workspace_actions_owner ON public.drive_workspace_actions FOR ALL TO app_owner
+  USING (company_id = (SELECT app.current_company_id()))
+  WITH CHECK (company_id = (SELECT app.current_company_id()));
 CREATE TRIGGER audit_row AFTER INSERT OR UPDATE OR DELETE ON public.drive_workspace_actions
   FOR EACH ROW EXECUTE FUNCTION app.audit_row();
 

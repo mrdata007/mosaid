@@ -16,8 +16,11 @@ import {
 const ID = '7d1b2c3e-0000-4000-8000-000000000001';
 
 describe('projects contract', () => {
-  it('35 ops, all in ALL_OPS, none for the shop phone, none step-up, names in the five families', () => {
-    expect(PROJECTS_OPS.length).toBe(35);
+  it('38 ops, all in ALL_OPS, none for the shop phone, none step-up, names in the five families', () => {
+    expect(PROJECTS_OPS.length).toBe(38);
+    expect(PROJECTS_OPS.map(o => o.name)).toEqual(expect.arrayContaining([
+      'projects.collaborators', 'projects.set_collaborator', 'projects.set_filing',
+    ]));
     for (const o of PROJECTS_OPS) {
       expect(ALL_OPS).toContain(o);
       expect([o.name, o.shop, o.stepUp]).toEqual([o.name, false, false]);

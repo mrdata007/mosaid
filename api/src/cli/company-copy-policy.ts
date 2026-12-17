@@ -11,7 +11,7 @@ company_qualifications company_roles company_sectors company_storage contract_am
 contract_receptions contract_term_sets contracts cost_basis_switch_lines cost_basis_switch_project_adjustments cost_basis_switches crm_lost_reasons crm_stages crm_tags customer_item_prices customers
 decompte_adjustments decompte_lines decomptes delivery_note_lines delivery_notes delivery_return_lines delivery_returns
 delivery_zones discount_limits document_counters document_date_guards drive_document_tags drive_document_versions
-drive_documents drive_folder_access drive_folders drive_tag_categories drive_tags employees expense_categories expenses
+drive_documents drive_folder_access drive_folders drive_tag_categories drive_tags drive_workspace_actions employees expense_categories expenses
 files fiscal_periods fiscal_years guarantees import_refs inbox_item_files inbox_items invoice_holdbacks invoice_lines invoices
 item_barcodes item_catalog_costs item_costs item_default_sale_vat item_sale_prices item_unit_conversions items ledger_account_rules ledger_accounts ledger_document_options
 ledger_entries ledger_item_natures ledger_journals ledger_line_accounts ledger_lines ledger_opening_vat ledger_settings
@@ -35,6 +35,7 @@ export const skippedTables = {
     'owner_transfers',
     'enrolled_devices',
     'chantier_members',
+    'project_collaborators', // The roster references source company memberships, never clone test seats into it.
     'record_followers',
     'mail_member_prefs',
     'app.weekly_money_subscriptions', // Verified personal opt-ins never follow a company copy.
