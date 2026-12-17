@@ -6,6 +6,7 @@ import { existsSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join, posix, resolve } from 'node:path';
 import { count, tokens } from './match.mjs';
 import { SKIP as SIGNUP_SKIP, optedIn } from './signup.mjs';
+import { productOf } from './product-links.mjs';
 
 const root = resolve(import.meta.dirname, '../..');
 const docs = resolve(root, '../docs/seo');
@@ -176,6 +177,14 @@ for (const p of pages.values()) {
   const hrefs = [...main.matchAll(/href="([^"]*inscription\/[^"]*)"/g)].map((x) => decode(x[1]));
   if (hrefs.length < 3 || hrefs.some((h) => h !== want)) fail(p.file, `sign-up links should all be ${want}: ${hrefs.join(', ')}`);
   if (!/<aside class="doc__end">/.test(main)) fail(p.file, 'no sign-up block at the end');
+}
+
+// Every guide and article links to its matching "logiciel" page from its "À lire aussi" cards (tools/seo/product-links.mjs).
+for (const p of pages.values()) {
+  const product = productOf({ file: p.file, article: true, lang: p.lang });
+  if (!product) continue;
+  const cards = /<ul class="related">([\s\S]*?)<\/ul>/.exec(p.body)?.[1] ?? '';
+  if (!cards.includes(`href="../${product}"`)) fail(p.file, `no related link to its product page ${product}`);
 }
 
 // Every local link and picture leads somewhere.

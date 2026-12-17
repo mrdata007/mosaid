@@ -3,11 +3,11 @@
 // (docs/seo/README.md, "What the pages may claim"); prices exactly as on tarifs.html; no customer, rating or statistic invented;
 // worked examples are labelled as invented figures.
 
-const PRICE = (lead, formule) => ({
+export const PRICE = (lead, formule) => ({
   id: 'prix', h2: 'Prix : ce que coûte Mosaid', toc: 'Prix',
   body: `<p>${lead}</p>
 <table><thead><tr><th scope="col">Formule</th><th scope="col">Prix mensuel</th><th scope="col">Utilisateurs</th><th scope="col">Crédits IA par mois</th></tr></thead><tbody><tr><th scope="row">Basic</th><td>299 DH HT</td><td>1 à 2</td><td>2 000</td></tr><tr><th scope="row">Pro</th><td>799 DH HT</td><td>3 à 8</td><td>5 500</td></tr><tr><th scope="row">Marchés</th><td>1 600 DH HT</td><td>Illimités</td><td>11 000</td></tr></tbody></table>
-<p>${formule} L’abonnement annuel inclut 2 mois offerts. Pour une activation mensuelle, contactez Mosaid. Le virement bancaire est disponible pour 6 ou 12 mois payés d’avance. L’essai de 7 jours inclut 200 Crédits IA, sans carte bancaire. Consultez les <a href="tarifs.html">tarifs et les recharges de Crédits IA</a>.</p>`,
+<p>${formule} L’abonnement annuel inclut 2 mois offerts. Prix en DH HT, TVA 20 % en sus. Pour une activation mensuelle, contactez Mosaid. Le virement bancaire est disponible pour 6 ou 12 mois payés d’avance. L’essai de 7 jours inclut 200 Crédits IA, sans carte bancaire. Consultez les <a href="tarifs.html">tarifs et les recharges de Crédits IA</a>.</p>`,
 });
 
 const CLUSTER = {
@@ -32,10 +32,10 @@ const EXTRA = {
     lead: 'Émettez vos devis et factures en dirhams, suivez ce que chaque client vous doit et remettez à votre comptable des pièces complètes. Dès 299 DH HT par mois, essai gratuit de 7 jours.',
     after: {
       factures: [{
-        id: 'exemple', h2: 'Exemple : un devis, un acompte, un solde', toc: 'Exemple',
-        body: `<p>Voici le parcours d’une vente dans un atelier, avec des chiffres inventés pour l’exemple. Le devis est de 48 000 DH hors taxes. À la commande, le client verse un acompte de 30 %, soit 14 400 DH HT, ce qui fait 17 280 DH avec une TVA à 20 %.</p>
-<ol><li><strong>Devis accepté</strong> : il devient une commande, sans ressaisie des lignes.</li><li><strong>Facture d’acompte</strong> : 14 400 DH HT, TVA de 2 880 DH, total 17 280 DH. Le règlement est enregistré (chèque ou virement).</li><li><strong>Livraison</strong> : un bon de livraison signé par le client.</li><li><strong>Facture de solde</strong> : 48 000 DH HT, moins l’acompte de 14 400 DH HT, soit 33 600 DH HT, 6 720 DH de TVA et 40 320 DH à payer.</li></ol>
-<p>Les deux factures s’additionnent à 57 600 DH TTC, le total du devis. Sur l’écran du client, vous voyez d’un coup d’œil ce qui est payé et ce qui reste dû.</p>`,
+        id: 'exemple', h2: 'Exemple : un devis, deux livraisons, un paiement partiel', toc: 'Exemple',
+        body: `<p>Voici le parcours d’une vente dans un atelier, avec des chiffres inventés pour l’exemple. Le devis est de 48 000 DH hors taxes, avec une TVA à 20 %.</p>
+<ol><li><strong>Devis accepté</strong> : il devient une commande, sans ressaisie des lignes.</li><li><strong>Première livraison</strong> : un bon de livraison pour 30 000 DH HT de marchandise.</li><li><strong>Première facture</strong> : elle reprend ce qui a été livré, soit 30 000 DH HT, 6 000 DH de TVA et 36 000 DH TTC.</li><li><strong>Paiement partiel</strong> : le client remet un chèque de 20 000 DH ; la facture montre un reste dû de 16 000 DH.</li><li><strong>Seconde livraison et seconde facture</strong> : 18 000 DH HT, 3 600 DH de TVA, 21 600 DH TTC.</li></ol>
+<p>Les deux factures s’additionnent à 57 600 DH TTC, le total du devis. Sur l’écran du client, vous voyez d’un coup d’œil ce qui est payé et ce qui reste dû. Les factures d’acompte arrivent bientôt dans Mosaid.</p>`,
       }],
       impayes: [{
         id: 'choisir', h2: 'Comment choisir un logiciel de facturation au Maroc ?', toc: 'Bien choisir',
@@ -55,7 +55,7 @@ const EXTRA = {
     faq: [
       ['Combien coûte un logiciel de facturation au Maroc avec Mosaid ?', 'Basic coûte 299 DH HT par mois pour 1 à 2 utilisateurs. Vous pouvez établir des devis, factures et avoirs et suivre les impayés. L’essai de 7 jours inclut 200 Crédits IA, sans carte bancaire.'],
       ['Mosaid ajoute-t-il la TVA automatiquement ?', 'Les documents de vente proposent les taux courants (20 %, 10 % et 0 %) et calculent les montants. Vous choisissez le taux de chaque ligne, puis un résumé donne la TVA du mois, collectée et déductible. La déclaration se fait sur le service en ligne de la DGI, par vous ou votre comptable.'],
-      ['Peut-on facturer un acompte puis le solde ?', 'Oui. La facture d’acompte est enregistrée avec son règlement, puis déduite de la facture de solde, qui montre le reste à payer.'],
+      ['Peut-on facturer un acompte puis le solde ?', 'Pas encore : la facture d’acompte est « Bientôt » dans Mosaid. Aujourd’hui, vous facturez ce qui a été livré, livraison par livraison, et vous enregistrez les paiements partiels sur la facture, qui montre le reste à payer.'],
       ['Puis-je reprendre mes clients et mes factures depuis Excel ?', 'Oui. Les clients, les articles et les factures encore ouvertes s’importent depuis Excel ou CSV, avec un contrôle avant validation.'],
     ],
   },

@@ -102,6 +102,8 @@ const TOPIC_OF = {
   ventes: ['calcul-marge-commerciale', 'prix-transport-marchandises', 'bon-livraison-client'],
 };
 const TOPIC = new Map(Object.entries(TOPIC_OF).flatMap(([topic, names]) => names.map((n) => [n, topic])));
+/** Topic of an article slug or guide file name (pages not listed: "erp"). */
+export const topicOf = (name) => TOPIC.get(name) ?? 'erp';
 
 // The révision des prix reference page (FR + AR, guides/revision-page.mjs) brings its own sign-up block and end block.
 export const SKIP = new Set(['guides/revision-prix-marches-btp-index-bat6.html', 'guides/ar-revision-prix-marches-btp-index-bat6.html']);
