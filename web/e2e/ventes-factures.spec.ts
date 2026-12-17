@@ -25,7 +25,8 @@ test('order -> Créer une facture -> double click makes ONE draft -> Confirmer -
   await page.getByRole('button', { name: 'Créer une facture', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Créer les factures' });
   await expect(dialog.getByRole('radio', { name: 'Facture normale' })).toBeChecked();
-  await expect(dialog.getByRole('radio', { name: /Acompte \(pourcentage\)/ })).toBeDisabled();
+  // 1568: one open order: the Acompte choices are live, Facture normale stays the default
+  await expect(dialog.getByRole('radio', { name: /Acompte \(pourcentage\)/ })).toBeEnabled();
   await dialog.getByRole('button', { name: 'Créer une facture en brouillon' }).dblclick();
   await expect(page).toHaveURL(/\/a\/ventes\/factures\/0{8}-0000-4000-8002-0{11}1$/);
   await expect(page.getByRole('heading', { level: 1, name: 'Brouillon' })).toBeVisible();
@@ -153,6 +154,44 @@ test('Commandes à facturer: from the menu, no facet, no Nouveau; Créer des fac
   const events = seen.filter((r) => r.path === '/v1/op/invoices.create').map((r) => (r.body as { clientEventId: string }).clientEventId);
   expect(new Set(events).size).toBe(2);
 });
+
+// 1568 Facture d'acompte: on an open order with nothing delivered, 30 % -> one invoices.create_deposit (double click),
+// the draft opens titled Facture d'acompte; nothing sideways at 375 and 894 px, in French and in Arabic.
+for (const width of [375, 894]) {
+  test(`facture d'acompte from an open order at ${width} px (FR then AR)`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 800 });
+    const seen = await mockApi(page);
+    await page.goto(`/a/ventes/commandes/${FORM_ORDERS.open}`);
+    await expect(page.getByRole('heading', { level: 1, name: 'BC-2026-0087' })).toBeVisible();
+    await page.getByRole('button', { name: 'Créer une facture', exact: true }).click();
+    const dialog = page.getByRole('dialog', { name: 'Créer les factures' });
+    await dialog.getByRole('radio', { name: /Acompte \(pourcentage\)/ }).check();
+    const field = dialog.getByRole('textbox', { name: 'Pourcentage' });
+    await field.fill('150');
+    await expect(dialog.getByRole('alert')).toHaveText('Le pourcentage doit être compris entre 1 et 99 %.');
+    await field.fill('30');
+    await expect(dialog.getByRole('status')).toContainText('5 112,00');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    const sideways = await dialog.evaluate((d) => [...d.querySelectorAll('*')].some((el) => el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflowX !== 'visible'));
+    expect(sideways).toBe(false);
+    await dialog.getByRole('button', { name: "Créer la facture d'acompte" }).dblclick();
+    await expect(page).toHaveURL(/\/a\/ventes\/factures\/0{8}-0000-4000-8002-/);
+    await expect(page.getByText("Facture d'acompte").first()).toBeVisible();
+    const deposits = seen.filter((r) => r.path === '/v1/op/invoices.create_deposit').map((r) => r.body as { clientEventId: string; percentBp: number });
+    expect(new Set(deposits.map((d) => d.clientEventId)).size).toBe(1);
+    expect(deposits[0]!.percentBp).toBe(3000);
+    // Arabic: the same dialog, right to left, Western digits
+    await page.goto(`/a/ventes/commandes/${FORM_ORDERS.open}?lang=ar`);
+    await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
+    await page.getByRole('button', { name: 'إنشاء فاتورة', exact: true }).click();
+    const ar = page.getByRole('dialog', { name: 'إنشاء الفواتير' });
+    await ar.getByRole('radio', { name: /دفعة مسبقة \(مبلغ ثابت\)/ }).check();
+    await ar.getByRole('textbox', { name: 'المبلغ شامل الضريبة (TTC)' }).fill('17040');
+    await expect(ar.getByRole('alert')).toHaveText('يجب أن يبقى مجموع الدفعات المسبقة أقل من المبلغ شامل الضريبة للطلبية.');
+    await expect(ar).not.toContainText(/[\u0660-\u0669]/);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  });
+}
 
 test.describe('gate 3: V5 screens', () => {
   test('Créer les factures dialog', async ({ page }) => {
