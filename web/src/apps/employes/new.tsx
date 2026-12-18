@@ -19,6 +19,7 @@ import { FacePicker, Field, uploadFace } from '../parametres/ui';
 import { WORKER_KINDS, WORKER_TRADES, workerCreateInput } from './logic';
 import '../../views/bureau/bureau.css';
 import '../parametres/parametres.css';
+import { InfoHint } from '../../views/info/InfoHint';
 
 export function NewEmployeePage() {
   const { t } = useTranslation('employes');
@@ -83,7 +84,9 @@ export function NewEmployeePage() {
         <div className="o-form-bg">
           <div className="o-sheet mo-admin__sheet">
             <h1 className="o-sheet__title">{t('new.title')}</h1>
-            <p className="o-settings__desc">{t('new.help')}</p>
+            <p className="o-settings__desc">
+              {t('new.help')} <InfoHint label={t('new.title')}>{t('new.helpInfo')}</InfoHint>
+            </p>
             {failure !== null && <ErrorState error={failure} message={localError} />}
             <div className="o-sheet__groups">
               <div className="o-sheet__group">

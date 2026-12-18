@@ -456,6 +456,11 @@ html[data-customer] .mo-docs[data-bureau] .mo-docs__ai[data-tone="success"] {
 .mo-docs__ai svg { flex: none; inline-size: var(--mo-s-5); block-size: var(--mo-s-5); }
 .mo-docs__ai-text { flex: 1 1 60%; margin: 0; }
 .mo-docs__help { margin: 0 0 var(--mo-s-3); color: var(--design-muted); }
+/* the title then the "i" holding its explanation (views/info/InfoHint, 2026-12-17) */
+.mo-docs__head { display: flex; align-items: center; gap: var(--mo-s-1); }
+.mo-docs__head > .o-settings__h2 { flex: 0 1 auto; min-inline-size: 0; }
+.mo-docs[data-bureau] .mo-docs__head { margin-block-end: var(--mo-s-4); }
+.mo-docs[data-bureau] .mo-docs__head > .o-settings__h2 { padding: 0; border: 0; margin: 0; }
 
 @media (width >= 48em) {
   .mo-docs__table thead { position: sticky; inset-block-start: 0; }

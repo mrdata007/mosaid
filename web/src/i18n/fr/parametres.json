@@ -14,7 +14,7 @@
     "help": "Les connexions apparaissent ici après autorisation depuis votre assistant.",
     "logHelp": "Les actions de vos assistants apparaîtront ici après leur première utilisation."
   },
-  "roleChoiceHelp": "Vous pouvez attribuer les rôles dont vous possédez tous les droits. Pour un rôle absent, par exemple Finance, adressez-vous au propriétaire.",
+  "roleChoiceHelp": "Vous attribuez les rôles dont vous avez tous les droits. Pour un autre rôle (ex. Finance), adressez-vous au propriétaire.",
   "roleNames": {
     "owner": "Propriétaire",
     "admin": "Administrateur",
@@ -60,8 +60,8 @@
   "recovery": {
     "section": "Récupération du compte",
     "title": "Accès du propriétaire",
-    "help": "Si vous oubliez votre code PIN ou si votre compte est bloqué, vous pouvez recevoir un code à 6 chiffres par SMS (…{{tail}}) ou par e-mail.",
-    "helpNoPhone": "En cas d’oubli du code PIN ou de blocage, un code à 6 chiffres permet de retrouver l’accès au compte.",
+    "help": "Code PIN oublié ou compte bloqué : recevez un code à 6 chiffres par SMS (…{{tail}}) ou par e-mail.",
+    "helpNoPhone": "Code PIN oublié ou compte bloqué : un code à 6 chiffres permet de retrouver l’accès.",
     "email": "E-mail de récupération",
     "save": "Enregistrer",
     "invalid": "Vérifiez l’adresse e-mail. Il manque peut-être un @ ou le nom de domaine.",
@@ -91,7 +91,7 @@
   },
   "ownerTransfer": {
     "title": "Transfert de propriété",
-    "help": "Cédez votre place de propriétaire à un membre actif de la société. Votre code PIN puis la confirmation du nouveau propriétaire avec son code PIN sont demandés.",
+    "help": "Cédez votre place de propriétaire à un membre actif. Votre code PIN est demandé, puis la confirmation du nouveau propriétaire avec son code PIN.",
     "targetLabel": "Nouveau propriétaire",
     "targetPlaceholder": "Choisissez une personne",
     "demoteLabel": "Votre futur rôle",
@@ -138,7 +138,8 @@
     "devicesHelp": "Téléphones, navigateurs, téléphone d'atelier et assistants IA reliés au compte.",
     "manageDevices": "Gérer les appareils",
     "roles": "Rôles",
-    "rolesHelp": "Ce que chaque rôle peut voir et faire. Seul le propriétaire les modifie.",
+    "rolesHelp": "Seul le propriétaire les modifie.",
+    "rolesInfo": "Ce que chaque rôle peut voir et faire.",
     "manageRoles": "Gérer les rôles",
     "companies": "Sociétés",
     "companyHelp": "Les informations légales (ICE, IF, RC…) figurent sur les factures.",
@@ -169,7 +170,8 @@
     "cashForecastError": "Le réglage de la trésorerie prévisionnelle n'a pas pu être enregistré.",
     "customerPortalTitle": "Espace client",
     "customerPortalEnabled": "Activer l'espace client",
-    "customerPortalHelp": "Vos clients invités consultent et téléchargent leurs factures, leur relevé et les documents partagés (lecture et téléchargement uniquement). Votre code PIN est demandé.",
+    "customerPortalHelp": "Lecture et téléchargement uniquement. Votre code PIN est demandé.",
+    "customerPortalInfo": "Vos clients invités consultent et téléchargent leurs factures, leur relevé et les documents partagés.",
     "customerPortalAddress": "Adresse de votre espace client : {{url}}",
     "customerPortalPlanOnly": "Disponible avec Pro et Marchés",
     "customerPortalPlanHelp": "L'espace client est compris dans les formules Pro et Marchés.",
@@ -311,7 +313,7 @@
     },
     "face": {
       "title": "Changer le visage de {{name}}",
-      "help": "La photo que la personne touche pour se connecter. Seuls elle, les responsables du personnel et le téléphone d'atelier la voient. Votre code PIN est demandé.",
+      "help": "La photo que la personne touche pour se connecter, vue seulement par elle, les responsables du personnel et le téléphone d'atelier. Votre code PIN est demandé.",
       "save": "Enregistrer",
       "cancel": "Annuler",
       "required": "Choisissez la photo du visage.",
@@ -326,8 +328,8 @@
     "rolePlaceholder": "Choisissez un rôle",
     "title": "Nouvelle personne",
     "kind": "Type",
-    "help": "Le nom, le numéro de mobile et le rôle sont obligatoires (la photo du visage est facultative). Ensuite, ajoutez son téléphone depuis sa fiche : un code QR ou un lien, jamais un e-mail.",
-    "helpShop": "Le téléphone partagé de l'atelier : il ne prépare que des brouillons et n'a pas de code PIN.",
+    "help": "Nom, mobile et rôle obligatoires (photo du visage facultative). Ensuite, ajoutez son téléphone depuis sa fiche : code QR ou lien, jamais d'e-mail.",
+    "helpShop": "Téléphone partagé de l'atelier : brouillons seulement, sans code PIN.",
     "label": "Nom du téléphone",
     "face": "Photo du visage",
     "faceOptional": "Photo du visage (facultatif)",
@@ -349,15 +351,15 @@
     },
     "next": {
       "title": "Enregistré. Comment donner l'accès à {{name}} ?",
-      "help": "La personne est ajoutée. Il reste à lui donner son accès : une fiche d'accès (identifiant et mot de passe provisoire) à lui remettre en main propre.",
+      "help": "Personne ajoutée. Il reste à lui remettre en main propre une fiche d'accès (identifiant et mot de passe provisoire).",
       "give": "Donner l'accès",
       "later": "Plus tard",
-      "laterHelp": "Vous pourrez le faire depuis sa fiche, ou depuis la liste « Invitations en attente »."
+      "laterHelp": "Possible plus tard depuis sa fiche ou la liste « Invitations en attente »."
     }
   },
   "enrol": {
     "title": "Ajouter un appareil",
-    "help": "Un lien à usage unique pour le téléphone ou le navigateur de {{name}}. L'utilisateur choisira son code PIN à la première ouverture.",
+    "help": "Lien à usage unique pour le téléphone ou le navigateur de {{name}}, qui choisira son code PIN à la première ouverture.",
     "helpShop": "Un lien à usage unique pour le téléphone partagé de l'atelier « {{name}} ».",
     "label": "Nom de l'appareil",
     "phoneOf": "Téléphone de {{name}}",
@@ -378,7 +380,7 @@
     "copyByHand": "Sélectionnez le lien pour le copier",
     "close": "Fermer",
     "withShortCode": "Créer aussi un code à 12 chiffres à saisir",
-    "withShortCodeHelp": "Pour quelqu'un qui ne peut pas scanner le QR ni ouvrir le lien : il saisit le code sur l'écran de connexion. Le code s'affiche une seule fois, ici.",
+    "withShortCodeHelp": "Pour qui ne peut ni scanner le QR ni ouvrir le lien : il saisit ce code sur l'écran de connexion. Le code s'affiche une seule fois, ici.",
     "shortCodeIntro": "Ou donnez ce code à saisir sur l'écran de connexion de l'appareil :",
     "shortCode": "Code à 12 chiffres",
     "shortCodeOff": "Le code à saisir n'a pas été créé : l'installation d'appareil n'est pas activée pour la société. Utilisez le QR ou le lien.",
@@ -437,7 +439,7 @@
     },
     "banner": {
       "revoked": "Appareil révoqué : il ne peut plus se connecter.",
-      "connector": "Un assistant IA relié au compte : il lit et prépare des brouillons avec les droits de l'utilisateur associé."
+      "connector": "Assistant IA relié au compte : il lit et prépare des brouillons avec les droits de l'utilisateur associé."
     },
     "noneForPerson": "Aucun appareil pour cette personne.",
     "revoke": "Révoquer",
@@ -506,7 +508,7 @@
       "saved": "Droits enregistrés",
       "shopHint": "Brouillons seulement : les autres droits sont grisés.",
       "shopBad": "Un téléphone d'atelier ne peut pas avoir : {{codes}}.",
-      "sitePrices": "Attention : droits de chantier et droits de prix ensemble. Le stock reste limité à ses chantiers, mais « {{codes}} » montre aussi les prix hors de ses chantiers (par exemple les réceptions du dépôt).",
+      "sitePrices": "Attention : droits de chantier et de prix ensemble. Le stock reste limité à ses chantiers, mais « {{codes}} » montre aussi les prix hors de ses chantiers (ex. réceptions du dépôt).",
       "later": "arrive avec les assistants IA",
       "calcPriceNote": "Prix de vente et devis. Les coûts et les marges demandent aussi « Voir les coûts ».",
       "refused": {
@@ -548,7 +550,7 @@
     },
     "banner": {
       "toChecker": "Toute modification des informations légales est soumise au Vérificateur (votre code PIN est demandé). Les factures officielles attendent son accord.",
-      "waiting": "Les informations légales sont en attente de validation par le Vérificateur. Les factures officielles attendent son accord.",
+      "waiting": "Informations légales en attente de validation par le Vérificateur. Les factures officielles attendent son accord.",
       "rejected": "Le Vérificateur a refusé les informations légales : corrigez-les et enregistrez à nouveau."
     },
     "problems": {
@@ -690,7 +692,7 @@
   "voice": {
     "title": "Voix",
     "voiceTitle": "La voix de l'application",
-    "voiceHelp": "Mosaid IA lit à voix haute pour toute la société. Appuyez sur ▶ pour l'écouter.",
+    "voiceHelp": "Même voix pour toute la société. Appuyez sur ▶ pour l'écouter.",
     "badr": "Mosaid IA, voix d'homme",
     "listen": "Écouter {{name}}",
     "stopListen": "Arrêter {{name}}",
@@ -724,7 +726,7 @@
       "person": "Pour",
       "label": "Appareil"
     },
-    "banner": "Un lien d'inscription pas encore utilisé. Annulez-le s'il a été montré à la mauvaise personne : il ne marchera plus.",
+    "banner": "Lien d'inscription pas encore utilisé. Montré à la mauvaise personne ? Annulez-le : il ne marchera plus.",
     "bannerNotYours": "Vous ne pouvez pas annuler ce lien : la personne a des droits que vous n'avez pas.",
     "cancel": "Annuler le lien",
     "cancelTitle": "Annuler le lien d'inscription",
@@ -734,7 +736,7 @@
   },
   "accessSheet": {
     "generate": "Générer des identifiants",
-    "help": "Une fiche d'accès pour {{name}} : son identifiant et un mot de passe provisoire, valable 7 jours et une seule fois. À la première connexion, l'utilisateur choisira son e-mail, son mot de passe et son code PIN.",
+    "help": "Fiche d'accès pour {{name}} : identifiant et mot de passe provisoire, valables 7 jours et une seule fois. À la première connexion, la personne choisit son e-mail, son mot de passe et son code PIN.",
     "replaces": "Une fiche encore valable pour cette personne ne marchera plus. Votre code PIN est demandé.",
     "create": "Générer la fiche",
     "retry": "Réessayer",
@@ -793,7 +795,7 @@
   "mail": {
     "section": "E-mails automatiques",
     "companyTitle": "E-mails automatiques de la société",
-    "companyHelp": "Mosaid envoie ces e-mails tout seul, chaque jour à 8 h. Rien ne part tant que l'envoi n'est pas activé.",
+    "companyHelp": "Envoi automatique chaque jour à 8 h. Rien ne part tant que l'envoi n'est pas activé.",
     "master": "Envoyer les e-mails automatiques",
     "confirm": "Les e-mails partiront automatiquement aux clients et à l'équipe, sans validation. Avez-vous lu les textes ?",
     "confirmYes": "Oui, activer",
@@ -977,6 +979,6 @@
   },
   "listEmpty": {
     "enrolmentsTitle": "Aucun code d’inscription actif",
-    "enrolmentsHelp": "Pour ajouter un appareil, ouvrez la fiche d’une personne dans Utilisateurs puis cliquez sur « Ajouter un appareil »."
+    "enrolmentsHelp": "Ouvrez la fiche d’une personne dans Utilisateurs, puis « Ajouter un appareil »."
   }
 }
