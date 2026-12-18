@@ -1730,6 +1730,7 @@
       "notFound": "Facture introuvable : elle a peut-être été supprimée. Rechargez la page.",
       "notPosted": "Seule une facture confirmée peut être téléchargée en XML.",
       "holdback": "Cette facture contient une retenue qui ne peut pas être écrite en XML UBL 2.1.",
+      "deposit": "Le format électronique (XML UBL 2.1) n'est pas disponible pour les factures d'acompte, les factures qui déduisent un acompte et leurs avoirs. Utilisez le PDF.",
       "kind": "Ce type de document ne peut pas être téléchargé en XML UBL 2.1.",
       "other": "Le fichier XML n'a pas pu être créé pour cette facture. Contactez le support."
     }

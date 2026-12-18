@@ -51,7 +51,13 @@ export interface UblDownload {
 }
 
 /** The route's own refusal (422 { code }) as an ApiFailure whose `detail` is the EinvoiceError code; the screen words it. */
-const REFUSAL_CODES = ['einvoice_not_posted', 'einvoice_holdback_unsupported', 'einvoice_unsupported_kind', 'einvoice_invalid_input'] as const;
+const REFUSAL_CODES = [
+  'einvoice_not_posted',
+  'einvoice_holdback_unsupported',
+  'einvoice_deposit_unsupported',
+  'einvoice_unsupported_kind',
+  'einvoice_invalid_input',
+] as const;
 
 export async function downloadUbl(client: ApiClient, transport: Transport, rec: { id: string; displayNumber: string | null }): Promise<UblDownload> {
   const answer = await client.route(async () => {
@@ -81,6 +87,8 @@ export function ublErrorKey(error: unknown): LabelKey | null {
   if (error.status === 404 || error.code === 'not_found') return k('errors.notFound');
   if (error.detail === 'einvoice_not_posted') return k('errors.notPosted');
   if (error.detail === 'einvoice_holdback_unsupported') return k('errors.holdback');
+  // 1570: a deposit invoice, an invoice that deducts a deposit, or a credit note on either (api/src/einvoice/source.ts)
+  if (error.detail === 'einvoice_deposit_unsupported') return k('errors.deposit');
   if (error.detail === 'einvoice_unsupported_kind') return k('errors.kind');
   if (error.detail && (REFUSAL_CODES as readonly string[]).includes(error.detail)) return k('errors.other');
   return null;
