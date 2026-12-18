@@ -423,7 +423,6 @@ export function WhatIfPanel({ e }: { e: CalcEstimate }) {
   return (
     <section className="o-calc-panel" aria-labelledby="calc-whatif">
       <h2 id="calc-whatif" className="o-calc-h2">{t('whatif.title')}</h2>
-      <p className="o-calc-help">{t('whatif.help')}</p>
       <ul className="o-calc-whatif">
         {present.map((c) => (
           <li key={c}>
@@ -443,9 +442,7 @@ export function WhatIfPanel({ e }: { e: CalcEstimate }) {
         ))}
       </ul>
       {bad && <p className="o-calc-note" data-tone="danger">{t('whatif.bad')}</p>}
-      {changes.length === 0 ? (
-        <p className="o-calc-help">{t('whatif.empty')}</p>
-      ) : (
+      {changes.length > 0 && (
         <>
           {q.isError && <ErrorState error={q.error} message={t('whatif.failed')} onRetry={() => void q.refetch()} />}
           {q.data && (
@@ -453,7 +450,7 @@ export function WhatIfPanel({ e }: { e: CalcEstimate }) {
               <DiffTotals d={q.data} labelA={t('compare.current')} labelB={t('compare.withChanges')} />
               <Gaps d={q.data} />
               <DiffCategories d={q.data} />
-              <p className="o-calc-help">{cat(t('whatif.notSaved'), SP, t('whatif.rounding'))}</p>
+              <p className="o-calc-help">{t('whatif.notSaved')}</p>
             </div>
           )}
           {q.isPending && q.fetchStatus !== 'idle' && <Loading rows={2} />}
@@ -530,7 +527,6 @@ export function RiskPanel({ e }: { e: CalcEstimate }) {
   return (
     <section className="o-calc-panel" aria-labelledby="calc-risk">
       <h2 id="calc-risk" className="o-calc-h2">{t('risk.title')}</h2>
-      <p className="o-calc-help">{t('risk.help')}</p>
       {risk.map((l) => (
         <label key={l.id} className="o-field__label">
           {l.label}

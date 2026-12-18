@@ -123,7 +123,7 @@ export function CalcEditor({ id }: { id: string }) {
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} message={t('errors.load')} />;
   const e = q.data;
   const lang: Lang = i18n.language === 'ar' ? 'ar' : 'fr';
-  const steps = STEPS.filter((s) => (s === 'mesures' ? e.variables.length > 0 : s === 'tarifs' ? e.canPrice : s === 'resultat' ? e.canSell : true));
+  const steps = STEPS.filter((s) => (s === 'mesures' ? e.variables.length > 0 : s === 'tarifs' ? e.canPrice && e.rateKeys.length > 0 : s === 'resultat' ? e.canSell : true));
   const cur = steps.includes(step) ? step : steps[0]!;
   const at = steps.indexOf(cur);
   const lastQuestion = Math.max(0, e.variables.length - 1);
@@ -433,9 +433,8 @@ function SectionBlock({ e, sec, lang, phone }: { e: CalcEstimate; sec: CalcSecti
           <div className="o-calc-line o-calc-line--head" role="row">
             <span role="columnheader">{t('cols.line')}</span>
             <span role="columnheader">{t('cols.qty')}</span>
-            <span role="columnheader">{t('cols.result')}</span>
-            {e.canPrice && <span role="columnheader">{t('cols.unitCost')}</span>}
-            {e.canPrice && <span role="columnheader">{t('cols.cost')}</span>}
+            {e.canPrice && <span role="columnheader" aria-label={t('cols.unitCost')} className="o-calc-num">{t('cols.unitCostShort')}</span>}
+            {e.canPrice && <span role="columnheader" className="o-calc-num o-calc-line__money-head"><span>{t('cols.cost')}</span><span>{t('editor.price')}</span></span>}
             <span role="columnheader"><span className="o-sr-only">{t('cols.actions')}</span></span>
           </div>
           {lines.map((l) => (
@@ -580,6 +579,7 @@ function LineRow({ e, l, lang, phone }: { e: CalcEstimate; l: CalcLine; lang: La
               numeric
               label={l.inputLabels[k]?.[lang] ?? k}
               disabled={ro}
+              className={l.state === 'error' && l.errorCode === 'missing_input' && l.errorDetail === k ? 'o-calc-input--missing' : undefined}
               onCommit={(v) => {
                 const q = qtyText(v);
                 if (q === 'bad') return setBad(true);
@@ -632,11 +632,15 @@ function LineRow({ e, l, lang, phone }: { e: CalcEstimate; l: CalcLine; lang: La
   );
   const chips = (
     <span className="o-calc-tags">
-      {/* where the figures come from, in plain words (no jargon pill): « quantité calculée · prix de vos tarifs » */}
-      <span className="o-calc-source" data-badge={l.qtyOrigin}>
-        {t(`sources.qty.${l.qtyOrigin}`)}
-        {e.canPrice && l.costSource && !(l.manufactured && l.costSource === 'factory') && cat(' · ', t(`sources.cost.${l.costSource}`))}
-      </span>
+      {/* where the figures come from, one or two short words (« Formule · Tarif »); a typed quantity says nothing */}
+      {(l.qtyOrigin !== 'typed' || (e.canPrice && l.costSource && !(l.manufactured && l.costSource === 'factory'))) && (
+        <span className="o-calc-source" data-badge={l.qtyOrigin}>
+          {[
+            ...(l.qtyOrigin !== 'typed' ? [t(`badges.qty.${l.qtyOrigin}`)] : []),
+            ...(e.canPrice && l.costSource && !(l.manufactured && l.costSource === 'factory') ? [t(`badges.cost.${l.costSource}`)] : []),
+          ].join(' · ')}
+        </span>
+      )}
       {l.manufactured && <span className="o-calc-badge" data-badge="manufactured">{t('editor.manufactured')}</span>}
     </span>
   );
@@ -688,7 +692,7 @@ function LineRow({ e, l, lang, phone }: { e: CalcEstimate; l: CalcLine; lang: La
           <span className="o-calc-kind__pic" data-kind={l.kind}><KindIcon kind={l.kind} /></span>
           <span className="o-calc-lc__name">
             <span className="o-calc-lc__label">{l.label}</span>
-            <span className="o-calc-kind">{kindWord}</span>
+            <span className="o-calc-kind o-sr-only">{kindWord}</span>
           </span>
           {menu}
         </div>
@@ -743,17 +747,15 @@ function LineRow({ e, l, lang, phone }: { e: CalcEstimate; l: CalcLine; lang: La
       <span role="cell" className="o-calc-line__label">
         <span className="o-calc-kind" data-kind={l.kind}>
           <span className="o-calc-kind__pic" data-kind={l.kind}><KindIcon kind={l.kind} /></span>
-          {kindWord}
+          <span className="o-sr-only">{kindWord}</span>
         </span>
         {labelEditor}
       </span>
       <span role="cell" className="o-calc-line__qty">
         {qtyEditor}
         {badNote}
-      </span>
-      <span role="cell" className="o-calc-line__result">
-        {resultView}
-        {errorNote}
+        {/* the computed quantity only when it differs from the box (formula, waste, unused) */}
+        {(l.state === 'inactive' || (l.state === 'active' && (l.qtyFormula || qtyShow(l.qty) !== qtyShow(l.qtyTyped)))) && <span className="o-calc-line__result">{resultView}</span>}
         {chips}
         {missing}
       </span>
@@ -765,10 +767,11 @@ function LineRow({ e, l, lang, phone }: { e: CalcEstimate; l: CalcLine; lang: La
       {e.canPrice && (
         <span role="cell" className="o-calc-line__money">
           <bdi dir="ltr">{money(l.costCentimes)}</bdi>
-          {l.priceCentimes !== null && <bdi dir="ltr" className="o-calc-help">{t('editor.priceIs', { price: money(l.priceCentimes) })}</bdi>}
+          {l.priceCentimes !== null && <bdi dir="ltr">{money(l.priceCentimes)}</bdi>}
         </span>
       )}
       <span role="cell" className="o-calc-line__actions">{menu}</span>
+      {errorNote && <span className="o-calc-line__error">{errorNote}</span>}
       {extras}
       {pickers}
     </div>
@@ -1268,7 +1271,7 @@ function QuoteStep({ e, lang, phone }: { e: CalcEstimate; lang: Lang; phone: boo
           <button type="button" className="o-btn o-btn--primary o-calc-big" disabled={s.busy || (replace === 'ask' && !e.quoteId) || blocked} onClick={() => void make(false)}>
             {t(e.quoteId ? 'editor.updateQuote' : 'editor.makeQuote')}
           </button>
-          {blocked && <p className="o-calc-note" data-tone="danger" role="status">{NO}{t(`blockers.${p.blockers[0]}`, { defaultValue: t('blockers.other') })}</p>}
+          {blocked && p.blockers.every((b) => b === 'to_price') && <p className="o-calc-note" data-tone="danger" role="status">{NO}{t(`blockers.${p.blockers[0]}`, { defaultValue: t('blockers.other') })}</p>}
         </>
       )}
     </div>
@@ -1320,10 +1323,14 @@ function QuoteStep({ e, lang, phone }: { e: CalcEstimate; lang: Lang; phone: boo
             <div className="o-calc-checks" role="region" aria-label={t('editor.checks')}>
               <h3>{t('editor.checks')}</h3>
               <ul>
-                {p.blockers.filter((b) => b !== 'to_price').map((b) => <li key={b} data-tone="danger">{NO}{t(`blockers.${b}`, { defaultValue: t('blockers.other') })}</li>)}
-                {p.checks.map((c, i) => (
+                {p.blockers.filter((b) => b !== 'to_price' && !(b === 'lines_to_fix' && p.checks.some((c) => c.code === 'line_to_fix')) && !(b === 'costs_missing' && p.checks.some((c) => c.code === 'cost_missing' || c.code === 'unpriced'))).map((b) => <li key={b} data-tone="danger">{NO}{t(`blockers.${b}`, { defaultValue: t('blockers.other') })}</li>)}
+                {p.checks.map((c, i) => {
+                  const line = c.lineId ? e.lines.find((l) => l.id === c.lineId) : undefined;
+                  const what = line?.errorCode === 'missing_input' ? t('editor.missingValue') : t(`checks.${c.code}` as 'checks.unpriced');
+                  return (
                   <li key={`${c.code}-${i}`} data-tone="warning">
-                    {WARN}{t(`checks.${c.code}` as 'checks.unpriced')}{SP}
+                    {WARN}
+                    {!c.lineId && what}
                     {c.lineId && (
                       <a
                         href={`#calc-line-${c.lineId}`}
@@ -1335,11 +1342,13 @@ function QuoteStep({ e, lang, phone }: { e: CalcEstimate; lang: Lang; phone: boo
                           window.dispatchEvent(new Event(FOCUS_PRICE));
                         }}
                       >
-                        {t('editor.seeLine', { label: e.lines.find((l) => l.id === c.lineId)?.label ?? '' })}
+                        {line?.label ?? ''}
                       </a>
                     )}
+                    {c.lineId && cat(t('editor.checkSep'), what)}
                   </li>
-                ))}
+                  );
+                })}
               </ul>
             </div>
           )}
@@ -1375,9 +1384,8 @@ function QuoteStep({ e, lang, phone }: { e: CalcEstimate; lang: Lang; phone: boo
   if (phone) return quotePanel;
   return (
     <>
-      {e.canSell && <Result e={e} lang={lang} quoteAction={<>{success}{besidePrice && <>{makeAction}{refusal}</>}</>} />}
+      {e.canSell && <Result e={e} lang={lang} tools={e.canPrice ? <ResultTools e={e} /> : undefined} quoteAction={<>{success}{besidePrice && <>{makeAction}{refusal}</>}</>} />}
       {e.canPrice && <RatesStep e={e} lang={lang} />}
-      {e.canPrice && e.canSell && <ResultTools e={e} />}
       {quotePanel}
     </>
   );

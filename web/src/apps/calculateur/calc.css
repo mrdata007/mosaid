@@ -522,3 +522,49 @@
 
 .o-calc .o-calc-pricing > .o-field__label { display: grid; gap: var(--mo-s-2); margin-block: var(--mo-s-2); }
 .o-calc .o-calc-pricing > output { display: flex; flex-wrap: wrap; gap: var(--mo-s-3); padding: var(--mo-s-3); background: var(--o-color-surface); }
+
+/* Text cut (2026-12-17): a phone step already says its name above the panel; numbers right-aligned; forms at a reading width;
+   the desktop customer label sits next to its box. */
+.o-calc-editor[data-phone] > .o-calc-panel > .o-calc-h2 {
+  position: absolute; inline-size: 1px; block-size: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+}
+.o-calc .o-calc-num { text-align: end; font-variant-numeric: tabular-nums; }
+.o-calc .o-calc-form { max-inline-size: 40rem; }
+.o-calc-editor[data-phone] > .o-calc-panel > div:first-of-type > .o-calc-section { margin-block-start: 0; padding-block-start: 0; border-block-start: 0; }
+
+/* Second pass (2026-12-17), desktop editor. Header: title and status on one row, « Client » label over its box on the
+   same left edge as the measures. */
+.o-calc-header__customer .o-calc-customer > .o-field { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--mo-s-2); inline-size: min(100%, 24rem); }
+.o-calc-header__customer .o-calc-customer > .o-field > .o-field__label { margin: 0; padding: 0; }
+/* Mesures: one row of small boxes (wraps), the label over each box */
+.o-calc-desk .o-calc-measures { flex-direction: row; flex-wrap: wrap; gap: var(--mo-s-3) var(--mo-s-5); }
+.o-calc-desk .o-calc-measures .o-calc-big-input { font-size: 1rem; min-block-size: var(--o-calc-touch); inline-size: 8rem; flex: none; }
+/* Section: its name and its two figures on one row */
+.o-calc-section__head > .o-field__input { flex: 1 1 12rem; inline-size: auto; min-inline-size: 0; }
+.o-calc-section__head > .o-calc-section__money { margin-inline-start: auto; }
+/* Lines: name beside its icon; quantity (with the computed result and source under it) gets the room; unit cost, then
+   cost over price, right-aligned; the « value to type » note on its own row under the line */
+.o-calc-lines[data-price] .o-calc-line { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.5fr) 6.5rem 7.5rem var(--o-calc-touch); }
+.o-calc-lines:not([data-price]) .o-calc-line { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) var(--o-calc-touch); }
+.o-calc-line__label { flex-direction: row; flex-wrap: wrap; align-items: center; }
+.o-calc-line__label > .o-field__input { flex: 1 1 6rem; inline-size: auto; }
+.o-calc-line__label > .o-calc-kind { flex: none; }
+.o-calc-line .o-calc-inputs .o-calc-inline { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 6px; }
+.o-calc-line .o-calc-inputs .o-calc-inline > .o-calc-help { grid-column: 1 / -1; white-space: nowrap; }
+.o-calc-line__qty .o-field__input,
+.o-calc-line__cost .o-field__input { text-align: end; }
+.o-calc-line__money,
+.o-calc-line__money-head { align-items: flex-end; text-align: end; }
+.o-calc-line__money-head { display: flex; flex-direction: column; }
+.o-calc-line__error { grid-column: 1 / -1; }
+.o-calc-line__error > .o-calc-note { display: block; }
+/* a disabled « Faire le devis » stays readable */
+/* (beats the customer theme's flat primary colour, which left dark text on blue) */
+.o-calc-make .o-btn--primary:disabled,
+html[data-customer] .o-calc-make .o-btn--primary:disabled {
+  opacity: 1;
+  background: var(--o-color-secondary-bg, var(--o-color-surface));
+  color: var(--o-color-muted);
+  border: 1px solid var(--o-color-border);
+  box-shadow: none;
+}

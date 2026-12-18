@@ -83,8 +83,7 @@ export function PriceListsPage() {
   else
     body = (
       <section className="o-calc-panel" aria-labelledby="calc-price-lists">
-        <h2 id="calc-price-lists" className="o-calc-h2">{t('lists.title')}</h2>
-        <p className="o-calc-help">{t('lists.intro')}</p>
+        <h2 id="calc-price-lists" className="o-sr-only">{t('lists.title')}</h2>
         <div className="o-calc-quick">
           {importable ? (
             <>

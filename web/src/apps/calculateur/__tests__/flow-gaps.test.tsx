@@ -84,9 +84,9 @@ describe('N2: empty calculation', () => {
     expect(isEmptyCalc(0, 100)).toBe(false);
     expect(isEmptyCalc(100, 0)).toBe(false);
   });
-  it('shows « Ajoutez les prix pour voir la marge », never the red « Marge trop basse »', () => {
+  it('shows « Ajoutez les prix », never the red « Marge trop basse »', () => {
     show(estimate());
-    expect(screen.getByText('Ajoutez les prix pour voir la marge')).toBeTruthy();
+    expect(screen.getByText('Ajoutez les prix')).toBeTruthy();
     expect(screen.queryByText(/Marge trop basse/)).toBeNull();
     expect(document.querySelector('.o-calc-light')!.getAttribute('data-tone')).toBe('neutral');
   });
@@ -97,14 +97,14 @@ describe('N2: empty calculation', () => {
   it('Arabic wording, Western digits', async () => {
     await setLanguage('ar', document, '');
     show(estimate());
-    expect(screen.getByText('أضف الأسعار لترى الهامش')).toBeTruthy();
+    expect(screen.getByText('أضف الأسعار')).toBeTruthy();
   });
 });
 
 describe('N3: « Voir la ligne » goes to the price box', () => {
   it('scrolls to the line and puts the cursor in its price field', async () => {
     show(estimate(), preview({ checks: [{ code: 'unpriced', lineId: 'l2' }] }));
-    await userEvent.click(screen.getByRole('link', { name: /Voir « Main-d’œuvre »/ }));
+    await userEvent.click(screen.getByRole('link', { name: 'Main-d’œuvre' }));
     expect(Element.prototype.scrollIntoView).toHaveBeenCalled();
     await waitFor(() => {
       const box = document.querySelector('#calc-line-l2 input[data-price-field]');
@@ -120,7 +120,7 @@ describe('N3: « Voir la ligne » goes to the price box', () => {
     show(estimate({ variables: [] }), preview({ checks: [{ code: 'unpriced', lineId: 'l2' }] }));
     await userEvent.click(screen.getByRole('button', { name: /Devis/ }));
     expect(document.querySelector('#calc-line-l2')).toBeNull();
-    await userEvent.click(screen.getByRole('link', { name: /Voir « Main-d’œuvre »/ }));
+    await userEvent.click(screen.getByRole('link', { name: 'Main-d’œuvre' }));
     await waitFor(() => {
       const box = document.querySelector('#calc-line-l2 input[data-price-field]');
       expect(box).toBeTruthy();

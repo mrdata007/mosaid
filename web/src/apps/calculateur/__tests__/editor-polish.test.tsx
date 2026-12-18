@@ -92,7 +92,7 @@ describe('desktop (owner)', () => {
     show(estimate({ frozen: true, priceCentimes: 289667, keyUnit: { unit: 'piece', from: 'quantite' }, published: { quantite: '5' } }));
     expect(document.querySelector('.o-calc-bigprice__value')!.textContent).toMatch(/2\s?896,67\sDH/);
     expect(document.querySelector('.o-calc-bigprice__key')!.textContent).toMatch(/579,33\sDH/);
-    expect(screen.getByText(/calculé à partir du total HT, puis arrondi au centime/)).toBeVisible();
+    expect(screen.getByText('Arrondi au centime.')).toBeVisible();
     expect(screen.getByRole('button', { name: 'Nouvelle version' })).toHaveClass('o-btn--secondary');
   });
 
@@ -131,8 +131,8 @@ describe('desktop (owner)', () => {
     expect(within(weld).queryByText('Fabriqué')).toBeNull();
     expect(within(weld).getByText('Prix manquant')).toBeTruthy();
     expect(screen.getByText('Calcul incomplet : 1 prix manquant.')).toBeTruthy();
-    // where the figures come from, in plain words (no « Formule / Tarif » pill)
-    expect(within(steel).getByText('quantité tapée')).toBeTruthy();
+    // where the figures come from, in one or two short words; a typed quantity says nothing
+    expect(within(steel).queryByText(/quantité tapée|Saisi/)).toBeNull();
     expect(document.body.textContent).not.toMatch(/\(s\)/);
   });
 
@@ -140,11 +140,11 @@ describe('desktop (owner)', () => {
     callOp.mockResolvedValue({ revision: 5 });
     show(estimate());
     expect(document.querySelector('.o-calc-bigprice__value')!.textContent).toMatch(/1\s?560,00\sDH/);
-    const slider = screen.getByRole('slider', { name: /Marge \(% du prix de vente\)/ });
+    const slider = screen.getByRole('slider', { name: /^Marge \(%\)/ });
     expect(slider.getAttribute('value') ?? (slider as HTMLInputElement).value).toBe('20');
     const more = screen.getByText("Plus d'options").closest('details')!;
     expect(more.open).toBe(false);
-    expect(within(more).getByText('Remise au client (%)')).toBeTruthy();
+    expect(within(more).getByText('Remise (%)')).toBeTruthy();
     expect(within(more).getByText('Coefficient (sur le coût)')).toBeTruthy();
     // per-section options stacked: the « Le client voit » select under its label, the rate box with its « % »
     const sec = more.querySelector('.o-calc-secopts li') as HTMLElement;
@@ -169,7 +169,7 @@ describe('the seller (calc.price without « Voir les coûts », #456)', () => {
     expect(screen.queryByRole('textbox', { name: 'Marge (%)' })).toBeNull();
     expect(screen.queryByText('Marge')).toBeNull();
     const more = screen.getByText("Plus d'options").closest('details')!;
-    expect(within(more).getByText('Remise au client (%)')).toBeTruthy();
+    expect(within(more).getByText('Remise (%)')).toBeTruthy();
     expect(screen.getByRole('button', { name: /devis/i })).toBeTruthy();
   });
 });
@@ -182,7 +182,7 @@ describe('the métreur (calc.use only)', () => {
   it('« À chiffrer » sends once to the owner; the sentence about the responsable is shown once', async () => {
     callOp.mockResolvedValue({ activityId: '00000000-0000-4000-8000-000000000001', alreadyAsked: false });
     show(metreurView());
-    expect(screen.getAllByText('Les prix et la marge sont fixés par le responsable.')).toHaveLength(1);
+    expect(screen.getAllByText('Prix fixés par le responsable.')).toHaveLength(1);
     expect(screen.queryByRole('slider')).toBeNull();
     await userEvent.click(screen.getByRole('button', { name: 'À chiffrer : envoyer au responsable' }));
     expect(callOp).toHaveBeenCalledWith(calcAskPrice, expect.objectContaining({ id: 'e1', lang: 'fr' }));
@@ -213,7 +213,7 @@ describe('phone wizard', () => {
     ];
     show(estimate({ variables }));
     const steps = screen.getByRole('navigation', { name: 'Étapes du calcul' });
-    expect(within(steps).getAllByRole('button').map((b) => b.textContent)).toEqual(['1Mesures', '2Lignes', '3Tarifs', '4Résultat', '5Devis']);
+    expect(within(steps).getAllByRole('button').map((b) => b.textContent)).toEqual(['1Mesures', '2Lignes', '3Résultat', '4Devis']);
     expect(screen.getByText('Question 1 sur 2')).toBeTruthy();
     expect(screen.getByRole('textbox', { name: 'Longueur' })).toBeTruthy();
     expect(screen.queryByRole('textbox', { name: 'Largeur' })).toBeNull();

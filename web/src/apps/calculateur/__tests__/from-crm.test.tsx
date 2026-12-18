@@ -77,6 +77,6 @@ describe('Calculateur: arriving from a CRM card', () => {
   it('Arabic: the card name is announced in Arabic', async () => {
     await setLanguage('ar', document, '');
     open({ calcNew: { customerId: null, customerName: null, title: 'مطبخ', origin: 'crm', opportunityId: OPP } });
-    expect(await screen.findByText(/للفرصة التجارية «مطبخ»/, undefined, { timeout: 15000 })).toBeTruthy();
+    expect(await screen.findByText(/الفرصة «مطبخ»/, undefined, { timeout: 15000 })).toBeTruthy();
   });
 });

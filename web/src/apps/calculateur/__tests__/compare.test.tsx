@@ -143,7 +143,8 @@ describe('« Et si… »', () => {
     expect(screen.getByLabelText('Changement de Matières en pourcentage')).toBeInTheDocument();
     expect(screen.getByLabelText("Changement de Main-d'œuvre en pourcentage")).toBeInTheDocument();
     expect(screen.queryByLabelText('Changement de Transport en pourcentage')).toBeNull();
-    expect(screen.getByText(/Tapez un pourcentage/)).toBeInTheDocument();
+    // no help sentence: the fields and the ± chips say it
+    expect(screen.queryByText(/Tapez un pourcentage/)).toBeNull();
     expect(seen.whatif).toEqual([]);
     const field = screen.getByLabelText('Changement de Matières en pourcentage');
     await userEvent.type(field, '+10{Enter}');

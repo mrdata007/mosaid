@@ -1,7 +1,7 @@
 {
-  "samplePrice": "Exemple pour 100 DH de coût, avant arrondi et minimum",
+  "samplePrice": "Pour 100 DH de coût :",
   "createQuote": "Créer un devis",
-  "rateUnit": "Montant en DH/{{unit}}",
+  "rateUnit": "Montant (DH/{{unit}})",
   "app": "Calculateur de devis",
   "pdf": {
     "annex": "Annexe du devis (PDF)",
@@ -37,16 +37,16 @@
     "devis": "Devis"
   },
   "home": {
-    "fromCrm": "Calcul pour l'opportunité « {{name}} » : choisissez un modèle.",
-    "fromVentes": "Calcul pour le devis de {{customer}} : choisissez un modèle.",
+    "fromCrm": "Opportunité « {{name}} » : choisissez un modèle.",
+    "fromVentes": "Devis de {{customer}} : choisissez un modèle.",
     "new": "Nouveau calcul",
     "newShort": "Nouveau",
-    "models": "Choisissez un modèle",
+    "models": "Modèles",
     "otherTrades": "Autres métiers",
     "recent": "Calculs récents",
-    "emptyTitle": "Aucun calcul pour l'instant",
-    "emptyHelp": "Décrivez le travail à Mosaid IA, ou cliquez sur « Nouveau devis à la main » et choisissez un modèle.",
-    "emptyHelpManual": "Cliquez sur « Créer un devis » et choisissez un modèle.",
+    "emptyTitle": "Aucun calcul",
+    "emptyHelp": "Décrivez le travail ou créez un devis à la main.",
+    "emptyHelpManual": "Cliquez sur « Créer un devis ».",
     "noCustomer": "Sans client",
     "version": "Version {{n}}",
     "manual": "Nouveau devis à la main"
@@ -69,7 +69,7 @@
       "from": "À partir de la ligne",
       "run": "Lire le bordereau",
       "none": "Aucun appel d'offres ouvert.",
-      "help": "Le calcul du bordereau est d'abord fait sans IA ; Mosaid IA propose ensuite seulement des libellés et des groupes."
+      "help": "Calcul sans IA ; Mosaid IA propose seulement les libellés et les groupes."
     },
     "prices": {
       "doc": "Liste de prix (PDF ou photo)",
@@ -153,7 +153,7 @@
     "steps": "Étapes du calcul",
     "previous": "Précédent",
     "next": "Suivant",
-    "metreurNote": "Les prix et la marge sont fixés par le responsable.",
+    "metreurNote": "Prix fixés par le responsable.",
     "title": "Nom du calcul",
     "openQuotes_one": "{{count}} devis ouvert",
     "openQuotes_other": "{{count}} devis ouverts",
@@ -173,7 +173,7 @@
     "unitCost": "Coût unitaire",
     "cost": "Coût",
     "price": "Prix",
-    "perUnitHelp": "Les lignes ci-dessous sont pour 1 {{unit}}.",
+    "perUnitHelp": "Lignes pour 1 {{unit}}.",
     "lineKind": "Type de ligne",
     "addLine": "Ajouter une ligne",
     "perBasis": "pour {{n}}",
@@ -213,15 +213,15 @@
     "lowMargin": "sous le minimum",
     "markup": "Coefficient (sur le coût)",
     "keyUnit": "Prix par {{unit}}",
-    "keyUnitRounding": "Le prix unitaire affiché est calculé à partir du total HT, puis arrondi au centime.",
-    "mode": "Marge calculée",
+    "keyUnitRounding": "Arrondi au centime.",
+    "mode": "Calcul de la marge",
     "mode_margin": "Sur le prix de vente",
     "mode_markup": "Sur le coût",
-    "marginRate": "Marge (% du prix de vente)",
-    "markupRate": "Majoration (% du coût)",
+    "marginRate": "Marge (%)",
+    "markupRate": "Majoration (%)",
     "rate": "Taux",
-    "discount": "Remise au client (%)",
-    "target": "Prix voulu (HT)",
+    "discount": "Remise (%)",
+    "target": "Prix voulu HT (DH)",
     "rounding": "Arrondi du prix",
     "noRounding": "Pas d'arrondi",
     "roundTo": "Au {{dh}} DH",
@@ -232,9 +232,9 @@
     "ttc": "Total TTC",
     "achievable": "Prix demandé {{asked}} — prix obtenu {{got}} (prix unitaire arrondi).",
     "exactForfait": "Prix exact en forfait",
-    "notExact": "Choisissez le client pour voir le prix exact du devis.",
+    "notExact": "Prix exact après choix du client.",
     "lowMarginQuote": "La marge est sous votre minimum.",
-    "checks": "Avant de faire le devis",
+    "checks": "À corriger",
     "seeLine": "Voir « {{label}} »",
     "newPrices": "Nouveaux prix dans vos achats",
     "apply": "Appliquer",
@@ -273,7 +273,7 @@
       "success": "Bonne marge",
       "warning": "Marge juste",
       "danger": "Marge trop basse",
-      "empty": "Ajoutez les prix pour voir la marge"
+      "empty": "Ajoutez les prix"
     },
     "incomplete": "Calcul incomplet : {{list}}.",
     "listSep": ", ",
@@ -284,7 +284,9 @@
     "askPrice": "À chiffrer : envoyer au responsable",
     "toPrice": "À chiffrer",
     "asked": "Envoyé au responsable : il le voit dans ses activités.",
-    "askedAlready": "Déjà envoyé au responsable : il le voit dans ses activités."
+    "askedAlready": "Déjà envoyé au responsable : il le voit dans ses activités.",
+    "missingValue": "valeur à saisir",
+    "checkSep": " : "
   },
   "cols": {
     "line": "Ligne",
@@ -295,7 +297,8 @@
     "actions": "Actions",
     "section": "Section",
     "rate": "Marge (%)",
-    "customerView": "Le client voit"
+    "customerView": "Le client voit",
+    "unitCostShort": "Coût unit. (DH)"
   },
   "kinds": {
     "material": "Matière",
@@ -402,27 +405,27 @@
     "discount_over_limit": "Remise au-dessus de votre limite sur un article.",
     "invalid_rate": "Taux de TVA refusé.",
     "generic": "Une erreur est survenue. Réessayez.",
-    "load": "Le calcul n'a pas pu être chargé.",
+    "load": "Chargement impossible.",
     "ownerOnly": "Seul le propriétaire peut confirmer une marge sous le minimum.",
     "invalid_event": "Rien à changer : aucune ligne de cette catégorie n'a de coût.",
-    "loadPart": "Cette partie n'a pas pu être chargée. Réessayez plus tard.",
+    "loadPart": "Cette partie n'a pas pu être chargée.",
     "invalid_quantity": "Une quantité ou une unité du bordereau est invalide."
   },
   "rates": {
     "card": "Mes tarifs",
     "emptyTitle": "Aucun tarif",
-    "emptyHelp": "Ajoutez vos tarifs : main-d'œuvre, engins, sous-traitance, transport.",
+    "emptyHelp": "Ajoutez un tarif ci-dessous.",
     "name": "Tarif",
-    "amount": "Montant (DH)",
+    "amount": "Montant",
     "origin": "Origine",
     "origins": {
       "typed": "Saisi le {{date}}",
       "import": "Importé le {{date}}",
       "market": "Base de prix Mosaid, le {{date}}"
     },
-    "add": "Ajouter un tarif",
-    "labelFr": "Nom en français (obligatoire)",
-    "labelAr": "Nom en arabe (facultatif)",
+    "add": "Nouveau tarif",
+    "labelFr": "Nom (FR)",
+    "labelAr": "Nom (AR)",
     "kind": "Type",
     "kinds": {
       "labour": "Main-d'œuvre",
@@ -438,8 +441,8 @@
     "save": "Enregistrer"
   },
   "unvalued": {
-    "help": "Ces articles ont du stock mais aucune valeur. Le Calculateur ne les utilise jamais à 0 DH : corrigez leur coût dans Inventaire.",
-    "emptyTitle": "Tous vos articles ont une valeur",
+    "help": "Corrigez leur coût dans Inventaire.",
+    "emptyTitle": "Aucun article sans valeur",
     "emptyHelp": "Rien à corriger.",
     "item": "Article",
     "onHand": "En stock",
@@ -449,13 +452,13 @@
   "settings": {
     "defaultRate": "Marge par défaut (%)",
     "minMargin": "Marge minimum (%)",
-    "minMarginHelp": "Sous ce minimum, la marge passe en rouge et le devis demande votre confirmation. 0 = pas d'alerte.",
+    "minMarginHelp": "0 = pas d'alerte.",
     "minPrice": "Prix minimum d'un chantier (DH)",
     "bad": "Vérifiez les nombres (marge sur le prix de vente : 95 % au plus).",
     "saved": "Enregistré",
     "save": "Enregistrer",
     "contribute": "Contribuer à la Base de prix Mosaid",
-    "contributeHelp": "Vos prix d'achat et vos tarifs entrent, sans nom ni fournisseur, dans des médianes d'au moins 5 entreprises. Le propriétaire peut l'arrêter : vos chiffres sortent du calcul suivant."
+    "contributeHelp": "Anonyme, en médianes d'au moins 5 entreprises."
   },
   "base": {
     "name": "Base de prix Mosaid",
@@ -632,9 +635,9 @@
     "intro": "Vos propres listes de prix : une liste par fournisseur et par date, importée depuis son fichier Excel ou CSV. Les anciennes listes sont gardées. Aucun prix n’est appliqué sans votre accord.",
     "import": "Importer une liste",
     "recent": "Imports récents",
-    "noImportRight": "Importer un fichier demande le droit d’importer des données.",
+    "noImportRight": "Import non autorisé pour votre rôle.",
     "emptyTitle": "Aucune liste de prix",
-    "emptyHelp": "Importez le fichier de prix d’un fournisseur (Excel ou CSV) : vous choisissez les colonnes et vous voyez les erreurs ligne par ligne avant de valider.",
+    "emptyHelp": "Importez le fichier Excel ou CSV d'un fournisseur.",
     "name": "Liste",
     "date": "Date",
     "rows": "Articles : {{n}}",
@@ -653,9 +656,9 @@
       "title": "Mes listes de prix fournisseurs",
       "list": "Liste de prix de ce calcul",
       "none": "Aucune liste",
-      "noLists": "Vous n’avez pas encore importé de liste de prix.",
+      "noLists": "Aucune liste importée.",
       "goImport": "Importer une liste",
-      "help": "Le prix choisi est copié sur la ligne avec sa date : si la liste change plus tard, la ligne garde son prix.",
+      "help": "Prix copié sur la ligne avec sa date.",
       "unitHelp": "Seuls les articles dans l’unité de la ligne ({{unit}}) peuvent être utilisés.",
       "use": "Utiliser ce prix"
     }
@@ -684,11 +687,11 @@
   },
   "door": {
     "title": "Décrivez le travail",
-    "help": "Mosaid IA choisit le modèle et remplit les mesures. Les prix viennent de vos tarifs.",
+    "help": "Modèle et mesures, pas les prix.",
     "go": "Préparer le calcul",
     "more": "Autres aides de Mosaid IA",
     "startTitle": "Commencer un calcul",
-    "off": "Mosaid IA n'est pas activée pour ce module.",
+    "off": "Mosaid IA non activée.",
     "offline": "Pas de connexion : votre texte est gardé."
   }
 }
