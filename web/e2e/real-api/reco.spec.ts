@@ -64,7 +64,7 @@ test('Recommandés: profile -> ranked feed -> Masquer -> Masqués -> Suivre -> S
   // Masquer with a reason -> Masqués
   await other.getByRole('button', { name: 'Masquer' }).click();
   const hide = page.getByRole('dialog', { name: 'Masquer cet avis ?' });
-  await hide.getByLabel('Motif (facultatif)').selectOption('trop_loin');
+  await hide.getByRole('combobox', { name: 'Motif (facultatif)' }).selectOption('trop_loin');
   await hide.getByRole('button', { name: 'Masquer' }).click();
   await expect(page.getByRole('article', { name: 'AO 90/2026' })).toHaveCount(0);
   await tab(page, 'Masqués').click();

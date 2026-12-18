@@ -114,7 +114,7 @@ test.describe('win path', () => {
     await page.goto('/a/marches/appels-offres');
     await page.getByRole('link', { name: 'Nouveau' }).click();
     const create = page.getByRole('dialog', { name: "Nouvel appel d'offres" });
-    await create.getByLabel("Lien de l'avis").fill('https://www.marchespublics.gov.ma/index.php?refConsultation=E2E1');
+    await create.getByRole('textbox', { name: "Lien de l'avis" }).fill('https://www.marchespublics.gov.ma/index.php?refConsultation=E2E1');
     await create.getByLabel('Référence').fill('AO 40/2026');
     await create.getByLabel("Maître d'ouvrage", { exact: true }).fill('Commune Démo');
     await create.getByLabel('Objet').fill('Réhabilitation du marché municipal');
@@ -138,7 +138,7 @@ test.describe('win path', () => {
     await page.getByRole('tab', { name: 'Bordereau des prix' }).click();
     await page.getByRole('button', { name: 'Coller depuis un tableur' }).click();
     const paste = page.getByRole('dialog', { name: 'Coller des lignes' });
-    await paste.getByLabel('Lignes collées').fill(['N°\tDésignation\tUnité\tQuantité\tPrix unitaire HT', '\tSérie 100 — Terrassement', ...Array.from({ length: 7 }, (_, i) => `10${i + 1}\tFouille ${i + 1}\tm³\t1\t10,12`)].join('\n'));
+    await paste.getByRole('textbox', { name: 'Lignes collées' }).fill(['N°\tDésignation\tUnité\tQuantité\tPrix unitaire HT', '\tSérie 100 — Terrassement', ...Array.from({ length: 7 }, (_, i) => `10${i + 1}\tFouille ${i + 1}\tm³\t1\t10,12`)].join('\n'));
     await expect(paste.getByRole('table', { name: 'Aperçu' })).toBeVisible();
     await paste.getByRole('button', { name: 'Ajouter 8 lignes' }).click();
     const bpu = page.getByRole('table', { name: 'Bordereau des prix' });
