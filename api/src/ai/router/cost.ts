@@ -29,6 +29,10 @@ export interface UsageRecord {
   outcome: string;
   /** Why the router moved on (fallback / escalation reason code), when it did. */
   reason: string | null;
+  /** A failed attempt only: the upstream HTTP status (0 = no answer, network) when the adapter knows it. */
+  httpStatus?: number;
+  /** A failed attempt only: the provider's status word (e.g. RESOURCE_EXHAUSTED), never any other body text. */
+  upstreamReason?: string;
   inputTokens: number;
   outputTokens: number;
   cachedTokens: number;

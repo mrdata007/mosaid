@@ -271,7 +271,7 @@ function buildRouter(deps: RouterDeps, synthetic: boolean): ModelRouter {
     await reserveOnce(policy, { workflow, provider: target.provider, model: target.model, attempt });
     const started = now();
     const endpoint = target.provider === 'openai_compat' ? (target.endpoint ?? null) : null;
-    const record = (outcome: string, u: ChatUsage, model: string) => {
+    const record = (outcome: string, u: ChatUsage, model: string, failure: AdapterError | null = null) => {
       const ms = Math.max(0, now() - started);
       meters.push({ provider: target.provider, model, endpoint, attempt, outcome, inputTokens: u.inputTokens, outputTokens: u.outputTokens, ms,
         ...(u.thoughtsTokens ? { thoughtsTokens: u.thoughtsTokens } : {}),
@@ -285,6 +285,8 @@ function buildRouter(deps: RouterDeps, synthetic: boolean): ModelRouter {
         attempt,
         outcome,
         reason,
+        ...(failure?.status !== undefined ? { httpStatus: failure.status } : {}),
+        ...(failure?.reason !== undefined ? { upstreamReason: failure.reason } : {}),
         inputTokens: u.inputTokens,
         outputTokens: u.outputTokens,
         ...(u.thoughtsTokens ? { thoughtsTokens: u.thoughtsTokens } : {}),
@@ -300,7 +302,7 @@ function buildRouter(deps: RouterDeps, synthetic: boolean): ModelRouter {
       return answer;
     } catch (e) {
       const err = e instanceof AdapterError ? e : new AdapterError(signal.aborted ? 'model_timeout' : 'model_error');
-      record(err.code, err.usage, target.model);
+      record(err.code, err.usage, target.model, err);
       throw err;
     }
   }

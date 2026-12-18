@@ -1,9 +1,15 @@
 // Mosaid IA text chat message body: the optional `page` context (route ids + title only).
 import { describe, expect, it } from 'vitest';
-import { AI_USAGE_LEVELS, AI_USAGE_NEAR_PERCENT, isTextChatPage, TEXT_CHAT_PAGES, TextChatMessageBody, TextChatPage, textChatStatus } from '../src/index.js';
+import { AI_USAGE_LEVELS, AI_USAGE_NEAR_PERCENT, isTextChatPage, TEXT_CHAT_MODEL, TEXT_CHAT_PAGES, TextChatMessageBody, TextChatPage, textChatStatus } from '../src/index.js';
 
 const CONV = '00000000-0000-4000-8000-000000000101';
 const REC = '00000000-0000-4000-8000-000000000555';
+
+describe('TEXT_CHAT_MODEL', () => {
+  it('is Gemini Helium since 2026-12-18 (Google model code, no "4-")', () => {
+    expect(TEXT_CHAT_MODEL).toBe('gemini-helium');
+  });
+});
 
 describe('TextChatMessageBody.page', () => {
   it('is optional: an old client without page still parses', () => {

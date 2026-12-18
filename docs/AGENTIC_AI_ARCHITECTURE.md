@@ -27,9 +27,10 @@ deterministic code; a model never does arithmetic and never chooses the company.
    `app.ai_channel = '1'` marks model paths and blocks payroll (`app._payroll_wall`) and PIN-gated
    functions (`app._pin_ai`).
 7. Metering: `ai_budgets`, `ai_usage`, `app._ai_price`; a model without a price row cannot be used.
-8. Text chat (`api/src/text-chat/*`): Gemini generateContent, `gemini-4-hydrogen`, up to 4 tool rounds,
+8. Text chat (`api/src/text-chat/*`): Gemini generateContent, `gemini-helium` (since 2026-12-18; `gemini-4-hydrogen` 2026-12-14, now its fallback), up to 4 tool rounds,
    9 read-only tools executed by `runVoiceTool` in a forced READ ONLY session. History lives in the
-   browser only. No streaming, no fallback.
+   browser only. No streaming. Fallback since 2026-12-18: one call on `gemini-4-hydrogen` when Google answers
+   `gemini-helium` with an error (router rule, `api/src/ai/router/router.ts`).
 9. A model router already exists but is not wired (`api/src/ai/router/*`): workflows (including
    `actions_draft` and `actions_commit`, both `off`), providers (`anthropic`, `google`,
    `google_interactions`, `google_live`, `bedrock`, `fake`), a route table overridable by `AI_ROUTES`,
@@ -81,7 +82,7 @@ Build on `api/src/ai/router/*`; do not create a second router.
   `agent_plan` (tool selection and arguments), `agent_summary` (final wording), `doc_extract`
   (vision extraction). `actions_draft` and `actions_commit` stay and become the proposal and the
   post-approval wording steps.
-- **Default routes**: every agent workflow = `google` / `gemini-4-hydrogen` (thinking low);
+- **Default routes**: every agent workflow = `google` / `gemini-helium` (thinking low), fallback `gemini-4-hydrogen` (since 2026-12-18);
   `doc_extract` = today's inbox reader route. So with no configuration the behaviour and cost are
   those of today. Task routing to a small open model or a vision model is a route override in
   `AI_ROUTES`, validated at start.

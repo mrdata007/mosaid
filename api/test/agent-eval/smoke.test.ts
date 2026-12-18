@@ -18,7 +18,8 @@ const answer: FakeScript = ({ req }) => {
 function setup(script: FakeScript, overrides: Partial<Route> = {}) {
   const fake = fakeAdapter(script);
   const agent_plan: Route = {
-    ...DEFAULT_ROUTES.agent_plan, provider: 'fake', model: 'sample', options: { maxOutputTokens: 123 }, ...overrides,
+    // fallback: null stated (the default agent_plan has the Hydrogen fallback since 2026-12-18; the smoke refuses any).
+    ...DEFAULT_ROUTES.agent_plan, provider: 'fake', model: 'sample', options: { maxOutputTokens: 123 }, fallback: null, ...overrides,
   };
   const router = createRouter({ routes: { ...DEFAULT_ROUTES, agent_plan }, prices: {}, adapters: { fake }, log() {} });
   return { router, calls: fake.calls };

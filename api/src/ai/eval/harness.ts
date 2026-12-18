@@ -11,7 +11,7 @@ import { join, relative, resolve, sep } from 'node:path';
 import { aiChannel } from '../channel.js';
 import { estimateCostUsd } from '../router/cost.js';
 import type { Price } from '../router/routes.js';
-import { AdapterError, type ChatAdapter, type ChatAnswer, type ChatUsage, type ModelTarget, type ProviderName, type RouteOptions, type ToolDeclaration, type WorkflowName } from '../router/types.js';
+import { AdapterError, adapterErrorDetailText, type ChatAdapter, type ChatAnswer, type ChatUsage, type ModelTarget, type ProviderName, type RouteOptions, type ToolDeclaration, type WorkflowName } from '../router/types.js';
 
 export const LANGS = ['fr', 'ar', 'darija_latn', 'darija_arab'] as const;
 export type Lang = (typeof LANGS)[number];
@@ -59,9 +59,27 @@ export interface CaseResult {
   answerOk: boolean | null;
   pass: boolean;
   outcome: string;
+  /** A failed call: the upstream HTTP status (0 = network, no answer), when the adapter knows it. */
+  httpStatus?: number;
+  /** A failed call: the provider's status word (RESOURCE_EXHAUSTED, ...), never any other body text. */
+  upstreamReason?: string;
   latencyMs: number;
   usage: ChatUsage;
   costUsd: number | null;
+}
+
+/** What a failed case shows: "model_error (HTTP 429 RESOURCE_EXHAUSTED)", "model_timeout", "tool", "answer". */
+export function failureLabel(c: Pick<CaseResult, 'outcome' | 'toolOk' | 'httpStatus' | 'upstreamReason'>): string {
+  if (c.outcome === 'ok') return c.toolOk ? 'answer' : 'tool';
+  const detail = adapterErrorDetailText({ ...(c.httpStatus !== undefined ? { status: c.httpStatus } : {}), ...(c.upstreamReason !== undefined ? { reason: c.upstreamReason } : {}) });
+  return detail === null ? c.outcome : `${c.outcome} (${detail})`;
+}
+
+/** Failed cases grouped by label, most frequent first: [["model_error (HTTP 429 RESOURCE_EXHAUSTED)", 21], ...]. */
+export function failureCounts(cases: CaseResult[]): [string, number][] {
+  const m = new Map<string, number>();
+  for (const c of cases) if (!c.pass) m.set(failureLabel(c), (m.get(failureLabel(c)) ?? 0) + 1);
+  return [...m.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
 }
 
 export interface TargetResult {
@@ -187,7 +205,9 @@ export const runEval = aiChannel(async (suite: EvalSuite, targets: EvalTarget[],
         const latencyMs = Math.round(now() - started);
         const code = e instanceof AdapterError ? e.code : 'model_error';
         const usage = e instanceof AdapterError ? e.usage : ZERO;
-        results.push({ ...base, toolOk: false, answerOk: null, pass: false, outcome: code, latencyMs, usage, costUsd: estimateCostUsd(deps.prices, target.model, usage) });
+        // Only the status number and the status word: never the error message or anything from the body.
+        const detail = e instanceof AdapterError ? { ...(e.status !== undefined ? { httpStatus: e.status } : {}), ...(e.reason !== undefined ? { upstreamReason: e.reason } : {}) } : {};
+        results.push({ ...base, toolOk: false, answerOk: null, pass: false, outcome: code, ...detail, latencyMs, usage, costUsd: estimateCostUsd(deps.prices, target.model, usage) });
       } finally {
         clearTimeout(timer);
       }
@@ -265,10 +285,16 @@ export function renderReport(suite: EvalSuite, results: TargetResult[], meta: { 
   L.push('', '## By language (pass rate)', '');
   L.push(`| Model | ${LANGS.join(' | ')} |`, `|---|${LANGS.map(() => '---').join('|')}|`);
   for (const r of results) L.push(`| ${r.target.label} | ${LANGS.map((l) => { const xs = r.cases.filter((c) => c.lang === l); return pct(xs.filter((c) => c.pass).length, xs.length); }).join(' | ')} |`);
+  L.push('', '## Failure causes (counts; HTTP status and provider status word only)', '');
+  L.push('| Model | Failed | Causes |', '|---|---|---|');
+  for (const r of results) {
+    const counts = failureCounts(r.cases);
+    L.push(`| ${r.target.label} | ${r.cases.filter((c) => !c.pass).length} / ${r.cases.length} | ${counts.length === 0 ? 'none' : counts.map(([label, n]) => `${n} x ${label}`).join(', ')} |`);
+  }
   L.push('', '## Failures (case ids and outcome codes only)', '');
   for (const r of results) {
     const bad = r.cases.filter((c) => !c.pass);
-    L.push(`- **${r.target.label}**: ${bad.length === 0 ? 'none' : bad.map((c) => `${c.caseId} (${c.outcome === 'ok' ? (c.toolOk ? 'answer' : 'tool') : c.outcome})`).join(', ')}`);
+    L.push(`- **${r.target.label}**: ${bad.length === 0 ? 'none' : bad.map((c) => `${c.caseId} (${failureLabel(c)})`).join(', ')}`);
   }
   L.push('', '## Cost assumptions', '');
   L.push(`- Calls per company per month: ${Object.entries(suite.monthlyCalls).map(([w, n]) => `${w} ${n}`).join(', ')}.`);

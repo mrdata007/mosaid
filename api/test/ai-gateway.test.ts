@@ -91,8 +91,11 @@ describe('routes and endpoints', () => {
   it('a declared endpoint, even self-hosted, is approved for no workflow by default', () => {
     for (const w of WORKFLOWS) expect(APPROVED_ENDPOINTS[w], w).toEqual([]);
     expect(Object.isFrozen(APPROVED_ENDPOINTS) && Object.values(APPROVED_ENDPOINTS).every((l) => Object.isFrozen(l))).toBe(true);
-    const raw = JSON.stringify({ text_chat: { provider: 'openai_compat', model: 'qwen3-8b', endpoint: 'gpu1' } });
+    const raw = JSON.stringify({ text_chat: { provider: 'openai_compat', model: 'qwen3-8b', endpoint: 'gpu1', fallback: null } });
     expect(configError(() => loadRoutes(raw, { endpoints })).names).toEqual(['text_chat.provider']);
+    // Keeping the default Hydrogen fallback (2026-12-18) behind a zero-retention endpoint is refused as well.
+    const keepFallback = JSON.stringify({ text_chat: { provider: 'openai_compat', model: 'qwen3-8b', endpoint: 'gpu1' } });
+    expect(configError(() => loadRoutes(keepFallback, { endpoints })).names).toEqual(['text_chat.provider', 'text_chat.fallback.retention']);
     // As a fallback too.
     const fb = JSON.stringify({ inbox_read: { fallback: { provider: 'openai_compat', model: 'qwen3-vl', endpoint: 'gpu1' } } });
     expect(configError(() => loadRoutes(fb, { endpoints })).names).toContain('inbox_read.provider');
@@ -126,9 +129,10 @@ describe('routes and endpoints', () => {
 });
 
 describe('the agent workflows', () => {
-  it('agent_* = the text chat model and options (agent_plan: 2048 tokens); doc_extract = the inbox reader route', () => {
+  it('agent_* = the text chat model, options and fallback (agent_plan: 2048 tokens); doc_extract = the inbox reader route', () => {
     for (const w of ['agent_route', 'agent_plan', 'agent_summary'] as const) {
-      expect(DEFAULT_ROUTES[w]).toMatchObject({ provider: 'google', model: 'gemini-4-hydrogen', modelSource: 'fixed', fallback: null, options: { thinkingLevel: 'low' } });
+      expect(DEFAULT_ROUTES[w]).toMatchObject({ provider: 'google', model: 'gemini-helium', modelSource: 'fixed', options: { thinkingLevel: 'low' } });
+      expect(DEFAULT_ROUTES[w].fallback).toEqual({ provider: 'google', model: 'gemini-4-hydrogen', options: DEFAULT_ROUTES[w].options });
     }
     expect(DEFAULT_ROUTES.agent_route.options).toEqual(DEFAULT_ROUTES.text_chat.options);
     expect(DEFAULT_ROUTES.agent_summary.options).toEqual(DEFAULT_ROUTES.text_chat.options);
@@ -191,7 +195,7 @@ describe('gateway calls', () => {
     });
     const google = fakeAdapter(() => textAnswer('salut'), 'google');
     const r2 = createRouter({ routes: DEFAULT_ROUTES, adapters: { google }, prices: DEFAULT_PRICES, log: () => {} });
-    expect((await r2.complete('agent_route', ask('x'), sig(), OPEN)).metering).toMatchObject({ provider: 'google', model: 'gemini-4-hydrogen', endpoint: null, fellBack: false, inputTokens: 100, outputTokens: 20 });
+    expect((await r2.complete('agent_route', ask('x'), sig(), OPEN)).metering).toMatchObject({ provider: 'google', model: 'gemini-helium', endpoint: null, fellBack: false, inputTokens: 100, outputTokens: 20 });
   });
 
   it('runs every adapter call on the AI channel', async () => {
@@ -260,14 +264,22 @@ describe('structured output', () => {
     expect(JSON.stringify(logs)).not.toMatch(/virement|outil|SYSTEM-SECRET-TEXT/);
   });
 
-  it('still invalid after the repair -> invalid_model_output, everything spent on the error, no second repair', async () => {
+  it('still invalid after the repair -> the Hydrogen fallback once, still invalid -> invalid_model_output, everything spent on the error, no second repair', async () => {
     const google = fakeAdapter(() => textAnswer('pas du JSON'), 'google');
     const r = createRouter({ routes, adapters: { google }, prices: DEFAULT_PRICES, log: () => {} });
     const err = (await completeStructured<Plan>(r, 'agent_plan', ask('x'), Plan, sig(), OPEN).catch((e: unknown) => e)) as RouterError;
     expect(err).toBeInstanceOf(RouterError);
     expect(err.code).toBe('invalid_model_output');
-    expect(err.usage).toMatchObject({ inputTokens: 200, outputTokens: 40 });
-    expect(google.calls).toHaveLength(2);
+    expect(err.usage).toMatchObject({ inputTokens: 300, outputTokens: 60 });
+    // Helium, Helium's one repair, then Hydrogen (agent_plan's fallback since 2026-12-18); never a second repair.
+    expect(google.calls.map((c) => c.model)).toEqual(['gemini-helium', 'gemini-helium', 'gemini-4-hydrogen']);
+    // Without a fallback: the primary and its one repair only.
+    const g2 = fakeAdapter(() => textAnswer('pas du JSON'), 'google');
+    const noFallback = table({ agent_plan: { ...DEFAULT_ROUTES.agent_plan, fallback: null } });
+    const err2 = (await completeStructured<Plan>(createRouter({ routes: noFallback, adapters: { google: g2 }, prices: DEFAULT_PRICES, log: () => {} }), 'agent_plan', ask('x'), Plan, sig(), OPEN).catch((e: unknown) => e)) as RouterError;
+    expect(err2.code).toBe('invalid_model_output');
+    expect(err2.usage).toMatchObject({ inputTokens: 200, outputTokens: 40 });
+    expect(g2.calls).toHaveLength(2);
   });
 
   it('invalid after the repair -> the fallback once (doc_extract: Gemini, then Claude), checked again; then invalid_model_output', async () => {
@@ -340,9 +352,9 @@ describe('text chat through the gateway', () => {
     };
     const routes = loadRoutes(JSON.stringify({ actions_read: { model: 'gemini-4-neon' } }));
     const client = geminiTextChatClient(fetchFn, 'AIzaTEST', { routes });
-    await client.complete({ model: 'gemini-4-hydrogen', systemText: 's', messages: [user], tools: [], language: 'fr' }, sig());
-    await client.complete({ model: 'gemini-4-hydrogen', systemText: 's', messages: withResult, tools: [], language: 'fr' }, sig());
-    expect(urls.map((u) => u.split('/').pop())).toEqual(['gemini-4-hydrogen:generateContent', 'gemini-4-neon:generateContent']);
+    await client.complete({ model: 'gemini-helium', systemText: 's', messages: [user], tools: [], language: 'fr' }, sig());
+    await client.complete({ model: 'gemini-helium', systemText: 's', messages: withResult, tools: [], language: 'fr' }, sig());
+    expect(urls.map((u) => u.split('/').pop())).toEqual(['gemini-helium:generateContent', 'gemini-4-neon:generateContent']);
   });
 
   it('none of the text chat tools trips the router pay / RH guard (else every turn would be refused)', () => {
@@ -351,7 +363,7 @@ describe('text chat through the gateway', () => {
 
   it('a forbidden (pay / RH) tool in the answer never reaches the text chat', async () => {
     const fetchFn: TextChatFetch = async () => ({ ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ functionCall: { name: 'bulletin_paie', args: {} } }] } }] }) });
-    await expect(geminiTextChatClient(fetchFn, 'AIzaTEST').complete({ model: 'gemini-4-hydrogen', systemText: 's', messages: [{ role: 'user', parts: [{ kind: 'text', text: 'x' }] }], tools: [], language: 'fr' }, sig())).rejects.toThrow('text_chat_upstream');
+    await expect(geminiTextChatClient(fetchFn, 'AIzaTEST').complete({ model: 'gemini-helium', systemText: 's', messages: [{ role: 'user', parts: [{ kind: 'text', text: 'x' }] }], tools: [], language: 'fr' }, sig())).rejects.toThrow('text_chat_upstream');
   });
 
   it('the real client validates AI_ENDPOINTS / AI_ROUTES / AI_PRICES when built (the server start), never echoing a value', () => {

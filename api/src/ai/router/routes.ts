@@ -5,8 +5,12 @@
 //
 // Where each default comes from:
 //   voice_chat     voice-chat/live.ts LIVE_MODEL (Gemini Live, VOICE_CHAT=gemini)
-//   text_chat      contract TEXT_CHAT_MODEL + text-chat/client.ts (generateContent, Gemini 4 Hydrogen since 2026-12-14,
-//                  thinking level low, 1024 output tokens thinking included)
+//   text_chat      contract TEXT_CHAT_MODEL + text-chat/client.ts (generateContent; Gemini 4 Hydrogen 2026-12-14,
+//                  Gemini Helium 2026-12-18; thinking level low, 1024 output tokens thinking included). Fallback:
+//                  the same call on Hydrogen when Google answers Helium with an error (router.ts: an adapter
+//                  model_error = any non-2xx answer, e.g. a 400 / 403 / 404 refusing the model for our key, or a
+//                  network failure; for the agent's structured calls also an answer still invalid after the one
+//                  repair); never after the caller's own timeout, a budget refusal or a valid answer
 //   actions_read   the text chat's read tools (same model and call as text_chat)
 //   actions_draft  no model drafts today (MCP drafts are written by the customer's own assistant): off
 //   actions_commit no model commits today: off (the escalation below is ready, unused while off)
@@ -18,8 +22,9 @@
 //   tender_scan    no model today (procurement intelligence is rules only): off
 //   notice_parse   notice-reader: Claude, model from the platform switch (CLI default claude-haiku-5-5), 1 500 tokens
 //   nightly_summary finance agent V1 is template only, zero model calls: off
-//   agent_route / agent_plan / agent_summary  the agent (docs/AGENTIC_AI_ARCHITECTURE.md): the text chat's model and
-//                  options, so the agent costs what the chat costs (agent_plan may write a longer plan: 2048)
+//   agent_route / agent_plan / agent_summary  the agent (docs/AGENTIC_AI_ARCHITECTURE.md): the text chat's model,
+//                  options and Hydrogen fallback, so the agent costs what the chat costs (agent_plan may write a
+//                  longer plan: 2048)
 //   doc_extract    vision extraction: exactly the inbox reader's route (Gemini 4 Neon, Claude Opus backup)
 import { z } from '@erp/contract';
 import { PROVIDERS, REASONING_EFFORTS, THINKING_LEVELS, TIERS, WORKFLOWS, type EndpointTable, type ModelTarget, type ProviderName, type ReasoningEffort, type Route, type RouteTable, type Tier, type WorkflowName } from './types.js';
@@ -34,10 +39,28 @@ const INBOX_READER: Route = {
   envSwitch: 'INBOX_READER',
 };
 
+/**
+ * Mosaid IA's model since Ali 2026-12-18 (Gemini Helium, GA, same price as Hydrogen). Helium thinks at level
+ * 'high' by default and thinking counts inside maxOutputTokens: level 'low' stays, exactly as on Hydrogen.
+ * No temperature / topP / topK (fixed on Helium) and never a thinkingBudget (Helium answers 400).
+ */
+const HELIUM = 'gemini-helium';
+/** The previous model (2026-12-14), kept as the fallback in case Google refuses Helium for our key. */
+const HYDROGEN = 'gemini-4-hydrogen';
+/** A Mosaid IA route: Helium first, the same options on Hydrogen when Google answers Helium with an error. */
+const mosaidIa = (maxOutputTokens: number, envSwitch?: string): Route => ({
+  provider: 'google',
+  model: HELIUM,
+  modelSource: 'fixed',
+  options: { maxOutputTokens, thinkingLevel: 'low' },
+  fallback: { provider: 'google', model: HYDROGEN, options: { maxOutputTokens, thinkingLevel: 'low' } },
+  ...(envSwitch !== undefined ? { envSwitch } : {}),
+});
+
 export const DEFAULT_ROUTES: RouteTable = {
   voice_chat: { provider: 'google_live', model: 'gemini-3.8-live', modelSource: 'fixed', options: {}, fallback: null, envSwitch: 'VOICE_CHAT' },
-  text_chat: { provider: 'google', model: 'gemini-4-hydrogen', modelSource: 'fixed', options: { maxOutputTokens: 1024, thinkingLevel: 'low' }, fallback: null, envSwitch: 'TEXT_CHAT' },
-  actions_read: { provider: 'google', model: 'gemini-4-hydrogen', modelSource: 'fixed', options: { maxOutputTokens: 1024, thinkingLevel: 'low' }, fallback: null, envSwitch: 'TEXT_CHAT' },
+  text_chat: mosaidIa(1024, 'TEXT_CHAT'),
+  actions_read: mosaidIa(1024, 'TEXT_CHAT'),
   actions_draft: { ...OFF, modelSource: 'fixed', fallback: null },
   actions_commit: {
     ...OFF,
@@ -51,9 +74,9 @@ export const DEFAULT_ROUTES: RouteTable = {
   tender_advice: { provider: 'anthropic', model: null, modelSource: 'company_switch', options: { reasoningEffort: 'medium', maxOutputTokens: 2_000 }, fallback: null },
   notice_parse: { provider: 'anthropic', model: null, modelSource: 'platform_switch', options: { reasoningEffort: 'medium', maxOutputTokens: 1_500 }, fallback: null },
   nightly_summary: { ...OFF, modelSource: 'fixed', fallback: null },
-  agent_route: { provider: 'google', model: 'gemini-4-hydrogen', modelSource: 'fixed', options: { maxOutputTokens: 1024, thinkingLevel: 'low' }, fallback: null },
-  agent_plan: { provider: 'google', model: 'gemini-4-hydrogen', modelSource: 'fixed', options: { maxOutputTokens: 2048, thinkingLevel: 'low' }, fallback: null },
-  agent_summary: { provider: 'google', model: 'gemini-4-hydrogen', modelSource: 'fixed', options: { maxOutputTokens: 1024, thinkingLevel: 'low' }, fallback: null },
+  agent_route: mosaidIa(1024),
+  agent_plan: mosaidIa(2048),
+  agent_summary: mosaidIa(1024),
   doc_extract: structuredClone(INBOX_READER),
 };
 
@@ -182,7 +205,7 @@ export interface Price {
 }
 
 /**
- * Same figures as the database (app._ai_price 0219 / 1520, voice 0225 text rates). Models not listed have no
+ * Same figures as the database (app._ai_price 0219 / 1520 / 1545 / 1573, voice 0225 text rates). Models not listed have no
  * known price: their cost shows as unknown until AI_PRICES (or the harness --prices file) gives one.
  */
 export const DEFAULT_PRICES: Record<string, Price> = {
@@ -192,6 +215,9 @@ export const DEFAULT_PRICES: Record<string, Price> = {
   'gemini-4-neon': { input: 3, output: 15, cachedInput: 0.3 },
   // Text chat since 2026-12-14 (app._ai_price 1520). Third-party pricing pages: unconfirmed against Google's page, 2026-12-14.
   'gemini-4-hydrogen': { input: 1.5, output: 7.5, cachedInput: 0.075 },
+  // Mosaid IA since 2026-12-18 (app._ai_price 1573). Google's Gemini Helium page, read 2026-12-18 (global, standard):
+  // the same figures as Hydrogen. Hydrogen stays: it is Helium's fallback.
+  'gemini-helium': { input: 1.5, output: 7.5, cachedInput: 0.075 },
   // Migration 1545: Hetzner EUR list prices at 1.15 USD/EUR for internal metering.
   'Qwen/Qwen4-35B-A3B': { input: 0.06325, output: 0.3795, cachedInput: 0.0115 },
   'zai-org/GLM-5.3-Flash': { input: 0.115, output: 0.46, cachedInput: 0.02875 },
@@ -290,6 +316,9 @@ export function validateRoutes(table: RouteTable, opts: ValidateOptions = {}): v
     if (r.provider !== 'off' && targets.some(([t]) => !targetApproved(w, t))) bad.push(`${w}.provider`);
     // The fallback never weakens the data terms of the primary.
     if (r.fallback && !fallbackKeepsTerms(r, r.fallback, opts.endpoints ?? new Map())) bad.push(`${w}.fallback.retention`);
+    // A fallback equal to its primary (same provider, model, endpoint) is only a second identical paid call:
+    // e.g. {"text_chat":{"model":"gemini-4-hydrogen"}} without "fallback": null. Refused at start.
+    if (r.fallback && r.model !== null && r.fallback.provider === r.provider && r.fallback.model === r.model && (r.fallback.endpoint ?? null) === (r.endpoint ?? null)) bad.push(`${w}.fallback.same`);
     // The fake adapter answers scripted text: never on a production server.
     if (opts.production && targets.some(([t]) => t.provider === 'fake')) bad.push(`${w}.fake`);
     // A null model is only allowed where a switch names it at run time.

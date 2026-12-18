@@ -6,6 +6,10 @@
 // For each scenario it holds the input, Google's scripted reply, the exact request (URL, method, headers
 // with the key replaced by <KEY>, body string) and the parsed answer. This test replays every scenario
 // through today's client and requires the same bytes and the same answer. No network, no key, no cost.
+//
+// 2026-12-18 (Mosaid IA on gemini-helium): the only edit to the fixture is the model name, in each scenario's input
+// and in the request URL path (gemini-4-hydrogen -> gemini-helium). Headers and body bytes are unchanged: the model
+// name is not in the body.
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { geminiTextChatClient, realGeminiTextChatClient, type TextChatFetch, type TextChatModelAnswer, type TextChatModelRequest } from '../src/text-chat/client.js';

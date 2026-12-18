@@ -1,5 +1,5 @@
 // Gemini generateContent for the router (plain fetch: no SDK, no new package). Any Gemini model name
-// (gemini-4-hydrogen for the text chat since 2026-12-14, others for the evaluation), a thinking level, tools,
+// (gemini-helium for Mosaid IA since 2026-12-18 with gemini-4-hydrogen as its fallback, others for the evaluation), a thinking level, tools,
 // structured output, page images / PDFs. COSTS MONEY on every call: built only with a key from the
 // environment, never in tests (tests pass a fake fetch).
 //
@@ -9,7 +9,7 @@
 // can reuse the prefix; cachedContentTokenCount is read back as cached tokens.
 import { aiChannel } from '../../channel.js';
 import { MODEL_DOCUMENT_MIMES } from '../../client.js';
-import { AdapterError, type ChatAdapter, type ChatAnswer, type ChatMessage, type ChatRequest, type ChatUsage, type RouteOptions, type ToolCall } from '../types.js';
+import { AdapterError, UPSTREAM_REASON_RE, type ChatAdapter, type ChatAnswer, type ChatMessage, type ChatRequest, type ChatUsage, type RouteOptions, type ToolCall } from '../types.js';
 
 export const GOOGLE_GENERATE_BASE = 'https://generativelanguage.googleapis.com/v1beta/models/';
 
@@ -64,6 +64,20 @@ export function buildGoogleBody(options: RouteOptions, req: ChatRequest): Record
   };
 }
 
+/**
+ * Google's error.status word from an error body ({"error": {"code": 429, "status": "RESOURCE_EXHAUSTED", ...}}),
+ * only when it is an upper-case word; nothing else of the body is read or kept (message, details: never).
+ */
+export async function upstreamReason(res: { json(): Promise<unknown> }): Promise<{ reason?: string }> {
+  try {
+    const body = (await res.json()) as { error?: { status?: unknown } } | null;
+    const s = body && typeof body === 'object' ? body.error?.status : undefined;
+    return typeof s === 'string' && UPSTREAM_REASON_RE.test(s) ? { reason: s } : {};
+  } catch {
+    return {};
+  }
+}
+
 function stopOf(finish: unknown, blocked: boolean, hasCalls: boolean): string {
   if (blocked) return 'refusal';
   if (finish === 'MAX_TOKENS') return 'max_tokens';
@@ -90,9 +104,11 @@ export function googleAdapter(fetchFn: HttpFetch, apiKey: string): ChatAdapter {
           signal,
         });
       } catch {
-        throw new AdapterError(signal.aborted ? 'model_timeout' : 'model_error');
+        // No answer at all: a timeout (our abort) or a network failure (status 0).
+        if (signal.aborted) throw new AdapterError('model_timeout');
+        throw new AdapterError('model_error', undefined, { status: 0 });
       }
-      if (!res.ok) throw new AdapterError('model_error');
+      if (!res.ok) throw new AdapterError('model_error', undefined, { status: res.status, ...(await upstreamReason(res)) });
       let data: GenerateResponse;
       try {
         data = (await res.json()) as GenerateResponse;
