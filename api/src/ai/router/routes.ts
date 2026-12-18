@@ -28,7 +28,7 @@
 //   doc_extract    vision extraction: exactly the inbox reader's route (Gemini 4 Neon, Claude Opus backup)
 //
 // 2026-12-18 (Ali): the five Mosaid IA workflows think by the company's PLAN, decided per request by the router
-// (THINKING_BY_PLAN below, per workflow class: Basic low, Pro medium, Marchés xhigh) with an output cap that grows
+// (THINKING_BY_PLAN below, per workflow class: Basic low, Pro medium, Marchés medium) with an output cap that grows
 // with the level. The routes' own options (low, 1024 / 2048) stay the Basic baseline: what is sent when the plan is
 // unknown.
 import { z, type AiCreditStatus, type PlanTierValue, type PricingTier } from '@erp/contract';
@@ -104,14 +104,15 @@ export const MOSAID_IA_WORKFLOWS: readonly WorkflowName[] = Object.freeze(Object
 
 /**
  * THE one place that says how hard Mosaid IA thinks, per workflow class and plan: one cell = one line to change.
- * PROVISIONAL values = Ali's order of 2026-12-18, literally, for both classes: Basic (tier atelier) low, Pro medium,
- * Marchés xhigh (the most Google offers on Gemini Helium).
+ * Ali's decision of 2026-12-18, both classes: Basic (tier atelier) low, Pro medium, Marchés medium. Helium on every plan.
+ * Marchés medium until an analysis test shows xhigh helps (measured 2026-12-18: xhigh 71 % vs 95 % on tool choice).
+ * The xhigh machinery stays in the code (levels list, xhighAllowed check, cap table) but no cell uses it.
  *
  * MEASURED 2026-12-18 (real run by the lead, Helium, the 38 fictitious prompts; report docs/launch/ai-eval-effort-levels-2026-12-18.md,
  * not part of this change):
  * tool selection low 95 %, medium 95 %, xhigh 71 % (11 wrong-tool failures). Deeper thinking did NOT help tool choice
  * and xhigh made it clearly worse. The set measures tool choice on short prompts only, not depth of analysis.
- * Recommendation pending Ali's decision: tools = low / medium / medium until an analysis test exists.
+ * This is why Marchés is medium, not xhigh (the first order of 2026-12-18 was xhigh).
  *
  * An unknown or missing plan, and a company still in its free trial, get Basic's level (fail cheap). Read on every
  * request from the company's credit status (the caller reads it just before the call, nothing cached), so an upgrade
@@ -121,12 +122,12 @@ export const THINKING_BY_PLAN: Readonly<Record<ThinkingClass, Readonly<Record<Pl
   tools: Object.freeze({
     atelier: 'low',
     pro: 'medium',
-    marches: 'xhigh', // MEASURED: 71 % vs 95 % at low / medium on tool selection. Recommended: 'medium'.
+    marches: 'medium', // Not xhigh until an analysis test shows it helps (xhigh 71 % vs 95 % on tool choice, 2026-12-18).
   }),
   reasoning: Object.freeze({
     atelier: 'low',
     pro: 'medium',
-    marches: 'xhigh',
+    marches: 'medium', // Same reason. Raising a cell above medium also needs a new migration (1575 reserves 4 x 2048).
   }),
 });
 

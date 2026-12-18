@@ -94,8 +94,8 @@ export type TextChatFetch = (
  * set measured on Hydrogen (95 % pass, 128 output tokens per call on average, thinking included; not yet measured on
  * Helium). 4 rounds x 1024 = the 4 096 output tokens the database reserves per Basic question.
  * 2026-12-18 (Ali): the level follows the company's plan: Basic low (this config), Pro medium with 2048 tokens,
- * Marchés xhigh with 8192 (routes.ts THINKING_BY_PLAN / THINKING_OUTPUT_CAP, applied by the router on each call; the
- * database reserves 4 rounds x that cap per question, migration 1575). No quality gain is measured at medium / xhigh.
+ * Marchés medium with 2048 (routes.ts THINKING_BY_PLAN / THINKING_OUTPUT_CAP, applied by the router on each call; the
+ * database reserves 4 rounds x that cap per question, migration 1575). No quality gain is measured at medium.
  * No temperature, topP, topK (Gemini 4 ignores them, Helium fixes them) and never a thinkingBudget (Helium answers 400).
  */
 export const TEXT_CHAT_GENERATION_CONFIG = { maxOutputTokens: 1024, thinkingConfig: { thinkingLevel: 'low' } } as const;

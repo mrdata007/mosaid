@@ -1,4 +1,4 @@
-// Mosaid IA thinking effort by plan (Ali 2026-12-18): the map (workflow class x tier), the request body of each level
+// Mosaid IA thinking effort by plan (Ali 2026-12-18: Basic low, Pro medium, Marchés medium; xhigh unused): the map (workflow class x tier), the request body of each level
 // (only maxOutputTokens + thinkingLevel), the caps, the Hydrogen fallback level, the database's worst-case reservation
 // (migration 1575) against the map, a downgrade / upgrade on the next request, and the pay wall / ai_data gate still in
 // force. Fake fetch only: no network, no key, no cost.
@@ -40,8 +40,9 @@ function recorder(fail: string[] = []) {
 const base = (w: WorkflowName) => DEFAULT_ROUTES[w].options.maxOutputTokens!;
 
 describe('the map: workflow class x plan (provisional = Ali 2026-12-18 for both classes)', () => {
-  it('Basic low, Pro medium, Marchés xhigh in both classes; five workflows in two classes', () => {
-    for (const c of THINKING_CLASSES) expect(THINKING_BY_PLAN[c]).toEqual({ atelier: 'low', pro: 'medium', marches: 'xhigh' });
+  it('Basic low, Pro medium, Marchés medium in both classes (no cell uses xhigh); five workflows in two classes', () => {
+    for (const c of THINKING_CLASSES) expect(THINKING_BY_PLAN[c]).toEqual({ atelier: 'low', pro: 'medium', marches: 'medium' });
+    for (const c of THINKING_CLASSES) expect(Object.values(THINKING_BY_PLAN[c])).not.toContain('xhigh');
     expect(THINKING_CLASS_OF).toEqual({ text_chat: 'tools', actions_read: 'tools', agent_route: 'tools', agent_plan: 'reasoning', agent_summary: 'reasoning' });
     expect([...MOSAID_IA_WORKFLOWS].sort()).toEqual(['actions_read', 'agent_plan', 'agent_route', 'agent_summary', 'text_chat']);
     expect(Object.keys(THINKING_BY_PLAN.tools).sort()).toEqual([...PLAN_TIERS].sort());
@@ -52,7 +53,7 @@ describe('the map: workflow class x plan (provisional = Ali 2026-12-18 for both 
       expect(planThinkingLevel(c, 'atelier')).toBe('low');
       expect(planThinkingLevel(c, 'basic')).toBe('low');
       expect(planThinkingLevel(c, 'pro')).toBe('medium');
-      expect(planThinkingLevel(c, 'marches')).toBe('xhigh');
+      expect(planThinkingLevel(c, 'marches')).toBe('medium');
       expect(planThinkingLevel(c, 'trial')).toBe('low');
       expect(planThinkingLevel(c, undefined)).toBe('low');
       expect(planThinkingLevel(c, null)).toBe('low');
@@ -80,7 +81,7 @@ describe('caps scale with the level; the answer room never shrinks', () => {
 
 describe('the request Google receives', () => {
   it.each([
-    ['basic', BASIC, 'low'], ['trial', TRIAL, 'low'], ['pro', PRO, 'medium'], ['marches', MARCHES, 'xhigh'], ['no credit status', undefined, 'low'],
+    ['basic', BASIC, 'low'], ['trial', TRIAL, 'low'], ['pro', PRO, 'medium'], ['marches', MARCHES, 'medium'], ['no credit status', undefined, 'low'],
   ] as const)('%s: every Mosaid IA workflow sends only maxOutputTokens + thinkingLevel of its level', async (_n, credits, level) => {
     for (const w of MOSAID_IA_WORKFLOWS) {
       const { bodies, router } = recorder();
@@ -101,11 +102,11 @@ describe('the request Google receives', () => {
     expect(DEFAULT_ROUTES.text_chat.options).toEqual({ maxOutputTokens: 1024, thinkingLevel: 'low' });
   });
 
-  it('Marchés at 80 % thinks low and is not refused; inconsistent xhighAllowed=false also falls to low', async () => {
-    for (const credits of [{ ...MARCHES, throttleState: 'warning_80', xhighAllowed: false }, { ...MARCHES, xhighAllowed: false }] as Credits[]) {
+  it('Marchés at 80 % thinks low and is not refused; xhighAllowed=false changes nothing (medium needs no xhigh right)', async () => {
+    for (const [credits, level, cap] of [[{ ...MARCHES, throttleState: 'warning_80', xhighAllowed: false }, 'low', 1024], [{ ...MARCHES, xhighAllowed: false }, 'medium', 2048]] as [Credits, string, number][]) {
       const { bodies, router } = recorder();
       await router.complete('text_chat', ask(), sig(), { policy: policy(credits) });
-      expect(bodies[0]!.body.generationConfig).toEqual({ maxOutputTokens: 1024, thinkingConfig: { thinkingLevel: 'low' } });
+      expect(bodies[0]!.body.generationConfig).toEqual({ maxOutputTokens: cap, thinkingConfig: { thinkingLevel: level } });
     }
     const { bodies, router } = recorder();
     await expect(router.complete('text_chat', ask(), sig(), { policy: policy({ ...MARCHES, throttleState: 'exhausted', xhighAllowed: false }) })).rejects.toMatchObject({ code: 'budget_exceeded' });
@@ -115,8 +116,8 @@ describe('the request Google receives', () => {
   it('a downgrade or an upgrade changes the very next request (nothing cached)', async () => {
     const { bodies, router } = recorder();
     for (const c of [PRO, BASIC, MARCHES, PRO, BASIC]) await router.complete('text_chat', ask(), sig(), { policy: policy(c) });
-    expect(bodies.map((b) => (b.body.generationConfig as { thinkingConfig: { thinkingLevel: string } }).thinkingConfig.thinkingLevel)).toEqual(['medium', 'low', 'xhigh', 'medium', 'low']);
-    expect(bodies.map((b) => (b.body.generationConfig as { maxOutputTokens: number }).maxOutputTokens)).toEqual([2048, 1024, 8192, 2048, 1024]);
+    expect(bodies.map((b) => (b.body.generationConfig as { thinkingConfig: { thinkingLevel: string } }).thinkingConfig.thinkingLevel)).toEqual(['medium', 'low', 'medium', 'medium', 'low']);
+    expect(bodies.map((b) => (b.body.generationConfig as { maxOutputTokens: number }).maxOutputTokens)).toEqual([2048, 1024, 2048, 2048, 1024]);
   });
 });
 
@@ -129,7 +130,7 @@ describe('the Hydrogen fallback: low everywhere (the one proven level, review of
   });
 
   it.each([
-    ['basic', BASIC, 'low', 'low'], ['trial', TRIAL, 'low', 'low'], ['pro', PRO, 'medium', 'low'], ['marches', MARCHES, 'xhigh', 'low'],
+    ['basic', BASIC, 'low', 'low'], ['trial', TRIAL, 'low', 'low'], ['pro', PRO, 'medium', 'low'], ['marches', MARCHES, 'medium', 'low'],
   ] as const)('%s: Helium fails (503), Hydrogen is sent low with the route\'s own cap, never above the primary', async (_n, credits, primary, fallback) => {
     for (const w of MOSAID_IA_WORKFLOWS) {
       const { bodies, router } = recorder(['gemini-helium']);
@@ -164,7 +165,10 @@ describe('the database reserves the new worst case (migration 1575)', () => {
       // One agent call (reserved alone) fits in the same hold, agent_plan's extra 1024 included.
       expect(4 * perRound(tier)).toBeGreaterThanOrEqual(maxCall(tier));
     }
-    expect([perRound('atelier'), perRound('pro'), perRound('marches')]).toEqual([1024, 2048, 8192]);
+    expect([perRound('atelier'), perRound('pro'), perRound('marches')]).toEqual([1024, 2048, 2048]);
+    // The hold is sized for medium: a Marchés cell raised to xhigh (8192) would fail the check above until a new
+    // migration reserves 4 x 8192 first.
+    expect(perRound('marches')).toBeLessThan(THINKING_OUTPUT_CAP.xhigh);
   });
 
   it('only the text_chat worst case changes in _ai_budget_reserve; Basic stays 120 000 in + 4 096 out', () => {
@@ -172,7 +176,7 @@ describe('the database reserves the new worst case (migration 1575)', () => {
     const usd = (out: number) => estimateCostUsd(DEFAULT_PRICES, 'gemini-helium', { inputTokens: 120_000, outputTokens: out, cachedTokens: 0, cacheWriteTokens: 0 })!;
     expect(usd(4 * perRound('atelier'))).toBeCloseTo(0.21072, 9);
     expect(usd(4 * perRound('pro'))).toBeCloseTo(0.24144, 9);
-    expect(usd(4 * perRound('marches'))).toBeCloseTo(0.42576, 9);
+    expect(usd(4 * perRound('marches'))).toBeCloseTo(0.24144, 9);
   });
 });
 

@@ -1,6 +1,6 @@
 // 1575 (Ali 2026-12-18): Mosaid IA thinks by plan, so a text chat hold (the chat's turn, each agent model call) is
 // reserved at the worst case of the company's tier: 120 000 in + 4 x the tier's output cap (Basic / trial 1024, Pro 2048,
-// Marchés 8192; api/src/ai/router/routes.ts THINKING_OUTPUT_CAP). A change of tier applies to the next reservation.
+// Marchés 2048 like Pro (medium; xhigh unused); api/src/ai/router/routes.ts THINKING_OUTPUT_CAP). A change of tier applies to the next reservation.
 // Every other task and app._ai_worst_case are unchanged. Test values only.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -38,7 +38,7 @@ async function holdWorst(): Promise<number> {
 }
 
 describe('1575 text chat worst case by tier', () => {
-  it('_text_chat_worst_case: trial and Basic 4 x 1024, Pro 4 x 2048, Marchés 4 x 8192; unknown company = Basic', async () => {
+  it('_text_chat_worst_case: trial and Basic 4 x 1024, Pro and Marchés 4 x 2048; unknown company = Basic', async () => {
     const worst = async () => Number((await t.asAdmin((q) => q<{ w: string }>(`SELECT app._text_chat_worst_case($1, $2)::text AS w`, [A.companyId, MODEL])))[0]!.w);
     await setPlan('trial', 'marches');
     expect(await worst()).toBe(usd(4_096));
@@ -47,7 +47,7 @@ describe('1575 text chat worst case by tier', () => {
     await setPlan('active', 'pro');
     expect(await worst()).toBe(usd(8_192));
     await setPlan('active', 'marches');
-    expect(await worst()).toBe(usd(32_768));
+    expect(await worst()).toBe(usd(8_192));
     const none = await t.asAdmin((q) => q<{ w: string }>(`SELECT app._text_chat_worst_case($1, $2)::text AS w`, [randomUUID(), MODEL]));
     expect(Number(none[0]!.w)).toBe(usd(4_096));
     // The generic worst case (status bar, other callers) is unchanged.
@@ -59,7 +59,9 @@ describe('1575 text chat worst case by tier', () => {
     await setPlan('active', 'atelier');
     expect(await holdWorst()).toBe(usd(4_096));
     await setPlan('active', 'marches');
-    expect(await holdWorst()).toBe(usd(32_768));
+    expect(await holdWorst()).toBe(usd(8_192));
+    await setPlan('active', 'atelier');
+    expect(await holdWorst()).toBe(usd(4_096));
     await setPlan('active', 'pro');
     expect(await holdWorst()).toBe(usd(8_192));
     await setPlan('active', 'atelier');
@@ -68,14 +70,15 @@ describe('1575 text chat worst case by tier', () => {
 
   it('a Marchés turn that would not fit its worst case under the cap is refused (no overspend by design)', async () => {
     await setPlan('active', 'marches');
-    // Leave less than one Marchés worst case (0.42576 USD) but more than a Basic one (0.21072 USD) under the cap.
+    // Leave less than one Marchés worst case (0.24144 USD) but more than a Basic one (0.21072 USD) under the cap.
     const cap = Number((await t.asAdmin((q) => q<{ c: string }>(`SELECT cap_micro::text AS c FROM app._credit_balance($1)`, [A.companyId])))[0]!.c);
-    const spend = cap - 300_000;
+    const spend = cap - 230_000;
     await t.asAdmin((q) => q(`INSERT INTO ai_usage(company_id,user_id,task,model,input_tokens,output_tokens,cost_micro_usd,outcome)
       VALUES ($1,$2,'tender_read','gemini-4-hydrogen',1,1,$3,'ok')`, [A.companyId, A.userIds.owner, spend]));
     await expect(t.asUser(owner(), (q) => q(`SELECT limited FROM app.text_chat_begin($1, 100, 1000, $2::uuid)`, [MODEL, randomUUID()]))).rejects.toThrow(/ai_budget_exceeded/);
-    // Before 1575 the same turn was reserved at 0.21072 USD and would have been let in with 0.30 USD left.
-    expect(usd(4_096)).toBeLessThan(300_000);
+    // Before 1575 the same turn was reserved at 0.21072 USD and would have been let in with 0.23 USD left.
+    expect(usd(4_096)).toBeLessThan(230_000);
+    expect(usd(8_192)).toBeGreaterThan(230_000);
     expect(await t.asAdmin((q) => q(`SELECT 1 FROM app.ai_credit_holds WHERE company_id=$1`, [A.companyId]))).toEqual([]);
   });
 });

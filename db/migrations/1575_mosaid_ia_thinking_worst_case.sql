@@ -1,20 +1,22 @@
--- 1575: Mosaid IA thinks by plan (Ali, 2026-12-18): Basic (atelier) low, Pro medium, Marchés xhigh, decided per request
+-- 1575: Mosaid IA thinks by plan (Ali, 2026-12-18): Basic (atelier) low, Pro medium, Marchés medium, decided per request
 -- in the API router (api/src/ai/router/routes.ts THINKING_BY_PLAN, THINKING_OUTPUT_CAP). REVIEW STOP: AI path (paid
 -- calls), budget.
 --
 -- Why: Gemini counts thinking tokens inside maxOutputTokens and bills them as output, so the output cap of one call
--- grows with the level (1024 low, 2048 medium, 8192 xhigh; the agent's plan step gets the same extra room on top of its
--- 2048). The text chat's worst case (0850: 120 000 in + 4 096 out = four rounds x 1024) no longer covers a Pro or a
--- Marchés turn, so a reservation could be smaller than what the turn may cost. This migration reserves each text chat
+-- grows with the level (1024 low, 2048 medium; the agent's plan step gets the same extra room on top of its 2048).
+-- xhigh is not used by any plan (Marchés medium until an analysis test shows xhigh helps; measured 2026-12-18: xhigh 71 %
+-- vs 95 % on tool choice). The text chat's worst case (0850: 120 000 in + 4 096 out = four rounds x 1024) no longer
+-- covers a Pro or a Marchés turn, so a reservation could be smaller than what the turn may cost. This migration reserves each text chat
 -- hold (the chat's turn and each agent model call: both go through text_chat_begin -> _ai_budget_reserve 'text_chat')
 -- at the worst case of the company's tier:
 --   trial, atelier (Basic): 120 000 in + 4 096 out  (4 x 1024, unchanged: 0.21072 USD on Helium)
 --   pro:                    120 000 in + 8 192 out  (4 x 2048: 0.24144 USD)
---   marches:                120 000 in + 32 768 out (4 x 8192: 0.42576 USD)
+--   marches:                120 000 in + 8 192 out  (4 x 2048, like Pro: 0.24144 USD)
 -- The tier is read from the company at reservation time, so an upgrade or a downgrade applies on the next request.
 -- Each tier's figure is the largest cap that tier can get over both workflow classes (tools, reasoning) of the API's
 -- map; api/test/ai-thinking-by-plan.test.ts fails if the map ever asks for more than this reserves. Lowering a cell of
--- the map needs no migration (a larger reservation than needed is safe; the unused part is released at settlement).
+-- the map needs no migration (a larger reservation than needed is safe; the unused part is released at settlement);
+-- RAISING one (e.g. Marchés to xhigh, 4 x 8192) needs a new migration first, and that test says so.
 --
 -- What does NOT change: credits (a text chat turn still deducts 1 credit, app._credit_level('text_chat') = 'low'),
 -- prices, the cost cap, app._ai_worst_case (still read by text_chat_status and the other tasks), every other task.
@@ -29,7 +31,7 @@ CREATE OR REPLACE FUNCTION app._text_chat_worst_case(p_company uuid, p_model tex
   AS $$
     SELECT app._ai_cost_micro(p_model, 120000,
       4 * CASE WHEN c.plan_state = 'trial' THEN 1024
-               WHEN c.plan_tier = 'marches' THEN 8192
+               WHEN c.plan_tier = 'marches' THEN 2048
                WHEN c.plan_tier = 'pro' THEN 2048
                ELSE 1024 END,
       0, 0)
