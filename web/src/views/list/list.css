@@ -616,6 +616,7 @@
 
 .o-list [data-num] {
   text-align: end;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Dates and document identifiers align with their headings. Keep the reading order of phone cards. */
@@ -1061,4 +1062,25 @@ html[data-customer] .o-list:not([data-phone-cards]) :is(th, td)[data-tabular] {
     min-block-size: var(--mo-s-10);
     padding-inline: var(--mo-s-3);
   }
+}
+
+/* BUG-054 / BUG-056: non-Bureau customer list tap targets (44px), unclipped checkbox header, flush search toggle. */
+html[data-customer] .o-list-view .o-list__col-check { inline-size: var(--design-hit); }
+html[data-customer] .o-list-view .o-list .o-list__check { padding-inline: 0; }
+html[data-customer] .o-list-view .o-list__select {
+  display: inline-grid;
+  place-items: center;
+  min-inline-size: var(--design-hit);
+  min-block-size: var(--design-hit);
+}
+html[data-customer] .o-list-view .o-list__sort {
+  min-inline-size: var(--design-hit);
+  min-block-size: var(--design-hit);
+}
+html[data-customer] .o-list-view .o-list thead th:has(> .o-list__sort) { padding-block: 0; }
+html[data-customer] .o-list-view .o-searchview > .o-dropdown { display: flex; align-self: stretch; }
+html[data-customer] .o-list-view .o-searchview__toggle {
+  block-size: auto;
+  min-block-size: calc(var(--design-target) + 2 * var(--o-hairline));
+  align-self: stretch;
 }

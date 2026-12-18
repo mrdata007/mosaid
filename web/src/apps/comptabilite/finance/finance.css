@@ -299,3 +299,9 @@
 }
 
 .mo-fin-layout:not(:has(aside)) { grid-template-columns: minmax(0,1fr); }
+
+.mo-fin-card .o-link {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: 40px;
+}

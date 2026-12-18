@@ -31,7 +31,7 @@ html[data-customer] {
   --design-radius: 18px;
   --design-gap: clamp(var(--mo-s-5), 1.7vw, var(--mo-s-7));
   --design-pad: var(--mo-s-5);
-  --design-rail: clamp(192px, 17.5vw, 240px);
+  --design-rail: clamp(208px, 18vw, 240px);
   --design-hit: 44px;
   --design-target: max(var(--design-hit), var(--mo-tap-min));
   --design-font: Archivo, 'IBM Plex Sans Arabic', system-ui, sans-serif;
@@ -1033,7 +1033,8 @@ html[data-customer]:lang(ar) {
   .design-path .o-navbar__burger .o-dropdown__menu {
     inset-inline: 0;
     inline-size: auto;
-    max-block-size: min(65dvh, 30rem);
+    max-block-size: var(--menu-max-h, calc(100dvh - 7rem));
+    scroll-padding-block: var(--mo-s-3);
     overscroll-behavior: contain;
   }
   .design-path .o-navbar__burger .o-menu__item {
@@ -1757,7 +1758,9 @@ html[data-customer] :is(.design-appearance button, .design-ranges button) {
   .design-path .o-navbar__burger .o-dropdown__menu {
     inset-inline: var(--mo-s-2);
     inline-size: auto;
-    max-block-size: 65dvh;
+    max-block-size: var(--menu-max-h, calc(100dvh - 7rem));
+    scroll-padding-block: var(--mo-s-3);
+    overscroll-behavior: contain;
     overflow-y: auto;
   }
   [data-customer] .o-apps {

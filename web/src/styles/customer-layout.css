@@ -396,7 +396,7 @@ html[data-customer] .o-lines__table th.o-list__opt {
 
 .o-zone-toggle { display: flex; align-items: center; justify-content: center; gap: var(--mo-s-2); min-block-size: var(--mo-tap-min); inline-size: 100%; cursor: pointer; }
 .o-partner-extra { margin-block-start: var(--mo-s-2); padding-inline: var(--mo-s-3); font-size: var(--mo-text-sm); }
-.o-partner-extra summary { min-block-size: var(--mo-tap-min); cursor: pointer; color: var(--o-color-primary); }
+.o-partner-extra summary { align-content: center; min-block-size: max(var(--mo-s-9), var(--mo-tap-min)); cursor: pointer; color: var(--o-color-primary); }
 .o-partner-extra summary, .o-partner-extra a { padding-block: var(--mo-s-2); }
 .o-partner-extra a { display: block; }
 .o-kanban__entry:has(.o-partner-extra) { display: flex; flex-direction: column; min-inline-size: 0; }

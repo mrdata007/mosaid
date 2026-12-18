@@ -212,6 +212,7 @@
   position: absolute;
   inset-block-start: calc(100% + var(--o-dropdown-gap));
   z-index: 50;
+  transform: translateX(var(--menu-shift, 0));
   min-inline-size: var(--o-dropdown-min-w);
   max-block-size: var(--o-dropdown-max-h);
   overflow-y: auto;
@@ -225,6 +226,10 @@
   font-weight: var(--o-font-weight);
   line-height: var(--o-line-height);
   text-align: start;
+}
+
+.o-dropdown__menu[data-scroll-more] {
+  box-shadow: inset 0 calc(-1 * var(--mo-s-5)) var(--mo-s-4) calc(-1 * var(--mo-s-4)) color-mix(in srgb, var(--o-color-text) 24%, transparent);
 }
 
 .o-dropdown__menu--start {
@@ -760,7 +765,12 @@
   padding: var(--mo-s-1) var(--mo-s-2);
   font: var(--mo-weight-bold) 62.5%/var(--mo-leading-tight) var(--mo-font-ui);
 }
-.design-destinations a:has(.o-finance-beta) { flex-shrink: 0; }
+.design-destinations a:has(.o-finance-beta) {
+  flex-shrink: 0;
+  gap: var(--mo-s-3);
+  padding-inline: var(--mo-s-3);
+}
+.design-destinations .o-finance-name { gap: var(--mo-s-1); }
 
 [data-theme="dark"] .o-menu__theme-icon {
   filter: invert(1);

@@ -125,6 +125,7 @@ html[data-customer] [data-bureau="wholesale"] .o-btn--primary:disabled {
   text-align: start;
 }
 .mo-ws-table :is(th, td) { border-block-start: var(--ws-rule); padding: var(--mo-s-3) var(--ws-pad); text-align: start; }
+.mo-ws-table :is(th, td)[data-num] { text-align: end; font-variant-numeric: tabular-nums; }
 .mo-ws-table th {
   position: sticky;
   inset-block-start: 0;

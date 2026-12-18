@@ -638,4 +638,21 @@ describe('screens', () => {
     expect(norm(totals)).toContain('60,00 DH');
     expect(norm(totals)).toContain('360,00 DH');
   });
+
+  it('BUG-053: marks packaging factors, barcodes, and barcode list codes as data-tabular', async () => {
+    renderAt('/a/ventes/conditionnements', ADMIN);
+    const factorCell = (await screen.findAllByRole('cell', { name: '10' })).find((el) => el.getAttribute('data-col') === 'factor');
+    expect(factorCell).toBeDefined();
+    expect(factorCell).toHaveAttribute('data-tabular');
+    const barcodesCell = document.querySelector('td[data-col="barcodes"]');
+    expect(barcodesCell).not.toBeNull();
+    expect(barcodesCell).toHaveAttribute('data-tabular');
+  });
+
+  it('BUG-053: marks barcode code cells as data-tabular on /a/ventes/codes-barres', async () => {
+    renderAt('/a/ventes/codes-barres', ADMIN);
+    const codeCell = (await screen.findByRole('cell', { name: TABLE_CARTON_CODE }));
+    expect(codeCell).toHaveAttribute('data-col', 'code');
+    expect(codeCell).toHaveAttribute('data-tabular');
+  });
 });

@@ -24,11 +24,11 @@ export const CONDITIONNEMENTS_LIST = defineLocalList({
   columns: [
     { id: 'item', labelKey: k('columns.item'), widget: 'text', value: (r: PackRow) => r.itemName, sort: 'item', grow: true },
     { id: 'packaging', labelKey: k('columns.packaging'), widget: 'text', value: (r: PackRow) => packagingName(r), sort: 'packaging', width: 220 },
-    { id: 'factor', labelKey: k('columns.factor'), widget: 'text', value: (r: PackRow) => factorText(r.factorToBase), width: 102 },
+    { id: 'factor', labelKey: k('columns.factor'), widget: 'text', tabular: true, value: (r: PackRow) => factorText(r.factorToBase), width: 102 },
     { id: 'unit', labelKey: k('columns.unit'), widget: 'text', value: (r: PackRow) => r.unitCode, width: 120 },
     { id: 'forSale', labelKey: k('columns.forSale'), widget: 'text', value: (r: PackRow) => yes(r.forSale), width: 80 },
     { id: 'forPurchase', labelKey: k('columns.forPurchase'), widget: 'text', value: (r: PackRow) => yes(r.forPurchase), width: 80 },
-    { id: 'barcodes', labelKey: k('columns.barcodes'), widget: 'text', value: (r: PackRow) => r.barcodes.join(', '), width: 200 },
+    { id: 'barcodes', labelKey: k('columns.barcodes'), widget: 'text', tabular: true, value: (r: PackRow) => r.barcodes.join(', '), width: 200 },
   ],
   page: (all, query) => localPage(all, query, { search: { item: (r) => `${r.itemName} ${r.itemCode}` }, sort: { item: (r) => r.itemName, packaging: (r) => packagingName(r) } }),
   search: PACK_SEARCH,
@@ -63,7 +63,7 @@ export const CODES_BARRES_LIST = defineLocalList({
   rowId: (r: CodeRow) => r.code,
   columns: [
     { id: 'item', labelKey: k('columns.item'), widget: 'text', value: (r: CodeRow) => r.itemName, sort: 'item', width: 403 },
-    { id: 'code', labelKey: k('columns.code'), widget: 'text', value: (r: CodeRow) => r.code, sort: 'code', width: 403 },
+    { id: 'code', labelKey: k('columns.code'), widget: 'text', tabular: true, value: (r: CodeRow) => r.code, sort: 'code', width: 403 },
     { id: 'unit', labelKey: k('columns.unit'), widget: 'text', value: (r: CodeRow) => r.unitCode, grow: true },
   ],
   page: (all, query) => localPage(all, query, { search: { item: (r) => `${r.itemName} ${r.itemCode}`, code: (r) => r.code }, sort: { item: (r) => r.itemName, code: (r) => r.code } }),
