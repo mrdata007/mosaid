@@ -367,8 +367,8 @@ describe('Accueil page', () => {
     const t = tile('expiry');
     expect(within(t).getByText('Lots à surveiller')).toBeInTheDocument();
     expect(t.querySelector('.o-accueil__big')?.textContent).toBe('3');
-    expect(t.textContent).toContain('2 lots expirent sous 30 jours');
-    expect(t.textContent).toContain('1 lot périmé encore en stock');
+    // option A: a waiting card is its number and its noun; the list it opens has the detail
+    expect(t.querySelector('.o-home-hint')).toBeNull();
     expect(t.querySelector('a')?.getAttribute('href')).toBe('/a/inventaire/lots?f=expiring');
     expect(inputs('stock_lots.list').map((i) => i.filters).sort()).toEqual([['expired'], ['expiring']]);
   });
@@ -448,7 +448,7 @@ describe('Accueil page', () => {
     expect(within(act).getByText('Mes activités')).toBeInTheDocument();
     expect(act.querySelector('.o-accueil__big')?.textContent).toBe('2');
     expect(act.textContent).toContain('1 en retard');
-    expect(act.textContent).toContain("1 pour aujourd'hui");
+    expect(act.textContent).not.toContain("1 pour aujourd'hui");
     expect(act.querySelector('a')).toBeNull();
     expect(tile('attendance').querySelector('a')?.getAttribute('href')).toBe('/a/pointage/a-valider');
     expect(within(tile('attendance')).getByText('Pointage à valider')).toBeInTheDocument();

@@ -430,7 +430,6 @@ function TaskCard({ tile }: { tile: Tile }) {
       subDanger
       danger={tile.danger}
       to={tile.to}
-      hint={tile.lines.length > 1 ? <LineList lines={tile.lines} /> : undefined}
     />
   );
 }

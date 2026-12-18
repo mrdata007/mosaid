@@ -555,9 +555,6 @@ a.o-home-card__title::after {
 }
 
 .o-home-card[data-kind='task'] .o-home-card__big { font-size: var(--mo-text-xl); }
-/* the "i" of a waiting card sits in its corner, the words keep the width */
-.o-home-card[data-kind='task']:has(> .o-home-hint) { padding-inline-end: var(--mo-s-9); }
-.o-home-card[data-kind='task'] > .o-home-hint { grid-area: auto; position: absolute; inset-block-start: var(--mo-s-3); inset-inline-end: var(--mo-s-3); }
 .o-home-stat__link .o-accueil__big { white-space: nowrap; }
 .o-home-card[data-kind='task'] .o-home-card__title { font-size: var(--mo-text-sm); font-weight: 600; }
 
