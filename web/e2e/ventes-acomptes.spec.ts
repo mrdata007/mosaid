@@ -194,12 +194,31 @@ async function openTotals(page: Page) {
   if ((await unfold.count()) > 0) await unfold.first().click();
 }
 
+/** Fold the phone totals back (they cover the page while open). */
+async function foldTotals(page: Page) {
+  const fold = page.locator('.o-bureau-expand[aria-expanded="true"]:visible');
+  if ((await fold.count()) > 0) await fold.first().click();
+}
+
+/**
+ * A picture of one part of the page alone: the phone totals folded, the window made tall enough and the part scrolled
+ * to the top, so the sticky totals panel does not cover it (what the user sees at the real height is the page picture).
+ */
+async function shootAlone(page: Page, part: Locator, name: string) {
+  await foldTotals(page);
+  const size = page.viewportSize()!;
+  await page.setViewportSize({ width: size.width, height: 1100 });
+  await part.evaluate((el) => el.scrollIntoView({ block: 'start' }));
+  await expect(part).toHaveScreenshot(name);
+  await page.setViewportSize(size);
+}
+
 /** "Label : 1 234,00" in one visible totals row (spaces of any kind made plain). */
 async function expectTotal(page: Page, label: string, amount: string) {
   await openTotals(page);
   const row = page.locator('.o-totals__row:visible').filter({ hasText: label }).first();
   await expect(row).toBeVisible();
-  expect((await row.textContent())!.replace(/[\s⁦-⁩‎‏]+/g, ' ')).toContain(amount);
+  expect((await row.textContent())!.replace(/[\s\u2066-\u2069\u200e\u200f]+/g, ' ')).toContain(amount);
 }
 
 const T = {
@@ -325,7 +344,7 @@ for (const lang of LANGS) {
     await expect(dialog.getByRole('alert')).toHaveText(t.over);
     await expectNoSideways(page);
     expect(await geometryProblems(dialog.locator('.o-invoice-deposit'), false)).toEqual([]);
-    if (lang === 'ar') await expect(dialog).not.toContainText(/[٠-٩]/);
+    if (lang === 'ar') await expect(dialog).not.toContainText(/[\u0660-\u0669]/);
     await settle(page);
     await expect(page).toHaveScreenshot(`acompte-dialog-over-${lang}.png`);
   });
@@ -364,7 +383,7 @@ for (const lang of LANGS) {
       await openTotals(page);
       const totals = page.locator('.o-totals:visible').first();
       for (const amount of ['3 150,00', '1 800,00', '180,00', '1 350,00', '270,00', '450,00', '3 600,00']) await expect(totals).toContainText(amount);
-      await expect(totals).not.toContainText(/[٠-٩]/);
+      await expect(totals).not.toContainText(/[\u0660-\u0669]/);
     }
     await expectNoSideways(page);
     expect(await geometryProblems(page.locator('.o-totals:visible').first())).toEqual([]);
@@ -372,9 +391,8 @@ for (const lang of LANGS) {
     // the top of the invoice (title, tag, order), then its lines, then its totals by rate
     await page.evaluate(() => window.scrollTo(0, 0));
     await expect(page).toHaveScreenshot(`acompte-invoice-${lang}.png`);
-    const lines = page.locator('.o-lines').first();
-    await lines.scrollIntoViewIfNeeded();
-    await expect(lines).toHaveScreenshot(`acompte-invoice-lines-${lang}.png`);
+    await shootAlone(page, page.locator('.o-lines').first(), `acompte-invoice-lines-${lang}.png`);
+    await openTotals(page);
     await expect(page.locator('.o-totals:visible').first()).toHaveScreenshot(`acompte-invoice-totals-${lang}.png`);
   });
 
@@ -412,26 +430,28 @@ for (const lang of LANGS) {
       for (const amount of ['3 150,00', '450,00', '3 600,00', '1 800,00', '180,00', '1 350,00', '270,00']) await expect(block).toContainText(amount);
       // the deposit's own lines are not shown again as invoice lines
       await expect(page.locator('.o-lines__row')).toHaveCount(2);
+      if (lang === 'ar') await expect(block).not.toContainText(/[\u0660-\u0669]/);
+      await expectNoSideways(page);
+      expect(await geometryProblems(block)).toEqual([]);
+      await settle(page);
+      // the screen as the user sees it with the block scrolled to (at 894 x 631 the totals panel covers it: T5 finding),
+      // then the block alone
+      await block.evaluate((el) => el.scrollIntoView({ block: 'start' }));
+      await expect(page).toHaveScreenshot(`acompte-final-${width}-${lang}.png`);
+      await shootAlone(page, block, `acompte-final-deductions-${width}-${lang}.png`);
       await expectTotal(page, t.gross, '12 000,00');
       await expectTotal(page, t.net, '8 400,00');
       if (lang === 'fr') {
         await expectTotal(page, t.ht!, '10 500,00');
         await expectTotal(page, t.vat!, '1 500,00');
         await expectTotal(page, t.deductionOf, '3 600,00');
-      } else {
-        await expect(block).not.toContainText(/[٠-٩]/);
       }
       await expectNoSideways(page);
       const totals = page.locator('.o-totals:visible').first();
-      expect(await geometryProblems(block)).toEqual([]);
       // the totals: nothing beyond the card; words are not asserted here (T5 finding: at 375 px the totals label
       // "Acompte FA-2026-0013 du …" breaks the number over two lines; reported, the picture shows it)
       expect(await geometryProblems(totals, false)).toEqual([]);
-      await settle(page);
-      // the screen around the block, the block alone, the totals alone (folded open on a phone)
-      await block.scrollIntoViewIfNeeded();
-      await expect(page).toHaveScreenshot(`acompte-final-${width}-${lang}.png`);
-      await expect(block).toHaveScreenshot(`acompte-final-deductions-${width}-${lang}.png`);
+      // the totals alone (unfolded on a phone)
       await expect(totals).toHaveScreenshot(`acompte-final-totals-${width}-${lang}.png`);
     });
   }
@@ -450,7 +470,7 @@ for (const lang of LANGS) {
     await expect(dialog.getByRole('spinbutton')).toHaveCount(0);
     await expectNoSideways(page);
     expect(await geometryProblems(dialog, false)).toEqual([]);
-    if (lang === 'ar') await expect(dialog).not.toContainText(/[٠-٩]/);
+    if (lang === 'ar') await expect(dialog).not.toContainText(/[\u0660-\u0669]/);
     await settle(page);
     await expect(page).toHaveScreenshot(`acompte-avoir-dialog-${lang}.png`);
   });
@@ -476,14 +496,15 @@ for (const lang of LANGS) {
     await block.scrollIntoViewIfNeeded();
     await expect(block.getByRole('heading', { name: t.restored })).toBeVisible();
     await expect(block).toContainText('3 600,00');
-    await expectTotal(page, t.gross, '12 000,00');
-    await expectTotal(page, t.netRefund, '8 400,00');
+    await expect(block.locator('.o-deposit-deductions__number').first()).toHaveText('FA-2026-0013');
     await expectNoSideways(page);
     expect(await geometryProblems(block)).toEqual([]);
     await settle(page);
-    await block.scrollIntoViewIfNeeded();
+    await block.evaluate((el) => el.scrollIntoView({ block: 'start' }));
     await expect(page).toHaveScreenshot(`acompte-avoir-final-${lang}.png`);
-    await expect(block).toHaveScreenshot(`acompte-avoir-final-restored-${lang}.png`);
+    await shootAlone(page, block, `acompte-avoir-final-restored-${lang}.png`);
+    await expectTotal(page, t.gross, '12 000,00');
+    await expectTotal(page, t.netRefund, '8 400,00');
     await expect(page.locator('.o-totals:visible').first()).toHaveScreenshot(`acompte-avoir-final-totals-${lang}.png`);
   });
 
