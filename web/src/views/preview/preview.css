@@ -215,6 +215,11 @@
   color: var(--o-color-text-strong);
 }
 
+/* the document number never breaks at its hyphens ("BC- / 2026-0087", visual audit T1 B22): the title wraps before it */
+.o-portal__number {
+  white-space: nowrap;
+}
+
 .o-portal__info {
   display: flex;
   flex-wrap: wrap;

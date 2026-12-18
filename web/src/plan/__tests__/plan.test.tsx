@@ -70,8 +70,8 @@ afterEach(() => vi.unstubAllEnvs());
 
 describe('indigo trial bar (owner, trial, full access)', () => {
   it.each([
-    [30, 'Essai gratuit : il vous reste 30 jours.', true],
-    [8, 'Essai gratuit : il vous reste 8 jours.', true],
+    [30, 'Essai gratuit : encore 30 jours.', true],
+    [8, 'Essai gratuit : encore 8 jours.', true],
     [7, 'Dans 7 jours, votre compte passera en lecture seule. Vous pourrez consulter vos documents, sans pouvoir les modifier.', false],
     [1, 'Demain, votre compte passera en lecture seule. Vous pourrez consulter vos documents, sans pouvoir les modifier.', false],
   ])('N = %i: "%s"; may be hidden for the day: %s', async (n, text, hideable) => {
@@ -101,14 +101,14 @@ describe('indigo trial bar (owner, trial, full access)', () => {
     expect(await screen.findByText('Dans 5 jours, votre compte passera en lecture seule. Vous pourrez consulter vos documents, sans pouvoir les modifier.')).toBeInTheDocument();
   });
 
-  it('a 7-day trial (new companies, 1560 / 1574): from the first day every day has its own true sentence, never "il vous reste"', async () => {
+  it('a 7-day trial (new companies, 1560 / 1574): from the first day every day has its own true sentence, never the "encore N jours" one', async () => {
     // Sign-up day: trial_ends_on = today + 7, so the server sends daysLeft 7 with full access; the last full day sends 1.
     for (let n = 7; n >= 1; n--) {
       expect(trialKey(demoPlan({ daysLeft: n }))).toEqual({ key: n === 1 ? 'warning.tomorrowEdit' : 'warning.beforeEdit', n });
     }
     renderAt('/', [demoPlan({ daysLeft: 7 })]);
     expect(await screen.findByText('Dans 7 jours, votre compte passera en lecture seule. Vous pourrez consulter vos documents, sans pouvoir les modifier.')).toBeInTheDocument();
-    expect(screen.queryByText(/il vous reste/)).toBeNull();
+    expect(screen.queryByText(/Essai gratuit : encore/)).toBeNull();
   });
 
   it('a non-owner sees no gold strip; an active company none; a negative N is never printed', async () => {

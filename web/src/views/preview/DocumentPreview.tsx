@@ -141,7 +141,7 @@ function PreviewBody({ form, rec, formPath }: { form: AnyForm; rec: unknown; for
             </p>
           )}
           <p className="o-portal__company">{company.data?.name ?? ''}</p>
-          <h1 className="o-portal__title">{number ? `${doc} ${number}` : doc}</h1>
+          <h1 className="o-portal__title">{number ? <>{doc} <bdi className="o-portal__number">{number}</bdi></> : doc}</h1>
           <dl className="o-portal__info">
             <div>
               <dt>{def.partyKey ? label(def.partyKey) : t('preview.customer')}</dt>
