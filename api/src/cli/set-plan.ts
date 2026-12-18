@@ -1,7 +1,7 @@
 // `npm run set-plan -- --company <id> --state trial|active|locked [--trial-days N] [--note "..."]`
 // Run by us on the server, as the migration login (DATABASE_ADMIN_URL), like create-company. Moves a
 // company's plan through app.admin_set_plan (0060): one company_plan_events row per change. trial =
-// a new trial ending Casablanca-today + N days (default 30, 1..365); active / locked keep the old end
+// a new trial ending Casablanca-today + N days (default 7 since migration 1577, 1..365: --trial-days 30 for a pilot); active / locked keep the old end
 // date and take no --trial-days. No app role can do this. Nothing is paid or sent.
 // The rules live in admin/core/plan.ts (shared with the admin dashboard). Each change also writes
 // one row in the staff journal (staff.audit_cli, actor 'cli'), in the same transaction.
@@ -82,7 +82,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   try {
     args = parseSetPlanArgs(process.argv.slice(2));
   } catch {
-    console.error('usage: set-plan --company <uuid> --state trial|active|locked [--trial-days N (trial only, 1..365)] [--note "..."]');
+    console.error('usage: set-plan --company <uuid> --state trial|active|locked [--trial-days N (trial only, 1..365, default 7)] [--note "..."]');
     process.exit(1);
   }
   const db = await openAdminDb(requireEnv('DATABASE_ADMIN_URL'));

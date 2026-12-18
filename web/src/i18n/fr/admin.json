@@ -359,7 +359,7 @@
     "trial": "Prolonger l'essai",
     "trialTitle": "Prolonger l'essai",
     "days": "Nombre de jours (à partir d'aujourd'hui)",
-    "daysHelp": "Entre 1 et 365 jours.",
+    "daysHelp": "Par défaut 7 jours (l'essai normal). Entre 1 et 365 jours, par exemple 30 pour un pilote.",
     "active": "Passer en abonnement actif",
     "activeTitle": "Passer en abonnement actif",
     "lock": "Suspendre",
