@@ -459,7 +459,7 @@ html[data-customer] .mo-docs[data-bureau] .mo-docs__ai[data-tone="success"] {
 /* the title then the "i" holding its explanation (views/info/InfoHint, 2026-12-17) */
 .mo-docs__head { display: flex; align-items: center; gap: var(--mo-s-1); }
 .mo-docs__head > .o-settings__h2 { flex: 0 1 auto; min-inline-size: 0; }
-.mo-docs[data-bureau] .mo-docs__head { padding-block-end: var(--mo-s-4); border-block-end: var(--bureau-border); margin-block-end: var(--mo-s-4); }
+.mo-docs[data-bureau] .mo-docs__head { margin-block-end: var(--mo-s-4); }
 .mo-docs[data-bureau] .mo-docs__head > .o-settings__h2 { padding: 0; border: 0; margin: 0; }
 
 @media (width >= 48em) {
