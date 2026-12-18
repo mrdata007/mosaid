@@ -135,8 +135,8 @@ export interface Wanted {
  */
 export const SHOP_SAFE_CODES: readonly string[] = ['stock.view_movements', 'production.draft', 'purchases.draft', 'expenses.draft', 'site_requests.draft', 'attendance.draft', 'inbox.submit'];
 
-/** Holds a code no shop phone can hold: an office member for sure. */
-export const isOfficeMember = (granted: ReadonlySet<string>): boolean => [...granted].some((c) => !SHOP_SAFE_CODES.includes(c));
+/** Holds a code no shop phone can hold: an office member for sure. The shell's plan tokens (plan-locked:*) are not codes. */
+export const isOfficeMember = (granted: ReadonlySet<string>): boolean => [...granted].some((c) => !c.startsWith('plan-locked:') && !SHOP_SAFE_CODES.includes(c));
 
 /** The codes that open the Comptabilité home (registry: tableau-de-bord anyOf), the cash tile's target. */
 export const DASHBOARD_CODES: readonly string[] = ['payments.view', 'purchases.view', 'cash.view'];

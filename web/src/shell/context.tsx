@@ -67,8 +67,12 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
     queryFn: () => client.callOp(mePermissions, {}),
     retryOnMount: false,
   });
-  const tier = usePlan()?.tier;
-  const set = useMemo(() => new Set([...(q.data ?? []), ...planTokens(tier)]), [q.data, tier]);
+  const plan = usePlan();
+  const tier = plan?.tier;
+  // 2026-12-18: while plan.status is not known (pending, failed) the cash forecast stays absent (cashForecastSold);
+  // the other locked modules keep their rule (shown while the tier is unknown).
+  const unknown = plan === null;
+  const set = useMemo(() => new Set([...(q.data ?? []), ...planTokens(tier), ...(unknown ? [planLockedToken('unknown')] : [])]), [q.data, tier, unknown]);
   useWarmVerification(set.has('text.check'));
   if (q.isPending) return <Loading />;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;

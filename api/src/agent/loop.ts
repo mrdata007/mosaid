@@ -1,4 +1,4 @@
-import { AiCreditStatus, AgentPreview, AgentThreadDetail, TextChatPage, TEXT_CHAT_MAX_MESSAGE, z } from '@erp/contract';
+import { AiCreditStatus, AgentPreview, AgentThreadDetail, planNoReadWhenLocked, planTierAllows, TextChatPage, TEXT_CHAT_MAX_MESSAGE, z, type PlanTierValue } from '@erp/contract';
 import { ApiError, mapDbError } from '../errors.js';
 import { runBatch, runOp, type BatchTx, type ExecDeps } from '../executor.js';
 import { fingerprint } from '../mcp/audit.js';
@@ -45,17 +45,29 @@ export async function claimTurn(exec:ExecDeps,token:string,input:Input) {
     const digest=fingerprint('agent.request',input);
     const {id}=z.object({id:z.uuid()}).parse(await tx.run(open,{clientEventId:key}));
     const thread=AgentThreadDetail.parse(await tx.run(get,{id}));
+    // 2026-12-18: the tier decides which tools a turn has, a replay included (a company may have moved down since).
+    const planTier:PlanTierValue=await tx.planTier();
     if (thread.steps.length) {
       if (thread.steps[0]?.argsSha256!==digest) throw new ApiError(409,'invalid_event');
-      return {id,key,replay:thread};
+      return {id,key,replay:thread,planTier};
     }
     // Roll back a fresh thread on refusal. An authenticated digest match above needs no model.
     const balance=AiCreditStatus.parse(await tx.run(credits,{}));
     if (balance.throttleState==='exhausted') throw new TurnExhausted(balance);
     await tx.run(append,{threadId:id,clientEventId:deriveOpEventId(key,0),argsSha256:digest,
       kind:'route',outcome:'received',runState:'received'});
-    return {id,key,replay:null,balance};
+    return {id,key,replay:null,balance,planTier};
   });
+}
+
+/**
+ * 2026-12-18: the tools a lower plan may not even read (the cash forecast: contract plan.ts PLAN_NO_READ_WHEN_LOCKED_OPS)
+ * are left out of the turn below Pro, so Mosaid IA neither routes to them nor points to their screens. An unknown tier
+ * fails closed: filtered like Atelier.
+ */
+export function toolsForPlan(tools:Tools,tier:PlanTierValue|undefined):Tools {
+  if (tier && planTierAllows(tier,'pro')) return tools;
+  return new Map([...tools].filter(([,tool])=>!tool.ops.some(planNoReadWhenLocked)));
 }
 
 // B2 keeps the planning trace separate from decisions. Derive the current
@@ -81,15 +93,21 @@ const financeHandoffs = new Map([
 ]);
 const handoffCodes = new Set(['bank_handoff', 'payment_handoff', 'instrument_required', 'manual_only', 'document_unavailable', 'supplier_not_found', ...financeHandoffs.values()]);
 
-export function replayTurn(saved:Thread,emit:Emit) {
+/**
+ * Replays a saved turn. `hidden`: the tools out of this company's plan now (toolsForPlan): their citations are not
+ * re-emitted and their handoff reads as the neutral op_not_allowed (no forecast link for a company now on Atelier).
+ */
+export function replayTurn(saved:Thread,emit:Emit,hidden:ReadonlySet<string>=new Set()) {
   const thread=currentThread(saved);
-  for (const step of thread.steps) if (step.kind==='tool_read')
+  const hiddenCodes=new Set([...hidden].flatMap(name=>financeHandoffs.get(name) ?? []));
+  for (const step of thread.steps) if (step.kind==='tool_read' && !hidden.has(step.tool ?? ''))
     emit('citation',{tool:step.tool,recordRefs:step.recordRefs});
   for (const action of thread.actions) if (action.state==='awaiting_user_approval' && !action.expired)
     emit('proposal',{id:action.id,preview:action.preview});
   const last=thread.steps.at(-1);
-  const code=thread.runState==='blocked' && last?.kind==='error' &&
+  const savedCode=thread.runState==='blocked' && last?.kind==='error' &&
     handoffCodes.has(last.outcome ?? '') ? last.outcome : undefined;
+  const code=savedCode && hiddenCodes.has(savedCode) ? 'op_not_allowed' : savedCode;
   emit('result',{threadId:thread.id,state:thread.runState,replay:true,...(code ? {code} : {})});
 }
 
@@ -101,8 +119,10 @@ const safeErrors = new Set([...handoffCodes,'model_limit','model_timeout','tool_
 
 export async function runTurn(exec:ExecDeps,token:string,input:Input,claim:Awaited<ReturnType<typeof claimTurn>>,
   tools:Tools,ask:Ask,signal:AbortSignal,emit:Emit,takeMetrics:()=>Record<string,unknown>=()=>({})) {
-  if (claim.replay) return replayTurn(claim.replay,emit);
+  const allowed=toolsForPlan(tools,claim.planTier);
+  if (claim.replay) return replayTurn(claim.replay,emit,new Set([...tools.keys()].filter(name=>!allowed.has(name))));
   const {id:threadId,key}=claim;
+  tools=allowed;
   const ctx:ToolContext={token,threadId,aiChannel:true,lang:input.language,signal,now:exec.now};
   let ordinal=1;
   let proposals=0;

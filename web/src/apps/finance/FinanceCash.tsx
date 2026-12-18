@@ -3,9 +3,11 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { useOp } from '../../api/query';
 import { formatBigIntMoney } from '../../i18n/format';
+import { usePermissions } from '../../shell/context';
 import { formatDateValue } from '../../views/list/widgets';
 import { Loading } from '../../views/states/states';
 import { addDays } from '../pointage/logic';
+import { cashForecastSold } from '../registry';
 import { weekRange } from './week';
 
 function Amount({ value }: { value: number | bigint }) {
@@ -71,9 +73,12 @@ function Outlook({ forecast, today }: { forecast: CashForecast; today: string })
 
 export function FinanceCash({ today }: { today: string }) {
   const { t } = useTranslation('accueil');
+  // 2026-12-18: the forecast is sold in Pro and Marchés only. On Atelier the panel shows the plain cash and bank
+  // figures, never calls cash_forecast.get and never mentions the forecast.
+  const sold = cashForecastSold(usePermissions());
   const company = useOp(meCompany, {}, { retry: false });
   const known = company.isSuccess && !company.isFetching && !company.isPaused;
-  const enabled = company.data?.cashForecast === true;
+  const enabled = sold && company.data?.cashForecast === true;
   const forecast = useOp(cashForecastGet, { days: 7 }, { enabled: known && enabled, retry: false });
   const dashboard = useOp(accountingDashboard, {}, { enabled: known && !enabled, retry: false });
   const response = enabled ? forecast : dashboard;
@@ -110,7 +115,7 @@ export function FinanceCash({ today }: { today: string }) {
       </dl>
       {enabled && forecast.data ? <Outlook forecast={forecast.data} today={today} /> : (
         <>
-          <small>{t('weekly.cash.disabled')}</small>
+          {sold && <small>{t('weekly.cash.disabled')}</small>}
           <Link to="/a/comptabilite/tableau-de-bord">{t('weekly.cash.review')}</Link>
         </>
       )}

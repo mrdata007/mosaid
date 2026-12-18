@@ -22,6 +22,7 @@ import { useTranslation } from 'react-i18next';
 import { opKey, useOp, useOpMutation } from '../../api/query';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { usePermissions } from '../../shell/context';
+import { cashForecastSold } from '../registry';
 import { useMediaQuery } from '../../styles/useMediaQuery';
 import { ControlPanel } from '../../views/ControlPanel';
 import {
@@ -247,6 +248,8 @@ export function PackSection() {
   const payroll = useOpMutation(companySetPayrollEnabled);
   const cashForecast = useOpMutation(companySetCashForecast);
   const portal = useOpMutation(companySetCustomerPortal);
+  // 2026-12-18: the cash forecast is sold in Pro and Marchés only: no switch on Atelier
+  const forecastSold = cashForecastSold(usePermissions());
   const qc = useQueryClient();
   if (company.isPending) return <Loading rows={1} />;
   if (company.error) return <ErrorState error={company.error} onRetry={() => void company.refetch()} />;
@@ -326,7 +329,7 @@ export function PackSection() {
           </div>
         </div>
       )}
-      {owner && (
+      {owner && forecastSold && (
         <div className="o-settings__box">
           <div className="o-settings__left">
             <input

@@ -1,7 +1,7 @@
 // Accueil (owner home, plan 4b Block 4 L3; Ali decision 19): which figures are asked by right, the tiles made from
 // the server's answers (a null section = no tile, never a 0), the list each tile opens, the next tender dates with
 // their J-n chip, the loading / empty / error states, the first tile of the grid and the "page d'accueil" choice.
-import { accountingDashboard, moneyDirectorAccess, moneyFinanceWeekly, moneyWeekly, moneyWeeklyEmail, receivablesAging, activitiesMySummary, attendanceList, driveDocumentsList, marchesRecoDigest, meCompany, mePermissions, projectsList, purchaseOrdersKpis, siteRequestsList, stockReorder, tendersList } from '@erp/contract';
+import { accountingDashboard, planStatus, moneyDirectorAccess, moneyFinanceWeekly, moneyWeekly, moneyWeeklyEmail, receivablesAging, activitiesMySummary, attendanceList, driveDocumentsList, marchesRecoDigest, meCompany, mePermissions, projectsList, purchaseOrdersKpis, siteRequestsList, stockReorder, tendersList } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { readFileSync } from 'node:fs';
@@ -14,7 +14,7 @@ import { SessionGate } from '../../../auth/SessionGate';
 import { setLanguage } from '../../../i18n';
 import { appRoutes } from '../../../router';
 import { ShellConfigProvider } from '../../../shell/context';
-import { companyServer } from '../../fixtures';
+import { companyServer, PLAN_ACTIVE } from '../../fixtures';
 import { APPS, firstAction, visibleApps } from '../../registry';
 import { checksWaitingAny } from '../../verification/logic';
 import { ACCUEIL } from '../app';
@@ -78,7 +78,8 @@ describe('Mosaid Finance access', () => {
     const cash = fixture(moneyDirectorAccess, {
       owner: false, enabled: true, weekly: false, receivables: false, exposure: false, cash: true,
     });
-    const { inputs } = renderAt('/a/accueil/accueil', ['cash.view', 'payments.view', 'supplier_payments.view'], [cash]);
+    // 2026-12-18: the 13-week page (the cash forecast) needs a known plan that includes it
+    const { inputs } = renderAt('/a/accueil/accueil', ['cash.view', 'payments.view', 'supplier_payments.view'], [cash, fixture(planStatus, { ...PLAN_ACTIVE, tier: 'marches' })]);
     await waitFor(() => expect(document.querySelector('.o-accueil a[href="/a/finance/tresorerie"]')).toHaveTextContent('Mosaid Finance'));
     expect(document.querySelector('a[href="/a/finance/resume"]')).toBeNull();
     expect(inputs(moneyFinanceWeekly.name)).toEqual([]);
