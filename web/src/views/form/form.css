@@ -249,6 +249,16 @@
   margin-block-end: var(--o-label-gap);
 }
 
+/* Exception (review of #826, measured): a textarea gives the grid no text baseline (Chrome uses its bottom edge, the
+   label sat 28 px under the first line): its row aligns to the top and the label steps down to the first text line. */
+.o-field:has(> .o-field__value textarea, > textarea) {
+  align-items: start;
+}
+
+.o-field:has(> .o-field__value textarea, > textarea) > :is(.o-field__label, .o-field__head) {
+  padding-block-start: calc(var(--o-hairline) + var(--o-field-pad-block));
+}
+
 @media (width < 48em) {
   .o-sheet__groups {
     grid-template-columns: 1fr;

@@ -17,10 +17,13 @@ import { companyServer, demoFixtures, planFixtures } from '../src/apps/fixtures'
 import { fabricationServer } from '../src/apps/fabrication/fixtures';
 import { adminServer, ROLE } from '../src/apps/parametres/fixtures';
 import { PERMISSION_CODES } from '../src/apps/permissions';
-import { pointageServer, POINTAGE_NOW } from '../src/apps/pointage/fixtures';
+import { pointageServer, POINTAGE_NOW, SITES } from '../src/apps/pointage/fixtures';
+import { DEMO_CUSTOMERS } from '../src/apps/ventes/fixtures';
+import { FORM_ORDERS } from '../src/apps/ventes/commandes.fixtures';
+import { FORM_INVOICES } from '../src/apps/ventes/factures.fixtures';
 import { consentRoutes, DEMO_REQ } from '../src/connect/fixtures';
 import { expect, test, type Page } from './settled';
-import { defaultOps, mockApi, signedIn } from './mock-api';
+import { defaultOps, FORM_QUOTES, mockApi, signedIn } from './mock-api';
 
 type Lang = 'fr' | 'ar';
 const LANGS: Lang[] = ['fr', 'ar'];
@@ -315,4 +318,140 @@ test.describe('T3 views', () => {
     expect(order.text).toMatch(/\.$/);
     expect(order.dotAfter, `"${order.text}" drawn in reading order`).toBe(true);
   });
+});
+
+/** Every two-column `.o-field` row in `scope` with any control (text, select, many2one, textarea, checkbox): the
+ * label's first line against the control's first text line (a textarea's first line, a checkbox's box). */
+async function anyFieldRows(page: Page, scope: string) {
+  return page.locator(scope).first().evaluate((root) => {
+    const out: { label: string; kind: string; delta: number }[] = [];
+    for (const f of root.querySelectorAll('.o-field')) {
+      const lab = f.querySelector(':scope > .o-field__label, :scope > .o-field__head .o-field__label, :scope > label');
+      const ctl = f.querySelector('textarea, input:not([type=hidden]):not([type=file]):not([type=radio]), select');
+      if (!lab || !ctl) continue;
+      const l = lab.getBoundingClientRect();
+      const c = ctl.getBoundingClientRect();
+      if (!l.width || !c.width || lab.contains(ctl)) continue;
+      if (l.bottom <= c.top + 2) continue; // stacked (phone, or a label above): measured elsewhere
+      const range = document.createRange();
+      const walk = document.createTreeWalker(lab, NodeFilter.SHOW_TEXT);
+      let line: DOMRect | undefined;
+      for (let n = walk.nextNode(); n && !line; n = walk.nextNode()) {
+        if (!n.textContent?.trim()) continue;
+        range.selectNodeContents(n);
+        line = [...range.getClientRects()].find((r) => r.width > 0);
+      }
+      if (!line) continue;
+      const cs = getComputedStyle(ctl);
+      let mid = (c.top + c.bottom) / 2;
+      let kind = ctl.getAttribute('role') === 'combobox' || ctl.closest('.o-m2o') ? 'many2one' : ctl.tagName.toLowerCase();
+      if (ctl instanceof HTMLInputElement && ctl.type === 'checkbox') kind = 'checkbox';
+      if (ctl.tagName === 'TEXTAREA') {
+        const lh = cs.lineHeight === 'normal' ? parseFloat(cs.fontSize) * 1.2 : parseFloat(cs.lineHeight);
+        mid = c.top + parseFloat(cs.borderTopWidth) + parseFloat(cs.paddingTop) + lh / 2;
+      }
+      out.push({ label: (lab.textContent ?? '').trim().slice(0, 30), kind, delta: Math.round(((line.top + line.bottom) / 2 - mid) * 10) / 10 });
+    }
+    return out;
+  });
+}
+
+function expectRowsOnLevel(rows: { label: string; kind: string; delta: number }[], what: string, kinds: string[]) {
+  for (const k of kinds) expect(rows.some((r) => r.kind === k), `${what}: a ${k} row was measured (${JSON.stringify(rows)})`).toBe(true);
+  // checkbox: the box is not text, so 3 px (its baseline is its bottom edge); text controls: 2 px
+  for (const r of rows) expect(Math.abs(r.delta), `${what}: "${r.label}" (${r.kind}) label line vs control line (px)`).toBeLessThanOrEqual(r.kind === 'checkbox' ? 3 : 2);
+}
+
+test.describe('T3 baseline rows: textarea, many2one, checkbox (review of #826)', () => {
+  test('Paramètres role (checkbox), Pointage dialogs (textarea, select), Nouvelle facture, Chantiers dialog, Inventaire réception (many2one)', async ({ page, isMobile }) => {
+    test.skip(isMobile, 'two-column rows exist from 48em only');
+    for (const width of [1280, 894]) {
+      await page.setViewportSize({ width, height: 800 });
+      const s = adminServer({});
+      await mockApi(page, { ops: [fixture(mePermissions, ALL), ...companyServer({ isOwner: true }), ...s.entries, ...demoFixtures().filter((f) => f.op !== mePermissions)], routes: { ...signedIn, ...s.routes } });
+      await page.goto(`/a/parametres/roles/${ROLE.magasin}`);
+      await settle(page, 'fr');
+      expectRowsOnLevel(await anyFieldRows(page, '.o-sheet'), `role ${width}`, ['checkbox']);
+      await page.unrouteAll({ behavior: 'ignoreErrors' });
+
+      await mockApi(page);
+      await page.goto('/a/ventes/factures');
+      await settle(page, 'fr');
+      await page.locator('.o-cp__start .o-btn--primary').first().click();
+      await expect(page.locator('[role=dialog] .o-field').first()).toBeVisible();
+      expectRowsOnLevel(await anyFieldRows(page, '[role=dialog]'), `facture ${width}`, ['input']);
+      await page.unrouteAll({ behavior: 'ignoreErrors' });
+
+      await page.clock.setFixedTime(new Date(POINTAGE_NOW));
+      const ops = [fixture(mePermissions, ['attendance.draft', 'sites.view', 'attendance.approve', 'employees.view', 'employees.edit', 'sites.view_all', 'drive.view']), ...demoFixtures().filter((f) => f.op !== mePermissions), ...pointageServer({}).entries];
+      await mockApi(page, { ops, routes: { ...signedIn } });
+      await page.goto('/a/pointage/appel');
+      await settle(page, 'fr');
+      await page.getByRole('combobox', { name: 'Chantier' }).selectOption(SITES.anfa.id);
+      await page.getByRole('button', { name: 'Ajouter un journalier' }).click();
+      await expect(page.locator('[role=dialog] .o-field').first()).toBeVisible();
+      expectRowsOnLevel(await anyFieldRows(page, '[role=dialog]'), `pointage journalier ${width}`, []);
+      await page.unrouteAll({ behavior: 'ignoreErrors' });
+
+      await mockApi(page, { ops, routes: { ...signedIn } });
+      await page.goto('/a/pointage/journaliers');
+      await settle(page, 'fr');
+      await page.locator('.o-pt-proposal__buttons').getByRole('button', { name: 'Refuser' }).first().click();
+      await expect(page.locator('[role=dialog] textarea').first()).toBeVisible();
+      expectRowsOnLevel(await anyFieldRows(page, '[role=dialog]'), `pointage refus ${width}`, []);
+      await page.unrouteAll({ behavior: 'ignoreErrors' });
+
+      const codes = ROLE_CODES.owner;
+      await mockApi(page, { routes: { ...signedIn }, ops: [fixture(mePermissions, [...codes]), ...companyServer(), ...planFixtures(), ...chantiersServer({ codes }).entries, ...chatterServer({ items: [] }).entries] });
+      await page.goto('/a/chantiers/chantiers?new=1');
+      await expect(page.locator('[role=dialog] .o-field').first()).toBeVisible();
+      expectRowsOnLevel(await anyFieldRows(page, '[role=dialog]'), `chantier ${width}`, ['select']);
+      await page.unrouteAll({ behavior: 'ignoreErrors' });
+      // a form sheet with a two-column many2one row: Inventaire, new receipt ("Réception de")
+      await mockApi(page, { permissions: ALL, ops: defaultOps({ permissions: ALL }) });
+      await page.goto('/a/inventaire/receptions/new');
+      await expect(page.locator('.o-sheet .o-m2o').first()).toBeVisible();
+      await page.waitForLoadState('networkidle');
+      expectRowsOnLevel(await anyFieldRows(page, '.o-sheet'), `réception ${width}`, ['many2one']);
+      await page.unrouteAll({ behavior: 'ignoreErrors' });
+    }
+  });
+});
+
+test.describe('T3 smart tiles at 320 and 375 px (review of #826)', () => {
+  for (const lang of LANGS) {
+    test(`record screens: tiles stay inside the screen, wrap instead of overflowing (${lang})`, async ({ page, isMobile }) => {
+      test.skip(!isMobile, 'phone frame');
+      const screens = [`/a/ventes/devis/${FORM_QUOTES.accepted}`, `/a/ventes/commandes/${FORM_ORDERS.invoiced}`, `/a/ventes/factures/${FORM_INVOICES.posted}`, `/a/ventes/clients/${DEMO_CUSTOMERS[0]!.id}`];
+      for (const width of [320, 375]) {
+        await page.setViewportSize({ width, height: 800 });
+        for (const path of screens) {
+          await mockApi(page, { invoicingLive: true, permissions: ALL, ops: defaultOps({ permissions: ALL }) });
+          await page.goto(withLang(path, lang));
+          await settle(page, lang);
+          await expect(page.locator('.o-sheet').first()).toBeVisible();
+          const r = await page.evaluate(() => {
+            const tiles = [...document.querySelectorAll('.o-smart-buttons > .o-smart')].map((t) => t.getBoundingClientRect()).filter((b) => b.width > 0);
+            return { n: tiles.length, out: tiles.filter((b) => b.left < -0.5 || b.right > innerWidth + 0.5).length, sideways: document.documentElement.scrollWidth - innerWidth };
+          });
+          expect(r.out, `${path} ${lang} ${width}: tiles outside the screen (of ${r.n})`).toBe(0);
+          expect(r.sideways, `${path} ${lang} ${width}: page scrolls sideways (px)`).toBeLessThanOrEqual(1);
+          await page.unrouteAll({ behavior: 'ignoreErrors' });
+        }
+      }
+    });
+  }
+});
+
+test('fabrication product at 320 px: smart tiles inside the screen', async ({ page, isMobile }) => {
+  test.skip(!isMobile, 'phone frame');
+  await page.setViewportSize({ width: 320, height: 800 });
+  await mockApi(page, { routes: { ...signedIn }, ops: [fixture(mePermissions, ['production.manage', 'catalog.edit']), ...companyServer(), ...planFixtures(), ...fabricationServer().entries, ...chatterServer().entries] });
+  await page.goto('/a/fabrication/fiches');
+  await settle(page, 'fr');
+  await page.getByText('Table chêne 180').first().click();
+  await expect(page.locator('.o-smart-buttons > .o-smart').first()).toBeVisible();
+  const out = await page.evaluate(() => [...document.querySelectorAll('.o-smart-buttons > .o-smart')].filter((t) => { const b = t.getBoundingClientRect(); return b.left < -0.5 || b.right > innerWidth + 0.5; }).length);
+  expect(out).toBe(0);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
 });
