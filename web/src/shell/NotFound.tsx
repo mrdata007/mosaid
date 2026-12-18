@@ -3,7 +3,7 @@
 import { Link, useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { firstAction, grantsApp, type AppDef } from '../apps/registry';
-import { ArrowRightIcon } from '../views/icons';
+import { ArrowRightIcon } from '../views/icons-nav';
 import { useLabel, usePermissions, useShellConfig } from './context';
 import './not-found.css';
 
