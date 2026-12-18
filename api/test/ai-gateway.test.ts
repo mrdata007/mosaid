@@ -91,8 +91,11 @@ describe('routes and endpoints', () => {
   it('a declared endpoint, even self-hosted, is approved for no workflow by default', () => {
     for (const w of WORKFLOWS) expect(APPROVED_ENDPOINTS[w], w).toEqual([]);
     expect(Object.isFrozen(APPROVED_ENDPOINTS) && Object.values(APPROVED_ENDPOINTS).every((l) => Object.isFrozen(l))).toBe(true);
-    const raw = JSON.stringify({ text_chat: { provider: 'openai_compat', model: 'qwen3-8b', endpoint: 'gpu1' } });
+    const raw = JSON.stringify({ text_chat: { provider: 'openai_compat', model: 'qwen3-8b', endpoint: 'gpu1', fallback: null } });
     expect(configError(() => loadRoutes(raw, { endpoints })).names).toEqual(['text_chat.provider']);
+    // Keeping the default Hydrogen fallback (2026-12-18) behind a zero-retention endpoint is refused as well.
+    const keepFallback = JSON.stringify({ text_chat: { provider: 'openai_compat', model: 'qwen3-8b', endpoint: 'gpu1' } });
+    expect(configError(() => loadRoutes(keepFallback, { endpoints })).names).toEqual(['text_chat.provider', 'text_chat.fallback.retention']);
     // As a fallback too.
     const fb = JSON.stringify({ inbox_read: { fallback: { provider: 'openai_compat', model: 'qwen3-vl', endpoint: 'gpu1' } } });
     expect(configError(() => loadRoutes(fb, { endpoints })).names).toContain('inbox_read.provider');
@@ -261,14 +264,22 @@ describe('structured output', () => {
     expect(JSON.stringify(logs)).not.toMatch(/virement|outil|SYSTEM-SECRET-TEXT/);
   });
 
-  it('still invalid after the repair -> invalid_model_output, everything spent on the error, no second repair', async () => {
+  it('still invalid after the repair -> the Hydrogen fallback once, still invalid -> invalid_model_output, everything spent on the error, no second repair', async () => {
     const google = fakeAdapter(() => textAnswer('pas du JSON'), 'google');
     const r = createRouter({ routes, adapters: { google }, prices: DEFAULT_PRICES, log: () => {} });
     const err = (await completeStructured<Plan>(r, 'agent_plan', ask('x'), Plan, sig(), OPEN).catch((e: unknown) => e)) as RouterError;
     expect(err).toBeInstanceOf(RouterError);
     expect(err.code).toBe('invalid_model_output');
-    expect(err.usage).toMatchObject({ inputTokens: 200, outputTokens: 40 });
-    expect(google.calls).toHaveLength(2);
+    expect(err.usage).toMatchObject({ inputTokens: 300, outputTokens: 60 });
+    // Helium, Helium's one repair, then Hydrogen (agent_plan's fallback since 2026-12-18); never a second repair.
+    expect(google.calls.map((c) => c.model)).toEqual(['gemini-helium', 'gemini-helium', 'gemini-4-hydrogen']);
+    // Without a fallback: the primary and its one repair only.
+    const g2 = fakeAdapter(() => textAnswer('pas du JSON'), 'google');
+    const noFallback = table({ agent_plan: { ...DEFAULT_ROUTES.agent_plan, fallback: null } });
+    const err2 = (await completeStructured<Plan>(createRouter({ routes: noFallback, adapters: { google: g2 }, prices: DEFAULT_PRICES, log: () => {} }), 'agent_plan', ask('x'), Plan, sig(), OPEN).catch((e: unknown) => e)) as RouterError;
+    expect(err2.code).toBe('invalid_model_output');
+    expect(err2.usage).toMatchObject({ inputTokens: 200, outputTokens: 40 });
+    expect(g2.calls).toHaveLength(2);
   });
 
   it('invalid after the repair -> the fallback once (doc_extract: Gemini, then Claude), checked again; then invalid_model_output', async () => {

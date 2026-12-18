@@ -258,9 +258,11 @@ describe('AI_ROUTES overrides', () => {
   });
 
   it('the fake adapter is refused on a production server (fine elsewhere)', () => {
-    const raw = JSON.stringify({ text_chat: { provider: 'fake', model: 'f' } });
+    const raw = JSON.stringify({ text_chat: { provider: 'fake', model: 'f', fallback: null } });
     expect(loadRoutes(raw).text_chat.provider).toBe('fake');
     expect(() => loadRoutes(raw, { production: true })).toThrow(/text_chat\.fake/);
+    // A local primary may not keep the default Hydrogen fallback (2026-12-18): it would weaken the data terms.
+    expect(() => loadRoutes(JSON.stringify({ text_chat: { provider: 'fake', model: 'f' } }))).toThrow(/text_chat\.fallback\.retention/);
     expect(() => loadRoutes(undefined, { production: true })).not.toThrow();
   });
 });
