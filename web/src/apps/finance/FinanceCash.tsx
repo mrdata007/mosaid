@@ -7,7 +7,7 @@ import { usePermissions } from '../../shell/context';
 import { formatDateValue } from '../../views/list/widgets';
 import { Loading } from '../../views/states/states';
 import { addDays } from '../pointage/logic';
-import { planLockedToken } from '../registry';
+import { cashForecastSold } from '../registry';
 import { weekRange } from './week';
 
 function Amount({ value }: { value: number | bigint }) {
@@ -75,7 +75,7 @@ export function FinanceCash({ today }: { today: string }) {
   const { t } = useTranslation('accueil');
   // 2026-12-18: the forecast is sold in Pro and Marchés only. On Atelier the panel shows the plain cash and bank
   // figures, never calls cash_forecast.get and never mentions the forecast.
-  const sold = !usePermissions().has(planLockedToken('pro'));
+  const sold = cashForecastSold(usePermissions());
   const company = useOp(meCompany, {}, { retry: false });
   const known = company.isSuccess && !company.isFetching && !company.isPaused;
   const enabled = sold && company.data?.cashForecast === true;

@@ -9,11 +9,12 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedCompany, type SeededCompany } from '../../db/src/seed.js';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
-import { AgentMessage, claimTurn, runTurn, toolsForPlan } from '../src/agent/loop.js';
+import { AgentMessage, claimTurn, replayTurn, runTurn, toolsForPlan } from '../src/agent/loop.js';
 import { agentTools } from '../src/agent/routes.js';
 import { aiChannel } from '../src/ai/channel.js';
 import type { DbPool } from '../src/db.js';
-import type { Session, SessionResolver } from '../src/executor.js';
+import { runBatch, runOp, type Session, type SessionResolver } from '../src/executor.js';
+import { REGISTRY, type RegistryEntry } from '../src/registry/index.js';
 import { buildServer } from '../src/server.js';
 import { fixture } from './agent-eval/fixture.js';
 import { bearer, mirrorSessions, poolFor, testConfig } from './helpers.js';
@@ -129,7 +130,7 @@ describe('the cash forecast ops by plan', () => {
 describe('Mosaid IA and the cash forecast', () => {
   const FORECAST_TOOLS = ['finance.cash_forecast', 'finance.thirteen_weeks', 'finance.cash_simulation'];
 
-  it('the tool list of a Basic company has no forecast tool; Pro, Marchés and an unknown tier keep them', () => {
+  it('the tool list of a Basic company (or of an unknown tier: fail closed) has no forecast tool; Pro and Marchés keep them', () => {
     const tools = agentTools({ pool, now: () => new Date(), sessions });
     for (const name of FORECAST_TOOLS) expect([name, tools.has(name)]).toEqual([name, true]);
     const basic = toolsForPlan(tools, 'atelier');
@@ -137,21 +138,28 @@ describe('Mosaid IA and the cash forecast', () => {
     // the rest of Mosaid Finance stays
     for (const name of ['finance.weekly', 'finance.receivables', 'finance.bank_gaps', 'finance.tax_social']) expect([name, basic.has(name)]).toEqual([name, true]);
     expect(basic.size).toBe(tools.size - FORECAST_TOOLS.length);
-    for (const tier of ['pro', 'marches', undefined] as const) expect(toolsForPlan(tools, tier)).toBe(tools);
+    for (const tier of ['pro', 'marches'] as const) expect(toolsForPlan(tools, tier)).toBe(tools);
+    expect([...toolsForPlan(tools, undefined).keys()]).toEqual([...basic.keys()]);
   });
 
-  async function turn(tier: string, lang: 'fr' | 'ar', prompt: string) {
+  async function company(tier: string, lang: 'fr' | 'ar', prompt: string) {
     const id = `forecast-${tier}-${lang}-${randomUUID().slice(0, 6)}`;
     const { exec, token } = await fixture(t, {
       id, lang, prompt, context: 'i1', channel: 'text', surface: 'record', slice: 1, expect: { outcome: 'done', records: [] },
     });
-    await t.asAdmin((q) => q(`UPDATE companies SET plan_tier = $2 WHERE name = $1`, ['Golden ' + id, tier]));
-    const input = AgentMessage.parse({ agentVersion: 1, messageId: randomUUID(), message: prompt, language: lang });
+    const setTo = (to: string) => t.asAdmin((q) => q(`UPDATE companies SET plan_tier = $2 WHERE name = $1`, ['Golden ' + id, to]));
+    await setTo(tier);
+    return { exec, token, setTo };
+  }
+
+  async function turn(tier: string, lang: 'fr' | 'ar', prompt: string, ctx?: Awaited<ReturnType<typeof company>>, messageId = randomUUID()) {
+    const { exec, token } = ctx ?? await company(tier, lang, prompt);
+    const input = AgentMessage.parse({ agentVersion: 1, messageId, message: prompt, language: lang });
     const results: { state: unknown; code: unknown }[] = [];
     const citations: unknown[] = [];
     await aiChannel(async () => {
       const claim = await claimTurn(exec, token, input);
-      expect('planTier' in claim && claim.planTier).toBe(tier);
+      expect(claim.planTier).toBe(tier);
       await runTurn(exec, token, input, claim, agentTools(exec), async () => { throw new Error('no model'); },
         AbortSignal.timeout(60_000), (event, data) => {
           if (event === 'result') results.push({ state: data.state, code: data.code });
@@ -176,4 +184,70 @@ describe('Mosaid IA and the cash forecast', () => {
   it('Pro: the forecast command still hands off to the forecast screen', async () => {
     expect(await turn('pro', 'fr', 'montre les prévisions de trésorerie')).toEqual([{ state: 'blocked', code: 'forecast_handoff' }]);
   }, 120_000);
+
+  it('a replay on a company now on Basic does not re-emit the forecast handoff (neutral answer, no link)', async () => {
+    const prompt = 'montre les prévisions de trésorerie';
+    const ctx = await company('pro', 'fr', prompt);
+    const messageId = randomUUID();
+    expect(await turn('pro', 'fr', prompt, ctx, messageId)).toEqual([{ state: 'blocked', code: 'forecast_handoff' }]);
+    // the same message again: a replay of the saved thread
+    expect(await turn('pro', 'fr', prompt, ctx, messageId)).toEqual([{ state: 'blocked', code: 'forecast_handoff' }]);
+    await ctx.setTo('atelier');
+    expect(await turn('atelier', 'fr', prompt, ctx, messageId)).toEqual([{ state: 'blocked', code: 'op_not_allowed' }]);
+  }, 120_000);
+
+  it('replayTurn drops the citations of a hidden tool and keeps the others', async () => {
+    const prompt = 'montre les prévisions de trésorerie';
+    const ctx = await company('pro', 'fr', prompt);
+    const messageId = randomUUID();
+    let threadId = '';
+    await aiChannel(async () => {
+      const input = AgentMessage.parse({ agentVersion: 1, messageId, message: prompt, language: 'fr' });
+      const claim = await claimTurn(ctx.exec, ctx.token, input);
+      threadId = claim.id;
+      await runTurn(ctx.exec, ctx.token, input, claim, agentTools(ctx.exec), async () => { throw new Error('no model'); },
+        AbortSignal.timeout(60_000), () => {});
+    })();
+    const saved = await aiChannel(() => runOp({ ...ctx.exec, aiChannel: true }, REGISTRY.get('agent.thread_get')!, ctx.token, { id: threadId }))() as { steps: Record<string, unknown>[] };
+    const base = saved.steps[0]!;
+    const ref = { type: 'invoice', id: randomUUID() };
+    const thread = { ...saved, steps: [
+      ...saved.steps,
+      { ...base, id: randomUUID(), ordinal: 90, kind: 'tool_read', tool: 'finance.cash_forecast', recordRefs: [ref] },
+      { ...base, id: randomUUID(), ordinal: 91, kind: 'tool_read', tool: 'finance.weekly', recordRefs: [ref] },
+    ] };
+    const emitted = (hidden?: Set<string>) => {
+      const out: [string, unknown][] = [];
+      replayTurn(thread as never, (event, data) => { if (event === 'citation') out.push([event, data.tool]); }, hidden);
+      return out;
+    };
+    expect(emitted()).toEqual([['citation', 'finance.cash_forecast'], ['citation', 'finance.weekly']]);
+    expect(emitted(new Set(FORECAST_TOOLS))).toEqual([['citation', 'finance.weekly']]);
+  }, 120_000);
+});
+
+describe('a batch step of a forecast op on Basic', () => {
+  it('answers 403 plan_module_locked before its SQL runs', async () => {
+    const k = owner(A);
+    await setTier('atelier');
+    let reached = 0;
+    const spy = (name: string): RegistryEntry => {
+      const entry = REGISTRY.get(name)!;
+      return { ...entry, async prepare(input, deps) { reached++; return entry.prepare ? entry.prepare(input, deps) : entry.params(input as never); } };
+    };
+    const read = spy('cash_forecast.get');
+    const write = spy('cash_recurring.create');
+    const before = await rows();
+    const result = await runBatch({ pool, sessions: mirrorSessions(sessions), now: () => new Date() }, k,
+      { name: 'imports.run', stepUp: false, shop: false }, {}, async (tx) => [
+        await tx.attempt(() => tx.run(read, { days: 30 })),
+        await tx.attempt(() => tx.run(write, recurring())),
+      ], { commit: true, allowEntry: (entry) => [read, write].includes(entry) });
+    expect(result).toEqual([
+      { ok: false, status: 403, code: 'plan_module_locked' },
+      { ok: false, status: 403, code: 'plan_module_locked' },
+    ]);
+    expect(reached).toBe(0);
+    expect(await rows()).toEqual(before);
+  });
 });

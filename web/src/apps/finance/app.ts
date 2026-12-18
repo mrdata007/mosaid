@@ -27,7 +27,7 @@ export const FINANCE: AppDef = {
     instruments: { titleKey: 'accueil:exposure.menu', needs: [], capability: 'finance:exposure', views: [] },
     rapprochement: { titleKey: 'accueil:bankGaps.title', needs: ['bank.view', 'ledger.view'], capability: 'finance:cash', notSiteScoped: true, views: [] },
     // 2026-12-18: the 13-week view and its simulation are the cash forecast: Pro and Marchés only (hidden on Atelier)
-    tresorerie: { titleKey: 'accueil:cashWeeks.title', needs: [], capability: 'finance:cash', plan: 'pro', views: [] },
+    tresorerie: { titleKey: 'accueil:cashWeeks.title', needs: [], capability: 'finance:cash', plan: 'pro', forecast: true, views: [] },
     fiscalite: { titleKey: 'accueil:taxSocial.title', needs: ['vat.view', 'sites.view_all'], capability: 'finance:cash', notSiteScoped: true, views: [] },
   },
 };

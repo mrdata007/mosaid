@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router';
 import { ApiFailure } from '../api/errors';
 import { useApiClient } from '../api/query';
-import { findAction, grantsAction, grantsApp, planLockedToken } from '../apps/registry';
+import { cashForecastSold, findAction, grantsAction, grantsApp } from '../apps/registry';
 import { grantedRecordPath } from '../apps/record-links';
 import { usePermissions, useShellConfig } from '../shell/context';
 import { formatBigIntMoney } from '../i18n/format';
@@ -47,7 +47,7 @@ function handoff(code?: string) {
  * thread's forecast handoff (or any reply naming it) reads as the neutral blocked answer, with no link.
  */
 function planCode(code: string | undefined, granted: ReadonlySet<string>): string | undefined {
-  return (code === 'forecast_handoff' || code === 'treasury_handoff') && granted.has(planLockedToken('pro')) ? undefined : code;
+  return (code === 'forecast_handoff' || code === 'treasury_handoff') && !cashForecastSold(granted) ? undefined : code;
 }
 
 function statusKey(state: string, code?: string) {

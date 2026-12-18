@@ -13,6 +13,7 @@ import {
   cashRecurringCreate,
   cashRecurringList,
   mePermissions,
+  planStatus,
   type CashForecast,
   type CashRecurring,
 } from '@erp/contract';
@@ -31,7 +32,11 @@ import { appRoutes } from '../../../router';
 import { PermissionsProvider, ShellConfigProvider } from '../../../shell/context';
 import { CashForecastTile } from '../../accueil/CashForecastTile';
 import { dayOfMonthOf } from '../cash-forecast/CashForecastPage';
-import { companyServer } from '../../fixtures';
+import { companyServer, PLAN_ACTIVE } from '../../fixtures';
+import { PlanContext } from '../../../plan/context';
+
+// 2026-12-18: the forecast shows only once the plan is known and includes it (Pro / Marchés)
+const MARCHES_PLAN = { ...PLAN_ACTIVE, tier: 'marches' as const };
 
 const OWNER_PERMS = ['sales.view', 'purchases.view', 'payments.view', 'supplier_payments.view', 'cash.view', 'bank.view', 'cash_forecast.manage'];
 const REC_ID = '00000000-0000-4000-8000-000000009001';
@@ -140,6 +145,7 @@ function renderRoute(
   const perms = opts.perms ?? OWNER_PERMS;
   const transport = fixtureTransport(
     [
+      fixture(planStatus, MARCHES_PLAN),
       fixture(mePermissions, perms),
       ...companyServer({
         isOwner: opts.isOwner ?? true,
@@ -165,6 +171,7 @@ function renderTile(entries: FixtureEntry[], opts: { isOwner?: boolean; cashFore
   const perms = opts.perms ?? OWNER_PERMS;
   const transport = fixtureTransport(
     [
+      fixture(planStatus, MARCHES_PLAN),
       fixture(mePermissions, perms),
       ...companyServer({
         isOwner: opts.isOwner ?? true,
@@ -179,9 +186,11 @@ function renderTile(entries: FixtureEntry[], opts: { isOwner?: boolean; cashFore
   return render(
     <SessionGate transport={transport} queryClient={createQueryClient()}>
       <ShellConfigProvider>
-        <PermissionsProvider>
-          <RouterProvider router={router} />
-        </PermissionsProvider>
+        <PlanContext.Provider value={MARCHES_PLAN}>
+          <PermissionsProvider>
+            <RouterProvider router={router} />
+          </PermissionsProvider>
+        </PlanContext.Provider>
       </ShellConfigProvider>
     </SessionGate>,
   );

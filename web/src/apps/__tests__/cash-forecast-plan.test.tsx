@@ -26,7 +26,8 @@ import { weekForecast } from '../finance/fixtures';
 import { companyServer, PLAN_ACTIVE } from '../fixtures';
 import { PackSection } from '../parametres/general';
 import { todayIso } from '../pointage/logic';
-import { APPS, COMPTABILITE, grantsAction, planLockedToken, visibleMenu, type MenuNode } from '../registry';
+import { APPS, COMPTABILITE, grantsAction, PLAN_UNKNOWN_TOKEN, planLockedToken, visibleMenu, type MenuNode } from '../registry';
+import { CashForecastTile } from '../accueil/CashForecastTile';
 
 type Tier = 'atelier' | 'pro' | 'marches';
 // the forecast's own words (the plain 30-day receipts tile is not the forecast)
@@ -77,12 +78,12 @@ function renderApp(tier: Tier, path: string, extra: FixtureEntry[] = []) {
 }
 
 /** One component inside the permissions of a company on `tier` (the shell's plan tokens). */
-function renderIn(tier: Tier, node: React.ReactNode, entries: FixtureEntry[], codes: string[] = MONEY) {
+function renderIn(tier: Tier | null, node: React.ReactNode, entries: FixtureEntry[], codes: string[] = MONEY) {
   const transport = fixtureTransport([fixture(mePermissions, codes), ...entries], SESSION);
   render(
     <QueryClientProvider client={createQueryClient()}>
       <ApiProvider client={createClient(transport)}>
-        <PlanContext.Provider value={plan(tier)}>
+        <PlanContext.Provider value={tier === null ? null : plan(tier)}>
           <MemoryRouter>
             <PermissionsProvider>{node}</PermissionsProvider>
           </MemoryRouter>
@@ -205,5 +206,35 @@ describe('Mosaid IA panel', () => {
     await ask('pro', 'fr', 'forecast_handoff');
     expect(screen.getByRole('status')).toHaveTextContent(/prévisionnelle/);
     expect(await screen.findByRole('link')).toHaveAttribute('href', '/a/comptabilite/tresorerie-previsionnelle');
+  });
+});
+
+describe('while the plan is not known (plan.status pending or failed): fail closed for the forecast only', () => {
+  it('menus: the forecast entries are absent, the other Pro screens keep their rule (shown)', () => {
+    const g = new Set([...MONEY, 'bank.view', 'ledger.view', 'vat.view', 'sites.view_all', 'finance:enabled', 'finance:cash', PLAN_UNKNOWN_TOKEN]);
+    const compta = actionsOf(visibleMenu(COMPTABILITE, g));
+    expect(compta).not.toContain('tresorerie-previsionnelle');
+    expect(compta).toEqual(expect.arrayContaining(['portefeuille', 'remises']));
+    expect(actionsOf(visibleMenu(FINANCE, g))).not.toContain('tresorerie');
+  });
+
+  it.each(['fr', 'ar'] as const)('(%s) tile, weekly cash panel and Paramètres: no forecast text, no forecast call', async (lang) => {
+    await setLanguage(lang, document, '');
+    const transport = renderIn(null, (
+      <>
+        <CashForecastTile />
+        <FinanceCash today="2026-12-15" />
+        <PackSection />
+      </>
+    ), [
+      fixture(cashForecastGet, weekForecast('2026-12-15')),
+      fixture(accountingDashboard, { ...dashboardFor(OWNER), cash: { cashCentimes: 98765, bankCentimes: 1234500, bankAsOf: '2026-12-10' } }),
+      ...companyServer({ isOwner: true, cashForecast: true }),
+    ], [...MONEY, 'users.manage']);
+    await screen.findByRole('region');
+    await waitFor(() => expect(document.querySelector('.o-settings__box')).not.toBeNull());
+    expect(document.getElementById('cash-forecast-enabled')).toBeNull();
+    expect(document.body.textContent).not.toMatch(forecastText(lang));
+    expect(forecastCalls(transport.calls)).toEqual([]);
   });
 });

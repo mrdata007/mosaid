@@ -525,9 +525,9 @@ export interface BatchTx {
   attempt<T>(work: () => Promise<T>): Promise<Attempt<T>>;
   /**
    * The company's plan tier, by the plan gate's own query (app.company_plan_tier). Mosaid IA (2026-12-18) leaves the
-   * tools a lower plan may not even read out of a turn. Optional: only runBatch's own transaction has it.
+   * tools a lower plan may not even read out of a turn.
    */
-  planTier?(): Promise<PlanTierValue>;
+  planTier(): Promise<PlanTierValue>;
 }
 
 export interface BatchOptions extends Pick<RunOpOptions, 'requireFullPlan'> {
