@@ -1,6 +1,6 @@
 // What the shell needs from outside: the apps (registry), who may see what (me.permissions) and the
 // renderers of each view type (list in W7, kanban / calendar / … later). Tests inject their own.
-import { checksPage, mePermissions, moneyDirectorAccess, planLegacy, type OpOutput } from '@erp/contract';
+import { mePermissions, moneyDirectorAccess, planLegacy, type OpOutput } from '@erp/contract';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -95,7 +95,8 @@ function useWarmVerification(allowed: boolean) {
     const { screen } = first;
     if (!allowed || !screen) return;
     let live = true;
-    void import('../apps/verification/pages').then(({ pageInput }) => {
+    // The op's definition loads with the screen's module (checks-op.ts): the checks ops stay out of the first load.
+    void Promise.all([import('../apps/verification/pages'), import('./checks-op')]).then(([{ pageInput }, { checksPage }]) => {
       if (!live) return;
       const input = pageInput(new URLSearchParams(first.search), screen === 'historique');
       void queries.prefetchQuery({ queryKey: opKey(checksPage, input), queryFn: () => client.callOp(checksPage, input) });
