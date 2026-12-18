@@ -49,7 +49,7 @@ function renderAt(path: string, permissions: string[], first: FixtureEntry[] = [
 // Option A (2026-12-17): the money row, the waiting cards of Aujourd'hui, then Autres chiffres, in page order
 async function tileIds(): Promise<string[]> {
   await waitFor(() => expect(document.querySelector('.o-home__today')).not.toBeNull());
-  return [...document.querySelectorAll('.o-home [data-tile]')].map((e) => e.getAttribute('data-tile') ?? '').filter((id) => !id.startsWith('calc'));
+  return [...document.querySelectorAll('.o-homepage [data-tile]')].map((e) => e.getAttribute('data-tile') ?? '').filter((id) => !id.startsWith('calc'));
 }
 const tile = (id: string) => document.querySelector(`[data-tile="${id}"]`) as HTMLElement;
 
@@ -419,7 +419,7 @@ describe('Accueil page', () => {
     expect(document.querySelector('.design-strip[data-urgent] a')).toHaveClass('o-btn--secondary');
     expect(document.querySelector('.o-home__head a')).toHaveClass('o-btn--primary');
     expect(document.querySelector('.o-home__head a')?.getAttribute('href')).toBe('/a/ventes/devis/new');
-    expect(document.querySelectorAll('.o-home .o-btn--primary')).toHaveLength(1);
+    expect(document.querySelectorAll('.o-homepage .o-btn--primary')).toHaveLength(1);
     // no "Dettes fournisseurs" / "Trésorerie" text drawn at all, and no 0 amount in their place
     expect(screen.queryByText('Dettes fournisseurs')).toBeNull();
     expect(screen.queryByText('Trésorerie')).toBeNull();

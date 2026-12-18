@@ -761,7 +761,7 @@ export function AccueilPage() {
             {stubBody()}
           </>
         ) : (
-          <div className="o-home">
+          <div className="o-homepage">
             <header className="o-home__head">
               <h1 className="o-home-title">{t('bureau.overview')}</h1>
               {quotes && (

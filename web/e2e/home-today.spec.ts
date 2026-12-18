@@ -18,7 +18,7 @@ for (const lang of ['fr', 'ar'] as const) {
       const ops = [...mine, ...defaultOps({ permissions }).filter(f => !mine.some(m => m.op.name === f.op.name))];
       await mockApi(page, { ops });
       await page.goto(`/a/accueil/accueil?lang=${lang}`);
-      const home = page.locator('.o-home');
+      const home = page.locator('.o-homepage');
       const today = home.locator('.o-home__today');
       // option A: "Encaissements" in the money row (30 days); the 7-day figure is in its "i"
       const next = home.locator('.o-home__money [data-tile="next"]');

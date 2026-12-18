@@ -216,12 +216,12 @@ a.o-accueil__tile:focus-visible {
   }
 }
 
-[data-customer] .o-home .design-ranges button {
+[data-customer] .o-homepage .design-ranges button {
   min-block-size: var(--design-hit);
   min-inline-size: var(--design-hit);
 }
 
-[data-customer] .o-home .design-ranges button[aria-pressed='true'] {
+[data-customer] .o-homepage .design-ranges button[aria-pressed='true'] {
   background: var(--design-selected);
   color: var(--design-selected-ink);
   box-shadow: inset 0 0 0 1px var(--design-accent);
@@ -383,7 +383,7 @@ a.o-accueil__tile:focus-visible {
 /* Accueil, owner decision 2026-12-17 (option A "Aujourd'hui d'abord"): money row, Aujourd'hui (late invoices + the
    waiting cards), Raccourcis, Autres chiffres. Same-size cards on a grid, icon + short noun + one number, details behind
    the "i". Logical properties only (RTL). Phone (< 48em): one column, except the 2-column waiting grid. */
-html[data-customer] .o-accueil:has(.o-home) {
+html[data-customer] .o-accueil:has(.o-homepage) {
   --home-rule: color-mix(in srgb, var(--mo-text) 11%, transparent);
   --home-wash: color-mix(in srgb, var(--design-selected) 42%, var(--mo-surface));
   --home-shadow: 0 var(--mo-s-1) var(--mo-s-3) color-mix(in srgb, var(--mo-ink) 5%, transparent), 0 0 0 var(--o-hairline) var(--home-rule);
@@ -394,7 +394,7 @@ html[data-customer] .o-accueil:has(.o-home) {
   color: var(--mo-text);
 }
 
-.o-home {
+.o-homepage {
   display: flex;
   flex-direction: column;
   gap: var(--mo-s-7);
@@ -406,8 +406,8 @@ html[data-customer] .o-accueil:has(.o-home) {
 
 .o-home__head .o-btn svg { flex: none; inline-size: var(--mo-s-5); block-size: var(--mo-s-5); }
 
-.o-home > *,
-.o-home section > * { margin-block: 0; min-inline-size: 0; }
+.o-homepage > *,
+.o-homepage section > * { margin-block: 0; min-inline-size: 0; }
 
 .o-home__head {
   display: flex;
@@ -417,13 +417,13 @@ html[data-customer] .o-accueil:has(.o-home) {
   gap: var(--mo-s-4);
 }
 
-html[data-customer] .o-home .o-home-title {
+html[data-customer] .o-homepage .o-home-title {
   margin: 0;
   font: 800 var(--mo-touch-num-md)/1.2 var(--mo-font-display);
 }
 
-.o-home section { display: flex; flex-direction: column; gap: var(--mo-s-4); }
-.o-home section > h2,
+.o-homepage section { display: flex; flex-direction: column; gap: var(--mo-s-4); }
+.o-homepage section > h2,
 .o-home__sechead h2 { margin: 0; font: 800 var(--mo-text-xl)/1.3 var(--mo-font-display); }
 .o-home__sechead { display: flex; align-items: center; gap: var(--mo-s-3); }
 
@@ -440,11 +440,11 @@ html[data-customer] .o-home .o-home-title {
 }
 
 .o-home__none { color: var(--design-muted); }
-.o-home .o-accueil__partial { margin: 0; }
-.o-home :is(a, button):focus-visible { outline: var(--mo-s-1) solid var(--design-accent); outline-offset: var(--mo-s-1); }
+.o-homepage .o-accueil__partial { margin: 0; }
+.o-homepage :is(a, button):focus-visible { outline: var(--mo-s-1) solid var(--design-accent); outline-offset: var(--mo-s-1); }
 
 /* cards: one look for every row */
-.o-home .o-accueil__grid { gap: var(--mo-s-4); }
+.o-homepage .o-accueil__grid { gap: var(--mo-s-4); }
 .o-home__money,
 .o-home__tasks { grid-template-columns: repeat(4, minmax(0, 1fr)); }
 .o-home__stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -498,8 +498,8 @@ a.o-home-card__title::after {
   border-radius: inherit;
 }
 
-.o-home a.o-home-card__title:focus-visible { outline: none; }
-.o-home a.o-home-card__title:focus-visible::after { outline: var(--mo-s-1) solid var(--design-accent); outline-offset: calc(-1 * var(--mo-s-1)); }
+.o-homepage a.o-home-card__title:focus-visible { outline: none; }
+.o-homepage a.o-home-card__title:focus-visible::after { outline: var(--mo-s-1) solid var(--design-accent); outline-offset: calc(-1 * var(--mo-s-1)); }
 
 @media (hover: hover) and (pointer: fine) {
   .o-home-card:has(> a.o-home-card__title:hover) { background: var(--home-wash); }
@@ -559,7 +559,7 @@ a.o-home-card__title::after {
 .o-home-card[data-kind='task'] .o-home-card__title { font-size: var(--mo-text-sm); font-weight: 600; }
 
 /* the late invoices: first line of Aujourd'hui, red tint, no second primary */
-html[data-customer] .o-home .o-home__late {
+html[data-customer] .o-homepage .o-home__late {
   display: grid;
   grid-template-columns: auto minmax(0, 1fr) auto auto;
   align-items: center;
@@ -699,7 +699,7 @@ a.o-home-stat__link:hover .o-home-stat__label { color: var(--mo-text); text-deco
 .o-home__money-extra { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 22rem), 1fr)); gap: var(--mo-s-4); }
 .o-home__money-extra > * { margin: 0; }
 
-.o-home .o-accueil__start { align-self: start; }
+.o-homepage .o-accueil__start { align-self: start; }
 
 @media (width < 64em) {
   .o-home__money,
@@ -708,10 +708,10 @@ a.o-home-stat__link:hover .o-home-stat__label { color: var(--mo-text); text-deco
 }
 
 @media (width < 48em) {
-  html[data-customer] .o-accueil:has(.o-home) { padding: var(--mo-s-4); }
-  html[data-customer] .o-home .o-home-title { font-size: var(--mo-text-2xl); }
-  .o-home { gap: var(--mo-s-6); }
-  .o-home .o-accueil__grid { gap: var(--mo-s-3); }
+  html[data-customer] .o-accueil:has(.o-homepage) { padding: var(--mo-s-4); }
+  html[data-customer] .o-homepage .o-home-title { font-size: var(--mo-text-2xl); }
+  .o-homepage { gap: var(--mo-s-6); }
+  .o-homepage .o-accueil__grid { gap: var(--mo-s-3); }
 
   /* money: one column, the label and the number on one compact card */
   .o-home__money { grid-template-columns: minmax(0, 1fr); }
@@ -730,7 +730,7 @@ a.o-home-stat__link:hover .o-home-stat__label { color: var(--mo-text); text-deco
   .o-home__tasks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .o-home-card[data-kind='task'] { padding: var(--mo-s-3) var(--mo-s-4); column-gap: var(--mo-s-3); }
 
-  html[data-customer] .o-home .o-home__late { grid-template-columns: auto minmax(0, 1fr); }
+  html[data-customer] .o-homepage .o-home__late { grid-template-columns: auto minmax(0, 1fr); }
   .o-home__late .o-bureau-due { grid-column: 1 / -1; text-align: start; }
   .o-home__late .o-btn { grid-column: 1 / -1; justify-content: center; }
 
@@ -751,7 +751,7 @@ a.o-home-stat__link:hover .o-home-stat__label { color: var(--mo-text); text-deco
   .o-home-card[data-kind='stat'] .o-home-card__big { font-size: var(--mo-text-xl); }
   .o-home-calc ul { grid-template-columns: minmax(0, 1fr); gap: var(--mo-s-2); }
   .o-home-stat__link { flex-direction: row; align-items: baseline; gap: var(--mo-s-3); min-block-size: var(--design-hit); }
-  .o-home-stat__link .o-accueil__big { min-inline-size: var(--mo-s-9); font-size: var(--mo-text-xl); }
+  .o-home-stat__link .o-accueil__big { min-inline-size: 4.5rem; font-size: var(--mo-text-xl); }
 
   .o-home-dates .o-accueil__ref { min-block-size: var(--mo-s-10); }
   .o-home-hint > div { max-inline-size: calc(100vw - var(--mo-s-10)); }

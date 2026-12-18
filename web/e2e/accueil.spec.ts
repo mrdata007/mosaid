@@ -27,7 +27,7 @@ async function settle(page: Page) {
 }
 
 // option A (2026-12-17): the money row, the waiting cards of Aujourd'hui, then Autres chiffres (calculator figures left out)
-const tiles = (page: Page) => page.locator('.o-home [data-tile]:not([data-tile^="calc"])');
+const tiles = (page: Page) => page.locator('.o-homepage [data-tile]:not([data-tile^="calc"])');
 const ids = async (page: Page) => tiles(page).evaluateAll((els) => els.map((e) => e.getAttribute('data-tile')));
 const asked = (seen: SeenRequest[], op: string) => seen.some((r) => r.path === `/v1/op/${op}`);
 const voiceOn = fixture(voiceChatStatus, {
@@ -67,7 +67,7 @@ test.describe('Premiers pas placement', () => {
       await expect(page.locator('html')).toHaveAttribute('dir', isMobile ? 'rtl' : 'ltr');
       await expect(tiles(page)).toHaveCount(10);
       await settle(page);
-      const home = page.locator('.o-home');
+      const home = page.locator('.o-homepage');
       const guide = home.locator('.mo-onboarding__card');
       const strip = home.locator('.o-home__today .design-strip');
       const money = home.locator('.o-home__money');

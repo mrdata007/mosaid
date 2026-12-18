@@ -32,7 +32,7 @@ function renderHome(pack: boolean) {
 
 async function tileIds(): Promise<string[]> {
   await waitFor(() => expect(document.querySelector('.o-home__today')).not.toBeNull());
-  return [...document.querySelectorAll('.o-home [data-tile]')].map((e) => e.getAttribute('data-tile') ?? '');
+  return [...document.querySelectorAll('.o-homepage [data-tile]')].map((e) => e.getAttribute('data-tile') ?? '');
 }
 
 beforeEach(() => {
