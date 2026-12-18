@@ -707,16 +707,15 @@ html[data-customer] .o-list-view[data-bureau] {
     /* Keep the return link readable and uncrowded beside actions on narrow viewports. */
     .o-form-crumbs:has(.o-form-crumbs__parent) {
       position: relative;
+      flex-wrap: wrap;
       .o-form-crumbs__parent {
-        max-inline-size: none;
+        max-inline-size: 100%;
         min-block-size: var(--bureau-hit);
         display: inline-flex;
         align-items: center;
-        overflow-wrap: normal;
-        white-space: normal;
       }
       .o-form-crumbs__parent::after { content: none; }
-      .o-form-crumbs__row { flex: none; margin-inline-start: auto; }
+      .o-form-crumbs__row { flex: 1 1 auto; min-inline-size: 0; justify-content: flex-end; }
       .o-form-crumbs__current {
         position: absolute;
         inset-inline-start: 0;
