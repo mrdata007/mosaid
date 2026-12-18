@@ -91,12 +91,14 @@ Build on `api/src/ai/router/*`; do not create a second router.
   `api/src/ai/router/routes.ts`: class `tools` = `text_chat`, `actions_read`, `agent_route`; class `reasoning` =
   `agent_plan`, `agent_summary`). Ali's decision for both classes: Basic low, Pro medium, Marchés medium (Helium
   on every plan); trial and unknown plan = Basic. Marchés medium until an analysis test shows xhigh helps.
-  The output cap grows with the level (1024 / 2048, thinking included;
-  `agent_plan` keeps +1024), the Hydrogen fallback = low everywhere with the route's own cap (its one proven level; review of
-  #815), and the database reserves
-  four rounds at the tier's cap per question (migration 1575). Measured on 2026-12-18 (tool selection only,
-  38 fictitious prompts): low 95 %, medium 95 %, xhigh 71 %; no quality gain from deeper thinking is measured,
-  so no plan uses xhigh.
+  The output cap grows with the level (thinking included): low 2048, medium 4096 since 2026-12-18 "bigger answer
+  budgets" (were 1024 / 2048; `agent_plan` keeps +1024: 3072 / 5120). The Hydrogen fallback = low everywhere with its
+  own cap, NOT raised (1024, `agent_plan` 2048: its setting measured on 2026-12-14; review of #815), and the database
+  reserves four rounds at the tier's cap per question (migration 1576: Basic and trial 4 x 2048 = 0.24144 USD, Pro and
+  Marchés 4 x 4096 = 0.30288 USD). Measured on 2026-12-18 (tool selection only, 38 fictitious prompts): low 95 %,
+  medium 95 %, xhigh 71 %; no quality gain from deeper thinking is measured, so no plan uses xhigh. Measured the same
+  day on 42 hard analysis questions (real run, Helium): the cap mattered more than the level (low 1024 = 88 %, low 2048
+  = 93 %; medium 2048 = 90 %, medium 4096 = 93 %), hence the bigger caps.
 - **Data-leaving rule**: `MAY_LEAVE` and `APPROVED` gain the new workflows only for the providers
   already used. A `self_hosted` endpoint counts as leaving the server too and needs its own entry.
 - **Fallback**: one fallback target per route, used on provider error, timeout or a structured-output

@@ -290,6 +290,16 @@ describe('admin CLI', () => {
     expect(ev).toHaveLength(3);
   });
 
+  it('1577: set-plan --state trial without --trial-days -> today + 7; --trial-days 30 -> today + 30 (a pilot)', async () => {
+    const C = await seedInvoicing(t, 'Essai CLI défaut');
+    const id = C.co.companyId;
+    const at = async (n: number) => (await t.asAdmin((q) => q<{ e: string }>('SELECT (app._casablanca_day(now()) + $1::int)::text AS e', [n])))[0]!.e;
+    expect(await setPlan(t.db, parseSetPlanArgs(['--company', id, '--state', 'trial', '--trial-days', '30']))).toBe(await at(30));
+    expect(await setPlan(t.db, parseSetPlanArgs(['--company', id, '--state', 'trial']))).toBe(await at(7));
+    const row = await t.asAdmin((q) => q<{ e: string }>('SELECT trial_ends_on::text AS e FROM companies WHERE id = $1', [id]));
+    expect(row[0]!.e).toBe(await at(7));
+  });
+
   it('bad arguments refused before the database', () => {
     const id = randomUUID();
     for (const argv of [

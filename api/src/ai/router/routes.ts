@@ -6,7 +6,8 @@
 // Where each default comes from:
 //   voice_chat     voice-chat/live.ts LIVE_MODEL (Gemini Live, VOICE_CHAT=gemini)
 //   text_chat      contract TEXT_CHAT_MODEL + text-chat/client.ts (generateContent; Gemini 4 Hydrogen 2026-12-14,
-//                  Gemini Helium 2026-12-18; thinking level low, 1024 output tokens thinking included). Fallback:
+//                  Gemini Helium 2026-12-18; thinking level low, 2048 output tokens thinking included since 2026-12-18,
+//                  was 1024). Fallback:
 //                  the same call on Hydrogen when Google answers Helium with an error (router.ts: an adapter
 //                  model_error = any non-2xx answer, e.g. a 400 / 403 / 404 refusing the model for our key, or a
 //                  network failure; for the agent's structured calls also an answer still invalid after the one
@@ -24,13 +25,13 @@
 //   nightly_summary finance agent V1 is template only, zero model calls: off
 //   agent_route / agent_plan / agent_summary  the agent (docs/AGENTIC_AI_ARCHITECTURE.md): the text chat's model,
 //                  options and Hydrogen fallback, so the agent costs what the chat costs (agent_plan may write a
-//                  longer plan: 2048)
+//                  longer plan: 1024 more than the chat, AGENT_PLAN_EXTRA)
 //   doc_extract    vision extraction: exactly the inbox reader's route (Gemini 4 Neon, Claude Opus backup)
 //
 // 2026-12-18 (Ali): the five Mosaid IA workflows think by the company's PLAN, decided per request by the router
 // (THINKING_BY_PLAN below, per workflow class: Basic low, Pro medium, Marchés medium) with an output cap that grows
-// with the level. The routes' own options (low, 1024 / 2048) stay the Basic baseline: what is sent when the plan is
-// unknown.
+// with the level. The routes' own options (low, 2048 / agent_plan 3072 since 2026-12-18 "bigger answer budgets") stay
+// the Basic baseline: what is sent when the plan is unknown.
 import { z, type AiCreditStatus, type PlanTierValue, type PricingTier } from '@erp/contract';
 import { PROVIDERS, REASONING_EFFORTS, THINKING_LEVELS, TIERS, WORKFLOWS, type EndpointTable, type ModelTarget, type ProviderName, type ReasoningEffort, type Route, type RouteOptions, type RouteTable, type ThinkingLevel, type Tier, type WorkflowName } from './types.js';
 
@@ -53,20 +54,46 @@ const INBOX_READER: Route = {
 const HELIUM = 'gemini-helium';
 /** The previous model (2026-12-14), kept as the fallback in case Google refuses Helium for our key. */
 const HYDROGEN = 'gemini-4-hydrogen';
-/** A Mosaid IA route: Helium first, the same options on Hydrogen when Google answers Helium with an error. */
-const mosaidIa = (maxOutputTokens: number, envSwitch?: string): Route => ({
+
+/**
+ * Output cap per thinking level (thinking included), for a tools-class route (text_chat, actions_read, agent_route,
+ * agent_summary). Gemini counts thinking INSIDE maxOutputTokens, so a tight cap cuts the answer short or leaves it empty.
+ * 2026-12-18 (Ali, "bigger answer budgets"): low 2048 and medium 4096 (were 1024 / 2048). Measured the same day (real run,
+ * Helium, 42 fictitious hard questions, docs/launch/ai-analysis-eval-REAL-2026-12-18.md): low with 1024 = 88 %, low with
+ * 2048 = 93 %; medium with 2048 = 90 %, medium with 4096 = 93 %; high 8192 and xhigh 16384 are the pairs measured there
+ * (no plan uses them). The routes' baseline is the low cap; agent_plan gets AGENT_PLAN_EXTRA on top of every level
+ * (thinkingOutputTokens). The database's worst-case reservation of a text chat turn (migration 1576: four rounds x this
+ * cap, by the company's tier) mirrors these numbers; api/test/ai-thinking-by-plan.test.ts pins both.
+ * ROLLBACK to the caps before 2026-12-18 = this one line back to { minimal: 1024, low: 1024, medium: 2048, high: 4096,
+ * xhigh: 8192 } (routes and agent_plan follow), then a migration restating 1575's numbers.
+ */
+export const THINKING_OUTPUT_CAP: Readonly<Record<ThinkingLevel, number>> = Object.freeze({ minimal: 2048, low: 2048, medium: 4096, high: 8192, xhigh: 16384 });
+/** agent_plan may write a longer plan: this much more than the tools-class cap, at every level (the same +1024 as before 2026-12-18). */
+export const AGENT_PLAN_EXTRA = 1024;
+/**
+ * The Hydrogen fallback's cap: 1024 (agent_plan 1024 + AGENT_PLAN_EXTRA), NOT raised with the Helium caps on 2026-12-18.
+ * Why: low / 1024 is the Hydrogen configuration measured on 2026-12-14 and run live until 2026-12-18 (95 % pass, 128
+ * output tokens per call on average, thinking included, so 1024 rarely binds there); the fallback runs only when Helium already failed, so it gets
+ * no new, unmeasured setting. It is never above the primary's cap on any tier (2048 / 4096), so the turn's reservation
+ * (1576, sized on the primary) always covers it.
+ */
+export const HYDROGEN_FALLBACK_CAP = 1024;
+
+/** A Mosaid IA route: Helium first, the same level ('low') on Hydrogen with its own cap when Google answers Helium with an error. */
+const mosaidIa = (maxOutputTokens: number, fallbackMaxOutputTokens: number, envSwitch?: string): Route => ({
   provider: 'google',
   model: HELIUM,
   modelSource: 'fixed',
   options: { maxOutputTokens, thinkingLevel: 'low' },
-  fallback: { provider: 'google', model: HYDROGEN, options: { maxOutputTokens, thinkingLevel: 'low' } },
+  fallback: { provider: 'google', model: HYDROGEN, options: { maxOutputTokens: fallbackMaxOutputTokens, thinkingLevel: 'low' } },
   ...(envSwitch !== undefined ? { envSwitch } : {}),
 });
+const CHAT_CAP = THINKING_OUTPUT_CAP.low;
 
 export const DEFAULT_ROUTES: RouteTable = {
   voice_chat: { provider: 'google_live', model: 'gemini-3.8-live', modelSource: 'fixed', options: {}, fallback: null, envSwitch: 'VOICE_CHAT' },
-  text_chat: mosaidIa(1024, 'TEXT_CHAT'),
-  actions_read: mosaidIa(1024, 'TEXT_CHAT'),
+  text_chat: mosaidIa(CHAT_CAP, HYDROGEN_FALLBACK_CAP, 'TEXT_CHAT'),
+  actions_read: mosaidIa(CHAT_CAP, HYDROGEN_FALLBACK_CAP, 'TEXT_CHAT'),
   actions_draft: { ...OFF, modelSource: 'fixed', fallback: null },
   actions_commit: {
     ...OFF,
@@ -80,9 +107,9 @@ export const DEFAULT_ROUTES: RouteTable = {
   tender_advice: { provider: 'anthropic', model: null, modelSource: 'company_switch', options: { reasoningEffort: 'medium', maxOutputTokens: 2_000 }, fallback: null },
   notice_parse: { provider: 'anthropic', model: null, modelSource: 'platform_switch', options: { reasoningEffort: 'medium', maxOutputTokens: 1_500 }, fallback: null },
   nightly_summary: { ...OFF, modelSource: 'fixed', fallback: null },
-  agent_route: mosaidIa(1024),
-  agent_plan: mosaidIa(2048),
-  agent_summary: mosaidIa(1024),
+  agent_route: mosaidIa(CHAT_CAP, HYDROGEN_FALLBACK_CAP),
+  agent_plan: mosaidIa(CHAT_CAP + AGENT_PLAN_EXTRA, HYDROGEN_FALLBACK_CAP + AGENT_PLAN_EXTRA),
+  agent_summary: mosaidIa(CHAT_CAP, HYDROGEN_FALLBACK_CAP),
   doc_extract: structuredClone(INBOX_READER),
 };
 
@@ -127,18 +154,9 @@ export const THINKING_BY_PLAN: Readonly<Record<ThinkingClass, Readonly<Record<Pl
   reasoning: Object.freeze({
     atelier: 'low',
     pro: 'medium',
-    marches: 'medium', // Same reason. Raising a cell above medium also needs a new migration (1575 reserves 4 x 2048).
+    marches: 'medium', // Same reason. Raising a cell above medium also needs a new migration (1576 reserves 4 x 4096).
   }),
 });
-
-/**
- * Output cap per thinking level, for a route whose baseline is 1024 tokens. Gemini counts thinking INSIDE
- * maxOutputTokens, so a deeper level with today's 1024 would cut the answer short or leave it empty: the cap grows with
- * the level and the room left for the visible answer is never below today's. A route with another baseline (agent_plan
- * 2048) gets the same extra room on top of its own (thinkingOutputTokens). The database's worst-case reservation of a
- * text chat turn (migration 1575: four rounds x this cap, by the company's tier) mirrors these numbers; a test pins both.
- */
-export const THINKING_OUTPUT_CAP: Readonly<Record<ThinkingLevel, number>> = Object.freeze({ minimal: 1024, low: 1024, medium: 2048, high: 4096, xhigh: 8192 });
 
 /**
  * The level of a workflow class on a company's tier: a plan tier (atelier / pro / marches) or a credit tier (basic =
@@ -150,7 +168,8 @@ export function planThinkingLevel(cls: ThinkingClass, tier: PlanTierValue | Pric
   return plan === 'pro' || plan === 'marches' ? row[plan] : row.atelier;
 }
 
-/** maxOutputTokens of a level on a route whose baseline (thinking low) is `base`: the level's extra thinking room on top. */
+/** maxOutputTokens of a level on a route whose baseline (thinking low) is `base`: the level's extra thinking room on top
+ * (THINKING_OUTPUT_CAP above; agent_plan: 3072 low, 5120 medium). */
 export function thinkingOutputTokens(level: ThinkingLevel, base: number = THINKING_OUTPUT_CAP.low): number {
   return base + Math.max(0, THINKING_OUTPUT_CAP[level] - THINKING_OUTPUT_CAP.low);
 }
@@ -160,8 +179,8 @@ export function thinkingOutputTokens(level: ThinkingLevel, base: number = THINKI
  * medium, high = its default, xhigh). Hydrogen (the fallback): 'low' ONLY, the one proven level (sent and measured
  * 2026-12-14, docs/reviews/ai-eval-2026-12-14.md). Fallback = low everywhere (review of #815, 2026-12-18): the fallback
  * runs exactly when Helium already failed, so it must not risk a 400 on a level never sent to Hydrogen. Every tier and
- * class therefore falls back to 'low' with the route's own cap (1024; agent_plan 2048), which is never above the
- * primary's cap, so the turn's reservation (1575, sized on the primary) always covers it. A model not listed here gets
+ * class therefore falls back to 'low' with HYDROGEN_FALLBACK_CAP (1024; agent_plan 2048), which is below the primary's
+ * cap on every tier, so the turn's reservation (1576, sized on the primary) always covers it. A model not listed here gets
  * the level as asked.
  */
 export const GEMINI_THINKING_LEVELS: Readonly<Record<string, readonly ThinkingLevel[]>> = Object.freeze({
@@ -185,8 +204,8 @@ export function supportedThinkingLevel(model: string, level: ThinkingLevel): Thi
  * 2026-12-18), xhigh only where the credit status allows it (else 'low'), then the closest level the target model
  * accepts, and that level's output cap on top of the route's own maxOutputTokens. Only thinkingLevel and
  * maxOutputTokens change; every other option of the route is kept as is (nothing is added: no temperature).
- * An AI_ROUTES override that raises a Mosaid IA route's maxOutputTokens raises every level's cap by as much: the
- * database reservation (1575) does not follow such an override.
+ * An AI_ROUTES override of a Mosaid IA route's maxOutputTokens moves its baseline, so every level's cap moves by as much
+ * (it cannot set low and medium separately): the database reservation (1576) does not follow such an override.
  */
 export function mosaidIaOptions(cls: ThinkingClass, options: RouteOptions, model: string, credits?: Pick<AiCreditStatus, 'currentTier' | 'throttleState' | 'xhighAllowed'>): RouteOptions {
   let level = planThinkingLevel(cls, credits?.currentTier);

@@ -5,6 +5,7 @@
 // admin; the server refuses them to anyone else anyway). The page reloads after a write.
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { PRICING_TERMS } from '@erp/contract';
 import { useToast } from '../../views/states/states';
 import { GIB } from '../format';
 import { usePinGate } from '../security/PinGate';
@@ -17,6 +18,9 @@ import { normalizeNumberText } from '../../views/form/parse';
 
 /** Models the database can price (app._ai_price): the only ones a Marchés document type accepts. */
 export const PRICED_MODELS = ['claude-haiku-5-5', 'claude-sonnet-5-5', 'claude-opus-5-5'] as const;
+/** The days field of "Prolonger l'essai" starts at the normal trial (7, PRICING_TERMS.trialDays; the database default
+ * since migration 1577). Any 1..365 can still be typed (30 for a pilot). */
+export const TRIAL_DEFAULT_DAYS = String(PRICING_TERMS.trialDays);
 const PACK_SECTORS = ['commun', ...SECTORS] as const;
 const DOC_TYPE_RE = /^[a-z][a-z0-9_]{0,63}$/;
 const USD_RE = /^\d{1,6}([.,]\d{1,2})?$/;
@@ -64,7 +68,7 @@ export function CompanyActions({ company, onDone }: { company: Company; onDone: 
   // one clientEventId per opened dialog, one write at a time, the dialog stays open until it went through
   const safe = useSafeWrite(company, onDone, t('actions.checkFirst'));
   // the fields of the open dialog
-  const [days, setDays] = useState('30');
+  const [days, setDays] = useState(TRIAL_DEFAULT_DAYS);
   const [tier, setTier] = useState<PlanTier>(company.planTier);
   const [aiPacks, setAiPacks] = useState('1');
   const [sector, setSector] = useState('');
@@ -87,7 +91,7 @@ export function CompanyActions({ company, onDone }: { company: Company; onDone: 
   function start(k: Kind) {
     if (safe.busy) return;
     safe.begin(k);
-    setDays('30');
+    setDays(TRIAL_DEFAULT_DAYS);
     setTier(c.planTier);
     setAiPacks('1');
     setSector(missingSectors[0] ?? '');

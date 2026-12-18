@@ -81,6 +81,17 @@ describe('who sees what', () => {
 });
 
 describe('writes', () => {
+  it('trial extension: the days field starts at 7 (the normal trial, migration 1577) and sends 7 untouched', async () => {
+    const { user, calls } = setup('exploitation', { [post('plan')]: [ok({ data: { companyId: COMPANY_ID, planState: 'trial', trialEndsOn: '2026-12-25' } })] });
+    await user.click(within(await toolbar()).getByRole('button', { name: "Prolonger l'essai" }));
+    expect(screen.getByLabelText("Nombre de jours (à partir d'aujourd'hui)")).toHaveValue('7');
+    expect(screen.getByText("Par défaut 7 jours (l'essai normal). Entre 1 et 365 jours, par exemple 30 pour un pilote.")).toBeInTheDocument();
+    await user.type(screen.getByLabelText('Motif (noté au journal)'), REASON);
+    await user.click(screen.getByRole('button', { name: 'Continuer' }));
+    expect(await screen.findByText('Modification enregistrée et notée au journal.')).toBeInTheDocument();
+    expect(calls.find((c) => c.method === 'POST')?.body).toMatchObject({ state: 'trial', trialDays: 7, reason: REASON });
+  });
+
   it('trial extension: days + reason -> POST plan { state trial, trialDays }, toast, page reloaded', async () => {
     const { user, calls } = setup('exploitation', { [post('plan')]: [ok({ data: { companyId: COMPANY_ID, planState: 'trial', trialEndsOn: '2027-01-04' } })] });
     await user.click(within(await toolbar()).getByRole('button', { name: "Prolonger l'essai" }));

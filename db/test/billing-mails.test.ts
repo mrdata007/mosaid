@@ -128,8 +128,75 @@ describe('each trigger day', () => {
     const d = await today();
     const id = await company({ trialEnd: await plus(d, 7), createdDaysAgo: 0 }); // a 7-day trial
     expect(await kindsOf(id, d)).toEqual([]);
+    // 1578: this was ['trial_7d'] (the rule was "more than 7 days"); now a trial needs 14 days or more for it
     const id2 = await company({ trialEnd: await plus(d, 7), createdDaysAgo: 1 }); // an 8-day trial
-    expect(await kindsOf(id2, d)).toEqual(['trial_7d']);
+    expect(await kindsOf(id2, d)).toEqual([]);
+  });
+
+  // 1578: the trial is 7 days since 1560/1574. Its whole life, day by day (day 0 = sign-up, trial_ends_on = day 7).
+  it('1578: a 7-day sign-up trial never gets trial_7d; trial_1d on day 6, read-only on day 7 (+1), lock warning on day 30 (+1)', async () => {
+    const d = await today();
+    const id = await company({ trialEnd: await plus(d, 7), createdDaysAgo: 0 });
+    const day = async (n: number) => kindsOf(id, await plus(d, n));
+    for (let n = 0; n <= 5; n++) expect(await day(n), `day ${n}`).toEqual([]);
+    expect(await day(6)).toEqual(['trial_1d']);
+    expect(await day(7)).toEqual(['trial_readonly']);
+    expect(await day(8)).toEqual(['trial_readonly']); // catch-up
+    for (const n of [9, 29, 32]) expect(await day(n), `day ${n}`).toEqual([]);
+    expect(await day(30)).toEqual(['trial_lock_7d']); // trial_ends_on + 23
+    expect(await day(31)).toEqual(['trial_lock_7d']); // catch-up
+    expect(await day(37)).toEqual([]); // blocked
+  });
+
+  it('1578: a 30-day trial from sign-up still gets trial_7d on trial_ends_on - 7 and - 6, as before', async () => {
+    const d = await today();
+    const E = await plus(d, 30);
+    const id = await company({ trialEnd: E, createdDaysAgo: 0 });
+    const at = async (n: number) => kindsOf(id, await plus(E, n));
+    expect(await at(-8)).toEqual([]);
+    expect(await at(-7)).toEqual(['trial_7d']);
+    expect(await at(-6)).toEqual(['trial_7d']);
+    expect(await at(-5)).toEqual([]);
+    expect(await at(-1)).toEqual(['trial_1d']);
+  });
+
+  it('1578: a trial set by staff counts from the day staff set it, not from the company creation', async () => {
+    const d = await today();
+    const setTrial = (id: string, days: number) => sql(`SELECT app.admin_set_plan($1, 'trial', $2, 'test')`, [id, days]);
+    // a company made 20 days ago, put on a 7-day trial today (PR #820's default): no « 7 jours » e-mail today or tomorrow
+    const short = await company({ createdDaysAgo: 20 });
+    await setTrial(short, 7);
+    expect(await kindsOf(short, d)).toEqual([]);
+    expect(await kindsOf(short, await plus(d, 1))).toEqual([]);
+    expect(await kindsOf(short, await plus(d, 6))).toEqual(['trial_1d']);
+    // 13 days: still short; 14 days: long enough
+    const c13 = await company({ createdDaysAgo: 20 });
+    await setTrial(c13, 13);
+    expect(await kindsOf(c13, await plus(d, 6))).toEqual([]);
+    expect(await kindsOf(c13, await plus(d, 7))).toEqual([]);
+    const c14 = await company({ createdDaysAgo: 20 });
+    await setTrial(c14, 14);
+    expect(await kindsOf(c14, await plus(d, 7))).toEqual(['trial_7d']);
+    expect(await kindsOf(c14, await plus(d, 8))).toEqual(['trial_7d']);
+    // a 30-day pilot set by staff: day 23 (and 24)
+    const pilot = await company({ createdDaysAgo: 20 });
+    await setTrial(pilot, 30);
+    expect(await kindsOf(pilot, await plus(d, 22))).toEqual([]);
+    expect(await kindsOf(pilot, await plus(d, 23))).toEqual(['trial_7d']);
+    expect(await kindsOf(pilot, await plus(d, 24))).toEqual(['trial_7d']);
+    // a 7-day sign-up trial that staff extend to 30 days from today: the new end is a long trial
+    const ext = await company({ trialEnd: await plus(d, 7), createdDaysAgo: 0 });
+    await setTrial(ext, 30);
+    expect(await kindsOf(ext, await plus(d, 23))).toEqual(['trial_7d']);
+  });
+
+  it('1578: a trial end changed outside admin_set_plan falls back to the creation day', async () => {
+    const d = await today();
+    const id = await company({ createdDaysAgo: 20 });
+    await sql(`SELECT app.admin_set_plan($1, 'trial', 7, 'test')`, [id]);
+    // the end moved by hand afterwards (not by admin_set_plan): the plan event no longer describes the current trial
+    await sql(`UPDATE public.companies SET trial_ends_on = $2::date WHERE id = $1`, [id, await plus(d, 10)]);
+    expect(await kindsOf(id, await plus(d, 3))).toEqual(['trial_7d']); // 10 + 20 = a 30-day trial counted from creation
   });
 
   it('renewal: 10 days and 3 days before paid_until (each with one catch-up day)', async () => {
