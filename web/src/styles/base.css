@@ -94,7 +94,8 @@ a {
   margin-block-start: var(--mo-s-4);
 }
 
-.mo-dialog__actions > :is(.mo-auth__submit, .mo-auth__secondary) {
+/* buttons side by side in one row: no stacking margin (visual audit E3: "Refuser" was 12 px shorter and lower than "Autoriser") */
+:is(.mo-dialog__actions, .mo-consent__actions) > :is(.mo-auth__submit, .mo-auth__secondary) {
   margin-block-start: 0;
 }
 

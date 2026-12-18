@@ -522,6 +522,13 @@
   align-items: center;
 }
 
+/* Visual audit D24: "Voir la carte" / "Supprimer la CIN" have the size and font of Accepter / Refuser beside them */
+.o-pt-proposal__buttons > .o-btn {
+  min-block-size: var(--o-pt-big);
+  padding-inline: 18px;
+  font-size: 16px;
+}
+
 .o-pt-card {
   display: block;
   max-inline-size: 100%;
