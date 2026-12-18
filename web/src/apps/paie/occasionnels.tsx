@@ -35,6 +35,7 @@ import { ControlPanel } from '../../views/ControlPanel';
 import { Dialog } from '../../views/dialog/Dialog';
 import { dateText, parseMoney } from '../../views/form/parse';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
+import { InfoHint } from '../../views/info/InfoHint';
 import { useEventFor, useWrite } from './fill';
 import { casablancaToday, cinOf, fileNameOf, occRefusalOf, previewOf, rateDayOf, ratePercent, yearOf, type OccRefusal } from './occasional-logic';
 import { Shape, type Status } from '../../mosaid/Shape';
@@ -140,12 +141,23 @@ function DownloadButton({ label, kind, body }: { label: string; kind: 'voucher' 
   );
 }
 
-function Field({ id, label, help, children }: { id: string; label: string; help?: string; children: ReactNode }) {
+/** `help` stays written (a refusal); `info`, a pure explanation, opens from the "i" (2026-12-17). */
+function Field({ id, label, help, info, children }: { id: string; label: string; help?: string; info?: string; children: ReactNode }) {
+  const name = (
+    <label className="o-field__label" htmlFor={id}>
+      {label}
+    </label>
+  );
   return (
     <div className="o-field o-pa-field">
-      <label className="o-field__label" htmlFor={id}>
-        {label}
-      </label>
+      {info ? (
+        <div className="o-field__head">
+          {name}
+          <InfoHint label={label}>{info}</InfoHint>
+        </div>
+      ) : (
+        name
+      )}
       <div className="o-field__value">{children}</div>
       {help && <p className="o-pa-help">{help}</p>}
     </div>
@@ -252,7 +264,7 @@ function NewPaymentDialog({ onClose, onCreated }: { onClose: () => void; onCreat
             <Field id={`${id}-name`} label={t('occ.fullName')}>
               <input id={`${id}-name`} className="o-field__input" autoComplete="off" aria-invalid={(tried && bad.name) || undefined} value={name} onChange={(e) => setName(e.target.value)} />
             </Field>
-            <Field id={`${id}-cin`} label={t('occ.cin')} help={t('occ.cinHelp')}>
+            <Field id={`${id}-cin`} label={t('occ.cin')} info={t('occ.cinHelp')}>
               <input id={`${id}-cin`} className="o-field__input" dir="ltr" autoComplete="off" aria-invalid={(tried && bad.cin) || undefined} value={cin} onChange={(e) => setCin(e.target.value)} />
             </Field>
             <Field id={`${id}-address`} label={t('occ.address')}>

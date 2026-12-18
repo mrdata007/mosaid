@@ -203,7 +203,7 @@ export const EMPLOYE_FORM: FormDef<Employee, EmployeeDraft> = {
     { ...char('trade'), widget: 'selection', useOptions: tradeOptions, set: (d, v) => ({ ...d, trade: typeof v === 'string' ? v : '' }) },
     { id: 'workerKind', labelKey: k('fields.workerKind'), widget: 'selection', required: true, useOptions: kindOptions, get: (d) => d.workerKind, set: (d, v) => ({ ...d, workerKind: typeof v === 'string' ? v : '' }) },
     // 0106: read only, from the roll calls (the site is set on the sheets, not on the worker)
-    { id: 'site', labelKey: k('fields.site'), widget: 'char', get: (_d, w) => w?.siteName ?? null, readOnly: () => true, useHint: (_d, w) => siteHint(w) },
+    { id: 'site', labelKey: k('fields.site'), widget: 'char', get: (_d, w) => w?.siteName ?? null, readOnly: () => true, hintAlways: true, useHint: (_d, w) => siteHint(w) },
   ],
   right: [date('hiredOn'), date('leftOn'), { id: 'cnssState', labelKey: k('fields.cnssState'), widget: 'char', get: (_d, w) => (w ? i18n.t(`cnss.${w.cnssState}`, { ns: 'employes' }) : null), readOnly: () => true }],
   tabs: [

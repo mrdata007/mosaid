@@ -12,6 +12,11 @@ export interface SettingBox {
   labelKey: LabelKey;
   /** Muted line(s) under the title (only those the catalogue captured). */
   descKey?: LabelKey;
+  /**
+   * The description stays written under the title instead of behind the "i" (2026-12-17): a consequence, a limit,
+   * a state or an instruction people must read without asking. Only a pure explanation goes behind the "i".
+   */
+  descAlways?: boolean;
   /** false = a box with no checkbox (e.g. "Valeurs par défaut"). Default true. */
   checkbox?: boolean;
   /** The catalogued state of a stub's checkbox (reference account). */

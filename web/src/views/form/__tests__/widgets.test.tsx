@@ -229,6 +229,31 @@ describe('widgets: errors tied to the field (FW4)', () => {
     expect(input.getAttribute('aria-describedby')?.split(' ')).toContain(alert.id);
   });
 
+  it('2026-12-17: a hint opens from the "i" after the label, not written under the field', async () => {
+    const useHint = () => 'Vous pouvez les facturer avant qu’ils ne soient livrés.';
+    render(<FieldRow def={def('char', { useHint, hintStyle: 'note' })} draft={{ v: '' }} rec={null} editable onChange={() => undefined} />);
+    expect(document.querySelector('.o-field__hint')).toBeNull();
+    const button = screen.getByRole('button', { name: 'Information : Client' });
+    // the label is still the input's only name (the "i" sits beside it, not inside it)
+    const input = screen.getByLabelText('Client');
+    const panel = document.getElementById(button.getAttribute('aria-controls')!)!;
+    expect(panel).toHaveTextContent('Vous pouvez les facturer');
+    expect(input.getAttribute('aria-describedby')?.split(' ')).toContain(panel.id);
+    expect(panel).not.toBeVisible();
+    await userEvent.setup().click(button);
+    expect(panel).toBeVisible();
+  });
+
+  it('2026-12-17: an invalid field keeps its hint written under it, and so does hintAlways', () => {
+    const useHint = () => 'Adresse requise pour facturer.';
+    const { rerender } = render(<FieldRow def={def('char', { useHint })} draft={{ v: '' }} rec={null} editable error="required" onChange={() => undefined} />);
+    expect(screen.queryByRole('button', { name: /^Information/ })).toBeNull();
+    expect(document.querySelector('.o-field__hint')).toHaveTextContent('Adresse requise pour facturer.');
+    rerender(<FieldRow def={def('char', { useHint, hintAlways: true })} draft={{ v: '' }} rec={null} editable onChange={() => undefined} />);
+    expect(screen.queryByRole('button', { name: /^Information/ })).toBeNull();
+    expect(document.querySelector('.o-field__hint')).toHaveTextContent('Adresse requise pour facturer.');
+  });
+
   it('inputMode and maxLength of the field definition reach the input (ICE: numeric, 15)', async () => {
     render(<Harness field={def('char', { inputMode: 'numeric', maxLength: 15 })} initial="" />);
     const input = screen.getByLabelText('Client');

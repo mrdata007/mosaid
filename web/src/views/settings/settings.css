@@ -138,6 +138,17 @@
   line-height: var(--o-line-height);
 }
 
+/* 2026-12-17: the title then the "i" holding the box's description (views/info/InfoHint) */
+.o-settings__head {
+  display: flex;
+  align-items: center;
+  min-inline-size: 0;
+}
+
+.o-settings__head > .o-settings__title {
+  min-inline-size: 0;
+}
+
 .o-settings__help {
   display: inline-grid;
   place-items: center;

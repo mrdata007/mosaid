@@ -186,7 +186,7 @@ export const FICHE_FORM: FormDef<Product, ProductDraft, StepLine> = {
       get: (d) => d.stockItem,
       set: (d, v) => ({ ...d, stockItem: (v as Option | null) ?? null }),
       hintStyle: 'note',
-      useHint: () => tf('products.fields.stockItemHint'),
+      hintAlways: true, useHint: () => tf('products.fields.stockItemHint'),
     } satisfies PF,
   ],
   right: [{ id: 'active', labelKey: k('fields.active'), widget: 'boolean', get: (d) => d.active, set: (d, v) => ({ ...d, active: v === true }) } satisfies PF],

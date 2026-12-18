@@ -106,7 +106,7 @@ export const DOCS_PARAMETRES: SettingsDef = {
       id: 'centralisation',
       labelKey: k('parametres.section'),
       boxes: [
-        { id: 'retention', labelKey: k('parametres.retention'), descKey: k('parametres.retentionDesc'), checkbox: false, input: 'binDays', validateText: value => binDaysOf(value) === null ? k('parametres.errors.range') : null, ownerOnly: true },
+        { id: 'retention', labelKey: k('parametres.retention'), descKey: k('parametres.retentionDesc'), descAlways: true, checkbox: false, input: 'binDays', validateText: value => binDaysOf(value) === null ? k('parametres.errors.range') : null, ownerOnly: true },
         { id: 'sheets', labelKey: k('parametres.sheets'), descKey: k('parametres.sheetsDesc'), checkbox: false },
         { id: 'sign', labelKey: k('parametres.sign'), descKey: k('parametres.signDesc'), checkbox: false, linkKey: k('parametres.signLink') },
         { id: 'hr', labelKey: k('parametres.hr'), descKey: k('parametres.hrDesc') },

@@ -464,7 +464,7 @@ export const CHANTIER_FORM: FormDef<Chantier, ChantierDraft> = {
     text('clientContact'),
   ],
   right: [
-    { id: 'siteMode', labelKey: ck('fields.siteMode'), widget: 'selection', useOptions: useModeOptions, get: (d) => d.siteMode, set: (d, v) => ({ ...d, siteMode: String(v ?? '') }), useHint: (d) => i18n.t(`siteModeHelp.${d.siteMode === 'suivi' ? 'suivi' : 'direct'}`, { ns: 'chantiers' }), hintStyle: 'note' } satisfies CF,
+    { id: 'siteMode', labelKey: ck('fields.siteMode'), widget: 'selection', useOptions: useModeOptions, get: (d) => d.siteMode, set: (d, v) => ({ ...d, siteMode: String(v ?? '') }), hintAlways: true, useHint: (d) => i18n.t(`siteModeHelp.${d.siteMode === 'suivi' ? 'suivi' : 'direct'}`, { ns: 'chantiers' }), hintStyle: 'note' } satisfies CF,
     { id: 'progressMode', labelKey: ck('fields.progressMode'), widget: 'selection', useOptions: useProgressModeOptions, get: (d) => d.progressMode, set: (d, v) => ({ ...d, progressMode: String(v ?? '') }) } satisfies CF,
     date('plannedStart'),
     date('plannedEnd'),
