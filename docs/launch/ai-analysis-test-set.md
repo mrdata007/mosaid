@@ -75,6 +75,7 @@ not in CI. FAKE first (free): `npm run ai-eval -- --dir analysis`.
 ```
 npm run ai-eval -- --dir analysis --real --yes --timeout 180 --out ../docs/launch/ai-analysis-eval-REAL.md \
   --model "google:gemini-helium?thinkingLevel=low&maxOutputTokens=1024" \
+  --model "google:gemini-helium?thinkingLevel=medium&maxOutputTokens=2048" \
   --model "google:gemini-helium?thinkingLevel=low&maxOutputTokens=2048" \
   --model "google:gemini-helium?thinkingLevel=medium&maxOutputTokens=4096" \
   --model "google:gemini-helium?thinkingLevel=high&maxOutputTokens=8192" \
@@ -83,17 +84,19 @@ npm run ai-eval -- --dir analysis --real --yes --timeout 180 --out ../docs/launc
   --model "google:gemini-4-neon?thinkingLevel=medium&maxOutputTokens=4096"
 ```
 
-7 targets x 42 cases = 294 calls, one at a time.
+8 targets x 42 cases = 336 calls, one at a time.
 
 **Caps raised for this set (x2: low 2048, medium 4096, high 8192, xhigh 16384).** On Gemini the thinking
-tokens count inside `maxOutputTokens` (see `api/src/ai/router/routes.ts`), and an analysis answer is
+tokens count inside `maxOutputTokens` (`THINKING_OUTPUT_CAP` in `api/src/ai/router/routes.ts`: low 1024,
+medium 2048, high 4096, xhigh 8192), and an analysis answer is
 150-400 tokens after the thinking, not one tool call. At the usual caps (1024 / 2048 / 4096 / 8192) a high
 level could spend the budget thinking and be cut off, so we would measure the cap, not the reasoning. The
-first line keeps helium low at the production cap (1024) as the baseline of what customers get today.
+first two lines are today's production settings with their production caps (#815: Basic = helium low 1024;
+Pro and Marchés = helium medium 2048), the baseline a premium setting must beat.
 `--timeout 180` (new flag, default 60 s) keeps slow xhigh calls from being scored as timeouts; timeouts
 still show by name in "Failure causes".
 
-How to read it: compare the "By family" table. A premium setting is worth it only if it beats helium low
+How to read it: compare the "By family" table. A premium setting is worth it only if it beats both production lines
 on numeric, tender and planning without losing on refusal; the cost column gives the price per company.
 
 ## What it cannot tell us
