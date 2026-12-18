@@ -161,7 +161,77 @@
     .o-lines__row [data-col="unit"] { min-inline-size: calc(var(--mo-s-11) + var(--mo-s-4)); }
     /* visual audit T2 (B05): the description is the one column that takes the free width (its column has no fixed
        width); never narrower than a few words */
-    .o-lines__row [data-col="description"] { min-inline-size: calc(var(--mo-s-11) * 2.5); }
+    .o-lines__row [data-col="description"] { min-inline-size: calc(var(--mo-s-11) * 2.25); }
+  }
+
+  /* visual audit T2 (B05, B06, E5): the lines table needs about 850 px for its nine columns. In a narrower box (a
+     tablet, or 1024 px with the menu open) each line becomes a two-row card instead of hiding Hors taxes behind a
+     sideways scroll: Produit and Description on the first row, the numbers on the second, each under its own label.
+     Phones keep their own cards (form.css, under 48em). */
+  .o-lines { container: mo-lines / inline-size; }
+
+  @media (width >= 48em) {
+    @container mo-lines (width < 850px) {
+      .o-lines__table {
+        display: block;
+        min-inline-size: 0;
+        inline-size: 100%;
+      }
+
+      .o-lines__table :is(thead, tbody) { display: block; }
+      .o-lines__table thead tr { display: flex; justify-content: flex-end; }
+
+      /* the column menu stays in the header; each visible column's label is repeated in the card */
+      .o-lines__table thead th:not(.o-list__opt) {
+        position: absolute;
+        clip-path: inset(50%);
+        inline-size: var(--o-hairline);
+        overflow: hidden;
+      }
+
+      /* Produit and Description share the first row; the numbers wrap onto the next row(s), each at least wide
+         enough for its whole value */
+      .o-lines__row {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        gap: var(--mo-s-3);
+        margin-block-end: var(--mo-s-3);
+        padding: var(--mo-s-3);
+        border: var(--o-hairline) solid var(--o-color-border);
+        border-radius: var(--o-btn-radius);
+      }
+
+      .o-lines__table .o-lines__row > td {
+        display: block;
+        flex: 1 1 5rem;
+        min-inline-size: 5rem;
+        block-size: auto;
+        padding: 0;
+        border: 0;
+        text-align: start;
+        white-space: normal;
+        overflow-wrap: break-word;
+      }
+
+      .o-lines__table .o-lines__row > .o-lines__handle { display: none; }
+      .o-lines__table .o-lines__row > :is([data-col="product"], [data-col="description"]) { flex: 1 1 calc(50% - var(--mo-s-3)); }
+      .o-lines__table .o-lines__row > :is([data-col="price"], [data-col="vat"], [data-col="ht"]) { flex-basis: 7.5rem; min-inline-size: 7.5rem; }
+      .o-lines__table .o-lines__row > .o-lines__trash { flex: 0 0 auto; min-inline-size: 0; }
+      .o-lines__row > [data-col="ht"] { text-align: end; }
+
+      .o-lines__row > [data-field-label]::before {
+        display: block;
+        margin-block-end: var(--mo-s-1);
+        content: attr(data-field-label);
+        color: var(--o-color-muted);
+        font-size: var(--mo-text-sm);
+        font-weight: normal;
+        text-align: start;
+      }
+
+      .o-lines__row .o-field__input { inline-size: 100%; }
+    }
   }
 
   @media (width < 48em) {

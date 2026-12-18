@@ -32,6 +32,9 @@ const STOCK_OFFICE = ['stock.view_movements', 'sales.view', 'sales.manage', 'sal
 const DRIVE_OWNER = ['drive.view', 'drive.upload', 'drive.manage', 'employees.view', 'audit.view', 'sales.view'];
 const INVOICES = [...DEMO_PERMISSIONS, 'payments.view', 'partners.view', 'company.edit'];
 
+// the screens' code is loaded on demand: on a busy PC the first paint can take longer than the default 15 s
+const slow = expect.configure({ timeout: 45_000 });
+
 async function settle(page: Page) {
   await page.waitForLoadState('networkidle');
   await expect(page.locator('.o-state--loading')).toHaveCount(0);
@@ -58,7 +61,7 @@ const SCREENS: Screen[] = [
       await mockApi(page);
       await page.goto(withLang(`/a/ventes/devis/${FORM_QUOTES.draft}/apercu`, lang));
       const doc = page.locator('article.o-portal__doc');
-      await expect(doc.locator('table')).toBeVisible();
+      await slow(doc.locator('table')).toBeVisible();
       return doc;
     },
   },
@@ -69,7 +72,7 @@ const SCREENS: Screen[] = [
       await mockApi(page);
       await page.goto(withLang(`/a/ventes/commandes/${FORM_ORDERS.open}/apercu`, lang));
       const doc = page.locator('article.o-portal__doc');
-      await expect(doc.locator('table')).toBeVisible();
+      await slow(doc.locator('table')).toBeVisible();
       return doc;
     },
   },
@@ -79,8 +82,8 @@ const SCREENS: Screen[] = [
     async open(page, lang) {
       await mockApi(page);
       await page.goto(withLang(`/a/ventes/devis/${FORM_QUOTES.draft}`, lang));
-      await expect(page.locator('.o-lines__row').first()).toBeVisible();
-      await expect(page.locator('.o-lines__row [data-col="product"] input').first()).toHaveValue(/\S/);
+      await slow(page.locator('.o-lines__row').first()).toBeVisible();
+      await slow(page.locator('.o-lines__row [data-col="product"] input').first()).toHaveValue(/\S/);
       return page.locator('.o-lines').first();
     },
     textFits: '.o-lines__row :is([data-col="product"], [data-col="description"]) input',
@@ -91,7 +94,7 @@ const SCREENS: Screen[] = [
     async open(page, lang) {
       await mockApi(page, { permissions: INVOICES });
       await page.goto(withLang(`/a/ventes/factures/${FORM_INVOICES.draft}`, lang));
-      await expect(page.locator('.o-lines__row').first()).toBeVisible();
+      await slow(page.locator('.o-lines__row').first()).toBeVisible();
       return page.locator('.o-lines').first();
     },
   },
@@ -103,7 +106,7 @@ const SCREENS: Screen[] = [
       await page.goto(withLang('/a/ventes/factures', lang));
       await page.locator('.o-cp__start .o-btn--primary').first().click();
       const dialog = page.getByRole('dialog').first();
-      await expect(dialog.locator('.o-new-invoice__line').nth(1)).toBeVisible();
+      await slow(dialog.locator('.o-new-invoice__line').nth(1)).toBeVisible();
       return dialog;
     },
     fields: '.o-new-invoice__line:not(.o-new-invoice__head) :is(input, select)',
@@ -115,7 +118,7 @@ const SCREENS: Screen[] = [
       const codes = ROLE_CODES.owner;
       await mockApi(page, { routes: signedIn, ops: [fixture(mePermissions, [...codes]), ...companyServer(), ...planFixtures(), ...analyseServer({ codes }).entries] });
       await page.goto(withLang('/a/marches/analyse', lang));
-      await expect(page.locator('main table').first()).toBeVisible();
+      await slow(page.locator('main table').first()).toBeVisible();
       return page.locator('main');
     },
   },
@@ -127,7 +130,7 @@ const SCREENS: Screen[] = [
       await mockApi(page, { routes: signedIn, ops: [fixture(mePermissions, [...codes]), ...companyServer(), ...planFixtures(), ...analyseServer({ codes }).entries] });
       await page.goto(withLang('/a/marches/analyse', lang));
       await page.getByRole('tab').nth(2).click();
-      await expect(page.getByText('Réfection de la voirie du quartier Bettana')).toBeVisible();
+      await slow(page.getByText('Réfection de la voirie du quartier Bettana')).toBeVisible();
       return page.locator('main');
     },
   },
@@ -138,7 +141,7 @@ const SCREENS: Screen[] = [
       await mockApi(page, { permissions: DRIVE_OWNER });
       await page.goto(withLang('/a/documents/espaces', lang));
       await page.getByRole('row', { name: /Société|الشركة/ }).first().click();
-      await expect(page.getByText('Attestation fiscale, CNSS')).toBeVisible();
+      await slow(page.getByText('Attestation fiscale, CNSS')).toBeVisible();
       return page.locator('.o-form-view .o-notebook, .o-form-view').first();
     },
   },
@@ -150,7 +153,7 @@ const SCREENS: Screen[] = [
       await page.goto(withLang(`/a/achats/bons/${FORM_POS.late}`, lang));
       await page.getByRole('button', { name: T(lang, 'Recevoir les produits', 'استلام المنتجات') }).click();
       const dialog = page.getByRole('dialog');
-      await expect(dialog.locator('table input').first()).toBeVisible();
+      await slow(dialog.locator('table input').first()).toBeVisible();
       return dialog;
     },
     fields: 'table :is(input, select)',
@@ -166,7 +169,7 @@ const SCREENS: Screen[] = [
       await page.goto(withLang(`/a/inventaire/livraisons/${INV_DELIVERIES.postedTen}`, lang));
       await page.getByRole('button', { name: T(lang, 'Retourner', 'إرجاع'), exact: true }).click();
       const dialog = page.getByRole('dialog');
-      await expect(dialog.locator('table input').first()).toBeVisible();
+      await slow(dialog.locator('table input').first()).toBeVisible();
       return dialog;
     },
     fields: 'table :is(input, select)',
@@ -178,8 +181,8 @@ const SCREENS: Screen[] = [
       const inbox = inboxServer({ permissions: OFFICE });
       await mockApi(page, { ops: [fixture(mePermissions, OFFICE), ...demoFixtures().filter((f) => f.op !== mePermissions), ...inbox.entries] });
       await page.goto(withLang('/a/inbox/boite', lang));
-      await expect(page.locator('table.o-inbox__list tbody tr').first()).toBeVisible();
-      return page.locator('main');
+      await slow(page.locator('table.o-inbox__list tbody tr').first()).toBeVisible();
+      return page.locator('main.o-inbox__main');
     },
   },
 ];
@@ -258,6 +261,7 @@ const SHOT_WIDTHS = [375, 768, 894, 1024, 1280];
 for (const s of SCREENS) {
   for (const lang of ['fr', 'ar'] as const) {
     test(`${s.audit} ${s.id} (${lang}): no table part or field cut without a scroll cue`, async ({ page }, info) => {
+      test.setTimeout(120_000);
       const phone = info.project.name === 'phone';
       await page.setViewportSize(phone ? { width: 375, height: 760 } : { width: 894, height: 700 });
       const root = await s.open(page, lang);

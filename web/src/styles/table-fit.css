@@ -179,6 +179,7 @@
   /* the cell without a label names the row: the card's title */
   .mo-tfit > .mo-tstack > tbody > tr > td:not([data-label]) {
     display: block;
+    text-align: start;
     color: var(--o-color-text-strong);
     font-weight: var(--o-font-weight-strong);
   }
