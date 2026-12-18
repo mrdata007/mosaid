@@ -284,6 +284,52 @@ describe('credit note on a deposit: qty x unit price = the line amount, at every
     await expectLedgerClean(t, owner(C));
   });
 
+  it('two partial credit notes in a row, no deduction between: each line adds up, then the exact rest', async () => {
+    const cu = await newCustomer(C, 'Client Avoir Suite');
+    const o = await order(C, cu, [
+      { rate: 2000, price: 120_000, qty: 5 },
+      { rate: 1000, price: 600_000 },
+    ]);
+    const dep = await deposit(C, o, 3000); // 180 000 + 180 000
+    await approveAndPost(C, dep);
+    const [l20, l10] = await lineIds(dep);
+    const first = await creditNote(C, dep, [
+      { line: l20!, qty: 0.3 },
+      { line: l10!, qty: 0.3 },
+    ]);
+    const a = await expectLinesAddUp(first);
+    expect(a.map(({ rate, qty, unit, ht, vat, ttc }) => ({ rate, qty, unit, ht, vat, ttc }))).toEqual([
+      { rate: 2000, qty: 1, unit: 54_000, ht: 45_000, vat: 9_000, ttc: 54_000 }, // 180 000 x 0,3
+      { rate: 1000, qty: 1, unit: 54_000, ht: 49_091, vat: 4_909, ttc: 54_000 }, // round(54 000 x 10 / 110) = 4 909
+    ]);
+    await postAndCheckLedger(C, cu, first, a);
+    // the second share right after (a draft and the posted first both counted): 0,3 of the line again
+    const second = await creditNote(C, dep, [
+      { line: l20!, qty: 0.3 },
+      { line: l10!, qty: 0.3 },
+    ]);
+    const b = await expectLinesAddUp(second);
+    expect(b.map(({ ttc }) => ttc)).toEqual([54_000, 54_000]);
+    await postAndCheckLedger(C, cu, second, b);
+    expect((await left(C, l20!)).ttc).toBe(72_000);
+    expect((await left(C, l10!)).ttc).toBe(72_000);
+    // the rest: exactly what is left (HT / VAT as left, not re-split)
+    const left20 = await left(C, l20!);
+    const left10 = await left(C, l10!);
+    const rest = await creditNote(C, dep, [
+      { line: l20!, qty: 1 },
+      { line: l10!, qty: 1 },
+    ]);
+    const r = await expectLinesAddUp(rest);
+    expect(r.map(({ rate, qty, unit, ht, vat, ttc }) => ({ rate, qty, unit, ht, vat, ttc }))).toEqual([
+      { rate: 2000, qty: 1, unit: 72_000, ...left20 },
+      { rate: 1000, qty: 1, unit: 72_000, ...left10 },
+    ]);
+    await postAndCheckLedger(C, cu, rest, r);
+    expect(await customerAdvances(C, cu)).toBe(0);
+    await expectLedgerClean(t, owner(C));
+  });
+
   it('a company with prices before VAT: the deposit is TTC, its credit note line too (1 x what is left, TTC)', async () => {
     const cu = await newCustomer(H, 'Client Avoir HT');
     const o = await order(H, cu, [{ rate: 2000, price: 100_000, qty: 3 }]); // 360 000 TTC

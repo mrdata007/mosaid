@@ -767,6 +767,28 @@ describe('deposit invoices: through the API', () => {
     }
   });
 
+  it('1571: a credit note with a fractional quantity on a deposit line is stored qty 1 at the credited TTC; a retry gives the same one', async () => {
+    const order = await newOrder(L);
+    const dep = idOf(await deposit(L, order, { percentBp: 2000 }));
+    await post(L, dep);
+    const depLine = (await getInvoice(L, dep)).lines.find((l) => l.vatRateBp === 2000)! as unknown as { lineId: string; ttcCentimes: number };
+    const share = Math.round(depLine.ttcCentimes * 0.3);
+    const payload = { clientEventId: randomUUID(), invoiceId: dep, lines: [{ invoiceLineId: depLine.lineId, qty: 0.3 }], date: null };
+    const { id: cn } = await data<{ id: string }>('credit_notes.create', tok(L, 'owner'), payload);
+    const read = await getInvoice(L, cn);
+    const lines = read.lines as unknown as { qty: string; unitPriceCentimes: number; htCentimes: number; vatCentimes: number; ttcCentimes: number }[];
+    expect(lines).toHaveLength(1);
+    expect(Number(lines[0]!.qty)).toBe(1);
+    expect(lines[0]!.unitPriceCentimes).toBe(share);
+    expect(lines[0]!.ttcCentimes).toBe(share);
+    expect(lines[0]!.htCentimes + lines[0]!.vatCentimes).toBe(share);
+    expect(read.ttcCentimes).toBe(share);
+    // the same event again: the same draft, nothing new
+    expect((await data<{ id: string }>('credit_notes.create', tok(L, 'owner'), payload)).id).toBe(cn);
+    const after = (await getInvoice(L, dep)).lines.find((l) => l.vatRateBp === 2000)!;
+    expect(after.creditLeftTtcCentimes).toBe(depLine.ttcCentimes - share);
+  });
+
   it('an ordinary invoice of the same company still exports UBL and reads isDeposit false', async () => {
     const order = await newOrder(L, [TWO_RATES[0]!]);
     const o = await getOrder(L, order);
