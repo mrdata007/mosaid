@@ -59,10 +59,21 @@ test.describe('M-MP-01 / 02 / 10 screens', () => {
     await settle(page);
     await expect(page).toHaveScreenshot(`mp-02-list-${size()}.png`);
     if (size() === 'phone') {
-      const summary = page.locator('.o-list__row').filter({ hasText: 'AO 14/2026' }).locator('.tender-row-detail');
-      await expect(summary).toContainText('Office Démo de Formation');
-      await expect(summary).toContainText(/90\s?000,00\s?DH/);
-      await expect(summary).toContainText('Dans 2 jours');
+      // C04 (visual audit 2026-12-18): the phone card says the buyer, the estimate and the time left once each,
+      // every one on its labelled line (the unlabelled summary that repeated them is gone)
+      const card = page.locator('.o-list__row').filter({ hasText: 'AO 14/2026' });
+      await expect(card.locator('[data-col="buyer"]')).toContainText('Office Démo de Formation');
+      await expect(card.locator('[data-col="estimate"]')).toContainText(/90\s?000,00\s?DH/);
+      await expect(card.locator('[data-col="chip"]')).toContainText('Dans 2 jours');
+      const text = (await card.innerText()).replace(/\s+/g, ' ');
+      expect(text.split('Office Démo de Formation')).toHaveLength(2);
+      expect(text.split(/90 ?000,00/)).toHaveLength(2);
+      expect(text.split('Dans 2 jours')).toHaveLength(2);
+      // each one carries its label (the card's term before the value)
+      for (const col of ['buyer', 'estimate', 'chip']) {
+        const said = await card.locator(`[data-col="${col}"]`).evaluate((el) => el.getAttribute('data-phone-label') ?? el.querySelector('.o-list__under-label, .o-list__term')?.textContent ?? '');
+        expect(said.trim(), col).not.toBe('');
+      }
     }
     await page.locator('.tender-overview').getByRole('link', { name: 'Échéances' }).click();
     await expect(page).toHaveURL(/\/marches\/echeances$/);

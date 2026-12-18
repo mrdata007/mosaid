@@ -898,7 +898,20 @@
 
 .o-field[data-field] .o-field__value:has(.o-field__suffix) {
   display: flex;
+  flex-wrap: wrap;
   align-items: baseline;
+}
+
+/* B03 (visual audit 2026-12-18): the value and its suffix share a line ("123,45 DH par Unité"); a hint or an error
+   under them takes its own line, as under every other field (it was glued: "par UnitéCoût moyen du stock"). An input
+   fills the line beside its suffix as before (it no longer shrinks from 100 %: it grows from a fixed start). */
+.o-field[data-field] .o-field__value:has(.o-field__suffix) > :is(.o-field__hint, .o-field__error) {
+  flex-basis: 100%;
+}
+
+.o-field[data-field] .o-field__value:has(.o-field__suffix) > .o-field__input {
+  flex: 1 1 10rem;
+  min-inline-size: 0;
 }
 
 /* "Plus" of the smart buttons (V-11-plus-menu): label + caret; its menu lists the other buttons. */

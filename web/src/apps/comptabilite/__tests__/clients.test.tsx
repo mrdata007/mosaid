@@ -141,6 +141,13 @@ describe('Factures clients (C-10)', () => {
     expect(await screen.findByText('FA-2026-0003')).toBeVisible();
   });
 
+  it('C05: says "Toutes" once, as the tab (no second plain "Toutes" line under the tabs)', async () => {
+    renderAt('/a/comptabilite/factures');
+    await screen.findByText('FA-2026-0003');
+    expect(screen.getAllByText('Toutes')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: 'Toutes' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
   it('keeps document filters available without exposing payment shortcuts', async () => {
     renderAt('/a/comptabilite/factures', { permissions: ['sales.view'], paymentsView: false });
     await screen.findByText('FA-2026-0005');
