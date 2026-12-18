@@ -84,6 +84,45 @@ async function cut(page: Page, sel: string): Promise<string[]> {
   return page.locator(sel).evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent ?? ''));
 }
 
+/**
+ * The written activity ("Activité planifiée") of every kanban card: drawn whole inside its card (never removed, never cut
+ * to nothing), and its clock keeps its accessible name.
+ */
+async function activityShown(page: Page): Promise<{ written: boolean; hidden: string[]; named: boolean }> {
+  return page.evaluate(() => {
+    const texts = Array.from(document.querySelectorAll<HTMLElement>('.o-kanban__card .o-kanban__sub > .o-activity-text'));
+    const hidden = texts
+      .filter((t) => {
+        const r = t.getBoundingClientRect();
+        const card = t.closest('.o-kanban__card')!.getBoundingClientRect();
+        const inside = r.left >= card.left - 0.5 && r.right <= card.right + 0.5 && r.top >= card.top - 0.5 && r.bottom <= card.bottom + 0.5;
+        return getComputedStyle(t).display === 'none' || r.width < 1 || !inside || t.scrollWidth > t.clientWidth + 1;
+      })
+      .map((t) => t.textContent ?? '');
+    const clocks = Array.from(document.querySelectorAll('.o-kanban__card .o-kanban__sub > .o-activity-clock'));
+    return { written: texts.length > 0, hidden, named: clocks.length > 0 && clocks.every((c) => (c.getAttribute('aria-label') ?? '').length > 0) };
+  });
+}
+
+for (const lang of LANGS) {
+  test.describe(`T1 320 px ${lang}`, () => {
+    test.use({ viewport: { width: 320, height: 700 }, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
+    test.beforeEach(({}, info) => {
+      test.skip(info.project.name !== 'desktop', 'the widths are set here: one project is enough');
+    });
+    test('A2 devis kanban: the written activity stays on the card, whole', async ({ page }) => {
+      await page.clock.setFixedTime(new Date('2026-10-20T10:00:00Z'));
+      await mockApi(page);
+      await page.goto(url('/a/ventes/devis?view=kanban', lang));
+      await expect(page.locator('.o-kanban__card').first()).toBeVisible();
+      await settle(page);
+      await shot(page, 'devis-kanban', 320, lang);
+      expect(await cut(page, '.o-kanban__sub > [dir]')).toEqual([]);
+      expect(await activityShown(page)).toEqual({ written: true, hidden: [], named: true });
+    });
+  });
+}
+
 for (const w of WIDTHS) {
   for (const lang of LANGS) {
     test.describe(`T1 ${w} px ${lang}`, () => {
@@ -117,6 +156,7 @@ for (const w of WIDTHS) {
           expect(await cut(page, '.o-kanban__sub > [dir]')).toEqual([]);
           expect(await splitWords(page, '.o-kanban__sub > [dir]')).toEqual([]);
           expect(await splitNumbers(page, '.o-kanban__card')).toEqual([]);
+          expect(await activityShown(page)).toEqual({ written: true, hidden: [], named: true });
         }
       });
 

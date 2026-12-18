@@ -72,23 +72,18 @@
   text-overflow: ellipsis;
 }
 
-/* the written activity ("Activité planifiée") is shown only on a card wide enough for it beside the number, the date
-   and the badge; the clock stays and its name says the words (A2: the words took the number's place) */
+/* the written activity ("Activité planifiée") is never removed: when it does not fit beside the number and the date it
+   goes to the next line of the card, and only a line narrower than the words ends it with an ellipsis (A2) */
+.o-kanban__sub {
+  flex-wrap: wrap;
+  row-gap: var(--mo-s-1);
+}
+
 .o-kanban__sub > .o-activity-text {
   min-inline-size: 0;
+  max-inline-size: 100%;
   overflow: hidden;
   text-overflow: ellipsis;
-}
-
-.o-kanban__line--end:has(> .o-kanban__sub > .o-activity-text) {
-  container-type: inline-size;
-}
-
-/* number + date, clock, "Activité planifiée" and the status badge on one line need about 28rem */
-@container (width < 28rem) {
-  .o-kanban__sub > .o-activity-text {
-    display: none;
-  }
 }
 
 .o-kanban__activity {
