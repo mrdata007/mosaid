@@ -115,7 +115,7 @@ describe.each(['inscription/index.html', 'inscription/ar.html'] as const)('signu
   });
 
   it('no plan checked (someone unticked it with dev tools) -> not sent, the field says why', () => {
-    const fetch = vi.fn(async () => status());
+    const fetch = vi.fn(async (_url: string) => status());
     vi.stubGlobal('fetch', fetch);
     const form = mount(page, '');
     for (const r of form.querySelectorAll<HTMLInputElement>('input[name="formule"]')) r.checked = false;

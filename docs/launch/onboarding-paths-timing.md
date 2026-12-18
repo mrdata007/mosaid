@@ -25,7 +25,7 @@
 
 | Phase | Path A — « Démarrer de zéro » | Path B — « Importer depuis Excel / un autre outil » |
 |---|---|---|
-| **1. Entry & Activation** | Demo request conversion (or self-signup 30-day trial) → e-mail activation link → phone verification → choose password & PIN | Same activation flow (or staff `create-company` access sheet) → Owner activates seat & PIN |
+| **1. Entry & Activation** | Demo request conversion (or self-signup 7-day trial on the plan chosen on the form) → e-mail activation link → phone verification → choose password & PIN | Same activation flow (or staff `create-company` access sheet) → Owner activates seat & PIN |
 | **2. Legal & Consent Gate** | First sign-in → accept published **CGU** (FR/AR) + decide **Mosaid IA (`ai_data`)** consent (OFF by default until accepted) | Same CGU + `ai_data` consent gate on first sign-in |
 | **3. Guided Setup (« Premiers pas »)** | Welcome modal → **« Votre métier »** (primary activity) → **« Votre société »** (legal details + Checker approval) | Same **« Votre métier »** + **« Votre société »** (ICE/IF/RC/Patente/CNSS/capital + Checker approval + invoicing live ON) |
 | **4. Master Data & Openings** | Manual entry: create 1st customer (+ Checker) & 1st product/service | Import 5 CSV fixtures from [`tools/rehearsal-fixtures/`](../../tools/rehearsal-fixtures/README.md): `customers.csv` (10), `suppliers.csv` (6), `products.csv` (25, tick *Créer les unités manquantes*), `opening-customer-invoices.csv` (5 = `117 251,50 MAD`), `opening-supplier-bills.csv` (4 = `71 346,00 MAD`) |
@@ -40,7 +40,7 @@ Use a fresh synthetic test company (`app.test_companies = true`, valid mod-97 sy
 
 | Step | Action & Expected Outcome | Start (`HH:MM:SS`) | End (`HH:MM:SS`) | Duration (`mm:ss`) | Pass | Friction / Notes |
 |---:|---|---|---|---|---|---|
-| A1 | **Demo conversion or 30-day self-signup:** Submit synthetic prospect (or admin converts demo request in 1 click) → activation e-mail arrives with direct unrewritten link. | | | | `[ ]` | |
+| A1 | **Demo conversion or 7-day self-signup:** Submit synthetic prospect (or admin converts demo request in 1 click) → activation e-mail arrives with direct unrewritten link. | | | | `[ ]` | |
 | A2 | **Account activation:** Open single-use activation link → verify phone number → set password & personal 4–6 digit PIN → link is spent on completion. | | | | `[ ]` | |
 | A3 | **First sign-in + CGU / AI consent gate:** Sign in on Desktop (note latency ≤ 3 s) → read & accept published **CGU** (FR/AR) → explicitly choose **Pas maintenant** or **Accepter** on `ai_data` (verify AI stays OFF if deferred). | | | | `[ ]` | |
 | A4 | **Welcome & « Votre métier »:** Claim welcome dialog → pick primary activity (e.g. *Atelier et fabrication* or *BTP, gros œuvre*) in **Premiers pas › Votre métier** → save & confirm step turns `Terminée`. | | | | `[ ]` | |

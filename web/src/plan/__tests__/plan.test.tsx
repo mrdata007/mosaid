@@ -101,6 +101,16 @@ describe('indigo trial bar (owner, trial, full access)', () => {
     expect(await screen.findByText('Dans 5 jours, votre compte passera en lecture seule. Vous pourrez consulter vos documents, sans pouvoir les modifier.')).toBeInTheDocument();
   });
 
+  it('a 7-day trial (new companies, 1560 / 1574): from the first day every day has its own true sentence, never "il vous reste"', async () => {
+    // Sign-up day: trial_ends_on = today + 7, so the server sends daysLeft 7 with full access; the last full day sends 1.
+    for (let n = 7; n >= 1; n--) {
+      expect(trialKey(demoPlan({ daysLeft: n }))).toEqual({ key: n === 1 ? 'warning.tomorrowEdit' : 'warning.beforeEdit', n });
+    }
+    renderAt('/', [demoPlan({ daysLeft: 7 })]);
+    expect(await screen.findByText('Dans 7 jours, votre compte passera en lecture seule. Vous pourrez consulter vos documents, sans pouvoir les modifier.')).toBeInTheDocument();
+    expect(screen.queryByText(/il vous reste/)).toBeNull();
+  });
+
   it('a non-owner sees no gold strip; an active company none; a negative N is never printed', async () => {
     renderAt('/', [demoPlan({ daysLeft: 12, isOwner: false })]);
     await screen.findByRole('link', { name: /^Menu d'accueil/ });

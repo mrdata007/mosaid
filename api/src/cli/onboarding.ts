@@ -18,7 +18,7 @@ export interface CreatedCompany {
   companyId: string;
   ownerUserId: string;
   adminUserId: string;
-  /** Last day of the 30-day trial (Casablanca date, YYYY-MM-DD), or null. */
+  /** End of the trial (7 days for a new company since 1560; Casablanca date, YYYY-MM-DD), or null. */
   trialEndsOn: string | null;
   /** 0727: how the new company values its stock ('ht' unless created --outside-vat). */
   costBasis: 'ht' | 'ttc';
