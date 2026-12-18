@@ -12,9 +12,13 @@ html[data-customer] .o-home:has(.mo-launch__title) {
    light: title 15.61:1 on the tint, chip text 19.24:1, icon 7.37:1 on the chip, focus ring 5.98:1 on the tint,
           text on the indigo fill 7.37:1;
    dark:  title 12.07:1, chip text 15.49:1, icon 7.03:1, focus ring 5.48:1, text on the indigo fill 7.37:1. */
+/* No word is ever cut in the middle (Ali 2026-12-18: « Utilisateur / s », « Contact / s » at 1280 px). The tiles used to
+   carry overflow-wrap: anywhere, so in this one-line row each tile could shrink below its longest word. Now a tile never
+   gets narrower than its longest word (labels wrap between words only); the row wraps if it must, and the band switches
+   to a grid earlier (below). A word wider than a whole tile (never seen, safety net) ends in « … » instead of being cut. */
 .mo-launch {
   display: flex;
-  flex-wrap: nowrap;
+  flex-wrap: wrap;
   align-items: center;
   gap: var(--mo-s-3);
   background: var(--design-selected, var(--mo-indigo-100));
@@ -44,8 +48,8 @@ html[data-customer] .o-home:has(.mo-launch__title) {
   font-size: var(--mo-text-sm);
   font-weight: var(--mo-weight-bold);
   text-decoration: none;
-  overflow-wrap: anywhere;
 }
+.mo-launch a > span { min-inline-size: 0; overflow-x: clip; text-overflow: ellipsis; }
 
 .mo-launch a:is(:hover,:focus-visible,:active) { background: var(--mo-indigo); border-color: var(--mo-indigo); color: var(--design-on-ink); }
 .mo-launch a:focus-visible { outline: var(--mo-s-1) solid var(--design-accent, var(--mo-indigo)); outline-offset: var(--mo-s-1); }
@@ -87,13 +91,23 @@ html[data-customer] .o-home .o-app .o-app__caption {
   color: var(--mo-text);
   font: var(--mo-weight-bold) var(--mo-text-lg)/1.25 var(--mo-font-ui);
   white-space: normal;
-  overflow-wrap: anywhere;
-  overflow: visible;
+  /* wraps between words only (was overflow-wrap: anywhere); a single word wider than the tile ends in « … » */
+  overflow-wrap: normal;
+  overflow-x: clip;
+  overflow-y: visible;
+  text-overflow: ellipsis;
   text-align: start;
   max-inline-size: none;
 }
 html[data-customer][dir="rtl"] .o-home .o-app .o-app__caption { line-height: 1.65; }
 .mo-launch__arrow { inline-size: var(--mo-s-5); block-size: var(--mo-s-5); color: var(--mo-muted); }
+
+/* 1200 to 1599 px (Ali's 1280 screen with the side menu): six tiles at their longest word plus the title do not fit one
+   line any more, so the title sits beside two rows of three equal tiles */
+@media (75em <= width < 100em) {
+  .mo-launch { display: grid; grid-template-columns: max-content repeat(3, minmax(0, 1fr)); }
+  .mo-launch:has(> a:nth-of-type(4)) h2 { grid-row: span 2; }
+}
 
 @media (48em <= width < 75em) {
   .mo-launch { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
