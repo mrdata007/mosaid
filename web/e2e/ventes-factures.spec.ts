@@ -324,12 +324,14 @@ test('final invoice deductions at 375 px: every amount visible, no sideways scro
     for (const amount of ['25 000,00', '5 000,00', '30 000,00']) await expect(block.getByText(amount, { exact: false }).first()).toBeVisible();
     // nothing scrolls sideways, in the block or on the page
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    const sideways = await block.evaluate((b) => [b, ...b.querySelectorAll('*')].some((el) => el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflowX !== 'visible'));
+    // (the column headers stay for screen readers in a 1 px clipped box: not a scroll)
+    const sideways = await block.evaluate((b) => [b, ...b.querySelectorAll('*')].some((el) => el.clientWidth > 1 && el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflowX !== 'visible'));
     expect(sideways).toBe(false);
     // the number sits on one line
     const number = block.locator('.o-deposit-deductions__number').first();
     await expect(number).toHaveText('FA-2026-0001');
     expect(await number.evaluate((el) => el.getClientRects().length)).toBe(1);
     if (lang === 'ar') await expect(block).not.toContainText(/[\u0660-\u0669]/);
+    if (process.env.DEPOSIT_SHOT_DIR) await block.screenshot({ path: `${process.env.DEPOSIT_SHOT_DIR}/deductions-375-${lang}.png` });
   }
 });
