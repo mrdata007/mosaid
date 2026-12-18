@@ -738,6 +738,13 @@ describe('Comptabilité › Taxes (C-67)', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
     expect(await within(dialog).findByRole('alert')).toHaveTextContent("Vous n'avez pas le droit de modifier les taxes.");
   });
+
+  it('BUG-053: marks tax rate cells data-tabular for tabular-nums and end alignment', async () => {
+    renderAt('/a/comptabilite/taxes');
+    const cell = await screen.findByRole('cell', { name: '20 %' });
+    expect(cell).toHaveAttribute('data-col', 'rate');
+    expect(cell).toHaveAttribute('data-tabular');
+  });
 });
 
 describe('parseRatePercent', () => {

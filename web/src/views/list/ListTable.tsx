@@ -248,7 +248,7 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
   const ids = p.rows.map(p.rowId);
   const all = ids.length > 0 && ids.every((id) => p.selected.has(id));
   const isNum = (c: ColumnDef<Row>) => c.widget === 'money' || c.widget === 'number';
-  const tabular = (c: ColumnDef<Row>) => c.widget === 'date' || isReferenceColumn(c) || undefined;
+  const tabular = (c: ColumnDef<Row>) => c.tabular || c.widget === 'date' || isReferenceColumn(c) || (c.widget === 'text' && c.id === 'rate') || undefined;
   // group rows: the label spans up to the first column that carries a server sum
   const firstSum = columns.findIndex((c) => c.groupSum);
   const span = firstSum < 0 ? columns.length + 1 : firstSum + 1;

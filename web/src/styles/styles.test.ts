@@ -185,6 +185,33 @@ describe('styles', () => {
     expect(base).toContain('.mo-money--wrap-currency');
     expect(base).toContain('margin-block-start: var(--mo-s-4)');
   });
+
+  it('Wave 13 CSS guards: burger scroll cue, 40px tap targets, rail width, tabular numerals', () => {
+    const customer = read('src/styles/customer.css').toString('utf8');
+    expect(customer).toContain('--design-rail: clamp(208px');
+    expect(customer).toMatch(/\.o-navbar__burger\s+\.o-dropdown__menu\s*\{[^}]*scroll-padding-block:\s*var\(--mo-s-3\)/);
+
+    const shell = read('src/shell/shell.css').toString('utf8');
+    expect(shell).toMatch(/\.o-dropdown__menu\[data-scroll-more\]/);
+
+    const layout = read('src/styles/customer-layout.css').toString('utf8');
+    expect(layout).toMatch(/\.o-partner-extra summary\s*\{[^}]*min-block-size:\s*max\(var\(--mo-s-9\),/);
+
+    const kanban = read('src/views/kanban/kanban.css').toString('utf8');
+    expect(kanban).toMatch(/\.o-kanban__quick\s*\{[^}]*min-block-size:\s*var\(--mo-s-9\)/);
+
+    const finance = read('src/apps/comptabilite/finance/finance.css').toString('utf8');
+    expect(finance).toMatch(/\.mo-fin-card\s+\.o-link\s*\{[^}]*min-block-size:\s*40px/);
+
+    const wsPage = read('src/apps/ventes/wholesale/wholesale-page.css').toString('utf8');
+    expect(wsPage).toMatch(/\.mo-ws-table\s+:is\(th,\s*td\)\[data-num\][^}]*font-variant-numeric:\s*tabular-nums/);
+
+    const listCss = read('src/views/list/list.css').toString('utf8');
+    expect(listCss).toMatch(/\.o-list\s+\[data-num\]\s*\{[^}]*font-variant-numeric:\s*tabular-nums/);
+    expect(listCss).toMatch(/html\[data-customer\]\s+\.o-list-view\s+\.o-list__select\s*\{[^}]*min-block-size:\s*var\(--design-hit\)/);
+    expect(listCss).toMatch(/html\[data-customer\]\s+\.o-list-view\s+\.o-list__sort\s*\{[^}]*min-block-size:\s*var\(--design-hit\)/);
+    expect(listCss).toMatch(/html\[data-customer\]\s+\.o-list-view\s+\.o-searchview__toggle\s*\{[^}]*align-self:\s*stretch/);
+  });
 });
 
 describe('custom properties in the token-fixed files', () => {

@@ -147,6 +147,11 @@
 }
 
 .o-kanban__quick {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-inline-size: var(--mo-s-9);
+  min-block-size: var(--mo-s-9);
   margin-inline-start: auto;
   padding: 0 var(--o-kanban-card-pad);
   color: var(--o-color-text);

@@ -227,6 +227,10 @@
   text-align: start;
 }
 
+.o-dropdown__menu[data-scroll-more] {
+  box-shadow: var(--o-shadow-dropdown), inset 0 calc(-1 * var(--mo-s-5)) var(--mo-s-4) calc(-1 * var(--mo-s-4)) color-mix(in srgb, var(--o-color-text) 24%, transparent);
+}
+
 .o-dropdown__menu--start {
   inset-inline-start: 0;
 }
@@ -760,7 +764,12 @@
   padding: var(--mo-s-1) var(--mo-s-2);
   font: var(--mo-weight-bold) 62.5%/var(--mo-leading-tight) var(--mo-font-ui);
 }
-.design-destinations a:has(.o-finance-beta) { flex-shrink: 0; }
+.design-destinations a:has(.o-finance-beta) {
+  flex-shrink: 0;
+  gap: var(--mo-s-3);
+  padding-inline: var(--mo-s-3);
+}
+.design-destinations .o-finance-name { gap: var(--mo-s-1); }
 
 [data-theme="dark"] .o-menu__theme-icon {
   filter: invert(1);

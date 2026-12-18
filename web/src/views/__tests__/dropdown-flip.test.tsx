@@ -37,4 +37,38 @@ describe('Dropdown stays inside the window', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Actions' }));
     expect(screen.getByRole('menu')).not.toHaveAttribute('data-flip');
   });
+
+  it('BUG-051: sizes max height to remaining viewport, marks scrollable overflow, and scrolls focused item on ArrowDown', async () => {
+    Object.defineProperty(window, 'innerHeight', { configurable: true, value: 520 });
+    Object.defineProperty(document.documentElement, 'clientWidth', { configurable: true, value: 390 });
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      return (this.getAttribute('role') === 'menu' ? { left: 10, right: 200, top: 88, bottom: 488, width: 190, height: 400, x: 10, y: 88, toJSON: () => ({}) } : new DOMRect()) as DOMRect;
+    });
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    render(
+      <Dropdown label="Sections" button="Menu">
+        {() => (
+          <>
+            <button role="menuitem">Un</button>
+            <button role="menuitem">Deux</button>
+          </>
+        )}
+      </Dropdown>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Sections' }));
+    const menu = screen.getByRole('menu');
+    expect(menu.style.getPropertyValue('--menu-max-h')).toBe('420px');
+    Object.defineProperty(menu, 'scrollHeight', { configurable: true, value: 600 });
+    Object.defineProperty(menu, 'clientHeight', { configurable: true, value: 300 });
+    Object.defineProperty(menu, 'scrollTop', { configurable: true, writable: true, value: 0 });
+    menu.dispatchEvent(new Event('scroll'));
+    expect(menu).toHaveAttribute('data-scroll-more');
+    menu.scrollTop = 298;
+    menu.dispatchEvent(new Event('scroll'));
+    expect(menu).not.toHaveAttribute('data-scroll-more');
+    scrollIntoView.mockClear();
+    await userEvent.keyboard('{ArrowDown}');
+    expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
+  });
 });

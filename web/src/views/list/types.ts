@@ -75,6 +75,8 @@ export interface ColumnDef<Row> {
   phoneLabelKey?: LabelKey;
   /** Only the value in the strong weight (e.g. totals), the cell keeps the normal weight. */
   emphasis?: boolean;
+  /** Align tabular values (rates, codes, factors) cleanly across non-Bureau and Bureau lists. */
+  tabular?: boolean;
   /** The reference's text-info decoration on this cell (e.g. totals of confirmed orders, #0180a5). */
   info?: (row: Row) => boolean;
   /** The reference's text-danger decoration on this cell (e.g. C-10 overdue rows: number and "il y a N jours" in red). */

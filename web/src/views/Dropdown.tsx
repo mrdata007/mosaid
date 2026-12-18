@@ -42,8 +42,15 @@ export function Dropdown({
     const el = menu.current;
     if (!open || !el) return;
     delete el.dataset.flip;
+    el.style.removeProperty('--menu-max-h');
     const box = el.getBoundingClientRect();
     if (box.right > document.documentElement.clientWidth + 1 || box.left < -1) el.dataset.flip = align === 'start' ? 'end' : 'start';
+    const avail = Math.floor((window.visualViewport?.height ?? window.innerHeight) - box.top - 12);
+    if (avail > 140) el.style.setProperty('--menu-max-h', `${avail}px`);
+    const cue = () => { el.toggleAttribute('data-scroll-more', el.scrollHeight - el.scrollTop - el.clientHeight > 4); };
+    cue();
+    el.addEventListener('scroll', cue, { passive: true });
+    return () => el.removeEventListener('scroll', cue);
   }, [open, align]);
 
   useEffect(() => {
@@ -68,7 +75,9 @@ export function Dropdown({
     const i = list.indexOf(document.activeElement as HTMLElement);
     const move = (to: number) => {
       e.preventDefault();
-      list[(to + list.length) % list.length]?.focus();
+      const target = list[(to + list.length) % list.length];
+      target?.focus();
+      target?.scrollIntoView?.({ block: 'nearest' });
     };
     if (e.key === 'Escape') {
       e.preventDefault();
