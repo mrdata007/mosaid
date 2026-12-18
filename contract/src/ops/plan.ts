@@ -355,12 +355,13 @@ export const PLAN_NO_READ_WHEN_LOCKED_OPS: readonly string[] = Object.freeze([
   'cash_forecast.get',
   'money.cash_thirteen_weeks',
   'company.set_cash_forecast',
+  // a name ending with a dot is a prefix: every cash_recurring.* op
+  'cash_recurring.',
 ]);
-export const PLAN_NO_READ_WHEN_LOCKED_PREFIXES: readonly string[] = Object.freeze(['cash_recurring.']);
 
 /** True for an op that a lower plan may not even read (2026-12-18, the cash forecast). */
 export function planNoReadWhenLocked(opName: string): boolean {
-  return PLAN_NO_READ_WHEN_LOCKED_OPS.includes(opName) || PLAN_NO_READ_WHEN_LOCKED_PREFIXES.some((p) => opName.startsWith(p));
+  return PLAN_NO_READ_WHEN_LOCKED_OPS.some((p) => (p.endsWith('.') ? opName.startsWith(p) : opName === p));
 }
 
 /**

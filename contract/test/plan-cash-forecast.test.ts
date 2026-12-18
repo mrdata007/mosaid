@@ -42,6 +42,6 @@ describe('cash forecast plan gate (2026-12-18)', () => {
   });
 
   it('the set holds only forecast ops', () => {
-    expect([...PLAN_NO_READ_WHEN_LOCKED_OPS].sort()).toEqual(['cash_forecast.get', 'company.set_cash_forecast', 'money.cash_thirteen_weeks']);
+    expect([...PLAN_NO_READ_WHEN_LOCKED_OPS].sort()).toEqual(['cash_forecast.get', 'cash_recurring.', 'company.set_cash_forecast', 'money.cash_thirteen_weeks']);
   });
 });

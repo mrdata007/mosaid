@@ -315,17 +315,15 @@ export function siteScoped(granted: ReadonlySet<string>): boolean {
 }
 
 /** Put in the granted set by the shell when the company's plan does not include `tier` (never a permission code). */
-export const planLockedToken = (tier: 'pro' | 'marches'): string => `plan-locked:${tier}`;
-
-/** Put in the granted set by the shell while plan.status is not known (pending or failed); only the cash forecast reads it. */
-export const PLAN_UNKNOWN_TOKEN = 'plan-locked:unknown';
+/** planLockedToken('unknown'): put in by the shell while plan.status is not known (pending or failed); only the cash forecast reads it. */
+export const planLockedToken = (tier: 'pro' | 'marches' | 'unknown'): string => `plan-locked:${tier}`;
 
 /**
  * 2026-12-18: the cash forecast is sold in Pro and Marchés only. Absent on Atelier AND while the plan is not known
  * (fail closed: nothing drawn, nothing called). Outside the shell (no PermissionsProvider) nothing is locked.
  */
 export function cashForecastSold(granted: ReadonlySet<string>): boolean {
-  return !granted.has(planLockedToken('pro')) && !granted.has(PLAN_UNKNOWN_TOKEN);
+  return !granted.has(planLockedToken('pro')) && !granted.has(planLockedToken('unknown'));
 }
 
 /** The action's `needs` and, when it has one, at least one of `anyOf`; not when its plan is locked. */

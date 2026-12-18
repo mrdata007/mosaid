@@ -26,7 +26,7 @@ import { weekForecast } from '../finance/fixtures';
 import { companyServer, PLAN_ACTIVE } from '../fixtures';
 import { PackSection } from '../parametres/general';
 import { todayIso } from '../pointage/logic';
-import { APPS, COMPTABILITE, grantsAction, PLAN_UNKNOWN_TOKEN, planLockedToken, visibleMenu, type MenuNode } from '../registry';
+import { APPS, COMPTABILITE, grantsAction, planLockedToken, visibleMenu, type MenuNode } from '../registry';
 import { CashForecastTile } from '../accueil/CashForecastTile';
 
 type Tier = 'atelier' | 'pro' | 'marches';
@@ -211,7 +211,7 @@ describe('Mosaid IA panel', () => {
 
 describe('while the plan is not known (plan.status pending or failed): fail closed for the forecast only', () => {
   it('menus: the forecast entries are absent, the other Pro screens keep their rule (shown)', () => {
-    const g = new Set([...MONEY, 'bank.view', 'ledger.view', 'vat.view', 'sites.view_all', 'finance:enabled', 'finance:cash', PLAN_UNKNOWN_TOKEN]);
+    const g = new Set([...MONEY, 'bank.view', 'ledger.view', 'vat.view', 'sites.view_all', 'finance:enabled', 'finance:cash', planLockedToken('unknown')]);
     const compta = actionsOf(visibleMenu(COMPTABILITE, g));
     expect(compta).not.toContain('tresorerie-previsionnelle');
     expect(compta).toEqual(expect.arrayContaining(['portefeuille', 'remises']));

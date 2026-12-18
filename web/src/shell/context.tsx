@@ -7,7 +7,7 @@ import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router';
 import type { ApiFailure } from '../api/errors';
 import { opKey, useApiClient, useOp } from '../api/query';
-import { APPS, PLAN_UNKNOWN_TOKEN, planLockedToken, type ActionDef, type AppDef, type LabelKey, type ViewType } from '../apps/registry';
+import { APPS, planLockedToken, type ActionDef, type AppDef, type LabelKey, type ViewType } from '../apps/registry';
 import { usePlan } from '../plan/context';
 import { i18n } from '../i18n';
 import { ErrorState, Loading } from '../views/states/states';
@@ -72,7 +72,7 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
   // 2026-12-18: while plan.status is not known (pending, failed) the cash forecast stays absent (cashForecastSold);
   // the other locked modules keep their rule (shown while the tier is unknown).
   const unknown = plan === null;
-  const set = useMemo(() => new Set([...(q.data ?? []), ...planTokens(tier), ...(unknown ? [PLAN_UNKNOWN_TOKEN] : [])]), [q.data, tier, unknown]);
+  const set = useMemo(() => new Set([...(q.data ?? []), ...planTokens(tier), ...(unknown ? [planLockedToken('unknown')] : [])]), [q.data, tier, unknown]);
   useWarmVerification(set.has('text.check'));
   if (q.isPending) return <Loading />;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
