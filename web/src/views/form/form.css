@@ -245,6 +245,7 @@
   display: grid;
   grid-template-columns: var(--o-label-col) minmax(0, 1fr);
   align-items: baseline;
+  column-gap: var(--mo-s-3); /* E4: a long label ("Délai de paiement (jours)") never touches its field */
   margin-block-end: var(--o-label-gap);
 }
 
@@ -694,7 +695,7 @@
 .o-smart-buttons {
   display: flex;
   align-items: stretch;
-  gap: var(--mo-s-2);
+  gap: var(--mo-s-3);
 }
 
 .o-smart {

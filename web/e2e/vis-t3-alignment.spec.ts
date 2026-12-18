@@ -7,7 +7,8 @@
 // - the form trail "Rôles / Magasin": parent, "/", current and the Actions button on one line (E9, A10);
 // - buttons of one row: same height, same font, same centre line (E3 Autoriser / Refuser);
 // - smart-button tiles never touch (B14), the active view button shows a mark that is not only a colour (A9);
-// - calendar: the week number never covers the day number (A4); French text in a mirrored calendar keeps its order (A6).
+// - calendar: the week number never covers the day number (A4); French text in a mirrored calendar keeps its order (A6);
+// - Pointage new workers: "Voir la carte" the size and font of Accepter / Refuser (D24).
 import { mePermissions, payablesAging, receivablesAging } from '@erp/contract';
 import { fixture, type FixtureEntry } from '../src/api/transport';
 import { chantiersServer, ROLE_CODES } from '../src/apps/chantiers/fixtures';
@@ -24,6 +25,8 @@ import { defaultOps, mockApi, signedIn } from './mock-api';
 type Lang = 'fr' | 'ar';
 const LANGS: Lang[] = ['fr', 'ar'];
 const ALL = [...PERMISSION_CODES];
+// each test walks two widths with fresh mocks: more than the default 30 s on a loaded runner
+test.describe.configure({ timeout: 120_000 });
 /** Balance âgée: two invented customers (the sort field shows once there are rows). */
 const AGING = ['Atelier Atlas', 'Céramique Safi'].map((partnerName, i) => ({
   partnerId: `00000000-0000-4000-8000-0000000073${String(i).padStart(2, '0')}`,
