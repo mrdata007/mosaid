@@ -93,7 +93,7 @@ describe('0193 access sheets', () => {
     const { user, calls, admin } = renderAt(`/a/parametres/utilisateurs/${PERSON.karim}`);
     await user.click(await screen.findByRole('button', { name: 'Générer des identifiants' }));
     const ask = await screen.findByRole('dialog', { name: 'Générer des identifiants' });
-    expect(within(ask).getByText(/valable 7 jours et une seule fois/)).toBeInTheDocument();
+    expect(within(ask).getByText(/valables 7 jours et une seule fois/)).toBeInTheDocument();
     await user.click(within(ask).getByRole('button', { name: 'Générer la fiche' }));
     await user.type(await within(screen.getByRole('dialog')).findByLabelText('Code PIN (6 chiffres)'), GOOD_PIN);
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Valider' }));

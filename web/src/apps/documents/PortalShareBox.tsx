@@ -16,6 +16,7 @@ import { ApiFailure } from '../../api/errors';
 import { opKey, useOp, useOpMutation } from '../../api/query';
 import { usePermissions } from '../../shell/context';
 import { useToast } from '../../views/states/states';
+import { InfoHint } from '../../views/info/InfoHint';
 
 const CUSTOMERS_QUERY = {
   filters: ['active'] as ('active' | 'archived' | 'companies' | 'individuals')[],
@@ -96,8 +97,10 @@ export function PortalShareBox({ docId }: { docId: string }) {
 
   return (
     <section className="o-docs__section o-docs__sharing" aria-label={t('portalShare.title')}>
-      <h3 className="o-docs__section-title">{t('portalShare.title')}</h3>
-      <p className="o-docs__muted">{t('portalShare.help')}</p>
+      <div className="o-docs__head">
+        <h3 className="o-docs__section-title">{t('portalShare.title')}</h3>
+        <InfoHint label={t('portalShare.title')}>{t('portalShare.help')}</InfoHint>
+      </div>
 
       {shares.isError ? (
         <p role="alert">{t('portalShare.readError')}</p>

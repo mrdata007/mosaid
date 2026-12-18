@@ -510,9 +510,9 @@ describe('Rôles', () => {
   it('0170: site rights + a price right -> a warning (save still allowed); no warning on a role without site rights', async () => {
     const { user } = renderAt(`/a/parametres/roles/${ROLE.chef}`);
     await user.click(await screen.findByRole('tab', { name: "Droits d'accès" }));
-    expect(screen.queryByText(/droits de chantier et droits de prix/)).toBeNull();
+    expect(screen.queryByText(/droits de chantier et de prix/)).toBeNull();
     await user.click(await screen.findByRole('checkbox', { name: /Voir les prix d'achat/ }));
-    expect(await screen.findByText(/droits de chantier et droits de prix ensemble.*Voir les prix d'achat/)).toBeInTheDocument();
+    expect(await screen.findByText(/droits de chantier et de prix ensemble.*Voir les prix d'achat/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Enregistrer les droits' })).toBeEnabled();
   });
 

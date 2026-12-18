@@ -112,7 +112,7 @@ function UsersBand() {
   const active = people.data?.filter((p) => p.active && !p.isShopAccount).length;
   return (
     <Section id="users" title={t('general.users')}>
-      <Box title={t('general.addPerson')} desc={t('general.addPersonHelp')}>
+      <Box title={t('general.addPerson')} info={t('general.addPersonHelp')}>
         <Go to="/a/parametres/nouvel-utilisateur" primary={!showStubs()}>{t('general.addPersonLink')}</Go>
       </Box>
       <Box title={active === undefined ? t('general.users') : t('general.activeUsers', { count: active })}>
@@ -145,7 +145,7 @@ function RolesBand() {
   const { t } = useTranslation('parametres');
   return (
     <Section id="roles" title={t('general.roles')}>
-      <Box title={t('general.roles')} desc={t('general.rolesHelp')}>
+      <Box title={t('general.roles')} desc={t('general.rolesHelp')} info={t('general.rolesInfo')}>
         <Go to="/a/parametres/roles">{t('general.manageRoles')}</Go>
       </Box>
     </Section>
@@ -175,7 +175,7 @@ function CompanyBands({ canEdit, manage }: { canEdit: boolean; manage: boolean }
             </Section>
           )}
           <Section id="companies" title={t('general.companies')}>
-            <Box title={company.name} desc={t('general.companyHelp')}>
+            <Box title={company.name} info={t('general.companyHelp')}>
               {canEdit && <Go to={`/a/parametres/societes/${encodeURIComponent(company.id)}`}>{t('general.updateInfo')}</Go>}
             </Box>
             <Box title={t('general.oneCompany')}>{canEdit && <Go to="/a/parametres/societes">{t('general.manageCompanies')}</Go>}</Box>
@@ -275,10 +275,12 @@ export function PackSection() {
           />
         </div>
         <div className="o-settings__right">
-          <label className="o-settings__title" htmlFor="pack-construction">
-            {t('general.constructionPack')}
-          </label>
-          <div className="o-settings__desc">{t('general.constructionPackHelp')}</div>
+          <div className="o-settings__head">
+            <label className="o-settings__title" htmlFor="pack-construction">
+              {t('general.constructionPack')}
+            </label>
+            <InfoHint label={t('general.constructionPack')}>{t('general.constructionPackHelp')}</InfoHint>
+          </div>
           <div className="o-settings__desc o-settings__note">{t(owner ? 'general.constructionPackOffNote' : 'general.constructionPackOwner')}</div>
           {set.isError && set.error.code !== 'pin_required' && (
             <div className="o-field__error" role="alert">
@@ -337,8 +339,10 @@ export function PackSection() {
             />
           </div>
           <div className="o-settings__right">
-            <label className="o-settings__title" htmlFor="cash-forecast-enabled">{t('general.cashForecastEnabled')}</label>
-            <div className="o-settings__desc">{t('general.cashForecastHelp')}</div>
+            <div className="o-settings__head">
+              <label className="o-settings__title" htmlFor="cash-forecast-enabled">{t('general.cashForecastEnabled')}</label>
+              <InfoHint label={t('general.cashForecastEnabled')}>{t('general.cashForecastHelp')}</InfoHint>
+            </div>
             {cashForecast.isError && (
               <div className="o-field__error" role="alert">
                 {t('general.cashForecastError')}
@@ -371,9 +375,12 @@ export function PackSection() {
             />
           </div>
           <div className="o-settings__right">
-            <label className="o-settings__title" htmlFor="customer-portal-enabled">
-              {t('general.customerPortalEnabled')}
-            </label>
+            <div className="o-settings__head">
+              <label className="o-settings__title" htmlFor="customer-portal-enabled">
+                {t('general.customerPortalEnabled')}
+              </label>
+              <InfoHint label={t('general.customerPortalEnabled')}>{t('general.customerPortalInfo')}</InfoHint>
+            </div>
             <div className="o-settings__desc" id="customer-portal-note">
               {t('general.customerPortalHelp')}
             </div>
@@ -432,7 +439,7 @@ export function PlanSection() {
   const totalQuota = monthlyAiDocs + extraAiDocs;
   return (
     <Section id="plan" title={t('general.planSection')}>
-      <Box title={t('general.planCurrent', { tier: t(`general.planTier.${planTier}`) })} desc={t('general.planHelp')}>
+      <Box title={t('general.planCurrent', { tier: t(`general.planTier.${planTier}`) })} info={t('general.planHelp')}>
         <div className="o-settings__desc">{t('general.planLogins', { used: activeLogins, max: maxLogins ?? '∞' })}</div>
         <div className="o-settings__desc">
           {t('general.planAiDocs', { used: usedAiDocs, quota: totalQuota })}
