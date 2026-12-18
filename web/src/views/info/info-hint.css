@@ -1,0 +1,127 @@
+/* The one "i" of the app (InfoHint.tsx): a small round button after a label or a title, and its pop-up.
+   The button keeps the look of the first "i" (the sales chart note, G5): muted ink, a light wash when pressed or open. */
+.o-info {
+  position: relative;
+  display: inline-flex;
+  vertical-align: middle;
+  margin-inline-start: var(--mo-s-2);
+  line-height: 1;
+}
+
+.o-info__btn {
+  position: relative;
+  display: inline-grid;
+  place-items: center;
+  inline-size: calc(var(--o-icon) + 2 * var(--mo-s-1));
+  block-size: calc(var(--o-icon) + 2 * var(--mo-s-1));
+  padding: 0;
+  border: 0;
+  border-radius: 50%;
+  background: transparent;
+  color: var(--o-color-muted);
+  font: inherit;
+  cursor: pointer;
+}
+
+/* the phone rule that makes every button of a form or dialog 44 x 44 (customer.css, specificity 0-2-1) would make the row taller:
+   the circle stays small, its tap area below overflows instead; the negative margin keeps the label's line height */
+.o-info > .o-info__btn[type="button"] {
+  min-inline-size: 0;
+  min-block-size: 0;
+  margin-block: calc(-1 * var(--mo-s-1));
+}
+
+/* the tap area: at least --mo-tap-min (44 px on a phone) around the small circle, without making the row taller */
+.o-info__btn::before {
+  content: "";
+  position: absolute;
+  inset-block: calc(50% - var(--mo-tap-min) / 2);
+  inset-inline: calc(50% - var(--mo-tap-min) / 2);
+}
+
+.o-info__icon {
+  inline-size: var(--o-icon);
+  block-size: var(--o-icon);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .o-info__btn:hover {
+    background: var(--o-color-hover);
+    color: var(--o-color-text);
+  }
+}
+
+.o-info__btn:active,
+.o-info__btn[aria-expanded="true"] {
+  background: var(--o-color-hover);
+  color: var(--o-color-text);
+}
+
+.o-info__btn:focus-visible {
+  outline: none;
+  box-shadow: var(--o-focus);
+}
+
+.o-info__panel {
+  position: absolute;
+  inset-block-start: calc(100% + var(--mo-s-2));
+  inset-inline-start: 0;
+  z-index: 70;
+  display: block;
+  inline-size: max-content;
+  max-inline-size: min(20rem, calc(100vw - 2 * var(--mo-s-3)));
+  padding: var(--mo-s-3) var(--mo-s-4);
+  border: var(--o-hairline) solid var(--o-color-border);
+  border-radius: var(--o-dropdown-radius);
+  background: var(--o-color-surface);
+  color: var(--o-color-text);
+  box-shadow: var(--o-shadow-dropdown);
+  font-family: inherit;
+  font-size: var(--mo-text-sm);
+  font-weight: var(--o-font-weight);
+  font-style: normal;
+  line-height: var(--mo-leading);
+  text-align: start;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+
+.o-info__panel[hidden] {
+  display: none;
+}
+
+/* the browser draws it in the top layer (above dialogs and sticky bars); the script places it on its button */
+.o-info__panel[popover] {
+  position: fixed;
+  inset: auto;
+  margin: 0;
+}
+
+.o-info__panel[popover]:not(:popover-open) {
+  display: none;
+}
+
+.o-info__panel :where(p, ul, ol) {
+  margin: 0;
+}
+
+.o-info__panel :where(p + p, p + ul, p + ol) {
+  margin-block-start: var(--mo-s-2);
+}
+
+.o-info__panel :where(ul, ol) {
+  padding-inline-start: var(--mo-s-5);
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .o-info__btn {
+    transition: background-color var(--mo-fast) var(--mo-ease);
+  }
+}
+
+/* "short label + i" (InfoLabel) */
+.o-info-label {
+  display: inline-flex;
+  align-items: center;
+  flex-wrap: wrap;
+}

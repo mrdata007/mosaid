@@ -14,6 +14,7 @@ import { formatMoney } from '../../i18n/format';
 import { Dialog } from '../../views/dialog/Dialog';
 import { parseMoney } from '../../views/form/parse';
 import { ErrorState, Loading, useToast } from '../../views/states/states';
+import { InfoHint } from '../../views/info/InfoHint';
 import {
   draftOf,
   fillShape,
@@ -92,11 +93,15 @@ const monthStart = (run: Pick<Run, 'year' | 'month'>) => `${run.year}-${String(r
 function Field({ id, label, help, children, bad }: { id: string; label: string; help?: string; children: ReactNode; bad?: boolean }) {
   return (
     <div className="o-field o-pa-field" data-bad={bad || undefined}>
-      <label className="o-field__label" htmlFor={id}>
-        {label}
-      </label>
+      {/* Ali 2026-12-17: the help opens from the "i" after the label (views/info/InfoHint); written out while the field is wrong */}
+      <div className="o-field__head">
+        <label className="o-field__label" htmlFor={id}>
+          {label}
+        </label>
+        {help && !bad && <InfoHint label={label}>{help}</InfoHint>}
+      </div>
       <div className="o-field__value">{children}</div>
-      {help && <p className="o-pa-help">{help}</p>}
+      {help && bad && <p className="o-pa-help">{help}</p>}
     </div>
   );
 }

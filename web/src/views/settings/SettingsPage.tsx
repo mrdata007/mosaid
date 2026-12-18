@@ -17,6 +17,7 @@ import { i18n } from '../../i18n';
 import { ControlPanel } from '../ControlPanel';
 import { Dialog } from '../dialog/Dialog';
 import { ArrowRightIcon, InvoiceIcon, LockIcon, SalesIcon, SearchIcon, SlidersIcon, StubAppIcon } from '../icons';
+import { InfoHint } from '../info/InfoHint';
 import { showStubs } from '../replica';
 import { Empty, ErrorState, Loading, useToast } from '../states/states';
 import type { SettingBox, SettingsDef } from './types';
@@ -146,7 +147,7 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
             const writable = mayEdit && (b.live !== undefined || b.input !== undefined) && !b.readOnly && !ownerLocked(b) && !block;
             const checked = b.live !== undefined ? (block ? (values.data?.[b.live] ?? false) : (draft[b.live] ?? values.data?.[b.live] ?? false)) : b.on === true;
             const text = b.text !== undefined ? values.texts?.[b.text] : undefined;
-            const describedBy = bureau ? [b.descKey && 'desc-' + b.id, b.readOnly && 'lock-' + b.id].filter(Boolean).join(' ') : '';
+            const describedBy = [b.descKey && 'desc-' + b.id, bureau && b.readOnly && 'lock-' + b.id].filter(Boolean).join(' ');
             return (
               <div key={b.id} className="o-settings__box" data-stub={live ? undefined : true}>
                 <div className="o-settings__left">
@@ -167,12 +168,20 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
                   )}
                 </div>
                 <div className="o-settings__right">
-                  <label className="o-settings__title" htmlFor={b.checkbox !== false || (bureau && writable && b.input && !b.options) ? `setting-${b.id}` : undefined}>
-                    {label(b.labelKey)}
-                    {b.help && <span className="o-settings__help" aria-hidden="true" />}
-                  </label>
+                  {/* Ali 2026-12-17: the box's description opens from the "i" after its title (views/info/InfoHint);
+                      warnings and notes below stay written */}
+                  <div className="o-settings__head">
+                    <label className="o-settings__title" htmlFor={b.checkbox !== false || (bureau && writable && b.input && !b.options) ? `setting-${b.id}` : undefined}>
+                      {label(b.labelKey)}
+                      {b.help && !b.descKey && <span className="o-settings__help" aria-hidden="true" />}
+                    </label>
+                    {b.descKey && (
+                      <InfoHint label={label(b.labelKey)} id={'desc-' + b.id}>
+                        {label(b.descKey)}
+                      </InfoHint>
+                    )}
+                  </div>
                   {bureau && b.readOnly && <span className="o-settings__lock" id={'lock-' + b.id}><LockIcon />{t('settings.locked')}</span>}
-                  {b.descKey && <div className="o-settings__desc" id={bureau ? 'desc-' + b.id : undefined}>{label(b.descKey)}</div>}
                   {text !== undefined && <div className="o-settings__desc o-settings__value">{text}</div>}
                   {b.input !== undefined && b.options !== undefined && (
                     <Choices box={b} value={draftText[b.input] ?? values.strings?.[b.input] ?? ''} writable={writable} busy={busy} onPick={(v) => setDraftText({ ...draftText, [b.input!]: v })} />

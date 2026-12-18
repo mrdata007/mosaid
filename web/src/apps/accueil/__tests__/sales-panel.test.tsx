@@ -81,18 +81,19 @@ describe('SalesPanel', () => {
     ]);
     const short = await screen.findByText('Ventes HT = factures validées moins avoirs ; reste à facturer = commandes pas encore facturées.');
     const note = short.closest('.design-plot-note') as HTMLElement;
-    const button = within(note).getByText((_, el) => el?.tagName === 'SUMMARY');
-    expect(button.getAttribute('aria-label')).toBe('En savoir plus sur ces chiffres');
-    const details = button.closest('details') as HTMLDetailsElement;
-    expect(details.open).toBe(false);
-    expect(details.textContent).toContain('soldes d’ouverture importés ne sont pas comptés');
+    const button = within(note).getByRole('button', { name: 'En savoir plus sur ces chiffres' });
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    const panel = document.getElementById(button.getAttribute('aria-controls')!) as HTMLElement;
+    expect(panel.textContent).toContain('soldes d’ouverture importés ne sont pas comptés');
+    expect(panel.hidden).toBe(true);
     const user = userEvent.setup();
-    // a native <summary>: Tab reaches it, Enter / Space open it in the browser (jsdom: the click it fires)
+    // the app's shared "i" (views/info/InfoHint): Tab reaches it, Enter / Space / a tap open it, Escape closes it
     await user.click(button);
-    expect(details.open).toBe(true);
+    expect(button.getAttribute('aria-expanded')).toBe('true');
+    expect(panel.hidden).toBe(false);
     button.focus();
     await user.keyboard('{Escape}');
-    expect(details.open).toBe(false);
+    expect(button.getAttribute('aria-expanded')).toBe('false');
     expect(document.activeElement).toBe(button);
   });
 });

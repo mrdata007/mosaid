@@ -166,6 +166,7 @@ const char = (id: keyof CustomerDraft, labelKey: FieldDef<CustomerDraft, Custome
 /** A legal-id field: the shared rule's refusal or warning under it. */
 const legalId = (id: LegalIdKind | 'tradeRegisterCity', labelKey: FieldDef<CustomerDraft, Customer>['labelKey']): FieldDef<CustomerDraft, Customer> => ({
   ...char(id, labelKey),
+  hintAlways: true, // a warning or the record's data: stays written under the field (not behind the "i")
   useHint: (d, rec) => legalIdFieldHint(d, id, rec),
   // FW4 (MOS-UI-003): digits keyboard on a phone; an ICE is exactly 15 digits, so nothing longer can be typed
   ...(id === 'tradeRegisterCity' ? {} : { inputMode: 'numeric' as const }),
@@ -284,7 +285,7 @@ export const CLIENT_FORM: FormDef<Customer, CustomerDraft> = {
   picture: (d) => (d.kind === 'company' ? 'company' : 'person'),
   left: [
     // FW2 (MOS-UX-011): what an invoice will ask for is said here, when the card is made (never required to save)
-    { ...char('address', 'ventes:clientForm.address'), useHint: (d) => invoiceNeedText(d, 'address') },
+    { ...char('address', 'ventes:clientForm.address'), hintAlways: true, useHint: (d) => invoiceNeedText(d, 'address') },
     char('city', 'ventes:clientForm.city'),
     { ...legalId('ice', 'ventes:clientForm.ice'), useHint: (d, rec) => legalIdFieldHint(d, 'ice', rec) ?? invoiceNeedText(d, 'ice') },
     legalId('taxId', 'ventes:clientForm.taxId'),

@@ -619,7 +619,7 @@ function billForm(kind: 'invoice' | 'credit_note'): FormDef<Bill, BillDraft, Bil
     left: [
       { id: 'supplier', labelKey: b('fields.supplier'), widget: 'many2one', opens: 'supplier', required: true, get: (d) => d.supplier, set: (d, v) => ({ ...d, supplier: (v as Option | null) ?? null }), source: suppliers },
       // FW2 (MOS-UX-007): a number already used for this supplier is said while it is typed
-      { ...field('supplierRef', b('fields.reference'), 'char'), useHint: (d, r) => useDuplicateRefHint(d, r, kind) },
+      { ...field('supplierRef', b('fields.reference'), 'char'), hintAlways: true, useHint: (d, r) => useDuplicateRefHint(d, r, kind) },
       {
         id: 'file',
         labelKey: b('fields.file'),
@@ -630,7 +630,7 @@ function billForm(kind: 'invoice' | 'credit_note'): FormDef<Bill, BillDraft, Bil
       },
     ],
     right: [
-      { ...field('invoiceDate', b('fields.invoiceDate'), 'date'), useHint: invoiceDateHint },
+      { ...field('invoiceDate', b('fields.invoiceDate'), 'date'), hintAlways: true, useHint: invoiceDateHint },
       field('dueDate', b('fields.dueDate'), 'date'),
       // F010: not typed = follows the lines (a VAT-rate change moves it); typing a figure keeps it, clearing the box gives it back
       { ...field('total', b('fields.total'), 'money'), hidden: (r) => r?.kind === 'opening', get: (d) => billPrintedTotal(d), set: (d, v) => ({ ...d, total: String(v ?? ''), totalAuto: false }) },

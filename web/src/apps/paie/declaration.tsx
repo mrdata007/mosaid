@@ -34,6 +34,7 @@ import { useLabel, usePermissions } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
 import { Dialog } from '../../views/dialog/Dialog';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
+import { InfoHint } from '../../views/info/InfoHint';
 import { dtsFileNameOf, dtsRefusalOf, filterCommunes, identityGaps, issueKey, remittanceBody, type DtsRefusal, type RemittanceDraft, type RemittanceProblem } from './dts-logic';
 import { useEventFor, useWrite } from './fill';
 import { casablancaToday, yearOf } from './occasional-logic';
@@ -79,11 +80,15 @@ function useDtsWrite() {
 function Field({ id, label, help, bad, children }: { id: string; label: string; help?: string; bad?: boolean; children: ReactNode }) {
   return (
     <div className="o-field o-pa-field" data-bad={bad || undefined}>
-      <label className="o-field__label" htmlFor={id}>
-        {label}
-      </label>
+      {/* Ali 2026-12-17: the help opens from the "i" after the label (views/info/InfoHint); written out while the field is wrong */}
+      <div className="o-field__head">
+        <label className="o-field__label" htmlFor={id}>
+          {label}
+        </label>
+        {help && !bad && <InfoHint label={label}>{help}</InfoHint>}
+      </div>
       <div className="o-field__value">{children}</div>
-      {help && <p className="o-pa-help">{help}</p>}
+      {help && bad && <p className="o-pa-help">{help}</p>}
     </div>
   );
 }

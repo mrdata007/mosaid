@@ -195,7 +195,8 @@ test.describe('Configuration (C-60, C-67)', () => {
     await page.goto('/a/comptabilite/parametres');
     const group = page.getByRole('radiogroup', { name: 'Votre société récupère-t-elle la TVA sur ses achats ?' });
     await expect(group.getByRole('radio', { name: 'Oui : stock et coûts hors taxes' })).toBeChecked();
-    await expect(page.getByText("Modifiable jusqu'au premier mouvement de stock", { exact: false })).toBeVisible();
+    // the box's explanation behind its "i" since 2026-12-17 (views/info/InfoHint)
+    await expect(page.getByText("Modifiable jusqu'au premier mouvement de stock", { exact: false })).toBeAttached();
     await group.getByRole('radio', { name: 'Non : stock et coûts TTC' }).check();
     await page.getByRole('button', { name: 'Enregistrer' }).click();
     await expect.poll(() => seen.filter((r) => r.path === '/v1/op/company.set_cost_basis').map((r) => (r.body as { basis: string }).basis)).toEqual(['ttc']);

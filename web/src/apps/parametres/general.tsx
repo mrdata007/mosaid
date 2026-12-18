@@ -44,6 +44,7 @@ import {
 import { BellIcon } from '../../views/icons-shell';
 import { showStubs } from '../../views/replica';
 import { ErrorState, Loading, useToast } from '../../views/states/states';
+import { InfoHint } from '../../views/info/InfoHint';
 import '../../views/settings/settings.css';
 import { ActivityTypesBox } from './activity-types';
 import { GlobeIcon, KeyIcon, MicIcon } from './icons';
@@ -66,8 +67,11 @@ function Box({ title, desc, children }: { title: string; desc?: ReactNode; child
     <div className="o-settings__box">
       <div className="o-settings__left" />
       <div className="o-settings__right">
-        <div className="o-settings__title">{title}</div>
-        {desc !== undefined && <div className="o-settings__desc">{desc}</div>}
+        {/* Ali 2026-12-17: the description opens from the "i" after the title (views/info/InfoHint) */}
+        <div className="o-settings__head">
+          <div className="o-settings__title">{title}</div>
+          {desc !== undefined && <InfoHint label={title}>{desc}</InfoHint>}
+        </div>
         {children}
       </div>
     </div>

@@ -323,6 +323,24 @@
   white-space: pre-line;
 }
 
+/* 2026-12-17: a field with a hint = its label then the "i" (views/info/InfoHint), in the label's grid cell */
+.o-field__head {
+  display: flex;
+  align-items: center;
+  justify-self: start;
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.o-field__head > .o-field__label {
+  min-inline-size: 0;
+}
+
+/* the hint's own line breaks (an address, ICE) kept in the pop-up */
+.o-field__info > .o-info__panel {
+  white-space: pre-line;
+}
+
 /* Odoo's "fst-italic text-muted" help under a field (V-11 Politique de facturation) */
 .o-field__hint--note {
   margin-top: var(--o-field-note-gap);

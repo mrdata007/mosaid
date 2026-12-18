@@ -57,6 +57,8 @@ export function withPartnerFieldMessages<R, D extends PartnerFieldsDraft, L = un
     // the field's own hook runs on every render (hooks rule); the phone sentence comes first
     return {
       ...field,
+      // the phone's refusal stays written under the field (not behind the "i")
+      hintAlways: true,
       useHint: (d, rec) => {
         const other = own ? own(d, rec) : null;
         return phoneFieldError(d.phone, rec) ?? other;

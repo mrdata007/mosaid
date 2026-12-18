@@ -35,6 +35,7 @@ import { ControlPanel } from '../../views/ControlPanel';
 import { Dialog } from '../../views/dialog/Dialog';
 import { dateText, parseMoney } from '../../views/form/parse';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
+import { InfoHint } from '../../views/info/InfoHint';
 import { useEventFor, useWrite } from './fill';
 import { casablancaToday, cinOf, fileNameOf, occRefusalOf, previewOf, rateDayOf, ratePercent, yearOf, type OccRefusal } from './occasional-logic';
 import { Shape, type Status } from '../../mosaid/Shape';
@@ -140,14 +141,18 @@ function DownloadButton({ label, kind, body }: { label: string; kind: 'voucher' 
   );
 }
 
-function Field({ id, label, help, children }: { id: string; label: string; help?: string; children: ReactNode }) {
+function Field({ id, label, help, bad, children }: { id: string; label: string; help?: string; bad?: boolean; children: ReactNode }) {
   return (
-    <div className="o-field o-pa-field">
-      <label className="o-field__label" htmlFor={id}>
-        {label}
-      </label>
+    <div className="o-field o-pa-field" data-bad={bad || undefined}>
+      {/* Ali 2026-12-17: the help opens from the "i" after the label (views/info/InfoHint); written out while the field is wrong */}
+      <div className="o-field__head">
+        <label className="o-field__label" htmlFor={id}>
+          {label}
+        </label>
+        {help && !bad && <InfoHint label={label}>{help}</InfoHint>}
+      </div>
       <div className="o-field__value">{children}</div>
-      {help && <p className="o-pa-help">{help}</p>}
+      {help && bad && <p className="o-pa-help">{help}</p>}
     </div>
   );
 }
@@ -266,7 +271,7 @@ function NewPaymentDialog({ onClose, onCreated }: { onClose: () => void; onCreat
         <Field id={`${id}-desc`} label={t('occ.description')}>
           <input id={`${id}-desc`} className="o-field__input" autoComplete="off" aria-invalid={(tried && bad.description) || undefined} value={description} onChange={(e) => setDescription(e.target.value)} />
         </Field>
-        <Field id={`${id}-amount`} label={t('occ.amount')} help={tried && bad.amount ? t('occ.amountBad') : undefined}>
+        <Field id={`${id}-amount`} label={t('occ.amount')} bad={tried && bad.amount} help={tried && bad.amount ? t('occ.amountBad') : undefined}>
           <input id={`${id}-amount`} className="o-field__input o-pa-num-input" dir="ltr" inputMode="decimal" autoComplete="off" aria-invalid={(tried && bad.amount) || undefined} value={amount} onChange={(e) => setAmount(e.target.value)} />
         </Field>
         <fieldset className="o-pa-fieldset">

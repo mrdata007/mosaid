@@ -31,6 +31,7 @@ import { DateInput } from '../../views/form/DateInput';
 import { MonthInput } from '../../views/form/MonthInput';
 import { moneyInput, parseMoney, normalizeNumberText } from '../../views/form/parse';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
+import { InfoHint } from '../../views/info/InfoHint';
 import type { Employee } from './logic';
 
 type Profile = OpOutput<typeof payrollEmployeeProfile>;
@@ -169,11 +170,14 @@ function useSave() {
 function Field({ id, label, children, help }: { id: string; label: string; children: ReactNode; help?: string }) {
   return (
     <div className="o-field o-pay__field">
-      <label className="o-field__label" htmlFor={id}>
-        {label}
-      </label>
+      {/* Ali 2026-12-17: the help opens from the "i" after the label (views/info/InfoHint) */}
+      <div className="o-field__head">
+        <label className="o-field__label" htmlFor={id}>
+          {label}
+        </label>
+        {help && <InfoHint label={label}>{help}</InfoHint>}
+      </div>
       <div className="o-field__value">{children}</div>
-      {help && <p className="o-settings__desc">{help}</p>}
     </div>
   );
 }

@@ -260,6 +260,7 @@ const fields = {
     needs: ['sale_prices.view'],
     useOptions: (d) => withCurrent(useSalesVatOptions(), d.saleVat),
     // review nit: a saved rate retired since 2026 (7 % / 14 %) is said; a price change then needs 0, 10 or 20 %
+    hintAlways: true, // a warning or the record's data: stays written under the field (not behind the "i")
     useHint: (d) => (isRetiredRate(d.saleVat, null) ? i18n.t('produitForm.vatRetired', { ns: 'ventes' }) : null),
     get: (d) => d.saleVat,
     set: (d, v) => ({ ...d, saleVat: typeof v === 'string' ? v : '' }),
@@ -275,6 +276,7 @@ const fields = {
     get: (d) => d.cost,
     set: (d, v) => ({ ...d, cost: String(v) }),
     suffix: (_d, r) => (r?.unitCode ? i18n.t('produitForm.costPer', { ns: 'ventes', unit: r.unitCode }) : null),
+    hintAlways: true, // a warning or the record's data: stays written under the field (not behind the "i")
     useHint: (_d, r) => (r?.unitCostCentimes != null ? i18n.t('produitForm.averageCost', { ns: 'ventes', amount: formatMoney(r.unitCostCentimes) }) : null),
   } satisfies F,
   type: {
