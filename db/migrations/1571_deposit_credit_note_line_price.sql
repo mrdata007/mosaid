@@ -9,6 +9,10 @@
 -- is kept for completeness). The amounts (HT / VAT / TTC), the checks, the ledger and every other path are unchanged.
 -- The quantity sent by the caller stays the share of the line used to work out the amount (1 = all that is left).
 --
+-- New read: app.deposit_credit_left(invoice) (sales.view): per line of a posted deposit invoice, what a credit note
+-- may still take now (app._deposit_line_left, never below 0): the "Avoir" dialog states this amount instead of the
+-- deposit line's own TTC. Empty for any other document.
+--
 -- Restated from its installed definition (1570_deposit_invoices.sql:1285, pg_get_functiondef after all migrations),
 -- the only change marked "1571":
 --   - app.create_credit_note(uuid, jsonb, date)
@@ -203,3 +207,33 @@ AS $function$
     RETURN v_id;
   END
   $function$;
+
+-- sales.view. Per line of a deposit invoice (kind 'invoice', is_deposit) of the caller's company: what is left of it
+-- for a credit note now (its amounts - credit notes on it, draft and posted - deductions on live invoices + credited
+-- deductions; app._deposit_line_left), never below 0. A draft deposit, a cancelled one, or any other document: no row.
+-- not_found when the invoice is not the company's.
+CREATE FUNCTION app.deposit_credit_left(p_invoice uuid)
+  RETURNS TABLE (invoice_line_id uuid, ht_centimes bigint, vat_centimes bigint, ttc_centimes bigint)
+  LANGUAGE plpgsql STABLE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  DECLARE
+    v_company uuid;
+  BEGIN
+    PERFORM app.require_permission('sales.view');
+    v_company := app.current_company_id();
+    IF NOT EXISTS (SELECT 1 FROM public.invoices i WHERE i.company_id = v_company AND i.id = p_invoice) THEN
+      RAISE EXCEPTION 'not_found';
+    END IF;
+    RETURN QUERY
+      SELECT l.id, greatest(lf.ht, 0)::bigint, greatest(lf.vat, 0)::bigint, greatest(lf.ttc, 0)::bigint
+        FROM public.invoices i
+        JOIN public.invoice_lines l ON l.company_id = i.company_id AND l.invoice_id = i.id
+        CROSS JOIN LATERAL app._deposit_line_left(v_company, l.id, NULL) lf
+       WHERE i.company_id = v_company AND i.id = p_invoice AND i.kind = 'invoice' AND i.is_deposit AND i.status = 'posted'
+       ORDER BY l.position;
+  END
+  $$;
+ALTER FUNCTION app.deposit_credit_left(uuid) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app.deposit_credit_left(uuid) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.deposit_credit_left(uuid) TO app_user;

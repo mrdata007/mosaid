@@ -109,6 +109,14 @@ const header = async (id: string): Promise<{ ht: number; vat: number; ttc: numbe
 /** What is left of one deposit line now (app._deposit_line_left, internal: read as admin). */
 const left = async (c: InvoicingCo, line: string): Promise<{ ht: number; vat: number; ttc: number }> =>
   (await admin<{ ht: number; vat: number; ttc: number }>('SELECT ht::int, vat::int, ttc::int FROM app._deposit_line_left($1, $2, NULL)', [c.co.companyId, line]))[0]!;
+/** app.deposit_credit_left as the office user (the read invoices.get uses). */
+const creditLeft = (c: InvoicingCo, invoice: string): Promise<{ line: string; ht: number; vat: number; ttc: number }[]> =>
+  t.asUser(office(c), (q) =>
+    q<{ line: string; ht: number; vat: number; ttc: number }>(
+      'SELECT invoice_line_id::text AS line, ht_centimes::int AS ht, vat_centimes::int AS vat, ttc_centimes::int AS ttc FROM app.deposit_credit_left($1)',
+      [invoice],
+    ),
+  );
 async function customerAdvances(c: InvoicingCo, customer: string): Promise<number> {
   const r = await admin<{ n: string }>(
     `SELECT coalesce(sum(l.debit_centimes - l.credit_centimes), 0)::text AS n
@@ -211,10 +219,18 @@ describe('credit note on a deposit: qty x unit price = the line amount, at every
     const left10 = await left(C, l10!);
     expect(left20).toEqual({ ht: 50_000, vat: 10_000, ttc: 60_000 }); // 120 000 of the 20 % line deducted
     expect(left10).toEqual({ ht: 163_636, vat: 16_364, ttc: 180_000 });
+    // the read the Avoir dialog states (sales.view): the same figures, per deposit line
+    expect(await creditLeft(C, dep)).toEqual([
+      { line: l20!, ht: 50_000, vat: 10_000, ttc: 60_000 },
+      { line: l10!, ht: 163_636, vat: 16_364, ttc: 180_000 },
+    ]);
+    expect(await creditLeft(C, fin)).toEqual([]); // not a deposit: no row
     const cn = await creditNote(C, dep, [
       { line: l20!, qty: 1 },
       { line: l10!, qty: 1 },
     ]);
+    expect((await creditLeft(C, dep)).map((r) => r.ttc)).toEqual([0, 0]); // a draft note holds it
+    await expect(creditLeft(H, dep)).rejects.toThrow('not_found'); // another company
     const ls = await expectLinesAddUp(cn);
     // what is credited = exactly what was left of each line (totals unchanged by the fix)
     expect(ls.map(({ rate, qty, unit, ht, vat, ttc }) => ({ rate, qty, unit, ht, vat, ttc }))).toEqual([
