@@ -156,13 +156,16 @@ export function thinkingOutputTokens(level: ThinkingLevel, base: number = THINKI
 
 /**
  * The thinking levels each Mosaid IA model accepts. Helium: Google's Gemini Helium page, read 2026-12-18 (minimal, low,
- * medium, high = its default, xhigh). Hydrogen (the fallback): only 'low' has ever been sent and measured (2026-12-14);
- * its list below is an ASSUMPTION (the Gemini 3 / 4 levels, without xhigh), not checked against Google's page, so the
- * fallback never sends xhigh to it. A model not listed here gets the level as asked.
+ * medium, high = its default, xhigh). Hydrogen (the fallback): 'low' ONLY, the one proven level (sent and measured
+ * 2026-12-14, docs/reviews/ai-eval-2026-12-14.md). Fallback = low everywhere (review of #815, 2026-12-18): the fallback
+ * runs exactly when Helium already failed, so it must not risk a 400 on a level never sent to Hydrogen. Every tier and
+ * class therefore falls back to 'low' with the route's own cap (1024; agent_plan 2048), which is never above the
+ * primary's cap, so the turn's reservation (1575, sized on the primary) always covers it. A model not listed here gets
+ * the level as asked.
  */
 export const GEMINI_THINKING_LEVELS: Readonly<Record<string, readonly ThinkingLevel[]>> = Object.freeze({
   'gemini-helium': THINKING_LEVELS,
-  'gemini-4-hydrogen': Object.freeze(['minimal', 'low', 'medium', 'high'] as ThinkingLevel[]),
+  'gemini-4-hydrogen': Object.freeze(['low'] as ThinkingLevel[]),
 });
 
 /** The closest level the model accepts: the level asked, else the next one down (cheaper), else the next one up. */

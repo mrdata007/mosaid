@@ -91,7 +91,8 @@ Build on `api/src/ai/router/*`; do not create a second router.
   `api/src/ai/router/routes.ts`: class `tools` = `text_chat`, `actions_read`, `agent_route`; class `reasoning` =
   `agent_plan`, `agent_summary`). Provisional values for both classes: Basic low, Pro medium, Marchés xhigh;
   trial and unknown plan = Basic. The output cap grows with the level (1024 / 2048 / 8192, thinking included;
-  `agent_plan` keeps +1024), the Hydrogen fallback never gets xhigh (closest: high), and the database reserves
+  `agent_plan` keeps +1024), the Hydrogen fallback = low everywhere with the route's own cap (its one proven level; review of
+  #815), and the database reserves
   four rounds at the tier's cap per question (migration 1575). Measured on 2026-12-18 (tool selection only,
   38 fictitious prompts): low 95 %, medium 95 %, xhigh 71 %; no quality gain from deeper thinking is measured.
 - **Data-leaving rule**: `MAY_LEAVE` and `APPROVED` gain the new workflows only for the providers

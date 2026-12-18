@@ -120,25 +120,26 @@ describe('the request Google receives', () => {
   });
 });
 
-describe('the Hydrogen fallback gets the closest level it accepts', () => {
-  it('Helium accepts every level; Hydrogen never gets xhigh (closest = high, cap of high)', () => {
+describe('the Hydrogen fallback: low everywhere (the one proven level, review of #815)', () => {
+  it('Helium accepts every level; Hydrogen gets low whatever is asked', () => {
     for (const l of THINKING_LEVELS) expect(supportedThinkingLevel('gemini-helium', l)).toBe(l);
-    expect(GEMINI_THINKING_LEVELS['gemini-4-hydrogen']).not.toContain('xhigh');
-    expect(supportedThinkingLevel('gemini-4-hydrogen', 'xhigh')).toBe('high');
-    for (const l of ['minimal', 'low', 'medium', 'high'] as const) expect(supportedThinkingLevel('gemini-4-hydrogen', l)).toBe(l);
+    expect(GEMINI_THINKING_LEVELS['gemini-4-hydrogen']).toEqual(['low']);
+    for (const l of THINKING_LEVELS) expect(supportedThinkingLevel('gemini-4-hydrogen', l)).toBe('low');
     expect(supportedThinkingLevel('gemini-unlisted', 'xhigh')).toBe('xhigh');
   });
 
   it.each([
-    ['basic', BASIC, 'low', 'low'], ['pro', PRO, 'medium', 'medium'], ['marches', MARCHES, 'xhigh', 'high'],
-  ] as const)('%s: Helium fails (503), Hydrogen is sent the mapped level and its cap, never an error for the level', async (_n, credits, primary, fallback) => {
+    ['basic', BASIC, 'low', 'low'], ['trial', TRIAL, 'low', 'low'], ['pro', PRO, 'medium', 'low'], ['marches', MARCHES, 'xhigh', 'low'],
+  ] as const)('%s: Helium fails (503), Hydrogen is sent low with the route\'s own cap, never above the primary', async (_n, credits, primary, fallback) => {
     for (const w of MOSAID_IA_WORKFLOWS) {
       const { bodies, router } = recorder(['gemini-helium']);
       const a = await router.complete(w, ask(), sig(), { policy: policy(credits) });
       expect(a).toMatchObject({ attempt: 'fallback', model: 'gemini-4-hydrogen' });
       expect(bodies.map((b) => b.model)).toEqual(['gemini-helium', 'gemini-4-hydrogen']);
       expect(bodies[0]!.body.generationConfig).toEqual({ maxOutputTokens: thinkingOutputTokens(primary, base(w)), thinkingConfig: { thinkingLevel: primary } });
-      expect(bodies[1]!.body.generationConfig).toEqual({ maxOutputTokens: thinkingOutputTokens(fallback, base(w)), thinkingConfig: { thinkingLevel: fallback } });
+      expect(bodies[1]!.body.generationConfig).toEqual({ maxOutputTokens: base(w), thinkingConfig: { thinkingLevel: fallback } });
+      // The turn's hold is sized on the primary's cap (1575): the fallback never asks for more.
+      expect(base(w)).toBeLessThanOrEqual(thinkingOutputTokens(primary, base(w)));
     }
   });
 });
