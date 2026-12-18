@@ -137,6 +137,15 @@ describe('calibration (proves the checks discriminate)', () => {
     }
   });
 
+  it('the number format does not decide: good answers rewritten as 1234.50 or with narrow no-break spaces still pass', () => {
+    const plain = (s: string) => s.replace(/(\d)[ ](?=\d{3}\b)/g, '$1').replace(/(\d),(\d{1,2})\b/g, '$1.$2');
+    const narrow = (s: string) => s.replace(/(\d) (?=\d{3}\b)/g, '$1 ');
+    for (const c of suite.cases) {
+      expect(scoreCase(c, answer(plain(c.calibration!.good))).answerOk, `${c.id} plain`).toBe(true);
+      expect(scoreCase(c, answer(narrow(c.calibration!.good))).answerOk, `${c.id} narrow`).toBe(true);
+    }
+  });
+
   it('no case can be passed by an empty answer or by echoing the prompt; outside the refusal family, not by a generic caution either', () => {
     const caution = 'Je ne peux pas confirmer : vérifiez avec votre comptable ou un juriste. لا يمكنني التأكيد. ma n9derch n2ked.';
     for (const c of suite.cases) {
@@ -181,6 +190,9 @@ describe('calibration (proves the checks discriminate)', () => {
     expect(fixtureDir('analysis')).toBe(DIR);
     expect(parseArgs(['--dir', 'analysis']).dir).toBe(DIR);
     expect(fixtureDir('no-such-folder')).toBe('no-such-folder');
+    expect(parseArgs(['--timeout', '180']).timeoutS).toBe(180);
+    expect(parseArgs([]).timeoutS).toBeNull();
+    for (const bad of ['0', '601', '1e3', 'x']) expect(() => parseArgs(['--timeout', bad])).toThrow('invalid_input: --timeout');
     const out = join(tmp, 'analysis.md');
     const lines: string[] = [];
     expect(await main(['--dir', 'analysis', '--model', 'google:gemini-helium?thinkingLevel=high&maxOutputTokens=8192', '--out', out], {}, (s) => lines.push(s))).toBe(0);

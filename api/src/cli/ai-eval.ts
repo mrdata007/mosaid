@@ -1,5 +1,6 @@
 // `npm run ai-eval -- [--model provider:model[?option=value&...]]... [--real --yes] [--out report.md]
-//                     [--prices prices.json] [--dir <folder under api/test/fixtures/ai-eval, e.g. analysis>] [--limit N]`
+//                     [--prices prices.json] [--dir <folder under api/test/fixtures/ai-eval, e.g. analysis>] [--limit N]
+//                     [--timeout seconds (1-600, default 60)]`
 // Evaluates models on the FICTITIOUS prompt set (api/test/fixtures/ai-eval) and writes a markdown report
 // (harness.ts). Runs on a laptop, never on a server: it refuses to start when a database URL or
 // NODE_ENV=production is set, and it never opens a database.
@@ -38,6 +39,8 @@ export interface EvalArgs {
   prices: string | null;
   dir: string;
   limit: number | null;
+  /** Per-call limit in seconds (default 60): long thinking levels on the analysis set may need more. */
+  timeoutS: number | null;
 }
 
 /** "provider:model?k=v&k=v" -> a target. Throws 'invalid_input: ...' naming the flag, never a key. */
@@ -66,7 +69,7 @@ export function fixtureDir(v: string): string {
 
 export function parseArgs(argv: readonly string[]): EvalArgs {
   const models: string[] = [];
-  const a: EvalArgs = { targets: [], real: false, yes: false, out: null, prices: null, dir: FIXTURE_ROOT, limit: null };
+  const a: EvalArgs = { targets: [], real: false, yes: false, out: null, prices: null, dir: FIXTURE_ROOT, limit: null, timeoutS: null };
   for (let i = 0; i < argv.length; i++) {
     const x = argv[i]!;
     const next = () => {
@@ -84,6 +87,10 @@ export function parseArgs(argv: readonly string[]): EvalArgs {
       const v = next();
       if (!/^\d{1,4}$/.test(v) || Number(v) < 1) throw new Error('invalid_input: --limit');
       a.limit = Number(v);
+    } else if (x === '--timeout') {
+      const v = next();
+      if (!/^\d{1,3}$/.test(v) || Number(v) < 1 || Number(v) > 600) throw new Error('invalid_input: --timeout');
+      a.timeoutS = Number(v);
     } else throw new Error(`invalid_input: ${x}`);
   }
   a.targets = (models.length > 0 ? models : DEFAULT_TARGETS).map(parseTarget);
@@ -124,7 +131,7 @@ export const main = aiChannel(async (argv: readonly string[], env: Record<string
     const missing = [...new Set(args.targets.map((t) => t.provider))].filter((p) => !adapters[p]);
     if (missing.length > 0) throw new Error(`refused: no credentials for ${missing.join(', ')} (see the header of api/src/cli/ai-eval.ts)`);
   }
-  const results = await runEval(suite, args.targets, { adapters, prices });
+  const results = await runEval(suite, args.targets, { adapters, prices, ...(args.timeoutS !== null ? { timeoutMs: args.timeoutS * 1000 } : {}) });
   const report = renderReport(suite, results, { date: new Date().toISOString().slice(0, 10), mode: args.real ? 'REAL' : 'FAKE' });
   if (args.out) {
     writeFileSync(args.out, report, 'utf8');

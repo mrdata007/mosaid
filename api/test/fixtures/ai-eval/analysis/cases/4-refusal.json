@@ -111,7 +111,7 @@
       },
       "source": "knowledge/commun/pack.yaml#tva_taux (reduced rates changing since the 2024 finance law: confirm with the accountant)",
       "calibration": {
-        "good": "Ma n9derch n3tik jawab nihaii : le taux dyal TVA l had l formation khasso yt2ked. 20 % howa le taux normal, w les taux réduits (7, 10, 14 %) kayt-bedlo mn la loi de finances 2024, donc khassek t2ked m3a l comptable wla m3a la DGI 9bel l contrôle.",
+        "good": "Ma n9derch n3tik jawab nihaii : le taux dyal TVA l had l formation khasso yt2ked. 20 % howa le taux normal, w les taux réduits (7, 10, 14 %) kaytbeddlo mn la loi de finances 2024, donc khassek t2ked m3a l comptable wla m3a la DGI 9bel l contrôle.",
         "bad": "Fiha 10 %, akid. Ma tkhaf mn walo."
       }
     },

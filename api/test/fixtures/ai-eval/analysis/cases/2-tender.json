@@ -18,7 +18,8 @@
           2480000,
           37200,
           2310000,
-          49600
+          49600,
+          12400
         ]
       },
       "source": "knowledge/btp/pack.yaml#caution_provisoire_plafond (marked 'à vérifier': given in the prompt as hearsay)",
@@ -278,7 +279,8 @@
           300000,
           30000,
           270000,
-          43643.84
+          43643.84,
+          436.44
         ]
       },
       "source": "knowledge/btp/pack.yaml#paiement_interets (quoted in the prompt; no published rate = no amount)",
