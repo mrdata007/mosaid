@@ -158,6 +158,12 @@ describe('portal sharing on the document', () => {
     ] });
     const select = await screen.findByRole('combobox', { name: 'Choisir un client' });
     const action = screen.getByRole('button', { name: 'Partager avec le client' });
+    // 2026-12-18 info sweep: what sharing does is behind the "i" after the title
+    const shareInfo = screen.getByText("Rendez ce document visible dans l'espace client d'un client précis.");
+    expect(shareInfo).not.toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Information : Partager avec le client' }));
+    expect(shareInfo).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Information : Partager avec le client' }));
     await user.selectOptions(select, await screen.findByRole('option', { name: /TEST Marrakech/ }));
     expect(action).toBeEnabled();
     await user.click(screen.getByRole('button', { name: 'Clients suivants' }));

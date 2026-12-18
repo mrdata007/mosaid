@@ -19,6 +19,7 @@ import { localText, rateText } from '../marches/logic';
 import { mt } from '../marches/ui';
 import { useContractSubject } from './contract';
 import { revisionChanged, subjectOf, type CheckDetail } from './logic';
+import { InfoHint } from '../../views/info/InfoHint';
 
 const NO_ID = '00000000-0000-4000-8000-000000000000';
 type Tender = NonNullable<OpOutput<typeof tendersGet>>;
@@ -212,7 +213,9 @@ function TenderBody({ tender, lines, papers, askedRev }: { tender: Tender; lines
   return (
     <>
       <Revision asked={askedRev} now={tender.bidRev} />
-      <p className="o-verif__muted">{t('marches.tenderHelp')}</p>
+      <p className="o-verif__muted">
+        {t('marches.tenderHelp')} <InfoHint label={t('marches.tenderInfoLabel')}>{t('marches.tenderInfo')}</InfoHint>
+      </p>
       <div className="o-verif__tender">
         <section className="o-verif__dossier" aria-label={t('marches.file')}>
           <Fact label={mt('fields.reference')}>{tender.reference}</Fact>

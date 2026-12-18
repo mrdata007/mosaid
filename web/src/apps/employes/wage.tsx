@@ -16,6 +16,7 @@ import { Dialog } from '../../views/dialog/Dialog';
 import { parseMoney } from '../../views/form/parse';
 import { ErrorState, useToast } from '../../views/states/states';
 import type { Employee } from './logic';
+import { InfoHint } from '../../views/info/InfoHint';
 
 /** Plausibility ceiling of an hourly cost: 10 000 DH (the contract's 100 000 000 centimes stays the hard limit). */
 const MAX_CENTIMES = 1_000_000;
@@ -97,7 +98,9 @@ export function HourlyCostDialog({ rec, onClose }: { rec: Employee; onClose: () 
         { label: t('new.cancel'), disabled: busy, onClick: onClose },
       ]}
     >
-      <p className="o-settings__desc">{t('wage.help')}</p>
+      <p className="o-settings__desc">
+        {t('wage.help')} <InfoHint label={t('wage.field')}>{t('wage.info')}</InfoHint>
+      </p>
       <div className="o-field">
         <label className="o-field__label" htmlFor={id}>
           {t('wage.field')}

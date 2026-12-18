@@ -281,11 +281,11 @@ function TermsDialog({ rec, current, rows, owner, onClose }: { rec: Employee; cu
             {CONTRACT_KINDS.map((x) => <option key={x} value={x}>{t(`pay.contract.${x}`)}</option>)}
           </select>
         </Field>
-        <Field id={`${id}-y`} label={t('pay.fields.seniorityStart')} help={t('pay.seniorityHelp')}>
+        <Field id={`${id}-y`} label={t('pay.fields.seniorityStart')} help={t('pay.seniorityHelp')} info={t('pay.seniorityInfo')}>
           <DateInput id={`${id}-y`} value={d.seniorityStart || null} formatHint onChange={(iso) => set({ seniorityStart: iso ?? '' })} />
         </Field>
         {owner && (
-          <Field id={`${id}-p`} label={t('pay.fields.payProfile')} help={t('pay.profileHelp')}>
+          <Field id={`${id}-p`} label={t('pay.fields.payProfile')} help={t('pay.profileHelp')} info={t('pay.profileInfo')}>
             <select id={`${id}-p`} className="o-field__input" value={profile}
               onChange={(e) => set({ payProfile: e.target.value as NonNullable<TermsDraft['payProfile']>, cnssSubject })}>
               {PAY_PROFILES.map((x) => <option key={x} value={x}>{t(`pay.profile.${x}`)}</option>)}

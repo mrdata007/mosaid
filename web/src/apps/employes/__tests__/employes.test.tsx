@@ -296,6 +296,13 @@ describe('Employés screens', () => {
     const hint = await screen.findByText(/Sans photo, cette personne n'apparaît pas sur l'écran de connexion et ne peut pas se connecter par son visage\./);
     expect(hint.closest('[role="alert"]')).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
+    // 2026-12-18 info sweep: "only the name is required" stays written; the rest of the explanation is behind the "i"
+    expect(screen.getByText('Seul le nom est obligatoire.')).toBeVisible();
+    const later = screen.getByText(/La CIN, le n° CNSS et le taux s'ajoutent ensuite sur la fiche/);
+    expect(later).not.toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Information : Nouvel employé' }));
+    expect(later).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Information : Nouvel employé' }));
     await user.type(screen.getByLabelText("Nom de l'employé"), 'Employé Bureau');
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(calls('workers.save')).toHaveLength(1));
@@ -306,7 +313,7 @@ describe('Employés screens', () => {
     const made = w.workers.find((x) => x.displayName === 'Employé Bureau')!;
     expect(made).toMatchObject({ facePhotoPath: SILHOUETTE_PATH, photoMissing: true });
     // the form: the silhouette image (a real file, never a broken image), the banner and "Ajouter la photo"
-    expect(await screen.findByText(/Photo à prendre : cet employé n'a pas encore de photo/)).toBeInTheDocument();
+    expect(await screen.findByText(/Photo à prendre : prenez la photo de son visage/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Ajouter la photo' })).toBeVisible();
     expect(document.querySelector(`img[src*="${SILHOUETTE_PATH.slice(5)}"]`)).not.toBeNull();
   });
