@@ -298,7 +298,7 @@ describe('Product form (V-11)', () => {
     // the help behind the field's "i" since 2026-12-17 (views/info/InfoHint)
     expect(screen.getByRole('button', { name: 'Information : Politique de facturation' })).toHaveAccessibleDescription("Vous pouvez les facturer avant qu'ils ne soient livrés.");
     await user.selectOptions(policy, 'delivery');
-    expect(screen.getByText('Facturation après livraison, sur les quantités livrées.')).toBeInTheDocument();
+    expect(screen.getByText('Facturation après livraison, sur les quantités livrées, non commandées.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(server.saves).toEqual([{ id: FIRST.id, invoicePolicy: 'delivery' }]));
   });

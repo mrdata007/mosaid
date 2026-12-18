@@ -542,7 +542,7 @@
     },
     "policyHelp": {
       "order": "Vous pouvez les facturer avant qu'ils ne soient livrés.",
-      "delivery": "Facturation après livraison, sur les quantités livrées."
+      "delivery": "Facturation après livraison, sur les quantités livrées, non commandées."
     },
     "smart": {
       "documents": "Documents",
