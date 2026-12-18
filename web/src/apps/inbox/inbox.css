@@ -432,3 +432,16 @@
   .o-inbox .o-inbox__body { grid-template-rows: auto minmax(0, 1fr); }
   .o-inbox__main { padding-block-end: calc(5rem + env(safe-area-inset-bottom)); }
 }
+
+/* visual audit T2 (E6): on a tablet the inbox table keeps each date, status and amount whole and scrolls sideways
+   inside its box (styles/table-fit.css shows the shade) instead of cutting every cell at 82 px */
+@media (48em <= width < 64em) {
+  .o-inbox__list {
+    table-layout: auto;
+  }
+
+  .o-inbox__list :is(th, td) {
+    overflow: visible;
+    text-overflow: clip;
+  }
+}
