@@ -706,6 +706,7 @@ html[data-customer] .o-list-view[data-bureau] {
     > .o-cp { padding-block: var(--mo-s-2); }
     /* Keep the return link readable and uncrowded beside actions on narrow viewports. */
     .o-form-crumbs:has(.o-form-crumbs__parent) {
+      position: relative;
       .o-form-crumbs__parent {
         max-inline-size: none;
         min-block-size: var(--bureau-hit);
@@ -716,7 +717,17 @@ html[data-customer] .o-list-view[data-bureau] {
       }
       .o-form-crumbs__parent::after { content: none; }
       .o-form-crumbs__row { flex: none; margin-inline-start: auto; }
-      .o-form-crumbs__current { display: none; }
+      .o-form-crumbs__current {
+        position: absolute;
+        inset-inline-start: 0;
+        inset-block-end: calc(100% + var(--mo-s-2));
+        display: block;
+        max-inline-size: 100%;
+        white-space: normal;
+        overflow-wrap: anywhere;
+        clip-path: inset(50%);
+        pointer-events: none;
+      }
     }
   }
   html[data-customer] [data-bureau="form"]:has(.o-sheet__saved) {
