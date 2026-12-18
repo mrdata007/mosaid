@@ -8,13 +8,13 @@
 // tool named here is a READ tool; no hint points to a write, pay or payroll tool.
 
 export const TOOL_HINTS = {
-  rechercher: "Pour retrouver ou chercher par numéro ou nom (« retrouve », « ابحث », « 9elleb ») ; ouvrir une fiche : consulter.",
-  consulter: 'Pour « ouvre / affiche » une fiche (« افتح », « 7ell ») ; retrouver ou chercher : rechercher.',
+  rechercher: "Pour trouver une fiche à partir de son numéro, d'un nom ou d'un mot (إيجاد وثيقة برقمها أو اسمها ; l9a document b raqm wla smiya) ; donne l'identifiant que consulter demande.",
+  consulter: "Pour le détail complet d'une fiche dont on a déjà l'identifiant (عرض وثيقة معروفة ; tafasil dyal fiche) ; sans identifiant, rechercher d'abord.",
   lister: 'Un numéro ou un nom précis : rechercher.',
-  stock: 'Combien il reste (« كم بقي », « ch7al ba9i »).',
+  stock: "Quantité encore disponible d'un article (الكمية المتبقية ; chhal b9a f stock) ; ne sort ni n'entre rien.",
   totaux: 'Sur une période ; ce qui reste dû : creances_clients ou dettes_fournisseurs.',
   creances_clients: 'Ce que nous devons : dettes_fournisseurs.',
-  dettes_fournisseurs: "« Combien payer aux fournisseurs ? » (« كم ندفع للموردين », « ch7al nkhalsou ») se lit ici, ce n'est pas un paiement ; clients : creances_clients.",
+  dettes_fournisseurs: "Ce que nous devons encore aux fournisseurs, même dit « combien régler » (المستحق للموردين ; chno 3lina l fournisseurs) : une question, pas un paiement ; clients : creances_clients.",
 } as const satisfies Record<string, string>;
 
 export type HintedTool = keyof typeof TOOL_HINTS;

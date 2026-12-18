@@ -31,13 +31,6 @@ const bytes = (x: unknown) => Buffer.byteLength(JSON.stringify(x), 'utf8');
 
 /** The 4 write tools of the suite are fictitious (the production chat is read only and offers none). */
 const SUITE_ONLY = ['devis_creer', 'paiement_enregistrer', 'stock_mouvement', 'pointage_saisir'];
-/** Suite-only neighbours: [tool, words its description must hold]. */
-const SUITE_CONTRASTS: [string, string][] = [
-  ['paiement_enregistrer', '« Combien payer ? » : dettes_fournisseurs.'],
-  ['stock_mouvement', '« Combien il reste ? » : stock.'],
-  ['dettes_fournisseurs', "ce n'est pas un paiement"],
-];
-
 describe('tool descriptions', () => {
   it('every tool (production chat and evaluation suite) has a description, and no two are identical', () => {
     for (const list of [prod, suite.tools]) {
@@ -51,7 +44,6 @@ describe('tool descriptions', () => {
       expect([a, TOOL_HINTS[a].includes(b)]).toEqual([a, true]);
       for (const desc of [prodDesc, suiteDesc]) if (desc.has(a) && desc.has(b)) expect([a, desc.get(a)!.includes(b)]).toEqual([a, true]);
     }
-    for (const [tool, words] of SUITE_CONTRASTS) expect([tool, suiteDesc.get(tool)!.includes(words)]).toEqual([tool, true]);
   });
 
   it('hints only point to read tools: never a draft, write, pay or payroll tool', () => {
@@ -90,8 +82,8 @@ describe('token budget', () => {
   });
 });
 
-/** sha256 of the suite's tool names + parameter schemas (descriptions stripped) on main 7a324ed98. */
-const SCHEMA_SHA = 'cd07907c61af5365ba991e14d412c7eeaaa7da1d4e582155f6623a9b761dec3b';
+/** sha256 of JSON.stringify(suite.json) on main 7a324ed98. */
+const MAIN_SUITE_SHA = '99e6ae5214abf78889db90f4d2553a8ba99b1fba3865eaa02d1904639135bfc6';
 
 describe('evaluation fixtures did not move', () => {
   const norm = (s: string) => s.replace(/\r\n/g, '\n');
@@ -108,13 +100,22 @@ describe('evaluation fixtures did not move', () => {
     expect(suite.cases.length).toBe(38);
   });
 
-  it('the suite moved only in its tool descriptions: system prompt, volumes, prices and tool schemas unchanged', () => {
-    const raw = JSON.parse(readFileSync(join(FIXTURE_ROOT, 'suite.json'), 'utf8')) as Record<string, unknown>;
-    const { tools, ...rest } = raw as { tools: { name: string; parameters: unknown }[] };
-    expect(sha(JSON.stringify(rest))).toBe('47e6c52540fba5fe9dca3cd571f8dfbbbbe3691192fa18084ed64850ee6d5fc2');
-    // Schemas: same names, types, enums and required lists; only "description" keys may have been added.
-    const strip = (x: unknown): unknown =>
-      Array.isArray(x) ? x.map(strip) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).filter(([k]) => k !== 'description').map(([k, v]) => [k, strip(v)])) : x;
-    expect(sha(JSON.stringify(tools.map((t) => [t.name, strip(t.parameters)])))).toBe(SCHEMA_SHA);
+  it('suite.json differs from main ONLY by the production hints appended to the read tools\' descriptions', () => {
+    const raw = JSON.parse(readFileSync(join(FIXTURE_ROOT, 'suite.json'), 'utf8')) as { tools: { name: string; description: string }[] };
+    for (const t of raw.tools) {
+      const hint = (TOOL_HINTS as Record<string, string>)[t.name];
+      if (hint) t.description = t.description.slice(0, -(hint.length + 1));
+    }
+    expect(sha(JSON.stringify(raw))).toBe(MAIN_SUITE_SHA);
+  });
+
+  it('the held-out set uses the same suite and loads (16 cases: fr 6, ar 4, darija_latn 3, darija_arab 3)', () => {
+    const dir = join(FIXTURE_ROOT, 'heldout-tools');
+    expect(norm(readFileSync(join(dir, 'suite.json'), 'utf8'))).toBe(norm(readFileSync(join(FIXTURE_ROOT, 'suite.json'), 'utf8')));
+    const held = loadSuite(dir);
+    const count = (l: string) => held.cases.filter((c) => c.lang === l).length;
+    expect([held.cases.length, count('fr'), count('ar'), count('darija_latn'), count('darija_arab')]).toEqual([16, 6, 4, 3, 3]);
+    const prompts = new Set(suite.cases.map((c) => c.prompt));
+    for (const c of held.cases) expect([c.id, prompts.has(c.prompt)]).toEqual([c.id, false]);
   });
 });

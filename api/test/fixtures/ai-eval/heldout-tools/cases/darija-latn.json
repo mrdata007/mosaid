@@ -1,0 +1,9 @@
+{
+  "fictitious": true,
+  "note": "HELD-OUT set (2026-12-18): same intents as ../cases, worded differently from them and from the tool hints. Measures transfer; never tune hints to it.",
+  "cases": [
+    {"id": "h-dl-open", "lang": "darija_latn", "domain": "site", "workflow": "actions_read", "prompt": "Werrini l fiche dyal chantier CH-047.", "expect": {"tool": "consulter", "args": {"type": "chantier", "numero": "CH-047"}}},
+    {"id": "h-dl-stock", "lang": "darija_latn", "domain": "shop", "workflow": "actions_read", "prompt": "Wach 3ndna brique dial 8 f magasin? Ch7al mnha?", "expect": {"tool": "stock", "args": {"recherche": "brique"}}},
+    {"id": "h-dl-payables", "lang": "darija_latn", "domain": "accounting", "workflow": "actions_read", "prompt": "L fournisseurs, ch7al mazal ma 3tinahomch?", "expect": {"tool": "dettes_fournisseurs"}}
+  ]
+}

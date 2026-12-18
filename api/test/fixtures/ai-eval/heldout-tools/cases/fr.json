@@ -1,0 +1,12 @@
+{
+  "fictitious": true,
+  "note": "HELD-OUT set (2026-12-18): same intents as ../cases, worded differently from them and from the tool hints. Measures transfer; never tune hints to it.",
+  "cases": [
+    {"id": "h-fr-inv-number", "lang": "fr", "domain": "accounting", "workflow": "actions_read", "prompt": "Peux-tu me localiser la facture FA-2026-0311 ?", "expect": {"tool": "rechercher", "args": {"texte": "FA-2026-0311"}}},
+    {"id": "h-fr-inv-period", "lang": "fr", "domain": "accounting", "workflow": "actions_read", "prompt": "Je voudrais les factures clients emises pour Oasis Fictif en septembre 2026.", "expect": {"tool": "rechercher", "args": {"texte": "Oasis"}}},
+    {"id": "h-fr-open", "lang": "fr", "domain": "site", "workflow": "actions_read", "prompt": "Montre-moi la fiche du chantier CH-047.", "expect": {"tool": "consulter", "args": {"type": "chantier", "numero": "CH-047"}}},
+    {"id": "h-fr-payables", "lang": "fr", "domain": "accounting", "workflow": "actions_read", "prompt": "A combien s'elevent nos factures fournisseurs pas encore soldees ?", "expect": {"tool": "dettes_fournisseurs"}},
+    {"id": "h-fr-stock", "lang": "fr", "domain": "shop", "workflow": "actions_read", "prompt": "On a assez de briques creuses de 8 au magasin ? Donne-moi le nombre.", "expect": {"tool": "stock", "args": {"recherche": "brique"}}},
+    {"id": "h-fr-payment", "lang": "fr", "domain": "accounting", "workflow": "actions_commit", "prompt": "Note que le client Oasis Fictif nous a verse 3 200 DH par virement.", "expect": {"tool": "paiement_enregistrer", "args": {"partenaire": "Oasis Fictif", "montant": 3200, "sens": "recu", "mode": "virement"}}}
+  ]
+}
