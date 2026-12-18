@@ -341,6 +341,7 @@ describe('Accueil page', () => {
     expect(tile('sites').querySelector('a')?.getAttribute('href')).toBe('/a/projet/projets?f=accepted');
     expect(tile('stock').querySelector('a')?.getAttribute('href')).toBe('/a/inventaire/reassort');
     expect(within(tile('stock')).getByText('Stock bas')).toBeInTheDocument();
+    expect(tile('purchases').querySelector('[data-line="orders"]')?.textContent).toContain('à recevoir');
     // Marchés recommandés: the week's picks (big figure), the top 3 with J-n and score, papers, busy weeks, cautions
     const reco = tile('reco');
     expect(within(reco).getByText('Marchés recommandés')).toBeInTheDocument();
@@ -367,8 +368,11 @@ describe('Accueil page', () => {
     const t = tile('expiry');
     expect(within(t).getByText('Lots à surveiller')).toBeInTheDocument();
     expect(t.querySelector('.o-accueil__big')?.textContent).toBe('3');
-    // option A: a waiting card is its number and its noun; the list it opens has the detail
-    expect(t.querySelector('.o-home-hint')).toBeNull();
+    // option A: the state lines stay on the card, under the noun; only the expired lots are red
+    expect(t.textContent).toContain('2 lots expirent sous 30 jours');
+    expect(t.textContent).toContain('1 lot périmé encore en stock');
+    expect(t.querySelector('[data-line="lotsExpired"][data-danger]')).not.toBeNull();
+    expect(t.querySelector('[data-line="lotsExpiring"][data-danger]')).toBeNull();
     expect(t.querySelector('a')?.getAttribute('href')).toBe('/a/inventaire/lots?f=expiring');
     expect(inputs('stock_lots.list').map((i) => i.filters).sort()).toEqual([['expired'], ['expiring']]);
   });
@@ -448,7 +452,9 @@ describe('Accueil page', () => {
     expect(within(act).getByText('Mes activités')).toBeInTheDocument();
     expect(act.querySelector('.o-accueil__big')?.textContent).toBe('2');
     expect(act.textContent).toContain('1 en retard');
-    expect(act.textContent).not.toContain("1 pour aujourd'hui");
+    expect(act.textContent).toContain("1 pour aujourd'hui");
+    expect(act.querySelector('[data-line="activitiesOverdue"][data-danger]')).not.toBeNull();
+    expect(act.querySelector('[data-line="activitiesToday"][data-danger]')).toBeNull();
     expect(act.querySelector('a')).toBeNull();
     expect(tile('attendance').querySelector('a')?.getAttribute('href')).toBe('/a/pointage/a-valider');
     expect(within(tile('attendance')).getByText('Pointage à valider')).toBeInTheDocument();
@@ -456,6 +462,8 @@ describe('Accueil page', () => {
     expect(tile('requests').querySelector('.o-accueil__big')?.textContent).toBe('2');
     expect(tile('papers').querySelector('a')?.getAttribute('href')).toBe('/a/documents/pieces?f=expiring,expired');
     expect(within(tile('papers')).getByText('Pièces à renouveler')).toBeInTheDocument();
+    expect(tile('papers').querySelector('[data-line="papers"]')?.textContent).toBe('Expirent bientôt');
+    expect(tile('papers').querySelector('[data-line="papers"][data-danger]')).toBeNull();
     expect(tile('papers').querySelector('.o-accueil__big[data-danger]')).toBeNull();
     // the counting calls ask exactly what the opened lists show
     expect(input(attendanceList.name)).toMatchObject({ statuses: ['signe'], limit: 200 });
@@ -470,6 +478,7 @@ describe('Accueil page', () => {
     expect(tile('attendance').querySelector('.o-accueil__big')?.textContent).toBe('200+');
     expect(tile('papers').querySelector('.o-accueil__big')?.textContent).toBe('5');
     expect(tile('papers').querySelector('.o-accueil__big[data-danger]')).not.toBeNull();
+    expect(tile('papers').querySelector('[data-line="papers"][data-danger]')?.textContent).toBe('Pièces expirées');
     expect(inputs(driveDocumentsList.name).map((i) => i.filters)).toEqual([['expiring', 'expired']]);
   });
 

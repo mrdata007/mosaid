@@ -395,6 +395,8 @@
     "requests_other": "demandes en attente de réponse",
     "papersExpiring_one": "pièce expirée ou qui expire bientôt",
     "papersExpiring_other": "pièces expirées ou qui expirent bientôt",
+    "papersExpired": "Pièces expirées",
+    "papersSoon": "Expirent bientôt",
     "noDeadline": "Aucune date proche.",
     "today": "Aujourd'hui",
     "daysLeft": "J-{{count}}",
@@ -517,13 +519,10 @@
   "salesNoteShort": "Ventes HT = factures validées moins avoirs ; reste à facturer = commandes pas encore facturées.",
   "salesNoteMore": "En savoir plus sur ces chiffres",
   "nextReceipts": {
-    "title": "Prochains encaissements",
     "label": "Encaissements",
     "month": "À encaisser dans les 30 prochains jours",
     "week": "Dans les 7 prochains jours",
     "later": "Après 30 jours",
-    "none": "Aucune facture client à encaisser prochainement.",
-    "open": "Voir les factures à encaisser",
     "short": "Sous 30 jours"
   },
   "cashForecast": {

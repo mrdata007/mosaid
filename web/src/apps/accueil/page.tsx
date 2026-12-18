@@ -356,7 +356,8 @@ export function InvoicingAutoNotice({ show }: { show: boolean }) {
 /** The waiting things of "Aujourd'hui" (number first); the others are the money row or "Autres chiffres". */
 const TASK_IDS: readonly TileId[] = ['check', 'activities', 'attendance', 'requests', 'papers', 'purchases', 'stock', 'expiry', 'photos'];
 /** A late line short enough for the card ("1 en retard"); the others stay behind the tile's own list. */
-const TASK_SUB: readonly TileLine['key'][] = ['late', 'activitiesOverdue'];
+/** The state lines a waiting card says under its noun (red only when late or expired); the other lines only repeat the noun. */
+const TASK_LINES: readonly TileLine['key'][] = ['orders', 'late', 'activitiesOverdue', 'activitiesToday', 'lotsExpired', 'lotsExpiring'];
 
 const count = (tile: Tile) => (tile.big?.kind === 'count' ? tile.big.n : 0);
 const bigCount = (tile: Tile, atLeast: (n: number) => string) =>
@@ -418,7 +419,13 @@ function MoneyCard({ tile }: { tile: Tile }) {
 
 function TaskCard({ tile }: { tile: Tile }) {
   const { t } = useTranslation('accueil');
-  const sub = tile.lines.find((l) => l.danger && TASK_SUB.includes(l.key));
+  // papers: one read says whether at least one paper has already expired (the tile is then red)
+  const lines: { key: string; text: string; danger: boolean }[] =
+    tile.id === 'papers'
+      ? [{ key: 'papers', text: t(tile.danger ? 'line.papersExpired' : 'line.papersSoon'), danger: Boolean(tile.danger) }]
+      : tile.lines
+          .filter((l) => TASK_LINES.includes(l.key))
+          .map((l) => ({ key: l.key, text: t(`line.${l.key}`, { count: l.count ?? 0 }), danger: Boolean(l.danger) }));
   return (
     <HomeCard
       id={tile.id}
@@ -426,8 +433,15 @@ function TaskCard({ tile }: { tile: Tile }) {
       icon={tileIcon(tile.id)}
       title={t(`tile.${tile.id}`)}
       big={<FitText text={bigCount(tile, (n) => t('atLeast', { count: n }))} />}
-      sub={sub ? t(`line.${sub.key}`, { count: sub.count ?? 0 }) : undefined}
-      subDanger
+      sub={
+        lines.length > 0
+          ? lines.map((l) => (
+              <span key={l.key} className="o-home-card__line" data-line={l.key} data-danger={l.danger || undefined}>
+                {l.text}
+              </span>
+            ))
+          : undefined
+      }
       danger={tile.danger}
       to={tile.to}
     />

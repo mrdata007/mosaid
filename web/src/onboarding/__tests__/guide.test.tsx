@@ -49,7 +49,13 @@ describe('first-day guide', () => {
     steps[0]!.state = 'done';
     renderGuide('/a/accueil/accueil', { entries: guideServer({ steps }) });
     const workspace = await screen.findByText('1 étapes terminées sur 6');
-    expect(workspace.closest('.design-work-main')).toBeTruthy();
+    // the card sits at the top of Accueil: inside the page, right under its title row, before the figures
+    const home = workspace.closest('.o-homepage');
+    expect(home).toBeTruthy();
+    const card = workspace.closest('.mo-onboarding__card') as HTMLElement;
+    expect(card.previousElementSibling).toHaveClass('o-home__head');
+    const today = home!.querySelector('.o-home__today');
+    if (today) expect(card.compareDocumentPosition(today) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.getByRole('link', { name: /Premiers pas/ })).toHaveAttribute('href', '/premiers-pas');
   });
 
