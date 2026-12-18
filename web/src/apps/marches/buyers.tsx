@@ -8,6 +8,7 @@ import { useState } from 'react';
 import { useOp, useApiClient } from '../../api/query';
 import { useLabel, usePermissions } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
+import { InfoLabel } from '../../views/info/InfoHint';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
 import { PartnerPicker, type Partner } from '../partner-pick';
 import { grants } from '../permissions';
@@ -152,14 +153,15 @@ export function PublicBuyers() {
   return (
     <section className="o-mp-config__block" aria-label={label(mk('buyers.title'))}>
       <header className="o-mp-config__head">
-        <h2 className="o-mp-config__title">{label(mk('buyers.title'))}</h2>
+        <h2 className="o-mp-config__title">
+          <InfoLabel text={label(mk('buyers.title'))} info={label(mk('buyers.help'))} />
+        </h2>
         {canWrite && (
           <button type="button" className="o-btn o-btn--secondary" onClick={() => setEditing('new')}>
             {label(mk('buyers.add'))}
           </button>
         )}
       </header>
-      <p className="o-mp-muted">{label(mk('buyers.help'))}</p>
       {body}
       {editing && <BuyerDialog buyer={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
       {removing && (

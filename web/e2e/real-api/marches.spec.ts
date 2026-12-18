@@ -126,7 +126,7 @@ test('real API Marchés: create -> lot -> lines (14,17) -> papers -> check (vent
   await ventes.goto('/a/marches/appels-offres');
   await ventes.getByRole('link', { name: 'Nouveau' }).click();
   const create = ventes.getByRole('dialog', { name: "Nouvel appel d'offres" });
-  await create.getByLabel("Lien de l'avis").fill('https://www.marchespublics.gov.ma/index.php?refConsultation=REALAPI1');
+  await create.getByRole('textbox', { name: "Lien de l'avis" }).fill('https://www.marchespublics.gov.ma/index.php?refConsultation=REALAPI1');
   await create.getByLabel('Référence').fill('AO E2E-1');
   await create.getByLabel("Maître d'ouvrage", { exact: true }).fill('Commune E2E');
   await create.getByLabel('Objet').fill('Réfection de la voirie E2E');
@@ -155,7 +155,7 @@ test('real API Marchés: create -> lot -> lines (14,17) -> papers -> check (vent
   await ventes.getByRole('tab', { name: 'Bordereau des prix' }).click();
   await ventes.getByRole('button', { name: 'Coller depuis un tableur' }).click();
   const paste = ventes.getByRole('dialog', { name: 'Coller des lignes' });
-  await paste.getByLabel('Lignes collées').fill(Array.from({ length: 7 }, (_, i) => `${i + 1}\tPrise E2E ${i + 1}\tU\t1\t10,12`).join('\n'));
+  await paste.getByRole('textbox', { name: 'Lignes collées' }).fill(Array.from({ length: 7 }, (_, i) => `${i + 1}\tPrise E2E ${i + 1}\tU\t1\t10,12`).join('\n'));
   await paste.getByRole('button', { name: 'Ajouter 7 lignes' }).click();
   const bpu = ventes.getByRole('table', { name: 'Bordereau des prix' });
   await expect(bpu.getByRole('cell', { name: 'Prise E2E 7', exact: true })).toBeVisible();
@@ -253,7 +253,7 @@ test('real API Marchés: create -> lot -> lines (14,17) -> papers -> check (vent
   const h = Number(hm.slice(0, 2));
   const before = h >= 1 ? `${day.split('-').reverse().join('/')} ${String(h - 1).padStart(2, '0')}:${hm.slice(3)}` : `${day.split('-').reverse().join('/')} 00:00`;
   await owner.goto(`/a/marches/appels-offres/${id3}`);
-  await expect(owner.getByText(/La date limite est passée/)).toBeVisible();
+  await expect(owner.getByText(/Date limite passée. Offre déposée à temps/)).toBeVisible();
   await owner.getByRole('button', { name: 'Marquer comme déposé' }).click();
   const late = owner.getByRole('dialog', { name: 'Dépôt déjà fait sur le portail ?' });
   await expect(late.getByText('Offre vérifiée par le Vérificateur')).toBeVisible();

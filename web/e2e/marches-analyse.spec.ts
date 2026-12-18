@@ -60,7 +60,7 @@ test.describe('M-MP-60 Analyse', () => {
     // two pasted from a spreadsheet
     await page.getByRole('button', { name: 'Coller depuis un tableur' }).click();
     const p = page.getByRole('dialog', { name: 'Coller des anciens résultats' });
-    await p.getByLabel('Lignes collées').fill('01/09/2026\tperdu\ttravaux\tCommune A\tObjet A\t\t100 000\t90 000\n02/09/2026\tgagné\tservices\tCommune B\tObjet B\t\t50 000\t50 000\tHT');
+    await p.getByRole('textbox', { name: 'Lignes collées' }).fill('01/09/2026\tperdu\ttravaux\tCommune A\tObjet A\t\t100 000\t90 000\n02/09/2026\tgagné\tservices\tCommune B\tObjet B\t\t50 000\t50 000\tHT');
     await expect(p.getByRole('table', { name: 'Aperçu' }).getByRole('row')).toHaveCount(3);
     await p.getByRole('button', { name: 'Ajouter 2 résultats' }).click();
     await expect(p).toBeHidden();

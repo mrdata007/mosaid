@@ -354,6 +354,11 @@ describe('M-MP-07 Recommandés pour vous', () => {
     const setup = await screen.findByRole('region', { name: 'Configurez votre profil de recherche' });
     expect(within(setup).getAllByRole('listitem')).toHaveLength(4);
     expect(within(setup).getByText('Proposé : Travaux')).toBeInTheDocument();
+    // 2026-12-18 info sweep: what the ranking is opens from the "i" of the card's title
+    const why = within(setup).getByText(/Mosaid classe les avis publiés pour votre entreprise/);
+    expect(why).not.toBeVisible();
+    await userEvent.setup().click(within(setup).getByRole('button', { name: 'Information : Configurez votre profil de recherche' }));
+    expect(why).toBeVisible();
     expect(within(setup).getByRole('link', { name: 'Configurer mon profil' })).toHaveAttribute('href', '/a/marches/configuration');
     expect(screen.queryByRole('article')).toBeNull();
     noRawKeys();
@@ -445,6 +450,10 @@ describe('M-MP-07 Recommandés pour vous', () => {
     const { user, calls } = renderAt('/a/marches/recommandes');
     await user.click(within(await screen.findByRole('article', { name: RECO_REFS.second })).getByRole('button', { name: 'Masquer' }));
     const dialog = await screen.findByRole('dialog', { name: 'Masquer cet avis ?' });
+    // 2026-12-18 info sweep: the consequence stays written, what the reason is used for is behind the "i"
+    expect(within(dialog).getByText('L’avis passe sous « Masqués ».')).toBeVisible();
+    await user.click(within(dialog).getByRole('button', { name: 'Information : Motif (facultatif)' }));
+    expect(within(dialog).getByText('Mosaid tient compte du motif pour les avis similaires.')).toBeVisible();
     await user.selectOptions(within(dialog).getByLabelText('Motif (facultatif)'), 'trop_loin');
     await user.click(within(dialog).getByRole('button', { name: 'Masquer' }));
     await waitFor(() => expect(cardRefs()).not.toContain(RECO_REFS.second));

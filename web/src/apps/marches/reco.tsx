@@ -42,6 +42,7 @@ import { showStubs } from '../../views/replica';
 import { Dialog } from '../../views/dialog/Dialog';
 import { dateText } from '../../views/form/parse';
 import { Pager } from '../../views/Pager';
+import { InfoLabel } from '../../views/info/InfoHint';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
 import type { LabelKey } from '../registry';
 import { grants } from '../permissions';
@@ -292,7 +293,7 @@ function HideDialog({ row, onClose }: { row: NoticeLike; onClose: () => void }) 
         <span>{row.object ? stripNoticeHtml(row.object) : ''}</span>
       </p>
       <p className="o-mp-muted">{label(rk('hide.body'))}</p>
-      <Row labelKey={rk('hide.reason')}>
+      <Row labelKey={rk('hide.reason')} info={label(rk('hide.reasonInfo'))}>
         {(id) => (
           <select id={id} className="o-field__input" value={reason} onChange={(e) => setReason(e.target.value as DismissReason)}>
             <option value="">{label(rk('hide.none'))}</option>
@@ -546,8 +547,9 @@ function SetupCard({ pg }: { pg: OpOutput<typeof marchesRecoProfileGet> }) {
   const label = useLabel();
   return (
     <section className="o-mp-reco__setup" aria-label={label(rk('setup.title'))}>
-      <h2 className="o-mp-reco__setup-title">{label(rk('setup.title'))}</h2>
-      <p className="o-mp-muted">{label(rk('setup.help'))}</p>
+      <h2 className="o-mp-reco__setup-title">
+        <InfoLabel text={label(rk('setup.title'))} info={label(rk('setup.help'))} />
+      </h2>
       <ol className="o-mp-reco__steps">
         {setupSteps(pg.suggestions).map((s) => (
           <li key={s.n} className="o-mp-reco__step">

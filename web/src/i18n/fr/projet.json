@@ -236,7 +236,7 @@
     "empty": "Aucun collaborateur pour le moment.",
     "noMatch": "Aucun autre membre trouvé.",
     "inactive": "(inactif)",
-    "help": "Cette liste est interne à votre entreprise. Ajouter une personne ne modifie pas ses droits d’accès.",
+    "help": "Liste interne : ajouter une personne ne change pas ses droits d’accès.",
     "search": "Rechercher un membre à ajouter",
     "changed": "L’équipe a changé. Vérifiez la liste mise à jour."
   },
@@ -252,11 +252,11 @@
     "changed": "Ce projet a changé. Vérifiez son état avant de réessayer."
   },
   "projectCopy": {
-    "help": "La copie reprend le nom, la description, le client visible, les étiquettes et le temps prévu. Vérifiez ces informations avant de l’enregistrer. Le budget, l’équipe, les tâches, les heures saisies et les documents restent sur le projet d’origine."
+    "help": "Copiés : nom, description, client visible, étiquettes, temps prévu (à vérifier). Restent sur l’original : budget, équipe, tâches, heures saisies, documents."
   },
   "taskCopy": {
     "prepare": "Préparer la copie",
-    "help": "Vérifiez le titre, le projet, la description, le temps prévu, la priorité et les étiquettes avant d’enregistrer la copie. Les personnes, la date limite, les heures passées, les documents et les sous-tâches restent sur la tâche d’origine.",
+    "help": "Vérifiez la copie avant d’enregistrer. Restent sur l’original : personnes, date limite, heures passées, documents, sous-tâches.",
     "archive": "Archiver « {{title}} » ? La tâche quittera le tableau. Vous pourrez la retrouver avec le filtre Archivé. Ses heures et ses documents seront conservés.",
     "restore": "Remettre « {{title}} » dans son étape du tableau ?"
   },
@@ -410,7 +410,7 @@
     "name": "Nom de l'étape",
     "folded": "Repliée dans le tableau",
     "closed": "Étape de clôture",
-    "closedNote": "Une tâche déposée ici passe à « Terminé » ; une tâche qui en sort repasse « En cours ». Les tâches déjà dans l'étape ne changent pas."
+    "closedNote": "Déposée ici, une tâche passe à « Terminé » ; sortie, elle repasse « En cours ». Les tâches déjà présentes ne changent pas."
   },
   "subtasks": {
     "empty": "Aucune sous-tâche.",
@@ -447,11 +447,11 @@
   "emptyState": {
     "filterActive": "Filtre actif : {{names}}",
     "searchText": "« {{text}} »",
-    "tasksFiltered": "Aucune tâche ne correspond à ce filtre. D'autres tâches existent peut-être : retirez le filtre pour les voir.",
-    "projectsFiltered": "Aucun projet ne correspond à ce filtre. Retirez-le pour voir tous les projets.",
+    "tasksFiltered": "Retirez le filtre pour voir les autres tâches.",
+    "projectsFiltered": "Retirez le filtre pour voir tous les projets.",
     "clear": "Retirer le filtre",
     "tasksTitle": "Aucune tâche pour l'instant.",
-    "tasksCreate": "Ouvrez un projet et ajoutez une tâche dans une colonne de son tableau, ou choisissez « Nouveau ».",
+    "tasksCreate": "Ajoutez une tâche dans une colonne d’un projet, ou choisissez « Nouveau ».",
     "tasksAsk": "Les tâches apparaissent ici dès qu'un responsable les crée sur un projet.",
     "openProjects": "Voir les projets",
     "projectsTitle": "Aucun projet pour l'instant.",

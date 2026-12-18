@@ -273,6 +273,13 @@ describe('M-PT-02 Ajouter un journalier', () => {
     const { user, calls } = renderAt(`/a/pointage/appel?site=${SITES.anfa.id}`);
     await user.click(await screen.findByRole('button', { name: 'Ajouter un journalier' }));
     const dialog = screen.getByRole('dialog', { name: 'Ajouter un journalier' });
+    // 2026-12-18 info sweep: the two photos asked stay written; where the card photo goes is behind the "i"
+    expect(within(dialog).getByText("Deux photos sur place : son visage, puis sa carte d'identité.")).toBeVisible();
+    const cardInfo = within(dialog).getByText(/La photo de la carte est envoyée au bureau/);
+    expect(cardInfo).not.toBeVisible();
+    await user.click(within(dialog).getByRole('button', { name: 'Information : Photos' }));
+    expect(cardInfo).toBeVisible();
+    await user.click(within(dialog).getByRole('button', { name: 'Information : Photos' }));
     await user.click(within(dialog).getByRole('button', { name: 'Envoyer au bureau' }));
     expect(within(dialog).getByRole('alert')).toHaveTextContent('Le nom est obligatoire.');
     await user.type(within(dialog).getByLabelText('Nom et prénom'), 'Driss Kabbaj');
@@ -531,6 +538,12 @@ describe('M-PT-12 État du mois', () => {
     expect(document.body.textContent).not.toMatch(/DH/);
     expect(screen.getByText('novembre 2026')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Mois suivant' })).toBeDisabled();
+    // 2026-12-18 info sweep: the limit stays written, how the days are counted is behind the "i"
+    expect(screen.getByText(/la paie et les cotisations sont calculées à part/)).toBeVisible();
+    const how = screen.getByText('Jours comptés sur les feuilles validées.');
+    expect(how).not.toBeVisible();
+    await userEvent.setup().click(screen.getByRole('button', { name: 'Information : Mode de calcul' }));
+    expect(how).toBeVisible();
   });
 
   it('the gross comes from the server with wages.view; CSV export', async () => {
@@ -552,6 +565,10 @@ describe('M-PT-12 État du mois', () => {
     expect(calls('attendance.export')[0]!.input).toEqual({ year: 2026, month: 11 });
     expect(await created[0]!.text()).toContain('Brut (centimes)');
     click.mockRestore();
+    // the "no contribution" limit stays written; the gross formula opens from the "i"
+    expect(screen.getByText("Aucune cotisation n'est calculée ici.")).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Information : Mode de calcul' }));
+    expect(screen.getByText(/Brut = taux journalier × jours/)).toBeVisible();
   });
 
   it('Pointage -> Paie: the link to the same month shows only with payroll.view and opens the run of that month', async () => {

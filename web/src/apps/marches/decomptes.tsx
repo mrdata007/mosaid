@@ -17,6 +17,7 @@ import { Dialog } from '../../views/dialog/Dialog';
 import type { FieldDef, FormAction, FormDef } from '../../views/form/types';
 import { dateText, moneyInput, parseDateText, parseMoney } from '../../views/form/parse';
 import { defineList, type BadgeTone, type ColumnDef, type RowOf } from '../../views/list/types';
+import { InfoHint } from '../../views/info/InfoHint';
 import { Loading } from '../../views/states/states';
 import { parseSignedMoney, NewDecompteDialog, A_BASE } from './contract-panels';
 import { C_BASE } from './contracts';
@@ -184,7 +185,7 @@ export function DecomptePanel({ rec }: { rec: Decompte }) {
       </div>
       {editing && (
         <div className="o-mp-dec__edit">
-          <Row labelKey={mk('decompte.penaltyDays')} hint={mk('decompte.penaltyDaysHint')}>
+          <Row labelKey={mk('decompte.penaltyDays')} info={label(mk('decompte.penaltyDaysHint'))}>
             {(id) => <input id={id} className="o-field__input o-mp-qty" inputMode="numeric" aria-invalid={bad.includes('days') || undefined} value={days} onChange={(e) => (setDays(e.target.value), setBad([]))} />}
           </Row>
           {bad.length > 0 && (
@@ -401,7 +402,10 @@ function RecordApprovedDialog({ rec, onClose }: { rec: Decompte; onClose: () => 
         { label: label('views:dialog.cancel'), onClick: onClose },
       ]}
     >
-      <p className="o-mp-dialog__text">{mt('dApproved.body', { party })}</p>
+      <p className="o-mp-dialog__text">
+        {mt('dApproved.body', { party })}
+        <InfoHint label={mt('dApproved.title', { party })}>{label(mk('dApproved.info'))}</InfoHint>
+      </p>
       <div className="o-mp-table-wrap" tabIndex={0} role="region" aria-label={mt('dApproved.linesTitle', { party })}>
         <table className="o-mp-table" aria-label={mt('dApproved.linesTitle', { party })}>
           <thead>
@@ -551,11 +555,10 @@ function ClockDialog({ rec, onClose }: { rec: Decompte; onClose: () => void }) {
         { label: label('views:dialog.cancel'), onClick: onClose },
       ]}
     >
-      <p className="o-mp-dialog__text">{label(mk('dClock.body'))}</p>
       <Row labelKey={mk('dClock.filedOn')}>
         {(id) => <input id={id} className="o-field__input" dir="ltr" inputMode="numeric" placeholder={label(mk('dates.placeholder'))} aria-invalid={bad.filed || undefined} value={filed} onChange={(e) => (setFiled(e.target.value), setBad({}))} />}
       </Row>
-      <Row labelKey={mk('dClock.serviceFaitOn')} hint={mk('dClock.serviceFaitHint')}>
+      <Row labelKey={mk('dClock.serviceFaitOn')} hint={mk('dClock.serviceFaitHint')} info={label(mk('dClock.body'))}>
         {(id) => <input id={id} className="o-field__input" dir="ltr" inputMode="numeric" placeholder={label(mk('dates.placeholder'))} aria-invalid={bad.sf || undefined} value={sf} onChange={(e) => (setSf(e.target.value), setBad({}))} />}
       </Row>
       {(bad.filed || bad.sf) && (

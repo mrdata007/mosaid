@@ -432,7 +432,7 @@ export function NewTenderDialog({ onClose }: { onClose: () => void }) {
       ]}
     >
       <p className="o-mp-dialog__text o-mp-muted">{label(mk('create.help'))}</p>
-      <Row labelKey={mk('fields.portalUrl')} hint={mk('create.urlHint')}>
+      <Row labelKey={mk('fields.portalUrl')} hint={mk('create.urlHint')} info={label(mk('create.urlInfo'))}>
         {(id) => <input id={id} className="o-field__input" dir="ltr" inputMode="url" placeholder={label(mk('create.urlPlaceholder'))} aria-invalid={bad.url || undefined} value={f.url} onChange={(e) => set('url')(e.target.value)} />}
       </Row>
       {err('url', mk('create.urlInvalid'))}

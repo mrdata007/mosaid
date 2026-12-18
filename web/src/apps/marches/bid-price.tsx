@@ -18,6 +18,7 @@ import { useLabel } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
 import { dateText } from '../../views/form/parse';
 import { CheckIcon } from '../../views/icons';
+import { InfoHint, InfoLabel } from '../../views/info/InfoHint';
 import { ErrorState, Loading } from '../../views/states/states';
 import type { LabelKey } from '../registry';
 import {
@@ -187,6 +188,7 @@ export function BidPriceCard({
               lowPct: signedPctText(band.lowPct ?? 0),
               highPct: signedPctText(band.highPct ?? 0),
             })}
+            <InfoHint label={label(pk('bandLabel'))}>{label(pk('bandInfo'))}</InfoHint>
           </p>
 
           <div className="o-mp-price__numbers">
@@ -687,12 +689,11 @@ export function BidPriceHelpSwitch() {
   return (
     <section className="o-mp-config__block" aria-label={label(pk('switch.title'))}>
       <header className="o-mp-config__head">
-        <h2 className="o-mp-config__title">{label(pk('switch.title'))}</h2>
+        <h2 className="o-mp-config__title">
+          <InfoLabel text={label(pk('switch.title'))} info={label(pk('switch.help'))} />
+        </h2>
       </header>
       <div className="o-mp-price__switch">
-        <div>
-          <p className="o-mp-muted">{label(pk('switch.help'))}</p>
-        </div>
         <button
           type="button"
           className={on ? 'o-btn o-btn--secondary' : 'o-btn o-btn--primary'}

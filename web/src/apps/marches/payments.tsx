@@ -15,6 +15,7 @@ import { ControlPanel } from '../../views/ControlPanel';
 import { showStubs } from '../../views/replica';
 import { Dialog } from '../../views/dialog/Dialog';
 import { dateText, parseDateText } from '../../views/form/parse';
+import { InfoLabel } from '../../views/info/InfoHint';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
 import { hasPaymentClock, interestCell, paymentState, type PaymentRow } from './contract-logic';
 import { CONTENT_EVENT_MS, contentKey, withTenderEvent } from './events';
@@ -286,7 +287,9 @@ export function PaiementsPage() {
         }
       />
       <div className="o-content">
-        <p className="o-mp-muted o-mp-pay__help">{label(mk('pay.help'))}</p>
+        <p className="o-mp-muted o-mp-pay__help">
+          <InfoLabel text={label(mk('pay.helpLabel'))} info={label(mk('pay.help'))} />
+        </p>
         <PaymentsTable contractId={contractId} state={state} />
         <h2 className="o-mp-h3">{label(mk('hb.title'))}</h2>
         <HoldbacksTable contractId={contractId} />

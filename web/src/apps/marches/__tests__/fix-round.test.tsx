@@ -219,7 +219,7 @@ describe('S2-3 Gagné per lot, S2-8 no result before the opening', () => {
     const { user, calls } = renderAt(`/a/marches/appels-offres/${tenderId(4)}`, { mp });
     await user.click(await screen.findByRole('button', { name: 'Gagné' }));
     const d = await screen.findByRole('dialog', { name: 'Marché gagné ?' });
-    expect(within(d).getByRole('status')).toHaveTextContent("l'ouverture des plis est prévue le 07/01/2099 10:00");
+    expect(within(d).getByRole('status')).toHaveTextContent('ouverture des plis prévue le 07/01/2099 10:00');
     await user.click(within(d).getByRole('button', { name: 'Gagné' }));
     expect(await within(d).findByRole('alert')).toHaveTextContent("Les plis ne sont pas encore ouverts (ouverture le 07/01/2099 10:00). Corrigez la date d'ouverture si elle a changé.");
     expect(calls('tenders.mark_won')).toHaveLength(1);

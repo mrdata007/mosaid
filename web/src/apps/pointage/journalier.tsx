@@ -15,6 +15,7 @@ import { ApiFailure } from '../../api/errors';
 import { useApiClient } from '../../api/query';
 import { useSession } from '../../auth/session';
 import { Dialog } from '../../views/dialog/Dialog';
+import { InfoHint } from '../../views/info/InfoHint';
 import { useToast } from '../../views/states/states';
 import { PhoneOnlyHint } from '../../pwa/PhoneHint';
 import { fileKey, forgetFile, uploadPhoto, withEvent } from './events';
@@ -156,7 +157,10 @@ export function AddWorkerDialog({ siteId, onClose, onDone }: { siteId: string; o
             {refusal === 'forbidden' ? t('add.forbidden') : refusal === 'photo_used' ? t('add.photoUsed') : t(`refusal.${refusal}`)}
           </p>
         )}
-        <p className="o-pt-add__help">{t('add.help')}</p>
+        <p className="o-pt-add__help">
+          {t('add.help')}
+          <InfoHint label={t('add.infoLabel')}>{t('add.info')}</InfoHint>
+        </p>
         <PhoneOnlyHint />
         <div className="o-pt-add__shots">
           <PhotoButton id={`${ids}-face`} label={t('add.face')} capture="user" taken={face ? t('add.faceTaken') : ''} problem={faceProblem} onPick={pickFace} preview={preview} />

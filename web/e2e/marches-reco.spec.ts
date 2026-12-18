@@ -89,7 +89,7 @@ test.describe('M-MP-07 / 08 / 91 Recommandés pour vous', () => {
     // Masquer, with a reason
     await page.getByRole('article', { name: RECO_REFS.second }).getByRole('button', { name: 'Masquer' }).click();
     const dialog = page.getByRole('dialog', { name: 'Masquer cet avis ?' });
-    await dialog.getByLabel('Motif (facultatif)').selectOption('trop_loin');
+    await dialog.getByRole('combobox', { name: 'Motif (facultatif)' }).selectOption('trop_loin');
     await dialog.getByRole('button', { name: 'Masquer' }).click();
     await expect(page.getByRole('article', { name: RECO_REFS.second })).toHaveCount(0);
     expect(ops(seen, 'marches_reco.mark')[0]!.body).toMatchObject({ mark: 'masque', reason: 'trop_loin' });
