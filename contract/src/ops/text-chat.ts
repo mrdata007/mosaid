@@ -7,7 +7,7 @@ import { Ok } from './common.js';
 /**
  * The text chat model. History: Gemini 4 Hydrogen 2026-12-14 (95 % pass vs Neon 84 % on the made-up test set,
  * docs/reviews/ai-eval-2026-12-14.md; app._ai_price 1520), Gemini Helium 2026-12-18 (Ali; Google's successor to
- * Hydrogen, same price; app._ai_price 1573). Called with thinking level low; Hydrogen stays the router's fallback.
+ * Hydrogen, same price; app._ai_price 1573). Called with the thinking level of the company's plan (2026-12-18, Ali: api router THINKING_BY_PLAN, Basic low); Hydrogen stays the router's fallback.
  */
 export const TEXT_CHAT_MODEL = 'gemini-helium' as const;
 /** Notice version stored when the company enables text chat. */

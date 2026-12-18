@@ -17,9 +17,13 @@ import type { AiCreditStatus } from '@erp/contract';
 // each workflow: the caller's policy says the company's AI switch for the workflow is on (else no call
 // at all), then reserves the company's budget for that attempt (app._ai_budget_reserve; false = over the
 // cap, no call). A target outside the workflow's leave allow-list (routes.ts MAY_LEAVE) is never called.
+//
+// Thinking effort (Ali 2026-12-18): on the five Mosaid IA workflows the level and the output cap of every attempt
+// (primary and fallback) come from the company's plan and the workflow's class (routes.ts THINKING_BY_PLAN, read from
+// policy.credits on each call), not from the route; unknown plan = Basic's.
 import { aiChannel } from '../channel.js';
 import { estimateCostUsd, type Attempt, type UsageLogger } from './cost.js';
-import { BEDROCK_COMPANY_MODEL_RE, fallbackKeepsTerms, LOCAL_PROVIDERS, MAY_LEAVE, targetApproved, type Price } from './routes.js';
+import { BEDROCK_COMPANY_MODEL_RE, fallbackKeepsTerms, LOCAL_PROVIDERS, MAY_LEAVE, mosaidIaOptions, targetApproved, THINKING_CLASS_OF, type Price } from './routes.js';
 import { AdapterError, NO_CHAT_USAGE, type AdapterErrorCode, type ChatAdapter, type ChatAnswer, type ChatRequest, type ChatUsage, type EndpointTable, type ModelTarget, type ProviderName, type Route, type RouteTable, type ToolCall, type WorkflowName } from './types.js';
 
 export type RouterErrorCode =
@@ -257,11 +261,16 @@ function buildRouter(deps: RouterDeps, synthetic: boolean): ModelRouter {
       if (deps.prices[target.model] === undefined) throw new Blocked('unpriced_model');
     }
     const credits = policy.credits;
+    const xhighRefused = (l: string | undefined) => l === 'xhigh' && (!credits?.xhighAllowed || credits.throttleState !== 'ok');
     const level = target.options.thinkingLevel;
-    if (credits?.throttleState === 'exhausted' ||
-        (level === 'xhigh' && (!credits?.xhighAllowed || credits.throttleState !== 'ok')))
-      throw new Blocked('budget_exceeded');
-    if (target.provider === 'google' && credits) {
+    // A route configured for xhigh (an AI_ROUTES override) is still refused where xhigh is not allowed.
+    if (credits?.throttleState === 'exhausted' || xhighRefused(level)) throw new Blocked('budget_exceeded');
+    const thinkingClass = THINKING_CLASS_OF[workflow];
+    if (target.provider === 'google' && thinkingClass !== undefined) {
+      // The plan decides the level and the cap (never a temperature or a thinking budget: only these two change).
+      target = { ...target, options: mosaidIaOptions(thinkingClass, target.options, target.model, credits) };
+      if (xhighRefused(target.options.thinkingLevel)) throw new Blocked('budget_exceeded');
+    } else if (target.provider === 'google' && credits) {
       const chat = workflow === 'text_chat' || workflow === 'actions_read' || workflow.startsWith('agent_');
       const limited = credits.currentTier === 'basic' || credits.currentTier === 'trial';
       const thinkingLevel = chat && credits.throttleState === 'warning_80' ? 'low'

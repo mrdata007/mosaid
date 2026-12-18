@@ -26,8 +26,13 @@
 //                  options and Hydrogen fallback, so the agent costs what the chat costs (agent_plan may write a
 //                  longer plan: 2048)
 //   doc_extract    vision extraction: exactly the inbox reader's route (Gemini 4 Neon, Claude Opus backup)
-import { z } from '@erp/contract';
-import { PROVIDERS, REASONING_EFFORTS, THINKING_LEVELS, TIERS, WORKFLOWS, type EndpointTable, type ModelTarget, type ProviderName, type ReasoningEffort, type Route, type RouteTable, type Tier, type WorkflowName } from './types.js';
+//
+// 2026-12-18 (Ali): the five Mosaid IA workflows think by the company's PLAN, decided per request by the router
+// (THINKING_BY_PLAN below, per workflow class: Basic low, Pro medium, Marchés medium) with an output cap that grows
+// with the level. The routes' own options (low, 1024 / 2048) stay the Basic baseline: what is sent when the plan is
+// unknown.
+import { z, type AiCreditStatus, type PlanTierValue, type PricingTier } from '@erp/contract';
+import { PROVIDERS, REASONING_EFFORTS, THINKING_LEVELS, TIERS, WORKFLOWS, type EndpointTable, type ModelTarget, type ProviderName, type ReasoningEffort, type Route, type RouteOptions, type RouteTable, type ThinkingLevel, type Tier, type WorkflowName } from './types.js';
 
 const OFF: ModelTarget = { provider: 'off', model: null, options: {} };
 const INBOX_READER: Route = {
@@ -41,7 +46,8 @@ const INBOX_READER: Route = {
 
 /**
  * Mosaid IA's model since Ali 2026-12-18 (Gemini Helium, GA, same price as Hydrogen). Helium thinks at level
- * 'high' by default and thinking counts inside maxOutputTokens: level 'low' stays, exactly as on Hydrogen.
+ * 'high' by default and thinking counts inside maxOutputTokens. The route says level 'low' (Basic, and any company
+ * whose plan is unknown); since 2026-12-18 (Ali) the router sends the plan's level and cap instead (mosaidIaOptions).
  * No temperature / topP / topK (fixed on Helium) and never a thinkingBudget (Helium answers 400).
  */
 const HELIUM = 'gemini-helium';
@@ -79,6 +85,116 @@ export const DEFAULT_ROUTES: RouteTable = {
   agent_summary: mosaidIa(1024),
   doc_extract: structuredClone(INBOX_READER),
 };
+
+// ---- Mosaid IA thinking effort by plan (Ali 2026-12-18) --------------------------------------------
+
+/**
+ * The two classes of Mosaid IA work, each with its own row in THINKING_BY_PLAN:
+ *   tools      pick a tool and its arguments, or answer from tool results: text_chat, actions_read, agent_route
+ *   reasoning  write the plan or the final summary: agent_plan, agent_summary
+ */
+export const THINKING_CLASSES = ['tools', 'reasoning'] as const;
+export type ThinkingClass = (typeof THINKING_CLASSES)[number];
+export const THINKING_CLASS_OF: Readonly<Partial<Record<WorkflowName, ThinkingClass>>> = Object.freeze({
+  text_chat: 'tools', actions_read: 'tools', agent_route: 'tools', agent_plan: 'reasoning', agent_summary: 'reasoning',
+});
+
+/** The five Mosaid IA workflows: the only ones whose thinking level follows the company's plan. */
+export const MOSAID_IA_WORKFLOWS: readonly WorkflowName[] = Object.freeze(Object.keys(THINKING_CLASS_OF) as WorkflowName[]);
+
+/**
+ * THE one place that says how hard Mosaid IA thinks, per workflow class and plan: one cell = one line to change.
+ * Ali's decision of 2026-12-18, both classes: Basic (tier atelier) low, Pro medium, Marchés medium. Helium on every plan.
+ * Marchés medium until an analysis test shows xhigh helps (measured 2026-12-18: xhigh 71 % vs 95 % on tool choice).
+ * The xhigh machinery stays in the code (levels list, xhighAllowed check, cap table) but no cell uses it.
+ *
+ * MEASURED 2026-12-18 (real run by the lead, Helium, the 38 fictitious prompts; report docs/launch/ai-eval-effort-levels-2026-12-18.md,
+ * not part of this change):
+ * tool selection low 95 %, medium 95 %, xhigh 71 % (11 wrong-tool failures). Deeper thinking did NOT help tool choice
+ * and xhigh made it clearly worse. The set measures tool choice on short prompts only, not depth of analysis.
+ * This is why Marchés is medium, not xhigh (the first order of 2026-12-18 was xhigh).
+ *
+ * An unknown or missing plan, and a company still in its free trial, get Basic's level (fail cheap). Read on every
+ * request from the company's credit status (the caller reads it just before the call, nothing cached), so an upgrade
+ * or a downgrade applies on the next request. Rollback to "everything low": set every cell to 'low' (the caps follow).
+ */
+export const THINKING_BY_PLAN: Readonly<Record<ThinkingClass, Readonly<Record<PlanTierValue, ThinkingLevel>>>> = Object.freeze({
+  tools: Object.freeze({
+    atelier: 'low',
+    pro: 'medium',
+    marches: 'medium', // Not xhigh until an analysis test shows it helps (xhigh 71 % vs 95 % on tool choice, 2026-12-18).
+  }),
+  reasoning: Object.freeze({
+    atelier: 'low',
+    pro: 'medium',
+    marches: 'medium', // Same reason. Raising a cell above medium also needs a new migration (1575 reserves 4 x 2048).
+  }),
+});
+
+/**
+ * Output cap per thinking level, for a route whose baseline is 1024 tokens. Gemini counts thinking INSIDE
+ * maxOutputTokens, so a deeper level with today's 1024 would cut the answer short or leave it empty: the cap grows with
+ * the level and the room left for the visible answer is never below today's. A route with another baseline (agent_plan
+ * 2048) gets the same extra room on top of its own (thinkingOutputTokens). The database's worst-case reservation of a
+ * text chat turn (migration 1575: four rounds x this cap, by the company's tier) mirrors these numbers; a test pins both.
+ */
+export const THINKING_OUTPUT_CAP: Readonly<Record<ThinkingLevel, number>> = Object.freeze({ minimal: 1024, low: 1024, medium: 2048, high: 4096, xhigh: 8192 });
+
+/**
+ * The level of a workflow class on a company's tier: a plan tier (atelier / pro / marches) or a credit tier (basic =
+ * atelier; trial and unknown = Basic's).
+ */
+export function planThinkingLevel(cls: ThinkingClass, tier: PlanTierValue | PricingTier | null | undefined): ThinkingLevel {
+  const row = THINKING_BY_PLAN[cls];
+  const plan = tier === 'basic' ? 'atelier' : tier;
+  return plan === 'pro' || plan === 'marches' ? row[plan] : row.atelier;
+}
+
+/** maxOutputTokens of a level on a route whose baseline (thinking low) is `base`: the level's extra thinking room on top. */
+export function thinkingOutputTokens(level: ThinkingLevel, base: number = THINKING_OUTPUT_CAP.low): number {
+  return base + Math.max(0, THINKING_OUTPUT_CAP[level] - THINKING_OUTPUT_CAP.low);
+}
+
+/**
+ * The thinking levels each Mosaid IA model accepts. Helium: Google's Gemini Helium page, read 2026-12-18 (minimal, low,
+ * medium, high = its default, xhigh). Hydrogen (the fallback): 'low' ONLY, the one proven level (sent and measured
+ * 2026-12-14, docs/reviews/ai-eval-2026-12-14.md). Fallback = low everywhere (review of #815, 2026-12-18): the fallback
+ * runs exactly when Helium already failed, so it must not risk a 400 on a level never sent to Hydrogen. Every tier and
+ * class therefore falls back to 'low' with the route's own cap (1024; agent_plan 2048), which is never above the
+ * primary's cap, so the turn's reservation (1575, sized on the primary) always covers it. A model not listed here gets
+ * the level as asked.
+ */
+export const GEMINI_THINKING_LEVELS: Readonly<Record<string, readonly ThinkingLevel[]>> = Object.freeze({
+  'gemini-helium': THINKING_LEVELS,
+  'gemini-4-hydrogen': Object.freeze(['low'] as ThinkingLevel[]),
+});
+
+/** The closest level the model accepts: the level asked, else the next one down (cheaper), else the next one up. */
+export function supportedThinkingLevel(model: string, level: ThinkingLevel): ThinkingLevel {
+  const ok = GEMINI_THINKING_LEVELS[model];
+  if (!ok || ok.includes(level)) return level;
+  const i = THINKING_LEVELS.indexOf(level);
+  for (let j = i - 1; j >= 0; j--) if (ok.includes(THINKING_LEVELS[j]!)) return THINKING_LEVELS[j]!;
+  for (let j = i + 1; j < THINKING_LEVELS.length; j++) if (ok.includes(THINKING_LEVELS[j]!)) return THINKING_LEVELS[j]!;
+  return level;
+}
+
+/**
+ * The options one Mosaid IA call is sent with: the level of the workflow's class on the company's plan
+ * (credits.currentTier; none = Basic's), 'low' once the company has used 80 % of its month (the rule before
+ * 2026-12-18), xhigh only where the credit status allows it (else 'low'), then the closest level the target model
+ * accepts, and that level's output cap on top of the route's own maxOutputTokens. Only thinkingLevel and
+ * maxOutputTokens change; every other option of the route is kept as is (nothing is added: no temperature).
+ * An AI_ROUTES override that raises a Mosaid IA route's maxOutputTokens raises every level's cap by as much: the
+ * database reservation (1575) does not follow such an override.
+ */
+export function mosaidIaOptions(cls: ThinkingClass, options: RouteOptions, model: string, credits?: Pick<AiCreditStatus, 'currentTier' | 'throttleState' | 'xhighAllowed'>): RouteOptions {
+  let level = planThinkingLevel(cls, credits?.currentTier);
+  if (credits !== undefined && credits.throttleState !== 'ok' && level !== 'minimal') level = 'low';
+  if (level === 'xhigh' && (credits?.xhighAllowed !== true || credits.throttleState !== 'ok')) level = 'low';
+  level = supportedThinkingLevel(model, level);
+  return { ...options, thinkingLevel: level, maxOutputTokens: thinkingOutputTokens(level, options.maxOutputTokens ?? THINKING_OUTPUT_CAP.low) };
+}
 
 /**
  * Which workflows may send data to an outside model provider at all (anthropic, google*, bedrock). This
