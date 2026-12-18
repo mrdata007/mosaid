@@ -14,6 +14,9 @@
 // 1568: a deposit invoice's line is credited by MONEY (the database takes what is left of it, not deducted, not yet
 // credited); a deduction line is credited whole at its own figures. Neither offers a quantity: the whole line is sent
 // and the row says the amount in money (the line TTC as the ceiling for a deposit line), never a quantity.
+// 1571 (tryout): on a deposit the dialog states what this credit note takes, line by line and in total, from the
+// server's figures (invoices.get lines[].creditLeftTtcCentimes: not deducted, not credited yet), with deposit words
+// (no quantity to lower); a line with nothing left is not sent; nothing left at all = only "Fermer".
 import { creditNotesCreate, creditNotesReturnLots, type OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
@@ -66,6 +69,21 @@ export type CreditPlan = { lines: CreditLine[] } | { error: 'nothing' | 'invalid
 const round3 = (n: number) => Math.round(n * 1000) / 1000;
 
 /**
+ * 1571: on a posted deposit, what this credit note takes of each line (invoices.get creditLeftTtcCentimes) and in
+ * total. known = false when the answer has no such figure (an older server): the database still takes what is left.
+ */
+export function depositCredit(rec: Pick<Invoice, 'lines'>): { lines: Record<string, number>; totalCentimes: number; known: boolean } {
+  const lines: Record<string, number> = {};
+  let known = true;
+  for (const l of rec.lines) {
+    if (l.deductsInvoiceId) continue;
+    if (typeof l.creditLeftTtcCentimes !== 'number') known = false;
+    else lines[l.lineId] = Math.max(l.creditLeftTtcCentimes, 0);
+  }
+  return { lines, totalCentimes: Object.values(lines).reduce((a, b) => a + b, 0), known };
+}
+
+/**
  * The lines to credit from what was typed: a blank or 0 skips a line; more than the invoiced quantity is refused
  * here (the server also counts the earlier credit notes). A stock return is only sent for an item line.
  */
@@ -74,6 +92,8 @@ export function creditPlan(rec: Invoice, edits: Readonly<Record<string, CreditEd
   for (const l of rec.lines) {
     const e = edits[l.lineId];
     if (!e || e.qty.trim() === '') continue;
+    // 1571: a deposit line with nothing left (deducted or credited) is not sent (the database would refuse it)
+    if (rec.isDeposit && !l.deductsInvoiceId && l.creditLeftTtcCentimes === 0) continue;
     const qty = parseQty(e.qty);
     if (qty === null || qty < 0) return { error: 'invalid' };
     const q = round3(qty);
@@ -125,6 +145,10 @@ export function CreditNoteDialog({ rec, onClose }: { rec: Invoice; onClose: () =
   const [fixed, setFixed] = useState(false);
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<CreditRefusal | null>(null);
+  // 1571: a deposit is credited by money: what is left of it, as the server says
+  const deposit = rec.isDeposit === true;
+  const left = deposit ? depositCredit(rec) : null;
+  const nothingLeft = left !== null && left.known && left.totalCentimes === 0;
 
   async function reverse() {
     // blocked from the first click: a double click sends one request
@@ -163,7 +187,7 @@ export function CreditNoteDialog({ rec, onClose }: { rec: Invoice; onClose: () =
   // a wrong quantity is only said (the lines stay editable); after a send only a lost answer is asked again
   const editable = refusal === 'nothing' || refusal === 'invalid' || refusal === 'too_much' || refusal === 'over';
   const buttons =
-    refusal && refusal !== 'network' && !editable
+    nothingLeft || (refusal && refusal !== 'network' && !editable)
       ? [{ label: label(k('close')), primary: true, onClick: onClose }]
       : [
           { label: label(refusal === 'network' ? k('retry') : k('reverse')), primary: true, disabled: busy, onClick: () => void reverse() },
@@ -173,7 +197,7 @@ export function CreditNoteDialog({ rec, onClose }: { rec: Invoice; onClose: () =
 
   return (
     <Dialog title={label(k('title'))} onClose={onClose} buttons={buttons}>
-      <p>{i18n.t('creditNoteDialog.body', { ns: 'ventes', number: rec.displayNumber ?? '' })}</p>
+      <p>{i18n.t(deposit ? 'creditNoteDialog.deposit.body' : 'creditNoteDialog.body', { ns: 'ventes', number: rec.displayNumber ?? '' })}</p>
       <ul className="o-delivery-lines">
         {rec.lines
           .filter((l) => edits[l.lineId])
@@ -181,7 +205,8 @@ export function CreditNoteDialog({ rec, onClose }: { rec: Invoice; onClose: () =
             <CreditRow
               key={l.lineId}
               line={l}
-              money={rec.isDeposit ? 'deposit' : l.deductsInvoiceId ? 'deduction' : null}
+              money={deposit ? 'deposit' : l.deductsInvoiceId ? 'deduction' : null}
+              leftCentimes={left?.lines[l.lineId]}
               edit={edits[l.lineId]!}
               disabled={busy || fixed}
               lots={lotsByLine.get(l.lineId)}
@@ -193,8 +218,12 @@ export function CreditNoteDialog({ rec, onClose }: { rec: Invoice; onClose: () =
             />
           ))}
       </ul>
+      {left && left.known && !nothingLeft && (
+        <p className="o-delivery-lines__total">{i18n.t('creditNoteDialog.deposit.total', { ns: 'ventes', amount: formatMoney(left.totalCentimes) })}</p>
+      )}
+      {nothingLeft && <p role="status">{label(k('deposit.nothing'))}</p>}
       {busy && <p role="status">{label(k('working'))}</p>}
-      {refusal && <p role="alert">{label(k(`refusal.${refusal}`))}</p>}
+      {refusal && <p role="alert">{label(k(deposit && refusal === 'over' ? 'deposit.over' : `refusal.${refusal}`))}</p>}
     </Dialog>
   );
 }
@@ -202,6 +231,7 @@ export function CreditNoteDialog({ rec, onClose }: { rec: Invoice; onClose: () =
 function CreditRow({
   line,
   money,
+  leftCentimes,
   edit,
   lots,
   disabled,
@@ -214,6 +244,8 @@ function CreditRow({
   line: Invoice['lines'][number];
   /** 1568: credited by money, whole line (a deposit line: what is left of it; a deduction line: its own figures). */
   money?: 'deposit' | 'deduction' | null;
+  /** 1571: a deposit line: what this credit note takes of it (server figure); undefined = not known (older answer). */
+  leftCentimes?: number | undefined;
   edit: CreditEdit;
   /** EPI-004: the item's lots when it is lot-tracked (undefined = not tracked, or not loaded). */
   lots?: ReturnLots[number]['lots'] | undefined;
@@ -228,13 +260,19 @@ function CreditRow({
   const unit = useUnitOptions().find((u) => u.value === line.unitId)?.label ?? '';
   const lot = edit.batchId ?? defaultLot(lots);
   if (money) {
-    const amount = formatMoney(Math.abs(line.ttcCentimes));
+    // a deposit line: what this note takes (the server's figure); without it, the database's rule in words
+    const text =
+      money === 'deduction'
+        ? i18n.t('creditNoteDialog.deductionWhole', { ns: 'ventes', amount: formatMoney(Math.abs(line.ttcCentimes)) })
+        : leftCentimes === undefined
+          ? i18n.t('creditNoteDialog.deposit.lineUnknown', { ns: 'ventes' })
+          : leftCentimes === 0
+            ? i18n.t('creditNoteDialog.deposit.lineNothing', { ns: 'ventes' })
+            : i18n.t('creditNoteDialog.deposit.line', { ns: 'ventes', amount: formatMoney(leftCentimes) });
     return (
       <li className="o-delivery-lines__row o-delivery-lines__row--credit">
         <span className="o-delivery-lines__name">{line.description}</span>
-        <span className="o-delivery-lines__money">
-          {i18n.t(money === 'deposit' ? 'creditNoteDialog.depositLeft' : 'creditNoteDialog.deductionWhole', { ns: 'ventes', amount })}
-        </span>
+        <span className="o-delivery-lines__money">{text}</span>
       </li>
     );
   }

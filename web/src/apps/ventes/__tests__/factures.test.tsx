@@ -555,7 +555,7 @@ describe('V5 screens', () => {
     const inv = demoInvoice('posted', demoOrder('invoiced'));
     expect(sent[0]).toEqual({ clientEventId: sent[0]!.clientEventId, invoiceId: FORM_INVOICES.posted, lines: inv.lines.map((l) => ({ invoiceLineId: l.lineId, qty: Number(l.qty) })), date: null });
     expect(await screen.findByRole('heading', { level: 1, name: 'Brouillon' })).toBeInTheDocument();
-    expect(screen.getByText('Note de crédit client')).toBeInTheDocument();
+    expect(screen.getByText('Avoir client')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Avoir' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Confirmer' }));
     await confirmSheet(user, 'credit', 'AV-2026-0001');
@@ -670,7 +670,7 @@ describe('V5 screens', () => {
     await user.click(await screen.findByRole('button', { name: 'Avoir' }));
     const dlg = screen.getByRole('dialog', { name: 'Avoir' });
     await user.click(within(dlg).getByRole('button', { name: 'Extourner' }));
-    expect(await within(dlg).findByRole('alert')).toHaveTextContent('Cette facture est déjà couverte par des notes de crédit');
+    expect(await within(dlg).findByRole('alert')).toHaveTextContent('Cette facture est déjà couverte par des avoirs');
     // nothing was written: the quantities may be lowered and sent again with a new event id
     expect(within(dlg).getByRole('button', { name: 'Extourner' })).toBeInTheDocument();
     document.body.innerHTML = '';

@@ -905,7 +905,7 @@
   },
   "creditNoteDialog": {
     "title": "Avoir",
-    "body": "Une note de crédit en brouillon reprend les lignes de la facture {{number}}, datée d'aujourd'hui. Baissez une quantité (ou videz-la) pour un avoir partiel ; pour un article, dites s'il revient en stock. Vous confirmez ensuite la note de crédit.",
+    "body": "Un avoir en brouillon reprend les lignes de la facture {{number}}, daté d'aujourd'hui. Baissez une quantité (ou videz-la) pour un avoir partiel ; pour un article, dites s'il revient en stock. Vous confirmez ensuite l'avoir.",
     "reverse": "Extourner",
     "reverseAndInvoice": "Extourner et créer une facture",
     "ignore": "Annuler",
@@ -930,12 +930,20 @@
       "nothing": "Aucune quantité à créditer : gardez au moins une ligne.",
       "invalid": "Une quantité n'est pas un nombre valide.",
       "too_much": "Une quantité dépasse celle de la facture.",
-      "over": "Cette facture est déjà couverte par des notes de crédit, ou la quantité dépasse ce qui reste à créditer.",
-      "network": "Pas de réponse du serveur : réessayez (aucune note de crédit ne sera faite en double).",
-      "forbidden": "Vous n'avez pas le droit de créer des notes de crédit.",
+      "over": "Cette facture est déjà couverte par des avoirs, ou la quantité dépasse ce qui reste à créditer.",
+      "network": "Pas de réponse du serveur : réessayez (aucun avoir ne sera fait en double).",
+      "forbidden": "Vous n'avez pas le droit de créer des avoirs.",
       "other": "L'opération n'a pas pu être enregistrée."
     },
-    "depositLeft": "Montant remboursable : solde non déduit de l'acompte, dans la limite de {{amount}} TTC.",
+    "deposit": {
+      "body": "Un avoir en brouillon, daté d'aujourd'hui, rembourse ce qui reste de l'acompte {{number}} : la part qu'aucune facture n'a déduite et qu'aucun avoir n'a encore remboursée. Vous confirmez ensuite l'avoir.",
+      "line": "Remboursé par cet avoir : {{amount}} TTC",
+      "lineNothing": "Rien à rembourser sur cette ligne : déjà déduite ou remboursée.",
+      "lineUnknown": "Remboursé par cet avoir : la part de cette ligne non déduite et pas encore remboursée.",
+      "total": "Montant de l'avoir : {{amount}} TTC",
+      "nothing": "Rien à rembourser : cet acompte est entièrement déduit par des factures ou déjà remboursé par des avoirs.",
+      "over": "Le solde de l'acompte a changé entre-temps (une facture ou un avoir vient de l'utiliser) : rien n'a été créé. Fermez puis rouvrez l'avoir pour voir le nouveau montant."
+    },
     "deductionWhole": "Acompte rétabli : {{amount}} TTC."
   },
   "factures": {
@@ -1014,7 +1022,7 @@
   },
   "factureForm": {
     "subtitle": "Facture client",
-    "creditSubtitle": "Note de crédit client",
+    "creditSubtitle": "Avoir client",
     "openingNoPdf": "Un solde d’ouverture est un montant repris. Aucune facture ne peut être émise pour ce solde.",
     "openingSubtitle": "Solde d'ouverture",
     "draftTitle": "Brouillon",
@@ -1099,7 +1107,7 @@
     },
     "back": "Retour",
     "posted": "Facture confirmée",
-    "creditPosted": "Note de crédit confirmée",
+    "creditPosted": "Avoir confirmé",
     "checkRequested": "Demande envoyée au Vérificateur",
     "notLiveBanner": "La facturation n'est pas encore active pour votre société : cette facture reste un brouillon, sans numéro.",
     "notLive": {
@@ -1145,7 +1153,7 @@
       "backdated": "La date de facturation est avant celle de la dernière facture confirmée.",
       "invalid_date": "La date de facturation n'est pas valide.",
       "check_required": "Le client doit d'abord être vérifié par le Vérificateur.",
-      "over_credit": "Cette note de crédit dépasse ce qui reste sur la facture.",
+      "over_credit": "Cet avoir dépasse ce qui reste sur la facture.",
       "credit_batch_required": "Un article repris en stock est suivi par lots et ses lots livrés ne couvrent pas cette quantité. Annulez ce brouillon et refaites l'avoir en choisissant le lot de l'article.",
       "credit_invalid_event": "Le retour en stock n'a pas pu être enregistré (pas d'emplacement pour les articles abîmés ?). Annulez ce brouillon et refaites l'avoir sans retour en stock, ou demandez de l'aide.",
       "over_invoiced": "Quantité déjà facturée au-delà du livré : annulez ce brouillon et recommencez.",

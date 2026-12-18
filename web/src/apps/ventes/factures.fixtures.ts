@@ -508,6 +508,23 @@ export function invoicingServer(orders: OrdersState, opts: InvoicingOptions = {}
     return data({ number });
   }
 
+  /**
+   * 1571: a posted deposit's lines say what a credit note may still take (the line TTC minus the live credit notes on
+   * it; this invented server makes no deduction from a deposit line).
+   */
+  function withCreditLeft(inv: DemoInvoice | null): DemoInvoice | null {
+    if (!inv || !inv.isDeposit || inv.status !== 'posted') return inv;
+    const taken = new Map<string, number>();
+    for (const cn of invoices.values()) {
+      if (cn.kind !== 'credit_note' || cn.status === 'cancelled') continue;
+      for (const l of cn.lines) {
+        const of = creditOf.get(l.lineId);
+        if (of) taken.set(of, (taken.get(of) ?? 0) + l.ttcCentimes);
+      }
+    }
+    return { ...inv, lines: inv.lines.map((l) => ({ ...l, creditLeftTtcCentimes: Math.max(l.ttcCentimes - (taken.get(l.lineId) ?? 0), 0) })) };
+  }
+
   /** credit note line id -> the invoice line it credits */
   const creditOf = new Map<string, string>();
   let creditNumber = 0;
@@ -608,7 +625,7 @@ export function invoicingServer(orders: OrdersState, opts: InvoicingOptions = {}
     { op: invoicesCreate, answer: (i) => create(i as OpInput<typeof invoicesCreate>) },
     { op: invoicesCreateDeposit, answer: (i) => createDeposit(i as OpInput<typeof invoicesCreateDeposit>) },
     { op: invoicesCreateFromDeliveries, answer: (i) => createFromDeliveries(i as OpInput<typeof invoicesCreateFromDeliveries>) },
-    fixture(invoicesGet, (i) => invoices.get(i.invoiceId) ?? null),
+    fixture(invoicesGet, (i) => withCreditLeft(invoices.get(i.invoiceId) ?? null)),
     invoicesAggregateFixture(() => invoices.values()),
     { op: invoicesUpdate, answer: (i) => update(i as OpInput<typeof invoicesUpdate>) },
     fixture(invoicesList, (q) => {

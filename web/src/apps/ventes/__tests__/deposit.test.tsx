@@ -445,7 +445,10 @@ describe('1568 alignment: list tag, Acomptes rétablis, Avoir by money, Arabic t
     await user.click(await screen.findByRole('button', { name: 'Avoir' }));
     const avoir = await screen.findByRole('dialog', { name: 'Avoir' });
     expect(within(avoir).queryByRole('textbox')).toBeNull();
-    expect(avoir).toHaveTextContent("Montant remboursable : solde non déduit de l'acompte, dans la limite de 3 000,00 DH TTC.");
+    // 1571: the amount this note takes (invoices.get creditLeftTtcCentimes), never a ceiling nor a quantity
+    expect(avoir).toHaveTextContent('Remboursé par cet avoir : 3 000,00 DH TTC');
+    expect(avoir).toHaveTextContent("Montant de l'avoir : 3 000,00 DH TTC");
+    expect(avoir).not.toHaveTextContent(/Baissez|quantité/);
     await user.click(within(avoir).getByRole('button', { name: 'Extourner' }));
     await waitFor(() => expect(calls('credit_notes.create')).toHaveLength(1));
     const sent = calls('credit_notes.create')[0]!.input as { lines: { qty: number }[] };
