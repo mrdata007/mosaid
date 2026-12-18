@@ -4,6 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { formatLongDate } from '../../i18n/format';
 import { normalizeDigits, normalizeNumberText } from '../../views/form/parse';
 import { formatDateValue } from '../../views/list/widgets';
+import { InfoHint } from '../../views/info/InfoHint';
 import { Amount, Opening, Proof } from './CashProof';
 
 const separator = ' · ';
@@ -100,7 +101,10 @@ export function CashSimulation({ data }: { data: CashProjection }) {
                 <summary>{t('cashSimulation.total')}{separator}<Amount value={result.totalCentimes} /></summary>
                 <ul>{result.dates.map(day => <li key={day}><bdi dir="ltr">{formatDateValue(day)}</bdi><Amount value={centimes} /></li>)}</ul>
               </details>
-              <h3>{t('cashSimulation.minimum')}</h3>
+              <h3>
+                {t('cashSimulation.minimum')}
+                <InfoHint label={t('cashSimulation.minimum')}>{t('cashSimulation.firstInfo')}</InfoHint>
+              </h3>
               <small>{t('cashSimulation.first')}</small>
               <div className="cash-weeks-pair">
                 {(['with', 'without'] as const).map(mode => (

@@ -5,6 +5,7 @@ import { useOp } from '../../api/query';
 import { formatBigIntMoney } from '../../i18n/format';
 import { formatDateValue } from '../../views/list/widgets';
 import { Loading } from '../../views/states/states';
+import { InfoHint } from '../../views/info/InfoHint';
 import '../../i18n/ns/accueil';
 import './margins.css';
 
@@ -77,12 +78,17 @@ function Detail({ data, scope }: { data: MarginDetail; scope: MarginScope }) {
   return (
     <>
       <h3><bdi>{data.name}</bdi></h3>
-      <p>{t(scope === 'price' ? 'margins.price' : 'margins.hint')}{dot}{t(`margins.basis.${data.basis}`)}</p>
+      <p>
+        {t(scope === 'price' ? 'margins.price' : 'margins.hint')}{dot}{t(`margins.basis.${data.basis}`)}
+        <InfoHint label={t(scope === 'price' ? 'margins.scope.price' : 'margins.margin')}>
+          {t(scope === 'price' ? 'margins.priceInfo' : 'margins.hintInfo')}
+          {product && <><br />{t('margins.product')}</>}
+        </InfoHint>
+      </p>
       {data.issues.map(k => <p key={k}>{t(`margins.issue.${k}`)}</p>)}
       {scope === 'price' ? (
         <Rows rows={data.rows} unit={data.unit} />
       ) : <>
-        {product && <p>{t('margins.product')}</p>}
         <details open>
           <summary>{t('margins.margin')}{dot}<Amount value={data.margin} /></summary>
           <details>

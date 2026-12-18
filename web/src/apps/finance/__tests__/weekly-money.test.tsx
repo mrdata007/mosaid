@@ -121,7 +121,11 @@ describe('WeeklyMoneyBrief', () => {
     show(fixture(moneyFinanceWeekly, { ...week, state: 'learning', facts: [], progress: { invoices: 0, instruments: null } }));
     const card = await screen.findByRole('region');
     expect(card).toHaveTextContent('0 sur 5');
-    expect(card).toHaveTextContent('Les soldes d’ouverture sont exclus');
+    // 2026-12-18: how the count is made is behind the "i" next to it
+    const panel = screen.getByText(/Soldes d’ouverture et factures datées après aujourd’hui exclus/);
+    expect(panel).not.toBeVisible();
+    await userEvent.setup().click(within(card).getByRole('button', { name: /^Information : / }));
+    expect(panel).toBeVisible();
     expect(card).not.toHaveTextContent('LCN');
     expect(card).not.toHaveTextContent('deux seuils');
     expect(within(card).queryByRole('link')).toBeNull();
@@ -132,9 +136,13 @@ describe('WeeklyMoneyBrief', () => {
     show(fixture(moneyFinanceWeekly, { ...week, state: 'learning', facts: [], progress: { invoices: 4, instruments: 0 } }));
     const card = await screen.findByRole('region');
     expect(card).toHaveTextContent(lang === 'fr' ? '4 sur 5' : '4 من 5');
-    expect(card).toHaveTextContent(lang === 'fr' ? 'Le nombre d’impayés peut être différent' : 'قد يختلف هذا العدد');
-    expect(card).toHaveTextContent(lang === 'fr' ? 'même si elles sont réglées' : 'حتى المسددة منها');
-    expect(card).toHaveTextContent(lang === 'fr' ? 'Les soldes d’ouverture sont exclus' : 'لا نحتسب الأرصدة الافتتاحية');
+    // 2026-12-18: the explanation opens from the "i" beside the invoice count
+    const panel = screen.getByText(lang === 'fr' ? /^Ce nombre peut différer du nombre d’impayés/ : /^قد يختلف هذا العدد/);
+    expect(panel).not.toBeVisible();
+    await userEvent.setup().click(within(card).getByRole('button', { name: lang === 'fr' ? /^Information : / : /^معلومات: / }));
+    expect(panel).toBeVisible();
+    expect(panel).toHaveTextContent(lang === 'fr' ? 'même réglées' : 'حتى المسددة منها');
+    expect(panel).toHaveTextContent(lang === 'fr' ? 'Soldes d’ouverture et factures datées après aujourd’hui exclus' : 'لا نحتسب الأرصدة الافتتاحية');
   });
 
   it('omits invoice history when only cheques or LCN are visible', async () => {
