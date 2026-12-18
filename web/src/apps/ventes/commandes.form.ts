@@ -223,6 +223,7 @@ export const COMMANDE_FORM: FormDef<Order, OrderDraft, OrderLine> = {
       opens: 'customer',
       get: (d) => d.customer,
       readOnly: () => true,
+      hintAlways: true, // a warning or the record's data: stays written under the field (not behind the "i")
       useHint: (d) => useCustomerBlock(d.customer),
     },
     { id: 'billingAddress', labelKey: 'ventes:commandeForm.billingAddress', widget: 'many2one', get: () => null, stub: true },

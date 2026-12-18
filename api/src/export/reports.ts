@@ -124,12 +124,15 @@ const rasWords = {
   ras_reversed: ['Retenue à la source annulée', 'إلغاء الحجز في المنبع'],
 } as const;
 const certificate = ['certificat', 'الشهادة'] as const;
+const depositWords = ["Facture d'acompte", 'فاتورة دفعة مسبقة'] as const;
 const certificatePending = ['certificat à recevoir', 'الشهادة في انتظار التوصل بها'] as const;
 /**
  * One Relevé client line as an export row. A RAS line (0900, #95) is labelled with its certificate reference,
  * or "Retenue à la source (certificat à recevoir)" when the certificate is not in yet; the screen says the same.
  */
 export function statementRow(line: StatementLine, lang: Lang): ExportRow {
+  // 1571: a facture d'acompte is named so (the screen says the same)
+  if (line.kind === 'invoice' && line.isDeposit === true) return { ...line, label: pick(lang, depositWords) };
   if (line.kind !== 'ras' && line.kind !== 'ras_reversed') return line;
   const ref = line.number ? `${pick(lang, certificate)} ${line.number}` : pick(lang, certificatePending);
   return { ...line, label: `${pick(lang, rasWords[line.kind])} (${ref})` };

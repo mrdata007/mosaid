@@ -69,6 +69,8 @@ export interface ActionDef {
    * adds planLockedToken(tier) to the granted set; without it, e.g. in a test, the screen shows).
    */
   plan?: 'pro' | 'marches';
+  /** A cash forecast screen (2026-12-18): hidden on Atelier and while the plan is not known (cashForecastSold). */
+  forecast?: true;
   /**
    * Hidden from a site-scoped person (site codes, no sites.view_all: the server's app.stock_site_scoped, 0171), who never
    * sees money there whatever the role ticks (e.g. Calculateur money pages, 1446). The server refuses them anyway.
@@ -313,11 +315,21 @@ export function siteScoped(granted: ReadonlySet<string>): boolean {
 }
 
 /** Put in the granted set by the shell when the company's plan does not include `tier` (never a permission code). */
-export const planLockedToken = (tier: 'pro' | 'marches'): string => `plan-locked:${tier}`;
+/** planLockedToken('unknown'): put in by the shell while plan.status is not known (pending or failed); only the cash forecast reads it. */
+export const planLockedToken = (tier: 'pro' | 'marches' | 'unknown'): string => `plan-locked:${tier}`;
+
+/**
+ * 2026-12-18: the cash forecast is sold in Pro and Marchés only. Absent on Atelier AND while the plan is not known
+ * (fail closed: nothing drawn, nothing called). Outside the shell (no PermissionsProvider) nothing is locked.
+ */
+export function cashForecastSold(granted: ReadonlySet<string>): boolean {
+  return !granted.has(planLockedToken('pro')) && !granted.has(planLockedToken('unknown'));
+}
 
 /** The action's `needs` and, when it has one, at least one of `anyOf`; not when its plan is locked. */
-export function grantsAction(granted: ReadonlySet<string>, a: Pick<ActionDef, 'needs' | 'anyOf' | 'capability' | 'plan' | 'notSiteScoped'>): boolean {
+export function grantsAction(granted: ReadonlySet<string>, a: Pick<ActionDef, 'needs' | 'anyOf' | 'capability' | 'plan' | 'notSiteScoped' | 'forecast'>): boolean {
   if (a.plan && granted.has(planLockedToken(a.plan))) return false;
+  if (a.forecast && !cashForecastSold(granted)) return false;
   if (a.notSiteScoped && siteScoped(granted)) return false;
   return grantsApp(granted, a);
 }
@@ -415,7 +427,8 @@ export const COMPTABILITE: AppDef = {
     'balance-fournisseurs': compta('compta:menu.balance-fournisseurs', ['supplier_payments.view']),
     'rapport-taxes': compta('compta:menu.rapport-taxes', ['vat.view']),
     // W5-2 (1190-1192): cash forecast + recurring fixed items (requires all 3 cash-flow read rights)
-    'tresorerie-previsionnelle': compta('compta:menu.tresorerie-previsionnelle', ['payments.view', 'cash.view', 'supplier_payments.view']),
+    // 2026-12-18: the cash forecast is sold in Pro and Marchés only (hidden on Atelier, not locked)
+    'tresorerie-previsionnelle': { ...compta('compta:menu.tresorerie-previsionnelle', ['payments.view', 'cash.view', 'supplier_payments.view']), plan: 'pro', forecast: true },
     // Finance agent V1 (0706-0710; tightened in B1): weekly letter, nightly alerts, owner settings
     'lettres-finance': { titleKey: 'compta:menu.lettres-finance', needs: [], anyOf: ['cash.view', 'ledger.view'], views: [] },
     'alertes-finance': { titleKey: 'compta:menu.alertes-finance', needs: [], anyOf: ['cash.view', 'ledger.view', 'payments.view', 'supplier_payments.view'], views: [] },

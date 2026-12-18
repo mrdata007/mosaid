@@ -23,7 +23,8 @@ const proof: Record<WeeklyMoneyKey, WeeklyMoneyRow[]> = {
 };
 
 async function fits(card: Locator) {
-  const dimensions = await card.locator('button, label').evaluateAll(nodes => nodes.map(el => {
+  // the "i" (.o-info__btn) is a small circle by design; its 44 px tap area is a ::before, proven in e2e/info-hint.spec.ts
+  const dimensions = await card.locator('button:not(.o-info__btn), label').evaluateAll(nodes => nodes.map(el => {
     const { width, height } = el.getBoundingClientRect();
     return Math.min(width, height);
   }));
@@ -31,7 +32,8 @@ async function fits(card: Locator) {
   const overflow = await card.evaluate(el => Math.max(
     document.documentElement.scrollWidth - innerWidth, el.scrollWidth - el.clientWidth,
     ...Array.from(document.querySelectorAll('.o-finance, .o-finance-page, .o-finance-support'), node => node.scrollWidth - node.clientWidth),
-    ...Array.from(el.querySelectorAll('button, label, li, li > div'), node => node.scrollWidth - node.clientWidth),
+    // the "i" again: its ::before tap area overflows the small circle on purpose (12 px each side)
+    ...Array.from(el.querySelectorAll('button:not(.o-info__btn), label, li, li > div'), node => node.scrollWidth - node.clientWidth),
   ));
   expect(overflow).toBeLessThanOrEqual(1);
 }
@@ -56,7 +58,14 @@ for (const lang of ['fr', 'ar'] as const) {
     const card = page.locator('.o-weekly');
     await expect(card).toContainText(lang === 'ar' ? 'يكفي استيفاء أحد الشرطين' : 'Un seul de ces deux seuils suffit');
     await expect(card.locator('dd')).toHaveText(lang === 'ar' ? ['4 من 5', '1 من 2'] : ['4 sur 5', '1 sur 2']);
-    await expect(card).toContainText(lang === 'ar' ? 'الأرصدة الافتتاحية' : 'soldes d’ouverture');
+    // how the count is made is explanation: it sits behind the "i" of the invoices line
+    const info = card.getByRole('button', { name: lang === 'ar' ? 'معلومات: فواتير الزبائن المعتمدة' : 'Information : Factures clients validées' });
+    if (isMobile) await info.tap();
+    else await info.click();
+    await expect(card.locator('.o-info__panel')).toBeVisible();
+    await expect(card.locator('.o-info__panel')).toContainText(lang === 'ar' ? 'الأرصدة الافتتاحية' : 'Soldes d’ouverture');
+    await page.keyboard.press('Escape');
+    await expect(card.locator('.o-info__panel')).toBeHidden();
     expect(seen.find(r => r.path === `/v1/op/${moneyFinanceWeekly.name}`)?.body).toEqual({ includeProgress: true });
     await fits(card);
     const action = card.getByRole('link');

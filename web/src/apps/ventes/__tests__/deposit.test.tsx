@@ -12,7 +12,7 @@ import { createQueryClient } from '../../../api/query';
 import { ApiFailure } from '../../../api/errors';
 import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
 import { SessionGate } from '../../../auth/SessionGate';
-import '../../../i18n';
+import { i18n } from '../../../i18n';
 import ar from '../../../i18n/ar/ventes.json';
 import fr from '../../../i18n/fr/ventes.json';
 import { appRoutes } from '../../../router';
@@ -276,7 +276,9 @@ describe('Créer une facture: the Acompte choices', () => {
     const field = within(dialog).getByRole('textbox', { name: 'Pourcentage' });
     // the database's figures: order TTC and the room (17 039,99, inclusive)
     expect(within(dialog).getByText(/Montant TTC du bon de commande/)).toHaveTextContent('17 040,00');
-    expect(within(dialog).getByText(/Montant TTC du bon de commande/)).toHaveTextContent('Montant disponible pour un acompte : 17 039,99');
+    // 1571 (tryout): a short label for the largest deposit accepted, never "… disponible"
+    expect(within(dialog).getByText(/Montant TTC du bon de commande/)).toHaveTextContent('Acompte maximum : 17 039,99');
+    expect(within(dialog).getByText(/Montant TTC du bon de commande/)).not.toHaveTextContent(/disponible/);
     const create = within(dialog).getByRole('button', { name: "Créer la facture d'acompte" });
     // empty, then out of bounds: said, nothing sent
     await user.click(create);
@@ -309,11 +311,11 @@ describe('Créer une facture: the Acompte choices', () => {
     await user.click(fixed);
     const field = within(dialog).getByRole('textbox', { name: 'Montant TTC' });
     await user.type(field, '17040');
-    expect(within(dialog).getByRole('alert')).toHaveTextContent("Le montant TTC de l'acompte ne peut pas dépasser le montant disponible.");
+    expect(within(dialog).getByRole('alert')).toHaveTextContent("Le montant TTC de l'acompte ne peut pas dépasser l'acompte maximum.");
     await user.clear(field);
     await user.type(field, '5000');
     await user.click(within(dialog).getByRole('button', { name: "Créer la facture d'acompte" }));
-    await waitFor(() => expect(within(dialog).getByRole('alert')).toHaveTextContent("Le montant TTC de l'acompte dépasse le montant disponible pour un acompte : saisir un montant inférieur."));
+    await waitFor(() => expect(within(dialog).getByRole('alert')).toHaveTextContent("Le montant TTC de l'acompte dépasse l'acompte maximum : saisir un montant inférieur."));
     expect(field).toBeEnabled();
     // the next try is a new event (the refused one wrote nothing)
     await user.click(within(dialog).getByRole('button', { name: "Créer la facture d'acompte" }));
@@ -353,6 +355,45 @@ describe('Créer une facture: the Acompte choices', () => {
     expect(ar.factureForm.depositSubtitle).toBe('فاتورة دفعة مسبقة');
     expect(ar.factureForm.totals.net).toBe('الصافي للأداء:');
   });
+});
+
+describe('1571: a deposit invoice on the Arabic screen', () => {
+  it('the stored line text stays as issued (French); every label around it is Arabic', async () => {
+    const s = setup();
+    const base = demoInvoice('posted', demoOrder('invoiced'));
+    const text = 'Acompte de 30 % sur le bon de commande BC-2026-0087 du 16/11/2026 (TVA 20 %)';
+    s.inv.invoices.set(base.id, {
+      ...base,
+      displayNumber: 'FA-2026-0001',
+      isDeposit: true,
+      pricesIncludeVat: true,
+      depositOf: { salesOrderId: base.salesOrderId!, displayNumber: 'BC-2026-0087', orderDate: '2026-11-16', orderTtcCentimes: 1704000, percentBp: null },
+      deductions: [],
+      lines: [{ ...base.lines[0]!, itemId: null, unitId: null, description: text, qty: '1.000', unitPriceCentimes: 511200, vatRateBp: 2000, htCentimes: 426000, vatCentimes: 85200, ttcCentimes: 511200, salesOrderLineId: null, deductsInvoiceId: null }],
+    });
+    for (const ns of ['ventes', 'views', 'shell', 'compta']) i18n.addResourceBundle('ar', ns, (await import(`../../../i18n/ar/${ns}.json`)).default, true, true);
+    await i18n.changeLanguage('ar');
+    try {
+      const router = createMemoryRouter(appRoutes(), { initialEntries: [`/a/ventes/factures/${base.id}`] });
+      render(
+        <SessionGate transport={s.transport} queryClient={createQueryClient()}>
+          <ShellConfigProvider views={VIEWS}>
+            <RouterProvider router={router} />
+          </ShellConfigProvider>
+        </SessionGate>,
+      );
+      expect(await screen.findByText('فاتورة دفعة مسبقة')).toBeInTheDocument();
+      const all = document.body.textContent ?? '';
+      // the document's own line text, as issued
+      expect(all).toContain(text);
+      // nothing else in French around it: once the line text is taken out, no French deposit words remain
+      const rest = all.split(text).join(' ');
+      expect(rest).not.toMatch(/Acompte|acompte|bon de commande|Facture|Montant|Quantité|Prix|Désignation/);
+      expect(rest).not.toMatch(/[\u0660-\u0669]/);
+    } finally {
+      await i18n.changeLanguage('fr');
+    }
+  }, 60_000);
 });
 
 describe('the order: its deposits', () => {
@@ -397,6 +438,20 @@ describe('final invoice form', () => {
     expect(block).toHaveTextContent('-500,00');
     expect(block).toHaveTextContent('-3 000,00');
     expect(within(block).queryByRole('textbox')).toBeNull();
+  });
+
+  it('1571 (phone): every amount cell carries its column label (shown when the block is narrow); the number sits in one unbreakable span', () => {
+    const r = finalWithDeduction();
+    const d = { ...r.deductions![0]!, vatBreakdown: [{ vatRateBp: 1000, htCentimes: -100000, vatCentimes: -10000 }, { vatRateBp: 2000, htCentimes: -150000, vatCentimes: -30000 }] };
+    render(<RouterProvider router={createMemoryRouter([{ path: '*', element: <DeductionLines deductions={[d]} /> }])} />);
+    const block = screen.getByTestId('deposit-deductions');
+    const labelled = [...block.querySelectorAll('td[data-num]')].filter((td) => td.textContent !== '');
+    expect(labelled.length).toBe(3 + 2 * 2);
+    for (const td of labelled) expect(['HT', 'TVA', 'TTC']).toContain(td.getAttribute('data-label'));
+    expect(block.querySelector('td[data-label="TTC"]')).toHaveTextContent('-3 000,00');
+    const number = block.querySelector('.o-deposit-deductions__number');
+    expect(number).toHaveTextContent('FA-2026-0010');
+    expect(within(block).getByRole('link', { name: 'Acompte FA-2026-0010 du 17/11/2026' })).toContainElement(number as HTMLElement);
   });
 });
 
@@ -445,7 +500,10 @@ describe('1568 alignment: list tag, Acomptes rétablis, Avoir by money, Arabic t
     await user.click(await screen.findByRole('button', { name: 'Avoir' }));
     const avoir = await screen.findByRole('dialog', { name: 'Avoir' });
     expect(within(avoir).queryByRole('textbox')).toBeNull();
-    expect(avoir).toHaveTextContent("Montant remboursable : solde non déduit de l'acompte, dans la limite de 3 000,00 DH TTC.");
+    // 1571: the amount this note takes (invoices.get creditLeftTtcCentimes), never a ceiling nor a quantity
+    expect(avoir).toHaveTextContent('Remboursé par cet avoir : 3 000,00 DH TTC');
+    expect(avoir).toHaveTextContent("Montant de l'avoir : 3 000,00 DH TTC");
+    expect(avoir).not.toHaveTextContent(/Baissez|quantité/);
     await user.click(within(avoir).getByRole('button', { name: 'Extourner' }));
     await waitFor(() => expect(calls('credit_notes.create')).toHaveLength(1));
     const sent = calls('credit_notes.create')[0]!.input as { lines: { qty: number }[] };
@@ -459,6 +517,9 @@ describe('1568 alignment: list tag, Acomptes rétablis, Avoir by money, Arabic t
     expect(ar.invoiceDialog.deposit.amountLabel).toBe('المبلغ شامل الضريبة (TTC)');
     expect(ar.factureForm.restoredTitle).toBe('الدفعات المسبقة المسترجعة');
     expect(JSON.stringify(ar)).not.toContain('الصافي المستحق');
+    // 1571: a short label for the largest deposit
+    expect(fr.invoiceDialog.deposit.room).toBe('Acompte maximum :');
+    expect(ar.invoiceDialog.deposit.room).toBe('الحد الأقصى للدفعة المسبقة:');
     expect('locked' in fr.invoiceDialog.deposit.why).toBe(false);
   });
 });

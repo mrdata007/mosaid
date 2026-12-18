@@ -264,7 +264,7 @@ export function NewContractDialog({ rec, onClose }: { rec: Tender; onClose: () =
       {err('notified', mk('dates.invalid'))}
       <Row labelKey={mk('contract.executionDays')}>{(id) => <input id={id} className="o-field__input" inputMode="numeric" aria-invalid={bad.days || undefined} value={f.days} onChange={(e) => set('days')(e.target.value)} />}</Row>
       {err('days', 'views:form.invalidNumber')}
-      <Row labelKey={mk('contract.termSet')} hint={mk('createContract.termSetHint')}>
+      <Row labelKey={mk('contract.termSet')} info={label(mk('createContract.termSetHint'))}>
         {(id) => (
           <select id={id} className="o-field__input" value={f.termSet} onChange={(e) => set('termSet')(e.target.value)}>
             <option value="">{label(mk('createContract.termSetDefault'))}</option>
@@ -436,7 +436,7 @@ export const CONTRACT_FORM: FormDef<Contract, ContractDraft> = {
         check('revisable', 'terms.revisable'),
         char('revisionFormula', 'terms.revisionFormula', { widget: 'text' }),
         // BTP-012: not required while the prices are not revisable (0661); said under the field
-        char('revisionVatRateBp', 'terms.revisionVatRateBp', { suffix: pct, useHint: (d) => (d.revisable ? null : mt('terms.revisionVatOptional')), hintStyle: 'note' }),
+        char('revisionVatRateBp', 'terms.revisionVatRateBp', { suffix: pct, hintAlways: true, useHint: (d) => (d.revisable ? null : mt('terms.revisionVatOptional')), hintStyle: 'note' }),
         char('advanceTerms', 'terms.advanceTerms', { widget: 'text' }),
         shown('termsCheck', 'terms.check', (r) => mt(r.termsCheckState === 'none' && r.termsCheckRedo ? 'checkState.redo' : `checkState.${r.termsCheckState}`)),
         shown('termsSummary', 'terms.summary', (r) => mt('terms.summaryText', { retenue: bpText(r.terms.retenueBp), cap: bpText(r.terms.retenueCapBp), penalty: perMilleText(r.terms.penaltyPerDayMillionths), penaltyCap: bpText(r.terms.penaltyCapBp) })),

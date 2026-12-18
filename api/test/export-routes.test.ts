@@ -88,6 +88,12 @@ it('exports all filtered pages in registered order, under company RLS, with one 
     { user_id: company.userIds.owner, params: expect.objectContaining({ filters: ['active'] }), row_count: 95 },
   ]);
 });
+
+it('1571: the invoices list file is named in French (mosaid-factures-<date>.csv); other lists keep their op name', async () => {
+  const res = await post('list', { op: 'invoices.list', lang: 'fr', format: 'csv', query: {} });
+  expect(res.statusCode, res.body.slice(0, 200)).toBe(200);
+  expect(res.headers['content-disposition']).toBe('attachment; filename="mosaid-factures-2026-11-25.csv"');
+});
 it('refuses missing list rights, mutation names, and illegal search fields before returning a file', async () => {
   expect((await post('list', list, 'worker')).statusCode).toBe(403);
   for (const input of [

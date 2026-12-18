@@ -7,6 +7,7 @@ import { Link } from 'react-router';
 import { useOp } from '../../api/query';
 import { Money } from '../../i18n/Money';
 import { usePermissions } from '../../shell/context';
+import { cashForecastSold } from '../registry';
 import { formatDateValue } from '../../views/list/widgets';
 import '../comptabilite/cash-forecast/cash-forecast.css';
 
@@ -41,6 +42,8 @@ export function CashForecastTile() {
   const granted = usePermissions();
   const company = useOp(meCompany, {}, { retry: false });
   const active = Boolean(
+    // 2026-12-18: the forecast is sold in Pro and Marchés only (absent on Atelier, no call)
+    cashForecastSold(granted) &&
     company.data?.isOwner &&
     company.data.cashForecast === true &&
     granted.has('payments.view') &&

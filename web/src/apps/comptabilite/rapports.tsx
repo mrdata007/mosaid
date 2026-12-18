@@ -23,6 +23,7 @@ import { AccountantCard, ReportButtons } from '../../views/export/ReportButtons'
 import { DateInput } from '../../views/form/DateInput';
 import { useStackWhenNarrow } from '../../views/list/useStackWhenNarrow';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
+import { InfoHint } from '../../views/info/InfoHint';
 import { useOpenable } from '../links';
 import type { LabelKey } from '../registry';
 import { formatDateValue } from '../../views/list/widgets';
@@ -617,6 +618,7 @@ export function RapportTaxes() {
       <div className="o-content o-pf-content">
         <p className="o-pf-legal" role="note">
           {label(k('vat.note'))}
+          <InfoHint label={label(k('vat.linesTitle'))}>{label(k('vat.noteInfo'))}</InfoHint>
         </p>
         {declaration && <Link className="o-btn o-btn--secondary" to={declaration + '?asOf=' + period.year + '-' + String(period.month).padStart(2, '0') + '-01'}>
           {label('compta:menu.declaration-tva')}

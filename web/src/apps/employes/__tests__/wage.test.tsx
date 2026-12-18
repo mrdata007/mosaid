@@ -88,6 +88,13 @@ describe('hourly cost: dialog', { timeout: 60_000 }, () => {
   it('a lost answer: the amount stays, the retry sends exactly the same body; then saved', async () => {
     const { user, calls } = renderAt(FORM, { first: [failure(employeesSetWage, 503, 'unavailable'), fixture(employeesSetWage, { ok: true })] });
     const d = await openDialog(user);
+    // 2026-12-18 info sweep: the limit stays written; what the cost is used for is behind the "i"
+    expect(within(d).getByText("La valeur actuelle n'est pas affichée : saisissez-en une nouvelle.", { exact: false })).toBeVisible();
+    const usedFor = within(d).getByText(/utilisé pour le coût des projets/);
+    expect(usedFor).not.toBeVisible();
+    await user.click(within(d).getByRole('button', { name: 'Information : Coût horaire' }));
+    expect(usedFor).toBeVisible();
+    await user.click(within(d).getByRole('button', { name: 'Information : Coût horaire' }));
     await user.click(within(d).getByRole('button', { name: 'Enregistrer' }));
     expect(await within(d).findByText('Saisissez un montant.')).toBeInTheDocument();
     expect(calls('employees.set_wage')).toHaveLength(0);

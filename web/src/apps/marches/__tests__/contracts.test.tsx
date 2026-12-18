@@ -378,6 +378,11 @@ describe('M-MP-31 décompte', () => {
     const { user, calls } = renderAt(`/a/marches/decomptes/${d2.id}`, { mp, cs });
     await user.click(await screen.findByRole('button', { name: 'Saisir les chiffres approuvés' }, { timeout: 15_000 }));
     const dlg = await screen.findByRole('dialog', { name: "Chiffres approuvés par le Maître d'ouvrage" });
+    // 2026-12-18 info sweep: what to copy stays written; what Mosaid does with it is behind the "i"
+    expect(within(dlg).getByText(/Recopiez les quantités cumulées, la date et le net cumulé du décompte approuvé/)).toBeVisible();
+    await user.click(within(dlg).getByRole('button', { name: "Information : Chiffres approuvés par le Maître d'ouvrage" }));
+    expect(within(dlg).getByText('Mosaid calcule les montants et compare le net.')).toBeVisible();
+    await user.click(within(dlg).getByRole('button', { name: "Information : Chiffres approuvés par le Maître d'ouvrage" }));
     const beton = within(dlg).getByLabelText("Quantité cumulée (Maître d'ouvrage) — Béton");
     expect((beton as HTMLInputElement).value).toBe('150');
     await user.clear(beton);

@@ -17,6 +17,7 @@ import { useLabel, usePermissions } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
 import { FilePicker } from '../../views/form/FilePicker';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
+import { InfoHint } from '../../views/info/InfoHint';
 import { invalidatePayroll, useEventFor } from './fill';
 import { casablancaToday } from './occasional-logic';
 import {
@@ -277,7 +278,10 @@ function CsvImport({ people, year }: { people: readonly OpeningYtdPerson[]; year
       <h2 id={`${id}-title`} className="o-pa-occ-h2">
         {t('reprise.csv')}
       </h2>
-      <p className="o-pa-help">{t('reprise.csvHelp')}</p>
+      <p className="o-pa-help">
+        {t('reprise.csvHelp')}
+        <InfoHint label={t('reprise.csv')}>{t('reprise.csvInfo')}</InfoHint>
+      </p>
       <div className="o-pa-occ-actions">
         <button type="button" className="o-btn o-btn--secondary" onClick={template}>
           {t('reprise.template')}
@@ -371,7 +375,10 @@ export function ReprisePage() {
     <div className="o-list-view o-pa o-pa-occ" data-bureau="payroll">
       <ControlPanel start={<Breadcrumbs crumbs={[{ label: label(a.action.titleKey) }]} />} />
       <div className="o-content">
-        <p className="o-pa-help o-pa-intro">{t('reprise.intro')}</p>
+        <p className="o-pa-help o-pa-intro">
+          {t('reprise.intro')}
+          <InfoHint label={label(a.action.titleKey)}>{t('reprise.introInfo')}</InfoHint>
+        </p>
         <nav className="o-pa-occ-years" aria-label={t('reprise.year')}>
           <button type="button" className="o-btn o-btn--secondary" aria-label={t('reprise.yearPrev')} disabled={year <= 2000} onClick={() => setParams({ y: String(year - 1) })}>
             <span aria-hidden="true">{t('occ.prevSign')}</span>

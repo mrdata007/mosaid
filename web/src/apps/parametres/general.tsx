@@ -22,6 +22,7 @@ import { useTranslation } from 'react-i18next';
 import { opKey, useOp, useOpMutation } from '../../api/query';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { usePermissions } from '../../shell/context';
+import { cashForecastSold } from '../registry';
 import { useMediaQuery } from '../../styles/useMediaQuery';
 import { ControlPanel } from '../../views/ControlPanel';
 import {
@@ -44,6 +45,7 @@ import {
 import { BellIcon } from '../../views/icons-shell';
 import { showStubs } from '../../views/replica';
 import { ErrorState, Loading, useToast } from '../../views/states/states';
+import { InfoHint } from '../../views/info/InfoHint';
 import '../../views/settings/settings.css';
 import { ActivityTypesBox } from './activity-types';
 import { GlobeIcon, KeyIcon, MicIcon } from './icons';
@@ -61,12 +63,23 @@ export const SETTINGS_LINKS = [
   { id: 'comptabilite', to: '/a/comptabilite/parametres', needs: 'sales.view' },
 ] as const;
 
-function Box({ title, desc, children }: { title: string; desc?: ReactNode; children?: ReactNode }) {
+/**
+ * `desc` stays written under the title (a consequence, a limit, an instruction); `info`, a pure explanation, opens
+ * from the "i" after the title (views/info/InfoHint, 2026-12-17).
+ */
+function Box({ title, desc, info, children }: { title: string; desc?: ReactNode; info?: ReactNode; children?: ReactNode }) {
   return (
     <div className="o-settings__box">
       <div className="o-settings__left" />
       <div className="o-settings__right">
-        <div className="o-settings__title">{title}</div>
+        {info === undefined ? (
+          <div className="o-settings__title">{title}</div>
+        ) : (
+          <div className="o-settings__head">
+            <div className="o-settings__title">{title}</div>
+            <InfoHint label={title}>{info}</InfoHint>
+          </div>
+        )}
         {desc !== undefined && <div className="o-settings__desc">{desc}</div>}
         {children}
       </div>
@@ -100,7 +113,7 @@ function UsersBand() {
   const active = people.data?.filter((p) => p.active && !p.isShopAccount).length;
   return (
     <Section id="users" title={t('general.users')}>
-      <Box title={t('general.addPerson')} desc={t('general.addPersonHelp')}>
+      <Box title={t('general.addPerson')} info={t('general.addPersonHelp')}>
         <Go to="/a/parametres/nouvel-utilisateur" primary={!showStubs()}>{t('general.addPersonLink')}</Go>
       </Box>
       <Box title={active === undefined ? t('general.users') : t('general.activeUsers', { count: active })}>
@@ -118,7 +131,7 @@ function DevicesBand() {
   const liveDevices = devices.data?.filter((d) => d.revokedAt === null).length;
   return (
     <Section id="devices" title={t('menu.appareils')}>
-      <Box title={liveDevices === undefined ? t('general.devices') : t('general.activeDevices', { count: liveDevices })} desc={t('general.devicesHelp')}>
+      <Box title={liveDevices === undefined ? t('general.devices') : t('general.activeDevices', { count: liveDevices })} info={t('general.devicesHelp')}>
         {devices.error && <ErrorState error={devices.error} onRetry={() => void devices.refetch()} />}
         <Go to="/a/parametres/appareils">{t('general.manageDevices')}</Go>
       </Box>
@@ -133,7 +146,7 @@ function RolesBand() {
   const { t } = useTranslation('parametres');
   return (
     <Section id="roles" title={t('general.roles')}>
-      <Box title={t('general.roles')} desc={t('general.rolesHelp')}>
+      <Box title={t('general.roles')} desc={t('general.rolesHelp')} info={t('general.rolesInfo')}>
         <Go to="/a/parametres/roles">{t('general.manageRoles')}</Go>
       </Box>
     </Section>
@@ -163,7 +176,7 @@ function CompanyBands({ canEdit, manage }: { canEdit: boolean; manage: boolean }
             </Section>
           )}
           <Section id="companies" title={t('general.companies')}>
-            <Box title={company.name} desc={t('general.companyHelp')}>
+            <Box title={company.name} info={t('general.companyHelp')}>
               {canEdit && <Go to={`/a/parametres/societes/${encodeURIComponent(company.id)}`}>{t('general.updateInfo')}</Go>}
             </Box>
             <Box title={t('general.oneCompany')}>{canEdit && <Go to="/a/parametres/societes">{t('general.manageCompanies')}</Go>}</Box>
@@ -203,7 +216,7 @@ function InstallBand() {
   const { t } = useTranslation('onboarding');
   return (
     <Section id="install" title={t('install.settings.section')}>
-      <Box title={t('install.title')} desc={t('install.settings.help')}>
+      <Box title={t('install.title')} info={t('install.settings.help')}>
         <Go to="/installer">{t('install.card.open')}</Go>
       </Box>
     </Section>
@@ -214,7 +227,7 @@ function LanguageBand() {
   const { t } = useTranslation('parametres');
   return (
     <Section id="language" title={t('voice.languageTitle')}>
-      <Box title={t('voice.languageTitle')} desc={t('voice.languageHelp')}>
+      <Box title={t('voice.languageTitle')} info={t('voice.languageHelp')}>
         <LanguageButtons />
       </Box>
     </Section>
@@ -235,6 +248,8 @@ export function PackSection() {
   const payroll = useOpMutation(companySetPayrollEnabled);
   const cashForecast = useOpMutation(companySetCashForecast);
   const portal = useOpMutation(companySetCustomerPortal);
+  // 2026-12-18: the cash forecast is sold in Pro and Marchés only: no switch on Atelier
+  const forecastSold = cashForecastSold(usePermissions());
   const qc = useQueryClient();
   if (company.isPending) return <Loading rows={1} />;
   if (company.error) return <ErrorState error={company.error} onRetry={() => void company.refetch()} />;
@@ -263,10 +278,12 @@ export function PackSection() {
           />
         </div>
         <div className="o-settings__right">
-          <label className="o-settings__title" htmlFor="pack-construction">
-            {t('general.constructionPack')}
-          </label>
-          <div className="o-settings__desc">{t('general.constructionPackHelp')}</div>
+          <div className="o-settings__head">
+            <label className="o-settings__title" htmlFor="pack-construction">
+              {t('general.constructionPack')}
+            </label>
+            <InfoHint label={t('general.constructionPack')}>{t('general.constructionPackHelp')}</InfoHint>
+          </div>
           <div className="o-settings__desc o-settings__note">{t(owner ? 'general.constructionPackOffNote' : 'general.constructionPackOwner')}</div>
           {set.isError && set.error.code !== 'pin_required' && (
             <div className="o-field__error" role="alert">
@@ -312,7 +329,7 @@ export function PackSection() {
           </div>
         </div>
       )}
-      {owner && (
+      {owner && forecastSold && (
         <div className="o-settings__box">
           <div className="o-settings__left">
             <input
@@ -325,8 +342,10 @@ export function PackSection() {
             />
           </div>
           <div className="o-settings__right">
-            <label className="o-settings__title" htmlFor="cash-forecast-enabled">{t('general.cashForecastEnabled')}</label>
-            <div className="o-settings__desc">{t('general.cashForecastHelp')}</div>
+            <div className="o-settings__head">
+              <label className="o-settings__title" htmlFor="cash-forecast-enabled">{t('general.cashForecastEnabled')}</label>
+              <InfoHint label={t('general.cashForecastEnabled')}>{t('general.cashForecastHelp')}</InfoHint>
+            </div>
             {cashForecast.isError && (
               <div className="o-field__error" role="alert">
                 {t('general.cashForecastError')}
@@ -359,9 +378,12 @@ export function PackSection() {
             />
           </div>
           <div className="o-settings__right">
-            <label className="o-settings__title" htmlFor="customer-portal-enabled">
-              {t('general.customerPortalEnabled')}
-            </label>
+            <div className="o-settings__head">
+              <label className="o-settings__title" htmlFor="customer-portal-enabled">
+                {t('general.customerPortalEnabled')}
+              </label>
+              <InfoHint label={t('general.customerPortalEnabled')}>{t('general.customerPortalInfo')}</InfoHint>
+            </div>
             <div className="o-settings__desc" id="customer-portal-note">
               {t('general.customerPortalHelp')}
             </div>
@@ -389,7 +411,7 @@ function ActivityTypesSection() {
   const { t } = useTranslation('parametres');
   return (
     <Section id="activity-types" title={t('activityTypes.section')}>
-      <Box title={t('activityTypes.title')} desc={t('activityTypes.help')}>
+      <Box title={t('activityTypes.title')} info={t('activityTypes.help')}>
         <ActivityTypesBox />
       </Box>
     </Section>
@@ -420,7 +442,7 @@ export function PlanSection() {
   const totalQuota = monthlyAiDocs + extraAiDocs;
   return (
     <Section id="plan" title={t('general.planSection')}>
-      <Box title={t('general.planCurrent', { tier: t(`general.planTier.${planTier}`) })} desc={t('general.planHelp')}>
+      <Box title={t('general.planCurrent', { tier: t(`general.planTier.${planTier}`) })} info={t('general.planHelp')}>
         <div className="o-settings__desc">{t('general.planLogins', { used: activeLogins, max: maxLogins ?? '∞' })}</div>
         <div className="o-settings__desc">
           {t('general.planAiDocs', { used: usedAiDocs, quota: totalQuota })}
@@ -492,7 +514,7 @@ function AiLinksBand() {
   const granted = usePermissions();
   return (
     <Section id="ai-links" title={t('general.aiLinks')}>
-      <Box title={t('general.aiLinks')} desc={t('general.aiLinksHelp')}>
+      <Box title={t('general.aiLinks')} info={t('general.aiLinksHelp')}>
         <div className="mo-setnav__links">
           <Go to="/a/parametres/mes-connexions-ia">{t('menu.mes-connexions-ia')}</Go>
           {granted.has('ai_log.view') && <Go to="/a/parametres/connexions-ia">{t('menu.connexions-ia')}</Go>}

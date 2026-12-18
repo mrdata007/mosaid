@@ -271,7 +271,17 @@ describe('pay tab W4-2: seniority reference date, gérant profile', { timeout: 6
     await openTab(user);
     await user.click(await screen.findByRole('button', { name: 'Modifier les conditions' }));
     const d = await screen.findByRole('dialog', { name: /^Conditions de paie de / });
-    expect(within(d).getByText(/Proposée : la date d'embauche/)).toBeInTheDocument();
+    // 2026-12-18 info sweep: the rule stays written; how the date is proposed is behind the "i"
+    expect(within(d).getByText("Le nouveau taux vaut pour tout le mois de l'anniversaire. Vide : pas de prime d'ancienneté.")).toBeVisible();
+    const proposed = within(d).getByText(/Proposée : la date d'embauche/);
+    expect(proposed).not.toBeVisible();
+    await user.click(within(d).getByRole('button', { name: 'Information : Date de référence ancienneté' }));
+    expect(proposed).toBeVisible();
+    await user.click(within(d).getByRole('button', { name: 'Information : Date de référence ancienneté' }));
+    expect(within(d).getByText('Profil confidentiel : seul le propriétaire modifie ses conditions.')).toBeVisible();
+    await user.click(within(d).getByRole('button', { name: 'Information : Profil de paie' }));
+    expect(within(d).getByText(/sur le compte des rémunérations des gérants \(61715 par défaut\)/)).toBeVisible();
+    await user.click(within(d).getByRole('button', { name: 'Information : Profil de paie' }));
     expect(within(d).queryByLabelText('Assujetti CNSS')).toBeNull();
     await user.selectOptions(within(d).getByLabelText('Profil de paie'), 'gerant');
     const cnss = within(d).getByLabelText('Assujetti CNSS');

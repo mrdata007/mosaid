@@ -1,7 +1,7 @@
 // Accueil (owner home, plan 4b Block 4 L3; Ali decision 19): which figures are asked by right, the tiles made from
 // the server's answers (a null section = no tile, never a 0), the list each tile opens, the next tender dates with
 // their J-n chip, the loading / empty / error states, the first tile of the grid and the "page d'accueil" choice.
-import { accountingDashboard, moneyDirectorAccess, moneyFinanceWeekly, moneyWeekly, moneyWeeklyEmail, receivablesAging, activitiesMySummary, attendanceList, driveDocumentsList, marchesRecoDigest, meCompany, mePermissions, projectsList, purchaseOrdersKpis, siteRequestsList, stockReorder, tendersList } from '@erp/contract';
+import { accountingDashboard, planStatus, moneyDirectorAccess, moneyFinanceWeekly, moneyWeekly, moneyWeeklyEmail, receivablesAging, activitiesMySummary, attendanceList, driveDocumentsList, marchesRecoDigest, meCompany, mePermissions, projectsList, purchaseOrdersKpis, siteRequestsList, stockReorder, tendersList } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { readFileSync } from 'node:fs';
@@ -14,7 +14,7 @@ import { SessionGate } from '../../../auth/SessionGate';
 import { setLanguage } from '../../../i18n';
 import { appRoutes } from '../../../router';
 import { ShellConfigProvider } from '../../../shell/context';
-import { companyServer } from '../../fixtures';
+import { companyServer, PLAN_ACTIVE } from '../../fixtures';
 import { APPS, firstAction, visibleApps } from '../../registry';
 import { checksWaitingAny } from '../../verification/logic';
 import { ACCUEIL } from '../app';
@@ -46,9 +46,10 @@ function renderAt(path: string, permissions: string[], first: FixtureEntry[] = [
   return { router, queryClient, user: userEvent.setup(), asked, input, inputs };
 }
 
+// Option A (2026-12-17): the money row, the waiting cards of Aujourd'hui, then Autres chiffres, in page order
 async function tileIds(): Promise<string[]> {
-  await screen.findByRole('list', { name: 'Chiffres du jour' });
-  return [...document.querySelectorAll('.o-accueil__grid [data-tile]')].map((e) => e.getAttribute('data-tile') ?? '');
+  await waitFor(() => expect(document.querySelector('.o-home__today')).not.toBeNull());
+  return [...document.querySelectorAll('.o-homepage [data-tile]')].map((e) => e.getAttribute('data-tile') ?? '').filter((id) => !id.startsWith('calc'));
 }
 const tile = (id: string) => document.querySelector(`[data-tile="${id}"]`) as HTMLElement;
 
@@ -77,7 +78,8 @@ describe('Mosaid Finance access', () => {
     const cash = fixture(moneyDirectorAccess, {
       owner: false, enabled: true, weekly: false, receivables: false, exposure: false, cash: true,
     });
-    const { inputs } = renderAt('/a/accueil/accueil', ['cash.view', 'payments.view', 'supplier_payments.view'], [cash]);
+    // 2026-12-18: the 13-week page (the cash forecast) needs a known plan that includes it
+    const { inputs } = renderAt('/a/accueil/accueil', ['cash.view', 'payments.view', 'supplier_payments.view'], [cash, fixture(planStatus, { ...PLAN_ACTIVE, tier: 'marches' })]);
     await waitFor(() => expect(document.querySelector('.o-accueil a[href="/a/finance/tresorerie"]')).toHaveTextContent('Mosaid Finance'));
     expect(document.querySelector('a[href="/a/finance/resume"]')).toBeNull();
     expect(inputs(moneyFinanceWeekly.name)).toEqual([]);
@@ -316,7 +318,7 @@ describe('Accueil page', () => {
 
   it('owner: the nine tiles, figures from the server, each a link to its list', async () => {
     const { asked } = renderAt('/a/accueil/accueil', [...OWNER, 'collection.view']);
-    await waitFor(async () => expect(await tileIds()).toEqual(['owed', 'owe', 'cash', 'check', 'tenders', 'reco', 'purchases', 'stock', 'sites']));
+    await waitFor(async () => expect(await tileIds()).toEqual(['cash', 'owed', 'owe', 'next', 'check', 'purchases', 'stock', 'tenders', 'sites', 'reco']));
     const owed = tile('owed');
     expect(within(owed).getByText('Créances clients')).toBeInTheDocument();
     expect(within(tile('owe')).getByText('Dettes fournisseurs')).toBeInTheDocument();
@@ -339,7 +341,8 @@ describe('Accueil page', () => {
     expect(tile('tenders').querySelector('a')?.getAttribute('href')).toBe('/a/marches/echeances');
     expect(tile('sites').querySelector('a')?.getAttribute('href')).toBe('/a/projet/projets?f=accepted');
     expect(tile('stock').querySelector('a')?.getAttribute('href')).toBe('/a/inventaire/reassort');
-    expect(tile('stock').textContent).toContain('articles sous le minimum');
+    expect(within(tile('stock')).getByText('Stock bas')).toBeInTheDocument();
+    expect(tile('purchases').querySelector('[data-line="orders"]')?.textContent).toContain('à recevoir');
     // Marchés recommandés: the week's picks (big figure), the top 3 with J-n and score, papers, busy weeks, cautions
     const reco = tile('reco');
     expect(within(reco).getByText('Marchés recommandés')).toBeInTheDocument();
@@ -366,8 +369,11 @@ describe('Accueil page', () => {
     const t = tile('expiry');
     expect(within(t).getByText('Lots à surveiller')).toBeInTheDocument();
     expect(t.querySelector('.o-accueil__big')?.textContent).toBe('3');
+    // option A: the state lines stay on the card, under the noun; only the expired lots are red
     expect(t.textContent).toContain('2 lots expirent sous 30 jours');
     expect(t.textContent).toContain('1 lot périmé encore en stock');
+    expect(t.querySelector('[data-line="lotsExpired"][data-danger]')).not.toBeNull();
+    expect(t.querySelector('[data-line="lotsExpiring"][data-danger]')).toBeNull();
     expect(t.querySelector('a')?.getAttribute('href')).toBe('/a/inventaire/lots?f=expiring');
     expect(inputs('stock_lots.list').map((i) => i.filters).sort()).toEqual([['expired'], ['expiring']]);
   });
@@ -412,10 +418,13 @@ describe('Accueil page', () => {
 
   it('ventes: only what sales and payments show; ops of other rights never called', async () => {
     const { asked } = renderAt('/a/accueil/accueil', VENTES_ONLY);
-    await waitFor(async () => expect(await tileIds()).toEqual(['owed', 'sites']));
+    await waitFor(async () => expect(await tileIds()).toEqual(['owed', 'next', 'sites']));
     expect(asked()).toEqual([accountingDashboard.name, projectsList.name].sort());
-    expect(document.querySelector('.design-strip[data-urgent] a')).toHaveClass('o-btn--primary');
-    expect(document.querySelector('.o-accueil-today header a')).toHaveClass('o-btn--secondary');
+    // one primary action on the page: Nouveau devis at the top; the late-invoices button is secondary
+    expect(document.querySelector('.design-strip[data-urgent] a')).toHaveClass('o-btn--secondary');
+    expect(document.querySelector('.o-home__head a')).toHaveClass('o-btn--primary');
+    expect(document.querySelector('.o-home__head a')?.getAttribute('href')).toBe('/a/ventes/devis/new');
+    expect(document.querySelectorAll('.o-homepage .o-btn--primary')).toHaveLength(1);
     // no "Dettes fournisseurs" / "Trésorerie" text drawn at all, and no 0 amount in their place
     expect(screen.queryByText('Dettes fournisseurs')).toBeNull();
     expect(screen.queryByText('Trésorerie')).toBeNull();
@@ -430,9 +439,9 @@ describe('Accueil page', () => {
 
   it('employees.edit: the photos to take, opening Employés › Photo manquante', async () => {
     renderAt('/a/accueil/accueil', ['employees.view', 'employees.edit']);
-    await waitFor(async () => expect(await tileIds()).toEqual(['sites', 'photos']));
+    await waitFor(async () => expect(await tileIds()).toEqual(['photos', 'sites']));
     expect(tile('photos').querySelector('.o-accueil__big')?.textContent).toBe('3');
-    expect(tile('photos').textContent).toContain('employés sans photo');
+    expect(within(tile('photos')).getByText('Photos à prendre')).toBeInTheDocument();
     expect(tile('photos').querySelector('a')?.getAttribute('href')).toBe('/a/employes/photo-manquante');
   });
 
@@ -445,13 +454,17 @@ describe('Accueil page', () => {
     expect(act.querySelector('.o-accueil__big')?.textContent).toBe('2');
     expect(act.textContent).toContain('1 en retard');
     expect(act.textContent).toContain("1 pour aujourd'hui");
+    expect(act.querySelector('[data-line="activitiesOverdue"][data-danger]')).not.toBeNull();
+    expect(act.querySelector('[data-line="activitiesToday"][data-danger]')).toBeNull();
     expect(act.querySelector('a')).toBeNull();
     expect(tile('attendance').querySelector('a')?.getAttribute('href')).toBe('/a/pointage/a-valider');
-    expect(tile('attendance').textContent).toContain('feuilles signées en attente');
+    expect(within(tile('attendance')).getByText('Pointage à valider')).toBeInTheDocument();
     expect(tile('requests').querySelector('a')?.getAttribute('href')).toBe('/a/chantiers/demandes?f=demande');
     expect(tile('requests').querySelector('.o-accueil__big')?.textContent).toBe('2');
     expect(tile('papers').querySelector('a')?.getAttribute('href')).toBe('/a/documents/pieces?f=expiring,expired');
-    expect(tile('papers').textContent).toContain('pièces expirées ou qui expirent bientôt');
+    expect(within(tile('papers')).getByText('Pièces à renouveler')).toBeInTheDocument();
+    expect(tile('papers').querySelector('[data-line="papers"]')?.textContent).toBe('Expirent bientôt');
+    expect(tile('papers').querySelector('[data-line="papers"][data-danger]')).toBeNull();
     expect(tile('papers').querySelector('.o-accueil__big[data-danger]')).toBeNull();
     // the counting calls ask exactly what the opened lists show
     expect(input(attendanceList.name)).toMatchObject({ statuses: ['signe'], limit: 200 });
@@ -466,6 +479,7 @@ describe('Accueil page', () => {
     expect(tile('attendance').querySelector('.o-accueil__big')?.textContent).toBe('200+');
     expect(tile('papers').querySelector('.o-accueil__big')?.textContent).toBe('5');
     expect(tile('papers').querySelector('.o-accueil__big[data-danger]')).not.toBeNull();
+    expect(tile('papers').querySelector('[data-line="papers"][data-danger]')?.textContent).toBe('Pièces expirées');
     expect(inputs(driveDocumentsList.name).map((i) => i.filters)).toEqual([['expiring', 'expired']]);
   });
 
@@ -588,7 +602,7 @@ describe('G5 home: amounts never cut, the late figure once, next receipts', () =
 
   it('the overdue amount is on the page once (the red strip), not in the tile nor the side card', async () => {
     renderAt('/a/accueil/accueil', OWNER);
-    await screen.findByText('Prochains encaissements', {}, { timeout: 10_000 });
+    await screen.findByText('Encaissements', {}, { timeout: 10_000 });
     await waitFor(() => expect(document.querySelector('[data-next="month"]')).not.toBeNull());
     const late = '9 600,00 DH';
     const text = money(document.querySelector('.o-accueil')?.textContent);
@@ -599,31 +613,36 @@ describe('G5 home: amounts never cut, the late figure once, next receipts', () =
 
   it('"Prochains encaissements": next 30 days big, next 7 days and later, opens the unpaid invoices; asked at today + 7 and + 30', async () => {
     const { inputs } = renderAt('/a/accueil/accueil', OWNER);
-    const card = (await screen.findByText('Prochains encaissements', {}, { timeout: 10_000 })).closest('section') as HTMLElement;
+    const card = (await screen.findByText('Encaissements', {}, { timeout: 10_000 })).closest('li') as HTMLElement;
     await waitFor(() => expect(card.querySelector('[data-next="month"]')).not.toBeNull());
     expect(money(card.querySelector('[data-next="month"]')?.textContent)).toBe('15 500,00 DH');
     expect(card.textContent).toContain('À encaisser dans les 30 prochains jours');
     expect(money(card.querySelector('[data-next="week"]')?.textContent)).toContain('Dans les 7 prochains jours4 500,00 DH');
     expect(money(card.querySelector('[data-next="later"]')?.textContent)).toContain('Après 30 jours20 075,50 DH');
-    expect(within(card).getByRole('link', { name: 'Voir les factures à encaisser' }).getAttribute('href')).toBe('/a/comptabilite/factures?f=unpaid');
+    expect(card.textContent).toContain('Sous 30 jours');
+    expect(within(card).getByRole('link', { name: 'Encaissements' }).getAttribute('href')).toBe('/a/comptabilite/factures?f=unpaid');
     expect(inputs(receivablesAging.name).map((i) => i.asOf).sort()).toEqual(Object.values(upcomingAsOf(todayIso())).sort());
   });
 
-  it('"Prochains encaissements": nothing due says so in one line', async () => {
-    renderAt('/a/accueil/accueil', OWNER, [], { aging: { at7: [], at30: [] } });
-    expect(await screen.findByText('Aucune facture client à encaisser prochainement.', {}, { timeout: 10_000 })).toBeInTheDocument();
+  it('"Prochains encaissements": nothing due, no card (no 0,00 DH in the money row)', async () => {
+    const { inputs, queryClient } = renderAt('/a/accueil/accueil', OWNER, [], { aging: { at7: [], at30: [] } });
+    await tileIds();
+    await waitFor(() => expect(inputs(receivablesAging.name)).toHaveLength(2));
+    await waitFor(() => expect(queryClient.isFetching()).toBe(0));
+    await waitFor(() => expect(document.querySelector('[data-next-receipts]')).toBeNull());
+    expect(screen.queryByText('Encaissements')).toBeNull();
   });
 
   it('"Prochains encaissements": a failed read is the error state with Réessayer inside the card', async () => {
     renderAt('/a/accueil/accueil', OWNER, [failure(receivablesAging, 403, 'forbidden')]);
-    const card = (await screen.findByText('Prochains encaissements', {}, { timeout: 10_000 })).closest('section') as HTMLElement;
+    const card = (await screen.findByText('Encaissements', {}, { timeout: 10_000 })).closest('li') as HTMLElement;
     expect(await within(card).findByRole('button', { name: /Réessayer/ }, { timeout: 10_000 })).toBeInTheDocument();
   });
 
   it('"Prochains encaissements": without payments.view there is no card and receivables.aging is never asked', async () => {
     const { inputs } = renderAt('/a/accueil/accueil', CHECKER_ONLY);
     await tileIds();
-    expect(screen.queryByText('Prochains encaissements')).toBeNull();
+    expect(screen.queryByText('Encaissements')).toBeNull();
     expect(inputs(receivablesAging.name)).toEqual([]);
   });
 
@@ -655,7 +674,7 @@ describe('G5 home: amounts never cut, the late figure once, next receipts', () =
       expect(money(fit.getAttribute('title'))).toBe('23 663 512,40 DH');
       expect(fit.style.getPropertyValue('--o-fit-chars')).toBe('16');
       expect(fit.querySelectorAll('wbr')).toHaveLength(2);
-      const card = (await screen.findByText('التحصيلات القادمة', {}, { timeout: 10_000 })).closest('section') as HTMLElement;
+      const card = (await screen.findByText('التحصيلات', {}, { timeout: 10_000 })).closest('li') as HTMLElement;
       await waitFor(() => expect(card.querySelector('[data-next="month"] .o-fit')).not.toBeNull());
       expect(card.querySelector('[data-next="month"] .o-fit')?.getAttribute('dir')).toBe('ltr');
       expect(money(card.querySelector('[data-next="month"]')?.textContent)).toBe('15 500,00 DH');

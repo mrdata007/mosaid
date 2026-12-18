@@ -595,6 +595,9 @@ services:
       N8N_LIFECYCLE_URL: ${N8N_LIFECYCLE_URL:-}
       N8N_DEMO_LEAD_URL: ${N8N_DEMO_LEAD_URL:-}
       N8N_LIFECYCLE_KEY: ${N8N_LIFECYCLE_KEY:-}
+      # 2026-12-18: with RECOVERY_EMAIL_URL / _KEY / _AUTH / _FORMAT and MAIL_TEMPLATE_IDS above (the api's own Brevo settings) the
+      # lifecycle e-mails go straight to Brevo, not to n8n. LIFECYCLE_MAIL_VIA=n8n forces the n8n path.
+      LIFECYCLE_MAIL_VIA: ${LIFECYCLE_MAIL_VIA:-}
       # Same switch as api. The sender also requires the lifecycle webhook and owner consent.
       WEEKLY_MONEY_EMAIL: ${WEEKLY_MONEY_EMAIL:-off}
       RECOVERY_EMAIL_FORMAT: ${RECOVERY_EMAIL_FORMAT:-}

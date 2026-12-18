@@ -24,7 +24,8 @@ import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 import { usePlan } from '../../plan/context';
-import { ProfilePanel } from './ProfilePanel';
+import { UpcomingPanel } from './ProfilePanel';
+import { HomeCard } from './HomeCard';
 import { CostBasisNotice } from './CostBasisNotice';
 import { AccueilGuideCard } from '../../onboarding/GuideEntry';
 import { AccueilInstallCard } from '../../pwa/InstallCard';
@@ -78,6 +79,7 @@ import {
   type Sources,
   type Tile,
   type TileIcon,
+  type TileId,
   type TileLine,
 } from './logic';
 import './accueil.css';
@@ -351,50 +353,156 @@ export function InvoicingAutoNotice({ show }: { show: boolean }) {
   );
 }
 
-function Today({ tiles, receipts, hasUrgentAction }: { tiles: Tile[]; receipts: boolean; hasUrgentAction: boolean }) {
-  const { t } = useTranslation('accueil');
-  const granted = usePermissions();
-  const { apps } = useShellConfig();
-  const path = (app: string, action: string) => targetUrl(apps, granted, { app, action });
-  const quotes = granted.has('sales.manage') && path('ventes', 'devis');
-  const stock = granted.has('stock.post') && path('inventaire', 'ajustements');
-  const inbox = path('inbox', 'boite');
-  const attendance = path('pointage', 'appel');
-  const calculator = path('calculateur', 'calculs');
-  const purchases = tiles.find(tile => tile.id === 'purchases');
-  const waiting = purchases?.big?.kind === 'count' ? purchases.big.n : 0;
-  const checks = tiles.find(tile => tile.id === 'check');
-  const pending = checks?.big?.kind === 'count' ? checks.big.n : 0;
-  const tasks = (waiting > 0 && purchases?.to) || (pending > 0 && checks?.to);
-  if (!receipts && !tasks && !quotes && !stock && !inbox && !attendance && !calculator) return null;
+/** The waiting things of "Aujourd'hui" (number first); the others are the money row or "Autres chiffres". */
+const TASK_IDS: readonly TileId[] = ['check', 'activities', 'attendance', 'requests', 'papers', 'purchases', 'stock', 'expiry', 'photos'];
+/** A late line short enough for the card ("1 en retard"); the others stay behind the tile's own list. */
+/** The state lines a waiting card says under its noun (red only when late or expired); the other lines only repeat the noun. */
+const TASK_LINES: readonly TileLine['key'][] = ['orders', 'late', 'activitiesOverdue', 'activitiesToday', 'lotsExpired', 'lotsExpiring'];
+
+const count = (tile: Tile) => (tile.big?.kind === 'count' ? tile.big.n : 0);
+const bigCount = (tile: Tile, atLeast: (n: number) => string) =>
+  tile.big?.kind === 'count' ? (tile.big.atLeast ? atLeast(tile.big.n) : formatNumber0(tile.big.n)) : '';
+const tileIcon = (id: TileId) => {
+  const Icon = ICONS[TILE_ICON[id]];
+  return <Icon />;
+};
+
+function LineList({ lines }: { lines: TileLine[] }) {
   return (
-    <section className="o-accueil-today" aria-label={t('today.title')}>
+    <ul className="o-accueil__lines">
+      {lines.map((l) => (
+        <Line key={l.key} line={l} />
+      ))}
+    </ul>
+  );
+}
+
+/** Money row: Trésorerie, Créances clients, Dettes fournisseurs (Prochains encaissements is NextReceipts). A figure at 0
+ * with no document behind it has no card (a new company does not see a wall of 0,00 DH). */
+function MoneyCard({ tile }: { tile: Tile }) {
+  const { t } = useTranslation('accueil');
+  const centimes = tile.big?.kind === 'money' ? tile.big.centimes : 0;
+  const docs = tile.lines.find((l) => l.key === 'invoices' || l.key === 'bills')?.count ?? 0;
+  const late = tile.lines.find((l) => l.key === 'late');
+  if (tile.id === 'cash') {
+    const bank = tile.lines.some((l) => l.key === 'bank');
+    if (centimes === 0 && !bank) return null;
+    const first = tile.lines[0]!;
+    return (
+      <HomeCard
+        id="cash"
+        kind="figure"
+        icon={tileIcon('cash')}
+        title={t('tile.cash')}
+        big={<FitMoney centimes={centimes} />}
+        sub={<span data-line={first.key}>{first.key === 'bankAsOf' ? t('line.bankAsOf', { date: first.date ? formatDateValue(first.date) : '' }) : t('figure.bankMissing')}</span>}
+        to={tile.to}
+        hint={tile.lines.length > 1 ? <LineList lines={tile.lines.filter((l) => l.key !== first.key)} /> : undefined}
+      />
+    );
+  }
+  if (centimes === 0 && docs === 0) return null;
+  return (
+    <HomeCard
+      id={tile.id}
+      kind="figure"
+      icon={tileIcon(tile.id)}
+      title={t(`tile.${tile.id}`)}
+      big={<FitMoney centimes={centimes} />}
+      sub={late ? t('line.late', { count: late.count ?? 0 }) : tile.id === 'owed' ? t('line.invoices', { count: docs }) : t('figure.bills', { count: docs })}
+      subDanger={Boolean(late)}
+      to={tile.to}
+      hint={late || tile.id === 'owe' ? <LineList lines={tile.lines} /> : undefined}
+    />
+  );
+}
+
+function TaskCard({ tile }: { tile: Tile }) {
+  const { t } = useTranslation('accueil');
+  // papers: one read says whether at least one paper has already expired (the tile is then red)
+  const lines: { key: string; text: string; danger: boolean }[] =
+    tile.id === 'papers'
+      ? [{ key: 'papers', text: t(tile.danger ? 'line.papersExpired' : 'line.papersSoon'), danger: Boolean(tile.danger) }]
+      : tile.lines
+          .filter((l) => TASK_LINES.includes(l.key))
+          .map((l) => ({ key: l.key, text: t(`line.${l.key}`, { count: l.count ?? 0 }), danger: Boolean(l.danger) }));
+  return (
+    <HomeCard
+      id={tile.id}
+      kind="task"
+      icon={tileIcon(tile.id)}
+      title={t(`tile.${tile.id}`)}
+      big={<FitText text={bigCount(tile, (n) => t('atLeast', { count: n }))} />}
+      sub={
+        lines.length > 0
+          ? lines.map((l) => (
+              <span key={l.key} className="o-home-card__line" data-line={l.key} data-danger={l.danger || undefined}>
+                {l.text}
+              </span>
+            ))
+          : undefined
+      }
+      danger={tile.danger}
+      to={tile.to}
+    />
+  );
+}
+
+/** Marchés : prochaines dates. A list, not a table: on a phone the reference sits over the buyer (never cut mid-word). */
+function TendersPanel({ tile }: { tile: Tile }) {
+  const { t } = useTranslation('accueil');
+  return (
+    <section className="o-home-panel o-home-dates" data-tile="tenders" aria-label={t('tile.tenders')}>
       <header>
-        <h2>{t('today.title')}</h2>
-        {quotes && <Link className={hasUrgentAction ? 'o-btn o-btn--secondary' : 'o-btn o-btn--primary'} to={quotes + '/new'}><PlusIcon />{t('today.quote')}</Link>}
+        <h3>{t('tile.tenders')}</h3>
+        {tile.to && (
+          <Link className="o-home-link" to={tile.to}>
+            {t('seeAll')}
+          </Link>
+        )}
       </header>
-      <div className="o-accueil-today__grid">
-        {(receipts || tasks) && (
-          <div className="o-accueil-today__tasks">
-            {waiting > 0 && purchases?.to && (
-              <Link to={purchases.to}><TruckIcon /><strong>{formatNumber0(waiting)}</strong>{t('line.orders', { count: waiting })}</Link>
-            )}
-            {pending > 0 && checks?.to && (
-              <Link to={checks.to}><CheckIcon />{t('line.checks', { count: pending })}{DOT}{t('tile.check')}</Link>
-            )}
-            {receipts && <NextReceipts to={targetUrl(apps, granted, TARGETS.owed)} />}
-          </div>
-        )}
-        {(stock || inbox || attendance || calculator) && (
-          <nav aria-label={t('today.shortcuts')}>
-            {stock && <Link to={stock + '/new'} state={{ scope: 'area' }}><LayersIcon />{t('today.stock')}</Link>}
-            {inbox && <Link to={inbox}><PaperclipIcon />{t('today.inbox')}</Link>}
-            {attendance && <Link to={attendance}><PersonIcon />{t('today.attendance')}</Link>}
-            {calculator && <Link to={calculator}><InvoiceIcon />{t('today.calculate')}</Link>}
-          </nav>
-        )}
-      </div>
+      {tile.deadlines?.length ? (
+        <ul>
+          {tile.deadlines.map((d) => (
+            <li key={d.id}>
+              <Link className="o-accueil__ref" to={'/a/marches/appels-offres/' + d.id}>
+                <bdi dir="ltr">{d.reference}</bdi>
+              </Link>
+              <span className="o-accueil__buyer">{d.buyerName}</span>
+              <Chip d={d} />
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="o-accueil__none">{t('line.noDeadline')}</p>
+      )}
     </section>
+  );
+}
+
+/** Marchés recommandés: the number and one line; the picks and the other lines behind the "i". */
+function RecoCard({ tile }: { tile: Tile }) {
+  const { t } = useTranslation('accueil');
+  const [first, ...rest] = tile.lines;
+  const firstText = first ? <Line line={first} /> : undefined;
+  return (
+    <HomeCard
+      id="reco"
+      kind="stat"
+      icon={tileIcon('reco')}
+      title={t('tile.reco')}
+      big={tile.big ? <FitText text={bigCount(tile, (n) => t('atLeast', { count: n }))} /> : null}
+      sub={firstText && <ul className="o-accueil__lines">{firstText}</ul>}
+      to={tile.to}
+      hint={
+        (tile.picks?.length || rest.length) && tile.big ? (
+          <>
+            {tile.picks && <Picks picks={tile.picks} />}
+            {rest.length > 0 && <LineList lines={rest} />}
+          </>
+        ) : undefined
+      }
+    />
   );
 }
 
@@ -485,19 +593,13 @@ export function AccueilPage() {
   const urgentTarget = chase ?? (urgent ? targetUrl(apps, granted, { app: 'comptabilite', action: 'factures', query: 'f=overdue' }) : null);
   const financeApp = apps.find(app => app.id === 'finance');
   const finance = financeApp && grantsApp(granted, financeApp) ? firstAction(financeApp, granted) : null;
-  const today = (
-    <>
-      <Today tiles={tiles} hasUrgentAction={Boolean(urgentTarget)} receipts={w.dashboard && Boolean(dash.data?.sales) && granted.has('payments.view')} />
-      <aside className="design-work-side" aria-label={shellText('profile')}>
-        <ProfilePanel canSeeActivities={w.activities} />
-        <TalkToSaid card primary={!w.dashboard || !urgentStrip(dash.data?.sales)} />
-      </aside>
-      {finance && <Link className="o-btn o-btn--secondary" to={`/a/finance/${finance}`}><FinanceName /></Link>}
-    </>
-  );
-  const body = () => {
+  const receipts = w.dashboard && Boolean(dash.data?.sales) && granted.has('payments.view');
+  const path = (app: string, action: string) => targetUrl(apps, granted, { app, action });
+  const quotes = granted.has('sales.manage') && path('ventes', 'devis');
+
+  // Stubs (replica gates): the old page, unchanged.
+  const stubBody = () => {
     const failed = asked.filter((q) => q.isError);
-    const headlineTiles = tiles.filter((tile) => tile.big).slice(0, 4);
     const retry = () => failed.forEach((q) => void q.refetch());
     const pending = asked.some((q) => q.isPending) || (w.tenders && reco.isPending);
     if (!tiles.length && pending) return <Loading rows={4} />;
@@ -513,33 +615,140 @@ export function AccueilPage() {
             </button>
           </p>
         )}
-        {showStubs() ? (
-          <ul className="o-accueil__grid" aria-busy={pending} aria-label={t('tiles')}>
-            {tiles.map((tile) => (
-              <TileView key={tile.id} tile={tile} />
+        <ul className="o-accueil__grid" aria-busy={pending} aria-label={t('tiles')}>
+          {tiles.map((tile) => (
+            <TileView key={tile.id} tile={tile} />
+          ))}
+        </ul>
+      </>
+    );
+  };
+
+  // 2026-12-17, option A "Aujourd'hui d'abord": money row, Aujourd'hui (late invoices + waiting cards), Raccourcis,
+  // Autres chiffres. Every block shows only what this person may see; no figure appears twice on the page.
+  const body = () => {
+    const failed = asked.filter((q) => q.isError);
+    const retry = () => failed.forEach((q) => void q.refetch());
+    const pending = asked.some((q) => q.isPending) || (w.tenders && reco.isPending);
+    const byId = (id: TileId) => tiles.find((tile) => tile.id === id);
+    const money = (['cash', 'owed', 'owe'] as const).map(byId).filter((tile): tile is Tile => Boolean(tile));
+    const tasks = TASK_IDS.map(byId).filter((tile): tile is Tile => Boolean(tile) && count(tile!) > 0);
+    const tenderTile = byId('tenders');
+    const recoTile = byId('reco');
+    const sitesTile = byId('sites');
+    const stockPath = granted.has('stock.post') && path('inventaire', 'ajustements');
+    const inbox = path('inbox', 'boite');
+    const attendance = path('pointage', 'appel');
+    const calculator = path('calculateur', 'calculs');
+    const pills = [
+      stockPath && <Link key="stock" className="o-home-pill" to={stockPath + '/new'} state={{ scope: 'area' }}><LayersIcon />{t('today.stock')}</Link>,
+      inbox && <Link key="inbox" className="o-home-pill" to={inbox}><PaperclipIcon />{t('today.inbox')}</Link>,
+      attendance && <Link key="attendance" className="o-home-pill" to={attendance}><PersonIcon />{t('today.attendance')}</Link>,
+      calculator && <Link key="calculate" className="o-home-pill" to={calculator}><InvoiceIcon />{t('today.calculate')}</Link>,
+      finance && <Link key="finance" className="o-home-pill" to={`/a/finance/${finance}`}><StackIcon /><FinanceName /></Link>,
+    ].filter(Boolean);
+    const more = granted.has('sales.view') || tenderTile || recoTile || (sitesTile && count(sitesTile) > 0) || granted.has('calc.use') || w.activities;
+    if (!tiles.length && pending) return <Loading rows={4} />;
+    if (tiles.length === 0 && failed.length > 0) return <ErrorState error={failed[0]!.error} onRetry={retry} />;
+    if (tiles.length === 0 && pills.length === 0 && !more) return <Empty title={t('empty')} help={t('emptyHelp')} action={{ label: shellText('apps'), onClick: () => void navigate('/apps') }} />;
+    const waiting = tasks.length + (urgent ? 1 : 0);
+    return (
+      <>
+        {failed.length > 0 && (
+          <p className="o-accueil__partial" role="alert">
+            <span>{t('partial')}</span>
+            <button type="button" className="o-btn o-btn--secondary o-accueil__retry" onClick={retry}>
+              {t('retry')}
+            </button>
+          </p>
+        )}
+        {(money.length > 0 || receipts) && (
+          <ul className="o-accueil__grid o-home__money" aria-busy={pending} aria-label={t('tiles')}>
+            {money.map((tile) => (
+              <MoneyCard key={tile.id} tile={tile} />
             ))}
+            {receipts && <NextReceipts to={targetUrl(apps, granted, TARGETS.owed)} />}
           </ul>
-        ) : (
-          <>
-            <ul className="o-accueil__grid design-metrics" aria-busy={pending} aria-label={t('tiles')}>
-              {headlineTiles.map((tile) => (
-                <TileView key={tile.id} tile={tile} />
+        )}
+        <div className="o-home__money-extra">
+          <ErrorBoundary fallback={() => null}>
+            <FinanceWeekTile />
+          </ErrorBoundary>
+          <ErrorBoundary fallback={() => null}>
+            <CashForecastTile />
+          </ErrorBoundary>
+        </div>
+
+        <section className="o-home__today" aria-labelledby="o-home-today">
+          <header className="o-home__sechead">
+            <h2 id="o-home-today">{t('today.title')}</h2>
+            {waiting > 0 && <span className="o-home__count" aria-label={t('home.waiting', { count: waiting })}>{formatNumber0(waiting)}</span>}
+          </header>
+          {urgent && (
+            <div className="design-strip o-home__late" data-urgent="">
+              <span className="o-home-card__icon" aria-hidden="true"><InvoiceIcon /></span>
+              <div className="o-bureau-priority">
+                <span>{t('bureau.priority')}</span>
+                <h3>{t('urgent', { count: urgent.count })}</h3>
+              </div>
+              <strong className="o-bureau-due" style={fitStyle(formatMoney(urgent.centimes))}>
+                <Money centimes={urgent.centimes} />
+              </strong>
+              {urgentTarget && (
+                <Link className="o-btn o-btn--secondary" to={urgentTarget}>
+                  {chase ? t('chaseOverdue') : t('reviewOverdue')}
+                </Link>
+              )}
+            </div>
+          )}
+          {tasks.length > 0 ? (
+            <ul className="o-accueil__grid o-home__tasks" aria-label={t('today.title')}>
+              {tasks.map((tile) => (
+                <TaskCard key={tile.id} tile={tile} />
               ))}
             </ul>
-            {today}
-            {granted.has('sales.view') && (
-              <Suspense fallback={<Loading rows={3} />}>
-                <SalesPanel />
-              </Suspense>
+          ) : (
+            !urgent && !pending && <p className="o-home__none">{t('home.nothing')}</p>
+          )}
+        </section>
+
+        {/* the voice pill draws nothing when voice is off: an empty row hides the whole block (CSS :empty) */}
+        <section className="o-home__shortcuts" aria-labelledby="o-home-shortcuts">
+          <h2 id="o-home-shortcuts">{t('today.shortcuts')}</h2>
+          <nav className="o-home__pills" aria-label={t('today.shortcuts')}>
+            {pills}
+            <TalkToSaid primary={false} />
+          </nav>
+        </section>
+
+        {more && (
+          <section className="o-home__more" aria-labelledby="o-home-more">
+            <h2 id="o-home-more">{t('moreFigures')}</h2>
+            {(granted.has('sales.view') || tenderTile) && (
+              <div className="o-home__pair">
+                {granted.has('sales.view') && (
+                  <Suspense fallback={<Loading rows={3} />}>
+                    <SalesPanel />
+                  </Suspense>
+                )}
+                {tenderTile && <TendersPanel tile={tenderTile} />}
+              </div>
             )}
-            <ul className="o-accueil__grid design-other-tiles" aria-label={t('moreFigures')}>
-              {tiles
-                .filter((tile) => !headlineTiles.includes(tile))
-                .map((tile) => (
-                  <TileView key={tile.id} tile={tile} />
-                ))}
-            </ul>
-          </>
+            <div className="o-home__trio">
+              <ErrorBoundary fallback={() => null}>
+                <CalcTiles />
+              </ErrorBoundary>
+              {(sitesTile && count(sitesTile) > 0) || recoTile ? (
+                <ul className="o-accueil__grid o-home__stats" aria-label={t('moreFigures')}>
+                  {sitesTile && count(sitesTile) > 0 && (
+                    <HomeCard id="sites" kind="stat" icon={tileIcon('sites')} title={t('tile.sites')} big={<FitText text={bigCount(sitesTile, (n) => t('atLeast', { count: n }))} />} to={sitesTile.to} />
+                  )}
+                  {recoTile && <RecoCard tile={recoTile} />}
+                </ul>
+              ) : null}
+            </div>
+            {w.activities && <UpcomingPanel />}
+          </section>
         )}
       </>
     );
@@ -549,7 +758,6 @@ export function AccueilPage() {
     <div className="o-accueil-view">
       {showStubs() && <ControlPanel start={<Breadcrumbs crumbs={a.crumbs} />} end={<StartToggle />} />}
       <div className="o-content o-accueil">
-        {!showStubs() && <h1 className="o-home-title">{t('bureau.overview')}</h1>}
         {showStubs() ? (
           <>
             <TalkToSaid />
@@ -564,50 +772,28 @@ export function AccueilPage() {
             <ErrorBoundary fallback={() => null}>
               <CalcTiles />
             </ErrorBoundary>
-            {body()}
+            {stubBody()}
           </>
         ) : (
-          <div className="design-workspace o-bureau-home">
-            <div className="design-work-main">
-              {company.data?.isOwner === true && company.data.recoveryNumberingHold && <RecoveryNumberingNotice />}
-              <InvoicingAutoNotice show={company.data?.invoicingAutoNotice === true} />
-              {guide}
-              {install}
-              {urgent && (
-                <div className="design-strip" data-urgent="">
-                  <div className="o-bureau-priority">
-                    <span>{t('bureau.priority')}</span>
-                    <h2>{t('urgent', { count: urgent.count })}</h2>
-                  </div>
-                  <strong className="o-bureau-due" style={fitStyle(formatMoney(urgent.centimes))}>
-                    <Money centimes={urgent.centimes} />
-                  </strong>
-                  {urgentTarget && (
-                    <Link className="o-btn o-btn--primary" to={urgentTarget}>
-                      {chase ? t('chaseOverdue') : t('reviewOverdue')}
-                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                        <path d="M4 12h16m-7-7 7 7-7 7" />
-                      </svg>
-                    </Link>
-                  )}
-                </div>
+          <div className="o-homepage">
+            <header className="o-home__head">
+              <h1 className="o-home-title">{t('bureau.overview')}</h1>
+              {quotes && (
+                <Link className="o-btn o-btn--primary" to={quotes + '/new'}>
+                  <PlusIcon />
+                  {t('today.quote')}
+                </Link>
               )}
-              {!tiles.length && today}
-              <CostBasisNotice company={company.data} settingsPath={targetUrl(apps, granted, { app: 'comptabilite', action: 'parametres' })} />
-              <ErrorBoundary fallback={() => null}>
-                <FinanceWeekTile />
-              </ErrorBoundary>
-              <ErrorBoundary fallback={() => null}>
-                <CashForecastTile />
-              </ErrorBoundary>
-              <ErrorBoundary fallback={() => null}>
-                <CalcTiles />
-              </ErrorBoundary>
-              {body()}
-            </div>
+            </header>
+            {company.data?.isOwner === true && company.data.recoveryNumberingHold && <RecoveryNumberingNotice />}
+            <InvoicingAutoNotice show={company.data?.invoicingAutoNotice === true} />
+            {guide}
+            {install}
+            <CostBasisNotice company={company.data} settingsPath={targetUrl(apps, granted, { app: 'comptabilite', action: 'parametres' })} />
+            {body()}
+            <StartToggle />
           </div>
         )}
-        {!showStubs() && <StartToggle />}
       </div>
     </div>
   );

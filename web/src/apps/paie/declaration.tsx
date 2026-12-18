@@ -34,6 +34,7 @@ import { useLabel, usePermissions } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
 import { Dialog } from '../../views/dialog/Dialog';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
+import { InfoHint } from '../../views/info/InfoHint';
 import { dtsFileNameOf, dtsRefusalOf, filterCommunes, identityGaps, issueKey, remittanceBody, type DtsRefusal, type RemittanceDraft, type RemittanceProblem } from './dts-logic';
 import { useEventFor, useWrite } from './fill';
 import { casablancaToday, yearOf } from './occasional-logic';
@@ -76,12 +77,23 @@ function useDtsWrite() {
   return { busy: w.busy, refusal: code, run, clear: () => setCode(null) };
 }
 
-function Field({ id, label, help, bad, children }: { id: string; label: string; help?: string; bad?: boolean; children: ReactNode }) {
+/** `help` stays written (an instruction, a limit); `info`, a pure explanation, opens from the "i" (2026-12-17). */
+function Field({ id, label, help, info, bad, children }: { id: string; label: string; help?: string; info?: string; bad?: boolean; children: ReactNode }) {
+  const name = (
+    <label className="o-field__label" htmlFor={id}>
+      {label}
+    </label>
+  );
   return (
     <div className="o-field o-pa-field" data-bad={bad || undefined}>
-      <label className="o-field__label" htmlFor={id}>
-        {label}
-      </label>
+      {info ? (
+        <div className="o-field__head">
+          {name}
+          <InfoHint label={label}>{info}</InfoHint>
+        </div>
+      ) : (
+        name
+      )}
       <div className="o-field__value">{children}</div>
       {help && <p className="o-pa-help">{help}</p>}
     </div>
@@ -147,6 +159,7 @@ function FileButtons({ year, ready }: { year: number; ready: boolean }) {
     <div className="o-pa-dts-file">
       <p className="o-pa-note" data-tone="warning">
         {t('dts.verify')}
+        <InfoHint label={t('dts.verifyLabel')}>{t('dts.verifyInfo')}</InfoHint>
       </p>
       <div className="o-pa-occ-actions">
         <button type="button" className="o-btn o-btn--primary" disabled={!ready || busy} aria-busy={busy || undefined} onClick={() => void go('xml')}>
@@ -336,7 +349,7 @@ function DeclarantForm({ d }: { d: Declarant }) {
       </p>
       {canEdit ? (
         <div className="o-pa-form">
-          <Field id={`${id}-commune`} label={t('dts.declarant.commune')} help={t('dts.declarant.communeHelp')}>
+          <Field id={`${id}-commune`} label={t('dts.declarant.commune')} help={t('dts.declarant.communeHelp')} info={t('dts.declarant.communeInfo')}>
             <CommunePicker id={`${id}-commune`} value={commune.code} label={commune.label} onPick={(code, label) => setCommune({ code, label })} />
           </Field>
           <Field id={`${id}-fax`} label={t('dts.declarant.fax')}>
@@ -344,7 +357,7 @@ function DeclarantForm({ d }: { d: Declarant }) {
           </Field>
           <fieldset className="o-pa-fieldset">
             <legend className="o-pa-fieldset__title">{t('dts.declarant.owner')}</legend>
-            <p className="o-pa-help">{t('dts.declarant.ownerHelp')}</p>
+            <InfoHint label={t('dts.declarant.owner')}>{t('dts.declarant.ownerHelp')}</InfoHint>
             <Field id={`${id}-last`} label={t('dts.identity.lastName')}>
               <input id={`${id}-last`} className="o-field__input" autoComplete="off" value={last} onChange={(e) => setLast(e.target.value)} />
             </Field>
@@ -425,7 +438,10 @@ function IdentityDialog({ row, onClose }: { row: Identity; onClose: () => void }
       ]}
     >
       <div className="o-pa-occ-form">
-        <p className="o-pa-help">{t('dts.identity.help')}</p>
+        <p className="o-pa-help">
+          {t('dts.identity.help')}
+          <InfoHint label={t('dts.identity.docType')}>{t('dts.identity.helpInfo')}</InfoHint>
+        </p>
         <Field id={`${id}-last`} label={t('dts.identity.lastName')} bad={tried && bad.last}>
           <input id={`${id}-last`} className="o-field__input" autoComplete="off" aria-invalid={(tried && bad.last) || undefined} value={last} onChange={(e) => setLast(e.target.value)} />
         </Field>
@@ -442,7 +458,7 @@ function IdentityDialog({ row, onClose }: { row: Identity; onClose: () => void }
         <p className="o-pa-help">
           {row.idNumber ? t('dts.identity.idNumber', { number: row.idNumber }) : t('dts.identity.idNumberMissing')}
         </p>
-        <Field id={`${id}-if`} label={t('dts.identity.taxId')} help={t('dts.identity.taxIdHelp')}>
+        <Field id={`${id}-if`} label={t('dts.identity.taxId')} help={t('dts.identity.taxIdHelp')} info={t('dts.identity.taxIdInfo')}>
           <input id={`${id}-if`} className="o-field__input" dir="ltr" inputMode="numeric" autoComplete="off" value={taxId} onChange={(e) => setTaxId(e.target.value)} />
         </Field>
         <Field id={`${id}-ppr`} label={t('dts.identity.ppr')} help={t('dts.identity.pprHelp')}>
@@ -568,7 +584,7 @@ function RemittanceDialog({ year, onClose }: { year: number; onClose: () => void
         <Field id={`${id}-majoration`} label={t('dts.payments.majoration')} bad={problem === 'majoration'} help={t('dts.payments.lateHelp')}>
           <input id={`${id}-majoration`} className="o-field__input o-pa-num-input" dir="ltr" inputMode="decimal" autoComplete="off" value={d.majoration} onChange={(e) => set({ majoration: e.target.value })} />
         </Field>
-        <Field id={`${id}-means`} label={t('dts.payments.means')} help={t('dts.payments.meansHelp')}>
+        <Field id={`${id}-means`} label={t('dts.payments.means')} info={t('dts.payments.meansHelp')}>
           <select id={`${id}-means`} className="o-field__input" value={d.means} onChange={(e) => set({ means: e.target.value as RemittanceDraft['means'] })}>
             {MEANS.map((m) => (
               <option key={m} value={m}>
@@ -688,7 +704,10 @@ export function DeclarationPage() {
     <div className="o-list-view o-pa o-pa-occ o-pa-dts" data-bureau="payroll">
       <ControlPanel start={<Breadcrumbs crumbs={[{ label: label(a.action.titleKey) }]} />} />
       <div className="o-content">
-        <p className="o-pa-help o-pa-intro">{t('dts.intro')}</p>
+        <p className="o-pa-help o-pa-intro">
+          {t('dts.intro')}
+          <InfoHint label={label(a.action.titleKey)}>{t('dts.introInfo')}</InfoHint>
+        </p>
         <nav className="o-pa-occ-years" aria-label={t('occ.year')}>
           <button type="button" className="o-btn o-btn--secondary" aria-label={t('occ.yearPrev')} disabled={year <= 2000} onClick={() => setYear(year - 1)}>
             <span aria-hidden="true">{t('occ.prevSign')}</span>

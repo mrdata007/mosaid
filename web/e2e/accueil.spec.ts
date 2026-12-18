@@ -1,4 +1,4 @@
-// Accueil (owner home, plan 4b Block 4 L3; Ali decision 19; Mosaid only, gate 3 baselines only) in the built app,
+// Accueil (owner home, plan 4b Block 4 L3; Ali decision 19; option A "today first" 2026-12-17) in the built app,
 // every op answered by invented fixtures: the owner, a sales person and the Checker see different tiles; a figure
 // the server sends as null is never drawn (no 0 in its place); a tile opens its list; "Ouvrir cette page à la
 // connexion" makes / land on Accueil after a reload.
@@ -26,7 +26,8 @@ async function settle(page: Page) {
   await page.evaluate(() => document.fonts.ready);
 }
 
-const tiles = (page: Page) => page.locator('.o-accueil__grid [data-tile]');
+// option A (2026-12-17): the money row, the waiting cards of Aujourd'hui, then Autres chiffres (calculator figures left out)
+const tiles = (page: Page) => page.locator('.o-homepage [data-tile]:not([data-tile^="calc"])');
 const ids = async (page: Page) => tiles(page).evaluateAll((els) => els.map((e) => e.getAttribute('data-tile')));
 const asked = (seen: SeenRequest[], op: string) => seen.some((r) => r.path === `/v1/op/${op}`);
 const voiceOn = fixture(voiceChatStatus, {
@@ -64,44 +65,38 @@ test.describe('Premiers pas placement', () => {
       });
       await page.goto('/a/accueil/accueil' + (isMobile ? '?lang=ar' : ''));
       await expect(page.locator('html')).toHaveAttribute('dir', isMobile ? 'rtl' : 'ltr');
-      await expect(tiles(page)).toHaveCount(9);
-      await expect(page.locator('.design-heading time')).toHaveCount(0);
+      await expect(tiles(page)).toHaveCount(10);
       await settle(page);
-      const main = page.locator('.design-work-main');
-      const guide = main.locator('.mo-onboarding__card');
-      const strip = main.locator('.design-strip');
-      const metrics = main.locator('.design-metrics');
-      const profile = page.locator('.design-work-side .design-profile');
-      const said = page.locator('.design-work-side .design-said');
+      const home = page.locator('.o-homepage');
+      const guide = home.locator('.mo-onboarding__card');
+      const strip = home.locator('.o-home__today .design-strip');
+      const money = home.locator('.o-home__money');
       await expect(guide).toHaveCount(hidden ? 0 : 1);
       await expect(strip).toHaveCount(overdue ? 1 : 0);
-      await expect(said).toBeVisible();
       if (overdue) {
         await expect(strip).toHaveAttribute('data-urgent', '');
         await expect(strip.getByRole('link')).toHaveAttribute('href', '/a/comptabilite/factures?f=overdue');
       }
-      const first = hidden ? (overdue ? strip : metrics) : guide;
-      await expect(first).toHaveJSProperty('previousElementSibling', null);
-      const firstBox = (await first.boundingBox())!;
-      const metricsBox = (await metrics.boundingBox())!;
-      if (!hidden && overdue) {
-        const stripBox = (await strip.boundingBox())!;
-        expect(firstBox.y + firstBox.height).toBeLessThan(stripBox.y);
-        expect(stripBox.y + stripBox.height).toBeLessThan(metricsBox.y);
-      } else if (!hidden || overdue) {
-        expect(firstBox.y + firstBox.height).toBeLessThan(metricsBox.y);
+      // the title row, then Premiers pas, then the money row, then Aujourd'hui (the late invoices first)
+      const head = (await home.locator('.o-home__head').boundingBox())!;
+      const moneyBox = (await money.boundingBox())!;
+      const todayBox = (await home.locator('.o-home__today').boundingBox())!;
+      expect(head.y + head.height).toBeLessThanOrEqual(moneyBox.y);
+      if (!hidden) {
+        const guideBox = (await guide.boundingBox())!;
+        expect(guideBox.y).toBeGreaterThanOrEqual(head.y + head.height - 1);
+        expect(guideBox.y + guideBox.height).toBeLessThan(moneyBox.y);
       }
+      expect(moneyBox.y + moneyBox.height).toBeLessThan(todayBox.y);
+      if (overdue) {
+        const stripBox = (await strip.boundingBox())!;
+        const tasks = (await home.locator('.o-home__tasks').boundingBox())!;
+        expect(stripBox.y + stripBox.height).toBeLessThan(tasks.y);
+      }
+      // one column on the phone: the money cards as wide as the page column
       if (isMobile) {
-        const workspace = (await page.locator('.design-workspace').boundingBox())!;
-        const saidBox = (await said.boundingBox())!;
-        const top = hidden && !overdue ? saidBox : firstBox;
-        expect(Math.abs(top.y - workspace.y)).toBeLessThan(1);
-        expect(top.width).toBeCloseTo(workspace.width, 0);
-        if (top === firstBox) expect(firstBox.y + firstBox.height).toBeLessThan(saidBox.y);
-      } else {
-        const profileBox = (await profile.boundingBox())!;
-        expect(Math.abs(firstBox.y - profileBox.y)).toBeLessThan(1);
-        expect(firstBox.x + firstBox.width).toBeLessThan(profileBox.x);
+        const homeBox = (await home.boundingBox())!;
+        expect(moneyBox.width).toBeCloseTo(homeBox.width, 0);
       }
     });
   }
@@ -114,13 +109,13 @@ test.describe('M-AC-01 Accueil by right', () => {
     await expect(first).toHaveText('Accueil');
     await first.getByRole('link').click();
     await expect(page).toHaveURL(/\/a\/accueil\/accueil$/);
-    await expect(tiles(page)).toHaveCount(9);
-    expect(await ids(page)).toEqual(['owed', 'owe', 'cash', 'check', 'tenders', 'reco', 'purchases', 'stock', 'sites']);
+    await expect(tiles(page)).toHaveCount(10);
+    expect(await ids(page)).toEqual(['cash', 'owed', 'owe', 'next', 'check', 'purchases', 'stock', 'tenders', 'sites', 'reco']);
     await expect(page.locator('[data-tile="owed"]')).toContainText('7 factures impayées');
     // G5 (lead decision 2026-11-30): the late invoices are said once, by the red strip, not again in the tile
     await expect(page.locator('[data-tile="owed"] [data-line="late"]')).toHaveCount(0);
     await expect(page.locator('.design-strip[data-urgent]')).toContainText('2 factures en retard');
-    await expect(page.locator('[data-next-receipts] [data-next="month"]')).toHaveText(/15\s500,00\sDH/);
+    await expect(page.locator('[data-tile="next"] [data-next="month"]').first()).toHaveText(/15\s500,00\sDH/);
     await expect(page.locator('[data-tile="tenders"] .o-accueil__chip')).toHaveText(["Aujourd'hui", 'J-3', 'J-12']);
     // Marchés recommandés (marches_reco.digest): the week's picks with score and J-n
     await expect(page.locator('[data-tile="reco"] .o-accueil__ref')).toHaveText(['92 / 100', '70 / 100', '64 / 100']);
@@ -133,8 +128,8 @@ test.describe('M-AC-01 Accueil by right', () => {
 
   test('ventes: Créances clients and the jobs only; purchases, checks, tenders, stock never asked', async ({ page }) => {
     const seen = await open(page, '/a/accueil/accueil', VENTES_ONLY);
-    await expect(tiles(page)).toHaveCount(2);
-    expect(await ids(page)).toEqual(['owed', 'sites']);
+    await expect(tiles(page)).toHaveCount(3);
+    expect(await ids(page)).toEqual(['owed', 'next', 'sites']);
     await expect(page.getByText('Dettes fournisseurs')).toHaveCount(0);
     await expect(page.getByText('Trésorerie')).toHaveCount(0);
     expect(asked(seen, 'purchase_orders.kpis') || asked(seen, 'checks.waiting') || asked(seen, 'tenders.list') || asked(seen, 'stock.reorder')).toBe(false);
@@ -153,8 +148,8 @@ test.describe('M-AC-01 Accueil by right', () => {
 
   test('null never shows 0: bills without supplier_payments.view, no cash.view', async ({ page }) => {
     await open(page, '/a/accueil/accueil', ['purchases.view', 'sales.view', 'payments.view']);
-    await expect(tiles(page)).toHaveCount(3);
-    expect(await ids(page)).toEqual(['owed', 'purchases', 'sites']);
+    await expect(tiles(page)).toHaveCount(4);
+    expect(await ids(page)).toEqual(['owed', 'next', 'purchases', 'sites']);
     const amounts = await page.locator('.o-accueil .mo-money').allTextContents();
     expect(amounts.length).toBeGreaterThan(0);
     expect(amounts.filter((a) => /^0,00\s/.test(a.trim()))).toEqual([]);
@@ -165,7 +160,7 @@ test.describe('M-AC-01 Accueil by right', () => {
 test.describe('M-AC-03 Marchés recommandés tile', () => {
   test('present with tenders.view and opens Recommandés; absent without (digest never asked)', async ({ page }) => {
     const seen = await open(page, '/a/accueil/accueil', OWNER);
-    await page.locator('[data-tile="reco"] a').click();
+    await page.locator('[data-tile="reco"] a.o-home-card__title').click();
     await expect(page).toHaveURL(/\/a\/marches\/recommandes$/);
     expect(asked(seen, 'marches_reco.digest')).toBe(true);
     const without = await open(page, '/a/accueil/accueil', OWNER.filter((c) => c !== 'tenders.view'));
@@ -178,7 +173,7 @@ test.describe('M-AC-03 Marchés recommandés tile', () => {
 test.describe('M-AC-02 tiles open their list, start page', () => {
   test('Créances clients opens the unpaid customer invoices', async ({ page }) => {
     await open(page, '/a/accueil/accueil', OWNER);
-    await page.locator('[data-tile="owed"] a').click();
+    await page.locator('[data-tile="owed"] a.o-home-card__title').click();
     await expect(page).toHaveURL(/\/a\/comptabilite\/factures\?f=unpaid$/);
   });
 
@@ -187,28 +182,21 @@ test.describe('M-AC-02 tiles open their list, start page', () => {
     await page.getByRole('checkbox', { name: 'Ouvrir cette page à la connexion' }).check();
     await page.goto('/');
     await expect(page).toHaveURL(/\/a\/accueil\/accueil$/);
-    await expect(tiles(page)).toHaveCount(9);
+    await expect(tiles(page)).toHaveCount(10);
   });
 });
 
-test('the Mosaid IA card has a single mic, asks before starting, and follows the banner on phone', async ({ page, isMobile }) => {
+// option A: no Mosaid IA card any more (the header button and the bubble stay); voice is the "Parler à Mosaid IA" shortcut
+test('the Mosaid IA shortcut has a single mic and asks before starting', async ({ page }) => {
   const seen = await mockApi(page, {
     first: [voiceOn, ...accueilServer(OWNER)],
     permissions: OWNER,
   });
   await page.goto('/a/accueil/accueil?lang=ar');
-  await expect(page.getByRole('heading', { name: 'مساعد Mosaid الذكي', exact: true })).toBeVisible();
-  const mic = page.getByRole('button', { name: 'تحدّث مع مساعدك الذكي' });
+  const mic = page.locator('.o-home__shortcuts').getByRole('button', { name: 'تحدّث مع مساعدك الذكي' });
   await expect(mic).toHaveCount(1);
   await expect(mic).toBeVisible();
-  await expect(page.locator('.design-profile h2')).toHaveText('Samir Démo');
-  if (isMobile) {
-    const banner = await page.locator('.design-strip').boundingBox();
-    const card = await page.locator('.design-said').boundingBox();
-    const metrics = await page.locator('.design-metrics').boundingBox();
-    expect(card!.y).toBeGreaterThanOrEqual(banner!.y + banner!.height - 1);
-    expect(card!.y + card!.height).toBeLessThanOrEqual(metrics!.y + 1);
-  }
+  await expect(page.locator('.design-profile')).toHaveCount(0);
   await mic.click();
   const dialog = page.getByRole('dialog');
   await expect(dialog).toContainText('مساعدك الذكي');
@@ -261,7 +249,7 @@ test.describe(`A1: ${width} px KPI cards with 8-digit amounts (FR and AR)`, () =
       const expectedInvoices = lang === 'ar' ? '189 فاتورة' : '189 factures';
       await expect(page.locator('[data-tile="owed"]')).toContainText(expectedInvoices);
 
-      const grid = page.locator('.o-accueil__grid.design-metrics');
+      const grid = page.locator('.o-home__money');
       const gridBox = (await grid.boundingBox())!;
       const allTiles = grid.locator('[data-tile]');
       const count = await allTiles.count();
@@ -317,9 +305,9 @@ test.describe(`A1: ${width} px KPI cards with 8-digit amounts (FR and AR)`, () =
 });
 
 // Ali's 1280 x 631 desktop (Windows 150 %) and a 390 x 844 phone (projects desktop / phone): no bank balance entered and an
-// 8-digit overdue total. A chip in a tile header never sits on the tile's label, and the red strip says its amount
+// 8-digit overdue total. Nothing in a card sits on the card's label, and the red strip says its amount
 // with the app's money format (narrow no-break space between thousands), also in Arabic.
-test.describe('Accueil: header chips never touch the label, the strip amount is grouped', () => {
+test.describe('Accueil: card parts never touch the label, the strip amount is grouped', () => {
   for (const lang of ['fr', 'ar'] as const) {
     test(`no bank balance + 23 662 312,45 DH overdue (${lang})`, async ({ page }) => {
       const dashboard = dashboardFor(OWNER);
@@ -336,39 +324,26 @@ test.describe('Accueil: header chips never touch the label, the strip amount is 
 
       await expect(page.locator('[data-tile="cash"] [data-line="bankMissing"]')).toHaveCount(1);
 
-      // every tile: the corner chip (first line) is one line high, inside the tile and off the label (icon + title)
-      const checked = await page.locator('.o-accueil__grid [data-tile]').evaluateAll((cells) =>
-        cells.map((cell) => {
-          const head = cell.querySelector('.o-accueil__head');
-          if (!head) return { id: cell.getAttribute('data-tile'), chipOnLabel: false, tooTall: false, outside: false };
-          // the label is the icon and the title text (the head row itself spans the whole tile)
-          const range = document.createRange();
-          range.selectNodeContents(head.querySelector('.o-accueil__title')!);
-          const t = range.getBoundingClientRect();
-          const i = head.querySelector('.o-accueil__icon')!.getBoundingClientRect();
-          const label = { left: Math.min(t.left, i.left), right: Math.max(t.right, i.right), top: Math.min(t.top, i.top), bottom: Math.max(t.bottom, i.bottom) };
-          const apartFrom = (r: { left: number; right: number; top: number; bottom: number }, c: DOMRect) => c.right <= r.left + 0.5 || c.left >= r.right - 0.5 || c.bottom <= r.top + 0.5 || c.top >= r.bottom - 0.5;
-          const line = cell.querySelector('.o-accueil__line:first-child');
-          const chip = line?.getBoundingClientRect();
-          const tile = cell.getBoundingClientRect();
-          const cs = line ? getComputedStyle(line) : null;
-          const corner = cs?.position === 'absolute';
-          const lh = cs ? parseFloat(cs.lineHeight) || parseFloat(cs.fontSize) * 1.3 : 0;
-          return {
-            id: `${cell.getAttribute('data-tile')} chip ${chip ? JSON.stringify([chip.left, chip.right, chip.top, chip.bottom].map(Math.round)) : '-'} title ${JSON.stringify([t.left, t.right, t.top, t.bottom].map(Math.round))} icon ${JSON.stringify([i.left, i.right, i.top, i.bottom].map(Math.round))} label ${JSON.stringify([label.left, label.right, label.top, label.bottom].map(Math.round))}`,
-            chipOnLabel: !!chip && corner && !(apartFrom(t, chip) && apartFrom(i, chip)),
-            tooTall: !!chip && corner && chip.height > lh + 8,
-            outside: !!chip && (chip.left < tile.left - 1 || chip.right > tile.right + 1),
-          };
+      // every card: the title, the figure, the sub-line and the "i" never overlap, and stay inside the card
+      const checked = await page.locator('.o-home-card').evaluateAll((cards) =>
+        cards.map((card) => {
+          const box = card.getBoundingClientRect();
+          const parts = ['.o-home-card__title', '.o-home-card__big', '.o-home-card__sub', '.o-home-hint .o-info__btn']
+            .map((q) => card.querySelector(q)?.getBoundingClientRect())
+            .filter((r): r is DOMRect => Boolean(r) && r!.width > 0);
+          const apart = (a: DOMRect, b: DOMRect) => a.right <= b.left + 0.5 || a.left >= b.right - 0.5 || a.bottom <= b.top + 0.5 || a.top >= b.bottom - 0.5;
+          let overlap = false;
+          for (let i = 0; i < parts.length; i++) for (let j = i + 1; j < parts.length; j++) if (!apart(parts[i]!, parts[j]!)) overlap = true;
+          const outside = parts.some((r) => r.left < box.left - 1 || r.right > box.right + 1);
+          return { id: card.getAttribute('data-tile'), overlap, outside };
         }),
       );
       for (const c of checked) {
-        expect(c.chipOnLabel, `${lang} tile ${c.id}: chip crosses the label`).toBe(false);
-        expect(c.tooTall, `${lang} tile ${c.id}: chip wraps onto several lines`).toBe(false);
-        expect(c.outside, `${lang} tile ${c.id}: chip leaves the tile`).toBe(false);
+        expect(c.overlap, `${lang} card ${c.id}: parts overlap`).toBe(false);
+        expect(c.outside, `${lang} card ${c.id}: a part leaves the card`).toBe(false);
       }
       // the Trésorerie note box vs its label box, measured directly
-      const cashLabel = (await page.locator('[data-tile="cash"] .o-accueil__title').boundingBox())!;
+      const cashLabel = (await page.locator('[data-tile="cash"] .o-home-card__title').boundingBox())!;
       const note = (await page.locator('[data-tile="cash"] [data-line="bankMissing"]').boundingBox())!;
       const apart = note.y >= cashLabel.y + cashLabel.height - 1 || note.x >= cashLabel.x + cashLabel.width - 1 || note.x + note.width <= cashLabel.x + 1;
       expect(apart, `${lang} bank note ${JSON.stringify(note)} vs label ${JSON.stringify(cashLabel)}`).toBe(true);

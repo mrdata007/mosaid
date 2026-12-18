@@ -22,7 +22,7 @@
     "partnerHidden": "Nom du contact indisponible",
     "title": "À vérifier",
     "empty": "Rien à vérifier.",
-    "emptyHelp": "Les demandes arrivent ici : fiches clients et fournisseurs, factures sans pièce, identités des ouvriers, offres et cautions des appels d'offres.",
+    "emptyHelp": "Fiches clients et fournisseurs, factures sans pièce, identités des ouvriers, offres et cautions d'appels d'offres arrivent ici.",
     "noMatch": "Aucune demande ne correspond à ces filtres.",
     "count_one": "{{count}} demande",
     "count_other": "{{count}} demandes"
@@ -225,7 +225,9 @@
     "batch": "Décidé dans un lot de {{n}}"
   },
   "marches": {
-    "tenderHelp": "Relisez le dossier à gauche et le bordereau à droite (prix hors taxes ; TVA calculée automatiquement sur le total de chaque lot). Aucun coût n'est montré.",
+    "tenderHelp": "Relisez le dossier à gauche et le bordereau à droite. Aucun coût n'est montré.",
+    "tenderInfo": "Prix hors taxes ; TVA calculée automatiquement sur le total de chaque lot.",
+    "tenderInfoLabel": "Prix et TVA",
     "file": "Dossier",
     "papers": "Pièces prêtes : {{ready}} sur {{total}}",
     "lotNo": " · lot {{no}}",

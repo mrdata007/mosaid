@@ -4,11 +4,11 @@
 // sees no payment figure; Commandes à facturer / Bons de livraison à facturer / Ventes incitatives.
 import { expect, test, type Page } from './settled';
 import { DEMO_CUSTOMERS } from '../src/apps/ventes/fixtures';
-import { demoPolicyOrder, FORM_ORDERS } from '../src/apps/ventes/commandes.fixtures';
-import { invoicesCreate } from '@erp/contract';
-import { FORM_INVOICES } from '../src/apps/ventes/factures.fixtures';
+import { demoOrder, demoPolicyOrder, FORM_ORDERS } from '../src/apps/ventes/commandes.fixtures';
+import { invoicesCreate, invoicesGet } from '@erp/contract';
+import { demoInvoice, FORM_INVOICES } from '../src/apps/ventes/factures.fixtures';
 import { DEMO_PERMISSIONS } from '../src/apps/fixtures';
-import { mockApi } from './mock-api';
+import { defaultOps, mockApi } from './mock-api';
 
 const WITH_PAYMENTS = [...DEMO_PERMISSIONS, 'payments.view'];
 
@@ -78,14 +78,14 @@ test('already invoiced or a draft exists (over_invoiced): plain reason and Voir 
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
-test('Avoir on a posted invoice: Extourner makes one draft credit note (Note de crédit client), Confirmer posts it', async ({ page }) => {
+test('Avoir on a posted invoice: Extourner makes one draft credit note (Avoir client), Confirmer posts it', async ({ page }) => {
   const seen = await mockApi(page, { invoicingLive: true, permissions: WITH_PAYMENTS });
   await page.goto(`/a/ventes/factures/${FORM_INVOICES.posted}`);
   await page.getByRole('button', { name: 'Avoir', exact: true }).click();
   const dlg = page.getByRole('dialog', { name: 'Avoir' });
   await dlg.getByRole('button', { name: 'Extourner', exact: true }).dblclick();
   await expect(page.getByRole('heading', { level: 1, name: 'Brouillon' })).toBeVisible();
-  await expect(page.getByText('Note de crédit client')).toBeVisible();
+  await expect(page.getByText('Avoir client')).toBeVisible();
   const creates = seen.filter((r) => r.path === '/v1/op/credit_notes.create').map((r) => r.body as { clientEventId: string; lines: unknown[] });
   expect(new Set(creates.map((c) => c.clientEventId)).size).toBe(1);
   expect(creates[0]!.lines).toHaveLength(2);
@@ -190,7 +190,7 @@ for (const width of [375, 894]) {
     const ar = page.getByRole('dialog', { name: 'إنشاء الفواتير' });
     await ar.getByRole('radio', { name: /دفعة مسبقة \(مبلغ ثابت\)/ }).check();
     await ar.getByRole('textbox', { name: 'المبلغ شامل الضريبة (TTC)' }).fill('17040');
-    await expect(ar.getByRole('alert')).toHaveText('لا يمكن أن يتجاوز المبلغ شامل الضريبة للدفعة المسبقة المبلغ المتاح.');
+    await expect(ar.getByRole('alert')).toHaveText('لا يمكن أن يتجاوز المبلغ شامل الضريبة للدفعة المسبقة الحد الأقصى.');
     await expect(ar).not.toContainText(/[\u0660-\u0669]/);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
@@ -276,4 +276,62 @@ test.describe('gate 3: V5 screens', () => {
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
     await expect(page).toHaveScreenshot('nouvelle-facture-dialog.png');
   });
+});
+
+// 1571 (tryout, phone 375 px): the deductions under a final invoice showed three of four columns and broke
+// "FA-2026-0001" over two lines. Each deposit is now a small card: every figure visible, nothing sideways, the number
+// on one line, in French and in Arabic.
+test('final invoice deductions at 375 px: every amount visible, no sideways scroll, number unbroken (FR then AR)', async ({ page }) => {
+  await page.setViewportSize({ width: 375, height: 800 });
+  const base = demoInvoice('posted', demoOrder('invoiced'));
+  const depositId = '00000000-0000-4000-8002-00000000d010';
+  const final = {
+    ...base,
+    htCentimes: base.htCentimes - 2500000,
+    vatCentimes: base.vatCentimes - 500000,
+    ttcCentimes: base.ttcCentimes - 3000000,
+    isDeposit: false,
+    depositOf: null,
+    deductions: [
+      {
+        invoiceId: depositId, displayNumber: 'FA-2026-0001', invoiceDate: '2026-12-18', htCentimes: -2500000, vatCentimes: -500000, ttcCentimes: -3000000,
+        vatBreakdown: [{ vatRateBp: 1000, htCentimes: -1000000, vatCentimes: -100000 }, { vatRateBp: 2000, htCentimes: -1500000, vatCentimes: -400000 }],
+      },
+    ],
+    lines: [
+      ...base.lines.map((l) => ({ ...l, deductsInvoiceId: null })),
+      { ...base.lines[0]!, lineId: '00000000-0000-4000-8007-00000000d099', position: 9, itemId: null, unitId: null, description: 'Déduction acompte FA-2026-0001', qty: '1.000', unitPriceCentimes: -3000000, htCentimes: -2500000, vatCentimes: -500000, ttcCentimes: -3000000, salesOrderLineId: null, deductsInvoiceId: depositId },
+    ],
+  };
+  const ops = defaultOps();
+  const get = ops.find((e) => e.op === invoicesGet)!;
+  const withFinal = [
+    ...ops.filter((e) => e.op !== invoicesGet),
+    { op: invoicesGet, answer: (i: unknown) => ((i as { invoiceId: string }).invoiceId === FORM_INVOICES.posted ? { status: 200, body: { data: final } } : get.answer(i)) },
+  ];
+  await mockApi(page, { ops: withFinal });
+  for (const [lang, ttc] of [['fr', 'TTC'], ['ar', 'المبلغ شامل الضريبة (TTC)']] as const) {
+    await page.goto(`/a/ventes/factures/${FORM_INVOICES.posted}${lang === 'ar' ? '?lang=ar' : ''}`);
+    const block = page.getByTestId('deposit-deductions');
+    await block.scrollIntoViewIfNeeded();
+    await expect(block).toBeVisible();
+    // the TTC figure (the one that was cut off) and its label are on screen
+    const ttcCell = block.locator(`td[data-label="${ttc}"]`).first();
+    await expect(ttcCell).toContainText('30 000,00');
+    const box = (await ttcCell.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(375);
+    for (const amount of ['25 000,00', '5 000,00', '30 000,00']) await expect(block.getByText(amount, { exact: false }).first()).toBeVisible();
+    // nothing scrolls sideways, in the block or on the page
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+    // (the column headers stay for screen readers in a 1 px clipped box: not a scroll)
+    const sideways = await block.evaluate((b) => [b, ...b.querySelectorAll('*')].some((el) => el.clientWidth > 1 && el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflowX !== 'visible'));
+    expect(sideways).toBe(false);
+    // the number sits on one line
+    const number = block.locator('.o-deposit-deductions__number').first();
+    await expect(number).toHaveText('FA-2026-0001');
+    expect(await number.evaluate((el) => el.getClientRects().length)).toBe(1);
+    if (lang === 'ar') await expect(block).not.toContainText(/[\u0660-\u0669]/);
+    if (process.env.DEPOSIT_SHOT_DIR) await block.screenshot({ path: `${process.env.DEPOSIT_SHOT_DIR}/deductions-375-${lang}.png` });
+  }
 });

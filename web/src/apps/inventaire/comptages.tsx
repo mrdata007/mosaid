@@ -57,6 +57,7 @@ import { countScan } from '../../views/scan/lines';
 import { milli, qtyText, type ScanHit } from '../../views/scan/resolve';
 import { iso } from '../../views/scan/bidi';
 import { PICKING_STATE, refusalText } from './receptions';
+import { InfoHint } from '../../views/info/InfoHint';
 
 const k = (s: string) => `inventaire:counts.${s}` as LabelKey;
 const MINUS = String.fromCharCode(0x2212);
@@ -482,7 +483,12 @@ export function CountSheetPanel({ rec }: { rec: CountSheet }) {
       {rec.status === 'posted' && <p className="o-form-banner" data-tone="info" role="status">{label(k('sheet.readOnly'))}</p>}
       {rec.status === 'cancelled' && <p className="o-form-banner" data-tone="info" role="status">{label(k('sheet.cancelledNote'))}</p>}
       {rec.area && <p className="o-count__area">{areaText(rec.area)}</p>}
-      {rec.status === 'draft' && summary.firstCount > 0 && <p className="o-form-banner" data-tone="info" role="status">{label(k(costs ? 'first.helpCosts' : 'first.help'))}</p>}
+      {rec.status === 'draft' && summary.firstCount > 0 && (
+        <p className="o-form-banner" data-tone="info" role="status">
+          {label(k(costs ? 'first.helpCosts' : 'first.help'))}
+          {costs && <InfoHint label={label(k('first.costInfoLabel'))}>{label(k('first.costInfo'))}</InfoHint>}
+        </p>
+      )}
       <div className="o-count__bar">
         <input id={`${sid}-search`} aria-label={label(k('sheet.search'))} className="o-field__input o-count__search" type="search" placeholder={label(k('sheet.search'))} value={search} onChange={(e) => setSearch(e.target.value)} />
         {editable && (
@@ -993,7 +999,7 @@ export const COMPTAGE_FORM: FormDef<CountSheet, CountDraft> = {
     } satisfies CF,
     { id: 'category', labelKey: k('fields.category'), widget: 'selection', get: (d) => d.category, set: (d, v) => ({ ...d, category: (v as string | null) || null }), useOptions: () => useCategoryOptions(), hidden: saved, useHidden: useHideCategory } satisfies CF,
     { id: 'codePrefix', labelKey: k('fields.codePrefix'), widget: 'char', get: (d) => d.codePrefix, set: (d, v) => ({ ...d, codePrefix: String(v ?? '') }), hidden: saved, useHidden: notArea } satisfies CF,
-    { id: 'areaSearch', labelKey: k('fields.areaSearch'), widget: 'char', get: (d) => d.areaSearch, set: (d, v) => ({ ...d, areaSearch: String(v ?? '') }), hidden: saved, useHidden: notArea, useHint: (d) => useAreaHint(d) } satisfies CF,
+    { id: 'areaSearch', labelKey: k('fields.areaSearch'), widget: 'char', get: (d) => d.areaSearch, set: (d, v) => ({ ...d, areaSearch: String(v ?? '') }), hidden: saved, useHidden: notArea, hintAlways: true, useHint: (d) => useAreaHint(d) } satisfies CF,
     { id: 'items', labelKey: k('fields.items'), widget: 'tags', get: (d) => d.itemIds, set: (d, v) => ({ ...d, itemIds: Array.isArray(v) ? (v as string[]) : [] }), useOptions: () => useItemOptions(), hidden: saved, useHidden: (d) => d.scope !== 'chosen' } satisfies CF,
   ],
   right: [

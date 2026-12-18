@@ -31,6 +31,7 @@ import { DateInput } from '../../views/form/DateInput';
 import { MonthInput } from '../../views/form/MonthInput';
 import { moneyInput, parseMoney, normalizeNumberText } from '../../views/form/parse';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
+import { InfoHint } from '../../views/info/InfoHint';
 import type { Employee } from './logic';
 
 type Profile = OpOutput<typeof payrollEmployeeProfile>;
@@ -166,12 +167,23 @@ function useSave() {
   return { busy, failure, run };
 }
 
-function Field({ id, label, children, help }: { id: string; label: string; children: ReactNode; help?: string }) {
+/** `help` stays written (a consequence, an instruction); `info`, a pure explanation, opens from the "i" (2026-12-17). */
+function Field({ id, label, children, help, info }: { id: string; label: string; children: ReactNode; help?: string; info?: string }) {
+  const name = (
+    <label className="o-field__label" htmlFor={id}>
+      {label}
+    </label>
+  );
   return (
     <div className="o-field o-pay__field">
-      <label className="o-field__label" htmlFor={id}>
-        {label}
-      </label>
+      {info ? (
+        <div className="o-field__head">
+          {name}
+          <InfoHint label={label}>{info}</InfoHint>
+        </div>
+      ) : (
+        name
+      )}
       <div className="o-field__value">{children}</div>
       {help && <p className="o-settings__desc">{help}</p>}
     </div>
@@ -269,11 +281,11 @@ function TermsDialog({ rec, current, rows, owner, onClose }: { rec: Employee; cu
             {CONTRACT_KINDS.map((x) => <option key={x} value={x}>{t(`pay.contract.${x}`)}</option>)}
           </select>
         </Field>
-        <Field id={`${id}-y`} label={t('pay.fields.seniorityStart')} help={t('pay.seniorityHelp')}>
+        <Field id={`${id}-y`} label={t('pay.fields.seniorityStart')} help={t('pay.seniorityHelp')} info={t('pay.seniorityInfo')}>
           <DateInput id={`${id}-y`} value={d.seniorityStart || null} formatHint onChange={(iso) => set({ seniorityStart: iso ?? '' })} />
         </Field>
         {owner && (
-          <Field id={`${id}-p`} label={t('pay.fields.payProfile')} help={t('pay.profileHelp')}>
+          <Field id={`${id}-p`} label={t('pay.fields.payProfile')} help={t('pay.profileHelp')} info={t('pay.profileInfo')}>
             <select id={`${id}-p`} className="o-field__input" value={profile}
               onChange={(e) => set({ payProfile: e.target.value as NonNullable<TermsDraft['payProfile']>, cnssSubject })}>
               {PAY_PROFILES.map((x) => <option key={x} value={x}>{t(`pay.profile.${x}`)}</option>)}
@@ -334,7 +346,7 @@ function FactsDialog({ rec, current, onClose }: { rec: Employee; current: Facts 
         <Field id={`${id}-m`} label={t('pay.fields.validFrom')} help={t('pay.monthHelp')}>
           <MonthInput id={`${id}-m`} value={d.month} onChange={(month) => set({ month })} />
         </Field>
-        <Field id={`${id}-d`} label={t('pay.fields.dependents')} help={t('pay.dependentsHelp')}>
+        <Field id={`${id}-d`} label={t('pay.fields.dependents')} info={t('pay.dependentsHelp')}>
           <input id={`${id}-d`} className="o-field__input" dir="ltr" inputMode="numeric" aria-invalid={bad === 'pay.errors.dependentsInvalid' || undefined} value={d.dependents} onChange={(e) => set({ dependents: e.target.value })} />
         </Field>
         <Field id={`${id}-s`} label={t('pay.fields.maritalStatus')}>

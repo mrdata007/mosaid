@@ -26,6 +26,7 @@ function toolTransaction(tx: BatchTx, ops: readonly string[], eventIdFor: (index
   return {
     session: tx.session,
     attempt: tx.attempt,
+    planTier: tx.planTier,
     async run(entry, input) {
       signal.throwIfAborted();
       const name = entry.op.name;

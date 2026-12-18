@@ -88,6 +88,13 @@ describe('Paramètres généraux › Pack construction', () => {
     const box = await screen.findByRole('checkbox', { name: 'Pack construction' }, { timeout: 8000 });
     expect(box).toBeChecked();
     expect(box).toBeEnabled();
+    // 2026-12-18 info sweep: what switching off does stays written; what the pack holds is behind the "i"
+    expect(screen.getByText(/Désactiver masque ces applications et leurs menus/)).toBeVisible();
+    const packInfo = screen.getByText(/Chantiers, Pointage, stocks de chantier et Marchés publics/);
+    expect(packInfo).not.toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Information : Pack construction' }));
+    expect(packInfo).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Information : Pack construction' }));
     await user.click(box);
     const dialog = await screen.findByRole('dialog', { name: 'Confirmez avec votre code PIN' }, { timeout: 8000 });
     await user.type(within(dialog).getByLabelText('Code PIN (6 chiffres)'), GOOD_PIN);

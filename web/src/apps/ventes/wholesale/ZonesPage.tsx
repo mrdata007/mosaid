@@ -9,6 +9,7 @@ import { useLabel } from '../../../shell/context';
 import { PlusIcon, TruckIcon } from '../../../views/icons';
 import { ErrorState, Loading } from '../../../views/states/states';
 import type { LabelKey } from '../../registry';
+import { InfoHint } from '../../../views/info/InfoHint';
 import { wholesaleError } from './errors';
 import { WholesalePage } from './WholesalePage';
 
@@ -68,12 +69,14 @@ export function ZonesPage() {
           e.preventDefault();
           if (!busy && name.trim()) void save({ name: name.trim(), position: nextPosition(zones) }).then((ok) => ok && setName(''));
         }}>
-          <label htmlFor="new-zone"><TruckIcon />{label(k('newName'))}</label>
+          <div className="mo-ws-create__head">
+            <label htmlFor="new-zone"><TruckIcon />{label(k('newName'))}</label>
+            <InfoHint label={label(k('infoLabel'))}>{label(k('help'))}</InfoHint>
+          </div>
           <input id="new-zone" className="o-field__input" required placeholder={label(k('placeholder'))} maxLength={60} value={name} onChange={(e) => setName(e.target.value)} />
           <button type="submit" className="o-btn o-btn--primary" disabled={busy || !name.trim()}>
             <PlusIcon />{label(k('add'))}
           </button>
-          <p className="mo-ws-note">{label(k('help'))}</p>
         </form>
         {error && <p className="mo-ws-alert" role="alert">{error}</p>}
         <table className="mo-ws-table mo-ws-zones" aria-label={label(k('title'))}>

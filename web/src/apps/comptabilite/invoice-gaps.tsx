@@ -5,6 +5,7 @@ import { useOp } from '../../api/query';
 import { useLabel } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
 import { ErrorState, Loading } from '../../views/states/states';
+import { InfoHint } from '../../views/info/InfoHint';
 
 const PAGE = 30;
 
@@ -21,7 +22,10 @@ export function InvoiceGaps({ onClose }: { onClose: () => void }) {
         { label: label('views:pager.next'), disabled: !more, onClick: () => setOffset(offset + PAGE) },
       ] : []),
     ]}>
-      <p>{label('compta:dashboard.gapHelp')}</p>
+      <p>
+        {label('compta:dashboard.gapHelp')}
+        <InfoHint label={label('compta:dashboard.sequenceGaps')}>{label('compta:dashboard.gapInfo')}</InfoHint>
+      </p>
       {q.isPending ? <Loading rows={2} /> : q.error ? <ErrorState error={q.error} onRetry={() => void q.refetch()} />
         : !q.data.length ? <p>{label('compta:dashboard.gapEmpty')}</p>
         : q.data.slice(0, PAGE).map(g => {

@@ -212,7 +212,7 @@ function useAccessHint(d: EspaceDraft, rec: Espace | null): string | null {
   const h = rec?.rulesFromFolderId && rec.rulesFromFolderId !== rec.id ? 'inherit' : rec?.systemKey === 'rh' ? 'rh' : 'open';
   return label(k(`espaces.access.${h}`));
 }
-const writeField: F = { id: 'write', labelKey: k('espaces.fields.write'), widget: 'tags', get: (d) => d.write, set: (d, v) => ({ ...d, write: v as string[] }), useOptions: useRoleOptions, useHint: useAccessHint };
+const writeField: F = { id: 'write', labelKey: k('espaces.fields.write'), widget: 'tags', get: (d) => d.write, set: (d, v) => ({ ...d, write: v as string[] }), useOptions: useRoleOptions, hintAlways: true, useHint: useAccessHint };
 const readField: F = { id: 'read', labelKey: k('espaces.fields.read'), widget: 'tags', get: (d) => d.read, set: (d, v) => ({ ...d, read: v as string[] }), useOptions: useRoleOptions };
 const descField: F = { id: 'description', labelKey: k('espaces.fields.description'), widget: 'text', get: (d) => d.description, set: (d, v) => ({ ...d, description: String(v) }) };
 

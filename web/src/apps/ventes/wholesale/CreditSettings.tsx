@@ -13,6 +13,7 @@ import { useLabel } from '../../../shell/context';
 import { CheckIcon, LockIcon, SlidersIcon } from '../../../views/icons';
 import { ErrorState, Loading } from '../../../views/states/states';
 import type { LabelKey } from '../../registry';
+import { InfoHint } from '../../../views/info/InfoHint';
 import { parseWarnPct } from './credit';
 import { wholesaleError } from './errors';
 import { SectionTitle, WholesalePage } from './WholesalePage';
@@ -56,7 +57,10 @@ function PctForm({ current, saved, setSaved }: { current: number | null; saved: 
         <SectionTitle icon={<SlidersIcon />} title={label(k(current === null ? 'fallback' : 'current'))} />
         <strong><bdi dir="ltr">{i18n.t('credit.settings.percent', { ns: 'ventes', pct: current ?? DEFAULT_WARN_PCT })}</bdi></strong>
         <progress aria-hidden="true" max={100} value={current ?? DEFAULT_WARN_PCT} />
-        <p className="mo-ws-note">{label(k('help'))}</p>
+        <p className="mo-ws-note">
+          {label(k('help'))}
+          <InfoHint label={label(k('infoLabel'))}>{label(k('info'))}</InfoHint>
+        </p>
         {current === null && <p className="mo-ws-note">{i18n.t('credit.settings.default', { ns: 'ventes', pct: DEFAULT_WARN_PCT })}</p>}
       </div>
       <div className="mo-ws-edit">

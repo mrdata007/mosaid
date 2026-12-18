@@ -6,7 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router';
 import { ApiFailure } from '../api/errors';
 import { useApiClient } from '../api/query';
-import { findAction, grantsAction, grantsApp } from '../apps/registry';
+import { cashForecastSold, findAction, grantsAction, grantsApp } from '../apps/registry';
 import { grantedRecordPath } from '../apps/record-links';
 import { usePermissions, useShellConfig } from '../shell/context';
 import { formatBigIntMoney } from '../i18n/format';
@@ -40,6 +40,14 @@ function handoff(code?: string) {
     case 'treasury_handoff': return ['finance', 'tresorerie', 'agent.treasuryLink'] as const;
     default: return undefined;
   }
+}
+
+/**
+ * 2026-12-18: the cash forecast is sold in Pro and Marchés only. Below Pro the server leaves its tools out; an old
+ * thread's forecast handoff (or any reply naming it) reads as the neutral blocked answer, with no link.
+ */
+function planCode(code: string | undefined, granted: ReadonlySet<string>): string | undefined {
+  return (code === 'forecast_handoff' || code === 'treasury_handoff') && !cashForecastSold(granted) ? undefined : code;
 }
 
 function statusKey(state: string, code?: string) {
@@ -156,8 +164,9 @@ export default function AgentPanel({ threads, onBack, onLink, onCreditsExhausted
           }
         } else {
           setThreadId(event.threadId);
-          setTarget(event.kind === 'result' && event.state === 'blocked' ? handoff(event.code) : undefined);
-          setStatus(t(statusKey(event.state, event.kind === 'result' ? event.code : undefined)));
+          const code = event.kind === 'result' ? planCode(event.code, granted) : undefined;
+          setTarget(event.kind === 'result' && event.state === 'blocked' ? handoff(code) : undefined);
+          setStatus(t(statusKey(event.state, code)));
           if (event.kind === 'result' && event.replay &&
               !['awaiting_approval', 'done', 'blocked', 'failed', 'expired'].includes(event.state)) setRetry(true);
         }

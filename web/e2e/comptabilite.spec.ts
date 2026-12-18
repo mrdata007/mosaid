@@ -142,7 +142,7 @@ test.describe('Fournisseurs: factures sans pièce, fournisseurs (C-18, C-20, C-2
   test('a bill without a file: banner, Checker request, then the file attached once', async ({ page }) => {
     const seen = await mockApi(page, { permissions: ACCOUNTANT });
     await page.goto(`/a/comptabilite/factures-fournisseurs/${FORM_BILLS.sansPiece}`);
-    await expect(page.getByText(/Sans pièce : saisie à la main/)).toBeVisible();
+    await expect(page.getByText(/Sans pièce \(saisie à la main\)/)).toBeVisible();
     await settle(page);
     await expect(page).toHaveScreenshot('facture-sans-piece.png');
     await page.getByRole('button', { name: 'Demander la vérification' }).click();

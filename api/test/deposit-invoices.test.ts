@@ -12,7 +12,7 @@ import type { DbPool } from '../src/db.js';
 import { EinvoiceError, invoiceToUbl, readUblSource, type EinvoiceInput, type UblQuery } from '../src/einvoice/index.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { renderPdf } from '../src/pdf/render.js';
-import { INVOICE_PDF_LAYOUT, salesPdfDoc, type Header, type LegalAnswer } from '../src/pdf/routes.js';
+import { INVOICE_PDF_LAYOUT, invoiceLayoutV4NoOrder, salesPdfDoc, type Header, type LegalAnswer } from '../src/pdf/routes.js';
 import { buildServer } from '../src/server.js';
 import { bearer, mirrorSessions, poolFor, testConfig } from './helpers.js';
 import { pdfTextLayer } from './pdf-text.js';
@@ -236,6 +236,23 @@ describe('deposit invoices: PDF (pure)', () => {
     expect(text.indexOf('Net à payer')).toBeGreaterThan(text.indexOf('Acompte FA-2026-0003'));
   });
 
+  it('1571: the deduction block names the bon de commande of the deposit (FR and AR); a v4 file printed before is recognised', async () => {
+    const withOrder: Header = { ...FINAL, deductions: [{ ...FINAL.deductions![0]!, orderDisplayNumber: 'BC-2026-0004' }] };
+    const { doc } = salesPdfDoc('invoice', withOrder, OLD_LEGAL, NOW);
+    expect(doc.deductions![0]!.label).toBe('Acompte FA-2026-0003 du 01/12/2026 · Bon de commande BC-2026-0004');
+    const text = pdfTextLayer(await renderPdf(doc)).replace(/\s+/g, ' ');
+    expect(text).toContain('Acompte FA-2026-0003 du 01/12/2026 · Bon de commande BC-2026-0004');
+    const ar = pdfTextLayer(await render(withOrder, 'ar'));
+    expect(ar).toContain('BC-2026-0004');
+    expect(hasWords(ar, 'الطلبية')).toBe(true);
+    expect(ar).not.toMatch(/[٠-٩۰-۹]/);
+    // a final invoice stored at v4 before this change: the legacy rendering gives exactly its bytes
+    expect(sha(await renderPdf(invoiceLayoutV4NoOrder(doc)!))).toBe(sha(await render(FINAL)));
+    // an invoice without a named order has no second rendering (an ordinary invoice: none either)
+    expect(invoiceLayoutV4NoOrder(salesPdfDoc('invoice', FINAL, OLD_LEGAL, NOW).doc)).toBeNull();
+    expect(invoiceLayoutV4NoOrder(salesPdfDoc('invoice', withNewReads(OLD_INVOICE), OLD_LEGAL, NOW).doc)).toBeNull();
+  });
+
   it('two deposits deducted: two blocks, oldest first, the net once', async () => {
     const second = { ...FINAL.deductions![0]!, displayNumber: 'FA-2026-0005', invoiceDate: '2026-12-05', htCentimes: -10000, vatCentimes: -2000, ttcCentimes: -12000,
       vatBreakdown: [{ vatRateBp: 2000, htCentimes: -10000, vatCentimes: -2000 }] };
@@ -431,9 +448,9 @@ type InvoiceRead = {
   pricesIncludeVat: boolean;
   isDeposit?: boolean;
   depositOf?: { salesOrderId: string; displayNumber: string | null; orderDate: string; orderTtcCentimes: number; percentBp: number | null } | null;
-  deductions?: { invoiceId: string; displayNumber: string | null; htCentimes: number; vatCentimes: number; ttcCentimes: number; vatBreakdown: { vatRateBp: number; htCentimes: number; vatCentimes: number }[] }[];
+  deductions?: { invoiceId: string; displayNumber: string | null; orderDisplayNumber?: string | null; htCentimes: number; vatCentimes: number; ttcCentimes: number; vatBreakdown: { vatRateBp: number; htCentimes: number; vatCentimes: number }[] }[];
   vatBreakdown?: { vatRateBp: number; htCentimes: number; vatCentimes: number }[];
-  lines: { description: string; vatRateBp: number; unitPriceCentimes: number; htCentimes: number; vatCentimes: number; ttcCentimes: number; salesOrderLineId: string | null; deductsInvoiceId?: string | null }[];
+  lines: { description: string; vatRateBp: number; unitPriceCentimes: number; htCentimes: number; vatCentimes: number; ttcCentimes: number; salesOrderLineId: string | null; deductsInvoiceId?: string | null; creditLeftTtcCentimes?: number }[];
 };
 type OrderRead = {
   displayNumber: string;
@@ -684,6 +701,8 @@ describe('deposit invoices: through the API', () => {
     expect(posted.status).toBe('posted');
     expect(posted.displayNumber).toMatch(/^FA-\d{4}-\d{4}$/);
     expect((await getOrder(L, order)).depositsAvailableCentimes).toBe(52500);
+    // 1571: what an Avoir may still take of each deposit line (nothing deducted yet: the whole line)
+    expect(posted.lines.map((l) => l.creditLeftTtcCentimes)).toEqual(posted.lines.map((l) => l.ttcCentimes));
 
     // deposit PDF: title, order, percentage
     const depText = await pdfOf(L, dep);
@@ -718,13 +737,27 @@ describe('deposit invoices: through the API', () => {
     expect((await getOrder(L, order)).depositsAvailableCentimes).toBe(0);
 
     await post(L, fin);
+    expect((await getInvoice(L, dep)).lines.map((l) => l.creditLeftTtcCentimes)).toEqual([0, 0]); // 1571: all deducted
     const finalPosted = await getInvoice(L, fin);
+    expect(finalPosted.lines.some((l) => 'creditLeftTtcCentimes' in l)).toBe(false); // not a deposit: absent
     const finText = await pdfOf(L, fin);
     expect(finText).toContain(`Facture ${finalPosted.displayNumber}`);
     expect(finText).toContain(`Acompte ${posted.displayNumber} du ${posted.invoiceDate!.split('-').reverse().join('/')}`);
+    // 1571: the block names the bon de commande of the deposit
+    expect(finText.replace(/\s+/g, ' ')).toContain(`· Bon de commande ${o.displayNumber}`);
+    expect(final.deductions![0]!.orderDisplayNumber).toBe(o.displayNumber);
     expect(finText).toContain('Net à payer');
     expect(finText).toContain('1 225,00 DH');
     expect(finText).toContain('-525,00 DH');
+
+    // 1571: the customer statement names the deposit (isDeposit on its line only)
+    const st = await data<{ lines: { kind: string; documentId: string; isDeposit?: boolean }[] }>('customers.statement', tok(L, 'owner'), {
+      customerId: L.p.customer,
+      from: '2000-01-01',
+      to: '2100-12-31',
+    });
+    expect(st.lines.find((l) => l.documentId === dep)).toMatchObject({ kind: 'invoice', isDeposit: true });
+    expect(st.lines.find((l) => l.documentId === fin)).not.toHaveProperty('isDeposit');
 
     // e-invoice: refused for the deposit and for the final invoice (lead decision 2)
     for (const id of [dep, fin]) {
@@ -732,6 +765,28 @@ describe('deposit invoices: through the API', () => {
       expect(r.statusCode, r.body).toBe(422);
       expect(r.json()).toEqual({ code: 'einvoice_deposit_unsupported' });
     }
+  });
+
+  it('1571: a credit note with a fractional quantity on a deposit line is stored qty 1 at the credited TTC; a retry gives the same one', async () => {
+    const order = await newOrder(L);
+    const dep = idOf(await deposit(L, order, { percentBp: 2000 }));
+    await post(L, dep);
+    const depLine = (await getInvoice(L, dep)).lines.find((l) => l.vatRateBp === 2000)! as unknown as { lineId: string; ttcCentimes: number };
+    const share = Math.round(depLine.ttcCentimes * 0.3);
+    const payload = { clientEventId: randomUUID(), invoiceId: dep, lines: [{ invoiceLineId: depLine.lineId, qty: 0.3 }], date: null };
+    const { id: cn } = await data<{ id: string }>('credit_notes.create', tok(L, 'owner'), payload);
+    const read = await getInvoice(L, cn);
+    const lines = read.lines as unknown as { qty: string; unitPriceCentimes: number; htCentimes: number; vatCentimes: number; ttcCentimes: number }[];
+    expect(lines).toHaveLength(1);
+    expect(Number(lines[0]!.qty)).toBe(1);
+    expect(lines[0]!.unitPriceCentimes).toBe(share);
+    expect(lines[0]!.ttcCentimes).toBe(share);
+    expect(lines[0]!.htCentimes + lines[0]!.vatCentimes).toBe(share);
+    expect(read.ttcCentimes).toBe(share);
+    // the same event again: the same draft, nothing new
+    expect((await data<{ id: string }>('credit_notes.create', tok(L, 'owner'), payload)).id).toBe(cn);
+    const after = (await getInvoice(L, dep)).lines.find((l) => l.vatRateBp === 2000)!;
+    expect(after.creditLeftTtcCentimes).toBe(depLine.ttcCentimes - share);
   });
 
   it('an ordinary invoice of the same company still exports UBL and reads isDeposit false', async () => {

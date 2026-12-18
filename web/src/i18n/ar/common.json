@@ -21,6 +21,9 @@
   "app": {
     "name": "Mosaid"
   },
+  "info": {
+    "open": "معلومات: {{label}}"
+  },
   "states": {
     "loading": "جارٍ التحميل…",
     "empty": "لم يتم العثور على أي سجل",

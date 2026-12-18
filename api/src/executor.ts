@@ -20,6 +20,7 @@ import {
   isConstructionPackCall,
   isPayrollOp,
   isPlanReadOp,
+  planNoReadWhenLocked,
   MARCHES_CHECK_SUBJECTS,
   PLAN_BLOCKED_ALLOW,
   planOnboardingWriteAllowed,
@@ -276,7 +277,8 @@ export async function applyPlanModuleGate(
     const s = await conn.query<{ subject_type: string }>('SELECT c.subject_type FROM public.text_checks c WHERE c.id = $1', [id]);
     if (!s[0] || !MARCHES_CHECK_SUBJECTS.includes(s[0].subject_type)) return null;
   }
-  if (!isPlanReadOp(opName)) throw new ApiError(403, 'plan_module_locked');
+  // 2026-12-18: the cash forecast gets no read on a lower plan (contract plan.ts PLAN_NO_READ_WHEN_LOCKED_OPS).
+  if (!isPlanReadOp(opName) || planNoReadWhenLocked(opName)) throw new ApiError(403, 'plan_module_locked');
   return 'read';
 }
 
@@ -521,6 +523,11 @@ export interface BatchTx {
    * re-thrown, the whole batch rolls back.
    */
   attempt<T>(work: () => Promise<T>): Promise<Attempt<T>>;
+  /**
+   * The company's plan tier, by the plan gate's own query (app.company_plan_tier). Mosaid IA (2026-12-18) leaves the
+   * tools a lower plan may not even read out of a turn.
+   */
+  planTier(): Promise<PlanTierValue>;
 }
 
 export interface BatchOptions extends Pick<RunOpOptions, 'requireFullPlan'> {
@@ -588,6 +595,10 @@ export async function runBatch<T>(
             await conn.query(`ROLLBACK TO SAVEPOINT ${name}`);
             await conn.query(`RELEASE SAVEPOINT ${name}`);
           }
+        },
+        async planTier() {
+          const r = await conn.query<{ tier: string }>('SELECT app.company_plan_tier() AS tier');
+          return (r[0]?.tier ?? 'pro') as PlanTierValue;
         },
         async attempt(work) {
           // a fixed name from a counter: never client text

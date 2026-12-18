@@ -6,6 +6,7 @@ import { useApiClient, useOp } from '../../api/query';
 import { usePermissions } from '../../shell/context';
 import { formatDateValue } from '../../views/list/widgets';
 import { Loading } from '../../views/states/states';
+import { InfoHint } from '../../views/info/InfoHint';
 import { planLockedToken } from '../registry';
 import { DOT, weekRange } from './week';
 import { FinanceCash } from './FinanceCash';
@@ -71,7 +72,10 @@ function LearningWeek({ progress }: { progress: OpOutput<typeof moneyFinanceWeek
       <p>{invoices !== null && instruments !== null ? t('weekly.learningEither') : t('weekly.learning')}</p>
       <dl className="o-weekly-progress">
         {invoices !== null && <>
-          <dt>{t('weekly.postedInvoices')}</dt>
+          <dt>
+            {t('weekly.postedInvoices')}
+            <InfoHint label={t('weekly.postedInvoices')}>{t('weekly.openingBalances')}</InfoHint>
+          </dt>
           <dd>{t('weekly.progress', { current: invoices, threshold: 5 })}</dd>
         </>}
         {instruments !== null && <>
@@ -79,7 +83,6 @@ function LearningWeek({ progress }: { progress: OpOutput<typeof moneyFinanceWeek
           <dd>{t('weekly.progress', { current: instruments, threshold: 2 })}</dd>
         </>}
       </dl>
-      {invoices !== null && <small>{t('weekly.openingBalances')}</small>}
       {invoices !== null && grants.has('sales.view')
         ? <Link to="/a/comptabilite/factures?f=draft">{t('weekly.seeInvoices')}</Link>
         : instruments !== null && grants.has('payments.view') && !grants.has(planLockedToken('pro'))

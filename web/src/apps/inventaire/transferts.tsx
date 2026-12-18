@@ -312,7 +312,7 @@ function moveForm(scrap: boolean): FormDef<Transfer, MoveDraft> {
     ? {
         id: 'to', labelKey: sk('fields.to'), widget: 'char',
         get: (_d, r) => r?.toLocationName ?? null,
-        useHint: (_d, r) => (r ? null : useDamagedName() || null),
+        hintAlways: true, useHint: (_d, r) => (r ? null : useDamagedName() || null),
         useHidden: (d, r) => (r ? r.pv != null : d.scrapKind === 'destruction'),
         readOnly: () => true,
       }
@@ -336,7 +336,7 @@ function moveForm(scrap: boolean): FormDef<Transfer, MoveDraft> {
     get: (d, r) => (r ? null : d.batch),
     set: (d, v) => ({ ...d, batch: (v as string | null) || null }),
     useOptions: (d) => useLotsHere(d).map((b) => ({ value: b.batchId, label: batchLabel(b) })),
-    useHint: (d, r) => {
+    hintAlways: true, useHint: (d, r) => {
       const lots = useLotsHere(d);
       const today = todayMorocco();
       const valid = lots.filter((b) => !b.expired && (b.expiryDate === null || b.expiryDate >= today));
@@ -637,7 +637,7 @@ export const TRANSFER_FORM: FormDef<Transfer, BatchTransferDraft, TransferLineDr
       get: (d, r) => (r ? r.toLocationId : d.to),
       set: (d, v) => ({ ...d, to: (v as string | null) ?? null }),
       // UI sweep B (F006): saving IS the validation (no second button): said once, under the destination
-      useHint: (_d, r) => (r ? null : i18n.t('transfers.saveHint', { ns: 'inventaire' })),
+      hintAlways: true, useHint: (_d, r) => (r ? null : i18n.t('transfers.saveHint', { ns: 'inventaire' })),
       useOptions: () => useLocations(false),
       readOnly: isSaved,
     } satisfies BTF,

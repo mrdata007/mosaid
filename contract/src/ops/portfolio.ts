@@ -396,6 +396,8 @@ export const StatementLine = z.strictObject({
   creditCentimes: z.number().int(),
   /** Running balance after this line (opening included); positive = the customer owes. */
   balanceCentimes: z.number().int(),
+  /** 1571: true on the line of a facture d'acompte (absent otherwise). Optional so older answers still parse. */
+  isDeposit: z.boolean().optional(),
 });
 
 /** payments.view. The customer's account from `from` to `to`: opening balance, every line, closing balance. */

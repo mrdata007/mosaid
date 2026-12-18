@@ -24,6 +24,7 @@ import { FilePicker } from '../../views/form/FilePicker';
 import type { FieldDef, FormAction, FormDef, Option, SmartButton } from '../../views/form/types';
 import { defineLocalList, localPage } from '../../views/list/types';
 import type { ListQueryLike } from '../../views/search/model';
+import { InfoHint } from '../../views/info/InfoHint';
 import { useToast } from '../../views/states/states';
 import { itemSource } from '../inventaire/receptions';
 import { photoUrl } from '../ventes/produits.values';
@@ -186,7 +187,7 @@ export const FICHE_FORM: FormDef<Product, ProductDraft, StepLine> = {
       get: (d) => d.stockItem,
       set: (d, v) => ({ ...d, stockItem: (v as Option | null) ?? null }),
       hintStyle: 'note',
-      useHint: () => tf('products.fields.stockItemHint'),
+      hintAlways: true, useHint: () => tf('products.fields.stockItemHint'),
     } satisfies PF,
   ],
   right: [{ id: 'active', labelKey: k('fields.active'), widget: 'boolean', get: (d) => d.active, set: (d, v) => ({ ...d, active: v === true }) } satisfies PF],
@@ -269,7 +270,10 @@ export function NewProductDialog({ onClose }: { onClose: () => void }) {
         { label: label('fabrication:runs.dialog.back'), onClick: onClose },
       ]}
     >
-      <p className="o-fab-dialog__text">{label(k('new.body'))}</p>
+      <p className="o-fab-dialog__text">
+        {label(k('new.body'))}
+        <InfoHint label={label(k('workersSee'))}>{label(k('new.info'))}</InfoHint>
+      </p>
       <div className="o-fab-dialog__fields">
         <label className="o-fab-dialog__label" htmlFor={nameId}>
           {label(k('columns.name'))}
@@ -354,7 +358,10 @@ export function AddStepDialog({ rec, onClose }: { rec: Product; onClose: () => v
         { label: label('fabrication:runs.dialog.back'), onClick: onClose },
       ]}
     >
-      <p className="o-fab-dialog__text">{label(k('addStep.body'))}</p>
+      <p className="o-fab-dialog__text">
+        {label(k('addStep.body'))}
+        <InfoHint label={label(k('workersSee'))}>{label(k('addStep.info'))}</InfoHint>
+      </p>
       <div className="o-fab-dialog__fields">
         <label className="o-fab-dialog__label" htmlFor={nameId}>
           {label(k('lines.name'))}

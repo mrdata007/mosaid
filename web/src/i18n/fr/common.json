@@ -21,6 +21,9 @@
   "app": {
     "name": "Mosaid"
   },
+  "info": {
+    "open": "Information : {{label}}"
+  },
   "states": {
     "loading": "Chargement…",
     "empty": "Aucun enregistrement trouvé",

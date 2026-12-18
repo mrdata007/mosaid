@@ -25,3 +25,12 @@ it('leaves the other lines as they are and names both new kinds in the statement
   expect([kind.get({ kind: 'ras' }, 'fr'), kind.get({ kind: 'ras' }, 'ar')]).toEqual(['Retenue à la source', 'الحجز في المنبع']);
   expect([kind.get({ kind: 'ras_reversed' }, 'fr'), kind.get({ kind: 'ras_reversed' }, 'ar')]).toEqual(['Retenue à la source annulée', 'إلغاء الحجز في المنبع']);
 });
+
+it("1571: a deposit invoice line reads Facture d'acompte (FR / AR); an ordinary invoice stays Facture", () => {
+  const deposit = { ...base, kind: 'invoice' as const, number: 'FA-2026-0001', isDeposit: true, debitCentimes: 360_000, creditCentimes: 0 };
+  expect(statementRow(deposit, 'fr').label).toBe("Facture d'acompte");
+  expect(statementRow(deposit, 'ar').label).toBe('فاتورة دفعة مسبقة');
+  const invoice = { ...base, kind: 'invoice' as const, number: 'FA-2026-0002' };
+  expect(statementRow(invoice, 'fr')).toBe(invoice);
+});
+

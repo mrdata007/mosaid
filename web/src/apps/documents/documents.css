@@ -673,6 +673,17 @@
   font-weight: 700;
 }
 
+/* the title then the "i" holding its explanation (views/info/InfoHint, 2026-12-17) */
+.o-docs__head {
+  display: flex;
+  align-items: center;
+  margin: 0 0 8px;
+}
+
+.o-docs__head > .o-docs__section-title {
+  margin: 0;
+}
+
 .o-docs__versions,
 .o-docs__log {
   margin: 0;
