@@ -587,6 +587,8 @@ html[data-customer] .o-home .o-home__late {
   white-space: nowrap;
 }
 
+.o-home__shortcuts:has(> .o-home__pills:empty) { display: none; }
+
 /* Raccourcis: equal pills; 5 or 6 make 3 + 2 / 3 + 3, 7 or 8 make 4 + 3 / 4 + 4: never one alone on a row */
 .o-home__pills {
   display: grid;

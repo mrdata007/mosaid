@@ -699,17 +699,14 @@ export function AccueilPage() {
           )}
         </section>
 
-        {pills.length > 0 ? (
-          <section className="o-home__shortcuts" aria-labelledby="o-home-shortcuts">
-            <h2 id="o-home-shortcuts">{t('today.shortcuts')}</h2>
-            <nav className="o-home__pills" aria-label={t('today.shortcuts')}>
-              {pills}
-              <TalkToSaid primary={false} />
-            </nav>
-          </section>
-        ) : (
-          <TalkToSaid primary={false} />
-        )}
+        {/* the voice pill draws nothing when voice is off: an empty row hides the whole block (CSS :empty) */}
+        <section className="o-home__shortcuts" aria-labelledby="o-home-shortcuts">
+          <h2 id="o-home-shortcuts">{t('today.shortcuts')}</h2>
+          <nav className="o-home__pills" aria-label={t('today.shortcuts')}>
+            {pills}
+            <TalkToSaid primary={false} />
+          </nav>
+        </section>
 
         {more && (
           <section className="o-home__more" aria-labelledby="o-home-more">
