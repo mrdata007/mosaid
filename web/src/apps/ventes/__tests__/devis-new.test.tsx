@@ -100,7 +100,7 @@ describe('new quote: starter line and the add button (design review)', () => {
   it('says who adds the unit and product when sales has no catalogue rights', async () => {
     const { user, calls } = renderNew();
     await user.type(await screen.findByRole('combobox', { name: 'Produit 1' }), 'Produit absent TEST');
-    expect(await screen.findByText(/demandez au responsable du catalogue ou au propriétaire d’ajouter le produit et son unité/)).toBeInTheDocument();
+    expect(await screen.findByText(/Demandez au responsable du catalogue ou au propriétaire d’ajouter le produit et son unité/)).toBeInTheDocument();
     expect(screen.queryByRole('option', { name: 'Créer un produit' })).toBeNull();
     expect(calls(unitsSave.name)).toHaveLength(0);
     expect(calls(itemsSave.name)).toHaveLength(0);
@@ -207,8 +207,8 @@ describe('new quote: the product list is drawn on top of the page (Ali: "the lis
   });
 
   it.each([
-    { permissions: ['catalog.edit'], help: /ajoutez le produit et son unité dans Ventes/ },
-    { permissions: [], help: /demandez au responsable du catalogue/ },
+    { permissions: ['catalog.edit'], help: /ou avec son unité dans Ventes/ },
+    { permissions: [], help: /Demandez au responsable du catalogue/ },
   ])('an empty search gives the next step for $permissions and keeps the draft', async ({ permissions, help }) => {
     const { user, calls } = renderNew(permissions);
     const product = await screen.findByRole('combobox', { name: 'Produit 1' });

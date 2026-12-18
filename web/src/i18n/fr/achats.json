@@ -3,7 +3,7 @@
     "titleRfq": "Envoyer la demande de prix par e-mail",
     "to": "E-mail du fournisseur",
     "save": "Enregistrer cette adresse sur la fiche fournisseur",
-    "rfqIntro": "Le fournisseur recevra les quantités et les dates, sans les prix. La demande passera à l’état « Envoyée ». Vous pourrez ensuite confirmer la commande.",
+    "rfqIntro": "Le fournisseur reçoit les quantités et les dates, sans les prix. La demande passe à l’état « Envoyée ».",
     "orderIntro": "Le fournisseur recevra le bon de commande en PDF avec les prix et les totaux.",
     "historyUnavailable": "E-mail envoyé. L’historique n’a pas pu être mis à jour. Vérifiez l’envoi avant de réessayer."
   },
@@ -14,7 +14,7 @@
   "calendarLabel": "{{supplier}} · {{number}}",
   "emptyRequest": {
     "title": "Aucune demande de prix pour le moment",
-    "help": "Une demande réunit un fournisseur, les produits et les quantités souhaitées. Elle apparaîtra ici une fois enregistrée."
+    "help": "La demande apparaîtra ici une fois enregistrée."
   },
   "menu": {
     "commandes": "Commandes",
@@ -296,7 +296,7 @@
     },
     "receive": {
       "title": "Recevoir les produits",
-      "intro": "Commande {{number}} · {{supplier}}. Saisissez la quantité arrivée (si elle est inférieure au reste, la réception est partielle).",
+      "intro": "Commande {{number}} · {{supplier}}. Saisissez la quantité arrivée ; en dessous du reste, la réception est partielle.",
       "item": "Produit",
       "left": "Reste à recevoir",
       "qty": "Quantité reçue",

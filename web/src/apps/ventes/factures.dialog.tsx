@@ -38,6 +38,7 @@ import {
   type DepositRefusal,
   type InvoiceResult,
 } from './factures.logic';
+import { InfoHint } from '../../views/info/InfoHint';
 import './factures.css';
 
 export { INVOICE_PATH };
@@ -194,11 +195,10 @@ export function CreateInvoicesDialog({ kind, ids, onClose }: { kind: 'orders' | 
         </ul>
       ) : (
         <div className="o-invoice-choice">
-          <span className="o-invoice-choice__label" id="invoice-kind-label">
-            {label(k('field'))}
-            <sup className="o-invoice-choice__help" title={label(k('help'))}>
-              {label(k('helpMark'))}
-            </sup>
+          <span className="o-invoice-choice__label">
+            {/* the radiogroup's name stays the field's words only; the native title tooltip became the shared "i" */}
+            <span id="invoice-kind-label">{label(k('field'))}</span>
+            <InfoHint label={label(k('helpMark'))}>{label(k('help'))}</InfoHint>
           </span>
           <div className="o-invoice-choice__options" role="radiogroup" aria-labelledby="invoice-kind-label">
             <label className="o-radio o-invoice-choice__option" data-soon={normalBlocked ? true : undefined}>

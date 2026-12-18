@@ -164,6 +164,13 @@ describe('first count screens', () => {
     expect(cost).toHaveValue('');
     expect(screen.getAllByText('Coût à vérifier').length).toBeGreaterThan(0);
     expect(screen.getByText(/1 ligne : coût à vérifier/)).toBeInTheDocument();
+    // 2026-12-18 info sweep: the check to do stays in the banner; where the cost comes from is behind the "i"
+    expect(screen.getByText(/Vérifiez les coûts marqués « Coût à vérifier » avant de valider/)).toBeVisible();
+    const origin = screen.getByText('Ce coût est celui importé de votre ancien logiciel.');
+    expect(origin).not.toBeVisible();
+    await r.user.click(screen.getByRole('button', { name: 'Information : Coût de départ' }));
+    expect(origin).toBeVisible();
+    await r.user.click(screen.getByRole('button', { name: 'Information : Coût de départ' }));
     await r.user.type(cost, '4,25');
     await r.user.tab();
     await waitFor(() => expect(r.calls('stock_counts.save_lines').map((c) => c.input)).toContainEqual(expect.objectContaining({ lines: [{ lineId: expect.any(String), unitCostCentimes: 425 }] })));

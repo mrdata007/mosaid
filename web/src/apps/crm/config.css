@@ -83,6 +83,7 @@ html[data-customer] .o-crm-page[data-bureau="crm-settings"] {
     overflow-wrap: anywhere;
   }
   .o-crm-settings-row > div { flex: 1 1 var(--mo-s-11); min-inline-size: min(100%, 30ch); }
+  .o-crm-settings-row__head { display: flex; align-items: center; gap: var(--mo-s-1); }
   .o-crm-settings-row h2 { margin: 0; font-size: inherit; }
   .o-crm-settings-row p { margin: 0; color: var(--mo-muted); }
   .o-crm-settings-row :is(.o-btn, .o-link) {
@@ -91,7 +92,7 @@ html[data-customer] .o-crm-page[data-bureau="crm-settings"] {
     gap: var(--mo-s-2);
     min-block-size: max(var(--crm-hit), var(--mo-s-10));
   }
-  .o-crm-settings-row svg { inline-size: var(--mo-s-5); block-size: var(--mo-s-5); }
+  .o-crm-settings-row svg:not(.o-info__icon) { inline-size: var(--mo-s-5); block-size: var(--mo-s-5); }
 
   .o-crm-table {
     inline-size: 100%;

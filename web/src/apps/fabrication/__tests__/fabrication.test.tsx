@@ -447,6 +447,13 @@ describe('Produits fabriqués', () => {
     const { user, calls } = renderAt(`/a/fabrication/fiches/${FAB_PRODUCTS.vasque}`);
     await user.click(await screen.findByRole('button', { name: 'Ajouter une étape' }));
     const dialog = await screen.findByRole('dialog', { name: 'Ajouter une étape' });
+    // 2026-12-18 info sweep: "added at the end" stays written; what the workers see is behind the "i"
+    expect(within(dialog).getByText("L'étape s'ajoute à la fin.")).toBeVisible();
+    const seen = within(dialog).getByText(/Sa photo est celle que les ouvriers voient/);
+    expect(seen).not.toBeVisible();
+    await user.click(within(dialog).getByRole('button', { name: 'Information : Ce que voient les ouvriers' }));
+    expect(seen).toBeVisible();
+    await user.click(within(dialog).getByRole('button', { name: 'Information : Ce que voient les ouvriers' }));
     await user.click(within(dialog).getByRole('button', { name: 'Ajouter' }));
     expect(within(dialog).getByRole('alert')).toHaveTextContent("Indiquez le nom de l'étape.");
     await user.type(within(dialog).getByLabelText('Étape'), 'Emballage');

@@ -359,7 +359,8 @@
     },
     "addStep": {
       "title": "Ajouter une étape",
-      "body": "L'étape s'ajoute à la fin. Sa photo est celle que les ouvriers voient sur le téléphone de l'atelier.",
+      "body": "L'étape s'ajoute à la fin.",
+      "info": "Sa photo est celle que les ouvriers voient sur le téléphone de l'atelier.",
       "picture": "Photo",
       "confirm": "Ajouter",
       "done": "Étape ajoutée",
@@ -378,13 +379,15 @@
     },
     "new": {
       "title": "Nouveau produit fabriqué",
-      "body": "Le nom et la photo sont ceux que les ouvriers voient sur le téléphone de l'atelier. Ensuite, sur la fiche : l'article en stock et les étapes.",
+      "body": "Ensuite, sur la fiche : l'article en stock et les étapes.",
+      "info": "Le nom et la photo sont ceux que les ouvriers voient sur le téléphone de l'atelier.",
       "confirm": "Créer",
       "done": "Produit fabriqué créé",
       "refusalName": "Indiquez le nom du produit.",
       "refusalFile": "Choisissez la photo du produit."
     },
-    "stepsHint": "Pour une nouvelle étape, utilisez « Ajouter une étape » en haut : elle nécessite une photo."
+    "stepsHint": "Pour une nouvelle étape, utilisez « Ajouter une étape » en haut : elle nécessite une photo.",
+    "workersSee": "Ce que voient les ouvriers"
   },
   "stubs": {
     "bom": {
@@ -424,7 +427,7 @@
       "zero": "Les coûts enregistrés valent 0 DH. Vous pouvez indiquer le coût total de cette production ; sinon, elle entre en stock à 0 DH.",
       "cost": "Coût total de la production (DH HT)",
       "costOptional": "Coût total de la production (DH HT, facultatif)",
-      "costHint": "Valeur de toute la quantité produite. Elle est enregistrée avec votre nom.",
+      "costHint": "Valeur de toute la quantité produite, enregistrée à votre nom.",
       "costInvalid": "Indiquez un coût total plus grand que zéro, par exemple 1 250,00."
     },
     "errors": {
