@@ -433,9 +433,9 @@
   .o-inbox__main { padding-block-end: calc(5rem + env(safe-area-inset-bottom)); }
 }
 
-/* visual audit T2 (E6): on a tablet the inbox table keeps each date, status and amount whole and scrolls sideways
+/* visual audit T2 (E6): on a tablet (and up to 1279 px, where the menu takes room) the inbox table keeps each date, status and amount whole and scrolls sideways
    inside its box (styles/table-fit.css shows the shade) instead of cutting every cell at 82 px */
-@media (48em <= width < 64em) {
+@media (48em <= width < 80em) {
   .o-inbox__list {
     table-layout: auto;
   }

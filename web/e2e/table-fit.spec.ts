@@ -258,18 +258,95 @@ async function cuts(root: Locator, fields?: string, textFits?: string): Promise<
 const SHOTS = process.env.TFIT_SHOTS;
 const SHOT_WIDTHS = [375, 768, 894, 1024, 1280];
 
+// phone project: 320, 375 and 480 px (480 = the last width with cards); desktop project: 850, 894 and 1024 px
+const WIDTHS = { phone: [320, 375, 480], desktop: [850, 894, 1024] } as const;
+
+/** In the sales forms the lines box is an inline-size container: it must keep its parent's width (never collapse). */
+async function linesKeepWidth(page: Page): Promise<string[]> {
+  return page.evaluate(() =>
+    [...document.querySelectorAll<HTMLElement>('.o-lines')].flatMap((el) => {
+      const w = el.getBoundingClientRect().width;
+      const parent = el.parentElement!.getBoundingClientRect().width;
+      return w > 0 && w >= parent - 1 ? [] : [`.o-lines ${Math.round(w)} px in a ${Math.round(parent)} px parent`];
+    }),
+  );
+}
+
 for (const s of SCREENS) {
   for (const lang of ['fr', 'ar'] as const) {
     test(`${s.audit} ${s.id} (${lang}): no table part or field cut without a scroll cue`, async ({ page }, info) => {
-      test.setTimeout(120_000);
-      const phone = info.project.name === 'phone';
-      await page.setViewportSize(phone ? { width: 375, height: 760 } : { width: 894, height: 700 });
+      test.setTimeout(180_000);
+      const widths = info.project.name === 'phone' ? WIDTHS.phone : WIDTHS.desktop;
+      await page.setViewportSize({ width: widths[1], height: 760 });
       const root = await s.open(page, lang);
-      await settle(page);
-      expect(await cuts(root, s.fields, s.textFits), `${s.id} ${lang} at ${phone ? 375 : 894} px`).toEqual([]);
+      for (const width of widths) {
+        await page.setViewportSize({ width, height: 760 });
+        await settle(page);
+        expect(await cuts(root, s.fields, s.textFits), `${s.id} ${lang} at ${width} px`).toEqual([]);
+        expect(await linesKeepWidth(page), `${s.id} ${lang} at ${width} px`).toEqual([]);
+      }
     });
   }
 }
+
+// Dark theme: the same geometry, and the kept first column takes the dark surface (not a white block)
+for (const id of ['apercu-commande', 'devis-lignes', 'recevoir-produits', 'analyse-resultats']) {
+  test(`dark theme: ${id} fits and its kept column is not white`, async ({ page }, info) => {
+    test.setTimeout(120_000);
+    const s = SCREENS.find((x) => x.id === id)!;
+    await page.setViewportSize({ width: info.project.name === 'phone' ? 375 : 894, height: 760 });
+    const root = await s.open(page, 'fr');
+    // what the Mode sombre button does (styles/appearance.ts selectTheme), without reaching under an open dialog
+    await page.evaluate(() => { document.documentElement.dataset.theme = 'dark'; });
+    await expect(page.locator('html')).toHaveAttribute('data-theme', 'dark');
+    await settle(page);
+    expect(await cuts(root, s.fields, s.textFits)).toEqual([]);
+    const kept = await page.evaluate(() => [...document.querySelectorAll('.mo-tfit[data-sticky-first] tbody tr > :first-child')].map((td) => getComputedStyle(td).backgroundColor));
+    for (const bg of kept) expect(bg).not.toBe('rgb(255, 255, 255)');
+  });
+}
+
+// The one sideways scroller of a table is focusable: Tab reaches it and the arrow keys scroll it (read-only boxes too)
+for (const id of ['apercu-commande', 'analyse-anciens', 'espace-etiquettes']) {
+  test(`keyboard: the ${id} scroll box takes the focus and scrolls with the arrow keys`, async ({ page }, info) => {
+    test.skip(info.project.name !== 'phone', 'the boxes scroll at 375 px');
+    test.setTimeout(120_000);
+    await page.setViewportSize({ width: 375, height: 760 });
+    const root = await SCREENS.find((x) => x.id === id)!.open(page, 'fr');
+    await settle(page);
+    const box = root.locator('.mo-tfit[role="region"][tabindex="0"]').filter({ has: page.locator('table') }).first();
+    await expect(box).toHaveAttribute('aria-label', /\S/);
+    // only one scroller: no ancestor of the box scrolls sideways itself
+    expect(await box.evaluate((el) => { for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) if (/(auto|scroll)/.test(getComputedStyle(p).overflowX) && p.scrollWidth > p.clientWidth + 1) return p.className; return null; })).toBeNull();
+    expect(await box.evaluate((el) => el.scrollWidth > el.clientWidth + 1)).toBe(true);
+    await box.focus();
+    await expect(box).toBeFocused();
+    for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowRight');
+    await expect.poll(() => box.evaluate((el) => el.scrollLeft)).toBeGreaterThan(0);
+  });
+}
+
+// The kept first column shows the row's own colour: a striped row and a selected row (set here as a table would)
+test('sticky first column keeps the striped and the selected row colours', async ({ page }, info) => {
+  test.skip(info.project.name !== 'phone', 'the preview scrolls at 375 px');
+  test.setTimeout(120_000);
+  await page.setViewportSize({ width: 375, height: 760 });
+  await SCREENS.find((x) => x.id === 'apercu-commande')!.open(page, 'fr');
+  await settle(page);
+  // CSSOM rules (the page's CSP refuses inline style tags): a striped row on the tr, a selected row on its cells
+  await page.evaluate(() => {
+    const sheet = [...document.styleSheets].find((x) => { try { return x.cssRules.length >= 0; } catch { return false; } })!;
+    sheet.insertRule('.o-portal__lines tbody tr:nth-child(even) { background-color: rgb(240, 240, 200); }', sheet.cssRules.length);
+    sheet.insertRule('.o-portal__lines tbody tr[aria-selected="true"] > td { background-color: rgb(200, 220, 255); }', sheet.cssRules.length);
+  });
+  await page.locator('.o-portal__lines tbody tr').first().evaluate((tr) => tr.setAttribute('aria-selected', 'true'));
+  const bg = await page.locator('.o-portal__lines tbody tr').evaluateAll((rows) => rows.map((tr) => getComputedStyle(tr.firstElementChild!).backgroundColor));
+  expect(bg[0]).toBe('rgb(200, 220, 255)');
+  expect(bg[1]).toBe('rgb(240, 240, 200)');
+  // and with no colour of its own the cell is opaque (the box colour), never see-through
+  await page.locator('.o-portal__lines tbody tr').first().evaluate((tr) => tr.removeAttribute('aria-selected'));
+  expect(await page.locator('.o-portal__lines tbody tr').first().evaluate((tr) => getComputedStyle(tr.firstElementChild!).backgroundColor)).not.toBe('rgba(0, 0, 0, 0)');
+});
 
 test.describe('pictures for a human look (TFIT_SHOTS)', () => {
   test.skip(!SHOTS, 'set TFIT_SHOTS=<folder>');

@@ -158,7 +158,7 @@ function PreviewBody({ form, rec, formPath }: { form: AnyForm; rec: unknown; for
             const lines = def.lines(rec);
             const hasDiscount = lines.some((l) => (l.discountBp ?? 0) > 0 && l.listPriceCentimes !== null && l.listPriceCentimes !== undefined);
             return (
-              <div className="mo-tfit" data-sticky-first="">
+              <div className="mo-tfit" data-sticky-first="" tabIndex={0} role="region" aria-label={t('form.linesRegion')}>
                 <table className="o-portal__lines">
                   <thead>
                     <tr>

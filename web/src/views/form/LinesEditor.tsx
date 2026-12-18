@@ -113,6 +113,7 @@ function Td<L>({ col, line, children }: { col: LineColumn<L>; line: L; children:
   const mark = (col.useMark ?? noMark)(line);
   return (
     <td
+      role="cell"
       data-col={col.id}
       data-field-label={label(col.labelKey)}
       data-num={col.widget === 'amount' || col.widget === 'money' || col.widget === 'number' || undefined}
@@ -145,10 +146,12 @@ export function LinesEditor<D, L>({ def, draft, editable, onChange, error, ctx }
   const fixed = typeof def.fixed === 'function' ? def.fixed(draft) : (def.fixed ?? false);
 
   return (
-    <div className="o-lines" tabIndex={0} role="region" aria-label={t('form.linesRegion')}>
+    <div className="o-lines">
       {editable && !fixed && !def.noAdd && def.scan && <LinesScan def={def} draft={draft} onChange={onChange} />}
-      <div className="mo-tfit">
-        <table className="o-list o-lines__table">
+      {/* the one sideways scroller: focusable, so the arrow keys scroll it (visual audit T2) */}
+      <div className="mo-tfit" tabIndex={0} role="region" aria-label={t('form.linesRegion')}>
+        {/* explicit roles: a narrow box shows the rows as cards (display grid/flex), which drops table semantics in Safari */}
+        <table className="o-list o-lines__table" role="table">
           <colgroup>
             <col className="o-lines__col-handle" />
             {columns.map((c) => (
@@ -156,15 +159,15 @@ export function LinesEditor<D, L>({ def, draft, editable, onChange, error, ctx }
             ))}
             <col className="o-lines__col-trash" />
           </colgroup>
-          <thead>
-            <tr>
-              <th />
+          <thead role="rowgroup">
+            <tr role="row">
+              <th role="columnheader" />
               {columns.map((c) => (
-                <th key={c.id} data-num={c.widget === 'amount' || c.widget === 'money' || c.widget === 'number' || undefined}>
+                <th key={c.id} role="columnheader" data-num={c.widget === 'amount' || c.widget === 'money' || c.widget === 'number' || undefined}>
                   {label(c.labelKey)}
                 </th>
               ))}
-              <th className={optional.length > 0 ? 'o-list__opt' : undefined}>
+              <th role="columnheader" className={optional.length > 0 ? 'o-list__opt' : undefined}>
                 {optional.length > 0 && (
                   <Dropdown label={t('list.optionalColumns')} button={<SlidersIcon />} buttonClassName="o-list__opt-btn" menuClassName="o-menu o-list__opt-menu" align="end">
                     {() => (
@@ -182,16 +185,16 @@ export function LinesEditor<D, L>({ def, draft, editable, onChange, error, ctx }
               </th>
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             {lines.map((l, i) => (
-              <tr key={def.key(l)} className="o-lines__row">
-                <td className="o-lines__handle" />
+              <tr key={def.key(l)} className="o-lines__row" role="row">
+                <td className="o-lines__handle" role="cell" />
                 {columns.map((c) => (
                   <Td key={c.id} col={c} line={l}>
                     <Cell col={c as never} line={l} editable={editable && !(def.lineReadOnly?.(l) ?? false)} onChange={(x) => replace(i, x as L)} rowLabel={String(i + 1)} ctx={ctx} />
                   </Td>
                 ))}
-                <td className="o-lines__trash">
+                <td className="o-lines__trash" role="cell">
                   {editable && !fixed && (
                     <button type="button" className="o-lines__delete" aria-label={`${t('form.deleteLine')} ${i + 1}`} onClick={() => onChange(def.set(draft, lines.filter((_, j) => j !== i)))}>
                       <CloseIcon />

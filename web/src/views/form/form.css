@@ -518,8 +518,9 @@
   padding-block-start: var(--o-sheet-pad);
 }
 
+/* visual audit T2: the table's own box (.mo-tfit, styles/table-fit.css) is the one sideways scroller, focusable */
 .o-lines {
-  overflow-x: auto;
+  overflow-x: visible;
 }
 
 .o-lines__col-handle {
@@ -1046,7 +1047,7 @@ a.o-smart {
   border-block-end: var(--o-hairline) solid var(--o-color-border-strong);
 }
 @media (width < 48em) {
-  .o-form-view[data-action-labels] .o-lines { max-inline-size: 100%; overflow-x: auto; }
+  .o-form-view[data-action-labels] .o-lines { max-inline-size: 100%; }
   .o-form-view[data-action-labels] .o-form-crumbs__current { white-space: normal; overflow-wrap: anywhere; }
 }
 

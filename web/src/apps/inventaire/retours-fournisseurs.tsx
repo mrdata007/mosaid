@@ -300,19 +300,19 @@ function useLotOptions(l: SrLineDraft, locationId: string | null): Option[] {
 function SrLinesTable({ lines, locationId, editable, onChange }: { lines: SrLineDraft[]; locationId: string | null; editable: boolean; onChange: (receiptLineId: string, x: Partial<Pick<SrLineDraft, 'qty' | 'batchId'>>) => void }) {
   const label = useLabel();
   return (
-    <table className="o-list o-lines__table o-sr-lines mo-tstack">
-      <thead>
-        <tr>
-          <th>{label(k('lines.product'))}</th>
-          <th>{label(k('lines.lot'))}</th>
-          <th data-num>{label(k('lines.received'))}</th>
-          <th data-num>{label(k('lines.returned'))}</th>
-          <th data-num>{label(k('lines.max'))}</th>
-          <th data-num>{label(k('lines.qty'))}</th>
-          <th>{label(k('lines.unit'))}</th>
+    <table className="o-list o-lines__table o-sr-lines mo-tstack" role="table">
+      <thead role="rowgroup">
+        <tr role="row">
+          <th role="columnheader">{label(k('lines.product'))}</th>
+          <th role="columnheader">{label(k('lines.lot'))}</th>
+          <th role="columnheader" data-num>{label(k('lines.received'))}</th>
+          <th role="columnheader" data-num>{label(k('lines.returned'))}</th>
+          <th role="columnheader" data-num>{label(k('lines.max'))}</th>
+          <th role="columnheader" data-num>{label(k('lines.qty'))}</th>
+          <th role="columnheader">{label(k('lines.unit'))}</th>
         </tr>
       </thead>
-      <tbody>
+      <tbody role="rowgroup">
         {lines.map((l, i) => (
           <SrLineRow key={l.receiptLineId} line={l} row={i + 1} locationId={locationId} editable={editable} onChange={(x) => onChange(l.receiptLineId, x)} />
         ))}
@@ -325,9 +325,9 @@ function SrLineRow({ line, row, locationId, editable, onChange }: { line: SrLine
   const label = useLabel();
   const lots = useLotOptions(line, locationId);
   return (
-    <tr className="o-lines__row">
-      <td>{line.itemName}</td>
-      <td data-label={label(k('lines.lot'))}>
+    <tr role="row" className="o-lines__row">
+      <td role="cell">{line.itemName}</td>
+      <td role="cell" data-label={label(k('lines.lot'))}>
         {line.tracksBatches && editable ? (
           <select className="o-field__input" aria-label={`${label(k('lines.lot'))} ${row}`} value={line.batchId ?? ''} onChange={(e) => onChange({ batchId: e.target.value || null })}>
             {lots.map((o) => (
@@ -338,17 +338,17 @@ function SrLineRow({ line, row, locationId, editable, onChange }: { line: SrLine
           (lots.find((o) => o.value === line.batchId)?.label ?? line.receiptBatchNumber ?? '')
         )}
       </td>
-      <td data-num data-label={label(k('lines.received'))}>{qtyInput(line.received)}</td>
-      <td data-num data-label={label(k('lines.returned'))}>{qtyInput(line.returned)}</td>
-      <td data-num data-label={label(k('lines.max'))}>{qtyInput(line.max)}</td>
-      <td data-num data-label={label(k('lines.qty'))}>
+      <td role="cell" data-num data-label={label(k('lines.received'))}>{qtyInput(line.received)}</td>
+      <td role="cell" data-num data-label={label(k('lines.returned'))}>{qtyInput(line.returned)}</td>
+      <td role="cell" data-num data-label={label(k('lines.max'))}>{qtyInput(line.max)}</td>
+      <td role="cell" data-num data-label={label(k('lines.qty'))}>
         {editable ? (
           <input className="o-field__input" inputMode="decimal" aria-label={`${label(k('lines.qty'))} ${row}`} value={line.qty} onChange={(e) => onChange({ qty: e.target.value })} />
         ) : (
           line.qty
         )}
       </td>
-      <td data-label={label(k('lines.unit'))}>{line.unitCode}</td>
+      <td role="cell" data-label={label(k('lines.unit'))}>{line.unitCode}</td>
     </tr>
   );
 }

@@ -48,6 +48,7 @@ describe('table-fit.css', () => {
       readdirSync(join(web, dir), { withFileTypes: true }).flatMap((e) => (e.isDirectory() ? (e.name === '__tests__' ? [] : walk(join(dir, e.name))) : e.name.endsWith('.tsx') ? [join(dir, e.name)] : []));
     const users = walk('src').filter((f) => read(f).includes('mo-tstack'));
     expect(users.length).toBeGreaterThanOrEqual(3);
-    for (const f of users) expect({ file: f, labels: read(f).includes('data-label=') }).toEqual({ file: f, labels: true });
+    // cards use display block/grid: explicit roles keep the table structure for screen readers (Safari drops it)
+    for (const f of users) expect({ file: f, labels: read(f).includes('data-label='), roles: /mo-tstack[^>]*role="table"/.test(read(f)) && read(f).includes('role="cell"') }).toEqual({ file: f, labels: true, roles: true });
   });
 });

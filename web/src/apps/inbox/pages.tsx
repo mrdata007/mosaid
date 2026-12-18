@@ -34,7 +34,7 @@ function InboxTable({ rows, onOpen }: { rows: Row[]; onOpen: (id: string) => voi
   const { t } = useTranslation('inbox');
   const none = t('none');
   return (
-    <div className="o-list__scroll mo-tfit">
+    <div className="o-list__scroll mo-tfit" tabIndex={0} role="region" aria-label={t('title')}>
       <table data-mobile-rows="mail" className="o-list o-inbox__list">
         <thead>
           <tr>

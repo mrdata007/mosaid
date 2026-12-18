@@ -85,12 +85,24 @@
   }
 }
 
-/* Read-only reports: the first column stays while the others scroll under it */
+/* Read-only reports: the first column stays while the others scroll under it. It must be opaque, and it must show the
+   row's own colour (striped, selected, total rows): the box paints the background colour, each level of the table
+   inherits it, and a row or cell that has its own colour keeps it (these rules have no weight: :where). */
+.mo-tfit[data-sticky-first] {
+  background-color: var(--mo-tfit-bg);
+}
+
+:where(.mo-tfit[data-sticky-first] > table),
+:where(.mo-tfit[data-sticky-first] > table > :is(thead, tbody, tfoot)),
+:where(.mo-tfit[data-sticky-first] > table > :is(thead, tbody, tfoot) > tr),
+:where(.mo-tfit[data-sticky-first] > table > :is(thead, tbody, tfoot) > tr > :first-child) {
+  background-color: inherit;
+}
+
 .mo-tfit[data-sticky-first] > table > :is(thead, tbody, tfoot) > tr > :first-child {
   position: sticky;
   inset-inline-start: 0;
   z-index: 1;
-  background: var(--mo-tfit-bg);
 }
 
 @container scroll-state(scrollable: inline-start) {
