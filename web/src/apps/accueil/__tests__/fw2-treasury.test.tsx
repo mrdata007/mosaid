@@ -68,7 +68,7 @@ describe('FW2 MOS-UX-010: Trésorerie = banks + cash boxes', () => {
   it('no bank balance entered yet: said, never a zero; the figure is the cash boxes', async () => {
     renderHome({ cashCentimes: 20_000, bankCentimes: null, bankAsOf: null });
     const t = await tile();
-    expect(t.querySelector('[data-line="bankMissing"]')).toHaveTextContent('Solde bancaire à renseigner');
+    expect(t.querySelector('[data-line="bankMissing"]')).toHaveTextContent('Banque à saisir');
     expect(t.querySelector('[data-line="bank"]')).toBeNull();
     expect(t.querySelector('[data-line="cashRegisters"]')).toHaveTextContent(/200,00/);
   });
