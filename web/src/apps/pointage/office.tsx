@@ -25,6 +25,7 @@ import { ControlPanel } from '../../views/ControlPanel';
 import { Dialog } from '../../views/dialog/Dialog';
 import { parseMoney } from '../../views/form/parse';
 import { formatDateValue } from '../../views/list/widgets';
+import { InfoHint } from '../../views/info/InfoHint';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
 import { photoUrl } from '../ventes/produits.values';
 import { withEvent } from './events';
@@ -846,7 +847,10 @@ export function MonthPage() {
             </Link>
           </p>
         )}
-        <p className="o-pt-muted o-pt-month__foot">{wages ? t('month.footWages') : t('month.foot')}</p>
+        <p className="o-pt-muted o-pt-month__foot">
+          {wages ? t('month.footWages') : t('month.foot')}
+          <InfoHint label={t('month.footLabel')}>{wages ? t('month.footWagesInfo') : t('month.footInfo')}</InfoHint>
+        </p>
       </div>
     </div>
   );

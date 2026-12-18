@@ -108,7 +108,7 @@ describe('Project filing', () => {
     expect(calls('projects.collaborators')).toHaveLength(0);
     await user.click(await screen.findByRole('link', { name: 'Collaborateurs' }));
     const modal = within(await screen.findByRole('dialog', { name: 'Collaborateurs' }));
-    expect(modal.getByText(/Cette liste est interne/)).toBeVisible();
+    expect(modal.getByText(/Liste interne : ajouter une personne/)).toBeVisible();
     const finder = modal.getByRole('searchbox', { name: /Rechercher un membre/ });
     await user.type(finder, 'Sa');
     expect(calls('projects.collaborators').at(-1)?.input).toMatchObject({ projectId: projId(2), q: 'Sa' });
