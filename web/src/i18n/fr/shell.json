@@ -71,6 +71,7 @@
     "menu": "Rechercher une fiche (Ctrl+K)",
     "title": "Rechercher une fiche",
     "placeholder": "Un numéro (DV-2026-0211) ou un nom…",
+    "placeholderShort": "Numéro ou nom…",
     "hint": "Tapez au moins {{count}} caractères pour chercher une page, un nom ou un numéro.",
     "shortcuts": "Accès rapide",
     "shortcut": "Accès rapide à {{page}}",
