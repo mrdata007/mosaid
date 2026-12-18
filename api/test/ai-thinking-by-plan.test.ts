@@ -1,0 +1,195 @@
+// Mosaid IA thinking effort by plan (Ali 2026-12-18): the map (workflow class x tier), the request body of each level
+// (only maxOutputTokens + thinkingLevel), the caps, the Hydrogen fallback level, the database's worst-case reservation
+// (migration 1575) against the map, a downgrade / upgrade on the next request, and the pay wall / ai_data gate still in
+// force. Fake fetch only: no network, no key, no cost.
+import { readFileSync } from 'node:fs';
+import { describe, expect, it, vi } from 'vitest';
+import { PLAN_TIERS, type AiCreditStatus } from '@erp/contract';
+import { googleAdapter, type HttpFetch } from '../src/ai/router/adapters/google.js';
+import { estimateCostUsd } from '../src/ai/router/cost.js';
+import { createRouter, RouterError, type CallPolicy } from '../src/ai/router/router.js';
+import {
+  DEFAULT_PRICES, DEFAULT_ROUTES, GEMINI_THINKING_LEVELS, MOSAID_IA_WORKFLOWS, planThinkingLevel, supportedThinkingLevel,
+  THINKING_BY_PLAN, THINKING_CLASS_OF, THINKING_CLASSES, THINKING_OUTPUT_CAP, thinkingOutputTokens,
+} from '../src/ai/router/routes.js';
+import { THINKING_LEVELS, type ChatRequest, type ThinkingLevel, type WorkflowName } from '../src/ai/router/types.js';
+
+type Credits = Pick<AiCreditStatus, 'currentTier' | 'throttleState' | 'xhighAllowed'>;
+const BASIC: Credits = { currentTier: 'basic', throttleState: 'ok', xhighAllowed: false };
+const PRO: Credits = { currentTier: 'pro', throttleState: 'ok', xhighAllowed: true };
+const MARCHES: Credits = { currentTier: 'marches', throttleState: 'ok', xhighAllowed: true };
+const TRIAL: Credits = { currentTier: 'trial', throttleState: 'ok', xhighAllowed: false };
+
+const ask = (text = 'x'): ChatRequest => ({ system: 'S', cacheable: '', messages: [{ role: 'user', parts: [{ kind: 'text', text }] }] });
+const sig = () => new AbortController().signal;
+const policy = (credits?: Credits, reserve: CallPolicy['reserve'] = async () => 'ok'): CallPolicy => ({ aiOn: true, reserve, ...(credits ? { credits } : {}) });
+
+/** A Google fetch that records each request body; `fail` = models answering 503. */
+function recorder(fail: string[] = []) {
+  const bodies: { model: string; body: Record<string, unknown> }[] = [];
+  const fetchFn: HttpFetch = async (url, init) => {
+    const model = url.split('/').pop()!.split(':')[0]!;
+    bodies.push({ model, body: JSON.parse(init.body) as Record<string, unknown> });
+    if (fail.includes(model)) return { ok: false, status: 503, json: async () => ({ error: { status: 'UNAVAILABLE' } }) };
+    return { ok: true, status: 200, json: async () => ({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text: 'ok' }] } }], usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 5 } }) };
+  };
+  const router = createRouter({ routes: DEFAULT_ROUTES, adapters: { google: googleAdapter(fetchFn, 'test-key') }, prices: DEFAULT_PRICES, log: () => {} });
+  return { bodies, router };
+}
+
+const base = (w: WorkflowName) => DEFAULT_ROUTES[w].options.maxOutputTokens!;
+
+describe('the map: workflow class x plan (provisional = Ali 2026-12-18 for both classes)', () => {
+  it('Basic low, Pro medium, Marchés xhigh in both classes; five workflows in two classes', () => {
+    for (const c of THINKING_CLASSES) expect(THINKING_BY_PLAN[c]).toEqual({ atelier: 'low', pro: 'medium', marches: 'xhigh' });
+    expect(THINKING_CLASS_OF).toEqual({ text_chat: 'tools', actions_read: 'tools', agent_route: 'tools', agent_plan: 'reasoning', agent_summary: 'reasoning' });
+    expect([...MOSAID_IA_WORKFLOWS].sort()).toEqual(['actions_read', 'agent_plan', 'agent_route', 'agent_summary', 'text_chat']);
+    expect(Object.keys(THINKING_BY_PLAN.tools).sort()).toEqual([...PLAN_TIERS].sort());
+  });
+
+  it('reads plan tiers and credit tiers; basic = atelier; trial, unknown and missing = Basic', () => {
+    for (const c of THINKING_CLASSES) {
+      expect(planThinkingLevel(c, 'atelier')).toBe('low');
+      expect(planThinkingLevel(c, 'basic')).toBe('low');
+      expect(planThinkingLevel(c, 'pro')).toBe('medium');
+      expect(planThinkingLevel(c, 'marches')).toBe('xhigh');
+      expect(planThinkingLevel(c, 'trial')).toBe('low');
+      expect(planThinkingLevel(c, undefined)).toBe('low');
+      expect(planThinkingLevel(c, null)).toBe('low');
+      expect(planThinkingLevel(c, 'platinum' as never)).toBe('low');
+    }
+  });
+});
+
+describe('caps scale with the level; the answer room never shrinks', () => {
+  it('1024 low, 2048 medium, 8192 xhigh on a 1024 route; agent_plan keeps its 2048 plus the same extra room', () => {
+    expect(THINKING_OUTPUT_CAP).toMatchObject({ low: 1024, medium: 2048, xhigh: 8192 });
+    expect(['low', 'medium', 'xhigh'].map((l) => thinkingOutputTokens(l as ThinkingLevel))).toEqual([1024, 2048, 8192]);
+    expect(['low', 'medium', 'xhigh'].map((l) => thinkingOutputTokens(l as ThinkingLevel, 2048))).toEqual([2048, 3072, 9216]);
+    for (let i = 1; i < THINKING_LEVELS.length; i++) expect(THINKING_OUTPUT_CAP[THINKING_LEVELS[i]!]).toBeGreaterThanOrEqual(THINKING_OUTPUT_CAP[THINKING_LEVELS[i - 1]!]);
+    for (const l of THINKING_LEVELS) for (const b of [1024, 2048]) expect(thinkingOutputTokens(l, b)).toBeGreaterThanOrEqual(b);
+  });
+
+  it('worst case per call at Helium output price 7.50 / million: 0.00768, 0.01536, 0.06144 USD', () => {
+    const out = (n: number) => estimateCostUsd(DEFAULT_PRICES, 'gemini-helium', { inputTokens: 0, outputTokens: n, cachedTokens: 0, cacheWriteTokens: 0 })!;
+    expect(out(THINKING_OUTPUT_CAP.low)).toBeCloseTo(0.00768, 9);
+    expect(out(THINKING_OUTPUT_CAP.medium)).toBeCloseTo(0.01536, 9);
+    expect(out(THINKING_OUTPUT_CAP.xhigh)).toBeCloseTo(0.06144, 9);
+  });
+});
+
+describe('the request Google receives', () => {
+  it.each([
+    ['basic', BASIC, 'low'], ['trial', TRIAL, 'low'], ['pro', PRO, 'medium'], ['marches', MARCHES, 'xhigh'], ['no credit status', undefined, 'low'],
+  ] as const)('%s: every Mosaid IA workflow sends only maxOutputTokens + thinkingLevel of its level', async (_n, credits, level) => {
+    for (const w of MOSAID_IA_WORKFLOWS) {
+      const { bodies, router } = recorder();
+      await router.complete(w, ask(), sig(), { policy: policy(credits) });
+      expect(bodies).toHaveLength(1);
+      expect(bodies[0]!.model).toBe('gemini-helium');
+      expect(bodies[0]!.body.generationConfig).toEqual({ maxOutputTokens: thinkingOutputTokens(level, base(w)), thinkingConfig: { thinkingLevel: level } });
+      const json = JSON.stringify(bodies[0]!.body);
+      for (const k of ['temperature', 'topP', 'topK', 'thinkingBudget', 'thinking_budget']) expect(json).not.toContain(k);
+    }
+  });
+
+  it('the route table itself is unchanged (low, 1024 / 2048): the plan is applied per call, never written back', async () => {
+    const before = structuredClone(DEFAULT_ROUTES);
+    const { router } = recorder();
+    await router.complete('text_chat', ask(), sig(), { policy: policy(MARCHES) });
+    expect(DEFAULT_ROUTES).toEqual(before);
+    expect(DEFAULT_ROUTES.text_chat.options).toEqual({ maxOutputTokens: 1024, thinkingLevel: 'low' });
+  });
+
+  it('Marchés at 80 % thinks low and is not refused; inconsistent xhighAllowed=false also falls to low', async () => {
+    for (const credits of [{ ...MARCHES, throttleState: 'warning_80', xhighAllowed: false }, { ...MARCHES, xhighAllowed: false }] as Credits[]) {
+      const { bodies, router } = recorder();
+      await router.complete('text_chat', ask(), sig(), { policy: policy(credits) });
+      expect(bodies[0]!.body.generationConfig).toEqual({ maxOutputTokens: 1024, thinkingConfig: { thinkingLevel: 'low' } });
+    }
+    const { bodies, router } = recorder();
+    await expect(router.complete('text_chat', ask(), sig(), { policy: policy({ ...MARCHES, throttleState: 'exhausted', xhighAllowed: false }) })).rejects.toMatchObject({ code: 'budget_exceeded' });
+    expect(bodies).toHaveLength(0);
+  });
+
+  it('a downgrade or an upgrade changes the very next request (nothing cached)', async () => {
+    const { bodies, router } = recorder();
+    for (const c of [PRO, BASIC, MARCHES, PRO, BASIC]) await router.complete('text_chat', ask(), sig(), { policy: policy(c) });
+    expect(bodies.map((b) => (b.body.generationConfig as { thinkingConfig: { thinkingLevel: string } }).thinkingConfig.thinkingLevel)).toEqual(['medium', 'low', 'xhigh', 'medium', 'low']);
+    expect(bodies.map((b) => (b.body.generationConfig as { maxOutputTokens: number }).maxOutputTokens)).toEqual([2048, 1024, 8192, 2048, 1024]);
+  });
+});
+
+describe('the Hydrogen fallback gets the closest level it accepts', () => {
+  it('Helium accepts every level; Hydrogen never gets xhigh (closest = high, cap of high)', () => {
+    for (const l of THINKING_LEVELS) expect(supportedThinkingLevel('gemini-helium', l)).toBe(l);
+    expect(GEMINI_THINKING_LEVELS['gemini-4-hydrogen']).not.toContain('xhigh');
+    expect(supportedThinkingLevel('gemini-4-hydrogen', 'xhigh')).toBe('high');
+    for (const l of ['minimal', 'low', 'medium', 'high'] as const) expect(supportedThinkingLevel('gemini-4-hydrogen', l)).toBe(l);
+    expect(supportedThinkingLevel('gemini-unlisted', 'xhigh')).toBe('xhigh');
+  });
+
+  it.each([
+    ['basic', BASIC, 'low', 'low'], ['pro', PRO, 'medium', 'medium'], ['marches', MARCHES, 'xhigh', 'high'],
+  ] as const)('%s: Helium fails (503), Hydrogen is sent the mapped level and its cap, never an error for the level', async (_n, credits, primary, fallback) => {
+    for (const w of MOSAID_IA_WORKFLOWS) {
+      const { bodies, router } = recorder(['gemini-helium']);
+      const a = await router.complete(w, ask(), sig(), { policy: policy(credits) });
+      expect(a).toMatchObject({ attempt: 'fallback', model: 'gemini-4-hydrogen' });
+      expect(bodies.map((b) => b.model)).toEqual(['gemini-helium', 'gemini-4-hydrogen']);
+      expect(bodies[0]!.body.generationConfig).toEqual({ maxOutputTokens: thinkingOutputTokens(primary, base(w)), thinkingConfig: { thinkingLevel: primary } });
+      expect(bodies[1]!.body.generationConfig).toEqual({ maxOutputTokens: thinkingOutputTokens(fallback, base(w)), thinkingConfig: { thinkingLevel: fallback } });
+    }
+  });
+});
+
+describe('the database reserves the new worst case (migration 1575)', () => {
+  const sql = readFileSync(new URL('../../db/migrations/1575_mosaid_ia_thinking_worst_case.sql', import.meta.url), 'utf8');
+  const fn = sql.slice(sql.indexOf('CREATE OR REPLACE FUNCTION app._text_chat_worst_case'), sql.indexOf('CREATE OR REPLACE FUNCTION app._ai_budget_reserve'));
+  const perRound = (tier: 'atelier' | 'pro' | 'marches' | 'trial'): number => {
+    const m = tier === 'trial' ? /plan_state = 'trial' THEN (\d+)/.exec(fn) : tier === 'atelier' ? /ELSE (\d+) END/.exec(fn) : new RegExp(`plan_tier = '${tier}' THEN (\\d+)`).exec(fn);
+    return Number(m![1]);
+  };
+  /** The largest output one call can be given on this tier, over every Mosaid IA workflow (agent_plan included). */
+  const maxCall = (tier: 'atelier' | 'pro' | 'marches') => Math.max(...MOSAID_IA_WORKFLOWS.map((w) => thinkingOutputTokens(THINKING_BY_PLAN[THINKING_CLASS_OF[w]!][tier], base(w))));
+
+  it('four text chat rounds at the tier\'s largest cap; trial and unknown = Basic; input 120 000', () => {
+    expect(fn).toMatch(/_ai_cost_micro\(p_model, 120000,\s*4 \* CASE/);
+    expect(perRound('trial')).toBe(THINKING_OUTPUT_CAP[planThinkingLevel('tools', 'trial')]);
+    for (const tier of PLAN_TIERS) {
+      const most = Math.max(...THINKING_CLASSES.map((c) => THINKING_OUTPUT_CAP[THINKING_BY_PLAN[c][tier]]));
+      // Never less than the map can ask for (money); a cell lowered later may leave it larger (safe).
+      expect(perRound(tier)).toBeGreaterThanOrEqual(most);
+      // One agent call (reserved alone) fits in the same hold, agent_plan's extra 1024 included.
+      expect(4 * perRound(tier)).toBeGreaterThanOrEqual(maxCall(tier));
+    }
+    expect([perRound('atelier'), perRound('pro'), perRound('marches')]).toEqual([1024, 2048, 8192]);
+  });
+
+  it('only the text_chat worst case changes in _ai_budget_reserve; Basic stays 120 000 in + 4 096 out', () => {
+    expect(sql).toMatch(/worst := CASE WHEN p_task='text_chat' THEN app\._text_chat_worst_case\(c,p_model\) ELSE app\._ai_worst_case\(p_task,p_model\) END;/);
+    const usd = (out: number) => estimateCostUsd(DEFAULT_PRICES, 'gemini-helium', { inputTokens: 120_000, outputTokens: out, cachedTokens: 0, cacheWriteTokens: 0 })!;
+    expect(usd(4 * perRound('atelier'))).toBeCloseTo(0.21072, 9);
+    expect(usd(4 * perRound('pro'))).toBeCloseTo(0.24144, 9);
+    expect(usd(4 * perRound('marches'))).toBeCloseTo(0.42576, 9);
+  });
+});
+
+describe('walls untouched at every level', () => {
+  it('a pay / RH tool is still refused before any call on Marchés', async () => {
+    const { bodies, router } = recorder();
+    const req: ChatRequest = { ...ask(), tools: [{ name: 'paie_bulletin', description: 'x', parameters: { type: 'object', properties: {} } }] };
+    await expect(router.complete('text_chat', req, sig(), { policy: policy(MARCHES) })).rejects.toMatchObject({ code: 'forbidden_tool' });
+    expect(bodies).toHaveLength(0);
+  });
+
+  it('the ai_data consent refusal from the reservation still stops the call (no fallback) on Marchés', async () => {
+    const { bodies, router } = recorder();
+    const reserve = vi.fn(async () => { throw new Error('ai_data_not_accepted'); });
+    const e = await router.complete('agent_plan', ask(), sig(), { policy: policy(MARCHES, reserve) }).catch((x: unknown) => x);
+    expect(e).toBeInstanceOf(RouterError);
+    expect(e).toMatchObject({ code: 'ai_data_not_accepted' });
+    expect(reserve).toHaveBeenCalledTimes(1);
+    expect(bodies).toHaveLength(0);
+  });
+});
