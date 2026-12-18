@@ -27,6 +27,9 @@ import { counted, MAX_ROWS, pages, read, tooLarge } from './read.js';
 import { pick, reportData, reportOps, titles } from './reports.js';
 import { workbook } from './xlsx.js';
 
+/** 1571: the file name of a list export, in French where the op name reads badly to a person (else the op name). */
+const FILE_NAMES: Readonly<Record<string, string>> = { 'invoices.list': 'factures' };
+
 const lang = z.enum(['fr', 'ar']);
 const obj = z.record(z.string(), z.unknown());
 const inputs = {
@@ -219,7 +222,7 @@ export function registerExportRoutes(app: FastifyInstance, deps: Deps) {
       reply
         .header('Cache-Control', 'private, no-store')
         .header('X-Content-Type-Options', 'nosniff')
-        .header('Content-Disposition', `attachment; filename="mosaid-${target}-${date}.${format}"`)
+        .header('Content-Disposition', `attachment; filename="mosaid-${FILE_NAMES[target] ?? target}-${date}.${format}"`)
         .type(
           format === 'pdf'
             ? 'application/pdf'
