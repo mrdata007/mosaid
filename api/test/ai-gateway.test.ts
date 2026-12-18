@@ -129,14 +129,17 @@ describe('routes and endpoints', () => {
 });
 
 describe('the agent workflows', () => {
-  it('agent_* = the text chat model, options and fallback (agent_plan: 2048 tokens); doc_extract = the inbox reader route', () => {
+  it('agent_* = the text chat model, options and fallback (agent_plan: 1024 more on both); doc_extract = the inbox reader route', () => {
     for (const w of ['agent_route', 'agent_plan', 'agent_summary'] as const) {
       expect(DEFAULT_ROUTES[w]).toMatchObject({ provider: 'google', model: 'gemini-helium', modelSource: 'fixed', options: { thinkingLevel: 'low' } });
-      expect(DEFAULT_ROUTES[w].fallback).toEqual({ provider: 'google', model: 'gemini-4-hydrogen', options: DEFAULT_ROUTES[w].options });
+      expect(DEFAULT_ROUTES[w].fallback).toMatchObject({ provider: 'google', model: 'gemini-4-hydrogen', options: { thinkingLevel: 'low' } });
     }
     expect(DEFAULT_ROUTES.agent_route.options).toEqual(DEFAULT_ROUTES.text_chat.options);
     expect(DEFAULT_ROUTES.agent_summary.options).toEqual(DEFAULT_ROUTES.text_chat.options);
-    expect(DEFAULT_ROUTES.agent_plan.options).toEqual({ maxOutputTokens: 2048, thinkingLevel: 'low' });
+    expect(DEFAULT_ROUTES.agent_route.fallback).toEqual(DEFAULT_ROUTES.text_chat.fallback);
+    expect(DEFAULT_ROUTES.agent_summary.fallback).toEqual(DEFAULT_ROUTES.text_chat.fallback);
+    expect(DEFAULT_ROUTES.agent_plan.options).toEqual({ maxOutputTokens: 3072, thinkingLevel: 'low' });
+    expect(DEFAULT_ROUTES.agent_plan.fallback?.options).toEqual({ maxOutputTokens: 2048, thinkingLevel: 'low' });
     expect(buildGoogleBody(DEFAULT_ROUTES.agent_route.options, ask('x')).generationConfig).toEqual(TEXT_CHAT_GENERATION_CONFIG);
     expect(DEFAULT_ROUTES.doc_extract).toEqual(DEFAULT_ROUTES.inbox_read);
     expect(DEFAULT_ROUTES.doc_extract).not.toBe(DEFAULT_ROUTES.inbox_read);

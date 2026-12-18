@@ -90,15 +90,17 @@ export type TextChatFetch = (
  * generationConfig of a text chat call for a Basic company, or one whose plan is unknown (the text_chat / actions_read
  * route options build it: routes.ts). Gemini Helium (TEXT_CHAT_MODEL since 2026-12-18; Gemini 4 Hydrogen 2026-12-14, now
  * its fallback) thinks at level 'high' by default and its thinking counts inside maxOutputTokens, so a default-level
- * call could spend the 1024 tokens thinking and come back cut short or empty. Level 'low' is what the 2026-12-14 test
- * set measured on Hydrogen (95 % pass, 128 output tokens per call on average, thinking included; not yet measured on
- * Helium). 4 rounds x 1024 = the 4 096 output tokens the database reserves per Basic question.
- * 2026-12-18 (Ali): the level follows the company's plan: Basic low (this config), Pro medium with 2048 tokens,
- * Marchés medium with 2048 (routes.ts THINKING_BY_PLAN / THINKING_OUTPUT_CAP, applied by the router on each call; the
- * database reserves 4 rounds x that cap per question, migration 1575). No quality gain is measured at medium.
+ * call could spend its tokens thinking and come back cut short or empty. Level 'low' is what the 2026-12-14 test
+ * set measured on Hydrogen (95 % pass, 128 output tokens per call on average, thinking included).
+ * 2026-12-18 (Ali): the level follows the company's plan: Basic low (this config), Pro medium, Marchés medium
+ * (routes.ts THINKING_BY_PLAN / THINKING_OUTPUT_CAP, applied by the router on each call).
+ * 2026-12-18 (Ali, "bigger answer budgets"): caps doubled because the cap mattered more than the level (real run on
+ * Helium, 42 hard questions: low 1024 = 88 %, low 2048 = 93 %; medium 2048 = 90 %, medium 4096 = 93 %): Basic low with
+ * 2048 tokens (this config), Pro and Marchés medium with 4096. The database reserves 4 rounds x that cap per question
+ * (migration 1576: 8 192 output tokens on Basic, 16 384 on Pro and Marchés).
  * No temperature, topP, topK (Gemini 4 ignores them, Helium fixes them) and never a thinkingBudget (Helium answers 400).
  */
-export const TEXT_CHAT_GENERATION_CONFIG = { maxOutputTokens: 1024, thinkingConfig: { thinkingLevel: 'low' } } as const;
+export const TEXT_CHAT_GENERATION_CONFIG = { maxOutputTokens: 2048, thinkingConfig: { thinkingLevel: 'low' } } as const;
 
 // Direct adapter tests have no company. The HTTP route always supplies its turn accounting.
 const TURN_RESERVED_BY_BEGIN: CallPolicy = { aiOn: true, reserve: async () => 'ok' };

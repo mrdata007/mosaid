@@ -105,12 +105,12 @@ describe('geminiTextChatClient and extractLinks', () => {
     );
     expect(TEXT_CHAT_MODEL).toBe('gemini-helium');
     expect(seenUrl).toBe(`${GEMINI_GENERATE_BASE}gemini-helium:generateContent`);
-    // Ali 2026-12-14: thinking level low (as measured on Hydrogen), 1024 output tokens thinking included, no temperature.
-    // Ali 2026-12-18: the same request on Gemini Helium (no topP / topK / thinkingBudget either).
+    // Ali 2026-12-14: thinking level low (as measured on Hydrogen), output tokens thinking included, no temperature.
+    // Ali 2026-12-18: the same request on Gemini Helium (no topP / topK / thinkingBudget either), 2048 tokens (was 1024).
     expect(seenBody).toEqual({
       systemInstruction: { parts: [{ text: 'sys' }] },
       contents: [{ role: 'user', parts: [{ text: 'Solde ?' }] }],
-      generationConfig: { maxOutputTokens: 1024, thinkingConfig: { thinkingLevel: 'low' } },
+      generationConfig: { maxOutputTokens: 2048, thinkingConfig: { thinkingLevel: 'low' } },
     });
     expect(seenUrl).not.toContain(FAKE_KEY);
     expect(seenHeaders['x-goog-api-key']).toBe(FAKE_KEY);
