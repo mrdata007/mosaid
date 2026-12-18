@@ -86,8 +86,9 @@ function depositInvoice(creditLeft: boolean): Invoice {
     deductions: [],
     vatBreakdown: [{ vatRateBp: 1000, htCentimes: 180000, vatCentimes: 18000 }, { vatRateBp: 2000, htCentimes: 135000, vatCentimes: 27000 }],
     lines: [
-      line(DEP, 1, { description: 'Acompte de 30 % sur commande BC-2026-0087 (TVA 10 %)', vatRateBp: 1000, htCentimes: 180000, vatCentimes: 18000, ttcCentimes: 198000, creditLeftTtcCentimes: creditLeft ? 198000 : 0 }),
-      line(DEP, 2, { description: 'Acompte de 30 % sur commande BC-2026-0087 (TVA 20 %)', vatRateBp: 2000, htCentimes: 135000, vatCentimes: 27000, ttcCentimes: 162000, creditLeftTtcCentimes: creditLeft ? 162000 : 0 }),
+      // the database's own wording (1570 _create_deposit_invoice: "Acompte de … % sur le bon de commande … du …"; never bare "commande")
+      line(DEP, 1, { description: 'Acompte de 30 % sur le bon de commande BC-2026-0087 du 16/11/2026 (TVA 10 %)', vatRateBp: 1000, htCentimes: 180000, vatCentimes: 18000, ttcCentimes: 198000, creditLeftTtcCentimes: creditLeft ? 198000 : 0 }),
+      line(DEP, 2, { description: 'Acompte de 30 % sur le bon de commande BC-2026-0087 du 16/11/2026 (TVA 20 %)', vatRateBp: 2000, htCentimes: 135000, vatCentimes: 27000, ttcCentimes: 162000, creditLeftTtcCentimes: creditLeft ? 162000 : 0 }),
     ],
   };
 }
@@ -104,8 +105,9 @@ function finalLines(inv: string): Line[] {
   return [
     line(inv, 1, { itemId: o1!.itemId, unitId: o1!.unitId, description: o1!.description, unitPriceCentimes: 450000, vatRateBp: 2000, htCentimes: 450000, vatCentimes: 90000, ttcCentimes: 540000, salesOrderLineId: o1!.orderLineId }),
     line(inv, 2, { itemId: o2!.itemId, unitId: o2!.unitId, description: o2!.description, unitPriceCentimes: 600000, vatRateBp: 1000, htCentimes: 600000, vatCentimes: 60000, ttcCentimes: 660000, salesOrderLineId: o2!.orderLineId }),
-    line(inv, 3, { description: 'Déduction acompte FA-2026-0013 (TVA 10 %)', vatRateBp: 1000, htCentimes: -180000, vatCentimes: -18000, ttcCentimes: -198000, deductsInvoiceId: DEP }),
-    line(inv, 4, { description: 'Déduction acompte FA-2026-0013 (TVA 20 %)', vatRateBp: 2000, htCentimes: -135000, vatCentimes: -27000, ttcCentimes: -162000, deductsInvoiceId: DEP }),
+    // the database's deduction wording (1570 _invoice_deposit_plan: "Acompte FA-… du … (TVA … %)")
+    line(inv, 3, { description: 'Acompte FA-2026-0013 du 01/12/2026 (TVA 10 %)', vatRateBp: 1000, htCentimes: -180000, vatCentimes: -18000, ttcCentimes: -198000, deductsInvoiceId: DEP }),
+    line(inv, 4, { description: 'Acompte FA-2026-0013 du 01/12/2026 (TVA 20 %)', vatRateBp: 2000, htCentimes: -135000, vatCentimes: -27000, ttcCentimes: -162000, deductsInvoiceId: DEP }),
   ];
 }
 
@@ -253,6 +255,37 @@ async function expectNoSideways(page: Page) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 }
 
+/** T5 wording rule: "bon de commande", never a bare "commande", in a deposit text (French only; the Arabic keeps الطلبية). */
+const BARE_COMMANDE = /(?<!bon de )\bcommande\b/i;
+
+/** T5 (4): every line, whatever its VAT rate (10 % included), shows its TVA chip; returns the chips' texts in line order. */
+async function vatChips(page: Page): Promise<string[]> {
+  const rows = page.locator('.o-lines__row:visible');
+  const out: string[] = [];
+  for (let i = 0, n = await rows.count(); i < n; i++) {
+    const chip = rows.nth(i).locator('.o-tag');
+    await expect(chip, `line ${i + 1}: TVA chip`).toHaveCount(1);
+    out.push((await chip.textContent())!.replace(/[\s⁦-⁩‎‏]+/g, ' ').trim());
+  }
+  return out;
+}
+
+/**
+ * T5 (2): with the block scrolled to the top of the window, the sticky totals panel draws over none of it (the boxes
+ * of the block and of the panel do not meet). Returns the overlap in px (0 = none).
+ */
+async function totalsOverlap(page: Page, block: Locator): Promise<number> {
+  return block.evaluate((el) => {
+    const b = el.getBoundingClientRect();
+    const panel = [...document.querySelectorAll<HTMLElement>('.o-bureau-totals')].find((x) => x.getBoundingClientRect().height > 1);
+    if (!panel) return 0;
+    const p = panel.getBoundingClientRect();
+    const across = Math.min(b.right, p.right) - Math.max(b.left, p.left);
+    const down = Math.min(b.bottom, p.bottom, window.innerHeight) - Math.max(b.top, p.top, 0);
+    return across > 0 && down > 0 ? Math.round(down) : 0;
+  });
+}
+
 /**
  * The audit's patterns inside one block: no element drawn beyond the block's box (screen-reader-only 1 px boxes apart),
  * nothing that scrolls sideways, and no word (a run of non-space characters, an amount with its narrow spaces, an
@@ -320,6 +353,7 @@ for (const lang of LANGS) {
     await expect(hint).toContainText(t.room);
     await expect(hint).toContainText('11 999,99');
     if (t.orderTtc) await expect(hint).toContainText(t.orderTtc);
+    if (lang === 'fr') await expect(dialog.locator('.o-invoice-deposit')).not.toContainText(BARE_COMMANDE);
     await expect(dialog.getByRole('status')).toContainText(t.depositTtc);
     await expect(dialog.getByRole('status')).toContainText('3 600,00');
     await expect(dialog.getByRole('alert')).toHaveCount(0);
@@ -371,6 +405,11 @@ for (const lang of LANGS) {
     await expect(page.getByText(t.deposit, { exact: true }).first()).toBeVisible();
     await expect(page.getByText('BC-2026-0087').first()).toBeVisible();
     await expect(page.locator('.o-lines__row')).toHaveCount(2);
+    // T5 (1) the lines name the bon de commande; (4) both lines carry their TVA chip, 10 % as 20 %
+    await expect(page.locator('.o-lines').first()).toContainText('sur le bon de commande BC-2026-0087');
+    await expect(page.locator('.o-lines').first()).not.toContainText(BARE_COMMANDE);
+    if (lang === 'fr') await expect(page.locator('main, body').first()).not.toContainText(/sur commande/i);
+    expect(await vatChips(page)).toEqual(['TVA 10 %', 'TVA 20 %']);
     if (lang === 'fr') {
       await expectTotal(page, t.ht!, '3 150,00');
       await expectTotal(page, t.base10!, '1 800,00');
@@ -430,13 +469,18 @@ for (const lang of LANGS) {
       for (const amount of ['3 150,00', '450,00', '3 600,00', '1 800,00', '180,00', '1 350,00', '270,00']) await expect(block).toContainText(amount);
       // the deposit's own lines are not shown again as invoice lines
       await expect(page.locator('.o-lines__row')).toHaveCount(2);
+      // T5 (4): the 20 % line and the 10 % line both carry their TVA chip
+      expect(await vatChips(page)).toEqual(['TVA 20 %', 'TVA 10 %']);
+      if (lang === 'fr') await expect(block).not.toContainText(BARE_COMMANDE);
       if (lang === 'ar') await expect(block).not.toContainText(/[\u0660-\u0669]/);
       await expectNoSideways(page);
       expect(await geometryProblems(block)).toEqual([]);
       await settle(page);
-      // the screen as the user sees it with the block scrolled to (at 894 x 631 the totals panel covers it: T5 finding),
-      // then the block alone
+      // the screen as the user sees it with the block scrolled to, then the block alone. T5 (2): at 894 x 631 the
+      // sticky totals panel covered "Acomptes déduits"; now it covers nothing of the block, at every width
+      await foldTotals(page);
       await block.evaluate((el) => el.scrollIntoView({ block: 'start' }));
+      expect(await totalsOverlap(page, block), 'px of the deductions block under the totals panel').toBe(0);
       await expect(page).toHaveScreenshot(`acompte-final-${width}-${lang}.png`);
       await shootAlone(page, block, `acompte-final-deductions-${width}-${lang}.png`);
       await expectTotal(page, t.gross, '12 000,00');
@@ -448,9 +492,23 @@ for (const lang of LANGS) {
       }
       await expectNoSideways(page);
       const totals = page.locator('.o-totals:visible').first();
-      // the totals: nothing beyond the card; words are not asserted here (T5 finding: at 375 px the totals label
-      // "Acompte FA-2026-0013 du …" breaks the number over two lines; reported, the picture shows it)
-      expect(await geometryProblems(totals, false)).toEqual([]);
+      // the totals: nothing beyond the card, and (T5 (3)) no word cut: the number FA-2026-0013 stays whole, FR and AR
+      expect(await geometryProblems(totals)).toEqual([]);
+      await expect(totals.locator('.o-totals__keep')).toHaveText('FA-2026-0013');
+      if (width === 375) {
+        // T5 (3): one column on a phone, read top to bottom as 12 000,00 - 3 600,00 = 8 400,00
+        const rows = await totals.locator('.o-totals__row').evaluateAll((els) =>
+          els
+            .map((e) => ({ text: (e.textContent ?? '').replace(/[\s⁦-⁩‎‏]+/g, ' '), box: e.getBoundingClientRect() }))
+            .filter((x) => x.box.height > 1)
+            .map((x) => ({ text: x.text, top: x.box.top, bottom: x.box.bottom, width: Math.round(x.box.width) })),
+        );
+        const at = (amount: string) => rows.find((x) => x.text.includes(amount))!;
+        const [gross, deduction, net] = [at('12 000,00'), at('3 600,00'), at('8 400,00')];
+        expect(gross.bottom, 'Montant TTC above the deposit').toBeLessThanOrEqual(deduction.top + 1);
+        expect(deduction.bottom, 'the deposit above Net à payer').toBeLessThanOrEqual(net.top + 1);
+        expect(new Set(rows.map((x) => x.width)).size, 'every totals row as wide as the panel (one column)').toBe(1);
+      }
       // the totals alone (unfolded on a phone)
       await expect(totals).toHaveScreenshot(`acompte-final-totals-${width}-${lang}.png`);
     });
