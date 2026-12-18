@@ -74,7 +74,7 @@ function CutTable({ kind, cuts }: { kind: CutKind; cuts: PatternCut[] }) {
   return (
     <section className="o-mp-analyse__cut" aria-label={title}>
       <h3 className="o-mp-analyse__cut-title">{title}</h3>
-      <div className="o-list__scroll">
+      <div className="o-list__scroll mo-tfit" data-sticky-first="">
         <table className="o-list o-mp-analyse__table" aria-label={title}>
           <thead>
             <tr>
@@ -176,7 +176,7 @@ function PriceTab() {
         <section className="o-mp-analyse__cut" aria-label={label(ak('price.rows'))}>
           <h3 className="o-mp-analyse__cut-title">{label(ak('price.rows'))}</h3>
           <p className="o-mp-muted">{label(ak('price.ttc'))}</p>
-          <div className="o-list__scroll">
+          <div className="o-list__scroll mo-tfit" data-sticky-first="">
             <table className="o-list o-mp-analyse__table" aria-label={label(ak('price.rows'))}>
               <thead>
                 <tr>
@@ -371,7 +371,7 @@ function HistoryTab({ canManage }: { canManage: boolean }) {
   else if (q.data.total === 0) body = <Empty title={label(ak('history.empty'))} />;
   else
     body = (
-      <div className="o-list__scroll">
+      <div className="o-list__scroll mo-tfit" data-sticky-first="">
         <table className="o-list o-mp-analyse__table" aria-label={label(ak('tabs.anciens'))}>
           <thead>
             <tr>

@@ -249,8 +249,8 @@ export function ReturnDialog({ rec, onClose }: { rec: Note; onClose: () => void 
           </div>
         </div>
       </div>
-      <div className="o-br-lines">
-        <table className="o-list o-lines__table">
+      <div className="o-br-lines mo-tfit">
+        <table className="o-list o-lines__table mo-tstack">
           <thead>
             <tr>
               <th>{label(p('lines.product'))}</th>
@@ -293,16 +293,16 @@ function NoteLineRow({ line, input, row, destinations, onChange }: { line: Note[
   return (
     <tr className="o-lines__row">
       <td>{name}</td>
-      <td data-num>{qtyInput(line.qty)}</td>
-      <td data-num>
+      <td data-num data-label={label(k('lines.delivered'))}>{qtyInput(line.qty)}</td>
+      <td data-num data-label={label(k('lines.returned'))}>
         {qtyInput(line.returnedQty)}
         {drafts && <div className="o-br-hint">{drafts}</div>}
       </td>
-      <td data-num>
+      <td data-num data-label={label(k('lines.qty'))}>
         <input className="o-field__input" inputMode="decimal" aria-label={`${label(k('lines.qty'))} ${row}`} value={input.qty} onChange={(e) => onChange({ qty: e.target.value })} />
       </td>
-      <td>{unit}</td>
-      <td>
+      <td data-label={label(p('lines.unit'))}>{unit}</td>
+      <td data-label={label(k('lines.returnTo'))}>
         <select className="o-field__input" aria-label={`${label(k('lines.returnTo'))} ${row}`} value={input.returnTo} onChange={(e) => onChange({ returnTo: e.target.value as ReturnTo })}>
           {destinations.map((o) => (
             <option key={o.value} value={o.value}>

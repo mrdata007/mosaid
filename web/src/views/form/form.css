@@ -549,6 +549,11 @@
   .o-lines__table :is(td, th):not(:first-child, :last-child) {
     min-inline-size: 7rem;
   }
+
+  /* visual audit T2 (D04): a short grid (three columns or fewer, e.g. Catégorie / Étiquettes) fits the phone as it is */
+  .o-lines__table:where(:not(:has(> colgroup > col:nth-child(6)))) {
+    min-inline-size: 0;
+  }
 }
 
 .o-lines__table td {

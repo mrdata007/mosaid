@@ -147,60 +147,62 @@ export function LinesEditor<D, L>({ def, draft, editable, onChange, error, ctx }
   return (
     <div className="o-lines" tabIndex={0} role="region" aria-label={t('form.linesRegion')}>
       {editable && !fixed && !def.noAdd && def.scan && <LinesScan def={def} draft={draft} onChange={onChange} />}
-      <table className="o-list o-lines__table">
-        <colgroup>
-          <col className="o-lines__col-handle" />
-          {columns.map((c) => (
-            <col key={c.id} style={c.width ? { width: `${c.width}px` } : undefined} />
-          ))}
-          <col className="o-lines__col-trash" />
-        </colgroup>
-        <thead>
-          <tr>
-            <th />
+      <div className="mo-tfit">
+        <table className="o-list o-lines__table">
+          <colgroup>
+            <col className="o-lines__col-handle" />
             {columns.map((c) => (
-              <th key={c.id} data-num={c.widget === 'amount' || c.widget === 'money' || c.widget === 'number' || undefined}>
-                {label(c.labelKey)}
-              </th>
+              <col key={c.id} style={c.width ? { width: `${c.width}px` } : undefined} />
             ))}
-            <th className={optional.length > 0 ? 'o-list__opt' : undefined}>
-              {optional.length > 0 && (
-                <Dropdown label={t('list.optionalColumns')} button={<SlidersIcon />} buttonClassName="o-list__opt-btn" menuClassName="o-menu o-list__opt-menu" align="end">
-                  {() => (
-                    <>
-                      {optional.map((c) => (
-                        <button key={c.id} type="button" role="menuitemcheckbox" aria-checked={shown.has(c.id)} className="o-menu__item" onClick={() => toggle(c.id)}>
-                          <input type="checkbox" className="o-check o-list__opt-check" checked={shown.has(c.id)} readOnly tabIndex={-1} aria-hidden="true" />
-                          {label(c.labelKey)}
-                        </button>
-                      ))}
-                    </>
-                  )}
-                </Dropdown>
-              )}
-            </th>
-          </tr>
-        </thead>
-        <tbody>
-          {lines.map((l, i) => (
-            <tr key={def.key(l)} className="o-lines__row">
-              <td className="o-lines__handle" />
+            <col className="o-lines__col-trash" />
+          </colgroup>
+          <thead>
+            <tr>
+              <th />
               {columns.map((c) => (
-                <Td key={c.id} col={c} line={l}>
-                  <Cell col={c as never} line={l} editable={editable && !(def.lineReadOnly?.(l) ?? false)} onChange={(x) => replace(i, x as L)} rowLabel={String(i + 1)} ctx={ctx} />
-                </Td>
+                <th key={c.id} data-num={c.widget === 'amount' || c.widget === 'money' || c.widget === 'number' || undefined}>
+                  {label(c.labelKey)}
+                </th>
               ))}
-              <td className="o-lines__trash">
-                {editable && !fixed && (
-                  <button type="button" className="o-lines__delete" aria-label={`${t('form.deleteLine')} ${i + 1}`} onClick={() => onChange(def.set(draft, lines.filter((_, j) => j !== i)))}>
-                    <CloseIcon />
-                  </button>
+              <th className={optional.length > 0 ? 'o-list__opt' : undefined}>
+                {optional.length > 0 && (
+                  <Dropdown label={t('list.optionalColumns')} button={<SlidersIcon />} buttonClassName="o-list__opt-btn" menuClassName="o-menu o-list__opt-menu" align="end">
+                    {() => (
+                      <>
+                        {optional.map((c) => (
+                          <button key={c.id} type="button" role="menuitemcheckbox" aria-checked={shown.has(c.id)} className="o-menu__item" onClick={() => toggle(c.id)}>
+                            <input type="checkbox" className="o-check o-list__opt-check" checked={shown.has(c.id)} readOnly tabIndex={-1} aria-hidden="true" />
+                            {label(c.labelKey)}
+                          </button>
+                        ))}
+                      </>
+                    )}
+                  </Dropdown>
                 )}
-              </td>
+              </th>
             </tr>
-          ))}
-        </tbody>
-      </table>
+          </thead>
+          <tbody>
+            {lines.map((l, i) => (
+              <tr key={def.key(l)} className="o-lines__row">
+                <td className="o-lines__handle" />
+                {columns.map((c) => (
+                  <Td key={c.id} col={c} line={l}>
+                    <Cell col={c as never} line={l} editable={editable && !(def.lineReadOnly?.(l) ?? false)} onChange={(x) => replace(i, x as L)} rowLabel={String(i + 1)} ctx={ctx} />
+                  </Td>
+                ))}
+                <td className="o-lines__trash">
+                  {editable && !fixed && (
+                    <button type="button" className="o-lines__delete" aria-label={`${t('form.deleteLine')} ${i + 1}`} onClick={() => onChange(def.set(draft, lines.filter((_, j) => j !== i)))}>
+                      <CloseIcon />
+                    </button>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
       {editable && !fixed && !def.noAdd && (
         <div className="o-lines__add">
           <button type="button" className={def.addButton ? 'o-btn o-btn--outline' : 'o-link'} onClick={() => onChange(def.set(draft, [...lines, def.newLine()]))}>

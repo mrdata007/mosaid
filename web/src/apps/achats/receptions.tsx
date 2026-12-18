@@ -331,8 +331,8 @@ function ReceiveForm({ rec, initial, allAllocated, onClose }: { rec: PurchaseOrd
       {lines.length === 0 ? (
         <p className="o-dialog__text">{label(k(allAllocated ? 'receive.allAllocated' : 'receive.allReceived'))}</p>
       ) : (
-        <div className="o-po-receive__scroll">
-        <table className="o-po-receive">
+        <div className="o-po-receive__scroll mo-tfit">
+        <table className="o-po-receive mo-tstack">
           <thead>
             <tr>
               <th>{label(k('receive.item'))}</th>
@@ -346,8 +346,8 @@ function ReceiveForm({ rec, initial, allAllocated, onClose }: { rec: PurchaseOrd
             {lines.map((l, i) => (
               <tr key={l.poLineId}>
                 <td>{l.itemName}</td>
-                <td className="o-po-receive__num">{qtyInput(l.remaining)}</td>
-                <td className="o-po-receive__num">
+                <td className="o-po-receive__num" data-label={label(k('receive.left'))}>{qtyInput(l.remaining)}</td>
+                <td className="o-po-receive__num" data-label={label(k('receive.qty'))}>
                   <input
                     id={`${ids}-${i}`}
                     className="o-field__input"
@@ -359,7 +359,7 @@ function ReceiveForm({ rec, initial, allAllocated, onClose }: { rec: PurchaseOrd
                   />
                 </td>
                 {hasLots && (
-                  <td>
+                  <td data-label={label(lk('lot'))}>
                     {tracked.has(l.itemId) && (
                       <input
                         className="o-field__input"
@@ -373,7 +373,7 @@ function ReceiveForm({ rec, initial, allAllocated, onClose }: { rec: PurchaseOrd
                   </td>
                 )}
                 {hasLots && (
-                  <td>
+                  <td data-label={label(lk('expiry'))}>
                     {tracked.has(l.itemId) && (
                       <input
                         className="o-field__input"

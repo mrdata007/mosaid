@@ -159,6 +159,9 @@
     .o-lines__row [data-col="product"] { min-inline-size: calc(var(--mo-s-11) * 2); }
     .o-lines__row [data-col="vat"] { min-inline-size: calc(var(--mo-s-11) + var(--mo-s-9)); }
     .o-lines__row [data-col="unit"] { min-inline-size: calc(var(--mo-s-11) + var(--mo-s-4)); }
+    /* visual audit T2 (B05): the description is the one column that takes the free width (its column has no fixed
+       width); never narrower than a few words */
+    .o-lines__row [data-col="description"] { min-inline-size: calc(var(--mo-s-11) * 2.5); }
   }
 
   @media (width < 48em) {

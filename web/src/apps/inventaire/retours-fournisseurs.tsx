@@ -263,7 +263,7 @@ function SupplierReturnDialog({ receiptId, defaultLocationId, onClose }: { recei
           </div>
         </div>
       </div>
-      <div className="o-br-lines">
+      <div className="o-br-lines mo-tfit">
         <SrLinesTable
           lines={lines}
           locationId={locationId ?? defaultLocationId}
@@ -300,7 +300,7 @@ function useLotOptions(l: SrLineDraft, locationId: string | null): Option[] {
 function SrLinesTable({ lines, locationId, editable, onChange }: { lines: SrLineDraft[]; locationId: string | null; editable: boolean; onChange: (receiptLineId: string, x: Partial<Pick<SrLineDraft, 'qty' | 'batchId'>>) => void }) {
   const label = useLabel();
   return (
-    <table className="o-list o-lines__table o-sr-lines">
+    <table className="o-list o-lines__table o-sr-lines mo-tstack">
       <thead>
         <tr>
           <th>{label(k('lines.product'))}</th>
@@ -327,7 +327,7 @@ function SrLineRow({ line, row, locationId, editable, onChange }: { line: SrLine
   return (
     <tr className="o-lines__row">
       <td>{line.itemName}</td>
-      <td>
+      <td data-label={label(k('lines.lot'))}>
         {line.tracksBatches && editable ? (
           <select className="o-field__input" aria-label={`${label(k('lines.lot'))} ${row}`} value={line.batchId ?? ''} onChange={(e) => onChange({ batchId: e.target.value || null })}>
             {lots.map((o) => (
@@ -338,17 +338,17 @@ function SrLineRow({ line, row, locationId, editable, onChange }: { line: SrLine
           (lots.find((o) => o.value === line.batchId)?.label ?? line.receiptBatchNumber ?? '')
         )}
       </td>
-      <td data-num>{qtyInput(line.received)}</td>
-      <td data-num>{qtyInput(line.returned)}</td>
-      <td data-num>{qtyInput(line.max)}</td>
-      <td data-num>
+      <td data-num data-label={label(k('lines.received'))}>{qtyInput(line.received)}</td>
+      <td data-num data-label={label(k('lines.returned'))}>{qtyInput(line.returned)}</td>
+      <td data-num data-label={label(k('lines.max'))}>{qtyInput(line.max)}</td>
+      <td data-num data-label={label(k('lines.qty'))}>
         {editable ? (
           <input className="o-field__input" inputMode="decimal" aria-label={`${label(k('lines.qty'))} ${row}`} value={line.qty} onChange={(e) => onChange({ qty: e.target.value })} />
         ) : (
           line.qty
         )}
       </td>
-      <td>{line.unitCode}</td>
+      <td data-label={label(k('lines.unit'))}>{line.unitCode}</td>
     </tr>
   );
 }
