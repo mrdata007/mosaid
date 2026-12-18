@@ -433,7 +433,7 @@ type InvoiceRead = {
   depositOf?: { salesOrderId: string; displayNumber: string | null; orderDate: string; orderTtcCentimes: number; percentBp: number | null } | null;
   deductions?: { invoiceId: string; displayNumber: string | null; htCentimes: number; vatCentimes: number; ttcCentimes: number; vatBreakdown: { vatRateBp: number; htCentimes: number; vatCentimes: number }[] }[];
   vatBreakdown?: { vatRateBp: number; htCentimes: number; vatCentimes: number }[];
-  lines: { description: string; vatRateBp: number; unitPriceCentimes: number; htCentimes: number; vatCentimes: number; ttcCentimes: number; salesOrderLineId: string | null; deductsInvoiceId?: string | null }[];
+  lines: { description: string; vatRateBp: number; unitPriceCentimes: number; htCentimes: number; vatCentimes: number; ttcCentimes: number; salesOrderLineId: string | null; deductsInvoiceId?: string | null; creditLeftTtcCentimes?: number }[];
 };
 type OrderRead = {
   displayNumber: string;
@@ -684,6 +684,8 @@ describe('deposit invoices: through the API', () => {
     expect(posted.status).toBe('posted');
     expect(posted.displayNumber).toMatch(/^FA-\d{4}-\d{4}$/);
     expect((await getOrder(L, order)).depositsAvailableCentimes).toBe(52500);
+    // 1571: what an Avoir may still take of each deposit line (nothing deducted yet: the whole line)
+    expect(posted.lines.map((l) => l.creditLeftTtcCentimes)).toEqual(posted.lines.map((l) => l.ttcCentimes));
 
     // deposit PDF: title, order, percentage
     const depText = await pdfOf(L, dep);
@@ -718,7 +720,9 @@ describe('deposit invoices: through the API', () => {
     expect((await getOrder(L, order)).depositsAvailableCentimes).toBe(0);
 
     await post(L, fin);
+    expect((await getInvoice(L, dep)).lines.map((l) => l.creditLeftTtcCentimes)).toEqual([0, 0]); // 1571: all deducted
     const finalPosted = await getInvoice(L, fin);
+    expect(finalPosted.lines.some((l) => 'creditLeftTtcCentimes' in l)).toBe(false); // not a deposit: absent
     const finText = await pdfOf(L, fin);
     expect(finText).toContain(`Facture ${finalPosted.displayNumber}`);
     expect(finText).toContain(`Acompte ${posted.displayNumber} du ${posted.invoiceDate!.split('-').reverse().join('/')}`);

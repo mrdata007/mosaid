@@ -19,6 +19,12 @@ import { registerOp } from '../op-registry.js';
 import { idOf, int, ok, pageOf, snakeKeys } from '../rows.js';
 
 const col = (rows: Record<string, unknown>[], name: string): unknown => rows[0]?.[name] ?? null;
+/** 1571: creditLeftTtcCentimes is sent on the lines of a posted deposit only; every other line answers as before. */
+function withoutEmptyCreditLeft(invoice: unknown): unknown {
+  const lines = (invoice as { lines?: Record<string, unknown>[] } | null)?.lines;
+  for (const l of lines ?? []) if (l.creditLeftTtcCentimes === null) delete l.creditLeftTtcCentimes;
+  return invoice;
+}
 const listParams = (i: {
   filters: readonly string[];
   groupBy: string | null;
@@ -370,10 +376,14 @@ export const INVOICING_ENTRIES = [
                                       'legacyVatKindForReview', CASE WHEN l.vat_rate_bp=0 THEN app.ledger_sales_basis_review(l.id) END,
                                       'vatExemptionArticle', l.vat_exemption_article, 'vatExemptionReference', l.vat_exemption_reference,
                                       'deliveryNoteLineId', l.delivery_note_line_id, 'salesOrderLineId', l.sales_order_line_id,
-                                      'deductsInvoiceId', l.deducts_invoice_id)
+                                      'deductsInvoiceId', l.deducts_invoice_id,
+                                      -- 1571: a posted deposit's line: what a credit note may still take of it (TTC)
+                                      'creditLeftTtcCentimes', dl.ttc_centimes)
                                     ORDER BY l.position)
                                FROM public.invoice_lines l
                                LEFT JOIN public.items item ON item.company_id = l.company_id AND item.id = l.item_id
+                               LEFT JOIN app.deposit_credit_left(CASE WHEN i.is_deposit AND i.status = 'posted' THEN i.id END) dl
+                                 ON dl.invoice_line_id = l.id
                               WHERE l.company_id = i.company_id AND l.invoice_id = i.id), '[]'::json))
                     FROM public.invoices i
                     JOIN public.customers c ON c.company_id = i.company_id AND c.id = i.customer_id
@@ -382,7 +392,7 @@ export const INVOICING_ENTRIES = [
             FROM g`,
     params: (i) => [i.invoiceId],
     guard: { permission: 'sales.view' },
-    map: (rows) => col(rows, 'invoice') as never,
+    map: (rows) => withoutEmptyCreditLeft(col(rows, 'invoice')) as never,
   }),
 
   registerOp(invoicesCreateFromDeliveries, {

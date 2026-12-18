@@ -211,7 +211,7 @@ AS $function$
 -- sales.view. Per line of a deposit invoice (kind 'invoice', is_deposit) of the caller's company: what is left of it
 -- for a credit note now (its amounts - credit notes on it, draft and posted - deductions on live invoices + credited
 -- deductions; app._deposit_line_left), never below 0. A draft deposit, a cancelled one, or any other document: no row.
--- not_found when the invoice is not the company's.
+-- not_found when the invoice is not the company's; NULL: no row (invoices.get passes NULL for any other document).
 CREATE FUNCTION app.deposit_credit_left(p_invoice uuid)
   RETURNS TABLE (invoice_line_id uuid, ht_centimes bigint, vat_centimes bigint, ttc_centimes bigint)
   LANGUAGE plpgsql STABLE SECURITY DEFINER
@@ -221,6 +221,9 @@ CREATE FUNCTION app.deposit_credit_left(p_invoice uuid)
     v_company uuid;
   BEGIN
     PERFORM app.require_permission('sales.view');
+    IF p_invoice IS NULL THEN
+      RETURN;
+    END IF;
     v_company := app.current_company_id();
     IF NOT EXISTS (SELECT 1 FROM public.invoices i WHERE i.company_id = v_company AND i.id = p_invoice) THEN
       RAISE EXCEPTION 'not_found';

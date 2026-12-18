@@ -110,7 +110,7 @@ const header = async (id: string): Promise<{ ht: number; vat: number; ttc: numbe
 const left = async (c: InvoicingCo, line: string): Promise<{ ht: number; vat: number; ttc: number }> =>
   (await admin<{ ht: number; vat: number; ttc: number }>('SELECT ht::int, vat::int, ttc::int FROM app._deposit_line_left($1, $2, NULL)', [c.co.companyId, line]))[0]!;
 /** app.deposit_credit_left as the office user (the read invoices.get uses). */
-const creditLeft = (c: InvoicingCo, invoice: string): Promise<{ line: string; ht: number; vat: number; ttc: number }[]> =>
+const creditLeft = (c: InvoicingCo, invoice: string | null): Promise<{ line: string; ht: number; vat: number; ttc: number }[]> =>
   t.asUser(office(c), (q) =>
     q<{ line: string; ht: number; vat: number; ttc: number }>(
       'SELECT invoice_line_id::text AS line, ht_centimes::int AS ht, vat_centimes::int AS vat, ttc_centimes::int AS ttc FROM app.deposit_credit_left($1)',
@@ -225,6 +225,7 @@ describe('credit note on a deposit: qty x unit price = the line amount, at every
       { line: l10!, ht: 163_636, vat: 16_364, ttc: 180_000 },
     ]);
     expect(await creditLeft(C, fin)).toEqual([]); // not a deposit: no row
+    expect(await creditLeft(C, null)).toEqual([]); // NULL (invoices.get on any other document): no row
     const cn = await creditNote(C, dep, [
       { line: l20!, qty: 1 },
       { line: l10!, qty: 1 },
