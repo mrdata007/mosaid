@@ -400,12 +400,15 @@ describe('portfolio rules', () => {
     expect(lineWords({ ...base, kind: 'ras', number: null }, kindLabel)).toBe('Retenue à la source (certificat à recevoir)');
     expect(lineWords({ ...base, kind: 'ras_reversed', number: null }, kindLabel)).toBe('Retenue à la source annulée (certificat à recevoir)');
     expect(lineWords({ ...base, kind: 'invoice', number: 'FA-2026-0001' }, kindLabel)).toBe('invoice FA-2026-0001');
+    // 1571: a facture d'acompte is named so on the statement (customers.statement isDeposit)
+    expect(lineWords({ ...base, kind: 'invoice', number: 'FA-2026-0003', isDeposit: true }, kindLabel)).toBe("Facture d'acompte FA-2026-0003");
     expect(linePath({ ...base, kind: 'ras', number: null })).toBe('/a/comptabilite/paiements/p1');
     i18n.addResourceBundle('ar', 'compta', (await import('../../../i18n/ar/compta.json')).default, true, true);
     await i18n.changeLanguage('ar');
     try {
       expect(lineWords({ ...base, kind: 'ras', number: 'RAS-2026-01' }, kindLabel)).toBe('الحجز في المنبع (الشهادة RAS-2026-01)');
       expect(lineWords({ ...base, kind: 'ras', number: null }, kindLabel)).toBe('الحجز في المنبع (الشهادة في انتظار التوصل بها)');
+      expect(lineWords({ ...base, kind: 'invoice', number: 'FA-2026-0003', isDeposit: true }, kindLabel)).toBe('فاتورة دفعة مسبقة FA-2026-0003');
     } finally {
       await i18n.changeLanguage('fr');
     }

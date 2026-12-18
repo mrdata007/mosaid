@@ -1592,6 +1592,7 @@
     },
     "kind": {
       "invoice": "Facture",
+      "deposit": "Facture d'acompte",
       "opening": "Solde d'ouverture",
       "credit_note": "Avoir",
       "payment": "Paiement",

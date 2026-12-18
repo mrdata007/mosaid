@@ -50,6 +50,27 @@ export function grossOf(r: { htCentimes: number; vatCentimes: number; ttcCentime
   };
 }
 
+/**
+ * 1571: depositOfText with the invoice number in its own unbreakable span (a narrow phone broke "FA-2026-0001" at
+ * its hyphens). Same words; the number is cut out of the translated sentence, so the word order stays the language's.
+ */
+function DepositOf({ x }: { x: Pick<Deduction, 'displayNumber' | 'invoiceDate'> }) {
+  const MARK = '\u0001';
+  const number = x.displayNumber ?? i18n.t('factureForm.draftTitle', { ns: 'ventes' });
+  const text = x.invoiceDate
+    ? i18n.t('factureForm.deduction', { ns: 'ventes', number: MARK, date: formatDateValue(x.invoiceDate) })
+    : i18n.t('factureForm.deductionNoDate', { ns: 'ventes', number: MARK });
+  const [before, after] = text.split(MARK);
+  if (after === undefined) return <>{depositOfText(x)}</>;
+  return (
+    <>
+      {before}
+      <span className="o-deposit-deductions__number">{number}</span>
+      {after}
+    </>
+  );
+}
+
 const rateText = (bp: number) => (bp / 100).toFixed(bp % 100 === 0 ? 0 : 2).replace('.', ',');
 
 /**
@@ -84,16 +105,16 @@ export function DeductionLines({ deductions, restored = false }: { deductions: r
             <tr key={x.invoiceId}>
               <th scope="row">
                 <Link className="o-link" to={recordPath(INVOICE_PATH, x.invoiceId)}>
-                  {depositOfText(x)}
+                  <DepositOf x={x} />
                 </Link>
               </th>
-              <td data-num>
+              <td data-num data-label={t('factureForm.deductionsHt')}>
                 <Money centimes={x.htCentimes} />
               </td>
-              <td data-num>
+              <td data-num data-label={t('factureForm.deductionsVat')}>
                 <Money centimes={x.vatCentimes} />
               </td>
-              <td data-num>
+              <td data-num data-label={t('factureForm.deductionsTtc')}>
                 <Money centimes={x.ttcCentimes} />
               </td>
             </tr>,
@@ -101,10 +122,10 @@ export function DeductionLines({ deductions, restored = false }: { deductions: r
               ? x.vatBreakdown!.map((b) => (
                   <tr key={`${x.invoiceId}-${b.vatRateBp}`} className="o-deposit-deductions__rate">
                     <th scope="row">{t('factureForm.totals.rateTax', { rate: rateText(b.vatRateBp) })}</th>
-                    <td data-num>
+                    <td data-num data-label={t('factureForm.deductionsHt')}>
                       <Money centimes={b.htCentimes} />
                     </td>
-                    <td data-num>
+                    <td data-num data-label={t('factureForm.deductionsVat')}>
                       <Money centimes={b.vatCentimes} />
                     </td>
                     <td data-num />

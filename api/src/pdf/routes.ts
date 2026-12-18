@@ -105,6 +105,8 @@ export interface Header {
   deductions?: {
     displayNumber: string | null;
     invoiceDate: string | null;
+    /** invoices.get (1571): the printed number of the bon de commande the deposit is on. */
+    orderDisplayNumber?: string | null;
     htCentimes: number;
     vatCentimes: number;
     ttcCentimes: number;
@@ -224,6 +226,8 @@ const DEPOSIT_WORDS = {
     rate: "Taux de l'acompte",
     of: 'du',
     block: (number: string, date: string | null) => (date ? `Acompte ${number} du ${date}` : `Acompte ${number}`),
+    /** 1571: the block names the bon de commande of the deposit. */
+    blockOrder: (block: string, order: string) => `${block} · Bon de commande ${order}`,
   },
   ar: {
     title: 'فاتورة دفعة مسبقة',
@@ -234,6 +238,7 @@ const DEPOSIT_WORDS = {
     rate: 'نسبة الدفعة المسبقة',
     of: 'بتاريخ',
     block: (number: string, date: string | null) => (date ? `دفعة مسبقة ${number} بتاريخ ${date}` : `دفعة مسبقة ${number}`),
+    blockOrder: (block: string, order: string) => `${block} · الطلبية ${order}`,
   },
 } as const;
 const DEPOSIT_PCT = (bp: number) => `${(bp / 100).toFixed(bp % 100 === 0 ? 0 : 2).replace('.', ',')} %`;
@@ -361,13 +366,18 @@ export function salesPdfDoc(kind: SalesPdfKind, h: Header, legal: LegalAnswer, n
         : null,
     ...(deductions.length > 0
       ? {
-          deductions: deductions.map((x) => ({
-            label: dw.block(x.displayNumber ?? '', frDate(x.invoiceDate)),
+          deductions: deductions.map((x) => {
+            const block = dw.block(x.displayNumber ?? '', frDate(x.invoiceDate));
+            // 1571: the bon de commande of the deposit on its block; the v4 label kept to recognise a stored file
+            return {
+              label: x.orderDisplayNumber ? dw.blockOrder(block, x.orderDisplayNumber) : block,
+              ...(x.orderDisplayNumber ? { legacyLabel: block } : {}),
             vatBreakdown: x.vatBreakdown.map((r) => ({ rateBp: r.vatRateBp, htCentimes: r.htCentimes, vatCentimes: r.vatCentimes })),
-            ht: x.htCentimes,
-            vat: x.vatCentimes,
-            ttc: x.ttcCentimes,
-          })),
+              ht: x.htCentimes,
+              vat: x.vatCentimes,
+              ttc: x.ttcCentimes,
+            };
+          }),
           ...(h.kind === 'credit_note' ? { deductionsRestored: true } : {}),
           // The stored header: what is left to pay after the deductions.
           net: { ht: h.htCentimes ?? 0, vat: h.vatCentimes ?? 0, ttc: h.ttcCentimes ?? 0 },
@@ -411,6 +421,16 @@ export function invoiceLayoutV2(doc: PdfDoc): PdfDoc {
 
 export function invoiceLayoutV3(doc: PdfDoc): PdfDoc {
   return { ...doc, unitPriceBasis: null };
+}
+
+/**
+ * 1571: a final invoice printed at v4 before its deduction blocks named the bon de commande. Same id (v4), so a file
+ * already stored there is recognised by this rendering (same bytes = served); null when the document has no such block
+ * (nothing else changed: no second rendering).
+ */
+export function invoiceLayoutV4NoOrder(doc: PdfDoc): PdfDoc | null {
+  if (!doc.deductions?.some((x) => x.legacyLabel !== undefined)) return null;
+  return { ...doc, deductions: doc.deductions.map(({ legacyLabel, ...x }) => ({ ...x, label: legacyLabel ?? x.label })) };
 }
 
 export function registerPdfRoutes(app: FastifyInstance, deps: PdfDeps): void {
@@ -563,6 +583,16 @@ export function registerPdfRoutes(app: FastifyInstance, deps: PdfDeps): void {
         if (stored && stored.kind === 'document' && stored.mime === 'application/pdf') {
           const legacy = await renderPdf(toLegacy(doc));
           if (stored.sha256 === createHash('sha256').update(legacy).digest('hex')) return { fileId: legacyId, bytes: stored.bytes };
+        }
+      }
+      // 1571: a final invoice stored at v4 before its deduction blocks named the bon de commande: served as stored.
+      const v4NoOrder = invoiceLayoutV4NoOrder(doc);
+      if (v4NoOrder) {
+        const v4Id = postedInvoiceFileId(id, deps.idKey);
+        const stored = (await runOp(exec, ops.fileGet, token, { id: v4Id })) as { kind: string; mime: string; sha256: string; bytes: number } | null;
+        if (stored && stored.kind === 'document' && stored.mime === 'application/pdf') {
+          const legacy = await renderPdf(v4NoOrder);
+          if (stored.sha256 === createHash('sha256').update(legacy).digest('hex')) return { fileId: v4Id, bytes: stored.bytes };
         }
       }
     }

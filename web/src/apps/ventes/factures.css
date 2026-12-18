@@ -379,7 +379,7 @@
   gap: var(--mo-s-2);
   margin-block-start: var(--mo-s-4);
   min-inline-size: 0;
-  overflow-x: auto;
+  container-type: inline-size;
 }
 
 .o-deposit-deductions__title {
@@ -408,6 +408,67 @@
 .o-deposit-deductions__table [data-num] {
   text-align: end;
   white-space: nowrap;
+}
+
+/* 1571: the deposit number never breaks at its hyphens. */
+.o-deposit-deductions__number {
+  white-space: nowrap;
+}
+
+/*
+ * 1571 (tryout, phone 375 px): four columns did not fit, the TTC column went out of sight and the number broke. When
+ * the block is narrow, each deposit is a small card: its name on one line, then one line per amount (label, value),
+ * so every figure shows without sideways scrolling, FR and AR (logical properties, start / end).
+ */
+@container (width < 32rem) {
+  .o-deposit-deductions__table,
+  .o-deposit-deductions__table tbody,
+  .o-deposit-deductions__table tr,
+  .o-deposit-deductions__table :is(th, td) {
+    display: block;
+  }
+
+  .o-deposit-deductions__table thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .o-deposit-deductions__table tr {
+    padding-block: var(--mo-s-1);
+    border-block-end: var(--o-hairline) solid var(--o-color-border);
+  }
+
+  .o-deposit-deductions__table :is(th, td) {
+    padding-block: 0;
+    padding-inline: 0;
+    border-block-end: 0;
+  }
+
+  .o-deposit-deductions__table td[data-num] {
+    display: flex;
+    justify-content: space-between;
+    gap: var(--mo-s-2);
+  }
+
+  .o-deposit-deductions__table td[data-num]::before {
+    content: attr(data-label);
+    color: var(--o-color-muted);
+    white-space: normal;
+    text-align: start;
+  }
+
+  .o-deposit-deductions__table td[data-num]:empty {
+    display: none;
+  }
+
+  .o-deposit-deductions__rate th {
+    color: var(--o-color-muted);
+    padding-block-start: var(--mo-s-1);
+  }
 }
 
 /* 1568: on the order, its deposit invoices, the deposit still to deduct and the left-over warning. */

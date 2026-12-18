@@ -274,6 +274,8 @@ export const invoicesGet = defineOp({
       invoiceId: Id,
       displayNumber: z.string().nullable(),
       invoiceDate: IsoDate.nullable(),
+      /** 1571: the printed number of the bon de commande the deposit is on (null without a number). Optional so older answers still parse. */
+      orderDisplayNumber: z.string().nullable().optional(),
       htCentimes: z.number().int(),
       vatCentimes: z.number().int(),
       ttcCentimes: z.number().int(),
@@ -312,6 +314,12 @@ export const invoicesGet = defineOp({
          * item / order line). null on every other line. Always sent by this API; optional so older answers still parse.
          */
         deductsInvoiceId: Id.nullable().optional(),
+        /**
+         * 1571: on a posted deposit invoice, what a credit note may still take of this line now, TTC (app.deposit_credit_left:
+         * not deducted by a live invoice, not credited by a draft or posted credit note; never below 0). Absent on every
+         * other line. Optional so older answers still parse.
+         */
+        creditLeftTtcCentimes: z.number().int().nullable().optional(),
       }),
     ),
   }).nullable(),

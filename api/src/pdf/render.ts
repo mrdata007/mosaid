@@ -41,6 +41,11 @@ export interface PdfLine {
 /** 1570: one deducted deposit on a final invoice (amounts as stored on the deduction lines: negative). */
 export interface PdfDeduction {
   label: string;
+  /**
+   * 1571: the label as v4 printed it before the order was named on the block ("Acompte FA-… du …"). Not drawn: used
+   * only to recognise a final invoice PDF already stored at its v4 id (routes.ts invoiceLayoutV4NoOrder).
+   */
+  legacyLabel?: string;
   vatBreakdown: { rateBp: number; htCentimes: number; vatCentimes: number }[];
   ht: number;
   vat: number;

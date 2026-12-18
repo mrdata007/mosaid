@@ -177,7 +177,17 @@ export const PORTFOLIO_ENTRIES = [
     map: idOf,
   }),
   registerOp(customersStatement, {
-    sql: `SELECT app.customer_statement($1, $2::date, $3::date) AS v`,
+    // 1571: a line of a facture d'acompte says so (isDeposit: true, on those lines only); everything else as the
+    // function answers it.
+    sql: `WITH s AS (SELECT app.customer_statement($1, $2::date, $3::date)::jsonb AS v)
+          SELECT CASE WHEN jsonb_typeof(s.v -> 'lines') = 'array' THEN jsonb_set(s.v, '{lines}', coalesce((
+                   SELECT jsonb_agg(CASE WHEN e ->> 'kind' = 'invoice' AND EXISTS (
+                                           SELECT 1 FROM public.invoices i
+                                            WHERE i.company_id = app.current_company_id() AND i.id = (e ->> 'documentId')::uuid AND i.is_deposit)
+                                         THEN e || '{"isDeposit": true}'::jsonb ELSE e END ORDER BY t.o)
+                     FROM jsonb_array_elements(s.v -> 'lines') WITH ORDINALITY AS t(e, o)), '[]'::jsonb))
+                 ELSE s.v END AS v
+            FROM s`,
     params: (i) => [i.customerId, i.from, i.to],
     guard: { permission: 'payments.view' },
     map: (rows) => rows[0]?.v as never,

@@ -160,6 +160,31 @@ describe('Télécharger XML (UBL 2.1)', () => {
     expect(document.body.textContent).not.toMatch(/einvoice_/);
   });
 
+  it('422 einvoice_deposit_unsupported (deposit, or an invoice that deducts one): said in words, not the generic error', async () => {
+    const { user } = renderAt(FORM_INVOICES.posted, { status: 422, body: { code: 'einvoice_deposit_unsupported' } });
+    await user.click(await screen.findByRole('button', BUTTON));
+    expect(
+      await screen.findByText(
+        "Le format électronique (XML UBL 2.1) n'est pas disponible pour les factures d'acompte, les factures qui déduisent un acompte et leurs avoirs. Utilisez le PDF.",
+      ),
+    ).toBeInTheDocument();
+    expect(document.body.textContent).not.toMatch(/einvoice_|Contactez le support/);
+  });
+
+  it('Arabic: the deposit refusal is in Arabic', async () => {
+    for (const ns of ['ventes', 'views', 'shell', 'compta']) i18n.addResourceBundle('ar', ns, (await import(`../../../i18n/ar/${ns}.json`)).default, true, true);
+    await i18n.changeLanguage('ar');
+    try {
+      const { user } = renderAt(FORM_INVOICES.posted, { status: 422, body: { code: 'einvoice_deposit_unsupported' } });
+      await user.click(await screen.findByRole('button', { name: 'تنزيل XML (UBL 2.1)' }));
+      expect(
+        await screen.findByText('الصيغة الإلكترونية (XML UBL 2.1) غير متاحة لفواتير الدفعة المسبقة وللفواتير التي تخصم دفعة مسبقة ولإشعاراتها الدائنة. استعمل PDF.'),
+      ).toBeInTheDocument();
+    } finally {
+      await i18n.changeLanguage('fr');
+    }
+  });
+
   it('404: invoice not found, said in words', async () => {
     const { user } = renderAt(FORM_INVOICES.posted, { status: 404, body: { code: 'not_found' } });
     await user.click(await screen.findByRole('button', BUTTON));
