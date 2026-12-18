@@ -345,6 +345,25 @@ export const PLAN_CORE_OPS: readonly string[] = Object.freeze(['prices.for_line'
 export const PRO_IMPORT_TARGETS: readonly string[] = Object.freeze(['site_opening_stock']);
 
 /**
+ * 2026-12-18 (owner): the cash forecast ("Prévisions de trésorerie", the 13-week view and its simulation,
+ * the recurring cash items, the company switch) is sold in Pro and Marchés only. These ops need 'pro' and,
+ * on a lower plan, get NO read either: the one exception to the 2026-11-21 rule that a locked module's old
+ * data stays readable. Every call answers 403 plan_module_locked. Stored rows (recurring cash items) are
+ * neither deleted nor altered: unreachable on Atelier, back as they were on an upgrade.
+ */
+export const PLAN_NO_READ_WHEN_LOCKED_OPS: readonly string[] = Object.freeze([
+  'cash_forecast.get',
+  'money.cash_thirteen_weeks',
+  'company.set_cash_forecast',
+]);
+export const PLAN_NO_READ_WHEN_LOCKED_PREFIXES: readonly string[] = Object.freeze(['cash_recurring.']);
+
+/** True for an op that a lower plan may not even read (2026-12-18, the cash forecast). */
+export function planNoReadWhenLocked(opName: string): boolean {
+  return PLAN_NO_READ_WHEN_LOCKED_OPS.includes(opName) || PLAN_NO_READ_WHEN_LOCKED_PREFIXES.some((p) => opName.startsWith(p));
+}
+
+/**
  * Returns the minimum pricing plan tier required to execute `opName` with validated `input`,
  * or null if the op is included in all plans (Atelier+).
  */
@@ -353,7 +372,7 @@ export function requiredPlanForOp(opName: string, input: unknown): PlanTierValue
   if (MARCHES_PLAN_OPS.includes(opName) || MARCHES_PLAN_PREFIXES.some((p) => opName.startsWith(p))) {
     return 'marches';
   }
-  if (PRO_PLAN_OPS.includes(opName) || PRO_PLAN_PREFIXES.some((p) => opName.startsWith(p))) {
+  if (PRO_PLAN_OPS.includes(opName) || PRO_PLAN_PREFIXES.some((p) => opName.startsWith(p)) || planNoReadWhenLocked(opName)) {
     return 'pro';
   }
   if (typeof input === 'object' && input !== null) {
@@ -827,7 +846,7 @@ export function isPlanReadOp(opName: string): boolean {
 export function planGateFor(tier: PlanTierValue, opName: string, input: unknown): 'ok' | 'read' | 'locked' {
   const needed = requiredPlanForOp(opName, input);
   if (!needed || planTierAllows(tier, needed)) return 'ok';
-  return isPlanReadOp(opName) ? 'read' : 'locked';
+  return isPlanReadOp(opName) && !planNoReadWhenLocked(opName) ? 'read' : 'locked';
 }
 
 export const PLAN_OPS = [planStatus, planSummary, planLegacy, planInvoicePrint] as const;

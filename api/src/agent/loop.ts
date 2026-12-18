@@ -1,4 +1,4 @@
-import { AiCreditStatus, AgentPreview, AgentThreadDetail, TextChatPage, TEXT_CHAT_MAX_MESSAGE, z } from '@erp/contract';
+import { AiCreditStatus, AgentPreview, AgentThreadDetail, planNoReadWhenLocked, planTierAllows, TextChatPage, TEXT_CHAT_MAX_MESSAGE, z, type PlanTierValue } from '@erp/contract';
 import { ApiError, mapDbError } from '../errors.js';
 import { runBatch, runOp, type BatchTx, type ExecDeps } from '../executor.js';
 import { fingerprint } from '../mcp/audit.js';
@@ -54,8 +54,18 @@ export async function claimTurn(exec:ExecDeps,token:string,input:Input) {
     if (balance.throttleState==='exhausted') throw new TurnExhausted(balance);
     await tx.run(append,{threadId:id,clientEventId:deriveOpEventId(key,0),argsSha256:digest,
       kind:'route',outcome:'received',runState:'received'});
-    return {id,key,replay:null,balance};
+    const planTier=tx.planTier ? await tx.planTier() : undefined;
+    return {id,key,replay:null,balance,planTier};
   });
+}
+
+/**
+ * 2026-12-18: the tools a lower plan may not even read (the cash forecast: contract plan.ts PLAN_NO_READ_WHEN_LOCKED_OPS)
+ * are left out of the turn below Pro, so Mosaid IA neither routes to them nor points to their screens. Unknown tier: unchanged.
+ */
+export function toolsForPlan(tools:Tools,tier:PlanTierValue|undefined):Tools {
+  if (!tier || planTierAllows(tier,'pro')) return tools;
+  return new Map([...tools].filter(([,tool])=>!tool.ops.some(planNoReadWhenLocked)));
 }
 
 // B2 keeps the planning trace separate from decisions. Derive the current
@@ -103,6 +113,7 @@ export async function runTurn(exec:ExecDeps,token:string,input:Input,claim:Await
   tools:Tools,ask:Ask,signal:AbortSignal,emit:Emit,takeMetrics:()=>Record<string,unknown>=()=>({})) {
   if (claim.replay) return replayTurn(claim.replay,emit);
   const {id:threadId,key}=claim;
+  tools=toolsForPlan(tools,'planTier' in claim ? claim.planTier : undefined);
   const ctx:ToolContext={token,threadId,aiChannel:true,lang:input.language,signal,now:exec.now};
   let ordinal=1;
   let proposals=0;
