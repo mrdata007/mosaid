@@ -12,7 +12,7 @@ import { createQueryClient } from '../../../api/query';
 import { ApiFailure } from '../../../api/errors';
 import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
 import { SessionGate } from '../../../auth/SessionGate';
-import '../../../i18n';
+import { i18n } from '../../../i18n';
 import ar from '../../../i18n/ar/ventes.json';
 import fr from '../../../i18n/fr/ventes.json';
 import { appRoutes } from '../../../router';
@@ -357,6 +357,45 @@ describe('Créer une facture: the Acompte choices', () => {
     expect(ar.factureForm.depositSubtitle).toBe('فاتورة دفعة مسبقة');
     expect(ar.factureForm.totals.net).toBe('الصافي للأداء:');
   });
+});
+
+describe('1571: a deposit invoice on the Arabic screen', () => {
+  it('the stored line text stays as issued (French); every label around it is Arabic', async () => {
+    const s = setup();
+    const base = demoInvoice('posted', demoOrder('invoiced'));
+    const text = 'Acompte de 30 % sur le bon de commande BC-2026-0087 du 16/11/2026 (TVA 20 %)';
+    s.inv.invoices.set(base.id, {
+      ...base,
+      displayNumber: 'FA-2026-0001',
+      isDeposit: true,
+      pricesIncludeVat: true,
+      depositOf: { salesOrderId: base.salesOrderId!, displayNumber: 'BC-2026-0087', orderDate: '2026-11-16', orderTtcCentimes: 1704000, percentBp: null },
+      deductions: [],
+      lines: [{ ...base.lines[0]!, itemId: null, unitId: null, description: text, qty: '1.000', unitPriceCentimes: 511200, vatRateBp: 2000, htCentimes: 426000, vatCentimes: 85200, ttcCentimes: 511200, salesOrderLineId: null, deductsInvoiceId: null }],
+    });
+    for (const ns of ['ventes', 'views', 'shell', 'compta']) i18n.addResourceBundle('ar', ns, (await import(`../../../i18n/ar/${ns}.json`)).default, true, true);
+    await i18n.changeLanguage('ar');
+    try {
+      const router = createMemoryRouter(appRoutes(), { initialEntries: [`/a/ventes/factures/${base.id}`] });
+      render(
+        <SessionGate transport={s.transport} queryClient={createQueryClient()}>
+          <ShellConfigProvider views={VIEWS}>
+            <RouterProvider router={router} />
+          </ShellConfigProvider>
+        </SessionGate>,
+      );
+      expect(await screen.findByText('فاتورة دفعة مسبقة')).toBeInTheDocument();
+      const all = document.body.textContent ?? '';
+      // the document's own line text, as issued
+      expect(all).toContain(text);
+      // nothing else in French around it: once the line text is taken out, no French deposit words remain
+      const rest = all.split(text).join(' ');
+      expect(rest).not.toMatch(/Acompte|acompte|bon de commande|Facture|Montant|Quantité|Prix|Désignation/);
+      expect(rest).not.toMatch(/[\u0660-\u0669]/);
+    } finally {
+      await i18n.changeLanguage('fr');
+    }
+  }, 60_000);
 });
 
 describe('the order: its deposits', () => {
