@@ -1,7 +1,7 @@
 // W2-E PACK-01: with the Construction Pack off, Accueil draws no "Chantiers en cours" tile and never asks its count
 // (projects.list); with the pack on the tile is there as before.
 import { mePermissions, projectsList } from '@erp/contract';
-import { render, screen, waitFor } from '@testing-library/react';
+import { render, waitFor } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { beforeEach, describe, expect, it } from 'vitest';
 import { createQueryClient } from '../../../api/query';
@@ -31,8 +31,8 @@ function renderHome(pack: boolean) {
 }
 
 async function tileIds(): Promise<string[]> {
-  await screen.findByRole('list', { name: 'Chiffres du jour' });
-  return [...document.querySelectorAll('.o-accueil__grid [data-tile]')].map((e) => e.getAttribute('data-tile') ?? '');
+  await waitFor(() => expect(document.querySelector('.o-home__today')).not.toBeNull());
+  return [...document.querySelectorAll('.o-homepage [data-tile]')].map((e) => e.getAttribute('data-tile') ?? '');
 }
 
 beforeEach(() => {

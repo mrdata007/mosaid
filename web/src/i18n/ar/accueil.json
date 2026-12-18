@@ -428,6 +428,8 @@
     "requests_other": "طلبات في انتظار الرد",
     "papersExpiring_one": "وثيقة منتهية أو قريبة الانتهاء",
     "papersExpiring_other": "وثائق منتهية أو قريبة الانتهاء",
+    "papersExpired": "وثائق منتهية الصلاحية",
+    "papersSoon": "تنتهي قريباً",
     "noDeadline": "لا يوجد موعد قريب.",
     "today": "اليوم",
     "daysLeft": "متبقي {{count}} يوم",
@@ -550,12 +552,11 @@
   "salesNoteShort": "المبيعات دون الرسوم = الفواتير المصادق عليها ناقص الإشعارات الدائنة؛ المتبقي للفوترة = طلبيات لم تُفوتر بعد.",
   "salesNoteMore": "المزيد عن هذه الأرقام",
   "nextReceipts": {
-    "title": "التحصيلات القادمة",
+    "label": "التحصيلات",
     "month": "للتحصيل خلال 30 يوماً القادمة",
     "week": "خلال 7 أيام القادمة",
     "later": "بعد 30 يوماً",
-    "none": "لا توجد فواتير زبناء للتحصيل قريباً.",
-    "open": "عرض الفواتير المتبقية للتحصيل"
+    "short": "خلال 30 يوماً"
   },
   "cashForecast": {
     "title": "الخزينة خلال 30 يوماً",
@@ -676,5 +677,23 @@
     "winWindow": "خلال آخر {{months}} شهرا",
     "winCount": "{{won}} مقبولة من أصل {{decided}} محسومة",
     "winAmount": "المبلغ المقبول دون احتساب الضريبة ({{rate}})"
+  },
+  "home": {
+    "nothing": "لا شيء للمعالجة اليوم.",
+    "waiting_zero": "{{count}} عنصر في الانتظار",
+    "waiting_one": "{{count}} عنصر في الانتظار",
+    "waiting_two": "{{count}} عنصر في الانتظار",
+    "waiting_few": "{{count}} عنصر في الانتظار",
+    "waiting_many": "{{count}} عنصر في الانتظار",
+    "waiting_other": "{{count}} عنصر في الانتظار"
+  },
+  "figure": {
+    "bills_zero": "{{count}} فاتورة",
+    "bills_one": "{{count}} فاتورة",
+    "bills_two": "{{count}} فاتورة",
+    "bills_few": "{{count}} فاتورة",
+    "bills_many": "{{count}} فاتورة",
+    "bills_other": "{{count}} فاتورة",
+    "bankMissing": "الرصيد البنكي غير مُدخل"
   }
 }
