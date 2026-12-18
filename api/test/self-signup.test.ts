@@ -5,6 +5,7 @@
 // mod-97 soft review ('self_signup' with review:true), and full end-to-end flow posting to fake n8n (127.0.0.1) with X-Mosaid-Key.
 // 1522: the status route gives the 'ai_data' text; the form's "Données et IA" box is recorded when ticked; Mosaid IA
 // text chat is on for the new company (voice stays off). 1523: the box is optional (unticked -> created, AI off).
+// 1574: the form's "Formule" (basic | pro | marches, optional, default pro): schema, stored tier, company born on it.
 import { createHash, generateKeyPairSync, randomBytes, randomUUID } from 'node:crypto';
 import http from 'node:http';
 import type { AddressInfo } from 'node:net';
@@ -17,7 +18,7 @@ import { runActivationSender } from '../src/auth/activation-sender.js';
 import { purgePendingSelfSignups } from '../src/cli/purge-demo-requests.js';
 import type { DbPool } from '../src/db.js';
 import { runLifecycleSend, type LifecycleConfig } from '../src/mail/lifecycle-send.js';
-import { SELF_SIGNUP_ROUTE, SELF_SIGNUP_STATUS_ROUTE, SELF_SIGNUP_VERIFY_ROUTE, toSignupAiData } from '../src/public/self-signup.js';
+import { SELF_SIGNUP_ROUTE, SELF_SIGNUP_STATUS_ROUTE, SELF_SIGNUP_VERIFY_ROUTE, SelfSignupSchema, SIGNUP_FORMULE_TIER, toSignupAiData } from '../src/public/self-signup.js';
 import { buildServer } from '../src/server.js';
 import { termsIpHash } from '../src/terms/routes.js';
 import { fakeSessions, poolFor, testConfig } from './helpers.js';
@@ -627,5 +628,91 @@ describe('1522: "Données et IA" box on the sign-up form, Mosaid IA text chat on
       [co.id],
     );
     expect(acc).toEqual([{ user_id: co.owner, lang: 'ar', text_sha256: aiDoc.ar }]);
+  });
+});
+
+describe('1574: the plan chosen on the form ("Formule")', () => {
+  let app: FastifyInstance;
+  const post = (payload: Record<string, unknown>) =>
+    app.inject({
+      method: 'POST',
+      url: SELF_SIGNUP_ROUTE,
+      headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json', origin: SITE },
+      payload: new URLSearchParams(Object.entries(payload).map(([k, v]) => [k, String(v)])).toString(),
+    });
+  const tierOf = async (email: string) =>
+    (await sql<{ plan_tier: string }>(`SELECT plan_tier FROM auth.self_signups WHERE owner_email = $1`, [email])).map((r) => r.plan_tier);
+
+  beforeAll(async () => {
+    app = buildServer({
+      db: pool,
+      config: testConfig({ publicSiteOrigins: [SITE], webOrigins: [APP_URL], selfSignupEnabled: true, selfSignupDailyMax: 500, selfSignupPendingMax: 5000, demoIpMaxPerHour: 100 }),
+      sessions: fakeSessions({}),
+      activationSealKey: SEAL_PUB,
+    });
+    await app.ready();
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  it('schema: the three public names, default pro when absent; basic maps to the atelier tier', () => {
+    const noPlan = signupForm();
+    expect(SelfSignupSchema.parse(noPlan).formule).toBe('pro');
+    for (const v of ['basic', 'pro', 'marches'] as const) expect(SelfSignupSchema.parse({ ...noPlan, formule: v }).formule).toBe(v);
+    expect(SIGNUP_FORMULE_TIER).toEqual({ basic: 'atelier', pro: 'pro', marches: 'marches' });
+    for (const bad of ['atelier', 'Basic', 'PRO', 'marchés', 'entreprise', '', 'trial']) {
+      expect(SelfSignupSchema.safeParse({ ...noPlan, formule: bad }).success).toBe(false);
+    }
+  });
+
+  it('each formule is stored as its tier, and the confirmed company is born on it with a 7-day trial', async () => {
+    for (const [formule, tier] of [['basic', 'atelier'], ['pro', 'pro'], ['marches', 'marches']] as const) {
+      const f = signupForm({ formule });
+      const res = await post(f);
+      expect(res.statusCode).toBe(200);
+      expect(res.json()).toEqual({ ok: true, status: 'pending' });
+      expect(await tierOf(f.email)).toEqual([tier]);
+      const out = await sql<{ params: { VERIFY_URL: string } }>(
+        `SELECT params FROM app.lifecycle_event_outbox WHERE event = 'signup_verify' AND recipient = $1`,
+        [f.email],
+      );
+      const token = out[0]!.params.VERIFY_URL.split('#v=')[1]!;
+      const ver = await app.inject({ method: 'POST', url: SELF_SIGNUP_VERIFY_ROUTE, headers: { origin: SITE, accept: 'application/json' }, payload: { token } });
+      expect(ver.statusCode).toBe(200);
+      const co = await sql<{ plan_tier: string; plan_state: string; days: number }>(
+        `SELECT c.plan_tier, c.plan_state::text, (c.trial_ends_on - app._casablanca_day(now()))::int AS days
+           FROM auth.self_signups ss JOIN public.companies c ON c.id = ss.company_id WHERE ss.owner_email = $1`,
+        [f.email],
+      );
+      expect(co).toEqual([{ plan_tier: tier, plan_state: 'trial', days: 7 }]);
+    }
+  });
+
+  it('no formule (a page cached before the choice) -> Pro', async () => {
+    const f = signupForm();
+    expect('formule' in f).toBe(false);
+    expect((await post(f)).statusCode).toBe(200);
+    expect(await tierOf(f.email)).toEqual(['pro']);
+  });
+
+  it('anything else -> 400 invalid_input on formule, nothing stored', async () => {
+    for (const bad of ['atelier', 'entreprise', 'Marchés', '']) {
+      const f = signupForm({ formule: bad });
+      const res = await post(f);
+      expect(res.statusCode).toBe(400);
+      expect(res.json()).toEqual({ code: 'invalid_input', fields: ['formule'] });
+      expect(await tierOf(f.email)).toEqual([]);
+    }
+    const twice = signupForm();
+    const res = await app.inject({
+      method: 'POST',
+      url: SELF_SIGNUP_ROUTE,
+      headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json', origin: SITE },
+      payload: `${new URLSearchParams(Object.entries(twice).map(([k, v]) => [k, String(v)])).toString()}&formule=basic&formule=marches`,
+    });
+    expect(res.statusCode).toBe(400);
+    expect(await tierOf(twice.email)).toEqual([]);
   });
 });

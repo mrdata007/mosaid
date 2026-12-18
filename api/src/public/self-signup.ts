@@ -5,16 +5,20 @@
 //   POST /v1/public/signup         -> validates, stores PENDING (or TO_REVIEW if mod-97 fails) sign-up (24 h, hashed
 //                                     single-use token), queues 'signup_verify' for the ops lifecycle sender
 //   POST /v1/public/signup/verify  -> consumes token once, creates company via app.admin_create_company_one_seat
-//                                     (30-day trial) + queues 1380 sealed activation outbox (retried by sender),
+//                                     (7-day trial, on the plan chosen on the form: 1574) + queues 1380 sealed activation
+//                                     outbox (retried by sender),
 //                                     or routes 'to_review' to 'self_signup' with review:true (identical public answer).
 //   (No GET /verify: mail scanners prefetch links; creation requires an explicit POST from the confirm button.)
 // 1522 + 1523: the form's "Données et IA" box (ia_donnees + ia_version / ia_langue / ia_sha256 of the text shown) is
 // OPTIONAL (1523): all four fields or none. Ticked -> the new company starts with "Écrire à Mosaid IA" on and the
 // owner's acceptance recorded (keyed IP hash, as the in-app accept); not ticked -> the sign-up goes through with no
 // acceptance (AI off, the owner may accept later in the app). Refusal: 400 { code: terms_outdated, fields }.
+// 1574: the form's "Formule" (formule = basic | pro | marches) is OPTIONAL with default 'pro' (a page cached before it, or
+// any client that does not send it, gets Pro); basic -> tier 'atelier'. Anything else: 400 invalid_input. The tier goes to
+// auth.submit_self_signup_plan and is given to the company at verify; it changes nothing else.
 // REVIEW STOP: public, unauthenticated, personal data (law 09-08), company creation.
 import type { KeyObject } from 'node:crypto';
-import { adminPhone, DEMO_TRADES, normalizeDigits, z } from '@erp/contract';
+import { adminPhone, DEMO_TRADES, normalizeDigits, type PlanTierValue, z } from '@erp/contract';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { mintSealedToken } from '../admin/activation.js';
 import { newToken, sha256hex } from '../auth/session.js';
@@ -28,6 +32,8 @@ export const SELF_SIGNUP_STATUS_ROUTE = '/v1/public/signup/status';
 export const SELF_SIGNUP_VERIFY_ROUTE = '/v1/public/signup/verify';
 export const SELF_SIGNUP_BODY_LIMIT = 8 * 1024;
 export const SELF_SIGNUP_ACTIVATION_DAYS = 7;
+
+export const SIGNUP_FORMULES = ['basic', 'pro', 'marches'] as const;
 
 const NO_CONTROL = /^[^\u0000-\u001f\u007f]*$/;
 const TOKEN_RE = /^[A-Za-z0-9_-]{32,128}$/;
@@ -59,6 +65,8 @@ export const SelfSignupSchema = z
     telephone: MoroccanPhone,
     langue: z.enum(['fr', 'ar']),
     cgu: AcceptedCgu,
+    // 1574: the plan chosen on the form (public names; basic = tier 'atelier'). Optional: default Pro.
+    formule: z.enum(SIGNUP_FORMULES).optional().default('pro'),
     // 1522: the "Données et IA" box and the exact text it was ticked on (all four, or none when not ticked: 1523).
     ia_donnees: AcceptedCgu.optional(),
     ia_version: z.coerce.number().int().min(1).max(9999).optional(),
@@ -76,6 +84,9 @@ export const SelfSignupSchema = z
       ctx.addIssue({ code: 'custom', path: ['ia_donnees'], message: 'ai_data_incomplete' });
     }
   });
+
+/** 1574: public plan names on the form -> plan tiers in the database (PLAN_TIERS, contract/src/ops/plan.ts). */
+export const SIGNUP_FORMULE_TIER = { basic: 'atelier', pro: 'pro', marches: 'marches' } as const satisfies Record<(typeof SIGNUP_FORMULES)[number], PlanTierValue>;
 
 export type SelfSignupInput = z.infer<typeof SelfSignupSchema>;
 
@@ -269,7 +280,7 @@ export function registerSelfSignupRoutes(app: FastifyInstance, deps: SelfSignupR
         await conn.query('SET LOCAL ROLE app_auth');
         return conn.query<{ outcome: string; reason: string | null; signup_id: string | null; dedupe_key: string | null }>(
           `SELECT outcome, reason, signup_id::text, dedupe_key
-             FROM auth.submit_self_signup($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17)`,
+             FROM auth.submit_self_signup_plan($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)`,
           [
             d.entreprise,
             d.ice,
@@ -288,6 +299,7 @@ export function registerSelfSignupRoutes(app: FastifyInstance, deps: SelfSignupR
             ai.lang,
             ai.sha,
             ai.ip,
+            SIGNUP_FORMULE_TIER[d.formule],
           ],
         );
       });
