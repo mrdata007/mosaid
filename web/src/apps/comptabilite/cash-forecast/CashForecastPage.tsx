@@ -24,6 +24,7 @@ import { Money } from '../../../i18n/Money';
 import { usePermissions } from '../../../shell/context';
 import { formatDateValue } from '../../../views/list/widgets';
 import { Empty, ErrorState, Loading } from '../../../views/states/states';
+import { InfoHint } from '../../../views/info/InfoHint';
 import './cash-forecast.css';
 import { DateInput } from '../../../views/form/DateInput';
 import { normalizeNumberText } from '../../../views/form/parse';
@@ -827,8 +828,10 @@ export function CashForecastPage() {
 
               {uncertainLines.length > 0 && (
                 <section className="mo-cf-card" data-uncertain-bucket="">
-                  <h2>{t('cashForecast.uncertainTitle')}</h2>
-                  <p className="mo-cf-sub">{t('cashForecast.uncertainHelp')}</p>
+                  <h2>
+                    {t('cashForecast.uncertainTitle')}
+                    <InfoHint label={t('cashForecast.uncertainTitle')}>{t('cashForecast.uncertainHelp')}</InfoHint>
+                  </h2>
                   <p className="mo-cf-stat__val">
                     <Money centimes={forecast.data.uncertainTotalCentimes} />
                   </p>

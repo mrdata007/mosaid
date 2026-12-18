@@ -103,7 +103,7 @@
       "empty": "Aucune déduction pour cette période.",
       "export": "Télécharger les déductions retenues (CSV)",
       "frozen": "Déclaration enregistrée. Les montants et le relevé sont figés pour cette période.",
-      "preview": "Aperçu calculé à partir des écritures de la période. Vérifiez les montants et le relevé avant validation.",
+      "preview": "Aperçu : vérifiez les montants et le relevé avant validation.",
       "warning": "Certaines lignes demandent une vérification. Les lignes exclues sont absentes du fichier des déductions.",
       "scope": "La validation fige les montants et comptabilise la liquidation dans Mosaid. Le dépôt de la déclaration et le paiement restent à effectuer séparément.",
       "incomplete": "Le récapitulatif est incomplet. Actualisez avant de confirmer.",
@@ -145,7 +145,8 @@
         "over_12_months": "Paiement de plus de 12 mois à vérifier.",
         "art91_prorata_100": "Vérifiez le prorata de déduction.",
         "withholding_not_recorded": "Vérifiez la retenue à la source."
-      }
+      },
+      "previewInfo": "Calculé à partir des écritures de la période."
     },
     "noInvoiceEntries": "Aucune écriture n’est liée directement à ce document.",
     "invoiceCreated": "Création du document",
@@ -320,7 +321,7 @@
     "review": "Vérifier la période",
     "entries": "Écritures",
     "vatFirst": "Vérifiez la déclaration de TVA avant de verrouiller. Un verrouillage empêche de comptabiliser la déclaration de cette période.",
-    "latePosting": "Les factures fournisseurs et les dépenses datées dans un mois clôturé sont reportées au premier jour ouvert. Pour le stock, ce report s’applique si chaque mouvement est comptabilisé séparément. En mode mensuel, les mouvements de stock sont comptabilisés à la prochaine clôture mensuelle.",
+    "latePosting": "Les factures fournisseurs et les dépenses datées dans un mois clôturé sont reportées au premier jour ouvert.",
     "confirm": "J’ai vérifié les comptes. Le verrouillage numérote les écritures et empêche toute nouvelle écriture dans ce mois.",
     "lock": "Verrouiller la période",
     "unlock": "Rouvrir avec le code PIN",
@@ -366,7 +367,9 @@
       "vat_withheld_account": "Retenues de TVA",
       "payroll_advances_open": "Avances sur salaires en cours",
       "payroll_net_due": "Salaires nets à payer"
-    }
+    },
+    "latePostingLabel": "Pièces datées dans un mois clôturé",
+    "latePostingInfo": "Pour le stock, ce report s’applique si chaque mouvement est comptabilisé séparément. En mode mensuel, les mouvements de stock sont comptabilisés à la prochaine clôture mensuelle."
   },
   "menu": {
     "declaration-tva": "Déclaration TVA",
@@ -495,7 +498,7 @@
     "billsOverdue_one": "{{count}} facture en retard",
     "billsOverdue_other": "{{count}} factures en retard",
     "sequenceGaps": "Trous dans la numérotation",
-    "gapHelp": "Seuls les numéros entre deux factures ou deux avoirs d’une même année sont comparés. Une reprise peut expliquer un écart. Ouvrez les deux pièces pour le vérifier.",
+    "gapHelp": "Ouvrez les deux pièces pour vérifier un écart.",
     "gapEmpty": "Aucun trou entre les numéros attribués.",
     "gapInvoice": "Factures clients",
     "gapCredit": "Avoirs clients",
@@ -545,7 +548,8 @@
       "nextWeek": "Semaine prochaine",
       "week2": "Dans 2 semaines",
       "notDue": "Non échu"
-    }
+    },
+    "gapInfo": "Seuls les numéros entre deux factures ou deux avoirs d’une même année sont comparés. Une reprise peut expliquer un écart."
   },
   "factures": {
     "opening": "Solde d'ouverture",
@@ -839,8 +843,8 @@
     "banner": {
       "attachedApproved": "Saisie manuelle et pièce vérifiées par {{name}}.",
       "attachedWaiting": "Pièce jointe. La saisie manuelle attend le Vérificateur.",
-      "manualReview": "Pièce jointe. Faites vérifier la saisie manuelle et sa pièce avant de confirmer.",
-      "sansPiece": "Sans pièce : saisie à la main, sans scan. Demandez la vérification avant de la confirmer.",
+      "manualReview": "Pièce jointe : faites vérifier la saisie et la pièce avant de confirmer.",
+      "sansPiece": "Sans pièce (saisie à la main) : demandez la vérification avant de la confirmer.",
       "sansPieceDone": "Sans pièce : aucun scan joint à cette facture.",
       "waiting": "Sans pièce · en attente du Vérificateur (demandé par {{name}}).",
       "approved": "Sans pièce · approuvée par {{name}}.",
@@ -970,7 +974,7 @@
       "none": "Aucun client ou fournisseur trouvé.",
       "change": "Changer",
       "allocations": "Répartition sur les factures ouvertes",
-      "advanceHint": "Saisissez un montant sur une ou plusieurs factures. Ce qui n'est pas réparti reste disponible (avance) : vous pourrez l'affecter plus tard avec « Affecter » sur le paiement.",
+      "advanceHint": "Répartissez le montant sur une ou plusieurs factures. Le reste demeure disponible (avance), à affecter plus tard avec « Affecter ».",
       "invalid": {
         "partner": "Choisissez d'abord le client ou le fournisseur.",
         "allocation": "Un montant réparti n'est pas valide (par exemple 1 250,00).",
@@ -1076,7 +1080,7 @@
     },
     "returnEndorsement": {
       "title": "Endossement retourné",
-      "body": "Le fournisseur a renvoyé ce chèque ou cette LCN impayé. L'endossement est annulé (ses écritures sont contrepassées, les factures du fournisseur redeviennent dues) et le titre passe en impayé : la facture du client redevient due. Il ne retourne jamais au portefeuille.",
+      "body": "Le fournisseur a renvoyé ce titre impayé. L'endossement est annulé (écritures contrepassées, factures du fournisseur à nouveau dues) et le titre passe en impayé : la facture du client redevient due. Il ne revient jamais au portefeuille.",
       "date": "Date du retour",
       "note": "Remarque (facultatif)",
       "confirm": "Enregistrer le retour",
@@ -1124,7 +1128,7 @@
     "desc": {
       "invoicingLive": "Les factures confirmées reçoivent leur numéro légal. S'active uniquement lorsque les mentions obligatoires sont vérifiées.",
       "numberFormat": "Le format devient définitif dès l’activation de la facturation officielle ou la numérotation de la première facture.",
-      "costBasis": "Oui : le stock et les coûts sont comptés hors taxes, car la TVA payée aux fournisseurs vous est rendue (le cas normal d'une société qui facture la TVA). Non : ils sont comptés TTC, car cette TVA reste à votre charge (auto-entrepreneur, activité exonérée sans droit à déduction). Modifiable jusqu'au premier mouvement de stock."
+      "costBasis": "Hors taxes si la TVA payée aux fournisseurs vous est rendue (société qui facture la TVA) ; TTC si elle reste à votre charge (auto-entrepreneur, activité exonérée sans droit à déduction). Modifiable jusqu'au premier mouvement de stock."
     },
     "errors": {
       "format_locked": "Le format ne peut plus être modifié : la facturation officielle est activée ou une facture est déjà numérotée.",
@@ -1195,7 +1199,7 @@
     "costBasis": {
       "yes": "Oui : stock et coûts hors taxes",
       "no": "Non : stock et coûts TTC",
-      "locked": "Fixé depuis le premier mouvement de stock. Changer de base ensuite se fera avec un outil séparé qui revalorise le stock : ce réglage ne le fait pas.",
+      "locked": "Fixé depuis le premier mouvement de stock. Un changement de base passera par un outil séparé qui revalorise le stock.",
       "ttcWithVat": "Votre stock est valorisé TTC alors que vous facturez la TVA. Si votre société récupère la TVA sur ses achats, vos coûts et vos marges comptent cette TVA en trop. Parlez-en à votre comptable : le passage en hors taxes se fera avec un outil séparé.",
       "prorata": "Prorata de déduction : la part de TVA non récupérable n'est pas encore ajoutée au coût du stock.",
       "ledger": "Fixé : la comptabilité générale a été activée et enregistre sur cette base. Un changement n'est possible qu'avec l'équipe Mosaid."
@@ -1604,8 +1608,8 @@
     }
   },
   "paiementsProposes": {
-    "note": "Paiements proposés par Mosaid IA ou un collègue. Rien n’est encore enregistré : confirmez ou rejetez chaque paiement.",
-    "noteReadOnly": "Paiements proposés par Mosaid IA ou un collègue. Rien n’est encore enregistré : une personne autorisée à enregistrer les paiements les confirme ou les rejette.",
+    "note": "Rien n’est encore enregistré : confirmez ou rejetez chaque paiement.",
+    "noteReadOnly": "Rien n’est encore enregistré : une personne autorisée à enregistrer les paiements les confirme ou les rejette.",
     "empty": "Aucun paiement proposé en attente.",
     "advance": "Avance (aucune facture)",
     "confirm": "Confirmer",
@@ -1625,7 +1629,8 @@
       "note": "Note",
       "proposedAt": "Proposé le",
       "actions": "Décision"
-    }
+    },
+    "noteInfo": "Paiements proposés par Mosaid IA ou un collègue."
   },
   "horsDelai": {
     "note": "Liste destinée au comptable : aucune pénalité n'est calculée ici.",
@@ -1695,7 +1700,7 @@
       "emptySuppliers": "Aucune dette fournisseur ouverte à cette date."
     },
     "vat": {
-      "note": "TVA du mois issue des pièces enregistrées (factures validées, factures fournisseurs confirmées, dépenses) et TVA réglée dans le mois. Aucun total n'est calculé ici : adressez-vous au comptable pour la déclaration.",
+      "note": "Aucun total n'est calculé ici : adressez-vous au comptable pour la déclaration.",
       "rate": "{{value}} %",
       "rateUnknown": "Taux non précisé",
       "badYear": "Année entre 2000 et 2100, sur 4 chiffres.",
@@ -1741,11 +1746,12 @@
         "11": "Novembre",
         "12": "Décembre"
       },
-      "ttcNote": "Votre société est en base TTC : la TVA payée sur les achats et les dépenses fait partie de vos coûts. Elle est affichée ici à titre indicatif ; elle n'est pas déductible.",
-      "openingCollected": "{{amount}} encaissés ce mois sur des factures d'avant Mosaid : leur TVA n'est pas calculée ici. Vérifiez avec votre comptable.",
-      "openingDeductible": "{{amount}} réglés ce mois sur des factures fournisseurs d'avant Mosaid : leur TVA n'est pas calculée ici. Vérifiez avec votre comptable.",
-      "openingCollectedRange": "{{amount}} encaissés sur la période sur des factures d'avant Mosaid : leur TVA n'est pas calculée ici. Vérifiez avec votre comptable.",
-      "openingDeductibleRange": "{{amount}} réglés sur la période sur des factures fournisseurs d'avant Mosaid : leur TVA n'est pas calculée ici. Vérifiez avec votre comptable."
+      "ttcNote": "Société en base TTC : la TVA payée sur les achats et les dépenses fait partie de vos coûts. Affichée ici à titre indicatif ; elle n'est pas déductible.",
+      "openingCollected": "{{amount}} encaissés ce mois sur des factures d'avant Mosaid : TVA non calculée ici, à vérifier avec votre comptable.",
+      "openingDeductible": "{{amount}} réglés ce mois sur des factures fournisseurs d'avant Mosaid : TVA non calculée ici, à vérifier avec votre comptable.",
+      "openingCollectedRange": "{{amount}} encaissés sur la période sur des factures d'avant Mosaid : TVA non calculée ici, à vérifier avec votre comptable.",
+      "openingDeductibleRange": "{{amount}} réglés sur la période sur des factures fournisseurs d'avant Mosaid : TVA non calculée ici, à vérifier avec votre comptable.",
+      "noteInfo": "TVA du mois issue des pièces enregistrées (factures validées, factures fournisseurs confirmées, dépenses) et TVA réglée dans le mois."
     }
   },
   "sage-task-3": {
@@ -1895,7 +1901,7 @@
     "label": "Libellé",
     "bankName": "Banque",
     "rib": "RIB",
-    "ribHint": "Saisissez les 24 chiffres du RIB, y compris les 2 chiffres de la clé.",
+    "ribHint": "Les 24 chiffres du RIB, clé comprise.",
     "ribKeepHint": "Laissez vide pour conserver le RIB actuel.",
     "status": "Statut",
     "active": "Actif",
@@ -2030,7 +2036,7 @@
     "mutedDone": "Règle mise en sourdine pour cet élément.",
     "settings": {
       "switchLabel": "Activer l’agent financier",
-      "switchHelp": "Prépare la lettre hebdomadaire (modèle fixe, 0 DH d’IA) et les alertes nocturnes. Le code PIN est demandé à l’activation.",
+      "switchHelp": "Le code PIN est demandé à l’activation.",
       "enable": "Activer (PIN)",
       "disable": "Désactiver",
       "weekday": "Jour de la lettre",
@@ -2068,7 +2074,8 @@
         "failed": "Échec",
         "running": "En cours",
         "paused": "En pause"
-      }
+      },
+      "switchInfo": "Prépare la lettre hebdomadaire (modèle fixe, 0 DH d’IA) et les alertes nocturnes."
     },
     "errors": {
       "finance_agent_off": "L’agent financier n’est pas disponible pour cette société.",
@@ -2295,7 +2302,7 @@
     "note": "Lecture seule : cet écran ne change l'état d'aucun chèque ni effet."
   },
   "bankLetters": {
-    "note": "Les lettres à la banque sont des PDF à imprimer, signer et tamponner. Leur création n’entraîne aucun mouvement de fonds et ne modifie pas le statut des paiements. Le numéro est attribué à la première impression. Toute réimpression conserve ce numéro et nécessite un motif.",
+    "note": "PDF à imprimer, signer et tamponner. Aucun mouvement de fonds ni changement de statut des paiements. Le numéro est attribué à la première impression ; une réimpression le garde et demande un motif.",
     "orders": {
       "title": "Ordres de virement",
       "empty": "Aucun virement fournisseur à mettre en ordre.",

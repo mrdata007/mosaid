@@ -371,13 +371,13 @@ describe('vendor bills screens', () => {
 
   it('BUG-033: attaching a PDF to a manually entered bill clears the warning and keeps the Checker action', async () => {
     const { user, calls } = renderAt(`/a/comptabilite/factures-fournisseurs/${FORM_BILLS.sansPiece}`);
-    expect(await screen.findByText(/Sans pièce : saisie à la main/)).toBeInTheDocument();
+    expect(await screen.findByText(/Sans pièce \(saisie à la main\)/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Joindre la pièce' }));
     const dialog = screen.getByRole('dialog', { name: 'Joindre la pièce' });
     await user.upload(within(dialog).getByLabelText('Fichier'), new File(['%PDF-1.4'], 'facture.pdf', { type: 'application/pdf' }));
     await user.click(within(dialog).getByRole('button', { name: 'Joindre' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    await waitFor(() => expect(screen.queryByText(/Sans pièce : saisie à la main/)).toBeNull());
+    await waitFor(() => expect(screen.queryByText(/Sans pièce \(saisie à la main\)/)).toBeNull());
     expect(screen.getByRole('button', { name: /Demander la vérification/ })).toBeInTheDocument();
     expect(calls(billsConfirm.name)).toHaveLength(0);
   });
