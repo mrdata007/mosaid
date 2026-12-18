@@ -96,7 +96,7 @@
   display: inline-flex;
   align-items: center;
   box-sizing: border-box;
-  block-size: 32px;
+  min-block-size: var(--mo-s-9);
   padding: 5px 10px;
   border-radius: 4px;
   font-weight: 500;

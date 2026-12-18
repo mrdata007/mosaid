@@ -181,7 +181,7 @@ describe('PDFs', () => {
     const cn = await op<{ id: string }>('credit_notes.create', ventes, { clientEventId: randomUUID(), invoiceId: id, lines: [{ invoiceLineId: inv.lines[0]!.lineId, qty: 1 }], date: null });
     await op('credit_notes.post', ventes, { clientEventId: randomUUID(), creditNoteId: cn.id });
     const got = await op<{ corrects: { invoiceId: string; displayNumber: string; invoiceDate: string } | null }>('invoices.get', ventes, { invoiceId: cn.id });
-    expect(got.corrects).toEqual({ invoiceId: id, displayNumber: inv.displayNumber, invoiceDate: inv.invoiceDate });
+    expect(got.corrects).toEqual({ invoiceId: id, displayNumber: inv.displayNumber, invoiceDate: inv.invoiceDate, isDeposit: false });
     const text = pdfText((await download(ventes, ((await pdf(ventes, 'invoice', cn.id)).json() as { fileId: string }).fileId)).rawPayload);
     const [y, m, d] = inv.invoiceDate.split('-');
     expect(text).toContain('Facture corrigée');

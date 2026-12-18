@@ -352,6 +352,7 @@ describe('Accueil page', () => {
       ['J-4', 'orange'],
     ]);
     expect(reco.textContent).toContain('Réfection de la voirie et des trottoirs du…');
+    expect(reco.textContent).not.toContain('<b>');
     expect(reco.textContent).toContain('2 pièces à renouveler');
     expect(reco.textContent).toContain('2 nouveaux avis dans vos alertes');
     expect(reco.textContent).toContain('1 semaine chargée');
@@ -379,6 +380,19 @@ describe('Accueil page', () => {
     expect(reco.textContent).toContain('Configurez votre profil de recherche');
     expect(reco.querySelector('.o-accueil__big')).toBeNull();
     expect(transport.asked()).toContain(marchesRecoDigest.name);
+  });
+
+  it('strips portal HTML tags from Marchés recommandés pick objects before 48-char truncation (BUG-043)', async () => {
+    renderAt('/a/accueil/accueil', OWNER, [
+      fixture(marchesRecoDigest, {
+        ...DIGEST,
+        picks: [{ ...DIGEST.picks[0]!, object: 'Travaux de voirie et assainissement <span class="x">du quartier nord</span> lot 1' }],
+      }),
+    ]);
+    await waitFor(() => expect(tile('reco')).toBeInTheDocument());
+    const reco = tile('reco')!;
+    expect(reco.textContent).toContain('Travaux de voirie et assainissement du quartier…');
+    expect(reco.textContent).not.toMatch(/<span|<b/);
   });
 
   it('the digest refused (403 pack_off): only the reco tile is left out, no Réessayer line', async () => {

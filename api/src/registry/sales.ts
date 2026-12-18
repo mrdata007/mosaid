@@ -9,6 +9,7 @@
 // page (0057), never one per row.
 import {
   invoicesCreate,
+  invoicesCreateDeposit,
   invoicesMissingChecks,
   invoicesMissingMentions,
   invoicesNextNumber,
@@ -343,6 +344,10 @@ export const SALES_ENTRIES = [
               JOIN public.customers c ON c.company_id = o.company_id AND c.id = o.customer_id
              WHERE o.company_id = app.current_company_id() AND o.id = $1
           ),
+          -- 1570: the order's deposit figures, one call (only when the order is found: the function answers not_found)
+          dep AS (
+            SELECT t.* FROM o CROSS JOIN LATERAL app.order_deposit_totals(o.id) t
+          ),
           -- 0780: goods returned by posted bons de retour or posted credit notes with return to stock
           returned AS (
             SELECT r.id, sum(r.q) AS q
@@ -405,6 +410,11 @@ export const SALES_ENTRIES = [
                                                  WHEN coalesce(p.all_done, false) THEN 'fully_invoiced'
                                                  ELSE 'nothing_to_invoice' END,
                            'toInvoiceQty', p.qty_left::numeric(14,3)::text, 'toInvoiceHtCentimes', p.ht_left,
+                           -- 1570: what the next final invoice deducts (app.order_deposit_totals: posted deposits minus
+                           -- draft and posted deductions, credited deductions given back)
+                           'depositsAvailableCentimes', coalesce(dep.available_ttc_centimes, 0),
+                           'depositsLiveCentimes', coalesce(dep.deposits_ttc_centimes, 0),
+                           'depositRoomCentimes', coalesce(dep.max_new_deposit_ttc_centimes, 0),
                            'lines', coalesce((
                              SELECT json_agg(json_build_object(
                                       'orderLineId', l.id, 'position', l.position, 'itemId', l.item_id, 'description', l.description, 'unitId', l.unit_id,
@@ -440,14 +450,15 @@ export const SALES_ENTRIES = [
                                        SELECT 1 FROM public.delivery_note_lines dl JOIN lines l ON l.id = dl.sales_order_line_id
                                         WHERE dl.company_id = d.company_id AND dl.delivery_note_id = d.id))), '[]'::json),
                            'invoices', coalesce((
-                             SELECT json_agg(json_build_object('id', i.id, 'kind', i.kind, 'displayNumber', i.display_number, 'status', i.status)
+                             SELECT json_agg(json_build_object('id', i.id, 'kind', i.kind, 'displayNumber', i.display_number, 'status', i.status,
+                                                               'isDeposit', i.is_deposit)
                                              ORDER BY i.created_at, i.id)
                                FROM public.invoices i
                               WHERE i.company_id = o.company_id AND i.kind IN ('invoice', 'credit_note')
                                 AND (i.sales_order_id = o.id OR EXISTS (
                                        SELECT 1 FROM public.invoice_lines il JOIN lines l ON l.id = il.sales_order_line_id
                                         WHERE il.company_id = i.company_id AND il.invoice_id = i.id))), '[]'::json))
-                    FROM o CROSS JOIN p) AS order_row
+                    FROM o CROSS JOIN p LEFT JOIN dep ON true) AS order_row
             FROM g`,
     params: (i) => [i.orderId],
     guard: { permission: 'sales.view' },
@@ -489,6 +500,21 @@ export const SALES_ENTRIES = [
     params: (i) => [i.clientEventId, i.customerId, linesJson(i.lines), i.invoiceDate, i.dueDate, i.salesOrderId, i.expectedPricesIncludeVat ?? null],
     guard: { permission: 'sales.manage' },
     map: idOf,
+  }),
+  // 1570: a draft facture d'acompte on one open order (replay-safe like invoices.create). The mode's figure only;
+  // the other one is null (the contract refuses both or neither). The amounts, VAT split and ceiling are the database's.
+  registerOp(invoicesCreateDeposit, {
+    sql: `SELECT app.create_deposit_invoice_once($1, $2, $3, $4::integer, $5::bigint, $6::date)::text AS id`,
+    params: (i) => [
+      i.clientEventId,
+      i.salesOrderId,
+      i.mode,
+      i.mode === 'percent' ? (i.percentBp ?? null) : null,
+      i.mode === 'amount' ? (i.amountTtcCentimes ?? null) : null,
+      i.invoiceDate,
+    ],
+    guard: { permission: 'sales.manage' },
+    map: (rows) => ({ invoiceId: str(col(rows, 'id')) }),
   }),
   // 0076: app.update_invoice_draft = app.update_invoice + the order's to-invoice ceiling
   // (over_invoiced). Only the header keys sent are passed (absent = unchanged, null = cleared).

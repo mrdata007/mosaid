@@ -12,9 +12,9 @@ export type PdfLang = 'fr' | 'ar';
 
 /** The fixed words of the page (the document's own title and date labels are chosen where the PdfDoc is made). */
 export const PDF_WORDS = {
-  fr: { designation: 'Désignation', qty: 'Qté', unitPrice: 'Prix unitaire', discount: 'Rem. %', vat: 'TVA', amountHt: 'Montant HT', vatRate: 'Taux TVA', baseHt: 'Base HT', vatAmount: 'Montant TVA', totalHt: 'Total HT', totalTtc: 'Total TTC' },
+  fr: { designation: 'Désignation', qty: 'Qté', unitPrice: 'Prix unitaire', discount: 'Rem. %', vat: 'TVA', amountHt: 'Montant HT', vatRate: 'Taux TVA', baseHt: 'Base HT', vatAmount: 'Montant TVA', totalHt: 'Total HT', totalTtc: 'Total TTC', netHt: 'Net HT', netToPay: 'Net à payer', amountTtc: 'Montant TTC', depositsDeducted: 'Acomptes déduits', depositsRestored: 'Acomptes rétablis', netToRefund: 'Net à rembourser' },
   // Arabic follows the quote screens (ar/ventes.json) and the Calculateur annex.
-  ar: { designation: 'البيان', qty: 'الكمية', unitPrice: 'ثمن الوحدة', discount: 'تخفيض %', vat: 'الضريبة', amountHt: 'المبلغ (HT)', vatRate: 'نسبة الضريبة', baseHt: 'الأساس دون ضريبة', vatAmount: 'مبلغ الضريبة', totalHt: 'المبلغ دون ضريبة (HT)', totalTtc: 'المجموع شامل الضريبة (TTC)' },
+  ar: { designation: 'البيان', qty: 'الكمية', unitPrice: 'ثمن الوحدة', discount: 'تخفيض %', vat: 'الضريبة', amountHt: 'المبلغ (HT)', vatRate: 'نسبة الضريبة', baseHt: 'الأساس دون ضريبة', vatAmount: 'مبلغ الضريبة', totalHt: 'المبلغ دون ضريبة (HT)', totalTtc: 'المجموع شامل الضريبة (TTC)', netHt: 'الصافي دون ضريبة (HT)', netToPay: 'الصافي للأداء', amountTtc: 'المبلغ شامل الضريبة (TTC)', depositsDeducted: 'الدفعات المسبقة المخصومة', depositsRestored: 'الدفعات المسبقة المسترجعة', netToRefund: 'الصافي للاسترداد' },
 } as const;
 /** Labels of the seller / buyer legal lines on an Arabic page (#457). The French page keeps its own words. */
 const LEGAL_AR = { capital: 'رأس المال', ice: 'التعريف الموحد للمقاولة (ICE)', if: 'التعريف الضريبي (IF)', rc: 'السجل التجاري (RC)', patente: 'الرسم المهني (TP)', cnss: 'الصندوق الوطني للضمان الاجتماعي (CNSS)' } as const;
@@ -38,6 +38,14 @@ export interface PdfLine {
   htCentimes?: number;
   vatEvidence?: string | null;
 }
+/** 1570: one deducted deposit on a final invoice (amounts as stored on the deduction lines: negative). */
+export interface PdfDeduction {
+  label: string;
+  vatBreakdown: { rateBp: number; htCentimes: number; vatCentimes: number }[];
+  ht: number;
+  vat: number;
+  ttc: number;
+}
 export interface PdfDoc {
   title: string;
   /** Basis captured on the document. Old print layouts omit the suffix. */
@@ -56,6 +64,21 @@ export interface PdfDoc {
    * stored lines. Printed beside the totals; absent or empty: nothing printed.
    */
   vatBreakdown?: { rateBp: number; htCentimes: number; vatCentimes: number }[] | null;
+  /**
+   * 1570: deposits a final invoice (or a credit note) deducts, one block each after the totals (which are then the
+   * document's lines before deduction): its label ("Acompte FA-… du jj/mm/aaaa"), VAT per rate and totals, negative.
+   * Absent or empty: nothing printed (the bytes as before).
+   */
+  deductions?: PdfDeduction[] | null;
+  /** 1570: a credit note giving deductions back heads the blocks "Acomptes rétablis" instead of "Acomptes déduits". */
+  deductionsRestored?: boolean;
+  /**
+   * 1569 (owner decision): a credit note with deposit content (on a deposit invoice, or giving deductions back) labels
+   * its amount "Net à rembourser": the Total TTC row (no deduction block) or the net row. Absent: the bytes as before.
+   */
+  refund?: boolean;
+  /** 1570: printed after the deduction blocks: Net HT, TVA, Net à payer (the document's stored header). Absent: nothing. */
+  net?: { ht: number; vat: number; ttc: number } | null;
   /** Fixed for a posted invoice so the bytes are the same every time. */
   creationDate: Date;
   /** Language of the printed words: 'ar' mirrors the page right to left (#444). Absent = 'fr', the bytes as before. */
@@ -284,13 +307,67 @@ export function renderPdf(d: PdfDoc): Promise<Buffer> {
       const rows: [string, number, boolean][] = [
         [w.totalHt, d.totals.ht, false],
         [w.vat, d.totals.vat, false],
-        [w.totalTtc, d.totals.ttc, true],
+        [d.refund && !d.net ? w.netToRefund : w.totalTtc, d.totals.ttc, true],
       ];
       for (const [k, v, bold] of rows) {
         // 350 + 130 and 480 + (W - 520): the label box ends where the value box starts.
         arText(doc.font(bold ? 'Helvetica-Bold' : 'Helvetica'), k, X(350, 130), y, { width: 130, align: A('right') });
         arText(doc, `${money(v)} ${CURRENCY_LABEL}`, X(480, W - 520), y, { width: W - 520, align: A('right') });
         y += 15;
+      }
+    }
+
+    // 1570: the deposits deducted (one block each), then the net to pay. Only documents carrying them reach this code.
+    if (d.totals && (d.deductions?.length || d.net)) {
+      const cols: [number, number][] = [[40, 70], [115, 95], [215, 95]];
+      const rateRows = (rows: { rateBp: number; htCentimes: number; vatCentimes: number }[], top: number): number => {
+        let by = top;
+        doc.font('Helvetica-Bold').fontSize(9);
+        [w.vatRate, w.baseHt, w.vatAmount].forEach((h, i) => arText(doc, h, X(cols[i]![0], cols[i]![1]), by, { width: cols[i]![1], align: A(i === 0 ? 'left' : 'right') }));
+        doc.font('Helvetica');
+        for (const r of rows) {
+          by += 15;
+          [pct(r.rateBp), `${money(r.htCentimes)} ${CURRENCY_LABEL}`, `${money(r.vatCentimes)} ${CURRENCY_LABEL}`].forEach((c, i) =>
+            arText(doc, c, X(cols[i]![0], cols[i]![1]), by, { width: cols[i]![1], align: A(i === 0 ? 'left' : 'right') }),
+          );
+        }
+        return by + 15;
+      };
+      const totalRows = (rows: [string, number, boolean][], top: number): number => {
+        let ty = top;
+        for (const [k, v, bold] of rows) {
+          arText(doc.font(bold ? 'Helvetica-Bold' : 'Helvetica').fontSize(9), k, X(350, 130), ty, { width: 130, align: A('right') });
+          arText(doc, `${money(v)} ${CURRENCY_LABEL}`, X(480, W - 520), ty, { width: W - 520, align: A('right') });
+          ty += 15;
+        }
+        return ty;
+      };
+      const fits = (h: number) => {
+        if (y + h > doc.page.height - doc.page.margins.bottom) {
+          doc.addPage();
+          y = doc.page.margins.top;
+        }
+      };
+      (d.deductions ?? []).forEach((b, n) => {
+        fits((n === 0 ? 18 : 0) + 20 + 15 * Math.max(3, b.vatBreakdown.length + 1) + 10);
+        y += 8;
+        doc.moveTo(40, y - 3).lineTo(W - 40, y - 3).stroke('#999999');
+        doc.font('Helvetica-Bold').fontSize(9);
+        if (n === 0) {
+          arText(doc, d.deductionsRestored ? w.depositsRestored : w.depositsDeducted, X(40, W - 80), y, { width: W - 80, ...START });
+          y += 18;
+        }
+        arText(doc, b.label, X(40, W - 80), y, { width: W - 80, ...START });
+        y += 16;
+        const left = b.vatBreakdown.length > 0 ? rateRows(b.vatBreakdown, y) : y;
+        const right = totalRows([[w.amountHt, b.ht, false], [w.vat, b.vat, false], [w.amountTtc, b.ttc, true]], y);
+        y = Math.max(left, right);
+      });
+      if (d.net) {
+        fits(15 * 3 + 12);
+        y += 8;
+        doc.moveTo(rtl ? 40 : 350, y - 3).lineTo(rtl ? W - 350 : W - 40, y - 3).stroke('#999999');
+        y = totalRows([[w.netHt, d.net.ht, false], [w.vat, d.net.vat, false], [d.refund ? w.netToRefund : w.netToPay, d.net.ttc, true]], y);
       }
     }
 

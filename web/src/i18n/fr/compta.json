@@ -562,7 +562,8 @@
       "total": "Total",
       "open": "Montant dû",
       "payment": "Paiement",
-      "status": "Statut"
+      "status": "Statut",
+      "type": "Type"
     },
     "status": {
       "draft": "Brouillon",

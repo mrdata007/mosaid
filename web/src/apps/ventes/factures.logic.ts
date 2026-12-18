@@ -12,9 +12,11 @@
 // else 'nothing'. The server's ceiling (over_invoiced) gives 'over' too. Posting moves no stock for
 // order lines (0077), so the draft posts without a location.
 // "Bons de livraison à facturer" stays on invoices.create_from_deliveries (one draft from chosen notes).
-import { invoicesCreate, invoicesCreateFromDeliveries, ordersGet, type OpInput, type OpOutput } from '@erp/contract';
+import { invoicesCreate, invoicesCreateDeposit, invoicesCreateFromDeliveries, ordersGet, type OpInput, type OpOutput } from '@erp/contract';
 import type { ApiClient } from '../../api/client';
 import { ApiFailure } from '../../api/errors';
+import { parseMoney } from '../../views/form/parse';
+import { priceDotAmbiguous } from './factures.draft';
 
 export type OrderInput = Omit<OpInput<typeof invoicesCreate>, 'clientEventId'>;
 export type DeliveriesInput = Omit<OpInput<typeof invoicesCreateFromDeliveries>, 'clientEventId'>;
@@ -93,7 +95,7 @@ export function refusalOf(e: unknown): { refusal: Refusal; retry: boolean } {
  * (L4: invoices.list cannot filter on an order; the customer's list holds them all); none live = the order.
  */
 export function invoicesLink(order: Order): string {
-  const live = order.invoices.filter((x) => x.kind === 'invoice' && x.status !== 'cancelled');
+  const live = order.invoices.filter((x) => x.kind === 'invoice' && x.status !== 'cancelled' && x.isDeposit !== true);
   if (live.length === 1) return `${INVOICE_PATH}/${encodeURIComponent(live[0]!.id)}`;
   if (live.length > 1) return `${INVOICE_PATH}?${new URLSearchParams({ q: `customer:${order.customerName}` }).toString()}`;
   return `${ORDER_PATH}/${encodeURIComponent(order.id)}`;
@@ -170,4 +172,155 @@ export const DELIVERIES_KEY = 'deliveries';
 export async function invoiceDeliveries(client: ApiClient, run: InvoiceRun, noteIds: readonly string[]): Promise<InvoiceResult> {
   run.keep(DELIVERIES_KEY, { deliveryNoteIds: [...noteIds].sort(), invoiceDate: null });
   return send(client, run, DELIVERIES_KEY, run.input(DELIVERIES_KEY)!);
+}
+
+// ---- Facture d'acompte (1568, invoices.create_deposit) ------------------------------------------------------------
+// Live only for ONE open order (locked or not: a locked order is still invoiced, 0059); several orders or delivery
+// notes keep the two Acompte choices disabled with their reason. Mode 'percent': 1 to 99 % typed (2 decimals at most),
+// sent as basis points; mode 'amount': a TTC in dirhams above 0. Both up to orders.get depositRoomCentimes, the
+// LARGEST TTC a new deposit may have (inclusive, the database's figure: order TTC minus live ordinary invoicing minus
+// live deposits, strictly under; 0 = none possible). Nothing about the order's deposits is computed here; the percent
+// TTC shown is round(order TTC x bp / 10000), the database's half-up rule, and the database checks the ceiling again
+// (deposit_over_order). Money rule as "Nouvelle facture" (factures.draft.ts NewInvoiceWrite): one event id made when the
+// dialog opens; the body is fixed by the first click; "Réessayer" sends the same id and body; only a refusal certain to
+// have written nothing frees the fields and makes a new id.
+
+export type DepositMode = 'percent' | 'amount';
+export type DepositInput = Omit<OpInput<typeof invoicesCreateDeposit>, 'clientEventId'>;
+
+/** Why the Acompte choices stay disabled (said beside them); 'live' = they can be chosen. */
+export type DepositAvailability = 'live' | 'loading' | 'several' | 'deliveries' | 'notOpen' | 'unreadable' | 'full';
+
+/** The order figures the deposit checks need, as orders.get gives them. */
+export interface DepositBasis {
+  orderId: string;
+  orderTtcCentimes: number;
+  /** orders.get depositsLiveCentimes: TTC of the order's live deposits (shown only). */
+  liveCentimes: number;
+  /** orders.get depositRoomCentimes: the largest TTC a new deposit may have, inclusive (0 = none). */
+  roomCentimes: number;
+}
+
+/** orders.get -> the deposit figures; null when the answer has no room figure (an older server: no deposit offered). */
+export function depositBasisOf(order: Pick<Order, 'id' | 'ttcCentimes' | 'depositsLiveCentimes' | 'depositRoomCentimes'>): DepositBasis | null {
+  if (order.depositRoomCentimes === undefined) return null;
+  return { orderId: order.id, orderTtcCentimes: order.ttcCentimes, liveCentimes: order.depositsLiveCentimes ?? 0, roomCentimes: order.depositRoomCentimes };
+}
+
+/** Whether the Acompte choices are live for what the dialog was opened on. order undefined = still loading. */
+export function depositAvailability(kind: 'orders' | 'deliveries', count: number, order: Pick<Order, 'id' | 'status' | 'ttcCentimes' | 'depositsLiveCentimes' | 'depositRoomCentimes'> | null | undefined, failed = false): DepositAvailability {
+  if (kind === 'deliveries') return 'deliveries';
+  if (count !== 1) return 'several';
+  if (failed) return 'unreadable';
+  if (order === undefined) return 'loading';
+  if (order === null || order.status !== 'open') return 'notOpen';
+  const basis = depositBasisOf(order);
+  if (!basis) return 'unreadable';
+  return basis.roomCentimes <= 0 ? 'full' : 'live';
+}
+
+/** "30", "12,5", "12.25 %" -> basis points (1250); null when not a number with at most 2 decimals. */
+export function percentBpOf(text: string): number | null {
+  const s = text.replace(/[\s\u00a0\u202f]/g, '').replace(/%$/, '').replace(',', '.');
+  const m = /^(\d{1,3})(?:\.(\d{1,2}))?$/.exec(s);
+  if (!m) return null;
+  return Number(m[1]) * 100 + Number((m[2] ?? '').padEnd(2, '0'));
+}
+
+/** The deposit TTC of a percentage: round(order TTC x bp / 10000), half up (exact for any size: BigInt). */
+export function depositOfPercent(orderTtcCentimes: number, bp: number): number {
+  const p = BigInt(orderTtcCentimes) * BigInt(bp);
+  return Number((p * 2n + 10000n) / 20000n);
+}
+
+/** The bounds of a typed percentage: 1 % to 99 %. */
+export const PERCENT_MIN_BP = 100;
+export const PERCENT_MAX_BP = 9900;
+
+/** Why the deposit is not sent (said under the field; nothing is sent). */
+export type DepositProblem = 'percentInvalid' | 'percentRange' | 'amountInvalid' | 'amountZero' | 'amountOver' | 'percentOver';
+
+/** The typed figure -> the op's body and the TTC it makes, or why not. */
+export function planDeposit(basis: DepositBasis, mode: DepositMode, text: string, invoiceDate: string | null = null): { input: DepositInput; ttcCentimes: number } | { error: DepositProblem } {
+  const room = basis.roomCentimes;
+  if (mode === 'percent') {
+    const bp = percentBpOf(text);
+    if (bp === null) return { error: 'percentInvalid' };
+    if (bp < PERCENT_MIN_BP || bp > PERCENT_MAX_BP) return { error: 'percentRange' };
+    const ttc = depositOfPercent(basis.orderTtcCentimes, bp);
+    if (ttc <= 0) return { error: 'amountZero' };
+    if (ttc > room) return { error: 'percentOver' };
+    return { input: { salesOrderId: basis.orderId, mode: 'percent', percentBp: bp, invoiceDate }, ttcCentimes: ttc };
+  }
+  if (priceDotAmbiguous(text)) return { error: 'amountInvalid' };
+  const ttc = parseMoney(text);
+  if (ttc === null) return { error: 'amountInvalid' };
+  if (ttc <= 0) return { error: 'amountZero' };
+  if (ttc > room) return { error: 'amountOver' };
+  return { input: { salesOrderId: basis.orderId, mode: 'amount', amountTtcCentimes: ttc, invoiceDate }, ttcCentimes: ttc };
+}
+
+/** invoices.create_deposit refusals said in plain words (ventes:invoiceDialog.deposit.refusal.*). */
+export type DepositRefusal = 'over' | 'changed' | 'state' | 'event' | 'notFound' | 'network' | 'forbidden' | 'invalid' | 'other';
+
+export function depositRefusalOf(e: unknown): DepositRefusal {
+  if (!(e instanceof ApiFailure)) return 'other';
+  if (e.code === 'network' || e.status >= 500) return 'network';
+  if (e.status === 403) return 'forbidden';
+  if (e.code === 'deposit_over_order') return 'over';
+  if (e.code === 'deposit_changed') return 'changed';
+  if (e.code === 'invalid_transition' || e.code === 'already_decided') return 'state';
+  if (e.code === 'invalid_event') return 'event';
+  if (e.code === 'not_found') return 'notFound';
+  if (e.code === 'invalid_input' || e.code === 'invalid_amount') return 'invalid';
+  return 'other';
+}
+
+/**
+ * Refusals certain to have written nothing (the database raised and rolled back, the event row included; or the
+ * client refused the body): the fields open again with a new event id. Kept: network, other (a broken answer may
+ * have been written), event (the id may already carry another content).
+ */
+export const DEPOSIT_NOTHING_WRITTEN: readonly DepositRefusal[] = ['over', 'changed', 'state', 'notFound', 'forbidden', 'invalid'];
+
+/** Asking again with the same id and body can help (and never makes a second deposit). */
+export const depositRetryable = (r: DepositRefusal): boolean => r === 'network' || r === 'other';
+
+export type DepositSendResult = { invoiceId: string } | { problem: DepositProblem } | { refusal: DepositRefusal };
+
+/** One dialog's deposit write: its event id (made when the dialog opens) and the body fixed by the first send. */
+export class DepositWrite {
+  private id: string;
+  private body: DepositInput | null = null;
+  constructor(private readonly make: () => string = () => crypto.randomUUID()) {
+    this.id = make();
+  }
+
+  get eventId(): string {
+    return this.id;
+  }
+
+  /** A body is fixed (sent without a certain "nothing written"): the fields stay locked, the button says Réessayer. */
+  get fixed(): boolean {
+    return this.body !== null;
+  }
+
+  async send(client: ApiClient, plan: () => { input: DepositInput } | { error: DepositProblem }): Promise<DepositSendResult> {
+    if (!this.body) {
+      const p = plan();
+      if ('error' in p) return { problem: p.error };
+      this.body = p.input;
+    }
+    try {
+      const { invoiceId } = await client.callOp(invoicesCreateDeposit, { clientEventId: this.id, ...this.body });
+      return { invoiceId };
+    } catch (e) {
+      const refusal = depositRefusalOf(e);
+      if (DEPOSIT_NOTHING_WRITTEN.includes(refusal)) {
+        this.body = null;
+        this.id = this.make();
+      }
+      return { refusal };
+    }
+  }
 }

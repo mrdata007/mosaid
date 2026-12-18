@@ -68,7 +68,7 @@ const strip = () => document.querySelector('.o-plan-strip');
 beforeEach(() => localStorage.clear());
 afterEach(() => vi.unstubAllEnvs());
 
-describe('gold trial strip (owner, trial, full access)', () => {
+describe('indigo trial bar (owner, trial, full access)', () => {
   it.each([
     [30, 'Essai gratuit : il vous reste 30 jours.', true],
     [8, 'Essai gratuit : il vous reste 8 jours.', true],
@@ -80,7 +80,10 @@ describe('gold trial strip (owner, trial, full access)', () => {
     expect(strip()).toHaveAttribute('data-tone', 'trial');
     // above the navbar, inside the frame
     expect(strip()!.nextElementSibling).toHaveClass('o-navbar');
-    expect(within(strip() as HTMLElement).getByRole('link', { name: 'Voir les offres' })).toHaveAttribute('href', '/abonnement');
+    const offers = within(strip() as HTMLElement).getByRole('link', { name: 'Voir les offres' });
+    expect(offers).toHaveAttribute('href', '/abonnement');
+    // the indigo bar's nudging arrow sits after the words, hidden from screen readers (the name stays the same)
+    expect(offers.querySelector('svg.o-plan-strip__arrow')).toHaveAttribute('aria-hidden', 'true');
     expect(!!within(strip() as HTMLElement).queryByRole('button', { name: "Masquer pour aujourd'hui" })).toBe(hideable);
   });
 
@@ -116,6 +119,7 @@ describe('red read-only strip (everyone)', () => {
     expect(await screen.findByText('Essai terminé. Vous pouvez consulter et imprimer vos documents, mais vous ne pouvez plus rien ajouter.')).toBeInTheDocument();
     expect(strip()).toHaveAttribute('data-tone', 'read-only');
     expect(within(strip() as HTMLElement).getByRole('link', { name: 'Voir les offres' })).toBeInTheDocument();
+    expect(strip()!.querySelector('.o-plan-strip__arrow')).toBeNull(); // the arrow belongs to the trial bar only
     expect(strip()!.textContent).not.toMatch(/\d/);
   });
 

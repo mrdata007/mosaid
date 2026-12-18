@@ -50,6 +50,8 @@ const CONFLICT: readonly DbCode[] = [
   'connectors_off',
   'cumulative_decrease',
   'document_linked',
+  // 1570: a deposit a draft deducts was credited or taken by another invoice since the draft (re-save the draft)
+  'deposit_changed',
   'drafts_off',
   'duplicate_document',
   'duplicate_id_number',

@@ -250,6 +250,8 @@ export const PLAN_WRITE_OPS: readonly string[] = [
   'instrument_books.create',
   'invoices.cancel_draft',
   'invoices.create',
+  // 1570: facture d'acompte
+  'invoices.create_deposit',
   'invoices.create_from_deliveries',
   'invoices.post',
   'invoices.request_check',
