@@ -13,12 +13,6 @@
   line-height: var(--o-invoice-choice-row);
 }
 
-.o-invoice-choice__help {
-  margin-inline-start: var(--mo-s-1);
-  color: var(--o-color-link);
-  cursor: help;
-}
-
 .o-invoice-choice__options {
   display: grid;
   gap: var(--o-invoice-choice-row-gap);

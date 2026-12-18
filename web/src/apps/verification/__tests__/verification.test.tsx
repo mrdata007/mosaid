@@ -503,6 +503,13 @@ describe('review and decide', () => {
     expect(bpu).toHaveTextContent(/14,17\sDH/);
     expect(bpu).toHaveTextContent(/85,01\sDH/);
     expect(screen.queryByText('Coût estimé')).toBeNull();
+    // 2026-12-18 info sweep: what to read and "no cost" stay written; how the TVA is computed is behind the "i"
+    expect(screen.getByText(/Relisez le dossier à gauche et le bordereau à droite\. Aucun coût n'est montré\./)).toBeVisible();
+    const vatInfo = screen.getByText(/TVA calculée automatiquement sur le total de chaque lot/);
+    expect(vatInfo).not.toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Information : Prix et TVA' }));
+    expect(vatInfo).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Information : Prix et TVA' }));
     expect(screen.getByText('Déclaration sur l’honneur')).toBeInTheDocument();
     expect(calls('tenders.get')[0]!.input).toEqual({ tenderId: v.marches.tenders[2]!.id });
     await user.click(screen.getByRole('button', { name: 'Approuver' }));

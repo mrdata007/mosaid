@@ -279,8 +279,6 @@ describe('Créer une facture: the Acompte choices', () => {
     // 1571 (tryout): a short label for the largest deposit accepted, never "… disponible"
     expect(within(dialog).getByText(/Montant TTC du bon de commande/)).toHaveTextContent('Acompte maximum : 17 039,99');
     expect(within(dialog).getByText(/Montant TTC du bon de commande/)).not.toHaveTextContent(/disponible/);
-    // 1571: the help mark after "Créer une facture" has the French no-break space before "?"
-    expect(within(dialog).getByText('Créer une facture').closest('span')!.textContent).toBe('Créer une facture\u00a0?');
     const create = within(dialog).getByRole('button', { name: "Créer la facture d'acompte" });
     // empty, then out of bounds: said, nothing sent
     await user.click(create);
@@ -519,9 +517,7 @@ describe('1568 alignment: list tag, Acomptes rétablis, Avoir by money, Arabic t
     expect(ar.invoiceDialog.deposit.amountLabel).toBe('المبلغ شامل الضريبة (TTC)');
     expect(ar.factureForm.restoredTitle).toBe('الدفعات المسبقة المسترجعة');
     expect(JSON.stringify(ar)).not.toContain('الصافي المستحق');
-    // 1571: the Arabic question mark after "إنشاء فاتورة"; a short label for the largest deposit
-    expect(ar.invoiceDialog.helpMark).toBe('؟');
-    expect(fr.invoiceDialog.helpMark).toBe('\u00a0?');
+    // 1571: a short label for the largest deposit
     expect(fr.invoiceDialog.deposit.room).toBe('Acompte maximum :');
     expect(ar.invoiceDialog.deposit.room).toBe('الحد الأقصى للدفعة المسبقة:');
     expect('locked' in fr.invoiceDialog.deposit.why).toBe(false);

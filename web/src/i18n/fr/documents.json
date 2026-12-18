@@ -30,7 +30,7 @@
     "title": "Pièces de la société",
     "empty": {
       "title": "Aucune pièce pour l'instant",
-      "help": "Ajoutez un document dans Documents et indiquez son type et sa date d'expiration : il apparaît ici avec sa validité."
+      "help": "Ajoutez un document avec son type et sa date d'expiration : il apparaît ici avec sa validité."
     },
     "columns": {
       "name": "Document",
@@ -186,7 +186,7 @@
   },
   "recordDocs": {
     "photo": "Prendre une photo",
-    "scanHelp": "Prenez une photo ou choisissez un fichier. La pièce sera jointe à cette facture sans modifier ses lignes.",
+    "scanHelp": "La pièce sera jointe à cette facture sans modifier ses lignes.",
     "title": "Pièces jointes",
     "none": "Aucun document n'est joint à cette fiche.",
     "attach": "Joindre un fichier",

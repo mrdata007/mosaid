@@ -48,7 +48,7 @@ describe('FW2 MOS-UX-009: the upload dialog says what happens to the document', 
     const { user, calls } = renderAt(BASE, false);
     await user.click(await screen.findByRole('button', { name: 'Envoyer des documents' }));
     const dialog = await screen.findByRole('dialog', { name: 'Envoyer des documents' });
-    expect(await within(dialog).findByText(/Lecture automatique désactivée sur ce serveur/)).toBeInTheDocument();
+    expect(await within(dialog).findByText(/Lecture automatique désactivée : le document sera gardé/)).toBeInTheDocument();
     expect(calls(textChatStatus.name).length).toBeGreaterThan(0);
     expect(within(dialog).queryByRole('progressbar')).toBeNull();
   });
@@ -64,7 +64,7 @@ describe('FW2 MOS-UX-009: the upload dialog says what happens to the document', 
 describe('FW2 MOS-UX-009: an unread item says the reader state and the next step', () => {
   it('received, reader off: "ne sera pas lu" and "Saisir la facture à la main" (a new bill)', async () => {
     const { user, router } = renderAt(`${BASE}?item=${IB.unread}`, false);
-    const banner = await screen.findByText(/Lecture automatique désactivée sur ce serveur : ce document ne sera pas lu/);
+    const banner = await screen.findByText(/Lecture automatique désactivée : ce document ne sera pas lu/);
     const box = banner.closest('[data-reader]') as HTMLElement;
     expect(box).toHaveAttribute('data-reader', 'off');
     await user.click(within(box).getByRole('link', { name: 'Saisir la facture à la main' }));
@@ -74,7 +74,7 @@ describe('FW2 MOS-UX-009: an unread item says the reader state and the next step
 
   it('does not offer manual entry without the right to process the original', async () => {
     renderAt(`${BASE}?item=${IB.unread}`, false, { permissions: OFFICE.filter((p) => p !== 'inbox.process') });
-    await screen.findByText(/Lecture automatique désactivée sur ce serveur/);
+    await screen.findByText(/Lecture automatique désactivée : ce document ne sera pas lu/);
     expect(screen.queryByRole('link', { name: 'Saisir la facture à la main' })).toBeNull();
   });
 

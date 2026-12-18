@@ -303,6 +303,13 @@ describe('V5 screens', () => {
     await user.click(await screen.findByRole('button', { name: 'Créer une facture' }));
     const dialog = screen.getByRole('dialog', { name: 'Créer les factures' });
     expect(within(dialog).getByRole('radio', { name: 'Facture normale' })).toBeChecked();
+    // 2026-12-18 info sweep: the native title tooltip became the shared "i"; the radiogroup keeps its own name
+    expect(within(dialog).getByRole('radiogroup', { name: 'Créer une facture' })).toBeInTheDocument();
+    const policy = within(dialog).getByText(/Une facture normale reprend toutes les lignes/);
+    expect(policy).not.toBeVisible();
+    await user.click(within(dialog).getByRole('button', { name: 'Information : Lignes facturées' }));
+    expect(policy).toBeVisible();
+    await user.click(within(dialog).getByRole('button', { name: 'Information : Lignes facturées' }));
     // 1568: one open order: the two Acompte choices are live (deposit.test.tsx covers them)
     await waitFor(() => expect(within(dialog).getByRole('radio', { name: /Acompte \(pourcentage\)/ })).toBeEnabled());
     expect(within(dialog).getByRole('radio', { name: /Acompte \(montant fixe\)/ })).toBeEnabled();

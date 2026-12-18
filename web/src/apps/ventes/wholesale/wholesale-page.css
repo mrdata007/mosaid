@@ -21,14 +21,14 @@
   box-shadow: var(--bureau-shadow);
 }
 .mo-ws :is(.mo-ws-note, .o-wholesale-muted) { color: var(--mo-muted); font-size: var(--mo-text-md); }
-.mo-ws :is(.mo-ws-title, .mo-ws-create > label, .mo-ws-edit > label) {
+.mo-ws :is(.mo-ws-title, .mo-ws-create__head > label, .mo-ws-edit > label) {
   display: flex;
   align-items: center;
   gap: var(--mo-s-3);
   font: var(--design-heading-weight) var(--bureau-section)/1.25 var(--mo-font-display);
   color: var(--mo-text);
 }
-.mo-ws :is(.mo-ws-title, .mo-ws-create > label) > svg { color: var(--bureau-link); inline-size: var(--mo-s-6); block-size: var(--mo-s-6); }
+.mo-ws :is(.mo-ws-title, .mo-ws-create__head > label) > svg { color: var(--bureau-link); inline-size: var(--mo-s-6); block-size: var(--mo-s-6); }
 .mo-ws-panel > .mo-ws-title { padding: var(--mo-s-5) var(--ws-pad); }
 .mo-ws-title > span {
   border-radius: var(--mo-r-full);
@@ -145,8 +145,10 @@ html[data-customer] [data-bureau="wholesale"] .o-btn--primary:disabled {
   gap: var(--mo-s-4) var(--mo-s-5);
   padding: var(--ws-pad);
 }
-.mo-ws-create > :is(label, p) { grid-column: 1 / -1; }
-.mo-ws-create > label::after, .mo-ws-edit > label::after { content: '*'; color: var(--mo-muted); }
+.mo-ws-create > :is(.mo-ws-create__head, p) { grid-column: 1 / -1; }
+/* the label and the "i" holding what zones are for, on one line */
+.mo-ws-create__head { display: flex; align-items: center; gap: var(--mo-s-2); }
+.mo-ws-create__head > label::after, .mo-ws-edit > label::after { content: '*'; color: var(--mo-muted); }
 .mo-ws-zones th:first-child { inline-size: calc(var(--mo-s-11) + var(--ws-pad)); }
 .mo-ws-zones th:last-child { inline-size: 27%; }
 .mo-ws-order {

@@ -26,6 +26,7 @@ import { formatDateValue } from '../../views/list/widgets';
 import { TermsMarkdown } from '../../terms/markdown';
 import { CheckIcon, LockIcon } from '../../views/icons';
 import { ControlPanel } from '../../views/ControlPanel';
+import { InfoHint } from '../../views/info/InfoHint';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
 
 type OverviewData = OpOutput<typeof termsOverview>;
@@ -108,8 +109,10 @@ function Overview({ data, uiLang, onOpen }: { data: OverviewData; uiLang: TermsL
       </section>
 
       <section className="o-settings__section">
-        <h2 className="o-settings__h2">{t('terms.documents')}</h2>
-        <p className="mo-docs__help">{t('terms.documentsHelp')}</p>
+        <div className="mo-docs__head">
+          <h2 className="o-settings__h2">{t('terms.documents')}</h2>
+          <InfoHint label={t('terms.documents')}>{t('terms.documentsHelp')}</InfoHint>
+        </div>
         {docs.length === 0 && <p role="status">{t('emptyDocs')}</p>}
         <ul className="mo-docs__list">
           {docs.map((d) => (

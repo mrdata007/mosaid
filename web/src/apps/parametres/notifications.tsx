@@ -22,6 +22,7 @@ import { ErrorState, Loading, useToast } from '../../views/states/states';
 import '../comptabilite/relances.css';
 import './outbox-time.css';
 import { normalizeNumberText } from '../../views/form/parse';
+import { InfoHint } from '../../views/info/InfoHint';
 
 type Settings = OpOutput<typeof mailSettingsGet>;
 type Switch = Exclude<keyof Settings, 'dailyCap'>;
@@ -35,12 +36,20 @@ const KIND_SWITCHES = [
   ['instrumentsOn', 'instrument_due'],
 ] as const;
 
-function Box({ title, desc, children }: { title: string; desc?: ReactNode; children?: ReactNode }) {
+/** `desc` stays written; `info`, a pure explanation, opens from the "i" after the title (views/info/InfoHint). */
+function Box({ title, desc, info, children }: { title: string; desc?: ReactNode; info?: ReactNode; children?: ReactNode }) {
   return (
     <div className="o-settings__box">
       <div className="o-settings__left" />
       <div className="o-settings__right">
-        <div className="o-settings__title">{title}</div>
+        {info === undefined ? (
+          <div className="o-settings__title">{title}</div>
+        ) : (
+          <div className="o-settings__head">
+            <div className="o-settings__title">{title}</div>
+            <InfoHint label={title}>{info}</InfoHint>
+          </div>
+        )}
         {desc !== undefined && <div className="o-settings__desc">{desc}</div>}
         {children}
       </div>
@@ -252,7 +261,7 @@ function CollectionBox() {
   }
 
   return (
-    <Box title={t('collection.title')} desc={t('collection.help')}>
+    <Box title={t('collection.title')} info={t('collection.help')}>
       <Check
         label={t('collection.enabled')}
         checked={s.enabled}

@@ -4,7 +4,7 @@
 // tab (set_credit with credit.manage, read-only otherwise), Vendeur on the customer, Portée des vendeurs, and
 // the rep's Mes clients -> Ma commande -> Envoyer au bureau (own customers only).
 import { customersGet, itemsList, mePermissions, quotesCreate, quotesGet, quotesUpdate, repQuoteCreate, repQuoteSubmit } from '@erp/contract';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { describe, expect, it } from 'vitest';
@@ -311,8 +311,33 @@ describe('reps on screen (fixtures)', () => {
   it('Portée des vendeurs: the rep role gets "Tous les clients"', async () => {
     const { user, calls } = renderAt('/a/ventes/portee-vendeurs', OFFICE);
     const cell = await screen.findByRole('combobox', { name: 'Clients vus Vendeur terrain' });
+    // 2026-12-18 info sweep: the sales-office rule stays written; what the setting does is behind the "i"
+    expect(screen.getByText('Le bureau des ventes voit toujours tous les clients.')).toBeVisible();
+    const what = screen.getByText(/Les clients qu'un vendeur voit sur son téléphone/);
+    expect(what).not.toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Information : Portée des clients' }));
+    expect(what).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Information : Portée des clients' }));
     await user.selectOptions(cell, 'all');
     await waitFor(() => expect(calls('rep_scopes.set')[0]!.input).toEqual({ roleId: REP_ROLE, userId: null, scope: 'all' }));
+  });
+
+  it('Zones and Alerte crédit: what zones are for and the orange colour are behind the "i"; the no-block rule stays written', async () => {
+    // 2026-12-18 info sweep
+    const zones = renderAt('/a/ventes/zones-livraison', OFFICE);
+    await screen.findByRole('textbox', { name: 'Nouvelle zone' });
+    const what = screen.getByText(/Les zones servent à classer les clients/);
+    expect(what).not.toBeVisible();
+    await zones.user.click(screen.getByRole('button', { name: 'Information : Tournées' }));
+    expect(what).toBeVisible();
+    cleanup();
+    const credit = renderAt('/a/ventes/alerte-credit', OFFICE);
+    await screen.findByRole('textbox', { name: 'Orange à partir de' });
+    expect(screen.getByText('Au-delà de la limite, le devis affiche une alerte sans bloquer sa confirmation.')).toBeVisible();
+    const orange = screen.getByText('À ce seuil, le client passe à l’orange.');
+    expect(orange).not.toBeVisible();
+    await credit.user.click(screen.getByRole('button', { name: "Information : Seuil d'alerte" }));
+    expect(orange).toBeVisible();
   });
 
   it('Mes clients: a quantity-only edit keeps the saved manual price on reopening', async () => {

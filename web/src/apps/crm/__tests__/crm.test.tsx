@@ -142,6 +142,12 @@ describe('CRM settings', () => {
     expect(screen.queryByRole('region', { name: 'Étiquettes' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Nouvelle étiquette' })).not.toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Nouveau motif' })).toBeInTheDocument();
+    // 2026-12-18 info sweep: each list's description is behind the "i" next to its name
+    const order = within(stage).getByText(/ordre des étapes détermine/);
+    expect(order).not.toBeVisible();
+    await user.click(within(stage).getByRole('button', { name: 'Information : Étapes' }));
+    expect(order).toBeVisible();
+    await user.click(within(stage).getByRole('button', { name: 'Information : Étapes' }));
     await user.click(within(stage).getByRole('link', { name: 'Étapes' }));
     expect(router.state.location.pathname).toBe('/a/crm/etapes');
     expect(calls('crm_tags.list')).toHaveLength(0);
@@ -706,8 +712,14 @@ describe('configuration', () => {
   });
 
   it('shows each stage outcome, keeping the first up and last down actions disabled', async () => {
-    renderAt('/a/crm/etapes');
+    const { user } = renderAt('/a/crm/etapes');
     const table = within(await screen.findByRole('table', { name: 'Étapes' }));
+    // 2026-12-18 info sweep: the list's description opens from the "i" by the breadcrumbs
+    const order = screen.getByText(/ordre des étapes détermine/);
+    expect(order).not.toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Information : Étapes' }));
+    expect(order).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Information : Étapes' }));
     const start = table.getByRole('button', { name: 'Nouveau' }).closest('tr')!;
     expect(within(start).getByText('Dépliée')).toBeVisible();
     expect(within(start).getByText('En cours')).toBeVisible();
