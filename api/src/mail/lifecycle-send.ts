@@ -9,8 +9,13 @@
 // One try = one POST with a 10 s timeout. 2xx = done. 408 / 429 / 5xx / no answer = tried again later (10 min, 30 min, 2 h, 6 h, 12 h; 6 tries
 // in all; delivery is AT-LEAST-ONCE: if the POST succeeded but the finish call failed, the row comes back after 15 minutes and is sent again).
 // A batch is 25 rows so every claimed row is posted well inside that 15-minute window. Any other 4xx = failed at once (the payload is wrong: retrying cannot help). The summary and the errors hold counts and codes only.
+// DIRECT (2026-12-18, lifecycle-brevo.ts): when the API's Brevo settings (RECOVERY_EMAIL_*) are in the sender's environment, the lifecycle
+// e-mails (LIFECYCLE_TEMPLATE_IDS: signup_verify, welcome, trial tips, ...) go straight to Brevo and never to n8n; the demo leads, the
+// self-sign-up alerts and the weekly money note keep their n8n path. Each row goes by exactly one path (chosen by its event). Same claim,
+// retry, failure and dedupe rules; the trial tips wait 3 days in the outbox (app.lifecycle_claim_direct, 1572) as n8n used to.
 import type { Db } from '../../../db/src/db.js';
-import type { Fetcher } from '../auth/recovery-http.js';
+import type { Fetcher, ProviderConfig } from '../auth/recovery-http.js';
+import { directConfigFromEnv, isDirectEvent, sendDirect } from './lifecycle-brevo.js';
 
 export const DEMO_LEAD_EVENT = 'demo_lead';
 export const SIGNUP_VERIFY_EVENT = 'signup_verify';
@@ -28,6 +33,8 @@ export interface LifecycleConfig {
   demoUrl: string | null;
   key: string;
   weeklyMoney?: boolean;
+  /** The API's Brevo settings: present = the lifecycle e-mails go straight to Brevo (never to n8n). */
+  direct?: ProviderConfig;
 }
 
 function weeklyDeliveryOn(cfg: LifecycleConfig): boolean {
@@ -49,15 +56,24 @@ function parseUrl(name: string, v: string | undefined): string | null {
   return u.toString();
 }
 
-/** The settings from the environment; null = the feature is off (no key, or no URL at all). A bad URL throws the NAME of the variable. */
-export function lifecycleConfigFromEnv(env: Record<string, string | undefined>): LifecycleConfig | null {
+/**
+ * The settings from the environment; null = the feature is off (no n8n key / URL and no direct Brevo settings). A bad n8n URL throws the
+ * NAME of the variable. Bad direct settings do not throw (the n8n path keeps working): their NAME is passed to `onDirectInvalid`.
+ */
+export function lifecycleConfigFromEnv(env: Record<string, string | undefined>, onDirectInvalid?: (name: string) => void): LifecycleConfig | null {
   const url = parseUrl('N8N_LIFECYCLE_URL', env.N8N_LIFECYCLE_URL);
   const demoUrl = parseUrl('N8N_DEMO_LEAD_URL', env.N8N_DEMO_LEAD_URL);
   const key = (env.N8N_LIFECYCLE_KEY ?? '').trim();
-  if (key === '' || (url === null && demoUrl === null)) return null;
+  const d = directConfigFromEnv(env);
+  if (d.invalid) onDirectInvalid?.(d.invalid);
+  const direct = d.provider ? { direct: d.provider } : {};
+  if (key === '' || (url === null && demoUrl === null)) return d.provider ? { url: null, demoUrl: null, key: '', ...direct } : null;
   if (/[\u0000-\u001f\u007f]/.test(key)) throw new Error('N8N_LIFECYCLE_KEY');
-  return { url, demoUrl, key, ...(weeklyMoneyMailEnabled(env) && url ? { weeklyMoney: true } : {}) };
+  return { url, demoUrl, key, ...(weeklyMoneyMailEnabled(env) && url ? { weeklyMoney: true } : {}), ...direct };
 }
+
+/** The n8n lifecycle events (also the direct ones when Brevo is set). */
+export const LIFECYCLE_EVENTS = ['welcome_first_login', 'trial_started', 'team_invite', 'payment_received', 'plan_changed', 'plan_chosen_transfer', 'new_device_login', 'pin_locked', 'trial_lock_7d', SIGNUP_VERIFY_EVENT] as const;
 
 export interface OutboxRow {
   id: string;
@@ -86,8 +102,10 @@ export function bodyFor(row: OutboxRow): Record<string, unknown> {
 
 export type SendResult = { ok: true } | { ok: false; retry: boolean; error: string };
 
-/** One POST. Never throws; the error is a short code (http_<n>, timeout), never an address, a body or the key. */
+/** One POST. Never throws; the error is a short code (http_<n>, brevo_<n>, bad_email, timeout), never an address, a body or the key. */
 export async function postRow(cfg: LifecycleConfig, row: OutboxRow, fetcher: Fetcher = (u, i) => fetch(u, { ...i, redirect: 'error' })): Promise<SendResult> {
+  // Direct: a lifecycle e-mail goes to Brevo and NEVER to n8n (one path per row).
+  if (cfg.direct && isDirectEvent(row.event)) return sendDirect(cfg.direct, row, fetcher);
   const isLead = row.event === DEMO_LEAD_EVENT || row.event === SELF_SIGNUP_EVENT;
   const url = isLead ? cfg.demoUrl : cfg.url;
   if (url === null || (row.event === WEEKLY_MONEY_EVENT && !weeklyDeliveryOn(cfg))) return { ok: false, retry: true, error: 'off' };
@@ -109,6 +127,8 @@ export async function postRow(cfg: LifecycleConfig, row: OutboxRow, fetcher: Fet
 export interface LifecycleSummary {
   /** false = nothing is posted (dry run, or no key / URL). */
   live: boolean;
+  /** Where the lifecycle e-mails go: 'brevo' (direct) or 'n8n'. Absent when nothing is configured. */
+  via?: 'brevo' | 'n8n';
   claimed: number;
   done: number;
   /** Put back for a later run. */
@@ -149,6 +169,7 @@ export async function runLifecycleSend(deps: LifecycleDeps, opts: { dryRun: bool
   const { db, config } = deps;
   const live = config !== null && !opts.dryRun;
   const s: LifecycleSummary = { live, claimed: 0, done: 0, retry: 0, failed: 0, counts: {}, due: 0 };
+  if (config) s.via = config.direct ? 'brevo' : 'n8n';
   if (opts.dryRun) s.weeklyConfigured = config !== null && weeklyDeliveryOn(config);
   // The login-path hooks (new session, device, PIN lock, access sheet) only note a candidate; their checks run HERE, outside any login
   // (app.lifecycle_promote). Done on every real run, also with the feature off (the rows then wait and expire, like every other event).
@@ -160,8 +181,8 @@ export async function runLifecycleSend(deps: LifecycleDeps, opts: { dryRun: bool
   }
   if (live) {
     // the events whose webhook is configured
-    const events = [
-      ...(config.url !== null ? ['welcome_first_login', 'trial_started', 'team_invite', 'payment_received', 'plan_changed', 'plan_chosen_transfer', 'new_device_login', 'pin_locked', 'trial_lock_7d', SIGNUP_VERIFY_EVENT] : []),
+    const events: string[] = [
+      ...(config.url !== null || config.direct ? LIFECYCLE_EVENTS : []),
       ...(config.demoUrl !== null ? [DEMO_LEAD_EVENT, SELF_SIGNUP_EVENT] : []),
     ];
     if (weeklyDeliveryOn(config)) {
@@ -173,7 +194,9 @@ export async function runLifecycleSend(deps: LifecycleDeps, opts: { dryRun: bool
         s.weeklyEnqueueFailed = true;
       }
     }
-    const rows = await call<OutboxRow>(db, 'SELECT id, event, recipient, recipient_name, lang, params, attempts FROM app.lifecycle_claim($1::int, $2::text[])', [deps.limit ?? 25, events]);
+    // Direct: app.lifecycle_claim_direct first holds the trial tips 3 days (n8n did that wait), then claims like app.lifecycle_claim.
+    const claim = config.direct ? 'app.lifecycle_claim_direct' : 'app.lifecycle_claim';
+    const rows = await call<OutboxRow>(db, `SELECT id, event, recipient, recipient_name, lang, params, attempts FROM ${claim}($1::int, $2::text[])`, [deps.limit ?? 25, events]);
     s.claimed = rows.length;
     for (const row of rows) {
       const r = await postRow(config, row, deps.fetcher);
