@@ -634,7 +634,7 @@ function billForm(kind: 'invoice' | 'credit_note'): FormDef<Bill, BillDraft, Bil
       field('dueDate', b('fields.dueDate'), 'date'),
       // F010: not typed = follows the lines (a VAT-rate change moves it); typing a figure keeps it, clearing the box gives it back
       { ...field('total', b('fields.total'), 'money'), hidden: (r) => r?.kind === 'opening', get: (d) => billPrintedTotal(d), set: (d, v) => ({ ...d, total: String(v ?? ''), totalAuto: false }) },
-      { ...field('vat', b('fields.vat'), 'money'), hidden: (r) => r?.kind === 'opening', get: (d) => billPrintedVat(d), set: (d, v) => ({ ...d, vat: String(v ?? ''), vatAuto: false }), useHint: (_d, r) => r ? null : i18n.t('bills.fields.printedVat', { ns: 'compta' }) },
+      { ...field('vat', b('fields.vat'), 'money'), hidden: (r) => r?.kind === 'opening', get: (d) => billPrintedVat(d), set: (d, v) => ({ ...d, vat: String(v ?? ''), vatAuto: false }), hintAlways: true, useHint: (_d, r) => r ? null : i18n.t('bills.fields.printedVat', { ns: 'compta' }) },
       { id: 'open', labelKey: b('fields.open'), widget: 'money', get: (_d, r) => r?.openCentimes ?? null, readOnly: () => true, hidden: (r) => r === null || r.status !== 'confirmed' || r.openCentimes === null },
       {
         id: 'overdue',

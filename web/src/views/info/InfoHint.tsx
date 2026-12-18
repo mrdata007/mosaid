@@ -14,7 +14,7 @@ const GAP = 4;
 const canFloat = (): boolean => typeof HTMLElement !== 'undefined' && typeof HTMLElement.prototype.showPopover === 'function';
 
 /**
- * Puts the open panel under its button (above when there is no room below), aligned on the button's start side
+ * Puts the open panel above its button (under it when there is no room above), aligned on the button's start side
  * (its right edge in Arabic), and never past the window's edges. Exported for the tests.
  */
 export function placeInfoPanel(panel: HTMLElement, at: HTMLElement): void {
@@ -27,8 +27,10 @@ export function placeInfoPanel(panel: HTMLElement, at: HTMLElement): void {
   const s = panel.style;
   s.left = `${Math.max(EDGE, Math.min(start, room - w - EDGE))}px`;
   s.right = 'auto';
+  // above first: after a field's label, the pop-up then leaves the field itself in view (on a phone too)
+  const above = r.top - EDGE;
   const below = window.innerHeight - r.bottom - EDGE;
-  const up = below < h + GAP && r.top - EDGE > below;
+  const up = above >= h + GAP || (below < h + GAP && above > below);
   s.top = up ? 'auto' : `${r.bottom + GAP}px`;
   s.bottom = up ? `${window.innerHeight - r.top + GAP}px` : 'auto';
   panel.dataset.side = up ? 'above' : 'below';

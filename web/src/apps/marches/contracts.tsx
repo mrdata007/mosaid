@@ -436,7 +436,7 @@ export const CONTRACT_FORM: FormDef<Contract, ContractDraft> = {
         check('revisable', 'terms.revisable'),
         char('revisionFormula', 'terms.revisionFormula', { widget: 'text' }),
         // BTP-012: not required while the prices are not revisable (0661); said under the field
-        char('revisionVatRateBp', 'terms.revisionVatRateBp', { suffix: pct, useHint: (d) => (d.revisable ? null : mt('terms.revisionVatOptional')), hintStyle: 'note' }),
+        char('revisionVatRateBp', 'terms.revisionVatRateBp', { suffix: pct, hintAlways: true, useHint: (d) => (d.revisable ? null : mt('terms.revisionVatOptional')), hintStyle: 'note' }),
         char('advanceTerms', 'terms.advanceTerms', { widget: 'text' }),
         shown('termsCheck', 'terms.check', (r) => mt(r.termsCheckState === 'none' && r.termsCheckRedo ? 'checkState.redo' : `checkState.${r.termsCheckState}`)),
         shown('termsSummary', 'terms.summary', (r) => mt('terms.summaryText', { retenue: bpText(r.terms.retenueBp), cap: bpText(r.terms.retenueCapBp), penalty: perMilleText(r.terms.penaltyPerDayMillionths), penaltyCap: bpText(r.terms.penaltyCapBp) })),

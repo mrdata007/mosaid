@@ -438,7 +438,7 @@ export const ORDRE_FORM: FormDef<Run, RunDraft, UsageLine> = {
       set: (d, v) => ({ ...d, location: typeof v === 'string' && v ? v : null }),
       useOptions: () => useStoreOptions(),
       hintStyle: 'note',
-      useHint: () => tf('runs.fields.storeHint'),
+      hintAlways: true, useHint: () => tf('runs.fields.storeHint'),
       hidden: (r) => r !== null,
     } satisfies RF,
     { id: 'storeName', labelKey: k('fields.store'), widget: 'char', get: (_d, r) => (r ? (locationLabel(r.locationName) ?? tf('runs.fields.storeDefault')) : null), readOnly: ro, hidden: (r) => r === null } satisfies RF,

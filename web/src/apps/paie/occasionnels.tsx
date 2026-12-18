@@ -141,18 +141,25 @@ function DownloadButton({ label, kind, body }: { label: string; kind: 'voucher' 
   );
 }
 
-function Field({ id, label, help, bad, children }: { id: string; label: string; help?: string; bad?: boolean; children: ReactNode }) {
+/** `help` stays written (a refusal); `info`, a pure explanation, opens from the "i" (2026-12-17). */
+function Field({ id, label, help, info, children }: { id: string; label: string; help?: string; info?: string; children: ReactNode }) {
+  const name = (
+    <label className="o-field__label" htmlFor={id}>
+      {label}
+    </label>
+  );
   return (
-    <div className="o-field o-pa-field" data-bad={bad || undefined}>
-      {/* Ali 2026-12-17: the help opens from the "i" after the label (views/info/InfoHint); written out while the field is wrong */}
-      <div className="o-field__head">
-        <label className="o-field__label" htmlFor={id}>
-          {label}
-        </label>
-        {help && !bad && <InfoHint label={label}>{help}</InfoHint>}
-      </div>
+    <div className="o-field o-pa-field">
+      {info ? (
+        <div className="o-field__head">
+          {name}
+          <InfoHint label={label}>{info}</InfoHint>
+        </div>
+      ) : (
+        name
+      )}
       <div className="o-field__value">{children}</div>
-      {help && bad && <p className="o-pa-help">{help}</p>}
+      {help && <p className="o-pa-help">{help}</p>}
     </div>
   );
 }
@@ -257,7 +264,7 @@ function NewPaymentDialog({ onClose, onCreated }: { onClose: () => void; onCreat
             <Field id={`${id}-name`} label={t('occ.fullName')}>
               <input id={`${id}-name`} className="o-field__input" autoComplete="off" aria-invalid={(tried && bad.name) || undefined} value={name} onChange={(e) => setName(e.target.value)} />
             </Field>
-            <Field id={`${id}-cin`} label={t('occ.cin')} help={t('occ.cinHelp')}>
+            <Field id={`${id}-cin`} label={t('occ.cin')} info={t('occ.cinHelp')}>
               <input id={`${id}-cin`} className="o-field__input" dir="ltr" autoComplete="off" aria-invalid={(tried && bad.cin) || undefined} value={cin} onChange={(e) => setCin(e.target.value)} />
             </Field>
             <Field id={`${id}-address`} label={t('occ.address')}>
@@ -271,7 +278,7 @@ function NewPaymentDialog({ onClose, onCreated }: { onClose: () => void; onCreat
         <Field id={`${id}-desc`} label={t('occ.description')}>
           <input id={`${id}-desc`} className="o-field__input" autoComplete="off" aria-invalid={(tried && bad.description) || undefined} value={description} onChange={(e) => setDescription(e.target.value)} />
         </Field>
-        <Field id={`${id}-amount`} label={t('occ.amount')} bad={tried && bad.amount} help={tried && bad.amount ? t('occ.amountBad') : undefined}>
+        <Field id={`${id}-amount`} label={t('occ.amount')} help={tried && bad.amount ? t('occ.amountBad') : undefined}>
           <input id={`${id}-amount`} className="o-field__input o-pa-num-input" dir="ltr" inputMode="decimal" autoComplete="off" aria-invalid={(tried && bad.amount) || undefined} value={amount} onChange={(e) => setAmount(e.target.value)} />
         </Field>
         <fieldset className="o-pa-fieldset">

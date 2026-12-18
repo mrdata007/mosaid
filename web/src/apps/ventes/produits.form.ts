@@ -240,7 +240,7 @@ const fields = {
     useHint: (d) => i18n.t(`produitForm.policyHelp.${d.invoicePolicy}`, { ns: 'ventes' }),
     hintStyle: 'note',
   } satisfies F,
-  unit: { id: 'unit', labelKey: f('unit'), widget: 'many2one', required: true, source: unitSource, readOnly: hasStockMovements, useHint: (_d, r) => hasStockMovements(r) ? i18n.t('produitForm.unitLocked', { ns: 'ventes' }) : null, get: (d) => d.unit, set: (d, v) => ({ ...d, unit: (v as Option | null) ?? null }) } satisfies F,
+  unit: { id: 'unit', labelKey: f('unit'), widget: 'many2one', required: true, source: unitSource, readOnly: hasStockMovements, hintAlways: true, useHint: (_d, r) => hasStockMovements(r) ? i18n.t('produitForm.unitLocked', { ns: 'ventes' }) : null, get: (d) => d.unit, set: (d, v) => ({ ...d, unit: (v as Option | null) ?? null }) } satisfies F,
   // EPI-001: the sale price "par Unité(s)" in the company's HT / TTC mode (sale_prices.view; what quote lines take)
   salePrice: {
     id: 'salePrice',

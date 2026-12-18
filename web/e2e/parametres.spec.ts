@@ -87,8 +87,7 @@ test.describe('Owner recovery', () => {
     await expect(page.locator('html')).toHaveAttribute('dir', phone ? 'rtl' : 'ltr');
     await expect(root.getByRole('radio', { name: /^SMS/ })).toBeDisabled();
     await expect(root.getByRole('radio').last()).toBeDisabled();
-    // one action button; the section's explanation sits behind its "i" (views/info/InfoHint, 2026-12-17)
-    await expect(root.getByRole('button').and(root.locator(':not(.o-info__btn)'))).toHaveCount(1);
+    await expect(root.getByRole('button')).toHaveCount(1);
     await root.getByRole('button', { name: phone ? 'إرسال رمز التحقق' : 'Envoyer un code de vérification' }).click();
     const code = root.getByLabel(phone ? 'الرمز المستلم عبر البريد الإلكتروني' : 'Code reçu par e-mail');
     await expect(code).toBeFocused();

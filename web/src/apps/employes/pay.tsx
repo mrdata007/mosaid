@@ -167,17 +167,25 @@ function useSave() {
   return { busy, failure, run };
 }
 
-function Field({ id, label, children, help }: { id: string; label: string; children: ReactNode; help?: string }) {
+/** `help` stays written (a consequence, an instruction); `info`, a pure explanation, opens from the "i" (2026-12-17). */
+function Field({ id, label, children, help, info }: { id: string; label: string; children: ReactNode; help?: string; info?: string }) {
+  const name = (
+    <label className="o-field__label" htmlFor={id}>
+      {label}
+    </label>
+  );
   return (
     <div className="o-field o-pay__field">
-      {/* Ali 2026-12-17: the help opens from the "i" after the label (views/info/InfoHint) */}
-      <div className="o-field__head">
-        <label className="o-field__label" htmlFor={id}>
-          {label}
-        </label>
-        {help && <InfoHint label={label}>{help}</InfoHint>}
-      </div>
+      {info ? (
+        <div className="o-field__head">
+          {name}
+          <InfoHint label={label}>{info}</InfoHint>
+        </div>
+      ) : (
+        name
+      )}
       <div className="o-field__value">{children}</div>
+      {help && <p className="o-settings__desc">{help}</p>}
     </div>
   );
 }
@@ -338,7 +346,7 @@ function FactsDialog({ rec, current, onClose }: { rec: Employee; current: Facts 
         <Field id={`${id}-m`} label={t('pay.fields.validFrom')} help={t('pay.monthHelp')}>
           <MonthInput id={`${id}-m`} value={d.month} onChange={(month) => set({ month })} />
         </Field>
-        <Field id={`${id}-d`} label={t('pay.fields.dependents')} help={t('pay.dependentsHelp')}>
+        <Field id={`${id}-d`} label={t('pay.fields.dependents')} info={t('pay.dependentsHelp')}>
           <input id={`${id}-d`} className="o-field__input" dir="ltr" inputMode="numeric" aria-invalid={bad === 'pay.errors.dependentsInvalid' || undefined} value={d.dependents} onChange={(e) => set({ dependents: e.target.value })} />
         </Field>
         <Field id={`${id}-s`} label={t('pay.fields.maritalStatus')}>

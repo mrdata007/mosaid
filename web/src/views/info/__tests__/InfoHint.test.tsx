@@ -125,8 +125,8 @@ describe('placeInfoPanel', () => {
     return panel.style;
   }
 
-  it('LTR: starts at the button, below it, and is pushed back inside the window near the edge', () => {
-    expect(place({ left: 40, right: 60, top: 100, bottom: 120 })).toMatchObject({ left: '40px', top: '124px', bottom: 'auto' });
+  it('LTR: starts at the button, above it (the field under the label stays in view), pushed back inside the window', () => {
+    expect(place({ left: 40, right: 60, top: 400, bottom: 420 })).toMatchObject({ left: '40px', top: 'auto', bottom: '416px' });
     // a button near the end edge of a 375 px phone: 375 - 300 - 8
     expect(place({ left: 340, right: 360, top: 100, bottom: 120 }).left).toBe('67px');
   });
@@ -138,7 +138,9 @@ describe('placeInfoPanel', () => {
     expect(place({ left: 10, right: 30, top: 100, bottom: 120 }).left).toBe('8px');
   });
 
-  it('opens above the button when there is no room below', () => {
+  it('opens above the button when there is room, else below it', () => {
     expect(place({ left: 40, right: 60, top: 770, bottom: 790 })).toMatchObject({ top: 'auto', bottom: '46px' });
+    // a title at the top of the window: no room above
+    expect(place({ left: 40, right: 60, top: 30, bottom: 50 })).toMatchObject({ top: '54px', bottom: 'auto' });
   });
 });

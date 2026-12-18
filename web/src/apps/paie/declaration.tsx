@@ -77,18 +77,25 @@ function useDtsWrite() {
   return { busy: w.busy, refusal: code, run, clear: () => setCode(null) };
 }
 
-function Field({ id, label, help, bad, children }: { id: string; label: string; help?: string; bad?: boolean; children: ReactNode }) {
+/** `help` stays written (an instruction, a limit); `info`, a pure explanation, opens from the "i" (2026-12-17). */
+function Field({ id, label, help, info, bad, children }: { id: string; label: string; help?: string; info?: string; bad?: boolean; children: ReactNode }) {
+  const name = (
+    <label className="o-field__label" htmlFor={id}>
+      {label}
+    </label>
+  );
   return (
     <div className="o-field o-pa-field" data-bad={bad || undefined}>
-      {/* Ali 2026-12-17: the help opens from the "i" after the label (views/info/InfoHint); written out while the field is wrong */}
-      <div className="o-field__head">
-        <label className="o-field__label" htmlFor={id}>
-          {label}
-        </label>
-        {help && !bad && <InfoHint label={label}>{help}</InfoHint>}
-      </div>
+      {info ? (
+        <div className="o-field__head">
+          {name}
+          <InfoHint label={label}>{info}</InfoHint>
+        </div>
+      ) : (
+        name
+      )}
       <div className="o-field__value">{children}</div>
-      {help && bad && <p className="o-pa-help">{help}</p>}
+      {help && <p className="o-pa-help">{help}</p>}
     </div>
   );
 }
@@ -573,7 +580,7 @@ function RemittanceDialog({ year, onClose }: { year: number; onClose: () => void
         <Field id={`${id}-majoration`} label={t('dts.payments.majoration')} bad={problem === 'majoration'} help={t('dts.payments.lateHelp')}>
           <input id={`${id}-majoration`} className="o-field__input o-pa-num-input" dir="ltr" inputMode="decimal" autoComplete="off" value={d.majoration} onChange={(e) => set({ majoration: e.target.value })} />
         </Field>
-        <Field id={`${id}-means`} label={t('dts.payments.means')} help={t('dts.payments.meansHelp')}>
+        <Field id={`${id}-means`} label={t('dts.payments.means')} info={t('dts.payments.meansHelp')}>
           <select id={`${id}-means`} className="o-field__input" value={d.means} onChange={(e) => set({ means: e.target.value as RemittanceDraft['means'] })}>
             {MEANS.map((m) => (
               <option key={m} value={m}>

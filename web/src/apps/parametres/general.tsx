@@ -62,16 +62,24 @@ export const SETTINGS_LINKS = [
   { id: 'comptabilite', to: '/a/comptabilite/parametres', needs: 'sales.view' },
 ] as const;
 
-function Box({ title, desc, children }: { title: string; desc?: ReactNode; children?: ReactNode }) {
+/**
+ * `desc` stays written under the title (a consequence, a limit, an instruction); `info`, a pure explanation, opens
+ * from the "i" after the title (views/info/InfoHint, 2026-12-17).
+ */
+function Box({ title, desc, info, children }: { title: string; desc?: ReactNode; info?: ReactNode; children?: ReactNode }) {
   return (
     <div className="o-settings__box">
       <div className="o-settings__left" />
       <div className="o-settings__right">
-        {/* Ali 2026-12-17: the description opens from the "i" after the title (views/info/InfoHint) */}
-        <div className="o-settings__head">
+        {info === undefined ? (
           <div className="o-settings__title">{title}</div>
-          {desc !== undefined && <InfoHint label={title}>{desc}</InfoHint>}
-        </div>
+        ) : (
+          <div className="o-settings__head">
+            <div className="o-settings__title">{title}</div>
+            <InfoHint label={title}>{info}</InfoHint>
+          </div>
+        )}
+        {desc !== undefined && <div className="o-settings__desc">{desc}</div>}
         {children}
       </div>
     </div>
@@ -122,7 +130,7 @@ function DevicesBand() {
   const liveDevices = devices.data?.filter((d) => d.revokedAt === null).length;
   return (
     <Section id="devices" title={t('menu.appareils')}>
-      <Box title={liveDevices === undefined ? t('general.devices') : t('general.activeDevices', { count: liveDevices })} desc={t('general.devicesHelp')}>
+      <Box title={liveDevices === undefined ? t('general.devices') : t('general.activeDevices', { count: liveDevices })} info={t('general.devicesHelp')}>
         {devices.error && <ErrorState error={devices.error} onRetry={() => void devices.refetch()} />}
         <Go to="/a/parametres/appareils">{t('general.manageDevices')}</Go>
       </Box>
@@ -207,7 +215,7 @@ function InstallBand() {
   const { t } = useTranslation('onboarding');
   return (
     <Section id="install" title={t('install.settings.section')}>
-      <Box title={t('install.title')} desc={t('install.settings.help')}>
+      <Box title={t('install.title')} info={t('install.settings.help')}>
         <Go to="/installer">{t('install.card.open')}</Go>
       </Box>
     </Section>
@@ -218,7 +226,7 @@ function LanguageBand() {
   const { t } = useTranslation('parametres');
   return (
     <Section id="language" title={t('voice.languageTitle')}>
-      <Box title={t('voice.languageTitle')} desc={t('voice.languageHelp')}>
+      <Box title={t('voice.languageTitle')} info={t('voice.languageHelp')}>
         <LanguageButtons />
       </Box>
     </Section>
@@ -393,7 +401,7 @@ function ActivityTypesSection() {
   const { t } = useTranslation('parametres');
   return (
     <Section id="activity-types" title={t('activityTypes.section')}>
-      <Box title={t('activityTypes.title')} desc={t('activityTypes.help')}>
+      <Box title={t('activityTypes.title')} info={t('activityTypes.help')}>
         <ActivityTypesBox />
       </Box>
     </Section>
@@ -496,7 +504,7 @@ function AiLinksBand() {
   const granted = usePermissions();
   return (
     <Section id="ai-links" title={t('general.aiLinks')}>
-      <Box title={t('general.aiLinks')} desc={t('general.aiLinksHelp')}>
+      <Box title={t('general.aiLinks')} info={t('general.aiLinksHelp')}>
         <div className="mo-setnav__links">
           <Go to="/a/parametres/mes-connexions-ia">{t('menu.mes-connexions-ia')}</Go>
           {granted.has('ai_log.view') && <Go to="/a/parametres/connexions-ia">{t('menu.connexions-ia')}</Go>}

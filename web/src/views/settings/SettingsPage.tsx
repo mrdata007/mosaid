@@ -173,15 +173,16 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
                   <div className="o-settings__head">
                     <label className="o-settings__title" htmlFor={b.checkbox !== false || (bureau && writable && b.input && !b.options) ? `setting-${b.id}` : undefined}>
                       {label(b.labelKey)}
-                      {b.help && !b.descKey && <span className="o-settings__help" aria-hidden="true" />}
+                      {b.help && (!b.descKey || b.descAlways) && <span className="o-settings__help" aria-hidden="true" />}
                     </label>
-                    {b.descKey && (
+                    {b.descKey && !b.descAlways && (
                       <InfoHint label={label(b.labelKey)} id={'desc-' + b.id}>
                         {label(b.descKey)}
                       </InfoHint>
                     )}
                   </div>
                   {bureau && b.readOnly && <span className="o-settings__lock" id={'lock-' + b.id}><LockIcon />{t('settings.locked')}</span>}
+                  {b.descKey && b.descAlways && <div className="o-settings__desc" id={'desc-' + b.id}>{label(b.descKey)}</div>}
                   {text !== undefined && <div className="o-settings__desc o-settings__value">{text}</div>}
                   {b.input !== undefined && b.options !== undefined && (
                     <Choices box={b} value={draftText[b.input] ?? values.strings?.[b.input] ?? ''} writable={writable} busy={busy} onPick={(v) => setDraftText({ ...draftText, [b.input!]: v })} />

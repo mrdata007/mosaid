@@ -81,6 +81,10 @@ for (const lang of ['fr', 'ar'] as const) {
     await expect(panel).toBeVisible();
     await expect(button).toHaveAttribute('aria-expanded', 'true');
     await insideWindow(page, '[data-field="invoicePolicy"] .o-info__panel');
+    // the pop-up opens above the label: the field it explains stays in view, not covered
+    const select = await field.locator('select').boundingBox();
+    const pop = await panel.boundingBox();
+    expect(pop!.y + pop!.height).toBeLessThanOrEqual(select!.y);
     // a tap outside closes it; the keyboard opens it again and Escape closes it, the focus staying on the "i"
     await page.locator('h1, .o-form-title, body').first().click({ position: { x: 2, y: 2 } });
     await expect(panel).toBeHidden();
