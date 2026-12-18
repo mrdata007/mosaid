@@ -44,7 +44,7 @@ export function Dropdown({
     delete el.dataset.flip;
     el.style.removeProperty('--menu-max-h');
     el.style.removeProperty('--menu-shift');
-    const clip = el.closest('main, [role="dialog"]')?.getBoundingClientRect();
+    const clip = el.parentElement?.closest('main, [role="dialog"]')?.getBoundingClientRect();
     const docW = document.documentElement.clientWidth;
     const minX = Math.max(0, clip?.left ?? 0);
     const maxX = Math.min(docW, clip && clip.width > 0 ? clip.right : docW);

@@ -17,7 +17,16 @@ function open(rect: { left: number; right: number }, align: 'start' | 'end' = 's
   );
 }
 
-afterEach(() => vi.restoreAllMocks());
+const origClientWidth = Object.getOwnPropertyDescriptor(document.documentElement, 'clientWidth');
+const origInnerHeight = Object.getOwnPropertyDescriptor(window, 'innerHeight');
+const origScrollIntoView = Element.prototype.scrollIntoView;
+
+afterEach(() => {
+  vi.restoreAllMocks();
+  if (origClientWidth) Object.defineProperty(document.documentElement, 'clientWidth', origClientWidth);
+  if (origInnerHeight) Object.defineProperty(window, 'innerHeight', origInnerHeight);
+  Element.prototype.scrollIntoView = origScrollIntoView;
+});
 
 describe('Dropdown stays inside the window', () => {
   it('a start-aligned menu that leaves the window on the right opens from the end of its button', async () => {
@@ -94,5 +103,29 @@ describe('Dropdown stays inside the window', () => {
     const menu = screen.getByRole('menu');
     expect(menu).not.toHaveAttribute('data-flip');
     expect(menu.style.getPropertyValue('--menu-shift')).toBe('120px');
+  });
+
+  it('uses ancestor <main> bounds for role="dialog" without self-matching', async () => {
+    Object.defineProperty(document.documentElement, 'clientWidth', { configurable: true, value: 1280 });
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (this.tagName === 'MAIN') return { left: 274, right: 1258, top: 109, bottom: 631, width: 984, height: 522, x: 274, y: 109, toJSON: () => ({}) } as DOMRect;
+      if (this.getAttribute('role') === 'dialog') {
+        return this.dataset.flip === 'end'
+          ? ({ left: 480, right: 1160, top: 235, bottom: 392, width: 680, height: 157, x: 480, y: 235, toJSON: () => ({}) } as DOMRect)
+          : ({ left: 700, right: 1380, top: 235, bottom: 392, width: 680, height: 157, x: 700, y: 235, toJSON: () => ({}) } as DOMRect);
+      }
+      return new DOMRect();
+    });
+    render(
+      <main>
+        <Dropdown label="Recherche" button="Recherche" role="dialog">
+          {() => <input aria-label="Filtre" />}
+        </Dropdown>
+      </main>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Recherche' }));
+    const panel = screen.getByRole('dialog');
+    expect(panel).toHaveAttribute('data-flip', 'end');
+    expect(panel.style.getPropertyValue('--menu-shift')).toBe('');
   });
 });

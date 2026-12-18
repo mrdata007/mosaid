@@ -212,7 +212,7 @@
   position: absolute;
   inset-block-start: calc(100% + var(--o-dropdown-gap));
   z-index: 50;
-  translate: var(--menu-shift, 0) 0;
+  transform: translateX(var(--menu-shift, 0));
   min-inline-size: var(--o-dropdown-min-w);
   max-block-size: var(--o-dropdown-max-h);
   overflow-y: auto;
