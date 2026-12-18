@@ -57,7 +57,7 @@ it.each([
     const ask = () => web.post(TEXT_CHAT_MESSAGE_PATH, { conversationId: randomUUID(), language: 'fr', message: 'Bonjour' });
     const budget = (amount: number) => t.asAdmin(q => q('SELECT app.admin_set_ai_budget($1::uuid,$2)', [co.companyId, amount]));
 
-    // Hydrogen fits this budget, Neon does not. No request may reach even the stub.
+    // Helium (TEXT_CHAT_MODEL, priced as Hydrogen) fits this budget, Neon does not. No request may reach even the stub.
     await budget(300_000);
     expect((await web.post('/v1/op/text_chat.status', {})).body).toMatchObject({ data: { budgetBlocked: true } });
     expect((await ask()).body).toEqual({ code: 'ai_budget_exceeded' });

@@ -10,7 +10,7 @@
   {
     "name": "first_round_tools_history",
     "input": {
-      "model": "gemini-4-hydrogen",
+      "model": "gemini-helium",
       "systemText": "Tu es Mosaid IA. Société : Atlas SARL.\nRéponds en français. أجب بالعربية إذا سُئلت.\nDate : 2026-12-15.",
       "language": "fr",
       "tools": [
@@ -153,7 +153,7 @@
       }
     },
     "request": {
-      "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent",
+      "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-helium:generateContent",
       "method": "POST",
       "headers": {
         "x-goog-api-key": "<KEY>",
@@ -194,7 +194,7 @@
   {
     "name": "second_round_signature_and_results",
     "input": {
-      "model": "gemini-4-hydrogen",
+      "model": "gemini-helium",
       "systemText": "Tu es Mosaid IA. Société : Atlas SARL.\nRéponds en français. أجب بالعربية إذا سُئلت.\nDate : 2026-12-15.",
       "language": "fr",
       "tools": [
@@ -340,7 +340,7 @@
       }
     },
     "request": {
-      "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent",
+      "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-helium:generateContent",
       "method": "POST",
       "headers": {
         "x-goog-api-key": "<KEY>",
@@ -361,7 +361,7 @@
   {
     "name": "arabic_no_tools",
     "input": {
-      "model": "gemini-4-hydrogen",
+      "model": "gemini-helium",
       "systemText": "أنت مساعد.",
       "language": "ar",
       "tools": [],
@@ -391,7 +391,7 @@
       ]
     },
     "request": {
-      "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent",
+      "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-helium:generateContent",
       "method": "POST",
       "headers": {
         "x-goog-api-key": "<KEY>",
@@ -412,7 +412,7 @@
   {
     "name": "empty_candidates",
     "input": {
-      "model": "gemini-4-hydrogen",
+      "model": "gemini-helium",
       "systemText": "Tu es Mosaid IA. Société : Atlas SARL.\nRéponds en français. أجب بالعربية إذا سُئلت.\nDate : 2026-12-15.",
       "language": "fr",
       "tools": [
@@ -489,7 +489,7 @@
       }
     },
     "request": {
-      "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-4-hydrogen:generateContent",
+      "url": "https://generativelanguage.googleapis.com/v1beta/models/gemini-helium:generateContent",
       "method": "POST",
       "headers": {
         "x-goog-api-key": "<KEY>",

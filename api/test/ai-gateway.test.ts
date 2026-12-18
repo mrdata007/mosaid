@@ -126,9 +126,10 @@ describe('routes and endpoints', () => {
 });
 
 describe('the agent workflows', () => {
-  it('agent_* = the text chat model and options (agent_plan: 2048 tokens); doc_extract = the inbox reader route', () => {
+  it('agent_* = the text chat model, options and fallback (agent_plan: 2048 tokens); doc_extract = the inbox reader route', () => {
     for (const w of ['agent_route', 'agent_plan', 'agent_summary'] as const) {
-      expect(DEFAULT_ROUTES[w]).toMatchObject({ provider: 'google', model: 'gemini-4-hydrogen', modelSource: 'fixed', fallback: null, options: { thinkingLevel: 'low' } });
+      expect(DEFAULT_ROUTES[w]).toMatchObject({ provider: 'google', model: 'gemini-helium', modelSource: 'fixed', options: { thinkingLevel: 'low' } });
+      expect(DEFAULT_ROUTES[w].fallback).toEqual({ provider: 'google', model: 'gemini-4-hydrogen', options: DEFAULT_ROUTES[w].options });
     }
     expect(DEFAULT_ROUTES.agent_route.options).toEqual(DEFAULT_ROUTES.text_chat.options);
     expect(DEFAULT_ROUTES.agent_summary.options).toEqual(DEFAULT_ROUTES.text_chat.options);
@@ -191,7 +192,7 @@ describe('gateway calls', () => {
     });
     const google = fakeAdapter(() => textAnswer('salut'), 'google');
     const r2 = createRouter({ routes: DEFAULT_ROUTES, adapters: { google }, prices: DEFAULT_PRICES, log: () => {} });
-    expect((await r2.complete('agent_route', ask('x'), sig(), OPEN)).metering).toMatchObject({ provider: 'google', model: 'gemini-4-hydrogen', endpoint: null, fellBack: false, inputTokens: 100, outputTokens: 20 });
+    expect((await r2.complete('agent_route', ask('x'), sig(), OPEN)).metering).toMatchObject({ provider: 'google', model: 'gemini-helium', endpoint: null, fellBack: false, inputTokens: 100, outputTokens: 20 });
   });
 
   it('runs every adapter call on the AI channel', async () => {
@@ -340,9 +341,9 @@ describe('text chat through the gateway', () => {
     };
     const routes = loadRoutes(JSON.stringify({ actions_read: { model: 'gemini-4-neon' } }));
     const client = geminiTextChatClient(fetchFn, 'AIzaTEST', { routes });
-    await client.complete({ model: 'gemini-4-hydrogen', systemText: 's', messages: [user], tools: [], language: 'fr' }, sig());
-    await client.complete({ model: 'gemini-4-hydrogen', systemText: 's', messages: withResult, tools: [], language: 'fr' }, sig());
-    expect(urls.map((u) => u.split('/').pop())).toEqual(['gemini-4-hydrogen:generateContent', 'gemini-4-neon:generateContent']);
+    await client.complete({ model: 'gemini-helium', systemText: 's', messages: [user], tools: [], language: 'fr' }, sig());
+    await client.complete({ model: 'gemini-helium', systemText: 's', messages: withResult, tools: [], language: 'fr' }, sig());
+    expect(urls.map((u) => u.split('/').pop())).toEqual(['gemini-helium:generateContent', 'gemini-4-neon:generateContent']);
   });
 
   it('none of the text chat tools trips the router pay / RH guard (else every turn would be refused)', () => {
@@ -351,7 +352,7 @@ describe('text chat through the gateway', () => {
 
   it('a forbidden (pay / RH) tool in the answer never reaches the text chat', async () => {
     const fetchFn: TextChatFetch = async () => ({ ok: true, status: 200, json: async () => ({ candidates: [{ content: { parts: [{ functionCall: { name: 'bulletin_paie', args: {} } }] } }] }) });
-    await expect(geminiTextChatClient(fetchFn, 'AIzaTEST').complete({ model: 'gemini-4-hydrogen', systemText: 's', messages: [{ role: 'user', parts: [{ kind: 'text', text: 'x' }] }], tools: [], language: 'fr' }, sig())).rejects.toThrow('text_chat_upstream');
+    await expect(geminiTextChatClient(fetchFn, 'AIzaTEST').complete({ model: 'gemini-helium', systemText: 's', messages: [{ role: 'user', parts: [{ kind: 'text', text: 'x' }] }], tools: [], language: 'fr' }, sig())).rejects.toThrow('text_chat_upstream');
   });
 
   it('the real client validates AI_ENDPOINTS / AI_ROUTES / AI_PRICES when built (the server start), never echoing a value', () => {

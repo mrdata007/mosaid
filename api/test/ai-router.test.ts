@@ -7,7 +7,7 @@ import { isAiChannel } from '../src/ai/channel.js';
 import { READER_GEMINI_MODEL, READER_MODEL } from '../src/inbox/model-reader.js';
 import { LIVE_MODEL } from '../src/voice-chat/live.js';
 import { TEXT_CHAT_GENERATION_CONFIG } from '../src/text-chat/client.js';
-import { buildGoogleBody } from '../src/ai/router/adapters/google.js';
+import { buildGoogleBody, googleAdapter, type HttpFetch } from '../src/ai/router/adapters/google.js';
 import { fakeAdapter, textAnswer } from '../src/ai/router/adapters/fake.js';
 import { estimateCostUsd, type UsageRecord } from '../src/ai/router/cost.js';
 import { createRouter, FORBIDDEN_TOOL, RouterError, type CompleteOptions, type PlannedAttempt, type ReserveResult } from '../src/ai/router/router.js';
@@ -30,7 +30,7 @@ function table(patch: Partial<RouteTable>): RouteTable {
 describe('route defaults = what each workflow uses today', () => {
   it('names the same models as the code that runs today', () => {
     expect(DEFAULT_ROUTES.voice_chat).toMatchObject({ provider: 'google_live', model: LIVE_MODEL });
-    expect(TEXT_CHAT_MODEL).toBe('gemini-4-hydrogen');
+    expect(TEXT_CHAT_MODEL).toBe('gemini-helium');
     expect(DEFAULT_ROUTES.text_chat).toMatchObject({ provider: 'google', model: TEXT_CHAT_MODEL, options: { maxOutputTokens: 1024, thinkingLevel: 'low' } });
     expect(DEFAULT_ROUTES.text_chat.options).not.toHaveProperty('temperature');
     expect(DEFAULT_ROUTES.actions_read).toMatchObject({ provider: 'google', model: TEXT_CHAT_MODEL, options: { maxOutputTokens: 1024, thinkingLevel: 'low' } });
@@ -57,14 +57,120 @@ describe('route defaults = what each workflow uses today', () => {
     expect(loadConfig(ENV).aiRoutes).toEqual(DEFAULT_ROUTES);
   });
 
-  it('prices match the database (0219, 0225 text rates, 1520)', () => {
+  it('prices match the database (0219, 0225 text rates, 1520, 1573)', () => {
     expect(DEFAULT_PRICES['gemini-4-neon']).toMatchObject({ input: 3, output: 15 });
     expect(DEFAULT_PRICES['gemini-4-hydrogen']).toEqual({ input: 1.5, output: 7.5, cachedInput: 0.075 });
+    // 1573 (2026-12-18): Helium, Google's page: the same figures as Hydrogen (which stays: it is the fallback).
+    expect(DEFAULT_PRICES['gemini-helium']).toEqual({ input: 1.5, output: 7.5, cachedInput: 0.075 });
     expect(DEFAULT_PRICES['Qwen/Qwen4-35B-A3B']).toEqual({ input: 0.06325, output: 0.3795, cachedInput: 0.0115 });
     expect(DEFAULT_PRICES['zai-org/GLM-5.3-Flash']).toEqual({ input: 0.115, output: 0.46, cachedInput: 0.02875 });
     expect(DEFAULT_PRICES[TEXT_CHAT_MODEL]).toBeDefined();
     expect(DEFAULT_PRICES['claude-opus-5-5']).toMatchObject({ input: 4, output: 20, cachedInput: 0.2, cacheWrite: 5 });
     expect(DEFAULT_PRICES['claude-haiku-5-5']).toMatchObject({ input: 0.1, output: 0.5 });
+  });
+});
+
+describe('Mosaid IA on gemini-helium, gemini-4-hydrogen as fallback (Ali 2026-12-18)', () => {
+  const MOSAID_IA = ['text_chat', 'actions_read', 'agent_route', 'agent_plan', 'agent_summary'] as const;
+
+  it('the five Mosaid IA workflows: Helium first, the same options on Hydrogen as fallback; nothing else moved', () => {
+    for (const w of MOSAID_IA) {
+      const r = DEFAULT_ROUTES[w];
+      expect(r).toMatchObject({ provider: 'google', model: 'gemini-helium', modelSource: 'fixed', options: { thinkingLevel: 'low' } });
+      expect(r.options).toEqual({ maxOutputTokens: w === 'agent_plan' ? 2048 : 1024, thinkingLevel: 'low' });
+      expect(r.fallback).toEqual({ provider: 'google', model: 'gemini-4-hydrogen', options: r.options });
+      expect(r.fallback?.options).not.toBe(r.options);
+      expect(r.escalation).toBeUndefined();
+      expect(r.endpoint).toBeUndefined();
+    }
+    expect(DEFAULT_ROUTES.text_chat.envSwitch).toBe('TEXT_CHAT');
+    expect(DEFAULT_ROUTES.actions_read.envSwitch).toBe('TEXT_CHAT');
+    for (const w of ['agent_route', 'agent_plan', 'agent_summary'] as const) expect(DEFAULT_ROUTES[w]).not.toHaveProperty('envSwitch');
+    // The Neon routes (inbox reader, document extraction) are unchanged.
+    for (const w of ['inbox_read', 'doc_extract'] as const) {
+      expect(DEFAULT_ROUTES[w]).toEqual({
+        provider: 'google_interactions', model: 'gemini-4-neon', modelSource: 'fixed', options: { thinkingLevel: 'high', maxOutputTokens: 16_000 },
+        fallback: { provider: 'anthropic', model: 'claude-opus-5-5', options: { reasoningEffort: 'medium', maxOutputTokens: 4_000 } }, envSwitch: 'INBOX_READER',
+      });
+    }
+    // No route sends a temperature (Helium fixes temperature / topP / topK).
+    for (const w of WORKFLOWS) {
+      expect(DEFAULT_ROUTES[w].options).not.toHaveProperty('temperature');
+      expect(DEFAULT_ROUTES[w].fallback?.options ?? {}).not.toHaveProperty('temperature');
+    }
+    expect(() => validateRoutes(DEFAULT_ROUTES, { prices: DEFAULT_PRICES })).not.toThrow();
+  });
+
+  it.each([
+    ['404 model not found', 404],
+    ['403 permission denied for this key', 403],
+    ['400 model not supported', 400],
+    ['500 server error', 500],
+    ['503 unavailable', 503],
+  ] as const)('Google refusing Helium (%s): the answer comes from Hydrogen, both attempts logged', async (_label, status) => {
+    for (const w of MOSAID_IA) {
+      const urls: string[] = [];
+      const fetchFn: HttpFetch = async (url) => {
+        urls.push(url);
+        if (url.includes('/gemini-helium:')) return { ok: false, status, json: async () => ({ error: { code: status, message: 'models/gemini-helium is not found or not supported', status: 'NOT_FOUND' } }) };
+        return { ok: true, status: 200, json: async () => ({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text: 'HYDROGEN' }] } }], usageMetadata: { promptTokenCount: 100, candidatesTokenCount: 20 } }) };
+      };
+      const logs: UsageRecord[] = [];
+      const reserved: PlannedAttempt[] = [];
+      const r = createRouter({ routes: DEFAULT_ROUTES, adapters: { google: googleAdapter(fetchFn, 'test-key') }, prices: DEFAULT_PRICES, log: (x) => logs.push(x) });
+      const a = await r.complete(w, ask('x'), sig(), { policy: { aiOn: true, reserve: async (p) => { reserved.push(p); return 'ok'; } } });
+      expect(a).toMatchObject({ text: 'HYDROGEN', attempt: 'fallback', reason: 'provider_error', model: 'gemini-4-hydrogen' });
+      expect(a.metering).toMatchObject({ model: 'gemini-4-hydrogen', fellBack: true });
+      expect(urls.map((u) => u.split('/').pop())).toEqual(['gemini-helium:generateContent', 'gemini-4-hydrogen:generateContent']);
+      expect(logs.map((l) => [l.model, l.attempt, l.outcome])).toEqual([['gemini-helium', 'primary', 'model_error'], ['gemini-4-hydrogen', 'fallback', 'ok']]);
+      // Each attempt is reserved at its own model's price before it is sent.
+      expect(reserved.map((p) => [p.model, p.attempt])).toEqual([['gemini-helium', 'primary'], ['gemini-4-hydrogen', 'fallback']]);
+    }
+  });
+
+  it('a Helium answer is used as is: no Hydrogen call (no fallback on success)', async () => {
+    const urls: string[] = [];
+    const fetchFn: HttpFetch = async (url) => {
+      urls.push(url);
+      return { ok: true, status: 200, json: async () => ({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text: 'HELIUM' }] } }], usageMetadata: { promptTokenCount: 100, candidatesTokenCount: 20 } }) };
+    };
+    const r = createRouter({ routes: DEFAULT_ROUTES, adapters: { google: googleAdapter(fetchFn, 'test-key') }, prices: DEFAULT_PRICES, log: () => {} });
+    const a = await r.complete('text_chat', ask('x'), sig(), OPEN);
+    expect(a).toMatchObject({ text: 'HELIUM', attempt: 'primary', model: 'gemini-helium' });
+    expect(a.metering.fellBack).toBe(false);
+    expect(urls).toHaveLength(1);
+  });
+
+  it('no fallback when the caller gave up (its own timeout) or the budget refused the call: never a second paid call', async () => {
+    const ac = new AbortController();
+    const google = fakeAdapter(() => {
+      ac.abort();
+      return new AdapterError('model_timeout');
+    }, 'google');
+    const r = createRouter({ routes: DEFAULT_ROUTES, adapters: { google }, prices: DEFAULT_PRICES, log: () => {} });
+    await expect(r.complete('text_chat', ask('x'), ac.signal, OPEN)).rejects.toMatchObject({ code: 'model_timeout' });
+    expect(google.calls.map((c) => c.model)).toEqual(['gemini-helium']);
+    const g2 = fakeAdapter(() => textAnswer('x'), 'google');
+    const r2 = createRouter({ routes: DEFAULT_ROUTES, adapters: { google: g2 }, prices: DEFAULT_PRICES, log: () => {} });
+    await expect(r2.complete('text_chat', ask('x'), sig(), { policy: { aiOn: true, reserve: async () => 'budget_exceeded' } })).rejects.toBeInstanceOf(RouterError);
+    expect(g2.calls).toHaveLength(0);
+  });
+
+  it('Helium and Hydrogen refused at once: the text chat error stands, no third call', async () => {
+    const google = fakeAdapter(() => new AdapterError('model_error'), 'google');
+    const r = createRouter({ routes: DEFAULT_ROUTES, adapters: { google }, prices: DEFAULT_PRICES, log: () => {} });
+    await expect(r.complete('agent_plan', ask('x'), sig(), OPEN)).rejects.toMatchObject({ code: 'model_error' });
+    expect(google.calls.map((c) => c.model)).toEqual(['gemini-helium', 'gemini-4-hydrogen']);
+  });
+
+  it('rollback without code: the documented AI_ROUTES JSON puts all five back on Hydrogen with no fallback', () => {
+    const rollback = Object.fromEntries(MOSAID_IA.map((w) => [w, { model: 'gemini-4-hydrogen', fallback: null }]));
+    const t = loadRoutes(JSON.stringify(rollback), { production: true, prices: DEFAULT_PRICES });
+    for (const w of MOSAID_IA) {
+      expect(t[w]).toMatchObject({ provider: 'google', model: 'gemini-4-hydrogen', fallback: null, options: DEFAULT_ROUTES[w].options });
+    }
+    expect(t.inbox_read).toEqual(DEFAULT_ROUTES.inbox_read);
+    expect(loadConfig({ ...ENV, AI_ROUTES: JSON.stringify(rollback) }).aiRoutes?.text_chat.model).toBe('gemini-4-hydrogen');
   });
 });
 
@@ -96,7 +202,7 @@ describe('server endpoint configuration', () => {
 
 describe('AI_ROUTES overrides', () => {
   it('changes only what it names; a named model wins over the switch', () => {
-    // Since 2026-12-14 the default is Hydrogen at thinking level low: the override names another model and level.
+    // Since 2026-12-18 the default is Helium at thinking level low: the override names another model and level.
     const t = loadRoutes(JSON.stringify({ text_chat: { model: 'gemini-4-neon', options: { thinkingLevel: 'medium' } }, tender_read: { model: 'claude-sonnet-5-5' } }));
     expect(t.text_chat).toMatchObject({ provider: 'google', model: 'gemini-4-neon', options: { maxOutputTokens: 1024, thinkingLevel: 'medium' } });
     expect(t.actions_read).toEqual(DEFAULT_ROUTES.actions_read);
@@ -174,10 +280,10 @@ describe('router', () => {
     const a = await r.complete('text_chat', ask('PROMPT-SECRET-TEXT'), sig(), OPEN);
     expect(channel).toBe(true);
     expect(isAiChannel()).toBe(false);
-    expect(google.calls[0]).toMatchObject({ model: 'gemini-4-hydrogen', options: { maxOutputTokens: 1024, thinkingLevel: 'low' } });
+    expect(google.calls[0]).toMatchObject({ model: 'gemini-helium', options: { maxOutputTokens: 1024, thinkingLevel: 'low' } });
     expect(a).toMatchObject({ workflow: 'text_chat', provider: 'google', attempt: 'primary', reason: null, text: 'ANSWER-SECRET-TEXT' });
     expect(logs).toEqual([
-      { workflow: 'text_chat', provider: 'google', model: 'gemini-4-hydrogen', attempt: 'primary', outcome: 'ok', reason: null, inputTokens: 1_000_000, outputTokens: 100_000, cachedTokens: 0, cacheWriteTokens: 0, latencyMs: 0, costUsd: 2.25 },
+      { workflow: 'text_chat', provider: 'google', model: 'gemini-helium', attempt: 'primary', outcome: 'ok', reason: null, inputTokens: 1_000_000, outputTokens: 100_000, cachedTokens: 0, cacheWriteTokens: 0, latencyMs: 0, costUsd: 2.25 },
     ]);
     const line = JSON.stringify(logs);
     for (const s of ['SECRET', 'PROMPT', 'ANSWER', 'SYSTEM']) expect(line).not.toContain(s);
@@ -563,6 +669,8 @@ describe('cost estimate', () => {
     expect(estimateCostUsd(DEFAULT_PRICES, 'gemini-unpriced-test', { inputTokens: 1, outputTokens: 1, cachedTokens: 0, cacheWriteTokens: 0 })).toBeNull();
     // Hydrogen (1520, unconfirmed against Google's page): 1.5 in / 7.5 out / 0.075 cache read per million.
     expect(estimateCostUsd(DEFAULT_PRICES, 'gemini-4-hydrogen', { inputTokens: 1_000_000, outputTokens: 100_000, cachedTokens: 200_000, cacheWriteTokens: 0 })).toBeCloseTo(0.8 * 1.5 + 0.1 * 7.5 + 0.2 * 0.075, 9);
+    // Helium (1573, Google's page 2026-12-18): the same figures.
+    expect(estimateCostUsd(DEFAULT_PRICES, 'gemini-helium', { inputTokens: 1_000_000, outputTokens: 100_000, cachedTokens: 200_000, cacheWriteTokens: 0 })).toBeCloseTo(0.8 * 1.5 + 0.1 * 7.5 + 0.2 * 0.075, 9);
     // Ergo-1.0 global (model card): 1 in / 3 out / 0.03 cache read / 1.25 cache write per million.
     expect(estimateCostUsd(DEFAULT_PRICES, 'global.amazon.ergo-1.0', { inputTokens: 2_500_000, outputTokens: 1_000_000, cachedTokens: 2_000_000, cacheWriteTokens: 0 })).toBeCloseTo(0.5 + 0.06 + 3, 6);
   });

@@ -192,6 +192,9 @@ services:
       VOICE_CHAT_MAX_LIVE: ${VOICE_CHAT_MAX_LIVE:-20}
       # Mosaid IA text chat (0850): off | gemini (paid, counted against the company AI budget; needs GEMINI_API_KEY).
       TEXT_CHAT: ${TEXT_CHAT:-off}
+      # Mosaid IA model routes (api/src/ai/router/routes.ts loadRoutes): a JSON override, checked at start. Empty = the
+      # defaults (gemini-helium, gemini-4-hydrogen as fallback). Rollback without code, single-quoted in the .env file.
+      AI_ROUTES: ${AI_ROUTES:-}
       # Installable web app / PWA (0790): off | on | kill (kill = clients unregister the service worker).
       PWA_MODE: ${PWA_MODE:-off}
       # Owner recovery codes (0157): SMS / e-mail providers. Empty URL = that channel off.

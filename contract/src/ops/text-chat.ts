@@ -5,10 +5,11 @@ import { defineOp } from '../op.js';
 import { Ok } from './common.js';
 
 /**
- * The text chat model (Gemini 4 Hydrogen since Ali 2026-12-14: 95 % pass vs Neon 84 % on the made-up test set,
- * docs/reviews/ai-eval-2026-12-14.md; priced in app._ai_price since 1520). Called with thinking level low.
+ * The text chat model. History: Gemini 4 Hydrogen 2026-12-14 (95 % pass vs Neon 84 % on the made-up test set,
+ * docs/reviews/ai-eval-2026-12-14.md; app._ai_price 1520), Gemini Helium 2026-12-18 (Ali; Google's successor to
+ * Hydrogen, same price; app._ai_price 1573). Called with thinking level low; Hydrogen stays the router's fallback.
  */
-export const TEXT_CHAT_MODEL = 'gemini-4-hydrogen' as const;
+export const TEXT_CHAT_MODEL = 'gemini-helium' as const;
 /** Notice version stored when the company enables text chat. */
 export const TEXT_CHAT_NOTICE_VERSION = '2026-11-28' as const;
 /** Input limits for POST /v1/text-chat/message. */

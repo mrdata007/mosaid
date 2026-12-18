@@ -88,11 +88,12 @@ export type TextChatFetch = (
 
 /**
  * generationConfig of every text chat call (the text_chat / actions_read route options build it: routes.ts).
- * Gemini 4 Hydrogen (TEXT_CHAT_MODEL since 2026-12-14) thinks at level 'high' by default and its thinking counts
- * inside maxOutputTokens, so a default-level call could spend the 1024 tokens thinking and come back cut short or
- * empty. Level 'low' is what the 2026-12-14 test set measured (95 % pass, 128 output tokens per call on average,
- * thinking included). 1024 stays: 4 rounds x 1024 = the 4 096 output tokens the database reserves per question
- * (app._ai_worst_case 'text_chat'). No temperature: Gemini 4 ignores it.
+ * Gemini Helium (TEXT_CHAT_MODEL since 2026-12-18; Gemini 4 Hydrogen 2026-12-14, now its fallback) thinks at level
+ * 'high' by default and its thinking counts inside maxOutputTokens, so a default-level call could spend the 1024
+ * tokens thinking and come back cut short or empty. Level 'low' is what the 2026-12-14 test set measured on
+ * Hydrogen (95 % pass, 128 output tokens per call on average, thinking included); Helium keeps it (not yet measured
+ * on Helium). 1024 stays: 4 rounds x 1024 = the 4 096 output tokens the database reserves per question
+ * (app._ai_worst_case 'text_chat'). No temperature, topP, topK (Gemini 4 ignores them, Helium fixes them) and never a thinkingBudget (Helium answers 400).
  */
 export const TEXT_CHAT_GENERATION_CONFIG = { maxOutputTokens: 1024, thinkingConfig: { thinkingLevel: 'low' } } as const;
 
@@ -128,7 +129,7 @@ function toTextChatAnswer(a: RoutedAnswer): TextChatModelAnswer {
 }
 
 export interface TextChatGatewayOptions {
-  /** Route table (default: DEFAULT_ROUTES = Gemini 4 Hydrogen, thinking low, 1024 tokens, no fallback). */
+  /** Route table (default: DEFAULT_ROUTES = Gemini Helium, thinking low, 1024 tokens, fallback Gemini 4 Hydrogen). */
   routes?: RouteTable;
   endpoints?: EndpointTable;
   prices?: Record<string, Price>;

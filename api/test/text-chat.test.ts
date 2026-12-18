@@ -103,9 +103,10 @@ describe('geminiTextChatClient and extractLinks', () => {
       },
       new AbortController().signal,
     );
-    expect(TEXT_CHAT_MODEL).toBe('gemini-4-hydrogen');
-    expect(seenUrl).toBe(`${GEMINI_GENERATE_BASE}gemini-4-hydrogen:generateContent`);
-    // Ali 2026-12-14: Hydrogen at thinking level low (as measured), 1024 output tokens thinking included, no temperature.
+    expect(TEXT_CHAT_MODEL).toBe('gemini-helium');
+    expect(seenUrl).toBe(`${GEMINI_GENERATE_BASE}gemini-helium:generateContent`);
+    // Ali 2026-12-14: thinking level low (as measured on Hydrogen), 1024 output tokens thinking included, no temperature.
+    // Ali 2026-12-18: the same request on Gemini Helium (no topP / topK / thinkingBudget either).
     expect(seenBody).toEqual({
       systemInstruction: { parts: [{ text: 'sys' }] },
       contents: [{ role: 'user', parts: [{ text: 'Solde ?' }] }],

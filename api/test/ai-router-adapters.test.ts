@@ -10,7 +10,8 @@ import { ModelCallError, type ModelClient, type ModelRequest } from '../src/ai/c
 import { bedrockAdapter, bedrockChatUrl, buildBedrockChatBody, buildConverseBody, conversePath } from '../src/ai/router/adapters/bedrock.js';
 import { canonicalUri, signV4 } from '../src/ai/router/adapters/sigv4.js';
 import { realGeminiClient } from '../src/ai/gemini.js';
-import { buildGoogleBody, googleAdapter, GOOGLE_GENERATE_BASE, type HttpFetch } from '../src/ai/router/adapters/google.js';
+import { buildGoogleBody, GEMINI_MODEL_RE, googleAdapter, GOOGLE_GENERATE_BASE, type HttpFetch } from '../src/ai/router/adapters/google.js';
+import { DEFAULT_ROUTES } from '../src/ai/router/routes.js';
 import { anthropicAdapter, googleInteractionsAdapter } from '../src/ai/router/adapters/model-client.js';
 import { realAdaptersFromEnv } from '../src/ai/router/index.js';
 import { AdapterError, type ChatRequest, type ToolDeclaration } from '../src/ai/router/types.js';
@@ -71,6 +72,23 @@ describe('google (generateContent, any Gemini model)', () => {
       model: 'gemini-4-hydrogen',
       usage: { inputTokens: 1200, outputTokens: 340, thoughtsTokens: 300, cachedTokens: 800, cacheWriteTokens: 0 },
     });
+  });
+
+  it('gemini-helium (Mosaid IA since 2026-12-18): thinking level low, never temperature / topP / topK / thinkingBudget', async () => {
+    expect(GEMINI_MODEL_RE.test('gemini-helium')).toBe(true);
+    const f = fakeFetch({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text: 'ok' }] } }], usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 2 } });
+    for (const w of ['text_chat', 'actions_read', 'agent_route', 'agent_plan', 'agent_summary'] as const) {
+      const route = DEFAULT_ROUTES[w];
+      expect(route.model).toBe('gemini-helium');
+      const a = await googleAdapter(f.fn, KEY).complete(route.model!, route.options, req({ tools: TOOLS }), sig());
+      expect(a).toMatchObject({ text: 'ok', model: 'gemini-helium' });
+      const c = f.calls.at(-1)!;
+      expect(c.url).toBe(`${GOOGLE_GENERATE_BASE}gemini-helium:generateContent`);
+      const gc = c.body.generationConfig as Record<string, unknown>;
+      expect(gc).toEqual({ maxOutputTokens: w === 'agent_plan' ? 2048 : 1024, thinkingConfig: { thinkingLevel: 'low' } });
+      const wire = JSON.stringify(c.body);
+      for (const field of ['temperature', 'topP', 'topK', 'thinkingBudget', 'top_p', 'top_k', 'thinking_budget']) expect(wire).not.toContain(field);
+    }
   });
 
   it('maps a tool-call history and stop reasons', async () => {

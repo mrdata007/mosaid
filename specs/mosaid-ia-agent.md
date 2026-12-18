@@ -6,7 +6,7 @@ Design for review · 15 December 2026 · baseline `de62c3a43`. No production beh
 
 The 15 December architecture in `docs/AGENTIC_AI_ARCHITECTURE.md` governs this design. Reads run automatically. **Every change requires a structured preview and explicit user approval before commit**, including drafts, updates, cancellations and reversals. Keep the company switch off by default. Approval expires after 24 hours or earlier on session loss. The paid evaluation is on hold.
 
-All inference uses the configurable gateway. The default agent route uses Google `gemini-4-hydrogen` at low thinking. Routing, planning, proposal wording and final summaries can use different approved models. Document extraction uses the configured vision route. Named OpenAI-compatible endpoints require explicit approval and pricing, including self-hosted endpoints. Allow at most one structured repair and one configured fallback with equally strong data terms. Meter all attempts. Model output can never grant approval.
+All inference uses the configurable gateway. The default agent route uses Google `gemini-helium` at low thinking (since 2026-12-18), with `gemini-4-hydrogen` as automatic fallback on a Google error. Routing, planning, proposal wording and final summaries can use different approved models. Document extraction uses the configured vision route. Named OpenAI-compatible endpoints require explicit approval and pricing, including self-hosted endpoints. Allow at most one structured repair and one configured fallback with equally strong data terms. Meter all attempts. Model output can never grant approval.
 
 ## What the user sees
 
@@ -88,7 +88,7 @@ Parse explicit quantities and amounts from user spans with locale-aware server c
 
 ## Cost and evaluation
 
-For the default Hydrogen route estimate low thinking and 1,024 output tokens per request including thinking, maximum 4 calls and 120,000 total input tokens per turn. Cap each request at 30,000 counted input tokens with margin for declarations and wrappers. Reserve the existing worst case before inference, stop before overrun and settle actual usage in finally including timed-out calls conservatively. Track cumulative cost across resumed turns. Cache static instructions and declarations by model, locale and manifest version only. Never share tenant context. Bill cached input at full price unless reliably metered by the provider and supported by accounting.
+For the default Helium route (priced as Hydrogen, its fallback) estimate low thinking and 1,024 output tokens per request including thinking, maximum 4 calls and 120,000 total input tokens per turn. Cap each request at 30,000 counted input tokens with margin for declarations and wrappers. Reserve the existing worst case before inference, stop before overrun and settle actual usage in finally including timed-out calls conservatively. Track cumulative cost across resumed turns. Cache static instructions and declarations by model, locale and manifest version only. Never share tenant context. Bill cached input at full price unless reliably metered by the provider and supported by accounting.
 
 Planning estimates from repository migration 1520 and router prices, USD per million tokens (1.50 fresh, 0.075 cache read, 7.50 output). These are assumptions for review, not measurements. Existing text accounting may charge all input as fresh.
 

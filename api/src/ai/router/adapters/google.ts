@@ -1,5 +1,5 @@
 // Gemini generateContent for the router (plain fetch: no SDK, no new package). Any Gemini model name
-// (gemini-4-hydrogen for the text chat since 2026-12-14, others for the evaluation), a thinking level, tools,
+// (gemini-helium for Mosaid IA since 2026-12-18 with gemini-4-hydrogen as its fallback, others for the evaluation), a thinking level, tools,
 // structured output, page images / PDFs. COSTS MONEY on every call: built only with a key from the
 // environment, never in tests (tests pass a fake fetch).
 //

@@ -139,14 +139,15 @@ describe('CLI', () => {
     for (const bad of ['bedrock:us.amazon.ergo-1.0', 'bedrock:us.amazon.ergo-1.0?reasoningEffort=none', 'bedrock:global.amazon.ergo-1.0?reasoningEffort=minimal', 'google:gemini-4-neon?tier=flex', 'google_live:gemini-3.8-live', 'nope:x', 'google:gemini?apiKey=x']) {
       expect(() => parseTarget(bad)).toThrow(/^invalid_input/);
     }
-    expect(parseArgs([]).targets.map((t) => t.label)).toEqual(['google:gemini-4-neon', 'google:gemini-4-hydrogen?thinkingLevel=low', 'bedrock:global.amazon.ergo-1.0?reasoningEffort=low']);
+    expect(parseArgs([]).targets.map((t) => t.label)).toEqual(['google:gemini-4-neon', 'google:gemini-4-hydrogen?thinkingLevel=low', 'google:gemini-helium?thinkingLevel=low', 'bedrock:global.amazon.ergo-1.0?reasoningEffort=low']);
+    expect(parseArgs([]).targets.find((t) => t.model === 'gemini-helium')).toMatchObject({ provider: 'google', options: { thinkingLevel: 'low' } });
   });
 
   it('FAKE run end to end writes the report; --real needs --yes, then keys; a database URL stops everything', async () => {
     const out = join(tmp, 'report.md');
     const lines: string[] = [];
     expect(await main(['--out', out, '--limit', '5'], {}, (s) => lines.push(s))).toBe(0);
-    expect(lines[0]).toBe(`report written: ${out} (5 cases x 3 models, FAKE)`);
+    expect(lines[0]).toBe(`report written: ${out} (5 cases x 4 models, FAKE)`);
     expect(readFileSync(out, 'utf8')).toContain('FAKE RUN');
     await expect(main(['--real'], {}, () => {})).rejects.toThrow(/add --yes/);
     await expect(main(['--real', '--yes'], { GEMINI_API_KEY: 'k' }, () => {})).rejects.toThrow('refused: no credentials for bedrock');
