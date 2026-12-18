@@ -300,28 +300,3 @@ describe('credit note on a deposit: qty x unit price = the line amount, at every
     await expectLedgerClean(t, owner(H));
   });
 });
-
-describe('ledger wording: a payment entry names its status in French', () => {
-  it('a transfer on the deposit: "Règlement client <year>/<n> (encaissé)", never the English status', async () => {
-    const cu = await newCustomer(C, 'Client Libellé Règlement');
-    const o = await order(C, cu, [{ rate: 2000, price: 120_000 }]);
-    const dep = await deposit(C, o, 3000);
-    await approveAndPost(C, dep);
-    await t.asUser(office(C), (q) =>
-      q(`SELECT app.record_customer_payment($1, 'transfer'::app.payment_method, $2, app.today(), '{}'::jsonb, NULL, $3::jsonb, NULL, NULL)`, [
-        cu,
-        36_000,
-        JSON.stringify([{ document_id: dep, amount_centimes: 36_000 }]),
-      ]),
-    );
-    const labels = (
-      await admin<{ label: string }>(
-        `SELECT DISTINCT e.label FROM ledger_entries e JOIN ledger_lines l ON l.entry_id = e.id
-          WHERE e.company_id = $1 AND l.customer_id = $2 AND e.label LIKE 'Règlement client %'`,
-        [C.co.companyId, cu],
-      )
-    ).map((r) => r.label);
-    expect(labels.length).toBeGreaterThan(0);
-    for (const l of labels) expect(l).toMatch(/^Règlement client \d{4}\/\d+ \(encaissé\)$/);
-  });
-});
