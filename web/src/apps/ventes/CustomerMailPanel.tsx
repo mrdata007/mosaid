@@ -9,6 +9,7 @@ import { useTranslation } from 'react-i18next';
 import { ApiFailure } from '../../api/errors';
 import { opKey, useOp, useOpMutation } from '../../api/query';
 import { usePermissions } from '../../shell/context';
+import { InfoLabel } from '../../views/info/InfoHint';
 import { ErrorState, Loading } from '../../views/states/states';
 
 interface Draft {
@@ -46,7 +47,9 @@ export function CustomerMailPanel({ rec }: { rec: { id: string } }) {
   const failure = save.error instanceof ApiFailure && save.error.code === 'invalid_input' ? t('mail.bad') : save.isError ? t('mail.error') : null;
   return (
     <form className="mo-mail__customer" onSubmit={submit} noValidate>
-      <p className="o-settings__desc">{t('mail.help')}</p>
+      <p className="o-settings__desc">
+        <InfoLabel text={t('mail.helpLabel')} info={t('mail.help')} />
+      </p>
       <label className="o-field__label" htmlFor="mo-customer-email">
         {t('mail.email')}
       </label>

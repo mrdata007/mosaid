@@ -15,6 +15,7 @@ import { LayersIcon, LockIcon, PersonIcon } from '../../../views/icons';
 import { ErrorState, Loading } from '../../../views/states/states';
 import type { LabelKey } from '../../registry';
 import { roleLabel } from '../../parametres/logic';
+import { InfoHint } from '../../../views/info/InfoHint';
 import { wholesaleError } from './errors';
 import { SectionTitle, WholesalePage } from './WholesalePage';
 
@@ -71,7 +72,10 @@ export function RepScopesPage() {
     const roleName = (id: string) => roleLabel(roles.find((r) => r.roleId === id)?.roleName ?? '');
     return (
       <>
-        <p className="mo-ws-note">{label(k('help'))}</p>
+        <p className="mo-ws-note">
+          {label(k('help'))}
+          <InfoHint label={label(k('infoLabel'))}>{label(k('info'))}</InfoHint>
+        </p>
         {error && <p className="mo-ws-alert" role="alert">{error}</p>}
         <section className="mo-ws-panel">
           <SectionTitle icon={<LayersIcon />} title={label(k('roles'))} count={roles.length} />
