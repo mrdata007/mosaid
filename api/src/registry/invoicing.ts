@@ -325,6 +325,10 @@ export const INVOICING_ENTRIES = [
                            -- 1570: the deposits this document deducts (its lines with deducts_invoice_id), per deposit and rate
                            'deductions', coalesce((
                              SELECT json_agg(json_build_object('invoiceId', d.id, 'displayNumber', d.display_number, 'invoiceDate', d.invoice_date,
+                                                               -- 1571: the bon de commande of the deposit (PDF block)
+                                                               'orderDisplayNumber', (SELECT app._doc_display_number('sales_order', so.year, so.number)
+                                                                                        FROM public.sales_orders so
+                                                                                       WHERE so.company_id = d.company_id AND so.id = d.sales_order_id),
                                                                'htCentimes', x.ht, 'vatCentimes', x.vat, 'ttcCentimes', x.ttc, 'vatBreakdown', x.br)
                                              ORDER BY d.invoice_date, d.year, d.number, d.id)
                                FROM (SELECT r.did, sum(r.ht)::bigint AS ht, sum(r.vat)::bigint AS vat, sum(r.ttc)::bigint AS ttc,

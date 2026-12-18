@@ -274,6 +274,8 @@ export const invoicesGet = defineOp({
       invoiceId: Id,
       displayNumber: z.string().nullable(),
       invoiceDate: IsoDate.nullable(),
+      /** 1571: the printed number of the bon de commande the deposit is on (null without a number). Optional so older answers still parse. */
+      orderDisplayNumber: z.string().nullable().optional(),
       htCentimes: z.number().int(),
       vatCentimes: z.number().int(),
       ttcCentimes: z.number().int(),

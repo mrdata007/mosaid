@@ -51,7 +51,9 @@ export function lineWords(l: Line, kindLabel: (kind: Line['kind']) => string): s
       ? i18n.t(`releve.ras.${l.kind}`, { ns: 'compta', ref: l.number })
       : i18n.t(`releve.ras.${l.kind}_pending`, { ns: 'compta' });
   }
-  return `${kindLabel(l.kind)}${l.number ? ` ${l.number}` : ''}`;
+  // 1571: a facture d'acompte is named so (customers.statement isDeposit)
+  const kind = l.kind === 'invoice' && l.isDeposit === true ? i18n.t('releve.kind.deposit', { ns: 'compta' }) : kindLabel(l.kind);
+  return `${kind}${l.number ? ` ${l.number}` : ''}`;
 }
 
 /** "Chèque 5512" for a payment line; nothing for a document. */
