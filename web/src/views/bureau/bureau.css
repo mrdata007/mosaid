@@ -716,7 +716,7 @@ html[data-customer] .o-list-view[data-bureau] {
       }
       .o-form-crumbs__parent::after { content: none; }
       .o-form-crumbs__row { flex: none; margin-inline-start: auto; }
-      .o-form-crumbs__current { position: absolute; inline-size: var(--o-hairline); block-size: var(--o-hairline); overflow: hidden; clip-path: inset(50%); }
+      .o-form-crumbs__current { display: none; }
     }
   }
   html[data-customer] [data-bureau="form"]:has(.o-sheet__saved) {
