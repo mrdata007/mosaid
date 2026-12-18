@@ -87,7 +87,8 @@ function ops() {
 
 async function fits(panel: Locator) {
   await expect(panel).not.toContainText(/[٠-٩۰-۹]/);
-  const sizes = await panel.locator('button:visible, a:visible, summary:visible, input:visible, select:visible, textarea:visible')
+  // the "i" (.o-info__btn) is a small circle by design; its 44 px tap area is a ::before, proven in e2e/info-hint.spec.ts
+  const sizes = await panel.locator('button:visible:not(.o-info__btn), a:visible, summary:visible, input:visible, select:visible, textarea:visible')
     .evaluateAll(nodes => nodes.map(el => {
       const { width, height } = el.getBoundingClientRect();
       return Math.min(width, height);
@@ -95,7 +96,8 @@ async function fits(panel: Locator) {
   expect(Math.min(...sizes)).toBeGreaterThanOrEqual(44);
   const overflow = await panel.evaluate(el => Math.max(
     document.documentElement.scrollWidth - innerWidth, el.scrollWidth - el.clientWidth,
-    ...Array.from(el.querySelectorAll('section, button, summary, li, fieldset'), node => node.scrollWidth - node.clientWidth),
+    // the "i" again: its ::before tap area overflows the small circle on purpose (12 px each side)
+    ...Array.from(el.querySelectorAll('section, button:not(.o-info__btn), summary, li, fieldset'), node => node.scrollWidth - node.clientWidth),
   ));
   expect(overflow).toBeLessThanOrEqual(1);
 }
