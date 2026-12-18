@@ -276,7 +276,11 @@ describe('Créer une facture: the Acompte choices', () => {
     const field = within(dialog).getByRole('textbox', { name: 'Pourcentage' });
     // the database's figures: order TTC and the room (17 039,99, inclusive)
     expect(within(dialog).getByText(/Montant TTC du bon de commande/)).toHaveTextContent('17 040,00');
-    expect(within(dialog).getByText(/Montant TTC du bon de commande/)).toHaveTextContent('Montant disponible pour un acompte : 17 039,99');
+    // 1571 (tryout): a short label for the largest deposit accepted, never "… disponible"
+    expect(within(dialog).getByText(/Montant TTC du bon de commande/)).toHaveTextContent('Acompte maximum : 17 039,99');
+    expect(within(dialog).getByText(/Montant TTC du bon de commande/)).not.toHaveTextContent(/disponible/);
+    // 1571: the help mark after "Créer une facture" has the French no-break space before "?"
+    expect(within(dialog).getByText('Créer une facture').closest('span')!.textContent).toBe('Créer une facture\u00a0?');
     const create = within(dialog).getByRole('button', { name: "Créer la facture d'acompte" });
     // empty, then out of bounds: said, nothing sent
     await user.click(create);
@@ -309,11 +313,11 @@ describe('Créer une facture: the Acompte choices', () => {
     await user.click(fixed);
     const field = within(dialog).getByRole('textbox', { name: 'Montant TTC' });
     await user.type(field, '17040');
-    expect(within(dialog).getByRole('alert')).toHaveTextContent("Le montant TTC de l'acompte ne peut pas dépasser le montant disponible.");
+    expect(within(dialog).getByRole('alert')).toHaveTextContent("Le montant TTC de l'acompte ne peut pas dépasser l'acompte maximum.");
     await user.clear(field);
     await user.type(field, '5000');
     await user.click(within(dialog).getByRole('button', { name: "Créer la facture d'acompte" }));
-    await waitFor(() => expect(within(dialog).getByRole('alert')).toHaveTextContent("Le montant TTC de l'acompte dépasse le montant disponible pour un acompte : saisir un montant inférieur."));
+    await waitFor(() => expect(within(dialog).getByRole('alert')).toHaveTextContent("Le montant TTC de l'acompte dépasse l'acompte maximum : saisir un montant inférieur."));
     expect(field).toBeEnabled();
     // the next try is a new event (the refused one wrote nothing)
     await user.click(within(dialog).getByRole('button', { name: "Créer la facture d'acompte" }));
@@ -462,6 +466,11 @@ describe('1568 alignment: list tag, Acomptes rétablis, Avoir by money, Arabic t
     expect(ar.invoiceDialog.deposit.amountLabel).toBe('المبلغ شامل الضريبة (TTC)');
     expect(ar.factureForm.restoredTitle).toBe('الدفعات المسبقة المسترجعة');
     expect(JSON.stringify(ar)).not.toContain('الصافي المستحق');
+    // 1571: the Arabic question mark after "إنشاء فاتورة"; a short label for the largest deposit
+    expect(ar.invoiceDialog.helpMark).toBe('؟');
+    expect(fr.invoiceDialog.helpMark).toBe('\u00a0?');
+    expect(fr.invoiceDialog.deposit.room).toBe('Acompte maximum :');
+    expect(ar.invoiceDialog.deposit.room).toBe('الحد الأقصى للدفعة المسبقة:');
     expect('locked' in fr.invoiceDialog.deposit.why).toBe(false);
   });
 });

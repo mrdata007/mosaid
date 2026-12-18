@@ -190,7 +190,7 @@ for (const width of [375, 894]) {
     const ar = page.getByRole('dialog', { name: 'إنشاء الفواتير' });
     await ar.getByRole('radio', { name: /دفعة مسبقة \(مبلغ ثابت\)/ }).check();
     await ar.getByRole('textbox', { name: 'المبلغ شامل الضريبة (TTC)' }).fill('17040');
-    await expect(ar.getByRole('alert')).toHaveText('لا يمكن أن يتجاوز المبلغ شامل الضريبة للدفعة المسبقة المبلغ المتاح.');
+    await expect(ar.getByRole('alert')).toHaveText('لا يمكن أن يتجاوز المبلغ شامل الضريبة للدفعة المسبقة الحد الأقصى.');
     await expect(ar).not.toContainText(/[\u0660-\u0669]/);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });

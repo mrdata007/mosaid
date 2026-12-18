@@ -860,7 +860,7 @@
       "forbidden": "Vous n'avez pas le droit de créer des factures.",
       "other": "L'opération n'a pas pu être enregistrée."
     },
-    "helpMark": "?",
+    "helpMark": "\u00a0?",
     "deposit": {
       "why": {
         "loading": "Lecture du bon de commande…",
@@ -877,7 +877,7 @@
       "percentUnit": "%",
       "amountUnit": "DH",
       "orderTtc": "Montant TTC du bon de commande :",
-      "room": "Montant disponible pour un acompte :",
+      "room": "Acompte maximum :",
       "ttc": "Montant TTC de l'acompte :",
       "problem": {
         "required": "Valeur obligatoire.",
@@ -885,11 +885,11 @@
         "percentRange": "Le pourcentage doit être compris entre 1 et 99 %.",
         "amountInvalid": "Montant non valide : format attendu 5000,00.",
         "amountZero": "Le montant TTC doit être supérieur à 0.",
-        "amountOver": "Le montant TTC de l'acompte ne peut pas dépasser le montant disponible.",
-        "percentOver": "Le montant TTC de l'acompte ne peut pas dépasser le montant disponible."
+        "amountOver": "Le montant TTC de l'acompte ne peut pas dépasser l'acompte maximum.",
+        "percentOver": "Le montant TTC de l'acompte ne peut pas dépasser l'acompte maximum."
       },
       "refusal": {
-        "over": "Le montant TTC de l'acompte dépasse le montant disponible pour un acompte : saisir un montant inférieur.",
+        "over": "Le montant TTC de l'acompte dépasse l'acompte maximum : saisir un montant inférieur.",
         "changed": "Acomptes du bon de commande modifiés entre-temps : fermer la fenêtre et recommencer.",
         "state": "Bon de commande clôturé ou annulé : facture d'acompte impossible.",
         "event": "Demande déjà envoyée avec d'autres valeurs : vérifier les factures du bon de commande.",
