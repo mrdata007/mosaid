@@ -25,6 +25,7 @@ import { showStubs } from '../../views/replica';
 import { Dialog } from '../../views/dialog/Dialog';
 import { dateText } from '../../views/form/parse';
 import { Pager } from '../../views/Pager';
+import { InfoLabel } from '../../views/info/InfoHint';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
 import type { LabelKey } from '../registry';
 import { grants } from '../permissions';
@@ -135,7 +136,9 @@ function ResultsTab() {
           </ul>
         )}
       </section>
-      <p className="o-mp-reco__standing">{label(ak('standing'))}</p>
+      <p className="o-mp-reco__standing">
+        <InfoLabel text={label(ak('standingLabel'))} info={label(ak('standing'))} />
+      </p>
     </div>
   );
 }
@@ -203,7 +206,9 @@ function PriceTab() {
           </div>
         </section>
       )}
-      <p className="o-mp-reco__standing">{label(ak('standing'))}</p>
+      <p className="o-mp-reco__standing">
+        <InfoLabel text={label(ak('standingLabel'))} info={label(ak('standing'))} />
+      </p>
     </div>
   );
 }
@@ -304,7 +309,7 @@ function HistoryPasteDialog({ onClose }: { onClose: () => void }) {
       ]}
     >
       <p className="o-mp-dialog__text o-mp-muted">{label(ak('paste.help'))}</p>
-      <Row labelKey={ak('paste.area')}>{(id) => <textarea id={id} className="o-field__input o-field__textarea o-mp-paste" value={text} onChange={(e) => setText(e.target.value)} />}</Row>
+      <Row labelKey={ak('paste.area')} info={label(ak('paste.info'))}>{(id) => <textarea id={id} className="o-field__input o-field__textarea o-mp-paste" value={text} onChange={(e) => setText(e.target.value)} />}</Row>
       {read && read.errors.length > 0 && (
         <ul className="o-mp-errors" role="alert">
           {read.errors.map((e) => (

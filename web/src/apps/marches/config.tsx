@@ -31,6 +31,7 @@ import { showStubs } from '../../views/replica';
 import { Dialog } from '../../views/dialog/Dialog';
 import { dateText, normalizeDigits, parseDateText } from '../../views/form/parse';
 import { CheckIcon, CloseIcon, PencilIcon, PlusIcon, SaveIcon, TrashIcon } from '../../views/icons';
+import { InfoLabel } from '../../views/info/InfoHint';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
 import { grants } from '../permissions';
 import { BidPriceHelpSwitch } from './bid-price';
@@ -236,7 +237,9 @@ function Qualifications({ canWrite }: { canWrite: boolean }) {
   return (
     <section id={QUALIFICATIONS_ID} tabIndex={-1} className="o-mp-config__block" aria-label={label(mk('qualifications.title'))}>
       <header className="o-mp-config__head">
-        <h2 className="o-mp-config__title">{label(mk('qualifications.title'))}</h2>
+        <h2 className="o-mp-config__title">
+          <InfoLabel text={label(mk('qualifications.title'))} info={label(mk('qualifications.info'))} />
+        </h2>
         {add && q.data?.length !== 0 && (
           <button type="button" className="o-btn o-btn--secondary" onClick={add.onClick}>
             <PlusIcon /> {add.label}
@@ -399,7 +402,9 @@ function Templates({ canWrite }: { canWrite: boolean }) {
   return (
     <section id="mp-templates" tabIndex={-1} className="o-mp-config__block" aria-label={label(mk('templates.title'))}>
       <header className="o-mp-config__head">
-        <h2 className="o-mp-config__title">{label(mk('templates.title'))}</h2>
+        <h2 className="o-mp-config__title">
+          <InfoLabel text={label(mk('templates.title'))} info={label(mk('templates.info'))} />
+        </h2>
         {add && q.data?.length !== 0 && (
           <button type="button" className="o-btn o-btn--secondary" onClick={add.onClick}>
             <PlusIcon /> {add.label}
@@ -585,14 +590,15 @@ function ProfileForm({ pg, onReload }: { pg: OpOutput<typeof marchesRecoProfileG
 
       <section className="o-mp-profile__group o-mp-profile__domains" id="mp-domaines" tabIndex={-1} aria-label={label(pk('domaines'))}>
         <div className="o-mp-profile__group-head">
-          <h3 className="o-mp-profile__group-title">{label(pk('domaines'))}</h3>
+          <h3 className="o-mp-profile__group-title">
+            <InfoLabel text={label(pk('domaines'))} info={label(pk('domainesHelp'))} />
+          </h3>
           {!disabled && (
             <button type="button" className="o-btn o-btn--secondary" onClick={() => set('domaines', [...d.domaines, { label: '', words: [], regionCode: null }])}>
               <PlusIcon /> {label(pk('addDomaine'))}
             </button>
           )}
         </div>
-        <p className="o-mp-muted">{label(pk('domainesHelp'))}</p>
         {d.domaines.map((t, i) => (
           <TermBlock key={i} t={t} kind="domaine" disabled={disabled} onChange={(x) => set('domaines', d.domaines.map((y, j) => (j === i ? x : y)))} onRemove={() => set('domaines', d.domaines.filter((_, j) => j !== i))} />
         ))}
@@ -600,8 +606,9 @@ function ProfileForm({ pg, onReload }: { pg: OpOutput<typeof marchesRecoProfileG
 
       {/* tender agent V1: "Vos métiers" (big tiles, the closed list of knowledge/commun/notice-tags.yaml) */}
       <section className="o-mp-profile__group" id="mp-trades" tabIndex={-1} aria-label={label(pk('trades'))}>
-        <h3 className="o-mp-profile__group-title">{label(pk('trades'))}</h3>
-        <p className="o-mp-muted">{label(pk('tradesHelp'))}</p>
+        <h3 className="o-mp-profile__group-title">
+          <InfoLabel text={label(pk('trades'))} info={label(pk('tradesHelp'))} />
+        </h3>
         <div className="o-mp-profile__trades" role="group" aria-label={label(pk('trades'))}>
           {TRADE_CODES.map((c) => (
             <button
@@ -626,8 +633,9 @@ function ProfileForm({ pg, onReload }: { pg: OpOutput<typeof marchesRecoProfileG
       </section>
 
       <section className="o-mp-profile__group" id="mp-zones" tabIndex={-1} aria-label={label(pk('zones'))}>
-        <h3 className="o-mp-profile__group-title">{label(pk('zones'))}</h3>
-        <p className="o-mp-muted">{label(pk('zonesHelp'))}</p>
+        <h3 className="o-mp-profile__group-title">
+          <InfoLabel text={label(pk('zones'))} info={label(pk('zonesHelp'))} />
+        </h3>
         {!disabled && (
           <div className="o-mp-profile__add">
             <select className="o-field__input" aria-label={label(pk('region'))} value={region} onChange={(e) => setRegion(e.target.value)}>
@@ -680,8 +688,9 @@ function ProfileForm({ pg, onReload }: { pg: OpOutput<typeof marchesRecoProfileG
       </section>
 
       <section className="o-mp-profile__group" aria-label={label(pk('qualifications'))}>
-        <h3 className="o-mp-profile__group-title">{label(pk('qualifications'))}</h3>
-        <p className="o-mp-muted">{label(pk('qualificationsHelp'))}</p>
+        <h3 className="o-mp-profile__group-title">
+          <InfoLabel text={label(pk('qualifications'))} info={label(pk('qualificationsHelp'))} />
+        </h3>
         <div>
           <button type="button" className="o-btn o-btn--link" onClick={() => jumpTo(QUALIFICATIONS_ID)}>
             {label(pk('goQualifications'))}

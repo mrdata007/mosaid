@@ -277,7 +277,6 @@ function PaperDialog({ rec, onClose }: { rec: Guarantee; onClose: () => void }) 
         { label: label('views:dialog.cancel'), onClick: onClose },
       ]}
     >
-      <p className="o-mp-dialog__text">{label(mk('gPaper.body'))}</p>
       {rec.tenderId !== null && tq.isPending ? (
         <Loading rows={1} />
       ) : tq.isError ? (
@@ -285,7 +284,7 @@ function PaperDialog({ rec, onClose }: { rec: Guarantee; onClose: () => void }) 
       ) : noFolder ? (
         <p className="o-mp-warn">{label(mk('gPaper.noFolder'))}</p>
       ) : (
-        <Row labelKey={mk('gPaper.file')}>
+        <Row labelKey={mk('gPaper.file')} info={label(mk('gPaper.body'))}>
           {(id) => <FilePicker id={id} accept="application/pdf,image/*" invalid={missing} onChange={(e) => (setFile(e.target.files?.[0] ?? null), (made.current = null), setMissing(false))} />}
         </Row>
       )}

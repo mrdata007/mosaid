@@ -206,11 +206,12 @@
   },
   "create": {
     "title": "Nouvel appel d'offres",
-    "help": "Collez le lien de l'avis sur le portail officiel, puis saisissez ce que dit l'avis. Le lien est enregistré, mais jamais ouvert par Mosaid.",
+    "help": "Collez le lien de l'avis, puis saisissez ce que dit l'avis.",
     "urlPlaceholder": "https://www.marchespublics.gov.ma/…",
     "urlHint": "Seulement le portail marchespublics.gov.ma.",
     "urlInvalid": "Ce lien n'est pas un lien du portail marchespublics.gov.ma.",
-    "submit": "Créer"
+    "submit": "Créer",
+    "urlInfo": "Le lien est enregistré, mais jamais ouvert par Mosaid."
   },
   "fields": {
     "reference": "Référence",
@@ -319,7 +320,7 @@
   },
   "ready": {
     "title": "Prêt à déposer ?",
-    "passed": "La date limite est passée. Si l'offre a été déposée à temps sur le portail, notez-le avec « Marquer comme déposé ».",
+    "passed": "Date limite passée. Offre déposée à temps sur le portail ? Notez-le avec « Marquer comme déposé ».",
     "allOk": "Tout est prêt pour marquer l'offre déposée.",
     "go": {
       "ok": "Décision « Go » prise",
@@ -367,7 +368,7 @@
     "title": "Marquer l'offre déposée",
     "lateTitle": "Dépôt déjà fait sur le portail ?",
     "body": "L'offre a été déposée sur le portail avec le certificat de la société.",
-    "lateBody": "La date limite ({{deadline}}) est passée. Si l'offre a été déposée à temps, notez l'heure du dépôt, la raison de cette saisie tardive et joignez le reçu du portail.",
+    "lateBody": "Date limite passée ({{deadline}}). Si l'offre a été déposée à temps, notez l'heure du dépôt, la raison de la saisie tardive et joignez le reçu du portail.",
     "notReady": "Tant qu'une ligne est rouge, l'offre ne peut pas être marquée déposée.",
     "at": "Heure du dépôt (facultatif)",
     "atHint": "Si vide : maintenant. Heure de Casablanca.",
@@ -434,7 +435,7 @@
     "docTypeHint": "Avec un type, la pièce est retrouvée automatiquement dans Documents."
   },
   "lines": {
-    "htOnly": "Prix unitaires hors taxes. La TVA est calculée sur le total de chaque lot, par taux.",
+    "htOnly": "Prix unitaires hors taxes.",
     "none": "Aucune ligne. Ajoutez-en ou collez-les depuis un tableur.",
     "priceNo": "N° prix",
     "designation": "Désignation",
@@ -464,12 +465,13 @@
     "marginPct": "Marge (%)",
     "fromCalcCost": "Appliquer la marge au coût unitaire",
     "fromEstimate": "Prix depuis l'estimation",
-    "invalid": "Indiquez une désignation ; la quantité, le prix et le coût doivent être des nombres."
+    "invalid": "Indiquez une désignation ; la quantité, le prix et le coût doivent être des nombres.",
+    "htOnlyInfo": "La TVA est calculée sur le total de chaque lot, par taux."
   },
   "paste": {
     "open": "Coller depuis un tableur",
     "title": "Coller des lignes",
-    "help": "Copiez les lignes depuis le tableur (N° prix, Désignation, Unité, Quantité, Prix unitaire HT, TVA %) et collez-les ici. Une ligne avec seulement une désignation devient une section. Tout est ajouté, ou rien.",
+    "help": "Colonnes : N° prix, Désignation, Unité, Quantité, Prix unitaire HT, TVA %. Tout est ajouté, ou rien.",
     "area": "Lignes collées",
     "defaultRate": "TVA des lignes sans taux",
     "preview": "Aperçu",
@@ -483,7 +485,8 @@
       "price": "Ligne {{row}} : le prix n'est pas un montant.",
       "rate": "Ligne {{row}} : la TVA n'est pas un taux (0 à 100).",
       "tooMany": "Plus de 500 lignes : collez-les en plusieurs fois."
-    }
+    },
+    "info": "Copiez les lignes depuis le tableur. Une ligne avec seulement une désignation devient une section."
   },
   "result": {
     "stage": "Étape",
@@ -500,7 +503,7 @@
     "openReceipt": "Ouvrir dans Documents",
     "notOpenedAt": "Les plis ne sont pas encore ouverts (ouverture le {{opening}}). Corrigez la date d'ouverture si elle a changé.",
     "notOpened": "Les plis ne sont pas encore ouverts. Corrigez la date d'ouverture si elle a changé.",
-    "openingAhead": "Attention : l'ouverture des plis est prévue le {{opening}}. Le résultat ne peut être noté qu'après. Si la date a changé, corrigez-la d'abord (onglet « Dates et lieu »)."
+    "openingAhead": "Attention : ouverture des plis prévue le {{opening}}, le résultat ne se note qu'après. Si la date a changé, corrigez-la d'abord (onglet « Dates et lieu »)."
   },
   "guarantees": {
     "tender": "Appel d'offres",
@@ -591,7 +594,7 @@
   },
   "gPaper": {
     "title": "Document de la banque",
-    "body": "Le document est rangé dans le dossier Documents de l'appel d'offres et rattaché à cette caution. Le Vérificateur le compare avec le montant, la banque et la référence.",
+    "body": "Rangé dans le dossier Documents de l'appel d'offres et rattaché à cette caution. Le Vérificateur le compare au montant, à la banque et à la référence.",
     "file": "Fichier (PDF ou photo)",
     "required": "Choisissez le fichier du document de la banque.",
     "noFolder": "Cet appel d'offres n'a pas de dossier Documents : le document ne peut pas être joint ici.",
@@ -701,7 +704,7 @@
   },
   "qualifications": {
     "title": "Qualifications de la société",
-    "help": "Recopiez les informations du certificat de qualification et de classification. Le Vérificateur les comparera à ce document.",
+    "help": "Recopiez les informations du certificat de qualification et de classification.",
     "sector": "Secteur",
     "qualification": "Qualification",
     "class": "Classe",
@@ -724,11 +727,12 @@
     "empty": "Aucune qualification",
     "emptyHelp": "Ajoutez les lignes de votre certificat de qualification.",
     "deleteTitle": "Supprimer cette qualification ?",
-    "deleteBody": "La qualification {{name}} sera supprimée."
+    "deleteBody": "La qualification {{name}} sera supprimée.",
+    "info": "Le Vérificateur les comparera à ce document."
   },
   "templates": {
     "title": "Modèles de pièces",
-    "help": "Chaque nouvel appel d’offres reprend les pièces de sa catégorie. Comparez les modèles « À vérifier » au règlement de consultation.",
+    "help": "Comparez les modèles « À vérifier » au règlement de consultation.",
     "allNatures": "Toutes les natures",
     "docType": "Type de document",
     "noDocType": "Aucun (coché à la main)",
@@ -741,7 +745,8 @@
     "editOne": "Modifier : {{name}}",
     "empty": "Aucune pièce dans ce modèle.",
     "emptyHelp": "Ajoutez la première pièce à demander aux candidats pour ce type de marché.",
-    "mark": "Modèle"
+    "mark": "Modèle",
+    "info": "Chaque nouvel appel d’offres reprend les pièces de sa catégorie."
   },
   "dates": {
     "hint": "Saisissez la date ainsi : 15/03/2026.",
@@ -839,7 +844,7 @@
     "noStart": "Pas encore d'ordre de commencement",
     "filterLate": "En retard",
     "emptyTitle": "Aucun marché",
-    "emptyHelp": "Un marché se crée depuis un appel d'offres gagné : ouvrez-le et cliquez sur « Créer le marché »."
+    "emptyHelp": "Ouvrez un appel d'offres gagné et cliquez sur « Créer le marché »."
   },
   "createContract": {
     "title": "Créer le marché",
@@ -1072,19 +1077,20 @@
   },
   "dApproved": {
     "title": "Chiffres approuvés par le {{party}}",
-    "body": "Recopiez les quantités cumulées, la date et le net cumulé imprimés sur le décompte approuvé par le {{party}}. Mosaid calcule les montants et compare le net.",
+    "body": "Recopiez les quantités cumulées, la date et le net cumulé du décompte approuvé par le {{party}}.",
     "on": "Approuvé le",
     "net": "Net cumulé imprimé",
     "netHint": "Le net à payer cumulé, tel qu'il figure sur le décompte papier.",
     "submit": "Enregistrer",
     "done": "Chiffres approuvés enregistrés.",
     "linesTitle": "Chiffres du {{party}}",
-    "amountOf": "Montant cumulé ({{party}}) — {{label}}"
+    "amountOf": "Montant cumulé ({{party}}) — {{label}}",
+    "info": "Mosaid calcule les montants et compare le net."
   },
   "dInvoice": {
     "holdbackWarning": "La retenue de garantie (3423) est une créance commerciale liée au marché. La RAS de TVA sur attestation (art. 117 du CGI) est une retenue fiscale distincte.",
     "title": "Créer la facture du décompte",
-    "body": "Une facture en brouillon est créée avec ces montants de la période (une ligne par taux de TVA). La retenue est notée à part.",
+    "body": "Crée une facture brouillon avec les montants de la période (une ligne par taux de TVA). La retenue est notée à part.",
     "figures": "Montants de la période",
     "date": "Date de la facture",
     "dateHint": "Si vide : aujourd'hui.",
@@ -1168,7 +1174,8 @@
     "emptyTitle": "Aucun décompte en attente de paiement",
     "emptyHelp": "Un décompte facturé apparaît ici dès que sa date de dépôt est notée.",
     "clockTitle": "Délai de paiement",
-    "privateNote": "Marché privé : pas de délai légal ni d'intérêts moratoires ; l'échéance est celle de la facture."
+    "privateNote": "Marché privé : pas de délai légal ni d'intérêts moratoires ; l'échéance est celle de la facture.",
+    "helpLabel": "Délais et intérêts"
   },
   "hb": {
     "title": "Retenues sur factures",
@@ -1246,7 +1253,7 @@
     },
     "followedBadge": "Suivi",
     "emptyTitle": "Aucun avis publié pour ces filtres",
-    "emptyHelp": "Les avis du portail des marchés publics arrivent chaque nuit. Changez les filtres ou affichez les avis clos.",
+    "emptyHelp": "Les avis arrivent chaque nuit. Changez les filtres ou affichez les avis clos.",
     "sheet": "Avis publié",
     "tab": "Avis",
     "illisible": "Cette page du portail n’a pas pu être lue : vérifiez chaque information sur le portail.",
@@ -1321,7 +1328,7 @@
     },
     "pick": {
       "title": "Lire le dossier (IA)",
-      "help": "Choisissez de 1 à 5 fichiers PDF du sous-dossier « 1 Dossier d'appel d'offres » (RC, CPS, BPU, avis).",
+      "help": "1 à 5 fichiers PDF du sous-dossier « 1 Dossier d'appel d'offres » (RC, CPS, BPU, avis).",
       "none": "Aucun PDF dans le dossier de cet appel d'offres. Ajoutez les fichiers dans Documents.",
       "count": "{{count}} / 5 choisis",
       "run": "Lancer la lecture",
@@ -1692,7 +1699,7 @@
       "masques": "Aucun avis masqué.",
       "ecartes": "Aucun avis écarté automatiquement.",
       "filtered": "Aucun avis avec ces filtres.",
-      "help": "Le classement se fait sur votre profil de recherche : élargissez vos mots, vos zones ou votre taille habituelle."
+      "help": "Élargissez vos mots, vos zones ou votre taille habituelle dans le profil de recherche."
     },
     "standing": "Indication calculée par Mosaid. La décision reste la vôtre.",
     "watch": {
@@ -1721,11 +1728,11 @@
       "step1None": "Travaux, fournitures ou services",
       "step2": "Votre taille habituelle",
       "step2Hint": "Proposé d’après vos appels d’offres : {{min}} à {{max}} TTC",
-      "step2None": "Estimation la plus petite et la plus grande que vous visez (TTC)",
+      "step2None": "Estimation TTC minimale et maximale visée",
       "step3": "Vos métiers et vos zones",
-      "step3Hint": "Les mots de vos domaines, les mots à éviter, les régions où vous travaillez",
+      "step3Hint": "Mots de vos domaines, mots à éviter, régions",
       "step4": "Vos limites",
-      "step4Hint": "Plafond de vos cautions à la banque, jours de préparation, dates limites par semaine",
+      "step4Hint": "Plafond des cautions, jours de préparation, dates limites par semaine",
       "start": "Configurer mon profil",
       "askManager": "Demandez à un responsable des marchés de configurer le profil de recherche."
     },
@@ -1923,11 +1930,12 @@
     "count_other": "{{count}} avis",
     "hide": {
       "title": "Masquer cet avis ?",
-      "body": "L’avis passe sous « Masqués ». Indiquez pourquoi si vous le souhaitez : Mosaid en tiendra compte pour les avis similaires.",
+      "body": "L’avis passe sous « Masqués ».",
       "reason": "Motif (facultatif)",
       "none": "Sans motif",
       "note": "Note (facultatif)",
-      "confirm": "Masquer"
+      "confirm": "Masquer",
+      "reasonInfo": "Mosaid tient compte du motif pour les avis similaires."
     },
     "detail": {
       "pick": "Choisissez un avis dans la liste pour voir le détail.",
@@ -2132,7 +2140,7 @@
     },
     "paste": {
       "title": "Coller des anciens résultats",
-      "help": "Copiez les lignes du tableur et collez-les ici, une par résultat, dans cet ordre : Date · Résultat (gagné / perdu) · Nature · Maître d'ouvrage · Objet · Estimation · Votre montant · Montant de l’attributaire · Base (HT / TTC, TTC si vide). Une ligne de titres en premier est permise. Tout est ajouté, ou rien.",
+      "help": "Collez une ligne par résultat, dans cet ordre : Date · Résultat · Nature · Maître d'ouvrage · Objet · Estimation · Votre montant · Montant de l’attributaire · Base. Tout est ajouté, ou rien.",
       "area": "Lignes collées",
       "preview": "Aperçu",
       "submit_one": "Ajouter {{count}} résultat",
@@ -2150,8 +2158,10 @@
         "tooMany": "Plus de 500 lignes : collez-les en plusieurs fois."
       },
       "more_one": "et {{count}} autre",
-      "more_other": "et {{count}} autres"
-    }
+      "more_other": "et {{count}} autres",
+      "info": "Résultat : gagné ou perdu. Base : HT ou TTC (TTC si vide). Une ligne de titres en premier est permise."
+    },
+    "standingLabel": "Source des chiffres"
   },
   "buyer": {
     "noRight": "Vous ne pouvez pas voir les clients : demandez à un responsable de lier le client maître d'ouvrage.",
@@ -2206,12 +2216,12 @@
     "quoteTitle": "Créer le devis",
     "projectName": "Nom du projet : {{name}}",
     "customer": "Client : {{name}}",
-    "noCustomer": "Pas de client : le maître d'ouvrage « {{buyer}} » n'est lié à aucun client. Choisissez-le sur le formulaire.",
+    "noCustomer": "Le maître d'ouvrage « {{buyer}} » n'est lié à aucun client : choisissez-le sur le formulaire.",
     "project": "Projet : {{name}}",
     "noProject": "Sans projet : l'appel d'offres n'a pas encore de projet.",
     "notLinked": "Le projet ne sera pas rattaché à l'appel d'offres (« Créer le marché » le fait).",
     "linesTyped": "Les lignes et les prix sont à saisir sur le devis.",
-    "nothingSaved": "Rien n'est enregistré ici : le formulaire s'ouvre rempli, vous le vérifiez puis cliquez sur Enregistrer.",
+    "nothingSaved": "Le formulaire s'ouvre rempli : vérifiez-le, puis enregistrez.",
     "open": "Ouvrir le formulaire",
     "cannotOpen": "Vous n'avez pas accès à ce formulaire.",
     "loading": "Lecture du client et du projet…",
@@ -2275,7 +2285,7 @@
     "scope": "Lot analysé",
     "wholeTender": "Appel d'offres entier",
     "wholeNotice": "Avis entier",
-    "bandSentence": "Fourchette légale indicative ({{nature}}) : entre {{lowPct}} et {{highPct}} par rapport à l'estimation du maître d'ouvrage. Aucun prix n'est rempli automatiquement.",
+    "bandSentence": "Fourchette légale indicative ({{nature}}) : entre {{lowPct}} et {{highPct}} par rapport à l'estimation du maître d'ouvrage.",
     "minLegal": "Plancher légal",
     "estimate": "Estimation",
     "maxLegal": "Plafond légal",
@@ -2338,6 +2348,8 @@
       "turnOff": "Désactiver",
       "enabled": "Aide au prix activée.",
       "disabled": "Aide au prix désactivée."
-    }
+    },
+    "bandInfo": "Aucun prix n'est rempli automatiquement.",
+    "bandLabel": "Fourchette légale"
   }
 }

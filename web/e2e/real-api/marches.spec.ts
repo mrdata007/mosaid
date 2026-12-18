@@ -253,7 +253,7 @@ test('real API Marchés: create -> lot -> lines (14,17) -> papers -> check (vent
   const h = Number(hm.slice(0, 2));
   const before = h >= 1 ? `${day.split('-').reverse().join('/')} ${String(h - 1).padStart(2, '0')}:${hm.slice(3)}` : `${day.split('-').reverse().join('/')} 00:00`;
   await owner.goto(`/a/marches/appels-offres/${id3}`);
-  await expect(owner.getByText(/La date limite est passée/)).toBeVisible();
+  await expect(owner.getByText(/Date limite passée. Offre déposée à temps/)).toBeVisible();
   await owner.getByRole('button', { name: 'Marquer comme déposé' }).click();
   const late = owner.getByRole('dialog', { name: 'Dépôt déjà fait sur le portail ?' });
   await expect(late.getByText('Offre vérifiée par le Vérificateur')).toBeVisible();

@@ -4,6 +4,7 @@ import { daysFromToday } from '../../lib/calendarDay';
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { ApiFailure } from '../../api/errors';
+import { InfoHint } from '../../views/info/InfoHint';
 import { useToast } from '../../views/states/states';
 import { i18n } from '../../i18n';
 import { useLabel } from '../../shell/context';
@@ -60,14 +61,31 @@ export function Refusal({ error, keys, texts }: { error: unknown; keys?: Partial
 }
 
 /** One labelled row of a Marchés dialog. */
-export function Row({ labelKey, children, hint }: { labelKey: LabelKey; children: (id: string) => ReactNode; hint?: LabelKey }) {
+/**
+ * A labelled field. `hint` stays written under the field (a rule the user must follow, a consequence); `info` is a pure
+ * explanation, behind the "i" after the label (views/info/InfoHint, Ali 2026-12-17).
+ */
+export function Row({ labelKey, children, hint, info }: { labelKey: LabelKey; children: (id: string) => ReactNode; hint?: LabelKey; info?: ReactNode }) {
   const label = useLabel();
   const id = useId();
+  const name = label(labelKey);
+  const head = (
+    <label className="o-field__label" htmlFor={id}>
+      {name}
+    </label>
+  );
   return (
     <div className="o-field">
-      <label className="o-field__label" htmlFor={id}>
-        {label(labelKey)}
-      </label>
+      {info ? (
+        <div className="o-field__head">
+          {head}
+          <InfoHint label={name} className="o-field__info">
+            {info}
+          </InfoHint>
+        </div>
+      ) : (
+        head
+      )}
       <div className="o-field__value">
         {children(id)}
         {hint && <span className="o-mp-hint">{label(hint)}</span>}

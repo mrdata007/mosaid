@@ -35,6 +35,7 @@ import { Money } from '../../i18n/Money';
 import { useLabel, usePermissions } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
 import { moneyInput, parseMoney, parseQty, qtyInput } from '../../views/form/parse';
+import { InfoHint } from '../../views/info/InfoHint';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
 import { DocTypeField, docTypeName, docTypeOf, docTypeValue, type DocTypeValue } from '../documents/Inspector';
 import { grants } from '../permissions';
@@ -484,7 +485,7 @@ function PaperDialog({ rec, onClose }: { rec: Tender; onClose: () => void }) {
         { label: label('views:dialog.cancel'), onClick: onClose },
       ]}
     >
-      <Row labelKey={mk('papers.docType')} hint={mk('papers.docTypeHint')}>
+      <Row labelKey={mk('papers.docType')} info={label(mk('papers.docTypeHint'))}>
         {(id) => <DocTypeField id={id} value={type} onChange={pickType} className="o-field__input" />}
       </Row>
       {badType && (
@@ -559,7 +560,10 @@ export function BordereauPanel({ rec }: { rec: Tender }) {
   const grand = totals.find((t) => t.isTotal);
   return (
     <div className="o-mp-tab">
-      <p className="o-mp-muted">{label(mk('lines.htOnly'))}</p>
+      <p className="o-mp-muted">
+        {label(mk('lines.htOnly'))}
+        <InfoHint label={label(mk('lines.htOnly'))}>{label(mk('lines.htOnlyInfo'))}</InfoHint>
+      </p>
       {can && canSeeCosts && lines.length > 0 && <Suspense fallback={null}><TenderCalc tenderId={rec.id} /></Suspense>}
       <BidPriceCard tenderId={rec.id} lots={rec.lots} />
       {lines.length === 0 ? (
@@ -822,7 +826,7 @@ function LineDialog({ rec, line, kind, canSeeCosts, onClose }: { rec: Tender; li
                   </select>
                 )}
               </Row>
-              <Row labelKey={mk('lines.unitCost')} hint={mk('lines.unitCostHint')}>
+              <Row labelKey={mk('lines.unitCost')} info={label(mk('lines.unitCostHint'))}>
                 {(id) => <input id={id} className="o-field__input" inputMode="decimal" value={f.cost} onChange={set('cost')} />}
               </Row>
               {(line?.productId || priceFromCalc) && (
@@ -875,7 +879,7 @@ function PasteDialog({ rec, onClose }: { rec: Tender; onClose: () => void }) {
       ]}
     >
       <p className="o-mp-dialog__text o-mp-muted">{label(mk('paste.help'))}</p>
-      <Row labelKey={mk('paste.area')}>{(id) => <textarea id={id} className="o-field__input o-field__textarea o-mp-paste" value={text} onChange={(e) => setText(e.target.value)} />}</Row>
+      <Row labelKey={mk('paste.area')} info={label(mk('paste.info'))}>{(id) => <textarea id={id} className="o-field__input o-field__textarea o-mp-paste" value={text} onChange={(e) => setText(e.target.value)} />}</Row>
       {rec.lots.length > 0 && (
         <Row labelKey={mk('papers.lot')}>
           {(id) => (

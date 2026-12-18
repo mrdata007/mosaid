@@ -209,7 +209,7 @@ test.describe('win path', () => {
     mp.approveCaution(mp.guarantees.find((x) => x.lotId === lotId(1))!.id);
     const seen = await marches(page, { mp });
     await page.goto(`/a/marches/appels-offres/${tenderId(3)}`);
-    await expect(page.getByText(/La date limite est passée/)).toBeVisible();
+    await expect(page.getByText(/Date limite passée. Offre déposée à temps/)).toBeVisible();
     await page.getByRole('button', { name: 'Marquer comme déposé' }).click();
     const d = page.getByRole('dialog', { name: 'Dépôt déjà fait sur le portail ?' });
     await expect(d.getByText('Offre vérifiée par le Vérificateur')).toBeVisible();

@@ -408,6 +408,11 @@ describe('M-MP-10 form', () => {
     await user.click(await screen.findByRole('tab', { name: 'Bordereau des prix' }));
     await user.click(await screen.findByRole('button', { name: 'Coller depuis un tableur' }));
     const dialog = await screen.findByRole('dialog', { name: 'Coller des lignes' });
+    // 2026-12-18 info sweep: the columns and "all or nothing" stay written; the section rule is behind the "i"
+    expect(within(dialog).getByText(/Colonnes : N° prix, Désignation, Unité, Quantité, Prix unitaire HT, TVA %. Tout est ajouté, ou rien./)).toBeVisible();
+    await user.click(within(dialog).getByRole('button', { name: 'Information : Lignes collées' }));
+    expect(within(dialog).getByText(/seulement une désignation devient une section/)).toBeVisible();
+    await user.click(within(dialog).getByRole('button', { name: 'Information : Lignes collées' }));
     const area = within(dialog).getByLabelText('Lignes collées');
     await user.click(area);
     await user.paste('1\tBéton de propreté\tm³\t12\t850\n2\tMaçonnerie\tm²\t40,5\t1 200,00');
@@ -471,7 +476,7 @@ describe('M-MP-10 form', () => {
     mp.approveBid(tenderId(3));
     mp.approveCaution(mp.guarantees.find((g) => g.lotId === lotId(1))!.id);
     const { user, calls } = renderAt(`/a/marches/appels-offres/${tenderId(3)}`, { mp, first: [failure(tendersMarkSubmitted, 401, 'pin_required')] });
-    await screen.findByText(/La date limite est passée/);
+    await screen.findByText(/Date limite passée. Offre déposée à temps/);
     await user.click(screen.getByRole('button', { name: 'Marquer comme déposé' }));
     const dialog = await screen.findByRole('dialog', { name: 'Dépôt déjà fait sur le portail ?' });
     await within(dialog).findByText('Offre vérifiée par le Vérificateur');
@@ -658,6 +663,9 @@ describe('M-MP-40 Cautions', () => {
     const { user, calls } = renderAt(`/a/marches/cautions/${g.id}`, { mp });
     await user.click(await screen.findByRole('button', { name: 'Joindre le document de la banque' }));
     const dialog = await screen.findByRole('dialog', { name: 'Document de la banque' });
+    // 2026-12-18 info sweep: where the document is filed is behind the "i" of the file field
+    await user.click(await within(dialog).findByRole('button', { name: 'Information : Fichier (PDF ou photo)' }));
+    expect(within(dialog).getByText(/Rangé dans le dossier Documents de l'appel d'offres/)).toBeVisible();
     await user.click(await within(dialog).findByRole('button', { name: 'Joindre' }));
     expect(within(dialog).getByText('Choisissez le fichier du document de la banque.')).toBeInTheDocument();
     await user.upload(within(dialog).getByLabelText('Fichier (PDF ou photo)'), new File(['%PDF'], 'caution.pdf', { type: 'application/pdf' }));
@@ -732,6 +740,11 @@ describe('M-MP-90 Configuration', () => {
     expect(within(certificate).getByText('01/03/2025')).toBeVisible();
     expect(within(certificate).getByText('28/02/2028')).toBeVisible();
     const templates = within(await screen.findByRole('region', { name: 'Modèles de pièces' }));
+    // 2026-12-18 info sweep: the instruction stays written, what a template does is behind the "i" of the title
+    expect(templates.getByText('Comparez les modèles « À vérifier » au règlement de consultation.')).toBeVisible();
+    await user.click(templates.getByRole('button', { name: 'Information : Modèles de pièces' }));
+    expect(templates.getByText('Chaque nouvel appel d’offres reprend les pièces de sa catégorie.')).toBeVisible();
+    await user.click(templates.getByRole('button', { name: 'Information : Modèles de pièces' }));
     const filters = within(templates.getByRole('group', { name: 'Nature' }));
     expect(filters.getByRole('button', { name: 'Toutes les natures' })).toHaveAttribute('aria-pressed', 'true');
     await user.click(filters.getByRole('button', { name: 'Services' }));

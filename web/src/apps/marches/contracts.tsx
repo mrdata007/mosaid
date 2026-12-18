@@ -264,7 +264,7 @@ export function NewContractDialog({ rec, onClose }: { rec: Tender; onClose: () =
       {err('notified', mk('dates.invalid'))}
       <Row labelKey={mk('contract.executionDays')}>{(id) => <input id={id} className="o-field__input" inputMode="numeric" aria-invalid={bad.days || undefined} value={f.days} onChange={(e) => set('days')(e.target.value)} />}</Row>
       {err('days', 'views:form.invalidNumber')}
-      <Row labelKey={mk('contract.termSet')} hint={mk('createContract.termSetHint')}>
+      <Row labelKey={mk('contract.termSet')} info={label(mk('createContract.termSetHint'))}>
         {(id) => (
           <select id={id} className="o-field__input" value={f.termSet} onChange={(e) => set('termSet')(e.target.value)}>
             <option value="">{label(mk('createContract.termSetDefault'))}</option>
