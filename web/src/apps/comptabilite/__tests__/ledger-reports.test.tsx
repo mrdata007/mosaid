@@ -182,13 +182,18 @@ it('reports no books before activation instead of showing zero balances', async 
   expect(calls(ledgerTrialBalance.name)).toHaveLength(0);
 });
 
+// 2026-12-18: the first-open-day rule stays written; the stock detail is behind the "i"
 it.each([
-  ['fr', 'Les factures fournisseurs et les dépenses datées dans un mois clôturé sont reportées au premier jour ouvert. Pour le stock, ce report s’applique si chaque mouvement est comptabilisé séparément. En mode mensuel, les mouvements de stock sont comptabilisés à la prochaine clôture mensuelle.'],
-  ['ar', 'تُرحَّل فواتير الموردين والمصاريف المؤرخة في شهر مقفل إلى أول يوم مفتوح. وينطبق ذلك على حركات المخزون عند تسجيل كل حركة على حدة. أما في الوضع الشهري، فتُسجَّل حركات المخزون عند الإقفال الشهري المقبل.'],
-] as const)('explains first-open-day posting and the monthly stock close on the read-only screen in %s', async (lang, text) => {
+  ['fr', 'Les factures fournisseurs et les dépenses datées dans un mois clôturé sont reportées au premier jour ouvert.', 'Information : Pièces datées dans un mois clôturé', 'Pour le stock, ce report s’applique si chaque mouvement est comptabilisé séparément. En mode mensuel, les mouvements de stock sont comptabilisés à la prochaine clôture mensuelle.'],
+  ['ar', 'تُرحَّل فواتير الموردين والمصاريف المؤرخة في شهر مقفل إلى أول يوم مفتوح.', 'معلومات: الوثائق المؤرخة في شهر مقفل', 'وينطبق ذلك على حركات المخزون عند تسجيل كل حركة على حدة. أما في الوضع الشهري، فتُسجَّل حركات المخزون عند الإقفال الشهري المقبل.'],
+] as const)('explains first-open-day posting and the monthly stock close on the read-only screen in %s', async (lang, text, button, info) => {
   await setLanguage(lang);
   const { calls } = mount('cloture-periode', [fixture(ledgerPeriods, [])]);
-  expect(await screen.findByText(text)).toBeVisible();
+  const note = await screen.findByText((_, el) => el?.classList.contains('o-pf-legal') === true && (el.firstChild?.textContent ?? '').trim() === text);
+  expect(note).toBeVisible();
+  expect(screen.getByText(info)).not.toBeVisible();
+  await userEvent.setup().click(screen.getByRole('button', { name: button }));
+  expect(screen.getByText(info)).toBeVisible();
   await waitFor(() => expect(calls('ledger.periods')).toHaveLength(1));
 });
 

@@ -5,6 +5,7 @@ import { useOp } from '../../api/query';
 import { formatBigIntMoney } from '../../i18n/format';
 import { formatDateValue } from '../../views/list/widgets';
 import { Loading } from '../../views/states/states';
+import { InfoHint } from '../../views/info/InfoHint';
 import '../../i18n/ns/accueil';
 import { Amount, Proof, Opening } from './CashProof';
 import { CashSimulation } from './CashSimulation';
@@ -74,6 +75,7 @@ function Projection({ data }: { data: CashProjection }) {
       <small>
         {t('cashWeeks.scope')}{space}
         {!data.payroll && t('cashWeeks.payroll')}{space}{!data.vat && t('cashWeeks.vat')}
+        <InfoHint label={t('cashWeeks.title')}>{t('cashWeeks.scopeInfo')}</InfoHint>
       </small>
       {(['late', 'undated'] as const).map(key => {
         const rows = data.excluded.filter(r => key === 'late' ? r.due !== null : r.due === null);

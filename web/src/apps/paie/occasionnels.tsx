@@ -614,7 +614,10 @@ function YearList() {
         }
       />
       <div className="o-content">
-        <p className="o-pa-help o-pa-intro">{t('occ.intro')}</p>
+        <p className="o-pa-help o-pa-intro">
+          {t('occ.intro')}
+          <InfoHint label={label(a.action.titleKey)}>{t('occ.introInfo')}</InfoHint>
+        </p>
         <details className="o-pa-help"><summary>{t('occWho')}</summary><p>{t('occExceptions')}</p></details>
         <nav className="o-pa-occ-years" aria-label={t('occ.year')}>
           <button type="button" className="o-btn o-btn--secondary" aria-label={t('occ.yearPrev')} disabled={year <= 2000} onClick={() => setYear(year - 1)}>

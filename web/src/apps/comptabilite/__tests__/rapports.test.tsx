@@ -250,7 +250,7 @@ describe('S6 Rapport de taxes', () => {
     renderAt('/a/comptabilite/rapport-taxes');
     const lines = await screen.findByRole('region', { name: 'TVA du mois' });
     expect(within(lines).getAllByText('TVA déductible')).toHaveLength(2);
-    expect(screen.queryByText(/Votre société est en base TTC/)).toBeNull();
+    expect(screen.queryByText(/Société en base TTC/)).toBeNull();
   });
   it("0727: on the 'ttc' basis the purchase side reads TVA non récupérable (incluse dans les coûts), with a plain note", async () => {
     renderAt('/a/comptabilite/rapport-taxes', { costBasis: 'ttc' });
@@ -258,7 +258,7 @@ describe('S6 Rapport de taxes', () => {
     await waitFor(() => expect(within(lines).getAllByText('TVA non récupérable (incluse dans les coûts)')).toHaveLength(2));
     expect(within(lines).queryByText('TVA déductible')).toBeNull();
     expect(within(lines).getByText('TVA collectée')).toBeInTheDocument();
-    expect(screen.getByText(/Votre société est en base TTC/)).toBeInTheDocument();
+    expect(screen.getByText(/Société en base TTC/)).toBeInTheDocument();
   });
   it('the month asked, each line in words, the server amounts, an unknown source as sent; no total', async () => {
     const { user, calls } = renderAt('/a/comptabilite/rapport-taxes');
@@ -351,8 +351,8 @@ describe('S6 Rapport de taxes', () => {
     const settled = await screen.findByRole('region', { name: 'TVA réglée dans le mois' });
     const notes = settled.querySelectorAll('.o-rp-opening-note');
     expect(notes).toHaveLength(2);
-    expect(flat(notes[0] as HTMLElement)).toBe("1 250,00 DH encaissés ce mois sur des factures d'avant Mosaid : leur TVA n'est pas calculée ici. Vérifiez avec votre comptable.");
-    expect(flat(notes[1] as HTMLElement)).toBe("800,00 DH réglés ce mois sur des factures fournisseurs d'avant Mosaid : leur TVA n'est pas calculée ici. Vérifiez avec votre comptable.");
+    expect(flat(notes[0] as HTMLElement)).toBe("1 250,00 DH encaissés ce mois sur des factures d'avant Mosaid : TVA non calculée ici, à vérifier avec votre comptable.");
+    expect(flat(notes[1] as HTMLElement)).toBe("800,00 DH réglés ce mois sur des factures fournisseurs d'avant Mosaid : TVA non calculée ici, à vérifier avec votre comptable.");
   });
 
   it('F5: hides opening note when totalCentimes is negative or zero', async () => {

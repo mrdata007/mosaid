@@ -6,7 +6,7 @@
   "cnssThird": "Vérifiez les salariés et les montants du fichier BDS avant son dépôt.",
   "noSlips": "Aucun bulletin validé",
   "slipCount": "Bulletins validés · {{n}}",
-  "emptyFile": "Un export peut être vide. Vérifiez la période et le contenu du fichier avant de le déposer.",
+  "emptyFile": "Un export peut être vide : vérifiez la période et le contenu du fichier avant de le déposer.",
   "reviewFile": "Fichier disponible · vérifications en attente",
   "singleMissing": "À saisir avant la première paie · {{name}}",
   "app": "Paie",
@@ -93,8 +93,8 @@
     "controle": "Contrôle"
   },
   "saisie": {
-    "intro": "Mosaid lit le pointage et les feuilles de temps validés au moment du calcul. Lancez un premier calcul pour voir ce qui a été lu, puis complétez ce que Mosaid ne peut pas savoir.",
-    "introComputed": "Complétez pour chaque personne ce que Mosaid ne peut pas savoir : jours payés, heures sup., primes, avances. Recalculez ensuite.",
+    "intro": "Lancez un premier calcul, puis complétez ce que Mosaid ne peut pas savoir.",
+    "introComputed": "Complétez pour chaque personne : jours payés, heures sup., primes, avances. Puis recalculez.",
     "readNow": "Lire le temps et calculer",
     "people": "Personnes payées ce mois",
     "empty": "Personne à payer ce mois",
@@ -105,7 +105,8 @@
     "blocking_one": "{{count}} point bloquant",
     "blocking_other": "{{count}} points bloquants",
     "notices_one": "{{count}} remarque",
-    "notices_other": "{{count}} remarques"
+    "notices_other": "{{count}} remarques",
+    "introInfo": "Mosaid lit le pointage et les feuilles de temps validés au moment du calcul."
   },
   "read": {
     "attendance": "Pointage validé : {{days}} jours et {{half}} demi-journées.",
@@ -123,7 +124,7 @@
     "cancel": "Annuler",
     "saved": "Saisie enregistrée. Recalculez la paie.",
     "how": "Payé : {{basis}} · Temps : {{source}}",
-    "backToDraft": "Cette paie est vérifiée : une nouvelle saisie la remet en brouillon. Il faudra recalculer et la faire vérifier à nouveau.",
+    "backToDraft": "Paie vérifiée : une nouvelle saisie la remet en brouillon, à recalculer et faire vérifier à nouveau.",
     "time": "Temps travaillé",
     "readLast": "Dernier calcul : {{read}}",
     "switchManual": "Saisir le temps à la main pour ce mois",
@@ -143,15 +144,15 @@
     "paidDays": "Jours payés",
     "paidLeaveDays": "Congé payé",
     "paidHolidayDays": "Jour férié payé",
-    "holidayEligibility": "Jour férié non travaillé (art. 219) : un journalier ou un horaire y a droit s'il a travaillé la veille, ou le nombre minimum de jours fixé par la loi le mois précédent. Vérifiez-le : ce n'est qu'un rappel.",
+    "holidayEligibility": "Férié non travaillé (art. 219) : un journalier ou un horaire y a droit s'il a travaillé la veille, ou le minimum légal de jours le mois précédent. À vérifier : simple rappel.",
     "workedHolidayDays": "Jour férié travaillé",
-    "workedHolidayHelp": "Ajoute +100 % du salaire du jour. Le jour lui-même est déjà compté dans le temps travaillé : il n'ajoute aucun jour déclaré à la CNSS.",
+    "workedHolidayHelp": "N'ajoute aucun jour déclaré à la CNSS.",
     "overtime": "Heures supplémentaires",
     "overtimeHelp": {
-      "attendance": "Le pointage compte toutes les heures sup. à +25 %. Indiquez ici celles qui sont de nuit ou un jour de repos : elles sont prises sur ce total.",
+      "attendance": "Indiquez ici celles de nuit ou d’un jour de repos : elles sont prises sur ce total.",
       "timesheets": "Indiquez la part des heures validées à payer en heures sup., selon leur majoration.",
       "manual": "Indiquez les heures sup. du mois selon leur majoration.",
-      "presence": "La présence journalière compte en heures sup. à +25 % le temps au-delà d'une journée. Indiquez ici celles qui sont de nuit ou un jour de repos : elles sont prises sur ce total."
+      "presence": "Indiquez ici celles de nuit ou d’un jour de repos : elles sont prises sur ce total."
     },
     "bucket": {
       "day": "Jour (+25 %)",
@@ -176,7 +177,7 @@
     "noRubric": "Aucune rubrique de prime active.",
     "acks": "Confirmations",
     "cnssMissingAck": "Je sais que cette personne n'a pas encore de n° CNSS : la payer quand même.",
-    "partialMonthAck": "Entrée ou sortie en cours de mois : je compte ce mois à la main (j'ai saisi les jours non payés, sans prorata automatique).",
+    "partialMonthAck": "Entrée ou sortie en cours de mois : jours non payés saisis à la main, sans prorata automatique.",
     "noTerms": "Pas de conditions de paie pour ce mois. Ajoutez-les dans la fiche de l'employé (onglet Paie).",
     "problem": {
       "reason": "Indiquez pourquoi le temps est saisi à la main.",
@@ -197,7 +198,12 @@
     "insuranceLine": "une part d'assurance",
     "insuranceHelp": "Retenue sur le net et déduite du revenu imposable.",
     "refundHelp": "Frais remboursés sur justificatifs : versés avec la paie, hors IR et CNSS.",
-    "exemptTag": "{{name}} (exonérée jusqu'au plafond légal)"
+    "exemptTag": "{{name}} (exonérée jusqu'au plafond légal)",
+    "overtimeInfo": {
+      "attendance": "Le pointage compte toutes les heures sup. à +25 %.",
+      "presence": "La présence journalière compte en heures sup. à +25 % le temps au-delà d'une journée."
+    },
+    "workedHolidayInfo": "Ajoute +100 % du salaire du jour. Le jour lui-même est déjà compté dans le temps travaillé."
   },
   "excluded": {
     "title_one": "Hors paie ({{count}})",
@@ -219,7 +225,7 @@
     "cardTitle": "Pas dans la paie de ce mois",
     "ack": "Je sais, continuer",
     "ackTitle": "Laisser {{name}} hors paie",
-    "ackText": "Cette personne a du temps validé ce mois mais elle n'est pas payée dans cette paie. Confirmez que c'est voulu (par exemple payée à part).",
+    "ackText": "Temps validé ce mois, mais pas payé dans cette paie. Confirmez que c'est voulu (par exemple payé à part).",
     "ackConfirm": "Confirmer",
     "acked": "Confirmé : recalculez pour en tenir compte."
   },
@@ -249,18 +255,18 @@
     "points": "Points à régler",
     "noPoints": "Aucun point bloquant.",
     "ratesTitle": "Taux non validés par le comptable",
-    "ratesText": "Le comptable de l’équipe Mosaid doit valider les règles suivantes avant que vous puissiez vérifier la paie. Seule cette équipe peut les modifier.",
+    "ratesText": "Le comptable de l’équipe Mosaid doit valider ces règles avant la vérification. Seule cette équipe peut les modifier.",
     "otherRate": "Autre règle de paie à valider",
     "reviewDraft": "Préparer une demande par e-mail à l’équipe Mosaid",
     "reviewSubject": "Règles de paie à valider pour {{period}}",
     "reviewMessage": "Bonjour, pouvez-vous vérifier ces règles de paie pour {{period}} ?\n{{rules}}",
-    "afterReview": "Après validation par Mosaid, les RH doivent revenir à l’étape 2 « Calcul » de ce mois, recalculer la paie puis ouvrir « Contrôle ».",
+    "afterReview": "Ensuite, revenez à l’étape 2 « Calcul », recalculez la paie puis ouvrez « Contrôle ».",
     "backToCalculation": "Ouvrir le calcul de ce mois",
     "decide": "Vérification",
     "check": "Marquer comme vérifiée",
-    "checkHelp": "Vous confirmez avoir relu les bulletins. Une nouvelle saisie ou un changement remettra la paie en brouillon.",
+    "checkHelp": "Vous confirmez avoir relu les bulletins. Toute nouvelle saisie la remet en brouillon.",
     "checkBlocked": "Impossible tant qu'il reste un point bloquant (voir plus haut).",
-    "noRight": "La vérification est faite par une personne qui a le droit « Vérifier la paie » (le gérant en général).",
+    "noRight": "Réservé au droit « Vérifier la paie » (en général le gérant).",
     "done": "Paie vérifiée.",
     "checked": "Paie vérifiée.",
     "checkedOn": "Vérifiée le {{when}}.",
@@ -268,8 +274,8 @@
     "post": "Valider la paie",
     "posted": "Paie validée.",
     "cancelled": "Cette paie a été annulée.",
-    "postHelp": "Valider enregistre les bulletins et l'écriture comptable. Le code PIN est demandé.",
-    "postNoRight": "La validation est faite par une personne qui a le droit « Valider la paie » (le gérant en général).",
+    "postHelp": "Enregistre les bulletins et l'écriture comptable. Code PIN demandé.",
+    "postNoRight": "Réservé au droit « Valider la paie » (en général le gérant).",
     "postDone": "Paie validée. Les bulletins de paie sont prêts.",
     "postedNext": "Étape suivante : payez les salaires. « Fichier de virement » ou « Enregistrer le paiement », juste en dessous."
   },
@@ -392,7 +398,7 @@
     "cancelled": "Annulé",
     "paidOnTitle": "Date de paiement",
     "paidOnLabel": "Paiement prévu le",
-    "paidOnHelp": "Le premier tirage conserve la date prévue. Imprimer ne règle aucun salaire. Chaque réimpression indique aussi les versements enregistrés et la date de règlement complet des salaires de la période.",
+    "paidOnHelp": "Le premier tirage garde cette date. Imprimer ne règle aucun salaire.",
     "print": "Imprimer le bulletin",
     "cancel": "Annuler",
     "missingTitle": "Le bulletin ne peut pas être fait. Il manque :",
@@ -404,7 +410,8 @@
       "employee_job": "l'emploi (métier) de l'employé",
       "employee_hired_on": "la date d'embauche de l'employé",
       "paid_on": "la date de paiement"
-    }
+    },
+    "paidOnInfo": "Chaque réimpression indique aussi les versements enregistrés et la date de règlement complet des salaires de la période."
   },
   "errors": {
     "parameter_missing": "Les taux légaux de ce mois ne sont pas encore chargés dans Mosaid. Contactez le support, puis recalculez.",
@@ -460,7 +467,7 @@
     "from": "À partir du mois",
     "employee": "Part salariale (%)",
     "employer": "Part patronale (%)",
-    "ratesHelp": "Les taux du contrat d'adhésion, par exemple 6 et 7,8. Laissez les deux vides s'il n'y a pas de contrat.",
+    "ratesHelp": "Par exemple 6 et 7,8. Laissez les deux vides sans contrat d'adhésion.",
     "productTitle": "Produit CIMR",
     "product": {
       "al_kamil": "Al Kamil",
@@ -495,15 +502,15 @@
     "laterRowsNote": "Un changement à partir d'un mois ne modifie pas les paramètres déjà enregistrés pour des mois plus tard.",
     "simtTitle": "Virements SIMT",
     "simtCurrent": "Code émetteur SIMT actuel : {{code}}.",
-    "simtNone": "Aucun code émetteur SIMT enregistré (nécessaire pour le format SIMT ; le CSV fonctionne sans).",
+    "simtNone": "Aucun code émetteur SIMT (requis pour le format SIMT ; le CSV fonctionne sans).",
     "simtCode": "Code émetteur SIMT (6 caractères)",
-    "simtHelp": "Code attribué par votre banque (6 chiffres ou lettres), requis pour générer un fichier SIMT type 34.",
+    "simtHelp": "6 chiffres ou lettres, donné par votre banque. Requis pour un fichier SIMT type 34.",
     "simtSave": "Enregistrer le code",
     "simtSaved": "Code émetteur SIMT enregistré.",
     "simtBad": "Le code émetteur SIMT doit contenir exactement 6 chiffres ou lettres."
   },
   "occ": {
-    "intro": "Pour un particulier extérieur au personnel rémunéré pour un travail ponctuel. Mosaid retient l’IR à la source et l’inscrit à payer à la DGI.",
+    "intro": "Mosaid retient l’IR à la source et l’inscrit à payer à la DGI.",
     "new": "Nouveau paiement",
     "year": "Année",
     "yearPrev": "Année précédente",
@@ -561,13 +568,13 @@
     "back": "Retour à la liste",
     "draftNote": "Brouillon : pas encore dans la comptabilité, pas de numéro.",
     "confirm": "Confirmer le paiement",
-    "confirmHelp": "Mosaid donne un numéro, enregistre la charge, l’IR à payer à la DGI et la sortie de la banque. Votre code PIN est demandé.",
+    "confirmHelp": "Mosaid numérote, enregistre la charge, l’IR à payer à la DGI et la sortie de banque. Code PIN demandé.",
     "confirmed": "Paiement confirmé.",
     "discard": "Supprimer le brouillon",
     "discardHelp": "Le brouillon est retiré de la liste. Rien n’est enregistré en comptabilité.",
     "discarded": "Brouillon supprimé.",
     "reverse": "Annuler ce paiement",
-    "reverseHelp": "Mosaid passe l’écriture inverse ; le numéro reste utilisé. Seul le gérant peut le faire, avec son code PIN.",
+    "reverseHelp": "Écriture inverse ; le numéro reste utilisé. Réservé au gérant, avec son code PIN.",
     "reason": "Motif de l’annulation",
     "reversed": "Paiement annulé.",
     "voucher": "Reçu (PDF)",
@@ -598,7 +605,8 @@
       "pin_required": "Votre code PIN est demandé.",
       "network": "Pas de connexion au serveur. Réessayez.",
       "other": "Mosaid n’a pas pu faire cela. Réessayez ; si cela continue, contactez le support."
-    }
+    },
+    "introInfo": "Pour un particulier extérieur au personnel, payé pour un travail ponctuel."
   },
   "payments": {
     "openButton": "Enregistrer le paiement",
@@ -643,7 +651,7 @@
     "executionDate": "Date d'exécution",
     "format": "Format du fichier",
     "formats": {
-      "simt34": "SIMT — Virement de salaires type 34 (à vérifier avec votre banque avant le premier envoi)",
+      "simt34": "SIMT — Virement de salaires type 34",
       "csv": "CSV configurable (selon la banque)"
     },
     "simtWarning": "Format SIMT type 34 : à vérifier avec votre banque avant le premier envoi (code émetteur requis dans Paramètres paie).",
@@ -688,7 +696,7 @@
     "reissueAmount": "Montant du dernier envoi : {{total}}.",
     "reissueConfirm": "Régénérer quand même",
     "void": "Annuler le fichier de virement",
-    "voidHelp": "À faire seulement si ce fichier n'a pas été envoyé à la banque. Une fois annulé, les personnes du fichier peuvent être payées autrement et un nouveau fichier peut être généré. L'annulation est gardée dans l'historique. Si la banque a exécuté une partie du fichier, enregistrez d'abord ce virement, puis annulez le fichier.",
+    "voidHelp": "Seulement si ce fichier n'a pas été envoyé à la banque. Si la banque en a exécuté une partie, enregistrez d'abord ce virement. Ensuite, ces personnes peuvent être payées autrement ; l'annulation reste dans l'historique.",
     "voidReason": "Motif",
     "voidConfirm": "Annuler le fichier",
     "voidClose": "Fermer",
@@ -727,7 +735,7 @@
   },
   "cnss": {
     "intro": "Le fichier de déclaration des salaires (BDS) à déposer sur Damancom en mode échange de fichiers. Chargez d’abord le préétabli du mois téléchargé sur Damancom ; Mosaid y ajoute les jours, le salaire réel et le salaire plafonné des paies validées.",
-    "verify": "À vérifier sur Damancom avant le premier dépôt : le format suit le cahier des charges CNSS de 2006, pas encore confirmé par un fichier accepté.",
+    "verify": "À vérifier sur Damancom avant le premier dépôt : format pas encore confirmé par un fichier accepté.",
     "month": "Mois déclaré",
     "monthPrev": "Mois précédent",
     "monthNext": "Mois suivant",
@@ -809,11 +817,12 @@
       "too_large": "Le fichier est trop volumineux.",
       "network": "Pas de connexion au serveur. Réessayez.",
       "other": "Mosaid n’a pas pu faire cela. Réessayez ; si cela continue, contactez le support."
-    }
+    },
+    "verifyInfo": "Le format suit le cahier des charges CNSS de 2006."
   },
   "dts": {
-    "intro": "L’état 9421 (déclaration des traitements et salaires) de l’année, tiré des paies validées. Mosaid prépare le fichier ; vous le déposez vous-même sur Simpl-IR avant le 1er mars.",
-    "verify": "À vérifier sur SIMPL-IR avant le premier dépôt : le format reprend un fichier déjà accepté par Simpl-IR ; restent à confirmer les personnes payées occasionnellement (et l’effectif total quand il y en a) et les salariés avec une carte de séjour.",
+    "intro": "Mosaid prépare le fichier ; vous le déposez vous-même sur Simpl-IR avant le 1er mars.",
+    "verify": "À vérifier sur SIMPL-IR avant le premier dépôt : les personnes payées occasionnellement (et l’effectif total quand il y en a) et les salariés avec une carte de séjour.",
     "download": "Télécharger le fichier (.xml)",
     "downloadZip": "Version .zip",
     "downloading": "Préparation du fichier…",
@@ -879,7 +888,7 @@
       "legalHelp": "Ces informations viennent de la fiche de la société.",
       "legalLink": "Modifier la fiche société",
       "commune": "Commune du siège",
-      "communeHelp": "Liste officielle DGI (annexe 2). Introuvable ? Choisissez « 000.00.00 AUTRES VILLES » et vérifiez dans votre espace Simpl-IR.",
+      "communeHelp": "Introuvable ? Choisissez « 000.00.00 AUTRES VILLES » et vérifiez dans votre espace Simpl-IR.",
       "communeSearch": "Chercher une commune (nom ou code)",
       "communeNone": "Aucune commune trouvée.",
       "communeResults": "Communes trouvées",
@@ -887,10 +896,11 @@
       "fax": "Fax (facultatif)",
       "owner": "Représentant légal",
       "ownerHelp": "Le gérant de la société (ou l’exploitant d’une entreprise individuelle) : la DGI demande son nom, son prénom et sa pièce d’identité.",
-      "ownerDocNumber": "Numéro de la pièce"
+      "ownerDocNumber": "Numéro de la pièce",
+      "communeInfo": "Liste officielle DGI (annexe 2)."
     },
     "identity": {
-      "help": "Comme sur la CIN, en lettres latines. Le numéro de la pièce est celui de la fiche de l’employé.",
+      "help": "Comme sur la CIN, en lettres latines.",
       "lastName": "Nom",
       "firstName": "Prénom",
       "docType": "Pièce d’identité",
@@ -902,11 +912,13 @@
       "idNumber": "N° de la pièce (fiche de l’employé) : {{number}}",
       "idNumberMissing": "Aucun numéro de pièce sur la fiche de l’employé : à saisir là-bas.",
       "taxId": "IF du salarié (facultatif)",
-      "taxIdHelp": "Seulement s’il en a un ; la plupart des salariés n’en ont pas.",
+      "taxIdHelp": "Seulement s’il en a un.",
       "ppr": "PPR (facultatif)",
       "pprHelp": "Fonctionnaires seulement.",
       "employeeNumber": "Matricule interne (facultatif)",
-      "employeeNumberHelp": "Chiffres seulement, par exemple 0042."
+      "employeeNumberHelp": "Chiffres seulement, par exemple 0042.",
+      "taxIdInfo": "La plupart des salariés n’en ont pas.",
+      "helpInfo": "Le numéro de la pièce est celui de la fiche de l’employé."
     },
     "people": {
       "title": "Salariés",
@@ -998,10 +1010,13 @@
       "unknownRecap": "Point ouvert : les versements IR sont rangés par mois de paie de l’année déclarée (pas par date de paiement).",
       "unknownDates": "Point ouvert : les dates que Mosaid ne connaît pas (statut CFC, permis d’habiter, autorisation de construire) ne sont pas écrites dans le fichier.",
       "unknownSchema": "Point ouvert : la DGI ne publie pas son schéma XML ; les champs obligatoires et les longueurs ne seront connus qu’au premier dépôt."
-    }
+    },
+    "introInfo": "L’état 9421 (déclaration des traitements et salaires) de l’année, tiré des paies validées.",
+    "verifyLabel": "Format du fichier",
+    "verifyInfo": "Le format reprend un fichier déjà accepté par Simpl-IR."
   },
   "reprise": {
-    "intro": "Vous commencez la paie Mosaid en cours d'année ? Saisissez pour chaque salarié ce que l'ancienne paie a déjà payé et retenu depuis janvier. L'IR cumulé, les frais professionnels et la déclaration 9421 continuent l'année. Rien n'est passé en comptabilité, en banque ni à la CNSS.",
+    "intro": "Saisissez pour chaque salarié ce que l'ancienne paie a déjà payé et retenu depuis janvier. Rien n'est passé en comptabilité, en banque ni à la CNSS.",
     "year": "Année",
     "yearPrev": "Année précédente",
     "yearNext": "Année suivante",
@@ -1059,7 +1074,7 @@
       "familyDeductedCentimes": "Réductions pour charges de famille déduites depuis janvier"
     },
     "csv": "Import pour plusieurs salariés",
-    "csvHelp": "Téléchargez le modèle (une ligne par salarié à saisir, mêmes colonnes que le formulaire, séparateur « ; »), remplissez-le, puis importez-le.",
+    "csvHelp": "Téléchargez le modèle, remplissez-le, puis importez-le.",
     "template": "Télécharger le modèle",
     "csvPick": "Fichier CSV rempli",
     "csvHeader": "Ce fichier n'a pas les colonnes du modèle.",
@@ -1089,13 +1104,15 @@
     "noneAll": "Confirmer l’absence de paie",
     "noneAllHelp": "Mosaid fait toute la paie de l'année (personne n'a été payé ailleurs avant) ? Une seule action pour tous ceux qui restent à saisir.",
     "noneAllConfirm": "Je confirme qu’aucune paie n’a été versée avant Mosaid en {{year}} pour {{names}}.",
-    "noneAllSaved": "Absence de paie enregistrée ({{n}})."
+    "noneAllSaved": "Absence de paie enregistrée ({{n}}).",
+    "introInfo": "Pour commencer la paie Mosaid en cours d'année : l'IR cumulé, les frais professionnels et la déclaration 9421 continuent l'année.",
+    "csvInfo": "Une ligne par salarié à saisir, mêmes colonnes que le formulaire, séparateur « ; »."
   },
   "post": {
     "title": "Valider la paie de {{month}} ?",
     "text_one": "{{count}} personne sera payée. Net total à payer :",
     "text_other": "{{count}} personnes seront payées. Net total à payer :",
-    "pin": "Les bulletins et l'écriture comptable sont créés. Après validation, la paie ne peut plus être modifiée (seul le propriétaire peut l'annuler, avec son PIN).",
+    "pin": "Les bulletins et l'écriture comptable sont créés. Ensuite, la paie n'est plus modifiable (seul le propriétaire peut l'annuler, avec son PIN).",
     "confirm": "Valider la paie",
     "cancel": "Pas maintenant"
   }

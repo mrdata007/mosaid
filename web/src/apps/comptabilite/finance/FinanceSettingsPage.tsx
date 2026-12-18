@@ -17,6 +17,7 @@ import { ApiFailure } from '../../../api/errors';
 import { refreshAfterWrite, useApiClient, useOp } from '../../../api/query';
 import { formatDateValue } from '../../../views/list/widgets';
 import { Loading, useToast } from '../../../views/states/states';
+import { InfoHint } from '../../../views/info/InfoHint';
 import './finance.css';
 
 const WEEKDAYS = [1, 2, 3, 4, 5, 6, 7] as const;
@@ -125,7 +126,10 @@ export function FinanceSettingsPage() {
       )}
 
       <section className="mo-fin-card">
-        <h2>{t('financeAgent.settings.switchLabel')}</h2>
+        <h2>
+          {t('financeAgent.settings.switchLabel')}
+          <InfoHint label={t('financeAgent.settings.switchLabel')}>{t('financeAgent.settings.switchInfo')}</InfoHint>
+        </h2>
         <p className="mo-fin-asof">{t('financeAgent.settings.switchHelp')}</p>
         <div className="mo-fin-btn-group">
           {!d.enabled ? (

@@ -14,6 +14,7 @@ import { useLabel, usePermissions } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
 import { formatDateValue } from '../../views/list/widgets';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
+import { InfoHint } from '../../views/info/InfoHint';
 import type { LabelKey } from '../registry';
 import { Dialog } from '../../views/dialog/Dialog';
 import { RefusalLine, useActiveBankAccounts, useMoneyWrite } from './money';
@@ -225,6 +226,7 @@ export function PaiementsProposes() {
       <div className="o-content o-pf-content">
         <p className="o-pf-legal" role="note">
           {label(k(canDecide ? 'note' : 'noteReadOnly'))}
+          <InfoHint label={label(a.action.titleKey)}>{label(k('noteInfo'))}</InfoHint>
         </p>
         {body}
       </div>

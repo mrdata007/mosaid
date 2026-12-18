@@ -13,6 +13,7 @@ import { useLabel, usePermissions } from '../../../shell/context';
 import { ControlPanel } from '../../../views/ControlPanel';
 import { DateInput } from '../../../views/form/DateInput';
 import { ErrorState, Loading } from '../../../views/states/states';
+import { InfoHint } from '../../../views/info/InfoHint';
 import { useOpenable } from '../../links';
 import { todayIso } from '../money';
 import { closeKey as k, messageKey, useLedgerCommand } from './commands';
@@ -251,7 +252,12 @@ export function ClosePeriod() {
     <div className="o-pf-view mo-books" data-bureau="books" data-report="close">
       <ControlPanel start={<Breadcrumbs crumbs={action.crumbs} />} />
       <div className="o-content o-pf-content">
-        {settings.data?.live && <p className="o-pf-legal">{label(k('latePosting'))}</p>}
+        {settings.data?.live && (
+          <p className="o-pf-legal">
+            {label(k('latePosting'))}
+            <InfoHint label={label(k('latePostingLabel'))}>{label(k('latePostingInfo'))}</InfoHint>
+          </p>
+        )}
         {typeof target === 'string' && target.startsWith('/a/comptabilite/') && <Link className="o-link" to={target}>{label('compta:backReport')}</Link>}
         {settings.isPending ? <Loading /> : settings.isError ? <ErrorState error={settings.error} onRetry={() => void settings.refetch()} /> :
           settings.data.live ? <Periods settings={settings.data} rights={rights} /> :

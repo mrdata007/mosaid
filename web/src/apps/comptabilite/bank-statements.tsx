@@ -19,6 +19,7 @@ import { DateInput } from '../../views/form/DateInput';
 import { FilePicker } from '../../views/form/FilePicker';
 import { ControlPanel } from '../../views/ControlPanel';
 import { ErrorState, Loading } from '../../views/states/states';
+import { InfoHint } from '../../views/info/InfoHint';
 import { formatDateValue } from '../../views/list/widgets';
 
 import { BankAccountDialog } from './bank-accounts';
@@ -210,12 +211,15 @@ function EntryGrid({ first, accounts, onSaved, canManageAccounts }: { first: boo
             onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (file) { setFileName(file.name); void preview(file); } }} />
         </div>
         {uploadError != null && <ErrorState error={uploadError} />}
-        <label className="o-bank-entry__field o-bank-entry__grid">
-          <span className="o-bank-entry__label">{t('grid')}</span>
-          <span className="o-bank-entry__hint">{t('gridExample')}</span>
-          <textarea ref={rowsInput} className="o-field__input" name="rows" rows={6} value={grid} disabled={loading} onChange={e => setGrid(e.target.value)}
+        <div className="o-bank-entry__field o-bank-entry__grid">
+          <span className="o-bank-entry__label">
+            <label htmlFor={`${ids}-rows`}>{t('grid')}</label>
+            <InfoHint label={t('grid')}>{t('gridExample')}</InfoHint>
+          </span>
+          <span className="o-bank-entry__hint" id={`${ids}-rows-format`}>{t('gridFormat')}</span>
+          <textarea ref={rowsInput} id={`${ids}-rows`} aria-describedby={`${ids}-rows-format`} className="o-field__input" name="rows" rows={6} value={grid} disabled={loading} onChange={e => setGrid(e.target.value)}
             aria-invalid={lineIssues.length > 0 || headerIssues.includes('empty') || undefined} />
-        </label>
+        </div>
         {(headerIssues.length > 0 || lineIssues.length > 0) && (
           <div role="alert" className="o-bank-entry__issues">
             <p>{t('invalidGrid')}</p>

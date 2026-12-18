@@ -11,6 +11,7 @@ import { Breadcrumbs, useAction } from '../../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../../shell/context';
 import { ControlPanel } from '../../../views/ControlPanel';
 import { Empty, ErrorState, Loading } from '../../../views/states/states';
+import { InfoHint } from '../../../views/info/InfoHint';
 import { todayIso } from '../money';
 import type { LabelKey } from '../../registry';
 import { messageKey, useLedgerCommand } from './commands';
@@ -91,7 +92,10 @@ function ReturnPeriod({ f, state }: { f: Filing; state: ReturnType<typeof filing
   const error = messageKey(cmd.error);
   return (
     <>
-      <p className="o-pf-legal">{label(k(filed ? 'frozen' : 'preview'))}</p>
+      <p className="o-pf-legal">
+        {label(k(filed ? 'frozen' : 'preview'))}
+        {!filed && <InfoHint label={label('compta:menu.declaration-tva')}>{label(k('previewInfo'))}</InfoHint>}
+      </p>
       {warned && <p role="alert">{label(k('warning'))}</p>}
       <FiguresTable rows={figures} />
       <h2>{label(k('deductions'))}</h2>

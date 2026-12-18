@@ -43,6 +43,14 @@ it('opens exact source lines separately from the declaration and the CNSS transf
   await user.click(screen.getByText(/Reste estimé/));
   expect(screen.getByText(/Virement enregistré/)).toHaveTextContent('22,01 DH');
   expect(screen.getByText(/Aucune date officielle/)).toBeVisible();
+  // 2026-12-18: the legal basis and the CNSS rule open from the "i"; the caution stays written
+  expect(screen.getByText(/^À vérifier : jours fériés/)).toBeVisible();
+  const basis = screen.getByText(/CGI 2026, articles 110, 111 et 163/);
+  expect(basis).not.toBeVisible();
+  await user.click(screen.getByRole('button', { name: 'Information : Télédéclaration · date de base' }));
+  expect(basis).toBeVisible();
+  await user.click(screen.getByRole('button', { name: 'Information : Cotisations CNSS' }));
+  expect(screen.getByText('Seuls les virements enregistrés sur chaque paie validée sont déduits.')).toBeVisible();
 });
 
 it('renders the Arabic calendar caveat and never substitutes zero or shows hidden payroll', async () => {

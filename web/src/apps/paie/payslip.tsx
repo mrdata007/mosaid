@@ -15,6 +15,7 @@ import { Money } from '../../i18n/Money';
 import { Dialog } from '../../views/dialog/Dialog';
 import { DateInput } from '../../views/form/DateInput';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
+import { InfoHint } from '../../views/info/InfoHint';
 import { refusalOf, type RefusalCode, type Run } from './logic';
 import { Chip, RefusalLine } from './ui';
 
@@ -116,9 +117,12 @@ export function PayslipPdfButton({ payslipId, describedBy }: { payslipId: string
         >
           <div className="o-pa-form">
             <div className="o-field o-pa-field">
-              <label className="o-field__label" htmlFor={dateId}>
-                {t('payslip.paidOnLabel')}
-              </label>
+              <div className="o-field__head">
+                <label className="o-field__label" htmlFor={dateId}>
+                  {t('payslip.paidOnLabel')}
+                </label>
+                <InfoHint label={t('payslip.paidOnLabel')}>{t('payslip.paidOnInfo')}</InfoHint>
+              </div>
               <div className="o-field__value">
                 <DateInput id={dateId} value={paidOn} onChange={setPaidOn} required formatHint />
               </div>

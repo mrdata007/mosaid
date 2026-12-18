@@ -9,7 +9,7 @@
     "debit": "Débits",
     "encaissement": "Encaissements",
     "base": "Télédéclaration · date de base",
-    "calendar": "Fin du mois suivant la période selon le CGI 2026, articles 110, 111 et 163. Vérifiez les jours fériés ou non ouvrables, les reports et les changements de loi.",
+    "calendar": "À vérifier : jours fériés ou non ouvrables, reports et changements de loi.",
     "missing": "Estimation indisponible. Les saisies sont absentes ou à vérifier.",
     "net": "Écart de TVA",
     "formula": "TVA collectée moins TVA déductible, avant reports de crédit et autres ajustements.",
@@ -19,9 +19,9 @@
     "declared": "Déclaration enregistrée",
     "due": "Montant déclaré à payer",
     "credit": "Crédit déclaré",
-    "unlinked": "Reste à payer inconnu. Les règlements ne sont pas reliés à la période de TVA. La déclaration se fait séparément.",
+    "unlinked": "Reste à payer inconnu : les règlements ne sont pas reliés à la période de TVA. La déclaration se fait séparément.",
     "cnss": "Cotisations CNSS",
-    "noDate": "Aucune date officielle affichée. Seuls les virements enregistrés sur chaque paie validée sont déduits.",
+    "noDate": "Aucune date officielle affichée.",
     "empty": "Aucune paie validée à présenter.",
     "unknown": "Reste à vérifier",
     "remaining": "Reste estimé",
@@ -30,10 +30,12 @@
     "contribution": "Cotisation comptabilisée",
     "noTransfer": "Aucun virement enregistré pour cette paie.",
     "transfer": "Virement enregistré",
-    "cheque": "Un chèque CNSS reste à rapprocher. Son encaissement ou son affectation à cette paie est à vérifier.",
+    "cheque": "Chèque CNSS à rapprocher : encaissement ou affectation à cette paie à vérifier.",
     "error": "Données indisponibles.",
     "retry": "Réessayer",
-    "restricted": "Cette vue nécessite un accès aux données de toute l’entreprise."
+    "restricted": "Cette vue nécessite un accès aux données de toute l’entreprise.",
+    "calendarInfo": "Fin du mois suivant la période (CGI 2026, articles 110, 111 et 163).",
+    "noDateInfo": "Seuls les virements enregistrés sur chaque paie validée sont déduits."
   },
   "moneyReceivables": {
     "title": "Créances clients",
@@ -111,7 +113,7 @@
     "postedInvoices": "Factures clients validées",
     "recordedInstruments": "Chèques et LCN enregistrés",
     "progress": "{{current}} sur {{threshold}}",
-    "openingBalances": "Le nombre d’impayés peut être différent. Les factures validées que vous pouvez consulter comptent, même si elles sont réglées. Les soldes d’ouverture sont exclus, tout comme les factures datées après aujourd’hui.",
+    "openingBalances": "Ce nombre peut différer du nombre d’impayés : les factures validées que vous pouvez consulter comptent, même réglées. Soldes d’ouverture et factures datées après aujourd’hui exclus.",
     "progressUnavailable": "Décompte indisponible. Actualisez le résumé.",
     "requestAccess": "Demandez au responsable l’accès aux factures clients pour activer le résumé.",
     "quiet": "Aucune échéance à signaler dans les données saisies.",
@@ -211,28 +213,29 @@
     "once": "Une seule fois",
     "weekly": "Chaque semaine",
     "monthly": "Chaque mois",
-    "monthEnd": "Si le jour choisi manque, le paiement tombe le dernier jour du mois. Le mois suivant reprend le jour choisi si possible.",
+    "monthEnd": "Jour absent du mois : le paiement tombe le dernier jour du mois, puis reprend le jour choisi.",
     "invalidDate": "Choisissez une date dans les 13 semaines affichées.",
     "invalidAmount": "Saisissez un montant positif avec 16 chiffres maximum avant la virgule et 2 après.",
     "missing": "Le minimum ne peut pas être estimé sans soldes journaliers complets.",
     "total": "Sorties simulées sur 13 semaines",
     "added": "Sortie simulée",
     "minimum": "Solde de fin de journée le plus bas",
-    "first": "Première date du minimum sur les 13 semaines. Ouvrez un montant pour voir le détail.",
+    "first": "Ouvrez un montant pour voir le détail.",
     "before": "Avant",
-    "after": "Après"
+    "after": "Après",
+    "firstInfo": "Première date du minimum sur les 13 semaines."
   },
   "cashWeeks": {
     "title": "Prévision de trésorerie (13 semaines)",
     "disabled": "La prévision de trésorerie est désactivée pour cette entreprise.",
     "refresh": "Actualiser",
     "error": "Impossible de lire la prévision.",
-    "scope": "Projection sur les flux visibles et datés. Les chèques émis sont comptés dès aujourd’hui. Les retards et les lignes sans échéance restent à part.",
+    "scope": "Chèques émis comptés dès aujourd’hui ; retards et lignes sans échéance à part.",
     "bank": "Solde bancaire manquant, futur ou vieux de plus de 7 jours. Seuls les flux connus sont affichés.",
     "bankDay": "Date du solde bancaire",
-    "paper": "Des effets de paie sont en retard ou sans échéance. Le groupe concerné et les soldes prévus sont masqués.",
+    "paper": "Effets de paie en retard ou sans échéance : leur groupe et les soldes prévus sont masqués.",
     "empty": "Aucun flux daté sur cette période. Les factures, chèques, LCN et charges saisis avec une échéance apparaîtront ici.",
-    "partial": "Certaines données sont hors de votre accès ou de votre formule. Seuls les flux visibles sont affichés, sans solde global.",
+    "partial": "Données en partie hors de votre accès ou de votre formule : flux visibles seulement, sans solde global.",
     "payroll": "Paie non incluse.",
     "vat": "TVA non incluse.",
     "opening": "Solde de départ",
@@ -266,7 +269,8 @@
       "payroll_cnss": "CNSS",
       "payroll_ir": "IR sur salaires",
       "payroll_other": "Autres versements de paie"
-    }
+    },
+    "scopeInfo": "Projection sur les flux visibles et datés."
   },
   "bankGaps": {
     "error": "Impossible de charger le rapprochement bancaire.",
@@ -553,7 +557,7 @@
     "empty": "Aucun résultat visible.",
     "error": "Impossible de charger les marges.",
     "back": "Changer de sélection",
-    "hint": "Depuis le début. Ventes facturées HT moins les avoirs comptabilisés. Seuls les coûts enregistrés sont déduits.",
+    "hint": "Depuis le début",
     "basis": {
       "ht": "Coûts HT",
       "ttc": "Coûts TTC"
@@ -563,8 +567,8 @@
     "costs": "Coûts documentés",
     "missing": "Non disponible",
     "proof": "Justificatifs",
-    "product": "La marge déduit la valeur des livraisons facturées et tient compte des retours liés aux avoirs. Les coûts de fabrication sont présentés à part. La sous-traitance sans lien direct reste hors du calcul.",
-    "price": "Prix pour 100 unités de base sur les factures fournisseurs confirmées, de la plus récente à la plus ancienne.",
+    "product": "La marge déduit la valeur des livraisons facturées et tient compte des retours liés aux avoirs. Les coûts de fabrication sont présentés à part.",
+    "price": "Prix pour 100 unités de base",
     "minutes": "minutes",
     "hours": "h",
     "run": "Fabrication · hors calcul",
@@ -596,7 +600,10 @@
       "noSales": "Aucune vente facturée visible.",
       "noCosts": "Aucun coût vérifiable.",
       "unreconciled": "Les coûts détaillés ne correspondent pas au total du projet."
-    }
+    },
+    "hintInfo": "Ventes facturées HT moins les avoirs comptabilisés. Seuls les coûts enregistrés sont déduits.",
+    "priceInfo": "D’après les factures fournisseurs confirmées, de la plus récente à la plus ancienne.",
+    "productNote": "Sous-traitance sans lien direct : hors du calcul de la marge."
   },
   "exposure": {
     "menu": "Chèques et LCN",

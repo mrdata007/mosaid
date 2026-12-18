@@ -4,6 +4,7 @@ import { useOp } from '../../api/query';
 import { formatBigIntMoney } from '../../i18n/format';
 import { formatDateValue } from '../../views/list/widgets';
 import { Loading } from '../../views/states/states';
+import { InfoHint } from '../../views/info/InfoHint';
 import '../../i18n/ns/accueil';
 import './tax-social.css';
 
@@ -21,7 +22,10 @@ function Vat({ vat }: Pick<TaxSocialReport, 'vat'>) {
     <>
       <p>{t(`taxSocial.${vat.period}`)}{sep}{t(`taxSocial.${vat.regime}`)}</p>
       <strong><bdi dir="ltr">{formatDateValue(vat.start)}{range}{formatDateValue(vat.end)}</bdi></strong>
-      <p>{t('taxSocial.base')}{sep}<bdi dir="ltr">{formatDateValue(vat.baseDate)}</bdi></p>
+      <p>
+        {t('taxSocial.base')}{sep}<bdi dir="ltr">{formatDateValue(vat.baseDate)}</bdi>
+        <InfoHint label={t('taxSocial.base')}>{t('taxSocial.calendarInfo')}</InfoHint>
+      </p>
       <small>{t('taxSocial.calendar')}</small>
       {vat.estimate === null ? <p>{t('taxSocial.missing')}</p> : (
         <details>
@@ -55,7 +59,10 @@ function Contributions({ cnss }: { cnss: NonNullable<TaxSocialReport['cnss']> })
   const { t } = useTranslation('accueil');
   return (
     <section>
-      <h3>{t('taxSocial.cnss')}</h3>
+      <h3>
+        {t('taxSocial.cnss')}
+        <InfoHint label={t('taxSocial.cnss')}>{t('taxSocial.noDateInfo')}</InfoHint>
+      </h3>
       <small>{t('taxSocial.noDate')}</small>
       {!cnss.length && <p>{t('taxSocial.empty')}</p>}
       {cnss.map(run => (

@@ -23,6 +23,7 @@ import { ArrowRightIcon, CalendarViewIcon, PlusIcon } from '../../views/icons';
 import { Dialog } from '../../views/dialog/Dialog';
 import { MonthInput } from '../../views/form/MonthInput';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
+import { InfoHint } from '../../views/info/InfoHint';
 import { AckExcludedDialog, FillDialog, useEventFor, usePartialMonthText, useTimeReadText, useWrite } from './fill';
 import {
   blockingOf,
@@ -135,13 +136,15 @@ function OpenMonthDialog({ rows, onClose, onOpened }: { rows: RunRow[]; onClose:
     >
       <div className="o-pa-form">
         <div className="o-field o-pa-field">
-          <label className="o-field__label" htmlFor="pa-open-month">
-            {t('open.month')}
-          </label>
+          <div className="o-field__head">
+            <label className="o-field__label" htmlFor="pa-open-month">
+              {t('open.month')}
+            </label>
+            <InfoHint label={t('open.month')}>{t('open.help')}</InfoHint>
+          </div>
           <div className="o-field__value">
             <MonthInput id="pa-open-month" invalid={bad} value={text} onChange={(v) => (setText(v), setBad(false), write.clear())} />
           </div>
-          <p className="o-pa-help">{t('open.help')}</p>
         </div>
         {bad && (
           <p className="o-pa-note" data-tone="danger" role="alert">
@@ -390,7 +393,10 @@ function SaisieStep({ run, editable, personTo, onFill, onAck }: { run: Run; edit
   const excluded = run.people.filter((p) => p.excludedReason !== null);
   return (
     <div className="o-pa-step-body">
-      <p className="o-pa-help">{t(run.computedAt ? 'saisie.introComputed' : 'saisie.intro')}</p>
+      <p className="o-pa-help">
+        {t(run.computedAt ? 'saisie.introComputed' : 'saisie.intro')}
+        <InfoHint label={t('saisie.people')}>{t('saisie.introInfo')}</InfoHint>
+      </p>
       <StaleNote run={run} />
       {editable && <ComputeButton run={run} label={t(run.computedAt ? 'calcul.again' : 'saisie.readNow')} />}
       {paid.length === 0 ? (
@@ -440,8 +446,9 @@ function ChangesCard({ changes, hasPrev, prevName, personTo, run }: { changes: C
   const { t } = useTranslation('paie');
   return (
     <section className="o-pa-card" aria-labelledby="pa-changes">
-      <h3 id="pa-changes" className="o-pa-card__title">
-        {t('changes.title')}
+      <h3 className="o-pa-card__title">
+        <span id="pa-changes">{t('changes.title')}</span>
+        {hasPrev && run.computedAt && changes.length > 0 && <InfoHint label={t('changes.title')}>{t('changes.ribHint')}</InfoHint>}
       </h3>
       {!hasPrev ? (
         <p className="o-pa-help">{t('changes.first')}</p>
@@ -462,7 +469,6 @@ function ChangesCard({ changes, hasPrev, prevName, personTo, run }: { changes: C
               </li>
             ))}
           </ul>
-          <p className="o-pa-help">{t('changes.ribHint')}</p>
         </>
       )}
     </section>
