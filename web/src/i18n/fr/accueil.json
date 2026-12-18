@@ -230,7 +230,7 @@
     "disabled": "La prévision de trésorerie est désactivée pour cette entreprise.",
     "refresh": "Actualiser",
     "error": "Impossible de lire la prévision.",
-    "scope": "Projection sur les flux visibles et datés. Les chèques émis sont comptés dès aujourd’hui. Les retards et les lignes sans échéance restent à part.",
+    "scope": "Chèques émis comptés dès aujourd’hui ; retards et lignes sans échéance à part.",
     "bank": "Solde bancaire manquant, futur ou vieux de plus de 7 jours. Seuls les flux connus sont affichés.",
     "bankDay": "Date du solde bancaire",
     "paper": "Effets de paie en retard ou sans échéance : leur groupe et les soldes prévus sont masqués.",
@@ -269,7 +269,8 @@
       "payroll_cnss": "CNSS",
       "payroll_ir": "IR sur salaires",
       "payroll_other": "Autres versements de paie"
-    }
+    },
+    "scopeInfo": "Projection sur les flux visibles et datés."
   },
   "bankGaps": {
     "error": "Impossible de charger le rapprochement bancaire.",
@@ -566,7 +567,7 @@
     "costs": "Coûts documentés",
     "missing": "Non disponible",
     "proof": "Justificatifs",
-    "product": "La marge déduit la valeur des livraisons facturées et tient compte des retours liés aux avoirs. Les coûts de fabrication sont présentés à part. La sous-traitance sans lien direct reste hors du calcul.",
+    "product": "La marge déduit la valeur des livraisons facturées et tient compte des retours liés aux avoirs. Les coûts de fabrication sont présentés à part.",
     "price": "Prix pour 100 unités de base",
     "minutes": "minutes",
     "hours": "h",
@@ -601,7 +602,8 @@
       "unreconciled": "Les coûts détaillés ne correspondent pas au total du projet."
     },
     "hintInfo": "Ventes facturées HT moins les avoirs comptabilisés. Seuls les coûts enregistrés sont déduits.",
-    "priceInfo": "D’après les factures fournisseurs confirmées, de la plus récente à la plus ancienne."
+    "priceInfo": "D’après les factures fournisseurs confirmées, de la plus récente à la plus ancienne.",
+    "productNote": "Sous-traitance sans lien direct : hors du calcul de la marge."
   },
   "exposure": {
     "menu": "Chèques et LCN",

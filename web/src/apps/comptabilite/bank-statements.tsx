@@ -216,7 +216,8 @@ function EntryGrid({ first, accounts, onSaved, canManageAccounts }: { first: boo
             <label htmlFor={`${ids}-rows`}>{t('grid')}</label>
             <InfoHint label={t('grid')}>{t('gridExample')}</InfoHint>
           </span>
-          <textarea ref={rowsInput} id={`${ids}-rows`} className="o-field__input" name="rows" rows={6} value={grid} disabled={loading} onChange={e => setGrid(e.target.value)}
+          <span className="o-bank-entry__hint" id={`${ids}-rows-format`}>{t('gridFormat')}</span>
+          <textarea ref={rowsInput} id={`${ids}-rows`} aria-describedby={`${ids}-rows-format`} className="o-field__input" name="rows" rows={6} value={grid} disabled={loading} onChange={e => setGrid(e.target.value)}
             aria-invalid={lineIssues.length > 0 || headerIssues.includes('empty') || undefined} />
         </div>
         {(headerIssues.length > 0 || lineIssues.length > 0) && (

@@ -438,7 +438,10 @@ function IdentityDialog({ row, onClose }: { row: Identity; onClose: () => void }
       ]}
     >
       <div className="o-pa-occ-form">
-        <p className="o-pa-help">{t('dts.identity.help')}</p>
+        <p className="o-pa-help">
+          {t('dts.identity.help')}
+          <InfoHint label={t('dts.identity.docType')}>{t('dts.identity.helpInfo')}</InfoHint>
+        </p>
         <Field id={`${id}-last`} label={t('dts.identity.lastName')} bad={tried && bad.last}>
           <input id={`${id}-last`} className="o-field__input" autoComplete="off" aria-invalid={(tried && bad.last) || undefined} value={last} onChange={(e) => setLast(e.target.value)} />
         </Field>
@@ -455,7 +458,7 @@ function IdentityDialog({ row, onClose }: { row: Identity; onClose: () => void }
         <p className="o-pa-help">
           {row.idNumber ? t('dts.identity.idNumber', { number: row.idNumber }) : t('dts.identity.idNumberMissing')}
         </p>
-        <Field id={`${id}-if`} label={t('dts.identity.taxId')} info={t('dts.identity.taxIdHelp')}>
+        <Field id={`${id}-if`} label={t('dts.identity.taxId')} help={t('dts.identity.taxIdHelp')} info={t('dts.identity.taxIdInfo')}>
           <input id={`${id}-if`} className="o-field__input" dir="ltr" inputMode="numeric" autoComplete="off" value={taxId} onChange={(e) => setTaxId(e.target.value)} />
         </Field>
         <Field id={`${id}-ppr`} label={t('dts.identity.ppr')} help={t('dts.identity.pprHelp')}>

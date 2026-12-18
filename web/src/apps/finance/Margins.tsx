@@ -89,6 +89,7 @@ function Detail({ data, scope }: { data: MarginDetail; scope: MarginScope }) {
       {scope === 'price' ? (
         <Rows rows={data.rows} unit={data.unit} />
       ) : <>
+        {product && <p>{t('margins.productNote')}</p>}
         <details open>
           <summary>{t('margins.margin')}{dot}<Amount value={data.margin} /></summary>
           <details>

@@ -325,7 +325,7 @@ function FillForm({ run, person, basis, termsSource, onClose }: { run: Run; pers
               {t('fill.holidayEligibility')}
             </p>
           )}
-          <Field id={`${id}-wh`} label={t('fill.workedHolidayDays')} info={t('fill.workedHolidayHelp')} bad={bad('workedHolidayDays')}>
+          <Field id={`${id}-wh`} label={t('fill.workedHolidayDays')} help={t('fill.workedHolidayHelp')} info={t('fill.workedHolidayInfo')} bad={bad('workedHolidayDays')}>
             <NumberInput id={`${id}-wh`} value={d.workedHolidayDays} bad={bad('workedHolidayDays')} onChange={(v) => set({ workedHolidayDays: v })} />
           </Field>
           <p className="o-pa-help">{t('fill.halfHelp')}</p>

@@ -73,8 +73,9 @@ function Projection({ data }: { data: CashProjection }) {
       {data.bankDay && <small>{t('cashWeeks.bankDay')}{space}<bdi dir="ltr">{formatDateValue(data.bankDay)}</bdi></small>}
       {!hasFlows && <p>{t('cashWeeks.empty')}</p>}
       <small>
+        {t('cashWeeks.scope')}{space}
         {!data.payroll && t('cashWeeks.payroll')}{space}{!data.vat && t('cashWeeks.vat')}
-        <InfoHint label={t('cashWeeks.title')}>{t('cashWeeks.scope')}</InfoHint>
+        <InfoHint label={t('cashWeeks.title')}>{t('cashWeeks.scopeInfo')}</InfoHint>
       </small>
       {(['late', 'undated'] as const).map(key => {
         const rows = data.excluded.filter(r => key === 'late' ? r.due !== null : r.due === null);

@@ -146,7 +146,7 @@
     "paidHolidayDays": "Jour férié payé",
     "holidayEligibility": "Férié non travaillé (art. 219) : un journalier ou un horaire y a droit s'il a travaillé la veille, ou le minimum légal de jours le mois précédent. À vérifier : simple rappel.",
     "workedHolidayDays": "Jour férié travaillé",
-    "workedHolidayHelp": "Ajoute +100 % du salaire du jour. Le jour lui-même est déjà compté dans le temps travaillé : il n'ajoute aucun jour déclaré à la CNSS.",
+    "workedHolidayHelp": "N'ajoute aucun jour déclaré à la CNSS.",
     "overtime": "Heures supplémentaires",
     "overtimeHelp": {
       "attendance": "Indiquez ici celles de nuit ou d’un jour de repos : elles sont prises sur ce total.",
@@ -176,7 +176,7 @@
     "amountDh": "Montant en DH",
     "noRubric": "Aucune rubrique de prime active.",
     "acks": "Confirmations",
-    "cnssMissingAck": "Payer quand même, sans n° CNSS.",
+    "cnssMissingAck": "Je sais que cette personne n'a pas encore de n° CNSS : la payer quand même.",
     "partialMonthAck": "Entrée ou sortie en cours de mois : jours non payés saisis à la main, sans prorata automatique.",
     "noTerms": "Pas de conditions de paie pour ce mois. Ajoutez-les dans la fiche de l'employé (onglet Paie).",
     "problem": {
@@ -202,7 +202,8 @@
     "overtimeInfo": {
       "attendance": "Le pointage compte toutes les heures sup. à +25 %.",
       "presence": "La présence journalière compte en heures sup. à +25 % le temps au-delà d'une journée."
-    }
+    },
+    "workedHolidayInfo": "Ajoute +100 % du salaire du jour. Le jour lui-même est déjà compté dans le temps travaillé."
   },
   "excluded": {
     "title_one": "Hors paie ({{count}})",
@@ -911,11 +912,13 @@
       "idNumber": "N° de la pièce (fiche de l’employé) : {{number}}",
       "idNumberMissing": "Aucun numéro de pièce sur la fiche de l’employé : à saisir là-bas.",
       "taxId": "IF du salarié (facultatif)",
-      "taxIdHelp": "Seulement s’il en a un ; la plupart des salariés n’en ont pas.",
+      "taxIdHelp": "Seulement s’il en a un.",
       "ppr": "PPR (facultatif)",
       "pprHelp": "Fonctionnaires seulement.",
       "employeeNumber": "Matricule interne (facultatif)",
-      "employeeNumberHelp": "Chiffres seulement, par exemple 0042."
+      "employeeNumberHelp": "Chiffres seulement, par exemple 0042.",
+      "taxIdInfo": "La plupart des salariés n’en ont pas.",
+      "helpInfo": "Le numéro de la pièce est celui de la fiche de l’employé."
     },
     "people": {
       "title": "Salariés",

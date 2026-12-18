@@ -18,7 +18,6 @@ import { Many2One } from '../../views/form/Many2One';
 import type { Option } from '../../views/form/types';
 import { formatDateValue } from '../../views/list/widgets';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
-import { InfoHint } from '../../views/info/InfoHint';
 import { customers } from '../ventes/devis.form';
 import type { LabelKey } from '../registry';
 import { PAYMENT_STATUS } from './clients';
@@ -125,14 +124,12 @@ function StatementTable({ s }: { s: Statement }) {
         </div>
       )}
       <p className="o-pf-summary o-pf-summary--total" data-testid="statement-closing">
-        <span>
-          {i18n.t('releve.closing', { ns: 'compta', date: formatDateValue(s.to) })}
-          <InfoHint label={i18n.t('releve.closing', { ns: 'compta', date: formatDateValue(s.to) })}>{label(k('owes'))}</InfoHint>
-        </span>
+        <span>{i18n.t('releve.closing', { ns: 'compta', date: formatDateValue(s.to) })}</span>
         <strong>
           <Money centimes={s.closingCentimes} />
         </strong>
       </p>
+      <p className="o-pf-note">{label(k('owes'))}</p>
     </>
   );
 }

@@ -1580,7 +1580,7 @@
     "opening": "Solde d'ouverture au {{date}}",
     "closing": "Solde de clôture au {{date}}",
     "noLines": "Aucun mouvement sur la période.",
-    "owes": "Un solde positif indique une créance sur le client.",
+    "owes": "Solde positif = créance sur le client.",
     "columns": {
       "date": "Date",
       "document": "Pièce",
@@ -1818,7 +1818,7 @@
     "splitSlip": "Un bordereau de plus de 50 chèques ou effets doit être encaissé en plusieurs fois, en sélectionnant les paiements séparément.",
     "noAccounts": "Aucun compte bancaire configuré. Ajoutez un compte bancaire pour importer un relevé.",
     "addAccount": "Ajouter un compte bancaire",
-    "gridExample": "Exemple : 2026-11-26 ; Virement Omar Amrani ; 1500,00 ; 125000,00 — le montant s’écrit 200.00, +200.00 ou 200,00 ; la date 2026-11-26 ou 26/11/2026.",
+    "gridExample": "Exemple : 2026-11-26 ; Virement Omar Amrani ; 1500,00 ; 125000,00",
     "chooseFile": "Choisir un fichier",
     "noFile": "Aucun fichier choisi",
     "reading": "Lecture du fichier…",
@@ -1849,7 +1849,8 @@
       "zero": "Ligne {{line}} : un montant de 0 n’est pas une opération bancaire.",
       "balance": "Ligne {{line}} : solde « {{value}} » illisible. Laissez la colonne vide ou écrivez 125000,00.",
       "separator": "Ligne {{line}} : séparez les colonnes par un point-virgule (;), pas par une virgule : la virgule sert aux centimes (200,00)."
-    }
+    },
+    "gridFormat": "Montant : 200.00, +200.00 ou 200,00 · date : 2026-11-26 ou 26/11/2026."
   },
   "carnets": {
     "title": "Carnets",
@@ -2147,7 +2148,7 @@
       "payroll_other": "Autres sorties liées à la paie"
     },
     "uncertainTitle": "En retard, incertain (exclus du solde prudent)",
-    "uncertainHelp": "Ces factures clients sont déjà en retard : elles ne sont pas comptées dans le point bas prudent.",
+    "uncertainHelp": "Déjà en retard : non comptées dans le point bas prudent.",
     "recurring": {
       "title": "Charges fixes et recettes régulières",
       "hint": "Si vous saisissez aussi une facture fournisseur pour la même charge, évitez de la garder en double ici.",

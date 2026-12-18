@@ -366,7 +366,7 @@ describe('Paie screens', { timeout: 60_000 }, () => {
     expect(await within(dialog).findByLabelText('Nuit (+50 %)', {}, T)).toBeInTheDocument();
     expect(within(dialog).queryByLabelText('Jour (+25 %)')).toBeNull();
     expect(within(dialog).queryByLabelText('Jours complets')).toBeNull();
-    expect(within(dialog).getByText(/Payer quand même, sans n° CNSS/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/n'a pas encore de n° CNSS/)).toBeInTheDocument();
     await user.click(within(dialog).getByLabelText('Saisir le temps à la main pour ce mois'));
     await user.type(within(dialog).getByLabelText('Jours complets'), '20');
     await user.type(within(dialog).getByLabelText('Demi-journées'), '2');
@@ -375,7 +375,7 @@ describe('Paie screens', { timeout: 60_000 }, () => {
     expect(within(dialog).getByRole('alert')).toHaveTextContent('Indiquez pourquoi le temps est saisi à la main.');
     expect(calls('payroll.run_fill')).toHaveLength(0);
     await user.type(within(dialog).getByLabelText('Pourquoi ?'), 'Feuille perdue');
-    await user.click(within(dialog).getByLabelText(/Payer quand même, sans n° CNSS/));
+    await user.click(within(dialog).getByLabelText(/n'a pas encore de n° CNSS/));
     await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(calls('payroll.run_fill')).toHaveLength(1));
     expect(calls('payroll.run_fill')[0]!.input).toMatchObject({
@@ -957,7 +957,9 @@ describe('Paie W4-2: worked public holidays and the art. 219 hint', { timeout: 6
     const dialog = await openFill(user, 'Amina Démo');
     const field = within(dialog).getByLabelText('Jour férié travaillé');
     expect(field).toHaveValue('1,5');
-    expect(within(dialog).getByText(/n'ajoute aucun jour déclaré à la CNSS/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/^N'ajoute aucun jour déclaré à la CNSS/)).toBeVisible();
+    await user.click(within(dialog).getByRole('button', { name: 'Information : Jour férié travaillé' }));
+    expect(within(dialog).getByText(/^Ajoute \+100 % du salaire du jour/)).toBeVisible();
     await user.clear(field);
     await user.type(field, '2');
     await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
