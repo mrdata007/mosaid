@@ -30,7 +30,7 @@ for (const lang of ['fr', 'ar'] as const) {
       await expect(page.locator('[data-tile="purchases"]')).toBeAttached();
       const metrics = (await home.locator('.o-home__money').boundingBox())!;
       expect((await today.boundingBox())!.y).toBeGreaterThanOrEqual(metrics.y + metrics.height);
-      await next.locator('.o-home-hint > summary').click();
+      await next.locator('.o-home-hint .o-info__btn').click();
       await expect(week).toBeInViewport({ ratio: 1 });
       expect(await week.evaluate(el => el.scrollWidth - el.clientWidth)).toBeLessThanOrEqual(1);
       await page.keyboard.press('Escape');

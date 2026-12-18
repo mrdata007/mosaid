@@ -644,7 +644,6 @@
     "winAmount": "Montant HT gagné ({{rate}})"
   },
   "home": {
-    "details": "Détails : {{name}}",
     "waiting_one": "{{count}} élément en attente",
     "waiting_other": "{{count}} éléments en attente",
     "nothing": "Rien à traiter aujourd’hui."

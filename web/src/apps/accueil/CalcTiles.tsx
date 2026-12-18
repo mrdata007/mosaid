@@ -45,7 +45,7 @@ export function CalcTiles() {
         ) : (
           <div className="o-home-stat__link">{inner}</div>
         )}
-        {lines.length > 0 && <Hint label={t('home.details', { name: title })}>{lines}</Hint>}
+        {lines.length > 0 && <Hint label={title}>{lines}</Hint>}
       </li>
     );
   };

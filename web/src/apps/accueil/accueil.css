@@ -318,62 +318,6 @@ a.o-accueil__tile:focus-visible {
   align-items: center;
 }
 
-.o-accueil__info > summary {
-  display: inline-grid;
-  place-items: center;
-  inline-size: 32px;
-  block-size: 32px;
-  border-radius: 50%;
-  color: var(--design-muted, var(--o-color-muted));
-  cursor: pointer;
-  list-style: none;
-}
-
-.o-accueil__info > summary::-webkit-details-marker {
-  display: none;
-}
-
-@media (hover: hover) and (pointer: fine) {
-  .o-accueil__info > summary:hover {
-    background: var(--design-inset, var(--o-color-hover));
-    color: var(--design-ink, var(--o-color-text));
-  }
-}
-
-.o-accueil__info > summary:active,
-.o-accueil__info[open] > summary {
-  background: var(--design-inset, var(--o-color-hover));
-  color: var(--design-ink, var(--o-color-text));
-}
-
-.o-accueil__info > summary:focus-visible {
-  outline: none;
-  box-shadow: var(--o-focus, 0 0 0 3px rgb(67 56 202 / 45%));
-}
-
-.o-accueil__info > :is(p, div) {
-  position: absolute;
-  inset-inline: 0;
-  inset-block-end: calc(100% + 6px);
-  z-index: 3;
-  margin: 0;
-  padding: 10px 12px;
-  border: 1px solid var(--design-rule, var(--o-color-border));
-  border-radius: 10px;
-  background: var(--design-sheet, var(--o-color-surface));
-  color: var(--design-ink, var(--o-color-text));
-  box-shadow: 0 6px 20px rgb(24 24 48 / 16%);
-  font-size: 13px;
-  line-height: 1.45;
-}
-
-@media (width < 48em) {
-  .o-accueil__info > summary {
-    inline-size: 44px;
-    block-size: 44px;
-  }
-}
-
 /* Make the next action reachable even for a profile with no dashboard tiles. */
 [data-customer] .o-accueil-view :is(.o-state__actions .o-btn, .o-state--error .o-btn, .o-accueil__retry) {
   min-block-size: var(--mo-s-10);
@@ -686,8 +630,8 @@ a.o-home-stat__link:hover .o-home-stat__label { color: var(--mo-text); text-deco
 .o-home-upcoming p { margin: 0; color: var(--design-muted); }
 
 /* the "i" popup: a list of label / amount lines */
-.o-home-hint > div { inset-inline: auto 0; inline-size: max-content; max-inline-size: min(22rem, 80vw); }
-.o-home-hint > div { inset-block: calc(100% + var(--mo-s-2)) auto; }
+.o-home-hint { margin-inline-start: 0; }
+.o-home-hint .o-info__panel { min-inline-size: min(16rem, 80vw); }
 .o-home-hint__line,
 .o-home-hint .o-accueil__line { display: flex; justify-content: space-between; gap: var(--mo-s-4); margin: 0; color: var(--mo-text); }
 .o-home-hint .o-accueil__lines,
@@ -763,5 +707,4 @@ a.o-home-stat__link:hover .o-home-stat__label { color: var(--mo-text); text-deco
   .o-home-stat > .o-home-hint { position: static; }
 
   .o-home-dates .o-accueil__ref { min-block-size: var(--mo-s-10); }
-  .o-home-hint > div { max-inline-size: calc(100vw - var(--mo-s-10)); }
 }

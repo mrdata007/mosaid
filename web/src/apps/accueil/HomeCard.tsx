@@ -3,7 +3,6 @@
 // is stretched over the card), so the "i" sits outside the link and stays its own button.
 // kind: 'figure' = money row (label above the number), 'task' = Aujourd'hui (number first), 'stat' = Autres chiffres.
 import type { ReactNode } from 'react';
-import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { Hint } from './Hint';
 
@@ -26,7 +25,6 @@ export interface HomeCardProps {
 }
 
 export function HomeCard({ id, kind, icon, title, big, sub, danger, subDanger, to, hint, bigProps }: HomeCardProps) {
-  const { t } = useTranslation('accueil');
   return (
     <li className="o-home-card" data-tile={id} data-kind={kind} data-danger={danger || undefined}>
       <span className="o-home-card__icon" aria-hidden="true">
@@ -49,7 +47,7 @@ export function HomeCard({ id, kind, icon, title, big, sub, danger, subDanger, t
           {sub}
         </span>
       )}
-      {hint && <Hint label={t('home.details', { name: title })}>{hint}</Hint>}
+      {hint && <Hint label={title}>{hint}</Hint>}
     </li>
   );
 }

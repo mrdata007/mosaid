@@ -328,7 +328,7 @@ test.describe('Accueil: card parts never touch the label, the strip amount is gr
       const checked = await page.locator('.o-home-card').evaluateAll((cards) =>
         cards.map((card) => {
           const box = card.getBoundingClientRect();
-          const parts = ['.o-home-card__title', '.o-home-card__big', '.o-home-card__sub', '.o-home-hint > summary']
+          const parts = ['.o-home-card__title', '.o-home-card__big', '.o-home-card__sub', '.o-home-hint .o-info__btn']
             .map((q) => card.querySelector(q)?.getBoundingClientRect())
             .filter((r): r is DOMRect => Boolean(r) && r!.width > 0);
           const apart = (a: DOMRect, b: DOMRect) => a.right <= b.left + 0.5 || a.left >= b.right - 0.5 || a.bottom <= b.top + 0.5 || a.top >= b.bottom - 0.5;
