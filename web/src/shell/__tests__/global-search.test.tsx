@@ -117,4 +117,26 @@ describe('global search dialog', () => {
     await screen.findByText(/La recherche n'a pas abouti/);
     expect(screen.queryByText(/Aucune fiche trouvée/)).toBeNull();
   });
+
+  it('BUG-050: uses a compact searchbox placeholder on narrow mobile viewports', async () => {
+    const origMM = window.matchMedia;
+    window.matchMedia = ((q: string) => ({
+      matches: q.includes('max-width: 47.99em'),
+      media: q,
+      onchange: null,
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      addListener: () => {},
+      removeListener: () => {},
+      dispatchEvent: () => false,
+    })) as typeof window.matchMedia;
+    try {
+      const { user } = renderHome(['sales.view'], [quotesFixture(demoQuotes())]);
+      await openSearch(user);
+      const box = within(await screen.findByRole('dialog', { name: 'Rechercher une fiche' })).getByRole('searchbox');
+      expect(box).toHaveAttribute('placeholder', 'Numéro ou nom…');
+    } finally {
+      window.matchMedia = origMM;
+    }
+  });
 });

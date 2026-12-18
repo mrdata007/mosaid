@@ -335,6 +335,7 @@ const char = (id: keyof OppDraft & string, key: string, o: Partial<OF> = {}): OF
   get: (d) => d[id],
   set: (d, v) => ({ ...d, [id]: String(v ?? '') }),
   // G10: the sentence of a refused value, while the field still holds it
+  hintAlways: true, // a warning or the record's data: stays written under the field (not behind the "i")
   useHint: (d, r) => (OPP_REFUSED.useRefused(refusedKey(r), id, String(d[id] ?? '')) ? fieldErrorText(id) : null),
   ...o,
 });

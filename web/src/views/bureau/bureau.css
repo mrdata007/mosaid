@@ -96,7 +96,7 @@ html[data-customer] [data-bureau] > .o-cp {
 html[data-customer] [data-bureau] .o-form-crumbs__parent { font-weight: 600; color: var(--bureau-link); }
 html[data-customer] [data-bureau] .o-form-crumbs__current { font-weight: 650; color: var(--mo-text); }
 html[data-customer] [data-bureau] .o-form-dirty[data-visible] { gap: var(--mo-s-3); }
-html[data-customer] [data-bureau] :is(.o-state--empty, .o-state--error) {
+html[data-customer] [data-bureau] :is(.o-list-empty, .o-state--empty, .o-state--error) {
   max-inline-size: calc(10 * var(--mo-s-11));
   margin: var(--bureau-pad) auto;
   padding: var(--mo-s-8) var(--bureau-pad);
@@ -106,6 +106,15 @@ html[data-customer] [data-bureau] :is(.o-state--empty, .o-state--error) {
   box-shadow: var(--bureau-shadow);
   text-align: center;
 }
+html[data-customer] [data-bureau] .o-list-empty > .o-state--empty {
+  margin: 0;
+  padding: 0;
+  background: transparent;
+  border: 0;
+  border-radius: 0;
+  box-shadow: none;
+}
+html[data-customer] [data-bureau] .o-list-empty > .o-btn { margin-block-start: var(--mo-s-4); }
 html[data-customer] [data-bureau] .o-state__title { font-size: var(--mo-text-xl); }
 html[data-customer] [data-bureau] .o-state__help { color: var(--mo-muted); font-size: var(--mo-text-md); line-height: 1.55; }
 html[data-customer] [data-bureau] .o-skeleton { block-size: var(--mo-s-11); border-radius: var(--mo-r-md); background: var(--bureau-card); animation: none; }
@@ -193,6 +202,7 @@ html[data-customer] [data-bureau="list"] .o-list__scroll {
   min-inline-size: 0;
 }
 .o-bureau-summary { padding-block: var(--mo-s-3) var(--mo-s-4); }
+.o-bureau-summary > .o-btn { margin-block-start: var(--mo-s-4); }
 .o-bureau-summary > span { color: var(--mo-muted); font-size: var(--bureau-small); display: block; margin-block-end: var(--mo-s-3); }
 .o-bureau-summary dl {
   display: grid;
@@ -692,24 +702,36 @@ html[data-customer] .o-list-view[data-bureau] {
   .o-bureau-document:has(.o-lines__table) { grid-template-columns: minmax(0,1fr); }
 }
 @media (width < 48em) {
-  html[data-customer] [data-bureau="form"]:has(.o-sheet__saved) {
+  html[data-customer] [data-bureau="form"] {
     > .o-cp { padding-block: var(--mo-s-2); }
-    .o-form-bg { padding-inline: var(--mo-s-3); }
-    .o-statusbar { gap: var(--mo-s-2); margin-block-end: var(--mo-s-2); }
-    /* The saved state is already printed on the sheet. Keep its return link readable. */
+    /* Keep the return link readable and uncrowded beside actions on narrow viewports. */
     .o-form-crumbs:has(.o-form-crumbs__parent) {
+      position: relative;
+      flex-wrap: wrap;
       .o-form-crumbs__parent {
-        max-inline-size: none;
+        max-inline-size: 100%;
         min-block-size: var(--bureau-hit);
         display: inline-flex;
         align-items: center;
-        overflow-wrap: normal;
-        white-space: normal;
       }
       .o-form-crumbs__parent::after { content: none; }
-      .o-form-crumbs__row { flex: none; margin-inline-start: auto; }
-      .o-form-crumbs__current { position: absolute; inline-size: var(--o-hairline); block-size: var(--o-hairline); overflow: hidden; clip-path: inset(50%); }
+      .o-form-crumbs__row { flex: 1 1 auto; min-inline-size: 0; justify-content: flex-end; }
+      .o-form-crumbs__current {
+        position: absolute;
+        inset-inline-start: 0;
+        inset-block-end: calc(100% + var(--mo-s-2));
+        display: block;
+        max-inline-size: 100%;
+        white-space: normal;
+        overflow-wrap: anywhere;
+        clip-path: inset(50%);
+        pointer-events: none;
+      }
     }
+  }
+  html[data-customer] [data-bureau="form"]:has(.o-sheet__saved) {
+    .o-form-bg { padding-inline: var(--mo-s-3); }
+    .o-statusbar { gap: var(--mo-s-2); margin-block-end: var(--mo-s-2); }
     .o-sheet__groups .o-field[data-field="quoteDate"]:not(:has(input)) {
       display: flex;
       flex-wrap: wrap;
@@ -909,12 +931,6 @@ html[data-customer] .o-kanban-view[data-bureau="list"] {
   .o-kanban__column-toggle { flex: 1; min-block-size: var(--bureau-hit); }
   .o-kanban__column-title { font-weight: var(--mo-weight-bold); color: var(--mo-text); }
   .o-kanban__quick { display: inline-grid; place-items: center; min-inline-size: var(--bureau-hit); min-block-size: var(--bureau-hit); color: var(--bureau-link); }
-  .o-list-empty {
-    background: transparent;
-    border: none;
-    box-shadow: none;
-    padding: 0 var(--bureau-pad);
-  }
 }
 
 /* Named-section Bureau sheets: clean 2-column primary section + tinted right summary section. */

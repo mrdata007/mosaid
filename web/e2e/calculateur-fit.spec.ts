@@ -198,7 +198,8 @@ for (const lang of ['fr', 'ar'] as const) {
       await page.goto(`/a/calculateur/calculs?id=${ID}&lang=${lang}`);
       const phone = page.viewportSize()!.width < 768;
       const steps = page.locator('.o-calc-steps button');
-      if (phone) await steps.nth(2).click();
+      // the Résultat step by its name: a model without rates has no « Tarifs » step (no empty screen)
+      if (phone) await steps.filter({ hasText: lang === 'ar' ? 'النتيجة' : 'Résultat' }).click();
       const price = page.locator('.o-calc-bigprice__value');
       await expect(price).toContainText(/126\s*000\s*000,00/);
       await expect(page.locator('html')).toHaveAttribute('dir', lang === 'ar' ? 'rtl' : 'ltr');

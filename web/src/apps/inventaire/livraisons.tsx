@@ -380,7 +380,7 @@ export const LIVRAISON_FORM: FormDef<Delivery, DeliveryDraft, DeliveryLine> = {
       get: (d, r) => (r?.status === 'draft' ? d.locationId : r?.locationId ?? null),
       set: (d, v) => ({ ...d, locationId: String(v ?? '') }),
       useOptions: useDeliveryLocationOptions,
-      useHint: useDeliveryLocationHint,
+      hintAlways: true, useHint: useDeliveryLocationHint,
       readOnly: (r) => r?.status !== 'draft',
     } satisfies DF,
   ],

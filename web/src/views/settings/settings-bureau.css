@@ -95,6 +95,8 @@ html[data-customer] .o-settings[data-bureau="settings"] {
     row-gap: var(--mo-s-2);
   }
   .o-settings__right:has(.o-settings__lock) .o-settings__desc { flex-basis: 100%; margin: 0; }
+  /* 2026-12-17: the title + "i" and the lock chip share the first line; what follows (links, notes) starts a new one */
+  .o-settings__right:has(.o-settings__lock) > :not(.o-settings__head, .o-settings__lock) { flex-basis: 100%; }
   .o-settings__lock { margin: 0; }
   .o-settings__lock svg { inline-size: var(--mo-text-xs); block-size: var(--mo-text-xs); }
   .o-settings__input {

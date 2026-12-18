@@ -62,7 +62,7 @@ function SettingsForm({ s }: { s: OpOutput<typeof calcSettingsGet> }) {
     setSaved(r !== null);
   }
   return (
-      <form className="o-calc-panel o-calc-pricing" onSubmit={(e) => { e.preventDefault(); void save(); }}>
+      <form className="o-calc-panel o-calc-pricing o-calc-form" onSubmit={(e) => { e.preventDefault(); void save(); }}>
         <fieldset>
           <legend>{t('editor.mode')}</legend>
           {(['margin', 'markup'] as const).map((m) => (

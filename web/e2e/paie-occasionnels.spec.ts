@@ -99,7 +99,7 @@ for (const width of [894, 375]) {
       const dialog = page.getByRole('dialog');
       await dialog.getByLabel('Bénéficiaire').selectOption('new');
       await dialog.getByLabel('Nom et prénom').fill('Hassan Démo');
-      await dialog.getByLabel('CIN').fill('bk 654321');
+      await dialog.getByLabel('CIN', { exact: true }).fill('bk 654321');
       await dialog.getByLabel('Adresse').fill('3 rue fictive, Rabat');
       await dialog.getByLabel('Date du paiement').fill('20/11/2026');
       await dialog.getByLabel('Date du paiement').press('Tab');

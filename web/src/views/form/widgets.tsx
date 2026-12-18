@@ -10,6 +10,7 @@ import { grantedRecordPath } from '../../apps/record-links';
 import { useLabel, usePermissions, useShellConfig } from '../../shell/context';
 import { ArrowRightIcon, CloseIcon } from '../icons';
 import { formatDateValue } from '../list/widgets';
+import { InfoHint } from '../info/InfoHint';
 import { DateInput } from './DateInput';
 import { FilePicker } from './FilePicker';
 import { parseMoney } from './parse';
@@ -57,19 +58,28 @@ export function FieldRow<D, R>({
   const hintId = `${id}-hint`;
   const errorId = `${id}-error`;
   const hintIsError = blocked && !error && Boolean(hint);
+  // Ali 2026-12-17: a hint lives behind the "i" next to the label; it stays written under the field while the field is
+  // invalid (error or blocked: it may be the reason) or when the field asks for it (FieldDef.hintAlways).
+  const hintInPopup = Boolean(hint) && !invalid && def.hintAlways !== true;
   const describedBy = [hint ? hintId : null, error ? errorId : null].filter(Boolean).join(' ') || undefined;
 
   if (gone) return null;
   return (
     <div className="o-field" data-field={def.id} data-readonly={readOnly || undefined} data-stub={def.stub || undefined}>
-      <label className="o-field__label" htmlFor={id}>
-        {name}
-        {def.required && !readOnly && <span className="o-field__required" aria-hidden="true" />}
-      </label>
+      {hintInPopup ? (
+        <div className="o-field__head">
+          <FieldLabel id={id} name={name} required={def.required === true && !readOnly} />
+          <InfoHint label={name} id={hintId} className={def.hintStyle === 'note' ? 'o-field__info o-field__info--note' : 'o-field__info'}>
+            {def.hintStyle === 'note' ? hint : <BidiLines text={hint!} />}
+          </InfoHint>
+        </div>
+      ) : (
+        <FieldLabel id={id} name={name} required={def.required === true && !readOnly} />
+      )}
       <div className="o-field__value">
         <Widget def={def} draft={draft} rec={rec} id={id} name={name} value={value} readOnly={readOnly} locked={!editable} invalid={invalid} describedBy={describedBy} onChange={set} focusOnArrival={focusOnArrival && !readOnly} />
         {suffix && <span className="o-field__suffix">{suffix}</span>}
-        {hint && (
+        {hint && !hintInPopup && (
           <div id={hintId} className={hintIsError ? 'o-field__error' : def.hintStyle === 'note' ? 'o-field__hint o-field__hint--note' : 'o-field__hint'} role={hintIsError ? 'alert' : undefined}>
             {hintIsError || def.hintStyle === 'note' ? hint : <BidiLines text={hint} />}
           </div>
@@ -81,6 +91,15 @@ export function FieldRow<D, R>({
         )}
       </div>
     </div>
+  );
+}
+
+function FieldLabel({ id, name, required }: { id: string; name: string; required: boolean }) {
+  return (
+    <label className="o-field__label" htmlFor={id}>
+      {name}
+      {required && <span className="o-field__required" aria-hidden="true" />}
+    </label>
   );
 }
 

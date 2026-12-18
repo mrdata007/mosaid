@@ -1,6 +1,6 @@
 import { crmTeamsList, crmTeamsSave, type OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { Fragment, useState } from 'react';
 import { useOp, useOpMutation } from '../../api/query';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel } from '../../shell/context';
@@ -13,6 +13,7 @@ import { ck } from './logic';
 type Directory = OpOutput<typeof crmTeamsList>;
 type Team = Directory['teams'][number];
 const tk = (id: string) => ck('teams.' + id);
+const MEMBER_SEP = ' · ';
 
 function TeamDialog({ team, members, close }: {
   team: Team | null;
@@ -127,7 +128,7 @@ export function TeamsPage() {
                 <dt>{label(tk('leader'))}</dt>
                 <dd><bdi>{names.get(team.leaderId) ?? label(tk('inactive'))}</bdi></dd>
                 <dt>{label(tk('members'))}</dt>
-                <dd>{team.memberIds.map((id) => <bdi key={id}>{names.get(id) ?? label(tk('inactive'))}</bdi>)}</dd>
+                <dd>{team.memberIds.map((id, i) => <Fragment key={id}>{i > 0 ? <span aria-hidden="true">{MEMBER_SEP}</span> : null}<bdi>{names.get(id) ?? label(tk('inactive'))}</bdi></Fragment>)}</dd>
                 {team.active && (
                   <>
                     <dt>{label(tk('open'))}</dt>

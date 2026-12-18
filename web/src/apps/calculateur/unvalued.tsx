@@ -27,13 +27,13 @@ export function UnvaluedPage() {
       <>
         <p className="o-calc-help">{t('unvalued.help')}</p>
         <table className="o-calc-sections">
-          <thead><tr><th>{t('unvalued.item')}</th><th>{t('unvalued.onHand')}</th><th>{t('unvalued.lastPrice')}</th></tr></thead>
+          <thead><tr><th>{t('unvalued.item')}</th><th className="o-calc-num">{t('unvalued.onHand')}</th><th className="o-calc-num">{t('unvalued.lastPrice')}</th></tr></thead>
           <tbody>
             {q.data.map((i) => (
               <tr key={i.id}>
                 <td>{i.name} <bdi dir="ltr" className="o-calc-help">{i.code}</bdi></td>
-                <td><bdi dir="ltr">{qtyShow(i.qtyOnHand)}</bdi> {i.unitCode}</td>
-                <td>{i.lastPricePer100Centimes === null ? t('unvalued.never') : <bdi dir="ltr">{money(Math.round(i.lastPricePer100Centimes / 100))}</bdi>}</td>
+                <td className="o-calc-num"><bdi dir="ltr">{qtyShow(i.qtyOnHand)}</bdi> {i.unitCode}</td>
+                <td className="o-calc-num">{i.lastPricePer100Centimes === null ? t('unvalued.never') : <bdi dir="ltr">{money(Math.round(i.lastPricePer100Centimes / 100))}</bdi>}</td>
               </tr>
             ))}
           </tbody>

@@ -125,6 +125,7 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
   const fitting = !cards && !showStubs();
   const tableRef = useRef<HTMLTableElement>(null);
   const [room, setRoom] = useState(0);
+  const [measured, setMeasured] = useState(!fitting);
   // the list's own font, to measure texts as the browser draws them (known once laid out and the fonts loaded)
   const [font, setFont] = useState<{ family: string; strong: string } | null>(null);
   const measure = useMemo(() => (font ? canvasMeasure(font.family, font.strong) : undefined), [font]);
@@ -185,6 +186,7 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
       const fixed = [...table.querySelectorAll<HTMLElement>(':scope > thead > tr > :is(.o-list__check, .o-list__opt)')].reduce((s, el) => s + (phone ? need(el) : el.offsetWidth), 0);
       const next = box.clientWidth > 0 ? Math.floor(box.clientWidth - fixed) : 0;
       setRoom((r) => (Math.abs(r - next) < 1 ? r : next));
+      if (box.clientWidth > 0 || typeof ResizeObserver === 'undefined') setMeasured(true);
     };
     measureRoom();
     const readFont = () => {
@@ -361,7 +363,7 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
   };
 
   return (
-    <table ref={tableRef} className="o-list" data-phone-cards={cards || undefined}>
+    <table ref={tableRef} className="o-list" data-phone-cards={cards || undefined} data-measuring={fitting && !measured ? '' : undefined}>
       <colgroup>
         <col className="o-list__col-check" />
         {columns.map((c) => {

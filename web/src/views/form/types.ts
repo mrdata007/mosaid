@@ -56,8 +56,16 @@ export interface FieldDef<D, R> {
   opens?: RecordKind | ((value: Option, rec: R | null) => string | null);
   /** Drawn to match the reference, inert, replica build only (the database has no such field yet). */
   stub?: boolean;
-  /** Hook: extra lines under the field (e.g. the customer's address and ICE, catalogue V-03). */
+  /**
+   * Hook: the field's explanation (e.g. the customer's address and ICE, catalogue V-03). Since 2026-12-17 it opens from
+   * an "i" after the label (views/info/InfoHint); it stays written under the field while the field is invalid.
+   */
   useHint?: (draft: D, rec: R | null) => string | null;
+  /**
+   * The hint stays written under the field instead of behind the "i": for a hint that is a warning or that people must
+   * read without asking, or the record's own data (e.g. the customer's address and ICE). Set field by field.
+   */
+  hintAlways?: boolean;
   /** char: the on-screen keyboard (an ICE is digits only: inputMode 'numeric') and the longest value typed (FW4). */
   inputMode?: 'numeric' | 'decimal' | 'tel' | 'email';
   maxLength?: number;

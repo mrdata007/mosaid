@@ -97,6 +97,7 @@ const field = (id: keyof LegalDraft, extra: Partial<F> = {}): F => ({
   set: (d, v) => ({ ...d, [id]: typeof v === 'string' ? v : '' }),
   // the server's rule, in French, as soon as the typed value breaks it; else (ICE / IF / RC / patente) the soft
   // warning of an unusual length (legal-ids.ts: saving stays allowed)
+  hintAlways: true, // a warning or the record's data: stays written under the field (not behind the "i")
   useHint: (d) => {
     const p = legalProblem(d, id);
     if (p) return problemText(p);

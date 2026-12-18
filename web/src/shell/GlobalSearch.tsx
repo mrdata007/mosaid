@@ -16,6 +16,7 @@ import { useLabel, usePermissions, useShellConfig } from './context';
 import { AppIcon } from './AppIcon';
 import { findPages } from './global-search-pages';
 import { searchText, SEARCH_MIN, SOURCES, type Hit } from './global-search';
+import { useMediaQuery } from '../styles/useMediaQuery';
 import './global-search.css';
 
 const DEBOUNCE_MS = 250;
@@ -31,6 +32,7 @@ export default function GlobalSearch({ onClose }: { onClose: () => void }) {
   const financeHidden = useHiddenActions('comptabilite');
   const [raw, setRaw] = useState('');
   const [asked, setAsked] = useState<string | null>(null);
+  const narrow = useMediaQuery('(max-width: 47.99em)');
 
   // one ask per pause in typing, not per key
   useEffect(() => {
@@ -79,7 +81,7 @@ export default function GlobalSearch({ onClose }: { onClose: () => void }) {
             type="search"
             role="searchbox"
             aria-label={t('search.title')}
-            placeholder={t('search.placeholder')}
+            placeholder={t(narrow ? 'search.placeholderShort' : 'search.placeholder')}
             maxLength={100}
             value={raw}
             onChange={(e) => setRaw(e.target.value)}

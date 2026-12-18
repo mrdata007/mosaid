@@ -34,6 +34,7 @@ import { useLabel, usePermissions } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
 import { Dialog } from '../../views/dialog/Dialog';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
+import { InfoHint } from '../../views/info/InfoHint';
 import { dtsFileNameOf, dtsRefusalOf, filterCommunes, identityGaps, issueKey, remittanceBody, type DtsRefusal, type RemittanceDraft, type RemittanceProblem } from './dts-logic';
 import { useEventFor, useWrite } from './fill';
 import { casablancaToday, yearOf } from './occasional-logic';
@@ -76,12 +77,23 @@ function useDtsWrite() {
   return { busy: w.busy, refusal: code, run, clear: () => setCode(null) };
 }
 
-function Field({ id, label, help, bad, children }: { id: string; label: string; help?: string; bad?: boolean; children: ReactNode }) {
+/** `help` stays written (an instruction, a limit); `info`, a pure explanation, opens from the "i" (2026-12-17). */
+function Field({ id, label, help, info, bad, children }: { id: string; label: string; help?: string; info?: string; bad?: boolean; children: ReactNode }) {
+  const name = (
+    <label className="o-field__label" htmlFor={id}>
+      {label}
+    </label>
+  );
   return (
     <div className="o-field o-pa-field" data-bad={bad || undefined}>
-      <label className="o-field__label" htmlFor={id}>
-        {label}
-      </label>
+      {info ? (
+        <div className="o-field__head">
+          {name}
+          <InfoHint label={label}>{info}</InfoHint>
+        </div>
+      ) : (
+        name
+      )}
       <div className="o-field__value">{children}</div>
       {help && <p className="o-pa-help">{help}</p>}
     </div>
@@ -568,7 +580,7 @@ function RemittanceDialog({ year, onClose }: { year: number; onClose: () => void
         <Field id={`${id}-majoration`} label={t('dts.payments.majoration')} bad={problem === 'majoration'} help={t('dts.payments.lateHelp')}>
           <input id={`${id}-majoration`} className="o-field__input o-pa-num-input" dir="ltr" inputMode="decimal" autoComplete="off" value={d.majoration} onChange={(e) => set({ majoration: e.target.value })} />
         </Field>
-        <Field id={`${id}-means`} label={t('dts.payments.means')} help={t('dts.payments.meansHelp')}>
+        <Field id={`${id}-means`} label={t('dts.payments.means')} info={t('dts.payments.meansHelp')}>
           <select id={`${id}-means`} className="o-field__input" value={d.means} onChange={(e) => set({ means: e.target.value as RemittanceDraft['means'] })}>
             {MEANS.map((m) => (
               <option key={m} value={m}>

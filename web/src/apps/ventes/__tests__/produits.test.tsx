@@ -295,7 +295,8 @@ describe('Product form (V-11)', () => {
     const policy = await screen.findByRole('combobox', { name: 'Politique de facturation' });
     expect(policy).toHaveValue(FIRST.invoicePolicy);
     expect(within(policy).getAllByRole('option').map((o) => o.textContent).filter(Boolean)).toEqual(['Quantités commandées', 'Quantités livrées']);
-    expect(screen.getByText("Vous pouvez les facturer avant qu'ils ne soient livrés.")).toHaveClass('o-field__hint--note');
+    // the help behind the field's "i" since 2026-12-17 (views/info/InfoHint)
+    expect(screen.getByRole('button', { name: 'Information : Politique de facturation' })).toHaveAccessibleDescription("Vous pouvez les facturer avant qu'ils ne soient livrés.");
     await user.selectOptions(policy, 'delivery');
     expect(screen.getByText('Facturez après la livraison, sur la base des quantités livrées et non commandées.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));

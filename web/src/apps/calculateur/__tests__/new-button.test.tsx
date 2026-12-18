@@ -48,13 +48,13 @@ describe('Calculateur home: the « Nouveau » signal', () => {
   it('shows no model choice until asked', async () => {
     await setLanguage('fr');
     home(0);
-    expect(screen.queryByRole('heading', { name: 'Choisissez un modèle' })).toBeNull();
+    expect(screen.queryByRole('heading', { name: 'Modèles' })).toBeNull();
   });
   it('opens the model choice when the control panel button was pressed', async () => {
     await setLanguage('fr');
     const r = home(0);
     r.rerender(tree(1));
-    expect(await screen.findByRole('heading', { name: 'Choisissez un modèle' })).toBeTruthy();
+    expect(await screen.findByRole('heading', { name: 'Modèles' })).toBeTruthy();
     expect(screen.getByRole('button', { name: /Calcul libre/ })).toBeTruthy();
   });
 });

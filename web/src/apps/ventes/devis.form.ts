@@ -510,6 +510,7 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
       readOnly: (r) => r !== null,
       // FW2 (MOS-UX-005): a new name offers "Créer « Nom »" (the short client card), then the new customer is picked here
       source: quoteCustomers,
+      hintAlways: true, // a warning or the record's data: stays written under the field (not behind the "i")
       useHint: (d) => useCustomerBlock(d.customer),
     },
     // C1b: the project of a quote made from a won tender (read-only; shown on the new quote only, quotes.get gives no name)

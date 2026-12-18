@@ -993,7 +993,7 @@ export const COMPTAGE_FORM: FormDef<CountSheet, CountDraft> = {
     } satisfies CF,
     { id: 'category', labelKey: k('fields.category'), widget: 'selection', get: (d) => d.category, set: (d, v) => ({ ...d, category: (v as string | null) || null }), useOptions: () => useCategoryOptions(), hidden: saved, useHidden: useHideCategory } satisfies CF,
     { id: 'codePrefix', labelKey: k('fields.codePrefix'), widget: 'char', get: (d) => d.codePrefix, set: (d, v) => ({ ...d, codePrefix: String(v ?? '') }), hidden: saved, useHidden: notArea } satisfies CF,
-    { id: 'areaSearch', labelKey: k('fields.areaSearch'), widget: 'char', get: (d) => d.areaSearch, set: (d, v) => ({ ...d, areaSearch: String(v ?? '') }), hidden: saved, useHidden: notArea, useHint: (d) => useAreaHint(d) } satisfies CF,
+    { id: 'areaSearch', labelKey: k('fields.areaSearch'), widget: 'char', get: (d) => d.areaSearch, set: (d, v) => ({ ...d, areaSearch: String(v ?? '') }), hidden: saved, useHidden: notArea, hintAlways: true, useHint: (d) => useAreaHint(d) } satisfies CF,
     { id: 'items', labelKey: k('fields.items'), widget: 'tags', get: (d) => d.itemIds, set: (d, v) => ({ ...d, itemIds: Array.isArray(v) ? (v as string[]) : [] }), useOptions: () => useItemOptions(), hidden: saved, useHidden: (d) => d.scope !== 'chosen' } satisfies CF,
   ],
   right: [
