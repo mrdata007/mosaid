@@ -146,6 +146,15 @@ describe('Factures clients (C-10)', () => {
     await screen.findByText('FA-2026-0003');
     expect(screen.getAllByText('Toutes')).toHaveLength(1);
     expect(screen.getByRole('button', { name: 'Toutes' })).toHaveAttribute('aria-pressed', 'true');
+    expect(document.querySelector('.o-summary-controls')).toBeNull();
+  });
+
+  it('C05: with a filter active, the line under the tabs still names it', async () => {
+    const { user } = renderAt('/a/comptabilite/factures');
+    await screen.findByText('FA-2026-0003');
+    await user.click(screen.getByRole('button', { name: 'En retard' }));
+    await waitFor(() => expect(document.querySelector('.o-summary-controls')).toHaveTextContent('En retard'));
+    expect(screen.queryAllByText('Toutes').filter((el) => !el.closest('button'))).toHaveLength(0);
   });
 
   it('keeps document filters available without exposing payment shortcuts', async () => {

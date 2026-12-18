@@ -104,31 +104,43 @@ test.describe('phone cards (375 px)', () => {
     });
   }
 
-  test('C04 tender cards say the buyer, the estimate and the time left once, labelled', async ({ page }) => {
-    // the same invented Marchés server and day as marches.spec.ts (deadlines are relative to it)
-    await page.clock.setFixedTime(new Date('2026-11-18T10:00:00Z'));
-    const codes = ROLE_CODES.owner;
-    await mockApi(page, {
-      routes: signedIn,
-      ops: [fixture(mePermissions, [...codes]), ...companyServer(), ...planFixtures(), ...marchesServer({ codes }).entries, ...recoServer({ codes }).entries, ...chatterServer().entries],
+  for (const lang of LANGS) {
+    test(`C04 tender cards say the buyer, the estimate, the deadline and the time left once, labelled (${lang})`, async ({ page }) => {
+      // the same invented Marchés server and day as marches.spec.ts (deadlines are relative to it)
+      await page.clock.setFixedTime(new Date('2026-11-18T10:00:00Z'));
+      const codes = ROLE_CODES.owner;
+      await mockApi(page, {
+        routes: signedIn,
+        ops: [fixture(mePermissions, [...codes]), ...companyServer(), ...planFixtures(), ...marchesServer({ codes }).entries, ...recoServer({ codes }).entries, ...chatterServer().entries],
+      });
+      await page.goto(`/a/marches/appels-offres?view=list&lang=${lang}`);
+      await expect(page.locator('.o-list__row').filter({ hasText: 'AO 14/2026' })).toBeVisible();
+      await settle(page);
+      const card = page.locator('.o-list__row').filter({ hasText: 'AO 14/2026' });
+      // everything the removed phone summary showed is still on the row: buyer, estimate, deadline, time left
+      await expect(card.locator('[data-col="buyer"]')).toContainText('Office Démo de Formation');
+      await expect(card.locator('[data-col="estimate"]')).toContainText(/90\s?000,00\s?DH/);
+      await expect(card.locator('[data-col="deadline"]')).toContainText('20/11/2026 10:00');
+      if (lang === 'fr') await expect(card.locator('[data-col="chip"]')).toContainText('Dans 2 jours');
+      const text = (await card.innerText()).replace(/\s+/g, ' ');
+      for (const col of ['buyer', 'estimate', 'deadline', 'chip']) {
+        const cell = card.locator(`[data-col="${col}"]`);
+        await expect(cell, col).toHaveCount(1);
+        // each one carries its label (the card's term before the value)...
+        const { term, value } = await cell.evaluate((el) => {
+          const termEl = el.querySelector('.o-list__under-label, .o-list__term');
+          const term = el.getAttribute('data-phone-label') ?? termEl?.textContent ?? '';
+          const all = (el as HTMLElement).innerText;
+          const value = (termEl ? all.replace(termEl.textContent ?? '', '') : all).replace(/\s+/g, ' ').trim();
+          return { term: term.trim(), value };
+        });
+        expect(term, col).not.toBe('');
+        expect(value, col).not.toBe('');
+        // ...and its value is said once on the row
+        expect(text.split(value), `${col}: ${value}`).toHaveLength(2);
+      }
     });
-    await page.goto('/a/marches/appels-offres?view=list');
-    await expect(page.locator('.o-list__row').filter({ hasText: 'AO 14/2026' })).toBeVisible();
-    await settle(page);
-    const card = page.locator('.o-list__row').filter({ hasText: 'AO 14/2026' });
-    await expect(card.locator('[data-col="buyer"]')).toContainText('Office Démo de Formation');
-    await expect(card.locator('[data-col="estimate"]')).toContainText(/90\s?000,00\s?DH/);
-    await expect(card.locator('[data-col="chip"]')).toContainText('Dans 2 jours');
-    const text = (await card.innerText()).replace(/\s+/g, ' ');
-    expect(text.split('Office Démo de Formation')).toHaveLength(2);
-    expect(text.split(/90 ?000,00/)).toHaveLength(2);
-    expect(text.split('Dans 2 jours')).toHaveLength(2);
-    // each one carries its label (the card's term before the value)
-    for (const col of ['buyer', 'estimate', 'chip']) {
-      const said = await card.locator(`[data-col="${col}"]`).evaluate((el) => el.getAttribute('data-phone-label') ?? el.querySelector('.o-list__under-label, .o-list__term')?.textContent ?? '');
-      expect(said.trim(), col).not.toBe('');
-    }
-  });
+  }
 });
 
 test.describe('B03 product form, Coût (1280 px)', () => {

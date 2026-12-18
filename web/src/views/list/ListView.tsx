@@ -414,6 +414,10 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
     body = (
       <div className="o-list__scroll" aria-busy={q.isPlaceholderData || undefined}>
         {def.key === 'ventes.aFacturer.list' && <button type="button" className="o-btn o-btn--secondary" aria-pressed={query.sort.field === 'date' && query.sort.dir === 'asc'} onClick={() => a.setState({ ...a.state, sort: { field: 'date', dir: 'asc' }, page: 1 })}>{t('oldest')}</button>}
+        {/* C05 (visual audit 2026-12-18): the active filters' names; with none, the "Toutes" tab already says it (no second "Toutes") */}
+        {def.key === 'compta.invoices.list' && !groupBy && page.totals && def.search.filters.some(f => activeFilterIds.has(f.id)) && (
+          <p className="o-summary-controls">{def.search.filters.filter(f => activeFilterIds.has(f.id)).map(f => label(f.labelKey)).join(' · ')}</p>
+        )}
         {bureau && !groupBy && page.totals && <ListSummary collapseNet={def.key === 'ventes.devis.list'} count={def.totalsOnly === 'confirmed' ? <ConfirmedCount def={def} query={query} page={page} /> : page.total} totals={page.totals} allowed={allowed} only={def.totalsOnly} />}
         <ListTable
           phoneCards={def.phoneCards === true || !!def.phoneOrder}
