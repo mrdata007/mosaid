@@ -150,8 +150,12 @@ describe('Avoir wording: "Avoir", never "note de crédit" (FR)', () => {
     const dlg = await screen.findByRole('dialog', { name: 'Avoir' });
     expect(dlg).toHaveTextContent('Un avoir en brouillon reprend les lignes de la facture FA-2026-0012');
     expect(dlg).not.toHaveTextContent(/note de crédit/i);
-    for (const key of ['body', 'refusal.over', 'refusal.network', 'refusal.forbidden']) {
-      expect(i18n.t(`creditNoteDialog.${key}`, { ns: 'ventes', number: 'X' })).not.toMatch(/note de crédit|notes de crédit/i);
-    }
+    const words = [
+      i18n.t('creditNoteDialog.body', { ns: 'ventes', number: 'X' }),
+      i18n.t('creditNoteDialog.refusal.over', { ns: 'ventes' }),
+      i18n.t('creditNoteDialog.refusal.network', { ns: 'ventes' }),
+      i18n.t('creditNoteDialog.refusal.forbidden', { ns: 'ventes' }),
+    ];
+    for (const w of words) expect(w).not.toMatch(/note de crédit|notes de crédit/i);
   });
 });
