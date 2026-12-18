@@ -16,9 +16,9 @@
 <link rel="apple-touch-icon" href="../img/favicon_180.png">
 <link rel="preload" href="../fonts/archivo-latin-var.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../styles.css?v=1aacc646">
-<link rel="stylesheet" href="signup.css?v=03659f71">
+<link rel="stylesheet" href="signup.css?v=2f625482">
 <script src="../consent.js?v=ba2198d5" defer></script>
-<script src="signup.js?v=c4e6bb1c" defer></script>
+<script src="signup.js?v=a687076e" defer></script>
 </head>
 <body class="u-paper">
 <a class="skip" href="#main">Aller au contenu</a>
@@ -52,8 +52,33 @@
   <!-- Self-signup form (revealed when SELF_SIGNUP_ENABLED=true) -->
   <form class="form demo-page" id="signup-form" action="https://api.mosaid.ma/v1/public/signup" method="post" accept-charset="utf-8" hidden novalidate>
     <h1 id="signup-title" class="h2 u-fs32">Créer votre compte Mosaid</h1>
-    <p>Essai gratuit 7 jours (200 Crédits IA inclus, sans carte bancaire). Un lien de confirmation vous est envoyé par e-mail.</p>
+    <p>Un lien de confirmation vous est envoyé par e-mail.</p>
     <div class="form__fields">
+      <!-- 1574: the plan of the trial (pricing page wording, tarifs.html). ?formule=basic|pro|marches pre-selects it (signup.js). -->
+      <fieldset class="fld signup-plan" id="plan-block" aria-describedby="plan-note">
+        <legend class="fld__l">Formule <span class="star" aria-hidden="true">*</span></legend>
+        <label class="signup-plan__card" for="s-f-basic">
+          <input id="s-f-basic" type="radio" name="formule" value="basic" required aria-labelledby="s-f-basic-n" aria-describedby="s-f-basic-d">
+          <span class="signup-plan__top" id="s-f-basic-n"><span class="signup-plan__name">Basic</span> <span class="signup-plan__price"><b>299</b> DH HT / mois</span></span>
+          <span class="signup-plan__desc" id="s-f-basic-d"><span class="signup-plan__who">Pour vendre, acheter et gérer le stock.</span>
+            <span class="signup-plan__items"><span>Devis, commandes, factures et avoirs</span><span>1 à 2 utilisateurs</span><span>2 000 Crédits IA par mois</span></span></span>
+        </label>
+        <label class="signup-plan__card" for="s-f-pro">
+          <input id="s-f-pro" type="radio" name="formule" value="pro" required checked aria-labelledby="s-f-pro-n" aria-describedby="s-f-pro-d">
+          <span class="signup-plan__top" id="s-f-pro-n"><span class="signup-plan__name">Pro</span> <span class="signup-plan__price"><b>799</b> DH HT / mois</span></span>
+          <span class="signup-plan__desc" id="s-f-pro-d"><span class="signup-plan__who">Pour tenir les comptes et préparer la paie.</span>
+            <span class="signup-plan__items"><span>Comptabilité CGNC complète</span><span>3 à 8 utilisateurs</span><span>5 500 Crédits IA par mois</span></span></span>
+        </label>
+        <label class="signup-plan__card" for="s-f-marches">
+          <input id="s-f-marches" type="radio" name="formule" value="marches" required aria-labelledby="s-f-marches-n" aria-describedby="s-f-marches-d">
+          <span class="signup-plan__top" id="s-f-marches-n"><span class="signup-plan__name">Marchés</span> <span class="signup-plan__price"><b>1 600</b> DH HT / mois</span></span>
+          <span class="signup-plan__desc" id="s-f-marches-d"><span class="signup-plan__who">Pour suivre les appels d’offres et les chantiers.</span>
+            <span class="signup-plan__items"><span>Module Marchés publics complet</span><span>Utilisateurs illimités</span><span>11 000 Crédits IA par mois</span></span></span>
+        </label>
+        <p class="note signup-plan__note" id="plan-note">7 jours d’essai gratuit, 200 Crédits IA inclus, sans carte bancaire. <a href="../tarifs.html#tf-cmp-h">Comparer les formules</a></p>
+        <span class="err" id="err-formule"></span>
+      </fieldset>
+
       <label class="fld" for="s-entreprise">
         <span class="fld__l">Nom de l’entreprise <span class="star" aria-hidden="true">*</span></span>
         <input id="s-entreprise" name="entreprise" autocomplete="organization" required minlength="2" maxlength="120" placeholder="Ex. Atlas Travaux SARL">

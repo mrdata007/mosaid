@@ -83,7 +83,7 @@ export default [
     ],
   },
   {
-    file: 'ar-safaqat-oumoumia.html', lang: 'ar', updated, crumb: 'الصفقات العمومية',
+    file: 'ar-safaqat-oumoumia.html', signupFormule: 'marches', lang: 'ar', updated, crumb: 'الصفقات العمومية',
     alternates: { fr: 'logiciel-marches-publics-maroc.html' },
     title: 'الصفقات العمومية بالمغرب: برنامج ودليل مبسط | Mosaid',
     description: 'الصفقات العمومية بالمغرب: طلب العروض، دفتر الشروط الخاصة، الضمان المؤقت والنهائي، جدول الأثمان وكشوف الحساب، وبرنامج لتتبع ملفاتك.',

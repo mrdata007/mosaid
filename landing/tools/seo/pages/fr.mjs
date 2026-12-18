@@ -60,7 +60,7 @@ export default enrichBuy(enrichMoney([
     ],
   },
   {
-    file: 'logiciel-marches-publics-maroc.html', lang: 'fr', updated, crumb: 'Logiciel marchés publics',
+    file: 'logiciel-marches-publics-maroc.html', signupFormule: 'marches', lang: 'fr', updated, crumb: 'Logiciel marchés publics',
     alternates: { ar: 'ar-safaqat-oumoumia.html' },
     title: 'Logiciel marchés publics au Maroc pour soumissionnaires | Mosaid',
     description: 'Logiciel de gestion des marchés publics au Maroc : suivi des appels d’offres, pièces, cautions, bordereau des prix, attachements et décomptes.',
