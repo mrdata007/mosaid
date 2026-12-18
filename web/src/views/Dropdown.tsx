@@ -43,8 +43,29 @@ export function Dropdown({
     if (!open || !el) return;
     delete el.dataset.flip;
     el.style.removeProperty('--menu-max-h');
-    const box = el.getBoundingClientRect();
-    if (box.right > document.documentElement.clientWidth + 1 || box.left < -1) el.dataset.flip = align === 'start' ? 'end' : 'start';
+    el.style.removeProperty('--menu-shift');
+    const clip = el.closest('main, [role="dialog"]')?.getBoundingClientRect();
+    const docW = document.documentElement.clientWidth;
+    const minX = Math.max(0, clip?.left ?? 0);
+    const maxX = Math.min(docW, clip && clip.width > 0 ? clip.right : docW);
+    let box = el.getBoundingClientRect();
+    if (box.right > maxX + 1 || box.left < minX - 1) {
+      el.dataset.flip = align === 'start' ? 'end' : 'start';
+      const flipped = el.getBoundingClientRect();
+      const moved = Math.abs(flipped.left - box.left) > 1 || Math.abs(flipped.right - box.right) > 1;
+      if (moved && (flipped.right > maxX + 1 || flipped.left < minX - 1)) {
+        delete el.dataset.flip;
+        const base = el.getBoundingClientRect();
+        const pad = 8;
+        const lo = minX + pad;
+        const hi = maxX - pad;
+        let shift = 0;
+        if (base.left < lo) shift = Math.min(lo - base.left, Math.max(0, hi - base.right));
+        else if (base.right > hi) shift = -Math.min(base.right - hi, Math.max(0, base.left - lo));
+        if (Math.abs(shift) > 1) el.style.setProperty('--menu-shift', `${Math.round(shift)}px`);
+      }
+      box = el.getBoundingClientRect();
+    }
     const avail = Math.floor((window.visualViewport?.height ?? window.innerHeight) - box.top - 12);
     if (avail > 140) el.style.setProperty('--menu-max-h', `${avail}px`);
     const cue = () => { el.toggleAttribute('data-scroll-more', el.scrollHeight - el.scrollTop - el.clientHeight > 4); };

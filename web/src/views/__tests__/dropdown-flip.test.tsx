@@ -71,4 +71,28 @@ describe('Dropdown stays inside the window', () => {
     await userEvent.keyboard('{ArrowDown}');
     expect(scrollIntoView).toHaveBeenCalledWith({ block: 'nearest' });
   });
+
+  it('clamps a wide menu inside <main> with --menu-shift when flipping would still overflow', async () => {
+    Object.defineProperty(document.documentElement, 'clientWidth', { configurable: true, value: 1280 });
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (this: HTMLElement) {
+      if (this.tagName === 'MAIN') return { left: 274, right: 1258, top: 109, bottom: 631, width: 984, height: 522, x: 274, y: 109, toJSON: () => ({}) } as DOMRect;
+      if (this.getAttribute('role') === 'menu') {
+        return this.dataset.flip === 'start'
+          ? ({ left: 744, right: 1370, top: 235, bottom: 392, width: 626, height: 157, x: 744, y: 235, toJSON: () => ({}) } as DOMRect)
+          : ({ left: 162, right: 788, top: 235, bottom: 392, width: 626, height: 157, x: 162, y: 235, toJSON: () => ({}) } as DOMRect);
+      }
+      return new DOMRect();
+    });
+    render(
+      <main>
+        <Dropdown label="Filtres" button="Filtres" align="end">
+          {() => <button role="menuitem">À facturer</button>}
+        </Dropdown>
+      </main>,
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Filtres' }));
+    const menu = screen.getByRole('menu');
+    expect(menu).not.toHaveAttribute('data-flip');
+    expect(menu.style.getPropertyValue('--menu-shift')).toBe('120px');
+  });
 });
