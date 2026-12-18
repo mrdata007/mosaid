@@ -9,7 +9,7 @@ import { useLabel, usePermissions, useShellConfig } from './context';
 import { ChevronIcon, MosaidMark } from '../views/icons-shell';
 import { AppIcon } from './AppIcon';
 import { FinanceName, financeLabel } from './FinanceName';
-import { GridIcon, SearchIcon, SidebarIcon } from '../views/icons';
+import { GridIcon, SearchIcon, SidebarIcon } from '../views/icons-nav';
 import { INSTALL_PATH } from '../pwa/install';
 import { useMediaQuery } from '../styles/useMediaQuery';
 import { currentTheme, selectTheme } from '../styles/appearance';

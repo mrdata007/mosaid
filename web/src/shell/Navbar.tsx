@@ -6,7 +6,7 @@ import { firstAction, visibleMenu, type AppDef, type MenuNode } from '../apps/re
 import { useSession } from '../auth/session';
 import { Dropdown } from '../views/Dropdown';
 import { AppGlyph, ChatIcon, ChevronIcon, ClockIcon, LockIcon, MenuIcon, MosaidMark } from '../views/icons-shell';
-import { BarChartIcon, BuildingIcon, CalendarViewIcon, GearIcon, InOutIcon, InvoiceIcon, ListViewIcon, PersonIcon, PhoneIcon, PlusBoxIcon, SmileIcon, StackIcon, TruckIcon } from '../views/icons';
+import { BarChartIcon, BuildingIcon, CalendarViewIcon, GearIcon, InOutIcon, InvoiceIcon, ListViewIcon, PersonIcon, PhoneIcon, PlusBoxIcon, SmileIcon, StackIcon, TruckIcon } from '../views/icons-nav';
 import { useHiddenActions } from '../apps/comptabilite/finance/agent-menu';
 import { CheckerBadge } from '../apps/verification/CheckerBadge';
 import { INSTALL_PATH } from '../pwa/install';
