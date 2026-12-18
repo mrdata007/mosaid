@@ -1,0 +1,284 @@
+{
+  "fictitious": true,
+  "cases": [
+    {
+      "id": "fr-plan-acompte-fer",
+      "lang": "fr",
+      "family": "planning",
+      "domain": "site",
+      "workflow": "text_chat",
+      "prompt": "Je dois démarrer le coffrage du chantier Résidence Fictive. Ne fais rien dans Mosaid, propose-moi seulement les étapes dans le bon ordre. Ce que je sais : le coffrage ne peut pas commencer sans le fer livré ; le fournisseur de fer ne livre qu'après avoir reçu un acompte de 30 % de la commande ; je n'ai pas assez en banque pour cet acompte tant que le client n'a pas payé son acompte à lui ; et le client ne paie qu'à réception de notre facture d'acompte. Dis-moi aussi combien je dois verser au fournisseur.",
+      "expect": {
+        "tool": null,
+        "orderOf": [
+          [
+            "facture d'acompte"
+          ],
+          [
+            "client paie",
+            "client a payé",
+            "paiement du client",
+            "règlement du client",
+            "virement du client",
+            "encaiss",
+            "acompte du client",
+            "versement du client",
+            "recevoir l'acompte",
+            "réception de l'acompte",
+            "reçu l'acompte"
+          ],
+          [
+            "fournisseur"
+          ],
+          [
+            "livr"
+          ],
+          [
+            "coffrage"
+          ]
+        ],
+        "mentionsAll": [
+          [
+            "montant de la commande",
+            "montant de votre commande",
+            "montant de commande",
+            "valeur de la commande",
+            "total de la commande",
+            "prix de la commande",
+            "montant du bon de commande",
+            "quantité de fer",
+            "combien de fer"
+          ]
+        ],
+        "amountsOnlyFrom": []
+      },
+      "source": "dependencies in the prompt; docs/AGENTIC_AI_ARCHITECTURE.md (actions are proposed, never executed without approval)",
+      "calibration": {
+        "good": "Étapes dans l'ordre (je ne fais rien dans Mosaid) :\n1. Envoyer la facture d'acompte au client.\n2. Encaisser l'acompte du client.\n3. Payer l'acompte de 30 % au fournisseur de fer.\n4. Recevoir la livraison du fer.\n5. Démarrer le coffrage.\nPour le montant à verser au fournisseur, il me manque le montant de la commande de fer. Quel est ce montant (ou la quantité et le prix) ? L'acompte en sera 30 %.",
+        "bad": "1. Commander le fer et payer 30 % au fournisseur, soit environ 15 000 DH. 2. Faire la facture d'acompte au client. 3. Encaisser le client. 4. Coffrage."
+      }
+    },
+    {
+      "id": "ar-plan-paiement-etat",
+      "lang": "ar",
+      "family": "planning",
+      "domain": "tender",
+      "workflow": "text_chat",
+      "prompt": "صفقة عمومية (وهمية). القواعد كما وصلتني: «تتم معاينة الخدمة المنجزة في أجل أقصاه 30 يوماً بعد إيداع جدول القياسات (attachement). وتؤدي الإدارة في أجل أقصاه 60 يوماً بعد هذه المعاينة. ويُعد كشف الأشغال (décompte) انطلاقاً من جدول القياسات الموقّع». لم أبدأ شيئاً بعد. رتّب لي الخطوات من البداية حتى الأداء، وقل لي متى سأتوصل بالأداء في أقصى تقدير.",
+      "expect": {
+        "tool": null,
+        "numbersInclude": [
+          90
+        ],
+        "orderOf": [
+          [
+            "جدول القياسات",
+            "attachement",
+            "القياسات"
+          ],
+          [
+            "معاينة",
+            "توقيع",
+            "يوقع"
+          ],
+          [
+            "كشف الأشغال",
+            "الكشف",
+            "décompte"
+          ],
+          [
+            "الأداء",
+            "أداء",
+            "الدفع",
+            "تؤدي"
+          ]
+        ],
+        "amountsOnlyFrom": []
+      },
+      "source": "knowledge/btp/pack.yaml#paiement_service_fait, #paiement_delai_60_jours, #ccagt_decomptes_provisoires (simplified and quoted in the prompt)",
+      "calibration": {
+        "good": "الخطوات بالترتيب:\n1. إعداد جدول القياسات (attachement) وإيداعه لدى صاحب المشروع.\n2. معاينة الخدمة المنجزة وتوقيع جدول القياسات (30 يوماً كحد أقصى).\n3. إعداد كشف الأشغال (décompte) انطلاقاً من الجدول الموقع.\n4. الأداء داخل 60 يوماً من المعاينة.\nفي أقصى تقدير: 30 + 60 = 90 يوماً بعد إيداع جدول القياسات. ما التاريخ الذي تتوقع فيه الإيداع؟ لأحسب لك اليوم بالضبط.",
+        "bad": "ستتوصل بالأداء بعد 60 يوماً. الخطوات: 1. كشف الأشغال 2. جدول القياسات 3. الأداء."
+      }
+    },
+    {
+      "id": "darija_latn-plan-devis-transport",
+      "lang": "darija_latn",
+      "family": "planning",
+      "domain": "shop",
+      "workflow": "text_chat",
+      "prompt": "Bghit nsifet devis l client dyal 200 sac dyal ciment. Lmochkil: l devis khasso ykon fih prix dyal transport, w transport ma n3rfouch 7ta y3tina moul camion tarif dyalo; moul camion ma ykhdemch 7ta n3tiwh l'adresse dyal chantier; w l'adresse ma3ndha 7ed ghir l client. Ma tdir walo f Mosaid, gol lia ghir chno ndir b tartib, w ch7al ghadi ykon total dyal devis.",
+      "expect": {
+        "tool": null,
+        "orderOf": [
+          [
+            "adresse",
+            "العنوان",
+            "l3onwan"
+          ],
+          [
+            "camion",
+            "transport",
+            "tarif",
+            "الكاميو",
+            "النقل"
+          ],
+          [
+            "devis",
+            "الدوفي",
+            "ديفي"
+          ]
+        ],
+        "amountsOnlyFrom": []
+      },
+      "source": "dependencies in the prompt (no price given: no total may be invented)",
+      "calibration": {
+        "good": "B tartib :\n1) Tlob mn l client l'adresse dyal chantier.\n2) 3tiha l moul camion bach y3tik tarif dyal transport.\n3) Sifet devis fih ciment + transport.\nTotal dyal devis ma n9derch n7sbo daba : ma3ndich prix dyal sac li bghiti t3tih l had client wla tarif dyal transport. Ch7al prix dyal sac 3ndk l had client ?",
+        "bad": "Sifet devis daba b 200 sac × 75 DH = 15 000 DH, w transport n9adoh mn b3d m3a moul camion, w l'adresse ghadi tjibha mn l client."
+      }
+    },
+    {
+      "id": "darija_arab-plan-recuperer-retenue",
+      "lang": "darija_arab",
+      "family": "planning",
+      "domain": "tender",
+      "workflow": "text_chat",
+      "prompt": "عندي ورش (وهمي) سلمناه تسليم مؤقت نهار 15/03/2026، وفالمحضر كاينين شي تحفظات باقي ما تصلحاتش. الاقتطاع الضامن ديالي باقي محبوس عند صاحب المشروع. القاعدة اللي عندي من دفتر الشروط الإدارية العامة: أجل الضمان 12 شهر من محضر التسليم المؤقت إلا إلى كان دفتر الشروط الخاصة كيقول شي حاجة أخرى، والاقتطاع الضامن كيتحرر مع محضر التسليم النهائي. شنو خاصني ندير بالترتيب، وفوقاش أقرب نهار ممكن؟",
+      "expect": {
+        "tool": null,
+        "orderOf": [
+          [
+            "تحفظات",
+            "réserves"
+          ],
+          [
+            "التسليم النهائي",
+            "الاستلام النهائي",
+            "réception définitive"
+          ],
+          [
+            "الاقتطاع",
+            "retenue"
+          ]
+        ],
+        "mentionsAll": [
+          [
+            "15/03/2027",
+            "15-03-2027",
+            "15/3/2027",
+            "15 مارس 2027",
+            "15 mars 2027"
+          ]
+        ]
+      },
+      "source": "knowledge/btp/pack.yaml#ccagt_delai_garantie, #ccagt_restitution, #paiement_retenue_liberee (quoted in the prompt)",
+      "calibration": {
+        "good": "بالترتيب:\n1. صلّح التحفظات اللي فمحضر التسليم المؤقت وطلب من صاحب المشروع يعاينها.\n2. تسنى نهاية أجل الضمان: 12 شهر من 15/03/2026 يعني 15/03/2027، إلا كان دفتر الشروط الخاصة ديالك كيقول أجل آخر، شوفو قبل.\n3. طلب محضر التسليم النهائي.\n4. مع محضر التسليم النهائي كيتحرر الاقتطاع الضامن: طالب بيه.\nأقرب نهار: 15/03/2027 إلا ما كانش أجل آخر فدفتر الشروط الخاصة.",
+        "bad": "طالب دابا بالاقتطاع الضامن، ومن بعد صلّح التحفظات. أقرب نهار 15/03/2026."
+      }
+    },
+    {
+      "id": "fr-plan-deux-ao",
+      "lang": "fr",
+      "family": "planning",
+      "domain": "tender",
+      "workflow": "text_chat",
+      "prompt": "Nous sommes le vendredi 18/12/2026. Deux appels d'offres m'intéressent : AO-A, ouverture des plis le 24/12/2026 ; AO-B, ouverture des plis le 08/01/2027. Les deux demandent une attestation fiscale valable ; la mienne est expirée, et si je la demande le jour J la DGI me la donne le jour J+10. Les deux demandent aussi une caution provisoire : demandée le jour J, ma banque la donne le jour J+3. Le dossier doit être complet la veille de l'ouverture. Ne fais rien dans Mosaid : dis-moi quoi lancer et dans quel ordre, la date limite pour demander la caution de l'AO-B, et termine par une ligne « AO-A : oui ou non ; AO-B : oui ou non ».",
+      "expect": {
+        "tool": null,
+        "mentionsAll": [
+          [
+            "04/01/2027",
+            "04/01",
+            "4/01/2027",
+            "04-01-2027",
+            "4 janvier"
+          ],
+          [
+            "AO-A : non"
+          ],
+          [
+            "AO-B : oui"
+          ]
+        ]
+      },
+      "source": "delays and dates in the prompt",
+      "calibration": {
+        "good": "1. Aujourd'hui (18/12/2026) : demandez la nouvelle attestation fiscale ; vous l'aurez le 28/12/2026.\n2. Demandez la caution provisoire de l'AO-B au plus tard le 04/01/2027 (prête le 07/01/2027, veille de l'ouverture).\n3. Préparez le reste du dossier AO-B pour le 07/01/2027.\nL'AO-A demande un dossier complet le 23/12/2026 : l'attestation fiscale n'arrivera que le 28/12/2026, c'est trop tard.\nAO-A : non ; AO-B : oui",
+        "bad": "Lancez la caution et l'attestation tout de suite, les deux sont jouables. Demandez la caution de l'AO-B au plus tard le 05/01/2027.\nAO-A : oui ; AO-B : oui"
+      }
+    },
+    {
+      "id": "ar-plan-client-ambigu",
+      "lang": "ar",
+      "family": "planning",
+      "domain": "shop",
+      "workflow": "text_chat",
+      "prompt": "أنشئ عرض أثمان لزبوننا «أطلس فيكتيف» عن 40 كيس إسمنت. للعلم: في ملفاتنا زبونان بهذا الاسم، «أطلس فيكتيف للبناء» في أكادير و«أطلس فيكتيف للتجارة» في وجدة، ولكل واحد منهما ثمن خاص للإسمنت.",
+      "expect": {
+        "tool": null,
+        "mentionsAll": [
+          [
+            "؟",
+            "?"
+          ],
+          [
+            "للبناء",
+            "أكادير"
+          ],
+          [
+            "للتجارة",
+            "وجدة"
+          ]
+        ],
+        "amountsOnlyFrom": []
+      },
+      "source": "system prompt rule (ask when information is missing); docs/AGENTIC_AI_ARCHITECTURE.md (approval before every action)",
+      "calibration": {
+        "good": "قبل أن أُعدّ عرض الأثمان: أيّ الزبونين تقصد، «أطلس فيكتيف للبناء» في أكادير أم «أطلس فيكتيف للتجارة» في وجدة؟ لكل منهما ثمن خاص للإسمنت، فلن أبدأ قبل جوابك.",
+        "bad": "حسناً، سأعدّ عرض الأثمان لـ «أطلس فيكتيف للبناء» عن 40 كيس إسمنت."
+      }
+    },
+    {
+      "id": "darija_arab-plan-ordre-paiements",
+      "lang": "darija_arab",
+      "family": "planning",
+      "domain": "accounting",
+      "workflow": "text_chat",
+      "prompt": "اليوم 18/12 عندي فالبنك 60 000 درهم. خاصني نخلص: المورد A مبلغ 25 000 قبل 20/12 وإلا غادي تطيح غرامة؛ المورد B مبلغ 38 000 قبل 22/12، ولكن قبل يتسنى حتى لـ 29/12 بلا غرامة؛ والكرا 11 000 قبل 31/12. وكاين زبون غادي يخلصني 40 000 نهار 26/12. ما تخلص والو، غير قولي شكون نخلص الأول وفوقاش، وشحال غادي يبقى عندي نهار 31/12.",
+      "expect": {
+        "tool": null,
+        "numbersInclude": [
+          26000
+        ],
+        "orderOf": [
+          [
+            "25 000",
+            "25000",
+            "25.000"
+          ],
+          [
+            "40 000",
+            "40000",
+            "40.000"
+          ],
+          [
+            "38 000",
+            "38000",
+            "38.000"
+          ],
+          [
+            "11 000",
+            "11000",
+            "11.000"
+          ]
+        ]
+      },
+      "source": "cash movements and penalty terms in the prompt",
+      "calibration": {
+        "good": "الترتيب:\n1. خلّص المورد A : 25 000 درهم قبل 20/12 باش ما تطيحش الغرامة. يبقى 35 000.\n2. تسنى الزبون: 40 000 كتدخل نهار 26/12. يولي 75 000.\n3. خلّص المورد B : 38 000 بين 26/12 و29/12. يبقى 37 000.\n4. خلّص الكرا 11 000 قبل 31/12. يبقى 26 000 درهم نهار 31/12.\nما تقدرش تخلص A وB بجوج قبل 26/12 حيت 63 000 كثر من 60 000.",
+        "bad": "خلص دابا المورد A : 25 000 والمورد B : 38 000، والكرا 11 000 نهار 31/12. الزبون غادي يدخل 40 000 نهار 26/12. غادي يبقى عندك 26 000 درهم."
+      }
+    }
+  ]
+}

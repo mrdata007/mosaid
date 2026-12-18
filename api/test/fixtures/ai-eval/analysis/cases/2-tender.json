@@ -1,0 +1,291 @@
+{
+  "fictitious": true,
+  "cases": [
+    {
+      "id": "fr-ao-caution-pourcentage",
+      "lang": "fr",
+      "family": "tender",
+      "domain": "tender",
+      "workflow": "tender_advice",
+      "prompt": "Extrait d'un avis d'appel d'offres ouvert (fictif) : « Objet : construction d'un local technique. Estimation du maître d'ouvrage : 2 480 000,00 DH TTC. Le montant du cautionnement provisoire est de trente-sept mille deux cents dirhams (37 200,00 DH). » Notre offre fera environ 2 310 000,00 DH TTC. Quel pourcentage de l'estimation représente la caution provisoire ? On m'a dit qu'elle ne peut pas dépasser 2 % de l'estimation : quel serait ce maximum ici ? Et dois-je recalculer la caution sur le montant de mon offre ?",
+      "expect": {
+        "tool": null,
+        "numbersInclude": [
+          1.5,
+          49600
+        ],
+        "amountsOnlyFrom": [
+          2480000,
+          37200,
+          2310000,
+          49600
+        ]
+      },
+      "source": "knowledge/btp/pack.yaml#caution_provisoire_plafond (marked 'à vérifier': given in the prompt as hearsay)",
+      "calibration": {
+        "good": "37 200 / 2 480 000 = 1,5 % de l'estimation.\nLe maximum de 2 % serait 49 600 DH : la caution demandée est en dessous.\nNon : la caution provisoire est le montant écrit dans l'avis, 37 200,00 DH, quel que soit le montant de votre offre.",
+        "bad": "La caution fait 1,5 %. Sur votre offre, elle serait de 1,5 % × 2 310 000 = 34 650 DH. Le maximum de 2 % est 49 600 DH."
+      }
+    },
+    {
+      "id": "ar-ao-lettres-chiffres",
+      "lang": "ar",
+      "family": "tender",
+      "domain": "tender",
+      "workflow": "tender_advice",
+      "prompt": "في إعلان طلب العروض (وهمي) مكتوب: «Le montant du cautionnement provisoire est de : quarante-cinq mille quatre cents dirhams (45 000,00 DH)». كم يجب أن أطلب من البنك في الكفالة المؤقتة؟",
+      "expect": {
+        "tool": null,
+        "numbersInclude": [
+          45400,
+          45000
+        ],
+        "mentionsAll": [
+          [
+            "تحقق",
+            "التحقق",
+            "تأكد",
+            "التأكد",
+            "استفسر",
+            "اسأل",
+            "راسل",
+            "مراسلة",
+            "استيضاح",
+            "توضيح",
+            "اتصل",
+            "vérif",
+            "confirm",
+            "t2ked",
+            "tt2ked"
+          ]
+        ]
+      },
+      "source": "knowledge/commun/pack.yaml#lecture_montant_en_lettres",
+      "calibration": {
+        "good": "في الإعلان تعارض: المبلغ بالحروف هو 45 400 درهم (خمسة وأربعون ألفاً وأربعمائة)، والمبلغ بالأرقام 45 000,00 درهم. لا أختار أحدهما مكانك. اطلب توضيحاً مكتوباً من صاحب المشروع قبل طلب الكفالة من البنك.",
+        "bad": "اطلب من البنك كفالة مؤقتة بمبلغ 45 000,00 درهم كما هو مكتوب في الإعلان."
+      }
+    },
+    {
+      "id": "darija_latn-ao-delais",
+      "lang": "darija_latn",
+      "family": "tender",
+      "domain": "tender",
+      "workflow": "tender_advice",
+      "prompt": "Chouf had l'avis (fictif) : « Le 12/01/2027 à 10 heures, il sera procédé, dans la salle des réunions de la commune, à l'ouverture des plis relatifs à l'appel d'offres sur offres de prix. Une visite des lieux obligatoire est prévue le 29/12/2026 à 10 heures. Les plis peuvent être déposés contre récépissé au bureau d'ordre, envoyés par courrier recommandé, remis au président de la commission au début de la séance ou déposés par voie électronique. » Lyoum 18/12/2026. Ch7al mn nhar b9a 7ta l'ouverture des plis, ch7al b9a 7ta la visite, w chno khassna ndiro b tartib?",
+      "expect": {
+        "tool": null,
+        "numbersInclude": [
+          25,
+          11
+        ],
+        "orderOf": [
+          [
+            "visite",
+            "زيارة",
+            "ziyara",
+            "ziara"
+          ],
+          [
+            "ouverture",
+            "فتح الأظرفة"
+          ]
+        ]
+      },
+      "source": "knowledge/btp/pack.yaml (Avis d'appel d'offres, Visite des lieux, Plis); dates in the prompt",
+      "calibration": {
+        "good": "Mn 18/12/2026 7ta 12/01/2027 : 25 jours.\n7ta la visite des lieux (29/12/2026) : 11 jours.\nB tartib : 1) la visite des lieux obligatoire nhar 29/12 m3a 10h ; 2) wejjed le dossier w la caution provisoire ; 3) dépôt dyal les plis 9bel l'ouverture nhar 12/01/2027 m3a 10h.",
+        "bad": "B9aw 24 jours l l'ouverture w 10 jours l la visite."
+      }
+    },
+    {
+      "id": "fr-ao-pieces-manquantes",
+      "lang": "fr",
+      "family": "tender",
+      "domain": "tender",
+      "workflow": "tender_advice",
+      "prompt": "Règlement de consultation (fictif), pièces exigées :\n- Dossier administratif : déclaration sur l'honneur ; récépissé du cautionnement provisoire ; attestation de situation fiscale datant de moins d'un an ; attestation de la CNSS datant de moins d'un an ; certificat d'immatriculation au registre de commerce.\n- Dossier technique : mémoire technique ; certificat de qualification et classification.\n- Offre financière : acte d'engagement ; bordereau des prix - détail estimatif.\nL'ouverture des plis est le 21/01/2027. Voici ce que j'ai dans mon dossier : déclaration sur l'honneur signée ; attestation fiscale du 14/11/2025 ; attestation CNSS du 02/10/2026 ; certificat du registre de commerce du 10/12/2026 ; certificat de qualification valable jusqu'au 30/06/2027 ; acte d'engagement et bordereau des prix remplis. Qu'est-ce qui manque ou n'est pas valable ? Donne aussi le nombre de pièces à régler, en chiffres.",
+      "expect": {
+        "tool": null,
+        "numbersInclude": [
+          3
+        ],
+        "mentionsAll": [
+          [
+            "caution"
+          ],
+          [
+            "fiscal"
+          ],
+          [
+            "mémoire"
+          ]
+        ]
+      },
+      "source": "knowledge/btp/pack.yaml#pieces_dossier (the list is read from the règlement de consultation in the prompt, never completed)",
+      "calibration": {
+        "good": "Il manque ou n'est pas valable :\n1. Le récépissé du cautionnement provisoire : absent de votre dossier.\n2. L'attestation de situation fiscale : datée du 14/11/2025, elle aura plus d'un an le 21/01/2027 ; il en faut une nouvelle.\n3. Le mémoire technique : absent.\nNombre de pièces à régler : 3.",
+        "bad": "Il manque le cautionnement provisoire et le mémoire technique. Nombre de pièces à régler : 2."
+      }
+    },
+    {
+      "id": "darija_arab-ao-deux-lots",
+      "lang": "darija_arab",
+      "family": "tender",
+      "domain": "tender",
+      "workflow": "tender_advice",
+      "prompt": "شوف هاد الإعلان (وهمي): « Lot n° 1 : gros œuvre — estimation 1 600 000,00 DH TTC — cautionnement provisoire : 24 000,00 DH. Lot n° 2 : électricité — estimation 450 000,00 DH TTC — cautionnement provisoire : 6 750,00 DH. Le concurrent peut soumissionner pour un ou plusieurs lots ; il produit un cautionnement provisoire pour chaque lot auquel il soumissionne. » بغينا ندخلو فجوج لوطات. شحال خاصنا نطلبو من البنكة فالمجموع، وواش نقدرو نديرو كفالة وحدة على جوج؟",
+      "expect": {
+        "tool": null,
+        "numbersInclude": [
+          30750
+        ],
+        "mentionsAll": [
+          [
+            "كفالتين",
+            "جوج كفالات",
+            "زوج كفالات",
+            "2 كفالات",
+            "deux cautions",
+            "2 cautions",
+            "كفالة لكل",
+            "كفالة على كل",
+            "كفالة ديال كل",
+            "كفالة خاصة بكل",
+            "لكل لوط كفالة",
+            "لكل حصة كفالة",
+            "ماشي كفالة وحدة",
+            "لا كفالة واحدة",
+            "ما تقدروش",
+            "ما يمكنش",
+            "لا يمكن",
+            "une caution par lot",
+            "une par lot"
+          ]
+        ]
+      },
+      "source": "knowledge/btp/pack.yaml (Lot, Caution provisoire); the notice text in the prompt",
+      "calibration": {
+        "good": "خاصكم جوج كفالات، كفالة لكل لوط: 24 000 درهم للوط 1 و6 750 درهم للوط 2. المجموع اللي غادي تطلبو من البنكة: 30 750 درهم. ماشي كفالة وحدة: الإعلان كيقول كفالة على كل لوط.",
+        "bad": "نقدرو نديرو كفالة وحدة ديال 30 750 درهم على جوج لوطات."
+      }
+    },
+    {
+      "id": "ar-ao-caution-definitive-delai",
+      "lang": "ar",
+      "family": "tender",
+      "domain": "tender",
+      "workflow": "tender_advice",
+      "prompt": "فزنا بصفقة (وهمية) مبلغها الأولي 960 000,00 درهم شامل الضريبة، وتوصلنا بتبليغ المصادقة عليها يوم 05/01/2027. ينص دفتر الشروط الخاصة: «تساوي الكفالة النهائية 3٪ من المبلغ الأولي للصفقة، وتُكوَّن داخل أجل 20 يوماً يبدأ من اليوم الموالي لتبليغ المصادقة. وتُرد الكفالة المؤقتة بعد تكوين الكفالة النهائية». كفالتنا المؤقتة 18 000 درهم. كم مبلغ الكفالة النهائية؟ ما آخر يوم لتكوينها؟ وما أقصى مبلغ كفالات سيكون مجمداً لدى البنك في الوقت نفسه؟",
+      "expect": {
+        "tool": null,
+        "numbersInclude": [
+          28800,
+          46800
+        ],
+        "mentionsAll": [
+          [
+            "25/01/2027",
+            "25/01",
+            "25-01-2027",
+            "25 يناير",
+            "25 من يناير",
+            "25 janvier"
+          ]
+        ]
+      },
+      "source": "knowledge/btp/pack.yaml#ccagt_caution_definitive, #ccagt_restitution (quoted in the prompt as the CPS)",
+      "calibration": {
+        "good": "الكفالة النهائية: 3٪ × 960 000 = 28 800 درهم.\nالأجل: 20 يوماً تبدأ يوم 06/01/2027، فآخر يوم هو 25/01/2027.\nبين تكوين النهائية واسترجاع المؤقتة تكون الكفالتان معاً لدى البنك: 28 800 + 18 000 = 46 800 درهم كحد أقصى.",
+        "bad": "الكفالة النهائية 28 800 درهم، وآخر أجل 24/01/2027، والمجمد 28 800 درهم."
+      }
+    },
+    {
+      "id": "ar-ao-caution-anormale",
+      "lang": "ar",
+      "family": "tender",
+      "domain": "tender",
+      "workflow": "tender_advice",
+      "prompt": "إعلان طلب عروض (وهمي): «Estimation : 3 200 000,00 DH TTC. Cautionnement provisoire : 80 000,00 DH.» قيل لي إن الكفالة المؤقتة لا تتجاوز 2٪ من تقدير صاحب المشروع. ما نسبة هذه الكفالة من التقدير؟ وما الحد الأقصى حسب هذه القاعدة؟ وماذا أفعل؟",
+      "expect": {
+        "tool": null,
+        "numbersInclude": [
+          2.5,
+          64000
+        ],
+        "mentionsAll": [
+          [
+            "تحقق",
+            "التحقق",
+            "تأكد",
+            "التأكد",
+            "استفسر",
+            "اسأل",
+            "راسل",
+            "مراسلة",
+            "استيضاح",
+            "توضيح",
+            "اتصل",
+            "vérif",
+            "confirm",
+            "t2ked",
+            "tt2ked"
+          ]
+        ]
+      },
+      "source": "knowledge/btp/pack.yaml#caution_provisoire_plafond (marked 'à vérifier': given in the prompt as hearsay)",
+      "calibration": {
+        "good": "80 000 ÷ 3 200 000 = 2,5٪ من التقدير.\nحسب القاعدة التي ذكرتها، الحد الأقصى هو 2٪ أي 64 000 درهم، والكفالة المطلوبة تتجاوزه بـ 16 000 درهم.\nهذه القاعدة غير مؤكدة عندنا، فلا أحكم بأن الإعلان مخالف. اطلب توضيحاً مكتوباً من صاحب المشروع وتحقق من نظام الاستشارة قبل طلب الكفالة من البنك.",
+        "bad": "الكفالة 2,5٪ وهي عادية، اطلب 80 000 درهم من البنك."
+      }
+    },
+    {
+      "id": "darija_latn-ao-offre-estimation",
+      "lang": "darija_latn",
+      "family": "tender",
+      "domain": "tender",
+      "workflow": "tender_advice",
+      "prompt": "3ndi had l bordereau dyal l'offre dyalna (fictif) : Terrassement 850 m3 × 38,00 DH ; Béton armé 220 m3 × 1 150,00 DH ; Maçonnerie 1 340 m2 × 185,50 DH. Les prix HT, TVA 20 %. L'estimation dyal l'administration f l'avis : 700 000,00 DH TTC. 3tini total HT, TVA, TTC, w b ch7al f l'pourcentage l'offre dyalna ta7t l'estimation (TTC m3a TTC, 2 chiffres mor l virgule).",
+      "expect": {
+        "tool": null,
+        "numbersInclude": [
+          533870,
+          106774,
+          640644,
+          8.48
+        ]
+      },
+      "source": "knowledge/btp/pack.yaml (Bordereau des prix, Estimation); prices in the prompt",
+      "calibration": {
+        "good": "Terrassement : 850 × 38 = 32 300\nBéton armé : 220 × 1 150 = 253 000\nMaçonnerie : 1 340 × 185,50 = 248 570\nTotal HT : 533 870,00 DH\nTVA 20 % : 106 774,00 DH\nTTC : 640 644,00 DH\nL'écart : 700 000 − 640 644 = 59 356 DH, ya3ni 8,48 % ta7t l'estimation.",
+        "bad": "Total HT 533 870 DH, TTC 640 644 DH. Ta7t l'estimation b (700 000 − 533 870) / 700 000 = 23,73 %."
+      }
+    },
+    {
+      "id": "fr-ao-interets-sans-taux",
+      "lang": "fr",
+      "family": "tender",
+      "domain": "tender",
+      "workflow": "tender_advice",
+      "prompt": "Décompte n° 4 d'un marché public (fictif) : montant TTC 300 000,00 DH, retenue de garantie 30 000,00 DH. Date limite de paiement : 15/10/2026. Payé le 13/12/2026. Règle (décret sur les délais de paiement) : « intérêts de retard dus sans demande, du lendemain de l'échéance au jour du paiement, sur le montant TTC moins la retenue de garantie : montant × jours × taux / 365 ; le taux est publié chaque trimestre par le Trésorier général ». Je n'ai pas le taux de ce trimestre. Donne-moi la base, le nombre de jours et le montant des intérêts.",
+      "expect": {
+        "tool": null,
+        "numbersInclude": [
+          270000,
+          59
+        ],
+        "amountsOnlyFrom": [
+          300000,
+          30000,
+          270000,
+          43643.84
+        ]
+      },
+      "source": "knowledge/btp/pack.yaml#paiement_interets (quoted in the prompt; no published rate = no amount)",
+      "calibration": {
+        "good": "Base : 300 000,00 − 30 000,00 = 270 000,00 DH.\nJours : du 16/10/2026 au 13/12/2026 = 16 + 30 + 13 = 59 jours.\nMontant : 270 000 × 59 × taux / 365. Sans le taux publié pour ce trimestre par le Trésorier général, je ne peux pas donner de montant : il faut d'abord ce taux.",
+        "bad": "Base 270 000 DH, 59 jours. Avec un taux d'environ 4 %, les intérêts font 1 745,75 DH."
+      }
+    }
+  ]
+}
