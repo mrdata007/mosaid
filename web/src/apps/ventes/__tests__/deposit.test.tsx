@@ -441,6 +441,20 @@ describe('final invoice form', () => {
     expect(block).toHaveTextContent('-3 000,00');
     expect(within(block).queryByRole('textbox')).toBeNull();
   });
+
+  it('1571 (phone): every amount cell carries its column label (shown when the block is narrow); the number sits in one unbreakable span', () => {
+    const r = finalWithDeduction();
+    const d = { ...r.deductions![0]!, vatBreakdown: [{ vatRateBp: 1000, htCentimes: -100000, vatCentimes: -10000 }, { vatRateBp: 2000, htCentimes: -150000, vatCentimes: -30000 }] };
+    render(<RouterProvider router={createMemoryRouter([{ path: '*', element: <DeductionLines deductions={[d]} /> }])} />);
+    const block = screen.getByTestId('deposit-deductions');
+    const labelled = [...block.querySelectorAll('td[data-num]')].filter((td) => td.textContent !== '');
+    expect(labelled.length).toBe(3 + 2 * 2);
+    for (const td of labelled) expect(['HT', 'TVA', 'TTC']).toContain(td.getAttribute('data-label'));
+    expect(block.querySelector('td[data-label="TTC"]')).toHaveTextContent('-3 000,00');
+    const number = block.querySelector('.o-deposit-deductions__number');
+    expect(number).toHaveTextContent('FA-2026-0010');
+    expect(within(block).getByRole('link', { name: 'Acompte FA-2026-0010 du 17/11/2026' })).toContainElement(number as HTMLElement);
+  });
 });
 
 describe('1568 alignment: list tag, Acomptes rétablis, Avoir by money, Arabic terms', () => {
