@@ -249,7 +249,7 @@ describe('AI_ROUTES overrides', () => {
   it('changes only what it names; a named model wins over the switch', () => {
     // Since 2026-12-18 the default is Helium at thinking level low: the override names another model and level.
     const t = loadRoutes(JSON.stringify({ text_chat: { model: 'gemini-4-neon', options: { thinkingLevel: 'medium' } }, tender_read: { model: 'claude-sonnet-5-5' } }));
-    expect(t.text_chat).toMatchObject({ provider: 'google', model: 'gemini-4-neon', options: { maxOutputTokens: 1024, thinkingLevel: 'medium' } });
+    expect(t.text_chat).toMatchObject({ provider: 'google', model: 'gemini-4-neon', options: { maxOutputTokens: 2048, thinkingLevel: 'medium' } });
     expect(t.actions_read).toEqual(DEFAULT_ROUTES.actions_read);
     expect(t.tender_read).toMatchObject({ model: 'claude-sonnet-5-5', modelSource: 'fixed' });
     expect(t.inbox_read).toEqual(DEFAULT_ROUTES.inbox_read);

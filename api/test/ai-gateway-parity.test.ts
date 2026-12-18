@@ -10,6 +10,8 @@
 // 2026-12-18 (Mosaid IA on gemini-helium): the only edit to the fixture is the model name, in each scenario's input
 // and in the request URL path (gemini-4-hydrogen -> gemini-helium). Headers and body bytes are unchanged: the model
 // name is not in the body.
+// 2026-12-18 (bigger answer budgets, Ali): the only other edit is generationConfig.maxOutputTokens 1024 -> 2048 in the
+// four request bodies (the Basic / unknown-plan cap, routes.ts THINKING_OUTPUT_CAP.low). Every other byte is unchanged.
 import { readFileSync } from 'node:fs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { geminiTextChatClient, realGeminiTextChatClient, type TextChatFetch, type TextChatModelAnswer, type TextChatModelRequest } from '../src/text-chat/client.js';
