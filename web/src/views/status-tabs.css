@@ -9,6 +9,44 @@
   border-block-end: var(--o-hairline) solid var(--design-edge, var(--o-color-border));
 }
 .o-status-tabs::-webkit-scrollbar { display: none; }
+
+/* Visual audit T1 (D03, 2026-12-18): a chip row wider than the screen scrolls sideways with no scrollbar, so the chips
+   fade out at an edge while more of them are hidden there ("Tou" read as a word). The fade follows the scroll (a
+   scroll-driven animation: none at the start of the row, none at its end, none when everything fits); a browser
+   without scroll-driven animations keeps the row as it was. The first chip stays whole. */
+@property --o-fade-start {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0;
+}
+
+@property --o-fade-end {
+  syntax: '<length>';
+  inherits: false;
+  initial-value: 0;
+}
+
+@keyframes o-scroll-fade {
+  0% { --o-fade-start: 0; --o-fade-end: var(--o-scroll-fade); }
+  8% { --o-fade-start: var(--o-scroll-fade); }
+  92% { --o-fade-end: var(--o-scroll-fade); }
+  100% { --o-fade-start: var(--o-scroll-fade); --o-fade-end: 0; }
+}
+
+@supports (animation-timeline: scroll()) {
+  .o-status-tabs {
+    --o-scroll-fade: 2.5rem;
+
+    mask-image: linear-gradient(to right, transparent, var(--o-color-surface) var(--o-fade-start), var(--o-color-surface) calc(100% - var(--o-fade-end)), transparent);
+    animation: o-scroll-fade linear both;
+    animation-timeline: scroll(self inline);
+  }
+
+  [dir='rtl'] .o-status-tabs {
+    mask-image: linear-gradient(to left, transparent, var(--o-color-surface) var(--o-fade-start), var(--o-color-surface) calc(100% - var(--o-fade-end)), transparent);
+  }
+}
+
 .o-status-tabs__chip {
   flex: none;
   display: inline-flex;

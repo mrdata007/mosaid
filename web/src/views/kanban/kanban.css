@@ -29,7 +29,11 @@
   min-inline-size: 0;
 }
 
+/* Visual audit T1 (A2, 2026-12-18): when the number and date line and the status badge do not fit side by side, the
+   badge goes under them (at the end) instead of the number being cut to "DV-202…" */
 .o-kanban__line--end {
+  flex-wrap: wrap;
+  row-gap: var(--mo-s-1);
   align-items: flex-end;
   margin-block-start: auto;
 }
@@ -68,6 +72,25 @@
   text-overflow: ellipsis;
 }
 
+/* the written activity ("Activité planifiée") is shown only on a card wide enough for it beside the number, the date
+   and the badge; the clock stays and its name says the words (A2: the words took the number's place) */
+.o-kanban__sub > .o-activity-text {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.o-kanban__line--end:has(> .o-kanban__sub > .o-activity-text) {
+  container-type: inline-size;
+}
+
+/* number + date, clock, "Activité planifiée" and the status badge on one line need about 28rem */
+@container (width < 28rem) {
+  .o-kanban__sub > .o-activity-text {
+    display: none;
+  }
+}
+
 .o-kanban__activity {
   flex: none;
   inline-size: var(--o-kanban-activity-w);
@@ -77,6 +100,7 @@
 .o-kanban .o-kanban__badge,
 .o-kanban__column .o-kanban__badge {
   flex: none;
+  margin-inline-start: auto;
   padding: var(--o-kanban-badge-pad-block) var(--o-kanban-badge-pad-inline);
   border-radius: var(--o-kanban-badge-radius);
   font-size: var(--o-kanban-badge-font);

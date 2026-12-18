@@ -326,6 +326,21 @@ html[data-customer] .o-contacts-page[data-bureau] {
     &:focus-visible { outline: none; }
     &:focus-visible::after { box-shadow: var(--mo-focus); }
   }
+  /* Visual audit T1 (E1, E2, 2026-12-18): a written activity ("Activité en retard") took the name's width and the name
+     broke inside a word ("Céramiqu / e Safi"). It now sits under the name and its city; the name keeps the card's width. */
+  .o-directory-open:has(.o-activity-text) {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    row-gap: var(--mo-s-2);
+    > .o-directory-avatar { grid-row: span 2; }
+    > :last-child {
+      grid-column: 2;
+      justify-self: start;
+      display: inline-flex;
+      align-items: center;
+      gap: var(--mo-s-1);
+    }
+  }
   .o-directory-avatar {
     display: grid;
     place-items: center;
@@ -342,7 +357,7 @@ html[data-customer] .o-contacts-page[data-bureau] {
     gap: var(--mo-s-2);
     flex: 1;
     min-inline-size: 0;
-    overflow-wrap: anywhere;
+    overflow-wrap: break-word; /* a word breaks only when it alone is wider than the card, never to make room */
     color: var(--mo-muted);
     font: var(--mo-text-sm)/var(--mo-leading) var(--mo-font-ui);
     .o-kanban__title {

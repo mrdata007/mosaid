@@ -173,7 +173,14 @@ html[data-customer] .o-pt[data-bureau="attendance"] {
     max-inline-size: 100%;
     overflow-x: auto;
     padding: var(--mo-s-2);
-    background: var(--bureau-card);
+    /* D03 (visual audit T1): the sideways chip row shades the edge where more chips are hidden; a cover that scrolls
+       with the chips hides the shade at the start and at the end (same as views/status-tabs.css) */
+    background:
+      linear-gradient(to right, var(--bureau-card) 30%, transparent) left center / 2.5rem 100% no-repeat local,
+      linear-gradient(to left, var(--bureau-card) 30%, transparent) right center / 2.5rem 100% no-repeat local,
+      radial-gradient(farthest-side at 0 50%, color-mix(in srgb, var(--mo-text) 22%, transparent), transparent) left center / 1rem 100% no-repeat scroll,
+      radial-gradient(farthest-side at 100% 50%, color-mix(in srgb, var(--mo-text) 22%, transparent), transparent) right center / 1rem 100% no-repeat scroll,
+      var(--bureau-card);
     box-shadow: var(--bureau-shadow);
     border-radius: var(--bureau-radius);
   }
