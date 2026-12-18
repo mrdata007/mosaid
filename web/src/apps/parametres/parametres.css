@@ -361,7 +361,7 @@ html[data-customer] .mo-general .o-settings__app-icon { inline-size: 20px; block
   flex: 1;
   min-inline-size: 0;
   overflow-wrap: break-word;
-  hyphens: auto;
+  /* no hyphens: auto (2026-12-18): it lets the browser cut a menu word in the middle with a hyphen */
 }
 
 .mo-setnav__chevron {

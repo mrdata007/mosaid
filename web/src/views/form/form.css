@@ -264,7 +264,8 @@
   justify-self: start;
   /* UI sweep A (2026-12-11): a long label ("Délai de paiement (jours)") wraps inside its column instead of running under the field */
   max-inline-size: 100%;
-  overflow-wrap: anywhere;
+  /* break-word, not anywhere: a label wraps between words; a word is cut only if it alone is wider than the column */
+  overflow-wrap: break-word;
   font-weight: var(--o-font-weight-strong);
   color: var(--o-color-text-strong);
 }

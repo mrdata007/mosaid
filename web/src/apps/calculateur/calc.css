@@ -546,9 +546,12 @@
    cost over price, right-aligned; the « value to type » note on its own row under the line */
 .o-calc-lines[data-price] .o-calc-line { grid-template-columns: minmax(0, 1.1fr) minmax(0, 1.5fr) 6.5rem 7.5rem var(--o-calc-touch); }
 .o-calc-lines:not([data-price]) .o-calc-line { grid-template-columns: minmax(0, 1fr) minmax(0, 1.5fr) var(--o-calc-touch); }
-.o-calc-line__label { flex-direction: row; flex-wrap: wrap; align-items: center; }
-.o-calc-line__label > .o-field__input { flex: 1 1 6rem; inline-size: auto; }
-.o-calc-line__label > .o-calc-kind { flex: none; }
+/* 2026-12-18 (Ali, live): with the side panel (1100 px and up) the name column is ~145 px and the wrapping row put the name
+   box under its icon, one row lower than quantity / unit / price. A two-column grid instead: the icon keeps its own column,
+   the name box always sits beside it on the first row (same level as the other boxes); help and model picker go under it. */
+.o-calc-line__label { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 4px 8px; }
+.o-calc-line__label > :not(.o-calc-kind) { grid-column: 2; }
+.o-calc-line__label > .o-field__input { inline-size: 100%; }
 .o-calc-line .o-calc-inputs .o-calc-inline { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 2px 6px; }
 .o-calc-line .o-calc-inputs .o-calc-inline > .o-calc-help { grid-column: 1 / -1; white-space: nowrap; }
 .o-calc-line__qty .o-field__input,
@@ -558,6 +561,15 @@
 .o-calc-line__money-head { display: flex; flex-direction: column; }
 .o-calc-line__error { grid-column: 1 / -1; }
 .o-calc-line__error > .o-calc-note { display: block; }
+/* A narrow lines panel (the 1100-1279 px desk, side panel open: ~490 px for five columns left ~60 px for the name): the cost /
+   price figures move under the unit cost box, so name, quantity, unit and unit cost keep one row and the name box gets the
+   room. Cells by position (same order in the header and the lines): 1 name, 2 quantity, 3 unit cost, 4 figures, 5 menu. */
+.o-calc-desk .o-calc-lines[data-price] { container: calc-lines / inline-size; }
+@container calc-lines (width < 41rem) {
+  .o-calc-lines[data-price] .o-calc-line { grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr) 6.5rem var(--o-calc-touch); }
+  .o-calc-lines[data-price] .o-calc-line > :is(:nth-child(1), :nth-child(2), :nth-child(5)) { grid-row: span 2; }
+  .o-calc-lines[data-price] .o-calc-line > :nth-child(4) { grid-column: 3; grid-row: 2; }
+}
 /* a disabled « Faire le devis » stays readable */
 /* (beats the customer theme's flat primary colour, which left dark text on blue) */
 .o-calc-make .o-btn--primary:disabled,

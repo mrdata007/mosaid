@@ -85,7 +85,7 @@ describe('google (generateContent, any Gemini model)', () => {
       const c = f.calls.at(-1)!;
       expect(c.url).toBe(`${GOOGLE_GENERATE_BASE}gemini-helium:generateContent`);
       const gc = c.body.generationConfig as Record<string, unknown>;
-      expect(gc).toEqual({ maxOutputTokens: w === 'agent_plan' ? 2048 : 1024, thinkingConfig: { thinkingLevel: 'low' } });
+      expect(gc).toEqual({ maxOutputTokens: w === 'agent_plan' ? 3072 : 2048, thinkingConfig: { thinkingLevel: 'low' } });
       const wire = JSON.stringify(c.body);
       for (const field of ['temperature', 'topP', 'topK', 'thinkingBudget', 'top_p', 'top_k', 'thinking_budget']) expect(wire).not.toContain(field);
     }
