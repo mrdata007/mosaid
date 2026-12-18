@@ -10,7 +10,7 @@
 //     app.admin_set_plan
 //   - app.admin_set_plan: trial -> active -> locked -> trial (--trial-days), one event each; bad input refused;
 //     1577: a trial without days ends today + 7 (explicit days 1..365 unchanged)
-import { copyFileSync, mkdtempSync, readdirSync } from 'node:fs';
+import { copyFileSync, mkdtempSync, readdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -235,6 +235,14 @@ describe('0060 app.admin_set_plan (admin login)', () => {
       q<{ d: string }>(`SELECT column_default AS d FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'companies' AND column_name = 'trial_ends_on'`),
     );
     expect(def[0]!.d).toMatch(/\+ 7\b/);
+  });
+
+  it('1577 changes no existing company: outside the function body there is no UPDATE / INSERT / DELETE (no backfill)', () => {
+    const sql = readFileSync(join(MIGRATIONS_DIR, '1577_admin_trial_default_7.sql'), 'utf8');
+    const outside = sql.replace(/\$\$[\s\S]*?\$\$/g, '').replace(/--.*$/gm, '');
+    expect(outside).not.toMatch(/\b(UPDATE|INSERT|DELETE|ALTER\s+TABLE)\b/i);
+    const body = sql.match(/\$\$([\s\S]*?)\$\$/)?.[1] ?? '';
+    expect([...body.matchAll(/coalesce\(p_trial_days, (\d+)\)/g)].map((m) => m[1])).toEqual(['7']);
   });
 
   it('bad state, days with active, days out of 1..365, unknown company -> refused, nothing written', async () => {
