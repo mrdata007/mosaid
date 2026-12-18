@@ -18,6 +18,7 @@ import { useLabel, usePermissions } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
 import { FilePicker } from '../../views/form/FilePicker';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
+import { InfoHint } from '../../views/info/InfoHint';
 import {
   bdsFileNameOf, cnssMonthOf, cnssMonthParam, cnssRefusalOf, isoOfCnssDate, preetabliMonthOk, preetabliTooLarge, readPreetabli, shiftMonth, type CnssRefusal,
   type YearMonth,
@@ -316,7 +317,10 @@ export function CnssPage() {
           <li>{t('cnssSecond', { month: monthName(ym.year, ym.month) })}</li>
           <li>{t('cnssThird')}</li>
         </ol>
-        <Note tone="warning">{t('cnss.verify')}</Note>
+        <Note tone="warning">
+          {t('cnss.verify')}
+          <InfoHint label={t('dts.verifyLabel')}>{t('cnss.verifyInfo')}</InfoHint>
+        </Note>
         <nav className="o-pa-occ-years" aria-label={t('cnss.month')}>
           <button type="button" className="o-btn o-btn--secondary" aria-label={t('cnss.monthPrev')} disabled={ym.year <= 2000 && ym.month === 1} onClick={() => setMonth(shiftMonth(ym, -1))}>
             <MonthChevron dir="prev" />

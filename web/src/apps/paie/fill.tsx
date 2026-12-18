@@ -14,6 +14,7 @@ import { formatMoney } from '../../i18n/format';
 import { Dialog } from '../../views/dialog/Dialog';
 import { parseMoney } from '../../views/form/parse';
 import { ErrorState, Loading, useToast } from '../../views/states/states';
+import { InfoHint } from '../../views/info/InfoHint';
 import {
   draftOf,
   fillShape,
@@ -89,12 +90,23 @@ export function useWrite() {
 /** The first day of the run month, as the pay terms' valid_from compares. */
 const monthStart = (run: Pick<Run, 'year' | 'month'>) => `${run.year}-${String(run.month).padStart(2, '0')}-01`;
 
-function Field({ id, label, help, children, bad }: { id: string; label: string; help?: string; children: ReactNode; bad?: boolean }) {
+/** `help` stays written (an instruction, a limit); `info`, a pure explanation, opens from the "i" (2026-12-18). */
+function Field({ id, label, help, info, children, bad }: { id: string; label: string; help?: string; info?: string; children: ReactNode; bad?: boolean }) {
+  const name = (
+    <label className="o-field__label" htmlFor={id}>
+      {label}
+    </label>
+  );
   return (
     <div className="o-field o-pa-field" data-bad={bad || undefined}>
-      <label className="o-field__label" htmlFor={id}>
-        {label}
-      </label>
+      {info ? (
+        <div className="o-field__head">
+          {name}
+          <InfoHint label={label}>{info}</InfoHint>
+        </div>
+      ) : (
+        name
+      )}
       <div className="o-field__value">{children}</div>
       {help && <p className="o-pa-help">{help}</p>}
     </div>
@@ -211,6 +223,7 @@ function FillForm({ run, person, basis, termsSource, onClose }: { run: Run; pers
   const { gains, refunds, deductions } = typedRubrics(rubricsQ.data ?? []);
   const codes = person.warnings.map((w) => w.code);
   const showCnssAck = codes.includes('no_cnss_number') || d.cnssMissingAck;
+  const overtimeKey = shape.presenceSwitch && d.dailyPresence ? 'presence' : source;
   const showPartialAck = basis === 'mois' && (codes.includes('entered_in_month') || codes.includes('left_in_month') || codes.includes('partial_month_divisor') || d.partialMonthAck);
   const read = readText(person);
   const partial = basis === 'mois' ? partialText(person) : null;
@@ -312,14 +325,17 @@ function FillForm({ run, person, basis, termsSource, onClose }: { run: Run; pers
               {t('fill.holidayEligibility')}
             </p>
           )}
-          <Field id={`${id}-wh`} label={t('fill.workedHolidayDays')} help={t('fill.workedHolidayHelp')} bad={bad('workedHolidayDays')}>
+          <Field id={`${id}-wh`} label={t('fill.workedHolidayDays')} info={t('fill.workedHolidayHelp')} bad={bad('workedHolidayDays')}>
             <NumberInput id={`${id}-wh`} value={d.workedHolidayDays} bad={bad('workedHolidayDays')} onChange={(v) => set({ workedHolidayDays: v })} />
           </Field>
           <p className="o-pa-help">{t('fill.halfHelp')}</p>
         </Section>
 
         <Section title={t('fill.overtime')}>
-          <p className="o-pa-help">{t(`fill.overtimeHelp.${shape.presenceSwitch && d.dailyPresence ? 'presence' : source}`)}</p>
+          <p className="o-pa-help">
+            {t(`fill.overtimeHelp.${overtimeKey}`)}
+            {(overtimeKey === 'presence' || overtimeKey === 'attendance') && <InfoHint label={t('fill.overtime')}>{t(`fill.overtimeInfo.${overtimeKey}`)}</InfoHint>}
+          </p>
           <div className="o-pa-pair">
             {OVERTIME_BUCKETS.filter((b) => shape.overtime.includes(b)).map((b) => (
               <Field key={b} id={`${id}-ot-${b}`} label={t(`fill.bucket.${b}`)} bad={bad('overtime')}>

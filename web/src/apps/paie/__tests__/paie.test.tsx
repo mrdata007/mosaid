@@ -337,7 +337,11 @@ describe('Paie screens', { timeout: 60_000 }, () => {
     await waitFor(() => expect(calls('payroll.run_open')).toHaveLength(1));
     expect(calls('payroll.run_open')[0]!.input).toMatchObject({ year: 2026, month: 12 });
     expect(await screen.findByRole('heading', { name: /Paie de décembre 2026/i }, T)).toBeInTheDocument();
-    expect(screen.getByText(/Mosaid lit le pointage/)).toBeInTheDocument();
+    expect(screen.getByText(/^Lancez un premier calcul, puis complétez ce que Mosaid ne peut pas savoir\./)).toBeVisible();
+    // 2026-12-18: what Mosaid reads moved behind the "i"
+    expect(screen.getByText(/Mosaid lit le pointage/)).not.toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Information : Personnes payées ce mois' }));
+    expect(screen.getByText(/Mosaid lit le pointage/)).toBeVisible();
     expect(screen.getByRole('button', { name: 'Lire le temps et calculer' })).toBeInTheDocument();
   });
 
@@ -362,7 +366,7 @@ describe('Paie screens', { timeout: 60_000 }, () => {
     expect(await within(dialog).findByLabelText('Nuit (+50 %)', {}, T)).toBeInTheDocument();
     expect(within(dialog).queryByLabelText('Jour (+25 %)')).toBeNull();
     expect(within(dialog).queryByLabelText('Jours complets')).toBeNull();
-    expect(within(dialog).getByText(/n'a pas encore de n° CNSS/)).toBeInTheDocument();
+    expect(within(dialog).getByText(/Payer quand même, sans n° CNSS/)).toBeInTheDocument();
     await user.click(within(dialog).getByLabelText('Saisir le temps à la main pour ce mois'));
     await user.type(within(dialog).getByLabelText('Jours complets'), '20');
     await user.type(within(dialog).getByLabelText('Demi-journées'), '2');
@@ -371,7 +375,7 @@ describe('Paie screens', { timeout: 60_000 }, () => {
     expect(within(dialog).getByRole('alert')).toHaveTextContent('Indiquez pourquoi le temps est saisi à la main.');
     expect(calls('payroll.run_fill')).toHaveLength(0);
     await user.type(within(dialog).getByLabelText('Pourquoi ?'), 'Feuille perdue');
-    await user.click(within(dialog).getByLabelText(/n'a pas encore de n° CNSS/));
+    await user.click(within(dialog).getByLabelText(/Payer quand même, sans n° CNSS/));
     await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(calls('payroll.run_fill')).toHaveLength(1));
     expect(calls('payroll.run_fill')[0]!.input).toMatchObject({
@@ -480,7 +484,7 @@ describe('Paie screens', { timeout: 60_000 }, () => {
 
   it('a checked run: no payroll.post means no "Valider la paie" button, only the reason', async () => {
     renderAt(at('controle'), { permissions: RH, get: (id) => (id === PREV ? prevRun() : checkedRun()) });
-    expect(await screen.findByText(/La validation est faite par une personne qui a le droit/, {}, T)).toBeInTheDocument();
+    expect(await screen.findByText('Réservé au droit « Valider la paie » (en général le gérant).', {}, T)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Valider la paie' })).toBeNull();
   });
 
@@ -972,7 +976,7 @@ describe('Paie W4-2: worked public holidays and the art. 219 hint', { timeout: 6
   });
 
   it('a day worker with a paid holiday gets the art. 219 hint and can still save; monthly staff never see it', async () => {
-    const hint = /Jour férié non travaillé \(art\. 219\) : un journalier ou un horaire y a droit s'il a travaillé la veille, ou le nombre minimum de jours fixé par la loi/;
+    const hint = /Férié non travaillé \(art\. 219\) : un journalier ou un horaire y a droit s'il a travaillé la veille, ou le minimum légal de jours le mois précédent\. À vérifier/;
     const { user, calls } = renderAt(at('saisie'));
     let dialog = await openFill(user, 'Brahim Démo');
     expect(within(dialog).queryByText(hint)).toBeNull();
@@ -1264,7 +1268,7 @@ describe('Paie W4-3: daily presence and partial months', { timeout: 60_000 }, ()
     const { user, calls } = renderAt(at('saisie'), { get: () => run({ people: [fatima(), amina()] }) });
     const dialog = await openFill(user, 'Fatima Démo');
     expect(await within(dialog).findByText(/18 jours ouvrables, payé 18\/26 du mois/, {}, T)).toBeInTheDocument();
-    await user.click(within(dialog).getByLabelText(/je compte ce mois à la main/));
+    await user.click(within(dialog).getByLabelText(/jours non payés saisis à la main, sans prorata automatique/));
     expect(within(dialog).queryByText(/18 jours ouvrables, payé 18\/26 du mois/)).toBeNull();
     await user.type(within(dialog).getByLabelText("Jours d'absence non payée"), '8');
     await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
