@@ -311,6 +311,13 @@ describe('reps on screen (fixtures)', () => {
   it('Portée des vendeurs: the rep role gets "Tous les clients"', async () => {
     const { user, calls } = renderAt('/a/ventes/portee-vendeurs', OFFICE);
     const cell = await screen.findByRole('combobox', { name: 'Clients vus Vendeur terrain' });
+    // 2026-12-18 info sweep: the sales-office rule stays written; what the setting does is behind the "i"
+    expect(screen.getByText('Le bureau des ventes voit toujours tous les clients.')).toBeVisible();
+    const what = screen.getByText(/Les clients qu'un vendeur voit sur son téléphone/);
+    expect(what).not.toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Information : Portée des clients' }));
+    expect(what).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Information : Portée des clients' }));
     await user.selectOptions(cell, 'all');
     await waitFor(() => expect(calls('rep_scopes.set')[0]!.input).toEqual({ roleId: REP_ROLE, userId: null, scope: 'all' }));
   });

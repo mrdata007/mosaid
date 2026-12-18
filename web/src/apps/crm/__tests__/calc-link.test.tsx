@@ -114,7 +114,7 @@ describe('the « Calculs » tab', () => {
     expect(document.querySelector('[data-calc] a[href^="/a/ventes"]')).toBeNull();
     cleanup();
     mount('/', <CalcPanel rec={{ id: OPP }} />, [fixture(opportunitiesCalcs, [])]);
-    expect(await screen.findByText(/Aucun calcul pour cette opportunité/, undefined, { timeout: 15000 })).toBeTruthy();
+    expect(await screen.findByText(/Aucun calcul. « Calculer »/, undefined, { timeout: 15000 })).toBeTruthy();
     cleanup();
     mount('/', <CalcPanel rec={{ id: OPP }} />, [failure(opportunitiesCalcs, 500, 'internal')]);
     expect(await screen.findByRole('alert', undefined, { timeout: 15000 })).toBeTruthy();

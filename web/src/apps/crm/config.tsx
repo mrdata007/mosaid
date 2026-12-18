@@ -21,6 +21,7 @@ import { grantsAction } from '../registry';
 import { CRM } from './app';
 import { stageLabel, ck } from './logic';
 import { Refusal, Row } from './ui';
+import { InfoHint } from '../../views/info/InfoHint';
 import './config.css';
 
 /** Mes devis: the Ventes quotes, mine first (the Ventes filter "Mes devis"). */
@@ -55,6 +56,8 @@ function useSave(listName: string, onClose: () => void) {
 }
 
 type ConfigKind = 'stages' | 'tags' | 'reasons';
+/** The settings menu entry of each list (its name labels the "i" holding the list's description). */
+const CONFIG_ROUTE: Record<ConfigKind, string> = { stages: 'etapes', tags: 'etiquettes', reasons: 'motifs' };
 
 /** The same permissions and editors as the individual CRM lists. */
 export function SettingsPage() {
@@ -76,10 +79,12 @@ export function SettingsPage() {
         {sections.filter(({ route }) => grantsAction(granted, CRM.actions[route]!)).map(({ route, kind }) => (
           <section key={route} className="o-crm-settings-row" aria-labelledby={`crm-settings-${route}`}>
             <div>
-              <h2 id={`crm-settings-${route}`}>
-                <Link className="o-link" to={`/a/crm/${route}`}>{label(ck(`menu.${route}`))}</Link>
-              </h2>
-              <p>{label(ck(`${kind}.description`))}</p>
+              <div className="o-crm-settings-row__head">
+                <h2 id={`crm-settings-${route}`}>
+                  <Link className="o-link" to={`/a/crm/${route}`}>{label(ck(`menu.${route}`))}</Link>
+                </h2>
+                <InfoHint label={label(ck(`menu.${route}`))}>{label(ck(`${kind}.description`))}</InfoHint>
+              </div>
             </div>
             <button type="button" className="o-btn" onClick={() => setEditing(kind)}>
               <PlusIcon />{label(ck(`${kind}.new`))}
@@ -118,6 +123,7 @@ function ConfigPage({ kind, count, onNew, children }: {
           <>
             <Breadcrumbs crumbs={a.crumbs} />
             {count !== undefined && <span className="o-crm-config-count" dir="ltr">{count}</span>}
+            {count !== undefined && count > 0 && <InfoHint label={label(ck(`menu.${CONFIG_ROUTE[kind]}`))}>{label(ck(`${kind}.description`))}</InfoHint>}
           </>
         }
         end={create && count !== undefined && count > 0 && (
@@ -134,9 +140,7 @@ function ConfigPage({ kind, count, onNew, children }: {
             help={label(ck(`${kind}.emptyHelp`))}
             action={create ?? undefined}
           />
-        ) : (
-          <p className="o-crm-config-help">{label(ck(`${kind}.description`))}</p>
-        )}
+        ) : null}
         {children}
       </div>
     </div>

@@ -24,7 +24,7 @@
     "motifs": "Motifs de la perte"
   },
   "teams": {
-    "help": "Chaque équipe regroupe les opportunités ouvertes de ses vendeurs. L’affectation à une équipe ne change aucun droit d’accès.",
+    "help": "Une équipe regroupe les opportunités ouvertes de ses vendeurs ; elle ne change aucun droit d’accès.",
     "new": "Nouvelle équipe",
     "edit": "Modifier l’équipe",
     "name": "Nom de l’équipe",
@@ -193,7 +193,7 @@
     "dragHint": "Glissez une carte vers une autre étape pour la déplacer.",
     "holdHint": "Sur écran tactile, appuyez d’abord longuement sur la carte.",
     "listEmptyTitle": "Aucune opportunité pour le moment",
-    "listEmptyHelp": "Les opportunités créées dans le tableau par étapes apparaissent ici.",
+    "listEmptyHelp": "Les opportunités créées dans le tableau apparaissent ici.",
     "noStage": "Ajoutez une première étape pour organiser vos opportunités.",
     "awaitStage": "Demandez à un responsable de configurer les étapes du suivi commercial.",
     "nothingVisible": "Aucune opportunité à afficher",
@@ -282,7 +282,7 @@
     "summary": "Corrigez le champ signalé : {{fields}}."
   },
   "calc": {
-    "none": "Aucun calcul pour cette opportunité. « Calculer » en crée un avec le client et le titre de la fiche.",
+    "none": "Aucun calcul. « Calculer » en crée un avec le client et le titre de la fiche.",
     "loading": "Chargement des calculs…",
     "error": "Impossible de charger les calculs. Réessayez.",
     "redirect": "Ouverture du Calculateur de devis…",

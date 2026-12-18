@@ -207,7 +207,7 @@ describe('new quote: the product list is drawn on top of the page (Ali: "the lis
   });
 
   it.each([
-    { permissions: ['catalog.edit'], help: /ajoutez le produit et son unité dans Ventes/ },
+    { permissions: ['catalog.edit'], help: /ou avec son unité dans Ventes/ },
     { permissions: [], help: /demandez au responsable du catalogue/ },
   ])('an empty search gives the next step for $permissions and keeps the draft', async ({ permissions, help }) => {
     const { user, calls } = renderNew(permissions);

@@ -9,6 +9,7 @@ import { useLabel } from '../../../shell/context';
 import { PlusIcon, TruckIcon } from '../../../views/icons';
 import { ErrorState, Loading } from '../../../views/states/states';
 import type { LabelKey } from '../../registry';
+import { InfoHint } from '../../../views/info/InfoHint';
 import { wholesaleError } from './errors';
 import { WholesalePage } from './WholesalePage';
 
@@ -73,7 +74,9 @@ export function ZonesPage() {
           <button type="submit" className="o-btn o-btn--primary" disabled={busy || !name.trim()}>
             <PlusIcon />{label(k('add'))}
           </button>
-          <p className="mo-ws-note">{label(k('help'))}</p>
+          <p className="mo-ws-note">
+            <InfoHint label={label(k('infoLabel'))}>{label(k('help'))}</InfoHint>
+          </p>
         </form>
         {error && <p className="mo-ws-alert" role="alert">{error}</p>}
         <table className="mo-ws-table mo-ws-zones" aria-label={label(k('title'))}>

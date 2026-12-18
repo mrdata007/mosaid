@@ -37,6 +37,12 @@ describe('customer e-mail tab', () => {
     const { user, calls } = mount();
     const email = await screen.findByLabelText('E-mail');
     expect(email).toHaveValue('ancien@exemple.ma');
+    // 2026-12-18 info sweep: which e-mails are sent is behind the "i"
+    const which = screen.getByText(/Rappels de paiement, relances de devis/);
+    expect(which).not.toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Information : E-mails automatiques' }));
+    expect(which).toBeVisible();
+    await user.click(screen.getByRole('button', { name: 'Information : E-mails automatiques' }));
     await user.clear(email);
     await user.type(email, 'nouveau@exemple.ma');
     await user.selectOptions(screen.getByLabelText('Langue'), 'ar');

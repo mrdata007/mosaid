@@ -83,7 +83,7 @@ export const PARAMETRES: SettingsDef = {
       boxes: [
         { id: 'invoicingPolicy', labelKey: 'ventes:parametres.boxes.invoicingPolicy', checkbox: false },
         { id: 'downPayments', labelKey: 'ventes:parametres.boxes.downPayments', checkbox: false },
-        { id: 'pricesIncludeVat', labelKey: 'ventes:parametres.boxes.pricesIncludeVat', descKey: 'ventes:parametres.desc.pricesIncludeVat', descAlways: true, live: 'pricesIncludeVat', readOnly: true },
+        { id: 'pricesIncludeVat', labelKey: 'ventes:parametres.boxes.pricesIncludeVat', descKey: 'ventes:parametres.desc.pricesIncludeVat', live: 'pricesIncludeVat', readOnly: true },
         { id: 'invoicingLive', labelKey: 'ventes:parametres.boxes.invoicingLive', descKey: 'ventes:parametres.desc.invoicingLive', descAlways: true, live: 'invoicingLive', readOnly: true },
         { id: 'vatRates', labelKey: 'ventes:parametres.boxes.vatRates', text: 'vatRates' },
       ],
