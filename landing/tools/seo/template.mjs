@@ -346,7 +346,10 @@ export function renderPage(page, pages, stamp, dialogs = {}) {
   const c = CHROME[page.lang];
   // Articles and guides: contextual sign-up blocks, and every sign-up link of the page says where the visitor came from.
   const signup = signupOf(page);
-  const signupHref = signup ? `${c.signupHref}?source=${signup.source}` : c.signupHref;
+  // 1574: a product page may name the plan its visitors most likely want (page.signupFormule: basic | pro | marches); the
+  // sign-up page pre-selects it (inscription/signup.js), the visitor can still change it.
+  const signupQuery = [signup ? `source=${signup.source}` : '', page.signupFormule ? `formule=${page.signupFormule}` : ''].filter(Boolean).join('&amp;');
+  const signupHref = signupQuery ? `${c.signupHref}?${signupQuery}` : c.signupHref;
   const signupAttrs = signup ? ` data-cta="signup" data-source="${signup.source}"` : ' data-cta="signup"';
   const url = urlOf(page.file);
   const crumbs = [[c.home === './' ? 'index.html' : c.home, c.homeName], ...(page.parent ? [[page.parent, pages.find((p) => p.file === page.parent).crumb]] : []), [page.file, page.crumb]];
@@ -428,7 +431,7 @@ ${(page.extraJs ?? []).map((f) => `<script src="${f}?v=${stamp(f)}" defer></scri
 <a class="skip" href="#main">${esc(c.skip)}</a>
 ${sprite}
 ${header(c, page)}
-${page.hero ? body.replace(/^[ \t]+$/gm, '') : signup ? body.replaceAll(`href="${c.signupHref}"`, `href="${signupHref}"`) : body}
+${page.hero ? body.replace(/^[ \t]+$/gm, '') : signupQuery ? body.replaceAll(`href="${c.signupHref}"`, `href="${signupHref}"`) : body}
 
 ${footer(c, page)}
 ${dialog}

@@ -8,6 +8,8 @@
 //    "Lire le texte complet" opens every part of that text on the page (the stored sha256 covers all of it).
 //    Text is set with textContent only; the body's small markdown is built as DOM nodes (renderMd, never HTML).
 //    No aiData -> box hidden, nothing sent.
+// 4) 1574: "Formule" (radio cards basic / pro / marches, Pro checked in the HTML). ?formule=basic|pro|marches (links of
+//    the pricing page) pre-selects it; any other value is ignored (Pro stays). The choice is sent as formule=.
 (() => {
   'use strict';
   const lang = document.documentElement.lang === 'ar' ? 'ar' : 'fr';
@@ -31,6 +33,7 @@
       email: 'Adresse e-mail invalide.',
       telephone: 'Numéro marocain invalide (ex. +212 6 12 34 56 78).',
       cgu: 'Vous devez accepter les conditions d’utilisation.',
+      formule: 'Choisissez une formule.',
       iaOutdated: 'Le texte « Données et IA » vient d’être mis à jour. Relisez-le ci-dessus puis cochez de nouveau la case.',
       iaMore: 'Lire le texte complet',
       iaLess: 'Masquer le texte complet',
@@ -54,6 +57,7 @@
       email: 'البريد الإلكتروني غير صحيح.',
       telephone: 'رقم مغربي غير صحيح (مثال: +212 6 12 34 56 78).',
       cgu: 'يجب الموافقة على شروط الاستخدام.',
+      formule: 'اختر صيغة.',
       iaOutdated: 'تم تحديث نص « المعطيات والذكاء الاصطناعي ». يرجى قراءته أعلاه ثم تحديد الخانة من جديد.',
       iaMore: 'قراءة النص الكامل',
       iaLess: 'إخفاء النص الكامل',
@@ -170,6 +174,19 @@
       void runVerify(token);
     });
     return;
+  }
+
+  // 1574: the plan named in the link (?formule=), when it is one of the three.
+  const FORMULES = ['basic', 'pro', 'marches'];
+  let linked = null;
+  try {
+    linked = new URLSearchParams(window.location.search).get('formule');
+  } catch {
+    linked = null;
+  }
+  if (linked && FORMULES.includes(linked)) {
+    const radio = form?.querySelector(`input[name="formule"][value="${linked}"]`);
+    if (radio) radio.checked = true;
   }
 
   // 1522: the "Données et IA" text shown on this page (null = none published: box hidden, nothing sent).
@@ -309,7 +326,7 @@
   }
 
   function clearErrors() {
-    for (const f of ['entreprise', 'ice', 'metier', 'ville', 'langue', 'nom_complet', 'email', 'telephone', 'cgu', 'ia_donnees']) {
+    for (const f of ['formule', 'entreprise', 'ice', 'metier', 'ville', 'langue', 'nom_complet', 'email', 'telephone', 'cgu', 'ia_donnees']) {
       setErr(f, '');
     }
     if (msgEl) msgEl.textContent = '';
@@ -331,8 +348,10 @@
     const cgu = form.querySelector('#s-cgu')?.checked === true;
     const ia = iaDoc !== null && iaBox?.checked === true;
     const site_web = String(fd.get('site_web') || '');
+    const formule = String(fd.get('formule') || '');
 
     let ok = true;
+    if (!FORMULES.includes(formule)) { setErr('formule', T.formule); ok = false; }
     if (entreprise.length < 2) { setErr('entreprise', T.entreprise); ok = false; }
     if (!/^[0-9]{15}$/.test(ice) || /^([0-9])\1{14}$/.test(ice)) { setErr('ice', T.ice); ok = false; }
     if (!metier) { setErr('metier', T.required); ok = false; }
@@ -361,6 +380,7 @@
         telephone,
         langue,
         cgu: 'oui',
+        formule,
         site_web,
         js: '1',
       });
@@ -377,6 +397,10 @@
       });
       if (res.ok) {
         form.reset();
+        if (linked && FORMULES.includes(linked)) {
+          const radio = form.querySelector(`input[name="formule"][value="${linked}"]`);
+          if (radio) radio.checked = true;
+        }
         if (msgEl) msgEl.textContent = T.pending;
       } else if (res.status === 429) {
         const j = await res.json().catch(() => ({}));

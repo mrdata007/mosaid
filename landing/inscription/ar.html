@@ -17,9 +17,9 @@
 <link rel="preload" href="../fonts/ibm-plex-sans-arabic-arabic-700-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="../fonts/ibm-plex-sans-arabic-arabic-400-normal.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../styles.css?v=1aacc646">
-<link rel="stylesheet" href="signup.css?v=03659f71">
+<link rel="stylesheet" href="signup.css?v=512e8145">
 <script src="../consent.js?v=ba2198d5" defer></script>
-<script src="signup.js?v=c4e6bb1c" defer></script>
+<script src="signup.js?v=a687076e" defer></script>
 </head>
 <body class="u-paper">
 <a class="skip" href="#main">الانتقال إلى المحتوى</a>
@@ -53,8 +53,33 @@
   <!-- Self-signup form (revealed when SELF_SIGNUP_ENABLED=true) -->
   <form class="form demo-page" id="signup-form" action="https://api.mosaid.ma/v1/public/signup" method="post" accept-charset="utf-8" hidden novalidate>
     <h1 id="signup-title" class="h2 u-fs32">أنشئ حسابك على Mosaid</h1>
-    <p>تجربة مجانية لمدة <bdi dir="ltr">7</bdi> أيام (تشمل <bdi dir="ltr">200</bdi> رصيد للذكاء الاصطناعي، دون بطاقة بنكية). سنرسل لك رابط تأكيد عبر البريد الإلكتروني.</p>
+    <p>سنرسل لك رابط تأكيد عبر البريد الإلكتروني.</p>
     <div class="form__fields">
+      <!-- 1574: the plan of the trial (pricing page wording, ar-tarifs.html). ?formule=basic|pro|marches pre-selects it (signup.js). -->
+      <fieldset class="fld signup-plan" id="plan-block" aria-describedby="plan-note">
+        <legend class="fld__l">الصيغة <span class="star" aria-hidden="true">*</span></legend>
+        <label class="signup-plan__card" for="s-f-basic">
+          <input id="s-f-basic" type="radio" name="formule" value="basic" required aria-labelledby="s-f-basic-n" aria-describedby="s-f-basic-d">
+          <span class="signup-plan__top" id="s-f-basic-n"><span class="signup-plan__name"><bdi dir="ltr" lang="fr">Basic</bdi></span> <span class="signup-plan__price"><b><bdi dir="ltr">299</bdi></b> درهم دون احتساب الرسوم شهرياً</span></span>
+          <span class="signup-plan__desc" id="s-f-basic-d"><span class="signup-plan__who">للمبيعات والمشتريات وتدبير المخزون.</span>
+            <span class="signup-plan__items"><span>عروض الأثمان والطلبيات والفواتير والفواتير الدائنة</span><span>مستخدم واحد أو مستخدمان</span><span><bdi dir="ltr">2 000</bdi> رصيد للذكاء الاصطناعي شهرياً</span></span></span>
+        </label>
+        <label class="signup-plan__card" for="s-f-pro">
+          <input id="s-f-pro" type="radio" name="formule" value="pro" required checked aria-labelledby="s-f-pro-n" aria-describedby="s-f-pro-d">
+          <span class="signup-plan__top" id="s-f-pro-n"><span class="signup-plan__name"><bdi dir="ltr" lang="fr">Pro</bdi></span> <span class="signup-plan__price"><b><bdi dir="ltr">799</bdi></b> درهم دون احتساب الرسوم شهرياً</span></span>
+          <span class="signup-plan__desc" id="s-f-pro-d"><span class="signup-plan__who">لمسك المحاسبة وإعداد الأجور.</span>
+            <span class="signup-plan__items"><span>محاسبة كاملة وفق CGNC</span><span>من <bdi dir="ltr">3</bdi> إلى <bdi dir="ltr">8</bdi> مستخدمين</span><span><bdi dir="ltr">5 500</bdi> رصيد للذكاء الاصطناعي شهرياً</span></span></span>
+        </label>
+        <label class="signup-plan__card" for="s-f-marches">
+          <input id="s-f-marches" type="radio" name="formule" value="marches" required aria-labelledby="s-f-marches-n" aria-describedby="s-f-marches-d">
+          <span class="signup-plan__top" id="s-f-marches-n"><span class="signup-plan__name"><bdi dir="ltr" lang="fr">Marchés</bdi></span> <span class="signup-plan__price"><b><bdi dir="ltr">1 600</bdi></b> درهم دون احتساب الرسوم شهرياً</span></span>
+          <span class="signup-plan__desc" id="s-f-marches-d"><span class="signup-plan__who">لتتبّع طلبات العروض والأوراش.</span>
+            <span class="signup-plan__items"><span>وحدة الصفقات العمومية الكاملة</span><span>عدد غير محدود من المستخدمين</span><span><bdi dir="ltr">11 000</bdi> رصيد للذكاء الاصطناعي شهرياً</span></span></span>
+        </label>
+        <p class="note signup-plan__note" id="plan-note">تجربة مجانية لمدة <bdi dir="ltr">7</bdi> أيام، تشمل <bdi dir="ltr">200</bdi> رصيد للذكاء الاصطناعي، دون بطاقة بنكية. <a href="../ar-tarifs.html#tf-cmp-h">مقارنة الصيغ</a></p>
+        <span class="err" id="err-formule"></span>
+      </fieldset>
+
       <label class="fld" for="s-entreprise">
         <span class="fld__l">اسم المقاولة <span class="star" aria-hidden="true">*</span></span>
         <input id="s-entreprise" name="entreprise" autocomplete="organization" required minlength="2" maxlength="120" placeholder="مثال: شركة الأطلس للأشغال">

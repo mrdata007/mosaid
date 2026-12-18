@@ -4,7 +4,7 @@
 //   npm run create-company -- --name "Atelier X" --owner "Nom du propriétaire" --owner-phone +2126XXXXXXXX //                              --admin "Nom de l'employé" --admin-phone +2126YYYYYYYY [--confirm]
 //   The OWNER number comes from the signed order / demo request and is confirmed by a call, never the
 //   employee's. Without --confirm it only prints both people back and creates nothing. With --confirm:
-//   the company (30-day trial, template roles), the owner's seat (owner role, his phone, NO device, NO
+//   the company (7-day trial, template roles), the owner's seat (owner role, his phone, NO device, NO
 //   password: it sleeps until he asks for his own sheet -> issue-credentials after a call-back) and the
 //   set-up person as ADMIN; prints only the ADMIN's access sheet (shown once). Needs PIN_PEPPER (the
 //   server's) and WEB_APP_URL.
@@ -86,7 +86,7 @@ export async function createCompany(
   if (!o.name.trim() || !o.ownerName.trim()) throw new Error('invalid_event');
   if (!PHONE_RE.test(o.ownerPhone)) throw new Error('invalid_phone');
   const { companyId, ownerId, trialEndsOn, costBasis } = await tx(db, async () => {
-    // 0060: a new company starts its 30-day trial (column defaults: 'trial', Casablanca-today + 30).
+    // 0060 / 1560: a new company starts its 7-day trial (column defaults: 'trial', Casablanca-today + 7).
     const c = await db.query<{ id: string; e: string | null }>(
       'INSERT INTO companies (name) VALUES ($1) RETURNING id::text AS id, trial_ends_on::text AS e',
       [o.name.trim()],

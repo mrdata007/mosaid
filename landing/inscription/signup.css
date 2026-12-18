@@ -27,5 +27,24 @@
 .signup-ia__body blockquote { margin: 0 0 12px; padding-block: 6px; padding-inline: 10px; border-inline-start: 4px solid #DADBE6; background: #F6F6FA; }
 .signup-ia__body strong { font-weight: 700; }
 .signup-ia__draft { display: inline-block; padding: 2px 8px; border-radius: 8px; background: #E7E5FE; color: #2217A3; border: 1px dashed #2217A3; font-size: 13px; }
+/* 1574: "Formule" — the plan of the trial as selectable cards, one per row (one native radio each, the whole card is
+   its label). Selected = the radio's own dot + a thicker border and tint (not colour alone); focus ring on the card. */
+.signup-plan { border: 0; margin: 0 0 6px; padding: 0; min-inline-size: 0; display: grid; gap: 8px; }
+.signup-plan > legend { padding: 0; margin-block-end: 6px; }
+.signup-plan__card { display: grid; grid-template-columns: auto 1fr; column-gap: 12px; row-gap: 2px; align-items: start;
+  min-block-size: 44px; padding: 12px 14px; border: 1px solid #DADBE6; border-radius: 12px; background: #fff; cursor: pointer; }
+.signup-plan__card input[type="radio"] { inline-size: 20px; block-size: 20px; margin: 2px 0 0; accent-color: #3B2BF5; grid-row: 1 / span 2; }
+.signup-plan__top { grid-column: 2; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: 12px; }
+.signup-plan__name { font-weight: 700; font-size: 16px; }
+.signup-plan__price { font-size: 14px; color: #33354A; white-space: nowrap; }
+.signup-plan__price b { font-size: 16px; }
+.signup-plan__desc { grid-column: 2; display: grid; gap: 2px; font-size: 13.5px; line-height: 1.45; }
+.signup-plan__who { color: #33354A; }
+.signup-plan__items { color: #5B5E73; }
+.signup-plan__items > span + span::before { content: " · "; }
+.signup-plan__card:hover { border-color: #A9A6F7; }
+.signup-plan__card:has(input:checked) { border: 2px solid #3B2BF5; padding: 11px 13px; background: #F4F2FF; }
+.signup-plan__card:has(input:focus-visible) { outline: 3px solid #3B2BF5; outline-offset: 2px; }
+.signup-plan__note { margin: 2px 0 0; }
 html[dir="rtl"] .signup-cgu { line-height: 1.5; }
 html[dir="rtl"] .signup-status { line-height: 1.6; }
