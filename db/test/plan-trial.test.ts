@@ -8,7 +8,8 @@
 //     owner only, company wall (A expired, B untouched)
 //   - no app role can update plan_state / trial_ends_on, read or write company_plan_events, or run
 //     app.admin_set_plan
-//   - app.admin_set_plan: trial -> active -> locked -> trial (--trial-days), one event each; bad input refused
+//   - app.admin_set_plan: trial -> active -> locked -> trial (--trial-days), one event each; bad input refused;
+//     1577: a trial without days ends today + 7 (explicit days 1..365 unchanged)
 import { copyFileSync, mkdtempSync, readdirSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -217,6 +218,23 @@ describe('0060 app.admin_set_plan (admin login)', () => {
     expect(ev).toHaveLength(3);
     expect(ev.find((r) => r.t === 'active')!.n).toBe('payé');
     expect(ev.find((r) => r.t === 'trial')).toMatchObject({ e: want, n: 'prolongé' });
+  });
+
+  it('1577: trial without days -> today + 7 (was 30); explicit 30 -> today + 30; the column default of a new company stays + 7', async () => {
+    const C = await seedCompany(t, 'Essai défaut 7');
+    const d = await today();
+    const at = async (n: number) => (await t.asAdmin((q) => q<{ e: string }>(`SELECT ($1::date + $2::int)::text AS e`, [d, n])))[0]!.e;
+    await run(C, 'active');
+    expect((await run(C, 'trial', null, 'relance sans jours'))[0]!.e).toBe(await at(7));
+    expect(await plan(C)).toEqual({ s: 'trial', e: await at(7) });
+    expect((await run(C, 'trial', 30, 'pilote'))[0]!.e).toBe(await at(30));
+    expect(await plan(C)).toEqual({ s: 'trial', e: await at(30) });
+    const D = await seedCompany(t, 'Essai nouvelle 7');
+    expect(await plan(D)).toEqual({ s: 'trial', e: await at(7) });
+    const def = await t.asAdmin((q) =>
+      q<{ d: string }>(`SELECT column_default AS d FROM information_schema.columns WHERE table_schema = 'public' AND table_name = 'companies' AND column_name = 'trial_ends_on'`),
+    );
+    expect(def[0]!.d).toMatch(/\+ 7\b/);
   });
 
   it('bad state, days with active, days out of 1..365, unknown company -> refused, nothing written', async () => {

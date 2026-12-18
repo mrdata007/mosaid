@@ -3,12 +3,14 @@
 // no session, and the server CLIs set-plan / set-ai-switch writing their staff.audit_cli row.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { PRICING_TERMS } from '@erp/contract';
 import { seedCompany, type SeededCompany } from '../../db/src/seed.js';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import { parseSetAiSwitchArgs, setAiSwitch } from '../src/cli/set-ai-switch.js';
 import { parseSetPlanArgs, setPlan } from '../src/cli/set-plan.js';
 import type { DbPool } from '../src/db.js';
 import { mapStaffError } from '../src/admin/tx.js';
+import { TRIAL_DAYS_DEFAULT } from '../src/admin/core/plan.js';
 import { grantPin } from './admin-sec-helpers.js';
 import { poolFor } from './helpers.js';
 import { adminApp, call, login, newStaff, type AdminApp, type Staff } from './admin-helpers.js';
@@ -198,6 +200,21 @@ describe('plan', () => {
     for (const over of [{ state: 'active', trialDays: 5 }, { state: 'trial', trialDays: 0 }, { state: 'trial', trialDays: 366 }, { state: 'suspended' }]) {
       expect(await post('plan', explCookie, body('plan', over)), JSON.stringify(over)).toMatchObject({ status: 400, body: { code: 'invalid_input' } });
     }
+  });
+
+  it('1577: trial without days (null or absent) -> today + 7; explicit 30 -> today + 30 (a pilot)', async () => {
+    const C = await seedCompany(t, 'Essai défaut HTTP');
+    const at = async (n: number) => (await t.db.query<{ e: string }>('SELECT (app._casablanca_day(now()) + $1::int)::text AS e', [n]))[0]!.e;
+    const end = async () => (await t.db.query<{ e: string }>('SELECT trial_ends_on::text AS e FROM public.companies WHERE id = $1', [C.companyId]))[0]!.e;
+    expect(TRIAL_DAYS_DEFAULT).toBe(7);
+    expect(TRIAL_DAYS_DEFAULT).toBe(PRICING_TERMS.trialDays);
+    const pilot = await post('plan', explCookie, body('plan', { state: 'trial', trialDays: 30 }), C.companyId);
+    expect(pilot).toMatchObject({ status: 200, body: { data: { planState: 'trial', trialEndsOn: await at(30) } } });
+    const noDays = await post('plan', explCookie, body('plan', { state: 'trial', trialDays: null }), C.companyId);
+    expect(noDays).toMatchObject({ status: 200, body: { data: { planState: 'trial', trialEndsOn: await at(7) } } });
+    expect(await end()).toBe(await at(7));
+    const { trialDays: _drop, ...absent } = body('plan', { state: 'trial' });
+    expect(await post('plan', explCookie, absent, C.companyId)).toMatchObject({ status: 200, body: { data: { trialEndsOn: await at(7) } } });
   });
 });
 

@@ -321,7 +321,7 @@ export const ADMIN_PLAN_STATES = ['trial', 'active', 'locked'] as const;
 export const ADMIN_COMPANY_SECTORS = ['btp', 'amenagement', 'negoce', 'fabrication'] as const;
 export const ADMIN_PACK_SECTORS = ['commun', ...ADMIN_COMPANY_SECTORS] as const;
 
-/** POST /admin/v1/companies/:id/plan — trial (new end = today + trialDays, default 30) / active / locked. */
+/** POST /admin/v1/companies/:id/plan — trial (new end = today + trialDays, default 7: migration 1577) / active / locked. */
 export const AdminSetPlanBody = AdminWriteBase.extend({
   state: z.enum(ADMIN_PLAN_STATES),
   trialDays: z.number().int().min(1).max(365).nullable().default(null),
