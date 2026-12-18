@@ -182,14 +182,39 @@ export interface ChatAnswer {
 
 export type AdapterErrorCode = 'model_error' | 'model_timeout' | 'model_refused' | 'unsupported';
 
+/** Google's error.status word (RESOURCE_EXHAUSTED, UNAVAILABLE, ...): the only text ever kept from an error body. */
+export const UPSTREAM_REASON_RE = /^[A-Z_]{3,40}$/;
+
+/**
+ * Why an upstream call failed, safe to log and report: the HTTP status number (0 = network failure, no answer)
+ * and the provider's status word when it is one. Never the body, the prompt, the answer or the key.
+ */
+export interface AdapterErrorDetail {
+  status?: number;
+  reason?: string;
+}
+
 /** A failed adapter call. `usage` = what may have been billed (all zero when nothing was). */
 export class AdapterError extends Error {
+  readonly status?: number;
+  readonly reason?: string;
   constructor(
     readonly code: AdapterErrorCode,
     readonly usage: ChatUsage = NO_CHAT_USAGE,
+    detail: AdapterErrorDetail = {},
   ) {
+    // The message stays the code alone: nothing else ever reaches a message.
     super(code);
+    if (detail.status !== undefined && Number.isInteger(detail.status) && detail.status >= 0 && detail.status <= 999) this.status = detail.status;
+    if (detail.reason !== undefined && UPSTREAM_REASON_RE.test(detail.reason)) this.reason = detail.reason;
   }
+}
+
+/** "HTTP 429 RESOURCE_EXHAUSTED", "network", or null when the error carries no status. */
+export function adapterErrorDetailText(e: { status?: number; reason?: string }): string | null {
+  if (e.status === undefined) return null;
+  if (e.status === 0) return 'network';
+  return `HTTP ${e.status}${e.reason !== undefined && UPSTREAM_REASON_RE.test(e.reason) ? ` ${e.reason}` : ''}`;
 }
 
 export interface ChatAdapter {

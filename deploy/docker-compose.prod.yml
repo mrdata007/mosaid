@@ -193,7 +193,10 @@ services:
       # Mosaid IA text chat (0850): off | gemini (paid, counted against the company AI budget; needs GEMINI_API_KEY).
       TEXT_CHAT: ${TEXT_CHAT:-off}
       # Mosaid IA model routes (api/src/ai/router/routes.ts loadRoutes): a JSON override, checked at start. Empty = the
-      # defaults (gemini-helium, gemini-4-hydrogen as fallback). Rollback without code, single-quoted in the .env file.
+      # defaults (gemini-helium, gemini-4-hydrogen as fallback). Rollback to Hydrogen without code = this exact line in
+      # the .env file (ALL FIVE workflows, fallback null; a partial override leaves the others on Helium), then
+      # recreate the api container:
+      # AI_ROUTES='{"text_chat":{"model":"gemini-4-hydrogen","fallback":null},"actions_read":{"model":"gemini-4-hydrogen","fallback":null},"agent_route":{"model":"gemini-4-hydrogen","fallback":null},"agent_plan":{"model":"gemini-4-hydrogen","fallback":null},"agent_summary":{"model":"gemini-4-hydrogen","fallback":null}}'
       AI_ROUTES: ${AI_ROUTES:-}
       # Installable web app / PWA (0790): off | on | kill (kill = clients unregister the service worker).
       PWA_MODE: ${PWA_MODE:-off}

@@ -316,6 +316,9 @@ export function validateRoutes(table: RouteTable, opts: ValidateOptions = {}): v
     if (r.provider !== 'off' && targets.some(([t]) => !targetApproved(w, t))) bad.push(`${w}.provider`);
     // The fallback never weakens the data terms of the primary.
     if (r.fallback && !fallbackKeepsTerms(r, r.fallback, opts.endpoints ?? new Map())) bad.push(`${w}.fallback.retention`);
+    // A fallback equal to its primary (same provider, model, endpoint) is only a second identical paid call:
+    // e.g. {"text_chat":{"model":"gemini-4-hydrogen"}} without "fallback": null. Refused at start.
+    if (r.fallback && r.model !== null && r.fallback.provider === r.provider && r.fallback.model === r.model && (r.fallback.endpoint ?? null) === (r.endpoint ?? null)) bad.push(`${w}.fallback.same`);
     // The fake adapter answers scripted text: never on a production server.
     if (opts.production && targets.some(([t]) => t.provider === 'fake')) bad.push(`${w}.fake`);
     // A null model is only allowed where a switch names it at run time.

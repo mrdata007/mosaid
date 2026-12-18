@@ -14,7 +14,7 @@ import { buildGoogleBody, GEMINI_MODEL_RE, googleAdapter, GOOGLE_GENERATE_BASE, 
 import { DEFAULT_ROUTES } from '../src/ai/router/routes.js';
 import { anthropicAdapter, googleInteractionsAdapter } from '../src/ai/router/adapters/model-client.js';
 import { realAdaptersFromEnv } from '../src/ai/router/index.js';
-import { AdapterError, type ChatRequest, type ToolDeclaration } from '../src/ai/router/types.js';
+import { AdapterError, adapterErrorDetailText, type ChatRequest, type ToolDeclaration } from '../src/ai/router/types.js';
 
 const KEY = 'test-key-not-real-0123456789';
 const sig = () => new AbortController().signal;
@@ -120,6 +120,72 @@ describe('google (generateContent, any Gemini model)', () => {
       expect(e.code).toBe('model_error');
       expect(e.message).not.toContain(KEY);
     }
+    // The cause: HTTP status (0 = network, no answer), no status word in an empty body.
+    expect([e1.status, e1.reason, e2.status, e2.reason]).toEqual([429, undefined, 0, undefined]);
+  });
+
+  describe('why a call failed: HTTP status and Google status word only', () => {
+    const PROMPT = 'Combien de ciment ?';
+    const errorBody = (code: number, status: unknown) => ({
+      error: { code, status, message: `Quota exceeded for key ${KEY}, prompt: ${PROMPT}`, details: [{ reason: 'RATE_LIMIT_EXCEEDED', metadata: { key: KEY } }] },
+    });
+    const failing = (status: number, body: unknown, badJson = false): HttpFetch => async () => ({
+      ok: false, status, json: async () => { if (badJson) throw new Error(`not json ${KEY}`); return body; },
+    });
+    const leaks = (e: AdapterError) => {
+      const all = JSON.stringify({ ...e, message: e.message, stack: e.stack, keys: Object.keys(e) });
+      for (const s of [KEY, PROMPT, 'Quota exceeded', 'RATE_LIMIT_EXCEEDED']) expect(all).not.toContain(s);
+    };
+
+    it.each([
+      [429, 'RESOURCE_EXHAUSTED'],
+      [503, 'UNAVAILABLE'],
+      [400, 'INVALID_ARGUMENT'],
+      [403, 'PERMISSION_DENIED'],
+      [404, 'NOT_FOUND'],
+      [500, 'INTERNAL'],
+    ] as const)('HTTP %i -> model_error with status %i and reason %s, nothing else from the body', async (status, word) => {
+      const e = await errOf(googleAdapter(failing(status, errorBody(status, word)), KEY).complete('gemini-helium', { thinkingLevel: 'low' }, req(), sig()));
+      expect(e).toBeInstanceOf(AdapterError);
+      expect(e).toMatchObject({ code: 'model_error', status, reason: word, message: 'model_error' });
+      expect(adapterErrorDetailText(e)).toBe(`HTTP ${status} ${word}`);
+      leaks(e);
+    });
+
+    it('a status word that is not an upper-case word, or no JSON body: status only', async () => {
+      for (const bad of [`RESOURCE_EXHAUSTED ${KEY}`, 'resource_exhausted', 42, { x: 1 }, 'AB', 'A'.repeat(41)]) {
+        const e = await errOf(googleAdapter(failing(429, errorBody(429, bad)), KEY).complete('gemini-helium', {}, req(), sig()));
+        expect(e).toMatchObject({ code: 'model_error', status: 429 });
+        expect(e.reason).toBeUndefined();
+        leaks(e);
+      }
+      const e = await errOf(googleAdapter(failing(502, null, true), KEY).complete('gemini-helium', {}, req(), sig()));
+      expect(e).toMatchObject({ code: 'model_error', status: 502 });
+      expect(e.reason).toBeUndefined();
+      leaks(e);
+      expect(adapterErrorDetailText(e)).toBe('HTTP 502');
+    });
+
+    it('network failure = status 0 ("network"); our own timeout = model_timeout without a status', async () => {
+      const net: HttpFetch = async () => { throw new Error(`ECONNRESET ${KEY} ${PROMPT}`); };
+      const e = await errOf(googleAdapter(net, KEY).complete('gemini-helium', {}, req(), sig()));
+      expect(e).toMatchObject({ code: 'model_error', status: 0 });
+      expect(adapterErrorDetailText(e)).toBe('network');
+      leaks(e);
+      const ac = new AbortController();
+      const slow: HttpFetch = async () => { ac.abort(); throw new Error('aborted'); };
+      const t = await errOf(googleAdapter(slow, KEY).complete('gemini-helium', {}, req(), ac.signal));
+      expect(t.code).toBe('model_timeout');
+      expect(t.status).toBeUndefined();
+      expect(adapterErrorDetailText(t)).toBeNull();
+    });
+
+    it('AdapterError itself refuses an unsafe reason or status', () => {
+      const e = new AdapterError('model_error', undefined, { status: 1.5, reason: 'not a word' });
+      expect(e.status).toBeUndefined();
+      expect(e.reason).toBeUndefined();
+      expect(e.message).toBe('model_error');
+    });
   });
 });
 

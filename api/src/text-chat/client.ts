@@ -7,8 +7,8 @@ import type { AiCreditStatus } from '@erp/contract';
 // TEXT_CHAT=fake and tests.
 //
 // Fixed host: no environment variable can redirect the Gemini key. The key goes ONLY in x-goog-api-key,
-// never in a URL, log or error. No retry (a retry could bill twice); the route's one fallback, when an
-// operator configures one, is the only second call.
+// never in a URL, log or error. No retry (a retry could bill twice); the route's one fallback (Gemini 4 Hydrogen
+// by default since 2026-12-18) is the only second call.
 import type { FunctionDeclaration } from '../voice-chat/live.js';
 import { aiChannel } from '../ai/channel.js';
 import { googleAdapter } from '../ai/router/adapters/google.js';

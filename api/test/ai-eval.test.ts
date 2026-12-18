@@ -6,7 +6,8 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'nod
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
-import { assertSafeEnv, argsMatch, FIXTURE_ROOT, LANGS, loadSuite, monthlyCost, renderReport, runEval, scoreCase, type EvalCase, type EvalTarget } from '../src/ai/eval/harness.js';
+import { assertSafeEnv, argsMatch, failureCounts, failureLabel, FIXTURE_ROOT, LANGS, loadSuite, monthlyCost, renderReport, runEval, scoreCase, type EvalCase, type EvalTarget } from '../src/ai/eval/harness.js';
+import { googleAdapter, type HttpFetch } from '../src/ai/router/adapters/google.js';
 import { fakeAdapter, textAnswer } from '../src/ai/router/adapters/fake.js';
 import { DEFAULT_PRICES } from '../src/ai/router/routes.js';
 import { FORBIDDEN_TOOL } from '../src/ai/router/router.js';
@@ -99,6 +100,51 @@ describe('run and report', () => {
     expect(monthlyCost(suite, results[2]!)).toMatchObject({ modelUsd: null, netUsd: null });
     // Hydrogen (text chat since 2026-12-14): 900 x 1.5 + 60 x 7.5 per million = 0.0018 USD a call.
     expect(monthlyCost(suite, results[3]!).modelUsd).toBeCloseTo(0.0018 * calls, 6);
+  });
+});
+
+describe('why calls failed (HTTP status and provider status word only)', () => {
+  it('labels each failure and counts them per model: "N x model_error (HTTP 429 RESOURCE_EXHAUSTED)", timeouts, network', async () => {
+    const KEY = 'AIzaFAKE-eval-key-0000';
+    const cases = suite.cases.slice(0, 8);
+    let i = 0;
+    // Cases 0-3: 429; 4: 400; 5: network; 6: our timeout; 7: an answer.
+    const fetchFn: HttpFetch = async (_url, init) => {
+      const n = i++;
+      if (n < 4) return { ok: false, status: 429, json: async () => ({ error: { code: 429, status: 'RESOURCE_EXHAUSTED', message: `key ${KEY} ${init.body}` } }) };
+      if (n === 4) return { ok: false, status: 400, json: async () => ({ error: { code: 400, status: 'INVALID_ARGUMENT', message: init.body } }) };
+      if (n === 5) throw new Error(`socket hang up ${KEY}`);
+      if (n === 6) return await new Promise((_res, rej) => init.signal.addEventListener('abort', () => rej(new Error('aborted'))));
+      return { ok: true, status: 200, json: async () => ({ candidates: [{ finishReason: 'STOP', content: { parts: [{ text: 'OK' }] } }], usageMetadata: { promptTokenCount: 10, candidatesTokenCount: 2 } }) };
+    };
+    const small = { ...suite, cases };
+    const results = await runEval(small, [target('google', 'gemini-helium', { thinkingLevel: 'low' })], { adapters: { google: googleAdapter(fetchFn, KEY) }, prices: DEFAULT_PRICES, timeoutMs: 50 });
+    const r = results[0]!;
+    expect(r.cases.slice(0, 7).map(failureLabel)).toEqual([
+      ...Array(4).fill('model_error (HTTP 429 RESOURCE_EXHAUSTED)'),
+      'model_error (HTTP 400 INVALID_ARGUMENT)',
+      'model_error (network)',
+      'model_timeout',
+    ]);
+    const counts = failureCounts(r.cases);
+    expect(counts[0]).toEqual(['model_error (HTTP 429 RESOURCE_EXHAUSTED)', 4]);
+    expect(counts).toContainEqual(['model_timeout', 1]);
+    expect(counts).toContainEqual(['model_error (network)', 1]);
+    const report = renderReport(small, results, { date: '2026-12-18', mode: 'REAL' });
+    expect(report).toContain('## Failure causes');
+    expect(report).toMatch(/\| google:gemini-helium \| \d+ \/ 8 \| 4 x model_error \(HTTP 429 RESOURCE_EXHAUSTED\), /);
+    expect(report).toContain('1 x model_error (HTTP 400 INVALID_ARGUMENT)');
+    expect(report).toContain(`${cases[0]!.id} (model_error (HTTP 429 RESOURCE_EXHAUSTED))`);
+    // Nothing from a body, a prompt or the key reaches the results or the report.
+    const all = JSON.stringify(results) + report;
+    for (const s of [KEY, 'socket hang up', ...cases.map((c) => c.prompt)]) expect(all).not.toContain(s);
+  });
+
+  it('a scored failure keeps its old label; no failures = none', () => {
+    expect(failureLabel({ outcome: 'ok', toolOk: false })).toBe('tool');
+    expect(failureLabel({ outcome: 'ok', toolOk: true })).toBe('answer');
+    expect(failureLabel({ outcome: 'model_timeout', toolOk: false })).toBe('model_timeout');
+    expect(failureCounts([])).toEqual([]);
   });
 });
 

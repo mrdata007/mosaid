@@ -29,7 +29,8 @@ deterministic code; a model never does arithmetic and never chooses the company.
 7. Metering: `ai_budgets`, `ai_usage`, `app._ai_price`; a model without a price row cannot be used.
 8. Text chat (`api/src/text-chat/*`): Gemini generateContent, `gemini-helium` (since 2026-12-18; `gemini-4-hydrogen` 2026-12-14, now its fallback), up to 4 tool rounds,
    9 read-only tools executed by `runVoiceTool` in a forced READ ONLY session. History lives in the
-   browser only. No streaming, no fallback.
+   browser only. No streaming. Fallback since 2026-12-18: one call on `gemini-4-hydrogen` when Google answers
+   `gemini-helium` with an error (router rule, `api/src/ai/router/router.ts`).
 9. A model router already exists but is not wired (`api/src/ai/router/*`): workflows (including
    `actions_draft` and `actions_commit`, both `off`), providers (`anthropic`, `google`,
    `google_interactions`, `google_live`, `bedrock`, `fake`), a route table overridable by `AI_ROUTES`,

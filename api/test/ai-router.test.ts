@@ -2,6 +2,7 @@
 // their checks, fallback, actions_commit escalation, the pay / RH tool guard, the AI channel, and the
 // usage log (counts only, never content). Fake adapters only: no network, no key, no cost.
 import { describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
 import { TEXT_CHAT_MODEL } from '@erp/contract';
 import { isAiChannel } from '../src/ai/channel.js';
 import { READER_GEMINI_MODEL, READER_MODEL } from '../src/inbox/model-reader.js';
@@ -128,6 +129,28 @@ describe('Mosaid IA on gemini-helium, gemini-4-hydrogen as fallback (Ali 2026-12
     }
   });
 
+  it('the usage log of a failed attempt names the HTTP status and Google status word, nothing from the body', async () => {
+    const KEY = 'AIzaFAKE-key-never-logged-0000';
+    const fetchFn: HttpFetch = async (url) => {
+      if (url.includes('/gemini-helium:')) return { ok: false, status: 429, json: async () => ({ error: { code: 429, status: 'RESOURCE_EXHAUSTED', message: `quota for ${KEY}: PROMPT-SECRET-TEXT` } }) };
+      return { ok: false, status: 503, json: async () => ({ error: { code: 503, status: 'UNAVAILABLE', message: 'PROMPT-SECRET-TEXT overloaded' } }) };
+    };
+    const logs: UsageRecord[] = [];
+    const r = createRouter({ routes: DEFAULT_ROUTES, adapters: { google: googleAdapter(fetchFn, KEY) }, prices: DEFAULT_PRICES, log: (x) => logs.push(x) });
+    await expect(r.complete('text_chat', ask('PROMPT-SECRET-TEXT'), sig(), OPEN)).rejects.toMatchObject({ code: 'model_error' });
+    expect(logs.map((l) => [l.model, l.outcome, l.httpStatus, l.upstreamReason])).toEqual([
+      ['gemini-helium', 'model_error', 429, 'RESOURCE_EXHAUSTED'],
+      ['gemini-4-hydrogen', 'model_error', 503, 'UNAVAILABLE'],
+    ]);
+    const line = JSON.stringify(logs);
+    for (const s of [KEY, 'PROMPT', 'SECRET', 'quota', 'overloaded']) expect(line).not.toContain(s);
+    // A successful attempt carries neither field.
+    const ok = createRouter({ routes: DEFAULT_ROUTES, adapters: { google: fakeAdapter(() => textAnswer('x'), 'google') }, prices: DEFAULT_PRICES, log: (x) => logs.push(x) });
+    await ok.complete('text_chat', ask('x'), sig(), OPEN);
+    expect(logs.at(-1)).not.toHaveProperty('httpStatus');
+    expect(logs.at(-1)).not.toHaveProperty('upstreamReason');
+  });
+
   it('a Helium answer is used as is: no Hydrogen call (no fallback on success)', async () => {
     const urls: string[] = [];
     const fetchFn: HttpFetch = async (url) => {
@@ -171,6 +194,27 @@ describe('Mosaid IA on gemini-helium, gemini-4-hydrogen as fallback (Ali 2026-12
     }
     expect(t.inbox_read).toEqual(DEFAULT_ROUTES.inbox_read);
     expect(loadConfig({ ...ENV, AI_ROUTES: JSON.stringify(rollback) }).aiRoutes?.text_chat.model).toBe('gemini-4-hydrogen');
+    // The exact text written in deploy/docker-compose.prod.yml (and the PR body) loads the same way.
+    const compose = readFileSync(new URL('../../deploy/docker-compose.prod.yml', import.meta.url), 'utf8');
+    const line = compose.split(/\r?\n/).find((l) => l.trim().startsWith("# AI_ROUTES='"));
+    expect(line).toBeDefined();
+    const pasted = line!.trim().slice("# AI_ROUTES='".length, -1);
+    expect(JSON.parse(pasted)).toEqual(rollback);
+    const fromCompose = loadRoutes(pasted, { production: true, prices: DEFAULT_PRICES });
+    for (const w of MOSAID_IA) expect(fromCompose[w]).toMatchObject({ model: 'gemini-4-hydrogen', fallback: null });
+  });
+
+  it('a fallback equal to its primary is refused at start (the half rollback {"text_chat":{"model":"gemini-4-hydrogen"}})', () => {
+    const half = JSON.stringify({ text_chat: { model: 'gemini-4-hydrogen' } });
+    const e = (() => { try { loadRoutes(half, { production: true, prices: DEFAULT_PRICES }); } catch (x) { return x; } return null; })();
+    expect(e).toBeInstanceOf(RouteConfigError);
+    expect((e as RouteConfigError).names).toEqual(['text_chat.fallback.same']);
+    expect((e as Error).message).not.toContain('hydrogen');
+    expect(() => loadConfig({ ...ENV, AI_ROUTES: half })).toThrow(/config_invalid: .*AI_ROUTES/);
+    // Same provider and model on another options set is still the same paid call: refused too.
+    expect(() => loadRoutes(JSON.stringify({ agent_plan: { fallback: { provider: 'google', model: 'gemini-helium', options: { thinkingLevel: 'medium' } } } }))).toThrow(/agent_plan\.fallback\.same/);
+    // A different fallback model is fine.
+    expect(() => loadRoutes(JSON.stringify({ text_chat: { model: 'gemini-4-hydrogen', fallback: { provider: 'google', model: 'gemini-helium', options: { thinkingLevel: 'low' } } } }), { prices: DEFAULT_PRICES })).not.toThrow();
   });
 });
 

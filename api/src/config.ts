@@ -190,8 +190,9 @@ const EnvSchema = z.object({
   PORTAL_IP_MAX_PER_MIN: z.coerce.number().int().min(1).default(30),
   PORTAL_PDF_MAX_PER_MIN: z.coerce.number().int().min(1).default(15),
   // AI model router (groundwork after launch, api/src/ai/router): a JSON object overriding the route of
-  // some workflows ({"text_chat": {"model": "gemini-4-hydrogen", "fallback": null}}). Absent = every workflow keeps
-  // the model it uses today. Checked at start (a bad entry names the workflow, never a value).
+  // some workflows ({"text_chat": {"model": "gemini-4-hydrogen", "fallback": null}}; the full Hydrogen rollback lists
+  // all five Mosaid IA workflows: deploy/docker-compose.prod.yml). Absent = every workflow keeps the model it uses today.
+  // A fallback naming its route's own provider and model is refused (a second identical paid call). Checked at start (a bad entry names the workflow, never a value).
   AI_ENDPOINTS: z.string().optional(),
   AI_ROUTES: z.string().optional(),
   // Extra model prices for the router's cost log (JSON: model -> USD per million tokens). Absent = the
