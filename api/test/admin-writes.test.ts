@@ -213,7 +213,7 @@ describe('plan', () => {
     const noDays = await post('plan', explCookie, body('plan', { state: 'trial', trialDays: null }), C.companyId);
     expect(noDays).toMatchObject({ status: 200, body: { data: { planState: 'trial', trialEndsOn: await at(7) } } });
     expect(await end()).toBe(await at(7));
-    const { trialDays: _drop, ...absent } = body('plan', { state: 'trial' });
+    const absent = { state: 'trial', clientEventId: randomUUID(), reason: REASON }; // no trialDays key at all
     expect(await post('plan', explCookie, absent, C.companyId)).toMatchObject({ status: 200, body: { data: { trialEndsOn: await at(7) } } });
   });
 });
