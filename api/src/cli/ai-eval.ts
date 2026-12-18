@@ -17,6 +17,8 @@
 //   --model google:gemini-4-neon
 //   --model "google:gemini-4-hydrogen?thinkingLevel=low"
 //   --model "google:gemini-helium?thinkingLevel=low"   (Mosaid IA since 2026-12-18; Hydrogen above is its fallback)
+//   --model "google:gemini-helium?thinkingLevel=medium&maxOutputTokens=2048"   (Mosaid IA on Pro, 2026-12-18)
+//   --model "google:gemini-helium?thinkingLevel=xhigh&maxOutputTokens=8192"    (no plan uses it: kept to re-measure xhigh)
 //   --model "bedrock:global.amazon.ergo-1.0?reasoningEffort=low&tier=flex"
 //   --model "anthropic:claude-haiku-5-5?reasoningEffort=medium"
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';
@@ -29,7 +31,13 @@ import { realAdaptersFromEnv } from '../ai/router/index.js';
 import { BEDROCK_EFFORTS, loadPrices, PROVIDER_TIERS } from '../ai/router/routes.js';
 import { PROVIDERS, REASONING_EFFORTS, THINKING_LEVELS, TIERS, type ChatAdapter, type ProviderName, type RouteOptions } from '../ai/router/types.js';
 
-export const DEFAULT_TARGETS = ['google:gemini-4-neon', 'google:gemini-4-hydrogen?thinkingLevel=low', 'google:gemini-helium?thinkingLevel=low', 'bedrock:global.amazon.ergo-1.0?reasoningEffort=low'];
+// The Helium medium / xhigh targets carry the cap of their level (routes.ts THINKING_OUTPUT_CAP; xhigh is used by no plan): thinking
+// counts inside maxOutputTokens, so without it they would run with the adapter's 1024 and be cut short.
+export const DEFAULT_TARGETS = [
+  'google:gemini-4-neon', 'google:gemini-4-hydrogen?thinkingLevel=low', 'google:gemini-helium?thinkingLevel=low',
+  'google:gemini-helium?thinkingLevel=medium&maxOutputTokens=2048', 'google:gemini-helium?thinkingLevel=xhigh&maxOutputTokens=8192',
+  'bedrock:global.amazon.ergo-1.0?reasoningEffort=low',
+];
 
 export interface EvalArgs {
   targets: EvalTarget[];
