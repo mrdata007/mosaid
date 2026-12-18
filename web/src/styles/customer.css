@@ -1758,7 +1758,9 @@ html[data-customer] :is(.design-appearance button, .design-ranges button) {
   .design-path .o-navbar__burger .o-dropdown__menu {
     inset-inline: var(--mo-s-2);
     inline-size: auto;
-    max-block-size: 65dvh;
+    max-block-size: var(--menu-max-h, calc(100dvh - 7rem));
+    scroll-padding-block: var(--mo-s-3);
+    overscroll-behavior: contain;
     overflow-y: auto;
   }
   [data-customer] .o-apps {

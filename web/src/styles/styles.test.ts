@@ -189,13 +189,14 @@ describe('styles', () => {
   it('Wave 13 CSS guards: burger scroll cue, 40px tap targets, rail width, tabular numerals', () => {
     const customer = read('src/styles/customer.css').toString('utf8');
     expect(customer).toContain('--design-rail: clamp(208px');
-    expect(customer).toMatch(/\.o-navbar__burger\s+\.o-dropdown__menu\s*\{[^}]*scroll-padding-block:\s*var\(--mo-s-3\)/);
+    expect(customer.match(/\.o-navbar__burger\s+\.o-dropdown__menu\s*\{[^}]*scroll-padding-block:\s*var\(--mo-s-3\)/g)?.length).toBeGreaterThanOrEqual(2);
 
     const shell = read('src/shell/shell.css').toString('utf8');
-    expect(shell).toMatch(/\.o-dropdown__menu\[data-scroll-more\]/);
+    expect(shell).toMatch(/\.o-dropdown__menu\[data-scroll-more\]\s*\{\s*box-shadow:\s*inset\b/);
 
     const layout = read('src/styles/customer-layout.css').toString('utf8');
     expect(layout).toMatch(/\.o-partner-extra summary\s*\{[^}]*min-block-size:\s*max\(var\(--mo-s-9\),/);
+    expect(layout).not.toMatch(/\.o-partner-extra summary\s*\{[^}]*display:\s*flex/);
 
     const kanban = read('src/views/kanban/kanban.css').toString('utf8');
     expect(kanban).toMatch(/\.o-kanban__quick\s*\{[^}]*min-block-size:\s*var\(--mo-s-9\)/);
