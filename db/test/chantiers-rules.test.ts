@@ -405,7 +405,7 @@ describe("'direct' site store (bulk materials)", () => {
   it('cancel a direct receipt: insufficient_stock until its use is reversed (stock.reverse), then it cancels; project back', async () => {
     const { receipt } = await receive(4, 40000, loc);
     expect(await actuals(site)).toBe(290000);
-    await expect(t.asUser(C.as('owner'), (q) => q(`SELECT app.cancel_receipt($1, 'erreur')`, [receipt]))).rejects.toThrow('insufficient_stock');
+    await expect(t.asUser(C.as('owner'), (q) => q(`SELECT app.cancel_receipt_once(gen_random_uuid(), $1, 'erreur')`, [receipt]))).rejects.toThrow('insufficient_stock');
     const use = (
       await admin<{ id: string }>(
         `SELECT u.id::text FROM stock_movements u JOIN receipt_lines l ON l.stock_movement_id = u.source_id WHERE u.source_type = 'site_direct' AND l.receipt_id = $1`,
@@ -413,7 +413,7 @@ describe("'direct' site store (bulk materials)", () => {
       )
     )[0]!.id;
     await t.asUser(C.as('owner'), (q) => q(`SELECT app.reverse_stock_movement($1, 'retour')`, [use]));
-    await t.asUser(C.as('owner'), (q) => q(`SELECT app.cancel_receipt($1, 'erreur')`, [receipt]));
+    await t.asUser(C.as('owner'), (q) => q(`SELECT app.cancel_receipt_once(gen_random_uuid(), $1, 'erreur')`, [receipt]));
     expect(await actuals(site)).toBe(250000);
     expect(await level(C.cat.wood, loc)).toBe('0.000');
   });

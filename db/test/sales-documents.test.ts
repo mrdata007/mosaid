@@ -503,8 +503,8 @@ describe('delivery notes: stock checks, FEFO, cancel, access', () => {
         c.co.companyId,
       ])
     )[0]!.n;
-    await expect(t.asUser(c.as('office'), (q) => q(`SELECT app.cancel_delivery_note($1, ' ')`, [dn]))).rejects.toThrow('invalid_event');
-    await t.asUser(c.as('office'), (q) => q(`SELECT app.cancel_delivery_note($1, 'erreur')`, [dn]));
+    await expect(t.asUser(c.as('office'), (q) => q(`SELECT app.cancel_delivery_note_once(NULL, $1, ' ')`, [dn]))).rejects.toThrow('invalid_event');
+    await t.asUser(c.as('office'), (q) => q(`SELECT app.cancel_delivery_note_once(NULL, $1, 'erreur')`, [dn]));
     expect(await level(varnish.item, varnish.b2)).toBe('7.000');
     expect(await level(c.cat.wood)).toBe(woodBefore);
     const rev = await adminRows<{ type: string; qty: string; value: string; project: string | null; st: string }>(
@@ -517,7 +517,7 @@ describe('delivery notes: stock checks, FEFO, cancel, access', () => {
       { type: 'reversal', qty: '2.000', value: '24000', project: prj, st: 'delivery_note_line' },
     ]);
     expect((await adminRows<{ s: string }>('SELECT status::text AS s FROM delivery_notes WHERE id = $1', [dn]))[0]!.s).toBe('cancelled');
-    await expect(t.asUser(c.as('office'), (q) => q(`SELECT app.cancel_delivery_note($1, 'x')`, [dn]))).rejects.toThrow('already_decided');
+    await expect(t.asUser(c.as('office'), (q) => q(`SELECT app.cancel_delivery_note_once(NULL, $1, 'x')`, [dn]))).rejects.toThrow('already_decided');
   });
 
   it('posted delivery note immutable for app_owner (header and lines); post again -> already_decided', async () => {
@@ -584,7 +584,7 @@ describe('delivery notes: stock checks, FEFO, cancel, access', () => {
     expect((await t.asUser(c.as('magasin'), (q) => q('SELECT id FROM delivery_notes'))).length).toBe(0);
     const bAdmin = { userId: B.userIds.admin, companyId: B.companyId };
     await expect(postDn(bAdmin, dn)).rejects.toThrow('not_found');
-    await expect(t.asUser(bAdmin, (q) => q(`SELECT app.cancel_delivery_note($1, 'x')`, [dn]))).rejects.toThrow('not_found');
+    await expect(t.asUser(bAdmin, (q) => q(`SELECT app.cancel_delivery_note_once(NULL, $1, 'x')`, [dn]))).rejects.toThrow('not_found');
     await expect(t.asUser(bAdmin, (q) => q('SELECT * FROM app.order_progress($1)', [dn]))).rejects.toThrow('not_found');
     await expect(createDn(bAdmin, c.p.customer, [{ item_id: c.cat.wood, qty: 1 }])).rejects.toThrow('not_found');
   });

@@ -186,7 +186,7 @@ describe("policy 'order': up to the ordered quantity, delivered or not", () => {
     const inv = await draft(o, [chair(o.lines[0]!, 2)]);
     await approveOnce(inv);
     await post(inv, null);
-    const cancel = (dn: string) => t.asUser(c.as('office'), (q) => q('SELECT app.cancel_delivery_note($1, $2)', [dn, 'erreur']));
+    const cancel = (dn: string) => t.asUser(c.as('office'), (q) => q('SELECT app.cancel_delivery_note_once(NULL, $1, $2)', [dn, 'erreur']));
     // open 'order' order: the ordered quantity is the basis, the cancel is allowed by this rule
     // (checked on a copy below); closed: delivered is the basis -> 2 invoiced > 3 - 2 -> refused
     await t.asUser(c.as('ventes'), (q) => q('SELECT app.close_sales_order($1)', [o.id]));
@@ -243,7 +243,7 @@ describe("policy 'delivery': up to the delivered quantity", () => {
     const dn2 = await deliver(o, [{ item_id: c.chair, qty: 1, sales_order_line_id: o.lines[0] }]);
     const a = await draft(o, [chair(o.lines[0]!, 3)]);
     await approveOnce(a);
-    await t.asUser(c.as('office'), (q) => q('SELECT app.cancel_delivery_note($1, $2)', [dn2, 'erreur']));
+    await t.asUser(c.as('office'), (q) => q('SELECT app.cancel_delivery_note_once(NULL, $1, $2)', [dn2, 'erreur']));
     await expect(post(a)).rejects.toThrow('over_invoiced');
     const st = await t.asAdmin((q) => q<{ status: string }>('SELECT status::text FROM invoices WHERE id = $1', [a]));
     expect(st).toEqual([{ status: 'draft' }]);
@@ -274,7 +274,7 @@ describe("policy 'delivery': up to the delivered quantity", () => {
     const inv = await draft(o, [chair(o.lines[0]!, 2)]);
     await approveOnce(inv);
     await post(inv);
-    const cancel = (dn: string) => t.asUser(c.as('office'), (q) => q('SELECT app.cancel_delivery_note($1, $2)', [dn, 'erreur']));
+    const cancel = (dn: string) => t.asUser(c.as('office'), (q) => q('SELECT app.cancel_delivery_note_once(NULL, $1, $2)', [dn, 'erreur']));
     await expect(cancel(dn1)).rejects.toThrow('document_linked'); // 2 invoiced > 3 - 2
     await cancel(dn2); // 2 invoiced <= 3 - 1
     await expect(cancel(dn1)).rejects.toThrow('document_linked');

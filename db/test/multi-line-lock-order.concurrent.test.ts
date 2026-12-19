@@ -77,7 +77,9 @@ describe.skipIf(!url)('multi-line stock lock order under concurrent posts and ca
   const run = async (c: Db, [role, sql, params]: Write) => {
     await c.exec('BEGIN');
     await c.exec('SET LOCAL ROLE app_user');
-    await c.query(`SELECT set_config('app.user_id', $1, true), set_config('app.company_id', $2, true)`, [L.co.userIds[role], L.co.companyId]);
+    // 1580: the cancel writes go through their _once wrappers (PIN gate on a posted document): the operator's own tool,
+    // as db/src/testing.ts asUser does by default.
+    await c.query(`SELECT set_config('app.user_id', $1, true), set_config('app.company_id', $2, true), set_config('app.pin_operator', 'on', true)`, [L.co.userIds[role], L.co.companyId]);
     try {
       await c.query(sql, params);
       await c.exec('COMMIT');
@@ -225,7 +227,7 @@ describe.skipIf(!url)('multi-line stock lock order under concurrent posts and ca
   it('cancel_delivery_note (descending movements) vs transfer batch (ascending): no 40P01', async () => {
     const outcomes = await race(async () => {
       const dn = await postedDeliveryNote();
-      return { a: ['owner', `SELECT app.cancel_delivery_note($1, 'erreur de saisie')`, [dn]], b: transferAsc(), block: middleItem() };
+      return { a: ['owner', `SELECT app.cancel_delivery_note_once(NULL, $1, 'erreur de saisie')`, [dn]], b: transferAsc(), block: middleItem() };
     });
     await expectNoDeadlock(outcomes);
   }, 240_000);
@@ -233,7 +235,7 @@ describe.skipIf(!url)('multi-line stock lock order under concurrent posts and ca
   it('cancel_receipt (descending movements) vs transfer batch (ascending): no 40P01', async () => {
     const outcomes = await race(async () => {
       const { rc } = await postedReceipt();
-      return { a: ['owner', `SELECT app.cancel_receipt($1, 'erreur de saisie')`, [rc]], b: transferAsc(), block: middleItem() };
+      return { a: ['owner', `SELECT app.cancel_receipt_once(gen_random_uuid(), $1, 'erreur de saisie')`, [rc]], b: transferAsc(), block: middleItem() };
     });
     await expectNoDeadlock(outcomes);
   }, 240_000);

@@ -28,7 +28,7 @@ const supplier = async (c: UserCtx, name: string): Promise<string> =>
   (await one<{ id: string }>(c, `SELECT app.create_supplier($1, 'placeholder:odoo-import', '{}'::jsonb)::text AS id`, [name])).id;
 
 const custItem = (c: UserCtx, cust: string, ref: string | null, amount: number, date: string, due: string | null) =>
-  one<{ id: string }>(c, 'SELECT app.add_customer_open_item($1, $2, $3, $4::date, $5::date)::text AS id', [cust, ref, amount, date, due]);
+  one<{ id: string }>(c, 'SELECT app.add_customer_open_item_once(gen_random_uuid(), $1, $2, $3, $4::date, $5::date)::text AS id', [cust, ref, amount, date, due]);
 const supItem = (c: UserCtx, sup: string, ref: string | null, supRef: string | null, amount: number, date: string, due: string | null) =>
   one<{ id: string }>(c, 'SELECT app.add_supplier_open_item($1, $2, $3, $4, $5::date, $6::date)::text AS id', [sup, ref, supRef, amount, date, due]);
 
