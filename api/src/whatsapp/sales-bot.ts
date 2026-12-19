@@ -10,7 +10,9 @@ export const SALES_BOT_MAX_TRACKED_SENDERS = 10_000;
 const HOUR_MS = 3_600_000;
 const DAY_MS = 86_400_000;
 const NUMERIC_TS_RE = /^[0-9]{1,15}$/;
-const ARABIC_LETTER_RE = /[\u0621-\u064A]/;
+const ARABIC_SCRIPT_RE = /[\u0621-\u064A\u0660-\u0669\u06F0-\u06F9]/;
+const VERIFY_CODE_HINT_RE = /\bmosaid[\s_-]+[0-9a-f]{4,12}\b/i;
+const VERIFY_CODE_HYPHEN_HINT_RE = /\bmosaid-[a-z0-9]{4,12}\b/i;
 
 export const SALES_BOT_TRIAL_URL_FR = 'https://mosaid.ma/inscription/';
 export const SALES_BOT_DEMO_URL_FR = 'https://mosaid.ma/demo.html';
@@ -89,7 +91,7 @@ function hasArabicWord(text: string, words: readonly string[]): boolean {
 /** True for potential/mistyped verification codes that must NEVER trigger a sales bot reply. */
 export function isPotentialVerifyCodeText(rawText: string): boolean {
   const norm = accentFold(rawText).trim();
-  return norm.includes('mosaid-') || norm.startsWith('mosaid ');
+  return VERIFY_CODE_HINT_RE.test(norm) || VERIFY_CODE_HYPHEN_HINT_RE.test(norm);
 }
 
 /**
@@ -97,16 +99,23 @@ export function isPotentialVerifyCodeText(rawText: string): boolean {
  * or strict word-boundary sector keywords in FR/AR; otherwise returns the menu.
  */
 export function buildSalesBotReply(rawText: string): string {
+  // Detect Arabic script OR Arabic-Indic / Eastern Arabic digits BEFORE normalizing to Western digits.
+  const isAr = ARABIC_SCRIPT_RE.test(rawText);
   const trimmed = normalizeSalesBotDigits(rawText).trim();
   const norm = accentFold(trimmed);
-  const isAr = ARABIC_LETTER_RE.test(trimmed);
   const replies = isAr ? SALES_BOT_REPLIES_AR : SALES_BOT_REPLIES;
 
-  if (
-    /\b(?:oui|ok|yes|essai|essayer|demo|daccord)\b/.test(norm) ||
-    /\bd['’]accord\b/.test(norm) ||
-    hasArabicWord(trimmed, ['نعم', 'موافق', 'تجربة', 'تجربه', 'جرب', 'عرض'])
-  ) {
+  const strippedNorm = norm.replace(/[!?.:,;]+/g, ' ').trim().replace(/\s+/g, ' ');
+  const strippedAr = trimmed.replace(/[!?.:,;،؟]+/g, ' ').trim().replace(/\s+/g, ' ');
+  const isTrialIntent =
+    /\b(?:essai|essayer|inscription|inscrire|s['’]inscrire)\b/.test(norm) ||
+    /^(?:demo|demande(?:r)?\s+de\s+demo)$/.test(strippedNorm) ||
+    /\b(?:demande|demander|voir|veux|souhaite|une|la|un|pour)\b.*\bdemo\b/.test(norm) ||
+    /^(?:oui(?:\s+(?:merci|svp|s['’]il\s+vous\s+plait|volontiers))?|d['’]?accord|yes(?:\s+please)?)$/.test(strippedNorm) ||
+    hasArabicWord(trimmed, ['تجربة', 'تجربه', 'جرب', 'تسجيل', 'التسجيل']) ||
+    /^(?:نعم|موافق|أجل|اجل|ايوا|أيوا|بالتأكيد)(?:\s+(?:شكرا|شكراً|من\s+فضلك))?$/.test(strippedAr);
+
+  if (isTrialIntent) {
     return replies.trial;
   }
   if (

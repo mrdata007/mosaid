@@ -114,6 +114,7 @@ CREATE TABLE public.whatsapp_pending_media (
   media_id            text NOT NULL CHECK (length(media_id) BETWEEN 1 AND 256),
   caption             text,
   mode                text NOT NULL CHECK (mode IN ('invoice', 'receipt', 'handwritten', 'stock_photo')),
+  status              text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'failed')),
   attempts            integer NOT NULL DEFAULT 0 CHECK (attempts >= 0),
   next_retry_at       timestamptz NOT NULL DEFAULT now(),
   last_error          text,
@@ -122,8 +123,8 @@ CREATE TABLE public.whatsapp_pending_media (
 );
 
 CREATE INDEX whatsapp_pending_media_due_idx
-  ON public.whatsapp_pending_media (next_retry_at, created_at)
-  WHERE attempts < 5;
+  ON public.whatsapp_pending_media (status, next_retry_at, created_at)
+  WHERE status = 'pending';
 
 ALTER TABLE public.whatsapp_pending_media OWNER TO app_owner;
 ALTER TABLE public.whatsapp_pending_media ENABLE ROW LEVEL SECURITY;
@@ -201,19 +202,37 @@ CREATE FUNCTION auth.whatsapp_claim_pending_media(p_limit integer DEFAULT 10)
   DECLARE
     v_lim integer := greatest(1, least(coalesce(p_limit, 10), 50));
   BEGIN
+    -- Clean up rows stuck at max attempts after a worker crash without deleting them.
+    UPDATE public.whatsapp_pending_media m
+       SET status = 'failed',
+           last_error = coalesce(m.last_error, 'max_attempts_exceeded')
+     WHERE m.status = 'pending'
+       AND m.attempts >= 8
+       AND m.next_retry_at <= now();
+
     RETURN QUERY
       WITH picked AS (
         SELECT m.provider_message_id
           FROM public.whatsapp_pending_media m
-         WHERE m.next_retry_at <= now()
-           AND m.attempts < 5
+         WHERE m.status = 'pending'
+           AND m.next_retry_at <= now()
+           AND m.attempts < 8
          ORDER BY m.next_retry_at, m.created_at
          LIMIT v_lim
            FOR UPDATE SKIP LOCKED
       )
       UPDATE public.whatsapp_pending_media m
          SET attempts = m.attempts + 1,
-             next_retry_at = now() + (m.attempts + 1) * interval '30 seconds'
+             next_retry_at = now() + CASE m.attempts
+               WHEN 0 THEN interval '2 minutes'
+               WHEN 1 THEN interval '5 minutes'
+               WHEN 2 THEN interval '15 minutes'
+               WHEN 3 THEN interval '30 minutes'
+               WHEN 4 THEN interval '1 hour'
+               WHEN 5 THEN interval '2 hours'
+               WHEN 6 THEN interval '4 hours'
+               ELSE interval '8 hours'
+             END
         FROM picked p
        WHERE m.provider_message_id = p.provider_message_id
        RETURNING m.provider_message_id,
@@ -248,19 +267,13 @@ CREATE FUNCTION auth.whatsapp_fail_pending_media(
     IF v_msg_id IS NULL OR length(v_msg_id) = 0 THEN
       RETURN;
     END IF;
-    IF coalesce(p_permanent, false) THEN
-      DELETE FROM public.whatsapp_pending_media
-       WHERE provider_message_id = v_msg_id;
-      RETURN;
-    END IF;
-    DELETE FROM public.whatsapp_pending_media
-     WHERE provider_message_id = v_msg_id
-       AND attempts >= 5;
-    IF FOUND THEN
-      RETURN;
-    END IF;
+    -- NEVER delete failed rows: preserve them with status = 'failed' for audit and manual recovery.
     UPDATE public.whatsapp_pending_media
-       SET last_error = left(coalesce(nullif(btrim(p_error), ''), 'error'), 120)
+       SET status = CASE
+             WHEN status = 'failed' OR coalesce(p_permanent, false) OR attempts >= 8 THEN 'failed'
+             ELSE 'pending'
+           END,
+           last_error = left(coalesce(nullif(btrim(p_error), ''), 'error'), 120)
      WHERE provider_message_id = v_msg_id;
   END
   $$;

@@ -195,7 +195,7 @@ CLAMAV_HOST=clamav
 EOF
 if dc "$WORK/env" --profile clamav config --format json > "$WORK/resolved-wa.json" 2> "$WORK/wa.err"; then
   ok "docker compose config validates with --profile clamav and WHATSAPP_WEBHOOK=on"
-  JSON="$(dpath "$WORK/resolved-wa.json")" node --input-type=module -e '
+  JSON="$(dpath "$WORK/resolved-wa.json")" CLAMD_CONF="$(dpath "$ROOT/deploy/clamav/clamd.conf")" FRESHCLAM_CONF="$(dpath "$ROOT/deploy/clamav/freshclam.conf")" node --input-type=module -e '
 import { readFileSync } from "node:fs";
 const c = JSON.parse(readFileSync(process.env.JSON, "utf8"));
 const bad = [];
@@ -215,8 +215,16 @@ if (cl) {
   chk(!(cl.ports ?? []).length, "clamav publishes no host port", `clamav ports: ${JSON.stringify(cl.ports)}`);
   chk(!Object.keys(cl.environment ?? {}).length, "clamav receives no Mosaid secrets/env", `clamav env: ${Object.keys(cl.environment ?? {})}`);
   chk(JSON.stringify(cl.cap_drop) === JSON.stringify(["ALL"]), "clamav cap_drop ALL", `clamav cap_drop: ${cl.cap_drop}`);
+  chk(JSON.stringify(cl.cap_add) === JSON.stringify(["CHOWN", "DAC_OVERRIDE", "FOWNER", "SETUID", "SETGID"]), "clamav cap_add matches entrypoint requirements", `clamav cap_add: ${JSON.stringify(cl.cap_add)}`);
   chk((cl.security_opt ?? []).includes("no-new-privileges:true"), "clamav no-new-privileges", "clamav no-new-privileges missing");
-  chk(Number(cl.mem_limit) === 2 * 1024 * 1024 * 1024 || cl.mem_limit === "2g", "clamav memory limit 2g", `clamav mem_limit: ${cl.mem_limit}`);
+  chk(Number(cl.mem_limit) === 3 * 1024 * 1024 * 1024 || cl.mem_limit === "3g", "clamav memory limit 3g", `clamav mem_limit: ${cl.mem_limit}`);
+  const clVols = (cl.volumes ?? []).map((v) => `${v.type}:${v.source}:${v.target}:${v.read_only === true ? "ro" : "rw"}`);
+  chk(clVols.some((v) => v.endsWith(":/etc/clamav/clamd.conf:ro")), "clamav mounts clamd.conf read-only", `clamav volumes: ${JSON.stringify(clVols)}`);
+  chk(clVols.some((v) => v.endsWith(":/etc/clamav/freshclam.conf:ro")), "clamav mounts freshclam.conf read-only", `clamav volumes: ${JSON.stringify(clVols)}`);
+  const clamdConf = readFileSync(process.env.CLAMD_CONF, "utf8");
+  const freshclamConf = readFileSync(process.env.FRESHCLAM_CONF, "utf8");
+  chk(/^ConcurrentDatabaseReload\s+no\s*$/m.test(clamdConf), "clamd.conf sets ConcurrentDatabaseReload no", "clamd.conf missing ConcurrentDatabaseReload no");
+  chk(/^TestDatabases\s+no\s*$/m.test(freshclamConf), "freshclam.conf sets TestDatabases no", "freshclam.conf missing TestDatabases no");
   chk(!!cl.healthcheck && !cl.healthcheck.disable, "clamav healthcheck present", "clamav healthcheck missing");
 }
 const apiEnv = c.services.api.environment ?? {};

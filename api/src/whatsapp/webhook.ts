@@ -444,7 +444,7 @@ export function registerWhatsAppWebhookRoutes(
           await conn.query('SET LOCAL ROLE app_auth');
           await conn.query('SELECT auth.whatsapp_record_drop($1::text, $2::uuid)', [msgId, row.company_id]);
         });
-        await completePendingMedia(msgId);
+        await failPendingMedia(msgId, 'quota_exceeded', true);
         baseLog.warn(
           { code: 'quota_exceeded', reason: quotaStatus, msgRef },
           'whatsapp_media_quota_dropped',
@@ -535,7 +535,7 @@ export function registerWhatsAppWebhookRoutes(
             await conn.query('SET LOCAL ROLE app_auth');
             await conn.query('SELECT auth.whatsapp_record_drop($1::text, $2::uuid)', [msgId, row.company_id]);
           }).catch(() => undefined);
-          await completePendingMedia(msgId);
+          await failPendingMedia(msgId, 'quota_exceeded', true);
         } else if (code !== null) {
           await failPendingMedia(msgId, code, true);
         } else {

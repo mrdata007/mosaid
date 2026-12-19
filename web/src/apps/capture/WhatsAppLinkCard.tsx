@@ -28,6 +28,7 @@ interface IssuedCode {
   phoneE164: string;
   verifyCode: string;
   verifyExpiresAt: string;
+  issuedAtDataUpdatedAt: number;
 }
 
 function sanitizePhone(raw: string): string {
@@ -96,7 +97,17 @@ export function WhatsAppLinkCard() {
   const linkSet = useOpMutation(whatsappLinkSet);
   const linkRevoke = useOpMutation(whatsappLinkRevoke);
 
-  const hasPending = issued !== null || (linksQuery.data ?? []).some((r) => r.status === 'pending');
+  const issuedResolved =
+    issued !== null &&
+    (linksQuery.data ?? []).some(
+      (r) =>
+        r.phoneE164 === issued.phoneE164 &&
+        (r.status === 'verified' ||
+          (r.status === 'revoked' && linksQuery.dataUpdatedAt > issued.issuedAtDataUpdatedAt)),
+    );
+  const activeIssued = issuedResolved ? null : issued;
+
+  const hasPending = activeIssued !== null || (linksQuery.data ?? []).some((r) => r.status === 'pending');
 
   useEffect(() => {
     if (!waEnabled || !hasPending) return undefined;
@@ -133,6 +144,7 @@ export function WhatsAppLinkCard() {
             phoneE164: res.phoneE164,
             verifyCode: res.verifyCode,
             verifyExpiresAt: res.verifyExpiresAt,
+            issuedAtDataUpdatedAt: linksQuery.dataUpdatedAt,
           });
           setPhoneInput('');
           void qc.invalidateQueries({ queryKey: opKey(whatsappMyLinks, {}) });
@@ -148,9 +160,9 @@ export function WhatsAppLinkCard() {
   }
 
   async function handleCopyCode() {
-    if (!issued) return;
+    if (!activeIssued) return;
     try {
-      await navigator.clipboard.writeText(issued.verifyCode);
+      await navigator.clipboard.writeText(activeIssued.verifyCode);
       setCopied(true);
     } catch {
       setCopied(false);
@@ -233,12 +245,12 @@ export function WhatsAppLinkCard() {
         </div>
       )}
 
-      {issued && (
+      {activeIssued && (
         <div className="mo-cap-wa__code-box" role="status" data-testid="whatsapp-verify-code-box">
           <p className="mo-cap-wa__code-title">{t('whatsapp.codeTitle')}</p>
           <div className="mo-cap-wa__code-row">
             <span className="mo-cap-wa__code" dir="ltr" data-testid="whatsapp-verify-code">
-              {issued.verifyCode}
+              {activeIssued.verifyCode}
             </span>
             <button
               type="button"
@@ -250,12 +262,12 @@ export function WhatsAppLinkCard() {
           </div>
           <p className="mo-cap-wa__code-help">
             {t('whatsapp.codeInstructions', {
-              phone: isolateLtr(issued.phoneE164),
+              phone: isolateLtr(activeIssued.phoneE164),
               mosaidNumber: isolateLtr(mosaidNumber),
             })}
           </p>
           <p className="mo-cap-wa__code-exp">
-            {t('whatsapp.codeExpires', { time: formatTime(issued.verifyExpiresAt) })}
+            {t('whatsapp.codeExpires', { time: formatTime(activeIssued.verifyExpiresAt) })}
           </p>
         </div>
       )}

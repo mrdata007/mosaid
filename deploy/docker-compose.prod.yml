@@ -36,7 +36,8 @@ x-hardening: &hardening
 # Limits sized for a 4 vCPU / 8 GB server (db 3 GB, api 1.5 GB, web 512 MB, ops 1 GB, migrate 512 MB,
 # admin-api 512 MB: about 7.0 GB worst case, the rest for the system and the page cache).
 # The optional procurement profile adds up to 1.5 GB for OCR, including its 256 MB temporary filesystem.
-# The optional clamav profile adds up to 2 GB for clamd signature scanning (shared with api only over clamav_edge).
+# The optional clamav profile adds up to 3 GB for clamd signature scanning (shared with api only over clamav_edge).
+# Low-RAM config disables ConcurrentDatabaseReload and freshclam TestDatabases; measure free RAM through one DB update before enabling on live.
 
 # The `admin` network (Caddy <-> admin program only) has a fixed range so Caddy has a fixed address
 # there: the admin program believes X-Forwarded-For from that one address only (ADMIN_TRUSTED_PROXY).
@@ -538,11 +539,15 @@ services:
     image: *image_clamav
     restart: unless-stopped
     <<: *hardening
-    mem_limit: 2g
+    # The official clamav entrypoint starts as root, chowns /var/lib/clamav and drops to `clamav`.
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID]
+    mem_limit: 3g
     cpus: 1
     pids_limit: 128
     volumes:
       - clamav_db:/var/lib/clamav
+      - ./clamav/clamd.conf:/etc/clamav/clamd.conf:ro
+      - ./clamav/freshclam.conf:/etc/clamav/freshclam.conf:ro
     networks: [clamav_edge, clamav_egress]
     healthcheck:
       test: ["CMD", "/usr/local/bin/clamdcheck.sh"]

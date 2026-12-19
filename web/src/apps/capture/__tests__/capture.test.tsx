@@ -655,4 +655,37 @@ describe('Capture ReviewPage ("À valider")', () => {
       vi.useRealTimers();
     }
   });
+
+  it('auto-clears issued code box and stops 5s polling immediately once the issued phone is verified', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const { user, cap, calls } = renderApp('/a/capture/capturer');
+      const card = await screen.findByTestId('whatsapp-link-card');
+      const input = within(card).getByLabelText(/Numéro WhatsApp/i);
+      await user.type(input, '+212644556677');
+      await user.click(within(card).getByRole('button', { name: /Générer un code de liaison/i }));
+      expect(await within(card).findByTestId('whatsapp-verify-code-box')).toBeInTheDocument();
+
+      // Simulate webhook verifying the newly issued phone
+      cap.waLinks.set('+212644556677', {
+        userId: '00000000-0000-4000-8000-00000000a001',
+        phoneE164: '+212644556677',
+        status: 'verified',
+        active: true,
+        verifyExpiresAt: null,
+        verifiedAt: '2026-12-19T14:02:00.000Z',
+        createdAt: '2026-12-19T14:00:00.000Z',
+      });
+
+      await vi.advanceTimersByTimeAsync(5200);
+      await waitFor(() => expect(within(card).queryByTestId('whatsapp-verify-code-box')).not.toBeInTheDocument());
+      expect(await within(card).findByText('Vérifié')).toBeInTheDocument();
+
+      const countAfterVerified = calls('whatsapp.my_links').length;
+      await vi.advanceTimersByTimeAsync(15_500);
+      expect(calls('whatsapp.my_links').length).toBe(countAfterVerified);
+    } finally {
+      vi.useRealTimers();
+    }
+  });
 });

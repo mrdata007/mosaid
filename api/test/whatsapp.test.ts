@@ -242,10 +242,12 @@ describe('WhatsApp env config & provider adapters (zero real Meta calls)', () =>
     expect(buildSalesBotReply('2')).toBe(SALES_BOT_REPLIES.atelier);
     expect(buildSalesBotReply('3')).toBe(SALES_BOT_REPLIES.negoce);
     expect(buildSalesBotReply('4')).toBe(SALES_BOT_REPLIES.marches);
-    expect(buildSalesBotReply('١')).toBe(SALES_BOT_REPLIES.btp);
-    expect(buildSalesBotReply('٢')).toBe(SALES_BOT_REPLIES.atelier);
-    expect(buildSalesBotReply('٣')).toBe(SALES_BOT_REPLIES.negoce);
-    expect(buildSalesBotReply('٤')).toBe(SALES_BOT_REPLIES.marches);
+    // Arabic-Indic digits reply in Arabic (with Western digits 0-9)
+    expect(buildSalesBotReply('١')).toBe(SALES_BOT_REPLIES_AR.btp);
+    expect(buildSalesBotReply('٢')).toBe(SALES_BOT_REPLIES_AR.atelier);
+    expect(buildSalesBotReply('٣')).toBe(SALES_BOT_REPLIES_AR.negoce);
+    expect(buildSalesBotReply('٤')).toBe(SALES_BOT_REPLIES_AR.marches);
+    expect(buildSalesBotReply('١')).toContain('7 أيام');
     expect(buildSalesBotReply('Je cherche un logiciel pour mon chantier')).toBe(SALES_BOT_REPLIES.btp);
     expect(buildSalesBotReply('Atelier de métallerie')).toBe(SALES_BOT_REPLIES.atelier);
     expect(buildSalesBotReply('activité négoce')).toBe(SALES_BOT_REPLIES.negoce);
@@ -254,10 +256,22 @@ describe('WhatsApp env config & provider adapters (zero real Meta calls)', () =>
     // Word-boundary checks: avoid false substring matches
     expect(buildSalesBotReply('comment ça marche')).toBe(SALES_BOT_REPLIES.menu);
     expect(buildSalesBotReply('je tiens un supermarché')).toBe(SALES_BOT_REPLIES.menu);
-    // Trial confirmations return exact live mosaid.ma URLs
+    // Bare "ok" and unrelated "demo" return menu (NOT trial link)
+    expect(buildSalesBotReply('ok')).toBe(SALES_BOT_REPLIES.menu);
+    expect(buildSalesBotReply('ok merci')).toBe(SALES_BOT_REPLIES.menu);
+    expect(buildSalesBotReply('mon compte demo bug')).toBe(SALES_BOT_REPLIES.menu);
+    expect(buildSalesBotReply('le fichier demo ne marche plus')).toBe(SALES_BOT_REPLIES.menu);
+    // Clear trial/signup confirmations return exact live mosaid.ma URLs
     expect(buildSalesBotReply('oui')).toBe(SALES_BOT_REPLIES.trial);
+    expect(buildSalesBotReply('oui merci')).toBe(SALES_BOT_REPLIES.trial);
+    expect(buildSalesBotReply('oui svp')).toBe(SALES_BOT_REPLIES.trial);
     expect(buildSalesBotReply("d'accord")).toBe(SALES_BOT_REPLIES.trial);
     expect(buildSalesBotReply('ok pour un essai')).toBe(SALES_BOT_REPLIES.trial);
+    expect(buildSalesBotReply('inscription')).toBe(SALES_BOT_REPLIES.trial);
+    expect(buildSalesBotReply('demo')).toBe(SALES_BOT_REPLIES.trial);
+    expect(buildSalesBotReply('démo')).toBe(SALES_BOT_REPLIES.trial);
+    expect(buildSalesBotReply('une démo svp')).toBe(SALES_BOT_REPLIES.trial);
+    expect(buildSalesBotReply('je veux voir la demo')).toBe(SALES_BOT_REPLIES.trial);
     expect(buildSalesBotReply('yes')).toBe(SALES_BOT_REPLIES.trial);
     expect(SALES_BOT_REPLIES.trial).toContain(SALES_BOT_TRIAL_URL_FR);
     expect(SALES_BOT_REPLIES.trial).toContain(SALES_BOT_DEMO_URL_FR);
@@ -265,11 +279,16 @@ describe('WhatsApp env config & provider adapters (zero real Meta calls)', () =>
     expect(buildSalesBotReply('مرحبا')).toBe(SALES_BOT_REPLIES_AR.menu);
     expect(buildSalesBotReply('أريد برنامج بناء')).toBe(SALES_BOT_REPLIES_AR.btp);
     expect(buildSalesBotReply('نعم')).toBe(SALES_BOT_REPLIES_AR.trial);
+    expect(buildSalesBotReply('تجربة')).toBe(SALES_BOT_REPLIES_AR.trial);
+    expect(buildSalesBotReply('تسجيل')).toBe(SALES_BOT_REPLIES_AR.trial);
     expect(SALES_BOT_REPLIES_AR.trial).toContain(SALES_BOT_TRIAL_URL_AR);
     expect(SALES_BOT_REPLIES_AR.trial).toContain(SALES_BOT_DEMO_URL_AR);
-    // Potential verification codes
+    // Potential verification codes (require code-like token, never silence normal questions)
     expect(isPotentialVerifyCodeText('MOSAID-1234')).toBe(true);
-    expect(isPotentialVerifyCodeText('mosaid code')).toBe(true);
+    expect(isPotentialVerifyCodeText('mosaid ab12cd34')).toBe(true);
+    expect(isPotentialVerifyCodeText('mosaid-ab12cd34')).toBe(true);
+    expect(isPotentialVerifyCodeText('mosaid-wrong')).toBe(true);
+    expect(isPotentialVerifyCodeText("Mosaid c'est combien ?")).toBe(false);
     expect(isPotentialVerifyCodeText('bonjour')).toBe(false);
 
     const allText = [...Object.values(SALES_BOT_REPLIES), ...Object.values(SALES_BOT_REPLIES_AR)].join('\n');
@@ -942,7 +961,7 @@ describe('WhatsApp webhook HTTP + PGlite integration (FakeWhatsAppProvider only)
     await app.close();
   });
 
-  it('keeps row queued in whatsapp_pending_media (fails closed, retries later) when ClamAV errors, and deletes permanent failures', async () => {
+  it('keeps row queued in whatsapp_pending_media (fails closed, retries later) when ClamAV errors, and keeps permanent failures with status=failed', async () => {
     const downScanner: MalwareScanner = {
       enabled: true,
       scan: async () => ({ status: 'error', reason: 'clamd_down' }),
@@ -982,7 +1001,7 @@ describe('WhatsApp webhook HTTP + PGlite integration (FakeWhatsAppProvider only)
     // Clean up transient row for subsequent tests
     await t.asAdmin((q) => q(`DELETE FROM public.whatsapp_pending_media WHERE provider_message_id = 'wamid.clam.err'`));
 
-    // Permanent failure (infected_file) deletes from pending queue without retrying forever
+    // Permanent failure (infected_file) keeps row with status = 'failed' without retrying forever
     const infectedScanner: MalwareScanner = {
       enabled: true,
       scan: async () => ({ status: 'infected', signature: 'Eicar-Test' }),
@@ -1000,11 +1019,11 @@ describe('WhatsApp webhook HTTP + PGlite integration (FakeWhatsAppProvider only)
     ).toBe(200);
     await infDrain();
     const [infPending] = await t.asAdmin((q) =>
-      q<{ cnt: number }>(
-        `SELECT count(*)::int AS cnt FROM public.whatsapp_pending_media WHERE provider_message_id = 'wamid.clam.inf'`,
+      q<{ status: string; last_error: string }>(
+        `SELECT status, last_error FROM public.whatsapp_pending_media WHERE provider_message_id = 'wamid.clam.inf'`,
       ),
     );
-    expect(infPending!.cnt).toBe(0);
+    expect(infPending).toEqual({ status: 'failed', last_error: 'infected_file' });
     await infApp.close();
     await app.close();
   });
@@ -1243,6 +1262,13 @@ describe('WhatsApp webhook HTTP + PGlite integration (FakeWhatsAppProvider only)
       ),
     );
     expect(dropRow).toEqual({ provider_message_id: 'wamid.quota.drop.1', inbox_item_id: null });
+    const [dropQueueRow] = await t.asAdmin((q) =>
+      q<{ status: string; last_error: string }>(
+        'SELECT status, last_error FROM public.whatsapp_pending_media WHERE provider_message_id = $1::text',
+        ['wamid.quota.drop.1'],
+      ),
+    );
+    expect(dropQueueRow).toEqual({ status: 'failed', last_error: 'quota_exceeded' });
     await app.close();
   });
 
@@ -1508,7 +1534,7 @@ describe('WhatsApp webhook HTTP + PGlite integration (FakeWhatsAppProvider only)
     await sendTextWebhook('wamid.bot.revoked.1', '212677889900', '1');
     // 1c. Mistyped verification code text -> NO sales reply
     await sendTextWebhook('wamid.bot.mistyped.1', prospectPhoneDigits, 'mosaid-wrong');
-    await sendTextWebhook('wamid.bot.mistyped.2', prospectPhoneDigits, 'MOSAID my code');
+    await sendTextWebhook('wamid.bot.mistyped.2', prospectPhoneDigits, 'mosaid ab12cd34');
     // 2. MOSAID-XXXXXXXX code from unlinked phone -> verification path, NO sales reply
     await sendTextWebhook('wamid.bot.code.1', prospectPhoneDigits, 'MOSAID-ABCDEF12');
     // 3. Stale (> 24h) message -> NO sales reply
@@ -1527,7 +1553,7 @@ describe('WhatsApp webhook HTTP + PGlite integration (FakeWhatsAppProvider only)
     await sendTextWebhook('wamid.bot.ok.2', prospectPhoneDigits, 'métallerie');
     await sendTextWebhook('wamid.bot.ok.3', prospectPhoneDigits, 'négoce');
     await sendTextWebhook('wamid.bot.ok.4', prospectPhoneDigits, 'marché');
-    await sendTextWebhook('wamid.bot.ok.5', prospectPhoneDigits, 'Salut secret-body-xyz');
+    await sendTextWebhook('wamid.bot.ok.5', prospectPhoneDigits, "Mosaid c'est combien ? secret-body-xyz");
     await drain();
 
     expect(botProvider.sentTexts).toEqual([
