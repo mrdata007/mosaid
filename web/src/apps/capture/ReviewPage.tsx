@@ -1,13 +1,15 @@
 // "À valider" review screen for Mosaid Capture (Section 4 & 4.1).
+// Wired strictly to @erp/contract CaptureRow / CaptureReading / CaptureApproveFields.
 // Tabs: À valider | En attente RH | Traités.
 // Split pane on desktop (>= 960px), stacked top-photo / bottom-form on mobile (390x844).
 import { inboxConfirmNotHr, inboxCreateDraft } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useSearchParams } from 'react-router';
 import { useApiClient, useOp } from '../../api/query';
 import { apiBase } from '../../api/transport';
+import { usePermissions } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
 import { ErrorState, Loading, useToast } from '../../views/states/states';
 import {
@@ -23,28 +25,61 @@ import {
 import {
   captureErrorKey,
   centimesToEditable,
-  formatCaptureMoney,
   formatWesternDate,
   isLowConfidence,
   isValidStockRange,
+  localizeStockUnit,
   normalizeWesternDigits,
   parseDhToCentimes,
   parseNonNegInt,
+  parseOptionalDhToCentimes,
+  parseOptionalQty,
+  parseOptionalVatPercentToBp,
 } from './logic';
 import {
   captureApprove,
   captureGet,
   captureList,
   captureReject,
-  type CaptureDetail,
   type CaptureMode,
+  type CaptureRow,
 } from './ops';
 
 type TabId = 'to_validate' | 'waiting_hr' | 'done';
 const TABS: readonly TabId[] = ['to_validate', 'waiting_hr', 'done'];
+const COUNT_LIMIT = 100;
 
 function fileUrl(fileId: string): string {
   return `${apiBase()}/v1/files/${encodeURIComponent(fileId)}`;
+}
+
+function isRowDecided(row: Pick<CaptureRow, 'review' | 'status'>): boolean {
+  return (
+    row.review === 'approved' ||
+    row.review === 'rejected' ||
+    row.review === 'drafted' ||
+    row.status === 'done' ||
+    row.status === 'rejected' ||
+    row.status === 'drafted'
+  );
+}
+
+function isRowWaitingHr(row: Pick<CaptureRow, 'hrGate'>): boolean {
+  return row.hrGate === 'unknown' || row.hrGate === 'pending';
+}
+
+function draftLink(row: Pick<CaptureRow, 'linkedId' | 'linkedType'>): string | null {
+  if (!row.linkedId) return null;
+  if (row.linkedType === 'receipt') return `/a/inventaire/receptions/${encodeURIComponent(row.linkedId)}`;
+  return `/a/comptabilite/factures-fournisseurs/${encodeURIComponent(row.linkedId)}`;
+}
+
+function rowTitle(row: CaptureRow): string | null {
+  const r = row.reading;
+  if (r?.mode === 'receipt' && r.merchantName) return normalizeWesternDigits(r.merchantName);
+  if (r?.mode === 'stock_photo' && r.locationHint) return normalizeWesternDigits(r.locationHint);
+  if (r?.mode === 'handwritten' && r.title) return normalizeWesternDigits(r.title);
+  return row.note ? normalizeWesternDigits(row.note) : null;
 }
 
 function LowBadge() {
@@ -57,19 +92,28 @@ function LowBadge() {
   );
 }
 
-function StatusPill({ item }: { item: { status: string; hrGate: string; resultStatus?: string | null } }) {
+function StatusPill({ item }: { item: Pick<CaptureRow, 'status' | 'hrGate' | 'review'> }) {
   const { t } = useTranslation('capture');
-  if (item.hrGate === 'unknown' || item.hrGate === 'pending') {
+  if (item.hrGate === 'unknown') {
     return <span className="mo-cap-pill mo-cap-pill--warn">{t('review.status.waiting_hr')}</span>;
   }
-  if (item.resultStatus === 'approved') {
+  if (item.hrGate === 'pending') {
+    return <span className="mo-cap-pill mo-cap-pill--neutral">{t('review.status.hr_check')}</span>;
+  }
+  if (item.review === 'approved') {
     return <span className="mo-cap-pill mo-cap-pill--ok">{t('review.status.approved')}</span>;
   }
-  if (item.resultStatus === 'rejected' || item.status === 'rejected') {
+  if (item.review === 'drafted' || item.status === 'drafted') {
+    return <span className="mo-cap-pill mo-cap-pill--info">{t('review.status.drafted')}</span>;
+  }
+  if (item.review === 'rejected' || item.status === 'rejected') {
     return <span className="mo-cap-pill mo-cap-pill--danger">{t('review.status.rejected')}</span>;
   }
-  if (item.status === 'reading') {
+  if (item.review === 'reading' || item.status === 'reading') {
     return <span className="mo-cap-pill mo-cap-pill--info">{t('review.status.reading')}</span>;
+  }
+  if (item.review === 'not_read' || item.status === 'not_read') {
+    return <span className="mo-cap-pill mo-cap-pill--neutral">{t('review.status.not_read')}</span>;
   }
   if (item.status === 'done') {
     return <span className="mo-cap-pill mo-cap-pill--ok">{t('review.status.done')}</span>;
@@ -77,16 +121,11 @@ function StatusPill({ item }: { item: { status: string; hrGate: string; resultSt
   return <span className="mo-cap-pill mo-cap-pill--info">{t('review.status.needs_check')}</span>;
 }
 
-function DocumentViewer({ files }: { files: CaptureDetail['files'] }) {
+function DocumentViewer({ files }: { files: NonNullable<CaptureRow['files']> }) {
   const { t } = useTranslation('capture');
   const [pageIdx, setPageIdx] = useState(0);
   const [zoom, setZoom] = useState(100);
   const [broken, setBroken] = useState<Record<string, boolean>>({});
-
-  useEffect(() => {
-    setPageIdx(0);
-    setZoom(100);
-  }, [files[0]?.fileId]);
 
   const current = files[Math.min(pageIdx, Math.max(files.length - 1, 0))];
   if (!current) {
@@ -121,7 +160,7 @@ function DocumentViewer({ files }: { files: CaptureDetail['files'] }) {
               >
                 <ZoomOutIcon />
               </button>
-              <span className="mo-cap-viewer__zoom">{zoom}%</span>
+              <span className="mo-cap-viewer__zoom">{t('review.viewer.zoomPct', { pct: zoom })}</span>
               <button
                 type="button"
                 className="mo-cap__btn mo-cap__btn--secondary mo-cap__btn--sm"
@@ -138,10 +177,11 @@ function DocumentViewer({ files }: { files: CaptureDetail['files'] }) {
               <button
                 type="button"
                 className="mo-cap__btn mo-cap__btn--secondary mo-cap__btn--sm"
+                aria-label={t('review.viewer.prevPage')}
                 disabled={pageIdx <= 0}
                 onClick={() => setPageIdx((i) => Math.max(0, i - 1))}
               >
-                ‹
+                {t('review.viewer.prevGlyph')}
               </button>
               <span className="mo-cap-viewer__zoom">
                 {t('review.viewer.page', { n: pageIdx + 1, total: files.length })}
@@ -149,10 +189,11 @@ function DocumentViewer({ files }: { files: CaptureDetail['files'] }) {
               <button
                 type="button"
                 className="mo-cap__btn mo-cap__btn--secondary mo-cap__btn--sm"
+                aria-label={t('review.viewer.nextPage')}
                 disabled={pageIdx >= files.length - 1}
                 onClick={() => setPageIdx((i) => Math.min(files.length - 1, i + 1))}
               >
-                ›
+                {t('review.viewer.nextGlyph')}
               </button>
             </>
           )}
@@ -183,25 +224,33 @@ interface ReceiptDraft {
   date: string;
   ht: string;
   vat: string;
+  vatRate: string;
   ttc: string;
   ice: string;
   categoryHint: string;
   note: string;
 }
 
-function initReceiptDraft(detail: CaptureDetail): ReceiptDraft {
-  const src = (detail.result?.approved ?? detail.result?.reading ?? {}) as Record<string, unknown>;
-  const str = (k: string) => normalizeWesternDigits(typeof src[k] === 'string' ? (src[k] as string) : '');
-  const cent = (k: string) => (typeof src[k] === 'number' && Number.isSafeInteger(src[k]) ? centimesToEditable(src[k] as number) : '0,00');
+function initReceiptDraft(detail: CaptureRow): ReceiptDraft {
+  const reading = detail.reading?.mode === 'receipt' ? detail.reading : null;
+  const approved = detail.approved ?? null;
+  const str = (v: unknown) => normalizeWesternDigits(typeof v === 'string' ? v : '');
+  const cent = (v: unknown) => (typeof v === 'number' && Number.isSafeInteger(v) ? centimesToEditable(v) : '');
+  const vatBpRaw = typeof approved?.vat_rate_bp === 'number' ? approved.vat_rate_bp : reading?.vatRateBp;
+  const vatRate =
+    typeof vatBpRaw === 'number' && Number.isSafeInteger(vatBpRaw)
+      ? normalizeWesternDigits(String(vatBpRaw / 100)).replace('.', ',')
+      : '';
   return {
-    merchantName: str('merchantName'),
-    date: str('date'),
-    ht: cent('htCentimes'),
-    vat: cent('vatCentimes'),
-    ttc: cent('ttcCentimes'),
-    ice: str('ice'),
-    categoryHint: str('categoryHint'),
-    note: detail.note ?? '',
+    merchantName: str(reading?.merchantName),
+    date: str(approved?.expense_date ?? reading?.date),
+    ht: cent(reading?.htCentimes),
+    vat: cent(approved?.vat_centimes ?? reading?.vatCentimes),
+    vatRate,
+    ttc: cent(approved?.total_centimes ?? reading?.ttcCentimes),
+    ice: str(reading?.ice),
+    categoryHint: str(reading?.categoryHint),
+    note: detail.note ? normalizeWesternDigits(detail.note) : '',
   };
 }
 
@@ -216,20 +265,23 @@ interface StockItemDraft {
   confidence: number;
 }
 
-function initStockDraft(detail: CaptureDetail): { locationHint: string; items: StockItemDraft[] } {
-  const src = (detail.result?.approved ?? detail.result?.reading ?? {}) as Record<string, unknown>;
-  const rawItems = Array.isArray(src.items) ? src.items : [];
+function initStockDraft(detail: CaptureRow): { locationHint: string; items: StockItemDraft[] } {
+  const reading = detail.reading?.mode === 'stock_photo' ? detail.reading : null;
+  const approved = detail.approved ?? null;
+  const rawItems = Array.isArray(approved?.items) ? approved.items : (reading?.items ?? []);
+  const locationRaw =
+    typeof approved?.location_hint === 'string' ? approved.location_hint : (reading?.locationHint ?? '');
   return {
-    locationHint: typeof src.locationHint === 'string' ? normalizeWesternDigits(src.locationHint) : '',
+    locationHint: normalizeWesternDigits(locationRaw),
     items: rawItems.map((raw, idx) => {
       const it = (raw ?? {}) as Record<string, unknown>;
       return {
         key: `s-${idx}`,
         label: typeof it.label === 'string' ? normalizeWesternDigits(it.label) : '',
         unit: typeof it.unit === 'string' ? normalizeWesternDigits(it.unit) : '',
-        estimate: String(typeof it.estimate === 'number' ? it.estimate : 0),
-        min: String(typeof it.min === 'number' ? it.min : 0),
-        max: String(typeof it.max === 'number' ? it.max : 0),
+        estimate: typeof it.estimate === 'number' ? String(it.estimate) : '',
+        min: typeof it.min === 'number' ? String(it.min) : '',
+        max: typeof it.max === 'number' ? String(it.max) : '',
         confidence: typeof it.confidence === 'number' ? it.confidence : 1,
       };
     }),
@@ -242,48 +294,68 @@ interface HandwrittenLineDraft {
   text: string;
   qty: string;
   unit: string;
+  amount: string;
   confidence: number;
 }
 
-function initHandwrittenDraft(detail: CaptureDetail): {
+function initHandwrittenDraft(detail: CaptureRow): {
   title: string;
   date: string;
   noteText: string;
   target: 'note' | 'stock_suggestion';
   lines: HandwrittenLineDraft[];
 } {
-  const src = (detail.result?.approved ?? detail.result?.reading ?? {}) as Record<string, unknown>;
-  const rawLines = Array.isArray(src.lines) ? src.lines : [];
+  const reading = detail.reading?.mode === 'handwritten' ? detail.reading : null;
+  const approved = detail.approved ?? null;
+  const rawLines = Array.isArray(approved?.lines) ? approved.lines : (reading?.lines ?? []);
   const defaultTarget =
-    detail.result?.target === 'stock_suggestion' || src.suggestedTarget === 'stock_suggestion'
+    detail.target === 'stock_suggestion' || reading?.suggestedTarget === 'stock_suggestion'
       ? 'stock_suggestion'
       : 'note';
+  const titleRaw = typeof approved?.title === 'string' ? approved.title : (reading?.title ?? '');
+  const dateRaw = typeof approved?.date === 'string' ? approved.date : (reading?.date ?? '');
+  const noteRaw =
+    typeof approved?.note_text === 'string' ? approved.note_text : (reading?.noteText ?? '');
   return {
-    title: typeof src.title === 'string' ? normalizeWesternDigits(src.title) : '',
-    date: typeof src.date === 'string' ? normalizeWesternDigits(src.date) : '',
-    noteText: typeof src.noteText === 'string' ? normalizeWesternDigits(src.noteText) : '',
+    title: normalizeWesternDigits(titleRaw),
+    date: normalizeWesternDigits(dateRaw),
+    noteText: normalizeWesternDigits(noteRaw),
     target: defaultTarget,
     lines: rawLines.map((raw, idx) => {
       const ln = (raw ?? {}) as Record<string, unknown>;
+      const rawAmount =
+        typeof ln.amount_centimes === 'number'
+          ? ln.amount_centimes
+          : typeof ln.amountCentimes === 'number'
+            ? ln.amountCentimes
+            : null;
       return {
         key: `h-${idx}`,
         text: typeof ln.text === 'string' ? normalizeWesternDigits(ln.text) : '',
         qty: ln.qty !== null && ln.qty !== undefined ? normalizeWesternDigits(String(ln.qty)) : '',
         unit: typeof ln.unit === 'string' ? normalizeWesternDigits(ln.unit) : '',
+        amount: rawAmount !== null && Number.isSafeInteger(rawAmount) ? centimesToEditable(rawAmount) : '',
         confidence: typeof ln.confidence === 'number' ? ln.confidence : 1,
       };
     }),
   };
 }
 
-function confidenceMap(detail: CaptureDetail): Record<string, number> {
-  const r = detail.result?.reading ?? detail.invoiceReading ?? {};
-  const raw = (r as Record<string, unknown>).confidence;
-  if (!raw || typeof raw !== 'object') return {};
-  return raw as Record<string, number>;
+function confidenceMap(detail: CaptureRow): Record<string, number> {
+  const r = detail.reading;
+  if (!r || typeof r.confidence !== 'object' || r.confidence === null) return {};
+  return r.confidence as Record<string, number>;
 }
 
-function DetailPane({ detail, onMutated }: { detail: CaptureDetail; onMutated: (nextTab?: TabId) => void }) {
+function DetailPane({
+  detail,
+  canProcess,
+  onMutated,
+}: {
+  detail: CaptureRow;
+  canProcess: boolean;
+  onMutated: (nextTab?: TabId) => void;
+}) {
   const { t } = useTranslation('capture');
   const client = useApiClient();
   const queryClient = useQueryClient();
@@ -299,23 +371,16 @@ function DetailPane({ detail, onMutated }: { detail: CaptureDetail; onMutated: (
   const [stock, setStock] = useState(() => initStockDraft(detail));
   const [hw, setHw] = useState(() => initHandwrittenDraft(detail));
 
-  // Reset drafts only when switching to a different capture item (preserve edits across error retries!)
-  useEffect(() => {
-    setReceipt(initReceiptDraft(detail));
-    setStock(initStockDraft(detail));
-    setHw(initHandwrittenDraft(detail));
-    setErrorKey(null);
-    approveEventRef.current = crypto.randomUUID();
-  }, [detail.id]);
-
   const conf = confidenceMap(detail);
-  const isWaitingHr = detail.hrGate === 'unknown' || detail.hrGate === 'pending';
-  const isDecided = detail.result?.status === 'approved' || detail.result?.status === 'rejected' || detail.status === 'done' || detail.status === 'rejected';
-  const readOnly = isDecided || !detail.canProcess;
-  const lowCount = detail.result?.lowCount ?? Object.values(conf).filter((c) => isLowConfidence(c)).length;
+  const isWaitingHr = isRowWaitingHr(detail);
+  const isHrUnknown = detail.hrGate === 'unknown';
+  const isDecided = isRowDecided(detail);
+  const readOnly = isDecided || !canProcess;
+  const lowCount = detail.lowCount ?? Object.values(conf).filter((c) => isLowConfidence(c)).length;
+  const existingDraftHref = draftLink(detail);
 
   async function runConfirmNotHr() {
-    if (submittingRef.current) return;
+    if (submittingRef.current || !isHrUnknown) return;
     submittingRef.current = true;
     setBusy(true);
     setErrorKey(null);
@@ -354,30 +419,45 @@ function DetailPane({ detail, onMutated }: { detail: CaptureDetail; onMutated: (
     }
 
     let target: 'expense' | 'note' | 'stock_suggestion';
-    let fields: Record<string, unknown>;
+    let fields:
+      | {
+          total_centimes: number;
+          vat_centimes?: number;
+          vat_rate_bp?: number;
+          expense_date?: string;
+        }
+      | {
+          location_hint: string | null;
+          items: { label: string; estimate: number; min: number; max: number; unit: string | null }[];
+        }
+      | {
+          title: string | null;
+          date: string | null;
+          note_text: string | null;
+          lines: { text: string; qty: number | null; unit: string | null; amount_centimes?: number }[];
+        };
 
     if (detail.mode === 'receipt') {
-      const htCentimes = parseDhToCentimes(receipt.ht);
-      const vatCentimes = parseDhToCentimes(receipt.vat);
       const ttcCentimes = parseDhToCentimes(receipt.ttc);
-      if (htCentimes === null || vatCentimes === null || ttcCentimes === null || ttcCentimes <= 0) {
+      const vatCentimes = parseOptionalDhToCentimes(receipt.vat);
+      const vatRateBp = parseOptionalVatPercentToBp(receipt.vatRate);
+      if (ttcCentimes === null || ttcCentimes <= 0 || vatCentimes === null || vatRateBp === null) {
         setErrorKey('errors.invalidAmount');
         return;
       }
+      const dateVal = normalizeWesternDigits(receipt.date).trim();
       target = 'expense';
-      const existingCurrency = (detail.result?.reading as Record<string, unknown> | undefined)?.currency;
       fields = {
-        merchantName: normalizeWesternDigits(receipt.merchantName).trim(),
-        date: normalizeWesternDigits(receipt.date).trim() || null,
-        ...(typeof existingCurrency === 'string' ? { currency: existingCurrency } : {}),
-        htCentimes,
-        vatCentimes,
-        ttcCentimes,
-        ice: normalizeWesternDigits(receipt.ice).trim() || null,
-        categoryHint: receipt.categoryHint.trim() || null,
-        note: receipt.note.trim() || null,
+        total_centimes: ttcCentimes,
+        ...(vatCentimes !== undefined ? { vat_centimes: vatCentimes } : {}),
+        ...(vatRateBp !== undefined ? { vat_rate_bp: vatRateBp } : {}),
+        ...(dateVal !== '' ? { expense_date: dateVal } : {}),
       };
     } else if (detail.mode === 'stock_photo') {
+      if (stock.items.length === 0) {
+        setErrorKey('errors.emptyStockItems');
+        return;
+      }
       const parsedItems = [];
       for (const it of stock.items) {
         const min = parseNonNegInt(it.min);
@@ -387,31 +467,53 @@ function DetailPane({ detail, onMutated }: { detail: CaptureDetail; onMutated: (
           setErrorKey('errors.invalidRange');
           return;
         }
+        const label = normalizeWesternDigits(it.label).trim();
+        if (!label) {
+          setErrorKey('errors.emptyStockItems');
+          return;
+        }
         parsedItems.push({
-          label: normalizeWesternDigits(it.label).trim(),
-          unit: normalizeWesternDigits(it.unit).trim() || null,
+          label,
           estimate,
           min,
           max,
+          unit: normalizeWesternDigits(it.unit).trim() || null,
         });
       }
       target = 'stock_suggestion';
       fields = {
-        locationHint: normalizeWesternDigits(stock.locationHint).trim() || null,
+        location_hint: normalizeWesternDigits(stock.locationHint).trim() || null,
         items: parsedItems,
-        disclaimerCode: 'visual_estimate_only',
       };
     } else {
+      const parsedLines: { text: string; qty: number | null; unit: string | null; amount_centimes?: number }[] = [];
+      for (const ln of hw.lines) {
+        const text = normalizeWesternDigits(ln.text).trim();
+        if (!text) continue;
+        const qty = parseOptionalQty(ln.qty);
+        if (qty === null) {
+          setErrorKey('errors.invalidQty');
+          return;
+        }
+        const amountCentimes = parseOptionalDhToCentimes(ln.amount);
+        if (amountCentimes === null) {
+          setErrorKey('errors.invalidAmount');
+          return;
+        }
+        parsedLines.push({
+          text,
+          qty: qty ?? null,
+          unit: normalizeWesternDigits(ln.unit).trim() || null,
+          ...(amountCentimes !== undefined ? { amount_centimes: amountCentimes } : {}),
+        });
+      }
       target = hw.target;
+      const noteTextTrimmed = normalizeWesternDigits(hw.noteText).trim();
       fields = {
         title: normalizeWesternDigits(hw.title).trim() || null,
         date: normalizeWesternDigits(hw.date).trim() || null,
-        noteText: normalizeWesternDigits(hw.noteText),
-        lines: hw.lines.map((ln) => ({
-          text: normalizeWesternDigits(ln.text).trim(),
-          qty: ln.qty.trim() === '' ? null : Number(normalizeWesternDigits(ln.qty).replace(',', '.')),
-          unit: normalizeWesternDigits(ln.unit).trim() || null,
-        })),
+        note_text: noteTextTrimmed || null,
+        lines: parsedLines,
       };
     }
 
@@ -457,7 +559,7 @@ function DetailPane({ detail, onMutated }: { detail: CaptureDetail; onMutated: (
 
   return (
     <div className="mo-cap-split">
-      <DocumentViewer files={detail.files} />
+      <DocumentViewer key={detail.files?.[0]?.fileId ?? 'none'} files={detail.files ?? []} />
 
       <div className="mo-cap-form">
         <div className="mo-cap-card" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
@@ -472,7 +574,7 @@ function DetailPane({ detail, onMutated }: { detail: CaptureDetail; onMutated: (
               </h2>
             </div>
             <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-              <StatusPill item={{ status: detail.status, hrGate: detail.hrGate, resultStatus: detail.result?.status }} />
+              <StatusPill item={detail} />
               {!isWaitingHr && lowCount > 0 && !isDecided && (
                 <span className="mo-cap-low-pill">
                   <AlertTriangleIcon />
@@ -482,30 +584,40 @@ function DetailPane({ detail, onMutated }: { detail: CaptureDetail; onMutated: (
             </div>
           </div>
 
-          {/* Waiting for RH confirmation */}
+          {/* HR Gate states: ONLY 'unknown' exposes the human confirm button; 'pending' waits calmly. */}
           {isWaitingHr ? (
-            <div className="mo-cap-notice mo-cap-notice--warn" style={{ flexDirection: 'column', gap: '12px' }}>
-              <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
+            isHrUnknown ? (
+              <div className="mo-cap-notice mo-cap-notice--warn" style={{ flexDirection: 'column', gap: '12px' }}>
+                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
+                  <ShieldCheckIcon />
+                  <div>
+                    <strong>{t('review.waitingHr.title')}</strong>
+                    <p style={{ margin: '4px 0 0' }}>{t('review.waitingHr.body')}</p>
+                  </div>
+                </div>
+                {canProcess ? (
+                  <button
+                    type="button"
+                    className="mo-cap__btn mo-cap__btn--primary mo-cap__btn--lg"
+                    disabled={busy}
+                    onClick={() => void runConfirmNotHr()}
+                  >
+                    {busy ? t('review.waitingHr.confirming') : t('review.waitingHr.confirmBtn')}
+                  </button>
+                ) : (
+                  <p style={{ margin: 0 }}>{t('review.waitingHr.submitterNote')}</p>
+                )}
+              </div>
+            ) : (
+              <div className="mo-cap-notice" role="status" data-testid="hr-pending-state">
                 <ShieldCheckIcon />
                 <div>
-                  <strong>{t('review.waitingHr.title')}</strong>
-                  <p style={{ margin: '4px 0 0' }}>{t('review.waitingHr.body')}</p>
+                  <strong>{t('review.waitingHr.pendingTitle')}</strong>
+                  <p style={{ margin: '4px 0 0' }}>{t('review.waitingHr.pendingBody')}</p>
                 </div>
               </div>
-              {detail.canProcess ? (
-                <button
-                  type="button"
-                  className="mo-cap__btn mo-cap__btn--primary mo-cap__btn--lg"
-                  disabled={busy}
-                  onClick={() => void runConfirmNotHr()}
-                >
-                  {busy ? t('review.waitingHr.confirming') : t('review.waitingHr.confirmBtn')}
-                </button>
-              ) : (
-                <p style={{ margin: 0 }}>{t('review.waitingHr.submitterNote')}</p>
-              )}
-            </div>
-          ) : !detail.visible ? (
+            )
+          ) : !detail.full ? (
             <div className="mo-cap-notice">
               <InfoCircleIcon />
               <div>
@@ -517,23 +629,35 @@ function DetailPane({ detail, onMutated }: { detail: CaptureDetail; onMutated: (
             <>
               {/* Decided confirmation strip */}
               {isDecided && (
-                <div className={`mo-cap-notice ${detail.result?.status === 'rejected' || detail.status === 'rejected' ? 'mo-cap-notice--danger' : 'mo-cap-notice--ok'}`}>
+                <div
+                  className={`mo-cap-notice ${detail.review === 'rejected' || detail.status === 'rejected' ? 'mo-cap-notice--danger' : 'mo-cap-notice--ok'}`}
+                  data-testid="capture-decided-banner"
+                >
                   <CheckCircleIcon />
                   <div>
                     <strong>
-                      {detail.result?.status === 'rejected' || detail.status === 'rejected'
+                      {detail.review === 'rejected' || detail.status === 'rejected'
                         ? t('review.status.rejected')
-                        : detail.result?.target === 'expense'
-                          ? t('review.actions.linkedExpense')
-                          : detail.result?.target === 'stock_suggestion'
-                            ? t('review.actions.savedSuggestion')
-                            : detail.result?.target === 'note'
-                              ? t('review.actions.savedNote')
-                              : t('review.actions.linkedBill')}
+                        : detail.review === 'drafted' || detail.status === 'drafted'
+                          ? t('review.actions.linkedBill')
+                          : detail.target === 'expense'
+                            ? t('review.actions.linkedExpense')
+                            : detail.target === 'stock_suggestion'
+                              ? t('review.actions.savedSuggestion')
+                              : detail.target === 'note'
+                                ? t('review.actions.savedNote')
+                                : t('review.status.done')}
                     </strong>
-                    {detail.result?.decidedAt && (
+                    {detail.decidedAtLocal && (
                       <div style={{ fontSize: '12px', marginBlockStart: '2px' }}>
-                        {t('review.actions.decidedAt', { date: formatWesternDate(detail.result.decidedAt) })}
+                        {t('review.actions.decidedAt', { date: formatWesternDate(detail.decidedAtLocal) })}
+                      </div>
+                    )}
+                    {existingDraftHref && (
+                      <div style={{ marginBlockStart: '8px' }}>
+                        <Link to={existingDraftHref} className="mo-cap__btn mo-cap__btn--secondary mo-cap__btn--sm">
+                          {t('review.invoice.openDraft')}
+                        </Link>
                       </div>
                     )}
                   </div>
@@ -636,16 +760,33 @@ function DetailPane({ detail, onMutated }: { detail: CaptureDetail; onMutated: (
                       />
                     </div>
                   </div>
-                  <div className="mo-cap-field">
-                    <label className="mo-cap-field__label" htmlFor="cap-cat">{t('review.receipt.category')}</label>
-                    <input
-                      id="cap-cat"
-                      type="text"
-                      className="mo-cap-input"
-                      readOnly={readOnly}
-                      value={receipt.categoryHint}
-                      onChange={(e) => setReceipt((r) => ({ ...r, categoryHint: e.target.value }))}
-                    />
+                  <div className="mo-cap-grid2">
+                    <div className="mo-cap-field" data-low={isLowConfidence(conf.vatRateBp) ? 'true' : undefined}>
+                      <div className="mo-cap-field__head">
+                        <label className="mo-cap-field__label" htmlFor="cap-vat-rate">{t('review.receipt.vatRate')}</label>
+                        {isLowConfidence(conf.vatRateBp) && <LowBadge />}
+                      </div>
+                      <input
+                        id="cap-vat-rate"
+                        type="text"
+                        inputMode="decimal"
+                        className="mo-cap-input"
+                        readOnly={readOnly}
+                        value={receipt.vatRate}
+                        onChange={(e) => setReceipt((r) => ({ ...r, vatRate: normalizeWesternDigits(e.target.value) }))}
+                      />
+                    </div>
+                    <div className="mo-cap-field">
+                      <label className="mo-cap-field__label" htmlFor="cap-cat">{t('review.receipt.category')}</label>
+                      <input
+                        id="cap-cat"
+                        type="text"
+                        className="mo-cap-input"
+                        readOnly={readOnly}
+                        value={receipt.categoryHint}
+                        onChange={(e) => setReceipt((r) => ({ ...r, categoryHint: e.target.value }))}
+                      />
+                    </div>
                   </div>
                   <div className="mo-cap-field">
                     <label className="mo-cap-field__label" htmlFor="cap-rnote">{t('review.receipt.note')}</label>
@@ -684,8 +825,8 @@ function DetailPane({ detail, onMutated }: { detail: CaptureDetail; onMutated: (
                     const min = parseNonNegInt(it.min) ?? 0;
                     const est = parseNonNegInt(it.estimate) ?? 0;
                     const max = parseNonNegInt(it.max) ?? 0;
-                    const badRange = !isValidStockRange(min, est, max);
-                    const unit = it.unit.trim() || t('review.stock.defaultUnit');
+                    const badRange = it.min !== '' && it.estimate !== '' && it.max !== '' && !isValidStockRange(min, est, max);
+                    const unit = localizeStockUnit(it.unit, t);
                     return (
                       <div key={it.key} className="mo-cap-stock-card" data-low={low ? 'true' : undefined}>
                         <div className="mo-cap-stock-card__range">
@@ -807,7 +948,7 @@ function DetailPane({ detail, onMutated }: { detail: CaptureDetail; onMutated: (
                           ...s,
                           items: [
                             ...s.items,
-                            { key: `s-${Date.now()}`, label: '', unit: t('review.stock.defaultUnit'), estimate: '0', min: '0', max: '0', confidence: 1 },
+                            { key: `s-${Date.now()}`, label: '', unit: t('review.stock.defaultUnit'), estimate: '', min: '', max: '', confidence: 1 },
                           ],
                         }))
                       }
@@ -871,7 +1012,7 @@ function DetailPane({ detail, onMutated }: { detail: CaptureDetail; onMutated: (
                           onClick={() =>
                             setHw((h) => ({
                               ...h,
-                              lines: [...h.lines, { key: `h-${Date.now()}`, text: '', qty: '', unit: '', confidence: 1 }],
+                              lines: [...h.lines, { key: `h-${Date.now()}`, text: '', qty: '', unit: '', amount: '', confidence: 1 }],
                             }))
                           }
                         >
@@ -924,6 +1065,21 @@ function DetailPane({ detail, onMutated }: { detail: CaptureDetail; onMutated: (
                                 setHw((h) => ({
                                   ...h,
                                   lines: h.lines.map((x) => (x.key === ln.key ? { ...x, unit: normalizeWesternDigits(e.target.value) } : x)),
+                                }))
+                              }
+                            />
+                            <input
+                              type="text"
+                              inputMode="decimal"
+                              className="mo-cap-input"
+                              aria-label={t('review.handwritten.lineAmount')}
+                              placeholder={t('review.handwritten.lineAmount')}
+                              readOnly={readOnly}
+                              value={ln.amount}
+                              onChange={(e) =>
+                                setHw((h) => ({
+                                  ...h,
+                                  lines: h.lines.map((x) => (x.key === ln.key ? { ...x, amount: normalizeWesternDigits(e.target.value) } : x)),
                                 }))
                               }
                             />
@@ -991,41 +1147,23 @@ function DetailPane({ detail, onMutated }: { detail: CaptureDetail; onMutated: (
                   <dl className="mo-cap-kv">
                     <div>
                       <dt>{t('review.invoice.supplier')}</dt>
-                      <dd>{detail.invoiceReading?.supplierName ?? '—'}</dd>
-                    </div>
-                    <div>
-                      <dt>{t('review.invoice.number')}</dt>
-                      <dd>{detail.invoiceReading?.number ? normalizeWesternDigits(detail.invoiceReading.number) : '—'}</dd>
+                      <dd>{detail.senderName ?? '—'}</dd>
                     </div>
                     <div>
                       <dt>{t('review.invoice.date')}</dt>
-                      <dd>{formatWesternDate(detail.invoiceReading?.date) || '—'}</dd>
-                    </div>
-                    <div>
-                      <dt>{t('review.invoice.ice')}</dt>
-                      <dd>{detail.invoiceReading?.ice ? normalizeWesternDigits(detail.invoiceReading.ice) : '—'}</dd>
-                    </div>
-                    <div>
-                      <dt>{t('review.invoice.ht')}</dt>
-                      <dd>{detail.invoiceReading?.htCentimes != null ? formatCaptureMoney(detail.invoiceReading.htCentimes) : '—'}</dd>
-                    </div>
-                    <div>
-                      <dt>{t('review.invoice.vat')}</dt>
-                      <dd>{detail.invoiceReading?.vatCentimes != null ? formatCaptureMoney(detail.invoiceReading.vatCentimes) : '—'}</dd>
+                      <dd>{formatWesternDate(detail.receivedAtLocal) || '—'}</dd>
                     </div>
                     <div style={{ gridColumn: '1 / -1' }}>
-                      <dt>{t('review.invoice.ttc')}</dt>
-                      <dd style={{ fontSize: '20px' }}>
-                        {detail.invoiceReading?.ttcCentimes != null ? formatCaptureMoney(detail.invoiceReading.ttcCentimes) : '—'}
-                      </dd>
+                      <dt>{t('review.receipt.note')}</dt>
+                      <dd>{detail.note ? normalizeWesternDigits(detail.note) : '—'}</dd>
                     </div>
                   </dl>
                   <div className="mo-cap-notice" role="note">
                     <InfoCircleIcon />
                     <span>{t('review.invoice.notice')}</span>
                   </div>
-                  {detail.linkedBillId && (
-                    <Link to={`/a/comptabilite/factures-fournisseurs/${encodeURIComponent(detail.linkedBillId)}`} className="mo-cap__btn mo-cap__btn--secondary">
+                  {existingDraftHref && !isDecided && (
+                    <Link to={existingDraftHref} className="mo-cap__btn mo-cap__btn--secondary">
                       {t('review.invoice.openDraft')}
                     </Link>
                   )}
@@ -1042,7 +1180,7 @@ function DetailPane({ detail, onMutated }: { detail: CaptureDetail; onMutated: (
         </div>
 
         {/* Sticky unambiguous Approve / Reject bar */}
-        {!isWaitingHr && detail.visible && !readOnly && (
+        {!isWaitingHr && detail.full && !readOnly && (
           <div className="mo-cap-actionbar">
             <button
               type="button"
@@ -1094,16 +1232,26 @@ function modeLabelKey(mode: CaptureMode) {
   return `modes.${mode}.label` as const;
 }
 
+function tabCountLabel(rows: readonly CaptureRow[] | undefined): string {
+  if (!rows) return '0';
+  return rows.length >= COUNT_LIMIT ? `${COUNT_LIMIT - 1}+` : String(rows.length);
+}
+
 export function ReviewPage() {
   const { t } = useTranslation('capture');
+  const granted = usePermissions();
+  const canProcess = granted.has('inbox.process');
   const [params, setParams] = useSearchParams();
   const rawTab = params.get('tab');
   const tab: TabId = TABS.includes(rawTab as TabId) ? (rawTab as TabId) : 'to_validate';
   const selectedParam = params.get('item');
 
-  const listQuery = useOp(captureList, { filter: tab, limit: 50, offset: 0 });
-  const items = listQuery.data?.items ?? [];
-  const counts = listQuery.data?.counts ?? { toValidate: 0, waitingHr: 0, done: 0 };
+  const toValidateQuery = useOp(captureList, { filter: 'to_validate', limit: COUNT_LIMIT, offset: 0 });
+  const waitingHrQuery = useOp(captureList, { filter: 'waiting_hr', limit: COUNT_LIMIT, offset: 0 });
+  const doneQuery = useOp(captureList, { filter: 'done', limit: COUNT_LIMIT, offset: 0 });
+
+  const listQuery = tab === 'to_validate' ? toValidateQuery : tab === 'waiting_hr' ? waitingHrQuery : doneQuery;
+  const items = listQuery.data ?? [];
 
   const activeId = items.some((it) => it.id === selectedParam) ? selectedParam : (items[0]?.id ?? null);
   const detailQuery = useOp(captureGet, { id: activeId ?? '00000000-0000-4000-8000-000000000000' }, { enabled: Boolean(activeId) });
@@ -1123,7 +1271,11 @@ export function ReviewPage() {
   }
 
   const countOf = (id: TabId) =>
-    id === 'to_validate' ? counts.toValidate : id === 'waiting_hr' ? counts.waitingHr : counts.done;
+    id === 'to_validate'
+      ? tabCountLabel(toValidateQuery.data)
+      : id === 'waiting_hr'
+        ? tabCountLabel(waitingHrQuery.data)
+        : tabCountLabel(doneQuery.data);
 
   return (
     <section className="mo-cap" aria-labelledby="cap-review-title">
@@ -1181,13 +1333,13 @@ export function ReviewPage() {
               >
                 <div className="mo-cap-qitem__top">
                   <span className="mo-cap-qitem__mode">{t(modeLabelKey(it.mode))}</span>
-                  {it.lowCount > 0 && it.hrGate === 'clear' && it.resultStatus !== 'approved' && it.resultStatus !== 'rejected' && (
+                  {(it.lowCount ?? 0) > 0 && it.hrGate === 'clear' && !isRowDecided(it) && (
                     <LowBadge />
                   )}
                 </div>
-                <span className="mo-cap-qitem__title">{it.title || it.note || t(modeLabelKey(it.mode))}</span>
+                <span className="mo-cap-qitem__title">{rowTitle(it) || t(modeLabelKey(it.mode))}</span>
                 <div className="mo-cap-qitem__meta">
-                  <span>{formatWesternDate(it.createdAt)}</span>
+                  <span>{formatWesternDate(it.receivedAtLocal)}</span>
                   <StatusPill item={it} />
                 </div>
               </button>
@@ -1202,11 +1354,14 @@ export function ReviewPage() {
             <DetailPane
               key={detailQuery.data.id}
               detail={detailQuery.data}
+              canProcess={canProcess}
               onMutated={(nextTab) => {
                 if (nextTab && nextTab !== tab) {
                   selectTab(nextTab);
                 } else {
-                  void listQuery.refetch();
+                  void toValidateQuery.refetch();
+                  void waitingHrQuery.refetch();
+                  void doneQuery.refetch();
                   void detailQuery.refetch();
                 }
               }}

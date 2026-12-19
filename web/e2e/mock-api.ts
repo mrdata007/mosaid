@@ -159,8 +159,16 @@ export async function mockApi(page: Page, opts: MockOptions = {}): Promise<SeenR
   const drive = driveServer(opts.drive);
   const routes = opts.routes ?? signedIn;
   const files = routes['POST /v1/files'];
-  // W5: kind=drive uploads go to the Drive server; kind=inbox goes to Capture; every other kind keeps its route
-  const withDrive = typeof files === 'function' ? { ...routes, 'POST /v1/files': captureFileUploadRoute(drive.uploadRoute(files)) } : routes;
+  // W5: kind=drive uploads go to the Drive server; kind=inbox goes to Capture only when Capture is enabled; every other kind keeps its route
+  const withDrive =
+    typeof files === 'function'
+      ? {
+          ...routes,
+          'POST /v1/files': opts.capture?.on
+            ? captureFileUploadRoute(drive.uploadRoute(files))
+            : drive.uploadRoute(files),
+        }
+      : routes;
   const transport = fixtureTransport(opts.ops ?? defaultOps(opts, drive), withDrive);
   const seen: SeenRequest[] = [];
   // step-up answers seen on this page (the accountant export asks for the PIN until one succeeded)

@@ -8,7 +8,7 @@ import { useLocation } from 'react-router';
 import type { ApiFailure } from '../api/errors';
 import { opKey, useApiClient, useOp } from '../api/query';
 import { APPS, planLockedToken, type ActionDef, type AppDef, type LabelKey, type ViewType } from '../apps/registry';
-import { captureStatus } from '../apps/capture/status-op';
+import { captureStatus } from '@erp/contract';
 import { usePlan } from '../plan/context';
 import { i18n } from '../i18n';
 import { ErrorState, Loading } from '../views/states/states';

@@ -52,6 +52,10 @@ for (const vp of VIEWPORTS) {
       await expect(
         page.getByText(lng === 'ar' ? 'صوّروا وثائقكم في ثوانٍ' : 'Capturez vos documents en quelques secondes'),
       ).toBeVisible();
+      if (lng === 'fr') {
+        await expect(page.getByText('Type de document', { exact: true })).toBeVisible();
+      }
+      await expect(page.getByRole('checkbox')).toHaveCount(0);
       await expect(page.locator('html')).toHaveAttribute('dir', lng === 'ar' ? 'rtl' : 'ltr');
       await assertCleanCopy(page);
 
@@ -76,19 +80,25 @@ for (const vp of VIEWPORTS) {
       if (lng === 'fr') {
         await expect(range).toContainText('environ 24 cartons (entre 22 et 26)');
       } else {
-        await expect(range).toContainText('حوالي 24 cartons (بين 22 و 26)');
+        await expect(range).toContainText('حوالي 24 صناديق (بين 22 و 26)');
       }
       await assertCleanCopy(page);
       await page.screenshot({ path: join(SHOTS_DIR, `review-stock-${lng}-${vp.name}.png`), fullPage: true });
 
-      // 4. En attente RH tab — one-tap confirm button
-      await page.goto(`/a/capture/a-valider?tab=waiting_hr&lang=${lng}`);
+      // 4. En attente RH tab — unknown item shows one-tap confirm button
+      await page.goto(`/a/capture/a-valider?tab=waiting_hr&item=${CAP_IDS.waitingHr}&lang=${lng}`);
       const confirmBtn = page.getByRole('button', {
         name: lng === 'ar' ? 'تأكيد خارج الموارد البشرية وبدء القراءة' : 'Confirmer hors RH et lancer la lecture',
       });
       await expect(confirmBtn).toBeVisible();
       await assertCleanCopy(page);
       await page.screenshot({ path: join(SHOTS_DIR, `waiting-hr-${lng}-${vp.name}.png`), fullPage: true });
+
+      // 5. En attente RH tab — pending item shows calm security-check state (NO bypass button)
+      await page.goto(`/a/capture/a-valider?tab=waiting_hr&item=${CAP_IDS.waitingHrPending}&lang=${lng}`);
+      await expect(page.getByTestId('hr-pending-state')).toBeVisible();
+      await expect(confirmBtn).toHaveCount(0);
+      await assertCleanCopy(page);
     });
   }
 }
@@ -120,7 +130,7 @@ test('Capture interactive flow: confirm hors RH moves item to À valider', async
     capture: { on: true, isOwner: true, canSubmit: true, canProcess: true },
   });
 
-  await page.goto('/a/capture/a-valider?tab=waiting_hr');
+  await page.goto(`/a/capture/a-valider?tab=waiting_hr&item=${CAP_IDS.waitingHr}`);
   await page.getByRole('button', { name: 'Confirmer hors RH et lancer la lecture' }).click();
   await expect(page.getByRole('tab', { name: /À valider/i })).toHaveAttribute('aria-selected', 'true');
 });

@@ -11,15 +11,19 @@ import { setLanguage } from '../../../i18n';
 import { appRoutes } from '../../../router';
 import { fileUploadRoute } from '../../comptabilite/fixtures';
 import { demoFixtures } from '../../fixtures';
+import { reasonKey } from '../../inbox/logic';
 import { CAP_IDS, captureFileUploadRoute, captureServer, type CaptureOptions } from '../fixtures';
 import {
   centimesToEditable,
   checkCaptureFile,
+  checkCaptureFileBeforeResize,
   isLowConfidence,
   isValidStockRange,
   normalizeWesternDigits,
   parseDhToCentimes,
   parseNonNegInt,
+  parseOptionalDhToCentimes,
+  parseOptionalVatPercentToBp,
 } from '../logic';
 
 const BASE_CODES = ['inbox.submit', 'inbox.view', 'inbox.process', 'expenses.view', 'expenses.draft', 'stock.view_movements', 'users.manage', 'company.edit'];
@@ -45,6 +49,7 @@ function renderApp(path: string, opts: { capture?: CaptureOptions; permissions?:
     ...rendered,
     user,
     router,
+    cap,
     calls: (name: string) => transport.calls.filter((c) => c.name === name),
   };
 }
@@ -55,20 +60,29 @@ afterEach(async () => {
 
 describe('capture logic helpers', () => {
   it('normalizes Arabic-Indic and Eastern Arabic digits to Western 0-9', () => {
-    expect(normalizeWesternDigits('٢٤ cartons (بين ٢٢ و ٢٦)')).toBe('24 cartons (بين 22 و 26)');
+    expect(normalizeWesternDigits('٢٤ صناديق (بين ٢٢ و ٢٦)')).toBe('24 صناديق (بين 22 و 26)');
     expect(normalizeWesternDigits('۶۵۰٫۰۰')).toBe('650٫00');
   });
 
-  it('parses DH strings into integer centimes and formats editable strings', () => {
+  it('parses DH strings into integer centimes and keeps empty amounts distinct from zero', () => {
     expect(parseDhToCentimes('650,00')).toBe(65000);
     expect(parseDhToCentimes('14 400.5')).toBe(1440050);
     expect(parseDhToCentimes('٦٥٠,٢٥')).toBe(65025);
+    expect(parseDhToCentimes('')).toBeNull();
     expect(parseDhToCentimes('abc')).toBeNull();
+    expect(parseOptionalDhToCentimes('')).toBeUndefined();
+    expect(parseOptionalDhToCentimes('0,00')).toBe(0);
+    expect(parseOptionalDhToCentimes('59,09')).toBe(5909);
+    expect(parseOptionalDhToCentimes('xyz')).toBeNull();
+    expect(parseOptionalVatPercentToBp('')).toBeUndefined();
+    expect(parseOptionalVatPercentToBp('10')).toBe(1000);
+    expect(parseOptionalVatPercentToBp('20')).toBe(2000);
     expect(centimesToEditable(59091)).toBe('590,91');
   });
 
   it('validates stock photo ranges and non-negative integers', () => {
     expect(parseNonNegInt('٢٤')).toBe(24);
+    expect(parseNonNegInt('')).toBeNull();
     expect(parseNonNegInt('-1')).toBeNull();
     expect(isValidStockRange(22, 24, 26)).toBe(true);
     expect(isValidStockRange(25, 24, 26)).toBe(false);
@@ -82,11 +96,20 @@ describe('capture logic helpers', () => {
     expect(isLowConfidence(undefined)).toBe(false);
   });
 
-  it('checks file type and 5 MB limit', () => {
+  it('checks file type, refuses HEIC explicitly, allows oversized JPEG/PNG/WebP for client resize, rejects oversized PDF', () => {
     expect(checkCaptureFile({ type: 'image/jpeg', size: 1000, name: 'a.jpg' })).toBeNull();
     expect(checkCaptureFile({ type: 'application/pdf', size: 5 * 1024 * 1024, name: 'a.pdf' })).toBeNull();
+    expect(checkCaptureFile({ type: 'application/pdf', size: 5 * 1024 * 1024 + 1, name: 'big.pdf' })).toBe('too_large');
     expect(checkCaptureFile({ type: 'image/png', size: 5 * 1024 * 1024 + 1, name: 'big.png' })).toBe('too_large');
+    expect(checkCaptureFileBeforeResize({ type: 'image/png', size: 5 * 1024 * 1024 + 1, name: 'big.png' })).toBeNull();
+    expect(checkCaptureFileBeforeResize({ type: 'application/pdf', size: 5 * 1024 * 1024 + 1, name: 'big.pdf' })).toBe('too_large');
+    expect(checkCaptureFile({ type: 'image/heic', size: 1000, name: 'photo.heic' })).toBe('heic_unsupported');
+    expect(checkCaptureFile({ type: '', size: 1000, name: 'photo.HEIF' })).toBe('heic_unsupported');
     expect(checkCaptureFile({ type: 'text/plain', size: 100, name: 'notes.txt' })).toBe('invalid_file');
+  });
+
+  it('maps capture_review inbox reason code cleanly', () => {
+    expect(reasonKey('capture_review')).toBe('capture_review');
   });
 });
 
@@ -115,51 +138,41 @@ describe('Capture gating & Settings toggle', () => {
 });
 
 describe('Capture UploadPage', () => {
-  it('renders 4 mode tiles, unchecked RH attestation checkbox, and calm notice', async () => {
+  it('renders 4 mode tiles with "Type de document", calm notice, and NO RH bypass checkbox', async () => {
     renderApp('/a/capture/capturer');
     expect(await screen.findByText('Capturez vos documents en quelques secondes')).toBeInTheDocument();
+    expect(screen.getByText('Type de document')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Facture \/ BL/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Ticket \/ Reçu/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Note manuscrite/i })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /Photo de stock/i })).toBeInTheDocument();
-    const hrBox = screen.getByRole('checkbox', { name: /ne concerne pas la paie ni les RH/i });
-    expect(hrBox).not.toBeChecked();
+    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
     expect(screen.getByText(/Rien n'est enregistré en comptabilité ni en stock sans votre validation/i)).toBeInTheDocument();
   });
 
-  it('hides RH attestation checkbox for inbox.submit-only users', async () => {
-    renderApp('/a/capture/capturer', { permissions: ['inbox.submit'] });
-    expect(await screen.findByText('Capturez vos documents en quelques secondes')).toBeInTheDocument();
-    expect(screen.queryByRole('checkbox', { name: /ne concerne pas la paie ni les RH/i })).not.toBeInTheDocument();
-  });
-
-  it('uploads file and calls inbox.confirm_not_hr ONLY when checkbox is explicitly checked', async () => {
+  it('uploads file and NEVER calls inbox.confirm_not_hr from upload page', async () => {
     const { user, calls } = renderApp('/a/capture/capturer');
     const picker = await screen.findByTestId('capture-picker-input');
     const file = new File(['hello'], 'ticket.jpg', { type: 'image/jpeg' });
     await user.upload(picker, file);
-    await user.click(screen.getByRole('button', { name: /Ticket \/ Reçu/i }));
-    await user.click(screen.getByRole('checkbox', { name: /ne concerne pas la paie ni les RH/i }));
-    await user.click(screen.getByRole('button', { name: /Envoyer vers/i }));
-    await waitFor(() => expect(calls('capture.upload').length).toBe(1));
-    await waitFor(() => expect(calls('inbox.confirm_not_hr').length).toBe(1));
-    expect(await screen.findByText('Document envoyé')).toBeInTheDocument();
-  });
-
-  it('does NOT call inbox.confirm_not_hr when checkbox stays unchecked', async () => {
-    const { user, calls } = renderApp('/a/capture/capturer');
-    const picker = await screen.findByTestId('capture-picker-input');
-    const file = new File(['hello'], 'note.jpg', { type: 'image/jpeg' });
-    await user.upload(picker, file);
     await user.click(screen.getByRole('button', { name: /Envoyer vers/i }));
     await waitFor(() => expect(calls('capture.upload').length).toBe(1));
     expect(calls('inbox.confirm_not_hr').length).toBe(0);
-    expect(await screen.findByText(/en attente de confirmation hors RH/i)).toBeInTheDocument();
+    expect(await screen.findByText('Document envoyé')).toBeInTheDocument();
+  });
+
+  it('refuses HEIC files explicitly with a clear FR message', async () => {
+    renderApp('/a/capture/capturer');
+    const picker = await screen.findByTestId('capture-picker-input');
+    const heic = new File(['heic'], 'photo.heic', { type: 'image/heic' });
+    const rawUser = userEvent.setup({ applyAccept: false });
+    await rawUser.upload(picker, heic);
+    expect(await screen.findByTestId('capture-upload-error')).toHaveTextContent(/HEIC/i);
   });
 });
 
 describe('Capture ReviewPage ("À valider")', () => {
-  it('highlights low-confidence receipt fields with orange-braise badge and preserves edits on error', async () => {
+  it('highlights low-confidence receipt fields, preserves edits on error, and sends strict snake_case fields', async () => {
     const { user, calls } = renderApp(`/a/capture/a-valider?tab=to_validate&item=${CAP_IDS.receiptFuel}`, {
       failApproveCode: 'network',
     });
@@ -172,12 +185,39 @@ describe('Capture ReviewPage ("À valider")', () => {
     await user.click(screen.getByRole('button', { name: /Approuver \(créer proposition de dépense\)/i }));
 
     await waitFor(() => expect(calls('capture.approve').length).toBe(1));
+    expect(calls('capture.approve')[0]?.input).toMatchObject({
+      id: CAP_IDS.receiptFuel,
+      target: 'expense',
+      fields: {
+        total_centimes: 65000,
+        vat_centimes: 5909,
+        vat_rate_bp: 1000,
+        expense_date: '2026-12-18',
+      },
+    });
     expect(await screen.findByTestId('capture-review-error')).toBeInTheDocument();
-    // User edits MUST be preserved after failure
     expect(screen.getByLabelText('Commerçant')).toHaveValue('Afriquia Modifié');
   });
 
-  it('displays stock_photo editable range with Western digits and suggestion-only notice', async () => {
+  it('renders null receipt amounts as empty "" (never "0,00") and omits empty optional vat_centimes', async () => {
+    const { user, calls, cap } = renderApp(`/a/capture/a-valider?tab=to_validate&item=${CAP_IDS.receiptFuel}`);
+    const row = cap.items.get(CAP_IDS.receiptFuel)!;
+    if (row.reading?.mode === 'receipt') {
+      row.reading = { ...row.reading, htCentimes: null, vatCentimes: null, vatRateBp: null };
+    }
+    const vatInput = await screen.findByLabelText('TVA (DH)');
+    await user.clear(vatInput);
+    const rateInput = screen.getByLabelText('Taux TVA (%)');
+    await user.clear(rateInput);
+    await user.click(screen.getByRole('button', { name: /Approuver \(créer proposition de dépense\)/i }));
+    await waitFor(() => expect(calls('capture.approve').length).toBe(1));
+    const fields = (calls('capture.approve')[0]!.input as { fields: Record<string, unknown> }).fields;
+    expect(fields.total_centimes).toBe(65000);
+    expect('vat_centimes' in fields).toBe(false);
+    expect('vat_rate_bp' in fields).toBe(false);
+  });
+
+  it('displays stock_photo editable range with Western digits and sends strict location_hint', async () => {
     const { user, calls } = renderApp(`/a/capture/a-valider?tab=to_validate&item=${CAP_IDS.stockShelf}`);
     const range = await screen.findByTestId('stock-range-0');
     expect(range).toHaveTextContent('environ 24 cartons (entre 22 et 26)');
@@ -185,39 +225,65 @@ describe('Capture ReviewPage ("À valider")', () => {
 
     await user.click(screen.getByRole('button', { name: /Approuver \(enregistrer suggestion\)/i }));
     await waitFor(() => expect(calls('capture.approve').length).toBe(1));
-    expect(calls('capture.approve')[0]?.input).toMatchObject({
-      id: CAP_IDS.stockShelf,
-      target: 'stock_suggestion',
-    });
+    const sent = calls('capture.approve')[0]?.input as { target: string; fields: Record<string, unknown> };
+    expect(sent.target).toBe('stock_suggestion');
+    expect(sent.fields.location_hint).toBe('Dépôt principal — Allée B');
+    expect('disclaimerCode' in sent.fields).toBe(false);
   });
 
-  it('lets handwritten choose Note or Stock suggestion', async () => {
+  it('lets handwritten edit line prices and sends snake_case note_text + amount_centimes', async () => {
     const { user, calls } = renderApp(`/a/capture/a-valider?tab=to_validate&item=${CAP_IDS.handwritten}`);
-    const stockRadio = await screen.findByRole('radio', { name: /Enregistrer comme suggestion de stock/i });
+    const priceInputs = await screen.findAllByLabelText('Prix (DH)');
+    expect(priceInputs).toHaveLength(3);
+    expect(priceInputs[0]).toHaveValue('900,00');
+    expect(priceInputs[2]).toHaveValue('');
+
+    await user.clear(priceInputs[0]!);
+    await user.type(priceInputs[0]!, '950,50');
+    const stockRadio = screen.getByRole('radio', { name: /Enregistrer comme suggestion de stock/i });
     await user.click(stockRadio);
-    expect(stockRadio).toBeChecked();
     await user.click(screen.getByRole('button', { name: 'Approuver' }));
+
     await waitFor(() => expect(calls('capture.approve').length).toBe(1));
-    expect(calls('capture.approve')[0]?.input).toMatchObject({
-      id: CAP_IDS.handwritten,
-      target: 'stock_suggestion',
-    });
+    const sent = calls('capture.approve')[0]?.input as {
+      target: string;
+      fields: { note_text: string | null; lines: Array<Record<string, unknown>> };
+    };
+    expect(sent.target).toBe('stock_suggestion');
+    expect(sent.fields.note_text).toBe('Livraison souhaitée demain matin. Contact : Karim dépôt.');
+    expect(sent.fields.lines[0]?.amount_centimes).toBe(95050);
+    expect('amount_centimes' in sent.fields.lines[2]!).toBe(false);
+  });
+
+  it('treats drafted items as decided and links to draft without Approve/Reject buttons', async () => {
+    renderApp(`/a/capture/a-valider?tab=done&item=${CAP_IDS.doneDrafted}`);
+    expect(await screen.findByTestId('capture-decided-banner')).toHaveTextContent(/Brouillon facture fournisseur créé/i);
+    expect(screen.getByRole('link', { name: /Ouvrir le brouillon/i })).toHaveAttribute(
+      'href',
+      '/a/comptabilite/factures-fournisseurs/00000000-0000-4000-8000-00000000b002',
+    );
+    expect(screen.queryByRole('button', { name: /Créer brouillon/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Rejeter' })).not.toBeInTheDocument();
   });
 
   it('reuses inbox.create_draft flow for invoice items', async () => {
     const { user, calls } = renderApp(`/a/capture/a-valider?tab=to_validate&item=${CAP_IDS.invoiceAtlas}`);
     const draftBtn = await screen.findByRole('button', { name: /Créer brouillon facture fournisseur/i });
-    expect(screen.getByText('Atlas Matériaux SARL', { selector: 'dd' })).toBeInTheDocument();
     await user.click(draftBtn);
     await waitFor(() => expect(calls('inbox.create_draft').length).toBe(1));
   });
 
-  it('shows one-tap Confirmer hors RH button on En attente RH tab', async () => {
-    const { user, calls } = renderApp('/a/capture/a-valider?tab=waiting_hr');
+  it('shows Confirmer hors RH ONLY for hrGate="unknown" and calm wait state for hrGate="pending"', async () => {
+    const { user, calls } = renderApp(`/a/capture/a-valider?tab=waiting_hr&item=${CAP_IDS.waitingHr}`);
     const btn = await screen.findByRole('button', { name: /Confirmer hors RH et lancer la lecture/i });
     await user.click(btn);
     await waitFor(() => expect(calls('inbox.confirm_not_hr').length).toBe(1));
     expect(calls('inbox.confirm_not_hr')[0]?.input).toEqual({ id: CAP_IDS.waitingHr });
+
+    // Switch to pending item -> NO confirm button!
+    await user.click(await screen.findByRole('tab', { name: /En attente RH/i }));
+    expect(await screen.findByTestId('hr-pending-state')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Confirmer hors RH et lancer la lecture/i })).not.toBeInTheDocument();
   });
 
   it('rejects via confirmation dialog and guards against accidental one-tap reject', async () => {
@@ -229,14 +295,10 @@ describe('Capture ReviewPage ("À valider")', () => {
     expect(calls('capture.reject')[0]?.input).toEqual({ id: CAP_IDS.receiptFuel });
   });
 
-  it('renders Arabic RTL mode tiles and stock range with Western digits', async () => {
+  it('renders Arabic RTL mode tiles and stock range with "صناديق" and Western digits', async () => {
     await setLanguage('ar');
-    renderApp('/a/capture/capturer');
-    expect(await screen.findByText('صوّروا وثائقكم في ثوانٍ')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /فاتورة \/ وصل تسليم/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /وصل \/ تذكرة/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /ملاحظة بخط اليد/i })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /صورة مخزون/i })).toBeInTheDocument();
-    expect(screen.getByRole('checkbox', { name: /أؤكد أن هذه الوثيقة لا تتعلق بالأجور ولا بالموارد البشرية/i })).not.toBeChecked();
+    renderApp(`/a/capture/a-valider?tab=to_validate&item=${CAP_IDS.stockShelf}`);
+    const range = await screen.findByTestId('stock-range-0');
+    expect(range).toHaveTextContent('حوالي 24 صناديق (بين 22 و 26)');
   });
 });

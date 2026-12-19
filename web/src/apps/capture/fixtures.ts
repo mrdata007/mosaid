@@ -1,9 +1,11 @@
 // Showcase-quality Moroccan SME fixtures for Mosaid Capture (Section 4.1).
 // Used by both Vitest unit tests and Playwright E2E screenshots (demo- and marketing-ready).
-// Every fixture is parsed by its op's strict Zod output schema so it cannot drift from ops.ts.
+// Every fixture is parsed by its real @erp/contract strict Zod schema so it cannot drift.
 import { inboxConfirmNotHr, inboxCreateDraft } from '@erp/contract';
 import { fixture, type FixtureEntry } from '../../api/transport';
 import {
+  CaptureApproveFields,
+  ReceiptReading,
   captureApprove,
   captureGet,
   captureList,
@@ -11,11 +13,12 @@ import {
   captureStatus,
   captureUpload,
   companySetCapture,
-  type CaptureDetail,
   type CaptureMode,
-  type CaptureSummary,
+  type CaptureRow,
   type CaptureTarget,
 } from './ops';
+
+const RECEIPT_CURRENCY = ReceiptReading.parse({ mode: 'receipt' }).currency;
 
 export const CAP_IDS = {
   receiptFuel: '00000000-0000-4000-8000-00000000c001',
@@ -25,6 +28,8 @@ export const CAP_IDS = {
   waitingHr: '00000000-0000-4000-8000-00000000c005',
   doneApproved: '00000000-0000-4000-8000-00000000c006',
   doneRejected: '00000000-0000-4000-8000-00000000c007',
+  waitingHrPending: '00000000-0000-4000-8000-00000000c008',
+  doneDrafted: '00000000-0000-4000-8000-00000000c009',
 } as const;
 
 export const CAP_FILES = {
@@ -35,6 +40,8 @@ export const CAP_FILES = {
   waitingHr: '00000000-0000-4000-8000-00000000f005',
   doneApproved: '00000000-0000-4000-8000-00000000f006',
   doneRejected: '00000000-0000-4000-8000-00000000f007',
+  waitingHrPending: '00000000-0000-4000-8000-00000000f008',
+  doneDrafted: '00000000-0000-4000-8000-00000000f009',
 } as const;
 
 export interface CaptureOptions {
@@ -96,12 +103,9 @@ export function capturePreviewSvg(fileId: string): string | null {
       return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 560 400" font-family="system-ui,sans-serif">
         <rect width="560" height="400" fill="#e8eaf0"/>
         <rect x="28" y="24" width="504" height="352" rx="8" fill="#f8f8fc" stroke="#c5c7d4" stroke-width="2"/>
-        <!-- Metal rack uprights -->
         <rect x="52" y="40" width="10" height="320" fill="#475569"/>
         <rect x="498" y="40" width="10" height="320" fill="#475569"/>
-        <!-- Shelf 1 -->
         <rect x="52" y="148" width="456" height="10" fill="#64748b"/>
-        <!-- Row of cartons on shelf 1 -->
         <g fill="#d9a574" stroke="#9a6b3e" stroke-width="1.5">
           <rect x="74" y="88" width="46" height="60" rx="3"/><rect x="126" y="88" width="46" height="60" rx="3"/>
           <rect x="178" y="88" width="46" height="60" rx="3"/><rect x="230" y="88" width="46" height="60" rx="3"/>
@@ -111,23 +115,19 @@ export function capturePreviewSvg(fileId: string): string | null {
           <rect x="190" y="56" width="46" height="32" rx="3" fill="#e3b689"/><rect x="242" y="56" width="46" height="32" rx="3" fill="#e3b689"/>
           <rect x="294" y="56" width="46" height="32" rx="3" fill="#e3b689"/><rect x="346" y="56" width="46" height="32" rx="3" fill="#e3b689"/>
         </g>
-        <!-- Shelf 2 -->
         <rect x="52" y="256" width="456" height="10" fill="#64748b"/>
-        <!-- Row of paint buckets -->
         <g fill="#dbeafe" stroke="#1d4ed8" stroke-width="1.5">
           <rect x="78" y="200" width="44" height="56" rx="5"/><rect x="132" y="200" width="44" height="56" rx="5"/>
           <rect x="186" y="200" width="44" height="56" rx="5"/><rect x="240" y="200" width="44" height="56" rx="5"/>
           <rect x="294" y="200" width="44" height="56" rx="5"/><rect x="348" y="200" width="44" height="56" rx="5"/>
           <rect x="402" y="200" width="44" height="56" rx="5"/>
         </g>
-        <!-- Shelf 3 -->
         <rect x="52" y="346" width="456" height="10" fill="#64748b"/>
         <g fill="#d9a574" stroke="#9a6b3e" stroke-width="1.5">
           <rect x="78" y="294" width="60" height="52" rx="3"/><rect x="148" y="294" width="60" height="52" rx="3"/>
           <rect x="218" y="294" width="60" height="52" rx="3"/><rect x="288" y="294" width="60" height="52" rx="3"/>
           <rect x="358" y="294" width="60" height="52" rx="3"/><rect x="428" y="294" width="54" height="52" rx="3"/>
         </g>
-        <!-- Clean label badge -->
         <rect x="70" y="36" width="150" height="24" rx="12" fill="#0e0e14" fill-opacity="0.82"/>
         <text x="145" y="52" text-anchor="middle" font-size="11" font-weight="700" fill="#fff">DÉPÔT · ALLÉE B</text>
       </svg>`;
@@ -143,15 +143,17 @@ export function capturePreviewSvg(fileId: string): string | null {
           <line x1="24" y1="352" x2="396" y2="352"/><line x1="24" y1="396" x2="396" y2="396"/>
         </g>
         <text x="86" y="76" font-size="22" font-style="italic" font-weight="700" fill="#1e293b">Chantier Anfa — 18/12</text>
-        <text x="86" y="122" font-size="18" font-style="italic" fill="#1e293b">- 12 sacs ciment CPJ45</text>
-        <text x="86" y="166" font-size="18" font-style="italic" fill="#1e293b">- 6 barres fer 10 mm</text>
+        <text x="86" y="122" font-size="18" font-style="italic" fill="#1e293b">- 12 sacs ciment CPJ45 · 900 DH</text>
+        <text x="86" y="166" font-size="18" font-style="italic" fill="#1e293b">- 6 barres fer 10 mm · 420 DH</text>
         <text x="86" y="210" font-size="18" font-style="italic" fill="#d9480f">- 2 rouleaux film polyane</text>
         <text x="86" y="254" font-size="16" font-style="italic" fill="#475569">Livraison souhaitée demain matin</text>
         <text x="86" y="298" font-size="15" font-style="italic" fill="#475569">Contact: Karim dépôt</text>
       </svg>`;
     case CAP_FILES.invoiceAtlas:
     case CAP_FILES.waitingHr:
+    case CAP_FILES.waitingHrPending:
     case CAP_FILES.doneRejected:
+    case CAP_FILES.doneDrafted:
       return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 460 580" font-family="system-ui,sans-serif">
         <rect width="460" height="580" fill="#f3f3f8"/>
         <rect x="28" y="24" width="404" height="532" rx="6" fill="#fff" stroke="#dadbe6"/>
@@ -187,47 +189,60 @@ export function capturePreviewSvg(fileId: string): string | null {
   }
 }
 
-function makeInitialDetails(canProcess: boolean): Map<string, CaptureDetail> {
-  const m = new Map<string, CaptureDetail>();
+function makeInitialRows(): Map<string, CaptureRow> {
+  const m = new Map<string, CaptureRow>();
 
   m.set(CAP_IDS.receiptFuel, {
     id: CAP_IDS.receiptFuel,
     mode: 'receipt',
+    review: 'waiting',
     status: 'needs_check',
+    checkReason: 'capture_review',
     hrGate: 'clear',
+    class: 'payment_proof',
+    senderName: 'Karim Chauffeur',
+    mine: false,
+    receivedAtLocal: '2026-12-18T10:15',
     note: 'Gasoil utilitaire Casablanca',
-    channel: 'upload',
-    createdAt: '2026-12-18T10:15:00Z',
-    visible: true,
-    canProcess,
-    linkedBillId: null,
-    files: [{ fileId: CAP_FILES.receiptFuel, mime: 'image/svg+xml', pageNo: 1 }],
-    invoiceReading: null,
-    result: {
+    pages: 1,
+    firstFileId: CAP_FILES.receiptFuel,
+    full: true,
+    lowCount: 2,
+    target: null,
+    linkedExpenseId: null,
+    linkedType: null,
+    linkedId: null,
+    decidedAtLocal: null,
+    files: [{ fileId: CAP_FILES.receiptFuel, pageNo: 1, mime: 'image/jpeg' }],
+    approved: null,
+    reading: {
       mode: 'receipt',
-      lowCount: 2,
-      status: 'pending',
-      target: null,
-      approved: null,
-      linkedExpenseId: null,
-      decidedAt: null,
-      reading: {
-        merchantName: 'Station Afriquia — Autoroute Casablanca',
-        date: '2026-12-18',
-        htCentimes: 59091,
-        vatCentimes: 5909,
-        ttcCentimes: 65000,
-        ice: '001584920000048',
-        categoryHint: 'Carburant',
-        lines: [{ label: 'Gasoil 10 ppm', qty: 48.15, amountCentimes: 65000, confidence: 0.94 }],
-        confidence: {
-          merchantName: 0.96,
-          date: 0.95,
-          htCentimes: 0.89,
-          vatCentimes: 0.62,
-          ttcCentimes: 0.97,
-          ice: 0.68,
+      merchantName: 'Station Afriquia — Autoroute Casablanca',
+      date: '2026-12-18',
+      currency: RECEIPT_CURRENCY,
+      htCentimes: 59091,
+      vatCentimes: 5909,
+      ttcCentimes: 65000,
+      vatRateBp: 1000,
+      ice: '001584920000048',
+      categoryHint: 'Carburant',
+      lines: [
+        {
+          description: 'Gasoil 10 ppm',
+          qty: 48.15,
+          unitPriceCentimes: 1350,
+          totalCentimes: 65000,
+          confidence: 0.94,
         },
+      ],
+      confidence: {
+        merchantName: 0.96,
+        date: 0.95,
+        htCentimes: 0.89,
+        vatCentimes: 0.62,
+        ttcCentimes: 0.97,
+        vatRateBp: 0.9,
+        ice: 0.68,
       },
     },
   });
@@ -235,202 +250,246 @@ function makeInitialDetails(canProcess: boolean): Map<string, CaptureDetail> {
   m.set(CAP_IDS.stockShelf, {
     id: CAP_IDS.stockShelf,
     mode: 'stock_photo',
+    review: 'waiting',
     status: 'needs_check',
+    checkReason: 'capture_review',
     hrGate: 'clear',
+    class: 'other',
+    senderName: 'Youssef Dépôt',
+    mine: false,
+    receivedAtLocal: '2026-12-18T11:30',
     note: 'Étagère allée B — contrôle visuel',
-    channel: 'upload',
-    createdAt: '2026-12-18T11:30:00Z',
-    visible: true,
-    canProcess,
-    linkedBillId: null,
-    files: [{ fileId: CAP_FILES.stockShelf, mime: 'image/svg+xml', pageNo: 1 }],
-    invoiceReading: null,
-    result: {
+    pages: 1,
+    firstFileId: CAP_FILES.stockShelf,
+    full: true,
+    lowCount: 1,
+    target: null,
+    linkedExpenseId: null,
+    linkedType: null,
+    linkedId: null,
+    decidedAtLocal: null,
+    files: [{ fileId: CAP_FILES.stockShelf, pageNo: 1, mime: 'image/jpeg' }],
+    approved: null,
+    reading: {
       mode: 'stock_photo',
-      lowCount: 1,
-      status: 'pending',
-      target: null,
-      approved: null,
-      linkedExpenseId: null,
-      decidedAt: null,
-      reading: {
-        locationHint: 'Dépôt principal — Allée B',
-        disclaimerCode: 'visual_estimate_only',
-        items: [
-          { label: 'Cartons de carreaux 60x60', estimate: 24, min: 22, max: 26, unit: 'cartons', confidence: 0.88 },
-          { label: 'Seaux de peinture façade 20L', estimate: 18, min: 16, max: 20, unit: 'seaux', confidence: 0.71 },
-        ],
-      },
+      locationHint: 'Dépôt principal — Allée B',
+      disclaimerCode: 'visual_estimate_only',
+      items: [
+        { label: 'Cartons de carreaux 60x60', estimate: 24, min: 22, max: 26, unit: 'cartons', confidence: 0.88 },
+        { label: 'Seaux de peinture façade 20L', estimate: 18, min: 16, max: 20, unit: 'seaux', confidence: 0.71 },
+      ],
+      confidence: { locationHint: 0.92 },
     },
   });
 
   m.set(CAP_IDS.handwritten, {
     id: CAP_IDS.handwritten,
     mode: 'handwritten',
+    review: 'waiting',
     status: 'needs_check',
+    checkReason: 'capture_review',
     hrGate: 'clear',
+    class: 'other',
+    senderName: 'Karim Chauffeur',
+    mine: false,
+    receivedAtLocal: '2026-12-18T12:05',
     note: 'Liste prise sur chantier',
-    channel: 'upload',
-    createdAt: '2026-12-18T12:05:00Z',
-    visible: true,
-    canProcess,
-    linkedBillId: null,
-    files: [{ fileId: CAP_FILES.handwritten, mime: 'image/svg+xml', pageNo: 1 }],
-    invoiceReading: null,
-    result: {
+    pages: 1,
+    firstFileId: CAP_FILES.handwritten,
+    full: true,
+    lowCount: 1,
+    target: null,
+    linkedExpenseId: null,
+    linkedType: null,
+    linkedId: null,
+    decidedAtLocal: null,
+    files: [{ fileId: CAP_FILES.handwritten, pageNo: 1, mime: 'image/jpeg' }],
+    approved: null,
+    reading: {
       mode: 'handwritten',
-      lowCount: 1,
-      status: 'pending',
-      target: null,
-      approved: null,
-      linkedExpenseId: null,
-      decidedAt: null,
-      reading: {
-        title: 'Chantier Anfa — besoins matin',
-        date: '2026-12-18',
-        noteText: 'Livraison souhaitée demain matin. Contact : Karim dépôt.',
-        suggestedTarget: 'note',
-        lines: [
-          { text: 'Sacs ciment CPJ45', qty: 12, unit: 'sacs', confidence: 0.92 },
-          { text: 'Barres fer 10 mm', qty: 6, unit: 'barres', confidence: 0.87 },
-          { text: 'Rouleaux film polyane', qty: 2, unit: 'rouleaux', confidence: 0.69 },
-        ],
-      },
+      title: 'Chantier Anfa — besoins matin',
+      date: '2026-12-18',
+      noteText: 'Livraison souhaitée demain matin. Contact : Karim dépôt.',
+      suggestedTarget: 'note',
+      lines: [
+        { text: 'Sacs ciment CPJ45', qty: 12, unit: 'sacs', amountCentimes: 90000, confidence: 0.92 },
+        { text: 'Barres fer 10 mm', qty: 6, unit: 'barres', amountCentimes: 42000, confidence: 0.87 },
+        { text: 'Rouleaux film polyane', qty: 2, unit: 'rouleaux', amountCentimes: null, confidence: 0.69 },
+      ],
+      confidence: { title: 0.94, date: 0.91, noteText: 0.88 },
     },
   });
 
   m.set(CAP_IDS.invoiceAtlas, {
     id: CAP_IDS.invoiceAtlas,
     mode: 'invoice',
+    review: 'waiting',
     status: 'needs_check',
+    checkReason: 'capture_review',
     hrGate: 'clear',
-    note: 'Facture mensuelle fournisseur',
-    channel: 'upload',
-    createdAt: '2026-12-17T16:40:00Z',
-    visible: true,
-    canProcess,
-    linkedBillId: null,
-    files: [{ fileId: CAP_FILES.invoiceAtlas, mime: 'image/svg+xml', pageNo: 1 }],
-    result: null,
-    invoiceReading: {
-      supplierName: 'Atlas Matériaux SARL',
-      number: 'FA-2026-0418',
-      date: '2026-12-17',
-      htCentimes: 1200000,
-      vatCentimes: 240000,
-      ttcCentimes: 1440000,
-      ice: '002314587000019',
-      confidence: { supplierName: 0.96, number: 0.94, ttcCentimes: 0.98 },
-    },
+    class: 'supplier_invoice',
+    senderName: 'Atlas Matériaux SARL',
+    mine: false,
+    receivedAtLocal: '2026-12-17T16:40',
+    note: 'Facture FA-2026-0418 — Atlas Matériaux',
+    pages: 1,
+    firstFileId: CAP_FILES.invoiceAtlas,
+    full: true,
+    lowCount: 0,
+    target: null,
+    linkedExpenseId: null,
+    linkedType: null,
+    linkedId: null,
+    decidedAtLocal: null,
+    files: [{ fileId: CAP_FILES.invoiceAtlas, pageNo: 1, mime: 'image/jpeg' }],
+    reading: null,
+    approved: null,
   });
 
   m.set(CAP_IDS.waitingHr, {
     id: CAP_IDS.waitingHr,
     mode: 'receipt',
+    review: 'waiting_hr',
     status: 'received',
+    checkReason: 'hr_gate_unknown',
     hrGate: 'unknown',
+    class: null,
+    senderName: 'Samir Démo',
+    mine: true,
+    receivedAtLocal: '2026-12-19T09:10',
     note: 'Reçu parking Aïn Diab',
-    channel: 'upload',
-    createdAt: '2026-12-19T09:10:00Z',
-    visible: true,
-    canProcess,
-    linkedBillId: null,
-    files: [{ fileId: CAP_FILES.waitingHr, mime: 'image/svg+xml', pageNo: 1 }],
-    result: null,
-    invoiceReading: null,
+    pages: 1,
+    firstFileId: CAP_FILES.waitingHr,
+    full: true,
+    lowCount: null,
+    target: null,
+    linkedExpenseId: null,
+    linkedType: null,
+    linkedId: null,
+    decidedAtLocal: null,
+    files: [{ fileId: CAP_FILES.waitingHr, pageNo: 1, mime: 'image/jpeg' }],
+    reading: null,
+    approved: null,
+  });
+
+  m.set(CAP_IDS.waitingHrPending, {
+    id: CAP_IDS.waitingHrPending,
+    mode: 'receipt',
+    review: 'hr_check',
+    status: 'received',
+    checkReason: null,
+    hrGate: 'pending',
+    class: null,
+    senderName: 'Samir Démo',
+    mine: true,
+    receivedAtLocal: '2026-12-19T09:05',
+    note: 'Ticket péage Mohammedia',
+    pages: 1,
+    firstFileId: CAP_FILES.waitingHrPending,
+    full: true,
+    lowCount: null,
+    target: null,
+    linkedExpenseId: null,
+    linkedType: null,
+    linkedId: null,
+    decidedAtLocal: null,
+    files: [{ fileId: CAP_FILES.waitingHrPending, pageNo: 1, mime: 'image/jpeg' }],
+    reading: null,
+    approved: null,
   });
 
   m.set(CAP_IDS.doneApproved, {
     id: CAP_IDS.doneApproved,
     mode: 'receipt',
+    review: 'approved',
     status: 'done',
+    checkReason: null,
     hrGate: 'clear',
+    class: 'payment_proof',
+    senderName: 'Samir Démo',
+    mine: true,
+    receivedAtLocal: '2026-12-16T08:45',
     note: 'Ticket péage autoroute',
-    channel: 'upload',
-    createdAt: '2026-12-16T08:45:00Z',
-    visible: true,
-    canProcess,
-    linkedBillId: null,
-    files: [{ fileId: CAP_FILES.doneApproved, mime: 'image/svg+xml', pageNo: 1 }],
-    invoiceReading: null,
-    result: {
+    pages: 1,
+    firstFileId: CAP_FILES.doneApproved,
+    full: true,
+    lowCount: 0,
+    target: 'expense',
+    linkedExpenseId: '00000000-0000-4000-8000-00000000e001',
+    linkedType: null,
+    linkedId: null,
+    decidedAtLocal: '2026-12-16T09:12',
+    files: [{ fileId: CAP_FILES.doneApproved, pageNo: 1, mime: 'image/jpeg' }],
+    approved: { total_centimes: 12000, vat_centimes: 1091, expense_date: '2026-12-16' },
+    reading: {
       mode: 'receipt',
-      lowCount: 0,
-      status: 'approved',
-      target: 'expense',
-      approved: { merchantName: 'ADM Autoroutes du Maroc', ttcCentimes: 12000 },
-      linkedExpenseId: '00000000-0000-4000-8000-00000000e001',
-      decidedAt: '2026-12-16T09:12:00Z',
-      reading: {
-        merchantName: 'ADM Autoroutes du Maroc',
-        date: '2026-12-16',
-        htCentimes: 10909,
-        vatCentimes: 1091,
-        ttcCentimes: 12000,
-        ice: null,
-        categoryHint: 'Déplacements',
-        lines: [],
-      },
+      merchantName: 'ADM Autoroutes du Maroc',
+      date: '2026-12-16',
+      currency: RECEIPT_CURRENCY,
+      htCentimes: 10909,
+      vatCentimes: 1091,
+      ttcCentimes: 12000,
+      vatRateBp: 1000,
+      ice: null,
+      categoryHint: 'Déplacements',
+      lines: [],
+      confidence: {},
     },
+  });
+
+  m.set(CAP_IDS.doneDrafted, {
+    id: CAP_IDS.doneDrafted,
+    mode: 'invoice',
+    review: 'drafted',
+    status: 'drafted',
+    checkReason: null,
+    hrGate: 'clear',
+    class: 'supplier_invoice',
+    senderName: 'Atlas Matériaux SARL',
+    mine: false,
+    receivedAtLocal: '2026-12-15T16:10',
+    note: 'Facture FA-2026-0402',
+    pages: 1,
+    firstFileId: CAP_FILES.doneDrafted,
+    full: true,
+    lowCount: 0,
+    target: null,
+    linkedExpenseId: null,
+    linkedType: 'supplier_invoice',
+    linkedId: '00000000-0000-4000-8000-00000000b002',
+    decidedAtLocal: '2026-12-15T17:00',
+    files: [{ fileId: CAP_FILES.doneDrafted, pageNo: 1, mime: 'image/jpeg' }],
+    reading: null,
+    approved: null,
   });
 
   m.set(CAP_IDS.doneRejected, {
     id: CAP_IDS.doneRejected,
     mode: 'invoice',
+    review: 'rejected',
     status: 'rejected',
+    checkReason: null,
     hrGate: 'clear',
+    class: 'supplier_invoice',
+    senderName: 'Fournisseur doublon',
+    mine: false,
+    receivedAtLocal: '2026-12-15T14:20',
     note: 'Doublon déjà saisi',
-    channel: 'upload',
-    createdAt: '2026-12-15T14:20:00Z',
-    visible: true,
-    canProcess,
-    linkedBillId: null,
-    files: [{ fileId: CAP_FILES.doneRejected, mime: 'image/svg+xml', pageNo: 1 }],
-    result: null,
-    invoiceReading: {
-      supplierName: 'Fournisseur doublon',
-      number: 'FA-2026-0399',
-      date: '2026-12-15',
-      htCentimes: 500000,
-      vatCentimes: 100000,
-      ttcCentimes: 600000,
-      ice: null,
-    },
+    pages: 1,
+    firstFileId: CAP_FILES.doneRejected,
+    full: true,
+    lowCount: 0,
+    target: null,
+    linkedExpenseId: null,
+    linkedType: null,
+    linkedId: null,
+    decidedAtLocal: '2026-12-15T15:00',
+    files: [{ fileId: CAP_FILES.doneRejected, pageNo: 1, mime: 'image/jpeg' }],
+    reading: null,
+    approved: null,
   });
 
   return m;
-}
-
-function summarize(d: CaptureDetail): CaptureSummary {
-  const reading = d.result?.reading as Record<string, unknown> | undefined;
-  const title =
-    d.mode === 'invoice'
-      ? (d.invoiceReading?.supplierName ?? d.note)
-      : d.mode === 'receipt'
-        ? (typeof reading?.merchantName === 'string' ? reading.merchantName : d.note)
-        : d.mode === 'stock_photo'
-          ? (typeof reading?.locationHint === 'string' ? reading.locationHint : d.note)
-          : (typeof reading?.title === 'string' ? reading.title : d.note);
-
-  return {
-    id: d.id,
-    mode: d.mode,
-    status: d.status,
-    hrGate: d.hrGate,
-    note: d.note,
-    channel: d.channel,
-    createdAt: d.createdAt,
-    lowCount: d.result?.lowCount ?? 0,
-    resultStatus: d.result?.status ?? null,
-    target: d.result?.target ?? null,
-    linkedExpenseId: d.result?.linkedExpenseId ?? null,
-    linkedBillId: d.linkedBillId,
-    title: title ?? null,
-    visible: d.visible,
-    fileCount: d.files.length,
-    firstFileId: d.files[0]?.fileId ?? null,
-    firstFileMime: d.files[0]?.mime ?? null,
-  };
 }
 
 export function captureServer(opts: CaptureOptions = {}) {
@@ -439,14 +498,19 @@ export function captureServer(opts: CaptureOptions = {}) {
   const canSubmit = opts.canSubmit ?? true;
   const canProcess = opts.canProcess ?? true;
   const failApproveCode = opts.failApproveCode;
-  const items = makeInitialDetails(canProcess);
+  const items = makeInitialRows();
   const uploadEvents = new Map<string, string>();
   let uploadSeq = 1;
 
-  const isWaitingHr = (d: CaptureDetail) => d.hrGate === 'unknown' || d.hrGate === 'pending';
-  const isDone = (d: CaptureDetail) =>
-    d.status === 'done' || d.status === 'rejected' || d.result?.status === 'approved' || d.result?.status === 'rejected';
-  const isToValidate = (d: CaptureDetail) => !isWaitingHr(d) && !isDone(d);
+  const isWaitingHr = (r: CaptureRow) => r.hrGate === 'unknown' || r.hrGate === 'pending';
+  const isDone = (r: CaptureRow) =>
+    r.status === 'done' ||
+    r.status === 'rejected' ||
+    r.status === 'drafted' ||
+    r.review === 'approved' ||
+    r.review === 'rejected' ||
+    r.review === 'drafted';
+  const isToValidate = (r: CaptureRow) => !isWaitingHr(r) && !isDone(r);
 
   const entries: FixtureEntry[] = [
     fixture(captureStatus, () => ({ on, isOwner, canSubmit, canProcess })),
@@ -455,12 +519,7 @@ export function captureServer(opts: CaptureOptions = {}) {
       return { on };
     }),
     fixture(captureList, (input) => {
-      const all = [...items.values()].sort((a, b) => b.createdAt.localeCompare(a.createdAt));
-      const counts = {
-        toValidate: all.filter(isToValidate).length,
-        waitingHr: all.filter(isWaitingHr).length,
-        done: all.filter(isDone).length,
-      };
+      const all = [...items.values()].sort((a, b) => b.receivedAtLocal.localeCompare(a.receivedAtLocal));
       const filtered =
         input.filter === 'to_validate'
           ? all.filter(isToValidate)
@@ -469,10 +528,7 @@ export function captureServer(opts: CaptureOptions = {}) {
             : input.filter === 'done'
               ? all.filter(isDone)
               : all;
-      return {
-        items: filtered.slice(input.offset, input.offset + input.limit).map(summarize),
-        counts,
-      };
+      return filtered.slice(input.offset, input.offset + input.limit);
     }),
     fixture(captureGet, (input) => {
       const found = items.get(input.id);
@@ -486,32 +542,30 @@ export function captureServer(opts: CaptureOptions = {}) {
           return { status: 500, body: { code: failApproveCode } };
         }
         const input = rawInput as { id: string; target: CaptureTarget; fields: Record<string, unknown> };
+        const parsed = CaptureApproveFields.safeParse(input.fields);
+        if (!parsed.success) {
+          return { status: 400, body: { code: 'invalid_input' } };
+        }
         const found = items.get(input.id);
         if (!found) return { status: 404, body: { code: 'not_found' } };
         const linkedExpenseId = input.target === 'expense' ? '00000000-0000-4000-8000-00000000e099' : null;
-        if (found.result) {
-          found.result = {
-            ...found.result,
-            status: 'approved',
-            target: input.target,
-            approved: input.fields,
-            linkedExpenseId,
-            decidedAt: '2026-12-19T15:00:00Z',
-          };
-        }
         found.status = 'done';
-        return { status: 200, body: { data: { id: found.id, target: input.target, linkedExpenseId } } };
+        found.review = 'approved';
+        found.target = input.target;
+        found.approved = parsed.data as Record<string, unknown>;
+        found.linkedExpenseId = linkedExpenseId;
+        found.decidedAtLocal = '2026-12-19T15:00';
+        return { status: 200, body: { data: { id: linkedExpenseId ?? found.id } } };
       },
     },
     fixture(captureReject, (input) => {
       const found = items.get(input.id);
       if (found) {
         found.status = 'rejected';
-        if (found.result) {
-          found.result = { ...found.result, status: 'rejected', decidedAt: '2026-12-19T15:00:00Z' };
-        }
+        found.review = 'rejected';
+        found.decidedAtLocal = '2026-12-19T15:00';
       }
-      return { ok: true };
+      return { ok: true as const };
     }),
     fixture(captureUpload, (input) => {
       const existing = uploadEvents.get(input.clientEventId);
@@ -523,17 +577,27 @@ export function captureServer(opts: CaptureOptions = {}) {
       items.set(id, {
         id,
         mode,
+        review: 'hr_check',
         status: 'received',
-        hrGate: 'unknown',
+        checkReason: null,
+        hrGate: 'pending',
+        class: null,
+        senderName: 'Samir Démo',
+        mine: true,
+        receivedAtLocal: '2026-12-19T15:05',
         note: input.note,
-        channel: 'upload',
-        createdAt: '2026-12-19T15:05:00Z',
-        visible: true,
-        canProcess,
-        linkedBillId: null,
-        files: input.fileIds.map((fileId, i) => ({ fileId, mime: 'image/svg+xml', pageNo: i + 1 })),
-        result: null,
-        invoiceReading: null,
+        pages: input.fileIds.length,
+        firstFileId: input.fileIds[0] ?? null,
+        full: true,
+        lowCount: null,
+        target: null,
+        linkedExpenseId: null,
+        linkedType: null,
+        linkedId: null,
+        decidedAtLocal: null,
+        files: input.fileIds.map((fileId, i) => ({ fileId, mime: 'image/jpeg', pageNo: i + 1 })),
+        reading: null,
+        approved: null,
       });
       return { id };
     }),
@@ -542,22 +606,42 @@ export function captureServer(opts: CaptureOptions = {}) {
       if (found) {
         found.hrGate = 'clear';
         found.status = 'needs_check';
-        if (!found.result && found.mode !== 'invoice') {
-          found.result = {
-            mode: found.mode,
-            lowCount: 0,
-            status: 'pending',
-            target: null,
-            approved: null,
-            linkedExpenseId: null,
-            decidedAt: null,
-            reading:
-              found.mode === 'receipt'
-                ? { merchantName: found.note || 'Nouveau reçu', date: '2026-12-19', htCentimes: 10000, vatCentimes: 2000, ttcCentimes: 12000, ice: null, categoryHint: null, lines: [] }
-                : found.mode === 'stock_photo'
-                  ? { locationHint: found.note || 'Dépôt', disclaimerCode: 'visual_estimate_only', items: [{ label: 'Cartons', estimate: 10, min: 8, max: 12, unit: 'cartons', confidence: 0.85 }] }
-                  : { title: found.note || 'Note manuscrite', date: '2026-12-19', noteText: '', suggestedTarget: 'note', lines: [] },
-          };
+        found.review = 'waiting';
+        found.lowCount = 0;
+        if (!found.reading && found.mode !== 'invoice') {
+          found.reading =
+            found.mode === 'receipt'
+              ? {
+                  mode: 'receipt',
+                  merchantName: found.note || 'Nouveau reçu',
+                  date: '2026-12-19',
+                  currency: RECEIPT_CURRENCY,
+                  htCentimes: 10000,
+                  vatCentimes: 2000,
+                  ttcCentimes: 12000,
+                  vatRateBp: 2000,
+                  ice: null,
+                  categoryHint: null,
+                  lines: [],
+                  confidence: {},
+                }
+              : found.mode === 'stock_photo'
+                ? {
+                    mode: 'stock_photo',
+                    locationHint: found.note || 'Dépôt',
+                    disclaimerCode: 'visual_estimate_only',
+                    items: [{ label: 'Cartons', estimate: 10, min: 8, max: 12, unit: 'cartons', confidence: 0.85 }],
+                    confidence: {},
+                  }
+                : {
+                    mode: 'handwritten',
+                    title: found.note || 'Note manuscrite',
+                    date: '2026-12-19',
+                    noteText: null,
+                    suggestedTarget: 'note',
+                    lines: [],
+                    confidence: {},
+                  };
         }
       }
       return { ok: true as const };
@@ -567,7 +651,10 @@ export function captureServer(opts: CaptureOptions = {}) {
       const billId = '00000000-0000-4000-8000-00000000b001';
       if (found) {
         found.status = 'drafted';
-        found.linkedBillId = billId;
+        found.review = 'drafted';
+        found.linkedType = 'supplier_invoice';
+        found.linkedId = billId;
+        found.decidedAtLocal = '2026-12-19T15:10';
       }
       return { id: billId };
     }),
