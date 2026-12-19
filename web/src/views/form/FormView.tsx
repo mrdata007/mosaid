@@ -574,8 +574,8 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
             </div>
           )}
           {def.photo && <SheetPhoto src={def.photo(rec)} alt={title} />}
-          {def.titleLabelKey && <div className="o-sheet__title-label">{label(typeof def.titleLabelKey === 'function' ? def.titleLabelKey(rec) : def.titleLabelKey)}</div>}
           {def.topRadio && <TopRadio def={def.topRadio} draft={current} rec={rec} editable={editable} onChange={change} />}
+          {def.titleLabelKey && <div className="o-sheet__title-label">{label(typeof def.titleLabelKey === 'function' ? def.titleLabelKey(rec) : def.titleLabelKey)}</div>}
           {(() => {
             const titleValue = def.titleField ? String(def.titleField.get(current, rec) ?? '') : '';
             const titleNode = (

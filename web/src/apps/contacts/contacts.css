@@ -138,6 +138,16 @@ html[data-customer]:has(.o-navbar__brand[href^="/a/contacts/"]) .o-action-manage
 
   .o-sheet__title-input { min-inline-size: 0; font-weight: var(--mo-weight-display); }
 
+  /* A-16: the required star sits by the visible label, not outside the name box */
+  .o-sheet__title-label { clear: both; padding-block-start: var(--mo-s-3); }
+  .o-sheet__title-label:has(~ .o-sheet__title [aria-required="true"])::after {
+    content: "*" / "";
+    margin-inline-start: var(--mo-s-2);
+    color: var(--design-accent);
+  }
+  .o-sheet__title-label ~ .o-sheet__title { padding-block-start: var(--mo-s-1); }
+  .o-sheet__title-label ~ .o-sheet__title::after { content: none; }
+
   .o-wholesale-customer .o-wholesale-table th,
   .o-wholesale-customer .o-field__input::placeholder { color: var(--design-muted); opacity: 1; }
 
@@ -474,7 +484,7 @@ html[data-customer] [data-bureau="form"]:has(.o-sheet__group-title) {
     &:has(input:checked) { color: var(--bureau-link); background: var(--bureau-tint); }
     input { accent-color: var(--bureau-link); }
   }
-  .o-sheet__title-input::placeholder { color: var(--mo-muted); opacity: 1; }
+  .o-sheet__title-input::placeholder { color: var(--mo-muted); opacity: 1; font-size: var(--mo-text-lg); font-weight: var(--mo-weight-regular); }
   .o-sheet__title {
     padding: var(--mo-s-3) 0;
     margin-block-end: var(--mo-s-4);
