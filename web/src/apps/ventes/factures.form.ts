@@ -169,9 +169,15 @@ export function discountSum(l: InvoiceLine): string | null {
     net: formatNumber2(net / 100),
   });
 }
-/** Prix avant remise and Rem.% are drawn only when a line has a discount (otherwise the form is as before). */
+/** Prix avant remise and Rem.% are drawn only when a line has a discount; Produit and Unité are empty on every deposit line. */
 const DISCOUNT_COLUMNS = ['listPrice', 'discount'] as const;
-const useNoDiscountColumns = (lines: InvoiceLine[]): readonly string[] => (lines.some(discounted) ? [] : DISCOUNT_COLUMNS);
+const DEPOSIT_EMPTY_COLUMNS = ['product', 'unit'] as const;
+const useHiddenInvoiceColumns = (lines: InvoiceLine[]): readonly string[] => {
+  const hidden: string[] = [];
+  if (!lines.some(discounted)) hidden.push(...DISCOUNT_COLUMNS);
+  if (lines.length > 0 && lines.every((l) => l.deposit === true && l.item === null && l.unitId === null)) hidden.push(...DEPOSIT_EMPTY_COLUMNS);
+  return hidden;
+};
 /** An edited line: its saved HT no longer applies (the database gives the new one when saved). */
 const edited = (l: InvoiceLine, patch: Partial<InvoiceLine>): InvoiceLine => ({ ...l, ...patch, ht: null });
 /** The item of a line made from an order or a delivery note is the server's (another item: invalid_event). */
@@ -650,8 +656,9 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
     lineReadOnly: (l) => l.deliveryNoteLineId !== null || l.deposit === true,
     // and its rows are given: no line added or removed (the server keeps the note's lines)
     fixed: (d) => d.deposit === true || d.lines.some((l) => l.deliveryNoteLineId !== null),
-    // GA-09: Prix catalogue and Rem.% appear when a line has them (read-only: the server keeps the order line's)
-    useHiddenColumns: useNoDiscountColumns,
+    // GA-09: Prix catalogue and Rem.% appear when a line has them (read-only: the server keeps the order line's);
+    // 1568: empty Produit and Unité columns are hidden on deposit-only invoices so Libellé stays readable.
+    useHiddenColumns: useHiddenInvoiceColumns,
     // the kept-description warning as a visible line under the table too (the cell's mark is a hover title only)
     // 1568: and a final invoice's deposits deducted, read-only (never sent: the database writes them on every save)
     extra: InvoiceLinesExtra,
