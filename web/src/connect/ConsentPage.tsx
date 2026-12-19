@@ -12,6 +12,7 @@ import { MosaidLogo } from '../shell/MosaidLogo';
 import { ApiFailure } from '../api/errors';
 import { AuthError } from '../auth/AuthCard';
 import { useSession } from '../auth/session';
+import { AuthLanguageToggle } from '../i18n/LanguageSwitch';
 import '../auth/auth.css';
 import './consent.css';
 import { ConsentNext, ConsentPicture } from './ConsentNoDevice';
@@ -31,6 +32,7 @@ function ConsentCard({ title, busy, children }: { title: string; busy?: boolean;
   return (
     <main className="mo-auth mo-consent" aria-busy={busy || undefined}>
       <section className="mo-auth__card mo-consent__card" aria-labelledby="mo-consent-title">
+        <AuthLanguageToggle />
         <MosaidLogo className="mo-auth__logo mo-consent__logo" alt={t('logo')} />
         <h1 id="mo-consent-title" className="mo-auth__title">
           {title}

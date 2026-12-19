@@ -44,7 +44,7 @@ export function ConsentNext({ label }: { label: string }) {
 export function ConsentNoDevicePage() {
   const { t } = useTranslation('auth');
   return (
-    <AuthCard languageSwitch={false} title={t('connect.noDeviceTitle')}>
+    <AuthCard title={t('connect.noDeviceTitle')}>
       <ConsentPicture kind="locked" />
       <p className="mo-auth__help">{t('connect.noDeviceHelp')}</p>
       <ConsentNext label={t('connect.signIn')} />
