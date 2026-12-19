@@ -381,25 +381,25 @@ export function NewInvoiceDialog({ onClose, invoicePath = INVOICE_PATH, source }
               )}
             </p>
           ) : (
-            <>
-              <PartnerPicker
-                side="customer"
-                text={text}
-                onText={setText}
-                onPick={(p) => {
-                  setCustomer(p);
-                  setProblem(null);
-                }}
-                invalid={problems?.customer === true}
-                describedBy={problems?.customer ? err('customer') : undefined}
-                labels={{ field: label(k('customer')), placeholder: label(k('search')), loading: label(k('loading')), none: label(k('none')), failed: label(k('failed')) }}
-              />
-              {problems?.customer && (
-                <p className="o-field__error" id={err('customer')}>
-                  {label(k('problem.customer'))}
-                </p>
-              )}
-            </>
+            <PartnerPicker
+              side="customer"
+              text={text}
+              onText={setText}
+              onPick={(p) => {
+                setCustomer(p);
+                setProblem(null);
+              }}
+              invalid={problems?.customer === true}
+              describedBy={problems?.customer ? err('customer') : undefined}
+              error={
+                problems?.customer && (
+                  <p className="o-field__error" id={err('customer')}>
+                    {label(k('problem.customer'))}
+                  </p>
+                )
+              }
+              labels={{ field: label(k('customer')), placeholder: label(k('search')), loading: label(k('loading')), none: label(k('none')), failed: label(k('failed')) }}
+            />
           )}
           <LatePayerBanner customerId={customer?.id} />
           <CustomerInvoiceNeeds customer={customer ? { value: customer.id, label: customer.name } : null} />

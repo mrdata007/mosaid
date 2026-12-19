@@ -202,6 +202,11 @@
   margin: 0;
 }
 
+/* N20: a field's message sits right under its box, without the paragraph's own margins */
+.o-new-invoice .o-field__value > .o-field__error {
+  margin: var(--mo-s-1) 0 0;
+}
+
 .o-new-invoice__refusal {
   margin: 0;
   color: var(--o-color-danger);
