@@ -22,6 +22,7 @@
     "team": "Équipe",
     "office": "Bureau et réglages"
   },
+  "recent": "Récents",
   "soon": "Bientôt",
   "due_one": "{{count}} activité à faire aujourd’hui ou en retard",
   "due_other": "{{count}} activités à faire aujourd’hui ou en retard",

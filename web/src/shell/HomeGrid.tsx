@@ -2,7 +2,7 @@
 // Replica build: the 33 catalogued tiles in the reference's order; apps not built are inert stubs.
 // Pointer over / focus on a tile starts loading that app's screens chunk (bundle budget: apps load on demand).
 import { useQueryClient } from '@tanstack/react-query';
-import { lazy, Suspense, useEffect, useState } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Link, Navigate, useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useApiClient } from '../api/query';
@@ -24,6 +24,7 @@ import { financeLabel, FinanceName } from './FinanceName';
 import { HomeSkeleton } from './HomeSkeleton';
 import { findPages } from './global-search-pages';
 import { dueByApp } from './home-counts';
+import { readRecent, RECENT_MAX, rememberApp, rove, tileForKey } from './home-nav';
 import { domainHue, FLAT_MAX, groupByDomain, LEAD_APP } from './home-domains';
 import './bureau-launcher.css';
 import { legacyCodesFor, useLabel, useLegacyModules, useLegacyPending, usePermissions, useShellConfig } from './context';
@@ -48,6 +49,11 @@ export function HomeGrid() {
   const label = useLabel();
   const voice = useOptionalVoiceChatContext();
   const [searching, setSearching] = useState(false);
+  const home = useRef<HTMLElement>(null);
+  // F10: one tab stop for all the tiles, kept after every render
+  useLayoutEffect(() => {
+    if (home.current) rove(home.current);
+  });
   const shown = visibleApps(apps, granted);
   const due = dueByApp(shown, granted, useActivitySummary().rows);
   // UX-09: Owners default to Accueil when landing on / (unless they explicitly opted out to the grid),
@@ -106,13 +112,21 @@ export function HomeGrid() {
     id => id === 'comptabilite' ? hiddenFinanceActions(undefined) : NO_HIDDEN)
     // A shortcut with the same name and destination as an app tile below would only repeat it.
     .filter(p => !shown.some(a => p.to === `/a/${a.id}/${firstAction(a, granted)}` && p.title === label(a.nameKey)));
+  // F10: a short grid needs no shortcut to itself; a shared device would show the previous person's apps.
+  // Only ids still in `shown` are drawn, so a remembered app never outlives its permission.
+  const recent = showStubs() || session?.shared || shown.length <= FLAT_MAX
+    ? []
+    : readRecent()
+        .map((id) => shown.find((a) => a.id === id))
+        .filter((a): a is AppDef => a !== undefined)
+        .slice(0, RECENT_MAX);
   const live = (a: AppDef) => {
     const action = firstAction(a, granted) ?? '';
     const n = due.get(a.id);
     const name = a.id === 'finance' ? financeLabel(label) : label(a.nameKey);
     return (
       <li key={a.id}>
-        <Link className="o-app" data-hue={domainHue(a.id)} title={name} to={`/a/${a.id}/${action}`} onPointerEnter={() => prefetchApp(a, action)} onFocus={() => prefetchApp(a, action)}>
+        <Link className="o-app" data-hue={domainHue(a.id)} title={name} to={`/a/${a.id}/${action}`} onClick={() => rememberApp(a.id)} onPointerEnter={() => prefetchApp(a, action)} onFocus={() => prefetchApp(a, action)}>
           <span className="o-app__icon">
             <AppIcon app={a} />
             {n !== undefined && (
@@ -129,7 +143,19 @@ export function HomeGrid() {
   };
 
   return (
-    <section className="o-home" aria-label={t('apps')}>
+    <section
+      ref={home}
+      className="o-home"
+      aria-label={t('apps')}
+      onFocus={(e) => rove(e.currentTarget, e.target.closest('a.o-app'))}
+      onKeyDown={(e) => {
+        if (e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
+        const next = tileForKey(e.currentTarget, e.target as Element, e.key);
+        if (!next) return;
+        e.preventDefault();
+        next.focus();
+      }}
+    >
       {!showStubs() && (
         <button className="o-home__search" type="button" aria-haspopup="dialog" onClick={() => setSearching(true)}>
           <SearchIcon />
@@ -153,6 +179,14 @@ export function HomeGrid() {
             </Link>;
           })}
         </nav>
+      )}
+      {recent.length > 0 && (
+        <section className="o-home__group" aria-labelledby="o-home-recent">
+          <h2 id="o-home-recent" className="o-home__group-title">
+            {t('recent')}
+          </h2>
+          <ul className="o-apps">{recent.map(live)}</ul>
+        </section>
       )}
       {!showStubs() && <h1 className="mo-launch__title">{t('apps')}</h1>}
       {!showStubs() && shown.length > FLAT_MAX ? (
