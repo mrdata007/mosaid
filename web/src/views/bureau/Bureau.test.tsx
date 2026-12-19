@@ -67,6 +67,17 @@ describe('Bureau', () => {
     expect(screen.getByText('91,53 DH')).toBeVisible();
   });
 
+  it('A-30: folds HT behind a toggle inside the totals card', () => {
+    const allowed = [{ groupSum: 'htCentimes' }, { groupSum: 'ttcCentimes' }];
+    render(<ListSummary collapseNet count={2} totals={{ htCentimes: 1000, ttcCentimes: 1200 }} allowed={allowed} />);
+    const toggle = screen.getByRole('button', { name: 'Total HT' });
+    expect(toggle.closest('dl [data-sum="ttcCentimes"]')).not.toBeNull();
+    expect(screen.queryByText('10,00 DH')).toBeNull();
+    fireEvent.click(toggle);
+    expect(toggle).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByText('10,00 DH')).toBeVisible();
+  });
+
   it('does not manufacture a sum when the document has no amount rows', () => {
     const { rerender } = render(<DocumentFrame rows={null}><article /></DocumentFrame>);
     expect(screen.queryByRole('complementary')).toBeNull();
@@ -107,7 +118,6 @@ describe('Bureau', () => {
     expect(listCss).toMatch(/\.o-list\[data-measuring\]\s*\{\s*visibility:\s*hidden;/);
     expect(bureauCss).toMatch(/\[data-bureau="form"\]\s*\{[\s\S]*?>\s*\.o-cp[\s\S]*?\.o-form-crumbs:has\(\.o-form-crumbs__parent\)/);
     expect(bureauCss).not.toMatch(/\[data-bureau="form"\]:has\(\.o-sheet__saved\)\s*\{[\s\S]*?\.o-form-crumbs:has\(\.o-form-crumbs__parent\)/);
-    expect(bureauCss).toMatch(/\.o-bureau-summary\s*>\s*\.o-btn\s*\{[^}]*margin-block-start:\s*var\(--mo-s-4\)/s);
     expect(bureauCss).toMatch(/\[data-bureau\]\s+\.o-list-empty\s*>\s*\.o-state--empty\s*\{[^}]*border:\s*0/s);
     expect(bureauCss).toMatch(/\[data-bureau\]\s+\.o-list-empty\s*>\s*\.o-btn\s*\{[^}]*margin-block-start:/s);
     expect(bureauCss).not.toMatch(/\.o-kanban-view\[data-bureau="list"\]\s*\{[^}]*\.o-list-empty/s);

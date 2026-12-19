@@ -202,7 +202,6 @@ html[data-customer] [data-bureau="list"] .o-list__scroll {
   min-inline-size: 0;
 }
 .o-bureau-summary { padding-block: var(--mo-s-3) var(--mo-s-4); }
-.o-bureau-summary > .o-btn { margin-block-start: var(--mo-s-4); }
 .o-bureau-summary > span { color: var(--mo-muted); font-size: var(--bureau-small); display: block; margin-block-end: var(--mo-s-3); }
 .o-bureau-summary dl {
   display: grid;
@@ -233,6 +232,11 @@ html[data-customer] [data-bureau="list"] .o-list__scroll {
 .o-bureau-summary dl > div:last-child { border-radius: var(--mo-s-4); background: var(--bureau-wash); color: var(--mo-text); }
 .o-bureau-summary dl > div:last-child dt { color: inherit; }
 .o-bureau-summary dl > div:last-child dd { font-size: min(var(--mo-touch-num-md),10.6cqi); }
+/* A-30: the HT toggle shares the TTC label's line, inside the card. */
+html .o-bureau-summary dl > div[data-toggle][data-sum] { display: grid; grid-template-columns: auto minmax(0,1fr); align-items: center; column-gap: var(--mo-s-3); }
+.o-bureau-summary dl > div[data-toggle] > dt { grid-area: 1 / 2; }
+.o-bureau-summary dl > div[data-toggle] > dd { grid-column: 1 / -1; }
+html .o-bureau-summary dl > div[data-toggle] > dd.o-bureau-summary__net { grid-area: 1 / 1; margin: calc(-1 * var(--mo-s-3)) 0 0; font-size: inherit; text-align: start; }
 
 /* Preserve actual table semantics, column measuring, sort, selection and the footer. */
 html[data-customer] [data-bureau="list"] .o-list {

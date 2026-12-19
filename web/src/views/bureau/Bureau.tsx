@@ -61,15 +61,17 @@ export function ListSummary({ count, totals, allowed, only, collapseNet }: {
     return [{ key, amount, name }];
   });
   if (sums.length === 0) return null;
+  // A-30: HT folds behind a small toggle inside the TTC cell; with no TTC to hold it, HT just shows.
+  const foldNet = !!collapseNet && sums.some(r => r.key === 'htCentimes') && sums.some(r => r.key === 'ttcCentimes');
   return <section className="o-bureau-summary" aria-label={t('bureau.summary')}>
     {only && <span>{t(only === 'confirmed' ? 'list.totalConfirmed' : 'list.totalPosted')}</span>}
     <dl>
       <div><dt>{only === 'confirmed' ? t('confirmedCount') : t('bureau.count')}</dt><dd>{count}</dd></div>
-      {sums.filter(r => !collapseNet || expanded || r.key !== 'htCentimes').map(({ key, amount, name }) => <div key={key} data-sum={key}><dt>{name}</dt>
+      {sums.filter(r => !foldNet || expanded || r.key !== 'htCentimes').map(({ key, amount, name }) => <div key={key} data-sum={key} data-toggle={(foldNet && key === 'ttcCentimes') || undefined}><dt>{name}</dt>
         <dd><Money centimes={amount} /></dd>
+        {foldNet && key === 'ttcCentimes' && <dd className="o-bureau-summary__net"><button type="button" className="o-btn o-btn--secondary" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>{t('bureau.htCentimes')}</button></dd>}
       </div>)}
     </dl>
-    {collapseNet && sums.some(r => r.key === 'htCentimes') && <button type="button" className="o-btn o-btn--secondary" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>{t('bureau.htCentimes')}</button>}
   </section>;
 }
 
