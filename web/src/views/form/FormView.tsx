@@ -30,6 +30,7 @@ import { documentPdfUrl, openBlankTab } from '../preview/pdf';
 import './sticky-action.css';
 import { LinesEditor } from './LinesEditor';
 import { Statusbar } from './Statusbar';
+import { useMediaQuery } from '../../styles/useMediaQuery';
 import type { ErrorDialog, FieldDef, FormAction, FormContext, FormDef, SmartButton } from './types';
 import { FieldRow } from './widgets';
 
@@ -132,6 +133,7 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
   // V9: the "Envoyer par email" composer, as a preview (nothing is ever sent)
   const [emailing, setEmailing] = useState(false);
   const [tab, setTab] = useState(def.tabs[0]?.id ?? '');
+  const phone = useMediaQuery('(width < 48em)');
   const [docsOpen, setDocsOpen] = useState(false);
   const editNeeds = typeof def.editNeeds === 'function' ? def.editNeeds(rec) : (def.editNeeds ?? []);
   const editable = def.canEdit(rec) && grants(granted, editNeeds) && !busy;
@@ -310,6 +312,12 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
   const createLabel = isNew && def.createLabelKey && !showStubs() ? label(def.createLabelKey) : null;
   const saveLabel = createLabel ?? t('form.save');
   const primary = savingForm ? null : actions.find((x) => x.primary) ?? actions[0];
+  // B12, phone: the bar keeps the pinned button and one other; the rest go to the "Actions" menu, so the record starts higher.
+  const main = primary ?? actions.find((x) => x.primary);
+  const second = actions.find((x) => x !== main);
+  const overflow = phone && !showStubs() ? actions.filter((x) => x !== main && x !== second) : [];
+  const barActions = actions.filter((x) => !overflow.includes(x));
+  const menuActions = [...overflow, ...gear];
   const title = def.title(rec) ?? t('form.newTitle');
   const savedDraft = rec && !dirty && !showStubs() ? def.savedDraft?.(rec) : null;
   const breadcrumb = savedDraft ? label(savedDraft.status) : title;
@@ -439,16 +447,16 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
                 <span className="o-form-crumbs__current" aria-current="page" title={breadcrumb}>
                   {breadcrumb}
                 </span>
-                {gear.length > 0 && (
-                  <Dropdown label={t('actions')} button={taskMenu ? <><MoreIcon />{t('actions')}</> : <GearIcon />} buttonClassName={taskMenu ? 'o-btn o-btn--secondary' : 'o-cp__gear'} menuClassName="o-menu">
+                {menuActions.length > 0 && (
+                  <Dropdown label={t('actions')} button={taskMenu || overflow.length > 0 ? <><MoreIcon />{t('actions')}</> : <GearIcon />} buttonClassName={taskMenu || overflow.length > 0 ? 'o-btn o-btn--secondary' : 'o-cp__gear'} menuClassName="o-menu">
                     {(close) =>
-                      gear.map((x) => (
+                      menuActions.map((x) => (
                         <button
                           key={x.id}
                           type="button"
                           role="menuitem"
                           className="o-menu__item"
-                          data-destructive={taskMenu && x.destructive || undefined}
+                          data-destructive={(taskMenu || overflow.includes(x)) && x.destructive || undefined}
                           aria-disabled={x.stub || undefined}
                           disabled={busy || (x.requiresClean && dirty)}
                           title={x.requiresClean && dirty ? t('actionsMenu.saveBeforeAction') : undefined}
@@ -523,7 +531,7 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
         {(steps.length > 0 || actions.length > 0 || (rec !== null && def.statusLinks !== undefined)) && (
           <Statusbar
             links={rec !== null && !busy && def.statusLinks ? <def.statusLinks rec={rec} /> : null}
-            actions={actions}
+            actions={barActions}
             primaryId={taskMenu ? primary?.id ?? null : undefined}
             steps={steps}
             current={status}

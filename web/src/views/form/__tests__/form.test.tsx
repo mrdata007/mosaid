@@ -615,3 +615,20 @@ describe('form: line inputs have non-empty id and name attributes (BUG-038)', ()
     }
   });
 });
+
+describe('form: phone action bar (B12)', () => {
+  it('keeps the pinned button and one other; the rest are in "Actions" and still work', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('48em'), media: query, addEventListener: () => {}, removeEventListener: () => {} }));
+    try {
+      const { user } = renderForm(path(), [demoQuote('sent')]);
+      await screen.findByText('Envoyé', { selector: '.o-statusbar__step' });
+      const bar = document.querySelector('.o-statusbar__buttons') as HTMLElement;
+      expect(within(bar).getAllByRole('button').map((b) => b.textContent)).toEqual(['Envoyer par e-mail', 'Confirmer']);
+      await user.click(screen.getByRole('button', { name: 'Actions' }));
+      expect(screen.getByRole('menuitem', { name: 'Envoyer la facture pro forma' })).toBeInTheDocument();
+      expect(screen.getByRole('menuitem', { name: 'Aperçu' })).toBeInTheDocument();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
