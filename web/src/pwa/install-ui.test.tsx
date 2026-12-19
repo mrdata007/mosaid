@@ -7,7 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { setLanguage } from '../i18n';
 import { InstallGuidePage } from './InstallGuidePage';
 import { AccueilInstallCard } from './InstallCard';
-import { PhoneHint } from './PhoneHint';
+import { PhoneAlsoHint, PhoneHint } from './PhoneHint';
 import { captureInstallPrompt, resetInstallPromptForTests } from './install';
 
 const ANDROID_CHROME = 'Mozilla/5.0 (Linux; Android 14; Pixel 8) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/130.0.0.0 Mobile Safari/537.36';
@@ -33,6 +33,13 @@ describe('PhoneHint', () => {
     inRouter(<PhoneHint />);
     expect(screen.getByText('Cette fonction s’utilise avec l’application Mosaid sur votre téléphone.')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Installer sur le téléphone' }).getAttribute('href')).toBe('/installer');
+  });
+
+  it('the small line is itself the install link, with no banner', () => {
+    standalone(false);
+    inRouter(<PhoneAlsoHint />);
+    expect(screen.getByRole('link', { name: 'Scanner : aussi disponible sur le téléphone' }).getAttribute('href')).toBe('/installer');
+    expect(screen.queryByRole('note')).toBeNull();
   });
 
   it('shows nothing when Mosaid runs installed', () => {

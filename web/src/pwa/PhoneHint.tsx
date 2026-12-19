@@ -23,6 +23,21 @@ export function PhoneIcon({ className }: { className?: string }) {
   );
 }
 
+/**
+ * A screen that works as it is on a computer (the stock list): one small line, itself the link to the install guide,
+ * instead of the banner and its button.
+ */
+export function PhoneAlsoHint() {
+  const { t } = useTranslation('shell');
+  if (isStandalone()) return null;
+  return (
+    <Link className="o-link mo-phone-also" to={INSTALL_PATH} data-phone-hint="also">
+      <PhoneIcon className="mo-phone-also__icon" />
+      <span>{t('phoneHint.also')}</span>
+    </Link>
+  );
+}
+
 /** A computer or tablet-like pointer: no coarse (touch) pointer. */
 export function useIsComputer(): boolean {
   return !useMediaQuery('(pointer: coarse)');
