@@ -313,7 +313,7 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
   const savingForm = pinSave || (taskMenu ? isNew || dirty : isNew && !showStubs());
   const createLabel = isNew && def.createLabelKey && !showStubs() ? label(def.createLabelKey) : null;
   const saveLabel = createLabel ?? t('form.save');
-  const primary = savingForm ? null : actions.find((x) => x.primary) ?? actions[0];
+  const primary = savingForm ? null : actions.find((x) => x.primary) ?? (def.markedPrimaryOnly ? null : actions[0]);
   // B12, phone: the bar keeps the pinned button and one other; the rest go to the "Actions" menu, so the record starts higher.
   const main = primary ?? actions.find((x) => x.primary);
   const second = actions.find((x) => x !== main);

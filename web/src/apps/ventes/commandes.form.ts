@@ -156,6 +156,8 @@ export const COMMANDE_FORM: FormDef<Order, OrderDraft, OrderLine> = {
   },
   refresh: 'document',
   usesCompany: true,
+  // nothing left to deliver or invoice: no pinned button (never a second "facture pro forma" by default)
+  markedPrimaryOnly: true,
   // GW2c (V-46): the credit alert while the order is open (its own amount excluded from the open orders)
   // 1568: then the order's deposit invoices and what is left to deduct
   notice: OrderNotice,
@@ -198,7 +200,7 @@ export const COMMANDE_FORM: FormDef<Order, OrderDraft, OrderLine> = {
     const deliver = r.status === 'open' && canDeliver(r) ? [a('deliver', { primary: !toInvoice, needs: MANAGE, dialog: CreateDeliveryDialog })] : [];
     return [
       ...deliver,
-      ...(toInvoice || depositable ? [a('invoice', { primary: toInvoice, needs: MANAGE, dialog: OrderInvoiceDialog })] : []),
+      ...(toInvoice || depositable ? [a('invoice', { primary: toInvoice || !deliver.length, needs: MANAGE, dialog: OrderInvoiceDialog })] : []),
       ...(r.status === 'open' ? [a('proforma', { needs: MANAGE, dialog: OrderProFormaDialog })] : []),
       showStubs() ? a('email', { stub: true, opens: 'email', needs: MANAGE }) : a('email', { needs: MANAGE, dialog: OrderSendDialog }),
       preview,

@@ -327,6 +327,8 @@ export interface FormDef<R, D, L = unknown> {
   refresh?: RefreshScope;
   /** The buttons depend on me.company (e.g. "Verrouiller" only with "Verrouiller les ventes confirmées" on). */
   usesCompany?: boolean;
+  /** Only an action marked `primary` is the filled / pinned button: with none, the first action is not promoted. */
+  markedPrimaryOnly?: boolean;
   /** A pill at the sheet's top end (e.g. Odoo's "Verrouillé" padlock, or G11 "Coût saisi"), or null. */
   sheetBadge?: (rec: R) => { labelKey: LabelKey; icon?: 'lock'; tone?: 'warning' | 'info' | 'neutral' } | null;
   /** No create op the web can call yet: "Nouveau" is a stub (replica build only) and /new shows nothing. */

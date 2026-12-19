@@ -102,6 +102,12 @@ describe('Order form (V-03 order states)', () => {
     expect(screen.getByRole('button', { name: /Livraison\s*1/ })).toBeInTheDocument();
   });
 
+  it('fully invoiced, nothing left to do: no action is promoted to the filled / pinned button', async () => {
+    renderAt(`/a/ventes/commandes/${FORM_ORDERS.invoiced}`);
+    await screen.findByRole('button', { name: 'Aperçu' });
+    expect(document.querySelector('.o-statusbar__buttons .o-btn--primary')).toBeNull();
+  });
+
   it('cancelled: the Annulé step is current; only Aperçu (no Annuler, no Mettre en devis, no lock), even with the setting on', async () => {
     const { user } = renderAt(`/a/ventes/commandes/${FORM_ORDERS.cancelled}`, { lockSetting: true });
     expect(await screen.findByText('Annulé', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
