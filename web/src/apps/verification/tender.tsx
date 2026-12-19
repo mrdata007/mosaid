@@ -106,75 +106,77 @@ function LinesTable({ tender, lines }: { tender: Tender; lines: Lines }) {
   const total = lines.totals.find((x) => x.isTotal);
   if (lines.lines.length === 0) return <p className="o-verif__muted">{t('marches.noLines')}</p>;
   return (
-    <table className="o-list o-verif__bpu" aria-label={mt('tabs.lines')}>
-      <thead>
-        <tr>
-          <th className="o-list__head">{mt('lines.priceNo')}</th>
-          <th className="o-list__head">{mt('lines.designation')}</th>
-          <th className="o-list__head">{mt('lines.unit')}</th>
-          <th className="o-list__head" data-num="">
-            {mt('lines.quantity')}
-          </th>
-          <th className="o-list__head" data-num="">
-            {mt('lines.unitPrice')}
-          </th>
-          <th className="o-list__head" data-num="">
-            {mt('lines.totalHt')}
-          </th>
-        </tr>
-      </thead>
-      {shown.map((g) => {
-        const foot = lines.totals.find((x) => !x.isTotal && x.lotId === g.lotId);
-        return (
-          <tbody key={g.lotId ?? 'none'}>
-            {(tender.lots.length > 0 || g.lotId === null) && shown.length > 1 && (
-              <tr className="o-verif__lot">
-                <th className="o-list__cell" colSpan={6} scope="rowgroup">
-                  {g.title}
-                </th>
-              </tr>
-            )}
-            {lines.lines
-              .filter((l) => l.lotId === g.lotId)
-              .map((l) =>
-                l.kind === 'section' ? (
-                  <tr key={l.id} className="o-verif__section">
-                    <td className="o-list__cell" colSpan={6}>
-                      {l.designation}
-                    </td>
-                  </tr>
-                ) : (
-                  <tr key={l.id} className="o-list__row" data-unpriced={l.htCentimes === null || undefined}>
-                    <td className="o-list__cell">{l.priceNo}</td>
-                    <td className="o-list__cell">{l.designation}</td>
-                    <td className="o-list__cell">{l.unit}</td>
-                    <td className="o-list__cell" data-num="">
-                      {l.quantity === null ? '' : formatQty(l.quantity)}
-                    </td>
-                    <td className="o-list__cell" data-num="">
-                      {l.unitPriceCentimes === null ? mt('lines.unpriced') : <Money centimes={l.unitPriceCentimes} />}
-                    </td>
-                    <td className="o-list__cell" data-num="">
-                      {l.htCentimes === null ? '' : <Money centimes={l.htCentimes} />}
-                    </td>
-                  </tr>
-                ),
-              )}
-            {foot && <FootRows foot={foot} />}
-          </tbody>
-        );
-      })}
-      {total && shown.length > 1 && (
-        <tbody>
-          <tr className="o-verif__lot">
-            <th className="o-list__cell" colSpan={6} scope="rowgroup">
-              {mt('lines.tenderTotal')}
+    <div className="mo-tfit">
+      <table className="o-list o-verif__bpu" aria-label={mt('tabs.lines')}>
+        <thead>
+          <tr>
+            <th className="o-list__head">{mt('lines.priceNo')}</th>
+            <th className="o-list__head">{mt('lines.designation')}</th>
+            <th className="o-list__head">{mt('lines.unit')}</th>
+            <th className="o-list__head" data-num="">
+              {mt('lines.quantity')}
+            </th>
+            <th className="o-list__head" data-num="">
+              {mt('lines.unitPrice')}
+            </th>
+            <th className="o-list__head" data-num="">
+              {mt('lines.totalHt')}
             </th>
           </tr>
-          <FootRows foot={total} />
-        </tbody>
-      )}
-    </table>
+        </thead>
+        {shown.map((g) => {
+          const foot = lines.totals.find((x) => !x.isTotal && x.lotId === g.lotId);
+          return (
+            <tbody key={g.lotId ?? 'none'}>
+              {(tender.lots.length > 0 || g.lotId === null) && shown.length > 1 && (
+                <tr className="o-verif__lot">
+                  <th className="o-list__cell" colSpan={6} scope="rowgroup">
+                    {g.title}
+                  </th>
+                </tr>
+              )}
+              {lines.lines
+                .filter((l) => l.lotId === g.lotId)
+                .map((l) =>
+                  l.kind === 'section' ? (
+                    <tr key={l.id} className="o-verif__section">
+                      <td className="o-list__cell" colSpan={6}>
+                        {l.designation}
+                      </td>
+                    </tr>
+                  ) : (
+                    <tr key={l.id} className="o-list__row" data-unpriced={l.htCentimes === null || undefined}>
+                      <td className="o-list__cell">{l.priceNo}</td>
+                      <td className="o-list__cell">{l.designation}</td>
+                      <td className="o-list__cell">{l.unit}</td>
+                      <td className="o-list__cell" data-num="">
+                        {l.quantity === null ? '' : formatQty(l.quantity)}
+                      </td>
+                      <td className="o-list__cell" data-num="">
+                        {l.unitPriceCentimes === null ? mt('lines.unpriced') : <Money centimes={l.unitPriceCentimes} />}
+                      </td>
+                      <td className="o-list__cell" data-num="">
+                        {l.htCentimes === null ? '' : <Money centimes={l.htCentimes} />}
+                      </td>
+                    </tr>
+                  ),
+                )}
+              {foot && <FootRows foot={foot} />}
+            </tbody>
+          );
+        })}
+        {total && shown.length > 1 && (
+          <tbody>
+            <tr className="o-verif__lot">
+              <th className="o-list__cell" colSpan={6} scope="rowgroup">
+                {mt('lines.tenderTotal')}
+              </th>
+            </tr>
+            <FootRows foot={total} />
+          </tbody>
+        )}
+      </table>
+    </div>
   );
 }
 

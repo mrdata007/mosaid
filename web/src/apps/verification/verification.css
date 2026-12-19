@@ -298,6 +298,18 @@ html[data-customer] .o-verif .o-dialog .o-btn,
   inline-size: 100%;
 }
 
+/* C7: the checker must tell the price lines apart. Columns follow their content and words wrap between words (the
+   sheet breaks anywhere; numbers stay whole). What is still too wide on a phone scrolls in .mo-tfit. */
+.o-list.o-verif__bpu {
+  table-layout: auto;
+  overflow-wrap: break-word;
+}
+
+.o-list.o-verif__bpu th,
+.o-list.o-verif__bpu td:not([data-num]) {
+  white-space: normal;
+}
+
 .o-verif__paper {
   display: inline-flex;
   gap: var(--o-label-gap);
