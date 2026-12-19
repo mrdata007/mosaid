@@ -29,6 +29,7 @@ import { ordersCancel, ordersGet, ordersLock, ordersUnlock, type OpOutput } from
 import { useOp } from '../../api/query';
 import { formatNumber2 } from '../../i18n/format';
 import type { FormAction, FormDef, Option, SmartButton } from '../../views/form/types';
+import { INVOICE_STATUS } from './commandes.list';
 import { useCustomerBlock, useItemName, useUnitOptions, useVatOptions } from './devis.form';
 import { OrderInvoiceDialog } from './factures.dialog';
 import { CreateDeliveryDialog } from './livraison.dialog';
@@ -165,6 +166,8 @@ export const COMMANDE_FORM: FormDef<Order, OrderDraft, OrderLine> = {
   sheetBadge: (r) =>
     r.status === 'cancelled' ? { labelKey: 'ventes:commandeForm.steps.cancelled', icon: 'danger', tone: 'neutral' }
       : r.locked ? { labelKey: 'ventes:commandeForm.locked', icon: 'lock' } : null,
+  // the list's "Statut de la facture" chip, under the number (a cancelled order says Annulé above instead)
+  titleChip: (r) => (r.status === 'cancelled' ? null : (INVOICE_STATUS[r.invoiceStatus] ?? null)),
   // V-03: "Nouveau" on an order starts a new quotation
   newPath: '/a/ventes/devis/new',
   useRecord(id) {

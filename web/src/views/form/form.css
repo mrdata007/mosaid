@@ -233,6 +233,10 @@
   color: var(--o-color-text-strong);
 }
 
+.o-sheet__title-chip {
+  margin-block-end: var(--mo-s-3);
+}
+
 .o-sheet__groups {
   display: grid;
   grid-template-columns: 1fr 1fr;

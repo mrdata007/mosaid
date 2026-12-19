@@ -94,12 +94,15 @@ describe('Order form (V-03 order states)', () => {
     expect(cells).not.toContain('24,00');
     // Nouveau on an order starts a quote (V-03)
     expect(screen.getByRole('link', { name: 'Nouveau' })).toHaveAttribute('href', '/a/ventes/devis/new');
+    expect(screen.getByText('À facturer', { selector: '.o-sheet__title-chip .o-badge' })).toHaveAttribute('data-s', 'info');
   });
 
   it('fully invoiced: Livraison 1 and Factures 1 (V5: opens the invoice)', async () => {
-    renderAt(`/a/ventes/commandes/${FORM_ORDERS.invoiced}`);
+    renderAt(`/a/ventes/commandes/${FORM_ORDERS.invoiced}`);
     expect(await screen.findByRole('link', { name: /Factures\s*1/ })).toHaveAttribute('href', '/a/ventes/factures/00000000-0000-4000-8000-000000003960');
     expect(screen.getByRole('button', { name: /Livraison\s*1/ })).toBeInTheDocument();
+    // the invoice status in words, the list's chip
+    expect(screen.getByText('Entièrement facturé', { selector: '.o-sheet__title-chip .o-badge' })).toHaveAttribute('data-s', 'ok');
   });
 
   it('fully invoiced, nothing left to do: no action is promoted to the filled / pinned button', async () => {
@@ -113,6 +116,7 @@ describe('Order form (V-03 order states)', () => {
     expect(await screen.findByText('Annulé', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
     // next to the number: the word with the red square, not only the step dot
     expect(screen.getByText('Annulé', { selector: '.o-sheet__badge' }).querySelector('.mo-shape')).toHaveAttribute('data-s', 'danger');
+    expect(document.querySelector('.o-sheet__title-chip')).toBeNull();
     expect([...document.querySelectorAll('.o-statusbar__buttons button')].map((b) => b.textContent)).toEqual(['Aperçu']);
     expect(screen.queryByText('Mettre en devis')).toBeNull();
     // The cancelled record can be printed, copied and linked. It cannot be revived or deleted.

@@ -1,5 +1,7 @@
 // A form screen is data too (plan W11): a FormDef says which fields, lines, buttons, steps and totals a
 // record has; FormView draws them with the generic widgets. Nothing here computes a total or a number.
+import type { Status } from '../../mosaid/Shape';
+import type { BadgeTone } from '../list/types';
 import type { ComponentType, ReactNode } from 'react';
 import type { ApiClient } from '../../api/client';
 import type { RefreshScope } from '../../api/query';
@@ -333,6 +335,8 @@ export interface FormDef<R, D, L = unknown> {
   markedPrimaryOnly?: boolean;
   /** A pill at the sheet's top end (e.g. Odoo's "Verrouillé" padlock, or G11 "Coût saisi"), or null. */
   sheetBadge?: (rec: R) => { labelKey: LabelKey; icon?: 'lock' | 'danger'; tone?: 'warning' | 'info' | 'neutral' } | null;
+  /** The record's state as the list's status chip (shape + word), on its own row under the title. */
+  titleChip?: (rec: R) => { labelKey: LabelKey; tone: BadgeTone; s: Status } | null;
   /** No create op the web can call yet: "Nouveau" is a stub (replica build only) and /new shows nothing. */
   createStub?: boolean;
   /** Permissions needed to edit the fields (me.permissions); without them the record is read-only. */

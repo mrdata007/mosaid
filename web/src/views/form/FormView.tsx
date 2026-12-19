@@ -342,6 +342,7 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
     else void run(x);
   };
   const sheetBadge = rec && def.sheetBadge ? def.sheetBadge(rec) : null;
+  const titleChip = rec && def.titleChip ? def.titleChip(rec) : null;
   // a confirm dialog's texts may name the record (e.g. "Annuler la commande BC-… de … ?")
   const ask = (key: Parameters<typeof label>[0]) => (asking?.confirm?.values && rec ? (i18n.t as unknown as (k: string, v: Record<string, string>) => string)(key, asking.confirm.values(rec)) : label(key));
   const ids = (location.state as { ids?: unknown } | null)?.ids;
@@ -630,6 +631,14 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
               titleNode
             );
           })()}
+          {titleChip && (
+            <div className="o-sheet__title-chip">
+              <span className="o-badge" data-tone={titleChip.tone} data-s={titleChip.s}>
+                <Shape s={titleChip.s} />
+                {label(titleChip.labelKey)}
+              </span>
+            </div>
+          )}
           {def.titleField && errors[def.titleField.id] && (
             <div id={titleErrorId} className="o-field__error" role="alert">
               {t(`form.${errors[def.titleField.id]}` as 'form.required')}
