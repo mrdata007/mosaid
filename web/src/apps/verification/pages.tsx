@@ -49,7 +49,7 @@ function ReviewScreen({ checkId, asked, pageLoaded }: { checkId: string; asked?:
   const crumbs = useCrumbs(asked?.partnerName ?? (q.data ? t(`subject.${subjectOf(q.data.subjectType)}`) : t('review.back')));
   // the sheet of CheckReview draws the review's own H1 (FW4: one H1 per view)
   return <div className="o-form-view o-verif" data-bureau="form"><ControlPanel start={<Breadcrumbs crumbs={crumbs} heading={false} />} />
-    <div className="o-content"><Suspense fallback={<Loading rows={6} />}><CheckReview checkId={checkId} asked={asked ?? legacy.data?.find(r => r.id === checkId)} /></Suspense></div></div>;
+    <div className="o-content"><Suspense fallback={<Loading rows={6} />}><CheckReview key={checkId} checkId={checkId} asked={asked ?? legacy.data?.find(r => r.id === checkId)} /></Suspense></div></div>;
 }
 
 /** Stands for the supplier's reference inside the translated "name · ref", so the reference gets its own element. */

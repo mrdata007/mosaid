@@ -344,6 +344,8 @@ describe('review and decide', () => {
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Approuver' }));
     expect(await screen.findByText(/Action refusée : vous avez vous-même demandé cette vérification/)).toBeInTheDocument();
     expect(screen.getByText('En attente')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Approuver' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Refuser' })).toBeDisabled();
   });
 
   it('own bill, the owner: allowed and flagged "Auto-approuvé · sans pièce scannée"', async () => {
@@ -581,6 +583,8 @@ describe('review and decide', () => {
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Approuver' }));
     expect(await screen.findByText(/Action refusée : vous avez vous-même demandé cette vérification/)).toBeInTheDocument();
     expect(screen.getByText('En attente')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Approuver' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Refuser' })).toBeDisabled();
   });
 
   it('caution, the owner: approved, flagged, the caution approved at its revision', async () => {

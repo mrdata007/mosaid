@@ -609,6 +609,8 @@ export function CheckReview({ checkId, asked }: { checkId: string; asked: Waitin
     (!mp.active || mp.ready);
   // stale = locked until the page is reloaded (as money.tsx's invalid_event); network = only "Réessayer"
   const canDecide = waiting && readable && decide.refusal !== 'network' && decide.refusal !== 'stale';
+  // C13: the server refused the person, not the choice: both buttons stay off, the banner says why
+  const selfRefused = decide.refusal === 'self';
 
   const amount: Amount | null =
     s === 'supplier_invoice' && c.bill && c.bill.totalCentimes !== null ? { label: t('bill.total'), centimes: c.bill.totalCentimes }
@@ -639,10 +641,10 @@ export function CheckReview({ checkId, asked }: { checkId: string; asked: Waitin
         <div className="o-statusbar__buttons">
           {canDecide && (
             <>
-              <button type="button" className="o-btn o-btn--primary" disabled={decide.busy || changed} onClick={() => (s === 'company_legal' ? void decide.run(true, null) : setApproving(true))}>
+              <button type="button" className="o-btn o-btn--primary" disabled={decide.busy || changed || selfRefused} onClick={() => (s === 'company_legal' ? void decide.run(true, null) : setApproving(true))}>
                 {t('review.approve')}
               </button>
-              <button type="button" className="o-btn o-btn--secondary" disabled={decide.busy} onClick={() => setRejecting(true)}>
+              <button type="button" className="o-btn o-btn--secondary" disabled={decide.busy || selfRefused} onClick={() => setRejecting(true)}>
                 {t('review.reject')}
               </button>
             </>
