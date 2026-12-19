@@ -10,3 +10,8 @@
   color: var(--design-muted);
   font-size: .875em;
 }
+/* C37: on a labelled card the record's amount reads larger than the other lines (the title row excluded). */
+.o-list[data-phone-cards] .o-list__row[data-labelled] > .o-list__field[data-strong]:not(:nth-child(2)) .mo-money {
+  font-size: var(--mo-text-xl);
+  font-variant-numeric: tabular-nums;
+}
