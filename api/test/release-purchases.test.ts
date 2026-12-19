@@ -183,6 +183,8 @@ describe('release-purchases: end-to-end purchasing flows', () => {
       lines: [{ itemId: L.cat.screw, unitId: L.cat.piece, qty: 4, poLineId }],
     });
     await data('receipts.post', achats, { clientEventId: randomUUID(), receiptId: r1 });
+    // only the received pieces are in stock; the other 6 stay expected (checked just below)
+    expect(Number(await stockQty(L.cat.screw, L.cat.warehouse))).toBe(beforeStock + 4);
     expect(await data('purchase_orders.remaining', achats, { purchaseOrderId: poId })).toEqual([
       expect.objectContaining({ poLineId, orderedQtyBase: '10.000', receivedQtyBase: '4.000', remainingQtyBase: '6.000' }),
     ]);
