@@ -506,8 +506,8 @@ function Cards({ rows, categories, selected, onSelect }: { rows: Row[]; categori
             <span className="o-docs__card-name"><bdi>{r.name}</bdi></span>
             <span className="o-docs__card-tags">
               {tagLabels(categories, r.tagIds).map((t) => (
-                <span key={t.id} className="o-docs__card-tag">
-                  {t.text}
+                <span key={t.id} className="o-docs__card-tag" title={t.text}>
+                  <bdi>{t.name}</bdi>
                 </span>
               ))}
             </span>
@@ -546,7 +546,7 @@ function DocsTable({ rows, categories, selected, state, onSort, onSelect }: { ro
   const label = useLabel();
   const all: ColumnDef<Row>[] = [
     { id: 'name', labelKey: k('columns.document'), widget: 'text', value: (r) => r.name, sort: 'name', grow: true },
-    { id: 'tags', labelKey: k('columns.tags'), widget: 'text', value: (r) => tagLabels(categories, r.tagIds).map((t) => t.text).join(', ') || null, width: 150 },
+    { id: 'tags', labelKey: k('columns.tags'), widget: 'text', value: (r) => tagLabels(categories, r.tagIds).map((t) => t.name).join(', ') || null, width: 150 },
     { id: 'contact', labelKey: k('columns.contact'), widget: 'text', value: () => null, stub: true, width: 72 },
     { id: 'owner', labelKey: k('columns.owner'), widget: 'avatar', value: (r) => r.ownerName, width: 94 },
     { id: 'type', labelKey: k('columns.type'), widget: 'text', value: (r) => label(KIND_KEYS[fileKind(r.mime)]), width: 52 },
