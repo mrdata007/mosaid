@@ -241,6 +241,8 @@ export const REQUEST_FORM: FormDef<SiteRequest, Record<string, never>> = {
   banner: (r) => (r.status === 'refuse' ? { tone: 'danger', labelKey: ck('request.banner.refused'), text: i18n.t('request.banner.refused', { ns: 'chantiers', note: r.decisionNote ?? '' }) } : null),
   smartButtons: requestSmartButtons,
   actions: (r) => requestActions(r),
+  // D14: Commander is the one main button; Transférer takes its place only for who cannot order.
+  onePrimary: true,
   left: [ro('project', (r) => r.projectName), ro('askedBy', (r) => r.askedByName ?? ''), ro('neededOn', (r) => r.neededOn, 'date'), ro('note', (r) => r.note, 'text', (r) => !r?.note)],
   right: [ro('createdAt', (r) => r.createdAt, 'date'), ro('decidedAt', (r) => r.decidedAt, 'date', (r) => !r?.decidedAt), ro('decidedBy', (r) => r.decidedByName ?? '', 'char', (r) => !r?.decidedByName)],
   tabs: [

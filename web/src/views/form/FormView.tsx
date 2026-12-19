@@ -534,7 +534,7 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
           <Statusbar
             links={rec !== null && !busy && def.statusLinks ? <def.statusLinks rec={rec} /> : null}
             actions={barActions}
-            primaryId={taskMenu || pinSave ? primary?.id ?? null : undefined}
+            primaryId={taskMenu || pinSave || def.onePrimary ? primary?.id ?? null : undefined}
             steps={steps}
             current={status}
             busy={busy}
