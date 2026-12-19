@@ -304,6 +304,15 @@
 }
 
 /* ---------- home grid (G-01) ---------- */
+/* F9: placeholder tiles while Home loads */
+.o-home-skeleton__icon {
+  flex: none;
+  inline-size: var(--o-home-icon);
+  block-size: var(--o-home-icon);
+}
+.o-home-skeleton .o-app__caption { inline-size: 100%; }
+html[data-customer] .o-home.o-home-skeleton { padding: var(--mo-s-3); }
+
 .o-home-none .o-btn {
   min-block-size: max(44px, var(--o-btn-h));
 }

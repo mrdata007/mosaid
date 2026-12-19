@@ -11,6 +11,7 @@ import { ErrorBoundary, ErrorState, ToastProvider } from '../views/states/states
 import { showStubs } from '../views/replica';
 import { opKey, useApiClient } from '../api/query';
 import { codeCount, LegacyPermissions, PermissionsProvider, usePermissions, useShellConfig } from './context';
+import { HomeSkeleton } from './HomeSkeleton';
 import { Navbar } from './Navbar';
 import { OwnerNotices } from './OwnerNotices';
 import { AssistantWidget } from '../assistant/AssistantWidget';
@@ -103,7 +104,15 @@ function Frame() {
 
 const LockedGuideLink = lazy(() => import('../onboarding/GuideEntry').then((m) => ({ default: m.LockedGuideLink })));
 
+/** F9: on the two home addresses, the loading state has the shape of the app grid. */
+function useHomeFallback() {
+  const root = useMatch('/');
+  const apps = useMatch('/apps');
+  return root || apps ? <HomeSkeleton /> : undefined;
+}
+
 function PlanGate() {
+  const fallback = useHomeFallback();
   const plan = usePlan();
   const offers = useMatch('/abonnement');
   const guide = useMatch('/premiers-pas');
@@ -119,7 +128,7 @@ function PlanGate() {
     );
   }
   return (
-    <PermissionsProvider>
+    <PermissionsProvider fallback={fallback}>
       <Frame />
     </PermissionsProvider>
   );
@@ -143,6 +152,7 @@ function TrailRecorder() {
 }
 
 export function Shell() {
+  const fallback = useHomeFallback();
   return (
     <ToastProvider>
       <WarmPermissions />
@@ -150,7 +160,7 @@ export function Shell() {
       <Suspense fallback={null}>
         <HistoryTrail />
       </Suspense>
-      <PlanProvider>
+      <PlanProvider fallback={fallback}>
         <PlanGate />
       </PlanProvider>
     </ToastProvider>

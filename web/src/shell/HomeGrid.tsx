@@ -18,9 +18,10 @@ import { Empty } from '../views/states/states';
 import { prefetchApp } from './app-screens';
 import { AppIcon } from './AppIcon';
 import { FinanceName } from './FinanceName';
+import { HomeSkeleton } from './HomeSkeleton';
 import { findPages } from './global-search-pages';
 import './bureau-launcher.css';
-import { legacyCodesFor, useLabel, useLegacyModules, usePermissions, useShellConfig } from './context';
+import { legacyCodesFor, useLabel, useLegacyModules, useLegacyPending, usePermissions, useShellConfig } from './context';
 
 const NO_HIDDEN: ReadonlySet<string> = new Set();
 const ACCUEIL_PATH = '/a/accueil/accueil';
@@ -50,6 +51,7 @@ export function HomeGrid() {
     readPref(`home.start`, null, isStartPref) !== 'apps';
   // 0424: the apps of a module the plan no longer includes, where the company has records (read only)
   const legacy = useLegacyModules();
+  const legacyPending = useLegacyPending();
   const old = apps
     .filter((a) => !shown.some((s) => s.id === a.id))
     .map((a) => ({ app: a, action: firstAction(a, new Set([...granted, ...legacyCodesFor(legacy, a.id)])) }))
@@ -73,6 +75,8 @@ export function HomeGrid() {
   if (ownerDefaultAccueil) return <Navigate to={loc.search ? `${ACCUEIL_PATH}${loc.search}` : ACCUEIL_PATH} replace />;
   // F5: nothing to open. Say why and what to do; no admin contact details exist to show here.
   if (shown.length === 0 && old.length === 0) {
+    // F9: old-plan apps may still be on their way; do not say "nothing" before that read answers.
+    if (legacyPending) return <HomeSkeleton />;
     return (
       <div className="o-home-none">
         <Empty

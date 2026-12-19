@@ -59,7 +59,7 @@ export function codeCount(granted: ReadonlySet<string>): number {
 }
 
 /** Loads me.permissions once; the shell renders only when it is known. Adds the plan tokens (plan.status tier). */
-export function PermissionsProvider({ children }: { children: ReactNode }) {
+export function PermissionsProvider({ children, fallback = <Loading /> }: { children: ReactNode; fallback?: ReactNode }) {
   const client = useApiClient();
   // The shell starts this read beside plan.status (Shell.tsx). A refusal it already got is shown, not asked again.
   const q = useQuery<OpOutput<typeof mePermissions>, ApiFailure>({
@@ -74,7 +74,7 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
   const unknown = plan === null;
   const set = useMemo(() => new Set([...(q.data ?? []), ...planTokens(tier), ...(unknown ? [planLockedToken('unknown')] : [])]), [q.data, tier, unknown]);
   useWarmVerification(set.has('text.check'));
-  if (q.isPending) return <Loading />;
+  if (q.isPending) return fallback;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   return (
     <PermissionsContext.Provider value={set}>
@@ -129,10 +129,16 @@ export const LEGACY_MODULE_APPS: Record<LegacyModules[number]['module'], readonl
 };
 
 const LegacyContext = createContext<LegacyModules>([]);
+const LegacyPendingContext = createContext(false);
 
 /** The locked modules with records (empty on Marchés, while loading, or when the API did not answer). */
 export function useLegacyModules(): LegacyModules {
   return useContext(LegacyContext);
+}
+
+/** True during the first plan.legacy read: the legacy list is not yet known to be empty. */
+export function useLegacyPending(): boolean {
+  return useContext(LegacyPendingContext);
 }
 
 /** The codes of the legacy modules whose apps include `appId`. */
@@ -163,7 +169,9 @@ export function LegacyPermissions({ children }: { children: ReactNode }) {
   if (appId === 'finance' && eligible && access.isPending && !access.isPaused) return <Loading />;
   return (
     <LegacyContext.Provider value={legacy}>
-      <PermissionsContext.Provider value={merged}>{children}</PermissionsContext.Provider>
+      <LegacyPendingContext.Provider value={q.isLoading}>
+        <PermissionsContext.Provider value={merged}>{children}</PermissionsContext.Provider>
+      </LegacyPendingContext.Provider>
     </LegacyContext.Provider>
   );
 }
