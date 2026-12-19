@@ -337,10 +337,13 @@ describe('the run’s Vue d’ensemble and the shop floor', () => {
     const cards = await screen.findAllByRole('article', { name: /Table chêne 180/ });
     expect(cards).toHaveLength(2);
     const card = cards.find((c) => c.textContent?.includes('2026/0001'))!;
-    const busy = await within(card).findByText('Hamid, Rachid');
+    const busy = (await within(card).findByText('Hamid')).closest('li')!;
+    expect(busy).toHaveTextContent('Rachid');
+    // nobody on a step: an empty circle, the word only for screen readers
+    expect(within(card).getAllByText('Personne')[0]).toHaveClass('o-sr-only');
     expect(within(card).getByText('En cours')).toBeInTheDocument();
     expect(within(cards.find((c) => c !== card)!).getByText('En attente')).toBeInTheDocument();
-    expect(busy.closest('li')).toHaveTextContent('Assemblage');
+    expect(busy).toHaveTextContent('Assemblage');
   });
 
   it('Atelier en direct with nothing open: the empty state', async () => {
