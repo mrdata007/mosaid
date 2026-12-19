@@ -409,6 +409,8 @@
     }
   },
   "calendar": {
+    "key": "Légende",
+    "pickDay": "Touchez un jour pour voir ses éléments.",
     "prev": "Précédent",
     "next": "Suivant",
     "today": "Aujourd'hui",

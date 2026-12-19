@@ -52,6 +52,8 @@ export interface AggregateViewDef {
   stub?: true;
 }
 
+import type { Status } from '../../mosaid/Shape';
+
 /** Calendar: a period op (dateFrom, dateTo, filters, search; at most maxDays) returning dated records. */
 export interface CalendarViewDef<Row = unknown> {
   search: SearchDef;
@@ -67,6 +69,8 @@ export interface CalendarViewDef<Row = unknown> {
   date: (row: Row) => string;
   label: (row: Row) => string;
   tone: (row: Row) => BadgeTone;
+  /** The record's status in words and shape (the colour never carries it alone). */
+  status: (row: Row) => { s: Status; labelKey: LabelKey };
 }
 
 /** Activity view: records x activity types, from the caller's own planned activities (activities.mine). */

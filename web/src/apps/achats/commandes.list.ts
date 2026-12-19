@@ -221,6 +221,7 @@ function calendar(list: ListViewDef<typeof purchaseOrdersList>): CalendarViewDef
     date: (r) => r.date,
     label: (r) => i18n.t('calendarLabel', { ns: 'achats', supplier: r.supplierName, number: poNumber(r) }),
     tone: (r) => PO_STATUS[r.status]?.tone ?? 'neutral',
+    status: (r) => PO_STATUS[r.status] ?? PO_STATUS.draft!,
   };
 }
 export const DEMANDES_CALENDAR = calendar(DEMANDES_LIST);

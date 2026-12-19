@@ -179,6 +179,27 @@ describe('calendar (W14)', () => {
     expect(router.state.location.pathname).toMatch(/^\/a\/ventes\/devis\/0{8}-/);
   });
 
+  it('phone: a count and status marks per day, a key, and the tapped day listed with its status in words', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-10-17T10:00:00Z'));
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q === '(width < 48em)', media: q, addEventListener() {}, removeEventListener() {} }));
+    try {
+      const { user, router } = renderView('/a/ventes/devis?view=calendar&f=accepted');
+      const key = await screen.findByRole('list', { name: 'Légende' });
+      expect(key).toHaveTextContent('Bon de commande');
+      expect(document.querySelector('button.o-cal__event')).toBeNull();
+      const days = screen.getAllByRole('button', { name: /2026 : \d+ \(/ });
+      await user.click(days[0]!);
+      expect(days[0]).toHaveAttribute('aria-pressed', 'true');
+      const rows = screen.getAllByRole('button', { name: /\(DV-2026-/ });
+      expect(rows[0]).toHaveTextContent('Bon de commande');
+      await user.click(rows[0]!);
+      expect(router.state.location.pathname).toMatch(/^\/a\/ventes\/devis\/0{8}-/);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('a text search goes to the op: only the quotes of that customer are drawn; a group-by (not drawable) is said not applied', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-10-17T10:00:00Z'));
