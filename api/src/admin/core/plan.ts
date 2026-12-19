@@ -6,11 +6,14 @@ export type PlanStateArg = (typeof PLAN_STATES)[number];
 
 export const TRIAL_DAYS_MIN = 1;
 export const TRIAL_DAYS_MAX = 365;
+/** A trial started or restarted without a number of days: 7 (migration 1577, app.admin_set_plan; the same 7 as
+ * PRICING_TERMS.trialDays and a new company's column default). The database applies it: the API sends NULL. */
+export const TRIAL_DAYS_DEFAULT = 7;
 export const PLAN_NOTE_MAX = 500;
 
 export interface PlanChange {
   state: PlanStateArg;
-  /** trial only: the new trial ends Casablanca-today + N days (default 30 in the database). */
+  /** trial only: the new trial ends Casablanca-today + N days (default 7 in the database, migration 1577). */
   trialDays?: number | null;
 }
 

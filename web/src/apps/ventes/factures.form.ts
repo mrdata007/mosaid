@@ -412,9 +412,9 @@ function ribbonOf(r: Invoice): { labelKey: LabelKey; tone: 'success' } | null {
 }
 
 /** Totals: the server's HT / VAT / TTC; then, with payments.view, the payments and "Montant dû" (never a 0 of ours). */
-export function invoiceTotals(r: Invoice | null): { labelKey: LabelKey; centimes: number; big?: boolean; text?: string; due?: boolean }[] {
+export function invoiceTotals(r: Invoice | null): { labelKey: LabelKey; centimes: number; big?: boolean; text?: string; due?: boolean; keep?: string; deduction?: boolean }[] {
   if (!r) return [];
-  const rows: { labelKey: LabelKey; centimes: number; big?: boolean; text?: string; due?: boolean }[] = r.kind === 'opening' ? [
+  const rows: { labelKey: LabelKey; centimes: number; big?: boolean; text?: string; due?: boolean; keep?: string; deduction?: boolean }[] = r.kind === 'opening' ? [
     { labelKey: k('openingSubtitle'), centimes: r.ttcCentimes, big: true },
   ] : [
     { labelKey: k('totals.ht'), centimes: r.htCentimes },
@@ -430,7 +430,8 @@ export function invoiceTotals(r: Invoice | null): { labelKey: LabelKey; centimes
     rows[1] = { ...rows[1]!, centimes: gross.vatCentimes };
     rows[2] = { labelKey: k('totals.gross'), centimes: gross.ttcCentimes };
     rows.push(
-      ...deductions.map((x) => ({ labelKey: k('totals.deduction'), centimes: x.ttcCentimes, text: depositOfText(x) })),
+      // the deposit's number is drawn whole (a 375 px phone cut "FA-2026-0013" at its hyphens: T5)
+      ...deductions.map((x) => ({ labelKey: k('totals.deduction'), centimes: x.ttcCentimes, text: depositOfText(x), deduction: true, ...(x.displayNumber ? { keep: x.displayNumber } : {}) })),
       { labelKey: k(refundsDeposit(r) ? 'totals.netRefund' : 'totals.net'), centimes: r.ttcCentimes, big: true },
     );
   } else if (r.kind !== 'opening' && refundsDeposit(r)) {

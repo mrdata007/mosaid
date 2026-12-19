@@ -450,6 +450,13 @@
   justify-content: flex-end;
 }
 
+/* Visual audit A28 / B41 / C08: the Nouveau button never touches the page title or the record's trail beside it */
+@media (width >= 48em) {
+  .o-cp__start {
+    column-gap: var(--mo-s-3);
+  }
+}
+
 @media (width < 48em) {
   .o-cp {
     grid-template-columns: minmax(0, 1fr) auto;

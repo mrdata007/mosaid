@@ -73,6 +73,19 @@ describe('Bureau', () => {
     rerender(<DocumentFrame rows={[{ name: 'Total TTC', big: true, centimes: 2366231245 }]}><article /></DocumentFrame>);
     expect(within(screen.getByRole('complementary')).getByText('23 662 312,45 DH')).toHaveAttribute('dir', 'ltr');
   });
+  it('T5: a deposit row keeps its document number whole and is marked as a deduction', () => {
+    const rows = [{ name: 'Montant TTC :', centimes: 1200000 }, { name: 'Acompte FA-2026-0013 du 01/12/2026', centimes: -360000, keep: 'FA-2026-0013', deduction: true }, { name: 'Net à payer :', centimes: 840000, big: true }];
+    const { container } = render(<DocumentFrame rows={rows}><article /></DocumentFrame>);
+    const keep = container.querySelector('.o-totals__keep')!;
+    expect(keep.textContent).toBe('FA-2026-0013');
+    expect(keep.closest('dt')!.textContent).toBe('Acompte FA-2026-0013 du 01/12/2026');
+    expect(container.querySelectorAll('.o-totals__row[data-deduction]')).toHaveLength(1);
+    // a keep that is not in the label: the label alone, unchanged
+    const { container: other } = render(<DocumentFrame rows={[{ name: 'TVA', centimes: 1, keep: 'X-1' }, { name: 'TTC', centimes: 1, big: true }]}><article /></DocumentFrame>);
+    expect(other.querySelector('.o-totals__keep')).toBeNull();
+    expect(readFileSync(resolve(__dirname, 'bureau.css'), 'utf8')).toMatch(/\.o-totals__keep\s*\{\s*white-space:\s*nowrap;/);
+  });
+
   it('opens the editor breakdown without replacing the current input or altering the stored figures', () => {
     const rows = [{ name: 'HT', centimes: 1000 }, { name: 'TVA', centimes: 200 }, { name: 'TTC', centimes: 1200, big: true }];
     render(<DocumentFrame rows={rows}><input defaultValue="3" /></DocumentFrame>);

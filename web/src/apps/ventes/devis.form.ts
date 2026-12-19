@@ -204,7 +204,18 @@ export function useSalesVatOptions(): Option[] {
 
 /** VAT 2026: a line's choices, its own saved rate kept so it still reads (the banner asks to change it). */
 export function useSalesVatLineOptions(line: { vatRateBp: string | null }): Option[] {
-  return vatOptionsFor(useVatOptions(), null, { keep: line.vatRateBp });
+  return withLineRate(vatOptionsFor(useVatOptions(), null, { keep: line.vatRateBp }), line.vatRateBp);
+}
+
+/**
+ * T5 (2026-12-18): a saved line always reads its rate, as a TVA chip, even when the company's rate list does not hold
+ * it (switched off, not loaded yet): "TVA 10 %" was missing while 20 % showed. Display only: the rate is the line's own.
+ */
+export function withLineRate(options: Option[], rate: string | null): Option[] {
+  if (rate === null || rate === '' || options.some((o) => o.value === rate)) return options;
+  const bp = Number(rate);
+  if (!Number.isInteger(bp) || bp < 0) return options;
+  return [...options, { value: rate, label: formatVatOptionLabel({ rateBp: bp, label: null }) }];
 }
 
 export { useCustomerBlock } from './customer-address';

@@ -248,7 +248,7 @@ export const COMMANDE_FORM: FormDef<Order, OrderDraft, OrderLine> = {
     // widths as measured (V-03 §5)
     columns: [
       { id: 'product', labelKey: 'ventes:commandeForm.line.product', widget: 'many2one', width: 112, wrap: true, get: (l) => l.item, useDisplay: (l) => useItemName(l.item?.value ?? null) || l.item?.label || '' },
-      { id: 'description', labelKey: 'ventes:commandeForm.line.description', widget: 'char', width: 100, wrap: true, get: (l) => l.description },
+      { id: 'description', labelKey: 'ventes:commandeForm.line.description', widget: 'char', wrap: true, get: (l) => l.description },
       { id: 'qty', labelKey: 'ventes:commandeForm.line.qty', widget: 'number', width: 70, get: (l) => l.qty },
       { id: 'delivered', labelKey: 'ventes:commandeForm.line.delivered', widget: 'number', width: 64, get: (l) => l.delivered },
       { id: 'invoiced', labelKey: 'ventes:commandeForm.line.invoiced', widget: 'number', width: 60, get: (l) => l.invoiced },

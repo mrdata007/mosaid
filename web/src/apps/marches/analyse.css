@@ -72,3 +72,9 @@
     padding: 8px;
   }
 }
+
+/* visual audit T2 (C02, C03): the result tables scroll sideways on a phone with the group (or date) column kept in
+   view; that kept column is painted in the page colour the tables sit on */
+.o-mp-analyse__tab .mo-tfit {
+  --mo-tfit-bg: var(--o-color-page);
+}

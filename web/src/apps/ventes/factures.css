@@ -178,9 +178,10 @@
   border: 0;
 }
 
+/* visual audit T2 (B11): the unit ("Unité de base") and the price keep room for their whole text; the label gives way */
 .o-new-invoice__line {
   display: grid;
-  grid-template-columns: minmax(8rem, 1.2fr) minmax(8rem, 2fr) 5rem minmax(8rem, 1fr) 7rem minmax(6rem, 0.9fr) auto;
+  grid-template-columns: minmax(8rem, 1.2fr) minmax(8rem, 1.6fr) 5rem minmax(9rem, 1fr) minmax(7rem, 1fr) minmax(7rem, 0.9fr) auto;
   align-items: center;
   gap: var(--mo-s-2);
 }
@@ -215,6 +216,33 @@
   margin: 0;
   color: var(--o-color-text-strong);
   font-style: italic;
+}
+
+/* visual audit T2 (B11): a tablet (768 to 1023 px) has no room for the six fields side by side: each line takes two
+   rows (Article and Libellé, then Quantité, Unité, Prix unitaire and TVA), each field with its label above it. */
+@media (48em <= width < 64em) {
+  .o-new-invoice__head {
+    display: none;
+  }
+
+  .o-new-invoice__line {
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    padding-block-end: var(--mo-s-2);
+    border-block-end: var(--o-hairline) solid var(--o-color-border);
+  }
+
+  .o-new-invoice__line > .o-new-invoice__cell:nth-child(-n + 2) {
+    grid-column: span 2;
+  }
+
+  .o-new-invoice__line > :nth-child(7) {
+    grid-column: 1 / -1;
+    justify-self: end;
+  }
+
+  .o-new-invoice__cell-label {
+    display: block;
+  }
 }
 
 /* Phone: one field under the other, no sideways scroll. */

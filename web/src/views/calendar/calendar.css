@@ -147,6 +147,26 @@
   border-radius: 50%;
 }
 
+/* Visual audit A4: in a phone's narrow cell the centred day number ran under the week number ("28" showed "8"):
+   the week number shrinks to its digits and every day number goes to the cell's end corner. */
+@media (width < 48em) {
+  .o-cal__week-no {
+    inline-size: auto;
+    padding-inline: var(--o-hairline);
+  }
+
+  .o-cal__cell > .o-cal__day-no {
+    align-self: flex-end;
+  }
+}
+
+/* Visual audit A6: French text in a mirrored calendar keeps its own order ("DIM." not ".DIM", "+3 de plus") */
+.o-cal__day-head,
+.o-cal__event,
+.o-cal__more {
+  unicode-bidi: plaintext;
+}
+
 .o-cal__day-no[data-muted] {
   color: var(--o-color-cal-muted);
 }

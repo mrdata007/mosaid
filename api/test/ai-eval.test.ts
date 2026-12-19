@@ -9,7 +9,7 @@ import { afterAll, describe, expect, it } from 'vitest';
 import { assertSafeEnv, argsMatch, failureCounts, failureLabel, FIXTURE_ROOT, LANGS, loadSuite, monthlyCost, renderReport, runEval, scoreCase, type EvalCase, type EvalTarget } from '../src/ai/eval/harness.js';
 import { googleAdapter, type HttpFetch } from '../src/ai/router/adapters/google.js';
 import { fakeAdapter, textAnswer } from '../src/ai/router/adapters/fake.js';
-import { DEFAULT_PRICES } from '../src/ai/router/routes.js';
+import { DEFAULT_PRICES, THINKING_OUTPUT_CAP } from '../src/ai/router/routes.js';
 import { FORBIDDEN_TOOL } from '../src/ai/router/router.js';
 import { AdapterError, type ChatAnswer } from '../src/ai/router/types.js';
 import { main, oracleAdapters, parseArgs, parseTarget } from '../src/cli/ai-eval.js';
@@ -186,14 +186,15 @@ describe('CLI', () => {
       expect(() => parseTarget(bad)).toThrow(/^invalid_input/);
     }
     expect(parseArgs([]).targets.map((t) => t.label)).toEqual([
-      'google:gemini-4-neon', 'google:gemini-4-hydrogen?thinkingLevel=low', 'google:gemini-helium?thinkingLevel=low',
-      'google:gemini-helium?thinkingLevel=medium&maxOutputTokens=2048', 'google:gemini-helium?thinkingLevel=xhigh&maxOutputTokens=8192',
+      'google:gemini-4-neon', 'google:gemini-4-hydrogen?thinkingLevel=low', 'google:gemini-helium?thinkingLevel=low&maxOutputTokens=2048',
+      'google:gemini-helium?thinkingLevel=medium&maxOutputTokens=4096', 'google:gemini-helium?thinkingLevel=xhigh&maxOutputTokens=16384',
       'bedrock:global.amazon.ergo-1.0?reasoningEffort=low',
     ]);
     expect(parseArgs([]).targets.find((t) => t.model === 'gemini-helium')).toMatchObject({ provider: 'google', options: { thinkingLevel: 'low' } });
-    // 2026-12-18 (Ali): Pro and Marchés levels, each with its production cap (routes.ts THINKING_OUTPUT_CAP).
+    // 2026-12-18 (Ali): every plan's level with its production cap (routes.ts THINKING_OUTPUT_CAP, "bigger answer budgets").
     const helium = parseArgs([]).targets.filter((t) => t.model === 'gemini-helium').map((t) => t.options);
-    expect(helium).toEqual([{ thinkingLevel: 'low' }, { thinkingLevel: 'medium', maxOutputTokens: 2048 }, { thinkingLevel: 'xhigh', maxOutputTokens: 8192 }]);
+    expect(helium).toEqual([{ thinkingLevel: 'low', maxOutputTokens: 2048 }, { thinkingLevel: 'medium', maxOutputTokens: 4096 }, { thinkingLevel: 'xhigh', maxOutputTokens: 16384 }]);
+    for (const o of helium) expect(o.maxOutputTokens).toBe(THINKING_OUTPUT_CAP[o.thinkingLevel!]);
   });
 
   it('FAKE run end to end writes the report; --real needs --yes, then keys; a database URL stops everything', async () => {

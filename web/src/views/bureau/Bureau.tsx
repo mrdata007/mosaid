@@ -74,15 +74,23 @@ export function ListSummary({ count, totals, allowed, only, collapseNet }: {
 }
 
 /** `pending`: no amount yet, a line must be fixed first (« à corriger », muted): the totals area keeps its place. */
-export type AmountRow = { name: string; centimes: number; big?: boolean; due?: boolean; pending?: boolean };
+/** `keep`: a document number inside `name` drawn whole (never cut at its hyphens); `deduction`: a deposit taken off. */
+export type AmountRow = { name: string; centimes: number; big?: boolean; due?: boolean; pending?: boolean; keep?: string; deduction?: boolean };
+
+/** The label, its `keep` part in an unbreakable span (the words around it still wrap; the language's word order kept). */
+function RowName({ name, keep }: { name: string; keep?: string }) {
+  const at = keep ? name.indexOf(keep) : -1;
+  if (!keep || at < 0) return <>{name}</>;
+  return <>{name.slice(0, at)}<span className="o-totals__keep">{keep}</span>{name.slice(at + keep.length)}</>;
+}
 
 export function RecordTotals({ rows, card, editor }: { rows: AmountRow[]; card: boolean; editor?: boolean }) {
   const { t } = useTranslation('views');
   const [expanded, setExpanded] = useState(false);
   const compact = editor && rows.length > 1 && rows.filter(r => r.big).length === 1;
   const list = <dl className="o-totals">
-    {rows.map((x, i) => <div key={i} className="o-totals__row" data-big={x.big || undefined} data-due={x.due || undefined} data-pending={x.pending || undefined}>
-      <dt>{x.name}</dt>
+    {rows.map((x, i) => <div key={i} className="o-totals__row" data-big={x.big || undefined} data-due={x.due || undefined} data-pending={x.pending || undefined} data-deduction={x.deduction || undefined}>
+      <dt><RowName name={x.name} keep={x.keep} /></dt>
       <dd style={card && x.big ? { ['--bureau-chars' as string]: (x.pending ? t('bureau.toFix') : formatMoney(x.centimes)).length } : undefined}>
         {x.pending ? t('bureau.toFix') : <Money centimes={x.centimes} />}
       </dd>

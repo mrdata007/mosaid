@@ -221,6 +221,9 @@ describe('final invoice: deductions', () => {
       ['ventes:factureForm.totals.deduction', -300000, 'Acompte FA-2026-0010 du 17/11/2026', false],
       ['ventes:factureForm.totals.net', 1404000, null, true],
     ]);
+    // T5: the deposit row is marked (phone: one column) and its number is kept whole
+    expect(invoiceTotals(r).find((x) => x.deduction)).toMatchObject({ keep: 'FA-2026-0010', text: 'Acompte FA-2026-0010 du 17/11/2026' });
+    expect(invoiceTotals(r).filter((x) => x.deduction)).toHaveLength(1);
   });
 
   it('deduction lines are never typed, sent back nor copied', () => {
