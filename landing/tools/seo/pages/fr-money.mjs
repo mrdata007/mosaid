@@ -35,7 +35,7 @@ const EXTRA = {
         id: 'exemple', h2: 'Exemple : un devis, deux livraisons, un paiement partiel', toc: 'Exemple',
         body: `<p>Voici le parcours d’une vente dans un atelier, avec des chiffres inventés pour l’exemple. Le devis est de 48 000 DH hors taxes, avec une TVA à 20 %.</p>
 <ol><li><strong>Devis accepté</strong> : il devient une commande, sans ressaisie des lignes.</li><li><strong>Première livraison</strong> : un bon de livraison pour 30 000 DH HT de marchandise.</li><li><strong>Première facture</strong> : elle reprend ce qui a été livré, soit 30 000 DH HT, 6 000 DH de TVA et 36 000 DH TTC.</li><li><strong>Paiement partiel</strong> : le client remet un chèque de 20 000 DH ; la facture montre un reste dû de 16 000 DH.</li><li><strong>Seconde livraison et seconde facture</strong> : 18 000 DH HT, 3 600 DH de TVA, 21 600 DH TTC.</li></ol>
-<p>Les deux factures s’additionnent à 57 600 DH TTC, le total du devis. Sur l’écran du client, vous voyez d’un coup d’œil ce qui est payé et ce qui reste dû. Les factures d’acompte arrivent bientôt dans Mosaid.</p>`,
+<p>Les deux factures s’additionnent à 57 600 DH TTC, le total du devis. Sur l’écran du client, vous voyez d’un coup d’œil ce qui est payé et ce qui reste dû. Les factures d’acompte sont aussi disponibles : depuis le bon de commande, vous facturez une avance, puis chaque facture suivante la déduit automatiquement.</p>`,
       }],
       impayes: [{
         id: 'choisir', h2: 'Comment choisir un logiciel de facturation au Maroc ?', toc: 'Bien choisir',
@@ -55,7 +55,7 @@ const EXTRA = {
     faq: [
       ['Combien coûte un logiciel de facturation au Maroc avec Mosaid ?', 'Basic coûte 299 DH HT par mois pour 1 à 2 utilisateurs. Vous pouvez établir des devis, factures et avoirs et suivre les impayés. L’essai de 7 jours inclut 200 Crédits IA, sans carte bancaire.'],
       ['Mosaid ajoute-t-il la TVA automatiquement ?', 'Les documents de vente proposent les taux courants (20 %, 10 % et 0 %) et calculent les montants. Vous choisissez le taux de chaque ligne, puis un résumé donne la TVA du mois, collectée et déductible. La déclaration se fait sur le service en ligne de la DGI, par vous ou votre comptable.'],
-      ['Peut-on facturer un acompte puis le solde ?', 'Pas encore : la facture d’acompte est « Bientôt » dans Mosaid. Aujourd’hui, vous facturez ce qui a été livré, livraison par livraison, et vous enregistrez les paiements partiels sur la facture, qui montre le reste à payer.'],
+      ['Peut-on facturer un acompte puis le solde ?', 'Oui. Depuis un bon de commande client, vous émettez une facture d’acompte, en pourcentage ou en montant TTC. Les factures suivantes du même bon de commande déduisent automatiquement l’acompte validé, jusqu’au solde. Vous pouvez aussi facturer livraison par livraison et enregistrer les paiements partiels sur la facture, qui montre le reste à payer.'],
       ['Puis-je reprendre mes clients et mes factures depuis Excel ?', 'Oui. Les clients, les articles et les factures encore ouvertes s’importent depuis Excel ou CSV, avec un contrôle avant validation.'],
     ],
   },

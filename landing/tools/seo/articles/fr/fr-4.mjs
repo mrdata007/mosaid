@@ -295,7 +295,7 @@ export default [
       },
       {
         id: 'mosaid', h2: 'Où en est Mosaid sur l’IA', toc: 'Mosaid',
-        body: `<p>La lecture automatique des factures par l’IA n’est pas activée aujourd’hui : la facture fournisseur se saisit à la main, avec sa photo ou son PDF joint, et la boîte de réception conserve les pièces envoyées. Un avis de l’IA sur un dossier d’appel d’offres existe en pilote, activé à la demande, dans la formule Marchés. Un assistant IA ne fait pas partie de l’offre aujourd’hui. Avant d’activer un pilote, demandez où les documents sont traités. Voir <a href="ia-pour-les-entreprises.html">l’IA pour les entreprises</a>.</p>`,
+        body: `<p>La lecture automatique des factures par l’IA n’est pas activée aujourd’hui : la facture fournisseur se saisit à la main, avec sa photo ou son PDF joint, et la boîte de réception conserve les pièces envoyées. Un avis de l’IA sur un dossier d’appel d’offres existe en pilote, activé à la demande, dans la formule Marchés. L’assistant Mosaid IA, une fois activé dans Paramètres, répond aux questions du propriétaire et des administrateurs sur les chiffres de l’entreprise, à partir des données qu’ils ont le droit de voir ; ce qu’il prépare reste une proposition qu’une personne accepte, et la paie reste hors de sa portée. Les connecteurs Claude et ChatGPT sont prêts de notre côté : ils suivent les droits de la personne connectée et ne peuvent rien valider ni payer d’eux-mêmes ; l’option « Connecteurs IA autorisés » est désactivée par défaut et son activation par le propriétaire est en cours d’ouverture dans l’application. Avant d’activer un pilote, demandez où les documents sont traités. Voir <a href="ia-pour-les-entreprises.html">l’IA pour les entreprises</a>.</p>`,
       },
     ],
     faq: [

@@ -296,7 +296,7 @@ ${table(
       id: 'mosaid',
       h2: 'Et dans Mosaid ?',
       toc: 'Dans Mosaid',
-      body: `<p>Mosaid fait vos devis, commandes et factures numérotées sans trou, et suit les règlements et les impayés. La facture d’acompte dans Mosaid : <strong>Bientôt</strong>. En attendant, ce modèle Excel fait le calcul. Voir le <a href="comptabilite-facturation-maroc.html">logiciel de facturation au Maroc</a>.</p>`,
+      body: `<p>Mosaid fait vos devis, commandes et factures numérotées sans trou, et suit les règlements et les impayés. La facture d’acompte dans Mosaid : <strong>Disponible</strong>, depuis le bon de commande, avec la déduction automatique sur les factures suivantes. Ce modèle Excel reste utile pour faire le calcul à la main. Voir le <a href="comptabilite-facturation-maroc.html">logiciel de facturation au Maroc</a>.</p>`,
     },
   ],
   faq: [
@@ -304,7 +304,7 @@ ${table(
     ['Faut-il un numéro de facture spécial pour l’acompte ?', 'Non. C’est une facture : elle prend le numéro suivant de votre série continue (article 145-III du CGI : factures pré-numérotées tirées d’une série continue). Par usage courant, la facture de solde rappelle son numéro et sa date.'],
   ],
   sources: [SOURCES.cgi('article 95 (fait générateur de la TVA)', 174), SOURCES.cgi('article 99 (taux normal de la TVA)', 178), SOURCES.cgi('article 145-III (mentions des factures)', 271)],
-  end: ['Faites vos devis et factures dans Mosaid', `Devis, commandes, factures numérotées sans trou, règlements et impayés suivis. Facture d’acompte : bientôt. ${TRIAL}`],
+  end: ['Faites vos devis et factures dans Mosaid', `Devis, commandes, factures numérotées sans trou, règlements et impayés suivis. Facture d’acompte : disponible. ${TRIAL}`],
 };
 
 const AVOIR = {
