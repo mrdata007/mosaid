@@ -661,7 +661,8 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
         id: 'product',
         labelKey: k('line.product'),
         widget: 'many2one',
-        width: 190,
+        width: 130,
+        wrap: true,
         get: (l) => l.item,
         // another item: its own unit (the database takes the item's base unit when none is given)
         set: (l, v) => {
@@ -684,6 +685,7 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
         id: 'description',
         labelKey: k('line.description'),
         widget: 'char',
+        wrap: true,
         get: (l) => l.description,
         set: (l, v) => edited(l, { description: String(v), descriptionKept: false }),
         useMark: (l) => (l.descriptionKept ? i18n.t('factureForm.descriptionKept', { ns: 'ventes' }) : null),
