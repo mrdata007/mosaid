@@ -75,7 +75,8 @@ html[data-customer] [data-bureau="list"][data-list^="compta."] {
         white-space: normal;
       }
     }
-    .o-list[data-phone-cards] .o-list__row {
+    /* labelled cards (phoneOrder) keep their own full-width column */
+    .o-list[data-phone-cards] .o-list__row:not([data-labelled]) {
       grid-template-columns: var(--bureau-hit) minmax(0, 1fr) minmax(0, 1fr);
       column-gap: var(--mo-s-2);
       :is([data-col="supplier"], [data-col="customer"]) { grid-area: 1 / 2; }

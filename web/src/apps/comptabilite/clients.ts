@@ -196,6 +196,7 @@ function paymentsListDef(direction: Direction) {
     banner: JournalFilters,
     op: direction === 'in' ? paymentsList : supplierPaymentsList,
     key: `compta.paiements.${direction}.list`,
+    phoneOrder: ['partner', 'amount', 'status', 'date', 'number', 'method', 'instrument'],
     rowId: (r: PaymentRow) => r.id,
     columns: [
       { id: 'date', labelKey: p('columns.date'), widget: 'date', value: (r: PaymentRow) => r.paidOn, sort: 'date', width: 92 },
