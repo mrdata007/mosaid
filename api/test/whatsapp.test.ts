@@ -5,6 +5,7 @@ import { createHmac, randomBytes } from 'node:crypto';
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { Writable } from 'node:stream';
 import Fastify from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
@@ -26,7 +27,6 @@ import {
   extractInboundWebhookMessages,
   extractVerificationCode,
   keyedPhoneHash,
-  maskVerifyToken,
   normalizeWaPhoneE164,
   registerWhatsAppWebhookRoutes,
   timingSafeEqualStrings,
@@ -272,11 +272,11 @@ describe('WhatsApp webhook pure helpers', () => {
     expect(timingSafeEqualStrings('abc', 'abcd')).toBe(false);
   });
 
-  it('detects capture mode from FR/EN/AR captions; uncaptioned PDF -> invoice, image -> null', () => {
-    expect(detectCaptureMode(null)).toBeNull();
-    expect(detectCaptureMode(null, 'image/jpeg')).toBeNull();
-    expect(detectCaptureMode(null, 'image/png')).toBeNull();
-    expect(detectCaptureMode('Voici une photo sans mot-clé', 'image/jpeg')).toBeNull();
+  it('detects capture mode from FR/EN/AR captions; uncaptioned PDF -> invoice, image -> handwritten', () => {
+    expect(detectCaptureMode(null)).toBe('handwritten');
+    expect(detectCaptureMode(null, 'image/jpeg')).toBe('handwritten');
+    expect(detectCaptureMode(null, 'image/png')).toBe('handwritten');
+    expect(detectCaptureMode('Voici une photo sans mot-clé', 'image/jpeg')).toBe('handwritten');
     expect(detectCaptureMode(null, 'application/pdf')).toBe('invoice');
     expect(detectCaptureMode('Document reçu ce matin', 'application/pdf')).toBe('receipt');
     expect(detectCaptureMode('Ticket essence')).toBe('receipt');
@@ -292,12 +292,7 @@ describe('WhatsApp webhook pure helpers', () => {
     expect(detectCaptureMode('ملاحظة مهمة')).toBe('handwritten');
   });
 
-  it('masks verify tokens, uses keyed HMAC for phone log hashes, and extracts verification codes', () => {
-    expect(maskVerifyToken(TEST_VERIFY_TOKEN)).toBe('***6789');
-    expect(maskVerifyToken(TEST_VERIFY_TOKEN)).not.toContain(TEST_VERIFY_TOKEN);
-    expect(maskVerifyToken('ab')).toBe('****');
-    expect(maskVerifyToken(undefined)).toBe('[absent]');
-
+  it('uses keyed HMAC for phone log hashes and extracts verification codes', () => {
     const h1 = keyedPhoneHash('+212612345678', 'key-a');
     const h2 = keyedPhoneHash('+212612345678', 'key-b');
     expect(h1).toHaveLength(12);
@@ -367,8 +362,20 @@ describe('WhatsApp webhook HTTP + PGlite integration (FakeWhatsAppProvider only)
     phoneNumberId?: string;
     scanner?: MalwareScanner;
     withSibling?: boolean;
+    logChunks?: string[];
   } = {}) {
-    const app = Fastify({ logger: false });
+    const logger = over.logChunks
+      ? {
+          level: 'warn',
+          stream: new Writable({
+            write(chunk, _enc, cb) {
+              over.logChunks!.push(chunk.toString('utf8'));
+              cb();
+            },
+          }),
+        }
+      : false;
+    const app = Fastify({ logger });
     if (over.withSibling) {
       app.post('/sibling', async (req) => ({ parsed: req.body }));
     }
@@ -393,10 +400,8 @@ describe('WhatsApp webhook HTTP + PGlite integration (FakeWhatsAppProvider only)
     masterKey = parseMasterKey(randomBytes(32).toString('base64'), 'k1')!;
     fakeProvider = new FakeWhatsAppProvider();
 
-    // Simulate S1A migration 1579 columns for full end-to-end testing
+    // Turn capture_on ON (columns come from 1579_capture.sql) and ensure inbox.submit
     await t.asAdmin(async (q) => {
-      await q(`ALTER TABLE public.companies ADD COLUMN capture_on boolean NOT NULL DEFAULT false`);
-      await q(`ALTER TABLE public.inbox_items ADD COLUMN capture_mode text`);
       await q(`UPDATE public.companies SET capture_on = true WHERE id = $1::uuid`, [co.co.companyId]);
       await q(
         `INSERT INTO public.role_permissions (company_id, role_id, permission_code)
@@ -408,7 +413,8 @@ describe('WhatsApp webhook HTTP + PGlite integration (FakeWhatsAppProvider only)
       );
     });
 
-    const [created] = await t.asUser(co.as('owner'), (q) =>
+    // Self-service link: ventes links their own phone
+    const [created] = await t.asUser(co.as('ventes'), (q) =>
       q<{ r: { verifyCode: string; status: string; active: boolean } }>(
         'SELECT app.whatsapp_sender_link_set($1::uuid, $2::text) AS r',
         [co.co.userIds.ventes, senderPhone],
@@ -433,12 +439,28 @@ describe('WhatsApp webhook HTTP + PGlite integration (FakeWhatsAppProvider only)
     expect(r503.statusCode).toBe(503);
     await unconfigured.close();
 
-    const app = await buildWebhookApp();
+    const logChunks: string[] = [];
+    const app = await buildWebhookApp({ logChunks });
+    const submittedBadToken = 'ZQXJ92-WRONG-TOKEN-7419';
     const rBad = await app.inject({
       method: 'GET',
-      url: `${WHATSAPP_WEBHOOK_ROUTE}?hub.mode=subscribe&hub.verify_token=wrong&hub.challenge=abc123`,
+      url: `${WHATSAPP_WEBHOOK_ROUTE}?hub.mode=subscribe&hub.verify_token=${submittedBadToken}&hub.challenge=abc123`,
     });
     expect(rBad.statusCode).toBe(403);
+
+    // Logs must record verify_token_mismatch with ZERO characters from the submitted token
+    const mismatchLogs = logChunks
+      .join('')
+      .trim()
+      .split('\n')
+      .filter(Boolean)
+      .map((line) => JSON.parse(line) as Record<string, unknown>)
+      .filter((entry) => entry.code === 'verify_token_mismatch');
+    expect(mismatchLogs.length).toBe(1);
+    const mismatchJson = JSON.stringify(mismatchLogs[0]);
+    expect(mismatchLogs[0]).not.toHaveProperty('token');
+    expect(mismatchJson).not.toContain('7419');
+    expect(mismatchJson).not.toContain(submittedBadToken);
 
     const rMode = await app.inject({
       method: 'GET',
@@ -762,7 +784,7 @@ describe('WhatsApp webhook HTTP + PGlite integration (FakeWhatsAppProvider only)
     await app.close();
   });
 
-  it('maps uncaptioned PDF -> invoice and uncaptioned image -> NULL', async () => {
+  it('maps uncaptioned PDF -> invoice and uncaptioned image -> handwritten', async () => {
     const app = await buildWebhookApp();
     fakeProvider.seedMedia('m-uncap-pdf', { bytes: Buffer.concat([VALID_PDF, Buffer.from('%u1')]), reportedMime: 'application/pdf' });
     fakeProvider.seedMedia('m-uncap-img', { bytes: Buffer.concat([VALID_JPEG, Buffer.from('-uncap')]), reportedMime: 'image/jpeg' });
@@ -805,7 +827,7 @@ describe('WhatsApp webhook HTTP + PGlite integration (FakeWhatsAppProvider only)
       `),
     );
     expect(rows).toEqual([
-      { provider_message_id: 'wamid.uncap.img', capture_mode: null },
+      { provider_message_id: 'wamid.uncap.img', capture_mode: 'handwritten' },
       { provider_message_id: 'wamid.uncap.pdf', capture_mode: 'invoice' },
     ]);
     await app.close();

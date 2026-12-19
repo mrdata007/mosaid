@@ -77,13 +77,6 @@ export function timingSafeEqualStrings(a: string, b: string): boolean {
   return timingSafeEqual(ha, hb);
 }
 
-/** Masks hub.verify_token so the full secret is never written to logs or errors. */
-export function maskVerifyToken(token: string | null | undefined): string {
-  if (!token) return '[absent]';
-  if (token.length <= 4) return '****';
-  return `***${token.slice(-4)}`;
-}
-
 /** Keyed HMAC-SHA256 prefix for correlating phone numbers in logs without plain SHA-256. */
 export function keyedPhoneHash(phoneE164: string, key: string): string {
   return createHmac('sha256', key).update(phoneE164, 'utf8').digest('hex').slice(0, 12);
@@ -118,12 +111,13 @@ export function extractVerificationCode(text: string | null | undefined): string
 
 /**
  * Detects Capture mode from an optional caption keyword (FR / EN / AR MSA).
- * When no keyword matches: uncaptioned PDFs -> `'invoice'`, uncaptioned images -> `null` (standard inbox triage).
+ * When no keyword matches: PDFs -> `'invoice'`, non-PDF images -> `'handwritten'`
+ * (safe non-financial default that still lands in "À valider").
  */
 export function detectCaptureMode(
   caption: string | null | undefined,
   mime?: string | null,
-): WhatsAppCaptureMode | null {
+): WhatsAppCaptureMode {
   if (caption) {
     const norm = caption
       .toLowerCase()
@@ -144,7 +138,7 @@ export function detectCaptureMode(
     }
   }
   if (mime === 'application/pdf') return 'invoice';
-  return null;
+  return 'handwritten';
 }
 
 function sanitizeCaption(raw: unknown): string | null {
@@ -319,7 +313,7 @@ export function registerWhatsAppWebhookRoutes(app: FastifyInstance, deps: WhatsA
           !timingSafeEqualStrings(token, deps.verifyToken)
         ) {
           req.log.warn(
-            { code: 'verify_token_mismatch', token: maskVerifyToken(token) },
+            { code: 'verify_token_mismatch' },
             'whatsapp_webhook_verify_failed',
           );
           return reply.code(403).send({ code: 'forbidden' });
@@ -466,7 +460,7 @@ export function registerWhatsAppWebhookRoutes(app: FastifyInstance, deps: WhatsA
             continue; // bad MIME / >5MB / empty / infected -> silent 200 (never stored)
           }
 
-          // 8. Detect capture mode from caption keyword; uncaptioned PDF -> 'invoice', uncaptioned image -> null.
+          // 8. Detect capture mode from caption keyword; uncaptioned PDF -> 'invoice', uncaptioned image -> 'handwritten'.
           const mode = detectCaptureMode(msg.caption, validated.mime);
 
           // 9. Atomically register encrypted file + ingest idempotently into inbox_items

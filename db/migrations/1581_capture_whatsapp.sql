@@ -1,30 +1,33 @@
--- 1580: Capture Slice 2 — WhatsApp Business Cloud API sender links, inbound dedup, and ingest.
+-- 1581: Capture Slice 2 — WhatsApp Business Cloud API sender links, inbound dedup, and ingest.
 -- REVIEW STOP: SECURITY - second review (external webhook ingest, phone identity binding, RLS, RH wall).
 --
--- Decoupling note relative to 1579_capture.sql (feat/capture-s1-backend):
+-- Integration with 1579_capture.sql:
 --   - Does NOT duplicate companies.capture_on, inbox_items.capture_mode, or public.capture_results.
---   - Reads companies.capture_on via coalesce((to_jsonb(c)->>'capture_on')::boolean, false) so it
---     applies cleanly on origin/main (fail-closed false when 1579 is absent) and enforces the live
---     switch automatically once 1579 is present.
---   - Writes inbox_items.capture_mode at INSERT time when the column exists on public.inbox_items.
---   - After rebasing onto S1A (1579), reviewers may optionally simplify those two checks to direct
---     column references (c.capture_on / capture_mode).
+--   - Reads companies.capture_on directly (defaults to false, fail-closed).
+--   - Writes inbox_items.capture_mode directly at INSERT time.
 --
 -- Security invariants:
---   - Proof of phone ownership: app.whatsapp_sender_link_set creates a 'pending' link (active=false)
---     with a 15-minute one-time CSPRNG verification code (stored only as SHA-256 hex). Only when that
---     exact WhatsApp phone sends the code back via POST /webhooks/whatsapp does auth.whatsapp_verify_link
---     flip the link to status='verified', active=true.
+--   - Strictly self-service proof of phone ownership: app.whatsapp_sender_link_set(p_user_id, p_phone_e164)
+--     requires p_user_id = app.current_user_id() AND app.require_permission('inbox.submit'). No manager
+--     can ever create/rotate a link or receive a verification code for another member.
+--   - Calling app.whatsapp_sender_link_set on an already-'verified' link is refused ('already_verified');
+--     it must be revoked explicitly first so a new code can never silently disable a live verified link.
+--   - The link starts 'pending' (active=false) with a 15-minute one-time CSPRNG verification code (stored
+--     only as SHA-256 hex). Only when that exact WhatsApp phone sends the code back via POST /webhooks/whatsapp
+--     does auth.whatsapp_verify_link flip the link to status='verified', active=true.
 --   - One verified active WhatsApp E.164 phone maps to AT MOST ONE active member in ONE company globally
 --     (partial unique index whatsapp_sender_links_active_phone_uidx WHERE status = 'verified' AND active).
 --     Pending links are NEVER globally unique and NEVER receive documents (prevents phone hijacking).
+--   - Disabling a membership (memberships.active -> false) auto-revokes that member's WhatsApp links via
+--     trigger so a disabled member never holds a phone number hostage across companies.
 --   - Both new tables have RLS enabled, a deny-all app_user policy carrying the company term in both
 --     USING and WITH CHECK, and zero grants to PUBLIC, app_user, or app_auth. All reads/writes go
 --     through SECURITY DEFINER functions owned by app_owner.
---   - Management functions (app.whatsapp_sender_link_set / revoke / list) enforce app._payroll_wall()
---     and owner OR inbox.manage permission.
---   - Audit log rows for whatsapp_sender_links mask phone_e164 (last 4 digits + company-salted sha256
---     prefix) and never store verify_code_hash.
+--   - Management functions (app.whatsapp_sender_link_revoke / app.whatsapp_sender_links_list) enforce
+--     app._payroll_wall() and owner OR inbox.manage permission.
+--   - Audit log rows for whatsapp_sender_links mask phone_e164 (last 4 digits + domain/company/user-salted
+--     SHA-256 prefix) and never store raw phone numbers or verify_code_hash. (Pure SQL triggers do not have
+--     pgcrypto or an external HMAC secret; API logs use keyed HMAC-SHA256 via keyedPhoneHash.)
 --   - Inbound items enter with channel = 'whatsapp', external = false, hr_gate = 'pending'.
 --     No AI read can happen until the RH gatekeeper clears the item or a human calls
 --     app.inbox_confirm_not_hr (all 3 locks of 1222_inbox_hr_gatekeeper.sql remain intact).
@@ -105,6 +108,27 @@ CREATE FUNCTION app._wa_mask_phone(p_phone text) RETURNS text
     END
   $$;
 
+-- Domain-, company-, and user-salted SHA-256 prefix for audit correlation without storing raw E.164.
+-- Note: pgcrypto and external HMAC secrets are unavailable inside PostgreSQL triggers; API-layer logs
+-- use keyed HMAC-SHA256 (keyedPhoneHash with WHATSAPP_PHONE_HASH_KEY / WHATSAPP_APP_SECRET).
+CREATE FUNCTION app._wa_phone_audit_hash(p_company_id uuid, p_user_id uuid, p_phone text) RETURNS text
+  LANGUAGE sql IMMUTABLE
+  SET search_path = app, public, pg_temp
+  AS $$
+    SELECT left(
+      encode(
+        sha256(
+          convert_to(
+            'mosaid-wa-phone-audit-v1|' || p_company_id::text || '|' || p_user_id::text || '|' || p_phone,
+            'UTF8'
+          )
+        ),
+        'hex'
+      ),
+      12
+    )
+  $$;
+
 CREATE FUNCTION app._wa_link_audit_json(r public.whatsapp_sender_links) RETURNS jsonb
   LANGUAGE sql IMMUTABLE
   SET search_path = app, public, pg_temp
@@ -113,7 +137,7 @@ CREATE FUNCTION app._wa_link_audit_json(r public.whatsapp_sender_links) RETURNS 
       'company_id', r.company_id,
       'user_id', r.user_id,
       'phone_masked', app._wa_mask_phone(r.phone_e164),
-      'phone_sha256_prefix', left(encode(sha256(convert_to(r.company_id::text || ':' || r.phone_e164, 'UTF8')), 'hex'), 12),
+      'phone_sha256_prefix', app._wa_phone_audit_hash(r.company_id, r.user_id, r.phone_e164),
       'status', r.status,
       'active', r.active,
       'verify_expires_at', r.verify_expires_at,
@@ -143,7 +167,7 @@ CREATE FUNCTION app.tg_whatsapp_sender_links_audit() RETURNS trigger
       RETURN NULL;
     END IF;
     v_ref := CASE WHEN TG_OP = 'DELETE' THEN OLD ELSE NEW END;
-    v_key := v_ref.user_id::text || ':' || left(encode(sha256(convert_to(v_ref.company_id::text || ':' || v_ref.phone_e164, 'UTF8')), 'hex'), 12);
+    v_key := v_ref.user_id::text || ':' || app._wa_phone_audit_hash(v_ref.company_id, v_ref.user_id, v_ref.phone_e164);
     INSERT INTO public.audit_log (company_id, table_name, row_id, action, old_row, new_row, user_id, device_id)
     VALUES (
       v_ref.company_id,
@@ -163,6 +187,31 @@ CREATE TRIGGER audit_whatsapp_sender_links
   AFTER INSERT OR UPDATE OR DELETE ON public.whatsapp_sender_links
   FOR EACH ROW EXECUTE FUNCTION app.tg_whatsapp_sender_links_audit();
 
+-- Auto-revoke all non-revoked WhatsApp links when a membership is disabled so a disabled member
+-- never holds a phone number hostage across companies.
+CREATE FUNCTION app.tg_memberships_revoke_whatsapp_links() RETURNS trigger
+  LANGUAGE plpgsql SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  BEGIN
+    UPDATE public.whatsapp_sender_links
+       SET status = 'revoked',
+           active = false,
+           verify_code_hash = NULL,
+           verify_expires_at = NULL
+     WHERE company_id = NEW.company_id
+       AND user_id = NEW.user_id
+       AND status <> 'revoked';
+    RETURN NULL;
+  END
+  $$;
+
+CREATE TRIGGER memberships_revoke_whatsapp_links
+  AFTER UPDATE OF active ON public.memberships
+  FOR EACH ROW
+  WHEN (OLD.active AND NOT NEW.active)
+  EXECUTE FUNCTION app.tg_memberships_revoke_whatsapp_links();
+
 -- ---------------------------------------------------------------------------------------------
 -- 3. Company management functions (app_user; owner OR inbox.manage; payroll wall; audited)
 -- ---------------------------------------------------------------------------------------------
@@ -181,10 +230,15 @@ CREATE FUNCTION app._wa_require_manager() RETURNS uuid
   END
   $$;
 
--- Creates (or rotates) a PENDING sender link with a 15-minute one-time verification code.
--- The link is NEVER active/verified until the member sends the code from that exact WhatsApp phone.
--- Pending links are NOT globally unique, preventing any manager from locking or hijacking another
--- person's phone number or enumerating whether a phone is linked in another company.
+-- Strictly self-service: creates (or rotates a pending/revoked) sender link with a 15-minute
+-- one-time verification code for the CALLING member ONLY.
+--   - Refuses p_user_id <> app.current_user_id() ('forbidden_role') so no manager can impersonate
+--     another member (e.g. the owner) or receive their verification code.
+--   - Requires app.require_permission('inbox.submit').
+--   - Refuses overwriting an already-'verified' link ('already_verified') — must be explicitly
+--     revoked first so a new code can never silently disable a live verified link.
+--   - Pending links are NOT globally unique, preventing anyone from locking another person's phone
+--     or enumerating whether a phone is linked in another company.
 CREATE FUNCTION app.whatsapp_sender_link_set(p_user_id uuid, p_phone_e164 text) RETURNS jsonb
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = app, public, pg_temp
@@ -198,11 +252,19 @@ CREATE FUNCTION app.whatsapp_sender_link_set(p_user_id uuid, p_phone_e164 text) 
     v_expires_at timestamptz;
     r public.whatsapp_sender_links%ROWTYPE;
   BEGIN
-    v_company := app._wa_require_manager();
+    PERFORM app._payroll_wall();
+    PERFORM app.require_member();
+    v_company := app.current_company_id();
     v_actor := app.current_user_id();
+
     IF p_user_id IS NULL OR v_phone IS NULL OR v_phone !~ '^\+[1-9][0-9]{7,14}$' THEN
       RAISE EXCEPTION 'invalid_input';
     END IF;
+    IF p_user_id <> v_actor THEN
+      RAISE EXCEPTION 'forbidden_role';
+    END IF;
+    PERFORM app.require_permission('inbox.submit');
+
     IF NOT EXISTS (
       SELECT 1
         FROM public.memberships m
@@ -236,7 +298,12 @@ CREATE FUNCTION app.whatsapp_sender_link_set(p_user_id uuid, p_phone_e164 text) 
           verify_expires_at = v_expires_at,
           verified_by = v_actor,
           verified_at = NULL
+    WHERE public.whatsapp_sender_links.status <> 'verified'
     RETURNING * INTO r;
+
+    IF NOT FOUND THEN
+      RAISE EXCEPTION 'already_verified';
+    END IF;
 
     RETURN jsonb_build_object(
       'userId', r.user_id,
@@ -396,7 +463,6 @@ CREATE FUNCTION auth.whatsapp_verify_link(p_phone_e164 text, p_code_hash text)
 
 -- Resolves an E.164 phone number to its single verified, active (company_id, user_id, capture_on).
 -- Unknown, pending, revoked, inactive link, inactive membership, or inactive user -> empty set.
--- capture_on reads companies.capture_on via to_jsonb(c) so this fails closed (false) before 1579.
 CREATE FUNCTION auth.whatsapp_resolve_sender(p_phone_e164 text)
   RETURNS TABLE (company_id uuid, user_id uuid, capture_on boolean)
   LANGUAGE plpgsql STABLE SECURITY DEFINER
@@ -412,7 +478,7 @@ CREATE FUNCTION auth.whatsapp_resolve_sender(p_phone_e164 text)
     RETURN QUERY
       SELECT l.company_id,
              l.user_id,
-             coalesce((to_jsonb(c) ->> 'capture_on')::boolean, false)
+             c.capture_on
         FROM public.whatsapp_sender_links l
         JOIN public.memberships m ON m.company_id = l.company_id AND m.user_id = l.user_id
         JOIN public.users u ON u.id = l.user_id
@@ -503,7 +569,7 @@ CREATE FUNCTION auth.whatsapp_upload_key(p_company_id uuid, p_user_id uuid, p_ca
        OR p_candidate_wrapped !~ '^[A-Za-z0-9_-]{1,32}:[A-Za-z0-9+/]{40,200}={0,2}$' THEN
       RAISE EXCEPTION 'invalid_event';
     END IF;
-    SELECT coalesce((to_jsonb(c) ->> 'capture_on')::boolean, false) INTO v_capture_on
+    SELECT c.capture_on INTO v_capture_on
       FROM public.companies c
      WHERE c.id = p_company_id;
     IF NOT coalesce(v_capture_on, false) THEN
@@ -568,7 +634,7 @@ CREATE FUNCTION auth.whatsapp_register_file(
        OR p_key_id IS NULL THEN
       RAISE EXCEPTION 'invalid_event';
     END IF;
-    SELECT coalesce((to_jsonb(c) ->> 'capture_on')::boolean, false) INTO v_capture_on
+    SELECT c.capture_on INTO v_capture_on
       FROM public.companies c
      WHERE c.id = p_company_id;
     IF NOT coalesce(v_capture_on, false) THEN
@@ -631,12 +697,11 @@ CREATE FUNCTION auth.whatsapp_register_file(
 
 -- Atomically ingests one WhatsApp media message:
 --   - idempotent on provider_message_id (public.whatsapp_inbound_messages)
---   - requires companies.capture_on = true (fail-closed when 1579 is absent)
+--   - requires companies.capture_on = true
 --   - requires writable company plan
 --   - requires active sender link, active membership/user, and inbox.submit
 --   - enforces capture rate limits (30/hr per user, 300/day per company)
---   - inserts inbox_items with channel = 'whatsapp', external = false, hr_gate = 'pending'
---     (and capture_mode = p_mode when 1579's column is present)
+--   - inserts inbox_items with channel = 'whatsapp', external = false, hr_gate = 'pending', capture_mode = p_mode
 CREATE FUNCTION auth.whatsapp_ingest_once(
   p_provider_message_id text,
   p_company_id uuid,
@@ -653,8 +718,6 @@ CREATE FUNCTION auth.whatsapp_ingest_once(
     v_note text := nullif(btrim(p_note), '');
     v_existing public.whatsapp_inbound_messages%ROWTYPE;
     v_company public.companies%ROWTYPE;
-    v_capture_on boolean;
-    v_has_mode_col boolean;
     v_user_hour integer;
     v_co_day integer;
     v_dup uuid;
@@ -691,8 +754,7 @@ CREATE FUNCTION auth.whatsapp_ingest_once(
       RAISE EXCEPTION 'not_found';
     END IF;
 
-    v_capture_on := coalesce((to_jsonb(v_company) ->> 'capture_on')::boolean, false);
-    IF NOT v_capture_on THEN
+    IF NOT v_company.capture_on THEN
       RAISE EXCEPTION 'capture_off';
     END IF;
 
@@ -786,37 +848,16 @@ CREATE FUNCTION auth.whatsapp_ingest_once(
     v_reason := CASE WHEN v_dup IS NULL THEN NULL ELSE 'duplicate' END;
     v_next := CASE WHEN v_dup IS NULL THEN now() ELSE NULL END;
 
-    -- Cleanly set capture_mode at INSERT time when 1579_capture.sql is applied (immutable trigger safe).
-    SELECT EXISTS (
-      SELECT 1
-        FROM pg_attribute a
-       WHERE a.attrelid = 'public.inbox_items'::regclass
-         AND a.attname = 'capture_mode'
-         AND NOT a.attisdropped
-    ) INTO v_has_mode_col;
-
-    IF v_has_mode_col THEN
-      EXECUTE
-        'INSERT INTO public.inbox_items (
-           company_id, channel, sender_user_id, external, external_sender,
-           note, client_event_id, status, check_reason, duplicate_of, next_attempt_at,
-           hr_gate, capture_mode
-         ) VALUES ($1, ''whatsapp'', $2, false, NULL, $3, $4, $5, $6, $7, $8, ''pending'', $9)
-         RETURNING id'
-        INTO v_item
-        USING p_company_id, p_user_id, v_note, gen_random_uuid(), v_status, v_reason, v_dup, v_next, p_mode;
-    ELSE
-      INSERT INTO public.inbox_items (
-        company_id, channel, sender_user_id, external, external_sender,
-        note, client_event_id, status, check_reason, duplicate_of, next_attempt_at,
-        hr_gate
-      ) VALUES (
-        p_company_id, 'whatsapp', p_user_id, false, NULL,
-        v_note, gen_random_uuid(), v_status, v_reason, v_dup, v_next,
-        'pending'
-      )
-      RETURNING id INTO v_item;
-    END IF;
+    INSERT INTO public.inbox_items (
+      company_id, channel, sender_user_id, external, external_sender,
+      note, client_event_id, status, check_reason, duplicate_of, next_attempt_at,
+      hr_gate, capture_mode
+    ) VALUES (
+      p_company_id, 'whatsapp', p_user_id, false, NULL,
+      v_note, gen_random_uuid(), v_status, v_reason, v_dup, v_next,
+      'pending', p_mode
+    )
+    RETURNING id INTO v_item;
 
     INSERT INTO public.inbox_item_files (company_id, item_id, file_id, page_no)
       VALUES (p_company_id, v_item, p_file_id, 1);
@@ -839,8 +880,10 @@ DECLARE
 BEGIN
   FOREACH f IN ARRAY ARRAY[
     'app._wa_mask_phone(text)',
+    'app._wa_phone_audit_hash(uuid,uuid,text)',
     'app._wa_link_audit_json(public.whatsapp_sender_links)',
     'app.tg_whatsapp_sender_links_audit()',
+    'app.tg_memberships_revoke_whatsapp_links()',
     'app._wa_require_manager()'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO app_owner', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC, app_user, app_auth', f);

@@ -1,12 +1,15 @@
-// Capture Slice 2 — DB tests for 1580_capture_whatsapp.sql (PGlite / Postgres).
+// Capture Slice 2 — DB tests for 1581_capture_whatsapp.sql (PGlite / Postgres).
 // Covers:
 //   - RLS enabled, deny-all app_user policy, zero direct grants on both new tables
 //   - Function ACLs (app.* -> app_user only; auth.* -> app_auth only)
-//   - Owner / inbox.manage management ops, payroll wall, cross-company isolation
+//   - Strictly self-service phone linking (inbox.submit, p_user_id = current_user_id), refuses manager-as-other
+//   - Refuses overwriting an already-verified link with a new pending code ('already_verified')
+//   - Owner / inbox.manage list & revoke ops, payroll wall, cross-company isolation
 //   - Global active phone_e164 uniqueness across companies (revoke -> rebind allowed)
+//   - Auto-revoke trigger when memberships.active transitions true -> false (frees phone across companies)
 //   - Masked audit log entries (raw E.164 phone never stored in audit_log)
-//   - Fail-closed decoupling before 1579 (companies.capture_on absent -> capture_off)
-//   - Full ingest lifecycle (simulating 1579 columns): dedup, SHA-256 dup, rate limits (30/hr/user, 300/day/co)
+//   - Fail-closed default (companies.capture_on = false from 1579 -> capture_off)
+//   - Full ingest lifecycle: dedup, SHA-256 dup, rate limits (30/hr/user, 300/day/co)
 //   - RH gatekeeper wall preserved (all 3 locks of 1222: next_jobs, trigger lock, AI channel visibility)
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -35,11 +38,11 @@ const asAi = <T>(ctx: UserCtx, fn: (q: <R = Record<string, unknown>>(sql: string
 const sha256Hex = (s: string) => createHash('sha256').update(s, 'utf8').digest('hex');
 
 async function linkAndVerify(
-  ownerCtx: UserCtx,
+  userCtx: UserCtx,
   userId: string,
   phone: string,
 ): Promise<{ verifyCode: string }> {
-  const [created] = await t.asUser(ownerCtx, (q) =>
+  const [created] = await t.asUser(userCtx, (q) =>
     q<{ r: { status: string; active: boolean; verifyCode: string; verifiedAt: string | null } }>(
       'SELECT app.whatsapp_sender_link_set($1::uuid, $2::text) AS r',
       [userId, phone],
@@ -92,7 +95,7 @@ afterAll(async () => {
   await t.db.close();
 });
 
-describe('1580_capture_whatsapp — schema, RLS, and ACLs', () => {
+describe('1581_capture_whatsapp — schema, RLS, and ACLs', () => {
   it('enables RLS, sets owner app_owner, and grants no direct access on new tables', async () => {
     const rows = await t.asAdmin((q) =>
       q<{
@@ -196,34 +199,48 @@ describe('1580_capture_whatsapp — schema, RLS, and ACLs', () => {
   });
 });
 
-describe('1580_capture_whatsapp — proof of ownership, uniqueness, permissions, and audit', () => {
+describe('1581_capture_whatsapp — self-service linking, ownership proof, auto-revoke, and audit', () => {
   const phone1 = '+212612345678';
   const phone2 = '+212698765432';
   let issuedCodeA = '';
 
-  it('enforces owner or inbox.manage, blocks AI channel via payroll wall, and creates PENDING links only', async () => {
-    // Non-manager (ventes) is refused
+  it('enforces self-service linking (inbox.submit), blocks manager-as-other and AI channel, and creates PENDING links only', async () => {
+    // Manager (admin with inbox.manage) attempting to link owner's phone is refused
     await expect(
-      t.asUser(a.as('ventes'), (q) =>
+      t.asUser(a.as('admin'), (q) =>
+        q('SELECT app.whatsapp_sender_link_set($1::uuid, $2::text)', [a.co.userIds.owner, phone1]),
+      ),
+    ).rejects.toThrow(/forbidden_role/);
+
+    // Owner attempting to link another member's phone is refused
+    await expect(
+      t.asUser(a.as('owner'), (q) =>
         q('SELECT app.whatsapp_sender_link_set($1::uuid, $2::text)', [a.co.userIds.ventes, phone1]),
       ),
     ).rejects.toThrow(/forbidden_role/);
+
+    // Non-manager (ventes) still cannot list or revoke links
     await expect(t.asUser(a.as('ventes'), (q) => q('SELECT app.whatsapp_sender_links_list()'))).rejects.toThrow(
       /forbidden_role/,
     );
+    await expect(
+      t.asUser(a.as('ventes'), (q) =>
+        q('SELECT app.whatsapp_sender_link_revoke($1::uuid, $2::text)', [a.co.userIds.ventes, phone1]),
+      ),
+    ).rejects.toThrow(/forbidden_role/);
 
-    // AI channel is refused even for owner
+    // AI channel is refused even for self-link and listing
     await expect(
       asAi(a.as('owner'), (q) =>
-        q('SELECT app.whatsapp_sender_link_set($1::uuid, $2::text)', [a.co.userIds.ventes, phone1]),
+        q('SELECT app.whatsapp_sender_link_set($1::uuid, $2::text)', [a.co.userIds.owner, phone1]),
       ),
     ).rejects.toThrow(/ai_channel_denied|forbidden_role/);
     await expect(asAi(a.as('owner'), (q) => q('SELECT app.whatsapp_sender_links_list()'))).rejects.toThrow(
       /ai_channel_denied|forbidden_role/,
     );
 
-    // Owner creates a PENDING link (never verified/active until phone proves ownership!)
-    const [created] = await t.asUser(a.as('owner'), (q) =>
+    // Self-service user (ventes with inbox.submit) creates own PENDING link
+    const [created] = await t.asUser(a.as('ventes'), (q) =>
       q<{
         r: {
           userId: string;
@@ -253,7 +270,7 @@ describe('1580_capture_whatsapp — proof of ownership, uniqueness, permissions,
     );
     expect(pendingResolved).toEqual([]);
 
-    // Admin (inbox.manage) can also list (and verify_code_hash is NEVER exposed)
+    // Admin (inbox.manage) can list (and verify_code / verify_code_hash are NEVER exposed)
     const adminList = await t.asUser(a.as('admin'), (q) =>
       q<{ r: Record<string, unknown> }>('SELECT app.whatsapp_sender_links_list() AS r'),
     );
@@ -264,7 +281,7 @@ describe('1580_capture_whatsapp — proof of ownership, uniqueness, permissions,
 
     // Invalid E.164 format refused
     await expect(
-      t.asUser(a.as('owner'), (q) =>
+      t.asUser(a.as('ventes'), (q) =>
         q('SELECT app.whatsapp_sender_link_set($1::uuid, $2::text)', [a.co.userIds.ventes, '0612345678']),
       ),
     ).rejects.toThrow(/invalid_input/);
@@ -274,7 +291,7 @@ describe('1580_capture_whatsapp — proof of ownership, uniqueness, permissions,
       t.asUser(a.as('owner'), (q) =>
         q('SELECT app.whatsapp_sender_link_set($1::uuid, $2::text)', [b.co.userIds.owner, phone2]),
       ),
-    ).rejects.toThrow(/not_found/);
+    ).rejects.toThrow(/forbidden_role/);
 
     // List only shows company A links
     const listA = await t.asUser(a.as('owner'), (q) =>
@@ -288,9 +305,9 @@ describe('1580_capture_whatsapp — proof of ownership, uniqueness, permissions,
     expect(listB).toEqual([]);
   });
 
-  it('prevents manager A from hijacking manager B phone (no uniqueness lock on pending) and enforces verification', async () => {
-    // Manager B creates a pending link on the exact same phone1 -> SUCCEEDS (pending is never globally unique or leaking!)
-    const [pendingB] = await t.asUser(b.as('owner'), (q) =>
+  it('prevents hijacking across companies, refuses overwriting verified link, and auto-revokes on membership disable', async () => {
+    // Member in company B self-links the exact same phone1 -> SUCCEEDS (pending is never globally unique or leaking!)
+    const [pendingB] = await t.asUser(b.as('ventes'), (q) =>
       q<{ r: { verifyCode: string; status: string; active: boolean } }>(
         'SELECT app.whatsapp_sender_link_set($1::uuid, $2::text) AS r',
         [b.co.userIds.ventes, phone1],
@@ -343,7 +360,7 @@ describe('1580_capture_whatsapp — proof of ownership, uniqueness, permissions,
     );
     expect(expiredRes).toEqual({ outcome: 'expired', company_id: null });
 
-    // Manager B verifies with B's code -> flips to verified & active (clears code hash & expiry)
+    // Member B verifies with B's code -> flips to verified & active (clears code hash & expiry)
     const [verifiedB] = await asAuth((q) =>
       q<{ outcome: string; company_id: string | null; user_id: string | null }>(
         'SELECT outcome, company_id::text, user_id::text FROM auth.whatsapp_verify_link($1::text, $2::text)',
@@ -355,6 +372,21 @@ describe('1580_capture_whatsapp — proof of ownership, uniqueness, permissions,
       company_id: b.co.companyId,
       user_id: b.co.userIds.ventes,
     });
+
+    // Re-requesting a code on an already-verified link is refused; verified link stays active
+    await expect(
+      t.asUser(b.as('ventes'), (q) =>
+        q('SELECT app.whatsapp_sender_link_set($1::uuid, $2::text)', [b.co.userIds.ventes, phone1]),
+      ),
+    ).rejects.toThrow(/already_verified/);
+    const [stillActiveB] = await t.asAdmin((q) =>
+      q<{ status: string; active: boolean }>(
+        `SELECT status, active FROM public.whatsapp_sender_links
+          WHERE company_id = $1::uuid AND user_id = $2::uuid AND phone_e164 = $3::text`,
+        [b.co.companyId, b.co.userIds.ventes, phone1],
+      ),
+    );
+    expect(stillActiveB).toEqual({ status: 'verified', active: true });
 
     // Replaying B's one-time code -> not_found
     const [replayB] = await asAuth((q) =>
@@ -414,28 +446,54 @@ describe('1580_capture_whatsapp — proof of ownership, uniqueness, permissions,
       user_id: a.co.userIds.ventes,
     });
 
-    // Disabled membership MUST be rejected by whatsapp_resolve_sender
+    // Disabling membership in company A AUTO-REVOKES A's link so company B can immediately verify phone1!
     await t.asAdmin((q) =>
       q('UPDATE public.memberships SET active = false WHERE company_id = $1::uuid AND user_id = $2::uuid', [
         a.co.companyId,
         a.co.userIds.ventes,
       ]),
     );
+    const [autoRevoked] = await t.asAdmin((q) =>
+      q<{ status: string; active: boolean; verify_code_hash: string | null; verify_expires_at: string | null }>(
+        `SELECT status, active, verify_code_hash, verify_expires_at::text
+           FROM public.whatsapp_sender_links
+          WHERE company_id = $1::uuid AND user_id = $2::uuid AND phone_e164 = $3::text`,
+        [a.co.companyId, a.co.userIds.ventes, phone1],
+      ),
+    );
+    expect(autoRevoked).toEqual({
+      status: 'revoked',
+      active: false,
+      verify_code_hash: null,
+      verify_expires_at: null,
+    });
     expect(await asAuth((q) => q('SELECT * FROM auth.whatsapp_resolve_sender($1::text)', [phone1]))).toEqual([]);
+
+    // Company B can now re-link and verify phone1 because A's disabled member released it
+    await linkAndVerify(b.as('ventes'), b.co.userIds.ventes, phone1);
+
+    // Re-enabling A's membership does NOT resurrect A's revoked link
     await t.asAdmin((q) =>
       q('UPDATE public.memberships SET active = true WHERE company_id = $1::uuid AND user_id = $2::uuid', [
         a.co.companyId,
         a.co.userIds.ventes,
       ]),
     );
+    const [resolvedAfterReenable] = await asAuth((q) =>
+      q<{ company_id: string; user_id: string }>(
+        'SELECT company_id::text, user_id::text FROM auth.whatsapp_resolve_sender($1::text)',
+        [phone1],
+      ),
+    );
+    expect(resolvedAfterReenable).toEqual({ company_id: b.co.companyId, user_id: b.co.userIds.ventes });
 
     // Disabled user MUST also be rejected by whatsapp_resolve_sender
     await t.asAdmin((q) =>
-      q('UPDATE public.users SET active = false WHERE id = $1::uuid', [a.co.userIds.ventes]),
+      q('UPDATE public.users SET active = false WHERE id = $1::uuid', [b.co.userIds.ventes]),
     );
     expect(await asAuth((q) => q('SELECT * FROM auth.whatsapp_resolve_sender($1::text)', [phone1]))).toEqual([]);
     await t.asAdmin((q) =>
-      q('UPDATE public.users SET active = true WHERE id = $1::uuid', [a.co.userIds.ventes]),
+      q('UPDATE public.users SET active = true WHERE id = $1::uuid', [b.co.userIds.ventes]),
     );
   });
 
@@ -459,11 +517,11 @@ describe('1580_capture_whatsapp — proof of ownership, uniqueness, permissions,
   });
 });
 
-describe('1580_capture_whatsapp — fail-closed before 1579 and full ingest after 1579 columns', () => {
+describe('1581_capture_whatsapp — capture_on gate and full ingest lifecycle', () => {
   const senderPhone = '+212611223344';
 
-  it('fails closed (capture_on = false, capture_off) when 1579 columns are absent', async () => {
-    await linkAndVerify(a.as('owner'), a.co.userIds.ventes, senderPhone);
+  it('fails closed (capture_on = false, capture_off) when capture_on is off by default', async () => {
+    await linkAndVerify(a.as('ventes'), a.co.userIds.ventes, senderPhone);
     const [resolved] = await asAuth((q) =>
       q<{ company_id: string; user_id: string; capture_on: boolean }>(
         'SELECT company_id::text, user_id::text, capture_on FROM auth.whatsapp_resolve_sender($1::text)',
@@ -490,7 +548,7 @@ describe('1580_capture_whatsapp — fail-closed before 1579 and full ingest afte
     await expect(
       asAuth((q) =>
         q('SELECT auth.whatsapp_ingest_once($1::text, $2::uuid, $3::uuid, $4::uuid, $5::text, $6::text)', [
-          'wamid.before1579',
+          'wamid.capture.off',
           a.co.companyId,
           a.co.userIds.ventes,
           randomUUID(),
@@ -501,19 +559,7 @@ describe('1580_capture_whatsapp — fail-closed before 1579 and full ingest afte
     ).rejects.toThrow(/capture_off/);
   });
 
-  it('ingests cleanly once 1579 columns exist, enforces dedup, rate limits, and preserves RH wall', async () => {
-    // Simulate S1A migration 1579_capture.sql columns in this test DB
-    await t.asAdmin(async (q) => {
-      await q(`ALTER TABLE public.companies ADD COLUMN capture_on boolean NOT NULL DEFAULT false`);
-      await q(`ALTER TABLE public.inbox_items ADD COLUMN capture_mode text`);
-    });
-
-    // Still OFF by default -> fail closed
-    const [offRow] = await asAuth((q) =>
-      q<{ capture_on: boolean }>('SELECT capture_on FROM auth.whatsapp_resolve_sender($1::text)', [senderPhone]),
-    );
-    expect(offRow?.capture_on).toBe(false);
-
+  it('ingests cleanly once capture_on is enabled, enforces dedup, rate limits, and preserves RH wall', async () => {
     // Turn capture_on ON for company A only
     await t.asAdmin((q) => q('UPDATE public.companies SET capture_on = true WHERE id = $1::uuid', [a.co.companyId]));
 
