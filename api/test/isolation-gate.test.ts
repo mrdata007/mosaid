@@ -139,6 +139,8 @@ const FAMILY_PROBES: readonly FamilyProbe[] = [
   { family: 'calc_settings', op: 'calc_settings.get', expect: 'own_200', payload: () => ({}) },
   // 1442: the proposals of Mosaid IA of the calculator (own company only; a foreign id is not found, calc-ai.test.ts)
   { family: 'calc_ai', op: 'calc_ai.drafts', expect: 'own_200', payload: () => ({}) },
+  // 1579: Mosaid Capture (own-company list; foreign capture id is not_found, capture.test.ts / capture-http.test.ts)
+  { family: 'capture', op: 'capture.list', expect: 'own_200', payload: () => ({}) },
   { family: 'ai_proposals', op: 'ai_proposals.list', expect: 'foreign_empty', payload: (r) => ({ tenderId: r.tender }) },
   { family: 'ai_tool_calls', op: 'ai_tool_calls.list', expect: 'own_200', payload: () => ({ limit: 20 }) },
   { family: 'amendments', op: 'amendments.list', expect: 'foreign_empty', payload: (r) => ({ contractId: r.contract }) },

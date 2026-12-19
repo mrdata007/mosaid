@@ -46,8 +46,8 @@ describe('the map: workflow class x plan (provisional = Ali 2026-12-18 for both 
   it('Basic low, Pro medium, Marchés medium in both classes (no cell uses xhigh); five workflows in two classes', () => {
     for (const c of THINKING_CLASSES) expect(THINKING_BY_PLAN[c]).toEqual({ atelier: 'low', pro: 'medium', marches: 'medium' });
     for (const c of THINKING_CLASSES) expect(Object.values(THINKING_BY_PLAN[c])).not.toContain('xhigh');
-    expect(THINKING_CLASS_OF).toEqual({ text_chat: 'tools', actions_read: 'tools', agent_route: 'tools', agent_plan: 'reasoning', agent_summary: 'reasoning' });
-    expect([...MOSAID_IA_WORKFLOWS].sort()).toEqual(['actions_read', 'agent_plan', 'agent_route', 'agent_summary', 'text_chat']);
+    expect(THINKING_CLASS_OF).toEqual({ text_chat: 'tools', actions_read: 'tools', agent_route: 'tools', agent_plan: 'reasoning', agent_summary: 'reasoning', capture_read: 'reasoning' });
+    expect([...MOSAID_IA_WORKFLOWS].sort()).toEqual(['actions_read', 'agent_plan', 'agent_route', 'agent_summary', 'capture_read', 'text_chat']);
     expect(Object.keys(THINKING_BY_PLAN.tools).sort()).toEqual([...PLAN_TIERS].sort());
   });
 
@@ -212,6 +212,20 @@ describe('the database reserves the new worst case (migration 1576, the latest d
     expect(usd(4 * perRound('atelier'))).toBeCloseTo(0.24144, 9);
     expect(usd(4 * perRound('pro'))).toBeCloseTo(0.30288, 9);
     expect(usd(4 * perRound('marches'))).toBeCloseTo(0.30288, 9);
+  });
+
+  it('capture_read caps fit strictly inside inbox_read DB reservation for gemini-helium (120 000 in + 16 000 out = 0.30 USD)', () => {
+    const dbInboxMaxOut = 16_000;
+    const inboxReserveUsd = estimateCostUsd(DEFAULT_PRICES, 'gemini-helium', { inputTokens: 120_000, outputTokens: dbInboxMaxOut, cachedTokens: 0, cacheWriteTokens: 0 })!;
+    expect(inboxReserveUsd).toBeCloseTo(0.3, 9);
+    for (const tier of PLAN_TIERS) {
+      const cap = thinkingOutputTokens(planThinkingLevel('reasoning', tier), base('capture_read'));
+      const worstCallUsd = estimateCostUsd(DEFAULT_PRICES, 'gemini-helium', { inputTokens: 120_000, outputTokens: cap, cachedTokens: 0, cacheWriteTokens: 0 })!;
+      expect(cap).toBeLessThanOrEqual(dbInboxMaxOut);
+      expect(worstCallUsd).toBeLessThanOrEqual(inboxReserveUsd);
+    }
+    expect(fallbackCap('capture_read')).toBe(HYDROGEN_FALLBACK_CAP);
+    expect(fallbackCap('capture_read')).toBeLessThan(dbInboxMaxOut);
   });
 });
 

@@ -22,6 +22,7 @@ const query = <T>(sql: string, params: unknown[] = []) => t.db.query<T>(sql, par
 // real seat or a real person: it must be nulled or the row left out of the copy (company-copy-data.ts).
 // key = table.column. 'null' must be listed in nullFields; 'filtered' rows are left out (copyWhere).
 const seatColumns: Record<string, 'null' | 'filtered'> = {
+  'capture_results.decided_by': 'filtered',
   'companies.text_chat_by': 'null',
   'companies.voice_chat_by': 'null',
   'customers.salesperson_user_id': 'null',
@@ -35,6 +36,7 @@ const seatColumns: Record<string, 'null' | 'filtered'> = {
 // CHECKs that read a column the copy rewrites (a seat column set to NULL, or a reset field). The copy must still
 // satisfy each one: say how. Checks that only read actor columns stay true because copy_id keeps NULL as NULL.
 const checkDecisions: Record<string, string> = {
+  'capture_results.capture_results_check': 'decided rows (with decided_by) are left out by copyWhere; pending rows keep status pending with decided_at and decided_by NULL',
   'companies.companies_ai_consent_version_check': 'version, by and at are all NULL together',
   'companies.companies_paid_dates': 'paid_until and grace_until are both NULL (a copy never carries a subscription); the check allows it',
   'companies.companies_portal_code_format': 'portal_code is NULL; the check allows it',
@@ -157,6 +159,27 @@ it('clones a company with text chat on, started / posted / cancelled stock count
      VALUES ($1,$2,'done',gen_random_uuid(),$2,now())`,
     [sourceId, owner],
   );
+  // 1579: pending capture_result is copied; rejected capture_result (decided_by set) is filtered out.
+  const [capPending] = await query<{ id: string }>(
+    `INSERT INTO inbox_items(company_id,sender_user_id,status,hr_gate,capture_mode,check_reason,client_event_id)
+     VALUES ($1,$2,'needs_check','clear','handwritten','capture_review',gen_random_uuid()) RETURNING id`,
+    [sourceId, owner],
+  );
+  await query(
+    `INSERT INTO capture_results(company_id,item_id,mode,reading,status)
+     VALUES ($1,$2,'handwritten','{"mode":"handwritten"}'::jsonb,'pending')`,
+    [sourceId, capPending!.id],
+  );
+  const [capRejected] = await query<{ id: string }>(
+    `INSERT INTO inbox_items(company_id,sender_user_id,status,hr_gate,capture_mode,client_event_id,decided_by,decided_at)
+     VALUES ($1,$2,'rejected','clear','handwritten',gen_random_uuid(),$2,now()) RETURNING id`,
+    [sourceId, owner],
+  );
+  await query(
+    `INSERT INTO capture_results(company_id,item_id,mode,reading,status,decided_by,decided_at)
+     VALUES ($1,$2,'handwritten','{"mode":"handwritten"}'::jsonb,'rejected',$3,now())`,
+    [sourceId, capRejected!.id, owner],
+  );
 
   const { id } = await cloneCompany(t.db, root, master, sourceId, 'Refs workshop (copie test)');
 
@@ -175,7 +198,12 @@ it('clones a company with text chat on, started / posted / cancelled stock count
     { status: 'failed', check_reason: 'copied_not_read', next_attempt_at: null },
     { status: 'failed', check_reason: 'copied_not_read', next_attempt_at: null },
     { status: 'failed', check_reason: null, next_attempt_at: null },
+    { status: 'needs_check', check_reason: 'capture_review', next_attempt_at: null },
     { status: 'proposed', check_reason: null, next_attempt_at: null },
+    { status: 'rejected', check_reason: null, next_attempt_at: null },
+  ]);
+  expect(await query('SELECT status,decided_by,decided_at FROM capture_results WHERE company_id=$1', [id])).toEqual([
+    { status: 'pending', decided_by: null, decided_at: null },
   ]);
 
   // No user column of the copy holds a real user, and no seat exists in the copy.
