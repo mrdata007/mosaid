@@ -396,6 +396,23 @@
   .o-cal__sidebar {
     display: none;
   }
+
+  /* A-25: the month title takes its own row, so "Aujourd'hui" is never squeezed and clipped */
+  .o-cal__toolbar {
+    flex-wrap: wrap;
+    block-size: auto;
+  }
+
+  .o-cal__title {
+    order: -1;
+    flex-basis: 100%;
+    margin-inline-start: 0;
+  }
+
+  .o-cal__today {
+    flex: none;
+    inline-size: auto;
+  }
 }
 
 /* Phone month and week (compact): a count and the status marks per day, the tapped day listed below */
