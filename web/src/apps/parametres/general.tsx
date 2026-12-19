@@ -8,6 +8,7 @@
 // sidebar that lists every section with its own icon (a computer), or in a list that opens one section with a
 // back link (a phone). Each section has its deep link (?section=…, sections.ts); who sees what is unchanged.
 import '../../i18n/ns/parametres';
+import '../../i18n/ns/capture';
 import '../../i18n/ns/onboarding';
 import '../../i18n/ns/accueil';
 import '../../i18n/ns/views';
@@ -16,7 +17,7 @@ import './parametres.css';
 import { companySetCashForecast, companySetConstructionPack, companySetCustomerPortal, companySetPayrollEnabled, devicesList, meCompany, mePermissions, peopleList, planSummary, textChatStatus, type OpOutput } from '@erp/contract';
 import { OwnerTransferBox } from './owner-transfer';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { opKey, useOp, useOpMutation } from '../../api/query';
@@ -57,6 +58,8 @@ import { VoiceSection } from './voice';
 import { LanguageButtons } from '../../i18n/LanguageSwitch';
 import { UsageMeter } from '../../assistant/UsageMeter';
 import { formatResetDay, nextMonthStart, TEXT_STATUS_INPUT, usageLevelOf, usagePercent } from '../../assistant/usage';
+
+const CaptureSettingsCard = lazy(() => import('../capture/SettingsCard').then((m) => ({ default: m.CaptureSettingsCard })));
 
 /** The other apps' settings pages this page links to, with the code that opens them (their action's needs). */
 export const SETTINGS_LINKS = [
@@ -570,6 +573,9 @@ function SectionBody({ id, manage, companyEdit }: { id: SettingsSectionId; manag
         <>
           <ConnectorsSection />
           <AiLinksBand />
+          <Suspense fallback={null}>
+            <CaptureSettingsCard />
+          </Suspense>
         </>
       );
     case 'langue':
