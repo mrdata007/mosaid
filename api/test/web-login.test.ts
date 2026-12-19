@@ -643,6 +643,8 @@ describe('review fixes (W4 review)', () => {
       '/v1/shared-faces/:id',
       '/v1/web/session',
       '/v1/web/shared/faces',
+      // 1581/1584 WhatsApp Business Cloud API webhook verification: public, no session, no cookie read, no tenant data; 404 when WHATSAPP_WEBHOOK=off, timing-safe hub.verify_token check + per-IP rate limit + no-store when on.
+      '/webhooks/whatsapp',
     ]);
   });
 });
