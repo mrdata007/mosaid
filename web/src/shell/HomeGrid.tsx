@@ -8,7 +8,7 @@ import { useTranslation } from 'react-i18next';
 import { useApiClient } from '../api/query';
 import { CATALOGUE_TILES } from '../apps/catalogue';
 import { hiddenFinanceActions } from '../apps/comptabilite/finance/agent-menu';
-import { firstAction, visibleApps, type AppDef } from '../apps/registry';
+import { firstAction, grantsAction, visibleApps, type AppDef } from '../apps/registry';
 import { useOptionalSession } from '../auth/session';
 import { readPref } from '../lib/prefs';
 import { usePlan } from '../plan/context';
@@ -33,6 +33,8 @@ import { legacyCodesFor, useLabel, useLegacyModules, useLegacyPending, usePermis
 const GlobalSearch = lazy(() => import('./GlobalSearch'));
 // F11: the existing "talk to Mosaid IA" mic, loaded only for who may use it
 const TalkToSaid = lazy(() => import('../voice-chat/TalkToSaid').then((m) => ({ default: m.TalkToSaid })));
+// F1: the camera shortcut (stock scanner), loaded only for who may open the stock screen
+const HomeScan = lazy(() => import('./HomeScan').then((m) => ({ default: m.HomeScan })));
 const NO_HIDDEN: ReadonlySet<string> = new Set();
 const ACCUEIL_PATH = '/a/accueil/accueil';
 const isStartPref = (v: unknown): v is 'apps' | 'accueil' => v === 'apps' || v === 'accueil';
@@ -120,6 +122,9 @@ export function HomeGrid() {
         .map((id) => shown.find((a) => a.id === id))
         .filter((a): a is AppDef => a !== undefined)
         .slice(0, RECENT_MAX);
+  // F1: same rule as Analyse › Stock itself (app tile + that action)
+  const stock = shown.find((a) => a.id === 'inventaire')?.actions.stock;
+  const canScan = !showStubs() && stock !== undefined && grantsAction(granted, stock);
   const live = (a: AppDef) => {
     const action = firstAction(a, granted) ?? '';
     const n = due.get(a.id);
@@ -146,6 +151,7 @@ export function HomeGrid() {
     <section
       ref={home}
       className="o-home"
+      data-density={showStubs() ? undefined : 'touch'}
       aria-label={t('apps')}
       onFocus={(e) => rove(e.currentTarget, e.target.closest('a.o-app'))}
       onKeyDown={(e) => {
@@ -167,6 +173,9 @@ export function HomeGrid() {
         <div className="o-home__talk">
           <Suspense fallback={null}><TalkToSaid primary={false} /></Suspense>
         </div>
+      )}
+      {canScan && (
+        <Suspense fallback={null}><HomeScan /></Suspense>
       )}
       {shortcuts.length > 0 && (
         <nav className="mo-launch" aria-label={t('search.shortcuts')}>

@@ -126,3 +126,14 @@ html[data-customer][dir="rtl"] .o-home .o-app .o-app__caption { line-height: 1.6
   html[data-customer] .o-home .o-apps .o-app { grid-template-columns: 1fr auto; gap: var(--mo-s-3); padding: var(--mo-s-4); }
   html[data-customer] .o-home .o-app .o-app__caption { grid-area: 2 / 1 / auto / -1; }
 }
+
+/* F1: on a phone, big picture tiles (symbol over its name, centred) and full-width voice and camera buttons,
+   for people who read little. */
+@media (width < 48em) {
+  .o-home[data-density='touch'] .o-app__icon { inline-size: calc(var(--mo-tap-min) * 1.5); block-size: calc(var(--mo-tap-min) * 1.5); }
+  html[data-customer] .o-home[data-density='touch'] .o-apps .o-app { grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: start; }
+  html[data-customer] .o-home[data-density='touch'] .o-app .o-app__caption { grid-area: auto; justify-self: stretch; text-align: center; font-size: var(--mo-touch-text-md); }
+  html[data-customer] .o-home[data-density='touch'] .o-app .mo-launch__arrow { display: none; }
+  .o-home[data-density='touch'] :is(.o-home__talk, .o-home__scan) .o-btn { inline-size: 100%; justify-content: center; min-block-size: var(--mo-tap-min); font-size: var(--mo-touch-text-md); }
+  .o-home[data-density='touch'] :is(.o-home__talk, .o-home__scan) svg { inline-size: var(--mo-s-8); block-size: var(--mo-s-8); }
+}

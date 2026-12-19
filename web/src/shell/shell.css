@@ -457,6 +457,7 @@ html[data-customer] .o-home.o-home-skeleton { padding: var(--mo-s-3); }
 /* F2: search bar on Home, then the tiles under one heading per domain */
 .o-home__search,
 .o-home__talk,
+.o-home__scan,
 .o-home__group {
   inline-size: var(--o-home-w);
   margin-inline: auto;
@@ -477,6 +478,7 @@ html[data-customer] .o-home.o-home-skeleton { padding: var(--mo-s-3); }
   text-align: start;
   cursor: pointer;
 }
+.o-home__scan { margin-block-end: var(--mo-s-4); }
 .o-home__search svg { flex: none; inline-size: var(--mo-s-6); block-size: var(--mo-s-6); }
 .o-home__group { margin-block: var(--mo-s-5); }
 .o-home__group-title { margin: 0; font-size: 1.1rem; color: var(--o-color-text); }
