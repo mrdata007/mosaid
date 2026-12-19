@@ -111,6 +111,8 @@ describe('Order form (V-03 order states)', () => {
   it('cancelled: the Annulé step is current; only Aperçu (no Annuler, no Mettre en devis, no lock), even with the setting on', async () => {
     const { user } = renderAt(`/a/ventes/commandes/${FORM_ORDERS.cancelled}`, { lockSetting: true });
     expect(await screen.findByText('Annulé', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
+    // next to the number: the word with the red square, not only the step dot
+    expect(screen.getByText('Annulé', { selector: '.o-sheet__badge' }).querySelector('.mo-shape')).toHaveAttribute('data-s', 'danger');
     expect([...document.querySelectorAll('.o-statusbar__buttons button')].map((b) => b.textContent)).toEqual(['Aperçu']);
     expect(screen.queryByText('Mettre en devis')).toBeNull();
     // The cancelled record can be printed, copied and linked. It cannot be revived or deleted.

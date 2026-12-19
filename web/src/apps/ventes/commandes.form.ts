@@ -161,7 +161,10 @@ export const COMMANDE_FORM: FormDef<Order, OrderDraft, OrderLine> = {
   // GW2c (V-46): the credit alert while the order is open (its own amount excluded from the open orders)
   // 1568: then the order's deposit invoices and what is left to deduct
   notice: OrderNotice,
-  sheetBadge: (r) => (r.locked ? { labelKey: 'ventes:commandeForm.locked', icon: 'lock' } : null),
+  // cancelled says so next to the number, red square + word as the list chip (a cancelled order is never locked)
+  sheetBadge: (r) =>
+    r.status === 'cancelled' ? { labelKey: 'ventes:commandeForm.steps.cancelled', icon: 'danger', tone: 'neutral' }
+      : r.locked ? { labelKey: 'ventes:commandeForm.locked', icon: 'lock' } : null,
   // V-03: "Nouveau" on an order starts a new quotation
   newPath: '/a/ventes/devis/new',
   useRecord(id) {
