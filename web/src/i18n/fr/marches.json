@@ -174,7 +174,7 @@
   },
   "chip": {
     "days_zero": "Aujourd’hui",
-    "days_one": "Dans un jour",
+    "days_one": "Demain",
     "days_two": "Dans deux jours",
     "days_few": "Dans {{count}} jours",
     "days_many": "Dans {{count}} jours",
