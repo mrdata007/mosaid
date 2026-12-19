@@ -29,6 +29,7 @@ import { FILES_INTERNAL_ENTRIES } from './files.js';
 import { marginEntry } from './finance-margins.js';
 import { IMPORTS_ENTRIES, IMPORTS_INTERNAL_ENTRIES } from './imports.js';
 import { INBOX_ENTRIES, INBOX_INTERNAL_ENTRIES } from './inbox.js';
+import { CAPTURE_ENTRIES } from './capture.js';
 import { INVENTORY_ENTRIES } from './inventory.js';
 import { INVOICING_ENTRIES } from './invoicing.js';
 import { MONEY_ENTRIES } from './money.js';
@@ -154,6 +155,7 @@ export const REGISTRY: ReadonlyMap<string, RegistryEntry> = toRegistry([
   ...SUPPLIER_RETURNS_ENTRIES,
   ...CONNECTORS_ENTRIES,
   ...INBOX_ENTRIES,
+  ...CAPTURE_ENTRIES,
   ...AI_ENTRIES,
   directorAccessEntry,
   financeWeeklyEntry,

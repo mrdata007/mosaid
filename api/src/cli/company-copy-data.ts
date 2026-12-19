@@ -201,6 +201,10 @@ function copyWhere(table: string): string {
   if (table === 'inbox_items') return "s.company_id=$1 AND NOT s.external AND s.hr_gate<>'hr' AND s.hr_drive_document_id IS NULL";
   if (table === 'inbox_item_files')
     return "s.company_id=$1 AND EXISTS (SELECT 1 FROM public.inbox_items i WHERE i.company_id=s.company_id AND i.id=s.item_id AND NOT i.external AND i.hr_gate<>'hr' AND i.hr_drive_document_id IS NULL)";
+  // 1579: capture_results.decided_by references memberships (no seat on a clone) and its CHECK ties decided_by to status/decided_at.
+  // Keep only pending rows whose parent inbox_items row is copied; decided rows are dropped so clone status stays coherent.
+  if (table === 'capture_results')
+    return "s.company_id=$1 AND s.decided_by IS NULL AND EXISTS (SELECT 1 FROM public.inbox_items i WHERE i.company_id=s.company_id AND i.id=s.item_id AND NOT i.external AND i.hr_gate<>'hr' AND i.hr_drive_document_id IS NULL)";
   return 's.company_id=$1';
 }
 

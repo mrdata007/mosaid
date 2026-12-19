@@ -54,6 +54,9 @@ const EnvSchema = z.object({
   // Opus reads again when Gemini fails (each call paid and counted the same way); needs GEMINI_API_KEY and
   // ANTHROPIC_API_KEY. Production default stays off: on = Ali's call.
   INBOX_READER: z.enum(['off', 'fake', 'claude', 'gemini']).default('off'),
+  // Mosaid Capture reader (1579): 'off' (default), 'fake' (dev/tests only, refused in production),
+  // 'gemini' (gemini-helium primary + gemini-4-hydrogen low fallback via googleAdapter; needs GEMINI_API_KEY).
+  CAPTURE_READER: z.enum(['off', 'fake', 'gemini']).default('off'),
   INBOX_POLL_MS: z.coerce.number().int().min(1000).max(600_000).default(5000),
   // Voice slice 6: the ElevenLabs key for names spoken at run time (POST /v1/voice/name). Optional:
   // without it new names answer 503 voice_off and voice.status says available false; stored clips
@@ -287,6 +290,8 @@ export interface Config {
   anthropicApiKey?: string | null;
   /** Inbox reader (0115); absent = off. */
   inboxReader?: 'off' | 'fake' | 'claude' | 'gemini';
+  /** Mosaid Capture reader (1579); absent = off. */
+  captureReader?: 'off' | 'fake' | 'gemini';
   /** Inbox reader 'gemini' (GEMINI_API_KEY); null or absent = none. */
   geminiApiKey?: string | null;
   inboxPollMs?: number;
@@ -478,6 +483,12 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
   if (e.INBOX_READER === 'claude' && !e.ANTHROPIC_API_KEY?.trim()) bad.push('INBOX_READER');
   // 'gemini' needs both keys: Gemini reads, Opus is the backup.
   if (e.INBOX_READER === 'gemini' && (!e.GEMINI_API_KEY?.trim() || !e.ANTHROPIC_API_KEY?.trim())) bad.push('INBOX_READER');
+  // Same rules for Capture reader (1579): default off; fake refused in production; gemini needs GEMINI_API_KEY.
+  if (e.CAPTURE_READER === 'fake' && (e.NODE_ENV === 'production' || cookieSecure)) bad.push('CAPTURE_READER');
+  if (e.CAPTURE_READER === 'gemini' && !e.GEMINI_API_KEY?.trim()) {
+    bad.push('CAPTURE_READER');
+    if (!bad.includes('GEMINI_API_KEY')) bad.push('GEMINI_API_KEY');
+  }
   // Same rules for Parler à Said: the fake never on a production server; the paid one needs its key.
   if (e.VOICE_CHAT === 'fake' && (e.NODE_ENV === 'production' || cookieSecure)) bad.push('VOICE_CHAT');
   if (e.VOICE_CHAT === 'gemini' && !e.GEMINI_API_KEY?.trim()) bad.push('VOICE_CHAT', 'GEMINI_API_KEY');
@@ -576,6 +587,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     anthropicApiKey: e.ANTHROPIC_API_KEY?.trim() ? e.ANTHROPIC_API_KEY.trim() : null,
     geminiApiKey: e.GEMINI_API_KEY?.trim() ? e.GEMINI_API_KEY.trim() : null,
     inboxReader: e.INBOX_READER,
+    captureReader: e.CAPTURE_READER,
     inboxPollMs: e.INBOX_POLL_MS,
     publicSiteOrigins,
     demoIpMaxPerHour: e.DEMO_IP_MAX_PER_HOUR,

@@ -831,6 +831,10 @@ export const PLAN_READ_OPS: readonly string[] = Object.freeze([
   'calc_ai.state',
   'calc_ai.drafts',
   'calc_ai.old_prices',
+  // 1579: Mosaid Capture reads
+  'capture.status',
+  'capture.list',
+  'capture.get',
   // 1370: the owner's industry (read by later consumers)
   'company.industry_get',
 ]);

@@ -111,6 +111,7 @@ export const DEFAULT_ROUTES: RouteTable = {
   agent_plan: mosaidIa(CHAT_CAP + AGENT_PLAN_EXTRA, HYDROGEN_FALLBACK_CAP + AGENT_PLAN_EXTRA),
   agent_summary: mosaidIa(CHAT_CAP, HYDROGEN_FALLBACK_CAP),
   doc_extract: structuredClone(INBOX_READER),
+  capture_read: mosaidIa(CHAT_CAP, HYDROGEN_FALLBACK_CAP, 'CAPTURE_READER'),
 };
 
 // ---- Mosaid IA thinking effort by plan (Ali 2026-12-18) --------------------------------------------
@@ -123,7 +124,7 @@ export const DEFAULT_ROUTES: RouteTable = {
 export const THINKING_CLASSES = ['tools', 'reasoning'] as const;
 export type ThinkingClass = (typeof THINKING_CLASSES)[number];
 export const THINKING_CLASS_OF: Readonly<Partial<Record<WorkflowName, ThinkingClass>>> = Object.freeze({
-  text_chat: 'tools', actions_read: 'tools', agent_route: 'tools', agent_plan: 'reasoning', agent_summary: 'reasoning',
+  text_chat: 'tools', actions_read: 'tools', agent_route: 'tools', agent_plan: 'reasoning', agent_summary: 'reasoning', capture_read: 'reasoning',
 });
 
 /** The five Mosaid IA workflows: the only ones whose thinking level follows the company's plan. */
@@ -239,6 +240,7 @@ export const MAY_LEAVE: Readonly<Record<WorkflowName, boolean>> = Object.freeze(
   agent_plan: true,
   agent_summary: true,
   doc_extract: true,
+  capture_read: true,
 });
 
 /**
@@ -265,6 +267,7 @@ export const APPROVED: Readonly<Record<WorkflowName, readonly ProviderName[]>> =
   agent_plan: Object.freeze(['google'] as ProviderName[]),
   agent_summary: Object.freeze(['google'] as ProviderName[]),
   doc_extract: Object.freeze(['google_interactions', 'anthropic', 'bedrock'] as ProviderName[]),
+  capture_read: Object.freeze(['google'] as ProviderName[]),
 });
 
 /**
