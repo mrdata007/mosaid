@@ -190,6 +190,28 @@ Export all schemas from `contract/src/index.ts`:
 - **FR/AR rules:** Western digits everywhere, full RTL mirroring (`margin-inline`, `text-align: start/end`, logical borders), zero `"Said"`, `"bon de commande"` everywhere.
 - **Tests:** Vitest component tests + Playwright E2E on port `4201` with mock fixtures (FR LTR & AR RTL at `390x844` and `1440x900`).
 
+### 4.1 Friendly & Marketing-Ready Visual Standards (Ali, 2026-12-19)
+
+Ali explicitly asked that Capture screens be **friendly and marketing-friendly** — polished enough to feature directly in demos and ads without extra cleanup:
+
+- **Airy "Bureau" craft:** Crisp card surfaces, generous whitespace, calm hover states, and clean line icons (no emojis). Zero internal/technical jargon anywhere in visible copy (never display `hr_gate`, `centimes`, `UUID`, or raw confidence decimals like `0.62`).
+- **Upload screen hero:**
+  - Warm, scannable heading: `"Capturez vos documents en quelques secondes"` (FR) / `"صوّروا وثائقكم في ثوانٍ"` (AR).
+  - Clean `2x2` visual mode tiles, each with a plain one-line outcome sub-label:
+    - `Facture / BL` -> `Brouillon facture`
+    - `Ticket / Reçu` -> `Proposition de dépense`
+    - `Note manuscrite` -> `Note ou suggestion`
+    - `Photo de stock` -> `Estimation de stock`
+    (matching crisp MSA sub-labels in Arabic).
+  - Prominent primary camera/upload CTA and a calm reassurance line: `"Mosaid IA prépare — vous validez toujours avant enregistrement."` (AR equivalent).
+- **`"À valider"` review screen (demo / ad showcase view):**
+  - Clean framed zoomable photo preview beside scannable, card-grouped editable fields (desktop split `>= 960px`, mobile stacked `390x844`).
+  - Uncertain fields highlighted warmly with **Orange braise** border + calm `"À vérifier"` / `"للمراجعة"` pill badge (never alarming red walls).
+  - Polished stock-photo range card displaying `"environ N unités (entre A et B)"` (AR: `"حوالي N وحدة (بين A و B)"`) with a calm suggestion-only notice.
+  - Clear bottom/sticky `"Approuver"` and `"Rejeter"` bar with a friendly confirmation toast and a direct link to the created draft/proposal.
+- **Showcase-quality fixtures:** Seed `web/e2e/mock-api.ts` with realistic Moroccan SME demo captures (supplier invoice, fuel receipt, handwritten list, and shelf stock photo `"environ 24 cartons (entre 22 et 26)"`) so Playwright screenshots (`390x844` and `1440x900`, FR + AR) are immediately demo- and marketing-ready.
+- **Owner visual sign-off:** Before merging S1B, capture real FR + AR mobile (`390x844`) and desktop (`1440x900`) screenshots and show them to Ali for explicit approval.
+
 ---
 
 ## 5. Slice 2 — WhatsApp Business Cloud API Adapter (`1580_capture_whatsapp.sql`)
