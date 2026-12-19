@@ -1254,4 +1254,13 @@ a.o-smart {
   .o-form-view .o-form-crumbs__row {
     flex: none;
   }
+
+  /* A document form (bureau) hides the repeated name on a phone: the sheet heading carries it (bureau.css). Nothing
+     needs the row there, so the parent stays beside the actions and the first line row stays on screen. */
+  html[data-customer] .o-form-view[data-bureau="form"] .o-form-crumbs:has(.o-form-crumbs__parent) {
+    flex-direction: row;
+    align-items: center;
+
+    .o-form-crumbs__parent { align-self: auto; }
+  }
 }
