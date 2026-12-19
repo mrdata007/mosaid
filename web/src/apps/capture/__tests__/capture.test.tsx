@@ -3,7 +3,7 @@ import { mePermissions } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createQueryClient } from '../../../api/query';
 import { fixture, fixtureTransport } from '../../../api/transport';
 import { SessionGate } from '../../../auth/SessionGate';
@@ -14,6 +14,8 @@ import { demoFixtures } from '../../fixtures';
 import { reasonKey } from '../../inbox/logic';
 import { CAP_IDS, captureFileUploadRoute, captureServer, type CaptureOptions } from '../fixtures';
 import {
+  MAX_CAPTURE_BYTES,
+  captureErrorKey,
   centimesToEditable,
   checkCaptureFile,
   checkCaptureFileBeforeResize,
@@ -24,6 +26,7 @@ import {
   parseNonNegInt,
   parseOptionalDhToCentimes,
   parseOptionalVatPercentToBp,
+  prepareCaptureFile,
 } from '../logic';
 
 const BASE_CODES = ['inbox.submit', 'inbox.view', 'inbox.process', 'expenses.view', 'expenses.draft', 'stock.view_movements', 'users.manage', 'company.edit'];
@@ -40,8 +43,9 @@ function renderApp(path: string, opts: { capture?: CaptureOptions; permissions?:
   );
   const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
   const user = userEvent.setup();
+  const queryClient = createQueryClient();
   const rendered = render(
-    <SessionGate transport={transport} queryClient={createQueryClient()}>
+    <SessionGate transport={transport} queryClient={queryClient}>
       <RouterProvider router={router} />
     </SessionGate>,
   );
@@ -50,6 +54,7 @@ function renderApp(path: string, opts: { capture?: CaptureOptions; permissions?:
     user,
     router,
     cap,
+    queryClient,
     calls: (name: string) => transport.calls.filter((c) => c.name === name),
   };
 }
@@ -110,6 +115,73 @@ describe('capture logic helpers', () => {
 
   it('maps capture_review inbox reason code cleanly', () => {
     expect(reasonKey('capture_review')).toBe('capture_review');
+  });
+
+  it('maps not_ready, invalid_amount, invalid_input, and forbidden_role to explicit error keys', () => {
+    expect(captureErrorKey({ code: 'not_ready' })).toBe('errors.notReady');
+    expect(captureErrorKey({ code: 'invalid_amount' })).toBe('errors.invalidAmount');
+    expect(captureErrorKey({ code: 'invalid_input' })).toBe('errors.invalidInput');
+    expect(captureErrorKey({ code: 'forbidden_role' })).toBe('errors.forbiddenRole');
+  });
+
+  it('shrinks an oversized JPEG (> 5 MB) cleanly via canvas before upload', async () => {
+    const oversizedBytes = new Uint8Array(MAX_CAPTURE_BYTES + 1024);
+    const bigFile = new File([oversizedBytes], 'facture-large.png', { type: 'image/png', lastModified: 12345 });
+    const shrunkBlob = new Blob([new Uint8Array(128 * 1024)], { type: 'image/jpeg' });
+
+    const drawImage = vi.fn();
+    const toBlob = vi.fn((cb: (b: Blob | null) => void) => cb(shrunkBlob));
+    const origCreateElement = document.createElement.bind(document);
+    const createElementSpy = vi.spyOn(document, 'createElement').mockImplementation((tag: string) => {
+      if (tag === 'canvas') {
+        return {
+          width: 0,
+          height: 0,
+          getContext: () => ({ drawImage }),
+          toBlob,
+        } as unknown as HTMLCanvasElement;
+      }
+      return origCreateElement(tag);
+    });
+
+    const createObjectURL = vi.fn(() => 'blob:mock-large');
+    const revokeObjectURL = vi.fn();
+    const origCreateObjectURL = URL.createObjectURL;
+    const origRevokeObjectURL = URL.revokeObjectURL;
+    URL.createObjectURL = createObjectURL;
+    URL.revokeObjectURL = revokeObjectURL;
+
+    class MockImage {
+      naturalWidth = 4000;
+      naturalHeight = 3000;
+      width = 4000;
+      height = 3000;
+      onload: (() => void) | null = null;
+      onerror: (() => void) | null = null;
+      set src(_val: string) {
+        queueMicrotask(() => this.onload?.());
+      }
+    }
+    vi.stubGlobal('Image', MockImage);
+
+    try {
+      const prepared = await prepareCaptureFile(bigFile);
+      expect(prepared.name).toBe('facture-large.jpg');
+      expect(prepared.type).toBe('image/jpeg');
+      expect(prepared.size).toBeLessThanOrEqual(MAX_CAPTURE_BYTES);
+      expect(prepared.lastModified).toBe(12345);
+      expect(drawImage).toHaveBeenCalledTimes(1);
+      const [, , , w, h] = drawImage.mock.calls[0] as [unknown, number, number, number, number];
+      expect(w).toBe(2400);
+      expect(h).toBe(1800);
+      expect(toBlob).toHaveBeenCalledWith(expect.any(Function), 'image/jpeg', 0.85);
+      expect(revokeObjectURL).toHaveBeenCalledWith('blob:mock-large');
+    } finally {
+      createElementSpy.mockRestore();
+      URL.createObjectURL = origCreateObjectURL;
+      URL.revokeObjectURL = origRevokeObjectURL;
+      vi.unstubAllGlobals();
+    }
   });
 });
 
@@ -172,16 +244,21 @@ describe('Capture UploadPage', () => {
 });
 
 describe('Capture ReviewPage ("À valider")', () => {
-  it('highlights low-confidence receipt fields, preserves edits on error, and sends strict snake_case fields', async () => {
+  it('renders unsent receipt fields read-only, preserves editable expense edits on error, and sends strict snake_case fields', async () => {
     const { user, calls } = renderApp(`/a/capture/a-valider?tab=to_validate&item=${CAP_IDS.receiptFuel}`, {
       failApproveCode: 'network',
     });
-    const merchantInput = await screen.findByLabelText('Commerçant');
-    expect(merchantInput).toHaveValue('Station Afriquia — Autoroute Casablanca');
+    const summary = await screen.findByTestId('receipt-detected-summary');
+    expect(within(summary).getByTestId('receipt-detected-merchant')).toHaveTextContent('Station Afriquia — Autoroute Casablanca');
+    expect(within(summary).queryByRole('textbox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'Commerçant' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'ICE (15 chiffres)' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('textbox', { name: 'Montant HT (DH)' })).not.toBeInTheDocument();
     expect(screen.getAllByTestId('low-confidence-badge').length).toBeGreaterThanOrEqual(2);
 
-    await user.clear(merchantInput);
-    await user.type(merchantInput, 'Afriquia Modifié');
+    const ttcInput = screen.getByLabelText('Total TTC (DH)');
+    await user.clear(ttcInput);
+    await user.type(ttcInput, '680,00');
     await user.click(screen.getByRole('button', { name: /Approuver \(créer proposition de dépense\)/i }));
 
     await waitFor(() => expect(calls('capture.approve').length).toBe(1));
@@ -189,14 +266,66 @@ describe('Capture ReviewPage ("À valider")', () => {
       id: CAP_IDS.receiptFuel,
       target: 'expense',
       fields: {
-        total_centimes: 65000,
+        total_centimes: 68000,
         vat_centimes: 5909,
         vat_rate_bp: 1000,
         expense_date: '2026-12-18',
       },
     });
     expect(await screen.findByTestId('capture-review-error')).toBeInTheDocument();
-    expect(screen.getByLabelText('Commerçant')).toHaveValue('Afriquia Modifié');
+    expect(screen.getByLabelText('Total TTC (DH)')).toHaveValue('680,00');
+  });
+
+  it('shows calm reading-in-progress state with NO editable form or Approve/Reject buttons, then initializes fresh fields when reading arrives', async () => {
+    const readingId = '00000000-0000-4000-8000-00000000c099';
+    const { cap, queryClient } = renderApp(`/a/capture/a-valider?tab=to_validate&item=${readingId}`);
+    cap.items.set(readingId, {
+      id: readingId,
+      mode: 'handwritten',
+      review: 'reading',
+      status: 'reading',
+      checkReason: null,
+      hrGate: 'clear',
+      class: null,
+      senderName: 'Karim Chauffeur',
+      mine: false,
+      receivedAtLocal: '2026-12-19T11:00',
+      note: 'Note en cours',
+      pages: 1,
+      firstFileId: null,
+      full: true,
+      lowCount: null,
+      target: null,
+      linkedExpenseId: null,
+      linkedType: null,
+      linkedId: null,
+      decidedAtLocal: null,
+      files: [],
+      reading: null,
+      approved: null,
+    });
+
+    expect(await screen.findByTestId('capture-reading-state')).toHaveTextContent(/Lecture par Mosaid IA en cours/i);
+    expect(screen.queryByRole('textbox')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Approuver/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Rejeter' })).not.toBeInTheDocument();
+
+    // Reading arrives -> review transitions from 'reading' to 'waiting' -> ReviewForm mounts fresh keyed by `${id}:${review}`.
+    const row = cap.items.get(readingId)!;
+    row.review = 'waiting';
+    row.status = 'needs_check';
+    row.reading = {
+      mode: 'handwritten',
+      title: 'Liste fraîche après lecture',
+      date: '2026-12-19',
+      noteText: 'Texte extrait',
+      suggestedTarget: 'note',
+      lines: [],
+      confidence: {},
+    };
+    await queryClient.invalidateQueries();
+    expect(await screen.findByLabelText('Titre')).toHaveValue('Liste fraîche après lecture');
+    expect(screen.getByRole('button', { name: 'Approuver' })).toBeInTheDocument();
   });
 
   it('renders null receipt amounts as empty "" (never "0,00") and omits empty optional vat_centimes', async () => {
@@ -266,9 +395,23 @@ describe('Capture ReviewPage ("À valider")', () => {
     expect(screen.queryByRole('button', { name: 'Rejeter' })).not.toBeInTheDocument();
   });
 
-  it('reuses inbox.create_draft flow for invoice items', async () => {
+  it('loads real extracted invoice reading via inbox.get (never senderName/receivedAtLocal) and reuses inbox.create_draft', async () => {
     const { user, calls } = renderApp(`/a/capture/a-valider?tab=to_validate&item=${CAP_IDS.invoiceAtlas}`);
-    const draftBtn = await screen.findByRole('button', { name: /Créer brouillon facture fournisseur/i });
+    expect(await screen.findByTestId('invoice-supplier-name')).toHaveTextContent('ATLAS MATÉRIAUX SARL');
+    expect(screen.getByTestId('invoice-date')).toHaveTextContent('17/12/2026');
+    expect(screen.getByTestId('invoice-ht')).toHaveTextContent('12 000,00 DH');
+    expect(screen.getByTestId('invoice-vat')).toHaveTextContent('2 400,00 DH');
+    expect(screen.getByTestId('invoice-ttc')).toHaveTextContent('14 400,00 DH');
+    expect(screen.getByTestId('invoice-warning-banner')).toHaveTextContent(/Fournisseur non encore reconnu/i);
+    expect(screen.getByTestId('invoice-open-inbox-link')).toHaveAttribute(
+      'href',
+      `/a/inbox/boite?item=${CAP_IDS.invoiceAtlas}`,
+    );
+    expect(screen.getByTestId('invoice-reading-summary')).not.toHaveTextContent('Karim Chauffeur');
+    expect(calls('inbox.get').length).toBeGreaterThanOrEqual(1);
+    expect(calls('inbox.get')[0]?.input).toEqual({ id: CAP_IDS.invoiceAtlas });
+
+    const draftBtn = screen.getByRole('button', { name: /Créer brouillon facture fournisseur/i });
     await user.click(draftBtn);
     await waitFor(() => expect(calls('inbox.create_draft').length).toBe(1));
   });
@@ -297,6 +440,14 @@ describe('Capture ReviewPage ("À valider")', () => {
 
   it('renders Arabic RTL mode tiles and stock range with "صناديق" and Western digits', async () => {
     await setLanguage('ar');
+    const { unmount } = renderApp('/a/capture/capturer');
+    expect(await screen.findByText('ما نوع الوثيقة التي ترسلونها؟')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /فاتورة \/ وصل تسليم/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /وصل \/ تذكرة/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /ملاحظة بخط اليد/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /صورة مخزون/i })).toBeInTheDocument();
+    unmount();
+
     renderApp(`/a/capture/a-valider?tab=to_validate&item=${CAP_IDS.stockShelf}`);
     const range = await screen.findByTestId('stock-range-0');
     expect(range).toHaveTextContent('حوالي 24 صناديق (بين 22 و 26)');

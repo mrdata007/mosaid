@@ -231,8 +231,16 @@ export function captureErrorKey(err: unknown): string {
         return 'errors.quotaExceeded';
       case 'already_decided':
         return 'errors.alreadyDecided';
+      case 'not_ready':
+        return 'errors.notReady';
+      case 'invalid_amount':
+        return 'errors.invalidAmount';
+      case 'invalid_input':
+        return 'errors.invalidInput';
       case 'forbidden':
         return 'errors.forbidden';
+      case 'forbidden_role':
+        return 'errors.forbiddenRole';
       case 'network':
         return 'errors.network';
       case 'heic_unsupported':

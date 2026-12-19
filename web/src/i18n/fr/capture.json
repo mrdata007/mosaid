@@ -117,8 +117,19 @@
       "title": "Champs masqués",
       "body": "Votre compte permet de suivre le statut de cet envoi, mais pas d'en consulter le détail."
     },
+    "reading": {
+      "title": "Lecture par Mosaid IA en cours...",
+      "body": "Patientez quelques instants. Les champs à vérifier apparaîtront ici dès que l'extraction sera terminée."
+    },
+    "notRead": {
+      "title": "Document non lu",
+      "body": "Mosaid IA n'a pas pu lire ce document. Ouvrez-le dans la Boîte de réception pour le vérifier ou relancer la lecture."
+    },
     "receipt": {
       "sectionTitle": "Détails du ticket / reçu",
+      "detectedTitle": "Informations détectées (lecture seule)",
+      "detectedHint": "Ces détails sont affichés à titre de référence uniquement. Seuls les champs modifiables ci-dessous sont enregistrés dans la proposition de dépense.",
+      "editableTitle": "Champs de la proposition de dépense",
       "merchant": "Commerçant",
       "date": "Date",
       "ht": "Montant HT (DH)",
@@ -186,7 +197,19 @@
       "createDraftBtn": "Créer brouillon facture fournisseur",
       "creatingDraft": "Création du brouillon…",
       "draftCreated": "Brouillon de facture fournisseur créé.",
-      "openDraft": "Ouvrir le brouillon"
+      "openDraft": "Ouvrir le brouillon",
+      "warningTitle": "Point à vérifier",
+      "reasons": {
+        "no_supplier": "Fournisseur non encore reconnu dans vos fiches. Vérifiez-le dans la Boîte de réception ou créez le brouillon.",
+        "partner_suggested": "Un fournisseur proche a été suggéré. Vérifiez la correspondance avant de valider le brouillon.",
+        "low_confidence": "Certains champs ont été lus avec une confiance limitée. Relisez la pièce originale.",
+        "duplicate": "Cette pièce ressemble à un document déjà présent dans la Boîte de réception.",
+        "duplicate_ref": "Ce numéro de facture existe peut-être déjà pour ce fournisseur.",
+        "bad_reading": "La lecture est incomplète. Vérifiez les montants et la date sur la pièce originale.",
+        "unreadable": "Le document est difficilement lisible. Vérifiez la pièce originale dans la Boîte de réception.",
+        "capture_review": "Relisez les champs extraits avant de créer le brouillon de facture fournisseur."
+      },
+      "reasonFallback": "Vérification demandée ({{code}})."
     },
     "actions": {
       "approve": "Approuver",
@@ -225,7 +248,10 @@
     "captureOff": "Capture est désactivée pour votre société.",
     "quotaExceeded": "Vous avez atteint la limite temporaire d'envois. Réessayez un peu plus tard.",
     "alreadyDecided": "Ce document a déjà été traité. La liste a été actualisée.",
+    "notReady": "Ce document est encore en cours de lecture. Patientez quelques instants avant de valider.",
     "forbidden": "Vous n'avez pas l'autorisation d'effectuer cette action.",
+    "forbiddenRole": "Votre rôle ne permet pas d'effectuer cette action.",
+    "invalidInput": "Certains champs ne sont pas valides. Vérifiez votre saisie et réessayez.",
     "network": "Connexion interrompue. Vos modifications sont conservées — vous pouvez réessayer.",
     "heicUnsupported": "Le format HEIC / HEIF n'est pas pris en charge. Exportez la photo en JPEG, PNG ou WebP (ou PDF).",
     "invalidFile": "Format non pris en charge. Utilisez une image (JPEG, PNG, WebP) ou un PDF.",

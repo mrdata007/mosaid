@@ -1,7 +1,7 @@
 // Showcase-quality Moroccan SME fixtures for Mosaid Capture (Section 4.1).
 // Used by both Vitest unit tests and Playwright E2E screenshots (demo- and marketing-ready).
 // Every fixture is parsed by its real @erp/contract strict Zod schema so it cannot drift.
-import { inboxConfirmNotHr, inboxCreateDraft } from '@erp/contract';
+import { InboxClass, inboxConfirmNotHr, inboxCreateDraft, inboxGet } from '@erp/contract';
 import { fixture, type FixtureEntry } from '../../api/transport';
 import {
   CaptureApproveFields,
@@ -158,12 +158,12 @@ export function capturePreviewSvg(fileId: string): string | null {
         <rect width="460" height="580" fill="#f3f3f8"/>
         <rect x="28" y="24" width="404" height="532" rx="6" fill="#fff" stroke="#dadbe6"/>
         <rect x="28" y="24" width="404" height="8" fill="#3b2bf5"/>
-        <text x="56" y="74" font-size="20" font-weight="800" fill="#0e0e14">ATLAS MATÉRIAUX SARL</text>
+        <text x="56" y="74" font-size="15.5" font-weight="800" fill="#0e0e14">ATLAS MATÉRIAUX SARL</text>
         <text x="56" y="96" font-size="11" fill="#5a5c70">Zone Industrielle Aïn Sebaâ · Casablanca</text>
         <text x="56" y="114" font-size="11" fill="#5a5c70">ICE: 002314587000019</text>
-        <rect x="288" y="54" width="116" height="44" rx="6" fill="#f3f2ff"/>
-        <text x="346" y="73" text-anchor="middle" font-size="10" font-weight="700" fill="#2217a3">FACTURE</text>
-        <text x="346" y="90" text-anchor="middle" font-size="13" font-weight="800" fill="#2217a3">FA-2026-0418</text>
+        <rect x="292" y="54" width="112" height="44" rx="6" fill="#f3f2ff"/>
+        <text x="348" y="73" text-anchor="middle" font-size="10" font-weight="700" fill="#2217a3">FACTURE</text>
+        <text x="348" y="90" text-anchor="middle" font-size="12.5" font-weight="800" fill="#2217a3">FA-2026-0418</text>
         <line x1="56" y1="142" x2="404" y2="142" stroke="#dadbe6"/>
         <text x="56" y="172" font-size="12" fill="#5a5c70">Date : 17/12/2026</text>
         <text x="404" y="172" text-anchor="end" font-size="12" fill="#5a5c70">Échéance : 16/01/2027</text>
@@ -325,13 +325,13 @@ function makeInitialRows(): Map<string, CaptureRow> {
     mode: 'invoice',
     review: 'waiting',
     status: 'needs_check',
-    checkReason: 'capture_review',
+    checkReason: 'no_supplier',
     hrGate: 'clear',
     class: 'supplier_invoice',
-    senderName: 'Atlas Matériaux SARL',
+    senderName: 'Karim Chauffeur',
     mine: false,
-    receivedAtLocal: '2026-12-17T16:40',
-    note: 'Facture FA-2026-0418 — Atlas Matériaux',
+    receivedAtLocal: '2026-12-18T16:40',
+    note: 'Facture FA-2026-0418 — déposée par le chauffeur',
     pages: 1,
     firstFileId: CAP_FILES.invoiceAtlas,
     full: true,
@@ -534,6 +534,86 @@ export function captureServer(opts: CaptureOptions = {}) {
       const found = items.get(input.id);
       if (!found) throw new Error('not_found');
       return found;
+    }),
+    fixture(inboxGet, (input) => {
+      const found = items.get(input.id);
+      if (!found) throw new Error('not_found');
+      const isInvoiceAtlas = found.id === CAP_IDS.invoiceAtlas;
+      const isDoneDrafted = found.id === CAP_IDS.doneDrafted;
+      const isSupplierInvoice = found.mode === 'invoice';
+      const partnerName = isInvoiceAtlas || isDoneDrafted ? 'ATLAS MATÉRIAUX SARL' : null;
+      const reference = isInvoiceAtlas ? 'FA-2026-0418' : isDoneDrafted ? 'FA-2026-0402' : null;
+      const totalCentimes = isInvoiceAtlas ? 1440000 : null;
+      const vatCentimes = isInvoiceAtlas ? 240000 : null;
+      const status =
+        found.status === 'received' ||
+        found.status === 'reading' ||
+        found.status === 'proposed' ||
+        found.status === 'needs_check' ||
+        found.status === 'drafted' ||
+        found.status === 'done' ||
+        found.status === 'rejected' ||
+        found.status === 'failed' ||
+        found.status === 'not_read'
+          ? found.status
+          : 'needs_check';
+      const parsedClass = InboxClass.safeParse(found.class);
+      const inboxClass = parsedClass.success ? parsedClass.data : null;
+      return {
+        id: found.id,
+        channel: 'upload' as const,
+        senderId: null,
+        senderName: found.senderName,
+        external: false,
+        externalSender: null,
+        acceptedAtLocal: null,
+        acceptedByName: null,
+        hrGate: found.hrGate,
+        hrGateReason: null,
+        hrDriveDocumentId: null,
+        receivedAtLocal: found.receivedAtLocal,
+        note: found.note,
+        class: inboxClass,
+        status,
+        checkReason: found.checkReason,
+        pages: found.pages,
+        firstFileId: found.firstFileId,
+        duplicateOf: null,
+        linkedType: found.linkedType,
+        linkedId: found.linkedId,
+        full: found.full,
+        mine: found.mine,
+        partnerId: null,
+        partnerName,
+        matchBasis: null,
+        readPartnerName: partnerName,
+        reference,
+        totalCentimes,
+        files: (found.files ?? []).map((f) => ({
+          fileId: f.fileId,
+          page: f.pageNo,
+          mime: f.mime,
+        })),
+        decidedAtLocal: found.decidedAtLocal,
+        fields: found.full && isSupplierInvoice
+          ? {
+              partnerName,
+              partnerIce: isInvoiceAtlas ? '002314587000019' : null,
+              reference,
+              documentDate: isInvoiceAtlas ? '2026-12-17' : isDoneDrafted ? '2026-12-15' : null,
+              dueDate: isInvoiceAtlas ? '2027-01-16' : null,
+              totalCentimes,
+              vatCentimes,
+              lowConfidence: [],
+              lines: isInvoiceAtlas
+                ? [
+                    { description: 'Ciment CPJ45 — 100 sacs', qty: 100, totalCentimes: 750000 },
+                    { description: 'Sable lavé — 30 m³', qty: 30, totalCentimes: 450000 },
+                  ]
+                : [],
+            }
+          : null,
+      };
     }),
     {
       op: captureApprove,

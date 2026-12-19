@@ -54,6 +54,12 @@ for (const vp of VIEWPORTS) {
       ).toBeVisible();
       if (lng === 'fr') {
         await expect(page.getByText('Type de document', { exact: true })).toBeVisible();
+      } else {
+        await expect(page.getByText('ما نوع الوثيقة التي ترسلونها؟', { exact: true })).toBeVisible();
+        await expect(page.getByRole('button', { name: /فاتورة \/ وصل تسليم/ })).toBeVisible();
+        await expect(page.getByRole('button', { name: /وصل \/ تذكرة/ })).toBeVisible();
+        await expect(page.getByRole('button', { name: /ملاحظة بخط اليد/ })).toBeVisible();
+        await expect(page.getByRole('button', { name: /صورة مخزون/ })).toBeVisible();
       }
       await expect(page.getByRole('checkbox')).toHaveCount(0);
       await expect(page.locator('html')).toHaveAttribute('dir', lng === 'ar' ? 'rtl' : 'ltr');
@@ -63,15 +69,24 @@ for (const vp of VIEWPORTS) {
       expect(overflowUpload).toBe(false);
       await page.screenshot({ path: join(SHOTS_DIR, `upload-${lng}-${vp.name}.png`), fullPage: true });
 
-      // 2. Review screen — Receipt with orange-braise low-confidence fields
+      // 2. Review screen — Receipt with read-only detected details + editable expense fields
       await page.goto(`/a/capture/a-valider?tab=to_validate&item=${CAP_IDS.receiptFuel}&lang=${lng}`);
-      await expect(page.getByLabel(lng === 'ar' ? 'المتجر / المورّد' : 'Commerçant')).toBeVisible();
+      await expect(page.getByTestId('receipt-detected-summary')).toBeVisible();
+      await expect(page.getByLabel(lng === 'ar' ? 'المجموع شامل الضريبة (DH)' : 'Total TTC (DH)')).toBeVisible();
       await expect(page.getByTestId('low-confidence-badge').first()).toBeVisible();
       await assertCleanCopy(page);
 
       const overflowReceipt = await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth + 1);
       expect(overflowReceipt).toBe(false);
       await page.screenshot({ path: join(SHOTS_DIR, `review-receipt-${lng}-${vp.name}.png`), fullPage: true });
+
+      // 2b. Review screen — Supplier invoice shows real extracted reading from inbox.get
+      await page.goto(`/a/capture/a-valider?tab=to_validate&item=${CAP_IDS.invoiceAtlas}&lang=${lng}`);
+      await expect(page.getByTestId('invoice-supplier-name')).toContainText('ATLAS MATÉRIAUX SARL');
+      await expect(page.getByTestId('invoice-date')).toContainText('17/12/2026');
+      await expect(page.getByTestId('invoice-ttc')).toContainText('14 400,00 DH');
+      await expect(page.getByTestId('invoice-open-inbox-link')).toBeVisible();
+      await assertCleanCopy(page);
 
       // 3. Review screen — Stock photo range card
       await page.goto(`/a/capture/a-valider?tab=to_validate&item=${CAP_IDS.stockShelf}&lang=${lng}`);

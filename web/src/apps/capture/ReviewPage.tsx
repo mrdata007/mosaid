@@ -2,7 +2,7 @@
 // Wired strictly to @erp/contract CaptureRow / CaptureReading / CaptureApproveFields.
 // Tabs: À valider | En attente RH | Traités.
 // Split pane on desktop (>= 960px), stacked top-photo / bottom-form on mobile (390x844).
-import { inboxConfirmNotHr, inboxCreateDraft } from '@erp/contract';
+import { inboxConfirmNotHr, inboxCreateDraft, inboxGet } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -25,6 +25,7 @@ import {
 import {
   captureErrorKey,
   centimesToEditable,
+  formatCaptureMoney,
   formatWesternDate,
   isLowConfidence,
   isValidStockRange,
@@ -67,6 +68,25 @@ function isRowDecided(row: Pick<CaptureRow, 'review' | 'status'>): boolean {
 function isRowWaitingHr(row: Pick<CaptureRow, 'hrGate'>): boolean {
   return row.hrGate === 'unknown' || row.hrGate === 'pending';
 }
+
+function isRowReading(row: Pick<CaptureRow, 'review' | 'status'>): boolean {
+  return row.review === 'reading' || row.status === 'received' || row.status === 'reading';
+}
+
+function inboxItemLink(id: string): string {
+  return `/a/inbox/boite?item=${encodeURIComponent(id)}`;
+}
+
+const KNOWN_INVOICE_REASONS = new Set([
+  'no_supplier',
+  'partner_suggested',
+  'low_confidence',
+  'duplicate',
+  'duplicate_ref',
+  'bad_reading',
+  'unreadable',
+  'capture_review',
+]);
 
 function draftLink(row: Pick<CaptureRow, 'linkedId' | 'linkedType'>): string | null {
   if (!row.linkedId) return null;
@@ -218,17 +238,12 @@ function DocumentViewer({ files }: { files: NonNullable<CaptureRow['files']> }) 
   );
 }
 
-// ---- Editable Receipt Form ----
+// ---- Editable Receipt Form (ONLY fields sent in CaptureApproveExpenseFields) ----
 interface ReceiptDraft {
-  merchantName: string;
   date: string;
-  ht: string;
   vat: string;
   vatRate: string;
   ttc: string;
-  ice: string;
-  categoryHint: string;
-  note: string;
 }
 
 function initReceiptDraft(detail: CaptureRow): ReceiptDraft {
@@ -242,15 +257,10 @@ function initReceiptDraft(detail: CaptureRow): ReceiptDraft {
       ? normalizeWesternDigits(String(vatBpRaw / 100)).replace('.', ',')
       : '';
   return {
-    merchantName: str(reading?.merchantName),
     date: str(approved?.expense_date ?? reading?.date),
-    ht: cent(reading?.htCentimes),
     vat: cent(approved?.vat_centimes ?? reading?.vatCentimes),
     vatRate,
     ttc: cent(approved?.total_centimes ?? reading?.ttcCentimes),
-    ice: str(reading?.ice),
-    categoryHint: str(reading?.categoryHint),
-    note: detail.note ? normalizeWesternDigits(detail.note) : '',
   };
 }
 
@@ -347,7 +357,120 @@ function confidenceMap(detail: CaptureRow): Record<string, number> {
   return r.confidence as Record<string, number>;
 }
 
-function DetailPane({
+function InvoicePreview({
+  detail,
+  existingDraftHref,
+}: {
+  detail: CaptureRow;
+  existingDraftHref: string | null;
+}) {
+  const { t } = useTranslation('capture');
+  const q = useOp(inboxGet, { id: detail.id });
+
+  if (q.isPending) return <Loading rows={3} />;
+  if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
+
+  const item = q.data;
+  const f = item.fields;
+  const supplierName = item.partnerName ?? f?.partnerName ?? null;
+  const reference = f?.reference ?? item.reference ?? null;
+  const invoiceDate = f?.documentDate ? formatWesternDate(f.documentDate) : null;
+  const ice = f?.partnerIce ?? null;
+  const ttc = f?.totalCentimes ?? item.totalCentimes ?? null;
+  const vat = f?.vatCentimes ?? null;
+  const ht = ttc !== null && vat !== null && ttc >= vat ? ttc - vat : null;
+  const lowFields = f?.lowConfidence ?? [];
+  const checkReason = item.checkReason;
+  const warningMessage = checkReason
+    ? KNOWN_INVOICE_REASONS.has(checkReason)
+      ? t(`review.invoice.reasons.${checkReason}` as 'review.invoice.reasons.capture_review')
+      : t('review.invoice.reasonFallback', { code: checkReason })
+    : null;
+
+  return (
+    <>
+      {warningMessage && (
+        <div className="mo-cap-notice mo-cap-notice--warn" role="status" data-testid="invoice-warning-banner">
+          <AlertTriangleIcon />
+          <div>
+            <strong>{t('review.invoice.warningTitle')}</strong>
+            <p style={{ margin: '4px 0 0' }}>{warningMessage}</p>
+          </div>
+        </div>
+      )}
+
+      <div className="mo-cap-summary" data-testid="invoice-reading-summary">
+        <dl className="mo-cap-kv">
+          <div className="mo-cap-kv__item">
+            <dt>{t('review.invoice.supplier')}</dt>
+            <dd data-testid="invoice-supplier-name">{supplierName ? normalizeWesternDigits(supplierName) : '—'}</dd>
+          </div>
+          <div className="mo-cap-kv__item" data-low={lowFields.includes('documentDate') ? 'true' : undefined}>
+            <div className="mo-cap-kv__head">
+              <dt>{t('review.invoice.date')}</dt>
+              {lowFields.includes('documentDate') && <LowBadge />}
+            </div>
+            <dd data-testid="invoice-date">{invoiceDate || '—'}</dd>
+          </div>
+          {reference && (
+            <div className="mo-cap-kv__item" data-low={lowFields.includes('reference') ? 'true' : undefined}>
+              <div className="mo-cap-kv__head">
+                <dt>{t('review.invoice.number')}</dt>
+                {lowFields.includes('reference') && <LowBadge />}
+              </div>
+              <dd>{normalizeWesternDigits(reference)}</dd>
+            </div>
+          )}
+          {ice && (
+            <div className="mo-cap-kv__item">
+              <dt>{t('review.invoice.ice')}</dt>
+              <dd dir="ltr">{normalizeWesternDigits(ice)}</dd>
+            </div>
+          )}
+          {ht !== null && (
+            <div className="mo-cap-kv__item">
+              <dt>{t('review.invoice.ht')}</dt>
+              <dd data-testid="invoice-ht">{formatCaptureMoney(ht)}</dd>
+            </div>
+          )}
+          {vat !== null && (
+            <div className="mo-cap-kv__item">
+              <dt>{t('review.invoice.vat')}</dt>
+              <dd data-testid="invoice-vat">{formatCaptureMoney(vat)}</dd>
+            </div>
+          )}
+          {ttc !== null && (
+            <div className="mo-cap-kv__item" data-low={lowFields.includes('totalCentimes') ? 'true' : undefined}>
+              <div className="mo-cap-kv__head">
+                <dt>{t('review.invoice.ttc')}</dt>
+                {lowFields.includes('totalCentimes') && <LowBadge />}
+              </div>
+              <dd data-testid="invoice-ttc">{formatCaptureMoney(ttc)}</dd>
+            </div>
+          )}
+        </dl>
+      </div>
+
+      <div className="mo-cap-notice" role="note">
+        <InfoCircleIcon />
+        <span>{t('review.invoice.notice')}</span>
+      </div>
+
+      <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+        <Link to={inboxItemLink(detail.id)} className="mo-cap__btn mo-cap__btn--secondary" data-testid="invoice-open-inbox-link">
+          {t('review.actions.openInbox')}
+        </Link>
+        {existingDraftHref && (
+          <Link to={existingDraftHref} className="mo-cap__btn mo-cap__btn--secondary">
+            {t('review.invoice.openDraft')}
+          </Link>
+        )}
+      </div>
+    </>
+  );
+}
+
+function ReviewForm({
   detail,
   canProcess,
   onMutated,
@@ -372,30 +495,9 @@ function DetailPane({
   const [hw, setHw] = useState(() => initHandwrittenDraft(detail));
 
   const conf = confidenceMap(detail);
-  const isWaitingHr = isRowWaitingHr(detail);
-  const isHrUnknown = detail.hrGate === 'unknown';
-  const isDecided = isRowDecided(detail);
-  const readOnly = isDecided || !canProcess;
-  const lowCount = detail.lowCount ?? Object.values(conf).filter((c) => isLowConfidence(c)).length;
+  const readOnly = !canProcess;
   const existingDraftHref = draftLink(detail);
-
-  async function runConfirmNotHr() {
-    if (submittingRef.current || !isHrUnknown) return;
-    submittingRef.current = true;
-    setBusy(true);
-    setErrorKey(null);
-    try {
-      await client.callOp(inboxConfirmNotHr, { id: detail.id });
-      await queryClient.invalidateQueries();
-      toast.success(t('review.waitingHr.confirmedToast'));
-      onMutated('to_validate');
-    } catch (err) {
-      setErrorKey(captureErrorKey(err));
-    } finally {
-      submittingRef.current = false;
-      setBusy(false);
-    }
-  }
+  const receiptReading = detail.reading?.mode === 'receipt' ? detail.reading : null;
 
   async function runApprove() {
     if (submittingRef.current) return;
@@ -558,252 +660,147 @@ function DetailPane({
   }
 
   return (
-    <div className="mo-cap-split">
-      <DocumentViewer key={detail.files?.[0]?.fileId ?? 'none'} files={detail.files ?? []} />
-
-      <div className="mo-cap-form">
-        <div className="mo-cap-card" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
-          <div className="mo-cap-form__head">
-            <div>
-              <span className="mo-cap-qitem__mode">{t(`modes.${detail.mode}.label`)}</span>
-              <h2 className="mo-cap-form__title">
-                {detail.mode === 'receipt' && t('review.receipt.sectionTitle')}
-                {detail.mode === 'stock_photo' && t('review.stock.sectionTitle')}
-                {detail.mode === 'handwritten' && t('review.handwritten.sectionTitle')}
-                {detail.mode === 'invoice' && t('review.invoice.sectionTitle')}
-              </h2>
-            </div>
-            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
-              <StatusPill item={detail} />
-              {!isWaitingHr && lowCount > 0 && !isDecided && (
-                <span className="mo-cap-low-pill">
-                  <AlertTriangleIcon />
-                  {t('review.lowConfidenceSummary', { count: lowCount })}
-                </span>
-              )}
-            </div>
+    <>
+      <div className="mo-cap-card" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+        <div className="mo-cap-form__head">
+          <div>
+            <span className="mo-cap-qitem__mode">{t(`modes.${detail.mode}.label`)}</span>
+            <h2 className="mo-cap-form__title">
+              {detail.mode === 'receipt' && t('review.receipt.sectionTitle')}
+              {detail.mode === 'stock_photo' && t('review.stock.sectionTitle')}
+              {detail.mode === 'handwritten' && t('review.handwritten.sectionTitle')}
+              {detail.mode === 'invoice' && t('review.invoice.sectionTitle')}
+            </h2>
           </div>
+          <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flexWrap: 'wrap' }}>
+            <StatusPill item={detail} />
+            {(detail.lowCount ?? Object.values(conf).filter((c) => isLowConfidence(c)).length) > 0 && (
+              <span className="mo-cap-low-pill">
+                <AlertTriangleIcon />
+                {t('review.lowConfidenceSummary', {
+                  count: detail.lowCount ?? Object.values(conf).filter((c) => isLowConfidence(c)).length,
+                })}
+              </span>
+            )}
+          </div>
+        </div>
 
-          {/* HR Gate states: ONLY 'unknown' exposes the human confirm button; 'pending' waits calmly. */}
-          {isWaitingHr ? (
-            isHrUnknown ? (
-              <div className="mo-cap-notice mo-cap-notice--warn" style={{ flexDirection: 'column', gap: '12px' }}>
-                <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
-                  <ShieldCheckIcon />
-                  <div>
-                    <strong>{t('review.waitingHr.title')}</strong>
-                    <p style={{ margin: '4px 0 0' }}>{t('review.waitingHr.body')}</p>
+        {/* RECEIPT FORM: read-only detected details + strictly editable CaptureApproveExpenseFields */}
+        {detail.mode === 'receipt' && (
+          <>
+            <div className="mo-cap-summary" data-testid="receipt-detected-summary">
+              <h3 className="mo-cap-summary__title">{t('review.receipt.detectedTitle')}</h3>
+              <dl className="mo-cap-kv">
+                <div className="mo-cap-kv__item" data-low={isLowConfidence(conf.merchantName) ? 'true' : undefined}>
+                  <div className="mo-cap-kv__head">
+                    <dt>{t('review.receipt.merchant')}</dt>
+                    {isLowConfidence(conf.merchantName) && <LowBadge />}
                   </div>
+                  <dd data-testid="receipt-detected-merchant">
+                    {receiptReading?.merchantName ? normalizeWesternDigits(receiptReading.merchantName) : '—'}
+                  </dd>
                 </div>
-                {canProcess ? (
-                  <button
-                    type="button"
-                    className="mo-cap__btn mo-cap__btn--primary mo-cap__btn--lg"
-                    disabled={busy}
-                    onClick={() => void runConfirmNotHr()}
-                  >
-                    {busy ? t('review.waitingHr.confirming') : t('review.waitingHr.confirmBtn')}
-                  </button>
-                ) : (
-                  <p style={{ margin: 0 }}>{t('review.waitingHr.submitterNote')}</p>
+                <div className="mo-cap-kv__item" data-low={isLowConfidence(conf.ice) ? 'true' : undefined}>
+                  <div className="mo-cap-kv__head">
+                    <dt>{t('review.receipt.ice')}</dt>
+                    {isLowConfidence(conf.ice) && <LowBadge />}
+                  </div>
+                  <dd dir="ltr">{receiptReading?.ice ? normalizeWesternDigits(receiptReading.ice) : '—'}</dd>
+                </div>
+                <div className="mo-cap-kv__item" data-low={isLowConfidence(conf.htCentimes) ? 'true' : undefined}>
+                  <div className="mo-cap-kv__head">
+                    <dt>{t('review.receipt.ht')}</dt>
+                    {isLowConfidence(conf.htCentimes) && <LowBadge />}
+                  </div>
+                  <dd>
+                    {typeof receiptReading?.htCentimes === 'number'
+                      ? formatCaptureMoney(receiptReading.htCentimes)
+                      : '—'}
+                  </dd>
+                </div>
+                <div className="mo-cap-kv__item">
+                  <dt>{t('review.receipt.category')}</dt>
+                  <dd>{receiptReading?.categoryHint ? normalizeWesternDigits(receiptReading.categoryHint) : '—'}</dd>
+                </div>
+                {detail.note && (
+                  <div className="mo-cap-kv__item" style={{ gridColumn: '1 / -1' }}>
+                    <dt>{t('review.receipt.note')}</dt>
+                    <dd>{normalizeWesternDigits(detail.note)}</dd>
+                  </div>
                 )}
-              </div>
-            ) : (
-              <div className="mo-cap-notice" role="status" data-testid="hr-pending-state">
-                <ShieldCheckIcon />
-                <div>
-                  <strong>{t('review.waitingHr.pendingTitle')}</strong>
-                  <p style={{ margin: '4px 0 0' }}>{t('review.waitingHr.pendingBody')}</p>
+              </dl>
+              <p className="mo-cap-summary__hint">{t('review.receipt.detectedHint')}</p>
+            </div>
+
+            <div className="mo-cap-grid2">
+              <div className="mo-cap-field" data-low={isLowConfidence(conf.date) ? 'true' : undefined}>
+                <div className="mo-cap-field__head">
+                  <label className="mo-cap-field__label" htmlFor="cap-date">{t('review.receipt.date')}</label>
+                  {isLowConfidence(conf.date) && <LowBadge />}
                 </div>
+                <input
+                  id="cap-date"
+                  type="date"
+                  className="mo-cap-input"
+                  readOnly={readOnly}
+                  value={receipt.date}
+                  onChange={(e) => setReceipt((r) => ({ ...r, date: e.target.value }))}
+                />
               </div>
-            )
-          ) : !detail.full ? (
-            <div className="mo-cap-notice">
-              <InfoCircleIcon />
-              <div>
-                <strong>{t('review.restricted.title')}</strong>
-                <p style={{ margin: '4px 0 0' }}>{t('review.restricted.body')}</p>
+              <div className="mo-cap-field" data-low={isLowConfidence(conf.ttcCentimes) ? 'true' : undefined}>
+                <div className="mo-cap-field__head">
+                  <label className="mo-cap-field__label" htmlFor="cap-ttc">{t('review.receipt.ttc')}</label>
+                  {isLowConfidence(conf.ttcCentimes) && <LowBadge />}
+                </div>
+                <input
+                  id="cap-ttc"
+                  type="text"
+                  inputMode="decimal"
+                  className="mo-cap-input"
+                  readOnly={readOnly}
+                  value={receipt.ttc}
+                  onChange={(e) => setReceipt((r) => ({ ...r, ttc: normalizeWesternDigits(e.target.value) }))}
+                />
               </div>
             </div>
-          ) : (
-            <>
-              {/* Decided confirmation strip */}
-              {isDecided && (
-                <div
-                  className={`mo-cap-notice ${detail.review === 'rejected' || detail.status === 'rejected' ? 'mo-cap-notice--danger' : 'mo-cap-notice--ok'}`}
-                  data-testid="capture-decided-banner"
-                >
-                  <CheckCircleIcon />
-                  <div>
-                    <strong>
-                      {detail.review === 'rejected' || detail.status === 'rejected'
-                        ? t('review.status.rejected')
-                        : detail.review === 'drafted' || detail.status === 'drafted'
-                          ? t('review.actions.linkedBill')
-                          : detail.target === 'expense'
-                            ? t('review.actions.linkedExpense')
-                            : detail.target === 'stock_suggestion'
-                              ? t('review.actions.savedSuggestion')
-                              : detail.target === 'note'
-                                ? t('review.actions.savedNote')
-                                : t('review.status.done')}
-                    </strong>
-                    {detail.decidedAtLocal && (
-                      <div style={{ fontSize: '12px', marginBlockStart: '2px' }}>
-                        {t('review.actions.decidedAt', { date: formatWesternDate(detail.decidedAtLocal) })}
-                      </div>
-                    )}
-                    {existingDraftHref && (
-                      <div style={{ marginBlockStart: '8px' }}>
-                        <Link to={existingDraftHref} className="mo-cap__btn mo-cap__btn--secondary mo-cap__btn--sm">
-                          {t('review.invoice.openDraft')}
-                        </Link>
-                      </div>
-                    )}
-                  </div>
+            <div className="mo-cap-grid2">
+              <div className="mo-cap-field" data-low={isLowConfidence(conf.vatCentimes) ? 'true' : undefined}>
+                <div className="mo-cap-field__head">
+                  <label className="mo-cap-field__label" htmlFor="cap-vat">{t('review.receipt.vat')}</label>
+                  {isLowConfidence(conf.vatCentimes) && <LowBadge />}
                 </div>
-              )}
-
-              {/* RECEIPT FORM */}
-              {detail.mode === 'receipt' && (
-                <>
-                  <div className="mo-cap-field" data-low={isLowConfidence(conf.merchantName) ? 'true' : undefined}>
-                    <div className="mo-cap-field__head">
-                      <label className="mo-cap-field__label" htmlFor="cap-merchant">{t('review.receipt.merchant')}</label>
-                      {isLowConfidence(conf.merchantName) && <LowBadge />}
-                    </div>
-                    <input
-                      id="cap-merchant"
-                      type="text"
-                      className="mo-cap-input"
-                      readOnly={readOnly}
-                      value={receipt.merchantName}
-                      onChange={(e) => setReceipt((r) => ({ ...r, merchantName: normalizeWesternDigits(e.target.value) }))}
-                    />
-                  </div>
-                  <div className="mo-cap-grid2">
-                    <div className="mo-cap-field" data-low={isLowConfidence(conf.date) ? 'true' : undefined}>
-                      <div className="mo-cap-field__head">
-                        <label className="mo-cap-field__label" htmlFor="cap-date">{t('review.receipt.date')}</label>
-                        {isLowConfidence(conf.date) && <LowBadge />}
-                      </div>
-                      <input
-                        id="cap-date"
-                        type="date"
-                        className="mo-cap-input"
-                        readOnly={readOnly}
-                        value={receipt.date}
-                        onChange={(e) => setReceipt((r) => ({ ...r, date: e.target.value }))}
-                      />
-                    </div>
-                    <div className="mo-cap-field" data-low={isLowConfidence(conf.ice) ? 'true' : undefined}>
-                      <div className="mo-cap-field__head">
-                        <label className="mo-cap-field__label" htmlFor="cap-ice">{t('review.receipt.ice')}</label>
-                        {isLowConfidence(conf.ice) && <LowBadge />}
-                      </div>
-                      <input
-                        id="cap-ice"
-                        type="text"
-                        inputMode="numeric"
-                        maxLength={15}
-                        className="mo-cap-input"
-                        readOnly={readOnly}
-                        value={receipt.ice}
-                        onChange={(e) => setReceipt((r) => ({ ...r, ice: normalizeWesternDigits(e.target.value) }))}
-                      />
-                    </div>
-                  </div>
-                  <div className="mo-cap-grid3">
-                    <div className="mo-cap-field" data-low={isLowConfidence(conf.htCentimes) ? 'true' : undefined}>
-                      <div className="mo-cap-field__head">
-                        <label className="mo-cap-field__label" htmlFor="cap-ht">{t('review.receipt.ht')}</label>
-                        {isLowConfidence(conf.htCentimes) && <LowBadge />}
-                      </div>
-                      <input
-                        id="cap-ht"
-                        type="text"
-                        inputMode="decimal"
-                        className="mo-cap-input"
-                        readOnly={readOnly}
-                        value={receipt.ht}
-                        onChange={(e) => setReceipt((r) => ({ ...r, ht: normalizeWesternDigits(e.target.value) }))}
-                      />
-                    </div>
-                    <div className="mo-cap-field" data-low={isLowConfidence(conf.vatCentimes) ? 'true' : undefined}>
-                      <div className="mo-cap-field__head">
-                        <label className="mo-cap-field__label" htmlFor="cap-vat">{t('review.receipt.vat')}</label>
-                        {isLowConfidence(conf.vatCentimes) && <LowBadge />}
-                      </div>
-                      <input
-                        id="cap-vat"
-                        type="text"
-                        inputMode="decimal"
-                        className="mo-cap-input"
-                        readOnly={readOnly}
-                        value={receipt.vat}
-                        onChange={(e) => setReceipt((r) => ({ ...r, vat: normalizeWesternDigits(e.target.value) }))}
-                      />
-                    </div>
-                    <div className="mo-cap-field" data-low={isLowConfidence(conf.ttcCentimes) ? 'true' : undefined}>
-                      <div className="mo-cap-field__head">
-                        <label className="mo-cap-field__label" htmlFor="cap-ttc">{t('review.receipt.ttc')}</label>
-                        {isLowConfidence(conf.ttcCentimes) && <LowBadge />}
-                      </div>
-                      <input
-                        id="cap-ttc"
-                        type="text"
-                        inputMode="decimal"
-                        className="mo-cap-input"
-                        readOnly={readOnly}
-                        value={receipt.ttc}
-                        onChange={(e) => setReceipt((r) => ({ ...r, ttc: normalizeWesternDigits(e.target.value) }))}
-                      />
-                    </div>
-                  </div>
-                  <div className="mo-cap-grid2">
-                    <div className="mo-cap-field" data-low={isLowConfidence(conf.vatRateBp) ? 'true' : undefined}>
-                      <div className="mo-cap-field__head">
-                        <label className="mo-cap-field__label" htmlFor="cap-vat-rate">{t('review.receipt.vatRate')}</label>
-                        {isLowConfidence(conf.vatRateBp) && <LowBadge />}
-                      </div>
-                      <input
-                        id="cap-vat-rate"
-                        type="text"
-                        inputMode="decimal"
-                        className="mo-cap-input"
-                        readOnly={readOnly}
-                        value={receipt.vatRate}
-                        onChange={(e) => setReceipt((r) => ({ ...r, vatRate: normalizeWesternDigits(e.target.value) }))}
-                      />
-                    </div>
-                    <div className="mo-cap-field">
-                      <label className="mo-cap-field__label" htmlFor="cap-cat">{t('review.receipt.category')}</label>
-                      <input
-                        id="cap-cat"
-                        type="text"
-                        className="mo-cap-input"
-                        readOnly={readOnly}
-                        value={receipt.categoryHint}
-                        onChange={(e) => setReceipt((r) => ({ ...r, categoryHint: e.target.value }))}
-                      />
-                    </div>
-                  </div>
-                  <div className="mo-cap-field">
-                    <label className="mo-cap-field__label" htmlFor="cap-rnote">{t('review.receipt.note')}</label>
-                    <textarea
-                      id="cap-rnote"
-                      className="mo-cap-textarea"
-                      readOnly={readOnly}
-                      value={receipt.note}
-                      onChange={(e) => setReceipt((r) => ({ ...r, note: e.target.value }))}
-                    />
-                  </div>
-                  <div className="mo-cap-notice" role="note">
-                    <InfoCircleIcon />
-                    <span>{t('review.receipt.notice')}</span>
-                  </div>
-                </>
-              )}
+                <input
+                  id="cap-vat"
+                  type="text"
+                  inputMode="decimal"
+                  className="mo-cap-input"
+                  readOnly={readOnly}
+                  value={receipt.vat}
+                  onChange={(e) => setReceipt((r) => ({ ...r, vat: normalizeWesternDigits(e.target.value) }))}
+                />
+              </div>
+              <div className="mo-cap-field" data-low={isLowConfidence(conf.vatRateBp) ? 'true' : undefined}>
+                <div className="mo-cap-field__head">
+                  <label className="mo-cap-field__label" htmlFor="cap-vat-rate">{t('review.receipt.vatRate')}</label>
+                  {isLowConfidence(conf.vatRateBp) && <LowBadge />}
+                </div>
+                <input
+                  id="cap-vat-rate"
+                  type="text"
+                  inputMode="decimal"
+                  className="mo-cap-input"
+                  readOnly={readOnly}
+                  value={receipt.vatRate}
+                  onChange={(e) => setReceipt((r) => ({ ...r, vatRate: normalizeWesternDigits(e.target.value) }))}
+                />
+              </div>
+            </div>
+            <div className="mo-cap-notice" role="note">
+              <InfoCircleIcon />
+              <span>{t('review.receipt.notice')}</span>
+            </div>
+          </>
+        )}
 
               {/* STOCK PHOTO FORM */}
               {detail.mode === 'stock_photo' && (
@@ -1141,76 +1138,49 @@ function DetailPane({
                 </>
               )}
 
-              {/* INVOICE PREVIEW (reuses draft supplier bill flow) */}
-              {detail.mode === 'invoice' && (
-                <>
-                  <dl className="mo-cap-kv">
-                    <div>
-                      <dt>{t('review.invoice.supplier')}</dt>
-                      <dd>{detail.senderName ?? '—'}</dd>
-                    </div>
-                    <div>
-                      <dt>{t('review.invoice.date')}</dt>
-                      <dd>{formatWesternDate(detail.receivedAtLocal) || '—'}</dd>
-                    </div>
-                    <div style={{ gridColumn: '1 / -1' }}>
-                      <dt>{t('review.receipt.note')}</dt>
-                      <dd>{detail.note ? normalizeWesternDigits(detail.note) : '—'}</dd>
-                    </div>
-                  </dl>
-                  <div className="mo-cap-notice" role="note">
-                    <InfoCircleIcon />
-                    <span>{t('review.invoice.notice')}</span>
-                  </div>
-                  {existingDraftHref && !isDecided && (
-                    <Link to={existingDraftHref} className="mo-cap__btn mo-cap__btn--secondary">
-                      {t('review.invoice.openDraft')}
-                    </Link>
-                  )}
-                </>
-              )}
+        {/* INVOICE PREVIEW (real extracted reading from inbox.get) */}
+        {detail.mode === 'invoice' && (
+          <InvoicePreview detail={detail} existingDraftHref={existingDraftHref} />
+        )}
 
-              {errorKey && (
-                <div className="mo-cap-notice mo-cap-notice--danger" role="alert" data-testid="capture-review-error">
-                  <span>{t(errorKey as 'errors.generic')}</span>
-                </div>
-              )}
-            </>
-          )}
-        </div>
-
-        {/* Sticky unambiguous Approve / Reject bar */}
-        {!isWaitingHr && detail.full && !readOnly && (
-          <div className="mo-cap-actionbar">
-            <button
-              type="button"
-              className="mo-cap__btn mo-cap__btn--danger mo-cap__btn--lg"
-              disabled={busy}
-              onClick={() => setConfirmRejectOpen(true)}
-            >
-              {busy ? t('review.actions.rejecting') : t('review.actions.reject')}
-            </button>
-            <button
-              type="button"
-              className="mo-cap__btn mo-cap__btn--primary mo-cap__btn--lg"
-              disabled={busy}
-              onClick={() => void runApprove()}
-            >
-              {busy
-                ? detail.mode === 'invoice'
-                  ? t('review.invoice.creatingDraft')
-                  : t('review.actions.approving')
-                : detail.mode === 'invoice'
-                  ? t('review.invoice.createDraftBtn')
-                  : detail.mode === 'receipt'
-                    ? t('review.receipt.approveLabel')
-                    : detail.mode === 'stock_photo'
-                      ? t('review.stock.approveLabel')
-                      : t('review.handwritten.approveLabel')}
-            </button>
+        {errorKey && (
+          <div className="mo-cap-notice mo-cap-notice--danger" role="alert" data-testid="capture-review-error">
+            <span>{t(errorKey as 'errors.generic')}</span>
           </div>
         )}
       </div>
+
+      {/* Sticky unambiguous Approve / Reject bar (ONLY rendered inside ReviewForm when review === 'waiting') */}
+      {!readOnly && (
+        <div className="mo-cap-actionbar">
+          <button
+            type="button"
+            className="mo-cap__btn mo-cap__btn--danger mo-cap__btn--lg"
+            disabled={busy}
+            onClick={() => setConfirmRejectOpen(true)}
+          >
+            {busy ? t('review.actions.rejecting') : t('review.actions.reject')}
+          </button>
+          <button
+            type="button"
+            className="mo-cap__btn mo-cap__btn--primary mo-cap__btn--lg"
+            disabled={busy}
+            onClick={() => void runApprove()}
+          >
+            {busy
+              ? detail.mode === 'invoice'
+                ? t('review.invoice.creatingDraft')
+                : t('review.actions.approving')
+              : detail.mode === 'invoice'
+                ? t('review.invoice.createDraftBtn')
+                : detail.mode === 'receipt'
+                  ? t('review.receipt.approveLabel')
+                  : detail.mode === 'stock_photo'
+                    ? t('review.stock.approveLabel')
+                    : t('review.handwritten.approveLabel')}
+          </button>
+        </div>
+      )}
 
       {confirmRejectOpen && (
         <Dialog
@@ -1224,6 +1194,190 @@ function DetailPane({
           <p className="o-dialog__text">{t('review.confirmReject.body')}</p>
         </Dialog>
       )}
+    </>
+  );
+}
+
+function DetailPane({
+  detail,
+  canProcess,
+  onMutated,
+}: {
+  detail: CaptureRow;
+  canProcess: boolean;
+  onMutated: (nextTab?: TabId) => void;
+}) {
+  const { t } = useTranslation('capture');
+  const client = useApiClient();
+  const queryClient = useQueryClient();
+  const toast = useToast();
+
+  const [busy, setBusy] = useState(false);
+  const [errorKey, setErrorKey] = useState<string | null>(null);
+  const submittingRef = useRef(false);
+
+  const isWaitingHr = isRowWaitingHr(detail);
+  const isHrUnknown = detail.hrGate === 'unknown';
+  const isDecided = isRowDecided(detail);
+  const isReading = isRowReading(detail);
+  const isWaiting = detail.review === 'waiting' && !isWaitingHr && !isDecided && !isReading;
+  const existingDraftHref = draftLink(detail);
+
+  async function runConfirmNotHr() {
+    if (submittingRef.current || !isHrUnknown) return;
+    submittingRef.current = true;
+    setBusy(true);
+    setErrorKey(null);
+    try {
+      await client.callOp(inboxConfirmNotHr, { id: detail.id });
+      await queryClient.invalidateQueries();
+      toast.success(t('review.waitingHr.confirmedToast'));
+      onMutated('to_validate');
+    } catch (err) {
+      setErrorKey(captureErrorKey(err));
+    } finally {
+      submittingRef.current = false;
+      setBusy(false);
+    }
+  }
+
+  return (
+    <div className="mo-cap-split">
+      <DocumentViewer key={detail.files?.[0]?.fileId ?? 'none'} files={detail.files ?? []} />
+
+      <div className="mo-cap-form">
+        {isWaiting && detail.full ? (
+          <ReviewForm
+            key={`${detail.id}:${detail.review}`}
+            detail={detail}
+            canProcess={canProcess}
+            onMutated={onMutated}
+          />
+        ) : (
+          <div className="mo-cap-card" style={{ display: 'flex', flexDirection: 'column', gap: '16px' }}>
+            <div className="mo-cap-form__head">
+              <div>
+                <span className="mo-cap-qitem__mode">{t(`modes.${detail.mode}.label`)}</span>
+                <h2 className="mo-cap-form__title">
+                  {detail.mode === 'receipt' && t('review.receipt.sectionTitle')}
+                  {detail.mode === 'stock_photo' && t('review.stock.sectionTitle')}
+                  {detail.mode === 'handwritten' && t('review.handwritten.sectionTitle')}
+                  {detail.mode === 'invoice' && t('review.invoice.sectionTitle')}
+                </h2>
+              </div>
+              <StatusPill item={detail} />
+            </div>
+
+            {isWaitingHr ? (
+              isHrUnknown ? (
+                <div className="mo-cap-notice mo-cap-notice--warn" style={{ flexDirection: 'column', gap: '12px' }}>
+                  <div style={{ display: 'flex', alignItems: 'flex-start', gap: '10px' }}>
+                    <ShieldCheckIcon />
+                    <div>
+                      <strong>{t('review.waitingHr.title')}</strong>
+                      <p style={{ margin: '4px 0 0' }}>{t('review.waitingHr.body')}</p>
+                    </div>
+                  </div>
+                  {canProcess ? (
+                    <button
+                      type="button"
+                      className="mo-cap__btn mo-cap__btn--primary mo-cap__btn--lg"
+                      disabled={busy}
+                      onClick={() => void runConfirmNotHr()}
+                    >
+                      {busy ? t('review.waitingHr.confirming') : t('review.waitingHr.confirmBtn')}
+                    </button>
+                  ) : (
+                    <p style={{ margin: 0 }}>{t('review.waitingHr.submitterNote')}</p>
+                  )}
+                </div>
+              ) : (
+                <div className="mo-cap-notice" role="status" data-testid="hr-pending-state">
+                  <ShieldCheckIcon />
+                  <div>
+                    <strong>{t('review.waitingHr.pendingTitle')}</strong>
+                    <p style={{ margin: '4px 0 0' }}>{t('review.waitingHr.pendingBody')}</p>
+                  </div>
+                </div>
+              )
+            ) : !detail.full ? (
+              <div className="mo-cap-notice">
+                <InfoCircleIcon />
+                <div>
+                  <strong>{t('review.restricted.title')}</strong>
+                  <p style={{ margin: '4px 0 0' }}>{t('review.restricted.body')}</p>
+                </div>
+              </div>
+            ) : isDecided ? (
+              <div
+                className={`mo-cap-notice ${detail.review === 'rejected' || detail.status === 'rejected' ? 'mo-cap-notice--danger' : 'mo-cap-notice--ok'}`}
+                data-testid="capture-decided-banner"
+              >
+                <CheckCircleIcon />
+                <div>
+                  <strong>
+                    {detail.review === 'rejected' || detail.status === 'rejected'
+                      ? t('review.status.rejected')
+                      : detail.review === 'drafted' || detail.status === 'drafted'
+                        ? t('review.actions.linkedBill')
+                        : detail.target === 'expense'
+                          ? t('review.actions.linkedExpense')
+                          : detail.target === 'stock_suggestion'
+                            ? t('review.actions.savedSuggestion')
+                            : detail.target === 'note'
+                              ? t('review.actions.savedNote')
+                              : t('review.status.done')}
+                  </strong>
+                  {detail.decidedAtLocal && (
+                    <div style={{ fontSize: '12px', marginBlockStart: '2px' }}>
+                      {t('review.actions.decidedAt', { date: formatWesternDate(detail.decidedAtLocal) })}
+                    </div>
+                  )}
+                  <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginBlockStart: '8px' }}>
+                    {existingDraftHref && (
+                      <Link to={existingDraftHref} className="mo-cap__btn mo-cap__btn--secondary mo-cap__btn--sm">
+                        {t('review.invoice.openDraft')}
+                      </Link>
+                    )}
+                    {detail.mode === 'invoice' && (
+                      <Link to={inboxItemLink(detail.id)} className="mo-cap__btn mo-cap__btn--secondary mo-cap__btn--sm">
+                        {t('review.actions.openInbox')}
+                      </Link>
+                    )}
+                  </div>
+                </div>
+              </div>
+            ) : isReading ? (
+              <div className="mo-cap-notice" role="status" data-testid="capture-reading-state">
+                <InfoCircleIcon />
+                <div>
+                  <strong>{t('review.reading.title')}</strong>
+                  <p style={{ margin: '4px 0 0' }}>{t('review.reading.body')}</p>
+                </div>
+              </div>
+            ) : (
+              <div className="mo-cap-notice" role="status" data-testid="capture-not-read-state">
+                <InfoCircleIcon />
+                <div>
+                  <strong>{t('review.notRead.title')}</strong>
+                  <p style={{ margin: '4px 0 0' }}>{t('review.notRead.body')}</p>
+                  <div style={{ marginBlockStart: '8px' }}>
+                    <Link to={inboxItemLink(detail.id)} className="mo-cap__btn mo-cap__btn--secondary mo-cap__btn--sm">
+                      {t('review.actions.openInbox')}
+                    </Link>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {errorKey && (
+              <div className="mo-cap-notice mo-cap-notice--danger" role="alert" data-testid="capture-review-error">
+                <span>{t(errorKey as 'errors.generic')}</span>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
     </div>
   );
 }
