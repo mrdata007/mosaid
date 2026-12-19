@@ -523,6 +523,8 @@ describe('M-C-81 Remise en banque', () => {
     expect(screen.getByText('4410', { exact: false })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Valider' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Imprimer le bordereau (PDF)' })).toBeVisible();
+    // C40: the server's "2026-11-05T09:30" reads day first
+    expect(screen.getAllByText('05/11/2026 09:30').length).toBeGreaterThan(0);
   });
 
   it('a new slip: pick a depositable cheque, Enregistrer (draft, no PIN), then Valider sends one event id', async () => {

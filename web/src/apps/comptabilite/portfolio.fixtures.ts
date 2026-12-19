@@ -119,7 +119,7 @@ export function portfolioServer(opts: PortfolioOptions = {}) {
   let late = { ...(opts.lateDays ?? { firstDays: 60, secondDays: 120 }) };
   let slipSeq = 1;
   let remSeq = 1;
-  const at = (day: string) => `${day} 09:30`;
+  const at = (day: string) => `${day}T09:30`;
 
   const lineOf = (x: Instrument): Slip['lines'][number] => ({
     paymentId: x.paymentId,
