@@ -86,6 +86,16 @@ describe('Bureau', () => {
     expect(readFileSync(resolve(__dirname, 'bureau.css'), 'utf8')).toMatch(/\.o-totals__keep\s*\{\s*white-space:\s*nowrap;/);
   });
 
+  it('B03: an amount still to pay is marked so the folded phone bar pins it instead of the total', () => {
+    const rows = (open: number) => [{ name: 'Total :', centimes: 1704000, big: true }, { name: 'Montant dû :', centimes: open, due: true }];
+    const { rerender } = render(<DocumentFrame rows={rows(704000)}><article /></DocumentFrame>);
+    expect(screen.getByRole('complementary')).toHaveAttribute('data-owed');
+    rerender(<DocumentFrame rows={rows(0)}><article /></DocumentFrame>);
+    expect(screen.getByRole('complementary')).not.toHaveAttribute('data-owed');
+    const css = readFileSync(resolve(__dirname, 'bureau.css'), 'utf8');
+    expect(css).toMatch(/\[data-owed\]:not\(\[data-expanded\]\) \.o-totals__row\[data-big\]\s*\{\s*display:\s*none;/);
+  });
+
   it('opens the editor breakdown without replacing the current input or altering the stored figures', () => {
     const rows = [{ name: 'HT', centimes: 1000 }, { name: 'TVA', centimes: 200 }, { name: 'TTC', centimes: 1200, big: true }];
     render(<DocumentFrame rows={rows}><input defaultValue="3" /></DocumentFrame>);
