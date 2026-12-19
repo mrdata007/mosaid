@@ -12,12 +12,13 @@
 // be applied are not tried again by themselves. The budget step renews the lease and refuses a claim
 // another worker has taken over (attempt number), so two workers never pay for the same item.
 import { createHash } from 'node:crypto';
-import { InboxReading } from '@erp/contract';
+import { CaptureReading, InboxReading, type CaptureMode, type PricingTier } from '@erp/contract';
 import type { DbPool } from '../db.js';
 import { inAiTransaction } from '../executor.js';
 import { decryptStream, unwrapKey, type MasterKey } from '../files/crypto.js';
 import type { FileStore } from '../files/store.js';
 import type { ModelUsage } from '../ai/client.js';
+import { CaptureReaderError, type CaptureReadResult, type CaptureReader } from './capture-reader.js';
 import { ReaderError } from './model-reader.js';
 import type { DocReader, ReaderBilling, ReaderPage, ReaderResult } from './reader.js';
 
@@ -25,7 +26,8 @@ export interface InboxWorkerDeps {
   pool: DbPool;
   files: FileStore;
   masterKey: MasterKey | null;
-  reader: DocReader;
+  reader?: DocReader | null;
+  captureReader?: CaptureReader | null;
   log?: { info(o: object, m: string): void; error(o: object, m: string): void };
   /** Jobs claimed per round. */
   batch?: number;
@@ -101,6 +103,146 @@ async function recordUsage(deps: InboxWorkerDeps, itemId: string, reserveId: str
  * status, or a failure kind. `attempt` = the claim this worker holds (intake.next_jobs): the budget
  * step refuses a claim another worker has taken over, so two workers never pay for the same item.
  */
+interface CaptureContextRow {
+  capture_mode: CaptureMode | null;
+  plan_tier: string | null;
+  throttle_state: string | null;
+}
+
+/** Capture job path (1579): routed to CaptureReader; DocReader stays untouched for non-capture items. */
+async function runCaptureJob(
+  deps: InboxWorkerDeps,
+  itemId: string,
+  attempt: number,
+  loaded: ReaderPage[],
+  note: string | null,
+  ctx: CaptureContextRow,
+): Promise<string> {
+  const mode = ctx.capture_mode!;
+  if (!deps.captureReader) {
+    deps.log?.info({ itemId, kind: 'capture_reader_off' }, 'capture_job_deferred');
+    await asAuth(deps.pool, `SELECT intake.job_failed($1, 'capture_reader_off')`, [itemId]);
+    return 'capture_reader_off';
+  }
+  const currentTier = (ctx.plan_tier ?? 'basic') as PricingTier;
+  const throttleState =
+    ctx.throttle_state === 'warning_80' || ctx.throttle_state === 'exhausted' ? ctx.throttle_state : 'ok';
+
+  let kind = 'read_failed';
+  let billedRead = false;
+  try {
+    let reader: CaptureReader | undefined = deps.captureReader;
+    let billing: ReaderBilling | undefined;
+    let reserveId: string | null = null;
+    let res: CaptureReadResult | undefined;
+    let finalCode: string | null = null;
+    let fallbackUsed = false;
+
+    while (reader && !res) {
+      billing = reader.billing;
+      reserveId = null;
+      if (billing) {
+        // Page / byte caps checked BEFORE intake.read_reserve (no reservation, no paid call).
+        const blocked = billing.check(loaded);
+        if (blocked) {
+          kind = 'not_read';
+          await asAuth(deps.pool, `SELECT intake.job_not_read($1, $2)`, [itemId, NOT_READ.has(blocked) ? blocked : 'pdf_unreadable']);
+          return 'not_read';
+        }
+        kind = 'reserve_failed';
+        const r = await asAuth<{ outcome: string; reserve_id: string | null }>(
+          deps.pool,
+          `SELECT outcome, reserve_id::text AS reserve_id FROM intake.read_reserve($1, $2, $3)`,
+          [itemId, billing.model, attempt],
+        );
+        const s = r[0]?.outcome ?? 'stale';
+        if (s !== 'ok' || !r[0]?.reserve_id) return s;
+        reserveId = r[0].reserve_id;
+      }
+      kind = 'read_failed';
+      try {
+        res = await reader.read(mode, loaded, note, { currentTier, throttleState });
+      } catch (e) {
+        if (!billing || !reserveId || !(e instanceof CaptureReaderError)) throw e;
+        kind = 'usage_failed';
+        await recordUsage(
+          deps,
+          itemId,
+          reserveId,
+          e.model,
+          { inputTokens: e.usage.inputTokens, outputTokens: e.usage.outputTokens, cacheWriteTokens: e.usage.cacheWriteTokens, cacheReadTokens: e.usage.cachedTokens },
+          false,
+        );
+        kind = e.code;
+        if (!fallbackUsed && reader.backup && TO_BACKUP.has(e.code)) {
+          fallbackUsed = true;
+          deps.log?.info({ itemId, kind }, 'capture_reader_backup');
+          if (NOT_READ.has(e.code)) finalCode = e.code;
+          reader = reader.backup;
+          continue;
+        }
+        const code = NOT_READ.has(e.code) ? e.code : finalCode;
+        if (code) {
+          deps.log?.error({ itemId, kind }, 'capture_job_failed');
+          await asAuth(deps.pool, `SELECT intake.job_not_read($1, $2)`, [itemId, code]);
+          return 'not_read';
+        }
+        throw e;
+      }
+    }
+    if (!res) throw new Error('no_reading');
+    billedRead = billing !== undefined;
+    let cost = res.costMicroUsd;
+    if (billing && reserveId) {
+      kind = 'usage_failed';
+      cost = await recordUsage(
+        deps,
+        itemId,
+        reserveId,
+        res.model,
+        { inputTokens: res.inputTokens, outputTokens: res.outputTokens, cacheWriteTokens: res.cacheWriteTokens, cacheReadTokens: res.cacheReadTokens },
+        true,
+      );
+    }
+    const totalInput = res.inputTokens + res.cacheWriteTokens + res.cacheReadTokens;
+    if (mode === 'invoice') {
+      kind = 'read_failed';
+      const reading = InboxReading.parse(res.reading);
+      kind = 'apply_failed';
+      const r = await asAuth<{ s: string }>(deps.pool, `SELECT intake.apply_reading($1, $2::jsonb, $3, $4, $5, $6) AS s`, [
+        itemId,
+        JSON.stringify(reading),
+        res.model,
+        totalInput,
+        res.outputTokens,
+        cost,
+      ]);
+      return r[0]?.s ?? 'stale';
+    }
+    kind = 'read_failed';
+    const reading = CaptureReading.parse(res.reading);
+    kind = 'apply_failed';
+    const r = await asAuth<{ s: string }>(deps.pool, `SELECT intake.apply_capture($1, $2, $3::jsonb, $4, $5, $6, $7) AS s`, [
+      itemId,
+      mode,
+      JSON.stringify(reading),
+      res.model,
+      totalInput,
+      res.outputTokens,
+      cost,
+    ]);
+    return r[0]?.s ?? 'stale';
+  } catch {
+    deps.log?.error({ itemId, kind }, 'capture_job_failed');
+    if (billedRead) {
+      await asAuth(deps.pool, `SELECT intake.job_not_read($1, 'apply_failed')`, [itemId]);
+      return 'apply_failed';
+    }
+    await asAuth(deps.pool, `SELECT intake.job_failed($1, $2)`, [itemId, kind]);
+    return kind;
+  }
+}
+
 async function runJob(deps: InboxWorkerDeps, itemId: string, attempt: number): Promise<string> {
   let kind = 'file_failed';
   // Set once a paid reading came back: from then on a failure must never lead to a second paid call.
@@ -108,8 +250,18 @@ async function runJob(deps: InboxWorkerDeps, itemId: string, attempt: number): P
   try {
     const pages = await asAuth<PageRow>(deps.pool, `SELECT * FROM intake.job_pages($1)`, [itemId]);
     if (pages.length === 0) return 'skipped';
+    const ctxRows = await asAuth<CaptureContextRow>(deps.pool, `SELECT capture_mode, plan_tier, throttle_state FROM intake.capture_context($1)`, [itemId]);
+    const ctx = ctxRows[0];
     const loaded: ReaderPage[] = [];
     for (const p of pages) loaded.push(await loadPage(deps, p));
+    if (ctx?.capture_mode) {
+      return await runCaptureJob(deps, itemId, attempt, loaded, pages[0]?.note ?? null, ctx);
+    }
+    if (!deps.reader) {
+      deps.log?.info({ itemId, kind: 'inbox_reader_off' }, 'inbox_job_deferred');
+      await asAuth(deps.pool, `SELECT intake.job_failed($1, 'inbox_reader_off')`, [itemId]);
+      return 'inbox_reader_off';
+    }
     // 0219: the reader, then its backup (Opus behind Gemini) when it fails with a provider error, a
     // timeout, a refusal or an unusable answer. Each paid call has its own reservation and usage row.
     let reader: DocReader | undefined = deps.reader;

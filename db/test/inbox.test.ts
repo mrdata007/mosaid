@@ -198,8 +198,12 @@ describe('the worker', () => {
         FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
        WHERE n.nspname = 'intake' OR (n.nspname = 'app' AND (p.proname LIKE '%inbox%' OR p.proname = '_norm_partner_name'))`);
     const intake = rows.filter((r) => r.sig.startsWith('intake.'));
-    expect(intake.length).toBe(9); // 0115: 5; 0200: read_reserve, read_usage, job_not_read, _read_dead
+    expect(intake.length).toBe(11); // 0115: 5; 0200: read_reserve, read_usage, job_not_read, _read_dead; 1579: capture_context, apply_capture
     expect(intake.filter((r) => r.app_user || r.pub)).toEqual([]);
+    expect(intake.filter((r) => r.sig.startsWith('intake.capture_context') || r.sig.startsWith('intake.apply_capture')).map((r) => ({ sig: r.sig, app_auth: r.app_auth, app_user: r.app_user, pub: r.pub })).sort((a, b) => a.sig.localeCompare(b.sig))).toEqual([
+      { sig: 'intake.apply_capture(uuid,text,jsonb,text,integer,integer,bigint)', app_auth: true, app_user: false, pub: false },
+      { sig: 'intake.capture_context(uuid)', app_auth: true, app_user: false, pub: false },
+    ]);
     expect(intake.filter((r) => !r.app_auth).map((r) => r.sig).sort()).toEqual(['intake._as_sender(inbox_items)', 'intake._read_dead(uuid)']);
     expect(rows.filter((r) => r.sig.startsWith('app.') && r.app_auth)).toEqual([]);
   });

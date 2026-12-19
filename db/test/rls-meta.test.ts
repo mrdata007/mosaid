@@ -247,6 +247,17 @@ describe('RLS meta', () => {
     expect(bad).toEqual([]);
   });
 
+  it('capture_results (1579): RLS enabled, company policy, owner app_owner, NO app_user / app_auth grant', async () => {
+    const rows = await t.asAdmin((q) => q(`
+      SELECT c.relname AS name, c.relowner::regrole::text AS owner, c.relrowsecurity AS rls,
+             (SELECT count(*)::int FROM pg_policy p WHERE p.polrelid = c.oid) AS policies,
+             has_any_column_privilege('app_user', c.oid, 'SELECT,INSERT,UPDATE,REFERENCES') AS app_columns,
+             has_any_column_privilege('app_auth', c.oid, 'SELECT,INSERT,UPDATE,REFERENCES') AS auth_columns
+        FROM pg_class c
+       WHERE c.oid = 'public.capture_results'::regclass`));
+    expect(rows).toEqual([{ name: 'capture_results', owner: 'app_owner', rls: true, policies: 1, app_columns: false, auth_columns: false }]);
+  });
+
   it('keeps the dated attendance rates private and forces the company policy on their owner', async () => {
     const table = await t.asAdmin((q) => q(`
       SELECT c.relname AS name, c.relowner::regrole::text AS owner, c.relrowsecurity AS rls, c.relforcerowsecurity AS forced,

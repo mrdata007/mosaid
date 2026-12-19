@@ -35,6 +35,7 @@ export const WORKFLOWS = [
   'agent_plan',
   'agent_summary',
   'doc_extract',
+  'capture_read',
 ] as const;
 export type WorkflowName = (typeof WORKFLOWS)[number];
 

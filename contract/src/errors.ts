@@ -405,6 +405,8 @@ export const DB_CODES = [
   'issued_paper_managed',
   // W5-5b (1222): inbox RH gatekeeper lock — reading / proposed / draft refused while hr_gate <> 'clear' or external unaccepted (409).
   'hr_gate_blocked',
+  // 1579: Capture switch is OFF for this company (409).
+  'capture_off',
   // 1189 (W4-7b): a non-supplier category (salaries, VAT, rent...) on an LCN book; categories are for cheques only (400).
   'category_not_on_lcn',
   // 1250-1255 (W5-7 customer portal): portal switch is off (409); portal unavailable / blocked company (503).
