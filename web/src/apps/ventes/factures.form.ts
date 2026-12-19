@@ -169,9 +169,15 @@ export function discountSum(l: InvoiceLine): string | null {
     net: formatNumber2(net / 100),
   });
 }
-/** Prix avant remise and Rem.% are drawn only when a line has a discount (otherwise the form is as before). */
+/** Prix avant remise and Rem.% are drawn only when a line has a discount; Produit and Unité are empty on every deposit line. */
 const DISCOUNT_COLUMNS = ['listPrice', 'discount'] as const;
-const useNoDiscountColumns = (lines: InvoiceLine[]): readonly string[] => (lines.some(discounted) ? [] : DISCOUNT_COLUMNS);
+const DEPOSIT_EMPTY_COLUMNS = ['product', 'unit'] as const;
+const useNoDiscountColumns = (lines: InvoiceLine[]): readonly string[] => {
+  const hidden: string[] = [];
+  if (!lines.some(discounted)) hidden.push(...DISCOUNT_COLUMNS);
+  if (lines.length > 0 && lines.every((l) => l.deposit === true)) hidden.push(...DEPOSIT_EMPTY_COLUMNS);
+  return hidden;
+};
 /** An edited line: its saved HT no longer applies (the database gives the new one when saved). */
 const edited = (l: InvoiceLine, patch: Partial<InvoiceLine>): InvoiceLine => ({ ...l, ...patch, ht: null });
 /** The item of a line made from an order or a delivery note is the server's (another item: invalid_event). */
@@ -685,6 +691,7 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
         id: 'description',
         labelKey: k('line.description'),
         widget: 'char',
+        width: 240,
         wrap: true,
         get: (l) => l.description,
         set: (l, v) => edited(l, { description: String(v), descriptionKept: false }),
