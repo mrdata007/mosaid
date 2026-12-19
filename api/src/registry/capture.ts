@@ -46,13 +46,13 @@ export const CAPTURE_ENTRIES = [
   registerOp(captureList, {
     sql: `SELECT app.capture_list($1, $2, $3) AS item`,
     params: (i) => [i.filter, i.limit, i.offset],
-    guard: { permission: 'inbox.submit' },
+    guard: { anyOf: ['inbox.submit', 'inbox.view'] },
     map: (rows) => json(rows.map((r) => r.item)),
   }),
   registerOp(captureGet, {
     sql: `SELECT app.capture_get($1) AS item`,
     params: (i) => [i.id],
-    guard: { permission: 'inbox.submit' },
+    guard: { anyOf: ['inbox.submit', 'inbox.view'] },
     map: (rows) => json(rows[0]?.item),
   }),
   registerOp(captureApprove, {

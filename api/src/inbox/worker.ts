@@ -364,9 +364,14 @@ async function runJob(deps: InboxWorkerDeps, itemId: string, attempt: number): P
  * them one after the other. Returns { item id: outcome }. The RH gate runs in gate-worker.ts.
  */
 export async function runInboxOnce(deps: InboxWorkerDeps): Promise<Record<string, string>> {
-  const jobs = await asAuth<{ item_id: string; attempt: number }>(deps.pool, `SELECT item_id::text AS item_id, attempt FROM intake.next_jobs($1)`, [
-    deps.batch ?? 5,
-  ]);
+  const includeInbox = Boolean(deps.reader);
+  const includeCapture = Boolean(deps.captureReader);
+  if (!includeInbox && !includeCapture) return {};
+  const jobs = await asAuth<{ item_id: string; attempt: number }>(
+    deps.pool,
+    `SELECT item_id::text AS item_id, attempt FROM intake.next_jobs_for($1, $2, $3)`,
+    [deps.batch ?? 5, includeInbox, includeCapture],
+  );
   const out: Record<string, string> = {};
   for (const j of jobs) {
     try {

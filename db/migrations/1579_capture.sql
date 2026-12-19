@@ -6,7 +6,7 @@
 -- approved automatically. Built directly on the Boite de reception (0115..1567): same encrypted files (kind inbox,
 -- 5 MB max, JPEG / PNG / WebP / PDF), same RH gatekeeper (1222: all 3 locks untouched), same reading queue,
 -- budget reservation, plan quota and AI data wall (0200, 0422, 1131, 1560), same ai_usage / ai_proposals rows.
--- No function from 0115..1567 is restated here.
+-- Restates app.inbox_confirm_not_hr (1222) and intake.apply_reading (0115) strictly for capture_mode IS NOT NULL.
 --
 -- Error codes: capture_off (new), quota_exceeded, invalid_event, invalid_input, invalid_amount, not_found,
 -- not_ready, already_decided, invalid_transition, immutable_row, forbidden_role
@@ -253,8 +253,12 @@ CREATE FUNCTION app._capture_json(r public.inbox_items, p_with_reading boolean) 
   END
   $$;
 
--- Filters: 'to_validate' (needs_check / proposed pending review), 'waiting_hr' (hr_gate = 'unknown'),
--- 'done' (done / rejected / failed / not_read / drafted), 'all'. Newest first.
+-- Filters:
+--   'waiting_hr'  : hr_gate IN ('pending', 'unknown') and not finished
+--   'to_validate' : hr_gate = 'clear', open (received / reading / needs_check / proposed), not linked / approved
+--   'done'        : done / rejected / failed / not_read / drafted / linked / approved
+--   'all'         : every visible capture item
+-- Every visible capture item lands in exactly one of waiting_hr / to_validate / done. LIMIT / OFFSET run before _capture_json.
 CREATE FUNCTION app.capture_list(p_filter text, p_limit integer, p_offset integer) RETURNS SETOF jsonb
   LANGUAGE plpgsql STABLE SECURITY DEFINER
   SET search_path = app, public, pg_temp
@@ -271,19 +275,36 @@ CREATE FUNCTION app.capture_list(p_filter text, p_limit integer, p_offset intege
       RAISE EXCEPTION 'invalid_input';
     END IF;
     RETURN QUERY
-      SELECT s.j FROM (
-        SELECT app._capture_json(i, false) AS j, i.received_at, i.id, i.status AS item_status, i.hr_gate
-          FROM public.inbox_items i
-         WHERE i.company_id = app.current_company_id() AND i.capture_mode IS NOT NULL AND i.binned_at IS NULL
-           AND app._inbox_access(i.company_id, i.sender_user_id, i.class, i.hr_gate) <> 'none'
-      ) s
-      WHERE p_filter = 'all'
-         OR (p_filter = 'to_validate' AND s.hr_gate = 'clear' AND s.item_status IN ('needs_check', 'proposed')
-             AND s.j ->> 'review' = 'waiting')
-         OR (p_filter = 'waiting_hr' AND s.hr_gate = 'unknown' AND s.item_status NOT IN ('done', 'rejected', 'drafted'))
-         OR (p_filter = 'done' AND s.item_status IN ('done', 'rejected', 'failed', 'not_read', 'drafted'))
-      ORDER BY s.received_at DESC, s.id DESC
-      LIMIT p_limit OFFSET p_offset;
+      SELECT app._capture_json(p, false)
+        FROM (
+          SELECT i.*
+            FROM public.inbox_items i
+           WHERE i.company_id = app.current_company_id()
+             AND i.capture_mode IS NOT NULL
+             AND i.binned_at IS NULL
+             AND app._inbox_access(i.company_id, i.sender_user_id, i.class, i.hr_gate) <> 'none'
+             AND (
+               p_filter = 'all'
+               OR (p_filter = 'to_validate'
+                   AND i.hr_gate = 'clear'
+                   AND i.status IN ('received', 'reading', 'needs_check', 'proposed')
+                   AND i.linked_id IS NULL
+                   AND NOT EXISTS (
+                     SELECT 1 FROM public.capture_results cr
+                      WHERE cr.company_id = i.company_id AND cr.item_id = i.id AND cr.status = 'approved'))
+               OR (p_filter = 'waiting_hr'
+                   AND i.hr_gate IN ('pending', 'unknown')
+                   AND i.status NOT IN ('done', 'rejected', 'failed', 'not_read', 'drafted'))
+               OR (p_filter = 'done'
+                   AND (i.status IN ('done', 'rejected', 'failed', 'not_read', 'drafted')
+                        OR i.linked_id IS NOT NULL
+                        OR EXISTS (
+                          SELECT 1 FROM public.capture_results cr
+                           WHERE cr.company_id = i.company_id AND cr.item_id = i.id AND cr.status = 'approved')))
+             )
+           ORDER BY i.received_at DESC, i.id DESC
+           LIMIT p_limit OFFSET p_offset
+        ) p;
   END
   $$;
 
@@ -481,6 +502,9 @@ CREATE FUNCTION app.capture_approve_once(p_event uuid, p_id uuid, p_target text,
     v_exp uuid;
     v_file uuid;
     v_total numeric;
+    v_vat numeric;
+    v_date_txt text;
+    v_date date;
   BEGIN
     PERFORM app._payroll_wall();
     PERFORM app.require_permission('inbox.process');
@@ -522,12 +546,43 @@ CREATE FUNCTION app.capture_approve_once(p_event uuid, p_id uuid, p_target text,
 
     IF p_target = 'expense' THEN
       -- Expense PROPOSAL via app.propose_expense (expenses.draft); confirmed later in Finance with expenses.confirm + PIN.
+      -- Explicitly reject invalid amounts / future dates instead of letting app.propose_expense blank them silently.
       PERFORM app.require_permission('expenses.draft');
       PERFORM app._json_keys(p_fields, ARRAY['total_centimes', 'vat_centimes', 'vat_rate_bp', 'expense_date',
                                              'supplier_id', 'paid_from', 'category_id', 'cash_register_id', 'project_id']);
-      v_total := app._capture_num(p_fields, 'total_centimes', 9999999999999);
-      IF v_total IS NULL OR v_total <= 0 OR v_total <> trunc(v_total) THEN
+      IF p_fields -> 'total_centimes' IS NULL OR jsonb_typeof(p_fields -> 'total_centimes') <> 'number'
+         OR (p_fields ->> 'total_centimes')::numeric <= 0
+         OR (p_fields ->> 'total_centimes')::numeric > 9999999999999
+         OR (p_fields ->> 'total_centimes')::numeric <> trunc((p_fields ->> 'total_centimes')::numeric) THEN
         RAISE EXCEPTION 'invalid_amount';
+      END IF;
+      v_total := (p_fields ->> 'total_centimes')::numeric;
+      IF p_fields -> 'vat_centimes' IS NOT NULL AND jsonb_typeof(p_fields -> 'vat_centimes') <> 'null' THEN
+        IF jsonb_typeof(p_fields -> 'vat_centimes') <> 'number'
+           OR (p_fields ->> 'vat_centimes')::numeric < 0
+           OR (p_fields ->> 'vat_centimes')::numeric > 9999999999999
+           OR (p_fields ->> 'vat_centimes')::numeric <> trunc((p_fields ->> 'vat_centimes')::numeric) THEN
+          RAISE EXCEPTION 'invalid_amount';
+        END IF;
+        v_vat := (p_fields ->> 'vat_centimes')::numeric;
+        IF v_vat > v_total THEN
+          RAISE EXCEPTION 'invalid_amount';
+        END IF;
+      END IF;
+      PERFORM app._capture_int(p_fields, 'vat_rate_bp', 10000);
+      v_date_txt := app._capture_text(p_fields, 'expense_date', 10);
+      IF v_date_txt IS NOT NULL THEN
+        IF v_date_txt !~ '^\d{4}-\d{2}-\d{2}$' THEN
+          RAISE EXCEPTION 'invalid_input';
+        END IF;
+        BEGIN
+          v_date := v_date_txt::date;
+        EXCEPTION WHEN data_exception THEN
+          RAISE EXCEPTION 'invalid_input';
+        END;
+        IF v_date > app.today() THEN
+          RAISE EXCEPTION 'invalid_input';
+        END IF;
       END IF;
       SELECT f.file_id INTO v_file FROM public.inbox_item_files f WHERE f.company_id = c AND f.item_id = r.id ORDER BY f.page_no LIMIT 1;
       v_exp := app.propose_expense(p_event, 'file:' || v_file::text, r.ai_proposal_id, p_fields);
@@ -572,9 +627,260 @@ CREATE FUNCTION app.capture_reject(p_id uuid) RETURNS void
   END
   $$;
 
+-- Restated from 1222: human confirmation may NOT skip the local RH gatekeeper while a Capture item is still 'pending'.
+-- auth.inbox_apply_hr_gate remains able to transition pending -> clear | hr | unknown after local keyword scanning.
+CREATE OR REPLACE FUNCTION app.inbox_confirm_not_hr(p_id uuid) RETURNS void
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = app, public, pg_temp
+  AS $$
+  DECLARE
+    r public.inbox_items%ROWTYPE;
+  BEGIN
+    PERFORM app._payroll_wall();
+    PERFORM app.require_permission('inbox.process');
+    r := app._inbox_lock(p_id);
+    IF r.hr_gate = 'clear' THEN
+      RETURN;
+    END IF;
+    IF r.hr_gate = 'hr' THEN
+      RAISE EXCEPTION 'forbidden_role';
+    END IF;
+    IF r.status IN ('drafted', 'done', 'rejected', 'reading') THEN
+      RAISE EXCEPTION '%', CASE WHEN r.status = 'reading' THEN 'not_ready' ELSE 'already_decided' END;
+    END IF;
+    IF r.capture_mode IS NOT NULL AND r.hr_gate = 'pending' THEN
+      RAISE EXCEPTION 'not_ready';
+    END IF;
+    UPDATE public.inbox_items
+       SET hr_gate = 'clear',
+           hr_gate_reason = 'confirmed_not_hr',
+           status = CASE WHEN status = 'needs_check' AND check_reason = 'hr_gate_unknown' THEN 'received' ELSE status END,
+           check_reason = CASE WHEN status = 'needs_check' AND check_reason = 'hr_gate_unknown' THEN NULL ELSE check_reason END,
+           next_attempt_at = CASE WHEN status = 'needs_check' AND check_reason = 'hr_gate_unknown' THEN now() ELSE next_attempt_at END
+     WHERE id = r.id;
+  END
+  $$;
+
 -- ---------------------------------------------------------------------------------------------
 -- 7. Worker (schema intake, app_auth ONLY — NEVER app_user or PUBLIC)
 -- ---------------------------------------------------------------------------------------------
+
+-- Reader-scoped job claimer (same HR / accepted / backoff / lease / plan-access rules as intake.next_jobs).
+-- When only one reader is enabled (e.g. CAPTURE_READER=gemini with INBOX_READER=off), the disabled side is
+-- never claimed, failed, or swept. intake.next_jobs(p_limit) stays unchanged for existing callers/tests.
+CREATE FUNCTION intake.next_jobs_for(p_limit integer, p_include_inbox boolean, p_include_capture boolean)
+  RETURNS TABLE (item_id uuid, company_id uuid, sender_user_id uuid, attempt integer)
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = intake, app, public, pg_temp
+  AS $$
+  #variable_conflict use_column
+  DECLARE
+    v uuid;
+    v_inbox boolean := coalesce(p_include_inbox, false);
+    v_capture boolean := coalesce(p_include_capture, false);
+  BEGIN
+    IF NOT v_inbox AND NOT v_capture THEN
+      RETURN;
+    END IF;
+    FOR v IN SELECT i.id FROM public.inbox_items i
+              WHERE i.ai_reserve_id IS NOT NULL
+                AND (i.status <> 'reading' OR i.next_attempt_at <= now())
+                AND ((v_inbox AND i.capture_mode IS NULL) OR (v_capture AND i.capture_mode IS NOT NULL))
+              FOR UPDATE SKIP LOCKED LOOP
+      PERFORM intake._read_dead(v);
+    END LOOP;
+    UPDATE public.inbox_items i SET status = 'failed', check_reason = 'too_many_attempts', next_attempt_at = NULL
+     WHERE i.status = 'reading' AND i.next_attempt_at <= now() AND i.attempts >= 5
+       AND ((v_inbox AND i.capture_mode IS NULL) OR (v_capture AND i.capture_mode IS NOT NULL));
+    RETURN QUERY
+      WITH due AS (
+        SELECT i.id FROM public.inbox_items i
+         WHERE i.status IN ('received', 'reading')
+           AND i.next_attempt_at <= now()
+           AND i.attempts < 5
+           AND i.binned_at IS NULL
+           AND i.hr_gate = 'clear'
+           AND app._job_access_ok(i.company_id)
+           AND (NOT i.external OR i.accepted_at IS NOT NULL)
+           AND ((v_inbox AND i.capture_mode IS NULL) OR (v_capture AND i.capture_mode IS NOT NULL))
+         ORDER BY i.next_attempt_at
+         LIMIT greatest(1, least(coalesce(p_limit, 5), 50))
+         FOR UPDATE SKIP LOCKED)
+      UPDATE public.inbox_items i
+         SET status = 'reading', attempts = i.attempts + 1, next_attempt_at = now() + interval '10 minutes'
+        FROM due WHERE i.id = due.id
+      RETURNING i.id, i.company_id, i.sender_user_id, i.attempts;
+  END
+  $$;
+
+-- Restated from 0115: capture_mode = 'invoice' items NEVER auto-call app._inbox_make_draft; they stay in
+-- needs_check ('capture_review' unless a more specific reason applies) until a human explicitly approves.
+CREATE OR REPLACE FUNCTION intake.apply_reading(p_item uuid, p_payload jsonb, p_model text, p_input_tokens integer, p_output_tokens integer,
+                                                p_cost_micro_usd bigint) RETURNS text
+  LANGUAGE plpgsql VOLATILE SECURITY DEFINER
+  SET search_path = intake, app, public, pg_temp
+  AS $$
+  DECLARE
+    r public.inbox_items%ROWTYPE;
+    c uuid;
+    f jsonb;
+    conf jsonb;
+    v_class text;
+    v_ice text;
+    v_name text;
+    v_ref text;
+    v_date text;
+    v_due text;
+    v_total bigint;
+    v_vat bigint;
+    v_lines jsonb;
+    v_low text[] := '{}';
+    v_reason text;
+    v_supplier uuid;
+    v_basis text;
+    v_ai uuid;
+    v_status text;
+    x jsonb;
+  BEGIN
+    SELECT * INTO r FROM public.inbox_items i WHERE i.id = p_item AND i.status = 'reading' FOR UPDATE;
+    IF NOT FOUND THEN
+      RETURN 'stale';
+    END IF;
+    c := r.company_id;
+    IF NOT intake._as_sender(r) THEN
+      UPDATE public.inbox_items SET status = 'not_read', check_reason = 'sender_no_right', next_attempt_at = NULL WHERE id = r.id;
+      RETURN 'not_read';
+    END IF;
+    IF p_payload IS NULL OR jsonb_typeof(p_payload) <> 'object' OR p_model IS NULL OR btrim(p_model) = ''
+       OR p_input_tokens IS NULL OR p_input_tokens < 0 OR p_output_tokens IS NULL OR p_output_tokens < 0
+       OR p_cost_micro_usd IS NULL OR p_cost_micro_usd < 0 THEN
+      RAISE EXCEPTION 'invalid_event';
+    END IF;
+
+    INSERT INTO public.ai_proposals (company_id, kind, source_ref, model, input_tokens, output_tokens, cost_micro_usd, payload, created_by)
+    VALUES (c, 'inbox_read', 'inbox:' || r.id::text, left(p_model, 100), p_input_tokens, p_output_tokens, p_cost_micro_usd,
+            p_payload, r.sender_user_id)
+    RETURNING id INTO v_ai;
+
+    v_class := p_payload ->> 'class';
+    IF v_class IS NULL OR v_class NOT IN ('supplier_invoice', 'delivery_slip', 'payment_proof', 'customer_order', 'other', 'unreadable') THEN
+      v_class := 'unreadable';
+      v_reason := 'bad_reading';
+    END IF;
+    f := CASE WHEN jsonb_typeof(p_payload -> 'fields') = 'object' THEN p_payload -> 'fields' ELSE '{}'::jsonb END;
+    conf := CASE WHEN jsonb_typeof(p_payload -> 'confidence') = 'object' THEN p_payload -> 'confidence' ELSE '{}'::jsonb END;
+
+    -- Each field: kept only when it has the right shape.
+    v_name := CASE WHEN jsonb_typeof(f -> 'partnerName') = 'string' THEN left(btrim(f ->> 'partnerName'), 200) END;
+    v_ice := CASE WHEN jsonb_typeof(f -> 'partnerIce') = 'string' AND app.is_valid_ice(regexp_replace(f ->> 'partnerIce', '\s', '', 'g'))
+                  THEN regexp_replace(f ->> 'partnerIce', '\s', '', 'g') END;
+    IF v_ice IS NOT NULL AND EXISTS (SELECT 1 FROM public.company_legal_details d WHERE d.company_id = c AND d.ice = v_ice) THEN
+      v_ice := NULL; -- our own ICE (the buyer's block of the paper)
+    END IF;
+    v_ref := CASE WHEN jsonb_typeof(f -> 'reference') = 'string' THEN nullif(left(btrim(f ->> 'reference'), 60), '') END;
+    v_date := CASE WHEN jsonb_typeof(f -> 'documentDate') = 'string' AND f ->> 'documentDate' ~ '^\d{4}-\d{2}-\d{2}$' THEN f ->> 'documentDate' END;
+    v_due := CASE WHEN jsonb_typeof(f -> 'dueDate') = 'string' AND f ->> 'dueDate' ~ '^\d{4}-\d{2}-\d{2}$' THEN f ->> 'dueDate' END;
+    BEGIN
+      IF v_date IS NOT NULL AND (v_date::date > app.today() OR v_date::date < date '2000-01-01') THEN
+        v_date := NULL;
+        v_low := array_append(v_low, 'documentDate');
+      END IF;
+    EXCEPTION WHEN data_exception THEN
+      v_date := NULL;
+      v_low := array_append(v_low, 'documentDate');
+    END;
+    BEGIN
+      IF v_due IS NOT NULL AND v_due::date < date '2000-01-01' THEN
+        v_due := NULL;
+      END IF;
+    EXCEPTION WHEN data_exception THEN
+      v_due := NULL;
+    END;
+    v_total := CASE WHEN jsonb_typeof(f -> 'totalCentimes') = 'number' AND (f ->> 'totalCentimes') ~ '^[0-9]{1,13}$' THEN (f ->> 'totalCentimes')::bigint END;
+    v_vat := CASE WHEN jsonb_typeof(f -> 'vatCentimes') = 'number' AND (f ->> 'vatCentimes') ~ '^[0-9]{1,13}$' THEN (f ->> 'vatCentimes')::bigint END;
+    IF v_total IS NOT NULL AND v_vat IS NOT NULL AND v_vat > v_total THEN
+      v_vat := NULL;
+    END IF;
+    SELECT coalesce(jsonb_agg(jsonb_strip_nulls(jsonb_build_object(
+             'description', CASE WHEN jsonb_typeof(l -> 'description') = 'string' THEN left(btrim(l ->> 'description'), 200) END,
+             'qty', CASE WHEN jsonb_typeof(l -> 'qty') = 'number' AND (l ->> 'qty') ~ '^[0-9]{1,9}(\.[0-9]{1,3})?$' AND (l ->> 'qty')::numeric > 0
+                         THEN l -> 'qty' END,
+             'totalCentimes', CASE WHEN jsonb_typeof(l -> 'totalCentimes') = 'number' AND (l ->> 'totalCentimes') ~ '^[0-9]{1,13}$'
+                                   THEN l -> 'totalCentimes' END)) ORDER BY n), '[]'::jsonb)
+      INTO v_lines
+      FROM jsonb_array_elements(CASE WHEN jsonb_typeof(p_payload -> 'lines') = 'array' THEN p_payload -> 'lines' ELSE '[]'::jsonb END)
+           WITH ORDINALITY AS e (l, n)
+     WHERE n <= 200 AND jsonb_typeof(l) = 'object';
+    -- Confidence under 0.8 on the three fields that matter.
+    IF jsonb_typeof(conf -> 'totalCentimes') = 'number' AND (conf ->> 'totalCentimes')::numeric < 0.8 THEN v_low := array_append(v_low, 'totalCentimes'); END IF;
+    IF jsonb_typeof(conf -> 'documentDate') = 'number' AND (conf ->> 'documentDate')::numeric < 0.8 THEN v_low := array_append(v_low, 'documentDate'); END IF;
+    IF jsonb_typeof(conf -> 'reference') = 'number' AND (conf ->> 'reference')::numeric < 0.8 THEN v_low := array_append(v_low, 'reference'); END IF;
+
+    x := jsonb_strip_nulls(jsonb_build_object('partnerName', v_name, 'partnerIce', v_ice, 'reference', v_ref, 'documentDate', v_date,
+                                              'dueDate', v_due, 'totalCentimes', v_total, 'vatCentimes', v_vat))
+         || jsonb_build_object('lines', v_lines, 'lowConfidence', to_jsonb(ARRAY(SELECT DISTINCT u FROM unnest(v_low) AS u ORDER BY 1)));
+
+    -- Supplier: ICE exact -> matched; else the normalised name exact -> suggested (a person ticks it).
+    IF v_class IN ('supplier_invoice', 'delivery_slip') THEN
+      IF v_ice IS NOT NULL THEN
+        SELECT s.id INTO v_supplier FROM public.suppliers s WHERE s.company_id = c AND s.ice = v_ice;
+        IF v_supplier IS NOT NULL THEN v_basis := 'ice'; END IF;
+      END IF;
+      IF v_supplier IS NULL AND app._norm_partner_name(v_name) IS NOT NULL THEN
+        SELECT s.id INTO v_supplier FROM public.suppliers s
+         WHERE s.company_id = c
+           AND (app._norm_partner_name(s.legal_name) = app._norm_partner_name(v_name) OR app._norm_partner_name(s.name) = app._norm_partner_name(v_name))
+         ORDER BY s.created_at LIMIT 1;
+        IF v_supplier IS NOT NULL THEN v_basis := 'name'; END IF;
+      END IF;
+      IF v_class = 'supplier_invoice' AND v_supplier IS NOT NULL AND v_ref IS NOT NULL
+         AND EXISTS (SELECT 1 FROM public.supplier_invoices s
+                      WHERE s.company_id = c AND s.supplier_id = v_supplier AND lower(s.supplier_ref) = lower(v_ref)
+                        AND s.status <> 'rejected') THEN
+        v_reason := 'duplicate_ref';
+      ELSIF v_supplier IS NULL THEN
+        v_reason := 'no_supplier';
+      ELSIF v_basis = 'name' THEN
+        v_reason := 'partner_suggested';
+      ELSIF NOT app.has_permission('purchases.draft') THEN
+        v_reason := 'no_draft_right';
+      END IF;
+    ELSIF v_class = 'unreadable' THEN
+      v_reason := coalesce(v_reason, 'unreadable');
+    END IF;
+
+    -- Spec (plan D4 checks): a field read with low confidence (or dropped) -> a person checks, no draft.
+    IF v_reason IS NULL AND cardinality(v_low) > 0 AND v_class IN ('supplier_invoice', 'delivery_slip') THEN
+      v_reason := 'low_confidence';
+    END IF;
+    -- 1579 (Capture): invoice captures never auto-draft; keep in needs_check until a human taps Approve.
+    IF r.capture_mode = 'invoice' THEN
+      v_reason := coalesce(v_reason, 'capture_review');
+    END IF;
+    v_status := CASE WHEN v_reason IS NOT NULL THEN 'needs_check'
+                     WHEN v_class IN ('supplier_invoice', 'delivery_slip') THEN 'drafted'
+                     ELSE 'proposed' END;
+    UPDATE public.inbox_items
+       SET class = v_class, extracted = x, ai_proposal_id = v_ai, next_attempt_at = NULL,
+           status = CASE WHEN v_status = 'drafted' THEN 'proposed' ELSE v_status END,
+           check_reason = CASE WHEN v_status = 'needs_check' THEN v_reason
+                               WHEN cardinality(v_low) > 0 THEN 'low_confidence' END,
+           partner_type = CASE WHEN v_supplier IS NOT NULL THEN 'supplier' END,
+           partner_id = v_supplier, match_basis = v_basis
+     WHERE id = r.id
+     RETURNING * INTO r;
+    IF v_status = 'drafted' THEN
+      -- Review F6: a draft maker that refuses never sends the item back to the reader (cost).
+      BEGIN
+        PERFORM app._inbox_make_draft(r, v_supplier);
+      EXCEPTION WHEN raise_exception THEN
+        UPDATE public.inbox_items SET status = 'needs_check', check_reason = 'draft_failed' WHERE id = r.id;
+        v_status := 'needs_check';
+      END;
+    END IF;
+    RETURN v_status;
+  END
+  $$;
 
 CREATE FUNCTION intake.capture_context(p_item uuid)
   RETURNS TABLE (capture_mode text, plan_tier text, throttle_state text)
@@ -680,6 +986,7 @@ BEGIN
     'app._capture_approved_fields(jsonb,text,text)',
     'app.capture_approve_once(uuid,uuid,text,jsonb)',
     'app.capture_reject(uuid)',
+    'intake.next_jobs_for(integer,boolean,boolean)',
     'intake.capture_context(uuid)',
     'intake.apply_capture(uuid,text,jsonb,text,integer,integer,bigint)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO app_owner', f);
@@ -691,4 +998,5 @@ $$;
 GRANT EXECUTE ON FUNCTION app.set_company_capture(boolean), app.capture_status(),
   app.capture_upload_once(uuid, uuid[], text, text), app.capture_list(text, integer, integer), app.capture_get(uuid),
   app.capture_approve_once(uuid, uuid, text, jsonb), app.capture_reject(uuid) TO app_user;
-GRANT EXECUTE ON FUNCTION intake.capture_context(uuid), intake.apply_capture(uuid, text, jsonb, text, integer, integer, bigint) TO app_auth;
+GRANT EXECUTE ON FUNCTION intake.next_jobs_for(integer, boolean, boolean),
+  intake.capture_context(uuid), intake.apply_capture(uuid, text, jsonb, text, integer, integer, bigint) TO app_auth;

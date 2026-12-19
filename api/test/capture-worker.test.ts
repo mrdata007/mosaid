@@ -87,6 +87,9 @@ async function uploadRegularInbox(role: Role): Promise<string> {
 }
 
 async function clearHr(id: string) {
+  // 1579: human confirm_not_hr is refused while hr_gate = 'pending' on capture items;
+  // mirror the real gate-worker path (pending -> unknown -> human confirm_not_hr, or pending -> clear).
+  await asAuth(`SELECT * FROM auth.inbox_apply_hr_gate($1::uuid, 'unknown', 'photo_no_text')`, [id]);
   await t.asUser({ userId: C.co.userIds.owner, companyId: C.co.companyId, deviceId: C.co.deviceId }, (q) =>
     q(`SELECT app.inbox_confirm_not_hr($1)`, [id]),
   );
@@ -192,13 +195,65 @@ describe('worker routing with FakeCaptureReader', () => {
     expect(rows).toEqual([{ item_id: receiptId, mode: 'receipt' }]);
   });
 
-  it('invoice capture routes through intake.apply_reading (no capture_results row)', async () => {
+  it('invoice capture routes through intake.apply_reading and stays in needs_check (never auto-drafts)', async () => {
     const id = await uploadCapture('owner', 'invoice');
     await clearHr(id);
     const out = await runInboxOnce({ pool, files: diskStore(dir), masterKey: master, reader: new FakeDocReader(), captureReader: new FakeCaptureReader(), batch: 10 });
-    expect(['proposed', 'needs_check', 'drafted']).toContain(out[id]);
+    expect(out[id]).toBe('needs_check');
     const cr = await admin(`SELECT 1 FROM public.capture_results WHERE item_id = $1`, [id]);
     expect(cr).toEqual([]);
+    const row = (await admin<{ status: string; linked_id: string | null }>(`SELECT status, linked_id::text FROM public.inbox_items WHERE id = $1`, [id]))[0]!;
+    expect(row).toEqual({ status: 'needs_check', linked_id: null });
+  });
+
+  it('one-sided reader config: CAPTURE_READER on + INBOX_READER off claims ONLY capture items', async () => {
+    let captureCalls = 0;
+    const baseCap = new FakeCaptureReader();
+    const captureReader: CaptureReader = {
+      read: async (mode, pages) => {
+        captureCalls += 1;
+        return baseCap.read(mode, pages);
+      },
+    };
+    const regularId = await uploadRegularInbox('owner');
+    const receiptId = await uploadCapture('owner', 'receipt');
+    await clearHr(regularId);
+    await clearHr(receiptId);
+
+    const out = await runInboxOnce({ pool, files: diskStore(dir), masterKey: master, reader: null, captureReader, batch: 10 });
+    expect(out[receiptId]).toBe('needs_check');
+    expect(out[regularId]).toBeUndefined();
+    expect(captureCalls).toBe(1);
+    const regRow = (await admin<{ status: string; attempts: number }>(`SELECT status, attempts FROM public.inbox_items WHERE id = $1`, [regularId]))[0]!;
+    expect(regRow).toEqual({ status: 'received', attempts: 0 });
+    // Clean up regularId via inbox-only worker below
+    const out2 = await runInboxOnce({ pool, files: diskStore(dir), masterKey: master, reader: new FakeDocReader(), captureReader: null, batch: 10 });
+    expect(['needs_check', 'proposed', 'drafted']).toContain(out2[regularId]);
+  });
+
+  it('one-sided reader config: INBOX_READER on + CAPTURE_READER off claims ONLY ordinary inbox items', async () => {
+    let docCalls = 0;
+    const baseDoc = new FakeDocReader();
+    const docReader: DocReader = {
+      read: async (pages) => {
+        docCalls += 1;
+        return baseDoc.read(pages);
+      },
+    };
+    const regularId = await uploadRegularInbox('owner');
+    const capId = await uploadCapture('owner', 'handwritten');
+    await clearHr(regularId);
+    await clearHr(capId);
+
+    const out = await runInboxOnce({ pool, files: diskStore(dir), masterKey: master, reader: docReader, captureReader: null, batch: 10 });
+    expect(['needs_check', 'proposed', 'drafted']).toContain(out[regularId]);
+    expect(out[capId]).toBeUndefined();
+    expect(docCalls).toBe(1);
+    const capRow = (await admin<{ status: string; attempts: number }>(`SELECT status, attempts FROM public.inbox_items WHERE id = $1`, [capId]))[0]!;
+    expect(capRow).toEqual({ status: 'received', attempts: 0 });
+    // Drain capId so the next test (unconfirmed HR wall) sees no queued cleared capture item.
+    const out2 = await runInboxOnce({ pool, files: diskStore(dir), masterKey: master, reader: null, captureReader: new FakeCaptureReader(), batch: 10 });
+    expect(out2[capId]).toBe('needs_check');
   });
 
   it('RH wall: unconfirmed capture is never claimed or sent to CaptureReader', async () => {

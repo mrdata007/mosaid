@@ -105,6 +105,9 @@ describe('company switch & schema guards', () => {
     await expect(
       t.asUser(C.as('owner'), (q) => q(`SELECT intake.apply_capture(gen_random_uuid(), 'receipt', '{}', 'm', 0, 0, 0)`)),
     ).rejects.toThrow(/permission denied/);
+    await expect(
+      t.asUser(C.as('owner'), (q) => q(`SELECT * FROM intake.next_jobs_for(1, true, true)`)),
+    ).rejects.toThrow(/permission denied/);
   });
 });
 
@@ -299,6 +302,113 @@ describe('all 4 modes, approval, stock zero-movement invariant, frozen & isolati
     await val(C.as('owner'), `SELECT app.capture_reject($1) AS v`, [id2]);
     expect((await get(C.as('owner'), id2)).review).toBe('rejected');
     expect((await list(C.as('owner'), 'done')).map((r) => r.id)).toContain(id2);
+  });
+
+  it('RH wall: confirm_not_hr refuses capture items while hr_gate = pending, while auth.inbox_apply_hr_gate still clears PDFs', async () => {
+    const f1 = await page(C.as('owner'));
+    const id1 = await upload(C.as('owner'), [f1], 'receipt');
+    expect((await item(id1)).hr_gate).toBe('pending');
+    // Human confirm_not_hr MUST fail while hr_gate = 'pending' on a capture item
+    await fails(val(C.as('owner'), `SELECT app.inbox_confirm_not_hr($1) AS v`, [id1]), 'not_ready');
+    expect((await item(id1)).hr_gate).toBe('pending');
+    // Pending capture item shows up in waiting_hr tab (never vanishes between tabs)
+    expect((await list(C.as('owner'), 'waiting_hr')).map((r) => r.id)).toContain(id1);
+    expect((await list(C.as('owner'), 'to_validate')).map((r) => r.id)).not.toContain(id1);
+
+    // Server-side local HR gatekeeper can still mark a clean PDF 'clear'
+    const f2 = await page(C.as('owner'), randomUUID(), 'application/pdf');
+    const id2 = await upload(C.as('owner'), [f2], 'receipt');
+    await asAuth(`SELECT * FROM auth.inbox_apply_hr_gate($1::uuid, 'clear', 'clean_pdf')`, [id2]);
+    expect((await item(id2)).hr_gate).toBe('clear');
+    // Cleared item still in 'received' status appears in to_validate (not vanished!)
+    expect((await list(C.as('owner'), 'to_validate')).map((r) => r.id)).toContain(id2);
+    expect((await list(C.as('owner'), 'waiting_hr')).map((r) => r.id)).not.toContain(id2);
+  });
+
+  it('intake.next_jobs_for isolates inbox vs capture readers and never fails the disabled side', async () => {
+    // Ordinary inbox item (due) + exhausted reading inbox item (should NOT be failed by capture-only claim)
+    const fInbox = await page(C.as('owner'));
+    const inboxId = await val<string>(C.as('owner'), `SELECT app.inbox_upload_once($1, $2::uuid[], NULL)::text AS v`, [randomUUID(), [fInbox]]);
+    await asAuth(`SELECT * FROM auth.inbox_apply_hr_gate($1::uuid, 'clear', 'test')`, [inboxId]);
+
+    const fStale = await page(C.as('owner'));
+    const staleInboxId = await val<string>(C.as('owner'), `SELECT app.inbox_upload_once($1, $2::uuid[], NULL)::text AS v`, [randomUUID(), [fStale]]);
+    await asAuth(`SELECT * FROM auth.inbox_apply_hr_gate($1::uuid, 'clear', 'test')`, [staleInboxId]);
+    await admin(
+      `UPDATE public.inbox_items SET status = 'reading', attempts = 5, next_attempt_at = now() - interval '1 minute' WHERE id = $1`,
+      [staleInboxId],
+    );
+
+    const fCap = await page(C.as('owner'));
+    const capId = await upload(C.as('owner'), [fCap], 'handwritten');
+    await asAuth(`SELECT * FROM auth.inbox_apply_hr_gate($1::uuid, 'clear', 'test')`, [capId]);
+
+    // Both false -> empty, neither touched
+    expect(await asAuth(`SELECT * FROM intake.next_jobs_for(50, false, false)`)).toEqual([]);
+    expect((await item(staleInboxId)).status).toBe('reading');
+
+    // Capture-only -> claims ONLY capId; does NOT claim inboxId or fail staleInboxId
+    const capOnly = await asAuth<{ item_id: string }>(`SELECT item_id::text AS item_id FROM intake.next_jobs_for(50, false, true)`);
+    expect(capOnly.map((d) => d.item_id)).toContain(capId);
+    expect(capOnly.map((d) => d.item_id)).not.toContain(inboxId);
+    expect((await item(inboxId)).status).toBe('received');
+    expect((await item(staleInboxId)).status).toBe('reading');
+
+    // Release capId back to received for inbox-only check
+    await asAuth(`SELECT intake.job_failed($1, 'test')`, [capId]);
+    await admin(`UPDATE public.inbox_items SET next_attempt_at = now() - interval '1 second' WHERE id = $1`, [capId]);
+
+    // Inbox-only -> claims inboxId (and fails staleInboxId), NEVER claims capId
+    const inboxOnly = await asAuth<{ item_id: string }>(`SELECT item_id::text AS item_id FROM intake.next_jobs_for(50, true, false)`);
+    expect(inboxOnly.map((d) => d.item_id)).toContain(inboxId);
+    expect(inboxOnly.map((d) => d.item_id)).not.toContain(capId);
+    expect((await item(capId)).status).toBe('received');
+    expect((await item(staleInboxId)).status).toBe('failed');
+
+    // Cleanup claimed inbox items
+    for (const d of inboxOnly) await asAuth(`SELECT intake.job_failed($1, 'test')`, [d.item_id]);
+  });
+
+  it('invoice capture NEVER auto-drafts in intake.apply_reading even with exact ICE match', async () => {
+    const ice = '000000000000003';
+    const f = await page(C.as('owner'));
+    const id = await upload(C.as('owner'), [f], 'invoice');
+    await clearAndClaim(id);
+
+    const billsBefore = (await admin<{ n: string }>(`SELECT count(*)::text AS n FROM public.supplier_invoices WHERE company_id = $1`, [C.co.companyId]))[0]!.n;
+    const payload = {
+      class: 'supplier_invoice',
+      fields: { partnerName: 'Fournisseur 1 SARL', partnerIce: ice, reference: `CAP-INV-${randomUUID().slice(0, 6)}`, documentDate: '2026-12-01', totalCentimes: 120000, vatCentimes: 20000 },
+      confidence: { reference: 0.99, documentDate: 0.99, totalCentimes: 0.99 },
+      lines: [{ description: 'Ciment', qty: 10, totalCentimes: 120000 }],
+    };
+    const r = await asAuth<{ s: string }>(`SELECT intake.apply_reading($1, $2::jsonb, 'gemini-helium', 500, 150, 1200) AS s`, [id, JSON.stringify(payload)]);
+    expect(r[0]!.s).toBe('needs_check');
+
+    const row = await item(id);
+    expect(row).toMatchObject({ status: 'needs_check', check_reason: 'capture_review', linked_id: null, match_basis: 'ice' });
+    expect((await admin<{ n: string }>(`SELECT count(*)::text AS n FROM public.supplier_invoices WHERE company_id = $1`, [C.co.companyId]))[0]!.n).toBe(billsBefore);
+  });
+
+  it('receipt approve rejects invalid amounts and future expense_date instead of silently blanking them', async () => {
+    const f = await page(C.as('owner'));
+    const id = await upload(C.as('owner'), [f], 'receipt');
+    await clearAndClaim(id);
+    await asAuth(
+      `SELECT intake.apply_capture($1, 'receipt', $2::jsonb, 'gemini-helium', 300, 80, 900)`,
+      [id, JSON.stringify({ mode: 'receipt', merchantName: 'Station', date: '2026-12-01', currency: 'MAD', ttcCentimes: 10000, lines: [], confidence: {} })],
+    );
+
+    const approve = (fields: object) =>
+      val(C.as('owner'), `SELECT app.capture_approve_once(gen_random_uuid(), $1, 'expense', $2::jsonb) AS v`, [id, JSON.stringify(fields)]);
+
+    await fails(approve({ total_centimes: 0 }), 'invalid_amount');
+    await fails(approve({ total_centimes: -500 }), 'invalid_amount');
+    await fails(approve({ total_centimes: 10000, vat_centimes: -1 }), 'invalid_amount');
+    await fails(approve({ total_centimes: 10000, vat_centimes: 10001 }), 'invalid_amount');
+    await fails(approve({ total_centimes: 10000, expense_date: '2099-01-01' }), 'invalid_input');
+    // Still pending after all refusals
+    expect((await item(id)).status).toBe('needs_check');
   });
 
   it('rate limits: 30 captures/hr per user refused with quota_exceeded', async () => {
