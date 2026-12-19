@@ -15,6 +15,7 @@ import { useSession } from '../../auth/session';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
+import { Dialog } from '../../views/dialog/Dialog';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
 import { withEvent } from './events';
 import { adoptQueued, enqueue, saveKey, remove as outboxRemove, flushOutbox, outboxDurable, outboxFor, outboxSnapshot, subscribeOutbox } from './outbox';
@@ -193,6 +194,7 @@ function Sheet({ siteId, siteName, day }: { siteId: string; siteName: string; da
   });
   const [showOthers, setShowOthers] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [askSign, setAskSign] = useState(false);
   const [busy, setBusy] = useState<'save' | 'sign' | null>(null);
   const [refusal, setRefusal] = useState<{ r: Refusal; what: 'save' | 'sign' } | null>(null);
   const sending = useRef(false);
@@ -290,6 +292,7 @@ function Sheet({ siteId, siteName, day }: { siteId: string; siteName: string; da
   };
 
   const marked = c.present + c.demi + c.absent;
+  const unmarked = shown.filter((f) => !marks[f.key]);
   return (
     <div className="o-pt-roll">
       <header className="o-pt-roll__head">
@@ -358,12 +361,37 @@ function Sheet({ siteId, siteName, day }: { siteId: string; siteName: string; da
             <button type="button" className="o-btn o-btn--secondary o-pt-big" disabled={busy !== null || (!dirty && sheet?.status !== 'rejete')} onClick={() => void run('save')}>
               {t('roll.save')}
             </button>
-            <button type="button" className="o-btn o-btn--primary o-pt-big" disabled={busy !== null || marked === 0} onClick={() => void run('sign')}>
+            <button type="button" className="o-btn o-btn--primary o-pt-big" disabled={busy !== null || marked === 0} onClick={() => (unmarked.length > 0 ? setAskSign(true) : void run('sign'))}>
               {busy === 'sign' ? t('roll.signing') : t('roll.sign')}
             </button>
           </div>
         )}
       </footer>
+      {askSign && (
+        <Dialog
+          title={t('roll.unmarked', { count: unmarked.length })}
+          onClose={() => setAskSign(false)}
+          buttons={[
+            { label: t('roll.markThem'), primary: true, onClick: () => setAskSign(false) },
+            {
+              label: t('roll.signAnyway'),
+              onClick: () => {
+                setAskSign(false);
+                void run('sign');
+              },
+            },
+          ]}
+        >
+          <p>{t('roll.unmarkedAsk')}</p>
+          <ul>
+            {unmarked.map((f) => (
+              <li key={f.key}>
+                <bdi>{f.displayName}</bdi>
+              </li>
+            ))}
+          </ul>
+        </Dialog>
+      )}
       {adding && (
         <AddWorkerDialog
           siteId={siteId}

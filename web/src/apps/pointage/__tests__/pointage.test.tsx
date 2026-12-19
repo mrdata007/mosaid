@@ -101,6 +101,13 @@ describe('M-PT-01 Appel du jour', () => {
     expect(screen.getByText(/Présents : 2 · ½ : 1 · Absents : 1/)).toBeInTheDocument();
     expect(screen.getByText('1 non pointé')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Signer' }));
+    // D04: signing with a worker left without answer names him and asks first
+    expect(within(screen.getByRole('dialog')).getByRole('listitem')).toBeInTheDocument();
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Les pointer' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(calls('attendance.sheet_save')).toHaveLength(0);
+    await user.click(screen.getByRole('button', { name: 'Signer' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Signer quand même' }));
     expect(await screen.findByText(/Signée par Samir Démo \(18\/11\/2026 10:00\)/)).toBeInTheDocument();
     const saved = calls('attendance.sheet_save')[0]!.input as { days: unknown[]; workDate: string; projectId: string };
     expect(saved.workDate).toBe(TODAY);
@@ -235,6 +242,7 @@ describe('M-PT-01 Appel du jour', () => {
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await screen.findByText('Brouillon');
     await user.click(screen.getByRole('button', { name: 'Signer' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Signer quand même' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Pour signer, le chef de chantier doit être connecté avec son visage et son code PIN.');
   });
 
@@ -257,6 +265,7 @@ describe('M-PT-01 Appel du jour', () => {
     expect(within(card('Mustapha Idrissi')).getByText('4 h')).toBeInTheDocument();
     await user.click(within(card('Mustapha Idrissi')).getByRole('button', { name: "Moins d'heures sup. pour Mustapha Idrissi" }));
     await user.click(screen.getByRole('button', { name: 'Signer' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Signer quand même' }));
     expect(await screen.findByText(/Signée par Samir Démo/)).toBeInTheDocument();
   });
 
