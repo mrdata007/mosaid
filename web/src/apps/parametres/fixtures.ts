@@ -4,7 +4,9 @@
 // "manageable" or not, a shop phone account on a draft-only role only, the last owner kept, a revoked device,
 // a one-time code per request (never twice the same).
 import {
+  aiConnectorsSettings,
   companyLegalGet,
+  companySetAiConnectors,
   companyIndustryGet,
   companyOnboardingGet,
   companySetIndustry,
@@ -152,7 +154,12 @@ export interface AdminOptions {
   pwLock?: boolean;
   /** #372: the company's installable-app switch is off on the server: a typed code is asked for but never made. Default false. */
   installOff?: boolean;
+  /** The company's AI connector switch as the server stores it (ai_connectors.settings). Default: off, never consented. */
+  ai?: Partial<OpOutput<typeof aiConnectorsSettings>>;
 }
+
+/** The AI connector switch of a company that never turned it on. */
+export const AI_OFF: OpOutput<typeof aiConnectorsSettings> = { connectorsAllowed: false, draftsAllowed: false, vendors: [], consentVersion: null, consentByName: null, consentAt: null };
 
 /** POST /v1/files for a face photo (kind face since 0106, contract files.ts FileUploadAnswer): the id the page made. */
 export function faceUploadRoute(body: unknown): Answer {
@@ -175,6 +182,7 @@ export function adminServer(opts: AdminOptions = {}) {
     enrolments: demoEnrolments(),
     legal: demoLegal(),
     transfer: null as OpOutput<typeof ownerTransferGet>,
+    ai: { ...AI_OFF, ...opts.ai } as OpOutput<typeof aiConnectorsSettings>,
     fresh: opts.fresh ?? false,
     codes: [] as string[],
     sheets: [] as string[],
@@ -378,6 +386,21 @@ export function adminServer(opts: AdminOptions = {}) {
       return ok({ ok: true });
     }),
     { op: ownerTransferGet, answer: () => ok(state.transfer) },
+    // 0098 / 0402: the AI connector switch, read and set by the owner only (setting it asks the PIN)
+    { op: aiConnectorsSettings, answer: () => (owner ? ok(state.ai) : fail(403, 'forbidden_role')) },
+    guarded(
+      companySetAiConnectors,
+      ownerOnly((i) => {
+        if (i.allowed === false) {
+          state.ai = { ...state.ai, connectorsAllowed: false };
+          return ok({ ok: true });
+        }
+        const vendors = (i.vendors as ('claude' | 'chatgpt')[] | undefined) ?? [];
+        if (vendors.length === 0 || typeof i.consentVersion !== 'string' || i.consentVersion.trim() === '') return fail(409, 'invalid_event');
+        state.ai = { ...state.ai, connectorsAllowed: true, vendors: [...new Set(vendors)].sort(), consentVersion: i.consentVersion.trim(), consentByName: 'Samir Démo', consentAt: ADMIN_NOW };
+        return ok({ ok: true });
+      }),
+    ),
     guarded(
       ownerTransferRequest,
       ownerOnly((i) => {

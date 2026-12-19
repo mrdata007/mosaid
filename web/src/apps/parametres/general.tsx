@@ -1,7 +1,7 @@
 // Paramètres › Paramètres généraux (catalogue P-01): the settings page look (app sidebar, section bands, boxes in
 // two columns), with what Mosaid has: Utilisateurs (active people, → Gérer les utilisateurs, → Ajouter une
 // personne: never an e-mail invitation), Appareils, Sociétés (the company card, → Mise à jour de l'information),
-// and the AI assistants (connectors: switches come with the MCP web step, drawn disabled with a plain note). The
+// and the AI assistants (the owner's "Connecteurs IA autorisés" switch with its consent text: connectors.tsx). The
 // sidebar links to the app settings that already exist (Ventes V-20, Comptabilité C-60): no second copy of them.
 // Every other P-01 section (langues, discussion, intégrations …) has nothing behind it: not drawn.
 // Navigation (2026-11-30, owner test "the names on the left are crammed"): one section at a time, chosen in a
@@ -48,6 +48,7 @@ import { ErrorState, Loading, useToast } from '../../views/states/states';
 import { InfoHint } from '../../views/info/InfoHint';
 import '../../views/settings/settings.css';
 import { ActivityTypesBox } from './activity-types';
+import { ConnectorsSection } from './connectors';
 import { GlobeIcon, KeyIcon, MicIcon } from './icons';
 import { MailSection } from './notifications';
 import { RecoveryBox } from './recovery';
@@ -418,20 +419,6 @@ function ActivityTypesSection() {
   );
 }
 
-/** AI assistants (connectors): external connectors are not opened yet; display calm read-only status cards (BUG-022). */
-function ConnectorsSection() {
-  const { t } = useTranslation('parametres');
-  return (
-    <Section id="connectors" title={t('general.connectors')}>
-      {(['claude', 'chatgpt'] as const).map((x) => (
-        <Box key={x} title={t(`general.connector.${x}`)} desc={t('general.connectorHelp')}>
-          <p className="o-settings__desc o-settings__note">{t('general.connectorLater')}</p>
-        </Box>
-      ))}
-    </Section>
-  );
-}
-
 /** Read-only pricing plan summary (0420): current tier, logins used/max, AI docs this month, and mailto link. */
 export function PlanSection() {
   const { t } = useTranslation('parametres');
@@ -581,7 +568,7 @@ function SectionBody({ id, manage, companyEdit }: { id: SettingsSectionId; manag
     case 'ia':
       return (
         <>
-          {manage && <ConnectorsSection />}
+          <ConnectorsSection />
           <AiLinksBand />
         </>
       );
