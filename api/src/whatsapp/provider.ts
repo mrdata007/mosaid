@@ -1,0 +1,382 @@
+// Capture Slice 2 — WhatsApp Business Cloud API provider interface, Cloud adapter, and Fake adapter.
+// Security rules:
+//   - Fixed Meta Graph base URL: https://graph.facebook.com/v21.0/
+//   - Env var names read by name only (never logged, never serialized, never echoed in errors).
+//   - Media download enforces a hard streaming byte cap and HTTPS Meta-host allowlist (SSRF guard).
+//   - sendTemplate is the Slice 3 payment-reminder hook (defined here, NOT called in Slice 2).
+
+export const META_GRAPH_BASE_URL = 'https://graph.facebook.com/v21.0/';
+
+export const WHATSAPP_ENV_NAMES = {
+  verifyToken: 'WHATSAPP_VERIFY_TOKEN',
+  appSecret: 'WHATSAPP_APP_SECRET',
+  accessToken: 'WHATSAPP_ACCESS_TOKEN',
+  phoneNumberId: 'WHATSAPP_PHONE_NUMBER_ID',
+} as const;
+
+export interface WhatsAppEnvConfig {
+  verifyToken: string | undefined;
+  appSecret: string | undefined;
+  accessToken: string | undefined;
+  phoneNumberId: string | undefined;
+}
+
+/** Reads WhatsApp env vars by name only; empty/whitespace values collapse to undefined. */
+export function loadWhatsAppEnvConfig(env: NodeJS.ProcessEnv = process.env): WhatsAppEnvConfig {
+  const read = (name: string): string | undefined => {
+    const raw = env[name];
+    if (typeof raw !== 'string') return undefined;
+    const trimmed = raw.trim();
+    return trimmed.length > 0 ? trimmed : undefined;
+  };
+  return {
+    verifyToken: read(WHATSAPP_ENV_NAMES.verifyToken),
+    appSecret: read(WHATSAPP_ENV_NAMES.appSecret),
+    accessToken: read(WHATSAPP_ENV_NAMES.accessToken),
+    phoneNumberId: read(WHATSAPP_ENV_NAMES.phoneNumberId),
+  };
+}
+
+export interface WhatsAppMediaDownload {
+  bytes: Buffer;
+  /** Untrusted MIME reported by Meta / HTTP Content-Type — ALWAYS re-sniffed via magic bytes. */
+  reportedMime: string;
+}
+
+export interface SendTemplateComponentParameter {
+  type: 'text' | 'currency' | 'date_time';
+  text?: string;
+  [key: string]: unknown;
+}
+
+export interface SendTemplateComponent {
+  type: 'header' | 'body' | 'button';
+  sub_type?: string;
+  index?: string;
+  parameters?: SendTemplateComponentParameter[];
+}
+
+/** Request payload for Slice 3 approved WhatsApp template messages (not called in Slice 2). */
+export interface SendTemplateRequest {
+  toE164: string;
+  templateName: string;
+  languageCode: string;
+  components?: SendTemplateComponent[];
+}
+
+export interface WhatsAppProvider {
+  downloadMedia(mediaId: string, maxBytes: number, signal: AbortSignal): Promise<WhatsAppMediaDownload>;
+  /** Slice 3 hook for payment reminders — NOT called by Slice 2. */
+  sendTemplate(req: SendTemplateRequest, signal: AbortSignal): Promise<{ providerMessageId: string }>;
+}
+
+export type WhatsAppProviderErrorCode =
+  | 'invalid_media_id'
+  | 'invalid_config'
+  | 'media_too_large'
+  | 'media_not_found'
+  | 'unsafe_media_url'
+  | 'upstream_error'
+  | 'invalid_template_request'
+  | 'aborted';
+
+/** Error carrying a stable code only (never secrets, phone numbers, URLs with tokens, or bodies). */
+export class WhatsAppProviderError extends Error {
+  constructor(readonly code: WhatsAppProviderErrorCode, readonly status?: number) {
+    super(code);
+    this.name = 'WhatsAppProviderError';
+  }
+}
+
+const MEDIA_ID_RE = /^[A-Za-z0-9_-]{1,128}$/;
+const PHONE_NUMBER_ID_RE = /^[0-9]{1,32}$/;
+const E164_RE = /^\+[1-9][0-9]{7,14}$/;
+const TEMPLATE_NAME_RE = /^[a-z0-9_]{1,128}$/;
+const LANG_CODE_RE = /^[a-z]{2}(?:_[A-Z]{2})?$/;
+
+/** Meta hosts allowed for temporary media download URLs returned by Graph API. */
+function isAllowedMetaMediaUrl(rawUrl: string): boolean {
+  let parsed: URL;
+  try {
+    parsed = new URL(rawUrl);
+  } catch {
+    return false;
+  }
+  if (parsed.protocol !== 'https:') return false;
+  if (parsed.username !== '' || parsed.password !== '') return false;
+  if (parsed.port !== '' && parsed.port !== '443') return false;
+  const host = parsed.hostname.toLowerCase();
+  return (
+    host === 'lookaside.fbsbx.com' ||
+    host.endsWith('.fbsbx.com') ||
+    host === 'graph.facebook.com' ||
+    host.endsWith('.whatsapp.net') ||
+    host.endsWith('.fbcdn.net')
+  );
+}
+
+/** Reads a Fetch Response body stream enforcing a hard byte cap before buffering. */
+async function readResponseWithCap(res: Response, maxBytes: number, signal: AbortSignal): Promise<Buffer> {
+  const declaredRaw = res.headers.get('content-length');
+  if (declaredRaw !== null) {
+    const declared = Number(declaredRaw);
+    if (Number.isFinite(declared) && declared > maxBytes) {
+      await res.body?.cancel().catch(() => undefined);
+      throw new WhatsAppProviderError('media_too_large');
+    }
+  }
+  if (!res.body) {
+    return Buffer.alloc(0);
+  }
+  const reader = res.body.getReader();
+  const chunks: Buffer[] = [];
+  let total = 0;
+  try {
+    for (;;) {
+      if (signal.aborted) {
+        await reader.cancel().catch(() => undefined);
+        throw new WhatsAppProviderError('aborted');
+      }
+      const { done, value } = await reader.read();
+      if (done) break;
+      if (!value || value.byteLength === 0) continue;
+      total += value.byteLength;
+      if (total > maxBytes) {
+        await reader.cancel().catch(() => undefined);
+        throw new WhatsAppProviderError('media_too_large');
+      }
+      chunks.push(Buffer.from(value));
+    }
+  } catch (err) {
+    if (err instanceof WhatsAppProviderError) throw err;
+    if (signal.aborted) throw new WhatsAppProviderError('aborted');
+    throw new WhatsAppProviderError('upstream_error');
+  }
+  return Buffer.concat(chunks, total);
+}
+
+export interface CloudWhatsAppProviderOptions {
+  accessToken: string;
+  phoneNumberId: string;
+  /** Optional injectable fetch for unit tests only; defaults to global fetch. */
+  fetchFn?: typeof fetch;
+}
+
+/** Production Meta WhatsApp Business Cloud API v21.0 adapter. */
+export class CloudWhatsAppProvider implements WhatsAppProvider {
+  private readonly accessToken: string;
+  private readonly phoneNumberId: string;
+  private readonly fetchFn: typeof fetch;
+
+  constructor(opts: CloudWhatsAppProviderOptions) {
+    const token = opts.accessToken.trim();
+    const phoneId = opts.phoneNumberId.trim();
+    if (!token || !PHONE_NUMBER_ID_RE.test(phoneId)) {
+      throw new WhatsAppProviderError('invalid_config');
+    }
+    this.accessToken = token;
+    this.phoneNumberId = phoneId;
+    this.fetchFn = opts.fetchFn ?? fetch;
+  }
+
+  /** Creates a CloudWhatsAppProvider from env vars read by name only, or null if incomplete. */
+  static fromEnv(env: NodeJS.ProcessEnv = process.env, fetchFn?: typeof fetch): CloudWhatsAppProvider | null {
+    const cfg = loadWhatsAppEnvConfig(env);
+    if (!cfg.accessToken || !cfg.phoneNumberId) return null;
+    return new CloudWhatsAppProvider({
+      accessToken: cfg.accessToken,
+      phoneNumberId: cfg.phoneNumberId,
+      fetchFn,
+    });
+  }
+
+  async downloadMedia(mediaId: string, maxBytes: number, signal: AbortSignal): Promise<WhatsAppMediaDownload> {
+    if (!MEDIA_ID_RE.test(mediaId)) {
+      throw new WhatsAppProviderError('invalid_media_id');
+    }
+    if (!Number.isInteger(maxBytes) || maxBytes < 1) {
+      throw new WhatsAppProviderError('invalid_config');
+    }
+
+    const metaUrl = new URL(mediaId, META_GRAPH_BASE_URL);
+    let metaRes: Response;
+    try {
+      metaRes = await this.fetchFn(metaUrl, {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${this.accessToken}`,
+        },
+        redirect: 'error',
+        signal,
+      });
+    } catch {
+      throw new WhatsAppProviderError(signal.aborted ? 'aborted' : 'upstream_error');
+    }
+
+    if (metaRes.status === 404) throw new WhatsAppProviderError('media_not_found', 404);
+    if (!metaRes.ok) throw new WhatsAppProviderError('upstream_error', metaRes.status);
+
+    let metaJson: { url?: unknown; mime_type?: unknown; file_size?: unknown };
+    try {
+      metaJson = (await metaRes.json()) as { url?: unknown; mime_type?: unknown; file_size?: unknown };
+    } catch {
+      throw new WhatsAppProviderError('upstream_error');
+    }
+
+    if (typeof metaJson.file_size === 'number' && metaJson.file_size > maxBytes) {
+      throw new WhatsAppProviderError('media_too_large');
+    }
+    if (typeof metaJson.url !== 'string' || !isAllowedMetaMediaUrl(metaJson.url)) {
+      throw new WhatsAppProviderError('unsafe_media_url');
+    }
+
+    let binRes: Response;
+    try {
+      binRes = await this.fetchFn(metaJson.url, {
+        method: 'GET',
+        headers: {
+          Authorization: `Bearer ${this.accessToken}`,
+        },
+        redirect: 'error',
+        signal,
+      });
+    } catch {
+      throw new WhatsAppProviderError(signal.aborted ? 'aborted' : 'upstream_error');
+    }
+
+    if (binRes.status === 404) throw new WhatsAppProviderError('media_not_found', 404);
+    if (!binRes.ok) throw new WhatsAppProviderError('upstream_error', binRes.status);
+
+    const bytes = await readResponseWithCap(binRes, maxBytes, signal);
+    const headerMime = binRes.headers.get('content-type')?.split(';')[0]?.trim();
+    const reportedMime =
+      typeof metaJson.mime_type === 'string' && metaJson.mime_type.trim().length > 0
+        ? metaJson.mime_type.trim()
+        : headerMime ?? 'application/octet-stream';
+
+    return { bytes, reportedMime };
+  }
+
+  /** Slice 3 hook: sends an approved WhatsApp template message (NOT called by Slice 2). */
+  async sendTemplate(req: SendTemplateRequest, signal: AbortSignal): Promise<{ providerMessageId: string }> {
+    if (!E164_RE.test(req.toE164) || !TEMPLATE_NAME_RE.test(req.templateName) || !LANG_CODE_RE.test(req.languageCode)) {
+      throw new WhatsAppProviderError('invalid_template_request');
+    }
+
+    const endpoint = new URL(`${this.phoneNumberId}/messages`, META_GRAPH_BASE_URL);
+    const body = JSON.stringify({
+      messaging_product: 'whatsapp',
+      to: req.toE164,
+      type: 'template',
+      template: {
+        name: req.templateName,
+        language: { code: req.languageCode },
+        ...(req.components ? { components: req.components } : {}),
+      },
+    });
+
+    let res: Response;
+    try {
+      res = await this.fetchFn(endpoint, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${this.accessToken}`,
+          'Content-Type': 'application/json',
+        },
+        body,
+        redirect: 'error',
+        signal,
+      });
+    } catch {
+      throw new WhatsAppProviderError(signal.aborted ? 'aborted' : 'upstream_error');
+    }
+
+    if (!res.ok) throw new WhatsAppProviderError('upstream_error', res.status);
+
+    let data: { messages?: Array<{ id?: unknown }> };
+    try {
+      data = (await res.json()) as { messages?: Array<{ id?: unknown }> };
+    } catch {
+      throw new WhatsAppProviderError('upstream_error');
+    }
+    const id = data.messages?.[0]?.id;
+    if (typeof id !== 'string' || id.length === 0) {
+      throw new WhatsAppProviderError('upstream_error');
+    }
+    return { providerMessageId: id };
+  }
+}
+
+export interface FakeMediaFixture {
+  bytes: Buffer;
+  reportedMime: string;
+  /** Optional chunk size to simulate streaming byte-cap enforcement. */
+  chunkSize?: number;
+}
+
+/** In-memory WhatsApp provider fake for unit and integration tests (zero network calls). */
+export class FakeWhatsAppProvider implements WhatsAppProvider {
+  private readonly media = new Map<string, FakeMediaFixture>();
+  private readonly downloadFailures = new Map<string, WhatsAppProviderErrorCode>();
+  readonly downloadCalls: Array<{ mediaId: string; maxBytes: number }> = [];
+  readonly sentTemplates: SendTemplateRequest[] = [];
+  private seq = 0;
+
+  seedMedia(mediaId: string, fixture: FakeMediaFixture): void {
+    this.media.set(mediaId, {
+      bytes: Buffer.from(fixture.bytes),
+      reportedMime: fixture.reportedMime,
+      chunkSize: fixture.chunkSize,
+    });
+  }
+
+  failDownload(mediaId: string, code: WhatsAppProviderErrorCode): void {
+    this.downloadFailures.set(mediaId, code);
+  }
+
+  async downloadMedia(mediaId: string, maxBytes: number, signal: AbortSignal): Promise<WhatsAppMediaDownload> {
+    if (!MEDIA_ID_RE.test(mediaId)) {
+      throw new WhatsAppProviderError('invalid_media_id');
+    }
+    this.downloadCalls.push({ mediaId, maxBytes });
+    if (signal.aborted) {
+      throw new WhatsAppProviderError('aborted');
+    }
+    const forced = this.downloadFailures.get(mediaId);
+    if (forced) {
+      throw new WhatsAppProviderError(forced);
+    }
+    const entry = this.media.get(mediaId);
+    if (!entry) {
+      throw new WhatsAppProviderError('media_not_found', 404);
+    }
+    const chunkSize = entry.chunkSize && entry.chunkSize > 0 ? entry.chunkSize : entry.bytes.length || 1;
+    const parts: Buffer[] = [];
+    let total = 0;
+    for (let off = 0; off < entry.bytes.length; off += chunkSize) {
+      if (signal.aborted) throw new WhatsAppProviderError('aborted');
+      const slice = entry.bytes.subarray(off, Math.min(off + chunkSize, entry.bytes.length));
+      total += slice.byteLength;
+      if (total > maxBytes) {
+        throw new WhatsAppProviderError('media_too_large');
+      }
+      parts.push(Buffer.from(slice));
+    }
+    return {
+      bytes: Buffer.concat(parts, total),
+      reportedMime: entry.reportedMime,
+    };
+  }
+
+  async sendTemplate(req: SendTemplateRequest, signal: AbortSignal): Promise<{ providerMessageId: string }> {
+    if (signal.aborted) {
+      throw new WhatsAppProviderError('aborted');
+    }
+    if (!E164_RE.test(req.toE164) || !TEMPLATE_NAME_RE.test(req.templateName) || !LANG_CODE_RE.test(req.languageCode)) {
+      throw new WhatsAppProviderError('invalid_template_request');
+    }
+    this.sentTemplates.push(req);
+    this.seq += 1;
+    return { providerMessageId: `wamid.fake.${this.seq}` };
+  }
+}
