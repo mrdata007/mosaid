@@ -68,7 +68,7 @@ describe('Bureau', () => {
   });
 
   it('A-30: folds HT behind a toggle inside the totals card', () => {
-    const allowed = [{ groupSum: 'htCentimes' }, { groupSum: 'ttcCentimes' }];
+    const allowed = [{ groupSum: 'htCentimes' as const }, { groupSum: 'ttcCentimes' as const }];
     render(<ListSummary collapseNet count={2} totals={{ htCentimes: 1000, ttcCentimes: 1200 }} allowed={allowed} />);
     const toggle = screen.getByRole('button', { name: 'Total HT' });
     expect(toggle.closest('dl [data-sum="ttcCentimes"]')).not.toBeNull();

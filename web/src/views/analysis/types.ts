@@ -69,8 +69,8 @@ export interface CalendarViewDef<Row = unknown> {
   date: (row: Row) => string;
   label: (row: Row) => string;
   tone: (row: Row) => BadgeTone;
-  /** The record's status in words and shape (the colour never carries it alone). */
-  status: (row: Row) => { s: Status; labelKey: LabelKey };
+  /** The record's status in words and shape (the colour never carries it alone). No `s` = a plain grey tag, no shape. */
+  status: (row: Row) => { s?: Status; labelKey: LabelKey };
 }
 
 /** Activity view: records x activity types, from the caller's own planned activities (activities.mine). */

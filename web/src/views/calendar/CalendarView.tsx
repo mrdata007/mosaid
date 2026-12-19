@@ -91,7 +91,7 @@ function CalendarScreen({ def }: { def: AnyCal }) {
       <>
         {shown.map((r) => (
           <button key={def.rowId(r)} type="button" className="o-cal__event" data-tone={def.tone(r)} onClick={() => open(r)}>
-            <Shape s={def.status(r).s} />
+            {def.status(r).s && <Shape s={def.status(r).s!} />}
             <span className="o-sr-only">{label(def.status(r).labelKey)} </span>
             {def.label(r)}
           </button>
@@ -114,7 +114,7 @@ function CalendarScreen({ def }: { def: AnyCal }) {
   const statuses = (list: unknown[]) => [...new Map(list.map((r) => [def.status(r).labelKey, r])).values()];
   const swatch = (r: unknown) => (
     <span key={def.status(r).labelKey} className="o-cal__swatch" data-tone={def.tone(r)}>
-      <Shape s={def.status(r).s} />
+      {def.status(r).s && <Shape s={def.status(r).s!} />}
     </span>
   );
   // a phone column is too narrow for names: each day is one button (count and status marks), its records below
