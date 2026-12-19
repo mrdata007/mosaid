@@ -234,11 +234,13 @@ describe('calendar (W14)', () => {
 
 describe('activity view (W14)', () => {
   it('no activity: the empty state (the replica build keeps the empty table of the reference)', async () => {
-    renderView('/a/ventes/devis?view=activity', chatterServer().entries);
-    expect(await screen.findByText('Aucun enregistrement trouvé')).toBeInTheDocument();
+    const { user, router } = renderView('/a/ventes/devis?view=activity', chatterServer().entries);
+    expect(await screen.findByText("Vous n'avez aucune activité planifiée")).toBeInTheDocument();
     expect(document.querySelector('.o-activity')).toBeNull();
-    expect(screen.getByText('Vos activités planifiées sur ces enregistrements.')).toBeInTheDocument();
+    expect(screen.queryByText('Vos activités planifiées sur ces enregistrements.')).toBeNull();
     expect(screen.queryByText(/seules les 80 premières/)).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Voir la liste' }));
+    await waitFor(() => expect(router.state.location.search).toContain('view=list'));
   });
 
   it('B4: more than 80 activities: every page is read, so a quote activity past the first page still shows', async () => {

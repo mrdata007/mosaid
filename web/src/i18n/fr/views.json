@@ -433,6 +433,9 @@
     "periodTooLong": "Période trop longue pour cette vue."
   },
   "activityView": {
+    "emptyTitle": "Vous n'avez aucune activité planifiée",
+    "emptyHelp": "Pour en prévoir une, ouvrez un enregistrement depuis la liste.",
+    "openList": "Voir la liste",
     "plan": "Planifier une activité",
     "columns": "Types d'activité",
     "mine": "Vos activités planifiées sur ces enregistrements.",
