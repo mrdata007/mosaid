@@ -38,6 +38,7 @@ let t: TestDb;
 let C: InvoicingCo;
 let Z: InvoicingCo;
 let supplierId: string;
+let supplier2Id: string;
 let supplierZ: string;
 let nextBillNo = 1;
 
@@ -75,6 +76,7 @@ async function seedInvoiceCapture(opts: {
   inboxStatus?: 'needs_check' | 'drafted' | 'done' | 'rejected';
   billStatus?: 'proposed' | 'needs_check' | 'confirmed' | 'rejected' | 'none';
   bill?: {
+    supplierId?: string;
     ref?: string;
     date?: string;
     dueDate?: string | null;
@@ -108,7 +110,7 @@ async function seedInvoiceCapture(opts: {
       [
         billId,
         opts.co.co.companyId,
-        opts.supId,
+        b.supplierId ?? opts.supId,
         b.ref ?? (opts.extracted.reference as string) ?? 'REF-DEFAULT',
         b.date ?? (opts.extracted.documentDate as string) ?? '2026-12-01',
         b.dueDate !== undefined ? b.dueDate : ((opts.extracted.dueDate as string | null) ?? null),
@@ -263,6 +265,14 @@ beforeAll(async () => {
   await val(C.as('owner'), `SELECT app.set_company_capture(true) AS v`);
   await val(Z.as('owner'), `SELECT app.set_company_capture(true) AS v`);
   supplierId = (await admin<{ id: string }>(`SELECT id::text AS id FROM public.suppliers WHERE company_id = $1 LIMIT 1`, [C.co.companyId]))[0]!.id;
+  supplier2Id = (
+    await admin<{ id: string }>(
+      `INSERT INTO public.suppliers (company_id, name, photo_path, legal_name, city, legal_rev, created_by)
+       VALUES ($1, 'Supplier Swap Test', 'file:test', 'Supplier Swap Test SARL', 'Casablanca', 1, $2)
+       RETURNING id::text AS id`,
+      [C.co.companyId, C.co.userIds.owner],
+    )
+  )[0]!.id;
   supplierZ = (await admin<{ id: string }>(`SELECT id::text AS id FROM public.suppliers WHERE company_id = $1 LIMIT 1`, [Z.co.companyId]))[0]!.id;
 });
 
@@ -363,6 +373,26 @@ describe('app.capture_accuracy_stats', () => {
           { description: 'Ciment CPJ45', qty: 11, total: 75000 },
           { description: 'Sable', qty: 2.5, total: 25000 },
         ],
+      },
+    });
+
+    // 7a. Invoice EDITED: supplier_id swapped on draft bill
+    await seedInvoiceCapture({
+      co: C,
+      supId: supplierId,
+      extracted: { ...baseExt, reference: 'FA-SUP-SWAP' },
+      billStatus: 'confirmed',
+      bill: { supplierId: supplier2Id },
+    });
+
+    // 7b. Invoice EDITED: line manually added when extracted.lines is empty
+    await seedInvoiceCapture({
+      co: C,
+      supId: supplierId,
+      extracted: { ...baseExt, reference: 'FA-LINE-ADDED', lines: [] },
+      billStatus: 'confirmed',
+      bill: {
+        lines: [{ description: 'Transport', qty: 1, total: 100000 }],
       },
     });
 
@@ -528,11 +558,11 @@ describe('app.capture_accuracy_stats', () => {
     expect(all.windowDays).toBeNull();
     expect(all.supplierInvoices).toEqual({
       approvedUnchanged: 2, // recent + 60d old
-      approvedEdited: 5, // amount, ref, date, manual, line
+      approvedEdited: 7, // amount, ref, date, manual, line, supplier swap, added line on empty lines
       rejected: 2, // inbox + draft bill
       pendingDraft: 2, // proposed + needs_check
-      totalDecided: 9,
-      unchangedPct: 22, // round(200/9)
+      totalDecided: 11,
+      unchangedPct: 18, // round(200/11)
     });
     expect(all.byMode.invoice).toEqual(all.supplierInvoices);
     expect(all.byMode.receipt).toEqual({
@@ -561,11 +591,11 @@ describe('app.capture_accuracy_stats', () => {
     });
     expect(all.total).toEqual({
       approvedUnchanged: 5,
-      approvedEdited: 9,
+      approvedEdited: 11,
       rejected: 5,
       pendingDraft: 2,
-      totalDecided: 19,
-      unchangedPct: 26, // round(500/19)
+      totalDecided: 21,
+      unchangedPct: 24, // round(500/21)
     });
 
     // 30-day window excludes the 60d old unchanged invoice
@@ -573,13 +603,13 @@ describe('app.capture_accuracy_stats', () => {
     expect(d30.windowDays).toBe(30);
     expect(d30.supplierInvoices).toEqual({
       approvedUnchanged: 1,
-      approvedEdited: 5,
+      approvedEdited: 7,
       rejected: 2,
       pendingDraft: 2,
-      totalDecided: 8,
-      unchangedPct: 13, // round(100/8)
+      totalDecided: 10,
+      unchangedPct: 10, // round(100/10)
     });
-    expect(d30.total.totalDecided).toBe(18);
+    expect(d30.total.totalDecided).toBe(20);
 
     // Company Z only sees its own 1 unchanged invoice
     const zStats = await stats(Z.as('owner'), null);
@@ -598,6 +628,8 @@ describe('app.capture_accuracy_stats', () => {
     const id = await upload(C.as('owner'), [f], 'receipt');
     const row = (await admin<{ hr_gate: string }>(`SELECT hr_gate FROM public.inbox_items WHERE id = $1`, [id]))[0]!;
     expect(row.hr_gate).toBe('pending');
+    // Direct SELECT on public.capture_results as app_user must be denied
+    await expect(t.asUser(C.as('owner'), (q) => q(`SELECT * FROM public.capture_results`))).rejects.toThrow(/permission denied/);
     // Still callable by inbox.view owner and excludes pending item cleanly
     const res = await stats(C.as('owner'), 7);
     expect(res.windowDays).toBe(7);

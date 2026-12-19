@@ -45,9 +45,10 @@ CREATE FUNCTION app.capture_accuracy_stats(p_days integer DEFAULT NULL) RETURNS 
               WHEN si.status = 'confirmed' THEN
                 CASE
                   WHEN coalesce(r.match_basis, '') <> 'manual'
+                   AND si.supplier_id IS NOT DISTINCT FROM r.partner_id
                    AND nullif(btrim(si.supplier_ref), '') IS NOT DISTINCT FROM nullif(btrim(r.extracted ->> 'reference'), '')
-                   AND si.invoice_date::text IS NOT DISTINCT FROM nullif(btrim(r.extracted ->> 'documentDate'), '')
-                   AND si.due_date::text IS NOT DISTINCT FROM nullif(btrim(r.extracted ->> 'dueDate'), '')
+                   AND to_char(si.invoice_date, 'YYYY-MM-DD') IS NOT DISTINCT FROM nullif(btrim(r.extracted ->> 'documentDate'), '')
+                   AND to_char(si.due_date, 'YYYY-MM-DD') IS NOT DISTINCT FROM nullif(btrim(r.extracted ->> 'dueDate'), '')
                    AND si.total_centimes::numeric IS NOT DISTINCT FROM (
                          CASE WHEN jsonb_typeof(r.extracted -> 'totalCentimes') = 'number'
                               THEN (r.extracted ->> 'totalCentimes')::numeric END
@@ -58,42 +59,52 @@ CREATE FUNCTION app.capture_accuracy_stats(p_days integer DEFAULT NULL) RETURNS 
                          0::numeric
                        )
                    AND (
-                     jsonb_typeof(r.extracted -> 'lines') IS DISTINCT FROM 'array'
-                     OR jsonb_array_length(r.extracted -> 'lines') = 0
-                     OR (
-                       (SELECT count(*)
-                          FROM public.supplier_invoice_lines sil
-                         WHERE sil.company_id = c AND sil.supplier_invoice_id = si.id)
-                       = jsonb_array_length(r.extracted -> 'lines')
-                       AND NOT EXISTS (
-                         SELECT 1
-                           FROM (
-                             SELECT
-                               row_number() OVER (ORDER BY sil.position) AS pos,
-                               coalesce(btrim(sil.description), '') AS description,
-                               sil.qty AS qty,
-                               sil.line_total_centimes::numeric AS total_centimes
-                             FROM public.supplier_invoice_lines sil
-                             WHERE sil.company_id = c AND sil.supplier_invoice_id = si.id
-                           ) db_lines
-                           FULL OUTER JOIN (
-                             SELECT
-                               e.n AS pos,
-                               coalesce(btrim(e.l ->> 'description'), '') AS description,
-                               CASE WHEN jsonb_typeof(e.l -> 'qty') = 'number'
-                                    THEN (e.l ->> 'qty')::numeric END AS qty,
-                               CASE WHEN jsonb_typeof(e.l -> 'totalCentimes') = 'number'
-                                    THEN (e.l ->> 'totalCentimes')::numeric END AS total_centimes
-                             FROM jsonb_array_elements(r.extracted -> 'lines') WITH ORDINALITY AS e (l, n)
-                           ) ai_lines
-                             ON db_lines.pos = ai_lines.pos
-                          WHERE db_lines.pos IS NULL
-                             OR ai_lines.pos IS NULL
-                             OR db_lines.description IS DISTINCT FROM ai_lines.description
-                             OR db_lines.qty IS DISTINCT FROM ai_lines.qty
-                             OR db_lines.total_centimes IS DISTINCT FROM ai_lines.total_centimes
+                     CASE
+                       WHEN jsonb_typeof(r.extracted -> 'lines') IS DISTINCT FROM 'array'
+                         THEN (SELECT count(*)
+                                 FROM public.supplier_invoice_lines sil
+                                WHERE sil.company_id = c AND sil.supplier_invoice_id = si.id) = 0
+                       WHEN jsonb_array_length(r.extracted -> 'lines') = 0
+                         THEN (SELECT count(*)
+                                 FROM public.supplier_invoice_lines sil
+                                WHERE sil.company_id = c AND sil.supplier_invoice_id = si.id) = 0
+                       ELSE (
+                         (SELECT count(*)
+                            FROM public.supplier_invoice_lines sil
+                           WHERE sil.company_id = c AND sil.supplier_invoice_id = si.id)
+                         = jsonb_array_length(r.extracted -> 'lines')
+                         AND NOT EXISTS (
+                           SELECT 1
+                             FROM (
+                               SELECT
+                                 row_number() OVER (ORDER BY sil.position) AS pos,
+                                 coalesce(btrim(sil.description), '') AS description,
+                                 sil.qty AS qty,
+                                 sil.line_total_centimes::numeric AS total_centimes
+                               FROM public.supplier_invoice_lines sil
+                               WHERE sil.company_id = c AND sil.supplier_invoice_id = si.id
+                             ) db_lines
+                             FULL OUTER JOIN (
+                               SELECT
+                                 e.n AS pos,
+                                 coalesce(btrim(e.l ->> 'description'), '') AS description,
+                                 CASE WHEN jsonb_typeof(e.l -> 'qty') = 'number'
+                                      THEN (e.l ->> 'qty')::numeric END AS qty,
+                                 CASE WHEN jsonb_typeof(e.l -> 'totalCentimes') = 'number'
+                                      THEN (e.l ->> 'totalCentimes')::numeric END AS total_centimes
+                               FROM jsonb_array_elements(
+                                 CASE WHEN jsonb_typeof(r.extracted -> 'lines') = 'array' THEN r.extracted -> 'lines' ELSE '[]'::jsonb END
+                               ) WITH ORDINALITY AS e (l, n)
+                             ) ai_lines
+                               ON db_lines.pos = ai_lines.pos
+                            WHERE db_lines.pos IS NULL
+                               OR ai_lines.pos IS NULL
+                               OR db_lines.description IS DISTINCT FROM ai_lines.description
+                               OR db_lines.qty IS DISTINCT FROM ai_lines.qty
+                               OR db_lines.total_centimes IS DISTINCT FROM ai_lines.total_centimes
+                         )
                        )
-                     )
+                     END
                    )
                   THEN 'approvedUnchanged'
                   ELSE 'approvedEdited'
