@@ -21,6 +21,7 @@ import { formatDateValue } from '../../views/list/widgets';
 import { listEmpty } from '../../views/states/FilterEmpty';
 import { employeeBanner, isPhotoMissing, PAY_BASES, toDraft, touchesIdentity, validateDraft, WORKER_KINDS, WORKER_TRADES, workersPage, workerUpdateInput, type Employee, type EmployeeDraft, type Worker } from './logic';
 import { NewEmployeePage } from './new';
+import { tradeLabel } from '../../i18n/trade-label';
 import { DuplicateEmployee, EmployeeSheet } from './employee-actions';
 import { AddPhotoDialog } from './photo';
 import { HourlyCostAction } from './wage';
@@ -45,7 +46,7 @@ export const EMPLOYES_LIST = defineLocalList({
   rowId: (w: Worker) => w.id,
   columns: [
     { id: 'name', labelKey: k('columns.name'), widget: 'text', value: (w: Worker) => w.displayName, sort: 'name', grow: true },
-    { id: 'trade', labelKey: k('columns.trade'), widget: 'text', value: (w: Worker) => w.trade, sort: 'trade', optional: 'show', width: 150 },
+    { id: 'trade', labelKey: k('columns.trade'), widget: 'text', value: (w: Worker) => tradeLabel(w.trade), sort: 'trade', optional: 'show', width: 150 },
     { id: 'kind', labelKey: k('columns.kind'), widget: 'badge', value: (w: Worker) => w.workerKind, badge: (w: Worker) => KIND_BADGE[w.workerKind] ?? null, optional: 'show', width: 120 },
     // 0106: the chantier of the worker's latest roll call (null when none or a site the caller may not see)
     { id: 'site', labelKey: k('columns.site'), widget: 'text', value: (w: Worker) => w.siteName ?? null, sort: 'site', optional: 'show', width: 150 },
@@ -97,13 +98,13 @@ export const EMPLOYES_PHOTO_LIST: typeof EMPLOYES_LIST = {
   search: { ...EMPLOYES_LIST.search, defaultFilters: ['photo_missing'] },
 };
 
-const kanbanLines = (w: Worker) => [w.trade, kindLabel(w.workerKind), isPhotoMissing(w) ? i18n.t('photo.badge', { ns: 'employes' }) : ''].filter(Boolean);
+const kanbanLines = (w: Worker) => [tradeLabel(w.trade), kindLabel(w.workerKind), isPhotoMissing(w) ? i18n.t('photo.badge', { ns: 'employes' }) : ''].filter(Boolean);
 
 export const EMPLOYES_KANBAN = defineKanban({
   className: 'o-employees',
   list: EMPLOYES_LIST,
   title: (w: Worker) => w.displayName,
-  subtitle: (w: Worker) => [w.trade, kindLabel(w.workerKind)].filter(Boolean).join(' · '),
+  subtitle: (w: Worker) => [tradeLabel(w.trade), kindLabel(w.workerKind)].filter(Boolean).join(' · '),
   image: (w: Worker) => photoUrl(w.facePhotoPath),
   lines: kanbanLines,
 });
@@ -141,7 +142,7 @@ const date = (id: 'hiredOn' | 'leftOn'): F => ({ id, labelKey: k(`fields.${id}`)
 const kindOptions = (): Option[] => WORKER_KINDS.map((x) => ({ value: x, label: kindLabel(x) }));
 // the new-employee page takes any trade typed (suggestions only): a trade outside the list stays selectable on the form
 const tradeOptions = (d?: EmployeeDraft): Option[] => {
-  const listed: Option[] = WORKER_TRADES.map((x) => ({ value: x, label: x }));
+  const listed: Option[] = WORKER_TRADES.map((x) => ({ value: x, label: tradeLabel(x) }));
   const own = d?.trade.trim() ?? '';
   return own && !(WORKER_TRADES as readonly string[]).includes(own) ? [{ value: own, label: own }, ...listed] : listed;
 };

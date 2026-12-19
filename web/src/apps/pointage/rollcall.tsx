@@ -18,6 +18,7 @@ import { ControlPanel } from '../../views/ControlPanel';
 import { Dialog } from '../../views/dialog/Dialog';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
 import { withEvent } from './events';
+import { tradeLabel } from '../../i18n/trade-label';
 import { adoptQueued, enqueue, saveKey, remove as outboxRemove, flushOutbox, outboxDurable, outboxFor, outboxSnapshot, subscribeOutbox } from './outbox';
 import { PlusIcon } from '../../views/icons';
 import { AddWorkerDialog } from './journalier';
@@ -117,7 +118,7 @@ function FaceCard({ face, mark, editable, onMark }: { face: Face; mark: Mark | u
         <FacePhoto path={face.facePhotoPath} name={face.displayName} size="lg" />
         <div className="o-pt-face__text">
           <span className="o-pt-face__name">{face.displayName}</span>
-          {face.trade && <span className="o-pt-face__trade">{face.trade}</span>}
+          {face.trade && <span className="o-pt-face__trade">{tradeLabel(face.trade)}</span>}
           <span className="o-pt-face__chips">
             {face.proposed && (
               <span className="o-pt-chip" data-tone="info">

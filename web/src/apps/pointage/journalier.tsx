@@ -15,6 +15,7 @@ import { ApiFailure } from '../../api/errors';
 import { useApiClient } from '../../api/query';
 import { useSession } from '../../auth/session';
 import { Dialog } from '../../views/dialog/Dialog';
+import { tradeLabel } from '../../i18n/trade-label';
 import { InfoHint } from '../../views/info/InfoHint';
 import { useToast } from '../../views/states/states';
 import { PhoneOnlyHint } from '../../pwa/PhoneHint';
@@ -196,7 +197,7 @@ export function AddWorkerDialog({ siteId, onClose, onDone }: { siteId: string; o
               <option value="">{t('add.noTrade')}</option>
               {WORKER_TRADES.map((w) => (
                 <option key={w} value={w}>
-                  {w}
+                  {tradeLabel(w)}
                 </option>
               ))}
             </select>

@@ -28,6 +28,7 @@ import { formatDateValue } from '../../views/list/widgets';
 import { InfoHint } from '../../views/info/InfoHint';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
 import { photoUrl } from '../ventes/produits.values';
+import { tradeLabel } from '../../i18n/trade-label';
 import { withEvent } from './events';
 import { useSites } from './rollcall';
 import { DayCorrectDialog } from './correct';
@@ -518,7 +519,7 @@ function AcceptDialog({ p, onClose }: { p: ProposalRow; onClose: () => void }) {
             <option value="">{t('add.noTrade')}</option>
             {[...new Set([...(p.trade && !(WORKER_TRADES as readonly string[]).includes(p.trade) ? [p.trade] : []), ...WORKER_TRADES])].map((w) => (
               <option key={w} value={w}>
-                {w}
+                {tradeLabel(w)}
               </option>
             ))}
           </select>,
@@ -578,7 +579,7 @@ export function ProposalsPage() {
               <FacePhoto path={p.facePhotoPath} name={p.displayName} size="lg" />
               <div className="o-pt-proposal__text">
                 <h3 className="o-pt-face__name">{p.displayName}</h3>
-                <p className="o-pt-face__trade">{[p.trade, p.projectName].filter(Boolean).join(' · ')}</p>
+                <p className="o-pt-face__trade">{[tradeLabel(p.trade), p.projectName].filter(Boolean).join(' · ')}</p>
                 {cin && <p className="o-pt-muted">{t('office.cinTyped', { cin })}</p>}
                 {note && <p className="o-pt-muted">{note}</p>}
                 <p className="o-pt-muted">{p.proposedAtLocal ? t('office.proposedByAt', { name: p.proposedByName ?? '', at: wallClock(p.proposedAtLocal) }) : t('office.proposedBy', { name: p.proposedByName ?? '' })}</p>
@@ -755,7 +756,7 @@ export function MonthPage() {
                 <td className="o-list__cell" data-label={t('col.worker')}>
                   <span className="o-pt-month__who">
                     <span className="o-pt-face__name">{r.displayName}</span>
-                    <span className="o-pt-muted">{[r.trade, t(`kind.${r.workerKind}`)].filter(Boolean).join(' · ')}</span>
+                    <span className="o-pt-muted">{[tradeLabel(r.trade), t(`kind.${r.workerKind}`)].filter(Boolean).join(' · ')}</span>
                   </span>
                 </td>
                 {employees && (

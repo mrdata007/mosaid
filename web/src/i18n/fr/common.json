@@ -10,6 +10,20 @@
     "inbox_classes": "Pièces classées",
     "chantiers": "Chantiers"
   },
+  "trades": {
+    "mason": "Maçon",
+    "formwork": "Coffreur",
+    "rebar": "Ferrailleur",
+    "labourer": "Manœuvre",
+    "plantOperator": "Conducteur d'engin",
+    "electrician": "Électricien",
+    "plumber": "Plombier",
+    "tiler": "Carreleur",
+    "painter": "Peintre",
+    "joiner": "Menuisier",
+    "waterproofer": "Étancheur",
+    "foreman": "Chef d'équipe"
+  },
   "activityTypes": {
     "todo": "À faire",
     "call": "Appeler",
