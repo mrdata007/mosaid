@@ -43,4 +43,5 @@ export {
   whatsappLinkRevoke,
   whatsappLinkSet,
   whatsappMyLinks,
+  whatsappStatus,
 } from '@erp/contract';

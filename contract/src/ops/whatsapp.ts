@@ -38,6 +38,16 @@ export const WhatsAppCompanyLinkRow = z.strictObject({
 });
 export type WhatsAppCompanyLinkRow = z.infer<typeof WhatsAppCompanyLinkRow>;
 
+/** Any non-shop member: server WhatsApp webhook availability and Mosaid display number. */
+export const whatsappStatus = defineOp({
+  name: 'whatsapp.status',
+  input: z.strictObject({}),
+  output: z.strictObject({
+    enabled: z.boolean(),
+    displayNumber: z.string().nullable(),
+  }),
+});
+
 /** Any non-shop member: lists the caller's own WhatsApp sender links in the current company. */
 export const whatsappMyLinks = defineOp({
   name: 'whatsapp.my_links',
@@ -77,6 +87,7 @@ export const whatsappLinksList = defineOp({
 });
 
 export const WHATSAPP_OPS = [
+  whatsappStatus,
   whatsappMyLinks,
   whatsappLinkSet,
   whatsappLinkRevoke,

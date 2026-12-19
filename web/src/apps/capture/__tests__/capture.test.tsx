@@ -569,9 +569,90 @@ describe('Capture ReviewPage ("À valider")', () => {
     expect(calls('whatsapp.link_revoke')[0]?.input).toEqual({ phoneE164: '+212600112233' });
     await waitFor(() => expect(within(card).queryByText('+212600112233')).not.toBeInTheDocument());
 
-    // Arabic copy sanity (no Said, Western digits)
+    // Arabic copy sanity (no Said, Western digits, LRI/PDI isolation, Mosaid number shown)
     await setLanguage('ar');
     expect(await within(card).findByText('الإرسال عبر واتساب')).toBeInTheDocument();
+    expect(within(card).getByTestId('whatsapp-mosaid-number')).toHaveTextContent('+212600000000');
     expect(within(card).getByText('حذف')).toBeInTheDocument();
+    expect(card.textContent).not.toContain('الرقم المهني لشركتكم');
+    expect(card.textContent).toContain('\u2066+212600000000\u2069');
+  });
+
+  it('hides WhatsAppLinkCard when whatsapp.status().enabled is false or displayNumber is null', async () => {
+    const { unmount } = renderApp('/a/capture/capturer', {
+      capture: { waEnabled: false },
+    });
+    expect(await screen.findByText('Capturez vos documents en quelques secondes')).toBeInTheDocument();
+    expect(screen.queryByTestId('whatsapp-link-card')).not.toBeInTheDocument();
+    unmount();
+
+    renderApp('/a/capture/capturer', {
+      capture: { waEnabled: true, waDisplayNumber: null },
+    });
+    expect(await screen.findByText('Capturez vos documents en quelques secondes')).toBeInTheDocument();
+    expect(screen.queryByTestId('whatsapp-link-card')).not.toBeInTheDocument();
+  });
+
+  it('shows Mosaid WhatsApp number with LRI/PDI isolation in code instructions (FR & AR)', async () => {
+    const { user, calls } = renderApp('/a/capture/capturer', {
+      capture: { waEnabled: true, waDisplayNumber: '+212 6 11 22 33 44' },
+    });
+    const card = await screen.findByTestId('whatsapp-link-card');
+    expect(within(card).getByTestId('whatsapp-mosaid-number')).toHaveTextContent('+212 6 11 22 33 44');
+    expect(card.textContent).not.toContain('numéro professionnel de votre société');
+
+    const input = within(card).getByLabelText(/Numéro WhatsApp/i);
+    await user.type(input, '+212612345678');
+    await user.click(within(card).getByRole('button', { name: /Générer un code de liaison/i }));
+    const box = await within(card).findByTestId('whatsapp-verify-code-box');
+    expect(box.textContent).toContain('\u2066+212612345678\u2069');
+    expect(box.textContent).toContain('\u2066+212 6 11 22 33 44\u2069');
+    expect(calls('whatsapp.status').length).toBeGreaterThanOrEqual(1);
+
+    await setLanguage('ar');
+    expect(box.textContent).toContain('\u2066+212612345678\u2069');
+    expect(box.textContent).toContain('\u2066+212 6 11 22 33 44\u2069');
+    expect(box.textContent).not.toContain('الرقم المهني لشركتكم');
+  });
+
+  it('auto-refreshes whatsapp.my_links every 5s while a link is pending and reflects verified status', async () => {
+    vi.useFakeTimers({ shouldAdvanceTime: true });
+    try {
+      const { cap, calls } = renderApp('/a/capture/capturer', {
+        capture: {
+          initialWaLinks: [
+            {
+              userId: '00000000-0000-4000-8000-00000000a001',
+              phoneE164: '+212633445566',
+              status: 'pending',
+              active: false,
+              verifyExpiresAt: '2026-12-19T14:15:00.000Z',
+              verifiedAt: null,
+              createdAt: '2026-12-19T14:00:00.000Z',
+            },
+          ],
+        },
+      });
+      const card = await screen.findByTestId('whatsapp-link-card');
+      expect(await within(card).findByText('En attente')).toBeInTheDocument();
+      const initialCalls = calls('whatsapp.my_links').length;
+
+      // Simulate server verifying the link via webhook
+      cap.waLinks.set('+212633445566', {
+        userId: '00000000-0000-4000-8000-00000000a001',
+        phoneE164: '+212633445566',
+        status: 'verified',
+        active: true,
+        verifyExpiresAt: null,
+        verifiedAt: '2026-12-19T14:01:00.000Z',
+        createdAt: '2026-12-19T14:00:00.000Z',
+      });
+
+      await vi.advanceTimersByTimeAsync(5200);
+      await waitFor(() => expect(calls('whatsapp.my_links').length).toBeGreaterThan(initialCalls));
+      expect(await within(card).findByText('Vérifié')).toBeInTheDocument();
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

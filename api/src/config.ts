@@ -64,7 +64,10 @@ const EnvSchema = z.object({
   WHATSAPP_APP_SECRET: z.string().optional(),
   WHATSAPP_ACCESS_TOKEN: z.string().optional(),
   WHATSAPP_PHONE_NUMBER_ID: z.string().optional(),
-  WHATSAPP_IP_MAX_PER_MIN: z.coerce.number().int().min(1).max(1000).default(60),
+  WHATSAPP_DISPLAY_NUMBER: z.string().optional(),
+  WHATSAPP_SALES_BOT: z.enum(['on', 'off']).default('on'),
+  WHATSAPP_SALES_BOT_MAX_PER_DAY: z.coerce.number().int().min(1).max(1000).default(30),
+  WHATSAPP_IP_MAX_PER_MIN: z.coerce.number().int().min(1).max(1000).default(300),
   INBOX_POLL_MS: z.coerce.number().int().min(1000).max(600_000).default(5000),
   // Voice slice 6: the ElevenLabs key for names spoken at run time (POST /v1/voice/name). Optional:
   // without it new names answer 503 voice_off and voice.status says available false; stored clips
@@ -306,6 +309,9 @@ export interface Config {
   whatsappAppSecret?: string;
   whatsappAccessToken?: string;
   whatsappPhoneNumberId?: string;
+  whatsappDisplayNumber?: string;
+  whatsappSalesBot?: 'on' | 'off';
+  whatsappSalesBotMaxPerDay?: number;
   whatsappIpMaxPerMin?: number;
   /** Inbox reader 'gemini' (GEMINI_API_KEY); null or absent = none. */
   geminiApiKey?: string | null;
@@ -543,6 +549,20 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
   if (whatsappPhoneNumberId !== undefined && !/^[0-9]{1,32}$/.test(whatsappPhoneNumberId)) {
     bad.push('WHATSAPP_PHONE_NUMBER_ID');
   }
+  const whatsappDisplayNumberRaw = e.WHATSAPP_DISPLAY_NUMBER?.trim().replace(/\s+/g, ' ') || undefined;
+  let whatsappDisplayNumber: string | undefined;
+  if (whatsappDisplayNumberRaw !== undefined) {
+    const normalizedDisplay = whatsappDisplayNumberRaw.replace(/[\s\-().]/g, '');
+    if (
+      whatsappDisplayNumberRaw.length > 32 ||
+      !/^[+0-9 ()-]+$/.test(whatsappDisplayNumberRaw) ||
+      !/^\+[1-9][0-9]{7,14}$/.test(normalizedDisplay)
+    ) {
+      bad.push('WHATSAPP_DISPLAY_NUMBER');
+    } else {
+      whatsappDisplayNumber = whatsappDisplayNumberRaw;
+    }
+  }
   if (e.WHATSAPP_WEBHOOK === 'on') {
     if (!whatsappVerifyToken) bad.push('WHATSAPP_VERIFY_TOKEN');
     if (!whatsappAppSecret) bad.push('WHATSAPP_APP_SECRET');
@@ -622,6 +642,9 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     ...(whatsappAppSecret !== undefined ? { whatsappAppSecret } : {}),
     ...(whatsappAccessToken !== undefined ? { whatsappAccessToken } : {}),
     ...(whatsappPhoneNumberId !== undefined ? { whatsappPhoneNumberId } : {}),
+    ...(whatsappDisplayNumber !== undefined ? { whatsappDisplayNumber } : {}),
+    whatsappSalesBot: e.WHATSAPP_SALES_BOT,
+    whatsappSalesBotMaxPerDay: e.WHATSAPP_SALES_BOT_MAX_PER_DAY,
     whatsappIpMaxPerMin: e.WHATSAPP_IP_MAX_PER_MIN,
     inboxPollMs: e.INBOX_POLL_MS,
     publicSiteOrigins,

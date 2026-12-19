@@ -166,7 +166,7 @@ export const PLAN_BLOCKED_ALLOW: readonly string[] = Object.freeze([
 
 /** The only writes a read-only company may make directly. */
 export const PLAN_READ_ONLY_WRITE_ALLOW: readonly string[] = Object.freeze([
-  'devices.revoke', 'people.set_active',
+  'devices.revoke', 'people.set_active', 'whatsapp.link_revoke',
   // Onboarding
   ...PLAN_ONBOARDING_WRITES,
 ]);
@@ -174,6 +174,10 @@ export const PLAN_READ_ONLY_WRITE_ALLOW: readonly string[] = Object.freeze([
 /** True when this op with this (already validated) input may write for a read-only company. */
 export function planReadOnlyWriteAllowed(opName: string, input: unknown): boolean {
   if (opName === 'devices.revoke' || planOnboardingWriteAllowed(opName)) return true;
+  if (opName === 'whatsapp.link_revoke') {
+    // Only self-revoke (userId omitted) is permitted on read-only accounts.
+    return typeof input === 'object' && input !== null && (input as { userId?: unknown }).userId === undefined;
+  }
   if (opName === 'people.set_active') {
     return typeof input === 'object' && input !== null && (input as { active?: unknown }).active === false;
   }
@@ -798,6 +802,7 @@ export const PLAN_READ_OPS: readonly string[] = Object.freeze([
   // 1581/1584: WhatsApp sender links
   'whatsapp.links_list',
   'whatsapp.my_links',
+  'whatsapp.status',
   'workers.identity_check',
   'workers.list',
   'workers.proposals',

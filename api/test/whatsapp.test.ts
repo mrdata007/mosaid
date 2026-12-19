@@ -23,8 +23,14 @@ import {
 } from '../src/whatsapp/provider.js';
 import {
   buildSalesBotReply,
+  isPotentialVerifyCodeText,
   isWithinCustomerServiceWindow,
+  SALES_BOT_DEMO_URL_AR,
+  SALES_BOT_DEMO_URL_FR,
   SALES_BOT_REPLIES,
+  SALES_BOT_REPLIES_AR,
+  SALES_BOT_TRIAL_URL_AR,
+  SALES_BOT_TRIAL_URL_FR,
   SalesBotGuard,
 } from '../src/whatsapp/sales-bot.js';
 import {
@@ -236,15 +242,41 @@ describe('WhatsApp env config & provider adapters (zero real Meta calls)', () =>
     expect(buildSalesBotReply('2')).toBe(SALES_BOT_REPLIES.atelier);
     expect(buildSalesBotReply('3')).toBe(SALES_BOT_REPLIES.negoce);
     expect(buildSalesBotReply('4')).toBe(SALES_BOT_REPLIES.marches);
+    expect(buildSalesBotReply('١')).toBe(SALES_BOT_REPLIES.btp);
+    expect(buildSalesBotReply('٢')).toBe(SALES_BOT_REPLIES.atelier);
+    expect(buildSalesBotReply('٣')).toBe(SALES_BOT_REPLIES.negoce);
+    expect(buildSalesBotReply('٤')).toBe(SALES_BOT_REPLIES.marches);
     expect(buildSalesBotReply('Je cherche un logiciel pour mon chantier')).toBe(SALES_BOT_REPLIES.btp);
     expect(buildSalesBotReply('Atelier de métallerie')).toBe(SALES_BOT_REPLIES.atelier);
     expect(buildSalesBotReply('activité négoce')).toBe(SALES_BOT_REPLIES.negoce);
     expect(buildSalesBotReply('répondre à un marché')).toBe(SALES_BOT_REPLIES.marches);
     expect(buildSalesBotReply('Bonjour')).toBe(SALES_BOT_REPLIES.menu);
+    // Word-boundary checks: avoid false substring matches
+    expect(buildSalesBotReply('comment ça marche')).toBe(SALES_BOT_REPLIES.menu);
+    expect(buildSalesBotReply('je tiens un supermarché')).toBe(SALES_BOT_REPLIES.menu);
+    // Trial confirmations return exact live mosaid.ma URLs
+    expect(buildSalesBotReply('oui')).toBe(SALES_BOT_REPLIES.trial);
+    expect(buildSalesBotReply("d'accord")).toBe(SALES_BOT_REPLIES.trial);
+    expect(buildSalesBotReply('ok pour un essai')).toBe(SALES_BOT_REPLIES.trial);
+    expect(buildSalesBotReply('yes')).toBe(SALES_BOT_REPLIES.trial);
+    expect(SALES_BOT_REPLIES.trial).toContain(SALES_BOT_TRIAL_URL_FR);
+    expect(SALES_BOT_REPLIES.trial).toContain(SALES_BOT_DEMO_URL_FR);
+    // Arabic MSA replies with Western digits & 7-day trial
+    expect(buildSalesBotReply('مرحبا')).toBe(SALES_BOT_REPLIES_AR.menu);
+    expect(buildSalesBotReply('أريد برنامج بناء')).toBe(SALES_BOT_REPLIES_AR.btp);
+    expect(buildSalesBotReply('نعم')).toBe(SALES_BOT_REPLIES_AR.trial);
+    expect(SALES_BOT_REPLIES_AR.trial).toContain(SALES_BOT_TRIAL_URL_AR);
+    expect(SALES_BOT_REPLIES_AR.trial).toContain(SALES_BOT_DEMO_URL_AR);
+    // Potential verification codes
+    expect(isPotentialVerifyCodeText('MOSAID-1234')).toBe(true);
+    expect(isPotentialVerifyCodeText('mosaid code')).toBe(true);
+    expect(isPotentialVerifyCodeText('bonjour')).toBe(false);
 
-    const allText = Object.values(SALES_BOT_REPLIES).join('\n');
+    const allText = [...Object.values(SALES_BOT_REPLIES), ...Object.values(SALES_BOT_REPLIES_AR)].join('\n');
     expect(allText).toContain('7 jours');
+    expect(allText).toContain('7 أيام');
     expect(allText).not.toContain('30 jours');
+    expect(allText).not.toContain('30 يوم');
 
     const nowSec = 1_700_000_000;
     expect(isWithinCustomerServiceWindow(String(nowSec), nowSec)).toBe(true);
@@ -254,7 +286,7 @@ describe('WhatsApp env config & provider adapters (zero real Meta calls)', () =>
     expect(isWithinCustomerServiceWindow(null, nowSec)).toBe(false);
     expect(isWithinCustomerServiceWindow('not-a-number', nowSec)).toBe(false);
 
-    const guard = new SalesBotGuard({ maxPerHour: 2 });
+    const guard = new SalesBotGuard({ maxPerHour: 2, maxPerDay: 3 });
     const nowMs = nowSec * 1000;
     expect(guard.allowAndRecord('m1', 'hash-a', nowMs)).toBe('ok');
     expect(guard.allowAndRecord('m1', 'hash-a', nowMs + 1)).toBe('duplicate');
@@ -262,8 +294,11 @@ describe('WhatsApp env config & provider adapters (zero real Meta calls)', () =>
     expect(guard.allowAndRecord('m3', 'hash-a', nowMs + 3)).toBe('throttled');
     // Different sender has independent bucket
     expect(guard.allowAndRecord('m4', 'hash-b', nowMs + 4)).toBe('ok');
-    // After 1 hour window expires, sender can receive again
+    // After 1 hour window expires, sender can receive 1 more reply (hits daily cap 3)
     expect(guard.allowAndRecord('m5', 'hash-a', nowMs + 3_600_001)).toBe('ok');
+    expect(guard.allowAndRecord('m6', 'hash-a', nowMs + 7_200_002)).toBe('throttled');
+    // After 24h window expires, sender can receive again
+    expect(guard.allowAndRecord('m7', 'hash-a', nowMs + 86_400_001)).toBe('ok');
   });
 
   it('FakeWhatsAppProvider enforces streaming byte cap and records calls', async () => {
@@ -419,8 +454,11 @@ describe('WhatsApp webhook HTTP + PGlite integration (FakeWhatsAppProvider only)
     logChunks?: string[];
     queueConcurrency?: number;
     queueMaxPending?: number;
+    mediaPollMs?: number;
     now?: () => Date;
+    salesBotEnabled?: boolean;
     salesBotMaxPerHour?: number;
+    salesBotMaxPerDay?: number;
   } = {}) {
     const logger = over.logChunks
       ? {
@@ -449,8 +487,11 @@ describe('WhatsApp webhook HTTP + PGlite integration (FakeWhatsAppProvider only)
       scanner: over.scanner,
       queueConcurrency: over.queueConcurrency,
       queueMaxPending: over.queueMaxPending,
+      mediaPollMs: over.mediaPollMs,
       now: over.now,
+      salesBotEnabled: over.salesBotEnabled,
       salesBotMaxPerHour: over.salesBotMaxPerHour,
+      salesBotMaxPerDay: over.salesBotMaxPerDay,
     });
     await app.ready();
     return { app, drain: webhook.drain };
@@ -901,13 +942,13 @@ describe('WhatsApp webhook HTTP + PGlite integration (FakeWhatsAppProvider only)
     await app.close();
   });
 
-  it('fails closed (stores nothing, logs scanner_unavailable) when ClamAV errors during background ingest', async () => {
+  it('keeps row queued in whatsapp_pending_media (fails closed, retries later) when ClamAV errors, and deletes permanent failures', async () => {
     const downScanner: MalwareScanner = {
       enabled: true,
       scan: async () => ({ status: 'error', reason: 'clamd_down' }),
     };
     const logChunks: string[] = [];
-    const { app, drain } = await buildWebhookApp({ scanner: downScanner, logChunks });
+    const { app, drain } = await buildWebhookApp({ scanner: downScanner, logChunks, mediaPollMs: 60_000 });
     fakeProvider.seedMedia('m-clam-err', { bytes: VALID_PNG, reportedMime: 'image/png' });
     const [before] = await t.asAdmin((q) =>
       q<{ items: number }>('SELECT count(*)::int AS items FROM public.inbox_items WHERE company_id = $1::uuid', [
@@ -930,7 +971,41 @@ describe('WhatsApp webhook HTTP + PGlite integration (FakeWhatsAppProvider only)
       ]),
     );
     expect(after!.items).toBe(before!.items);
+    const [pendingRow] = await t.asAdmin((q) =>
+      q<{ attempts: number; last_error: string }>(
+        `SELECT attempts, last_error FROM public.whatsapp_pending_media WHERE provider_message_id = 'wamid.clam.err'`,
+      ),
+    );
+    expect(pendingRow).toEqual({ attempts: 1, last_error: 'scanner_unavailable' });
     expect(logChunks.join('')).toContain('scanner_unavailable');
+
+    // Clean up transient row for subsequent tests
+    await t.asAdmin((q) => q(`DELETE FROM public.whatsapp_pending_media WHERE provider_message_id = 'wamid.clam.err'`));
+
+    // Permanent failure (infected_file) deletes from pending queue without retrying forever
+    const infectedScanner: MalwareScanner = {
+      enabled: true,
+      scan: async () => ({ status: 'infected', signature: 'Eicar-Test' }),
+    };
+    const { app: infApp, drain: infDrain } = await buildWebhookApp({ scanner: infectedScanner, mediaPollMs: 60_000 });
+    fakeProvider.seedMedia('m-clam-inf', { bytes: VALID_PNG, reportedMime: 'image/png' });
+    const infBody = makeMediaWebhookPayload({ id: 'wamid.clam.inf', from: '212612000111', mediaId: 'm-clam-inf' });
+    expect(
+      (await infApp.inject({
+        method: 'POST',
+        url: WHATSAPP_WEBHOOK_ROUTE,
+        headers: { 'content-type': 'application/json', 'x-hub-signature-256': signMeta(infBody) },
+        payload: infBody,
+      })).statusCode,
+    ).toBe(200);
+    await infDrain();
+    const [infPending] = await t.asAdmin((q) =>
+      q<{ cnt: number }>(
+        `SELECT count(*)::int AS cnt FROM public.whatsapp_pending_media WHERE provider_message_id = 'wamid.clam.inf'`,
+      ),
+    );
+    expect(infPending!.cnt).toBe(0);
+    await infApp.close();
     await app.close();
   });
 
@@ -994,7 +1069,7 @@ describe('WhatsApp webhook HTTP + PGlite integration (FakeWhatsAppProvider only)
     await app.close();
   });
 
-  it('drops silently with queue_full log when bounded background queue is saturated', async () => {
+  it('durably persists all inbound media BEFORE 200 OK even when concurrency=1 and sales queue is full, and drains without loss', async () => {
     let releaseDownload!: () => void;
     const downloadGate = new Promise<void>((resolve) => {
       releaseDownload = resolve;
@@ -1012,10 +1087,12 @@ describe('WhatsApp webhook HTTP + PGlite integration (FakeWhatsAppProvider only)
       provider: blockedProvider,
       queueConcurrency: 1,
       queueMaxPending: 1,
+      mediaPollMs: 60_000,
       logChunks,
     });
 
-    // Send 4 media messages in one envelope: 1 starts running, 1 fills pending slot, 2 are dropped with queue_full.
+    // Send 4 media messages + 3 sales texts in one envelope:
+    // sales queue may drop excess texts, but ALL 4 media rows must be durably persisted and ingested!
     const multiPayload = JSON.stringify({
       object: 'whatsapp_business_account',
       entry: [
@@ -1025,12 +1102,21 @@ describe('WhatsApp webhook HTTP + PGlite integration (FakeWhatsAppProvider only)
               field: 'messages',
               value: {
                 metadata: { phone_number_id: TEST_PHONE_NUMBER_ID },
-                messages: [1, 2, 3, 4].map((n) => ({
-                  id: `wamid.qfull.${n}`,
-                  from: '212612000111',
-                  type: 'image',
-                  image: { id: 'm-block-q' },
-                })),
+                messages: [
+                  ...[1, 2, 3, 4].map((n) => ({
+                    id: `wamid.qfull.${n}`,
+                    from: '212612000111',
+                    type: 'image',
+                    image: { id: 'm-block-q' },
+                  })),
+                  ...[1, 2, 3].map((n) => ({
+                    id: `wamid.sqfull.${n}`,
+                    from: '212688112233',
+                    timestamp: String(Math.floor(Date.now() / 1000) - 10),
+                    type: 'text',
+                    text: { body: 'bonjour' },
+                  })),
+                ],
               },
             },
           ],
@@ -1044,12 +1130,69 @@ describe('WhatsApp webhook HTTP + PGlite integration (FakeWhatsAppProvider only)
       payload: multiPayload,
     });
     expect(res.statusCode).toBe(200);
+
+    // All 4 persisted in DB immediately upon 200 OK (zero dropped!)
+    const [persistedCount] = await t.asAdmin((q) =>
+      q<{ cnt: number }>(
+        `SELECT count(*)::int AS cnt FROM public.whatsapp_pending_media WHERE provider_message_id LIKE 'wamid.qfull.%'`,
+      ),
+    );
+    expect(persistedCount!.cnt).toBe(4);
+
     releaseDownload();
     await drain();
 
+    const [remaining] = await t.asAdmin((q) =>
+      q<{ cnt: number }>(
+        `SELECT count(*)::int AS cnt FROM public.whatsapp_pending_media WHERE provider_message_id LIKE 'wamid.qfull.%'`,
+      ),
+    );
+    expect(remaining!.cnt).toBe(0);
+
+    const [ingested] = await t.asAdmin((q) =>
+      q<{ cnt: number }>(
+        `SELECT count(*)::int AS cnt FROM public.whatsapp_inbound_messages WHERE provider_message_id LIKE 'wamid.qfull.%'`,
+      ),
+    );
+    expect(ingested!.cnt).toBe(4);
+
     const logs = logChunks.join('');
-    expect(logs).toContain('queue_full');
+    expect(logs).toContain('sales_queue_full');
     expect(logs).not.toContain('212612000111');
+    await app.close();
+  });
+
+  it('returns 503 when durable media persistence fails (never drops silently with 200 OK)', async () => {
+    const brokenPool = {
+      connect: async () => {
+        throw new Error('db_down');
+      },
+      query: async () => {
+        throw new Error('db_down');
+      },
+    } as unknown as ReturnType<typeof poolFor>;
+    const app = Fastify({ logger: false });
+    registerWhatsAppWebhookRoutes(app, {
+      pool: brokenPool,
+      files: diskStore(filesDir),
+      masterKey,
+      provider: fakeProvider,
+      enabled: true,
+      verifyToken: TEST_VERIFY_TOKEN,
+      appSecret: TEST_APP_SECRET,
+      phoneNumberId: TEST_PHONE_NUMBER_ID,
+      mediaPollMs: 60_000,
+    });
+    await app.ready();
+    const body = makeMediaWebhookPayload({ id: 'wamid.db.fail', from: '212612000111', mediaId: 'm-1' });
+    const res = await app.inject({
+      method: 'POST',
+      url: WHATSAPP_WEBHOOK_ROUTE,
+      headers: { 'content-type': 'application/json', 'x-hub-signature-256': signMeta(body) },
+      payload: body,
+    });
+    expect(res.statusCode).toBe(503);
+    expect(res.json()).toEqual({ code: 'storage_unavailable' });
     await app.close();
   });
 
@@ -1115,6 +1258,9 @@ describe('WhatsApp webhook HTTP + PGlite integration (FakeWhatsAppProvider only)
     const defaultCfg = loadConfig(baseEnv);
     expect(defaultCfg.whatsappWebhook).toBe('off');
     expect(defaultCfg.captureReader).toBe('off');
+    expect(defaultCfg.whatsappIpMaxPerMin).toBe(300);
+    expect(defaultCfg.whatsappSalesBot).toBe('on');
+    expect(defaultCfg.whatsappSalesBotMaxPerDay).toBe(30);
 
     expect(() => loadConfig({ ...baseEnv, WHATSAPP_WEBHOOK: 'on' })).toThrow(/config_invalid.*WHATSAPP_VERIFY_TOKEN/);
     expect(() =>
@@ -1127,6 +1273,28 @@ describe('WhatsApp webhook HTTP + PGlite integration (FakeWhatsAppProvider only)
         WHATSAPP_PHONE_NUMBER_ID: TEST_PHONE_NUMBER_ID,
       }),
     ).toThrow(/config_invalid.*CLAMAV_HOST/);
+
+    // Accepts WHATSAPP_WEBHOOK=on with CLAMAV_HOST=clamav + all 4 Meta vars
+    const okWaCfg = loadConfig({
+      ...baseEnv,
+      WHATSAPP_WEBHOOK: 'on',
+      WHATSAPP_VERIFY_TOKEN: TEST_VERIFY_TOKEN,
+      WHATSAPP_APP_SECRET: TEST_APP_SECRET,
+      WHATSAPP_ACCESS_TOKEN: TEST_ACCESS_TOKEN,
+      WHATSAPP_PHONE_NUMBER_ID: TEST_PHONE_NUMBER_ID,
+      CLAMAV_HOST: 'clamav',
+      WHATSAPP_DISPLAY_NUMBER: '+212 6 00 00 00 00',
+      WHATSAPP_SALES_BOT: 'off',
+      WHATSAPP_SALES_BOT_MAX_PER_DAY: '15',
+    });
+    expect(okWaCfg.whatsappWebhook).toBe('on');
+    expect(okWaCfg.clamav?.host).toBe('clamav');
+    expect(okWaCfg.whatsappDisplayNumber).toBe('+212 6 00 00 00 00');
+    expect(okWaCfg.whatsappSalesBot).toBe('off');
+    expect(okWaCfg.whatsappSalesBotMaxPerDay).toBe(15);
+    expect(() => loadConfig({ ...baseEnv, WHATSAPP_DISPLAY_NUMBER: 'not-a-phone' })).toThrow(
+      /config_invalid.*WHATSAPP_DISPLAY_NUMBER/,
+    );
 
     const waSessions = fakeSessions({
       ventes: { userId: co.co.userIds.ventes, companyId: co.co.companyId, deviceId: co.co.deviceId },
@@ -1147,6 +1315,14 @@ describe('WhatsApp webhook HTTP + PGlite integration (FakeWhatsAppProvider only)
     expect(
       (await offServer.inject({ method: 'POST', url: WHATSAPP_WEBHOOK_ROUTE, headers: { 'content-type': 'application/json' }, payload: '{}' })).statusCode,
     ).toBe(404);
+    const rStatusOff = await offServer.inject({
+      method: 'POST',
+      url: '/v1/op/whatsapp.status',
+      headers: bearer('ventes'),
+      payload: {},
+    });
+    expect(rStatusOff.statusCode).toBe(200);
+    expect(rStatusOff.json().data).toEqual({ enabled: false, displayNumber: null });
     await offServer.close();
 
     // 3. buildServer with WHATSAPP_WEBHOOK=on: masks hub.verify_token, redacts x-hub-signature-256, enforces 429 rate limit
@@ -1161,6 +1337,7 @@ describe('WhatsApp webhook HTTP + PGlite integration (FakeWhatsAppProvider only)
         whatsappVerifyToken: TEST_VERIFY_TOKEN,
         whatsappAppSecret: TEST_APP_SECRET,
         whatsappPhoneNumberId: TEST_PHONE_NUMBER_ID,
+        whatsappDisplayNumber: '+212 6 00 00 00 00',
         whatsappIpMaxPerMin: 2,
       }),
       sessions: waSessions,
@@ -1205,7 +1382,16 @@ describe('WhatsApp webhook HTTP + PGlite integration (FakeWhatsAppProvider only)
     expect(joinedLogs).not.toContain(sigHeader);
     expect(joinedLogs).toContain('[masqu');
 
-    // 4. HTTP self-service ops: whatsapp.link_set, whatsapp.my_links, whatsapp.link_revoke, whatsapp.links_list
+    // 4. HTTP self-service ops: whatsapp.status, whatsapp.link_set, whatsapp.my_links, whatsapp.link_revoke, whatsapp.links_list
+    const rStatusOn = await onServer.inject({
+      method: 'POST',
+      url: '/v1/op/whatsapp.status',
+      headers: bearer('ventes'),
+      payload: {},
+    });
+    expect(rStatusOn.statusCode).toBe(200);
+    expect(rStatusOn.json().data).toEqual({ enabled: true, displayNumber: '+212 6 00 00 00 00' });
+
     const selfPhone = '+212677889900';
     const rSet = await onServer.inject({
       method: 'POST',
@@ -1318,6 +1504,11 @@ describe('WhatsApp webhook HTTP + PGlite integration (FakeWhatsAppProvider only)
 
     // 1. Linked verified Mosaid user sending text -> NO sales reply
     await sendTextWebhook('wamid.bot.linked.1', '212612000111', '1');
+    // 1b. Revoked user (has a link row in whatsapp_sender_links) -> NO sales reply
+    await sendTextWebhook('wamid.bot.revoked.1', '212677889900', '1');
+    // 1c. Mistyped verification code text -> NO sales reply
+    await sendTextWebhook('wamid.bot.mistyped.1', prospectPhoneDigits, 'mosaid-wrong');
+    await sendTextWebhook('wamid.bot.mistyped.2', prospectPhoneDigits, 'MOSAID my code');
     // 2. MOSAID-XXXXXXXX code from unlinked phone -> verification path, NO sales reply
     await sendTextWebhook('wamid.bot.code.1', prospectPhoneDigits, 'MOSAID-ABCDEF12');
     // 3. Stale (> 24h) message -> NO sales reply
@@ -1364,6 +1555,31 @@ describe('WhatsApp webhook HTTP + PGlite integration (FakeWhatsAppProvider only)
     expect(logs).not.toContain('MOSAID-ABCDEF12');
     expect(logs).not.toContain(TEST_ACCESS_TOKEN);
     expect(logs).not.toContain(TEST_APP_SECRET);
+
+    // 9. Sales bot kill switch (salesBotEnabled: false) suppresses ALL replies independently
+    const disabledBotProvider = new FakeWhatsAppProvider();
+    const { app: disabledBotApp, drain: disabledBotDrain } = await buildWebhookApp({
+      provider: disabledBotProvider,
+      now: () => new Date(fixedNowSec * 1000),
+      salesBotEnabled: false,
+    });
+    const offBotPayload = makeTextWebhookPayload({
+      id: 'wamid.bot.off.1',
+      from: prospectPhoneDigits,
+      body: '1',
+      timestamp: String(fixedNowSec - 10),
+    });
+    expect(
+      (await disabledBotApp.inject({
+        method: 'POST',
+        url: WHATSAPP_WEBHOOK_ROUTE,
+        headers: { 'content-type': 'application/json', 'x-hub-signature-256': signMeta(offBotPayload) },
+        payload: offBotPayload,
+      })).statusCode,
+    ).toBe(200);
+    await disabledBotDrain();
+    expect(disabledBotProvider.sentTexts).toHaveLength(0);
+    await disabledBotApp.close();
 
     await app.close();
   });

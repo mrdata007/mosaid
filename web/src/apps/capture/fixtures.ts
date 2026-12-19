@@ -17,6 +17,7 @@ import {
   whatsappLinkRevoke,
   whatsappLinkSet,
   whatsappMyLinks,
+  whatsappStatus,
   type CaptureAccuracyBucket,
   type CaptureAccuracyStats,
   type CaptureMode,
@@ -62,6 +63,10 @@ export interface CaptureOptions {
   accuracy?: (days: number | null) => CaptureAccuracyStats;
   /** Optional initial self-service WhatsApp links for the calling member. */
   initialWaLinks?: WhatsAppMyLinkRow[];
+  /** Optional override for whatsapp.status().enabled (default true). */
+  waEnabled?: boolean;
+  /** Optional override for whatsapp.status().displayNumber (default '+212600000000'). */
+  waDisplayNumber?: string | null;
 }
 
 /** Handles POST /v1/files?kind=inbox&id=<uuid> for Capture mock uploads. */
@@ -800,6 +805,14 @@ export function captureServer(opts: CaptureOptions = {}) {
         found.decidedAtLocal = '2026-12-19T15:10';
       }
       return { id: billId };
+    }),
+    fixture(whatsappStatus, () => {
+      const waEnabled = opts.waEnabled ?? true;
+      const waDisplayNumber = opts.waDisplayNumber === undefined ? '+212600000000' : opts.waDisplayNumber;
+      return {
+        enabled: waEnabled && Boolean(waDisplayNumber),
+        displayNumber: waEnabled ? waDisplayNumber : null,
+      };
     }),
     fixture(whatsappMyLinks, () => [...waLinks.values()]),
     fixture(whatsappLinkSet, (input) => {

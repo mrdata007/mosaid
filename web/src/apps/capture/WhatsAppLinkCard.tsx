@@ -2,7 +2,7 @@
 // Strictly scoped to the calling member's own numbers (whatsapp.my_links, whatsapp.link_set, whatsapp.link_revoke).
 // Never exposes verifyCodeHash or raw backend error codes; uses Western digits (0-9) everywhere.
 import { useQueryClient } from '@tanstack/react-query';
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiFailure } from '../../api/errors';
 import { opKey, useOp, useOpMutation } from '../../api/query';
@@ -12,10 +12,17 @@ import {
   whatsappLinkRevoke,
   whatsappLinkSet,
   whatsappMyLinks,
+  whatsappStatus,
   type WhatsAppMyLinkRow,
 } from './ops';
 
 const E164_RE = /^\+[1-9][0-9]{7,14}$/;
+const LRI = '\u2066';
+const PDI = '\u2069';
+
+function isolateLtr(value: string): string {
+  return `${LRI}${value}${PDI}`;
+}
 
 interface IssuedCode {
   phoneE164: string;
@@ -78,9 +85,30 @@ export function WhatsAppLinkCard() {
   const submittingRef = useRef(false);
   const revokingRef = useRef(false);
 
-  const linksQuery = useOp(whatsappMyLinks, {}, { retry: false });
+  const statusQuery = useOp(whatsappStatus, {}, { retry: false });
+  const mosaidNumber = statusQuery.data?.enabled && statusQuery.data.displayNumber ? statusQuery.data.displayNumber : null;
+  const waEnabled = mosaidNumber !== null;
+
+  const linksQuery = useOp(whatsappMyLinks, {}, {
+    retry: false,
+    enabled: waEnabled,
+  });
   const linkSet = useOpMutation(whatsappLinkSet);
   const linkRevoke = useOpMutation(whatsappLinkRevoke);
+
+  const hasPending = issued !== null || (linksQuery.data ?? []).some((r) => r.status === 'pending');
+
+  useEffect(() => {
+    if (!waEnabled || !hasPending) return undefined;
+    const id = window.setInterval(() => {
+      void qc.invalidateQueries({ queryKey: opKey(whatsappMyLinks, {}) });
+    }, 5000);
+    return () => window.clearInterval(id);
+  }, [waEnabled, hasPending, qc]);
+
+  if (!mosaidNumber) {
+    return null;
+  }
 
   const activeLinks = (linksQuery.data ?? []).filter((row) => row.status !== 'revoked');
 
@@ -159,7 +187,13 @@ export function WhatsAppLinkCard() {
     <section className="mo-cap-card mo-cap-wa" aria-labelledby={titleId} data-testid="whatsapp-link-card">
       <div className="mo-cap-wa__head">
         <h2 className="mo-cap-wa__title" id={titleId}>{t('whatsapp.title')}</h2>
-        <p className="mo-cap-wa__sub">{t('whatsapp.subtitle')}</p>
+        <p className="mo-cap-wa__sub">
+          {t('whatsapp.subtitle', { mosaidNumber: isolateLtr(mosaidNumber) })}
+        </p>
+        <p className="mo-cap-wa__hint">
+          <span>{t('whatsapp.mosaidNumberLabel')}</span>
+          <strong className="mo-cap-wa__phone" dir="ltr" data-testid="whatsapp-mosaid-number">{mosaidNumber}</strong>
+        </p>
       </div>
 
       <form className="mo-cap-wa__form" onSubmit={handleGenerate} noValidate>
@@ -215,7 +249,10 @@ export function WhatsAppLinkCard() {
             </button>
           </div>
           <p className="mo-cap-wa__code-help">
-            {t('whatsapp.codeInstructions', { phone: issued.phoneE164 })}
+            {t('whatsapp.codeInstructions', {
+              phone: isolateLtr(issued.phoneE164),
+              mosaidNumber: isolateLtr(mosaidNumber),
+            })}
           </p>
           <p className="mo-cap-wa__code-exp">
             {t('whatsapp.codeExpires', { time: formatTime(issued.verifyExpiresAt) })}
@@ -267,7 +304,7 @@ export function WhatsAppLinkCard() {
                 {confirming && (
                   <div className="mo-cap-wa__confirm" role="group" aria-label={t('whatsapp.confirmTitle')}>
                     <span className="mo-cap-wa__meta">
-                      {t('whatsapp.confirmBody', { phone: row.phoneE164 })}
+                      {t('whatsapp.confirmBody', { phone: isolateLtr(row.phoneE164) })}
                     </span>
                     <div className="mo-cap-wa__confirm-actions">
                       <button

@@ -7,13 +7,31 @@ import {
   whatsappLinkSet,
   whatsappLinksList,
   whatsappMyLinks,
+  whatsappStatus,
 } from '@erp/contract';
-import { registerOp } from '../op-registry.js';
+import { registerOp, type RegistryEntry } from '../op-registry.js';
 import { ok } from '../rows.js';
 
 const json = (v: unknown): never => v as never;
 
+export interface WhatsAppStatusOptions {
+  enabled: boolean;
+  displayNumber: string | null;
+}
+
+export function whatsappStatusEntry(opts: WhatsAppStatusOptions): RegistryEntry {
+  const displayNumber = opts.enabled && opts.displayNumber ? opts.displayNumber : null;
+  const enabled = opts.enabled && displayNumber !== null;
+  return registerOp(whatsappStatus, {
+    sql: `SELECT app.whatsapp_status() AS ok`,
+    params: () => [],
+    guard: 'member_no_shop',
+    map: () => ({ enabled, displayNumber }),
+  });
+}
+
 export const WHATSAPP_ENTRIES = [
+  whatsappStatusEntry({ enabled: false, displayNumber: null }),
   registerOp(whatsappMyLinks, {
     sql: `SELECT app.whatsapp_my_links() AS item`,
     params: () => [],
@@ -47,3 +65,16 @@ export const WHATSAPP_ENTRIES = [
     map: (rows) => json(rows.map((r) => r.item)),
   }),
 ];
+
+/** Binds server WhatsApp webhook availability and Mosaid display number into the registry. */
+export function withWhatsAppStatus(
+  registry: ReadonlyMap<string, RegistryEntry>,
+  opts: WhatsAppStatusOptions,
+): ReadonlyMap<string, RegistryEntry> {
+  if (!registry.has('whatsapp.status')) return registry;
+  const copy = new Map(registry);
+  if (copy.get('whatsapp.status')?.op === whatsappStatus) {
+    copy.set('whatsapp.status', whatsappStatusEntry(opts));
+  }
+  return copy;
+}

@@ -1292,6 +1292,10 @@
   color: var(--mo-muted);
 }
 
+.mo-cap-wa__hint > .mo-cap-wa__phone {
+  margin-inline-start: var(--mo-s-1);
+}
+
 .mo-cap-wa__code-box {
   display: flex;
   flex-direction: column;

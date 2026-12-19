@@ -22,6 +22,7 @@ import {
 import { WhatsAppProviderError, type WhatsAppProvider } from './provider.js';
 import {
   buildSalesBotReply,
+  isPotentialVerifyCodeText,
   isWithinCustomerServiceWindow,
   SalesBotGuard,
 } from './sales-bot.js';
@@ -29,9 +30,22 @@ import {
 export const WHATSAPP_WEBHOOK_ROUTE = '/webhooks/whatsapp';
 const MAX_WEBHOOK_BODY_BYTES = 1024 * 1024; // 1 MiB JSON envelope ceiling
 const DOWNLOAD_TIMEOUT_MS = 15_000;
-const DEFAULT_IP_MAX_PER_MIN = 60;
+const DEFAULT_IP_MAX_PER_MIN = 300;
 const DEFAULT_QUEUE_CONCURRENCY = 4;
 const DEFAULT_QUEUE_MAX_PENDING = 100;
+const DEFAULT_MEDIA_POLL_MS = 30_000;
+const PERMANENT_DOWNLOAD_ERROR_CODES = new Set([
+  'invalid_media_id',
+  'media_too_large',
+  'media_not_found',
+  'unsafe_media_url',
+]);
+const PERMANENT_MEDIA_ERROR_CODES = new Set([
+  'empty_media',
+  'media_too_large',
+  'unsupported_media_type',
+  'infected_file',
+]);
 const SIG_HEADER_RE = /^sha256=([0-9a-f]{64})$/;
 const E164_RE = /^\+[1-9][0-9]{7,14}$/;
 const PROVIDER_MSG_ID_RE = /^[^\s\x00-\x1f]{1,256}$/;
@@ -56,20 +70,26 @@ export interface WhatsAppWebhookDeps {
   phoneHashKey?: string | undefined;
   /** Optional ClamAV scanner hook (fail-closed when scanner.enabled is true). */
   scanner?: MalwareScanner;
-  /** Optional per-IP rate limit per minute (default 60). */
+  /** Optional per-IP rate limit per minute (default 300). */
   ipMaxPerMin?: number;
   /** Optional override for tests (default 5 MB). */
   maxMediaBytes?: number;
   /** Optional download timeout in ms (default 15s). */
   downloadTimeoutMs?: number;
-  /** Optional background queue concurrency (default 4). */
+  /** Optional media worker concurrency (default 4). */
   queueConcurrency?: number;
-  /** Optional background queue max pending jobs (default 100). */
+  /** Optional sales bot bounded queue max pending jobs (default 100). */
   queueMaxPending?: number;
+  /** Optional periodic DB poll interval for pending media retries in ms (default 30s). */
+  mediaPollMs?: number;
   /** Optional clock override for deterministic tests (default () => new Date()). */
   now?: () => Date;
+  /** Optional sales bot kill switch (default true). */
+  salesBotEnabled?: boolean;
   /** Optional sales bot max replies per hour per phone hash (default 10). */
   salesBotMaxPerHour?: number;
+  /** Optional sales bot max replies per 24h day per phone hash (default 30). */
+  salesBotMaxPerDay?: number;
 }
 
 export interface WhatsAppWebhookHandle {
@@ -328,94 +348,111 @@ export function registerWhatsAppWebhookRoutes(
   const ipMaxPerMin = deps.ipMaxPerMin ?? DEFAULT_IP_MAX_PER_MIN;
   const concurrency = Math.max(1, deps.queueConcurrency ?? DEFAULT_QUEUE_CONCURRENCY);
   const maxPending = Math.max(1, deps.queueMaxPending ?? DEFAULT_QUEUE_MAX_PENDING);
+  const mediaPollMs = Math.max(100, deps.mediaPollMs ?? DEFAULT_MEDIA_POLL_MS);
+  const salesBotEnabled = deps.salesBotEnabled ?? true;
   const now = deps.now ?? (() => new Date());
-  const salesBotGuard = new SalesBotGuard({ maxPerHour: deps.salesBotMaxPerHour });
+  const salesBotGuard = new SalesBotGuard({
+    maxPerHour: deps.salesBotMaxPerHour,
+    maxPerDay: deps.salesBotMaxPerDay,
+  });
   const rateLimit = { max: ipMaxPerMin, timeWindow: 60_000 };
 
-  type QueuedJob =
-    | {
-        kind: 'media';
-        msg: ParsedInboundMediaMessage;
-        senderRef: string;
-        log: FastifyRequest['log'];
-      }
-    | {
-        kind: 'text';
-        msg: ParsedInboundTextMessage;
-        senderRef: string;
-        log: FastifyRequest['log'];
-      };
+  interface PendingMediaRow {
+    provider_message_id: string;
+    company_id: string;
+    user_id: string;
+    media_id: string;
+    caption: string | null;
+    mode: WhatsAppCaptureMode;
+    attempts: number;
+  }
 
-  const queue: QueuedJob[] = [];
+  interface SalesJob {
+    msg: ParsedInboundTextMessage;
+    senderRef: string;
+    log: FastifyRequest['log'];
+  }
+
+  const salesQueue: SalesJob[] = [];
   const activeControllers = new Set<AbortController>();
   const drainWaiters: Array<() => void> = [];
-  let active = 0;
+  let activeMedia = 0;
+  let claimingMedia = false;
+  let activeSales = 0;
   let closed = false;
+  const baseLog = app.log;
 
   const notifyDrainIfIdle = (): void => {
-    if (active === 0 && queue.length === 0) {
+    if (!claimingMedia && activeMedia === 0 && activeSales === 0 && salesQueue.length === 0) {
       while (drainWaiters.length > 0) {
         drainWaiters.shift()?.();
       }
     }
   };
 
-  const processMediaJob = async (job: Extract<QueuedJob, { kind: 'media' }>): Promise<void> => {
-    const { msg, senderRef, log } = job;
+  const completePendingMedia = async (providerMessageId: string): Promise<void> => {
+    await inTransaction(deps.pool, async (conn) => {
+      await conn.query('SET LOCAL ROLE app_auth');
+      await conn.query('SELECT auth.whatsapp_complete_pending_media($1::text)', [providerMessageId]);
+    }).catch(() => undefined);
+  };
+
+  const failPendingMedia = async (
+    providerMessageId: string,
+    errorCode: string,
+    permanent: boolean,
+  ): Promise<void> => {
+    await inTransaction(deps.pool, async (conn) => {
+      await conn.query('SET LOCAL ROLE app_auth');
+      await conn.query('SELECT auth.whatsapp_fail_pending_media($1::text, $2::text, $3::boolean)', [
+        providerMessageId,
+        errorCode,
+        permanent,
+      ]);
+    }).catch(() => undefined);
+  };
+
+  const processMediaRow = async (row: PendingMediaRow): Promise<void> => {
     const provider = deps.provider;
     if (!provider || closed) return;
+    const msgId = row.provider_message_id;
+    const msgRef = createHash('sha256').update(msgId, 'utf8').digest('hex').slice(0, 12);
 
     try {
-      // 4. Fast pre-download dedup on provider_message_id.
+      // 1. Pre-download dedup on provider_message_id.
       const seenRows = await inTransaction(deps.pool, async (conn) => {
         await conn.query('SET LOCAL ROLE app_auth');
-        return conn.query<{ seen: boolean }>('SELECT auth.whatsapp_message_seen($1::text) AS seen', [
-          msg.providerMessageId,
-        ]);
+        return conn.query<{ seen: boolean }>('SELECT auth.whatsapp_message_seen($1::text) AS seen', [msgId]);
       });
-      if (seenRows[0]?.seen || closed) {
+      if (seenRows[0]?.seen) {
+        await completePendingMedia(msgId);
         return;
       }
+      if (closed) return;
 
-      // 5. Resolve sender phone -> single verified active (company_id, user_id, capture_on).
-      // Unknown, pending, revoked, inactive, or capture_on = false -> silent drop (no existence oracle).
-      const resolvedRows = await inTransaction(deps.pool, async (conn) => {
-        await conn.query('SET LOCAL ROLE app_auth');
-        return conn.query<{ company_id: string; user_id: string; capture_on: boolean }>(
-          'SELECT company_id::text, user_id::text, capture_on FROM auth.whatsapp_resolve_sender($1::text)',
-          [msg.senderPhoneE164],
-        );
-      });
-      const sender = resolvedRows[0];
-      if (!sender || !sender.capture_on || closed) {
-        return;
-      }
-
-      // 6. Check rate-limit quota BEFORE downloading media from Meta; record drop cleanly without PII.
+      // 2. Check rate-limit quota BEFORE downloading media from Meta; record drop cleanly without PII.
       const quotaRows = await inTransaction(deps.pool, async (conn) => {
         await conn.query('SET LOCAL ROLE app_auth');
         return conn.query<{ status: string }>(
           'SELECT auth.whatsapp_check_quota($1::uuid, $2::uuid) AS status',
-          [sender.company_id, sender.user_id],
+          [row.company_id, row.user_id],
         );
       });
       const quotaStatus = quotaRows[0]?.status ?? 'invalid_input';
       if (quotaStatus !== 'ok') {
         await inTransaction(deps.pool, async (conn) => {
           await conn.query('SET LOCAL ROLE app_auth');
-          await conn.query('SELECT auth.whatsapp_record_drop($1::text, $2::uuid)', [
-            msg.providerMessageId,
-            sender.company_id,
-          ]);
+          await conn.query('SELECT auth.whatsapp_record_drop($1::text, $2::uuid)', [msgId, row.company_id]);
         });
-        log.warn(
-          { code: 'quota_exceeded', reason: quotaStatus, senderRef },
+        await completePendingMedia(msgId);
+        baseLog.warn(
+          { code: 'quota_exceeded', reason: quotaStatus, msgRef },
           'whatsapp_media_quota_dropped',
         );
         return;
       }
 
-      // 7. Download media with timeout, shutdown abort & hard 5 MB cap, sniff magic bytes, ClamAV scan.
+      // 3. Download media with timeout, shutdown abort & hard 5 MB cap.
       const ac = new AbortController();
       activeControllers.add(ac);
       const timer = setTimeout(() => ac.abort(), downloadTimeoutMs);
@@ -423,11 +460,15 @@ export function registerWhatsAppWebhookRoutes(
 
       let downloadedBytes: Buffer;
       try {
-        const dl = await provider.downloadMedia(msg.mediaId, maxMediaBytes, ac.signal);
+        const dl = await provider.downloadMedia(row.media_id, maxMediaBytes, ac.signal);
         downloadedBytes = dl.bytes;
       } catch (err) {
         const code = err instanceof WhatsAppProviderError ? err.code : 'upstream_error';
-        log.warn({ code, senderRef }, 'whatsapp_media_download_failed');
+        baseLog.warn({ code, msgRef, attempts: row.attempts }, 'whatsapp_media_download_failed');
+        if (!closed) {
+          const permanent = PERMANENT_DOWNLOAD_ERROR_CODES.has(code);
+          await failPendingMedia(msgId, code, permanent);
+        }
         return;
       } finally {
         clearTimeout(timer);
@@ -436,35 +477,37 @@ export function registerWhatsAppWebhookRoutes(
 
       if (closed) return;
 
+      // 4. Sniff magic bytes & run ClamAV (fail-closed: scanner_unavailable retries later without storing).
       let validated;
       try {
         validated = await validateWhatsAppMedia(downloadedBytes, scanner, maxMediaBytes);
       } catch (err) {
         const code = err instanceof WhatsAppMediaError ? err.code : 'unsupported_media_type';
-        log.warn({ code, senderRef }, 'whatsapp_media_rejected');
-        return; // bad MIME / >5MB / empty / infected / scanner_unavailable -> fail-closed, never stored
+        baseLog.warn({ code, msgRef, attempts: row.attempts }, 'whatsapp_media_rejected');
+        const permanent = PERMANENT_MEDIA_ERROR_CODES.has(code);
+        await failPendingMedia(msgId, code, permanent);
+        return;
       }
 
       if (closed) return;
 
-      // 8. Detect capture mode from caption keyword; uncaptioned PDF -> 'invoice', uncaptioned image -> 'handwritten'.
-      const mode = detectCaptureMode(msg.caption, validated.mime);
+      // 5. Recompute capture mode with verified MIME so uncaptioned PDF -> 'invoice', image -> 'handwritten'.
+      const mode = detectCaptureMode(row.caption, validated.mime);
 
-      // 9. Atomically register encrypted file + ingest idempotently into inbox_items
-      //    (channel = 'whatsapp', hr_gate = 'pending'). On concurrent duplicate or error, both
-      //    the DB rows and encrypted disk blob are rolled back cleanly.
+      // 6. Atomically register encrypted file + ingest idempotently into inbox_items
+      //    (channel = 'whatsapp', hr_gate = 'pending').
       try {
         await storeEncryptedWhatsAppMedia({
           pool: deps.pool,
           files: deps.files,
           masterKey: deps.masterKey,
-          companyId: sender.company_id,
-          userId: sender.user_id,
+          companyId: row.company_id,
+          userId: row.user_id,
           media: validated,
           ingestInTx: async (conn, fileId) => {
             const dupCheck = await conn.query<{ seen: boolean }>(
               'SELECT auth.whatsapp_message_seen($1::text) AS seen',
-              [msg.providerMessageId],
+              [msgId],
             );
             if (dupCheck[0]?.seen) {
               return { itemId: null, skipFile: true };
@@ -473,45 +516,87 @@ export function registerWhatsAppWebhookRoutes(
               `SELECT auth.whatsapp_ingest_once(
                  $1::text, $2::uuid, $3::uuid, $4::uuid, $5::text, $6::text
                )::text AS item_id`,
-              [
-                msg.providerMessageId,
-                sender.company_id,
-                sender.user_id,
-                fileId,
-                mode,
-                msg.caption,
-              ],
+              [msgId, row.company_id, row.user_id, fileId, mode, row.caption],
             );
             return { itemId: rows[0]?.item_id ?? null };
           },
         });
+        await completePendingMedia(msgId);
       } catch (err) {
         if (err instanceof WhatsAppMediaError) {
-          log.error({ code: err.code, senderRef }, 'whatsapp_media_store_failed');
+          baseLog.error({ code: err.code, msgRef }, 'whatsapp_media_store_failed');
+          await failPendingMedia(msgId, err.code, true);
           return;
         }
         const code = dbErrorCode(err);
-        log.warn({ code: code ?? 'ingest_error', senderRef }, 'whatsapp_ingest_failed');
+        baseLog.warn({ code: code ?? 'ingest_error', msgRef }, 'whatsapp_ingest_failed');
         if (code === 'quota_exceeded') {
           await inTransaction(deps.pool, async (conn) => {
             await conn.query('SET LOCAL ROLE app_auth');
-            await conn.query('SELECT auth.whatsapp_record_drop($1::text, $2::uuid)', [
-              msg.providerMessageId,
-              sender.company_id,
-            ]);
+            await conn.query('SELECT auth.whatsapp_record_drop($1::text, $2::uuid)', [msgId, row.company_id]);
           }).catch(() => undefined);
+          await completePendingMedia(msgId);
+        } else if (code !== null) {
+          await failPendingMedia(msgId, code, true);
+        } else {
+          await failPendingMedia(msgId, 'ingest_error', false);
         }
       }
     } catch {
       // Never leak raw errors, phone numbers, tokens, or message bodies from background tasks.
-      log.warn({ code: 'background_error', senderRef }, 'whatsapp_media_background_failed');
+      baseLog.warn({ code: 'background_error', msgRef }, 'whatsapp_media_background_failed');
+      if (!closed) {
+        await failPendingMedia(msgId, 'background_error', false);
+      }
     }
   };
 
-  const processTextJob = async (job: Extract<QueuedJob, { kind: 'text' }>): Promise<void> => {
+  let kickMediaPending = false;
+  const kickMediaWorker = (): void => {
+    if (closed || !deps.provider) return;
+    if (claimingMedia) {
+      kickMediaPending = true;
+      return;
+    }
+    const freeSlots = concurrency - activeMedia;
+    if (freeSlots <= 0) return;
+    claimingMedia = true;
+    void (async () => {
+      try {
+        const claimed = await inTransaction(deps.pool, async (conn) => {
+          await conn.query('SET LOCAL ROLE app_auth');
+          return conn.query<PendingMediaRow>(
+            `SELECT provider_message_id, company_id::text, user_id::text, media_id, caption, mode, attempts
+               FROM auth.whatsapp_claim_pending_media($1::integer)`,
+            [freeSlots],
+          );
+        });
+        for (const row of claimed) {
+          if (closed) break;
+          activeMedia += 1;
+          void processMediaRow(row).finally(() => {
+            activeMedia -= 1;
+            kickMediaWorker();
+            notifyDrainIfIdle();
+          });
+        }
+      } catch {
+        baseLog.warn({ code: 'media_claim_error' }, 'whatsapp_media_claim_failed');
+      } finally {
+        claimingMedia = false;
+        if (kickMediaPending && !closed && activeMedia < concurrency) {
+          kickMediaPending = false;
+          kickMediaWorker();
+        }
+        notifyDrainIfIdle();
+      }
+    })();
+  };
+
+  const processTextJob = async (job: SalesJob): Promise<void> => {
     const { msg, senderRef, log } = job;
     const provider = deps.provider;
-    if (!provider || closed) return;
+    if (!provider || closed || !salesBotEnabled) return;
 
     try {
       const nowDate = now();
@@ -523,15 +608,20 @@ export function registerWhatsAppWebhookRoutes(
         return;
       }
 
-      // Linked verified Mosaid users NEVER receive sales qualification replies.
-      const resolvedRows = await inTransaction(deps.pool, async (conn) => {
+      // Never reply with the sales bot to potential/mistyped verification codes.
+      if (isPotentialVerifyCodeText(msg.body)) {
+        return;
+      }
+
+      // Numbers with ANY link row (pending, verified, or revoked) NEVER receive sales replies.
+      const linkRows = await inTransaction(deps.pool, async (conn) => {
         await conn.query('SET LOCAL ROLE app_auth');
-        return conn.query<{ company_id: string }>(
-          'SELECT company_id::text FROM auth.whatsapp_resolve_sender($1::text)',
+        return conn.query<{ linked: boolean }>(
+          'SELECT auth.whatsapp_has_any_link($1::text) AS linked',
           [msg.senderPhoneE164],
         );
       });
-      if (resolvedRows.length > 0 || closed) {
+      if (linkRows[0]?.linked || closed) {
         return;
       }
 
@@ -564,35 +654,38 @@ export function registerWhatsAppWebhookRoutes(
     }
   };
 
-  const pumpQueue = (): void => {
-    while (!closed && active < concurrency && queue.length > 0) {
-      const next = queue.shift();
+  const pumpSalesQueue = (): void => {
+    while (!closed && activeSales < concurrency && salesQueue.length > 0) {
+      const next = salesQueue.shift();
       if (!next) break;
-      active += 1;
-      const run = next.kind === 'media' ? processMediaJob(next) : processTextJob(next);
-      void run.finally(() => {
-        active -= 1;
-        pumpQueue();
+      activeSales += 1;
+      void processTextJob(next).finally(() => {
+        activeSales -= 1;
+        pumpSalesQueue();
         notifyDrainIfIdle();
       });
     }
   };
 
-  const enqueueJob = (job: QueuedJob): void => {
-    if (closed) {
-      job.log.warn({ code: 'queue_closed', senderRef: job.senderRef }, 'whatsapp_media_dropped');
+  const enqueueSalesJob = (job: SalesJob): void => {
+    if (closed || !salesBotEnabled) return;
+    if (salesQueue.length >= maxPending) {
+      job.log.warn({ code: 'sales_queue_full', senderRef: job.senderRef }, 'whatsapp_sales_bot_dropped');
       return;
     }
-    if (queue.length >= maxPending) {
-      job.log.warn({ code: 'queue_full', senderRef: job.senderRef }, 'whatsapp_media_dropped');
-      return;
-    }
-    queue.push(job);
-    pumpQueue();
+    salesQueue.push(job);
+    pumpSalesQueue();
   };
 
+  const pollTimer = setInterval(() => {
+    if (enabled && deps.provider) kickMediaWorker();
+  }, mediaPollMs);
+  pollTimer.unref?.();
+
   const drain = (): Promise<void> => {
-    if (active === 0 && queue.length === 0) return Promise.resolve();
+    if (!claimingMedia && activeMedia === 0 && activeSales === 0 && salesQueue.length === 0) {
+      return Promise.resolve();
+    }
     return new Promise((resolve) => {
       drainWaiters.push(resolve);
     });
@@ -600,7 +693,8 @@ export function registerWhatsAppWebhookRoutes(
 
   app.addHook('onClose', async () => {
     closed = true;
-    queue.length = 0;
+    clearInterval(pollTimer);
+    salesQueue.length = 0;
     for (const ac of activeControllers) {
       ac.abort();
     }
@@ -718,15 +812,38 @@ export function registerWhatsAppWebhookRoutes(
           }
         }
 
-        // 4. Enqueue media messages and non-code text messages onto the bounded background queue
-        //    and return 200 OK immediately.
+        // 4. Durably persist inbound media messages in Postgres BEFORE returning 200 OK.
+        //    If persistence fails, answer 503 so Meta retries (never drop media silently).
+        let persistedAnyMedia = false;
         for (const msg of messages) {
-          const senderRef = keyedPhoneHash(msg.senderPhoneE164, hashKey);
-          enqueueJob({ kind: 'media', msg, senderRef, log: req.log });
+          const initialMode = detectCaptureMode(msg.caption);
+          try {
+            const rows = await inTransaction(deps.pool, async (conn) => {
+              await conn.query('SET LOCAL ROLE app_auth');
+              return conn.query<{ enqueued: boolean }>(
+                `SELECT auth.whatsapp_enqueue_media(
+                   $1::text, $2::text, $3::text, $4::text, $5::text
+                 ) AS enqueued`,
+                [msg.providerMessageId, msg.senderPhoneE164, msg.mediaId, msg.caption, initialMode],
+              );
+            });
+            if (rows[0]?.enqueued) persistedAnyMedia = true;
+          } catch {
+            req.log.error({ code: 'media_persist_failed' }, 'whatsapp_media_enqueue_failed');
+            return reply.code(503).send({ code: 'storage_unavailable' });
+          }
         }
-        for (const tmsg of texts) {
-          const senderRef = keyedPhoneHash(tmsg.senderPhoneE164, hashKey);
-          enqueueJob({ kind: 'text', msg: tmsg, senderRef, log: req.log });
+        if (persistedAnyMedia) {
+          kickMediaWorker();
+        }
+
+        // 5. Enqueue non-code text messages onto the separate bounded sales queue (when enabled).
+        if (salesBotEnabled) {
+          for (const tmsg of texts) {
+            if (isPotentialVerifyCodeText(tmsg.body)) continue;
+            const senderRef = keyedPhoneHash(tmsg.senderPhoneE164, hashKey);
+            enqueueSalesJob({ msg: tmsg, senderRef, log: req.log });
+          }
         }
 
         // Uniform 200 OK — never leaks sender validity, company existence, duplicates, or RH state.

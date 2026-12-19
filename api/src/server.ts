@@ -72,6 +72,7 @@ import { createClamAvScanner, disabledMalwareScanner, type MalwareScanner } from
 import type { LocalOcrHook } from './inbox/hr-gatekeeper.js';
 import { runMemberInboxHrGate } from './inbox/member-gate.js';
 import { withInboxPublic } from './registry/inbox.js';
+import { withWhatsAppStatus } from './registry/whatsapp.js';
 import { fakeLiveClient, type LiveClient } from './voice-chat/live.js';
 import { registerVoiceChatRoutes, registerVoiceChatSocketPlugin, voiceChatCaps, VoiceChatHub, withVoiceChatStatus } from './voice-chat/routes.js';
 import { fakeTextChatClient, type TextChatModelClient } from './text-chat/client.js';
@@ -178,28 +179,33 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
   const textChat = config.textChat ?? 'off';
   const inboxReaderAvailable = (config.inboxReader ?? 'off') !== 'off';
   const inboxPublicAvailable = (config.inboxPublic ?? 'off') === 'on' && Boolean(config.inboxLinkSecret);
+  const whatsappDisplayNumber = config.whatsappDisplayNumber?.trim() || null;
+  const whatsappStatusEnabled = (config.whatsappWebhook ?? 'off') === 'on' && Boolean(whatsappDisplayNumber);
   // voice_chat.status & text_chat.status tell the web whether this server has them on and their flags.
   const textModel = textChat === 'off' ? null : deps.textChatClient?.modelFor?.([]);
-  const registry = withInboxPublic(
-    withInstallApp(
-      withFinanceAgent(
-        withTextChatStatus(
-          withVoiceChatStatus(withVoiceAvailable(deps.registry ?? REGISTRY, speech !== null), {
-            available: voiceChat !== 'off',
-            dayMinutes: voiceCaps.dayMinutes,
-            monthMinutes: voiceCaps.monthMinutes,
-          }),
-          {
-            available: textModel !== null,
-            model: textModel,
-            inboxReaderAvailable,
-          },
+  const registry = withWhatsAppStatus(
+    withInboxPublic(
+      withInstallApp(
+        withFinanceAgent(
+          withTextChatStatus(
+            withVoiceChatStatus(withVoiceAvailable(deps.registry ?? REGISTRY, speech !== null), {
+              available: voiceChat !== 'off',
+              dayMinutes: voiceCaps.dayMinutes,
+              monthMinutes: voiceCaps.monthMinutes,
+            }),
+            {
+              available: textModel !== null,
+              model: textModel,
+              inboxReaderAvailable,
+            },
+          ),
+          config.financeAgent ?? 'off',
         ),
-        config.financeAgent ?? 'off',
+        (config.pwaMode ?? 'off') === 'on',
       ),
-      (config.pwaMode ?? 'off') === 'on',
+      { available: inboxPublicAvailable, ...(config.inboxLinkSecret !== undefined ? { secret: config.inboxLinkSecret } : {}) },
     ),
-    { available: inboxPublicAvailable, ...(config.inboxLinkSecret !== undefined ? { secret: config.inboxLinkSecret } : {}) },
+    { enabled: whatsappStatusEnabled, displayNumber: whatsappDisplayNumber },
   );
   const sessions = deps.sessions ?? dbSessions;
   const now = deps.now ?? (() => new Date());
@@ -673,7 +679,9 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       appSecret: config.whatsappAppSecret,
       phoneNumberId: config.whatsappPhoneNumberId,
       scanner: malwareScanner,
-      ipMaxPerMin: config.whatsappIpMaxPerMin ?? 60,
+      ipMaxPerMin: config.whatsappIpMaxPerMin ?? 300,
+      salesBotEnabled: (config.whatsappSalesBot ?? 'on') !== 'off',
+      salesBotMaxPerDay: config.whatsappSalesBotMaxPerDay ?? 30,
     });
   });
 
