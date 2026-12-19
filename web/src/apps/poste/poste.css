@@ -527,3 +527,20 @@
   block-size: var(--mo-s-6);
   color: var(--o-color-link);
 }
+
+/* Phone: Envoyer stays on screen. The quantity screen is tighter (keys keep 56px) so nothing hides under it at
+   390 x 844; on a shorter screen or with a long item name the button stays pinned at the bottom. */
+@media (max-width: 767px) {
+  .o-ps-mat:has(.o-ps-pad),
+  .o-ps-pad { gap: 8px; }
+  .o-ps-chosen .o-ps-photo { inline-size: var(--o-ps-big); block-size: var(--o-ps-big); }
+  .o-ps-pad__value { min-block-size: 52px; padding-block: 4px; font-size: 30px; }
+  .o-ps-pad__key { min-block-size: var(--o-ps-big); }
+  .o-ps-confirm {
+    position: sticky;
+    inset-block-end: 0;
+    z-index: 1;
+    padding-block: 4px;
+    background: var(--o-color-page);
+  }
+}
