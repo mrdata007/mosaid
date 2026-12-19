@@ -1,7 +1,7 @@
 // V6: Ventes › Produits — kanban / list (stock.items; Coût only with costs.view), Variantes (same rows), and
 // the product form (items.list + stock.items by code; items.save with only the changed keys; Archiver).
 import { mePermissions, itemsList } from '@erp/contract';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { describe, expect, it } from 'vitest';
@@ -96,11 +96,21 @@ describe('Produits kanban / list (V-10)', () => {
     expect(await screen.findByText(`1-${active.length} / ${active.length}`)).toBeInTheDocument();
     expect(calls('stock.items')[0]!.input).toMatchObject({ filters: ['active'], sort: { field: 'name', dir: 'asc' } });
     const card = screen.getByText(FIRST.name).closest('article')!;
-    expect(card.querySelector('.o-kanban__image')).toBeNull();
+    expect(card.querySelector('.o-kanban__image svg')).not.toBeNull();
     expect(within(card).getByText(/En stock : \d/)).toBeInTheDocument();
     // Catalogue editors can create even when the company has no product photos.
     expect(card.querySelector('.o-kanban__star')).toBeNull();
     expect(screen.getByRole('link', { name: 'Nouveau' })).toHaveAttribute('href', '/a/ventes/produits/new');
+  });
+
+  it('kanban card: the sale price only with sale_prices.view', async () => {
+    const priced = demoProducts().map((p) => ({ ...p, salePriceCentimes: 4200 }));
+    renderAt('/a/ventes/produits', [...FULL, 'sale_prices.view'], priced);
+    const card = (await screen.findByText(FIRST.name)).closest('article')!;
+    expect(card.querySelector('.o-kanban__price')!.textContent).toMatch(/42,00/);
+    cleanup();
+    renderAt('/a/ventes/produits', FULL, priced);
+    expect((await screen.findByText(FIRST.name)).closest('article')!.querySelector('.o-kanban__price')).toBeNull();
   });
 
   it('list with costs.view: Coût = server unit cost; En stock; stub columns absent in the pilot build', async () => {

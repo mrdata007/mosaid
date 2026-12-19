@@ -2,6 +2,7 @@
 // search, sort and paging are the list definition's (one op, one search model for every view).
 import type { OpDef } from '@erp/contract';
 import type { ComponentType } from 'react';
+import type { PermissionNeeds } from '../../apps/permissions';
 import type { LabelKey } from '../../apps/registry';
 import type { Status } from '../../mosaid/Shape';
 import type { BadgeTone, ListViewDef, RowOf } from '../list/types';
@@ -19,6 +20,8 @@ export interface KanbanViewDef<T extends OpDef = OpDef> {
   title: (row: RowOf<T>) => string;
   /** Card line 1, end: an amount in centimes (14 / 700), from the server. */
   amount?: (row: RowOf<T>) => number | null;
+  /** Permissions the amount needs on a product card (same as the list column's `needs`). */
+  amountNeeds?: PermissionNeeds;
   /** Card line 2, muted (reference + date). */
   subtitle: (row: RowOf<T>) => string;
   /** A thin bar under the title: the server's progress in basis points (0..10000) and its words ("40 %"); null = no bar. */
@@ -42,6 +45,8 @@ export interface KanbanViewDef<T extends OpDef = OpDef> {
    */
   image?: (row: RowOf<T>) => string | null;
   lines?: (row: RowOf<T>) => string[];
+  /** Product cards: keep the image box with our drawing when the record has no photo. */
+  imagePlaceholder?: boolean;
   /** Optional action next to the standard card button, with its own keyboard target. */
   cardAction?: ComponentType<{ rec: RowOf<T> }>;
   /** A card opens this path instead of the record's form (e.g. W8: a project card opens its task board). */

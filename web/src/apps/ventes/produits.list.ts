@@ -92,7 +92,10 @@ export const PRODUITS_KANBAN = defineKanban({
   title: (r) => r.name,
   subtitle: () => '',
   image: (r) => photoUrl(r.photoPath),
-  // the reference's line is "Prix : 0,00 DH" (no sale price in the database): ours is the quantity in stock
+  imagePlaceholder: true,
+  amount: (r) => r.salePriceCentimes,
+  amountNeeds: SALE_PRICE,
+  // under the price: the quantity in stock
   lines: (r) => [...(!r.photoPath && r.code ? [r.code] : []), Number(r.usableQtyBase) === 0 ? i18n.t('stockZero', { ns: 'ventes' }) : i18n.t('produits.kanbanStock', { ns: 'ventes', qty: formatQty(r.usableQtyBase), unit: r.unitCode })],
 });
 

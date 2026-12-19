@@ -51,6 +51,7 @@ export function KanbanView({ action }: ViewProps) {
 function Card({ def, row, onOpen: openRecord }: { def: AnyKanban; row: never; onOpen: () => void }) {
   const label = useLabel();
   const navigate = useNavigate();
+  const granted = usePermissions();
   const withAction = (card: React.ReactNode) => {
     const Action = def.cardAction;
     return Action && !showStubs() ? <div className="o-kanban__entry">{card}<Action rec={row} /></div> : card;
@@ -73,9 +74,14 @@ function Card({ def, row, onOpen: openRecord }: { def: AnyKanban; row: never; on
     const src = def.image(row);
     return (
       <article className="o-kanban__card o-kanban__card--image" role="button" tabIndex={0} onClick={onOpen} onKeyDown={keys}>
-        {(src || showStubs()) && <div className="o-kanban__image">{src ? <Photo src={src} alt={def.title(row)} /> : <PictureIcon className="o-kanban__image-art" />}</div>}
+        {(src || def.imagePlaceholder || showStubs()) && <div className="o-kanban__image">{src ? <Photo src={src} alt={def.title(row)} /> : <PictureIcon className="o-kanban__image-art" />}</div>}
         <div className="o-kanban__details o-kanban__details--image">
           <span className="o-kanban__title o-kanban__title--wrap" title={def.title(row)}>{def.title(row)}</span>
+          {amount !== null && grants(granted, def.amountNeeds ?? []) && (
+            <span className="o-kanban__price">
+              <Money centimes={amount} />
+            </span>
+          )}
           {(def.lines?.(row) ?? []).map((l, i) => (
             <span key={i} className="o-kanban__muted">
               {l}

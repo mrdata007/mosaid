@@ -315,6 +315,12 @@
   white-space: normal;
 }
 
+.o-kanban__price {
+  font-size: var(--mo-text-xl);
+  font-weight: var(--o-font-weight-bold);
+  color: var(--o-color-text-strong);
+}
+
 .o-kanban__muted {
   overflow: hidden;
   text-overflow: ellipsis;
