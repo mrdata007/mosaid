@@ -105,7 +105,8 @@ export function statusShape(s: InboxStatus): 'ok' | 'warn' | 'danger' | 'info' |
 }
 
 /** A known reason code (inbox:reason.<code>), else 'unknown' (the code is shown as is). */
-export function reasonKey(code: string): (typeof INBOX_REASONS)[number] | 'unknown' {
+export function reasonKey(code: string): (typeof INBOX_REASONS)[number] | 'capture_review' | 'unknown' {
+  if (code === 'capture_review') return 'capture_review';
   return (INBOX_REASONS as readonly string[]).includes(code) ? (code as (typeof INBOX_REASONS)[number]) : 'unknown';
 }
 

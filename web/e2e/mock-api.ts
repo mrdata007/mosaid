@@ -4,6 +4,7 @@ import type { Page } from '@playwright/test';
 import { checksBulkIds, checksCount, checksDecideMany, checksPage, itemsList, mePermissions, termsPending } from '@erp/contract';
 import { fixture, fixtureTransport, type FixtureEntry, type RouteFixtures } from '../src/api/transport';
 import { achatsServer } from '../src/apps/achats/fixtures';
+import { captureFileUploadRoute, capturePreviewSvg, captureServer, type CaptureOptions } from '../src/apps/capture/fixtures';
 import { chatterServer } from '../src/apps/chatter-fixtures';
 import { comptaServer, fileUploadRoute, type ComptaOptions } from '../src/apps/comptabilite/fixtures';
 import { portfolioServer, type PortfolioOptions } from '../src/apps/comptabilite/portfolio.fixtures';
@@ -74,6 +75,8 @@ export interface MockOptions {
   costBasisStatus?: { locked?: boolean; vatOnSales?: boolean; ledgerLive?: boolean; vatProrataBp?: number };
   costBasisSwitchPreview?: DemoSwitchReport;
   costBasisSwitchReport?: DemoSwitchReport | null;
+  /** Capture Slice 1B mock fixtures (default on=false so existing home grid baselines stay untouched). */
+  capture?: CaptureOptions;
 }
 
 const L2_CHECK_OPS = [checksPage.name, checksCount.name, checksBulkIds.name, checksDecideMany.name];
@@ -117,6 +120,8 @@ export function defaultOps(opts: MockOptions = {}, drive = driveServer(opts.driv
     ...verificationServer({ contactCount: 0 }).entries.filter((e) => L2_CHECK_OPS.includes(e.op.name) && !opts.first?.some((f) => f.op.name === e.op.name)),
     // 1130: the sign-in gate asks terms.pending on every page; nothing pending, AI data accepted (a caller's own in `first` wins)
     ...(opts.first?.some((f) => f.op === termsPending) ? [] : [fixture(termsPending, { company: '00000000-0000-4000-8000-000000000001', isOwner: true, aiDataOn: true, docs: [] })]),
+    // Capture Slice 1B (default on=false unless opts.capture is passed)
+    ...captureServer(opts.capture).entries.filter((e) => !opts.first?.some((f) => f.op.name === e.op.name)),
   ];
 }
 
@@ -154,8 +159,16 @@ export async function mockApi(page: Page, opts: MockOptions = {}): Promise<SeenR
   const drive = driveServer(opts.drive);
   const routes = opts.routes ?? signedIn;
   const files = routes['POST /v1/files'];
-  // W5: kind=drive uploads go to the Drive server; every other kind keeps its route
-  const withDrive = typeof files === 'function' ? { ...routes, 'POST /v1/files': drive.uploadRoute(files) } : routes;
+  // W5: kind=drive uploads go to the Drive server; kind=inbox goes to Capture only when Capture is enabled; every other kind keeps its route
+  const withDrive =
+    typeof files === 'function'
+      ? {
+          ...routes,
+          'POST /v1/files': opts.capture?.on
+            ? captureFileUploadRoute(drive.uploadRoute(files))
+            : drive.uploadRoute(files),
+        }
+      : routes;
   const transport = fixtureTransport(opts.ops ?? defaultOps(opts, drive), withDrive);
   const seen: SeenRequest[] = [];
   // step-up answers seen on this page (the accountant export asks for the PIN until one succeeded)
@@ -168,6 +181,14 @@ export async function mockApi(page: Page, opts: MockOptions = {}): Promise<SeenR
     const body = req.method() !== 'POST' ? undefined : path === '/v1/files' ? { query: url.search.slice(1), bytes: req.postDataBuffer()?.length ?? 0 } : (req.postDataJSON() as unknown);
     seen.push({ method: req.method(), path, body, webHeader: req.headers()['x-mosaid-web'] });
     try {
+      if (req.method() === 'GET' && path.startsWith('/v1/files/')) {
+        const fileId = decodeURIComponent(path.slice('/v1/files/'.length));
+        const svg = capturePreviewSvg(fileId);
+        if (svg) {
+          await route.fulfill({ status: 200, contentType: 'image/svg+xml; charset=utf-8', body: svg });
+          return;
+        }
+      }
       if (req.method() === 'POST' && /^\/v1\/export\/(list|report|accountant)$/.test(path) && !(`POST ${path}` in withDrive)) {
         const pinTyped = stepUps.some((ok) => ok);
         const out = exportAnswer(path, body, opts, pinTyped);

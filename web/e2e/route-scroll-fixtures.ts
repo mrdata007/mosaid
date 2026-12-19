@@ -62,7 +62,13 @@ const settings = {
 
 export async function scrollFixtures(page: Page) {
   const permissions = [...PERMISSION_CODES];
-  const base = defaultOps({ plan: [withOffers(PLAN_ACTIVE)], permissions, invoicingLive: true, invoicing: { paymentsView: true } });
+  const base = defaultOps({
+    plan: [withOffers(PLAN_ACTIVE)],
+    permissions,
+    invoicingLive: true,
+    invoicing: { paymentsView: true },
+    capture: { on: true, isOwner: true, canSubmit: true, canProcess: true },
+  });
   const mp = marchesServer();
   const admin = adminServer();
   const sales = wholesaleServer({ create: base.find(e => e.op === quotesCreate)!, update: base.find(e => e.op === quotesUpdate)! });
