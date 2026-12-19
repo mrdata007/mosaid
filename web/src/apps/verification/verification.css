@@ -285,6 +285,11 @@ html[data-customer] .o-verif .o-dialog .o-btn,
   white-space: normal;
 }
 
+/* C44: the sheet breaks anywhere; the identity labels ("N° CNSS") wrap between words only. */
+.o-verif__identity th.o-list__cell {
+  overflow-wrap: normal;
+}
+
 /* W10b Marchés subjects (M-MP-12): the file on the left, the price schedule on the right (stacked on a phone). */
 .o-verif__rev {
   display: inline-flex;
