@@ -339,6 +339,15 @@
   .o-search-panel__col {
     border-inline-end: 0;
   }
+
+  /* the menu takes the width of the whole search box, not of its small arrow button (it cut words in two) */
+  .o-searchview > .o-dropdown {
+    position: static;
+  }
+
+  .o-searchview .o-search-menu {
+    inset-inline: 0;
+  }
 }
 
 /* ---------- pager, view switcher (G-11, G-12) ---------- */
