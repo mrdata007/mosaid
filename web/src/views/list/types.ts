@@ -73,6 +73,8 @@ export interface ColumnDef<Row> {
   phoneLabel?: boolean;
   /** Short label for a phone card and its compact sort button. */
   phoneLabelKey?: LabelKey;
+  /** A quantity on a labelled phone card, said with its unit in words ("36 unités"); null = the two cells as drawn. */
+  unitText?: (row: Row) => string | null;
   /** Only the value in the strong weight (e.g. totals), the cell keeps the normal weight. */
   emphasis?: boolean;
   /** Align tabular values (rates, codes, factors) cleanly across non-Bureau and Bureau lists. */

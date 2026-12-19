@@ -424,6 +424,20 @@
       "city": "المدينة",
       "ice": "ICE"
     },
+    "counted": {
+      "sales_zero": "{{count}} عملية بيع",
+      "sales_one": "عملية بيع واحدة",
+      "sales_two": "عمليتا بيع",
+      "sales_few": "{{count}} عمليات بيع",
+      "sales_many": "{{count}} عملية بيع",
+      "sales_other": "{{count}} عملية بيع",
+      "invoices_zero": "{{count}} فاتورة",
+      "invoices_one": "فاتورة واحدة",
+      "invoices_two": "فاتورتان",
+      "invoices_few": "{{count}} فواتير",
+      "invoices_many": "{{count}} فاتورة",
+      "invoices_other": "{{count}} فاتورة"
+    },
     "kanbanSub": "{{city}}",
     "counters": {
       "sales": "المبيعات",
@@ -490,7 +504,13 @@
       "name": "المنتج",
       "code": "المرجع الداخلي"
     },
-    "kanbanStock": "في المخزون: {{qty}} {{unit}}"
+    "kanbanStock": "في المخزون: {{qty}}",
+    "units_zero": "{{qty}} وحدة",
+    "units_one": "{{qty}} وحدة",
+    "units_two": "{{qty}} وحدة",
+    "units_few": "{{qty}} وحدات",
+    "units_many": "{{qty}} وحدة",
+    "units_other": "{{qty}} وحدة"
   },
   "produitForm": {
     "unitLocked": "لا يمكن تغيير وحدة القياس بعد تسجيل حركة مخزون.",

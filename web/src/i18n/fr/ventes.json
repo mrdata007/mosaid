@@ -424,6 +424,12 @@
       "city": "Ville",
       "ice": "ICE"
     },
+    "counted": {
+      "sales_one": "{{count}} vente",
+      "sales_other": "{{count}} ventes",
+      "invoices_one": "{{count}} facture",
+      "invoices_other": "{{count}} factures"
+    },
     "kanbanSub": "{{city}}",
     "counters": {
       "sales": "Ventes",
@@ -490,7 +496,9 @@
       "name": "Produit",
       "code": "Référence interne"
     },
-    "kanbanStock": "En stock : {{qty}} {{unit}}"
+    "kanbanStock": "En stock : {{qty}}",
+    "units_one": "{{qty}} unité",
+    "units_other": "{{qty}} unités"
   },
   "produitForm": {
     "unitLocked": "L’unité de mesure est fixe après un mouvement de stock.",

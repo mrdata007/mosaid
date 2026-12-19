@@ -112,7 +112,7 @@ function Card({ def, row, onOpen: openRecord }: { def: AnyKanban; row: never; on
                 {(def.counters?.(row) ?? []).map((c) => (
                   <span key={c.id} className="o-kanban__counter" title={label(c.labelKey)} aria-label={`${label(c.labelKey)} ${c.count}`}>
                     {c.icon === 'sales' ? <SalesIcon className="o-kanban__counter-icon" /> : <InvoiceIcon className="o-kanban__counter-icon" />}
-                    {c.count} {!showStubs() && label(c.labelKey)}
+                    {showStubs() ? c.count : (c.text ?? `${c.count} ${label(c.labelKey)}`)}
                   </span>
                 ))}
               </span>

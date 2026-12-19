@@ -38,7 +38,7 @@ export interface KanbanViewDef<T extends OpDef = OpDef> {
   /** G6: partner cards draw the initials of the name in the picture block instead of the grey drawn placeholder. */
   initials?: boolean;
   /** Partner cards: small counters at the bottom start (K-01: sales, invoices); an empty list draws nothing. */
-  counters?: (row: RowOf<T>) => { id: string; icon: 'sales' | 'invoice'; labelKey: LabelKey; count: number }[];
+  counters?: (row: RowOf<T>) => { id: string; icon: 'sales' | 'invoice'; labelKey: LabelKey; count: number; text?: string }[];
   /**
    * Product cards (ventes.md V-10): a 64 px image box at the start (the record's photo URL, or our drawn
    * placeholder when null), the name, `lines` under it (muted), the favourite star at the end (stub).

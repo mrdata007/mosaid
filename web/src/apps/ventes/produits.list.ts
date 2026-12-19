@@ -55,13 +55,18 @@ const cost: ColumnDef<ProductRow> = {
   optional: 'show',
   needs: COST,
 };
-const onHand = (width: number): ColumnDef<ProductRow> => ({ id: 'onHand', labelKey: 'ventes:produits.columns.onHand', widget: 'number', value: (r) => r.usableQtyBase, sort: 'qty', width, optional: 'show' });
+/** The base unit "Unité" is counted in words ("36 unités"); any other unit is the company's own word, kept as written. */
+const countedUnits = (r: ProductRow): string | null =>
+  r.unitCode === 'Unité' ? i18n.t('produits.units', { ns: 'ventes', count: Number(r.usableQtyBase), qty: formatQty(r.usableQtyBase).replace(/,00$/, '') }) : null;
+const onHand = (width: number): ColumnDef<ProductRow> => ({ unitText: countedUnits, id: 'onHand', labelKey: 'ventes:produits.columns.onHand', widget: 'number', value: (r) => r.usableQtyBase, sort: 'qty', width, optional: 'show' });
 const forecast: ColumnDef<ProductRow> = { id: 'forecast', labelKey: 'ventes:produits.columns.forecast', widget: 'number', value: () => null, width: 80, optional: 'show', stub: true };
 const unit = (width: number): ColumnDef<ProductRow> => ({ id: 'unit', labelKey: 'ventes:produits.columns.unit', widget: 'text', value: (r) => r.unitCode, width });
 
 export const PRODUITS_LIST = defineList({
   op: stockItems,
   key: 'ventes.produits.list',
+  // labelled phone cards: the unit is said once, with the quantity
+  phoneOrder: ['name', 'code', 'onHand', 'price', 'cost'],
   rowId: (r) => r.id,
   columns: [
     star,
@@ -96,7 +101,7 @@ export const PRODUITS_KANBAN = defineKanban({
   amount: (r) => r.salePriceCentimes,
   amountNeeds: SALE_PRICE,
   // under the price: the quantity in stock
-  lines: (r) => [...(!r.photoPath && r.code ? [r.code] : []), Number(r.usableQtyBase) === 0 ? i18n.t('stockZero', { ns: 'ventes' }) : i18n.t('produits.kanbanStock', { ns: 'ventes', qty: formatQty(r.usableQtyBase), unit: r.unitCode })],
+  lines: (r) => [...(!r.photoPath && r.code ? [r.code] : []), Number(r.usableQtyBase) === 0 ? i18n.t('stockZero', { ns: 'ventes' }) : i18n.t('produits.kanbanStock', { ns: 'ventes', qty: countedUnits(r) ?? `${formatQty(r.usableQtyBase)} ${r.unitCode}` })],
 });
 
 /** V-12: Référence interne · Nom · Valeurs de la variante · Prix de vente · Coût · En stock · Prévu · Unité. */
