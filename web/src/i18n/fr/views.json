@@ -450,6 +450,7 @@
     "search": "Rechercher…",
     "apps": "Applications",
     "nothing": "Aucun paramètre de cette page ne vous est accessible.",
+    "moreOptions": "Plus d'options",
     "locked": "Lecture seule",
     "readOnly": "Paramètre en lecture seule.",
     "ownerOnly": "Seul le propriétaire peut modifier ce réglage."

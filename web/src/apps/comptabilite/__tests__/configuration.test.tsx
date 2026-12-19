@@ -156,6 +156,16 @@ describe('Comptabilité › Paramètres (C-60)', () => {
     expect(screen.getByText(/20 %/)).toBeInTheDocument();
   });
 
+  it('a ready example is picked without typing any code; the field sits closed behind "Plus d\'options"', async () => {
+    const { user, calls } = renderAt('/a/comptabilite/parametres');
+    const group = await screen.findByRole('radiogroup', { name: 'Format du numéro de facture' });
+    expect(within(group).getByRole('radio', { name: 'FA-2026-0001' })).toBeChecked();
+    expect(screen.getByText("Plus d'options").closest('details')).not.toHaveAttribute('open');
+    await user.click(within(group).getByRole('radio', { name: 'FA/2026/0001' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls(companySetInvoiceNumberFormat.name).map((c) => c.input)).toEqual([{ format: '{kind_prefix}/{year}/{number:0000}' }]));
+  });
+
   it('format_locked is said plainly', async () => {
     const { user } = renderAt('/a/comptabilite/parametres', { first: [failure(companySetInvoiceNumberFormat, 409, 'format_locked')] });
     const format = await screen.findByRole('textbox', { name: 'Format du numéro de facture' });
@@ -168,7 +178,8 @@ describe('Comptabilité › Paramètres (C-60)', () => {
     renderAt('/a/comptabilite/parametres', { isOwner: false });
     expect(await screen.findByRole('checkbox', { name: 'Facturation en service' })).toBeDisabled();
     expect(screen.queryByRole('textbox', { name: 'Format du numéro de facture' })).toBeNull();
-    expect(screen.getByText('{kind_prefix}-{year}-{number:0000}')).toBeInTheDocument();
+    expect(screen.getByText('FA-2026-0001')).toBeInTheDocument();
+    expect(screen.queryByText(/kind_prefix/)).toBeNull();
     expect(screen.getAllByText('Seul le propriétaire peut modifier ce réglage.')).toHaveLength(3);
   });
 
@@ -265,7 +276,7 @@ describe('Comptabilité › Paramètres › TVA sur les achats (0727)', () => {
   it('locked on ttc while the company charges VAT: read only Non, and the owner is warned', async () => {
     renderAt('/a/comptabilite/parametres', { costBasis: 'ttc', costBasisStatus: { locked: true, vatOnSales: true } });
     expect(await screen.findByText(NO)).toBeInTheDocument();
-    expect(screen.queryByRole('radio')).toBeNull();
+    expect(screen.queryByRole('radiogroup', { name: QUESTION })).toBeNull();
     expect(screen.getByText(/Votre stock est valorisé TTC alors que vous facturez la TVA/)).toBeInTheDocument();
   });
 
