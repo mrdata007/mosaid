@@ -1,6 +1,6 @@
 # Mosaid Capture — Implementation Architecture
 
-**Status:** Approved architecture (Ali, 2026-12-19: feature freeze lifted for Capture ONLY)
+**Status:** Working architecture (feature freeze lifted for Capture only by Ali, 2026-12-19)
 **Baseline:** `origin/main` (`4d66e398d`, highest migration `1578_trial_7d_long_trials_only.sql`)
 **Model choice:** `gemini-helium` primary, `gemini-4-hydrogen` (`low`) fallback (already priced in `1573_mosaid_ia_helium_price.sql`)
 **Reserved migrations:** `1579` (Slice 1A DB), `1580` (Slice 2 WhatsApp DB)
@@ -26,8 +26,7 @@
    - Lock (b): Trigger `inbox_items_hr_gate_lock` refuses `status IN ('reading', 'proposed')` whenever `hr_gate <> 'clear'`.
    - Lock (c): RLS policies, `app._inbox_access`, and `app._inbox_file_visible` hide `hr_gate IN ('hr', 'unknown', 'pending')` when `app._payroll_ai_channel()` is true (even for the owner). Non-RH users never see `hr_gate = 'hr'`.
    - **How photos work WITHOUT weakening the RH wall:** Photos (receipts, handwritten notes, stock shelves) have no embedded PDF text, so `api/src/inbox/gate-worker.ts` classifies them as `hr_gate = 'unknown'`.
-     - *In-app upload (Slice 1):* If the uploader holds `inbox.process`, the upload screen shows an explicit, **unchecked by default** attestation checkbox: `"Je confirme que ce document ne concerne pas la paie ni les RH"` (AR MSA equivalent). If checked, the client runs `capture.upload`, then immediately calls existing audited `inbox.confirm_not_hr(itemId)` (human action, refuses AI channel). If unchecked — or uploaded by an `inbox.submit`-only user — the item stays `hr_gate = 'unknown'`.
-     - *WhatsApp (Slice 2) & unchecked uploads:* Item enters `hr_gate = 'pending'`, gatekeeper marks `'unknown'`, and it appears under `"En attente RH"` inside `"À valider"` with a clear one-tap button `"Confirmer hors RH et lancer la lecture"` (requires `inbox.process`, calls existing `app.inbox_confirm_not_hr`). **No AI call ever happens until `hr_gate = 'clear'`.**
+     - **Human confirmation ONLY after the gate answered `'unknown'` (never while `'pending'`):** Every Capture upload — whether in-app (Slice 1) or via WhatsApp (Slice 2) — enters with `hr_gate = 'pending'` so the local non-AI HR keyword gatekeeper (`gate-worker.ts`) ALWAYS runs first (blocking readable payroll PDFs even if someone tries to tick a box early). Only AFTER the gate classifies an item as `hr_gate = 'unknown'` does it appear under `"En attente RH"` with a one-tap `"Confirmer hors RH et lancer la lecture"` button (requires `inbox.process`, calls `app.inbox_confirm_not_hr`, which refuses `hr_gate = 'pending'` on Capture items with `'not_ready'`). **No AI call ever happens until `hr_gate = 'clear'`.**
 5. **Agent wall untouched:** `companies.agent_actions` remains OFF for every company. Capture does not enable or route through autonomous agent commits.
 6. **Language, digits & honest claims:**
    - Brand name is **"Mosaid IA"** (never `"Said"`).
@@ -118,14 +117,17 @@ Export all schemas from `contract/src/index.ts`:
   - `ReceiptReading`: `merchantName`, `date` (`YYYY-MM-DD | null`), `currency` (`'MAD'`), `htCentimes`, `vatCentimes`, `ttcCentimes` (non-negative integers), `vatRateBp`, `ice` (15 digits or null), `categoryHint`, `lines[]`, each field wrapped with `{ value, confidence }` or paired `confidence: Record<string, number>`.
   - `HandwrittenReading`: `title`, `date`, `noteText`, `lines[]` (`{ text, qty?: number | null, unit?: string | null, amountCentimes?: number | null, confidence: number }`), `suggestedTarget: 'note' | 'stock_suggestion'`.
   - `StockPhotoReading`: `locationHint`, `items[]` (`{ label: string, estimate: int >= 0, min: int >= 0, max: int >= 0, unit: string | null, confidence: 0..1 }` with refinement `min <= estimate && estimate <= max`), `disclaimerCode: 'visual_estimate_only'`.
-- **Ops:**
-  - `captureStatus` (read)
-  - `companySetCapture` (write, owner)
-  - `captureUpload` (write, `inbox.submit`)
-  - `captureList` (read, `inbox.submit`)
-  - `captureGet` (read, `inbox.submit`)
-  - `captureApprove` (write, `inbox.process`)
-  - `captureReject` (write, `inbox.process`)
+- **Ops (exact `@erp/contract` shapes — source of truth for S1B):**
+  - `capture.status` (read, `member_no_shop`): input `{}` -> output `{ on, isOwner, canSubmit, canProcess }`.
+  - `company.set_capture` (write, owner): input `{ on: boolean }` -> output `{ on: boolean }`.
+  - `capture.upload` (write, `inbox.submit`): input `{ clientEventId, fileIds, note, mode }` -> output `{ id }`.
+  - `capture.list` (read, `inbox.submit` OR `inbox.view`): input `{ filter: 'to_validate' | 'waiting_hr' | 'done' | 'all', limit, offset }` -> output `CaptureRow[]` (**an array directly**, NOT `{ items, counts }`).
+  - `capture.get` (read, `inbox.submit` OR `inbox.view`): input `{ id }` -> output `CaptureRow` (`id`, `mode`, `review`, `status`, `checkReason`, `hrGate`, `class`, `senderName`, `mine`, `receivedAtLocal`, `note`, `pages`, `firstFileId`, `full`, `lowCount`, `target`, `linkedExpenseId`, `linkedType`, `linkedId`, `decidedAtLocal`, `reading`, `approved`, `files: [{ fileId, pageNo, mime }] | null`).
+  - `capture.approve` (write, `inbox.process`): input `{ clientEventId, id, target: 'expense' | 'note' | 'stock_suggestion', fields }` -> output `{ id }`. Strict **snake_case** keys in `fields`:
+    - `expense`: `{ total_centimes, vat_centimes?, vat_rate_bp?, expense_date?, supplier_id?, paid_from?, category_id?, cash_register_id?, project_id? }`
+    - `handwritten` (`note` | `stock_suggestion`): `{ title?, date?, note_text?, location_id?, lines?: [{ text, qty?, min?, max?, unit?, amount_centimes?, item_id? }] }`
+    - `stock_photo` (`stock_suggestion`): `{ location_id?, location_hint?, items: [{ label, estimate, min, max, unit?, item_id? }] }`
+  - `capture.reject` (write, `inbox.process`): input `{ id }` -> output `{ ok: true }`.
 
 ### 3.3 AI Router & Vision Reader
 1. **Router changes (`api/src/ai/router/types.ts` + `api/src/ai/router/routes.ts`):**
@@ -149,8 +151,9 @@ Export all schemas from `contract/src/index.ts`:
      - Reserve budget with `intake.read_reserve(itemId, 'gemini-helium', attempt)`. (Note: `app._ai_worst_case('inbox_read', 'gemini-helium')` uses `120_000` in + `16_000` out = `$0.30`, which safely exceeds Helium `medium` `4_096` out = `$0.21072`. Add a unit test verifying this invariant!)
      - Record billed tokens (including `thoughtsTokenCount`) via `intake.read_usage`.
      - On retriable upstream error/timeout, fall back **once** to `gemini-4-hydrogen` (`low`, `1024`), recording its tokens under the same reservation flow.
-     - If `capture_mode = 'invoice'`: validate `InboxReading` and call existing `intake.apply_reading`.
+     - If `capture_mode = 'invoice'`: validate `InboxReading`, **do NOT auto-call `_inbox_make_draft`** — keep the item in `needs_check` (`'capture_review'`) until an explicit human tap creates the draft supplier bill via `inbox.create_draft`.
      - Else (`receipt` / `handwritten` / `stock_photo`): validate mode schema and call `intake.apply_capture`.
+   - **Worker reader isolation:** `intake.next_jobs_for(limit, includeInbox, includeCapture)` claims ONLY item kinds whose reader is configured (`CAPTURE_READER=gemini` + `INBOX_READER=off` never claims or fails ordinary inbox items, and vice versa).
 4. **API Registry (`api/src/registry/capture.ts` + `api/src/registry/index.ts`):**
    - Wire all 7 ops with exact guards matching the SQL functions (`member_no_shop`, owner, `inbox.submit`, `inbox.process`).
    - Register `CAPTURE_ENTRIES` in `api/src/registry/index.ts`.
@@ -217,12 +220,13 @@ Ali explicitly asked that Capture screens be **friendly and marketing-friendly**
 ## 5. Slice 2 — WhatsApp Business Cloud API Adapter (`1580_capture_whatsapp.sql`)
 
 ### 5.1 Database Migration: `db/migrations/1580_capture_whatsapp.sql`
-1. **`public.whatsapp_sender_links`:**
-   - `company_id uuid NOT NULL`, `user_id uuid NOT NULL`, `phone_e164 text NOT NULL CHECK (phone_e164 ~ '^\+[1-9][0-9]{7,14}$')`, `active boolean NOT NULL DEFAULT true`, `verified_by uuid NOT NULL`, `verified_at timestamptz NOT NULL DEFAULT now()`, `created_at timestamptz NOT NULL DEFAULT now()`.
+1. **`public.whatsapp_sender_links` (proof of phone ownership required):**
+   - `company_id uuid NOT NULL`, `user_id uuid NOT NULL`, `phone_e164 text NOT NULL CHECK (phone_e164 ~ '^\+[1-9][0-9]{7,14}$')`, `status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'verified', 'revoked'))`, `active boolean NOT NULL DEFAULT true`, `verify_code_hash text`, `verify_expires_at timestamptz`, `verified_by uuid`, `verified_at timestamptz`, `created_at timestamptz NOT NULL DEFAULT now()`.
    - `PRIMARY KEY (company_id, user_id, phone_e164)`.
    - Foreign keys to `memberships (company_id, user_id)`.
-   - **Global active uniqueness:** `CREATE UNIQUE INDEX whatsapp_sender_links_active_phone_uidx ON public.whatsapp_sender_links (phone_e164) WHERE active;` — guarantees one WhatsApp number maps to **at most one active member in one company**.
-   - RLS enabled, **NO `app_user` grant**.
+   - **Global verified uniqueness:** `CREATE UNIQUE INDEX whatsapp_sender_links_verified_phone_uidx ON public.whatsapp_sender_links (phone_e164) WHERE status = 'verified' AND active;` — pending links are never globally unique and never receive documents (prevents phone hijacking).
+   - **Verification flow:** `app.whatsapp_sender_link_set` creates a `'pending'` link and returns a one-time 15-minute code (stored hashed). Only when that exact WhatsApp phone sends the code back via `POST /webhooks/whatsapp` does `auth.whatsapp_verify_link` flip `status = 'verified'`, set `verified_at`, and clear the code hash. Disabled/revoked members are rejected by `auth.whatsapp_resolve_sender`.
+   - RLS enabled, company-term deny-all policies (`USING/WITH CHECK (company_id = (SELECT app.current_company_id()) AND false)`), **NO `app_user` grant**.
 2. **`public.whatsapp_inbound_messages`:**
    - `provider_message_id text PRIMARY KEY`, `company_id uuid NOT NULL`, `inbox_item_id uuid`, `received_at timestamptz NOT NULL DEFAULT now()`.
    - RLS enabled, **NO `app_user` grant** (deduplicates Meta webhook retries idempotently).
@@ -310,7 +314,8 @@ Not built now. Designed to reuse Slice 2's infrastructure directly:
 ## 10. Meta Business Setup Checklist for Ali (Needed Only Before Turning Slice 2 Live)
 
 When you are ready to connect a real WhatsApp number (after Slice 2 merges):
-1. Create or open a **Meta Business Manager** account and a **Meta App** with the **WhatsApp** product enabled.
+1. Create or open a **Meta Business Manager** account, complete **Meta Business Verification**, add a **payment method**, and create a **Meta App** with the **WhatsApp** product enabled.
+   *(Note: inbound Capture messages are service replies, but outbound Slice 3 template reminders incur Meta per-template-message fees by country/category.)*
 2. Add and verify a dedicated **WhatsApp Business phone number** (cannot be the same active personal WhatsApp account on a phone).
 3. Create a **System User** in Business Manager and generate a **permanent access token** (`whatsapp_business_messaging`, `whatsapp_business_management`).
 4. Prepare 4 env values to place directly in `/etc/mosaid/mosaid.env` on the server (never paste them in chat or git):
