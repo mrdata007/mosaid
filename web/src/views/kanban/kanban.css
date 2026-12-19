@@ -29,7 +29,11 @@
   min-inline-size: 0;
 }
 
+/* Visual audit T1 (A2, 2026-12-18): when the number and date line and the status badge do not fit side by side, the
+   badge goes under them (at the end) instead of the number being cut to "DV-202…" */
 .o-kanban__line--end {
+  flex-wrap: wrap;
+  row-gap: var(--mo-s-1);
   align-items: flex-end;
   margin-block-start: auto;
 }
@@ -68,6 +72,20 @@
   text-overflow: ellipsis;
 }
 
+/* the written activity ("Activité planifiée") is never removed: when it does not fit beside the number and the date it
+   goes to the next line of the card, and only a line narrower than the words ends it with an ellipsis (A2) */
+.o-kanban__sub {
+  flex-wrap: wrap;
+  row-gap: var(--mo-s-1);
+}
+
+.o-kanban__sub > .o-activity-text {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
 .o-kanban__activity {
   flex: none;
   inline-size: var(--o-kanban-activity-w);
@@ -77,6 +95,7 @@
 .o-kanban .o-kanban__badge,
 .o-kanban__column .o-kanban__badge {
   flex: none;
+  margin-inline-start: auto;
   padding: var(--o-kanban-badge-pad-block) var(--o-kanban-badge-pad-inline);
   border-radius: var(--o-kanban-badge-radius);
   font-size: var(--o-kanban-badge-font);

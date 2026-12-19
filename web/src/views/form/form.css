@@ -1091,7 +1091,7 @@ a.o-smart {
 }
 @media (width < 48em) {
   .o-form-view[data-action-labels] .o-lines { max-inline-size: 100%; }
-  .o-form-view[data-action-labels] .o-form-crumbs__current { white-space: normal; overflow-wrap: anywhere; }
+  .o-form-view[data-action-labels] .o-form-crumbs__current { white-space: normal; overflow-wrap: normal; }
 }
 
 /* G7 (Ali 2026-11-30, ~894 px): the Enregistrer / Ignorer row of a changed record crowded and overlapped the smart
@@ -1153,13 +1153,15 @@ a.o-smart {
 
   .o-form-view .o-form-crumbs__current,
   .o-form-view[data-action-labels] .o-form-crumbs__current {
-    /* The full name is the sheet heading. Keep the repeated name in the toolbar short. */
+    /* The full name is the sheet heading. Keep the repeated name in the toolbar short: two lines at most, broken
+       between words only, then an ellipsis (visual audit T1, D02: "Brahi / m…" broke inside the name). */
     display: -webkit-box;
     -webkit-box-orient: vertical;
     -webkit-line-clamp: 2;
     flex: 1 1 0;
     white-space: normal;
-    overflow-wrap: anywhere;
+    overflow-wrap: normal;
+    word-break: normal;
   }
 
   .o-form-view .o-form-crumbs__row :is(.o-cp__gear, .o-form-dirty, .o-dropdown) {
@@ -1271,5 +1273,24 @@ a.o-smart {
       min-block-size: var(--mo-s-10);
       inline-size: 100%;
     }
+  }
+}
+
+/* Visual audit T1 (D02, 2026-12-18): on a narrow phone Nouveau, the parent, the gear and the save / discard icons left
+   the record's name about 30 px ("Bra / hi…"). The trail stays ONE line "Employés / Brahim Démo" (T3, E9 / A10), so the
+   name gets the room instead: the save / discard pair takes no space while it is hidden, and once it shows it wraps
+   under the name rather than squeezing it. The name keeps two lines at most, broken between words only. */
+@media (width < 30em) {
+  .o-form-view .o-form-dirty:not([data-visible]) {
+    display: none;
+  }
+
+  .o-form-view .o-form-crumbs__row:has(.o-form-dirty[data-visible]) {
+    flex-wrap: wrap;
+    row-gap: var(--mo-s-1);
+  }
+
+  .o-form-view .o-form-crumbs__row:has(.o-form-dirty[data-visible]) .o-form-crumbs__current {
+    flex: 1 1 calc(2 * var(--mo-s-10));
   }
 }

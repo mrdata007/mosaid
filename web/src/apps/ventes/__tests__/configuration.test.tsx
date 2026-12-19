@@ -86,11 +86,11 @@ describe('values', () => {
         { rateBp: 1000, label: 'Réduit', active: true },
         { rateBp: 1400, label: null, active: true },
         { rateBp: 2000, label: null, active: true },
-      ])).toBe('\u206620 %\u2069، \u206614 %\u2069 (غير معمول بها في 2026)، Réduit (\u206610 %\u2069)، معفى (\u20660 %\u2069)');
+      ])).toBe('\u206620\u00a0%\u2069، \u206614\u00a0%\u2069 (غير معمول بها في 2026)، Réduit (\u206610\u00a0%\u2069)، معفى (\u20660\u00a0%\u2069)');
       expect(vatRatesText([
         { rateBp: 2000, label: '20 %', active: true },
         { rateBp: 0, label: 'Exonéré (0 %)', active: true },
-      ])).toBe('\u206620 %\u2069، معفى (\u20660 %\u2069)');
+      ])).toBe('\u206620\u00a0%\u2069، معفى (\u20660\u00a0%\u2069)');
     } finally {
       await setLanguage(initial);
     }
@@ -98,9 +98,9 @@ describe('values', () => {
 
   it('keeps the actual rate when a company label contains a different whole or decimal percentage', () => {
     const zero = (label: string) => vatRatesText([{ rateBp: 0, label, active: true }]);
-    expect(zero('Remise 20 %')).toBe('Remise 20 % (0 %)');
-    expect(zero('Remise 10,0 %')).toBe('Remise 10,0 % (0 %)');
-    expect(zero('Remise 10.0%')).toBe('Remise 10.0% (0 %)');
+    expect(zero('Remise 20 %')).toBe('Remise 20\u00a0% (0\u00a0%)');
+    expect(zero('Remise 10,0 %')).toBe('Remise 10,0\u00a0% (0\u00a0%)');
+    expect(zero('Remise 10.0%')).toBe('Remise 10.0% (0\u00a0%)');
     expect(zero('Exonération 0\u00a0%')).toBe('Exonération 0\u00a0%');
     expect(vatRatesText([{ rateBp: 1000, label: 'TVA 10%', active: true }])).toBe('TVA 10%');
   });
@@ -110,10 +110,10 @@ describe('values', () => {
     const custom = { rateBp: 1000, label: 'قطاع \u0662', active: true };
     try {
       await setLanguage('fr');
-      expect(vatRatesText([custom])).toBe('\u2068قطاع 2\u2069 (10 %)');
+      expect(vatRatesText([custom])).toBe('\u2068قطاع 2\u2069 (10\u00a0%)');
       await setLanguage('ar');
-      expect(vatRatesText([custom])).toBe('قطاع 2 (\u206610 %\u2069)');
-      expect(vatRatesText([{ rateBp: 0, label: 'Remise 20 %', active: true }])).toBe('\u2068Remise 20 %\u2069 (\u20660 %\u2069)');
+      expect(vatRatesText([custom])).toBe('قطاع 2 (\u206610\u00a0%\u2069)');
+      expect(vatRatesText([{ rateBp: 0, label: 'Remise 20 %', active: true }])).toBe('\u2068Remise 20\u00a0%\u2069 (\u20660\u00a0%\u2069)');
       expect(vatRatesText([{ rateBp: 1000, label: 'نسبة \u06f1\u06f0\u066a', active: true }])).toBe('\u2068نسبة 10\u066a\u2069');
       expect(custom.label).toBe('قطاع \u0662');
     } finally {
@@ -130,7 +130,7 @@ describe('values', () => {
         { rateBp: 550, label: null, active: true },
         { rateBp: 700, label: null, active: false },
       ]),
-    ).toBe('20 %, 14 % (plus en vigueur en 2026), 5,5 % (plus en vigueur en 2026), Exonéré (0 %)');
+    ).toBe('20\u00a0%, 14\u00a0% (plus en vigueur en 2026), 5,5\u00a0% (plus en vigueur en 2026), Exonéré (0\u00a0%)');
     expect(vatRatesText([{ rateBp: 700, label: null, active: false }])).toBe('Aucun taux actif');
   });
 });
