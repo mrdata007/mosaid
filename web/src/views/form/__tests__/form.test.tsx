@@ -1,4 +1,4 @@
-import { mePermissions } from '@erp/contract';
+import { mePermissions, planStatus } from '@erp/contract';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createQueryClient } from '../../../api/query';
 import { fixture, fixtureTransport } from '../../../api/transport';
 import { chatterServer } from '../../../apps/chatter-fixtures';
-import { companyServer } from '../../../apps/fixtures';
+import { companyServer, demoPlan } from '../../../apps/fixtures';
 import { draftFromSale } from '../../../apps/ventes/order-copy';
 import { lineToFix } from '../../../apps/ventes/devis.form';
 import { DEMO_CUSTOMERS, demoQuote, demoQuotes, quotesFixture, salesServer } from '../../../apps/ventes/fixtures';
@@ -23,9 +23,9 @@ const VIEWS: ViewRenderers = {
   form: (p) => (p.action.form && p.recordId ? <FormView def={p.action.form} recordId={p.recordId} /> : null),
 };
 
-function renderForm(path: string, seed = [demoQuote('draft')], routes = {}, permissions = ['sales.view', 'sales.manage']) {
+function renderForm(path: string, seed = [demoQuote('draft')], routes = {}, permissions = ['sales.view', 'sales.manage'], access: 'full' | 'read_only' = 'full') {
   const server = salesServer(seed);
-  const transport = fixtureTransport([fixture(mePermissions, permissions), quotesFixture(), ...server.entries, ...chatterServer().entries, ...companyServer()], {
+  const transport = fixtureTransport([fixture(planStatus, demoPlan({ access })), fixture(mePermissions, permissions), quotesFixture(), ...server.entries, ...chatterServer().entries, ...companyServer()], {
     'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
     ...routes,
   });
@@ -49,6 +49,14 @@ const lineRows = () => screen.getAllByRole('row').filter((r) => r.classList.cont
 beforeEach(() => vi.restoreAllMocks());
 
 describe('form: read and states', () => {
+  it('read-only company: workflow buttons and Nouveau are greyed with the reason, Aperçu stays', async () => {
+    renderForm(path(), [demoQuote('draft')], {}, ['sales.view', 'sales.manage'], 'read_only');
+    expect(await screen.findByRole('button', { name: 'Confirmer' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Nouveau' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Aperçu' })).toBeEnabled();
+    expect(screen.getByText("Lecture seule : impossible d'ajouter ou de modifier.")).toBeInTheDocument();
+  });
+
   it('draft quote: title, statusbar on Devis, customer read-only once saved, lines and server totals', async () => {
     renderForm(path());
     expect(await screen.findByRole('heading', { level: 1, name: 'Devis' })).toBeInTheDocument();

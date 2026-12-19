@@ -13,7 +13,7 @@ import { Statusbar } from '../form/Statusbar';
 import { RecordTotals, type AmountRow } from './Bureau';
 import './desk.css';
 
-type Option = { id: string; name: ReactNode; run: () => void; danger?: boolean };
+type Option = { id: string; name: ReactNode; run: () => void; danger?: boolean; disabled?: boolean };
 type Preview = { id: string; name: string; number: string | null; status: string };
 
 const icons = {
@@ -218,11 +218,11 @@ export default function RecordDesk<R,D,L>(p: Props<R,D,L>) {
         <Statusbar actions={[]} steps={[...def.steps, ...def.extraSteps.filter(s => s.id === status)]}
           current={status} busy={p.busy} onAction={() => {}} />
         <div className="o-desk-tools">
-          {primary && <button type="button" className="o-btn o-btn--primary" disabled={p.busy} onClick={primary.run}>{primary.name}</button>}
+          {primary && <button type="button" className="o-btn o-btn--primary" disabled={p.busy || primary.disabled} onClick={primary.run}>{primary.name}</button>}
           <Dropdown label={t('actions')} button={<Icon name="dots" />} buttonClassName="o-btn o-btn--secondary" menuClassName="o-menu" align="end">
             {close => <>
               <button className="o-menu__item" type="button" role="menuitem" onClick={() => { close(); p.details(); }}>{t('bureau.details')}</button>
-              {p.choices.map(x => <button className="o-menu__item" key={x.id} type="button" role="menuitem" disabled={p.busy}
+              {p.choices.map(x => <button className="o-menu__item" key={x.id} type="button" role="menuitem" disabled={p.busy || x.disabled}
                 data-destructive={x.danger || undefined} onClick={() => { close(); x.run(); }}>{x.name}</button>)}
             </>}
           </Dropdown>

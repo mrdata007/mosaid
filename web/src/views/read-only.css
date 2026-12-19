@@ -1,0 +1,5 @@
+.o-read-only-note {
+  margin: 0;
+  padding: var(--mo-s-2) var(--mo-s-4);
+  color: var(--o-color-muted);
+}

@@ -63,7 +63,7 @@ export function PurchaseHistoryDialog({ rec, onClose }: { rec: Product; onClose:
   );
 }
 
-const historyAction: FormAction<Product> = { id: 'purchaseHistory', labelKey: k('title'), needs: ['purchases.view'], dialog: PurchaseHistoryDialog };
+const historyAction: FormAction<Product> = { id: 'purchaseHistory', labelKey: k('title'), needs: ['purchases.view'], reads: true, dialog: PurchaseHistoryDialog };
 
 /** The product form of Achats: the Ventes one with "Historique des achats" first in the gear. */
 export const ACHATS_PRODUIT_FORM: FormDef<Product, unknown> = {

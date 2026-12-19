@@ -16,8 +16,8 @@ import { ListView } from '../ListView';
 const VIEWS: ViewRenderers = { list: (p) => <ListView {...p} /> };
 const PERMS = ['sales.view', 'sales.manage'];
 
-function renderList(path = '/a/ventes/devis', ops: FixtureEntry[] = [quotesFixture()], isOwner = true, permissions = PERMS) {
-  const transport = fixtureTransport([fixture(mePermissions, permissions), fixture(planStatus, demoPlan({ isOwner })), ...ops], {
+function renderList(path = '/a/ventes/devis', ops: FixtureEntry[] = [quotesFixture()], isOwner = true, permissions = PERMS, access: 'full' | 'read_only' = 'full') {
+  const transport = fixtureTransport([fixture(mePermissions, permissions), fixture(planStatus, demoPlan({ isOwner, access })), ...ops], {
     'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
   });
   const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
@@ -210,6 +210,13 @@ describe('search', () => {
     await user.type(await screen.findByRole('combobox', { name: 'Rechercher…' }), 'Personne{Enter}');
     await user.click(await screen.findByRole('button', { name: 'Nouveau' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/a/ventes/devis/new'));
+  });
+
+  it('greys Nouveau and says why for a read-only company', async () => {
+    renderList('/a/ventes/devis', [quotesFixture()], true, PERMS, 'read_only');
+    expect(await screen.findByRole('button', { name: 'Nouveau' })).toBeDisabled();
+    expect(screen.getByText("Lecture seule : impossible d'ajouter ou de modifier.")).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Nouveau' })).toBeNull();
   });
 
   it('keeps the reset action without offering creation to a read-only user', async () => {

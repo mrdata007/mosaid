@@ -13,6 +13,7 @@
   "revenueTotal": "Revenu attendu",
   "emptyMonth": "Aucune commande sur cette période · {{period}}",
   "resetMonth": "Toutes les dates",
+  "readOnlyNote": "Lecture seule : impossible d'ajouter ou de modifier.",
   "bureau": {
     "find": "Nom ou numéro",
     "noMatch": "Aucun résultat sur cette page",

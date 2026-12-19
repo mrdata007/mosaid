@@ -19,6 +19,7 @@ import { i18n } from '../../i18n';
 import { useLabel, usePermissions } from '../../shell/context';
 import { bureauView, DocumentFrame, RecordTotals } from '../bureau/Bureau';
 import { ControlPanel } from '../ControlPanel';
+import { ReadOnlyNote, useReadOnly, writes } from '../read-only';
 import { Dropdown } from '../Dropdown';
 import { Dialog } from '../dialog/Dialog';
 import { BuildingIcon, CameraPlusIcon, CaretDownIcon, ChevronIcon, FlaskIcon, GearIcon, MoreIcon, InOutIcon, InvoiceIcon, LockIcon, PersonIcon, RefreshIcon, SalesIcon, SaveIcon, StarIcon, SwapIcon, TruckIcon } from '../icons';
@@ -83,6 +84,7 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
   const { t } = useTranslation('views');
   const label = useLabel();
   const granted = usePermissions();
+  const readOnly = useReadOnly();
   const a = useAction();
   const client = useApiClient();
   const session = useSession();
@@ -279,7 +281,7 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
   // a form with server steps (useSteps) calls its hook on every render (the def never changes for a screen)
   const serverSteps = def.useSteps?.(rec);
   const steps = [...(serverSteps ?? def.steps), ...def.extraSteps.filter((s) => s.id === status)];
-  const stepRun = rec && def.stepTo && editable ? def.stepTo(rec) : null;
+  const stepRun = rec && def.stepTo && editable && !readOnly ? def.stepTo(rec) : null;
   async function moveTo(stepId: string) {
     if (!stepRun || actionBusyRef.current) return;
     if (dirty && !validateDraft()) return;
@@ -320,6 +322,7 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
   const overflow = phone && !showStubs() ? actions.filter((x) => x !== main && x !== second) : [];
   const barActions = actions.filter((x) => !overflow.includes(x));
   const menuActions = [...overflow, ...gear];
+  const blocked = (x: FormAction<unknown>) => readOnly && writes(x);
   const title = def.title(rec) ?? t('form.newTitle');
   const savedDraft = rec && !dirty && !showStubs() ? def.savedDraft?.(rec) : null;
   const breadcrumb = savedDraft ? label(savedDraft.status) : title;
@@ -402,12 +405,12 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
             change={change} error={errors.lines}
             editable={editable && grants(granted, def.document.editNeeds)}
             primary={dirty && grants(granted, def.document.editNeeds)
-              ? { id: 'save', name: t('form.save'), run: () => void save() }
-              : primary ? { id: primary.id, name: label(primary.labelKey), run: () => press(primary) } : null}
+              ? { id: 'save', name: t('form.save'), disabled: readOnly, run: () => void save() }
+              : primary ? { id: primary.id, name: label(primary.labelKey), disabled: blocked(primary), run: () => press(primary) } : null}
             choices={[
               ...(dirty ? [{ id: 'discard', name: t('form.discard'), run: discard }] : []),
               ...[...actions.filter(x => x !== primary), ...gear].filter(x => !x.stub).map(x => ({
-                id: x.id, name: x.labelAs ? <x.labelAs rec={rec} /> : label(x.labelKey), run: () => press(x), danger: x.destructive,
+                id: x.id, name: x.labelAs ? <x.labelAs rec={rec} /> : label(x.labelKey), run: () => press(x), danger: x.destructive, disabled: blocked(x),
               })),
             ]}
             details={() => showDetails(true)}
@@ -417,6 +420,7 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
               </div>
             )}
             notices={<>
+              {readOnly && <ReadOnlyNote />}
               {failure !== null && <ErrorState error={failure} message={failureText ?? undefined} shape={failureText ? 'warn' : 'danger'} />}
               {banner && <p className="o-form-banner" role="status" data-tone={banner.tone}>{banner.text ?? label(banner.labelKey)}</p>}
               {def.draftNotice && <def.draftNotice draft={current} rec={rec} />}
@@ -429,9 +433,15 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
         start={
           <>
             {!def.createStub && !(taskMenu && isNew) && grants(granted, a.action.list?.createNeeds ?? (typeof def.editNeeds === 'function' ? def.editNeeds(null) : def.editNeeds) ?? []) ? (
+              readOnly ? (
+                <button type="button" className="o-btn o-btn--outline" disabled>
+                  {t('new')}
+                </button>
+              ) : (
               <Link className={isNew && !savingForm ? 'o-btn o-btn--primary' : 'o-btn o-btn--outline'} to={def.newPath ?? `${listPath}/new`}>
                 {t('new')}
               </Link>
+              )
             ) : (
               showStubs() && (
                 <button type="button" className="o-btn o-btn--outline" aria-disabled="true">
@@ -460,7 +470,7 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
                           className="o-menu__item"
                           data-destructive={(taskMenu || overflow.includes(x)) && x.destructive || undefined}
                           aria-disabled={x.stub || undefined}
-                          disabled={busy || (x.requiresClean && dirty)}
+                          disabled={busy || blocked(x) || (x.requiresClean && dirty)}
                           title={x.requiresClean && dirty ? t('actionsMenu.saveBeforeAction') : undefined}
                           onClick={() => {
                             if (x.stub) return;
@@ -475,7 +485,7 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
                   </Dropdown>
                 )}
                 <span className="o-form-dirty" data-visible={dirty || isNew || undefined}>
-                  <button type="button" className={savingForm ? 'o-btn o-btn--primary' : 'o-form-dirty__btn'} aria-label={saveLabel} title={saveLabel} disabled={(!dirty && !isNew) || !editable} onClick={() => void save()}>
+                  <button type="button" className={savingForm ? 'o-btn o-btn--primary' : 'o-form-dirty__btn'} aria-label={saveLabel} title={saveLabel} disabled={(!dirty && !isNew) || !editable || readOnly} onClick={() => void save()}>
                     <SaveIcon />{(savingForm || showActionLabels) && saveLabel}
                   </button>
                   <button type="button" className="o-form-dirty__btn" aria-label={t('form.discard')} title={t('form.discard')} disabled={(!dirty && !isNew) || busy} onClick={discard}>
@@ -530,10 +540,12 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
       />
       <div className="o-content">
         <div className="o-form-bg">
+        {readOnly && <ReadOnlyNote />}
         {(steps.length > 0 || actions.length > 0 || (rec !== null && def.statusLinks !== undefined)) && (
           <Statusbar
             links={rec !== null && !busy && def.statusLinks ? <def.statusLinks rec={rec} /> : null}
             actions={barActions}
+            blocked={blocked}
             primaryId={taskMenu || pinSave ? primary?.id ?? null : undefined}
             steps={steps}
             current={status}

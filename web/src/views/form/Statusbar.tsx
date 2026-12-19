@@ -11,6 +11,7 @@ export function Statusbar<R>({
   steps,
   current,
   busy,
+  blocked,
   onAction,
   onStep,
 }: {
@@ -20,6 +21,8 @@ export function Statusbar<R>({
   steps: Step[];
   current: string;
   busy: boolean;
+  /** Greyed for another reason than a running action (read-only company). */
+  blocked?: ((a: FormAction<R>) => boolean) | undefined;
   onAction: (a: FormAction<R>) => void;
   /** Steps are buttons (e.g. CRM stages): a click moves the record there. */
   onStep?: ((stepId: string) => void) | undefined;
@@ -57,7 +60,7 @@ export function Statusbar<R>({
             className={(primaryId === undefined ? a.primary : primaryId === a.id) ? 'o-btn o-btn--primary' : 'o-btn o-btn--secondary'}
             // a stub is inert, except one that opens a preview screen (V9 e-mail composer, replica build only)
             aria-disabled={(a.stub && !a.opens) || undefined}
-            disabled={busy}
+            disabled={busy || blocked?.(a)}
             onClick={() => (!a.stub || a.opens) && onAction(a)}
           >
             {label(a.labelKey)}

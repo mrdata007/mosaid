@@ -158,6 +158,8 @@ export interface FormAction<R> {
   labelAs?: ComponentType<{ rec: R }>;
   primary?: boolean;
   destructive?: boolean;
+  /** Writes nothing: stays open for a read-only company (pdf, preview and "print..." ids do without saying so). */
+  reads?: boolean;
   /** Gear actions that must operate on the exact saved record on screen. */
   requiresClean?: boolean;
   /** Drawn only in replica builds; never fakes the action. */
