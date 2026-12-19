@@ -69,7 +69,7 @@ test.describe('M-PT-01 / 02 site day', () => {
     await page.getByRole('button', { name: 'Ajouter un journalier' }).click();
     const dialog = page.getByRole('dialog', { name: 'Ajouter un journalier' });
     await dialog.getByLabel('Nom et prénom').fill('Driss Kabbaj');
-    await dialog.getByLabel('N° de CIN').fill('BK556677');
+    await dialog.getByLabel('N° de CIN (facultatif)').fill('BK556677');
     await dialog.getByLabel('Métier').selectOption('Coffreur');
     await dialog.getByLabel('Photo du visage').setInputFiles({ name: 'visage.png', mimeType: 'image/png', buffer: PNG });
     await dialog.getByLabel('Photo de la carte (CIN)').setInputFiles({ name: 'carte.png', mimeType: 'image/png', buffer: PNG });

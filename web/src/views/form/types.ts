@@ -429,6 +429,8 @@ export interface FormDef<R, D, L = unknown> {
   /** Steps shown only when the record is in them (e.g. refused / expired at the end). */
   extraSteps: Step[];
   actions: (rec: R | null, ctx: FormContext) => FormAction<R>[];
+  /** Only the first permitted `primary` action is drawn as the primary button; the next ones are secondary. */
+  onePrimary?: boolean;
   /**
    * After a 409 already_decided: what became of the record (read again from the server). Returns the
    * text to show (already translated), e.g. "already confirmed: sales order BC-2026-0087", or null.

@@ -5,6 +5,7 @@
 // The ID card photo is never shown here: only the server's identity status.
 import { WORKER_TRADES, type OpInput, type OpOutput, type workersList, type workersSave } from '@erp/contract';
 import { moneyInput, parseMoney, normalizeDigits } from '../../views/form/parse';
+import { tradeLabel } from '../../i18n/trade-label';
 import type { ListQueryLike } from '../../views/search/model';
 import { localPage, type LocalPage } from '../../views/list/types';
 
@@ -114,8 +115,8 @@ export function filterWorkers(all: readonly Worker[], filters: readonly string[]
 /** workers.list answers the whole set: filters, search, sort and the page are cut here. */
 export function workersPage(all: readonly Worker[], query: ListQueryLike): LocalPage<Worker> {
   return localPage(filterWorkers(all, query.filters), query, {
-    search: { name: (w) => w.displayName, trade: (w) => w.trade, site: (w) => w.siteName ?? '' },
-    sort: { name: (w) => w.displayName, trade: (w) => w.trade, site: (w) => w.siteName ?? '', hiredOn: (w) => w.hiredOn ?? '' },
+    search: { name: (w) => w.displayName, trade: (w) => `${w.trade} ${tradeLabel(w.trade)}`, site: (w) => w.siteName ?? '' },
+    sort: { name: (w) => w.displayName, trade: (w) => tradeLabel(w.trade), site: (w) => w.siteName ?? '', hiredOn: (w) => w.hiredOn ?? '' },
   });
 }
 

@@ -350,6 +350,18 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
     </div>
   );
 
+  const hinted = def.selectionHint && selected.size === 0 && rows.length > 0
+    ? def.selectionActions.filter((s) => !s.stub && grants(granted, s.needs ?? []))
+    : [];
+  const selectionHint = def.selectionHint && hinted.length > 0 && (
+    <div className="o-selection-hint">
+      {hinted.map((s) => (
+        <button key={s.id} type="button" className="o-btn o-btn--primary" disabled aria-describedby={`${def.key}-hint`}>{label(s.labelKey)}</button>
+      ))}
+      <p id={`${def.key}-hint`}>{label(def.selectionHint)}</p>
+    </div>
+  );
+
   let body;
   if (pending) body = <Loading rows={5} />;
   else if (q.isError) body = <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
@@ -533,6 +545,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
       ) : <def.banner />)}
       <div className="o-content">
         {readOnly && (hasCreate || hasImport || def.selectionActions.length > 0) && <ReadOnlyNote />}
+        {selectionHint}
         {body}
         {phone && page && !groupBy && !q.isError && (
           <div className="o-mobile-pager"><Pager page={a.state.page} pageSize={def.pageSize} total={page.total} label={a.crumbs[0]?.label ?? ''} onPage={(p) => a.setState({ ...a.state, page: p })} /></div>

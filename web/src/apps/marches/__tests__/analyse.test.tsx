@@ -176,7 +176,8 @@ describe('M-MP-60 Analyse', () => {
   it('Anciens résultats: add one (event kept for the retry), paste two (all or nothing), delete one', async () => {
     const { user, calls } = renderAt('/a/marches/analyse?tab=anciens', { first: [failure(marchesRecoHistorySave, 503, 'internal')] });
     expect(await screen.findByText('Réfection de la voirie du quartier Bettana')).toBeInTheDocument();
-    await user.click(screen.getByRole('button', { name: 'Nouveau' }));
+    await user.click(screen.getByRole('button', { name: 'Ajouter' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Saisir un de mes anciens résultats' }));
     const d = await screen.findByRole('dialog', { name: 'Nouvel ancien résultat' });
     await user.click(within(d).getByRole('button', { name: 'Enregistrer' }));
     expect(within(d).getByRole('alert')).toHaveTextContent('Date du résultat : jj/mm/aaaa.');
@@ -195,7 +196,8 @@ describe('M-MP-60 Analyse', () => {
     expect(second!.fields).toMatchObject({ amountsBasis: 'ttc', result: 'gagne' });
     expect(await screen.findByText('Trottoirs du centre')).toBeInTheDocument();
     // paste
-    await user.click(screen.getByRole('button', { name: 'Coller depuis un tableur' }));
+    await user.click(screen.getByRole('button', { name: 'Ajouter' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Coller depuis un tableur' }));
     const p = await screen.findByRole('dialog', { name: 'Coller des anciens résultats' });
     const area = within(p).getByLabelText('Lignes collées');
     await user.click(area);
@@ -217,13 +219,26 @@ describe('M-MP-60 Analyse', () => {
     noRawKeys();
   });
 
+  it('Anciens résultats: one Ajouter button asks how; a public result and a PV extract open from it', async () => {
+    const { user } = renderAt('/a/marches/analyse?tab=anciens');
+    await screen.findByText('Réfection de la voirie du quartier Bettana');
+    await user.click(screen.getByRole('button', { name: 'Ajouter' }));
+    expect(screen.getAllByRole('menuitem')).toHaveLength(4);
+    await user.click(screen.getByRole('menuitem', { name: 'Saisir un résultat public du portail' }));
+    const d = await screen.findByRole('dialog', { name: 'Ajouter un résultat public' });
+    await user.click(within(d).getByRole('button', { name: 'Annuler' }));
+    await user.click(screen.getByRole('button', { name: 'Ajouter' }));
+    await user.click(screen.getByRole('menuitem', { name: 'Importer un extrait de PV' }));
+    expect(await screen.findByLabelText('Extrait de PV (PDF, Word ou HTML)')).toBeInTheDocument();
+  });
+
   it('without tenders.manage: the analysis is read, no Nouveau / Coller / Modifier / Supprimer', async () => {
     const { user } = renderAt('/a/marches/analyse', { role: 'checker' });
     expect(await screen.findByText('En tout : 4 gagnés sur 12 décidés.')).toBeInTheDocument();
     await user.click(tab('Anciens résultats'));
     expect(await screen.findByText('Seul un responsable des marchés peut ajouter ou modifier des résultats.')).toBeInTheDocument();
     expect(await screen.findByText('Réfection de la voirie du quartier Bettana')).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Nouveau' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Ajouter' })).toBeNull();
     expect(screen.queryByRole('button', { name: /^Options pour/ })).toBeNull();
   });
 

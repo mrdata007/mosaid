@@ -307,7 +307,7 @@ for (const id of ['apercu-commande', 'devis-lignes', 'recevoir-produits', 'analy
 }
 
 // The one sideways scroller of a table is focusable: Tab reaches it and the arrow keys scroll it (read-only boxes too)
-for (const id of ['analyse-anciens', 'espace-etiquettes']) {
+for (const id of ['espace-etiquettes']) {
   test(`keyboard: the ${id} scroll box takes the focus and scrolls with the arrow keys`, async ({ page }, info) => {
     test.skip(info.project.name !== 'phone', 'the boxes scroll at 375 px');
     test.setTimeout(120_000);

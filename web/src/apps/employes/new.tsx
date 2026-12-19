@@ -15,6 +15,7 @@ import { Breadcrumbs } from '../../shell/ActionPage';
 import { leaveTo } from '../../shell/trail-steps';
 import { ControlPanel } from '../../views/ControlPanel';
 import { ErrorState } from '../../views/states/states';
+import { tradeLabel, tradeValue } from '../../i18n/trade-label';
 import { FacePicker, Field, uploadFace } from '../parametres/ui';
 import { WORKER_KINDS, WORKER_TRADES, workerCreateInput } from './logic';
 import '../../views/bureau/bureau.css';
@@ -33,7 +34,7 @@ export function NewEmployeePage() {
   const uploaded = useRef<string | null>(null);
   const [name, setName] = useState('');
   const job = useLocation().state?.job;
-  const [trade, setTrade] = useState<string>(() => typeof job?.trade === 'string' ? job.trade.slice(0, 60) : '');
+  const [trade, setTrade] = useState<string>(() => typeof job?.trade === 'string' ? tradeLabel(job.trade.slice(0, 60)) : '');
   const [kind, setKind] = useState<string>(() => WORKER_KINDS.find((k) => k === job?.kind) ?? 'journalier');
   const [face, setFace] = useState<File | null>(null);
   // a new key empties the file input when the picked photo is removed
@@ -54,7 +55,7 @@ export function NewEmployeePage() {
     setFailure(null);
     try {
       const facePhotoPath = face ? (uploaded.current ??= await uploadFace(session.transport, fileId, face)) : PHOTO_PLACEHOLDER_FACE;
-      const out = await client.callOp(workersSave, workerCreateInput({ displayName: name, trade, workerKind: kind, facePhotoPath }));
+      const out = await client.callOp(workersSave, workerCreateInput({ displayName: name, trade: tradeValue(trade), workerKind: kind, facePhotoPath }));
       await queryClient.invalidateQueries();
       navigate(`/a/employes/employes/${encodeURIComponent(out.id)}`, { replace: true });
     } catch (e) {
@@ -97,7 +98,7 @@ export function NewEmployeePage() {
                   <input id={ids.trade} className="o-field__input" list={`${ids.trade}-list`} value={trade} disabled={busy} maxLength={60} onChange={(e) => setTrade(e.target.value)} />
                   <datalist id={`${ids.trade}-list`}>
                     {WORKER_TRADES.map((x) => (
-                      <option key={x} value={x} />
+                      <option key={x} value={tradeLabel(x)} />
                     ))}
                   </datalist>
                 </Field>

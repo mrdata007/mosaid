@@ -40,7 +40,7 @@ function TaskCard({ t }: { t: Card }) {
         <Link className="o-pj-card__title" to={`/a/projet/taches/${t.id}`}>
           {t.title}
         </Link>
-        {t.priority === 1 && <span className="o-pj-card__high" role="img" aria-label={label(pk('priority.1'))} title={label(pk('priority.1'))} />}
+        {t.priority === 1 && <span className="o-pj-card__high">{label(pk('priority.1'))}</span>}
       </div>
       {t.deadline && (
         <span className="o-pj-card__muted" dir="ltr">
