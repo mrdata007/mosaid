@@ -100,7 +100,8 @@ describe('Voix card', () => {
     const bar = screen.getByRole('meter', { name: /dépense vocale/i });
     expect(bar).toHaveAttribute('aria-valuenow', '20');
     expect(bar).toHaveAttribute('data-level', 'ok');
-    expect(screen.getByText(/0,40 USD sur 2,00 USD/)).toBeInTheDocument();
+    expect(screen.getByText('20 % du plafond du mois utilisé')).toBeInTheDocument();
+    expect(screen.queryByText(/USD/)).toBeNull();
     expect(calls('company.set_voice')).toHaveLength(0);
   });
 

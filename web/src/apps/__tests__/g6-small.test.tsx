@@ -58,11 +58,11 @@ describe('G6 read-only screens say why they are empty, not "Cliquez sur Nouveau"
   }
 });
 
-describe('G6 Coûts IA / voice spend: the unit is named', () => {
-  it('voice spend says USD in both languages (no bare $)', () => {
-    expect(fr('parametres:voice.spendAmount' as LabelKey)).toBe('{{spent}} USD sur {{cap}} USD');
-    expect(arParametres.voice.spendAmount).toContain('USD');
-    expect(arParametres.voice.spendAmount).not.toContain('$');
+describe('G6 Coûts IA / voice spend: no foreign amount on the voice card', () => {
+  it('voice spend is a share of the cap in both languages (A-15: no USD, no bare $)', () => {
+    expect(fr('parametres:voice.spendShare' as LabelKey)).toBe('{{pct}} % du plafond du mois utilisé');
+    expect(arParametres.voice.spendShare).toContain('{{pct}} %');
+    expect(arParametres.voice.spendShare).not.toMatch(/USD|\$/);
   });
 });
 
