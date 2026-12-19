@@ -22,6 +22,7 @@ import { qtyInput } from '../../views/form/parse';
 import { showStubs } from '../../views/replica';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
 import { grants } from '../permissions';
+import { initialsOf } from '../pointage/initials';
 import type { LabelKey } from '../registry';
 import { minutesText, RUN_STATE, runCode, runRef, runRefusalText, useRun, type Run } from './ordres';
 
@@ -339,7 +340,21 @@ export function AtelierPage() {
                 {steps.map((s) => (
                   <li key={s.stepId} className="o-fab-run__step" data-busy={s.people.length > 0 || undefined}>
                     <span className="o-fab-run__step-name">{s.name}</span>
-                    <span className="o-fab-run__people">{s.people.length > 0 ? s.people.join(', ') : tf('atelier.nobody')}</span>
+                    <span className="o-fab-run__people">
+                      {s.people.length === 0 ? (
+                        <>
+                          <span className="o-fab-run__initials" data-empty aria-hidden="true" />
+                          <span className="o-sr-only">{tf('atelier.nobody')}</span>
+                        </>
+                      ) : (
+                        s.people.map((name, i) => (
+                          <span key={i} className="o-fab-run__person">
+                            <span className="o-fab-run__initials" aria-hidden="true">{initialsOf(name)}</span>
+                            <bdi>{name}</bdi>
+                          </span>
+                        ))
+                      )}
+                    </span>
                   </li>
                 ))}
               </ol>

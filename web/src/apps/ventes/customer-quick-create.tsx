@@ -16,8 +16,10 @@ import { useApiClient } from '../../api/query';
 import { Dialog } from '../../views/dialog/Dialog';
 import type { Many2OneSource, Option } from '../../views/form/types';
 import { useToast } from '../../views/states/states';
+import { BuildingIcon, PersonIcon } from '../../views/icons-nav';
 import { createInput, invoiceNeedText, legalIdErrors, legalIdFieldHint, type CustomerDraft } from './clients.form';
 import { normalizeNumberText } from '../../views/form/parse';
+import './customer-quick-create.css';
 
 const blank = (name: string): CustomerDraft => ({
   isNew: true,
@@ -117,8 +119,9 @@ export function useCustomerQuickCreate(onCreated: (option: Option) => void): { o
         <fieldset className="o-quick-client__kind">
           <legend className="o-field__label">{t('clientForm.kind')}</legend>
           {(['company', 'individual'] as const).map((k) => (
-            <label key={k}>
+            <label key={k} className="o-quick-client__tile">
               <input type="radio" name={`${ids}-kind`} checked={draft.kind === k} disabled={busy} onChange={() => set(k === 'individual' ? { kind: k, ice: '' } : { kind: k })} />
+              {k === 'company' ? <BuildingIcon /> : <PersonIcon />}
               {t(`clientForm.${k}`)}
             </label>
           ))}

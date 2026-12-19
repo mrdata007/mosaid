@@ -149,32 +149,32 @@ test.describe('phone hint on a computer', () => {
 
   test('install targets give the desktop guide link a full control height', async ({ page }) => {
     await open(page, '/a/inventaire/stock', STOREKEEPER);
-    const link = page.locator('[data-phone-hint="unavailable"]').first().getByRole('link');
+    const link = page.locator('[data-phone-hint="also"]').first();
     await expect(link).toBeVisible();
     expect((await link.boundingBox())!.height).toBeGreaterThanOrEqual(44);
   });
 
-  test('French: the scan spot says to use the phone app, and links to the guide', async ({ page }) => {
+  test('French: the scan spot says in one small line it is also on the phone, and links to the guide', async ({ page }) => {
     await open(page, '/a/inventaire/stock', STOREKEEPER);
-    const hint = page.locator('[data-phone-hint="unavailable"]').first();
+    const hint = page.locator('[data-phone-hint="also"]').first();
     await expect(hint).toBeVisible();
-    await expect(hint).toContainText('Cette fonction s’utilise avec l’application Mosaid sur votre téléphone.');
+    await expect(hint).toContainText('Scanner : aussi disponible sur le téléphone');
     await expect(hint).toHaveScreenshot('phone-hint-fr.png');
-    await hint.getByRole('link', { name: 'Installer sur le téléphone' }).click();
+    await hint.click();
     await expect(page).toHaveURL(/\/installer$/);
   });
 
   test('Arabic: same hint, right to left', async ({ page }) => {
     await open(page, '/a/inventaire/stock?lang=ar', STOREKEEPER);
-    const hint = page.locator('[data-phone-hint="unavailable"]').first();
+    const hint = page.locator('[data-phone-hint="also"]').first();
     await expect(hint).toBeVisible();
-    await expect(hint).toContainText('تُستعمل هذه الميزة مع تطبيق Mosaid على هاتفك.');
+    await expect(hint).toContainText('مسح الرمز متاح أيضًا على الهاتف');
     await expect(hint).toHaveScreenshot('phone-hint-ar.png');
   });
 
   test('motion is off under reduced motion', async ({ page }) => {
     await open(page, '/a/inventaire/stock', STOREKEEPER);
-    const names = await page.locator('[data-phone-hint] .mo-phone-hint__icon').first().evaluate((el) => [getComputedStyle(el).animationName, getComputedStyle(el.parentElement!).animationName]);
+    const names = await page.locator('[data-phone-hint] svg').first().evaluate((el) => [getComputedStyle(el).animationName, getComputedStyle(el.parentElement!).animationName]);
     expect(names).toEqual(['none', 'none']);
   });
 });

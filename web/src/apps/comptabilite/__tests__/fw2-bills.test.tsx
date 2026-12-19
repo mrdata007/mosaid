@@ -62,30 +62,41 @@ describe('FW2 MOS-UX-007: a duplicate supplier number', () => {
   it('the saved draft says which bill already carries the number, with a link to it and the way out', async () => {
     const { user, router } = renderAt(`${BILLS}/${DUPLICATE_BILLS.draft}`);
     const notice = await screen.findByTestId('bill-duplicate');
-    expect(notice).toHaveTextContent('Ce numéro existe déjà pour ce fournisseur : facture 2026/0002 du 06/10/2026, 2 400,00 DH, comptabilisée.');
-    expect(notice).toHaveTextContent('annulez ce brouillon');
-    await user.click(within(notice).getByRole('link', { name: 'Ouvrir la facture existante' }));
+    expect(notice).toHaveTextContent('Ce numéro existe déjà : facture 2026/0002 du 06/10/2026, 2 400,00 DH.');
+    await user.click(within(notice).getByRole('link', { name: 'Ouvrir la facture' }));
     await waitFor(() => expect(router.state.location.pathname).toBe(`${BILLS}/${billId(7)}`));
   });
 
+  // a saved draft with a free number: the line under the field speaks only for a number the banner does not already say
+  const free = () => ({ first: [1, 2, 3].map(() => fixture(billsGet, { ...dup('draft'), supplierRef: 'F-100' } as never)) });
+
   it('typing the number of a posted bill warns under "Référence de la facture", before any save', async () => {
-    const { user, calls } = renderAt(`${BILLS}/${DUPLICATE_BILLS.draft}`);
+    const { user, calls } = renderAt(`${BILLS}/${DUPLICATE_BILLS.draft}`, free());
     const ref = await screen.findByRole('textbox', { name: 'Référence de la facture' });
     const field = ref.closest('.o-field') as HTMLElement;
-    expect(await within(field).findByText(/Numéro déjà utilisé pour ce fournisseur : facture 2026\/0002/)).toBeInTheDocument();
+    await user.clear(ref);
+    await user.type(ref, 'F-227');
+    expect(await within(field).findByText(/Ce numéro existe déjà : facture 2026\/0002/, {}, { timeout: 3000 })).toBeInTheDocument();
     await user.clear(ref);
     await user.type(ref, 'F-999');
-    await waitFor(() => expect(within(field).queryByText(/Numéro déjà utilisé/)).toBeNull(), { timeout: 3000 });
+    await waitFor(() => expect(within(field).queryByText(/Ce numéro existe déjà/)).toBeNull(), { timeout: 3000 });
     expect(calls('bills.update')).toHaveLength(0);
   });
 
   it('the number typed in another case and with spaces is the same number (as the server compares it)', async () => {
-    const { user } = renderAt(`${BILLS}/${DUPLICATE_BILLS.draft}`);
+    const { user } = renderAt(`${BILLS}/${DUPLICATE_BILLS.draft}`, free());
     const ref = await screen.findByRole('textbox', { name: 'Référence de la facture' });
     const field = ref.closest('.o-field') as HTMLElement;
     await user.clear(ref);
     await user.type(ref, '  f-227 ');
-    expect(await within(field).findByText(/Numéro déjà utilisé pour ce fournisseur : facture 2026\/0002/, {}, { timeout: 3000 })).toBeInTheDocument();
+    expect(await within(field).findByText(/Ce numéro existe déjà : facture 2026\/0002/, {}, { timeout: 3000 })).toBeInTheDocument();
+  });
+
+  it('C33: the saved duplicate is said once (the banner), not again under the field', async () => {
+    renderAt(`${BILLS}/${DUPLICATE_BILLS.draft}`);
+    const ref = await screen.findByRole('textbox', { name: 'Référence de la facture' });
+    await screen.findByTestId('bill-duplicate');
+    expect(within(ref.closest('.o-field') as HTMLElement).queryByText(/Ce numéro existe déjà/)).toBeNull();
   });
 
   it('Confirmer refused 409 duplicate_document: its own dialog names the posted bill, offers to open it or cancel this draft', async () => {
@@ -93,11 +104,15 @@ describe('FW2 MOS-UX-007: a duplicate supplier number', () => {
     await user.click(await screen.findByRole('button', { name: 'Confirmer' }));
     const dialog = await screen.findByRole('dialog', { name: 'Numéro de facture déjà comptabilisé' });
     expect(await within(dialog).findByTestId('bill-duplicate-detail')).toHaveTextContent('facture 2026/0002');
-    expect(within(dialog).getByRole('link', { name: 'Ouvrir la facture existante' })).toBeInTheDocument();
+    // C32: opening the posted bill is the main answer; cancelling this one is named for what it does, in red
+    expect(within(dialog).getByRole('link', { name: 'Ouvrir la facture' })).toHaveClass('o-btn--primary');
+    const cancel = within(dialog).getByRole('button', { name: 'Annuler la facture' });
+    expect(cancel).toHaveClass('o-btn--secondary');
+    expect(cancel).toHaveAttribute('data-destructive');
     expect(screen.queryByText(/Réponse inattendue/)).toBeNull();
     expect(calls(billsConfirm.name)).toHaveLength(1);
     // the follow-up: cancel this draft (its own question first)
-    await user.click(within(dialog).getByRole('button', { name: 'Annuler' }));
+    await user.click(cancel);
     const ask = await screen.findByRole('dialog', { name: 'Annulation de la facture' });
     await user.click(within(ask).getByRole('button', { name: 'Annuler la facture' }));
     await waitFor(() => expect(calls('bills.reject')).toHaveLength(1));
@@ -111,9 +126,9 @@ describe('FW2 MOS-UX-007: a duplicate supplier number', () => {
     await user.click(await screen.findByRole('button', { name: 'Confirmer' }));
     const dialog = await screen.findByRole('dialog', { name: 'Confirmer la facture' });
     await user.click(within(dialog).getByRole('button', { name: 'Confirmer' }));
-    expect(await within(dialog).findByText(/Ce numéro de facture est déjà comptabilisé pour ce fournisseur/)).toBeInTheDocument();
+    expect(await within(dialog).findByText(/Ce numéro existe déjà\. Rien n'a été enregistré/)).toBeInTheDocument();
     expect(within(dialog).queryByText(/Réponse inattendue/)).toBeNull();
-    expect(await within(dialog).findByRole('link', { name: 'Ouvrir la facture existante' })).toBeInTheDocument();
+    expect(await within(dialog).findByRole('link', { name: 'Ouvrir la facture' })).toBeInTheDocument();
   });
 });
 
@@ -130,6 +145,6 @@ describe('FW2 MOS-UX-016: no Checker loop for a duplicate', () => {
     renderAt(`${BILLS}/${DUPLICATE_BILLS.needsCheck}`);
     expect(await screen.findByTestId('bill-duplicate')).toHaveTextContent('facture 2026/0002');
     expect(screen.queryByRole('button', { name: 'Demander la vérification' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Annuler' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Annuler la facture' })).toBeInTheDocument();
   });
 });

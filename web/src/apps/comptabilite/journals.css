@@ -75,7 +75,8 @@ html[data-customer] [data-bureau="list"][data-list^="compta."] {
         white-space: normal;
       }
     }
-    .o-list[data-phone-cards] .o-list__row {
+    /* labelled cards (phoneOrder) keep their own full-width column */
+    .o-list[data-phone-cards] .o-list__row:not([data-labelled]) {
       grid-template-columns: var(--bureau-hit) minmax(0, 1fr) minmax(0, 1fr);
       column-gap: var(--mo-s-2);
       :is([data-col="supplier"], [data-col="customer"]) { grid-area: 1 / 2; }
@@ -322,7 +323,30 @@ html[data-customer] [data-bureau="journal"] .o-formbar {
    alone would take an entire row, obscuring the running balance. */
 @media (width < 48em) {
   html[data-customer] [data-bureau="journal"] .o-statement-table {
-    tbody td:empty { display: none; }
-    td[data-strong] { font-weight: var(--mo-weight-bold); }
+    /* C35: a short card: document and amount, then date and what remains; payment or due date under them. */
+    tbody tr {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      align-items: baseline;
+      gap: var(--mo-s-1) var(--mo-s-3);
+    }
+    tbody tr td {
+      inline-size: auto;
+      block-size: auto;
+      padding: 0;
+      border: 0;
+      text-align: start;
+    }
+    tbody tr td:first-child { grid-area: 2 / 1; font-weight: normal; color: var(--mo-muted); }
+    tbody tr td:nth-child(2) { grid-area: 1 / 1; display: block; overflow-wrap: anywhere; }
+    tbody tr td:nth-child(2)::before { content: none; }
+    tbody tr td:nth-child(3) { grid-area: 3 / 1; display: block; }
+    tbody tr td:nth-child(3)::before { content: none; }
+    tbody tr td:nth-child(4) { grid-area: 4 / 1 / auto / -1; justify-content: flex-start; }
+    tbody tr td:is(:nth-child(5), :nth-child(6)) { grid-area: 1 / 2; justify-self: end; direction: ltr; font-weight: var(--mo-weight-bold); }
+    tbody tr td:nth-child(5)::before { content: '+'; color: inherit; }
+    tbody tr td:nth-child(6)::before { content: '\2212'; color: inherit; }
+    tbody tr td:nth-child(7) { grid-area: 2 / 2; justify-self: end; }
+    tbody tr td:empty { display: none; }
   }
 }

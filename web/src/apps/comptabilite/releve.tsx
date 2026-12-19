@@ -65,8 +65,15 @@ export function paymentText(l: Line): string {
 function StatementTable({ s }: { s: Statement }) {
   const label = useLabel();
   const col = (c: string) => label(k(`columns.${c}`));
+  const owing = s.closingCentimes > 0 ? 'owes' : s.closingCentimes < 0 ? 'inFavour' : 'nothing';
   return (
     <>
+      <p className="o-statement-headline" data-testid="statement-headline">
+        <span>{i18n.t(`releve.headline.${owing}`, { ns: 'compta', date: formatDateValue(s.to) })}</span>
+        <strong>
+          <Money centimes={Math.abs(s.closingCentimes)} />
+        </strong>
+      </p>
       <p className="o-pf-summary" data-testid="statement-opening">
         <span>{i18n.t('releve.opening', { ns: 'compta', date: formatDateValue(s.from) })}</span>
         <strong>
@@ -115,7 +122,7 @@ function StatementTable({ s }: { s: Statement }) {
                     <td data-label={col('dueDate')}>{l.dueDate ? formatDateValue(l.dueDate) : ''}</td>
                     <td data-num data-label={col('debit')}>{l.debitCentimes ? <Money centimes={l.debitCentimes} /> : ''}</td>
                     <td data-num data-label={col('credit')}>{l.creditCentimes ? <Money centimes={l.creditCentimes} /> : ''}</td>
-                    <td data-num data-strong data-label={col('balance')}>
+                    <td data-num data-strong data-label={i18n.t('releve.remaining', { ns: 'compta' })}>
                       <Money centimes={l.balanceCentimes} />
                     </td>
                   </tr>

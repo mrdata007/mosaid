@@ -401,7 +401,7 @@ describe('Fait — et ensuite ?', () => {
     const { user } = renderAt(`/a/comptabilite/factures/${ledgerInvoiceId(4)}`, { compta: true });
     await user.click(await screen.findByRole('button', { name: 'Enregistrer un paiement' }));
     const dialog = screen.getByRole('dialog', { name: 'Enregistrer un paiement' });
-    await user.click(within(dialog).getByRole('button', { name: 'Créer un paiement' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer le paiement' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     const panel = await screen.findByTestId('next-step');
     expect(panel).toHaveAttribute('data-kind', 'payment-recorded');

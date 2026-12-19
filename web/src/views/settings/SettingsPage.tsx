@@ -213,7 +213,7 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
                         const saved = values.strings?.[b.input] ?? '';
                         return (
                           <div className="o-settings__desc o-settings__value">
-                            <bdi dir="ltr">{b.presets && b.previewText ? b.previewText(saved) : saved}</bdi>
+                            <bdi dir="ltr">{b.previewText ? b.previewText(saved) : saved}</bdi>
                           </div>
                         );
                       }

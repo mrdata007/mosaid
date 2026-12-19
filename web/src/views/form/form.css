@@ -1238,7 +1238,7 @@ a.o-smart {
     }
   }
   .o-sheet__saved strong { margin-inline-start: 0; }
-  [data-customer] :is([data-form="ventes.devis.form"], [data-form="ventes.commandes.form"], [data-form="ventes.factures.form"]) {
+  [data-customer] :is([data-form="ventes.devis.form"], [data-form="ventes.commandes.form"], [data-form="ventes.factures.form"], [data-form^="compta.bills."]) {
     .o-lines__table {
       display: block;
       min-inline-size: 0;

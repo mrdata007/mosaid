@@ -727,7 +727,8 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
               ? [
                   {
                     label: label(refusal.follow.labelKey),
-                    primary: !refusal.closePrimary,
+                    primary: !refusal.closePrimary && !refusal.follow.destructive,
+                    destructive: refusal.follow.destructive,
                     onClick: () => {
                       const next = refusal.follow!;
                       closeRefusal();

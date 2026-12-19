@@ -271,9 +271,34 @@
 }
 
 .o-fab-run__people {
-  display: block;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 12px;
   color: var(--o-color-muted);
   font-size: 13px;
+}
+
+.o-fab-run__person {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+}
+
+/* Initials circle per person on a step; a dashed empty circle when nobody is on it. */
+.o-fab-run__initials {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  inline-size: 24px;
+  block-size: 24px;
+  border: var(--o-hairline) solid currentcolor;
+  border-radius: 50%;
+  font-size: 11px;
+}
+
+.o-fab-run__initials[data-empty] {
+  border-style: dashed;
 }
 
 .o-fab-run__step[data-busy] .o-fab-run__people {

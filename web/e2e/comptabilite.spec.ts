@@ -98,14 +98,14 @@ test.describe('Clients: factures, paiements (C-10, C-11, C-15)', () => {
     await page.goto(`/a/comptabilite/factures/${ledgerInvoiceId(4)}`);
     await page.getByRole('button', { name: 'Enregistrer un paiement' }).click();
     const dialog = page.getByRole('dialog', { name: 'Enregistrer un paiement' });
-    await expect(dialog.getByLabel('Montant')).toHaveValue('4800,00');
+    await expect(dialog.getByLabel('Montant (DH)')).toHaveValue('4800,00');
     await settle(page);
     await expect(page).toHaveScreenshot('enregistrer-paiement.png');
     const evidence = dialog.getByText('Retenue de TVA ou justificatif espèces', { exact: true });
     await evidence.click();
     await expect(dialog.getByLabel('Référence de l’attestation RAS')).toBeEditable();
     await evidence.click();
-    await dialog.getByRole('button', { name: 'Créer un paiement' }).click();
+    await dialog.getByRole('button', { name: 'Enregistrer le paiement' }).click();
     await expect(page.locator('.o-ribbon')).toContainText(/pay/i);
     await expect(page.getByRole('button', { name: 'Enregistrer un paiement' })).toHaveCount(0);
     await page.getByRole('button', { name: 'Actions' }).click();
@@ -179,15 +179,17 @@ test.describe('Configuration (C-60, C-67)', () => {
   test('Paramètres: the owner sets the number format (PIN op); VAT rates read only', async ({ page }) => {
     const seen = await mockApi(page, { permissions: [...ACCOUNTANT, 'company.edit'] });
     await page.goto('/a/comptabilite/parametres');
-    const format = page.getByRole('textbox', { name: 'Format du numéro de facture' });
-    await expect(format).toHaveValue('{kind_prefix}-{year}-{number:0000}');
+    await expect(page.getByRole('radio', { name: 'FA-2026-0001' })).toBeChecked();
     await settle(page);
     await expect(page).toHaveScreenshot('parametres.png');
     await page.getByText("Plus d'options").click();
+    const format = page.getByRole('textbox', { name: 'Format du numéro de facture' });
+    await expect(format).toHaveValue('{kind_prefix}-{year}-{number:0000}');
     await format.fill('{kind_prefix}/{year}/{number:00000}');
     await page.getByRole('button', { name: 'Enregistrer' }).click();
     await expect.poll(() => seen.filter((r) => r.path === '/v1/op/company.set_invoice_number_format').length).toBe(1);
-    await expect(format).toHaveValue('{kind_prefix}/{year}/{number:00000}');
+    // saved: the new format joins the ready examples, chosen
+    await expect(page.getByRole('radio', { name: 'FA/2026/00001' })).toBeChecked();
   });
 
   // 0727 (GA-01 phase 1): the owner question, sent alone with its own op (PIN), the answer reads back.

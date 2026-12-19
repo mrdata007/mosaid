@@ -91,6 +91,7 @@ test.describe('M-CH-02 bill without a file', () => {
     // the Checker reads the bill through checks.get only, never a purchasing op
     expect(seen.some((r) => r.path.startsWith('/v1/op/bills.') || r.path.startsWith('/v1/op/purchase'))).toBe(false);
     await page.getByRole('button', { name: 'Approuver' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Approuver' }).click();
     await expect(page.locator('.o-verif__state')).toContainText('Approuvée');
     expect(decides(seen)).toEqual([{ checkId: CK.bill, approve: true, note: null }]);
     // Both the earlier decision and this one survive a reload.
@@ -120,6 +121,7 @@ test.describe('M-CH-02 bill without a file', () => {
   test('own bill, not the owner: the server refuses, said in plain French', async ({ page }) => {
     const seen = await open(page, review(CK.billMine));
     await page.getByRole('button', { name: 'Approuver' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Approuver' }).click();
     await expect(page.getByRole('alert')).toContainText('Action refusée : vous avez vous-même demandé cette vérification');
     await expect(page.locator('.o-verif__state')).toContainText('En attente');
     expect(decides(seen)).toHaveLength(1);
@@ -130,6 +132,7 @@ test.describe('M-CH-02 bill without a file', () => {
   test('own bill, the owner: approved and flagged', async ({ page }) => {
     await open(page, review(CK.billMine), { isOwner: true });
     await page.getByRole('button', { name: 'Approuver' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Approuver' }).click();
     await expect(page.getByText('Auto-approuvé · sans pièce scannée (Samir Démo).')).toBeVisible();
   });
 });
@@ -157,8 +160,9 @@ test.describe('M-CH-05 unknown subject type', () => {
     await open(page, '/a/verification/attente?type=unknown');
     await expect(page.locator('.o-verif__list tbody tr')).toHaveCount(1);
     await page.locator('.o-verif__list tbody tr').first().click();
-    await expect(page.locator('.o-state__title', { hasText: 'Type non pris en charge' })).toBeVisible();
-    await expect(page.getByText(/\(future_subject\)/)).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Type non pris en charge' })).toBeVisible();
+    await expect(page.getByText(/ne sait pas encore traiter cette demande/)).toBeVisible();
+    await expect(page.getByText(/future_subject/)).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Approuver' })).toHaveCount(0);
     await settle(page);
     await expect(page).toHaveScreenshot('verification-unknown.png');
@@ -177,6 +181,7 @@ test.describe('M-MP-12 Marchés checks (W10b)', () => {
     await settle(page);
     await expect(page).toHaveScreenshot('mp-12-tender-check.png');
     await page.getByRole('button', { name: 'Approuver' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Approuver' }).click();
     await expect(page.locator('.o-verif__state')).toContainText('Approuvée');
     expect(decides(seen)).toEqual([{ checkId: CK.tender, approve: true, note: null, expectedRev: 1 }]);
     expect(seen.some((r) => r.path === '/v1/op/tender_lines.list')).toBe(true);
@@ -197,6 +202,7 @@ test.describe('M-MP-12 Marchés checks (W10b)', () => {
     await expect(page.getByRole('heading', { name: 'AO 14/2026 — Banque Démo' })).toBeVisible();
     await expect(page.getByText('CP-2026-0042')).toBeVisible();
     await page.getByRole('button', { name: 'Approuver' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Approuver' }).click();
     await expect(page.getByRole('alert')).toContainText('Action refusée : vous avez vous-même demandé cette vérification');
     await settle(page);
     await expect(page).toHaveScreenshot('mp-12-caution-check.png');
@@ -205,6 +211,7 @@ test.describe('M-MP-12 Marchés checks (W10b)', () => {
   test('caution, the owner: approved and flagged', async ({ page }) => {
     await open(page, review(CK.guarantee), { isOwner: true });
     await page.getByRole('button', { name: 'Approuver' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Approuver' }).click();
     await expect(page.getByText(/Auto-approuvé : la personne qui a demandé la vérification/)).toBeVisible();
   });
 });
