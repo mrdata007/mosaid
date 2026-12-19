@@ -659,7 +659,7 @@
         "code": "Unité de mesure"
       },
       "fields": {
-        "code": "Unité de mesure",
+        "code": "Nom de l’unité",
         "codePlaceholder": "par ex. Unité, m², kg"
       }
     }

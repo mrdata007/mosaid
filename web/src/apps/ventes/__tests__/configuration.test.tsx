@@ -169,7 +169,7 @@ describe('Unités de mesure (V-28 on units.list)', () => {
     // required
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     expect(calls('units.save')).toHaveLength(0);
-    await user.type(screen.getByRole('textbox', { name: 'Unité de mesure' }), ' Litre ');
+    await user.type(screen.getByRole('textbox', { name: 'Nom de l’unité' }), ' Litre ');
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(calls('units.save').map((c) => c.input)).toEqual([{ code: 'Litre' }]));
     const created = [...units.values()].find((u) => u.code === 'Litre')!;
@@ -180,13 +180,14 @@ describe('Unités de mesure (V-28 on units.list)', () => {
 
   it('rename: units.save { id, code }; a code already used shows the error and keeps the draft', async () => {
     const { user, calls } = renderAt(`/a/ventes/categories-udm/${UNITS[2]!.id}`);
-    const input = await screen.findByRole('textbox', { name: 'Unité de mesure' });
+    const input = await screen.findByRole('textbox', { name: 'Nom de l’unité' });
+    expect(screen.getByText('Nom de l’unité', { selector: '.o-sheet__title-label' })).toBeInTheDocument();
     expect(input).toHaveValue('kg');
     await user.clear(input);
     await user.type(input, 'm²');
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     expect(await screen.findByRole('alert')).toBeInTheDocument();
-    const again = screen.getByRole('textbox', { name: 'Unité de mesure' });
+    const again = screen.getByRole('textbox', { name: 'Nom de l’unité' });
     expect(again).toHaveValue('m²');
     await user.clear(again);
     await user.type(again, 'Kilogramme');
@@ -201,7 +202,7 @@ describe('Unités de mesure (V-28 on units.list)', () => {
     expect(screen.queryByRole('link', { name: 'Nouveau' })).toBeNull();
     const { calls } = renderAt(`/a/ventes/categories-udm/${UNITS[0]!.id}`, { permissions: MANAGER });
     expect(await screen.findAllByText('m²')).not.toHaveLength(0);
-    expect(screen.queryByRole('textbox', { name: 'Unité de mesure' })).toBeNull();
+    expect(screen.queryByRole('textbox', { name: 'Nom de l’unité' })).toBeNull();
     expect(calls('units.save')).toHaveLength(0);
   });
 

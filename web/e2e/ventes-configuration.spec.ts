@@ -29,7 +29,7 @@ test('Unités de mesure: open from the menu, rows from units.list, Nouveau saves
   expect(seen.filter((r) => r.path === '/v1/op/units.list').map((r) => r.body)).toEqual([{}]);
   // Nouveau
   await page.getByRole('link', { name: 'Nouveau' }).click();
-  await page.getByRole('textbox', { name: 'Unité de mesure' }).fill('kg');
+  await page.getByRole('textbox', { name: 'Nom de l’unité' }).fill('kg');
   await page.getByRole('button', { name: 'Enregistrer' }).click();
   await expect(page.getByText('Enregistré')).toBeVisible();
   await expect(page).toHaveURL(/\/a\/ventes\/categories-udm\/[0-9a-f-]{36}$/);
@@ -39,7 +39,7 @@ test('Unités de mesure: open from the menu, rows from units.list, Nouveau saves
   // rename m²
   await page.getByRole('cell', { name: 'm²', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(`/a/ventes/categories-udm/${DEMO_UNITS[1]!.id}$`));
-  const code = page.getByRole('textbox', { name: 'Unité de mesure' });
+  const code = page.getByRole('textbox', { name: 'Nom de l’unité' });
   await expect(code).toHaveValue('m²');
   await code.fill('Mètre carré');
   await page.getByRole('button', { name: 'Enregistrer' }).click();
@@ -54,7 +54,7 @@ test('Unités de mesure without catalog.edit: no Nouveau, read-only unit', async
   await expect(page.getByRole('link', { name: 'Nouveau' })).toHaveCount(0);
   await page.getByRole('cell', { name: 'Unité', exact: true }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'Unité' })).toBeVisible();
-  await expect(page.getByRole('textbox', { name: 'Unité de mesure' })).toHaveCount(0);
+  await expect(page.getByRole('textbox', { name: 'Nom de l’unité' })).toHaveCount(0);
 });
 
 test('Paramètres: the pilot sections (Devis & Commandes, Facturation); Prix TTC / Facturation en service read-only; TVA rates', async ({ page }) => {
@@ -97,7 +97,7 @@ test('baseline: unités de mesure list', async ({ page }) => {
 test('baseline: unit form', async ({ page }) => {
   await mockApi(page, { permissions: ADMIN });
   await page.goto(`/a/ventes/categories-udm/${DEMO_UNITS[0]!.id}`);
-  await expect(page.getByRole('textbox', { name: 'Unité de mesure' })).toHaveValue('Unité');
+  await expect(page.getByRole('textbox', { name: 'Nom de l’unité' })).toHaveValue('Unité');
   await page.waitForLoadState('networkidle');
   await page.evaluate(() => document.fonts.ready);
   await expect(page).toHaveScreenshot('unite-form.png');
