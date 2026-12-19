@@ -386,7 +386,7 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
               // as the reference: unchecked until every row of the page is ticked (no "partly" state)
               checked={all}
               onChange={p.onSelectPage}
-            /></label>
+            />{cards && <span>{t('list.selectAllShort')}</span>}</label>
           </th>
           {sortOptions.length > 0 ? (
             <th className="o-list__mobile-sort" colSpan={columns.length}

@@ -105,6 +105,7 @@
     "searchText": "« {{text}} »",
     "emptyAsk": "Les enregistrements apparaîtront ici dès qu'un responsable les crée.",
     "selectAll": "Tout sélectionner sur la page",
+    "selectAllShort": "Tout",
     "selectRow": "Sélectionner la ligne",
     "selected": "{{count}} sélectionné(s)",
     "selectedRich": "<n>{{count}}</n> sélectionné(s)",

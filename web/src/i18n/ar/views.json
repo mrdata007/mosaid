@@ -105,6 +105,7 @@
     "searchText": "«{{text}}»",
     "emptyAsk": "ستظهر السجلات هنا بمجرد أن ينشئها مسؤول.",
     "selectAll": "تحديد الكل في الصفحة",
+    "selectAllShort": "الكل",
     "selectRow": "تحديد السطر",
     "selected": "{{count}} محدد",
     "selectedRich": "<n>{{count}}</n> محدد",
