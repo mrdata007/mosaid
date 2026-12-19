@@ -51,7 +51,7 @@ export function billLabel(r: BillRow): string {
   const parts = [ltr(billNumber(r))];
   if (r.invoiceDate) parts.push(i18n.t('bills.duplicate.dated', { ns: 'compta', date: ltr(formatDateValue(r.invoiceDate)) }));
   const head = parts.join(' ');
-  return r.totalCentimes === null ? head : `${head}, ${ltr(formatMoney(r.totalCentimes))}`;
+  return r.totalCentimes === null ? head : i18n.t('bills.duplicate.withAmount', { ns: 'compta', bill: head, amount: ltr(formatMoney(r.totalCentimes)) });
 }
 
 const WAIT_MS = 400;

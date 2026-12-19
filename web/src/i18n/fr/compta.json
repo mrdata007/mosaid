@@ -831,6 +831,7 @@
       "open": "Ouvrir la facture",
       "which": "C'est la facture {{bill}}.",
       "dated": "du {{date}}",
+      "withAmount": "{{bill}}, {{amount}}",
       "postedHint": "Ce numéro existe déjà : facture {{bill}}.",
       "draftHint": "Un autre brouillon de ce fournisseur porte déjà ce numéro ({{bill}}) : vérifiez qu'il ne s'agit pas de la même facture."
     },
