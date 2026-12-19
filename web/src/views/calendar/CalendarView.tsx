@@ -186,6 +186,17 @@ function CalendarScreen({ def }: { def: AnyCal }) {
   const inGrid = compact && !err && (scale === 'month' ? monthGrid(day).flat() : Array.from({ length: 7 }, (_, i) => addDays(startOfWeek(day), i))).includes(picked);
   const pickedRows = inGrid ? (byDay.get(picked) ?? []) : [];
 
+  const key = drawn.length > 0 && (
+    <ul className="o-cal__key" aria-label={t('calendar.key')}>
+      {drawn.map((r) => (
+        <li key={def.status(r).labelKey}>
+          {swatch(r)}
+          {label(def.status(r).labelKey)}
+        </li>
+      ))}
+    </ul>
+  );
+
   return (
     <div className="o-view o-calendar-view">
       <ViewControlPanel search={def.search} prefsKey={def.prefsKey} showNew={false} />
@@ -236,6 +247,8 @@ function CalendarScreen({ def }: { def: AnyCal }) {
         {/* in the toolbar, so the grid keeps its place (G-17) */}
         <NotApplied def={def.search} ids={unapplied} />
         {truncated && <p className="o-not-applied">{t('calendar.truncated')}</p>}
+        {/* wider than a phone: in the toolbar too, a row under the grid left no room for a chip in a month cell (631px high) */}
+        {!phone && key}
         <button type="button" className="o-cal__sidebar-btn" aria-pressed={sidebar} aria-label={t('calendar.sidebar')} title={t('calendar.sidebar')} onClick={() => setSidebar(!sidebar)}>
           <SidebarIcon />
         </button>
@@ -243,16 +256,7 @@ function CalendarScreen({ def }: { def: AnyCal }) {
       <div className="o-content o-cal">
         <div className="o-cal__main" aria-busy={pending || undefined}>
           {grid}
-          {drawn.length > 0 && (
-            <ul className="o-cal__key" aria-label={t('calendar.key')}>
-              {drawn.map((r) => (
-                <li key={def.status(r).labelKey}>
-                  {swatch(r)}
-                  {label(def.status(r).labelKey)}
-                </li>
-              ))}
-            </ul>
-          )}
+          {phone && key}
           {compact && !err && !pending && (
             <section className="o-cal__list" aria-live="polite">
               {pickedRows.length === 0 ? (

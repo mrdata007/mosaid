@@ -9,7 +9,7 @@ import { fixture } from '../src/api/transport';
 import { INV_LOCATIONS } from '../src/apps/inventaire/fixtures';
 import { FORM_POS } from '../src/apps/achats/fixtures';
 import { DEMO_ITEMS } from '../src/apps/ventes/fixtures';
-import { mockApi } from './mock-api';
+import { mockApi, formAction } from './mock-api';
 
 const BUYER = ['sales.view', 'partners.view', 'partners.edit', 'catalog.edit', 'purchases.view', 'purchases.draft', 'purchases.manage', 'purchases.post', 'purchase_prices.view', 'supplier_payments.view'];
 
@@ -136,13 +136,13 @@ test.describe('A-01 / A-02 Commandes', () => {
 });
 
 test.describe('A-03 order form', () => {
-  test('a request is confirmed: numbered, "Bon de commande", Recevoir les produits appears', async ({ page }) => {
+  test('a request is confirmed: numbered, "Bon de commande", Recevoir les produits appears', async ({ page, isMobile }) => {
     const seen = await mockApi(page, { permissions: BUYER });
     await page.goto(`/a/achats/demandes/${FORM_POS.draft}`);
     await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Demande de prix');
     await settle(page);
     await expect(page).toHaveScreenshot('demande-de-prix-form.png');
-    await page.getByRole('button', { name: 'Confirmer la commande' }).click();
+    await formAction(page, isMobile, 'Confirmer la commande');
     await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Bon de commande');
     await expect(page.getByRole('button', { name: 'Recevoir les produits' })).toBeVisible();
     expect(seen.filter((r) => r.path === '/v1/op/purchase_orders.send')).toHaveLength(1);
@@ -185,10 +185,10 @@ test.describe('A-03 order form', () => {
     expect(propose).toEqual([expect.objectContaining({ purchaseOrderId: FORM_POS.toBill, lines: [] })]);
   });
 
-  test('Aperçu: the order as the supplier reads it, server figures; Reçu 2 lists the receipts of that order', async ({ page }) => {
+  test('Aperçu: the order as the supplier reads it, server figures; Reçu 2 lists the receipts of that order', async ({ page, isMobile }) => {
     await mockApi(page, { permissions: BUYER });
     await page.goto(`/a/achats/bons/${FORM_POS.partial}`);
-    await page.getByRole('button', { name: 'Aperçu' }).click();
+    await formAction(page, isMobile, 'Aperçu');
     await expect(page).toHaveURL(/\/apercu$/);
     await expect(page.getByRole('heading', { level: 1, name: 'Bon de commande BCF-2026-0042' })).toBeVisible();
     await expect(page.getByTestId('preview-totals')).toContainText(/27\s600,00/);
@@ -251,10 +251,10 @@ test.describe('A-03 order form', () => {
     await expect(page.getByText('999 · Reçu en trop +993')).toBeVisible();
   });
 
-  test('Verrouiller: asked first, then the order is Verrouillé with no button left', async ({ page }) => {
+  test('Verrouiller: asked first, then the order is Verrouillé with no button left', async ({ page, isMobile }) => {
     await mockApi(page, { permissions: BUYER });
     await page.goto(`/a/achats/bons/${FORM_POS.toBill}`);
-    await page.getByRole('button', { name: 'Verrouiller' }).click();
+    await formAction(page, isMobile, 'Verrouiller');
     await page.getByRole('dialog', { name: 'Verrouiller la commande' }).getByRole('button', { name: 'Verrouiller' }).click();
     await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Verrouillé');
     await expect(page.getByRole('button', { name: 'Annuler' })).toHaveCount(0);

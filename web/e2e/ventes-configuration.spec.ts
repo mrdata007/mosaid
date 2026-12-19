@@ -73,7 +73,8 @@ test('Paramètres: the pilot sections (Devis & Commandes, Facturation); Prix TTC
   await expect(page.getByText('20 %, 14 % (plus en vigueur en 2026), Exonéré (0 %)')).toBeVisible();
   // pilot build: no stub box
   await expect(page.getByText('Variantes', { exact: true })).toHaveCount(0);
-  await page.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+  // B31: nothing changed, so there is nothing to save
+  await expect(page.getByRole('button', { name: 'Enregistrer', exact: true })).toBeDisabled();
   expect(seen.filter((r) => /company\.set_|vat\.save/.test(r.path))).toEqual([]);
 });
 

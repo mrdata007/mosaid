@@ -46,17 +46,17 @@ test('Analyse › Ventes: graph with the reference facets; pivot total = the SQL
   await page.getByRole('button', { name: 'Tableau croisé dynamique' }).click();
   const total = page.locator('.o-pivot tbody tr').first().locator('td');
   await expect(total).toHaveCount(1);
-  expect(plain(await total.textContent())).toBe(`${fr(sql().ht)} DH`);
+  expect(plain(await total.textContent())).toBe(fr(sql().ht));
   await expect(page.locator('.o-pivot tbody tr').nth(1)).toContainText('octobre 2026');
   // À facturer: narrowed by the server, kept when going back to the graph and again to the pivot
   await page.getByRole('button', { name: 'Afficher les options de recherche' }).click();
   await page.getByRole('menuitemcheckbox', { name: 'À facturer' }).click();
   await page.keyboard.press('Escape');
-  await expect.poll(async () => plain(await total.textContent())).toBe(`${fr(sql(true).ht)} DH`);
+  await expect.poll(async () => plain(await total.textContent())).toBe(fr(sql(true).ht));
   await pickView(page, 'Graphique');
   await expect(page.locator('.o-facet').filter({ hasText: 'À facturer' })).toBeVisible();
   await page.getByRole('button', { name: 'Tableau croisé dynamique' }).click();
-  await expect.poll(async () => plain(await page.locator('.o-pivot tbody tr').first().locator('td').textContent())).toBe(`${fr(sql(true).ht)} DH`);
+  await expect.poll(async () => plain(await page.locator('.o-pivot tbody tr').first().locator('td').textContent())).toBe(fr(sql(true).ht));
   expect(aggregates(seen).at(-1)).toMatchObject({ filters: ['open', 'closed', 'to_invoice'], dateFrom: '2025-11-18', dateTo: '2026-11-18' });
   // Mesures: Total (TTC) added -> the SQL sum as well
   await page.getByRole('button', { name: 'Mesures' }).click();

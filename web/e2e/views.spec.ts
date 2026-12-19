@@ -144,7 +144,8 @@ for (const view of ['calendar', 'pivot', 'graph', 'activity'] as const) {
       await page.goto(`/a/ventes/devis?view=${view}${rtl ? '&rtl=1' : ''}`);
       await settle(page);
       const loaded = {
-        calendar: '.o-cal__event',
+        // A-03: a phone day is a count with status marks, not chips
+        calendar: isMobile ? '.o-cal__summary' : '.o-cal__event',
         pivot: '.o-pivot__cell',
         graph: '.o-graph-bars li',
         activity: '.o-activity-content .o-state--empty',

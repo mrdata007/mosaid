@@ -6,7 +6,7 @@ import { FORM_INVOICES } from '../src/apps/ventes/factures.fixtures';
 import { expect, test, type Page } from './settled';
 import { DRAFT_MARK } from '@erp/contract';
 import { FORM_ORDERS } from '../src/apps/ventes/commandes.fixtures';
-import { FORM_QUOTES, mockApi, signedIn } from './mock-api';
+import { FORM_QUOTES, mockApi, signedIn, formAction } from './mock-api';
 
 const FILE = '00000000-0000-4000-8000-00000000f9e2';
 
@@ -15,11 +15,11 @@ async function settle(page: Page) {
   await expect(page.locator('.o-state--loading')).toHaveCount(0);
 }
 
-test('draft quote: Aperçu -> the preview page shows BROUILLON — sans valeur, no number; back to the form', async ({ page }) => {
+test('draft quote: Aperçu -> the preview page shows BROUILLON — sans valeur, no number; back to the form', async ({ page, isMobile }) => {
   const seen = await mockApi(page);
   await page.goto(`/a/ventes/devis/${FORM_QUOTES.draft}`);
   await expect(page.getByRole('heading', { level: 1, name: 'Devis' })).toBeVisible();
-  await page.getByRole('button', { name: 'Aperçu' }).click();
+  await formAction(page, isMobile, 'Aperçu');
   await expect(page).toHaveURL(new RegExp(`/a/ventes/devis/${FORM_QUOTES.draft}/apercu$`));
   const doc = page.getByRole('article', { name: 'Document' });
   await expect(doc.getByRole('note')).toHaveText(DRAFT_MARK);
@@ -53,11 +53,11 @@ test('sent quote: number, no mark; Imprimer opens the server PDF in a new tab', 
   expect(seen.filter((r) => r.path === '/v1/sales/send-document')).toHaveLength(0);
 });
 
-test('order: Aperçu -> Bon de commande with its number', async ({ page }) => {
+test('order: Aperçu -> Bon de commande with its number', async ({ page, isMobile }) => {
   await mockApi(page);
   await page.goto(`/a/ventes/commandes/${FORM_ORDERS.open}`);
   await expect(page.getByRole('heading', { level: 1, name: 'BC-2026-0087' })).toBeVisible();
-  await page.getByRole('button', { name: 'Aperçu' }).click();
+  await formAction(page, isMobile, 'Aperçu');
   await expect(page).toHaveURL(new RegExp(`/apercu$`));
   await expect(page.getByRole('article', { name: 'Document' }).getByRole('heading', { level: 1 })).toHaveText('Bon de commande BC-2026-0087');
 });

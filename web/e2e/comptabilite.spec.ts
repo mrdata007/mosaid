@@ -218,7 +218,7 @@ test('a phone payment row keeps the partner, amount and status together', async 
   await mockApi(page, { permissions: ACCOUNTANT, invoicing: { paymentsView: true } });
   await page.goto('/a/comptabilite/paiements');
   const row = page.locator('.o-list__row').first();
-  const partner = row.locator('.o-list__partner');
+  const partner = row.locator('[data-col="partner"]');
   await expect(partner).toBeVisible();
   await expect(partner).toHaveText(/\S/);
   for (const cell of [partner, row.locator('[data-col="amount"]'), row.locator('[data-col="status"]')]) {

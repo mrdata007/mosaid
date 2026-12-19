@@ -277,6 +277,17 @@
   list-style: none;
 }
 
+.o-cal__toolbar .o-cal__key {
+  flex: 0 1 auto;
+  flex-wrap: nowrap;
+  min-inline-size: 0;
+  overflow-x: auto;
+  margin-inline-start: auto;
+  padding-block: 0;
+  border: 0;
+  white-space: nowrap;
+}
+
 .o-cal__key li {
   display: flex;
   align-items: center;

@@ -129,7 +129,8 @@ test.describe('F-03 Vue d’ensemble and the shop floor', () => {
   test('Atelier en direct: who is on which step now', async ({ page }) => {
     await fabrication(page);
     await page.goto('/a/fabrication/atelier');
-    await expect(page.getByText('Hamid, Rachid')).toBeVisible();
+    // C18: each person has their initials circle and name
+    await expect(page.locator('.o-fab-run__step', { hasText: 'Hamid' }).locator('bdi')).toHaveText(['Hamid', 'Rachid']);
     await settle(page);
     if (isDesktop()) await expect(page).toHaveScreenshot('atelier.png');
   });
