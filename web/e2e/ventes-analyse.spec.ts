@@ -13,12 +13,12 @@ const sql = (toInvoiceOnly = false) => {
   const rows = ORDERS.filter((r) => r.status !== 'cancelled' && r.orderDate >= '2025-11-18' && r.orderDate <= '2026-11-18' && (!toInvoiceOnly || r.invoiceStatus === 'to_invoice'));
   return { ht: rows.reduce((n, r) => n + r.htCentimes, 0), ttc: rows.reduce((n, r) => n + r.ttcCentimes, 0) };
 };
-/** "377 786,93" with plain spaces (the screen's narrow no-break spaces compared as spaces). */
+/** "377 786,93 DH" with plain spaces (the screen's narrow no-break spaces compared as spaces). */
 const fr = (centimes: number) =>
   new Intl.NumberFormat('fr-MA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
     .formatToParts(centimes / 100)
     .map((p) => (p.type === 'group' ? ' ' : p.type === 'decimal' ? ',' : p.value))
-    .join('');
+    .join('') + ' DH';
 const plain = (s: string | null) => (s ?? '').replace(/\s/g, ' ');
 const aggregates = (seen: SeenRequest[]) => seen.filter((r) => r.path === '/v1/op/orders.aggregate').map((r) => r.body as Record<string, unknown>);
 
@@ -64,11 +64,15 @@ test('Analyse › Ventes: graph with the reference facets; pivot total = the SQL
   await expect.poll(async () => plain(await page.locator('.o-pivot tbody tr').first().textContent())).toContain(fr(sql(true).ttc));
 });
 
-test('Analyse › Clients opens grouped by Client, sorted descending; removing the facet keeps it removed', async ({ page }) => {
+test('Analyse › Clients opens grouped by Client, sorted descending; removing the facet keeps it removed', async ({ page, isMobile }) => {
   await mockApi(page);
   await page.goto('/a/ventes/analyse-clients');
   await expect(page.locator('.o-facet')).toHaveText(['Date de la commande : 365 derniers jours', 'Client']);
-  await expect(page.getByRole('button', { name: 'Décroissant' })).toHaveAttribute('aria-pressed', 'true');
+  if (isMobile) {
+    await page.getByRole('button', { name: 'Affichage' }).click();
+    await expect(page.getByRole('menuitemcheckbox', { name: 'Décroissant' })).toHaveAttribute('aria-checked', 'true');
+    await page.keyboard.press('Escape');
+  } else await expect(page.getByRole('button', { name: 'Décroissant' })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.o-graph-bars li').first()).toBeVisible();
   await page.getByRole('button', { name: 'Supprimer Client' }).click();
   await expect(page.locator('.o-facet')).toHaveText(['Date de la commande : 365 derniers jours']);

@@ -38,11 +38,11 @@ const VIEWS: ViewRenderers = {
 const ALL = ['sales.view', 'sales.manage', 'sales.post', 'payments.view', 'partners.view'];
 const CUSTOMER = demoCustomers()[0]!;
 
-function renderAt(entries: string[], opts: { permissions?: string[]; invoicing?: InvoicingOptions } = {}) {
+function renderAt(entries: string[], opts: { permissions?: string[]; invoicing?: InvoicingOptions; companyLive?: boolean } = {}) {
   const orders = ordersState();
   const inv = invoicingServer(orders, opts.invoicing);
   const transport = fixtureTransport(
-    [fixture(mePermissions, opts.permissions ?? ALL), ...companyServer({ invoicingLive: opts.invoicing?.live ?? false }), ...ordersServer(undefined, orders), ...inv.entries, ...salesServer().entries, ...chatterServer().entries],
+    [fixture(mePermissions, opts.permissions ?? ALL), ...companyServer({ invoicingLive: opts.companyLive ?? opts.invoicing?.live ?? false }), ...ordersServer(undefined, orders), ...inv.entries, ...salesServer().entries, ...chatterServer().entries],
     { 'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } } },
   );
   const router = createMemoryRouter(appRoutes(), { initialEntries: entries, initialIndex: entries.length - 1 });
@@ -227,7 +227,8 @@ describe('FW1 posting and cancelling a draft', () => {
   });
 
   it('MOS-UX-018: refused because invoicing is off, the owner gets a link to the switch', async () => {
-    const { user, router } = renderAt([`/a/ventes/factures/${FORM_INVOICES.draft}`]);
+    // the screen still thinks invoicing is on (B19 disables Confirmer when it knows it is not): the server refuses
+    const { user, router } = renderAt([`/a/ventes/factures/${FORM_INVOICES.draft}`], { companyLive: true });
     await user.click(await screen.findByRole('button', { name: 'Confirmer' }));
     await user.click(within(await screen.findByRole('dialog', { name: 'Confirmer cette facture ?' })).getByRole('button', { name: 'Confirmer la facture' }));
     const refused = await screen.findByRole('dialog', { name: "La facturation n'est pas encore active" });

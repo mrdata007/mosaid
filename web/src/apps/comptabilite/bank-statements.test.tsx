@@ -57,7 +57,7 @@ it('previews a file and saves its edited facts and fingerprint only on confirmat
   const user = userEvent.setup();
   await user.click(await screen.findByText('Saisir un relevé'));
   await user.upload(screen.getByLabelText(/Fichier CSV ou Excel/), new File(['fictif'],'test.csv',{type:'text/csv'}));
-  expect(await screen.findByDisplayValue(/Essai; fictif/)).toHaveValue('sep=;\n2026-11-03;"Essai; fictif";-0.01;');
+  expect(await screen.findByDisplayValue(/Essai; fictif/)).toHaveValue('03/11/2026;"Essai; fictif";-0.01;');
   expect(transport.calls.some(c=>c.name==='bank_statements.grid')).toBe(false);
   // G2: the dates are typed jj/mm/aaaa (our DateInput; the browser's date box showed mm/dd/yyyy); sent ISO
   await user.type(screen.getByLabelText('Du'), '01/11/2026');
@@ -127,7 +127,11 @@ it('BTP-005 / EPI-011: names each wrong line, sends nothing; then +200.00 typed 
   await user.type(screen.getByLabelText('Au'), '30/11/2026');
   await user.type(screen.getByLabelText('Solde initial'), '123500');
   await user.type(screen.getByLabelText('Solde final'), '123700');
+  // N08: the file leads; the typed box only on request
+  expect(screen.queryByRole('textbox', { name: /Une opération par ligne/ })).toBeNull();
+  await user.click(screen.getByRole('button', { name: 'Saisir à la main' }));
   const box = screen.getByRole('textbox', { name: /Une opération par ligne/ });
+  expect(box).toHaveFocus();
   await user.type(box, '2026-11-26 ; Virement Café Atlas Agadir ; +200.00{Enter}2026-13-01 ; Faux ; 1,500');
   await user.click(screen.getByRole('button',{name:'Vérifier et enregistrer'}));
   const alert = await screen.findByRole('alert');

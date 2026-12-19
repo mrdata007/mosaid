@@ -90,6 +90,8 @@ export function RecordTotals({ rows, card, editor }: { rows: AmountRow[]; card: 
   const { t } = useTranslation('views');
   const [expanded, setExpanded] = useState(false);
   const compact = editor && rows.length > 1 && rows.filter(r => r.big).length === 1;
+  // B03: something is still to pay: the folded phone bar shows that row in place of the document's total (bureau.css)
+  const owed = rows.some(r => r.due && r.centimes > 0);
   const list = <dl className="o-totals">
     {rows.map((x, i) => <div key={i} className="o-totals__row" data-big={x.big || undefined} data-due={x.due || undefined} data-pending={x.pending || undefined} data-deduction={x.deduction || undefined}>
       <dt><RowName name={x.name} keep={x.keep} /></dt>
@@ -99,7 +101,7 @@ export function RecordTotals({ rows, card, editor }: { rows: AmountRow[]; card: 
     </div>)}
   </dl>;
   if (!card) return list;
-  return <aside className="o-bureau-totals" aria-label={t('bureau.summary')} data-compact={compact || undefined} data-expanded={expanded || undefined}>
+  return <aside className="o-bureau-totals" aria-label={t('bureau.summary')} data-compact={compact || undefined} data-owed={owed || undefined} data-expanded={expanded || undefined}>
     {compact && <button type="button" aria-expanded={expanded} aria-label={t('bureau.summary')}
       className="o-bureau-expand" onClick={() => setExpanded(!expanded)}>
       <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2"><path d="m6 15 6-6 6 6" /></svg>

@@ -424,6 +424,20 @@
       "city": "المدينة",
       "ice": "ICE"
     },
+    "counted": {
+      "sales_zero": "{{count}} عملية بيع",
+      "sales_one": "عملية بيع واحدة",
+      "sales_two": "عمليتا بيع",
+      "sales_few": "{{count}} عمليات بيع",
+      "sales_many": "{{count}} عملية بيع",
+      "sales_other": "{{count}} عملية بيع",
+      "invoices_zero": "{{count}} فاتورة",
+      "invoices_one": "فاتورة واحدة",
+      "invoices_two": "فاتورتان",
+      "invoices_few": "{{count}} فواتير",
+      "invoices_many": "{{count}} فاتورة",
+      "invoices_other": "{{count}} فاتورة"
+    },
     "kanbanSub": "{{city}}",
     "counters": {
       "sales": "المبيعات",
@@ -490,7 +504,13 @@
       "name": "المنتج",
       "code": "المرجع الداخلي"
     },
-    "kanbanStock": "في المخزون: {{qty}} {{unit}}"
+    "kanbanStock": "في المخزون: {{qty}}",
+    "units_zero": "{{qty}} وحدة",
+    "units_one": "{{qty}} وحدة",
+    "units_two": "{{qty}} وحدة",
+    "units_few": "{{qty}} وحدات",
+    "units_many": "{{qty}} وحدة",
+    "units_other": "{{qty}} وحدة"
   },
   "produitForm": {
     "unitLocked": "لا يمكن تغيير وحدة القياس بعد تسجيل حركة مخزون.",
@@ -659,7 +679,7 @@
         "code": "وحدة القياس"
       },
       "fields": {
-        "code": "وحدة القياس",
+        "code": "اسم الوحدة",
         "codePlaceholder": "مثلاً: وحدة، م²، كغ"
       }
     }
@@ -1221,7 +1241,8 @@
     "confirm": "تأكيد الإشعار الدائن"
   },
   "notLiveLink": {
-    "open": "تفعيل الفوترة الرسمية"
+    "open": "تفعيل الفوترة الرسمية",
+    "askOwner": "يقوم المالك بتفعيل الفوترة الرسمية أولاً."
   },
   "wholesale": {
     "line": {
@@ -1560,14 +1581,14 @@
         "role": "الدور",
         "scope": "الزبناء المرئيون",
         "person": "الشخص",
-        "own": "إعداد خاص",
-        "effective": "المطبق فعلياً"
+        "own": "إعداده الشخصي",
+        "effective": "يرى"
       },
       "scope": {
         "own": "زبناؤه فقط",
         "all": "جميع الزبناء"
       },
-      "notSet": "غير محدد",
+      "notSet": "افتراضي",
       "fromRole": "حسب دوره",
       "emptyRoles": "لا توجد أدوار.",
       "emptyPeople": "لا يوجد أشخاص."

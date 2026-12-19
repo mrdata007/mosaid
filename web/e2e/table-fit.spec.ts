@@ -307,7 +307,7 @@ for (const id of ['apercu-commande', 'devis-lignes', 'recevoir-produits', 'analy
 }
 
 // The one sideways scroller of a table is focusable: Tab reaches it and the arrow keys scroll it (read-only boxes too)
-for (const id of ['apercu-commande', 'analyse-anciens', 'espace-etiquettes']) {
+for (const id of ['analyse-anciens', 'espace-etiquettes']) {
   test(`keyboard: the ${id} scroll box takes the focus and scrolls with the arrow keys`, async ({ page }, info) => {
     test.skip(info.project.name !== 'phone', 'the boxes scroll at 375 px');
     test.setTimeout(120_000);
@@ -328,9 +328,10 @@ for (const id of ['apercu-commande', 'analyse-anciens', 'espace-etiquettes']) {
 
 // The kept first column shows the row's own colour: a striped row and a selected row (set here as a table would)
 test('sticky first column keeps the striped and the selected row colours', async ({ page }, info) => {
-  test.skip(info.project.name !== 'phone', 'the preview scrolls at 375 px');
+  test.skip(info.project.name !== 'phone', 'one run is enough');
   test.setTimeout(120_000);
-  await page.setViewportSize({ width: 375, height: 760 });
+  // above 480 px the preview lines are still a table (below, they are cards)
+  await page.setViewportSize({ width: 600, height: 760 });
   await SCREENS.find((x) => x.id === 'apercu-commande')!.open(page, 'fr');
   await settle(page);
   // CSSOM rules (the page's CSP refuses inline style tags): a striped row on the tr, a selected row on its cells

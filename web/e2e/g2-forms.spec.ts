@@ -187,6 +187,7 @@ test.describe('Paramètres', () => {
     await mockApi(page, { permissions: [...ACCOUNTANT, 'company.edit'] });
     await page.goto('/a/comptabilite/parametres');
     const format = page.getByRole('textbox', { name: 'Format du numéro de facture' });
+    await page.getByText("Plus d'options").click();
     await expect(format).toHaveValue('{kind_prefix}-{year}-{number:0000}');
     await format.fill('{kind_prefix}/{year}/{number:00000}');
     const cut = await format.evaluate((el: HTMLInputElement) => el.scrollWidth - el.clientWidth);

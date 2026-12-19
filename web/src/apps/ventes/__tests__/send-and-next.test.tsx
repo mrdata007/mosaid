@@ -410,18 +410,25 @@ describe('Fait — et ensuite ?', () => {
   });
 });
 
-describe('N1 — the confirm sheet says before the click that official invoicing is not active', () => {
-  it('not active: the warning replaces the promised number; no number is read; the owner gets the link', async () => {
+describe('N1 / B19 — official invoicing not active: said before any click', () => {
+  it('not active: Confirmer is disabled and the owner gets the link next to it; nothing is read or posted', async () => {
     const { user, calls } = renderAt(`/a/ventes/factures/${FORM_INVOICES.draft}`);
-    await user.click(await screen.findByRole('button', { name: 'Confirmer' }));
-    const sheet = await screen.findByRole('dialog', { name: 'Confirmer cette facture ?' });
-    const notice = await within(sheet).findByTestId('post-confirm-not-live');
-    expect(notice).toHaveTextContent("La facturation officielle n'est pas active");
-    expect(notice).toHaveTextContent('reste un brouillon, sans numéro');
-    expect(within(sheet).queryByText("Numéro qu'elle recevra")).toBeNull();
-    expect(within(sheet).queryByText('FA-2026-0012')).toBeNull();
-    expect(within(sheet).getByRole('link', { name: 'Activer la facturation officielle' })).toHaveAttribute('href', '/a/comptabilite/parametres');
+    const confirm = await screen.findByRole('button', { name: 'Confirmer' });
+    await waitFor(() => expect(confirm).toBeDisabled());
+    expect(confirm).toHaveAccessibleDescription('Activer la facturation officielle');
+    expect(screen.getByRole('link', { name: 'Activer la facturation officielle' })).toHaveAttribute('href', '/a/comptabilite/parametres');
+    await user.click(confirm);
+    expect(screen.queryByRole('dialog')).toBeNull();
     expect(calls('invoices.next_number')).toHaveLength(0);
+    expect(calls('invoices.post')).toHaveLength(0);
+  });
+
+  it('not active, not the owner: the words say who switches it on, with no link', async () => {
+    renderAt(`/a/ventes/factures/${FORM_INVOICES.draft}`, { first: companyServer({ invoicingLive: false, isOwner: false }) });
+    const confirm = await screen.findByRole('button', { name: 'Confirmer' });
+    await waitFor(() => expect(confirm).toHaveAccessibleDescription("Le propriétaire active la facturation officielle d'abord."));
+    expect(confirm).toBeDisabled();
+    expect(screen.queryByRole('link', { name: 'Activer la facturation officielle' })).toBeNull();
   });
 
   it('active: the sheet promises the number as before and has no warning', async () => {

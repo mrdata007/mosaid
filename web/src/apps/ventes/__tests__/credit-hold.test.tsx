@@ -241,6 +241,10 @@ describe('credit hold on screen (fixtures)', () => {
     const badge = await within(own).findByTestId('rep-credit-hold');
     expect(badge).toHaveTextContent('Bloqué (crédit)');
     expect(badge).toHaveTextContent('Chèque impayé');
+    // the square "blocked" shape, and no milder limit chip beside it
+    expect(badge.querySelector('.mo-shape[data-s="danger"]')).not.toBeNull();
+    expect(own.querySelector('.o-credit-chip')).toBeNull();
+    expect(screen.getByRole('button', { name: REP_CUSTOMERS[1]!.name }).querySelector('.o-credit-chip')).not.toBeNull();
     expect(screen.getAllByTestId('rep-credit-hold')).toHaveLength(1);
     expect(within(screen.getByRole('button', { name: REP_CUSTOMERS[1]!.name })).queryByTestId('rep-credit-hold')).toBeNull();
     expect(screen.queryByText('Autre vendeur')).toBeNull();
@@ -250,6 +254,7 @@ describe('credit hold on screen (fixtures)', () => {
     expect(await screen.findByTestId('rep-credit-hold')).toHaveTextContent('Chèque impayé');
     await user.click(await screen.findByRole('button', { name: 'Nouvelle commande' }));
     expect(await screen.findByTestId('credit-hold')).toHaveTextContent('Client bloqué pour crédit : Chèque impayé — la commande ne pourra pas être confirmée ni livrée');
+    expect(screen.getByTestId('credit-hold').querySelector('.mo-shape[data-s="danger"]')).not.toBeNull();
     expect(await screen.findByRole('searchbox', { name: 'Rechercher un produit' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: /Bloquer|Débloquer/ })).toBeNull();
     expect(calls('customers.credit_hold')).toHaveLength(0);

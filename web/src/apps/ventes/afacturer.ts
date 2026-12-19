@@ -65,14 +65,14 @@ const DELIVERY_STATUS = {
 export const LIVRAISONS_A_FACTURER_LIST = defineList({
   op: deliveriesList,
   key: 'ventes.aFacturer.deliveries',
-  phoneOrder: ['number', 'status', 'toInvoice', 'date', 'customer'],
+  // N09: phone card = customer on top, then number + status chip, then the date
+  phoneCards: true,
   rowId: (r) => r.id,
   columns: [
     { id: 'number', labelKey: d('columns.number'), widget: 'text', value: (r) => r.displayNumber, sort: 'number', strong: true, width: 110 },
     { id: 'date', labelKey: d('columns.date'), widget: 'date', value: (r) => r.deliveryDate, sort: 'date', width: 160 },
     { id: 'customer', labelKey: d('columns.customer'), widget: 'text', value: (r) => r.customerName, sort: 'customer', grow: true },
     { id: 'status', labelKey: d('columns.status'), widget: 'badge', value: (r) => r.status, badge: (r) => DELIVERY_STATUS[r.status], width: 131 },
-    { id: 'toInvoice', labelKey: 'ventes:deliveryTodo', widget: 'text', value: r => r.toInvoice ? i18n.t('deliveryTodo', { ns: 'ventes' }) : '—', width: 138 },
   ],
   search: {
     filters: [{ id: 'mine', labelKey: d('filters.mine'), group: 1 }],

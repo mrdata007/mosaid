@@ -356,30 +356,33 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
   else if (source?.kind === 'empty' && def.emptyHelp)
     body = (
       <div className="o-list__scroll o-list--help">
-        <ListTable
-          phoneCards={def.phoneCards === true || !!def.phoneOrder}
-          phoneSortMenu={{ ...query.sort, columns: allowed }}
-          phoneOrder={def.phoneOrder}
-          openRowLabel={def.openRowLabel}
-          documentPanel={Boolean(panel)}
-          columns={listColumns}
-          optional={optional}
-          shownOptional={shownOptional}
-          onToggleOptional={toggleOptional}
-          rows={[]}
-          rowId={def.rowId}
-          groups={null}
-          GroupRows={null}
-          totals={null}
-          expanded={expanded}
-          onToggleGroup={() => undefined}
-          sort={{ field: '', dir: 'desc' }}
-          onSort={() => undefined}
-          selected={selected}
-          onSelect={() => undefined}
-          onSelectPage={() => undefined}
-          onOpen={() => undefined}
-        />
+        {/* N16: on a phone an empty table's header only breaks its words */}
+        {!phone && (
+          <ListTable
+            phoneCards={def.phoneCards === true || !!def.phoneOrder}
+            phoneSortMenu={{ ...query.sort, columns: allowed }}
+            phoneOrder={def.phoneOrder}
+            openRowLabel={def.openRowLabel}
+            documentPanel={Boolean(panel)}
+            columns={listColumns}
+            optional={optional}
+            shownOptional={shownOptional}
+            onToggleOptional={toggleOptional}
+            rows={[]}
+            rowId={def.rowId}
+            groups={null}
+            GroupRows={null}
+            totals={null}
+            expanded={expanded}
+            onToggleGroup={() => undefined}
+            sort={{ field: '', dir: 'desc' }}
+            onSort={() => undefined}
+            selected={selected}
+            onSelect={() => undefined}
+            onSelectPage={() => undefined}
+            onOpen={() => undefined}
+          />
+        )}
         <HelpBox help={def.emptyHelp} />
       </div>
     );

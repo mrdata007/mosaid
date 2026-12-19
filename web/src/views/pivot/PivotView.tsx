@@ -48,7 +48,7 @@ export function PivotView({ action }: ViewProps) {
   return <PivotScreen def={def} />;
 }
 
-/** Every measure but the count is money in centimes: shown with its currency. */
+/** A count is a plain number; every other measure is money in centimes, shown with its currency ("DH", like the graph total). */
 function measureValue(m: MeasureId, v: number) {
   return m === 'count' ? formatNumber0(v) : <Money centimes={v} />;
 }

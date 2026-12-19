@@ -773,6 +773,11 @@ html[data-customer] .o-list-view[data-bureau] {
     .o-totals__row[data-big] { min-block-size: var(--bureau-hit); padding-block-end: 0; border: none; }
     .o-totals__row[data-big] dd { font-size: min(9cqi,var(--mo-text-xl)); }
     &:not([data-expanded]) .o-totals__row:not([data-big]) { display: none; }
+    /* B03: folded, an amount still to pay is the pinned figure; the total comes back when the card is opened */
+    &[data-owed]:not([data-expanded]) .o-totals__row[data-big] { display: none; }
+    &[data-owed]:not([data-expanded]) .o-totals__row[data-due]:not([data-big]) { display: flex; flex-wrap: wrap; align-items: center; min-block-size: var(--bureau-hit); }
+    &[data-owed]:not([data-expanded]) .o-totals__row[data-due] dd { font-size: min(9cqi,var(--mo-text-xl)); font-weight: 750; }
+    &[data-owed]:not([data-expanded]) .o-totals__row[data-due] .mo-money { font: inherit; font-variant-numeric: tabular-nums; }
     &[data-expanded] { padding-block-end: var(--mo-s-4); }
   }
   html[data-customer] [data-bureau="form"] .o-chatter__follow[data-following]:hover {

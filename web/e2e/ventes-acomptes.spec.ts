@@ -229,7 +229,7 @@ const T = {
     percentField: 'Pourcentage', amountField: 'Montant TTC', room: 'Acompte maximum :', orderTtc: 'Montant TTC du bon de commande :', depositTtc: "Montant TTC de l'acompte :",
     over: "Le montant TTC de l'acompte ne peut pas dépasser l'acompte maximum.", createDeposit: "Créer la facture d'acompte",
     deposit: "Facture d'acompte", depositsTitle: "Factures d'acompte", available: 'Acomptes à déduire :',
-    ht: 'Montant hors taxes :', vat: 'TVA :', ttc: 'Total :', gross: 'Montant TTC :', net: 'Net à payer :', netRefund: 'Net à rembourser :',
+    ht: 'Montant hors taxes :', vat: 'TVA :', ttc: 'Total TTC :', gross: 'Montant TTC :', net: 'Net à payer :', netRefund: 'Net à rembourser :',
     base10: 'Base HT à 10 %', tax10: 'TVA à 10 %', base20: 'Base HT à 20 %', tax20: 'TVA à 20 %',
     deducted: 'Acomptes déduits', restored: 'Acomptes rétablis', deductionOf: 'Acompte FA-2026-0013 du 01/12/2026',
     avoir: 'Avoir', avoirTotal: "Montant de l'avoir : 3 600,00", ubl: 'Télécharger XML (UBL 2.1)',
@@ -336,7 +336,7 @@ for (const lang of LANGS) {
     await mockWith(page);
     await open(page, `/a/ventes/commandes/${ORDER_ID}`, lang);
     await expect(page.getByRole('heading', { level: 1, name: 'BC-2026-0087' })).toBeVisible();
-    await expectTotal(page, lang === 'fr' ? 'Total :' : 'TTC', '12 000,00');
+    await expectTotal(page, lang === 'fr' ? 'Total TTC :' : 'TTC', '12 000,00');
     const action = page.getByRole('button', { name: t.invoiceBtn, exact: true });
     await expect(action).toBeVisible();
     await settle(page);

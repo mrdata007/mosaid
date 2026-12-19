@@ -409,6 +409,7 @@
       "desc": "Décroissant",
       "asc": "Croissant",
       "label": "Graphique",
+      "options": "Affichage",
       "empty": "Aucune donnée à afficher",
       "tooltip": "{{measure}} : {{value}}",
       "short": { "bar": "Barres", "line": "Linéaire", "pie": "Circulaire", "stacked": "Empilé", "desc": "Décroissant", "asc": "Croissant" }
@@ -461,6 +462,7 @@
     "search": "Rechercher…",
     "apps": "Applications",
     "nothing": "Aucun paramètre de cette page ne vous est accessible.",
+    "moreOptions": "Plus d'options",
     "locked": "Lecture seule",
     "readOnly": "Paramètre en lecture seule.",
     "ownerOnly": "Seul le propriétaire peut modifier ce réglage."

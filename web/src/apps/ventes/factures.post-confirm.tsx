@@ -17,6 +17,7 @@ import { useOp } from '../../api/query';
 import { Money } from '../../i18n/Money';
 import { useOpenable } from '../links';
 import { INVOICING_SWITCH_PATH } from './links';
+import './factures.css';
 
 type Invoice = NonNullable<OpOutput<typeof invoicesGet>>;
 
@@ -82,6 +83,19 @@ export function PostConfirmDetail({ rec, dirty }: { rec: Invoice; dirty: boolean
       </ul>
       {dirty && <p className="o-dialog__text o-post-confirm__note">{t('postConfirm.dirty')}</p>}
     </div>
+  );
+}
+
+/** Next to the disabled Confirmer of a company not live yet: what to do about it (the banner above says why). */
+export function NotLiveWhy({ id }: { id: string }) {
+  const { t } = useTranslation('ventes');
+  const company = useOp(meCompany, {});
+  const open = useOpenable();
+  const to = company.data?.isOwner ? open(INVOICING_SWITCH_PATH) : null;
+  return (
+    <p className="o-post-blocked" id={id}>
+      {to ? <Link to={to}>{t('notLiveLink.open')}</Link> : t('notLiveLink.askOwner')}
+    </p>
   );
 }
 

@@ -11,6 +11,7 @@ import { Link, useBlocker, useLocation, useNavigate } from 'react-router';
 import { ApiFailure } from '../../api/errors';
 import { refreshAfterWrite, useApiClient, useOp } from '../../api/query';
 import { leaveTo } from '../../shell/trail-steps';
+import { Shape } from '../../mosaid/Shape';
 import { useSession } from '../../auth/session';
 import { Money } from '../../i18n/Money';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
@@ -315,19 +316,21 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
   const savingForm = pinSave || (taskMenu ? isNew || dirty : isNew && !showStubs());
   const createLabel = isNew && def.createLabelKey && !showStubs() ? label(def.createLabelKey) : null;
   const saveLabel = createLabel ?? t('form.save');
-  const primary = savingForm ? null : actions.find((x) => x.primary) ?? actions[0];
+  const primary = savingForm ? null : actions.find((x) => x.primary) ?? (def.markedPrimaryOnly ? null : actions[0]);
   // B12, phone: the bar keeps the pinned button and one other; the rest go to the "Actions" menu, so the record starts higher.
   const main = primary ?? actions.find((x) => x.primary);
   const second = actions.find((x) => x !== main);
   const overflow = phone && !showStubs() ? actions.filter((x) => x !== main && x !== second) : [];
   const barActions = actions.filter((x) => !overflow.includes(x));
   const menuActions = [...overflow, ...gear];
-  const blocked = (x: FormAction<unknown>) => readOnly && writes(x);
+  const locked = (x: FormAction<unknown>) => readOnly && writes(x);
   const title = def.title(rec) ?? t('form.newTitle');
   const savedDraft = rec && !dirty && !showStubs() ? def.savedDraft?.(rec) : null;
   const breadcrumb = savedDraft ? label(savedDraft.status) : title;
   const banner = rec && def.banner ? def.banner(rec, ctx) : null;
   const ribbon = rec && def.ribbon ? def.ribbon(rec) : null;
+  const stopped = rec ? actions.find((x) => x.blocked?.when(rec, ctx)) : undefined;
+  const blocked = stopped?.blocked ? { id: stopped.id, whyId: `blocked-${stopped.id}`, why: <stopped.blocked.Why id={`blocked-${stopped.id}`} /> } : null;
   // the question answered yes: run the action asked about
   const answerYes = () => {
     const x = asking;
@@ -336,12 +339,13 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
   };
   // the click on a button: its own dialog, a question first, or run it
   const press = (x: FormAction<unknown>) => {
-    if (actionBusyRef.current) return;
+    if (actionBusyRef.current || (rec !== null && x.blocked?.when(rec, ctx))) return;
     if (x.dialog) setDialogFor(x);
     else if (x.confirm && (!x.confirmWhen || (rec !== null && x.confirmWhen(rec, current)))) setAsking(x);
     else void run(x);
   };
   const sheetBadge = rec && def.sheetBadge ? def.sheetBadge(rec) : null;
+  const titleChip = rec && def.titleChip ? def.titleChip(rec) : null;
   // a confirm dialog's texts may name the record (e.g. "Annuler la commande BC-… de … ?")
   const ask = (key: Parameters<typeof label>[0]) => (asking?.confirm?.values && rec ? (i18n.t as unknown as (k: string, v: Record<string, string>) => string)(key, asking.confirm.values(rec)) : label(key));
   const ids = (location.state as { ids?: unknown } | null)?.ids;
@@ -406,11 +410,12 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
             editable={editable && grants(granted, def.document.editNeeds)}
             primary={dirty && grants(granted, def.document.editNeeds)
               ? { id: 'save', name: t('form.save'), disabled: readOnly, run: () => void save() }
-              : primary ? { id: primary.id, name: label(primary.labelKey), disabled: blocked(primary), run: () => press(primary) } : null}
+              : primary ? { id: primary.id, name: label(primary.labelKey), disabled: locked(primary), run: () => press(primary) } : null}
+            blocked={dirty ? null : blocked}
             choices={[
               ...(dirty ? [{ id: 'discard', name: t('form.discard'), run: discard }] : []),
               ...[...actions.filter(x => x !== primary), ...gear].filter(x => !x.stub).map(x => ({
-                id: x.id, name: x.labelAs ? <x.labelAs rec={rec} /> : label(x.labelKey), run: () => press(x), danger: x.destructive, disabled: blocked(x),
+                id: x.id, name: x.labelAs ? <x.labelAs rec={rec} /> : label(x.labelKey), run: () => press(x), danger: x.destructive, disabled: locked(x),
               })),
             ]}
             details={() => showDetails(true)}
@@ -470,7 +475,7 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
                           className="o-menu__item"
                           data-destructive={(taskMenu || overflow.includes(x)) && x.destructive || undefined}
                           aria-disabled={x.stub || undefined}
-                          disabled={busy || blocked(x) || (x.requiresClean && dirty)}
+                          disabled={busy || locked(x) || (x.requiresClean && dirty)}
                           title={x.requiresClean && dirty ? t('actionsMenu.saveBeforeAction') : undefined}
                           onClick={() => {
                             if (x.stub) return;
@@ -545,11 +550,12 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
           <Statusbar
             links={rec !== null && !busy && def.statusLinks ? <def.statusLinks rec={rec} /> : null}
             actions={barActions}
-            blocked={blocked}
+            locked={locked}
             primaryId={taskMenu || pinSave ? primary?.id ?? null : undefined}
             steps={steps}
             current={status}
             busy={busy}
+            blocked={blocked}
             onAction={press}
             onStep={stepRun ? (id) => void moveTo(id) : undefined}
           />
@@ -571,12 +577,16 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
         <div className="o-sheet">
           {ribbon && (
             <div className="o-ribbon" data-tone={ribbon.tone}>
-              <span>{label(ribbon.labelKey)}</span>
+              <span>
+                {ribbon.tone === 'warning' && <Shape s="warn" />}
+                {label(ribbon.labelKey)}
+              </span>
             </div>
           )}
           {sheetBadge && (
             <span className={sheetBadge.tone ? 'o-sheet__badge o-badge' : 'o-sheet__badge'} data-tone={sheetBadge.tone}>
               {sheetBadge.icon === 'lock' && <LockIcon className="o-sheet__badge-icon" />}
+              {sheetBadge.icon === 'danger' && <Shape s="danger" />}
               {label(sheetBadge.labelKey)}
             </span>
           )}
@@ -616,7 +626,7 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
             if (savedDraft) return (
               <div className="o-sheet__saved">
                 {titleNode}
-                <span className="o-badge" data-tone="success" role="status">{breadcrumb}</span>
+                <span className="o-badge" data-tone="info" data-s="draft" role="status"><Shape s="draft" />{breadcrumb}</span>
                 <strong>{label(savedDraft.total)} <Money centimes={savedDraft.centimes} /></strong>
               </div>
             );
@@ -633,6 +643,14 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
               titleNode
             );
           })()}
+          {titleChip && (
+            <div className="o-sheet__title-chip">
+              <span className="o-badge" data-tone={titleChip.tone} data-s={titleChip.s}>
+                {titleChip.s && <Shape s={titleChip.s} />}
+                {label(titleChip.labelKey)}
+              </span>
+            </div>
+          )}
           {def.titleField && errors[def.titleField.id] && (
             <div id={titleErrorId} className="o-field__error" role="alert">
               {t(`form.${errors[def.titleField.id]}` as 'form.required')}

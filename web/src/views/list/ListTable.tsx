@@ -286,6 +286,7 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
           const value = c.value(r);
           if (c === unit || (ci && c.widget !== 'money' && (value == null || value === '' || (c.widget === 'activity' && value === 'none')))) return null;
           const withUnit = unit && c.widget === 'number' && value != null;
+          const words = withUnit ? c.unitText?.(r) : null;
           const names = c.id === 'assignees' && typeof value === 'string' ? value.split(', ') : [];
           return (
             <td className="o-list__field" key={c.id} data-col={c.id} data-tabular={tabular(c)} data-danger={c.danger?.(r) || undefined} data-info={c.info?.(r) || undefined} data-strong={!ci || c.emphasis || undefined}>
@@ -296,9 +297,9 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
                 </button>
               )}
               {ci > 0 && <span className="o-list__term">{label(c.labelKey)}</span>}
-              <span className="o-list__value" dir={c.id === 'code' || withUnit ? 'ltr' : undefined}>
-                {value == null || value === '' ? '—' : names.length > 1 ? <bdi title={String(value)}>{t('remainingNames', { name: names[0], n: names.length - 1 })}</bdi> : <Cell col={c} row={r} />}
-                {withUnit && <> <Cell col={unit} row={r} /></>}
+              <span className="o-list__value" dir={c.id === 'code' || (withUnit && !words) ? 'ltr' : undefined}>
+                {value == null || value === '' ? '—' : names.length > 1 ? <bdi title={String(value)}>{t('remainingNames', { name: names[0], n: names.length - 1 })}</bdi> : words ? <bdi>{words}</bdi> : <Cell col={c} row={r} />}
+                {withUnit && !words && <> <Cell col={unit} row={r} /></>}
               </span>
               {!ci && openButton}
               {c.phoneDetail && <c.phoneDetail row={r} />}

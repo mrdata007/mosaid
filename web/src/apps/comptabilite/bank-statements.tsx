@@ -5,6 +5,7 @@ import {
 } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
+import { flushSync } from 'react-dom';
 import { useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useApiClient, useOp } from '../../api/query';
@@ -94,6 +95,8 @@ function EntryGrid({ first, accounts, onSaved, canManageAccounts }: { first: boo
   const [params] = useSearchParams();
   const entry = params.get('entry');
   const [open, setOpen] = useState(entry === 'manual' || entry === 'file');
+  // N08: the file leads; the typed box appears on request, or with the lines a file gave (checked before saving)
+  const [manual, setManual] = useState(entry === 'manual');
   const fileInput = useRef<HTMLInputElement>(null);
   const rowsInput = useRef<HTMLTextAreaElement>(null);
   useEffect(() => {
@@ -119,8 +122,9 @@ function EntryGrid({ first, accounts, onSaved, canManageAccounts }: { first: boo
         const n = cents < 0n ? -cents : cents;
         return (cents < 0n ? '-' : '') + String(n / 100n) + '.' + String(n % 100n).padStart(2, '0');
       };
-      setGrid('sep=;\n' + result.rows.map(([date, label, amount, balance]) =>
-        [date, '"' + label.replaceAll('"', '""') + '"', decimal(amount), decimal(balance)].join(';')).join('\n'));
+      setGrid(result.rows.map(([date, label, amount, balance]) =>
+        [date.split('-').reverse().join('/'), '"' + label.replaceAll('"', '""') + '"', decimal(amount), decimal(balance)].join(';')).join('\n'));
+      setManual(true);
       setFingerprint(result.fileSha256);
       setLineIssues([]);
       setHeaderIssues([]);
@@ -187,6 +191,27 @@ function EntryGrid({ first, accounts, onSaved, canManageAccounts }: { first: boo
             </button>
           )}
         </div>
+        <div className="o-bank-entry__field">
+          <label className="o-bank-entry__label" htmlFor={`${ids}-file`}>{t('file')}</label>
+          <FilePicker id={`${ids}-file`} inputRef={fileInput} accept=".csv,.xlsx" disabled={loading || write.busy} fileName={loading ? t('reading') : fileName || null}
+            onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (file) { setFileName(file.name); void preview(file); } }} />
+        </div>
+        {uploadError != null && <ErrorState error={uploadError} />}
+        {manual ? (
+          <div className="o-bank-entry__field o-bank-entry__grid">
+            <span className="o-bank-entry__label">
+              <label htmlFor={`${ids}-rows`}>{t('grid')}</label>
+              <InfoHint label={t('grid')}>{t('gridExample')}</InfoHint>
+            </span>
+            <span className="o-bank-entry__hint" id={`${ids}-rows-format`}>{t('gridFormat')}</span>
+            <textarea ref={rowsInput} id={`${ids}-rows`} aria-describedby={`${ids}-rows-format`} className="o-field__input" name="rows" rows={6} value={grid} disabled={loading} onChange={e => setGrid(e.target.value)}
+              aria-invalid={lineIssues.length > 0 || headerIssues.includes('empty') || undefined} />
+          </div>
+        ) : (
+          <button type="button" className="o-btn o-btn--secondary o-bank-entry__manual" onClick={() => { flushSync(() => setManual(true)); rowsInput.current?.focus(); }}>
+            {t('typeByHand')}
+          </button>
+        )}
         <div className="o-bank-entry__row">
           <div className="o-bank-entry__field">
             <label className="o-bank-entry__label" htmlFor={`${ids}-start`}>{t('start')}</label>
@@ -204,21 +229,6 @@ function EntryGrid({ first, accounts, onSaved, canManageAccounts }: { first: boo
             <span className="o-bank-entry__label">{t('closing')}</span>
             <input className="o-field__input" name="closing" inputMode="decimal" required aria-invalid={headerIssues.includes('closing') || undefined} />
           </label>
-        </div>
-        <div className="o-bank-entry__field">
-          <label className="o-bank-entry__label" htmlFor={`${ids}-file`}>{t('file')}</label>
-          <FilePicker id={`${ids}-file`} inputRef={fileInput} accept=".csv,.xlsx" disabled={loading || write.busy} fileName={loading ? t('reading') : fileName || null}
-            onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (file) { setFileName(file.name); void preview(file); } }} />
-        </div>
-        {uploadError != null && <ErrorState error={uploadError} />}
-        <div className="o-bank-entry__field o-bank-entry__grid">
-          <span className="o-bank-entry__label">
-            <label htmlFor={`${ids}-rows`}>{t('grid')}</label>
-            <InfoHint label={t('grid')}>{t('gridExample')}</InfoHint>
-          </span>
-          <span className="o-bank-entry__hint" id={`${ids}-rows-format`}>{t('gridFormat')}</span>
-          <textarea ref={rowsInput} id={`${ids}-rows`} aria-describedby={`${ids}-rows-format`} className="o-field__input" name="rows" rows={6} value={grid} disabled={loading} onChange={e => setGrid(e.target.value)}
-            aria-invalid={lineIssues.length > 0 || headerIssues.includes('empty') || undefined} />
         </div>
         {(headerIssues.length > 0 || lineIssues.length > 0) && (
           <div role="alert" className="o-bank-entry__issues">

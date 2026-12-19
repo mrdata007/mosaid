@@ -141,6 +141,8 @@ html[data-customer] .o-settings[data-bureau="settings"] {
     cursor: pointer;
   }
   .o-settings__choice:has(:checked) { border-color: var(--bureau-link); background: var(--bureau-wash); }
+  .o-settings__more { margin-block-start: var(--mo-s-3); }
+  .o-settings__more summary { min-block-size: var(--bureau-hit); line-height: var(--bureau-hit); color: var(--bureau-link); cursor: pointer; }
   .o-settings__radio { margin: 0; inline-size: var(--mo-s-5); block-size: var(--mo-s-5); accent-color: var(--mo-indigo); }
 
   /* The native checkbox remains the focus and click target. The track follows the reading direction. */

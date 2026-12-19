@@ -72,7 +72,7 @@ describe('form: read and states', () => {
     expect(screen.getByText('1 / 1')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Suivant' })).toBeInTheDocument();
     expect(lineRows()).toHaveLength(2);
-    const totals = screen.getByText('Total :').closest('.o-totals__row')!;
+    const totals = screen.getByText('Total TTC :').closest('.o-totals__row')!;
     expect(totals.textContent?.replace(/\s/g, ' ')).toContain('17 040,00 DH');
     // the item name of a saved line comes from items.list
     await waitFor(() => expect(within(lineRows()[0]!).getByRole('combobox', { name: 'Produit 1' })).toHaveValue('Table en noyer'));

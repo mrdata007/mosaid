@@ -183,6 +183,7 @@ test.describe('Configuration (C-60, C-67)', () => {
     await expect(format).toHaveValue('{kind_prefix}-{year}-{number:0000}');
     await settle(page);
     await expect(page).toHaveScreenshot('parametres.png');
+    await page.getByText("Plus d'options").click();
     await format.fill('{kind_prefix}/{year}/{number:00000}');
     await page.getByRole('button', { name: 'Enregistrer' }).click();
     await expect.poll(() => seen.filter((r) => r.path === '/v1/op/company.set_invoice_number_format').length).toBe(1);

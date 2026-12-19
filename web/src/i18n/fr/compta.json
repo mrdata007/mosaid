@@ -1770,6 +1770,7 @@
     "closing": "Solde final",
     "grid": "Une opération par ligne : date ; libellé ; montant (+ entrée, - sortie) ; solde facultatif",
     "enter": "Saisir un relevé",
+    "typeByHand": "Saisir à la main",
     "check": "Vérifier et enregistrer",
     "invalidGrid": "Vérifiez les colonnes, les dates et les montants de chaque ligne.",
     "choices": "Rapprochements",
@@ -1820,7 +1821,7 @@
     "splitSlip": "Un bordereau de plus de 50 chèques ou effets doit être encaissé en plusieurs fois, en sélectionnant les paiements séparément.",
     "noAccounts": "Aucun compte bancaire configuré. Ajoutez un compte bancaire pour importer un relevé.",
     "addAccount": "Ajouter un compte bancaire",
-    "gridExample": "Exemple : 2026-11-26 ; Virement Omar Amrani ; 1500,00 ; 125000,00",
+    "gridExample": "Exemple : 26/11/2026 ; Virement Omar Amrani ; 1500,00 ; 125000,00",
     "chooseFile": "Choisir un fichier",
     "noFile": "Aucun fichier choisi",
     "reading": "Lecture du fichier…",
@@ -1845,14 +1846,14 @@
     },
     "line": {
       "columns": "Ligne {{line}} : 3 ou 4 colonnes attendues (date ; libellé ; montant ; solde), {{value}} trouvée(s).",
-      "date": "Ligne {{line}} : date « {{value}} » illisible. Écrivez 2026-11-26 ou 26/11/2026.",
+      "date": "Ligne {{line}} : date « {{value}} » illisible. Écrivez 26/11/2026.",
       "label": "Ligne {{line}} : le libellé est vide (ou dépasse 2 000 caractères).",
       "amount": "Ligne {{line}} : montant « {{value}} » illisible. Écrivez 200.00, +200.00, 200,00 ou -1 500,00 (sans ambiguïté : pas « 1,500 »).",
       "zero": "Ligne {{line}} : un montant de 0 n’est pas une opération bancaire.",
       "balance": "Ligne {{line}} : solde « {{value}} » illisible. Laissez la colonne vide ou écrivez 125000,00.",
       "separator": "Ligne {{line}} : séparez les colonnes par un point-virgule (;), pas par une virgule : la virgule sert aux centimes (200,00)."
     },
-    "gridFormat": "Montant : 200.00, +200.00 ou 200,00 · date : 2026-11-26 ou 26/11/2026."
+    "gridFormat": "Montant : 200.00, +200.00 ou 200,00 · date : 26/11/2026."
   },
   "carnets": {
     "title": "Carnets",

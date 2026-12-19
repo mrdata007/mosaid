@@ -11,6 +11,7 @@ export function Statusbar<R>({
   steps,
   current,
   busy,
+  locked,
   blocked,
   onAction,
   onStep,
@@ -22,7 +23,9 @@ export function Statusbar<R>({
   current: string;
   busy: boolean;
   /** Greyed for another reason than a running action (read-only company). */
-  blocked?: ((a: FormAction<R>) => boolean) | undefined;
+  locked?: ((a: FormAction<R>) => boolean) | undefined;
+  /** The action that cannot be pressed now (FormAction.blocked) and the words that say why. */
+  blocked?: { id: string; whyId: string; why: ReactNode } | null | undefined;
   onAction: (a: FormAction<R>) => void;
   /** Steps are buttons (e.g. CRM stages): a click moves the record there. */
   onStep?: ((stepId: string) => void) | undefined;
@@ -60,12 +63,14 @@ export function Statusbar<R>({
             className={(primaryId === undefined ? a.primary : primaryId === a.id) ? 'o-btn o-btn--primary' : 'o-btn o-btn--secondary'}
             // a stub is inert, except one that opens a preview screen (V9 e-mail composer, replica build only)
             aria-disabled={(a.stub && !a.opens) || undefined}
-            disabled={busy || blocked?.(a)}
+            disabled={busy || locked?.(a) || blocked?.id === a.id}
+            aria-describedby={blocked?.id === a.id ? blocked.whyId : undefined}
             onClick={() => (!a.stub || a.opens) && onAction(a)}
           >
             {label(a.labelKey)}
           </button>
         ))}
+        {blocked?.why}
       </div>
       <ol ref={stepsRef} className="o-statusbar__steps" aria-label={steps.map((s) => s.text ?? label(s.labelKey)).join(' / ')}>
         {steps.map((s, index) => (
