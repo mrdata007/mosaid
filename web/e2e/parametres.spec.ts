@@ -52,10 +52,11 @@ test.describe('P-01 Paramètres généraux', () => {
     await page.goto('/a/parametres/general?section=ia');
     const connectors = page.locator('[data-section="connectors"]');
     await expect(connectors.getByRole('heading', { name: 'Assistants IA' })).toBeVisible();
-    await expect(connectors.getByRole('checkbox')).toHaveCount(0);
-    await expect(connectors.getByText('Claude', { exact: true })).toBeVisible();
-    await expect(connectors.getByText('ChatGPT', { exact: true })).toBeVisible();
-    await expect(connectors.getByText(/Connexion externe non ouverte/).first()).toBeVisible();
+    // the owner's switch: off, the two assistants to tick, "Activer" waits for a tick and "J'ai lu"
+    await expect(connectors.getByText('Connecteurs IA autorisés', { exact: true })).toBeVisible();
+    await expect(connectors.getByRole('checkbox', { name: 'Claude' })).not.toBeChecked();
+    await expect(connectors.getByRole('checkbox', { name: 'ChatGPT' })).not.toBeChecked();
+    await expect(connectors.getByRole('button', { name: 'Activer les connecteurs' })).toBeDisabled();
     await page.goto('/a/parametres/general');
     await expect(sections.getByRole('link', { name: 'Société', exact: true })).toBeVisible();
     await settle(page);

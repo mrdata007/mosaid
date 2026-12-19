@@ -128,12 +128,13 @@ export function vatRatesText(rates: OpOutput<typeof vatRates>): string {
   const rtl = i18n.dir() === 'rtl';
   const text = (r: (typeof active)[number]) => {
     const value = formatNumber(r.rateBp / 100, { maximumFractionDigits: 2 });
-    const rate = rtl ? `\u2066${value} %\u2069` : `${value} %`;
+    // a no-break space before % (visual audit T1, B21 / C09: "Exonéré (0 / %)" broke before the sign on a phone)
+    const rate = rtl ? `\u2066${value}\u00a0%\u2069` : `${value}\u00a0%`;
     if (!r.label) return rate;
     const isPresetExempt = r.rateBp === 0 && (r.label === 'Exonéré' || r.label === 'Exonéré (0 %)');
     const label = isPresetExempt
       ? i18n.t('parametres.vatExempt', { ns: 'ventes' })
-      : normalizeDigits(r.label);
+      : normalizeDigits(r.label).replace(/(\p{N}) (?=[%\u066A])/gu, '$1\u00a0');
     // Compare whole percentage tokens. The end of "20 %" or "10,0 %" is not a zero rate.
     const percentages = label.match(/[\p{N}.,\u066B\u066C+\u2212-]+(?=\s*[%\u066A])/gu);
     // Use LRI (\u2066) when a label has only digits/% (no letters) under RTL so "20 %" stays left-to-right.

@@ -99,7 +99,8 @@ test.describe('UI pass PR 2: Comptabilité at 1280x631', () => {
     // UI-11: Paramètres hides raw {kind_prefix} when invoicing is live and does not duplicate VAT %
     await page.goto('/a/comptabilite/parametres');
     await expect(page.getByText('FA-2026-0001').first()).toBeVisible();
-    const paramsText = await page.evaluate(() => document.body.innerText);
+    // rates carry a no-break space before % (visual audit T1): compare with plain spaces
+    const paramsText = (await page.evaluate(() => document.body.innerText)).replace(/[  ]/g, ' ');
     expect(paramsText).not.toContain('kind_prefix');
     expect(paramsText).not.toContain('(20 %) (20 %)');
     expect(paramsText).not.toContain('(0 %) (0 %)');

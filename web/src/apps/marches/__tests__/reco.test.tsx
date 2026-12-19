@@ -117,7 +117,7 @@ describe('reasons -> French sentences (pure)', () => {
     expect(reasonSentence(SAMPLE_REASONS.delai_trop_court)).toBe('Il reste 3 jours (22/11/2026 10:00) : moins que vos 5 jours de préparation.');
     expect(reasonSentence({ ...SAMPLE_REASONS.delai_trop_court, data: { daysLeft: -1, minDays: 5, deadlineLocal: null } } as Reason)).toBe('La date limite est passée.');
     expect(reasonSentence(SAMPLE_REASONS.papiers)).toBe('3 pièces sur 6 valides à la date limite. Manquent : Attestation fiscale.');
-    expect(reasonSentence(SAMPLE_REASONS.historique)).toBe('Vous avez gagné 3 sur 10 (même nature, 500 000 à 2 M DH).');
+    expect(flat(reasonSentence(SAMPLE_REASONS.historique))).toBe('Vous avez gagné 3 sur 10 (même nature, 500 000 à 2 M DH).');
     expect(reasonSentence({ ...SAMPLE_REASONS.charge, data: { sameWeek: 0, maxSameWeek: 2 } } as Reason)).toBe('Aucune autre date limite à 3 jours près.');
     expect(flat(reasonSentence(SAMPLE_REASONS.caution))).toContain('reste 65 000,00 DH sous votre plafond de 200 000,00 DH');
   });

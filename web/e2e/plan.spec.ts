@@ -15,7 +15,7 @@ test('trial home: the indigo bar above the navbar with the days left and the off
   await mockApi(page, { plan: [withOffers(demoPlan({ daysLeft: 12 }))], first: [fixture(aiCreditsStatus, creditFixture())] });
   await page.goto('/');
   const strip = page.locator('.o-plan-strip');
-  await expect(strip).toHaveText(/Essai gratuit : il vous reste 12 jours\./);
+  await expect(strip).toHaveText(/Essai gratuit : encore 12\sjours\./);
   await expect(strip).toHaveAttribute('data-tone', 'trial');
   const [s, n] = await Promise.all([strip.boundingBox(), page.locator('.o-navbar').boundingBox()]);
   // the site's announcement bar: inset from the top edge by the page gap, 32 px high, above the navbar

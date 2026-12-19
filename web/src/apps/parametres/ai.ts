@@ -6,8 +6,8 @@
 // - Connexions IA (ai_connections.list, ai_log.view): every connection of the company, read only here (an admin cuts
 //   one from Appareils with devices.revoke and the PIN).
 // - Journal IA (ai_tool_calls.list, ai_log.view): who, which assistant, which tool, the result; the newest 200.
-// The company switches (company.set_ai_connectors / set_ai_drafts, owner + PIN + consent text version) stay drawn
-// disabled on the general page: the consent text the owner must read is not in the web yet.
+// The company switch "Connecteurs IA autorisés" (company.set_ai_connectors, owner + PIN + consent text version) is on
+// the general page, section Assistants IA (connectors.tsx). The drafts switch (set_ai_drafts) is not drawn: read only today.
 import { aiConnectionsList, aiConnectionsMine, aiConnectionsRevokeMine, aiToolCallsList, type OpOutput } from '@erp/contract';
 import { useOp } from '../../api/query';
 import { PersonalGuide, CompanyGuide } from './ConnectionGuide';

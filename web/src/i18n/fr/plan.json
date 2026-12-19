@@ -1,8 +1,8 @@
 {
   "retryOffers": "Réessayer",
   "trial": {
-    "days_one": "Essai gratuit : il vous reste {{count}} jour.",
-    "days_other": "Essai gratuit : il vous reste {{count}} jours.",
+    "days_one": "Essai gratuit : encore {{count}} jour.",
+    "days_other": "Essai gratuit : encore {{count}} jours.",
     "hide": "Masquer pour aujourd'hui"
   },
   "warning": {

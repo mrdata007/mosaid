@@ -52,6 +52,15 @@ function ReviewScreen({ checkId, asked, pageLoaded }: { checkId: string; asked?:
     <div className="o-content"><Suspense fallback={<Loading rows={6} />}><CheckReview checkId={checkId} asked={asked ?? legacy.data?.find(r => r.id === checkId)} /></Suspense></div></div>;
 }
 
+/** Stands for the supplier's reference inside the translated "name · ref", so the reference gets its own element. */
+const REF_SLOT = '\u0000';
+
+/** "Peintures Sahara · PS-0410" with the reference never broken at its hyphen (visual audit T1, D16: "PS- / 0410"). */
+function BillReference({ text, refText }: { text: string; refText: string }) {
+  const [before, after = ''] = text.split(REF_SLOT);
+  return <>{before}<bdi className="o-verif__ref">{refText}</bdi>{after}</>;
+}
+
 function QueueTable({ rows, history, selected, toggle, open, locked }: {
   rows: CheckRow[]; history: boolean; selected: Map<string, Selected>; toggle: (rows: CheckRow[], add: boolean) => void;
   open: (id: string) => void; locked: boolean;
@@ -88,7 +97,7 @@ function QueueTable({ rows, history, selected, toggle, open, locked }: {
           {!row.partnerName && bulk && t('waiting.partnerHidden')}
           {/* BTP-010: the worker, the tender, the contract... (checks.waiting subjectLabel) */}
           {!row.partnerName && !bulk && !row.bill && row.subjectLabel && <bdi>{row.subjectLabel}</bdi>}
-          {row.bill && <span className="o-verif__bill"><bdi>{row.bill.supplierName && row.bill.supplierRef ? t('billReference', { name: row.bill.supplierName, ref: row.bill.supplierRef }) : row.bill.supplierName || row.bill.supplierRef}</bdi>
+          {row.bill && <span className="o-verif__bill"><bdi>{row.bill.supplierName && row.bill.supplierRef ? <BillReference text={t('billReference', { name: row.bill.supplierName, ref: REF_SLOT })} refText={row.bill.supplierRef} /> : row.bill.supplierName || <bdi className="o-verif__ref">{row.bill.supplierRef}</bdi>}</bdi>
             {row.bill.totalCentimes !== null && <Money centimes={row.bill.totalCentimes} />}</span>}</td>
         <td className="o-list__cell"><small className="o-verif__mobile-label">{t('col.requestedBy')} </small><bdi>{personName(row.requestedByName, unknown)}</bdi></td>
         {history ? <>
