@@ -614,7 +614,7 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
             if (savedDraft) return (
               <div className="o-sheet__saved">
                 {titleNode}
-                <span className="o-badge" data-tone="success" role="status">{breadcrumb}</span>
+                <span className="o-badge" data-tone="info" data-s="draft" role="status"><Shape s="draft" />{breadcrumb}</span>
                 <strong>{label(savedDraft.total)} <Money centimes={savedDraft.centimes} /></strong>
               </div>
             );
