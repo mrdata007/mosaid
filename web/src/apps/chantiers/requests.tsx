@@ -777,7 +777,7 @@ function RequestForm({ projectId }: { projectId: string }) {
             <div className="o-cw-line__qty">
               <QtyStepper value={l.qty} onChange={(qty) => set(l.key, { qty })} invalid={shown && errs.byLine[l.key] === 'qty'} />
               <select className="o-field__input o-cw-input o-cw-unit" aria-label={label(ck('request.line.unit'))} value={l.unitId ?? ''} onChange={(e) => set(l.key, { unitId: e.target.value || null })}>
-                <option value="" />
+                <option value="">{label(ck('request.line.unit'))}</option>
                 {(units.data ?? []).map((u) => (
                   <option key={u.id} value={u.id}>
                     {u.code}
@@ -814,7 +814,7 @@ function RequestForm({ projectId }: { projectId: string }) {
         </p>
       )}
       <Refusal error={error} />
-      <BigButton icon="ask" labelKey={ck('request.send')} onClick={() => void send()} primary disabled={busy} />
+      <BigButton icon="send" labelKey={ck('request.send')} onClick={() => void send()} primary disabled={busy} />
     </div>
   );
 }
@@ -878,7 +878,9 @@ function PhotoField({ path, onChange }: { path: string | null; onChange: (p: str
         </>
       ) : (
         <label className="o-cw-photo__btn" htmlFor={inputId} aria-busy={busy || undefined}>
-          <span aria-hidden="true" className="o-cw-photo__icon" />
+          <svg className="o-cw-photo__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M4 8h3l2-3h6l2 3h3v11H4zM12 10a3.5 3.5 0 1 0 0 7a3.5 3.5 0 0 0 0-7z" />
+          </svg>
           {label(busy ? ck('request.line.photoBusy') : ck('request.line.photoAdd'))}
         </label>
       )}

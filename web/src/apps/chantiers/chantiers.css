@@ -465,9 +465,7 @@
 
 .o-cw-photo__icon {
   inline-size: 20px;
-  block-size: 16px;
-  border: 2px solid currentColor;
-  border-radius: 4px;
+  block-size: 20px;
 }
 
 .o-cw-photo__input {
@@ -1082,3 +1080,4 @@ html[data-customer] .o-cw-page[data-bureau="list"] {
 
 .o-cw-next::after { content: "›"; }
 [dir="rtl"] .o-cw-next::after { content: "‹"; }
+[dir="rtl"] .o-cw-big__icon[data-icon="send"] { transform: scaleX(-1); }
