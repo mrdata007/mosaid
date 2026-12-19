@@ -68,11 +68,17 @@
   color: var(--o-color-badge-text);
 }
 
-.o-ps-big[aria-pressed="true"] {
-  border-color: var(--o-color-action);
-  background: var(--o-color-action-bg);
-  color: var(--o-color-text-strong);
-  box-shadow: inset 0 0 0 2px var(--o-color-action);
+/* A choice (Utilisé / Retourné au stock): the long word wraps so the tick stays inside its button. */
+.o-ps-big[aria-pressed] {
+  padding-inline: 10px;
+  white-space: normal;
+}
+
+/* The chosen one is filled, with a tick. The selector outweighs the customer theme's secondary button. */
+.o-ps .o-btn.o-ps-big[aria-pressed="true"] {
+  border-color: var(--o-color-primary);
+  background: var(--o-color-primary);
+  color: var(--o-color-on-primary);
 }
 
 .o-ps-big[data-wide] {

@@ -117,7 +117,7 @@ function Big({ icon, children, tone = 'primary', onClick, disabled, pressed, wid
       disabled={disabled}
       onClick={onClick}
     >
-      <span className="o-ps-big__icon">{icon}</span>
+      <span className="o-ps-big__icon">{pressed ? <DoneIcon /> : icon}</span>
       <span>{children}</span>
     </button>
   );
