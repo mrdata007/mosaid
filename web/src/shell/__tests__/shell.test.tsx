@@ -112,6 +112,16 @@ describe('home grid and menus', () => {
     }
   });
 
+  it('F2: many apps are grouped under domain headings, and the search bar opens the search', async () => {
+    renderShell('/', ['sales.view', 'sales.manage', 'partners.view', 'purchases.view', 'stock.view_movements', 'drive.view', 'inbox.view']);
+    const grid = await screen.findByRole('region', { name: 'Applications' });
+    const sales = within(grid).getByRole('region', { name: 'Ventes et clients' });
+    expect(within(sales).getByRole('link', { name: 'Ventes' })).toHaveAttribute('data-hue', 'indigo');
+    expect(within(sales).queryByRole('link', { name: 'Paramètres' })).toBeNull();
+    await userEvent.click(within(grid).getByRole('button', { name: 'Rechercher une fiche' }));
+    expect(await screen.findByRole('searchbox')).toBeInTheDocument();
+  });
+
   it('pilot build: only the apps the person may open (no stub tile)', async () => {
     renderShell('/', ['sales.view']);
     const grid = await screen.findByRole('region', { name: 'Applications' });

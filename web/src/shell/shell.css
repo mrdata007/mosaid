@@ -444,6 +444,41 @@ html[data-customer] .o-home.o-home-skeleton { padding: var(--mo-s-3); }
   }
 }
 
+/* F2: search bar on Home, then the tiles under one heading per domain */
+.o-home__search,
+.o-home__group {
+  inline-size: var(--o-home-w);
+  margin-inline: auto;
+}
+.o-home__search {
+  display: flex;
+  align-items: center;
+  gap: var(--mo-s-3);
+  min-block-size: max(44px, var(--mo-s-10));
+  margin-block: var(--mo-s-4);
+  padding-inline: var(--mo-s-4);
+  border: var(--o-hairline) solid var(--o-color-border);
+  border-radius: var(--mo-r-md);
+  background: var(--o-color-surface);
+  color: var(--o-color-muted);
+  font: inherit;
+  font-size: var(--mo-text-lg);
+  text-align: start;
+  cursor: pointer;
+}
+.o-home__search svg { flex: none; inline-size: var(--mo-s-6); block-size: var(--mo-s-6); }
+.o-home__group { margin-block: var(--mo-s-5); }
+.o-home__group-title { margin: 0; font-size: 1.1rem; color: var(--o-color-text); }
+.o-home__group .o-apps { inline-size: auto; margin: var(--mo-s-3) 0 0; }
+html[data-customer] .o-home__search,
+html[data-customer] .o-home__group { inline-size: 100%; }
+@media (width < 48em) {
+  .o-home__search,
+  .o-home__group { inline-size: auto; margin-inline: var(--o-cp-pad-inline); }
+  html[data-customer] .o-home__search,
+  html[data-customer] .o-home__group { margin-inline: 0; }
+}
+
 /* ---------- control panel, breadcrumbs (G-08) ---------- */
 .o-cp {
   display: grid;

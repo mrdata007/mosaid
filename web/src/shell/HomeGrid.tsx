@@ -2,7 +2,7 @@
 // Replica build: the 33 catalogued tiles in the reference's order; apps not built are inert stubs.
 // Pointer over / focus on a tile starts loading that app's screens chunk (bundle budget: apps load on demand).
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import { Link, Navigate, useLocation } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useApiClient } from '../api/query';
@@ -12,6 +12,7 @@ import { firstAction, visibleApps, type AppDef } from '../apps/registry';
 import { useOptionalSession } from '../auth/session';
 import { readPref } from '../lib/prefs';
 import { usePlan } from '../plan/context';
+import { SearchIcon } from '../views/icons-nav';
 import { ChevronIcon, StubAppIcon } from '../views/icons-shell';
 import { showStubs } from '../views/replica';
 import { Empty } from '../views/states/states';
@@ -20,9 +21,12 @@ import { AppIcon } from './AppIcon';
 import { FinanceName } from './FinanceName';
 import { HomeSkeleton } from './HomeSkeleton';
 import { findPages } from './global-search-pages';
+import { domainHue, FLAT_MAX, groupByDomain, LEAD_APP } from './home-domains';
 import './bureau-launcher.css';
 import { legacyCodesFor, useLabel, useLegacyModules, useLegacyPending, usePermissions, useShellConfig } from './context';
 
+// the same lazy dialog the navbar opens
+const GlobalSearch = lazy(() => import('./GlobalSearch'));
 const NO_HIDDEN: ReadonlySet<string> = new Set();
 const ACCUEIL_PATH = '/a/accueil/accueil';
 const isStartPref = (v: unknown): v is 'apps' | 'accueil' => v === 'apps' || v === 'accueil';
@@ -37,6 +41,7 @@ export function HomeGrid() {
   const client = useApiClient();
   const queries = useQueryClient();
   const label = useLabel();
+  const [searching, setSearching] = useState(false);
   const shown = visibleApps(apps, granted);
   // UX-09: Owners default to Accueil when landing on / (unless they explicitly opted out to the grid),
   // while /apps stays directly reachable from the Applications button and non-owners keep their landing.
@@ -98,7 +103,7 @@ export function HomeGrid() {
     const action = firstAction(a, granted) ?? '';
     return (
       <li key={a.id}>
-        <Link className="o-app" data-hue={a.hue} to={`/a/${a.id}/${action}`} onPointerEnter={() => prefetchApp(a, action)} onFocus={() => prefetchApp(a, action)}>
+        <Link className="o-app" data-hue={domainHue(a.id)} to={`/a/${a.id}/${action}`} onPointerEnter={() => prefetchApp(a, action)} onFocus={() => prefetchApp(a, action)}>
           <span className="o-app__icon">
             <AppIcon app={a} />
           </span>
@@ -111,6 +116,13 @@ export function HomeGrid() {
 
   return (
     <section className="o-home" aria-label={t('apps')}>
+      {!showStubs() && (
+        <button className="o-home__search" type="button" aria-haspopup="dialog" onClick={() => setSearching(true)}>
+          <SearchIcon />
+          <span>{t('search.title')}</span>
+        </button>
+      )}
+      {searching && <Suspense fallback={null}><GlobalSearch onClose={() => setSearching(false)} /></Suspense>}
       {shortcuts.length > 0 && (
         <nav className="mo-launch" aria-label={t('search.shortcuts')}>
           <h2>{t('search.shortcuts')}</h2>
@@ -124,26 +136,40 @@ export function HomeGrid() {
         </nav>
       )}
       {!showStubs() && <h1 className="mo-launch__title">{t('apps')}</h1>}
-      <ul className="o-apps">
-        {showStubs()
-          ? CATALOGUE_TILES.map((c) => {
-              const built = shown.find((a) => a.id === c.id);
-              return built ? (
-                live(built)
-              ) : (
-                <li key={c.id}>
-                  <span className="o-app" data-stub="" aria-disabled="true">
-                    <span className="o-app__icon">
-                      <StubAppIcon />
+      {!showStubs() && shown.length > FLAT_MAX ? (
+        <>
+          {shown.some((a) => a.id === LEAD_APP) && <ul className="o-apps">{shown.filter((a) => a.id === LEAD_APP).map(live)}</ul>}
+          {groupByDomain(shown).map((g) => (
+            <section key={g.id} className="o-home__group" aria-labelledby={`o-home-${g.id}`}>
+              <h2 id={`o-home-${g.id}`} className="o-home__group-title">
+                {t(`domains.${g.id}`)}
+              </h2>
+              <ul className="o-apps">{g.apps.map(live)}</ul>
+            </section>
+          ))}
+        </>
+      ) : (
+        <ul className="o-apps">
+          {showStubs()
+            ? CATALOGUE_TILES.map((c) => {
+                const built = shown.find((a) => a.id === c.id);
+                return built ? (
+                  live(built)
+                ) : (
+                  <li key={c.id}>
+                    <span className="o-app" data-stub="" aria-disabled="true">
+                      <span className="o-app__icon">
+                        <StubAppIcon />
+                      </span>
+                      <span className="o-app__caption">{label(c.labelKey)}</span>
+                      <span className="o-app__soon">{t('soon')}</span>
                     </span>
-                    <span className="o-app__caption">{label(c.labelKey)}</span>
-                    <span className="o-app__soon">{t('soon')}</span>
-                  </span>
-                </li>
-              );
-            })
-          : shown.map(live)}
-      </ul>
+                  </li>
+                );
+              })
+            : shown.map(live)}
+        </ul>
+      )}
       {old.length > 0 && (
         <section className="o-home__legacy" aria-labelledby="o-home-legacy">
           <h2 id="o-home-legacy" className="o-home__legacy-title">
@@ -153,7 +179,7 @@ export function HomeGrid() {
           <ul className="o-apps">
             {old.map(({ app: a, action }) => (
               <li key={a.id}>
-                <Link className="o-app" data-hue={a.hue} data-legacy="" to={`/a/${a.id}/${action}`} onPointerEnter={() => prefetchApp(a, action)} onFocus={() => prefetchApp(a, action)}>
+                <Link className="o-app" data-hue={domainHue(a.id)} data-legacy="" to={`/a/${a.id}/${action}`} onPointerEnter={() => prefetchApp(a, action)} onFocus={() => prefetchApp(a, action)}>
                   <span className="o-app__icon">
                     <AppIcon app={a} />
                   </span>
