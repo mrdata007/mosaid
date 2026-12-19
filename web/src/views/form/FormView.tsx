@@ -395,7 +395,7 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
     && (def.document.canReviewLines?.(rec) ?? true);
   const showActionLabels = !showStubs() && ['achats', 'ventes', 'comptabilite', 'contacts', 'crm'].includes(a.app.id);
   return (
-    <div className="o-form-view" ref={root} data-bureau={bureau ? 'form' : undefined} data-form={def.key} data-action-labels={showActionLabels || undefined} data-task-menu={taskMenu || undefined} data-sticky-action={!showStubs() || undefined} data-pin-save={pinSave || undefined}>
+    <div className="o-form-view" ref={root} data-bureau={bureau ? 'form' : undefined} data-form={def.key} data-action-labels={showActionLabels || undefined} data-task-menu={taskMenu || undefined} data-sticky-action={!showStubs() || undefined} data-pin-save={pinSave || undefined} data-pin-total={def.markedPrimaryOnly || undefined}>
       {readDocument && rec && def.document && pagerIds ? (
         <Suspense fallback={<Loading rows={6} />}>
           <RecordDesk
