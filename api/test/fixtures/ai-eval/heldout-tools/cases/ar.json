@@ -1,0 +1,10 @@
+{
+  "fictitious": true,
+  "note": "HELD-OUT set (2026-12-18): same intents as ../cases, worded differently from them and from the tool hints. Measures transfer; never tune hints to it.",
+  "cases": [
+    {"id": "h-ar-inv-customer", "lang": "ar", "domain": "accounting", "workflow": "actions_read", "prompt": "أعطني فواتير الزبون واحة فيكتيف", "expect": {"tool": "rechercher"}},
+    {"id": "h-ar-payables", "lang": "ar", "domain": "accounting", "workflow": "actions_read", "prompt": "ما هو المبلغ الذي ما زلنا مدينين به لمزودينا؟", "expect": {"tool": "dettes_fournisseurs"}},
+    {"id": "h-ar-stock", "lang": "ar", "domain": "shop", "workflow": "actions_read", "prompt": "هل لدينا ما يكفي من الرمل الناعم في المخزن؟ أعطني العدد.", "expect": {"tool": "stock"}},
+    {"id": "h-ar-payment", "lang": "ar", "domain": "accounting", "workflow": "actions_commit", "prompt": "قيّد تحويلاً بنكياً وصلنا من الزبون واحة فيكتيف بقيمة 7000 درهم", "expect": {"tool": "paiement_enregistrer", "args": {"montant": 7000, "sens": "recu", "mode": "virement"}}}
+  ]
+}

@@ -8,6 +8,7 @@ import { z } from '@erp/contract';
 import { ApiError, mapDbError } from '../errors.js';
 import { date, dh, field, labelOf, pct, qty, valueOf, word, yearNumber } from './format-fr.js';
 import { READ_ANNOTATIONS, runReadTool, type OpCall, type ToolDeps, type ToolOut } from './run.js';
+import { withHint } from './tool-hints.js';
 
 /** Read tools and the ops each may run (all reads, none stepUp: pinned by a test). */
 export const READ_TOOL_OPS = {
@@ -760,7 +761,7 @@ export function registerReadTools(server: ToolRegistrar, deps: ToolDeps): void {
     inputSchema: S,
     work: (args: z.output<S>, call: OpCall) => Promise<ToolOut>,
   ) => {
-    server.registerTool(name, { title, description, inputSchema: inputSchema as never, annotations: READ_ANNOTATIONS }, (async (args: z.output<S>, ctx: { http?: { authInfo?: Parameters<typeof runReadTool>[1] } }) =>
+    server.registerTool(name, { title, description: withHint(name, description), inputSchema: inputSchema as never, annotations: READ_ANNOTATIONS }, (async (args: z.output<S>, ctx: { http?: { authInfo?: Parameters<typeof runReadTool>[1] } }) =>
       runReadTool(deps, ctx.http?.authInfo, name, READ_TOOL_OPS[name], args, (call) => work(args, deps.host ? hideAllStockValues(hideMfgCosts(call)) : hideMfgCosts(call)))) as never);
   };
 
