@@ -160,8 +160,9 @@
     .o-lines__row [data-col="vat"] { min-inline-size: calc(var(--mo-s-11) + var(--mo-s-9)); }
     .o-lines__row [data-col="unit"] { min-inline-size: calc(var(--mo-s-11) + var(--mo-s-4)); }
     /* visual audit T2 (B05): the description is the one column that takes the free width (its column has no fixed
-       width); never narrower than a few words */
-    .o-lines__row [data-col="description"] { min-inline-size: calc(var(--mo-s-11) * 2.25); }
+       width); never narrower than a few words, and small enough that the whole
+       table (with a nine-digit Hors taxes) fits the lines box of a 1280 px desktop (about 873 px) */
+    .o-lines__row [data-col="description"] { min-inline-size: calc(var(--mo-s-11) * 1.75); }
   }
 
   /* visual audit T2 (B05, B06, E5): the lines table needs about 850 px for its nine columns. In a narrower box (a
