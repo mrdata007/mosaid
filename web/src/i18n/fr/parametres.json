@@ -468,7 +468,7 @@
     },
     "banner": {
       "revoked": "Appareil révoqué : il ne peut plus se connecter.",
-      "connector": "Assistant IA relié au compte : il lit et prépare des brouillons avec les droits de l'utilisateur associé."
+      "connector": "Assistant IA relié au compte : il lit les données avec les droits de l'utilisateur associé."
     },
     "noneForPerson": "Aucun appareil pour cette personne.",
     "revoke": "Révoquer",

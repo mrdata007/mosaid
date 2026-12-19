@@ -104,7 +104,7 @@ test.describe('A-01 / A-02 Commandes', () => {
     await expect(page).toHaveURL(/[?&]f=to_send(?:&|$)/);
     await expect(page.getByRole('row', { name: /Brouillon/ })).toBeVisible();
     await expect(page.getByRole('row', { name: /BCF-2026-0041/ })).toHaveCount(0);
-    expect(seen.filter(r => r.path === '/v1/op/purchase_orders.list').at(-1)?.body).toMatchObject({ filters: ['to_send'] });
+    await expect.poll(() => seen.filter(r => r.path === '/v1/op/purchase_orders.list').at(-1)?.body).toMatchObject({ filters: ['to_send'] });
     // En retard = the late filter: exactly the late order
     await kpis.locator('[data-kpi="late"]').click();
     await expect(page).toHaveURL(/f=late/);
