@@ -6,6 +6,7 @@ import { activitiesDone, activitiesPlan, activityTypesList, membersPick, type Re
 import { useId, useMemo, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useApiClient, useOp } from '../../api/query';
+import { useMediaQuery } from '../../styles/useMediaQuery';
 import { Dialog } from '../dialog/Dialog';
 import { CaretDownIcon } from '../icons';
 import { DateInput } from '../form/DateInput';
@@ -51,6 +52,8 @@ function ActivityForm({ record, types, members, meId, now, onClose, onSaved }: {
   const [f, setF] = useState(blank);
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
+  const phone = useMediaQuery('(width < 48em)');
+  const [more, setMore] = useState(false);
 
   const setType = (typeId: string) => {
     const ty = types.find((x) => x.id === typeId);
@@ -85,17 +88,22 @@ function ActivityForm({ record, types, members, meId, now, onClose, onSaved }: {
   };
 
   const ready = !busy && f.typeId !== '' && f.assignee !== '' && f.due !== '';
+  const others = [
+    { label: t('chatter.plan.scheduleDone'), disabled: !ready, onClick: () => void submit('done') },
+    { label: t('chatter.plan.doneNext'), disabled: !ready, onClick: () => void submit('next') },
+  ];
+  const schedule = { label: t('chatter.plan.schedule'), primary: true, disabled: !ready, onClick: () => void submit('close') };
+  const cancel = { label: t('chatter.plan.cancel'), onClick: onClose };
+  // Phone: one main choice; the two "also mark done" actions wait under "Plus".
+  const buttons = phone
+    ? [schedule, cancel, { label: t('chatter.plan.more'), onClick: () => setMore(!more) }, ...(more ? others : [])]
+    : [schedule, ...others, cancel];
   return (
     <Dialog
       title={t('chatter.plan.title')}
       centered
       onClose={onClose}
-      buttons={[
-        { label: t('chatter.plan.schedule'), primary: true, disabled: !ready, onClick: () => void submit('close') },
-        { label: t('chatter.plan.scheduleDone'), disabled: !ready, onClick: () => void submit('done') },
-        { label: t('chatter.plan.doneNext'), disabled: !ready, onClick: () => void submit('next') },
-        { label: t('chatter.plan.cancel'), onClick: onClose },
-      ]}
+      buttons={buttons}
     >
       <div className="o-activity-form">
         <div className="o-activity-form__group">

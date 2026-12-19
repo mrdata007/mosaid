@@ -339,6 +339,7 @@
       "schedule": "Planifier",
       "scheduleDone": "Planifier et marquer comme terminée",
       "doneNext": "Terminer et planifier la suivante",
+      "more": "Plus",
       "cancel": "Annuler"
     },
     "addFollower": {
