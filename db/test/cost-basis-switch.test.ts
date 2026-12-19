@@ -837,7 +837,7 @@ describe('0728: reversing pre-switch movements after the switch (Fable blocker #
     expect(await itemCost(c.cat.wood)).toEqual({ qty: 100, value: 1000 });
 
     // Previously refused with reversal_not_possible (1000 - 1200 < 0); now reverses at -1000 -> 0 / 0.
-    await t.asUser(admin, (q) => q(`SELECT app.cancel_receipt($1, 'erreur réception')`, [rc]));
+    await t.asUser(admin, (q) => q(`SELECT app.cancel_receipt_once(gen_random_uuid(), $1, 'erreur réception')`, [rc]));
     expect(await itemCost(c.cat.wood)).toEqual({ qty: 0, value: 0 });
   });
 

@@ -158,7 +158,7 @@ describe('1. partial invoices: unit price difference x invoiced qty', () => {
     expect(await inv(s3)).toMatchObject({ status: 'proposed' });
     // A receipt still being invoiced cannot be cancelled.
     const receipt = (await t.asAdmin((q) => q<{ id: string }>('SELECT receipt_id::text AS id FROM receipt_lines WHERE id = $1', [rline])))[0]!.id;
-    await expect(t.asUser(c.as('admin'), (q) => q(`SELECT app.cancel_receipt($1, 'x')`, [receipt]))).rejects.toThrow('document_linked');
+    await expect(t.asUser(c.as('admin'), (q) => q(`SELECT app.cancel_receipt_once(gen_random_uuid(), $1, 'x')`, [receipt]))).rejects.toThrow('document_linked');
   });
 
   it('one invoice of 11 on a receipt line of 10 -> over_invoiced; two lines of 6 + 5 on it -> over_invoiced; nothing posted', async () => {

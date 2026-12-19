@@ -507,12 +507,12 @@ describe('#188 (A1 Option 2): regularise payment reallocation at release date af
 
     const [open1] = await owner<{ id: string }>(
       c,
-      "SELECT app.add_customer_open_item($1, 'OPEN-1', 50000, $2::date, $2::date)::text AS id",
+      "SELECT app.add_customer_open_item_once(gen_random_uuid(), $1, 'OPEN-1', 50000, $2::date, $2::date)::text AS id",
       [c.p.customer, m1.day(2)],
     );
     const [open2] = await owner<{ id: string }>(
       c,
-      "SELECT app.add_customer_open_item($1, 'OPEN-2', 50000, $2::date, $2::date)::text AS id",
+      "SELECT app.add_customer_open_item_once(gen_random_uuid(), $1, 'OPEN-2', 50000, $2::date, $2::date)::text AS id",
       [c.p.customer, m1.day(3)],
     );
     const pOpen = await pay(c, 'in', 50_000, m1.day(18), [{ document_id: open1!.id, amount_centimes: 50_000 }]);
@@ -589,12 +589,12 @@ describe('#188 (A1 Option 2): regularise payment reallocation at release date af
 
     const [open1] = await owner<{ id: string }>(
       c,
-      "SELECT app.add_customer_open_item($1, 'OP-A', 60000, $2::date, $2::date)::text AS id",
+      "SELECT app.add_customer_open_item_once(gen_random_uuid(), $1, 'OP-A', 60000, $2::date, $2::date)::text AS id",
       [c.p.customer, m1.day(2)],
     );
     const [open2] = await owner<{ id: string }>(
       c,
-      "SELECT app.add_customer_open_item($1, 'OP-B', 60000, $2::date, $2::date)::text AS id",
+      "SELECT app.add_customer_open_item_once(gen_random_uuid(), $1, 'OP-B', 60000, $2::date, $2::date)::text AS id",
       [c.p.customer, m1.day(3)],
     );
     await owner(c, "SELECT app.set_opening_vat_once($1, 'invoice', $2, 10000, 2000)", [randomUUID(), open1!.id]);
@@ -631,12 +631,12 @@ describe('#188 (A1 Option 2): regularise payment reallocation at release date af
 
     const [open1] = await owner<{ id: string }>(
       c,
-      "SELECT app.add_customer_open_item($1, 'OP-CHQ-1', 60000, $2::date, $2::date)::text AS id",
+      "SELECT app.add_customer_open_item_once(gen_random_uuid(), $1, 'OP-CHQ-1', 60000, $2::date, $2::date)::text AS id",
       [c.p.customer, m1.day(2)],
     );
     const [open2] = await owner<{ id: string }>(
       c,
-      "SELECT app.add_customer_open_item($1, 'OP-CHQ-2', 60000, $2::date, $2::date)::text AS id",
+      "SELECT app.add_customer_open_item_once(gen_random_uuid(), $1, 'OP-CHQ-2', 60000, $2::date, $2::date)::text AS id",
       [c.p.customer, m1.day(3)],
     );
 

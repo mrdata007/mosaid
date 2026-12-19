@@ -332,8 +332,8 @@ await step('supplier2 w/o ICE', async () => {
 let oldInv = '', oldInv2 = '';
 const OPEN = false; // opening items typed before the start leave the checks red (no carry-in): they have their own test below
 if (OPEN) await step('opening customer items', async () => {
-  oldInv = await val(D.as('office'), `SELECT app.add_customer_open_item($1, 'OLD-1', 60001, '2024-12-20'::date, '2025-01-20'::date)::text AS v`, [D.p.customer]);
-  oldInv2 = await val(D.as('office'), `SELECT app.add_customer_open_item($1, 'OLD-2', 33333, '2024-12-21'::date, '2025-01-20'::date)::text AS v`, [D.p.customer]);
+  oldInv = await val(D.as('office'), `SELECT app.add_customer_open_item_once(gen_random_uuid(), $1, 'OLD-1', 60001, '2024-12-20'::date, '2025-01-20'::date)::text AS v`, [D.p.customer]);
+  oldInv2 = await val(D.as('office'), `SELECT app.add_customer_open_item_once(gen_random_uuid(), $1, 'OLD-2', 33333, '2024-12-21'::date, '2025-01-20'::date)::text AS v`, [D.p.customer]);
 });
 await mapFixtureExpenseCategory(t, D.as('owner'), category);
 await ledgerOn(t, co, '2025-01-01');
@@ -548,8 +548,8 @@ describe('speed fix B: opening items (old invoice and old bill with typed VAT, o
     await rows('UPDATE companies SET prices_include_vat = false WHERE id = $1', [co]);
     await t.asUser(c.as('owner'), (q) => q(`SELECT app.set_company_cost_basis('ht')`));
     await rows(`UPDATE suppliers SET tax_id = '12345678' WHERE id = $1`, [c.p.supplier]);
-    const open1 = await val<string>(c.as('office'), `SELECT app.add_customer_open_item($1, 'OLD-1', 60001, '2024-12-20'::date, '2025-01-20'::date)::text AS v`, [c.p.customer]);
-    const open2 = await val<string>(c.as('office'), `SELECT app.add_customer_open_item($1, 'OLD-2', 33333, '2024-12-21'::date, '2025-01-20'::date)::text AS v`, [c.p.customer]);
+    const open1 = await val<string>(c.as('office'), `SELECT app.add_customer_open_item_once(gen_random_uuid(), $1, 'OLD-1', 60001, '2024-12-20'::date, '2025-01-20'::date)::text AS v`, [c.p.customer]);
+    const open2 = await val<string>(c.as('office'), `SELECT app.add_customer_open_item_once(gen_random_uuid(), $1, 'OLD-2', 33333, '2024-12-21'::date, '2025-01-20'::date)::text AS v`, [c.p.customer]);
     await ledgerOn(t, co, '2025-01-01');
     const bill0 = await val<string>(c.as('admin'), `SELECT app.set_supplier_opening_balance($1, 45001, '2025-01-20')::text AS v`, [c.p.supplier]);
     await val(c.as('owner'), 'SELECT app.set_opening_vat_once($1, $2, $3, 10001, 2000)::text AS v', [randomUUID(), 'invoice', open1]);

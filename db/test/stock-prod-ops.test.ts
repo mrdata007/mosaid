@@ -385,7 +385,7 @@ describe('0407: document postings refuse inactive locations inside _post_stock_m
     expect(await level(L.chair, archived)).toBe('4.000');
 
     // 5. Reversing a historical movement on the now-inactive location (both document cancel and manual reversal) STILL succeeds.
-    await val(o, 'SELECT app.cancel_delivery_note($1, $2)', [preDn, 'annulation historique']);
+    await val(o, 'SELECT app.cancel_delivery_note_once(NULL, $1, $2)', [preDn, 'annulation historique']);
     expect(await level(L.chair, archived)).toBe('5.000');
     const rev = await val<string>(o, `SELECT app.reverse_stock_movement_once($1, $2, 'correction historique')::text AS v`, [uuid(), histMove]);
     expect(rev).toBeTruthy();

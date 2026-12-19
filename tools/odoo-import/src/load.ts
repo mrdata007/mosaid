@@ -5,7 +5,8 @@
 // Write paths used (never app.post_invoice: our invoice numbers stay ours):
 //   customers / suppliers  app.create_customer / app.create_supplier (+ a Checker text check each)
 //   products               INSERT units / items (RLS: catalog.edit)
-//   open invoices / bills  app.add_customer_open_item / app.add_supplier_open_item (0042)
+//   open invoices / bills  app.add_customer_open_item_once / app.add_supplier_open_item_once (1580: the 0042
+//                          bodies are no longer app_user's; the wrappers' PIN gate passes on the operator login)
 //   refs                   app.record_import_ref / app.find_import_ref (0042, owner only)
 // Table names in SQL below come from fixed literals, never from the files.
 import type { Plan } from './plan.js';
@@ -299,14 +300,14 @@ async function loadOpenItems(q: Q, entity: 'customer_invoices' | 'supplier_bills
     }
     const created =
       entity === 'customer_invoices'
-        ? await one<{ id: string }>(q, 'SELECT app.add_customer_open_item($1, $2, $3, $4::date, $5::date)::text AS id', [
+        ? await one<{ id: string }>(q, 'SELECT app.add_customer_open_item_once(gen_random_uuid(), $1, $2, $3, $4::date, $5::date)::text AS id', [
             partner.id,
             it.number,
             it.residualCentimes,
             it.date,
             it.dueDate,
           ])
-        : await one<{ id: string }>(q, 'SELECT app.add_supplier_open_item($1, $2, $3, $4, $5::date, $6::date)::text AS id', [
+        : await one<{ id: string }>(q, 'SELECT app.add_supplier_open_item_once(gen_random_uuid(), $1, $2, $3, $4, $5::date, $6::date)::text AS id', [
             partner.id,
             it.number,
             it.supplierRef,

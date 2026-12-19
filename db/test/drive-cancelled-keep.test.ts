@@ -147,20 +147,20 @@ describe('0107 deliberate permanent delete: only a record cancelled from its dra
     got.purchase_order = [await deletable('purchase_order', p1), await deletable('purchase_order', p2)];
     // receipt: draft cancelled vs posted then cancelled.
     const r1 = await receipt();
-    await run(`SELECT app.cancel_receipt($1, 'erreur')`, [r1]);
+    await run(`SELECT app.cancel_receipt_once(gen_random_uuid(), $1, 'erreur')`, [r1]);
     const p3 = await po();
     await run('SELECT app.send_purchase_order($1)', [p3], 'achats');
     const p3Line = (await admin<{ id: string }>('SELECT id::text FROM purchase_order_lines WHERE purchase_order_id = $1', [p3]))[0]!.id;
     const r2 = await receipt(p3, p3Line);
     await run('SELECT app.post_receipt($1)', [r2]);
-    await run(`SELECT app.cancel_receipt($1, 'erreur')`, [r2]);
+    await run(`SELECT app.cancel_receipt_once(gen_random_uuid(), $1, 'erreur')`, [r2]);
     got.receipt = [await deletable('receipt', r1), await deletable('receipt', r2)];
     // delivery note: draft cancelled vs posted then cancelled.
     const d1 = await deliveryNote();
-    await run(`SELECT app.cancel_delivery_note($1, 'erreur')`, [d1], 'ventes');
+    await run(`SELECT app.cancel_delivery_note_once(NULL, $1, 'erreur')`, [d1], 'ventes');
     const d2 = await deliveryNote();
     await run('SELECT app.post_delivery_note($1)', [d2], 'ventes');
-    await run(`SELECT app.cancel_delivery_note($1, 'erreur')`, [d2], 'ventes');
+    await run(`SELECT app.cancel_delivery_note_once(NULL, $1, 'erreur')`, [d2], 'ventes');
     got.delivery_note = [await deletable('delivery_note', d1), await deletable('delivery_note', d2)];
     // expense: rejected (never confirmed) vs confirmed then cancelled.
     const e1 = await expense();
