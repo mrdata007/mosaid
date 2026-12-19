@@ -132,11 +132,12 @@ export function HomeGrid() {
                 live(built)
               ) : (
                 <li key={c.id}>
-                  <span className="o-app" data-hue={c.hue} data-stub="" aria-disabled="true">
+                  <span className="o-app" data-stub="" aria-disabled="true">
                     <span className="o-app__icon">
                       <StubAppIcon />
                     </span>
                     <span className="o-app__caption">{label(c.labelKey)}</span>
+                    <span className="o-app__soon">{t('soon')}</span>
                   </span>
                 </li>
               );

@@ -407,9 +407,21 @@ html[data-customer] .o-home.o-home-skeleton { padding: var(--mo-s-3); }
   white-space: nowrap;
 }
 
+/* F8: not built yet: faded grey symbol, muted name, "Bientôt", no shadow */
 .o-app[data-stub] {
+  block-size: auto;
+  min-block-size: var(--o-home-tile-h);
   cursor: default;
 }
+.o-app[data-stub] .o-app__icon {
+  opacity: 0.48;
+  color: var(--o-color-muted);
+  background: var(--o-color-home-tile);
+  box-shadow: none;
+}
+.o-app[data-stub] .o-app__caption,
+.o-app__soon { color: var(--o-color-muted); }
+.o-app__soon { font-size: 0.75rem; }
 
 @media (hover: hover) and (pointer: fine) {
   .o-app:not([data-stub]):hover .o-app__icon {
