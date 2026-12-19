@@ -102,6 +102,7 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
   const canSave = mayEdit && (values.isPending || hasWritableBox);
   const changed = Object.fromEntries(Object.entries(draft).filter(([k, v]) => values.data?.[k] !== v && !values.blocked?.[k]));
   const changedText = Object.fromEntries(Object.entries(draftText).filter(([k, v]) => values.strings?.[k] !== v));
+  const dirty = Object.keys(changed).length > 0 || Object.keys(changedText).length > 0;
   // a known refusal of save in a plain sentence (SettingsDef.live.errorKeys)
   const failureText = (e: unknown): string | undefined => {
     // an ApiFailure by its code; a refusal of the page itself (nothing sent) by its message
@@ -117,11 +118,6 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
   const askFirst = sections.flatMap((s) => s.boxes).find((b) => b.confirmOn && b.live !== undefined && changed[b.live] === true) ?? null;
 
   async function save(confirmed = false) {
-    if (Object.keys(changed).length === 0 && Object.keys(changedText).length === 0) {
-      discard();
-      toast.success(t('form.saved'));
-      return;
-    }
     for (const box of sections.flatMap(s => s.boxes)) {
       if (box.input && box.input in changedText && box.validateText?.(changedText[box.input]!)) {
         document.getElementById('setting-' + box.id)?.focus();
@@ -292,7 +288,7 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
 
   const actions = canSave && (
     <>
-      <button type="button" className="o-btn o-btn--primary o-settings__save" disabled={busy} onClick={() => void save()}>
+      <button type="button" className="o-btn o-btn--primary o-settings__save" disabled={busy || !dirty} onClick={() => void save()}>
         {t('settings.save')}
       </button>
       <button type="button" className="o-btn o-btn--secondary o-settings__discard" disabled={busy} onClick={discard}>

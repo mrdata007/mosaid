@@ -313,13 +313,11 @@ describe('Comptabilité › Paramètres › TVA sur les achats (0727)', () => {
     expect(await screen.findByText(/La base ne peut plus être modifiée : la société a déjà un mouvement de stock/)).toBeInTheDocument();
   });
 
-  it('A7: saving Comptabilité > Paramètres shows the green "Enregistré" toast (both on change and on confirming the current choice)', async () => {
+  it('A7: saving Comptabilité > Paramètres shows the green "Enregistré" toast (off until something changes)', async () => {
     const { user, calls } = renderAt('/a/comptabilite/parametres');
     await screen.findByRole('radiogroup', { name: QUESTION });
-    // Confirming the already-selected "Oui" shows "Enregistré" without sending a redundant write
-    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
-    expect(await screen.findByText('Enregistré')).toBeInTheDocument();
-    expect(calls(companySetCostBasis.name)).toHaveLength(0);
+    // nothing changed: Enregistrer is off (B31), nothing can be sent
+    expect(screen.getByRole('button', { name: 'Enregistrer' })).toBeDisabled();
     // Changing to "Non" saves and shows "Enregistré"
     await user.click(within(screen.getByRole('radiogroup', { name: QUESTION })).getByRole('radio', { name: NO }));
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
