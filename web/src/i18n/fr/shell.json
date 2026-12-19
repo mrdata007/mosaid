@@ -14,6 +14,11 @@
   "home": "Menu d'accueil",
   "homeNamed": "Menu d'accueil : Applications",
   "apps": "Applications",
+  "noApps": {
+    "title": "Aucune application pour le moment",
+    "help": "Demandez à votre administrateur de vous donner accès, puis actualisez la page.",
+    "refresh": "Actualiser"
+  },
   "legacy": {
     "title": "Données de votre ancienne formule",
     "help": "Lecture et export seulement : ces modules ne sont plus compris dans votre formule. Rien n'a été supprimé."

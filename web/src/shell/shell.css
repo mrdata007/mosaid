@@ -304,6 +304,10 @@
 }
 
 /* ---------- home grid (G-01) ---------- */
+.o-home-none .o-btn {
+  min-block-size: max(44px, var(--o-btn-h));
+}
+
 .o-home {
   flex: 1;
   min-block-size: 0;

@@ -71,7 +71,19 @@ export function HomeGrid() {
     return () => { active = false; window.cancelIdleCallback(idle); };
   }, [ownerDefaultAccueil, apps, granted, client, queries]);
   if (ownerDefaultAccueil) return <Navigate to={loc.search ? `${ACCUEIL_PATH}${loc.search}` : ACCUEIL_PATH} replace />;
-  if (shown.length === 0 && old.length === 0) return <Empty />;
+  // F5: nothing to open. Say why and what to do; no admin contact details exist to show here.
+  if (shown.length === 0 && old.length === 0) {
+    return (
+      <div className="o-home-none">
+        <Empty
+          title={t('noApps.title')}
+          help={t('noApps.help')}
+          action={{ label: t('noApps.refresh'), onClick: () => window.location.reload() }}
+          secondary={session ? { label: t('logout'), onClick: () => void session.logout().catch(() => undefined) } : undefined}
+        />
+      </div>
+    );
+  }
 
   // Reuse the empty search's visible shortcuts. No extra finance status request on the launcher.
   const shortcuts = showStubs() ? [] : findPages(shown, granted, null, label,
