@@ -615,7 +615,7 @@ describe('Appareils', () => {
 
 describe('Paramètres généraux and Sociétés', () => {
   // 2026-11-30: one section at a time (the sidebar opens each); the same content, visited section by section
-  it('the general page: people and devices counts, links, no e-mail invitation, read-only AI connector cards', async () => {
+  it('the general page: people and devices counts, links, no e-mail invitation, the owner\'s AI connector switch', async () => {
     const { user } = renderAt('/a/parametres/general');
     const nav = await screen.findByRole('navigation', { name: 'Sections des paramètres' });
     expect(within(screen.getByRole('main')).getByRole('link', { name: 'Nouvelle personne' })).toHaveAttribute('href', '/a/parametres/nouvel-utilisateur');
@@ -636,10 +636,11 @@ describe('Paramètres généraux and Sociétés', () => {
     await user.click(within(nav).getByRole('link', { name: 'Assistants IA' }));
     const heading = await screen.findByRole('heading', { name: 'Assistants IA' });
     const section = heading.closest('section')!;
-    expect(within(section).queryAllByRole('checkbox')).toHaveLength(0);
-    expect(within(section).getByText('Claude')).toBeInTheDocument();
-    expect(within(section).getByText('ChatGPT')).toBeInTheDocument();
-    expect(within(section).getAllByText(/Connexion externe non ouverte/)).toHaveLength(2);
+    // the owner's switch (connectors.test.tsx covers it): off by default, the two assistants to tick
+    expect(await within(section).findByText('Désactivés. Aucun assistant ne peut se connecter à Mosaid.')).toBeInTheDocument();
+    expect(within(section).getByRole('checkbox', { name: 'Claude' })).not.toBeChecked();
+    expect(within(section).getByRole('checkbox', { name: 'ChatGPT' })).not.toBeChecked();
+    expect(within(section).queryByText(/Connexion externe non ouverte/)).toBeNull();
   });
 
   it('recovery links invalid input to the correction and clears it on edit without saving', async () => {
@@ -1110,34 +1111,36 @@ describe('company industry in Paramètres (1370)', () => {
     expect(calls('company.set_industry').every((call) => !JSON.stringify(call.input).includes('\u200B'))).toBe(true);
   });
 
-  it('BUG-022: section=ia shows Claude and ChatGPT read-only info cards in FR without disabled checkboxes or placeholder copy', async () => {
+  it('section=ia in FR: the owner sees the switch with Claude and ChatGPT, off, no placeholder copy', async () => {
     const initial = currentLanguage();
     try {
       await setLanguage('fr');
       renderAt('/a/parametres/general?section=ia');
       const heading = await screen.findByRole('heading', { name: 'Assistants IA' });
       const section = heading.closest('section')!;
-      expect(within(section).queryAllByRole('checkbox')).toHaveLength(0);
-      expect(within(section).getByText('Claude')).toBeInTheDocument();
-      expect(within(section).getByText('ChatGPT')).toBeInTheDocument();
-      expect(within(section).getAllByText(/Connexion externe non ouverte pour cette version/)).toHaveLength(2);
+      expect(await within(section).findByText('Connecteurs IA autorisés')).toBeInTheDocument();
+      expect(within(section).getByRole('checkbox', { name: 'Claude' })).toBeInTheDocument();
+      expect(within(section).getByRole('checkbox', { name: 'ChatGPT' })).toBeInTheDocument();
+      expect(within(section).getByRole('button', { name: 'Activer les connecteurs' })).toBeDisabled();
+      expect(within(section).queryByText(/Connexion externe non ouverte/)).toBeNull();
       expect(within(section).queryByText(/Bientôt disponible/i)).toBeNull();
     } finally {
       await setLanguage(initial);
     }
   });
 
-  it('BUG-022: section=ia shows Claude and ChatGPT read-only info cards in AR without disabled checkboxes or placeholder copy', async () => {
+  it('section=ia in AR: the owner sees the switch with Claude and ChatGPT, off, no placeholder copy', async () => {
     const initial = currentLanguage();
     try {
       await setLanguage('ar');
       renderAt('/a/parametres/general?section=ia');
       const heading = await screen.findByRole('heading', { name: 'مساعدو الذكاء الاصطناعي' });
       const section = heading.closest('section')!;
-      expect(within(section).queryAllByRole('checkbox')).toHaveLength(0);
-      expect(within(section).getByText('Claude')).toBeInTheDocument();
-      expect(within(section).getByText('ChatGPT')).toBeInTheDocument();
-      expect(within(section).getAllByText(/الربط الخارجي غير متاح في هذا الإصدار/)).toHaveLength(2);
+      expect(await within(section).findByText('موصّلات الذكاء الاصطناعي المسموح بها')).toBeInTheDocument();
+      expect(within(section).getByRole('checkbox', { name: 'Claude' })).toBeInTheDocument();
+      expect(within(section).getByRole('checkbox', { name: 'ChatGPT' })).toBeInTheDocument();
+      expect(within(section).getByRole('button', { name: 'تفعيل الموصّلات' })).toBeDisabled();
+      expect(within(section).queryByText(/الربط الخارجي غير متاح في هذا الإصدار/)).toBeNull();
       expect(within(section).queryByText(/قريباً/)).toBeNull();
     } finally {
       await setLanguage(initial);
