@@ -20,6 +20,7 @@ import fr from '../../../i18n/fr/ventes.json';
 import { chatterServer } from '../../chatter-fixtures';
 import { companyServer } from '../../fixtures';
 import { COMMANDES_CALENDAR } from '../commandes.analysis';
+import { COMMANDES_LIST } from '../commandes.list';
 import { demoOrder, demoOrders, FORM_ORDERS, ordersServer } from '../commandes.fixtures';
 import { draftFromSale } from '../order-copy';
 import { salesServer } from '../fixtures';
@@ -48,6 +49,12 @@ function renderAt(path: string, opts: { permissions?: string[]; routes?: RouteFi
 }
 
 describe('Commandes list (V-05)', () => {
+  it('N15: Rien à facturer is a plain grey tag, without the draft shape', () => {
+    const b = COMMANDES_LIST.columns.find((c) => c.id === 'invoiceStatus')!.badge!({ invoiceStatus: 'nothing_to_invoice', status: 'open' } as never);
+    expect(b).toMatchObject({ tone: 'neutral' });
+    expect(b!.s).toBeUndefined();
+  });
+
   it('no default facet; BC numbers, invoice status pills; À facturer sends to_invoice; Nouveau starts a quote', async () => {
     const { user, calls, router } = renderAt('/a/ventes/commandes');
     expect(await screen.findByText('1-80 / 95')).toBeInTheDocument();

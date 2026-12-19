@@ -634,7 +634,7 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
           {titleChip && (
             <div className="o-sheet__title-chip">
               <span className="o-badge" data-tone={titleChip.tone} data-s={titleChip.s}>
-                <Shape s={titleChip.s} />
+                {titleChip.s && <Shape s={titleChip.s} />}
                 {label(titleChip.labelKey)}
               </span>
             </div>

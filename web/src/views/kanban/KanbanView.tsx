@@ -157,7 +157,7 @@ function Card({ def, row, onOpen: openRecord }: { def: AnyKanban; row: never; on
         </span>
         {badge && (
           <span className="o-badge o-kanban__badge" data-tone={badge.tone} data-s={badge.s}>
-            <Shape s={badge.s} />
+            {badge.s && <Shape s={badge.s} />}
             {label(badge.labelKey)}
           </span>
         )}

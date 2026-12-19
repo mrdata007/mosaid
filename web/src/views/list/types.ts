@@ -41,7 +41,7 @@ export interface ColumnDef<Row> {
   /** Reserve the width of the longest complete badge label when fitting the table. */
   singleLineBadge?: boolean;
   /** `text` (already translated, e.g. with a date) replaces the label of `labelKey` when given. */
-  badge?: (row: Row) => { tone: BadgeTone; s: Status; labelKey: LabelKey; text?: string; to?: string } | null;
+  badge?: (row: Row) => { tone: BadgeTone; s?: Status; labelKey: LabelKey; text?: string; to?: string } | null;
   /** Sort field of the op when the header is clicked. */
   sort?: string;
   /** Absent = always shown; 'show' / 'hide' = in the optional-columns menu, shown / hidden by default. */

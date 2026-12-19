@@ -336,7 +336,7 @@ export interface FormDef<R, D, L = unknown> {
   /** A pill at the sheet's top end (e.g. Odoo's "Verrouillé" padlock, or G11 "Coût saisi"), or null. */
   sheetBadge?: (rec: R) => { labelKey: LabelKey; icon?: 'lock' | 'danger'; tone?: 'warning' | 'info' | 'neutral' } | null;
   /** The record's state as the list's status chip (shape + word), on its own row under the title. */
-  titleChip?: (rec: R) => { labelKey: LabelKey; tone: BadgeTone; s: Status } | null;
+  titleChip?: (rec: R) => { labelKey: LabelKey; tone: BadgeTone; s?: Status } | null;
   /** No create op the web can call yet: "Nouveau" is a stub (replica build only) and /new shows nothing. */
   createStub?: boolean;
   /** Permissions needed to edit the fields (me.permissions); without them the record is read-only. */
