@@ -170,8 +170,8 @@ describe('BUG-020: Espèces available as a customer payment mode', () => {
     const method = within(dialog).getByLabelText('Mode de paiement');
     await user.selectOptions(method, 'cash');
     expect(within(dialog).getByText(/caisse par défaut/i)).toBeInTheDocument();
-    await user.type(within(dialog).getByLabelText('Montant'), '500');
-    await user.click(within(dialog).getByRole('button', { name: 'Créer un paiement' }));
+    await user.type(within(dialog).getByLabelText('Montant (DH)'), '500');
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer le paiement' }));
 
     await waitFor(() => expect(calls('payments.record')).toHaveLength(1));
     expect(calls('payments.record')[0]!.input).toMatchObject({ method: 'cash', cashRegisterId: null, amountCentimes: 50_000 });
@@ -223,10 +223,10 @@ it('shows a salesperson the owner action for ambiguous cash and keeps their paym
   await user.type(within(dialog).getByRole('searchbox'),open.customerName.slice(0,4));
   await user.click(await within(dialog).findByRole('button',{name:open.customerName}));
   await user.selectOptions(within(dialog).getByLabelText('Mode de paiement'),'cash');
-  await user.type(within(dialog).getByLabelText('Montant'),'500');
-  await user.click(within(dialog).getByRole('button',{name:'Créer un paiement'}));
+  await user.type(within(dialog).getByLabelText('Montant (DH)'),'500');
+  await user.click(within(dialog).getByRole('button',{name:'Enregistrer le paiement'}));
   expect(await within(dialog).findByText(/Demandez au propriétaire de définir la caisse par défaut/)).toBeInTheDocument();
-  expect(within(dialog).getByLabelText('Montant')).toHaveValue('500');
+  expect(within(dialog).getByLabelText('Montant (DH)')).toHaveValue('500');
   expect(calls('cash.registers')).toHaveLength(0);
 });
 

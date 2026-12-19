@@ -72,13 +72,13 @@ test('Nouveau paiement dialog with répartition; cheque prepared warning', async
     await d.getByLabel('Mode de paiement').selectOption({ label: 'Virement' });
     await o.waitForTimeout(800);
     console.log('NOUVEAU PAIEMENT', await dialogText(o));
-    await d.getByLabel('Montant', { exact: true }).fill('1800,00');
+    await d.getByLabel('Montant (DH)', { exact: true }).fill('1800,00');
     const rep = d.locator('input[aria-label*="FA-"], input[aria-label*="Facture"]');
     console.log('REPARTITION inputs', await rep.count(), JSON.stringify(await rep.evaluateAll((els) => els.map((e) => e.getAttribute('aria-label')))));
     await d.locator(`input[aria-label*="${i1.no}"]`).fill('1000,00');
     await d.locator(`input[aria-label*="${i2.no}"]`).fill('800,00');
     await shot(o, '_explore', 'nouveau-paiement');
-    await d.getByRole('button', { name: 'Créer un paiement' }).click();
+    await d.getByRole('button', { name: 'Enregistrer le paiement' }).click();
     await pinIfAsked(o, 2000);
     await o.waitForTimeout(1500);
     const s1 = (await op(o, 'invoices.get', { invoiceId: i1.id })).data.paymentState;

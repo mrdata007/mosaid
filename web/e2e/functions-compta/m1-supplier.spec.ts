@@ -49,10 +49,10 @@ test('manual bill: Demander la vérification -> Confirmer -> pay (two payments) 
     await o.getByRole('button', { name: 'Enregistrer un paiement' }).first().click();
     const d = o.getByRole('dialog');
     await d.getByLabel('Mode de paiement').selectOption({ label: 'Chèque' });
-    await d.getByLabel('Montant', { exact: true }).fill('2500,00');
+    await d.getByLabel('Montant (DH)', { exact: true }).fill('2500,00');
     await d.getByLabel(/Numéro du chèque/).fill('5550001');
     await d.getByLabel('Banque').first().fill('CIH');
-    await d.getByRole('button', { name: 'Créer un paiement' }).click();
+    await d.getByRole('button', { name: 'Enregistrer le paiement' }).click();
     await pinIfAsked(o, 2500);
     await expect(d).toHaveCount(0, { timeout: 15_000 });
     const g1 = (await op(o, 'bills.get', { billId: id })).data;
@@ -61,8 +61,8 @@ test('manual bill: Demander la vérification -> Confirmer -> pay (two payments) 
     await o.getByRole('button', { name: 'Enregistrer un paiement' }).first().click();
     const d2 = o.getByRole('dialog');
     await d2.getByLabel('Mode de paiement').selectOption({ label: 'Virement' });
-    const def = await d2.getByLabel('Montant', { exact: true }).inputValue();
-    await d2.getByRole('button', { name: 'Créer un paiement' }).click();
+    const def = await d2.getByLabel('Montant (DH)', { exact: true }).inputValue();
+    await d2.getByRole('button', { name: 'Enregistrer le paiement' }).click();
     await pinIfAsked(o, 2500);
     await expect(d2).toHaveCount(0, { timeout: 15_000 });
     const g2 = (await op(o, 'bills.get', { billId: id })).data;

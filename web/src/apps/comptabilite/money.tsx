@@ -234,6 +234,9 @@ export interface PaymentTarget {
   documentId: string;
   /** The server's open amount (proposed, editable); null = not visible: no amount proposed, no allocation sent. */
   openCentimes: number | null;
+  /** Said at the top of the window: who is paid / paying, and for which document. */
+  partnerName?: string | null;
+  number?: string | null;
 }
 
 export interface ActiveBankOption {
@@ -514,6 +517,11 @@ export function RegisterPaymentDialog({ target, onClose }: { target: PaymentTarg
       ]}
     >
       <div className="o-money">
+        <p className="o-dialog__text">
+          {target.partnerName && <><strong><bdi>{target.partnerName}</bdi></strong>{' '}</>}
+          {target.number && <bdi>{target.number}</bdi>}
+          {target.openCentimes !== null && <><br />{label(k('register.remaining'))} <strong><Money centimes={target.openCentimes} /></strong></>}
+        </p>
         <PaymentFields f={f} ids={ids} />
         {asking && warned && target.openCentimes !== null && (
           <p role="alert" className="o-money__warning">
@@ -855,13 +863,13 @@ export function ReleaseDialog({ direction, allocations, onClose }: { direction: 
 type PaidDoc = { id: string; openCentimes: number | null; payments: { allocationId: string; paidOn: string; method: Method; amountCentimes: number; released: boolean }[] };
 
 /** C-11 "Enregistrer un paiement" on a posted customer invoice (payments.record + its allocation). */
-export function InvoicePaymentDialog({ rec, onClose }: { rec: PaidDoc & { customerId: string }; onClose: () => void }) {
-  return <RegisterPaymentDialog target={{ direction: 'in', partnerId: rec.customerId, documentId: rec.id, openCentimes: rec.openCentimes }} onClose={onClose} />;
+export function InvoicePaymentDialog({ rec, onClose }: { rec: PaidDoc & { customerId: string; customerName?: string | null; displayNumber?: string | null; openingRef?: string | null }; onClose: () => void }) {
+  return <RegisterPaymentDialog target={{ direction: 'in', partnerId: rec.customerId, documentId: rec.id, openCentimes: rec.openCentimes, partnerName: rec.customerName, number: rec.displayNumber ?? rec.openingRef }} onClose={onClose} />;
 }
 
 /** C-21 "Enregistrer un paiement" on a confirmed vendor bill (supplier_payments.record + its allocation). */
-export function BillPaymentDialog({ rec, onClose }: { rec: PaidDoc & { supplierId: string | null }; onClose: () => void }) {
-  return <RegisterPaymentDialog target={{ direction: 'out', partnerId: rec.supplierId ?? '', documentId: rec.id, openCentimes: rec.openCentimes }} onClose={onClose} />;
+export function BillPaymentDialog({ rec, onClose }: { rec: PaidDoc & { supplierId: string | null; supplierName?: string | null } & Parameters<typeof billNumber>[0]; onClose: () => void }) {
+  return <RegisterPaymentDialog target={{ direction: 'out', partnerId: rec.supplierId ?? '', documentId: rec.id, openCentimes: rec.openCentimes, partnerName: rec.supplierName, number: billNumber(rec) }} onClose={onClose} />;
 }
 
 export function InvoiceReleaseDialog({ rec, onClose }: { rec: PaidDoc; onClose: () => void }) {

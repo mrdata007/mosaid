@@ -98,14 +98,14 @@ test.describe('Clients: factures, paiements (C-10, C-11, C-15)', () => {
     await page.goto(`/a/comptabilite/factures/${ledgerInvoiceId(4)}`);
     await page.getByRole('button', { name: 'Enregistrer un paiement' }).click();
     const dialog = page.getByRole('dialog', { name: 'Enregistrer un paiement' });
-    await expect(dialog.getByLabel('Montant')).toHaveValue('4800,00');
+    await expect(dialog.getByLabel('Montant (DH)')).toHaveValue('4800,00');
     await settle(page);
     await expect(page).toHaveScreenshot('enregistrer-paiement.png');
     const evidence = dialog.getByText('Retenue de TVA ou justificatif espèces', { exact: true });
     await evidence.click();
     await expect(dialog.getByLabel('Référence de l’attestation RAS')).toBeEditable();
     await evidence.click();
-    await dialog.getByRole('button', { name: 'Créer un paiement' }).click();
+    await dialog.getByRole('button', { name: 'Enregistrer le paiement' }).click();
     await expect(page.locator('.o-ribbon')).toContainText(/pay/i);
     await expect(page.getByRole('button', { name: 'Enregistrer un paiement' })).toHaveCount(0);
     await page.getByRole('button', { name: 'Actions' }).click();

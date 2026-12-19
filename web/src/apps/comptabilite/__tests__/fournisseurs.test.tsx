@@ -253,8 +253,8 @@ describe('vendor bills screens', () => {
     const { user, calls, compta } = renderAt(`/a/comptabilite/factures-fournisseurs/${FORM_BILLS.overdue}`);
     await user.click(await screen.findByRole('button', { name: 'Enregistrer un paiement' }));
     const dialog = screen.getByRole('dialog', { name: 'Enregistrer un paiement' });
-    expect(within(dialog).getByLabelText('Montant')).toHaveValue('2400,00');
-    await user.click(within(dialog).getByRole('button', { name: 'Créer un paiement' }));
+    expect(within(dialog).getByLabelText('Montant (DH)')).toHaveValue('2400,00');
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer le paiement' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(calls('supplier_payments.record').map((c) => c.input)).toEqual([expect.objectContaining({ supplierId: supplierId(2), allocations: [{ documentId: FORM_BILLS.overdue, amountCentimes: 240_000 }] })]);
     expect(compta.bills.get(FORM_BILLS.overdue)!.paymentState).toBe('paid');
@@ -268,7 +268,7 @@ describe('vendor bills screens', () => {
     expect(within(method).getByRole('option', { name: 'Espèces' })).toBeInTheDocument();
     await user.selectOptions(method, 'cash');
     expect(within(dialog).getByText(/caisse par défaut ou la seule caisse active/)).toBeInTheDocument();
-    await user.click(within(dialog).getByRole('button', { name: 'Créer un paiement' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer le paiement' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(calls('supplier_payments.record').map((c) => c.input)).toEqual([expect.objectContaining({ method: 'cash', cashRegisterId: null, supplierId: supplierId(2) })]);
   });
@@ -280,7 +280,7 @@ describe('vendor bills screens', () => {
     await user.click(await screen.findByRole('button', { name: 'Enregistrer un paiement' }));
     const dialog = screen.getByRole('dialog', { name: 'Enregistrer un paiement' });
     await user.selectOptions(within(dialog).getByLabelText('Mode de paiement'), 'cash');
-    await user.click(within(dialog).getByRole('button', { name: 'Créer un paiement' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer le paiement' }));
     expect(await within(dialog).findByText(/Plusieurs caisses sont actives/)).toBeInTheDocument();
   });
 
@@ -290,7 +290,7 @@ describe('vendor bills screens', () => {
     });
     await user.click(await screen.findByRole('button', { name: 'Enregistrer un paiement' }));
     const dialog = screen.getByRole('dialog', { name: 'Enregistrer un paiement' });
-    await user.click(within(dialog).getByRole('button', { name: 'Créer un paiement' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer le paiement' }));
     expect(await within(screen.getByRole('dialog')).findByRole('alert')).toHaveTextContent(/article 193 du CGI/);
     await user.click(within(screen.getByRole('dialog')).getAllByRole('button', { name: 'Fermer' }).at(-1)!);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -311,7 +311,7 @@ describe('vendor bills screens', () => {
     const till = await within(form).findByRole<HTMLOptionElement>('option', { name: 'Caisse atelier' });
     await user.click(within(form).getByText('Retenue de TVA ou justificatif espèces'));
     await user.type(within(form).getByLabelText(/TTC réglé/), '2400');
-    await user.click(within(form).getByRole('button', { name: 'Créer un paiement' }));
+    await user.click(within(form).getByRole('button', { name: 'Enregistrer le paiement' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Opération enregistrée. La vérification');
     unavailable = false;
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Réessayer' }));
