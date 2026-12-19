@@ -209,9 +209,9 @@ describe('capture HTTP endpoints', () => {
       windowDays: 30,
       supplierInvoices: expect.objectContaining({ approvedUnchanged: 0, approvedEdited: 0, rejected: 0, pendingDraft: 0, totalDecided: 0, unchangedPct: null }),
       byMode: {
-        receipt: expect.objectContaining({ totalDecided: 1 }),
+        receipt: expect.objectContaining({ approvedUnchanged: 0, approvedEdited: 0, rejected: 0, pendingDraft: 1, totalDecided: 0, unchangedPct: null }),
       },
-      total: expect.objectContaining({ totalDecided: 1 }),
+      total: expect.objectContaining({ approvedUnchanged: 0, approvedEdited: 0, rejected: 0, pendingDraft: 1, totalDecided: 0, unchangedPct: null }),
     });
 
     const viewRes = await op('capture.accuracy', VIEW_ONLY_TOK, {});

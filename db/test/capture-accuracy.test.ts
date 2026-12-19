@@ -189,6 +189,8 @@ async function seedOtherCapture(opts: {
   status: 'pending' | 'approved' | 'rejected';
   target?: 'expense' | 'note' | 'stock_suggestion' | null;
   approved?: Record<string, unknown> | null;
+  expenseStatus?: 'proposed' | 'needs_check' | 'confirmed' | 'rejected';
+  expense?: { total_centimes?: number; vat_centimes?: number; vat_rate_bp?: number | null; expense_date?: string };
   decidedAtSql?: string;
 }) {
   const itemId = randomUUID();
@@ -198,17 +200,34 @@ async function seedOtherCapture(opts: {
   let expenseId: string | null = null;
   if (opts.status === 'approved' && opts.target === 'expense') {
     expenseId = randomUUID();
+    const expStatus = opts.expenseStatus ?? 'confirmed';
+    const eTotal = opts.expense?.total_centimes ?? (opts.approved?.total_centimes as number) ?? 10000;
+    const eVat = opts.expense?.vat_centimes ?? (opts.approved?.vat_centimes as number) ?? 0;
+    const eRate =
+      opts.expense?.vat_rate_bp !== undefined
+        ? opts.expense.vat_rate_bp
+        : ((opts.approved?.vat_rate_bp as number | null | undefined) ?? null);
+    const eDate = opts.expense?.expense_date ?? (opts.approved?.expense_date as string) ?? '2026-12-10';
     await admin(
-      `INSERT INTO public.expenses (id, company_id, client_event_id, photo_path, total_centimes, vat_centimes, status, proposed_by)
-       VALUES ($1, $2, gen_random_uuid(), 'file:test', $3, $4, 'proposed', $5)`,
-      [
-        expenseId,
-        opts.co.co.companyId,
-        (opts.approved?.total_centimes as number) ?? 10000,
-        (opts.approved?.vat_centimes as number) ?? 0,
-        opts.co.co.userIds.owner,
-      ],
+      `INSERT INTO public.expenses (
+         id, company_id, client_event_id, photo_path, total_centimes, vat_centimes, vat_rate_bp, expense_date, paid_from, status, proposed_by
+       ) VALUES (
+         $1, $2, gen_random_uuid(), 'file:test', $3, $4, $5, $6::date, 'bank', 'proposed', $7
+       )`,
+      [expenseId, opts.co.co.companyId, eTotal, eVat, eRate, eDate, opts.co.co.userIds.owner],
     );
+    if (expStatus === 'confirmed' || expStatus === 'rejected') {
+      await admin(
+        `UPDATE public.expenses
+            SET status = $2::app.proposal_doc_status,
+                number = $3,
+                year = $4,
+                decided_by = $5,
+                decided_at = ${decidedAt}
+          WHERE id = $1`,
+        [expenseId, expStatus, expStatus === 'confirmed' ? nextBillNo++ : null, expStatus === 'confirmed' ? 2026 : null, opts.co.co.userIds.owner],
+      );
+    }
   }
   await admin(
     `INSERT INTO public.inbox_items (
@@ -454,7 +473,7 @@ describe('app.capture_accuracy_stats', () => {
       [C.co.companyId, C.co.userIds.owner],
     );
 
-    // 14. Receipt: unchanged, edited, rejected
+    // 14. Receipt: unchanged (confirmed), edited (confirmed), pendingDraft (proposed), rejected
     const rReading = { mode: 'receipt', date: '2026-12-10', ttcCentimes: 65000, vatCentimes: 5909, vatRateBp: 1000, lines: [], confidence: {} };
     await seedOtherCapture({
       co: C,
@@ -463,6 +482,7 @@ describe('app.capture_accuracy_stats', () => {
       status: 'approved',
       target: 'expense',
       approved: { total_centimes: 65000, vat_centimes: 5909, vat_rate_bp: 1000, expense_date: '2026-12-10' },
+      expenseStatus: 'confirmed',
     });
     await seedOtherCapture({
       co: C,
@@ -470,7 +490,18 @@ describe('app.capture_accuracy_stats', () => {
       reading: rReading,
       status: 'approved',
       target: 'expense',
-      approved: { total_centimes: 68000, vat_centimes: 5909, vat_rate_bp: 1000, expense_date: '2026-12-10' },
+      approved: { total_centimes: 65000, vat_centimes: 5909, vat_rate_bp: 1000, expense_date: '2026-12-10' },
+      expenseStatus: 'confirmed',
+      expense: { total_centimes: 68000 },
+    });
+    await seedOtherCapture({
+      co: C,
+      mode: 'receipt',
+      reading: rReading,
+      status: 'approved',
+      target: 'expense',
+      approved: { total_centimes: 65000, vat_centimes: 5909, vat_rate_bp: 1000, expense_date: '2026-12-10' },
+      expenseStatus: 'proposed',
     });
     await seedOtherCapture({
       co: C,
@@ -569,7 +600,7 @@ describe('app.capture_accuracy_stats', () => {
       approvedUnchanged: 1,
       approvedEdited: 1,
       rejected: 1,
-      pendingDraft: 0,
+      pendingDraft: 1,
       totalDecided: 3,
       unchangedPct: 33,
     });
@@ -593,7 +624,7 @@ describe('app.capture_accuracy_stats', () => {
       approvedUnchanged: 5,
       approvedEdited: 11,
       rejected: 5,
-      pendingDraft: 2,
+      pendingDraft: 3,
       totalDecided: 21,
       unchangedPct: 24, // round(500/21)
     });
@@ -633,5 +664,422 @@ describe('app.capture_accuracy_stats', () => {
     // Still callable by inbox.view owner and excludes pending item cleanly
     const res = await stats(C.as('owner'), 7);
     expect(res.windowDays).toBe(7);
+  });
+});
+
+describe('end-to-end SQL paths (1583)', () => {
+  let E: InvoicingCo;
+  let sup1: string;
+  let sup1Ice: string;
+  let sup1Name: string;
+  let sup2: string;
+  let projectId: string;
+
+  async function clearAndClaim(id: string) {
+    await asAuth(`SELECT * FROM auth.inbox_apply_hr_gate($1::uuid, 'clear', 'test')`, [id]);
+    const due = await asAuth<{ item_id: string }>(`SELECT item_id::text AS item_id FROM intake.next_jobs(50)`);
+    expect(due.map((d) => d.item_id)).toContain(id);
+    for (const d of due) {
+      if (d.item_id !== id) await asAuth(`SELECT intake.job_failed($1, 'test')`, [d.item_id]);
+    }
+  }
+
+  async function uploadAndReadInvoice(
+    who: UserCtx,
+    payload: Record<string, unknown>,
+  ): Promise<{ itemId: string; fileId: string; readStatus: string }> {
+    const fileId = await page(who);
+    const itemId = await upload(who, [fileId], 'invoice');
+    await clearAndClaim(itemId);
+    const r = await asAuth<{ s: string }>(
+      `SELECT intake.apply_reading($1, $2::jsonb, 'gemini-test', 100, 50, 0) AS s`,
+      [itemId, JSON.stringify(payload)],
+    );
+    return { itemId, fileId, readStatus: r[0]!.s };
+  }
+
+  async function uploadAndReadReceipt(
+    who: UserCtx,
+    reading: Record<string, unknown>,
+  ): Promise<string> {
+    const fileId = await page(who);
+    const itemId = await upload(who, [fileId], 'receipt');
+    await clearAndClaim(itemId);
+    const r = await asAuth<{ s: string }>(
+      `SELECT intake.apply_capture($1, 'receipt', $2::jsonb, 'gemini-test', 100, 50, 0) AS s`,
+      [itemId, JSON.stringify(reading)],
+    );
+    expect(r[0]!.s).toBe('needs_check');
+    return itemId;
+  }
+
+  const invPayload = (
+    fields: Record<string, unknown> = {},
+    lines: Array<Record<string, unknown>> = [{ description: 'Ciment CPJ45', qty: 10, totalCentimes: 100000 }],
+  ) => ({
+    class: 'supplier_invoice',
+    fields: {
+      partnerName: sup1Name,
+      partnerIce: sup1Ice,
+      reference: `E2E-${randomUUID().slice(0, 8)}`,
+      documentDate: '2026-12-01',
+      totalCentimes: 100000,
+      vatCentimes: 0,
+      ...fields,
+    },
+    confidence: { reference: 0.99, documentDate: 0.99, totalCentimes: 0.99 },
+    lines,
+  });
+
+  const confirmWithLines = async (
+    billId: string,
+    lines: Array<Record<string, unknown>>,
+    header: Record<string, unknown> | null = null,
+  ) => {
+    await val(E.as('owner'), `SELECT app.update_supplier_invoice($1::uuid, $2::jsonb, $3::jsonb) AS v`, [
+      billId,
+      header ? JSON.stringify(header) : null,
+      JSON.stringify(lines),
+    ]);
+    await val(E.as('owner'), `SELECT app.confirm_supplier_invoice($1::uuid) AS v`, [billId]);
+  };
+
+  beforeAll(async () => {
+    E = await seedInvoicing(t, 'Accuracy E2E');
+    await admin(
+      `INSERT INTO role_permissions (company_id, role_id, permission_code)
+       SELECT r.company_id, r.id, tp.permission_code FROM company_roles r
+         JOIN template_role_permissions tp ON tp.template_key = r.template_key AND tp.permission_code LIKE 'inbox.%'
+        WHERE r.company_id = $1 ON CONFLICT DO NOTHING`,
+      [E.co.companyId],
+    );
+    await val(E.as('owner'), `SELECT app.set_company_capture(true) AS v`);
+    sup1 = E.p.supplier;
+    const s1Row = (await admin<{ ice: string; name: string }>(`SELECT ice, coalesce(nullif(legal_name, ''), name) AS name FROM public.suppliers WHERE id = $1`, [sup1]))[0]!;
+    sup1Ice = s1Row.ice;
+    sup1Name = s1Row.name;
+    sup2 = (
+      await admin<{ id: string }>(
+        `INSERT INTO public.suppliers (company_id, name, photo_path, legal_name, city, legal_rev, created_by)
+         VALUES ($1, 'Autre Fournisseur', 'file:test', 'Autre Fournisseur SARL', 'Rabat', 1, $2)
+         RETURNING id::text AS id`,
+        [E.co.companyId, E.co.userIds.owner],
+      )
+    )[0]!.id;
+    projectId = (
+      await admin<{ id: string }>(
+        `INSERT INTO public.projects (company_id, number, year, name, photo_path, status, created_by)
+         VALUES ($1, 1, 2026, 'Chantier E2E', 'file:test', 'accepted', $2)
+         RETURNING id::text AS id`,
+        [E.co.companyId, E.co.userIds.owner],
+      )
+    )[0]!.id;
+  });
+
+  it('tracks supplier invoices end-to-end (ICE match, name match, no match, verified bill, line edits)', async () => {
+    // 1. ICE match -> inbox_create_draft(id, null) -> confirm (filling required line vat_centimes=0) -> approvedUnchanged
+    const ice = await uploadAndReadInvoice(E.as('owner'), invPayload());
+    expect(ice.readStatus).toBe('needs_check'); // capture_mode='invoice' never auto-drafts
+    const iceItem = (await admin<{ match_basis: string; suggested_partner_id: string }>(`SELECT match_basis, suggested_partner_id::text FROM public.inbox_items WHERE id = $1`, [ice.itemId]))[0]!;
+    expect(iceItem).toEqual({ match_basis: 'ice', suggested_partner_id: sup1 });
+    const iceBill = await val<string>(E.as('owner'), `SELECT app.inbox_create_draft($1::uuid, NULL)::text AS v`, [ice.itemId]);
+    // app._inbox_bill_lines inserts vat_centimes = NULL, which confirm_supplier_invoice rejects with totals_mismatch
+    await fails(val(E.as('owner'), `SELECT app.confirm_supplier_invoice($1::uuid) AS v`, [iceBill]), 'totals_mismatch');
+    expect((await stats(E.as('owner'))).supplierInvoices).toMatchObject({ pendingDraft: 1, totalDecided: 0 });
+    await confirmWithLines(iceBill, [{ description: 'Ciment CPJ45', qty: 10, line_total_centimes: 100000, vat_centimes: 0 }]);
+    expect((await stats(E.as('owner'))).supplierInvoices).toMatchObject({
+      approvedUnchanged: 1,
+      approvedEdited: 0,
+      pendingDraft: 0,
+      totalDecided: 1,
+      unchangedPct: 100,
+    });
+
+    // 2. Name match -> user approves passing s1 via inbox_create_draft(id, s1) (sets match_basis='manual') -> approvedUnchanged
+    const nm = await uploadAndReadInvoice(E.as('owner'), invPayload({ partnerIce: null }));
+    expect(nm.readStatus).toBe('needs_check');
+    const nmBefore = (await admin<{ match_basis: string; suggested_partner_id: string; check_reason: string }>(`SELECT match_basis, suggested_partner_id::text, check_reason FROM public.inbox_items WHERE id = $1`, [nm.itemId]))[0]!;
+    expect(nmBefore).toEqual({ match_basis: 'name', suggested_partner_id: sup1, check_reason: 'partner_suggested' });
+    const nmBill = await val<string>(E.as('owner'), `SELECT app.inbox_create_draft($1::uuid, $2::uuid)::text AS v`, [nm.itemId, sup1]);
+    const nmAfter = (await admin<{ match_basis: string; suggested_partner_id: string }>(`SELECT match_basis, suggested_partner_id::text FROM public.inbox_items WHERE id = $1`, [nm.itemId]))[0]!;
+    expect(nmAfter).toEqual({ match_basis: 'manual', suggested_partner_id: sup1 });
+    await confirmWithLines(nmBill, [{ description: 'Ciment CPJ45', qty: 10, line_total_centimes: 100000, vat_centimes: 0 }]);
+    expect((await stats(E.as('owner'))).supplierInvoices).toMatchObject({ approvedUnchanged: 2, approvedEdited: 0, totalDecided: 2 });
+
+    // 2b. No AI match -> user picks s1 via inbox_create_draft(id, s1) -> approvedEdited
+    const noMatch = await uploadAndReadInvoice(E.as('owner'), invPayload({ partnerIce: null, partnerName: 'Inconnu XYZ SARL' }));
+    const noMatchRow = (await admin<{ suggested_partner_id: string | null }>(`SELECT suggested_partner_id::text FROM public.inbox_items WHERE id = $1`, [noMatch.itemId]))[0]!;
+    expect(noMatchRow.suggested_partner_id).toBeNull();
+    const noMatchBill = await val<string>(E.as('owner'), `SELECT app.inbox_create_draft($1::uuid, $2::uuid)::text AS v`, [noMatch.itemId, sup1]);
+    await confirmWithLines(noMatchBill, [{ description: 'Ciment CPJ45', qty: 10, line_total_centimes: 100000, vat_centimes: 0 }]);
+    expect((await stats(E.as('owner'))).supplierInvoices).toMatchObject({ approvedUnchanged: 2, approvedEdited: 1, totalDecided: 3 });
+
+    // 3. Verified bill (inbox_verified_bill_once passing AI-suggested supplier) -> approvedUnchanged
+    const vbPayload = invPayload(
+      { partnerIce: null, htCentimes: 100000, vatCentimes: 0, totalCentimes: 100000 },
+      [{ description: 'Sable', qty: 2, htCentimes: 100000, unitHtCentimes: 50000, vatRateBp: 0, totalCentimes: 100000 }],
+    );
+    const vb = await uploadAndReadInvoice(E.as('owner'), vbPayload);
+    const arithmetic = await val(E.as('achats'), `SELECT app.inbox_bill_arithmetic($1::uuid) AS v`, [vb.itemId]);
+    expect(arithmetic).toBeTruthy();
+    const { fields: vbFields } = await val<{ fields: unknown }>(E.as('achats'), `SELECT app.inbox_get($1::uuid) AS v`, [vb.itemId]);
+    const vbExpected = { fields: vbFields, supplier: sup1Name, fileId: vb.fileId, arithmetic };
+    // Passing a different supplier is refused by inbox_verified_bill_once
+    await fails(
+      val(E.as('achats'), `SELECT app.inbox_verified_bill_once($1::uuid, $2::uuid, gen_random_uuid(), $3::jsonb) AS v`, [vb.itemId, sup2, JSON.stringify(vbExpected)]),
+      'value_changed',
+    );
+    const vbBill = await val<string>(
+      E.as('achats'),
+      `SELECT app.inbox_verified_bill_once($1::uuid, $2::uuid, gen_random_uuid(), $3::jsonb)::text AS v`,
+      [vb.itemId, sup1, JSON.stringify(vbExpected)],
+    );
+    await confirmWithLines(vbBill, [{ description: 'Sable', qty: 2, line_total_centimes: 100000, vat_centimes: 0 }]);
+    expect((await stats(E.as('owner'))).supplierInvoices).toMatchObject({ approvedUnchanged: 3, approvedEdited: 1, totalDecided: 4 });
+
+    // 3b. Passing a DIFFERENT supplier via inbox_create_draft(id, s2) -> approvedEdited
+    const swap = await uploadAndReadInvoice(E.as('owner'), invPayload({ partnerIce: null }));
+    const swapBill = await val<string>(E.as('owner'), `SELECT app.inbox_create_draft($1::uuid, $2::uuid)::text AS v`, [swap.itemId, sup2]);
+    await confirmWithLines(swapBill, [{ description: 'Ciment CPJ45', qty: 10, line_total_centimes: 100000, vat_centimes: 0 }]);
+    expect((await stats(E.as('owner'))).supplierInvoices).toMatchObject({ approvedUnchanged: 3, approvedEdited: 2, totalDecided: 5 });
+
+    // 4. VAT invoice where line VAT sums to header VAT (plus optional line vat_rate_bp) -> approvedUnchanged
+    //    (intake.apply_reading keeps no line-level VAT/rate; header si.vat_centimes is still compared).
+    const unchangedLineCases: Array<{ fields?: Record<string, unknown>; edit: Record<string, unknown> }> = [
+      {
+        fields: { totalCentimes: 120000, vatCentimes: 20000 },
+        edit: { description: 'Ciment CPJ45', qty: 10, line_total_centimes: 120000, vat_centimes: 20000, vat_rate_bp: 2000 },
+      },
+      { edit: { description: 'Ciment CPJ45', qty: 10, line_total_centimes: 100000, vat_centimes: 0, vat_rate_bp: 0 } },
+    ];
+    let unchangedCount = 3;
+    for (const lc of unchangedLineCases) {
+      const total = (lc.fields?.totalCentimes as number | undefined) ?? 100000;
+      const cap = await uploadAndReadInvoice(
+        E.as('owner'),
+        invPayload(lc.fields, [{ description: 'Ciment CPJ45', qty: 10, totalCentimes: total }]),
+      );
+      const b = await val<string>(E.as('owner'), `SELECT app.inbox_create_draft($1::uuid, NULL)::text AS v`, [cap.itemId]);
+      await confirmWithLines(b, [lc.edit]);
+      unchangedCount += 1;
+      expect((await stats(E.as('owner'))).supplierInvoices).toMatchObject({
+        approvedUnchanged: unchangedCount,
+        approvedEdited: 2,
+        totalDecided: unchangedCount + 2,
+      });
+    }
+
+    // 5. Header VAT swap and line edits (item_id, unit_id, project_id) -> each approvedEdited
+    const editedCases: Array<{ fields?: Record<string, unknown>; header?: Record<string, unknown>; edit: Record<string, unknown> }> = [
+      {
+        fields: { totalCentimes: 120000, vatCentimes: 20000 },
+        header: { vat_centimes: 10000 },
+        edit: { description: 'Ciment CPJ45', qty: 10, line_total_centimes: 120000, vat_centimes: 10000 },
+      },
+      { edit: { item_id: E.cat.wood, unit_id: E.cat.piece, description: 'Ciment CPJ45', qty: 10, line_total_centimes: 100000, vat_centimes: 0 } },
+      { edit: { unit_id: E.cat.piece, description: 'Ciment CPJ45', qty: 10, line_total_centimes: 100000, vat_centimes: 0 } },
+      { edit: { project_id: projectId, description: 'Ciment CPJ45', qty: 10, line_total_centimes: 100000, vat_centimes: 0 } },
+    ];
+    let editedCount = 2;
+    for (const lc of editedCases) {
+      const total = (lc.fields?.totalCentimes as number | undefined) ?? 100000;
+      const cap = await uploadAndReadInvoice(
+        E.as('owner'),
+        invPayload(lc.fields, [{ description: 'Ciment CPJ45', qty: 10, totalCentimes: total }]),
+      );
+      const b = await val<string>(E.as('owner'), `SELECT app.inbox_create_draft($1::uuid, NULL)::text AS v`, [cap.itemId]);
+      await confirmWithLines(b, [lc.edit], lc.header ?? null);
+      editedCount += 1;
+      expect((await stats(E.as('owner'))).supplierInvoices).toMatchObject({
+        approvedUnchanged: unchangedCount,
+        approvedEdited: editedCount,
+        totalDecided: unchangedCount + editedCount,
+      });
+    }
+  });
+
+  it('tracks receipts on FINAL Finance public.expenses row end-to-end', async () => {
+    const receipt = {
+      mode: 'receipt',
+      date: '2026-12-10',
+      ttcCentimes: 65000,
+      vatCentimes: 5909,
+      vatRateBp: 1000,
+      lines: [],
+      confidence: { ttcCentimes: 0.95, date: 0.95 },
+    };
+    const approveFields = {
+      total_centimes: 65000,
+      vat_centimes: 5909,
+      vat_rate_bp: 1000,
+      expense_date: '2026-12-10',
+      paid_from: 'bank',
+    };
+
+    // 1. Approved in Capture, NOT confirmed yet -> pendingDraft (excluded from totalDecided)
+    const id1 = await uploadAndReadReceipt(E.as('owner'), receipt);
+    const exp1 = await val<string>(
+      E.as('owner'),
+      `SELECT app.capture_approve_once(gen_random_uuid(), $1::uuid, 'expense', $2::jsonb)::text AS v`,
+      [id1, JSON.stringify(approveFields)],
+    );
+    expect((await stats(E.as('owner'))).byMode.receipt).toEqual({
+      approvedUnchanged: 0,
+      approvedEdited: 0,
+      rejected: 0,
+      pendingDraft: 1,
+      totalDecided: 0,
+      unchangedPct: null,
+    });
+
+    // Confirm unchanged in Finance (real flow)
+    await val(E.as('owner'), `SELECT app.confirm_expense($1::uuid, '{}'::jsonb) AS v`, [exp1]);
+    expect((await stats(E.as('owner'), 7)).byMode.receipt).toEqual({
+      approvedUnchanged: 1,
+      approvedEdited: 0,
+      rejected: 0,
+      pendingDraft: 0,
+      totalDecided: 1,
+      unchangedPct: 100,
+    });
+
+    // Window check: receipt approved 60d ago in Capture, confirmed today in Finance -> included in 7d window via e.decided_at
+    const agedItemId = await uploadAndReadReceipt(E.as('owner'), receipt);
+    const agedExpId = await val<string>(
+      E.as('owner'),
+      `SELECT app.capture_approve_once(gen_random_uuid(), $1::uuid, 'expense', $2::jsonb)::text AS v`,
+      [agedItemId, JSON.stringify(approveFields)],
+    );
+    await t.asAdmin(async (q) => {
+      await q(`ALTER TABLE public.capture_results DISABLE TRIGGER capture_results_frozen`);
+      await q(`UPDATE public.capture_results SET decided_at = now() - interval '60 days', created_at = now() - interval '60 days' WHERE company_id = $1 AND item_id = $2`, [E.co.companyId, agedItemId]);
+      await q(`ALTER TABLE public.capture_results ENABLE TRIGGER capture_results_frozen`);
+      await q(`ALTER TABLE public.inbox_items DISABLE TRIGGER inbox_items_frozen`);
+      await q(`UPDATE public.inbox_items SET decided_at = now() - interval '60 days', created_at = now() - interval '60 days' WHERE company_id = $1 AND id = $2`, [E.co.companyId, agedItemId]);
+      await q(`ALTER TABLE public.inbox_items ENABLE TRIGGER inbox_items_frozen`);
+    });
+    await val(E.as('owner'), `SELECT app.confirm_expense($1::uuid, '{}'::jsonb) AS v`, [agedExpId]);
+    expect((await stats(E.as('owner'), 7)).byMode.receipt).toEqual({
+      approvedUnchanged: 2,
+      approvedEdited: 0,
+      rejected: 0,
+      pendingDraft: 0,
+      totalDecided: 2,
+      unchangedPct: 100,
+    });
+
+    // 2. Approved unchanged in Capture, edited in Finance before confirm (amount, VAT, vat_rate_bp, date) -> approvedEdited
+    const financeEdits: Array<Record<string, unknown>> = [
+      { total_centimes: 69000 },
+      { vat_centimes: 6000 },
+      { vat_rate_bp: 2000 },
+      { expense_date: '2026-12-11' },
+    ];
+    let edited = 0;
+    for (const patch of financeEdits) {
+      const id = await uploadAndReadReceipt(E.as('owner'), receipt);
+      const exp = await val<string>(
+        E.as('owner'),
+        `SELECT app.capture_approve_once(gen_random_uuid(), $1::uuid, 'expense', $2::jsonb)::text AS v`,
+        [id, JSON.stringify(approveFields)],
+      );
+      await val(E.as('owner'), `SELECT app.confirm_expense($1::uuid, $2::jsonb) AS v`, [exp, JSON.stringify(patch)]);
+      edited += 1;
+      expect((await stats(E.as('owner'))).byMode.receipt).toMatchObject({
+        approvedUnchanged: 2,
+        approvedEdited: edited,
+        rejected: 0,
+        pendingDraft: 0,
+        totalDecided: 2 + edited,
+      });
+    }
+
+    // 3. Approved in Capture, rejected in Finance -> rejected
+    const idRej = await uploadAndReadReceipt(E.as('owner'), receipt);
+    const expRej = await val<string>(
+      E.as('owner'),
+      `SELECT app.capture_approve_once(gen_random_uuid(), $1::uuid, 'expense', $2::jsonb)::text AS v`,
+      [idRej, JSON.stringify(approveFields)],
+    );
+    await val(E.as('owner'), `SELECT app.reject_expense($1::uuid) AS v`, [expRej]);
+    expect((await stats(E.as('owner'))).byMode.receipt).toEqual({
+      approvedUnchanged: 2,
+      approvedEdited: 4,
+      rejected: 1,
+      pendingDraft: 0,
+      totalDecided: 7,
+      unchangedPct: 29, // round(200/7)
+    });
+
+    // 4. Receipt with vatCentimes: null confirmed with vat_centimes: 0 -> approvedUnchanged
+    const noVatReceipt = {
+      mode: 'receipt',
+      date: '2026-12-10',
+      ttcCentimes: 45000,
+      vatCentimes: null,
+      vatRateBp: null,
+      lines: [],
+      confidence: { ttcCentimes: 0.95, date: 0.95 },
+    };
+    const noVatApprove = {
+      total_centimes: 45000,
+      vat_centimes: 0,
+      vat_rate_bp: null,
+      expense_date: '2026-12-10',
+      paid_from: 'bank',
+    };
+    const idNoVat = await uploadAndReadReceipt(E.as('owner'), noVatReceipt);
+    const expNoVat = await val<string>(
+      E.as('owner'),
+      `SELECT app.capture_approve_once(gen_random_uuid(), $1::uuid, 'expense', $2::jsonb)::text AS v`,
+      [idNoVat, JSON.stringify(noVatApprove)],
+    );
+    await val(E.as('owner'), `SELECT app.confirm_expense($1::uuid, '{}'::jsonb) AS v`, [expNoVat]);
+    expect((await stats(E.as('owner'))).byMode.receipt).toEqual({
+      approvedUnchanged: 3,
+      approvedEdited: 4,
+      rejected: 1,
+      pendingDraft: 0,
+      totalDecided: 8,
+      unchangedPct: 38, // round(300/8)
+    });
+
+    // 4b. Receipt with vatCentimes: null confirmed with non-zero vat_centimes -> approvedEdited
+    const idNoVatEdit = await uploadAndReadReceipt(E.as('owner'), noVatReceipt);
+    const expNoVatEdit = await val<string>(
+      E.as('owner'),
+      `SELECT app.capture_approve_once(gen_random_uuid(), $1::uuid, 'expense', $2::jsonb)::text AS v`,
+      [idNoVatEdit, JSON.stringify(noVatApprove)],
+    );
+    await val(E.as('owner'), `SELECT app.confirm_expense($1::uuid, $2::jsonb) AS v`, [
+      expNoVatEdit,
+      JSON.stringify({ vat_centimes: 500 }),
+    ]);
+    expect((await stats(E.as('owner'))).byMode.receipt).toEqual({
+      approvedUnchanged: 3,
+      approvedEdited: 5,
+      rejected: 1,
+      pendingDraft: 0,
+      totalDecided: 9,
+      unchangedPct: 33, // round(300/9)
+    });
+
+    // 5. Approved in Capture, confirmed in Finance, then CANCELLED -> rejected (does not disappear)
+    const idCancel = await uploadAndReadReceipt(E.as('owner'), receipt);
+    const expCancel = await val<string>(
+      E.as('owner'),
+      `SELECT app.capture_approve_once(gen_random_uuid(), $1::uuid, 'expense', $2::jsonb)::text AS v`,
+      [idCancel, JSON.stringify(approveFields)],
+    );
+    await val(E.as('owner'), `SELECT app.confirm_expense($1::uuid, '{}'::jsonb) AS v`, [expCancel]);
+    await val(E.as('owner'), `SELECT app.cancel_expense($1::uuid, 'Doublon') AS v`, [expCancel]);
+    expect((await stats(E.as('owner'))).byMode.receipt).toEqual({
+      approvedUnchanged: 3,
+      approvedEdited: 5,
+      rejected: 2,
+      pendingDraft: 0,
+      totalDecided: 10,
+      unchangedPct: 30, // round(300/10)
+    });
   });
 });
