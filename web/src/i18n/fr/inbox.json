@@ -117,20 +117,20 @@
   },
   "reader": {
     "upload": {
-      "on": "Lecture automatique activée : chaque document envoyé est lu, puis proposé ici pour vérification.",
-      "off": "Lecture automatique désactivée : le document sera gardé dans la boîte, mais pas lu. Saisissez ensuite la facture à la main.",
-      "unknown": "État de la lecture automatique inconnu (pas de réponse du serveur) : le document sera gardé dans la boîte."
+      "on": "Lecture automatique activée : chaque document envoyé est lu, puis proposé ici pour vérification.",
+      "off": "Lecture automatique désactivée : le document sera gardé dans la boîte, mais pas lu. Saisissez ensuite la facture à la main.",
+      "unknown": "État de la lecture automatique inconnu (pas de réponse du serveur) : le document sera gardé dans la boîte."
     },
     "item": {
-      "off": "Lecture automatique désactivée : ce document ne sera pas lu. Saisissez la facture à la main.",
-      "waiting": "En attente de lecture : ce document sera lu à son tour.",
+      "off": "Lecture automatique désactivée : ce document ne sera pas lu. Saisissez la facture à la main.",
+      "waiting": "En attente de lecture : ce document sera lu à son tour.",
       "reading": "Lecture en cours par le lecteur automatique.",
-      "failed": "La lecture automatique n'a pas abouti : relancez-la (« Relire ») ou saisissez la facture à la main.",
+      "failed": "La lecture automatique n'a pas abouti : relancez-la (« Relire ») ou saisissez la facture à la main.",
       "on": "Lecture automatique activée.",
       "unknown": "État de la lecture automatique inconnu (pas de réponse du serveur). Rechargez la page."
     },
     "byHand": "Saisir la facture à la main",
-    "sentOff": "Document envoyé et gardé dans la boîte. La lecture automatique est désactivée : saisissez la facture à la main.",
+    "sentOff": "Document envoyé et gardé dans la boîte. La lecture automatique est désactivée : saisissez la facture à la main.",
     "sentUnknown": "Document envoyé et gardé dans la boîte."
   },
   "errors": {
