@@ -160,7 +160,7 @@
     "totals": {
       "ht": "Montant hors taxes :",
       "vat": "TVA :",
-      "ttc": "Total :"
+      "ttc": "Total TTC :"
     },
     "steps": {
       "draft": "Devis",
@@ -287,7 +287,7 @@
     "totals": {
       "ht": "Montant hors taxes :",
       "vat": "TVA :",
-      "ttc": "Total :"
+      "ttc": "Total TTC :"
     },
     "steps": {
       "draft": "Devis",
@@ -1062,7 +1062,7 @@
       "rateTax": "TVA à {{rate}} %",
       "ht": "Montant hors taxes :",
       "vat": "TVA :",
-      "ttc": "Total :",
+      "ttc": "Total TTC :",
       "due": "Montant dû :",
       "paidOn": "Payé le {{date}}",
       "deduction": "Acompte",

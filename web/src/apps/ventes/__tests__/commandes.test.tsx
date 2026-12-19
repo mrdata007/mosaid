@@ -85,7 +85,7 @@ describe('Order form (V-03 order states)', () => {
     expect(rows).toHaveLength(2);
     expect(within(rows[0]!).queryByRole('textbox')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Ajouter un produit' })).toBeNull();
-    expect(screen.getByText('Total :').closest('.o-totals__row')!.textContent?.replace(/\s/g, ' ')).toContain('17 040,00 DH');
+    expect(screen.getByText('Total TTC :').closest('.o-totals__row')!.textContent?.replace(/\s/g, ' ')).toContain('17 040,00 DH');
     // Both mail actions are available next to invoicing. Preview stays last.
     expect([...document.querySelectorAll('.o-statusbar__buttons button')].map((b) => b.textContent)).toEqual(['Créer une facture', 'Envoyer la facture pro forma', 'Envoyer par e-mail', 'Aperçu']);
     // Livré / Facturé in the line unit (line 1 sold in packs of 12: base 24 delivered = 2 packs), never the base figure
