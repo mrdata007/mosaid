@@ -561,6 +561,7 @@ describe('M-C-82 Relevé client', () => {
     await user.click(await screen.findByRole('option', { name: 'Atelier Atlas' }));
     const closing = await screen.findByTestId('statement-closing');
     expect(closing).toHaveTextContent('10 500,00');
+    expect(screen.getByTestId('statement-headline')).toHaveTextContent(/Le client doit .*10\s500,00/);
     expect(screen.getByTestId('statement-opening')).toHaveTextContent('0,00');
     expect(screen.getByRole('row', { name: /Paiement rejeté/ })).toBeInTheDocument();
     expect(calls(customersStatement.name).at(-1)!.input).toMatchObject({ from: expect.stringMatching(/-01-01$/) });
@@ -615,6 +616,7 @@ describe('M-C-82 Relevé client', () => {
     expect(link).toHaveAttribute('href', `/a/comptabilite/paiements/${payment}`);
     expect(screen.getByRole('row', { name: /Retenue à la source/ })).toHaveTextContent('15 000,00');
     expect(screen.getByTestId('statement-closing')).toHaveTextContent('0,00');
+    expect(screen.getByTestId('statement-headline')).toHaveTextContent('Le client ne doit rien');
   });
 });
 

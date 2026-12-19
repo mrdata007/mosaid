@@ -1577,6 +1577,12 @@
     "from": "Du",
     "to": "Au",
     "pick": "Choisissez un client pour voir son relevé.",
+    "headline": {
+      "owes": "Le client doit (au {{date}})",
+      "inFavour": "En faveur du client (au {{date}})",
+      "nothing": "Le client ne doit rien (au {{date}})"
+    },
+    "remaining": "Reste",
     "badRange": "La date de début doit être avant la date de fin.",
     "opening": "Solde d'ouverture au {{date}}",
     "closing": "Solde de clôture au {{date}}",
