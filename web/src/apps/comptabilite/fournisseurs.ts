@@ -514,12 +514,14 @@ export function billActions(r: Bill | null): FormAction<Bill>[] {
     // FW2 (MOS-UX-016): a number already posted is never fixed by the Checker: no request that would be wasted
     const duplicate = r.checkReason === 'duplicate_document';
     const ask = !duplicate && needsFileReview(r) && (r.fileCheck === null || !r.fileCheck.matchesCurrent || r.fileCheck.status === 'rejected');
+    const confirm = r.lines.some((l) => l.itemId) ? confirmBillWithStoreAction : confirmBillAction;
     return [
-      ...(r.status === 'proposed' ? [r.lines.some((l) => l.itemId) ? confirmBillWithStoreAction : confirmBillAction] : []),
+      // C34: while the check is still to be asked, asking is the big button; Confirmer (refused until then) stays beside it
+      ...(ask ? [{ ...requestCheckAction, primary: true }] : []),
+      ...(r.status === 'proposed' ? [ask ? { ...confirm, primary: false } : confirm] : []),
       ...(r.kind === 'credit_note' ? [creditReasonAction] : []),
       ...(r.kind === 'credit_note' && r.correctsId ? [linkReturnAction] : []),
       ...(r.kind === 'credit_note' ? [linkSupplierReturnAction] : []),
-      ...(ask ? [requestCheckAction] : []),
       ...(r.photoPath === null ? [attachAction] : []),
       rejectAction,
     ];

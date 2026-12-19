@@ -73,7 +73,7 @@ describe('bill rules', () => {
 
   it('keeps the Checker request on a manual bill when its PDF is attached later', () => {
     const ids = (n: keyof typeof FORM_BILLS) => billActions(bill(n)).map((x) => x.id);
-    expect(ids('sansPiece')).toEqual(['confirm', 'requestCheck', 'attach', 'reject']);
+    expect(ids('sansPiece')).toEqual(['requestCheck', 'confirm', 'attach', 'reject']);
     expect(ids('waiting')).toEqual(['confirm', 'attach', 'reject']);
     expect(ids('withFile')).toEqual(['confirm', 'reject']);
     expect(ids('needsCheck')).toEqual(['reject']);
@@ -81,7 +81,9 @@ describe('bill rules', () => {
     expect(ids('overdue')).toEqual(['pay']);
     // After attachment the manual bill still needs approval. A bill from a purchase order can be confirmed.
     const attached = { ...bill('sansPiece'), photoPath: 'file:00000000-0000-4000-8000-000000009999', withoutFile: false };
-    expect(billActions(attached).map((x) => x.id)).toEqual(['confirm', 'requestCheck', 'reject']);
+    expect(billActions(attached).map((x) => x.id)).toEqual(['requestCheck', 'confirm', 'reject']);
+    // C34: the request is the big button while the check is still to be asked, not Confirmer
+    expect(billActions(attached).filter((x) => x.primary).map((x) => x.id)).toEqual(['requestCheck']);
     expect(billActions({ ...attached, fromPurchaseOrder: true }).map((x) => x.id)).toEqual(['confirm', 'reject']);
   });
 
