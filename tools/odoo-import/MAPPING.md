@@ -27,6 +27,10 @@ npm run import -- <same files> --load --database-url "$DATABASE_URL" --company <
   record that payment in the ERP.
 - The `--database-url` login must be allowed to `SET ROLE app_user`; `--as-owner` must be an active
   owner of `--company` (else `not_owner`, nothing written). The URL is never printed.
+- Open invoices and bills (1580) go through `app.add_customer_open_item_once` /
+  `app.add_supplier_open_item_once` and their PIN gate: the `--database-url` login must be a
+  **superuser or have BYPASSRLS** (the tool sets `app.pin_operator`); any other login stops at the
+  customer invoices file with `pin_required` (customers, suppliers and products are already loaded).
 
 ## Exports Ali must produce in Odoo
 

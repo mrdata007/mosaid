@@ -255,7 +255,7 @@ describe('import-compare CLI: DB integration, cut-off accuracy, isolation, and r
     // Supplier open bills BEFORE cut-off
     const openSupp1 = (
       await t.asUser(ownerA, (q) =>
-        q<{ id: string }>(`SELECT app.add_supplier_open_item($1, $2, $3, $4, $5::date, $6::date)::text AS id`, [
+        q<{ id: string }>(`SELECT app.add_supplier_open_item_once(gen_random_uuid(), $1, $2, $3, $4, $5::date, $6::date)::text AS id`, [
           invA.p.supplier,
           'BILL/2025/0041',
           'SUP-INV-41',
@@ -276,7 +276,7 @@ describe('import-compare CLI: DB integration, cut-off accuracy, isolation, and r
 
     // Second supplier open bill BEFORE cut-off: 700,00 MAD
     await t.asUser(ownerA, (q) =>
-      q(`SELECT app.add_supplier_open_item($1, $2, $3, $4, $5::date, $6::date)`, [
+      q(`SELECT app.add_supplier_open_item_once(gen_random_uuid(), $1, $2, $3, $4, $5::date, $6::date)`, [
         supp2,
         'BILL/2025/0042',
         'SUP-INV-42',
@@ -287,7 +287,7 @@ describe('import-compare CLI: DB integration, cut-off accuracy, isolation, and r
     );
     // Supplier open bill AFTER cut-off (2025-07-04) -> MUST BE EXCLUDED at cut-off 2025-06-30!
     await t.asUser(ownerA, (q) =>
-      q(`SELECT app.add_supplier_open_item($1, $2, $3, $4, $5::date, $6::date)`, [
+      q(`SELECT app.add_supplier_open_item_once(gen_random_uuid(), $1, $2, $3, $4, $5::date, $6::date)`, [
         supp2,
         'BILL/2025/POST',
         'SUP-POST',

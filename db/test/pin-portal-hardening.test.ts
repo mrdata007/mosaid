@@ -48,7 +48,10 @@ const wrong = async (email: string, n: number) => {
   for (let i = 0; i < n; i++) expect(await verify(email, sha256(`wrong-${seq++}`))).toEqual({ ok: false, unavailable: false });
 };
 
-/** A portal contact of a new customer of A (fictitious). */
+/**
+ * A portal contact of a new customer of A (fictitious), invited 2 days ago (codes moved back in time below stay after
+ * the invitation; 1580 counts only the codes since the latest one).
+ */
 async function contact(email: string): Promise<string> {
   const cust = (
     await t.asUser(A.as('owner'), (q) =>
@@ -56,8 +59,20 @@ async function contact(email: string): Promise<string> {
     )
   )[0]!.id;
   await t.asUser(A.as('owner'), (q) => q(`SELECT app.portal_contact_invite($1::uuid, 'Contact', $2, 'fr')`, [cust, email]));
-  return (await t.asAdmin((q) => q<{ id: string }>('SELECT id::text AS id FROM public.portal_contacts WHERE email = $1', [email])))[0]!.id;
+  return (
+    await t.asAdmin((q) =>
+      q<{ id: string }>(`UPDATE public.portal_contacts SET invited_at = now() - interval '2 days' WHERE email = $1 RETURNING id::text AS id`, [
+        email,
+      ]),
+    )
+  )[0]!.id;
 }
+const customerOf = async (contactId: string) =>
+  (await t.asAdmin((q) => q<{ c: string }>('SELECT customer_id::text AS c FROM public.portal_contacts WHERE id = $1', [contactId])))[0]!.c;
+const reinvite = async (contactId: string, email: string) => {
+  const cust = await customerOf(contactId);
+  await t.asUser(A.as('owner'), (q) => q(`SELECT app.portal_contact_invite($1::uuid, 'Contact', $2, 'fr')`, [cust, email]));
+};
 /** Moves this contact's codes back in time (the clock cannot be moved in a test). */
 const age = (contactId: string, interval: string) =>
   t.asAdmin((q) =>
@@ -163,14 +178,45 @@ describe('1580 portal codes: at most 10 per contact in 24 hours', () => {
   });
 });
 
+describe('1580 portal codes: the company unblocks its customer by inviting him again', () => {
+  it('paused by a stranger -> the invitation sent again -> a code at once, and the right code opens a session', async () => {
+    const id = await contact('stranger@client.ma');
+    await request('stranger@client.ma');
+    await wrong('stranger@client.ma', 5);
+    await request('stranger@client.ma');
+    await wrong('stranger@client.ma', 5); // 10 wrong in the hour: paused
+    expect((await request('stranger@client.ma')).r).toEqual({ send: false, unavailable: false, rateLimited: true });
+    await reinvite(id, 'stranger@client.ma');
+    const c = await request('stranger@client.ma');
+    expect(c.r.send).toBe(true);
+    expect(await verify('stranger@client.ma', c.code)).toMatchObject({ ok: true });
+  });
+
+  it('10 codes in 24 h -> revoked and invited again -> codes again; the hourly limit still holds', async () => {
+    const id = await contact('capped@client.ma');
+    for (let round = 0; round < 2; round++) {
+      for (let i = 0; i < 5; i++) expect((await request('capped@client.ma')).r.send).toBe(true);
+      await age(id, '2 hours');
+    }
+    expect((await request('capped@client.ma')).r).toEqual({ send: false, unavailable: false, rateLimited: true });
+    await t.asUser(A.as('owner'), (q) => q('SELECT app.portal_contact_revoke($1::uuid)', [id]));
+    expect((await request('capped@client.ma')).r).toEqual({ send: false, unavailable: false }); // revoked = unknown
+    await reinvite(id, 'capped@client.ma');
+    for (let i = 0; i < 5; i++) expect((await request('capped@client.ma')).r.send).toBe(true);
+    expect((await request('capped@client.ma')).r).toEqual({ send: false, unavailable: false, rateLimited: true }); // 1252 hourly
+  });
+});
+
 describe('1580 PIN-gated bodies: only through their _once wrappers', () => {
   const BODIES = [
     'app.add_customer_open_item(uuid,text,bigint,date,date)',
+    'app.add_supplier_open_item(uuid,text,text,bigint,date,date)',
     'app.cancel_delivery_note(uuid,text)',
     'app.cancel_receipt(uuid,text)',
   ];
   const WRAPPERS = [
     'app.add_customer_open_item_once(uuid,uuid,text,bigint,date,date)',
+    'app.add_supplier_open_item_once(uuid,uuid,text,text,bigint,date,date)',
     'app.cancel_delivery_note_once(uuid,uuid,text)',
     'app.cancel_receipt_once(uuid,uuid,text)',
     'app.cancel_direct_receipt_once(uuid,uuid,text)',
@@ -197,6 +243,11 @@ describe('1580 PIN-gated bodies: only through their _once wrappers', () => {
   it('a direct call as app_user -> permission denied; the wrapper asks the PIN without a session and works with it (operator)', async () => {
     await expect(
       t.asUser(A.as('owner'), (q) => q(`SELECT app.add_customer_open_item($1, 'DIRECT-1', 100, current_date - 1, current_date)`, [A.p.customer])),
+    ).rejects.toThrow(/permission denied/i);
+    await expect(
+      t.asUser(A.as('owner'), (q) =>
+        q(`SELECT app.add_supplier_open_item($1, 'DIRECT-2', 'F-1', 100, current_date - 1, current_date)`, [A.p.supplier]),
+      ),
     ).rejects.toThrow(/permission denied/i);
     await expect(
       t.asUser(A.as('owner'), (q) => q(`SELECT app.cancel_receipt(gen_random_uuid(), 'x')`)),

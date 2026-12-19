@@ -16,20 +16,26 @@
 --      * a pause: 10 wrong codes in the last hour (counted on that contact's codes of the last hour) -> no new code and
 --        no code accepted (even the right one) until those tries are more than an hour old. The one-time link (32 random
 --        bytes, portal.redeem_link) is not paused: it cannot be guessed, and it lets the real customer in.
+--    Both count only the codes issued since the contact's latest invitation (portal_contacts.invited_at, set by
+--    app.portal_contact_invite on every invite, re-invite after a revoke, or invitation sent again): so when a stranger
+--    who knows the e-mail has paused or capped a customer, the company unblocks him by sending the invitation again
+--    (or revoking and re-inviting). The hourly limit of 1252 is unchanged.
 --    Every refusal returns exactly the shapes of today (request: send=false, unavailable=false, rateLimited=true, the
 --    same as the hourly limit; verify: ok=false, unavailable=false), and the API answers them like an unknown e-mail
 --    (uniform 200 / 401 invalid_code): nothing tells whether an e-mail exists.
 --    Restated from 1252_portal_auth.sql:171-257 and :260-358 (the latest definitions); only the lines marked "1580" are new.
 --
--- 3. app.add_customer_open_item, app.cancel_delivery_note, app.cancel_receipt: app_user could call them directly and so
---    skip the PIN gate their wrappers apply (app.add_customer_open_item_once -> app.pin_gate_once('opening'),
+-- 3. app.add_customer_open_item, app.add_supplier_open_item, app.cancel_delivery_note, app.cancel_receipt: app_user could
+--    call them directly and so skip the PIN gate their wrappers apply (app.add_customer_open_item_once /
+--    app.add_supplier_open_item_once -> app.pin_gate_once('opening'),
 --    app.cancel_delivery_note_once / app.cancel_receipt_once -> app.pin_gate on a posted document). EXECUTE is revoked
 --    from app_user. Every caller left is a SECURITY DEFINER function owned by app_owner (the _once wrappers of 1320,
 --    app._cancel_direct_receipt reached only from app.cancel_direct_receipt_once), so they keep working. The API calls
---    only the _once wrappers; tools/odoo-import now calls app.add_customer_open_item_once on the operator login.
+--    only the _once wrappers; tools/odoo-import now calls the two open-item _once wrappers on the operator login
+--    (app.pin_operator: a superuser or BYPASSRLS login only).
 --
 -- No row is written, rewritten or deleted. Safe to run twice. Rollback: a new migration restating 0156:307-323,
--- 1252:171-358, and GRANT EXECUTE on the three functions to app_user.
+-- 1252:171-358, and GRANT EXECUTE on the four functions to app_user.
 
 -- ---------------------------------------------------------------------------------------------
 -- 1. Débloquer maintenant: other company refused, 3 per person per 24 h
@@ -146,18 +152,20 @@ CREATE OR REPLACE FUNCTION portal.request_code(
      WHERE lc.company_id = v_company
        AND lc.contact_id = v_contact.id
        AND lc.kind = 'code'
-       AND lc.created_at >= now() - interval '24 hours';
+       AND lc.created_at >= now() - interval '24 hours'
+       AND lc.created_at >= v_contact.invited_at;   -- 1580: a new invitation starts afresh
     IF v_recent >= 10 THEN
       RETURN jsonb_build_object('send', false, 'unavailable', false, 'rateLimited', true);
     END IF;
 
-    -- 1580: paused after 10 wrong codes in the last hour (same answer as the hourly limit).
+    -- 1580: paused after 10 wrong codes in the last hour (same answer as the hourly limit); a new invitation starts afresh.
     SELECT coalesce(sum(lc.attempts), 0)::int INTO v_recent
       FROM portal.login_codes lc
      WHERE lc.company_id = v_company
        AND lc.contact_id = v_contact.id
        AND lc.kind = 'code'
-       AND lc.created_at >= now() - interval '1 hour';
+       AND lc.created_at >= now() - interval '1 hour'
+       AND lc.created_at >= v_contact.invited_at;
     IF v_recent >= 10 THEN
       RETURN jsonb_build_object('send', false, 'unavailable', false, 'rateLimited', true);
     END IF;
@@ -251,7 +259,8 @@ CREATE OR REPLACE FUNCTION portal.verify_code(
      WHERE lc.company_id = v_company
        AND lc.contact_id = v_contact.id
        AND lc.kind = 'code'
-       AND lc.created_at >= now() - interval '1 hour';
+       AND lc.created_at >= now() - interval '1 hour'
+       AND lc.created_at >= v_contact.invited_at;   -- 1580: a new invitation starts afresh
     IF v_failed >= 10 THEN
       RETURN jsonb_build_object('ok', false, 'unavailable', false);
     END IF;
@@ -308,5 +317,6 @@ GRANT EXECUTE ON FUNCTION portal.verify_code(text, text, text, text) TO app_port
 -- ---------------------------------------------------------------------------------------------
 
 REVOKE EXECUTE ON FUNCTION app.add_customer_open_item(uuid, text, bigint, date, date) FROM app_user;
+REVOKE EXECUTE ON FUNCTION app.add_supplier_open_item(uuid, text, text, bigint, date, date) FROM app_user;
 REVOKE EXECUTE ON FUNCTION app.cancel_delivery_note(uuid, text) FROM app_user;
 REVOKE EXECUTE ON FUNCTION app.cancel_receipt(uuid, text) FROM app_user;

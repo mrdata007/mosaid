@@ -14,13 +14,17 @@ describe('1580 Débloquer maintenant: refusals in plain words', () => {
     const keys = a!.errorKeys!;
     expect(keys.owner_transfer_pending).toBe('parametres:users.errors.ownerTransferPending');
     expect(keys.other_company).toBe('parametres:users.errors.otherCompany');
-    expect(keys.quota_exceeded).toBe('parametres:users.errors.unlockNowLimit');
+    const limitKey = 'parametres:users.errors.unlockNowLimit';
+    expect(keys.quota_exceeded).toBe(limitKey);
     for (const lng of ['fr', 'ar'] as const) {
-      const text = i18n.t(keys.quota_exceeded!, { lng });
+      const text = i18n.t(limitKey, { lng });
       expect(text, lng).not.toBe('users.errors.unlockNowLimit');
       expect(text, lng).toContain('3');
       expect(text, lng).toContain('24');
     }
-    expect(i18n.t(keys.quota_exceeded!, { lng: 'fr' })).toMatch(/24 heures/);
+    expect(i18n.t(limitKey, { lng: 'fr' })).toMatch(/24 heures/);
+    // The PIN reset is hidden while the timed lock runs: the sentence does not send the admin there.
+    expect(i18n.t(limitKey, { lng: 'fr' })).not.toMatch(/PIN/);
+    expect(i18n.t(limitKey, { lng: 'ar' })).not.toMatch(/PIN/);
   });
 });
