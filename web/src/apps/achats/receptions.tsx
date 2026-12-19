@@ -331,23 +331,23 @@ function ReceiveForm({ rec, initial, allAllocated, onClose }: { rec: PurchaseOrd
       {lines.length === 0 ? (
         <p className="o-dialog__text">{label(k(allAllocated ? 'receive.allAllocated' : 'receive.allReceived'))}</p>
       ) : (
-        <div className="o-po-receive__scroll">
-        <table className="o-po-receive">
-          <thead>
-            <tr>
-              <th>{label(k('receive.item'))}</th>
-              <th className="o-po-receive__num">{label(k('receive.left'))}</th>
-              <th className="o-po-receive__num">{label(k('receive.qty'))}</th>
-              {hasLots && <th>{label(lk('lot'))}</th>}
-              {hasLots && <th>{label(lk('expiry'))}</th>}
+        <div className="o-po-receive__scroll mo-tfit">
+        <table className="o-po-receive mo-tstack" role="table">
+          <thead role="rowgroup">
+            <tr role="row">
+              <th role="columnheader">{label(k('receive.item'))}</th>
+              <th role="columnheader" className="o-po-receive__num">{label(k('receive.left'))}</th>
+              <th role="columnheader" className="o-po-receive__num">{label(k('receive.qty'))}</th>
+              {hasLots && <th role="columnheader">{label(lk('lot'))}</th>}
+              {hasLots && <th role="columnheader">{label(lk('expiry'))}</th>}
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             {lines.map((l, i) => (
-              <tr key={l.poLineId}>
-                <td>{l.itemName}</td>
-                <td className="o-po-receive__num">{qtyInput(l.remaining)}</td>
-                <td className="o-po-receive__num">
+              <tr role="row" key={l.poLineId}>
+                <td role="cell">{l.itemName}</td>
+                <td role="cell" className="o-po-receive__num" data-label={label(k('receive.left'))}>{qtyInput(l.remaining)}</td>
+                <td role="cell" className="o-po-receive__num" data-label={label(k('receive.qty'))}>
                   <input
                     id={`${ids}-${i}`}
                     className="o-field__input"
@@ -359,7 +359,7 @@ function ReceiveForm({ rec, initial, allAllocated, onClose }: { rec: PurchaseOrd
                   />
                 </td>
                 {hasLots && (
-                  <td>
+                  <td role="cell" data-label={label(lk('lot'))}>
                     {tracked.has(l.itemId) && (
                       <input
                         className="o-field__input"
@@ -373,7 +373,7 @@ function ReceiveForm({ rec, initial, allAllocated, onClose }: { rec: PurchaseOrd
                   </td>
                 )}
                 {hasLots && (
-                  <td>
+                  <td role="cell" data-label={label(lk('expiry'))}>
                     {tracked.has(l.itemId) && (
                       <input
                         className="o-field__input"

@@ -192,7 +192,8 @@ test.describe('F8 Web Front-End Audit', () => {
     ] as const) {
       const q = lang === 'ar' ? '?lang=ar' : '';
       await page.goto(`/a/comptabilite/factures/${ledgerInvoiceId(4)}${q}`);
-      const region = page.locator('.o-lines');
+      // visual audit T2: the scrolling box inside .o-lines (.mo-tfit) is the one focusable region
+      const region = page.locator('.o-lines .mo-tfit');
       await expect(region).toBeVisible();
       await expect(region).toHaveAttribute('tabindex', '0');
       await expect(region).toHaveAttribute('role', 'region');

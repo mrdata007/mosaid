@@ -10,6 +10,7 @@ import './styles/base.css';
 import './styles/customer.css';
 import './styles/customer-layout.css';
 import './styles/customer-motion.css';
+import './styles/table-fit.css';
 import { startAppearance } from './styles/appearance';
 import { preloadArabicFonts } from './styles/preload-ar-font';
 import { showStubs } from './views/replica';
