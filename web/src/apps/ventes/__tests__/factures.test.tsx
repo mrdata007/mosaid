@@ -848,6 +848,17 @@ describe('V5 screens', () => {
     expect(calls('orders.list')).toHaveLength(0);
   });
 
+  it('N16: on a phone the never-filled list draws the help box without a table header', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('48em') || query.includes('64em'), media: query, onchange: null, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false }));
+    try {
+      renderAt('/a/ventes/ventes-incitatives');
+      expect(await screen.findByText('Aucune vente complémentaire')).toBeInTheDocument();
+      expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('D5: draft invoice with blank dates displays today and computed due date "(à la confirmation)" without altering stored null dates', async () => {
     const { formatDateValue } = await import('../../../views/list/widgets');
     const { todayIso } = await import('../../comptabilite/money');
