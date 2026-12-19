@@ -504,8 +504,11 @@ describe('review and decide', () => {
 
   it('unknown subject type: said, nothing to decide', async () => {
     renderAt(at(CK.unknown));
-    expect(await screen.findByText('Type non pris en charge', { selector: '.o-state__title' })).toBeInTheDocument();
-    expect(screen.getByText(/\(future_subject\)/)).toBeInTheDocument();
+    expect(await screen.findByText(/ne sait pas encore traiter cette demande/)).toBeInTheDocument();
+    // C24: said once on the sheet, no internal code
+    const sheet = document.querySelector<HTMLElement>('.o-verif__sheet')!;
+    expect(within(sheet).getAllByText('Type non pris en charge')).toHaveLength(1);
+    expect(screen.queryByText(/future_subject/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Approuver' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Refuser' })).toBeNull();
   });

@@ -160,8 +160,9 @@ test.describe('M-CH-05 unknown subject type', () => {
     await open(page, '/a/verification/attente?type=unknown');
     await expect(page.locator('.o-verif__list tbody tr')).toHaveCount(1);
     await page.locator('.o-verif__list tbody tr').first().click();
-    await expect(page.locator('.o-state__title', { hasText: 'Type non pris en charge' })).toBeVisible();
-    await expect(page.getByText(/\(future_subject\)/)).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Type non pris en charge' })).toBeVisible();
+    await expect(page.getByText(/ne sait pas encore traiter cette demande/)).toBeVisible();
+    await expect(page.getByText(/future_subject/)).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Approuver' })).toHaveCount(0);
     await settle(page);
     await expect(page).toHaveScreenshot('verification-unknown.png');

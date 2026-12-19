@@ -622,8 +622,7 @@ export function CheckReview({ checkId, asked }: { checkId: string; asked: Waitin
     body = (
       <div className="o-verif__unknown" role="status">
         <Shape s="warn" />
-        <p className="o-state__title">{t('review.unknownTitle')}</p>
-        <p className="o-state__help">{t('review.unknownBody', { type: c.subjectType })}</p>
+        <p className="o-state__help">{t('review.unknownBody')}</p>
       </div>
     );
   else if (s === 'company_legal')
