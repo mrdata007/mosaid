@@ -45,3 +45,29 @@
     transition: none;
   }
 }
+
+/* C36, phone: the pinned total and the pinned button are one bottom band, not a floating card over a second band.
+   The total loses its card (no radius, shadow or line under it) and its surface and top line reach both screen edges. */
+@media (width < 48em) {
+  .o-form-view[data-sticky-action]:has(.o-statusbar__buttons > .o-btn--primary):has(.o-bureau-document .o-bureau-totals)::after {
+    border-block-start: none;
+  }
+
+  html[data-customer] .o-form-view[data-sticky-action]:has(.o-statusbar__buttons > .o-btn--primary) .o-bureau-document .o-bureau-totals {
+    border-radius: 0;
+    background: var(--o-color-surface);
+    box-shadow:
+      0 100vmax 0 100vmax var(--o-color-surface),
+      0 calc(100vmax - var(--o-hairline)) 0 100vmax var(--o-color-border);
+    clip-path: inset(calc(-1 * var(--o-hairline)) -100vmax 0);
+  }
+
+  html[data-customer] .o-form-view[data-sticky-action]:has(.o-statusbar__buttons > .o-btn--primary) .o-bureau-document .o-bureau-totals:not([data-compact]) {
+    padding-block: var(--mo-s-2) 0;
+  }
+
+  html[data-customer] .o-form-view[data-sticky-action]:has(.o-statusbar__buttons > .o-btn--primary) .o-bureau-document .o-bureau-totals .o-totals__row[data-big]:only-child {
+    padding-block-end: 0;
+    border: none;
+  }
+}
