@@ -15,6 +15,7 @@ import { ApiFailure } from '../../api/errors';
 import { useApiClient } from '../../api/query';
 import { useSession } from '../../auth/session';
 import { Dialog } from '../../views/dialog/Dialog';
+import { CameraPlusIcon, CheckIcon } from '../../views/icons';
 import { tradeLabel } from '../../i18n/trade-label';
 import { InfoHint } from '../../views/info/InfoHint';
 import { useToast } from '../../views/states/states';
@@ -29,12 +30,18 @@ function PhotoButton({ id, label, taken, problem, capture, onPick, preview }: { 
   return (
     <div className="o-pt-shot" data-taken={Boolean(taken) || undefined}>
       <label className="o-btn o-btn--secondary o-pt-big o-pt-shot__btn" htmlFor={id}>
-        <span className="o-pt-camera" aria-hidden="true" />
+        <CameraPlusIcon className="o-pt-camera" />
         {label}
       </label>
       <input id={id} className="o-pt-shot__input" type="file" accept={PHOTO_TYPES.join(',')} capture={capture} onChange={(e: ChangeEvent<HTMLInputElement>) => onPick(e.target.files?.[0] ?? null)} />
       {preview && <img className="o-pt-shot__preview" src={preview} alt={''} />}
-      {taken && <span className="o-pt-shot__taken">{taken}</span>}
+      {/* with a preview, a tick beside it (the words stay for screen readers): the words would drop under the button on a phone */}
+      {taken && (
+        <span className="o-pt-shot__taken">
+          {preview && <CheckIcon className="o-pt-shot__tick" />}
+          <span className={preview ? 'o-sr-only' : undefined}>{taken}</span>
+        </span>
+      )}
       {problem && (
         <span className="o-pt-shot__problem" role="alert">
           {t(`add.photo.${problem}`)}
