@@ -78,3 +78,80 @@
 .o-mp-analyse__tab .mo-tfit {
   --mo-tfit-bg: var(--o-color-page);
 }
+
+/* D31, phone: each old result is a card (buyer and Gagné / Perdu, then our amount beside the winner's); no sideways scroll */
+@media (width < 48em) {
+  .o-mp-analyse__tab .mo-tfit:has(> .o-mp-history) {
+    overflow-x: visible;
+    background: none;
+  }
+
+  .o-mp-analyse__tab .mo-tfit:has(> .o-mp-history)::before,
+  .o-mp-analyse__tab .mo-tfit:has(> .o-mp-history)::after {
+    display: none;
+  }
+
+  .o-mp-analyse__tab .o-mp-history,
+  .o-mp-analyse__tab .o-mp-history > tbody {
+    display: block;
+  }
+
+  .o-mp-analyse__tab .o-mp-history > thead {
+    display: none;
+  }
+
+  .o-mp-analyse__tab .o-mp-history > tbody > tr {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-areas:
+      "buyer buyer buyer result"
+      "object object object object"
+      "date date nature nature"
+      "ours ours winner winner"
+      "actions actions actions actions";
+    gap: var(--mo-s-2) var(--mo-s-3);
+    block-size: auto;
+    margin-block-end: var(--mo-s-3);
+    padding: var(--mo-s-4) var(--mo-s-3);
+    border: var(--o-hairline) solid var(--o-color-border);
+    border-radius: var(--mo-r-md);
+    background: var(--o-color-surface);
+    cursor: default;
+  }
+
+  .o-mp-analyse__tab table.o-mp-history > tbody > tr > .o-list__cell {
+    position: static;
+    min-inline-size: 0;
+    block-size: auto;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+    background: none;
+    text-align: start;
+    white-space: normal;
+    overflow: visible;
+    overflow-wrap: anywhere;
+  }
+
+  .o-mp-history [data-col="buyer"] { grid-area: buyer; font-weight: 700; }
+  .o-mp-history [data-col="result"] { grid-area: result; justify-self: end; }
+  .o-mp-history [data-col="result"] .o-mp-chip { font-size: var(--mo-text-lg, 16px); }
+  .o-mp-history [data-col="object"] { grid-area: object; }
+  .o-mp-history [data-col="date"] { grid-area: date; justify-self: start; color: var(--o-color-muted); }
+  .o-mp-history [data-col="nature"] { grid-area: nature; color: var(--o-color-muted); }
+  .o-mp-history [data-col="ours"] { grid-area: ours; font-weight: 700; }
+  .o-mp-history [data-col="winner"] { grid-area: winner; font-weight: 700; }
+  .o-mp-history [data-col="actions"] { grid-area: actions; }
+
+  .o-mp-history [data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font-size: var(--mo-text-sm);
+    font-weight: 400;
+    color: var(--o-color-muted);
+  }
+
+  .o-mp-history [data-label]:empty::after {
+    content: "—";
+  }
+}

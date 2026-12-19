@@ -372,7 +372,7 @@ function HistoryTab({ canManage }: { canManage: boolean }) {
   else
     body = (
       <div className="o-list__scroll mo-tfit" data-sticky-first="" tabIndex={0} role="region" aria-label={label(ak('tabs.anciens'))}>
-        <table className="o-list o-mp-analyse__table" aria-label={label(ak('tabs.anciens'))}>
+        <table className="o-list o-mp-analyse__table o-mp-history" role="table" aria-label={label(ak('tabs.anciens'))}>
           <thead>
             <tr>
               <th className="o-list__head">{label(ak('history.col.date'))}</th>
@@ -387,22 +387,22 @@ function HistoryTab({ canManage }: { canManage: boolean }) {
           </thead>
           <tbody>
             {q.data.rows.map((r) => (
-              <tr key={r.id} className="o-list__row">
-                <td className="o-list__cell" dir="ltr">
+              <tr key={r.id} className="o-list__row" role="row">
+                <td className="o-list__cell" role="cell" data-col="date" dir="ltr">
                   {dateText(r.decidedOn)}
                 </td>
-                <td className="o-list__cell">
+                <td className="o-list__cell" role="cell" data-col="result">
                   <span className="o-mp-chip" data-tone={r.result === 'gagne' ? 'green' : 'grey'}>
                     {mt(`analyse.history.result.${r.result}`)}
                   </span>
                 </td>
-                <td className="o-list__cell">{mt(`nature.${r.nature}`)}</td>
-                <td className="o-list__cell">{r.buyerName}</td>
-                <td className="o-list__cell">{r.object}</td>
-                <td className="o-list__cell o-mp-num">{amount(r.ourAmountCentimes, r.amountsBasis)}</td>
-                <td className="o-list__cell o-mp-num">{amount(r.winningAmountCentimes, r.amountsBasis)}</td>
+                <td className="o-list__cell" role="cell" data-col="nature">{mt(`nature.${r.nature}`)}</td>
+                <td className="o-list__cell" role="cell" data-col="buyer">{r.buyerName}</td>
+                <td className="o-list__cell" role="cell" data-col="object">{r.object}</td>
+                <td className="o-list__cell o-mp-num" role="cell" data-col="ours" data-label={label(ak('history.col.ours'))}>{amount(r.ourAmountCentimes, r.amountsBasis)}</td>
+                <td className="o-list__cell o-mp-num" role="cell" data-col="winner" data-label={label(ak('history.col.winner'))}>{amount(r.winningAmountCentimes, r.amountsBasis)}</td>
                 {canManage && (
-                  <td className="o-list__cell o-mp-rowbtns">
+                  <td className="o-list__cell o-mp-rowbtns" role="cell" data-col="actions">
                     {r.result !== 'public' && (
                       <button type="button" className="o-btn o-btn--link" aria-label={mt('analyse.history.edit', { name: r.object })} onClick={() => setEditing(r)}>
                         {label(mk('edit'))}
