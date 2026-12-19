@@ -242,7 +242,27 @@
     "openCapture": "Ouvrir Capture",
     "savedOn": "Capture est activée pour votre société.",
     "savedOff": "Capture est désactivée pour votre société.",
-    "error": "Impossible de modifier ce réglage pour le moment."
+    "error": "Impossible de modifier ce réglage pour le moment.",
+    "accuracy": {
+      "title": "Suivi de précision Mosaid IA",
+      "subtitle": "Compare les propositions initiales de Mosaid IA aux pièces validées ou rejetées par votre équipe.",
+      "windowLabel": "Période de suivi",
+      "window30": "30\u00a0j",
+      "windowAll": "Tout",
+      "loading": "Chargement des indicateurs…",
+      "invoicesTitle": "Factures fournisseurs",
+      "totalTitle": "Total Capture",
+      "unchangedLabel": "Sans modification",
+      "pct": "{{pct}}\u00a0%",
+      "emptyPct": "—",
+      "decidedCount_zero": "{{count}} traitée",
+      "decidedCount_one": "{{count}} traitée",
+      "decidedCount_other": "{{count}} traitées",
+      "approvedUnchanged": "Approuvées sans modification",
+      "approvedEdited": "Modifiées avant validation",
+      "rejected": "Rejetées",
+      "pendingDraft": "Brouillons en attente"
+    }
   },
   "errors": {
     "captureOff": "Capture est désactivée pour votre société.",

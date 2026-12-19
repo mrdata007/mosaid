@@ -242,7 +242,27 @@
     "openCapture": "فتح الالتقاط",
     "savedOn": "تم تفعيل ميزة الالتقاط لشركتكم.",
     "savedOff": "تم تعطيل ميزة الالتقاط لشركتكم.",
-    "error": "تعذّر تحديث هذا الإعداد حاليًا."
+    "error": "تعذّر تحديث هذا الإعداد حاليًا.",
+    "accuracy": {
+      "title": "متابعة دقة Mosaid IA",
+      "subtitle": "تقارن المقترحات الأولية من Mosaid IA بالوثائق المعتمدة أو المرفوضة من فريقكم.",
+      "windowLabel": "فترة المتابعة",
+      "window30": "30\u00a0يومًا",
+      "windowAll": "الكل",
+      "loading": "جارٍ تحميل المؤشرات…",
+      "invoicesTitle": "فواتير الموردين",
+      "totalTitle": "إجمالي الالتقاط",
+      "unchangedLabel": "دون تعديل",
+      "pct": "{{pct}}\u00a0%",
+      "emptyPct": "—",
+      "decidedCount_zero": "{{count}} معالجة",
+      "decidedCount_one": "{{count}} معالجة",
+      "decidedCount_other": "{{count}} معالجة",
+      "approvedUnchanged": "معتمدة دون تعديل",
+      "approvedEdited": "معدّلة قبل الاعتماد",
+      "rejected": "مرفوضة",
+      "pendingDraft": "مسودات قيد الانتظار"
+    }
   },
   "errors": {
     "captureOff": "ميزة الالتقاط معطّلة حاليًا لشركتكم.",

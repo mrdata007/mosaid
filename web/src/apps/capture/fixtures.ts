@@ -6,6 +6,7 @@ import { fixture, type FixtureEntry } from '../../api/transport';
 import {
   CaptureApproveFields,
   ReceiptReading,
+  captureAccuracy,
   captureApprove,
   captureGet,
   captureList,
@@ -13,6 +14,8 @@ import {
   captureStatus,
   captureUpload,
   companySetCapture,
+  type CaptureAccuracyBucket,
+  type CaptureAccuracyStats,
   type CaptureMode,
   type CaptureRow,
   type CaptureTarget,
@@ -51,6 +54,8 @@ export interface CaptureOptions {
   canProcess?: boolean;
   /** Optional simulated failure code for capture.approve (tests error recovery preserving user edits). */
   failApproveCode?: string;
+  /** Optional override for capture.accuracy responses (keyed by '30' or 'all'). */
+  accuracy?: (days: number | null) => CaptureAccuracyStats;
 }
 
 /** Handles POST /v1/files?kind=inbox&id=<uuid> for Capture mock uploads. */
@@ -512,8 +517,56 @@ export function captureServer(opts: CaptureOptions = {}) {
     r.review === 'drafted';
   const isToValidate = (r: CaptureRow) => !isWaitingHr(r) && !isDone(r);
 
+  const emptyBucket = (): CaptureAccuracyBucket => ({
+    approvedUnchanged: 0,
+    approvedEdited: 0,
+    rejected: 0,
+    pendingDraft: 0,
+    totalDecided: 0,
+    unchangedPct: null,
+  });
+  const makeBucket = (approvedUnchanged: number, approvedEdited: number, rejected: number, pendingDraft: number): CaptureAccuracyBucket => {
+    const totalDecided = approvedUnchanged + approvedEdited + rejected;
+    return {
+      approvedUnchanged,
+      approvedEdited,
+      rejected,
+      pendingDraft,
+      totalDecided,
+      unchangedPct: totalDecided === 0 ? null : Math.round((100 * approvedUnchanged) / totalDecided),
+    };
+  };
+  const defaultAccuracy = (days: number | null): CaptureAccuracyStats => {
+    if (days === 30) {
+      const invoice = makeBucket(3, 1, 1, 2);
+      const receipt = makeBucket(4, 1, 0, 0);
+      const handwritten = makeBucket(1, 1, 0, 0);
+      const stockPhoto = emptyBucket();
+      return {
+        windowDays: 30,
+        supplierInvoices: invoice,
+        byMode: { invoice, receipt, handwritten, stock_photo: stockPhoto },
+        total: makeBucket(8, 3, 1, 2),
+      };
+    }
+    const invoice = makeBucket(10, 2, 1, 2);
+    const receipt = makeBucket(8, 2, 1, 0);
+    const handwritten = makeBucket(3, 1, 0, 0);
+    const stockPhoto = makeBucket(1, 1, 0, 0);
+    return {
+      windowDays: null,
+      supplierInvoices: invoice,
+      byMode: { invoice, receipt, handwritten, stock_photo: stockPhoto },
+      total: makeBucket(22, 6, 2, 2),
+    };
+  };
+
   const entries: FixtureEntry[] = [
     fixture(captureStatus, () => ({ on, isOwner, canSubmit, canProcess })),
+    fixture(captureAccuracy, (input) => {
+      const days = input.days ?? null;
+      return opts.accuracy ? opts.accuracy(days) : defaultAccuracy(days);
+    }),
     fixture(companySetCapture, (input) => {
       on = input.on;
       return { on };

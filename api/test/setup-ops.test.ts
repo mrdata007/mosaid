@@ -1300,6 +1300,7 @@ const BODIES: Record<string, () => Promise<object>> = {
   'capture.get': async () => ({ id: randomUUID() }),
   'capture.approve': async () => ({ clientEventId: randomUUID(), id: randomUUID(), target: 'note', fields: { note_text: 'probe' } }),
   'capture.reject': async () => ({ id: randomUUID() }),
+  'capture.accuracy': async () => ({}),
   'inbox_links.list': async () => ({}),
   'inbox_links.create': async () => ({ label: `Lien ${uniq()}` }),
   'inbox_links.rotate': async () => ({ id: randomUUID() }),

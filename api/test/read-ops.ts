@@ -418,10 +418,11 @@ export const READ_OPS = new Set([
   'inbox.bin_list',
   'inbox_public.status',
   'inbox_links.list',
-  // Capture (1579)
+  // Capture (1579/1582)
   'capture.status',
   'capture.list',
   'capture.get',
+  'capture.accuracy',
   // Marchés AI (0140 / 0141)
   'ai_proposals.list',
   'ai_proposals.get',
