@@ -407,6 +407,21 @@
   color: var(--o-color-text-strong);
 }
 
+/* Visual audit A9: the view you are on also carries a bar under its icon, a shape and not only a colour */
+.o-switcher__btn {
+  position: relative;
+}
+
+.o-switcher__btn[aria-pressed="true"]::after {
+  content: "";
+  position: absolute;
+  inset-inline: 25%;
+  inset-block-end: var(--mo-s-1);
+  block-size: calc(3 * var(--o-hairline));
+  border-radius: var(--o-hairline);
+  background: currentcolor;
+}
+
 /* ---------- selection bar ---------- */
 .o-selection {
   display: flex;

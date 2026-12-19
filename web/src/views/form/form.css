@@ -25,11 +25,20 @@
   text-decoration: none;
 }
 
+/* Visual audit E9 / A10: the trail is ONE line at every width, "Rôles / Magasin", with the record's Actions and the
+   Nouveau button on the same centre line (the parent used to sit above the name with no "/", Nouveau centred on neither). */
 .o-form-crumbs {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
+  flex-wrap: wrap;
+  align-items: center;
+  column-gap: var(--mo-s-2);
   min-inline-size: 0;
+}
+
+.o-form-crumbs__parent::after {
+  content: "/";
+  margin-inline-start: var(--mo-s-2);
+  color: var(--o-color-muted);
 }
 
 .o-form-crumbs__parent {
@@ -230,11 +239,24 @@
   column-gap: var(--o-group-gap);
 }
 
+/* Visual audit T3 (Ali's bug #1): a label beside its field sits on the field's text line, whatever the field's
+   height (a 44 px dialog input, a 24 px sheet input, a textarea's first line): baseline, not top. */
 .o-field {
   display: grid;
   grid-template-columns: var(--o-label-col) minmax(0, 1fr);
-  align-items: start;
+  align-items: baseline;
+  column-gap: var(--mo-s-3); /* E4: a long label ("Délai de paiement (jours)") never touches its field */
   margin-block-end: var(--o-label-gap);
+}
+
+/* Exception (review of #826, measured): a textarea gives the grid no text baseline (Chrome uses its bottom edge, the
+   label sat 28 px under the first line): its row aligns to the top and the label steps down to the first text line. */
+.o-field:has(> .o-field__value textarea, > textarea) {
+  align-items: start;
+}
+
+.o-field:has(> .o-field__value textarea, > textarea) > :is(.o-field__label, .o-field__head) {
+  padding-block-start: calc(var(--o-hairline) + var(--o-field-pad-block));
 }
 
 @media (width < 48em) {
@@ -680,9 +702,11 @@
 
 /* Smart buttons (V-03 metrics smart_button / smart_text / smart_value): 105 x 33, hairline border, r 4;
    label 12 / 400 over the count 12 / 500 in the primary colour; text starts 37 px into the box. */
+/* Visual audit B14 / C14 / D22: tiles never touch; one row = one height */
 .o-smart-buttons {
   display: flex;
-  gap: 0;
+  align-items: stretch;
+  gap: var(--mo-s-3);
 }
 
 .o-smart {
@@ -820,6 +844,12 @@
 .o-sheet__title-label {
   font-weight: var(--o-font-weight-strong);
   color: var(--o-color-text-strong);
+}
+
+/* Visual audit D09: the name field stays under its label "Nom du produit", beside the photo box (it used to drop
+   below the photo, about 80 px under its label) */
+.o-sheet__title-label ~ .o-sheet__title {
+  display: flow-root;
 }
 
 .o-sheet__title-row {
@@ -1105,12 +1135,6 @@ a.o-smart {
     overflow: hidden;
     text-overflow: ellipsis;
     white-space: nowrap;
-  }
-
-  .o-form-view .o-form-crumbs__parent::after {
-    content: "/";
-    margin-inline-start: var(--mo-s-2);
-    color: var(--o-color-muted);
   }
 
   .o-form-view .o-form-crumbs__row {
