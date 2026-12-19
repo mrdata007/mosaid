@@ -41,6 +41,10 @@ describe('assistant button CSS', () => {
     expect(phone).toMatch(/body:has\(\.o-dialog\) \.mo-asst-root:not\(:has\(\.o-dialog\)\)\s*\{\s*display: none;/);
   });
 
+  it('A-07 phone: one launcher, the header one; the floating button leaves no empty band', () => {
+    expect(css).toMatch(/@media \(width < 48em\) \{\s*\.o-webclient:has\(\.o-assistant-shortcut\) \{\s*--asst-phone-clearance: env\(safe-area-inset-bottom, 0rem\);[^@]*\.mo-asst-fab \{ display: none; \}/);
+  });
+
   it('dark mode: a soft accent ring, not the light lavender one', () => {
     expect(css).toMatch(/html\[data-theme="dark"\] \.mo-asst-fab \{\s*border-color: rgb\(164 157 251 \/ 28%\);/);
   });

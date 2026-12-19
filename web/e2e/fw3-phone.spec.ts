@@ -220,9 +220,15 @@ test.describe(`FW3 ${W.name} tap targets and the assistant button`, () => {
     }
     // at the end of the list the last row is clear of the assistant button
     await page.locator('.o-content').first().evaluate((el) => (el.scrollTop = el.scrollHeight));
-    await expect(page.locator('.mo-asst-fab')).toBeVisible();
-    const fab = (await box(page, '.mo-asst-fab'))!;
-    const lastRow = (await page.locator('tbody tr').last().boundingBox())!;
-    expect(lastRow.y + lastRow.height).toBeLessThanOrEqual(fab.y + 1);
+    if (W.phone) {
+      // A-07: the header launcher only, nothing floats over the list
+      await expect(page.locator('.mo-asst-fab')).toBeHidden();
+      await expect(page.locator('.design-header .o-assistant-shortcut')).toBeVisible();
+    } else {
+      await expect(page.locator('.mo-asst-fab')).toBeVisible();
+      const fab = (await box(page, '.mo-asst-fab'))!;
+      const lastRow = (await page.locator('tbody tr').last().boundingBox())!;
+      expect(lastRow.y + lastRow.height).toBeLessThanOrEqual(fab.y + 1);
+    }
   });
 });
