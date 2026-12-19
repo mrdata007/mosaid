@@ -6,7 +6,7 @@ import { creditNotesCreate, creditNotesReturnLots, invoicesCreate, invoicesGet, 
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createClient } from '../../../api/client';
 import { createQueryClient } from '../../../api/query';
 import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
@@ -822,6 +822,21 @@ describe('V5 screens', () => {
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Créer une facture en brouillon' }));
     await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/a\/ventes\/factures\//));
     expect(calls('invoices.create_from_deliveries')).toHaveLength(1);
+  });
+
+  it('N09: on a phone a delivery card has the customer, the number, one status chip and the date, unlabelled', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('48em') || query.includes('64em'), media: query, onchange: null, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false }));
+    try {
+      renderAt('/a/ventes/livraisons-a-facturer');
+      await screen.findAllByText('Validé', { selector: '.o-badge' });
+      const row = screen.getAllByRole('row').find((r) => r.classList.contains('o-list__row'))!;
+      expect(row.closest('table')).toHaveAttribute('data-phone-cards');
+      expect([...row.querySelectorAll('td[data-col]')].map((td) => td.getAttribute('data-col'))).toEqual(['number', 'status', 'date', 'customer']);
+      expect(row.querySelectorAll('.o-badge')).toHaveLength(1);
+      expect(row).not.toHaveTextContent('À facturer');
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('V-09 Ventes incitatives: header and help box, no call', async () => {
