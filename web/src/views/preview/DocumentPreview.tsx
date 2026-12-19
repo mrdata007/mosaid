@@ -159,45 +159,46 @@ function PreviewBody({ form, rec, formPath }: { form: AnyForm; rec: unknown; for
             const hasDiscount = lines.some((l) => (l.discountBp ?? 0) > 0 && l.listPriceCentimes !== null && l.listPriceCentimes !== undefined);
             return (
               <div className="mo-tfit" data-sticky-first="" tabIndex={0} role="region" aria-label={t('form.linesRegion')}>
-                <table className="o-portal__lines">
-                  <thead>
-                    <tr>
-                      <th scope="col">{t('preview.line.description')}</th>
-                      <th scope="col" className="o-portal__num">
+                {/* phone: one card per line (table-fit.css), so no amount sits off screen; roles keep the table for screen readers */}
+                <table className="o-portal__lines mo-tstack" role="table">
+                  <thead role="rowgroup">
+                    <tr role="row">
+                      <th role="columnheader" scope="col">{t('preview.line.description')}</th>
+                      <th role="columnheader" scope="col" className="o-portal__num">
                         {t('preview.line.qty')}
                       </th>
-                      <th scope="col" className="o-portal__num">
+                      <th role="columnheader" scope="col" className="o-portal__num">
                         {t('preview.line.price')}
                       </th>
                       {hasDiscount && (
-                        <th scope="col" className="o-portal__num">
+                        <th role="columnheader" scope="col" className="o-portal__num">
                           {t('preview.line.discount')}
                         </th>
                       )}
-                      <th scope="col" className="o-portal__num">
+                      <th role="columnheader" scope="col" className="o-portal__num">
                         {t('preview.line.vat')}
                       </th>
-                      <th scope="col" className="o-portal__num">
+                      <th role="columnheader" scope="col" className="o-portal__num">
                         {t('preview.line.ht')}
                       </th>
                     </tr>
                   </thead>
-                  <tbody>
+                  <tbody role="rowgroup">
                     {lines.map((l) => {
                       const discounted = (l.discountBp ?? 0) > 0 && l.listPriceCentimes !== null && l.listPriceCentimes !== undefined;
                       const shownPrice = discounted ? l.listPriceCentimes! : l.unitPriceCentimes;
                       return (
-                        <tr key={l.key}>
-                          <td>{l.description}</td>
-                          <td className="o-portal__num">{qtyInput(l.qty)}</td>
-                          <td className="o-portal__num">{shownPrice === null ? null : <Money centimes={shownPrice} />}</td>
+                        <tr role="row" key={l.key}>
+                          <td role="cell">{l.description}</td>
+                          <td role="cell" className="o-portal__num" data-label={t('preview.line.qty')}>{qtyInput(l.qty)}</td>
+                          <td role="cell" className="o-portal__num" data-label={t('preview.line.price')}>{shownPrice === null ? null : <Money centimes={shownPrice} />}</td>
                           {hasDiscount && (
-                            <td className="o-portal__num">
+                            <td role="cell" className="o-portal__num" data-label={t('preview.line.discount')}>
                               {discounted ? t('preview.discountRate', { rate: qtyInput(String(l.discountBp! / 100)) }) : '—'}
                             </td>
                           )}
-                          <td className="o-portal__num">{l.vatRateBp === null ? null : t('preview.vatRate', { rate: qtyInput(String(l.vatRateBp / 100)) })}</td>
-                          <td className="o-portal__num">
+                          <td role="cell" className="o-portal__num" data-label={t('preview.line.vat')}>{l.vatRateBp === null ? null : t('preview.vatRate', { rate: qtyInput(String(l.vatRateBp / 100)) })}</td>
+                          <td role="cell" className="o-portal__num" data-label={t('preview.line.ht')}>
                             <Money centimes={l.htCentimes} />
                           </td>
                         </tr>
