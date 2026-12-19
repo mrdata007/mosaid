@@ -103,11 +103,23 @@
   text-decoration: underline;
 }
 
+/* priority: a triangle and the word, never colour alone */
 .o-pj-card__high {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  font-weight: var(--o-font-weight-strong);
+  color: var(--mo-warn-ink);
+}
+
+.o-pj-card__high::before {
+  content: "";
   inline-size: 10px;
-  block-size: 10px;
-  border-radius: 50%;
-  background: var(--o-color-badge-warning);
+  block-size: 9px;
+  background: currentColor;
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
 }
 
 .o-pj-card__muted,
