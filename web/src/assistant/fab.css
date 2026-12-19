@@ -218,6 +218,7 @@ html[data-theme="dark"] .mo-asst-fab[data-active="true"] {
     .o-pt-bar,
     .o-sticky-action,
     .o-form-view[data-sticky-action] .o-statusbar__buttons > .o-btn--primary,
+    .o-form-view[data-pin-save],
     .o-calc-actions--wizard,
     .o-verif__bulk
   ) :is(.mo-asst-root, .o-assistant-slot),

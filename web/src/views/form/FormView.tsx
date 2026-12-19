@@ -308,7 +308,9 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
   // the save button is the primary one while a record is being written: always on a new record (UI audit MOS-UI-004,
   // FW1: before, a new Contacts / Factures fournisseurs form drew "Nouveau" filled and "Enregistrer" as a link), and
   // on a changed one in the apps with the task menu (as the Devis form). Not in the replica build (its own reference).
-  const savingForm = taskMenu ? isNew || dirty : isNew && !showStubs();
+  // D23, phone: a changed employee gets the worded Enregistrer pinned at the bottom (sticky-action.css), in place of the cloud icon.
+  const pinSave = phone && !showStubs() && def.key === 'employes.form' && !isNew && dirty;
+  const savingForm = pinSave || (taskMenu ? isNew || dirty : isNew && !showStubs());
   const createLabel = isNew && def.createLabelKey && !showStubs() ? label(def.createLabelKey) : null;
   const saveLabel = createLabel ?? t('form.save');
   const primary = savingForm ? null : actions.find((x) => x.primary) ?? actions[0];
@@ -386,7 +388,7 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
     && (def.document.canReviewLines?.(rec) ?? true);
   const showActionLabels = !showStubs() && ['achats', 'ventes', 'comptabilite', 'contacts', 'crm'].includes(a.app.id);
   return (
-    <div className="o-form-view" ref={root} data-bureau={bureau ? 'form' : undefined} data-form={def.key} data-action-labels={showActionLabels || undefined} data-task-menu={taskMenu || undefined} data-sticky-action={!showStubs() || undefined}>
+    <div className="o-form-view" ref={root} data-bureau={bureau ? 'form' : undefined} data-form={def.key} data-action-labels={showActionLabels || undefined} data-task-menu={taskMenu || undefined} data-sticky-action={!showStubs() || undefined} data-pin-save={pinSave || undefined}>
       {readDocument && rec && def.document && pagerIds ? (
         <Suspense fallback={<Loading rows={6} />}>
           <RecordDesk
@@ -532,7 +534,7 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
           <Statusbar
             links={rec !== null && !busy && def.statusLinks ? <def.statusLinks rec={rec} /> : null}
             actions={barActions}
-            primaryId={taskMenu ? primary?.id ?? null : undefined}
+            primaryId={taskMenu || pinSave ? primary?.id ?? null : undefined}
             steps={steps}
             current={status}
             busy={busy}

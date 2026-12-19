@@ -46,6 +46,34 @@
   }
 }
 
+/* D23, phone: a form with data-pin-save pins the save button of the crumbs row in the same bottom band. */
+@media (width < 48em) {
+  .o-form-view[data-pin-save] {
+    --form-footer: calc(var(--mo-s-10) + 2 * var(--mo-s-4) + env(safe-area-inset-bottom));
+  }
+
+  .o-form-view[data-pin-save]::after {
+    content: "";
+    position: fixed;
+    inset-inline: 0;
+    inset-block-end: 0;
+    z-index: 39;
+    block-size: var(--form-footer);
+    border-block-start: thin solid var(--o-color-border);
+    background-color: var(--o-color-surface);
+    pointer-events: none;
+  }
+
+  .o-form-view[data-pin-save] .o-form-dirty > .o-btn--primary {
+    position: fixed;
+    inset-inline: var(--mo-s-4);
+    inset-block-end: calc(var(--mo-s-4) + env(safe-area-inset-bottom));
+    z-index: 40;
+    justify-content: center;
+    min-block-size: var(--mo-s-10);
+  }
+}
+
 /* C36, phone: the pinned total and the pinned button are one bottom band, not a floating card over a second band.
    The total loses its card (no radius, shadow or line under it) and its surface and top line reach both screen edges. */
 @media (width < 48em) {
