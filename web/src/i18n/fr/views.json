@@ -244,6 +244,7 @@
     "attachments": "Pièces jointes",
     "followers": "Afficher les abonnés",
     "followerCount": "{{count}}",
+    "short": { "search": "Rechercher", "followers": "Abonnés" },
     "follow": "Suivre",
     "following": "Abonné(e)",
     "unfollow": "Se désabonner",
@@ -409,7 +410,8 @@
       "asc": "Croissant",
       "label": "Graphique",
       "empty": "Aucune donnée à afficher",
-      "tooltip": "{{measure}} : {{value}}"
+      "tooltip": "{{measure}} : {{value}}",
+      "short": { "bar": "Barres", "line": "Linéaire", "pie": "Circulaire", "stacked": "Empilé", "desc": "Décroissant", "asc": "Croissant" }
     }
   },
   "calendar": {

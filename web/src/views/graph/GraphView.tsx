@@ -180,9 +180,10 @@ function GraphScreen({ def }: { def: AggregateViewDef }) {
       </div>
     );
 
-  const toggle = (on: boolean, label: string, icon: ReactNode, onClick: () => void) => (
+  const toggle = (on: boolean, label: string, short: string, icon: ReactNode, onClick: () => void) => (
     <button type="button" className="o-btn o-btn--secondary o-analysis__icon o-graph__icon" aria-pressed={on} aria-label={label} title={label} onClick={onClick}>
       {icon}
+      <span>{short}</span>
     </button>
   );
 
@@ -198,16 +199,16 @@ function GraphScreen({ def }: { def: AggregateViewDef }) {
             </button>
           )}
           <span className="o-analysis__group">
-            {toggle(mode === 'bar', t('analysis.chart.bar'), <BarChartIcon />, () => setMode('bar'))}
-            {toggle(mode === 'line', t('analysis.chart.line'), <LineChartIcon />, () => setMode('line'))}
-            {toggle(mode === 'pie', t('analysis.chart.pie'), <PieChartIcon />, () => setMode('pie'))}
+            {toggle(mode === 'bar', t('analysis.chart.bar'), t('analysis.chart.short.bar'), <BarChartIcon />, () => setMode('bar'))}
+            {toggle(mode === 'line', t('analysis.chart.line'), t('analysis.chart.short.line'), <LineChartIcon />, () => setMode('line'))}
+            {toggle(mode === 'pie', t('analysis.chart.pie'), t('analysis.chart.short.pie'), <PieChartIcon />, () => setMode('pie'))}
           </span>
-          {mode !== 'pie' && <span className="o-analysis__group">{toggle(stacked, t('analysis.chart.stacked'), <StackIcon />, () => setStacked(!stacked))}</span>}
+          {mode !== 'pie' && <span className="o-analysis__group">{toggle(stacked, t('analysis.chart.stacked'), t('analysis.chart.short.stacked'), <StackIcon />, () => setStacked(!stacked))}</span>}
           {/* V-15: a pie has no stacked and no sort buttons */}
           {mode !== 'pie' && (
             <span className="o-analysis__group">
-              {toggle(order === 'desc', t('analysis.chart.desc'), <SortDescIcon />, () => setOrder(order === 'desc' ? null : 'desc'))}
-              {toggle(order === 'asc', t('analysis.chart.asc'), <SortAscIcon />, () => setOrder(order === 'asc' ? null : 'asc'))}
+              {toggle(order === 'desc', t('analysis.chart.desc'), t('analysis.chart.short.desc'), <SortDescIcon />, () => setOrder(order === 'desc' ? null : 'desc'))}
+              {toggle(order === 'asc', t('analysis.chart.asc'), t('analysis.chart.short.asc'), <SortAscIcon />, () => setOrder(order === 'asc' ? null : 'asc'))}
             </span>
           )}
         </div>

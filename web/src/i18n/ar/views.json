@@ -253,6 +253,7 @@
     "attachments": "المرفقات",
     "followers": "عرض المتابعين",
     "followerCount": "{{count}}",
+    "short": { "search": "بحث", "followers": "المتابعون" },
     "follow": "متابعة",
     "following": "متابِع",
     "unfollow": "إلغاء المتابعة",
@@ -418,7 +419,8 @@
       "asc": "تصاعدي",
       "label": "رسم بياني",
       "empty": "لا توجد بيانات للعرض",
-      "tooltip": "{{measure}}: {{value}}"
+      "tooltip": "{{measure}}: {{value}}",
+      "short": { "bar": "أعمدة", "line": "خطي", "pie": "دائري", "stacked": "مكدّس", "desc": "تنازلي", "asc": "تصاعدي" }
     }
   },
   "calendar": {
