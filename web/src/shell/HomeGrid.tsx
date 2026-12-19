@@ -75,7 +75,9 @@ export function HomeGrid() {
 
   // Reuse the empty search's visible shortcuts. No extra finance status request on the launcher.
   const shortcuts = showStubs() ? [] : findPages(shown, granted, null, label,
-    id => id === 'comptabilite' ? hiddenFinanceActions(undefined) : NO_HIDDEN);
+    id => id === 'comptabilite' ? hiddenFinanceActions(undefined) : NO_HIDDEN)
+    // A shortcut with the same name and destination as an app tile below would only repeat it.
+    .filter(p => !shown.some(a => p.to === `/a/${a.id}/${firstAction(a, granted)}` && p.title === label(a.nameKey)));
   const live = (a: AppDef) => {
     const action = firstAction(a, granted) ?? '';
     return (
