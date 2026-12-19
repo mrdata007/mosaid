@@ -392,6 +392,12 @@ describe('M-PT-10 Feuilles à valider', () => {
     const { user, router } = renderAt(`/a/pointage/a-valider?s=${SHEETS.riadMine}&p=${SITES.riad.id}&d=2026-11-16`, { permissions: OFFICE });
     await user.click(await screen.findByRole('button', { name: 'Valider' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Vous en êtes l\'auteur : une autre personne du bureau doit valider.');
+    expect(screen.getByRole('button', { name: 'Valider' })).toBeDisabled();
+    // refusing stays possible; closing that dialog keeps Valider off, with the reason still on screen
+    await user.click(screen.getByRole('button', { name: 'Refuser' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Annuler' }));
+    expect(screen.getByRole('button', { name: 'Valider' })).toBeDisabled();
+    expect(screen.getByRole('alert')).toHaveTextContent('doit valider');
     await router.navigate(`/a/pointage/a-valider?s=${SHEETS.anfaWaiting}&p=${SITES.anfa.id}&d=2026-11-15`);
     expect(await screen.findByText(/1 nouveau journalier attend une décision/)).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Valider' }));

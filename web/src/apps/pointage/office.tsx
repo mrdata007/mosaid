@@ -190,6 +190,9 @@ function SheetDetail({ row }: { row: { id: string; projectId: string; projectNam
   const q = useOp(attendanceSheetGet, { projectId: row.projectId, workDate: row.workDate });
   const d = useDecision(true);
   const [rejecting, setRejecting] = useState(false);
+  // the server's four-eyes rule covers validating only (0080): once it refused, Valider stays off; Refuser stays
+  const [mine, setMine] = useState(false);
+  if (d.refusal === 'self' && !mine) setMine(true);
   // C4: a day of a validated sheet corrected (attendance.day_correct, PIN)
   const [correcting, setCorrecting] = useState<DayRow | null>(null);
   const crumbs = useCrumbs(`${row.projectName} · ${dayLabel(row.workDate, i18n.language)}`, ['s', 'p', 'd']);
@@ -283,7 +286,7 @@ function SheetDetail({ row }: { row: { id: string; projectId: string; projectNam
         </p>
         {sheet.status === 'signe' && (
           <div className="o-pt-detail__buttons">
-            <button type="button" className="o-btn o-btn--primary o-pt-big" disabled={d.busy} onClick={() => void d.run(() => client.callOp(attendanceSheetValidate, { sheetId: sheet.id }), t('office.validated'), () => undefined)}>
+            <button type="button" className="o-btn o-btn--primary o-pt-big" disabled={d.busy || mine} onClick={() => void d.run(() => client.callOp(attendanceSheetValidate, { sheetId: sheet.id }), t('office.validated'), () => undefined)}>
               {t('office.validate')}
             </button>
             <button
@@ -299,7 +302,7 @@ function SheetDetail({ row }: { row: { id: string; projectId: string; projectNam
             </button>
           </div>
         )}
-        {!rejecting && <RefusalLine refusal={d.refusal} />}
+        {!rejecting && <RefusalLine refusal={d.refusal ?? (mine && sheet.status === 'signe' ? 'self' : null)} />}
       </div>
     );
   }
