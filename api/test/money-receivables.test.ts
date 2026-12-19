@@ -41,7 +41,7 @@ async function company() {
   return c;
 }
 const opening = (c: InvoicingCo, due: string | null, amount = 10001) =>
-  ownerValue(c, "SELECT app.add_customer_open_item($1,$2,$3,'2026-09-01',$4::date) AS v",
+  ownerValue(c, "SELECT app.add_customer_open_item_once(gen_random_uuid(), $1,$2,$3,'2026-09-01',$4::date) AS v",
     [c.p.customer, randomUUID().slice(0, 12), amount, due]);
 
 it('distinguishes seven unpaid items in accounting from four posted invoices in Finance', async () => {

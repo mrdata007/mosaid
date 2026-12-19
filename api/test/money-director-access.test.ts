@@ -153,7 +153,7 @@ it('gives finance its own live proofs without granting the owner reads or email'
     "SELECT app.create_chantier_once($1,NULL,'Hidden',NULL,'{}'::jsonb,'suivi',ARRAY['Works']) AS id",
     [randomUUID()]))[0]!.id);
   const invoice = await db.asUser(owner, async q => (await q<{ id: string }>(
-    "SELECT app.add_customer_open_item($1,'F-001',30177,app.today()-80,app.today()-70) AS id",
+    "SELECT app.add_customer_open_item_once(gen_random_uuid(), $1,'F-001',30177,app.today()-80,app.today()-70) AS id",
     [customer]))[0]!.id);
   await db.asAdmin(async q => {
     await q("DELETE FROM role_permissions WHERE role_id=$1 AND permission_code='sites.view_all'", [c.roleIds.finance]);

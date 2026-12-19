@@ -183,7 +183,7 @@ describe('orders follow the policy; the ceiling on create / update / post', () =
       const id = (r.body.data as { id: string }).id;
       const { checkId } = await data<{ checkId: string }>('invoices.request_check', tok(L, 'ventes'), { invoiceId: id });
       await data('checks.decide', tok(L, 'checker'), { checkId, approve: true });
-      await t.asUser(L.as('office'), (q) => q('SELECT app.cancel_delivery_note($1, $2)', [dn, 'erreur']));
+      await t.asUser(L.as('office'), (q) => q('SELECT app.cancel_delivery_note_once(NULL, $1, $2)', [dn, 'erreur']));
       expect(await op('invoices.post', tok(L, 'office'), { invoiceId: id, deliverLocationId: L.cat.warehouse })).toEqual({
         status: 400,
         body: { code: 'over_invoiced' },

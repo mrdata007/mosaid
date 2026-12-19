@@ -540,8 +540,8 @@ it('matches the customer card to both pages of 81 openings and refuses to issue 
   const customerId = (await data<{ id: string }>('customers.create', token, { name: 'Atlas Nord' })).id;
   const other = (await data<{ id: string }>('customers.create', token, { name: 'Atlas Nord Services' })).id;
   await t.asUser(B.as('owner'), async (q) => {
-    await q("SELECT app.add_customer_open_item($1, 'REPRISE-' || n, 100, current_date - 1, current_date + n) FROM generate_series(1,81) n", [customerId]);
-    await q("SELECT app.add_customer_open_item($1, 'AUTRE', 100, current_date - 1, current_date)", [other]);
+    await q("SELECT app.add_customer_open_item_once(gen_random_uuid(), $1, 'REPRISE-' || n, 100, current_date - 1, current_date + n) FROM generate_series(1,81) n", [customerId]);
+    await q("SELECT app.add_customer_open_item_once(gen_random_uuid(), $1, 'AUTRE', 100, current_date - 1, current_date)", [other]);
   });
   expect(await data('customers.get', token, { customerId })).toMatchObject({ invoiceCount: 81 });
   const page = (offset: number) => data<{ total: number; rows: { id: string; openingRef: string }[] }>('invoices.list', token, {
