@@ -298,7 +298,7 @@ describe('V5 logic: event ids and results', () => {
 });
 
 describe('V5 screens', () => {
-  it('order -> Créer une facture: the dialog (Acompte live on one open order, Facture normale chosen) -> one draft opens, not_live banner and dialog on Confirmer', async () => {
+  it('order -> Créer une facture: the dialog (Acompte live on one open order, Facture normale chosen) -> one draft opens, not_live banner, Confirmer disabled with the way to the switch', async () => {
     const { user, router, calls } = renderAt(`/a/ventes/commandes/${FORM_ORDERS.toInvoice}`);
     await user.click(await screen.findByRole('button', { name: 'Créer une facture' }));
     const dialog = screen.getByRole('dialog', { name: 'Créer les factures' });
@@ -323,12 +323,11 @@ describe('V5 screens', () => {
     expect(screen.getByText(/La facturation n'est pas encore active pour votre société/)).toBeInTheDocument();
     // no payment figure on a draft
     expect(screen.queryByText('Montant dû')).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Confirmer' }));
-    await confirmSheet(user);
-    const refused = await screen.findByRole('dialog', { name: "La facturation n'est pas encore active" });
-    expect(within(refused).getByText(/la facture reste un brouillon, sans numéro/)).toBeInTheDocument();
-    await user.click(within(refused.querySelector('.o-dialog__footer') as HTMLElement).getByRole('button', { name: 'Fermer' }));
-    expect(screen.queryByRole('alert')).toBeNull();
+    // B19: the button cannot be pressed, and the words next to it say what to do
+    const confirm = screen.getByRole('button', { name: 'Confirmer' });
+    expect(confirm).toBeDisabled();
+    expect(confirm).toHaveAccessibleDescription('Activer la facturation officielle');
+    expect(screen.getByRole('link', { name: 'Activer la facturation officielle' })).toHaveAttribute('href', '/a/comptabilite/parametres');
   });
 
   it('check_required: its dialog asks the Checker (invoices.request_check), then posting works once allowed', async () => {

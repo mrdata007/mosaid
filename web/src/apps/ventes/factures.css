@@ -533,3 +533,31 @@
 .o-list[data-phone-cards] td[data-col="type"]:not(:has(.o-badge)) {
   display: none;
 }
+
+/* B19: what to do, next to the disabled Confirmer. Phone: the button is pinned (sticky-action.css), so these words sit
+   in the same bottom band, under it. */
+.o-post-blocked {
+  display: flex;
+  align-items: center;
+  margin: 0;
+}
+
+@media (width < 48em) {
+  .o-form-view[data-sticky-action][data-form]:has(.o-statusbar__buttons > .o-post-blocked) {
+    --form-footer: calc(2 * var(--mo-s-10) + 2 * var(--mo-s-4) + env(safe-area-inset-bottom));
+  }
+
+  .o-form-view[data-sticky-action] .o-statusbar__buttons:has(> .o-post-blocked) > .o-btn--primary:not(.o-btn--primary ~ .o-btn--primary) {
+    inset-block-end: calc(var(--mo-s-4) + var(--mo-s-10) + env(safe-area-inset-bottom));
+  }
+
+  .o-form-view[data-sticky-action] .o-statusbar__buttons > .o-post-blocked {
+    position: fixed;
+    inset-inline: var(--mo-s-4);
+    inset-block-end: calc(var(--mo-s-4) + env(safe-area-inset-bottom));
+    z-index: 40;
+    justify-content: center;
+    min-block-size: var(--mo-s-10);
+    text-align: center;
+  }
+}

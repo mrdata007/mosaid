@@ -1221,7 +1221,8 @@
     "confirm": "Confirmer l'avoir"
   },
   "notLiveLink": {
-    "open": "Activer la facturation officielle"
+    "open": "Activer la facturation officielle",
+    "askOwner": "Le propriétaire active la facturation officielle d'abord."
   },
   "wholesale": {
     "line": {

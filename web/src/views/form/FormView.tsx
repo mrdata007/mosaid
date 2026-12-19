@@ -325,6 +325,8 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
   const breadcrumb = savedDraft ? label(savedDraft.status) : title;
   const banner = rec && def.banner ? def.banner(rec, ctx) : null;
   const ribbon = rec && def.ribbon ? def.ribbon(rec) : null;
+  const stopped = rec ? actions.find((x) => x.blocked?.when(rec, ctx)) : undefined;
+  const blocked = stopped?.blocked ? { id: stopped.id, whyId: `blocked-${stopped.id}`, why: <stopped.blocked.Why id={`blocked-${stopped.id}`} /> } : null;
   // the question answered yes: run the action asked about
   const answerYes = () => {
     const x = asking;
@@ -333,7 +335,7 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
   };
   // the click on a button: its own dialog, a question first, or run it
   const press = (x: FormAction<unknown>) => {
-    if (actionBusyRef.current) return;
+    if (actionBusyRef.current || (rec !== null && x.blocked?.when(rec, ctx))) return;
     if (x.dialog) setDialogFor(x);
     else if (x.confirm && (!x.confirmWhen || (rec !== null && x.confirmWhen(rec, current)))) setAsking(x);
     else void run(x);
@@ -404,6 +406,7 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
             primary={dirty && grants(granted, def.document.editNeeds)
               ? { id: 'save', name: t('form.save'), run: () => void save() }
               : primary ? { id: primary.id, name: label(primary.labelKey), run: () => press(primary) } : null}
+            blocked={dirty ? null : blocked}
             choices={[
               ...(dirty ? [{ id: 'discard', name: t('form.discard'), run: discard }] : []),
               ...[...actions.filter(x => x !== primary), ...gear].filter(x => !x.stub).map(x => ({
@@ -538,6 +541,7 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
             steps={steps}
             current={status}
             busy={busy}
+            blocked={blocked}
             onAction={press}
             onStep={stepRun ? (id) => void moveTo(id) : undefined}
           />

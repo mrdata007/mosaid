@@ -158,6 +158,8 @@ export interface FormAction<R> {
   labelAs?: ComponentType<{ rec: R }>;
   primary?: boolean;
   destructive?: boolean;
+  /** The button is drawn disabled while `when` says so; `Why` is drawn next to it, says why and what to do (`id` = its description). */
+  blocked?: { when: (rec: R, ctx: FormContext) => boolean; Why: ComponentType<{ id: string }> };
   /** Gear actions that must operate on the exact saved record on screen. */
   requiresClean?: boolean;
   /** Drawn only in replica builds; never fakes the action. */
