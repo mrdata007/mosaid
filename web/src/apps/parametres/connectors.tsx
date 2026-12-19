@@ -4,6 +4,8 @@
 // consent text's version (the server stores who and when), the PIN asked by the client's step-up dialog. Off cuts
 // every connection at its next call (asked in a dialog first). The drafts switch (company.set_ai_drafts) is NOT
 // drawn: the connectors are read only today. Anyone else sees the consent text and why the switch is not theirs.
+// Once on, each assistant it is on for shows how to connect it: "Connecter à Claude / ChatGPT" (the provider's
+// connectors page, new tab), the connector address with "Copier", three steps and the provider's plan limits.
 import { aiConnectorsSettings, companySetAiConnectors, meCompany, type OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
@@ -32,6 +34,24 @@ export function turnOnInput(vendors: readonly AiVendorCode[], read: boolean): { 
   if (picked.length === 0 || !read) return null;
   return { allowed: true, vendors: picked, consentVersion: AI_CONSENT_VERSION };
 }
+
+/** The connector address each person pastes in their assistant (the API's MCP resource: MCP_PUBLIC_URL + /mcp). */
+export const MCP_ADDRESS = 'https://mcp.mosaid.ma/mcp';
+
+/**
+ * Where "Connecter à …" takes the person: the provider's own page for adding a connector, from the official help
+ * (checked 2026-12-19). Claude: support.claude.com/en/articles/11175166 ("Go to the connectors page",
+ * claude.ai/customize/connectors). ChatGPT: help.openai.com/en/articles/12584461 and
+ * developers.openai.com/api/docs/guides/developer-mode ("Open Plugins", chatgpt.com/plugins). Neither documents a
+ * link that pre-fills the address, so the steps say where to click and the address is copied by hand.
+ */
+export const VENDOR_CONNECT_URL: Record<AiVendorCode, string> = {
+  claude: 'https://claude.ai/customize/connectors',
+  chatgpt: 'https://chatgpt.com/plugins',
+};
+
+/** The three steps under each assistant (keys under parametres:general.aiSwitch.connect.<vendor>). */
+export const CONNECT_STEPS = ['step1', 'step2', 'step3'] as const;
 
 /** Same set of assistants (order does not matter). */
 export const sameVendors = (a: readonly string[], b: readonly string[]) => a.length === b.length && a.every((v) => b.includes(v));
@@ -113,6 +133,71 @@ function StateLines({ s }: { s: AiSettings }) {
   );
 }
 
+/**
+ * Shown for each assistant the switch is on for (the server's state, not the ticks being edited): a button that
+ * opens the provider's connectors page in a new tab, the connector address with "Copier", three steps and what the
+ * provider's help says about plans.
+ */
+export function ConnectGuide({ vendor }: { vendor: AiVendorCode }) {
+  const { t } = useTranslation('parametres');
+  const [copy, setCopy] = useState<'idle' | 'copied' | 'failed'>('idle');
+  const name = t(`general.connector.${vendor}`);
+  const open = t(`general.aiSwitch.connect.${vendor}.open`);
+  const titleId = `ai-connect-${vendor}`;
+  const addressId = `ai-connect-${vendor}-address`;
+  const copyAddress = async () => {
+    try {
+      if (!navigator.clipboard) throw new Error('no clipboard');
+      await navigator.clipboard.writeText(MCP_ADDRESS);
+      setCopy('copied');
+    } catch {
+      setCopy('failed');
+    }
+  };
+  return (
+    <div className="o-settings__box" role="group" aria-labelledby={titleId} data-testid={`ai-connect-${vendor}`}>
+      <div className="o-settings__left" />
+      <div className="o-settings__right">
+        <div className="o-settings__title" id={titleId}>
+          {t('general.aiSwitch.connect.title', { name })}
+        </div>
+        <div className="o-settings__desc">{t('general.aiSwitch.connect.intro', { name })}</div>
+        <div className="mo-setnav__links">
+          <a
+            className="o-btn o-btn--primary"
+            href={VENDOR_CONNECT_URL[vendor]}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label={`${open} ${t('general.aiSwitch.connect.newTab')}`}
+          >
+            {open}
+          </a>
+        </div>
+        <ol className="o-settings__desc o-settings__steps">
+          {CONNECT_STEPS.map((k) => (
+            <li key={k}>{t(`general.aiSwitch.connect.${vendor}.${k}`)}</li>
+          ))}
+        </ol>
+        <div className="o-settings__desc" id={addressId}>
+          {t('general.aiSwitch.connect.address')}
+        </div>
+        <div className="o-settings__address">
+          <code className="o-settings__code" aria-labelledby={addressId} dir="ltr">
+            {MCP_ADDRESS}
+          </code>
+          <button type="button" className="o-btn o-btn--secondary" onClick={() => void copyAddress()}>
+            {t('general.aiSwitch.connect.copy')}
+          </button>
+        </div>
+        <div className="o-settings__desc" role="status">
+          {copy === 'copied' ? t('general.aiSwitch.connect.copied') : copy === 'failed' ? t('general.aiSwitch.connect.copyFailed') : ''}
+        </div>
+        <div className="o-settings__desc o-settings__note">{t(`general.aiSwitch.connect.${vendor}.plan`)}</div>
+      </div>
+    </div>
+  );
+}
+
 function OwnerSwitch() {
   const q = useOp(aiConnectorsSettings, {});
   return (
@@ -175,6 +260,7 @@ function OwnerForm({ s }: { s: AiSettings }) {
           <StateLines s={s} />
         </div>
       </div>
+      {on && s.vendors.filter((v): v is AiVendorCode => (AI_VENDORS as readonly string[]).includes(v)).map((v) => <ConnectGuide key={v} vendor={v} />)}
       <ConsentText />
       <div className="o-settings__box">
         <div className="o-settings__left" />

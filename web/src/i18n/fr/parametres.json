@@ -180,7 +180,30 @@
       "error": "Le réglage n'a pas été changé. Réessayez.",
       "offTitle": "Désactiver les connecteurs IA ?",
       "offBody": "Toutes les connexions Claude et ChatGPT de la société s'arrêtent à leur prochaine demande. Personne ne peut en relier de nouvelles tant que le réglage reste désactivé.",
-      "back": "Retour"
+      "back": "Retour",
+      "connect": {
+        "title": "Relier {{name}} à Mosaid",
+        "intro": "Chaque personne relie son propre compte {{name}}. Gardez cette page ouverte : l'adresse ci-dessous vous servira.",
+        "newTab": "(s'ouvre dans un nouvel onglet)",
+        "address": "Adresse du connecteur :",
+        "copy": "Copier l'adresse",
+        "copied": "Adresse copiée.",
+        "copyFailed": "Copie impossible : sélectionnez l'adresse et copiez-la à la main.",
+        "claude": {
+          "open": "Connecter à Claude",
+          "step1": "Cliquez sur « Connecter à Claude » : la page des connecteurs de votre compte Claude s'ouvre. Cliquez sur « + Add », puis sur « Add custom connector ».",
+          "step2": "Collez l'adresse du connecteur ci-dessous, cliquez sur « Continue », puis sur « Add ».",
+          "step3": "Quand Claude vous envoie vers Mosaid, connectez-vous si besoin et confirmez avec votre code PIN.",
+          "plan": "D'après l'aide de Claude : les connecteurs personnalisés existent sur les offres Free (un seul connecteur), Pro, Max, Ultra, Team et Enterprise. En Team ou Enterprise, le propriétaire du compte Claude ajoute d'abord le connecteur dans les réglages de l'organisation ; chaque membre clique ensuite sur « Connect ». Les noms des boutons sont ceux de l'aide de Claude, en anglais."
+        },
+        "chatgpt": {
+          "open": "Connecter à ChatGPT",
+          "step1": "Cliquez sur « Connecter à ChatGPT » : la page Plugins de votre compte ChatGPT s'ouvre. Cliquez sur « + », puis sur « Add custom MCP server ».",
+          "step2": "Nom : Mosaid. Collez l'adresse du connecteur ci-dessous dans « Connection » (l'adresse du serveur), réglez l'authentification sur OAuth, cochez « I understand and want to continue », puis cliquez sur « Create as a plugin ».",
+          "step3": "Quand ChatGPT vous envoie vers Mosaid, connectez-vous si besoin et confirmez avec votre code PIN.",
+          "plan": "D'après l'aide d'OpenAI : les serveurs MCP personnalisés existent sur ChatGPT web, pour les offres Business et Enterprise/Edu. En Business, seuls les administrateurs et propriétaires de l'espace peuvent les ajouter. Les noms des boutons sont ceux de l'aide d'OpenAI, en anglais."
+        }
+      }
     },
     "packs": "Métiers",
     "constructionPack": "Pack construction",

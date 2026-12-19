@@ -6,14 +6,14 @@ import { mePermissions } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createQueryClient } from '../../../api/query';
 import { fixture, fixtureTransport } from '../../../api/transport';
 import { SessionGate } from '../../../auth/SessionGate';
 import { setLanguage } from '../../../i18n';
 import { appRoutes } from '../../../router';
 import { companyServer } from '../../fixtures';
-import { AI_CONSENT_VERSION, CONSENT_KEYS, sameVendors, turnOnInput } from '../connectors';
+import { AI_CONSENT_VERSION, AI_VENDORS, CONNECT_STEPS, CONSENT_KEYS, MCP_ADDRESS, sameVendors, turnOnInput, VENDOR_CONNECT_URL } from '../connectors';
 import { adminServer, GOOD_PIN, type AdminOptions } from '../fixtures';
 import fr from '../../../i18n/fr/parametres.json';
 import ar from '../../../i18n/ar/parametres.json';
@@ -71,6 +71,104 @@ describe('turnOnInput (pure)', () => {
       expect(all).toMatch(/Anthropic/);
       expect(all).toMatch(/OpenAI/);
     }
+  });
+
+  it('the connect guide: the address and the providers\' documented pages, https; FR and AR steps, Western digits, no claims, never "Said"', () => {
+    expect(MCP_ADDRESS).toBe('https://mcp.mosaid.ma/mcp');
+    expect(VENDOR_CONNECT_URL).toEqual({ claude: 'https://claude.ai/customize/connectors', chatgpt: 'https://chatgpt.com/plugins' });
+    for (const cat of [fr, ar] as (typeof fr)[]) {
+      const c = cat.general.aiSwitch.connect;
+      const texts = [c.title, c.intro, c.newTab, c.address, c.copy, c.copied, c.copyFailed, ...AI_VENDORS.flatMap((v) => [c[v].open, c[v].plan, ...CONNECT_STEPS.map((k) => c[v][k])])];
+      expect(texts.every((s) => s.length > 0)).toBe(true);
+      const all = texts.join(' ');
+      expect(all).not.toMatch(/[٠-٩۰-۹]/);
+      expect(all).not.toMatch(/CNDP|certifi|héberg|المغرب|garanti|مضمون|نضمن/i);
+      expect(all).not.toMatch(/\bSaid\b/);
+      expect(all).toMatch(/PIN/);
+    }
+  });
+});
+
+describe('Connecter à Claude / ChatGPT (once on)', () => {
+  const ON = { connectorsAllowed: true, consentVersion: AI_CONSENT_VERSION, consentByName: 'Samir Démo', consentAt: '2026-12-01T09:00:00Z' };
+
+  it('on for both: each assistant has its button (provider page, new tab, noopener), three steps, the address and the plan note', async () => {
+    renderAt({ ai: { ...ON, vendors: ['claude', 'chatgpt'] } });
+    const s = await section();
+    const claude = await within(s).findByRole('group', { name: 'Relier Claude à Mosaid' });
+    const link = within(claude).getByRole('link', { name: /^Connecter à Claude/ });
+    expect(link).toHaveAttribute('href', 'https://claude.ai/customize/connectors');
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(link.getAttribute('rel')).toMatch(/\bnoopener\b/);
+    expect(link).toHaveAccessibleName("Connecter à Claude (s'ouvre dans un nouvel onglet)");
+    expect(within(claude).getAllByRole('listitem')).toHaveLength(3);
+    expect(within(claude).getByText(/« Add custom connector »/)).toBeInTheDocument();
+    expect(within(claude).getByText('https://mcp.mosaid.ma/mcp')).toBeInTheDocument();
+    expect(within(claude).getByText(/offres Free \(un seul connecteur\), Pro, Max/)).toBeInTheDocument();
+
+    const chatgpt = within(s).getByRole('group', { name: 'Relier ChatGPT à Mosaid' });
+    const link2 = within(chatgpt).getByRole('link', { name: /^Connecter à ChatGPT/ });
+    expect(link2).toHaveAttribute('href', 'https://chatgpt.com/plugins');
+    expect(link2).toHaveAttribute('target', '_blank');
+    expect(link2.getAttribute('rel')).toMatch(/\bnoopener\b/);
+    expect(within(chatgpt).getByText(/« Add custom MCP server »/)).toBeInTheDocument();
+    expect(within(chatgpt).getByText('https://mcp.mosaid.ma/mcp')).toBeInTheDocument();
+    expect(within(chatgpt).getByText(/Business et Enterprise\/Edu/)).toBeInTheDocument();
+    // still no drafts switch
+    expect(within(s).queryByText(/brouillon/i)).toBeNull();
+  });
+
+  it('"Copier l\'adresse" puts the address on the clipboard and says so; a refused clipboard says to copy by hand', async () => {
+    const { user } = renderAt({ ai: { ...ON, vendors: ['claude'] } });
+    const s = await section();
+    const claude = await within(s).findByRole('group', { name: 'Relier Claude à Mosaid' });
+    const write = vi.spyOn(navigator.clipboard, 'writeText');
+    await user.click(within(claude).getByRole('button', { name: "Copier l'adresse" }));
+    expect(write).toHaveBeenCalledWith('https://mcp.mosaid.ma/mcp');
+    expect(await within(claude).findByRole('status')).toHaveTextContent('Adresse copiée.');
+    write.mockRejectedValueOnce(new Error('denied'));
+    await user.click(within(claude).getByRole('button', { name: "Copier l'adresse" }));
+    expect(await within(claude).findByText("Copie impossible : sélectionnez l'adresse et copiez-la à la main.")).toBeInTheDocument();
+    write.mockRestore();
+  });
+
+  it('on for Claude only: no ChatGPT guide', async () => {
+    renderAt({ ai: { ...ON, vendors: ['claude'] } });
+    const s = await section();
+    expect(await within(s).findByRole('link', { name: /^Connecter à Claude/ })).toBeInTheDocument();
+    expect(within(s).queryByRole('link', { name: /Connecter à ChatGPT/ })).toBeNull();
+  });
+
+  it('off: nothing to connect, no address', async () => {
+    renderAt();
+    const s = await section();
+    await within(s).findByText('Désactivés. Aucun assistant ne peut se connecter à Mosaid.');
+    expect(within(s).queryAllByRole('link')).toHaveLength(0);
+    expect(within(s).queryByText(MCP_ADDRESS)).toBeNull();
+  });
+
+  it('turning on (PIN) brings the guide of the ticked assistant', async () => {
+    const { user } = renderAt();
+    const s = await section();
+    await user.click(await within(s).findByRole('checkbox', { name: 'ChatGPT' }));
+    await user.click(within(s).getByRole('checkbox', { name: "J'ai lu ce texte et j'autorise ces assistants." }));
+    await user.click(within(s).getByRole('button', { name: 'Activer les connecteurs' }));
+    await typePin(user);
+    expect(await within(s).findByRole('link', { name: /^Connecter à ChatGPT/ })).toHaveAttribute('href', 'https://chatgpt.com/plugins');
+    expect(within(s).queryByRole('link', { name: /Connecter à Claude/ })).toBeNull();
+  });
+
+  it('Arabic: the button and the steps in Arabic, the address left to right', async () => {
+    await setLanguage('ar');
+    renderAt({ ai: { ...ON, vendors: ['claude'] } });
+    const heading = await screen.findByRole('heading', { name: 'مساعدو الذكاء الاصطناعي' });
+    const s = heading.closest('section')!;
+    const link = await within(s).findByRole('link', { name: /^الربط بـ Claude/ });
+    expect(link).toHaveAttribute('href', 'https://claude.ai/customize/connectors');
+    expect(link).toHaveAttribute('target', '_blank');
+    expect(within(s).getByText(ar.general.aiSwitch.connect.claude.step2)).toBeInTheDocument();
+    expect(within(s).getByText(MCP_ADDRESS)).toHaveAttribute('dir', 'ltr');
+    expect(within(s).getByRole('button', { name: 'نسخ العنوان' })).toBeInTheDocument();
   });
 });
 
