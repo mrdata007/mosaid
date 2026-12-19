@@ -23,6 +23,7 @@ import { useLabel, usePermissions } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
 import { showStubs } from '../../views/replica';
 import { Dialog } from '../../views/dialog/Dialog';
+import { Dropdown } from '../../views/Dropdown';
 import { dateText } from '../../views/form/parse';
 import { Pager } from '../../views/Pager';
 import { InfoLabel } from '../../views/info/InfoHint';
@@ -49,7 +50,7 @@ import {
   type PatternCut,
 } from './analyse-logic';
 import { CONTENT_EVENT_MS, contentKey, withTenderEvent } from './events';
-import { AddPublicResultButton } from './bid-price';
+import { AddPublicResultDialog } from './bid-price';
 import { PvUpload } from './pv-upload';
 import { RowActions } from './row-actions';
 import { mk, mt, Refusal, Row, useWrite } from './ui';
@@ -364,6 +365,8 @@ function HistoryTab({ canManage }: { canManage: boolean }) {
   const q = useOp(marchesRecoHistoryList, input, { keepPrevious: true });
   const [editing, setEditing] = useState<HistoryRow | 'new' | null>(null);
   const [pasting, setPasting] = useState(false);
+  const [publicResult, setPublicResult] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [deleting, setDeleting] = useState<HistoryRow | null>(null);
   let body;
   if (q.isPending) body = <Loading rows={5} />;
@@ -422,14 +425,23 @@ function HistoryTab({ canManage }: { canManage: boolean }) {
       <div className="o-mp-analyse__bar">
         {canManage ? (
           <>
-            <button type="button" className="o-btn o-btn--primary" onClick={() => setEditing('new')}>
-              {label(ak('history.add'))}
-            </button>
-            <button type="button" className="o-btn o-btn--secondary" onClick={() => setPasting(true)}>
-              {label(ak('history.paste'))}
-            </button>
-            <AddPublicResultButton />
-            <PvUpload standalone />
+            <Dropdown button={label(ak('history.addMenu'))} buttonClassName="o-btn o-btn--primary" menuClassName="o-menu">
+              {(close) =>
+                (
+                  [
+                    [label(ak('history.add')), () => setEditing('new')],
+                    [label(ak('history.paste')), () => setPasting(true)],
+                    [label(ak('history.addPublic')), () => setPublicResult(true)],
+                    [label(mk('pv.upload')), () => setUploading(true)],
+                  ] as const
+                ).map(([text, open]) => (
+                  <button key={text} type="button" role="menuitem" className="o-menu__item" onClick={() => (close(), open())}>
+                    {text}
+                  </button>
+                ))
+              }
+            </Dropdown>
+            {uploading && <PvUpload standalone startOpen />}
           </>
         ) : (
           <p className="o-mp-muted">{label(ak('history.readOnly'))}</p>
@@ -439,6 +451,7 @@ function HistoryTab({ canManage }: { canManage: boolean }) {
       {body}
       {editing && <HistoryDialog row={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
       {pasting && <HistoryPasteDialog onClose={() => setPasting(false)} />}
+      {publicResult && <AddPublicResultDialog onClose={() => setPublicResult(false)} onSaved={() => setPublicResult(false)} />}
       {deleting && (
         <Dialog
           title={label(ak('history.deleteTitle'))}

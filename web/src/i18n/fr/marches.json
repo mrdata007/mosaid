@@ -2084,7 +2084,9 @@
       "ttc": "Montants TTC sauf mention HT."
     },
     "history": {
-      "add": "Nouveau",
+      "addMenu": "Ajouter",
+      "add": "Saisir un de mes anciens résultats",
+      "addPublic": "Saisir un résultat public du portail",
       "paste": "Coller depuis un tableur",
       "empty": "Aucun ancien résultat. Ajoutez-les un par un ou collez-les depuis un tableur.",
       "edit": "Modifier le résultat {{name}}",
