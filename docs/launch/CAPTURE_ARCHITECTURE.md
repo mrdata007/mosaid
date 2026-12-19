@@ -103,9 +103,13 @@ Refine directly from the reverted prototype `b70fb9b55` (keeping its security pr
      - Marks `capture_results.status = 'approved'`, `decided_by`, `decided_at`, and `inbox_items.status = 'done'`.
    - `app.capture_reject(p_id uuid) RETURNS void` — requires `inbox.process`, delegates to `app.inbox_reject(p_id)` and marks `capture_results.status = 'rejected'` if present.
 7. **Worker `intake` functions (`app_auth` ONLY; NEVER `app_user` or `PUBLIC`):**
+   - `intake.next_jobs_for(p_limit integer, p_include_inbox boolean, p_include_capture boolean)` — reader-isolated queue claim (scoping claims, `_read_dead`, and `too_many_attempts` strictly to enabled readers while keeping `intake.next_jobs(p_limit)` backwards-compatible).
    - `intake.capture_context(p_item uuid) RETURNS TABLE(capture_mode text, plan_tier text, throttle_state text)` — lets the worker resolve `capture_mode` plus company plan tier (`plan_state = 'trial'`, `plan_tier`) and credit throttle state (`'ok' | 'soft_throttle' | 'exhausted'`) without opening `app_user` permissions.
    - `intake.apply_capture(p_item uuid, p_mode text, p_payload jsonb, p_model text, p_input_tokens integer, p_output_tokens integer, p_cost_micro_usd bigint) RETURNS text` — runs as `intake._as_sender`, writes one `ai_proposals` row (`kind = 'inbox_read'`), upserts pending `capture_results` (replacing any prior still-pending result after `"Relancer"`), sets `inbox_items.status = 'needs_check'` with reason `'capture_review'`.
-   - **Important:** `db/test/inbox.test.ts` asserts the exact count of `intake.*` functions (currently `9`). Update it cleanly to `11` (and add assertions that both new functions are `app_auth`-only).
+   - **Two restated functions in `1579_capture.sql` (preserving existing non-capture behaviour):**
+     - `app.inbox_confirm_not_hr(p_id uuid)` (from `1222`): raises `'not_ready'` when `capture_mode IS NOT NULL AND hr_gate = 'pending'`, so the local HR keyword gatekeeper always runs before human confirmation.
+     - `intake.apply_reading(...)` (from `0115`): sets `v_reason := coalesce(v_reason, 'capture_review')` when `capture_mode = 'invoice'`, keeping capture invoices in `'needs_check'` without calling `app._inbox_make_draft` (draft creation happens only when a human taps `inbox.create_draft`).
+   - **Important:** `db/test/inbox.test.ts` asserts the exact count of `intake.*` functions (`9 -> 12`, including `intake.next_jobs_for`, and verifying all new functions are `app_auth`-only).
 
 ### 3.2 Contract: `contract/src/ops/capture.ts`
 Export all schemas from `contract/src/index.ts`:
@@ -253,7 +257,7 @@ Ali explicitly asked that Capture screens be **friendly and marketing-friendly**
   - `POST /webhooks/whatsapp`:
     1. Fail-closed (503) if `WHATSAPP_APP_SECRET` is unset.
     2. Verifies `X-Hub-Signature-256` (`sha256=<64 hex>`) over **raw request body bytes** via `crypto.timingSafeEqual`; returns `401` on missing/bad signature.
-    3. Parses Meta webhook payload; ignores non-media events (`statuses`, text-only replies) with `200 OK`.
+    3. Parses Meta webhook payload. If the message is a text message matching a `MOSAID-XXXXXXXX` verification code, calls `auth.whatsapp_verify_link` (hashed code + exact sender E.164 phone) and returns silent `200 OK` (no oracle). Otherwise ignores non-media events (`statuses`, other text-only replies) with `200 OK`.
     4. Deduplicates on `provider_message_id`.
     5. Normalizes sender phone to E.164 (`+<digits>`) and calls `auth.whatsapp_resolve_sender`. Unknown, inactive, or `capture_on = false` -> silent `200 OK` (no company-existence oracle!).
     6. Detects `capture_mode` from caption keyword (`facture`/`invoice`/`فاتورة` -> `invoice`; `stock`/`مخزون` -> `stock_photo`; `note`/`manuscrit`/`ملاحظة` -> `handwritten`; default `receipt`).
