@@ -14,6 +14,7 @@ import { AuthError } from '../auth/AuthCard';
 import { useSession } from '../auth/session';
 import '../auth/auth.css';
 import './consent.css';
+import { ConsentNext, ConsentPicture } from './ConsentNoDevice';
 import { consentApi, consentErrorKey, isFinal, readHandle, safeRedirect, type ConsentErrorKey, type ConsentRequest } from './consent-api';
 
 /** The one way out of the page (a module object so the tests can watch it; jsdom cannot navigate). */
@@ -148,7 +149,9 @@ export function ConsentPage() {
   if (phase.kind === 'final') {
     return (
       <ConsentCard title={t('connect.titleGeneric')}>
+        <ConsentPicture kind={phase.key === 'expired' ? 'expired' : 'locked'} />
         <AuthError text={t(`connect.error.${phase.key}`)} />
+        <ConsentNext label={t('connect.backToApp')} />
       </ConsentCard>
     );
   }

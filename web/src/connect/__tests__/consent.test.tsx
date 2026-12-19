@@ -109,6 +109,7 @@ describe('consent page states', () => {
     const { names } = setup({ session: { status: 200, body: { state: 'no_device' } } });
     expect(await screen.findByRole('heading', { name: 'Ce navigateur ne peut pas relier un assistant' })).toBeInTheDocument();
     expect(screen.queryByRole('button')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Se connecter' })).toHaveAttribute('href', '/');
     expect(names()).toEqual(['GET /v1/web/session']);
   });
 
@@ -124,6 +125,7 @@ describe('consent page states', () => {
     setup({ request: failAnswer(404, 'not_found') });
     expect(await screen.findByRole('alert')).toHaveTextContent('Cette demande a expiré. Recommencez depuis Claude / ChatGPT.');
     expect(screen.queryByRole('button', { name: 'Autoriser' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Retour à Mosaid' })).toHaveAttribute('href', '/');
   });
 
   it('normal: assistant, declared name, company, person and role, ticks, warning, abroad note', async () => {
