@@ -137,7 +137,7 @@ const lineList = (
     key,
     rowId: (r: Line) => r.id,
     columns: lineColumns(),
-    ...(key === 'projet.toValidate' ? { openRowLabel: pk('reviewEntry') } : {}),
+    ...(key === 'projet.toValidate' ? { openRowLabel: pk('reviewEntry'), selectionHint: pk('validate.hint') } : {}),
     selectionSummary: rows => formatMinutes(rows.reduce((total, r) => total + r.minutes, 0)),
     phoneOrder: ['employee', 'hours', 'project', 'task', 'date', 'overlap', 'cost', 'status'],
     search: { ...LINE_SEARCH, defaultFilters },

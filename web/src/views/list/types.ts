@@ -135,6 +135,8 @@ export interface ListViewDef<T extends OpDef = OpDef> {
   pageSize: number;
   selectionActions: SelectionAction[];
   selectionSummary?: (rows: RowOf<T>[]) => string;
+  /** Nothing ticked yet: the selection actions stay in sight, disabled, above this sentence saying to tick rows. */
+  selectionHint?: LabelKey;
   createLabel?: LabelKey;
   /** Screen-specific entries of the Actions menu (after the common Exporter / Dupliquer / Supprimer). */
   actionMenu: SelectionAction[];
