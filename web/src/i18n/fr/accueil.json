@@ -349,8 +349,8 @@
   "startHere": "Ouvrir cette page à la connexion",
   "atLeast": "{{count}}+",
   "tile": {
-    "owed": "Créances clients",
-    "owe": "Dettes fournisseurs",
+    "owed": "Les clients me doivent",
+    "owe": "Je dois payer",
     "cash": "Trésorerie",
     "check": "À vérifier",
     "activities": "Mes activités",
@@ -523,7 +523,7 @@
   "salesNoteShort": "Ventes HT = factures validées moins avoirs ; reste à facturer = commandes pas encore facturées.",
   "salesNoteMore": "En savoir plus sur ces chiffres",
   "nextReceipts": {
-    "label": "Encaissements",
+    "label": "Argent attendu",
     "month": "À encaisser dans les 30 prochains jours",
     "week": "Dans les 7 prochains jours",
     "later": "Après 30 jours",
