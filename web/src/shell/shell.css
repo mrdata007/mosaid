@@ -314,7 +314,7 @@
 html[data-customer] .o-home.o-home-skeleton { padding: var(--mo-s-3); }
 
 .o-home-none .o-btn {
-  min-block-size: max(44px, var(--o-btn-h));
+  min-block-size: max(var(--o-hit), var(--o-btn-h));
 }
 
 .o-home {
@@ -466,7 +466,7 @@ html[data-customer] .o-home.o-home-skeleton { padding: var(--mo-s-3); }
   display: flex;
   align-items: center;
   gap: var(--mo-s-3);
-  min-block-size: max(44px, var(--mo-s-10));
+  min-block-size: max(var(--o-hit), var(--mo-s-10));
   margin-block: var(--mo-s-4);
   padding-inline: var(--mo-s-4);
   border: var(--o-hairline) solid var(--o-color-border);

@@ -57,6 +57,8 @@ import { PvUpload } from './pv-upload';
 import { RowActions } from './row-actions';
 import { mk, mt, Refusal, Row, useWrite } from './ui';
 
+const SEP = ' · ';
+
 const ak = (s: string) => mk(`analyse.${s}`);
 const PAGE_SIZE = 80;
 /** The paste preview shows the first rows; the rest is counted ("et 12 autres"), all are sent. */
@@ -173,7 +175,7 @@ function PriceGroup({ kind, cuts, scale }: { kind: (typeof PRICE_CUTS)[number]; 
                   <span style={{ inlineSize: `${(Math.abs(m) / scale) * 100}%` }} />
                 </span>
                 <span className="o-mp-analyse__gap-note">
-                  {side === 'above' ? '▲' : side === 'below' ? '▼' : '='} {mt(`analyse.price.short.${side}`)} · {mt('analyse.price.files', { n: c.n })}
+                  {side === 'above' ? '▲' : side === 'below' ? '▼' : '='} {mt(`analyse.price.short.${side}`)}{SEP}{mt('analyse.price.files', { n: c.n })}
                 </span>
               </span>
             </li>

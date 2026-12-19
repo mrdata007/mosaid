@@ -518,7 +518,7 @@ export function RegisterPaymentDialog({ target, onClose }: { target: PaymentTarg
     >
       <div className="o-money">
         <p className="o-dialog__text">
-          {target.partnerName && <><strong><bdi>{target.partnerName}</bdi></strong>{' '}</>}
+          {target.partnerName && <><strong><bdi>{target.partnerName}</bdi></strong> </>}
           {target.number && <bdi>{target.number}</bdi>}
           {target.openCentimes !== null && <><br />{label(k('register.remaining'))} <strong><Money centimes={target.openCentimes} /></strong></>}
         </p>

@@ -17,7 +17,7 @@ import { useLabel, usePermissions, type ViewProps } from '../../shell/context';
 import { useMediaQuery } from '../../styles/useMediaQuery';
 import { bureauView, ListSummary } from '../bureau/Bureau';
 import { ControlPanel } from '../ControlPanel';
-import { ReadOnlyNote, useReadOnly, writes } from '../read-only';
+import { ReadOnlyNote, useReadOnly } from '../read-only';
 import { Dropdown } from '../Dropdown';
 import { CloseIcon, CopyIcon, ExportIcon, GearIcon, MoreIcon, PlusIcon, PrintIcon, TrashIcon } from '../icons';
 import { Pager } from '../Pager';
