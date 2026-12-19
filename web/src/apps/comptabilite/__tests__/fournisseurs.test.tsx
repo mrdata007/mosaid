@@ -128,6 +128,14 @@ describe('bill rules', () => {
 });
 
 describe('vendor bills screens', () => {
+  it('C30: supplier cards draw initials, and only a card with a number has a call button', async () => {
+    renderAt('/a/comptabilite/fournisseurs?view=kanban');
+    const calls = await screen.findAllByRole('link', { name: /^Appeler / });
+    expect(calls.length).toBeGreaterThan(0);
+    expect(calls[0]!.getAttribute('href')).toMatch(/^tel:\+?\d+$/);
+    expect(document.querySelectorAll('.o-kanban__initials').length).toBeGreaterThan(calls.length);
+  });
+
   it('Factures fournisseurs: the Sans pièce pill and the Paiement pill from the server', async () => {
     renderAt('/a/comptabilite/factures-fournisseurs');
     const sans = (await screen.findByText('F-221')).closest('tr')!;

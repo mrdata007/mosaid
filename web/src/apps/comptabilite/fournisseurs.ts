@@ -43,6 +43,7 @@ import { SupplierBillRetiredNotice, withVatNotice } from '../ventes/vat2026';
 import { BillDuplicateNotice, DuplicateBillDetail, useDuplicateRefHint } from './bill-duplicate';
 import { BillSources } from './bill-sources';
 import { BillCheckWaitingDetail } from './bill-check-wait';
+import { SupplierCall } from './supplier-call';
 import { AttachFileDialog, ConfirmBillDialog, SupplierCreditReasonDialog, SupplierReturnLinksDialog } from './bills.dialogs';
 import { dueCell, PAYMENT_PILL } from './clients';
 import { SupplierCertificateNotice } from './supplier-certificate';
@@ -797,6 +798,8 @@ export const FOURNISSEURS_KANBAN = defineKanban({
   title: (r: SupplierRow) => r.name,
   subtitle: (r: SupplierRow) => (r.city ? i18n.t('clients.kanbanSub', { ns: 'ventes', city: r.city }) : ''),
   picture: () => 'company',
+  initials: true,
+  cardAction: SupplierCall,
   // GA-11: grouped by city, the cities come folded (as the customers)
   foldedGroups: true,
 });
