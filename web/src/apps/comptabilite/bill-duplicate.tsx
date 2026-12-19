@@ -6,7 +6,7 @@
 // - duplicateRefHint: the line under "Référence de la facture" while it is typed (a posted bill: blocking words; another
 //   draft: a softer note).
 // - BillDuplicateNotice: on a saved open bill, the posted bill with the same number, a link to open it, and what to do
-//   (change the number, or cancel this draft with Annuler). No "Demander la vérification" then (billActions).
+//   (change the number, or cancel this draft with Annuler la facture). No "Demander la vérification" then (billActions).
 // - DuplicateBillDetail: under the refusal of Confirmer (409 duplicate_document), the bill that already carries it.
 import { billsList, type OpOutput } from '@erp/contract';
 import { useEffect, useState } from 'react';
@@ -121,7 +121,7 @@ export function BillDuplicateNotice({ rec }: { rec: { id: string; kind: BillRow[
 }
 
 /** ErrorDialog.detail of Confirmer refused with duplicate_document: the bill already posted with this number. */
-export function DuplicateBillDetail({ rec, onClose }: { rec: { id: string; kind: BillRow['kind']; supplierId: string | null; supplierRef: string | null }; onClose?: () => void }) {
+export function DuplicateBillDetail({ rec, onClose, secondary }: { rec: { id: string; kind: BillRow['kind']; supplierId: string | null; supplierRef: string | null }; onClose?: () => void; secondary?: boolean }) {
   const { t } = useTranslation('compta');
   const found = useBillDuplicates({ id: rec.id, supplierId: rec.supplierId, supplierRef: rec.supplierRef ?? '', kind: rec.kind });
   const first = found?.posted[0];
@@ -130,7 +130,7 @@ export function DuplicateBillDetail({ rec, onClose }: { rec: { id: string; kind:
     <div className="o-dialog__text" data-testid="bill-duplicate-detail">
       <p>{t('bills.duplicate.notice', { bill: billLabel(first) })}</p>
       <p>{t('bills.duplicate.way')}</p>
-      <Link className="o-btn o-btn--secondary" to={`${BILL_PATH}/${first.id}`} onClick={() => onClose?.()}>
+      <Link className={secondary ? 'o-btn o-btn--secondary' : 'o-btn o-btn--primary'} to={`${BILL_PATH}/${first.id}`} onClick={() => onClose?.()}>
         {t('bills.duplicate.open')}
       </Link>
     </div>

@@ -93,11 +93,15 @@ describe('FW2 MOS-UX-007: a duplicate supplier number', () => {
     await user.click(await screen.findByRole('button', { name: 'Confirmer' }));
     const dialog = await screen.findByRole('dialog', { name: 'Numéro de facture déjà comptabilisé' });
     expect(await within(dialog).findByTestId('bill-duplicate-detail')).toHaveTextContent('facture 2026/0002');
-    expect(within(dialog).getByRole('link', { name: 'Ouvrir la facture existante' })).toBeInTheDocument();
+    // C32: opening the posted bill is the main answer; cancelling this one is named for what it does, in red
+    expect(within(dialog).getByRole('link', { name: 'Ouvrir la facture existante' })).toHaveClass('o-btn--primary');
+    const cancel = within(dialog).getByRole('button', { name: 'Annuler la facture' });
+    expect(cancel).toHaveClass('o-btn--secondary');
+    expect(cancel).toHaveAttribute('data-destructive');
     expect(screen.queryByText(/Réponse inattendue/)).toBeNull();
     expect(calls(billsConfirm.name)).toHaveLength(1);
     // the follow-up: cancel this draft (its own question first)
-    await user.click(within(dialog).getByRole('button', { name: 'Annuler' }));
+    await user.click(cancel);
     const ask = await screen.findByRole('dialog', { name: 'Annulation de la facture' });
     await user.click(within(ask).getByRole('button', { name: 'Annuler la facture' }));
     await waitFor(() => expect(calls('bills.reject')).toHaveLength(1));
@@ -130,6 +134,6 @@ describe('FW2 MOS-UX-016: no Checker loop for a duplicate', () => {
     renderAt(`${BILLS}/${DUPLICATE_BILLS.needsCheck}`);
     expect(await screen.findByTestId('bill-duplicate')).toHaveTextContent('facture 2026/0002');
     expect(screen.queryByRole('button', { name: 'Demander la vérification' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Annuler' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Annuler la facture' })).toBeInTheDocument();
   });
 });

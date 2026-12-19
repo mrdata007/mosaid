@@ -448,8 +448,10 @@ export function invoiceDateHint(d: Pick<BillDraft, 'invoiceDate'>, r: Pick<Bill,
 
 const rejectAction = a('reject', {
   needs: MANAGE,
+  // C32: rejects the bill (not "close this window"): red, never the default answer
+  destructive: true,
   reloadOnDecided: true,
-  confirm: { titleKey: b('rejectConfirm.title'), bodyKey: b('rejectConfirm.body'), confirmKey: b('rejectConfirm.confirm'), backKey: 'compta:money.cancel' },
+  confirm: { titleKey: b('rejectConfirm.title'), bodyKey: b('rejectConfirm.body'), confirmKey: b('rejectConfirm.confirm'), backKey: 'views:dialog.close' },
   run: (c, r) => c.callOp(billsReject, { billId: r.id }),
 });
 
