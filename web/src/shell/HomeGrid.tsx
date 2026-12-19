@@ -12,6 +12,7 @@ import { firstAction, visibleApps, type AppDef } from '../apps/registry';
 import { useOptionalSession } from '../auth/session';
 import { readPref } from '../lib/prefs';
 import { usePlan } from '../plan/context';
+import { useOptionalVoiceChatContext } from '../voice-chat/context';
 import { SearchIcon } from '../views/icons-nav';
 import { ChevronIcon, StubAppIcon } from '../views/icons-shell';
 import { showStubs } from '../views/replica';
@@ -19,7 +20,7 @@ import { Empty } from '../views/states/states';
 import { useActivitySummary } from './ActivityMenu';
 import { prefetchApp } from './app-screens';
 import { AppIcon } from './AppIcon';
-import { FinanceName } from './FinanceName';
+import { financeLabel, FinanceName } from './FinanceName';
 import { HomeSkeleton } from './HomeSkeleton';
 import { findPages } from './global-search-pages';
 import { dueByApp } from './home-counts';
@@ -29,6 +30,8 @@ import { legacyCodesFor, useLabel, useLegacyModules, useLegacyPending, usePermis
 
 // the same lazy dialog the navbar opens
 const GlobalSearch = lazy(() => import('./GlobalSearch'));
+// F11: the existing "talk to Mosaid IA" mic, loaded only for who may use it
+const TalkToSaid = lazy(() => import('../voice-chat/TalkToSaid').then((m) => ({ default: m.TalkToSaid })));
 const NO_HIDDEN: ReadonlySet<string> = new Set();
 const ACCUEIL_PATH = '/a/accueil/accueil';
 const isStartPref = (v: unknown): v is 'apps' | 'accueil' => v === 'apps' || v === 'accueil';
@@ -43,6 +46,7 @@ export function HomeGrid() {
   const client = useApiClient();
   const queries = useQueryClient();
   const label = useLabel();
+  const voice = useOptionalVoiceChatContext();
   const [searching, setSearching] = useState(false);
   const shown = visibleApps(apps, granted);
   const due = dueByApp(shown, granted, useActivitySummary().rows);
@@ -105,9 +109,10 @@ export function HomeGrid() {
   const live = (a: AppDef) => {
     const action = firstAction(a, granted) ?? '';
     const n = due.get(a.id);
+    const name = a.id === 'finance' ? financeLabel(label) : label(a.nameKey);
     return (
       <li key={a.id}>
-        <Link className="o-app" data-hue={domainHue(a.id)} to={`/a/${a.id}/${action}`} onPointerEnter={() => prefetchApp(a, action)} onFocus={() => prefetchApp(a, action)}>
+        <Link className="o-app" data-hue={domainHue(a.id)} title={name} to={`/a/${a.id}/${action}`} onPointerEnter={() => prefetchApp(a, action)} onFocus={() => prefetchApp(a, action)}>
           <span className="o-app__icon">
             <AppIcon app={a} />
             {n !== undefined && (
@@ -132,6 +137,11 @@ export function HomeGrid() {
         </button>
       )}
       {searching && <Suspense fallback={null}><GlobalSearch onClose={() => setSearching(false)} /></Suspense>}
+      {!showStubs() && voice?.shown && (
+        <div className="o-home__talk">
+          <Suspense fallback={null}><TalkToSaid primary={false} /></Suspense>
+        </div>
+      )}
       {shortcuts.length > 0 && (
         <nav className="mo-launch" aria-label={t('search.shortcuts')}>
           <h2>{t('search.shortcuts')}</h2>
@@ -166,7 +176,7 @@ export function HomeGrid() {
                   live(built)
                 ) : (
                   <li key={c.id}>
-                    <span className="o-app" data-stub="" aria-disabled="true">
+                    <span className="o-app" data-stub="" aria-disabled="true" title={label(c.labelKey)}>
                       <span className="o-app__icon">
                         <StubAppIcon />
                       </span>
@@ -188,7 +198,7 @@ export function HomeGrid() {
           <ul className="o-apps">
             {old.map(({ app: a, action }) => (
               <li key={a.id}>
-                <Link className="o-app" data-hue={domainHue(a.id)} data-legacy="" to={`/a/${a.id}/${action}`} onPointerEnter={() => prefetchApp(a, action)} onFocus={() => prefetchApp(a, action)}>
+                <Link className="o-app" data-hue={domainHue(a.id)} data-legacy="" title={label(a.nameKey)} to={`/a/${a.id}/${action}`} onPointerEnter={() => prefetchApp(a, action)} onFocus={() => prefetchApp(a, action)}>
                   <span className="o-app__icon">
                     <AppIcon app={a} />
                   </span>
