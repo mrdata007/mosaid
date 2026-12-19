@@ -14,7 +14,7 @@ import {
   marchesRecoPricePosition,
   type OpInput,
 } from '@erp/contract';
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { useSearchParams } from 'react-router';
 import { useApiClient, useOp } from '../../api/query';
 import { formatMoney } from '../../i18n/format';
@@ -75,7 +75,7 @@ function CutTable({ kind, cuts }: { kind: CutKind; cuts: PatternCut[] }) {
     <section className="o-mp-analyse__cut" aria-label={title}>
       <h3 className="o-mp-analyse__cut-title">{title}</h3>
       <div className="o-list__scroll mo-tfit" data-sticky-first="" tabIndex={0} role="region" aria-label={title}>
-        <table className="o-list o-mp-analyse__table" aria-label={title}>
+        <table className="o-list o-mp-analyse__table o-mp-cuttable" role="table" aria-label={title}>
           <thead>
             <tr>
               <th className="o-list__head">{label(ak('col.key'))}</th>
@@ -87,12 +87,12 @@ function CutTable({ kind, cuts }: { kind: CutKind; cuts: PatternCut[] }) {
           </thead>
           <tbody>
             {cuts.map((c) => (
-              <tr key={c.key} className="o-list__row">
-                <td className="o-list__cell">{cutName(kind, c.key)}</td>
-                <td className="o-list__cell o-mp-num">{c.decided}</td>
-                <td className="o-list__cell o-mp-num">{c.won}</td>
-                <td className="o-list__cell o-mp-num">{c.lost}</td>
-                <td className="o-list__cell o-mp-num" data-few={c.ratePct === null || undefined}>
+              <tr key={c.key} className="o-list__row" role="row" data-rate={c.ratePct === null ? undefined : ''} style={c.ratePct === null ? undefined : ({ '--mo-rate': `${c.ratePct}%` } as CSSProperties)}>
+                <td className="o-list__cell" role="cell">{cutName(kind, c.key)}</td>
+                <td className="o-list__cell o-mp-num" role="cell" data-label={label(ak('col.decided'))}>{c.decided}</td>
+                <td className="o-list__cell o-mp-num" role="cell" data-label={label(ak('col.won'))}>{c.won}</td>
+                <td className="o-list__cell o-mp-num" role="cell" data-label={label(ak('col.lost'))}>{c.lost}</td>
+                <td className="o-list__cell o-mp-num" role="cell" data-label={label(ak('col.rate'))} data-few={c.ratePct === null || undefined}>
                   {c.ratePct === null ? label(ak('rate.few')) : mt('analyse.rate.pct', { pct: c.ratePct })}
                 </td>
               </tr>

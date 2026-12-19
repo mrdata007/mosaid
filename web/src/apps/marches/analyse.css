@@ -155,3 +155,85 @@
     content: "—";
   }
 }
+
+/* D35, phone: each won / lost group is a card (name, then the four figures, then a bar of the win rate) */
+@media (width < 48em) {
+  .o-mp-analyse__tab .mo-tfit:has(> .o-mp-cuttable) {
+    overflow-x: visible;
+    background: none;
+  }
+
+  .o-mp-analyse__tab .mo-tfit:has(> .o-mp-cuttable)::before,
+  .o-mp-analyse__tab .mo-tfit:has(> .o-mp-cuttable)::after {
+    display: none;
+  }
+
+  .o-mp-analyse__tab .o-mp-cuttable,
+  .o-mp-analyse__tab .o-mp-cuttable > tbody {
+    display: block;
+  }
+
+  .o-mp-analyse__tab .o-mp-cuttable > thead {
+    display: none;
+  }
+
+  .o-mp-analyse__tab .o-mp-cuttable > tbody > tr {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--mo-s-2);
+    block-size: auto;
+    margin-block-end: var(--mo-s-3);
+    padding: var(--mo-s-3);
+    border: var(--o-hairline) solid var(--o-color-border);
+    border-radius: var(--mo-r-md);
+    background: var(--o-color-surface);
+    cursor: default;
+  }
+
+  .o-mp-analyse__tab table.o-mp-cuttable > tbody > tr > .o-list__cell {
+    position: static;
+    min-inline-size: 0;
+    block-size: auto;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+    background: none;
+    text-align: start;
+    white-space: normal;
+    overflow: visible;
+    overflow-wrap: anywhere;
+    font-weight: 700;
+  }
+
+  .o-mp-analyse__tab table.o-mp-cuttable > tbody > tr > .o-list__cell:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .o-mp-analyse__tab table.o-mp-cuttable > tbody > tr > .o-list__cell[data-few] {
+    font-size: var(--mo-text-sm);
+    font-weight: 400;
+  }
+
+  .o-mp-cuttable [data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font-size: var(--mo-text-sm);
+    font-style: normal;
+    font-weight: 400;
+    color: var(--o-color-muted);
+  }
+
+  .o-mp-analyse__tab .o-mp-cuttable > tbody > tr[data-rate]::after {
+    content: "";
+    grid-column: 1 / -1;
+    block-size: 6px;
+    border-radius: 3px;
+    background:
+      linear-gradient(var(--o-mp-green), var(--o-mp-green)) left / var(--mo-rate) 100% no-repeat,
+      var(--o-color-border);
+  }
+
+  .o-mp-analyse__tab .o-mp-cuttable > tbody > tr[data-rate]:dir(rtl)::after {
+    background-position: right;
+  }
+}
