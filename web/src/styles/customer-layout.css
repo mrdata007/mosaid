@@ -224,6 +224,23 @@ html[data-customer] .o-lines__table th.o-list__opt {
 }
 .o-list[data-phone-cards] .o-list__sort { min-block-size: var(--mo-tap-min); min-inline-size: var(--mo-tap-min); padding-inline: var(--mo-s-2); }
 .o-list[data-phone-cards] > thead .o-list__opt { margin-inline-start: auto; }
+/* A-05: one labelled sort button replaces the leftover column names on every phone card list. */
+html[data-customer] .o-list[data-phone-cards] thead .o-list__mobile-sort {
+  flex: 1;
+  min-inline-size: 0;
+  overflow: visible;
+  .o-dropdown, .o-btn { inline-size: 100%; }
+  .o-btn, .o-menu__item {
+    min-block-size: var(--mo-tap-min);
+    padding-inline: var(--mo-s-3);
+    justify-content: space-between;
+    white-space: normal;
+    font-size: var(--mo-text-sm);
+  }
+  svg { flex: none; inline-size: var(--mo-s-5); block-size: var(--mo-s-5); }
+  .o-menu { min-inline-size: 100%; }
+  [aria-checked="true"] { background: var(--bureau-selection); color: var(--bureau-link); }
+}
 .o-list[data-phone-cards] .o-list__row {
   display: grid;
   grid-template-columns: var(--mo-tap-min) minmax(0, 1fr) minmax(0, .95fr);

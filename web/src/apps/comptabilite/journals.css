@@ -59,6 +59,7 @@ html[data-customer] [data-bureau="list"][data-list^="compta."] {
       align-items: center;
       gap: 0;
       .o-list__check { grid-area: 1 / 1 / span 2; }
+      .o-list__mobile-sort { grid-area: 1 / 2 / span 2 / -2; }
       .o-list__opt { grid-area: 1 / -2 / span 2; }
       .o-list__opt-menu {
         position: fixed;

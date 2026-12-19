@@ -556,6 +556,7 @@ function DocsTable({ rows, categories, selected, state, onSort, onSelect }: { ro
   return (
     <ListTable
       phoneCards
+      phoneSortMenu={{ ...(state.sort ?? { field: 'updated', dir: 'desc' as const }), columns }}
       columns={columns}
       optional={[]}
       shownOptional={new Set()}

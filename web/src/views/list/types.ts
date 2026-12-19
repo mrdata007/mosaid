@@ -119,8 +119,6 @@ export interface ListViewDef<T extends OpDef = OpDef> {
   key: string;
   /** Stack the customer, amount and status on narrow sales records. */
   phoneCards?: boolean;
-  /** Replace the row of sortable headings with a single menu on phone cards. */
-  phoneSortMenu?: boolean;
   /** Priority of the selected fields on a labelled phone card. Other selected fields follow. */
   phoneOrder?: readonly string[];
   /** A visible link to the record alongside the first value, separate from exported data. */
