@@ -84,6 +84,8 @@ html[data-customer] .o-home .o-apps .o-app {
   box-shadow: 0 var(--mo-s-1) var(--mo-s-3) color-mix(in srgb, var(--mo-ink) 5%, transparent);
 }
 html[data-customer] .o-home .o-apps a.o-app:is(:hover,:focus-visible,:active) { background: var(--design-selected); border-color: var(--design-selected-ink); }
+/* F4: pressed is not the same look as hover: an inner ring, for mouse and finger, without motion */
+html[data-customer] .o-home .o-apps a.o-app:active { box-shadow: inset 0 0 0 var(--mo-s-1) var(--design-selected-ink); }
 html[data-customer] .o-home .o-app .o-app__icon { border-radius: var(--mo-s-4); }
 html[data-customer] .o-home .o-app .o-app__caption {
   margin: 0;

@@ -23,6 +23,8 @@
     "office": "Bureau et réglages"
   },
   "soon": "Bientôt",
+  "due_one": "{{count}} activité à faire aujourd’hui ou en retard",
+  "due_other": "{{count}} activités à faire aujourd’hui ou en retard",
   "noApps": {
     "title": "Aucune application pour le moment",
     "help": "Demandez à votre administrateur de vous donner accès, puis actualisez la page.",

@@ -16,11 +16,13 @@ import { SearchIcon } from '../views/icons-nav';
 import { ChevronIcon, StubAppIcon } from '../views/icons-shell';
 import { showStubs } from '../views/replica';
 import { Empty } from '../views/states/states';
+import { useActivitySummary } from './ActivityMenu';
 import { prefetchApp } from './app-screens';
 import { AppIcon } from './AppIcon';
 import { FinanceName } from './FinanceName';
 import { HomeSkeleton } from './HomeSkeleton';
 import { findPages } from './global-search-pages';
+import { dueByApp } from './home-counts';
 import { domainHue, FLAT_MAX, groupByDomain, LEAD_APP } from './home-domains';
 import './bureau-launcher.css';
 import { legacyCodesFor, useLabel, useLegacyModules, useLegacyPending, usePermissions, useShellConfig } from './context';
@@ -43,6 +45,7 @@ export function HomeGrid() {
   const label = useLabel();
   const [searching, setSearching] = useState(false);
   const shown = visibleApps(apps, granted);
+  const due = dueByApp(shown, granted, useActivitySummary().rows);
   // UX-09: Owners default to Accueil when landing on / (unless they explicitly opted out to the grid),
   // while /apps stays directly reachable from the Applications button and non-owners keep their landing.
   const canOpenAccueil = shown.some((a) => a.id === 'accueil');
@@ -101,11 +104,17 @@ export function HomeGrid() {
     .filter(p => !shown.some(a => p.to === `/a/${a.id}/${firstAction(a, granted)}` && p.title === label(a.nameKey)));
   const live = (a: AppDef) => {
     const action = firstAction(a, granted) ?? '';
+    const n = due.get(a.id);
     return (
       <li key={a.id}>
         <Link className="o-app" data-hue={domainHue(a.id)} to={`/a/${a.id}/${action}`} onPointerEnter={() => prefetchApp(a, action)} onFocus={() => prefetchApp(a, action)}>
           <span className="o-app__icon">
             <AppIcon app={a} />
+            {n !== undefined && (
+              <span className="o-systray-counter o-app__count" role="img" aria-label={t('due', { count: n })}>
+                {n > 99 ? '99+' : n}
+              </span>
+            )}
           </span>
           <span className="o-app__caption">{a.id === 'finance' ? <FinanceName /> : label(a.nameKey)}</span>
           {!showStubs() && <ChevronIcon className="mo-launch__arrow" />}
