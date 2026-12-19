@@ -23,6 +23,10 @@ import {
 import {
   detectCaptureMode,
   extractInboundMediaMessages,
+  extractInboundWebhookMessages,
+  extractVerificationCode,
+  keyedPhoneHash,
+  maskVerifyToken,
   normalizeWaPhoneE164,
   registerWhatsAppWebhookRoutes,
   timingSafeEqualStrings,
@@ -53,6 +57,7 @@ function makeMediaWebhookPayload(opts: {
   mediaId: string;
   type?: 'image' | 'document';
   caption?: string;
+  phoneNumberId?: string;
 }): string {
   const mediaField = opts.type ?? 'image';
   return JSON.stringify({
@@ -65,6 +70,9 @@ function makeMediaWebhookPayload(opts: {
             field: 'messages',
             value: {
               messaging_product: 'whatsapp',
+              metadata: {
+                phone_number_id: opts.phoneNumberId ?? TEST_PHONE_NUMBER_ID,
+              },
               messages: [
                 {
                   id: opts.id,
@@ -75,6 +83,42 @@ function makeMediaWebhookPayload(opts: {
                     id: opts.mediaId,
                     ...(opts.caption !== undefined ? { caption: opts.caption } : {}),
                   },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    ],
+  });
+}
+
+function makeTextWebhookPayload(opts: {
+  id: string;
+  from: string;
+  body: string;
+  phoneNumberId?: string;
+}): string {
+  return JSON.stringify({
+    object: 'whatsapp_business_account',
+    entry: [
+      {
+        id: 'waba-1',
+        changes: [
+          {
+            field: 'messages',
+            value: {
+              messaging_product: 'whatsapp',
+              metadata: {
+                phone_number_id: opts.phoneNumberId ?? TEST_PHONE_NUMBER_ID,
+              },
+              messages: [
+                {
+                  id: opts.id,
+                  from: opts.from,
+                  timestamp: '1700000000',
+                  type: 'text',
+                  text: { body: opts.body },
                 },
               ],
             },
@@ -228,9 +272,17 @@ describe('WhatsApp webhook pure helpers', () => {
     expect(timingSafeEqualStrings('abc', 'abcd')).toBe(false);
   });
 
-  it('detects capture mode from FR/EN/AR captions and defaults to receipt', () => {
-    expect(detectCaptureMode(null)).toBe('receipt');
+  it('detects capture mode from FR/EN/AR captions; uncaptioned PDF -> invoice, image -> null', () => {
+    expect(detectCaptureMode(null)).toBeNull();
+    expect(detectCaptureMode(null, 'image/jpeg')).toBeNull();
+    expect(detectCaptureMode(null, 'image/png')).toBeNull();
+    expect(detectCaptureMode('Voici une photo sans mot-clé', 'image/jpeg')).toBeNull();
+    expect(detectCaptureMode(null, 'application/pdf')).toBe('invoice');
+    expect(detectCaptureMode('Document reçu ce matin', 'application/pdf')).toBe('receipt');
     expect(detectCaptureMode('Ticket essence')).toBe('receipt');
+    expect(detectCaptureMode('reçu parking')).toBe('receipt');
+    expect(detectCaptureMode('Recu taxi')).toBe('receipt');
+    expect(detectCaptureMode('Carburant station')).toBe('receipt');
     expect(detectCaptureMode('Facture fournisseur XYZ')).toBe('invoice');
     expect(detectCaptureMode('INVOICE #42')).toBe('invoice');
     expect(detectCaptureMode('فاتورة المورد')).toBe('invoice');
@@ -240,23 +292,41 @@ describe('WhatsApp webhook pure helpers', () => {
     expect(detectCaptureMode('ملاحظة مهمة')).toBe('handwritten');
   });
 
-  it('normalizes phone numbers to E.164 and extracts media messages only', () => {
+  it('masks verify tokens, uses keyed HMAC for phone log hashes, and extracts verification codes', () => {
+    expect(maskVerifyToken(TEST_VERIFY_TOKEN)).toBe('***6789');
+    expect(maskVerifyToken(TEST_VERIFY_TOKEN)).not.toContain(TEST_VERIFY_TOKEN);
+    expect(maskVerifyToken('ab')).toBe('****');
+    expect(maskVerifyToken(undefined)).toBe('[absent]');
+
+    const h1 = keyedPhoneHash('+212612345678', 'key-a');
+    const h2 = keyedPhoneHash('+212612345678', 'key-b');
+    expect(h1).toHaveLength(12);
+    expect(h1).not.toBe(h2);
+
+    expect(extractVerificationCode('MOSAID-a1b2c3d4')).toBe('MOSAID-A1B2C3D4');
+    expect(extractVerificationCode('Bonjour voici mon code MOSAID-0123ABCD merci')).toBe('MOSAID-0123ABCD');
+    expect(extractVerificationCode('bonjour')).toBeNull();
+  });
+
+  it('normalizes phone numbers to E.164, filters phone_number_id, and extracts media + verification messages', () => {
     expect(normalizeWaPhoneE164('212612345678')).toBe('+212612345678');
     expect(normalizeWaPhoneE164('+212 6 12 34 56 78')).toBe('+212612345678');
     expect(normalizeWaPhoneE164('00212612345678')).toBe('+212612345678');
     expect(normalizeWaPhoneE164('123')).toBeNull();
     expect(normalizeWaPhoneE164('abc')).toBeNull();
 
-    const parsed = extractInboundMediaMessages({
+    const envelope = {
       entry: [
         {
           changes: [
             {
               field: 'messages',
               value: {
+                metadata: { phone_number_id: TEST_PHONE_NUMBER_ID },
                 statuses: [{ id: 'wamid.status', status: 'delivered' }],
                 messages: [
                   { id: 'wamid.txt', from: '212612345678', type: 'text', text: { body: 'bonjour' } },
+                  { id: 'wamid.ver', from: '212612345678', type: 'text', text: { body: 'mosaid-deadbeef' } },
                   { id: 'wamid.img', from: '212612345678', type: 'image', image: { id: 'm1', caption: 'facture' } },
                   { id: 'wamid.doc', from: '212612345678', type: 'document', document: { id: 'm2' } },
                 ],
@@ -265,11 +335,19 @@ describe('WhatsApp webhook pure helpers', () => {
           ],
         },
       ],
-    });
-    expect(parsed).toEqual([
+    };
+
+    const parsedAll = extractInboundWebhookMessages(envelope, TEST_PHONE_NUMBER_ID);
+    expect(parsedAll.media).toEqual([
       { providerMessageId: 'wamid.img', senderPhoneE164: '+212612345678', mediaId: 'm1', caption: 'facture' },
       { providerMessageId: 'wamid.doc', senderPhoneE164: '+212612345678', mediaId: 'm2', caption: null },
     ]);
+    expect(parsedAll.verifications).toEqual([
+      { providerMessageId: 'wamid.ver', senderPhoneE164: '+212612345678', code: 'MOSAID-DEADBEEF' },
+    ]);
+
+    expect(extractInboundMediaMessages(envelope, '999999999')).toEqual([]);
+    expect(extractInboundWebhookMessages(envelope, '999999999').verifications).toEqual([]);
   });
 });
 
@@ -281,12 +359,19 @@ describe('WhatsApp webhook HTTP + PGlite integration (FakeWhatsAppProvider only)
   let fakeProvider: FakeWhatsAppProvider;
   const senderPhone = '+212612000111';
 
+  let pendingVerifyCode = '';
+
   async function buildWebhookApp(over: {
     verifyToken?: string;
     appSecret?: string;
+    phoneNumberId?: string;
     scanner?: MalwareScanner;
+    withSibling?: boolean;
   } = {}) {
     const app = Fastify({ logger: false });
+    if (over.withSibling) {
+      app.post('/sibling', async (req) => ({ parsed: req.body }));
+    }
     registerWhatsAppWebhookRoutes(app, {
       pool: poolFor(t, 2),
       files: diskStore(filesDir),
@@ -294,6 +379,7 @@ describe('WhatsApp webhook HTTP + PGlite integration (FakeWhatsAppProvider only)
       provider: fakeProvider,
       verifyToken: 'verifyToken' in over ? over.verifyToken : TEST_VERIFY_TOKEN,
       appSecret: 'appSecret' in over ? over.appSecret : TEST_APP_SECRET,
+      phoneNumberId: 'phoneNumberId' in over ? over.phoneNumberId : TEST_PHONE_NUMBER_ID,
       scanner: over.scanner,
     });
     await app.ready();
@@ -322,9 +408,15 @@ describe('WhatsApp webhook HTTP + PGlite integration (FakeWhatsAppProvider only)
       );
     });
 
-    await t.asUser(co.as('owner'), (q) =>
-      q('SELECT app.whatsapp_sender_link_set($1::uuid, $2::text)', [co.co.userIds.ventes, senderPhone]),
+    const [created] = await t.asUser(co.as('owner'), (q) =>
+      q<{ r: { verifyCode: string; status: string; active: boolean } }>(
+        'SELECT app.whatsapp_sender_link_set($1::uuid, $2::text) AS r',
+        [co.co.userIds.ventes, senderPhone],
+      ),
     );
+    expect(created!.r.status).toBe('pending');
+    expect(created!.r.active).toBe(false);
+    pendingVerifyCode = created!.r.verifyCode;
   });
 
   afterAll(async () => {
@@ -409,7 +501,102 @@ describe('WhatsApp webhook HTTP + PGlite integration (FakeWhatsAppProvider only)
     await app.close();
   });
 
-  it('returns silent 200 on unknown phone, spoofed Content-Type, and >5 MB media without storing anything', async () => {
+  it('encapsulates content-type parser and onSend hook without affecting sibling Fastify routes', async () => {
+    const app = await buildWebhookApp({ withSibling: true });
+    const res = await app.inject({
+      method: 'POST',
+      url: '/sibling',
+      headers: { 'content-type': 'application/json' },
+      payload: JSON.stringify({ hello: 'world' }),
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.json()).toEqual({ parsed: { hello: 'world' } });
+    expect(res.headers['cache-control']).toBeUndefined();
+    await app.close();
+  });
+
+  it('requires proof-of-ownership code via webhook before accepting docs, and ignores wrong phone_number_id', async () => {
+    const app = await buildWebhookApp();
+    fakeProvider.seedMedia('m-before-verify', { bytes: VALID_JPEG, reportedMime: 'image/jpeg' });
+    const downloadsStart = fakeProvider.downloadCalls.length;
+
+    // Pending link cannot receive documents (silent 200, zero downloads)
+    const pendingMedia = makeMediaWebhookPayload({
+      id: 'wamid.pending.1',
+      from: '212612000111',
+      mediaId: 'm-before-verify',
+    });
+    const rPending = await app.inject({
+      method: 'POST',
+      url: WHATSAPP_WEBHOOK_ROUTE,
+      headers: { 'content-type': 'application/json', 'x-hub-signature-256': signMeta(pendingMedia) },
+      payload: pendingMedia,
+    });
+    expect(rPending.statusCode).toBe(200);
+    expect(fakeProvider.downloadCalls.length).toBe(downloadsStart);
+
+    // Wrong code -> silent 200, stays pending
+    const badCodeBody = makeTextWebhookPayload({
+      id: 'wamid.ver.bad',
+      from: '212612000111',
+      body: 'MOSAID-00000000',
+    });
+    const rBadCode = await app.inject({
+      method: 'POST',
+      url: WHATSAPP_WEBHOOK_ROUTE,
+      headers: { 'content-type': 'application/json', 'x-hub-signature-256': signMeta(badCodeBody) },
+      payload: badCodeBody,
+    });
+    expect(rBadCode.statusCode).toBe(200);
+
+    // Valid code sent to WRONG phone_number_id -> silent 200, stays pending
+    const wrongPhoneIdBody = makeTextWebhookPayload({
+      id: 'wamid.ver.wrongid',
+      from: '212612000111',
+      body: pendingVerifyCode,
+      phoneNumberId: '999999999999999',
+    });
+    const rWrongPhoneId = await app.inject({
+      method: 'POST',
+      url: WHATSAPP_WEBHOOK_ROUTE,
+      headers: { 'content-type': 'application/json', 'x-hub-signature-256': signMeta(wrongPhoneIdBody) },
+      payload: wrongPhoneIdBody,
+    });
+    expect(rWrongPhoneId.statusCode).toBe(200);
+
+    const [stillPending] = await t.asAdmin((q) =>
+      q<{ status: string; active: boolean }>(
+        'SELECT status, active FROM public.whatsapp_sender_links WHERE company_id = $1::uuid AND phone_e164 = $2::text',
+        [co.co.companyId, senderPhone],
+      ),
+    );
+    expect(stillPending).toEqual({ status: 'pending', active: false });
+
+    // Valid code from the RIGHT phone & RIGHT phone_number_id -> verifies & activates!
+    const validCodeBody = makeTextWebhookPayload({
+      id: 'wamid.ver.ok',
+      from: '212612000111',
+      body: `Code: ${pendingVerifyCode.toLowerCase()}`,
+    });
+    const rOk = await app.inject({
+      method: 'POST',
+      url: WHATSAPP_WEBHOOK_ROUTE,
+      headers: { 'content-type': 'application/json', 'x-hub-signature-256': signMeta(validCodeBody) },
+      payload: validCodeBody,
+    });
+    expect(rOk.statusCode).toBe(200);
+
+    const [nowVerified] = await t.asAdmin((q) =>
+      q<{ status: string; active: boolean; verify_code_hash: string | null }>(
+        'SELECT status, active, verify_code_hash FROM public.whatsapp_sender_links WHERE company_id = $1::uuid AND phone_e164 = $2::text',
+        [co.co.companyId, senderPhone],
+      ),
+    );
+    expect(nowVerified).toEqual({ status: 'verified', active: true, verify_code_hash: null });
+    await app.close();
+  });
+
+  it('returns silent 200 on unknown phone, wrong phone_number_id, spoofed Content-Type, and >5 MB media without storing anything', async () => {
     const app = await buildWebhookApp();
     fakeProvider.seedMedia('m-spoof', { bytes: SPOOFED_HTML, reportedMime: 'image/jpeg' });
     fakeProvider.seedMedia('m-huge', {
@@ -429,6 +616,22 @@ describe('WhatsApp webhook HTTP + PGlite integration (FakeWhatsAppProvider only)
       payload: unknownBody,
     });
     expect(rUnknown.statusCode).toBe(200);
+    expect(fakeProvider.downloadCalls.length).toBe(beforeDownloads);
+
+    // Wrong phone_number_id on verified sender -> silent 200, no download call
+    const wrongIdMedia = makeMediaWebhookPayload({
+      id: 'wamid.wrongid.1',
+      from: '212612000111',
+      mediaId: 'm-spoof',
+      phoneNumberId: '888888888888888',
+    });
+    const rWrongIdMedia = await app.inject({
+      method: 'POST',
+      url: WHATSAPP_WEBHOOK_ROUTE,
+      headers: { 'content-type': 'application/json', 'x-hub-signature-256': signMeta(wrongIdMedia) },
+      payload: wrongIdMedia,
+    });
+    expect(rWrongIdMedia.statusCode).toBe(200);
     expect(fakeProvider.downloadCalls.length).toBe(beforeDownloads);
 
     // Spoofed Content-Type: image/jpeg carrying HTML -> rejected before storage
@@ -559,6 +762,55 @@ describe('WhatsApp webhook HTTP + PGlite integration (FakeWhatsAppProvider only)
     await app.close();
   });
 
+  it('maps uncaptioned PDF -> invoice and uncaptioned image -> NULL', async () => {
+    const app = await buildWebhookApp();
+    fakeProvider.seedMedia('m-uncap-pdf', { bytes: Buffer.concat([VALID_PDF, Buffer.from('%u1')]), reportedMime: 'application/pdf' });
+    fakeProvider.seedMedia('m-uncap-img', { bytes: Buffer.concat([VALID_JPEG, Buffer.from('-uncap')]), reportedMime: 'image/jpeg' });
+
+    const pdfBody = makeMediaWebhookPayload({
+      id: 'wamid.uncap.pdf',
+      from: '212612000111',
+      mediaId: 'm-uncap-pdf',
+      type: 'document',
+    });
+    const rPdf = await app.inject({
+      method: 'POST',
+      url: WHATSAPP_WEBHOOK_ROUTE,
+      headers: { 'content-type': 'application/json', 'x-hub-signature-256': signMeta(pdfBody) },
+      payload: pdfBody,
+    });
+    expect(rPdf.statusCode).toBe(200);
+
+    const imgBody = makeMediaWebhookPayload({
+      id: 'wamid.uncap.img',
+      from: '212612000111',
+      mediaId: 'm-uncap-img',
+      type: 'image',
+    });
+    const rImg = await app.inject({
+      method: 'POST',
+      url: WHATSAPP_WEBHOOK_ROUTE,
+      headers: { 'content-type': 'application/json', 'x-hub-signature-256': signMeta(imgBody) },
+      payload: imgBody,
+    });
+    expect(rImg.statusCode).toBe(200);
+
+    const rows = await t.asAdmin((q) =>
+      q<{ provider_message_id: string; capture_mode: string | null }>(`
+        SELECT m.provider_message_id, i.capture_mode
+          FROM public.whatsapp_inbound_messages m
+          JOIN public.inbox_items i ON i.company_id = m.company_id AND i.id = m.inbox_item_id
+         WHERE m.provider_message_id IN ('wamid.uncap.pdf', 'wamid.uncap.img')
+         ORDER BY m.provider_message_id
+      `),
+    );
+    expect(rows).toEqual([
+      { provider_message_id: 'wamid.uncap.img', capture_mode: null },
+      { provider_message_id: 'wamid.uncap.pdf', capture_mode: 'invoice' },
+    ]);
+    await app.close();
+  });
+
   it('fails closed 503 when ClamAV scanner errors during webhook ingest', async () => {
     const downScanner: MalwareScanner = {
       enabled: true,
@@ -574,6 +826,55 @@ describe('WhatsApp webhook HTTP + PGlite integration (FakeWhatsAppProvider only)
       payload: body,
     });
     expect(res.statusCode).toBe(503);
+    await app.close();
+  });
+
+  it('checks quota BEFORE calling provider.downloadMedia and records dropped attempt without PII', async () => {
+    const app = await buildWebhookApp();
+    fakeProvider.seedMedia('m-over-quota', { bytes: VALID_PNG, reportedMime: 'image/png' });
+
+    // Ensure sender has >= 30 items in the last hour
+    const [cntRow] = await t.asAdmin((q) =>
+      q<{ cnt: number }>(
+        `SELECT count(*)::int AS cnt FROM public.inbox_items
+          WHERE company_id = $1::uuid AND sender_user_id = $2::uuid AND received_at > now() - interval '1 hour'`,
+        [co.co.companyId, co.co.userIds.ventes],
+      ),
+    );
+    const need = Math.max(0, 30 - (cntRow?.cnt ?? 0));
+    if (need > 0) {
+      await t.asAdmin((q) =>
+        q(
+          `INSERT INTO public.inbox_items (company_id, channel, sender_user_id, external, client_event_id, status, next_attempt_at, hr_gate, received_at)
+           SELECT $1::uuid, 'whatsapp', $2::uuid, false, gen_random_uuid(), 'received', now(), 'pending', now()
+             FROM generate_series(1, $3::int)`,
+          [co.co.companyId, co.co.userIds.ventes, need],
+        ),
+      );
+    }
+
+    const downloadsBefore = fakeProvider.downloadCalls.length;
+    const body = makeMediaWebhookPayload({
+      id: 'wamid.quota.drop.1',
+      from: '212612000111',
+      mediaId: 'm-over-quota',
+    });
+    const res = await app.inject({
+      method: 'POST',
+      url: WHATSAPP_WEBHOOK_ROUTE,
+      headers: { 'content-type': 'application/json', 'x-hub-signature-256': signMeta(body) },
+      payload: body,
+    });
+    expect(res.statusCode).toBe(200);
+    expect(fakeProvider.downloadCalls.length).toBe(downloadsBefore);
+
+    const [dropRow] = await t.asAdmin((q) =>
+      q<{ provider_message_id: string; inbox_item_id: string | null }>(
+        'SELECT provider_message_id, inbox_item_id::text FROM public.whatsapp_inbound_messages WHERE provider_message_id = $1::text',
+        ['wamid.quota.drop.1'],
+      ),
+    );
+    expect(dropRow).toEqual({ provider_message_id: 'wamid.quota.drop.1', inbox_item_id: null });
     await app.close();
   });
 });

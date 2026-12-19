@@ -8,7 +8,7 @@
 //   - Fail-closed decoupling before 1579 (companies.capture_on absent -> capture_off)
 //   - Full ingest lifecycle (simulating 1579 columns): dedup, SHA-256 dup, rate limits (30/hr/user, 300/day/co)
 //   - RH gatekeeper wall preserved (all 3 locks of 1222: next_jobs, trigger lock, AI channel visibility)
-import { randomBytes, randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTestDb, type TestDb, type UserCtx } from '../src/testing.js';
 import { seedInvoicing, type InvoicingCo } from './fixtures/invoicing.js';
@@ -31,6 +31,31 @@ const asAi = <T>(ctx: UserCtx, fn: (q: <R = Record<string, unknown>>(sql: string
     await q(`SELECT set_config('app.ai_channel', 'voice', true)`);
     return fn(q);
   });
+
+const sha256Hex = (s: string) => createHash('sha256').update(s, 'utf8').digest('hex');
+
+async function linkAndVerify(
+  ownerCtx: UserCtx,
+  userId: string,
+  phone: string,
+): Promise<{ verifyCode: string }> {
+  const [created] = await t.asUser(ownerCtx, (q) =>
+    q<{ r: { status: string; active: boolean; verifyCode: string; verifiedAt: string | null } }>(
+      'SELECT app.whatsapp_sender_link_set($1::uuid, $2::text) AS r',
+      [userId, phone],
+    ),
+  );
+  const verifyCode = created!.r.verifyCode;
+  const [res] = await asAuth((q) =>
+    q<{ outcome: string; company_id: string | null; user_id: string | null }>(
+      'SELECT outcome, company_id::text, user_id::text FROM auth.whatsapp_verify_link($1::text, $2::text)',
+      [phone, sha256Hex(verifyCode)],
+    ),
+  );
+  expect(res?.outcome).toBe('verified');
+  expect(res?.user_id).toBe(userId);
+  return { verifyCode };
+}
 
 async function registerWaFile(
   companyId: string,
@@ -96,6 +121,27 @@ describe('1580_capture_whatsapp — schema, RLS, and ACLs', () => {
       { name: 'whatsapp_sender_links', owner: 'app_owner', rls: true, policies: 1, app_priv: false, auth_priv: false },
     ]);
 
+    const policyRows = await t.asAdmin((q) =>
+      q<{ pol: string; using_expr: string; check_expr: string }>(`
+        SELECT p.polname AS pol,
+               pg_get_expr(p.polqual, p.polrelid) AS using_expr,
+               pg_get_expr(p.polwithcheck, p.polrelid) AS check_expr
+          FROM pg_policy p
+          JOIN pg_class c ON c.oid = p.polrelid
+          JOIN pg_namespace n ON n.oid = c.relnamespace
+         WHERE n.nspname = 'public'
+           AND c.relname IN ('whatsapp_sender_links', 'whatsapp_inbound_messages')
+         ORDER BY p.polname
+      `),
+    );
+    expect(policyRows).toHaveLength(2);
+    for (const p of policyRows) {
+      expect(p.using_expr).toContain('app.current_company_id()');
+      expect(p.using_expr).toContain('false');
+      expect(p.check_expr).toContain('app.current_company_id()');
+      expect(p.check_expr).toContain('false');
+    }
+
     await expect(t.asUser(a.as('owner'), (q) => q('SELECT * FROM public.whatsapp_sender_links'))).rejects.toMatchObject({
       code: '42501',
     });
@@ -128,7 +174,10 @@ describe('1580_capture_whatsapp — schema, RLS, and ACLs', () => {
     }
 
     const authFns = [
+      'auth.whatsapp_verify_link(text,text)',
       'auth.whatsapp_resolve_sender(text)',
+      'auth.whatsapp_check_quota(uuid,uuid)',
+      'auth.whatsapp_record_drop(text,uuid)',
       'auth.whatsapp_message_seen(text)',
       'auth.whatsapp_upload_key(uuid,uuid,uuid,text)',
       'auth.whatsapp_register_file(uuid,uuid,uuid,text,integer,text,uuid)',
@@ -147,11 +196,12 @@ describe('1580_capture_whatsapp — schema, RLS, and ACLs', () => {
   });
 });
 
-describe('1580_capture_whatsapp — sender links, uniqueness, permissions, and audit', () => {
+describe('1580_capture_whatsapp — proof of ownership, uniqueness, permissions, and audit', () => {
   const phone1 = '+212612345678';
   const phone2 = '+212698765432';
+  let issuedCodeA = '';
 
-  it('enforces owner or inbox.manage and blocks AI channel via payroll wall', async () => {
+  it('enforces owner or inbox.manage, blocks AI channel via payroll wall, and creates PENDING links only', async () => {
     // Non-manager (ventes) is refused
     await expect(
       t.asUser(a.as('ventes'), (q) =>
@@ -172,20 +222,45 @@ describe('1580_capture_whatsapp — sender links, uniqueness, permissions, and a
       /ai_channel_denied|forbidden_role/,
     );
 
-    // Owner binds phone1 to ventes member in company A
+    // Owner creates a PENDING link (never verified/active until phone proves ownership!)
     const [created] = await t.asUser(a.as('owner'), (q) =>
-      q<{ r: { userId: string; phoneE164: string; active: boolean } }>(
-        'SELECT app.whatsapp_sender_link_set($1::uuid, $2::text) AS r',
-        [a.co.userIds.ventes, phone1],
-      ),
+      q<{
+        r: {
+          userId: string;
+          phoneE164: string;
+          status: string;
+          active: boolean;
+          verifyCode: string;
+          verifyExpiresAt: string;
+          verifiedAt: string | null;
+        };
+      }>('SELECT app.whatsapp_sender_link_set($1::uuid, $2::text) AS r', [a.co.userIds.ventes, phone1]),
     );
-    expect(created!.r).toMatchObject({ userId: a.co.userIds.ventes, phoneE164: phone1, active: true });
+    expect(created!.r).toMatchObject({
+      userId: a.co.userIds.ventes,
+      phoneE164: phone1,
+      status: 'pending',
+      active: false,
+      verifiedAt: null,
+    });
+    expect(created!.r.verifyCode).toMatch(/^MOSAID-[0-9A-F]{8}$/);
+    expect(Date.parse(created!.r.verifyExpiresAt)).toBeGreaterThan(Date.now());
+    issuedCodeA = created!.r.verifyCode;
 
-    // Admin (inbox.manage) can also list
+    // Pending link CANNOT receive documents (resolves to empty!)
+    const pendingResolved = await asAuth((q) =>
+      q('SELECT * FROM auth.whatsapp_resolve_sender($1::text)', [phone1]),
+    );
+    expect(pendingResolved).toEqual([]);
+
+    // Admin (inbox.manage) can also list (and verify_code_hash is NEVER exposed)
     const adminList = await t.asUser(a.as('admin'), (q) =>
-      q<{ r: { phoneE164: string } }>('SELECT app.whatsapp_sender_links_list() AS r'),
+      q<{ r: Record<string, unknown> }>('SELECT app.whatsapp_sender_links_list() AS r'),
     );
     expect(adminList.map((x) => x.r.phoneE164)).toEqual([phone1]);
+    expect(adminList[0]!.r.status).toBe('pending');
+    expect(adminList[0]!.r).not.toHaveProperty('verifyCode');
+    expect(adminList[0]!.r).not.toHaveProperty('verifyCodeHash');
 
     // Invalid E.164 format refused
     await expect(
@@ -213,75 +288,173 @@ describe('1580_capture_whatsapp — sender links, uniqueness, permissions, and a
     expect(listB).toEqual([]);
   });
 
-  it('enforces global active phone uniqueness across companies and allows rebind after revoke', async () => {
-    // Same active phone on another user in company A -> refused
+  it('prevents manager A from hijacking manager B phone (no uniqueness lock on pending) and enforces verification', async () => {
+    // Manager B creates a pending link on the exact same phone1 -> SUCCEEDS (pending is never globally unique or leaking!)
+    const [pendingB] = await t.asUser(b.as('owner'), (q) =>
+      q<{ r: { verifyCode: string; status: string; active: boolean } }>(
+        'SELECT app.whatsapp_sender_link_set($1::uuid, $2::text) AS r',
+        [b.co.userIds.ventes, phone1],
+      ),
+    );
+    expect(pendingB!.r).toMatchObject({ status: 'pending', active: false });
+    const codeB = pendingB!.r.verifyCode;
+
+    // Neither A nor B can receive docs while pending
+    expect(await asAuth((q) => q('SELECT * FROM auth.whatsapp_resolve_sender($1::text)', [phone1]))).toEqual([]);
+
+    // Wrong code -> not_found
+    const [wrongRes] = await asAuth((q) =>
+      q<{ outcome: string; company_id: string | null }>(
+        'SELECT outcome, company_id::text FROM auth.whatsapp_verify_link($1::text, $2::text)',
+        [phone1, sha256Hex('MOSAID-00000000')],
+      ),
+    );
+    expect(wrongRes).toEqual({ outcome: 'not_found', company_id: null });
+
+    // Valid code from a DIFFERENT phone -> not_found
+    const [wrongPhone] = await asAuth((q) =>
+      q<{ outcome: string; company_id: string | null }>(
+        'SELECT outcome, company_id::text FROM auth.whatsapp_verify_link($1::text, $2::text)',
+        [phone2, sha256Hex(issuedCodeA)],
+      ),
+    );
+    expect(wrongPhone).toEqual({ outcome: 'not_found', company_id: null });
+
+    // Expired code -> expired
+    const [expLink] = await t.asUser(a.as('owner'), (q) =>
+      q<{ r: { verifyCode: string } }>('SELECT app.whatsapp_sender_link_set($1::uuid, $2::text) AS r', [
+        a.co.userIds.owner,
+        phone2,
+      ]),
+    );
+    await t.asAdmin((q) =>
+      q(
+        `UPDATE public.whatsapp_sender_links
+            SET verify_expires_at = now() - interval '1 minute'
+          WHERE company_id = $1::uuid AND user_id = $2::uuid AND phone_e164 = $3::text`,
+        [a.co.companyId, a.co.userIds.owner, phone2],
+      ),
+    );
+    const [expiredRes] = await asAuth((q) =>
+      q<{ outcome: string; company_id: string | null }>(
+        'SELECT outcome, company_id::text FROM auth.whatsapp_verify_link($1::text, $2::text)',
+        [phone2, sha256Hex(expLink!.r.verifyCode)],
+      ),
+    );
+    expect(expiredRes).toEqual({ outcome: 'expired', company_id: null });
+
+    // Manager B verifies with B's code -> flips to verified & active (clears code hash & expiry)
+    const [verifiedB] = await asAuth((q) =>
+      q<{ outcome: string; company_id: string | null; user_id: string | null }>(
+        'SELECT outcome, company_id::text, user_id::text FROM auth.whatsapp_verify_link($1::text, $2::text)',
+        [phone1, sha256Hex(codeB)],
+      ),
+    );
+    expect(verifiedB).toEqual({
+      outcome: 'verified',
+      company_id: b.co.companyId,
+      user_id: b.co.userIds.ventes,
+    });
+
+    // Replaying B's one-time code -> not_found
+    const [replayB] = await asAuth((q) =>
+      q<{ outcome: string }>(
+        'SELECT outcome FROM auth.whatsapp_verify_link($1::text, $2::text)',
+        [phone1, sha256Hex(codeB)],
+      ),
+    );
+    expect(replayB).toEqual({ outcome: 'not_found' });
+
+    // Even if A somehow possessed A's valid pending code, verifying fails with already_verified_elsewhere (no tenant leak!)
+    const [hijackAttempt] = await asAuth((q) =>
+      q<{ outcome: string; company_id: string | null; user_id: string | null }>(
+        'SELECT outcome, company_id::text, user_id::text FROM auth.whatsapp_verify_link($1::text, $2::text)',
+        [phone1, sha256Hex(issuedCodeA)],
+      ),
+    );
+    expect(hijackAttempt).toEqual({ outcome: 'already_verified_elsewhere', company_id: null, user_id: null });
+
+    // phone1 routes strictly to company B
+    const [resolvedB] = await asAuth((q) =>
+      q<{ company_id: string; user_id: string }>(
+        'SELECT company_id::text, user_id::text FROM auth.whatsapp_resolve_sender($1::text)',
+        [phone1],
+      ),
+    );
+    expect(resolvedB).toEqual({ company_id: b.co.companyId, user_id: b.co.userIds.ventes });
+
+    // Company A cannot revoke company B's link
     await expect(
       t.asUser(a.as('owner'), (q) =>
-        q('SELECT app.whatsapp_sender_link_set($1::uuid, $2::text)', [a.co.userIds.owner, phone1]),
-      ),
-    ).rejects.toThrow(/phone_already_linked/);
-
-    // Same active phone in company B -> refused without leaking company A
-    await expect(
-      t.asUser(b.as('owner'), (q) =>
-        q('SELECT app.whatsapp_sender_link_set($1::uuid, $2::text)', [b.co.userIds.ventes, phone1]),
-      ),
-    ).rejects.toThrow(/phone_already_linked/);
-
-    // Company B cannot revoke company A's link
-    await expect(
-      t.asUser(b.as('owner'), (q) =>
-        q('SELECT app.whatsapp_sender_link_revoke($1::uuid, $2::text)', [a.co.userIds.ventes, phone1]),
+        q('SELECT app.whatsapp_sender_link_revoke($1::uuid, $2::text)', [b.co.userIds.ventes, phone1]),
       ),
     ).rejects.toThrow(/not_found/);
 
-    // Company A revokes phone1 (idempotent second revoke also succeeds)
-    await t.asUser(a.as('owner'), (q) =>
-      q('SELECT app.whatsapp_sender_link_revoke($1::uuid, $2::text)', [a.co.userIds.ventes, phone1]),
-    );
-    await t.asUser(a.as('owner'), (q) =>
-      q('SELECT app.whatsapp_sender_link_revoke($1::uuid, $2::text)', [a.co.userIds.ventes, phone1]),
-    );
-
-    // Revoked phone resolves to empty
-    const resolvedRevoked = await asAuth((q) =>
-      q('SELECT * FROM auth.whatsapp_resolve_sender($1::text)', [phone1]),
-    );
-    expect(resolvedRevoked).toEqual([]);
-
-    // Now company B can bind phone1 cleanly
-    await t.asUser(b.as('owner'), (q) =>
-      q('SELECT app.whatsapp_sender_link_set($1::uuid, $2::text)', [b.co.userIds.ventes, phone1]),
-    );
-
-    // Company A trying to re-activate its old row fails because company B owns the active slot
-    await expect(
-      t.asUser(a.as('owner'), (q) =>
-        q('SELECT app.whatsapp_sender_link_set($1::uuid, $2::text)', [a.co.userIds.ventes, phone1]),
-      ),
-    ).rejects.toThrow(/phone_already_linked/);
-
-    // Clean up: revoke B, rebind A for subsequent ingest tests
+    // Company B revokes phone1 (idempotent second revoke also succeeds)
     await t.asUser(b.as('owner'), (q) =>
       q('SELECT app.whatsapp_sender_link_revoke($1::uuid, $2::text)', [b.co.userIds.ventes, phone1]),
     );
-    await t.asUser(a.as('owner'), (q) =>
-      q('SELECT app.whatsapp_sender_link_set($1::uuid, $2::text)', [a.co.userIds.ventes, phone1]),
+    await t.asUser(b.as('owner'), (q) =>
+      q('SELECT app.whatsapp_sender_link_revoke($1::uuid, $2::text)', [b.co.userIds.ventes, phone1]),
+    );
+
+    // Revoked phone resolves to empty
+    expect(await asAuth((q) => q('SELECT * FROM auth.whatsapp_resolve_sender($1::text)', [phone1]))).toEqual([]);
+
+    // Now A's still-unexpired pending code can verify cleanly
+    const [verifiedA] = await asAuth((q) =>
+      q<{ outcome: string; company_id: string | null; user_id: string | null }>(
+        'SELECT outcome, company_id::text, user_id::text FROM auth.whatsapp_verify_link($1::text, $2::text)',
+        [phone1, sha256Hex(issuedCodeA)],
+      ),
+    );
+    expect(verifiedA).toEqual({
+      outcome: 'verified',
+      company_id: a.co.companyId,
+      user_id: a.co.userIds.ventes,
+    });
+
+    // Disabled membership MUST be rejected by whatsapp_resolve_sender
+    await t.asAdmin((q) =>
+      q('UPDATE public.memberships SET active = false WHERE company_id = $1::uuid AND user_id = $2::uuid', [
+        a.co.companyId,
+        a.co.userIds.ventes,
+      ]),
+    );
+    expect(await asAuth((q) => q('SELECT * FROM auth.whatsapp_resolve_sender($1::text)', [phone1]))).toEqual([]);
+    await t.asAdmin((q) =>
+      q('UPDATE public.memberships SET active = true WHERE company_id = $1::uuid AND user_id = $2::uuid', [
+        a.co.companyId,
+        a.co.userIds.ventes,
+      ]),
+    );
+
+    // Disabled user MUST also be rejected by whatsapp_resolve_sender
+    await t.asAdmin((q) =>
+      q('UPDATE public.users SET active = false WHERE id = $1::uuid', [a.co.userIds.ventes]),
+    );
+    expect(await asAuth((q) => q('SELECT * FROM auth.whatsapp_resolve_sender($1::text)', [phone1]))).toEqual([]);
+    await t.asAdmin((q) =>
+      q('UPDATE public.users SET active = true WHERE id = $1::uuid', [a.co.userIds.ventes]),
     );
   });
 
-  it('masks phone_e164 in audit_log (never stores raw number)', async () => {
+  it('masks phone_e164 and never stores verify_code_hash or raw verify code in audit_log', async () => {
     const logs = await t.asAdmin((q) =>
       q<{ action: string; new_row: Record<string, unknown> }>(
         `SELECT action, new_row FROM public.audit_log WHERE table_name = 'whatsapp_sender_links' ORDER BY id`,
       ),
     );
-    expect(logs.length).toBeGreaterThanOrEqual(3);
+    expect(logs.length).toBeGreaterThanOrEqual(4);
     for (const row of logs) {
       const serialized = JSON.stringify(row.new_row);
       expect(serialized).not.toContain(phone1);
-      expect(row.new_row.phone_masked).toBe('***5678');
+      expect(serialized).not.toContain(issuedCodeA);
+      expect(serialized).not.toContain(sha256Hex(issuedCodeA));
+      expect(row.new_row).not.toHaveProperty('verify_code_hash');
+      expect(row.new_row.phone_masked).toMatch(/^\*\*\*[0-9]{4}$/);
       expect(typeof row.new_row.phone_sha256_prefix).toBe('string');
+      expect(['pending', 'verified', 'revoked']).toContain(row.new_row.status);
     }
   });
 });
@@ -290,9 +463,7 @@ describe('1580_capture_whatsapp — fail-closed before 1579 and full ingest afte
   const senderPhone = '+212611223344';
 
   it('fails closed (capture_on = false, capture_off) when 1579 columns are absent', async () => {
-    await t.asUser(a.as('owner'), (q) =>
-      q('SELECT app.whatsapp_sender_link_set($1::uuid, $2::text)', [a.co.userIds.ventes, senderPhone]),
-    );
+    await linkAndVerify(a.as('owner'), a.co.userIds.ventes, senderPhone);
     const [resolved] = await asAuth((q) =>
       q<{ company_id: string; user_id: string; capture_on: boolean }>(
         'SELECT company_id::text, user_id::text, capture_on FROM auth.whatsapp_resolve_sender($1::text)',
@@ -441,21 +612,30 @@ describe('1580_capture_whatsapp — fail-closed before 1579 and full ingest afte
     );
     expect(visibleToAi).toEqual([]);
 
-    // SHA-256 duplicate file -> needs_check / duplicate
+    // SHA-256 duplicate file with capture_mode = NULL (standard inbox triage) -> needs_check / duplicate
     const fileDup = await registerWaFile(a.co.companyId, a.co.userIds.ventes, 'a1');
     const [itemDup] = await asAuth((q) =>
       q<{ id: string }>(
         'SELECT auth.whatsapp_ingest_once($1::text, $2::uuid, $3::uuid, $4::uuid, $5::text, $6::text)::text AS id',
-        ['wamid.test.002', a.co.companyId, a.co.userIds.ventes, fileDup, 'receipt', null],
+        ['wamid.test.002', a.co.companyId, a.co.userIds.ventes, fileDup, null, null],
       ),
     );
     const [dupRow] = await t.asAdmin((q) =>
-      q<{ status: string; check_reason: string; duplicate_of: string }>(
-        `SELECT status, check_reason, duplicate_of::text FROM public.inbox_items WHERE id = $1::uuid`,
+      q<{ status: string; check_reason: string; duplicate_of: string; capture_mode: string | null }>(
+        `SELECT status, check_reason, duplicate_of::text, capture_mode FROM public.inbox_items WHERE id = $1::uuid`,
         [itemDup!.id],
       ),
     );
-    expect(dupRow).toEqual({ status: 'needs_check', check_reason: 'duplicate', duplicate_of: item1!.id });
+    expect(dupRow).toEqual({ status: 'needs_check', check_reason: 'duplicate', duplicate_of: item1!.id, capture_mode: null });
+
+    // Pre-download quota check is 'ok' before hitting 30/hr
+    const [qOk] = await asAuth((q) =>
+      q<{ s: string }>('SELECT auth.whatsapp_check_quota($1::uuid, $2::uuid) AS s', [
+        a.co.companyId,
+        a.co.userIds.ventes,
+      ]),
+    );
+    expect(qOk?.s).toBe('ok');
 
     // Rate limit: 30 captures/hour per user (we already have 2 items in the last hour -> add 28 more -> 31st fails)
     await t.asAdmin((q) =>
@@ -466,6 +646,19 @@ describe('1580_capture_whatsapp — fail-closed before 1579 and full ingest afte
         [a.co.companyId, a.co.userIds.ventes],
       ),
     );
+    const [qUser] = await asAuth((q) =>
+      q<{ s: string }>('SELECT auth.whatsapp_check_quota($1::uuid, $2::uuid) AS s', [
+        a.co.companyId,
+        a.co.userIds.ventes,
+      ]),
+    );
+    expect(qUser?.s).toBe('user_hour_limit');
+    await asAuth((q) => q('SELECT auth.whatsapp_record_drop($1::text, $2::uuid)', ['wamid.drop.031', a.co.companyId]));
+    const [dropSeen] = await asAuth((q) =>
+      q<{ s: boolean }>('SELECT auth.whatsapp_message_seen($1::text) AS s', ['wamid.drop.031']),
+    );
+    expect(dropSeen?.s).toBe(true);
+
     const fileLimit = await registerWaFile(a.co.companyId, a.co.userIds.ventes, 'f31');
     await expect(
       asAuth((q) =>
@@ -489,9 +682,14 @@ describe('1580_capture_whatsapp — fail-closed before 1579 and full ingest afte
         [a.co.companyId, a.co.userIds.owner],
       ),
     );
-    await t.asUser(a.as('owner'), (q) =>
-      q('SELECT app.whatsapp_sender_link_set($1::uuid, $2::text)', [a.co.userIds.owner, '+212655443322']),
+    await linkAndVerify(a.as('owner'), a.co.userIds.owner, '+212655443322');
+    const [qCo] = await asAuth((q) =>
+      q<{ s: string }>('SELECT auth.whatsapp_check_quota($1::uuid, $2::uuid) AS s', [
+        a.co.companyId,
+        a.co.userIds.owner,
+      ]),
     );
+    expect(qCo?.s).toBe('company_day_limit');
     const fileCoLimit = await registerWaFile(a.co.companyId, a.co.userIds.owner, 'f301');
     await expect(
       asAuth((q) =>
