@@ -26,8 +26,8 @@ export interface KanbanViewDef<T extends OpDef = OpDef> {
   subtitle: (row: RowOf<T>) => string;
   /** A thin bar under the title: the server's progress in basis points (0..10000) and its words ("40 %"); null = no bar. */
   progress?: (row: RowOf<T>) => { bp: number; text: string; label: string } | null;
-  /** Bottom end: the status pill. */
-  badge?: (row: RowOf<T>) => { tone: BadgeTone; s?: Status; labelKey: LabelKey };
+  /** Bottom end (product cards: under the lines): the status pill, or nothing. */
+  badge?: (row: RowOf<T>) => { tone: BadgeTone; s?: Status; labelKey: LabelKey } | undefined;
   /** The activity clock of line 2: the row's activityState from the list op (none / overdue / today / planned). */
   activity?: (row: RowOf<T>) => string;
   /**

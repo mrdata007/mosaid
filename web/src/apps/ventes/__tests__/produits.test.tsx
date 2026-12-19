@@ -19,6 +19,7 @@ import { salesServer } from '../fixtures';
 import { catalogChanges, changedFields, PRODUIT_FORM, toDraft, type Product } from '../produits.form';
 import { answerProducts, demoProducts, productsServer } from '../produits.fixtures';
 import { photoUrl } from '../produits.values';
+import { PRODUITS_KANBAN, type ProductRow } from '../produits.list';
 
 const VIEWS: ViewRenderers = {
   list: (p) => <ListView {...p} />,
@@ -101,6 +102,13 @@ describe('Produits kanban / list (V-10)', () => {
     // Catalogue editors can create even when the company has no product photos.
     expect(card.querySelector('.o-kanban__star')).toBeNull();
     expect(screen.getByRole('link', { name: 'Nouveau' })).toHaveAttribute('href', '/a/ventes/produits/new');
+  });
+
+  it('kanban card: nothing in stock shows a red square and "Rupture", stocked cards no chip', () => {
+    const badge = PRODUITS_KANBAN.badge!;
+    expect(badge({ usableQtyBase: '0.000' } as ProductRow)).toEqual({ tone: 'danger', s: 'danger', labelKey: 'ventes:stockZero' });
+    expect(badge({ usableQtyBase: '-1.000' } as ProductRow)).toBeDefined();
+    expect(badge({ usableQtyBase: '2.000' } as ProductRow)).toBeUndefined();
   });
 
   it('kanban card: the sale price only with sale_prices.view', async () => {

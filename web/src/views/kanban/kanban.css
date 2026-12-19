@@ -308,6 +308,11 @@
   padding: 0;
 }
 
+.o-kanban .o-kanban__details--image .o-kanban__badge {
+  align-self: flex-start;
+  margin-inline-start: 0;
+}
+
 .o-kanban__title--wrap {
   margin-block-start: 0;
   padding-block-end: 0;
