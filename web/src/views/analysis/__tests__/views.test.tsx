@@ -139,6 +139,17 @@ describe('graph (W14)', () => {
     await waitFor(() => expect(charts.at(-1)!.values).toEqual(sums.cells.map((c) => c.ttcCentimes).sort((a, b) => b - a)));
   });
 
+  it('on a phone the chart options are one worded menu, not icon buttons', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(width < 48em)', media: query, addEventListener: () => {}, removeEventListener: () => {} }));
+    const { user } = renderView('/a/ventes/devis?view=graph&f=');
+    await screen.findByRole('figure');
+    expect(screen.queryByRole('button', { name: 'Graphique linéaire' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Affichage' }));
+    await user.click(screen.getByRole('menuitemradio', { name: 'Graphique linéaire' }));
+    await waitFor(() => expect(charts.at(-1)?.type).toBe('line'));
+    vi.unstubAllGlobals();
+  });
+
   it('a number search is sent with the filters; the bars are the server answer for it', async () => {
     const { calls } = renderView('/a/ventes/devis?view=graph&f=&q=number:DV-2026-0101');
     const search = { field: 'number' as const, text: 'DV-2026-0101' };

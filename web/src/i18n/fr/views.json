@@ -404,6 +404,7 @@
       "desc": "Décroissant",
       "asc": "Croissant",
       "label": "Graphique",
+      "options": "Affichage",
       "empty": "Aucune donnée à afficher",
       "tooltip": "{{measure}} : {{value}}"
     }

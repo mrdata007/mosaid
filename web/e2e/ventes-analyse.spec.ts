@@ -64,11 +64,15 @@ test('Analyse › Ventes: graph with the reference facets; pivot total = the SQL
   await expect.poll(async () => plain(await page.locator('.o-pivot tbody tr').first().textContent())).toContain(fr(sql(true).ttc));
 });
 
-test('Analyse › Clients opens grouped by Client, sorted descending; removing the facet keeps it removed', async ({ page }) => {
+test('Analyse › Clients opens grouped by Client, sorted descending; removing the facet keeps it removed', async ({ page, isMobile }) => {
   await mockApi(page);
   await page.goto('/a/ventes/analyse-clients');
   await expect(page.locator('.o-facet')).toHaveText(['Date de la commande : 365 derniers jours', 'Client']);
-  await expect(page.getByRole('button', { name: 'Décroissant' })).toHaveAttribute('aria-pressed', 'true');
+  if (isMobile) {
+    await page.getByRole('button', { name: 'Affichage' }).click();
+    await expect(page.getByRole('menuitemcheckbox', { name: 'Décroissant' })).toHaveAttribute('aria-checked', 'true');
+    await page.keyboard.press('Escape');
+  } else await expect(page.getByRole('button', { name: 'Décroissant' })).toHaveAttribute('aria-pressed', 'true');
   await expect(page.locator('.o-graph-bars li').first()).toBeVisible();
   await page.getByRole('button', { name: 'Supprimer Client' }).click();
   await expect(page.locator('.o-facet')).toHaveText(['Date de la commande : 365 derniers jours']);

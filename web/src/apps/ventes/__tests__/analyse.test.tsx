@@ -148,6 +148,8 @@ describe('Analyse des ventes (V-13)', () => {
   it('graph: a single month shows its SQL total directly; the facets stay when the view changes', async () => {
     const { user, calls, router } = renderAt('/a/ventes/analyse-ventes');
     const summary = (await screen.findByText(/octobre 2026/)).closest('.o-graph-summary')!;
+    // no chart, so no chart buttons
+    expect(screen.queryByRole('button', { name: 'Graphique à barres' })).toBeNull();
     expect(summary).toHaveTextContent(cell(sqlSum({ from: '2025-11-18', to: '2026-11-18' }).ht));
     expect(charts).toHaveLength(0);
     expect(calls()[0]).toMatchObject({ rows: 'month', filters: ['open', 'closed'], dateFrom: '2025-11-18' });
