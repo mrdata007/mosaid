@@ -247,6 +247,11 @@ export const PLAN_WRITE_OPS: readonly string[] = [
   'inbox_links.revoke',
   'inbox_links.rotate',
   'company.set_inbox_public',
+  // Capture (1579)
+  'company.set_capture',
+  'capture.upload',
+  'capture.approve',
+  'capture.reject',
   'instrument_books.create',
   'invoices.cancel_draft',
   'invoices.create',

@@ -519,6 +519,7 @@ describe('router', () => {
         agent_plan: ['google'],
         agent_summary: ['google'],
         doc_extract: ['google_interactions', 'anthropic', 'bedrock'],
+        capture_read: ['google'],
       });
       // Bedrock exactly where Anthropic is (Claude through Bedrock), nowhere else.
       for (const w of WORKFLOWS) expect(APPROVED[w].includes('bedrock'), w).toBe(APPROVED[w].includes('anthropic'));
@@ -588,7 +589,7 @@ describe('router', () => {
 
     it('the leave allow-list is the existing one: the AI tasks the database caps, plus public notices', () => {
       expect(Object.keys(MAY_LEAVE).sort()).toEqual([...WORKFLOWS].sort());
-      expect(WORKFLOWS.filter((w) => MAY_LEAVE[w]).sort()).toEqual(['actions_read', 'agent_plan', 'agent_route', 'agent_summary', 'doc_extract', 'inbox_read', 'notice_parse', 'tender_advice', 'tender_read', 'text_chat', 'voice_chat']);
+      expect(WORKFLOWS.filter((w) => MAY_LEAVE[w]).sort()).toEqual(['actions_read', 'agent_plan', 'agent_route', 'agent_summary', 'capture_read', 'doc_extract', 'inbox_read', 'notice_parse', 'tender_advice', 'tender_read', 'text_chat', 'voice_chat']);
       expect(Object.isFrozen(MAY_LEAVE)).toBe(true);
     });
   });

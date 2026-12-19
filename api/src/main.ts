@@ -4,12 +4,14 @@ import { pgPool } from './db.js';
 import { realModelClient } from './ai/anthropic.js';
 import { aiChannel } from './ai/channel.js';
 import { realGeminiClient } from './ai/gemini.js';
+import { realGoogleAdapter } from './ai/router/adapters/google.js';
 import { checkMasterKey } from './files/keycheck.js';
 import { assertPasswordHashingWorks } from './auth/password.js';
 import { devLogRecoverySender } from './auth/recovery.js';
 import { httpRecoverySender } from './auth/recovery-http.js';
 import { diskStore } from './files/store.js';
 import { ModelDocReader, READER_GEMINI_MODEL } from './inbox/model-reader.js';
+import { CAPTURE_FALLBACK_MODEL, CAPTURE_PRIMARY_MODEL, FakeCaptureReader, ModelCaptureReader } from './inbox/capture-reader.js';
 import { FakeDocReader } from './inbox/reader.js';
 import { startInboxGateWorker } from './inbox/gate-worker.js';
 import { startInboxWorker } from './inbox/worker.js';
@@ -93,16 +95,29 @@ const inboxReader =
           })
         : null;
 console.log(`inbox_reader: ${inboxReader ? config.inboxReader : 'off'}`);
+// Capture reader (1579): default off; 'fake' refused in production; 'gemini' = Helium primary + Hydrogen low fallback.
+const captureAdapter = config.captureReader === 'gemini' && config.geminiApiKey ? realGoogleAdapter(config.geminiApiKey) : null;
+const captureReader =
+  config.captureReader === 'fake'
+    ? new FakeCaptureReader()
+    : captureAdapter
+      ? new ModelCaptureReader(captureAdapter, {
+          model: CAPTURE_PRIMARY_MODEL,
+          backup: new ModelCaptureReader(captureAdapter, { model: CAPTURE_FALLBACK_MODEL, isFallback: true }),
+        })
+      : null;
+console.log(`capture_reader: ${captureReader ? config.captureReader : 'off'}`);
 // 0206: yes / no flags for the admin dashboard's health page (never a key or a value). Not awaited
 // before listening, and a failure only logs its kind: the customer API starts anyway. The inbox
 // flag is the reader actually running ('claude' without a key runs no reader -> 'off').
 void reportServerFlagsSafely(db, serverFlagsOf({ recovery: config.recovery, aiClient, inboxReader: inboxReader ? config.inboxReader : 'off' }), (m) => app.log.warn(m));
-const stopInbox = inboxReader
-  ? aiChannel(startInboxWorker)(
-      { pool: db, files: diskStore(config.filesDir), masterKey: config.filesMasterKey ?? null, reader: inboxReader, log: app.log },
-      config.inboxPollMs ?? 5000,
-    )
-  : null;
+const stopInbox =
+  inboxReader || captureReader
+    ? aiChannel(startInboxWorker)(
+        { pool: db, files: diskStore(config.filesDir), masterKey: config.filesMasterKey ?? null, reader: inboxReader, captureReader, log: app.log },
+        config.inboxPollMs ?? 5000,
+      )
+    : null;
 // W5-5b (1222): the local RH gatekeeper (no AI model) on its own timer, reader on or off, and OUTSIDE
 // aiChannel: filing an RH document is refused on the AI channel. Needs the files key to read pages.
 const stopInboxGate = config.filesMasterKey
