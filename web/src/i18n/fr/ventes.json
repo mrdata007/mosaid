@@ -1569,14 +1569,14 @@
         "role": "Rôle",
         "scope": "Clients vus",
         "person": "Personne",
-        "own": "Réglage propre",
-        "effective": "Effectif"
+        "own": "Son réglage",
+        "effective": "Il voit"
       },
       "scope": {
         "own": "Ses clients",
         "all": "Tous les clients"
       },
-      "notSet": "Non réglé",
+      "notSet": "Par défaut",
       "fromRole": "Comme son rôle",
       "emptyRoles": "Aucun rôle.",
       "emptyPeople": "Aucune personne."
