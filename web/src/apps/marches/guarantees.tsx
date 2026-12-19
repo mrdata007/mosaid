@@ -80,6 +80,8 @@ export const GUARANTEES_LIST = defineList({
     { id: 'amount', labelKey: mk('guarantees.amount'), widget: 'money', value: (r: GRow) => r.amountCentimes, sort: 'amount', width: 140 },
     { id: 'status', labelKey: mk('guarantees.status'), widget: 'badge', value: (r: GRow) => r.status, badge: statusBadge, width: 150 },
   ] as ColumnDef<GRow>[],
+  // D33, phone: one labelled column per card, reference, client, amount and status first.
+  phoneOrder: ['tender', 'buyer', 'amount', 'status'],
   search: {
     filters: [
       { id: 'to_set_up', labelKey: mk('guaranteeStatus.a_constituer'), group: 1 },
