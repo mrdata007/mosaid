@@ -71,13 +71,19 @@ const late = (r: { overdueDays: number | null }) => r.overdueDays !== null && r.
 const lateTitle = (r: BillRow) => late(r) && r.kind !== 'opening' && r.number !== null;
 const draftRow = (r: BillRow) => r.status === 'proposed' || r.status === 'needs_check';
 
+/** The supplier's reference, unless it already stands as the bill's number (said once). */
+const otherRef = (r: BillRow) => {
+  const ref = r.supplierRef ?? r.openingRef ?? null;
+  return ref?.trim() === billNumber(r) ? null : ref;
+};
+
 function billsListDef(kind: 'invoices' | 'credit_notes') {
   const columns: ColumnDef<BillRow>[] = [
     { id: 'number', labelKey: b('columns.number'), widget: 'text', value: (r) => billNumber(r), strong: true, width: 139, danger: lateTitle, info: draftRow },
     { id: 'supplier', labelKey: b('columns.supplier'), widget: 'text', value: (r) => r.supplierName, sort: 'supplier', grow: true, info: draftRow },
-    { id: 'invoiceDate', labelKey: 'compta:journal.date', widget: 'date', value: (r) => r.invoiceDate, sort: 'date', optional: 'show', width: 125, info: draftRow },
+    { id: 'invoiceDate', labelKey: 'compta:journal.date', widget: 'date', value: (r) => r.invoiceDate, sort: 'date', optional: 'show', width: 125, info: draftRow, phoneLabel: true },
     { id: 'dueDate', labelKey: 'compta:journal.dueDate', widget: 'text', value: dueCell, sort: 'due', priority: 2, optional: 'show', width: 120, danger: late, info: draftRow },
-    { id: 'reference', labelKey: b('columns.reference'), widget: 'text', priority: 1, value: (r) => r.supplierRef ?? r.openingRef ?? null, optional: 'show', width: 84, info: draftRow },
+    { id: 'reference', labelKey: b('columns.reference'), widget: 'text', priority: 1, value: otherRef, optional: 'show', width: 84, info: draftRow },
     // Mosaid: "Sans pièce" until the scan is attached (Ali 2026-11-18)
     { id: 'file', labelKey: b('columns.file'), widget: 'badge', priority: 1, value: (r) => (r.withoutFile ? 'sans' : null), badge: (r) => (r.withoutFile ? SANS_PIECE : null), optional: 'show', width: 100 },
     { id: 'vat', labelKey: b('columns.vat'), widget: 'money', value: (r) => r.kind === 'opening' ? null : r.vatCentimes, optional: 'hide', width: 111, info: draftRow },

@@ -20,7 +20,7 @@ import { ListView } from '../../../views/list/ListView';
 import { chatterServer } from '../../chatter-fixtures';
 import { companyServer } from '../../fixtures';
 import { salesServer } from '../../ventes/fixtures';
-import { billActions, billBanner, billDraft, checkReasonText, billHeaderInput, billLinesInput, billLinesUnchanged, billUpdateLines, lineTtcCentimes } from '../fournisseurs';
+import { billActions, billBanner, billDraft, checkReasonText, billHeaderInput, billLinesInput, billLinesUnchanged, billUpdateLines, FACTURES_FOURNISSEURS_LIST, lineTtcCentimes } from '../fournisseurs';
 import { receiveLocationOf } from '../bills.dialogs';
 import { art193Warns, billId, comptaServer, demoBills, fileUploadRoute, FORM_BILLS, supplierId, type DemoBill } from '../fixtures';
 import { billNumber } from '../money';
@@ -53,6 +53,15 @@ function renderAt(path: string, opts: { permissions?: string[]; first?: FixtureE
 const bill = (n: keyof typeof FORM_BILLS) => demoBills().find((x) => x.id === FORM_BILLS[n])!;
 
 describe('bill rules', () => {
+  it('list: the reference is said once, and the invoice date keeps its label on a phone card', () => {
+    const column = (id: string) => FACTURES_FOURNISSEURS_LIST.columns.find((c) => c.id === id)!;
+    const row = { kind: 'invoice', status: 'rejected', number: null, year: null, supplierRef: 'F-229', openingRef: null };
+    const reference = (r: object) => column('reference').value(r as never);
+    expect(reference(row)).toBeNull();
+    expect(reference({ ...row, status: 'proposed' })).toBe('F-229');
+    expect(reference({ ...row, status: 'confirmed', number: 1, year: 2026 })).toBe('F-229');
+    expect(column('invoiceDate').phoneLabel).toBe(true);
+  });
   it('banner: sans pièce, waiting, approved, the owner\'s own approval, content changed', () => {
     expect(billBanner(bill('sansPiece'))!.labelKey).toBe('compta:bills.banner.sansPiece');
     expect(billBanner(bill('waiting'))!.text).toBe('Sans pièce · en attente du Vérificateur (demandé par Samir Démo).');
