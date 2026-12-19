@@ -638,13 +638,13 @@ function LineRow({
       <label className="o-new-invoice__cell">
         {cell('description')}
         <input className="o-field__input" aria-label={name('description')} {...a11y('description')} value={line.description} maxLength={300} disabled={disabled} onChange={(e) => onChange({ description: e.target.value, descriptionKept: false })} />
-        {message('description')}
       </label>
+      {message('description')}
       <label className="o-new-invoice__cell">
         {cell('qty')}
         <input className="o-field__input o-new-invoice__num" inputMode="decimal" aria-label={name('qty')} {...a11y('qty')} value={line.qty} disabled={disabled} onChange={(e) => onChange({ qty: e.target.value })} />
-        {message('qty')}
       </label>
+      {message('qty')}
       <label className="o-new-invoice__cell">
         {cell('unit')}
         <select className="o-field__input" aria-label={name('unit')} value={line.unitId ?? ''} disabled={disabled} onChange={(e) => onChange({ unitId: e.target.value || null })}>
@@ -659,8 +659,8 @@ function LineRow({
       <label className="o-new-invoice__cell">
         {cell('price')}
         <input className="o-field__input o-new-invoice__num" inputMode="decimal" aria-label={name('price')} {...a11y('price')} value={line.price} disabled={disabled} onChange={(e) => onChange({ price: e.target.value })} />
-        {message('price')}
       </label>
+      {message('price')}
       <label className="o-new-invoice__cell">
         {cell('vat')}
         <select className="o-field__input" aria-label={name('vat')} {...a11y('vat')} value={line.vatRateBp ?? ''} disabled={disabled} onChange={(e) => onChange({ vatRateBp: e.target.value || null })}>
@@ -671,14 +671,14 @@ function LineRow({
             </option>
           ))}
         </select>
-        {message('vat')}
       </label>
+      {message('vat')}
       {onRemove && !disabled ? (
-        <button type="button" className="o-link" aria-label={name('remove')} onClick={onRemove}>
+        <button type="button" className="o-link o-new-invoice__remove" aria-label={name('remove')} onClick={onRemove}>
           {label(k('remove'))}
         </button>
       ) : (
-        <span />
+        <span className="o-new-invoice__remove" />
       )}
       {line.descriptionKept && (
         <p className="o-new-invoice__note" role="note">

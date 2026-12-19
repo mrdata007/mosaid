@@ -194,6 +194,14 @@
   text-align: end;
 }
 
+/* FW1 (MOS-UX-008): each line field's own message. Side by side the columns are too narrow for it: a full-width row
+   under the line (a phone puts it back under its field, below). */
+.o-new-invoice__line > .o-field__error {
+  grid-column: 1 / -1;
+  order: 1;
+  margin: 0;
+}
+
 .o-new-invoice__refusal {
   margin: 0;
   color: var(--o-color-danger);
@@ -231,11 +239,11 @@
     border-block-end: var(--o-hairline) solid var(--o-color-border);
   }
 
-  .o-new-invoice__line > .o-new-invoice__cell:nth-child(-n + 2) {
+  .o-new-invoice__line > .o-new-invoice__cell:nth-of-type(-n + 2) {
     grid-column: span 2;
   }
 
-  .o-new-invoice__line > :nth-child(7) {
+  .o-new-invoice__line > .o-new-invoice__remove {
     grid-column: 1 / -1;
     justify-self: end;
   }
@@ -259,6 +267,12 @@
 
   .o-new-invoice__cell-label {
     display: block;
+  }
+
+  /* one column: each message stays right under its field */
+  .o-new-invoice__line > .o-field__error {
+    order: 0;
+    margin-block-start: calc(var(--mo-s-1) - var(--mo-s-2));
   }
 
   .o-new-invoice__dates {
@@ -331,15 +345,6 @@
   font-style: italic;
 }
 
-/* FW1 (MOS-UX-008): a line field's own message sits under it. */
-.o-new-invoice__cell .o-field__error {
-  margin: 0;
-}
-
-/* A line with a field in error: its fields line up at the top, each message under its own field. */
-.o-new-invoice__line:has([aria-invalid="true"]) {
-  align-items: start;
-}
 
 /* UX-02: live HT / TVA / TTC summary under the lines of "Nouvelle facture". */
 .o-new-invoice__totals {
