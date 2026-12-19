@@ -514,6 +514,9 @@ describe('M-PT-11 Nouveaux journaliers', () => {
     await user.click(within(omar).getByRole('button', { name: 'Refuser' }));
     const dialog = screen.getByRole('dialog', { name: 'Refuser Omar Nouri' });
     await user.click(within(dialog).getByRole('radio', { name: 'Supprimer la CIN' }));
+    // deleting for good: Refuser reads as a danger, not as the normal blue answer
+    expect(within(dialog).getByRole('button', { name: 'Refuser' })).toHaveAttribute('data-destructive', 'true');
+    expect(within(dialog).getByRole('button', { name: 'Refuser' })).toHaveClass('o-btn--secondary');
     await user.type(within(dialog).getByLabelText('Motif'), 'Faux papiers.');
     await user.click(within(dialog).getByRole('button', { name: 'Refuser' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());

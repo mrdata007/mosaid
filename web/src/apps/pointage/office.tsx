@@ -135,7 +135,7 @@ function ReasonDialog({ title, help, busy, refusal, onSend, onClose, cinChoice =
     onSend(note.trim(), deleteCin);
   };
   return (
-    <Dialog title={title} onClose={onClose} buttons={[{ label: t('office.refuse'), primary: true, disabled: busy, onClick: send }, { label: t('add.cancel'), onClick: onClose }]}>
+    <Dialog title={title} onClose={onClose} buttons={[{ label: t('office.refuse'), primary: !deleteCin, destructive: deleteCin, disabled: busy, onClick: send }, { label: t('add.cancel'), onClick: onClose }]}>
       <div className="o-field o-pt-reason">
         <label className="o-field__label" htmlFor={id}>
           {t('office.reason')}
