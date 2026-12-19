@@ -661,4 +661,13 @@ html[data-customer] .o-verif[data-bureau] .o-verif__waiting { padding-inline: 0;
   .o-verif[data-bureau] .o-verif__list .o-verif__open { font-size: var(--mo-text-lg); }
   .o-verif[data-bureau] .o-verif__list .o-verif__age { margin-block-start: var(--mo-s-2); }
   .o-verif[data-bureau] .o-verif__list .o-verif__bill .mo-money { text-align: start; }
+  /* D08 (visual audit 2026-12-18): a card is one box. The bureau list's row rule (a hairline on every cell from the
+     2nd row on) drew stray lines through the cards, and the check cell's table padding pushed the box against the
+     title. The check now sits inside the card: 4 px + its hit area from the corner, clear of the title. */
+  html[data-customer] .o-verif[data-bureau] .o-verif__list .o-list__row > td { box-shadow: none; }
+  html[data-customer] .o-verif[data-bureau] .o-verif__list tbody .o-list__row > .o-verif__check {
+    inset-inline-start: var(--mo-s-2);
+    inset-block-start: var(--mo-s-2);
+    padding: 0;
+  }
 }

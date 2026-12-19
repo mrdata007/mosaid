@@ -340,10 +340,17 @@ html[data-customer][dir="rtl"] .o-docs[data-bureau="library"] .o-searchview__box
       background: var(--bureau-card);
       box-shadow: var(--bureau-shadow);
       &[aria-selected="true"] { box-shadow: inset 0 0 0 var(--mo-s-1) var(--bureau-link); }
-      > [data-col="name"] { grid-column: 2 / -1; white-space: normal; }
+      /* D07 (visual audit 2026-12-18): the card keeps the same padding on both sides (the shared phone card has none
+         at its start: its check column was the margin); the check sits on the title's line, and every labelled line
+         starts under the title, so the card has one left edge for its text. */
+      padding-inline: var(--mo-s-4);
+      > .o-list__check { grid-area: 1 / 1; align-self: center; }
+      > [data-col="name"] { grid-column: 2 / -1; align-self: center; white-space: normal; }
       > [data-col="tags"]:empty { display: none; }
-      > [data-phone-label] { white-space: normal; flex-wrap: wrap; text-align: end; }
+      > [data-phone-label] { grid-column: 2 / -1; white-space: normal; flex-wrap: wrap; text-align: end; }
     }
+    /* the select-all box is hidden on Documents (library rule above): on a phone it no longer pushes the sort chips in */
+    .o-list[data-phone-cards] > thead th:has(.o-list__select) { display: none; }
     .o-docs__actions .o-btn { flex: 1 1 45%; }
   }
 }

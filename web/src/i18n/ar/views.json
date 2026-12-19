@@ -1,7 +1,6 @@
 {
   "noPhotoMissing": "لا يوجد موظفون بلا صورة",
   "showAllEmployees": "عرض جميع الموظفين",
-  "allInvoices": "الكل",
   "confirmedCount": "الوثائق المؤكدة",
   "numberedOption": "{{label}} ({{n}})",
   "remainingNames": "{{name}} +{{n}}",
@@ -295,7 +294,7 @@
       "number": "الرقم",
       "name": "الاسم",
       "legal_name": "التسمية القانونية",
-      "ice": "ICE",
+      "ice": "التعريف الموحد للمقاولة (ICE)",
       "expected_date": "التاريخ المتوقع",
       "quantity": "الكمية",
       "active": "نشط",

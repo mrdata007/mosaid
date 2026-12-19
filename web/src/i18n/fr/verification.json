@@ -36,7 +36,7 @@
     "allRequesters": "Tout le monde",
     "ages": {
       "all": "Toutes",
-      "today": "Moins de 24 h",
+      "today": "Moins de 24 h",
       "over3": "Plus de 3 jours",
       "over7": "Plus de 7 jours"
     },

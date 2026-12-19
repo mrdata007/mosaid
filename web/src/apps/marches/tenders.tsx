@@ -80,7 +80,7 @@ export const TENDERS_LIST = defineList({
   key: 'marches.tenders',
   rowId: (r: TenderRow) => r.id,
   columns: [
-    { id: 'reference', labelKey: mk('columns.reference'), widget: 'text', value: (r: TenderRow) => r.reference, sort: 'reference', strong: true, width: 130, phoneDetail: TenderRowDetail },
+    { id: 'reference', labelKey: mk('columns.reference'), widget: 'text', value: (r: TenderRow) => r.reference, sort: 'reference', strong: true, width: 130 },
     { id: 'buyer', labelKey: mk('columns.buyer'), widget: 'text', value: (r: TenderRow) => r.buyerName, width: 180 },
     { id: 'object', labelKey: mk('columns.object'), widget: 'text', value: (r: TenderRow) => r.object, grow: true },
     { id: 'deadline', labelKey: mk('columns.deadline'), widget: 'text', value: (r: TenderRow) => localText(r.submissionDeadlineLocal), sort: 'deadline', width: 140 },
@@ -154,16 +154,6 @@ function TenderOverview() {
 
 function TenderListBanner() {
   return <><TenderOverview /><NewTenderHost /></>;
-}
-
-function TenderRowDetail({ row }: { row: TenderRow }) {
-  return (
-    <span className="tender-row-detail">
-      <span className="tender-row-detail__buyer">{row.buyerName}</span>
-      {row.estimateCentimes !== null && <Money centimes={row.estimateCentimes} />}
-      <DeadlineChip daysLeft={row.daysLeft} chip={row.deadlineChip} local={row.submissionDeadlineLocal} />
-    </span>
-  );
 }
 
 function chipText(daysLeft: number | null, chip: TenderRow['deadlineChip']): string {

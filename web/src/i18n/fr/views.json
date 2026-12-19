@@ -1,7 +1,6 @@
 {
   "noPhotoMissing": "Aucun employé sans photo",
   "showAllEmployees": "Voir tous les employés",
-  "allInvoices": "Toutes",
   "confirmedCount": "Pièces confirmées",
   "numberedOption": "{{label}} ({{n}})",
   "remainingNames": "{{name}} +{{n}}",

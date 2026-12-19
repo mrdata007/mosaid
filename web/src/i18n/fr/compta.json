@@ -826,7 +826,7 @@
       "title": "Numéro de facture déjà comptabilisé",
       "body": "Ce fournisseur a déjà une facture comptabilisée avec ce numéro : cette facture ne peut pas être confirmée une deuxième fois. Rien n'a été enregistré.",
       "notice": "Ce numéro existe déjà pour ce fournisseur : facture {{bill}}, comptabilisée.",
-      "way": "Ouvrez la facture existante pour vérifier. S'il s'agit d'une autre facture, corrigez le numéro ; sinon, annulez ce brouillon (bouton « Annuler »).",
+      "way": "Ouvrez la facture existante pour vérifier. S'il s'agit d'une autre facture, corrigez le numéro ; sinon, annulez ce brouillon (bouton « Annuler »).",
       "open": "Ouvrir la facture existante",
       "dated": "du {{date}}",
       "postedHint": "Numéro déjà utilisé pour ce fournisseur : facture {{bill}}, comptabilisée. Cette facture ne pourra pas être confirmée avec ce numéro.",
