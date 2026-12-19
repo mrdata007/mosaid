@@ -199,7 +199,7 @@
         "chatgpt": {
           "open": "الربط بـ ChatGPT",
           "step1": "انقر على «الربط بـ ChatGPT»: تُفتح صفحة Plugins في حسابك على ChatGPT. انقر على «+»، ثم على «Add custom MCP server».",
-          "step2": "الاسم: Mosaid. الصق عنوان الموصّل أدناه في «Server URL»، واختر OAuth، وضع علامة على «I understand and want to continue»، ثم انقر على «Create as a plugin».",
+          "step2": "الاسم: Mosaid. الصق عنوان الموصّل أدناه في «Connection» (عنوان الخادم)، واضبط المصادقة على OAuth، وضع علامة على «I understand and want to continue»، ثم انقر على «Create as a plugin».",
           "step3": "عندما يحوّلك ChatGPT إلى Mosaid، سجّل الدخول إن لزم وأكّد برمز PIN الخاص بك.",
           "plan": "حسب مساعدة OpenAI: خوادم MCP المخصّصة متاحة على ChatGPT في المتصفح، لعروض Business وEnterprise/Edu. في Business، وحدهم المسؤولون ومالكو مساحة العمل يمكنهم إضافتها. أسماء الأزرار كما تظهر في مساعدة OpenAI، بالإنجليزية."
         }

@@ -199,7 +199,7 @@
         "chatgpt": {
           "open": "Connecter à ChatGPT",
           "step1": "Cliquez sur « Connecter à ChatGPT » : la page Plugins de votre compte ChatGPT s'ouvre. Cliquez sur « + », puis sur « Add custom MCP server ».",
-          "step2": "Nom : Mosaid. Collez l'adresse du connecteur ci-dessous dans « Server URL », choisissez OAuth, cochez « I understand and want to continue », puis cliquez sur « Create as a plugin ».",
+          "step2": "Nom : Mosaid. Collez l'adresse du connecteur ci-dessous dans « Connection » (l'adresse du serveur), réglez l'authentification sur OAuth, cochez « I understand and want to continue », puis cliquez sur « Create as a plugin ».",
           "step3": "Quand ChatGPT vous envoie vers Mosaid, connectez-vous si besoin et confirmez avec votre code PIN.",
           "plan": "D'après l'aide d'OpenAI : les serveurs MCP personnalisés existent sur ChatGPT web, pour les offres Business et Enterprise/Edu. En Business, seuls les administrateurs et propriétaires de l'espace peuvent les ajouter. Les noms des boutons sont ceux de l'aide d'OpenAI, en anglais."
         }
