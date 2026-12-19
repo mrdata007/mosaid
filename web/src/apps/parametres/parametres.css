@@ -626,6 +626,7 @@ html[data-customer] .o-list-view:has(.mo-settings-list-banner) .o-list__sort {
 
 .o-pending__state[data-state="expired"] { background: var(--o-color-badge-warning); color: var(--o-color-badge-warning-text); }
 .o-pending__row .o-btn { white-space: normal; box-shadow: none; }
+.o-pending__row .o-btn svg { inline-size: 1.1rem; block-size: 1.1rem; flex: none; }
 
 .mo-new-person .o-field {
   display: flex;
