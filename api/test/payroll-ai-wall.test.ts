@@ -70,7 +70,7 @@ it('marks the actual finance, inbox and public notice worker queries before they
   // An empty queue never opens a file or calls a provider.
   await runInboxOnce({ pool, files: diskStore('unused-empty-queue'), masterKey: null, reader: new FakeDocReader() });
   await dbReaderStore(recordingDb).claim(1);
-  expect([...calls].sort()).toEqual(['finance.next_runs', 'finance.tz_ok', 'intake.next_jobs', 'notice_reader.claim']);
+  expect([...calls].sort()).toEqual(['finance.next_runs', 'finance.tz_ok', 'intake.next_jobs_for', 'notice_reader.claim']);
   expect(marked).toBe(false);
 });
 
