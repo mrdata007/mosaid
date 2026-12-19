@@ -545,6 +545,11 @@
   }
 }
 
+/* 1568: on deposit-only invoices (Produit/Unité hidden), balance Libellé so order numbers like BC-2026-0087 stay intact. */
+.o-lines__table:not(:has(td[data-col="product"])) td[data-col="description"] {
+  text-wrap: balance;
+}
+
 /* 1568: phone cards of the invoice lists: the Type cell takes a line only when it holds the Facture d'acompte tag. */
 .o-list[data-phone-cards] td[data-col="type"]:not(:has(.o-badge)) {
   display: none;
