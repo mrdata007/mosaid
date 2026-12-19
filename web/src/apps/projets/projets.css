@@ -111,7 +111,7 @@
   gap: 4px;
   font-size: 12px;
   font-weight: var(--o-font-weight-strong);
-  color: var(--mo-warn-ink);
+  color: var(--o-color-warning-text);
 }
 
 .o-pj-card__high::before {

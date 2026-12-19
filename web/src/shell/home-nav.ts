@@ -1,14 +1,13 @@
 // F10: the apps last opened from Home (kept in this browser only), and arrow keys over the tiles (one tab stop).
 import { isStringArray, readPref, writePref } from '../lib/prefs';
 
-const RECENT_PREF = 'home.recent';
 /** One row on a phone. */
 export const RECENT_MAX = 3;
 
-export const readRecent = (): string[] => readPref(RECENT_PREF, [], isStringArray);
+export const readRecent = (): string[] => readPref(`home.recent.favorites`, [], isStringArray);
 
 export function rememberApp(id: string): void {
-  writePref(RECENT_PREF, [id, ...readRecent().filter((x) => x !== id)].slice(0, RECENT_MAX * 2));
+  writePref(`home.recent.favorites`, [id, ...readRecent().filter((x) => x !== id)].slice(0, RECENT_MAX * 2));
 }
 
 const tilesOf = (root: Element) => Array.from(root.querySelectorAll<HTMLAnchorElement>('a.o-app'));
