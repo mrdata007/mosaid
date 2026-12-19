@@ -518,4 +518,60 @@ describe('Capture ReviewPage ("À valider")', () => {
     const range = await screen.findByTestId('stock-range-0');
     expect(range).toHaveTextContent('حوالي 24 صناديق (بين 22 و 26)');
   });
+
+  it('links, displays one-time code, copies, and self-revokes WhatsApp phone in WhatsAppLinkCard (FR & AR)', async () => {
+    const { user, calls } = renderApp('/a/capture/capturer', {
+      capture: {
+        initialWaLinks: [
+          {
+            userId: '00000000-0000-4000-8000-00000000a001',
+            phoneE164: '+212600112233',
+            status: 'verified',
+            active: true,
+            verifyExpiresAt: null,
+            verifiedAt: '2026-12-18T10:00:00.000Z',
+            createdAt: '2026-12-18T09:50:00.000Z',
+          },
+        ],
+      },
+    });
+    const writeText = vi.spyOn(navigator.clipboard, 'writeText').mockResolvedValue(undefined);
+
+    const card = await screen.findByTestId('whatsapp-link-card');
+    expect(await within(card).findByText('+212600112233')).toBeInTheDocument();
+    expect(within(card).getByText('Vérifié')).toBeInTheDocument();
+
+    // Invalid phone number rejected client-side
+    const input = within(card).getByLabelText(/Numéro WhatsApp/i);
+    await user.type(input, '0612345678');
+    await user.click(within(card).getByRole('button', { name: /Générer un code de liaison/i }));
+    expect(await within(card).findByTestId('whatsapp-link-error')).toBeInTheDocument();
+    expect(calls('whatsapp.link_set')).toHaveLength(0);
+
+    // Valid E.164 phone creates pending code once and copies it
+    await user.clear(input);
+    await user.type(input, '+212612345678');
+    await user.click(within(card).getByRole('button', { name: /Générer un code de liaison/i }));
+    const codeEl = await within(card).findByTestId('whatsapp-verify-code');
+    expect(codeEl.textContent).toMatch(/^MOSAID-[0-9A-F]{8}$/);
+    expect(calls('whatsapp.link_set')).toHaveLength(1);
+    expect(calls('whatsapp.link_set')[0]?.input).toEqual({ phoneE164: '+212612345678' });
+
+    await user.click(within(card).getByRole('button', { name: /Copier le code/i }));
+    expect(writeText).toHaveBeenCalledWith(codeEl.textContent);
+    expect(await within(card).findByRole('button', { name: /Code copié/i })).toBeInTheDocument();
+
+    // Self-revoke requires confirmation step
+    const verifiedRow = await within(card).findByTestId('whatsapp-link-+212600112233');
+    await user.click(within(verifiedRow).getByRole('button', { name: 'Supprimer' }));
+    await user.click(within(verifiedRow).getByRole('button', { name: 'Confirmer la suppression' }));
+    await waitFor(() => expect(calls('whatsapp.link_revoke')).toHaveLength(1));
+    expect(calls('whatsapp.link_revoke')[0]?.input).toEqual({ phoneE164: '+212600112233' });
+    await waitFor(() => expect(within(card).queryByText('+212600112233')).not.toBeInTheDocument());
+
+    // Arabic copy sanity (no Said, Western digits)
+    await setLanguage('ar');
+    expect(await within(card).findByText('الإرسال عبر واتساب')).toBeInTheDocument();
+    expect(within(card).getByText('حذف')).toBeInTheDocument();
+  });
 });

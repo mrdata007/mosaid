@@ -37,4 +37,10 @@ export {
   captureUpload,
   companySetCapture,
   normalizeWesternDigits,
+  WhatsAppLinkStatus,
+  WhatsAppMyLinkRow,
+  WhatsAppPhoneE164,
+  whatsappLinkRevoke,
+  whatsappLinkSet,
+  whatsappMyLinks,
 } from '@erp/contract';

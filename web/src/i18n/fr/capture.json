@@ -283,5 +283,43 @@
     "emptyStockItems": "Ajoutez au moins un article avant d'approuver.",
     "invalidRange": "Vérifiez les fourchettes : minimum ≤ estimation ≤ maximum.",
     "generic": "Une erreur s'est produite. Vos modifications sont conservées — veuillez réessayer."
+  },
+  "whatsapp": {
+    "title": "Envoyer depuis WhatsApp",
+    "subtitle": "Reliez votre numéro personnel pour envoyer vos photos de reçus et factures directement par WhatsApp vers « À valider ».",
+    "phoneLabel": "Numéro WhatsApp (format international)",
+    "phonePlaceholder": "+212612345678",
+    "phoneHint": "Format E.164 commençant par + et l'indicatif pays (ex. : +212612345678).",
+    "generateBtn": "Générer un code de liaison",
+    "generating": "Création du code…",
+    "codeTitle": "Votre code unique (valable 15 minutes)",
+    "codeInstructions": "Envoyez ce code exact par message WhatsApp depuis le numéro {{phone}} vers le numéro professionnel de votre société. Une fois reçu, le lien deviendra automatiquement « Vérifié ».",
+    "codeExpires": "Expire à {{time}}",
+    "copyBtn": "Copier le code",
+    "copied": "Code copié",
+    "listTitle": "Mes numéros liés",
+    "empty": "Aucun numéro WhatsApp n'est encore lié à votre compte.",
+    "status": {
+      "pending": "En attente",
+      "verified": "Vérifié",
+      "revoked": "Supprimé"
+    },
+    "verifiedAt": "Vérifié le {{date}}",
+    "pendingExpires": "En attente de confirmation (expire à {{time}})",
+    "removeBtn": "Supprimer",
+    "confirmTitle": "Supprimer ce numéro WhatsApp ?",
+    "confirmBody": "Les messages envoyés depuis {{phone}} ne seront plus ajoutés à « À valider ».",
+    "confirmYes": "Confirmer la suppression",
+    "confirmCancel": "Annuler",
+    "removing": "Suppression…",
+    "removedToast": "Numéro WhatsApp supprimé.",
+    "loading": "Chargement des numéros liés…",
+    "errors": {
+      "invalidPhone": "Entrez un numéro au format international (ex. : +212612345678).",
+      "alreadyVerified": "Ce numéro est déjà vérifié. Supprimez-le d'abord si vous souhaitez le relier à nouveau.",
+      "forbidden": "Vous n'avez pas l'autorisation de lier un numéro WhatsApp.",
+      "network": "Connexion interrompue. Veuillez réessayer.",
+      "generic": "Impossible d'effectuer cette action pour le moment."
+    }
   }
 }

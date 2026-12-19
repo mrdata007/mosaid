@@ -164,6 +164,7 @@ describe('1581_capture_whatsapp — schema, RLS, and ACLs', () => {
       'app.whatsapp_sender_link_set(uuid,text)',
       'app.whatsapp_sender_link_revoke(uuid,text)',
       'app.whatsapp_sender_links_list()',
+      'app.whatsapp_my_links()',
     ];
     for (const sig of appFns) {
       const [row] = await t.asAdmin((q) =>
@@ -219,13 +220,13 @@ describe('1581_capture_whatsapp — self-service linking, ownership proof, auto-
       ),
     ).rejects.toThrow(/forbidden_role/);
 
-    // Non-manager (ventes) still cannot list or revoke links
+    // Non-manager (ventes) still cannot list all company links or revoke ANOTHER user's link
     await expect(t.asUser(a.as('ventes'), (q) => q('SELECT app.whatsapp_sender_links_list()'))).rejects.toThrow(
       /forbidden_role/,
     );
     await expect(
       t.asUser(a.as('ventes'), (q) =>
-        q('SELECT app.whatsapp_sender_link_revoke($1::uuid, $2::text)', [a.co.userIds.ventes, phone1]),
+        q('SELECT app.whatsapp_sender_link_revoke($1::uuid, $2::text)', [a.co.userIds.owner, phone1]),
       ),
     ).rejects.toThrow(/forbidden_role/);
 
@@ -303,6 +304,52 @@ describe('1581_capture_whatsapp — self-service linking, ownership proof, auto-
       q<{ r: { userId: string; phoneE164: string } }>('SELECT app.whatsapp_sender_links_list() AS r'),
     );
     expect(listB).toEqual([]);
+
+    // 1584: whatsapp_my_links returns ONLY caller's own links in current company (never verifyCodeHash)
+    const myVentesA = await t.asUser(a.as('ventes'), (q) =>
+      q<{ r: Record<string, unknown> }>('SELECT app.whatsapp_my_links() AS r'),
+    );
+    expect(myVentesA).toHaveLength(1);
+    expect(myVentesA[0]!.r).toMatchObject({
+      userId: a.co.userIds.ventes,
+      phoneE164: phone1,
+      status: 'pending',
+      active: false,
+    });
+    expect(myVentesA[0]!.r).not.toHaveProperty('verifyCode');
+    expect(myVentesA[0]!.r).not.toHaveProperty('verifyCodeHash');
+
+    const myOwnerA = await t.asUser(a.as('owner'), (q) =>
+      q<{ r: Record<string, unknown> }>('SELECT app.whatsapp_my_links() AS r'),
+    );
+    expect(myOwnerA).toEqual([]);
+
+    // 1584: non-manager (ventes) can self-revoke their own link, then recreate pending link for subsequent tests
+    await t.asUser(a.as('ventes'), (q) =>
+      q('SELECT app.whatsapp_sender_link_revoke($1::uuid, $2::text)', [a.co.userIds.ventes, phone1]),
+    );
+    const [afterSelfRevoke] = await t.asUser(a.as('ventes'), (q) =>
+      q<{ r: { status: string; active: boolean } }>('SELECT app.whatsapp_my_links() AS r'),
+    );
+    expect(afterSelfRevoke!.r).toMatchObject({ status: 'revoked', active: false });
+
+    const [recreated] = await t.asUser(a.as('ventes'), (q) =>
+      q<{ r: { verifyCode: string } }>('SELECT app.whatsapp_sender_link_set($1::uuid, $2::text) AS r', [
+        a.co.userIds.ventes,
+        phone1,
+      ]),
+    );
+    issuedCodeA = recreated!.r.verifyCode;
+
+    // 1584: AI channel is denied on whatsapp_my_links and self-revoke
+    await expect(asAi(a.as('ventes'), (q) => q('SELECT app.whatsapp_my_links()'))).rejects.toThrow(
+      /ai_channel_denied|forbidden_role/,
+    );
+    await expect(
+      asAi(a.as('ventes'), (q) =>
+        q('SELECT app.whatsapp_sender_link_revoke($1::uuid, $2::text)', [a.co.userIds.ventes, phone1]),
+      ),
+    ).rejects.toThrow(/ai_channel_denied|forbidden_role/);
   });
 
   it('prevents hijacking across companies, refuses overwriting verified link, and auto-revokes on membership disable', async () => {

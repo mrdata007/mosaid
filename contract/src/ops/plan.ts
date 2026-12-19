@@ -795,6 +795,9 @@ export const PLAN_READ_OPS: readonly string[] = Object.freeze([
   'vault.expiring',
   'voice.status',
   'voice_chat.status',
+  // 1581/1584: WhatsApp sender links
+  'whatsapp.links_list',
+  'whatsapp.my_links',
   'workers.identity_check',
   'workers.list',
   'workers.proposals',

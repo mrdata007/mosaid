@@ -129,6 +129,7 @@ export const DB_CODES = [
   // 0054: stock.revalue when the value changed since the user saw it.
   'value_changed',
   'already_decided',
+  'already_verified',
   'already_reversed',
   'backdated',
   'basis_locked',

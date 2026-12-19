@@ -423,6 +423,9 @@ export const READ_OPS = new Set([
   'capture.list',
   'capture.get',
   'capture.accuracy',
+  // WhatsApp sender links (1581/1584)
+  'whatsapp.my_links',
+  'whatsapp.links_list',
   // Marchés AI (0140 / 0141)
   'ai_proposals.list',
   'ai_proposals.get',

@@ -87,6 +87,8 @@ import { registerCollectionRoutes } from './collection/routes.js';
 import { registerMoneyEmail } from './collection/money-email.js';
 import { registerSalesSendRoutes } from './sales-send/routes.js';
 import { registerPurchaseSendRoutes } from './purchase-send/routes.js';
+import { CloudWhatsAppProvider, type WhatsAppProvider } from './whatsapp/provider.js';
+import { registerWhatsAppWebhookRoutes } from './whatsapp/webhook.js';
 
 export interface ServerDeps {
   db: DbPool;
@@ -160,6 +162,8 @@ export interface ServerDeps {
   moneyEmailFetch?: import('./auth/recovery-http.js').Fetcher;
   /** 1480: RSA public key for sealing self-signup activation tokens into 1380 auth.activation_outbox (default: derived from config.activationSender.key). */
   activationSealKey?: KeyObject | null;
+  /** Capture Slice 2 (1581/1584): optional WhatsApp provider override (tests pass FakeWhatsAppProvider). */
+  whatsappProvider?: WhatsAppProvider | null;
 }
 
 // The scoped hook enters the channel before Fastify runs any model handler or its async callbacks.
@@ -215,7 +219,7 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       level: config.logLevel,
       ...(deps.logStream ? { stream: deps.logStream } : {}),
       // Bodies are never logged by Fastify; headers that carry a session or shared key are masked anyway.
-      redact: ['req.headers.authorization', 'req.headers.cookie', 'req.headers["x-mosaid-key"]'],
+      redact: ['req.headers.authorization', 'req.headers.cookie', 'req.headers["x-mosaid-key"]', 'req.headers["x-hub-signature-256"]'],
       // A request line's URL never carries a user's file name (imports: ?name=…) or secret query param: masked.
       serializers: {
         req: (req: { method?: string; url?: string; hostname?: string; ip?: string; socket?: { remotePort?: number } }) => ({
@@ -225,6 +229,7 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
                 .replace(/([?&]name=)[^&]*/g, '$1[masqué]')
                 .replace(/([?&]token=)[^&]*/g, '$1[masqué]')
                 .replace(/([?&]key=)[^&]*/gi, '$1[masqué]')
+                .replace(/([?&]hub\.verify_token=)[^&]*/gi, '$1[masqué]')
                 .replace(/(\/v1\/public\/inbox-upload\/)[^/?#]*/g, '$1[masqué]')
             : req.url,
           hostname: req.hostname,
@@ -639,6 +644,36 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       ipMaxPerMin: config.inboxPublicIpMaxPerMin ?? 10,
       scanner: malwareScanner,
       localOcr: deps.localOcr ?? null,
+    });
+  });
+
+  // Capture Slice 2 (1581/1584): WhatsApp Business Cloud API webhook (/webhooks/whatsapp).
+  // Own encapsulated scope for raw-bytes parser, per-IP rate limiting, ClamAV, AES-GCM, and bounded background queue.
+  const whatsappEnabled = (config.whatsappWebhook ?? 'off') === 'on';
+  if (whatsappEnabled && !malwareScanner.enabled) {
+    app.log.warn('whatsapp_webhook_unscanned_override: WHATSAPP_WEBHOOK=on without ClamAV scanner configured');
+  }
+  const whatsappProvider =
+    deps.whatsappProvider !== undefined
+      ? deps.whatsappProvider
+      : whatsappEnabled && config.whatsappAccessToken && config.whatsappPhoneNumberId
+        ? new CloudWhatsAppProvider({
+            accessToken: config.whatsappAccessToken,
+            phoneNumberId: config.whatsappPhoneNumberId,
+          })
+        : null;
+  void app.register(async (scope) => {
+    registerWhatsAppWebhookRoutes(scope, {
+      pool: deps.db,
+      files,
+      masterKey: config.filesMasterKey ?? null,
+      provider: whatsappProvider,
+      enabled: whatsappEnabled,
+      verifyToken: config.whatsappVerifyToken,
+      appSecret: config.whatsappAppSecret,
+      phoneNumberId: config.whatsappPhoneNumberId,
+      scanner: malwareScanner,
+      ipMaxPerMin: config.whatsappIpMaxPerMin ?? 60,
     });
   });
 

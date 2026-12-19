@@ -184,6 +184,14 @@ services:
       # Inbox reader (0200/0219) and voice chat (0225): off by default. GEMINI_API_KEY is needed for
       # INBOX_READER=gemini and VOICE_CHAT=gemini; never logged.
       INBOX_READER: ${INBOX_READER:-off}
+      # Mosaid Capture reader (1579) & WhatsApp Business webhook (1581/1584): both OFF by default.
+      CAPTURE_READER: ${CAPTURE_READER:-off}
+      WHATSAPP_WEBHOOK: ${WHATSAPP_WEBHOOK:-off}
+      WHATSAPP_VERIFY_TOKEN: ${WHATSAPP_VERIFY_TOKEN:-}
+      WHATSAPP_APP_SECRET: ${WHATSAPP_APP_SECRET:-}
+      WHATSAPP_ACCESS_TOKEN: ${WHATSAPP_ACCESS_TOKEN:-}
+      WHATSAPP_PHONE_NUMBER_ID: ${WHATSAPP_PHONE_NUMBER_ID:-}
+      WHATSAPP_IP_MAX_PER_MIN: ${WHATSAPP_IP_MAX_PER_MIN:-60}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       VOICE_CHAT: ${VOICE_CHAT:-off}
       VOICE_CHAT_SESSION_SECONDS: ${VOICE_CHAT_SESSION_SECONDS:-300}

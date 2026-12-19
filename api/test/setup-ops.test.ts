@@ -1301,6 +1301,11 @@ const BODIES: Record<string, () => Promise<object>> = {
   'capture.approve': async () => ({ clientEventId: randomUUID(), id: randomUUID(), target: 'note', fields: { note_text: 'probe' } }),
   'capture.reject': async () => ({ id: randomUUID() }),
   'capture.accuracy': async () => ({}),
+  // WhatsApp sender links (1581/1584): unknown phone on self-revoke -> not_found past the guard.
+  'whatsapp.my_links': async () => ({}),
+  'whatsapp.link_set': async () => ({ phoneE164: newPhone() }),
+  'whatsapp.link_revoke': async () => ({ phoneE164: newPhone() }),
+  'whatsapp.links_list': async () => ({}),
   'inbox_links.list': async () => ({}),
   'inbox_links.create': async () => ({ label: `Lien ${uniq()}` }),
   'inbox_links.rotate': async () => ({ id: randomUUID() }),

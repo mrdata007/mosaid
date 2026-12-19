@@ -14,11 +14,15 @@ import {
   captureStatus,
   captureUpload,
   companySetCapture,
+  whatsappLinkRevoke,
+  whatsappLinkSet,
+  whatsappMyLinks,
   type CaptureAccuracyBucket,
   type CaptureAccuracyStats,
   type CaptureMode,
   type CaptureRow,
   type CaptureTarget,
+  type WhatsAppMyLinkRow,
 } from './ops';
 
 const RECEIPT_CURRENCY = ReceiptReading.parse({ mode: 'receipt' }).currency;
@@ -56,6 +60,8 @@ export interface CaptureOptions {
   failApproveCode?: string;
   /** Optional override for capture.accuracy responses (keyed by '30' or 'all'). */
   accuracy?: (days: number | null) => CaptureAccuracyStats;
+  /** Optional initial self-service WhatsApp links for the calling member. */
+  initialWaLinks?: WhatsAppMyLinkRow[];
 }
 
 /** Handles POST /v1/files?kind=inbox&id=<uuid> for Capture mock uploads. */
@@ -506,6 +512,10 @@ export function captureServer(opts: CaptureOptions = {}) {
   const items = makeInitialRows();
   const uploadEvents = new Map<string, string>();
   let uploadSeq = 1;
+  const waLinks = new Map<string, WhatsAppMyLinkRow>(
+    (opts.initialWaLinks ?? []).map((row) => [row.phoneE164, { ...row }]),
+  );
+  let waSeq = 1;
 
   const isWaitingHr = (r: CaptureRow) => r.hrGate === 'unknown' || r.hrGate === 'pending';
   const isDone = (r: CaptureRow) =>
@@ -791,7 +801,42 @@ export function captureServer(opts: CaptureOptions = {}) {
       }
       return { id: billId };
     }),
+    fixture(whatsappMyLinks, () => [...waLinks.values()]),
+    fixture(whatsappLinkSet, (input) => {
+      const existing = waLinks.get(input.phoneE164);
+      if (existing && existing.status === 'verified') {
+        throw Object.assign(new Error('already_verified'), { code: 'already_verified', status: 409 });
+      }
+      const code = `MOSAID-${String(waSeq++).padStart(8, '0').toUpperCase()}`;
+      const now = new Date('2026-12-19T14:00:00.000Z');
+      const expiresAt = new Date(now.getTime() + 15 * 60_000).toISOString();
+      waLinks.set(input.phoneE164, {
+        userId: '00000000-0000-4000-8000-00000000u001'.replace('u', 'a'),
+        phoneE164: input.phoneE164,
+        status: 'pending',
+        active: false,
+        verifyExpiresAt: expiresAt,
+        verifiedAt: null,
+        createdAt: now.toISOString(),
+      });
+      return {
+        phoneE164: input.phoneE164,
+        status: 'pending' as const,
+        verifyCode: code,
+        verifyExpiresAt: expiresAt,
+      };
+    }),
+    fixture(whatsappLinkRevoke, (input) => {
+      const existing = waLinks.get(input.phoneE164);
+      if (!existing) {
+        throw Object.assign(new Error('not_found'), { code: 'not_found', status: 404 });
+      }
+      existing.status = 'revoked';
+      existing.active = false;
+      existing.verifyExpiresAt = null;
+      return { ok: true as const };
+    }),
   ];
 
-  return { entries, items, isEnabled: () => on };
+  return { entries, items, waLinks, isEnabled: () => on };
 }
