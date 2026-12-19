@@ -179,14 +179,17 @@ test.describe('Configuration (C-60, C-67)', () => {
   test('Paramètres: the owner sets the number format (PIN op); VAT rates read only', async ({ page }) => {
     const seen = await mockApi(page, { permissions: [...ACCOUNTANT, 'company.edit'] });
     await page.goto('/a/comptabilite/parametres');
-    const format = page.getByRole('textbox', { name: 'Format du numéro de facture' });
-    await expect(format).toHaveValue('{kind_prefix}-{year}-{number:0000}');
+    await expect(page.getByText('FA-2026-0001')).toBeVisible();
     await settle(page);
     await expect(page).toHaveScreenshot('parametres.png');
+    await page.getByRole('button', { name: 'Modifier', exact: true }).click();
+    const format = page.getByRole('textbox', { name: 'Format du numéro de facture' });
+    await expect(format).toHaveValue('{kind_prefix}-{year}-{number:0000}');
     await format.fill('{kind_prefix}/{year}/{number:00000}');
     await page.getByRole('button', { name: 'Enregistrer' }).click();
     await expect.poll(() => seen.filter((r) => r.path === '/v1/op/company.set_invoice_number_format').length).toBe(1);
-    await expect(format).toHaveValue('{kind_prefix}/{year}/{number:00000}');
+    // saved: the field closes again and the preview reads back the new format
+    await expect(page.getByText('FA/2026/00001')).toBeVisible();
   });
 
   // 0727 (GA-01 phase 1): the owner question, sent alone with its own op (PIN), the answer reads back.

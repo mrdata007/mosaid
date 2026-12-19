@@ -447,6 +447,7 @@
   "settings": {
     "save": "Enregistrer",
     "discard": "Annuler",
+    "edit": "Modifier",
     "search": "Rechercher…",
     "apps": "Applications",
     "nothing": "Aucun paramètre de cette page ne vous est accessible.",

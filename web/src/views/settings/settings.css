@@ -194,6 +194,10 @@
   opacity: 1;
 }
 
+.o-settings__edit {
+  margin-block-start: var(--o-settings-link-gap);
+}
+
 .o-settings__extra {
   margin-block-start: var(--o-settings-link-gap);
 }

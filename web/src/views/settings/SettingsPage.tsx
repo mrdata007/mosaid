@@ -62,6 +62,8 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
   const values = def.live.useValues();
   const [draft, setDraft] = useState<Record<string, boolean>>({});
   const [draftText, setDraftText] = useState<Record<string, string>>({});
+  // a box with a preview keeps its raw code closed until "Modifier"
+  const [openCode, setOpenCode] = useState<Record<string, boolean>>({});
   const [busy, setBusy] = useState(false);
   const [failure, setFailure] = useState<unknown>(null);
   // FW1 (MOS-UX-003): the box being switched on whose consequence is asked first (SettingBox.confirmOn)
@@ -88,6 +90,7 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
   const discard = () => {
     setDraft({});
     setDraftText({});
+    setOpenCode({});
   };
 
   // a box switched ON that asks first (its sheet says what becomes final); nothing is sent before the answer
@@ -148,6 +151,8 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
             const checked = b.live !== undefined ? (block ? (values.data?.[b.live] ?? false) : (draft[b.live] ?? values.data?.[b.live] ?? false)) : b.on === true;
             const text = b.text !== undefined ? values.texts?.[b.text] : undefined;
             const describedBy = [b.descKey && 'desc-' + b.id, bureau && b.readOnly && 'lock-' + b.id].filter(Boolean).join(' ');
+            // the preview leads: the code field opens on "Modifier", and stays while it holds a change or a problem
+            const closedCode = writable && b.input !== undefined && b.options === undefined && b.previewText !== undefined && !openCode[b.id] && !(b.input in changedText) && !problem;
             return (
               <div key={b.id} className="o-settings__box" data-stub={live ? undefined : true}>
                 <div className="o-settings__left">
@@ -171,7 +176,7 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
                   {/* Ali 2026-12-17: the box's description opens from the "i" after its title (views/info/InfoHint);
                       warnings and notes below stay written */}
                   <div className="o-settings__head">
-                    <label className="o-settings__title" htmlFor={b.checkbox !== false || (bureau && writable && b.input && !b.options) ? `setting-${b.id}` : undefined}>
+                    <label className="o-settings__title" htmlFor={b.checkbox !== false || (bureau && writable && b.input && !b.options && !closedCode) ? `setting-${b.id}` : undefined}>
                       {label(b.labelKey)}
                       {b.help && (!b.descKey || b.descAlways) && <span className="o-settings__help" aria-hidden="true" />}
                     </label>
@@ -189,8 +194,10 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
                   )}
                   {b.input !== undefined &&
                     b.options === undefined &&
+                    !closedCode &&
                     (writable ? (
                       <input
+                        autoFocus={openCode[b.id]}
                         id={'setting-' + b.id}
                         aria-invalid={!!problem || undefined}
                         aria-describedby={problem ? 'error-' + b.id : describedBy || undefined}
@@ -203,7 +210,7 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
                       />
                     ) : (
                       <div className="o-settings__desc o-settings__value">
-                        <bdi dir="ltr">{values.strings?.[b.input] ?? ''}</bdi>
+                        <bdi dir="ltr">{b.previewText ? b.previewText(typed) : typed}</bdi>
                       </div>
                     ))}
                   {problem && <p className="o-field__error" role="alert" id={'error-' + b.id}>{label(problem)}</p>}
@@ -212,6 +219,11 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
                       {bureau && <span>{t('preview.crumb')}</span>}
                       <bdi dir="ltr">{b.previewText(typed)}</bdi>
                     </output>
+                  )}
+                  {closedCode && (
+                    <button type="button" className="o-btn o-btn--secondary o-settings__edit" aria-describedby={describedBy || undefined} disabled={busy} onClick={() => setOpenCode({ ...openCode, [b.id]: true })}>
+                      {t('settings.edit')}
+                    </button>
                   )}
                   {b.readOnly && !bureau && <div className="o-settings__desc o-settings__note">{t('settings.readOnly')}</div>}
                   {!b.readOnly && ownerLocked(b) && <div className="o-settings__desc o-settings__note">{t('settings.ownerOnly')}</div>}

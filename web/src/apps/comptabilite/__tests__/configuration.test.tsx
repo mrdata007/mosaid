@@ -80,6 +80,7 @@ async function sayYes(user: ReturnType<typeof userEvent.setup>) {
 describe('Comptabilité › Paramètres (C-60)', () => {
   it('both owner switches changed in one save: nothing is sent, the screen says one at a time', async () => {
     const { user, calls } = renderAt('/a/comptabilite/parametres');
+    await user.click(await screen.findByRole('button', { name: 'Modifier' }));
     const format = await screen.findByRole('textbox', { name: 'Format du numéro de facture' });
     await user.type(format, '0');
     await user.click(screen.getByRole('checkbox', { name: 'Facturation en service' }));
@@ -92,6 +93,7 @@ describe('Comptabilité › Paramètres (C-60)', () => {
 
   it('a refused format says what a format needs', async () => {
     const { user } = renderAt('/a/comptabilite/parametres');
+    await user.click(await screen.findByRole('button', { name: 'Modifier' }));
     const format = await screen.findByRole('textbox', { name: 'Format du numéro de facture' });
     await user.clear(format);
     await user.type(format, 'F-{{year}-{{number:00000}');
@@ -144,6 +146,7 @@ describe('Comptabilité › Paramètres (C-60)', () => {
 
   it('a valid format is saved, and the VAT rates are shown read only', async () => {
     const { user, calls } = renderAt('/a/comptabilite/parametres');
+    await user.click(await screen.findByRole('button', { name: 'Modifier' }));
     const format = await screen.findByRole('textbox', { name: 'Format du numéro de facture' });
     await user.clear(format);
     await user.type(format, '{{kind_prefix}/{{year}/{{number:00000}');
@@ -158,6 +161,7 @@ describe('Comptabilité › Paramètres (C-60)', () => {
 
   it('format_locked is said plainly', async () => {
     const { user } = renderAt('/a/comptabilite/parametres', { first: [failure(companySetInvoiceNumberFormat, 409, 'format_locked')] });
+    await user.click(await screen.findByRole('button', { name: 'Modifier' }));
     const format = await screen.findByRole('textbox', { name: 'Format du numéro de facture' });
     await user.type(format, 'x');
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
@@ -168,7 +172,8 @@ describe('Comptabilité › Paramètres (C-60)', () => {
     renderAt('/a/comptabilite/parametres', { isOwner: false });
     expect(await screen.findByRole('checkbox', { name: 'Facturation en service' })).toBeDisabled();
     expect(screen.queryByRole('textbox', { name: 'Format du numéro de facture' })).toBeNull();
-    expect(screen.getByText('{kind_prefix}-{year}-{number:0000}')).toBeInTheDocument();
+    expect(screen.getByText('FA-2026-0001')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Modifier' })).toBeNull();
     expect(screen.getAllByText('Seul le propriétaire peut modifier ce réglage.')).toHaveLength(3);
   });
 
