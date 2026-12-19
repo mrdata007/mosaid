@@ -57,6 +57,9 @@ test.describe('P-01 Paramètres généraux', () => {
     await expect(connectors.getByRole('checkbox', { name: 'Claude' })).not.toBeChecked();
     await expect(connectors.getByRole('checkbox', { name: 'ChatGPT' })).not.toBeChecked();
     await expect(connectors.getByRole('button', { name: 'Activer les connecteurs' })).toBeDisabled();
+    // off: nothing to connect yet (the "Connecter à …" guides and the address come once it is on)
+    await expect(connectors.getByRole('link', { name: /Connecter à (Claude|ChatGPT)/ })).toHaveCount(0);
+    await expect(connectors.getByText('https://mcp.mosaid.ma/mcp')).toHaveCount(0);
     await page.goto('/a/parametres/general');
     await expect(sections.getByRole('link', { name: 'Société', exact: true })).toBeVisible();
     await settle(page);

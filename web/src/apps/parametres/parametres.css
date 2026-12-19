@@ -933,3 +933,26 @@ html[data-customer] .o-list-view:has(.mo-settings-list-banner) .o-list__row[aria
   gap: 8px;
   min-block-size: 44px;
 }
+
+/* Assistants IA, once on: how to connect each assistant (ConnectGuide): numbered steps, the address + "Copier" */
+.o-settings__steps {
+  margin: 0;
+  padding-inline-start: 20px;
+}
+.o-settings__steps li + li {
+  margin-block-start: 4px;
+}
+.o-settings__address {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.o-settings__code {
+  padding: 8px 12px;
+  border: 1px solid var(--o-color-border);
+  border-radius: 6px;
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
