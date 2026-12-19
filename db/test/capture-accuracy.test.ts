@@ -731,8 +731,16 @@ describe('end-to-end SQL paths (1583)', () => {
     lines,
   });
 
-  const confirmWithLines = async (billId: string, lines: Array<Record<string, unknown>>) => {
-    await val(E.as('owner'), `SELECT app.update_supplier_invoice($1::uuid, NULL, $2::jsonb) AS v`, [billId, JSON.stringify(lines)]);
+  const confirmWithLines = async (
+    billId: string,
+    lines: Array<Record<string, unknown>>,
+    header: Record<string, unknown> | null = null,
+  ) => {
+    await val(E.as('owner'), `SELECT app.update_supplier_invoice($1::uuid, $2::jsonb, $3::jsonb) AS v`, [
+      billId,
+      header ? JSON.stringify(header) : null,
+      JSON.stringify(lines),
+    ]);
     await val(E.as('owner'), `SELECT app.confirm_supplier_invoice($1::uuid) AS v`, [billId]);
   };
 
@@ -835,16 +843,17 @@ describe('end-to-end SQL paths (1583)', () => {
     await confirmWithLines(swapBill, [{ description: 'Ciment CPJ45', qty: 10, line_total_centimes: 100000, vat_centimes: 0 }]);
     expect((await stats(E.as('owner'))).supplierInvoices).toMatchObject({ approvedUnchanged: 3, approvedEdited: 2, totalDecided: 5 });
 
-    // 4. Line edits: item_id, unit_id, vat_centimes (20000 vs null), vat_rate_bp (0 vs null), project_id -> each approvedEdited
-    const lineCases: Array<{ fields?: Record<string, unknown>; edit: Record<string, unknown> }> = [
-      { edit: { item_id: E.cat.wood, unit_id: E.cat.piece, description: 'Ciment CPJ45', qty: 10, line_total_centimes: 100000, vat_centimes: 0 } },
-      { edit: { unit_id: E.cat.piece, description: 'Ciment CPJ45', qty: 10, line_total_centimes: 100000, vat_centimes: 0 } },
-      { fields: { totalCentimes: 120000, vatCentimes: 20000 }, edit: { description: 'Ciment CPJ45', qty: 10, line_total_centimes: 120000, vat_centimes: 20000 } },
+    // 4. VAT invoice where line VAT sums to header VAT (plus optional line vat_rate_bp) -> approvedUnchanged
+    //    (intake.apply_reading keeps no line-level VAT/rate; header si.vat_centimes is still compared).
+    const unchangedLineCases: Array<{ fields?: Record<string, unknown>; edit: Record<string, unknown> }> = [
+      {
+        fields: { totalCentimes: 120000, vatCentimes: 20000 },
+        edit: { description: 'Ciment CPJ45', qty: 10, line_total_centimes: 120000, vat_centimes: 20000, vat_rate_bp: 2000 },
+      },
       { edit: { description: 'Ciment CPJ45', qty: 10, line_total_centimes: 100000, vat_centimes: 0, vat_rate_bp: 0 } },
-      { edit: { project_id: projectId, description: 'Ciment CPJ45', qty: 10, line_total_centimes: 100000, vat_centimes: 0 } },
     ];
-    let editedCount = 2;
-    for (const lc of lineCases) {
+    let unchangedCount = 3;
+    for (const lc of unchangedLineCases) {
       const total = (lc.fields?.totalCentimes as number | undefined) ?? 100000;
       const cap = await uploadAndReadInvoice(
         E.as('owner'),
@@ -852,11 +861,39 @@ describe('end-to-end SQL paths (1583)', () => {
       );
       const b = await val<string>(E.as('owner'), `SELECT app.inbox_create_draft($1::uuid, NULL)::text AS v`, [cap.itemId]);
       await confirmWithLines(b, [lc.edit]);
+      unchangedCount += 1;
+      expect((await stats(E.as('owner'))).supplierInvoices).toMatchObject({
+        approvedUnchanged: unchangedCount,
+        approvedEdited: 2,
+        totalDecided: unchangedCount + 2,
+      });
+    }
+
+    // 5. Header VAT swap and line edits (item_id, unit_id, project_id) -> each approvedEdited
+    const editedCases: Array<{ fields?: Record<string, unknown>; header?: Record<string, unknown>; edit: Record<string, unknown> }> = [
+      {
+        fields: { totalCentimes: 120000, vatCentimes: 20000 },
+        header: { vat_centimes: 10000 },
+        edit: { description: 'Ciment CPJ45', qty: 10, line_total_centimes: 120000, vat_centimes: 10000 },
+      },
+      { edit: { item_id: E.cat.wood, unit_id: E.cat.piece, description: 'Ciment CPJ45', qty: 10, line_total_centimes: 100000, vat_centimes: 0 } },
+      { edit: { unit_id: E.cat.piece, description: 'Ciment CPJ45', qty: 10, line_total_centimes: 100000, vat_centimes: 0 } },
+      { edit: { project_id: projectId, description: 'Ciment CPJ45', qty: 10, line_total_centimes: 100000, vat_centimes: 0 } },
+    ];
+    let editedCount = 2;
+    for (const lc of editedCases) {
+      const total = (lc.fields?.totalCentimes as number | undefined) ?? 100000;
+      const cap = await uploadAndReadInvoice(
+        E.as('owner'),
+        invPayload(lc.fields, [{ description: 'Ciment CPJ45', qty: 10, totalCentimes: total }]),
+      );
+      const b = await val<string>(E.as('owner'), `SELECT app.inbox_create_draft($1::uuid, NULL)::text AS v`, [cap.itemId]);
+      await confirmWithLines(b, [lc.edit], lc.header ?? null);
       editedCount += 1;
       expect((await stats(E.as('owner'))).supplierInvoices).toMatchObject({
-        approvedUnchanged: 3,
+        approvedUnchanged: unchangedCount,
         approvedEdited: editedCount,
-        totalDecided: 3 + editedCount,
+        totalDecided: unchangedCount + editedCount,
       });
     }
   });
@@ -972,6 +1009,77 @@ describe('end-to-end SQL paths (1583)', () => {
       pendingDraft: 0,
       totalDecided: 7,
       unchangedPct: 29, // round(200/7)
+    });
+
+    // 4. Receipt with vatCentimes: null confirmed with vat_centimes: 0 -> approvedUnchanged
+    const noVatReceipt = {
+      mode: 'receipt',
+      date: '2026-12-10',
+      ttcCentimes: 45000,
+      vatCentimes: null,
+      vatRateBp: null,
+      lines: [],
+      confidence: { ttcCentimes: 0.95, date: 0.95 },
+    };
+    const noVatApprove = {
+      total_centimes: 45000,
+      vat_centimes: 0,
+      vat_rate_bp: null,
+      expense_date: '2026-12-10',
+      paid_from: 'bank',
+    };
+    const idNoVat = await uploadAndReadReceipt(E.as('owner'), noVatReceipt);
+    const expNoVat = await val<string>(
+      E.as('owner'),
+      `SELECT app.capture_approve_once(gen_random_uuid(), $1::uuid, 'expense', $2::jsonb)::text AS v`,
+      [idNoVat, JSON.stringify(noVatApprove)],
+    );
+    await val(E.as('owner'), `SELECT app.confirm_expense($1::uuid, '{}'::jsonb) AS v`, [expNoVat]);
+    expect((await stats(E.as('owner'))).byMode.receipt).toEqual({
+      approvedUnchanged: 3,
+      approvedEdited: 4,
+      rejected: 1,
+      pendingDraft: 0,
+      totalDecided: 8,
+      unchangedPct: 38, // round(300/8)
+    });
+
+    // 4b. Receipt with vatCentimes: null confirmed with non-zero vat_centimes -> approvedEdited
+    const idNoVatEdit = await uploadAndReadReceipt(E.as('owner'), noVatReceipt);
+    const expNoVatEdit = await val<string>(
+      E.as('owner'),
+      `SELECT app.capture_approve_once(gen_random_uuid(), $1::uuid, 'expense', $2::jsonb)::text AS v`,
+      [idNoVatEdit, JSON.stringify(noVatApprove)],
+    );
+    await val(E.as('owner'), `SELECT app.confirm_expense($1::uuid, $2::jsonb) AS v`, [
+      expNoVatEdit,
+      JSON.stringify({ vat_centimes: 500 }),
+    ]);
+    expect((await stats(E.as('owner'))).byMode.receipt).toEqual({
+      approvedUnchanged: 3,
+      approvedEdited: 5,
+      rejected: 1,
+      pendingDraft: 0,
+      totalDecided: 9,
+      unchangedPct: 33, // round(300/9)
+    });
+
+    // 5. Approved in Capture, confirmed in Finance, then CANCELLED -> rejected (does not disappear)
+    const idCancel = await uploadAndReadReceipt(E.as('owner'), receipt);
+    const expCancel = await val<string>(
+      E.as('owner'),
+      `SELECT app.capture_approve_once(gen_random_uuid(), $1::uuid, 'expense', $2::jsonb)::text AS v`,
+      [idCancel, JSON.stringify(approveFields)],
+    );
+    await val(E.as('owner'), `SELECT app.confirm_expense($1::uuid, '{}'::jsonb) AS v`, [expCancel]);
+    await val(E.as('owner'), `SELECT app.cancel_expense($1::uuid, 'Doublon') AS v`, [expCancel]);
+    expect((await stats(E.as('owner'))).byMode.receipt).toEqual({
+      approvedUnchanged: 3,
+      approvedEdited: 5,
+      rejected: 2,
+      pendingDraft: 0,
+      totalDecided: 10,
+      unchangedPct: 30, // round(300/10)
     });
   });
 });

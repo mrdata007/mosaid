@@ -5,16 +5,15 @@
 --   1. Preserve AI's originally suggested supplier in public.inbox_items.suggested_partner_id
 --      so confirming the exact AI-suggested supplier via inbox_create_draft / inbox_verified_bill_once
 --      (which overwrite match_basis = 'manual') counts as approvedUnchanged rather than approvedEdited.
---   2. Check ALL public.supplier_invoice_lines fields (description, qty, line_total_centimes,
---      item_id IS NULL, unit_id IS NULL, project_id IS NULL, vat_centimes, vat_rate_bp).
---      Note: app._inbox_bill_lines inserts vat_centimes = NULL and confirm_supplier_invoice requires
---      vat_centimes NOT NULL (totals_mismatch), so line vat_centimes compares coalesce(..., 0) to
---      match header vat_centimes semantics in 1582 (a 0-VAT invoice stays approvedUnchanged; entering
---      any non-zero VAT when AI extracted none counts as approvedEdited). vat_rate_bp is optional on
---      confirmation, so it uses strict IS NOT DISTINCT FROM.
+--   2. Check public.supplier_invoice_lines fields (description, qty, line_total_centimes,
+--      item_id IS NULL, unit_id IS NULL, project_id IS NULL). Line-level vat_centimes and
+--      vat_rate_bp are NOT compared because intake.apply_reading keeps no line VAT/rate while
+--      confirm_supplier_invoice requires line VAT summing to header VAT; header si.vat_centimes
+--      is still compared.
 --   3. Judge receipts on the FINAL Finance public.expenses row (linked_expense_id):
---      rejected -> rejected, proposed/needs_check/missing -> pendingDraft, confirmed -> compare
---      total_centimes, vat_centimes, vat_rate_bp, expense_date against capture_results.reading.
+--      rejected / cancelled -> rejected, proposed / needs_check / missing -> pendingDraft,
+--      confirmed -> compare total_centimes, coalesce(vat_centimes, 0), vat_rate_bp, expense_date
+--      against capture_results.reading.
 --      Window filtering uses coalesce(e.decided_at, si.decided_at, cr.decided_at, r.decided_at, r.created_at).
 
 -- ---------------------------------------------------------------------------------------------
@@ -287,9 +286,7 @@ CREATE OR REPLACE FUNCTION app.capture_accuracy_stats(p_days integer DEFAULT NUL
                                  sil.line_total_centimes::numeric AS total_centimes,
                                  sil.item_id AS item_id,
                                  sil.unit_id AS unit_id,
-                                 sil.project_id AS project_id,
-                                 coalesce(sil.vat_centimes, 0)::numeric AS vat_centimes,
-                                 sil.vat_rate_bp::numeric AS vat_rate_bp
+                                 sil.project_id AS project_id
                                FROM public.supplier_invoice_lines sil
                                WHERE sil.company_id = c AND sil.supplier_invoice_id = si.id
                              ) db_lines
@@ -300,14 +297,7 @@ CREATE OR REPLACE FUNCTION app.capture_accuracy_stats(p_days integer DEFAULT NUL
                                  CASE WHEN jsonb_typeof(e.l -> 'qty') = 'number'
                                       THEN (e.l ->> 'qty')::numeric END AS qty,
                                  CASE WHEN jsonb_typeof(e.l -> 'totalCentimes') = 'number'
-                                      THEN (e.l ->> 'totalCentimes')::numeric END AS total_centimes,
-                                 coalesce(
-                                   CASE WHEN jsonb_typeof(e.l -> 'vatCentimes') = 'number'
-                                        THEN (e.l ->> 'vatCentimes')::numeric END,
-                                   0::numeric
-                                 ) AS vat_centimes,
-                                 CASE WHEN jsonb_typeof(e.l -> 'vatRateBp') = 'number'
-                                      THEN (e.l ->> 'vatRateBp')::numeric END AS vat_rate_bp
+                                      THEN (e.l ->> 'totalCentimes')::numeric END AS total_centimes
                                FROM jsonb_array_elements(
                                  CASE WHEN jsonb_typeof(r.extracted -> 'lines') = 'array' THEN r.extracted -> 'lines' ELSE '[]'::jsonb END
                                ) WITH ORDINALITY AS e (l, n)
@@ -321,8 +311,6 @@ CREATE OR REPLACE FUNCTION app.capture_accuracy_stats(p_days integer DEFAULT NUL
                                OR db_lines.item_id IS NOT NULL
                                OR db_lines.unit_id IS NOT NULL
                                OR db_lines.project_id IS NOT NULL
-                               OR db_lines.vat_centimes IS DISTINCT FROM ai_lines.vat_centimes
-                               OR db_lines.vat_rate_bp IS DISTINCT FROM ai_lines.vat_rate_bp
                          )
                        )
                      END
@@ -338,7 +326,7 @@ CREATE OR REPLACE FUNCTION app.capture_accuracy_stats(p_days integer DEFAULT NUL
           WHEN cr.status = 'rejected' OR r.status = 'rejected' THEN 'rejected'
           WHEN cr.status = 'approved' AND cr.mode = 'receipt' AND cr.target = 'expense' THEN
             CASE
-              WHEN e.status = 'rejected' THEN 'rejected'
+              WHEN e.status IN ('rejected', 'cancelled') THEN 'rejected'
               WHEN e.status IN ('proposed', 'needs_check') OR e.id IS NULL THEN 'pendingDraft'
               WHEN e.status = 'confirmed' THEN
                 CASE
@@ -346,10 +334,12 @@ CREATE OR REPLACE FUNCTION app.capture_accuracy_stats(p_days integer DEFAULT NUL
                        IS NOT DISTINCT FROM
                        (CASE WHEN jsonb_typeof(cr.reading -> 'ttcCentimes') = 'number'
                              THEN (cr.reading ->> 'ttcCentimes')::numeric END)
-                   AND e.vat_centimes::numeric
-                       IS NOT DISTINCT FROM
-                       (CASE WHEN jsonb_typeof(cr.reading -> 'vatCentimes') = 'number'
-                             THEN (cr.reading ->> 'vatCentimes')::numeric END)
+                   AND coalesce(e.vat_centimes, 0)::numeric
+                       = coalesce(
+                           CASE WHEN jsonb_typeof(cr.reading -> 'vatCentimes') = 'number'
+                                THEN (cr.reading ->> 'vatCentimes')::numeric END,
+                           0::numeric
+                         )
                    AND e.vat_rate_bp::numeric
                        IS NOT DISTINCT FROM
                        (CASE WHEN jsonb_typeof(cr.reading -> 'vatRateBp') = 'number'
