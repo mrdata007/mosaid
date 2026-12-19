@@ -228,7 +228,7 @@
     "batch": "Décidé dans un lot de {{n}}"
   },
   "marches": {
-    "tenderHelp": "Relisez le dossier à gauche et le bordereau à droite. Aucun coût n'est montré.",
+    "tenderHelp": "Relisez le dossier et le bordereau. Aucun coût n'est montré.",
     "tenderInfo": "Prix hors taxes ; TVA calculée automatiquement sur le total de chaque lot.",
     "tenderInfoLabel": "Prix et TVA",
     "file": "Dossier",
