@@ -545,8 +545,8 @@
   }
 }
 
-/* 1568: on deposit-only invoices (Produit/Unité hidden), balance Libellé so order numbers like BC-2026-0087 stay intact. */
-.o-lines__table:not(:has(td[data-col="product"])) td[data-col="description"] {
+/* 1568: on deposit-only invoices (Produit/Unité hidden), balance Libellé line lengths for even wrapping on desktop. */
+[data-form="ventes.factures.form"] .o-lines__table:not(:has(td[data-col="product"])) td[data-col="description"] {
   text-wrap: balance;
 }
 
