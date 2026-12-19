@@ -123,7 +123,7 @@
         "count": "Nombre",
         "ht": "Montant hors taxes",
         "vat": "Taxes",
-        "ttc": "Total"
+        "ttc": "Total TTC"
       }
     },
     "calendarLabel": "{{customer}} ({{number}})"

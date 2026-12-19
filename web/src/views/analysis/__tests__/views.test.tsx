@@ -68,13 +68,16 @@ afterEach(() => vi.useRealTimers());
 
 const cellText = (n: number) => new Intl.NumberFormat('fr-MA', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).formatToParts(n / 100).map((p) => (p.type === 'group' ? ' ' : p.type === 'decimal' ? ',' : p.value)).join('');
 
+const moneyText = (n: number) => `${cellText(n)} DH`;
+
 describe('pivot (W14)', () => {
-  it('rows = months, column Total, measure Total: every number is the server answer (all visible quotes)', async () => {
+  it('rows = months, column Total, measure Total TTC, amounts in DH: every number is the server answer (all visible quotes)', async () => {
     const { calls } = renderView('/a/ventes/devis?view=pivot');
     const table = await screen.findByRole('table');
     const sums = answerAggregate(QUOTES, { rows: 'month', filters: [] });
     expect(within(table).getByText('octobre 2026')).toBeInTheDocument();
-    expect(within(table).getAllByText(cellText(sums.totals.ttcCentimes)).length).toBeGreaterThan(0);
+    expect(within(table).getByRole('columnheader', { name: 'Total TTC' })).toBeInTheDocument();
+    expect(within(table).getAllByText(moneyText(sums.totals.ttcCentimes)).length).toBeGreaterThan(0);
     expect(calls('quotes.aggregate')[0]).toMatchObject({ rows: 'month', cols: null, filters: [] });
     expect(screen.queryByRole('note')).toBeNull();
   });
@@ -89,7 +92,7 @@ describe('pivot (W14)', () => {
     expect(seen).toEqual(expect.arrayContaining(['month/null', 'status/null', 'month/status']));
     // the accepted column of October = the server's cross cell
     const cross = answerAggregate(QUOTES, { rows: 'month', cols: 'status', filters: [] }).cells.find((c) => c.colKey === 'accepted')!;
-    expect(screen.getAllByText(cellText(cross.ttcCentimes)).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(moneyText(cross.ttcCentimes)).length).toBeGreaterThan(0);
   });
 
   it('Mesures: Nombre added as a second measure; Inverser les axes swaps rows and columns', async () => {
@@ -114,7 +117,7 @@ describe('pivot (W14)', () => {
     expect(sums.totals.count).toBe(atlasDrafts.length);
     expect(atlasDrafts.length).toBeGreaterThan(0);
     expect(sums.totals.count).toBeLessThan(QUOTES.filter((q) => q.status !== 'cancelled').length);
-    expect(within(table).getAllByText(cellText(sums.totals.ttcCentimes)).length).toBeGreaterThan(0);
+    expect(within(table).getAllByText(moneyText(sums.totals.ttcCentimes)).length).toBeGreaterThan(0);
     expect(screen.queryByRole('note')).toBeNull();
   });
 

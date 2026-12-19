@@ -69,6 +69,7 @@ function sqlSum(o: { from: string; to: string; toInvoiceOnly?: boolean }) {
 }
 // as the views tests: the matcher's spaces are plain (the DOM's narrow no-break spaces are normalised)
 const cell = (centimes: number) => formatNumber2(centimes / 100).replace(/\s/g, ' ');
+const moneyCell = (centimes: number) => `${cell(centimes)} DH`;
 
 beforeEach(() => {
   localStorage.clear();
@@ -114,7 +115,7 @@ describe('Analyse des ventes (V-13)', () => {
     const want = sqlSum({ from: '2025-11-18', to: '2026-11-18' });
     expect(want.count).toBeGreaterThan(80);
     // grand total (Total row) and the one month of the invented orders: the same sum
-    expect(within(table).getAllByText(cell(want.ht))).toHaveLength(2);
+    expect(within(table).getAllByText(moneyCell(want.ht))).toHaveLength(2);
     expect(within(table).getByText('octobre 2026')).toBeInTheDocument();
     expect(calls()[0]).toMatchObject({ rows: 'month', filters: ['open', 'closed'], dateFrom: '2025-11-18', dateTo: '2026-11-18', search: null });
     // the facets are the reference's
@@ -130,12 +131,12 @@ describe('Analyse des ventes (V-13)', () => {
     await user.click(screen.getByRole('menuitemcheckbox', { name: 'Montant hors taxes à facturer' }));
     const all = sqlSum({ from: '2025-11-18', to: '2026-11-18' });
     const table = screen.getByRole('table');
-    expect(within(table).getAllByText(cell(all.ttc)).length).toBeGreaterThan(0);
-    expect(within(table).getAllByText(cell(all.toInvoiceHt)).length).toBeGreaterThan(0);
+    expect(within(table).getAllByText(moneyCell(all.ttc)).length).toBeGreaterThan(0);
+    expect(within(table).getAllByText(moneyCell(all.toInvoiceHt)).length).toBeGreaterThan(0);
     await user.click(screen.getByRole('button', { name: 'Afficher les options de recherche' }));
     await user.click(screen.getByRole('menuitemcheckbox', { name: 'À facturer' }));
     const inv = sqlSum({ from: '2025-11-18', to: '2026-11-18', toInvoiceOnly: true });
-    await waitFor(() => expect(within(screen.getByRole('table')).getAllByText(cell(inv.ht)).length).toBeGreaterThan(0));
+    await waitFor(() => expect(within(screen.getByRole('table')).getAllByText(moneyCell(inv.ht)).length).toBeGreaterThan(0));
     expect(calls().at(-1)).toMatchObject({ filters: ['open', 'closed', 'to_invoice'] });
   });
 
