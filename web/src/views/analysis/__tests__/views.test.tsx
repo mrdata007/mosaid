@@ -74,7 +74,7 @@ describe('pivot (W14)', () => {
     const table = await screen.findByRole('table');
     const sums = answerAggregate(QUOTES, { rows: 'month', filters: [] });
     expect(within(table).getByText('octobre 2026')).toBeInTheDocument();
-    expect(within(table).getAllByText(cellText(sums.totals.ttcCentimes)).length).toBeGreaterThan(0);
+    expect(within(table).getAllByText(`${cellText(sums.totals.ttcCentimes)} DH`).length).toBeGreaterThan(0);
     expect(calls('quotes.aggregate')[0]).toMatchObject({ rows: 'month', cols: null, filters: [] });
     expect(screen.queryByRole('note')).toBeNull();
   });
@@ -89,7 +89,7 @@ describe('pivot (W14)', () => {
     expect(seen).toEqual(expect.arrayContaining(['month/null', 'status/null', 'month/status']));
     // the accepted column of October = the server's cross cell
     const cross = answerAggregate(QUOTES, { rows: 'month', cols: 'status', filters: [] }).cells.find((c) => c.colKey === 'accepted')!;
-    expect(screen.getAllByText(cellText(cross.ttcCentimes)).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(`${cellText(cross.ttcCentimes)} DH`).length).toBeGreaterThan(0);
   });
 
   it('Mesures: Nombre added as a second measure; Inverser les axes swaps rows and columns', async () => {
@@ -114,7 +114,7 @@ describe('pivot (W14)', () => {
     expect(sums.totals.count).toBe(atlasDrafts.length);
     expect(atlasDrafts.length).toBeGreaterThan(0);
     expect(sums.totals.count).toBeLessThan(QUOTES.filter((q) => q.status !== 'cancelled').length);
-    expect(within(table).getAllByText(cellText(sums.totals.ttcCentimes)).length).toBeGreaterThan(0);
+    expect(within(table).getAllByText(`${cellText(sums.totals.ttcCentimes)} DH`).length).toBeGreaterThan(0);
     expect(screen.queryByRole('note')).toBeNull();
   });
 

@@ -68,7 +68,7 @@ function sqlSum(o: { from: string; to: string; toInvoiceOnly?: boolean }) {
   };
 }
 // as the views tests: the matcher's spaces are plain (the DOM's narrow no-break spaces are normalised)
-const cell = (centimes: number) => formatNumber2(centimes / 100).replace(/\s/g, ' ');
+const cell = (centimes: number) => `${formatNumber2(centimes / 100)} DH`.replace(/\s/g, ' ');
 
 beforeEach(() => {
   localStorage.clear();
