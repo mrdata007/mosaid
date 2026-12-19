@@ -568,6 +568,23 @@ describe('board drop rules', () => {
   });
 });
 
+describe('D38: phone board shortcuts', () => {
+  it('puts the shortcut filters and the two pages in one menu; a filter still toggles', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('48em'), media: query, addEventListener: () => {}, removeEventListener: () => {} }));
+    try {
+      const { user } = renderAt('/a/marches/appels-offres');
+      await user.click(await screen.findByRole('button', { name: 'Raccourcis' }, { timeout: 5000 }));
+      expect(screen.getByRole('menuitem', { name: 'Échéances' })).toBeInTheDocument();
+      expect(screen.getByRole('menuitem', { name: 'Recommandés' })).toBeInTheDocument();
+      await user.click(screen.getByRole('menuitemcheckbox', { name: 'Date limite dans 7 jours' }));
+      await user.click(screen.getByRole('button', { name: 'Raccourcis' }));
+      expect(screen.getByRole('menuitemcheckbox', { name: 'Date limite dans 7 jours' })).toHaveAttribute('aria-checked', 'true');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
 // ---- W10b: cautions, Échéances, Pièces à renouveler, Configuration -----------------------------------------
 
 describe('W10b rules (pure)', () => {

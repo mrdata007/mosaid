@@ -198,6 +198,7 @@
   },
   "board": {
     "heading": "Suivi des appels d’offres",
+    "shortcuts": "Raccourcis",
     "moveRefused": "Déplacement refusé",
     "emptyTitle": "Aucun appel d'offres",
     "emptyFiltered": "Effacez les filtres de recherche pour retrouver les autres appels d’offres.",
