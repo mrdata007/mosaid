@@ -112,6 +112,7 @@
     },
     "name": "Nom et prénom",
     "cin": "N° de CIN",
+    "cinOptional": "N° de CIN (facultatif)",
     "trade": "Métier",
     "noTrade": "—",
     "note": "Note",

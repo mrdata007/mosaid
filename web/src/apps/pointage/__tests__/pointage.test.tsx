@@ -278,6 +278,18 @@ describe('M-PT-01 Appel du jour', () => {
 describe('M-PT-02 Ajouter un journalier', () => {
   const jpeg = (name: string) => new File(['photo-bytes'], name, { type: 'image/jpeg', lastModified: 7 });
 
+  it('the CIN may be left empty: proposed with idNumber null, the office copies it from the card', async () => {
+    const { user, calls } = renderAt(`/a/pointage/appel?site=${SITES.anfa.id}`);
+    await user.click(await screen.findByRole('button', { name: 'Ajouter un journalier' }));
+    const dialog = screen.getByRole('dialog', { name: 'Ajouter un journalier' });
+    await user.type(within(dialog).getByLabelText('Nom et prénom'), 'Said Amrani');
+    await user.upload(within(dialog).getByLabelText('Photo du visage'), jpeg('visage.jpg'));
+    await user.upload(within(dialog).getByLabelText('Photo de la carte (CIN)'), jpeg('carte.jpg'));
+    await user.click(within(dialog).getByRole('button', { name: 'Envoyer au bureau' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(calls('workers.propose')[0]!.input).toMatchObject({ displayName: 'Said Amrani', idNumber: null });
+  });
+
   it('ID card first (kind drive), face (kind face), then workers.propose with the CIN as idNumber (never in the note); the card is never drawn', async () => {
     const { user, calls } = renderAt(`/a/pointage/appel?site=${SITES.anfa.id}`);
     await user.click(await screen.findByRole('button', { name: 'Ajouter un journalier' }));
@@ -292,15 +304,15 @@ describe('M-PT-02 Ajouter un journalier', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Envoyer au bureau' }));
     expect(within(dialog).getByRole('alert')).toHaveTextContent('Le nom est obligatoire.');
     await user.type(within(dialog).getByLabelText('Nom et prénom'), 'Driss Kabbaj');
-    await user.type(within(dialog).getByLabelText('N° de CIN'), 'bk 556-677X');
+    await user.type(within(dialog).getByLabelText('N° de CIN (facultatif)'), 'bk 556-677X');
     await user.selectOptions(within(dialog).getByLabelText('Métier'), 'Coffreur');
     await user.upload(within(dialog).getByLabelText('Photo du visage'), jpeg('visage.jpg'));
     await user.upload(within(dialog).getByLabelText('Photo de la carte (CIN)'), jpeg('carte.jpg'));
     expect(within(dialog).getByText('Carte prise')).toBeInTheDocument();
     await user.click(within(dialog).getByRole('button', { name: 'Envoyer au bureau' }));
     expect(within(dialog).getByRole('alert')).toHaveTextContent('N° de CIN non valide');
-    await user.clear(within(dialog).getByLabelText('N° de CIN'));
-    await user.type(within(dialog).getByLabelText('N° de CIN'), 'bk 556-677');
+    await user.clear(within(dialog).getByLabelText('N° de CIN (facultatif)'));
+    await user.type(within(dialog).getByLabelText('N° de CIN (facultatif)'), 'bk 556-677');
     expect(within(dialog).queryAllByRole('img')).toHaveLength(0);
     await user.click(within(dialog).getByRole('button', { name: 'Envoyer au bureau' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -323,7 +335,7 @@ describe('M-PT-02 Ajouter un journalier', () => {
       await user.click(await screen.findByRole('button', { name: 'Ajouter un journalier' }));
       const dialog = screen.getByRole('dialog', { name: 'Ajouter un journalier' });
       await user.type(within(dialog).getByLabelText('Nom et prénom'), name);
-      await user.type(within(dialog).getByLabelText('N° de CIN'), cin);
+      await user.type(within(dialog).getByLabelText('N° de CIN (facultatif)'), cin);
       // the same two files every time (same name, size and date: the same pending key before the fix)
       await user.upload(within(dialog).getByLabelText('Photo du visage'), jpeg('visage.jpg'));
       await user.upload(within(dialog).getByLabelText('Photo de la carte (CIN)'), jpeg('carte.jpg'));
@@ -341,7 +353,7 @@ describe('M-PT-02 Ajouter un journalier', () => {
     await user.click(await screen.findByRole('button', { name: 'Ajouter un journalier' }));
     const dialog = screen.getByRole('dialog', { name: 'Ajouter un journalier' });
     await user.type(within(dialog).getByLabelText('Nom et prénom'), 'Brahim Lahlou');
-    await user.type(within(dialog).getByLabelText('N° de CIN'), 'BK100003');
+    await user.type(within(dialog).getByLabelText('N° de CIN (facultatif)'), 'BK100003');
     await user.upload(within(dialog).getByLabelText('Photo du visage'), jpeg('visage.jpg'));
     await user.upload(within(dialog).getByLabelText('Photo de la carte (CIN)'), jpeg('carte.jpg'));
     await user.click(within(dialog).getByRole('button', { name: 'Envoyer au bureau' }));
@@ -366,7 +378,7 @@ describe('M-PT-02 Ajouter un journalier', () => {
     await user.upload(within(dialog).getByLabelText('Photo de la carte (CIN)'), jpeg('carte.jpg'));
     await user.upload(within(dialog).getByLabelText('Photo du visage'), jpeg('visage.jpg'));
     await user.type(within(dialog).getByLabelText('Nom et prénom'), 'Driss');
-    await user.type(within(dialog).getByLabelText('N° de CIN'), 'BK556677');
+    await user.type(within(dialog).getByLabelText('N° de CIN (facultatif)'), 'BK556677');
     await user.click(within(dialog).getByRole('button', { name: 'Envoyer au bureau' }));
     expect(await within(dialog).findByRole('alert')).toHaveTextContent('Seul le chef de chantier, connecté avec son visage et son code PIN');
     expect(calls('workers.propose')).toHaveLength(1);

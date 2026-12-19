@@ -1,5 +1,5 @@
 // M-PT-02 Ajouter un journalier (plan-construction C-6; Ali 2026-11-18): a new day labourer seen on the site. The
-// chief takes the FACE photo and the ID CARD photo on the spot, types the name and the CIN, picks the trade. The ID
+// chief takes the FACE photo and the ID CARD photo on the spot, types the name, may type the CIN (else the office copies it from the card), picks the trade. The ID
 // card photo goes first as an encrypted Drive file (POST /v1/files?kind=drive: jpeg / png / webp), the face as a
 // photo (kind face, 0113), then workers.propose with both. The ID photo is never shown back on this screen (no
 // preview before or after the upload: only "Carte prise"); the office reads it. A shared site phone cannot propose
@@ -92,9 +92,9 @@ export function AddWorkerDialog({ siteId, onClose, onDone }: { siteId: string; o
     if (sending.current) return;
     // the CIN goes as idNumber (0105: stored apart, read back only by the RH folder's readers), never in the note
     const cinRef = normalizeSiteCin(cin);
-    const missing: FieldError = !name.trim() ? 'name' : !cinRef ? 'cin' : !face ? 'face' : !card ? 'id' : null;
+    const missing: FieldError = !name.trim() ? 'name' : cin.trim() && !cinRef ? 'cin' : !face ? 'face' : !card ? 'id' : null;
     setError(missing);
-    if (missing || !face || !card || !cinRef) return;
+    if (missing || !face || !card) return;
     sending.current = true;
     setBusy(true);
     setRefusal(null);
@@ -181,7 +181,7 @@ export function AddWorkerDialog({ siteId, onClose, onDone }: { siteId: string; o
         </div>
         <div className="o-field">
           <label className="o-field__label" htmlFor={`${ids}-cin`}>
-            {t('add.cin')}
+            {t('add.cinOptional')}
           </label>
           <div className="o-field__value">
             <input id={`${ids}-cin`} className="o-field__input o-pt-input" maxLength={30} autoComplete="off" autoCapitalize="characters" value={cin} onChange={(e) => setCin(e.target.value)} />
