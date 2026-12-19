@@ -11,6 +11,7 @@ import { Link, useBlocker, useLocation, useNavigate } from 'react-router';
 import { ApiFailure } from '../../api/errors';
 import { refreshAfterWrite, useApiClient, useOp } from '../../api/query';
 import { leaveTo } from '../../shell/trail-steps';
+import { Shape } from '../../mosaid/Shape';
 import { useSession } from '../../auth/session';
 import { Money } from '../../i18n/Money';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
@@ -563,7 +564,10 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
         <div className="o-sheet">
           {ribbon && (
             <div className="o-ribbon" data-tone={ribbon.tone}>
-              <span>{label(ribbon.labelKey)}</span>
+              <span>
+                {ribbon.tone === 'warning' && <Shape s="warn" />}
+                {label(ribbon.labelKey)}
+              </span>
             </div>
           )}
           {sheetBadge && (

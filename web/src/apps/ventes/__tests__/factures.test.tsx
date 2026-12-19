@@ -528,7 +528,10 @@ describe('V5 screens', () => {
 
   it('posted with payments.view: ribbon, payment line, Montant dû; without it (nulls): nothing drawn, never 0', async () => {
     renderAt(`/a/ventes/factures/${FORM_INVOICES.posted}`);
-    expect(await screen.findByText('PARTIEL')).toBeInTheDocument();
+    // still owed: the warning ribbon with its triangle, never the "done" green
+    const ribbon = (await screen.findByText('PARTIEL')).closest('.o-ribbon') as HTMLElement;
+    expect(ribbon.dataset.tone).toBe('warning');
+    expect(ribbon.querySelector('.mo-shape[data-s="warn"]')).not.toBeNull();
     expect(screen.getByText('Payé le 17/11/2026')).toBeInTheDocument();
     expect(screen.getByText('Montant dû :').closest('.o-totals__row')!.textContent?.replace(/\s/g, ' ')).toContain('7 040,00 DH');
     // the top strip: amount due from the same figures, amount in a bdi

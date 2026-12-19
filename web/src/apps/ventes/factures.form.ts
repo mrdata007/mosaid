@@ -411,9 +411,9 @@ export const cancelDraftAction: FormAction<Invoice> = a('cancel', {
 const preview = a('preview', { opens: 'preview' });
 
 /** Ribbon of a posted invoice from the server's payment state (none when not paid or not visible). */
-function ribbonOf(r: Invoice): { labelKey: LabelKey; tone: 'success' } | null {
+function ribbonOf(r: Invoice): { labelKey: LabelKey; tone: 'success' | 'warning' } | null {
   if (r.status !== 'posted' || r.paymentState === null || r.paymentState === 'not_paid') return null;
-  return { labelKey: k(`ribbon.${r.paymentState}`), tone: 'success' };
+  return { labelKey: k(`ribbon.${r.paymentState}`), tone: r.paymentState === 'partial' ? 'warning' : 'success' };
 }
 
 /** Totals: the server's HT / VAT / TTC; then, with payments.view, the payments and "Montant dû" (never a 0 of ours). */

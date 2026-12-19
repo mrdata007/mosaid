@@ -368,7 +368,7 @@ export interface FormDef<R, D, L = unknown> {
    */
   draftNotice?: ComponentType<{ draft: D; rec: R | null }>;
   /** The ribbon across the sheet's top end corner (catalogue C-11: PARTIEL, EN PAIEMENT, PAYÉ), or null. */
-  ribbon?: (rec: R) => { labelKey: LabelKey; tone: 'success' | 'info' } | null;
+  ribbon?: (rec: R) => { labelKey: LabelKey; tone: 'success' | 'info' | 'warning' } | null;
   /** Smart buttons in the control panel's middle (counts from the record). */
   smartButtons?: (rec: R) => SmartButton[];
   /** The "Plus" dropdown after the smart buttons (catalogue V-11-plus-menu); stubs only today (replica build). */

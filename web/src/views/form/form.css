@@ -1036,6 +1036,19 @@
   transform: rotate(45deg);
 }
 
+/* still owed: the warning pair and the watch triangle, green is for done only */
+.o-ribbon[data-tone="warning"] span {
+  background: var(--o-color-badge-warning);
+  color: var(--o-color-badge-warning-text);
+}
+
+.o-ribbon .mo-shape {
+  inline-size: 1em;
+  block-size: 1em;
+  margin-inline-end: var(--mo-s-2);
+  vertical-align: -0.125em;
+}
+
 [dir="rtl"] .o-ribbon span {
   transform: rotate(-45deg);
 }
