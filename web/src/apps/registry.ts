@@ -26,6 +26,7 @@ import { INBOX } from './inbox/app';
 import { POSTE } from './poste/app';
 import { PAIE } from './paie/app';
 import { CALCULATEUR } from './calculateur/app';
+import { CAPTURE } from './capture/app';
 import { FINANCE } from './finance/app';
 
 /** A catalogue key with its namespace, e.g. "ventes:menu.devis" (checked against the catalogue by a test). */
@@ -57,11 +58,12 @@ export interface MenuNode {
 
 /** Shell-only capabilities from a company-scoped read, never assignable permission codes. */
 export type FinanceCapability = 'finance:enabled' | 'finance:weekly' | 'finance:receivables' | 'finance:exposure' | 'finance:cash';
+export type AppCapability = FinanceCapability | 'capture-enabled';
 
 export interface ActionDef {
   titleKey: LabelKey;
   needs: PermissionCode[];
-  capability?: FinanceCapability;
+  capability?: AppCapability;
   /** At least one of these too (e.g. the Comptabilité home: any of its sections), besides `needs`. */
   anyOf?: PermissionCode[];
   /**
@@ -130,7 +132,7 @@ export interface AppDef {
   icon: AppIcon;
   hue: AppHue;
   needs: PermissionCode[];
-  capability?: FinanceCapability;
+  capability?: AppCapability;
   /** At least one of these too, besides `needs` (e.g. Ventes: the office's sales.view or a rep's sales.own). */
   anyOf?: PermissionCode[];
   menu: MenuNode[];
@@ -561,7 +563,7 @@ export const DOCUMENTS: AppDef = {
 };
 
 /** Built apps only (plan Block 3: the home grid shows only built apps). */
-export const APPS: readonly AppDef[] = [ACCUEIL, FINANCE, VENTES, CRM, COMPTABILITE, ACHATS, INVENTAIRE, FABRICATION, DOCUMENTS, PROJET, MARCHES, VERIFICATION, CHANTIERS, CONTACTS, EMPLOYES, PARAMETRES, POINTAGE, INBOX, POSTE, PAIE, CALCULATEUR];
+export const APPS: readonly AppDef[] = [ACCUEIL, FINANCE, VENTES, CRM, COMPTABILITE, ACHATS, INVENTAIRE, FABRICATION, DOCUMENTS, PROJET, MARCHES, VERIFICATION, CHANTIERS, CONTACTS, EMPLOYES, PARAMETRES, POINTAGE, INBOX, CAPTURE, POSTE, PAIE, CALCULATEUR];
 
 /** The menu without the entries whose action is not granted (or named in `hidden`); empty sections dropped. */
 export function visibleMenu(app: AppDef, granted: ReadonlySet<string>, stubs = false, hidden: ReadonlySet<string> = new Set()): MenuNode[] {
