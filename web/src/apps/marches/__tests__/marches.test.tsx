@@ -659,6 +659,10 @@ describe('M-MP-40 Cautions', () => {
     const mp = marchesServer();
     const g = mp.guarantees.find((x) => x.status === 'a_constituer')!;
     const { user, calls } = renderAt(`/a/marches/cautions/${g.id}`, { mp });
+    await screen.findByLabelText('Banque');
+    // the amount is grouped like every other amount, in the box and in the notice's figure; one "DH" each
+    expect((screen.getByLabelText(/^Montant\b/, { selector: 'input' }) as HTMLInputElement).value).toMatch(/^\d{1,3}(\s\d{3})+,\d{2}$/);
+    expect(screen.getByText("Montant demandé par l'avis").closest('.o-field')!.querySelector('.mo-money')!.textContent).toMatch(/^\d{1,3}(\s\d{3})+,\d{2}\sDH$/);
     await user.type(await screen.findByLabelText('Banque'), 'Banque Démo');
     await user.type(screen.getByLabelText('Référence'), 'CP-2026-0077');
     await user.type(screen.getByLabelText("Date d'émission"), '15/11/2026');
