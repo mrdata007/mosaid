@@ -89,7 +89,7 @@ export const TENDERS_LIST = defineList({
     { id: 'chip', labelKey: mk('columns.chip'), widget: 'text', value: (r: TenderRow) => chipText(daysFromToday(r.submissionDeadlineLocal) ?? r.daysLeft, r.deadlineChip), danger: (r: TenderRow) => deadlineTone(daysFromToday(r.submissionDeadlineLocal) ?? r.daysLeft, r.deadlineChip) === 'red', width: 90 },
     { id: 'estimate', labelKey: mk('columns.estimate'), widget: 'money', value: (r: TenderRow) => r.estimateCentimes, sort: 'estimate', width: 150 },
     { id: 'caution', labelKey: mk('columns.caution'), widget: 'text', value: cautionCell, width: 190, optional: 'show' },
-    { id: 'bid', labelKey: mk('columns.bid'), widget: 'money', value: (r: TenderRow) => r.bidTtcCentimes, width: 150, optional: 'show' },
+    { id: 'bid', labelKey: mk('columns.bid'), widget: 'money', value: (r: TenderRow) => r.bidTtcCentimes || null /* 0 = not priced yet */, width: 150, optional: 'show' },
     { id: 'papers', labelKey: mk('columns.papers'), widget: 'text', value: (r: TenderRow) => (r.papersRing ? mt('ring.text', { ready: r.papersReady, total: r.papersTotal }) : ''), width: 80, optional: 'show' },
     { id: 'siteVisit', labelKey: mk('columns.siteVisit'), widget: 'text', value: (r: TenderRow) => localText(r.siteVisitLocal), width: 140, optional: 'hide' },
     { id: 'late', labelKey: mk('columns.late'), widget: 'text', value: (r: TenderRow) => (r.submittedLateEntry ? mt('card.late') : ''), danger: (r: TenderRow) => r.submittedLateEntry, width: 110, optional: 'hide' },

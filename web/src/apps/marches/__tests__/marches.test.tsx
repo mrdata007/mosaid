@@ -276,6 +276,11 @@ describe('M-MP-01 board', () => {
     expect(screen.getByRole('columnheader', { name: 'Activités' })).toBeInTheDocument();
   });
 
+  it('D18 list: an offer not priced yet is left empty, not 0,00 DH', async () => {
+    renderAt('/a/marches/appels-offres?view=list');
+    const row = (await screen.findByRole('cell', { name: 'AO 21/2026' })).closest('tr')!;
+    expect(within(row).getAllByRole('cell').map((c) => flat(c.textContent))).not.toContain(flat(formatMoney(0)));
+  });
   it('Nouveau: the create dialog (pasted portal link checked here, one event id) opens the new tender', async () => {
     const { user, calls, router } = renderAt('/a/marches/appels-offres?new=1');
     const dialog = await screen.findByRole('dialog', { name: "Nouvel appel d'offres" });
