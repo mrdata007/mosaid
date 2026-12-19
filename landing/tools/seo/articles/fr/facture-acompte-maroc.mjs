@@ -41,7 +41,7 @@ export default [
       {
         id: 'suivi', h2: '5. Suivre acomptes et soldes dans un logiciel de facturation', toc: 'Suivi logiciel',
         body: `<p>Sur un tableur, retrouver quel client a versé un acompte trois mois plus tôt et vérifier s’il a bien été déduit sur la facture finale demande une vigilance constante. Un <a href="comptabilite-facturation-maroc.html">logiciel de facturation au Maroc</a> relie le devis, la facture d’acompte et la facture de solde dans le même dossier client.</p>
-<p>Vous voyez immédiatement le montant commandé, l’avance encaissée et le reste à facturer. Dans Mosaid, la facture d’acompte est « Bientôt » : aujourd’hui, une avance s’enregistre comme un paiement partiel sur la facture, qui affiche le reste à payer. Pour essayer ce suivi des règlements, <a href="inscription/">créez votre compte</a>.</p>`,
+<p>Vous voyez immédiatement le montant commandé, l’avance encaissée et le reste à facturer. Dans Mosaid, la facture d’acompte est disponible : depuis la commande, vous facturez l’avance en pourcentage ou en montant TTC, et les factures suivantes de la commande la déduisent automatiquement. Pour essayer ce suivi des règlements, <a href="inscription/">créez votre compte</a>.</p>`,
       },
     ],
     faq: [

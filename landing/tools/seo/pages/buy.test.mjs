@@ -64,14 +64,14 @@ test('house rules: Western digits, no assistant nickname, no hosting, certificat
   }
 });
 
-test('no claim the app does not support: deposit invoices are « Bientôt », reminders can be automatic', () => {
+test('deposit invoices are available (shipped #828), reminders can be automatic', () => {
   for (const p of pages) {
     const text = textOf(p);
-    assert.doesNotMatch(text, /facture d’acompte est enregistrée|Factures d’acompte et de solde|Facture d’acompte : \d/, `${p.file}: deposit invoice claimed`);
+    assert.doesNotMatch(text, /acompte[^.]*(Bientôt|arrivent bientôt)|Pas encore : la facture d’acompte/i, `${p.file}: deposit invoice still said to come later`);
     assert.doesNotMatch(text, /relances ne partent pas automatiquement/i, `${p.file}: reminders said never automatic`);
   }
   const fact = pages.find((p) => p.file === 'comptabilite-facturation-maroc.html');
-  assert.match(textOf(fact), /la facture d’acompte est « Bientôt »/);
+  assert.match(textOf(fact), /facture d’acompte, en pourcentage ou en montant TTC\. Les factures suivantes de la commande déduisent automatiquement l’acompte validé/);
   assert.match(textOf(fact), /Par défaut, Mosaid prépare les relances[^.]*\. Si le gérant choisit l’envoi automatique par e-mail/);
 });
 
