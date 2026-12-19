@@ -96,6 +96,8 @@ export const TENDERS_LIST = defineList({
     { id: 'activity', labelKey: mk('columns.activity'), widget: 'activity', value: (r: TenderRow) => r.activityState, optional: 'show', width: 63 },
     { id: 'stage', labelKey: mk('columns.stage'), widget: 'badge', value: (r: TenderRow) => r.stage, badge: (r: TenderRow) => (r.submittedLateEntry ? { tone: 'warning', s: 'warn', labelKey: mk('card.stageLate') } : { tone: STAGE_TONE[r.stage], s: 'info', labelKey: stageKey(r.stage) }), width: 120 },
   ] as ColumnDef<TenderRow>[],
+  // D30, phone: one labelled column per card, reference first (marches.css leaves the secondary figures to the record).
+  phoneOrder: ['reference', 'buyer', 'estimate', 'deadline', 'chip', 'stage'],
   search: TENDER_SEARCH,
   sortFields: ['deadline', 'created', 'estimate', 'reference'],
   defaultSort: { field: 'deadline', dir: 'asc' },
