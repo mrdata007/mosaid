@@ -274,7 +274,8 @@ html[data-customer] [data-bureau="form"] .o-form-bg {
   padding: var(--bureau-gap) var(--bureau-pad) var(--mo-s-8);
   background: var(--bureau-page);
   min-inline-size: 0;
-  container-type: inline-size;
+  /* named: the totals bar below asks THIS width, also for its own rows (T5) */
+  container: bureau-form / inline-size;
 }
 html[data-customer] [data-bureau="form"] .o-sheet {
   padding: var(--bureau-pad);
@@ -803,7 +804,12 @@ html[data-customer] .o-list-view[data-bureau] {
     padding-block-end: 0;
     scroll-padding-block-end: calc(var(--mo-s-11) + var(--mo-s-5));
   }
-  @container (52em <= width < 80em) {
+  /*
+   * T5 (2026-12-18): the page's width (bureau-form), not the nearest container. The totals card is a container itself,
+   * so its rows asked the card's own width: from about 830 to 960 px (894 x 631) the card stuck to the bottom as a
+   * bar but kept its tall list (380 px of a 400 px window) and covered "Acomptes déduits" and the lines.
+   */
+  @container bureau-form (52em <= width < 80em) {
     html[data-customer] [data-bureau="form"] .o-bureau-document:has(.o-lines__table) .o-bureau-totals {
       position: sticky;
       z-index: 2;
@@ -825,6 +831,32 @@ html[data-customer] .o-list-view[data-bureau] {
       .o-totals__row:not([data-big]) dd { font-size: var(--mo-text-lg); }
     }
   }
+}
+
+/* T5 (2026-12-18): a document number in a totals label is drawn whole, never cut at its hyphens. */
+.o-totals__keep { white-space: nowrap; }
+
+/*
+ * T5: on a phone, totals that take a deposit off read in one column, top to bottom (Montant TTC, the deposit, then
+ * Net à payer: 12 000,00 - 3 600,00 = 8 400,00), each row its label then its amount. Folded, only Net à payer shows.
+ */
+@media (width < 48em) {
+  html[data-customer] [data-bureau="form"] .o-bureau-totals:has(.o-totals__row[data-deduction]) .o-totals { grid-template-columns: minmax(0,1fr); }
+  html[data-customer] [data-bureau="form"] .o-bureau-totals:has(.o-totals__row[data-deduction]) .o-totals__row:not([data-big]) {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0 var(--mo-s-2);
+    text-align: start;
+  }
+  html[data-customer] [data-bureau="form"] .o-bureau-totals[data-expanded]:has(.o-totals__row[data-deduction]) .o-totals__row[data-big] {
+    order: 1;
+    padding-block: var(--mo-s-3) 0;
+    border-block-start: var(--bureau-border);
+  }
+  /* what is still owed (payments) comes after Net à payer, not between the deposit and it */
+  html[data-customer] [data-bureau="form"] .o-bureau-totals[data-expanded]:has(.o-totals__row[data-deduction]) .o-totals__row[data-due] { order: 2; }
 }
 
 /* Keep the final phone row and totals above the floating assistant. */

@@ -450,7 +450,8 @@ export interface FormDef<R, D, L = unknown> {
   lines?: LinesDef<D, L>;
   /** `text` replaces the label (already translated, e.g. "Payé le 12/11/2026"); `due` = the "Montant dû" row. */
   /** `pending`: a line has an error to fix; the row says « à corriger » instead of an amount (the area stays in place). */
-  totals?: (rec: R | null, draft?: D, ctx?: FormContext) => { labelKey: LabelKey; centimes: number; big?: boolean; text?: string; due?: boolean; pending?: boolean }[];
+  /** `keep`: a document number inside the label that is never cut over two lines; `deduction`: a deposit taken off. */
+  totals?: (rec: R | null, draft?: D, ctx?: FormContext) => { labelKey: LabelKey; centimes: number; big?: boolean; text?: string; due?: boolean; pending?: boolean; keep?: string; deduction?: boolean }[];
   /** The chatter under a saved record (W12): its record type and id for the chatter ops. */
   chatter?: (rec: R) => ChatterRecord;
   /** Permissions the chatter needs beyond the form's own (the record type's See code in app.chatter_require); without them it is not drawn. */

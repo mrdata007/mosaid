@@ -14,6 +14,7 @@ import {
   todayMorocco,
   vatOptionsFor,
 } from '../vat2026';
+import { withLineRate } from '../devis.form';
 
 const ALL = ['0', '700', '1000', '1400', '2000'].map((value) => ({ value, label: `TVA ${Number(value) / 100} %` }));
 const values = (o: { value: string }[]) => o.map((x) => x.value);
@@ -112,5 +113,17 @@ describe('the supplier bill warning (never a refusal)', () => {
     expect(supplierBillRetiredRate({ invoiceDate: '2025-12-01', lines: [{ vatRateBp: 1400 }] })).toBe(false);
     expect(supplierBillRetiredRate({ invoiceDate: null, lines: [{ vatRateBp: 1400 }] })).toBe(false);
     expect(supplierBillRetiredRate({ invoiceDate: '2026-03-01', lines: [{ vatRateBp: 2000 }, { vatRateBp: null }] })).toBe(false);
+  });
+});
+
+describe('withLineRate (T5: a 10 % line showed no TVA chip)', () => {
+  it("adds the line's own rate when the company's list lacks it, never twice, nothing for an empty line", () => {
+    const listed = ALL.filter((o) => o.value !== '1000');
+    expect(withLineRate(listed, '1000').at(-1)).toEqual({ value: '1000', label: 'TVA 10 %' });
+    expect(values(withLineRate(ALL, '1000'))).toEqual(values(ALL));
+    expect(withLineRate([], '2000')).toEqual([{ value: '2000', label: 'TVA 20 %' }]);
+    expect(withLineRate(listed, null)).toBe(listed);
+    expect(withLineRate(listed, '')).toBe(listed);
+    expect(withLineRate(listed, 'x')).toBe(listed);
   });
 });

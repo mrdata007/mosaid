@@ -367,7 +367,8 @@ export function invoicingServer(orders: OrdersState, opts: InvoicingOptions = {}
       const vat = Math.round((x.d * x.rate) / (10000 + x.rate));
       return {
         lineId: invoiceLineId(id, n + 1), position: n + 1, itemId: null,
-        description: pct ? `Acompte de ${pct} sur commande ${order.displayNumber} (TVA ${x.rate / 100} %)` : `Acompte sur commande ${order.displayNumber} (TVA ${x.rate / 100} %)`,
+        // the database's wording (1570 _create_deposit_invoice): "bon de commande", never a bare "commande" (T5)
+        description: `${pct ? `Acompte de ${pct}` : 'Acompte'} sur le bon de commande ${order.displayNumber} du ${order.orderDate.split('-').reverse().join('/')} (TVA ${x.rate / 100} %)`,
         unitId: null, qty: '1.000', unitPriceCentimes: x.d, vatRateBp: x.rate, htCentimes: x.d - vat, vatCentimes: vat, ttcCentimes: x.d,
         deliveryNoteLineId: null, salesOrderLineId: null, deductsInvoiceId: null,
       };
