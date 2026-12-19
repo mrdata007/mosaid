@@ -32,12 +32,71 @@
   padding-inline-start: 18px;
 }
 
-.o-mp-analyse__sentences li[data-median="above"] {
+/* D37: a price group is name, big gap, short bar; colour comes with an arrow and words */
+.o-mp-analyse__gaps {
+  display: grid;
+  gap: 12px;
+  max-inline-size: 420px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.o-mp-analyse__gaps li {
+  position: relative;
+}
+
+.o-mp-analyse__gap {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+.o-mp-analyse__gap-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.o-mp-analyse__gap-pct {
+  font-size: 24px;
+}
+
+.o-mp-analyse__gap-bar,
+.o-mp-analyse__gap-note {
+  grid-column: 1 / -1;
+}
+
+.o-mp-analyse__gap-bar {
+  block-size: 6px;
+  border-radius: 3px;
+  background: var(--o-color-border);
+}
+
+.o-mp-analyse__gap-bar > span {
+  display: block;
+  block-size: 100%;
+  border-radius: 3px;
+  background: currentcolor;
+}
+
+.o-mp-analyse__gap-note {
+  font-size: var(--mo-text-sm);
+}
+
+.o-mp-analyse__gaps li[data-median="above"] :is(.o-mp-analyse__gap-pct, .o-mp-analyse__gap-bar, .o-mp-analyse__gap-note) {
   color: var(--o-mp-red);
 }
 
-.o-mp-analyse__sentences li[data-median="below"] {
+.o-mp-analyse__gaps li[data-median="below"] :is(.o-mp-analyse__gap-pct, .o-mp-analyse__gap-bar, .o-mp-analyse__gap-note) {
   color: var(--o-mp-green);
+}
+
+.o-mp-analyse__few > summary {
+  min-block-size: 44px;
+  align-content: center;
+  color: var(--o-color-muted);
+  cursor: pointer;
 }
 
 .o-mp-analyse__price-cut + .o-mp-analyse__price-cut {

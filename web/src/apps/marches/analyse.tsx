@@ -40,6 +40,7 @@ import {
   pctText,
   PRICE_CUTS,
   priceSentence,
+  round1,
   tabOf,
   TABS,
   topSentences,
@@ -48,6 +49,7 @@ import {
   type HistoryError,
   type HistoryRow,
   type PatternCut,
+  type PriceCut,
 } from './analyse-logic';
 import { CONTENT_EVENT_MS, contentKey, withTenderEvent } from './events';
 import { AddPublicResultDialog } from './bid-price';
@@ -146,6 +148,52 @@ function ResultsTab() {
 
 // ---- Prix ---------------------------------------------------------------------------------------------------
 
+/** One cut: per group with a median its name, the gap big and a short bar (the full sentence is kept for screen
+ * readers); the groups with too few files are folded. */
+function PriceGroup({ kind, cuts, scale }: { kind: (typeof PRICE_CUTS)[number]; cuts: PriceCut[]; scale: number }) {
+  const label = useLabel();
+  const few = cuts.filter((c) => c.medianGapPct === null);
+  return (
+    <div className="o-mp-analyse__price-cut">
+      <h3 className="o-mp-analyse__cut-title">{label(ak(`cut.${kind}`))}</h3>
+      <ul className="o-mp-analyse__gaps">
+        {cuts.map((c) => {
+          if (c.medianGapPct === null) return null;
+          const m = round1(c.medianGapPct);
+          const side = m > 0 ? 'above' : m < 0 ? 'below' : 'level';
+          return (
+            <li key={c.key} data-median={side}>
+              <span className="o-sr-only">{priceSentence(kind, c)}</span>
+              <span className="o-mp-analyse__gap" aria-hidden="true">
+                <span className="o-mp-analyse__gap-name">{cutName(kind, c.key)}</span>
+                <strong className="o-mp-analyse__gap-pct" dir="ltr">
+                  {gapText(m)}
+                </strong>
+                <span className="o-mp-analyse__gap-bar">
+                  <span style={{ inlineSize: `${(Math.abs(m) / scale) * 100}%` }} />
+                </span>
+                <span className="o-mp-analyse__gap-note">
+                  {side === 'above' ? '▲' : side === 'below' ? '▼' : '='} {mt(`analyse.price.short.${side}`)} · {mt('analyse.price.files', { n: c.n })}
+                </span>
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      {few.length > 0 && (
+        <details className="o-mp-analyse__few">
+          <summary>{mt('analyse.price.fewFold', { n: few.length })}</summary>
+          <ul className="o-mp-analyse__sentences">
+            {few.map((c) => (
+              <li key={c.key}>{priceSentence(kind, c)}</li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </div>
+  );
+}
+
 function PriceTab() {
   const label = useLabel();
   const q = useOp(marchesRecoPricePosition, {});
@@ -153,23 +201,12 @@ function PriceTab() {
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   const p = q.data;
   if (p.rows.length === 0 && p.notComparable === 0) return <Empty title={label(ak('price.none'))} />;
+  // one scale for every bar of the tab; 10 % at least, so a small gap stays a small bar
+  const scale = Math.max(10, ...PRICE_CUTS.flatMap((k) => p[k].map((c) => Math.abs(round1(c.medianGapPct ?? 0)))));
   return (
     <div className="o-mp-analyse__tab">
       <section className="o-mp-analyse__summary" aria-label={label(ak('tabs.prix'))}>
-        {PRICE_CUTS.map((k) =>
-          p[k].length === 0 ? null : (
-            <div key={k} className="o-mp-analyse__price-cut">
-              <h3 className="o-mp-analyse__cut-title">{label(ak(`cut.${k}`))}</h3>
-              <ul className="o-mp-analyse__sentences">
-                {p[k].map((c) => (
-                  <li key={c.key} data-median={c.medianGapPct === null ? 'none' : c.medianGapPct > 0 ? 'above' : 'below'}>
-                    {priceSentence(k, c)}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ),
-        )}
+        {PRICE_CUTS.map((k) => (p[k].length === 0 ? null : <PriceGroup key={k} kind={k} cuts={p[k]} scale={scale} />))}
         {p.oursPctOfEstimate !== null && p.winnerPctOfEstimate !== null && <p>{mt('analyse.price.estimate', { ours: pctText(p.oursPctOfEstimate), winner: pctText(p.winnerPctOfEstimate) })}</p>}
         {p.notComparable > 0 && <p className="o-mp-muted">{mt('analyse.price.notComparable', { count: p.notComparable })}</p>}
       </section>
