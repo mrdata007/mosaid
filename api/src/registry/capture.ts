@@ -1,6 +1,7 @@
 // Mosaid Capture (1579, docs/launch/CAPTURE_ARCHITECTURE.md, Slice 1A): public ops.
 // Exact guards matching the SQL functions in 1579_capture.sql.
 import {
+  captureAccuracy,
   captureApprove,
   captureGet,
   captureList,
@@ -66,5 +67,11 @@ export const CAPTURE_ENTRIES = [
     params: (i) => [i.id],
     guard: { permission: 'inbox.process' },
     map: ok,
+  }),
+  registerOp(captureAccuracy, {
+    sql: `SELECT app.capture_accuracy_stats($1::integer) AS stats`,
+    params: (i) => [i.days ?? null],
+    guard: { permission: 'inbox.view' },
+    map: (rows) => json(rows[0]?.stats),
   }),
 ];

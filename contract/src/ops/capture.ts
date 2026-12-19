@@ -316,6 +316,38 @@ export const captureReject = defineOp({
   output: Ok,
 });
 
+export const CaptureAccuracyBucket = z.strictObject({
+  approvedUnchanged: z.number().int().min(0),
+  approvedEdited: z.number().int().min(0),
+  rejected: z.number().int().min(0),
+  pendingDraft: z.number().int().min(0),
+  totalDecided: z.number().int().min(0),
+  unchangedPct: z.number().int().min(0).max(100).nullable(),
+});
+export type CaptureAccuracyBucket = z.infer<typeof CaptureAccuracyBucket>;
+
+export const CaptureAccuracyStats = z.strictObject({
+  windowDays: z.number().int().min(1).max(3650).nullable(),
+  supplierInvoices: CaptureAccuracyBucket,
+  byMode: z.strictObject({
+    invoice: CaptureAccuracyBucket,
+    receipt: CaptureAccuracyBucket,
+    handwritten: CaptureAccuracyBucket,
+    stock_photo: CaptureAccuracyBucket,
+  }),
+  total: CaptureAccuracyBucket,
+});
+export type CaptureAccuracyStats = z.infer<typeof CaptureAccuracyStats>;
+
+/** inbox.view (or owner): per-company accuracy counters (approved unchanged / edited / rejected / pendingDraft). */
+export const captureAccuracy = defineOp({
+  name: 'capture.accuracy',
+  input: z.strictObject({
+    days: z.number().int().min(1).max(3650).nullable().optional(),
+  }),
+  output: CaptureAccuracyStats,
+});
+
 export const CAPTURE_OPS = [
   captureStatus,
   companySetCapture,
@@ -324,4 +356,5 @@ export const CAPTURE_OPS = [
   captureGet,
   captureApprove,
   captureReject,
+  captureAccuracy,
 ] as const;

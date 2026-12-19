@@ -207,6 +207,72 @@ describe('Capture gating & Settings toggle', () => {
     expect(calls('company.set_capture')[0]?.input).toEqual({ on: true });
     await waitFor(() => expect(toggle).toBeChecked());
   });
+
+  it('shows Mosaid IA accuracy counter only when Capture is ON and caller has inbox.view, with 30 j / Tout switch', async () => {
+    const { user, calls } = renderApp('/a/parametres/general?section=ia', {
+      capture: { on: true, isOwner: true },
+    });
+    expect(await screen.findByText('Suivi de précision Mosaid IA')).toBeInTheDocument();
+    expect((await screen.findByTestId('capture-acc-invoices-pct')).textContent).toBe('60\u00a0%');
+    expect(screen.getByTestId('capture-acc-invoices-unchanged')).toHaveTextContent('3');
+    expect(screen.getByTestId('capture-acc-invoices-edited')).toHaveTextContent('1');
+    expect(screen.getByTestId('capture-acc-invoices-rejected')).toHaveTextContent('1');
+    expect(screen.getByTestId('capture-acc-invoices-pending')).toHaveTextContent('2');
+    expect(screen.getByTestId('capture-acc-total-pct').textContent).toBe('67\u00a0%');
+    expect(calls('capture.accuracy')[0]?.input).toEqual({ days: 30 });
+
+    await user.click(screen.getByRole('button', { name: 'Tout' }));
+    await waitFor(() => expect(screen.getByTestId('capture-acc-invoices-unchanged')).toHaveTextContent('10'));
+    expect(screen.getByTestId('capture-acc-invoices-pct').textContent).toBe('77\u00a0%');
+    expect(calls('capture.accuracy')[calls('capture.accuracy').length - 1]?.input).toEqual({});
+  });
+
+  it('shows — when totalDecided is 0, and hides accuracy card without inbox.view', async () => {
+    const zeroBucket = {
+      approvedUnchanged: 0,
+      approvedEdited: 0,
+      rejected: 0,
+      pendingDraft: 0,
+      totalDecided: 0,
+      unchangedPct: null,
+    };
+    const { unmount } = renderApp('/a/parametres/general?section=ia', {
+      capture: {
+        on: true,
+        isOwner: true,
+        accuracy: (days) => ({
+          windowDays: days,
+          supplierInvoices: zeroBucket,
+          byMode: { invoice: zeroBucket, receipt: zeroBucket, handwritten: zeroBucket, stock_photo: zeroBucket },
+          total: zeroBucket,
+        }),
+      },
+    });
+    expect(await screen.findByTestId('capture-acc-invoices-pct')).toHaveTextContent('—');
+    expect(screen.getByTestId('capture-acc-total-pct')).toHaveTextContent('—');
+    unmount();
+
+    const { calls } = renderApp('/a/parametres/general?section=ia', {
+      capture: { on: true, isOwner: false },
+      permissions: ['inbox.submit', 'company.edit', 'users.manage'],
+    });
+    expect(await screen.findByText('Mosaid Capture')).toBeInTheDocument();
+    expect(screen.queryByTestId('capture-accuracy-card')).not.toBeInTheDocument();
+    expect(calls('capture.accuracy')).toHaveLength(0);
+  });
+
+  it('renders accuracy counter in Arabic RTL with Western digits and Mosaid IA', async () => {
+    await setLanguage('ar');
+    renderApp('/a/parametres/general?section=ia', {
+      capture: { on: true, isOwner: true },
+    });
+    expect(await screen.findByText('متابعة دقة Mosaid IA')).toBeInTheDocument();
+    expect((await screen.findByTestId('capture-acc-invoices-pct')).textContent).toBe('60\u00a0%');
+    expect(screen.getByText('فواتير الموردين')).toBeInTheDocument();
+    expect(screen.getByText('إجمالي الالتقاط')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /30\sيومًا/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: 'الكل' })).toHaveAttribute('aria-pressed', 'false');
+  });
 });
 
 describe('Capture UploadPage', () => {
