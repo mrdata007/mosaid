@@ -127,6 +127,9 @@
     "stale": "Ce dossier a été modifié depuis son ouverture : rechargez la page et vérifiez à nouveau.",
     "other": "La décision n'a pas pu être enregistrée. Rechargez la page puis vérifiez l'état de la demande."
   },
+  "approveDialog": {
+    "title": "Approuver cette vérification ?"
+  },
   "rejectDialog": {
     "title": "Refuser la vérification",
     "body": "Expliquez en quelques mots ce qui ne va pas : le demandeur le lira.",

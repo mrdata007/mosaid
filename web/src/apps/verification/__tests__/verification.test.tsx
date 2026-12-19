@@ -295,6 +295,15 @@ describe('review and decide', () => {
     expect(screen.getAllByText('Karim Saisie').length).toBeGreaterThan(0);
     expect(screen.queryByText('Lignes au moment de la demande')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Approuver' }));
+    // C11: one tap only opens the confirm step (name and amount); Annuler sends nothing
+    const confirm = screen.getByRole('dialog', { name: 'Approuver cette vérification ?' });
+    expect(confirm).toHaveTextContent('Quincaillerie Atlas');
+    expect(confirm.querySelector('.o-verif-dialog__amount .mo-money')).not.toBeNull();
+    await user.click(within(confirm).getByRole('button', { name: 'Annuler' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(calls('checks.decide')).toHaveLength(0);
+    await user.click(screen.getByRole('button', { name: 'Approuver' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Approuver' }));
     await waitFor(() => expect(calls('checks.decide')).toHaveLength(1));
     expect(calls('checks.decide')[0]!.input).toEqual({ checkId: CK.bill, approve: true, note: null });
     expect(await screen.findByText('Approuvée')).toBeInTheDocument();
@@ -332,6 +341,7 @@ describe('review and decide', () => {
   it('own bill, not the owner: the server refuses, said in plain French; still waiting', async () => {
     const { user } = renderAt(at(CK.billMine));
     await user.click(await screen.findByRole('button', { name: 'Approuver' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Approuver' }));
     expect(await screen.findByText(/Action refusée : vous avez vous-même demandé cette vérification/)).toBeInTheDocument();
     expect(screen.getByText('En attente')).toBeInTheDocument();
   });
@@ -339,6 +349,7 @@ describe('review and decide', () => {
   it('own bill, the owner: allowed and flagged "Auto-approuvé · sans pièce scannée"', async () => {
     const { user } = renderAt(at(CK.billMine), { server: { isOwner: true } });
     await user.click(await screen.findByRole('button', { name: 'Approuver' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Approuver' }));
     expect(await screen.findByText(/Auto-approuvé · sans pièce scannée/)).toHaveTextContent('Auto-approuvé · sans pièce scannée (Samir Démo).');
     expect(screen.getByText('Approuvée')).toBeInTheDocument();
   });
@@ -359,6 +370,7 @@ describe('review and decide', () => {
   it('already decided by someone else: said, state read again, kept in the history', async () => {
     const { user, calls } = renderAt(at(CK.bill), { first: [failure(checksDecide, 409, 'already_decided')] });
     await user.click(await screen.findByRole('button', { name: 'Approuver' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Approuver' }));
     expect(await screen.findByText('Cette demande a déjà été traitée. Voici son état actuel.')).toBeInTheDocument();
     await waitFor(() => expect(calls('checks.get').length).toBeGreaterThan(1));
   });
@@ -387,6 +399,7 @@ describe('review and decide', () => {
     expect(screen.getByText('40211876')).toBeInTheDocument();
     expect(screen.getByText('12 rue du Port')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Approuver' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Approuver' }));
     await waitFor(() => expect(calls('checks.decide')).toHaveLength(1));
   });
 
@@ -422,6 +435,7 @@ describe('review and decide', () => {
   it('after Approuver on a bill: the next step in words and a button back to the bill', async () => {
     const { user } = renderAt(at(CK.bill), { permissions: [...CHECKER, 'purchases.view'] });
     await user.click(await screen.findByRole('button', { name: 'Approuver' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Approuver' }));
     expect(await screen.findByText('Vérification faite. Étape suivante : ouvrez la facture et appuyez sur « Confirmer ».')).toBeInTheDocument();
     const back = screen.getByRole('link', { name: 'Ouvrir la facture' });
     expect(back).toHaveAttribute('href', expect.stringMatching(/^\/a\/comptabilite\/factures-fournisseurs\/.+/));
@@ -447,6 +461,7 @@ describe('review and decide', () => {
     cleanup();
     const { user } = renderAt(at(CK.bill));
     await user.click(await screen.findByRole('button', { name: 'Approuver' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Approuver' }));
     expect(await screen.findByText('Approuvée')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Ouvrir la facture' })).toBeNull();
     expect(screen.queryByText(/Étape suivante/)).toBeNull();
@@ -513,6 +528,7 @@ describe('review and decide', () => {
     expect(screen.getByText('Déclaration sur l’honneur')).toBeInTheDocument();
     expect(calls('tenders.get')[0]!.input).toEqual({ tenderId: v.marches.tenders[2]!.id });
     await user.click(screen.getByRole('button', { name: 'Approuver' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Approuver' }));
     expect(await screen.findByText('Approuvée')).toBeInTheDocument();
     // MP1b: the revision the page shows goes with the decision (0103 expectedRev)
     expect(calls('checks.decide')[0]!.input).toEqual({ checkId: CK.tender, approve: true, note: null, expectedRev: 1 });
@@ -533,6 +549,7 @@ describe('review and decide', () => {
     expect(await screen.findByText('Version 1 de la demande : c’est la version actuelle.'.replace('’', "'"))).toBeInTheDocument();
     v.marches.tenders[2]!.bidRev = 2;
     await user.click(screen.getByRole('button', { name: 'Approuver' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Approuver' }));
     expect(await screen.findByText('Ce dossier a été modifié depuis son ouverture : rechargez la page et vérifiez à nouveau.')).toBeInTheDocument();
     expect(calls('checks.decide')).toHaveLength(1);
     expect(calls('checks.decide')[0]!.input).toMatchObject({ expectedRev: 1 });
@@ -561,6 +578,7 @@ describe('review and decide', () => {
     expect(screen.getByText('CP-2026-0042')).toBeInTheDocument();
     expect(screen.getByText('Aucun document joint dans Mosaid.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Approuver' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Approuver' }));
     expect(await screen.findByText(/Action refusée : vous avez vous-même demandé cette vérification/)).toBeInTheDocument();
     expect(screen.getByText('En attente')).toBeInTheDocument();
   });
@@ -568,6 +586,7 @@ describe('review and decide', () => {
   it('caution, the owner: approved, flagged, the caution approved at its revision', async () => {
     const { user, v } = renderAt(at(CK.guarantee), { server: { isOwner: true } });
     await user.click(await screen.findByRole('button', { name: 'Approuver' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Approuver' }));
     expect(await screen.findByText(/Auto-approuvé : la personne qui a demandé la vérification/)).toBeInTheDocument();
     const g = v.marches.guarantees.find((x) => x.status === 'active' && x.reference === 'CP-2026-0042')!;
     expect(v.marches.entries.find((e) => e.op.name === 'guarantees.get')!.answer({ guaranteeId: g.id }).body).toMatchObject({ data: { checkState: 'approved' } });
@@ -579,6 +598,7 @@ describe('review and decide', () => {
     expect(screen.getByText('A.4 — Travaux de bâtiment')).toBeInTheDocument();
     expect(screen.getByText('Version 1 de la demande : c’est la version actuelle.'.replace('’', "'"))).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Approuver' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Approuver' }));
     await waitFor(() => expect(calls('checks.decide')).toHaveLength(1));
     expect(calls('checks.decide')[0]!.input).toEqual({ checkId: CK.qualification, approve: true, note: null, expectedRev: 1 });
   });
@@ -600,6 +620,7 @@ describe('review and decide', () => {
     expect(decidable('contract_terms')).toBe(true);
     expect(subjectPath('contract_terms', CK.terms)).toBe(`/a/marches/contrats/${CK.terms}`);
     await user.click(screen.getByRole('button', { name: 'Approuver' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Approuver' }));
     await waitFor(() => expect(calls('checks.decide')).toHaveLength(1));
     expect(calls('checks.decide')[0]!.input).toEqual({ checkId: CK.terms, approve: true, note: null, expectedRev: 1 });
   });

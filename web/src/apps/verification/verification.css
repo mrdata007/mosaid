@@ -263,6 +263,23 @@ html[data-customer] .o-verif .o-dialog .o-btn,
   min-inline-size: min(calc(5 * var(--mo-s-11)), 70vw);
 }
 
+.o-verif-dialog__name {
+  font-weight: var(--mo-weight-bold);
+  overflow-wrap: anywhere;
+}
+
+.o-verif-dialog__amount {
+  display: grid;
+  gap: var(--mo-s-2);
+}
+
+.o-verif-dialog__amount .mo-money {
+  font-size: var(--mo-text-title-mobile);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--mo-weight-bold);
+  justify-self: start;
+}
+
 .o-verif__identity .o-list__cell,
 .o-verif__lines .o-list__cell {
   white-space: normal;

@@ -28,7 +28,11 @@ type Papers = OpOutput<typeof tenderRequirementsList>;
 type Guarantee = NonNullable<OpOutput<typeof guaranteesGet>>;
 type Qualification = OpOutput<typeof companyQualificationsList>[number];
 
+/** The figure the approval confirm step repeats (server centimes), with its label. */
+export type Amount = { label: string; centimes: number };
+
 export interface MarchesSubject {
+  amount: Amount | null;
   /** One of the three Marchés subjects. */
   active: boolean;
   /** Everything the Checker must see is loaded (Approuver waits for it). */
@@ -369,15 +373,17 @@ export function useMarchesSubject(c: CheckDetail | null | undefined): MarchesSub
     ) : (
       kc.body
     );
-    return { active: true, ready: kc.ready, changed: kc.changed, title: kc.title, body };
+    return { active: true, ready: kc.ready, changed: kc.changed, title: kc.title, body, amount: kc.amount };
   }
-  if (!c || (s !== 'tender_bid' && s !== 'guarantee' && s !== 'company_qualification')) return { active: false, ready: false, changed: false, title: null, body: null };
+  if (!c || (s !== 'tender_bid' && s !== 'guarantee' && s !== 'company_qualification')) return { active: false, ready: false, changed: false, title: null, body: null, amount: null };
   if (s === 'tender_bid') {
     const tender = tq.data ?? null;
     const ready = Boolean(tender && lq.data && pq.data);
+    const total = lq.data?.totals.find((x) => x.isTotal);
     return {
       active: true,
       ready,
+      amount: total ? { label: mt('lines.totalTtc'), centimes: total.ttcCentimes } : null,
       changed: revisionChanged(c.subjectRev, tender?.bidRev),
       title: tender ? `${tender.reference} — ${tender.buyerName}` : null,
       body: state([tq, lq, pq], () => <TenderBody tender={tender!} lines={lq.data!} papers={pq.data!} askedRev={c.subjectRev} />, tq.data === null, notFound),
@@ -388,6 +394,7 @@ export function useMarchesSubject(c: CheckDetail | null | undefined): MarchesSub
     return {
       active: true,
       ready: Boolean(g),
+      amount: g ? { label: mt('guarantees.amount'), centimes: g.amountCentimes } : null,
       changed: revisionChanged(c.subjectRev, g?.rev),
       title: g ? [g.tenderReference, g.bank].filter(Boolean).join(' — ') || null : null,
       body: state([gq], () => <GuaranteeBody g={g!} askedRev={c.subjectRev} />, gq.data === null, notFound),
@@ -397,6 +404,7 @@ export function useMarchesSubject(c: CheckDetail | null | undefined): MarchesSub
   return {
     active: true,
     ready: Boolean(row),
+    amount: null,
     changed: revisionChanged(c.subjectRev, row?.rev),
     title: row ? [row.sectorCode, row.class].filter(Boolean).join(' · ') : null,
     body: state([qq], () => <QualificationBody q={row!} askedRev={c.subjectRev} />, qq.data !== undefined && row === null, notFound),
