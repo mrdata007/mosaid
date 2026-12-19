@@ -1067,7 +1067,8 @@ html[data-customer] .o-cw-page[data-bureau="list"] {
     .o-cw-site-card__avatar { inline-size: var(--mo-s-9); block-size: var(--mo-s-9); font-size: var(--mo-text-lg); }
     .o-cw-site-card__requests { margin-inline-start: 0; }
   }
-  html[data-customer] .o-cw-page[data-bureau="list"] .o-cw-phone__body {
+  /* Equal side margins: outranks the shared [data-std] rule that drops the end gutter. */
+  html[data-customer] .o-webclient .o-cw-page[data-bureau="list"][data-std] > .o-cw-phone__body {
     padding-inline: var(--mo-s-4);
   }
 }
