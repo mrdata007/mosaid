@@ -3,7 +3,7 @@
 **Status:** Working architecture (feature freeze lifted for Capture only by Ali, 2026-12-19)
 **Baseline:** `origin/main` (`4d66e398d`, highest migration `1578_trial_7d_long_trials_only.sql`)
 **Model choice:** `gemini-helium` primary, `gemini-4-hydrogen` (`low`) fallback (already priced in `1573_mosaid_ia_helium_price.sql`)
-**Reserved migrations:** `1579` (Slice 1A DB), `1580` (Slice 2 WhatsApp DB)
+**Reserved migrations:** `1579` (Slice 1A DB, merged in `#838`), `1581` (Slice 2 WhatsApp DB — `1580` used by `#840`)
 **Prior context:** Reuses the existing Boite de reception (`0115`–`1567`) and builds cleanly on the earlier design in `C:\dev\mosaid-wt-capture\docs\launch\capture-whatsapp-2026-12-19\PLAN.md` and reverted prototype `b70fb9b55` (refined below).
 
 ---
@@ -91,7 +91,7 @@ Refine directly from the reverted prototype `b70fb9b55` (keeping its security pr
      - `stock_photo` -> `stock.view_movements`
      - `handwritten` / `invoice` -> `inbox.view`
    - A sender without that right sees their own item's status only, **never extracted fields**.
-   - `app.capture_list(p_filter text, p_limit integer, p_offset integer) RETURNS SETOF jsonb` — filters: `'to_validate'` (`needs_check` / `proposed` pending review), `'waiting_hr'` (`hr_gate = 'unknown'`), `'done'` (`done` / `rejected` / `failed` / `not_read`), `'all'`.
+   - `app.capture_list(p_filter text, p_limit integer, p_offset integer) RETURNS SETOF jsonb` — filters: `'waiting_hr'` (`hr_gate IN ('pending', 'unknown')` and open), `'to_validate'` (`hr_gate = 'clear'`, open including `'received'`/`'reading'`, unlinked/unapproved), `'done'` (finished / `'drafted'` / linked / approved), `'all'`. Applies `LIMIT`/`OFFSET` before building `_capture_json`.
    - `app.capture_get(p_id uuid) RETURNS jsonb` — full item + `capture_results` (only when visible) + file metadata (`fileId`, `mime`, `pageNo`).
 6. **Approve & Reject:**
    - `app.capture_approve_once(p_event uuid, p_id uuid, p_target text, p_fields jsonb) RETURNS uuid`
@@ -182,7 +182,6 @@ Export all schemas from `contract/src/index.ts`:
     - AR: `فاتورة / وصل تسليم` · `وصل / تذكرة` · `ملاحظة بخط اليد` · `صورة مخزون`
   - Camera button (`<input type="file" accept="image/*,application/pdf" capture="environment" />`) + gallery/PDF button.
   - Optional note input.
-  - For users with `inbox.process`: explicit **unchecked** checkbox `"Je confirme que ce document ne concerne pas la paie ni les RH"` (AR: `"أؤكد أن هذه الوثيقة لا تتعلق بالأجور ولا بالموارد البشرية"`).
   - Calm notice: `"Rien n'est enregistré en comptabilité ni en stock sans votre validation."` (AR equivalent).
 - **`"À valider"` review screen:**
   - Tabs: `À valider` · `En attente RH` · `Traités` (AR MSA equivalents).
@@ -216,26 +215,26 @@ Ali explicitly asked that Capture screens be **friendly and marketing-friendly**
   - Uncertain fields highlighted warmly with **Orange braise** border + calm `"À vérifier"` / `"للمراجعة"` pill badge (never alarming red walls).
   - Polished stock-photo range card displaying `"environ N unités (entre A et B)"` (AR: `"حوالي N وحدة (بين A و B)"`) with a calm suggestion-only notice.
   - Clear bottom/sticky `"Approuver"` and `"Rejeter"` bar with a friendly confirmation toast and a direct link to the created draft/proposal.
-- **Showcase-quality fixtures:** Seed `web/e2e/mock-api.ts` with realistic Moroccan SME demo captures (supplier invoice, fuel receipt, handwritten list, and shelf stock photo `"environ 24 cartons (entre 22 et 26)"`) so Playwright screenshots (`390x844` and `1440x900`, FR + AR) are immediately demo- and marketing-ready.
+- **Showcase-quality fixtures:** Seed `web/e2e/mock-api.ts` with realistic Moroccan SME demo captures (supplier invoice, fuel receipt, handwritten list, and shelf stock photo `"environ 24 cartons (entre 22 et 26)"` / Arabic `"صناديق"`) so Playwright screenshots (`390x844` and `1440x900`, FR + AR) are immediately demo- and marketing-ready.
 - **Owner visual sign-off:** Before merging S1B, capture real FR + AR mobile (`390x844`) and desktop (`1440x900`) screenshots and show them to Ali for explicit approval.
 
 ---
 
-## 5. Slice 2 — WhatsApp Business Cloud API Adapter (`1580_capture_whatsapp.sql`)
+## 5. Slice 2 — WhatsApp Business Cloud API Adapter (`1581_capture_whatsapp.sql`)
 
-### 5.1 Database Migration: `db/migrations/1580_capture_whatsapp.sql`
-1. **`public.whatsapp_sender_links` (proof of phone ownership required):**
-   - `company_id uuid NOT NULL`, `user_id uuid NOT NULL`, `phone_e164 text NOT NULL CHECK (phone_e164 ~ '^\+[1-9][0-9]{7,14}$')`, `status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'verified', 'revoked'))`, `active boolean NOT NULL DEFAULT true`, `verify_code_hash text`, `verify_expires_at timestamptz`, `verified_by uuid`, `verified_at timestamptz`, `created_at timestamptz NOT NULL DEFAULT now()`.
+### 5.1 Database Migration: `db/migrations/1581_capture_whatsapp.sql`
+1. **`public.whatsapp_sender_links` (self-service proof of phone ownership required):**
+   - `company_id uuid NOT NULL`, `user_id uuid NOT NULL`, `phone_e164 text NOT NULL CHECK (phone_e164 ~ '^\+[1-9][0-9]{7,14}$')`, `status text NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'verified', 'revoked'))`, `active boolean NOT NULL DEFAULT false`, `verify_code_hash text`, `verify_expires_at timestamptz`, `verified_by uuid`, `verified_at timestamptz`, `created_at timestamptz NOT NULL DEFAULT now()`.
    - `PRIMARY KEY (company_id, user_id, phone_e164)`.
    - Foreign keys to `memberships (company_id, user_id)`.
-   - **Global verified uniqueness:** `CREATE UNIQUE INDEX whatsapp_sender_links_verified_phone_uidx ON public.whatsapp_sender_links (phone_e164) WHERE status = 'verified' AND active;` — pending links are never globally unique and never receive documents (prevents phone hijacking).
-   - **Verification flow:** `app.whatsapp_sender_link_set` creates a `'pending'` link and returns a one-time 15-minute code (stored hashed). Only when that exact WhatsApp phone sends the code back via `POST /webhooks/whatsapp` does `auth.whatsapp_verify_link` flip `status = 'verified'`, set `verified_at`, and clear the code hash. Disabled/revoked members are rejected by `auth.whatsapp_resolve_sender`.
+   - **Global verified uniqueness:** `CREATE UNIQUE INDEX whatsapp_sender_links_active_phone_uidx ON public.whatsapp_sender_links (phone_e164) WHERE status = 'verified' AND active;` — pending links are never globally unique and never receive documents (prevents phone hijacking).
+   - **Self-service verification flow:** `app.whatsapp_sender_link_set(p_user_id, p_phone_e164)` requires `p_user_id = app.current_user_id()` AND `inbox.submit` (managers keep `list` and `revoke` only — never link or receive codes for other members). It creates a `'pending'` link (`active = false`) and returns a one-time 15-minute code (stored hashed). Only when that exact WhatsApp phone sends the code back via `POST /webhooks/whatsapp` does `auth.whatsapp_verify_link` flip `status = 'verified'`, set `active = true` and `verified_at`, and clear the code hash. Disabling a member revokes their links automatically; disabled/revoked members are rejected by `auth.whatsapp_resolve_sender`.
    - RLS enabled, company-term deny-all policies (`USING/WITH CHECK (company_id = (SELECT app.current_company_id()) AND false)`), **NO `app_user` grant**.
 2. **`public.whatsapp_inbound_messages`:**
    - `provider_message_id text PRIMARY KEY`, `company_id uuid NOT NULL`, `inbox_item_id uuid`, `received_at timestamptz NOT NULL DEFAULT now()`.
    - RLS enabled, **NO `app_user` grant** (deduplicates Meta webhook retries idempotently).
 3. **Functions:**
-   - `app.whatsapp_sender_link_set(p_user_id uuid, p_phone_e164 text)` — owner or `inbox.manage`, payroll wall, audited.
+   - `app.whatsapp_sender_link_set(p_user_id uuid, p_phone_e164 text)` — **self-service only** (`p_user_id = app.current_user_id()` + `inbox.submit`), payroll wall, audited.
    - `app.whatsapp_sender_link_revoke(p_user_id uuid, p_phone_e164 text)` — owner or `inbox.manage`, payroll wall, audited.
    - `app.whatsapp_sender_links_list()` — owner or `inbox.manage`, payroll wall.
    - `auth.whatsapp_resolve_sender(p_phone_e164 text) RETURNS TABLE(company_id uuid, user_id uuid, capture_on boolean)` — `app_auth` only.
@@ -260,7 +259,7 @@ Ali explicitly asked that Capture screens be **friendly and marketing-friendly**
     3. Parses Meta webhook payload. If the message is a text message matching a `MOSAID-XXXXXXXX` verification code, calls `auth.whatsapp_verify_link` (hashed code + exact sender E.164 phone) and returns silent `200 OK` (no oracle). Otherwise ignores non-media events (`statuses`, other text-only replies) with `200 OK`.
     4. Deduplicates on `provider_message_id`.
     5. Normalizes sender phone to E.164 (`+<digits>`) and calls `auth.whatsapp_resolve_sender`. Unknown, inactive, or `capture_on = false` -> silent `200 OK` (no company-existence oracle!).
-    6. Detects `capture_mode` from caption keyword (`facture`/`invoice`/`فاتورة` -> `invoice`; `stock`/`مخزون` -> `stock_photo`; `note`/`manuscrit`/`ملاحظة` -> `handwritten`; default `receipt`).
+    6. Detects `capture_mode` from caption keyword (`facture`/`invoice`/`فاتورة` -> `invoice`; `ticket`/`reçu`/`recu`/`carburant`/`إيصال` -> `receipt`; `stock`/`مخزون` -> `stock_photo`; `note`/`manuscrit`/`ملاحظة` -> `handwritten`; uncaptioned PDF -> `invoice`, uncaptioned image -> `handwritten`).
     7. Downloads, sniffs magic bytes, ClamAV-scans, encrypts, calls `auth.whatsapp_ingest_once`.
     8. Item enters `hr_gate = 'pending'` -> gatekeeper marks `'unknown'` -> waits for human `"Confirmer hors RH et lancer la lecture"` in `"À valider"`. **Never bypasses the RH wall.**
 
