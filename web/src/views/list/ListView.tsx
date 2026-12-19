@@ -258,7 +258,8 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
   const session = useSession();
   const toast = useToast();
   const printOne = () => {
-    const id = rows.map(def.rowId).find((r) => selected.has(r));
+    // a grouped list's rows are not in page.rows: the selection itself names the record
+    const [id] = selected;
     if (!def.printPdf || !id) return;
     // the tab opens inside the click (openPdf); the language is the session's, like the form's print
     openPdf(session.transport, def.printPdf, id).catch(() => toast.warning(t('list.printFailed')));
@@ -267,7 +268,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
     <div className="o-selection" role="region" aria-label={t('list.selected', { count: selected.size })}>
       <span className="o-selection__count">
         <span className="o-selection__label">
-          <Trans t={t} i18nKey="list.selectedRich" values={{ count: selected.size }} components={{ n: <strong className="o-selection__n" /> }} />
+          <Trans t={t} i18nKey="list.selectedRich" count={selected.size} values={{ count: selected.size }} components={{ n: <strong className="o-selection__n" /> }} />
         </span>
         <button type="button" className="o-selection__clear" aria-label={t('list.clearSelection')} onClick={() => setSelected(new Set())}>
           <CloseIcon />

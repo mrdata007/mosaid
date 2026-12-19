@@ -15,3 +15,22 @@
   font-size: var(--mo-text-xl);
   font-variant-numeric: tabular-nums;
 }
+/* A-06: in a grouped list, the group line (name, count, server sum) and its loading / error line sit above the cards. */
+.o-list[data-phone-cards] > tbody > tr:not(.o-list__row, .o-list__detail, .o-list__blank) {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--mo-s-2);
+  block-size: auto;
+  padding-inline: var(--mo-s-3);
+}
+.o-list[data-phone-cards] > tbody > tr:not(.o-list__row, .o-list__detail, .o-list__blank) > * {
+  min-inline-size: 0;
+  padding-inline: 0;
+  border: 0;
+  white-space: normal;
+}
+.o-list[data-phone-cards] .o-list__group > :is(td:empty, .o-list__opt) { display: none; }
+.o-list[data-phone-cards] > tbody > tr:not(.o-list__row, .o-list__group, .o-list__detail, .o-list__blank) > td { flex: 1; }
+.o-list[data-phone-cards] .o-list__group-btn { min-block-size: var(--mo-tap-min); text-align: start; }

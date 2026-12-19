@@ -2,7 +2,7 @@ import { mePermissions, planStatus, quotesList } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createQueryClient } from '../../../api/query';
 import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
 import { demoPlan } from '../../../apps/fixtures';
@@ -137,7 +137,7 @@ describe('selection', () => {
     const { user } = renderList();
     await screen.findByText('1-80 / 95');
     await user.click(screen.getByRole('checkbox', { name: 'Tout sélectionner sur la page' }));
-    expect(screen.getByRole('region', { name: '80 sélectionné(s)' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: '80 sélectionnés' })).toBeInTheDocument();
     expect(screen.queryByRole('combobox', { name: 'Rechercher…' })).toBeNull();
     expect(dataRows().every((r) => r.getAttribute('aria-selected') === 'true')).toBe(true);
     await user.click(screen.getByRole('button', { name: 'Désélectionner' }));
@@ -151,8 +151,8 @@ describe('selection', () => {
     const head = screen.getByRole('checkbox', { name: 'Tout sélectionner sur la page' });
     expect(head).not.toBeChecked();
     expect(head).toHaveProperty('indeterminate', false);
-    const region = screen.getByRole('region', { name: '1 sélectionné(s)' });
-    expect(region.querySelector('.o-selection__label')?.textContent).toBe('1 sélectionné(s)');
+    const region = screen.getByRole('region', { name: '1 sélectionné' });
+    expect(region.querySelector('.o-selection__label')?.textContent).toBe('1 sélectionné');
     expect(region.querySelector('strong.o-selection__n')?.textContent).toBe('1');
     // every row ticked -> the header box is checked
     for (const r of dataRows()) {
@@ -288,6 +288,21 @@ describe('group by', () => {
     await waitFor(() => expect(dataRows()).toHaveLength(19));
     expect(dataRows().every((r) => r.textContent?.includes('Atelier Atlas'))).toBe(true);
     expect(screen.getByText('Client', { selector: '.o-facet__values' })).toBeInTheDocument();
+  });
+});
+
+describe('grouped list on a phone', () => {
+  it('A-06: keeps the phone cards of the normal list', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(width < 48em)', addEventListener: () => {}, removeEventListener: () => {} }));
+    try {
+      const { user } = renderList('/a/ventes/devis?g=customer');
+      await user.click(await screen.findByRole('button', { name: 'Atelier Atlas (19)' }));
+      await waitFor(() => expect(dataRows()).toHaveLength(19));
+      expect(document.querySelector('table.o-list')).toHaveAttribute('data-phone-cards');
+      expect(dataRows()[0]!.querySelector('.o-list__partner, .o-list__under')).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 

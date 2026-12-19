@@ -95,7 +95,7 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
   const phone = useMediaQuery('(width < 48em)');
   const compact = useMediaQuery('(width <= 64em)');
   // Keep all selected columns, with the identity, state and total first on a narrow display.
-  const priority = phone && !showStubs() && !p.groups ? p.phoneOrder : undefined;
+  const priority = phone && !showStubs() ? p.phoneOrder : undefined;
   const rank = (c: ColumnDef<Row>) => {
     const index = priority?.indexOf(c.id) ?? -1;
     return index < 0 ? p.columns.length + (priority?.length ?? 0) : index;
@@ -105,7 +105,8 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
        ...cols.slice(1).filter(c => c.widget !== 'badge' && !c.emphasis)]
     : cols;
   const ordered = orderForScreen(p.columns);
-  const cards = phone && !showStubs() && p.phoneCards && !p.groups;
+  // A-06: a grouped list keeps the same phone cards; its group rows are styled in phone-cards.css
+  const cards = phone && !showStubs() && p.phoneCards;
   const narrow = compact && !cards && !showStubs();
   const firstColumn = ordered[0]?.id;
   const partner = narrow && (firstColumn === 'number' || firstColumn === 'date')
@@ -386,7 +387,7 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
               // as the reference: unchecked until every row of the page is ticked (no "partly" state)
               checked={all}
               onChange={p.onSelectPage}
-            />{cards && <span>{t('list.selectAllShort')}</span>}</label>
+            />{cards && !p.groups && <span>{t('list.selectAllShort')}</span>}</label>
           </th>
           {sortOptions.length > 0 ? (
             <th className="o-list__mobile-sort" colSpan={columns.length}

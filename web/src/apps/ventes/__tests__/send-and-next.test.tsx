@@ -484,7 +484,7 @@ describe('Devis list — Imprimer for the selected quote (#460)', () => {
     const boxes = await screen.findAllByRole('checkbox', { name: 'Sélectionner la ligne' });
     await user.click(boxes[0]!);
     await user.click(boxes[1]!);
-    await screen.findByRole('region', { name: '2 sélectionné(s)' });
+    await screen.findByRole('region', { name: '2 sélectionnés' });
     expect(screen.queryByRole('button', { name: 'Imprimer' })).toBeNull();
   });
 
