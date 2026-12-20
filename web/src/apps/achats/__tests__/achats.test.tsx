@@ -367,6 +367,17 @@ describe('screens', () => {
     expect(await screen.findByRole('button', { name: 'Recevoir les produits' })).toBeInTheDocument();
   });
 
+  it('phone: "Confirmer la commande" stays in the bar, not under "Actions"', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('48em'), media: query, addEventListener: () => {}, removeEventListener: () => {} }));
+    try {
+      renderAt(`/a/achats/demandes/${FORM_POS.draft}`);
+      const confirm = await screen.findByRole('button', { name: 'Confirmer la commande' });
+      expect(confirm.closest('.o-statusbar__buttons')).not.toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('a send refused as empty_document says it in plain words', async () => {
     const { user } = renderAt(`/a/achats/demandes/${FORM_POS.draft}`, { first: [failure(purchaseOrdersSend, 409, 'empty_document')] });
     await user.click(await screen.findByRole('button', { name: 'Confirmer la commande' }));

@@ -136,13 +136,13 @@ test.describe('A-01 / A-02 Commandes', () => {
 });
 
 test.describe('A-03 order form', () => {
-  test('a request is confirmed: numbered, "Bon de commande", Recevoir les produits appears', async ({ page, isMobile }) => {
+  test('a request is confirmed: numbered, "Bon de commande", Recevoir les produits appears', async ({ page }) => {
     const seen = await mockApi(page, { permissions: BUYER });
     await page.goto(`/a/achats/demandes/${FORM_POS.draft}`);
     await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Demande de prix');
     await settle(page);
     await expect(page).toHaveScreenshot('demande-de-prix-form.png');
-    await formAction(page, isMobile, 'Confirmer la commande');
+    await page.getByRole('button', { name: 'Confirmer la commande', exact: true }).click();
     await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Bon de commande');
     await expect(page.getByRole('button', { name: 'Recevoir les produits' })).toBeVisible();
     expect(seen.filter((r) => r.path === '/v1/op/purchase_orders.send')).toHaveLength(1);

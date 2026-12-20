@@ -164,6 +164,8 @@ export interface FormAction<R> {
   reads?: boolean;
   /** A write the server still allows a read-only company (contract PLAN_READ_ONLY_WRITE_ALLOW): stays open. */
   readOnlyAllowed?: boolean;
+  /** Phone: the one button that stays in the bar beside the pinned one, instead of going to "Actions". */
+  keepOnPhone?: boolean;
   /** The button is drawn disabled while `when` says so; `Why` is drawn next to it, says why and what to do (`id` = its description). */
   blocked?: { when: (rec: R, ctx: FormContext) => boolean; Why: ComponentType<{ id: string }> };
   /** Gear actions that must operate on the exact saved record on screen. */

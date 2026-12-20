@@ -319,7 +319,7 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
   const primary = savingForm ? null : actions.find((x) => x.primary) ?? (def.markedPrimaryOnly ? null : actions[0]);
   // B12, phone: the bar keeps the pinned button and one other; the rest go to the "Actions" menu, so the record starts higher.
   const main = primary ?? actions.find((x) => x.primary);
-  const second = actions.find((x) => x !== main);
+  const second = actions.find((x) => x !== main && x.keepOnPhone) ?? actions.find((x) => x !== main);
   const overflow = phone && !showStubs() ? actions.filter((x) => x !== main && x !== second) : [];
   const barActions = actions.filter((x) => !overflow.includes(x));
   const menuActions = [...overflow, ...gear];
