@@ -50,9 +50,9 @@ export function previewOf(grossCentimes: number | null, rateBp: number | null): 
   return occasionalWithholding(grossCentimes, rateBp);
 }
 
-/** The CGI article of the withholding: from 2027 the rate comes from the transitional art. 247-XXXXVIII. */
-export function occasionalArticle(year: number): string {
-  return year >= 2027 ? '73-II-G-1° et 247-XXXXVIII' : '73-II-G-1°';
+/** The sentence citing the law: from 2027 the rate also comes from the transitional art. 247-XXXXVIII. */
+export function occasionalRateKey(year: number): 'occ.rate' | 'occ.rate2027' {
+  return year >= 2027 ? 'occ.rate2027' : 'occ.rate';
 }
 
 /** "30 %" / "30,5 %" from basis points. */
