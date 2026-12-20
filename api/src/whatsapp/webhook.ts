@@ -13,6 +13,7 @@ import { inTransaction } from '../executor.js';
 import type { MasterKey } from '../files/crypto.js';
 import type { FileStore } from '../files/store.js';
 import { disabledMalwareScanner, type MalwareScanner } from '../inbox/clamav.js';
+import type { LeadAlert } from '../lead-alert.js';
 import {
   storeEncryptedWhatsAppMedia,
   validateWhatsAppMedia,
@@ -34,6 +35,17 @@ const DEFAULT_IP_MAX_PER_MIN = 300;
 const DEFAULT_QUEUE_CONCURRENCY = 4;
 const DEFAULT_QUEUE_MAX_PENDING = 100;
 const DEFAULT_MEDIA_POLL_MS = 30_000;
+const MAX_MEDIA_ATTEMPTS = 10;
+const FAILED_PURGE_INTERVAL_MS = 60 * 60 * 1000; // 1 hour
+const FAILED_PURGE_RETENTION_DAYS = 30;
+const ALERT_COOLDOWN_MS = 5 * 60 * 1000; // 5 minutes per error code
+const ALERT_CODE_RE = /^[a-z0-9_:-]{1,48}$/i;
+const FAILED_NOTICE_INFECTED =
+  "Votre document n'a pas pu être accepté pour des raisons de sécurité. Vérifiez le fichier avant de le renvoyer.\n" +
+  'لم يتم قبول المستند لأسباب أمنية. يرجى التحقق من الملف قبل إعادة إرساله.';
+const FAILED_NOTICE_GENERIC =
+  "Votre document n'a pas pu être traité pour le moment. Merci de le renvoyer ou de le déposer sur https://app.mosaid.ma\n" +
+  'تعذر معالجة المستند حالياً. يرجى إعادة إرساله أو رفعه عبر https://app.mosaid.ma';
 const PERMANENT_DOWNLOAD_ERROR_CODES = new Set([
   'invalid_media_id',
   'media_too_large',
@@ -90,6 +102,8 @@ export interface WhatsAppWebhookDeps {
   salesBotMaxPerHour?: number;
   /** Optional sales bot max replies per 24h day per phone hash (default 30). */
   salesBotMaxPerDay?: number;
+  /** Optional zero-PII operational alert hook (e.g. ntfy) called when a media row enters status='failed'. */
+  alert?: LeadAlert;
 }
 
 export interface WhatsAppWebhookHandle {
@@ -301,6 +315,40 @@ export function extractInboundWebhookMessages(
   return result;
 }
 
+/**
+ * Returns provider_message_ids from a webhook payload whose message is a `document` that is not
+ * explicitly labeled as an image MIME type, so enqueue can default uncaptioned PDFs to 'invoice'
+ * without altering the exported ParsedInboundMediaMessage shape.
+ */
+function collectPdfHintMessageIds(payload: unknown): Set<string> {
+  const ids = new Set<string>();
+  if (!payload || typeof payload !== 'object') return ids;
+  const entries = (payload as { entry?: unknown }).entry;
+  if (!Array.isArray(entries)) return ids;
+  for (const entry of entries) {
+    if (!entry || typeof entry !== 'object') continue;
+    const changes = (entry as { changes?: unknown }).changes;
+    if (!Array.isArray(changes)) continue;
+    for (const change of changes) {
+      if (!change || typeof change !== 'object') continue;
+      const ch = change as { field?: unknown; value?: unknown };
+      if (ch.field !== 'messages' || !ch.value || typeof ch.value !== 'object') continue;
+      const messages = (ch.value as { messages?: unknown }).messages;
+      if (!Array.isArray(messages)) continue;
+      for (const msg of messages) {
+        if (!msg || typeof msg !== 'object') continue;
+        const m = msg as { id?: unknown; type?: unknown; document?: { mime_type?: unknown } };
+        if (m.type !== 'document' || typeof m.id !== 'string') continue;
+        const mime = typeof m.document?.mime_type === 'string' ? m.document.mime_type.trim().toLowerCase() : '';
+        if (!mime.startsWith('image/')) {
+          ids.add(m.id.trim());
+        }
+      }
+    }
+  }
+  return ids;
+}
+
 /** Extracts inbound image/document messages from a Meta WhatsApp webhook envelope. */
 export function extractInboundMediaMessages(
   payload: unknown,
@@ -373,19 +421,112 @@ export function registerWhatsAppWebhookRoutes(
     log: FastifyRequest['log'];
   }
 
+  interface FailedNotificationTarget {
+    status: string;
+    last_error: string | null;
+    sender_phone_e164: string | null;
+    within_24h: boolean;
+    already_notified: boolean;
+  }
+
+  interface ExpiredMediaRow {
+    provider_message_id: string;
+    last_error: string | null;
+    sender_phone_e164: string | null;
+    within_24h: boolean;
+  }
+
   const salesQueue: SalesJob[] = [];
   const activeControllers = new Set<AbortController>();
   const drainWaiters: Array<() => void> = [];
+  const lastAlertAtByCode = new Map<string, number>();
   let activeMedia = 0;
   let claimingMedia = false;
+  let maintenanceRunning = false;
+  let lastPurgeAtMs = 0;
   let activeSales = 0;
   let closed = false;
   const baseLog = app.log;
 
+  const isIdle = (): boolean =>
+    !claimingMedia && !maintenanceRunning && activeMedia === 0 && activeSales === 0 && salesQueue.length === 0;
+
   const notifyDrainIfIdle = (): void => {
-    if (!claimingMedia && activeMedia === 0 && activeSales === 0 && salesQueue.length === 0) {
+    if (isIdle()) {
       while (drainWaiters.length > 0) {
         drainWaiters.shift()?.();
+      }
+    }
+  };
+
+  const sanitizeAlertCode = (raw: string | null | undefined): string => {
+    const trimmed = typeof raw === 'string' ? raw.trim() : '';
+    return ALERT_CODE_RE.test(trimmed) ? trimmed : 'error';
+  };
+
+  const notifyFailedMedia = async (
+    msgId: string,
+    errorCode: string,
+    preloaded?: FailedNotificationTarget,
+  ): Promise<void> => {
+    let target = preloaded;
+    if (!target) {
+      try {
+        const rows = await inTransaction(deps.pool, async (conn) => {
+          await conn.query('SET LOCAL ROLE app_auth');
+          return conn.query<FailedNotificationTarget>(
+            `SELECT status, last_error, sender_phone_e164, within_24h, already_notified
+               FROM auth.whatsapp_failed_notification_target($1::text)`,
+            [msgId],
+          );
+        });
+        target = rows[0];
+      } catch {
+        baseLog.warn({ code: 'failed_target_lookup_error' }, 'whatsapp_failed_notify_lookup_failed');
+        return;
+      }
+    }
+    if (!target || target.status !== 'failed') return;
+
+    const safeCode = sanitizeAlertCode(target.last_error ?? errorCode);
+    if (deps.alert) {
+      const nowMs = now().getTime();
+      const prevAt = lastAlertAtByCode.get(safeCode);
+      if (prevAt === undefined || nowMs - prevAt >= ALERT_COOLDOWN_MS) {
+        lastAlertAtByCode.set(safeCode, nowMs);
+        try {
+          deps.alert(`Mosaid WhatsApp capture : 1 document en échec (${safeCode})`, {
+            title: 'Mosaid - WhatsApp capture',
+            tags: 'warning',
+          });
+        } catch {
+          baseLog.warn({ code: 'alert_error' }, 'whatsapp_failed_alert_error');
+        }
+      }
+    }
+
+    if (target.within_24h && !target.already_notified && target.sender_phone_e164 && deps.provider) {
+      const body = safeCode === 'infected_file' ? FAILED_NOTICE_INFECTED : FAILED_NOTICE_GENERIC;
+      const ac = new AbortController();
+      activeControllers.add(ac);
+      const timer = setTimeout(() => ac.abort(), downloadTimeoutMs);
+      timer.unref?.();
+      let sent = false;
+      try {
+        await deps.provider.sendText({ toE164: target.sender_phone_e164, body }, ac.signal);
+        sent = true;
+      } catch (err) {
+        const code = err instanceof WhatsAppProviderError ? err.code : 'upstream_error';
+        baseLog.warn({ code }, 'whatsapp_failed_sender_notice_error');
+      } finally {
+        clearTimeout(timer);
+        activeControllers.delete(ac);
+      }
+      if (sent) {
+        await inTransaction(deps.pool, async (conn) => {
+          await conn.query('SET LOCAL ROLE app_auth');
+          await conn.query('SELECT auth.whatsapp_mark_sender_notified($1::text)', [msgId]);
+        }).catch(() => undefined);
       }
     }
   };
@@ -401,6 +542,7 @@ export function registerWhatsAppWebhookRoutes(
     providerMessageId: string,
     errorCode: string,
     permanent: boolean,
+    attempts: number,
   ): Promise<void> => {
     await inTransaction(deps.pool, async (conn) => {
       await conn.query('SET LOCAL ROLE app_auth');
@@ -410,6 +552,10 @@ export function registerWhatsAppWebhookRoutes(
         permanent,
       ]);
     }).catch(() => undefined);
+
+    if (permanent || attempts >= MAX_MEDIA_ATTEMPTS) {
+      await notifyFailedMedia(providerMessageId, errorCode);
+    }
   };
 
   const processMediaRow = async (row: PendingMediaRow): Promise<void> => {
@@ -444,7 +590,7 @@ export function registerWhatsAppWebhookRoutes(
           await conn.query('SET LOCAL ROLE app_auth');
           await conn.query('SELECT auth.whatsapp_record_drop($1::text, $2::uuid)', [msgId, row.company_id]);
         });
-        await failPendingMedia(msgId, 'quota_exceeded', true);
+        await failPendingMedia(msgId, 'quota_exceeded', true, row.attempts);
         baseLog.warn(
           { code: 'quota_exceeded', reason: quotaStatus, msgRef },
           'whatsapp_media_quota_dropped',
@@ -467,7 +613,7 @@ export function registerWhatsAppWebhookRoutes(
         baseLog.warn({ code, msgRef, attempts: row.attempts }, 'whatsapp_media_download_failed');
         if (!closed) {
           const permanent = PERMANENT_DOWNLOAD_ERROR_CODES.has(code);
-          await failPendingMedia(msgId, code, permanent);
+          await failPendingMedia(msgId, code, permanent, row.attempts);
         }
         return;
       } finally {
@@ -485,14 +631,15 @@ export function registerWhatsAppWebhookRoutes(
         const code = err instanceof WhatsAppMediaError ? err.code : 'unsupported_media_type';
         baseLog.warn({ code, msgRef, attempts: row.attempts }, 'whatsapp_media_rejected');
         const permanent = PERMANENT_MEDIA_ERROR_CODES.has(code);
-        await failPendingMedia(msgId, code, permanent);
+        await failPendingMedia(msgId, code, permanent, row.attempts);
         return;
       }
 
       if (closed) return;
 
-      // 5. Recompute capture mode with verified MIME so uncaptioned PDF -> 'invoice', image -> 'handwritten'.
-      const mode = detectCaptureMode(row.caption, validated.mime);
+      // 5. Preserve the queued capture mode so requeued rows (whose caption was scrubbed
+      //    to NULL on failure) never lose their original mode.
+      const mode = row.mode;
 
       // 6. Atomically register encrypted file + ingest idempotently into inbox_items
       //    (channel = 'whatsapp', hr_gate = 'pending').
@@ -525,7 +672,7 @@ export function registerWhatsAppWebhookRoutes(
       } catch (err) {
         if (err instanceof WhatsAppMediaError) {
           baseLog.error({ code: err.code, msgRef }, 'whatsapp_media_store_failed');
-          await failPendingMedia(msgId, err.code, true);
+          await failPendingMedia(msgId, err.code, true, row.attempts);
           return;
         }
         const code = dbErrorCode(err);
@@ -535,18 +682,18 @@ export function registerWhatsAppWebhookRoutes(
             await conn.query('SET LOCAL ROLE app_auth');
             await conn.query('SELECT auth.whatsapp_record_drop($1::text, $2::uuid)', [msgId, row.company_id]);
           }).catch(() => undefined);
-          await failPendingMedia(msgId, 'quota_exceeded', true);
+          await failPendingMedia(msgId, 'quota_exceeded', true, row.attempts);
         } else if (code !== null) {
-          await failPendingMedia(msgId, code, true);
+          await failPendingMedia(msgId, code, true, row.attempts);
         } else {
-          await failPendingMedia(msgId, 'ingest_error', false);
+          await failPendingMedia(msgId, 'ingest_error', false, row.attempts);
         }
       }
     } catch {
       // Never leak raw errors, phone numbers, tokens, or message bodies from background tasks.
       baseLog.warn({ code: 'background_error', msgRef }, 'whatsapp_media_background_failed');
       if (!closed) {
-        await failPendingMedia(msgId, 'background_error', false);
+        await failPendingMedia(msgId, 'background_error', false, row.attempts);
       }
     }
   };
@@ -677,13 +824,67 @@ export function registerWhatsAppWebhookRoutes(
     pumpSalesQueue();
   };
 
+  const runMediaPass = (): void => {
+    if (closed || !enabled || !deps.provider) return;
+    if (maintenanceRunning) {
+      kickMediaWorker();
+      return;
+    }
+    maintenanceRunning = true;
+    void (async () => {
+      try {
+        // 1. Expire rows stuck at attempts >= 10 past next_retry_at (crash recovery) and notify.
+        const expired = await inTransaction(deps.pool, async (conn) => {
+          await conn.query('SET LOCAL ROLE app_auth');
+          return conn.query<ExpiredMediaRow>(
+            `SELECT provider_message_id, last_error, sender_phone_e164, within_24h
+               FROM auth.whatsapp_expire_stuck_media()`,
+          );
+        });
+        for (const row of expired) {
+          if (closed) break;
+          await notifyFailedMedia(row.provider_message_id, row.last_error ?? 'max_attempts_exceeded', {
+            status: 'failed',
+            last_error: row.last_error ?? 'max_attempts_exceeded',
+            sender_phone_e164: row.sender_phone_e164,
+            within_24h: row.within_24h,
+            already_notified: false,
+          });
+        }
+
+        // 2. Throttled automatic 30-day purge of failed rows (startup tick + at most once per hour).
+        const nowMs = now().getTime();
+        if (lastPurgeAtMs === 0 || nowMs - lastPurgeAtMs >= FAILED_PURGE_INTERVAL_MS) {
+          lastPurgeAtMs = nowMs;
+          const purgedRows = await inTransaction(deps.pool, async (conn) => {
+            await conn.query('SET LOCAL ROLE app_auth');
+            return conn.query<{ purged: number }>(
+              'SELECT auth.whatsapp_purge_failed_media($1::integer, false) AS purged',
+              [FAILED_PURGE_RETENTION_DAYS],
+            );
+          });
+          const purged = purgedRows[0]?.purged ?? 0;
+          if (purged > 0) {
+            baseLog.info({ purged }, 'whatsapp_failed_media_purged');
+          }
+        }
+      } catch {
+        baseLog.warn({ code: 'media_maintenance_error' }, 'whatsapp_media_maintenance_failed');
+      } finally {
+        maintenanceRunning = false;
+        kickMediaWorker();
+        notifyDrainIfIdle();
+      }
+    })();
+  };
+
   const pollTimer = setInterval(() => {
-    if (enabled && deps.provider) kickMediaWorker();
+    runMediaPass();
   }, mediaPollMs);
   pollTimer.unref?.();
 
   const drain = (): Promise<void> => {
-    if (!claimingMedia && activeMedia === 0 && activeSales === 0 && salesQueue.length === 0) {
+    if (isIdle()) {
       return Promise.resolve();
     }
     return new Promise((resolve) => {
@@ -815,8 +1016,12 @@ export function registerWhatsAppWebhookRoutes(
         // 4. Durably persist inbound media messages in Postgres BEFORE returning 200 OK.
         //    If persistence fails, answer 503 so Meta retries (never drop media silently).
         let persistedAnyMedia = false;
+        const pdfHintIds = messages.length > 0 ? collectPdfHintMessageIds(payload) : null;
         for (const msg of messages) {
-          const initialMode = detectCaptureMode(msg.caption);
+          const initialMode = detectCaptureMode(
+            msg.caption,
+            pdfHintIds?.has(msg.providerMessageId) ? 'application/pdf' : undefined,
+          );
           try {
             const rows = await inTransaction(deps.pool, async (conn) => {
               await conn.query('SET LOCAL ROLE app_auth');

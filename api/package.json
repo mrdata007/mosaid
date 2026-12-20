@@ -22,6 +22,7 @@
     "purge-imports": "tsx src/cli/purge-imports.ts",
     "purge-drive": "tsx src/cli/purge-drive.ts",
     "purge-oauth": "tsx src/cli/purge-oauth.ts",
+    "whatsapp-queue": "tsx src/cli/whatsapp-queue.ts",
     "set-plan": "tsx src/cli/set-plan.ts",
     "set-ai-switch": "tsx src/cli/set-ai-switch.ts",
     "drive-backup": "tsx src/cli/drive-backup.ts",

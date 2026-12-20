@@ -4,7 +4,7 @@
 // - A failure is logged as a short code only, never the URL (the topic name is the only secret).
 // - The text carries no phone, e-mail or ICE: the admin page has them.
 export type Fetch = (url: string, init: { method: string; headers: Record<string, string>; body: string; signal: AbortSignal }) => Promise<{ ok: boolean; status: number }>;
-export type LeadAlert = (message: string, opts?: { click?: string; tags?: string }) => void;
+export type LeadAlert = (message: string, opts?: { click?: string; tags?: string; title?: string }) => void;
 
 export const NTFY_TIMEOUT_MS = 3000;
 export const ADMIN_CLICK_URL = 'https://admin.mosaid.ma/';
@@ -27,7 +27,7 @@ export function makeLeadAlert(
       try {
         const res = await fetchImpl(target, {
           method: 'POST',
-          headers: { Title: TITLE, Tags: opts.tags ?? 'bell', Click: opts.click ?? ADMIN_CLICK_URL },
+          headers: { Title: opts.title ?? TITLE, Tags: opts.tags ?? 'bell', Click: opts.click ?? ADMIN_CLICK_URL },
           body: message,
           signal: ctl.signal,
         });

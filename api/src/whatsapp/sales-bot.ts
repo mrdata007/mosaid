@@ -11,7 +11,7 @@ const HOUR_MS = 3_600_000;
 const DAY_MS = 86_400_000;
 const NUMERIC_TS_RE = /^[0-9]{1,15}$/;
 const ARABIC_SCRIPT_RE = /[\u0621-\u064A\u0660-\u0669\u06F0-\u06F9]/;
-const VERIFY_CODE_HINT_RE = /\bmosaid[\s_-]+[0-9a-f]{4,12}\b/i;
+const VERIFY_CODE_SPACE_HINT_RE = /\bmosaid[\s_-]+(?:(?=[0-9a-f]*[a-f])[0-9a-f]{4,12}|[0-9a-f]{6,12})\b/i;
 const VERIFY_CODE_HYPHEN_HINT_RE = /\bmosaid-[a-z0-9]{4,12}\b/i;
 
 export const SALES_BOT_TRIAL_URL_FR = 'https://mosaid.ma/inscription/';
@@ -91,7 +91,7 @@ function hasArabicWord(text: string, words: readonly string[]): boolean {
 /** True for potential/mistyped verification codes that must NEVER trigger a sales bot reply. */
 export function isPotentialVerifyCodeText(rawText: string): boolean {
   const norm = accentFold(rawText).trim();
-  return VERIFY_CODE_HINT_RE.test(norm) || VERIFY_CODE_HYPHEN_HINT_RE.test(norm);
+  return VERIFY_CODE_SPACE_HINT_RE.test(norm) || VERIFY_CODE_HYPHEN_HINT_RE.test(norm);
 }
 
 /**
@@ -107,10 +107,17 @@ export function buildSalesBotReply(rawText: string): string {
 
   const strippedNorm = norm.replace(/[!?.:,;]+/g, ' ').trim().replace(/\s+/g, ' ');
   const strippedAr = trimmed.replace(/[!?.:,;،؟]+/g, ' ').trim().replace(/\s+/g, ' ');
+  const normWithoutNoProblem = norm.replace(/\b(?:pas\s+de|aucun|sans)\s+probleme\b/g, ' ');
+  const isDemoNegation =
+    /\bne\b.*\bpas\b/.test(norm) ||
+    /\b(?:marche\s+pas|fonctionne\s+pas|marche\s+plus|probleme|bug|erreur)\b/.test(normWithoutNoProblem) ||
+    trimmed.includes('لا يعمل') ||
+    trimmed.includes('مشكلة');
   const isTrialIntent =
     /\b(?:essai|essayer|inscription|inscrire|s['’]inscrire)\b/.test(norm) ||
-    /^(?:demo|demande(?:r)?\s+de\s+demo)$/.test(strippedNorm) ||
-    /\b(?:demande|demander|voir|veux|souhaite|une|la|un|pour)\b.*\bdemo\b/.test(norm) ||
+    (!isDemoNegation &&
+      (/^(?:demo|demande(?:r)?\s+de\s+demo)$/.test(strippedNorm) ||
+        /\b(?:demande|demander|voir|veux|souhaite|une|la|un|pour)\b.*\bdemo\b/.test(norm))) ||
     /^(?:oui(?:\s+(?:merci|svp|s['’]il\s+vous\s+plait|volontiers))?|d['’]?accord|yes(?:\s+please)?)$/.test(strippedNorm) ||
     hasArabicWord(trimmed, ['تجربة', 'تجربه', 'جرب', 'تسجيل', 'التسجيل']) ||
     /^(?:نعم|موافق|أجل|اجل|ايوا|أيوا|بالتأكيد)(?:\s+(?:شكرا|شكراً|من\s+فضلك))?$/.test(strippedAr);

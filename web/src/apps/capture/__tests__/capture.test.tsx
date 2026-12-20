@@ -688,4 +688,83 @@ describe('Capture ReviewPage ("À valider")', () => {
       vi.useRealTimers();
     }
   });
+
+  it('requires fresh dataUpdatedAt before clearing issued code box on verified status', async () => {
+    let myLinksCallCount = 0;
+    const phone = '+212655667788';
+    const verifiedRow = {
+      userId: '00000000-0000-4000-8000-00000000a001',
+      phoneE164: phone,
+      status: 'verified' as const,
+      active: true,
+      verifyExpiresAt: null,
+      verifiedAt: '2026-12-19T10:00:00.000Z',
+      createdAt: '2026-12-19T09:58:00.000Z',
+    };
+    const baseEntries = [
+      fixture(mePermissions, BASE_CODES),
+      ...captureServer({ on: true, initialWaLinks: [verifiedRow] }).entries,
+      ...demoFixtures().filter((f) => f.op !== mePermissions),
+    ];
+    let releaseRefetch!: () => void;
+    const refetchGate = new Promise<void>((resolve) => {
+      releaseRefetch = resolve;
+    });
+    const transport = fixtureTransport(baseEntries, {
+      'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir Démo' } },
+      'POST /v1/files': captureFileUploadRoute(fileUploadRoute),
+    });
+    const origPost = transport.post.bind(transport);
+    transport.post = async (path, body, headers, signal) => {
+      if (path.endsWith('/whatsapp.my_links')) {
+        myLinksCallCount += 1;
+        if (myLinksCallCount === 2) {
+          // Hold the refetch open so linksQuery.dataUpdatedAt stays EQUAL to issuedAtDataUpdatedAt.
+          await refetchGate;
+        }
+        return origPost(path, body, headers, signal);
+      }
+      if (path.endsWith('/whatsapp.link_set')) {
+        return {
+          status: 200,
+          body: {
+            data: {
+              phoneE164: phone,
+              status: 'pending',
+              verifyCode: 'MOSAID-A1B2C3D4',
+              verifyExpiresAt: '2026-12-19T15:00:00.000Z',
+            },
+          },
+        };
+      }
+      return origPost(path, body, headers, signal);
+    };
+
+    const router = createMemoryRouter(appRoutes(), { initialEntries: ['/a/capture/capturer'] });
+    const user = userEvent.setup();
+    const queryClient = createQueryClient();
+    render(
+      <SessionGate transport={transport} queryClient={queryClient}>
+        <RouterProvider router={router} />
+      </SessionGate>,
+    );
+
+    const card = await screen.findByTestId('whatsapp-link-card');
+    await within(card).findByTestId(`whatsapp-link-${phone}`);
+    expect(myLinksCallCount).toBe(1);
+
+    const input = within(card).getByLabelText(/Numéro WhatsApp/i);
+    await user.type(input, phone);
+    await user.click(within(card).getByRole('button', { name: /Générer un code de liaison/i }));
+
+    // While refetch is still in flight (stale dataUpdatedAt === issuedAtDataUpdatedAt),
+    // the cached `verified` row MUST NOT prematurely dismiss the newly issued code box.
+    expect(await within(card).findByTestId('whatsapp-verify-code-box')).toBeInTheDocument();
+    expect(within(card).getByTestId('whatsapp-verify-code')).toHaveTextContent('MOSAID-A1B2C3D4');
+
+    // Once the fresh refetch lands with a newer dataUpdatedAt, `verified` dismisses the code box.
+    releaseRefetch();
+    await waitFor(() => expect(within(card).queryByTestId('whatsapp-verify-code-box')).not.toBeInTheDocument());
+    expect(myLinksCallCount).toBeGreaterThanOrEqual(2);
+  });
 });

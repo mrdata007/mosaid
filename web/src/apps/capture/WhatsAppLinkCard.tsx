@@ -102,8 +102,8 @@ export function WhatsAppLinkCard() {
     (linksQuery.data ?? []).some(
       (r) =>
         r.phoneE164 === issued.phoneE164 &&
-        (r.status === 'verified' ||
-          (r.status === 'revoked' && linksQuery.dataUpdatedAt > issued.issuedAtDataUpdatedAt)),
+        (r.status === 'verified' || r.status === 'revoked') &&
+        linksQuery.dataUpdatedAt > issued.issuedAtDataUpdatedAt,
     );
   const activeIssued = issuedResolved ? null : issued;
 
