@@ -682,6 +682,7 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       ipMaxPerMin: config.whatsappIpMaxPerMin ?? 300,
       salesBotEnabled: (config.whatsappSalesBot ?? 'on') !== 'off',
       salesBotMaxPerDay: config.whatsappSalesBotMaxPerDay ?? 30,
+      alert: leadAlert,
     });
   });
 

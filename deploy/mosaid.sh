@@ -19,6 +19,9 @@
 #   deploy/mosaid.sh purge-drive [--dry-run]  nightly Drive purge (keeping periods, 0101)
 #   deploy/mosaid.sh purge-demo-requests [--dry-run]  nightly purge of demo requests older than 12 months (0192)
 #   deploy/mosaid.sh purge-oauth [--days N]  daily purge of dead AI connector rows (requests, codes, tokens, unused clients; 0098)
+#   deploy/mosaid.sh whatsapp-status  counts of WhatsApp pending/failed media rows by status and error code (zero PII; 1585)
+#   deploy/mosaid.sh whatsapp-requeue [--id <msg_id> | --all] [--include-infected]  requeue failed WhatsApp media rows (1585)
+#   deploy/mosaid.sh purge-whatsapp-failed [--days 30] [--dry-run]  purge failed WhatsApp media rows older than N days (1585)
 #   deploy/mosaid.sh calc-market [--days N]  weekly refresh of the Base de prix Mosaid (anonymous aggregates, 5 companies at least)
 #   deploy/mosaid.sh import-notices [--resume]  nightly public notice import (0135; needs DATABASE_NOTICE_URL)
 #   deploy/mosaid.sh notice-reader [--status|--dry-run]  the shared notice reader of the tender agent (0696; needs
@@ -343,6 +346,9 @@ case "$cmd" in
   # No with_beat here: the heartbeat table only knows the jobs of its CHECK list (0761). A failure exits non-zero and the
   # unit's OnFailure=mosaid-alert@ sends the phone alert, as for the backup.
   purge-oauth) "${COMPOSE[@]}" run --rm -T -w /srv/api ops node_modules/.bin/tsx src/cli/purge-oauth.ts "$@" ;;
+  whatsapp-status) "${COMPOSE[@]}" run --rm -T -w /srv/api ops node_modules/.bin/tsx src/cli/whatsapp-queue.ts status "$@" ;;
+  whatsapp-requeue) "${COMPOSE[@]}" run --rm -T -w /srv/api ops node_modules/.bin/tsx src/cli/whatsapp-queue.ts requeue "$@" ;;
+  purge-whatsapp-failed) "${COMPOSE[@]}" run --rm -T -w /srv/api ops node_modules/.bin/tsx src/cli/whatsapp-queue.ts purge "$@" ;;
   calc-market) "${COMPOSE[@]}" run --rm -T -w /srv/api ops node_modules/.bin/tsx src/cli/calc-market.ts "$@" ;;
   import-notices) with_beat import_notices "${COMPOSE[@]}" run --rm -T -w /srv/api ops node_modules/.bin/tsx src/cli/import-notices.ts "$@" ;;
   # its own service: the reader's container never sees the env file's other secrets (Fable review B-2)

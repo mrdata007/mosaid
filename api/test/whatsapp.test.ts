@@ -1,7 +1,7 @@
 // Capture Slice 2 — WhatsApp provider, media validation, and webhook HTTP integration tests.
 // Uses FakeWhatsAppProvider (and injected mock fetch for CloudWhatsAppProvider unit checks) ONLY:
 // ZERO real Meta HTTP calls!
-import { createHmac, randomBytes } from 'node:crypto';
+import { createHash, createHmac, randomBytes } from 'node:crypto';
 import { mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -13,6 +13,13 @@ import { seedInvoicing, type InvoicingCo } from '../../db/test/fixtures/invoicin
 import { decryptStream, MAGIC, parseMasterKey, unwrapKey, type MasterKey } from '../src/files/crypto.js';
 import { diskStore } from '../src/files/store.js';
 import type { MalwareScanner } from '../src/inbox/clamav.js';
+import type { LeadAlert } from '../src/lead-alert.js';
+import {
+  getWhatsAppQueueStatus,
+  parseWhatsAppQueueArgs,
+  purgeWhatsAppFailed,
+  requeueWhatsAppFailed,
+} from '../src/cli/whatsapp-queue.js';
 import { WHATSAPP_MAX_MEDIA_BYTES, validateWhatsAppMedia, WhatsAppMediaError } from '../src/whatsapp/media.js';
 import {
   CloudWhatsAppProvider,
@@ -256,11 +263,17 @@ describe('WhatsApp env config & provider adapters (zero real Meta calls)', () =>
     // Word-boundary checks: avoid false substring matches
     expect(buildSalesBotReply('comment ça marche')).toBe(SALES_BOT_REPLIES.menu);
     expect(buildSalesBotReply('je tiens un supermarché')).toBe(SALES_BOT_REPLIES.menu);
-    // Bare "ok" and unrelated "demo" return menu (NOT trial link)
+    // Bare "ok" and unrelated/negated "demo" return menu (NOT trial link)
     expect(buildSalesBotReply('ok')).toBe(SALES_BOT_REPLIES.menu);
     expect(buildSalesBotReply('ok merci')).toBe(SALES_BOT_REPLIES.menu);
     expect(buildSalesBotReply('mon compte demo bug')).toBe(SALES_BOT_REPLIES.menu);
     expect(buildSalesBotReply('le fichier demo ne marche plus')).toBe(SALES_BOT_REPLIES.menu);
+    expect(buildSalesBotReply('la demo ne marche pas')).toBe(SALES_BOT_REPLIES.menu);
+    expect(buildSalesBotReply('la demo ne fonctionne pas')).toBe(SALES_BOT_REPLIES.menu);
+    expect(buildSalesBotReply('problème avec la demo')).toBe(SALES_BOT_REPLIES.menu);
+    expect(buildSalesBotReply('la demo erreur')).toBe(SALES_BOT_REPLIES.menu);
+    expect(buildSalesBotReply('la demo لا يعمل')).toBe(SALES_BOT_REPLIES_AR.menu);
+    expect(buildSalesBotReply('la demo مشكلة')).toBe(SALES_BOT_REPLIES_AR.menu);
     // Clear trial/signup confirmations return exact live mosaid.ma URLs
     expect(buildSalesBotReply('oui')).toBe(SALES_BOT_REPLIES.trial);
     expect(buildSalesBotReply('oui merci')).toBe(SALES_BOT_REPLIES.trial);
@@ -271,6 +284,7 @@ describe('WhatsApp env config & provider adapters (zero real Meta calls)', () =>
     expect(buildSalesBotReply('demo')).toBe(SALES_BOT_REPLIES.trial);
     expect(buildSalesBotReply('démo')).toBe(SALES_BOT_REPLIES.trial);
     expect(buildSalesBotReply('une démo svp')).toBe(SALES_BOT_REPLIES.trial);
+    expect(buildSalesBotReply('je veux une démo')).toBe(SALES_BOT_REPLIES.trial);
     expect(buildSalesBotReply('je veux voir la demo')).toBe(SALES_BOT_REPLIES.trial);
     expect(buildSalesBotReply('yes')).toBe(SALES_BOT_REPLIES.trial);
     expect(SALES_BOT_REPLIES.trial).toContain(SALES_BOT_TRIAL_URL_FR);
@@ -283,11 +297,14 @@ describe('WhatsApp env config & provider adapters (zero real Meta calls)', () =>
     expect(buildSalesBotReply('تسجيل')).toBe(SALES_BOT_REPLIES_AR.trial);
     expect(SALES_BOT_REPLIES_AR.trial).toContain(SALES_BOT_TRIAL_URL_AR);
     expect(SALES_BOT_REPLIES_AR.trial).toContain(SALES_BOT_DEMO_URL_AR);
-    // Potential verification codes (require code-like token, never silence normal questions)
+    // Potential verification codes (require code-like token, never silence normal questions or years)
     expect(isPotentialVerifyCodeText('MOSAID-1234')).toBe(true);
     expect(isPotentialVerifyCodeText('mosaid ab12cd34')).toBe(true);
+    expect(isPotentialVerifyCodeText('mosaid 123456')).toBe(true);
     expect(isPotentialVerifyCodeText('mosaid-ab12cd34')).toBe(true);
     expect(isPotentialVerifyCodeText('mosaid-wrong')).toBe(true);
+    expect(isPotentialVerifyCodeText('Mosaid 2026 ?')).toBe(false);
+    expect(buildSalesBotReply('Mosaid 2026 ?')).toBe(SALES_BOT_REPLIES.menu);
     expect(isPotentialVerifyCodeText("Mosaid c'est combien ?")).toBe(false);
     expect(isPotentialVerifyCodeText('bonjour')).toBe(false);
 
@@ -478,6 +495,7 @@ describe('WhatsApp webhook HTTP + PGlite integration (FakeWhatsAppProvider only)
     salesBotEnabled?: boolean;
     salesBotMaxPerHour?: number;
     salesBotMaxPerDay?: number;
+    alert?: LeadAlert;
   } = {}) {
     const logger = over.logChunks
       ? {
@@ -511,6 +529,7 @@ describe('WhatsApp webhook HTTP + PGlite integration (FakeWhatsAppProvider only)
       salesBotEnabled: over.salesBotEnabled,
       salesBotMaxPerHour: over.salesBotMaxPerHour,
       salesBotMaxPerDay: over.salesBotMaxPerDay,
+      alert: over.alert,
     });
     await app.ready();
     return { app, drain: webhook.drain };
@@ -1610,6 +1629,227 @@ describe('WhatsApp webhook HTTP + PGlite integration (FakeWhatsAppProvider only)
     expect(disabledBotProvider.sentTexts).toHaveLength(0);
     await disabledBotApp.close();
 
+    // 10. NIT checks via webhook: "Mosaid 2026 ?" and "la demo ne marche pas" get sales menu
+    const nitProvider = new FakeWhatsAppProvider();
+    const { app: nitApp, drain: nitDrain } = await buildWebhookApp({
+      provider: nitProvider,
+      now: () => new Date(fixedNowSec * 1000),
+      mediaPollMs: 60_000,
+    });
+    for (const [id, text] of [
+      ['wamid.bot.nit.year', 'Mosaid 2026 ?'],
+      ['wamid.bot.nit.neg', 'la demo ne marche pas'],
+      ['wamid.bot.nit.code', 'mosaid ab12cd34'],
+      ['wamid.bot.nit.wrong', 'mosaid-wrong'],
+      ['wamid.bot.nit.demo', 'je veux une démo'],
+    ] as const) {
+      const p = makeTextWebhookPayload({
+        id,
+        from: prospectPhoneDigits,
+        body: text,
+        timestamp: String(fixedNowSec - 10),
+      });
+      expect(
+        (await nitApp.inject({
+          method: 'POST',
+          url: WHATSAPP_WEBHOOK_ROUTE,
+          headers: { 'content-type': 'application/json', 'x-hub-signature-256': signMeta(p) },
+          payload: p,
+        })).statusCode,
+      ).toBe(200);
+    }
+    await nitDrain();
+    expect(nitProvider.sentTexts).toHaveLength(3);
+    expect(nitProvider.sentTexts).toEqual(
+      expect.arrayContaining([
+        { toE164: prospectPhoneE164, body: SALES_BOT_REPLIES.menu },
+        { toE164: prospectPhoneE164, body: SALES_BOT_REPLIES.trial },
+      ]),
+    );
+    expect(nitProvider.sentTexts.filter((x) => x.body === SALES_BOT_REPLIES.menu)).toHaveLength(2);
+    await nitApp.close();
+
     await app.close();
+  });
+
+  it('alerts zero-PII on failed media, sends bilingual FR/AR notice once inside 24h, expires stuck rows, and supports whatsapp-queue CLI', async () => {
+    // Use a dedicated verified sender (owner) so this test is isolated from earlier ventes quota tests.
+    const alertPhoneDigits = '212612000222';
+    const alertPhoneE164 = '+212612000222';
+    const [ownerLink] = await t.asUser(co.as('owner'), (q) =>
+      q<{ r: { verifyCode: string } }>(
+        'SELECT app.whatsapp_sender_link_set($1::uuid, $2::text) AS r',
+        [co.co.userIds.owner, alertPhoneE164],
+      ),
+    );
+    await t.asAdmin(async (q) => {
+      await q('SET LOCAL ROLE app_auth');
+      const codeHash = createHash('sha256').update(ownerLink!.r.verifyCode, 'utf8').digest('hex');
+      await q('SELECT auth.whatsapp_verify_link($1::text, $2::text)', [alertPhoneE164, codeHash]);
+    });
+
+    const alerts: Array<{ msg: string; opts?: { click?: string; tags?: string } }> = [];
+    const alert: LeadAlert = (msg, opts) => {
+      alerts.push({ msg, opts });
+    };
+    const notifyProvider = new FakeWhatsAppProvider();
+    notifyProvider.seedMedia('m-fail-inf', { bytes: VALID_PNG, reportedMime: 'image/png' });
+    notifyProvider.seedMedia('m-fail-gen', { bytes: SPOOFED_HTML, reportedMime: 'text/html' });
+
+    const infectedScanner: MalwareScanner = {
+      enabled: true,
+      scan: async () => ({ status: 'infected', signature: 'Eicar-Test' }),
+    };
+
+    const { app, drain } = await buildWebhookApp({
+      provider: notifyProvider,
+      scanner: infectedScanner,
+      alert,
+      mediaPollMs: 60_000,
+    });
+
+    // 1. Permanent infected failure -> ONE zero-PII alert + ONE bilingual security notice + caption cleared
+    const infPayload = makeMediaWebhookPayload({
+      id: 'wamid.alert.inf.1',
+      from: alertPhoneDigits,
+      mediaId: 'm-fail-inf',
+      caption: 'secret-caption-never-alerted',
+    });
+    expect(
+      (await app.inject({
+        method: 'POST',
+        url: WHATSAPP_WEBHOOK_ROUTE,
+        headers: { 'content-type': 'application/json', 'x-hub-signature-256': signMeta(infPayload) },
+        payload: infPayload,
+      })).statusCode,
+    ).toBe(200);
+    await drain();
+
+    expect(alerts).toHaveLength(1);
+    expect(alerts[0]!.msg).toContain('infected_file');
+    expect(alerts[0]!.msg).not.toContain(alertPhoneDigits);
+    expect(alerts[0]!.msg).not.toContain('secret-caption-never-alerted');
+    expect(alerts[0]!.msg).not.toContain('wamid.alert.inf.1');
+    expect(alerts[0]!.msg).not.toContain(TEST_ACCESS_TOKEN);
+    expect(notifyProvider.sentTexts).toHaveLength(1);
+    expect(notifyProvider.sentTexts[0]!.toE164).toBe(alertPhoneE164);
+    expect(notifyProvider.sentTexts[0]!.body).toContain('raisons de sécurité');
+    expect(notifyProvider.sentTexts[0]!.body).toContain('لأسباب أمنية');
+    expect(notifyProvider.sentTemplates).toHaveLength(0);
+
+    const [infDb] = await t.asAdmin((q) =>
+      q<{ status: string; caption: string | null; sender_notified_at: string | null }>(
+        `SELECT status, caption, sender_notified_at::text FROM public.whatsapp_pending_media WHERE provider_message_id = 'wamid.alert.inf.1'`,
+      ),
+    );
+    expect(infDb?.status).toBe('failed');
+    expect(infDb?.caption).toBeNull();
+    expect(infDb?.sender_notified_at).not.toBeNull();
+
+    // 2. Permanent non-infected failure -> ONE generic bilingual notice referencing app.mosaid.ma
+    const genPayload = makeMediaWebhookPayload({
+      id: 'wamid.alert.gen.1',
+      from: alertPhoneDigits,
+      mediaId: 'm-fail-gen',
+      caption: 'another-secret-caption',
+    });
+    expect(
+      (await app.inject({
+        method: 'POST',
+        url: WHATSAPP_WEBHOOK_ROUTE,
+        headers: { 'content-type': 'application/json', 'x-hub-signature-256': signMeta(genPayload) },
+        payload: genPayload,
+      })).statusCode,
+    ).toBe(200);
+    await drain();
+
+    expect(alerts).toHaveLength(2);
+    expect(alerts[1]!.msg).toContain('unsupported_media_type');
+    expect(notifyProvider.sentTexts).toHaveLength(2);
+    expect(notifyProvider.sentTexts[1]!.body).toContain('https://app.mosaid.ma');
+    expect(notifyProvider.sentTexts[1]!.body).toContain('تعذر معالجة المستند');
+
+    await app.close();
+
+    // 3. Poll tick expires stuck attempts >= 10 rows (inside 24h notifies once; outside 24h alerts only, NEVER texts!)
+    const pollAlerts: string[] = [];
+    const pollProvider = new FakeWhatsAppProvider();
+    await t.asAdmin(async (q) => {
+      await q('SET LOCAL ROLE app_auth');
+      await q(`SELECT auth.whatsapp_enqueue_media('wamid.stuck.in24', $1::text, 'mid-in24', 'cap-in24', 'receipt')`, [
+        alertPhoneE164,
+      ]);
+      await q(`SELECT auth.whatsapp_enqueue_media('wamid.stuck.old', $1::text, 'mid-old', 'cap-old', 'receipt')`, [
+        alertPhoneE164,
+      ]);
+    });
+    await t.asAdmin((q) =>
+      q(
+        `UPDATE public.whatsapp_pending_media
+            SET attempts = 10,
+                next_retry_at = now() - interval '1 minute',
+                created_at = CASE WHEN provider_message_id = 'wamid.stuck.in24' THEN now() - interval '2 hours' ELSE now() - interval '30 hours' END
+          WHERE provider_message_id IN ('wamid.stuck.in24', 'wamid.stuck.old')`,
+      ),
+    );
+    const { app: pollApp, drain: pollDrain } = await buildWebhookApp({
+      provider: pollProvider,
+      alert: (m) => pollAlerts.push(m),
+      mediaPollMs: 100,
+    });
+    // Wait for first poll tick to run maintenance pass (expire + alert + notify + purge)
+    await new Promise((r) => setTimeout(r, 220));
+    await pollDrain();
+    await pollApp.close();
+
+    expect(pollAlerts).toHaveLength(2);
+    expect(pollAlerts.every((m) => m.includes('max_attempts_exceeded'))).toBe(true);
+    expect(pollProvider.sentTexts).toHaveLength(1);
+    expect(pollProvider.sentTexts[0]!.toE164).toBe(alertPhoneE164);
+    expect(pollProvider.sentTexts[0]!.body).toContain('https://app.mosaid.ma');
+
+    // 4. Verify whatsapp-queue CLI helpers (args parsing, status, requeue, purge)
+    expect(parseWhatsAppQueueArgs(['status'])).toEqual({ cmd: 'status' });
+    expect(parseWhatsAppQueueArgs(['requeue', '--all'])).toEqual({ cmd: 'requeue', includeInfected: false });
+    expect(parseWhatsAppQueueArgs(['requeue', '--id', 'w1', '--include-infected'])).toEqual({
+      cmd: 'requeue',
+      id: 'w1',
+      includeInfected: true,
+    });
+    expect(parseWhatsAppQueueArgs(['purge', '--days', '14', '--dry-run'])).toEqual({
+      cmd: 'purge',
+      days: 14,
+      dryRun: true,
+    });
+    expect(() => parseWhatsAppQueueArgs(['requeue'])).toThrow(/invalid_input/);
+    expect(() => parseWhatsAppQueueArgs(['requeue', '--id', 'w1', '--all'])).toThrow(/invalid_input/);
+    expect(() => parseWhatsAppQueueArgs(['purge', '--days', '0'])).toThrow(/invalid_input/);
+
+    const statusRows = await getWhatsAppQueueStatus(t.db);
+    expect(statusRows.some((r) => r.status === 'failed' && r.last_error === 'infected_file')).toBe(true);
+    expect(statusRows.some((r) => r.status === 'failed' && r.last_error === 'max_attempts_exceeded')).toBe(true);
+
+    // Requeue skips infected_file by default
+    const requeued = await requeueWhatsAppFailed(t.db, { includeInfected: false });
+    expect(requeued).toBeGreaterThanOrEqual(3); // gen + stuck.in24 + stuck.old
+    const [infStillFailed] = await t.asAdmin((q) =>
+      q<{ status: string }>(`SELECT status FROM public.whatsapp_pending_media WHERE provider_message_id = 'wamid.alert.inf.1'`),
+    );
+    expect(infStillFailed?.status).toBe('failed');
+
+    // Age wamid.alert.inf.1 to 35 days and test dry-run + real purge
+    await t.asAdmin((q) =>
+      q(`UPDATE public.whatsapp_pending_media SET failed_at = now() - interval '35 days' WHERE provider_message_id = 'wamid.alert.inf.1'`),
+    );
+    expect(await purgeWhatsAppFailed(t.db, { days: 30, dryRun: true })).toBe(1);
+    expect(await purgeWhatsAppFailed(t.db, { days: 30, dryRun: false })).toBe(1);
+
+    // Clean up test rows created here
+    await t.asAdmin((q) =>
+      q(
+        `DELETE FROM public.whatsapp_pending_media
+          WHERE provider_message_id IN ('wamid.alert.inf.1', 'wamid.alert.gen.1', 'wamid.stuck.in24', 'wamid.stuck.old')`,
+      ),
+    );
   });
 });

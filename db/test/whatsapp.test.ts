@@ -192,6 +192,11 @@ describe('1581_capture_whatsapp — schema, RLS, and ACLs', () => {
       'auth.whatsapp_claim_pending_media(integer)',
       'auth.whatsapp_complete_pending_media(text)',
       'auth.whatsapp_fail_pending_media(text,text,boolean)',
+      'auth.whatsapp_expire_stuck_media()',
+      'auth.whatsapp_failed_notification_target(text)',
+      'auth.whatsapp_mark_sender_notified(text)',
+      'auth.whatsapp_requeue_failed_media(text,boolean)',
+      'auth.whatsapp_purge_failed_media(integer,boolean)',
       'auth.whatsapp_has_any_link(text)',
     ];
     for (const sig of authFns) {
@@ -813,36 +818,45 @@ describe('1581_capture_whatsapp — capture_on gate and full ingest lifecycle', 
     );
     expect(afterComplete?.cnt).toBe(0);
 
-    // Permanent failure KEEPS row with status = 'failed' (never deleted)
+    // Permanent failure KEEPS row with status = 'failed', scrubs caption = NULL, sets failed_at
     const qPermId = 'wamid.queue.perm.1';
     await asAuth((q) =>
-      q('SELECT auth.whatsapp_enqueue_media($1::text, $2::text, $3::text, NULL, $4::text)', [
+      q('SELECT auth.whatsapp_enqueue_media($1::text, $2::text, $3::text, $4::text, $5::text)', [
         qPermId,
         senderPhone,
         'mid-p',
+        'sensitive permanent caption',
         'handwritten',
       ]),
     );
     await asAuth((q) => q('SELECT auth.whatsapp_fail_pending_media($1::text, $2::text, true)', [qPermId, 'infected_file']));
     const [afterPerm] = await t.asAdmin((q) =>
-      q<{ status: string; last_error: string }>(
-        'SELECT status, last_error FROM public.whatsapp_pending_media WHERE provider_message_id = $1::text',
+      q<{ status: string; last_error: string; caption: string | null; failed_at: string | null }>(
+        'SELECT status, last_error, caption, failed_at::text FROM public.whatsapp_pending_media WHERE provider_message_id = $1::text',
         [qPermId],
       ),
     );
-    expect(afterPerm).toEqual({ status: 'failed', last_error: 'infected_file' });
+    expect(afterPerm?.status).toBe('failed');
+    expect(afterPerm?.last_error).toBe('infected_file');
+    expect(afterPerm?.caption).toBeNull();
+    expect(afterPerm?.failed_at).not.toBeNull();
 
-    // Multi-hour backoff curve across all 8 attempts, then kept with status = 'failed'
+    // Multi-hour backoff curve across all 10 attempts:
+    // 9 waits before attempt 10 = 2m+5m+15m+30m+1h+2h+4h+4h+6h = 17h 52m (>16h!)
     const qBackoffId = 'wamid.queue.backoff.1';
     await asAuth((q) =>
-      q('SELECT auth.whatsapp_enqueue_media($1::text, $2::text, $3::text, NULL, $4::text)', [
+      q('SELECT auth.whatsapp_enqueue_media($1::text, $2::text, $3::text, $4::text, $5::text)', [
         qBackoffId,
         senderPhone,
         'mid-b',
+        'sensitive transient caption',
         'invoice',
       ]),
     );
-    const expectedLeasesSec = [120, 300, 900, 1800, 3600, 7200, 14400, 28800];
+    const expectedLeasesSec = [120, 300, 900, 1800, 3600, 7200, 14400, 14400, 21600, 21600];
+    const waitsBeforeAttempt10 = expectedLeasesSec.slice(0, 9).reduce((acc, s) => acc + s, 0);
+    expect(waitsBeforeAttempt10).toBe(17 * 3600 + 52 * 60);
+    expect(waitsBeforeAttempt10).toBeGreaterThanOrEqual(16 * 3600);
     for (let i = 0; i < expectedLeasesSec.length; i += 1) {
       await t.asAdmin((q) =>
         q(`UPDATE public.whatsapp_pending_media SET next_retry_at = now() - interval '1 second' WHERE provider_message_id = $1::text`, [
@@ -867,72 +881,227 @@ describe('1581_capture_whatsapp — capture_on gate and full ingest lifecycle', 
       expect(leaseRow!.lease_sec).toBeGreaterThanOrEqual(expectedLeasesSec[i]! - 5);
       expect(leaseRow!.lease_sec).toBeLessThanOrEqual(expectedLeasesSec[i]! + 10);
     }
-    // Failing after 8th attempt transitions to status = 'failed' and KEEPS row
+    // Failing after 10th attempt transitions to status = 'failed', clears caption, sets failed_at, KEEPS row
     await asAuth((q) => q('SELECT auth.whatsapp_fail_pending_media($1::text, $2::text, false)', [qBackoffId, 'timeout']));
     const [afterMax] = await t.asAdmin((q) =>
-      q<{ status: string; attempts: number; last_error: string }>(
-        'SELECT status, attempts, last_error FROM public.whatsapp_pending_media WHERE provider_message_id = $1::text',
+      q<{ status: string; attempts: number; last_error: string; caption: string | null; failed_at: string | null }>(
+        'SELECT status, attempts, last_error, caption, failed_at::text FROM public.whatsapp_pending_media WHERE provider_message_id = $1::text',
         [qBackoffId],
       ),
     );
-    expect(afterMax).toEqual({ status: 'failed', attempts: 8, last_error: 'timeout' });
+    expect(afterMax?.status).toBe('failed');
+    expect(afterMax?.attempts).toBe(10);
+    expect(afterMax?.last_error).toBe('timeout');
+    expect(afterMax?.caption).toBeNull();
+    expect(afterMax?.failed_at).not.toBeNull();
 
-    // Non-permanent failure call on an already-failed row never flips it back to pending
+    // Non-permanent failure call on an already-failed row never flips it back to pending or overwrites last_error
     await asAuth((q) => q('SELECT auth.whatsapp_fail_pending_media($1::text, $2::text, false)', [qPermId, 'late_err']));
     const [stillFailed] = await t.asAdmin((q) =>
-      q<{ status: string }>(
-        'SELECT status FROM public.whatsapp_pending_media WHERE provider_message_id = $1::text',
+      q<{ status: string; last_error: string }>(
+        'SELECT status, last_error FROM public.whatsapp_pending_media WHERE provider_message_id = $1::text',
         [qPermId],
       ),
     );
-    expect(stillFailed?.status).toBe('failed');
+    expect(stillFailed).toEqual({ status: 'failed', last_error: 'infected_file' });
 
-    // Stuck row cleanup: crashed worker leaving status='pending' with attempts >= 8 & past next_retry_at
+    // Stuck row cleanup via auth.whatsapp_expire_stuck_media(): crashed worker leaving status='pending' with attempts >= 10
     const qStuckId = 'wamid.queue.stuck.1';
     const qStuckErrId = 'wamid.queue.stuck.2';
     await asAuth((q) =>
-      q('SELECT auth.whatsapp_enqueue_media($1::text, $2::text, $3::text, NULL, $4::text)', [
+      q('SELECT auth.whatsapp_enqueue_media($1::text, $2::text, $3::text, $4::text, $5::text)', [
         qStuckId,
         senderPhone,
         'mid-s1',
+        'stuck caption 1',
         'receipt',
       ]),
     );
     await asAuth((q) =>
-      q('SELECT auth.whatsapp_enqueue_media($1::text, $2::text, $3::text, NULL, $4::text)', [
+      q('SELECT auth.whatsapp_enqueue_media($1::text, $2::text, $3::text, $4::text, $5::text)', [
         qStuckErrId,
         senderPhone,
         'mid-s2',
+        'stuck caption 2',
         'receipt',
       ]),
     );
     await t.asAdmin((q) =>
       q(
         `UPDATE public.whatsapp_pending_media
-            SET attempts = 8,
+            SET attempts = 10,
                 next_retry_at = now() - interval '1 minute',
-                last_error = CASE WHEN provider_message_id = $1::text THEN NULL ELSE 'prev_err' END
+                last_error = CASE WHEN provider_message_id = $1::text THEN NULL ELSE 'prev_err' END,
+                created_at = CASE WHEN provider_message_id = $1::text THEN now() - interval '2 hours' ELSE now() - interval '26 hours' END
           WHERE provider_message_id IN ($1::text, $2::text)`,
         [qStuckId, qStuckErrId],
       ),
     );
-    const stuckClaim = await asAuth((q) =>
-      q<{ provider_message_id: string }>('SELECT provider_message_id FROM auth.whatsapp_claim_pending_media(10)'),
+    const expired = await asAuth((q) =>
+      q<{ provider_message_id: string; last_error: string; sender_phone_e164: string | null; within_24h: boolean }>(
+        `SELECT provider_message_id, last_error, sender_phone_e164, within_24h
+           FROM auth.whatsapp_expire_stuck_media()
+          ORDER BY provider_message_id`,
+      ),
     );
-    expect(stuckClaim).toEqual([]);
+    expect(expired).toEqual([
+      { provider_message_id: qStuckId, last_error: 'max_attempts_exceeded', sender_phone_e164: senderPhone, within_24h: true },
+      { provider_message_id: qStuckErrId, last_error: 'prev_err', sender_phone_e164: senderPhone, within_24h: false },
+    ]);
+    // Calling expire a second time returns nothing
+    const expiredAgain = await asAuth((q) => q('SELECT * FROM auth.whatsapp_expire_stuck_media()'));
+    expect(expiredAgain).toEqual([]);
     const stuckRows = await t.asAdmin((q) =>
-      q<{ provider_message_id: string; status: string; last_error: string }>(
-        `SELECT provider_message_id, status, last_error
+      q<{ provider_message_id: string; status: string; last_error: string; caption: string | null; failed_at: string | null }>(
+        `SELECT provider_message_id, status, last_error, caption, failed_at::text
            FROM public.whatsapp_pending_media
           WHERE provider_message_id IN ($1::text, $2::text)
           ORDER BY provider_message_id`,
         [qStuckId, qStuckErrId],
       ),
     );
-    expect(stuckRows).toEqual([
-      { provider_message_id: qStuckId, status: 'failed', last_error: 'max_attempts_exceeded' },
-      { provider_message_id: qStuckErrId, status: 'failed', last_error: 'prev_err' },
+    expect(stuckRows.map((r) => ({ id: r.provider_message_id, status: r.status, err: r.last_error, cap: r.caption }))).toEqual([
+      { id: qStuckId, status: 'failed', err: 'max_attempts_exceeded', cap: null },
+      { id: qStuckErrId, status: 'failed', err: 'prev_err', cap: null },
     ]);
+    expect(stuckRows.every((r) => r.failed_at !== null)).toBe(true);
+
+    // Notification target + mark notified
+    const [targetBefore] = await asAuth((q) =>
+      q<{ status: string; last_error: string; sender_phone_e164: string; within_24h: boolean; already_notified: boolean }>(
+        'SELECT status, last_error, sender_phone_e164, within_24h, already_notified FROM auth.whatsapp_failed_notification_target($1::text)',
+        [qStuckId],
+      ),
+    );
+    expect(targetBefore).toEqual({
+      status: 'failed',
+      last_error: 'max_attempts_exceeded',
+      sender_phone_e164: senderPhone,
+      within_24h: true,
+      already_notified: false,
+    });
+    await asAuth((q) => q('SELECT auth.whatsapp_mark_sender_notified($1::text)', [qStuckId]));
+    const [targetAfter] = await asAuth((q) =>
+      q<{ already_notified: boolean }>(
+        'SELECT already_notified FROM auth.whatsapp_failed_notification_target($1::text)',
+        [qStuckId],
+      ),
+    );
+    expect(targetAfter?.already_notified).toBe(true);
+
+    // Also verify claim_pending_media still flips a stuck attempts >= 10 row and clears caption
+    const qStuckClaimId = 'wamid.queue.stuck.claim';
+    await asAuth((q) =>
+      q('SELECT auth.whatsapp_enqueue_media($1::text, $2::text, $3::text, $4::text, $5::text)', [
+        qStuckClaimId,
+        senderPhone,
+        'mid-sc',
+        'claim scrub caption',
+        'receipt',
+      ]),
+    );
+    await t.asAdmin((q) =>
+      q(
+        `UPDATE public.whatsapp_pending_media
+            SET attempts = 10, next_retry_at = now() - interval '1 minute', last_error = NULL
+          WHERE provider_message_id = $1::text`,
+        [qStuckClaimId],
+      ),
+    );
+    const stuckClaim = await asAuth((q) =>
+      q<{ provider_message_id: string }>('SELECT provider_message_id FROM auth.whatsapp_claim_pending_media(10)'),
+    );
+    expect(stuckClaim).toEqual([]);
+    const [stuckClaimRow] = await t.asAdmin((q) =>
+      q<{ status: string; last_error: string; caption: string | null; failed_at: string | null }>(
+        'SELECT status, last_error, caption, failed_at::text FROM public.whatsapp_pending_media WHERE provider_message_id = $1::text',
+        [qStuckClaimId],
+      ),
+    );
+    expect(stuckClaimRow?.status).toBe('failed');
+    expect(stuckClaimRow?.last_error).toBe('max_attempts_exceeded');
+    expect(stuckClaimRow?.caption).toBeNull();
+    expect(stuckClaimRow?.failed_at).not.toBeNull();
+
+    // Requeue: skips infected_file by default, allows with p_include_infected = true
+    const [requeuedBlank] = await asAuth((q) =>
+      q<{ n: number }>(`SELECT auth.whatsapp_requeue_failed_media('   ', false) AS n`),
+    );
+    expect(requeuedBlank?.n).toBe(0);
+    const [requeuedNonInfected] = await asAuth((q) =>
+      q<{ n: number }>('SELECT auth.whatsapp_requeue_failed_media(NULL, false) AS n'),
+    );
+    expect(requeuedNonInfected?.n).toBe(4); // backoff + stuck1 + stuck2 + stuckClaim; qPermId (infected_file) skipped
+    const [permStillFailed] = await t.asAdmin((q) =>
+      q<{ status: string }>('SELECT status FROM public.whatsapp_pending_media WHERE provider_message_id = $1::text', [
+        qPermId,
+      ]),
+    );
+    expect(permStillFailed?.status).toBe('failed');
+    const [requeuedReset] = await t.asAdmin((q) =>
+      q<{ status: string; attempts: number; last_error: string | null; failed_at: string | null; sender_notified_at: string | null }>(
+        'SELECT status, attempts, last_error, failed_at::text, sender_notified_at::text FROM public.whatsapp_pending_media WHERE provider_message_id = $1::text',
+        [qStuckId],
+      ),
+    );
+    expect(requeuedReset).toEqual({
+      status: 'pending',
+      attempts: 0,
+      last_error: null,
+      failed_at: null,
+      sender_notified_at: null,
+    });
+    const [requeuedInfected] = await asAuth((q) =>
+      q<{ n: number }>('SELECT auth.whatsapp_requeue_failed_media($1::text, true) AS n', [qPermId]),
+    );
+    expect(requeuedInfected?.n).toBe(1);
+
+    // Retention purge: deletes failed > 30 days, keeps < 30 days and pending rows, respects dry run
+    const qOldFailed = 'wamid.queue.purge.old';
+    const qFreshFailed = 'wamid.queue.purge.fresh';
+    const qOldPending = 'wamid.queue.purge.pending';
+    for (const [id, mid] of [[qOldFailed, 'mp1'], [qFreshFailed, 'mp2'], [qOldPending, 'mp3']] as const) {
+      await asAuth((q) =>
+        q('SELECT auth.whatsapp_enqueue_media($1::text, $2::text, $3::text, NULL, $4::text)', [id, senderPhone, mid, 'receipt']),
+      );
+    }
+    await asAuth((q) => q('SELECT auth.whatsapp_fail_pending_media($1::text, $2::text, true)', [qOldFailed, 'timeout']));
+    await asAuth((q) => q('SELECT auth.whatsapp_fail_pending_media($1::text, $2::text, true)', [qFreshFailed, 'timeout']));
+    await t.asAdmin((q) =>
+      q(
+        `UPDATE public.whatsapp_pending_media
+            SET failed_at = CASE
+                  WHEN provider_message_id = $1::text THEN now() - interval '31 days'
+                  WHEN provider_message_id = $2::text THEN now() - interval '10 days'
+                  ELSE failed_at
+                END,
+                created_at = CASE
+                  WHEN provider_message_id = $3::text THEN now() - interval '40 days'
+                  ELSE created_at
+                END
+          WHERE provider_message_id IN ($1::text, $2::text, $3::text)`,
+        [qOldFailed, qFreshFailed, qOldPending],
+      ),
+    );
+    const [dryPurge] = await asAuth((q) => q<{ n: number }>('SELECT auth.whatsapp_purge_failed_media(30, true) AS n'));
+    expect(dryPurge?.n).toBe(1);
+    const [realPurge] = await asAuth((q) => q<{ n: number }>('SELECT auth.whatsapp_purge_failed_media(30, false) AS n'));
+    expect(realPurge?.n).toBe(1);
+    const remainingPurgeRows = await t.asAdmin((q) =>
+      q<{ provider_message_id: string }>(
+        'SELECT provider_message_id FROM public.whatsapp_pending_media WHERE provider_message_id IN ($1::text, $2::text, $3::text) ORDER BY provider_message_id',
+        [qOldFailed, qFreshFailed, qOldPending],
+      ),
+    );
+    expect(remainingPurgeRows.map((r) => r.provider_message_id)).toEqual([qFreshFailed, qOldPending]);
+    // Clean up queue rows created in this test section
+    await t.asAdmin((q) =>
+      q(
+        `DELETE FROM public.whatsapp_pending_media
+          WHERE provider_message_id IN ($1::text, $2::text, $3::text, $4::text, $5::text, $6::text, $7::text, $8::text)`,
+        [qPermId, qBackoffId, qStuckId, qStuckErrId, qStuckClaimId, qOldFailed, qFreshFailed, qOldPending],
+      ),
+    );
 
     // Rate limit: 30 captures/hour per user (we already have 2 items in the last hour -> add 28 more -> 31st fails)
     await t.asAdmin((q) =>
