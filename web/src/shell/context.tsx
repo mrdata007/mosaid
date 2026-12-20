@@ -6,9 +6,8 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router';
 import type { ApiFailure } from '../api/errors';
-import { opKey, useApiClient, useOp } from '../api/query';
+import { opKey, useApiClient, useLazyOp, useOp } from '../api/query';
 import { APPS, planLockedToken, type ActionDef, type AppDef, type LabelKey, type ViewType } from '../apps/registry';
-import { captureStatus } from '@erp/contract';
 import { usePlan } from '../plan/context';
 import { i18n } from '../i18n';
 import { ErrorState, Loading } from '../views/states/states';
@@ -147,6 +146,8 @@ export function legacyCodesFor(legacy: LegacyModules, appId: string): string[] {
   return legacy.filter((m) => LEGACY_MODULE_APPS[m.module].includes(appId)).flatMap((m) => m.codes);
 }
 
+const loadCaptureStatus = () => import('./capture-status').then((m) => m.captureStatus);
+
 /** Inside the frame (router): loads plan.legacy when the plan is below Marchés; adds back the codes on a legacy app's route. */
 export function LegacyPermissions({ children }: { children: ReactNode }) {
   const plan = usePlan();
@@ -167,7 +168,7 @@ export function LegacyPermissions({ children }: { children: ReactNode }) {
   }
   // Capture (Slice 1B): nav entry shown only when capture.status().on === true.
   const canSeeCapture = !showStubs() && (granted.has('inbox.submit') || granted.has('inbox.view'));
-  const cap = useOp(captureStatus, {}, { enabled: canSeeCapture, retry: false });
+  const cap = useLazyOp('capture.status', loadCaptureStatus, {}, { enabled: canSeeCapture, retry: false });
   if (canSeeCapture && !cap.isPaused && !cap.isError && cap.data?.on) extra.push('capture-enabled');
   const key = extra.join(',');
   const merged = useMemo(() => (key ? new Set([...granted, ...key.split(',')]) : granted), [granted, key]);
