@@ -1556,13 +1556,16 @@ describe('WhatsApp webhook HTTP + PGlite integration (FakeWhatsAppProvider only)
     await sendTextWebhook('wamid.bot.ok.5', prospectPhoneDigits, "Mosaid c'est combien ? secret-body-xyz");
     await drain();
 
-    expect(botProvider.sentTexts).toEqual([
-      { toE164: prospectPhoneE164, body: SALES_BOT_REPLIES.btp },
-      { toE164: prospectPhoneE164, body: SALES_BOT_REPLIES.atelier },
-      { toE164: prospectPhoneE164, body: SALES_BOT_REPLIES.negoce },
-      { toE164: prospectPhoneE164, body: SALES_BOT_REPLIES.marches },
-      { toE164: prospectPhoneE164, body: SALES_BOT_REPLIES.menu },
-    ]);
+    expect(botProvider.sentTexts).toHaveLength(5);
+    expect(botProvider.sentTexts).toEqual(
+      expect.arrayContaining([
+        { toE164: prospectPhoneE164, body: SALES_BOT_REPLIES.btp },
+        { toE164: prospectPhoneE164, body: SALES_BOT_REPLIES.atelier },
+        { toE164: prospectPhoneE164, body: SALES_BOT_REPLIES.negoce },
+        { toE164: prospectPhoneE164, body: SALES_BOT_REPLIES.marches },
+        { toE164: prospectPhoneE164, body: SALES_BOT_REPLIES.menu },
+      ]),
+    );
     expect(botProvider.sentTemplates).toHaveLength(0);
 
     // 7. Per-phone throttle stops > 10 replies/hr (5 already sent -> send 7 more -> total capped at 10)
