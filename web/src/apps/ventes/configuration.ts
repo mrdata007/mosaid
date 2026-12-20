@@ -135,6 +135,7 @@ export const UNITE_FORM: FormDef<Unit, UnitDraft> = {
   steps: [],
   extraSteps: [],
   actions: () => [],
+  titleLabelKey: k('units.fields.code'),
   titleField: codeField,
   left: [],
   right: [],

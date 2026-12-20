@@ -11,6 +11,9 @@
   max-inline-size: 60rem;
   margin-block: 12px 20px;
 }
+.o-bank-entry__manual {
+  justify-self: start;
+}
 .o-bank-entry__account,
 .o-bank-entry__actions {
   display: flex;

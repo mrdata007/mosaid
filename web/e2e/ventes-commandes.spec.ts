@@ -4,7 +4,7 @@
 import { expect, test, type Page } from './settled';
 import { demoOrders, FORM_ORDERS } from '../src/apps/ventes/commandes.fixtures';
 import { DEMO_PERMISSIONS } from '../src/apps/fixtures';
-import { mockApi } from './mock-api';
+import { mockApi, formAction } from './mock-api';
 import { expectPager } from './pager';
 import { pickView } from './view-switch';
 
@@ -70,6 +70,16 @@ test('an order with a posted delivery note: cancel answers in a plain sentence',
   await expect(page.getByRole('alert')).toContainText('Un bon de livraison ou une facture existe déjà pour cette commande.');
 });
 
+/** The open order's buttons; on a phone two stay in the bar and the rest are under "Actions" (B12). */
+async function expectButtons(page: Page, isMobile: boolean, lock: string) {
+  const names = ['Créer une livraison', 'Créer une facture', 'Envoyer la facture pro forma', 'Envoyer par e-mail', 'Aperçu', lock];
+  await expect(page.locator('.o-statusbar__buttons button')).toHaveText(isMobile ? names.slice(0, 2) : names);
+  if (!isMobile) return;
+  await page.getByRole('button', { name: 'Actions', exact: true }).click();
+  for (const name of names.slice(2)) await expect(page.getByRole('menuitem', { name, exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
+}
+
 test('lock as Odoo: tick the setting in Paramètres, Verrouiller (no dialog) -> badge, no Annuler; Déverrouiller; then cancel', async ({ page, isMobile }) => {
   const seen = await mockApi(page, { permissions: [...DEMO_PERMISSIONS, 'company.edit'] });
   // setting off: the open order has no Verrouiller
@@ -94,14 +104,14 @@ test('lock as Odoo: tick the setting in Paramètres, Verrouiller (no dialog) -> 
   expect(seen.filter((r) => r.path === '/v1/op/company.set_lock_confirmed_orders').map((r) => r.body)).toEqual([{ on: true }]);
   // back on the order: Verrouiller after Annuler, one click, no dialog
   await page.goto(`/a/ventes/commandes/${FORM_ORDERS.open}`);
-  await expect(page.locator('.o-statusbar__buttons button')).toHaveText(['Créer une livraison', 'Créer une facture', 'Envoyer la facture pro forma', 'Envoyer par e-mail', 'Aperçu', 'Verrouiller']);
-  await page.getByRole('button', { name: 'Verrouiller', exact: true }).click();
+  await expectButtons(page, isMobile, 'Verrouiller');
+  await formAction(page, isMobile, 'Verrouiller');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.locator('.o-sheet__badge')).toHaveText('Verrouillé');
-  await expect(page.locator('.o-statusbar__buttons button')).toHaveText(['Créer une livraison', 'Créer une facture', 'Envoyer la facture pro forma', 'Envoyer par e-mail', 'Aperçu', 'Déverrouiller']);
+  await expectButtons(page, isMobile, 'Déverrouiller');
   await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Bon de commande');
   // unlock, then cancel works
-  await page.getByRole('button', { name: 'Déverrouiller', exact: true }).click();
+  await formAction(page, isMobile, 'Déverrouiller');
   await expect(page.locator('.o-sheet__badge')).toHaveCount(0);
   await page.getByRole('button', { name: 'Actions', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Annuler', exact: true }).click();

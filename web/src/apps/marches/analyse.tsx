@@ -14,7 +14,7 @@ import {
   marchesRecoPricePosition,
   type OpInput,
 } from '@erp/contract';
-import { useState } from 'react';
+import { useState, type CSSProperties } from 'react';
 import { useSearchParams } from 'react-router';
 import { useApiClient, useOp } from '../../api/query';
 import { formatMoney } from '../../i18n/format';
@@ -23,6 +23,7 @@ import { useLabel, usePermissions } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
 import { showStubs } from '../../views/replica';
 import { Dialog } from '../../views/dialog/Dialog';
+import { Dropdown } from '../../views/Dropdown';
 import { dateText } from '../../views/form/parse';
 import { Pager } from '../../views/Pager';
 import { InfoLabel } from '../../views/info/InfoHint';
@@ -39,6 +40,7 @@ import {
   pctText,
   PRICE_CUTS,
   priceSentence,
+  round1,
   tabOf,
   TABS,
   topSentences,
@@ -47,12 +49,15 @@ import {
   type HistoryError,
   type HistoryRow,
   type PatternCut,
+  type PriceCut,
 } from './analyse-logic';
 import { CONTENT_EVENT_MS, contentKey, withTenderEvent } from './events';
-import { AddPublicResultButton } from './bid-price';
+import { AddPublicResultDialog } from './bid-price';
 import { PvUpload } from './pv-upload';
 import { RowActions } from './row-actions';
 import { mk, mt, Refusal, Row, useWrite } from './ui';
+
+const SEP = ' · ';
 
 const ak = (s: string) => mk(`analyse.${s}`);
 const PAGE_SIZE = 80;
@@ -75,7 +80,7 @@ function CutTable({ kind, cuts }: { kind: CutKind; cuts: PatternCut[] }) {
     <section className="o-mp-analyse__cut" aria-label={title}>
       <h3 className="o-mp-analyse__cut-title">{title}</h3>
       <div className="o-list__scroll mo-tfit" data-sticky-first="" tabIndex={0} role="region" aria-label={title}>
-        <table className="o-list o-mp-analyse__table" aria-label={title}>
+        <table className="o-list o-mp-analyse__table o-mp-cuttable" role="table" aria-label={title}>
           <thead>
             <tr>
               <th className="o-list__head">{label(ak('col.key'))}</th>
@@ -87,12 +92,12 @@ function CutTable({ kind, cuts }: { kind: CutKind; cuts: PatternCut[] }) {
           </thead>
           <tbody>
             {cuts.map((c) => (
-              <tr key={c.key} className="o-list__row">
-                <td className="o-list__cell">{cutName(kind, c.key)}</td>
-                <td className="o-list__cell o-mp-num">{c.decided}</td>
-                <td className="o-list__cell o-mp-num">{c.won}</td>
-                <td className="o-list__cell o-mp-num">{c.lost}</td>
-                <td className="o-list__cell o-mp-num" data-few={c.ratePct === null || undefined}>
+              <tr key={c.key} className="o-list__row" role="row" data-rate={c.ratePct === null ? undefined : ''} style={c.ratePct === null ? undefined : ({ '--mo-rate': `${c.ratePct}%` } as CSSProperties)}>
+                <td className="o-list__cell" role="cell">{cutName(kind, c.key)}</td>
+                <td className="o-list__cell o-mp-num" role="cell" data-label={label(ak('col.decided'))}>{c.decided}</td>
+                <td className="o-list__cell o-mp-num" role="cell" data-label={label(ak('col.won'))}>{c.won}</td>
+                <td className="o-list__cell o-mp-num" role="cell" data-label={label(ak('col.lost'))}>{c.lost}</td>
+                <td className="o-list__cell o-mp-num" role="cell" data-label={label(ak('col.rate'))} data-few={c.ratePct === null || undefined}>
                   {c.ratePct === null ? label(ak('rate.few')) : mt('analyse.rate.pct', { pct: c.ratePct })}
                 </td>
               </tr>
@@ -145,6 +150,52 @@ function ResultsTab() {
 
 // ---- Prix ---------------------------------------------------------------------------------------------------
 
+/** One cut: per group with a median its name, the gap big and a short bar (the full sentence is kept for screen
+ * readers); the groups with too few files are folded. */
+function PriceGroup({ kind, cuts, scale }: { kind: (typeof PRICE_CUTS)[number]; cuts: PriceCut[]; scale: number }) {
+  const label = useLabel();
+  const few = cuts.filter((c) => c.medianGapPct === null);
+  return (
+    <div className="o-mp-analyse__price-cut">
+      <h3 className="o-mp-analyse__cut-title">{label(ak(`cut.${kind}`))}</h3>
+      <ul className="o-mp-analyse__gaps">
+        {cuts.map((c) => {
+          if (c.medianGapPct === null) return null;
+          const m = round1(c.medianGapPct);
+          const side = m > 0 ? 'above' : m < 0 ? 'below' : 'level';
+          return (
+            <li key={c.key} data-median={side}>
+              <span className="o-sr-only">{priceSentence(kind, c)}</span>
+              <span className="o-mp-analyse__gap" aria-hidden="true">
+                <span className="o-mp-analyse__gap-name">{cutName(kind, c.key)}</span>
+                <strong className="o-mp-analyse__gap-pct" dir="ltr">
+                  {gapText(m)}
+                </strong>
+                <span className="o-mp-analyse__gap-bar">
+                  <span style={{ inlineSize: `${(Math.abs(m) / scale) * 100}%` }} />
+                </span>
+                <span className="o-mp-analyse__gap-note">
+                  {side === 'above' ? '▲' : side === 'below' ? '▼' : '='} {mt(`analyse.price.short.${side}`)}{SEP}{mt('analyse.price.files', { n: c.n })}
+                </span>
+              </span>
+            </li>
+          );
+        })}
+      </ul>
+      {few.length > 0 && (
+        <details className="o-mp-analyse__few">
+          <summary>{mt('analyse.price.fewFold', { n: few.length })}</summary>
+          <ul className="o-mp-analyse__sentences">
+            {few.map((c) => (
+              <li key={c.key}>{priceSentence(kind, c)}</li>
+            ))}
+          </ul>
+        </details>
+      )}
+    </div>
+  );
+}
+
 function PriceTab() {
   const label = useLabel();
   const q = useOp(marchesRecoPricePosition, {});
@@ -152,23 +203,12 @@ function PriceTab() {
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   const p = q.data;
   if (p.rows.length === 0 && p.notComparable === 0) return <Empty title={label(ak('price.none'))} />;
+  // one scale for every bar of the tab; 10 % at least, so a small gap stays a small bar
+  const scale = Math.max(10, ...PRICE_CUTS.flatMap((k) => p[k].map((c) => Math.abs(round1(c.medianGapPct ?? 0)))));
   return (
     <div className="o-mp-analyse__tab">
       <section className="o-mp-analyse__summary" aria-label={label(ak('tabs.prix'))}>
-        {PRICE_CUTS.map((k) =>
-          p[k].length === 0 ? null : (
-            <div key={k} className="o-mp-analyse__price-cut">
-              <h3 className="o-mp-analyse__cut-title">{label(ak(`cut.${k}`))}</h3>
-              <ul className="o-mp-analyse__sentences">
-                {p[k].map((c) => (
-                  <li key={c.key} data-median={c.medianGapPct === null ? 'none' : c.medianGapPct > 0 ? 'above' : 'below'}>
-                    {priceSentence(k, c)}
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ),
-        )}
+        {PRICE_CUTS.map((k) => (p[k].length === 0 ? null : <PriceGroup key={k} kind={k} cuts={p[k]} scale={scale} />))}
         {p.oursPctOfEstimate !== null && p.winnerPctOfEstimate !== null && <p>{mt('analyse.price.estimate', { ours: pctText(p.oursPctOfEstimate), winner: pctText(p.winnerPctOfEstimate) })}</p>}
         {p.notComparable > 0 && <p className="o-mp-muted">{mt('analyse.price.notComparable', { count: p.notComparable })}</p>}
       </section>
@@ -364,6 +404,8 @@ function HistoryTab({ canManage }: { canManage: boolean }) {
   const q = useOp(marchesRecoHistoryList, input, { keepPrevious: true });
   const [editing, setEditing] = useState<HistoryRow | 'new' | null>(null);
   const [pasting, setPasting] = useState(false);
+  const [publicResult, setPublicResult] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const [deleting, setDeleting] = useState<HistoryRow | null>(null);
   let body;
   if (q.isPending) body = <Loading rows={5} />;
@@ -372,7 +414,7 @@ function HistoryTab({ canManage }: { canManage: boolean }) {
   else
     body = (
       <div className="o-list__scroll mo-tfit" data-sticky-first="" tabIndex={0} role="region" aria-label={label(ak('tabs.anciens'))}>
-        <table className="o-list o-mp-analyse__table" aria-label={label(ak('tabs.anciens'))}>
+        <table className="o-list o-mp-analyse__table o-mp-history" role="table" aria-label={label(ak('tabs.anciens'))}>
           <thead>
             <tr>
               <th className="o-list__head">{label(ak('history.col.date'))}</th>
@@ -387,22 +429,22 @@ function HistoryTab({ canManage }: { canManage: boolean }) {
           </thead>
           <tbody>
             {q.data.rows.map((r) => (
-              <tr key={r.id} className="o-list__row">
-                <td className="o-list__cell" dir="ltr">
+              <tr key={r.id} className="o-list__row" role="row">
+                <td className="o-list__cell" role="cell" data-col="date" dir="ltr">
                   {dateText(r.decidedOn)}
                 </td>
-                <td className="o-list__cell">
+                <td className="o-list__cell" role="cell" data-col="result">
                   <span className="o-mp-chip" data-tone={r.result === 'gagne' ? 'green' : 'grey'}>
                     {mt(`analyse.history.result.${r.result}`)}
                   </span>
                 </td>
-                <td className="o-list__cell">{mt(`nature.${r.nature}`)}</td>
-                <td className="o-list__cell">{r.buyerName}</td>
-                <td className="o-list__cell">{r.object}</td>
-                <td className="o-list__cell o-mp-num">{amount(r.ourAmountCentimes, r.amountsBasis)}</td>
-                <td className="o-list__cell o-mp-num">{amount(r.winningAmountCentimes, r.amountsBasis)}</td>
+                <td className="o-list__cell" role="cell" data-col="nature">{mt(`nature.${r.nature}`)}</td>
+                <td className="o-list__cell" role="cell" data-col="buyer">{r.buyerName}</td>
+                <td className="o-list__cell" role="cell" data-col="object">{r.object}</td>
+                <td className="o-list__cell o-mp-num" role="cell" data-col="ours" data-label={label(ak('history.col.ours'))}>{amount(r.ourAmountCentimes, r.amountsBasis)}</td>
+                <td className="o-list__cell o-mp-num" role="cell" data-col="winner" data-label={label(ak('history.col.winner'))}>{amount(r.winningAmountCentimes, r.amountsBasis)}</td>
                 {canManage && (
-                  <td className="o-list__cell o-mp-rowbtns">
+                  <td className="o-list__cell o-mp-rowbtns" role="cell" data-col="actions">
                     {r.result !== 'public' && (
                       <button type="button" className="o-btn o-btn--link" aria-label={mt('analyse.history.edit', { name: r.object })} onClick={() => setEditing(r)}>
                         {label(mk('edit'))}
@@ -422,14 +464,23 @@ function HistoryTab({ canManage }: { canManage: boolean }) {
       <div className="o-mp-analyse__bar">
         {canManage ? (
           <>
-            <button type="button" className="o-btn o-btn--primary" onClick={() => setEditing('new')}>
-              {label(ak('history.add'))}
-            </button>
-            <button type="button" className="o-btn o-btn--secondary" onClick={() => setPasting(true)}>
-              {label(ak('history.paste'))}
-            </button>
-            <AddPublicResultButton />
-            <PvUpload standalone />
+            <Dropdown button={label(ak('history.addMenu'))} buttonClassName="o-btn o-btn--primary" menuClassName="o-menu">
+              {(close) =>
+                (
+                  [
+                    [label(ak('history.add')), () => setEditing('new')],
+                    [label(ak('history.paste')), () => setPasting(true)],
+                    [label(ak('history.addPublic')), () => setPublicResult(true)],
+                    [label(mk('pv.upload')), () => setUploading(true)],
+                  ] as const
+                ).map(([text, open]) => (
+                  <button key={text} type="button" role="menuitem" className="o-menu__item" onClick={() => (close(), open())}>
+                    {text}
+                  </button>
+                ))
+              }
+            </Dropdown>
+            {uploading && <PvUpload standalone startOpen />}
           </>
         ) : (
           <p className="o-mp-muted">{label(ak('history.readOnly'))}</p>
@@ -439,6 +490,7 @@ function HistoryTab({ canManage }: { canManage: boolean }) {
       {body}
       {editing && <HistoryDialog row={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}
       {pasting && <HistoryPasteDialog onClose={() => setPasting(false)} />}
+      {publicResult && <AddPublicResultDialog onClose={() => setPublicResult(false)} onSaved={() => setPublicResult(false)} />}
       {deleting && (
         <Dialog
           title={label(ak('history.deleteTitle'))}

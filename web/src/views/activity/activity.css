@@ -101,3 +101,8 @@
 .o-activity__note {
   padding-block-start: var(--o-analysis-toolbar-pad-block);
 }
+
+.o-activity-content .o-state__icon > svg {
+  inline-size: 100%;
+  block-size: 100%;
+}

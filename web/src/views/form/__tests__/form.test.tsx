@@ -1,4 +1,4 @@
-import { mePermissions } from '@erp/contract';
+import { mePermissions, planStatus } from '@erp/contract';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { act } from 'react';
@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createQueryClient } from '../../../api/query';
 import { fixture, fixtureTransport } from '../../../api/transport';
 import { chatterServer } from '../../../apps/chatter-fixtures';
-import { companyServer } from '../../../apps/fixtures';
+import { companyServer, demoPlan } from '../../../apps/fixtures';
 import { draftFromSale } from '../../../apps/ventes/order-copy';
 import { lineToFix } from '../../../apps/ventes/devis.form';
 import { DEMO_CUSTOMERS, demoQuote, demoQuotes, quotesFixture, salesServer } from '../../../apps/ventes/fixtures';
@@ -23,9 +23,9 @@ const VIEWS: ViewRenderers = {
   form: (p) => (p.action.form && p.recordId ? <FormView def={p.action.form} recordId={p.recordId} /> : null),
 };
 
-function renderForm(path: string, seed = [demoQuote('draft')], routes = {}, permissions = ['sales.view', 'sales.manage']) {
+function renderForm(path: string, seed = [demoQuote('draft')], routes = {}, permissions = ['sales.view', 'sales.manage'], access: 'full' | 'read_only' = 'full') {
   const server = salesServer(seed);
-  const transport = fixtureTransport([fixture(mePermissions, permissions), quotesFixture(), ...server.entries, ...chatterServer().entries, ...companyServer()], {
+  const transport = fixtureTransport([fixture(planStatus, demoPlan({ access })), fixture(mePermissions, permissions), quotesFixture(), ...server.entries, ...chatterServer().entries, ...companyServer()], {
     'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
     ...routes,
   });
@@ -49,6 +49,14 @@ const lineRows = () => screen.getAllByRole('row').filter((r) => r.classList.cont
 beforeEach(() => vi.restoreAllMocks());
 
 describe('form: read and states', () => {
+  it('read-only company: workflow buttons and Nouveau are greyed with the reason, Aperçu stays', async () => {
+    renderForm(path(), [demoQuote('draft')], {}, ['sales.view', 'sales.manage'], 'read_only');
+    expect(await screen.findByRole('button', { name: 'Confirmer' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Nouveau' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Aperçu' })).toBeEnabled();
+    expect(screen.getByText("Lecture seule : impossible d'ajouter ou de modifier.")).toBeInTheDocument();
+  });
+
   it('draft quote: title, statusbar on Devis, customer read-only once saved, lines and server totals', async () => {
     renderForm(path());
     expect(await screen.findByRole('heading', { level: 1, name: 'Devis' })).toBeInTheDocument();
@@ -64,7 +72,7 @@ describe('form: read and states', () => {
     expect(screen.getByText('1 / 1')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Suivant' })).toBeInTheDocument();
     expect(lineRows()).toHaveLength(2);
-    const totals = screen.getByText('Total :').closest('.o-totals__row')!;
+    const totals = screen.getByText('Total TTC :').closest('.o-totals__row')!;
     expect(totals.textContent?.replace(/\s/g, ' ')).toContain('17 040,00 DH');
     // the item name of a saved line comes from items.list
     await waitFor(() => expect(within(lineRows()[0]!).getByRole('combobox', { name: 'Produit 1' })).toHaveValue('Table en noyer'));
@@ -612,6 +620,34 @@ describe('form: line inputs have non-empty id and name attributes (BUG-038)', ()
     for (const el of fields) {
       expect(el.getAttribute('id')?.trim()).toBeTruthy();
       expect(el.getAttribute('name')?.trim()).toBeTruthy();
+    }
+  });
+});
+
+describe('form: phone action bar (B12)', () => {
+  it('a draft quote keeps "Confirmer" in the bar, not under "Actions"', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('48em'), media: query, addEventListener: () => {}, removeEventListener: () => {} }));
+    try {
+      renderForm(path(), [demoQuote('draft')]);
+      const confirm = await screen.findByRole('button', { name: 'Confirmer' });
+      expect(confirm.closest('.o-statusbar__buttons')).not.toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
+  it('keeps the pinned button and one other; the rest are in "Actions" and still work', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('48em'), media: query, addEventListener: () => {}, removeEventListener: () => {} }));
+    try {
+      const { user } = renderForm(path(), [demoQuote('sent')]);
+      await screen.findByText('Envoyé', { selector: '.o-statusbar__step' });
+      const bar = document.querySelector('.o-statusbar__buttons') as HTMLElement;
+      expect(within(bar).getAllByRole('button').map((b) => b.textContent)).toEqual(['Envoyer par e-mail', 'Confirmer']);
+      await user.click(screen.getByRole('button', { name: 'Actions' }));
+      expect(screen.getByRole('menuitem', { name: 'Envoyer la facture pro forma' })).toBeInTheDocument();
+      expect(screen.getByRole('menuitem', { name: 'Aperçu' })).toBeInTheDocument();
+    } finally {
+      vi.unstubAllGlobals();
     }
   });
 });

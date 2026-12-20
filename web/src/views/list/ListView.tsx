@@ -17,6 +17,7 @@ import { useLabel, usePermissions, type ViewProps } from '../../shell/context';
 import { useMediaQuery } from '../../styles/useMediaQuery';
 import { bureauView, ListSummary } from '../bureau/Bureau';
 import { ControlPanel } from '../ControlPanel';
+import { ReadOnlyNote, useReadOnly } from '../read-only';
 import { Dropdown } from '../Dropdown';
 import { CloseIcon, CopyIcon, ExportIcon, GearIcon, MoreIcon, PlusIcon, PrintIcon, TrashIcon } from '../icons';
 import { Pager } from '../Pager';
@@ -169,6 +170,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
   };
   const granted = usePermissions();
   const openable = useOpenable();
+  const readOnly = useReadOnly();
   const navigate = useNavigate();
   const location = useLocation();
   // a column the person may not see (e.g. Coût without costs.view) is not drawn, not even as an optional one
@@ -247,7 +249,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
       {(close) => <>
         {canExport && exportItem(close)}
         {hasImport && (['new', 'recent'] as const).map((view) => (
-          <button key={view} type="button" role="menuitem" className="o-menu__item" onClick={() => {
+          <button key={view} type="button" role="menuitem" className="o-menu__item" disabled={readOnly && view === 'new'} onClick={() => {
             close();
             void loadImportRoute().then(() => navigate(importHref(location.search, view)));
           }}>{t(view === 'new' ? 'import.menu' : 'import.recent')}</button>
@@ -258,7 +260,8 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
   const session = useSession();
   const toast = useToast();
   const printOne = () => {
-    const id = rows.map(def.rowId).find((r) => selected.has(r));
+    // a grouped list's rows are not in page.rows: the selection itself names the record
+    const [id] = selected;
     if (!def.printPdf || !id) return;
     // the tab opens inside the click (openPdf); the language is the session's, like the form's print
     openPdf(session.transport, def.printPdf, id).catch(() => toast.warning(t('list.printFailed')));
@@ -267,7 +270,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
     <div className="o-selection" role="region" aria-label={t('list.selected', { count: selected.size })}>
       <span className="o-selection__count">
         <span className="o-selection__label">
-          <Trans t={t} i18nKey="list.selectedRich" values={{ count: selected.size }} components={{ n: <strong className="o-selection__n" /> }} />
+          <Trans t={t} i18nKey="list.selectedRich" count={selected.size} values={{ count: selected.size }} components={{ n: <strong className="o-selection__n" /> }} />
         </span>
         <button type="button" className="o-selection__clear" aria-label={t('list.clearSelection')} onClick={() => setSelected(new Set())}>
           <CloseIcon />
@@ -287,6 +290,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
             type="button"
             className="o-btn o-btn--secondary"
             aria-disabled={s.stub || undefined}
+            disabled={readOnly && !s.stub}
             onClick={s.stub || !s.dialog ? undefined : () => {
               const chosen = rows.filter(row => selected.has(def.rowId(row)));
               setActing({ action: s, ids: chosen.map(def.rowId), rows: chosen });
@@ -346,51 +350,66 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
     </div>
   );
 
+  const hinted = def.selectionHint && selected.size === 0 && rows.length > 0
+    ? def.selectionActions.filter((s) => !s.stub && grants(granted, s.needs ?? []))
+    : [];
+  const selectionHint = def.selectionHint && hinted.length > 0 && (
+    <div className="o-selection-hint">
+      {hinted.map((s) => (
+        <button key={s.id} type="button" className="o-btn o-btn--primary" disabled aria-describedby={`${def.key}-hint`}>{label(s.labelKey)}</button>
+      ))}
+      <p id={`${def.key}-hint`}>{label(def.selectionHint)}</p>
+    </div>
+  );
+
   let body;
   if (pending) body = <Loading rows={5} />;
   else if (q.isError) body = <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   else if (source?.kind === 'empty' && def.emptyHelp)
     body = (
       <div className="o-list__scroll o-list--help">
-        <ListTable
-          phoneCards={def.phoneCards === true || !!def.phoneOrder}
-          phoneSortMenu={def.phoneSortMenu ? { ...query.sort, columns: allowed } : undefined}
-          phoneOrder={def.phoneOrder}
-          openRowLabel={def.openRowLabel}
-          documentPanel={Boolean(panel)}
-          columns={listColumns}
-          optional={optional}
-          shownOptional={shownOptional}
-          onToggleOptional={toggleOptional}
-          rows={[]}
-          rowId={def.rowId}
-          groups={null}
-          GroupRows={null}
-          totals={null}
-          expanded={expanded}
-          onToggleGroup={() => undefined}
-          sort={{ field: '', dir: 'desc' }}
-          onSort={() => undefined}
-          selected={selected}
-          onSelect={() => undefined}
-          onSelectPage={() => undefined}
-          onOpen={() => undefined}
-        />
+        {/* N16: on a phone an empty table's header only breaks its words */}
+        {!phone && (
+          <ListTable
+            phoneCards={def.phoneCards === true || !!def.phoneOrder}
+            phoneSortMenu={{ ...query.sort, columns: allowed }}
+            phoneOrder={def.phoneOrder}
+            openRowLabel={def.openRowLabel}
+            documentPanel={Boolean(panel)}
+            columns={listColumns}
+            optional={optional}
+            shownOptional={shownOptional}
+            onToggleOptional={toggleOptional}
+            rows={[]}
+            rowId={def.rowId}
+            groups={null}
+            GroupRows={null}
+            totals={null}
+            expanded={expanded}
+            onToggleGroup={() => undefined}
+            sort={{ field: '', dir: 'desc' }}
+            onSort={() => undefined}
+            selected={selected}
+            onSelect={() => undefined}
+            onSelectPage={() => undefined}
+            onOpen={() => undefined}
+          />
+        )}
         <HelpBox help={def.emptyHelp} />
       </div>
     );
   else if (!page || (page.total === 0 && (!def.minRows || !showStubs()))) {
     const filtered = a.state.search.length > 0 || activeFilters(def.search, a.state).length > 0;
-    const canCreate = !def.noCreate && !def.createStub && grants(granted, def.createNeeds ?? []);
+    const canCreate = !readOnly && !def.noCreate && !def.createStub && grants(granted, def.createNeeds ?? []);
     const guidance = filtered ? undefined : (directory && canCreate ? a.action.kanban?.emptyHelp : undefined) ?? def.emptyHelp;
     const related = guidance?.link;
     const withButtons = def.emptyActions === true && !filtered;
-    const offerCreate = filtered ? hasCreate : withButtons && canCreate;
+    const offerCreate = filtered ? hasCreate && !readOnly : withButtons && canCreate;
     const newAction = offerCreate ? {
       label: createText,
       onClick: def.createDialog ? () => setCreating(true) : () => navigate(def.newPath ?? `/a/${a.app.id}/${a.actionId}/new`),
     } : undefined;
-    const startImport = withButtons && hasImport ? () => void loadImportRoute().then(() => navigate(importHref(location.search, 'new'))) : undefined;
+    const startImport = withButtons && hasImport && !readOnly ? () => void loadImportRoute().then(() => navigate(importHref(location.search, 'new'))) : undefined;
     const noPhoto = def.key === 'employes.photo' && !a.state.search.length && activeFilterIds.size === 1 && activeFilterIds.has('photo_missing');
     body = noPhoto ? <Empty title={t('noPhotoMissing')} action={{ label: t('showAllEmployees'), onClick: () => navigate('/a/employes/employes') }} /> : showStubs() ? <Empty /> : def.empty ? <def.empty /> : (
       <div className="o-list-empty">
@@ -421,7 +440,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
         {bureau && !groupBy && page.totals && <ListSummary collapseNet={def.key === 'ventes.devis.list'} count={def.totalsOnly === 'confirmed' ? <ConfirmedCount def={def} query={query} page={page} /> : page.total} totals={page.totals} allowed={allowed} only={def.totalsOnly} />}
         <ListTable
           phoneCards={def.phoneCards === true || !!def.phoneOrder}
-          phoneSortMenu={def.phoneSortMenu ? { ...query.sort, columns: allowed } : undefined}
+          phoneSortMenu={{ ...query.sort, columns: allowed }}
           phoneOrder={def.phoneOrder}
           openRowLabel={def.openRowLabel}
           documentPanel={Boolean(panel)}
@@ -480,7 +499,11 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
       <ControlPanel
         start={
           <>
-            {def.noCreate ? null : def.createDialog ? (
+            {readOnly && hasCreate ? (
+              <button type="button" className="o-btn o-btn--primary" disabled>
+                {newLabel}
+              </button>
+            ) : def.noCreate ? null : def.createDialog ? (
               grants(granted, def.createNeeds ?? []) && (
                 <button type="button" className="o-btn o-btn--primary" onClick={() => setCreating(true)}>
                   {newLabel}
@@ -521,6 +544,8 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
         </aside>
       ) : <def.banner />)}
       <div className="o-content">
+        {readOnly && (hasCreate || hasImport || def.selectionActions.length > 0) && <ReadOnlyNote />}
+        {selectionHint}
         {body}
         {phone && page && !groupBy && !q.isError && (
           <div className="o-mobile-pager"><Pager page={a.state.page} pageSize={def.pageSize} total={page.total} label={a.crumbs[0]?.label ?? ''} onPage={(p) => a.setState({ ...a.state, page: p })} /></div>

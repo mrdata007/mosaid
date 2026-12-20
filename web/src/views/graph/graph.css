@@ -17,7 +17,10 @@
 }
 
 .o-graph__icon {
-  inline-size: var(--o-graph-icon-w);
+  inline-size: auto;
+  min-inline-size: var(--o-graph-icon-w);
+  padding-inline: var(--mo-s-3);
+  gap: var(--mo-s-2);
 }
 
 .o-graph-summary { display: grid; justify-items: center; gap: var(--mo-s-4); padding-block: var(--mo-s-10); }

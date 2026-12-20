@@ -67,10 +67,16 @@ for (const lang of ['fr', 'ar'] as const) {
     await checkCards();
   });
 
-  test('Mosaid IA leaves the rail footer and launcher clear after a drag · ' + lang, async ({ page }) => {
+  test('Mosaid IA leaves the rail footer and launcher clear after a drag · ' + lang, async ({ page, isMobile }) => {
     await mockApi(page, { permissions: [...PERMISSION_CODES] });
     await page.goto(`/apps?lang=${lang}`);
     const button = page.locator('.mo-asst-fab');
+    if (isMobile) {
+      // A-07: on a phone the header launcher only, so nothing floats over the launcher to be dragged clear
+      await expect(page.locator('.design-header .o-assistant-shortcut')).toBeInViewport({ ratio: 1 });
+      await expect(button).toBeHidden();
+      return;
+    }
     const root = page.locator('.mo-asst-root');
     await expect(button).toBeVisible();
     await expect(root).toHaveAttribute('data-side', 'end');
@@ -189,19 +195,16 @@ for (const lang of ['fr', 'ar'] as const) {
       const content = page.locator('.o-action-manager');
       const bottom = () => content.evaluate(el => el.getBoundingClientRect().bottom);
       const closed = await bottom();
-      const button = page.locator('.mo-asst-fab');
-      const box = (await button.boundingBox())!;
-      expect(812 - closed).toBeGreaterThanOrEqual(84);
-      expect(box.y - closed).toBeGreaterThanOrEqual(12);
-      expect(812 - box.y - box.height).toBeGreaterThanOrEqual(16);
+      // A-07: the header launcher only, the list reaches the bottom of the screen.
+      const button = page.locator('.design-header .o-assistant-shortcut');
+      await expect(page.locator('.mo-asst-fab')).toBeHidden();
+      expect(812 - closed).toBeLessThan(84);
       await button.click();
       const panel = page.locator('.mo-asst-panel');
       await expect(panel).toBeInViewport({ ratio: 1 });
       await expect(panel.locator('.mo-asst-suggestion')).toHaveCount(4);
       await page.evaluate(() => document.fonts.ready);
-      const top = await button.evaluate(el => el.getBoundingClientRect().top);
-      expect(await bottom()).toBeLessThanOrEqual(top - 8);
-      await expect.poll(() => panel.evaluate(el => el.getBoundingClientRect().bottom)).toBeLessThanOrEqual(top - 8);
+      await expect.poll(() => panel.evaluate(el => el.getBoundingClientRect().bottom)).toBeLessThanOrEqual(812);
       for (const suggestion of await panel.locator('.mo-asst-suggestion').all()) {
         await expect(suggestion).toBeInViewport({ ratio: 1 });
       }
@@ -226,20 +229,19 @@ for (const lang of ['fr', 'ar'] as const) {
       expect(await header.evaluate(h => h.scrollWidth - h.clientWidth)).toBeLessThanOrEqual(1);
       await shortcut.click();
       await expect(page.locator('.mo-asst-root [role="dialog"]')).toBeVisible();
-      await expect(page.locator('.mo-asst-fab')).toHaveAttribute('aria-expanded', 'true');
-      if (await page.evaluate(() => matchMedia('(width < 48em)').matches)) {
-        const bottom = await page.locator('.o-action-manager').evaluate(el => el.getBoundingClientRect().bottom);
-        const buttonTop = await page.locator('.mo-asst-fab').evaluate(el => el.getBoundingClientRect().top);
-        expect(bottom).toBeLessThanOrEqual(buttonTop);
-      }
+      await expect(shortcut).toHaveAttribute('aria-expanded', 'true');
       await shortcut.click();
       await expect(shortcut).toBeFocused();
       const floating = page.locator('.mo-asst-fab');
-      await floating.click();
-      await expect(shortcut).toHaveAttribute('aria-expanded', 'true');
-      await expect(page.locator('.mo-asst-root [role="dialog"]')).toHaveCount(1);
-      await floating.click();
-      await expect(page.locator('.mo-asst-root [role="dialog"]')).toHaveCount(0);
+      if (await page.evaluate(() => matchMedia('(width < 48em)').matches)) {
+        await expect(floating).toBeHidden();
+      } else {
+        await floating.click();
+        await expect(shortcut).toHaveAttribute('aria-expanded', 'true');
+        await expect(page.locator('.mo-asst-root [role="dialog"]')).toHaveCount(1);
+        await floating.click();
+        await expect(page.locator('.mo-asst-root [role="dialog"]')).toHaveCount(0);
+      }
       await header.locator('.design-search').click();
       await page.getByRole('searchbox').fill(lang === 'ar' ? 'عدّ المخزون' : 'compter');
       const counts = page.locator('.o-gsearch__hit[href="/a/inventaire/ajustements"]');

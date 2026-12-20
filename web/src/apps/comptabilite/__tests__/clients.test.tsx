@@ -390,8 +390,8 @@ describe('invoice form: payments (C-11)', () => {
     const { user, calls, compta } = renderAt(`/a/comptabilite/factures/${ledgerInvoiceId(4)}`);
     await user.click(await screen.findByRole('button', { name: 'Enregistrer un paiement' }));
     const dialog = screen.getByRole('dialog', { name: 'Enregistrer un paiement' });
-    expect(within(dialog).getByLabelText('Montant')).toHaveValue('4800,00');
-    await user.dblClick(within(dialog).getByRole('button', { name: 'Créer un paiement' }));
+    expect(within(dialog).getByLabelText('Montant (DH)')).toHaveValue('4800,00');
+    await user.dblClick(within(dialog).getByRole('button', { name: 'Enregistrer le paiement' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     const sent = calls('payments.record').map((c) => c.input as { clientEventId: string; allocations: unknown[] });
     expect(new Set(sent.map((s) => s.clientEventId)).size).toBe(1);
@@ -403,10 +403,10 @@ describe('invoice form: payments (C-11)', () => {
     const { user, calls } = renderAt(`/a/comptabilite/factures/${ledgerInvoiceId(4)}`);
     await user.click(await screen.findByRole('button', { name: 'Enregistrer un paiement' }));
     const dialog = screen.getByRole('dialog', { name: 'Enregistrer un paiement' });
-    const amount = within(dialog).getByLabelText('Montant');
+    const amount = within(dialog).getByLabelText('Montant (DH)');
     await user.clear(amount);
     await user.type(amount, '99999');
-    await user.click(within(dialog).getByRole('button', { name: 'Créer un paiement' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer le paiement' }));
     const alert = within(dialog).getByRole('alert');
     expect(alert.textContent?.replace(/\s/g, '')).toContain('95199,00DH');
     expect(alert).toHaveTextContent(/au crédit du client/);
@@ -422,7 +422,7 @@ describe('invoice form: payments (C-11)', () => {
     await user.click(await screen.findByRole('button', { name: 'Enregistrer un paiement' }));
     const dialog = screen.getByRole('dialog', { name: 'Enregistrer un paiement' });
     await user.selectOptions(within(dialog).getByLabelText('Mode de paiement'), 'cheque');
-    await user.click(within(dialog).getByRole('button', { name: 'Créer un paiement' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer le paiement' }));
     expect(within(dialog).getByText(/numéro du chèque/)).toBeInTheDocument();
     expect(calls('payments.record')).toHaveLength(0);
   });
@@ -473,8 +473,8 @@ describe('Nouveau paiement (N4): from the partner, over several invoices or kept
     const dialog = await screen.findByRole('dialog', { name: 'Nouveau paiement' });
     await user.type(within(dialog).getByRole('searchbox'), open.customerName.slice(0, 4));
     await user.click(await within(dialog).findByRole('button', { name: open.customerName }));
-    await user.type(within(dialog).getByLabelText('Montant'), '1500');
-    await user.dblClick(within(dialog).getByRole('button', { name: 'Créer un paiement' }));
+    await user.type(within(dialog).getByLabelText('Montant (DH)'), '1500');
+    await user.dblClick(within(dialog).getByRole('button', { name: 'Enregistrer le paiement' }));
     await waitFor(() => expect(calls('payments.record')).toHaveLength(1));
     const sent = calls('payments.record')[0]!.input as { customerId: string; amountCentimes: number; allocations: unknown[] };
     expect(sent).toMatchObject({ customerId: open.customerId, amountCentimes: 150_000, allocations: [] });
@@ -494,15 +494,15 @@ describe('Nouveau paiement (N4): from the partner, over several invoices or kept
     const dialog = await screen.findByRole('dialog', { name: 'Nouveau paiement' });
     await user.type(within(dialog).getByRole('searchbox'), two[0]!.customerName.slice(0, 4));
     await user.click(await within(dialog).findByRole('button', { name: two[0]!.customerName }));
-    await user.type(within(dialog).getByLabelText('Montant'), '100');
+    await user.type(within(dialog).getByLabelText('Montant (DH)'), '100');
     await user.type(await within(dialog).findByLabelText(`Montant à affecter ${two[0]!.number}`), '80');
     await user.type(within(dialog).getByLabelText(`Montant à affecter ${two[1]!.number}`), '40');
-    await user.click(within(dialog).getByRole('button', { name: 'Créer un paiement' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer le paiement' }));
     await within(dialog).findByText('Les montants répartis dépassent le paiement.');
     expect(calls('payments.record')).toHaveLength(0);
     await user.clear(within(dialog).getByLabelText(`Montant à affecter ${two[1]!.number}`));
     await user.type(within(dialog).getByLabelText(`Montant à affecter ${two[1]!.number}`), '20');
-    await user.click(within(dialog).getByRole('button', { name: 'Créer un paiement' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer le paiement' }));
     await waitFor(() => expect(calls('payments.record')).toHaveLength(1));
     const sent = calls('payments.record')[0]!.input as { allocations: { documentId: string; amountCentimes: number }[] };
     expect(sent.allocations).toEqual([

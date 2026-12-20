@@ -182,20 +182,25 @@ function ReasonRow({ r }: { r: Reason }) {
   const weight = r.weight === 0 ? mt('reco.panel.ignored') : r.weight === 2 ? mt('reco.panel.important') : null;
   return (
     <li className="o-mp-reco__row" data-state={r.state} data-code={r.code}>
-      <span className="o-mp-reco__row-head">
-        <span className="o-mp-reco__sign" aria-hidden="true">
-          {mt(`reco.sign.${r.state}`)}
-        </span>
-        <span className="o-mp-reco__name">{reasonName(r)}</span>
-        <span className="o-mp-reco__state">{mt(`reco.state.${r.state}`)}</span>
-        {points && (
-          <span className="o-mp-reco__points" dir="ltr">
-            {points}
+      {/* D42: one line per criterion, the sentence on tap; what counts against or is to check stays open. */}
+      <details open={r.state === 'contre' || r.state === 'a_verifier'}>
+        <summary>
+          <span className="o-mp-reco__row-head">
+            <span className="o-mp-reco__sign" aria-hidden="true">
+              {mt(`reco.sign.${r.state}`)}
+            </span>
+            <span className="o-mp-reco__name">{reasonName(r)}</span>
+            <span className="o-mp-reco__state">{mt(`reco.state.${r.state}`)}</span>
+            {points && (
+              <span className="o-mp-reco__points" dir="ltr">
+                {points}
+              </span>
+            )}
           </span>
-        )}
-      </span>
-      <span className="o-mp-reco__sentence">{reasonSentence(r)}</span>
-      {weight && <span className="o-mp-reco__weight">{weight}</span>}
+        </summary>
+        <span className="o-mp-reco__sentence">{reasonSentence(r)}</span>
+        {weight && <span className="o-mp-reco__weight">{weight}</span>}
+      </details>
     </li>
   );
 }

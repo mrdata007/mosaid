@@ -679,7 +679,8 @@ a.o-home-stat__link:hover .o-home-stat__label { color: var(--mo-text); text-deco
 
   .o-home-card[data-kind='figure'] .o-home-card__title { margin: 0; white-space: normal; font-size: var(--mo-text-sm); }
   .o-home-card[data-kind='figure'] .o-home-card__big { font-size: var(--mo-text-xl); }
-  .o-home-card[data-kind='figure'] .o-home-card__icon { align-self: start; }
+  .o-home-card[data-kind='figure'] .o-home-card__icon { align-self: start; inline-size: var(--mo-s-10); block-size: var(--mo-s-10); }
+  .o-home-card[data-kind='figure'] .o-home-card__icon svg { inline-size: var(--mo-s-7); block-size: var(--mo-s-7); }
 
   .o-home__tasks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .o-home-card[data-kind='task'] { padding: var(--mo-s-3) var(--mo-s-4); column-gap: var(--mo-s-3); }

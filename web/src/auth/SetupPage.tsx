@@ -7,6 +7,7 @@ import { PASSWORD_MAX, PASSWORD_MIN, SetupEmail, type PasswordProblem, type z } 
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { ApiFailure } from '../api/errors';
+import { EyeIcon, EyeOffIcon } from '../views/icons-shell';
 import type { AccessSheet } from './PasswordLoginPage';
 import { AuthCard, AuthError } from './AuthCard';
 import { authErrorKey } from './messages';
@@ -171,25 +172,31 @@ export function SetupPage({ sheet, onRestart, initial }: { sheet?: AccessSheet; 
         <form onSubmit={save} noValidate>
           <h2 className="mo-auth__step">{t('setup.passwordStep')}</h2>
           <p className="mo-auth__help">{t('setup.passwordHelp')}</p>
-          {sheet && <p className="mo-auth__hint">{t('setup.resumeSheet')}</p>}
+          {sheet && <p className="mo-auth__hint mo-auth__hint--lead">{t('setup.resumeSheet')}</p>}
           {/* hidden username so the browser's password manager files the new password under the right account */}
           <input type="text" className="mo-auth__hidden" autoComplete="username" value={email} readOnly tabIndex={-1} aria-hidden="true" />
           <div className="mo-auth__field">
             <label htmlFor={ids.password}>{t('setup.password')}</label>
-            <input
-              id={ids.password}
-              ref={passwordRef}
-              className="mo-auth__input"
-              type={showPassword ? 'text' : 'password'}
-              autoComplete="new-password"
-              maxLength={512}
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              aria-invalid={error !== null}
-              aria-describedby={ids.counter}
-              // oxlint-disable-next-line jsx-a11y/no-autofocus -- the first field of the step
-              autoFocus
-            />
+            <div className="mo-auth__control">
+              <input
+                id={ids.password}
+                ref={passwordRef}
+                className="mo-auth__input"
+                type={showPassword ? 'text' : 'password'}
+                autoComplete="new-password"
+                maxLength={512}
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+                aria-invalid={error !== null}
+                aria-describedby={ids.counter}
+                // oxlint-disable-next-line jsx-a11y/no-autofocus -- the first field of the step
+                autoFocus
+              />
+              <button className="mo-auth__eye" type="button" aria-controls={ids.password + ' ' + ids.again} aria-pressed={showPassword} title={t('password.show')} onClick={() => setShowPassword(!showPassword)}>
+                {showPassword ? <EyeOffIcon className="mo-auth__eye-icon" /> : <EyeIcon className="mo-auth__eye-icon" />}
+                <span className="mo-auth__hidden">{t('password.show')}</span>
+              </button>
+            </div>
             <p id={ids.counter} className="mo-auth__hint" data-ok={lengthOk ? 'true' : undefined} aria-live="polite">
               {t('setup.counter', { count: length, min: PASSWORD_MIN })}
             </p>
@@ -208,9 +215,6 @@ export function SetupPage({ sheet, onRestart, initial }: { sheet?: AccessSheet; 
               aria-invalid={error !== null}
             />
           </div>
-          <button className="mo-auth__reveal" type="button" aria-controls={ids.password + ' ' + ids.again} aria-pressed={showPassword} onClick={() => setShowPassword(!showPassword)}>
-            {t(showPassword ? 'password.hide' : 'password.show')}
-          </button>
           <AuthError text={error} />
           <div className="mo-dialog__actions">
             <button className="mo-auth__submit" type="submit" disabled={busy || !lengthOk || again.length === 0}>

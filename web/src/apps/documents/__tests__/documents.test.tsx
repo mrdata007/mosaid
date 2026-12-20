@@ -326,7 +326,8 @@ describe('DO-01 Documents by right', () => {
     await waitFor(() => expect(within(panel()).getByRole('button', { name: /^RH/ })).toBeInTheDocument());
     expect(within(panel()).getByRole('button', { name: /^Direction/ })).toBeInTheDocument();
     expect(await screen.findByRole('button', { name: /Contrat employé Démo/ })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Attestation fiscale 2026/ })).toHaveTextContent('Pièces > Attestation fiscale');
+    expect(screen.getByRole('button', { name: /Attestation fiscale 2026/ })).toHaveTextContent('Attestation fiscale');
+    expect(screen.getByRole('button', { name: /Attestation fiscale 2026/ })).not.toHaveTextContent('Pièces >');
     // never a GET of a file to draw a card (each one decrypts and writes a download line)
     expect(all.some((c) => c.name.startsWith('GET /v1/files'))).toBe(false);
     // the meter equals drive.usage (120 Mo of 1 Go)
@@ -395,7 +396,7 @@ describe('DO-01 the W5 flow: upload -> tag -> move -> new version -> restore ver
 
     // tag
     await user.selectOptions(within(inspector()).getByRole('combobox', { name: 'Ajouter des étiquettes…' }), TAGS.validated);
-    await waitFor(() => expect(within(inspector()).getByText('Statut > Validé')).toBeInTheDocument());
+    await waitFor(() => expect(within(inspector()).getByText('Validé')).toBeInTheDocument());
     // move (to Achats): the card leaves Société, the inspector says Achats
     await user.selectOptions(within(inspector()).getByRole('combobox', { name: 'Espace de travail' }), FOLDERS.achats);
     await waitFor(() => expect(calls('drive_documents.move')).toHaveLength(1));

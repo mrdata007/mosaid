@@ -226,6 +226,7 @@ const act = (id: string, extra: Partial<FormAction<PurchaseOrder>> = {}): FormAc
 export const sendAction = (primary: boolean) =>
   act('confirm', {
     primary,
+    keepOnPhone: true,
     needs: MANAGE,
     reloadOnDecided: true,
     doneKey: k('confirmed'),

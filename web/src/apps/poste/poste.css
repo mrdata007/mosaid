@@ -68,11 +68,17 @@
   color: var(--o-color-badge-text);
 }
 
-.o-ps-big[aria-pressed="true"] {
-  border-color: var(--o-color-action);
-  background: var(--o-color-action-bg);
-  color: var(--o-color-text-strong);
-  box-shadow: inset 0 0 0 2px var(--o-color-action);
+/* A choice (Utilisé / Retourné au stock): the long word wraps so the tick stays inside its button. */
+.o-ps-big[aria-pressed] {
+  padding-inline: 10px;
+  white-space: normal;
+}
+
+/* The chosen one is filled, with a tick. The selector outweighs the customer theme's secondary button. */
+.o-ps .o-btn.o-ps-big[aria-pressed="true"] {
+  border-color: var(--o-color-primary);
+  background: var(--o-color-primary);
+  color: var(--o-color-on-primary);
 }
 
 .o-ps-big[data-wide] {
@@ -520,4 +526,21 @@
   inline-size: var(--mo-s-6);
   block-size: var(--mo-s-6);
   color: var(--o-color-link);
+}
+
+/* Phone: Envoyer stays on screen. The quantity screen is tighter (keys keep 56px) so nothing hides under it at
+   390 x 844; on a shorter screen or with a long item name the button stays pinned at the bottom. */
+@media (max-width: 767px) {
+  .o-ps-mat:has(.o-ps-pad),
+  .o-ps-pad { gap: 8px; }
+  .o-ps-chosen .o-ps-photo { inline-size: var(--o-ps-big); block-size: var(--o-ps-big); }
+  .o-ps-pad__value { min-block-size: 52px; padding-block: 4px; font-size: 30px; }
+  .o-ps-pad__key { min-block-size: var(--o-ps-big); }
+  .o-ps-confirm {
+    position: sticky;
+    inset-block-end: 0;
+    z-index: 1;
+    padding-block: 4px;
+    background: var(--o-color-page);
+  }
 }

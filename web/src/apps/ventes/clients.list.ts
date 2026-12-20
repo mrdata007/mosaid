@@ -64,7 +64,7 @@ export const CLIENTS_KANBAN = defineKanban({
   foldedGroups: true,
   // K-01 card counters ($ Ventes, invoices); null = the caller may not see sales: not drawn
   counters: (r) => [
-    ...(r.salesCount !== null && r.salesCount > 0 ? [{ id: 'sales', icon: 'sales' as const, labelKey: 'ventes:clients.counters.sales' as const, count: r.salesCount }] : []),
-    ...(r.invoiceCount !== null && r.invoiceCount > 0 ? [{ id: 'invoices', icon: 'invoice' as const, labelKey: 'ventes:clients.counters.invoices' as const, count: r.invoiceCount }] : []),
+    ...(r.salesCount !== null && r.salesCount > 0 ? [{ id: 'sales', icon: 'sales' as const, labelKey: 'ventes:clients.counters.sales' as const, count: r.salesCount, text: i18n.t('clients.counted.sales', { ns: 'ventes', count: r.salesCount }) }] : []),
+    ...(r.invoiceCount !== null && r.invoiceCount > 0 ? [{ id: 'invoices', icon: 'invoice' as const, labelKey: 'ventes:clients.counters.invoices' as const, count: r.invoiceCount, text: i18n.t('clients.counted.invoices', { ns: 'ventes', count: r.invoiceCount }) }] : []),
   ],
 });

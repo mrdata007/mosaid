@@ -7,6 +7,7 @@
 }
 
 .o-assistant-shortcut {
+  position: relative;
   display: inline-flex;
   align-items: center;
   gap: var(--mo-s-2);
@@ -21,7 +22,7 @@
   cursor: pointer;
 }
 
-.o-assistant-shortcut:is(:hover, [aria-expanded="true"]) {
+.o-assistant-shortcut:is(:hover, [aria-expanded="true"], [data-active="true"]) {
   background: var(--o-color-primary-light);
 }
 
@@ -217,6 +218,7 @@ html[data-theme="dark"] .mo-asst-fab[data-active="true"] {
     .o-pt-bar,
     .o-sticky-action,
     .o-form-view[data-sticky-action] .o-statusbar__buttons > .o-btn--primary,
+    .o-form-view[data-pin-save],
     .o-calc-actions--wizard,
     .o-verif__bulk
   ) :is(.mo-asst-root, .o-assistant-slot),
@@ -225,9 +227,9 @@ html[data-theme="dark"] .mo-asst-fab[data-active="true"] {
   }
 }
 
-/* On short phones use the header launcher. A second button can leave only the
-   sticky table header visible. Keep the safe area and the panel in the DOM. */
-@media (width < 48em) and (height < 34rem) {
+/* On phones use the header launcher only: a second round button takes room from the list
+   (UI review A-07). Keep the safe area and the panel in the DOM. */
+@media (width < 48em) {
   .o-webclient:has(.o-assistant-shortcut) {
     --asst-phone-clearance: env(safe-area-inset-bottom, 0rem);
 

@@ -95,17 +95,10 @@
 }
 
 .o-pt-camera {
-  display: inline-block;
   inline-size: 18px;
   block-size: 18px;
   margin-inline-end: 8px;
   vertical-align: -3px;
-  border: 2px solid currentcolor;
-  border-radius: 50%;
-}
-
-.o-pt-camera {
-  border-radius: 4px;
 }
 
 .o-pt-note {
@@ -465,6 +458,12 @@
 .o-pt-shot__taken {
   font-weight: var(--o-font-weight-strong);
   color: var(--o-color-text-strong);
+}
+
+.o-pt-shot__tick {
+  display: block;
+  inline-size: 20px;
+  block-size: 20px;
 }
 
 .o-pt-input {

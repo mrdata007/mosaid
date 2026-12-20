@@ -167,7 +167,16 @@ const SCREENS: Screen[] = [
         ops: [fixture(mePermissions, STOCK_OFFICE), ...companyServer(), ...planFixtures(), ...inventaireServer().entries, ...chatterServer().entries],
       });
       await page.goto(withLang(`/a/inventaire/livraisons/${INV_DELIVERIES.postedTen}`, lang));
-      await page.getByRole('button', { name: T(lang, 'Retourner', 'إرجاع'), exact: true }).click();
+      // B12: a phone's bar keeps the main button and one other; Retourner may be in the "Actions" menu
+      const name = T(lang, 'Retourner', 'إرجاع');
+      const button = page.getByRole('button', { name, exact: true });
+      const menu = page.getByRole('button', { name: T(lang, 'Actions', 'إجراءات'), exact: true });
+      await slow(button.or(menu).first()).toBeVisible();
+      if (await button.isVisible()) await button.click();
+      else {
+        await menu.click();
+        await page.getByRole('menuitem', { name, exact: true }).click();
+      }
       const dialog = page.getByRole('dialog');
       await slow(dialog.locator('table input').first()).toBeVisible();
       return dialog;
@@ -307,11 +316,13 @@ for (const id of ['apercu-commande', 'devis-lignes', 'recevoir-produits', 'analy
 }
 
 // The one sideways scroller of a table is focusable: Tab reaches it and the arrow keys scroll it (read-only boxes too)
-for (const id of ['apercu-commande', 'analyse-anciens', 'espace-etiquettes']) {
+// the width where the box still scrolls: the preview lines are cards up to 480 px and a few px too wide just above.
+// The old tender results (C03) and the workspace tags (D04) are cards on phone and fit above: no scroller left.
+for (const { id, width } of [{ id: 'apercu-commande', width: 481 }]) {
   test(`keyboard: the ${id} scroll box takes the focus and scrolls with the arrow keys`, async ({ page }, info) => {
-    test.skip(info.project.name !== 'phone', 'the boxes scroll at 375 px');
+    test.skip(info.project.name !== 'phone', 'one run is enough');
     test.setTimeout(120_000);
-    await page.setViewportSize({ width: 375, height: 760 });
+    await page.setViewportSize({ width, height: 760 });
     const root = await SCREENS.find((x) => x.id === id)!.open(page, 'fr');
     await settle(page);
     const box = root.locator('.mo-tfit[role="region"][tabindex="0"]').filter({ has: page.locator('table') }).first();
@@ -328,9 +339,10 @@ for (const id of ['apercu-commande', 'analyse-anciens', 'espace-etiquettes']) {
 
 // The kept first column shows the row's own colour: a striped row and a selected row (set here as a table would)
 test('sticky first column keeps the striped and the selected row colours', async ({ page }, info) => {
-  test.skip(info.project.name !== 'phone', 'the preview scrolls at 375 px');
+  test.skip(info.project.name !== 'phone', 'one run is enough');
   test.setTimeout(120_000);
-  await page.setViewportSize({ width: 375, height: 760 });
+  // above 480 px the preview lines are still a table (below, they are cards)
+  await page.setViewportSize({ width: 600, height: 760 });
   await SCREENS.find((x) => x.id === 'apercu-commande')!.open(page, 'fr');
   await settle(page);
   // CSSOM rules (the page's CSP refuses inline style tags): a striped row on the tr, a selected row on its cells

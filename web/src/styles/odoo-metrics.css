@@ -12,6 +12,7 @@
   --o-icon: 16px;
   --o-icon-sm: 14px;
   --o-hairline: 1px;
+  --o-hit: 44px; /* smallest touch target */
 
   /* navbar (G-02, V-01 metrics: navbar, brand, menu_btn) */
   --o-navbar-h: 46px;

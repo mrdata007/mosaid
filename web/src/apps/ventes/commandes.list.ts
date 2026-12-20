@@ -8,13 +8,14 @@ import type { Status } from '../../mosaid/Shape';
 import { defineList, type BadgeTone } from '../../views/list/types';
 import { OrdersInvoiceDialog } from './factures.dialog';
 
-type Badge = { tone: BadgeTone; s: Status; labelKey: LabelKey };
+/** No `s` = a plain grey tag without a shape (never the draft's dashed document). */
+type Badge = { tone: BadgeTone; s?: Status; labelKey: LabelKey };
 
 /** "Statut de la facture" pill (V-05: À facturer #17a2b8 = info, Entièrement facturé #28a745 = success). */
 export const INVOICE_STATUS: Record<string, Badge> = {
   to_invoice: { tone: 'info', s: 'info', labelKey: 'ventes:commandes.invoiceStatus.to_invoice' },
   fully_invoiced: { tone: 'success', s: 'ok', labelKey: 'ventes:commandes.invoiceStatus.fully_invoiced' },
-  nothing_to_invoice: { tone: 'neutral', s: 'draft', labelKey: 'ventes:commandes.invoiceStatus.nothing_to_invoice' },
+  nothing_to_invoice: { tone: 'neutral', labelKey: 'ventes:commandes.invoiceStatus.nothing_to_invoice' },
 };
 
 /** The order's own status (open = "Bon de commande", closed = locked, cancelled grey as on quotes). */

@@ -17,9 +17,9 @@ import { formatMoney } from '../i18n/format';
 import { frDay, HIDE_ABOVE_DAYS, PlanContext, paidDaysUntilBlock, paidNotice, readOnlyKey, transferOptionLabel, trialKey, usePlan, type PlanStatus } from './context';
 
 /** Loads plan.status; the shell waits for it (a blocked company must never flash the app). No answer = as today. */
-export function PlanProvider({ children }: { children: ReactNode }) {
+export function PlanProvider({ children, fallback = <Loading /> }: { children: ReactNode; fallback?: ReactNode }) {
   const q = useOp(planStatus, {});
-  if (q.isPending) return <Loading />;
+  if (q.isPending) return fallback;
   return (
     <PlanContext.Provider value={q.isError ? null : (q.data ?? null)}>
       <RefusalToast />

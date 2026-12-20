@@ -95,6 +95,7 @@ export function StockScan() {
       <BarcodeScanButton
         title={label('inventaire:scan.stockTitle')}
         closeOnHit
+        quietWithoutCamera
         apply={(hit) => {
           const state = { ...a.state, search: [{ field: 'all', text: hit.code }], filters: [], page: 1 };
           const base = `/a/${a.app.id}/${a.actionId}`;

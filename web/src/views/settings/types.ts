@@ -39,6 +39,11 @@ export interface SettingBox {
   validateText?: (value: string) => LabelKey | null;
   previewText?: (value: string) => string;
   /**
+   * With `input` and `previewText`: ready values, offered as radio buttons named by their example (the saved value
+   * joins them when it is none of these). The free text field sits behind "Plus d'options": no code on screen.
+   */
+  presets?: readonly string[];
+  /**
    * With `input`: the value is one of these choices, drawn as radio buttons instead of a text field (e.g. 0727
    * "Votre société récupère-t-elle la TVA sur ses achats ?" Oui = 'ht' / Non = 'ttc'). Read only: the chosen label.
    */

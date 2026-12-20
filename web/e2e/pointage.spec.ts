@@ -69,7 +69,7 @@ test.describe('M-PT-01 / 02 site day', () => {
     await page.getByRole('button', { name: 'Ajouter un journalier' }).click();
     const dialog = page.getByRole('dialog', { name: 'Ajouter un journalier' });
     await dialog.getByLabel('Nom et prénom').fill('Driss Kabbaj');
-    await dialog.getByLabel('N° de CIN').fill('BK556677');
+    await dialog.getByLabel('N° de CIN (facultatif)').fill('BK556677');
     await dialog.getByLabel('Métier').selectOption('Coffreur');
     await dialog.getByLabel('Photo du visage').setInputFiles({ name: 'visage.png', mimeType: 'image/png', buffer: PNG });
     await dialog.getByLabel('Photo de la carte (CIN)').setInputFiles({ name: 'carte.png', mimeType: 'image/png', buffer: PNG });
@@ -85,6 +85,8 @@ test.describe('M-PT-01 / 02 site day', () => {
 
     await face(page, 'Driss Kabbaj').getByRole('button', { name: 'Présent' }).click();
     await page.getByRole('button', { name: 'Signer' }).click();
+    // D04: workers without an answer are named and asked about first
+    await page.getByRole('dialog').getByRole('button', { name: 'Signer quand même' }).click();
     await page.getByLabel(/^Code PIN/).fill('482913');
     await page.getByRole('button', { name: 'Valider', exact: true }).click();
     await expect(page.getByText(/Signée par Samir Démo \(18\/11\/2026 10:00\)/)).toBeVisible();

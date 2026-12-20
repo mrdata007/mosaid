@@ -28,7 +28,11 @@ type Papers = OpOutput<typeof tenderRequirementsList>;
 type Guarantee = NonNullable<OpOutput<typeof guaranteesGet>>;
 type Qualification = OpOutput<typeof companyQualificationsList>[number];
 
+/** The figure the approval confirm step repeats (server centimes), with its label. */
+export type Amount = { label: string; centimes: number };
+
 export interface MarchesSubject {
+  amount: Amount | null;
   /** One of the three Marchés subjects. */
   active: boolean;
   /** Everything the Checker must see is loaded (Approuver waits for it). */
@@ -106,75 +110,77 @@ function LinesTable({ tender, lines }: { tender: Tender; lines: Lines }) {
   const total = lines.totals.find((x) => x.isTotal);
   if (lines.lines.length === 0) return <p className="o-verif__muted">{t('marches.noLines')}</p>;
   return (
-    <table className="o-list o-verif__bpu" aria-label={mt('tabs.lines')}>
-      <thead>
-        <tr>
-          <th className="o-list__head">{mt('lines.priceNo')}</th>
-          <th className="o-list__head">{mt('lines.designation')}</th>
-          <th className="o-list__head">{mt('lines.unit')}</th>
-          <th className="o-list__head" data-num="">
-            {mt('lines.quantity')}
-          </th>
-          <th className="o-list__head" data-num="">
-            {mt('lines.unitPrice')}
-          </th>
-          <th className="o-list__head" data-num="">
-            {mt('lines.totalHt')}
-          </th>
-        </tr>
-      </thead>
-      {shown.map((g) => {
-        const foot = lines.totals.find((x) => !x.isTotal && x.lotId === g.lotId);
-        return (
-          <tbody key={g.lotId ?? 'none'}>
-            {(tender.lots.length > 0 || g.lotId === null) && shown.length > 1 && (
-              <tr className="o-verif__lot">
-                <th className="o-list__cell" colSpan={6} scope="rowgroup">
-                  {g.title}
-                </th>
-              </tr>
-            )}
-            {lines.lines
-              .filter((l) => l.lotId === g.lotId)
-              .map((l) =>
-                l.kind === 'section' ? (
-                  <tr key={l.id} className="o-verif__section">
-                    <td className="o-list__cell" colSpan={6}>
-                      {l.designation}
-                    </td>
-                  </tr>
-                ) : (
-                  <tr key={l.id} className="o-list__row" data-unpriced={l.htCentimes === null || undefined}>
-                    <td className="o-list__cell">{l.priceNo}</td>
-                    <td className="o-list__cell">{l.designation}</td>
-                    <td className="o-list__cell">{l.unit}</td>
-                    <td className="o-list__cell" data-num="">
-                      {l.quantity === null ? '' : formatQty(l.quantity)}
-                    </td>
-                    <td className="o-list__cell" data-num="">
-                      {l.unitPriceCentimes === null ? mt('lines.unpriced') : <Money centimes={l.unitPriceCentimes} />}
-                    </td>
-                    <td className="o-list__cell" data-num="">
-                      {l.htCentimes === null ? '' : <Money centimes={l.htCentimes} />}
-                    </td>
-                  </tr>
-                ),
-              )}
-            {foot && <FootRows foot={foot} />}
-          </tbody>
-        );
-      })}
-      {total && shown.length > 1 && (
-        <tbody>
-          <tr className="o-verif__lot">
-            <th className="o-list__cell" colSpan={6} scope="rowgroup">
-              {mt('lines.tenderTotal')}
+    <div className="mo-tfit">
+      <table className="o-list o-verif__bpu" aria-label={mt('tabs.lines')}>
+        <thead>
+          <tr>
+            <th className="o-list__head">{mt('lines.priceNo')}</th>
+            <th className="o-list__head">{mt('lines.designation')}</th>
+            <th className="o-list__head">{mt('lines.unit')}</th>
+            <th className="o-list__head" data-num="">
+              {mt('lines.quantity')}
+            </th>
+            <th className="o-list__head" data-num="">
+              {mt('lines.unitPrice')}
+            </th>
+            <th className="o-list__head" data-num="">
+              {mt('lines.totalHt')}
             </th>
           </tr>
-          <FootRows foot={total} />
-        </tbody>
-      )}
-    </table>
+        </thead>
+        {shown.map((g) => {
+          const foot = lines.totals.find((x) => !x.isTotal && x.lotId === g.lotId);
+          return (
+            <tbody key={g.lotId ?? 'none'}>
+              {(tender.lots.length > 0 || g.lotId === null) && shown.length > 1 && (
+                <tr className="o-verif__lot">
+                  <th className="o-list__cell" colSpan={6} scope="rowgroup">
+                    {g.title}
+                  </th>
+                </tr>
+              )}
+              {lines.lines
+                .filter((l) => l.lotId === g.lotId)
+                .map((l) =>
+                  l.kind === 'section' ? (
+                    <tr key={l.id} className="o-verif__section">
+                      <td className="o-list__cell" colSpan={6}>
+                        {l.designation}
+                      </td>
+                    </tr>
+                  ) : (
+                    <tr key={l.id} className="o-list__row" data-unpriced={l.htCentimes === null || undefined}>
+                      <td className="o-list__cell">{l.priceNo}</td>
+                      <td className="o-list__cell">{l.designation}</td>
+                      <td className="o-list__cell">{l.unit}</td>
+                      <td className="o-list__cell" data-num="">
+                        {l.quantity === null ? '' : formatQty(l.quantity)}
+                      </td>
+                      <td className="o-list__cell" data-num="">
+                        {l.unitPriceCentimes === null ? mt('lines.unpriced') : <Money centimes={l.unitPriceCentimes} />}
+                      </td>
+                      <td className="o-list__cell" data-num="">
+                        {l.htCentimes === null ? '' : <Money centimes={l.htCentimes} />}
+                      </td>
+                    </tr>
+                  ),
+                )}
+              {foot && <FootRows foot={foot} />}
+            </tbody>
+          );
+        })}
+        {total && shown.length > 1 && (
+          <tbody>
+            <tr className="o-verif__lot">
+              <th className="o-list__cell" colSpan={6} scope="rowgroup">
+                {mt('lines.tenderTotal')}
+              </th>
+            </tr>
+            <FootRows foot={total} />
+          </tbody>
+        )}
+      </table>
+    </div>
   );
 }
 
@@ -367,15 +373,17 @@ export function useMarchesSubject(c: CheckDetail | null | undefined): MarchesSub
     ) : (
       kc.body
     );
-    return { active: true, ready: kc.ready, changed: kc.changed, title: kc.title, body };
+    return { active: true, ready: kc.ready, changed: kc.changed, title: kc.title, body, amount: kc.amount };
   }
-  if (!c || (s !== 'tender_bid' && s !== 'guarantee' && s !== 'company_qualification')) return { active: false, ready: false, changed: false, title: null, body: null };
+  if (!c || (s !== 'tender_bid' && s !== 'guarantee' && s !== 'company_qualification')) return { active: false, ready: false, changed: false, title: null, body: null, amount: null };
   if (s === 'tender_bid') {
     const tender = tq.data ?? null;
     const ready = Boolean(tender && lq.data && pq.data);
+    const total = lq.data?.totals.find((x) => x.isTotal);
     return {
       active: true,
       ready,
+      amount: total ? { label: mt('lines.totalTtc'), centimes: total.ttcCentimes } : null,
       changed: revisionChanged(c.subjectRev, tender?.bidRev),
       title: tender ? `${tender.reference} — ${tender.buyerName}` : null,
       body: state([tq, lq, pq], () => <TenderBody tender={tender!} lines={lq.data!} papers={pq.data!} askedRev={c.subjectRev} />, tq.data === null, notFound),
@@ -386,6 +394,7 @@ export function useMarchesSubject(c: CheckDetail | null | undefined): MarchesSub
     return {
       active: true,
       ready: Boolean(g),
+      amount: g ? { label: mt('guarantees.amount'), centimes: g.amountCentimes } : null,
       changed: revisionChanged(c.subjectRev, g?.rev),
       title: g ? [g.tenderReference, g.bank].filter(Boolean).join(' — ') || null : null,
       body: state([gq], () => <GuaranteeBody g={g!} askedRev={c.subjectRev} />, gq.data === null, notFound),
@@ -395,6 +404,7 @@ export function useMarchesSubject(c: CheckDetail | null | undefined): MarchesSub
   return {
     active: true,
     ready: Boolean(row),
+    amount: null,
     changed: revisionChanged(c.subjectRev, row?.rev),
     title: row ? [row.sectorCode, row.class].filter(Boolean).join(' · ') : null,
     body: state([qq], () => <QualificationBody q={row!} askedRev={c.subjectRev} />, qq.data !== undefined && row === null, notFound),

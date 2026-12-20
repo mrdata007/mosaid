@@ -68,7 +68,7 @@ function ValuationNotice({ rec }: { rec: Receipt }) {
 export const PICKING_STATE: Record<string, Badge> = {
   draft: { tone: 'neutral', s: 'draft', labelKey: p('status.draft') },
   posted: { tone: 'success', s: 'ok', labelKey: p('status.done') },
-  cancelled: { tone: 'danger', s: 'danger', labelKey: p('status.cancelled') },
+  cancelled: { tone: 'neutral', s: 'danger', labelKey: p('status.cancelled') },
 };
 
 /**

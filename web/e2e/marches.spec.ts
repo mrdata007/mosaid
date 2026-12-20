@@ -75,7 +75,9 @@ test.describe('M-MP-01 / 02 / 10 screens', () => {
         expect(said.trim(), col).not.toBe('');
       }
     }
-    await page.locator('.tender-overview').getByRole('link', { name: 'Échéances' }).click();
+    const overview = page.locator('.tender-overview');
+    if (size() === 'phone') await overview.getByRole('button', { name: 'Raccourcis' }).click();
+    await overview.getByRole(size() === 'phone' ? 'menuitem' : 'link', { name: 'Échéances' }).click();
     await expect(page).toHaveURL(/\/marches\/echeances$/);
     await page.locator('.design-back').click();
     await expect(page).toHaveURL(/\/appels-offres\?view=list$/);

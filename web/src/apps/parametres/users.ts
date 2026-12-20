@@ -206,7 +206,7 @@ export const USER_FORM: FormDef<Person, PersonDraft> = {
     return [
       ...edits,
       p.active
-        ? { id: 'archive', labelKey: k('actions.archive'), needs: MANAGE, confirm: { titleKey: k('actions.archiveTitle'), bodyKey: k('actions.archiveBody'), values: (x) => ({ name: x.displayName }) }, run: (c, x) => c.callOp(peopleSetActive, { userId: x.userId, active: false }), errorKeys: { last_owner: k('errors.lastOwner'), owner_transfer_pending: k('errors.ownerTransferPending') } }
+        ? { id: 'archive', readOnlyAllowed: true, labelKey: k('actions.archive'), needs: MANAGE, confirm: { titleKey: k('actions.archiveTitle'), bodyKey: k('actions.archiveBody'), values: (x) => ({ name: x.displayName }) }, run: (c, x) => c.callOp(peopleSetActive, { userId: x.userId, active: false }), errorKeys: { last_owner: k('errors.lastOwner'), owner_transfer_pending: k('errors.ownerTransferPending') } }
         : { id: 'unarchive', labelKey: k('actions.unarchive'), needs: MANAGE, run: (c, x) => c.callOp(peopleSetActive, { userId: x.userId, active: true }) },
     ];
   },

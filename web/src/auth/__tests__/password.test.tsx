@@ -82,6 +82,21 @@ describe('password login on the "no device" screen', () => {
     expect(screen.getByRole('button', { name: 'Continuer' })).toBeDisabled();
   });
 
+  it('says under Continuer what is still missing', async () => {
+    const { user } = setup({ 'GET /v1/web/session': session('no_device') });
+    const id = await screen.findByLabelText('Identifiant');
+    const button = screen.getByRole('button', { name: 'Continuer' });
+    expect(button).toHaveAccessibleDescription('Pour continuer, tapez votre identifiant et votre mot de passe.');
+    await user.type(screen.getByLabelText('Mot de passe'), OWN);
+    expect(button).toHaveAccessibleDescription('Pour continuer, complétez votre identifiant.');
+    await user.clear(screen.getByLabelText('Mot de passe'));
+    await user.type(id, LOGIN);
+    expect(button).toHaveAccessibleDescription('Pour continuer, tapez votre mot de passe.');
+    await user.type(screen.getByLabelText('Mot de passe'), OWN);
+    expect(button).toBeEnabled();
+    expect(screen.queryByText(/^Pour continuer/)).toBeNull();
+  });
+
   it('new computer: right password -> the PIN -> signed in', async () => {
     const { user, transport } = setup({
       'GET /v1/web/session': [session('no_device'), session('signed_out', 'Karim Exemple'), session('signed_in', 'Karim Exemple')],

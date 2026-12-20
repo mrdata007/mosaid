@@ -6,7 +6,7 @@ import { expect, test, type Page } from '@playwright/test';
 import { CRM_ROLE_CODES, crmServer, crmStageId, oppId } from '../src/apps/crm/fixtures';
 import { demoQuote } from '../src/apps/ventes/fixtures';
 import { dragCardAfter, waitForBoardOp } from './drag-board';
-import { formServer, mockApi, signedIn, type SeenRequest } from './mock-api';
+import { formAction, formServer, mockApi, signedIn, type SeenRequest } from './mock-api';
 import { pickView } from './view-switch';
 
 function crm(page: Page): Promise<SeenRequest[]> {
@@ -117,12 +117,14 @@ test.describe('CR-01 pipeline', () => {
 });
 
 test.describe('CR-10 opportunity form', () => {
-  test('open a card, mark it lost with a reason, restore it', async ({ page }) => {
+  test('open a card, mark it lost with a reason, restore it', async ({ page, isMobile }) => {
     const seen = await crm(page);
     await page.goto('/a/crm/pipeline');
     await page.getByRole('region', { name: 'Nouveau' }).getByRole('link', { name: 'Cuisine sur mesure' }).click();
     await expect(page).toHaveURL(new RegExp(`/a/crm/pipeline/${oppId(1)}$`));
-    await action(page, 'Perdue').click();
+    // B12: on a phone "Perdue" is under "Actions"
+    if (isMobile) await formAction(page, isMobile, 'Perdue');
+    else await action(page, 'Perdue').click();
     const dialog = page.getByRole('dialog', { name: 'Marquer comme perdue' });
     await dialog.getByRole('button', { name: 'Marquer comme perdue' }).click();
     await expect(dialog.getByText('Choisissez un motif de la perte.')).toBeVisible();

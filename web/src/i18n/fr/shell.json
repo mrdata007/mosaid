@@ -14,6 +14,23 @@
   "home": "Menu d'accueil",
   "homeNamed": "Menu d'accueil : Applications",
   "apps": "Applications",
+  "domains": {
+    "sales": "Ventes et clients",
+    "money": "Argent",
+    "stock": "Achats et stock",
+    "work": "Chantiers et projets",
+    "team": "Équipe",
+    "office": "Bureau et réglages"
+  },
+  "recent": "Récents",
+  "soon": "Bientôt",
+  "due_one": "{{count}} activité à faire aujourd’hui ou en retard",
+  "due_other": "{{count}} activités à faire aujourd’hui ou en retard",
+  "noApps": {
+    "title": "Aucune application pour le moment",
+    "help": "Demandez à votre administrateur de vous donner accès, puis actualisez la page.",
+    "refresh": "Actualiser"
+  },
   "legacy": {
     "title": "Données de votre ancienne formule",
     "help": "Lecture et export seulement : ces modules ne sont plus compris dans votre formule. Rien n'a été supprimé."
@@ -164,6 +181,7 @@
     "unavailable": "Cette fonction s’utilise avec l’application Mosaid sur votre téléphone.",
     "install": "Installer sur le téléphone",
     "note": "Plus pratique sur le téléphone",
+    "also": "Scanner : aussi disponible sur le téléphone",
     "how": "Voir comment",
     "dismiss": "Fermer"
   },

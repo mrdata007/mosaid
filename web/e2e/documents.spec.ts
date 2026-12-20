@@ -54,7 +54,7 @@ test.describe('DO-01 / DO-02 Documents', () => {
 
     // tag
     await inspector(page).getByRole('combobox', { name: 'Ajouter des étiquettes…' }).selectOption(TAGS.validated);
-    await expect(inspector(page).getByText('Statut > Validé')).toBeVisible();
+    await expect(inspector(page).getByText('Validé', { exact: true })).toBeVisible();
     // move to Achats: the card leaves Société
     await inspector(page).getByRole('combobox', { name: 'Espace de travail' }).selectOption(FOLDERS.achats);
     await expect(page.getByRole('button', { name: /Registre de commerce/ })).toHaveCount(0);

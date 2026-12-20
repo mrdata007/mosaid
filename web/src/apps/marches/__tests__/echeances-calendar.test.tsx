@@ -314,7 +314,7 @@ describe('G9 Échéances screen', () => {
       const days = within(agenda).getAllByRole('heading', { level: 2 });
       expect(days.map((h) => h.textContent)).toEqual(['mercredi 2 décembre 2026', 'vendredi 11 décembre 2026', 'vendredi 18 décembre 2026', 'mardi 22 décembre 2026']);
       expect(within(agenda).getByRole('link', { name: 'AO 2/2026' })).toHaveAttribute('href', `/a/marches/appels-offres/${tenderId(2)}`);
-      expect(agenda).toHaveTextContent('Dans un jour');
+      expect(agenda).toHaveTextContent('Demain');
     } finally {
       vi.unstubAllGlobals();
     }

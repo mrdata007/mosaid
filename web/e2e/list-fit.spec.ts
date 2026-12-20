@@ -147,8 +147,8 @@ for (const width of [894, 375] as const) {
           await noSidewaysScroll(page, `${c.name} ${lang}`);
           await labelsWhole(page, `${c.name} ${lang}`);
           if (c.money) await moneyWhole(page, `${c.name} ${lang}`);
-          // the record itself is always there (the first column never hides)
-          await expect(page.locator('thead th[data-col]').first()).toBeVisible();
+          // the record itself is always there (the first column never hides); a phone's cards have no column heads
+          await expect(page.locator(width === 375 ? 'tr.o-list__row td[data-col]' : 'thead th[data-col]').first()).toBeVisible();
         });
       }
 

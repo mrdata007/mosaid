@@ -130,7 +130,7 @@ export function Cell<Row>({ col, row }: { col: ColumnDef<Row>; row: Row }) {
       const b = col.badge?.(row);
       const badge = b ? (
         <span className="o-badge" data-tone={b.tone} data-s={b.s}>
-          <Shape s={b.s} />
+          {b.s && <Shape s={b.s} />}
           {b.text ?? label(b.labelKey)}
         </span>
       ) : null;

@@ -20,6 +20,7 @@ import { defineLocalList, localPage, type BadgeTone } from '../../views/list/typ
 import { formatDateValue } from '../../views/list/widgets';
 import { useToast } from '../../views/states/states';
 import type { Status } from '../../mosaid/Shape';
+import { localText } from '../inbox/logic';
 import type { LabelKey } from '../registry';
 import { MoneyEvent, todayIso, useActiveBankAccounts } from './money';
 
@@ -321,8 +322,8 @@ export const REMISE_FORM: FormDef<Slip, SlipDraft, SlipLine> = {
   ],
   right: [
     field('note', k('fields.note'), 'char'),
-    { id: 'createdAt', labelKey: k('fields.createdAt'), widget: 'char', get: (_d, r) => r?.createdAtLocal ?? null, readOnly: () => true, hidden: (r) => r === null },
-    { id: 'doneAt', labelKey: k('fields.doneAt'), widget: 'char', get: (_d, r) => r?.doneAtLocal ?? null, readOnly: () => true, hidden: (r) => !r?.doneAtLocal },
+    { id: 'createdAt', labelKey: k('fields.createdAt'), widget: 'char', get: (_d, r) => (r ? localText(r.createdAtLocal) : null), readOnly: () => true, hidden: (r) => r === null },
+    { id: 'doneAt', labelKey: k('fields.doneAt'), widget: 'char', get: (_d, r) => (r?.doneAtLocal ? localText(r.doneAtLocal) : null), readOnly: () => true, hidden: (r) => !r?.doneAtLocal },
   ],
   tabs: [{ id: 'lines', labelKey: k('tabLines') }],
   lines: {

@@ -34,6 +34,8 @@ function setup(opts: ConsentRouteOptions & { session?: Answer; search?: string; 
 }
 
 const ready = () => screen.findByRole('heading', { name: 'Relier Claude à Mosaid' });
+/** A dead end offers no action: the only button is the language switch. */
+const onlyLanguageSwitch = () => expect(screen.getAllByRole('button')).toEqual([screen.getByRole('button', { name: 'العربية' })]);
 const draftsBox = () => screen.getByRole('checkbox', { name: /Préparer des brouillons/ });
 
 async function typeStepUpPin(user: ReturnType<typeof userEvent.setup>) {
@@ -108,14 +110,15 @@ describe('consent page states', () => {
   it('browser not enrolled -> "cannot link", nothing else, no request sent', async () => {
     const { names } = setup({ session: { status: 200, body: { state: 'no_device' } } });
     expect(await screen.findByRole('heading', { name: 'Ce navigateur ne peut pas relier un assistant' })).toBeInTheDocument();
-    expect(screen.queryByRole('button')).toBeNull();
+    onlyLanguageSwitch();
+    expect(screen.getByRole('link', { name: 'Se connecter' })).toHaveAttribute('href', '/');
     expect(names()).toEqual(['GET /v1/web/session']);
   });
 
   it('missing or malformed req -> expired sentence, nothing sent', async () => {
     const { names } = setup({ search: '' });
     expect(await screen.findByRole('alert')).toHaveTextContent('Cette demande a expiré. Recommencez depuis Claude / ChatGPT.');
-    expect(screen.queryByRole('button')).toBeNull();
+    onlyLanguageSwitch();
     // 1130: signed in, the documents gate reads terms.pending first (none here); nothing about the request is sent
     expect(names()).toEqual(['GET /v1/web/session', 'terms.pending']);
   });
@@ -124,6 +127,7 @@ describe('consent page states', () => {
     setup({ request: failAnswer(404, 'not_found') });
     expect(await screen.findByRole('alert')).toHaveTextContent('Cette demande a expiré. Recommencez depuis Claude / ChatGPT.');
     expect(screen.queryByRole('button', { name: 'Autoriser' })).toBeNull();
+    expect(screen.getByRole('link', { name: 'Retour à Mosaid' })).toHaveAttribute('href', '/');
   });
 
   it('normal: assistant, declared name, company, person and role, ticks, warning, abroad note', async () => {
@@ -145,6 +149,18 @@ describe('consent page states', () => {
     expect(screen.getByRole('button', { name: 'Refuser' })).toBeEnabled();
   });
 
+  it('the language switch turns the page to Arabic without reading the request again', async () => {
+    const { user, names } = setup();
+    await ready();
+    await user.click(screen.getByRole('button', { name: 'العربية' }));
+    expect(await screen.findByRole('button', { name: 'Français' })).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Relier Claude à Mosaid' })).toBeNull();
+    expect(names().filter((n) => n === 'POST /v1/connectors/request')).toHaveLength(1);
+    await user.click(screen.getByRole('button', { name: 'Français' }));
+    await ready();
+    localStorage.clear(); // the chosen language is the one thing the switch keeps
+  });
+
   it('the declared name is never the title (an empty one is not shown)', async () => {
     setup({ request: { status: 200, body: demoRequest({ assistant: 'ChatGPT', vendor: 'chatgpt', clientNameUnverified: '' }) } });
     expect(await screen.findByRole('heading', { name: 'Relier ChatGPT à Mosaid' })).toBeInTheDocument();
@@ -162,7 +178,7 @@ describe('consent page states', () => {
   it('no connectors.link right / shop account (forbidden_role) -> plain sentence, no buttons', async () => {
     setup({ request: failAnswer(403, 'forbidden_role') });
     expect(await screen.findByRole('alert')).toHaveTextContent('Votre compte ne peut pas relier un assistant IA depuis ce navigateur.');
-    expect(screen.queryByRole('button')).toBeNull();
+    onlyLanguageSwitch();
   });
 
   it('connectors off or vendor not ticked -> plain sentence', async () => {

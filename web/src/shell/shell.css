@@ -304,6 +304,19 @@
 }
 
 /* ---------- home grid (G-01) ---------- */
+/* F9: placeholder tiles while Home loads */
+.o-home-skeleton__icon {
+  flex: none;
+  inline-size: var(--o-home-icon);
+  block-size: var(--o-home-icon);
+}
+.o-home-skeleton .o-app__caption { inline-size: 100%; }
+html[data-customer] .o-home.o-home-skeleton { padding: var(--mo-s-3); }
+
+.o-home-none .o-btn {
+  min-block-size: max(var(--o-hit), var(--o-btn-h));
+}
+
 .o-home {
   flex: 1;
   min-block-size: 0;
@@ -376,6 +389,16 @@
 .o-app[data-hue="pink"] .o-app__icon { color: var(--mo-app-pink); }
 .o-app[data-hue="slate"] .o-app__icon { color: var(--mo-app-slate); }
 
+/* F4: what is late or due today, on the icon's corner */
+.o-app__icon { position: relative; }
+.o-app__icon .o-app__count {
+  inset-block-start: calc(-1 * var(--mo-s-2));
+  inset-inline-end: calc(-1 * var(--mo-s-2));
+  min-inline-size: var(--mo-s-5);
+  font-size: var(--mo-text-sm);
+  text-align: center;
+}
+
 .o-app__icon svg,
 .o-app__img {
   display: block;
@@ -394,9 +417,21 @@
   white-space: nowrap;
 }
 
+/* F8: not built yet: faded grey symbol, muted name, "Bientôt", no shadow */
 .o-app[data-stub] {
+  block-size: auto;
+  min-block-size: var(--o-home-tile-h);
   cursor: default;
 }
+.o-app[data-stub] .o-app__icon {
+  opacity: 0.48;
+  color: var(--o-color-muted);
+  background: var(--o-color-home-tile);
+  box-shadow: none;
+}
+.o-app[data-stub] .o-app__caption,
+.o-app__soon { color: var(--o-color-muted); }
+.o-app__soon { font-size: 0.75rem; }
 
 @media (hover: hover) and (pointer: fine) {
   .o-app:not([data-stub]):hover .o-app__icon {
@@ -417,6 +452,47 @@
     inline-size: auto;
     margin-inline: var(--o-cp-pad-inline);
   }
+}
+
+/* F2: search bar on Home, then the tiles under one heading per domain */
+.o-home__search,
+.o-home__talk,
+.o-home__scan,
+.o-home__group {
+  inline-size: var(--o-home-w);
+  margin-inline: auto;
+}
+.o-home__search {
+  display: flex;
+  align-items: center;
+  gap: var(--mo-s-3);
+  min-block-size: max(var(--o-hit), var(--mo-s-10));
+  margin-block: var(--mo-s-4);
+  padding-inline: var(--mo-s-4);
+  border: var(--o-hairline) solid var(--o-color-border);
+  border-radius: var(--mo-r-md);
+  background: var(--o-color-surface);
+  color: var(--o-color-muted);
+  font: inherit;
+  font-size: var(--mo-text-lg);
+  text-align: start;
+  cursor: pointer;
+}
+.o-home__scan { margin-block-end: var(--mo-s-4); }
+.o-home__search svg { flex: none; inline-size: var(--mo-s-6); block-size: var(--mo-s-6); }
+.o-home__group { margin-block: var(--mo-s-5); }
+.o-home__group-title { margin: 0; font-size: 1.1rem; color: var(--o-color-text); }
+.o-home__group .o-apps { inline-size: auto; margin: var(--mo-s-3) 0 0; }
+html[data-customer] .o-home__search,
+html[data-customer] .o-home__talk,
+html[data-customer] .o-home__group { inline-size: 100%; }
+@media (width < 48em) {
+  .o-home__search,
+  .o-home__talk,
+  .o-home__group { inline-size: auto; margin-inline: var(--o-cp-pad-inline); }
+  html[data-customer] .o-home__search,
+  html[data-customer] .o-home__talk,
+  html[data-customer] .o-home__group { margin-inline: 0; }
 }
 
 /* ---------- control panel, breadcrumbs (G-08) ---------- */

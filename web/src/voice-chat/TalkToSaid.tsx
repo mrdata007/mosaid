@@ -1,6 +1,8 @@
 // The "Parler à Mosaid IA" mic button (plan §3.6), on Accueil. Absent unless voice_chat.status says available + on
 // + owner. Mic icon (never the speaker's), the mascot shows the state; states: idle / connecting / listening /
 // Mosaid IA cherche… / Mosaid IA parle / ending countdown. Tap again = stop.
+import '../i18n/ns/accueil';
+import '../i18n/ns/views';
 import { Mascot, type MascotState } from '../mosaid/Mascot';
 import { NoticeDialog } from './NoticeDialog';
 import type { Phase } from './session';

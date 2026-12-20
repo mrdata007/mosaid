@@ -3,7 +3,6 @@
   "codeActive": "Actif",
   "codeExpired": "Expiré",
   "emptyDocs": "Les documents seront consultables ici dès leur publication dans votre langue.",
-  "sheetHelp": "La fiche remplace les identifiants temporaires. Le code sert à inscrire un appareil.",
   "languageScope": "Langue de l’interface Mosaid",
   "connectHow": "Comment connecter un assistant ?",
   "connectDetails": "Démarrez la connexion depuis votre assistant, puis vérifiez les droits demandés sur la page de consentement Mosaid.",
@@ -756,7 +755,7 @@
     "fr": "Français",
     "spendTitle": "Dépense vocale ce mois-ci",
     "spendLabel": "Dépense vocale du mois",
-    "spendAmount": "{{spent}} USD sur {{cap}} USD",
+    "spendShare": "{{pct}} % du plafond du mois utilisé",
     "saveError": "Le choix n'a pas été enregistré. Réessayez."
   },
   "enrolments": {
@@ -816,7 +815,7 @@
   },
   "pending": {
     "title": "Invitations en attente ({{count}})",
-    "help": "Ces personnes sont ajoutées mais ne se sont pas encore connectées.",
+    "help": "Pas encore connectés.",
     "none": "Aucun accès donné pour l'instant",
     "valid": "Fiche valable jusqu'au {{date}}",
     "expired": "Fiche expirée le {{date}}",

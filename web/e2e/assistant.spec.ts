@@ -233,26 +233,24 @@ const AR: Words = {
   stop: 'إنهاء المحادثة',
 };
 
-test('375 px phone: closed logo clear of the form bar; small floating window over the page, FR & AR states and baselines', async ({ page }, testInfo) => {
+test('375 px phone: header launcher only; small floating window over the page, FR & AR states and baselines', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'phone', 'phone 375 px check');
   test.slow();
   await page.setViewportSize({ width: 375, height: 812 });
   await fakeVoice(page);
   const seen = await mockApi(page, { ops: assistantOps(), routes: ROUTES });
 
-  // UX-04: Form page with sticky primary action button: the floating FAB is hidden on phone so it never overlaps.
+  // UX-04: Form page with sticky primary action button: the launcher is hidden on phone so it never overlaps.
   await page.goto(`/a/ventes/devis/${FORM_QUOTES.draft}`);
   await settle(page);
-  const fab = page.locator('.mo-asst-fab');
+  const fab = page.locator('.design-header .o-assistant-shortcut');
   await expect(fab).toBeHidden();
 
-  // A real list page behind the window: FAB is visible in the bottom-end corner.
+  // A real list page behind the window: the header launcher only (A-07), no floating button.
   await page.goto('/a/ventes/devis');
   await settle(page);
   await expect(fab).toBeVisible();
-  const fabBox = await fab.boundingBox();
-  expect(fabBox).not.toBeNull();
-  expect(fabBox!.x + fabBox!.width / 2).toBeGreaterThan(375 / 2);
+  await expect(page.locator('.mo-asst-fab')).toBeHidden();
   await saveShot(page, 'phone-fr-closed.png');
 
   await fab.click();
@@ -260,15 +258,14 @@ test('375 px phone: closed logo clear of the form bar; small floating window ove
   await expect(panel).toBeVisible();
   await expect(panel).toHaveAttribute('aria-modal', 'false');
   await expect(panel.getByLabel('Message à Mosaid IA')).toBeFocused();
-  // Small floating window: 12 px from each side, ~60 % of the height (min 420, max 75 %), above the button.
+  // Small floating window: 12 px from each side, ~60 % of the height (min 420, max 75 %), at the bottom.
   const box = (await panel.boundingBox())!;
   expect(box.width).toBeGreaterThanOrEqual(345);
   expect(box.width).toBeLessThanOrEqual(353);
   expect(box.height).toBeGreaterThanOrEqual(420);
   expect(box.height).toBeLessThanOrEqual(812 * 0.75);
   expect(box.y).toBeGreaterThan(100);
-  const openFab = (await fab.boundingBox())!;
-  expect(box.y + box.height).toBeLessThanOrEqual(openFab.y);
+  expect(box.y + box.height).toBeLessThanOrEqual(812);
   await expectPageBehindUsable(page, panel);
   await page.waitForTimeout(300);
   await expect(page).toHaveScreenshot('assistant-empty-phone-fr.png');
@@ -289,14 +286,13 @@ test('375 px phone: closed logo clear of the form bar; small floating window ove
   await expect(panel).toHaveCount(0);
   await expect(fab).toBeFocused();
 
-  // Arabic (RTL): logo bottom-left, window mirrored.
+  // Arabic (RTL): window mirrored.
   await page.goto('/a/ventes/devis?lang=ar');
   await settle(page);
   await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-  const arFab = page.locator('.mo-asst-fab');
+  const arFab = page.locator('.design-header .o-assistant-shortcut');
   await expect(arFab).toBeVisible();
-  const arFabBox = await arFab.boundingBox();
-  expect(arFabBox!.x + arFabBox!.width / 2).toBeLessThan(375 / 2);
+  await expect(page.locator('.mo-asst-fab')).toBeHidden();
   await saveShot(page, 'phone-ar-closed.png');
 
   await arFab.click();

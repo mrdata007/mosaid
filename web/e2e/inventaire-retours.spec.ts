@@ -8,7 +8,7 @@ import { failure, fixture, type FixtureEntry } from '../src/api/transport';
 import { chatterServer } from '../src/apps/chatter-fixtures';
 import { companyServer, planFixtures } from '../src/apps/fixtures';
 import { INV_DELIVERIES, INV_RETURNS, inventaireServer } from '../src/apps/inventaire/fixtures';
-import { mockApi, signedIn, type SeenRequest } from './mock-api';
+import { mockApi, signedIn, type SeenRequest, formAction } from './mock-api';
 
 const OFFICE = ['stock.view_movements', 'sales.view', 'sales.manage', 'sales.post', 'partners.view'];
 
@@ -26,10 +26,10 @@ async function settle(page: Page) {
 }
 
 test.describe('GW5 bon de retour (I-11 Retourner, M-I-60)', () => {
-  test('posted BL -> Retourner 3 of 10 -> Valider (no PIN since 2026-12-04) -> BR number; the BL shows Retourné 3', async ({ page }) => {
+  test('posted BL -> Retourner 3 of 10 -> Valider (no PIN since 2026-12-04) -> BR number; the BL shows Retourné 3', async ({ page, isMobile }) => {
     const seen = await retours(page, []);
     await page.goto(`/a/inventaire/livraisons/${INV_DELIVERIES.postedTen}`);
-    await page.getByRole('button', { name: 'Retourner' }).click();
+    await formAction(page, isMobile, 'Retourner');
     const dialog = page.getByRole('dialog', { name: 'Retourner des produits' });
     await dialog.getByRole('textbox', { name: 'Qté à retourner 1' }).fill('3');
     await settle(page);

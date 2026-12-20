@@ -6,9 +6,8 @@ import { createContext, useContext, useEffect, useMemo, useState, type ReactNode
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router';
 import type { ApiFailure } from '../api/errors';
-import { opKey, useApiClient, useOp } from '../api/query';
+import { opKey, useApiClient, useLazyOp, useOp } from '../api/query';
 import { APPS, planLockedToken, type ActionDef, type AppDef, type LabelKey, type ViewType } from '../apps/registry';
-import { captureStatus } from '@erp/contract';
 import { usePlan } from '../plan/context';
 import { i18n } from '../i18n';
 import { ErrorState, Loading } from '../views/states/states';
@@ -60,7 +59,7 @@ export function codeCount(granted: ReadonlySet<string>): number {
 }
 
 /** Loads me.permissions once; the shell renders only when it is known. Adds the plan tokens (plan.status tier). */
-export function PermissionsProvider({ children }: { children: ReactNode }) {
+export function PermissionsProvider({ children, fallback = <Loading /> }: { children: ReactNode; fallback?: ReactNode }) {
   const client = useApiClient();
   // The shell starts this read beside plan.status (Shell.tsx). A refusal it already got is shown, not asked again.
   const q = useQuery<OpOutput<typeof mePermissions>, ApiFailure>({
@@ -75,7 +74,7 @@ export function PermissionsProvider({ children }: { children: ReactNode }) {
   const unknown = plan === null;
   const set = useMemo(() => new Set([...(q.data ?? []), ...planTokens(tier), ...(unknown ? [planLockedToken('unknown')] : [])]), [q.data, tier, unknown]);
   useWarmVerification(set.has('text.check'));
-  if (q.isPending) return <Loading />;
+  if (q.isPending) return fallback;
   if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   return (
     <PermissionsContext.Provider value={set}>
@@ -130,16 +129,24 @@ export const LEGACY_MODULE_APPS: Record<LegacyModules[number]['module'], readonl
 };
 
 const LegacyContext = createContext<LegacyModules>([]);
+const LegacyPendingContext = createContext(false);
 
 /** The locked modules with records (empty on Marchés, while loading, or when the API did not answer). */
 export function useLegacyModules(): LegacyModules {
   return useContext(LegacyContext);
 }
 
+/** True during the first plan.legacy read: the legacy list is not yet known to be empty. */
+export function useLegacyPending(): boolean {
+  return useContext(LegacyPendingContext);
+}
+
 /** The codes of the legacy modules whose apps include `appId`. */
 export function legacyCodesFor(legacy: LegacyModules, appId: string): string[] {
   return legacy.filter((m) => LEGACY_MODULE_APPS[m.module].includes(appId)).flatMap((m) => m.codes);
 }
+
+const loadCaptureStatus = () => import('./capture-status').then((m) => m.captureStatus);
 
 /** Inside the frame (router): loads plan.legacy when the plan is below Marchés; adds back the codes on a legacy app's route. */
 export function LegacyPermissions({ children }: { children: ReactNode }) {
@@ -161,7 +168,7 @@ export function LegacyPermissions({ children }: { children: ReactNode }) {
   }
   // Capture (Slice 1B): nav entry shown only when capture.status().on === true.
   const canSeeCapture = !showStubs() && (granted.has('inbox.submit') || granted.has('inbox.view'));
-  const cap = useOp(captureStatus, {}, { enabled: canSeeCapture, retry: false });
+  const cap = useLazyOp('capture.status', loadCaptureStatus, {}, { enabled: canSeeCapture, retry: false });
   if (canSeeCapture && !cap.isPaused && !cap.isError && cap.data?.on) extra.push('capture-enabled');
   const key = extra.join(',');
   const merged = useMemo(() => (key ? new Set([...granted, ...key.split(',')]) : granted), [granted, key]);
@@ -169,7 +176,9 @@ export function LegacyPermissions({ children }: { children: ReactNode }) {
   if (appId === 'capture' && canSeeCapture && cap.isPending && !cap.isPaused) return <Loading />;
   return (
     <LegacyContext.Provider value={legacy}>
-      <PermissionsContext.Provider value={merged}>{children}</PermissionsContext.Provider>
+      <LegacyPendingContext.Provider value={q.isLoading}>
+        <PermissionsContext.Provider value={merged}>{children}</PermissionsContext.Provider>
+      </LegacyPendingContext.Provider>
     </LegacyContext.Provider>
   );
 }

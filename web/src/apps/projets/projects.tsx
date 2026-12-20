@@ -392,7 +392,7 @@ function filingAction(action: 'archive' | 'restore' | 'remove', version: number)
 function projectGear(r: Project | null): FormAction<Project>[] {
   if (!r || r.filingState === null) return [];
   const out: FormAction<Project>[] = [];
-  if (r.filingState !== 'removed') out.push(fa('timesheets', { needs: ['timesheets.log'], dialog: ProjectLinesDialog }));
+  if (r.filingState !== 'removed') out.push(fa('timesheets', { needs: ['timesheets.log'], reads: true, dialog: ProjectLinesDialog }));
   if (!r.canManage) return out;
   if (r.filingVersion != null) out.push(filingAction(isFiled(r) ? 'restore' : 'archive', r.filingVersion));
   if (!isFiled(r)) {

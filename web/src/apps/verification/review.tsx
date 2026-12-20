@@ -24,7 +24,7 @@ import { billLabel, useBillDuplicates } from '../comptabilite/bill-duplicate';
 import { useOpenable } from '../links';
 import { photoUrl } from '../ventes/produits.values';
 import { StatusBadge } from './StatusBadge';
-import { useMarchesSubject } from './tender';
+import { useMarchesSubject, type Amount } from './tender';
 import { checksGetAny, decidable, decideRefusalOf, iceState, reasonError, personName, subjectOf, subjectPath, type CheckDetail, type DecideRefusal, type WaitingRow } from './logic';
 
 type Identity = NonNullable<OpOutput<typeof workersIdentityCheck>>;
@@ -109,6 +109,35 @@ function RejectDialog({ busy, onConfirm, onClose }: { busy: boolean; onConfirm: 
             )}
           </div>
         </div>
+      </div>
+    </Dialog>
+  );
+}
+
+/** « Approuver » decides for good: the name and the amount are read once more before it is sent. */
+function ApproveDialog({ busy, kind, name, amount, onConfirm, onClose }: { busy: boolean; kind: string; name: string; amount: Amount | null; onConfirm: () => void; onClose: () => void }) {
+  const { t } = useTranslation('verification');
+  return (
+    <Dialog
+      title={t('approveDialog.title')}
+      onClose={onClose}
+      compact
+      buttons={[
+        { label: t('review.approve'), primary: true, disabled: busy, onClick: onConfirm },
+        { label: t('rejectDialog.cancel'), onClick: onClose },
+      ]}
+    >
+      <div className="o-verif-dialog">
+        {name !== kind && <p className="o-dialog__text">{kind}</p>}
+        <p className="o-verif-dialog__name">
+          <bdi>{name}</bdi>
+        </p>
+        {amount && (
+          <p className="o-verif-dialog__amount">
+            <span>{amount.label}</span>
+            <Money centimes={amount.centimes} />
+          </p>
+        )}
       </div>
     </Dialog>
   );
@@ -547,6 +576,9 @@ export function CheckReview({ checkId, asked }: { checkId: string; asked: Waitin
   // Marchés & company_legal subjects: the revision this page shows goes with the decision (expectedRev -> stale)
   const decide = useDecide(checkId, (mp.active || subject === 'company_legal') && q.data ? q.data.subjectRev : undefined, subject === 'company_legal');
   const [rejecting, setRejecting] = useState(false);
+  const [approving, setApproving] = useState(false);
+  // the same read as InvoiceBody's (one cache entry): the amount the confirm step repeats
+  const inv = useOp(invoicesGet, { invoiceId: q.data?.subjectId ?? '' }, { enabled: subject === 'invoice' });
   // L11: the record behind the check, only when this person may open it (the Checker holds no purchases.view)
   const open = useOpenable();
   const recordTo = q.data ? open(subjectPath(q.data.subjectType, q.data.subjectId)) : null;
@@ -577,14 +609,20 @@ export function CheckReview({ checkId, asked }: { checkId: string; asked: Waitin
     (!mp.active || mp.ready);
   // stale = locked until the page is reloaded (as money.tsx's invalid_event); network = only "Réessayer"
   const canDecide = waiting && readable && decide.refusal !== 'network' && decide.refusal !== 'stale';
+  // C13: the server refused the person, not the choice: both buttons stay off, the banner says why
+  const selfRefused = decide.refusal === 'self';
+
+  const amount: Amount | null =
+    s === 'supplier_invoice' && c.bill && c.bill.totalCentimes !== null ? { label: t('bill.total'), centimes: c.bill.totalCentimes }
+    : s === 'invoice' && inv.data ? { label: t('invoice.total'), centimes: inv.data.ttcCentimes }
+    : mp.amount;
 
   let body: ReactNode;
   if (s === 'unknown')
     body = (
       <div className="o-verif__unknown" role="status">
         <Shape s="warn" />
-        <p className="o-state__title">{t('review.unknownTitle')}</p>
-        <p className="o-state__help">{t('review.unknownBody', { type: c.subjectType })}</p>
+        <p className="o-state__help">{t('review.unknownBody')}</p>
       </div>
     );
   else if (s === 'company_legal')
@@ -602,10 +640,10 @@ export function CheckReview({ checkId, asked }: { checkId: string; asked: Waitin
         <div className="o-statusbar__buttons">
           {canDecide && (
             <>
-              <button type="button" className="o-btn o-btn--primary" disabled={decide.busy || changed} onClick={() => void decide.run(true, null)}>
+              <button type="button" className="o-btn o-btn--primary" disabled={decide.busy || changed || selfRefused || (s === 'invoice' && !inv.data)} onClick={() => setApproving(true)}>
                 {t('review.approve')}
               </button>
-              <button type="button" className="o-btn o-btn--secondary" disabled={decide.busy} onClick={() => setRejecting(true)}>
+              <button type="button" className="o-btn o-btn--secondary" disabled={decide.busy || selfRefused} onClick={() => setRejecting(true)}>
                 {t('review.reject')}
               </button>
             </>
@@ -658,6 +696,19 @@ export function CheckReview({ checkId, asked }: { checkId: string; asked: Waitin
         )}
         {body}
       </div>
+      {approving && canDecide && !changed && (
+        <ApproveDialog
+          busy={decide.busy}
+          kind={kind}
+          name={title}
+          amount={amount}
+          onClose={() => setApproving(false)}
+          onConfirm={() => {
+            setApproving(false);
+            void decide.run(true, null);
+          }}
+        />
+      )}
       {rejecting && (
         <RejectDialog
           busy={decide.busy}

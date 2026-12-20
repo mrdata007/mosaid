@@ -13,14 +13,16 @@ const quote = demoQuote('draft');
 const lines = [{ ...quote.lines[0]!, ...amount, qty: '300000.000', unitPriceCentimes: 35000, listPriceCentimes: 35000 }];
 
 for (const lang of ['fr', 'ar'] as const) {
-  test('Inventory return dialog gives fields and the calendar the full target · ' + lang, async ({ page }) => {
+  test('Inventory return dialog gives fields and the calendar the full target · ' + lang, async ({ page, isMobile }) => {
     const grants = ['stock.view_movements', 'sales.view', 'sales.manage', 'sales.post', 'partners.view'];
     await page.emulateMedia({ colorScheme: lang === 'ar' ? 'dark' : 'light' });
     await mockApi(page, {
       ops: [fixture(mePermissions, grants), ...companyServer(), ...planFixtures(), ...inventaireServer().entries, ...chatterServer().entries],
     });
     await page.goto(`/a/inventaire/livraisons/${INV_DELIVERIES.postedTen}?lang=${lang}`);
-    await page.getByRole('button', { name: lang === 'fr' ? 'Retourner' : 'إرجاع', exact: true }).click();
+    // B12: on a phone "Retourner" is under "Actions"
+    if (isMobile) await page.getByRole('button', { name: lang === 'fr' ? 'Actions' : 'إجراءات', exact: true }).click();
+    await page.getByRole(isMobile ? 'menuitem' : 'button', { name: lang === 'fr' ? 'Retourner' : 'إرجاع', exact: true }).click();
     const dialog = page.getByRole('dialog', { name: lang === 'fr' ? 'Retourner des produits' : 'إرجاع منتجات' });
     await dialog.getByRole('textbox', { name: lang === 'fr' ? 'Qté à retourner 1' : 'الكمية المراد إرجاعها 1' }).fill('3');
     await page.evaluate(() => document.fonts.ready);

@@ -5,8 +5,8 @@
 // the reference, exact): it never decides; the server's rule stays the only one.
 // - duplicateRefHint: the line under "Référence de la facture" while it is typed (a posted bill: blocking words; another
 //   draft: a softer note).
-// - BillDuplicateNotice: on a saved open bill, the posted bill with the same number, a link to open it, and what to do
-//   (change the number, or cancel this draft with Annuler). No "Demander la vérification" then (billActions).
+// - BillDuplicateNotice: on a saved open bill, the posted bill with the same number, a link to open it (the way out:
+//   change the number, or Annuler la facture). No "Demander la vérification" then (billActions).
 // - DuplicateBillDetail: under the refusal of Confirmer (409 duplicate_document), the bill that already carries it.
 import { billsList, type OpOutput } from '@erp/contract';
 import { useEffect, useState } from 'react';
@@ -51,7 +51,7 @@ export function billLabel(r: BillRow): string {
   const parts = [ltr(billNumber(r))];
   if (r.invoiceDate) parts.push(i18n.t('bills.duplicate.dated', { ns: 'compta', date: ltr(formatDateValue(r.invoiceDate)) }));
   const head = parts.join(' ');
-  return r.totalCentimes === null ? head : `${head}, ${ltr(formatMoney(r.totalCentimes))}`;
+  return r.totalCentimes === null ? head : i18n.t('bills.duplicate.withAmount', { ns: 'compta', bill: head, amount: ltr(formatMoney(r.totalCentimes)) });
 }
 
 const WAIT_MS = 400;
@@ -90,13 +90,15 @@ export function useBillDuplicates(bill: { id: string | null; supplierId: string 
 /** FieldDef.useHint of "Référence de la facture": said while typing (hook). */
 export function useDuplicateRefHint(
   d: { supplier: { value: string } | null; supplierRef: string },
-  r: { id: string; kind: BillRow['kind']; status: string } | null,
+  r: { id: string; kind: BillRow['kind']; status: string; supplierId?: string | null; supplierRef?: string | null } | null,
   kind: BillRow['kind'] = 'invoice',
 ): string | null {
   const open = r === null || r.status === 'proposed' || r.status === 'needs_check';
   const found = useBillDuplicates({ id: r?.id ?? null, supplierId: open ? (d.supplier?.value ?? null) : null, supplierRef: d.supplierRef, kind: r?.kind ?? kind });
   if (!found) return null;
   const first = found.posted[0];
+  // C33: the saved number of a saved bill is already said by BillDuplicateNotice: not a second time under the field
+  if (first && r !== null && r.supplierId === d.supplier?.value && sameRef(r.supplierRef ?? null, d.supplierRef)) return null;
   if (first) return i18n.t('bills.duplicate.postedHint', { ns: 'compta', bill: billLabel(first) });
   const draft = found.drafts[0];
   return draft ? i18n.t('bills.duplicate.draftHint', { ns: 'compta', bill: billLabel(draft) }) : null;
@@ -121,16 +123,15 @@ export function BillDuplicateNotice({ rec }: { rec: { id: string; kind: BillRow[
 }
 
 /** ErrorDialog.detail of Confirmer refused with duplicate_document: the bill already posted with this number. */
-export function DuplicateBillDetail({ rec, onClose }: { rec: { id: string; kind: BillRow['kind']; supplierId: string | null; supplierRef: string | null }; onClose?: () => void }) {
+export function DuplicateBillDetail({ rec, onClose, secondary }: { rec: { id: string; kind: BillRow['kind']; supplierId: string | null; supplierRef: string | null }; onClose?: () => void; secondary?: boolean }) {
   const { t } = useTranslation('compta');
   const found = useBillDuplicates({ id: rec.id, supplierId: rec.supplierId, supplierRef: rec.supplierRef ?? '', kind: rec.kind });
   const first = found?.posted[0];
   if (!first) return <p className="o-dialog__text">{t('bills.duplicate.way')}</p>;
   return (
     <div className="o-dialog__text" data-testid="bill-duplicate-detail">
-      <p>{t('bills.duplicate.notice', { bill: billLabel(first) })}</p>
-      <p>{t('bills.duplicate.way')}</p>
-      <Link className="o-btn o-btn--secondary" to={`${BILL_PATH}/${first.id}`} onClick={() => onClose?.()}>
+      <p>{t('bills.duplicate.which', { bill: billLabel(first) })}</p>
+      <Link className={secondary ? 'o-btn o-btn--secondary' : 'o-btn o-btn--primary'} to={`${BILL_PATH}/${first.id}`} onClick={() => onClose?.()}>
         {t('bills.duplicate.open')}
       </Link>
     </div>

@@ -93,7 +93,7 @@ test.describe.serial('invoice + payments', () => {
     const dlg = owner.getByRole('dialog', { name: 'Enregistrer un paiement' });
     await expect(dlg).toBeVisible();
     await dlg.getByLabel('Mode de paiement').selectOption({ label: method });
-    await dlg.getByLabel('Montant', { exact: true }).fill(fmt(amountCentimes));
+    await dlg.getByLabel('Montant (DH)', { exact: true }).fill(fmt(amountCentimes));
     for (const [label, v] of Object.entries(extra)) await dlg.getByLabel(label).first().fill(v);
     return dlg;
   }
@@ -101,7 +101,7 @@ test.describe.serial('invoice + payments', () => {
   test('payment dialog: LCN needs due date, cheque number, partial transfer', async () => {
     // LCN without Échéance must be refused
     let dlg = await pay('LCN', 100000, { 'Numéro du chèque / LCN': 'LCN-9001', Banque: 'BMCE' });
-    await dlg.getByRole('button', { name: 'Créer un paiement' }).click();
+    await dlg.getByRole('button', { name: 'Enregistrer le paiement' }).click();
     await owner.waitForTimeout(1200);
     const stillOpen = await dlg.isVisible();
     await shot(owner, 'comptabilite', 'pay-lcn-no-due');
@@ -109,7 +109,7 @@ test.describe.serial('invoice + payments', () => {
     await dlg.getByRole('button', { name: 'Annuler' }).click();
     // partial by transfer 1 000,00
     dlg = await pay('Virement', 100000);
-    await dlg.getByRole('button', { name: 'Créer un paiement' }).click();
+    await dlg.getByRole('button', { name: 'Enregistrer le paiement' }).click();
     await pinIfAsked(owner);
     await expect(dlg).toHaveCount(0, { timeout: 20_000 });
     const g = await op(owner, 'invoices.get', { invoiceId: invId });
@@ -127,7 +127,7 @@ test.describe.serial('invoice + payments', () => {
 
   test('overpay asks Confirmer le trop-perçu; cash >= 20 000 warns art. 193', async () => {
     const dlg = await pay('Espèces', ttc); // more than owed (owed = ttc - 100000)
-    await dlg.getByRole('button', { name: 'Créer un paiement' }).click();
+    await dlg.getByRole('button', { name: 'Enregistrer le paiement' }).click();
     await owner.waitForTimeout(1500);
     const txt = (await owner.locator('body').innerText()).replace(/\s+/g, ' ');
     const asked = /trop-perçu/i.test(txt);

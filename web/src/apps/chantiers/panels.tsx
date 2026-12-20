@@ -72,7 +72,7 @@ export function LotsPanel({ rec }: { rec: Chantier }) {
         <Empty title={label(ck('lots.emptyTitle'))} help={label(ck('lots.emptyHelp'))} />
       ) : (
         <div className="o-cw-table-wrap" tabIndex={0} role="region" aria-label={label(ck('tabs.lots'))}>
-          <table className="o-cw-table" aria-label={label(ck('tabs.lots'))}>
+          <table className="o-cw-table o-cw-lots" aria-label={label(ck('tabs.lots'))}>
             <thead>
               <tr>
                 <th className="o-cw-num">{label(ck('lots.no'))}</th>
@@ -87,7 +87,7 @@ export function LotsPanel({ rec }: { rec: Chantier }) {
                 <tr key={l.id}>
                   <td className="o-cw-num">{l.no}</td>
                   <td>{lotLabel(l.name)}</td>
-                  {showAmount && <td className="o-cw-num">{l.plannedAmountCentimes === null ? null : <Money centimes={l.plannedAmountCentimes} />}</td>}
+                  {showAmount && <td className="o-cw-num" data-label={label(ck('lots.planned'))}>{l.plannedAmountCentimes === null ? null : <Money centimes={l.plannedAmountCentimes} />}</td>}
                   <td>
                     <Progress bp={l.progressBp} />
                   </td>

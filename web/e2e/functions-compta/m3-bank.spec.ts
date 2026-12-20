@@ -44,6 +44,7 @@ test('Rapprocher: statement entry, balance checks, confirm match, undo, void', a
     await o.getByLabel(/^Au/).fill('10/12/2026');
     await o.getByLabel(/Solde initial/).fill('1000,00');
     await o.getByLabel(/Solde final/).fill('1725,00');
+    await o.getByRole('button', { name: 'Saisir à la main' }).click();
     await o.locator('textarea').first().fill(`${day(2)};VIR CLIENT TEST;750,00\n${day(1)};FRAIS TENUE DE COMPTE;-25,00`);
     await o.getByRole('button', { name: 'Vérifier et enregistrer' }).click();
     await pinIfAsked(o, 1500);

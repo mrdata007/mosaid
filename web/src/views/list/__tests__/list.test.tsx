@@ -2,7 +2,7 @@ import { mePermissions, planStatus, quotesList } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { createQueryClient } from '../../../api/query';
 import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
 import { demoPlan } from '../../../apps/fixtures';
@@ -16,8 +16,8 @@ import { ListView } from '../ListView';
 const VIEWS: ViewRenderers = { list: (p) => <ListView {...p} /> };
 const PERMS = ['sales.view', 'sales.manage'];
 
-function renderList(path = '/a/ventes/devis', ops: FixtureEntry[] = [quotesFixture()], isOwner = true, permissions = PERMS) {
-  const transport = fixtureTransport([fixture(mePermissions, permissions), fixture(planStatus, demoPlan({ isOwner })), ...ops], {
+function renderList(path = '/a/ventes/devis', ops: FixtureEntry[] = [quotesFixture()], isOwner = true, permissions = PERMS, access: 'full' | 'read_only' = 'full') {
+  const transport = fixtureTransport([fixture(mePermissions, permissions), fixture(planStatus, demoPlan({ isOwner, access })), ...ops], {
     'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
   });
   const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
@@ -137,7 +137,7 @@ describe('selection', () => {
     const { user } = renderList();
     await screen.findByText('1-80 / 95');
     await user.click(screen.getByRole('checkbox', { name: 'Tout sélectionner sur la page' }));
-    expect(screen.getByRole('region', { name: '80 sélectionné(s)' })).toBeInTheDocument();
+    expect(screen.getByRole('region', { name: '80 sélectionnés' })).toBeInTheDocument();
     expect(screen.queryByRole('combobox', { name: 'Rechercher…' })).toBeNull();
     expect(dataRows().every((r) => r.getAttribute('aria-selected') === 'true')).toBe(true);
     await user.click(screen.getByRole('button', { name: 'Désélectionner' }));
@@ -151,8 +151,8 @@ describe('selection', () => {
     const head = screen.getByRole('checkbox', { name: 'Tout sélectionner sur la page' });
     expect(head).not.toBeChecked();
     expect(head).toHaveProperty('indeterminate', false);
-    const region = screen.getByRole('region', { name: '1 sélectionné(s)' });
-    expect(region.querySelector('.o-selection__label')?.textContent).toBe('1 sélectionné(s)');
+    const region = screen.getByRole('region', { name: '1 sélectionné' });
+    expect(region.querySelector('.o-selection__label')?.textContent).toBe('1 sélectionné');
     expect(region.querySelector('strong.o-selection__n')?.textContent).toBe('1');
     // every row ticked -> the header box is checked
     for (const r of dataRows()) {
@@ -210,6 +210,13 @@ describe('search', () => {
     await user.type(await screen.findByRole('combobox', { name: 'Rechercher…' }), 'Personne{Enter}');
     await user.click(await screen.findByRole('button', { name: 'Nouveau' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/a/ventes/devis/new'));
+  });
+
+  it('greys Nouveau and says why for a read-only company', async () => {
+    renderList('/a/ventes/devis', [quotesFixture()], true, PERMS, 'read_only');
+    expect(await screen.findByRole('button', { name: 'Nouveau' })).toBeDisabled();
+    expect(screen.getByText("Lecture seule : impossible d'ajouter ou de modifier.")).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Nouveau' })).toBeNull();
   });
 
   it('keeps the reset action without offering creation to a read-only user', async () => {
@@ -288,6 +295,21 @@ describe('group by', () => {
     await waitFor(() => expect(dataRows()).toHaveLength(19));
     expect(dataRows().every((r) => r.textContent?.includes('Atelier Atlas'))).toBe(true);
     expect(screen.getByText('Client', { selector: '.o-facet__values' })).toBeInTheDocument();
+  });
+});
+
+describe('grouped list on a phone', () => {
+  it('A-06: keeps the phone cards of the normal list', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(width < 48em)', addEventListener: () => {}, removeEventListener: () => {} }));
+    try {
+      const { user } = renderList('/a/ventes/devis?g=customer');
+      await user.click(await screen.findByRole('button', { name: 'Atelier Atlas (19)' }));
+      await waitFor(() => expect(dataRows()).toHaveLength(19));
+      expect(document.querySelector('table.o-list')).toHaveAttribute('data-phone-cards');
+      expect(dataRows()[0]!.querySelector('.o-list__partner, .o-list__under')).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 });
 

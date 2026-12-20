@@ -338,8 +338,8 @@ test.describe.serial('Daily Top 12 on the real API', () => {
     await owner.getByRole('button', { name: words('Enregistrer un paiement', 'تسجيل أداء'), exact: true }).and(owner.locator('button:not(.o-next__btn)')).click();
     const payDialog = owner.getByRole('dialog', { name: words('Enregistrer un paiement', 'تسجيل أداء') });
     await expect(payDialog).toBeVisible();
-    await payDialog.getByLabel(words('Montant', 'المبلغ')).fill('2500,00');
-    await payDialog.getByRole('button', { name: words('Créer un paiement', 'إنشاء أداء') }).click();
+    await payDialog.getByLabel(words('Montant (DH)', 'المبلغ (درهم)')).fill('2500,00');
+    await payDialog.getByRole('button', { name: words('Enregistrer le paiement', 'تسجيل الأداء') }).click();
     await pinIfAsked(owner);
     await expect(payDialog).toHaveCount(0, { timeout: 15_000 });
     await documentTotals(owner, '2500,00', '3500,00');
@@ -387,8 +387,8 @@ test.describe.serial('Daily Top 12 on the real API', () => {
     await owner.getByRole('button', { name: words('Enregistrer un paiement', 'تسجيل أداء'), exact: true }).and(owner.locator('button:not(.o-next__btn)')).click();
     const payDialog = owner.getByRole('dialog', { name: words('Enregistrer un paiement', 'تسجيل أداء') });
     await expect(payDialog).toBeVisible();
-    await payDialog.getByLabel(words('Montant', 'المبلغ')).fill('1600,00');
-    await payDialog.getByRole('button', { name: words('Créer un paiement', 'إنشاء أداء') }).click();
+    await payDialog.getByLabel(words('Montant (DH)', 'المبلغ (درهم)')).fill('1600,00');
+    await payDialog.getByRole('button', { name: words('Enregistrer le paiement', 'تسجيل الأداء') }).click();
     await pinIfAsked(owner);
     await expect(payDialog).toHaveCount(0, { timeout: 15_000 });
     await documentTotals(owner, '1600,00', '2000,00');
@@ -525,8 +525,8 @@ test.describe.serial('Daily Top 12 on the real API', () => {
     await owner.goto('/a/accueil/accueil');
     const owed = owner.locator('[data-tile="owed"]');
     const owe = owner.locator('[data-tile="owe"]');
-    await expect(owed).toContainText(words('Créances clients', 'ذمم العملاء المدينة'));
-    await expect(owe).toContainText(words('Dettes fournisseurs', 'مستحقات المورّدين'));
+    await expect(owed).toContainText(words('Les clients me doivent', 'الزبناء مدينون لي'));
+    await expect(owe).toContainText(words('Je dois payer', 'عليّ أن أدفع'));
     await expect(owed).toContainText(words('1 facture', '1 فاتورة'));
     await expect(owe).toContainText(words('1 facture', '1 فاتورة'));
     await amount(owed, '3500,00');

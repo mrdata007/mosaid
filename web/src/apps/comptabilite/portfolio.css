@@ -133,6 +133,20 @@
   margin-inline-start: var(--mo-s-3);
 }
 
+/* What the customer owes, first and big (C35). */
+.o-statement-headline {
+  display: flex;
+  flex-direction: column;
+  gap: var(--mo-s-1);
+  margin: 0 0 var(--mo-s-4);
+  font-size: var(--mo-text-md);
+}
+
+.o-statement-headline strong {
+  font-size: var(--mo-text-2xl);
+  font-variant-numeric: tabular-nums;
+}
+
 .o-pf-summary {
   display: flex;
   justify-content: space-between;

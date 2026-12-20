@@ -109,7 +109,7 @@ export function Chatter({ record, now: fixedNow, documents }: {
         <div className="o-chatter__tools">
           <button
             type="button"
-            className="o-chatter__tool"
+            className="o-chatter__tool o-chatter__tool--labelled"
             aria-label={t('chatter.searchMessages')}
             title={t('chatter.searchMessages')}
             aria-pressed={searchOpen}
@@ -119,22 +119,25 @@ export function Chatter({ record, now: fixedNow, documents }: {
             }}
           >
             <SearchIcon />
+            <span>{t('chatter.short.search')}</span>
           </button>
           {canSeeDocs ? (
             <button
               type="button"
-              className="o-chatter__tool"
+              className="o-chatter__tool o-chatter__tool--labelled"
               aria-label={t('chatter.attachments')}
               title={t('chatter.attachments')}
               aria-pressed={docsOpen}
               onClick={() => setDocsOpen(!docsOpen)}
             >
               <PaperclipIcon />
+              <span>{t('chatter.attachments')}</span>
             </button>
           ) : (
             showStubs() && (
-              <button type="button" className="o-chatter__tool" aria-disabled="true" aria-label={t('chatter.attachments')} title={t('chatter.attachments')}>
+              <button type="button" className="o-chatter__tool o-chatter__tool--labelled" aria-disabled="true" aria-label={t('chatter.attachments')} title={t('chatter.attachments')}>
                 <PaperclipIcon />
+                <span>{t('chatter.attachments')}</span>
               </button>
             )
           )}
@@ -304,11 +307,12 @@ function Followers({ record, count, canPost, onChanged }: { record: ChatterRecor
       <Dropdown
         label={t('chatter.followers')}
         align="end"
-        buttonClassName="o-chatter__tool o-chatter__followers-btn"
+        buttonClassName="o-chatter__tool o-chatter__tool--labelled o-chatter__followers-btn"
         menuClassName="o-menu o-chatter__followers"
         button={
           <>
             <PersonIcon />
+            <span>{t('chatter.short.followers')}</span>
             <sup className="o-chatter__count">{t('chatter.followerCount', { count })}</sup>
           </>
         }

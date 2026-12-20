@@ -1,5 +1,5 @@
 {
-  "stockZero": "Stock nul",
+  "stockZero": "Rupture",
   "noValidity": "Dates non précisées",
   "deliveryTodo": "À facturer",
   "selectedNet": "Sélection HT · {{amount}}",
@@ -123,7 +123,7 @@
         "count": "Nombre",
         "ht": "Montant hors taxes",
         "vat": "Taxes",
-        "ttc": "Total"
+        "ttc": "Total TTC"
       }
     },
     "calendarLabel": "{{customer}} ({{number}})"
@@ -160,7 +160,7 @@
     "totals": {
       "ht": "Montant hors taxes :",
       "vat": "TVA :",
-      "ttc": "Total :"
+      "ttc": "Total TTC :"
     },
     "steps": {
       "draft": "Devis",
@@ -287,7 +287,7 @@
     "totals": {
       "ht": "Montant hors taxes :",
       "vat": "TVA :",
-      "ttc": "Total :"
+      "ttc": "Total TTC :"
     },
     "steps": {
       "draft": "Devis",
@@ -424,6 +424,12 @@
       "city": "Ville",
       "ice": "ICE"
     },
+    "counted": {
+      "sales_one": "{{count}} vente",
+      "sales_other": "{{count}} ventes",
+      "invoices_one": "{{count}} facture",
+      "invoices_other": "{{count}} factures"
+    },
     "kanbanSub": "{{city}}",
     "counters": {
       "sales": "Ventes",
@@ -490,7 +496,9 @@
       "name": "Produit",
       "code": "Référence interne"
     },
-    "kanbanStock": "En stock : {{qty}} {{unit}}"
+    "kanbanStock": "En stock : {{qty}}",
+    "units_one": "{{qty}} unité",
+    "units_other": "{{qty}} unités"
   },
   "produitForm": {
     "unitLocked": "L’unité de mesure est fixe après un mouvement de stock.",
@@ -659,7 +667,7 @@
         "code": "Unité de mesure"
       },
       "fields": {
-        "code": "Unité de mesure",
+        "code": "Nom de l’unité",
         "codePlaceholder": "par ex. Unité, m², kg"
       }
     }
@@ -1062,7 +1070,7 @@
       "rateTax": "TVA à {{rate}} %",
       "ht": "Montant hors taxes :",
       "vat": "TVA :",
-      "ttc": "Total :",
+      "ttc": "Total TTC :",
       "due": "Montant dû :",
       "paidOn": "Payé le {{date}}",
       "deduction": "Acompte",
@@ -1221,7 +1229,8 @@
     "confirm": "Confirmer l'avoir"
   },
   "notLiveLink": {
-    "open": "Activer la facturation officielle"
+    "open": "Activer la facturation officielle",
+    "askOwner": "Le propriétaire active la facturation officielle d'abord."
   },
   "wholesale": {
     "line": {
@@ -1560,14 +1569,14 @@
         "role": "Rôle",
         "scope": "Clients vus",
         "person": "Personne",
-        "own": "Réglage propre",
-        "effective": "Effectif"
+        "own": "Son réglage",
+        "effective": "Il voit"
       },
       "scope": {
         "own": "Ses clients",
         "all": "Tous les clients"
       },
-      "notSet": "Non réglé",
+      "notSet": "Par défaut",
       "fromRole": "Comme son rôle",
       "emptyRoles": "Aucun rôle.",
       "emptyPeople": "Aucune personne."

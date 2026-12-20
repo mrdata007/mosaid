@@ -28,6 +28,7 @@ import { formatDateValue } from '../../views/list/widgets';
 import { InfoHint } from '../../views/info/InfoHint';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
 import { photoUrl } from '../ventes/produits.values';
+import { tradeLabel } from '../../i18n/trade-label';
 import { withEvent } from './events';
 import { useSites } from './rollcall';
 import { DayCorrectDialog } from './correct';
@@ -135,7 +136,7 @@ function ReasonDialog({ title, help, busy, refusal, onSend, onClose, cinChoice =
     onSend(note.trim(), deleteCin);
   };
   return (
-    <Dialog title={title} onClose={onClose} buttons={[{ label: t('office.refuse'), primary: true, disabled: busy, onClick: send }, { label: t('add.cancel'), onClick: onClose }]}>
+    <Dialog title={title} onClose={onClose} buttons={[{ label: t('office.refuse'), primary: !deleteCin, destructive: deleteCin, disabled: busy, onClick: send }, { label: t('add.cancel'), onClick: onClose }]}>
       <div className="o-field o-pt-reason">
         <label className="o-field__label" htmlFor={id}>
           {t('office.reason')}
@@ -190,6 +191,9 @@ function SheetDetail({ row }: { row: { id: string; projectId: string; projectNam
   const q = useOp(attendanceSheetGet, { projectId: row.projectId, workDate: row.workDate });
   const d = useDecision(true);
   const [rejecting, setRejecting] = useState(false);
+  // the server's four-eyes rule covers validating only (0080): once it refused, Valider stays off; Refuser stays
+  const [mine, setMine] = useState(false);
+  if (d.refusal === 'self' && !mine) setMine(true);
   // C4: a day of a validated sheet corrected (attendance.day_correct, PIN)
   const [correcting, setCorrecting] = useState<DayRow | null>(null);
   const crumbs = useCrumbs(`${row.projectName} · ${dayLabel(row.workDate, i18n.language)}`, ['s', 'p', 'd']);
@@ -283,7 +287,7 @@ function SheetDetail({ row }: { row: { id: string; projectId: string; projectNam
         </p>
         {sheet.status === 'signe' && (
           <div className="o-pt-detail__buttons">
-            <button type="button" className="o-btn o-btn--primary o-pt-big" disabled={d.busy} onClick={() => void d.run(() => client.callOp(attendanceSheetValidate, { sheetId: sheet.id }), t('office.validated'), () => undefined)}>
+            <button type="button" className="o-btn o-btn--primary o-pt-big" disabled={d.busy || mine} onClick={() => void d.run(() => client.callOp(attendanceSheetValidate, { sheetId: sheet.id }), t('office.validated'), () => undefined)}>
               {t('office.validate')}
             </button>
             <button
@@ -299,7 +303,7 @@ function SheetDetail({ row }: { row: { id: string; projectId: string; projectNam
             </button>
           </div>
         )}
-        {!rejecting && <RefusalLine refusal={d.refusal} />}
+        {!rejecting && <RefusalLine refusal={d.refusal ?? (mine && sheet.status === 'signe' ? 'self' : null)} />}
       </div>
     );
   }
@@ -515,7 +519,7 @@ function AcceptDialog({ p, onClose }: { p: ProposalRow; onClose: () => void }) {
             <option value="">{t('add.noTrade')}</option>
             {[...new Set([...(p.trade && !(WORKER_TRADES as readonly string[]).includes(p.trade) ? [p.trade] : []), ...WORKER_TRADES])].map((w) => (
               <option key={w} value={w}>
-                {w}
+                {tradeLabel(w)}
               </option>
             ))}
           </select>,
@@ -575,7 +579,7 @@ export function ProposalsPage() {
               <FacePhoto path={p.facePhotoPath} name={p.displayName} size="lg" />
               <div className="o-pt-proposal__text">
                 <h3 className="o-pt-face__name">{p.displayName}</h3>
-                <p className="o-pt-face__trade">{[p.trade, p.projectName].filter(Boolean).join(' · ')}</p>
+                <p className="o-pt-face__trade">{[tradeLabel(p.trade), p.projectName].filter(Boolean).join(' · ')}</p>
                 {cin && <p className="o-pt-muted">{t('office.cinTyped', { cin })}</p>}
                 {note && <p className="o-pt-muted">{note}</p>}
                 <p className="o-pt-muted">{p.proposedAtLocal ? t('office.proposedByAt', { name: p.proposedByName ?? '', at: wallClock(p.proposedAtLocal) }) : t('office.proposedBy', { name: p.proposedByName ?? '' })}</p>
@@ -752,7 +756,7 @@ export function MonthPage() {
                 <td className="o-list__cell" data-label={t('col.worker')}>
                   <span className="o-pt-month__who">
                     <span className="o-pt-face__name">{r.displayName}</span>
-                    <span className="o-pt-muted">{[r.trade, t(`kind.${r.workerKind}`)].filter(Boolean).join(' · ')}</span>
+                    <span className="o-pt-muted">{[tradeLabel(r.trade), t(`kind.${r.workerKind}`)].filter(Boolean).join(' · ')}</span>
                   </span>
                 </td>
                 {employees && (

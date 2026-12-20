@@ -10,8 +10,9 @@ import { useLayoutEffect, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useOp } from '../../api/query';
 import { LOCALE } from '../../i18n';
+import { Shape } from '../../mosaid/Shape';
 import { useAction } from '../../shell/ActionPage';
-import type { ViewProps } from '../../shell/context';
+import { useLabel, type ViewProps } from '../../shell/context';
 import { NotApplied, unappliedFacets } from '../analysis/NotApplied';
 import type { CalendarViewDef } from '../analysis/types';
 import { dayKey } from '../chatter/time';
@@ -44,12 +45,17 @@ export function CalendarView({ action }: ViewProps) {
 function CalendarScreen({ def }: { def: AnyCal }) {
   const { t } = useTranslation('views');
   const a = useAction();
+  const label = useLabel();
+  const phone = usePhone();
+  // phone: the day whose records are listed under the grid
   // today's date once per screen (Casablanca); the clock does not move while the calendar is open
   const [today] = useState(() => dayKey(new Date().toISOString()));
   const [scale, setScale] = useState<Scale>('month');
   const [day, setDay] = useState(today);
   const [weekends, setWeekends] = useState(true);
   const [sidebar, setSidebar] = useState(true);
+  // phone: the day whose records are listed under the grid
+  const [picked, setPicked] = useState(today);
 
   // the op takes the list's filters and search (0057, same condition as the list); a group-by cannot be drawn
   const filters = filtersInForce(def.search, a.state).filter((f) => def.opFilters.includes(f));
@@ -85,6 +91,8 @@ function CalendarScreen({ def }: { def: AnyCal }) {
       <>
         {shown.map((r) => (
           <button key={def.rowId(r)} type="button" className="o-cal__event" data-tone={def.tone(r)} onClick={() => open(r)}>
+            {def.status(r).s && <Shape s={def.status(r).s!} />}
+            <span className="o-sr-only">{label(def.status(r).labelKey)} </span>
             {def.label(r)}
           </button>
         ))}
@@ -102,6 +110,32 @@ function CalendarScreen({ def }: { def: AnyCal }) {
     </span>
   );
   const shownDays = (week: string[]) => (weekends ? week : week.slice(0, 5));
+  // one row per status among the records drawn (the key, and a phone day's marks)
+  const statuses = (list: unknown[]) => [...new Map(list.map((r) => [def.status(r).labelKey, r])).values()];
+  const swatch = (r: unknown) => (
+    <span key={def.status(r).labelKey} className="o-cal__swatch" data-tone={def.tone(r)}>
+      {def.status(r).s && <Shape s={def.status(r).s!} />}
+    </span>
+  );
+  // a phone column is too narrow for names: each day is one button (count and status marks), its records below
+  const compact = phone && (scale === 'month' || scale === 'week');
+  const summary = (d: string) => {
+    const list = byDay.get(d) ?? [];
+    if (list.length === 0) return null;
+    const marks = statuses(list);
+    return (
+      <button
+        type="button"
+        className="o-cal__summary"
+        aria-pressed={picked === d}
+        aria-label={`${dayTitle.format(noon(d))} : ${list.length} (${marks.map((r) => label(def.status(r).labelKey)).join(', ')})`}
+        onClick={() => setPicked(d)}
+      >
+        <span className="o-cal__count">{list.length}</span>
+        <span className="o-cal__marks">{marks.map(swatch)}</span>
+      </button>
+    );
+  };
 
   let grid;
   if (err) grid = <ErrorState error={err} onRetry={() => void Promise.all(qs.map((q) => q.refetch()))} />;
@@ -121,7 +155,7 @@ function CalendarScreen({ def }: { def: AnyCal }) {
     const cols = scale === 'day' ? [day] : null;
     const head = cols ?? shownDays(weeks[0]!);
     grid = (
-      <div ref={setGridEl} className="o-cal__grid" data-scale={scale} data-cols={head.length}>
+      <div ref={setGridEl} className="o-cal__grid" data-scale={scale} data-cols={head.length} data-compact={compact || undefined}>
         <div className="o-cal__head" role="row">
           {head.map((d) => (
             <div key={d} className="o-cal__day-head" role="columnheader">
@@ -139,7 +173,7 @@ function CalendarScreen({ def }: { def: AnyCal }) {
                   </span>
                 )}
                 {dayNumber(d, scale === 'month' && d.slice(0, 7) !== day.slice(0, 7))}
-                <div className="o-cal__events">{chips(d, scale !== 'month')}</div>
+                {compact ? summary(d) : <div className="o-cal__events">{chips(d, scale !== 'month')}</div>}
               </div>
             ))}
           </div>
@@ -147,6 +181,21 @@ function CalendarScreen({ def }: { def: AnyCal }) {
       </div>
     );
   }
+
+  const drawn = scale === 'year' || err ? [] : statuses(scale === 'day' ? (byDay.get(day) ?? []) : rows);
+  const inGrid = compact && !err && (scale === 'month' ? monthGrid(day).flat() : Array.from({ length: 7 }, (_, i) => addDays(startOfWeek(day), i))).includes(picked);
+  const pickedRows = inGrid ? (byDay.get(picked) ?? []) : [];
+
+  const key = drawn.length > 0 && (
+    <ul className="o-cal__key" aria-label={t('calendar.key')}>
+      {drawn.map((r) => (
+        <li key={def.status(r).labelKey}>
+          {swatch(r)}
+          {label(def.status(r).labelKey)}
+        </li>
+      ))}
+    </ul>
+  );
 
   return (
     <div className="o-view o-calendar-view">
@@ -198,6 +247,8 @@ function CalendarScreen({ def }: { def: AnyCal }) {
         {/* in the toolbar, so the grid keeps its place (G-17) */}
         <NotApplied def={def.search} ids={unapplied} />
         {truncated && <p className="o-not-applied">{t('calendar.truncated')}</p>}
+        {/* wider than a phone: in the toolbar too, a row under the grid left no room for a chip in a month cell (631px high) */}
+        {!phone && key}
         <button type="button" className="o-cal__sidebar-btn" aria-pressed={sidebar} aria-label={t('calendar.sidebar')} title={t('calendar.sidebar')} onClick={() => setSidebar(!sidebar)}>
           <SidebarIcon />
         </button>
@@ -205,6 +256,25 @@ function CalendarScreen({ def }: { def: AnyCal }) {
       <div className="o-content o-cal">
         <div className="o-cal__main" aria-busy={pending || undefined}>
           {grid}
+          {phone && key}
+          {compact && !err && !pending && (
+            <section className="o-cal__list" aria-live="polite">
+              {pickedRows.length === 0 ? (
+                drawn.length > 0 && <p>{t('calendar.pickDay')}</p>
+              ) : (
+                <>
+                  <h3>{dayTitle.format(noon(picked))}</h3>
+                  {pickedRows.map((r) => (
+                    <button key={def.rowId(r)} type="button" className="o-cal__row" onClick={() => open(r)}>
+                      {swatch(r)}
+                      <span className="o-cal__row-label">{def.label(r)}</span>
+                      <span className="o-cal__row-status">{label(def.status(r).labelKey)}</span>
+                    </button>
+                  ))}
+                </>
+              )}
+            </section>
+          )}
         </div>
         {sidebar && (
           <aside className="o-cal__sidebar">
@@ -214,6 +284,18 @@ function CalendarScreen({ def }: { def: AnyCal }) {
       </div>
     </div>
   );
+}
+
+/** Under 48em (as calendar.css). */
+function usePhone(): boolean {
+  const [query] = useState(() => (typeof window.matchMedia === 'function' ? window.matchMedia('(width < 48em)') : null));
+  const [phone, setPhone] = useState(query?.matches ?? false);
+  useLayoutEffect(() => {
+    const on = () => setPhone(query?.matches ?? false);
+    query?.addEventListener('change', on);
+    return () => query?.removeEventListener('change', on);
+  }, [query]);
+  return phone;
 }
 
 /** Chip lines that fit in one month cell, measured on the first cell and kept up to date on resize. */

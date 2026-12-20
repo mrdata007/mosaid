@@ -84,7 +84,8 @@ test.describe('Connecteurs IA — autorisation', () => {
   test('expired request -> the plain sentence', async ({ page }) => {
     await open(page, { request: failAnswer(404, 'not_found') });
     await expect(page.getByRole('alert')).toHaveText('Cette demande a expiré. Recommencez depuis Claude / ChatGPT.');
-    await expect(page.getByRole('button')).toHaveCount(0);
+    // the only button on a dead end is the language switch
+    await expect(page.getByRole('button')).toHaveText(['العربية']);
     await settle(page);
     await expect(page).toHaveScreenshot('connecteurs-expired.png');
   });

@@ -263,9 +263,31 @@ html[data-customer] .o-verif .o-dialog .o-btn,
   min-inline-size: min(calc(5 * var(--mo-s-11)), 70vw);
 }
 
+.o-verif-dialog__name {
+  font-weight: var(--mo-weight-bold);
+  overflow-wrap: anywhere;
+}
+
+.o-verif-dialog__amount {
+  display: grid;
+  gap: var(--mo-s-2);
+}
+
+.o-verif-dialog__amount .mo-money {
+  font-size: var(--mo-text-title-mobile);
+  font-variant-numeric: tabular-nums;
+  font-weight: var(--mo-weight-bold);
+  justify-self: start;
+}
+
 .o-verif__identity .o-list__cell,
 .o-verif__lines .o-list__cell {
   white-space: normal;
+}
+
+/* C44: the sheet breaks anywhere; the identity labels ("N° CNSS") wrap between words only. */
+.o-verif__identity th.o-list__cell {
+  overflow-wrap: normal;
 }
 
 /* W10b Marchés subjects (M-MP-12): the file on the left, the price schedule on the right (stacked on a phone). */
@@ -296,6 +318,18 @@ html[data-customer] .o-verif .o-dialog .o-btn,
 .o-verif__papers,
 .o-verif__bpu {
   inline-size: 100%;
+}
+
+/* C7: the checker must tell the price lines apart. Columns follow their content and words wrap between words (the
+   sheet breaks anywhere; numbers stay whole). What is still too wide on a phone scrolls in .mo-tfit. */
+.o-list.o-verif__bpu {
+  table-layout: auto;
+  overflow-wrap: break-word;
+}
+
+.o-list.o-verif__bpu th,
+.o-list.o-verif__bpu td:not([data-num]) {
+  white-space: normal;
 }
 
 .o-verif__paper {

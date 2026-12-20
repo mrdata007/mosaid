@@ -1,7 +1,7 @@
 // A small partner picker for dialogs (a customer or a supplier by name): the matches of what was typed, 2 characters at
 // least, a few rows (customers.list / suppliers.list name search). The words are the caller's (its own catalogue).
 import { customersList, suppliersList } from '@erp/contract';
-import { useId } from 'react';
+import { useId, type ReactNode } from 'react';
 import { useOp } from '../api/query';
 
 export interface Partner {
@@ -30,7 +30,8 @@ export interface PartnerPickerLabels {
   failed: string;
 }
 
-/** invalid / describedBy (FW1): the field in error, tied to the caller's message (aria-invalid, aria-describedby). */
+/** invalid / describedBy (FW1): the field in error, tied to the caller's message (aria-invalid, aria-describedby).
+ * error: that message, drawn right under the input. */
 export function PartnerPicker({
   side,
   text,
@@ -39,6 +40,7 @@ export function PartnerPicker({
   labels,
   invalid = false,
   describedBy,
+  error,
 }: {
   side: PartnerSide;
   text: string;
@@ -47,6 +49,7 @@ export function PartnerPicker({
   labels: PartnerPickerLabels;
   invalid?: boolean;
   describedBy?: string | undefined;
+  error?: ReactNode;
 }) {
   const id = useId();
   const search = usePartnerSearch(side, text);
@@ -57,6 +60,7 @@ export function PartnerPicker({
       </label>
       <div className="o-field__value">
         <input id={id} className="o-field__input" type="search" value={text} placeholder={labels.placeholder} aria-invalid={invalid || undefined} aria-describedby={describedBy} onChange={(e) => onText(e.target.value)} />
+        {error}
         {search.pending && <p role="status">{labels.loading}</p>}
         {search.error && <p role="alert">{labels.failed}</p>}
         {search.on && !search.pending && !search.error && search.rows.length === 0 && <p className="o-dialog__text">{labels.none}</p>}

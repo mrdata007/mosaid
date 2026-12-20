@@ -119,6 +119,24 @@
   flex: 1 1 10em;
 }
 
+/* dead ends (request over, not this browser or account): a picture, the sentence, one way on */
+.mo-consent__picture {
+  display: block;
+  inline-size: 72px;
+  block-size: 72px;
+  margin: 0 auto var(--mo-s-5);
+  color: var(--o-color-primary);
+}
+
+a.mo-consent__next,
+a.mo-consent__next:hover {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--o-color-on-primary);
+  text-decoration: none;
+}
+
 @media (width <= 480px) {
   .mo-consent {
     padding: var(--mo-s-3);

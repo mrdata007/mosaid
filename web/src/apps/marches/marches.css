@@ -1839,3 +1839,20 @@ html[data-customer] .o-mp-page[data-bureau="page"] {
     }
   }
 }
+
+/* D30: the phone tender card says reference, client, one big amount (the estimate), deadline and step. */
+@media (width < 48em) {
+  .o-list-view[data-list="marches.tenders"] .o-list[data-phone-cards] .o-list__row[data-labelled] {
+    > .o-list__field:is([data-col="object"], [data-col="caution"], [data-col="bid"], [data-col="papers"]) { display: none; }
+    > .o-list__field[data-col="estimate"] .mo-money { font-size: var(--mo-text-xl); font-weight: 700; font-variant-numeric: tabular-nums; }
+  }
+}
+
+/* D33: on the phone caution card the amount is the big figure. */
+@media (width < 48em) {
+  .o-list-view[data-list="marches.guarantees"] .o-list[data-phone-cards] .o-list__row[data-labelled] > .o-list__field[data-col="amount"] .mo-money {
+    font-size: var(--mo-text-xl);
+    font-weight: 700;
+    font-variant-numeric: tabular-nums;
+  }
+}

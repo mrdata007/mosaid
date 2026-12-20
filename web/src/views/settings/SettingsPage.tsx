@@ -5,7 +5,7 @@
 // The views catalogue first (i18n/index.ts): this engine's chunk loads it.
 import '../../i18n/ns/views';
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
+import { type ReactNode, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { ApiFailure } from '../../api/errors';
@@ -51,6 +51,29 @@ function Choices({ box, value, writable, busy, onPick }: { box: SettingBox; valu
   );
 }
 
+/** An `input` box with `presets`: one radio per ready value, the typed field (children) behind "Plus d'options". */
+function Presets({ box, saved, value, busy, open, onPick, children }: { box: SettingBox; saved: string; value: string; busy: boolean; open: boolean; onPick: (v: string) => void; children: ReactNode }) {
+  const { t } = useTranslation('views');
+  const label = useLabel();
+  const presets = box.presets ?? [];
+  return (
+    <>
+      <div className="o-settings__choices" role="radiogroup" aria-label={label(box.labelKey)}>
+        {(presets.includes(saved) ? presets : [saved, ...presets]).map((p) => (
+          <label key={p} className="o-settings__choice">
+            <input type="radio" className="o-settings__radio" name={`setting-${box.id}`} value={p} checked={value === p} disabled={busy} onChange={() => onPick(p)} />
+            <bdi dir="ltr">{box.previewText?.(p) ?? p}</bdi>
+          </label>
+        ))}
+      </div>
+      <details className="o-settings__more" open={open || undefined}>
+        <summary>{t('settings.moreOptions')}</summary>
+        {children}
+      </details>
+    </>
+  );
+}
+
 export function SettingsPage({ def }: { def: SettingsDef }) {
   const { t } = useTranslation('views');
   const label = useLabel();
@@ -79,6 +102,7 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
   const canSave = mayEdit && (values.isPending || hasWritableBox);
   const changed = Object.fromEntries(Object.entries(draft).filter(([k, v]) => values.data?.[k] !== v && !values.blocked?.[k]));
   const changedText = Object.fromEntries(Object.entries(draftText).filter(([k, v]) => values.strings?.[k] !== v));
+  const dirty = Object.keys(changed).length > 0 || Object.keys(changedText).length > 0;
   // a known refusal of save in a plain sentence (SettingsDef.live.errorKeys)
   const failureText = (e: unknown): string | undefined => {
     // an ApiFailure by its code; a refusal of the page itself (nothing sent) by its message
@@ -94,11 +118,6 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
   const askFirst = sections.flatMap((s) => s.boxes).find((b) => b.confirmOn && b.live !== undefined && changed[b.live] === true) ?? null;
 
   async function save(confirmed = false) {
-    if (Object.keys(changed).length === 0 && Object.keys(changedText).length === 0) {
-      discard();
-      toast.success(t('form.saved'));
-      return;
-    }
     for (const box of sections.flatMap(s => s.boxes)) {
       if (box.input && box.input in changedText && box.validateText?.(changedText[box.input]!)) {
         document.getElementById('setting-' + box.id)?.focus();
@@ -171,7 +190,7 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
                   {/* Ali 2026-12-17: the box's description opens from the "i" after its title (views/info/InfoHint);
                       warnings and notes below stay written */}
                   <div className="o-settings__head">
-                    <label className="o-settings__title" htmlFor={b.checkbox !== false || (bureau && writable && b.input && !b.options) ? `setting-${b.id}` : undefined}>
+                    <label className="o-settings__title" htmlFor={b.checkbox !== false || (bureau && writable && b.input && !b.options && !b.presets) ? `setting-${b.id}` : undefined}>
                       {label(b.labelKey)}
                       {b.help && (!b.descKey || b.descAlways) && <span className="o-settings__help" aria-hidden="true" />}
                     </label>
@@ -189,30 +208,44 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
                   )}
                   {b.input !== undefined &&
                     b.options === undefined &&
-                    (writable ? (
-                      <input
-                        id={'setting-' + b.id}
-                        aria-invalid={!!problem || undefined}
-                        aria-describedby={problem ? 'error-' + b.id : describedBy || undefined}
-                        className="o-field__input o-settings__input"
-                        dir="ltr"
-                        aria-label={label(b.labelKey)}
-                        value={draftText[b.input] ?? values.strings?.[b.input] ?? ''}
-                        disabled={busy}
-                        onChange={(e) => setDraftText({ ...draftText, [b.input!]: e.target.value })}
-                      />
-                    ) : (
-                      <div className="o-settings__desc o-settings__value">
-                        <bdi dir="ltr">{values.strings?.[b.input] ?? ''}</bdi>
-                      </div>
-                    ))}
-                  {problem && <p className="o-field__error" role="alert" id={'error-' + b.id}>{label(problem)}</p>}
-                  {writable && b.previewText && (
-                    <output htmlFor={'setting-' + b.id} className="o-settings__value" aria-label={bureau ? t('preview.crumb') : undefined}>
-                      {bureau && <span>{t('preview.crumb')}</span>}
-                      <bdi dir="ltr">{b.previewText(typed)}</bdi>
-                    </output>
-                  )}
+                    (() => {
+                      if (!writable) {
+                        const saved = values.strings?.[b.input] ?? '';
+                        return (
+                          <div className="o-settings__desc o-settings__value">
+                            <bdi dir="ltr">{b.previewText ? b.previewText(saved) : saved}</bdi>
+                          </div>
+                        );
+                      }
+                      const field = (
+                        <>
+                          <input
+                            id={'setting-' + b.id}
+                            aria-invalid={!!problem || undefined}
+                            aria-describedby={problem ? 'error-' + b.id : describedBy || undefined}
+                            className="o-field__input o-settings__input"
+                            dir="ltr"
+                            aria-label={label(b.labelKey)}
+                            value={typed}
+                            disabled={busy}
+                            onChange={(e) => setDraftText({ ...draftText, [b.input!]: e.target.value })}
+                          />
+                          {problem && <p className="o-field__error" role="alert" id={'error-' + b.id}>{label(problem)}</p>}
+                          {b.previewText && (
+                            <output htmlFor={'setting-' + b.id} className="o-settings__value" aria-label={bureau ? t('preview.crumb') : undefined}>
+                              {bureau && <span>{t('preview.crumb')}</span>}
+                              <bdi dir="ltr">{b.previewText(typed)}</bdi>
+                            </output>
+                          )}
+                        </>
+                      );
+                      if (!b.presets) return field;
+                      return (
+                        <Presets box={b} saved={values.strings?.[b.input] ?? ''} value={typed} busy={busy} open={!!problem} onPick={(v) => setDraftText({ ...draftText, [b.input!]: v })}>
+                          {field}
+                        </Presets>
+                      );
+                    })()}
                   {b.readOnly && !bureau && <div className="o-settings__desc o-settings__note">{t('settings.readOnly')}</div>}
                   {!b.readOnly && ownerLocked(b) && <div className="o-settings__desc o-settings__note">{t('settings.ownerOnly')}</div>}
                   {!b.readOnly && block && (
@@ -255,7 +288,7 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
 
   const actions = canSave && (
     <>
-      <button type="button" className="o-btn o-btn--primary o-settings__save" disabled={busy} onClick={() => void save()}>
+      <button type="button" className="o-btn o-btn--primary o-settings__save" disabled={busy || !dirty} onClick={() => void save()}>
         {t('settings.save')}
       </button>
       <button type="button" className="o-btn o-btn--secondary o-settings__discard" disabled={busy} onClick={discard}>

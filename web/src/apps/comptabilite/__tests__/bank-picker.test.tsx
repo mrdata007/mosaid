@@ -146,7 +146,7 @@ describe('W4-5 web bank picker dialogs', () => {
 
     const bankSelect = await screen.findByLabelText('Compte bancaire');
     await user.selectOptions(bankSelect, BANK_2);
-    await user.click(screen.getByRole('button', { name: 'Créer un paiement' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer le paiement' }));
 
     expect(recorded).toHaveLength(1);
     expect(recorded[0]).toMatchObject({ method: 'transfer', bankAccountId: BANK_2, amountCentimes: 50_000 });
