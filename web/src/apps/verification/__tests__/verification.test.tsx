@@ -3,7 +3,7 @@
 // customer / supplier ICE, first invoice, company legal, unknown type), Approuver / Refuser with a reason, the
 // server's self-approval refusal said in French, the owner's own approval flagged, network retry = same decision,
 // already_decided, the session history and the systray counter.
-import { checksDecide, checksDecideMany, checksPage, checksWaiting, mePermissions } from '@erp/contract';
+import { checksDecide, checksDecideMany, checksPage, checksWaiting, mePermissions, invoicesGet } from '@erp/contract';
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -664,6 +664,17 @@ describe('review and decide', () => {
     await waitFor(() => expect(calls('checks.decide_company_legal')).toHaveLength(1));
     expect(calls('checks.decide_company_legal')[0]!.input).toEqual({ checkId: CK.company, approve: true, note: null, expectedRev: 1 });
     expect(calls('checks.decide')).toHaveLength(0);
+  });
+
+  it('first invoice: Approuver waits for the invoice read, so the confirm step never lacks the total', async () => {
+    const { user } = renderAt(at(CK.invoice), { first: [failure(invoicesGet, 403, 'forbidden')] });
+    const approve = await screen.findByRole('button', { name: 'Approuver' });
+    expect(approve).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Refuser' })).toBeEnabled();
+    await user.click(await screen.findByRole('button', { name: 'Réessayer' }, { timeout: 5000 }));
+    await waitFor(() => expect(approve).toBeEnabled());
+    await user.click(approve);
+    expect(screen.getByRole('dialog').querySelector('.o-verif-dialog__amount .mo-money')).not.toBeNull();
   });
 
   it('an unknown id: not found', async () => {

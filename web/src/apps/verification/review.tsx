@@ -640,7 +640,7 @@ export function CheckReview({ checkId, asked }: { checkId: string; asked: Waitin
         <div className="o-statusbar__buttons">
           {canDecide && (
             <>
-              <button type="button" className="o-btn o-btn--primary" disabled={decide.busy || changed || selfRefused} onClick={() => (s === 'company_legal' ? void decide.run(true, null) : setApproving(true))}>
+              <button type="button" className="o-btn o-btn--primary" disabled={decide.busy || changed || selfRefused || (s === 'invoice' && !inv.data)} onClick={() => (s === 'company_legal' ? void decide.run(true, null) : setApproving(true))}>
                 {t('review.approve')}
               </button>
               <button type="button" className="o-btn o-btn--secondary" disabled={decide.busy || selfRefused} onClick={() => setRejecting(true)}>
