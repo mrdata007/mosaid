@@ -4,7 +4,7 @@
 #      A new {$VAR} in the Caddyfile that has no default and no dummy value below fails here, by name.
 #   2. The public-site block ({$SITE_DOMAIN}) is served on a local port from landing/ and its headers are
 #      checked: CSP script-src exactly as configured (and every inline script of landing/ is covered by
-#      its hash), CORP same-origin on / and /img/favicon_180.png, cross-origin on /img/email/*, nosniff.
+#      its hash), CORP same-origin on / and /img/favicon_180.png, cross-origin on /img/email/* and /img/whatsapp/*, nosniff.
 #   3. The n8n site block ({$N8N_DOMAIN}) is served in front of a stand-in "n8n" (a second Caddy answering on
 #      n8n:5678 on a throw-away Docker network), through the REAL deploy/caddy/env.sh: from an address that is not
 #      in N8N_ALLOW_IPS the editor and every path but /webhook/* answer 403 (also with an
@@ -101,9 +101,10 @@ hdrs() { curl -s -D - -o /dev/null "http://127.0.0.1:$PORT$1" | tr -d '\r'; }
 # values of header $2 in the saved answer $1 (one line per header line)
 hval() { grep -i "^$2:" "$1" | sed -e 's/^[^:]*: *//' || true; }
 
-for p in / /img/favicon_180.png /img/email/mosaid-logo-white.png; do hdrs "$p" > "$WORK/h$(echo "$p" | tr '/.' '__')"; done
+for p in / /img/favicon_180.png /img/email/mosaid-logo-white.png /img/whatsapp/welcome-fr.png /img/whatsapp/welcome-ar.png; do hdrs "$p" > "$WORK/h$(echo "$p" | tr '/.' '__')"; done
 H_ROOT="$WORK/h_"; H_FAV="$WORK/h_img_favicon_180_png"; H_MAIL="$WORK/h_img_email_mosaid-logo-white_png"
-for f in "$H_ROOT" "$H_FAV" "$H_MAIL"; do head -n 1 "$f" | grep -q ' 200' || { cat "$f" >&2; bad "$(basename "$f"): not HTTP 200 (does the file exist in landing/?)"; }; done
+H_WA_FR="$WORK/h_img_whatsapp_welcome-fr_png"; H_WA_AR="$WORK/h_img_whatsapp_welcome-ar_png"
+for f in "$H_ROOT" "$H_FAV" "$H_MAIL" "$H_WA_FR" "$H_WA_AR"; do head -n 1 "$f" | grep -q ' 200' || { cat "$f" >&2; bad "$(basename "$f"): not HTTP 200 (does the file exist in landing/?)"; }; done
 
 # CORP: exactly one value per path.
 chk_corp() { # file path want
@@ -113,9 +114,11 @@ chk_corp() { # file path want
 chk_corp "$H_ROOT" / same-origin
 chk_corp "$H_FAV" /img/favicon_180.png same-origin
 chk_corp "$H_MAIL" /img/email/mosaid-logo-white.png cross-origin
+chk_corp "$H_WA_FR" /img/whatsapp/welcome-fr.png cross-origin
+chk_corp "$H_WA_AR" /img/whatsapp/welcome-ar.png cross-origin
 
-# X-Content-Type-Options on all three.
-for pair in "$H_ROOT:/" "$H_FAV:/img/favicon_180.png" "$H_MAIL:/img/email/mosaid-logo-white.png"; do
+# X-Content-Type-Options on all checked paths.
+for pair in "$H_ROOT:/" "$H_FAV:/img/favicon_180.png" "$H_MAIL:/img/email/mosaid-logo-white.png" "$H_WA_FR:/img/whatsapp/welcome-fr.png" "$H_WA_AR:/img/whatsapp/welcome-ar.png"; do
   got="$(hval "${pair%%:*}" X-Content-Type-Options)"
   [ "$got" = nosniff ] && ok "X-Content-Type-Options nosniff on ${pair#*:}" || bad "X-Content-Type-Options on ${pair#*:}: expected 'nosniff', got '${got:-<none>}'"
 done

@@ -68,12 +68,48 @@ export interface SendTemplateRequest {
 export interface SendTextRequest {
   toE164: string;
   body: string;
+  /** Opt-in URL preview card in WhatsApp; defaults to false so failure notices never render previews. */
+  previewUrl?: boolean;
 }
+
+export interface SendInteractiveButton {
+  id: string;
+  title: string;
+}
+
+export interface SendInteractiveListRow {
+  id: string;
+  title: string;
+  description?: string;
+}
+
+/** Interactive reply-button or list message payload inside Meta's 24-hour customer service window. */
+export type SendInteractiveRequest =
+  | {
+      kind: 'button';
+      toE164: string;
+      headerImageUrl?: string;
+      body: string;
+      footer?: string;
+      buttons: SendInteractiveButton[];
+    }
+  | {
+      kind: 'list';
+      toE164: string;
+      headerText?: string;
+      body: string;
+      footer?: string;
+      buttonText: string;
+      sectionTitle: string;
+      rows: SendInteractiveListRow[];
+    };
 
 export interface WhatsAppProvider {
   downloadMedia(mediaId: string, maxBytes: number, signal: AbortSignal): Promise<WhatsAppMediaDownload>;
   /** Free-form reply inside the 24-hour customer service window (sales qualification bot). */
   sendText(req: SendTextRequest, signal: AbortSignal): Promise<{ providerMessageId: string }>;
+  /** Optional interactive button/list reply inside the 24-hour customer service window. */
+  sendInteractive?(req: SendInteractiveRequest, signal: AbortSignal): Promise<{ providerMessageId: string }>;
   /** Slice 3 hook for payment reminders — NOT called by Slice 2. */
   sendTemplate(req: SendTemplateRequest, signal: AbortSignal): Promise<{ providerMessageId: string }>;
 }
@@ -87,6 +123,7 @@ export type WhatsAppProviderErrorCode =
   | 'upstream_error'
   | 'invalid_template_request'
   | 'invalid_text_request'
+  | 'invalid_interactive_request'
   | 'aborted';
 
 /** Error carrying a stable code only (never secrets, phone numbers, URLs with tokens, or bodies). */
@@ -102,6 +139,107 @@ const PHONE_NUMBER_ID_RE = /^[0-9]{1,32}$/;
 const E164_RE = /^\+[1-9][0-9]{7,14}$/;
 const TEMPLATE_NAME_RE = /^[a-z0-9_]{1,128}$/;
 const LANG_CODE_RE = /^[a-z]{2}(?:_[A-Z]{2})?$/;
+
+/** Validates a SendInteractiveRequest against Meta Cloud API v21.0 limits and builds the request body. */
+function buildInteractivePayload(req: SendInteractiveRequest): Record<string, unknown> {
+  if (!E164_RE.test(req.toE164)) {
+    throw new WhatsAppProviderError('invalid_interactive_request');
+  }
+  const text = req.body.trim();
+  if (text.length === 0 || text.length > 1024) {
+    throw new WhatsAppProviderError('invalid_interactive_request');
+  }
+  const footer = req.footer !== undefined ? req.footer.trim() : undefined;
+  if (footer !== undefined && footer.length > 60) {
+    throw new WhatsAppProviderError('invalid_interactive_request');
+  }
+
+  if (req.kind === 'button') {
+    const headerImageUrl = req.headerImageUrl !== undefined ? req.headerImageUrl.trim() : undefined;
+    if (headerImageUrl !== undefined && headerImageUrl.length > 0) {
+      let parsed: URL;
+      try {
+        parsed = new URL(headerImageUrl);
+      } catch {
+        throw new WhatsAppProviderError('invalid_interactive_request');
+      }
+      if (parsed.protocol !== 'https:' || parsed.username !== '' || parsed.password !== '') {
+        throw new WhatsAppProviderError('invalid_interactive_request');
+      }
+    }
+    if (!Array.isArray(req.buttons) || req.buttons.length < 1 || req.buttons.length > 3) {
+      throw new WhatsAppProviderError('invalid_interactive_request');
+    }
+    const seenIds = new Set<string>();
+    const buttons = req.buttons.map((b) => {
+      const id = b.id.trim();
+      const title = b.title.trim();
+      if (id.length === 0 || id.length > 256 || title.length === 0 || title.length > 20 || seenIds.has(id)) {
+        throw new WhatsAppProviderError('invalid_interactive_request');
+      }
+      seenIds.add(id);
+      return { type: 'reply', reply: { id, title } };
+    });
+    return {
+      messaging_product: 'whatsapp',
+      to: req.toE164,
+      type: 'interactive',
+      interactive: {
+        type: 'button',
+        ...(headerImageUrl ? { header: { type: 'image', image: { link: headerImageUrl } } } : {}),
+        body: { text },
+        ...(footer ? { footer: { text: footer } } : {}),
+        action: { buttons },
+      },
+    };
+  }
+
+  const headerText = req.headerText !== undefined ? req.headerText.trim() : undefined;
+  if (headerText !== undefined && headerText.length > 60) {
+    throw new WhatsAppProviderError('invalid_interactive_request');
+  }
+  const buttonText = req.buttonText.trim();
+  const sectionTitle = req.sectionTitle.trim();
+  if (buttonText.length === 0 || buttonText.length > 20 || sectionTitle.length === 0 || sectionTitle.length > 24) {
+    throw new WhatsAppProviderError('invalid_interactive_request');
+  }
+  if (!Array.isArray(req.rows) || req.rows.length < 1 || req.rows.length > 10) {
+    throw new WhatsAppProviderError('invalid_interactive_request');
+  }
+  const seenRowIds = new Set<string>();
+  const rows = req.rows.map((r) => {
+    const id = r.id.trim();
+    const title = r.title.trim();
+    const description = r.description !== undefined ? r.description.trim() : undefined;
+    if (
+      id.length === 0 ||
+      id.length > 200 ||
+      title.length === 0 ||
+      title.length > 24 ||
+      (description !== undefined && description.length > 72) ||
+      seenRowIds.has(id)
+    ) {
+      throw new WhatsAppProviderError('invalid_interactive_request');
+    }
+    seenRowIds.add(id);
+    return { id, title, ...(description ? { description } : {}) };
+  });
+  return {
+    messaging_product: 'whatsapp',
+    to: req.toE164,
+    type: 'interactive',
+    interactive: {
+      type: 'list',
+      ...(headerText ? { header: { type: 'text', text: headerText } } : {}),
+      body: { text },
+      ...(footer ? { footer: { text: footer } } : {}),
+      action: {
+        button: buttonText,
+        sections: [{ title: sectionTitle, rows }],
+      },
+    },
+  };
+}
 
 /** Meta hosts allowed for temporary media download URLs returned by Graph API. */
 function isAllowedMetaMediaUrl(rawUrl: string): boolean {
@@ -279,10 +417,47 @@ export class CloudWhatsAppProvider implements WhatsAppProvider {
       to: req.toE164,
       type: 'text',
       text: {
-        preview_url: false,
+        preview_url: Boolean(req.previewUrl),
         body: text,
       },
     });
+
+    let res: Response;
+    try {
+      res = await this.fetchFn(endpoint, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${this.accessToken}`,
+          'Content-Type': 'application/json',
+        },
+        body,
+        redirect: 'error',
+        signal,
+      });
+    } catch {
+      throw new WhatsAppProviderError(signal.aborted ? 'aborted' : 'upstream_error');
+    }
+
+    if (!res.ok) throw new WhatsAppProviderError('upstream_error', res.status);
+
+    let data: { messages?: Array<{ id?: unknown }> };
+    try {
+      data = (await res.json()) as { messages?: Array<{ id?: unknown }> };
+    } catch {
+      throw new WhatsAppProviderError('upstream_error');
+    }
+    const id = data.messages?.[0]?.id;
+    if (typeof id !== 'string' || id.length === 0) {
+      throw new WhatsAppProviderError('upstream_error');
+    }
+    return { providerMessageId: id };
+  }
+
+  /** Sends an interactive button or list reply inside Meta's 24-hour customer service window. */
+  async sendInteractive(req: SendInteractiveRequest, signal: AbortSignal): Promise<{ providerMessageId: string }> {
+    const payload = buildInteractivePayload(req);
+    const endpoint = new URL(`${this.phoneNumberId}/messages`, META_GRAPH_BASE_URL);
+    const body = JSON.stringify(payload);
 
     let res: Response;
     try {
@@ -378,6 +553,7 @@ export class FakeWhatsAppProvider implements WhatsAppProvider {
   private readonly downloadFailures = new Map<string, WhatsAppProviderErrorCode>();
   readonly downloadCalls: Array<{ mediaId: string; maxBytes: number }> = [];
   readonly sentTexts: SendTextRequest[] = [];
+  readonly sentInteractives: SendInteractiveRequest[] = [];
   readonly sentTemplates: SendTemplateRequest[] = [];
   private seq = 0;
 
@@ -435,9 +611,23 @@ export class FakeWhatsAppProvider implements WhatsAppProvider {
     if (!E164_RE.test(req.toE164) || text.length === 0 || text.length > 4096) {
       throw new WhatsAppProviderError('invalid_text_request');
     }
-    this.sentTexts.push({ toE164: req.toE164, body: text });
+    this.sentTexts.push({
+      toE164: req.toE164,
+      body: text,
+      ...(req.previewUrl !== undefined ? { previewUrl: req.previewUrl } : {}),
+    });
     this.seq += 1;
     return { providerMessageId: `wamid.fake.text.${this.seq}` };
+  }
+
+  async sendInteractive(req: SendInteractiveRequest, signal: AbortSignal): Promise<{ providerMessageId: string }> {
+    if (signal.aborted) {
+      throw new WhatsAppProviderError('aborted');
+    }
+    buildInteractivePayload(req);
+    this.sentInteractives.push(req);
+    this.seq += 1;
+    return { providerMessageId: `wamid.fake.interactive.${this.seq}` };
   }
 
   async sendTemplate(req: SendTemplateRequest, signal: AbortSignal): Promise<{ providerMessageId: string }> {

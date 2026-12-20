@@ -79,10 +79,11 @@
 	header @html Cache-Control "no-cache"
 	@files not path / *.html */
 	header @files Cache-Control "public, max-age=86400"
-	# Logos used in Mosaid emails (Brevo): mail apps load them from other origins, so this path alone is
-	# cross-origin. Inline path matcher = sorted before the plain header block above, which only fills CORP
-	# when absent ("?").
+	# Logos used in Mosaid emails (Brevo) and WhatsApp welcome banners (Meta Cloud API): external clients
+	# load them from other origins, so these paths alone are cross-origin. Inline path matchers are sorted
+	# before the plain header block above, which only fills CORP when absent ("?").
 	header /img/email/* Cross-Origin-Resource-Policy "cross-origin"
+	header /img/whatsapp/* Cross-Origin-Resource-Policy "cross-origin"
 	file_server
 }
 
