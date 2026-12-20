@@ -7,7 +7,7 @@ export const HOME_DOMAINS = [
   { id: 'stock', hue: 'blue', apps: ['achats', 'inventaire', 'fabrication'] },
   { id: 'work', hue: 'pink', apps: ['projet', 'chantiers', 'poste'] },
   { id: 'team', hue: 'violet', apps: ['employes', 'paie', 'pointage'] },
-  { id: 'office', hue: 'slate', apps: ['inbox', 'documents', 'verification', 'parametres'] },
+  { id: 'office', hue: 'slate', apps: ['inbox', 'capture', 'documents', 'verification', 'parametres'] },
 ] as const satisfies readonly { id: string; hue: AppHue; apps: readonly string[] }[];
 
 /** Up to this many tiles stay in one list: headings over one or two tiles would only add reading. */
