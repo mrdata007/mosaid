@@ -62,7 +62,8 @@ describe('FW2 MOS-UX-007: a duplicate supplier number', () => {
   it('the saved draft says which bill already carries the number, with a link to it and the way out', async () => {
     const { user, router } = renderAt(`${BILLS}/${DUPLICATE_BILLS.draft}`);
     const notice = await screen.findByTestId('bill-duplicate');
-    expect(notice).toHaveTextContent('Ce numéro existe déjà : facture 2026/0002 du 06/10/2026, 2 400,00 DH.');
+    expect(notice).toHaveTextContent('Ce numéro existe déjà : facture 2026/0002 du 06/10/2026, 2 400,00 DH, comptabilisée.');
+    expect(notice).toHaveTextContent('Corrigez le numéro, ou annulez cette facture.');
     await user.click(within(notice).getByRole('link', { name: 'Ouvrir la facture' }));
     await waitFor(() => expect(router.state.location.pathname).toBe(`${BILLS}/${billId(7)}`));
   });

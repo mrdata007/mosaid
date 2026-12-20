@@ -114,6 +114,7 @@ export function BillDuplicateNotice({ rec }: { rec: { id: string; kind: BillRow[
   return (
     <div className="o-form-banner" role="alert" data-tone="danger" data-testid="bill-duplicate">
       <p>{t('bills.duplicate.notice', { bill: billLabel(first) })}</p>
+      <p>{t('bills.duplicate.way')}</p>
       <Link className="o-btn o-btn--secondary" to={`${BILL_PATH}/${first.id}`}>
         {t('bills.duplicate.open')}
       </Link>

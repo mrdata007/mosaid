@@ -826,8 +826,8 @@
     "duplicate": {
       "title": "Numéro de facture déjà comptabilisé",
       "body": "Ce numéro existe déjà. Rien n'a été enregistré.",
-      "notice": "Ce numéro existe déjà : facture {{bill}}.",
-      "way": "Corrigez le numéro, ou annulez la facture.",
+      "notice": "Ce numéro existe déjà : facture {{bill}}, comptabilisée.",
+      "way": "Corrigez le numéro, ou annulez cette facture.",
       "open": "Ouvrir la facture",
       "which": "C'est la facture {{bill}}.",
       "dated": "du {{date}}",
