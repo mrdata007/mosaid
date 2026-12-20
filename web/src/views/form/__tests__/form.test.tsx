@@ -625,6 +625,17 @@ describe('form: line inputs have non-empty id and name attributes (BUG-038)', ()
 });
 
 describe('form: phone action bar (B12)', () => {
+  it('a draft quote keeps "Confirmer" in the bar, not under "Actions"', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('48em'), media: query, addEventListener: () => {}, removeEventListener: () => {} }));
+    try {
+      renderForm(path(), [demoQuote('draft')]);
+      const confirm = await screen.findByRole('button', { name: 'Confirmer' });
+      expect(confirm.closest('.o-statusbar__buttons')).not.toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('keeps the pinned button and one other; the rest are in "Actions" and still work', async () => {
     vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('48em'), media: query, addEventListener: () => {}, removeEventListener: () => {} }));
     try {
