@@ -4,10 +4,10 @@ import { isStringArray, readPref, writePref } from '../lib/prefs';
 /** One row on a phone. */
 export const RECENT_MAX = 3;
 
-export const readRecent = (): string[] => readPref(`home.recent.favorites`, [], isStringArray);
+export const readRecent = (): string[] => readPref(`home.recent`, [], isStringArray);
 
 export function rememberApp(id: string): void {
-  writePref(`home.recent.favorites`, [id, ...readRecent().filter((x) => x !== id)].slice(0, RECENT_MAX * 2));
+  writePref(`home.recent`, [id, ...readRecent().filter((x) => x !== id)].slice(0, RECENT_MAX * 2));
 }
 
 const tilesOf = (root: Element) => Array.from(root.querySelectorAll<HTMLAnchorElement>('a.o-app'));

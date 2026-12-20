@@ -44,16 +44,16 @@ const recentLinks = () => Array.from(document.querySelectorAll('[aria-labelledby
 
 describe('Home recents (F10)', () => {
   it('shows the last apps opened, newest first, only those still allowed', async () => {
-    localStorage.setItem('mosaid.v1.home.recent.favorites', JSON.stringify(['paie', 'crm']));
+    localStorage.setItem('mosaid.v1.home.recent', JSON.stringify(['paie', 'crm']));
     await renderHome();
     expect(screen.getByRole('heading', { name: 'Récents' })).toBeInTheDocument();
     expect(recentLinks()).toEqual(['crm']);
     fireEvent.click(tiles().find((a) => a.getAttribute('href')!.startsWith('/a/achats/'))!);
-    expect(JSON.parse(localStorage.getItem('mosaid.v1.home.recent.favorites')!)).toEqual(['achats', 'paie', 'crm']);
+    expect(JSON.parse(localStorage.getItem('mosaid.v1.home.recent')!)).toEqual(['achats', 'paie', 'crm']);
   });
 
   it('adds no row on a short grid', async () => {
-    localStorage.setItem('mosaid.v1.home.recent.favorites', JSON.stringify(['ventes']));
+    localStorage.setItem('mosaid.v1.home.recent', JSON.stringify(['ventes']));
     await renderHome(APPS.slice(0, 3));
     expect(document.querySelector('[aria-labelledby="o-home-recent"]')).toBeNull();
   });
