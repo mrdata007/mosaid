@@ -487,11 +487,14 @@ html[data-customer] .o-home__search,
 html[data-customer] .o-home__talk,
 html[data-customer] .o-home__group { inline-size: 100%; }
 @media (width < 48em) {
+  /* the camera button's box too: left at the desktop 818px it ran off a phone screen, label out of sight */
   .o-home__search,
   .o-home__talk,
+  .o-home__scan,
   .o-home__group { inline-size: auto; margin-inline: var(--o-cp-pad-inline); }
   html[data-customer] .o-home__search,
   html[data-customer] .o-home__talk,
+  html[data-customer] .o-home__scan,
   html[data-customer] .o-home__group { margin-inline: 0; }
 }
 
