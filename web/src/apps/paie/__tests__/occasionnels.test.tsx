@@ -170,7 +170,7 @@ describe('Paiements occasionnels', { timeout: 60_000 }, () => {
 
   it('2027 cites the article under loi de finances 2027', async () => {
     renderAt('/a/paie/occasionnels?y=2027');
-    expect(await screen.findByText(/CGI, art\. 73-II-F-13°/, {}, T)).toBeInTheDocument();
+    expect(await screen.findByText(/art\. 73-II-G-1° et 247-XXXXVIII/, {}, T)).toBeInTheDocument();
   });
 
   it('keeps numbered reversals in history and removes only discarded unconfirmed drafts from the list', async () => {

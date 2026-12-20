@@ -9,8 +9,9 @@
 --   * art. 59-I-A (p. 9544): frais professionnels 45 %, capped at 35 000 a year (the 35 % / 25 % rates are gone; the
 --     two rate keys of the row are both 4500, so the threshold no longer changes anything).
 --   * art. 74-I (p. 9545): 700 a year per person, at most 4 200. Art. 74-II refers to the exempt band: 60 000.
---   * art. 247-XXXXVIII (p. 9555): the 30 % withholding of art. 73-II is 28 % in 2027 (26 % in 2028), now art.
---     73-II-F-13° for people who are not permanent staff; it still does not discharge them.
+--   * art. 247-XXXXVIII (p. 9555): the 30 % withholding of art. 73-II-G is 28 % in 2027 (26 % in 2028); it still does
+--     not discharge people who are not permanent staff. The renumbered art. 73-II only applies from 2031
+--     (art. 7-IV-10, p. 9567), so 73-II-G-1° is still the article cited.
 -- NOT CHANGED by any line of the BO we read, or outside a finance law (CNSS, AMO, TFP, SMIG, Code du travail, arrêté
 -- 1314-25): copied from the row in force on 2026-12-31 and marked source_status = 'carried_over'. Each keeps the source
 -- of its 2026 row, which says nothing about 2027.
@@ -34,7 +35,7 @@ SELECT v.code, DATE '2027-01-01', DATE '2027-12-31', v.value::jsonb,
     ('payroll.family_reduction',
       '{"annual_per_person_centimes":70000,"annual_cap_centimes":420000,"maximum_people":6,"child_max_age":27,"qualifying_disability_waives_age_limit":true,"child_annual_income_limit_centimes":6000000,"effective_months_after_change":1,"source_status":"confirmed"}'),
     ('payroll.occasional_withholding',
-      '{"rate_bp":2800,"base":"gross_without_deduction","liberatory":false,"articles":"CGI art. 58-II-C, art. 73-II-F-13°, art. 247-XXXXVIII","source_status":"confirmed"}')
+      '{"rate_bp":2800,"base":"gross_without_deduction","liberatory":false,"articles":"CGI art. 58-II-C, art. 73-II-G-1°, art. 247-XXXXVIII","source_status":"confirmed"}')
   ) AS v (code, value);
 
 INSERT INTO public.legal_parameters (code, valid_from, valid_to, value, source_url, source_date)

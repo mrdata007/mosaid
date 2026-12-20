@@ -135,8 +135,8 @@ export function voucherPdf(p: Payment, lang: Lang, creationDate: Date): Promise<
   if (lang === 'fr') line(`Arrêté le présent reçu à la somme nette de ${p.netWordsFr}.`, 10, false, 8);
   if (p.status === 'annule' && p.cancelReason) pair(pick(lang, 'reason'), p.cancelReason);
   y += 6;
-  // Loi de finances 2027 renumbered art. 73-II from 1 January 2027.
-  line(pick(lang, 'law').replace('{article}', p.paidOn >= '2027-01-01' ? '73-II-F-13°' : '73-II-G-1°'), 8, false, 18);
+  // From 2027 the rate comes from the transitional art. 247-XXXXVIII, on top of art. 73-II-G-1°.
+  line(pick(lang, 'law').replace('{article}', p.paidOn >= '2027-01-01' ? '73-II-G-1° et 247-XXXXVIII' : '73-II-G-1°'), 8, false, 18);
   // Two signature boxes.
   const bw = (W - 20) / 2;
   const boxes = rtl ? [pick(lang, 'payer'), pick(lang, 'received')].reverse() : [pick(lang, 'payer'), pick(lang, 'received')];
