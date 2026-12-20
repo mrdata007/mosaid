@@ -65,6 +65,9 @@ test.describe('E-10 employee form', () => {
     await page.getByRole('textbox', { name: 'N° de CIN' }).fill('BK998877');
     await settle(page);
     await expect(page).toHaveScreenshot('employes-form-prive.png');
+    // The labelled save button's cloud stays an icon: it once grew to fill the pinned phone button.
+    const saveIcon = await page.getByRole('button', { name: 'Enregistrer' }).locator('svg').boundingBox();
+    expect(saveIcon!.height).toBeLessThanOrEqual(32);
     await page.getByRole('button', { name: 'Enregistrer' }).click();
     await expect(page.getByText('Enregistré. La CIN et le n° CNSS sont envoyés au Vérificateur.')).toBeVisible();
     expect(seen.filter((r) => r.path === '/v1/op/workers.save').map((r) => r.body)).toEqual([{ id: workerId(1), idNumber: 'BK998877', dayRateCentimes: 26_000 }]);

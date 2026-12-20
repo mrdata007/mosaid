@@ -64,6 +64,14 @@
   flex-wrap: wrap;
 }
 
+/* The labelled save button keeps an icon-sized cloud in every app: without a size the svg fills the button
+   (the employee form's pinned Enregistrer on phone drew a cloud as tall as a third of the screen). */
+.o-form-dirty > .o-btn svg {
+  flex: none;
+  inline-size: var(--o-icon);
+  block-size: var(--o-icon);
+}
+
 .o-form-crumbs__current {
   min-inline-size: 0;
   overflow: hidden;
