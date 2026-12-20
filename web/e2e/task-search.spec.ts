@@ -67,10 +67,16 @@ for (const lang of ['fr', 'ar'] as const) {
     await checkCards();
   });
 
-  test('Mosaid IA leaves the rail footer and launcher clear after a drag · ' + lang, async ({ page }) => {
+  test('Mosaid IA leaves the rail footer and launcher clear after a drag · ' + lang, async ({ page, isMobile }) => {
     await mockApi(page, { permissions: [...PERMISSION_CODES] });
     await page.goto(`/apps?lang=${lang}`);
     const button = page.locator('.mo-asst-fab');
+    if (isMobile) {
+      // A-07: on a phone the header launcher only, so nothing floats over the launcher to be dragged clear
+      await expect(page.locator('.design-header .o-assistant-shortcut')).toBeInViewport({ ratio: 1 });
+      await expect(button).toBeHidden();
+      return;
+    }
     const root = page.locator('.mo-asst-root');
     await expect(button).toBeVisible();
     await expect(root).toHaveAttribute('data-side', 'end');
