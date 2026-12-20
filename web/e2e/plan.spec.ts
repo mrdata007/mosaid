@@ -1,9 +1,9 @@
 // Plan 4b Brief W in the built app (plan.status and the refusals answered by invented fixtures): the
 // owner's trial home with the indigo trial bar; an expired (read-only) company: the order PDF still opens, a new
 // customer is refused with the plain sentence; a blocked company: the lock page, /abonnement, sign-out.
-import { aiCreditsStatus, customersCreate } from '@erp/contract';
+import { aiCreditsStatus } from '@erp/contract';
 import { expect, test } from '@playwright/test';
-import { failure, fixture } from '../src/api/transport';
+import { fixture } from '../src/api/transport';
 import { demoPlan } from '../src/apps/fixtures';
 import { FORM_ORDERS } from '../src/apps/ventes/commandes.fixtures';
 import { INVOICES, OFFERS, creditFixture, withOffers } from '../src/plan/__tests__/offers.fixtures';
@@ -79,11 +79,10 @@ test('direct subscription visit keeps the current plan badge and the invoice dat
   expect(await root.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
 });
 
-test('expired (read-only): the red strip; the order PDF still opens; a new customer is refused with the plain sentence', async ({ page }) => {
+test('expired (read-only): the red strip; the order PDF still opens; saving a new customer is greyed with the reason', async ({ page }) => {
   const fileId = '00000000-0000-4000-8000-00000000f12e';
   const seen = await mockApi(page, {
     plan: [demoPlan({ access: 'read_only', daysLeft: -2 })],
-    first: [failure(customersCreate, 403, 'account_read_only')],
     routes: { ...signedIn, [`POST /v1/documents/order/${FORM_ORDERS.open}/pdf`]: { status: 200, body: { fileId, bytes: 900 } } },
   });
   // the PDF tab (a new page of the same browser context) gets a small PDF
@@ -95,17 +94,15 @@ test('expired (read-only): the red strip; the order PDF still opens; a new custo
   const [tab] = await Promise.all([page.waitForEvent('popup'), page.getByRole('menuitem', { name: 'Imprimer' }).click()]);
   await expect.poll(() => tab.url()).toContain(`/v1/files/${fileId}`);
   await tab.close();
-  // Nouveau (a customer): the write is refused by the server; the person reads the sentence, never a code
+  // Nouveau (a customer): the screen greys the write and says why, so nothing is sent (the server's refusal of a
+  // write that slips through is plan.test.tsx's)
   await page.goto('/a/ventes/clients/new');
   await page.getByRole('radio', { name: 'Particulier' }).check();
   await page.getByRole('textbox', { name: 'Nom' }).fill('Hassan K.');
-  await page.getByRole('button', { name: 'Enregistrer' }).click();
-  await expect(page.locator('.o-toast[data-tone="danger"]')).toHaveText(READ_ONLY);
-  await expect(page.getByRole('alert')).toContainText(READ_ONLY);
+  await expect(page.getByRole('button', { name: 'Enregistrer' })).toBeDisabled();
+  await expect(page.getByText("Lecture seule : impossible d'ajouter ou de modifier.")).toBeVisible();
   await expect(page.locator('body')).not.toContainText('account_read_only');
-  expect(seen.filter((r) => r.path === '/v1/op/customers.create')).toHaveLength(1);
-  // plan.status was read again after the refusal
-  expect(seen.filter((r) => r.path === '/v1/op/plan.status').length).toBeGreaterThanOrEqual(2);
+  expect(seen.filter((r) => r.path === '/v1/op/customers.create')).toHaveLength(0);
 });
 
 test('blocked: the lock page instead of the app; /abonnement reachable; sign-out', async ({ page }) => {

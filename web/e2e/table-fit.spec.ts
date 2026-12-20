@@ -167,7 +167,16 @@ const SCREENS: Screen[] = [
         ops: [fixture(mePermissions, STOCK_OFFICE), ...companyServer(), ...planFixtures(), ...inventaireServer().entries, ...chatterServer().entries],
       });
       await page.goto(withLang(`/a/inventaire/livraisons/${INV_DELIVERIES.postedTen}`, lang));
-      await page.getByRole('button', { name: T(lang, 'Retourner', 'إرجاع'), exact: true }).click();
+      // B12: a phone's bar keeps the main button and one other; Retourner may be in the "Actions" menu
+      const name = T(lang, 'Retourner', 'إرجاع');
+      const button = page.getByRole('button', { name, exact: true });
+      const menu = page.getByRole('button', { name: T(lang, 'Actions', 'إجراءات'), exact: true });
+      await slow(button.or(menu).first()).toBeVisible();
+      if (await button.isVisible()) await button.click();
+      else {
+        await menu.click();
+        await page.getByRole('menuitem', { name, exact: true }).click();
+      }
       const dialog = page.getByRole('dialog');
       await slow(dialog.locator('table input').first()).toBeVisible();
       return dialog;

@@ -184,6 +184,16 @@ async function settle(page: Page) {
   await page.evaluate(() => document.fonts.ready);
 }
 
+/** B12: a phone's bar keeps the main button and one other; the rest of the actions are in the "Actions" menu. */
+async function press(page: Page, name: string) {
+  const button = page.getByRole('button', { name, exact: true });
+  const menu = page.getByRole('button', { name: /^(Actions|إجراءات)$/ });
+  await expect(button.or(menu).first()).toBeVisible();
+  if (await button.isVisible()) return button.click();
+  await menu.click();
+  await page.getByRole('menuitem', { name, exact: true }).click();
+}
+
 async function open(page: Page, path: string, lang: Lang) {
   await page.goto(`${path}${lang === 'ar' ? '?lang=ar' : ''}`);
   await expect(page.locator('html')).toHaveAttribute('dir', lang === 'ar' ? 'rtl' : 'ltr');
@@ -522,7 +532,7 @@ for (const lang of LANGS) {
     await mockWith(page, { withDeposit: true, invoices: [depositInvoice(true)] });
     await open(page, `/a/ventes/factures/${DEP}`, lang);
     await expect(page.getByRole('heading', { level: 1, name: 'FA-2026-0013' })).toBeVisible();
-    await page.getByRole('button', { name: t.avoir, exact: true }).click();
+    await press(page, t.avoir);
     const dialog = page.getByRole('dialog', { name: t.avoir });
     await expect(dialog).toContainText('FA-2026-0013');
     await expect(dialog).toContainText(t.avoirTotal);
@@ -577,7 +587,7 @@ for (const lang of LANGS) {
     await mockWith(page, { withDeposit: true, invoices: [depositInvoice(true)], routes: { [`GET /v1/invoices/${DEP}/ubl`]: { status: 422, body: { code: 'einvoice_deposit_unsupported' } } } });
     await open(page, `/a/ventes/factures/${DEP}`, lang);
     await expect(page.getByRole('heading', { level: 1, name: 'FA-2026-0013' })).toBeVisible();
-    await page.getByRole('button', { name: t.ubl }).click();
+    await press(page, t.ubl);
     const message = page.getByText(t.ublRefused);
     await expect(message).toBeVisible();
     await expect(page.locator('body')).not.toContainText(/einvoice_|Contactez le support/);
