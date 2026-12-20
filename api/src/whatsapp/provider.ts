@@ -64,8 +64,16 @@ export interface SendTemplateRequest {
   components?: SendTemplateComponent[];
 }
 
+/** Free-form reply payload sent inside Meta's 24-hour customer service window (NOT a paid template). */
+export interface SendTextRequest {
+  toE164: string;
+  body: string;
+}
+
 export interface WhatsAppProvider {
   downloadMedia(mediaId: string, maxBytes: number, signal: AbortSignal): Promise<WhatsAppMediaDownload>;
+  /** Free-form reply inside the 24-hour customer service window (sales qualification bot). */
+  sendText(req: SendTextRequest, signal: AbortSignal): Promise<{ providerMessageId: string }>;
   /** Slice 3 hook for payment reminders — NOT called by Slice 2. */
   sendTemplate(req: SendTemplateRequest, signal: AbortSignal): Promise<{ providerMessageId: string }>;
 }
@@ -78,6 +86,7 @@ export type WhatsAppProviderErrorCode =
   | 'unsafe_media_url'
   | 'upstream_error'
   | 'invalid_template_request'
+  | 'invalid_text_request'
   | 'aborted';
 
 /** Error carrying a stable code only (never secrets, phone numbers, URLs with tokens, or bodies). */
@@ -257,6 +266,55 @@ export class CloudWhatsAppProvider implements WhatsAppProvider {
     return { bytes, reportedMime };
   }
 
+  /** Sends a free-form text reply inside Meta's 24-hour customer service window (NOT a paid template). */
+  async sendText(req: SendTextRequest, signal: AbortSignal): Promise<{ providerMessageId: string }> {
+    const text = req.body.trim();
+    if (!E164_RE.test(req.toE164) || text.length === 0 || text.length > 4096) {
+      throw new WhatsAppProviderError('invalid_text_request');
+    }
+
+    const endpoint = new URL(`${this.phoneNumberId}/messages`, META_GRAPH_BASE_URL);
+    const body = JSON.stringify({
+      messaging_product: 'whatsapp',
+      to: req.toE164,
+      type: 'text',
+      text: {
+        preview_url: false,
+        body: text,
+      },
+    });
+
+    let res: Response;
+    try {
+      res = await this.fetchFn(endpoint, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${this.accessToken}`,
+          'Content-Type': 'application/json',
+        },
+        body,
+        redirect: 'error',
+        signal,
+      });
+    } catch {
+      throw new WhatsAppProviderError(signal.aborted ? 'aborted' : 'upstream_error');
+    }
+
+    if (!res.ok) throw new WhatsAppProviderError('upstream_error', res.status);
+
+    let data: { messages?: Array<{ id?: unknown }> };
+    try {
+      data = (await res.json()) as { messages?: Array<{ id?: unknown }> };
+    } catch {
+      throw new WhatsAppProviderError('upstream_error');
+    }
+    const id = data.messages?.[0]?.id;
+    if (typeof id !== 'string' || id.length === 0) {
+      throw new WhatsAppProviderError('upstream_error');
+    }
+    return { providerMessageId: id };
+  }
+
   /** Slice 3 hook: sends an approved WhatsApp template message (NOT called by Slice 2). */
   async sendTemplate(req: SendTemplateRequest, signal: AbortSignal): Promise<{ providerMessageId: string }> {
     if (!E164_RE.test(req.toE164) || !TEMPLATE_NAME_RE.test(req.templateName) || !LANG_CODE_RE.test(req.languageCode)) {
@@ -319,6 +377,7 @@ export class FakeWhatsAppProvider implements WhatsAppProvider {
   private readonly media = new Map<string, FakeMediaFixture>();
   private readonly downloadFailures = new Map<string, WhatsAppProviderErrorCode>();
   readonly downloadCalls: Array<{ mediaId: string; maxBytes: number }> = [];
+  readonly sentTexts: SendTextRequest[] = [];
   readonly sentTemplates: SendTemplateRequest[] = [];
   private seq = 0;
 
@@ -366,6 +425,19 @@ export class FakeWhatsAppProvider implements WhatsAppProvider {
       bytes: Buffer.concat(parts, total),
       reportedMime: entry.reportedMime,
     };
+  }
+
+  async sendText(req: SendTextRequest, signal: AbortSignal): Promise<{ providerMessageId: string }> {
+    if (signal.aborted) {
+      throw new WhatsAppProviderError('aborted');
+    }
+    const text = req.body.trim();
+    if (!E164_RE.test(req.toE164) || text.length === 0 || text.length > 4096) {
+      throw new WhatsAppProviderError('invalid_text_request');
+    }
+    this.sentTexts.push({ toE164: req.toE164, body: text });
+    this.seq += 1;
+    return { providerMessageId: `wamid.fake.text.${this.seq}` };
   }
 
   async sendTemplate(req: SendTemplateRequest, signal: AbortSignal): Promise<{ providerMessageId: string }> {

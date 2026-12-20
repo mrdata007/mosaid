@@ -57,6 +57,17 @@ const EnvSchema = z.object({
   // Mosaid Capture reader (1579): 'off' (default), 'fake' (dev/tests only, refused in production),
   // 'gemini' (gemini-helium primary + gemini-4-hydrogen low fallback via googleAdapter; needs GEMINI_API_KEY).
   CAPTURE_READER: z.enum(['off', 'fake', 'gemini']).default('off'),
+  // Capture Slice 2 (1581/1584): WhatsApp Business Cloud API webhook kill switch ('off' default).
+  // When 'on', all 4 Meta env vars AND ClamAV (unless INBOX_PUBLIC_ALLOW_UNSCANNED='on') are required.
+  WHATSAPP_WEBHOOK: z.enum(['off', 'on']).default('off'),
+  WHATSAPP_VERIFY_TOKEN: z.string().optional(),
+  WHATSAPP_APP_SECRET: z.string().optional(),
+  WHATSAPP_ACCESS_TOKEN: z.string().optional(),
+  WHATSAPP_PHONE_NUMBER_ID: z.string().optional(),
+  WHATSAPP_DISPLAY_NUMBER: z.string().optional(),
+  WHATSAPP_SALES_BOT: z.enum(['on', 'off']).default('on'),
+  WHATSAPP_SALES_BOT_MAX_PER_DAY: z.coerce.number().int().min(1).max(1000).default(30),
+  WHATSAPP_IP_MAX_PER_MIN: z.coerce.number().int().min(1).max(1000).default(300),
   INBOX_POLL_MS: z.coerce.number().int().min(1000).max(600_000).default(5000),
   // Voice slice 6: the ElevenLabs key for names spoken at run time (POST /v1/voice/name). Optional:
   // without it new names answer 503 voice_off and voice.status says available false; stored clips
@@ -292,6 +303,16 @@ export interface Config {
   inboxReader?: 'off' | 'fake' | 'claude' | 'gemini';
   /** Mosaid Capture reader (1579); absent = off. */
   captureReader?: 'off' | 'fake' | 'gemini';
+  /** Capture Slice 2 (1581/1584): WhatsApp webhook switch ('off' default) and Meta credentials by name only. */
+  whatsappWebhook?: 'off' | 'on';
+  whatsappVerifyToken?: string;
+  whatsappAppSecret?: string;
+  whatsappAccessToken?: string;
+  whatsappPhoneNumberId?: string;
+  whatsappDisplayNumber?: string;
+  whatsappSalesBot?: 'on' | 'off';
+  whatsappSalesBotMaxPerDay?: number;
+  whatsappIpMaxPerMin?: number;
   /** Inbox reader 'gemini' (GEMINI_API_KEY); null or absent = none. */
   geminiApiKey?: string | null;
   inboxPollMs?: number;
@@ -521,6 +542,34 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     ? { ...(clamavHost ? { host: clamavHost, port: e.CLAMAV_PORT } : {}), ...(clamavSocket ? { socketPath: clamavSocket } : {}), timeoutMs: e.CLAMAV_TIMEOUT_MS }
     : undefined;
   if (e.INBOX_PUBLIC === 'on' && !clamav && e.INBOX_PUBLIC_ALLOW_UNSCANNED !== 'on') bad.push('CLAMAV_HOST');
+  const whatsappVerifyToken = e.WHATSAPP_VERIFY_TOKEN?.trim() || undefined;
+  const whatsappAppSecret = e.WHATSAPP_APP_SECRET?.trim() || undefined;
+  const whatsappAccessToken = e.WHATSAPP_ACCESS_TOKEN?.trim() || undefined;
+  const whatsappPhoneNumberId = e.WHATSAPP_PHONE_NUMBER_ID?.trim() || undefined;
+  if (whatsappPhoneNumberId !== undefined && !/^[0-9]{1,32}$/.test(whatsappPhoneNumberId)) {
+    bad.push('WHATSAPP_PHONE_NUMBER_ID');
+  }
+  const whatsappDisplayNumberRaw = e.WHATSAPP_DISPLAY_NUMBER?.trim().replace(/\s+/g, ' ') || undefined;
+  let whatsappDisplayNumber: string | undefined;
+  if (whatsappDisplayNumberRaw !== undefined) {
+    const normalizedDisplay = whatsappDisplayNumberRaw.replace(/[\s\-().]/g, '');
+    if (
+      whatsappDisplayNumberRaw.length > 32 ||
+      !/^[+0-9 ()-]+$/.test(whatsappDisplayNumberRaw) ||
+      !/^\+[1-9][0-9]{7,14}$/.test(normalizedDisplay)
+    ) {
+      bad.push('WHATSAPP_DISPLAY_NUMBER');
+    } else {
+      whatsappDisplayNumber = whatsappDisplayNumberRaw;
+    }
+  }
+  if (e.WHATSAPP_WEBHOOK === 'on') {
+    if (!whatsappVerifyToken) bad.push('WHATSAPP_VERIFY_TOKEN');
+    if (!whatsappAppSecret) bad.push('WHATSAPP_APP_SECRET');
+    if (!whatsappAccessToken) bad.push('WHATSAPP_ACCESS_TOKEN');
+    if (!whatsappPhoneNumberId && !bad.includes('WHATSAPP_PHONE_NUMBER_ID')) bad.push('WHATSAPP_PHONE_NUMBER_ID');
+    if (!clamav && e.INBOX_PUBLIC_ALLOW_UNSCANNED !== 'on' && !bad.includes('CLAMAV_HOST')) bad.push('CLAMAV_HOST');
+  }
   const portalOrigins = e.PORTAL_ORIGINS.split(',').map((x) => x.trim()).filter((x) => x !== '');
   if (portalOrigins.some((o) => parseOrigin(o) === null || (o.startsWith('http:') && (e.NODE_ENV === 'production' || cookieSecure)))) {
     bad.push('PORTAL_ORIGINS');
@@ -588,6 +637,15 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     geminiApiKey: e.GEMINI_API_KEY?.trim() ? e.GEMINI_API_KEY.trim() : null,
     inboxReader: e.INBOX_READER,
     captureReader: e.CAPTURE_READER,
+    whatsappWebhook: e.WHATSAPP_WEBHOOK,
+    ...(whatsappVerifyToken !== undefined ? { whatsappVerifyToken } : {}),
+    ...(whatsappAppSecret !== undefined ? { whatsappAppSecret } : {}),
+    ...(whatsappAccessToken !== undefined ? { whatsappAccessToken } : {}),
+    ...(whatsappPhoneNumberId !== undefined ? { whatsappPhoneNumberId } : {}),
+    ...(whatsappDisplayNumber !== undefined ? { whatsappDisplayNumber } : {}),
+    whatsappSalesBot: e.WHATSAPP_SALES_BOT,
+    whatsappSalesBotMaxPerDay: e.WHATSAPP_SALES_BOT_MAX_PER_DAY,
+    whatsappIpMaxPerMin: e.WHATSAPP_IP_MAX_PER_MIN,
     inboxPollMs: e.INBOX_POLL_MS,
     publicSiteOrigins,
     demoIpMaxPerHour: e.DEMO_IP_MAX_PER_HOUR,

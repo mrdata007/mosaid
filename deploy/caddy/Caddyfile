@@ -127,7 +127,15 @@ www.{$SITE_DOMAIN} {
 	header Cross-Origin-Resource-Policy "cross-origin"
 	import no_admin
 	encode zstd gzip
-	reverse_proxy api:8080
+	@webhooks path /webhooks/*
+	handle @webhooks {
+		reverse_proxy api:8080 {
+			header_up X-Forwarded-For {remote_host}
+		}
+	}
+	handle {
+		reverse_proxy api:8080
+	}
 }
 
 {$MCP_DOMAIN} {

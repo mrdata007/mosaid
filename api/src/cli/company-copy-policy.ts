@@ -124,9 +124,10 @@ export const skippedTables = {
     'finance_mutes',
     // W5-5c (1221): public upload links belong to the live company; a test copy starts with none
     'inbox_upload_links',
-    // 1581: verified WhatsApp sender links and inbound message dedup belong to the live company; a test copy starts with none
+    // 1581/1584: verified WhatsApp sender links, inbound dedup and pending media queue belong to the live company; a test copy starts with none
     'whatsapp_sender_links',
     'whatsapp_inbound_messages',
+    'whatsapp_pending_media',
     // 1310: Mosaid IA proposals wait for a person of the live company; a test copy starts with none
     'ai_drafts',
     // 1553: only the live company reviews OD suggestions. Posted entries are copied separately.

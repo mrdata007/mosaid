@@ -32,6 +32,7 @@ const CONFLICT: readonly DbCode[] = [
   'test_company_connectors_disabled',
   'capture_off',
   'already_decided',
+  'already_verified',
   'already_reversed',
   'backdated',
   'basis_locked',

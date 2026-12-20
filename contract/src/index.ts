@@ -20,6 +20,7 @@ import { MONEY_OPS } from './ops/money.js';
 import { OPENING_ITEMS_OPS } from './ops/opening-items.js';
 import { INBOX_OPS } from './ops/inbox.js';
 import { CAPTURE_OPS } from './ops/capture.js';
+import { WHATSAPP_OPS } from './ops/whatsapp.js';
 import { IMPORTS_OPS } from './ops/imports.js';
 import { INVENTORY_OPS } from './ops/inventory.js';
 import { INVOICING_OPS } from './ops/invoicing.js';
@@ -126,6 +127,7 @@ export * from './ops/crm.js';
 export * from './ops/crm-teams.js';
 export * from './ops/inbox.js';
 export * from './ops/capture.js';
+export * from './ops/whatsapp.js';
 export * from './ops/ai.js';
 export * from './imports/index.js';
 export * from './ops/imports.js';
@@ -227,7 +229,7 @@ export * from './calc/patch.js';
 export * from './calc/instantiate.js';
 
 /** Every public operation. The API registry must hold exactly these (api/test/registry-meta). */
-export const ALL_OPS: readonly OpDef[] = [...CORE_OPS, ...AUTH_OPS, ...PEOPLE_OPS, ...CATALOG_OPS, ...STOCK_OPS, ...PRODUCTION_OPS, ...PARTNERS_OPS, ...SALES_OPS, ...INVOICING_OPS, ...ANALYSIS_OPS, ...CHATTER_OPS, ...ACCOUNTING_OPS, ...MONEY_OPS, ...OPENING_ITEMS_OPS, ...PURCHASING_OPS, ...INVENTORY_OPS, ...PLAN_OPS, ...DRIVE_OPS, ...SITES_OPS, ...PROJECTS_OPS, ...ATTENDANCE_OPS, ...TENDERS_OPS, ...CONTRACTS_OPS, ...NOTICES_OPS, ...RECO_OPS, ...NOTICE_AI_OPS, ...WHOLESALE_OPS, ...PORTFOLIO_OPS, ...RETURNS_OPS, ...CREDIT_OPS, ...REPS_OPS, ...VOICE_OPS, ...VOICE_CHAT_OPS, ...CONNECTORS_OPS, ...INBOX_OPS, ...CAPTURE_OPS, ...AI_OPS, ...PACK_OPS, ...CRM_OPS, ...MAIL_OPS, ...IMPORTS_OPS, ...LEDGER_OPS,
+export const ALL_OPS: readonly OpDef[] = [...CORE_OPS, ...AUTH_OPS, ...PEOPLE_OPS, ...CATALOG_OPS, ...STOCK_OPS, ...PRODUCTION_OPS, ...PARTNERS_OPS, ...SALES_OPS, ...INVOICING_OPS, ...ANALYSIS_OPS, ...CHATTER_OPS, ...ACCOUNTING_OPS, ...MONEY_OPS, ...OPENING_ITEMS_OPS, ...PURCHASING_OPS, ...INVENTORY_OPS, ...PLAN_OPS, ...DRIVE_OPS, ...SITES_OPS, ...PROJECTS_OPS, ...ATTENDANCE_OPS, ...TENDERS_OPS, ...CONTRACTS_OPS, ...NOTICES_OPS, ...RECO_OPS, ...NOTICE_AI_OPS, ...WHOLESALE_OPS, ...PORTFOLIO_OPS, ...RETURNS_OPS, ...CREDIT_OPS, ...REPS_OPS, ...VOICE_OPS, ...VOICE_CHAT_OPS, ...CONNECTORS_OPS, ...INBOX_OPS, ...CAPTURE_OPS, ...WHATSAPP_OPS, ...AI_OPS, ...PACK_OPS, ...CRM_OPS, ...MAIL_OPS, ...IMPORTS_OPS, ...LEDGER_OPS,
   // Pre-wiring 2026-11-25 (L2, L3)
   moneyDirectorAccess,
   moneyFinanceWeekly,

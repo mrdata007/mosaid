@@ -1301,6 +1301,12 @@ const BODIES: Record<string, () => Promise<object>> = {
   'capture.approve': async () => ({ clientEventId: randomUUID(), id: randomUUID(), target: 'note', fields: { note_text: 'probe' } }),
   'capture.reject': async () => ({ id: randomUUID() }),
   'capture.accuracy': async () => ({}),
+  // WhatsApp sender links (1581/1584): unknown phone on self-revoke -> not_found past the guard.
+  'whatsapp.status': async () => ({}),
+  'whatsapp.my_links': async () => ({}),
+  'whatsapp.link_set': async () => ({ phoneE164: newPhone() }),
+  'whatsapp.link_revoke': async () => ({ phoneE164: newPhone() }),
+  'whatsapp.links_list': async () => ({}),
   'inbox_links.list': async () => ({}),
   'inbox_links.create': async () => ({ label: `Lien ${uniq()}` }),
   'inbox_links.rotate': async () => ({ id: randomUUID() }),
@@ -1922,7 +1928,7 @@ describe('plan gate (0060) over the whole registry, company A as its owner', () 
 
   it('read-only (trial ended 5 days ago): every read op runs; devices.revoke works; every other write is refused (one per module changes no row)', async () => {
     expect([...PLAN_READ_ONLY_WRITE_ALLOW]).toEqual([
-      'devices.revoke', 'people.set_active',
+      'devices.revoke', 'people.set_active', 'whatsapp.link_revoke',
       // Onboarding
       'onboarding.set_later', 'onboarding.hide', 'onboarding.welcome_once',
     ]);
@@ -1951,6 +1957,35 @@ describe('plan gate (0060) over the whole registry, company A as its owner', () 
         } else if (planOnboardingWriteAllowed(name)) {
           expect([name, res.status]).toEqual([name, name === 'onboarding.welcome_once' ? 403 : 200]);
           if (name === 'onboarding.welcome_once') expect(res.body.code).toBe('forbidden_role');
+        } else if (name === 'whatsapp.link_revoke') {
+          // Self-revoke (userId omitted) passes the read-only gate (unknown phone -> 404 not_found).
+          expect([name, res.status, res.body.code]).toEqual([name, 404, 'not_found']);
+          // Seed a real link for another member so the UPDATE hits SET TRANSACTION READ ONLY -> 403 account_read_only.
+          const otherPhone = newPhone();
+          await t.asAdmin((q) =>
+            q(
+              `INSERT INTO public.whatsapp_sender_links (company_id, user_id, phone_e164, status, active, verify_code_hash, verify_expires_at, verified_by)
+               VALUES ($1::uuid, $2::uuid, $3::text, 'pending', false, repeat('a', 64), now() + interval '15 minutes', $2::uuid)`,
+              [A.companyId, A.userIds.achats, otherPhone],
+            ),
+          );
+          const other = await op(name, k, { phoneE164: otherPhone, userId: A.userIds.achats });
+          expect([name, other]).toEqual([name, { status: 403, body: { code: 'account_read_only' } }]);
+          // Real self-revoke (owner's own link, userId omitted) succeeds on read-only.
+          const ownPhone = newPhone();
+          await t.asAdmin((q) =>
+            q(
+              `INSERT INTO public.whatsapp_sender_links (company_id, user_id, phone_e164, status, active, verify_code_hash, verify_expires_at, verified_by)
+               VALUES ($1::uuid, $2::uuid, $3::text, 'pending', false, repeat('b', 64), now() + interval '15 minutes', $2::uuid)`,
+              [A.companyId, A.userIds.owner, ownPhone],
+            ),
+          );
+          const selfOk = await op(name, k, { phoneE164: ownPhone });
+          expect([name, selfOk.status]).toEqual([name, 200]);
+          const [row] = await t.asAdmin((q) =>
+            q<{ status: string }>('SELECT status FROM public.whatsapp_sender_links WHERE company_id = $1::uuid AND phone_e164 = $2::text', [A.companyId, ownPhone]),
+          );
+          expect(row?.status).toBe('revoked');
         } else if (PLAN_READ_ONLY_WRITE_ALLOW.includes(name)) {
           expect([name, res.status]).toEqual([name, 200]);
           const d = await t.asAdmin((q) => q<{ r: boolean }>('SELECT revoked_at IS NOT NULL AS r FROM enrolled_devices WHERE id = $1', [(body as { deviceId: string }).deviceId]));

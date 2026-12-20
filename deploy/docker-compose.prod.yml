@@ -25,6 +25,8 @@ x-image-caddy: &image_caddy public.ecr.aws/docker/library/caddy:2.11.9@sha256:ba
 # n8n (docs/deploy/n8n.md): the multi-architecture index digest of tag 3.4.4 (Docker Hub n8nio/n8n, the
 # "stable" tag on 2026-12-05). Used by the n8n service only: it is not a build argument of any Dockerfile.
 x-image-n8n: &image_n8n n8nio/n8n:3.4.4@sha256:239af82b5092901ccf086942e1312a535faf6e329053ba653dad310eba119d19
+# ClamAV (WhatsApp / public inbox malware scanning): pinned digest of clamav/clamav:1.4.3.
+x-image-clamav: &image_clamav clamav/clamav:1.4.3@sha256:75fb5fd95fcbe1d7e6d240c369c1572b686ee2c95949d1042b5148de8eddebb4
 
 # Every service: no Linux capability unless listed, no privilege gain through setuid binaries.
 x-hardening: &hardening
@@ -34,6 +36,8 @@ x-hardening: &hardening
 # Limits sized for a 4 vCPU / 8 GB server (db 3 GB, api 1.5 GB, web 512 MB, ops 1 GB, migrate 512 MB,
 # admin-api 512 MB: about 7.0 GB worst case, the rest for the system and the page cache).
 # The optional procurement profile adds up to 1.5 GB for OCR, including its 256 MB temporary filesystem.
+# The optional clamav profile adds up to 3 GB for clamd signature scanning (shared with api only over clamav_edge).
+# Low-RAM config disables ConcurrentDatabaseReload and freshclam TestDatabases; measure free RAM through one DB update before enabling on live.
 
 # The `admin` network (Caddy <-> admin program only) has a fixed range so Caddy has a fixed address
 # there: the admin program believes X-Forwarded-For from that one address only (ADMIN_TRUSTED_PROXY).
@@ -184,6 +188,22 @@ services:
       # Inbox reader (0200/0219) and voice chat (0225): off by default. GEMINI_API_KEY is needed for
       # INBOX_READER=gemini and VOICE_CHAT=gemini; never logged.
       INBOX_READER: ${INBOX_READER:-off}
+      # Mosaid Capture reader (1579) & WhatsApp Business webhook (1581/1584): both OFF by default.
+      CAPTURE_READER: ${CAPTURE_READER:-off}
+      WHATSAPP_WEBHOOK: ${WHATSAPP_WEBHOOK:-off}
+      WHATSAPP_VERIFY_TOKEN: ${WHATSAPP_VERIFY_TOKEN:-}
+      WHATSAPP_APP_SECRET: ${WHATSAPP_APP_SECRET:-}
+      WHATSAPP_ACCESS_TOKEN: ${WHATSAPP_ACCESS_TOKEN:-}
+      WHATSAPP_PHONE_NUMBER_ID: ${WHATSAPP_PHONE_NUMBER_ID:-}
+      WHATSAPP_DISPLAY_NUMBER: ${WHATSAPP_DISPLAY_NUMBER:-}
+      WHATSAPP_SALES_BOT: ${WHATSAPP_SALES_BOT:-on}
+      WHATSAPP_SALES_BOT_MAX_PER_DAY: ${WHATSAPP_SALES_BOT_MAX_PER_DAY:-30}
+      WHATSAPP_IP_MAX_PER_MIN: ${WHATSAPP_IP_MAX_PER_MIN:-300}
+      # Malware scanning (ClamAV clamd service under --profile clamav). Unscanned override stays off by default.
+      CLAMAV_HOST: ${CLAMAV_HOST:-}
+      CLAMAV_PORT: ${CLAMAV_PORT:-3310}
+      CLAMAV_TIMEOUT_MS: ${CLAMAV_TIMEOUT_MS:-10000}
+      INBOX_PUBLIC_ALLOW_UNSCANNED: ${INBOX_PUBLIC_ALLOW_UNSCANNED:-off}
       GEMINI_API_KEY: ${GEMINI_API_KEY:-}
       VOICE_CHAT: ${VOICE_CHAT:-off}
       VOICE_CHAT_SESSION_SECONDS: ${VOICE_CHAT_SESSION_SECONDS:-300}
@@ -236,7 +256,8 @@ services:
     cpus: 2
     pids_limit: 200
     # egress: outbound HTTPS for Brevo (recovery e-mails), Gemini / Anthropic (voice, inbox reader, Marchés AI).
-    networks: [backend, egress]
+    # clamav_edge: internal network shared ONLY with clamav when --profile clamav is enabled.
+    networks: [backend, egress, clamav_edge]
     depends_on:
       db: { condition: service_healthy }
       migrate: { condition: service_completed_successfully }
@@ -510,6 +531,31 @@ services:
       db: { condition: service_healthy }
     restart: "no"
 
+  # Optional ClamAV daemon for WhatsApp and public inbox malware scanning (`COMPOSE_PROFILES=clamav`).
+  # Walled: clamav_edge (internal, shared ONLY with api) and clamav_egress (outbound for freshclam only,
+  # shared with nobody). Zero host ports, zero Mosaid secrets, not on backend/admin/edge/egress.
+  clamav:
+    profiles: [clamav]
+    image: *image_clamav
+    restart: unless-stopped
+    <<: *hardening
+    # The official clamav entrypoint starts as root, chowns /var/lib/clamav and drops to `clamav`.
+    cap_add: [CHOWN, DAC_OVERRIDE, FOWNER, SETUID, SETGID]
+    mem_limit: 3g
+    cpus: 1
+    pids_limit: 128
+    volumes:
+      - clamav_db:/var/lib/clamav
+      - ./clamav/clamd.conf:/etc/clamav/clamd.conf:ro
+      - ./clamav/freshclam.conf:/etc/clamav/freshclam.conf:ro
+    networks: [clamav_edge, clamav_egress]
+    healthcheck:
+      test: ["CMD", "/usr/local/bin/clamdcheck.sh"]
+      start_period: 120s
+      interval: 30s
+      timeout: 10s
+      retries: 5
+
   # Backup / restore tools. Never runs on its own: `deploy/mosaid.sh backup` (systemd timer, nightly),
   # `check-backup` (dead-man check), `alert`, `drill`. Gets ONLY the variables listed here (no
   # env_file): database login for the dump, Drive master key, backup public key, the backup box
@@ -668,6 +714,11 @@ networks:
   # n8n's own way out (Meta / WhatsApp API, the Mosaid API by its public name): shared with nobody, so n8n
   # cannot see api, ops, notice-reader or any other container on the shared `egress` network.
   n8n_egress: {}
+  # api <-> clamav only (no internet, no other container).
+  clamav_edge:
+    internal: true
+  # clamav's own way out for freshclam signature updates: shared with nobody.
+  clamav_egress: {}
 
 volumes:
   pgdata: {}
@@ -678,3 +729,5 @@ volumes:
   caddy_config: {}
   # n8n: workflows, saved credentials (encrypted with N8N_ENCRYPTION_KEY), users, failed runs.
   n8n_data: {}
+  # ClamAV virus signature database (updated by freshclam).
+  clamav_db: {}

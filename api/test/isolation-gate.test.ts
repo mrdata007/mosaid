@@ -360,6 +360,9 @@ const FAMILY_PROBES: readonly FamilyProbe[] = [
   { family: 'vault', op: 'vault.expiring', expect: 'own_200', payload: () => ({ withinDays: 365 }) },
   { family: 'voice', op: 'voice.status', expect: 'own_200', payload: () => ({}) },
   { family: 'voice_chat', op: 'voice_chat.status', expect: 'own_200', payload: () => ({}) },
+  // 1581/1584: WhatsApp sender links (own caller rows only; cross-tenant link revoke tested in db/api whatsapp.test.ts)
+  { family: 'whatsapp', op: 'whatsapp.status', expect: 'own_200', payload: () => ({}) },
+  { family: 'whatsapp', op: 'whatsapp.my_links', expect: 'own_200', payload: () => ({}) },
   { family: 'workers', op: 'workers.list', expect: 'own_200', payload: () => ({}) },
 ];
 
