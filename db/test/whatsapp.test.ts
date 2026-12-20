@@ -195,7 +195,7 @@ describe('1581_capture_whatsapp — schema, RLS, and ACLs', () => {
       'auth.whatsapp_expire_stuck_media()',
       'auth.whatsapp_failed_notification_target(text)',
       'auth.whatsapp_mark_sender_notified(text)',
-      'auth.whatsapp_requeue_failed_media(text,boolean)',
+      'auth.whatsapp_requeue_failed_media(text)',
       'auth.whatsapp_purge_failed_media(integer,boolean)',
       'auth.whatsapp_has_any_link(text)',
     ];
@@ -989,7 +989,8 @@ describe('1581_capture_whatsapp — capture_on gate and full ingest lifecycle', 
     );
     expect(targetAfter?.already_notified).toBe(true);
 
-    // Also verify claim_pending_media still flips a stuck attempts >= 10 row and clears caption
+    // SHOULD #3: claim_pending_media MUST NOT silently flip stuck attempts >= 10 rows to failed;
+    // leave them strictly to auth.whatsapp_expire_stuck_media() so alerts/notices always fire.
     const qStuckClaimId = 'wamid.queue.stuck.claim';
     await asAuth((q) =>
       q('SELECT auth.whatsapp_enqueue_media($1::text, $2::text, $3::text, $4::text, $5::text)', [
@@ -1012,26 +1013,90 @@ describe('1581_capture_whatsapp — capture_on gate and full ingest lifecycle', 
       q<{ provider_message_id: string }>('SELECT provider_message_id FROM auth.whatsapp_claim_pending_media(10)'),
     );
     expect(stuckClaim).toEqual([]);
-    const [stuckClaimRow] = await t.asAdmin((q) =>
-      q<{ status: string; last_error: string; caption: string | null; failed_at: string | null }>(
-        'SELECT status, last_error, caption, failed_at::text FROM public.whatsapp_pending_media WHERE provider_message_id = $1::text',
+    const [stuckStillPending] = await t.asAdmin((q) =>
+      q<{ status: string; caption: string | null; failed_at: string | null }>(
+        'SELECT status, caption, failed_at::text FROM public.whatsapp_pending_media WHERE provider_message_id = $1::text',
         [qStuckClaimId],
       ),
     );
-    expect(stuckClaimRow?.status).toBe('failed');
-    expect(stuckClaimRow?.last_error).toBe('max_attempts_exceeded');
-    expect(stuckClaimRow?.caption).toBeNull();
-    expect(stuckClaimRow?.failed_at).not.toBeNull();
+    expect(stuckStillPending).toEqual({
+      status: 'pending',
+      caption: 'claim scrub caption',
+      failed_at: null,
+    });
+    const expiredClaim = await asAuth((q) =>
+      q<{ provider_message_id: string; last_error: string; sender_phone_e164: string | null }>(
+        'SELECT provider_message_id, last_error, sender_phone_e164 FROM auth.whatsapp_expire_stuck_media()',
+      ),
+    );
+    expect(expiredClaim).toEqual([
+      { provider_message_id: qStuckClaimId, last_error: 'max_attempts_exceeded', sender_phone_e164: senderPhone },
+    ]);
 
-    // Requeue: skips infected_file by default, allows with p_include_infected = true
+    // SHOULD #4: when a user has 2+ active verified links, sender_phone_e164 MUST be NULL
+    // so failure notices are never sent to the wrong phone number.
+    const secondPhone = '+212611223355';
+    await linkAndVerify(a.as('ventes'), a.co.userIds.ventes, secondPhone);
+    const [multiTarget] = await asAuth((q) =>
+      q<{ sender_phone_e164: string | null }>(
+        'SELECT sender_phone_e164 FROM auth.whatsapp_failed_notification_target($1::text)',
+        [qStuckClaimId],
+      ),
+    );
+    expect(multiTarget?.sender_phone_e164).toBeNull();
+    const qMultiStuckId = 'wamid.queue.stuck.multi';
+    await asAuth((q) =>
+      q('SELECT auth.whatsapp_enqueue_media($1::text, $2::text, $3::text, NULL, $4::text)', [
+        qMultiStuckId,
+        secondPhone,
+        'mid-sm',
+        'receipt',
+      ]),
+    );
+    await t.asAdmin((q) =>
+      q(
+        `UPDATE public.whatsapp_pending_media
+            SET attempts = 10, next_retry_at = now() - interval '1 minute', last_error = NULL
+          WHERE provider_message_id = $1::text`,
+        [qMultiStuckId],
+      ),
+    );
+    const multiExpired = await asAuth((q) =>
+      q<{ provider_message_id: string; sender_phone_e164: string | null }>(
+        'SELECT provider_message_id, sender_phone_e164 FROM auth.whatsapp_expire_stuck_media()',
+      ),
+    );
+    expect(multiExpired).toEqual([{ provider_message_id: qMultiStuckId, sender_phone_e164: null }]);
+    // Revoke the second link so single-link resolution works again for subsequent assertions
+    await t.asUser(a.as('ventes'), (q) =>
+      q('SELECT app.whatsapp_sender_link_revoke($1::uuid, $2::text)', [a.co.userIds.ventes, secondPhone]),
+    );
+    const [singleAgain] = await asAuth((q) =>
+      q<{ sender_phone_e164: string | null }>(
+        'SELECT sender_phone_e164 FROM auth.whatsapp_failed_notification_target($1::text)',
+        [qStuckClaimId],
+      ),
+    );
+    expect(singleAgain?.sender_phone_e164).toBe(senderPhone);
+
+    // SHOULD #1 + #2: Requeue always skips infected_file and clears matching drop rows (inbox_item_id IS NULL)
+    await asAuth((q) => q('SELECT auth.whatsapp_record_drop($1::text, $2::uuid)', [qStuckId, a.co.companyId]));
+    const [dropBeforeRequeue] = await asAuth((q) =>
+      q<{ s: boolean }>('SELECT auth.whatsapp_message_seen($1::text) AS s', [qStuckId]),
+    );
+    expect(dropBeforeRequeue?.s).toBe(true);
     const [requeuedBlank] = await asAuth((q) =>
-      q<{ n: number }>(`SELECT auth.whatsapp_requeue_failed_media('   ', false) AS n`),
+      q<{ n: number }>(`SELECT auth.whatsapp_requeue_failed_media('   ') AS n`),
     );
     expect(requeuedBlank?.n).toBe(0);
     const [requeuedNonInfected] = await asAuth((q) =>
-      q<{ n: number }>('SELECT auth.whatsapp_requeue_failed_media(NULL, false) AS n'),
+      q<{ n: number }>('SELECT auth.whatsapp_requeue_failed_media(NULL) AS n'),
     );
-    expect(requeuedNonInfected?.n).toBe(4); // backoff + stuck1 + stuck2 + stuckClaim; qPermId (infected_file) skipped
+    expect(requeuedNonInfected?.n).toBe(5); // backoff + stuck1 + stuck2 + stuckClaim + multiStuck; qPermId (infected_file) skipped
+    const [dropAfterRequeue] = await asAuth((q) =>
+      q<{ s: boolean }>('SELECT auth.whatsapp_message_seen($1::text) AS s', [qStuckId]),
+    );
+    expect(dropAfterRequeue?.s).toBe(false);
     const [permStillFailed] = await t.asAdmin((q) =>
       q<{ status: string }>('SELECT status FROM public.whatsapp_pending_media WHERE provider_message_id = $1::text', [
         qPermId,
@@ -1052,9 +1117,15 @@ describe('1581_capture_whatsapp — capture_on gate and full ingest lifecycle', 
       sender_notified_at: null,
     });
     const [requeuedInfected] = await asAuth((q) =>
-      q<{ n: number }>('SELECT auth.whatsapp_requeue_failed_media($1::text, true) AS n', [qPermId]),
+      q<{ n: number }>('SELECT auth.whatsapp_requeue_failed_media($1::text) AS n', [qPermId]),
     );
-    expect(requeuedInfected?.n).toBe(1);
+    expect(requeuedInfected?.n).toBe(0);
+    const [permStillFailedById] = await t.asAdmin((q) =>
+      q<{ status: string }>('SELECT status FROM public.whatsapp_pending_media WHERE provider_message_id = $1::text', [
+        qPermId,
+      ]),
+    );
+    expect(permStillFailedById?.status).toBe('failed');
 
     // Retention purge: deletes failed > 30 days, keeps < 30 days and pending rows, respects dry run
     const qOldFailed = 'wamid.queue.purge.old';
@@ -1098,8 +1169,8 @@ describe('1581_capture_whatsapp — capture_on gate and full ingest lifecycle', 
     await t.asAdmin((q) =>
       q(
         `DELETE FROM public.whatsapp_pending_media
-          WHERE provider_message_id IN ($1::text, $2::text, $3::text, $4::text, $5::text, $6::text, $7::text, $8::text)`,
-        [qPermId, qBackoffId, qStuckId, qStuckErrId, qStuckClaimId, qOldFailed, qFreshFailed, qOldPending],
+          WHERE provider_message_id IN ($1::text, $2::text, $3::text, $4::text, $5::text, $6::text, $7::text, $8::text, $9::text)`,
+        [qPermId, qBackoffId, qStuckId, qStuckErrId, qStuckClaimId, qMultiStuckId, qOldFailed, qFreshFailed, qOldPending],
       ),
     );
 

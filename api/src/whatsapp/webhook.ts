@@ -38,6 +38,7 @@ const DEFAULT_MEDIA_POLL_MS = 30_000;
 const MAX_MEDIA_ATTEMPTS = 10;
 const FAILED_PURGE_INTERVAL_MS = 60 * 60 * 1000; // 1 hour
 const FAILED_PURGE_RETENTION_DAYS = 30;
+const ALERT_COOLDOWN_MS = 5 * 60 * 1000; // 5 minutes per error code
 const ALERT_CODE_RE = /^[a-z0-9_:-]{1,48}$/i;
 const FAILED_NOTICE_INFECTED =
   "Votre document n'a pas pu être accepté pour des raisons de sécurité. Vérifiez le fichier avant de le renvoyer.\n" +
@@ -314,6 +315,40 @@ export function extractInboundWebhookMessages(
   return result;
 }
 
+/**
+ * Returns provider_message_ids from a webhook payload whose message is a `document` that is not
+ * explicitly labeled as an image MIME type, so enqueue can default uncaptioned PDFs to 'invoice'
+ * without altering the exported ParsedInboundMediaMessage shape.
+ */
+function collectPdfHintMessageIds(payload: unknown): Set<string> {
+  const ids = new Set<string>();
+  if (!payload || typeof payload !== 'object') return ids;
+  const entries = (payload as { entry?: unknown }).entry;
+  if (!Array.isArray(entries)) return ids;
+  for (const entry of entries) {
+    if (!entry || typeof entry !== 'object') continue;
+    const changes = (entry as { changes?: unknown }).changes;
+    if (!Array.isArray(changes)) continue;
+    for (const change of changes) {
+      if (!change || typeof change !== 'object') continue;
+      const ch = change as { field?: unknown; value?: unknown };
+      if (ch.field !== 'messages' || !ch.value || typeof ch.value !== 'object') continue;
+      const messages = (ch.value as { messages?: unknown }).messages;
+      if (!Array.isArray(messages)) continue;
+      for (const msg of messages) {
+        if (!msg || typeof msg !== 'object') continue;
+        const m = msg as { id?: unknown; type?: unknown; document?: { mime_type?: unknown } };
+        if (m.type !== 'document' || typeof m.id !== 'string') continue;
+        const mime = typeof m.document?.mime_type === 'string' ? m.document.mime_type.trim().toLowerCase() : '';
+        if (!mime.startsWith('image/')) {
+          ids.add(m.id.trim());
+        }
+      }
+    }
+  }
+  return ids;
+}
+
 /** Extracts inbound image/document messages from a Meta WhatsApp webhook envelope. */
 export function extractInboundMediaMessages(
   payload: unknown,
@@ -404,6 +439,7 @@ export function registerWhatsAppWebhookRoutes(
   const salesQueue: SalesJob[] = [];
   const activeControllers = new Set<AbortController>();
   const drainWaiters: Array<() => void> = [];
+  const lastAlertAtByCode = new Map<string, number>();
   let activeMedia = 0;
   let claimingMedia = false;
   let maintenanceRunning = false;
@@ -454,12 +490,18 @@ export function registerWhatsAppWebhookRoutes(
 
     const safeCode = sanitizeAlertCode(target.last_error ?? errorCode);
     if (deps.alert) {
-      try {
-        deps.alert(`Mosaid WhatsApp capture : 1 document en échec (${safeCode})`, {
-          tags: 'warning',
-        });
-      } catch {
-        baseLog.warn({ code: 'alert_error' }, 'whatsapp_failed_alert_error');
+      const nowMs = now().getTime();
+      const prevAt = lastAlertAtByCode.get(safeCode);
+      if (prevAt === undefined || nowMs - prevAt >= ALERT_COOLDOWN_MS) {
+        lastAlertAtByCode.set(safeCode, nowMs);
+        try {
+          deps.alert(`Mosaid WhatsApp capture : 1 document en échec (${safeCode})`, {
+            title: 'Mosaid - WhatsApp capture',
+            tags: 'warning',
+          });
+        } catch {
+          baseLog.warn({ code: 'alert_error' }, 'whatsapp_failed_alert_error');
+        }
       }
     }
 
@@ -469,14 +511,18 @@ export function registerWhatsAppWebhookRoutes(
       activeControllers.add(ac);
       const timer = setTimeout(() => ac.abort(), downloadTimeoutMs);
       timer.unref?.();
+      let sent = false;
       try {
         await deps.provider.sendText({ toE164: target.sender_phone_e164, body }, ac.signal);
+        sent = true;
       } catch (err) {
         const code = err instanceof WhatsAppProviderError ? err.code : 'upstream_error';
         baseLog.warn({ code }, 'whatsapp_failed_sender_notice_error');
       } finally {
         clearTimeout(timer);
         activeControllers.delete(ac);
+      }
+      if (sent) {
         await inTransaction(deps.pool, async (conn) => {
           await conn.query('SET LOCAL ROLE app_auth');
           await conn.query('SELECT auth.whatsapp_mark_sender_notified($1::text)', [msgId]);
@@ -496,7 +542,7 @@ export function registerWhatsAppWebhookRoutes(
     providerMessageId: string,
     errorCode: string,
     permanent: boolean,
-    attempts?: number,
+    attempts: number,
   ): Promise<void> => {
     await inTransaction(deps.pool, async (conn) => {
       await conn.query('SET LOCAL ROLE app_auth');
@@ -507,7 +553,7 @@ export function registerWhatsAppWebhookRoutes(
       ]);
     }).catch(() => undefined);
 
-    if (permanent || (attempts !== undefined && attempts >= MAX_MEDIA_ATTEMPTS)) {
+    if (permanent || attempts >= MAX_MEDIA_ATTEMPTS) {
       await notifyFailedMedia(providerMessageId, errorCode);
     }
   };
@@ -585,14 +631,15 @@ export function registerWhatsAppWebhookRoutes(
         const code = err instanceof WhatsAppMediaError ? err.code : 'unsupported_media_type';
         baseLog.warn({ code, msgRef, attempts: row.attempts }, 'whatsapp_media_rejected');
         const permanent = PERMANENT_MEDIA_ERROR_CODES.has(code);
-        await failPendingMedia(msgId, code, permanent);
+        await failPendingMedia(msgId, code, permanent, row.attempts);
         return;
       }
 
       if (closed) return;
 
-      // 5. Recompute capture mode with verified MIME so uncaptioned PDF -> 'invoice', image -> 'handwritten'.
-      const mode = detectCaptureMode(row.caption, validated.mime);
+      // 5. Preserve the queued capture mode so requeued rows (whose caption was scrubbed
+      //    to NULL on failure) never lose their original mode.
+      const mode = row.mode;
 
       // 6. Atomically register encrypted file + ingest idempotently into inbox_items
       //    (channel = 'whatsapp', hr_gate = 'pending').
@@ -969,8 +1016,12 @@ export function registerWhatsAppWebhookRoutes(
         // 4. Durably persist inbound media messages in Postgres BEFORE returning 200 OK.
         //    If persistence fails, answer 503 so Meta retries (never drop media silently).
         let persistedAnyMedia = false;
+        const pdfHintIds = messages.length > 0 ? collectPdfHintMessageIds(payload) : null;
         for (const msg of messages) {
-          const initialMode = detectCaptureMode(msg.caption);
+          const initialMode = detectCaptureMode(
+            msg.caption,
+            pdfHintIds?.has(msg.providerMessageId) ? 'application/pdf' : undefined,
+          );
           try {
             const rows = await inTransaction(deps.pool, async (conn) => {
               await conn.query('SET LOCAL ROLE app_auth');

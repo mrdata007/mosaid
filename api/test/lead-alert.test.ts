@@ -75,8 +75,18 @@ describe('makeLeadAlert', () => {
     makeLeadAlert(URL_, logSink().log, f)('Bonjour');
     await tick();
     expect(calls).toHaveLength(1);
-    expect(calls[0]).toMatchObject({ url: URL_, body: 'Bonjour', headers: { Click: 'https://admin.mosaid.ma/' } });
-    expect(calls[0]!.headers.Title).toMatch(/^Mosaid/);
+    expect(calls[0]).toMatchObject({ url: URL_, body: 'Bonjour', headers: { Title: 'Mosaid - nouvelle demande', Click: 'https://admin.mosaid.ma/' } });
+  });
+  it('supports optional title override without changing default', async () => {
+    const { f, calls } = fakeFetch();
+    makeLeadAlert(URL_, logSink().log, f)('Document en echec', { title: 'Mosaid - WhatsApp capture', tags: 'warning' });
+    await tick();
+    expect(calls).toHaveLength(1);
+    expect(calls[0]).toMatchObject({
+      url: URL_,
+      body: 'Document en echec',
+      headers: { Title: 'Mosaid - WhatsApp capture', Tags: 'warning', Click: 'https://admin.mosaid.ma/' },
+    });
   });
   it('a failing server is logged without the URL and never throws', async () => {
     const { f } = fakeFetch('down');

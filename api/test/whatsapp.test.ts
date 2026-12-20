@@ -15,6 +15,7 @@ import { diskStore } from '../src/files/store.js';
 import type { MalwareScanner } from '../src/inbox/clamav.js';
 import type { LeadAlert } from '../src/lead-alert.js';
 import {
+  getWhatsAppFailedIds,
   getWhatsAppQueueStatus,
   parseWhatsAppQueueArgs,
   purgeWhatsAppFailed,
@@ -285,6 +286,8 @@ describe('WhatsApp env config & provider adapters (zero real Meta calls)', () =>
     expect(buildSalesBotReply('démo')).toBe(SALES_BOT_REPLIES.trial);
     expect(buildSalesBotReply('une démo svp')).toBe(SALES_BOT_REPLIES.trial);
     expect(buildSalesBotReply('je veux une démo')).toBe(SALES_BOT_REPLIES.trial);
+    expect(buildSalesBotReply('pas de problème, je veux une démo')).toBe(SALES_BOT_REPLIES.trial);
+    expect(buildSalesBotReply('aucun problème, une démo svp')).toBe(SALES_BOT_REPLIES.trial);
     expect(buildSalesBotReply('je veux voir la demo')).toBe(SALES_BOT_REPLIES.trial);
     expect(buildSalesBotReply('yes')).toBe(SALES_BOT_REPLIES.trial);
     expect(SALES_BOT_REPLIES.trial).toContain(SALES_BOT_TRIAL_URL_FR);
@@ -302,6 +305,7 @@ describe('WhatsApp env config & provider adapters (zero real Meta calls)', () =>
     expect(isPotentialVerifyCodeText('mosaid ab12cd34')).toBe(true);
     expect(isPotentialVerifyCodeText('mosaid 123456')).toBe(true);
     expect(isPotentialVerifyCodeText('mosaid-ab12cd34')).toBe(true);
+    expect(isPotentialVerifyCodeText('mosaid - ab12cd34')).toBe(true);
     expect(isPotentialVerifyCodeText('mosaid-wrong')).toBe(true);
     expect(isPotentialVerifyCodeText('Mosaid 2026 ?')).toBe(false);
     expect(buildSalesBotReply('Mosaid 2026 ?')).toBe(SALES_BOT_REPLIES.menu);
@@ -1726,6 +1730,7 @@ describe('WhatsApp webhook HTTP + PGlite integration (FakeWhatsAppProvider only)
     await drain();
 
     expect(alerts).toHaveLength(1);
+    expect(alerts[0]!.opts).toEqual({ title: 'Mosaid - WhatsApp capture', tags: 'warning' });
     expect(alerts[0]!.msg).toContain('infected_file');
     expect(alerts[0]!.msg).not.toContain(alertPhoneDigits);
     expect(alerts[0]!.msg).not.toContain('secret-caption-never-alerted');
@@ -1802,25 +1807,25 @@ describe('WhatsApp webhook HTTP + PGlite integration (FakeWhatsAppProvider only)
     await pollDrain();
     await pollApp.close();
 
-    expect(pollAlerts).toHaveLength(2);
-    expect(pollAlerts.every((m) => m.includes('max_attempts_exceeded'))).toBe(true);
+    expect(pollAlerts).toHaveLength(1); // 5-min per-error-code cooldown throttles duplicate max_attempts_exceeded
+    expect(pollAlerts[0]).toContain('max_attempts_exceeded');
     expect(pollProvider.sentTexts).toHaveLength(1);
     expect(pollProvider.sentTexts[0]!.toE164).toBe(alertPhoneE164);
     expect(pollProvider.sentTexts[0]!.body).toContain('https://app.mosaid.ma');
 
-    // 4. Verify whatsapp-queue CLI helpers (args parsing, status, requeue, purge)
-    expect(parseWhatsAppQueueArgs(['status'])).toEqual({ cmd: 'status' });
-    expect(parseWhatsAppQueueArgs(['requeue', '--all'])).toEqual({ cmd: 'requeue', includeInfected: false });
-    expect(parseWhatsAppQueueArgs(['requeue', '--id', 'w1', '--include-infected'])).toEqual({
-      cmd: 'requeue',
-      id: 'w1',
-      includeInfected: true,
-    });
+    // 4. Verify whatsapp-queue CLI helpers (args parsing, status, --failed-ids, requeue, purge)
+    expect(parseWhatsAppQueueArgs(['status'])).toEqual({ cmd: 'status', failedIds: false });
+    expect(parseWhatsAppQueueArgs(['status', '--failed-ids'])).toEqual({ cmd: 'status', failedIds: true });
+    expect(parseWhatsAppQueueArgs(['requeue', '--all'])).toEqual({ cmd: 'requeue' });
+    expect(parseWhatsAppQueueArgs(['requeue', '--id', 'w1'])).toEqual({ cmd: 'requeue', id: 'w1' });
     expect(parseWhatsAppQueueArgs(['purge', '--days', '14', '--dry-run'])).toEqual({
       cmd: 'purge',
       days: 14,
       dryRun: true,
     });
+    expect(() => parseWhatsAppQueueArgs(['requeue', '--id', 'w1', '--include-infected'])).toThrow(/invalid_input/);
+    expect(() => parseWhatsAppQueueArgs(['requeue', '--all', '--include-infected'])).toThrow(/invalid_input/);
+    expect(() => parseWhatsAppQueueArgs(['status', '--bogus'])).toThrow(/invalid_input/);
     expect(() => parseWhatsAppQueueArgs(['requeue'])).toThrow(/invalid_input/);
     expect(() => parseWhatsAppQueueArgs(['requeue', '--id', 'w1', '--all'])).toThrow(/invalid_input/);
     expect(() => parseWhatsAppQueueArgs(['purge', '--days', '0'])).toThrow(/invalid_input/);
@@ -1829,8 +1834,17 @@ describe('WhatsApp webhook HTTP + PGlite integration (FakeWhatsAppProvider only)
     expect(statusRows.some((r) => r.status === 'failed' && r.last_error === 'infected_file')).toBe(true);
     expect(statusRows.some((r) => r.status === 'failed' && r.last_error === 'max_attempts_exceeded')).toBe(true);
 
-    // Requeue skips infected_file by default
-    const requeued = await requeueWhatsAppFailed(t.db, { includeInfected: false });
+    // Zero-PII failed IDs output: ONLY provider_message_id, last_error, failed_at
+    const failedIdRows = await getWhatsAppFailedIds(t.db);
+    const infFailedRow = failedIdRows.find((r) => r.provider_message_id === 'wamid.alert.inf.1');
+    expect(infFailedRow).toBeDefined();
+    expect(Object.keys(infFailedRow!).sort()).toEqual(['failed_at', 'last_error', 'provider_message_id']);
+    expect(infFailedRow!.last_error).toBe('infected_file');
+    expect(infFailedRow!.failed_at.length).toBeGreaterThan(0);
+
+    // Requeue ALWAYS skips infected_file (both by --all and by --id)
+    expect(await requeueWhatsAppFailed(t.db, { id: 'wamid.alert.inf.1' })).toBe(0);
+    const requeued = await requeueWhatsAppFailed(t.db);
     expect(requeued).toBeGreaterThanOrEqual(3); // gen + stuck.in24 + stuck.old
     const [infStillFailed] = await t.asAdmin((q) =>
       q<{ status: string }>(`SELECT status FROM public.whatsapp_pending_media WHERE provider_message_id = 'wamid.alert.inf.1'`),
@@ -1849,6 +1863,250 @@ describe('WhatsApp webhook HTTP + PGlite integration (FakeWhatsAppProvider only)
       q(
         `DELETE FROM public.whatsapp_pending_media
           WHERE provider_message_id IN ('wamid.alert.inf.1', 'wamid.alert.gen.1', 'wamid.stuck.in24', 'wamid.stuck.old')`,
+      ),
+    );
+  });
+
+  it('fixes #853 review: attempt-10 ClamAV outage alerts+notifies, quota_exceeded requeue redownloads, handwritten mode preserved, throttle, multi-link skipped, aborted notice unmarked', async () => {
+    const ownerPhoneE164 = '+212612000222';
+    const ownerPhoneDigits = '212612000222';
+    const secondOwnerPhoneE164 = '+212612000333';
+
+    // Clear any leftover pending rows from earlier tests (e.g. wamid.quota.drop.1 requeued above)
+    // so poll ticks in this test observe only the rows we explicitly enqueue.
+    await t.asAdmin((q) => q(`DELETE FROM public.whatsapp_pending_media WHERE status = 'pending'`));
+
+    // --- 1. MUST #1: attempt 10 failing with ClamAV down hits 'failed', triggers alert (with title) AND 24h sender notice ---
+    let fakeNowMs = Date.parse('2026-12-20T12:00:00Z');
+    const downScanner: MalwareScanner = {
+      enabled: true,
+      scan: async () => ({ status: 'error', reason: 'clamd_down' }),
+    };
+    const m1Alerts: Array<{ msg: string; opts?: { click?: string; tags?: string; title?: string } }> = [];
+    const m1Provider = new FakeWhatsAppProvider();
+    m1Provider.seedMedia('m-clam-10', { bytes: VALID_JPEG, reportedMime: 'image/jpeg' });
+    await t.asAdmin(async (q) => {
+      await q('SET LOCAL ROLE app_auth');
+      await q(
+        `SELECT auth.whatsapp_enqueue_media('wamid.clam.att10', $1::text, 'm-clam-10', 'cap-clam-10', 'invoice')`,
+        [ownerPhoneE164],
+      );
+    });
+    await t.asAdmin((q) =>
+      q(
+        `UPDATE public.whatsapp_pending_media
+            SET attempts = 9, next_retry_at = now() - interval '1 second', created_at = now() - interval '1 hour'
+          WHERE provider_message_id = 'wamid.clam.att10'`,
+      ),
+    );
+    const { app: m1App, drain: m1Drain } = await buildWebhookApp({
+      provider: m1Provider,
+      scanner: downScanner,
+      alert: (msg, opts) => m1Alerts.push({ msg, opts }),
+      now: () => new Date(fakeNowMs),
+      mediaPollMs: 100,
+    });
+    await new Promise((r) => setTimeout(r, 220));
+    await m1Drain();
+
+    const [clam10Row] = await t.asAdmin((q) =>
+      q<{ status: string; attempts: number; last_error: string; caption: string | null; sender_notified_at: string | null }>(
+        `SELECT status, attempts, last_error, caption, sender_notified_at::text
+           FROM public.whatsapp_pending_media WHERE provider_message_id = 'wamid.clam.att10'`,
+      ),
+    );
+    expect(clam10Row?.status).toBe('failed');
+    expect(clam10Row?.attempts).toBe(10);
+    expect(clam10Row?.last_error).toBe('scanner_unavailable');
+    expect(clam10Row?.caption).toBeNull();
+    expect(clam10Row?.sender_notified_at).not.toBeNull();
+    expect(m1Alerts).toHaveLength(1);
+    expect(m1Alerts[0]!.msg).toContain('scanner_unavailable');
+    expect(m1Alerts[0]!.opts).toEqual({ title: 'Mosaid - WhatsApp capture', tags: 'warning' });
+    expect(m1Provider.sentTexts).toHaveLength(1);
+    expect(m1Provider.sentTexts[0]!.toE164).toBe(ownerPhoneE164);
+
+    // Alert throttle: a second scanner_unavailable inside 5 min is throttled; after 5 min it alerts again
+    await t.asAdmin(async (q) => {
+      await q('SET LOCAL ROLE app_auth');
+      await q(
+        `SELECT auth.whatsapp_enqueue_media('wamid.clam.att10b', $1::text, 'm-clam-10', NULL, 'invoice')`,
+        [ownerPhoneE164],
+      );
+      await q(
+        `SELECT auth.whatsapp_enqueue_media('wamid.clam.att10c', $1::text, 'm-clam-10', NULL, 'invoice')`,
+        [ownerPhoneE164],
+      );
+    });
+    await t.asAdmin((q) =>
+      q(
+        `UPDATE public.whatsapp_pending_media
+            SET attempts = 9, next_retry_at = now() - interval '1 second', created_at = now() - interval '1 hour'
+          WHERE provider_message_id = 'wamid.clam.att10b'`,
+      ),
+    );
+    await new Promise((r) => setTimeout(r, 220));
+    await m1Drain();
+    expect(m1Alerts).toHaveLength(1); // throttled within 5 min
+    expect(m1Provider.sentTexts).toHaveLength(2); // sender notice still delivered
+
+    fakeNowMs += 5 * 60 * 1000 + 1;
+    await t.asAdmin((q) =>
+      q(
+        `UPDATE public.whatsapp_pending_media
+            SET attempts = 9, next_retry_at = now() - interval '1 second', created_at = now() - interval '1 hour'
+          WHERE provider_message_id = 'wamid.clam.att10c'`,
+      ),
+    );
+    await new Promise((r) => setTimeout(r, 220));
+    await m1Drain();
+    expect(m1Alerts).toHaveLength(2); // fires again after cooldown
+    await m1App.close();
+
+    // --- 2. NIT: aborted/failed sendText MUST NOT mark sender_notified_at ---
+    const abortProvider = new FakeWhatsAppProvider();
+    abortProvider.seedMedia('m-abort-1', { bytes: SPOOFED_HTML, reportedMime: 'text/html' });
+    abortProvider.sendText = async () => {
+      throw new WhatsAppProviderError('upstream_error');
+    };
+    const { app: abortApp, drain: abortDrain } = await buildWebhookApp({
+      provider: abortProvider,
+      mediaPollMs: 60_000,
+    });
+    const abortPayload = makeMediaWebhookPayload({
+      id: 'wamid.abort.notice.1',
+      from: ownerPhoneDigits,
+      mediaId: 'm-abort-1',
+    });
+    expect(
+      (await abortApp.inject({
+        method: 'POST',
+        url: WHATSAPP_WEBHOOK_ROUTE,
+        headers: { 'content-type': 'application/json', 'x-hub-signature-256': signMeta(abortPayload) },
+        payload: abortPayload,
+      })).statusCode,
+    ).toBe(200);
+    await abortDrain();
+    await abortApp.close();
+    const [abortRow] = await t.asAdmin((q) =>
+      q<{ status: string; sender_notified_at: string | null }>(
+        `SELECT status, sender_notified_at::text FROM public.whatsapp_pending_media WHERE provider_message_id = 'wamid.abort.notice.1'`,
+      ),
+    );
+    expect(abortRow).toEqual({ status: 'failed', sender_notified_at: null });
+
+    // --- 3. SHOULD #4: multi-link user receives NO failure notice ---
+    const [secondLink] = await t.asUser(co.as('owner'), (q) =>
+      q<{ r: { verifyCode: string } }>(
+        'SELECT app.whatsapp_sender_link_set($1::uuid, $2::text) AS r',
+        [co.co.userIds.owner, secondOwnerPhoneE164],
+      ),
+    );
+    await t.asAdmin(async (q) => {
+      await q('SET LOCAL ROLE app_auth');
+      const h = createHash('sha256').update(secondLink!.r.verifyCode, 'utf8').digest('hex');
+      await q('SELECT auth.whatsapp_verify_link($1::text, $2::text)', [secondOwnerPhoneE164, h]);
+    });
+    const multiProvider = new FakeWhatsAppProvider();
+    multiProvider.seedMedia('m-multi-fail', { bytes: SPOOFED_HTML, reportedMime: 'text/html' });
+    const { app: multiApp, drain: multiDrain } = await buildWebhookApp({
+      provider: multiProvider,
+      mediaPollMs: 60_000,
+    });
+    const multiPayload = makeMediaWebhookPayload({
+      id: 'wamid.multi.fail.1',
+      from: ownerPhoneDigits,
+      mediaId: 'm-multi-fail',
+    });
+    expect(
+      (await multiApp.inject({
+        method: 'POST',
+        url: WHATSAPP_WEBHOOK_ROUTE,
+        headers: { 'content-type': 'application/json', 'x-hub-signature-256': signMeta(multiPayload) },
+        payload: multiPayload,
+      })).statusCode,
+    ).toBe(200);
+    await multiDrain();
+    await multiApp.close();
+    expect(multiProvider.sentTexts).toHaveLength(0);
+    // Revoke second link so owner is single-link again
+    await t.asUser(co.as('owner'), (q) =>
+      q('SELECT app.whatsapp_sender_link_revoke($1::uuid, $2::text)', [co.co.userIds.owner, secondOwnerPhoneE164]),
+    );
+
+    // --- 4. SHOULD #1: requeuing a quota_exceeded row clears its drop record and ACTUALLY downloads + ingests it ---
+    let quotaDownloads = 0;
+    const quotaProvider = new FakeWhatsAppProvider();
+    const origDl = quotaProvider.downloadMedia.bind(quotaProvider);
+    quotaProvider.downloadMedia = async (mediaId, maxBytes, signal) => {
+      quotaDownloads += 1;
+      return origDl(mediaId, maxBytes, signal);
+    };
+    quotaProvider.seedMedia('m-quota-requeue', {
+      bytes: Buffer.concat([VALID_PDF, Buffer.from('%quota-requeue')]),
+      reportedMime: 'application/pdf',
+    });
+    await t.asAdmin(async (q) => {
+      await q('SET LOCAL ROLE app_auth');
+      await q(
+        `SELECT auth.whatsapp_enqueue_media('wamid.quota.req.1', $1::text, 'm-quota-requeue', NULL, 'invoice')`,
+        [ownerPhoneE164],
+      );
+      await q(`SELECT auth.whatsapp_record_drop('wamid.quota.req.1', $1::uuid)`, [co.co.companyId]);
+      await q(`SELECT auth.whatsapp_fail_pending_media('wamid.quota.req.1', 'quota_exceeded', true)`);
+    });
+    expect(await requeueWhatsAppFailed(t.db, { id: 'wamid.quota.req.1' })).toBe(1);
+
+    // --- 5. SHOULD #5: requeued 'handwritten' PDF row (caption scrubbed to NULL) stays 'handwritten' ---
+    quotaProvider.seedMedia('m-hw-requeue', {
+      bytes: Buffer.concat([VALID_PDF, Buffer.from('%hw-requeue')]),
+      reportedMime: 'application/pdf',
+    });
+    await t.asAdmin(async (q) => {
+      await q('SET LOCAL ROLE app_auth');
+      await q(
+        `SELECT auth.whatsapp_enqueue_media('wamid.hw.req.1', $1::text, 'm-hw-requeue', 'Note manuscrite', 'handwritten')`,
+        [ownerPhoneE164],
+      );
+      await q(`SELECT auth.whatsapp_fail_pending_media('wamid.hw.req.1', 'upstream_error', true)`);
+    });
+    const [hwScrubbed] = await t.asAdmin((q) =>
+      q<{ caption: string | null; mode: string }>(
+        `SELECT caption, mode FROM public.whatsapp_pending_media WHERE provider_message_id = 'wamid.hw.req.1'`,
+      ),
+    );
+    expect(hwScrubbed).toEqual({ caption: null, mode: 'handwritten' });
+    expect(await requeueWhatsAppFailed(t.db, { id: 'wamid.hw.req.1' })).toBe(1);
+
+    const { app: reqApp, drain: reqDrain } = await buildWebhookApp({
+      provider: quotaProvider,
+      mediaPollMs: 100,
+    });
+    await new Promise((r) => setTimeout(r, 220));
+    await reqDrain();
+    await reqApp.close();
+
+    expect(quotaDownloads).toBeGreaterThanOrEqual(2);
+    const reqItems = await t.asAdmin((q) =>
+      q<{ provider_message_id: string; capture_mode: string; inbox_item_id: string | null }>(`
+        SELECT m.provider_message_id, i.capture_mode, m.inbox_item_id::text
+          FROM public.whatsapp_inbound_messages m
+          JOIN public.inbox_items i ON i.company_id = m.company_id AND i.id = m.inbox_item_id
+         WHERE m.provider_message_id IN ('wamid.quota.req.1', 'wamid.hw.req.1')
+         ORDER BY m.provider_message_id
+      `),
+    );
+    expect(reqItems.map((r) => ({ id: r.provider_message_id, mode: r.capture_mode }))).toEqual([
+      { id: 'wamid.hw.req.1', mode: 'handwritten' },
+      { id: 'wamid.quota.req.1', mode: 'invoice' },
+    ]);
+    expect(reqItems.every((r) => r.inbox_item_id !== null)).toBe(true);
+
+    // Clean up pending rows created here
+    await t.asAdmin((q) =>
+      q(
+        `DELETE FROM public.whatsapp_pending_media
+          WHERE provider_message_id IN ('wamid.clam.att10', 'wamid.clam.att10b', 'wamid.clam.att10c', 'wamid.abort.notice.1', 'wamid.multi.fail.1')`,
       ),
     );
   });

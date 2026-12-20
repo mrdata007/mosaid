@@ -11,7 +11,7 @@ const HOUR_MS = 3_600_000;
 const DAY_MS = 86_400_000;
 const NUMERIC_TS_RE = /^[0-9]{1,15}$/;
 const ARABIC_SCRIPT_RE = /[\u0621-\u064A\u0660-\u0669\u06F0-\u06F9]/;
-const VERIFY_CODE_SPACE_HINT_RE = /\bmosaid[\s_]+(?:(?=[0-9a-f]*[a-f])[0-9a-f]{4,12}|[0-9a-f]{6,12})\b/i;
+const VERIFY_CODE_SPACE_HINT_RE = /\bmosaid[\s_-]+(?:(?=[0-9a-f]*[a-f])[0-9a-f]{4,12}|[0-9a-f]{6,12})\b/i;
 const VERIFY_CODE_HYPHEN_HINT_RE = /\bmosaid-[a-z0-9]{4,12}\b/i;
 
 export const SALES_BOT_TRIAL_URL_FR = 'https://mosaid.ma/inscription/';
@@ -107,9 +107,10 @@ export function buildSalesBotReply(rawText: string): string {
 
   const strippedNorm = norm.replace(/[!?.:,;]+/g, ' ').trim().replace(/\s+/g, ' ');
   const strippedAr = trimmed.replace(/[!?.:,;،؟]+/g, ' ').trim().replace(/\s+/g, ' ');
+  const normWithoutNoProblem = norm.replace(/\b(?:pas\s+de|aucun|sans)\s+probleme\b/g, ' ');
   const isDemoNegation =
     /\bne\b.*\bpas\b/.test(norm) ||
-    /\b(?:marche\s+pas|fonctionne\s+pas|marche\s+plus|probleme|bug|erreur)\b/.test(norm) ||
+    /\b(?:marche\s+pas|fonctionne\s+pas|marche\s+plus|probleme|bug|erreur)\b/.test(normWithoutNoProblem) ||
     trimmed.includes('لا يعمل') ||
     trimmed.includes('مشكلة');
   const isTrialIntent =

@@ -1,9 +1,9 @@
-// `npm run whatsapp-queue -- status | requeue (--id <msg_id> | --all) [--include-infected] | purge [--days 30] [--dry-run]`
+// `npm run whatsapp-queue -- status [--failed-ids] | requeue (--id <msg_id> | --all) | purge [--days 30] [--dry-run]`
 // Ops CLI for the WhatsApp pending media queue (1584 + 1585).
 // Run as the migration login (DATABASE_ADMIN_URL, erp_migrator) inside the `ops` container.
 // Uses SET LOCAL ROLE app_auth for auth.whatsapp_requeue_failed_media / auth.whatsapp_purge_failed_media
 // (erp_migrator holds ADMIN OPTION on app_auth via deploy/roles.sql, matching send-billing-mails.ts).
-// Zero PII is ever printed: no phones, captions, media IDs, or provider message IDs.
+// Zero PII is ever printed: no phones, captions, media IDs, company/user names, or user IDs.
 import { pathToFileURL } from 'node:url';
 import type { Db } from '../../../db/src/db.js';
 import { openAdminDb, requireEnv } from './pg-db.js';
@@ -14,6 +14,12 @@ export interface WhatsAppQueueStatusRow {
   status: string;
   last_error: string;
   count: number;
+}
+
+export interface WhatsAppFailedIdRow {
+  provider_message_id: string;
+  last_error: string;
+  failed_at: string;
 }
 
 async function asAuthQuery<T>(db: Db, sql: string, params: unknown[] = []): Promise<T[]> {
@@ -38,16 +44,27 @@ export async function getWhatsAppQueueStatus(db: Db): Promise<WhatsAppQueueStatu
   );
 }
 
+export async function getWhatsAppFailedIds(db: Db): Promise<WhatsAppFailedIdRow[]> {
+  return db.query<WhatsAppFailedIdRow>(
+    `SELECT provider_message_id,
+            coalesce(last_error, '') AS last_error,
+            coalesce(failed_at, created_at)::text AS failed_at
+       FROM public.whatsapp_pending_media
+      WHERE status = 'failed'
+      ORDER BY coalesce(failed_at, created_at) DESC, provider_message_id`,
+  );
+}
+
 export async function requeueWhatsAppFailed(
   db: Db,
-  opts: { id?: string; includeInfected?: boolean } = {},
+  opts: { id?: string } = {},
 ): Promise<number> {
   const id = opts.id !== undefined ? opts.id.trim() : null;
   if (id !== null && id.length === 0) throw new Error('invalid_input');
   const rows = await asAuthQuery<{ n: number }>(
     db,
-    'SELECT auth.whatsapp_requeue_failed_media($1::text, $2::boolean) AS n',
-    [id, Boolean(opts.includeInfected)],
+    'SELECT auth.whatsapp_requeue_failed_media($1::text) AS n',
+    [id],
   );
   return Number(rows[0]?.n ?? 0);
 }
@@ -67,20 +84,20 @@ export async function purgeWhatsAppFailed(
 }
 
 export type WhatsAppQueueCommand =
-  | { cmd: 'status' }
-  | { cmd: 'requeue'; id?: string; includeInfected: boolean }
+  | { cmd: 'status'; failedIds: boolean }
+  | { cmd: 'requeue'; id?: string }
   | { cmd: 'purge'; days: number; dryRun: boolean };
 
 export function parseWhatsAppQueueArgs(argv: string[]): WhatsAppQueueCommand {
   const [cmd, ...rest] = argv;
   if (cmd === 'status') {
-    if (rest.length > 0) throw new Error('invalid_input');
-    return { cmd: 'status' };
+    if (rest.length === 0) return { cmd: 'status', failedIds: false };
+    if (rest.length === 1 && rest[0] === '--failed-ids') return { cmd: 'status', failedIds: true };
+    throw new Error('invalid_input');
   }
   if (cmd === 'requeue') {
     let id: string | undefined;
     let all = false;
-    let includeInfected = false;
     for (let i = 0; i < rest.length; i += 1) {
       const arg = rest[i];
       if (arg === '--id') {
@@ -90,14 +107,12 @@ export function parseWhatsAppQueueArgs(argv: string[]): WhatsAppQueueCommand {
         i += 1;
       } else if (arg === '--all') {
         all = true;
-      } else if (arg === '--include-infected') {
-        includeInfected = true;
       } else {
         throw new Error('invalid_input');
       }
     }
     if ((id !== undefined) === all) throw new Error('invalid_input');
-    return { cmd: 'requeue', ...(id !== undefined ? { id } : {}), includeInfected };
+    return { cmd: 'requeue', ...(id !== undefined ? { id } : {}) };
   }
   if (cmd === 'purge') {
     let days = DEFAULT_PURGE_DAYS;
@@ -122,7 +137,7 @@ export function parseWhatsAppQueueArgs(argv: string[]): WhatsAppQueueCommand {
 }
 
 const USAGE =
-  'usage: whatsapp-queue status | requeue (--id <provider_message_id> | --all) [--include-infected] | purge [--days N] [--dry-run]';
+  'usage: whatsapp-queue status [--failed-ids] | requeue (--id <provider_message_id> | --all) | purge [--days N] [--dry-run]';
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   let parsed: WhatsAppQueueCommand;
@@ -135,18 +150,28 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
   const db = await openAdminDb(requireEnv('DATABASE_ADMIN_URL'));
   try {
     if (parsed.cmd === 'status') {
-      const rows = await getWhatsAppQueueStatus(db);
-      if (rows.length === 0) {
-        console.log('whatsapp_pending_media: empty');
+      if (parsed.failedIds) {
+        const rows = await getWhatsAppFailedIds(db);
+        if (rows.length === 0) {
+          console.log('whatsapp_pending_media: no failed rows');
+        } else {
+          for (const r of rows) {
+            console.log(`${r.provider_message_id}\t${r.last_error || '-'}\t${r.failed_at}`);
+          }
+        }
       } else {
-        for (const r of rows) {
-          console.log(`${r.status}\t${r.last_error || '-'}\t${r.count}`);
+        const rows = await getWhatsAppQueueStatus(db);
+        if (rows.length === 0) {
+          console.log('whatsapp_pending_media: empty');
+        } else {
+          for (const r of rows) {
+            console.log(`${r.status}\t${r.last_error || '-'}\t${r.count}`);
+          }
         }
       }
     } else if (parsed.cmd === 'requeue') {
       const n = await requeueWhatsAppFailed(db, {
         ...(parsed.id !== undefined ? { id: parsed.id } : {}),
-        includeInfected: parsed.includeInfected,
       });
       console.log(`whatsapp failed rows requeued: ${n}`);
     } else {

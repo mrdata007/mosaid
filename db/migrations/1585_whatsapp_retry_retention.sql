@@ -14,7 +14,7 @@
 --        - auth.whatsapp_expire_stuck_media()
 --        - auth.whatsapp_failed_notification_target(p_provider_message_id)
 --        - auth.whatsapp_mark_sender_notified(p_provider_message_id)
---        - auth.whatsapp_requeue_failed_media(p_provider_message_id, p_include_infected)
+--        - auth.whatsapp_requeue_failed_media(p_provider_message_id)
 --        - auth.whatsapp_purge_failed_media(p_days, p_dry_run)
 
 ALTER TABLE public.whatsapp_pending_media
@@ -49,16 +49,6 @@ CREATE OR REPLACE FUNCTION auth.whatsapp_claim_pending_media(p_limit integer DEF
   DECLARE
     v_lim integer := greatest(1, least(coalesce(p_limit, 10), 50));
   BEGIN
-    -- Mark rows stuck at max attempts after a worker crash without deleting them.
-    UPDATE public.whatsapp_pending_media m
-       SET status = 'failed',
-           caption = NULL,
-           failed_at = coalesce(m.failed_at, now()),
-           last_error = coalesce(m.last_error, 'max_attempts_exceeded')
-     WHERE m.status = 'pending'
-       AND m.attempts >= 10
-       AND m.next_retry_at <= now();
-
     RETURN QUERY
       WITH picked AS (
         SELECT m.provider_message_id
@@ -160,14 +150,12 @@ CREATE OR REPLACE FUNCTION auth.whatsapp_expire_stuck_media()
            (e.created_at >= now() - interval '24 hours') AS within_24h
       FROM expired e
       LEFT JOIN LATERAL (
-        SELECT l.phone_e164
+        SELECT CASE WHEN count(*) = 1 THEN min(l.phone_e164) ELSE NULL END AS phone_e164
           FROM public.whatsapp_sender_links l
          WHERE l.company_id = e.company_id
            AND l.user_id = e.user_id
            AND l.status = 'verified'
            AND l.active = true
-         ORDER BY l.verified_at DESC NULLS LAST, l.created_at DESC
-         LIMIT 1
       ) lk ON true;
   $$;
 
@@ -189,14 +177,12 @@ CREATE OR REPLACE FUNCTION auth.whatsapp_failed_notification_target(p_provider_m
            (m.sender_notified_at IS NOT NULL) AS already_notified
       FROM public.whatsapp_pending_media m
       LEFT JOIN LATERAL (
-        SELECT l.phone_e164
+        SELECT CASE WHEN count(*) = 1 THEN min(l.phone_e164) ELSE NULL END AS phone_e164
           FROM public.whatsapp_sender_links l
          WHERE l.company_id = m.company_id
            AND l.user_id = m.user_id
            AND l.status = 'verified'
            AND l.active = true
-         ORDER BY l.verified_at DESC NULLS LAST, l.created_at DESC
-         LIMIT 1
       ) lk ON true
      WHERE m.provider_message_id = btrim(p_provider_message_id);
   $$;
@@ -211,8 +197,7 @@ CREATE OR REPLACE FUNCTION auth.whatsapp_mark_sender_notified(p_provider_message
   $$;
 
 CREATE OR REPLACE FUNCTION auth.whatsapp_requeue_failed_media(
-  p_provider_message_id text DEFAULT NULL,
-  p_include_infected    boolean DEFAULT false
+  p_provider_message_id text DEFAULT NULL
 ) RETURNS integer
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = app, public, pg_temp
@@ -228,18 +213,30 @@ CREATE OR REPLACE FUNCTION auth.whatsapp_requeue_failed_media(
       END IF;
     END IF;
 
-    UPDATE public.whatsapp_pending_media
-       SET status = 'pending',
-           attempts = 0,
-           next_retry_at = now(),
-           last_error = NULL,
-           failed_at = NULL,
-           sender_notified_at = NULL
-     WHERE status = 'failed'
-       AND (v_msg_id IS NULL OR provider_message_id = v_msg_id)
-       AND (coalesce(p_include_infected, false) OR coalesce(last_error, '') <> 'infected_file');
+    -- Always exclude infected_file rows from requeue so malware can never be retried unscanned.
+    -- Also remove drop rows (inbox_item_id IS NULL) in whatsapp_inbound_messages for the requeued
+    -- messages so requeued quota_exceeded rows are re-downloaded instead of silently dropped.
+    WITH requeued AS (
+      UPDATE public.whatsapp_pending_media
+         SET status = 'pending',
+             attempts = 0,
+             next_retry_at = now(),
+             last_error = NULL,
+             failed_at = NULL,
+             sender_notified_at = NULL
+       WHERE status = 'failed'
+         AND (v_msg_id IS NULL OR provider_message_id = v_msg_id)
+         AND coalesce(last_error, '') <> 'infected_file'
+       RETURNING provider_message_id
+    ),
+    cleared_drops AS (
+      DELETE FROM public.whatsapp_inbound_messages m
+       USING requeued r
+       WHERE m.provider_message_id = r.provider_message_id
+         AND m.inbox_item_id IS NULL
+    )
+    SELECT count(*)::integer INTO v_count FROM requeued;
 
-    GET DIAGNOSTICS v_count = ROW_COUNT;
     RETURN v_count;
   END
   $$;
@@ -284,7 +281,7 @@ BEGIN
     'auth.whatsapp_expire_stuck_media()',
     'auth.whatsapp_failed_notification_target(text)',
     'auth.whatsapp_mark_sender_notified(text)',
-    'auth.whatsapp_requeue_failed_media(text,boolean)',
+    'auth.whatsapp_requeue_failed_media(text)',
     'auth.whatsapp_purge_failed_media(integer,boolean)'] LOOP
     EXECUTE format('ALTER FUNCTION %s OWNER TO app_owner', f);
     EXECUTE format('REVOKE ALL ON FUNCTION %s FROM PUBLIC, app_user', f);
