@@ -660,7 +660,15 @@ describe('review and decide', () => {
     expect(screen.getByText('Banque Populaire')).toBeInTheDocument();
     expect(decidable('company_legal')).toBe(true);
     expect(screen.getByRole('button', { name: 'Refuser' })).toBeInTheDocument();
+    // one tap only opens the confirm step, as for every other subject: Annuler sends nothing
     await user.click(screen.getByRole('button', { name: 'Approuver' }));
+    const confirm = screen.getByRole('dialog', { name: 'Approuver cette vérification ?' });
+    expect(confirm).toHaveTextContent('Atelier Démo SARL');
+    expect(calls('checks.decide_company_legal')).toHaveLength(0);
+    await user.click(within(confirm).getByRole('button', { name: 'Annuler' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Approuver' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Approuver' }));
     await waitFor(() => expect(calls('checks.decide_company_legal')).toHaveLength(1));
     expect(calls('checks.decide_company_legal')[0]!.input).toEqual({ checkId: CK.company, approve: true, note: null, expectedRev: 1 });
     expect(calls('checks.decide')).toHaveLength(0);
