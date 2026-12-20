@@ -6,6 +6,20 @@
   "language": "fr",
   "items": [
     {
+      "id": "https://mosaid.ma/outils/simulateur-salaire-net-brut-maroc.html",
+      "url": "https://mosaid.ma/outils/simulateur-salaire-net-brut-maroc.html",
+      "title": "Simulateur de salaire net / brut au Maroc 2027 (CNSS, AMO, IR et coût employeur)",
+      "summary": "Calculez le salaire net ou brut au Maroc en 2027 ou 2026 : CNSS plafonnée à 6 000 DH, AMO 2,26 %, barème IR (0 % à 37 %), ancienneté et coût employeur.",
+      "date_published": "2026-12-20",
+      "tags": [
+        "outils"
+      ],
+      "_mosaid": {
+        "section": "outils",
+        "linkedin_text": "Simulateur de salaire net / brut au Maroc 2027 (CNSS, AMO, IR et coût employeur)\n\nUtilisez ce simulateur de salaire net au Maroc 2026 et 2027 pour convertir un brut en net ou un net en brut et estimer le coût total employeur au Maroc : CNSS, AMO, frais professionnels, barème IR, ancienneté et charges de famille.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/outils/simulateur-salaire-net-brut-maroc.html\n\n#OutilsGratuits #PMEMaroc #Maroc #Mosaid"
+      }
+    },
+    {
       "id": "https://mosaid.ma/articles/revision-prix-marches-publics-travaux.html",
       "url": "https://mosaid.ma/articles/revision-prix-marches-publics-travaux.html",
       "title": "Méthode : réviser les prix d’un décompte de travaux à partir du CPS",
@@ -255,20 +269,6 @@
       "_mosaid": {
         "section": "outils",
         "linkedin_text": "Simulateur de prix de référence (décret 2-22-431) et fenêtre gagnante\n\nCe calculateur de prix de référence pour les marchés publics au Maroc vous permet de saisir l’estimation du maître d’ouvrage et les offres attendues des concurrents afin d’écarter les offres excessives ou anormalement basses et situer votre offre.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/outils/simulateur-prix-reference-marches-publics.html\n\n#OutilsGratuits #PMEMaroc #Maroc #Mosaid"
-      }
-    },
-    {
-      "id": "https://mosaid.ma/outils/simulateur-salaire-net-brut-maroc.html",
-      "url": "https://mosaid.ma/outils/simulateur-salaire-net-brut-maroc.html",
-      "title": "Simulateur de salaire net / brut au Maroc 2026 (CNSS, AMO, IR et coût employeur)",
-      "summary": "Calculez le salaire net ou brut au Maroc en 2026 : CNSS plafonnée à 6 000 DH, AMO 2,26 %, barème IR 2026 (0 % à 37 %), ancienneté et coût employeur.",
-      "date_published": "2026-12-09",
-      "tags": [
-        "outils"
-      ],
-      "_mosaid": {
-        "section": "outils",
-        "linkedin_text": "Simulateur de salaire net / brut au Maroc 2026 (CNSS, AMO, IR et coût employeur)\n\nUtilisez ce simulateur de salaire net au Maroc 2026 pour convertir un brut en net ou un net en brut et estimer le coût total employeur au Maroc : CNSS, AMO, frais professionnels, barème IR, ancienneté et charges de famille.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/outils/simulateur-salaire-net-brut-maroc.html\n\n#OutilsGratuits #PMEMaroc #Maroc #Mosaid"
       }
     },
     {

@@ -169,22 +169,22 @@ const TOOLS = [
   {
     file: 'outils/simulateur-salaire-net-brut-maroc.html',
     lang: 'fr',
-    updated,
+    updated: '2026-12-20',
     parent: 'outils/index.html',
-    crumb: 'Simulateur salaire Maroc 2026',
+    crumb: 'Simulateur salaire Maroc 2027',
     extraCss,
     extraJs,
     webApp: true,
-    title: 'Simulateur salaire net brut Maroc 2026 : CNSS, AMO, IR | Mosaid',
-    description: 'Calculez le salaire net ou brut au Maroc en 2026 : CNSS plafonnée à 6 000 DH, AMO 2,26 %, barème IR 2026 (0 % à 37 %), ancienneté et coût employeur.',
-    h1: 'Simulateur de salaire net / brut au Maroc 2026 (CNSS, AMO, IR et coût employeur)',
-    lead: 'Utilisez ce simulateur de salaire net au Maroc 2026 pour convertir un brut en net ou un net en brut et estimer le coût total employeur au Maroc : CNSS, AMO, frais professionnels, barème IR, ancienneté et charges de famille.',
-    card: ['Simulateur salaire Maroc 2026', 'Calcul brut/net, CNSS, AMO, IR 2026 et coût total employeur.'],
+    title: 'Simulateur salaire net brut Maroc 2027 : CNSS, AMO, IR | Mosaid',
+    description: 'Calculez le salaire net ou brut au Maroc en 2027 ou 2026 : CNSS plafonnée à 6 000 DH, AMO 2,26 %, barème IR (0 % à 37 %), ancienneté et coût employeur.',
+    h1: 'Simulateur de salaire net / brut au Maroc 2027 (CNSS, AMO, IR et coût employeur)',
+    lead: 'Utilisez ce simulateur de salaire net au Maroc 2026 et 2027 pour convertir un brut en net ou un net en brut et estimer le coût total employeur au Maroc : CNSS, AMO, frais professionnels, barème IR, ancienneté et charges de famille.',
+    card: ['Simulateur salaire Maroc 2027', 'Calcul brut/net, CNSS, AMO, IR 2026 et 2027 et coût total employeur.'],
     related: ['logiciel-paie-maroc.html', 'logiciel-erp-maroc.html', 'outils/calculateur-amendes-loi-69-21.html'],
     sections: [
       {
         id: 'simulateur',
-        h2: 'Simuler un bulletin de paie marocain 2026',
+        h2: 'Simuler un bulletin de paie marocain',
         toc: 'Simulateur',
         body: `<div class="calc" id="calc-salaire">
   <div class="calc__tabs" role="group" aria-label="Sens de calcul">
@@ -192,6 +192,13 @@ const TOOLS = [
     <button type="button" class="calc__tab" data-sal-mode="net" aria-pressed="false">Net → Brut</button>
   </div>
   <div class="calc__grid">
+    <div class="calc__field">
+      <label for="sal-annee">Année de paie</label>
+      <select id="sal-annee" autocomplete="off">
+        <option value="2026">2026 (jusqu’au 31 décembre 2026)</option>
+        <option value="2027">2027 (à partir du 1er janvier 2027)</option>
+      </select>
+    </div>
     <div class="calc__field">
       <label id="sal-montant-lbl" for="sal-montant">Salaire de base brut mensuel (DH)</label>
       <input id="sal-montant" type="text" inputmode="decimal" autocomplete="off" value="8000">
@@ -218,7 +225,7 @@ const TOOLS = [
     <div class="calc__field">
       <label for="sal-pers">Personnes à charge (0 à 6)</label>
       <input id="sal-pers" type="text" inputmode="decimal" autocomplete="off" value="0">
-      <span class="calc__hint">50 DH/mois par personne (600 DH/an, plafond 3 600 DH/an en 2026).</span>
+      <span class="calc__hint">Par personne et par an : 600 DH en 2026 (plafond 3 600 DH), 700 DH en 2027 (plafond 4 200 DH).</span>
     </div>
     <div class="calc__field">
       <label for="sal-cimr">CIMR (part salariale que vous saisissez, optionnel)</label>
@@ -237,18 +244,18 @@ const TOOLS = [
       },
       {
         id: 'bareme',
-        h2: 'Barème IR 2026 et cotisations CNSS / AMO au Maroc',
-        toc: 'Barème 2026',
-        body: `<p>Ce simulateur applique les paramètres de paie en vigueur au Maroc en 2026 :</p>
-<ul><li><strong>CNSS prestations (plafond 6 000 DH/mois) :</strong> 4,48 % part salariale (max 268,80 DH) et 8,98 % part patronale (max 538,80 DH).</li><li><strong>Charges patronales sans plafond :</strong> allocations familiales 6,40 %, taxe de formation professionnelle (TFP) 1,60 %.</li><li><strong>AMO :</strong> 2,26 % part salariale et 4,11 % part patronale (2,26 % + 1,85 % solidarité), sans plafond.</li><li><strong>Frais professionnels :</strong> 35 % si le salaire brut imposable annuel est inférieur ou égal à 78 000 DH, 25 % au-delà, dans la limite de 35 000 DH/an (2 916,67 DH/mois).</li><li><strong>Barème annuel de l’IR 2026 :</strong> 0 % jusqu’à 40 000 DH, 10 % jusqu’à 60 000 DH, 20 % jusqu’à 80 000 DH, 30 % jusqu’à 100 000 DH, 34 % jusqu’à 180 000 DH et 37 % au-delà.</li></ul>
+        h2: 'Barème IR 2027 et 2026, cotisations CNSS / AMO au Maroc',
+        toc: 'Barèmes',
+        body: `<p>Ce simulateur applique, selon l’année choisie, les paramètres de paie suivants. Les taux CNSS et AMO de 2026 sont repris pour 2027.</p>
+<ul><li><strong>CNSS prestations (plafond 6 000 DH/mois) :</strong> 4,48 % part salariale (max 268,80 DH) et 8,98 % part patronale (max 538,80 DH).</li><li><strong>Charges patronales sans plafond :</strong> allocations familiales 6,40 %, taxe de formation professionnelle (TFP) 1,60 %.</li><li><strong>AMO :</strong> 2,26 % part salariale et 4,11 % part patronale (2,26 % + 1,85 % solidarité), sans plafond.</li><li><strong>Frais professionnels 2027 :</strong> 45 %, dans la limite de 35 000 DH/an (2 916,67 DH/mois).</li><li><strong>Frais professionnels 2026 :</strong> 35 % si le salaire brut imposable annuel est inférieur ou égal à 78 000 DH, 25 % au-delà, dans la même limite.</li><li><strong>Barème annuel de l’IR 2027 (loi de finances 2027) :</strong> 0 % jusqu’à 60 000 DH, 10 % jusqu’à 80 000 DH, 20 % jusqu’à 100 000 DH, 34 % jusqu’à 180 000 DH et 37 % au-delà.</li><li><strong>Barème annuel de l’IR 2026 :</strong> 0 % jusqu’à 40 000 DH, 10 % jusqu’à 60 000 DH, 20 % jusqu’à 80 000 DH, 30 % jusqu’à 100 000 DH, 34 % jusqu’à 180 000 DH et 37 % au-delà.</li></ul>
 <p class="doc__note">Simulation indicative. Les plafonds d’exonération de certaines indemnités (panier, transport, représentation) diffèrent parfois entre la CNSS et l’IR : validez toujours vos bulletins avec votre comptable.</p>
 <p>Pour établir chaque mois vos bulletins de salaire, vos fichiers de virement SIMT 34, vos préparations Damancom e-BDS et votre état 9421, découvrez le <a href="logiciel-paie-maroc.html">logiciel de paie au Maroc Mosaid</a>.</p>`,
       },
     ],
     faq: [
-      ['Quels sont les taux CNSS et AMO au Maroc en 2026 ?', 'Pour le salarié : 4,48 % de CNSS plafonnée à 6 000 DH/mois et 2,26 % d’AMO sans plafond. Pour l’employeur : 8,98 % de CNSS plafonnée à 6 000 DH, plus 6,40 % d’allocations familiales, 1,60 % de TFP et 4,11 % d’AMO sans plafond.'],
-      ['Quelle est la tranche exonérée d’IR au Maroc en 2026 ?', 'En 2026, le revenu net imposable annuel est exonéré d’IR jusqu’à 40 000 DH (soit 3 333,33 DH par mois), avec un taux marginal maximal de 37 % au-delà de 180 000 DH par an.'],
-      ['Comment fonctionne la déduction pour charges de famille ?', 'Chaque personne à charge (conjoint et enfants à charge, dans la limite de 6 personnes) ouvre droit à une réduction d’IR de 50 DH par mois (600 DH par an, soit 3 600 DH maximum par an).'],
+      ['Quels sont les taux CNSS et AMO au Maroc ?', 'Pour le salarié : 4,48 % de CNSS plafonnée à 6 000 DH/mois et 2,26 % d’AMO sans plafond. Pour l’employeur : 8,98 % de CNSS plafonnée à 6 000 DH, plus 6,40 % d’allocations familiales, 1,60 % de TFP et 4,11 % d’AMO sans plafond.'],
+      ['Quelle est la tranche exonérée d’IR au Maroc en 2027 ?', 'En 2027, le revenu net imposable annuel est exonéré d’IR jusqu’à 60 000 DH (soit 5 000 DH par mois), contre 40 000 DH en 2026, avec un taux marginal maximal de 37 % au-delà de 180 000 DH par an.'],
+      ['Comment fonctionne la déduction pour charges de famille ?', 'Chaque personne à charge (conjoint et enfants à charge, dans la limite de 6 personnes) ouvre droit à une réduction d’IR de 700 DH par an en 2027 (4 200 DH maximum), contre 600 DH par an en 2026 (3 600 DH maximum).'],
     ],
   },
   {
@@ -921,10 +928,10 @@ const HUB = {
   crumb: 'Outils gratuits',
   extraCss,
   title: 'Outils et calculateurs gratuits pour PME au Maroc | Mosaid',
-  description: '10 outils gratuits pour PME au Maroc : facture, prix de référence, retenue de garantie, salaire 2026, loi 69-21, droit de timbre, devis, TVA, marge.',
+  description: '10 outils gratuits pour PME au Maroc : facture, prix de référence, retenue de garantie, salaire 2027, loi 69-21, droit de timbre, devis, TVA, marge.',
   h1: 'Outils et calculateurs gratuits pour les PME au Maroc',
   lead: 'Dix outils gratuits pour les PME au Maroc, sans inscription et sans suivi, conçus pour le quotidien des gérants, comptables et conducteurs de travaux.',
-  card: ['Outils et calculateurs gratuits', '10 outils Maroc : facture, marchés publics, BTP, paie 2026, loi 69-21, droit de timbre, devis, prix de revient, TVA et marge.'],
+  card: ['Outils et calculateurs gratuits', '10 outils Maroc : facture, marchés publics, BTP, paie 2027, loi 69-21, droit de timbre, devis, prix de revient, TVA et marge.'],
   related: ['logiciel-erp-maroc.html', 'comptabilite-facturation-maroc.html', 'logiciel-marches-publics-maroc.html'],
   sections: [
     {

@@ -11,11 +11,11 @@ const sandbox = { self: {} };
 vm.runInNewContext(readFileSync(join(import.meta.dirname, '../../../words.js'), 'utf8'), sandbox);
 const code = readFileSync(join(import.meta.dirname, '../../../outils.js'), 'utf8');
 
-function runTool(ids) {
+function runTool(ids, now = Date.UTC(2026, 11, 20)) {
   const els = {};
   for (const [id, v] of Object.entries(ids)) els[id] = { id, value: v, innerHTML: '', textContent: '', addEventListener() {}, setAttribute() {}, querySelectorAll: () => [] };
   const doc = { getElementById: (id) => els[id] ?? null, createElement: () => ({}) };
-  vm.runInNewContext(code, { window: { MosaidWords: sandbox.self.MosaidWords }, document: doc, Intl, Number, Math, BigInt, String, Date });
+  vm.runInNewContext(code, { window: { MosaidWords: sandbox.self.MosaidWords }, document: doc, Intl, Number, Math, BigInt, String, Date: class extends Date { static now() { return now; } } });
   return els;
 }
 const toC = (s) => Math.round(Number(s.replace(/[^\d,]/g, '').replace(',', '.')) * 100);
@@ -73,6 +73,15 @@ test('salary: known 2026 figures stay put (6 000 DH gross, no extras)', () => {
   const old = oldNet(6000, 0, 0, 0, 0, 0);
   assert.equal(brut, 600000);
   assert.ok(Math.abs(net - Math.round(old.net * 100)) <= 2);
+});
+
+test('salary: 2026 until 31 December, loi de finances 2027 from 1 January (10 000 DH gross)', () => {
+  const net = (o, now) => kpis(runTool(salIds({ 'sal-montant': '10000', ...o }), now)['sal-out'].innerHTML)[1];
+  assert.equal(net({}, Date.UTC(2026, 11, 31, 23, 59)), 890364);
+  assert.equal(net({}, Date.UTC(2027, 0, 1)), 934635);
+  // Family reduction, 2027: 700 a year per person, at most 6 persons (4 200).
+  assert.equal(net({ 'sal-pers': '1' }, Date.UTC(2027, 0, 1)), 940468);
+  assert.equal(net({ 'sal-pers': '2' }, Date.UTC(2027, 0, 1)), 946301);
 });
 
 test('salary: row display text carries no float noise and uses two decimals', () => {
