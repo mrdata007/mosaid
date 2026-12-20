@@ -162,6 +162,8 @@ export interface FormAction<R> {
   destructive?: boolean;
   /** Writes nothing: stays open for a read-only company (pdf, preview and "print..." ids do without saying so). */
   reads?: boolean;
+  /** A write the server still allows a read-only company (contract PLAN_READ_ONLY_WRITE_ALLOW): stays open. */
+  readOnlyAllowed?: boolean;
   /** The button is drawn disabled while `when` says so; `Why` is drawn next to it, says why and what to do (`id` = its description). */
   blocked?: { when: (rec: R, ctx: FormContext) => boolean; Why: ComponentType<{ id: string }> };
   /** Gear actions that must operate on the exact saved record on screen. */

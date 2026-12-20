@@ -5,7 +5,7 @@
 // PIN), the company and the general page; a new person (phone, face, role) and the shop phone account.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { companySetLegalDetails, enrolmentsList, LEGAL_FORMS, mePermissions, peopleRename, recoveryGet, recoverySetEmail } from '@erp/contract';
+import { companySetLegalDetails, enrolmentsList, LEGAL_FORMS, mePermissions, peopleRename, planStatus, recoveryGet, recoverySetEmail } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -19,7 +19,7 @@ import { ShellConfigProvider, type ViewRenderers } from '../../../shell/context'
 import { FormView } from '../../../views/form/FormView';
 import { KanbanView } from '../../../views/kanban/KanbanView';
 import { ListView } from '../../../views/list/ListView';
-import { companyServer } from '../../fixtures';
+import { companyServer, demoPlan } from '../../fixtures';
 import { APPS, visibleApps, visibleMenu } from '../../registry';
 import { PARAMETRES } from '../app';
 import { ALL_CODES, CODE_GROUPS, dependents, LATER_CODES, shopViolations, sitePriceMix, tickable, toggleCode, withRequired } from '../catalogue';
@@ -610,6 +610,34 @@ describe('Appareils', () => {
     await typePin(user);
     await waitFor(() => expect(calls('devices.revoke')).toHaveLength(2));
     expect(calls('devices.revoke')[1]!.input).toEqual({ deviceId: DEVICE.nadiaPhone });
+  });
+});
+
+describe('read-only company (plan expired): only what the server still allows stays open', () => {
+  const readOnly = () => [fixture(planStatus, demoPlan({ access: 'read_only' }))];
+
+  it('Révoquer a device and Archiver a person stay enabled', async () => {
+    const { user } = renderAt(`/a/parametres/utilisateurs/${PERSON.karim}`, { first: readOnly() });
+    expect(await screen.findByText("Lecture seule : impossible d'ajouter ou de modifier.")).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Actions' }));
+    expect(screen.getByRole('menuitem', { name: 'Archiver' })).toBeEnabled();
+    // the other writes of the same menu stay locked
+    expect(screen.getByRole('menuitem', { name: 'Corriger le nom' })).toBeDisabled();
+  });
+
+  it('Révoquer on the device sheet stays enabled', async () => {
+    const { user } = renderAt('/a/parametres/appareils', { first: readOnly() });
+    await user.click(await screen.findByText('Téléphone de Nadia'));
+    await user.click(await screen.findByRole('button', { name: 'Actions' }));
+    expect(screen.getByRole('menuitem', { name: 'Révoquer' })).toBeEnabled();
+  });
+
+  it('unarchiving stays locked', async () => {
+    const archived = demoPeople().find((p) => !p.active && p.manageable)!;
+    const { user } = renderAt(`/a/parametres/utilisateurs/${archived.userId}`, { first: readOnly() });
+    expect(await screen.findByText("Lecture seule : impossible d'ajouter ou de modifier.")).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Actions' }));
+    expect(screen.getByRole('menuitem', { name: 'Réactiver' })).toBeDisabled();
   });
 });
 

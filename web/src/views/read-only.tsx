@@ -8,9 +8,9 @@ export function useReadOnly(): boolean {
   return usePlan()?.access === 'read_only';
 }
 
-/** Actions that only read stay open: PDF, preview, print (ids "print...") and those marked `reads`. */
+/** Actions that only read stay open: PDF, preview, print (ids "print...") and those marked `reads`; so do the writes the server still allows (`readOnlyAllowed`). */
 export function writes<R>(a: FormAction<R>): boolean {
-  return !(a.pdf || a.reads || a.opens === 'preview' || a.id.startsWith('print'));
+  return !(a.pdf || a.reads || a.readOnlyAllowed || a.opens === 'preview' || a.id.startsWith('print'));
 }
 
 export function ReadOnlyNote() {
