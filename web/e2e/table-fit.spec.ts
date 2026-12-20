@@ -307,11 +307,13 @@ for (const id of ['apercu-commande', 'devis-lignes', 'recevoir-produits', 'analy
 }
 
 // The one sideways scroller of a table is focusable: Tab reaches it and the arrow keys scroll it (read-only boxes too)
-for (const id of ['espace-etiquettes']) {
+// the width where the box still scrolls: the preview lines are cards up to 480 px and a few px too wide just above.
+// The old tender results (C03) and the workspace tags (D04) are cards on phone and fit above: no scroller left.
+for (const { id, width } of [{ id: 'apercu-commande', width: 481 }]) {
   test(`keyboard: the ${id} scroll box takes the focus and scrolls with the arrow keys`, async ({ page }, info) => {
-    test.skip(info.project.name !== 'phone', 'the boxes scroll at 375 px');
+    test.skip(info.project.name !== 'phone', 'one run is enough');
     test.setTimeout(120_000);
-    await page.setViewportSize({ width: 375, height: 760 });
+    await page.setViewportSize({ width, height: 760 });
     const root = await SCREENS.find((x) => x.id === id)!.open(page, 'fr');
     await settle(page);
     const box = root.locator('.mo-tfit[role="region"][tabindex="0"]').filter({ has: page.locator('table') }).first();
