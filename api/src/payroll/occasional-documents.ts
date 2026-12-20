@@ -32,7 +32,8 @@ const T = {
   virement: ['Virement bancaire', 'تحويل بنكي'],
   cheque: ['Chèque', 'شيك'],
   law: [
-    'Retenue à la source au titre de l’IR sur le montant brut, sans déduction (CGI, art. 58-II-C et 73-II-G-1°), versée au Trésor par le payeur. Elle ne dispense pas le bénéficiaire de la déclaration annuelle (art. 82).',
+    // {article}: the CGI article of the payment date.
+    'Retenue à la source au titre de l’IR sur le montant brut, sans déduction (CGI, art. 58-II-C et {article}), versée au Trésor par le payeur. Elle ne dispense pas le bénéficiaire de la déclaration annuelle (art. 82).',
     // Article numbers only: Latin letters inside an Arabic line reorder badly ("58-II-C"); the French voucher has them.
     'اقتطاع من المنبع برسم الضريبة على الدخل من المبلغ الإجمالي دون أي خصم (المدونة العامة للضرائب، المادتان 58 و73)، يدفعه المؤدي إلى الخزينة. ولا يعفي المستفيد من الإقرار السنوي (المادة 82).',
   ],
@@ -134,7 +135,8 @@ export function voucherPdf(p: Payment, lang: Lang, creationDate: Date): Promise<
   if (lang === 'fr') line(`Arrêté le présent reçu à la somme nette de ${p.netWordsFr}.`, 10, false, 8);
   if (p.status === 'annule' && p.cancelReason) pair(pick(lang, 'reason'), p.cancelReason);
   y += 6;
-  line(pick(lang, 'law'), 8, false, 18);
+  // Loi de finances 2027 renumbered art. 73-II from 1 January 2027.
+  line(pick(lang, 'law').replace('{article}', p.paidOn >= '2027-01-01' ? '73-II-F-13°' : '73-II-G-1°'), 8, false, 18);
   // Two signature boxes.
   const bw = (W - 20) / 2;
   const boxes = rtl ? [pick(lang, 'payer'), pick(lang, 'received')].reverse() : [pick(lang, 'payer'), pick(lang, 'received')];

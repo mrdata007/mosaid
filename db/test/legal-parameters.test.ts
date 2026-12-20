@@ -109,7 +109,7 @@ it('ships the unsigned cheque wording gate and exactly the 2026 payroll paramete
     code: string; value: Record<string, unknown>; source_url: string; source_date: string; valid_from: string; valid_to: string | null; unsigned: boolean;
   }>(`SELECT code, value, source_url, source_date::text, valid_from::text, valid_to::text,
            num_nonnulls(verified_by, verified_at, verified_doc) = 0 AS unsigned
-      FROM public.legal_parameters ORDER BY code`));
+      FROM public.legal_parameters WHERE valid_from < '2027-01-01' ORDER BY code`)); // 2027 rows: payroll-lf2027.test.ts
   const [chequeWords, ...payrollRows] = rows;
   expect(chequeWords).toEqual({
     code: 'cheque_words_ar_confirmed', value: { speller: '0990' }, valid_from: '2026-12-01', valid_to: null,
@@ -125,7 +125,7 @@ it('ships the unsigned cheque wording gate and exactly the 2026 payroll paramete
     expect(row.value).toEqual({ ...value, source_status: sourceStatus });
   }
   await expect(asApp("SELECT * FROM app.legal_parameter_verified('payroll.ir_brackets', '2026-12-31')")).rejects.toThrow('rate_unverified');
-  await expect(asApp("SELECT * FROM app.legal_parameter('payroll.ir_brackets', '2027-01-01')")).rejects.toThrow('parameter_missing');
+  await expect(asApp("SELECT * FROM app.legal_parameter('payroll.ir_brackets', '2028-01-01')")).rejects.toThrow('parameter_missing');
 });
 
 it('returns the row in force for the requested date', async () => {

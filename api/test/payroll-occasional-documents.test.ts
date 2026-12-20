@@ -41,6 +41,12 @@ describe('voucher', () => {
     expect(text).not.toContain('BROUILLON');
   });
 
+  it('a payment from 2027 cites the article under loi de finances 2027', async () => {
+    const text = pdfText(await voucherPdf({ ...payment, paidOn: '2027-01-15', rateBp: 2800, withholdingCentimes: 70_000, netCentimes: 180_000 }, 'fr', when));
+    expect(text).toContain('art. 58-II-C et 73-II-F-13°');
+    expect(text).not.toContain('73-II-G-1°');
+  });
+
   it('a draft carries the draft mark and no number; a reversed one ANNULÉ and its reason', async () => {
     const draft = pdfText(await voucherPdf({ ...payment, status: 'brouillon', number: null, confirmedAt: null }, 'fr', when));
     expect(draft).toContain('BROUILLON — sans valeur');

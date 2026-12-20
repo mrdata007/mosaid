@@ -50,6 +50,11 @@ export function previewOf(grossCentimes: number | null, rateBp: number | null): 
   return occasionalWithholding(grossCentimes, rateBp);
 }
 
+/** The CGI article of the withholding: loi de finances 2027 renumbered art. 73-II from 1 January 2027. */
+export function occasionalArticle(year: number): string {
+  return year >= 2027 ? '73-II-F-13°' : '73-II-G-1°';
+}
+
 /** "30 %" / "30,5 %" from basis points. */
 export function ratePercent(bp: number): string {
   return `${String(bp / 100).replace('.', ',')} %`;
