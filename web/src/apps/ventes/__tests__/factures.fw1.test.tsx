@@ -232,6 +232,7 @@ describe('FW1 posting and cancelling a draft', () => {
     await user.click(await screen.findByRole('button', { name: 'Confirmer' }));
     await user.click(within(await screen.findByRole('dialog', { name: 'Confirmer cette facture ?' })).getByRole('button', { name: 'Confirmer la facture' }));
     const refused = await screen.findByRole('dialog', { name: "La facturation n'est pas encore active" });
+    expect(within(refused).getByText(/la facture reste un brouillon, sans numéro/)).toBeInTheDocument();
     const link = await within(refused).findByRole('link', { name: 'Activer la facturation officielle' });
     expect(link).toHaveAttribute('href', '/a/comptabilite/parametres');
     await user.click(link);
