@@ -135,6 +135,9 @@ describe('Aperçu (V9, J12)', () => {
     expect(within(doc).getByRole('heading', { level: 1 })).toHaveTextContent('Bon de commande BC-2026-0087');
     expect(within(doc).getByText('16/11/2026')).toBeInTheDocument();
     expect(within(doc).queryByRole('note')).toBeNull();
+    // phone cards: every figure of a line carries its column name
+    const [, ...cells] = within(within(doc).getAllByRole('row')[1]!).getAllByRole('cell');
+    expect(cells.map((c) => c.getAttribute('data-label'))).toEqual(within(doc).getAllByRole('columnheader').slice(1).map((h) => h.textContent));
   });
 
   it('cancelled order: ANNULÉ', async () => {

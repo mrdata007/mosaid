@@ -257,6 +257,8 @@ export const CLIENT_FORM: FormDef<Customer, CustomerDraft> = {
     actions.splice(1, 0, hold);
     return actions;
   },
+  // A-16: a visible "Nom" above the name box, so the example inside it is not the only label
+  titleLabelKey: 'ventes:clientForm.name',
   topRadio: {
     id: 'kind',
     labelKey: 'ventes:clientForm.kind',

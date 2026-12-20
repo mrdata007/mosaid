@@ -257,7 +257,15 @@
   font-weight: 500;
 }
 
+.o-credit-hold__shape {
+  align-self: flex-start;
+  margin-block-start: 4px;
+}
+
 .o-credit-hold__badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
   padding: 0 8px;
   border-radius: 10px;
   background: #d44c59;
@@ -266,6 +274,11 @@
   font-weight: 500;
   line-height: 20px;
   white-space: nowrap;
+}
+
+/* white square on the red pill */
+.o-credit-hold__badge .mo-shape[data-s='danger'] {
+  fill: currentColor;
 }
 
 .o-credit-hold-form {

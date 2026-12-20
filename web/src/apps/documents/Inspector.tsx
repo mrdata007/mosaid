@@ -320,10 +320,10 @@ function InspectorBody({ doc, folders, categories, readOnlyCompany, canLog, canP
         <Row labelKey={k('inspector.tags')}>
           <span className="o-docs__tags">
             {tags.map((t) => (
-              <span key={t.id} className="o-docs__tag">
-                {t.text}
+              <span key={t.id} className="o-docs__tag" title={t.text}>
+                <bdi>{t.name}</bdi>
                 {canWrite && (
-                  <button type="button" className="o-docs__tag-x" aria-label={i18n.t('inspector.removeTag', { ns: 'documents', tag: t.text })} disabled={w.busy} onClick={() => void w.run(() => client.callOp(driveDocumentsSetTags, { id: doc.id, tagIds: doc.tagIds.filter((x) => x !== t.id) }))}>
+                  <button type="button" className="o-docs__tag-x" aria-label={i18n.t('inspector.removeTag', { ns: 'documents', tag: t.name })} disabled={w.busy} onClick={() => void w.run(() => client.callOp(driveDocumentsSetTags, { id: doc.id, tagIds: doc.tagIds.filter((x) => x !== t.id) }))}>
                     <CloseIcon />
                   </button>
                 )}

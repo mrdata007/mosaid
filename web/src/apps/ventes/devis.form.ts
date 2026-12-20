@@ -444,7 +444,7 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
     // V9: Aperçu = the document as the customer would see it (in the app, no public link). "Envoyer par
     // e-mail" is live (flow gap #2): its dialog shows what leaves, the send marks a draft as sent (send-document.tsx).
     const preview = a('preview', { opens: 'preview' });
-    const confirm = (primary: boolean) => a('confirm', { primary, reloadOnDecided: true, needs: MANAGE, errorKeys: { vat_rate_retired: 'ventes:devisForm.errors.vat_rate_retired' }, run: async (c, q) => {
+    const confirm = (primary: boolean) => a('confirm', { primary, keepOnPhone: true, reloadOnDecided: true, needs: MANAGE, errorKeys: { vat_rate_retired: 'ventes:devisForm.errors.vat_rate_retired' }, run: async (c, q) => {
       const done = await c.callOp(quotesConfirm, { quoteId: q.id });
       // « Fait — et ensuite ? »: the panel above the accepted quote (next-step.tsx)
       markDone('quote-confirmed', q.id);

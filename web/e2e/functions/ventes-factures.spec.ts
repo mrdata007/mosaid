@@ -102,7 +102,7 @@ test('ventes: factures record', async ({ browser }) => {
     const dlg = page!.getByRole('dialog');
     await expect(dlg).toBeVisible();
     await expect(dlg).toContainText(/paiement/i);
-    await expect(dlg.getByLabel('Montant')).toHaveValue(new RegExp(fmt((await inv(c.invoiceIds[0])).ttcCentimes).replace(/ /g, '\\s?').replace(',', ',')));
+    await expect(dlg.getByLabel('Montant (DH)')).toHaveValue(new RegExp(fmt((await inv(c.invoiceIds[0])).ttcCentimes).replace(/ /g, '\\s?').replace(',', ',')));
     await page!.keyboard.press('Escape');
   });
 
@@ -169,7 +169,7 @@ test('ventes: factures record', async ({ browser }) => {
     const collect = dlg.getByRole('button', { name: 'Enregistrer un paiement' });
     if (openCentimes > 0) {
       await collect.click();
-      await expect(dlg.getByLabel('Montant', { exact: true })).toHaveValue(fmt(openCentimes).replace(/\s/g, ''));
+      await expect(dlg.getByLabel('Montant (DH)', { exact: true })).toHaveValue(fmt(openCentimes).replace(/\s/g, ''));
     } else {
       await expect(collect).toHaveCount(0);
     }

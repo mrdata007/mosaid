@@ -61,6 +61,7 @@ function renderShell(
     isOwner?: boolean;
     phone?: boolean;
     extraOps?: FixtureEntry[];
+    apps?: readonly AppDef[];
   } = {},
 ) {
   stubViewport(opts.phone ?? false);
@@ -78,7 +79,7 @@ function renderShell(
   const user = userEvent.setup();
   render(
     <SessionGate transport={transport} queryClient={createQueryClient()}>
-      <ShellConfigProvider apps={TEST_APPS} views={MOCK_VIEWS}>
+      <ShellConfigProvider apps={opts.apps ?? TEST_APPS} views={MOCK_VIEWS}>
         <RouterProvider router={router} />
       </ShellConfigProvider>
     </SessionGate>,
@@ -318,5 +319,19 @@ describe('UX-09: Desktop sidebar active highlight & auto-scroll', () => {
     const shellCss = readFileSync(join(process.cwd(), 'src/shell/shell.css'), 'utf8');
     expect(shellCss).toContain('.design-destinations-wrap[data-scroll-more]::after');
     expect(shellCss).toMatch(/\.o-breadcrumbs__title\s*\{[^}]*text-overflow:\s*ellipsis/);
+  });
+});
+
+describe('F5: home with no app to open', () => {
+  it('says why, and offers refresh and sign out', async () => {
+    const reload = vi.fn();
+    const { user } = renderShell('/apps', { perms: [], apps: TEST_APPS.filter((a) => a.needs.length > 0) });
+    expect(await screen.findByText('Aucune application pour le moment')).toBeInTheDocument();
+    expect(screen.getByText(/Demandez à votre administrateur/)).toBeInTheDocument();
+    vi.stubGlobal('location', { ...window.location, reload });
+    await user.click(screen.getByRole('button', { name: 'Actualiser' }));
+    expect(reload).toHaveBeenCalledTimes(1);
+    const main = screen.getByText('Aucune application pour le moment').closest('.o-home-none') as HTMLElement;
+    expect(within(main).getByRole('button', { name: 'Se déconnecter' })).toBeInTheDocument();
   });
 });

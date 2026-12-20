@@ -27,12 +27,14 @@ import { Money } from '../../i18n/Money';
 import { activeFilters } from '../search/model';
 import { formatNumber2 } from '../../i18n/format';
 import { useAction } from '../../shell/ActionPage';
+import { useMediaQuery } from '../../styles/useMediaQuery';
 import { useLabel, type ViewProps } from '../../shell/context';
 import { NotApplied } from '../analysis/NotApplied';
 import { aggregateQuery } from '../analysis/query';
 import { useDimensionLabel } from '../analysis/labels';
 import type { AggregateViewDef, MeasureId } from '../analysis/types';
-import { BarChartIcon, LineChartIcon, PieChartIcon, SortAscIcon, SortDescIcon, StackIcon } from '../icons';
+import { Dropdown } from '../Dropdown';
+import { BarChartIcon, CheckIcon, LineChartIcon, PieChartIcon, SortAscIcon, SortDescIcon, StackIcon } from '../icons';
 import { MeasuresMenu } from '../pivot/PivotView';
 import { showStubs } from '../replica';
 import { Empty, ErrorState, Loading } from '../states/states';
@@ -91,6 +93,7 @@ function GraphScreen({ def }: { def: AggregateViewDef }) {
   const q = useOp(def.op, { rows: dim, cols: null, ...input } as OpInput<typeof def.op>, { keepPrevious: true, enabled: !def.stub });
   const answer = q.data as { cells: Cell[]; truncated: boolean } | undefined;
   const canvas = useRef<HTMLCanvasElement>(null);
+  const phone = useMediaQuery('(width < 48em)');
   const measureLabel = lbl(def.measures.find((m) => m.id === measure)?.labelKey ?? def.measures[0]!.labelKey);
   const dimName = lbl(def.dimensions.find((d) => d.id === dim)!.labelKey);
 
@@ -180,11 +183,16 @@ function GraphScreen({ def }: { def: AggregateViewDef }) {
       </div>
     );
 
-  const toggle = (on: boolean, label: string, icon: ReactNode, onClick: () => void) => (
-    <button type="button" className="o-btn o-btn--secondary o-analysis__icon o-graph__icon" aria-pressed={on} aria-label={label} title={label} onClick={onClick}>
-      {icon}
-    </button>
-  );
+  // chart options only where there is a chart to change (the replica stub keeps the reference's chrome)
+  const hasChart = def.stub || (!single && values.length > 0);
+  type Option = { on: boolean; label: string; short: string; icon: ReactNode; pick: () => void; radio?: true };
+  const kind = (m: Mode, icon: ReactNode): Option => ({ on: mode === m, label: t(`analysis.chart.${m}`), short: t(`analysis.chart.short.${m}`), icon, pick: () => setMode(m), radio: true });
+  const sort = (o: 'asc' | 'desc', icon: ReactNode): Option => ({ on: order === o, label: t(`analysis.chart.${o}`), short: t(`analysis.chart.short.${o}`), icon, pick: () => setOrder(order === o ? null : o) });
+  // V-15: a pie has no stacked and no sort buttons
+  const groups: Option[][] = [
+    [kind('bar', <BarChartIcon />), kind('line', <LineChartIcon />), kind('pie', <PieChartIcon />)],
+    ...(mode === 'pie' ? [] : [[{ on: stacked, label: t('analysis.chart.stacked'), short: t('analysis.chart.short.stacked'), icon: <StackIcon />, pick: () => setStacked(!stacked) }], [sort('desc', <SortDescIcon />), sort('asc', <SortAscIcon />)]]),
+  ];
 
   return (
     <div className="o-view o-graph-view">
@@ -197,19 +205,34 @@ function GraphScreen({ def }: { def: AggregateViewDef }) {
               {t('analysis.insertSheet')}
             </button>
           )}
-          <span className="o-analysis__group">
-            {toggle(mode === 'bar', t('analysis.chart.bar'), <BarChartIcon />, () => setMode('bar'))}
-            {toggle(mode === 'line', t('analysis.chart.line'), <LineChartIcon />, () => setMode('line'))}
-            {toggle(mode === 'pie', t('analysis.chart.pie'), <PieChartIcon />, () => setMode('pie'))}
-          </span>
-          {mode !== 'pie' && <span className="o-analysis__group">{toggle(stacked, t('analysis.chart.stacked'), <StackIcon />, () => setStacked(!stacked))}</span>}
-          {/* V-15: a pie has no stacked and no sort buttons */}
-          {mode !== 'pie' && (
-            <span className="o-analysis__group">
-              {toggle(order === 'desc', t('analysis.chart.desc'), <SortDescIcon />, () => setOrder(order === 'desc' ? null : 'desc'))}
-              {toggle(order === 'asc', t('analysis.chart.asc'), <SortAscIcon />, () => setOrder(order === 'asc' ? null : 'asc'))}
-            </span>
+          {hasChart && phone && (
+            // on a phone: one worded menu instead of six icons on two rows
+            <Dropdown buttonClassName="o-btn o-btn--secondary o-caret" menuClassName="o-menu" button={t('analysis.chart.options')}>
+              {(close) =>
+                groups.map((group, i) => (
+                  <div key={i} role="group">
+                    {i > 0 && <hr className="o-menu__sep" />}
+                    {group.map((o) => (
+                      <button key={o.label} type="button" role={o.radio ? 'menuitemradio' : 'menuitemcheckbox'} aria-checked={o.on} className="o-menu__item o-menu__item--check" onClick={() => { o.pick(); close(); }}>
+                        {o.on && <CheckIcon className="o-menu__check" />}
+                        {o.label}
+                      </button>
+                    ))}
+                  </div>
+                ))
+              }
+            </Dropdown>
           )}
+          {hasChart && !phone && groups.map((group, i) => (
+            <span key={i} className="o-analysis__group">
+              {group.map((o) => (
+                <button key={o.label} type="button" className="o-btn o-btn--secondary o-analysis__icon o-graph__icon" aria-pressed={o.on} aria-label={o.label} title={o.label} onClick={o.pick}>
+                  {o.icon}
+                  <span>{o.short}</span>
+                </button>
+              ))}
+            </span>
+          ))}
         </div>
         <NotApplied def={def.search} ids={unapplied} />
         {answer?.truncated && <p className="o-not-applied">{t('analysis.truncated')}</p>}

@@ -574,9 +574,6 @@ html[data-customer]:lang(ar) {
 .design-back svg {
   rotate: 180deg;
 }
-.design-back:disabled {
-  opacity: 0.5;
-}
 [data-customer] .o-home {
   background: var(--design-page);
 }

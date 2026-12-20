@@ -68,13 +68,16 @@ afterEach(() => vi.useRealTimers());
 
 const cellText = (n: number) => new Intl.NumberFormat('fr-MA', { minimumFractionDigits: 2, maximumFractionDigits: 2 }).formatToParts(n / 100).map((p) => (p.type === 'group' ? ' ' : p.type === 'decimal' ? ',' : p.value)).join('');
 
+const moneyText = (n: number) => `${cellText(n)} DH`;
+
 describe('pivot (W14)', () => {
-  it('rows = months, column Total, measure Total: every number is the server answer (all visible quotes)', async () => {
+  it('rows = months, column Total, measure Total TTC, amounts in DH: every number is the server answer (all visible quotes)', async () => {
     const { calls } = renderView('/a/ventes/devis?view=pivot');
     const table = await screen.findByRole('table');
     const sums = answerAggregate(QUOTES, { rows: 'month', filters: [] });
     expect(within(table).getByText('octobre 2026')).toBeInTheDocument();
-    expect(within(table).getAllByText(cellText(sums.totals.ttcCentimes)).length).toBeGreaterThan(0);
+    expect(within(table).getByRole('columnheader', { name: 'Total TTC' })).toBeInTheDocument();
+    expect(within(table).getAllByText(moneyText(sums.totals.ttcCentimes)).length).toBeGreaterThan(0);
     expect(calls('quotes.aggregate')[0]).toMatchObject({ rows: 'month', cols: null, filters: [] });
     expect(screen.queryByRole('note')).toBeNull();
   });
@@ -89,7 +92,7 @@ describe('pivot (W14)', () => {
     expect(seen).toEqual(expect.arrayContaining(['month/null', 'status/null', 'month/status']));
     // the accepted column of October = the server's cross cell
     const cross = answerAggregate(QUOTES, { rows: 'month', cols: 'status', filters: [] }).cells.find((c) => c.colKey === 'accepted')!;
-    expect(screen.getAllByText(cellText(cross.ttcCentimes)).length).toBeGreaterThan(0);
+    expect(screen.getAllByText(moneyText(cross.ttcCentimes)).length).toBeGreaterThan(0);
   });
 
   it('Mesures: Nombre added as a second measure; Inverser les axes swaps rows and columns', async () => {
@@ -114,7 +117,7 @@ describe('pivot (W14)', () => {
     expect(sums.totals.count).toBe(atlasDrafts.length);
     expect(atlasDrafts.length).toBeGreaterThan(0);
     expect(sums.totals.count).toBeLessThan(QUOTES.filter((q) => q.status !== 'cancelled').length);
-    expect(within(table).getAllByText(cellText(sums.totals.ttcCentimes)).length).toBeGreaterThan(0);
+    expect(within(table).getAllByText(moneyText(sums.totals.ttcCentimes)).length).toBeGreaterThan(0);
     expect(screen.queryByRole('note')).toBeNull();
   });
 
@@ -137,6 +140,17 @@ describe('graph (W14)', () => {
     await waitFor(() => expect(charts.at(-1)?.type).toBe('line'));
     await user.click(screen.getByRole('button', { name: 'Décroissant' }));
     await waitFor(() => expect(charts.at(-1)!.values).toEqual(sums.cells.map((c) => c.ttcCentimes).sort((a, b) => b - a)));
+  });
+
+  it('on a phone the chart options are one worded menu, not icon buttons', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(width < 48em)', media: query, addEventListener: () => {}, removeEventListener: () => {} }));
+    const { user } = renderView('/a/ventes/devis?view=graph&f=');
+    await screen.findByRole('figure');
+    expect(screen.queryByRole('button', { name: 'Graphique linéaire' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Affichage' }));
+    await user.click(screen.getByRole('menuitemradio', { name: 'Graphique linéaire' }));
+    await waitFor(() => expect(charts.at(-1)?.type).toBe('line'));
+    vi.unstubAllGlobals();
   });
 
   it('a number search is sent with the filters; the bars are the server answer for it', async () => {
@@ -179,6 +193,27 @@ describe('calendar (W14)', () => {
     expect(router.state.location.pathname).toMatch(/^\/a\/ventes\/devis\/0{8}-/);
   });
 
+  it('phone: a count and status marks per day, a key, and the tapped day listed with its status in words', async () => {
+    vi.useFakeTimers({ toFake: ['Date'] });
+    vi.setSystemTime(new Date('2026-10-17T10:00:00Z'));
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q === '(width < 48em)', media: q, addEventListener() {}, removeEventListener() {} }));
+    try {
+      const { user, router } = renderView('/a/ventes/devis?view=calendar&f=accepted');
+      const key = await screen.findByRole('list', { name: 'Légende' });
+      expect(key).toHaveTextContent('Bon de commande');
+      expect(document.querySelector('button.o-cal__event')).toBeNull();
+      const days = screen.getAllByRole('button', { name: /2026 : \d+ \(/ });
+      await user.click(days[0]!);
+      expect(days[0]).toHaveAttribute('aria-pressed', 'true');
+      const rows = screen.getAllByRole('button', { name: /\(DV-2026-/ });
+      expect(rows[0]).toHaveTextContent('Bon de commande');
+      await user.click(rows[0]!);
+      expect(router.state.location.pathname).toMatch(/^\/a\/ventes\/devis\/0{8}-/);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('a text search goes to the op: only the quotes of that customer are drawn; a group-by (not drawable) is said not applied', async () => {
     vi.useFakeTimers({ toFake: ['Date'] });
     vi.setSystemTime(new Date('2026-10-17T10:00:00Z'));
@@ -210,11 +245,13 @@ describe('calendar (W14)', () => {
 
 describe('activity view (W14)', () => {
   it('no activity: the empty state (the replica build keeps the empty table of the reference)', async () => {
-    renderView('/a/ventes/devis?view=activity', chatterServer().entries);
-    expect(await screen.findByText('Aucun enregistrement trouvé')).toBeInTheDocument();
+    const { user, router } = renderView('/a/ventes/devis?view=activity', chatterServer().entries);
+    expect(await screen.findByText("Vous n'avez aucune activité planifiée")).toBeInTheDocument();
     expect(document.querySelector('.o-activity')).toBeNull();
-    expect(screen.getByText('Vos activités planifiées sur ces enregistrements.')).toBeInTheDocument();
+    expect(screen.queryByText('Vos activités planifiées sur ces enregistrements.')).toBeNull();
     expect(screen.queryByText(/seules les 80 premières/)).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Voir la liste' }));
+    await waitFor(() => expect(router.state.location.search).toContain('view=list'));
   });
 
   it('B4: more than 80 activities: every page is read, so a quote activity past the first page still shows', async () => {

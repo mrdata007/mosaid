@@ -10,6 +10,8 @@ import { Shape } from '../../mosaid/Shape';
 import { useOp } from '../../api/query';
 import { AccessSheetDialog, sheetUntil } from '../../auth/AccessSheetDialog';
 import { usePermissions } from '../../shell/context';
+import { PhoneIcon } from '../../views/icons';
+import { KeyIcon } from './icons';
 import { canIssueCredentials, inviteState, pendingInvites, roleLabel, type Person } from './logic';
 import { EnrolDialog } from './people-dialogs';
 
@@ -26,7 +28,7 @@ export function PendingInvites() {
   return (
     <section className="o-pending" aria-label={t('pending.title', { count: rows.length })}>
       <h2 className="o-pending__title">{t('pending.title', { count: rows.length })}</h2>
-      <p className="o-settings__desc">{t('pending.help')} {t('sheetHelp')}</p>
+      <p className="o-settings__desc">{t('pending.help')}</p>
       <ul className="o-pending__list">
         {rows.map((p) => {
           const st = inviteState(p, now);
@@ -41,11 +43,11 @@ export function PendingInvites() {
               </span>
               {canIssueCredentials(p) && (
                 <button type="button" className="o-btn o-btn--secondary" onClick={() => setSheet(p)}>
-                  {t(st === 'none' ? 'pending.give' : 'pending.resendSheet')}
+                  <KeyIcon />{t(st === 'none' ? 'pending.give' : 'pending.resendSheet')}
                 </button>
               )}
               <button type="button" className="o-btn o-btn--secondary" onClick={() => setCode(p)}>
-                {t('pending.resendCode')}
+                <PhoneIcon />{t('pending.resendCode')}
               </button>
             </li>
           );

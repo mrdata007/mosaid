@@ -26,6 +26,8 @@ export interface ContractSubject {
   changed: boolean;
   title: string | null;
   body: ReactNode;
+  /** The décompte's net as typed from the paper (the contract's terms have no amount). */
+  amount: { label: string; centimes: number } | null;
   /** The record behind the check (the Checker holds contracts.view). */
   path: string | null;
   /** The read failed or found nothing (shown instead of the body). */
@@ -150,12 +152,13 @@ export function useContractSubject(c: CheckDetail | null | undefined): ContractS
   const kq = useOp(contractsGet, { contractId: id }, { enabled: s === 'contract_terms' });
   const dq = useOp(decomptesGet, { decompteId: id }, { enabled: s === 'decompte_approved' });
   const none = { isPending: false, isError: false, error: null, refetch: () => undefined, missing: false };
-  if (!c || (s !== 'contract_terms' && s !== 'decompte_approved')) return { active: false, ready: false, changed: false, title: null, body: null, path: null, query: none };
+  if (!c || (s !== 'contract_terms' && s !== 'decompte_approved')) return { active: false, ready: false, changed: false, title: null, body: null, amount: null, path: null, query: none };
   if (s === 'contract_terms') {
     const k = kq.data ?? null;
     return {
       active: true,
       ready: Boolean(k),
+      amount: null,
       changed: k ? revisionChanged(c.subjectRev, k.termsRev) : false,
       title: k ? `${k.number} — ${k.customerName}` : null,
       body: k ? <TermsBody k={k} askedRev={c.subjectRev} /> : null,
@@ -167,6 +170,7 @@ export function useContractSubject(c: CheckDetail | null | undefined): ContractS
   return {
     active: true,
     ready: Boolean(d),
+    amount: d && d.buyerNetCumCentimes !== null ? { label: t('contract.paperNet'), centimes: d.buyerNetCumCentimes } : null,
     changed: d ? revisionChanged(c.subjectRev, d.rev) : false,
     title: d ? `${d.contractNumber} — ${t('contract.decompteNo', { no: d.number })}` : null,
     body: d ? <DecompteBody d={d} askedRev={c.subjectRev} /> : null,

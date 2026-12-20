@@ -112,7 +112,7 @@ test('calendar: only the searched customer is drawn (server-filtered)', async ({
   for (const label of await page.locator('.o-cal__event').allTextContents()) expect(label).toContain('Ferronnerie Zitoune');
 });
 
-test('graph: Chart.js draws under the app CSP (no style or script refused)', async ({ page }) => {
+test('graph: Chart.js draws under the app CSP (no style or script refused)', async ({ page, isMobile }) => {
   const refused: string[] = [];
   page.on('console', (m) => {
     if (/Content Security Policy|Refused to/i.test(m.text())) refused.push(m.text());
@@ -120,7 +120,8 @@ test('graph: Chart.js draws under the app CSP (no style or script refused)', asy
   await page.goto('/a/ventes/devis?view=graph');
   await settle(page);
   await expect(page.locator('.o-graph-bars li').first()).toBeVisible();
-  await page.getByRole('button', { name: 'Graphique linéaire' }).click();
+  if (isMobile) await page.getByRole('button', { name: 'Affichage' }).click();
+  await page.getByRole(isMobile ? 'menuitemradio' : 'button', { name: 'Graphique linéaire' }).click();
   await expect(page.locator('.o-graph canvas')).toBeVisible();
   expect(refused).toEqual([]);
 });
@@ -143,7 +144,8 @@ for (const view of ['calendar', 'pivot', 'graph', 'activity'] as const) {
       await page.goto(`/a/ventes/devis?view=${view}${rtl ? '&rtl=1' : ''}`);
       await settle(page);
       const loaded = {
-        calendar: '.o-cal__event',
+        // A-03: a phone day is a count with status marks, not chips
+        calendar: isMobile ? '.o-cal__summary' : '.o-cal__event',
         pivot: '.o-pivot__cell',
         graph: '.o-graph-bars li',
         activity: '.o-activity-content .o-state--empty',

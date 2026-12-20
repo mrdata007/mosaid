@@ -8,7 +8,7 @@ import { demoOrder, demoPolicyOrder, FORM_ORDERS } from '../src/apps/ventes/comm
 import { invoicesCreate, invoicesGet } from '@erp/contract';
 import { demoInvoice, FORM_INVOICES } from '../src/apps/ventes/factures.fixtures';
 import { DEMO_PERMISSIONS } from '../src/apps/fixtures';
-import { defaultOps, mockApi } from './mock-api';
+import { defaultOps, mockApi, formAction } from './mock-api';
 
 const WITH_PAYMENTS = [...DEMO_PERMISSIONS, 'payments.view'];
 
@@ -78,10 +78,10 @@ test('already invoiced or a draft exists (over_invoiced): plain reason and Voir 
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
-test('Avoir on a posted invoice: Extourner makes one draft credit note (Avoir client), Confirmer posts it', async ({ page }) => {
+test('Avoir on a posted invoice: Extourner makes one draft credit note (Avoir client), Confirmer posts it', async ({ page, isMobile }) => {
   const seen = await mockApi(page, { invoicingLive: true, permissions: WITH_PAYMENTS });
   await page.goto(`/a/ventes/factures/${FORM_INVOICES.posted}`);
-  await page.getByRole('button', { name: 'Avoir', exact: true }).click();
+  await formAction(page, isMobile, 'Avoir');
   const dlg = page.getByRole('dialog', { name: 'Avoir' });
   await dlg.getByRole('button', { name: 'Extourner', exact: true }).dblclick();
   await expect(page.getByRole('heading', { level: 1, name: 'Brouillon' })).toBeVisible();
@@ -95,17 +95,15 @@ test('Avoir on a posted invoice: Extourner makes one draft credit note (Avoir cl
   await expect(page.getByRole('heading', { level: 1, name: 'AV-2026-0001' })).toBeVisible();
 });
 
-test('Confirmer while invoicing is not live: banner on the draft, then the not_live dialog in plain French', async ({ page }) => {
-  await mockApi(page);
+test('Confirmer while invoicing is not live: banner on the draft, Confirmer disabled, nothing posted', async ({ page }) => {
+  const seen = await mockApi(page);
   await page.goto(`/a/ventes/factures/${FORM_INVOICES.draft}`);
   await expect(page.getByText("La facturation n'est pas encore active pour votre société")).toBeVisible();
-  await page.getByRole('button', { name: 'Confirmer', exact: true }).click();
-  // FW1 (MOS-UX-004): Confirmer asks once first (number, totals, consequence)
-  await page.getByRole('dialog', { name: 'Confirmer cette facture ?' }).getByRole('button', { name: 'Confirmer la facture' }).click();
-  const dlg = page.getByRole('dialog', { name: "La facturation n'est pas encore active" });
-  await expect(dlg).toContainText('la facture reste un brouillon, sans numéro');
-  await dlg.locator('.o-dialog__footer').getByRole('button', { name: 'Fermer' }).click();
-  await expect(dlg).toHaveCount(0);
+  // B19: the server would refuse (not_live), so the button is off and says what to do; the dialog is covered by the unit tests
+  await expect(page.getByRole('button', { name: 'Confirmer', exact: true })).toBeDisabled();
+  await expect(page.getByRole('link', { name: 'Activer la facturation officielle' }).or(page.getByText("Le propriétaire active la facturation officielle d'abord.")).first()).toBeVisible();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(seen.filter((r) => r.path === '/v1/op/invoices.post')).toEqual([]);
   await expect(page.getByRole('heading', { level: 1, name: 'Brouillon' })).toBeVisible();
 });
 

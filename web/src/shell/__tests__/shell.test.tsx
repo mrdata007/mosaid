@@ -87,9 +87,12 @@ describe('home grid and menus', () => {
       const grid = await screen.findByRole('region', { name: 'Applications' });
       const tiles = grid.querySelectorAll('.o-apps > li');
       expect(tiles).toHaveLength(33);
-      expect(tiles[0]!.textContent).toBe('Discussion');
-      expect(tiles[5]!.textContent).toBe('Contacts');
-      expect(tiles[6]!.textContent).toBe('CRM');
+      // F8: a stub says it is coming, in words; it carries no app hue and a live tile has no such label
+      expect(tiles[0]!.textContent).toBe('DiscussionBientôt');
+      expect(tiles[5]!.textContent).toBe('ContactsBientôt');
+      expect(tiles[6]!.textContent).toBe('CRMBientôt');
+      expect(grid.querySelectorAll('.o-app[data-stub][data-hue]')).toHaveLength(0);
+      expect(grid.querySelectorAll('a.o-app .o-app__soon')).toHaveLength(0);
       expect(tiles[32]!.textContent).toBe('Paramètres');
       expect(within(tiles[7] as HTMLElement).getByRole('link', { name: 'Ventes' })).toBeInTheDocument();
       // W3: Comptabilité is live for sales.view (Factures clients)
@@ -107,6 +110,16 @@ describe('home grid and menus', () => {
     } finally {
       vi.unstubAllEnvs();
     }
+  });
+
+  it('F2: many apps are grouped under domain headings, and the search bar opens the search', async () => {
+    renderShell('/', ['sales.view', 'sales.manage', 'partners.view', 'purchases.view', 'stock.view_movements', 'drive.view', 'inbox.view']);
+    const grid = await screen.findByRole('region', { name: 'Applications' });
+    const sales = within(grid).getByRole('region', { name: 'Ventes et clients' });
+    expect(within(sales).getByRole('link', { name: 'Ventes' })).toHaveAttribute('data-hue', 'indigo');
+    expect(within(sales).queryByRole('link', { name: 'Paramètres' })).toBeNull();
+    await userEvent.click(within(grid).getByRole('button', { name: 'Rechercher une fiche' }));
+    expect(await screen.findByRole('searchbox')).toBeInTheDocument();
   });
 
   it('pilot build: only the apps the person may open (no stub tile)', async () => {

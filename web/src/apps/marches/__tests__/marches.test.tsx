@@ -276,6 +276,11 @@ describe('M-MP-01 board', () => {
     expect(screen.getByRole('columnheader', { name: 'Activités' })).toBeInTheDocument();
   });
 
+  it('D18 list: an offer not priced yet is left empty, not 0,00 DH', async () => {
+    renderAt('/a/marches/appels-offres?view=list');
+    const row = (await screen.findByRole('cell', { name: 'AO 21/2026' })).closest('tr')!;
+    expect(within(row).getAllByRole('cell').map((c) => flat(c.textContent))).not.toContain(flat(formatMoney(0)));
+  });
   it('Nouveau: the create dialog (pasted portal link checked here, one event id) opens the new tender', async () => {
     const { user, calls, router } = renderAt('/a/marches/appels-offres?new=1');
     const dialog = await screen.findByRole('dialog', { name: "Nouvel appel d'offres" });
@@ -568,6 +573,23 @@ describe('board drop rules', () => {
   });
 });
 
+describe('D38: phone board shortcuts', () => {
+  it('puts the shortcut filters and the two pages in one menu; a filter still toggles', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('48em'), media: query, addEventListener: () => {}, removeEventListener: () => {} }));
+    try {
+      const { user } = renderAt('/a/marches/appels-offres');
+      await user.click(await screen.findByRole('button', { name: 'Raccourcis' }, { timeout: 5000 }));
+      expect(screen.getByRole('menuitem', { name: 'Échéances' })).toBeInTheDocument();
+      expect(screen.getByRole('menuitem', { name: 'Recommandés' })).toBeInTheDocument();
+      await user.click(screen.getByRole('menuitemcheckbox', { name: 'Date limite dans 7 jours' }));
+      await user.click(screen.getByRole('button', { name: 'Raccourcis' }));
+      expect(screen.getByRole('menuitemcheckbox', { name: 'Date limite dans 7 jours' })).toHaveAttribute('aria-checked', 'true');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+});
+
 // ---- W10b: cautions, Échéances, Pièces à renouveler, Configuration -----------------------------------------
 
 describe('W10b rules (pure)', () => {
@@ -637,6 +659,10 @@ describe('M-MP-40 Cautions', () => {
     const mp = marchesServer();
     const g = mp.guarantees.find((x) => x.status === 'a_constituer')!;
     const { user, calls } = renderAt(`/a/marches/cautions/${g.id}`, { mp });
+    await screen.findByLabelText('Banque');
+    // the amount is grouped like every other amount, in the box and in the notice's figure; one "DH" each
+    expect((screen.getByLabelText(/^Montant\b/, { selector: 'input' }) as HTMLInputElement).value).toMatch(/^\d{1,3}(\s\d{3})+,\d{2}$/);
+    expect(screen.getByText("Montant demandé par l'avis").closest('.o-field')!.querySelector('.mo-money')!.textContent).toMatch(/^\d{1,3}(\s\d{3})+,\d{2}\sDH$/);
     await user.type(await screen.findByLabelText('Banque'), 'Banque Démo');
     await user.type(screen.getByLabelText('Référence'), 'CP-2026-0077');
     await user.type(screen.getByLabelText("Date d'émission"), '15/11/2026');

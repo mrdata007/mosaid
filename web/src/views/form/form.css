@@ -64,6 +64,14 @@
   flex-wrap: wrap;
 }
 
+/* The labelled save button keeps an icon-sized cloud in every app: without a size the svg fills the button
+   (the employee form's pinned Enregistrer on phone drew a cloud as tall as a third of the screen). */
+.o-form-dirty > .o-btn svg {
+  flex: none;
+  inline-size: var(--o-icon);
+  block-size: var(--o-icon);
+}
+
 .o-form-crumbs__current {
   min-inline-size: 0;
   overflow: hidden;
@@ -231,6 +239,10 @@
   font-weight: var(--o-font-weight-strong);
   line-height: var(--o-title-line);
   color: var(--o-color-text-strong);
+}
+
+.o-sheet__title-chip {
+  margin-block-end: var(--mo-s-3);
 }
 
 .o-sheet__groups {
@@ -1036,6 +1048,19 @@
   transform: rotate(45deg);
 }
 
+/* still owed: the warning pair and the watch triangle, green is for done only */
+.o-ribbon[data-tone="warning"] span {
+  background: var(--o-color-badge-warning);
+  color: var(--o-color-badge-warning-text);
+}
+
+.o-ribbon .mo-shape {
+  inline-size: 1em;
+  block-size: 1em;
+  margin-inline-end: var(--mo-s-2);
+  vertical-align: -0.125em;
+}
+
 [dir="rtl"] .o-ribbon span {
   transform: rotate(-45deg);
 }
@@ -1221,7 +1246,7 @@ a.o-smart {
     }
   }
   .o-sheet__saved strong { margin-inline-start: 0; }
-  [data-customer] :is([data-form="ventes.devis.form"], [data-form="ventes.commandes.form"], [data-form="ventes.factures.form"]) {
+  [data-customer] :is([data-form="ventes.devis.form"], [data-form="ventes.commandes.form"], [data-form="ventes.factures.form"], [data-form^="compta.bills."]) {
     .o-lines__table {
       display: block;
       min-inline-size: 0;

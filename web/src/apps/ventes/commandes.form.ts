@@ -29,6 +29,7 @@ import { ordersCancel, ordersGet, ordersLock, ordersUnlock, type OpOutput } from
 import { useOp } from '../../api/query';
 import { formatNumber2 } from '../../i18n/format';
 import type { FormAction, FormDef, Option, SmartButton } from '../../views/form/types';
+import { INVOICE_STATUS } from './commandes.list';
 import { useCustomerBlock, useItemName, useUnitOptions, useVatOptions } from './devis.form';
 import { OrderInvoiceDialog } from './factures.dialog';
 import { CreateDeliveryDialog } from './livraison.dialog';
@@ -156,10 +157,17 @@ export const COMMANDE_FORM: FormDef<Order, OrderDraft, OrderLine> = {
   },
   refresh: 'document',
   usesCompany: true,
+  // nothing left to deliver or invoice: no pinned button (never a second "facture pro forma" by default)
+  markedPrimaryOnly: true,
   // GW2c (V-46): the credit alert while the order is open (its own amount excluded from the open orders)
   // 1568: then the order's deposit invoices and what is left to deduct
   notice: OrderNotice,
-  sheetBadge: (r) => (r.locked ? { labelKey: 'ventes:commandeForm.locked', icon: 'lock' } : null),
+  // cancelled says so next to the number, red square + word as the list chip (a cancelled order is never locked)
+  sheetBadge: (r) =>
+    r.status === 'cancelled' ? { labelKey: 'ventes:commandeForm.steps.cancelled', icon: 'danger', tone: 'neutral' }
+      : r.locked ? { labelKey: 'ventes:commandeForm.locked', icon: 'lock' } : null,
+  // the list's "Statut de la facture" chip, under the number (a cancelled order says Annulé above instead)
+  titleChip: (r) => (r.status === 'cancelled' ? null : (INVOICE_STATUS[r.invoiceStatus] ?? null)),
   // V-03: "Nouveau" on an order starts a new quotation
   newPath: '/a/ventes/devis/new',
   useRecord(id) {
@@ -198,7 +206,7 @@ export const COMMANDE_FORM: FormDef<Order, OrderDraft, OrderLine> = {
     const deliver = r.status === 'open' && canDeliver(r) ? [a('deliver', { primary: !toInvoice, needs: MANAGE, dialog: CreateDeliveryDialog })] : [];
     return [
       ...deliver,
-      ...(toInvoice || depositable ? [a('invoice', { primary: toInvoice, needs: MANAGE, dialog: OrderInvoiceDialog })] : []),
+      ...(toInvoice || depositable ? [a('invoice', { primary: toInvoice || !deliver.length, needs: MANAGE, dialog: OrderInvoiceDialog })] : []),
       ...(r.status === 'open' ? [a('proforma', { needs: MANAGE, dialog: OrderProFormaDialog })] : []),
       showStubs() ? a('email', { stub: true, opens: 'email', needs: MANAGE }) : a('email', { needs: MANAGE, dialog: OrderSendDialog }),
       preview,

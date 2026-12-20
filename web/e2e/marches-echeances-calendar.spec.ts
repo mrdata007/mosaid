@@ -106,8 +106,8 @@ async function contrast(el: Locator): Promise<number> {
 }
 
 const T = {
-  fr: { list: 'Liste', calendar: 'Calendrier', grid: 'Échéances de décembre 2026', day18: 'vendredi 18 décembre 2026', more: 'Voir les 5 échéances du vendredi 18 décembre 2026', passed: 'Passé', tomorrow: 'Dans un jour' },
-  ar: { list: 'لائحة', calendar: 'التقويم', grid: 'مواعيد دجنبر 2026', day18: null, more: null, passed: 'فات', tomorrow: 'بعد يوم واحد' },
+  fr: { list: 'Liste', calendar: 'Calendrier', grid: 'Échéances de décembre 2026', day18: 'vendredi 18 décembre 2026', more: 'Voir les 5 échéances du vendredi 18 décembre 2026', passed: 'Passé', tomorrow: 'Demain' },
+  ar: { list: 'لائحة', calendar: 'التقويم', grid: 'مواعيد دجنبر 2026', day18: null, more: null, passed: 'فات', tomorrow: 'غداً' },
 } as const;
 
 test.beforeEach(async ({ page, isMobile }) => {

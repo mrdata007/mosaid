@@ -38,6 +38,7 @@ export function PasswordLoginForm({ onPrepare, onDone }: { onPrepare: (sheet: Ac
   const s = useSession();
   const loginId = useId();
   const passwordId = useId();
+  const missingId = useId();
   const [login, setLogin] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [password, setPassword] = useState('');
@@ -51,6 +52,8 @@ export function PasswordLoginForm({ onPrepare, onDone }: { onPrepare: (sheet: Ac
   const passwordRef = useRef<HTMLInputElement>(null);
   const loginValid = LoginIdentifier.safeParse(login).success;
   const ready = loginValid && password.length > 0;
+  // why Continuer is off, said under it (DESIGN.md: a disabled button is never the only explanation)
+  const missing = ready || busy ? null : loginValid ? 'password.needPassword' : password ? 'password.needLogin' : 'password.needBoth';
 
   async function submit(e: FormEvent) {
     e.preventDefault();
@@ -148,10 +151,15 @@ export function PasswordLoginForm({ onPrepare, onDone }: { onPrepare: (sheet: Ac
         </div>
       </div>
       <AuthError text={error} />
-      <button className="mo-auth__submit" type="submit" disabled={!ready || busy} aria-busy={busy}>
+      <button className="mo-auth__submit" type="submit" disabled={!ready || busy} aria-busy={busy} aria-describedby={missing ? missingId : undefined}>
         {busy && <span className="mo-auth__spinner" aria-hidden="true" />}
         {t(busy ? 'password.working' : 'password.submit')}
       </button>
+      {missing && (
+        <p id={missingId} className="mo-auth__hint">
+          {t(missing)}
+        </p>
+      )}
       {/* 0194: shown only when the server can send e-mail codes */}
       <ForgotPasswordLink />
     </form>

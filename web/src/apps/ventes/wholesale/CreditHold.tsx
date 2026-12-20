@@ -12,6 +12,7 @@ import { useId, useRef, useState, type ReactNode } from 'react';
 import { ApiFailure } from '../../../api/errors';
 import { useApiClient, useOp } from '../../../api/query';
 import { i18n } from '../../../i18n';
+import { Shape } from '../../../mosaid/Shape';
 import { useLabel, usePermissions } from '../../../shell/context';
 import { Dialog } from '../../../views/dialog/Dialog';
 import { useToast } from '../../../views/states/states';
@@ -70,13 +71,24 @@ export function useCreditHold(customerId: string | null | undefined) {
   return useOp(customersCreditHold, { customerId: customerId ?? '00000000-0000-4000-8000-000000000000' }, { enabled: may && !!customerId });
 }
 
+/** The red "Bloqué (crédit)" pill, with the square "blocked" shape (colour + shape). */
+function HoldBadge() {
+  const label = useLabel();
+  return (
+    <span className="o-credit-hold__badge">
+      <Shape s="danger" />
+      {label(k('badge'))}
+    </span>
+  );
+}
+
 /** The red strip (quote, order, delivery note). Loading / refused: nothing (the server still refuses). */
 export function HoldStrip({ hold, lead, children }: { hold: CreditHold | undefined; lead?: ReactNode; children?: ReactNode }) {
   const lines = holdLines(hold);
   if (lines.length === 0) return null;
   return (
     <div className="o-credit-hold" role="alert" data-testid="credit-hold">
-      {lead}
+      {lead ?? <Shape s="danger" className="o-credit-hold__shape" />}
       <div className="o-credit-hold__text">
         {lines.map((l, i) => (
           <div key={l} className={i === 0 ? 'o-credit-hold__reason' : 'o-credit-hold__since'}>
@@ -190,7 +202,7 @@ export function CustomerHoldNotice({ rec }: { rec: { id: string } }) {
   if (!q.data?.onHold) return null;
   return (
     <>
-      <HoldStrip hold={q.data} lead={<span className="o-credit-hold__badge">{label(k('badge'))}</span>}>
+      <HoldStrip hold={q.data} lead={<HoldBadge />}>
         {canManage && (
           <button type="button" className="o-btn o-btn--secondary o-credit-hold__lift" onClick={() => setLifting(true)}>
             {label(k('lift'))}
@@ -234,11 +246,10 @@ export const repStripText = (h: RepHold): string => (h.reason ? t('repStrip', { 
 
 /** The red "Bloqué (crédit)" badge and the reason on a rep's customer card. */
 export function RepHoldBadge({ hold }: { hold: RepHold | null }) {
-  const label = useLabel();
   if (!hold) return null;
   return (
     <span className="o-credit-hold-card" data-testid="rep-credit-hold">
-      <span className="o-credit-hold__badge">{label(k('badge'))}</span>
+      <HoldBadge />
       {hold.reason && <span className="o-credit-hold-card__reason">{hold.reason}</span>}
     </span>
   );
@@ -249,6 +260,7 @@ export function RepHoldStrip({ hold }: { hold: RepHold | null }) {
   if (!hold) return null;
   return (
     <div className="o-credit-hold" role="alert" data-testid="credit-hold">
+      <Shape s="danger" className="o-credit-hold__shape" />
       <div className="o-credit-hold__text">
         <div className="o-credit-hold__reason">{repStripText(hold)}</div>
       </div>

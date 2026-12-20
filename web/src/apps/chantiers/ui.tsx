@@ -58,7 +58,7 @@ export function Row({ labelKey, children }: { labelKey: LabelKey; children: (id:
   );
 }
 
-export type BigIcon = 'ask' | 'list' | 'box' | 'use' | 'count';
+export type BigIcon = 'ask' | 'list' | 'box' | 'use' | 'count' | 'send';
 
 /** The drawn glyph of a big phone button (stroke icons, currentColor). */
 function Glyph({ icon }: { icon: BigIcon }) {
@@ -68,9 +68,10 @@ function Glyph({ icon }: { icon: BigIcon }) {
     box: <path d="M3 7l9-4 9 4-9 4-9-4zM3 7v10l9 4 9-4V7M12 11v10" />,
     use: <path d="M4 20l7-7M14 4l6 6-8 8-6-6zM14 4l-2 2" />,
     count: <path d="M5 4h14v16H5zM9 9h6M9 13h6M9 17h3" />,
+    send: <path d="M5 12h14M13 6l6 6-6 6" />,
   };
   return (
-    <svg className="o-cw-big__icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+    <svg className="o-cw-big__icon" data-icon={icon} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
       {d[icon]}
     </svg>
   );

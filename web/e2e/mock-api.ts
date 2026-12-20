@@ -221,3 +221,10 @@ export async function mockApi(page: Page, opts: MockOptions = {}): Promise<SeenR
   });
   return seen;
 }
+
+/** A form button; on a phone only two stay in the bar, the others are under "Actions" (B12). */
+export async function formAction(page: Page, isMobile: boolean, name: string): Promise<void> {
+  if (!isMobile) return page.getByRole('button', { name, exact: true }).click();
+  await page.getByRole('button', { name: 'Actions', exact: true }).click();
+  await page.getByRole('menuitem', { name, exact: true }).click();
+}

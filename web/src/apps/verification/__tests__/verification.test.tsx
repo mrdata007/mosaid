@@ -3,7 +3,7 @@
 // customer / supplier ICE, first invoice, company legal, unknown type), Approuver / Refuser with a reason, the
 // server's self-approval refusal said in French, the owner's own approval flagged, network retry = same decision,
 // already_decided, the session history and the systray counter.
-import { checksDecide, checksDecideMany, checksPage, checksWaiting, mePermissions } from '@erp/contract';
+import { checksDecide, checksDecideMany, checksPage, checksWaiting, mePermissions, invoicesGet } from '@erp/contract';
 import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -295,6 +295,15 @@ describe('review and decide', () => {
     expect(screen.getAllByText('Karim Saisie').length).toBeGreaterThan(0);
     expect(screen.queryByText('Lignes au moment de la demande')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Approuver' }));
+    // C11: one tap only opens the confirm step (name and amount); Annuler sends nothing
+    const confirm = screen.getByRole('dialog', { name: 'Approuver cette vérification ?' });
+    expect(confirm).toHaveTextContent('Quincaillerie Atlas');
+    expect(confirm.querySelector('.o-verif-dialog__amount .mo-money')).not.toBeNull();
+    await user.click(within(confirm).getByRole('button', { name: 'Annuler' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(calls('checks.decide')).toHaveLength(0);
+    await user.click(screen.getByRole('button', { name: 'Approuver' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Approuver' }));
     await waitFor(() => expect(calls('checks.decide')).toHaveLength(1));
     expect(calls('checks.decide')[0]!.input).toEqual({ checkId: CK.bill, approve: true, note: null });
     expect(await screen.findByText('Approuvée')).toBeInTheDocument();
@@ -332,13 +341,17 @@ describe('review and decide', () => {
   it('own bill, not the owner: the server refuses, said in plain French; still waiting', async () => {
     const { user } = renderAt(at(CK.billMine));
     await user.click(await screen.findByRole('button', { name: 'Approuver' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Approuver' }));
     expect(await screen.findByText(/Action refusée : vous avez vous-même demandé cette vérification/)).toBeInTheDocument();
     expect(screen.getByText('En attente')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Approuver' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Refuser' })).toBeDisabled();
   });
 
   it('own bill, the owner: allowed and flagged "Auto-approuvé · sans pièce scannée"', async () => {
     const { user } = renderAt(at(CK.billMine), { server: { isOwner: true } });
     await user.click(await screen.findByRole('button', { name: 'Approuver' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Approuver' }));
     expect(await screen.findByText(/Auto-approuvé · sans pièce scannée/)).toHaveTextContent('Auto-approuvé · sans pièce scannée (Samir Démo).');
     expect(screen.getByText('Approuvée')).toBeInTheDocument();
   });
@@ -359,6 +372,7 @@ describe('review and decide', () => {
   it('already decided by someone else: said, state read again, kept in the history', async () => {
     const { user, calls } = renderAt(at(CK.bill), { first: [failure(checksDecide, 409, 'already_decided')] });
     await user.click(await screen.findByRole('button', { name: 'Approuver' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Approuver' }));
     expect(await screen.findByText('Cette demande a déjà été traitée. Voici son état actuel.')).toBeInTheDocument();
     await waitFor(() => expect(calls('checks.get').length).toBeGreaterThan(1));
   });
@@ -387,6 +401,7 @@ describe('review and decide', () => {
     expect(screen.getByText('40211876')).toBeInTheDocument();
     expect(screen.getByText('12 rue du Port')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Approuver' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Approuver' }));
     await waitFor(() => expect(calls('checks.decide')).toHaveLength(1));
   });
 
@@ -422,6 +437,7 @@ describe('review and decide', () => {
   it('after Approuver on a bill: the next step in words and a button back to the bill', async () => {
     const { user } = renderAt(at(CK.bill), { permissions: [...CHECKER, 'purchases.view'] });
     await user.click(await screen.findByRole('button', { name: 'Approuver' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Approuver' }));
     expect(await screen.findByText('Vérification faite. Étape suivante : ouvrez la facture et appuyez sur « Confirmer ».')).toBeInTheDocument();
     const back = screen.getByRole('link', { name: 'Ouvrir la facture' });
     expect(back).toHaveAttribute('href', expect.stringMatching(/^\/a\/comptabilite\/factures-fournisseurs\/.+/));
@@ -447,6 +463,7 @@ describe('review and decide', () => {
     cleanup();
     const { user } = renderAt(at(CK.bill));
     await user.click(await screen.findByRole('button', { name: 'Approuver' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Approuver' }));
     expect(await screen.findByText('Approuvée')).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Ouvrir la facture' })).toBeNull();
     expect(screen.queryByText(/Étape suivante/)).toBeNull();
@@ -487,8 +504,11 @@ describe('review and decide', () => {
 
   it('unknown subject type: said, nothing to decide', async () => {
     renderAt(at(CK.unknown));
-    expect(await screen.findByText('Type non pris en charge', { selector: '.o-state__title' })).toBeInTheDocument();
-    expect(screen.getByText(/\(future_subject\)/)).toBeInTheDocument();
+    expect(await screen.findByText(/ne sait pas encore traiter cette demande/)).toBeInTheDocument();
+    // C24: said once on the sheet, no internal code
+    const sheet = document.querySelector<HTMLElement>('.o-verif__sheet')!;
+    expect(within(sheet).getAllByText('Type non pris en charge')).toHaveLength(1);
+    expect(screen.queryByText(/future_subject/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Approuver' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Refuser' })).toBeNull();
   });
@@ -504,7 +524,7 @@ describe('review and decide', () => {
     expect(bpu).toHaveTextContent(/85,01\sDH/);
     expect(screen.queryByText('Coût estimé')).toBeNull();
     // 2026-12-18 info sweep: what to read and "no cost" stay written; how the TVA is computed is behind the "i"
-    expect(screen.getByText(/Relisez le dossier à gauche et le bordereau à droite\. Aucun coût n'est montré\./)).toBeVisible();
+    expect(screen.getByText(/Relisez le dossier et le bordereau\. Aucun coût n'est montré\./)).toBeVisible();
     const vatInfo = screen.getByText(/TVA calculée automatiquement sur le total de chaque lot/);
     expect(vatInfo).not.toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Information : Prix et TVA' }));
@@ -513,6 +533,7 @@ describe('review and decide', () => {
     expect(screen.getByText('Déclaration sur l’honneur')).toBeInTheDocument();
     expect(calls('tenders.get')[0]!.input).toEqual({ tenderId: v.marches.tenders[2]!.id });
     await user.click(screen.getByRole('button', { name: 'Approuver' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Approuver' }));
     expect(await screen.findByText('Approuvée')).toBeInTheDocument();
     // MP1b: the revision the page shows goes with the decision (0103 expectedRev)
     expect(calls('checks.decide')[0]!.input).toEqual({ checkId: CK.tender, approve: true, note: null, expectedRev: 1 });
@@ -533,6 +554,7 @@ describe('review and decide', () => {
     expect(await screen.findByText('Version 1 de la demande : c’est la version actuelle.'.replace('’', "'"))).toBeInTheDocument();
     v.marches.tenders[2]!.bidRev = 2;
     await user.click(screen.getByRole('button', { name: 'Approuver' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Approuver' }));
     expect(await screen.findByText('Ce dossier a été modifié depuis son ouverture : rechargez la page et vérifiez à nouveau.')).toBeInTheDocument();
     expect(calls('checks.decide')).toHaveLength(1);
     expect(calls('checks.decide')[0]!.input).toMatchObject({ expectedRev: 1 });
@@ -561,13 +583,17 @@ describe('review and decide', () => {
     expect(screen.getByText('CP-2026-0042')).toBeInTheDocument();
     expect(screen.getByText('Aucun document joint dans Mosaid.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Approuver' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Approuver' }));
     expect(await screen.findByText(/Action refusée : vous avez vous-même demandé cette vérification/)).toBeInTheDocument();
     expect(screen.getByText('En attente')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Approuver' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Refuser' })).toBeDisabled();
   });
 
   it('caution, the owner: approved, flagged, the caution approved at its revision', async () => {
     const { user, v } = renderAt(at(CK.guarantee), { server: { isOwner: true } });
     await user.click(await screen.findByRole('button', { name: 'Approuver' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Approuver' }));
     expect(await screen.findByText(/Auto-approuvé : la personne qui a demandé la vérification/)).toBeInTheDocument();
     const g = v.marches.guarantees.find((x) => x.status === 'active' && x.reference === 'CP-2026-0042')!;
     expect(v.marches.entries.find((e) => e.op.name === 'guarantees.get')!.answer({ guaranteeId: g.id }).body).toMatchObject({ data: { checkState: 'approved' } });
@@ -579,6 +605,7 @@ describe('review and decide', () => {
     expect(screen.getByText('A.4 — Travaux de bâtiment')).toBeInTheDocument();
     expect(screen.getByText('Version 1 de la demande : c’est la version actuelle.'.replace('’', "'"))).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Approuver' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Approuver' }));
     await waitFor(() => expect(calls('checks.decide')).toHaveLength(1));
     expect(calls('checks.decide')[0]!.input).toEqual({ checkId: CK.qualification, approve: true, note: null, expectedRev: 1 });
   });
@@ -600,6 +627,7 @@ describe('review and decide', () => {
     expect(decidable('contract_terms')).toBe(true);
     expect(subjectPath('contract_terms', CK.terms)).toBe(`/a/marches/contrats/${CK.terms}`);
     await user.click(screen.getByRole('button', { name: 'Approuver' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Approuver' }));
     await waitFor(() => expect(calls('checks.decide')).toHaveLength(1));
     expect(calls('checks.decide')[0]!.input).toEqual({ checkId: CK.terms, approve: true, note: null, expectedRev: 1 });
   });
@@ -632,10 +660,29 @@ describe('review and decide', () => {
     expect(screen.getByText('Banque Populaire')).toBeInTheDocument();
     expect(decidable('company_legal')).toBe(true);
     expect(screen.getByRole('button', { name: 'Refuser' })).toBeInTheDocument();
+    // one tap only opens the confirm step, as for every other subject: Annuler sends nothing
     await user.click(screen.getByRole('button', { name: 'Approuver' }));
+    const confirm = screen.getByRole('dialog', { name: 'Approuver cette vérification ?' });
+    expect(confirm).toHaveTextContent('Atelier Démo SARL');
+    expect(calls('checks.decide_company_legal')).toHaveLength(0);
+    await user.click(within(confirm).getByRole('button', { name: 'Annuler' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Approuver' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Approuver' }));
     await waitFor(() => expect(calls('checks.decide_company_legal')).toHaveLength(1));
     expect(calls('checks.decide_company_legal')[0]!.input).toEqual({ checkId: CK.company, approve: true, note: null, expectedRev: 1 });
     expect(calls('checks.decide')).toHaveLength(0);
+  });
+
+  it('first invoice: Approuver waits for the invoice read, so the confirm step never lacks the total', async () => {
+    const { user } = renderAt(at(CK.invoice), { first: [failure(invoicesGet, 403, 'forbidden')] });
+    const approve = await screen.findByRole('button', { name: 'Approuver' });
+    expect(approve).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Refuser' })).toBeEnabled();
+    await user.click(await screen.findByRole('button', { name: 'Réessayer' }, { timeout: 5000 }));
+    await waitFor(() => expect(approve).toBeEnabled());
+    await user.click(approve);
+    expect(screen.getByRole('dialog').querySelector('.o-verif-dialog__amount .mo-money')).not.toBeNull();
   });
 
   it('an unknown id: not found', async () => {

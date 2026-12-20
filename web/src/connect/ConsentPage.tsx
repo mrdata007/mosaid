@@ -12,8 +12,10 @@ import { MosaidLogo } from '../shell/MosaidLogo';
 import { ApiFailure } from '../api/errors';
 import { AuthError } from '../auth/AuthCard';
 import { useSession } from '../auth/session';
+import { AuthLanguageToggle } from '../i18n/LanguageSwitch';
 import '../auth/auth.css';
 import './consent.css';
+import { ConsentNext, ConsentPicture } from './ConsentNoDevice';
 import { consentApi, consentErrorKey, isFinal, readHandle, safeRedirect, type ConsentErrorKey, type ConsentRequest } from './consent-api';
 
 /** The one way out of the page (a module object so the tests can watch it; jsdom cannot navigate). */
@@ -30,6 +32,7 @@ function ConsentCard({ title, busy, children }: { title: string; busy?: boolean;
   return (
     <main className="mo-auth mo-consent" aria-busy={busy || undefined}>
       <section className="mo-auth__card mo-consent__card" aria-labelledby="mo-consent-title">
+        <AuthLanguageToggle />
         <MosaidLogo className="mo-auth__logo mo-consent__logo" alt={t('logo')} />
         <h1 id="mo-consent-title" className="mo-auth__title">
           {title}
@@ -148,7 +151,9 @@ export function ConsentPage() {
   if (phase.kind === 'final') {
     return (
       <ConsentCard title={t('connect.titleGeneric')}>
+        <ConsentPicture kind={phase.key === 'expired' ? 'expired' : 'locked'} />
         <AuthError text={t(`connect.error.${phase.key}`)} />
+        <ConsentNext label={t('connect.backToApp')} />
       </ConsentCard>
     );
   }

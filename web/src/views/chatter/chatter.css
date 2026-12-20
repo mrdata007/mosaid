@@ -46,6 +46,11 @@
   cursor: pointer;
 }
 
+.o-chatter__tool--labelled {
+  column-gap: var(--mo-s-2);
+  padding-inline: var(--mo-s-3);
+}
+
 .o-chatter__tool svg {
   inline-size: var(--o-icon);
   block-size: var(--o-icon);

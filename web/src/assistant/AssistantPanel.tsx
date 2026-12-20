@@ -698,12 +698,13 @@ export default function AssistantPanel({
           </button>
           <button
             type="button"
-            className="mo-asst-icon-btn mo-asst-icon-btn--quiet"
+            className="mo-asst-icon-btn mo-asst-icon-btn--quiet mo-asst-icon-btn--labelled"
             aria-label={t('swapSide')}
             title={t('swapSide')}
             onClick={onSwapSide}
           >
             <SideIcon />
+            <span>{t('swapSideShort')}</span>
           </button>
           <button
             ref={closeBtnRef}

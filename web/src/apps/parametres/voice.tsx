@@ -36,8 +36,6 @@ export function spendLevel(spentMicroUsd: number, capMicroUsd: number): 'ok' | '
   return spentMicroUsd * 5 >= capMicroUsd * 4 ? 'warn' : 'ok';
 }
 
-const usd = (micro: number) => (micro / 1_000_000).toFixed(2).replace('.', ',');
-
 /** Owner-only fields of voice.status (absent for everyone else). */
 function ownerSpend(s: Status): { spent: number; cap: number } | null {
   return 'spentMicroUsd' in s ? { spent: s.spentMicroUsd, cap: s.capMicroUsd } : null;
@@ -231,7 +229,7 @@ function SpendBar({ spent, cap }: { spent: number; cap: number }) {
   const pct = cap > 0 ? Math.min(100, Math.round((spent / cap) * 100)) : 100;
   const level = spendLevel(spent, cap);
   return (
-    <Box title={t('voice.spendTitle')} desc={t('voice.spendAmount', { spent: usd(spent), cap: usd(cap) })}>
+    <Box title={t('voice.spendTitle')} desc={t('voice.spendShare', { pct })}>
       <div className="mo-voice__bar" role="meter" aria-label={t('voice.spendLabel')} aria-valuemin={0} aria-valuemax={100} aria-valuenow={pct} data-level={level}>
         <div className="mo-voice__bar-fill" style={{ inlineSize: `${pct}%` }} />
       </div>

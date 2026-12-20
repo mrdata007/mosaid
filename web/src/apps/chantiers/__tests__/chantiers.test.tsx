@@ -625,6 +625,9 @@ describe('material requests', () => {
     await screen.findByRole('heading', { name: 'DM-2026-0001' });
     expect(screen.getByRole('button', { name: 'Commander' })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Transférer' })).toBeInTheDocument();
+    // D14: one main button
+    expect(screen.getByRole('button', { name: 'Commander' })).toHaveClass('o-btn--primary');
+    expect(screen.getByRole('button', { name: 'Transférer' })).toHaveClass('o-btn--secondary');
     await user.click(screen.getByRole('button', { name: 'Refuser' }));
     const dialog = await screen.findByRole('dialog', { name: 'Refuser la demande' });
     await user.click(within(dialog).getByRole('button', { name: 'Refuser' }));

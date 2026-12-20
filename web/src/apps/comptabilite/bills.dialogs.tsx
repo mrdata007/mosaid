@@ -216,7 +216,7 @@ export function ConfirmBillDialog({ rec, onClose, onFollow, requestCheck }: { re
       {waiting && rec.fileCheck && <BillCheckWaitingDetail rec={{ fileCheck: rec.fileCheck }} onClose={onClose} />}
       {/* FW2 (MOS-UX-007): the bill already posted with this number, and a link to it */}
       {w.refusal === 'duplicate_document' && rec.supplierId !== undefined && (
-        <DuplicateBillDetail rec={{ id: rec.id, kind: rec.kind ?? 'invoice', supplierId: rec.supplierId, supplierRef: rec.supplierRef ?? null }} onClose={onClose} />
+        <DuplicateBillDetail rec={{ id: rec.id, kind: rec.kind ?? 'invoice', supplierId: rec.supplierId, supplierRef: rec.supplierRef ?? null }} onClose={onClose} secondary />
       )}
     </Dialog>
   );

@@ -174,7 +174,7 @@
   },
   "chip": {
     "days_zero": "Aujourd’hui",
-    "days_one": "Dans un jour",
+    "days_one": "Demain",
     "days_two": "Dans deux jours",
     "days_few": "Dans {{count}} jours",
     "days_many": "Dans {{count}} jours",
@@ -198,6 +198,7 @@
   },
   "board": {
     "heading": "Suivi des appels d’offres",
+    "shortcuts": "Raccourcis",
     "moveRefused": "Déplacement refusé",
     "emptyTitle": "Aucun appel d'offres",
     "emptyFiltered": "Effacez les filtres de recherche pour retrouver les autres appels d’offres.",
@@ -2063,6 +2064,9 @@
       "level": "{{cut}} : votre prix est en médiane au niveau du moins-disant ({{n}} dossiers)",
       "few_one": "{{cut}} : {{count}} dossier — trop peu pour une médiane, voir la liste",
       "few_other": "{{cut}} : {{count}} dossiers — trop peu pour une médiane, voir la liste",
+      "short": { "above": "au-dessus du moins-disant", "below": "en dessous du moins-disant", "level": "au niveau du moins-disant" },
+      "files": "Dossiers : {{n}}",
+      "fewFold": "Trop peu de dossiers : {{n}}",
       "none": "Aucun marché perdu avec votre montant et celui de l’attributaire. Saisissez-les dans vos anciens résultats.",
       "notComparable_one": "{{count}} dossier non comparable (base HT ou inconnue)",
       "notComparable_other": "{{count}} dossiers non comparables (base HT ou inconnue)",
@@ -2083,7 +2087,9 @@
       "ttc": "Montants TTC sauf mention HT."
     },
     "history": {
-      "add": "Nouveau",
+      "addMenu": "Ajouter",
+      "add": "Saisir un de mes anciens résultats",
+      "addPublic": "Saisir un résultat public du portail",
       "paste": "Coller depuis un tableur",
       "empty": "Aucun ancien résultat. Ajoutez-les un par un ou collez-les depuis un tableur.",
       "edit": "Modifier le résultat {{name}}",

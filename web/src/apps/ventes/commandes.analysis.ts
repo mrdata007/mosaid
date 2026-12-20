@@ -42,8 +42,8 @@ export const COMMANDES_GRAPH = aggregate('customer');
 
 type CalRow = OpOutput<typeof ordersCalendar>['rows'][number];
 
-/** Chip colour: cancelled grey, else the invoice status pill's (as the list's "Statut de la facture"). */
-const calTone = (r: CalRow) => (r.status === 'cancelled' ? ORDER_STATUS.cancelled!.tone : (INVOICE_STATUS[r.invoiceStatus] ?? INVOICE_STATUS.nothing_to_invoice!).tone);
+/** Chip colour, shape and word: cancelled grey, else the invoice status pill's (as the list's "Statut de la facture"). */
+const calStatus = (r: CalRow) => (r.status === 'cancelled' ? ORDER_STATUS.cancelled! : (INVOICE_STATUS[r.invoiceStatus] ?? INVOICE_STATUS.nothing_to_invoice!));
 
 export const COMMANDES_CALENDAR: CalendarViewDef<CalRow> = {
   search: COMMANDES_LIST.search,
@@ -55,7 +55,8 @@ export const COMMANDES_CALENDAR: CalendarViewDef<CalRow> = {
   rowId: (r) => r.id,
   date: (r) => r.date,
   label: (r) => i18n.t('devis.calendarLabel', { ns: 'ventes', customer: r.customerName, number: r.displayNumber }),
-  tone: calTone,
+  tone: (r) => calStatus(r).tone,
+  status: calStatus,
 };
 
 export const COMMANDES_ACTIVITY: ActivityViewDef = {

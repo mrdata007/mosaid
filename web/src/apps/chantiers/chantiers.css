@@ -43,6 +43,68 @@
   white-space: nowrap;
 }
 
+/* D05: on a phone each lot is one card, so progress and « Avancement » never sit off screen (DESIGN 4.2). The extra
+   repeated class weight keeps the desktop cell padding and rules of the Bureau block below out of the card. */
+@media (width < 48em) {
+  .o-cw-lots,
+  .o-cw-lots tbody {
+    display: block;
+  }
+
+  .o-cw-lots thead {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  .o-cw-lots tbody tr {
+    display: grid;
+    grid-template-columns: auto minmax(0, 1fr);
+    gap: 8px;
+    padding: 12px;
+    margin-block-end: 8px;
+    border: 1px solid var(--o-color-border);
+    border-radius: 8px;
+  }
+
+  .o-cw-tab .o-cw-table.o-cw-lots.o-cw-lots tbody tr > td {
+    grid-column: 1 / -1;
+    min-inline-size: 0;
+    padding: 0;
+    border: 0;
+    text-align: start;
+    overflow-wrap: anywhere;
+  }
+
+  .o-cw-tab .o-cw-table.o-cw-lots.o-cw-lots tbody tr > td:nth-child(1) {
+    grid-column: 1;
+    font-weight: 500;
+  }
+
+  .o-cw-tab .o-cw-table.o-cw-lots.o-cw-lots tbody tr > td:nth-child(2) {
+    grid-column: 2;
+    font-weight: 500;
+  }
+
+  .o-cw-lots td:empty {
+    display: none;
+  }
+
+  .o-cw-lots td[data-label]:not(:empty)::before {
+    content: attr(data-label) " : ";
+    color: var(--o-color-muted);
+  }
+
+  .o-cw-lots .o-cw-actions .o-btn {
+    inline-size: 100%;
+    justify-content: center;
+    min-block-size: 44px;
+  }
+}
+
 .o-cw-assignable {
   inline-size: 100%;
   margin: 0;
@@ -465,9 +527,7 @@
 
 .o-cw-photo__icon {
   inline-size: 20px;
-  block-size: 16px;
-  border: 2px solid currentColor;
-  border-radius: 4px;
+  block-size: 20px;
 }
 
 .o-cw-photo__input {
@@ -1067,7 +1127,8 @@ html[data-customer] .o-cw-page[data-bureau="list"] {
     .o-cw-site-card__avatar { inline-size: var(--mo-s-9); block-size: var(--mo-s-9); font-size: var(--mo-text-lg); }
     .o-cw-site-card__requests { margin-inline-start: 0; }
   }
-  html[data-customer] .o-cw-page[data-bureau="list"] .o-cw-phone__body {
+  /* Equal side margins: outranks the shared [data-std] rule that drops the end gutter. */
+  html[data-customer] .o-webclient .o-cw-page[data-bureau="list"][data-std] > .o-cw-phone__body {
     padding-inline: var(--mo-s-4);
   }
 }
@@ -1082,3 +1143,4 @@ html[data-customer] .o-cw-page[data-bureau="list"] {
 
 .o-cw-next::after { content: "›"; }
 [dir="rtl"] .o-cw-next::after { content: "‹"; }
+[dir="rtl"] .o-cw-big__icon[data-icon="send"] { transform: scaleX(-1); }

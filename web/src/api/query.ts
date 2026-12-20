@@ -115,7 +115,7 @@ export function useOp<T extends OpDef>(op: T, input: OpInput<T>, options: { enab
  * stays out of the first load (bundle budget, W10b-8). Same query key as useOp (the op's name), so caches and
  * invalidations are shared; a loaded op of another name is refused.
  */
-export function useLazyOp<T extends OpDef>(name: string, load: () => Promise<T>, input: OpInput<T>): UseQueryResult<OpOutput<T>, ApiFailure> {
+export function useLazyOp<T extends OpDef>(name: string, load: () => Promise<T>, input: OpInput<T>, options: { enabled?: boolean; retry?: false } = {}): UseQueryResult<OpOutput<T>, ApiFailure> {
   const client = useApiClient();
   return useQuery<OpOutput<T>, ApiFailure>({
     queryKey: [name, input] as const,
@@ -124,6 +124,8 @@ export function useLazyOp<T extends OpDef>(name: string, load: () => Promise<T>,
       if (op.name !== name) throw new Error(`useLazyOp: loaded ${op.name}, expected ${name}`);
       return client.callOp(op, input, signal);
     },
+    enabled: options.enabled ?? true,
+    ...(options.retry === false ? { retry: false } : {}),
   });
 }
 

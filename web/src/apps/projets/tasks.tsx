@@ -19,7 +19,7 @@ import { defineList, type ColumnDef, type RowOf } from '../../views/list/types';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
 import { TasksEmpty } from './empty';
 import { withProjectEvent } from './events';
-import { formatMinutes, parseHours, stageText, type TaskStateId } from './logic';
+import { formatMinutes, parseHours, stageText, stateKey, type TaskStateId } from './logic';
 import { TasksFilters } from './ProjectDirectory';
 import { useTagOptions } from './projects';
 import { TaskLinesPanel } from './timesheets';
@@ -123,6 +123,7 @@ export const TACHES_CALENDAR: CalendarViewDef<CalRow> = {
   date: (r) => r.deadline,
   label: (r) => `${r.title} · ${r.projectName}`,
   tone: (r) => STATE_BADGE[r.state].tone,
+  status: (r) => ({ s: STATE_BADGE[r.state].s, labelKey: stateKey(r.state) }),
 };
 
 // ---- PR-30 / PR-31 task form -------------------------------------------------------------------------

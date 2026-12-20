@@ -32,5 +32,5 @@ export function ShareRecord({ onClose }: { onClose: () => void }) {
 }
 
 export function shareRecord<R>(): FormAction<R> {
-  return { id: 'share', labelKey: 'views:actionsMenu.share', dialog: ShareRecord };
+  return { id: 'share', labelKey: 'views:actionsMenu.share', reads: true, dialog: ShareRecord };
 }

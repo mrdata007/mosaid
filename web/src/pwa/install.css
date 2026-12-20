@@ -329,6 +329,21 @@
   margin-block: 0.25rem;
 }
 
+/* The small "also on the phone" line: no box, a full-height touch target. */
+.mo-phone-also {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-block-size: var(--design-target, var(--mo-s-10));
+  font-size: 0.9rem;
+}
+
+.mo-phone-also__icon {
+  flex: none;
+  inline-size: 1.25rem;
+  block-size: 1.25rem;
+}
+
 @keyframes mo-phone-hint-in {
   from {
     opacity: 0;

@@ -14,8 +14,21 @@
   color: var(--o-color-danger);
 }
 
+/* Today: warning ink (the pill fill is near-white on a row) plus a corner dot, so it is not colour alone. */
 .o-activity-clock[data-state="today"] {
-  color: var(--o-color-badge-warning);
+  position: relative;
+  color: var(--o-color-warning-text);
+}
+
+.o-activity-clock[data-state="today"]::after {
+  content: "";
+  position: absolute;
+  inset-block-start: calc(-1 * var(--mo-s-1));
+  inset-inline-end: calc(-1 * var(--mo-s-1));
+  inline-size: calc(var(--mo-s-2) + var(--mo-s-1));
+  block-size: calc(var(--mo-s-2) + var(--mo-s-1));
+  border-radius: var(--mo-r-full);
+  background: currentColor;
 }
 
 .o-activity-clock[data-state="planned"] {

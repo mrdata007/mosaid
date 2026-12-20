@@ -20,7 +20,7 @@ import { ListView } from '../../../views/list/ListView';
 import { chatterServer } from '../../chatter-fixtures';
 import { companyServer } from '../../fixtures';
 import { salesServer } from '../../ventes/fixtures';
-import { billActions, billBanner, billDraft, checkReasonText, billHeaderInput, billLinesInput, billLinesUnchanged, billUpdateLines, lineTtcCentimes } from '../fournisseurs';
+import { billActions, billBanner, billDraft, checkReasonText, billHeaderInput, billLinesInput, billLinesUnchanged, billUpdateLines, FACTURES_FOURNISSEURS_LIST, lineTtcCentimes } from '../fournisseurs';
 import { receiveLocationOf } from '../bills.dialogs';
 import { art193Warns, billId, comptaServer, demoBills, fileUploadRoute, FORM_BILLS, supplierId, type DemoBill } from '../fixtures';
 import { billNumber } from '../money';
@@ -53,6 +53,15 @@ function renderAt(path: string, opts: { permissions?: string[]; first?: FixtureE
 const bill = (n: keyof typeof FORM_BILLS) => demoBills().find((x) => x.id === FORM_BILLS[n])!;
 
 describe('bill rules', () => {
+  it('list: the reference is said once, and the invoice date keeps its label on a phone card', () => {
+    const column = (id: string) => FACTURES_FOURNISSEURS_LIST.columns.find((c) => c.id === id)!;
+    const row = { kind: 'invoice', status: 'rejected', number: null, year: null, supplierRef: 'F-229', openingRef: null };
+    const reference = (r: object) => column('reference').value(r as never);
+    expect(reference(row)).toBeNull();
+    expect(reference({ ...row, status: 'proposed' })).toBe('F-229');
+    expect(reference({ ...row, status: 'confirmed', number: 1, year: 2026 })).toBe('F-229');
+    expect(column('invoiceDate').phoneLabel).toBe(true);
+  });
   it('banner: sans pièce, waiting, approved, the owner\'s own approval, content changed', () => {
     expect(billBanner(bill('sansPiece'))!.labelKey).toBe('compta:bills.banner.sansPiece');
     expect(billBanner(bill('waiting'))!.text).toBe('Sans pièce · en attente du Vérificateur (demandé par Samir Démo).');
@@ -73,7 +82,7 @@ describe('bill rules', () => {
 
   it('keeps the Checker request on a manual bill when its PDF is attached later', () => {
     const ids = (n: keyof typeof FORM_BILLS) => billActions(bill(n)).map((x) => x.id);
-    expect(ids('sansPiece')).toEqual(['confirm', 'requestCheck', 'attach', 'reject']);
+    expect(ids('sansPiece')).toEqual(['requestCheck', 'confirm', 'attach', 'reject']);
     expect(ids('waiting')).toEqual(['confirm', 'attach', 'reject']);
     expect(ids('withFile')).toEqual(['confirm', 'reject']);
     expect(ids('needsCheck')).toEqual(['reject']);
@@ -81,7 +90,9 @@ describe('bill rules', () => {
     expect(ids('overdue')).toEqual(['pay']);
     // After attachment the manual bill still needs approval. A bill from a purchase order can be confirmed.
     const attached = { ...bill('sansPiece'), photoPath: 'file:00000000-0000-4000-8000-000000009999', withoutFile: false };
-    expect(billActions(attached).map((x) => x.id)).toEqual(['confirm', 'requestCheck', 'reject']);
+    expect(billActions(attached).map((x) => x.id)).toEqual(['requestCheck', 'confirm', 'reject']);
+    // C34: the request is the big button while the check is still to be asked, not Confirmer
+    expect(billActions(attached).filter((x) => x.primary).map((x) => x.id)).toEqual(['requestCheck']);
     expect(billActions({ ...attached, fromPurchaseOrder: true }).map((x) => x.id)).toEqual(['confirm', 'reject']);
   });
 
@@ -126,6 +137,14 @@ describe('bill rules', () => {
 });
 
 describe('vendor bills screens', () => {
+  it('C30: supplier cards draw initials, and only a card with a number has a call button', async () => {
+    renderAt('/a/comptabilite/fournisseurs?view=kanban');
+    const calls = await screen.findAllByRole('link', { name: /^Appeler / });
+    expect(calls.length).toBeGreaterThan(0);
+    expect(calls[0]!.getAttribute('href')).toMatch(/^tel:\+?\d+$/);
+    expect(document.querySelectorAll('.o-kanban__initials').length).toBeGreaterThan(calls.length);
+  });
+
   it('Factures fournisseurs: the Sans pièce pill and the Paiement pill from the server', async () => {
     renderAt('/a/comptabilite/factures-fournisseurs');
     const sans = (await screen.findByText('F-221')).closest('tr')!;
@@ -251,8 +270,8 @@ describe('vendor bills screens', () => {
     const { user, calls, compta } = renderAt(`/a/comptabilite/factures-fournisseurs/${FORM_BILLS.overdue}`);
     await user.click(await screen.findByRole('button', { name: 'Enregistrer un paiement' }));
     const dialog = screen.getByRole('dialog', { name: 'Enregistrer un paiement' });
-    expect(within(dialog).getByLabelText('Montant')).toHaveValue('2400,00');
-    await user.click(within(dialog).getByRole('button', { name: 'Créer un paiement' }));
+    expect(within(dialog).getByLabelText('Montant (DH)')).toHaveValue('2400,00');
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer le paiement' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(calls('supplier_payments.record').map((c) => c.input)).toEqual([expect.objectContaining({ supplierId: supplierId(2), allocations: [{ documentId: FORM_BILLS.overdue, amountCentimes: 240_000 }] })]);
     expect(compta.bills.get(FORM_BILLS.overdue)!.paymentState).toBe('paid');
@@ -266,7 +285,7 @@ describe('vendor bills screens', () => {
     expect(within(method).getByRole('option', { name: 'Espèces' })).toBeInTheDocument();
     await user.selectOptions(method, 'cash');
     expect(within(dialog).getByText(/caisse par défaut ou la seule caisse active/)).toBeInTheDocument();
-    await user.click(within(dialog).getByRole('button', { name: 'Créer un paiement' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer le paiement' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(calls('supplier_payments.record').map((c) => c.input)).toEqual([expect.objectContaining({ method: 'cash', cashRegisterId: null, supplierId: supplierId(2) })]);
   });
@@ -278,7 +297,7 @@ describe('vendor bills screens', () => {
     await user.click(await screen.findByRole('button', { name: 'Enregistrer un paiement' }));
     const dialog = screen.getByRole('dialog', { name: 'Enregistrer un paiement' });
     await user.selectOptions(within(dialog).getByLabelText('Mode de paiement'), 'cash');
-    await user.click(within(dialog).getByRole('button', { name: 'Créer un paiement' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer le paiement' }));
     expect(await within(dialog).findByText(/Plusieurs caisses sont actives/)).toBeInTheDocument();
   });
 
@@ -288,7 +307,7 @@ describe('vendor bills screens', () => {
     });
     await user.click(await screen.findByRole('button', { name: 'Enregistrer un paiement' }));
     const dialog = screen.getByRole('dialog', { name: 'Enregistrer un paiement' });
-    await user.click(within(dialog).getByRole('button', { name: 'Créer un paiement' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer le paiement' }));
     expect(await within(screen.getByRole('dialog')).findByRole('alert')).toHaveTextContent(/article 193 du CGI/);
     await user.click(within(screen.getByRole('dialog')).getAllByRole('button', { name: 'Fermer' }).at(-1)!);
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -309,7 +328,7 @@ describe('vendor bills screens', () => {
     const till = await within(form).findByRole<HTMLOptionElement>('option', { name: 'Caisse atelier' });
     await user.click(within(form).getByText('Retenue de TVA ou justificatif espèces'));
     await user.type(within(form).getByLabelText(/TTC réglé/), '2400');
-    await user.click(within(form).getByRole('button', { name: 'Créer un paiement' }));
+    await user.click(within(form).getByRole('button', { name: 'Enregistrer le paiement' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('Opération enregistrée. La vérification');
     unavailable = false;
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Réessayer' }));

@@ -626,6 +626,7 @@ html[data-customer] .o-list-view:has(.mo-settings-list-banner) .o-list__sort {
 
 .o-pending__state[data-state="expired"] { background: var(--o-color-badge-warning); color: var(--o-color-badge-warning-text); }
 .o-pending__row .o-btn { white-space: normal; box-shadow: none; }
+.o-pending__row .o-btn svg { inline-size: 1.1rem; block-size: 1.1rem; flex: none; }
 
 .mo-new-person .o-field {
   display: flex;
@@ -866,8 +867,7 @@ html[data-customer] .o-list-view:has(.mo-settings-list-banner) .o-list__row[aria
   html[data-customer] .mo-general[data-bureau] > .o-cp { padding: var(--mo-s-3) var(--mo-s-4); }
   .mo-general[data-bureau] .mo-setnav__body { padding-inline: var(--mo-s-3); }
   .mo-general[data-bureau] .mo-setnav__body[data-mode="list"] .mo-setnav { inline-size: 100%; min-inline-size: 0; background: transparent; color: var(--mo-text); padding-inline: var(--mo-s-1); padding-block-end: var(--mo-s-11); }
-  .mo-general[data-bureau] .mo-setnav__filter { padding: var(--mo-s-3); border-radius: var(--bureau-radius); background: var(--mo-ink); }
-  .mo-general[data-bureau] .mo-setnav__lens { inset-inline-start: var(--mo-s-7); }
+  .mo-general[data-bureau] .mo-setnav__filter { padding: var(--mo-s-3) 0; background: var(--bureau-page); }
   .mo-general[data-bureau] .mo-setnav__list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--mo-s-3); margin-block-start: var(--mo-s-4); }
   .mo-general[data-bureau] .mo-setnav__list li:only-child { grid-column: 1 / -1; }
   .mo-general[data-bureau] .mo-setnav .mo-setnav__item {

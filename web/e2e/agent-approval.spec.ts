@@ -97,7 +97,7 @@ for (const language of ['fr', 'ar'] as const) {
       const createdLink = `a[href="${quotePath}"]`;
       await page.goto(`/a/ventes/devis?lang=${language}`);
       await expect(page.locator('html')).toHaveAttribute('dir', language === 'fr' ? 'ltr' : 'rtl');
-      await page.locator('.mo-asst-fab').click();
+      await page.locator('.design-header .o-assistant-shortcut').click();
       const panel = page.getByRole('dialog', { name: 'Mosaid IA' });
       await expect(panel.getByTestId('agent-message')).toBeHidden();
       await panel.getByTestId('agent-mode').click();

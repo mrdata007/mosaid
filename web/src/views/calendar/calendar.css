@@ -69,7 +69,9 @@
 }
 
 .o-cal__main {
+  display: flex;
   flex: 1;
+  flex-direction: column;
   min-inline-size: 0;
 }
 
@@ -77,7 +79,8 @@
 .o-cal__grid {
   display: grid;
   grid-template-rows: auto minmax(0, 1fr);
-  block-size: 100%;
+  flex: 1;
+  min-block-size: 0;
 }
 
 .o-cal__grid[data-scale="month"] {
@@ -207,31 +210,88 @@
   cursor: pointer;
 }
 
-.o-cal__event {
+:is(.o-cal__event, .o-cal__swatch) {
   background: var(--o-color-badge-info);
   color: var(--o-color-badge-text);
 }
 
-.o-cal__event[data-tone="success"] {
+:is(.o-cal__event, .o-cal__swatch)[data-tone="success"] {
   background: var(--o-color-badge-success);
 }
 
-.o-cal__event[data-tone="primary"] {
+:is(.o-cal__event, .o-cal__swatch)[data-tone="primary"] {
   background: var(--o-color-badge-primary);
 }
 
-.o-cal__event[data-tone="danger"] {
+:is(.o-cal__event, .o-cal__swatch)[data-tone="danger"] {
   background: var(--o-color-badge-danger);
 }
 
-.o-cal__event[data-tone="warning"] {
+:is(.o-cal__event, .o-cal__swatch)[data-tone="warning"] {
   background: var(--o-color-badge-warning);
   color: var(--o-color-badge-warning-text);
 }
 
-.o-cal__event[data-tone="neutral"] {
+:is(.o-cal__event, .o-cal__swatch)[data-tone="neutral"] {
   background: var(--o-color-badge-neutral);
   color: var(--o-color-badge-neutral-text);
+}
+
+/* status shapes on a coloured ground: drawn in the text colour, the form carries the status */
+:is(.o-cal__event, .o-cal__swatch) .mo-shape[data-s] {
+  fill: currentcolor;
+}
+
+:is(.o-cal__event, .o-cal__swatch) .mo-shape[data-s="info"] {
+  fill: none;
+  stroke: currentcolor;
+}
+
+:is(.o-cal__event, .o-cal__swatch) .mo-shape[data-s="draft"] :is(.mo-shape__body, .mo-shape__lines) {
+  fill: none;
+  stroke: currentcolor;
+}
+
+.o-cal__event .mo-shape {
+  margin-inline-end: var(--o-cal-week-pad);
+}
+
+.o-cal__swatch {
+  display: inline-grid;
+  flex: none;
+  place-items: center;
+  inline-size: 1.125rem;
+  block-size: 1.125rem;
+  border-radius: var(--o-kanban-badge-radius);
+  font-size: var(--o-cal-week-font);
+}
+
+.o-cal__key {
+  display: flex;
+  flex: none;
+  flex-wrap: wrap;
+  gap: var(--o-cal-week-pad) var(--o-cp-pad-inline);
+  margin: 0;
+  padding: var(--o-cal-week-pad) var(--o-cp-pad-inline);
+  border-block-start: var(--o-hairline) solid var(--o-color-border);
+  list-style: none;
+}
+
+.o-cal__toolbar .o-cal__key {
+  flex: 0 1 auto;
+  flex-wrap: nowrap;
+  min-inline-size: 0;
+  overflow-x: auto;
+  margin-inline-start: auto;
+  padding-block: 0;
+  border: 0;
+  white-space: nowrap;
+}
+
+.o-cal__key li {
+  display: flex;
+  align-items: center;
+  gap: var(--o-cal-week-pad);
 }
 
 .o-cal__more {
@@ -347,4 +407,91 @@
   .o-cal__sidebar {
     display: none;
   }
+
+  /* A-25: the month title takes its own row, so "Aujourd'hui" is never squeezed and clipped */
+  .o-cal__toolbar {
+    flex-wrap: wrap;
+    block-size: auto;
+  }
+
+  .o-cal__title {
+    order: -1;
+    flex-basis: 100%;
+    margin-inline-start: 0;
+  }
+
+  .o-cal__today {
+    flex: none;
+    inline-size: auto;
+  }
+}
+
+/* Phone month and week (compact): a count and the status marks per day, the tapped day listed below */
+.o-cal__grid[data-compact] {
+  flex: none;
+  grid-template-rows: none;
+  grid-auto-rows: auto;
+}
+
+.o-cal__grid[data-compact] .o-cal__cell {
+  min-block-size: 4.5rem;
+}
+
+.o-cal__summary {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: var(--o-cal-chip-gap);
+  align-items: center;
+  align-self: stretch;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: var(--o-color-text-strong);
+  cursor: pointer;
+}
+
+.o-cal__summary[aria-pressed="true"] {
+  background: var(--o-color-action-bg);
+}
+
+.o-cal__count {
+  font-weight: var(--o-font-weight-bold);
+}
+
+.o-cal__marks {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--o-cal-chip-gap);
+  justify-content: center;
+}
+
+.o-cal__list {
+  padding: 0 var(--o-cp-pad-inline) var(--o-cp-pad-inline);
+}
+
+.o-cal__row {
+  display: flex;
+  gap: var(--o-cp-pad-inline);
+  align-items: center;
+  inline-size: 100%;
+  min-block-size: 2.75rem;
+  padding: var(--o-cal-week-pad) 0;
+  border: 0;
+  border-block-end: var(--o-hairline) solid var(--o-color-border);
+  background: none;
+  color: var(--o-color-text);
+  text-align: start;
+  cursor: pointer;
+}
+
+.o-cal__row-label {
+  flex: 1;
+  min-inline-size: 0;
+  overflow-wrap: break-word;
+  unicode-bidi: plaintext;
+}
+
+.o-cal__row-status {
+  flex: none;
 }

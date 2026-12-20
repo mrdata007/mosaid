@@ -305,6 +305,7 @@
     "hours": "Saisissez les heures en h:mm (par ex. 1:30), entre 0:01 et 24:00."
   },
   "validate": {
+    "hint": "Cochez les lignes à valider.",
     "title": "Valider les feuilles de temps",
     "body_one": "Valider {{count}} ligne ? Une ligne validée est figée et compte dans le coût du projet.",
     "body_other": "Valider {{count}} lignes ? Une ligne validée est figée et compte dans le coût du projet.",

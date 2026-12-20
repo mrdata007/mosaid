@@ -117,6 +117,7 @@ export function ublAction<R extends { id: string; displayNumber: string | null; 
   return {
     ...base,
     needs: ['sales.view'],
+    reads: true,
     run: (client, rec, transport) => downloadUbl(client, transport, rec),
     doneKeyFor: (result) => ({ key: (result as UblDownload).vatRoundingWarning ? k('doneWarning') : k('done'), warning: (result as UblDownload).vatRoundingWarning }),
     errorDialogs: { invalid_input: { titleKey: k('missing.title'), bodyKey: k('missing.body'), detail: UblMissingDetail } },

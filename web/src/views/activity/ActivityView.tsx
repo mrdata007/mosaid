@@ -16,6 +16,7 @@ import type { ViewProps } from '../../shell/context';
 import { NotApplied, unappliedFacets } from '../analysis/NotApplied';
 import type { ActivityViewDef } from '../analysis/types';
 import { PlusIcon, SlidersIcon } from '../icons';
+import { ClockIcon } from '../icons-shell';
 import { activityTypeLabel } from '../chatter/activity-type-label';
 import { formatDateValue } from '../list/widgets';
 import { showStubs } from '../replica';
@@ -47,6 +48,7 @@ function ActivityScreen({ def }: { def: ActivityViewDef }) {
 
   let table;
   let cutAt: number | null = null;
+  let none = false;
   const err = types.error ?? mine.error;
   if (types.isPending || mine.isPending) table = <Loading rows={3} />;
   else if (err) table = <ErrorState error={err} onRetry={() => void Promise.all([types.refetch(), mine.refetch()])} />;
@@ -57,7 +59,16 @@ function ActivityScreen({ def }: { def: ActivityViewDef }) {
     const ids = records.map(([id]) => id);
     cutAt = mine.data!.cut ? mine.data!.read : null;
     // no record: the normal build says so; the replica build keeps the empty table, as the reference does
-    if (records.length === 0 && !showStubs()) table = <Empty />;
+    none = records.length === 0 && !showStubs();
+    if (none)
+      table = (
+        <Empty
+          icon={<ClockIcon />}
+          title={t('activityView.emptyTitle')}
+          help={t('activityView.emptyHelp')}
+          action={{ label: t('activityView.openList'), onClick: () => a.setState({ ...a.state, view: 'list' }) }}
+        />
+      );
     else table = (
       <table className="o-activity">
         <thead>
@@ -126,7 +137,7 @@ function ActivityScreen({ def }: { def: ActivityViewDef }) {
       <div className="o-content o-activity-content">
         {table}
         {cutAt !== null && <p className="o-not-applied o-activity__note">{t('activityView.truncated', { count: cutAt })}</p>}
-        <p className="o-not-applied o-activity__note">{t('activityView.mine')}</p>
+        {!none && <p className="o-not-applied o-activity__note">{t('activityView.mine')}</p>}
         <NotApplied def={def.search} ids={unapplied} />
       </div>
     </div>

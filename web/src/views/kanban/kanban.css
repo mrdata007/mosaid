@@ -216,12 +216,12 @@
 .o-kanban__initials {
   display: grid;
   place-items: center;
-  inline-size: 60%;
+  inline-size: 80%;
   aspect-ratio: 1;
   border-radius: 50%;
   background: var(--mo-indigo-100);
   color: var(--mo-indigo-press);
-  font-size: 1.5rem;
+  font-size: var(--mo-text-md);
   font-weight: 600;
 }
 
@@ -308,11 +308,22 @@
   padding: 0;
 }
 
+.o-kanban .o-kanban__details--image .o-kanban__badge {
+  align-self: flex-start;
+  margin-inline-start: 0;
+}
+
 .o-kanban__title--wrap {
   margin-block-start: 0;
   padding-block-end: 0;
   line-height: var(--o-kanban-product-name-line);
   white-space: normal;
+}
+
+.o-kanban__price {
+  font-size: var(--mo-text-xl);
+  font-weight: var(--o-font-weight-bold);
+  color: var(--o-color-text-strong);
 }
 
 .o-kanban__muted {

@@ -180,6 +180,26 @@ describe('Employés screens', () => {
     expect(calls(workersSave.name)).toHaveLength(0);
   });
 
+  it('D23, phone: a changed employee gets one worded, primary Enregistrer (pinned); Annuler brings the form back', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('48em'), media: query, addEventListener: () => {}, removeEventListener: () => {} }));
+    try {
+      const { user } = renderAt(`/a/employes/employes/${workerId(1)}`);
+      const name = await screen.findByLabelText("Nom de l'employé");
+      const form = document.querySelector('.o-form-view')!;
+      expect(form).not.toHaveAttribute('data-pin-save');
+      await user.type(name, ' x');
+      const save = screen.getByRole('button', { name: 'Enregistrer' });
+      expect(save).toHaveTextContent('Enregistrer');
+      expect(save).toHaveClass('o-btn--primary');
+      expect(form).toHaveAttribute('data-pin-save');
+      expect(form.querySelectorAll('.o-btn--primary')).toHaveLength(1);
+      await user.click(screen.getByRole('button', { name: 'Annuler les modifications' }));
+      expect(form).not.toHaveAttribute('data-pin-save');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('S3: the employee form has its chatter (record type employee, the employee id)', async () => {
     const { calls } = renderAt(`/a/employes/employes/${workerId(1)}`);
     expect(await screen.findByRole('heading', { name: 'Brahim Démo' })).toBeInTheDocument();

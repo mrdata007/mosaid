@@ -19,7 +19,7 @@ import { BidiText, iso } from './bidi';
 import { primeScanSound, scanSignal } from './feedback';
 import { linkCode, lookupCode, type ScanHit } from './resolve';
 import { useBarcodeScan, useCameraOffered, type CameraStatus } from './useBarcodeScan';
-import { PhoneHint } from '../../pwa/PhoneHint';
+import { PhoneAlsoHint, PhoneHint } from '../../pwa/PhoneHint';
 import './scan.css';
 
 /** What a screen answers to a scan: a good one (beep) or a plain refusal / warning (low tone). */
@@ -56,12 +56,12 @@ function TorchIcon() {
 }
 
 /** The camera button + its sheet. Not drawn where the device has no camera (a desktop without a webcam). */
-export function BarcodeScanButton(props: ScannerOptions & { className?: string }) {
+export function BarcodeScanButton(props: ScannerOptions & { className?: string; /** no camera: only a small line (a screen that works without scanning) */ quietWithoutCamera?: boolean }) {
   const { t } = useTranslation('views');
   const [open, setOpen] = useState(false);
   const offered = useCameraOffered();
   if (offered === undefined) return null;
-  if (!offered) return <PhoneHint />;
+  if (!offered) return props.quietWithoutCamera ? <PhoneAlsoHint /> : <PhoneHint />;
   return (
     <>
       <button

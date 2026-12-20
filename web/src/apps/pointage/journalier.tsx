@@ -1,5 +1,5 @@
 // M-PT-02 Ajouter un journalier (plan-construction C-6; Ali 2026-11-18): a new day labourer seen on the site. The
-// chief takes the FACE photo and the ID CARD photo on the spot, types the name and the CIN, picks the trade. The ID
+// chief takes the FACE photo and the ID CARD photo on the spot, types the name, may type the CIN (else the office copies it from the card), picks the trade. The ID
 // card photo goes first as an encrypted Drive file (POST /v1/files?kind=drive: jpeg / png / webp), the face as a
 // photo (kind face, 0113), then workers.propose with both. The ID photo is never shown back on this screen (no
 // preview before or after the upload: only "Carte prise"); the office reads it. A shared site phone cannot propose
@@ -15,6 +15,8 @@ import { ApiFailure } from '../../api/errors';
 import { useApiClient } from '../../api/query';
 import { useSession } from '../../auth/session';
 import { Dialog } from '../../views/dialog/Dialog';
+import { CameraPlusIcon, CheckIcon } from '../../views/icons';
+import { tradeLabel } from '../../i18n/trade-label';
 import { InfoHint } from '../../views/info/InfoHint';
 import { useToast } from '../../views/states/states';
 import { PhoneOnlyHint } from '../../pwa/PhoneHint';
@@ -28,12 +30,18 @@ function PhotoButton({ id, label, taken, problem, capture, onPick, preview }: { 
   return (
     <div className="o-pt-shot" data-taken={Boolean(taken) || undefined}>
       <label className="o-btn o-btn--secondary o-pt-big o-pt-shot__btn" htmlFor={id}>
-        <span className="o-pt-camera" aria-hidden="true" />
+        <CameraPlusIcon className="o-pt-camera" />
         {label}
       </label>
       <input id={id} className="o-pt-shot__input" type="file" accept={PHOTO_TYPES.join(',')} capture={capture} onChange={(e: ChangeEvent<HTMLInputElement>) => onPick(e.target.files?.[0] ?? null)} />
       {preview && <img className="o-pt-shot__preview" src={preview} alt={''} />}
-      {taken && <span className="o-pt-shot__taken">{taken}</span>}
+      {/* with a preview, a tick beside it (the words stay for screen readers): the words would drop under the button on a phone */}
+      {taken && (
+        <span className="o-pt-shot__taken">
+          {preview && <CheckIcon className="o-pt-shot__tick" />}
+          <span className={preview ? 'o-sr-only' : undefined}>{taken}</span>
+        </span>
+      )}
       {problem && (
         <span className="o-pt-shot__problem" role="alert">
           {t(`add.photo.${problem}`)}
@@ -91,9 +99,9 @@ export function AddWorkerDialog({ siteId, onClose, onDone }: { siteId: string; o
     if (sending.current) return;
     // the CIN goes as idNumber (0105: stored apart, read back only by the RH folder's readers), never in the note
     const cinRef = normalizeSiteCin(cin);
-    const missing: FieldError = !name.trim() ? 'name' : !cinRef ? 'cin' : !face ? 'face' : !card ? 'id' : null;
+    const missing: FieldError = !name.trim() ? 'name' : cin.trim() && !cinRef ? 'cin' : !face ? 'face' : !card ? 'id' : null;
     setError(missing);
-    if (missing || !face || !card || !cinRef) return;
+    if (missing || !face || !card) return;
     sending.current = true;
     setBusy(true);
     setRefusal(null);
@@ -180,7 +188,7 @@ export function AddWorkerDialog({ siteId, onClose, onDone }: { siteId: string; o
         </div>
         <div className="o-field">
           <label className="o-field__label" htmlFor={`${ids}-cin`}>
-            {t('add.cin')}
+            {t('add.cinOptional')}
           </label>
           <div className="o-field__value">
             <input id={`${ids}-cin`} className="o-field__input o-pt-input" maxLength={30} autoComplete="off" autoCapitalize="characters" value={cin} onChange={(e) => setCin(e.target.value)} />
@@ -196,7 +204,7 @@ export function AddWorkerDialog({ siteId, onClose, onDone }: { siteId: string; o
               <option value="">{t('add.noTrade')}</option>
               {WORKER_TRADES.map((w) => (
                 <option key={w} value={w}>
-                  {w}
+                  {tradeLabel(w)}
                 </option>
               ))}
             </select>

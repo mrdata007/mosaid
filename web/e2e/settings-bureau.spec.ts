@@ -31,6 +31,7 @@ for (const lang of ['fr', 'ar'] as const) {
     await page.goto('/a/comptabilite/parametres?lang=' + lang);
     const format = settings.getByRole('textbox', { name: ar ? 'صيغة رقم الفاتورة' : 'Format du numéro de facture' });
     const preview = settings.getByRole('status', { name: ar ? 'معاينة' : 'Aperçu' });
+    await settings.getByText(ar ? 'خيارات أخرى' : "Plus d'options", { exact: true }).click();
     await expect(format).toHaveValue('{kind_prefix}-{year}-{number:0000}');
     await format.fill('{kind_prefix}/{year}/{number:00000}');
     await expect(preview).toContainText('FA/2026/00001');

@@ -162,7 +162,8 @@ export function CustomerNav({ utilities, sections, search }: { utilities: ReactN
   );
   const heading = (
     <>
-      <strong className="o-navbar__brand-text" title={title}>{app?.id === 'finance' ? <FinanceName /> : title}</strong>
+      {/* the launcher has its own page title: do not write « Applications » above it too */}
+      {!grid && <strong className="o-navbar__brand-text" title={title}>{app?.id === 'finance' ? <FinanceName /> : title}</strong>}
       {companyName && (
         <span className="design-company" dir="auto" title={companyName} aria-label={companyName}>
           <bdi>{companyName}</bdi>
@@ -190,14 +191,12 @@ export function CustomerNav({ utilities, sections, search }: { utilities: ReactN
         </div>
       </header>
       <nav className="design-path" aria-label={t('apps')}>
-        {grid ? (
+        {grid ? gridOrigin && (
           <button
             aria-label={t('back')}
             className="design-back"
-            disabled={!gridOrigin}
             type="button"
             onClick={() => {
-              if (!gridOrigin) return;
               // the page the grid was opened from is the one behind: go back to it (no new entry, so its own
               // Retour still leads where it led before); else take its place
               if (inAppBack()?.path === gridOrigin) void navigate(-1);

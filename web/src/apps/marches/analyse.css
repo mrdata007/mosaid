@@ -32,12 +32,71 @@
   padding-inline-start: 18px;
 }
 
-.o-mp-analyse__sentences li[data-median="above"] {
+/* D37: a price group is name, big gap, short bar; colour comes with an arrow and words */
+.o-mp-analyse__gaps {
+  display: grid;
+  gap: 12px;
+  max-inline-size: 420px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.o-mp-analyse__gaps li {
+  position: relative;
+}
+
+.o-mp-analyse__gap {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 4px 12px;
+}
+
+.o-mp-analyse__gap-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.o-mp-analyse__gap-pct {
+  font-size: 24px;
+}
+
+.o-mp-analyse__gap-bar,
+.o-mp-analyse__gap-note {
+  grid-column: 1 / -1;
+}
+
+.o-mp-analyse__gap-bar {
+  block-size: 6px;
+  border-radius: 3px;
+  background: var(--o-color-border);
+}
+
+.o-mp-analyse__gap-bar > span {
+  display: block;
+  block-size: 100%;
+  border-radius: 3px;
+  background: currentcolor;
+}
+
+.o-mp-analyse__gap-note {
+  font-size: var(--mo-text-sm);
+}
+
+.o-mp-analyse__gaps li[data-median="above"] :is(.o-mp-analyse__gap-pct, .o-mp-analyse__gap-bar, .o-mp-analyse__gap-note) {
   color: var(--o-mp-red);
 }
 
-.o-mp-analyse__sentences li[data-median="below"] {
+.o-mp-analyse__gaps li[data-median="below"] :is(.o-mp-analyse__gap-pct, .o-mp-analyse__gap-bar, .o-mp-analyse__gap-note) {
   color: var(--o-mp-green);
+}
+
+.o-mp-analyse__few > summary {
+  min-block-size: 44px;
+  align-content: center;
+  color: var(--o-color-muted);
+  cursor: pointer;
 }
 
 .o-mp-analyse__price-cut + .o-mp-analyse__price-cut {
@@ -77,4 +136,163 @@
    view; that kept column is painted in the page colour the tables sit on */
 .o-mp-analyse__tab .mo-tfit {
   --mo-tfit-bg: var(--o-color-page);
+}
+
+/* D31, phone: each old result is a card (buyer and Gagné / Perdu, then our amount beside the winner's); no sideways scroll */
+@media (width < 48em) {
+  .o-mp-analyse__tab .mo-tfit:has(> .o-mp-history) {
+    overflow-x: visible;
+    background: none;
+  }
+
+  .o-mp-analyse__tab .mo-tfit:has(> .o-mp-history)::before,
+  .o-mp-analyse__tab .mo-tfit:has(> .o-mp-history)::after {
+    display: none;
+  }
+
+  .o-mp-analyse__tab .o-mp-history,
+  .o-mp-analyse__tab .o-mp-history > tbody {
+    display: block;
+  }
+
+  .o-mp-analyse__tab .o-mp-history > thead {
+    display: none;
+  }
+
+  .o-mp-analyse__tab .o-mp-history > tbody > tr {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-areas:
+      "buyer buyer buyer result"
+      "object object object object"
+      "date date nature nature"
+      "ours ours winner winner"
+      "actions actions actions actions";
+    gap: var(--mo-s-2) var(--mo-s-3);
+    block-size: auto;
+    margin-block-end: var(--mo-s-3);
+    padding: var(--mo-s-4) var(--mo-s-3);
+    border: var(--o-hairline) solid var(--o-color-border);
+    border-radius: var(--mo-r-md);
+    background: var(--o-color-surface);
+    cursor: default;
+  }
+
+  .o-mp-analyse__tab table.o-mp-history > tbody > tr > .o-list__cell {
+    position: static;
+    min-inline-size: 0;
+    block-size: auto;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+    background: none;
+    text-align: start;
+    white-space: normal;
+    overflow: visible;
+    overflow-wrap: anywhere;
+  }
+
+  .o-mp-history [data-col="buyer"] { grid-area: buyer; font-weight: 700; }
+  .o-mp-history [data-col="result"] { grid-area: result; justify-self: end; }
+  .o-mp-history [data-col="result"] .o-mp-chip { font-size: var(--mo-text-lg, 16px); }
+  .o-mp-history [data-col="object"] { grid-area: object; }
+  .o-mp-history [data-col="date"] { grid-area: date; justify-self: start; color: var(--o-color-muted); }
+  .o-mp-history [data-col="nature"] { grid-area: nature; color: var(--o-color-muted); }
+  .o-mp-history [data-col="ours"] { grid-area: ours; font-weight: 700; }
+  .o-mp-history [data-col="winner"] { grid-area: winner; font-weight: 700; }
+  .o-mp-history [data-col="actions"] { grid-area: actions; }
+
+  .o-mp-history [data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font-size: var(--mo-text-sm);
+    font-weight: 400;
+    color: var(--o-color-muted);
+  }
+
+  .o-mp-history [data-label]:empty::after {
+    content: "—";
+  }
+}
+
+/* D35, phone: each won / lost group is a card (name, then the four figures, then a bar of the win rate) */
+@media (width < 48em) {
+  .o-mp-analyse__tab .mo-tfit:has(> .o-mp-cuttable) {
+    overflow-x: visible;
+    background: none;
+  }
+
+  .o-mp-analyse__tab .mo-tfit:has(> .o-mp-cuttable)::before,
+  .o-mp-analyse__tab .mo-tfit:has(> .o-mp-cuttable)::after {
+    display: none;
+  }
+
+  .o-mp-analyse__tab .o-mp-cuttable,
+  .o-mp-analyse__tab .o-mp-cuttable > tbody {
+    display: block;
+  }
+
+  .o-mp-analyse__tab .o-mp-cuttable > thead {
+    display: none;
+  }
+
+  .o-mp-analyse__tab .o-mp-cuttable > tbody > tr {
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    gap: var(--mo-s-2);
+    block-size: auto;
+    margin-block-end: var(--mo-s-3);
+    padding: var(--mo-s-3);
+    border: var(--o-hairline) solid var(--o-color-border);
+    border-radius: var(--mo-r-md);
+    background: var(--o-color-surface);
+    cursor: default;
+  }
+
+  .o-mp-analyse__tab table.o-mp-cuttable > tbody > tr > .o-list__cell {
+    position: static;
+    min-inline-size: 0;
+    block-size: auto;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+    background: none;
+    text-align: start;
+    white-space: normal;
+    overflow: visible;
+    overflow-wrap: anywhere;
+    font-weight: 700;
+  }
+
+  .o-mp-analyse__tab table.o-mp-cuttable > tbody > tr > .o-list__cell:first-child {
+    grid-column: 1 / -1;
+  }
+
+  .o-mp-analyse__tab table.o-mp-cuttable > tbody > tr > .o-list__cell[data-few] {
+    font-size: var(--mo-text-sm);
+    font-weight: 400;
+  }
+
+  .o-mp-cuttable [data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font-size: var(--mo-text-sm);
+    font-style: normal;
+    font-weight: 400;
+    color: var(--o-color-muted);
+  }
+
+  .o-mp-analyse__tab .o-mp-cuttable > tbody > tr[data-rate]::after {
+    content: "";
+    grid-column: 1 / -1;
+    block-size: 6px;
+    border-radius: 3px;
+    background:
+      linear-gradient(var(--o-mp-green), var(--o-mp-green)) left / var(--mo-rate) 100% no-repeat,
+      var(--o-color-border);
+  }
+
+  .o-mp-analyse__tab .o-mp-cuttable > tbody > tr[data-rate]:dir(rtl)::after {
+    background-position: right;
+  }
 }

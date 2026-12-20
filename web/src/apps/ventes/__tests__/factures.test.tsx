@@ -6,7 +6,7 @@ import { creditNotesCreate, creditNotesReturnLots, invoicesCreate, invoicesGet, 
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createClient } from '../../../api/client';
 import { createQueryClient } from '../../../api/query';
 import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
@@ -298,7 +298,7 @@ describe('V5 logic: event ids and results', () => {
 });
 
 describe('V5 screens', () => {
-  it('order -> Créer une facture: the dialog (Acompte live on one open order, Facture normale chosen) -> one draft opens, not_live banner and dialog on Confirmer', async () => {
+  it('order -> Créer une facture: the dialog (Acompte live on one open order, Facture normale chosen) -> one draft opens, not_live banner, Confirmer disabled with the way to the switch', async () => {
     const { user, router, calls } = renderAt(`/a/ventes/commandes/${FORM_ORDERS.toInvoice}`);
     await user.click(await screen.findByRole('button', { name: 'Créer une facture' }));
     const dialog = screen.getByRole('dialog', { name: 'Créer les factures' });
@@ -323,12 +323,11 @@ describe('V5 screens', () => {
     expect(screen.getByText(/La facturation n'est pas encore active pour votre société/)).toBeInTheDocument();
     // no payment figure on a draft
     expect(screen.queryByText('Montant dû')).toBeNull();
-    await user.click(screen.getByRole('button', { name: 'Confirmer' }));
-    await confirmSheet(user);
-    const refused = await screen.findByRole('dialog', { name: "La facturation n'est pas encore active" });
-    expect(within(refused).getByText(/la facture reste un brouillon, sans numéro/)).toBeInTheDocument();
-    await user.click(within(refused.querySelector('.o-dialog__footer') as HTMLElement).getByRole('button', { name: 'Fermer' }));
-    expect(screen.queryByRole('alert')).toBeNull();
+    // B19: the button cannot be pressed, and the words next to it say what to do
+    const confirm = screen.getByRole('button', { name: 'Confirmer' });
+    expect(confirm).toBeDisabled();
+    expect(confirm).toHaveAccessibleDescription('Activer la facturation officielle');
+    expect(screen.getByRole('link', { name: 'Activer la facturation officielle' })).toHaveAttribute('href', '/a/comptabilite/parametres');
   });
 
   it('check_required: its dialog asks the Checker (invoices.request_check), then posting works once allowed', async () => {
@@ -529,7 +528,10 @@ describe('V5 screens', () => {
 
   it('posted with payments.view: ribbon, payment line, Montant dû; without it (nulls): nothing drawn, never 0', async () => {
     renderAt(`/a/ventes/factures/${FORM_INVOICES.posted}`);
-    expect(await screen.findByText('PARTIEL')).toBeInTheDocument();
+    // still owed: the warning ribbon with its triangle, never the "done" green
+    const ribbon = (await screen.findByText('PARTIEL')).closest('.o-ribbon') as HTMLElement;
+    expect(ribbon.dataset.tone).toBe('warning');
+    expect(ribbon.querySelector('.mo-shape[data-s="warn"]')).not.toBeNull();
     expect(screen.getByText('Payé le 17/11/2026')).toBeInTheDocument();
     expect(screen.getByText('Montant dû :').closest('.o-totals__row')!.textContent?.replace(/\s/g, ' ')).toContain('7 040,00 DH');
     // the top strip: amount due from the same figures, amount in a bdi
@@ -822,6 +824,21 @@ describe('V5 screens', () => {
     expect(calls('invoices.create_from_deliveries')).toHaveLength(1);
   });
 
+  it('N09: on a phone a delivery card has the customer, the number, one status chip and the date, unlabelled', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('48em') || query.includes('64em'), media: query, onchange: null, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false }));
+    try {
+      renderAt('/a/ventes/livraisons-a-facturer');
+      await screen.findAllByText('Validé', { selector: '.o-badge' });
+      const row = screen.getAllByRole('row').find((r) => r.classList.contains('o-list__row'))!;
+      expect(row.closest('table')).toHaveAttribute('data-phone-cards');
+      expect([...row.querySelectorAll('td[data-col]')].map((td) => td.getAttribute('data-col'))).toEqual(['number', 'status', 'date', 'customer']);
+      expect(row.querySelectorAll('.o-badge')).toHaveLength(1);
+      expect(row).not.toHaveTextContent('À facturer');
+    } finally {
+      vi.unstubAllGlobals();
+    }
+  });
+
   it('V-09 Ventes incitatives: header and help box, no call', async () => {
     const { calls } = renderAt('/a/ventes/ventes-incitatives');
     expect(await screen.findByText('Aucune vente complémentaire')).toBeInTheDocument();
@@ -829,6 +846,17 @@ describe('V5 screens', () => {
     expect(screen.getByText(/Mosaid vous recommande/).closest('details')).not.toHaveAttribute('open');
     expect(screen.getByText(/Mosaid vous recommande/)).toBeInTheDocument();
     expect(calls('orders.list')).toHaveLength(0);
+  });
+
+  it('N16: on a phone the never-filled list draws the help box without a table header', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('48em') || query.includes('64em'), media: query, onchange: null, addEventListener: () => {}, removeEventListener: () => {}, addListener: () => {}, removeListener: () => {}, dispatchEvent: () => false }));
+    try {
+      renderAt('/a/ventes/ventes-incitatives');
+      expect(await screen.findByText('Aucune vente complémentaire')).toBeInTheDocument();
+      expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('D5: draft invoice with blank dates displays today and computed due date "(à la confirmation)" without altering stored null dates', async () => {

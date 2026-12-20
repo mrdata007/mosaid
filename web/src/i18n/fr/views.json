@@ -13,6 +13,7 @@
   "revenueTotal": "Revenu attendu",
   "emptyMonth": "Aucune commande sur cette période · {{period}}",
   "resetMonth": "Toutes les dates",
+  "readOnlyNote": "Lecture seule : impossible d'ajouter ou de modifier.",
   "bureau": {
     "find": "Nom ou numéro",
     "noMatch": "Aucun résultat sur cette page",
@@ -105,9 +106,12 @@
     "searchText": "« {{text}} »",
     "emptyAsk": "Les enregistrements apparaîtront ici dès qu'un responsable les crée.",
     "selectAll": "Tout sélectionner sur la page",
+    "selectAllShort": "Tout",
     "selectRow": "Sélectionner la ligne",
-    "selected": "{{count}} sélectionné(s)",
-    "selectedRich": "<n>{{count}}</n> sélectionné(s)",
+    "selected_one": "{{count}} sélectionné",
+    "selected_other": "{{count}} sélectionnés",
+    "selectedRich_one": "<n>{{count}}</n> sélectionné",
+    "selectedRich_other": "<n>{{count}}</n> sélectionnés",
     "clearSelection": "Désélectionner",
     "printFailed": "Le document n'a pas pu être préparé.",
     "selectAllTotal": "Tout sélectionner ({{total}})",
@@ -240,6 +244,7 @@
     "attachments": "Pièces jointes",
     "followers": "Afficher les abonnés",
     "followerCount": "{{count}}",
+    "short": { "search": "Rechercher", "followers": "Abonnés" },
     "follow": "Suivre",
     "following": "Abonné(e)",
     "unfollow": "Se désabonner",
@@ -336,6 +341,7 @@
       "schedule": "Planifier",
       "scheduleDone": "Planifier et marquer comme terminée",
       "doneNext": "Terminer et planifier la suivante",
+      "more": "Plus",
       "cancel": "Annuler"
     },
     "addFollower": {
@@ -403,11 +409,15 @@
       "desc": "Décroissant",
       "asc": "Croissant",
       "label": "Graphique",
+      "options": "Affichage",
       "empty": "Aucune donnée à afficher",
-      "tooltip": "{{measure}} : {{value}}"
+      "tooltip": "{{measure}} : {{value}}",
+      "short": { "bar": "Barres", "line": "Linéaire", "pie": "Circulaire", "stacked": "Empilé", "desc": "Décroissant", "asc": "Croissant" }
     }
   },
   "calendar": {
+    "key": "Légende",
+    "pickDay": "Touchez un jour pour voir ses éléments.",
     "prev": "Précédent",
     "next": "Suivant",
     "today": "Aujourd'hui",
@@ -426,6 +436,9 @@
     "periodTooLong": "Période trop longue pour cette vue."
   },
   "activityView": {
+    "emptyTitle": "Vous n'avez aucune activité planifiée",
+    "emptyHelp": "Pour en prévoir une, ouvrez un enregistrement depuis la liste.",
+    "openList": "Voir la liste",
     "plan": "Planifier une activité",
     "columns": "Types d'activité",
     "mine": "Vos activités planifiées sur ces enregistrements.",
@@ -449,6 +462,7 @@
     "search": "Rechercher…",
     "apps": "Applications",
     "nothing": "Aucun paramètre de cette page ne vous est accessible.",
+    "moreOptions": "Plus d'options",
     "locked": "Lecture seule",
     "readOnly": "Paramètre en lecture seule.",
     "ownerOnly": "Seul le propriétaire peut modifier ce réglage."

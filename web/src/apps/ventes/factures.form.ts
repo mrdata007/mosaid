@@ -42,7 +42,7 @@ import { MissingMentionsDetail } from './mentions';
 import { DeliverAndPostDialog, UndeliveredDetail } from './factures.deliver';
 import { MissingChecksDetail } from './checks';
 import { CreditNoteDialog } from './factures.avoir';
-import { NotLiveDetail, PostConfirmDetail } from './factures.post-confirm';
+import { NotLiveDetail, PostConfirmDetail, NotLiveWhy } from './factures.post-confirm';
 import { ublAction } from './factures.ubl';
 import { HistoricInvoiceExemptionDialog, InvoiceExemptionDialog, LegacyVatReviewNotice } from './factures.exemption';
 import { datesInvalid, descriptionAfterItemChange, editableInvoice, linesInput, priceDotAmbiguous, textChanged, typedLinesOf, updateInput, type TypedLine } from './factures.draft';
@@ -304,9 +304,13 @@ export const requestCheckAction: FormAction<Invoice> = a('requestCheck', {
   run: (c, r) => c.callOp(invoicesRequestCheck, { invoiceId: r.id }),
 });
 
+/** Official invoicing not active: Confirmer would only be refused (not_live), so it is disabled and says what to do. */
+const notLiveBlock: FormAction<Invoice>['blocked'] = { when: (_r, ctx) => ctx.company?.invoicingLive === false, Why: NotLiveWhy };
+
 /** Confirmer: numbers and posts the draft (PIN). FW1 (MOS-UX-004): one confirmation sheet first (number, totals, consequence). */
 export const postAction: FormAction<Invoice> = a('post', {
   primary: true,
+  blocked: notLiveBlock,
   needs: ['sales.post'],
   doneKey: k('posted'),
   confirm: { titleKey: 'ventes:postConfirm.title', bodyKey: 'ventes:postConfirm.body', confirmKey: 'ventes:postConfirm.confirm', backKey: k('back'), values: (r) => ({ customer: r.customerName }), detail: PostConfirmDetail },
@@ -355,6 +359,7 @@ const creditPostEvent = (id: string) => {
 /** Confirmer on a draft credit note: credit_notes.post (PIN). FW1 (MOS-UX-004): the same confirmation sheet first. */
 export const creditPostAction: FormAction<Invoice> = a('post', {
   primary: true,
+  blocked: notLiveBlock,
   needs: ['sales.post'],
   doneKey: k('creditPosted'),
   confirm: { titleKey: 'ventes:creditPostConfirm.title', bodyKey: 'ventes:creditPostConfirm.body', confirmKey: 'ventes:creditPostConfirm.confirm', backKey: k('back'), values: (r) => ({ customer: r.customerName }), detail: PostConfirmDetail },
@@ -412,9 +417,9 @@ export const cancelDraftAction: FormAction<Invoice> = a('cancel', {
 const preview = a('preview', { opens: 'preview' });
 
 /** Ribbon of a posted invoice from the server's payment state (none when not paid or not visible). */
-function ribbonOf(r: Invoice): { labelKey: LabelKey; tone: 'success' } | null {
+function ribbonOf(r: Invoice): { labelKey: LabelKey; tone: 'success' | 'warning' } | null {
   if (r.status !== 'posted' || r.paymentState === null || r.paymentState === 'not_paid') return null;
-  return { labelKey: k(`ribbon.${r.paymentState}`), tone: 'success' };
+  return { labelKey: k(`ribbon.${r.paymentState}`), tone: r.paymentState === 'partial' ? 'warning' : 'success' };
 }
 
 /** Totals: the server's HT / VAT / TTC; then, with payments.view, the payments and "Montant dû" (never a 0 of ours). */

@@ -56,6 +56,7 @@ export const DEVIS_CALENDAR: CalendarViewDef<CalRow> = {
   date: (r) => r.date,
   label: (r) => i18n.t('devis.calendarLabel', { ns: 'ventes', customer: r.customerName, number: listNumber(r) }),
   tone: (r) => DEVIS_STATUS[r.status]?.tone ?? 'neutral',
+  status: (r) => DEVIS_STATUS[r.status] ?? DEVIS_STATUS.draft!,
 };
 
 export const DEVIS_ACTIVITY: ActivityViewDef = {

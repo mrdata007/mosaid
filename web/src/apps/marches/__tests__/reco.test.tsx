@@ -410,6 +410,12 @@ describe('M-MP-07 Recommandés pour vous', () => {
     expect(rows[7]).toHaveAttribute('data-state', 'inconnu');
     expect(rows[7]!.textContent).toContain('Pas assez de résultats (3 sur 5)');
     expect(rows[8]!.textContent).toContain('Vous avez suivi des avis similaires (3)');
+    // D42: the sentence opens on tap; a criterion against is already open
+    for (const row of rows) {
+      expect(row.querySelector('details')!.open).toBe(['contre', 'a_verifier'].includes(row.getAttribute('data-state')!));
+    }
+    await user.click(rows[0]!.querySelector('summary')!);
+    expect(rows[0]!.querySelector('details')!.open).toBe(true);
     expect(within(why).getByText('Indication calculée par Mosaid. La décision reste la vôtre.')).toBeInTheDocument();
     const similar = screen.getByRole('region', { name: 'Avis similaires' });
     const item = await within(similar).findByRole('button', { name: `Voir le détail de ${RECO_REFS.fourth}` });

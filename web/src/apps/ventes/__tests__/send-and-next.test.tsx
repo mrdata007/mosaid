@@ -2,13 +2,13 @@
 // leaves; one send; refused without the company's or the customer's e-mail), « Créer la facture » on an accepted quote,
 // « Fait — et ensuite ? » after Confirmer (quote, invoice) and a recorded payment, and N1 (the confirm sheet says
 // before the click that official invoicing is not active).
-import { mePermissions, planStatus } from '@erp/contract';
+import { meCompany, mePermissions, planStatus } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createQueryClient } from '../../../api/query';
-import { fixture, fixtureTransport, type FixtureEntry, type RouteFixtures } from '../../../api/transport';
+import { failure, fixture, fixtureTransport, type FixtureEntry, type RouteFixtures } from '../../../api/transport';
 import { SessionGate } from '../../../auth/SessionGate';
 import '../../../i18n';
 import { appRoutes } from '../../../router';
@@ -401,7 +401,7 @@ describe('Fait — et ensuite ?', () => {
     const { user } = renderAt(`/a/comptabilite/factures/${ledgerInvoiceId(4)}`, { compta: true });
     await user.click(await screen.findByRole('button', { name: 'Enregistrer un paiement' }));
     const dialog = screen.getByRole('dialog', { name: 'Enregistrer un paiement' });
-    await user.click(within(dialog).getByRole('button', { name: 'Créer un paiement' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer le paiement' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     const panel = await screen.findByTestId('next-step');
     expect(panel).toHaveAttribute('data-kind', 'payment-recorded');
@@ -410,18 +410,38 @@ describe('Fait — et ensuite ?', () => {
   });
 });
 
-describe('N1 — the confirm sheet says before the click that official invoicing is not active', () => {
-  it('not active: the warning replaces the promised number; no number is read; the owner gets the link', async () => {
+describe('N1 / B19 — official invoicing not active: said before any click', () => {
+  it('not active: Confirmer is disabled and the owner gets the link next to it; nothing is read or posted', async () => {
     const { user, calls } = renderAt(`/a/ventes/factures/${FORM_INVOICES.draft}`);
-    await user.click(await screen.findByRole('button', { name: 'Confirmer' }));
+    const confirm = await screen.findByRole('button', { name: 'Confirmer' });
+    await waitFor(() => expect(confirm).toBeDisabled());
+    expect(confirm).toHaveAccessibleDescription('Activer la facturation officielle');
+    expect(screen.getByRole('link', { name: 'Activer la facturation officielle' })).toHaveAttribute('href', '/a/comptabilite/parametres');
+    await user.click(confirm);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(calls('invoices.next_number')).toHaveLength(0);
+    expect(calls('invoices.post')).toHaveLength(0);
+  });
+
+  it('the company read failed on the form (Confirmer stays open): the sheet itself says not active, with the link', async () => {
+    const down = () => failure(meCompany, 503, 'unavailable');
+    const { user } = renderAt(`/a/ventes/factures/${FORM_INVOICES.draft}`, { first: [down(), down()] });
+    await screen.findByRole('heading', { level: 1, name: 'Brouillon' });
+    await user.click(screen.getByRole('button', { name: 'Confirmer' }));
     const sheet = await screen.findByRole('dialog', { name: 'Confirmer cette facture ?' });
-    const notice = await within(sheet).findByTestId('post-confirm-not-live');
+    const notice = await within(sheet).findByTestId('post-confirm-not-live', {}, { timeout: 5000 });
     expect(notice).toHaveTextContent("La facturation officielle n'est pas active");
     expect(notice).toHaveTextContent('reste un brouillon, sans numéro');
     expect(within(sheet).queryByText("Numéro qu'elle recevra")).toBeNull();
-    expect(within(sheet).queryByText('FA-2026-0012')).toBeNull();
-    expect(within(sheet).getByRole('link', { name: 'Activer la facturation officielle' })).toHaveAttribute('href', '/a/comptabilite/parametres');
-    expect(calls('invoices.next_number')).toHaveLength(0);
+    expect(within(notice).getByRole('link', { name: 'Activer la facturation officielle' })).toHaveAttribute('href', '/a/comptabilite/parametres');
+  });
+
+  it('not active, not the owner: the words say who switches it on, with no link', async () => {
+    renderAt(`/a/ventes/factures/${FORM_INVOICES.draft}`, { first: companyServer({ invoicingLive: false, isOwner: false }) });
+    const confirm = await screen.findByRole('button', { name: 'Confirmer' });
+    await waitFor(() => expect(confirm).toHaveAccessibleDescription("Le propriétaire active la facturation officielle d'abord."));
+    expect(confirm).toBeDisabled();
+    expect(screen.queryByRole('link', { name: 'Activer la facturation officielle' })).toBeNull();
   });
 
   it('active: the sheet promises the number as before and has no warning', async () => {
@@ -484,7 +504,7 @@ describe('Devis list — Imprimer for the selected quote (#460)', () => {
     const boxes = await screen.findAllByRole('checkbox', { name: 'Sélectionner la ligne' });
     await user.click(boxes[0]!);
     await user.click(boxes[1]!);
-    await screen.findByRole('region', { name: '2 sélectionné(s)' });
+    await screen.findByRole('region', { name: '2 sélectionnés' });
     expect(screen.queryByRole('button', { name: 'Imprimer' })).toBeNull();
   });
 

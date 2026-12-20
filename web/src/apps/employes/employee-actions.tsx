@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router';
 import { Dialog } from '../../views/dialog/Dialog';
 import { PrintSheet } from '../../views/dialog/PrintSheet';
 import { dateText } from '../../views/form/parse';
+import { tradeLabel } from '../../i18n/trade-label';
 import type { Employee } from './logic';
 
 type Props = { rec: Employee; onClose: () => void };
@@ -33,7 +34,7 @@ export function EmployeeSheet({ rec, onClose }: Props) {
         <dt>{t('fields.displayName')}</dt><dd><bdi>{rec.displayName}</bdi></dd>
         <dt>{t('actions.state')}</dt><dd>{t(rec.active ? 'actions.active' : 'filters.archived')}</dd>
         <dt>{t('fields.workerKind')}</dt><dd>{t(`kind.${rec.workerKind}`)}</dd>
-        {rec.trade && <><dt>{t('fields.trade')}</dt><dd><bdi>{rec.trade}</bdi></dd></>}
+        {rec.trade && <><dt>{t('fields.trade')}</dt><dd><bdi>{tradeLabel(rec.trade)}</bdi></dd></>}
         {rec.hiredOn && <><dt>{t('fields.hiredOn')}</dt><dd><bdi dir="ltr">{dateText(rec.hiredOn)}</bdi></dd></>}
         {rec.leftOn && <><dt>{t('fields.leftOn')}</dt><dd><bdi dir="ltr">{dateText(rec.leftOn)}</bdi></dd></>}
       </dl>

@@ -774,7 +774,7 @@
       "confirm": "Confirmer",
       "requestCheck": "Demander la vérification",
       "attach": "Joindre la pièce",
-      "reject": "Annuler",
+      "reject": "Annuler la facture",
       "pay": "Enregistrer un paiement",
       "release": "Annuler le lettrage",
       "linkSupplierReturn": "Retours fournisseur liés",
@@ -825,12 +825,14 @@
     },
     "duplicate": {
       "title": "Numéro de facture déjà comptabilisé",
-      "body": "Ce fournisseur a déjà une facture comptabilisée avec ce numéro : cette facture ne peut pas être confirmée une deuxième fois. Rien n'a été enregistré.",
-      "notice": "Ce numéro existe déjà pour ce fournisseur : facture {{bill}}, comptabilisée.",
-      "way": "Ouvrez la facture existante pour vérifier. S'il s'agit d'une autre facture, corrigez le numéro ; sinon, annulez ce brouillon (bouton « Annuler »).",
-      "open": "Ouvrir la facture existante",
+      "body": "Ce numéro existe déjà. Rien n'a été enregistré.",
+      "notice": "Ce numéro existe déjà : facture {{bill}}, comptabilisée.",
+      "way": "Corrigez le numéro, ou annulez cette facture.",
+      "open": "Ouvrir la facture",
+      "which": "C'est la facture {{bill}}.",
       "dated": "du {{date}}",
-      "postedHint": "Numéro déjà utilisé pour ce fournisseur : facture {{bill}}, comptabilisée. Cette facture ne pourra pas être confirmée avec ce numéro.",
+      "withAmount": "{{bill}}, {{amount}}",
+      "postedHint": "Ce numéro existe déjà : facture {{bill}}.",
       "draftHint": "Un autre brouillon de ce fournisseur porte déjà ce numéro ({{bill}}) : vérifiez qu'il ne s'agit pas de la même facture."
     },
     "errors": {
@@ -917,14 +919,15 @@
     },
     "register": {
       "title": "Enregistrer un paiement",
-      "confirm": "Créer un paiement",
+      "confirm": "Enregistrer le paiement",
       "method": "Mode de paiement",
       "register": "Caisse",
       "chooseRegister": "Choisir une caisse",
       "bankAccount": "Compte bancaire",
       "chooseBankAccount": "Choisir un compte bancaire",
       "cashAutoHint": "Le paiement sera enregistré dans la caisse par défaut ou la seule caisse active.",
-      "amount": "Montant",
+      "amount": "Montant (DH)",
+      "remaining": "Reste à payer :",
       "date": "Date de paiement",
       "number": "Numéro du chèque / LCN",
       "bank": "Banque",
@@ -1045,7 +1048,7 @@
       "supplier_discount_original_required": "Associez cet avoir à sa facture d’origine et indiquez la ligne concernée.",
       "supplier_discount_account_unavailable": "Vérifiez le compte de la ligne d’origine et le compte de remise avec votre comptable. Le compte de remise doit être actif et accepter les écritures.",
       "supplier_discount_stock_return": "Retirez les quantités retournées pour enregistrer une remise. S’il y a un retour physique, choisissez le motif « Retour ».",
-      "duplicate_document": "Ce numéro de facture est déjà comptabilisé pour ce fournisseur : rien n'a été enregistré. Ouvrez la facture existante, ou corrigez le numéro de ce brouillon.",
+      "duplicate_document": "Ce numéro existe déjà. Rien n'a été enregistré.",
       "issued_paper_managed": "Ce chèque ou cette LCN a déjà été remis au fournisseur : rien n'a été modifié. Enregistrez son sort (encaissé, rejeté ou annulé) dans le module Chèques.",
       "category_not_on_lcn": "Une catégorie (salaires, TVA, loyer…) se paie par chèque, pas par LCN : rien n'a été enregistré. Choisissez un carnet de chèques.",
       "instrument_unavailable": "Ce chèque ou cette LCN figure sur une remise à la banque en cours : retirez-le de la remise d'abord. Rien n'a été enregistré."
@@ -1577,6 +1580,12 @@
     "from": "Du",
     "to": "Au",
     "pick": "Choisissez un client pour voir son relevé.",
+    "headline": {
+      "owes": "Le client doit (au {{date}})",
+      "inFavour": "En faveur du client (au {{date}})",
+      "nothing": "Le client ne doit rien (au {{date}})"
+    },
+    "remaining": "Reste",
     "badRange": "La date de début doit être avant la date de fin.",
     "opening": "Solde d'ouverture au {{date}}",
     "closing": "Solde de clôture au {{date}}",
@@ -1770,6 +1779,7 @@
     "closing": "Solde final",
     "grid": "Une opération par ligne : date ; libellé ; montant (+ entrée, - sortie) ; solde facultatif",
     "enter": "Saisir un relevé",
+    "typeByHand": "Saisir à la main",
     "check": "Vérifier et enregistrer",
     "invalidGrid": "Vérifiez les colonnes, les dates et les montants de chaque ligne.",
     "choices": "Rapprochements",
@@ -1820,7 +1830,7 @@
     "splitSlip": "Un bordereau de plus de 50 chèques ou effets doit être encaissé en plusieurs fois, en sélectionnant les paiements séparément.",
     "noAccounts": "Aucun compte bancaire configuré. Ajoutez un compte bancaire pour importer un relevé.",
     "addAccount": "Ajouter un compte bancaire",
-    "gridExample": "Exemple : 2026-11-26 ; Virement Omar Amrani ; 1500,00 ; 125000,00",
+    "gridExample": "Exemple : 26/11/2026 ; Virement Omar Amrani ; 1500,00 ; 125000,00",
     "chooseFile": "Choisir un fichier",
     "noFile": "Aucun fichier choisi",
     "reading": "Lecture du fichier…",
@@ -1845,14 +1855,14 @@
     },
     "line": {
       "columns": "Ligne {{line}} : 3 ou 4 colonnes attendues (date ; libellé ; montant ; solde), {{value}} trouvée(s).",
-      "date": "Ligne {{line}} : date « {{value}} » illisible. Écrivez 2026-11-26 ou 26/11/2026.",
+      "date": "Ligne {{line}} : date « {{value}} » illisible. Écrivez 26/11/2026.",
       "label": "Ligne {{line}} : le libellé est vide (ou dépasse 2 000 caractères).",
       "amount": "Ligne {{line}} : montant « {{value}} » illisible. Écrivez 200.00, +200.00, 200,00 ou -1 500,00 (sans ambiguïté : pas « 1,500 »).",
       "zero": "Ligne {{line}} : un montant de 0 n’est pas une opération bancaire.",
       "balance": "Ligne {{line}} : solde « {{value}} » illisible. Laissez la colonne vide ou écrivez 125000,00.",
       "separator": "Ligne {{line}} : séparez les colonnes par un point-virgule (;), pas par une virgule : la virgule sert aux centimes (200,00)."
     },
-    "gridFormat": "Montant : 200.00, +200.00 ou 200,00 · date : 2026-11-26 ou 26/11/2026."
+    "gridFormat": "Montant : 200.00, +200.00 ou 200,00 · date : 26/11/2026."
   },
   "carnets": {
     "title": "Carnets",

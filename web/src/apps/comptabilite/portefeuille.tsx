@@ -90,6 +90,7 @@ export const paymentPath = (r: Instrument) => `/a/comptabilite/${r.direction ===
 export const PORTEFEUILLE_LIST = defineLocalList<typeof instrumentsList, Instrument>({
   op: instrumentsList,
   key: 'compta.portefeuille.list',
+  phoneOrder: ['partner', 'amount', 'status', 'dueDate', 'method', 'number', 'bank', 'late', 'slip', 'paidOn'],
   rowId: (r) => r.paymentId,
   columns: [
     { id: 'dueDate', labelKey: k('columns.dueDate'), widget: 'date', value: (r) => r.dueDate, sort: 'due', width: 150, strong: true, danger: isLate },
@@ -100,7 +101,7 @@ export const PORTEFEUILLE_LIST = defineLocalList<typeof instrumentsList, Instrum
     { id: 'paidOn', labelKey: k('columns.paidOn'), widget: 'date', value: (r) => r.paidOn, optional: 'hide', width: 110 },
     { id: 'late', labelKey: k('columns.late'), widget: 'text', value: lateText, optional: 'show', width: 140, danger: isLate },
     { id: 'slip', labelKey: k('columns.slip'), widget: 'text', value: (r) => r.bankDepositNumber, optional: 'show', width: 130 },
-    { id: 'amount', labelKey: k('columns.amount'), widget: 'money', value: (r) => r.amountCentimes, sort: 'amount', width: 121 },
+    { id: 'amount', labelKey: k('columns.amount'), widget: 'money', value: (r) => r.amountCentimes, sort: 'amount', width: 121, emphasis: true },
     { id: 'status', labelKey: k('columns.status'), widget: 'badge', value: (r) => r.status, badge: (r) => INSTRUMENT_STATUS[r.status], width: 130 },
   ],
   search: PORTFOLIO_SEARCH,

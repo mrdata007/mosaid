@@ -8,7 +8,8 @@ import type { OpInput } from '@erp/contract';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useOp } from '../../api/query';
-import { formatNumber0, formatNumber2 } from '../../i18n/format';
+import { formatNumber0 } from '../../i18n/format';
+import { Money } from '../../i18n/Money';
 import { useAction } from '../../shell/ActionPage';
 import { useLabel, type ViewProps } from '../../shell/context';
 import { NotApplied } from '../analysis/NotApplied';
@@ -47,8 +48,9 @@ export function PivotView({ action }: ViewProps) {
   return <PivotScreen def={def} />;
 }
 
-export function formatMeasure(m: MeasureId, v: number): string {
-  return m === 'count' ? formatNumber0(v) : formatNumber2(v / 100);
+/** A count is a plain number; every other measure is money in centimes, shown with its currency ("DH", like the graph total). */
+function measureValue(m: MeasureId, v: number) {
+  return m === 'count' ? formatNumber0(v) : <Money centimes={v} />;
 }
 
 type Input = Omit<ReturnType<typeof aggregateQuery>, 'unapplied'>;
@@ -193,7 +195,7 @@ function PivotScreen({ def }: { def: AggregateViewDef }) {
       const crossA = crossQ.data as Answer | undefined;
       const rowValues = rowDim && rowsA ? rowsA.cells : [];
       const colValues = colDim && colsA ? colsA.cells : [];
-      const v = (c: Partial<Cell> | undefined, measure: MeasureId) => (c && typeof c[measure] === 'number' ? formatMeasure(measure, c[measure] as number) : '');
+      const v = (c: Partial<Cell> | undefined, measure: MeasureId) => (c && typeof c[measure] === 'number' ? measureValue(measure, c[measure] as number) : '');
       const colGroups: { key: string | null; label: string; cell: (rowKey: string | null | undefined) => Partial<Cell> | undefined }[] = [
         ...colValues.map((c) => ({
           key: c.rowKey,

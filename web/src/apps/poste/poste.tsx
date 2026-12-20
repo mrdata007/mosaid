@@ -117,7 +117,7 @@ function Big({ icon, children, tone = 'primary', onClick, disabled, pressed, wid
       disabled={disabled}
       onClick={onClick}
     >
-      <span className="o-ps-big__icon">{icon}</span>
+      <span className="o-ps-big__icon">{pressed ? <DoneIcon /> : icon}</span>
       <span>{children}</span>
     </button>
   );
@@ -509,9 +509,11 @@ function Material({ run, me, onBack, onSent }: { run: BoardRun; me: string; onBa
         </Big>
       </div>
       <NoteLine note={note} />
-      <Big icon={<DoneIcon />} wide disabled={busy || qty === null} onClick={() => void send()}>
-        {busy ? t('btn.sending') : t('btn.send')}
-      </Big>
+      <div className="o-ps-confirm">
+        <Big icon={<DoneIcon />} wide disabled={busy || qty === null} onClick={() => void send()}>
+          {busy ? t('btn.sending') : t('btn.send')}
+        </Big>
+      </div>
     </div>
   );
 }

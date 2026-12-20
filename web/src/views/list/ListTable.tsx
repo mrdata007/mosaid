@@ -95,7 +95,7 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
   const phone = useMediaQuery('(width < 48em)');
   const compact = useMediaQuery('(width <= 64em)');
   // Keep all selected columns, with the identity, state and total first on a narrow display.
-  const priority = phone && !showStubs() && !p.groups ? p.phoneOrder : undefined;
+  const priority = phone && !showStubs() ? p.phoneOrder : undefined;
   const rank = (c: ColumnDef<Row>) => {
     const index = priority?.indexOf(c.id) ?? -1;
     return index < 0 ? p.columns.length + (priority?.length ?? 0) : index;
@@ -105,7 +105,8 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
        ...cols.slice(1).filter(c => c.widget !== 'badge' && !c.emphasis)]
     : cols;
   const ordered = orderForScreen(p.columns);
-  const cards = phone && !showStubs() && p.phoneCards && !p.groups;
+  // A-06: a grouped list keeps the same phone cards; its group rows are styled in phone-cards.css
+  const cards = phone && !showStubs() && p.phoneCards;
   const narrow = compact && !cards && !showStubs();
   const firstColumn = ordered[0]?.id;
   const partner = narrow && (firstColumn === 'number' || firstColumn === 'date')
@@ -285,6 +286,7 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
           const value = c.value(r);
           if (c === unit || (ci && c.widget !== 'money' && (value == null || value === '' || (c.widget === 'activity' && value === 'none')))) return null;
           const withUnit = unit && c.widget === 'number' && value != null;
+          const words = withUnit ? c.unitText?.(r) : null;
           const names = c.id === 'assignees' && typeof value === 'string' ? value.split(', ') : [];
           return (
             <td className="o-list__field" key={c.id} data-col={c.id} data-tabular={tabular(c)} data-danger={c.danger?.(r) || undefined} data-info={c.info?.(r) || undefined} data-strong={!ci || c.emphasis || undefined}>
@@ -295,9 +297,9 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
                 </button>
               )}
               {ci > 0 && <span className="o-list__term">{label(c.labelKey)}</span>}
-              <span className="o-list__value" dir={c.id === 'code' || withUnit ? 'ltr' : undefined}>
-                {value == null || value === '' ? '—' : names.length > 1 ? <bdi title={String(value)}>{t('remainingNames', { name: names[0], n: names.length - 1 })}</bdi> : <Cell col={c} row={r} />}
-                {withUnit && <> <Cell col={unit} row={r} /></>}
+              <span className="o-list__value" dir={c.id === 'code' || (withUnit && !words) ? 'ltr' : undefined}>
+                {value == null || value === '' ? '—' : names.length > 1 ? <bdi title={String(value)}>{t('remainingNames', { name: names[0], n: names.length - 1 })}</bdi> : words ? <bdi>{words}</bdi> : <Cell col={c} row={r} />}
+                {withUnit && !words && <> <Cell col={unit} row={r} /></>}
               </span>
               {!ci && openButton}
               {c.phoneDetail && <c.phoneDetail row={r} />}
@@ -386,7 +388,7 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
               // as the reference: unchecked until every row of the page is ticked (no "partly" state)
               checked={all}
               onChange={p.onSelectPage}
-            /></label>
+            />{cards && !p.groups && <span>{t('list.selectAllShort')}</span>}</label>
           </th>
           {sortOptions.length > 0 ? (
             <th className="o-list__mobile-sort" colSpan={columns.length}

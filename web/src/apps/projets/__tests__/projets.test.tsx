@@ -629,6 +629,9 @@ describe('timesheets', () => {
     expect(within(row).getByText('Coût horaire non renseigné')).toBeInTheDocument();
     expect(screen.getByRole('row', { name: /Samir Démo.*Étapes le même jour/ })).toBeInTheDocument();
     expect(screen.queryByRole('row', { name: /Relevé cuisine/ })).toBeNull();
+    // before any tick: "Valider" is in sight, off, with what to do
+    expect(screen.getByRole('button', { name: 'Valider' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Valider' })).toHaveAccessibleDescription('Cochez les lignes à valider.');
     await user.click(within(row).getByRole('checkbox'));
     await user.click(screen.getByRole('button', { name: 'Valider' }));
     const dialog = await screen.findByRole('dialog', { name: 'Valider les feuilles de temps' });

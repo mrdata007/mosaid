@@ -51,6 +51,9 @@ export function formatNumberPreview(template: string): string {
     .replace(/\{number(?::(0+))?\}/g, (_m, zeros?: string) => (zeros ? '1'.padStart(zeros.length, '0') : '1'));
 }
 
+/** The ready numbering choices; anything else is typed behind "Plus d'options". */
+const NUMBER_FORMATS = ['{kind_prefix}-{year}-{number:0000}', '{kind_prefix}/{year}/{number:0000}', '{kind_prefix}-{year}-{number:00000}'] as const;
+
 /**
  * The "TVA sur les achats" box can no longer change once the ledger was switched on (live or paused:
  * ledger_live_basis) or the company has a stock movement (basis_locked). The ledger reason first.
@@ -124,7 +127,7 @@ export const PARAMETRES: SettingsDef = {
             backKey: s('invoicingConfirm.back'),
           },
         },
-        { id: 'numberFormat', labelKey: s('boxes.numberFormat'), descKey: s('desc.numberFormat'), descAlways: true, input: 'numberFormat', previewText: formatNumberPreview, checkbox: false, ownerOnly: true },
+        { id: 'numberFormat', labelKey: s('boxes.numberFormat'), descKey: s('desc.numberFormat'), descAlways: true, input: 'numberFormat', previewText: formatNumberPreview, presets: NUMBER_FORMATS, checkbox: false, ownerOnly: true },
         stub('postal', true),
         stub('warnings', true),
         stub('amountInWords', true),

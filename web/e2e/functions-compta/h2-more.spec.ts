@@ -153,11 +153,11 @@ test('Supplier bill: Demander la vérification, Confirmer dialog (stock location
     await o.getByRole('button', { name: 'Enregistrer un paiement' }).first().click();
     const d = o.getByRole('dialog');
     await d.getByLabel('Mode de paiement').selectOption({ label: 'Chèque' });
-    const owedTxt = (await d.getByLabel('Montant', { exact: true }).inputValue());
+    const owedTxt = (await d.getByLabel('Montant (DH)', { exact: true }).inputValue());
     console.log('SUPPLIER PAY default amount', owedTxt);
     await d.getByLabel(/Numéro du chèque/).fill('5550001');
     await d.getByLabel('Banque').first().fill('CIH').catch(() => undefined);
-    await d.getByRole('button', { name: 'Créer un paiement' }).click();
+    await d.getByRole('button', { name: 'Enregistrer le paiement' }).click();
     await pinIfAsked(o, 2500);
     await o.waitForTimeout(1500);
     console.log('SUPPLIER PAY dialog open', await d.isVisible());

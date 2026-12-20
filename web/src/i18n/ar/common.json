@@ -10,6 +10,20 @@
     "inbox_classes": "الوثائق المصنفة",
     "chantiers": "الأوراش"
   },
+  "trades": {
+    "mason": "بنّاء",
+    "formwork": "نجار القوالب",
+    "rebar": "حدّاد التسليح",
+    "labourer": "عامل مساعد",
+    "plantOperator": "سائق الآليات",
+    "electrician": "كهربائي",
+    "plumber": "سبّاك",
+    "tiler": "مبلّط",
+    "painter": "صبّاغ",
+    "joiner": "نجار",
+    "waterproofer": "عامل العزل المائي",
+    "foreman": "رئيس الفريق"
+  },
   "activityTypes": {
     "todo": "مهمة",
     "call": "اتصال هاتفي",

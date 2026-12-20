@@ -20,7 +20,9 @@ import { Money } from '../../i18n/Money';
 import { useAction } from '../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
-import { BuildingIcon, CalendarViewIcon, PaperclipIcon, StarIcon } from '../../views/icons';
+import { Dropdown } from '../../views/Dropdown';
+import { useMediaQuery } from '../../styles/useMediaQuery';
+import { BuildingIcon, CalendarViewIcon, CheckIcon, FilterIcon, PaperclipIcon, StarIcon } from '../../views/icons';
 import { showStubs } from '../../views/replica';
 import type { FieldDef, FormAction, FormDef, Many2OneSource, Option, SmartButton } from '../../views/form/types';
 import { moneyInput, parseMoney, normalizeNumberText } from '../../views/form/parse';
@@ -87,13 +89,15 @@ export const TENDERS_LIST = defineList({
     { id: 'chip', labelKey: mk('columns.chip'), widget: 'text', value: (r: TenderRow) => chipText(daysFromToday(r.submissionDeadlineLocal) ?? r.daysLeft, r.deadlineChip), danger: (r: TenderRow) => deadlineTone(daysFromToday(r.submissionDeadlineLocal) ?? r.daysLeft, r.deadlineChip) === 'red', width: 90 },
     { id: 'estimate', labelKey: mk('columns.estimate'), widget: 'money', value: (r: TenderRow) => r.estimateCentimes, sort: 'estimate', width: 150 },
     { id: 'caution', labelKey: mk('columns.caution'), widget: 'text', value: cautionCell, width: 190, optional: 'show' },
-    { id: 'bid', labelKey: mk('columns.bid'), widget: 'money', value: (r: TenderRow) => r.bidTtcCentimes, width: 150, optional: 'show' },
+    { id: 'bid', labelKey: mk('columns.bid'), widget: 'money', value: (r: TenderRow) => r.bidTtcCentimes || null /* 0 = not priced yet */, width: 150, optional: 'show' },
     { id: 'papers', labelKey: mk('columns.papers'), widget: 'text', value: (r: TenderRow) => (r.papersRing ? mt('ring.text', { ready: r.papersReady, total: r.papersTotal }) : ''), width: 80, optional: 'show' },
     { id: 'siteVisit', labelKey: mk('columns.siteVisit'), widget: 'text', value: (r: TenderRow) => localText(r.siteVisitLocal), width: 140, optional: 'hide' },
     { id: 'late', labelKey: mk('columns.late'), widget: 'text', value: (r: TenderRow) => (r.submittedLateEntry ? mt('card.late') : ''), danger: (r: TenderRow) => r.submittedLateEntry, width: 110, optional: 'hide' },
     { id: 'activity', labelKey: mk('columns.activity'), widget: 'activity', value: (r: TenderRow) => r.activityState, optional: 'show', width: 63 },
     { id: 'stage', labelKey: mk('columns.stage'), widget: 'badge', value: (r: TenderRow) => r.stage, badge: (r: TenderRow) => (r.submittedLateEntry ? { tone: 'warning', s: 'warn', labelKey: mk('card.stageLate') } : { tone: STAGE_TONE[r.stage], s: 'info', labelKey: stageKey(r.stage) }), width: 120 },
   ] as ColumnDef<TenderRow>[],
+  // D30, phone: one labelled column per card, reference first (marches.css leaves the secondary figures to the record).
+  phoneOrder: ['reference', 'buyer', 'estimate', 'deadline', 'chip', 'stage'],
   search: TENDER_SEARCH,
   sortFields: ['deadline', 'created', 'estimate', 'reference'],
   defaultSort: { field: 'deadline', dir: 'asc' },
@@ -120,7 +124,31 @@ function TenderOverview() {
   const a = useAction();
   const location = useLocation();
   const origin = { from: location.pathname + location.search };
+  const phone = useMediaQuery('(width < 48em)');
   if (showStubs()) return null;
+  const isActive = (id: string) => (a.state.filters ?? TENDER_SEARCH.defaultFilters).includes(id);
+  const toggle = (id: string) => a.setState({ ...a.state, ...toggleFilter(TENDER_SEARCH, a.state, id), page: 1 });
+  // D38, phone: the shortcut filters and the two pages share one menu, so the first tender starts higher.
+  if (phone) {
+    return (
+      <section className="tender-overview" aria-label={label(mk('board.heading'))}>
+        <Dropdown button={<><FilterIcon />{label(mk('board.shortcuts'))}</>} buttonClassName="o-btn o-btn--secondary" menuClassName="o-menu">
+          {(close) => (
+            <>
+              {BOARD_SHORTCUTS.map((f) => (
+                <button key={f.id} type="button" role="menuitemcheckbox" aria-checked={isActive(f.id)} className="o-menu__item" onClick={() => { toggle(f.id); close(); }}>
+                  {label(f.labelKey)}
+                  {isActive(f.id) && <CheckIcon />}
+                </button>
+              ))}
+              <Link role="menuitem" className="o-menu__item" to="/a/marches/echeances" state={origin}><CalendarViewIcon />{label(mk('menu.echeances'))}</Link>
+              <Link role="menuitem" className="o-menu__item" to="/a/marches/recommandes" state={origin}><StarIcon />{label(mk('menu.recommandes'))}</Link>
+            </>
+          )}
+        </Dropdown>
+      </section>
+    );
+  }
   return (
     <section className="tender-overview" aria-label={label(mk('board.heading'))}>
       <div className="tender-overview__heading">
@@ -129,20 +157,11 @@ function TenderOverview() {
         <h2>{label(mk('board.heading'))}</h2>
       </div>
       <div className="tender-overview__filters" role="group" aria-label={label(mk('board.heading'))}>
-        {BOARD_SHORTCUTS.map((f) => {
-          const active = (a.state.filters ?? TENDER_SEARCH.defaultFilters).includes(f.id);
-          return (
-            <button
-              key={f.id}
-              type="button"
-              className="o-btn o-btn--secondary tender-overview__chip"
-              aria-pressed={active}
-              onClick={() => a.setState({ ...a.state, ...toggleFilter(TENDER_SEARCH, a.state, f.id), page: 1 })}
-            >
-              {label(f.labelKey)}
-            </button>
-          );
-        })}
+        {BOARD_SHORTCUTS.map((f) => (
+          <button key={f.id} type="button" className="o-btn o-btn--secondary tender-overview__chip" aria-pressed={isActive(f.id)} onClick={() => toggle(f.id)}>
+            {label(f.labelKey)}
+          </button>
+        ))}
       </div>
       <div className="tender-overview__links">
         <Link to="/a/marches/echeances" state={origin}><CalendarViewIcon />{label(mk('menu.echeances'))}</Link>

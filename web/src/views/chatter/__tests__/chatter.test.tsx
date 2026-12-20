@@ -198,6 +198,26 @@ describe('chatter: writing', () => {
     expect(calls('activities.done')).toHaveLength(2);
   });
 
+  it('phone: the two "mark done" actions wait under Plus', async () => {
+    const real = window.matchMedia;
+    window.matchMedia = ((q: string) => ({ matches: q === '(width < 48em)', addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
+    try {
+      const { user, calls } = renderChatter(chatterServer().entries);
+      await screen.findByText('16 novembre 2026');
+      await user.click(screen.getByRole('button', { name: 'Activités' }));
+      const dialog = await screen.findByRole('dialog');
+      const more = await within(dialog).findByRole('button', { name: 'Plus' });
+      expect(within(dialog).queryByRole('button', { name: 'Planifier et marquer comme terminée' })).toBeNull();
+      expect(within(dialog).queryByRole('button', { name: 'Terminer et planifier la suivante' })).toBeNull();
+      await user.click(more);
+      expect(within(dialog).getByRole('button', { name: 'Terminer et planifier la suivante' })).toBeInTheDocument();
+      await user.click(within(dialog).getByRole('button', { name: 'Planifier et marquer comme terminée' }));
+      await waitFor(() => expect(calls('activities.done')).toHaveLength(1));
+    } finally {
+      window.matchMedia = real;
+    }
+  });
+
   it('follow / unfollow, followers list, add and remove a follower', async () => {
     const s = chatterServer({ followers: [] });
     const { user } = renderChatter(s.entries);

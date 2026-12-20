@@ -264,9 +264,12 @@ export function AssistantWidget({ headerRef }: { headerRef?: RefObject<HTMLEleme
     <div className="mo-asst-root" data-side={side}>
       {header && createPortal(
         <button type="button" className="o-assistant-shortcut" aria-expanded={open && !closing}
-          aria-controls={open ? panelId : undefined} onClick={event => togglePanel(event.currentTarget)}>
+          aria-controls={open ? panelId : undefined} onClick={event => togglePanel(event.currentTarget)}
+          aria-label={hasUnread ? t('assistant.unread') : undefined}
+          data-active={voicePhase !== 'idle' ? 'true' : undefined}>
           <ChatIcon />
           <bdi>{t('assistant.name')}</bdi>
+          {hasUnread && <span className="mo-asst-fab__dot" aria-hidden="true" />}
         </button>,
         header,
       )}

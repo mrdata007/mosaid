@@ -247,6 +247,11 @@
   color: var(--o-color-muted);
 }
 
+/* a note that introduces the fields below it */
+.mo-auth__hint--lead {
+  margin-block-end: var(--mo-s-4);
+}
+
 .mo-auth__hint--center {
   margin-block-end: var(--mo-s-3);
   text-align: center;
@@ -266,18 +271,6 @@
   pointer-events: none;
 }
 
-.mo-auth__reveal {
-  display: inline-flex;
-  align-items: center;
-  justify-self: start;
-  min-block-size: 44px;
-  padding-inline: 4px;
-  background: transparent;
-  border: 0;
-  color: var(--o-color-action);
-  font: inherit;
-  text-decoration: underline;
-}
 /* not ready yet (every sign-in card and the PIN dialog): still the indigo button, in its light tint with dark indigo
    text (readable); the dark theme's tint is a deep violet, so the label takes the strong ink there */
 [data-customer] .mo-auth__submit:disabled {
@@ -436,6 +429,7 @@
 
 /* the field itself is left-to-right (phone numbers, passwords): in Arabic the eye sits on its left, so the room moves there */
 .mo-auth__control .mo-auth__input {
+  inline-size: 100%;
   padding-inline-end: var(--mo-s-10);
 }
 

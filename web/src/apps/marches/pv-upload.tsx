@@ -16,11 +16,13 @@ export interface PvUploadProps {
   notice?: Notice;
   tender?: Tender;
   standalone?: boolean;
+  /** Show the form at once: the caller already has its own button. */
+  startOpen?: boolean;
 }
 
-export function PvUpload({ notice, tender, standalone = false }: PvUploadProps) {
+export function PvUpload({ notice, tender, standalone = false, startOpen = false }: PvUploadProps) {
   const { t } = useTranslation('marches');
-  const [open, setOpen] = useState(false);
+  const [open, setOpen] = useState(startOpen);
   return open ? (
     <UploadForm notice={notice} tender={tender} standalone={standalone} />
   ) : (

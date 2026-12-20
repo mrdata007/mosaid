@@ -80,6 +80,8 @@ export const GUARANTEES_LIST = defineList({
     { id: 'amount', labelKey: mk('guarantees.amount'), widget: 'money', value: (r: GRow) => r.amountCentimes, sort: 'amount', width: 140 },
     { id: 'status', labelKey: mk('guarantees.status'), widget: 'badge', value: (r: GRow) => r.status, badge: statusBadge, width: 150 },
   ] as ColumnDef<GRow>[],
+  // D33, phone: one labelled column per card, reference, client, amount and status first.
+  phoneOrder: ['tender', 'buyer', 'amount', 'status'],
   search: {
     filters: [
       { id: 'to_set_up', labelKey: mk('guaranteeStatus.a_constituer'), group: 1 },
@@ -224,8 +226,9 @@ export const GUARANTEE_FORM: FormDef<Guarantee, GuaranteeDraft> = {
     char('reference', 'guarantees.reference'),
   ],
   right: [
-    char('amount', 'guarantees.amount', { required: true, suffix: () => mt('fields.dh') }),
-    shown('guarantees.rule', (r) => (r.ruleCentimes === null ? null : `${moneyInput(r.ruleCentimes)} ${mt('fields.dh')}`)),
+    // grouped like every amount (MoneyInput); read-only it prints its own "DH", so the suffix is for the input only
+    char('amount', 'guarantees.amount', { widget: 'money', required: true, suffix: (_d, r) => (editable(r) ? mt('fields.dh') : null) }),
+    { id: 'guarantees.rule', labelKey: mk('guarantees.rule'), widget: 'money', get: (_d, r) => r?.ruleCentimes ?? null, readOnly: () => true } satisfies GF,
     char('amountReason', 'guarantees.amountReason', { widget: 'text' }),
     date('issuedOn', 'guarantees.issuedOn'),
     date('expectedReleaseOn', 'guarantees.expectedReleaseOn'),

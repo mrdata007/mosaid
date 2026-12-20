@@ -20,6 +20,7 @@ import fr from '../../../i18n/fr/ventes.json';
 import { chatterServer } from '../../chatter-fixtures';
 import { companyServer } from '../../fixtures';
 import { COMMANDES_CALENDAR } from '../commandes.analysis';
+import { COMMANDES_LIST } from '../commandes.list';
 import { demoOrder, demoOrders, FORM_ORDERS, ordersServer } from '../commandes.fixtures';
 import { draftFromSale } from '../order-copy';
 import { salesServer } from '../fixtures';
@@ -48,6 +49,12 @@ function renderAt(path: string, opts: { permissions?: string[]; routes?: RouteFi
 }
 
 describe('Commandes list (V-05)', () => {
+  it('N15: Rien à facturer is a plain grey tag, without the draft shape', () => {
+    const b = COMMANDES_LIST.columns.find((c) => c.id === 'invoiceStatus')!.badge!({ invoiceStatus: 'nothing_to_invoice', status: 'open' } as never);
+    expect(b).toMatchObject({ tone: 'neutral' });
+    expect(b!.s).toBeUndefined();
+  });
+
   it('no default facet; BC numbers, invoice status pills; À facturer sends to_invoice; Nouveau starts a quote', async () => {
     const { user, calls, router } = renderAt('/a/ventes/commandes');
     expect(await screen.findByText('1-80 / 95')).toBeInTheDocument();
@@ -85,7 +92,7 @@ describe('Order form (V-03 order states)', () => {
     expect(rows).toHaveLength(2);
     expect(within(rows[0]!).queryByRole('textbox')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Ajouter un produit' })).toBeNull();
-    expect(screen.getByText('Total :').closest('.o-totals__row')!.textContent?.replace(/\s/g, ' ')).toContain('17 040,00 DH');
+    expect(screen.getByText('Total TTC :').closest('.o-totals__row')!.textContent?.replace(/\s/g, ' ')).toContain('17 040,00 DH');
     // Both mail actions are available next to invoicing. Preview stays last.
     expect([...document.querySelectorAll('.o-statusbar__buttons button')].map((b) => b.textContent)).toEqual(['Créer une facture', 'Envoyer la facture pro forma', 'Envoyer par e-mail', 'Aperçu']);
     // Livré / Facturé in the line unit (line 1 sold in packs of 12: base 24 delivered = 2 packs), never the base figure
@@ -94,17 +101,29 @@ describe('Order form (V-03 order states)', () => {
     expect(cells).not.toContain('24,00');
     // Nouveau on an order starts a quote (V-03)
     expect(screen.getByRole('link', { name: 'Nouveau' })).toHaveAttribute('href', '/a/ventes/devis/new');
+    expect(screen.getByText('À facturer', { selector: '.o-sheet__title-chip .o-badge' })).toHaveAttribute('data-s', 'info');
   });
 
   it('fully invoiced: Livraison 1 and Factures 1 (V5: opens the invoice)', async () => {
-    renderAt(`/a/ventes/commandes/${FORM_ORDERS.invoiced}`);
+    renderAt(`/a/ventes/commandes/${FORM_ORDERS.invoiced}`);
     expect(await screen.findByRole('link', { name: /Factures\s*1/ })).toHaveAttribute('href', '/a/ventes/factures/00000000-0000-4000-8000-000000003960');
     expect(screen.getByRole('button', { name: /Livraison\s*1/ })).toBeInTheDocument();
+    // the invoice status in words, the list's chip
+    expect(screen.getByText('Entièrement facturé', { selector: '.o-sheet__title-chip .o-badge' })).toHaveAttribute('data-s', 'ok');
+  });
+
+  it('fully invoiced, nothing left to do: no action is promoted to the filled / pinned button', async () => {
+    renderAt(`/a/ventes/commandes/${FORM_ORDERS.invoiced}`);
+    await screen.findByRole('button', { name: 'Aperçu' });
+    expect(document.querySelector('.o-statusbar__buttons .o-btn--primary')).toBeNull();
   });
 
   it('cancelled: the Annulé step is current; only Aperçu (no Annuler, no Mettre en devis, no lock), even with the setting on', async () => {
     const { user } = renderAt(`/a/ventes/commandes/${FORM_ORDERS.cancelled}`, { lockSetting: true });
     expect(await screen.findByText('Annulé', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
+    // next to the number: the word with the red square, not only the step dot
+    expect(screen.getByText('Annulé', { selector: '.o-sheet__badge' }).querySelector('.mo-shape')).toHaveAttribute('data-s', 'danger');
+    expect(document.querySelector('.o-sheet__title-chip')).toBeNull();
     expect([...document.querySelectorAll('.o-statusbar__buttons button')].map((b) => b.textContent)).toEqual(['Aperçu']);
     expect(screen.queryByText('Mettre en devis')).toBeNull();
     // The cancelled record can be printed, copied and linked. It cannot be revived or deleted.

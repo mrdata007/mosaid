@@ -64,7 +64,8 @@ function CustomerInfo({ customer, hold, detail }: { customer: RepCustomer; hold:
           {hold && <span id={`rep-hold-${customer.id}`}><RepHoldBadge hold={hold} /></span>}
         </span>
       </span>
-      <ColourChip id={`rep-credit-${customer.id}`} colour={customer.colour} />
+      {/* a credit hold is the worst status: it alone shows (the empty cell keeps the balance in its column) */}
+      {hold ? <span aria-hidden="true" /> : <ColourChip id={`rep-credit-${customer.id}`} colour={customer.colour} />}
       <span id={`rep-balance-${customer.id}`} className="mo-ws-balance">
         <span>{label(k('balanceLabel'))}</span>
         <Money centimes={customer.openBalanceCentimes} />
@@ -101,8 +102,7 @@ function CustomerCards({ onOpen }: { onOpen: (id: string) => void }) {
       )}
       {rows.map((c) => {
         const hold = repHoldOf(holds.data, c.id);
-        const description = [`rep-credit-${c.id}`, `rep-balance-${c.id}`];
-        if (hold) description.push(`rep-hold-${c.id}`);
+        const description = [hold ? `rep-hold-${c.id}` : `rep-credit-${c.id}`, `rep-balance-${c.id}`];
         return (
           <button key={c.id} type="button" className="mo-ws-customer" aria-label={c.name} aria-describedby={description.join(' ')} onClick={() => onOpen(c.id)}>
             <CustomerInfo customer={c} hold={hold} />

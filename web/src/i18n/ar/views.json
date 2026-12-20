@@ -13,6 +13,7 @@
   "revenueTotal": "الإيرادات المتوقعة",
   "emptyMonth": "لا توجد طلبيات في هذه الفترة · {{period}}",
   "resetMonth": "كل التواريخ",
+  "readOnlyNote": "قراءة فقط: لا يمكن الإضافة أو التعديل.",
   "bureau": {
     "find": "الاسم أو الرقم",
     "noMatch": "لا نتائج في هذه الصفحة",
@@ -105,9 +106,20 @@
     "searchText": "«{{text}}»",
     "emptyAsk": "ستظهر السجلات هنا بمجرد أن ينشئها مسؤول.",
     "selectAll": "تحديد الكل في الصفحة",
+    "selectAllShort": "الكل",
     "selectRow": "تحديد السطر",
-    "selected": "{{count}} محدد",
-    "selectedRich": "<n>{{count}}</n> محدد",
+    "selected_zero": "{{count}} محدد",
+    "selected_one": "{{count}} محدد",
+    "selected_two": "{{count}} محددان",
+    "selected_few": "{{count}} محددة",
+    "selected_many": "{{count}} محددًا",
+    "selected_other": "{{count}} محدد",
+    "selectedRich_zero": "<n>{{count}}</n> محدد",
+    "selectedRich_one": "<n>{{count}}</n> محدد",
+    "selectedRich_two": "<n>{{count}}</n> محددان",
+    "selectedRich_few": "<n>{{count}}</n> محددة",
+    "selectedRich_many": "<n>{{count}}</n> محددًا",
+    "selectedRich_other": "<n>{{count}}</n> محدد",
     "clearSelection": "إلغاء التحديد",
     "printFailed": "تعذّر إعداد الوثيقة.",
     "selectAllTotal": "تحديد الكل {{total}}",
@@ -161,7 +173,6 @@
   },
   "form": {
     "nonnegativePrice": "أدخل ثمناً يساوي صفراً أو أكثر.",
-    "positiveQuantity": "أدخل كمية أكبر من الصفر.",
     "save": "حفظ",
     "discard": "تجاهل التعديلات",
     "saved": "تم الحفظ",
@@ -241,6 +252,7 @@
     "attachments": "المرفقات",
     "followers": "عرض المتابعين",
     "followerCount": "{{count}}",
+    "short": { "search": "بحث", "followers": "المتابعون" },
     "follow": "متابعة",
     "following": "متابِع",
     "unfollow": "إلغاء المتابعة",
@@ -337,6 +349,7 @@
       "schedule": "برمجة",
       "scheduleDone": "برمجة وتحديد كمُنجز",
       "doneNext": "مُنجز وبرمجة التالي",
+      "more": "المزيد",
       "cancel": "إلغاء"
     },
     "addFollower": {
@@ -404,11 +417,15 @@
       "desc": "تنازلي",
       "asc": "تصاعدي",
       "label": "رسم بياني",
+      "options": "طريقة العرض",
       "empty": "لا توجد بيانات للعرض",
-      "tooltip": "{{measure}}: {{value}}"
+      "tooltip": "{{measure}}: {{value}}",
+      "short": { "bar": "أعمدة", "line": "خطي", "pie": "دائري", "stacked": "مكدّس", "desc": "تنازلي", "asc": "تصاعدي" }
     }
   },
   "calendar": {
+    "key": "مفتاح الألوان والأشكال",
+    "pickDay": "المس يوما لعرض عناصره.",
     "prev": "السابق",
     "next": "التالي",
     "today": "اليوم",
@@ -427,6 +444,9 @@
     "periodTooLong": "الفترة طويلة جداً لهذا العرض."
   },
   "activityView": {
+    "emptyTitle": "ليست لديك أنشطة مبرمجة",
+    "emptyHelp": "لبرمجة نشاط، افتح سجلاً من القائمة.",
+    "openList": "عرض القائمة",
     "plan": "برمجة نشاط",
     "columns": "أنواع الأنشطة",
     "mine": "أنشطتك المبرمجة على هذه السجلات.",
@@ -450,6 +470,7 @@
     "search": "بحث...",
     "apps": "التطبيقات",
     "nothing": "لا يوجد أي إعداد متاح لك في هذه الصفحة.",
+    "moreOptions": "خيارات أخرى",
     "locked": "للقراءة فقط",
     "readOnly": "إعداد للقراءة فقط.",
     "ownerOnly": "المالك وحده يمكنه تعديل هذا الإعداد."

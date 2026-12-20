@@ -523,6 +523,8 @@ describe('M-C-81 Remise en banque', () => {
     expect(screen.getByText('4410', { exact: false })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Valider' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Imprimer le bordereau (PDF)' })).toBeVisible();
+    // C40: the server's "2026-11-05T09:30" reads day first
+    expect(screen.getAllByText('05/11/2026 09:30').length).toBeGreaterThan(0);
   });
 
   it('a new slip: pick a depositable cheque, Enregistrer (draft, no PIN), then Valider sends one event id', async () => {
@@ -561,6 +563,7 @@ describe('M-C-82 Relevé client', () => {
     await user.click(await screen.findByRole('option', { name: 'Atelier Atlas' }));
     const closing = await screen.findByTestId('statement-closing');
     expect(closing).toHaveTextContent('10 500,00');
+    expect(screen.getByTestId('statement-headline')).toHaveTextContent(/Le client doit .*10\s500,00/);
     expect(screen.getByTestId('statement-opening')).toHaveTextContent('0,00');
     expect(screen.getByRole('row', { name: /Paiement rejeté/ })).toBeInTheDocument();
     expect(calls(customersStatement.name).at(-1)!.input).toMatchObject({ from: expect.stringMatching(/-01-01$/) });
@@ -615,6 +618,7 @@ describe('M-C-82 Relevé client', () => {
     expect(link).toHaveAttribute('href', `/a/comptabilite/paiements/${payment}`);
     expect(screen.getByRole('row', { name: /Retenue à la source/ })).toHaveTextContent('15 000,00');
     expect(screen.getByTestId('statement-closing')).toHaveTextContent('0,00');
+    expect(screen.getByTestId('statement-headline')).toHaveTextContent('Le client ne doit rien');
   });
 });
 

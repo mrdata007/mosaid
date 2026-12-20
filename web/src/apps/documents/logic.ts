@@ -146,10 +146,10 @@ export function usageTone(u: Usage): 'ok' | 'warning' | 'danger' {
   return p >= 95 ? 'danger' : p >= 80 ? 'warning' : 'ok';
 }
 
-/** "Catégorie > Étiquette" pills (catalogue DO-01 card tags), in the categories' order. */
-export function tagLabels(categories: readonly TagCategory[], tagIds: readonly string[]): { id: string; text: string }[] {
-  const out: { id: string; text: string }[] = [];
-  for (const c of categories) for (const t of c.tags) if (tagIds.includes(t.id)) out.push({ id: t.id, text: `${c.name} > ${t.name}` });
+/** The tags of a document in the categories' order: pills show `name`; `text` ("Catégorie > Étiquette") tells same-named tags apart. */
+export function tagLabels(categories: readonly TagCategory[], tagIds: readonly string[]): { id: string; name: string; text: string }[] {
+  const out: { id: string; name: string; text: string }[] = [];
+  for (const c of categories) for (const t of c.tags) if (tagIds.includes(t.id)) out.push({ id: t.id, name: t.name, text: `${c.name} > ${t.name}` });
   return out;
 }
 
