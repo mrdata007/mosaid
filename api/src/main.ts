@@ -107,6 +107,7 @@ const captureReader =
         })
       : null;
 console.log(`capture_reader: ${captureReader ? config.captureReader : 'off'}`);
+console.log(`whatsapp_webhook: ${config.whatsappWebhook ?? 'off'}`);
 // 0206: yes / no flags for the admin dashboard's health page (never a key or a value). Not awaited
 // before listening, and a failure only logs its kind: the customer API starts anyway. The inbox
 // flag is the reader actually running ('claude' without a key runs no reader -> 'off').

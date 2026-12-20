@@ -252,6 +252,9 @@ export const PLAN_WRITE_OPS: readonly string[] = [
   'capture.upload',
   'capture.approve',
   'capture.reject',
+  // WhatsApp sender links (1581/1584)
+  'whatsapp.link_set',
+  'whatsapp.link_revoke',
   'instrument_books.create',
   'invoices.cancel_draft',
   'invoices.create',

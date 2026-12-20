@@ -11,6 +11,7 @@ import { opKey, useOp, useOpMutation } from '../../api/query';
 import { usePermissions } from '../../shell/context';
 import { useToast } from '../../views/states/states';
 import { captureAccuracy, captureStatus, companySetCapture, type CaptureAccuracyBucket } from './ops';
+import { WhatsAppLinkCard } from './WhatsAppLinkCard';
 
 function AccuracyBucketCard({ title, bucket, testId }: { title: string; bucket: CaptureAccuracyBucket; testId: string }) {
   const { t } = useTranslation('capture');
@@ -179,6 +180,7 @@ export function CaptureSettingsCard() {
         </div>
       </div>
       {canViewAccuracy && <CaptureAccuracyPanel />}
+      {on && <WhatsAppLinkCard />}
     </section>
   );
 }

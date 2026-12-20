@@ -96,6 +96,13 @@ a.o-accueil__tile:focus-visible {
   line-height: 1.25;
 }
 
+.o-accueil__big,
+.o-accueil__amount,
+.o-accueil__ref,
+.o-accueil__chip {
+  font-variant-numeric: tabular-nums;
+}
+
 .o-accueil__big {
   min-inline-size: 0;
   color: var(--o-color-text-strong);
@@ -618,7 +625,7 @@ html[data-customer] .o-homepage .o-home__late {
 .o-home-stat:has(> .o-home-hint) .o-home-stat__link { padding-inline-end: var(--mo-s-8); }
 .o-home-stat > .o-home-hint { position: absolute; inset-block-start: 0; inset-inline-end: 0; }
 .o-home-stat__link { display: flex; flex: 1; flex-direction: column; gap: var(--mo-s-1); min-inline-size: 0; color: var(--mo-text); text-decoration: none; }
-.o-home-stat__link .o-accueil__big { font-size: var(--mo-text-2xl); font-weight: var(--mo-weight-display); font-variant-numeric: tabular-nums; }
+.o-home-stat__link .o-accueil__big { font-size: var(--mo-text-2xl); font-weight: var(--mo-weight-display); }
 .o-home-stat__label { color: var(--design-muted); font-size: var(--mo-text-sm); line-height: var(--mo-leading-tight); }
 a.o-home-stat__link:hover .o-home-stat__label { color: var(--mo-text); text-decoration: underline; }
 
@@ -630,6 +637,7 @@ a.o-home-stat__link:hover .o-home-stat__label { color: var(--mo-text); text-deco
 .o-home-upcoming p { margin: 0; color: var(--design-muted); }
 
 /* the "i" popup: a list of label / amount lines */
+.o-homepage .o-info__btn { --mo-tap-min: var(--design-target); }
 .o-home-hint { margin-inline-start: 0; }
 .o-home-hint .o-info__panel { min-inline-size: min(16rem, 80vw); }
 .o-home-hint__line,

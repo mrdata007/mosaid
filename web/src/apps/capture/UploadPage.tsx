@@ -30,6 +30,7 @@ import {
   prepareCaptureFile,
 } from './logic';
 import { captureUpload, type CaptureMode } from './ops';
+import { WhatsAppLinkCard } from './WhatsAppLinkCard';
 
 interface SelectedFile {
   key: string;
@@ -354,6 +355,8 @@ export function UploadPage() {
             </div>
           </form>
         )}
+
+        <WhatsAppLinkCard />
 
         <p className="mo-cap-reassurance">{t('upload.reassurance')}</p>
       </div>

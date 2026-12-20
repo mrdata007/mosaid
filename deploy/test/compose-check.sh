@@ -47,7 +47,7 @@ EOF
 grep -v '^N8N_ENCRYPTION_KEY=' "$WORK/env" > "$WORK/env-nokey"
 
 dc() { local envf; envf="$(dpath "$1")"; shift; docker compose --env-file "$envf" -f "$COMPOSE_FILE" "$@"; }
-if dc "$WORK/env" --profile n8n --profile ops --profile procurement --profile finance-agent --profile notice-reader config --format json > "$WORK/resolved.json" 2> "$WORK/config.err"; then
+if dc "$WORK/env" --profile n8n --profile clamav --profile ops --profile procurement --profile finance-agent --profile notice-reader config --format json > "$WORK/resolved.json" 2> "$WORK/config.err"; then
   ok "docker compose config validates (all profiles, dummy env)"
 else
   cat "$WORK/config.err" >&2; bad "docker compose config rejected deploy/docker-compose.prod.yml"; exit 1
@@ -61,6 +61,11 @@ if dc "$WORK/env" config --services > "$WORK/services.txt" 2>&1 && ! grep -qx n8
   ok "n8n is not part of the default services (profile n8n)"
 else
   bad "n8n is started without its profile"
+fi
+if ! grep -qx clamav "$WORK/services.txt"; then
+  ok "clamav is not part of the default services (profile clamav)"
+else
+  bad "clamav is started without its profile"
 fi
 
 JSON="$(dpath "$WORK/resolved.json")" ENTRY="$(dpath "$WORK/entry.sh")" node --input-type=module -e '
@@ -177,5 +182,70 @@ if dc "$WORK/env-mcp2" config --format json | JSON_ONLY=1 node -e 'let s="";proc
   ok "MCP_CONSENT_URL from the env file wins over the default"
 else
   bad "MCP_CONSENT_URL set in the env file is not passed through"
+fi
+# ---- 5. WhatsApp webhook + ClamAV profile on: walls and env wiring
+cat >> "$WORK/env" <<'EOF'
+WHATSAPP_WEBHOOK=on
+WHATSAPP_VERIFY_TOKEN=dummy-wa-verify
+WHATSAPP_APP_SECRET=dummy-wa-secret
+WHATSAPP_ACCESS_TOKEN=dummy-wa-token
+WHATSAPP_PHONE_NUMBER_ID=123456789012345
+WHATSAPP_DISPLAY_NUMBER=+212600000000
+CLAMAV_HOST=clamav
+EOF
+if dc "$WORK/env" --profile clamav config --format json > "$WORK/resolved-wa.json" 2> "$WORK/wa.err"; then
+  ok "docker compose config validates with --profile clamav and WHATSAPP_WEBHOOK=on"
+  JSON="$(dpath "$WORK/resolved-wa.json")" CLAMD_CONF="$(dpath "$ROOT/deploy/clamav/clamd.conf")" FRESHCLAM_CONF="$(dpath "$ROOT/deploy/clamav/freshclam.conf")" node --input-type=module -e '
+import { readFileSync } from "node:fs";
+const c = JSON.parse(readFileSync(process.env.JSON, "utf8"));
+const bad = [];
+const ok = [];
+const chk = (cond, okMsg, badMsg) => (cond ? ok : bad).push(cond ? okMsg : badMsg);
+const cl = c.services.clamav;
+chk(!!cl, "service clamav exists", "service clamav is missing");
+if (cl) {
+  chk(/^clamav\/clamav:\d+\.\d+\.\d+@sha256:[0-9a-f]{64}$/.test(cl.image), `clamav image pinned by version + digest (${cl.image.split("@")[0]})`, `clamav image not pinned: ${cl.image}`);
+  chk(JSON.stringify(Object.keys(cl.networks ?? {}).sort()) === JSON.stringify(["clamav_edge", "clamav_egress"]), "clamav is on clamav_edge and clamav_egress only", `clamav networks: ${Object.keys(cl.networks ?? {})}`);
+  chk(c.networks.clamav_edge?.internal === true, "clamav_edge is internal", "clamav_edge is not internal");
+  chk(!c.networks.clamav_egress?.internal, "clamav_egress reaches the internet (freshclam)", "clamav_egress is internal");
+  const on = (net) => Object.entries(c.services).filter(([, s]) => Object.keys(s.networks ?? {}).includes(net)).map(([k]) => k).sort();
+  chk(JSON.stringify(on("clamav_edge")) === JSON.stringify(["api", "clamav"]), "clamav_edge shared by api and clamav only", `clamav_edge members: ${on("clamav_edge")}`);
+  chk(JSON.stringify(on("clamav_egress")) === JSON.stringify(["clamav"]), "clamav_egress shared with nobody", `clamav_egress members: ${on("clamav_egress")}`);
+  for (const net of ["backend", "admin", "edge", "egress"]) chk(!on(net).includes("clamav"), `clamav is not on ${net}`, `clamav is on ${net}`);
+  chk(!(cl.ports ?? []).length, "clamav publishes no host port", `clamav ports: ${JSON.stringify(cl.ports)}`);
+  chk(!Object.keys(cl.environment ?? {}).length, "clamav receives no Mosaid secrets/env", `clamav env: ${Object.keys(cl.environment ?? {})}`);
+  chk(JSON.stringify(cl.cap_drop) === JSON.stringify(["ALL"]), "clamav cap_drop ALL", `clamav cap_drop: ${cl.cap_drop}`);
+  chk(JSON.stringify(cl.cap_add) === JSON.stringify(["CHOWN", "DAC_OVERRIDE", "FOWNER", "SETUID", "SETGID"]), "clamav cap_add matches entrypoint requirements", `clamav cap_add: ${JSON.stringify(cl.cap_add)}`);
+  chk((cl.security_opt ?? []).includes("no-new-privileges:true"), "clamav no-new-privileges", "clamav no-new-privileges missing");
+  chk(Number(cl.mem_limit) === 3 * 1024 * 1024 * 1024 || cl.mem_limit === "3g", "clamav memory limit 3g", `clamav mem_limit: ${cl.mem_limit}`);
+  const clVols = (cl.volumes ?? []).map((v) => `${v.type}:${v.source}:${v.target}:${v.read_only === true ? "ro" : "rw"}`);
+  chk(clVols.some((v) => v.endsWith(":/etc/clamav/clamd.conf:ro")), "clamav mounts clamd.conf read-only", `clamav volumes: ${JSON.stringify(clVols)}`);
+  chk(clVols.some((v) => v.endsWith(":/etc/clamav/freshclam.conf:ro")), "clamav mounts freshclam.conf read-only", `clamav volumes: ${JSON.stringify(clVols)}`);
+  const clamdConf = readFileSync(process.env.CLAMD_CONF, "utf8");
+  const freshclamConf = readFileSync(process.env.FRESHCLAM_CONF, "utf8");
+  chk(/^ConcurrentDatabaseReload\s+no\s*$/m.test(clamdConf), "clamd.conf sets ConcurrentDatabaseReload no", "clamd.conf missing ConcurrentDatabaseReload no");
+  chk(/^TestDatabases\s+no\s*$/m.test(freshclamConf), "freshclam.conf sets TestDatabases no", "freshclam.conf missing TestDatabases no");
+  chk(!!cl.healthcheck && !cl.healthcheck.disable, "clamav healthcheck present", "clamav healthcheck missing");
+}
+const apiEnv = c.services.api.environment ?? {};
+chk(apiEnv.WHATSAPP_WEBHOOK === "on", "api gets WHATSAPP_WEBHOOK=on", `WHATSAPP_WEBHOOK=${apiEnv.WHATSAPP_WEBHOOK}`);
+chk(apiEnv.WHATSAPP_VERIFY_TOKEN === "dummy-wa-verify", "api gets WHATSAPP_VERIFY_TOKEN", "missing WHATSAPP_VERIFY_TOKEN");
+chk(apiEnv.WHATSAPP_APP_SECRET === "dummy-wa-secret", "api gets WHATSAPP_APP_SECRET", "missing WHATSAPP_APP_SECRET");
+chk(apiEnv.WHATSAPP_ACCESS_TOKEN === "dummy-wa-token", "api gets WHATSAPP_ACCESS_TOKEN", "missing WHATSAPP_ACCESS_TOKEN");
+chk(apiEnv.WHATSAPP_PHONE_NUMBER_ID === "123456789012345", "api gets WHATSAPP_PHONE_NUMBER_ID", "missing WHATSAPP_PHONE_NUMBER_ID");
+chk(apiEnv.WHATSAPP_DISPLAY_NUMBER === "+212600000000", "api gets WHATSAPP_DISPLAY_NUMBER", "missing WHATSAPP_DISPLAY_NUMBER");
+chk(apiEnv.WHATSAPP_SALES_BOT === "on", "api gets WHATSAPP_SALES_BOT=on", `WHATSAPP_SALES_BOT=${apiEnv.WHATSAPP_SALES_BOT}`);
+chk(apiEnv.WHATSAPP_SALES_BOT_MAX_PER_DAY === "30", "api gets WHATSAPP_SALES_BOT_MAX_PER_DAY=30", `WHATSAPP_SALES_BOT_MAX_PER_DAY=${apiEnv.WHATSAPP_SALES_BOT_MAX_PER_DAY}`);
+chk(apiEnv.WHATSAPP_IP_MAX_PER_MIN === "300", "api gets WHATSAPP_IP_MAX_PER_MIN=300", `WHATSAPP_IP_MAX_PER_MIN=${apiEnv.WHATSAPP_IP_MAX_PER_MIN}`);
+chk(apiEnv.CLAMAV_HOST === "clamav", "api gets CLAMAV_HOST=clamav", `CLAMAV_HOST=${apiEnv.CLAMAV_HOST}`);
+chk(apiEnv.CLAMAV_PORT === "3310", "api gets CLAMAV_PORT=3310", `CLAMAV_PORT=${apiEnv.CLAMAV_PORT}`);
+chk(apiEnv.CLAMAV_TIMEOUT_MS === "10000", "api gets CLAMAV_TIMEOUT_MS=10000", `CLAMAV_TIMEOUT_MS=${apiEnv.CLAMAV_TIMEOUT_MS}`);
+chk(apiEnv.INBOX_PUBLIC_ALLOW_UNSCANNED === "off", "INBOX_PUBLIC_ALLOW_UNSCANNED defaults to off", `INBOX_PUBLIC_ALLOW_UNSCANNED=${apiEnv.INBOX_PUBLIC_ALLOW_UNSCANNED}`);
+for (const m of ok) console.log("ok   " + m);
+for (const m of bad) console.error("FAIL " + m);
+process.exit(bad.length ? 1 : 0);
+' || fail=1
+else
+  cat "$WORK/wa.err" >&2; bad "docker compose config rejected --profile clamav with WHATSAPP_WEBHOOK=on"
 fi
 [ "$fail" = 0 ] && echo "COMPOSE CHECK PASSED" || { echo "COMPOSE CHECK FAILED" >&2; exit 1; }
