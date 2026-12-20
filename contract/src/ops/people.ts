@@ -90,6 +90,8 @@ export const peopleUnlock = defineOp({
 /**
  * 0156. End a running TIMED lock early (a worker after 5 wrong PINs); the PIN is kept. Same limits as
  * people.unlock. A lock until unlocked (owner, admin) is people.unlock. Again = wasLocked false.
+ * 1580: + other_company (a person of two companies is Mosaid support's) and quota_exceeded (409: already 3 early
+ * unlocks of this person in 24 hours; wait for the lock to end or reset the PIN).
  */
 export const peopleUnlockNow = defineOp({
   name: 'people.unlock_now',

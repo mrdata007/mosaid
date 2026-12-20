@@ -404,6 +404,9 @@ for (const lang of LANGS) {
     await expect(page.getByRole('heading', { level: 1, name: 'FA-2026-0013' })).toBeVisible();
     await expect(page.getByText(t.deposit, { exact: true }).first()).toBeVisible();
     await expect(page.getByText('BC-2026-0087').first()).toBeVisible();
+    if (lang === 'ar') {
+      await expect(page.locator('.o-field__text').filter({ hasText: 'BC-2026-0087' }).first()).toHaveCSS('direction', 'rtl');
+    }
     await expect(page.locator('.o-lines__row')).toHaveCount(2);
     // T5 (1) the lines name the bon de commande; (4) both lines carry their TVA chip, 10 % as 20 %
     await expect(page.locator('.o-lines').first()).toContainText('sur le bon de commande BC-2026-0087');
@@ -538,6 +541,9 @@ for (const lang of LANGS) {
     await open(page, `/a/ventes/factures/${AV_DEP}`, lang);
     await expect(page.getByRole('heading', { level: 1, name: 'AV-2026-0001' })).toBeVisible();
     await expect(page.getByText('FA-2026-0013').first()).toBeVisible();
+    if (lang === 'ar') {
+      await expect(page.locator('.o-field__text').filter({ hasText: 'FA-2026-0013' }).first()).toHaveCSS('direction', 'rtl');
+    }
     await expectTotal(page, t.netRefund, '3 600,00');
     await expect(page.getByTestId('deposit-deductions')).toHaveCount(0);
     await expectNoSideways(page);

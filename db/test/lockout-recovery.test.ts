@@ -238,6 +238,59 @@ describe('0156 timed lock-out of a worker', () => {
   });
 });
 
+describe('1580 Débloquer maintenant: other company refused, 3 per person per 24 h', () => {
+  const unlockNow = async (c: UserCtx, user: string) =>
+    (await as<{ u: boolean }>(c, 'SELECT app.unlock_member_now($1) AS u', [user]))[0]!.u;
+
+  it('a worker of A who is also a worker of B: A may not lift his timed lock (other_company), it stays', async () => {
+    const w = await person(A);
+    await sql('INSERT INTO memberships (company_id, user_id, role_id) VALUES ($1, $2, $3)', [B.companyId, w, B.roleIds.worker]);
+    await fiveWrong(A, w);
+    const before = await sql<{ until: string | null }>('SELECT locked_until AS until FROM auth.credentials WHERE user_id = $1', [w]);
+    expect(before[0]!.until).not.toBeNull(); // a timed lock: the case unlock_member_now would lift
+    await expect(as(ctx(A, 'admin'), 'SELECT app.unlock_member_now($1)', [w])).rejects.toThrow('other_company');
+    await expect(as(ctx(A, 'owner'), 'SELECT app.unlock_member_now($1)', [w])).rejects.toThrow('other_company');
+    expect((await cred(w)).locked).toBe(true);
+  });
+
+  it('3 early unlocks of one person in 24 h, the 4th -> quota_exceeded (lock kept); others unaffected; 24 h later again', async () => {
+    const w = await person(A);
+    for (let i = 0; i < 3; i++) {
+      await fiveWrong(A, w);
+      expect(await unlockNow(ctx(A, 'admin'), w)).toBe(true);
+      expect((await cred(w)).locked).toBe(false);
+    }
+    await fiveWrong(A, w);
+    await expect(as(ctx(A, 'admin'), 'SELECT app.unlock_member_now($1)', [w])).rejects.toThrow('quota_exceeded');
+    // The cap is per person, not per admin: the owner is refused too; nothing was written.
+    await expect(as(ctx(A, 'owner'), 'SELECT app.unlock_member_now($1)', [w])).rejects.toThrow('quota_exceeded');
+    expect((await cred(w)).locked).toBe(true);
+    expect(
+      (await sql<{ n: number }>(`SELECT count(*)::int AS n FROM auth.events WHERE user_id = $1 AND kind = 'unlocked'`, [w]))[0]!.n,
+    ).toBe(3);
+
+    // Another worker of the same company is not touched by w's cap.
+    const w2 = await person(A);
+    await fiveWrong(A, w2);
+    expect(await unlockNow(ctx(A, 'admin'), w2)).toBe(true);
+
+    // Nothing running -> false, never quota_exceeded (as before 1580).
+    await expire(w);
+    expect(await unlockNow(ctx(A, 'admin'), w)).toBe(false);
+
+    // The window is a rolling 24 h: once the unlocks are older, an admin may unlock again.
+    await fiveWrong(A, w);
+    // (auth.events is append-only: the test moves the clock by lifting its guard for this one statement.)
+    await t.asAdmin(async (q) => {
+      await q('ALTER TABLE auth.events DISABLE TRIGGER events_immutable');
+      await q(`UPDATE auth.events SET at = at - interval '25 hours' WHERE user_id = $1 AND kind = 'unlocked'`, [w]);
+      await q('ALTER TABLE auth.events ENABLE TRIGGER events_immutable');
+    });
+    expect(await unlockNow(ctx(A, 'admin'), w)).toBe(true);
+    expect((await cred(w)).locked).toBe(false);
+  });
+});
+
 describe('0156 notices on every lock-out', () => {
   it('each owner and admin of the company gets one (not the locked person, not a worker, not company B)', async () => {
     const w = await person(A, 'worker', 'Karim Test');

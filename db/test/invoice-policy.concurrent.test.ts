@@ -185,7 +185,9 @@ describe.skipIf(!url)('two concurrent drafts on one order line (real Postgres)',
       const run = async (x: Db, sql: string, params: unknown[]) => {
         await x.exec('BEGIN');
         await x.exec('SET LOCAL ROLE app_user');
-        await x.query(`SELECT set_config('app.user_id', $1, true), set_config('app.company_id', $2, true)`, [C.co.userIds.office, C.co.companyId]);
+        // 1580: app.cancel_delivery_note is reached through its _once wrapper (PIN gate on a posted note): the operator's
+        // own tool, as db/src/testing.ts asUser does by default.
+        await x.query(`SELECT set_config('app.user_id', $1, true), set_config('app.company_id', $2, true), set_config('app.pin_operator', 'on', true)`, [C.co.userIds.office, C.co.companyId]);
         try {
           await x.query(sql, params);
           await x.exec('COMMIT');
@@ -197,7 +199,7 @@ describe.skipIf(!url)('two concurrent drafts on one order line (real Postgres)',
       };
       const [p, k] = await Promise.all([
         run(a, 'SELECT app.post_invoice($1, NULL)', [inv]),
-        run(b, `SELECT app.cancel_delivery_note($1, 'course')`, [dn]),
+        run(b, `SELECT app.cancel_delivery_note_once(NULL, $1, 'course')`, [dn]),
       ]);
       // exactly one wins; the loser gets its guard
       expect([p, k].filter((r) => r === 'ok')).toHaveLength(1);

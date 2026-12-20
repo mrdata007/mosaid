@@ -93,6 +93,7 @@
     "apply_failed": "Document lu, mais le résultat n'a pas pu être enregistré : à saisir à la main.",
     "hr_routed": "Document classé automatiquement dans le dossier RH protégé.",
     "hr_gate_unknown": "Texte illisible : confirmez qu'il ne s'agit pas d'un document RH avant toute lecture.",
+    "capture_review": "Document préparé par Capture : vérifiez et validez dans « Capture › À valider ».",
     "unknown": "À vérifier ({{code}})."
   },
   "upload": {

@@ -358,6 +358,19 @@ describe('Créer une facture: the Acompte choices', () => {
     expect(ar.factureForm.depositSubtitle).toBe('فاتورة دفعة مسبقة');
     expect(ar.factureForm.totals.net).toBe('الصافي للأداء:');
   });
+
+  it('correctsOf, depositOfOrder, and depositOfPercent lead with RLM and isolate LTR tokens with LRI/PDI (Western digits)', () => {
+    const f = ar.factureForm;
+    for (const key of ['correctsOf', 'depositOfOrder', 'depositOfPercent'] as const) {
+      const value = f[key];
+      expect(value.startsWith('\u200F'), `${key} must start with RLM so dir="auto" resolves RTL`).toBe(true);
+      expect(value).toContain('\u2066{{number}}\u2069');
+      expect(value).toContain('\u2066{{date}}\u2069');
+      expect(value).toContain('بتاريخ');
+      expect(value).not.toMatch(/[\u0660-\u0669\u06f0-\u06f9]/);
+    }
+    expect(f.depositOfPercent).toContain('\u2066{{rate}} %\u2069');
+  });
 });
 
 describe('1571: a deposit invoice on the Arabic screen', () => {

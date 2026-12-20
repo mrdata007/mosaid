@@ -163,7 +163,7 @@ it('keeps a transfer unmatched until the linked statement is in scope', async ()
 
 it('only includes the unapplied portion of an incoming transfer', async () => {
   const c = await fixture();
-  const invoice = await one(c, "SELECT app.add_customer_open_item($1,'PRIOR',9999,'2026-11-01','2026-11-05') AS id", [c.p.customer]);
+  const invoice = await one(c, "SELECT app.add_customer_open_item_once(gen_random_uuid(), $1,'PRIOR',9999,'2026-11-01','2026-11-05') AS id", [c.p.customer]);
   const transferId = await one(c, "SELECT app.record_customer_payment_once($1,$2,'transfer',15000,'2026-12-04',NULL,NULL,$3::jsonb) AS id",
     [randomUUID(), c.p.customer, JSON.stringify([{ document_id: invoice, amount_centimes: 9999 }])]);
   const r = await report(c, 'unallocated');

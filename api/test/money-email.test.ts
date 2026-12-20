@@ -69,7 +69,7 @@ async function list() {
 }
 async function openItem() {
   const invoiceId = await db.asUser(co.as('owner'), async q => (await q<{id: string}>(
-    'SELECT app.add_customer_open_item($1,$2,$3,app.today()-60,app.today()-5) AS id',
+    'SELECT app.add_customer_open_item_once(gen_random_uuid(), $1,$2,$3,app.today()-60,app.today()-5) AS id',
     [co.p.customer, randomUUID().slice(0, 8), 123456]))[0]!.id);
   const row = (await list()).rows.find(r => r.invoiceId === invoiceId)!;
   expect(row.action).toBe('allowed');

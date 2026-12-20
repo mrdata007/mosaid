@@ -570,7 +570,7 @@ describe('F22 opening reminders', () => {
     const due = addDaysIso(today, -15);
     const ref = 'TEST/2026/00041';
     const id = (await t.asUser(c.as('ventes'), (q) => q<{ id: string }>(
-      'SELECT app.add_customer_open_item($1, $2, 12550, $3, $4)::text AS id', [customer, ref, date, due],
+      'SELECT app.add_customer_open_item_once(gen_random_uuid(), $1, $2, 12550, $3, $4)::text AS id', [customer, ref, date, due],
     )))[0]!.id;
     await t.asUser(c.as('ventes'), (q) => q('SELECT app.set_customer_opening_balance($1, 50000, $2)', [c.p.customer, due]));
     const rows = await t.asUser(c.as('finance'), (q) => q<{ customer_id: string; invoices: unknown[] }>('SELECT customer_id, invoices FROM app.collection_queue()'));

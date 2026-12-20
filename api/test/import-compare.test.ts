@@ -216,7 +216,7 @@ describe('import-compare CLI: DB integration, cut-off accuracy, isolation, and r
     // Customer open items (Odoo opening before cut-off 2025-06-30)
     const openCust1 = (
       await t.asUser(ownerA, (q) =>
-        q<{ id: string }>(`SELECT app.add_customer_open_item($1, $2, $3, $4::date, $5::date)::text AS id`, [
+        q<{ id: string }>(`SELECT app.add_customer_open_item_once(gen_random_uuid(), $1, $2, $3, $4::date, $5::date)::text AS id`, [
           invA.p.customer,
           'ODOO/2025/0010',
           250000, // 2 500,00 MAD
@@ -249,13 +249,13 @@ describe('import-compare CLI: DB integration, cut-off accuracy, isolation, and r
 
     // Customer open item AFTER cut-off (2025-07-05) -> MUST BE EXCLUDED at cut-off 2025-06-30!
     await t.asUser(ownerA, (q) =>
-      q(`SELECT app.add_customer_open_item($1, $2, $3, $4::date, $5::date)`, [cust2, 'ODOO/2025/POST', 999900, '2025-07-05', '2025-08-05']),
+      q(`SELECT app.add_customer_open_item_once(gen_random_uuid(), $1, $2, $3, $4::date, $5::date)`, [cust2, 'ODOO/2025/POST', 999900, '2025-07-05', '2025-08-05']),
     );
 
     // Supplier open bills BEFORE cut-off
     const openSupp1 = (
       await t.asUser(ownerA, (q) =>
-        q<{ id: string }>(`SELECT app.add_supplier_open_item($1, $2, $3, $4, $5::date, $6::date)::text AS id`, [
+        q<{ id: string }>(`SELECT app.add_supplier_open_item_once(gen_random_uuid(), $1, $2, $3, $4, $5::date, $6::date)::text AS id`, [
           invA.p.supplier,
           'BILL/2025/0041',
           'SUP-INV-41',
@@ -276,7 +276,7 @@ describe('import-compare CLI: DB integration, cut-off accuracy, isolation, and r
 
     // Second supplier open bill BEFORE cut-off: 700,00 MAD
     await t.asUser(ownerA, (q) =>
-      q(`SELECT app.add_supplier_open_item($1, $2, $3, $4, $5::date, $6::date)`, [
+      q(`SELECT app.add_supplier_open_item_once(gen_random_uuid(), $1, $2, $3, $4, $5::date, $6::date)`, [
         supp2,
         'BILL/2025/0042',
         'SUP-INV-42',
@@ -287,7 +287,7 @@ describe('import-compare CLI: DB integration, cut-off accuracy, isolation, and r
     );
     // Supplier open bill AFTER cut-off (2025-07-04) -> MUST BE EXCLUDED at cut-off 2025-06-30!
     await t.asUser(ownerA, (q) =>
-      q(`SELECT app.add_supplier_open_item($1, $2, $3, $4, $5::date, $6::date)`, [
+      q(`SELECT app.add_supplier_open_item_once(gen_random_uuid(), $1, $2, $3, $4, $5::date, $6::date)`, [
         supp2,
         'BILL/2025/POST',
         'SUP-POST',
@@ -334,7 +334,7 @@ describe('import-compare CLI: DB integration, cut-off accuracy, isolation, and r
       )
     )[0]!.id;
     await t.asUser(ownerB, (q) =>
-      q(`SELECT app.add_customer_open_item($1, $2, $3, $4::date, $5::date)`, [custB, 'CO-B/001', 9999900, '2025-06-10', '2025-07-10']),
+      q(`SELECT app.add_customer_open_item_once(gen_random_uuid(), $1, $2, $3, $4::date, $5::date)`, [custB, 'CO-B/001', 9999900, '2025-06-10', '2025-07-10']),
     );
     await t.asUser(ownerB, (q) =>
       q(`INSERT INTO public.items (company_id, code, name, photo_path, base_unit_id) VALUES ($1, 'ONLY-B', 'Item B', 'placeholder:mock', $2)`, [
@@ -420,7 +420,7 @@ describe('import-compare CLI: DB integration, cut-off accuracy, isolation, and r
     // When nextNumber is set past imported opening refs (on a fresh company), CLI reports warning: null
     const invClean = await seedInvoicing(t, 'Gate1 Clean Seq Mock');
     await t.asUser(invClean.as('owner'), (q) =>
-      q(`SELECT app.add_customer_open_item($1, 'ODOO/2025/0042', 10000, '2025-06-01'::date, '2025-07-01'::date)`, [invClean.p.customer]),
+      q(`SELECT app.add_customer_open_item_once(gen_random_uuid(), $1, 'ODOO/2025/0042', 10000, '2025-06-01'::date, '2025-07-01'::date)`, [invClean.p.customer]),
     );
     await t.asUser(invClean.as('owner'), (q) => q(`SELECT app.set_invoice_start_number(2025, 43, 'invoice')`));
     const cleanReport = await runImportCompare(t.db, {

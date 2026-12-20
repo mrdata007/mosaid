@@ -21,6 +21,10 @@ export function sessionRunner(conn: Conn, ctx: SessionCtx): RunAsOwner {
       await conn.query(`SELECT set_config('app.user_id', $1, true)`, [ctx.userId]);
       await conn.query(`SELECT set_config('app.company_id', $1, true)`, [ctx.companyId]);
       await conn.query(`SELECT set_config('app.device_id', '', true)`);
+      // 1580: open invoices go through app.add_customer_open_item_once (its PIN gate). This tool is the operator's own,
+      // on the migration login (no session, no device): app._pin_operator lets it through only when that login is a
+      // superuser or bypasses RLS (as api/src/cli/seed-trades). Never possible for the API's login.
+      await conn.query(`SELECT set_config('app.pin_operator', 'on', true)`);
       const out = await fn(<R>(sql: string, params?: unknown[]) => conn.query<R>(sql, params));
       await conn.exec('COMMIT');
       return out;

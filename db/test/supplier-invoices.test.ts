@@ -199,7 +199,7 @@ describe('photo -> proposal -> confirm (item not received yet)', () => {
     await expect(confirm(c.as('admin'), s1)).rejects.toThrow('already_decided');
     // The receipt made by the invoice cannot be cancelled while the invoice stands.
     const r = (await t.asAdmin((q) => q<{ id: string }>('SELECT id::text FROM receipts WHERE company_id = $1', [c.co.companyId])))[0]!.id;
-    await expect(t.asUser(c.as('admin'), (q) => q(`SELECT app.cancel_receipt($1, 'x')`, [r]))).rejects.toThrow('document_linked');
+    await expect(t.asUser(c.as('admin'), (q) => q(`SELECT app.cancel_receipt_once(gen_random_uuid(), $1, 'x')`, [r]))).rejects.toThrow('document_linked');
   });
 
   it("same supplier, reference ' f-778 ' -> duplicate_document; same reference, other supplier -> fine", async () => {

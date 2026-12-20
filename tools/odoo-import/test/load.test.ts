@@ -282,7 +282,7 @@ describe('all-or-nothing per file, linking, cross-company isolation', () => {
     manualCustomer = (
       await t.asUser(ctx, (q) => q<{ id: string }>(`SELECT app.create_customer('Client Manuel B', 'photos/m.jpg', '{}'::jsonb)::text AS id`))
     )[0]!.id;
-    await t.asUser(ctx, (q) => q(`SELECT app.add_customer_open_item($1, 'INV/2025/00103', 100, '2025-03-10'::date)`, [manualCustomer]));
+    await t.asUser(ctx, (q) => q(`SELECT app.add_customer_open_item_once(gen_random_uuid(), $1, 'INV/2025/00103', 100, '2025-03-10'::date, NULL)`, [manualCustomer]));
   });
 
   it("A's owner cannot load into B (not a member) -> not_owner, B unchanged", async () => {

@@ -187,7 +187,7 @@ describe('cancel (12)', () => {
     const ret = await create(C.as('admin'), r.id, [{ receipt_line_id: r.lines[0], qty_base: 3 }]);
     await postR(C.as('admin'), ret);
     expect(await costs(C.cat.wood)).toEqual({ q: '0.000', v: '0' });
-    await expect(t.asUser(C.as('admin'), (q) => q(`SELECT app.cancel_receipt($1, 'x')`, [r.id]))).rejects.toThrow('document_linked');
+    await expect(t.asUser(C.as('admin'), (q) => q(`SELECT app.cancel_receipt_once(gen_random_uuid(), $1, 'x')`, [r.id]))).rejects.toThrow('document_linked');
     await cancelR(C.as('admin'), ret, 'renvoyé par erreur');
     expect(await costs(C.cat.wood)).toEqual(before);
     expect(await levelOf(t, C.cat.wood, C.cat.warehouse)).toBe('3.000');
@@ -196,7 +196,7 @@ describe('cancel (12)', () => {
     await expect(cancelR(C.as('admin'), ret, '  ')).rejects.toThrow('invalid_event');
     await expectStockInvariants(t, C.co.companyId);
     // Cancelled: the receipt may be cancelled again.
-    await t.asUser(C.as('admin'), (q) => q(`SELECT app.cancel_receipt($1, 'x')`, [r.id]));
+    await t.asUser(C.as('admin'), (q) => q(`SELECT app.cancel_receipt_once(gen_random_uuid(), $1, 'x')`, [r.id]));
   });
 
   it('posted returns are immutable for every role (15)', async () => {

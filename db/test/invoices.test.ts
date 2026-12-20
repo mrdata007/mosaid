@@ -343,7 +343,7 @@ describe('goods on an invoice', () => {
       'document_linked',
     );
     // An invoiced note cannot be cancelled.
-    await expect(t.asUser(c.as('office'), (q) => q(`SELECT app.cancel_delivery_note($1, 'x')`, [dn]))).rejects.toThrow('document_linked');
+    await expect(t.asUser(c.as('office'), (q) => q(`SELECT app.cancel_delivery_note_once(NULL, $1, 'x')`, [dn]))).rejects.toThrow('document_linked');
     // Posting needs no location: the goods already left with the note.
     const before = await level(c.chair);
     await postInvoice(t, c.as('office'), inv);

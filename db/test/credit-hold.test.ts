@@ -102,7 +102,7 @@ describe('0186 credit hold', () => {
     await expect(post(dnDraft)).rejects.toThrow(/credit_hold/);
     const st = await t.asAdmin((q) => q<{ status: string }>('SELECT status::text FROM delivery_notes WHERE id = $1', [dnDraft]));
     expect(st[0]!.status).toBe('draft');
-    await t.asUser(c.as('ventes'), (q) => q('SELECT app.cancel_delivery_note($1, $2)', [dnDraft, 'Client bloqué']));
+    await t.asUser(c.as('ventes'), (q) => q('SELECT app.cancel_delivery_note_once(NULL, $1, $2)', [dnDraft, 'Client bloqué']));
   });
 
   it('invoicing what was already delivered stays allowed', async () => {

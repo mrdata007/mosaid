@@ -1,0 +1,287 @@
+{
+  "app": "Capture",
+  "menu": {
+    "upload": "Capturer",
+    "review": "À valider"
+  },
+  "modes": {
+    "invoice": {
+      "label": "Facture / BL",
+      "sub": "Brouillon facture"
+    },
+    "receipt": {
+      "label": "Ticket / Reçu",
+      "sub": "Proposition de dépense"
+    },
+    "handwritten": {
+      "label": "Note manuscrite",
+      "sub": "Note ou suggestion"
+    },
+    "stock_photo": {
+      "label": "Photo de stock",
+      "sub": "Estimation de stock"
+    }
+  },
+  "upload": {
+    "title": "Capturer un document",
+    "eyebrow": "Mosaid IA · Capture rapide",
+    "heroTitle": "Capturez vos documents en quelques secondes",
+    "heroSub": "Choisissez le type de pièce puis prenez une photo ou importez un fichier PDF.",
+    "modeLegend": "Type de document",
+    "cameraBtn": "Prendre une photo",
+    "pickerBtn": "Choisir un fichier ou PDF",
+    "fileHint": "Images (JPEG, PNG, WebP) ou PDF · 5 Mo max par fichier",
+    "selectedFiles": "Pièces ajoutées ({{count}})",
+    "previewAlt": "Aperçu de {{name}}",
+    "pdfBadge": "PDF",
+    "removeFile": "Retirer {{name}}",
+    "noteLabel": "Note (facultatif)",
+    "notePlaceholder": "Ex. : carburant utilitaire Casablanca, étagère allée B…",
+    "calmNotice": "Rien n'est enregistré en comptabilité ni en stock sans votre validation.",
+    "reassurance": "Mosaid IA prépare — vous validez toujours avant enregistrement.",
+    "submit": "Envoyer vers « À valider »",
+    "submitting": "Envoi en cours…",
+    "sentTitle": "Document envoyé",
+    "sentBodyWaitingHr": "Votre document est en attente de vérification de sécurité avant lecture par Mosaid IA.",
+    "goToReview": "Ouvrir « À valider »",
+    "sendAnother": "Capturer une autre pièce"
+  },
+  "review": {
+    "title": "À valider",
+    "subtitle": "Relisez la pièce originale à côté des champs préparés par Mosaid IA.",
+    "newCapture": "Nouvelle capture",
+    "tabsLabel": "Filtres des captures",
+    "tabs": {
+      "to_validate": "À valider",
+      "waiting_hr": "En attente RH",
+      "done": "Traités"
+    },
+    "queueTitle": "Documents ({{count}})",
+    "empty": {
+      "to_validate": {
+        "title": "Aucun document à valider",
+        "body": "Tout est à jour. Capturez une facture, un reçu, une note ou une photo de stock pour démarrer."
+      },
+      "waiting_hr": {
+        "title": "Aucun document en attente RH",
+        "body": "Les photos sans confirmation préalable apparaissent ici avant toute lecture."
+      },
+      "done": {
+        "title": "Aucun document traité",
+        "body": "Les pièces approuvées ou rejetées seront archivées ici."
+      }
+    },
+    "selectPrompt": "Sélectionnez un document dans la liste pour le vérifier.",
+    "lowConfidenceBadge": "À vérifier",
+    "lowConfidenceSummary_one": "{{count}} champ à vérifier",
+    "lowConfidenceSummary_other": "{{count}} champs à vérifier",
+    "status": {
+      "needs_check": "À valider",
+      "proposed": "À valider",
+      "waiting_hr": "En attente RH",
+      "hr_check": "Vérification de sécurité",
+      "approved": "Approuvé",
+      "drafted": "Brouillon créé",
+      "rejected": "Rejeté",
+      "reading": "Lecture en cours",
+      "not_read": "Non lu",
+      "done": "Traité"
+    },
+    "viewer": {
+      "title": "Document original",
+      "zoomIn": "Agrandir",
+      "zoomOut": "Réduire",
+      "zoomReset": "Taille normale",
+      "zoomPct": "{{pct}} %",
+      "page": "Page {{n}} / {{total}}",
+      "prevPage": "Page précédente",
+      "nextPage": "Page suivante",
+      "prevGlyph": "‹",
+      "nextGlyph": "›",
+      "openExternal": "Ouvrir",
+      "noPreview": "Aperçu indisponible pour ce fichier.",
+      "pdfTitle": "Aperçu PDF page {{n}}",
+      "imgAlt": "Document capturé page {{n}}"
+    },
+    "waitingHr": {
+      "title": "Vérification RH requise avant lecture",
+      "body": "Par précaution, Mosaid IA n'a pas encore lu ce document. Confirmez qu'il ne contient aucun élément de paie ou de ressources humaines pour lancer l'extraction.",
+      "pendingTitle": "Vérification de sécurité en cours",
+      "pendingBody": "Ce document passe d'abord par la vérification RH automatique avant toute lecture par Mosaid IA. Aucune action n'est requise pour le moment.",
+      "confirmBtn": "Confirmer hors RH et lancer la lecture",
+      "confirming": "Confirmation…",
+      "submitterNote": "Une personne habilitée doit confirmer que ce document ne concerne pas les RH avant la lecture.",
+      "confirmedToast": "Document confirmé hors RH. La lecture par Mosaid IA est lancée."
+    },
+    "restricted": {
+      "title": "Champs masqués",
+      "body": "Votre compte permet de suivre le statut de cet envoi, mais pas d'en consulter le détail."
+    },
+    "reading": {
+      "title": "Lecture par Mosaid IA en cours...",
+      "body": "Patientez quelques instants. Les champs à vérifier apparaîtront ici dès que l'extraction sera terminée."
+    },
+    "notRead": {
+      "title": "Document non lu",
+      "body": "Mosaid IA n'a pas pu lire ce document. Ouvrez-le dans la Boîte de réception pour le vérifier ou relancer la lecture."
+    },
+    "receipt": {
+      "sectionTitle": "Détails du ticket / reçu",
+      "detectedTitle": "Informations détectées (lecture seule)",
+      "detectedHint": "Ces détails sont affichés à titre de référence uniquement. Seuls les champs modifiables ci-dessous sont enregistrés dans la proposition de dépense.",
+      "editableTitle": "Champs de la proposition de dépense",
+      "merchant": "Commerçant",
+      "date": "Date",
+      "ht": "Montant HT (DH)",
+      "vat": "TVA (DH)",
+      "vatRate": "Taux TVA (%)",
+      "ttc": "Total TTC (DH)",
+      "ice": "ICE (15 chiffres)",
+      "category": "Catégorie suggérée",
+      "note": "Note pour la dépense",
+      "linesTitle": "Lignes relevées",
+      "notice": "L'approbation crée une proposition de dépense à confirmer ensuite en Finance avec votre code PIN. Aucun mouvement de caisse n'est effectué ici.",
+      "approveLabel": "Approuver (créer proposition de dépense)",
+      "approvedLink": "Voir les dépenses en Finance"
+    },
+    "stock": {
+      "sectionTitle": "Estimation visuelle de stock",
+      "location": "Emplacement",
+      "defaultUnit": "unités",
+      "units": {
+        "cartons": "cartons",
+        "seaux": "seaux"
+      },
+      "rangeDisplay": "environ {{estimate}} {{unit}} (entre {{min}} et {{max}})",
+      "labelField": "Article",
+      "unitField": "Unité",
+      "estimateField": "Estimation",
+      "minField": "Minimum",
+      "maxField": "Maximum",
+      "rangeError": "Vérifiez l'ordre des valeurs : minimum ≤ estimation ≤ maximum.",
+      "addItem": "Ajouter un article",
+      "removeItem": "Retirer",
+      "notice": "L'approbation enregistre uniquement une suggestion de comptage. Aucun mouvement de stock ni aucune modification de quantité n'est effectué.",
+      "approveLabel": "Approuver (enregistrer suggestion)"
+    },
+    "handwritten": {
+      "sectionTitle": "Contenu manuscrit",
+      "titleField": "Titre",
+      "dateField": "Date",
+      "noteText": "Texte relevé",
+      "linesTitle": "Lignes détectées",
+      "lineText": "Texte",
+      "lineQty": "Qté",
+      "lineUnit": "Unité",
+      "lineAmount": "Prix (DH)",
+      "addLine": "Ajouter une ligne",
+      "removeLine": "Retirer",
+      "targetLegend": "Que souhaitez-vous enregistrer ?",
+      "targetNote": "Enregistrer comme note",
+      "targetNoteSub": "Conserve le texte et les lignes pour suivi interne.",
+      "targetStock": "Enregistrer comme suggestion de stock",
+      "targetStockSub": "Enregistre une suggestion uniquement, sans mouvement de stock.",
+      "notice": "Mosaid IA ne garantit pas la lecture parfaite d'une écriture manuscrite. Vérifiez chaque ligne avant d'approuver.",
+      "approveLabel": "Approuver"
+    },
+    "invoice": {
+      "sectionTitle": "Facture / bon de livraison fournisseur",
+      "supplier": "Fournisseur détecté",
+      "number": "Numéro de pièce",
+      "date": "Date",
+      "ht": "Total HT",
+      "vat": "TVA",
+      "ttc": "Total TTC",
+      "ice": "ICE",
+      "notice": "Ce bouton crée uniquement un brouillon de facture fournisseur (lié au bon de commande le cas échéant). Rien n'est comptabilisé automatiquement.",
+      "createDraftBtn": "Créer brouillon facture fournisseur",
+      "creatingDraft": "Création du brouillon…",
+      "draftCreated": "Brouillon de facture fournisseur créé.",
+      "openDraft": "Ouvrir le brouillon",
+      "warningTitle": "Point à vérifier",
+      "reasons": {
+        "no_supplier": "Fournisseur non encore reconnu dans vos fiches. Vérifiez-le dans la Boîte de réception ou créez le brouillon.",
+        "partner_suggested": "Un fournisseur proche a été suggéré. Vérifiez la correspondance avant de valider le brouillon.",
+        "low_confidence": "Certains champs ont été lus avec une confiance limitée. Relisez la pièce originale.",
+        "duplicate": "Cette pièce ressemble à un document déjà présent dans la Boîte de réception.",
+        "duplicate_ref": "Ce numéro de facture existe peut-être déjà pour ce fournisseur.",
+        "bad_reading": "La lecture est incomplète. Vérifiez les montants et la date sur la pièce originale.",
+        "unreadable": "Le document est difficilement lisible. Vérifiez la pièce originale dans la Boîte de réception.",
+        "capture_review": "Relisez les champs extraits avant de créer le brouillon de facture fournisseur."
+      },
+      "reasonFallback": "Vérification demandée ({{code}})."
+    },
+    "actions": {
+      "approve": "Approuver",
+      "approving": "Validation…",
+      "reject": "Rejeter",
+      "rejecting": "Rejet…",
+      "approvedToast": "Document approuvé.",
+      "rejectedToast": "Document rejeté.",
+      "openInbox": "Ouvrir dans Boîte de réception",
+      "decidedAt": "Traité le {{date}}",
+      "linkedExpense": "Proposition de dépense créée",
+      "linkedBill": "Brouillon facture fournisseur créé",
+      "savedNote": "Note enregistrée",
+      "savedSuggestion": "Suggestion de stock enregistrée (aucun mouvement)"
+    },
+    "confirmReject": {
+      "title": "Rejeter ce document ?",
+      "body": "La pièce passera dans l'onglet « Traités » comme rejetée. Aucune écriture ne sera créée.",
+      "confirm": "Rejeter",
+      "cancel": "Annuler"
+    }
+  },
+  "settings": {
+    "sectionTitle": "Mosaid Capture",
+    "title": "Activer Capture pour la société",
+    "description": "Permet à votre équipe de photographier factures, reçus, notes manuscrites et stocks. Mosaid IA prépare des propositions ; rien n'est enregistré sans validation humaine.",
+    "enabled": "Activée",
+    "disabled": "Désactivée",
+    "ownerOnly": "Seul le propriétaire de la société peut activer ou désactiver Capture.",
+    "openCapture": "Ouvrir Capture",
+    "savedOn": "Capture est activée pour votre société.",
+    "savedOff": "Capture est désactivée pour votre société.",
+    "error": "Impossible de modifier ce réglage pour le moment.",
+    "accuracy": {
+      "title": "Suivi de précision Mosaid IA",
+      "subtitle": "Compare les propositions initiales de Mosaid IA aux pièces validées ou rejetées par votre équipe.",
+      "windowLabel": "Période de suivi",
+      "window30": "30\u00a0j",
+      "windowAll": "Tout",
+      "loading": "Chargement des indicateurs…",
+      "invoicesTitle": "Factures fournisseurs",
+      "totalTitle": "Total Capture",
+      "unchangedLabel": "Sans modification",
+      "pct": "{{pct}}\u00a0%",
+      "emptyPct": "—",
+      "decidedCount_zero": "{{count}} traitée",
+      "decidedCount_one": "{{count}} traitée",
+      "decidedCount_other": "{{count}} traitées",
+      "approvedUnchanged": "Approuvées sans modification",
+      "approvedEdited": "Modifiées avant validation",
+      "rejected": "Rejetées",
+      "pendingDraft": "Brouillons en attente"
+    }
+  },
+  "errors": {
+    "captureOff": "Capture est désactivée pour votre société.",
+    "quotaExceeded": "Vous avez atteint la limite temporaire d'envois. Réessayez un peu plus tard.",
+    "alreadyDecided": "Ce document a déjà été traité. La liste a été actualisée.",
+    "notReady": "Ce document est encore en cours de lecture. Patientez quelques instants avant de valider.",
+    "forbidden": "Vous n'avez pas l'autorisation d'effectuer cette action.",
+    "forbiddenRole": "Votre rôle ne permet pas d'effectuer cette action.",
+    "invalidInput": "Certains champs ne sont pas valides. Vérifiez votre saisie et réessayez.",
+    "network": "Connexion interrompue. Vos modifications sont conservées — vous pouvez réessayer.",
+    "heicUnsupported": "Le format HEIC / HEIF n'est pas pris en charge. Exportez la photo en JPEG, PNG ou WebP (ou PDF).",
+    "invalidFile": "Format non pris en charge. Utilisez une image (JPEG, PNG, WebP) ou un PDF.",
+    "tooLarge": "Ce fichier dépasse encore la taille maximale de 5 Mo après réduction.",
+    "noFile": "Ajoutez au moins une photo ou un PDF avant d'envoyer.",
+    "tooManyFiles": "Vous pouvez envoyer jusqu'à 10 fichiers par capture.",
+    "invalidAmount": "Vérifiez les montants saisis (chiffres uniquement, TTC obligatoire).",
+    "invalidQty": "Vérifiez les quantités saisies (chiffres positifs uniquement).",
+    "emptyStockItems": "Ajoutez au moins un article avant d'approuver.",
+    "invalidRange": "Vérifiez les fourchettes : minimum ≤ estimation ≤ maximum.",
+    "generic": "Une erreur s'est produite. Vos modifications sont conservées — veuillez réessayer."
+  }
+}

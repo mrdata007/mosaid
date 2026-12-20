@@ -297,7 +297,7 @@ describe('customer statement', () => {
 
   it('shows the original invoice number (opening_ref) on imported opening invoices and null on lump opening balances', async () => {
     const c1 = await fresh();
-    await val(c1.as('ventes'), `SELECT app.add_customer_open_item($1, 'F-2025-0042', 125000, '2025-03-04', '2025-04-04') AS v`, [c1.p.customer]);
+    await val(c1.as('ventes'), `SELECT app.add_customer_open_item_once(gen_random_uuid(), $1, 'F-2025-0042', 125000, '2025-03-04', '2025-04-04') AS v`, [c1.p.customer]);
     const st1 = await val<{
       openingCentimes: number;
       closingCentimes: number;

@@ -295,7 +295,7 @@ describe('refusals', () => {
     const invCancel = await draftInvoice(oCancel, 10, oCancel.line);
     await postInvoice(invCancel);
     const cnDraft = await creditNote(invCancel, 3, 'stock');
-    await t.asUser(c.as('ventes'), (q) => q('SELECT app.cancel_delivery_note($1, $2)', [dCancel.dn, 'erreur']));
+    await t.asUser(c.as('ventes'), (q) => q('SELECT app.cancel_delivery_note_once(NULL, $1, $2)', [dCancel.dn, 'erreur']));
     await expect(t.asUser(c.as('office'), (q) => q('SELECT app.post_credit_note($1)', [cnDraft]))).rejects.toThrow('over_credit');
   });
 
@@ -411,11 +411,11 @@ describe('stock', () => {
   it('a posted note with a posted return cannot be cancelled (document_linked)', async () => {
     const d = await deliver(null, 3);
     await returnNow(d, 1);
-    await expect(t.asUser(c.as('ventes'), (q) => q('SELECT app.cancel_delivery_note($1, $2)', [d.dn, 'erreur']))).rejects.toThrow('document_linked');
+    await expect(t.asUser(c.as('ventes'), (q) => q('SELECT app.cancel_delivery_note_once(NULL, $1, $2)', [d.dn, 'erreur']))).rejects.toThrow('document_linked');
     // a draft return does not block it
     const e = await deliver(null, 3);
     await createBr(e.dn, [{ delivery_note_line_id: e.dnl, qty: 1 }]);
-    await t.asUser(c.as('ventes'), (q) => q('SELECT app.cancel_delivery_note($1, $2)', [e.dn, 'erreur']));
+    await t.asUser(c.as('ventes'), (q) => q('SELECT app.cancel_delivery_note_once(NULL, $1, $2)', [e.dn, 'erreur']));
   });
 });
 

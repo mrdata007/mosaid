@@ -28,6 +28,7 @@ let master: MasterKey;
 
 const OWNER_TOK = 'cap-http-owner';
 const VIEW_ONLY_TOK = 'cap-http-view-only';
+const SUBMIT_ONLY_TOK = 'cap-http-submit-only';
 const jpeg = () => Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from(`HTTP-${randomUUID()}\n`)]);
 const admin = <T extends Record<string, unknown>>(sql: string, params: unknown[] = []) =>
   t.asAdmin((q) => q<T>(sql, params));
@@ -89,12 +90,29 @@ beforeAll(async () => {
     viewerRoleId,
   ]);
 
+  // Create a dedicated user whose role holds ONLY inbox.submit (NO inbox.view).
+  const submitterUserId = randomUUID();
+  const submitterRoleId = randomUUID();
+  await admin(`INSERT INTO public.users (id, display_name) VALUES ($1, 'Envoi Seul')`, [submitterUserId]);
+  await admin(`INSERT INTO public.company_roles (id, company_id, name) VALUES ($1, $2, 'Envoi capture')`, [submitterRoleId, C.co.companyId]);
+  await admin(
+    `INSERT INTO public.role_permissions (company_id, role_id, permission_code)
+     VALUES ($1, $2, 'inbox.submit')`,
+    [C.co.companyId, submitterRoleId],
+  );
+  await admin(`INSERT INTO public.memberships (company_id, user_id, role_id) VALUES ($1, $2, $3)`, [
+    C.co.companyId,
+    submitterUserId,
+    submitterRoleId,
+  ]);
+
   dir = mkdtempSync(join(tmpdir(), 'mosaid-cap-http-'));
   master = parseMasterKey(randomBytes(32).toString('base64'), 'cap-http')!;
   pool = poolFor(t, 4);
   const sessions: Record<string, { userId: string; companyId: string; deviceId: string; pinVerifiedAt: Date }> = {
     [OWNER_TOK]: { userId: C.co.userIds.owner, companyId: C.co.companyId, deviceId: C.co.deviceId, pinVerifiedAt: new Date() },
     [VIEW_ONLY_TOK]: { userId: viewerUserId, companyId: C.co.companyId, deviceId: C.co.deviceId, pinVerifiedAt: new Date() },
+    [SUBMIT_ONLY_TOK]: { userId: submitterUserId, companyId: C.co.companyId, deviceId: C.co.deviceId, pinVerifiedAt: new Date() },
   };
   app = buildServer({ db: pool, config: testConfig({ logLevel: 'error', filesDir: dir, filesMasterKey: master }), sessions: fakeSessions(sessions) });
   await app.ready();
@@ -182,5 +200,26 @@ describe('capture HTTP endpoints', () => {
     const done = await op('capture.list', OWNER_TOK, { filter: 'done' });
     expect(done.status, JSON.stringify(done.body)).toBe(200);
     expect((done.body.data as { id: string; linkedExpenseId: string }[]).find((r) => r.id === id)?.linkedExpenseId).toBe(expId);
+  });
+
+  it('POST /v1/op/capture.accuracy: 200 for owner and inbox.view, 403 for inbox.submit-only', async () => {
+    const ownerRes = await op('capture.accuracy', OWNER_TOK, { days: 30 });
+    expect(ownerRes.status, JSON.stringify(ownerRes.body)).toBe(200);
+    expect(ownerRes.body.data).toMatchObject({
+      windowDays: 30,
+      supplierInvoices: expect.objectContaining({ approvedUnchanged: 0, approvedEdited: 0, rejected: 0, pendingDraft: 0, totalDecided: 0, unchangedPct: null }),
+      byMode: {
+        receipt: expect.objectContaining({ approvedUnchanged: 0, approvedEdited: 0, rejected: 0, pendingDraft: 1, totalDecided: 0, unchangedPct: null }),
+      },
+      total: expect.objectContaining({ approvedUnchanged: 0, approvedEdited: 0, rejected: 0, pendingDraft: 1, totalDecided: 0, unchangedPct: null }),
+    });
+
+    const viewRes = await op('capture.accuracy', VIEW_ONLY_TOK, {});
+    expect(viewRes.status, JSON.stringify(viewRes.body)).toBe(200);
+    expect(viewRes.body.data).toMatchObject({ windowDays: null });
+
+    const submitRes = await op('capture.accuracy', SUBMIT_ONLY_TOK, { days: 30 });
+    expect(submitRes.status).toBe(403);
+    expect(submitRes.body.code).toBe('forbidden_role');
   });
 });

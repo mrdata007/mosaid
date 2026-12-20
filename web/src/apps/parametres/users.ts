@@ -141,7 +141,12 @@ export function personActions(p: Person | null): FormAction<Person>[] {
         primary: true,
         confirm: { titleKey: k('actions.unlockNowTitle'), bodyKey: k('actions.unlockNowBody'), values: (x) => ({ name: x.displayName }) },
         run: (c, x) => c.callOp(peopleUnlockNow, { userId: x.userId }),
-        errorKeys: { owner_transfer_pending: k('errors.ownerTransferPending') },
+        // 1580: a person of two companies is Mosaid support's; at most 3 early unlocks per person in 24 hours.
+        errorKeys: {
+          owner_transfer_pending: k('errors.ownerTransferPending'),
+          other_company: k('errors.otherCompany'),
+          quota_exceeded: k('errors.unlockNowLimit'),
+        },
       });
     else if (p.locked) out.push({ id: 'unlock', labelKey: k('actions.unlock'), needs: MANAGE, dialog: UnlockDialog, primary: true });
     else if (p.hasPin) out.push({ id: 'reset', labelKey: k('actions.reset'), needs: MANAGE, dialog: ResetPinDialog });

@@ -303,7 +303,7 @@ describe('advances (D7 b)', () => {
 describe('old invoices and old bills (D7 c)', () => {
   it('open item 60000 from before the start paid in April: with ledger_opening_vat 10000 -> April collected 10000 at the typed rate', async () => {
     const A = await fresh({ on: false });
-    const inv = await val<string>(A.as('office'), `SELECT app.add_customer_open_item($1, 'OLD-1', 60000, '2025-03-20'::date, '2025-04-20'::date)::text AS v`, [A.p.customer]);
+    const inv = await val<string>(A.as('office'), `SELECT app.add_customer_open_item_once(gen_random_uuid(), $1, 'OLD-1', 60000, '2025-03-20'::date, '2025-04-20'::date)::text AS v`, [A.p.customer]);
     await ledgerOn(t, A.co.companyId, '2025-04-01');
     await val(owner(A), 'SELECT app.set_opening_vat_once($1, $2, $3, 10000, 2000)::text AS v', [randomUUID(), 'invoice', inv]);
     await custPay(A, 'transfer', 60000, '2025-04-12', { allocs: [{ document_id: inv, amount_centimes: 60000 }] });
@@ -316,7 +316,7 @@ describe('old invoices and old bills (D7 c)', () => {
 
   it('without ledger_opening_vat: 10000 at the default rate, flag opening_vat_unconfirmed; bad typed values and wrong documents are refused; frozen after the declaration', async () => {
     const A = await fresh({ on: false });
-    const inv = await val<string>(A.as('office'), `SELECT app.add_customer_open_item($1, 'OLD-2', 60000, '2025-03-20'::date, '2025-04-20'::date)::text AS v`, [A.p.customer]);
+    const inv = await val<string>(A.as('office'), `SELECT app.add_customer_open_item_once(gen_random_uuid(), $1, 'OLD-2', 60000, '2025-03-20'::date, '2025-04-20'::date)::text AS v`, [A.p.customer]);
     await ledgerOn(t, A.co.companyId, '2025-04-01');
     await custPay(A, 'transfer', 60000, '2025-04-12', { allocs: [{ document_id: inv, amount_centimes: 60000 }] });
     const apr = await figs(A, 2025, 4);
@@ -343,8 +343,8 @@ describe('old invoices and old bills (D7 c)', () => {
 
   it('old supplier bill (opening item) paid after the start: with ledger_opening_vat 8000 -> deductible 8000; without it -> 0, flagged', async () => {
     const A = await fresh({ on: false });
-    const typed = await val<string>(A.as('achats'), `SELECT app.add_supplier_open_item($1, 'OB-1', 'F-OLD-1', 48000, '2025-03-10'::date, '2025-04-10'::date)::text AS v`, [A.p.supplier]);
-    const untyped = await val<string>(A.as('achats'), `SELECT app.add_supplier_open_item($1, 'OB-2', 'F-OLD-2', 36000, '2025-03-12'::date, '2025-04-10'::date)::text AS v`, [A.p.supplier]);
+    const typed = await val<string>(A.as('achats'), `SELECT app.add_supplier_open_item_once(gen_random_uuid(), $1, 'OB-1', 'F-OLD-1', 48000, '2025-03-10'::date, '2025-04-10'::date)::text AS v`, [A.p.supplier]);
+    const untyped = await val<string>(A.as('achats'), `SELECT app.add_supplier_open_item_once(gen_random_uuid(), $1, 'OB-2', 'F-OLD-2', 36000, '2025-03-12'::date, '2025-04-10'::date)::text AS v`, [A.p.supplier]);
     await ledgerOn(t, A.co.companyId, '2025-04-01');
     await val(owner(A), 'SELECT app.set_opening_vat_once($1, $2, $3, 8000, 2000)::text AS v', [randomUUID(), 'supplier_invoice', typed]);
     await suppPay(A, 'transfer', 48000, '2025-04-12', { allocs: [{ document_id: typed, amount_centimes: 48000 }] });

@@ -232,7 +232,7 @@ describe('receipts against a PO (basis ttc)', () => {
     const wh = c.as('magasin');
     const r = await draft(wh, crypto.randomUUID(), B.companyId, [{ item_id: crypto.randomUUID(), qty: 2 }]);
     expect(await header(r)).toMatchObject({ status: 'draft', needs_check: true, check_reason: 'no_supplier' });
-    await t.asUser(c.as('admin'), (q) => q(`SELECT app.cancel_receipt($1, 'erreur')`, [r]));
+    await t.asUser(c.as('admin'), (q) => q(`SELECT app.cancel_receipt_once(gen_random_uuid(), $1, 'erreur')`, [r]));
   });
 
   it('admin posts -> number 1; receipt +6 / 72000 / VAT 12000, no project; po_remaining 4', async () => {
@@ -279,8 +279,8 @@ describe('receipts against a PO (basis ttc)', () => {
   });
 
   it('cancel_receipt -> reversal -6 / -72000, status cancelled, level back; twice -> already_decided', async () => {
-    await expect(t.asUser(c.as('admin'), (q) => q(`SELECT app.cancel_receipt($1, ' ')`, [r1]))).rejects.toThrow('invalid_event');
-    await t.asUser(c.as('admin'), (q) => q(`SELECT app.cancel_receipt($1, 'mauvais fournisseur')`, [r1]));
+    await expect(t.asUser(c.as('admin'), (q) => q(`SELECT app.cancel_receipt_once(gen_random_uuid(), $1, ' ')`, [r1]))).rejects.toThrow('invalid_event');
+    await t.asUser(c.as('admin'), (q) => q(`SELECT app.cancel_receipt_once(gen_random_uuid(), $1, 'mauvais fournisseur')`, [r1]));
     const h = await t.asAdmin((q) =>
       q<{ status: string; reason: string; number: number }>('SELECT status::text, cancel_reason AS reason, number FROM receipts WHERE id = $1', [r1]),
     );
@@ -291,7 +291,7 @@ describe('receipts against a PO (basis ttc)', () => {
       ['reversal', '-6.000', -72000],
     ]);
     expect(await level(c.cat.wood, c.cat.warehouse)).toBe('4.000');
-    await expect(t.asUser(c.as('admin'), (q) => q(`SELECT app.cancel_receipt($1, 'x')`, [r1]))).rejects.toThrow('already_decided');
+    await expect(t.asUser(c.as('admin'), (q) => q(`SELECT app.cancel_receipt_once(gen_random_uuid(), $1, 'x')`, [r1]))).rejects.toThrow('already_decided');
     const rem = await val<string>(c.as('admin'), 'SELECT remaining_qty_base::text AS v FROM app.po_remaining($1)', [po]);
     expect(rem).toBe('10.000');
   });
@@ -383,7 +383,7 @@ describe('receipts: basis ht, prices, batches, units, dates', () => {
     const bAdmin = { userId: B.userIds.admin, companyId: B.companyId };
     expect((await t.asUser(bAdmin, (q) => q('SELECT id FROM receipts WHERE id = $1', [r]))).length).toBe(0);
     await expect(updateDraft(bAdmin, r, {}, null)).rejects.toThrow('not_found');
-    await expect(t.asUser(bAdmin, (q) => q(`SELECT app.cancel_receipt($1, 'x')`, [r]))).rejects.toThrow('not_found');
+    await expect(t.asUser(bAdmin, (q) => q(`SELECT app.cancel_receipt_once(gen_random_uuid(), $1, 'x')`, [r]))).rejects.toThrow('not_found');
     await expect(t.asUser(bAdmin, (q) => q('SELECT * FROM app.po_remaining($1)', [r]))).rejects.toThrow('not_found');
   });
 

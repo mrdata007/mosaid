@@ -8,6 +8,7 @@ import { useLocation } from 'react-router';
 import type { ApiFailure } from '../api/errors';
 import { opKey, useApiClient, useOp } from '../api/query';
 import { APPS, planLockedToken, type ActionDef, type AppDef, type LabelKey, type ViewType } from '../apps/registry';
+import { captureStatus } from '@erp/contract';
 import { usePlan } from '../plan/context';
 import { i18n } from '../i18n';
 import { ErrorState, Loading } from '../views/states/states';
@@ -54,7 +55,7 @@ function planTokens(tier: string | undefined): string[] {
 /** The permission codes of a granted set (without the shell's plan tokens). */
 export function codeCount(granted: ReadonlySet<string>): number {
   let n = 0;
-  for (const c of granted) if (!c.startsWith('plan-locked:') && !c.startsWith('finance:')) n++;
+  for (const c of granted) if (!c.startsWith('plan-locked:') && !c.startsWith('finance:') && c !== 'capture-enabled') n++;
   return n;
 }
 
@@ -164,9 +165,14 @@ export function LegacyPermissions({ children }: { children: ReactNode }) {
   if (eligible && !access.isPaused && !access.isError && access.data?.enabled) {
     for (const [name, on] of Object.entries(access.data)) if (on) extra.push('finance:' + name);
   }
+  // Capture (Slice 1B): nav entry shown only when capture.status().on === true.
+  const canSeeCapture = !showStubs() && (granted.has('inbox.submit') || granted.has('inbox.view'));
+  const cap = useOp(captureStatus, {}, { enabled: canSeeCapture, retry: false });
+  if (canSeeCapture && !cap.isPaused && !cap.isError && cap.data?.on) extra.push('capture-enabled');
   const key = extra.join(',');
   const merged = useMemo(() => (key ? new Set([...granted, ...key.split(',')]) : granted), [granted, key]);
   if (appId === 'finance' && eligible && access.isPending && !access.isPaused) return <Loading />;
+  if (appId === 'capture' && canSeeCapture && cap.isPending && !cap.isPaused) return <Loading />;
   return (
     <LegacyContext.Provider value={legacy}>
       <LegacyPendingContext.Provider value={q.isLoading}>
