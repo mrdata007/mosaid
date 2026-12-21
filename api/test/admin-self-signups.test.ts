@@ -84,6 +84,27 @@ describe('GET /admin/v1/self-signups', () => {
     expect(r.status).toBe(200);
     expect(r.body).toEqual({ total: 0, rows: [] });
   });
+
+  it('1590: returns ice: null cleanly for a signup submitted without ICE', async () => {
+    seq += 1;
+    const id = randomUUID();
+    await t.db.query(
+      `INSERT INTO auth.self_signups (id, company_name, ice, trade, city, owner_name, owner_email, owner_phone, token_hash, expires_at, status)
+       VALUES ($1, $2, NULL, 'services', 'Rabat', $3, $4, $5, $6, now() + interval '1 day', 'pending')`,
+      [
+        id,
+        `No ICE ${seq} SARL`,
+        `Owner ${seq}`,
+        `noice.${seq}@route-test.ma`,
+        `+2126${String(30000000 + seq)}`,
+        createHash('sha256').update(randomBytes(16)).digest('hex'),
+      ],
+    );
+    const r = await call(A.app, 'GET', '/admin/v1/self-signups?status=pending', { cookie: lect });
+    expect(r.status).toBe(200);
+    const rows = r.body.rows as { id: string; ice: string | null }[];
+    expect(rows.find((x) => x.id === id)).toMatchObject({ id, ice: null });
+  });
 });
 
 describe('POST block / reject', () => {
