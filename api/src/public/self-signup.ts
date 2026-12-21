@@ -53,11 +53,23 @@ const AcceptedCgu = z
 export const SelfSignupSchema = z
   .object({
     entreprise: cleanLine(2, 120),
+    // 1590: ICE is optional on the public form ("Je le donnerai plus tard"); required before first posted invoice.
     ice: z
       .string()
       .max(40)
-      .transform((v) => normalizeDigits(v).replace(/\s+/g, ''))
-      .pipe(z.string().regex(/^[0-9]{15}$/).refine((s) => !/^([0-9])\1{14}$/.test(s))),
+      .optional()
+      .transform((v) => {
+        if (v === undefined) return null;
+        const clean = normalizeDigits(v).replace(/\s+/g, '');
+        return clean === '' ? null : clean;
+      })
+      .pipe(
+        z
+          .string()
+          .regex(/^[0-9]{15}$/)
+          .refine((s) => !/^([0-9])\1{14}$/.test(s))
+          .nullable(),
+      ),
     metier: z.enum(DEMO_TRADES),
     ville: cleanLine(1, 80),
     nom_complet: cleanLine(1, 80),

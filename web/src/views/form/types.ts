@@ -106,6 +106,8 @@ export interface LineColumn<L> {
   useLineOptions?: (line: L) => Option[] | undefined;
   /** Absent = always shown; 'show' / 'hide' = in the lines' optional-columns menu, shown / hidden by default (V-48 / I-103). */
   optional?: 'show' | 'hide';
+  /** S4: optional hook returning a short suffix appended to the column header (e.g. 'TTC' or 'HT' in FR and AR). */
+  useHeaderSuffix?: (draft?: unknown) => string | null;
   /** Hook: this cell is read-only for this line (e.g. the lot of an item without lot tracking). */
   useReadOnly?: (line: L) => boolean;
   /** Hook: a warning on this cell (orange, with this sentence as its title), e.g. a net under the proposed price; null = none. */
@@ -270,6 +272,10 @@ export interface PreviewDef<R> {
   /** The server's mark on the PDF (contract DRAFT_MARK / CANCELLED_MARK), or null. */
   mark: (rec: R) => 'draft' | 'cancelled' | null;
   customer: (rec: R) => string;
+  /** S5: partner id and invoice id (if any) so Aperçu loads the same legal details / snapshots as the PDF. */
+  partnerId?: (rec: R) => string | null;
+  invoiceId?: (rec: R) => string | null;
+  pricesIncludeVat?: (rec: R) => boolean | undefined;
   dates: (rec: R) => { labelKey: LabelKey; date: string | null }[];
   lines: (rec: R) => PreviewLine[];
   /** Accepter et signer / Refuser on the customer page: a quote waiting for an answer (stubs: no portal). */

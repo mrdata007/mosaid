@@ -205,6 +205,7 @@
   },
   "actions": {
     "createDraft": "Créer le brouillon",
+    "manualBill": "Créer la facture fournisseur à la main",
     "openBill": "Ouvrir la facture",
     "openReceipt": "Ouvrir la réception",
     "reclassify": "Reclasser",

@@ -919,7 +919,7 @@ export function supplierFormDef(base: FormDef<never, CustomerDraft>): FormDef<Su
     duplicate: duplicatePartner,
     save: saveSupplier,
     saveErrorKeys: { ...shared.saveErrorKeys, arf_change_reason_required: 'compta:supplierCertificate.reasonRequired' },
-    savedKey: (d, rec) => (!rec ? 'ventes:clientForm.createdToChecker' : touchesLegal(changedFields(d, rec as never)) ? 'ventes:clientForm.savedToChecker' : null),
+    savedKey: (d, rec) => (!rec ? 'compta:supplierForm.createdToChecker' : touchesLegal(changedFields(d, rec as never)) ? 'compta:supplierForm.savedToChecker' : null),
     gear(r) {
       if (!r) return [];
       return partnerGear(r, (c, x) => c.callOp(suppliersUpdate, { supplierId: x.id, fields: { active: !r.active } }));

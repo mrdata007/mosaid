@@ -236,6 +236,22 @@
   margin: 0;
 }
 
+.o-portal__legal,
+.o-portal__partner-legal {
+  font-size: var(--mo-text-sm);
+  color: var(--o-color-muted);
+  line-height: 1.45;
+}
+
+.o-portal__legal p {
+  margin: 0;
+}
+
+.o-portal__legal {
+  margin-block-start: var(--mo-s-1);
+  margin-block-end: var(--mo-s-4);
+}
+
 .o-portal__lines {
   inline-size: 100%;
   border-collapse: collapse;

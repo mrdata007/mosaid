@@ -5,7 +5,7 @@
 // no number, as its PDF does. J12 was never captured: this page is Mosaid's own layout (no gate 1 / 2).
 // The views catalogue first (i18n/index.ts): this engine's chunk loads it.
 import '../../i18n/ns/views';
-import { CANCELLED_MARK, DRAFT_MARK, meCompany } from '@erp/contract';
+import { CANCELLED_MARK, companyPreviewLegal, DRAFT_MARK, meCompany, partyOf } from '@erp/contract';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router';
@@ -59,14 +59,66 @@ function PreviewScreen({ form, recordId }: { form: AnyForm; recordId: string }) 
 }
 
 function PreviewBody({ form, rec, formPath }: { form: AnyForm; rec: unknown; formPath: string }) {
-  const { t } = useTranslation('views');
+  const { t, i18n } = useTranslation('views');
   const label = useLabel();
   const session = useSession();
   const location = useLocation();
+  const def = form.preview!;
+  const lang = i18n.dir() === 'rtl' ? 'ar' : 'fr';
   const company = useOp(meCompany, {});
+  const partnerId = def.partnerId?.(rec) ?? null;
+  const invoiceId = def.invoiceId?.(rec) ?? null;
+  const kind = def.pdf === 'purchase_order' ? 'purchase' : 'sale';
+  const legal = useOp(
+    companyPreviewLegal,
+    { kind, partnerId, invoiceId },
+    { enabled: true, retry: false },
+  );
+  const seller = legal.data?.seller ?? null;
+  const partner = legal.data?.partner ?? null;
+  const sellerFallback = legal.data?.companyName || company.data?.name || '';
+  const sellerParty = seller
+    ? partyOf(
+        {
+          legal_name: seller.legalName ?? null,
+          legal_form: seller.legalForm ?? null,
+          capital: seller.capital ?? null,
+          ice: seller.ice ?? null,
+          if: seller.if ?? null,
+          rc: seller.rc ?? null,
+          trade_register_city: seller.tradeRegisterCity ?? null,
+          patente: seller.patente ?? null,
+          cnss: seller.cnss ?? null,
+          address: seller.address ?? null,
+          city: seller.city ?? null,
+          phone: seller.phone ?? null,
+          email: seller.email ?? null,
+        },
+        sellerFallback,
+        lang,
+      )
+    : { name: sellerFallback, lines: [] };
+  const partnerFallback = partner?.name || def.customer(rec);
+  const partnerParty = partner
+    ? partyOf(
+        {
+          legal_name: partner.legalName ?? null,
+          ice: partner.ice ?? null,
+          if: partner.if ?? null,
+          rc: partner.rc ?? null,
+          patente: partner.patente ?? null,
+          address: partner.address ?? null,
+          city: partner.city ?? null,
+          phone: partner.phone ?? null,
+        },
+        partnerFallback,
+        lang,
+      )
+    : { name: partnerFallback, lines: [] };
+  const inclusive = def.pricesIncludeVat?.(rec) ?? company.data?.pricesIncludeVat;
+  const priceBasis = inclusive === undefined ? null : inclusive ? 'TTC' : 'HT';
   const [failure, setFailure] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
-  const def = form.preview!;
   const doc = label(typeof def.docKey === 'function' ? def.docKey(rec) : def.docKey);
   const number = def.number(rec);
   const mark = def.mark(rec);
@@ -140,12 +192,28 @@ function PreviewBody({ form, rec, formPath }: { form: AnyForm; rec: unknown; for
               {mark === 'draft' ? DRAFT_MARK : CANCELLED_MARK}
             </p>
           )}
-          <p className="o-portal__company">{company.data?.name ?? ''}</p>
+          <p className="o-portal__company">{sellerParty.name}</p>
+          {sellerParty.lines.length > 0 && (
+            <div className="o-portal__legal" data-testid="preview-seller-legal">
+              {sellerParty.lines.map((line, idx) => (
+                <p key={idx}><bdi>{line}</bdi></p>
+              ))}
+            </div>
+          )}
           <h1 className="o-portal__title">{number ? <>{doc} <bdi className="o-portal__number">{number}</bdi></> : doc}</h1>
           <dl className="o-portal__info">
             <div>
               <dt>{def.partyKey ? label(def.partyKey) : t('preview.customer')}</dt>
-              <dd>{def.customer(rec)}</dd>
+              <dd>
+                <div>{partnerParty.name}</div>
+                {partnerParty.lines.length > 0 && (
+                  <div className="o-portal__partner-legal" data-testid="preview-partner-legal">
+                    {partnerParty.lines.map((line, idx) => (
+                      <div key={idx}><bdi>{line}</bdi></div>
+                    ))}
+                  </div>
+                )}
+              </dd>
             </div>
             {def.dates(rec).map((d) => (
               <div key={d.labelKey}>
@@ -168,7 +236,7 @@ function PreviewBody({ form, rec, formPath }: { form: AnyForm; rec: unknown; for
                         {t('preview.line.qty')}
                       </th>
                       <th role="columnheader" scope="col" className="o-portal__num">
-                        {t('preview.line.price')}
+                        {priceBasis ? `${t('preview.line.price')} ${priceBasis}` : t('preview.line.price')}
                       </th>
                       {hasDiscount && (
                         <th role="columnheader" scope="col" className="o-portal__num">
@@ -191,7 +259,7 @@ function PreviewBody({ form, rec, formPath }: { form: AnyForm; rec: unknown; for
                         <tr role="row" key={l.key}>
                           <td role="cell">{l.description}</td>
                           <td role="cell" className="o-portal__num" data-label={t('preview.line.qty')}>{qtyInput(l.qty)}</td>
-                          <td role="cell" className="o-portal__num" data-label={t('preview.line.price')}>{shownPrice === null ? null : <Money centimes={shownPrice} />}</td>
+                          <td role="cell" className="o-portal__num" data-label={priceBasis ? `${t('preview.line.price')} ${priceBasis}` : t('preview.line.price')}>{shownPrice === null ? null : <Money centimes={shownPrice} />}</td>
                           {hasDiscount && (
                             <td role="cell" className="o-portal__num" data-label={t('preview.line.discount')}>
                               {discounted ? t('preview.discountRate', { rate: qtyInput(String(l.discountBp! / 100)) }) : '—'}

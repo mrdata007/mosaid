@@ -5,6 +5,7 @@ import {
   companyCostBasisSwitchPreview,
   companyAckInvoicingNotice,
   companyLegalGet,
+  companyPreviewLegal,
   companySetLegalDetails,
   companySetInvoiceNumberFormat,
   companySetInvoiceStartNumber,
@@ -69,7 +70,7 @@ export const CORE_ENTRIES = [
   }),
   registerOp(meCompany, {
     sql: `SELECT c.id::text AS id, c.name, c.invoicing_live, c.lock_confirmed_orders, app.company_prices_include_vat() AS prices_include_vat,
-                 c.invoice_number_format, app.is_owner() AS is_owner, c.construction_pack,
+                 c.invoice_number_format, app.is_owner() AS is_owner, app.is_sole_checker() AS sole_checker, c.construction_pack,
                  app.recovery_numbering_notice() AS recovery_numbering_notice,
                  app.payroll_enabled() AS payroll_enabled, app.payroll_in_plan() AS payroll_available,
                  app.cash_forecast_enabled() AS cash_forecast,
@@ -91,6 +92,7 @@ export const CORE_ENTRIES = [
         lockConfirmedOrders: r.lock_confirmed_orders === true,
         invoiceNumberFormat: String(r.invoice_number_format),
         isOwner: r.is_owner === true,
+        soleChecker: r.sole_checker === true,
         constructionPack: r.construction_pack === true,
         payrollEnabled: r.payroll_enabled === true,
         payrollAvailable: r.payroll_available === true,
@@ -313,6 +315,13 @@ export const CORE_ENTRIES = [
     },
   }),
   // 0424: the locked modules with records, and the caller's codes there (read-only entry of the web).
+  // S5: in-app Aperçu letterhead & partner legal details, matching the server PDF (1591).
+  registerOp(companyPreviewLegal, {
+    sql: `SELECT app.company_preview_legal($1, $2, $3) AS v`,
+    params: (i) => [i.kind, i.partnerId, i.invoiceId],
+    guard: { anyOf: ['sales.view', 'purchases.view'] },
+    map: (rows) => rows[0]?.v as never,
+  }),
   registerOp(planLegacy, {
     sql: `SELECT m.module, m.codes FROM app.plan_legacy_modules() m`,
     params: () => [],

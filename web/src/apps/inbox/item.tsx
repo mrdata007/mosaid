@@ -488,6 +488,11 @@ export function ItemForm({ itemId, crumbs, onOpen, onBack }: { itemId: string; c
                 {t('actions.createDraft')}
               </button>
             )}
+            {!acts.createDraft && !acts.openLinked && !item.linkedId && item.class === 'supplier_invoice' && item.hrGate !== 'hr' && item.status !== 'rejected' && item.status !== 'done' && granted.has('purchases.draft') && (
+              <button type="button" className="o-btn o-btn--primary" onClick={() => void navigate('/a/comptabilite/factures-fournisseurs/new')}>
+                {t('actions.manualBill')}
+              </button>
+            )}
             {acts.openLinked && item.linkedId && (
               <button type="button" className="o-btn o-btn--primary" onClick={() => void navigate(linkedPath(acts.openLinked!, item.linkedId!))}>
                 {t(acts.openLinked === 'bill' ? 'actions.openBill' : 'actions.openReceipt')}

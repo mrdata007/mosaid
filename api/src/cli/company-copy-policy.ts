@@ -74,6 +74,8 @@ export const skippedTables = {
     'ai_usage',
     'app.ai_credit_holds',
     'app.ai_credit_ledger',
+    // 1588: one-time backfill audit ledger for exact undo; never copied into a cloned company.
+    'migration_1588_added_units',
   ],
   // 1391 (paid subscriptions): what a company owes and paid RISMA (plan choice, payments, their invoices) belongs to the live
   // company only; a test copy never inherits a payment or an invoice (its paid_until / grace_until are nulled in

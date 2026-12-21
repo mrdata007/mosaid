@@ -466,7 +466,7 @@ describe('V5 screens', () => {
     expect(screen.queryByRole('columnheader', { name: 'Prix catalogue' })).toBeNull();
     const heads = screen.getAllByRole('columnheader').map((h) => h.textContent?.trim());
     expect(heads.indexOf('Prix avant remise')).toBeLessThan(heads.indexOf('Rem. %'));
-    expect(heads.indexOf('Rem. %')).toBeLessThan(heads.indexOf('Prix'));
+    expect(heads.indexOf('Rem. %')).toBeLessThan(heads.indexOf('Prix HT'));
     const row = screen.getByRole('textbox', { name: 'Prix 1' }).closest('tr')!;
     expect(screen.getByRole('textbox', { name: 'Prix 1' })).toHaveValue('30,00');
     expect(within(row).getByText('33,33')).toBeInTheDocument();

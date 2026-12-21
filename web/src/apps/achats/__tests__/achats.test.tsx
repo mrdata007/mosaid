@@ -622,7 +622,7 @@ describe('screens', () => {
   it('the request form: Odoo columns, the older typed line read only with its note, totals from the server', async () => {
     renderAt(`/a/achats/demandes/${FORM_POS.draft}`);
     await screen.findByRole('textbox', { name: 'Prix unitaire 1' });
-    for (const h of ['Produit', 'Description', 'Quantité', 'Unité', 'Prix unitaire', 'TVA', 'Sous-total']) expect(screen.getByRole('columnheader', { name: h })).toBeInTheDocument();
+    for (const h of ['Produit', 'Description', 'Quantité', 'Unité', 'Prix unitaire HT', 'TVA', 'Sous-total']) expect(screen.getByRole('columnheader', { name: h })).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'Prix unitaire 1' })).toHaveValue('2000,00');
     expect(screen.queryByRole('textbox', { name: 'Prix unitaire 2' })).toBeNull();
     expect(screen.queryByRole('textbox', { name: 'Quantité 2' })).toBeNull();

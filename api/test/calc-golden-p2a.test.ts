@@ -145,8 +145,8 @@ describe('golden files, phase 2a templates (public sources, to the centime)', ()
     // one quote line per trade at a price per m²: 228 750 / 7,2 = 317,71 -> 7,2 x 317,71 = 2 287,51; 351 875 / 20 = 175,94 -> 3 518,80
     const { p, q } = await quoteAndCheck(id);
     expect(p.lines.map((l) => [l.description, l.qty, l.listUnitPriceCentimes, l.htCentimes])).toEqual([
-      ['Carrelage (m²)', '7.200', 31771, 228751],
-      ['Faux plafond (m²)', '20.000', 17594, 351880],
+      ['Carrelage', '7.200', 31771, 228751],
+      ['Faux plafond', '20.000', 17594, 351880],
     ]);
     expect([p.basePriceCentimes, p.htCentimes, p.vatCentimes, p.ttcCentimes]).toEqual([580625, 580631, 116126, 696757]);
     expect(q).toMatchObject({ est: '464500', margin: 2000 });
@@ -176,7 +176,7 @@ describe('golden files, phase 2a templates (public sources, to the centime)', ()
     expect(byLabel(e, 'Échafaudage (jours)')).toMatchObject({ state: 'inactive', costMissing: false });
     expect([e.costCentimes, e.priceCentimes]).toEqual([232000, 290000]);
     const { p, q } = await quoteAndCheck(id);
-    expect(p.lines).toEqual([expect.objectContaining({ description: 'Travaux de peinture, fourniture et pose (m²)', qty: '25.000', listUnitPriceCentimes: 11600, htCentimes: 290000 })]);
+    expect(p.lines).toEqual([expect.objectContaining({ description: 'Travaux de peinture, fourniture et pose', qty: '25.000', listUnitPriceCentimes: 11600, htCentimes: 290000 })]);
     expect([p.basePriceCentimes, p.htCentimes, p.vatCentimes, p.ttcCentimes]).toEqual([290000, 290000, 58000, 348000]);
     expect(q).toMatchObject({ est: '232000', margin: 2000 });
   });

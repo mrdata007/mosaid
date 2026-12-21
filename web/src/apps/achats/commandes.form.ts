@@ -33,7 +33,7 @@ import { purchasePicker } from '../PurchaseQuickCreate';
 import { itemPickSource } from '../items-pick';
 import { withEvent } from './events';
 import { suppliers } from '../comptabilite/fournisseurs';
-import { useSalesVatLineOptions, useSalesVatOptions, useUnitOptions } from '../ventes/devis.form';
+import { usePriceBasisLabel, useSalesVatLineOptions, useSalesVatOptions, useUnitOptions } from '../ventes/devis.form';
 import { BILL_PATH, listWith, NEEDS, recordPath } from '../ventes/links';
 import type { LabelKey } from '../registry';
 import { BILLING_STATUS, poNumber, RECEIPT_STATUS } from './commandes.list';
@@ -72,6 +72,7 @@ export interface PoLineDraft {
 }
 
 export interface PoDraft {
+  pricesIncludeVat?: boolean;
   /** Made when a new order opens: keys its purchase_orders.create event id (one order per new form). */
   seed: string;
   supplier: Option | null;
@@ -86,6 +87,7 @@ const newKey = () => `po-new-${++seq}`;
 export function poDraft(rec: PurchaseOrder | null, seed: () => string = () => crypto.randomUUID()): PoDraft {
   if (!rec) return { seed: seed(), supplier: null, supplierRef: '', expectedDate: null, lines: [] };
   return {
+    pricesIncludeVat: rec.pricesIncludeVat,
     seed: rec.id,
     supplier: { value: rec.supplierId, label: rec.supplierName },
     supplierRef: rec.supplierRef ?? '',
@@ -456,7 +458,7 @@ export const PO_FORM: FormDef<PurchaseOrder, PoDraft, PoLineDraft> = {
       { id: 'received', labelKey: k('line.received'), widget: 'number', width: 70, get: (l) => (l.received === null ? '' : qtyInput(l.received)), useDisplay: receivedText, useMark: overText },
       { id: 'billed', labelKey: k('line.billed'), widget: 'number', width: 70, get: (l) => (l.billed === null ? '' : qtyInput(l.billed)) },
       { id: 'unit', labelKey: k('line.unit'), widget: 'selection', width: 80, get: (l) => l.unitId, set: (l, v) => edited(l, { unitId: (v as string | null) ?? null }), useOptions: useUnitOptions },
-      { id: 'price', labelKey: k('line.price'), widget: 'money', nonnegativePrice: true, width: 110, get: (l) => l.price, set: (l, v) => edited(l, { price: String(v) }) },
+      { id: 'price', labelKey: k('line.price'), widget: 'money', nonnegativePrice: true, width: 110, useHeaderSuffix: usePriceBasisLabel, get: (l) => l.price, set: (l, v) => edited(l, { price: String(v) }) },
       { id: 'vat', labelKey: k('line.taxes'), widget: 'selection', width: 110, get: (l) => l.vatRateBp, set: (l, v) => edited(l, { vatRateBp: (v as string | null) ?? null }),
         // VAT 2026: a purchase order / price request is dated today: only 0 / 10 / 20 % (a saved line keeps its rate)
         useOptions: useSalesVatOptions, useLineOptions: useSalesVatLineOptions },
@@ -471,6 +473,8 @@ export const PO_FORM: FormDef<PurchaseOrder, PoDraft, PoLineDraft> = {
     number: (r) => r.displayNumber,
     mark: (r) => (r.status === 'draft' ? 'draft' : r.status === 'cancelled' ? 'cancelled' : null),
     customer: (r) => r.supplierName,
+    partnerId: (r) => r.supplierId,
+    pricesIncludeVat: (r) => r.pricesIncludeVat,
     dates: (r) => [
       { labelKey: k('fields.orderDate'), date: r.orderDate },
       { labelKey: k('fields.expectedDate'), date: r.expectedDate },

@@ -2410,5 +2410,9 @@
     "supplierPaymentsHelp": "Enregistrez un règlement depuis une facture fournisseur ou cliquez sur « Nouveau ».",
     "customerPaymentsTitle": "Aucun paiement client",
     "customerPaymentsHelp": "Enregistrez un encaissement depuis une facture client ou cliquez sur « Nouveau »."
+  },
+  "supplierForm": {
+    "createdToChecker": "Fournisseur créé. Ses informations sont envoyées au Vérificateur pour vérification.",
+    "savedToChecker": "Enregistré. Les informations légales du fournisseur sont envoyées au Vérificateur pour vérification."
   }
 }
