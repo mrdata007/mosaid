@@ -161,6 +161,7 @@ describe('0038 auth: who can touch what', () => {
       'device_secrets',
       'enrolments',
       'events',
+      'guide_leads', // 1591: leads of the free guide 2027 (personal data; SECURITY DEFINER functions only)
       'oauth_clients',
       'oauth_codes',
       'oauth_requests',
