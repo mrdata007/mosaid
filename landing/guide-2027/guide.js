@@ -1,7 +1,9 @@
 // Free guide 2027 ad landing pages (guide-2027/index.html FR, ar.html AR). First-party file, no inline script (site CSP).
 // 1) Copies utm_source / utm_medium / utm_campaign / utm_content (and ?source=) of the page address into the hidden fields.
-// 2) Checks the fields (same rules as the API: api/src/public/guide-leads.ts), then posts the form with fetch
-//    (form-urlencoded, Accept: application/json, no cookies: a simple CORS request) to /v1/public/guide-leads.
+// 2) Gets a form token (GET /v1/public/guide-leads/token) when the page opens: the API takes it from 3 seconds to
+//    30 minutes after, once. Checks the fields (same rules as the API: api/src/public/guide-leads.ts), then posts the
+//    form with fetch (form-urlencoded, Accept: application/json, no cookies: a simple CORS request). Token refused
+//    (form_expired): a new token, 3 seconds, one more try.
 // 3) Success (one neutral answer for every accepted form): the form is replaced by "Vérifiez votre boîte e-mail".
 //    Errors in plain words next to the field. Without JavaScript the browser posts the same form and the API answers
 //    303 back to #envoye / #erreur (shown with CSS :target).
@@ -25,24 +27,26 @@
 
   const T = {
     fr: {
-      prenom: 'Écrivez votre prénom.',
-      email: 'Cette adresse e-mail ne semble pas valide. Exemple : prenom@entreprise.ma',
+      prenom: 'Écrivez votre prénom : lettres seulement (pas de chiffre ni de lien), 40 caractères au plus.',
+      email: 'Cette adresse e-mail ne semble pas valide. Exemple : prenom@entreprise.ma',
       secteur: 'Choisissez votre secteur.',
       consentement: 'Cochez la case pour recevoir le guide.',
       fix: 'Merci de corriger les champs indiqués.',
       sending: 'Envoi en cours…',
       rate: 'Trop d’essais depuis votre connexion. Réessayez dans une heure.',
+      expired: 'La page a expiré. Rechargez-la puis réessayez.',
       off: 'Le guide n’est pas encore disponible. Réessayez plus tard ou écrivez-nous à contact@mosaid.ma.',
       down: 'Impossible de joindre le serveur pour le moment. Vérifiez votre connexion et réessayez.',
     },
     ar: {
-      prenom: 'اكتب اسمك الشخصي.',
+      prenom: 'اكتب اسمك الشخصي: حروف فقط (بدون أرقام أو روابط)، 40 حرفاً على الأكثر.',
       email: 'يبدو أن هذا البريد الإلكتروني غير صحيح. مثال: prenom@entreprise.ma',
       secteur: 'اختر قطاعك.',
       consentement: 'ضع علامة في الخانة لتتوصل بالدليل.',
       fix: 'المرجو تصحيح الخانات المشار إليها.',
       sending: 'جارٍ الإرسال…',
       rate: 'محاولات كثيرة من اتصالك. أعد المحاولة بعد ساعة.',
+      expired: 'انتهت صلاحية الصفحة. أعد تحميلها ثم حاول مجدداً.',
       off: 'الدليل غير متاح بعد. أعد المحاولة لاحقاً أو راسلنا على contact@mosaid.ma.',
       down: 'تعذّر الاتصال بالخادم حالياً. تحقّق من اتصالك وأعد المحاولة.',
     },
@@ -58,6 +62,40 @@
   const src = clean(params.get('source'), 60);
   const srcEl = form.querySelector('input[name="source"]');
   if (srcEl && src) srcEl.value = src;
+
+  // 2) form token: fetched once the page opens, renewed when older than 25 minutes or refused.
+  const MIN_AGE = 3_000;
+  const MAX_AGE = 25 * 60_000;
+  let token = null;
+  let tokenAt = 0;
+  const getToken = async () => {
+    try {
+      const res = await fetch(`${apiBase}/v1/public/guide-leads/token`, { headers: { accept: 'application/json' }, credentials: 'omit' });
+      if (res.status === 404) return 'off';
+      if (!res.ok) return null;
+      const j = await res.json().catch(() => ({}));
+      if (typeof j.token !== 'string') return null;
+      token = j.token;
+      tokenAt = Date.now();
+      return 'ok';
+    } catch {
+      return null;
+    }
+  };
+  const tokenReady = getToken();
+  const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+  /** A usable token, waiting out the 3 seconds if needed; 'off' when the form is closed; null when unreachable. */
+  const freshToken = async (renew) => {
+    const first = await tokenReady;
+    if (first === 'off') return 'off';
+    if (renew || !token || Date.now() - tokenAt > MAX_AGE) {
+      const r = await getToken();
+      if (r !== 'ok') return r;
+    }
+    const wait = tokenAt + MIN_AGE - Date.now();
+    if (wait > 0) await sleep(wait);
+    return token;
+  };
 
   const FIELDS = ['prenom', 'email', 'secteur', 'consentement'];
   const setErr = (name, text) => {
@@ -92,18 +130,21 @@
   }
 
   const EMAIL = /^[^\s@<>()[\]",;:\\]+@[^\s@<>()[\]",;:\\]+\.[a-z]{2,}$/;
+  // Same rule as the API (mail/brevo-guide.ts validFirstName): letters, spaces, ' and -, 1 to 40, one letter at least.
+  const NAME = /^[A-Za-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u024F\u0621-\u063A\u0641-\u065F\u0670-\u06D3\u0640 '\u2019-]{1,40}$/u;
+  const LETTER = /[A-Za-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u024F\u0621-\u063A\u0641-\u064A\u0671-\u06D3]/u;
 
   form.addEventListener('submit', async (ev) => {
     ev.preventDefault();
     clearErrs();
     const fd = new FormData(form);
-    const prenom = String(fd.get('prenom') || '').trim();
+    const prenom = String(fd.get('prenom') || '').trim().replace(/\s+/g, ' ');
     const email = String(fd.get('email') || '').trim().toLowerCase();
     const secteur = String(fd.get('secteur') || '');
     const consent = form.querySelector('#g-consent')?.checked === true;
 
     let ok = true;
-    if (prenom.length < 1 || prenom.length > 60) { setErr('prenom', T.prenom); ok = false; }
+    if (!NAME.test(prenom) || !LETTER.test(prenom)) { setErr('prenom', T.prenom); ok = false; }
     if (!EMAIL.test(email) || email.length > 254 || email.includes('..')) { setErr('email', T.email); ok = false; }
     if (!secteur) { setErr('secteur', T.secteur); ok = false; }
     if (!consent) { setErr('consentement', T.consentement); ok = false; }
@@ -129,12 +170,23 @@
         const v = String(fd.get(name) || '');
         if (v) body.set(name, v);
       }
-      const res = await fetch(`${apiBase}/v1/public/guide-leads`, {
-        method: 'POST',
-        headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' },
-        body: body.toString(),
-        credentials: 'omit',
-      });
+      let res = null;
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        const jeton = await freshToken(attempt > 0);
+        if (jeton === 'off') { say(T.off, true); return; }
+        if (!jeton) { say(T.down, true); return; }
+        body.set('jeton', jeton);
+        token = null; // a token is good once
+        res = await fetch(`${apiBase}/v1/public/guide-leads`, {
+          method: 'POST',
+          headers: { 'content-type': 'application/x-www-form-urlencoded', accept: 'application/json' },
+          body: body.toString(),
+          credentials: 'omit',
+        });
+        if (res.status !== 400) break;
+        const j = await res.clone().json().catch(() => ({}));
+        if (j.code !== 'form_expired') break;
+      }
       if (res.ok) {
         form.reset();
         form.hidden = true;
@@ -150,7 +202,9 @@
         say(T.off, true);
       } else {
         const j = await res.json().catch(() => ({}));
-        if (Array.isArray(j.fields) && j.fields.length > 0) {
+        if (j.code === 'form_expired') {
+          say(T.expired, true);
+        } else if (Array.isArray(j.fields) && j.fields.length > 0) {
           for (const f of j.fields) if (FIELDS.includes(f)) setErr(f, T[f]);
           say(T.fix, true);
           focusFirstBad();

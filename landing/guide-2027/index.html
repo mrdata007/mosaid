@@ -14,7 +14,7 @@
 <link rel="preload" href="../fonts/archivo-latin-var.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="../styles.css?v=2037bb75">
 <link rel="stylesheet" href="guide.css?v=a6785676">
-<script src="guide.js?v=5363ee70" defer></script>
+<script src="guide.js?v=86babb72" defer></script>
 </head>
 <body class="gd">
 <a class="skip" href="#main">Aller au contenu</a>
@@ -56,7 +56,7 @@
         <p>Rien reçu ? Regardez aussi dans les courriers indésirables (spam).</p>
       </div>
       <div id="erreur" class="gd-box gd-box--err gd-target" role="alert">
-        <p>Le formulaire n’a pas pu être envoyé. Vérifiez votre prénom, votre e-mail et votre secteur, cochez la case, puis réessayez.</p>
+        <p>Le formulaire n’a pas pu être envoyé. Vérifiez votre prénom, votre e-mail et votre secteur, cochez la case, puis réessayez. Ce formulaire a besoin de JavaScript : activez-le dans votre navigateur si besoin.</p>
       </div>
 
       <div id="gd-done" class="gd-box gd-box--ok" role="status" tabindex="-1" hidden>
@@ -76,7 +76,7 @@
 
         <label class="fld" for="g-prenom">
           <span class="fld__l">Prénom</span>
-          <input id="g-prenom" name="prenom" autocomplete="given-name" required maxlength="60" aria-describedby="err-prenom">
+          <input id="g-prenom" name="prenom" autocomplete="given-name" required maxlength="40" aria-describedby="err-prenom">
           <span class="err" id="err-prenom"></span>
         </label>
 

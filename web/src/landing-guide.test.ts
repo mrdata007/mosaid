@@ -5,7 +5,7 @@
 // the POST body, the success state, and the error answers. The site has no test runner of its own.
 import { readFileSync } from 'node:fs';
 import { join, resolve } from 'node:path';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const LANDING = resolve(__dirname, '../../landing');
 const read = (f: string) => readFileSync(join(LANDING, f), 'utf8');
@@ -72,6 +72,7 @@ describe.each(['guide-2027/merci/index.html', 'guide-2027/merci/ar.html'] as con
   it('links the PDF and the 7-day trial', () => {
     const html = read(page);
     expect(html).toContain('href="/guide-2027-fr.pdf"');
+    if (page.endsWith('ar.html')) expect(html).toContain('النسخة الحالية من الدليل بالفرنسية، والنسخة العربية في الطريق.');
     expect(html).toMatch(/href="\.\.\/\.\.\/inscription\/(ar\.html)?\?source=guide-2027"/);
   });
 });
@@ -96,9 +97,38 @@ const fill = (form: HTMLFormElement) => {
   (form.querySelector('#g-consent') as HTMLInputElement).checked = true;
 };
 const submit = (form: HTMLFormElement) => form.dispatchEvent(new Event('submit', { cancelable: true, bubbles: true }));
-const reply = (status: number, body: unknown = {}) => ({ ok: status >= 200 && status < 300, status, json: async () => body });
+const reply = (status: number, body: unknown = {}) => {
+  const r = { ok: status >= 200 && status < 300, status, json: async () => body, clone: () => r };
+  return r;
+};
+const TOKEN_URL = 'https://api.mosaid.ma/v1/public/guide-leads/token';
+const POST_URL = 'https://api.mosaid.ma/v1/public/guide-leads';
+/** fetch stub: the token route answers a new token each time (or `token`), the form route `answers` in turn (last repeats). */
+function api(answers: (ReturnType<typeof reply> | Error)[], token: ReturnType<typeof reply> | Error | null = null) {
+  let n = 0;
+  let k = 0;
+  return vi.fn(async (url: string, _init?: RequestInit) => {
+    if (url === TOKEN_URL) {
+      if (token instanceof Error) throw token;
+      k += 1;
+      return token ?? reply(200, { token: `tok-${k}` });
+    }
+    const a = answers[Math.min(n, answers.length - 1)]!;
+    n += 1;
+    if (a instanceof Error) throw a;
+    return a;
+  });
+}
+const posts = (f: ReturnType<typeof api>) => f.mock.calls.filter((c) => c[0] === POST_URL).map((c) => Object.fromEntries(new URLSearchParams(String(c[1]!.body))));
+
+let fakeNow = 1_700_000_000_000;
+beforeEach(() => {
+  // each read of the clock moves 5 s: the script's 3-second token wait never really sleeps in these tests
+  vi.spyOn(Date, 'now').mockImplementation(() => (fakeNow += 5_000));
+});
 
 afterEach(() => {
+  vi.restoreAllMocks();
   vi.unstubAllGlobals();
   document.body.innerHTML = '';
   window.history.replaceState(null, '', '/');
@@ -108,7 +138,7 @@ describe.each(FORMS)('guide.js on %s', (page) => {
   const lang = page.endsWith('ar.html') ? 'ar' : 'fr';
 
   it('copies utm_* and source of the address into the hidden fields (cut, control characters dropped)', () => {
-    vi.stubGlobal('fetch', vi.fn());
+    vi.stubGlobal('fetch', api([reply(200)]));
     const form = mount(page, `?utm_source=facebook&utm_medium=paid&utm_campaign=${'c'.repeat(150)}&utm_content=a%0Ab&source=meta-btp`);
     expect(val(form, 'utm_source')).toBe('facebook');
     expect(val(form, 'utm_medium')).toBe('paid');
@@ -117,12 +147,12 @@ describe.each(FORMS)('guide.js on %s', (page) => {
     expect(val(form, 'source')).toBe('meta-btp');
   });
 
-  it('empty form: nothing sent, each field says what to do, focus on the first', () => {
-    const fetch = vi.fn();
+  it('empty form: nothing posted, each field says what to do, focus on the first', () => {
+    const fetch = api([reply(200)]);
     vi.stubGlobal('fetch', fetch);
     const form = mount(page, '');
     submit(form);
-    expect(fetch).not.toHaveBeenCalled();
+    expect(posts(fetch)).toHaveLength(0);
     for (const f of ['prenom', 'email', 'secteur', 'consentement']) {
       expect(document.getElementById(`err-${f}`)!.textContent).not.toBe('');
       expect(form.querySelector(`[name="${f}"]`)!.getAttribute('aria-invalid')).toBe('true');
@@ -130,20 +160,31 @@ describe.each(FORMS)('guide.js on %s', (page) => {
     expect(document.activeElement).toBe(form.querySelector('[name="prenom"]'));
   });
 
-  it('posts form-urlencoded without cookies; success hides the form and shows "check your inbox"', async () => {
-    const fetch = vi.fn(async (_u: string, _i: RequestInit) => reply(200, { ok: true, status: 'pending' }));
+  it.each(['Cliquez http://evil.example', 'Salma 2', 'www.evil.ma', 'x'.repeat(41)])('first name %j refused before sending', (bad) => {
+    const fetch = api([reply(200)]);
+    vi.stubGlobal('fetch', fetch);
+    const form = mount(page, '');
+    fill(form);
+    set(form, 'prenom', bad);
+    submit(form);
+    expect(posts(fetch)).toHaveLength(0);
+    expect(document.getElementById('err-prenom')!.textContent).not.toBe('');
+  });
+
+  it('gets a token when the page opens, posts it as jeton (form-urlencoded, no cookies); success shows "check your inbox"', async () => {
+    const fetch = api([reply(200, { ok: true, status: 'pending' })]);
     vi.stubGlobal('fetch', fetch);
     const form = mount(page, '?utm_source=instagram&utm_campaign=guide-atelier');
+    expect(fetch.mock.calls[0]![0]).toBe(TOKEN_URL);
     fill(form);
+    set(form, 'prenom', lang === 'ar' ? ' سلمى ' : ' Salma ');
     submit(form);
     await vi.waitFor(() => expect(form.hidden).toBe(true));
-    const [url, init] = fetch.mock.calls[0]!;
-    expect(url).toBe('https://api.mosaid.ma/v1/public/guide-leads');
-    expect(init.credentials).toBe('omit');
-    expect((init.headers as Record<string, string>).accept).toBe('application/json');
-    const body = Object.fromEntries(new URLSearchParams(String(init.body)));
-    expect(body).toEqual({
-      prenom: 'Salma',
+    const call = fetch.mock.calls.find((c) => c[0] === POST_URL)!;
+    expect(call[1]!.credentials).toBe('omit');
+    expect((call[1]!.headers as Record<string, string>).accept).toBe('application/json');
+    expect(posts(fetch)[0]).toEqual({
+      prenom: lang === 'ar' ? 'سلمى' : 'Salma',
       email: 'salma@exemple-test.ma',
       secteur: 'atelier',
       langue: lang,
@@ -153,28 +194,47 @@ describe.each(FORMS)('guide.js on %s', (page) => {
       source: 'guide-2027',
       utm_source: 'instagram',
       utm_campaign: 'guide-atelier',
+      jeton: 'tok-1',
     });
     const done = document.getElementById('gd-done')!;
     expect(done.hidden).toBe(false);
     expect(document.activeElement).toBe(done);
   });
 
-  it('API errors in plain words: bad fields, too many tries, form off, server down', async () => {
-    const form = mount(page, '');
+  it('token refused (form_expired): a new token and ONE more try; twice refused -> "reload the page"', async () => {
+    const ok = api([reply(400, { code: 'form_expired' }), reply(200, { ok: true })]);
+    vi.stubGlobal('fetch', ok);
+    let form = mount(page, '');
+    fill(form);
+    submit(form);
+    await vi.waitFor(() => expect(form.hidden).toBe(true));
+    expect(posts(ok).map((b) => b.jeton)).toEqual(['tok-1', 'tok-2']);
+
+    document.body.innerHTML = '';
+    const ko = api([reply(400, { code: 'form_expired' })]);
+    vi.stubGlobal('fetch', ko);
+    form = mount(page, '');
+    fill(form);
+    submit(form);
     const msg = document.getElementById('gd-msg')!;
-    const cases: [ReturnType<typeof reply> | Error, (m: string) => void][] = [
-      [reply(400, { code: 'invalid_input', fields: ['email'] }), () => expect(document.getElementById('err-email')!.textContent).not.toBe('')],
-      [reply(429, { code: 'rate_limited' }), (m) => expect(m).toMatch(lang === 'ar' ? /ساعة/ : /une heure/)],
-      [reply(404, { code: 'not_found' }), (m) => expect(m).toContain('contact@mosaid.ma')],
-      [new Error('offline'), (m) => expect(m).not.toBe('')],
+    await vi.waitFor(() => expect(msg.classList.contains('is-bad')).toBe(true));
+    expect(posts(ko)).toHaveLength(2);
+    expect(msg.textContent).toMatch(lang === 'ar' ? /تحميلها/ : /Rechargez/);
+  });
+
+  it('API errors in plain words: bad fields, too many tries, form off, server down', async () => {
+    const cases: [ReturnType<typeof api>, (m: string) => void][] = [
+      [api([reply(400, { code: 'invalid_input', fields: ['email'] })]), () => expect(document.getElementById('err-email')!.textContent).not.toBe('')],
+      [api([reply(429, { code: 'rate_limited' })]), (m) => expect(m).toMatch(lang === 'ar' ? /ساعة/ : /une heure/)],
+      [api([reply(200)], reply(404, { code: 'not_found' })), (m) => expect(m).toContain('contact@mosaid.ma')],
+      [api([new Error('offline')], new Error('offline')), (m) => expect(m).not.toBe('')],
     ];
-    for (const [answer, check] of cases) {
-      vi.stubGlobal('fetch', vi.fn(async () => {
-        if (answer instanceof Error) throw answer;
-        return answer;
-      }));
+    for (const [fetch, check] of cases) {
+      document.body.innerHTML = '';
+      vi.stubGlobal('fetch', fetch);
+      const form = mount(page, '');
+      const msg = document.getElementById('gd-msg')!;
       fill(form);
-      msg.textContent = '';
       submit(form);
       await vi.waitFor(() => expect(msg.classList.contains('is-bad')).toBe(true));
       check(msg.textContent ?? '');
