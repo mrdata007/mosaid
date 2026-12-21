@@ -16,13 +16,31 @@
 --   9c5d4efc-3081-4d85-b122-0efd8406b6d6 (created 2026-11-21, trial_ends_on 2026-12-21)
 --   aeb39260-f826-443d-8fd5-3dbab55a225a (created 2026-11-20, trial_ends_on 2026-12-20)
 --
--- Exact undo: record the inserted public.units.id values immediately after running and
--- delete only those exact ids: DELETE FROM public.units WHERE id = ANY(ARRAY[...]::uuid[]);
+-- Exact undo: every inserted (unit_id, company_id, added_at) row is recorded in
+-- public.migration_1588_added_units inside the same transaction (and printed via RAISE NOTICE
+-- in the deploy log). To undo exactly what 1588 added:
+--   DELETE FROM public.units
+--    WHERE id IN (SELECT unit_id FROM public.migration_1588_added_units);
+-- No foreign key points from migration_1588_added_units to public.units, so the ledger survives
+-- undo as a permanent audit trail.
+
+-- Audit ledger of the exact rows inserted by 1588. Private to admin/owner (no app_user / app_auth access).
+CREATE TABLE IF NOT EXISTS public.migration_1588_added_units (
+  unit_id    uuid PRIMARY KEY,
+  company_id uuid NOT NULL,
+  added_at   timestamptz NOT NULL DEFAULT now()
+);
+ALTER TABLE public.migration_1588_added_units OWNER TO app_owner;
+ALTER TABLE public.migration_1588_added_units ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.migration_1588_added_units FROM PUBLIC, app_user, app_auth;
+DROP POLICY IF EXISTS migration_1588_added_units_none ON public.migration_1588_added_units;
+CREATE POLICY migration_1588_added_units_none ON public.migration_1588_added_units
+  FOR SELECT TO app_user USING (false);
 
 DO $$
 DECLARE
-  v_targets uuid[];
-  v_added integer;
+  v_targets   uuid[];
+  v_added_ids uuid[];
 BEGIN
   SELECT coalesce(array_agg(c.id ORDER BY c.created_at, c.id), '{}'::uuid[])
     INTO v_targets
@@ -39,28 +57,45 @@ BEGIN
     RAISE EXCEPTION 'refusing_to_touch_mon_atelier';
   END IF;
 
+  RAISE NOTICE '1588_units_backfill: target_companies=% target_company_ids=%',
+    cardinality(v_targets), v_targets;
+
   IF cardinality(v_targets) = 0 THEN
+    RAISE NOTICE '1588_units_backfill: units_added=0 added_unit_ids=%', '{}'::uuid[];
     RETURN;
   END IF;
 
-  INSERT INTO public.units (company_id, code)
-  SELECT t.company_id, u.code
-    FROM unnest(v_targets) AS t (company_id)
-   CROSS JOIN (VALUES
-     ('pièce'),
-     ('kg'),
-     ('m'),
-     ('m²'),
-     ('m³'),
-     ('ml'),
-     ('h'),
-     ('jour'),
-     ('lot'),
-     ('forfait')
-   ) AS u (code)
-  ON CONFLICT (company_id, code) DO NOTHING;
+  WITH inserted AS (
+    INSERT INTO public.units (company_id, code)
+    SELECT t.company_id, u.code
+      FROM unnest(v_targets) AS t (company_id)
+     CROSS JOIN (VALUES
+       ('pièce'),
+       ('kg'),
+       ('m'),
+       ('m²'),
+       ('m³'),
+       ('ml'),
+       ('h'),
+       ('jour'),
+       ('lot'),
+       ('forfait')
+     ) AS u (code)
+    ON CONFLICT (company_id, code) DO NOTHING
+    RETURNING id, company_id
+  ),
+  recorded AS (
+    INSERT INTO public.migration_1588_added_units (unit_id, company_id)
+    SELECT id, company_id
+      FROM inserted
+    ON CONFLICT (unit_id) DO NOTHING
+    RETURNING unit_id
+  )
+  SELECT coalesce(array_agg(unit_id ORDER BY unit_id), '{}'::uuid[])
+    INTO v_added_ids
+    FROM recorded;
 
-  GET DIAGNOSTICS v_added = ROW_COUNT;
-  RAISE NOTICE '1588_units_backfill: companies=% units_added=%', cardinality(v_targets), v_added;
+  RAISE NOTICE '1588_units_backfill: companies=% target_company_ids=% units_added=% added_unit_ids=%',
+    cardinality(v_targets), v_targets, cardinality(v_added_ids), v_added_ids;
 END
 $$;
