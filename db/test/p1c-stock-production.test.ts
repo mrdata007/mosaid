@@ -207,7 +207,7 @@ describe('C3: credit note return to original delivery store', () => {
       `SELECT app.create_credit_note_once($1, $2, $3::jsonb, NULL)::text AS v`,
       [uuid(), inv, JSON.stringify([{ invoice_line_id: il, qty: 2, return_to: 'stock' }])],
     );
-    await t.asUser(L.as('office'), (q) => q('SELECT app.post_credit_note($1)', [cn1]));
+    await t.asUser(L.as('office'), (q) => q('SELECT app.post_credit_note_once(gen_random_uuid(), $1)', [cn1]));
 
     expect(await levelOf(t, L.cat.wood, storeB)).toBe('8.000');
     expect(await levelOf(t, L.cat.wood, L.cat.warehouse)).toBe('10.000');
@@ -218,7 +218,7 @@ describe('C3: credit note return to original delivery store', () => {
       `SELECT app.create_credit_note_once($1, $2, $3::jsonb, NULL)::text AS v`,
       [uuid(), inv, JSON.stringify([{ invoice_line_id: il, qty: 1, return_to: 'damaged' }])],
     );
-    await t.asUser(L.as('office'), (q) => q('SELECT app.post_credit_note($1)', [cn2]));
+    await t.asUser(L.as('office'), (q) => q('SELECT app.post_credit_note_once(gen_random_uuid(), $1)', [cn2]));
 
     expect(await levelOf(t, L.cat.wood, damagedLoc)).toBe('1.000');
     expect(await levelOf(t, L.cat.wood, storeB)).toBe('8.000');
@@ -264,7 +264,7 @@ describe('C3: credit note return to original delivery store', () => {
       `SELECT app.create_credit_note_once($1, $2, $3::jsonb, NULL)::text AS v`,
       [uuid(), inv2, JSON.stringify([{ invoice_line_id: il2, qty: 2, return_to: 'stock' }])],
     );
-    await t.asUser(L.as('office'), (q) => q('SELECT app.post_credit_note($1)', [cn3]));
+    await t.asUser(L.as('office'), (q) => q('SELECT app.post_credit_note_once(gen_random_uuid(), $1)', [cn3]));
 
     expect(await levelOf(t, glue, storeB, lot)).toBe('4.000');
     expect(await levelOf(t, glue, L.cat.warehouse, lot)).toBe('0.000');

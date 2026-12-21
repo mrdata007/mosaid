@@ -123,13 +123,14 @@ describe('Comptabilité reads', () => {
     const c = await seedInvoicing(t, 'TEST payment references', { live: true });
     const owner = tok(c, 'owner');
     for (const incoming of [true, false]) {
-      const insert = incoming ? 'app.record_customer_payment' : 'app.record_supplier_payment';
+      // 1593: the supplier body is no longer callable by app_user; the outgoing payment goes through its _once wrapper.
+      const insert = incoming ? 'app.record_customer_payment(' : 'app.record_supplier_payment_once(gen_random_uuid(), ';
       const partner = incoming ? c.p.customer : c.p.supplier;
       const list = incoming ? 'payments.list' : 'supplier_payments.list';
       const ids: string[] = [];
       for (const year of [2025, 2026]) {
         const rows = await t.asUser(c.as('owner'), (q) => q<{ id: string }>(
-          `SELECT ${insert}($1, 'transfer', 50000, $2::date, '{}'::jsonb, NULL, '[]'::jsonb)::text AS id`, [partner, `${year}-01-05`],
+          `SELECT ${insert}$1, 'transfer', 50000, $2::date, '{}'::jsonb, NULL, '[]'::jsonb)::text AS id`, [partner, `${year}-01-05`],
         ));
         ids.push(rows[0]!.id);
       }

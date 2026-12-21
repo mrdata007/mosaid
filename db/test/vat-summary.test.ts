@@ -107,7 +107,7 @@ describe('vat_summary (by document date)', () => {
       inv,
       JSON.stringify([{ invoice_line_id: line, qty: 1 }]),
     ]);
-    await t.asUser(c.as('office'), (q) => q('SELECT app.post_credit_note($1)', [cn]));
+    await t.asUser(c.as('office'), (q) => q('SELECT app.post_credit_note_once(gen_random_uuid(), $1)', [cn]));
     await supplierInvoice(c, 'F-100', '2025-03-10', 120000, 20000, 2000);
     const e = await val<string>(c.as('driver'), `SELECT app.propose_expense($1, 'test/t.jpg', NULL, $2::jsonb)::text AS v`, [
       crypto.randomUUID(),
@@ -188,7 +188,7 @@ describe('vat_settled_summary (by the day money moved)', () => {
     await payIn(c, 'transfer', 10000, '2025-08-01', inv);
     const sinv = await supplierInvoice(c, 'F-9', '2025-06-02', 120000, 20000, 2000);
     await t.asUser(c.as('admin'), (q) =>
-      q(`SELECT app.record_supplier_payment($1, 'transfer', 60000, '2025-07-15', '{}'::jsonb, NULL, $2::jsonb)`, [
+      q(`SELECT app.record_supplier_payment_once(gen_random_uuid(), $1, 'transfer', 60000, '2025-07-15', '{}'::jsonb, NULL, $2::jsonb)`, [
         c.p.supplier,
         JSON.stringify([{ document_id: sinv, amount_centimes: 60000 }]),
       ]),

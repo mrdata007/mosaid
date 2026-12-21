@@ -193,7 +193,7 @@ describe('0735 per-rate VAT on quotes, sales orders and invoices', () => {
 describe('0737 credit notes on rate-mode invoices (partial, full, TTC, cancel reprice)', () => {
   const credit = (co: InvoicingCo, inv: string, lines: { invoice_line_id: string; qty: number }[]) =>
     val<string>(co.as('owner'), 'SELECT app.create_credit_note($1, $2::jsonb)::text AS v', [inv, json(lines)]);
-  const postCn = (co: InvoicingCo, cn: string) => t.asUser(co.as('owner'), (q) => q('SELECT app.post_credit_note($1)', [cn]));
+  const postCn = (co: InvoicingCo, cn: string) => t.asUser(co.as('owner'), (q) => q('SELECT app.post_credit_note_once(gen_random_uuid(), $1)', [cn]));
   const cancelCn = (co: InvoicingCo, cn: string) => t.asUser(co.as('owner'), (q) => q('SELECT app.cancel_draft_invoice($1)', [cn]));
 
   it('full credit in one note nets 3 x 10,02 HT invoice to zero (6,01 VAT)', async () => {

@@ -89,7 +89,7 @@ const creditNote = (c: InvoicingCo, invoice: string, picks: { line: string; qty:
     invoice,
     JSON.stringify(picks.map((p) => ({ invoice_line_id: p.line, qty: p.qty }))),
   ]);
-const postCredit = (c: InvoicingCo, cn: string): Promise<unknown> => val(office(c), 'SELECT app.post_credit_note($1) AS v', [cn]);
+const postCredit = (c: InvoicingCo, cn: string): Promise<unknown> => val(office(c), 'SELECT app.post_credit_note_once(gen_random_uuid(), $1) AS v', [cn]);
 const lineIds = async (invoice: string): Promise<string[]> =>
   (await admin<{ id: string }>('SELECT id::text FROM invoice_lines WHERE invoice_id = $1 ORDER BY position', [invoice])).map((r) => r.id);
 const noteLines = (cn: string): Promise<NoteLine[]> =>

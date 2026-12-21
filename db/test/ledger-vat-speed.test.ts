@@ -134,7 +134,7 @@ async function month(w: World, r: () => number, m: number): Promise<void> {
       const method = x < 0.4 ? 'transfer' : x < 0.75 ? 'cash' : 'cheque';
       const pid = await val<string>(
         C.as('admin'),
-        `SELECT app.record_supplier_payment($1, $2::app.payment_method, $3, $4::date, $5::jsonb, $6, $7::jsonb, NULL, NULL)::text AS v`,
+        `SELECT app.record_supplier_payment_once(gen_random_uuid(), $1, $2::app.payment_method, $3, $4::date, $5::jsonb, $6, $7::jsonb)::text AS v`,
         [C.p.supplier, method, amount, on, method === 'cheque' ? instrument() : '{}', method === 'cash' ? C.register : null,
          JSON.stringify([{ document_id: bill.id, amount_centimes: amount }])],
       );
@@ -354,7 +354,7 @@ const cust = (m: string, amt: number, on: string, allocs: object[] = [], box: st
   val(D.as('office'), `SELECT app.record_customer_payment($1, $2::app.payment_method, $3, $4::date, $5::jsonb, $6, $7::jsonb, NULL, NULL)::text AS v`,
     [D.p.customer, m, amt, on, m === 'cheque' || m === 'lcn' ? instr() : '{}', box, JSON.stringify(allocs)]);
 const supp = (sid: string, m: string, amt: number, on: string, allocs: object[] = [], box: string | null = null) =>
-  val(D.as('admin'), `SELECT app.record_supplier_payment($1, $2::app.payment_method, $3, $4::date, $5::jsonb, $6, $7::jsonb, NULL, NULL)::text AS v`,
+  val(D.as('admin'), `SELECT app.record_supplier_payment_once(gen_random_uuid(), $1, $2::app.payment_method, $3, $4::date, $5::jsonb, $6, $7::jsonb)::text AS v`,
     [sid, m, amt, on, m === 'cheque' || m === 'lcn' ? instr() : '{}', box, JSON.stringify(allocs)]);
 const status = (who: string, pid: string, s: string, on: string) =>
   t.asUser(D.as(who), (q: any) => q(`SELECT app.set_payment_status($1, $2::app.payment_status, $3::date)`, [pid, s, on]));
@@ -443,7 +443,7 @@ await step('expenses', async () => {
 await step('customer credit note inv1', async () => {
   const l = (await rows(`SELECT id::text FROM invoice_lines WHERE invoice_id=$1 AND vat_rate_bp=2000`, [inv1]))[0].id;
   const cn = await val(D.as('office'), 'SELECT app.create_credit_note($1, $2::jsonb, $3::date)::text AS v', [inv1, JSON.stringify([{ invoice_line_id: l, qty: 1 }]), '2025-02-05']);
-  await val(D.as('office'), 'SELECT app.post_credit_note($1) AS v', [cn]);
+  await val(D.as('office'), 'SELECT app.post_credit_note_once(gen_random_uuid(), $1) AS v', [cn]);
 });
 await step('release alloc Feb', async () => { await t.asUser(D.as('office'), (q: any) => q('SELECT app.release_allocation($1)', [alloc])); });
 let dInv = '';
@@ -558,7 +558,7 @@ describe('speed fix B: opening items (old invoice and old bill with typed VAT, o
       await val(c.as('office'), `SELECT app.record_customer_payment($1, 'transfer'::app.payment_method, $2, $3::date, '{}'::jsonb, NULL, $4::jsonb, NULL, NULL)::text AS v`,
         [c.p.customer, amt, on, JSON.stringify([{ document_id: doc, amount_centimes: amt }])]);
     }
-    await val(c.as('admin'), `SELECT app.record_supplier_payment($1, 'transfer'::app.payment_method, 20000, '2025-01-28'::date, '{}'::jsonb, NULL, $2::jsonb, NULL, NULL)::text AS v`,
+    await val(c.as('admin'), `SELECT app.record_supplier_payment_once(gen_random_uuid(), $1, 'transfer'::app.payment_method, 20000, '2025-01-28'::date, '{}'::jsonb, NULL, $2::jsonb)::text AS v`,
       [c.p.supplier, JSON.stringify([{ document_id: bill0, amount_centimes: 20000 }])]);
     let rowsSeen = 0;
     for (const d of ['2025-01-31', '2025-03-31']) {

@@ -58,7 +58,7 @@ beforeAll(async () => {
     inv,
     JSON.stringify([{ invoice_line_id: line, qty: 1 }]),
   ]);
-  await t.asUser(office, (q) => q('SELECT app.post_credit_note($1)', [cn]));
+  await t.asUser(office, (q) => q('SELECT app.post_credit_note_once(gen_random_uuid(), $1)', [cn]));
   await invoice(1, '2025-03-25', false); // a draft: nowhere
   await invoice(1, '2025-04-02', true); // after the period
   await t.asUser(office, (q) => q(`SELECT app.set_customer_opening_balance($1, 250000, '2025-01-15')`, [c.p.customer]));
@@ -91,7 +91,7 @@ beforeAll(async () => {
   await bill('AV-2000', '2025-03-18', 200_000, 33_333, 'credit_note', true);
   await bill('F-PROP', '2025-03-12', 50_000, 8_333, 'invoice', false); // proposed: nowhere
   await t.asUser(admin, (q) =>
-    q(`SELECT app.record_supplier_payment($1, 'transfer', 60000, '2025-03-28', '{}'::jsonb, NULL, $2::jsonb)`, [
+    q(`SELECT app.record_supplier_payment_once(gen_random_uuid(), $1, 'transfer', 60000, '2025-03-28', '{}'::jsonb, NULL, $2::jsonb)`, [
       c.p.supplier,
       JSON.stringify([{ document_id: sinv, amount_centimes: 60000 }]),
     ]),

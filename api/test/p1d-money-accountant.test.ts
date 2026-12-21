@@ -164,7 +164,7 @@ describe('D2 + D4: Dossier comptable subtotals, Factures fournisseurs HT, and op
       ]),
     );
     await t.asUser(admin, (q) =>
-      q(`SELECT app.record_supplier_payment($1, 'transfer', 80000, '2025-03-22', '{}'::jsonb, NULL, $2::jsonb)`, [
+      q(`SELECT app.record_supplier_payment_once(gen_random_uuid(), $1, 'transfer', 80000, '2025-03-22', '{}'::jsonb, NULL, $2::jsonb)`, [
         L.p.supplier,
         JSON.stringify([{ document_id: suppOpen, amount_centimes: 80000 }]),
       ]),

@@ -103,7 +103,7 @@ it('an invoice posted with the old figures is identical after 0716-0717; its cre
   expect(await header('quotes', quote)).toEqual([1580, 316, 1896]);
 
   // Credit notes on the old line keep the old rule: 395 (draft made before), then 2 more = 790, the rest = 395.
-  await t.asUser(owner, (q) => q('SELECT app.post_credit_note($1)', [cnBefore]));
+  await t.asUser(owner, (q) => q('SELECT app.post_credit_note_once(gen_random_uuid(), $1)', [cnBefore]));
   const two = await credit(posted, il, 2);
   expect(await header('invoices', two)).toEqual([790, 158, 948]);
   // Cancelling a draft re-prices the other draft with the old rule.
@@ -111,10 +111,10 @@ it('an invoice posted with the old figures is identical after 0716-0717; its cre
   expect(await header('invoices', three)).toEqual([395, 79, 474]);
   await t.asUser(owner, (q) => q('SELECT app.cancel_draft_invoice($1)', [two]));
   expect(await header('invoices', three)).toEqual([395, 79, 474]);
-  await t.asUser(owner, (q) => q('SELECT app.post_credit_note($1)', [three]));
+  await t.asUser(owner, (q) => q('SELECT app.post_credit_note_once(gen_random_uuid(), $1)', [three]));
   const rest = await credit(posted, il, 2);
   expect(await header('invoices', rest)).toEqual([790, 158, 948]);
-  await t.asUser(owner, (q) => q('SELECT app.post_credit_note($1)', [rest]));
+  await t.asUser(owner, (q) => q('SELECT app.post_credit_note_once(gen_random_uuid(), $1)', [rest]));
   const sum = await t.asAdmin((q) =>
     q<{ ht: string }>(
       `SELECT sum(l.ht_centimes)::text AS ht FROM invoice_lines l JOIN invoices i ON i.id = l.invoice_id

@@ -64,7 +64,7 @@ async function creditNote(c: InvoicingCo, inv: string, qty: number, date: string
     JSON.stringify([{ invoice_line_id: line, qty }]),
     date,
   ]);
-  await t.asUser(c.as('office'), (q) => q('SELECT app.post_credit_note($1)', [cn]));
+  await t.asUser(c.as('office'), (q) => q('SELECT app.post_credit_note_once(gen_random_uuid(), $1)', [cn]));
   return cn;
 }
 
@@ -240,7 +240,7 @@ describe('app.document_open: payables', () => {
     await t.asUser(admin, (q) => q('SELECT app.confirm_supplier_invoice($1)', [scn]));
     await val<string>(
       admin,
-      `SELECT app.record_supplier_payment($1, 'transfer', 50000, '2025-05-20', '{}'::jsonb, NULL, $2::jsonb)::text AS v`,
+      `SELECT app.record_supplier_payment_once(gen_random_uuid(), $1, 'transfer', 50000, '2025-05-20', '{}'::jsonb, NULL, $2::jsonb)::text AS v`,
       [c.p.supplier, JSON.stringify([{ document_id: bill, amount_centimes: 50000 }])],
     );
     const rows = await docOpen(c.as('achats'), 'out', '2025-06-15');
