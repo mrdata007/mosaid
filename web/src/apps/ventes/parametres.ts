@@ -3,15 +3,15 @@
 // me.company.lockConfirmedOrders). Turning it on locks every order confirmed from then on; orders made before
 // keep their state (as Odoo). Every other box is a stub of the replica build (the database has no such
 // setting): drawn inert with its catalogued state, absent from the pilot build.
-// V8 (Facturation, below the reference's fold, Mosaid's own): Prix TTC and Facturation en service are read from
-// me.company and drawn read-only (their setters company.set_prices_include_vat / company.set_invoicing_live are
-// missing ops, gaps V-20); Taux de TVA lists vat.rates (vat.save_rate is missing). The invoice number format is
-// not drawn: me.company does not send it. FW1 (MOS-UX-018): while invoicing is off, the box links to Comptabilité ›
-// Configuration › Paramètres, where the owner switches it on (with its confirmation and PIN).
-import { companySetLockConfirmedOrders, meCompany, vatRates, type OpOutput } from '@erp/contract';
+// V8 (Facturation, below the reference's fold, Mosaid's own): Prix TTC (company.set_prices_include_vat, company.edit)
+// and Facturation en service (read-only) are read from me.company; Taux de TVA lists vat.rates (vat.save_rate is missing).
+// The invoice number format is not drawn: me.company does not send it. FW1 (MOS-UX-018): while invoicing is off,
+// the box links to Comptabilité › Configuration › Paramètres, where the owner switches it on (with its confirmation and PIN).
+import { companySetLockConfirmedOrders, companySetPricesIncludeVat, invoicesList, meCompany, ordersList, quotesList, vatRates, type OpOutput } from '@erp/contract';
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import { formatNumber } from '../../i18n/format';
+import { usePermissions } from '../../shell/context';
 import { normalizeDigits } from '../../views/form/parse';
 import { useOpenable } from '../links';
 import { INVOICING_SWITCH_PATH } from './links';
@@ -83,7 +83,21 @@ export const PARAMETRES: SettingsDef = {
       boxes: [
         { id: 'invoicingPolicy', labelKey: 'ventes:parametres.boxes.invoicingPolicy', checkbox: false },
         { id: 'downPayments', labelKey: 'ventes:parametres.boxes.downPayments', checkbox: false },
-        { id: 'pricesIncludeVat', labelKey: 'ventes:parametres.boxes.pricesIncludeVat', descKey: 'ventes:parametres.desc.pricesIncludeVat', descAlways: true, live: 'pricesIncludeVat', readOnly: true },
+        {
+          id: 'pricesIncludeVat',
+          labelKey: 'ventes:parametres.boxes.pricesIncludeVat',
+          descKey: 'ventes:parametres.desc.pricesIncludeVat',
+          descAlways: true,
+          live: 'pricesIncludeVat',
+          showReadOnly: true,
+          confirmChange: {
+            titleKey: 'ventes:parametres.priceModeConfirm.title',
+            bodyKey: 'ventes:parametres.priceModeConfirm.body',
+            pointKeys: ['ventes:parametres.priceModeConfirm.existing', 'ventes:parametres.priceModeConfirm.newDocs'],
+            confirmKey: 'ventes:parametres.priceModeConfirm.confirm',
+            backKey: 'ventes:parametres.priceModeConfirm.back',
+          },
+        },
         { id: 'invoicingLive', labelKey: 'ventes:parametres.boxes.invoicingLive', descKey: 'ventes:parametres.desc.invoicingLive', descAlways: true, live: 'invoicingLive', readOnly: true },
         { id: 'vatRates', labelKey: 'ventes:parametres.boxes.vatRates', text: 'vatRates' },
       ],
@@ -99,6 +113,20 @@ export const PARAMETRES: SettingsDef = {
     useValues() {
       const q = useOp(meCompany, {});
       const rates = useOp(vatRates, {});
+      const granted = usePermissions();
+      const canCheckDocs = granted.has('company.edit') && granted.has('sales.view');
+      const oneDoc = { filters: [] as [], groupBy: null, groupKey: null, search: null, sort: { field: 'date' as const, dir: 'desc' as const }, offset: 0, limit: 1 };
+      const quotes = useOp(quotesList, oneDoc, { enabled: canCheckDocs });
+      const orders = useOp(ordersList, oneDoc, { enabled: canCheckDocs });
+      const invoices = useOp(invoicesList, oneDoc, { enabled: canCheckDocs });
+      const noDocuments =
+        canCheckDocs &&
+        quotes.isSuccess &&
+        orders.isSuccess &&
+        invoices.isSuccess &&
+        quotes.data.total === 0 &&
+        orders.data.total === 0 &&
+        invoices.data.total === 0;
       // FW1 (MOS-UX-018): the read-only "Facturation en service" leads to the screen where the owner switches it on
       const switchPath = useOpenable()(INVOICING_SWITCH_PATH);
       const goSwitch = switchPath && q.data && !q.data.invoicingLive ? { to: switchPath, label: i18n.t('parametres.invoicingLiveLink', { ns: 'ventes' }) } : undefined;
@@ -106,6 +134,7 @@ export const PARAMETRES: SettingsDef = {
         data: q.data ? { lockConfirmedOrders: q.data.lockConfirmedOrders, pricesIncludeVat: q.data.pricesIncludeVat, invoicingLive: q.data.invoicingLive } : undefined,
         texts: rates.data ? { vatRates: vatRatesText(rates.data) } : undefined,
         links: { invoicingLive: goSwitch },
+        askConfirm: { pricesIncludeVat: !noDocuments },
         isPending: q.isPending || rates.isPending,
         error: q.error ?? rates.error,
         refetch: () => {
@@ -116,6 +145,7 @@ export const PARAMETRES: SettingsDef = {
     },
     async save(client, changed) {
       if (changed.lockConfirmedOrders !== undefined) await client.callOp(companySetLockConfirmedOrders, { on: changed.lockConfirmedOrders });
+      if (changed.pricesIncludeVat !== undefined) await client.callOp(companySetPricesIncludeVat, { on: changed.pricesIncludeVat });
     },
   },
 };

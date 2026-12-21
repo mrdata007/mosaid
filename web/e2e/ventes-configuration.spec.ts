@@ -57,19 +57,17 @@ test('Unités de mesure without catalog.edit: no Nouveau, read-only unit', async
   await expect(page.getByRole('textbox', { name: 'Nom de l’unité' })).toHaveCount(0);
 });
 
-test('Paramètres: the pilot sections (Devis & Commandes, Facturation); Prix TTC / Facturation en service read-only; TVA rates', async ({ page }) => {
+test('Paramètres: the pilot sections (Devis & Commandes, Facturation); Prix TTC editable; Facturation en service read-only; TVA rates', async ({ page }) => {
   const seen = await mockApi(page, { permissions: ADMIN });
   await page.goto('/a/ventes/parametres');
   await expect(page.getByRole('heading', { level: 2 })).toHaveText(['Devis & Commandes', 'Facturation']);
   await expect(page.getByRole('checkbox', { name: 'Verrouiller les ventes confirmées' })).toBeEnabled();
-  for (const name of ['Prix TTC', 'Facturation en service']) {
-    await expect(page.getByRole('checkbox', { name })).toBeDisabled();
-    await expect(page.getByRole('checkbox', { name })).not.toBeChecked();
-  }
-  await expect(page.getByText('Lecture seule', { exact: true })).toHaveCount(2);
-  for (const name of ['Prix TTC', 'Facturation en service']) {
-    await expect(page.getByRole('region', { name: 'Facturation' }).locator('.o-settings__box').filter({ has: page.getByRole('checkbox', { name }) }).getByText('Lecture seule')).toBeVisible();
-  }
+  await expect(page.getByRole('checkbox', { name: 'Prix TTC' })).toBeEnabled();
+  await expect(page.getByRole('checkbox', { name: 'Prix TTC' })).not.toBeChecked();
+  await expect(page.getByRole('checkbox', { name: 'Facturation en service' })).toBeDisabled();
+  await expect(page.getByRole('checkbox', { name: 'Facturation en service' })).not.toBeChecked();
+  await expect(page.getByText('Lecture seule', { exact: true })).toHaveCount(1);
+  await expect(page.getByRole('region', { name: 'Facturation' }).locator('.o-settings__box').filter({ has: page.getByRole('checkbox', { name: 'Facturation en service' }) }).getByText('Lecture seule')).toBeVisible();
   await expect(page.getByText('20 %, 14 % (plus en vigueur en 2026), Exonéré (0 %)')).toBeVisible();
   // pilot build: no stub box
   await expect(page.getByText('Variantes', { exact: true })).toHaveCount(0);

@@ -401,6 +401,8 @@ const BODIES: Record<string, () => Promise<object>> = {
   'plan.legacy': async () => ({}),
   'plan.invoice_print': async () => ({ paymentId: randomUUID() }),
   'company.set_lock_confirmed_orders': async () => ({ on: false }),
+  // on: matches seedCompany's prices_include_vat = true so the matrix sweep does not flip company A's mode
+  'company.set_prices_include_vat': async () => ({ on: true }),
   // on: payroll stays on for company A, so the payroll ops below are judged by their guard (C2)
   'company.set_payroll_enabled': async () => ({ on: true }),
   // on: cash forecast stays on for company A, so W5-2 ops below are judged by their guard (1190)

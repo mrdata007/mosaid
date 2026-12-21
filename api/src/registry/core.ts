@@ -15,6 +15,7 @@ import {
   companySetCashForecast,
   companySetCustomerPortal,
   companySetLockConfirmedOrders,
+  companySetPricesIncludeVat,
   companySetCostBasis,
   companySwitchCostBasis,
   meCompany,
@@ -110,6 +111,12 @@ export const CORE_ENTRIES = [
   }),
   registerOp(companySetLockConfirmedOrders, {
     sql: `SELECT app.set_company_lock_confirmed_orders($1) AS done`,
+    params: (i) => [i.on],
+    guard: { permission: 'company.edit' },
+    map: ok,
+  }),
+  registerOp(companySetPricesIncludeVat, {
+    sql: `SELECT app.set_company_prices_include_vat($1) AS done`,
     params: (i) => [i.on],
     guard: { permission: 'company.edit' },
     map: ok,
