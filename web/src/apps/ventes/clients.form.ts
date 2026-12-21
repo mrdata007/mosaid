@@ -302,8 +302,8 @@ export const CLIENT_FORM: FormDef<Customer, CustomerDraft> = {
     {
       ...char('paymentTermsDays', 'ventes:clientForm.paymentTerms'),
       hintAlways: true,
-      ownErrorText: (d) => normalizeNumberText(d.paymentTermsDays.trim()).startsWith('-'),
-      useHint: (d) => (normalizeNumberText(d.paymentTermsDays.trim()).startsWith('-') ? i18n.t('clientForm.negativeDays', { ns: 'ventes' }) : termsNote(d.paymentTermsDays)),
+      ownErrorText: (d) => normalizeNumberText((d.paymentTermsDays ?? '').trim()).startsWith('-'),
+      useHint: (d) => (normalizeNumberText((d.paymentTermsDays ?? '').trim()).startsWith('-') ? i18n.t('clientForm.negativeDays', { ns: 'ventes' }) : termsNote(d.paymentTermsDays ?? '')),
       hintStyle: 'note',
     },
   ],
