@@ -5,6 +5,8 @@
 -- duplicate check, and mod-97 routing ('to_review' on checksum failure) remain active.
 -- Official posted invoices continue to require seller ICE via app._missing_mentions('invoice', ...) and
 -- company_legal approval (1570_deposit_invoices.sql:1018-1028).
+-- Abuse trade-off (accepted by Ali on 2026-12-21): a NULL-ICE signup skips one-trial-per-ICE dedupe;
+-- verified e-mail dedupe, phone format checks, and daily caps (20 verified / 200 pending) remain active.
 --
 -- Safe to run twice (DROP CONSTRAINT IF EXISTS, CREATE OR REPLACE).
 
