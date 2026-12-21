@@ -221,7 +221,7 @@
   }
 
   // =========================================================================
-  // 3. SIMULATEUR SALAIRE NET / BRUT, CNSS, AMO, IR 2026 & COÛT EMPLOYEUR
+  // 3. SIMULATEUR SALAIRE NET / BRUT, CNSS, AMO, IR 2026 / 2027 & COÛT EMPLOYEUR
   // =========================================================================
   const elSal = document.getElementById('calc-salaire');
   if (elSal) {
@@ -231,16 +231,40 @@
     const ancEl = document.getElementById('sal-anc');
     const primesEl = document.getElementById('sal-primes');
     const exoEl = document.getElementById('sal-exo');
+    const anEl = document.getElementById('sal-annee');
     const persEl = document.getElementById('sal-pers');
     const cimrEl = document.getElementById('sal-cimr');
     const outEl = document.getElementById('sal-out');
 
     let mode = 'brut';
 
-    // Exact 2026 Moroccan payroll engine (matches docs/reviews/payroll-rates-check-2026-11-30.md)
+    // Income tax rules per payroll year, in centimes. 2026: docs/reviews/payroll-rates-check-2026-11-30.md.
+    // 2027: loi de finances 2027 (no. 60-26), same rows as db/migrations/1586_payroll_lf2027.sql. Its barème is
+    // written for 2027 only; CNSS and AMO rates are carried over from 2026.
+    const IR = {
+      2026: {
+        fp: (sbi) => (sbi * 12n <= 7800000n ? 3500n : 2500n),
+        bands: [[4000000n, 0n, 0n], [6000000n, 1000n, 400000n], [8000000n, 2000n, 1000000n],
+          [10000000n, 3000n, 1800000n], [18000000n, 3400n, 2200000n], [null, 3700n, 2740000n]],
+        parPersonne: 60000n,
+      },
+      2027: {
+        fp: () => 4500n,
+        bands: [[6000000n, 0n, 0n], [8000000n, 1000n, 600000n], [10000000n, 2000n, 1400000n],
+          [18000000n, 3400n, 2800000n], [null, 3700n, 3340000n]],
+        parPersonne: 70000n,
+      },
+    };
+    // The year in force today is preselected (Morocco is on UTC); the other stays selectable.
+    const enVigueur = Date.now() >= Date.UTC(2027, 0, 1) ? '2027' : '2026';
+    if (anEl) anEl.value = enVigueur;
+    const annee = () => Number(anEl ? anEl.value : enVigueur);
+
+    // Exact Moroccan payroll engine.
     // Integer centimes (BigInt), each line rounded once half up; rates in basis points (4.48 % = 448). Totals are sums of
-    // the displayed lines. Rates, brackets and rules are unchanged: only the arithmetic is exact.
+    // the displayed lines.
     const computeFromBase = (salaireBase, ancBp, primesImp, indExo, dependants, cimrBp) => {
+      const regles = IR[annee()];
       const primeAnc = W.pctOf(salaireBase, ancBp);
       const brutGlobal = salaireBase + primeAnc + primesImp + indExo;
       const sbi = salaireBase + primeAnc + primesImp; // Salaire brut imposable
@@ -250,8 +274,8 @@
       const amoSal = W.pctOf(sbi, 226n);
       const cimrSal = W.pctOf(sbi, cimrBp);
 
-      // Frais professionnels 2026: 35 % si SBI annuel <= 78 000 DH (6 500 DH/mois), sinon 25 %, plafond 35 000/an (2 916.67/mois)
-      const fpRaw = W.pctOf(sbi, sbi * 12n <= 7800000n ? 3500n : 2500n);
+      // Frais professionnels: 2026 35 % si SBI annuel <= 78 000 DH, sinon 25 % ; 2027 45 %. Plafond 35 000/an.
+      const fpRaw = W.pctOf(sbi, regles.fp(sbi));
       const fpCap = W.divRound(3500000n, 12n);
       const fp = fpRaw < fpCap ? fpRaw : fpCap;
 
@@ -259,21 +283,16 @@
       const sni = sniRaw > 0n ? sniRaw : 0n;
       const sniAnnuel = sni * 12n;
 
-      // Barème IR 2026 annuel (centimes)
-      let irBrutAnnuel = 0n;
-      if (sniAnnuel <= 4000000n) irBrutAnnuel = 0n;
-      else if (sniAnnuel <= 6000000n) irBrutAnnuel = W.pctOf(sniAnnuel, 1000n) - 400000n;
-      else if (sniAnnuel <= 8000000n) irBrutAnnuel = W.pctOf(sniAnnuel, 2000n) - 1000000n;
-      else if (sniAnnuel <= 10000000n) irBrutAnnuel = W.pctOf(sniAnnuel, 3000n) - 1800000n;
-      else if (sniAnnuel <= 18000000n) irBrutAnnuel = W.pctOf(sniAnnuel, 3400n) - 2200000n;
-      else irBrutAnnuel = W.pctOf(sniAnnuel, 3700n) - 2740000n;
+      // Barème IR annuel (centimes)
+      const [, taux, deduction] = regles.bands.find(([max]) => max === null || sniAnnuel <= max);
+      const irBrutAnnuel = W.pctOf(sniAnnuel, taux) - deduction;
 
-      const dedFamAnnuel = BigInt(Math.min(6, Math.max(0, dependants))) * 60000n;
+      const dedFamAnnuel = BigInt(Math.min(6, Math.max(0, dependants))) * regles.parPersonne;
       const irAnnuelNet = irBrutAnnuel - dedFamAnnuel;
       const irNet = irAnnuelNet > 0n ? W.divRound(irAnnuelNet, 12n) : 0n;
       const net = brutGlobal - cnssSal - amoSal - cimrSal - irNet;
 
-      // Charges patronales 2026
+      // Charges patronales (mêmes taux en 2026 et 2027)
       const cnssPat = W.pctOf(plafondCnss, 898n);
       const afPat = W.pctOf(sbi, 640n);
       const tfpPat = W.pctOf(sbi, 160n);
@@ -337,7 +356,7 @@
               <tr><td>AMO (2,26 % sal. / 4,11 % pat. dont solidarité)</td><td class="num">-${fmt(r.amoSal)}</td><td class="num">${fmt(r.amoPat)}</td></tr>
               ${cimrPct > 0 ? `<tr><td>CIMR (${nf.format(cimrPct * 100)} % part salariale saisie ; part patronale non calculée)</td><td class="num">-${fmt(r.cimrSal)}</td><td class="num">—</td></tr>` : ''}
               <tr><td>Frais professionnels déduits (IR)</td><td class="num">${fmt(r.fp)}</td><td class="num">—</td></tr>
-              <tr><td>Impôt sur le revenu (IR 2026, ${dependants} pers. à charge)</td><td class="num">-${fmt(r.irNet)}</td><td class="num">—</td></tr>
+              <tr><td>Impôt sur le revenu (IR ${annee()}, ${dependants} pers. à charge)</td><td class="num">-${fmt(r.irNet)}</td><td class="num">—</td></tr>
               <tr><td><strong>Total net / Coût employeur (hors CIMR patronale)</strong></td><td class="num"><strong>${fmt(r.net)}</strong></td><td class="num"><strong>${fmt(r.coutEmployeur)}</strong></td></tr>
             </tbody>
           </table>
@@ -345,6 +364,7 @@
       `;
     };
 
+    if (anEl) anEl.addEventListener('input', run);
     modeBtns.forEach((btn) => {
       btn.addEventListener('click', () => {
         mode = btn.dataset.salMode;
