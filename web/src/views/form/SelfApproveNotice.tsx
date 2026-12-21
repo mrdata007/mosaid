@@ -1,8 +1,10 @@
-// S2 (2026-12-21): When the owner is the sole holder of text.check (no other active non-shop
-// member holds text.check), show "Vous êtes le vérificateur" and a "Valider maintenant" button right
-// on the company / customer / supplier record so he does not have to hunt for the Vérification app.
-// Four-eyes control for companies with a separate checker is untouched: soleChecker is false there
-// and this component renders nothing.
+// S2 (2026-12-21): UI-only convenience — when the owner is currently the sole holder of text.check
+// (no other active non-shop member with an active role holds text.check), show "Vous êtes le
+// vérificateur" and a "Valider maintenant" button right on the company / customer / supplier record
+// so he does not have to hunt for the Vérification app. Server-side approval still goes through
+// checks.decide / checks.decideCompanyLegal, where app.decide_text_check already lets owners
+// self-approve (app._owner_may_self_approve() returns true; 0076:114, 0231), so this neither
+// weakens nor strengthens server-side four-eyes. soleChecker is live.
 import { checksDecide, checksDecideCompanyLegal, checksWaiting, companyLegalGet, customersGet, meCompany, suppliersGet } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
@@ -78,9 +80,8 @@ export function SelfApproveNotice({ subjectType, subjectId, checkStatus, expecte
   }
 
   return (
-    <div className="o-form-banner" role="status" data-tone="info" data-testid="self-approve-notice">
+    <div className="o-form-banner o-form-banner--row" role="status" data-tone="info" data-testid="self-approve-notice">
       <span>{t(subjectType === 'company_legal' ? 'selfCheck.introPin' : 'selfCheck.intro')}</span>
-      {' '}
       <button type="button" className="o-btn o-btn--primary" disabled={busy} onClick={() => void approve()}>
         {t('selfCheck.action')}
       </button>

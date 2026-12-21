@@ -4,13 +4,17 @@
 --     (pièce, kg, m, m², m³, ml, h, jour, lot, forfait), matching the trigger pattern of
 --     0217_vat_rates_seed.sql so every company-creation path gets them without restating
 --     any creation function. ON CONFLICT DO NOTHING: idempotent, never touches existing units.
---     NOTE: Existing companies with zero units are NOT backfilled here (data change awaits Ali's yes).
+--     NOTE: Existing companies with zero units are NOT backfilled here (#866 handles backfill).
 --     ubl_code is left NULL (same as app.save_unit; [Verify: e-invoicing decree]).
 --
 -- S2: app.is_sole_checker() (STABLE SECURITY DEFINER): true iff the caller is the owner,
 --     holds text.check, and NO other active non-shop member with an active role holds text.check.
---     SECURITY DEFINER ensures RLS never hides another checker from the caller, keeping the
---     four-eyes control intact whenever a company has a separate checker.
+--     This is evaluated live (disabling the other checker turns it true immediately; adding one
+--     turns it false for pending records) and is used for UI gating only (SelfApproveNotice).
+--     Server-side app.decide_text_check already lets owners self-approve when
+--     app._owner_may_self_approve() returns true (0076:114, 0231), so this neither weakens nor
+--     strengthens server-side four-eyes. SECURITY DEFINER ensures RLS never hides another checker
+--     from the caller when computing the UI hint.
 
 CREATE FUNCTION app._seed_default_units(p_company uuid) RETURNS void
   LANGUAGE sql VOLATILE SECURITY DEFINER
