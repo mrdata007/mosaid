@@ -16,58 +16,224 @@ const VERIFY_CODE_HYPHEN_HINT_RE = /\bmosaid-[a-z0-9]{4,12}\b/i;
 
 export const SALES_BOT_TRIAL_URL_FR = 'https://mosaid.ma/inscription/';
 export const SALES_BOT_DEMO_URL_FR = 'https://mosaid.ma/demo.html';
+export const SALES_BOT_TARIFS_URL_FR = 'https://mosaid.ma/tarifs.html';
+export const SALES_BOT_WELCOME_IMAGE_FR = 'https://mosaid.ma/img/whatsapp/welcome-fr.png';
 export const SALES_BOT_TRIAL_URL_AR = 'https://mosaid.ma/inscription/ar.html';
 export const SALES_BOT_DEMO_URL_AR = 'https://mosaid.ma/ar-demo.html';
+export const SALES_BOT_TARIFS_URL_AR = 'https://mosaid.ma/ar-tarifs.html';
+export const SALES_BOT_WELCOME_IMAGE_AR = 'https://mosaid.ma/img/whatsapp/welcome-ar.png';
 
 export const SALES_BOT_REPLIES = {
   menu:
-    'Bonjour ! Bienvenue chez Mosaid (ERP PME Maroc).\n' +
-    'Quel est votre métier ? Répondez par un chiffre :\n' +
-    '1 — BTP / Chantiers\n' +
-    '2 — Atelier (menuiserie, métallerie)\n' +
-    '3 — Négoce / Quincaillerie / Stock\n' +
-    '4 — Marchés publics',
+    'Bonjour,\n\n' +
+    '*Mosaid* centralise vos devis, factures, stocks, chèques/LCN, chantiers et marchés publics dans un seul dossier, du premier devis au dernier règlement.\n\n' +
+    'Quel est votre métier ? Répondez simplement par un chiffre :\n' +
+    '*1* — BTP et chantiers\n' +
+    '*2* — Atelier (menuiserie, métallerie, fabrication)\n' +
+    '*3* — Négoce, quincaillerie et stock\n' +
+    '*4* — Marchés publics\n' +
+    '*5* — Tarifs et formules\n\n' +
+    '_(Pour échanger en arabe, écrivez-nous directement en arabe.)_',
   btp:
-    'Parfait pour le BTP ! Découvrez nos écrans chantier, pointage téléphone et décomptes : https://mosaid.ma/secteurs/logiciel-btp-gros-oeuvre-suivi-chantier.html\n' +
-    'Outil gratuit retenue de garantie 7 % : https://mosaid.ma/outils/calculateur-retenue-garantie-btp.html\n' +
-    'Souhaitez-vous un essai gratuit de 7 jours ?',
+    '*Mosaid · BTP et chantiers*\n' +
+    'Suivi par chantier, pointage terrain sur téléphone, décomptes, retenue de garantie et factures fournisseurs.\n\n' +
+    '• Module BTP : https://mosaid.ma/secteurs/logiciel-btp-gros-oeuvre-suivi-chantier.html\n' +
+    '• Calculateur retenue de garantie 7 % : https://mosaid.ma/outils/calculateur-retenue-garantie-btp.html\n\n' +
+    '*Essai gratuit 7 jours* (200 Crédits IA inclus, sans carte bancaire) : https://mosaid.ma/inscription/\n' +
+    'Répondez *tarifs* pour nos formules ou *démo* pour une présentation.',
   atelier:
-    'Parfait pour votre atelier ! Voir Mosaid Fabrication : https://mosaid.ma/secteurs/logiciel-gestion-ateliers-menuiserie-metallerie.html\n' +
-    'Calculateur devis & chutes gratuit : https://mosaid.ma/outils/calculateur-devis-marge-btp-atelier.html',
+    '*Mosaid · Ateliers et fabrication*\n' +
+    'Devis, ordres de fabrication, suivi des matières, chutes et coût de revient par commande.\n\n' +
+    '• Module Fabrication : https://mosaid.ma/secteurs/logiciel-gestion-ateliers-menuiserie-metallerie.html\n' +
+    '• Calculateur devis et chutes : https://mosaid.ma/outils/calculateur-devis-marge-btp-atelier.html\n\n' +
+    '*Essai gratuit 7 jours* (200 Crédits IA inclus, sans carte bancaire) : https://mosaid.ma/inscription/\n' +
+    'Répondez *tarifs* pour nos formules ou *démo* pour une présentation.',
   negoce:
-    'Parfait pour le négoce ! Tarifs gros/détail, crédit client, stock et LCN : https://mosaid.ma/secteurs/logiciel-quincaillerie-droguerie-materiaux-maroc.html',
+    '*Mosaid · Négoce et stock*\n' +
+    'Tarifs gros et détail, plafonds de crédit client, stock multi-dépôts, encaissements, chèques et LCN.\n\n' +
+    '• Module Négoce : https://mosaid.ma/secteurs/logiciel-quincaillerie-droguerie-materiaux-maroc.html\n\n' +
+    '*Essai gratuit 7 jours* (200 Crédits IA inclus, sans carte bancaire) : https://mosaid.ma/inscription/\n' +
+    'Répondez *tarifs* pour nos formules ou *démo* pour une présentation.',
   marches:
-    'Parfait pour les marchés publics ! Simulateur prix de référence gratuit (décret 2-22-431) : https://mosaid.ma/outils/simulateur-prix-reference-marches-publics.html\n' +
-    'Module Marchés publics : https://mosaid.ma/logiciel-marches-publics-maroc.html',
+    '*Mosaid · Marchés publics*\n' +
+    'Suivi du dossier au dernier décompte : cautions, ordres de service, situations et retenue de garantie.\n\n' +
+    '• Module Marchés publics : https://mosaid.ma/logiciel-marches-publics-maroc.html\n' +
+    '• Simulateur prix de référence (décret 2-22-431) : https://mosaid.ma/outils/simulateur-prix-reference-marches-publics.html\n\n' +
+    '*Essai gratuit 7 jours* (200 Crédits IA inclus, sans carte bancaire) : https://mosaid.ma/inscription/\n' +
+    'Répondez *tarifs* pour nos formules ou *démo* pour une présentation.',
+  pricing:
+    '*Tarifs Mosaid (en DH HT)*\n' +
+    '• *Basic* (1–2 utilisateurs) : 299 DH HT/mois\n' +
+    '• *Pro* (3–8 utilisateurs) : 799 DH HT/mois\n' +
+    '• *Marchés* (utilisateurs illimités) : 1 600 DH HT/mois\n\n' +
+    'Deux mois offerts à l’année. Virement bancaire disponible sur engagement 6 ou 12 mois.\n\n' +
+    `• Détail des formules : ${SALES_BOT_TARIFS_URL_FR}\n` +
+    `• Essai gratuit 7 jours : ${SALES_BOT_TRIAL_URL_FR}\n` +
+    `• Demander une démo : ${SALES_BOT_DEMO_URL_FR}`,
   trial:
-    `Avec plaisir ! Démarrez votre essai gratuit de 7 jours ici : ${SALES_BOT_TRIAL_URL_FR}\n` +
-    `Ou demandez une démo : ${SALES_BOT_DEMO_URL_FR}`,
+    '*Démarrer avec Mosaid*\n' +
+    `• Essai gratuit 7 jours (200 Crédits IA inclus, sans carte bancaire) : ${SALES_BOT_TRIAL_URL_FR}\n` +
+    `• Demander une démo : ${SALES_BOT_DEMO_URL_FR}\n\n` +
+    'Sans abonnement, votre compte reste accessible en lecture seule pendant 30 jours.',
 } as const;
 
 export const SALES_BOT_REPLIES_AR = {
   menu:
-    'مرحبًا بكم في Mosaid (نظام تسيير المقاولات الصغرى والمتوسطة بالمغرب).\n' +
-    'ما هو مجال نشاطكم؟ أجيبوا برقم:\n' +
-    '1 — البناء والأشغال العمومية (BTP)\n' +
-    '2 — ورشة (نجارة، حدادة، تصنيع)\n' +
-    '3 — تجارة / عقاقير / مخزون\n' +
-    '4 — الصفقات العمومية',
+    'السلام عليكم ومرحباً بكم في *Mosaid*.\n\n' +
+    'يجمع *Mosaid* عروض الأثمان والفواتير والمخزون والشيكات والكمبيالات والأوراش والصفقات العمومية في ملف واحد، من عرض الأثمان إلى آخر أداء.\n\n' +
+    'ما هو مجال نشاطكم؟ أجيبوا برقم فقط:\n' +
+    '*1* — البناء والأشغال العمومية (BTP)\n' +
+    '*2* — ورشة (نجارة، حدادة، تصنيع)\n' +
+    '*3* — تجارة، عقاقير ومخزون\n' +
+    '*4* — الصفقات العمومية\n' +
+    '*5* — الأسعار والباقات',
   btp:
-    'ممتاز لقطاع البناء والأشغال! اطّلعوا على تتبع الأوراش والحضور والكشوفات: https://mosaid.ma/ar-awrach-btp.html\n' +
-    'هل ترغبون في تجربة مجانية لمدة 7 أيام؟',
+    '*Mosaid · الأوراش والبناء*\n' +
+    'تتبع الأوراش، تسجيل الحضور من الهاتف، الكشوفات، الاقتطاع الضماني وفواتير المورّدين.\n\n' +
+    '• وحدة البناء والأوراش: https://mosaid.ma/ar-awrach-btp.html\n\n' +
+    '*تجربة مجانية لمدة 7 أيام* (تشمل 200 رصيد ذكاء اصطناعي، دون بطاقة بنكية): https://mosaid.ma/inscription/ar.html\n' +
+    'أجيبوا بـ *الأسعار* للاطلاع على الباقات أو *عرض* لطلب عرض تجريبي.',
   atelier:
-    'ممتاز لورشتكم! اطّلعوا على وحدة التصنيع والورشات: https://mosaid.ma/ar-tasnii-warcha.html\n' +
-    'هل ترغبون في تجربة مجانية لمدة 7 أيام؟',
+    '*Mosaid · الورشات والتصنيع*\n' +
+    'عروض الأثمان، أوامر التصنيع، تتبع المواد والفضلات وتكلفة الإنتاج لكل طلبية.\n\n' +
+    '• وحدة التصنيع والورشات: https://mosaid.ma/ar-tasnii-warcha.html\n\n' +
+    '*تجربة مجانية لمدة 7 أيام* (تشمل 200 رصيد ذكاء اصطناعي، دون بطاقة بنكية): https://mosaid.ma/inscription/ar.html\n' +
+    'أجيبوا بـ *الأسعار* للاطلاع على الباقات أو *عرض* لطلب عرض تجريبي.',
   negoce:
-    'ممتاز لنشاطكم التجاري! تتبع الأسعار وائتمان الزبناء والمخزون والكمبيالات: https://mosaid.ma/ar-mabiate-tijara.html\n' +
-    'هل ترغبون في تجربة مجانية لمدة 7 أيام؟',
+    '*Mosaid · التجارة والمخزون*\n' +
+    'أسعار الجملة والتقسيط، سقف ائتمان الزبناء، المخزون، التحصيل، الشيكات والكمبيالات.\n\n' +
+    '• وحدة التجارة والمخزون: https://mosaid.ma/ar-mabiate-tijara.html\n\n' +
+    '*تجربة مجانية لمدة 7 أيام* (تشمل 200 رصيد ذكاء اصطناعي، دون بطاقة بنكية): https://mosaid.ma/inscription/ar.html\n' +
+    'أجيبوا بـ *الأسعار* للاطلاع على الباقات أو *عرض* لطلب عرض تجريبي.',
   marches:
-    'ممتاز للصفقات العمومية! اطّلعوا على وحدة الصفقات العمومية: https://mosaid.ma/ar-safaqat-oumoumia.html\n' +
-    'هل ترغبون في تجربة مجانية لمدة 7 أيام؟',
+    '*Mosaid · الصفقات العمومية*\n' +
+    'تتبع الصفقة من الملف إلى آخر كشف: الكفالات، أوامر الخدمة، الكشوفات والاقتطاع الضماني.\n\n' +
+    '• وحدة الصفقات العمومية: https://mosaid.ma/ar-safaqat-oumoumia.html\n\n' +
+    '*تجربة مجانية لمدة 7 أيام* (تشمل 200 رصيد ذكاء اصطناعي، دون بطاقة بنكية): https://mosaid.ma/inscription/ar.html\n' +
+    'أجيبوا بـ *الأسعار* للاطلاع على الباقات أو *عرض* لطلب عرض تجريبي.',
+  pricing:
+    '*أسعار Mosaid (درهم دون احتساب الرسوم)*\n' +
+    '• *Basic* (1–2 مستخدمين): 299 درهم/شهر\n' +
+    '• *Pro* (3–8 مستخدمين): 799 درهم/شهر\n' +
+    '• *Marchés* (مستخدمون غير محدودين): 1 600 درهم/شهر\n\n' +
+    'شهران مجاناً في الاشتراك السنوي. التحويل البنكي متاح لعقود 6 أو 12 شهراً.\n\n' +
+    `• تفاصيل الباقات: ${SALES_BOT_TARIFS_URL_AR}\n` +
+    `• تجربة مجانية 7 أيام: ${SALES_BOT_TRIAL_URL_AR}\n` +
+    `• طلب عرض تجريبي: ${SALES_BOT_DEMO_URL_AR}`,
   trial:
-    `بكل سرور! ابدؤوا تجربتكم المجانية لمدة 7 أيام هنا: ${SALES_BOT_TRIAL_URL_AR}\n` +
-    `أو اطلبوا عرضًا تجريبيًا: ${SALES_BOT_DEMO_URL_AR}`,
+    '*ابدأ مع Mosaid*\n' +
+    `• تجربة مجانية لمدة 7 أيام (تشمل 200 رصيد ذكاء اصطناعي، دون بطاقة بنكية): ${SALES_BOT_TRIAL_URL_AR}\n` +
+    `• طلب عرض تجريبي: ${SALES_BOT_DEMO_URL_AR}\n\n` +
+    'دون اشتراك، يبقى حسابكم متاحاً للقراءة فقط لمدة 30 يوماً.',
 } as const;
+
+export type SalesBotOutboundMessage =
+  | {
+      kind: 'button';
+      headerImageUrl: string;
+      body: string;
+      footer: string;
+      buttons: Array<{ id: string; title: string }>;
+      fallbackText: string;
+    }
+  | {
+      kind: 'list';
+      headerText: string;
+      body: string;
+      footer: string;
+      buttonText: string;
+      sectionTitle: string;
+      rows: Array<{ id: string; title: string; description: string }>;
+      fallbackText: string;
+    }
+  | {
+      kind: 'text';
+      body: string;
+      previewUrl: boolean;
+    };
+
+const WELCOME_MESSAGE_FR: SalesBotOutboundMessage = {
+  kind: 'button',
+  headerImageUrl: SALES_BOT_WELCOME_IMAGE_FR,
+  body:
+    'Bonjour,\n\n' +
+    '*Mosaid* centralise vos devis, factures, stocks, chèques/LCN, chantiers et marchés publics dans un seul dossier, du premier devis au dernier règlement.\n\n' +
+    'Comment puis-je vous orienter ?',
+  footer: 'Écrivez en arabe si vous préférez · mosaid.ma',
+  buttons: [
+    { id: 'wa_sectors_fr', title: 'Choisir mon secteur' },
+    { id: 'wa_pricing_fr', title: 'Voir les tarifs' },
+    { id: 'wa_trial_fr', title: 'Essai 7 jours' },
+  ],
+  fallbackText: SALES_BOT_REPLIES.menu,
+};
+
+const WELCOME_MESSAGE_AR: SalesBotOutboundMessage = {
+  kind: 'button',
+  headerImageUrl: SALES_BOT_WELCOME_IMAGE_AR,
+  body:
+    'السلام عليكم ومرحباً بكم في *Mosaid*.\n\n' +
+    'يجمع *Mosaid* عروض الأثمان والفواتير والمخزون والشيكات والكمبيالات والأوراش والصفقات العمومية في ملف واحد، من عرض الأثمان إلى آخر أداء.\n\n' +
+    'كيف يمكننا مساعدتكم؟',
+  footer: 'اكتبوا بالفرنسية إن أردتم · mosaid.ma',
+  buttons: [
+    { id: 'wa_sectors_ar', title: 'اختر مجال نشاطك' },
+    { id: 'wa_pricing_ar', title: 'الأسعار والباقات' },
+    { id: 'wa_trial_ar', title: 'تجربة مجانية 7 أيام' },
+  ],
+  fallbackText: SALES_BOT_REPLIES_AR.menu,
+};
+
+const SECTORS_LIST_FR: SalesBotOutboundMessage = {
+  kind: 'list',
+  headerText: 'Mosaid · Secteurs',
+  body: 'Quel est votre métier ? Choisissez un secteur dans la liste ci-dessous.',
+  footer: 'Écrivez en arabe si vous préférez · mosaid.ma',
+  buttonText: 'Voir les secteurs',
+  sectionTitle: 'Choisissez votre métier',
+  rows: [
+    { id: 'wa_btp_fr', title: 'BTP et chantiers', description: 'Pointage, décomptes, retenue de garantie' },
+    { id: 'wa_atelier_fr', title: 'Ateliers et fabrication', description: 'Devis, matières, chutes et coût de revient' },
+    { id: 'wa_negoce_fr', title: 'Négoce et stock', description: 'Tarifs gros/détail, crédit client, LCN' },
+    { id: 'wa_marches_fr', title: 'Marchés publics', description: 'Cautions, ordres de service et situations' },
+    { id: 'wa_pricing_fr', title: 'Tarifs et formules', description: 'Basic 299 · Pro 799 · Marchés 1 600 DH HT' },
+  ],
+  fallbackText: SALES_BOT_REPLIES.menu,
+};
+
+const SECTORS_LIST_AR: SalesBotOutboundMessage = {
+  kind: 'list',
+  headerText: 'Mosaid · القطاعات',
+  body: 'ما هو مجال نشاطكم؟ اختر قطاعاً من القائمة أدناه.',
+  footer: 'اكتبوا بالفرنسية إن أردتم · mosaid.ma',
+  buttonText: 'اختر مجال نشاطك',
+  sectionTitle: 'مجالات النشاط',
+  rows: [
+    { id: 'wa_btp_ar', title: 'البناء والأوراش', description: 'الحضور، الكشوفات، الاقتطاع الضماني' },
+    { id: 'wa_atelier_ar', title: 'الورشات والتصنيع', description: 'عروض الأثمان، المواد، الفضلات والتكلفة' },
+    { id: 'wa_negoce_ar', title: 'التجارة والمخزون', description: 'الجملة والتقسيط، الائتمان، الكمبيالات' },
+    { id: 'wa_marches_ar', title: 'الصفقات العمومية', description: 'الكفالات، أوامر الخدمة والكشوفات' },
+    { id: 'wa_pricing_ar', title: 'الأسعار والباقات', description: 'Basic 299 · Pro 799 · Marchés 1 600 DH HT' },
+  ],
+  fallbackText: SALES_BOT_REPLIES_AR.menu,
+};
+
+const INTERACTIVE_REPLY_MAP: ReadonlyMap<string, SalesBotOutboundMessage> = new Map<string, SalesBotOutboundMessage>([
+  ['wa_sectors_fr', SECTORS_LIST_FR],
+  ['wa_sectors_ar', SECTORS_LIST_AR],
+  ['wa_btp_fr', { kind: 'text', body: SALES_BOT_REPLIES.btp, previewUrl: true }],
+  ['wa_btp_ar', { kind: 'text', body: SALES_BOT_REPLIES_AR.btp, previewUrl: true }],
+  ['wa_atelier_fr', { kind: 'text', body: SALES_BOT_REPLIES.atelier, previewUrl: true }],
+  ['wa_atelier_ar', { kind: 'text', body: SALES_BOT_REPLIES_AR.atelier, previewUrl: true }],
+  ['wa_negoce_fr', { kind: 'text', body: SALES_BOT_REPLIES.negoce, previewUrl: true }],
+  ['wa_negoce_ar', { kind: 'text', body: SALES_BOT_REPLIES_AR.negoce, previewUrl: true }],
+  ['wa_marches_fr', { kind: 'text', body: SALES_BOT_REPLIES.marches, previewUrl: true }],
+  ['wa_marches_ar', { kind: 'text', body: SALES_BOT_REPLIES_AR.marches, previewUrl: true }],
+  ['wa_pricing_fr', { kind: 'text', body: SALES_BOT_REPLIES.pricing, previewUrl: true }],
+  ['wa_pricing_ar', { kind: 'text', body: SALES_BOT_REPLIES_AR.pricing, previewUrl: true }],
+  ['wa_trial_fr', { kind: 'text', body: SALES_BOT_REPLIES.trial, previewUrl: true }],
+  ['wa_trial_ar', { kind: 'text', body: SALES_BOT_REPLIES_AR.trial, previewUrl: true }],
+]);
 
 /** Converts Arabic-Indic (٠-٩) and Eastern Arabic (۰-۹) digits to Western digits (0-9). */
 export function normalizeSalesBotDigits(text: string): string {
@@ -95,10 +261,16 @@ export function isPotentialVerifyCodeText(rawText: string): boolean {
 }
 
 /**
- * Matches numeric choices 1-4 (including Arabic-Indic ١-٤), trial confirmations,
- * or strict word-boundary sector keywords in FR/AR; otherwise returns the menu.
+ * Matches interactive button/list reply IDs, numeric choices 1-5 (including Arabic-Indic ١-٥),
+ * trial/pricing intents, or strict word-boundary sector keywords in FR/AR; otherwise returns
+ * the branded welcome button message.
  */
-export function buildSalesBotReply(rawText: string): string {
+export function buildSalesBotMessage(rawText: string): SalesBotOutboundMessage {
+  const interactiveHit = INTERACTIVE_REPLY_MAP.get(rawText.trim().toLowerCase());
+  if (interactiveHit) {
+    return interactiveHit;
+  }
+
   // Detect Arabic script OR Arabic-Indic / Eastern Arabic digits BEFORE normalizing to Western digits.
   const isAr = ARABIC_SCRIPT_RE.test(rawText);
   const trimmed = normalizeSalesBotDigits(rawText).trim();
@@ -119,32 +291,32 @@ export function buildSalesBotReply(rawText: string): string {
       (/^(?:demo|demande(?:r)?\s+de\s+demo)$/.test(strippedNorm) ||
         /\b(?:demande|demander|voir|veux|souhaite|une|la|un|pour)\b.*\bdemo\b/.test(norm))) ||
     /^(?:oui(?:\s+(?:merci|svp|s['’]il\s+vous\s+plait|volontiers))?|d['’]?accord|yes(?:\s+please)?)$/.test(strippedNorm) ||
-    hasArabicWord(trimmed, ['تجربة', 'تجربه', 'جرب', 'تسجيل', 'التسجيل']) ||
+    hasArabicWord(trimmed, ['تجربة', 'تجربه', 'جرب', 'تسجيل', 'التسجيل', 'عرض']) ||
     /^(?:نعم|موافق|أجل|اجل|ايوا|أيوا|بالتأكيد)(?:\s+(?:شكرا|شكراً|من\s+فضلك))?$/.test(strippedAr);
 
   if (isTrialIntent) {
-    return replies.trial;
+    return { kind: 'text', body: replies.trial, previewUrl: true };
   }
   if (
     trimmed === '1' ||
     /\b(?:btp|chantier|chantiers)\b/.test(norm) ||
     hasArabicWord(trimmed, ['بناء', 'اوراش', 'أوراش', 'ورش', 'أشغال', 'اشغال'])
   ) {
-    return replies.btp;
+    return { kind: 'text', body: replies.btp, previewUrl: true };
   }
   if (
     trimmed === '2' ||
     /\b(?:atelier|ateliers|menuiserie|menuisier|metallerie|metallier|fabrication)\b/.test(norm) ||
     hasArabicWord(trimmed, ['ورشة', 'ورشه', 'نجارة', 'نجاره', 'حدادة', 'حداده', 'تصنيع'])
   ) {
-    return replies.atelier;
+    return { kind: 'text', body: replies.atelier, previewUrl: true };
   }
   if (
     trimmed === '3' ||
     /\b(?:negoce|stock|quincaillerie|quincailler|droguerie)\b/.test(norm) ||
     hasArabicWord(trimmed, ['تجارة', 'تجاره', 'مخزون', 'عقاقير', 'جملة', 'جمله'])
   ) {
-    return replies.negoce;
+    return { kind: 'text', body: replies.negoce, previewUrl: true };
   }
   if (
     trimmed === '4' ||
@@ -153,9 +325,40 @@ export function buildSalesBotReply(rawText: string): string {
     /\b(?:marches?\s+publics?|appels?\s+d['’]offres?)\b/.test(norm) ||
     hasArabicWord(trimmed, ['صفقات', 'صفقة', 'صفقه', 'عمومية', 'عموميه'])
   ) {
-    return replies.marches;
+    return { kind: 'text', body: replies.marches, previewUrl: true };
   }
-  return replies.menu;
+  if (
+    trimmed === '5' ||
+    /\b(?:tarifs?|prix|combien|abonnements?|formules?|couts?)\b/.test(norm) ||
+    hasArabicWord(trimmed, [
+      'الأسعار',
+      'الاسعار',
+      'أسعار',
+      'اسعار',
+      'سعر',
+      'السعر',
+      'ثمن',
+      'الثمن',
+      'باقة',
+      'باقه',
+      'باقات',
+      'الباقات',
+      'كم',
+      'اشتراك',
+      'الاشتراك',
+    ])
+  ) {
+    return { kind: 'text', body: replies.pricing, previewUrl: true };
+  }
+  return isAr ? WELCOME_MESSAGE_AR : WELCOME_MESSAGE_FR;
+}
+
+/**
+ * Plain-text sales-bot reply helper for callers/tests expecting text output.
+ */
+export function buildSalesBotReply(rawText: string): string {
+  const outbound = buildSalesBotMessage(rawText);
+  return outbound.kind === 'text' ? outbound.body : outbound.fallbackText;
 }
 
 /**

@@ -30,6 +30,7 @@ import {
   WhatsAppProviderError,
 } from '../src/whatsapp/provider.js';
 import {
+  buildSalesBotMessage,
   buildSalesBotReply,
   isPotentialVerifyCodeText,
   isWithinCustomerServiceWindow,
@@ -37,8 +38,12 @@ import {
   SALES_BOT_DEMO_URL_FR,
   SALES_BOT_REPLIES,
   SALES_BOT_REPLIES_AR,
+  SALES_BOT_TARIFS_URL_AR,
+  SALES_BOT_TARIFS_URL_FR,
   SALES_BOT_TRIAL_URL_AR,
   SALES_BOT_TRIAL_URL_FR,
+  SALES_BOT_WELCOME_IMAGE_AR,
+  SALES_BOT_WELCOME_IMAGE_FR,
   SalesBotGuard,
 } from '../src/whatsapp/sales-bot.js';
 import {
@@ -152,6 +157,51 @@ function makeTextWebhookPayload(opts: {
   });
 }
 
+function makeInteractiveWebhookPayload(opts: {
+  id: string;
+  from: string;
+  replyType: 'button_reply' | 'list_reply';
+  replyId: string;
+  replyTitle?: string;
+  phoneNumberId?: string;
+  timestamp?: string | null;
+}): string {
+  return JSON.stringify({
+    object: 'whatsapp_business_account',
+    entry: [
+      {
+        id: 'waba-1',
+        changes: [
+          {
+            field: 'messages',
+            value: {
+              messaging_product: 'whatsapp',
+              metadata: {
+                phone_number_id: opts.phoneNumberId ?? TEST_PHONE_NUMBER_ID,
+              },
+              messages: [
+                {
+                  id: opts.id,
+                  from: opts.from,
+                  ...(opts.timestamp === null ? {} : { timestamp: opts.timestamp ?? '1700000000' }),
+                  type: 'interactive',
+                  interactive: {
+                    type: opts.replyType,
+                    [opts.replyType]: {
+                      id: opts.replyId,
+                      title: opts.replyTitle ?? 'Choix',
+                    },
+                  },
+                },
+              ],
+            },
+          },
+        ],
+      },
+    ],
+  });
+}
+
 describe('WhatsApp env config & provider adapters (zero real Meta calls)', () => {
   it('reads env vars by name only and collapses blank values to undefined', () => {
     const cfg = loadWhatsAppEnvConfig({
@@ -171,9 +221,13 @@ describe('WhatsApp env config & provider adapters (zero real Meta calls)', () =>
 
   it('CloudWhatsAppProvider pins graph.facebook.com/v21.0, validates URLs, caps bytes, and never leaks secrets', async () => {
     const requestedUrls: string[] = [];
-    const mockFetch: typeof fetch = async (input) => {
+    const postedBodies: Array<Record<string, unknown>> = [];
+    const mockFetch: typeof fetch = async (input, init) => {
       const u = typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
       requestedUrls.push(u);
+      if (init?.method === 'POST' && typeof init.body === 'string') {
+        postedBodies.push(JSON.parse(init.body) as Record<string, unknown>);
+      }
       if (u === `${META_GRAPH_BASE_URL}media-ok`) {
         return new Response(
           JSON.stringify({ url: 'https://lookaside.fbsbx.com/whatsapp_business/attachments/?mid=1', mime_type: 'image/jpeg' }),
@@ -236,30 +290,141 @@ describe('WhatsApp env config & provider adapters (zero real Meta calls)', () =>
     expect(sent.providerMessageId).toBe('wamid.sent.1');
     expect(requestedUrls[requestedUrls.length - 1]).toBe(`${META_GRAPH_BASE_URL}${TEST_PHONE_NUMBER_ID}/messages`);
 
-    // Free-form sendText posts to fixed Graph v21.0 endpoint (NOT a paid template)
+    // Free-form sendText defaults preview_url to false (safe for failure notices) and allows opt-in true
     const sentText = await provider.sendText(
-      { toE164: '+212612345678', body: 'Bonjour !' },
+      { toE164: '+212612345678', body: 'Bonjour.' },
       new AbortController().signal,
     );
     expect(sentText.providerMessageId).toBe('wamid.sent.1');
     expect(requestedUrls[requestedUrls.length - 1]).toBe(`${META_GRAPH_BASE_URL}${TEST_PHONE_NUMBER_ID}/messages`);
+    expect(postedBodies[postedBodies.length - 1]).toEqual({
+      messaging_product: 'whatsapp',
+      to: '+212612345678',
+      type: 'text',
+      text: { preview_url: false, body: 'Bonjour.' },
+    });
+
+    await provider.sendText(
+      { toE164: '+212612345678', body: 'https://mosaid.ma/tarifs.html', previewUrl: true },
+      new AbortController().signal,
+    );
+    expect(postedBodies[postedBodies.length - 1]).toEqual({
+      messaging_product: 'whatsapp',
+      to: '+212612345678',
+      type: 'text',
+      text: { preview_url: true, body: 'https://mosaid.ma/tarifs.html' },
+    });
+
+    // Interactive button reply with HTTPS header image
+    const sentBtn = await provider.sendInteractive(
+      {
+        kind: 'button',
+        toE164: '+212612345678',
+        headerImageUrl: SALES_BOT_WELCOME_IMAGE_FR,
+        body: 'Bonjour',
+        footer: 'mosaid.ma',
+        buttons: [{ id: 'wa_sectors_fr', title: 'Choisir mon secteur' }],
+      },
+      new AbortController().signal,
+    );
+    expect(sentBtn.providerMessageId).toBe('wamid.sent.1');
+    expect(postedBodies[postedBodies.length - 1]).toEqual({
+      messaging_product: 'whatsapp',
+      to: '+212612345678',
+      type: 'interactive',
+      interactive: {
+        type: 'button',
+        header: { type: 'image', image: { link: SALES_BOT_WELCOME_IMAGE_FR } },
+        body: { text: 'Bonjour' },
+        footer: { text: 'mosaid.ma' },
+        action: { buttons: [{ type: 'reply', reply: { id: 'wa_sectors_fr', title: 'Choisir mon secteur' } }] },
+      },
+    });
+
+    // Interactive list reply
+    const sentList = await provider.sendInteractive(
+      {
+        kind: 'list',
+        toE164: '+212612345678',
+        headerText: 'Mosaid · Secteurs',
+        body: 'Choisissez',
+        footer: 'mosaid.ma',
+        buttonText: 'Voir les secteurs',
+        sectionTitle: 'Métiers',
+        rows: [{ id: 'wa_btp_fr', title: 'BTP', description: 'Pointage' }],
+      },
+      new AbortController().signal,
+    );
+    expect(sentList.providerMessageId).toBe('wamid.sent.1');
+    expect(postedBodies[postedBodies.length - 1]).toEqual({
+      messaging_product: 'whatsapp',
+      to: '+212612345678',
+      type: 'interactive',
+      interactive: {
+        type: 'list',
+        header: { type: 'text', text: 'Mosaid · Secteurs' },
+        body: { text: 'Choisissez' },
+        footer: { text: 'mosaid.ma' },
+        action: {
+          button: 'Voir les secteurs',
+          sections: [{ title: 'Métiers', rows: [{ id: 'wa_btp_fr', title: 'BTP', description: 'Pointage' }] }],
+        },
+      },
+    });
+
+    // Strict Meta interactive payload validation
+    const sig = new AbortController().signal;
+    const badInteractiveCases = [
+      { kind: 'button' as const, toE164: '212612345678', body: 'ok', buttons: [{ id: 'a', title: 'A' }] },
+      { kind: 'button' as const, toE164: '+212612345678', headerImageUrl: 'http://mosaid.ma/x.png', body: 'ok', buttons: [{ id: 'a', title: 'A' }] },
+      { kind: 'button' as const, toE164: '+212612345678', body: '', buttons: [{ id: 'a', title: 'A' }] },
+      { kind: 'button' as const, toE164: '+212612345678', body: 'x'.repeat(1025), buttons: [{ id: 'a', title: 'A' }] },
+      { kind: 'button' as const, toE164: '+212612345678', body: 'ok', footer: 'f'.repeat(61), buttons: [{ id: 'a', title: 'A' }] },
+      { kind: 'button' as const, toE164: '+212612345678', body: 'ok', buttons: [] },
+      { kind: 'button' as const, toE164: '+212612345678', body: 'ok', buttons: [
+        { id: '1', title: '1' }, { id: '2', title: '2' }, { id: '3', title: '3' }, { id: '4', title: '4' },
+      ] },
+      { kind: 'button' as const, toE164: '+212612345678', body: 'ok', buttons: [{ id: 'a', title: 't'.repeat(21) }] },
+      { kind: 'button' as const, toE164: '+212612345678', body: 'ok', buttons: [{ id: 'dup', title: 'A' }, { id: 'dup', title: 'B' }] },
+      { kind: 'button' as const, toE164: '+212612345678', body: 'ok', buttons: [{ id: 'i'.repeat(257), title: 'A' }] },
+      { kind: 'list' as const, toE164: '+212612345678', headerText: 'h'.repeat(61), body: 'ok', buttonText: 'Menu', sectionTitle: 'S', rows: [{ id: 'r1', title: 'R1' }] },
+      { kind: 'list' as const, toE164: '+212612345678', body: 'ok', buttonText: 'b'.repeat(21), sectionTitle: 'S', rows: [{ id: 'r1', title: 'R1' }] },
+      { kind: 'list' as const, toE164: '+212612345678', body: 'ok', buttonText: 'Menu', sectionTitle: 's'.repeat(25), rows: [{ id: 'r1', title: 'R1' }] },
+      { kind: 'list' as const, toE164: '+212612345678', body: 'ok', buttonText: 'Menu', sectionTitle: 'S', rows: [] },
+      { kind: 'list' as const, toE164: '+212612345678', body: 'ok', buttonText: 'Menu', sectionTitle: 'S', rows: Array.from({ length: 11 }, (_, i) => ({ id: `r${i}`, title: `R${i}` })) },
+      { kind: 'list' as const, toE164: '+212612345678', body: 'ok', buttonText: 'Menu', sectionTitle: 'S', rows: [{ id: 'r'.repeat(201), title: 'R1' }] },
+      { kind: 'list' as const, toE164: '+212612345678', body: 'ok', buttonText: 'Menu', sectionTitle: 'S', rows: [{ id: 'r1', title: 't'.repeat(25) }] },
+      { kind: 'list' as const, toE164: '+212612345678', body: 'ok', buttonText: 'Menu', sectionTitle: 'S', rows: [{ id: 'r1', title: 'R1', description: 'd'.repeat(73) }] },
+      { kind: 'list' as const, toE164: '+212612345678', body: 'ok', buttonText: 'Menu', sectionTitle: 'S', rows: [{ id: 'dup', title: 'R1' }, { id: 'dup', title: 'R2' }] },
+    ];
+    for (const bad of badInteractiveCases) {
+      await expect(provider.sendInteractive(bad, sig)).rejects.toMatchObject({ code: 'invalid_interactive_request' });
+    }
   });
 
-  it('sales-bot replies match Mosaid 05 copy updated to 7 jours (never 30 jours) and enforce 24h window + guard', () => {
+  it('sales-bot replies use branded Style B interactive menus, in-brand FR/AR copy, exact pricing, and Meta limits', () => {
     expect(buildSalesBotReply('1')).toBe(SALES_BOT_REPLIES.btp);
     expect(buildSalesBotReply('2')).toBe(SALES_BOT_REPLIES.atelier);
     expect(buildSalesBotReply('3')).toBe(SALES_BOT_REPLIES.negoce);
     expect(buildSalesBotReply('4')).toBe(SALES_BOT_REPLIES.marches);
+    expect(buildSalesBotReply('5')).toBe(SALES_BOT_REPLIES.pricing);
     // Arabic-Indic digits reply in Arabic (with Western digits 0-9)
     expect(buildSalesBotReply('١')).toBe(SALES_BOT_REPLIES_AR.btp);
     expect(buildSalesBotReply('٢')).toBe(SALES_BOT_REPLIES_AR.atelier);
     expect(buildSalesBotReply('٣')).toBe(SALES_BOT_REPLIES_AR.negoce);
     expect(buildSalesBotReply('٤')).toBe(SALES_BOT_REPLIES_AR.marches);
+    expect(buildSalesBotReply('٥')).toBe(SALES_BOT_REPLIES_AR.pricing);
     expect(buildSalesBotReply('١')).toContain('7 أيام');
     expect(buildSalesBotReply('Je cherche un logiciel pour mon chantier')).toBe(SALES_BOT_REPLIES.btp);
     expect(buildSalesBotReply('Atelier de métallerie')).toBe(SALES_BOT_REPLIES.atelier);
     expect(buildSalesBotReply('activité négoce')).toBe(SALES_BOT_REPLIES.negoce);
     expect(buildSalesBotReply('répondre à un marché')).toBe(SALES_BOT_REPLIES.marches);
+    expect(buildSalesBotReply('tarifs')).toBe(SALES_BOT_REPLIES.pricing);
+    expect(buildSalesBotReply('prix')).toBe(SALES_BOT_REPLIES.pricing);
+    expect(buildSalesBotReply("Mosaid c'est combien ?")).toBe(SALES_BOT_REPLIES.pricing);
+    expect(buildSalesBotReply('الأسعار')).toBe(SALES_BOT_REPLIES_AR.pricing);
+    expect(SALES_BOT_REPLIES.pricing).toContain(SALES_BOT_TARIFS_URL_FR);
+    expect(SALES_BOT_REPLIES_AR.pricing).toContain(SALES_BOT_TARIFS_URL_AR);
     expect(buildSalesBotReply('Bonjour')).toBe(SALES_BOT_REPLIES.menu);
     // Word-boundary checks: avoid false substring matches
     expect(buildSalesBotReply('comment ça marche')).toBe(SALES_BOT_REPLIES.menu);
@@ -298,6 +463,7 @@ describe('WhatsApp env config & provider adapters (zero real Meta calls)', () =>
     expect(buildSalesBotReply('نعم')).toBe(SALES_BOT_REPLIES_AR.trial);
     expect(buildSalesBotReply('تجربة')).toBe(SALES_BOT_REPLIES_AR.trial);
     expect(buildSalesBotReply('تسجيل')).toBe(SALES_BOT_REPLIES_AR.trial);
+    expect(buildSalesBotReply('عرض')).toBe(SALES_BOT_REPLIES_AR.trial);
     expect(SALES_BOT_REPLIES_AR.trial).toContain(SALES_BOT_TRIAL_URL_AR);
     expect(SALES_BOT_REPLIES_AR.trial).toContain(SALES_BOT_DEMO_URL_AR);
     // Potential verification codes (require code-like token, never silence normal questions or years)
@@ -312,11 +478,108 @@ describe('WhatsApp env config & provider adapters (zero real Meta calls)', () =>
     expect(isPotentialVerifyCodeText("Mosaid c'est combien ?")).toBe(false);
     expect(isPotentialVerifyCodeText('bonjour')).toBe(false);
 
-    const allText = [...Object.values(SALES_BOT_REPLIES), ...Object.values(SALES_BOT_REPLIES_AR)].join('\n');
+    // Interactive messages & Meta length limit verification (FR & AR)
+    const welcomeFr = buildSalesBotMessage('bonjour');
+    const welcomeAr = buildSalesBotMessage('السلام عليكم');
+    const listFr = buildSalesBotMessage('wa_sectors_fr');
+    const listAr = buildSalesBotMessage('wa_sectors_ar');
+    expect(welcomeFr.kind).toBe('button');
+    expect(welcomeAr.kind).toBe('button');
+    expect(listFr.kind).toBe('list');
+    expect(listAr.kind).toBe('list');
+    if (welcomeFr.kind === 'button') {
+      expect(welcomeFr.headerImageUrl).toBe(SALES_BOT_WELCOME_IMAGE_FR);
+      expect(welcomeFr.buttons).toHaveLength(3);
+    }
+    if (welcomeAr.kind === 'button') {
+      expect(welcomeAr.headerImageUrl).toBe(SALES_BOT_WELCOME_IMAGE_AR);
+      expect(welcomeAr.buttons).toHaveLength(3);
+    }
+    if (listFr.kind === 'list') expect(listFr.rows).toHaveLength(5);
+    if (listAr.kind === 'list') expect(listAr.rows).toHaveLength(5);
+
+    for (const msg of [welcomeFr, welcomeAr]) {
+      expect(msg.kind).toBe('button');
+      if (msg.kind !== 'button') continue;
+      expect(msg.body.length).toBeGreaterThan(0);
+      expect(msg.body.length).toBeLessThanOrEqual(1024);
+      expect(msg.footer.length).toBeLessThanOrEqual(60);
+      expect(msg.headerImageUrl.startsWith('https://')).toBe(true);
+      expect(msg.buttons.length).toBeGreaterThanOrEqual(1);
+      expect(msg.buttons.length).toBeLessThanOrEqual(3);
+      for (const b of msg.buttons) {
+        expect(b.id.length).toBeLessThanOrEqual(256);
+        expect(b.title.length).toBeGreaterThan(0);
+        expect(b.title.length).toBeLessThanOrEqual(20);
+      }
+    }
+    for (const msg of [listFr, listAr]) {
+      expect(msg.kind).toBe('list');
+      if (msg.kind !== 'list') continue;
+      expect(msg.headerText.length).toBeLessThanOrEqual(60);
+      expect(msg.body.length).toBeGreaterThan(0);
+      expect(msg.body.length).toBeLessThanOrEqual(1024);
+      expect(msg.footer.length).toBeLessThanOrEqual(60);
+      expect(msg.buttonText.length).toBeGreaterThan(0);
+      expect(msg.buttonText.length).toBeLessThanOrEqual(20);
+      expect(msg.sectionTitle.length).toBeGreaterThan(0);
+      expect(msg.sectionTitle.length).toBeLessThanOrEqual(24);
+      expect(msg.rows.length).toBeGreaterThanOrEqual(1);
+      expect(msg.rows.length).toBeLessThanOrEqual(10);
+      for (const r of msg.rows) {
+        expect(r.id.length).toBeLessThanOrEqual(200);
+        expect(r.title.length).toBeGreaterThan(0);
+        expect(r.title.length).toBeLessThanOrEqual(24);
+        expect(r.description.length).toBeLessThanOrEqual(72);
+      }
+    }
+
+    // All follow-up interactive IDs return text with previewUrl: true
+    for (const id of [
+      'wa_btp_fr', 'wa_btp_ar', 'wa_atelier_fr', 'wa_atelier_ar',
+      'wa_negoce_fr', 'wa_negoce_ar', 'wa_marches_fr', 'wa_marches_ar',
+      'wa_pricing_fr', 'wa_pricing_ar', 'wa_trial_fr', 'wa_trial_ar',
+    ]) {
+      const m = buildSalesBotMessage(id);
+      expect(m.kind).toBe('text');
+      if (m.kind === 'text') expect(m.previewUrl).toBe(true);
+    }
+
+    // Prototype-chain keys must never match INTERACTIVE_REPLY_MAP or throw; fall through to default FR welcome
+    for (const protoKey of ['constructor', '__proto__', 'toString', 'valueOf', 'hasOwnProperty']) {
+      expect(() => buildSalesBotReply(protoKey)).not.toThrow();
+      expect(buildSalesBotReply(protoKey)).toBe(SALES_BOT_REPLIES.menu);
+      const m = buildSalesBotMessage(protoKey);
+      expect(m).toEqual(welcomeFr);
+    }
+
+    // Copy invariants: zero emojis, zero exclamation marks, Western digits, no unverified claims, 7-day trial only
+    const allReplies = [...Object.values(SALES_BOT_REPLIES), ...Object.values(SALES_BOT_REPLIES_AR)];
+    const allText = allReplies.join('\n');
     expect(allText).toContain('7 jours');
     expect(allText).toContain('7 أيام');
-    expect(allText).not.toContain('30 jours');
-    expect(allText).not.toContain('30 يوم');
+    expect(allText).toContain('299');
+    expect(allText).toContain('799');
+    expect(allText).toContain('1 600');
+    expect(allText).not.toMatch(/\p{Extended_Pictographic}/u);
+    expect(allText).not.toContain('!');
+    expect(allText).not.toMatch(/[\u0660-\u0669\u06F0-\u06F9]/);
+    expect(allText).not.toMatch(/\b(?:cndp|certifi[ée]|h[ée]berg[ée]|iso\s*27001|said)\b/i);
+    // "30 jours" / "30 يوم" allowed ONLY in read-only after trial wording inside trial replies
+    for (const [k, v] of Object.entries(SALES_BOT_REPLIES)) {
+      if (k === 'trial') {
+        expect(v).toContain('lecture seule pendant 30 jours');
+      } else {
+        expect(v).not.toContain('30 jours');
+      }
+    }
+    for (const [k, v] of Object.entries(SALES_BOT_REPLIES_AR)) {
+      if (k === 'trial') {
+        expect(v).toContain('للقراءة فقط لمدة 30 يوماً');
+      } else {
+        expect(v).not.toContain('30 يوم');
+      }
+    }
 
     const nowSec = 1_700_000_000;
     expect(isWithinCustomerServiceWindow(String(nowSec), nowSec)).toBe(true);
@@ -448,9 +711,12 @@ describe('WhatsApp webhook pure helpers', () => {
                 statuses: [{ id: 'wamid.status', status: 'delivered' }],
                 messages: [
                   { id: 'wamid.txt', from: '212612345678', type: 'text', text: { body: 'bonjour' } },
+                  { id: 'wamid.btn', from: '212612345678', timestamp: '1700000100', type: 'interactive', interactive: { type: 'button_reply', button_reply: { id: ' wa_sectors_fr ', title: 'Secteurs' } } },
+                  { id: 'wamid.lst', from: '212612345678', timestamp: '1700000200', type: 'interactive', interactive: { type: 'list_reply', list_reply: { id: 'wa_btp_fr', title: 'BTP' } } },
                   { id: 'wamid.ver', from: '212612345678', type: 'text', text: { body: 'mosaid-deadbeef' } },
                   { id: 'wamid.img', from: '212612345678', type: 'image', image: { id: 'm1', caption: 'facture' } },
                   { id: 'wamid.doc', from: '212612345678', type: 'document', document: { id: 'm2' } },
+                  { id: 'wamid.badbtn', from: '212612345678', timestamp: '1700000300', type: 'interactive', interactive: { type: 'button_reply', button_reply: { id: 'x'.repeat(201), title: 'TooLong' } } },
                 ],
               },
             },
@@ -460,6 +726,11 @@ describe('WhatsApp webhook pure helpers', () => {
     };
 
     const parsedAll = extractInboundWebhookMessages(envelope, TEST_PHONE_NUMBER_ID);
+    expect(parsedAll.texts).toEqual([
+      { providerMessageId: 'wamid.txt', senderPhoneE164: '+212612345678', body: 'bonjour', timestamp: null },
+      { providerMessageId: 'wamid.btn', senderPhoneE164: '+212612345678', body: 'wa_sectors_fr', timestamp: '1700000100' },
+      { providerMessageId: 'wamid.lst', senderPhoneE164: '+212612345678', body: 'wa_btp_fr', timestamp: '1700000200' },
+    ]);
     expect(parsedAll.media).toEqual([
       { providerMessageId: 'wamid.img', senderPhoneE164: '+212612345678', mediaId: 'm1', caption: 'facture' },
       { providerMessageId: 'wamid.doc', senderPhoneE164: '+212612345678', mediaId: 'm2', caption: null },
@@ -1582,13 +1853,14 @@ describe('WhatsApp webhook HTTP + PGlite integration (FakeWhatsAppProvider only)
     expect(botProvider.sentTexts).toHaveLength(5);
     expect(botProvider.sentTexts).toEqual(
       expect.arrayContaining([
-        { toE164: prospectPhoneE164, body: SALES_BOT_REPLIES.btp },
-        { toE164: prospectPhoneE164, body: SALES_BOT_REPLIES.atelier },
-        { toE164: prospectPhoneE164, body: SALES_BOT_REPLIES.negoce },
-        { toE164: prospectPhoneE164, body: SALES_BOT_REPLIES.marches },
-        { toE164: prospectPhoneE164, body: SALES_BOT_REPLIES.menu },
+        { toE164: prospectPhoneE164, body: SALES_BOT_REPLIES.btp, previewUrl: true },
+        { toE164: prospectPhoneE164, body: SALES_BOT_REPLIES.atelier, previewUrl: true },
+        { toE164: prospectPhoneE164, body: SALES_BOT_REPLIES.negoce, previewUrl: true },
+        { toE164: prospectPhoneE164, body: SALES_BOT_REPLIES.marches, previewUrl: true },
+        { toE164: prospectPhoneE164, body: SALES_BOT_REPLIES.pricing, previewUrl: true },
       ]),
     );
+    expect(botProvider.sentInteractives).toHaveLength(0);
     expect(botProvider.sentTemplates).toHaveLength(0);
 
     // 7. Per-phone throttle stops > 10 replies/hr (5 already sent -> send 7 more -> total capped at 10)
@@ -1596,7 +1868,8 @@ describe('WhatsApp webhook HTTP + PGlite integration (FakeWhatsAppProvider only)
       await sendTextWebhook(`wamid.bot.ok.${i}`, prospectPhoneDigits, 'bonjour');
     }
     await drain();
-    expect(botProvider.sentTexts).toHaveLength(10);
+    expect(botProvider.sentTexts.length + botProvider.sentInteractives.length).toBe(10);
+    expect(botProvider.sentInteractives).toHaveLength(5);
 
     // 8. Logs contain zero phone numbers, zero message bodies, zero verify tokens
     const logs = logChunks.join('');
@@ -1663,17 +1936,138 @@ describe('WhatsApp webhook HTTP + PGlite integration (FakeWhatsAppProvider only)
       ).toBe(200);
     }
     await nitDrain();
-    expect(nitProvider.sentTexts).toHaveLength(3);
-    expect(nitProvider.sentTexts).toEqual(
-      expect.arrayContaining([
-        { toE164: prospectPhoneE164, body: SALES_BOT_REPLIES.menu },
-        { toE164: prospectPhoneE164, body: SALES_BOT_REPLIES.trial },
-      ]),
-    );
-    expect(nitProvider.sentTexts.filter((x) => x.body === SALES_BOT_REPLIES.menu)).toHaveLength(2);
+    expect(nitProvider.sentInteractives).toHaveLength(2);
+    expect(nitProvider.sentInteractives.every((x) => x.kind === 'button' && x.headerImageUrl === SALES_BOT_WELCOME_IMAGE_FR)).toBe(true);
+    expect(nitProvider.sentTexts).toEqual([
+      { toE164: prospectPhoneE164, body: SALES_BOT_REPLIES.trial, previewUrl: true },
+    ]);
     await nitApp.close();
 
     await app.close();
+  });
+
+  it('handles branded interactive welcome/list E2E, upstream fallback, custom stub fallback, and suppresses linked/revoked taps', async () => {
+    const fixedNowSec = 1_700_000_000;
+    const prospectPhoneDigits = '212688554433';
+    const prospectPhoneE164 = '+212688554433';
+    const provider = new FakeWhatsAppProvider();
+    const logChunks: string[] = [];
+    const { app, drain } = await buildWebhookApp({
+      provider,
+      now: () => new Date(fixedNowSec * 1000),
+      logChunks,
+      mediaPollMs: 60_000,
+    });
+
+    const sendRaw = async (payload: string) => {
+      const res = await app.inject({
+        method: 'POST',
+        url: WHATSAPP_WEBHOOK_ROUTE,
+        headers: { 'content-type': 'application/json', 'x-hub-signature-256': signMeta(payload) },
+        payload,
+      });
+      expect(res.statusCode).toBe(200);
+    };
+
+    // Linked (212612000111) & revoked (212677889900) get ZERO replies even on interactive taps
+    await sendRaw(makeInteractiveWebhookPayload({ id: 'wamid.int.linked', from: '212612000111', replyType: 'button_reply', replyId: 'wa_sectors_fr', timestamp: String(fixedNowSec - 10) }));
+    await sendRaw(makeInteractiveWebhookPayload({ id: 'wamid.int.revoked', from: '212677889900', replyType: 'list_reply', replyId: 'wa_btp_fr', timestamp: String(fixedNowSec - 10) }));
+    await drain();
+    expect(provider.sentInteractives).toHaveLength(0);
+    expect(provider.sentTexts).toHaveLength(0);
+
+    // Unlinked FR & AR welcome -> Style B banner buttons
+    await sendRaw(makeTextWebhookPayload({ id: 'wamid.int.hi.fr', from: prospectPhoneDigits, body: 'bonjour', timestamp: String(fixedNowSec - 10) }));
+    await sendRaw(makeTextWebhookPayload({ id: 'wamid.int.hi.ar', from: prospectPhoneDigits, body: 'السلام عليكم', timestamp: String(fixedNowSec - 10) }));
+    // Button taps -> 5-row sector lists
+    await sendRaw(makeInteractiveWebhookPayload({ id: 'wamid.int.sec.fr', from: prospectPhoneDigits, replyType: 'button_reply', replyId: 'wa_sectors_fr', timestamp: String(fixedNowSec - 10) }));
+    await sendRaw(makeInteractiveWebhookPayload({ id: 'wamid.int.sec.ar', from: prospectPhoneDigits, replyType: 'button_reply', replyId: 'wa_sectors_ar', timestamp: String(fixedNowSec - 10) }));
+    // List taps -> text with previewUrl: true
+    await sendRaw(makeInteractiveWebhookPayload({ id: 'wamid.int.btp.fr', from: prospectPhoneDigits, replyType: 'list_reply', replyId: 'wa_btp_fr', timestamp: String(fixedNowSec - 10) }));
+    await sendRaw(makeInteractiveWebhookPayload({ id: 'wamid.int.mar.ar', from: prospectPhoneDigits, replyType: 'list_reply', replyId: 'wa_marches_ar', timestamp: String(fixedNowSec - 10) }));
+    // Direct pricing triggers -> pricing text with previewUrl: true
+    await sendRaw(makeTextWebhookPayload({ id: 'wamid.int.prix', from: prospectPhoneDigits, body: 'prix', timestamp: String(fixedNowSec - 10) }));
+    await sendRaw(makeTextWebhookPayload({ id: 'wamid.int.five', from: prospectPhoneDigits, body: '5', timestamp: String(fixedNowSec - 10) }));
+    await sendRaw(makeTextWebhookPayload({ id: 'wamid.int.arprice', from: prospectPhoneDigits, body: 'الأسعار', timestamp: String(fixedNowSec - 10) }));
+    await drain();
+
+    expect(provider.sentInteractives).toHaveLength(4);
+    expect(provider.sentInteractives.some((m) => m.kind === 'button' && m.headerImageUrl === SALES_BOT_WELCOME_IMAGE_FR)).toBe(true);
+    expect(provider.sentInteractives.some((m) => m.kind === 'button' && m.headerImageUrl === SALES_BOT_WELCOME_IMAGE_AR)).toBe(true);
+    expect(provider.sentInteractives.some((m) => m.kind === 'list' && m.rows.length === 5 && m.headerText === 'Mosaid · Secteurs')).toBe(true);
+    expect(provider.sentInteractives.some((m) => m.kind === 'list' && m.rows.length === 5 && m.headerText === 'Mosaid · القطاعات')).toBe(true);
+    expect(provider.sentTexts).toHaveLength(5);
+    expect(provider.sentTexts).toEqual(
+      expect.arrayContaining([
+        { toE164: prospectPhoneE164, body: SALES_BOT_REPLIES.btp, previewUrl: true },
+        { toE164: prospectPhoneE164, body: SALES_BOT_REPLIES_AR.marches, previewUrl: true },
+        { toE164: prospectPhoneE164, body: SALES_BOT_REPLIES.pricing, previewUrl: true },
+        { toE164: prospectPhoneE164, body: SALES_BOT_REPLIES_AR.pricing, previewUrl: true },
+      ]),
+    );
+    await app.close();
+
+    // Upstream failure on sendInteractive falls back cleanly to plain-text menu (previewUrl: false)
+    const fallbackProvider = new FakeWhatsAppProvider();
+    fallbackProvider.sendInteractive = async () => {
+      throw new WhatsAppProviderError('upstream_error', 502);
+    };
+    const fbLogs: string[] = [];
+    const { app: fbApp, drain: fbDrain } = await buildWebhookApp({
+      provider: fallbackProvider,
+      now: () => new Date(fixedNowSec * 1000),
+      logChunks: fbLogs,
+      mediaPollMs: 60_000,
+    });
+    const fbPayload = makeTextWebhookPayload({ id: 'wamid.int.fb', from: '212688554422', body: 'bonjour', timestamp: String(fixedNowSec - 10) });
+    expect(
+      (await fbApp.inject({
+        method: 'POST',
+        url: WHATSAPP_WEBHOOK_ROUTE,
+        headers: { 'content-type': 'application/json', 'x-hub-signature-256': signMeta(fbPayload) },
+        payload: fbPayload,
+      })).statusCode,
+    ).toBe(200);
+    await fbDrain();
+    expect(fallbackProvider.sentTexts).toEqual([
+      { toE164: '+212688554422', body: SALES_BOT_REPLIES.menu, previewUrl: false },
+    ]);
+    expect(fbLogs.join('')).toContain('whatsapp_sales_bot_interactive_fallback');
+    await fbApp.close();
+
+    // Prototype keys sent via webhook from an unlinked number return HTTP 200 and send the normal FR welcome menu
+    const protoProvider = new FakeWhatsAppProvider();
+    const protoLogs: string[] = [];
+    const { app: protoApp, drain: protoDrain } = await buildWebhookApp({
+      provider: protoProvider,
+      now: () => new Date(fixedNowSec * 1000),
+      logChunks: protoLogs,
+      mediaPollMs: 60_000,
+    });
+    for (const [idx, protoBody] of (['constructor', '__proto__'] as const).entries()) {
+      const protoPayload = makeTextWebhookPayload({
+        id: `wamid.int.proto.${idx}`,
+        from: '212688554411',
+        body: protoBody,
+        timestamp: String(fixedNowSec - 10),
+      });
+      const res = await protoApp.inject({
+        method: 'POST',
+        url: WHATSAPP_WEBHOOK_ROUTE,
+        headers: { 'content-type': 'application/json', 'x-hub-signature-256': signMeta(protoPayload) },
+        payload: protoPayload,
+      });
+      expect(res.statusCode).toBe(200);
+    }
+    await protoDrain();
+    expect(protoProvider.sentInteractives).toHaveLength(2);
+    expect(
+      protoProvider.sentInteractives.every(
+        (m) => m.kind === 'button' && m.headerImageUrl === SALES_BOT_WELCOME_IMAGE_FR,
+      ),
+    ).toBe(true);
+    expect(protoProvider.sentTexts).toHaveLength(0);
+    await protoApp.close();
   });
 
   it('alerts zero-PII on failed media, sends bilingual FR/AR notice once inside 24h, expires stuck rows, and supports whatsapp-queue CLI', async () => {
@@ -1738,6 +2132,7 @@ describe('WhatsApp webhook HTTP + PGlite integration (FakeWhatsAppProvider only)
     expect(alerts[0]!.msg).not.toContain(TEST_ACCESS_TOKEN);
     expect(notifyProvider.sentTexts).toHaveLength(1);
     expect(notifyProvider.sentTexts[0]!.toE164).toBe(alertPhoneE164);
+    expect(notifyProvider.sentTexts[0]!.previewUrl).toBeUndefined();
     expect(notifyProvider.sentTexts[0]!.body).toContain('raisons de sécurité');
     expect(notifyProvider.sentTexts[0]!.body).toContain('لأسباب أمنية');
     expect(notifyProvider.sentTemplates).toHaveLength(0);

@@ -22,7 +22,7 @@ import {
 } from './media.js';
 import { WhatsAppProviderError, type WhatsAppProvider } from './provider.js';
 import {
-  buildSalesBotReply,
+  buildSalesBotMessage,
   isPotentialVerifyCodeText,
   isWithinCustomerServiceWindow,
   SalesBotGuard,
@@ -260,12 +260,41 @@ export function extractInboundWebhookMessages(
           timestamp?: unknown;
           type?: unknown;
           text?: { body?: unknown };
+          interactive?: {
+            button_reply?: { id?: unknown };
+            list_reply?: { id?: unknown };
+          };
           image?: { id?: unknown; caption?: unknown };
           document?: { id?: unknown; caption?: unknown };
         };
         if (typeof m.id !== 'string' || !PROVIDER_MSG_ID_RE.test(m.id.trim())) continue;
         const phone = normalizeWaPhoneE164(m.from);
         if (!phone) continue;
+
+        if (m.type === 'interactive') {
+          const rawReplyId =
+            typeof m.interactive?.button_reply?.id === 'string'
+              ? m.interactive.button_reply.id
+              : typeof m.interactive?.list_reply?.id === 'string'
+                ? m.interactive.list_reply.id
+                : '';
+          const cleanId = rawReplyId.trim();
+          if (cleanId.length > 0 && cleanId.length <= 200) {
+            const timestamp =
+              typeof m.timestamp === 'string'
+                ? m.timestamp.trim()
+                : typeof m.timestamp === 'number' && Number.isFinite(m.timestamp)
+                  ? String(Math.trunc(m.timestamp))
+                  : null;
+            result.texts.push({
+              providerMessageId: m.id.trim(),
+              senderPhoneE164: phone,
+              body: cleanId,
+              timestamp,
+            });
+          }
+          continue;
+        }
 
         if (m.type === 'text') {
           const rawText = typeof m.text?.body === 'string' ? m.text.body : '';
@@ -781,14 +810,64 @@ export function registerWhatsAppWebhookRoutes(
         return;
       }
 
-      const replyBody = buildSalesBotReply(msg.body);
+      const outbound = buildSalesBotMessage(msg.body);
       const ac = new AbortController();
       activeControllers.add(ac);
       const timer = setTimeout(() => ac.abort(), downloadTimeoutMs);
       timer.unref?.();
 
       try {
-        await provider.sendText({ toE164: msg.senderPhoneE164, body: replyBody }, ac.signal);
+        if (outbound.kind === 'text') {
+          await provider.sendText(
+            { toE164: msg.senderPhoneE164, body: outbound.body, previewUrl: outbound.previewUrl },
+            ac.signal,
+          );
+        } else if (provider.sendInteractive) {
+          try {
+            if (outbound.kind === 'button') {
+              await provider.sendInteractive(
+                {
+                  kind: 'button',
+                  toE164: msg.senderPhoneE164,
+                  headerImageUrl: outbound.headerImageUrl,
+                  body: outbound.body,
+                  footer: outbound.footer,
+                  buttons: outbound.buttons,
+                },
+                ac.signal,
+              );
+            } else {
+              await provider.sendInteractive(
+                {
+                  kind: 'list',
+                  toE164: msg.senderPhoneE164,
+                  headerText: outbound.headerText,
+                  body: outbound.body,
+                  footer: outbound.footer,
+                  buttonText: outbound.buttonText,
+                  sectionTitle: outbound.sectionTitle,
+                  rows: outbound.rows,
+                },
+                ac.signal,
+              );
+            }
+          } catch (err) {
+            if (err instanceof WhatsAppProviderError && err.code === 'upstream_error' && !closed && !ac.signal.aborted) {
+              log.warn({ code: err.code, senderRef }, 'whatsapp_sales_bot_interactive_fallback');
+              await provider.sendText(
+                { toE164: msg.senderPhoneE164, body: outbound.fallbackText, previewUrl: false },
+                ac.signal,
+              );
+            } else {
+              throw err;
+            }
+          }
+        } else {
+          await provider.sendText(
+            { toE164: msg.senderPhoneE164, body: outbound.fallbackText, previewUrl: false },
+            ac.signal,
+          );
+        }
       } catch (err) {
         const code = err instanceof WhatsAppProviderError ? err.code : 'upstream_error';
         log.warn({ code, senderRef }, 'whatsapp_sales_bot_send_failed');
