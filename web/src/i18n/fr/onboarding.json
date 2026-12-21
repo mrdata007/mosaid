@@ -174,5 +174,13 @@
       "commerce_detail": "Commerce de détail",
       "autre": "Autre"
     }
+  },
+  "priceBasis": {
+    "question": "Vos prix sont-ils HT ou TTC ?",
+    "hint": "Les documents déjà créés gardent leur mode. Vous pourrez changer ce choix dans Ventes › Paramètres.",
+    "ht": "HT (hors taxe)",
+    "ttc": "TTC (taxe comprise)",
+    "saved": "Enregistré.",
+    "saveError": "La modification n’a pas été enregistrée."
   }
 }

@@ -28,10 +28,15 @@ export interface SettingBox {
   /** The value key of SettingsDef.live this box reads and writes. */
   live?: string;
   /**
-   * A live value the web may read but not change yet (no op: e.g. Prix TTC, company.set_prices_include_vat is
-   * missing): drawn disabled with the database's state, for everyone who opens the page, with a plain note.
+   * A live value the web may read but not change yet (no op): drawn disabled with the database's state, for everyone
+   * who opens the page, with a plain note.
    */
   readOnly?: true;
+  /**
+   * Drawn as read-only for visitors without `live.needs`, and editable for those who have `live.needs`
+   * (e.g. Prix TTC: everyone on Ventes › Paramètres can see whether prices are HT or TTC, only company.edit toggles it).
+   */
+  showReadOnly?: true;
   /** A box without checkbox whose description is a live text (SettingsDef.live texts[key], e.g. the VAT rates). */
   text?: string;
   /** A live text value the person types (SettingsDef.live strings[key], e.g. the invoice number format). */

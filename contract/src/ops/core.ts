@@ -238,11 +238,20 @@ export const companyCostBasisSwitchLines = defineOp({
 
 /**
  * company.edit. Turns "Verrouiller les ventes confirmées" on / off (0059). Orders already made keep
- * their lock state. No PIN: the company.edit settings ops have none (activity_types.save; the HT / TTC
- * switch has no op yet).
+ * their lock state. No PIN: the company.edit settings ops have none.
  */
 export const companySetLockConfirmedOrders = defineOp({
   name: 'company.set_lock_confirmed_orders',
+  input: z.strictObject({ on: z.boolean() }),
+  output: Ok,
+});
+
+/**
+ * company.edit. Switches whether typed sales prices include VAT (TTC = true, HT = false).
+ * Wraps app.set_company_prices_include_vat (0028). Existing documents keep the mode they copied.
+ */
+export const companySetPricesIncludeVat = defineOp({
+  name: 'company.set_prices_include_vat',
   input: z.strictObject({ on: z.boolean() }),
   output: Ok,
 });
@@ -456,6 +465,7 @@ export const CORE_OPS = [
   mePermissions,
   meCompany,
   companySetLockConfirmedOrders,
+  companySetPricesIncludeVat,
   companySetPayrollEnabled,
   companySetCashForecast,
   companySetCustomerPortal,

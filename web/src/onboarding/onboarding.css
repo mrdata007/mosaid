@@ -375,3 +375,34 @@ html[data-theme='dark'] .mo-industry__tick {
   background: var(--design-accent, #a49dfb);
   color: var(--design-on-accent, #0e0e14);
 }
+
+.mo-price-basis {
+  display: grid;
+  gap: 0.4rem;
+  margin-block: 0.5rem 0.75rem;
+}
+
+.mo-price-basis__question,
+.mo-price-basis__hint,
+.mo-price-basis__saved {
+  margin: 0;
+}
+
+.mo-price-basis__question {
+  font-weight: 600;
+}
+
+.mo-price-basis__hint {
+  font-size: 0.9rem;
+  opacity: 0.85;
+}
+
+.mo-price-basis__choices {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.mo-price-basis__saved {
+  font-size: 0.9rem;
+}

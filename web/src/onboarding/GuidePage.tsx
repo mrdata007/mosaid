@@ -16,6 +16,7 @@ import { isStaleGuide } from './eligibility';
 import { LanguageButtons } from '../i18n/LanguageSwitch';
 import { GuideHint } from './GuideHint';
 import { IndustryPicker } from './IndustryPicker';
+import { PriceBasisPicker } from './PriceBasisPicker';
 import { hideGuide, setGuideLater } from './status';
 import { useGuideStatus } from './useGuideStatus';
 
@@ -60,6 +61,7 @@ function StepList({ status, blocked, busy, setLater, onOpen }: {
               </div>
               <GuideHint step={step.key} />
               {!blocked && step.key === 'industry' && <IndustryPicker />}
+              {!blocked && step.key === 'company' && granted.has('company.edit') && <PriceBasisPicker />}
               <div className="mo-onboarding__actions">
                 {!blocked && step.destinations.map((destination) => {
                   const to = guideDestination(destination, apps, granted, company.data?.id, owner?.userId);

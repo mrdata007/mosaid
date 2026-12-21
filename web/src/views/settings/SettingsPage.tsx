@@ -93,8 +93,8 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
   const stubs = showStubs();
   const bureau = !stubs && (def.key === 'ventes.parametres' || def.key === 'compta.parametres');
 
-  // a read-only or text box shows the database to everyone who may open the page; a writable one needs live.needs
-  const shown = (b: SettingBox) => (b.readOnly || b.text || b.ownerOnly ? true : b.live || b.input ? mayEdit : stubs);
+  // a read-only, showReadOnly or text box shows the database to everyone who may open the page; a writable one needs live.needs
+  const shown = (b: SettingBox) => (b.readOnly || b.showReadOnly || b.text || b.ownerOnly ? true : b.live || b.input ? mayEdit : stubs);
   // an owner-only box is drawn for everyone, writable for the owner only (the database checks it again)
   const ownerLocked = (b: SettingBox) => b.ownerOnly === true && values.isOwner !== true;
   const sections = def.sections.map((s) => ({ ...s, boxes: s.boxes.filter(shown) })).filter((s) => s.boxes.length > 0);
@@ -166,7 +166,8 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
             const writable = mayEdit && (b.live !== undefined || b.input !== undefined) && !b.readOnly && !ownerLocked(b) && !block;
             const checked = b.live !== undefined ? (block ? (values.data?.[b.live] ?? false) : (draft[b.live] ?? values.data?.[b.live] ?? false)) : b.on === true;
             const text = b.text !== undefined ? values.texts?.[b.text] : undefined;
-            const describedBy = [b.descKey && 'desc-' + b.id, bureau && b.readOnly && 'lock-' + b.id].filter(Boolean).join(' ');
+            const readOnly = b.readOnly === true || (b.showReadOnly === true && !mayEdit);
+            const describedBy = [b.descKey && 'desc-' + b.id, bureau && readOnly && 'lock-' + b.id].filter(Boolean).join(' ');
             return (
               <div key={b.id} className="o-settings__box" data-stub={live ? undefined : true}>
                 <div className="o-settings__left">
@@ -178,7 +179,7 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
                       checked={checked}
                       aria-describedby={describedBy || undefined}
                       // a stub keeps its catalogued look (teal when on): inert, not greyed by "disabled"
-                      disabled={(writable && busy) || b.readOnly || ownerLocked(b) || Boolean(block)}
+                      disabled={(writable && busy) || readOnly || ownerLocked(b) || Boolean(block)}
                       aria-disabled={live ? undefined : true}
                       onChange={(e) => {
                         if (writable) setDraft({ ...draft, [b.live!]: e.target.checked });
@@ -200,7 +201,7 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
                       </InfoHint>
                     )}
                   </div>
-                  {bureau && b.readOnly && <span className="o-settings__lock" id={'lock-' + b.id}><LockIcon />{t('settings.locked')}</span>}
+                  {bureau && readOnly && <span className="o-settings__lock" id={'lock-' + b.id}><LockIcon />{t('settings.locked')}</span>}
                   {b.descKey && b.descAlways && <div className="o-settings__desc" id={'desc-' + b.id}>{label(b.descKey)}</div>}
                   {text !== undefined && <div className="o-settings__desc o-settings__value">{text}</div>}
                   {b.input !== undefined && b.options !== undefined && (

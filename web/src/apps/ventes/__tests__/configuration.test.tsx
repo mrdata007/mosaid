@@ -259,26 +259,25 @@ describe('stub lists V-21 … V-25 (no table in the database)', () => {
   });
 });
 
-describe('Paramètres › Facturation (V8, read-only)', () => {
-  it('Prix TTC and Facturation en service show me.company, disabled, with the note; TVA lists vat.rates; Enregistrer sends nothing for them', async () => {
+describe('Paramètres › Facturation (V8)', () => {
+  it('Prix TTC is editable via company.set_prices_include_vat; Facturation en service stays read-only; TVA lists vat.rates', async () => {
     const { user, calls } = renderAt('/a/ventes/parametres', { permissions: [...MANAGER, 'company.edit'], company: { pricesIncludeVat: true } });
     const ttc = await screen.findByRole('checkbox', { name: 'Prix TTC' });
     expect(ttc).toBeChecked();
-    expect(ttc).toBeDisabled();
+    expect(ttc).not.toBeDisabled();
     const live = screen.getByRole('checkbox', { name: 'Facturation en service' });
     expect(live).not.toBeChecked();
     expect(live).toBeDisabled();
-    expect(screen.getAllByText('Lecture seule')).toHaveLength(2);
-    expect(ttc).toHaveAccessibleDescription(/Lecture seule/);
+    expect(screen.getAllByText('Lecture seule')).toHaveLength(1);
     expect(live).toHaveAccessibleDescription(/Lecture seule/);
     expect(screen.getByText('Taux de TVA')).toBeInTheDocument();
     expect(screen.getByText('20 %, 14 % (plus en vigueur en 2026), Exonéré (0 %)')).toBeInTheDocument();
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Devis & Commandes', 'Facturation']);
     await user.click(ttc);
-    expect(ttc).toBeChecked();
+    expect(ttc).not.toBeChecked();
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     expect(calls('company.set_lock_confirmed_orders')).toHaveLength(0);
-    expect(calls().filter((c) => /set_|save/.test(c.name))).toHaveLength(0);
+    expect(calls('company.set_prices_include_vat').map((c) => c.input)).toEqual([{ on: false }]);
   });
 
   it('FW1 (MOS-UX-018): while invoicing is off, Facturation en service leads to the switch in Comptabilité; once on, no link', async () => {
