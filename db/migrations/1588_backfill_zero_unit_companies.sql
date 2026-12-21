@@ -35,7 +35,7 @@ ALTER TABLE public.migration_1588_added_units ENABLE ROW LEVEL SECURITY;
 REVOKE ALL ON TABLE public.migration_1588_added_units FROM PUBLIC, app_user, app_auth;
 DROP POLICY IF EXISTS migration_1588_added_units_none ON public.migration_1588_added_units;
 CREATE POLICY migration_1588_added_units_none ON public.migration_1588_added_units
-  FOR SELECT TO app_user USING (false);
+  FOR SELECT TO app_user USING (company_id = (SELECT app.current_company_id()) AND false);
 
 DO $$
 DECLARE
