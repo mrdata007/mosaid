@@ -44,6 +44,11 @@
     "title": "Vous n'avez pas accès à cet écran.",
     "help": "Il demande un droit que votre compte n'a pas. Demandez-le à la personne qui gère les accès de l'entreprise."
   },
+  "captureDisabled": {
+    "title": "La lecture automatique des factures est désactivée pour cette société.",
+    "help": "Vous pouvez tout de même saisir la facture fournisseur à la main dans Comptabilité.",
+    "manualBill": "Créer la facture fournisseur à la main"
+  },
   "crashed": "Cet écran a rencontré un problème.",
   "toastClose": "Fermer",
   "views": {
