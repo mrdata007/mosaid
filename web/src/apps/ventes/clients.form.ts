@@ -169,7 +169,7 @@ const legalId = (id: LegalIdKind | 'tradeRegisterCity', labelKey: FieldDef<Custo
   hintAlways: true, // a warning or the record's data: stays written under the field (not behind the "i")
   useHint: (d, rec) => legalIdFieldHint(d, id, rec),
   // FW4 (MOS-UI-003): digits keyboard on a phone; an ICE is exactly 15 digits, so nothing longer can be typed
-  ...(id === 'tradeRegisterCity' ? {} : { inputMode: 'numeric' as const }),
+  ...(id === 'tradeRegisterCity' ? {} : { inputMode: 'numeric' as const, ownErrorText: true }),
   ...(id === 'ice' ? { maxLength: 15 } : {}),
 });
 
@@ -299,7 +299,13 @@ export const CLIENT_FORM: FormDef<Customer, CustomerDraft> = {
   right: [
     { ...char('phone', 'ventes:clientForm.phone'), widget: 'phone' },
     // GW2c: terms over 120 days -> a note sending the person to the accountant (no rule of law in the code)
-    { ...char('paymentTermsDays', 'ventes:clientForm.paymentTerms'), hintAlways: true, useHint: (d) => termsNote(d.paymentTermsDays), hintStyle: 'note' },
+    {
+      ...char('paymentTermsDays', 'ventes:clientForm.paymentTerms'),
+      hintAlways: true,
+      ownErrorText: (d) => normalizeNumberText((d.paymentTermsDays ?? '').trim()).startsWith('-'),
+      useHint: (d) => (normalizeNumberText((d.paymentTermsDays ?? '').trim()).startsWith('-') ? i18n.t('clientForm.negativeDays', { ns: 'ventes' }) : termsNote(d.paymentTermsDays ?? '')),
+      hintStyle: 'note',
+    },
   ],
   // GW2 (V-45) + GW3: tab Ventes & Achats = Vendeur, Zone, Note de visite, then the customer's price list and
   // prices (sale_prices.view); GW2c: tab Comptabilité = the credit limits and the credit card (payments.view)

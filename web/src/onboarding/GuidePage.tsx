@@ -130,7 +130,9 @@ export function GuidePage() {
     <div className="o-content mo-onboarding-page" ref={scroller} onScroll={(e) => { if (restored.current) saveGuideScroll(e.currentTarget.scrollTop); }}>
       <section className="mo-onboarding" aria-labelledby="onboarding-title">
         <div className="mo-onboarding__intro">
-          <Link className="o-btn o-btn--secondary mo-onboarding__button" to={plan?.access === 'blocked' ? '/' : '/a/accueil/accueil'}>{t('back')}</Link>
+          {plan?.access === 'blocked' && (
+            <Link className="o-btn o-btn--secondary mo-onboarding__button" to="/">{t('back')}</Link>
+          )}
           <LanguageButtons />
           <h1 id="onboarding-title">{t('title')}</h1>
           {!forbidden && <p>{t('description')}</p>}

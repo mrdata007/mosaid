@@ -302,6 +302,25 @@ describe('form: leaving with unsaved changes', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/a/ventes/devis'));
     expect(screen.queryByRole('dialog')).toBeNull();
   });
+
+  it('A2: beforeunload guard prevents reload only while dirty', async () => {
+    const { user } = renderForm(path());
+    await screen.findByRole('heading', { level: 1, name: 'Devis' });
+    const fire = () => {
+      const ev = new Event('beforeunload', { cancelable: true }) as BeforeUnloadEvent;
+      window.dispatchEvent(ev);
+      return ev;
+    };
+    expect(fire().defaultPrevented).toBe(false);
+    const qty = within(lineRows()[0]!).getByRole('textbox', { name: 'Quantité 1' });
+    await user.clear(qty);
+    await user.type(qty, '5');
+    const dirtyEv = fire();
+    expect(dirtyEv.defaultPrevented).toBe(true);
+    await user.click(screen.getByRole('button', { name: /Annuler/i }));
+    await waitFor(() => expect(within(lineRows()[0]!).getByRole('textbox', { name: 'Quantité 1' })).not.toHaveValue('5'));
+    expect(fire().defaultPrevented).toBe(false);
+  });
 });
 
 describe('form: actions', () => {

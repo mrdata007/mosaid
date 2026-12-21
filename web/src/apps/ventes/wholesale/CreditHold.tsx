@@ -6,12 +6,14 @@
 // Replay rule as comptabilite/money.tsx: the dialog makes its clientEventId when it opens and sends the same id
 // again after a network failure or a cancelled PIN; only a refusal certain to have written nothing renews it.
 // Odoo look: the red strip is Odoo's `.alert.alert-danger` above the sheet.
-import { customersCreditHold, customersSetCreditHold, repCreditHolds, type OpOutput } from '@erp/contract';
+import { customersCreditHold, customersExposure, customersSetCreditHold, repCreditHolds, type OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useRef, useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ApiFailure } from '../../../api/errors';
 import { useApiClient, useOp } from '../../../api/query';
 import { i18n } from '../../../i18n';
+import { CURRENCY_LABEL, formatMoney } from '../../../i18n/format';
 import { Shape } from '../../../mosaid/Shape';
 import { useLabel, usePermissions } from '../../../shell/context';
 import { Dialog } from '../../../views/dialog/Dialog';
@@ -195,18 +197,36 @@ export function CreditHoldDialog({ customerId, onHold, onClose }: { customerId: 
  * Customer form notice: the red "Bloqué (crédit)" strip with the reason, since when and who; "Débloquer" for
  * credit.manage. Not on hold: nothing (Bloquer le client is in the gear menu).
  */
+function CustomerBalanceBadge({ customerId }: { customerId: string }) {
+  const { t, i18n: i18nInstance } = useTranslation('ventes');
+  const canView = usePermissions().has('payments.view');
+  const q = useOp(customersExposure, { customerId }, { enabled: canView });
+  if (!canView || !q.data) return null;
+  const due = q.data.receivableCentimes;
+  const isAr = i18nInstance.language.startsWith('ar');
+  const formatted = formatMoney(due, isAr ? 'د.م.' : CURRENCY_LABEL);
+  const amount = isAr ? `\u2066${formatted}\u2069` : formatted;
+  return (
+    <p className="o-form-banner" role="status" data-tone={due > 0 ? 'warning' : 'success'} data-testid="customer-balance-banner">
+      {t(due > 0 ? 'clientForm.balanceDue' : 'clientForm.balanceZero', { amount })}
+    </p>
+  );
+}
+
 export function CustomerHoldNotice({ rec }: { rec: { id: string; checkStatus?: string } }) {
   const label = useLabel();
   const canManage = usePermissions().has('credit.manage');
   const q = useCreditHold(rec.id);
   const [lifting, setLifting] = useState(false);
+  const balance = <CustomerBalanceBadge customerId={rec.id} />;
   const selfApprove = rec.checkStatus === 'waiting'
     ? <SelfApproveNotice subjectType="customer" subjectId={rec.id} checkStatus={rec.checkStatus} />
     : null;
-  if (!q.data?.onHold) return selfApprove;
+  if (!q.data?.onHold) return <>{selfApprove}{balance}</>;
   return (
     <>
       {selfApprove}
+      {balance}
       <HoldStrip hold={q.data} lead={<HoldBadge />}>
         {canManage && (
           <button type="button" className="o-btn o-btn--secondary o-credit-hold__lift" onClick={() => setLifting(true)}>

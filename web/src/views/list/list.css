@@ -706,6 +706,18 @@ html[data-customer] .o-list:not([data-phone-cards]) :is(th, td)[data-tabular] {
   accent-color: var(--o-color-action); /* checked boxes are teal in the reference (V-01-optcols) */
 }
 
+/* P8: enlarge clickable hit area around the crisp visual checkbox on desktop lists */
+.o-list .o-check {
+  position: relative;
+  cursor: pointer;
+}
+
+.o-list .o-check::after {
+  content: '';
+  position: absolute;
+  inset: calc(-1 * var(--mo-s-3));
+}
+
 .o-list__opt-check {
   flex: none;
   pointer-events: none;
