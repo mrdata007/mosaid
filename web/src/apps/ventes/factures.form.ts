@@ -94,6 +94,7 @@ export interface InvoiceLine {
 export type InvoiceDeduction = NonNullable<Invoice['deductions']>[number];
 
 export interface InvoiceDraft {
+  pricesIncludeVat?: boolean;
   customer: Option | null;
   invoiceDate: string | null;
   dueDate: string | null;
@@ -118,6 +119,7 @@ function toDraft(rec: Invoice | null): InvoiceDraft {
   if (!rec) return { customer: null, invoiceDate: null, dueDate: null, lines: [] };
   const deposit = rec.isDeposit === true;
   return {
+    pricesIncludeVat: rec.pricesIncludeVat,
     customer: { value: rec.customerId, label: rec.customerName },
     invoiceDate: rec.invoiceDate,
     dueDate: rec.dueDate,

@@ -179,7 +179,7 @@ const AR_UNITS: Record<string, string> = {
   jour: 'يوم',
   h: 'ساعة',
   heure: 'ساعة',
-  lot: 'حصة',
+  lot: 'دفعة',
   forfait: 'جزافي',
 };
 
@@ -192,9 +192,12 @@ export function formatUnitOptionLabel(code: string): string {
   return code;
 }
 
-/** S4: short basis token shown on unit-price headers in BOTH FR and AR ("TTC" / "HT"). */
-export function usePriceBasisLabel(): string | null {
-  const q = useOp(meCompany, {});
+/** S4: short basis token shown on unit-price headers in BOTH FR and AR ("TTC" / "HT").
+ * Uses the record's own pricesIncludeVat when present; falls back to the company setting only for a new draft. */
+export function usePriceBasisLabel(draft?: unknown): string | null {
+  const own = draft && typeof draft === 'object' ? (draft as { pricesIncludeVat?: boolean }).pricesIncludeVat : undefined;
+  const q = useOp(meCompany, {}, { enabled: typeof own !== 'boolean' });
+  if (typeof own === 'boolean') return own ? 'TTC' : 'HT';
   if (!q.data) return null;
   return q.data.pricesIncludeVat ? 'TTC' : 'HT';
 }

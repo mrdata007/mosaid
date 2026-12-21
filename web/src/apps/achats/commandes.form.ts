@@ -72,6 +72,7 @@ export interface PoLineDraft {
 }
 
 export interface PoDraft {
+  pricesIncludeVat?: boolean;
   /** Made when a new order opens: keys its purchase_orders.create event id (one order per new form). */
   seed: string;
   supplier: Option | null;
@@ -86,6 +87,7 @@ const newKey = () => `po-new-${++seq}`;
 export function poDraft(rec: PurchaseOrder | null, seed: () => string = () => crypto.randomUUID()): PoDraft {
   if (!rec) return { seed: seed(), supplier: null, supplierRef: '', expectedDate: null, lines: [] };
   return {
+    pricesIncludeVat: rec.pricesIncludeVat,
     seed: rec.id,
     supplier: { value: rec.supplierId, label: rec.supplierName },
     supplierRef: rec.supplierRef ?? '',

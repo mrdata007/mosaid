@@ -108,9 +108,9 @@ export function Cell<L>({ col, line, editable, onChange, rowLabel, ctx }: { col:
 }
 
 /** A cell's td; its warning (LineColumn.useMark) is an orange mark with the sentence as the cell's title. */
-function ColumnHeader<L>({ col }: { col: LineColumn<L> }) {
+function ColumnHeader<D, L>({ col, draft }: { col: LineColumn<L>; draft: D }) {
   const label = useLabel();
-  const suffix = col.useHeaderSuffix?.() ?? null;
+  const suffix = col.useHeaderSuffix?.(draft) ?? null;
   return <>{suffix ? `${label(col.labelKey)} ${suffix}` : label(col.labelKey)}</>;
 }
 
@@ -170,7 +170,7 @@ export function LinesEditor<D, L>({ def, draft, editable, onChange, error, ctx }
               <th role="columnheader" />
               {columns.map((c) => (
                 <th key={c.id} role="columnheader" data-num={c.widget === 'amount' || c.widget === 'money' || c.widget === 'number' || undefined}>
-                  <ColumnHeader col={c} />
+                  <ColumnHeader col={c} draft={draft} />
                 </th>
               ))}
               <th role="columnheader" className={optional.length > 0 ? 'o-list__opt' : undefined}>

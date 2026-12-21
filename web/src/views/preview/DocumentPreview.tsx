@@ -5,7 +5,7 @@
 // no number, as its PDF does. J12 was never captured: this page is Mosaid's own layout (no gate 1 / 2).
 // The views catalogue first (i18n/index.ts): this engine's chunk loads it.
 import '../../i18n/ns/views';
-import { CANCELLED_MARK, companyPreviewLegal, DRAFT_MARK, meCompany } from '@erp/contract';
+import { CANCELLED_MARK, companyPreviewLegal, DRAFT_MARK, meCompany, partyOf } from '@erp/contract';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router';
@@ -59,11 +59,12 @@ function PreviewScreen({ form, recordId }: { form: AnyForm; recordId: string }) 
 }
 
 function PreviewBody({ form, rec, formPath }: { form: AnyForm; rec: unknown; formPath: string }) {
-  const { t } = useTranslation('views');
+  const { t, i18n } = useTranslation('views');
   const label = useLabel();
   const session = useSession();
   const location = useLocation();
   const def = form.preview!;
+  const lang = i18n.dir() === 'rtl' ? 'ar' : 'fr';
   const company = useOp(meCompany, {});
   const partnerId = def.partnerId?.(rec) ?? null;
   const invoiceId = def.invoiceId?.(rec) ?? null;
@@ -71,27 +72,51 @@ function PreviewBody({ form, rec, formPath }: { form: AnyForm; rec: unknown; for
   const legal = useOp(
     companyPreviewLegal,
     { kind, partnerId, invoiceId },
-    { enabled: partnerId !== null || invoiceId !== null, retry: false },
+    { enabled: true, retry: false },
   );
   const seller = legal.data?.seller ?? null;
   const partner = legal.data?.partner ?? null;
-  const sellerName = seller?.legalName || legal.data?.companyName || company.data?.name || '';
-  const partnerName = partner?.legalName || partner?.name || def.customer(rec);
+  const sellerFallback = legal.data?.companyName || company.data?.name || '';
+  const sellerParty = seller
+    ? partyOf(
+        {
+          legal_name: seller.legalName ?? null,
+          legal_form: seller.legalForm ?? null,
+          capital: seller.capital ?? null,
+          ice: seller.ice ?? null,
+          if: seller.if ?? null,
+          rc: seller.rc ?? null,
+          trade_register_city: seller.tradeRegisterCity ?? null,
+          patente: seller.patente ?? null,
+          cnss: seller.cnss ?? null,
+          address: seller.address ?? null,
+          city: seller.city ?? null,
+          phone: seller.phone ?? null,
+          email: seller.email ?? null,
+        },
+        sellerFallback,
+        lang,
+      )
+    : { name: sellerFallback, lines: [] };
+  const partnerFallback = partner?.name || def.customer(rec);
+  const partnerParty = partner
+    ? partyOf(
+        {
+          legal_name: partner.legalName ?? null,
+          ice: partner.ice ?? null,
+          if: partner.if ?? null,
+          rc: partner.rc ?? null,
+          patente: partner.patente ?? null,
+          address: partner.address ?? null,
+          city: partner.city ?? null,
+          phone: partner.phone ?? null,
+        },
+        partnerFallback,
+        lang,
+      )
+    : { name: partnerFallback, lines: [] };
   const inclusive = def.pricesIncludeVat?.(rec) ?? company.data?.pricesIncludeVat;
   const priceBasis = inclusive === undefined ? null : inclusive ? 'TTC' : 'HT';
-  const sellerIds = [
-    seller?.ice ? `ICE ${seller.ice}` : null,
-    seller?.if ? `IF ${seller.if}` : null,
-    seller?.rc ? `RC ${[seller.rc, seller.tradeRegisterCity].filter(Boolean).join(' ')}` : null,
-    seller?.patente ? `Patente ${seller.patente}` : null,
-    seller?.cnss ? `CNSS ${seller.cnss}` : null,
-  ].filter(Boolean) as string[];
-  const partnerIds = [
-    partner?.ice ? `ICE ${partner.ice}` : null,
-    partner?.if ? `IF ${partner.if}` : null,
-    partner?.rc ? `RC ${partner.rc}` : null,
-    partner?.patente ? `Patente ${partner.patente}` : null,
-  ].filter(Boolean) as string[];
   const [failure, setFailure] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
   const doc = label(typeof def.docKey === 'function' ? def.docKey(rec) : def.docKey);
@@ -167,19 +192,12 @@ function PreviewBody({ form, rec, formPath }: { form: AnyForm; rec: unknown; for
               {mark === 'draft' ? DRAFT_MARK : CANCELLED_MARK}
             </p>
           )}
-          <p className="o-portal__company">{sellerName}</p>
-          {seller && (
+          <p className="o-portal__company">{sellerParty.name}</p>
+          {sellerParty.lines.length > 0 && (
             <div className="o-portal__legal" data-testid="preview-seller-legal">
-              {(seller.legalForm || seller.capital) && (
-                <p>{[seller.legalForm, seller.capital].filter(Boolean).join(' · ')}</p>
-              )}
-              {(seller.address || seller.city) && (
-                <p>{[seller.address, seller.city].filter(Boolean).join(', ')}</p>
-              )}
-              {sellerIds.length > 0 && <p><bdi>{sellerIds.join(' · ')}</bdi></p>}
-              {(seller.phone || seller.email) && (
-                <p><bdi>{[seller.phone, seller.email].filter(Boolean).join(' · ')}</bdi></p>
-              )}
+              {sellerParty.lines.map((line, idx) => (
+                <p key={idx}><bdi>{line}</bdi></p>
+              ))}
             </div>
           )}
           <h1 className="o-portal__title">{number ? <>{doc} <bdi className="o-portal__number">{number}</bdi></> : doc}</h1>
@@ -187,14 +205,12 @@ function PreviewBody({ form, rec, formPath }: { form: AnyForm; rec: unknown; for
             <div>
               <dt>{def.partyKey ? label(def.partyKey) : t('preview.customer')}</dt>
               <dd>
-                <div>{partnerName}</div>
-                {partner && (
+                <div>{partnerParty.name}</div>
+                {partnerParty.lines.length > 0 && (
                   <div className="o-portal__partner-legal" data-testid="preview-partner-legal">
-                    {(partner.address || partner.city) && (
-                      <div>{[partner.address, partner.city].filter(Boolean).join(', ')}</div>
-                    )}
-                    {partnerIds.length > 0 && <div><bdi>{partnerIds.join(' · ')}</bdi></div>}
-                    {partner.phone && <div><bdi>{partner.phone}</bdi></div>}
+                    {partnerParty.lines.map((line, idx) => (
+                      <div key={idx}><bdi>{line}</bdi></div>
+                    ))}
                   </div>
                 )}
               </dd>

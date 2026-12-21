@@ -54,6 +54,7 @@ export interface OrderLine {
 }
 
 export interface OrderDraft {
+  pricesIncludeVat?: boolean;
   customer: Option | null;
   lines: OrderLine[];
 }
@@ -61,6 +62,7 @@ export interface OrderDraft {
 function toDraft(rec: Order | null): OrderDraft {
   if (!rec) return { customer: null, lines: [] };
   return {
+    pricesIncludeVat: rec.pricesIncludeVat,
     customer: { value: rec.customerId, label: rec.customerName },
     lines: rec.lines.map((l) => ({
       key: `${rec.id}-${l.position}`,
