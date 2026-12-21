@@ -160,7 +160,9 @@ const EnvSchema = z.object({
   BREVO_GUIDE_LIST_ID: z.string().optional(),
   BREVO_GUIDE_DOI_TEMPLATE_ID: z.string().optional(),
   GUIDE_IP_MAX_PER_HOUR: z.coerce.number().int().min(1).max(1000).default(30),
-  GUIDE_BREVO_DAILY_MAX: z.coerce.number().int().min(0).max(100000).default(150),
+  GUIDE_NET_MAX_PER_HOUR: z.coerce.number().int().min(1).max(10000).default(60),
+  // Default 100: the free plan's ~300 e-mails a day are shared with recovery, billing and lifecycle mail.
+  GUIDE_BREVO_DAILY_MAX: z.coerce.number().int().min(0).max(100000).default(100),
   // Phone alert for a new demo request: an ntfy topic URL (the same ALERT_NTFY_URL as the ops alerts).
   // Empty = no alert. The topic name is the only secret: never logged.
   ALERT_NTFY_URL: z.string().optional(),
@@ -338,7 +340,9 @@ export interface Config {
   guideBrevo?: GuideBrevoSettings | null;
   /** 1591 Guide 2027 leads: tries per IP and hour; absent = 30. */
   guideIpMaxPerHour?: number;
-  /** 1591 Guide 2027 leads: Brevo double opt-in calls a day; absent = 150. */
+  /** 1591 Guide 2027 leads: tries per network (/24 IPv4, /48 IPv6) and hour; absent = 60. */
+  guideNetMaxPerHour?: number;
+  /** 1591 Guide 2027 leads: Brevo double opt-in calls a day; absent = 100. */
   guideBrevoDailyMax?: number;
   /** ntfy topic URL for lead alerts; absent = no alert. */
   alertNtfyUrl?: string;
@@ -674,6 +678,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     selfSignupPendingMax: e.SELF_SIGNUP_PENDING_MAX,
     guideBrevo,
     guideIpMaxPerHour: e.GUIDE_IP_MAX_PER_HOUR,
+    guideNetMaxPerHour: e.GUIDE_NET_MAX_PER_HOUR,
     guideBrevoDailyMax: e.GUIDE_BREVO_DAILY_MAX,
     ...(e.ALERT_NTFY_URL?.trim() ? { alertNtfyUrl: e.ALERT_NTFY_URL.trim() } : {}),
     voiceChat: e.VOICE_CHAT,

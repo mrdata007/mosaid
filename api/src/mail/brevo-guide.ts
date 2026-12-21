@@ -14,7 +14,7 @@
 // Brevo contact attributes (Ali creates them once in Brevo): PRENOM (text), SECTEUR (text), SOURCE (text).
 // Errors are codes only (brevo_<status>, network): never an address, a name or the key.
 import { createHash } from 'node:crypto';
-import { authHeaderValue, type Fetcher, type ProviderConfig } from '../auth/recovery-http.js';
+import { authHeaderValue, type ProviderConfig } from '../auth/recovery-http.js';
 
 export const GUIDE_SECTORS = ['btp', 'atelier', 'negoce', 'marches', 'autre'] as const;
 export type GuideSector = (typeof GUIDE_SECTORS)[number];
@@ -40,7 +40,10 @@ export interface GuideBrevoSettings {
 }
 
 export interface GuideBrevoConfig extends GuideBrevoSettings {
+  /** POST: the double opt-in call. */
   url: string;
+  /** GET <contactsUrl>/<email>: does the contact already exist in Brevo? */
+  contactsUrl: string;
   key: string;
   authHeader: string;
   authValue: string;
@@ -89,7 +92,7 @@ export function guideBrevoConfig(settings: GuideBrevoSettings | null, email: Pro
     return null;
   }
   if (u.protocol !== 'https:' || u.hostname !== 'api.brevo.com') return null;
-  return { ...settings, url: `${u.origin}/v3/contacts/doubleOptinConfirmation`, key: email.key, authHeader: email.authHeader, authValue: email.authValue };
+  return { ...settings, url: `${u.origin}/v3/contacts/doubleOptinConfirmation`, contactsUrl: `${u.origin}/v3/contacts`, key: email.key, authHeader: email.authHeader, authValue: email.authValue };
 }
 
 /** A short, non-reversible tag of an e-mail for the logs (never the address itself). */
@@ -97,48 +100,83 @@ export function emailTag(email: string): string {
   return createHash('sha256').update(email.trim().toLowerCase(), 'utf8').digest('hex').slice(0, 12);
 }
 
-/** Brevo puts attributes into e-mails as they are: no template tags, no markup characters, one line. */
-const attr = (s: string, max: number): string =>
-  s
-    .replace(/\{\{|\}\}|\{%|%\}/g, '')
-    .replace(/[<>"`]/g, '')
-    .replace(/[\u0000-\u001f\u007f]+/g, ' ')
-    .trim()
-    .slice(0, max);
+/**
+ * The first name typed on the form is printed in the confirmation e-mail Brevo sends from our address: only letters
+ * (Latin with accents, Arabic), spaces, apostrophes and hyphens, 1 to 40 characters, at least one letter. No digit,
+ * no dot, colon or slash, so no link or phone number can ride in it (phishing / sender reputation).
+ */
+const NAME_RE = /^[A-Za-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u024F\u0621-\u063A\u0641-\u065F\u0670-\u06D3\u0640 '\u2019-]{1,40}$/u;
+const HAS_LETTER = /[A-Za-z\u00C0-\u00D6\u00D8-\u00F6\u00F8-\u024F\u0621-\u063A\u0641-\u064A\u0671-\u06D3]/u;
+export function validFirstName(s: string): boolean {
+  return NAME_RE.test(s) && HAS_LETTER.test(s) && s === s.trim() && !/\s{2}/.test(s);
+}
 
-export function guideDoiBody(cfg: GuideBrevoSettings, lead: GuideLead): Record<string, unknown> {
+/** SOURCE (a tag from our own links): letters, digits, dot, underscore, hyphen; anything else = guide-2027. */
+const sourceTag = (s: string | null): string => (s && /^[A-Za-z0-9._-]{1,60}$/.test(s) ? s : 'guide-2027');
+
+/**
+ * The double opt-in body. `withAttributes` false (the contact already exists in Brevo, created by someone else or
+ * another form): only the list, the template and the redirect, so a stranger typing that address cannot rewrite the
+ * contact's PRENOM / SECTEUR / SOURCE. A first name that fails validFirstName is sent empty.
+ */
+export function guideDoiBody(cfg: GuideBrevoSettings, lead: GuideLead, withAttributes = true): Record<string, unknown> {
   return {
     email: lead.email,
     includeListIds: [cfg.listId],
     templateId: cfg.templateId,
     redirectionUrl: GUIDE_REDIRECT[lead.language],
-    attributes: {
-      PRENOM: attr(lead.firstName, 60),
-      SECTEUR: GUIDE_SECTOR_LABEL[lead.sector],
-      SOURCE: attr(lead.source ?? 'guide-2027', 60) || 'guide-2027',
-    },
+    ...(withAttributes
+      ? {
+          attributes: {
+            PRENOM: validFirstName(lead.firstName) ? lead.firstName : '',
+            SECTEUR: GUIDE_SECTOR_LABEL[lead.sector],
+            SOURCE: sourceTag(lead.source),
+          },
+        }
+      : {}),
   };
 }
 
+export type GuideFetch = (
+  url: string,
+  init: { method: 'GET' | 'POST'; headers: Record<string, string>; body?: string; signal: AbortSignal },
+) => Promise<{ ok: boolean; status: number; body?: { cancel(): Promise<void> } | null }>;
+
+const retryable = (status: number) => status === 408 || status === 429 || status >= 500;
+
 /**
- * One POST to Brevo. Never throws. 2xx = done. 429 / 5xx / no answer = retried later by the job (at most 5 calls);
- * other 4xx = permanent (brevo_<status>).
+ * Two calls to Brevo, never throws:
+ *   1. GET /v3/contacts/{email}: 200 = the contact exists (the DOI call then carries NO attributes), 404 = new.
+ *      Anything else: retried later (brevo_lookup_<status>), nothing sent.
+ *   2. POST /v3/contacts/doubleOptinConfirmation: 2xx = done (Brevo sends one confirmation e-mail).
+ * 429 / 5xx / no answer = retried later by the job with growing delays; other 4xx = permanent (brevo_<status>).
  */
 export async function sendGuideDoi(
   cfg: GuideBrevoConfig,
   lead: GuideLead,
-  fetcher: Fetcher = (u, i) => fetch(u, { ...i, redirect: 'error' }),
+  fetcher: GuideFetch = (u, i) => fetch(u, { ...i, redirect: 'error' }),
 ): Promise<GuideBrevoResult> {
+  const auth = { accept: 'application/json', [cfg.authHeader]: authHeaderValue(cfg.authValue, cfg.key) };
+  let exists: boolean;
+  try {
+    const res = await fetcher(`${cfg.contactsUrl}/${encodeURIComponent(lead.email)}`, { method: 'GET', headers: auth, signal: AbortSignal.timeout(10_000) });
+    await res.body?.cancel().catch(() => undefined);
+    if (res.ok) exists = true;
+    else if (res.status === 404) exists = false;
+    else return { ok: false, retry: retryable(res.status), error: `brevo_lookup_${res.status}` };
+  } catch {
+    return { ok: false, retry: true, error: 'network' };
+  }
   try {
     const res = await fetcher(cfg.url, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', accept: 'application/json', [cfg.authHeader]: authHeaderValue(cfg.authValue, cfg.key) },
-      body: JSON.stringify(guideDoiBody(cfg, lead)),
+      headers: { 'content-type': 'application/json', ...auth },
+      body: JSON.stringify(guideDoiBody(cfg, lead, !exists)),
       signal: AbortSignal.timeout(10_000),
     });
     await res.body?.cancel().catch(() => undefined);
     if (res.ok) return { ok: true };
-    return { ok: false, retry: res.status === 408 || res.status === 429 || res.status >= 500, error: `brevo_${res.status}` };
+    return { ok: false, retry: retryable(res.status), error: `brevo_${res.status}` };
   } catch {
     return { ok: false, retry: true, error: 'network' };
   }

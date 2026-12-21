@@ -1,22 +1,28 @@
-// 1591: POST /v1/public/guide-leads, the form of the free guide 2027 ad landing pages (mosaid.ma/guide-2027/, ar.html).
+// 1591: the form of the free guide 2027 ad landing pages (mosaid.ma/guide-2027/, ar.html).
+//   GET  /v1/public/guide-leads/token -> 200 { token }: the form token (public/guide-token.ts), 3 s to 30 min, once.
+//   POST /v1/public/guide-leads       -> stores the lead, then (after the answer) one Brevo double opt-in call.
 // REVIEW STOP: public, unauthenticated, personal data (law 09-08).
 //
 // - Like the demo form and the sign-up (demo-request.ts, self-signup.ts): no login, no cookie read, outside the op
 //   registry; own scope for its body parser, CORS (allowed site origins only) and error shapes. OFF (404) unless
 //   BREVO_GUIDE_LIST_ID and BREVO_GUIDE_DOI_TEMPLATE_ID are set.
-// - Body: form-urlencoded (the page, with or without JavaScript) or JSON; 4 KB max. Strict schema: prenom (1-60),
-//   email (syntax + a short list of throwaway domains), secteur, langue, consentement (the unticked box must be ticked),
-//   optional source / utm_* (cut to 60 / 100 characters, never refused for length). Bad values -> 400 invalid_input
-//   with the NAMES of the bad fields only.
+// - Body: form-urlencoded or JSON; 4 KB max. Strict schema: prenom (letters, spaces, ' and - only, 1-40: it is printed
+//   in the confirmation e-mail, so no digit, link or phone), email (syntax + a short list of throwaway domains),
+//   secteur, langue, consentement (the unticked box must be ticked), jeton (the form token), optional source / utm_*
+//   (cut to 60 / 100 characters, never refused for length). Bad values -> 400 invalid_input with the field NAMES only.
 // - Honeypot `site_web`: filled -> the same answer as a success, nothing stored.
-// - Rate limits: per IP (GUIDE_IP_MAX_PER_HOUR, default 30: phones behind one carrier address) and per e-mail (5 an
-//   hour, keyed by a hash). 429 rate_limited.
-// - ONE neutral answer for every accepted form: 200 { ok: true, status: 'pending' }: new e-mail, known e-mail, bot,
-//   daily cap of new rows (then a phone alert to Ali). Nobody can learn whether an address is already on the list.
-// - Storage: auth.submit_guide_lead (1591) as app_auth: one row per e-mail, first answers kept.
+// - Form token missing / wrong / too early / too old / used -> 400 form_expired (the page gets a new one and sends
+//   again once). Without JavaScript there is no token: the API sends the visitor back to #erreur.
+// - Rate limits, counted only for well-formed forms with a valid token: per IP (GUIDE_IP_MAX_PER_HOUR, default 30:
+//   phones share carrier addresses), per network /24 IPv4 or /48 IPv6 (GUIDE_NET_MAX_PER_HOUR, default 60) and per
+//   e-mail (5 an hour, keyed by a hash). The token GET: 120 per IP and hour. 429 rate_limited.
+// - ONE neutral answer for every accepted form: 200 { ok: true, status: 'pending' }: new e-mail, known e-mail, bot.
+//   Nobody can learn whether an address is already on the list. Every accepted form is stored.
 // - Brevo: when the row is claimed (not yet synced, under the daily cap of Brevo calls GUIDE_BREVO_DAILY_MAX), ONE
 //   double opt-in call (mail/brevo-guide.ts) runs AFTER the answer (never blocks the form); its outcome is stored as a
 //   code. Brevo down or not configured: the lead is kept and `deploy/mosaid.sh guide-leads-sync` (timer) retries.
+// - Alerts to Ali's phone (no personal data), at most one a day each: the day's Brevo cap is reached; more than
+//   GUIDE_NEW_ALERT new leads in a day.
 // - Logs: the outcome and a 12-hex tag of the e-mail's hash only. Never the address, the name or a key.
 // - Without JavaScript (Accept without application/json): 303 to <origin>/guide-2027/[ar.html]#envoye or #erreur.
 import { z } from '@erp/contract';
@@ -25,13 +31,16 @@ import { sha256hex } from '../auth/session.js';
 import type { DbPool } from '../db.js';
 import { inTransaction } from '../executor.js';
 import type { LeadAlert } from '../lead-alert.js';
-import { emailTag, GUIDE_SECTORS, type GuideBrevoResult, type GuideLead } from '../mail/brevo-guide.js';
+import { emailTag, GUIDE_SECTORS, validFirstName, type GuideBrevoResult, type GuideLead } from '../mail/brevo-guide.js';
+import { networkOf, type GuideTokens } from './guide-token.js';
 
 export const GUIDE_LEADS_ROUTE = '/v1/public/guide-leads';
+export const GUIDE_TOKEN_ROUTE = '/v1/public/guide-leads/token';
 export const GUIDE_LEADS_BODY_LIMIT = 4 * 1024;
-/** New rows a day before the form stops storing (bots); the answer stays the same and Ali gets one alert. */
-export const GUIDE_NEW_DAILY_MAX = 1000;
+/** New leads in a day above which Ali gets one alert (they are all stored; the Brevo cap protects the quota). */
+export const GUIDE_NEW_ALERT = 1000;
 export const GUIDE_EMAIL_MAX_PER_HOUR = 5;
+export const GUIDE_TOKEN_MAX_PER_HOUR = 120;
 
 /** Throwaway mailbox domains refused on the form (an obviously bad address: no guide can reach a real person). */
 export const DISPOSABLE_DOMAINS: ReadonlySet<string> = new Set([
@@ -59,7 +68,6 @@ export const DISPOSABLE_DOMAINS: ReadonlySet<string> = new Set([
   'test.com',
 ]);
 
-const NO_CONTROL = /^[^\u0000-\u001f\u007f]*$/;
 // One address, no spaces, no brackets / quotes / commas, a dotted domain ending in 2+ letters (the table's CHECK).
 const EMAIL_RE = /^[^\s@<>()[\]",;:\\]+@[^\s@<>()[\]",;:\\]+\.[a-z]{2,}$/;
 
@@ -78,7 +86,11 @@ const Consent = z.union([z.literal(true), z.enum(['oui', '1', 'on', 'true'])]).t
 
 export const GuideLeadSchema = z
   .object({
-    prenom: z.string().trim().min(1).max(60).regex(NO_CONTROL),
+    prenom: z
+      .string()
+      .max(200)
+      .transform((v) => v.trim().replace(/\s+/g, ' '))
+      .refine(validFirstName),
     email: z
       .string()
       .trim()
@@ -95,6 +107,8 @@ export const GuideLeadSchema = z
     utm_medium: tag(100),
     utm_campaign: tag(100),
     utm_content: tag(100),
+    // The form token (GET /v1/public/guide-leads/token). Checked after the honeypot.
+    jeton: z.string().max(200).optional(),
     // Honeypot: a person never sees it. Any value = a bot -> neutral 200, nothing stored.
     site_web: z.string().max(500).optional(),
     js: z.literal('1').optional(),
@@ -109,17 +123,21 @@ export interface GuideLeadRouteDeps {
   enabled: boolean;
   /** Exact origins of the public site, e.g. ['https://mosaid.ma']. */
   origins: readonly string[];
+  /** The form tokens (issue on GET, check on POST). */
+  tokens: GuideTokens;
   /** Tries per IP address and hour (GUIDE_IP_MAX_PER_HOUR, default 30). */
   ipMaxPerHour: number;
+  /** Tries per network (/24 IPv4, /48 IPv6) and hour (GUIDE_NET_MAX_PER_HOUR, default 60). */
+  netMaxPerHour: number;
   /** Tries per e-mail and hour (default 5). */
   emailMaxPerHour?: number;
-  /** Brevo double opt-in calls a day (GUIDE_BREVO_DAILY_MAX, default 150). */
+  /** Brevo double opt-in calls a day (GUIDE_BREVO_DAILY_MAX, default 100). */
   brevoDailyMax: number;
-  /** New rows a day (default GUIDE_NEW_DAILY_MAX). */
-  newDailyMax?: number;
+  /** New leads a day above which Ali gets one alert (default GUIDE_NEW_ALERT). */
+  newAlertAbove?: number;
   /** The Brevo call; null = Brevo not configured on this server (leads wait for the retry job). */
   brevo: ((lead: GuideLead) => Promise<GuideBrevoResult>) | null;
-  /** Phone alert to Ali (ntfy) when the daily cap of new rows is reached. */
+  /** Phone alert to Ali (ntfy): Brevo cap reached, unusual day. Never personal data. */
   alert?: LeadAlert;
   /** Tests: receives the background Brevo job so it can be awaited. */
   track?: (job: Promise<void>) => void;
@@ -153,6 +171,8 @@ interface SubmitRow {
   outcome: string;
   lead_id: string | null;
   claimed: boolean;
+  cap_hit: boolean;
+  new_today: number;
   email: string | null;
   first_name: string | null;
   sector: string | null;
@@ -192,7 +212,8 @@ export function registerGuideLeadRoutes(app: FastifyInstance, deps: GuideLeadRou
     const o = req.headers.origin;
     return typeof o === 'string' && allowed.has(o) ? o : null;
   };
-  let lastCapAlert = '';
+  let lastBusyAlert = '';
+  const today = () => new Date().toISOString().slice(0, 10); // UTC = Casablanca
 
   app.addContentTypeParser('application/x-www-form-urlencoded', { parseAs: 'string', bodyLimit: GUIDE_LEADS_BODY_LIMIT }, (_req, body, done) => {
     try {
@@ -219,9 +240,12 @@ export function registerGuideLeadRoutes(app: FastifyInstance, deps: GuideLeadRou
     return send(req, reply, origin, { ok: false, http: 500, code: 'internal' });
   });
 
+  const hour = 3_600_000;
+  const perIp = app.createRateLimit({ max: deps.ipMaxPerHour, timeWindow: hour, keyGenerator: (req: FastifyRequest) => `guide_ip:${req.ip}` });
+  const perNet = app.createRateLimit({ max: deps.netMaxPerHour, timeWindow: hour, keyGenerator: (req: FastifyRequest) => `guide_net:${networkOf(req.ip)}` });
   const perEmail = app.createRateLimit({
     max: deps.emailMaxPerHour ?? GUIDE_EMAIL_MAX_PER_HOUR,
-    timeWindow: 3_600_000,
+    timeWindow: hour,
     keyGenerator: (req: FastifyRequest) => {
       const raw = (req.body as { email?: unknown } | undefined)?.email;
       const norm = typeof raw === 'string' ? raw.trim().toLowerCase() : '';
@@ -239,87 +263,90 @@ export function registerGuideLeadRoutes(app: FastifyInstance, deps: GuideLeadRou
     return reply.code(204).send();
   });
 
-  app.post(
-    GUIDE_LEADS_ROUTE,
-    { bodyLimit: GUIDE_LEADS_BODY_LIMIT, config: { rateLimit: { max: deps.ipMaxPerHour, timeWindow: 3_600_000 } } },
-    async (req, reply) => {
-      if (!deps.enabled) return reply.code(404).send({ code: 'not_found' });
-      const origin = originOf(req);
-      if (!origin) return reply.code(403).send({ code: 'bad_origin' });
+  app.get(GUIDE_TOKEN_ROUTE, { config: { rateLimit: { max: GUIDE_TOKEN_MAX_PER_HOUR, timeWindow: hour } } }, async (req, reply) => {
+    if (!deps.enabled) return reply.code(404).send({ code: 'not_found' });
+    if (!originOf(req)) return reply.code(403).send({ code: 'bad_origin' });
+    return reply.code(200).send({ token: deps.tokens.issue(req.ip) });
+  });
 
-      const parsed = GuideLeadSchema.safeParse(req.body ?? {});
-      if (!parsed.success) {
-        const fields = [...new Set(parsed.error.issues.map((i) => String(i.path[0] ?? '')).filter((f) => f !== '' && f !== 'site_web' && f !== 'js'))].sort();
-        return send(req, reply, origin, { ok: false, http: 400, code: 'invalid_input', fields });
-      }
-      const d = parsed.data;
+  app.post(GUIDE_LEADS_ROUTE, { bodyLimit: GUIDE_LEADS_BODY_LIMIT }, async (req, reply) => {
+    if (!deps.enabled) return reply.code(404).send({ code: 'not_found' });
+    const origin = originOf(req);
+    if (!origin) return reply.code(403).send({ code: 'bad_origin' });
 
-      if (d.site_web !== undefined && d.site_web.trim() !== '') {
-        req.log.info('guide_lead_honeypot');
-        return send(req, reply, origin, { ok: true });
-      }
+    const parsed = GuideLeadSchema.safeParse(req.body ?? {});
+    if (!parsed.success) {
+      const fields = [...new Set(parsed.error.issues.map((i) => String(i.path[0] ?? '')).filter((f) => f !== '' && f !== 'site_web' && f !== 'js' && f !== 'jeton'))].sort();
+      return send(req, reply, origin, { ok: false, http: 400, code: 'invalid_input', fields });
+    }
+    const d = parsed.data;
 
-      const emailLimit = await perEmail(req);
-      if (!emailLimit.isAllowed && emailLimit.isExceeded) {
-        return send(req, reply, origin, { ok: false, http: 429, code: 'rate_limited' });
-      }
-
-      let row: SubmitRow | undefined;
-      try {
-        const rows = await inTransaction(deps.pool, async (conn) => {
-          await conn.query('SET LOCAL ROLE app_auth');
-          return conn.query<SubmitRow>(
-            `SELECT outcome, lead_id::text, claimed, email, first_name, sector, language, source
-               FROM auth.submit_guide_lead($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
-            [
-              d.email,
-              d.prenom,
-              d.secteur,
-              d.langue,
-              d.source,
-              d.utm_source,
-              d.utm_medium,
-              d.utm_campaign,
-              d.utm_content,
-              deps.brevo !== null,
-              deps.brevoDailyMax,
-              deps.newDailyMax ?? GUIDE_NEW_DAILY_MAX,
-            ],
-          );
-        });
-        row = rows[0];
-      } catch (err) {
-        const e = err as { code?: unknown; message?: unknown };
-        if (e.code === 'P0001' && e.message === 'invalid_input') {
-          return send(req, reply, origin, { ok: false, http: 400, code: 'invalid_input' });
-        }
-        throw err;
-      }
-
-      const outcome = row?.outcome ?? 'existing';
-      req.log.info({ outcome, claimed: row?.claimed === true, lead: emailTag(d.email) }, 'guide_lead');
-      if (outcome === 'daily_limit') {
-        // One alert a day (UTC = Casablanca), not one per refused form.
-        const day = new Date().toISOString().slice(0, 10);
-        if (lastCapAlert !== day) {
-          lastCapAlert = day;
-          deps.alert?.('Mosaid guide 2027 : plafond quotidien de nouveaux contacts atteint');
-        }
-      }
-
-      if (row?.claimed && row.lead_id && row.email && deps.brevo) {
-        const lead: GuideLead = {
-          email: row.email,
-          firstName: row.first_name ?? d.prenom,
-          sector: (row.sector ?? d.secteur) as GuideLead['sector'],
-          language: row.language === 'ar' ? 'ar' : 'fr',
-          source: row.source,
-        };
-        const job = runGuideBrevoJob(deps.pool, deps.brevo, row.lead_id, lead, req.log).then(() => undefined);
-        deps.track?.(job);
-      }
-
+    if (d.site_web !== undefined && d.site_web.trim() !== '') {
+      req.log.info('guide_lead_honeypot');
       return send(req, reply, origin, { ok: true });
-    },
-  );
+    }
+
+    const tok = deps.tokens.check(d.jeton, req.ip);
+    if (tok !== 'ok') {
+      req.log.info({ token: tok }, 'guide_lead_token');
+      return send(req, reply, origin, { ok: false, http: 400, code: 'form_expired' });
+    }
+
+    for (const limit of [perIp, perNet, perEmail]) {
+      const r = await limit(req);
+      if (!r.isAllowed && r.isExceeded) return send(req, reply, origin, { ok: false, http: 429, code: 'rate_limited' });
+    }
+
+    let row: SubmitRow | undefined;
+    try {
+      const rows = await inTransaction(deps.pool, async (conn) => {
+        await conn.query('SET LOCAL ROLE app_auth');
+        return conn.query<SubmitRow>(
+          `SELECT outcome, lead_id::text, claimed, cap_hit, new_today, email, first_name, sector, language, source
+             FROM auth.submit_guide_lead($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+          [d.email, d.prenom, d.secteur, d.langue, d.source, d.utm_source, d.utm_medium, d.utm_campaign, d.utm_content, deps.brevo !== null, deps.brevoDailyMax],
+        );
+      });
+      row = rows[0];
+    } catch (err) {
+      const e = err as { code?: unknown; message?: unknown };
+      if (e.code === 'P0001' && e.message === 'invalid_input') {
+        return send(req, reply, origin, { ok: false, http: 400, code: 'invalid_input' });
+      }
+      throw err;
+    }
+
+    req.log.info({ outcome: row?.outcome ?? 'existing', claimed: row?.claimed === true, capHit: row?.cap_hit === true, lead: emailTag(d.email) }, 'guide_lead');
+
+    if (row?.cap_hit) {
+      // One alert a day (the database remembers it, shared with the retry job).
+      try {
+        const [a] = await inTransaction(deps.pool, async (conn) => {
+          await conn.query('SET LOCAL ROLE app_auth');
+          return conn.query<{ r: boolean }>('SELECT auth.guide_brevo_cap_alert_once($1) AS r', [deps.brevoDailyMax]);
+        });
+        if (a?.r) deps.alert?.(`Mosaid guide 2027 : plafond du jour atteint (${deps.brevoDailyMax} e-mails Brevo). Les nouveaux contacts sont gardés et partiront demain.`);
+      } catch {
+        // the alert is a convenience; the lead is stored
+      }
+    }
+    if ((row?.new_today ?? 0) > (deps.newAlertAbove ?? GUIDE_NEW_ALERT) && lastBusyAlert !== today()) {
+      lastBusyAlert = today();
+      deps.alert?.(`Mosaid guide 2027 : plus de ${deps.newAlertAbove ?? GUIDE_NEW_ALERT} nouveaux contacts aujourd'hui (vérifier s'il s'agit de robots).`);
+    }
+
+    if (row?.claimed && row.lead_id && row.email && deps.brevo) {
+      const lead: GuideLead = {
+        email: row.email,
+        firstName: row.first_name ?? d.prenom,
+        sector: (row.sector ?? d.secteur) as GuideLead['sector'],
+        language: row.language === 'ar' ? 'ar' : 'fr',
+        source: row.source,
+      };
+      const job = runGuideBrevoJob(deps.pool, deps.brevo, row.lead_id, lead, req.log).then(() => undefined);
+      deps.track?.(job);
+    }
+
+    return send(req, reply, origin, { ok: true });
+  });
 }

@@ -174,7 +174,8 @@ services:
       BREVO_GUIDE_LIST_ID: ${BREVO_GUIDE_LIST_ID:-}
       BREVO_GUIDE_DOI_TEMPLATE_ID: ${BREVO_GUIDE_DOI_TEMPLATE_ID:-}
       GUIDE_IP_MAX_PER_HOUR: ${GUIDE_IP_MAX_PER_HOUR:-30}
-      GUIDE_BREVO_DAILY_MAX: ${GUIDE_BREVO_DAILY_MAX:-150}
+      GUIDE_NET_MAX_PER_HOUR: ${GUIDE_NET_MAX_PER_HOUR:-60}
+      GUIDE_BREVO_DAILY_MAX: ${GUIDE_BREVO_DAILY_MAX:-100}
       # Enable the Finance preference only after the lifecycle workflow has a working weekly template.
       WEEKLY_MONEY_EMAIL: ${WEEKLY_MONEY_EMAIL:-off}
       # 1459 « Actualités » blog: the n8n workflow 11 posts the weekly product posts with this key (header X-Mosaid-Key). NOT the lifecycle key. Empty = POST /v1/public/site-posts answers 404.
@@ -658,7 +659,7 @@ services:
       # 1591: the retry job of the guide 2027 leads (deploy/mosaid.sh guide-leads-sync) uses the same Brevo key and ids as api.
       BREVO_GUIDE_LIST_ID: ${BREVO_GUIDE_LIST_ID:-}
       BREVO_GUIDE_DOI_TEMPLATE_ID: ${BREVO_GUIDE_DOI_TEMPLATE_ID:-}
-      GUIDE_BREVO_DAILY_MAX: ${GUIDE_BREVO_DAILY_MAX:-150}
+      GUIDE_BREVO_DAILY_MAX: ${GUIDE_BREVO_DAILY_MAX:-100}
       # Same switch as api. The sender also requires the lifecycle webhook and owner consent.
       WEEKLY_MONEY_EMAIL: ${WEEKLY_MONEY_EMAIL:-off}
       RECOVERY_EMAIL_FORMAT: ${RECOVERY_EMAIL_FORMAT:-}

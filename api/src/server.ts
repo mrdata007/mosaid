@@ -64,6 +64,7 @@ import { registerSitePostsRoutes } from './public/site-posts.js';
 import { registerOpsStatusRoutes } from './public/ops-status.js';
 import { registerSelfSignupRoutes } from './public/self-signup.js';
 import { registerGuideLeadRoutes } from './public/guide-leads.js';
+import { makeGuideTokens } from './public/guide-token.js';
 import { guideBrevoConfig, sendGuideDoi, type GuideBrevoResult, type GuideLead } from './mail/brevo-guide.js';
 import { makeLeadAlert, type LeadAlert } from './lead-alert.js';
 import { makeDemoReceivedSender, type DemoReceivedSender } from './mail/demo-received.js';
@@ -647,8 +648,10 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       pool: deps.db,
       enabled: config.guideBrevo != null,
       origins: config.publicSiteOrigins ?? ['https://mosaid.ma'],
+      tokens: makeGuideTokens(config.pinPepper, () => now().getTime()),
       ipMaxPerHour: config.guideIpMaxPerHour ?? 30,
-      brevoDailyMax: config.guideBrevoDailyMax ?? 150,
+      netMaxPerHour: config.guideNetMaxPerHour ?? 60,
+      brevoDailyMax: config.guideBrevoDailyMax ?? 100,
       brevo: deps.guideBrevo !== undefined ? deps.guideBrevo : guideCfg ? (lead) => sendGuideDoi(guideCfg, lead) : null,
       alert: leadAlert,
       ...(deps.guideTrack ? { track: deps.guideTrack } : {}),
