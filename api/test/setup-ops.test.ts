@@ -459,6 +459,7 @@ const BODIES: Record<string, () => Promise<object>> = {
     ]),
   }),
   'company.legal_get': async () => ({}),
+  'company.preview_legal': async () => ({ kind: 'sale', partnerId: null, invoiceId: null }),
   'company.set_legal_details': async () => ({ city: `Ville ${uniq()}` }),
   // 0728 (W3-A5)
   'company.cost_basis_switch_preview': async () => ({ vatRecovered: 'unknown' }),

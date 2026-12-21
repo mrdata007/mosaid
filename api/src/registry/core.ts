@@ -5,6 +5,7 @@ import {
   companyCostBasisSwitchPreview,
   companyAckInvoicingNotice,
   companyLegalGet,
+  companyPreviewLegal,
   companySetLegalDetails,
   companySetInvoiceNumberFormat,
   companySetInvoiceStartNumber,
@@ -307,6 +308,13 @@ export const CORE_ENTRIES = [
     },
   }),
   // 0424: the locked modules with records, and the caller's codes there (read-only entry of the web).
+  // S5: in-app Aperçu letterhead & partner legal details, matching the server PDF (1591).
+  registerOp(companyPreviewLegal, {
+    sql: `SELECT app.company_preview_legal($1, $2, $3) AS v`,
+    params: (i) => [i.kind, i.partnerId, i.invoiceId],
+    guard: { anyOf: ['sales.view', 'purchases.view'] },
+    map: (rows) => rows[0]?.v as never,
+  }),
   registerOp(planLegacy, {
     sql: `SELECT m.module, m.codes FROM app.plan_legacy_modules() m`,
     params: () => [],

@@ -454,6 +454,49 @@ export const companySetCustomerPortal = defineOp({
   stepUp: true,
 });
 
+export const PreviewSellerLegal = z.strictObject({
+  legalName: z.string().nullable().optional(),
+  legalForm: z.string().nullable().optional(),
+  capital: z.string().nullable().optional(),
+  ice: z.string().nullable().optional(),
+  if: z.string().nullable().optional(),
+  rc: z.string().nullable().optional(),
+  tradeRegisterCity: z.string().nullable().optional(),
+  patente: z.string().nullable().optional(),
+  cnss: z.string().nullable().optional(),
+  address: z.string().nullable().optional(),
+  city: z.string().nullable().optional(),
+  phone: z.string().nullable().optional(),
+  email: z.string().nullable().optional(),
+});
+
+export const PreviewPartnerLegal = z.strictObject({
+  name: z.string().nullable().optional(),
+  legalName: z.string().nullable().optional(),
+  ice: z.string().nullable().optional(),
+  if: z.string().nullable().optional(),
+  rc: z.string().nullable().optional(),
+  patente: z.string().nullable().optional(),
+  address: z.string().nullable().optional(),
+  city: z.string().nullable().optional(),
+  phone: z.string().nullable().optional(),
+});
+
+/** S5: legal letterhead & partner details for in-app document Aperçu, matching the server PDF. */
+export const companyPreviewLegal = defineOp({
+  name: 'company.preview_legal',
+  input: z.strictObject({
+    kind: z.enum(['sale', 'purchase']),
+    partnerId: z.uuid().nullable(),
+    invoiceId: z.uuid().nullable(),
+  }),
+  output: z.strictObject({
+    companyName: z.string(),
+    seller: PreviewSellerLegal.nullable(),
+    partner: PreviewPartnerLegal.nullable(),
+  }),
+});
+
 export const CORE_OPS = [
   mePermissions,
   meCompany,
@@ -471,5 +514,6 @@ export const CORE_OPS = [
   companyCostBasisSwitchGet,
   companyCostBasisSwitchLines,
   companyLegalGet,
+  companyPreviewLegal,
   companySetLegalDetails,
 ] as const;

@@ -422,7 +422,7 @@ for (const lang of LANGS) {
     await expect(page.locator('.o-lines').first()).toContainText('sur le bon de commande BC-2026-0087');
     await expect(page.locator('.o-lines').first()).not.toContainText(BARE_COMMANDE);
     if (lang === 'fr') await expect(page.locator('main, body').first()).not.toContainText(/sur commande/i);
-    expect(await vatChips(page)).toEqual(['TVA 10 %', 'TVA 20 %']);
+    expect(await vatChips(page)).toEqual(lang === 'ar' ? ['ض.ق.م 10 %', 'ض.ق.م 20 %'] : ['TVA 10 %', 'TVA 20 %']);
     if (lang === 'fr') {
       await expectTotal(page, t.ht!, '3 150,00');
       await expectTotal(page, t.base10!, '1 800,00');
@@ -483,7 +483,7 @@ for (const lang of LANGS) {
       // the deposit's own lines are not shown again as invoice lines
       await expect(page.locator('.o-lines__row')).toHaveCount(2);
       // T5 (4): the 20 % line and the 10 % line both carry their TVA chip
-      expect(await vatChips(page)).toEqual(['TVA 20 %', 'TVA 10 %']);
+      expect(await vatChips(page)).toEqual(lang === 'ar' ? ['ض.ق.م 20 %', 'ض.ق.م 10 %'] : ['TVA 20 %', 'TVA 10 %']);
       if (lang === 'fr') await expect(block).not.toContainText(BARE_COMMANDE);
       if (lang === 'ar') await expect(block).not.toContainText(/[\u0660-\u0669]/);
       await expectNoSideways(page);
