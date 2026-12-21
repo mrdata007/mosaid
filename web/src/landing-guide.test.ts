@@ -3,7 +3,7 @@
 // certification wording, no hosting claim, Western digits only, the consent box unticked, every field labelled.
 // Behaviour (jsdom, real HTML, real script): utm_* of the address go into the hidden fields, the checks in plain words,
 // the POST body, the success state, and the error answers. The site has no test runner of its own.
-import { readFileSync } from 'node:fs';
+import { readFileSync, statSync } from 'node:fs';
 import { join, resolve } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -66,6 +66,38 @@ describe.each(FORMS)('%s: the form', (page) => {
       expect(html).toMatch(/spam/);
     }
   });
+});
+
+describe.each([
+  ['guide-2027/index.html', 'fr_FR', 'https://mosaid.ma/guide-2027/', 'og-guide-2027.png', 'Le guide 2027 du dirigeant de PME marocaine, gratuit'],
+  ['guide-2027/ar.html', 'ar_MA', 'https://mosaid.ma/guide-2027/ar.html', 'og-guide-2027-ar.png', 'دليل 2027 لمسيّر المقاولة الصغرى والمتوسطة بالمغرب، مجاناً'],
+] as const)('%s: share preview (Open Graph)', (page, locale, url, image, title) => {
+  const html = read(page);
+  const meta = (key: string) => new RegExp(`<meta (?:property|name)="${key}" content="([^"]*)">`).exec(html)?.[1];
+
+  it('has the Open Graph and Twitter tags with an absolute same-site image', () => {
+    expect(meta('og:type')).toBe('website');
+    expect(meta('og:url')).toBe(url);
+    expect(meta('og:title')).toBe(title);
+    expect(meta('og:description')).toMatch(/PDF/);
+    expect(meta('og:image')).toBe(`https://mosaid.ma/guide-2027/${image}`);
+    expect(meta('og:image:width')).toBe('1200');
+    expect(meta('og:image:height')).toBe('627');
+    expect(meta('og:locale')).toBe(locale);
+    expect(meta('twitter:card')).toBe('summary_large_image');
+  });
+
+  it('the image exists in landing/guide-2027/, is a 1200x627 PNG under 300 KB', () => {
+    const file = join(LANDING, 'guide-2027', image);
+    const buf = readFileSync(file);
+    expect(buf.subarray(1, 4).toString('latin1')).toBe('PNG');
+    expect([buf.readUInt32BE(16), buf.readUInt32BE(20)]).toEqual([1200, 627]);
+    expect(statSync(file).size).toBeLessThan(300 * 1024);
+  });
+});
+
+it('the thanks pages carry no share preview (not meant to be shared)', () => {
+  for (const p of ['guide-2027/merci/index.html', 'guide-2027/merci/ar.html']) expect(read(p)).not.toMatch(/og:|twitter:/);
 });
 
 describe.each(['guide-2027/merci/index.html', 'guide-2027/merci/ar.html'] as const)('%s', (page) => {
