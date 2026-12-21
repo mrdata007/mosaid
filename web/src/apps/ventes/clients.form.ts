@@ -91,8 +91,7 @@ const isLegacy = (d: CustomerDraft, k: LegalIdKind, rec: SavedLegalIds | null): 
  */
 export function legalIdErrors(d: CustomerDraft, rec: SavedLegalIds | null = null): Record<string, 'invalidNumber'> {
   const e: Record<string, 'invalidNumber'> = {};
-  // A9: use "<field>!" so the save stays blocked while the field's own clear hint explains why (no duplicate "Nombre invalide").
-  for (const k of LEGAL_IDS) if (!isLegacy(d, k, rec) && legalIdProblem(k, d[k].trim()) !== null) e[`${k}!`] = 'invalidNumber';
+  for (const k of LEGAL_IDS) if (!isLegacy(d, k, rec) && legalIdProblem(k, d[k].trim()) !== null) e[k] = 'invalidNumber';
   return e;
 }
 
@@ -170,7 +169,7 @@ const legalId = (id: LegalIdKind | 'tradeRegisterCity', labelKey: FieldDef<Custo
   hintAlways: true, // a warning or the record's data: stays written under the field (not behind the "i")
   useHint: (d, rec) => legalIdFieldHint(d, id, rec),
   // FW4 (MOS-UI-003): digits keyboard on a phone; an ICE is exactly 15 digits, so nothing longer can be typed
-  ...(id === 'tradeRegisterCity' ? {} : { inputMode: 'numeric' as const }),
+  ...(id === 'tradeRegisterCity' ? {} : { inputMode: 'numeric' as const, ownErrorText: true }),
   ...(id === 'ice' ? { maxLength: 15 } : {}),
 });
 
@@ -234,9 +233,7 @@ export const CLIENT_FORM: FormDef<Customer, CustomerDraft> = {
     const e: Record<string, 'required' | 'invalidNumber'> = legalIdErrors(d, rec);
     if (!d.name.trim()) e.name = 'required';
     const n = d.paymentTermsDays.trim();
-    if (n !== '' && !/^\d{1,4}$/.test(normalizeNumberText(n))) {
-      e[/^-/.test(normalizeNumberText(n)) ? 'paymentTermsDays!' : 'paymentTermsDays'] = 'invalidNumber';
-    }
+    if (n !== '' && !/^\d{1,4}$/.test(normalizeNumberText(n))) e.paymentTermsDays = 'invalidNumber';
     return e;
   },
   async save(client, d, rec) {
@@ -305,7 +302,8 @@ export const CLIENT_FORM: FormDef<Customer, CustomerDraft> = {
     {
       ...char('paymentTermsDays', 'ventes:clientForm.paymentTerms'),
       hintAlways: true,
-      useHint: (d) => (/^-/.test(normalizeNumberText(d.paymentTermsDays.trim())) ? i18n.t('clientForm.negativeDays', { ns: 'ventes' }) : termsNote(d.paymentTermsDays)),
+      ownErrorText: (d) => normalizeNumberText(d.paymentTermsDays.trim()).startsWith('-'),
+      useHint: (d) => (normalizeNumberText(d.paymentTermsDays.trim()).startsWith('-') ? i18n.t('clientForm.negativeDays', { ns: 'ventes' }) : termsNote(d.paymentTermsDays)),
       hintStyle: 'note',
     },
   ],

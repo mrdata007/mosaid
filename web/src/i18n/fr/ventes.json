@@ -461,7 +461,7 @@
     },
     "createdToChecker": "Client créé. Ses informations sont envoyées au Vérificateur pour vérification.",
     "balanceDue": "Reste à payer : {{amount}}",
-    "balanceZero": "Reste à payer : 0,00 DH",
+    "balanceZero": "Reste à payer : {{amount}}",
     "negativeDays": "Le délai ne peut pas être négatif.",
     "check": {
       "waiting": "En attente du Vérificateur : les informations légales sont en cours de vérification.",

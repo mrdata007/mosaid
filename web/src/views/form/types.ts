@@ -68,6 +68,11 @@ export interface FieldDef<D, R> {
    * read without asking, or the record's own data (e.g. the customer's address and ICE). Set field by field.
    */
   hintAlways?: boolean;
+  /**
+   * When true (or returning true for the draft), a non-empty `useHint` replaces the generic `invalidNumber` message so
+   * the field's own clear explanation is drawn once as the alert while `validate` keeps the real field name.
+   */
+  ownErrorText?: boolean | ((draft: D, rec: R | null) => boolean);
   /** char: the on-screen keyboard (an ICE is digits only: inputMode 'numeric') and the longest value typed (FW4). */
   inputMode?: 'numeric' | 'decimal' | 'tel' | 'email';
   maxLength?: number;

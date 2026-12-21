@@ -8,7 +8,7 @@
 // save (a quote can wait for them), and the full card says the same (clients.form).
 import { customersCreate } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
-import { useId, useState, type ReactNode } from 'react';
+import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { ApiFailure } from '../../api/errors';
@@ -68,22 +68,32 @@ export function useCustomerQuickCreate(onCreated: (option: Option) => void): { o
   const cache = useQueryClient();
   const toast = useToast();
   const ids = useId();
+  const rootRef = useRef<HTMLDivElement>(null);
   const [draft, setDraft] = useState<CustomerDraft | null>(null);
   const [busy, setBusy] = useState(false);
   const [tried, setTried] = useState(false);
+  const [refused, setRefused] = useState(0);
   const [refusal, setRefusal] = useState<'duplicate_partner' | 'forbidden_role' | 'network' | 'other' | null>(null);
   const set = (patch: Partial<CustomerDraft>) => setDraft((d) => (d ? { ...d, ...patch } : d));
+
+  useEffect(() => {
+    if (refused > 0) rootRef.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
+  }, [refused]);
 
   function openCreate(name: string) {
     setDraft(blank(name));
     setTried(false);
+    setRefused(0);
     setRefusal(null);
   }
 
   async function save() {
     if (!draft || busy) return;
     setTried(true);
-    if (quickCreateProblems(draft).length > 0) return;
+    if (quickCreateProblems(draft).length > 0) {
+      setRefused((n) => n + 1);
+      return;
+    }
     setBusy(true);
     setRefusal(null);
     try {
@@ -114,7 +124,7 @@ export function useCustomerQuickCreate(onCreated: (option: Option) => void): { o
         { label: t('quickClient.cancel'), disabled: busy, onClick: () => setDraft(null) },
       ]}
     >
-      <div className="o-quick-client" data-testid="quick-client">
+      <div className="o-quick-client" ref={rootRef} data-testid="quick-client">
         <p className="o-dialog__text">{t('quickClient.intro')}</p>
         <fieldset className="o-quick-client__kind">
           <legend className="o-field__label">{t('clientForm.kind')}</legend>

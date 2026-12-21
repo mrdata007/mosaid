@@ -9,9 +9,11 @@
 import { customersCreditHold, customersExposure, customersSetCreditHold, repCreditHolds, type OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useRef, useState, type ReactNode } from 'react';
+import { useTranslation } from 'react-i18next';
 import { ApiFailure } from '../../../api/errors';
 import { useApiClient, useOp } from '../../../api/query';
 import { i18n } from '../../../i18n';
+import { CURRENCY_LABEL, formatMoney } from '../../../i18n/format';
 import { Shape } from '../../../mosaid/Shape';
 import { useLabel, usePermissions } from '../../../shell/context';
 import { Dialog } from '../../../views/dialog/Dialog';
@@ -195,16 +197,17 @@ export function CreditHoldDialog({ customerId, onHold, onClose }: { customerId: 
  * credit.manage. Not on hold: nothing (Bloquer le client is in the gear menu).
  */
 function CustomerBalanceBadge({ customerId }: { customerId: string }) {
+  const { t, i18n: i18nInstance } = useTranslation('ventes');
   const canView = usePermissions().has('payments.view');
   const q = useOp(customersExposure, { customerId }, { enabled: canView });
   if (!canView || !q.data) return null;
-  const due = q.data.exposureCentimes;
+  const due = q.data.receivableCentimes;
+  const isAr = i18nInstance.language.startsWith('ar');
+  const formatted = formatMoney(due, isAr ? 'د.م.' : CURRENCY_LABEL);
+  const amount = isAr ? `\u2066${formatted}\u2069` : formatted;
   return (
     <p className="o-form-banner" role="status" data-tone={due > 0 ? 'warning' : 'success'} data-testid="customer-balance-banner">
-      {i18n.t(due > 0 ? 'clientForm.balanceDue' : 'clientForm.balanceZero', {
-        ns: 'ventes',
-        amount: due > 0 ? `${(due / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} DH` : '',
-      })}
+      {t(due > 0 ? 'clientForm.balanceDue' : 'clientForm.balanceZero', { amount })}
     </p>
   );
 }
