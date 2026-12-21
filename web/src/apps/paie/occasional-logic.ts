@@ -50,6 +50,11 @@ export function previewOf(grossCentimes: number | null, rateBp: number | null): 
   return occasionalWithholding(grossCentimes, rateBp);
 }
 
+/** The sentence citing the law: from 2027 the rate also comes from the transitional art. 247-XXXXVIII. */
+export function occasionalRateKey(year: number): 'occ.rate' | 'occ.rate2027' {
+  return year >= 2027 ? 'occ.rate2027' : 'occ.rate';
+}
+
 /** "30 %" / "30,5 %" from basis points. */
 export function ratePercent(bp: number): string {
   return `${String(bp / 100).replace('.', ',')} %`;

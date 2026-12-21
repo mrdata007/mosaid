@@ -151,7 +151,7 @@ describe('through the executor', () => {
     expect(await err(runOp(exec, entry('payroll.run_fill'), 'rh', {
       clientEventId: randomUUID(), runId: run, employeeId: employee, typed: { variables: [{ rubric: 'cnss', amountCentimes: 100 }] },
     }))).toEqual({ status: 400, code: 'rubric_reserved' });
-    const next = ((await runOp(exec, entry('payroll.run_open'), 'rh', { clientEventId: randomUUID(), year: 2027, month: 1 })) as { id: string }).id;
+    const next = ((await runOp(exec, entry('payroll.run_open'), 'rh', { clientEventId: randomUUID(), year: 2028, month: 1 })) as { id: string }).id;
     expect(await err(runOp(exec, entry('payroll.run_compute'), 'rh', { runId: next }))).toEqual({ status: 409, code: 'parameter_missing' });
     // Typed time the person's source ignores: refused with payroll_input_invalid (400).
     expect(await err(runOp(exec, entry('payroll.run_fill'), 'rh', {
@@ -160,7 +160,7 @@ describe('through the executor', () => {
     // The draft opened by mistake is cancelled without a PIN; the month opens again; a checked run cannot be cancelled.
     expect(await runOp(exec, entry('payroll.run_cancel'), 'rh', { clientEventId: randomUUID(), runId: next })).toEqual({ id: next });
     expect(payrollRunGet.output.parse(await runOp(exec, entry('payroll.run_get'), 'rh', { runId: next })).status).toBe('annule');
-    await runOp(exec, entry('payroll.run_open'), 'rh', { clientEventId: randomUUID(), year: 2027, month: 1 });
+    await runOp(exec, entry('payroll.run_open'), 'rh', { clientEventId: randomUUID(), year: 2028, month: 1 });
     expect(await err(runOp(exec, entry('payroll.run_cancel'), 'rh', { clientEventId: randomUUID(), runId: run })))
       .toEqual({ status: 409, code: 'already_decided' });
     await expect(runOp(exec, entry('payroll.run_cancel'), 'finance', { clientEventId: randomUUID(), runId: run })).rejects.toThrow('forbidden_role');

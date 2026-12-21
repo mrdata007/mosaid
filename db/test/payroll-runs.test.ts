@@ -579,7 +579,7 @@ describe('time sources and warnings (company B, April 2026)', () => {
 
   it('a month whose legal rates are not loaded refuses to compute: parameter_missing, never another year', async () => {
     const rh = as(b, 'rh');
-    for (const [y, m] of [[2027, 1], [2025, 12]] as const) {
+    for (const [y, m] of [[2028, 1], [2025, 12]] as const) {
       const r = await open(rh, y, m);
       await expect(compute(rh, r)).rejects.toThrow('parameter_missing');
       expect(await get(rh, r)).toMatchObject({ status: 'brouillon', computed_at: null, warnings: [{ code: 'not_computed', blocking: true }] });
