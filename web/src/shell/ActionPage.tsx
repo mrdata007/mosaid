@@ -205,6 +205,10 @@ export function ActionPage({ sub = null }: { sub?: 'preview' | null }) {
     if (app && Object.hasOwn(app.actions, params.action ?? '')) return <Navigate to="/" replace />;
     return <NotFound />;
   }
+  // S6: when Capture is simply switched off for the company, explain it clearly instead of "no access".
+  if (found.app.id === 'capture' && !granted.has('capture-enabled') && (granted.has('inbox.submit') || granted.has('inbox.view'))) {
+    return <CaptureDisabled canCreateBill={granted.has('purchases.draft')} />;
+  }
   // B6: an existing screen the person may not open says so (no silent trip home); home stays the way out
   if (!grantsApp(granted, found.app) || !grantsAction(granted, found.action)) return <NoAccess />;
   return (
@@ -214,6 +218,23 @@ export function ActionPage({ sub = null }: { sub?: 'preview' | null }) {
         <WithScreens app={found.app} actionId={params.action ?? ''} action={found.action} sub={sub} />
       </Suspense>
     </ErrorBoundary>
+  );
+}
+
+function CaptureDisabled({ canCreateBill }: { canCreateBill: boolean }) {
+  const { t } = useTranslation('shell');
+  return (
+    <div className="o-content" data-capture-disabled="">
+      <Empty title={t('captureDisabled.title')} help={t('captureDisabled.help')} />
+      <p className="o-state">
+        {canCreateBill && (
+          <Link className="o-btn o-btn--primary" to="/a/comptabilite/factures-fournisseurs/new">
+            {t('captureDisabled.manualBill')}
+          </Link>
+        )}{' '}
+        <Link to="/">{t('backHome')}</Link>
+      </p>
+    </div>
   );
 }
 
