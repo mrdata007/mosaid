@@ -17,6 +17,7 @@ import { CURRENCY_LABEL, formatMoney } from '../../../i18n/format';
 import { Shape } from '../../../mosaid/Shape';
 import { useLabel, usePermissions } from '../../../shell/context';
 import { Dialog } from '../../../views/dialog/Dialog';
+import { SelfApproveNotice } from '../../../views/form/SelfApproveNotice';
 import { useToast } from '../../../views/states/states';
 import type { LabelKey } from '../../registry';
 import './credit.css';
@@ -212,15 +213,19 @@ function CustomerBalanceBadge({ customerId }: { customerId: string }) {
   );
 }
 
-export function CustomerHoldNotice({ rec }: { rec: { id: string } }) {
+export function CustomerHoldNotice({ rec }: { rec: { id: string; checkStatus?: string } }) {
   const label = useLabel();
   const canManage = usePermissions().has('credit.manage');
   const q = useCreditHold(rec.id);
   const [lifting, setLifting] = useState(false);
   const balance = <CustomerBalanceBadge customerId={rec.id} />;
-  if (!q.data?.onHold) return balance;
+  const selfApprove = rec.checkStatus === 'waiting'
+    ? <SelfApproveNotice subjectType="customer" subjectId={rec.id} checkStatus={rec.checkStatus} />
+    : null;
+  if (!q.data?.onHold) return <>{selfApprove}{balance}</>;
   return (
     <>
+      {selfApprove}
       {balance}
       <HoldStrip hold={q.data} lead={<HoldBadge />}>
         {canManage && (

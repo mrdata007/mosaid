@@ -149,7 +149,7 @@ describe('golden files (public sources, to the centime)', () => {
     expect([e.costCentimes, e.priceCentimes]).toEqual([3111137, 3888923]);
     // one customer line, 960,6 kg at 40,48 DH/kg: 3 888 509 obtained (asked 3 888 923; the per-kg price is rounded)
     const { p, q } = await quoteAndCheck(id);
-    expect(p.lines).toEqual([expect.objectContaining({ description: 'Charpente métallique, fourniture et pose (kg)', qty: '960.600', listUnitPriceCentimes: 4048, htCentimes: 3888509 })]);
+    expect(p.lines).toEqual([expect.objectContaining({ description: 'Charpente métallique, fourniture et pose', qty: '960.600', listUnitPriceCentimes: 4048, htCentimes: 3888509 })]);
     expect([p.basePriceCentimes, p.htCentimes, p.vatCentimes, p.ttcCentimes]).toEqual([3888923, 3888509, 777702, 4666211]);
     expect(q).toMatchObject({ est: '3111137', margin: 1999 });
     // « Prix exact en forfait » on a new version: quantity 1, exact
@@ -209,8 +209,8 @@ describe('golden files (public sources, to the centime)', () => {
     expect(ce.lines.filter((l) => l.sectionId === ba.id).map((l) => l.costCentimes)).toEqual([42000, 30000, 170, 75600, 12000, 12000, 12000, 2000]);
     const { p } = await quoteAndCheck(id);
     expect(p.lines.map((l) => [l.description, l.qty, l.listUnitPriceCentimes, l.htCentimes])).toEqual([
-      ['1.1 Béton armé dosé à 350 kg/m³ pour semelles (m³)', '12.000', 232213, 2786556],
-      ['2.1 Maçonnerie en agglos de 20 cm (m²)', '50.000', 13156, 657800],
+      ['1.1 Béton armé dosé à 350 kg/m³ pour semelles', '12.000', 232213, 2786556],
+      ['2.1 Maçonnerie en agglos de 20 cm', '50.000', 13156, 657800],
     ]);
     expect([p.htCentimes, p.vatCentimes, p.ttcCentimes]).toEqual([3444356, 688871, 4133227]);
   });
@@ -267,7 +267,7 @@ describe('golden files (public sources, to the centime)', () => {
     expect(byLabel(e, 'Usinage')).toMatchObject({ qty: '1400.000', costCentimes: 9100000 });
     expect(e.costCentimes).toBe(20326500);
     const { p, q } = await quoteAndCheck(id, true);
-    expect(p.lines).toEqual([expect.objectContaining({ description: 'Fabrication (pièce)', qty: '300.000', listUnitPriceCentimes: 67755, htCentimes: 20326500 })]);
+    expect(p.lines).toEqual([expect.objectContaining({ description: 'Fabrication', qty: '300.000', listUnitPriceCentimes: 67755, htCentimes: 20326500 })]);
     expect([p.htCentimes, p.vatCentimes, p.ttcCentimes]).toEqual([20326500, 4065300, 24391800]);
     expect(q).toMatchObject({ est: '20326500', margin: 0 });
   });
@@ -361,8 +361,8 @@ describe('golden files (public sources, to the centime)', () => {
       // TTC company: 48,78 / 133,33 TTC unit -> 999,99 + 799,98 = 1 799,97 TTC; VAT per rate round(1 799,97 / 6) = 300,00
       const { p } = await quoteAndCheck(id);
       expect(p.lines.map((l) => [l.description, l.qty, l.listUnitPriceCentimes, (l as unknown as { costCentimes: number }).costCentimes])).toEqual([
-        ['Tube 40×40×2 (m)', '20.500', 4065, 68333],
-        ['Pose (h)', '6.000', 11111, 54667],
+        ['Tube 40×40×2', '20.500', 4065, 68333],
+        ['Pose', '6.000', 11111, 54667],
       ]);
       expect([p.htCentimes, p.vatCentimes, p.ttcCentimes]).toEqual([149997, 30000, 179997]);
     } finally {

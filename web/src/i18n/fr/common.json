@@ -92,5 +92,16 @@
   },
   "voice": {
     "unavailable": "Voix indisponible : les sons ne sont pas encore sur cet appareil. Réessayez une fois connecté."
+  },
+  "selfCheck": {
+    "intro": "Vous êtes le vérificateur : vous pouvez valider ces informations vous-même.",
+    "introPin": "Vous êtes le vérificateur : vous pouvez valider ces informations vous-même (votre code PIN sera demandé).",
+    "action": "Valider maintenant",
+    "done": "Informations validées.",
+    "forbidden": "Votre rôle ne permet pas de valider vous-même.",
+    "stale": "Ces informations ont changé : rechargez la page avant de valider.",
+    "notFound": "Aucune demande en attente n'a été trouvée. Rechargez la page.",
+    "pinCancelled": "Code PIN non saisi : rien n'a été validé.",
+    "error": "Validation impossible pour le moment. Réessayez."
   }
 }

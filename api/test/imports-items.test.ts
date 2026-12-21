@@ -338,7 +338,7 @@ describe('create missing units', () => {
     expect(unit[0]!.n).toBe(1);
     // without the option, a still-unknown unit is introuvable and nothing is made
     const id2 = randomUUID();
-    expect((await h.upload(owner, id2, csvFile(['Code', 'Désignation', 'Unité'], [['KG-1', 'Clous', 'kg']]), 'items')).status).toBe(200);
+    expect((await h.upload(owner, id2, csvFile(['Code', 'Désignation', 'Unité'], [['BD-1', 'Clous', 'bidon']]), 'items')).status).toBe(200);
     await h.mapJob(owner, id2, { code: 0, name: 1, unit: 2 }, { createMissingUnits: false });
     const b2 = await counts();
     expect((await h.checkAll(owner, id2)).counts).toEqual({ error: 1 });

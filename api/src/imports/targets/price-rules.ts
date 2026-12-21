@@ -52,7 +52,7 @@ interface LiveRule {
 export interface PriceRuleLookups {
   priceListId: string;
   items: ReadonlyMap<string, { id: string; baseUnitId: string }>;
-  units: ReadonlyMap<string, string>;
+  units: ReadonlyMap<string, { id: string; code: string }[]>;
   /** The list's live rules (none when the caller may not read the list, no sale_prices.view: every line then goes to the op, which refuses it). */
   rules: readonly LiveRule[];
 }
@@ -99,8 +99,11 @@ export const priceRulesTarget: ImportTarget<PriceRuleRecord, PriceRuleLookups, P
     }
     const items = new Map<string, { id: string; baseUnitId: string }>();
     for (const i of await ctx.read<{ id: string; code: string; baseUnitId: string }[]>('items.list', {})) items.set(codeKey(i.code), { id: i.id, baseUnitId: i.baseUnitId });
-    const units = new Map<string, string>();
-    for (const u of await ctx.read<{ id: string; code: string }[]>('units.list', {})) units.set(fold(u.code), u.id);
+    const units = new Map<string, { id: string; code: string }[]>();
+    for (const u of await ctx.read<{ id: string; code: string }[]>('units.list', {})) {
+      const k = fold(u.code);
+      units.set(k, [...(units.get(k) ?? []), { id: u.id, code: u.code }]);
+    }
     return { priceListId: options.priceListId, items, units, rules };
   },
 
@@ -113,7 +116,13 @@ export const priceRulesTarget: ImportTarget<PriceRuleRecord, PriceRuleLookups, P
     let unitId: string | null = null;
     const unitText = text(cells.unit);
     if (unitText !== null) {
-      const id = l.units.get(fold(unitText));
+      const all = l.units.get(fold(unitText)) ?? [];
+      const exact = all.find((u) => u.code === unitText);
+      const lower = unitText.trim().toLowerCase();
+      const ci = exact ? [exact] : all.filter((u) => u.code.trim().toLowerCase() === lower);
+      const match = exact ?? (ci.length === 1 ? ci[0] : all.length === 1 ? all[0] : null);
+      if (!match && all.length > 1) return refused('ambiguous_match', { count: all.length });
+      const id = match?.id;
       if (!id) return refused('not_found_ref', { field: label('unit'), value: unitText, hint: 'créez cette unité dans Mosaid (ou importez d’abord les articles avec « Créer les unités manquantes »)' });
       unitId = id === item.baseUnitId ? null : id;
     }

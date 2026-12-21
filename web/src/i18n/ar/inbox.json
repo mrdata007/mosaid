@@ -205,6 +205,7 @@
   },
   "actions": {
     "createDraft": "إنشاء المسودة",
+    "manualBill": "إنشاء فاتورة مورد يدوياً",
     "openBill": "فتح الفاتورة",
     "openReceipt": "فتح وصل الاستلام",
     "reclassify": "إعادة التصنيف",

@@ -29,7 +29,11 @@ export async function seedCatalog(db: Db, team: Team, trade: Trade) {
     WHERE company_id = app.current_company_id() AND status = 'waiting' AND subject_type IN ('company_legal','customer','supplier')`);
   await approve(db, team, checks.map(r => r.id));
 
-  const unit = trade === 'services' ? null : await id(db, `SELECT app.save_unit('{"code":"pièce"}') AS id`);
+  const unit = trade === 'services'
+    ? null
+    : (await db.query<{ id: string }>(
+        `SELECT id::text AS id FROM public.units WHERE company_id = app.current_company_id() AND code = 'pièce'`,
+      ))[0]?.id ?? await id(db, `SELECT app.save_unit('{"code":"pièce"}') AS id`);
   const specs = articles(trade);
   const rows = await db.query<{ id: string }>(`SELECT app.save_item(p) AS id
     FROM jsonb_array_elements($1::jsonb) WITH ORDINALITY AS x(p,n) ORDER BY n`, [JSON.stringify(specs.map((a, i) => ({

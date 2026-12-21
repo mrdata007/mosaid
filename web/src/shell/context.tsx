@@ -5,7 +5,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation } from 'react-router';
-import type { ApiFailure } from '../api/errors';
+import { ApiFailure } from '../api/errors';
 import { opKey, useApiClient, useLazyOp, useOp } from '../api/query';
 import { APPS, planLockedToken, type ActionDef, type AppDef, type LabelKey, type ViewType } from '../apps/registry';
 import { usePlan } from '../plan/context';
@@ -131,6 +131,20 @@ export const LEGACY_MODULE_APPS: Record<LegacyModules[number]['module'], readonl
 const LegacyContext = createContext<LegacyModules>([]);
 const LegacyPendingContext = createContext(false);
 
+export type CaptureStatusState =
+  | { status: 'idle' }
+  | { status: 'on' }
+  | { status: 'off' }
+  | { status: 'error'; error: ApiFailure; refetch: () => void };
+
+const IDLE_CAPTURE: CaptureStatusState = { status: 'idle' };
+const CaptureStatusContext = createContext<CaptureStatusState>(IDLE_CAPTURE);
+
+/** Whether capture.status actually answered on/off, or failed to load (never treated as off). */
+export function useCaptureStatus(): CaptureStatusState {
+  return useContext(CaptureStatusContext);
+}
+
 /** The locked modules with records (empty on Marchés, while loading, or when the API did not answer). */
 export function useLegacyModules(): LegacyModules {
   return useContext(LegacyContext);
@@ -170,6 +184,15 @@ export function LegacyPermissions({ children }: { children: ReactNode }) {
   const canSeeCapture = !showStubs() && (granted.has('inbox.submit') || granted.has('inbox.view'));
   const cap = useLazyOp('capture.status', loadCaptureStatus, {}, { enabled: canSeeCapture, retry: false });
   if (canSeeCapture && !cap.isPaused && !cap.isError && cap.data?.on) extra.push('capture-enabled');
+  const captureRefetch = cap.refetch;
+  const captureState = useMemo<CaptureStatusState>(() => {
+    if (!canSeeCapture) return IDLE_CAPTURE;
+    if (cap.isError) return { status: 'error', error: cap.error, refetch: () => void captureRefetch() };
+    if (cap.isPaused) return { status: 'error', error: new ApiFailure(0, 'network'), refetch: () => void captureRefetch() };
+    if (cap.data?.on === true) return { status: 'on' };
+    if (cap.data?.on === false) return { status: 'off' };
+    return IDLE_CAPTURE;
+  }, [canSeeCapture, cap.isError, cap.isPaused, cap.error, cap.data?.on, captureRefetch]);
   const key = extra.join(',');
   const merged = useMemo(() => (key ? new Set([...granted, ...key.split(',')]) : granted), [granted, key]);
   if (appId === 'finance' && eligible && access.isPending && !access.isPaused) return <Loading />;
@@ -177,7 +200,9 @@ export function LegacyPermissions({ children }: { children: ReactNode }) {
   return (
     <LegacyContext.Provider value={legacy}>
       <LegacyPendingContext.Provider value={q.isLoading}>
-        <PermissionsContext.Provider value={merged}>{children}</PermissionsContext.Provider>
+        <CaptureStatusContext.Provider value={captureState}>
+          <PermissionsContext.Provider value={merged}>{children}</PermissionsContext.Provider>
+        </CaptureStatusContext.Provider>
       </LegacyPendingContext.Provider>
     </LegacyContext.Provider>
   );
