@@ -91,7 +91,8 @@ const isLegacy = (d: CustomerDraft, k: LegalIdKind, rec: SavedLegalIds | null): 
  */
 export function legalIdErrors(d: CustomerDraft, rec: SavedLegalIds | null = null): Record<string, 'invalidNumber'> {
   const e: Record<string, 'invalidNumber'> = {};
-  for (const k of LEGAL_IDS) if (!isLegacy(d, k, rec) && legalIdProblem(k, d[k].trim()) !== null) e[k] = 'invalidNumber';
+  // A9: use "<field>!" so the save stays blocked while the field's own clear hint explains why (no duplicate "Nombre invalide").
+  for (const k of LEGAL_IDS) if (!isLegacy(d, k, rec) && legalIdProblem(k, d[k].trim()) !== null) e[`${k}!`] = 'invalidNumber';
   return e;
 }
 
@@ -233,7 +234,9 @@ export const CLIENT_FORM: FormDef<Customer, CustomerDraft> = {
     const e: Record<string, 'required' | 'invalidNumber'> = legalIdErrors(d, rec);
     if (!d.name.trim()) e.name = 'required';
     const n = d.paymentTermsDays.trim();
-    if (n !== '' && !/^\d{1,4}$/.test(normalizeNumberText(n))) e.paymentTermsDays = 'invalidNumber';
+    if (n !== '' && !/^\d{1,4}$/.test(normalizeNumberText(n))) {
+      e[/^-/.test(normalizeNumberText(n)) ? 'paymentTermsDays!' : 'paymentTermsDays'] = 'invalidNumber';
+    }
     return e;
   },
   async save(client, d, rec) {
@@ -299,7 +302,12 @@ export const CLIENT_FORM: FormDef<Customer, CustomerDraft> = {
   right: [
     { ...char('phone', 'ventes:clientForm.phone'), widget: 'phone' },
     // GW2c: terms over 120 days -> a note sending the person to the accountant (no rule of law in the code)
-    { ...char('paymentTermsDays', 'ventes:clientForm.paymentTerms'), hintAlways: true, useHint: (d) => termsNote(d.paymentTermsDays), hintStyle: 'note' },
+    {
+      ...char('paymentTermsDays', 'ventes:clientForm.paymentTerms'),
+      hintAlways: true,
+      useHint: (d) => (/^-/.test(normalizeNumberText(d.paymentTermsDays.trim())) ? i18n.t('clientForm.negativeDays', { ns: 'ventes' }) : termsNote(d.paymentTermsDays)),
+      hintStyle: 'note',
+    },
   ],
   // GW2 (V-45) + GW3: tab Ventes & Achats = Vendeur, Zone, Note de visite, then the customer's price list and
   // prices (sale_prices.view); GW2c: tab Comptabilité = the credit limits and the credit card (payments.view)

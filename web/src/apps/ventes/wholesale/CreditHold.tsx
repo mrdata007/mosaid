@@ -6,7 +6,7 @@
 // Replay rule as comptabilite/money.tsx: the dialog makes its clientEventId when it opens and sends the same id
 // again after a network failure or a cancelled PIN; only a refusal certain to have written nothing renews it.
 // Odoo look: the red strip is Odoo's `.alert.alert-danger` above the sheet.
-import { customersCreditHold, customersSetCreditHold, repCreditHolds, type OpOutput } from '@erp/contract';
+import { customersCreditHold, customersExposure, customersSetCreditHold, repCreditHolds, type OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useRef, useState, type ReactNode } from 'react';
 import { ApiFailure } from '../../../api/errors';
@@ -194,14 +194,31 @@ export function CreditHoldDialog({ customerId, onHold, onClose }: { customerId: 
  * Customer form notice: the red "Bloqué (crédit)" strip with the reason, since when and who; "Débloquer" for
  * credit.manage. Not on hold: nothing (Bloquer le client is in the gear menu).
  */
+function CustomerBalanceBadge({ customerId }: { customerId: string }) {
+  const canView = usePermissions().has('payments.view');
+  const q = useOp(customersExposure, { customerId }, { enabled: canView });
+  if (!canView || !q.data) return null;
+  const due = q.data.exposureCentimes;
+  return (
+    <p className="o-form-banner" role="status" data-tone={due > 0 ? 'warning' : 'success'} data-testid="customer-balance-banner">
+      {i18n.t(due > 0 ? 'clientForm.balanceDue' : 'clientForm.balanceZero', {
+        ns: 'ventes',
+        amount: due > 0 ? `${(due / 100).toLocaleString('fr-FR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} DH` : '',
+      })}
+    </p>
+  );
+}
+
 export function CustomerHoldNotice({ rec }: { rec: { id: string } }) {
   const label = useLabel();
   const canManage = usePermissions().has('credit.manage');
   const q = useCreditHold(rec.id);
   const [lifting, setLifting] = useState(false);
-  if (!q.data?.onHold) return null;
+  const balance = <CustomerBalanceBadge customerId={rec.id} />;
+  if (!q.data?.onHold) return balance;
   return (
     <>
+      {balance}
       <HoldStrip hold={q.data} lead={<HoldBadge />}>
         {canManage && (
           <button type="button" className="o-btn o-btn--secondary o-credit-hold__lift" onClick={() => setLifting(true)}>

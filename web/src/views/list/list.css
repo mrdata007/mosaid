@@ -699,11 +699,20 @@ html[data-customer] .o-list:not([data-phone-cards]) :is(th, td)[data-tabular] {
 }
 
 .o-check {
+  position: relative;
   display: block;
   inline-size: var(--o-check);
   block-size: var(--o-check);
   margin: 0;
+  cursor: pointer;
   accent-color: var(--o-color-action); /* checked boxes are teal in the reference (V-01-optcols) */
+}
+
+/* P8: enlarge clickable hit area around the crisp visual checkbox on desktop lists */
+.o-check::after {
+  content: '';
+  position: absolute;
+  inset: -8px;
 }
 
 .o-list__opt-check {
