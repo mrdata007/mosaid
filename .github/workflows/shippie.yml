@@ -17,5 +17,5 @@ jobs:
       - uses: mattzcarey/shippie@c70064c83192f17c7725489f7227fb8441ae51f3 # v0.21.2 (pinned to a commit)
         with:
           MODEL: anthropic/claude-sonnet-4-6
-          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          ANTHROPIC_API_KEY: ${{ secrets.SHIPPIEKEY }}
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
