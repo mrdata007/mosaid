@@ -34,7 +34,7 @@
 #   deploy/mosaid.sh tz-check  pre-deploy: Node (api image) and Python (procurement image) know Casablanca = UTC+0 (2026-09-20)
 #   deploy/mosaid.sh billing-mails [--dry-run [--day YYYY-MM-DD]]  the daily billing e-mails (trial, renewal, overdue, grace; 1455)
 #   deploy/mosaid.sh lifecycle-send [--dry-run]  post the lifecycle e-mail events (and demo leads) waiting in the outbox to n8n (1457; every 5 min)
-#   deploy/mosaid.sh guide-leads-sync [--dry-run]  retry the Brevo double opt-in of the guide 2027 leads not yet sent, newest first, then delete leads older than 24 months (1591; every 15 min)
+#   deploy/mosaid.sh guide-leads-sync [--dry-run]  retry the Brevo double opt-in of the guide 2027 leads not yet sent, newest first, then delete leads older than 24 months (1592; every 15 min)
 #   deploy/mosaid.sh guide-leads-status  counts of the guide 2027 leads (sent, waiting, given up, Brevo calls today; no address)
 #   deploy/mosaid.sh guide-leads-requeue  re-arm the guide 2027 leads given up after the Brevo retries (after fixing Brevo)
 #   deploy/mosaid.sh guide-leads-purge [--months 24] [--dry-run]  the 24-month retention rule by hand

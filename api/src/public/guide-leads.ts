@@ -1,4 +1,4 @@
-// 1591: the form of the free guide 2027 ad landing pages (mosaid.ma/guide-2027/, ar.html).
+// 1592: the form of the free guide 2027 ad landing pages (mosaid.ma/guide-2027/, ar.html).
 //   GET  /v1/public/guide-leads/token -> 200 { token }: the form token (public/guide-token.ts), 3 s to 30 min, once.
 //   POST /v1/public/guide-leads       -> stores the lead, then (after the answer) one Brevo double opt-in call.
 // REVIEW STOP: public, unauthenticated, personal data (law 09-08).

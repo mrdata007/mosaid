@@ -154,7 +154,7 @@ const EnvSchema = z.object({
   SELF_SIGNUP_DAILY_MAX: z.coerce.number().int().min(1).max(10000).default(20),
   // Separate, higher daily cap on pending sign-up submissions so junk submits cannot exhaust SELF_SIGNUP_DAILY_MAX.
   SELF_SIGNUP_PENDING_MAX: z.coerce.number().int().min(1).max(100000).default(200),
-  // 1591 Guide 2027 leads (ad funnel): OFF unless both Brevo ids are set (mail/brevo-guide.ts). The Brevo key is the
+  // 1592 Guide 2027 leads (ad funnel): OFF unless both Brevo ids are set (mail/brevo-guide.ts). The Brevo key is the
   // e-mail one (RECOVERY_EMAIL_KEY). Tries per IP and hour (phones share carrier addresses: higher than the demo form),
   // and Brevo double opt-in calls a day (the free plan sends about 300 e-mails a day in all).
   BREVO_GUIDE_LIST_ID: z.string().optional(),
@@ -336,13 +336,13 @@ export interface Config {
   selfSignupDailyMax?: number;
   /** 1480 Separate daily cap on pending self-signup submissions (SELF_SIGNUP_PENDING_MAX); default 200. */
   selfSignupPendingMax?: number;
-  /** 1591 Guide 2027 leads: the Brevo list and double opt-in template ids; absent / null = the form answers 404. */
+  /** 1592 Guide 2027 leads: the Brevo list and double opt-in template ids; absent / null = the form answers 404. */
   guideBrevo?: GuideBrevoSettings | null;
-  /** 1591 Guide 2027 leads: tries per IP and hour; absent = 30. */
+  /** 1592 Guide 2027 leads: tries per IP and hour; absent = 30. */
   guideIpMaxPerHour?: number;
-  /** 1591 Guide 2027 leads: tries per network (/24 IPv4, /48 IPv6) and hour; absent = 60. */
+  /** 1592 Guide 2027 leads: tries per network (/24 IPv4, /48 IPv6) and hour; absent = 60. */
   guideNetMaxPerHour?: number;
-  /** 1591 Guide 2027 leads: Brevo double opt-in calls a day; absent = 100. */
+  /** 1592 Guide 2027 leads: Brevo double opt-in calls a day; absent = 100. */
   guideBrevoDailyMax?: number;
   /** ntfy topic URL for lead alerts; absent = no alert. */
   alertNtfyUrl?: string;

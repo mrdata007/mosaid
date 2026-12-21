@@ -1,4 +1,4 @@
-// 1591: leads of the free guide 2027 (REVIEW STOP: public endpoint, personal data).
+// 1592: leads of the free guide 2027 (REVIEW STOP: public endpoint, personal data).
 // The API side (Zod, honeypot, form token, rate limits, neutral answers, Brevo call) is in api/test/guide-leads.test.ts.
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 import type { Db } from '../src/db.js';

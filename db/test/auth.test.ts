@@ -161,8 +161,8 @@ describe('0038 auth: who can touch what', () => {
       'device_secrets',
       'enrolments',
       'events',
-      'guide_brevo_calls', // 1591: Brevo calls per day of the guide 2027 form (counts only)
-      'guide_leads', // 1591: leads of the free guide 2027 (personal data; SECURITY DEFINER functions only)
+      'guide_brevo_calls', // 1592: Brevo calls per day of the guide 2027 form (counts only)
+      'guide_leads', // 1592: leads of the free guide 2027 (personal data; SECURITY DEFINER functions only)
       'oauth_clients',
       'oauth_codes',
       'oauth_requests',
