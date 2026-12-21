@@ -832,8 +832,8 @@
   .o-sheet__picture,
   .o-sheet__photo {
     float: none;
-    inline-size: min(var(--o-partner-picture), 56px);
-    block-size: min(var(--o-partner-picture), 56px);
+    inline-size: min(var(--o-partner-picture), var(--o-partner-picture-phone));
+    block-size: min(var(--o-partner-picture), var(--o-partner-picture-phone));
     margin-block-end: var(--mo-s-2);
   }
 

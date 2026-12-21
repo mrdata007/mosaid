@@ -565,13 +565,14 @@ html[data-customer] .o-home__group { inline-size: 100%; }
   }
 
   /* S3 (2026-12-21): on phones let record buttons / control panel scroll with the page inside .o-action-manager
-     so the fixed top area stays well under 25 % of 844 px (only the navbar + slim trial strip stay fixed). */
-  .o-action-manager .o-form-view {
+     so the fixed top area stays well under 25 % of 844 px (only the navbar + slim trial strip stay fixed).
+     Keep forms with a pinned bottom action bounded so .o-content stops cleanly above the footer. */
+  .o-action-manager .o-form-view:not([data-sticky-action]:has(.o-statusbar__buttons > .o-btn--primary)):not([data-pin-save]) {
     flex: 0 0 auto;
     min-block-size: auto;
   }
 
-  .o-action-manager .o-form-view > .o-content {
+  .o-action-manager .o-form-view:not([data-sticky-action]:has(.o-statusbar__buttons > .o-btn--primary)):not([data-pin-save]) > .o-content {
     flex: 0 0 auto;
     overflow: visible;
   }
