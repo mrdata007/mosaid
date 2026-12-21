@@ -545,6 +545,14 @@ describe('WhatsApp env config & provider adapters (zero real Meta calls)', () =>
       if (m.kind === 'text') expect(m.previewUrl).toBe(true);
     }
 
+    // Prototype-chain keys must never match INTERACTIVE_REPLY_MAP or throw; fall through to default FR welcome
+    for (const protoKey of ['constructor', '__proto__', 'toString', 'valueOf', 'hasOwnProperty']) {
+      expect(() => buildSalesBotReply(protoKey)).not.toThrow();
+      expect(buildSalesBotReply(protoKey)).toBe(SALES_BOT_REPLIES.menu);
+      const m = buildSalesBotMessage(protoKey);
+      expect(m).toEqual(welcomeFr);
+    }
+
     // Copy invariants: zero emojis, zero exclamation marks, Western digits, no unverified claims, 7-day trial only
     const allReplies = [...Object.values(SALES_BOT_REPLIES), ...Object.values(SALES_BOT_REPLIES_AR)];
     const allText = allReplies.join('\n');
@@ -2026,6 +2034,40 @@ describe('WhatsApp webhook HTTP + PGlite integration (FakeWhatsAppProvider only)
     ]);
     expect(fbLogs.join('')).toContain('whatsapp_sales_bot_interactive_fallback');
     await fbApp.close();
+
+    // Prototype keys sent via webhook from an unlinked number return HTTP 200 and send the normal FR welcome menu
+    const protoProvider = new FakeWhatsAppProvider();
+    const protoLogs: string[] = [];
+    const { app: protoApp, drain: protoDrain } = await buildWebhookApp({
+      provider: protoProvider,
+      now: () => new Date(fixedNowSec * 1000),
+      logChunks: protoLogs,
+      mediaPollMs: 60_000,
+    });
+    for (const [idx, protoBody] of (['constructor', '__proto__'] as const).entries()) {
+      const protoPayload = makeTextWebhookPayload({
+        id: `wamid.int.proto.${idx}`,
+        from: '212688554411',
+        body: protoBody,
+        timestamp: String(fixedNowSec - 10),
+      });
+      const res = await protoApp.inject({
+        method: 'POST',
+        url: WHATSAPP_WEBHOOK_ROUTE,
+        headers: { 'content-type': 'application/json', 'x-hub-signature-256': signMeta(protoPayload) },
+        payload: protoPayload,
+      });
+      expect(res.statusCode).toBe(200);
+    }
+    await protoDrain();
+    expect(protoProvider.sentInteractives).toHaveLength(2);
+    expect(
+      protoProvider.sentInteractives.every(
+        (m) => m.kind === 'button' && m.headerImageUrl === SALES_BOT_WELCOME_IMAGE_FR,
+      ),
+    ).toBe(true);
+    expect(protoProvider.sentTexts).toHaveLength(0);
+    await protoApp.close();
   });
 
   it('alerts zero-PII on failed media, sends bilingual FR/AR notice once inside 24h, expires stuck rows, and supports whatsapp-queue CLI', async () => {

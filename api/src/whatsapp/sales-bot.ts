@@ -218,22 +218,22 @@ const SECTORS_LIST_AR: SalesBotOutboundMessage = {
   fallbackText: SALES_BOT_REPLIES_AR.menu,
 };
 
-const INTERACTIVE_REPLY_MAP: Record<string, SalesBotOutboundMessage> = {
-  wa_sectors_fr: SECTORS_LIST_FR,
-  wa_sectors_ar: SECTORS_LIST_AR,
-  wa_btp_fr: { kind: 'text', body: SALES_BOT_REPLIES.btp, previewUrl: true },
-  wa_btp_ar: { kind: 'text', body: SALES_BOT_REPLIES_AR.btp, previewUrl: true },
-  wa_atelier_fr: { kind: 'text', body: SALES_BOT_REPLIES.atelier, previewUrl: true },
-  wa_atelier_ar: { kind: 'text', body: SALES_BOT_REPLIES_AR.atelier, previewUrl: true },
-  wa_negoce_fr: { kind: 'text', body: SALES_BOT_REPLIES.negoce, previewUrl: true },
-  wa_negoce_ar: { kind: 'text', body: SALES_BOT_REPLIES_AR.negoce, previewUrl: true },
-  wa_marches_fr: { kind: 'text', body: SALES_BOT_REPLIES.marches, previewUrl: true },
-  wa_marches_ar: { kind: 'text', body: SALES_BOT_REPLIES_AR.marches, previewUrl: true },
-  wa_pricing_fr: { kind: 'text', body: SALES_BOT_REPLIES.pricing, previewUrl: true },
-  wa_pricing_ar: { kind: 'text', body: SALES_BOT_REPLIES_AR.pricing, previewUrl: true },
-  wa_trial_fr: { kind: 'text', body: SALES_BOT_REPLIES.trial, previewUrl: true },
-  wa_trial_ar: { kind: 'text', body: SALES_BOT_REPLIES_AR.trial, previewUrl: true },
-};
+const INTERACTIVE_REPLY_MAP: ReadonlyMap<string, SalesBotOutboundMessage> = new Map<string, SalesBotOutboundMessage>([
+  ['wa_sectors_fr', SECTORS_LIST_FR],
+  ['wa_sectors_ar', SECTORS_LIST_AR],
+  ['wa_btp_fr', { kind: 'text', body: SALES_BOT_REPLIES.btp, previewUrl: true }],
+  ['wa_btp_ar', { kind: 'text', body: SALES_BOT_REPLIES_AR.btp, previewUrl: true }],
+  ['wa_atelier_fr', { kind: 'text', body: SALES_BOT_REPLIES.atelier, previewUrl: true }],
+  ['wa_atelier_ar', { kind: 'text', body: SALES_BOT_REPLIES_AR.atelier, previewUrl: true }],
+  ['wa_negoce_fr', { kind: 'text', body: SALES_BOT_REPLIES.negoce, previewUrl: true }],
+  ['wa_negoce_ar', { kind: 'text', body: SALES_BOT_REPLIES_AR.negoce, previewUrl: true }],
+  ['wa_marches_fr', { kind: 'text', body: SALES_BOT_REPLIES.marches, previewUrl: true }],
+  ['wa_marches_ar', { kind: 'text', body: SALES_BOT_REPLIES_AR.marches, previewUrl: true }],
+  ['wa_pricing_fr', { kind: 'text', body: SALES_BOT_REPLIES.pricing, previewUrl: true }],
+  ['wa_pricing_ar', { kind: 'text', body: SALES_BOT_REPLIES_AR.pricing, previewUrl: true }],
+  ['wa_trial_fr', { kind: 'text', body: SALES_BOT_REPLIES.trial, previewUrl: true }],
+  ['wa_trial_ar', { kind: 'text', body: SALES_BOT_REPLIES_AR.trial, previewUrl: true }],
+]);
 
 /** Converts Arabic-Indic (٠-٩) and Eastern Arabic (۰-۹) digits to Western digits (0-9). */
 export function normalizeSalesBotDigits(text: string): string {
@@ -266,7 +266,7 @@ export function isPotentialVerifyCodeText(rawText: string): boolean {
  * the branded welcome button message.
  */
 export function buildSalesBotMessage(rawText: string): SalesBotOutboundMessage {
-  const interactiveHit = INTERACTIVE_REPLY_MAP[rawText.trim().toLowerCase()];
+  const interactiveHit = INTERACTIVE_REPLY_MAP.get(rawText.trim().toLowerCase());
   if (interactiveHit) {
     return interactiveHit;
   }
