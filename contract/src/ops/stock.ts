@@ -28,7 +28,11 @@ export const stockPost = defineOp({
     projectId: Id.nullable().optional(),
   }),
   output: IdAnswer,
-  // No PIN (Ali 2026-11-21: routine op; stock.post permission + audit). Replay-safe by clientEventId.
+  // PIN only for a write-off (Ali 2026-12-21, 1594): a NEGATIVE adjustment above 5 000 DH of value at cost, or the
+  // day's PIN-free total of stock corrections ('stock_adjust', shared with the counts), asks it in the database;
+  // the AI channel and connectors are refused a write-off at any amount. A positive adjustment, an opening or a
+  // receipt never asks (Ali 2026-11-21: routine op; stock.post permission + audit). Replay-safe by clientEventId.
+  pinGate: 'amount',
 });
 
 // ---- Inventaire writes (0054: the existing functions wrapped for an idempotent clientEventId, as the
