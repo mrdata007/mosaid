@@ -195,7 +195,7 @@ describe('price rules import', () => {
       ['WOOD;;8;;150;;', 'invalid_input'],
       ['NOPE;;;10;;;', 'not_found_ref'],
       ['B-SEUL;;;10;;;', 'not_found_ref'],
-      ['WOOD;kg;;10;;;', 'not_found_ref'],
+      ['WOOD;bidon;;10;;;', 'not_found_ref'],
       ['WOOD;;1,2345;10;;;', 'invalid_value'],
       ['WOOD;;9;1,234;;;', 'invalid_value'],
       [';;;10;;;', 'required_missing'],

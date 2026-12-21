@@ -69,7 +69,7 @@ export const CORE_ENTRIES = [
   }),
   registerOp(meCompany, {
     sql: `SELECT c.id::text AS id, c.name, c.invoicing_live, c.lock_confirmed_orders, app.company_prices_include_vat() AS prices_include_vat,
-                 c.invoice_number_format, app.is_owner() AS is_owner, c.construction_pack,
+                 c.invoice_number_format, app.is_owner() AS is_owner, app.is_sole_checker() AS sole_checker, c.construction_pack,
                  app.recovery_numbering_notice() AS recovery_numbering_notice,
                  app.payroll_enabled() AS payroll_enabled, app.payroll_in_plan() AS payroll_available,
                  app.cash_forecast_enabled() AS cash_forecast,
@@ -91,6 +91,7 @@ export const CORE_ENTRIES = [
         lockConfirmedOrders: r.lock_confirmed_orders === true,
         invoiceNumberFormat: String(r.invoice_number_format),
         isOwner: r.is_owner === true,
+        soleChecker: r.sole_checker === true,
         constructionPack: r.construction_pack === true,
         payrollEnabled: r.payroll_enabled === true,
         payrollAvailable: r.payroll_available === true,

@@ -13,6 +13,7 @@
 // Comptabilité tabs, the smart buttons) is a stub: drawn inert in the replica build, absent in the pilot
 // build (gaps file V-10-produits.gaps.md).
 import { itemsGet, itemsSave, meCompany, type OpInput, type OpOutput } from '@erp/contract';
+import { useMemo } from 'react';
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import type { FieldDef, FormAction, FormDef, Option, SmartButton } from '../../views/form/types';
@@ -315,6 +316,15 @@ export const PRODUIT_FORM: FormDef<Product, ProductDraft> = {
   chatter: (r) => ({ recordType: 'item', recordId: r.id }),
   title: (r) => r?.name ?? null,
   toDraft,
+  useDefaults(rec) {
+    const options = useUnitOptions();
+    return useMemo(() => {
+      if (rec !== null) return null;
+      const lower = (s: string) => s.trim().toLowerCase();
+      const piece = options.find((o) => lower(o.label) === 'pièce') ?? options.find((o) => lower(o.label) === 'piece');
+      return piece ? { unit: piece } : null;
+    }, [rec, options]);
+  },
   validate(d, rec) {
     const e: Record<string, 'required' | 'invalidNumber'> = {};
     if (!d.name.trim()) e.name = 'required';

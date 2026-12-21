@@ -719,7 +719,7 @@ html:not(.js) .nav__row > noscript a { pointer-events: auto; display: inline-fle
 .vid__play:focus-visible { outline: 3px solid var(--ink); outline-offset: 3px; }
 .vid__play svg { width: 36px; height: 36px; fill: currentColor; margin-inline-start: 4px; }
 .vid__frame video { display: block; width: 100%; height: 100%; object-fit: cover; }
-.hero__vlink { display: flex; align-items: center; justify-content: center; gap: 8px; width: fit-content; margin: 14px auto 0; font-size: 16px; font-weight: 600; color: var(--indigo); }
+.hero__vlink { display: flex; align-items: center; justify-content: center; gap: 8px; width: fit-content; min-height: 44px; padding-inline: 8px; margin: 14px auto 0; font-size: 16px; font-weight: 600; color: var(--indigo); }
 .hero__vlink:hover { color: var(--indigo-hover); }
 .vlink__ico { position: relative; flex: none; overflow: visible; color: var(--indigo); }
 .vlink__ring { fill: none; stroke: var(--indigo); stroke-width: 1.5; transform-origin: center; transform-box: fill-box; opacity: 0; animation: vlink-pulse 2s ease-out infinite; }
