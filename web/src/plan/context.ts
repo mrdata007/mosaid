@@ -85,5 +85,5 @@ export function trialKey(plan: PlanStatus | null): { key: 'trial.days' | 'warnin
   return { key: n <= HIDE_ABOVE_DAYS ? 'warning.beforeEdit' : 'trial.days', n };
 }
 
-/** Above this many days left the owner may hide the gold strip for the day (plan 4b: "> 7 days"). */
-export const HIDE_ABOVE_DAYS = 7;
+/** Above this many days left the owner sees the calm 1-line dismissible strip (A4: days 1-5 of a 7-day trial). */
+export const HIDE_ABOVE_DAYS = 2;

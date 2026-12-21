@@ -563,6 +563,18 @@ html[data-customer] .o-home__group { inline-size: 100%; }
   .o-cp__end:empty {
     display: none;
   }
+
+  /* S3 (2026-12-21): on phones let record buttons / control panel scroll with the page inside .o-action-manager
+     so the fixed top area stays well under 25 % of 844 px (only the navbar + slim trial strip stay fixed). */
+  .o-action-manager .o-form-view {
+    flex: 0 0 auto;
+    min-block-size: auto;
+  }
+
+  .o-action-manager .o-form-view > .o-content {
+    flex: 0 0 auto;
+    overflow: visible;
+  }
 }
 
 .o-breadcrumbs {

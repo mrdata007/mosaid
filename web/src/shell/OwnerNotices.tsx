@@ -9,6 +9,7 @@ import type { noticesOwnerAdmins, noticesOwnerNotActivated, OpOutput } from '@er
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLazyOp } from '../api/query';
+import { useWelcomeOpen } from '../auth/welcome/welcome-state';
 import { readPref, writePref } from '../lib/prefs';
 import { usePermissions } from './context';
 
@@ -105,7 +106,9 @@ function SleepingReminder() {
 
 export function OwnerNotices() {
   const granted = usePermissions();
-  if (!granted.has('users.manage')) return null;
+  const welcomeOpen = useWelcomeOpen();
+  // A6: wait for the first-login welcome dialog to close before showing the owner admin notice.
+  if (!granted.has('users.manage') || welcomeOpen) return null;
   return (
     <>
       <AdminsNotice />

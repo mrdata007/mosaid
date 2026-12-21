@@ -3,6 +3,7 @@ import type { createAppRouter } from '../../router';
 import { ACCUEIL_PATH, startOnAccueil } from '../../apps/accueil/start-pref';
 import { useSession } from '../session';
 import type { WelcomeProps } from './welcome';
+import { setWelcomeOpen } from './welcome-state';
 
 type Router = ReturnType<typeof createAppRouter>;
 const settled = new WeakSet<object>();
@@ -108,5 +109,11 @@ export function WelcomeGate({ router }: { router: Router }) {
     };
   }, [identity, sessionProof, welcomeRole, displayName, transport, router, startup, stepUpOpen]);
 
-  return welcomeRole && !stepUpOpen && card?.identity === identity ? card?.node : null;
+  const isShowing = Boolean(welcomeRole && !stepUpOpen && card?.identity === identity);
+  useEffect(() => {
+    setWelcomeOpen(isShowing);
+    return () => setWelcomeOpen(false);
+  }, [isShowing]);
+
+  return isShowing ? card?.node : null;
 }
