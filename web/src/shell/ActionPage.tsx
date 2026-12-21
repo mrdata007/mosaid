@@ -8,7 +8,7 @@ import { ChevronIcon } from '../views/icons-shell';
 import { importTargetOf, loadImportRoute } from '../views/import/route';
 import { Empty, ErrorBoundary, ErrorState, Loading } from '../views/states/states';
 import { parseViewState, serializeViewState, type ViewState } from '../views/url-state';
-import { useLabel, usePermissions, useShellConfig } from './context';
+import { useCaptureStatus, useLabel, usePermissions, useShellConfig } from './context';
 import { usePlan } from '../plan/context';
 import { PhoneNote } from '../pwa/PhoneHint';
 
@@ -197,6 +197,7 @@ export function ActionPage({ sub = null }: { sub?: 'preview' | null }) {
   const params = useParams();
   const { apps } = useShellConfig();
   const granted = usePermissions();
+  const captureStatus = useCaptureStatus();
   const found = findAction(apps, params.app ?? '', params.action ?? '');
   if (!found) {
     // A screen kept out of this build on purpose (replicaOnly, e.g. the ledger screens in the pilot) still goes home,
@@ -205,9 +206,19 @@ export function ActionPage({ sub = null }: { sub?: 'preview' | null }) {
     if (app && Object.hasOwn(app.actions, params.action ?? '')) return <Navigate to="/" replace />;
     return <NotFound />;
   }
-  // S6: when Capture is simply switched off for the company, explain it clearly instead of "no access".
-  if (found.app.id === 'capture' && !granted.has('capture-enabled') && (granted.has('inbox.submit') || granted.has('inbox.view'))) {
-    return <CaptureDisabled canCreateBill={granted.has('purchases.draft')} />;
+  // S6: when Capture is actually switched off for the company, explain it clearly instead of "no access";
+  // if the status read itself failed, report the read failure honestly instead of claiming it is disabled.
+  if (found.app.id === 'capture' && (granted.has('inbox.submit') || granted.has('inbox.view'))) {
+    if (captureStatus.status === 'off') {
+      return <CaptureDisabled canCreateBill={granted.has('purchases.draft')} />;
+    }
+    if (captureStatus.status === 'error') {
+      return (
+        <div className="o-content" data-capture-status-error="">
+          <ErrorState error={captureStatus.error} onRetry={captureStatus.refetch} />
+        </div>
+      );
+    }
   }
   // B6: an existing screen the person may not open says so (no silent trip home); home stays the way out
   if (!grantsApp(granted, found.app) || !grantsAction(granted, found.action)) return <NoAccess />;
@@ -226,14 +237,16 @@ function CaptureDisabled({ canCreateBill }: { canCreateBill: boolean }) {
   return (
     <div className="o-content" data-capture-disabled="">
       <Empty title={t('captureDisabled.title')} help={t('captureDisabled.help')} />
-      <p className="o-state">
+      <div className="o-state__actions">
         {canCreateBill && (
           <Link className="o-btn o-btn--primary" to="/a/comptabilite/factures-fournisseurs/new">
             {t('captureDisabled.manualBill')}
           </Link>
-        )}{' '}
-        <Link to="/">{t('backHome')}</Link>
-      </p>
+        )}
+        <Link className="o-btn o-btn--secondary" to="/">
+          {t('backHome')}
+        </Link>
+      </div>
     </div>
   );
 }
