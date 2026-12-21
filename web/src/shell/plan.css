@@ -131,9 +131,11 @@
   flex-wrap: wrap;
   white-space: normal;
 }
-.o-plan-strip[data-owner-warning] .o-plan-strip__text {
-  white-space: normal;
-  overflow: visible;
+@media (width >= 48em) {
+  .o-plan-strip[data-owner-warning] .o-plan-strip__text {
+    white-space: normal;
+    overflow: visible;
+  }
 }
 .o-plan-strip__link {
   color: inherit;
@@ -192,6 +194,15 @@
 
   .o-plan-strip__more {
     display: none;
+  }
+
+  /* S3 / A4: keep the phone trial strip slim (1 line) even during the final warning days; transfer info lives on /abonnement */
+  .o-plan-strip[data-tone='trial'] .o-plan-transfer {
+    display: none;
+  }
+
+  .o-plan-strip[data-tone='trial'][data-owner-warning] {
+    flex-wrap: nowrap;
   }
 
   .o-plan-strip__close {

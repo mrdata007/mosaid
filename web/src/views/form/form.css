@@ -826,6 +826,23 @@
   outline: none;
 }
 
+/* A5 (2026-12-21): on phones, stop floating the picture/photo beside the editable name box so long
+   customer/product names get the full sheet width instead of clipping after ~18 characters. */
+@media (width < 48em) {
+  .o-sheet__picture,
+  .o-sheet__photo {
+    float: none;
+    inline-size: min(var(--o-partner-picture), var(--o-partner-picture-phone));
+    block-size: min(var(--o-partner-picture), var(--o-partner-picture-phone));
+    margin-block-end: var(--mo-s-2);
+  }
+
+  .o-sheet__title-input {
+    inline-size: 100%;
+    font-size: var(--mo-text-lg);
+  }
+}
+
 /* ---------- state line above the sheet (Mosaid: a customer's Checker status; not in the reference) ---------- */
 .o-form-banner {
   max-inline-size: var(--o-sheet-max);
