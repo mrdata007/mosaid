@@ -1,6 +1,6 @@
 // V6: Ventes › Produits — kanban / list (stock.items; Coût only with costs.view), Variantes (same rows), and
 // the product form (items.list + stock.items by code; items.save with only the changed keys; Archiver).
-import { mePermissions, itemsList } from '@erp/contract';
+import { mePermissions, itemsList, unitsList } from '@erp/contract';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -288,6 +288,30 @@ describe('Product form (V-11)', () => {
     await waitFor(() => expect(server.saves).toHaveLength(1));
     expect(server.saves[0]).toMatchObject({ name: 'Lait UHT 1L', salePriceCentimes: 950, saleVatRateBp: 2000, itemType: 'stockable' });
     expect(server.saves[0]).not.toHaveProperty('costCentimes');
+  });
+
+  it('S1: pre-selects pièce as the default unit on a new product and saves without touching the unit box', async () => {
+    const pieceId = '00000000-0000-4000-8000-000000000811';
+    const units = [{ id: '00000000-0000-4000-8000-000000000810', code: 'kg', icon: null }, { id: pieceId, code: 'pièce', icon: null }];
+    const server = productsServer(demoProducts());
+    const sales = salesServer().entries.filter((e) => e.op !== itemsList && e.op !== unitsList);
+    const transport = fixtureTransport([fixture(mePermissions, FULL), ...sales, fixture(unitsList, () => units), ...server.entries, ...chatterServer().entries], {
+      'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
+    });
+    const router = createMemoryRouter(appRoutes(), { initialEntries: ['/a/ventes/produits/new'] });
+    render(
+      <SessionGate transport={transport} queryClient={createQueryClient()}>
+        <ShellConfigProvider views={VIEWS}>
+          <RouterProvider router={router} />
+        </ShellConfigProvider>
+      </SessionGate>,
+    );
+    const user = userEvent.setup();
+    await user.type(await screen.findByRole('textbox', { name: 'Nom du produit' }), 'Porte métallique');
+    expect(screen.getByRole('combobox', { name: 'Unité de mesure' })).toHaveValue('pièce');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(server.saves).toHaveLength(1));
+    expect(server.saves[0]).toMatchObject({ name: 'Porte métallique', baseUnitId: pieceId });
   });
 
   it('keeps the base unit editable for an unused stock item', async () => {

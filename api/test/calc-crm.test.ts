@@ -86,7 +86,7 @@ beforeAll(async () => {
   await t.asAdmin(async (q) => {
     for (const co of [A, B, S]) {
       await q('UPDATE companies SET prices_include_vat = false WHERE id = $1', [co.companyId]);
-      await q(`INSERT INTO units (company_id, code) VALUES ($1, 'kg'), ($1, 'm²')`, [co.companyId]);
+      await q(`INSERT INTO units (company_id, code) VALUES ($1, 'kg'), ($1, 'm²') ON CONFLICT (company_id, code) DO NOTHING`, [co.companyId]);
     }
     // calc.use for the salesperson and for a role with no CRM right
     await q(`INSERT INTO role_permissions (company_id, role_id, permission_code) VALUES ($1, $2, 'calc.use'), ($1, $3, 'calc.use')`, [A.companyId, A.roleIds.ventes, A.roleIds.achats]);

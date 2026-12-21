@@ -401,12 +401,15 @@ async function seedDataset(dbUrl: string, userCount: number, skipSeed: boolean):
       // 3. Units, Locations, Cash Register
       const unitPieceId = (
         await client.query<{ id: string }>(
-          `INSERT INTO public.units (company_id, code, icon) VALUES ($1, 'piece', 'icons/piece.svg') RETURNING id::text AS id`,
+          `INSERT INTO public.units (company_id, code, icon) VALUES ($1, 'piece', 'icons/piece.svg')
+           ON CONFLICT (company_id, code) DO UPDATE SET icon = EXCLUDED.icon
+           RETURNING id::text AS id`,
           [companyId],
         )
       ).rows[0]!.id;
       await client.query(
-        `INSERT INTO public.units (company_id, code, icon) VALUES ($1, 'kg', 'icons/kg.svg'), ($1, 'm', 'icons/m.svg'), ($1, 'boite', 'icons/box.svg')`,
+        `INSERT INTO public.units (company_id, code, icon) VALUES ($1, 'kg', 'icons/kg.svg'), ($1, 'm', 'icons/m.svg'), ($1, 'boite', 'icons/box.svg')
+         ON CONFLICT (company_id, code) DO UPDATE SET icon = EXCLUDED.icon`,
         [companyId],
       );
 
