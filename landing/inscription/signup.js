@@ -353,7 +353,7 @@
     let ok = true;
     if (!FORMULES.includes(formule)) { setErr('formule', T.formule); ok = false; }
     if (entreprise.length < 2) { setErr('entreprise', T.entreprise); ok = false; }
-    if (!/^[0-9]{15}$/.test(ice) || /^([0-9])\1{14}$/.test(ice)) { setErr('ice', T.ice); ok = false; }
+    if (ice !== '' && (!/^[0-9]{15}$/.test(ice) || /^([0-9])\1{14}$/.test(ice))) { setErr('ice', T.ice); ok = false; }
     if (!metier) { setErr('metier', T.required); ok = false; }
     if (!ville) { setErr('ville', T.required); ok = false; }
     if (!nom_complet) { setErr('nom_complet', T.required); ok = false; }
@@ -372,7 +372,6 @@
     try {
       const body = new URLSearchParams({
         entreprise,
-        ice,
         metier,
         ville,
         nom_complet,
@@ -384,6 +383,7 @@
         site_web,
         js: '1',
       });
+      if (ice !== '') body.set('ice', ice);
       if (ia) {
         body.set('ia_donnees', 'oui');
         body.set('ia_version', String(iaDoc.version));

@@ -277,6 +277,38 @@ describe('CORS preflight, GET /verify refused, bot/honeypot, validation, neutral
     expect(stored[0]).toEqual({ ice: '001535275000040', owner_phone: '+212677889900', lang: 'ar' });
   });
 
+  it('1590: accepts signup with absent or empty ICE ("Je le donnerai plus tard") and stores NULL', async () => {
+    const f1 = signupForm();
+    delete (f1 as Record<string, unknown>).ice;
+    const r1 = await app.inject({
+      method: 'POST',
+      url: SELF_SIGNUP_ROUTE,
+      headers: { origin: SITE, accept: 'application/json' },
+      payload: f1,
+    });
+    expect(r1.statusCode).toBe(200);
+    expect(r1.json()).toEqual({ ok: true, status: 'pending' });
+    const s1 = await sql<{ ice: string | null; status: string }>(
+      `SELECT ice, status FROM auth.self_signups WHERE owner_email = $1`,
+      [f1.email],
+    );
+    expect(s1[0]).toEqual({ ice: null, status: 'pending' });
+
+    const f2 = signupForm({ ice: '   ' });
+    const r2 = await app.inject({
+      method: 'POST',
+      url: SELF_SIGNUP_ROUTE,
+      headers: { origin: SITE, accept: 'application/json' },
+      payload: f2,
+    });
+    expect(r2.statusCode).toBe(200);
+    const s2 = await sql<{ ice: string | null; status: string }>(
+      `SELECT ice, status FROM auth.self_signups WHERE owner_email = $1`,
+      [f2.email],
+    );
+    expect(s2[0]).toEqual({ ice: null, status: 'pending' });
+  });
+
   it('never reveals duplicate ICE/e-mail/phone to the public (same neutral answer), sends reason only to Ali alert', async () => {
     const first = signupForm();
     const r1 = await app.inject({
