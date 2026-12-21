@@ -250,6 +250,7 @@ const fields = {
     get: (d) => d.salePrice,
     set: (d, v) => ({ ...d, salePrice: String(v) }),
     suffix: (_d, r) => (r?.unitCode ? i18n.t('produitForm.costPer', { ns: 'ventes', unit: r.unitCode }) : null),
+    hintAlways: true,
     useHint: () => usePriceModeHint(),
     hintStyle: 'note',
   } satisfies F,

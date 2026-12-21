@@ -5,7 +5,7 @@
 // no number, as its PDF does. J12 was never captured: this page is Mosaid's own layout (no gate 1 / 2).
 // The views catalogue first (i18n/index.ts): this engine's chunk loads it.
 import '../../i18n/ns/views';
-import { CANCELLED_MARK, DRAFT_MARK, meCompany } from '@erp/contract';
+import { CANCELLED_MARK, companyPreviewLegal, DRAFT_MARK, meCompany } from '@erp/contract';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router';
@@ -63,10 +63,37 @@ function PreviewBody({ form, rec, formPath }: { form: AnyForm; rec: unknown; for
   const label = useLabel();
   const session = useSession();
   const location = useLocation();
+  const def = form.preview!;
   const company = useOp(meCompany, {});
+  const partnerId = def.partnerId?.(rec) ?? null;
+  const invoiceId = def.invoiceId?.(rec) ?? null;
+  const kind = def.pdf === 'purchase_order' ? 'purchase' : 'sale';
+  const legal = useOp(
+    companyPreviewLegal,
+    { kind, partnerId, invoiceId },
+    { enabled: partnerId !== null || invoiceId !== null, retry: false },
+  );
+  const seller = legal.data?.seller ?? null;
+  const partner = legal.data?.partner ?? null;
+  const sellerName = seller?.legalName || legal.data?.companyName || company.data?.name || '';
+  const partnerName = partner?.legalName || partner?.name || def.customer(rec);
+  const inclusive = def.pricesIncludeVat?.(rec) ?? company.data?.pricesIncludeVat;
+  const priceBasis = inclusive === undefined ? null : inclusive ? 'TTC' : 'HT';
+  const sellerIds = [
+    seller?.ice ? `ICE ${seller.ice}` : null,
+    seller?.if ? `IF ${seller.if}` : null,
+    seller?.rc ? `RC ${[seller.rc, seller.tradeRegisterCity].filter(Boolean).join(' ')}` : null,
+    seller?.patente ? `Patente ${seller.patente}` : null,
+    seller?.cnss ? `CNSS ${seller.cnss}` : null,
+  ].filter(Boolean) as string[];
+  const partnerIds = [
+    partner?.ice ? `ICE ${partner.ice}` : null,
+    partner?.if ? `IF ${partner.if}` : null,
+    partner?.rc ? `RC ${partner.rc}` : null,
+    partner?.patente ? `Patente ${partner.patente}` : null,
+  ].filter(Boolean) as string[];
   const [failure, setFailure] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
-  const def = form.preview!;
   const doc = label(typeof def.docKey === 'function' ? def.docKey(rec) : def.docKey);
   const number = def.number(rec);
   const mark = def.mark(rec);
@@ -140,12 +167,37 @@ function PreviewBody({ form, rec, formPath }: { form: AnyForm; rec: unknown; for
               {mark === 'draft' ? DRAFT_MARK : CANCELLED_MARK}
             </p>
           )}
-          <p className="o-portal__company">{company.data?.name ?? ''}</p>
+          <p className="o-portal__company">{sellerName}</p>
+          {seller && (
+            <div className="o-portal__legal" data-testid="preview-seller-legal">
+              {(seller.legalForm || seller.capital) && (
+                <p>{[seller.legalForm, seller.capital].filter(Boolean).join(' · ')}</p>
+              )}
+              {(seller.address || seller.city) && (
+                <p>{[seller.address, seller.city].filter(Boolean).join(', ')}</p>
+              )}
+              {sellerIds.length > 0 && <p><bdi>{sellerIds.join(' · ')}</bdi></p>}
+              {(seller.phone || seller.email) && (
+                <p><bdi>{[seller.phone, seller.email].filter(Boolean).join(' · ')}</bdi></p>
+              )}
+            </div>
+          )}
           <h1 className="o-portal__title">{number ? <>{doc} <bdi className="o-portal__number">{number}</bdi></> : doc}</h1>
           <dl className="o-portal__info">
             <div>
               <dt>{def.partyKey ? label(def.partyKey) : t('preview.customer')}</dt>
-              <dd>{def.customer(rec)}</dd>
+              <dd>
+                <div>{partnerName}</div>
+                {partner && (
+                  <div className="o-portal__partner-legal" data-testid="preview-partner-legal">
+                    {(partner.address || partner.city) && (
+                      <div>{[partner.address, partner.city].filter(Boolean).join(', ')}</div>
+                    )}
+                    {partnerIds.length > 0 && <div><bdi>{partnerIds.join(' · ')}</bdi></div>}
+                    {partner.phone && <div><bdi>{partner.phone}</bdi></div>}
+                  </div>
+                )}
+              </dd>
             </div>
             {def.dates(rec).map((d) => (
               <div key={d.labelKey}>
@@ -168,7 +220,7 @@ function PreviewBody({ form, rec, formPath }: { form: AnyForm; rec: unknown; for
                         {t('preview.line.qty')}
                       </th>
                       <th role="columnheader" scope="col" className="o-portal__num">
-                        {t('preview.line.price')}
+                        {priceBasis ? `${t('preview.line.price')} ${priceBasis}` : t('preview.line.price')}
                       </th>
                       {hasDiscount && (
                         <th role="columnheader" scope="col" className="o-portal__num">
@@ -191,7 +243,7 @@ function PreviewBody({ form, rec, formPath }: { form: AnyForm; rec: unknown; for
                         <tr role="row" key={l.key}>
                           <td role="cell">{l.description}</td>
                           <td role="cell" className="o-portal__num" data-label={t('preview.line.qty')}>{qtyInput(l.qty)}</td>
-                          <td role="cell" className="o-portal__num" data-label={t('preview.line.price')}>{shownPrice === null ? null : <Money centimes={shownPrice} />}</td>
+                          <td role="cell" className="o-portal__num" data-label={priceBasis ? `${t('preview.line.price')} ${priceBasis}` : t('preview.line.price')}>{shownPrice === null ? null : <Money centimes={shownPrice} />}</td>
                           {hasDiscount && (
                             <td role="cell" className="o-portal__num" data-label={t('preview.line.discount')}>
                               {discounted ? t('preview.discountRate', { rate: qtyInput(String(l.discountBp! / 100)) }) : '—'}

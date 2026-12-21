@@ -7,6 +7,7 @@ import { QuoteCreditAlert, QuoteLatePayerNotice } from './wholesale/CreditAlert'
 import { QuoteInvoiceNeeds } from './customer-needs';
 import {
   customersList,
+  meCompany,
   quotesCancel,
   quotesConfirm,
   quotesCreate,
@@ -170,9 +171,37 @@ const items: Many2OneSource = purchasePicker('item', {
   },
 });
 
+const AR_UNITS: Record<string, string> = {
+  'pièce': 'قطعة',
+  piece: 'قطعة',
+  'unité': 'وحدة',
+  unite: 'وحدة',
+  jour: 'يوم',
+  h: 'ساعة',
+  heure: 'ساعة',
+  lot: 'حصة',
+  forfait: 'جزافي',
+};
+
+/** P5: show standard unit names in Arabic while keeping the stored DB code untouched. */
+export function formatUnitOptionLabel(code: string): string {
+  if (i18n.dir() === 'rtl') {
+    const mapped = AR_UNITS[code.trim().toLowerCase()];
+    if (mapped) return mapped;
+  }
+  return code;
+}
+
+/** S4: short basis token shown on unit-price headers in BOTH FR and AR ("TTC" / "HT"). */
+export function usePriceBasisLabel(): string | null {
+  const q = useOp(meCompany, {});
+  if (!q.data) return null;
+  return q.data.pricesIncludeVat ? 'TTC' : 'HT';
+}
+
 export function useUnitOptions(): Option[] {
   const q = useOp(unitsList, {});
-  return (q.data ?? []).map((u) => ({ value: u.id, label: u.code }));
+  return (q.data ?? []).map((u) => ({ value: u.id, label: formatUnitOptionLabel(u.code) }));
 }
 
 export function formatVatOptionLabel(r: { rateBp: number; label: string | null }): string {
@@ -181,7 +210,11 @@ export function formatVatOptionLabel(r: { rateBp: number; label: string | null }
     const pct0 = i18n.dir() === 'rtl' ? '\u20660 %\u2069' : '0 %';
     return `${i18n.t('parametres.vatExempt', { ns: 'ventes' })} (${pct0})`;
   }
-  const raw = r.label ?? i18n.t('devisForm.vatRate', { ns: 'ventes', rate: String(r.rateBp / 100).replace('.', ',') });
+  // P5: in Arabic, replace default French seeded labels like "TVA 20 %" with the localized Arabic rate label.
+  const isDefaultFrenchVat = r.label !== null && /^TVA\s+\d+(?:[.,]\d+)?\s*%$/i.test(r.label.trim());
+  const raw = (i18n.dir() === 'rtl' && isDefaultFrenchVat) || r.label === null
+    ? i18n.t('devisForm.vatRate', { ns: 'ventes', rate: String(r.rateBp / 100).replace('.', ',') })
+    : r.label;
   if (i18n.dir() === 'rtl' && /[\p{N}.,]+\s*%/u.test(raw)) {
     return /\p{Script=Arabic}/u.test(raw)
       ? raw.replace(/[\p{N}.,]+\s*%/gu, (m) => `\u2066${m}\u2069`)
@@ -590,7 +623,7 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
       // I-103 / I-104: the line's unit when it is a packaging, and its quantity (optional, hidden)
       { id: 'packagingQty', labelKey: 'ventes:wholesale.line.packagingQty', widget: 'number', width: 103, optional: 'hide', get: () => '', useDisplay: packagingCellOf('qty') },
       { id: 'packaging', labelKey: 'ventes:wholesale.line.packaging', widget: 'char', width: 140, optional: 'hide', get: () => '', useDisplay: packagingCellOf('name') },
-      { id: 'price', labelKey: 'ventes:devisForm.line.price', widget: 'money', width: 100, get: (l) => l.price, set: (l, v) => edited(l, { price: String(v), priceSource: 'manual', needsListPrice: false, priceRuleId: null }), useMark: useUnderMark },
+      { id: 'price', labelKey: 'ventes:devisForm.line.price', widget: 'money', width: 100, useHeaderSuffix: usePriceBasisLabel, get: (l) => l.price, set: (l, v) => edited(l, { price: String(v), priceSource: 'manual', needsListPrice: false, priceRuleId: null }), useMark: useUnderMark },
       // V-47 / V-48: Rem.% (optional, shown), filled by the proposal
       { id: 'discount', labelKey: 'ventes:wholesale.line.discount', widget: 'number', width: 76, optional: 'show', get: (l) => l.discount,
         set: (l, v) => edited(l, { discount: String(v), priceSource: 'manual', priceRuleId: null,
@@ -612,6 +645,8 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
     number: (r) => (r.status === 'draft' ? null : r.displayNumber),
     mark: (r) => (r.status === 'draft' ? 'draft' : r.status === 'cancelled' ? 'cancelled' : null),
     customer: (r) => r.customerName,
+    partnerId: (r) => r.customerId,
+    pricesIncludeVat: (r) => r.pricesIncludeVat,
     dates: (r) => [
       { labelKey: 'ventes:devisForm.quoteDate', date: r.quoteDate },
       { labelKey: 'ventes:devisForm.validUntil', date: r.validUntil },

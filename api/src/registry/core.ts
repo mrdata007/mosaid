@@ -5,6 +5,7 @@ import {
   companyCostBasisSwitchPreview,
   companyAckInvoicingNotice,
   companyLegalGet,
+  companyPreviewLegal,
   companySetLegalDetails,
   companySetInvoiceNumberFormat,
   companySetInvoiceStartNumber,
@@ -306,6 +307,97 @@ export const CORE_ENTRIES = [
     },
   }),
   // 0424: the locked modules with records, and the caller's codes there (read-only entry of the web).
+  // S5: in-app Aperçu letterhead & partner legal details, matching the server PDF.
+  registerOp(companyPreviewLegal, {
+    sql: `WITH g AS (
+            SELECT app.require_permission(CASE WHEN $1::text = 'purchase' THEN 'purchases.view' ELSE 'sales.view' END) AS ok
+          ),
+          inv AS (
+            SELECT i.seller_legal, i.buyer_legal
+              FROM public.invoices i
+             WHERE $1::text = 'sale' AND $3::uuid IS NOT NULL
+               AND i.company_id = app.current_company_id() AND i.id = $3::uuid
+          ),
+          live_seller AS (
+            SELECT jsonb_build_object(
+              'legal_name', d.legal_name, 'legal_form', d.legal_form, 'capital', d.capital_text,
+              'ice', d.ice, 'if', d.tax_id, 'rc', d.trade_register, 'trade_register_city', d.trade_register_city,
+              'patente', d.professional_tax, 'cnss', d.cnss_number,
+              'address', d.address, 'city', d.city, 'phone', d.phone, 'email', d.email
+            ) AS v
+              FROM public.company_legal_details d
+             WHERE d.company_id = app.current_company_id()
+          ),
+          cust AS (
+            SELECT jsonb_build_object(
+              'name', x.name, 'legal_name', x.legal_name, 'ice', x.ice, 'if', x.tax_id,
+              'rc', CASE WHEN x.trade_register IS NOT NULL THEN concat_ws(' ', x.trade_register, x.trade_register_city) END,
+              'patente', x.professional_tax, 'address', x.address, 'city', x.city, 'phone', x.phone
+            ) AS v
+              FROM public.customers x
+             WHERE $1::text = 'sale' AND $2::uuid IS NOT NULL
+               AND x.company_id = app.current_company_id() AND x.id = $2::uuid
+          ),
+          supp AS (
+            SELECT jsonb_build_object(
+              'name', x.name, 'legal_name', x.legal_name, 'ice', x.ice, 'if', x.tax_id,
+              'rc', CASE WHEN x.trade_register IS NOT NULL THEN concat_ws(' ', x.trade_register, x.trade_register_city) END,
+              'patente', x.professional_tax, 'address', x.address, 'city', x.city, 'phone', x.phone
+            ) AS v
+              FROM public.suppliers x
+             WHERE $1::text = 'purchase' AND $2::uuid IS NOT NULL
+               AND x.company_id = app.current_company_id() AND x.id = $2::uuid
+          )
+          SELECT g.ok IS NULL AS checked,
+                 (SELECT c.name FROM public.companies c WHERE c.id = app.current_company_id()) AS company_name,
+                 coalesce(nullif((SELECT inv.seller_legal FROM inv), '{}'::jsonb), (SELECT live_seller.v FROM live_seller)) AS seller,
+                 CASE WHEN $1::text = 'purchase'
+                      THEN (SELECT supp.v FROM supp)
+                      ELSE coalesce(nullif((SELECT inv.buyer_legal FROM inv), '{}'::jsonb), (SELECT cust.v FROM cust))
+                 END AS partner
+            FROM g`,
+    params: (i) => [i.kind, i.partnerId, i.invoiceId],
+    guard: { anyOf: ['sales.view', 'purchases.view'] },
+    map: (rows) => {
+      const r = rows[0] ?? {};
+      const pick = (o: unknown, k: string): string | null => {
+        if (!o || typeof o !== 'object') return null;
+        const v = (o as Record<string, unknown>)[k];
+        return typeof v === 'string' && v.trim() !== '' ? v.trim() : null;
+      };
+      const s = r.seller;
+      const p = r.partner;
+      return {
+        companyName: String(r.company_name ?? ''),
+        seller: s && typeof s === 'object' ? {
+          legalName: pick(s, 'legal_name'),
+          legalForm: pick(s, 'legal_form'),
+          capital: pick(s, 'capital'),
+          ice: pick(s, 'ice'),
+          if: pick(s, 'if'),
+          rc: pick(s, 'rc'),
+          tradeRegisterCity: pick(s, 'trade_register_city'),
+          patente: pick(s, 'patente'),
+          cnss: pick(s, 'cnss'),
+          address: pick(s, 'address'),
+          city: pick(s, 'city'),
+          phone: pick(s, 'phone'),
+          email: pick(s, 'email'),
+        } : null,
+        partner: p && typeof p === 'object' ? {
+          name: pick(p, 'name'),
+          legalName: pick(p, 'legal_name'),
+          ice: pick(p, 'ice'),
+          if: pick(p, 'if'),
+          rc: pick(p, 'rc'),
+          patente: pick(p, 'patente'),
+          address: pick(p, 'address'),
+          city: pick(p, 'city'),
+          phone: pick(p, 'phone'),
+        } : null,
+      };
+    },
+  }),
   registerOp(planLegacy, {
     sql: `SELECT m.module, m.codes FROM app.plan_legacy_modules() m`,
     params: () => [],

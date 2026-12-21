@@ -36,7 +36,7 @@ import type { FormAction, FormDef, Many2OneSource, Option, SmartButton } from '.
 import { INVOICE_PATH, NEEDS, ORDER_PATH, PAYMENT_PATH, paymentsButton, recordPath } from './links';
 import { formatDateValue } from '../../views/list/widgets';
 import type { LabelKey } from '../registry';
-import { useCustomerBlock, useItemName, useSalesVatLineOptions, useSalesVatOptions, useUnitOptions } from './devis.form';
+import { useCustomerBlock, useItemName, usePriceBasisLabel, useSalesVatLineOptions, useSalesVatOptions, useUnitOptions } from './devis.form';
 import { salesVatNotice, withVatNotice } from './vat2026';
 import { MissingMentionsDetail } from './mentions';
 import { DeliverAndPostDialog, UndeliveredDetail } from './factures.deliver';
@@ -709,7 +709,7 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
       // price, and it comes before Rem.% and the net Prix so the line reads left to right: 33,33 − 10 % = 30,00.
       { id: 'listPrice', labelKey: k('line.listPrice'), widget: 'money', width: 93, get: (l) => (discounted(l) ? moneyInput(l.listPriceCentimes!) : '') },
       { id: 'discount', labelKey: 'ventes:wholesale.line.discount', widget: 'number', width: 80, get: (l) => (discounted(l) ? percentText(l.discountBp) : '') },
-      { id: 'price', labelKey: k('line.price'), widget: 'money', width: 93, get: (l) => l.price, set: (l, v) => edited(l, { price: String(v) }), useDisplay: shownPrice, useMark: (l) => (priceDotAmbiguous(l.price) ? i18n.t('factureForm.priceDot', { ns: 'ventes' }) : null) },
+      { id: 'price', labelKey: k('line.price'), widget: 'money', width: 93, useHeaderSuffix: usePriceBasisLabel, get: (l) => l.price, set: (l, v) => edited(l, { price: String(v) }), useDisplay: shownPrice, useMark: (l) => (priceDotAmbiguous(l.price) ? i18n.t('factureForm.priceDot', { ns: 'ventes' }) : null) },
       { id: 'vat', labelKey: k('line.vat'), widget: 'selection', width: 126, get: (l) => l.vatRateBp, set: (l, v) => edited(l, { vatRateBp: (v as string | null) ?? null }), useOptions: useSalesVatOptions, useLineOptions: useSalesVatLineOptions },
       { id: 'ht', labelKey: k('line.ht'), widget: 'amount', width: 128, get: (l) => l.ht, useMark: discountSum },
     ],
@@ -721,6 +721,9 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
     number: (r) => r.status === 'draft' ? null : r.displayNumber,
     mark: (r) => r.status === 'draft' ? 'draft' : r.status === 'cancelled' ? 'cancelled' : null,
     customer: (r) => r.customerName,
+    partnerId: (r) => r.customerId,
+    invoiceId: (r) => (r.status === 'posted' ? r.id : null),
+    pricesIncludeVat: (r) => r.pricesIncludeVat,
     dates: (r) => [{ labelKey: k('invoiceDate'), date: r.invoiceDate }, { labelKey: k('dueDate'), date: r.dueDate }],
     lines: (r) => r.lines.map((l) => ({
       key: l.lineId, description: l.description, qty: l.qty, unitPriceCentimes: l.unitPriceCentimes,

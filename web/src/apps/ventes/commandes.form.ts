@@ -30,7 +30,7 @@ import { useOp } from '../../api/query';
 import { formatNumber2 } from '../../i18n/format';
 import type { FormAction, FormDef, Option, SmartButton } from '../../views/form/types';
 import { INVOICE_STATUS } from './commandes.list';
-import { useCustomerBlock, useItemName, useUnitOptions, useVatOptions } from './devis.form';
+import { useCustomerBlock, useItemName, usePriceBasisLabel, useUnitOptions, useVatOptions } from './devis.form';
 import { OrderInvoiceDialog } from './factures.dialog';
 import { CreateDeliveryDialog } from './livraison.dialog';
 import { canDeliver } from './livraison.logic';
@@ -264,7 +264,7 @@ export const COMMANDE_FORM: FormDef<Order, OrderDraft, OrderLine> = {
       // I-103 / I-104 (optional, hidden): the line's unit when it is a packaging, and its quantity
       { id: 'packagingQty', labelKey: 'ventes:wholesale.line.packagingQty', widget: 'number', width: 103, optional: 'hide', get: () => '', useDisplay: packagingCellOf('qty') },
       { id: 'packaging', labelKey: 'ventes:wholesale.line.packaging', widget: 'char', width: 140, optional: 'hide', get: () => '', useDisplay: packagingCellOf('name') },
-      { id: 'price', labelKey: 'ventes:commandeForm.line.price', widget: 'money', width: 94, get: (l) => l.price },
+      { id: 'price', labelKey: 'ventes:commandeForm.line.price', widget: 'money', width: 94, useHeaderSuffix: usePriceBasisLabel, get: (l) => l.price },
       // V-48: Rem.% (optional, hidden on the order: shown from the menu)
       { id: 'discount', labelKey: 'ventes:wholesale.line.discount', widget: 'number', width: 68, optional: 'hide', get: (l) => l.discount },
       { id: 'vat', labelKey: 'ventes:commandeForm.line.vat', widget: 'selection', width: 96, get: (l) => l.vatRateBp, useOptions: useVatOptions },
@@ -277,6 +277,8 @@ export const COMMANDE_FORM: FormDef<Order, OrderDraft, OrderLine> = {
     number: (r) => r.displayNumber,
     mark: (r) => (r.status === 'cancelled' ? 'cancelled' : null),
     customer: (r) => r.customerName,
+    partnerId: (r) => r.customerId,
+    pricesIncludeVat: (r) => r.pricesIncludeVat,
     dates: (r) => [{ labelKey: 'ventes:commandeForm.orderDate', date: r.orderDate }],
     lines: (r) =>
       r.lines.map((l) => ({
