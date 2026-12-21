@@ -100,6 +100,8 @@ export const skippedTables = {
     'app.money_contacts', // Private conversations and promises never follow a company copy.
     'app.money_email_claims', // A one-use approval and its outbox receipt stay in the source company.
     'demo_requests',
+    // 1591: the free guide 2027 leads (Mosaid's own mailing list, no company): never copied
+    'auth.guide_leads',
     // 1457: e-mail events waiting for n8n (welcome, payment, new device, demo lead ...): one person's and one company's mail trail; never copied
     'app.lifecycle_event_outbox',
     'app.lifecycle_candidates',

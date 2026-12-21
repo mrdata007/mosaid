@@ -1,0 +1,16 @@
+# The guide 2027 leads (migration 1591): retries the Brevo double opt-in call of the leads not yet sent (Brevo down, key not
+# set yet, or the daily cap GUIDE_BREVO_DAILY_MAX reached). The form itself calls Brevo at once; this job only catches up.
+# Started by mosaid-guide-leads-sync.timer (every 15 minutes). By hand: deploy/mosaid.sh guide-leads-sync [--dry-run]
+# Both Brevo ids empty = nothing is sent (exit 0). A row is never sent twice (the database hands each row to one run only).
+[Unit]
+Description=Mosaid guide 2027 leads to Brevo (retry)
+Requires=docker.service
+After=docker.service mosaid.service
+OnFailure=mosaid-alert@%n.service
+
+[Service]
+Type=oneshot
+Environment=MOSAID_ENV_FILE=/etc/mosaid/mosaid.env
+WorkingDirectory=@MOSAID_DIR@
+ExecStart=@MOSAID_DIR@/deploy/mosaid.sh guide-leads-sync
+TimeoutStartSec=10min

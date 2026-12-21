@@ -7,6 +7,7 @@ import { providerFromEnv, smsNeedsEmail, type RecoveryProviders } from './auth/r
 import { parseMasterKey, type MasterKey } from './files/crypto.js';
 import { MIN_INBOX_LINK_SECRET_LENGTH } from './inbox/link-token.js';
 import { MIN_SECRET_LENGTH } from './mail/unsub.js';
+import { guideSettingsFromEnv, type GuideBrevoSettings } from './mail/brevo-guide.js';
 import { loadPrices, loadRoutes, type Price } from './ai/router/routes.js';
 import { ENDPOINT_KEY_ENV_RE, loadEndpoints } from './ai/router/endpoints.js';
 import type { EndpointTable, RouteTable } from './ai/router/types.js';
@@ -153,6 +154,13 @@ const EnvSchema = z.object({
   SELF_SIGNUP_DAILY_MAX: z.coerce.number().int().min(1).max(10000).default(20),
   // Separate, higher daily cap on pending sign-up submissions so junk submits cannot exhaust SELF_SIGNUP_DAILY_MAX.
   SELF_SIGNUP_PENDING_MAX: z.coerce.number().int().min(1).max(100000).default(200),
+  // 1591 Guide 2027 leads (ad funnel): OFF unless both Brevo ids are set (mail/brevo-guide.ts). The Brevo key is the
+  // e-mail one (RECOVERY_EMAIL_KEY). Tries per IP and hour (phones share carrier addresses: higher than the demo form),
+  // and Brevo double opt-in calls a day (the free plan sends about 300 e-mails a day in all).
+  BREVO_GUIDE_LIST_ID: z.string().optional(),
+  BREVO_GUIDE_DOI_TEMPLATE_ID: z.string().optional(),
+  GUIDE_IP_MAX_PER_HOUR: z.coerce.number().int().min(1).max(1000).default(30),
+  GUIDE_BREVO_DAILY_MAX: z.coerce.number().int().min(0).max(100000).default(150),
   // Phone alert for a new demo request: an ntfy topic URL (the same ALERT_NTFY_URL as the ops alerts).
   // Empty = no alert. The topic name is the only secret: never logged.
   ALERT_NTFY_URL: z.string().optional(),
@@ -326,6 +334,12 @@ export interface Config {
   selfSignupDailyMax?: number;
   /** 1480 Separate daily cap on pending self-signup submissions (SELF_SIGNUP_PENDING_MAX); default 200. */
   selfSignupPendingMax?: number;
+  /** 1591 Guide 2027 leads: the Brevo list and double opt-in template ids; absent / null = the form answers 404. */
+  guideBrevo?: GuideBrevoSettings | null;
+  /** 1591 Guide 2027 leads: tries per IP and hour; absent = 30. */
+  guideIpMaxPerHour?: number;
+  /** 1591 Guide 2027 leads: Brevo double opt-in calls a day; absent = 150. */
+  guideBrevoDailyMax?: number;
   /** ntfy topic URL for lead alerts; absent = no alert. */
   alertNtfyUrl?: string;
   /** Signs the automatic e-mails' unsubscribe links; absent = /v1/public/mail-unsubscribe answers 503. */
@@ -482,6 +496,12 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     } catch (err) {
       bad.push((err as Error).message);
     }
+  }
+  let guideBrevo: GuideBrevoSettings | null = null;
+  try {
+    guideBrevo = guideSettingsFromEnv({ BREVO_GUIDE_LIST_ID: e.BREVO_GUIDE_LIST_ID, BREVO_GUIDE_DOI_TEMPLATE_ID: e.BREVO_GUIDE_DOI_TEMPLATE_ID });
+  } catch (err) {
+    bad.push((err as Error).message);
   }
   // E-mail alone, both, or neither (SMS alone is refused: the e-mail routes would have no sender).
   const half = smsNeedsEmail(recovery);
@@ -652,6 +672,9 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     selfSignupEnabled: e.SELF_SIGNUP_ENABLED === 'true',
     selfSignupDailyMax: e.SELF_SIGNUP_DAILY_MAX,
     selfSignupPendingMax: e.SELF_SIGNUP_PENDING_MAX,
+    guideBrevo,
+    guideIpMaxPerHour: e.GUIDE_IP_MAX_PER_HOUR,
+    guideBrevoDailyMax: e.GUIDE_BREVO_DAILY_MAX,
     ...(e.ALERT_NTFY_URL?.trim() ? { alertNtfyUrl: e.ALERT_NTFY_URL.trim() } : {}),
     voiceChat: e.VOICE_CHAT,
     voiceChatSessionSeconds: e.VOICE_CHAT_SESSION_SECONDS,
