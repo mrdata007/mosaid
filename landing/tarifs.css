@@ -202,3 +202,83 @@ html:lang(ar) .plan__num, html:lang(ar) .plan__num bdi { font-family: var(--head
   .bill__tag { padding-inline: 6px; }
 }
 .cmp tbody th[scope="row"] a { display: inline-block; min-height: 24px; padding-block: 3px; color: var(--indigo); text-decoration: underline; text-underline-offset: 3px; }
+
+/* ---------- Liquid plan cards (2026-12-21) ----------
+   Colour fields are pre-blurred radial-gradients on ::before / ::after (no filter, no backdrop-filter).
+   Only transform moves (compositor work, no repaint); loops are 26-36 s and stop for reduced motion.
+   Basic and Marchés stay pale with ink text and ONE moving layer; Pro is deep indigo liquid light with white
+   text and two moving layers. Each moving layer is the card's own box, shrunk (scale < 1) just enough that its
+   drift stays inside the card: no scroll overflow (p1-acceptance "fits viewport") and, as every field reaches
+   full transparency inside the box, no visible cut edge.
+   Contrast floor (measured on rendered frames through the whole loop): every colour stop is chosen so the
+   darkest pale pixel and the lightest Pro pixel still give AA with the text on top. */
+.plan {
+  position: relative; isolation: isolate; overflow: hidden;
+  border: 1px solid transparent;
+  background:
+    linear-gradient(180deg, #FDFDFF, #F7F6FF) padding-box,
+    linear-gradient(155deg, #FFFFFF 0%, #CFCBFF 38%, #D9DAE6 64%, #FFFFFF 100%) border-box;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), 0 1px 2px rgba(14, 14, 20, .04), 0 18px 40px -22px rgba(59, 43, 245, .22);
+}
+.plan::before, .plan::after { content: ""; position: absolute; z-index: -1; inset: 0; pointer-events: none; }
+.plan::before {
+  background:
+    radial-gradient(44% 28% at 32% 22%, rgba(216, 211, 255, .95), rgba(216, 211, 255, .76) 22%, rgba(216, 211, 255, .40) 42%, rgba(216, 211, 255, .11) 58%, rgba(216, 211, 255, 0) 70%),
+    radial-gradient(40% 26% at 68% 66%, rgba(203, 220, 255, .90), rgba(203, 220, 255, .72) 22%, rgba(203, 220, 255, .38) 42%, rgba(203, 220, 255, .11) 58%, rgba(203, 220, 255, 0) 70%);
+  will-change: transform; animation: liquid-a 34s ease-in-out infinite alternate;
+}
+.plan::after {
+  background:
+    radial-gradient(52% 26% at 76% 26%, rgba(200, 236, 230, .80), rgba(200, 236, 230, .64) 22%, rgba(200, 236, 230, .34) 42%, rgba(200, 236, 230, .10) 58%, rgba(200, 236, 230, 0) 70%),
+    radial-gradient(56% 32% at 20% 88%, rgba(216, 211, 255, .85), rgba(216, 211, 255, .68) 22%, rgba(216, 211, 255, .36) 42%, rgba(216, 211, 255, .10) 58%, rgba(216, 211, 255, 0) 70%);
+}
+.plans > .plan:last-child::before { animation-delay: -17s; animation-direction: alternate-reverse; }
+
+/* Pro: the one loud card */
+.plan.plan--pick {
+  color: #fff; border-color: transparent;
+  background:
+    radial-gradient(120% 60% at 50% 0%, rgba(255, 255, 255, .10), rgba(255, 255, 255, 0) 60%) padding-box,
+    linear-gradient(170deg, #1F1670 0%, #160F55 55%, #1C1466 100%) padding-box,
+    linear-gradient(160deg, #C9C4FF 0%, #5B3CF0 30%, #1C1466 62%, #3B2BF5 100%) border-box;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .28), 0 2px 4px rgba(14, 14, 20, .08), 0 28px 60px -24px rgba(59, 43, 245, .65);
+}
+.plan--pick::before {
+  background:
+    radial-gradient(44% 28% at 32% 22%, rgba(59, 43, 245, .95), rgba(59, 43, 245, .76) 22%, rgba(59, 43, 245, .40) 42%, rgba(59, 43, 245, .11) 58%, rgba(59, 43, 245, 0) 70%),
+    radial-gradient(40% 26% at 68% 66%, rgba(91, 60, 240, .85), rgba(91, 60, 240, .68) 22%, rgba(91, 60, 240, .36) 42%, rgba(91, 60, 240, .10) 58%, rgba(91, 60, 240, 0) 70%);
+  animation-duration: 26s;
+}
+.plan--pick::after {
+  background:
+    radial-gradient(38% 22% at 68% 18%, rgba(14, 124, 134, .70), rgba(14, 124, 134, .56) 22%, rgba(14, 124, 134, .29) 42%, rgba(14, 124, 134, .08) 58%, rgba(14, 124, 134, 0) 70%),
+    radial-gradient(42% 24% at 32% 78%, rgba(43, 89, 230, .75), rgba(43, 89, 230, .60) 22%, rgba(43, 89, 230, .32) 42%, rgba(43, 89, 230, .09) 58%, rgba(43, 89, 230, 0) 70%);
+  will-change: transform; animation: liquid-b 32s ease-in-out infinite alternate;
+}
+.plan--pick .plan__pill { background: #fff; color: var(--indigo-press); }
+.plan--pick :is(.plan__who, .plan__bill, .plan__feats, .plan__note) { color: #F1F0FF; }
+.plan--pick :is(.plan__unit, .plan__plus, .plan__caps strong) { color: #fff; }
+.plan--pick :is(.plan__caps .icon, .plan__feats .icon) { color: #E4E2FF; }
+.plan--pick .plan__caps { border-top-color: rgba(255, 255, 255, .22); }
+.plan--pick .plan__btn { background: #fff; color: var(--ink); }
+.plan--pick .plan__btn:hover { background: var(--indigo-100); }
+.plan--pick .plan__btn:active { background: #CFCBFF; }
+.plan--pick :focus-visible { outline-color: #fff; }
+
+@keyframes liquid-a {
+  0% { transform: translate3d(-5%, -4%, 0) scale(.88); }
+  50% { transform: translate3d(4%, 3%, 0) scale(.9); }
+  100% { transform: translate3d(5%, -5%, 0) scale(.86); }
+}
+@keyframes liquid-b {
+  0% { transform: translate3d(4%, 5%, 0) scale(.86); }
+  50% { transform: translate3d(-5%, -3%, 0) scale(.9); }
+  100% { transform: translate3d(-3%, 6%, 0) scale(.84); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .plan::before, .plan::after { animation: none; will-change: auto; }
+}
+@media (forced-colors: active) {
+  .plan::before, .plan::after { display: none; }
+  .plan { border-color: CanvasText; }
+}
