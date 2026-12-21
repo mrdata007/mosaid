@@ -3,8 +3,9 @@
    hidden attribute, so the form showed while sign-up was OFF). */
 [hidden] { display: none !important; }
 .signup-form[hidden], #signup-form[hidden] { display: none !important; }
-.signup-cgu { display: flex; align-items: flex-start; gap: 10px; font-size: 14px; line-height: 1.45; cursor: pointer; }
-.signup-cgu input[type="checkbox"] { inline-size: 20px; block-size: 20px; flex: 0 0 auto; margin-block-start: 2px; accent-color: #3B2BF5; }
+.signup-cgu { display: flex; align-items: center; gap: 10px; min-block-size: 44px; font-size: 14px; line-height: 1.45; cursor: pointer; }
+.signup-cgu input[type="checkbox"] { position: relative; inline-size: 20px; block-size: 20px; flex: 0 0 auto; accent-color: #3B2BF5; }
+.signup-cgu input[type="checkbox"]::after { content: ""; position: absolute; inset: -12px; }
 .signup-box { background: #fff; border: 1px solid #DADBE6; border-radius: 16px; padding: 24px; margin-block-start: 16px; }
 .signup-box h1 { margin-block-end: 10px; }
 .signup-box p { margin-block-end: 16px; }
@@ -33,7 +34,8 @@
 .signup-plan > legend { padding: 0; margin-block-end: 6px; }
 .signup-plan__card { display: grid; grid-template-columns: auto 1fr; column-gap: 12px; row-gap: 2px; align-items: start;
   min-block-size: 44px; padding: 12px 14px; border: 1px solid #DADBE6; border-radius: 12px; background: #fff; cursor: pointer; }
-.signup-plan__card input[type="radio"] { inline-size: 20px; block-size: 20px; margin: 2px 0 0; accent-color: #3B2BF5; grid-row: 1 / span 2; }
+.signup-plan__card input[type="radio"] { position: relative; inline-size: 20px; block-size: 20px; margin: 2px 0 0; accent-color: #3B2BF5; grid-row: 1 / span 2; }
+.signup-plan__card input[type="radio"]::after { content: ""; position: absolute; inset: -12px; }
 .signup-plan__top { grid-column: 2; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: 12px; }
 .signup-plan__name { font-weight: 700; font-size: 16px; }
 .signup-plan__price { font-size: 14px; color: #33354A; white-space: nowrap; }
