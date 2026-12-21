@@ -202,3 +202,75 @@ html:lang(ar) .plan__num, html:lang(ar) .plan__num bdi { font-family: var(--head
   .bill__tag { padding-inline: 6px; }
 }
 .cmp tbody th[scope="row"] a { display: inline-block; min-height: 24px; padding-block: 3px; color: var(--indigo); text-decoration: underline; text-underline-offset: 3px; }
+
+/* ---------- Liquid plan cards (2026-12-21) ----------
+   Colour fields are pre-blurred radial-gradients on ::before / ::after (no filter, no backdrop-filter).
+   Only transform moves (compositor work, no repaint); loops are 26-36 s and stop for reduced motion.
+   Basic and Marchés stay pale pearl with ONE moving layer; Pro is a richer lavender-violet with an indigo edge
+   and two moving layers. All three keep ink text and the site's own buttons. Each moving layer is the card's own box, shrunk (scale < 1) just enough that its
+   drift stays inside the card: no scroll overflow (p1-acceptance "fits viewport") and, as every field reaches
+   full transparency inside the box, no visible cut edge.
+   Contrast floor (measured on rendered frames through the whole loop): every colour stop is chosen so the
+   darkest pale pixel and the lightest Pro pixel still give AA with the text on top. */
+.plan {
+  position: relative; isolation: isolate; overflow: hidden;
+  border: 1px solid transparent;
+  background:
+    linear-gradient(180deg, #FDFDFF, #F7F6FF) padding-box,
+    linear-gradient(155deg, #FFFFFF 0%, #CFCBFF 38%, #D9DAE6 64%, #FFFFFF 100%) border-box;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .9), 0 1px 2px rgba(14, 14, 20, .04), 0 18px 40px -22px rgba(59, 43, 245, .22);
+}
+.plan::before, .plan::after { content: ""; position: absolute; z-index: -1; inset: 0; pointer-events: none; }
+.plan::before {
+  background:
+    radial-gradient(44% 28% at 32% 22%, rgba(216, 211, 255, .95), rgba(216, 211, 255, .76) 22%, rgba(216, 211, 255, .40) 42%, rgba(216, 211, 255, .11) 58%, rgba(216, 211, 255, 0) 70%),
+    radial-gradient(40% 26% at 68% 66%, rgba(203, 220, 255, .90), rgba(203, 220, 255, .72) 22%, rgba(203, 220, 255, .38) 42%, rgba(203, 220, 255, .11) 58%, rgba(203, 220, 255, 0) 70%);
+  will-change: transform; animation: liquid-a 34s ease-in-out infinite alternate;
+}
+.plan::after {
+  background:
+    radial-gradient(52% 26% at 76% 26%, rgba(200, 236, 230, .80), rgba(200, 236, 230, .64) 22%, rgba(200, 236, 230, .34) 42%, rgba(200, 236, 230, .10) 58%, rgba(200, 236, 230, 0) 70%),
+    radial-gradient(56% 32% at 20% 88%, rgba(216, 211, 255, .85), rgba(216, 211, 255, .68) 22%, rgba(216, 211, 255, .36) 42%, rgba(216, 211, 255, .10) 58%, rgba(216, 211, 255, 0) 70%);
+}
+.plans > .plan:last-child::before { animation-delay: -17s; animation-direction: alternate-reverse; }
+
+/* Pro: the one richer card, still light. Ink text and the indigo button stay as on the rest of the site.
+   Its fields are deeper lavender-violet; the floor is text-2 (#3E4052) >= 4.5 on the darkest frame. */
+.plan.plan--pick {
+  border-color: transparent;
+  background:
+    radial-gradient(120% 40% at 50% 0%, rgba(255, 255, 255, .55), rgba(255, 255, 255, 0) 60%) padding-box,
+    linear-gradient(175deg, #EFECFF 0%, #E4DFFF 55%, #E9E4FF 100%) padding-box,
+    linear-gradient(160deg, #8F84FA 0%, #3B2BF5 30%, #6A5CF7 62%, #3B2BF5 100%) border-box;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .95), 0 0 0 1px var(--indigo), 0 2px 4px rgba(14, 14, 20, .05), 0 26px 56px -24px rgba(59, 43, 245, .5);
+}
+.plan--pick::before {
+  background:
+    radial-gradient(64% 30% at 50% 24%, rgba(194, 182, 255, .95), rgba(194, 182, 255, .76) 22%, rgba(194, 182, 255, .40) 42%, rgba(194, 182, 255, .11) 58%, rgba(194, 182, 255, 0) 70%),
+    radial-gradient(60% 28% at 50% 72%, rgba(191, 200, 255, .95), rgba(191, 200, 255, .76) 22%, rgba(191, 200, 255, .40) 42%, rgba(191, 200, 255, .11) 58%, rgba(191, 200, 255, 0) 70%);
+  animation-duration: 26s;
+}
+.plan--pick::after {
+  background:
+    radial-gradient(50% 22% at 36% 46%, rgba(220, 198, 255, .90), rgba(220, 198, 255, .72) 22%, rgba(220, 198, 255, .38) 42%, rgba(220, 198, 255, .11) 58%, rgba(220, 198, 255, 0) 70%),
+    radial-gradient(46% 20% at 62% 84%, rgba(194, 182, 255, .85), rgba(194, 182, 255, .68) 22%, rgba(194, 182, 255, .36) 42%, rgba(194, 182, 255, .10) 58%, rgba(194, 182, 255, 0) 70%);
+  will-change: transform; animation: liquid-b 32s ease-in-out infinite alternate;
+}
+
+@keyframes liquid-a {
+  0% { transform: translate3d(-5%, -4%, 0) scale(.88); }
+  50% { transform: translate3d(4%, 3%, 0) scale(.9); }
+  100% { transform: translate3d(5%, -5%, 0) scale(.86); }
+}
+@keyframes liquid-b {
+  0% { transform: translate3d(4%, 5%, 0) scale(.86); }
+  50% { transform: translate3d(-5%, -3%, 0) scale(.9); }
+  100% { transform: translate3d(-3%, 6%, 0) scale(.84); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .plan::before, .plan::after { animation: none; will-change: auto; }
+}
+@media (forced-colors: active) {
+  .plan::before, .plan::after { display: none; }
+  .plan { border-color: CanvasText; }
+}
