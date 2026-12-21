@@ -10,24 +10,7 @@
 
 ALTER TABLE auth.self_signups ALTER COLUMN ice DROP NOT NULL;
 
-DO $$
-DECLARE
-  r record;
-BEGIN
-  FOR r IN
-    SELECT c.conname
-      FROM pg_constraint c
-      JOIN pg_class t ON t.oid = c.conrelid
-      JOIN pg_namespace n ON n.oid = t.relnamespace
-     WHERE n.nspname = 'auth'
-       AND t.relname = 'self_signups'
-       AND c.contype = 'c'
-       AND pg_get_constraintdef(c.oid) ILIKE '%ice%'
-  LOOP
-    EXECUTE format('ALTER TABLE auth.self_signups DROP CONSTRAINT %I', r.conname);
-  END LOOP;
-END
-$$;
+ALTER TABLE auth.self_signups DROP CONSTRAINT IF EXISTS self_signups_ice_check;
 
 ALTER TABLE auth.self_signups
   ADD CONSTRAINT self_signups_ice_check CHECK (ice IS NULL OR ice ~ '^[0-9]{15}$');
