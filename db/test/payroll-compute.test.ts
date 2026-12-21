@@ -418,10 +418,10 @@ describe('Fable review fixes (M1, S1–S7)', () => {
     await expect(raw(inputs, null)).rejects.toThrow(/parameter_missing/);
     await expect(raw(inputs, 'null')).rejects.toThrow(/parameter_missing/);
     await expect(raw(inputs, '{}')).rejects.toThrow(/parameter_missing/);
-    // what the C4 caller will build for a month with no legal_parameters rows (e.g. January 2027 before LF 2027)
+    // what the C4 caller will build for a month with no legal_parameters rows (e.g. January 2028)
     const [row] = await t.asAdmin((q) => q<{ p: Json | null }>(
       `SELECT jsonb_object_agg(code, value) AS p FROM legal_parameters
-        WHERE code LIKE 'payroll.%' AND daterange(valid_from, valid_to, '[]') @> DATE '2027-01-31'`));
+        WHERE code LIKE 'payroll.%' AND daterange(valid_from, valid_to, '[]') @> DATE '2028-01-31'`));
     expect(row!.p).toBeNull();
     await expect(raw(inputs, null)).rejects.toThrow(/parameter_missing/);
     await expect(raw(null, JSON.stringify(params2026))).rejects.toThrow(/payroll_input_invalid/);
@@ -839,7 +839,7 @@ describe('D3 / D4 / D2: CIMR products, exempt allowances, health insurance, refu
     const [row] = await t.asAdmin((q) => q<{ n: number; signed: number }>(
       `SELECT count(*)::int AS n, count(s.code)::int + count(p.verified_at)::int AS signed
          FROM legal_parameters p LEFT JOIN legal_parameter_signoffs s ON s.code = p.code AND s.valid_from = p.valid_from
-        WHERE p.code = 'payroll.exempt_allowances'`));
+        WHERE p.code = 'payroll.exempt_allowances' AND p.valid_from = '2026-01-01'`));
     expect(row).toEqual({ n: 1, signed: 0 });
     const { ['payroll.exempt_allowances']: _ceilings, ...without } = params2026;
     await expect(compute(g7({ variables: [{ rubric: 'indemnite_transport', amount_centimes: 80000, in_cnss_base: false, in_ir_base: false,

@@ -37,7 +37,7 @@ import { dateText, parseMoney } from '../../views/form/parse';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
 import { InfoHint } from '../../views/info/InfoHint';
 import { useEventFor, useWrite } from './fill';
-import { casablancaToday, cinOf, fileNameOf, occRefusalOf, previewOf, rateDayOf, ratePercent, yearOf, type OccRefusal } from './occasional-logic';
+import { casablancaToday, cinOf, fileNameOf, occasionalRateKey, occRefusalOf, previewOf, rateDayOf, ratePercent, yearOf, type OccRefusal } from './occasional-logic';
 import { Shape, type Status } from '../../mosaid/Shape';
 import { AmountRow, BigMoney, Chip } from './ui';
 import './paie.css';
@@ -582,7 +582,7 @@ function YearList() {
   } else if (rate.data) {
     rateLine = (
       <p className="o-pa-occ-rate">
-        {t('occ.rate', { year, rate: ratePercent(rate.data.rateBp) })}
+        {t(occasionalRateKey(year), { year, rate: ratePercent(rate.data.rateBp) })}
         {!rate.data.verified && <Chip tone="warning">{t('occ.rateUnsigned')}</Chip>}
       </p>
     );

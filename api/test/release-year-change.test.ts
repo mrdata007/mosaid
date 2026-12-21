@@ -51,8 +51,8 @@ it('a December company issues both sides of New Year, reports each VAT month and
     // The legal tables are append-only in service. Build this omission solely in this new test DB.
     await t.asAdmin(async q => {
       await q("SET LOCAL session_replication_role = replica");
-      await q("DELETE FROM legal_parameter_signoffs WHERE code = 'payroll.smig' AND valid_from >= DATE '2027-01-01'");
-      await q("DELETE FROM legal_parameters WHERE code = 'payroll.smig' AND valid_from >= DATE '2027-01-01'");
+      await q("DELETE FROM legal_parameter_signoffs WHERE code LIKE 'payroll.%' AND valid_from >= DATE '2027-01-01'");
+      await q("DELETE FROM legal_parameters WHERE code LIKE 'payroll.%' AND valid_from >= DATE '2027-01-01'");
     });
     await op('company.set_payroll_enabled', owner, { on: true });
     const run = await op<{ id: string }>('payroll.run_open', rh, { clientEventId: randomUUID(), year: 2027, month: 1 });
