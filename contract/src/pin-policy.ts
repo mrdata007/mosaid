@@ -3,7 +3,9 @@
 // never opens an op to a connector by accident). Never remove a name; a new PIN op does not need to be added (its
 // stepUp / pinGate already refuses it), but may be.
 // 142 names of the review (section 2) + ai_drafts.accept_transfer (added on main after the review, 1310; KEEP)
-// + payments.endorse (1485, AMOUNT: a received paper handed to a supplier is a supplier payment).
+// + payments.endorse (1485, AMOUNT: a received paper handed to a supplier is a supplier payment)
+// + stock.post (1594, AMOUNT: a write-off above 5 000 DH at cost; it never asked a PIN before, added so no connector,
+// voice or AI tool ever maps it).
 export const PIN_OPS_FROZEN: ReadonlySet<string> = new Set([
   'cash.create_register', 'cash.set_default_register', 'cash.move', 'cash.count', 'cash.bank_balance_set',
   'attendance.sheet_sign', 'attendance.day_correct', 'devices.revoke', 'enrolments.cancel',
@@ -43,4 +45,6 @@ export const PIN_OPS_FROZEN: ReadonlySet<string> = new Set([
   'payments.endorse',
   // 1485: giving an endorsement back reverses that supplier payment: same gate as endorsing (AMOUNT, supplier-payment line).
   'payments.return_endorsement',
+  // 1594 (Ali 2026-12-21): a stock write-off (negative adjustment) above 5 000 DH at cost (AMOUNT, the stock count line).
+  'stock.post',
 ]);
