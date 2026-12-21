@@ -52,13 +52,13 @@ const custPay = (c: InvoicingCo, method: string, amount: number, on: string, opt
 const suppPay = (c: InvoicingCo, method: string, amount: number, on: string): Promise<string> =>
   val<string>(
     c.as('admin'),
-    `SELECT app.record_supplier_payment($1, $2::app.payment_method, $3, $4::date, '{}'::jsonb, NULL, '[]'::jsonb, NULL, NULL)::text AS v`,
+    `SELECT app.record_supplier_payment_once(gen_random_uuid(), $1, $2::app.payment_method, $3, $4::date, '{}'::jsonb, NULL, '[]'::jsonb)::text AS v`,
     [c.p.supplier, method, amount, on],
   );
 const suppPayI = (c: InvoicingCo, method: string, amount: number, on: string, instr: string): Promise<string> =>
   val<string>(
     c.as('admin'),
-    `SELECT app.record_supplier_payment($1, $2::app.payment_method, $3, $4::date, $5::jsonb, NULL, '[]'::jsonb, NULL, NULL)::text AS v`,
+    `SELECT app.record_supplier_payment_once(gen_random_uuid(), $1, $2::app.payment_method, $3, $4::date, $5::jsonb, NULL, '[]'::jsonb)::text AS v`,
     [c.p.supplier, method, amount, on, instr],
   );
 const setStatusAdmin = (c: InvoicingCo, payment: string, status: string, on: string): Promise<unknown> =>
@@ -73,7 +73,7 @@ const postInv = async (c: InvoicingCo, lines: object[], date: string, customer =
 };
 const createCredit = (c: InvoicingCo, invoice: string, lines: object[], date: string): Promise<string> =>
   val<string>(c.as('office'), 'SELECT app.create_credit_note_once($1, $2, $3::jsonb, $4::date)::text AS v', [randomUUID(), invoice, JSON.stringify(lines), date]);
-const postCredit = (c: InvoicingCo, cn: string): Promise<unknown> => val(c.as('office'), 'SELECT app.post_credit_note($1) AS v', [cn]);
+const postCredit = (c: InvoicingCo, cn: string): Promise<unknown> => val(c.as('office'), 'SELECT app.post_credit_note_once(gen_random_uuid(), $1) AS v', [cn]);
 const lineIds = async (invoice: string): Promise<string[]> =>
   (await rows<{ id: string }>('SELECT id::text FROM invoice_lines WHERE invoice_id = $1 ORDER BY position', [invoice])).map((r) => r.id);
 

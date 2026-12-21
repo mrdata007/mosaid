@@ -74,7 +74,7 @@ const custPay = (c: InvoicingCo, method: string, amount: number, on: string, opt
 const suppPay = (c: InvoicingCo, method: string, amount: number, on: string, opts: { box?: string | null; allocs?: object[]; instr?: string } = {}): Promise<string> =>
   val<string>(
     c.as('admin'),
-    `SELECT app.record_supplier_payment($1, $2::app.payment_method, $3, $4::date, $5::jsonb, $6, $7::jsonb, NULL, NULL)::text AS v`,
+    `SELECT app.record_supplier_payment_once(gen_random_uuid(), $1, $2::app.payment_method, $3, $4::date, $5::jsonb, $6, $7::jsonb)::text AS v`,
     [c.p.supplier, method, amount, on, opts.instr ?? (method === 'cheque' || method === 'lcn' ? instrument() : '{}'), opts.box ?? null, JSON.stringify(opts.allocs ?? [])],
   );
 const setStatus = (c: InvoicingCo, payment: string, status: string, on: string, who: 'office' | 'admin' = 'office'): Promise<unknown> =>
@@ -695,7 +695,7 @@ describe('deductible VAT', () => {
 const suppPayTo = (c: InvoicingCo, supplier: string, doc: string, amount: number, day: string): Promise<string> =>
   val<string>(
     c.as('admin'),
-    `SELECT app.record_supplier_payment($1, 'transfer'::app.payment_method, $2, $3::date, '{}'::jsonb, NULL, $4::jsonb, NULL, NULL)::text AS v`,
+    `SELECT app.record_supplier_payment_once(gen_random_uuid(), $1, 'transfer'::app.payment_method, $2, $3::date, '{}'::jsonb, NULL, $4::jsonb)::text AS v`,
     [supplier, amount, day, JSON.stringify([{ document_id: doc, amount_centimes: amount }])],
   );
 interface Rel {
@@ -848,7 +848,7 @@ describe('sales at 0 %: exemption kinds (D7)', () => {
     ]);
     expect(await rows('SELECT vat_exemption_article, vat_exemption_reference FROM invoice_lines WHERE invoice_id = $1 ORDER BY position', [credit]))
       .toEqual(exemptions.map(({ article, reference }) => ({ vat_exemption_article: article, vat_exemption_reference: reference })));
-    await val<number>(c.as('office'), 'SELECT app.post_credit_note($1) AS v', [credit]);
+    await val<number>(c.as('office'), 'SELECT app.post_credit_note_once(gen_random_uuid(), $1) AS v', [credit]);
     expect(await buckets()).toEqual([15000, 10000, 5000]);
     await expectLedgerClean(t, owner(c));
   });
@@ -925,7 +925,7 @@ describe('sales at 0 %: exemption kinds (D7)', () => {
     const [originalLine] = await invoiceLineIds(historical);
     const credit = await val<string>(c.as('office'), 'SELECT app.create_credit_note($1, $2::jsonb, $3::date) AS v',
       [historical, JSON.stringify([{ invoice_line_id: originalLine, qty: 0.5 }]), '2025-03-11']);
-    const postCredit = () => val(c.as('office'), 'SELECT app.post_credit_note($1) AS v', [credit]);
+    const postCredit = () => val(c.as('office'), 'SELECT app.post_credit_note_once(gen_random_uuid(), $1) AS v', [credit]);
     await expect(postCredit()).rejects.toThrow('vat_exemption_credit_source_required');
     await annotate(historical, randomUUID(), 'REF-TEST-ORIGINAL', owner(c), 'art94_suspension');
     await postCredit();
@@ -969,7 +969,7 @@ describe('sales at 0 %: exemption kinds (D7)', () => {
     const credit = await val<string>(c.as('office'), 'SELECT app.create_credit_note($1,$2::jsonb,$3::date) AS v', [
       invoice, JSON.stringify([{ invoice_line_id: original, qty: 1 }]), '2025-03-11',
     ]);
-    await val(c.as('office'), 'SELECT app.post_credit_note($1) AS v', [credit]);
+    await val(c.as('office'), 'SELECT app.post_credit_note_once(gen_random_uuid(), $1) AS v', [credit]);
     const [reversal] = await invoiceLineIds(credit);
     await expect(annotate(original!, 'art91_without_deduction', 'PAPIER-91')).rejects.toThrow('immutable_row');
     await expect(annotate(reversal!, 'art91_without_deduction', 'PAPIER-91')).rejects.toThrow('vat_exemption_credit_source_required');
@@ -1011,7 +1011,7 @@ describe('sales at 0 %: exemption kinds (D7)', () => {
     await checkIssued(invoice);
     const credit = await val<string>(c.as('office'), 'SELECT app.create_credit_note($1, $2::jsonb, $3::date) AS v',
       [invoice, JSON.stringify([statutory, outside].map(invoice_line_id => ({ invoice_line_id, qty: 0.5 }))), '2025-03-11']);
-    await val(c.as('office'), 'SELECT app.post_credit_note($1) AS v', [credit]);
+    await val(c.as('office'), 'SELECT app.post_credit_note_once(gen_random_uuid(), $1) AS v', [credit]);
     await checkIssued(credit);
     await custPay(c, 'transfer', 25000, '2025-03-12', { allocs: [{ document_id: invoice, amount_centimes: 25000 }] });
     const march = await figs(c, 2025, 3);

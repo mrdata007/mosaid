@@ -163,13 +163,13 @@ it('posted invoices (incl. ledger entry) and pre-0735 drafts/conversions keep 6,
   const ils = await t.asAdmin((q) => q<{ id: string }>('SELECT id::text FROM invoice_lines WHERE invoice_id = $1 ORDER BY position', [posted]));
   const cn1 = await val<string>(owner, 'SELECT app.create_credit_note($1, $2::jsonb)::text AS v', [posted, json([{ invoice_line_id: ils[0]!.id, qty: 1 }])]);
   expect(await header('invoices', cn1)).toEqual([1002, 200, 1202]);
-  await t.asUser(owner, (q) => q('SELECT app.post_credit_note($1)', [cn1]));
+  await t.asUser(owner, (q) => q('SELECT app.post_credit_note_once(gen_random_uuid(), $1)', [cn1]));
 
   const cn2 = await val<string>(owner, 'SELECT app.create_credit_note($1, $2::jsonb)::text AS v', [
     posted, json([{ invoice_line_id: ils[1]!.id, qty: 1 }, { invoice_line_id: ils[2]!.id, qty: 1 }]),
   ]);
   expect(await header('invoices', cn2)).toEqual([2004, 400, 2404]);
-  await t.asUser(owner, (q) => q('SELECT app.post_credit_note($1)', [cn2]));
+  await t.asUser(owner, (q) => q('SELECT app.post_credit_note_once(gen_random_uuid(), $1)', [cn2]));
 
   // 6. A NEW quote -> order -> delivery invoice created after 0735 is 'rate' (6,01 VAT) all along!
   const newQuote = await val<string>(owner, 'SELECT app.create_quote($1, $2::jsonb)::text AS v', [c.p.customer, json(threeItems)]);

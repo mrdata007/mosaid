@@ -224,7 +224,7 @@ describe('POST /v1/sales/send-document', () => {
     const before = mailer.sent.length;
     expect((await send('office', body('invoice', id))).statusCode).toBe(409);
     expect(mailer.sent).toHaveLength(before);
-    await t.asUser(C.as('office'), (q) => q('SELECT app.post_credit_note($1)', [id]));
+    await t.asUser(C.as('office'), (q) => q('SELECT app.post_credit_note_once(gen_random_uuid(), $1)', [id]));
     expect((await send('office', body('invoice', id))).statusCode).toBe(200);
     expect((await send('office', body('invoice', id))).statusCode).toBe(409);
     expect(mailer.sent).toHaveLength(before + 1);

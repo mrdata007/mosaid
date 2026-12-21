@@ -82,7 +82,7 @@ async function creditNote(c: InvoicingCo, inv: string, qty: number, date: string
   ]);
 }
 
-const postCredit = (c: InvoicingCo, cn: string): Promise<unknown> => t.asUser(c.as('office'), (q) => q('SELECT app.post_credit_note($1)', [cn]));
+const postCredit = (c: InvoicingCo, cn: string): Promise<unknown> => t.asUser(c.as('office'), (q) => q('SELECT app.post_credit_note_once(gen_random_uuid(), $1)', [cn]));
 
 interface PayOpts {
   instrument?: object;
@@ -97,7 +97,7 @@ const payIn = (c: UserCtx, customer: string, method: string, amount: number, on:
 const payOut = (c: UserCtx, supplier: string, method: string, amount: number, on: string, o: PayOpts = {}): Promise<string> =>
   val<string>(
     c,
-    'SELECT app.record_supplier_payment($1, $2::app.payment_method, $3, $4::date, $5::jsonb, NULL, $6::jsonb)::text AS v',
+    'SELECT app.record_supplier_payment_once(gen_random_uuid(), $1, $2::app.payment_method, $3, $4::date, $5::jsonb, NULL, $6::jsonb)::text AS v',
     [supplier, method, amount, on, JSON.stringify(o.instrument ?? {}), JSON.stringify(o.allocations ?? [])],
   );
 

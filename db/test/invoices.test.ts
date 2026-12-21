@@ -77,7 +77,11 @@ const lineIds = async (invoice: string): Promise<string[]> =>
 const createCredit = (c: InvoicingCo, invoice: string, lines: object[]): Promise<string> =>
   val<string>(c.as('office'), 'SELECT app.create_credit_note($1, $2::jsonb)::text AS v', [invoice, JSON.stringify(lines)]);
 
-const postCredit = (c: InvoicingCo, cn: string): Promise<number> => val<number>(c.as('office'), 'SELECT app.post_credit_note($1) AS v', [cn]);
+const postCredit = (c: InvoicingCo, cn: string): Promise<number> => t.asUser(c.as('office'), async (q) => {
+    // 1593: the body is no longer callable by app_user; the wrapper returns the id, the number is read back.
+    await q('SELECT app.post_credit_note_once(gen_random_uuid(), $1)', [cn]);
+    return (await q<{ v: number }>('SELECT number AS v FROM public.invoices WHERE id = $1', [cn]))[0]!.v;
+  });
 
 describe('immutability and arithmetic', () => {
   let c: InvoicingCo;

@@ -69,7 +69,7 @@ it('guards later allocations, including a cheque with the same physical number a
   const input = draft(await book('cheque'), bill, 100000);
   const allocation = { document_id: bill, amount_centimes: 100000, fiscal: { gross_centimes: 120000, certificate_ref: 'Essai RAS' } };
   const paper = await runId(save, [{ ...input, allocations: [allocation] }]);
-  const payment = await runId("SELECT app.record_supplier_payment($1,'cheque',100000,app.today(),$2) AS id",
+  const payment = await runId("SELECT app.record_supplier_payment_once(gen_random_uuid(), $1, 'cheque', 100000, app.today(), $2, NULL, '[]'::jsonb) AS id",
     [company.p.supplier, { number: '0000400' }]);
   const event = randomUUID();
   const fiscal = "SELECT app.allocate_payment_once($1,'out',$2,$3,100000,$4::jsonb) AS id";
@@ -89,7 +89,7 @@ it('lets the linked handover settle its own line while another paper still holds
   const cheque = await book('cheque');
   const paper = await runId(save, [draft(cheque, bill, 30000)]);
   await runId(save, [draft(cheque, bill, 20000)]);
-  const payment = await runId("SELECT app.record_supplier_payment($1,'cheque',30000,app.today(),$2) AS id",
+  const payment = await runId("SELECT app.record_supplier_payment_once(gen_random_uuid(), $1, 'cheque', 30000, app.today(), $2, NULL, '[]'::jsonb) AS id",
     [company.p.supplier, { number: '0000400' }]);
   // This FK is set by the issuer inside the handover transaction. Company users cannot write it.
   await expect(db.asUser(company.as('finance'), q => q('UPDATE issued_instruments SET payment_id=$1 WHERE id=$2', [payment,paper])))

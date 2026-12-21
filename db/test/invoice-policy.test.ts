@@ -328,7 +328,7 @@ describe('credit notes: only posted ones lower "invoiced"', () => {
     ]);
     expect(await figures(o.lines[0]!)).toMatchObject({ invoiced: '3.000', to_invoice: '0.000' });
     await expect(draft(o, [chair(o.lines[0]!, 1)])).rejects.toThrow('over_invoiced');
-    await t.asUser(c.as('office'), (q) => q('SELECT app.post_credit_note($1)', [cn]));
+    await t.asUser(c.as('office'), (q) => q('SELECT app.post_credit_note_once(gen_random_uuid(), $1)', [cn]));
     expect(await figures(o.lines[0]!)).toMatchObject({ invoiced: '2.000', to_invoice: '1.000' });
     await draft(o, [chair(o.lines[0]!, 1)]);
     await expect(draft(o, [chair(o.lines[0]!, 1)])).rejects.toThrow('over_invoiced');

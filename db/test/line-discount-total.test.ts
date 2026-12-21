@@ -215,10 +215,10 @@ describe('0717 invoices carry the discount', () => {
     // round(1 x 420 x 0,94) = round(394,8) = 395
     expect(await header('invoices', a)).toEqual([395, 79, 474]);
     expect(await discountOf(a)).toEqual([{ l: '420', d: 600 }]);
-    await t.asUser(c.as('owner'), (q) => q('SELECT app.post_credit_note($1)', [a]));
+    await t.asUser(c.as('owner'), (q) => q('SELECT app.post_credit_note_once(gen_random_uuid(), $1)', [a]));
     const b = await credit(3);
     expect(await header('invoices', b)).toEqual([1579 - 395, 316 - 79, 1895 - 474]);
-    await t.asUser(c.as('owner'), (q) => q('SELECT app.post_credit_note($1)', [b]));
+    await t.asUser(c.as('owner'), (q) => q('SELECT app.post_credit_note_once(gen_random_uuid(), $1)', [b]));
   });
 
   it('cancelling a credit-note draft re-prices the other draft by the new rule', async () => {
@@ -257,7 +257,7 @@ describe('0717 credit notes on new-rule lines: TTC mode and a fractional quantit
   }
   const creditOf = (co: InvoicingCo, inv: string, il: string, qty: number) =>
     val<string>(co.as('owner'), 'SELECT app.create_credit_note($1, $2::jsonb)::text AS v', [inv, json([{ invoice_line_id: il, qty }])]);
-  const post = (co: InvoicingCo, cn: string) => t.asUser(co.as('owner'), (q) => q('SELECT app.post_credit_note($1)', [cn]));
+  const post = (co: InvoicingCo, cn: string) => t.asUser(co.as('owner'), (q) => q('SELECT app.post_credit_note_once(gen_random_uuid(), $1)', [cn]));
 
   it('TTC: 4 x 4,20 TTC at 6 % (13,16 / 2,63 / 15,79); credit 1 then 3 -> the two sum exactly to the line', async () => {
     const { inv, il } = await postedFromOrder(ttc, disc(ttc, 4, 420));

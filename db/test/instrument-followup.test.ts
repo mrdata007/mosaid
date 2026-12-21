@@ -40,7 +40,7 @@ const payIn = (method: string, amount: number, on: string, instrument: object) =
 const payOut = (method: string, amount: number, on: string, instrument: object) =>
   val<string>(
     c.as('finance'),
-    'SELECT app.record_supplier_payment($1, $2::app.payment_method, $3, $4::date, $5::jsonb, NULL, $6::jsonb)::text AS v',
+    'SELECT app.record_supplier_payment_once(gen_random_uuid(), $1, $2::app.payment_method, $3, $4::date, $5::jsonb, NULL, $6::jsonb)::text AS v',
     [c.p.supplier, method, amount, on, JSON.stringify(instrument), '[]'],
   );
 type Row = { payment_id: string; amount_centimes: string; bank_account_id: string | null; deposited_on: string | null; status: string };

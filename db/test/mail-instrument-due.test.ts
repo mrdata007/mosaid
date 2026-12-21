@@ -44,7 +44,7 @@ const payIn = (c: InvoicingCo, method: string, amount: number, no: string, due?:
     c.p.customer, method, amount, '2026-09-01', JSON.stringify(instr(no, due)), '[]',
   ]);
 const payOut = (c: InvoicingCo, amount: number, no: string, due: string) =>
-  val<string>(c.as('finance'), 'SELECT app.record_supplier_payment($1, $2::app.payment_method, $3, $4::date, $5::jsonb, NULL, $6::jsonb)::text AS v', [
+  val<string>(c.as('finance'), 'SELECT app.record_supplier_payment_once(gen_random_uuid(), $1, $2::app.payment_method, $3, $4::date, $5::jsonb, NULL, $6::jsonb)::text AS v', [
     c.p.supplier, 'cheque', amount, '2026-09-01', JSON.stringify(instr(no, due)), '[]',
   ]);
 const status = (c: InvoicingCo, id: string, s: string) =>

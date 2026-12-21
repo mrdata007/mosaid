@@ -203,7 +203,7 @@ describe('§2 customers.list counters and clock', () => {
     const cn = (
       await t.asUser(C.as('office'), (q) => q<{ v: string }>('SELECT app.create_credit_note($1, $2::jsonb)::text AS v', [second, JSON.stringify([{ invoice_line_id: line, qty: 1 }])]))
     )[0]!.v;
-    await t.asUser(C.as('office'), (q) => q('SELECT app.post_credit_note($1)', [cn]));
+    await t.asUser(C.as('office'), (q) => q('SELECT app.post_credit_note_once(gen_random_uuid(), $1)', [cn]));
     // Company B: orders and an invoice on its own customer must never show in C.
     await newOrder(B, B.p.customer);
   });

@@ -375,7 +375,7 @@ async function creditOneChair(c: InvoicingCo, inv: string, date: string): Promis
     JSON.stringify([{ invoice_line_id: line, qty: 1 }]),
     date,
   ]);
-  await t.asUser(c.as('office'), (q) => q('SELECT app.post_credit_note($1)', [cn]));
+  await t.asUser(c.as('office'), (q) => q('SELECT app.post_credit_note_once(gen_random_uuid(), $1)', [cn]));
 }
 
 describe('a VAT month never changes after the fact [Verify accountant]', () => {

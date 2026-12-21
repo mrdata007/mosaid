@@ -92,7 +92,7 @@ beforeAll(async () => {
     inv,
     JSON.stringify([{ invoice_line_id: line, qty: 1 }]),
   ]);
-  await t.asUser(office, (q) => q('SELECT app.post_credit_note($1)', [cn]));
+  await t.asUser(office, (q) => q('SELECT app.post_credit_note_once(gen_random_uuid(), $1)', [cn]));
   await pay(5000, '2025-03-25');
   const sinv = await val<string>(admin, `SELECT app.propose_supplier_invoice($1, 'test/f.jpg', NULL, $2::jsonb, $3::jsonb)::text AS v`, [
     crypto.randomUUID(),
@@ -101,7 +101,7 @@ beforeAll(async () => {
   ]);
   await t.asUser(admin, (q) => q('SELECT app.confirm_supplier_invoice($1)', [sinv]));
   await t.asUser(admin, (q) =>
-    q(`SELECT app.record_supplier_payment($1, 'transfer', 60000, '2025-03-28', '{}'::jsonb, NULL, $2::jsonb)`, [
+    q(`SELECT app.record_supplier_payment_once(gen_random_uuid(), $1, 'transfer', 60000, '2025-03-28', '{}'::jsonb, NULL, $2::jsonb)`, [
       c.p.supplier,
       JSON.stringify([{ document_id: sinv, amount_centimes: 60000 }]),
     ]),

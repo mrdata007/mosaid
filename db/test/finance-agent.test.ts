@@ -324,7 +324,7 @@ describe('0709 Nightly alert rules A1-A6, exclusions, dedupe, cap 10, mutes, per
 
     // 3. A3_cash_limit: cash supplier payment of 6 000 DH (> 5 000 DH/day limit) on yday
     await t.asUser(wCtx, (q) =>
-      q(`SELECT app.record_supplier_payment($1, 'cash', 600000, $2::date, '{}'::jsonb, $3, '[]'::jsonb, NULL, NULL)`, [
+      q(`SELECT app.record_supplier_payment_once(gen_random_uuid(), $1, 'cash', 600000, $2::date, '{}'::jsonb, $3, '[]'::jsonb)`, [
         cPtn.supplier,
         yday,
         regId,
@@ -575,7 +575,7 @@ describe('0709 Nightly alert rules A1-A6, exclusions, dedupe, cap 10, mutes, per
     const offReg = (await t.asUser(offCtx, (q) => q<{ id: string }>(`SELECT app.create_cash_register('Caisse', NULL)::text AS id`)))[0]!.id;
     await t.asUser(offCtx, (q) => q(`SELECT app.post_cash_movement($1, 'opening', 2000000, $2::date, 'init')`, [offReg, yday]));
     await t.asUser(offCtx, (q) =>
-      q(`SELECT app.record_supplier_payment($1, 'cash', 700000, $2::date, '{}'::jsonb, $3, '[]'::jsonb, NULL, NULL)`, [
+      q(`SELECT app.record_supplier_payment_once(gen_random_uuid(), $1, 'cash', 700000, $2::date, '{}'::jsonb, $3, '[]'::jsonb)`, [
         offPtn.supplier,
         yday,
         offReg,
@@ -753,7 +753,7 @@ describe('0709 Nightly alert rules A1-A6, exclusions, dedupe, cap 10, mutes, per
     ];
     for (const [d, amt] of days26k) {
       await t.asUser(oCtx, (q) =>
-        q(`SELECT app.record_supplier_payment($1, 'cash', $2::bigint, $3::date, '{}'::jsonb, $4, '[]'::jsonb, NULL, NULL)`, [ptn.supplier, amt, d, reg]),
+        q(`SELECT app.record_supplier_payment_once(gen_random_uuid(), $1, 'cash', $2::bigint, $3::date, '{}'::jsonb, $4, '[]'::jsonb)`, [ptn.supplier, amt, d, reg]),
       );
     }
     await t.asAdmin(async (q) => {
@@ -775,7 +775,7 @@ describe('0709 Nightly alert rules A1-A6, exclusions, dedupe, cap 10, mutes, per
     for (const d of ['2026-10-15', '2026-10-16', '2026-10-17', '2026-10-18', '2026-10-19', '2026-10-20']) {
       const pid = (
         await t.asUser(oCtx, (q) =>
-          q<{ id: string }>(`SELECT app.record_supplier_payment($1, 'cash', 500000, $2::date, '{}'::jsonb, $3, '[]'::jsonb, NULL, NULL)::text AS id`, [ptn.supplier, d, reg]),
+          q<{ id: string }>(`SELECT app.record_supplier_payment_once(gen_random_uuid(), $1, 'cash', 500000, $2::date, '{}'::jsonb, $3, '[]'::jsonb)::text AS id`, [ptn.supplier, d, reg]),
         )
       )[0]!.id;
       extraPayIds.push(pid);
@@ -919,12 +919,12 @@ describe('0709 Nightly alert rules A1-A6, exclusions, dedupe, cap 10, mutes, per
     //    Payment of 200_000 (<= 408_000) MUST NOT fire A5_supplier; payment of 600_000 (> 408_000) MUST fire A5_supplier!
     const smallSupPay = (
       await t.asUser(oCtx, (q) =>
-        q<{ id: string }>(`SELECT app.record_supplier_payment($1, 'transfer', 200000, $2::date, '{}'::jsonb, NULL, '[]'::jsonb, NULL, NULL)::text AS id`, [ptn.supplier, yday]),
+        q<{ id: string }>(`SELECT app.record_supplier_payment_once(gen_random_uuid(), $1, 'transfer', 200000, $2::date, '{}'::jsonb, NULL, '[]'::jsonb)::text AS id`, [ptn.supplier, yday]),
       )
     )[0]!.id;
     const bigSupPay = (
       await t.asUser(oCtx, (q) =>
-        q<{ id: string }>(`SELECT app.record_supplier_payment($1, 'transfer', 600000, $2::date, '{}'::jsonb, NULL, '[]'::jsonb, NULL, NULL)::text AS id`, [ptn.supplier, yday]),
+        q<{ id: string }>(`SELECT app.record_supplier_payment_once(gen_random_uuid(), $1, 'transfer', 600000, $2::date, '{}'::jsonb, NULL, '[]'::jsonb)::text AS id`, [ptn.supplier, yday]),
       )
     )[0]!.id;
 
