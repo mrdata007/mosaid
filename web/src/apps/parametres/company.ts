@@ -6,11 +6,12 @@
 // check, needed before invoicing live), the banner and the toast say so. No client event: the same values again
 // change nothing (replay-safe by value).
 import { companyLegalGet, companySetLegalDetails, LEGAL_FORMS, LEGAL_ID_KINDS, meCompany, type LegalIdKind, type OpOutput } from '@erp/contract';
-import { useMemo } from 'react';
+import { createElement, useMemo } from 'react';
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import { legalIdWarningText } from '../../i18n/legal-id-text';
 import type { FieldDef, FormDef, Option } from '../../views/form/types';
+import { SelfApproveNotice } from '../../views/form/SelfApproveNotice';
 import { defineLocalList, type ColumnDef } from '../../views/list/types';
 import type { LabelKey } from '../registry';
 import { CompanyMetadata } from './company-metadata';
@@ -112,6 +113,15 @@ const field = (id: keyof LegalDraft, extra: Partial<F> = {}): F => ({
 /** A blocking key no field draws (views/form/widgets.tsx): the save is refused, the field's own line says why. */
 const blockKey = (field: string) => `${field}!`;
 
+function CompanyLegalSelfApproveNotice({ rec }: { rec: CompanyRecord }) {
+  return createElement(SelfApproveNotice, {
+    subjectType: 'company_legal',
+    subjectId: rec.id,
+    checkStatus: rec.legal.checkStatus,
+    expectedRev: rec.legal.legalRev,
+  });
+}
+
 export const COMPANY_FORM: FormDef<CompanyRecord, LegalDraft> = {
   key: 'parametres.companies.form',
   createStub: true,
@@ -139,6 +149,7 @@ export const COMPANY_FORM: FormDef<CompanyRecord, LegalDraft> = {
   extraSteps: [],
   actions: () => [],
   banner: legalBanner,
+  notice: CompanyLegalSelfApproveNotice,
   photo: () => null,
   left: [
     field('legalName'),

@@ -51,6 +51,8 @@ export const meCompany = defineOp({
     invoiceNumberFormat: z.string(),
     /** The caller holds the owner role: only then show the owner switches (invoicing live, number format). */
     isOwner: z.boolean(),
+    /** S2: owner holds text.check and no other active non-shop member holds text.check (four-eyes preserved). */
+    soleChecker: z.boolean().optional(),
     /** 0175: the construction pack (Chantiers, Pointage, site stores, Marchés) is on. */
     constructionPack: z.boolean(),
     /**

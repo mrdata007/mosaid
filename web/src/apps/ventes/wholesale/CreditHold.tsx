@@ -15,6 +15,7 @@ import { i18n } from '../../../i18n';
 import { Shape } from '../../../mosaid/Shape';
 import { useLabel, usePermissions } from '../../../shell/context';
 import { Dialog } from '../../../views/dialog/Dialog';
+import { SelfApproveNotice } from '../../../views/form/SelfApproveNotice';
 import { useToast } from '../../../views/states/states';
 import type { LabelKey } from '../../registry';
 import './credit.css';
@@ -194,14 +195,18 @@ export function CreditHoldDialog({ customerId, onHold, onClose }: { customerId: 
  * Customer form notice: the red "Bloqué (crédit)" strip with the reason, since when and who; "Débloquer" for
  * credit.manage. Not on hold: nothing (Bloquer le client is in the gear menu).
  */
-export function CustomerHoldNotice({ rec }: { rec: { id: string } }) {
+export function CustomerHoldNotice({ rec }: { rec: { id: string; checkStatus?: string } }) {
   const label = useLabel();
   const canManage = usePermissions().has('credit.manage');
   const q = useCreditHold(rec.id);
   const [lifting, setLifting] = useState(false);
-  if (!q.data?.onHold) return null;
+  const selfApprove = rec.checkStatus === 'waiting'
+    ? <SelfApproveNotice subjectType="customer" subjectId={rec.id} checkStatus={rec.checkStatus} />
+    : null;
+  if (!q.data?.onHold) return selfApprove;
   return (
     <>
+      {selfApprove}
       <HoldStrip hold={q.data} lead={<HoldBadge />}>
         {canManage && (
           <button type="button" className="o-btn o-btn--secondary o-credit-hold__lift" onClick={() => setLifting(true)}>

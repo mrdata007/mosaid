@@ -771,3 +771,11 @@ it('filters the original by supplier before the 30-row limit and recovers from a
   expect(await dialog.findByRole('option', { name: 'X' })).toHaveValue(original.id);
   expect(calls('bills.list').at(-1)?.input).toMatchObject({ supplierId: credit.supplierId, limit: 30 });
 });
+
+it('A3: creating a new supplier shows "Fournisseur créé." (not "Client créé.")', async () => {
+  const { user } = renderAt('/a/comptabilite/fournisseurs/new');
+  await user.type(await screen.findByRole('textbox', { name: 'Nom' }), 'Acier Maghreb');
+  await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+  expect(await screen.findByText(/Fournisseur créé/)).toBeInTheDocument();
+  expect(screen.queryByText(/Client créé/)).toBeNull();
+});
