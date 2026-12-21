@@ -22,7 +22,7 @@ import { unitSaveInput, type Unit } from '../configuration';
 import { unitsServer } from '../configuration.fixtures';
 import { salesServer } from '../fixtures';
 import { vatRatesText } from '../parametres';
-import { unitsList, unitsSave } from '@erp/contract';
+import { invoicesList, ordersList, quotesList, unitsList, unitsSave } from '@erp/contract';
 
 const VIEWS: ViewRenderers = {
   list: (p) => <ListView {...p} />,
@@ -38,12 +38,32 @@ const UNITS: Unit[] = [
 const MANAGER = ['sales.view', 'sales.manage'];
 const ADMIN = [...MANAGER, 'catalog.edit'];
 
-function renderAt(path: string, opts: { permissions?: string[]; company?: { pricesIncludeVat?: boolean; invoicingLive?: boolean } } = {}) {
+function emptyPage() {
+  return { rows: [], total: 0, groups: [], totals: null };
+}
+
+function renderAt(
+  path: string,
+  opts: {
+    permissions?: string[];
+    company?: { pricesIncludeVat?: boolean; invoicingLive?: boolean };
+    hasDocuments?: boolean;
+  } = {},
+) {
   const units = unitsServer(UNITS);
   const sales = salesServer().entries.filter((e) => e.op !== unitsList && e.op !== unitsSave);
-  const transport = fixtureTransport([fixture(mePermissions, opts.permissions ?? ADMIN), ...companyServer(opts.company), ...units.entries, ...sales], {
-    'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
-  });
+  const docTotal = opts.hasDocuments ? 1 : 0;
+  const docFixtures = [
+    fixture(quotesList, () => ({ ...emptyPage(), total: docTotal })),
+    fixture(ordersList, () => ({ ...emptyPage(), total: 0 })),
+    fixture(invoicesList, () => ({ ...emptyPage(), total: 0 })),
+  ];
+  const transport = fixtureTransport(
+    [fixture(mePermissions, opts.permissions ?? ADMIN), ...companyServer(opts.company), ...units.entries, ...docFixtures, ...sales],
+    {
+      'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
+    },
+  );
   const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
   render(
     <SessionGate transport={transport} queryClient={createQueryClient()}>
@@ -260,8 +280,8 @@ describe('stub lists V-21 … V-25 (no table in the database)', () => {
 });
 
 describe('Paramètres › Facturation (V8)', () => {
-  it('Prix TTC is editable via company.set_prices_include_vat; Facturation en service stays read-only; TVA lists vat.rates', async () => {
-    const { user, calls } = renderAt('/a/ventes/parametres', { permissions: [...MANAGER, 'company.edit'], company: { pricesIncludeVat: true } });
+  it('Prix TTC is editable via company.set_prices_include_vat without dialog when no documents exist; Facturation en service stays read-only; TVA lists vat.rates', async () => {
+    const { user, calls } = renderAt('/a/ventes/parametres', { permissions: [...MANAGER, 'company.edit'], company: { pricesIncludeVat: true }, hasDocuments: false });
     const ttc = await screen.findByRole('checkbox', { name: 'Prix TTC' });
     expect(ttc).toBeChecked();
     expect(ttc).not.toBeDisabled();
@@ -275,9 +295,49 @@ describe('Paramètres › Facturation (V8)', () => {
     expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Devis & Commandes', 'Facturation']);
     await user.click(ttc);
     expect(ttc).not.toBeChecked();
+    await waitFor(() => expect(calls('quotes.list')).toHaveLength(1));
+    await waitFor(() => expect(calls('orders.list')).toHaveLength(1));
+    await waitFor(() => expect(calls('invoices.list')).toHaveLength(1));
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(screen.queryByTestId('settings-confirm')).toBeNull();
     expect(calls('company.set_lock_confirmed_orders')).toHaveLength(0);
-    expect(calls('company.set_prices_include_vat').map((c) => c.input)).toEqual([{ on: false }]);
+    await waitFor(() => expect(calls('company.set_prices_include_vat').map((c) => c.input)).toEqual([{ on: false }]));
+  });
+
+  it('asks confirmation (no PIN) before flipping HT <-> TTC when the company already has documents (FR)', async () => {
+    const { user, calls } = renderAt('/a/ventes/parametres', { permissions: [...MANAGER, 'company.edit'], company: { pricesIncludeVat: false }, hasDocuments: true });
+    const ttc = await screen.findByRole('checkbox', { name: 'Prix TTC' });
+    await user.click(ttc);
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText('Changer le mode de prix HT / TTC')).toBeInTheDocument();
+    expect(calls('company.set_prices_include_vat')).toHaveLength(0);
+    // Safe answer cancels without calling the API.
+    await user.click(within(dialog).getByRole('button', { name: 'Retour' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(calls('company.set_prices_include_vat')).toHaveLength(0);
+    // Confirming sends the change directly (no PIN prompt).
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    const dialog2 = await screen.findByRole('dialog');
+    await user.click(within(dialog2).getByRole('button', { name: 'Oui, changer le mode' }));
+    await waitFor(() => expect(calls('company.set_prices_include_vat').map((c) => c.input)).toEqual([{ on: true }]));
+  });
+
+  it('renders the HT <-> TTC confirmation dialog in Arabic', async () => {
+    await setLanguage('ar');
+    try {
+      const { user, calls } = renderAt('/a/ventes/parametres', { permissions: [...MANAGER, 'company.edit'], company: { pricesIncludeVat: true }, hasDocuments: true });
+      const ttc = await screen.findByRole('checkbox', { name: 'أثمان شاملة للضريبة (TTC)' });
+      await user.click(ttc);
+      await user.click(screen.getByRole('button', { name: 'حفظ' }));
+      const dialog = await screen.findByRole('dialog');
+      expect(within(dialog).getByText('تغيير طريقة إدخال الأسعار (HT / TTC)')).toBeInTheDocument();
+      expect(calls('company.set_prices_include_vat')).toHaveLength(0);
+      await user.click(within(dialog).getByRole('button', { name: 'نعم، غيّر الطريقة' }));
+      await waitFor(() => expect(calls('company.set_prices_include_vat').map((c) => c.input)).toEqual([{ on: false }]));
+    } finally {
+      await setLanguage('fr');
+    }
   });
 
   it('FW1 (MOS-UX-018): while invoicing is off, Facturation en service leads to the switch in Comptabilité; once on, no link', async () => {

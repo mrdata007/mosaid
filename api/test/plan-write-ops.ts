@@ -108,6 +108,7 @@ export const PLAN_WRITE_OPS: readonly string[] = [
   'company.set_legal_details',
   'company.set_lock_confirmed_orders',
   'company.set_payroll_enabled',
+  'company.set_prices_include_vat',
   'company.set_voice',
   'company.switch_cost_basis',
   'company_qualifications.delete',

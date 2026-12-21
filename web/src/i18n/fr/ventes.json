@@ -395,6 +395,14 @@
       "uom": "Unités de mesure"
     },
     "invoicingLiveLink": "Activer la facturation dans Comptabilité › Paramètres",
+    "priceModeConfirm": {
+      "title": "Changer le mode de prix HT / TTC",
+      "body": "Votre société possède déjà des documents de vente. Voulez-vous changer le mode de saisie des prix ?",
+      "existing": "les devis, commandes et factures déjà créés gardent leur mode (aucun document n’est recalculé) ;",
+      "newDocs": "seuls les nouveaux documents créés à partir de maintenant utiliseront le nouveau mode.",
+      "confirm": "Oui, changer le mode",
+      "back": "Retour"
+    },
     "noVatRate": "Aucun taux actif",
     "vatExempt": "Exonéré",
     "retiredRate": "{{rate}} (plus en vigueur en 2026)"

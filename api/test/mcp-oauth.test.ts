@@ -785,6 +785,7 @@ describe('the connector session in runOp: five locks', () => {
     const deps = { pool, sessions: connectorSessions(MCP, { readOnly: false }), now: () => new Date() };
     const cases: [string, unknown][] = [
       ['company.set_lock_confirmed_orders', { on: true }],
+      ['company.set_prices_include_vat', { on: true }],
       ['units.save', { code: `u-${randomUUID().slice(0, 6)}` }],
       ['customers.create', { name: 'X', legal: {} }],
       ['devices.list', {}],

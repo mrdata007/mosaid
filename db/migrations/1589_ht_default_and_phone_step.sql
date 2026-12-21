@@ -1,9 +1,10 @@
--- 1589: Ali decisions #2 (S4 HT default) and #6 (P3 "Votre téléphone" step requires a phone device).
+-- 1589: Ali decisions #2 (S4 HT question / op) and #6 (P3 "Votre téléphone" step requires a phone device).
 --
--- 1. Re-assert public.companies.prices_include_vat DEFAULT false (already set by 0036_departments_and_pricing.sql;
---    existing companies keep their current mode). New companies start HT and are asked "Vos prix sont-ils HT ou TTC ?"
---    in the first-day setup guide via the new company.set_prices_include_vat API op (wrapping existing
---    app.set_company_prices_include_vat).
+-- 1. public.companies.prices_include_vat DEFAULT false was already set by 0036_departments_and_pricing.sql, so
+--    the ALTER ... SET DEFAULT false below is a no-op kept for clarity (it changes nothing for prices or existing
+--    companies, which keep their current mode). The real changes for S4 are the first-day setup question
+--    "Vos prix sont-ils HT ou TTC ?" and the new company.set_prices_include_vat API op (wrapping existing
+--    app.set_company_prices_include_vat from 0028_sales_documents.sql, guard: company.edit).
 -- 2. Restate app.onboarding_status() from 1370_company_industry.sql changing only the 'phone' step device check:
 --      d.kind IN ('phone', 'web')  ->  d.kind = 'phone'
 --    So signing in from a desktop/web browser no longer marks "Votre téléphone" as done.

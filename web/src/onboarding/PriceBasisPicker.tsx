@@ -21,39 +21,40 @@ export function PriceBasisPicker() {
     },
   });
 
-  if (!company.data) return null;
-  const includeVat = company.data.pricesIncludeVat;
+  const includeVat = company.data?.pricesIncludeVat;
+  const loaded = includeVat !== undefined;
+  const busy = company.isPending || save.isPending || !loaded;
 
   return (
-    <div className="mo-price-basis" role="group" aria-label={t('question')}>
+    <div className="mo-price-basis" role="group" aria-label={t('question')} aria-busy={company.isPending || undefined}>
       <p className="mo-price-basis__question">{t('question')}</p>
       <p className="mo-price-basis__hint">{t('hint')}</p>
       <div className="mo-price-basis__choices">
         <button
           type="button"
-          className={'o-btn mo-onboarding__button ' + (!includeVat ? 'o-btn--primary' : 'o-btn--outline')}
-          aria-pressed={!includeVat}
-          disabled={save.isPending}
+          className={'o-btn mo-onboarding__button ' + (includeVat === false ? 'o-btn--primary' : 'o-btn--outline')}
+          aria-pressed={includeVat === false}
+          disabled={busy}
           onClick={() => {
-            if (includeVat) save.mutate(false);
+            if (includeVat === true) save.mutate(false);
           }}
         >
           {t('ht')}
         </button>
         <button
           type="button"
-          className={'o-btn mo-onboarding__button ' + (includeVat ? 'o-btn--primary' : 'o-btn--outline')}
-          aria-pressed={includeVat}
-          disabled={save.isPending}
+          className={'o-btn mo-onboarding__button ' + (includeVat === true ? 'o-btn--primary' : 'o-btn--outline')}
+          aria-pressed={includeVat === true}
+          disabled={busy}
           onClick={() => {
-            if (!includeVat) save.mutate(true);
+            if (includeVat === false) save.mutate(true);
           }}
         >
           {t('ttc')}
         </button>
       </div>
       {save.isSuccess && <p role="status" className="mo-price-basis__saved">{t('saved')}</p>}
-      {save.isError && <p role="alert">{t('saveError')}</p>}
+      {(save.isError || company.isError) && <p role="alert">{t('saveError')}</p>}
     </div>
   );
 }

@@ -114,8 +114,15 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
     setDraftText({});
   };
 
-  // a box switched ON that asks first (its sheet says what becomes final); nothing is sent before the answer
-  const askFirst = sections.flatMap((s) => s.boxes).find((b) => b.confirmOn && b.live !== undefined && changed[b.live] === true) ?? null;
+  // a box switched ON (confirmOn) or toggled either way (confirmChange, unless askConfirm[key] === false) that asks first
+  const askFirst =
+    sections.flatMap((s) => s.boxes).find((b) => {
+      if (b.live === undefined) return false;
+      if (b.confirmOn && changed[b.live] === true) return true;
+      if (b.confirmChange && b.live in changed && values.askConfirm?.[b.live] !== false) return true;
+      return false;
+    }) ?? null;
+  const activeConfirm = asking?.confirmOn ?? asking?.confirmChange ?? null;
 
   async function save(confirmed = false) {
     for (const box of sections.flatMap(s => s.boxes)) {
@@ -333,15 +340,15 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
           {body()}
         </div>
       </div>
-      {asking?.confirmOn && (
+      {asking && activeConfirm && (
         <Dialog
-          title={label(asking.confirmOn.titleKey)}
+          title={label(activeConfirm.titleKey)}
           onClose={() => setAsking(null)}
           buttons={[
-            // the safe answer first: it has the focus, so Enter never switches it on by mistake
-            { label: label(asking.confirmOn.backKey), primary: true, onClick: () => setAsking(null) },
+            // the safe answer first: it has the focus, so Enter never confirms by mistake
+            { label: label(activeConfirm.backKey), primary: true, onClick: () => setAsking(null) },
             {
-              label: label(asking.confirmOn.confirmKey),
+              label: label(activeConfirm.confirmKey),
               onClick: () => {
                 setAsking(null);
                 void save(true);
@@ -350,9 +357,9 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
           ]}
         >
           <div className="o-settings__confirm" data-testid="settings-confirm">
-            <p className="o-dialog__text">{fill(asking.confirmOn.bodyKey, values.strings)}</p>
+            <p className="o-dialog__text">{fill(activeConfirm.bodyKey, values.strings)}</p>
             <ul className="o-settings__confirm-points">
-              {asking.confirmOn.pointKeys.map((p) => (
+              {activeConfirm.pointKeys.map((p) => (
                 <li key={p}>{fill(p, values.strings)}</li>
               ))}
             </ul>

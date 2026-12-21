@@ -7,6 +7,14 @@ import type { ApiClient } from '../../api/client';
 import type { PermissionCode } from '../../apps/permissions';
 import type { LabelKey } from '../../apps/registry';
 
+export interface SettingConfirm {
+  titleKey: LabelKey;
+  bodyKey: LabelKey;
+  pointKeys: readonly LabelKey[];
+  confirmKey: LabelKey;
+  backKey: LabelKey;
+}
+
 export interface SettingBox {
   id: string;
   labelKey: LabelKey;
@@ -63,7 +71,12 @@ export interface SettingBox {
    * becomes final (`pointKeys`, one line each). The texts may name the page's `strings` values (e.g. {{numberFormat}}).
    * The safe answer (`backKey`) is the default one. Switching it off asks nothing.
    */
-  confirmOn?: { titleKey: LabelKey; bodyKey: LabelKey; pointKeys: readonly LabelKey[]; confirmKey: LabelKey; backKey: LabelKey };
+  confirmOn?: SettingConfirm;
+  /**
+   * Asks first when toggling this `live` box in EITHER direction (on -> off or off -> on).
+   * Controlled dynamically via `SettingsDef.live.useValues().askConfirm[key]`: omitted or true asks; false skips.
+   */
+  confirmChange?: SettingConfirm;
 }
 
 export interface SettingSection {
@@ -103,6 +116,8 @@ export interface SettingsDef {
       notes?: Record<string, readonly string[] | undefined>;
       /** Extra action / control drawn under a box (by its `live` or `input` key), e.g. 0728 TTC -> HT switch tool. */
       extra?: Record<string, ReactNode | undefined>;
+      /** Per-key gate for `confirmChange`: `false` skips confirmation (e.g. company has no documents yet). */
+      askConfirm?: Record<string, boolean | undefined>;
       /**
        * A way to the screen where this box is really changed (by its `live` or `input` key; the path already checked
        * with useOpenable), e.g. FW1 (MOS-UX-018): Ventes' read-only "Facturation en service" -> Comptabilité's switch.
