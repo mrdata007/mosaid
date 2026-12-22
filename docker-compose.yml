@@ -7,6 +7,7 @@
 services:
   db:
     image: postgres:16
+    command: ["postgres", "-c", "jit=off"]   # as in production (deploy/docker-compose.prod.yml says why)
     environment:
       ERP_PROCUREMENT_PASSWORD: ${ERP_PROCUREMENT_PASSWORD:-}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?set POSTGRES_PASSWORD in .env}

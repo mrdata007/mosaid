@@ -9,6 +9,8 @@
 #      it is on neither backend, admin nor egress; the ops service sees the n8n volume read-only.
 #   3. The entry point refuses an empty or short N8N_ENCRYPTION_KEY and starts n8n with a good one (the script is
 #      taken from the resolved file and run with a stand-in `tini`).
+#   6. PostgreSQL starts with JIT off, in production and in the local stack (4 and 5: MCP, WhatsApp + ClamAV, below).
+#   7. No one-off job (`compose run`: timers, commands) can start or replace the database.
 #   bash deploy/test/compose-check.sh
 set -euo pipefail
 export MSYS_NO_PATHCONV=1
@@ -248,4 +250,35 @@ process.exit(bad.length ? 1 : 0);
 else
   cat "$WORK/wa.err" >&2; bad "docker compose config rejected --profile clamav with WHATSAPP_WEBHOOK=on"
 fi
+# ---- 6. PostgreSQL JIT off (why: deploy/docker-compose.prod.yml, `command` of db). The running server: `mosaid.sh smoke`.
+jit_off() {
+  node -e '
+const cmd = JSON.parse(require("node:fs").readFileSync(process.argv[1], "utf8")).services.db.command ?? [];
+if (cmd[0] === "postgres" && cmd.some((a, i) => a === "-c" && cmd[i + 1] === "jit=off")) process.exit(0);
+console.error("db command: " + JSON.stringify(cmd)); process.exit(1);
+' "$(dpath "$1")"
+}
+if jit_off "$WORK/resolved.json"; then ok "production PostgreSQL starts with JIT off"; else bad "production PostgreSQL would start with JIT on (sales orders take seconds to open)"; fi
+if docker compose --env-file "$(dpath "$WORK/env")" -f "$(dpath "$ROOT/docker-compose.yml")" config --format json > "$WORK/resolved-local.json" && jit_off "$WORK/resolved-local.json"; then
+  ok "local PostgreSQL (docker-compose.yml) starts with JIT off, as in production"
+else
+  bad "local PostgreSQL (docker-compose.yml) would start with JIT on, unlike production"
+fi
+# ---- 7. `compose run` also replaces a dependency whose settings changed (why it matters: deploy/docker-compose.prod.yml, `ops`).
+# The one-off services have no dependency at all, so an older mosaid.sh is safe too; the others are run with --no-deps.
+node -e '
+const { readFileSync } = require("node:fs");
+const { services } = JSON.parse(readFileSync(process.argv[1], "utf8"));
+const needs = (s) => Object.keys(services[s].depends_on ?? {});
+let bad = 0;
+const chk = (good, yes, no) => { if (good) console.log("ok   " + yes); else { console.error("FAIL " + no); bad = 1; } };
+for (const s of ["ops", "notice-reader", "finance-agent"]) chk(!needs(s).length, `${s} depends on no other service`, `${s} depends on ${needs(s)}: a timer would replace the database`);
+const runs = readFileSync(process.argv[2], "utf8").replace(/\\\n\s*/g, " ").split("\n").filter((l) => !/^\s*#/.test(l) && / run --rm /.test(l))
+  .map((l) => l.slice(l.indexOf(" run --rm ") + 10)).map((l) => ({ l, s: l.split(/\s+/).find((w) => w in services) }));
+const unsafe = runs.filter(({ l, s }) => !s || (needs(s).length && !l.includes("--no-deps")));
+const names = [...new Set(runs.map((r) => r.s))].sort();
+chk(["finance-agent", "migrate", "notice-reader", "ops", "procurement-intelligence"].every((s) => names.includes(s)), `mosaid.sh: ${runs.length} one-off runs found (${names.join(", ")})`, `mosaid.sh: one-off runs not all recognised (${names})`);
+chk(!unsafe.length, "mosaid.sh: no one-off run can replace the database", "mosaid.sh: add --no-deps to: " + unsafe.map((r) => r.l).join(" | "));
+process.exit(bad);
+' "$(dpath "$WORK/resolved.json")" "$(dpath "$ROOT/deploy/mosaid.sh")" || fail=1
 [ "$fail" = 0 ] && echo "COMPOSE CHECK PASSED" || { echo "COMPOSE CHECK FAILED" >&2; exit 1; }
