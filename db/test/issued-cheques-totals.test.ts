@@ -68,11 +68,25 @@ const give = async (paper: string): Promise<string> => {
   await asPin('SELECT app.instrument_give($1,$2,$3,true,NULL,NULL)', [randomUUID(), paper, leaf!.number]);
   return leaf!.number;
 };
+/** A one-leaf book on a number already used: the second bank's, or another series of the same bank. */
+const bookOn = (number: string, o: { kind?: Kind; account?: string; series?: string } = {}) =>
+  val<string>(c.as('owner'), 'SELECT app.instrument_book_create($1::jsonb) AS v', [
+    JSON.stringify({ client_event_id: randomUUID(), bank_account_id: o.account ?? otherAccount, kind: o.kind ?? 'cheque', series: o.series ?? 'cheque', first_number: number, last_number: number }),
+  ]);
 /** Written and handed over: its id and its number. */
 const issue = async (amount: number, o: Parameters<typeof write>[1] = {}) => {
   const id = await write(amount, o);
   return { id, number: await give(id) };
 };
+/** Two cheques on one number and one amount (the first bank's, then the other book's), and their payments. */
+const twins = async (amount: number, accounts: (string | undefined)[], other: Parameters<typeof bookOn>[1] = {}) => {
+  const first = await issue(amount);
+  const second = await issue(amount, { book: await bookOn(first.number, other) });
+  const payments: string[] = [];
+  for (const a of accounts) payments.push(await pay(amount, first.number, { account: a }));
+  return { papers: [first.id, second.id], payments };
+};
+const outcomes = (rows: Row[], ids: string[]) => ids.map((id) => rows.find((r) => r.id === id)!.outcome);
 const setPaper = (id: string, outcome: 'cashed' | 'rejected' | 'cancelled') =>
   asPin('SELECT app.instrument_outcome($1,$2,$3,$4::date,$5,NULL)', [randomUUID(), id, outcome, day, outcome === 'rejected' ? 'Rejet essai' : null]);
 
@@ -117,7 +131,7 @@ beforeAll(async () => {
     val<string>(c.as('owner'), 'SELECT app.instrument_book_create($1::jsonb) AS v', [
       JSON.stringify({ client_event_id: randomUUID(), bank_account_id: account, kind, series: kind, first_number: first, last_number: last }),
     ]);
-  cheques = await book('cheque', '0004501', '0004560');
+  cheques = await book('cheque', '0004501', '0004600');
   lcns = await book('lcn', '0000000001', '0000000020');
 }, 240_000);
 afterAll(async () => {
@@ -276,10 +290,7 @@ describe('one cheque, written in Mosaid and recorded as a payment, counts once',
   it('the books of two banks reach the same number: a payment is one of the two cheques, the other one stays out', async () => {
     const before = await agree();
     const first = await issue(73_000);
-    const book = await val<string>(c.as('owner'), 'SELECT app.instrument_book_create($1::jsonb) AS v', [
-      JSON.stringify({ client_event_id: randomUUID(), bank_account_id: otherAccount, kind: 'cheque', series: 'cheque', first_number: first.number, last_number: first.number }),
-    ]);
-    const second = await issue(73_000, { book });
+    const second = await issue(73_000, { book: await bookOn(first.number) });
     expect(second.number).toBe(first.number);
     const payment = await pay(73_000, second.number, { account: otherAccount });
     const both = await agree();
@@ -288,7 +299,64 @@ describe('one cheque, written in Mosaid and recorded as a payment, counts once',
     await setPayment(payment, 'cleared'); // debited from the second bank: only its cheque is cashed
     const s = await agree();
     expect(added(before.cheques, s.cheques)).toEqual({ count: 1, totalCentimes: 73_000 });
-    expect([first, second].map((p) => s.rows.find((r) => r.id === p.id)!.outcome)).toEqual([null, 'cashed']);
+    expect(outcomes(s.rows, [first.id, second.id])).toEqual([null, 'cashed']);
+  });
+
+  it('two cheques on one number and one amount, and their two payments: two cheques, never three', async () => {
+    const before = await agree();
+    const both = [
+      { amount: 74_000, ...(await twins(74_000, [account, account])) }, // two banks, both payments on the default account
+      { amount: 74_100, ...(await twins(74_100, [undefined, undefined])) }, // or without any account
+      { amount: 74_200, ...(await twins(74_200, [account, account], { account, series: 'B' })) }, // two series of one bank
+    ];
+    const s = await agree();
+    expect(added(before.cheques, s.cheques)).toEqual({ count: 6, totalCentimes: (74_000 + 74_100 + 74_200) * 2 });
+    for (const x of both) expect(s.rows.filter((r) => r.amountCentimes === x.amount).map((r) => r.id).sort()).toEqual([...x.papers].sort());
+  });
+
+  it('two such cheques, one debit typed on both sides: one is cashed, the other one is still out', async () => {
+    const before = await agree();
+    const cases: [paper: number, payment: number, account: string | undefined][] =
+      [[0, 0, account], [0, 1, account], [1, 0, account], [1, 1, account], [0, 1, undefined], [1, 0, undefined]];
+    for (const [i, [paper, payment, on]] of cases.entries()) {
+      const x = await twins(75_000 + i, [on, on]);
+      await setPaper(x.papers[paper]!, 'cashed');
+      await setPayment(x.payments[payment]!, 'cleared');
+      const s = await agree();
+      expect([i, ...outcomes(s.rows, x.papers)]).toEqual([i, ...[0, 1].map((n) => (n === paper ? 'cashed' : null))]);
+      expect(added(before.cheques, s.cheques).count).toBe(i + 1);
+    }
+  });
+
+  it('two such cheques, the debit typed on a payment only: the cheque of that bank account is the one cashed', async () => {
+    const before = await agree();
+    for (const payment of [0, 1]) {
+      const x = await twins(76_000 + payment, [account, account]);
+      await setPayment(x.payments[payment]!, 'cleared');
+      const s = await agree();
+      expect([payment, ...outcomes(s.rows, x.papers)]).toEqual([payment, 'cashed', null]);
+      expect(added(before.cheques, s.cheques).count).toBe(payment + 1);
+    }
+    // each payment on its own bank: the first one debited, the second cheque marked cashed, two debits
+    const each = await twins(76_500, [account, otherAccount]);
+    await setPayment(each.payments[0]!, 'cleared');
+    await setPaper(each.papers[1]!, 'cashed');
+    const s = await agree();
+    expect(outcomes(s.rows, each.papers)).toEqual(['cashed', 'cashed']);
+    expect(added(before.cheques, s.cheques).count).toBe(2);
+  });
+
+  it('two LCN of two banks on one number and one amount: the due date tells them apart, not the account', async () => {
+    const before = await agree();
+    const first = await issue(77_000, { kind: 'lcn', due: plus(20) });
+    const second = await issue(77_000, { kind: 'lcn', due: plus(40), book: await bookOn(first.number, { kind: 'lcn', series: 'lcn' }) });
+    await pay(77_000, first.number, { kind: 'lcn', due: plus(20), account });
+    const later = await pay(77_000, first.number, { kind: 'lcn', due: plus(40), account });
+    expect(added(before.out, (await agree()).out)).toEqual({ count: 2, totalCentimes: 154_000 });
+    await setPayment(later, 'cleared');
+    const s = await agree();
+    expect(added(before.out, s.out)).toEqual({ count: 1, totalCentimes: 77_000 });
+    expect(outcomes(s.rows, [first.id, second.id])).toEqual([null, 'cashed']);
   });
 
   it('debited: whichever side says so, the cheque leaves the circulation and is cashed once', async () => {
