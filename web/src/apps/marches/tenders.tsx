@@ -28,6 +28,7 @@ import type { FieldDef, FormAction, FormDef, Many2OneSource, Option, SmartButton
 import { moneyInput, parseMoney, normalizeNumberText } from '../../views/form/parse';
 import { DragBoard, type BoardColumn, type Move } from '../../views/kanban/DragBoard';
 import { defineKanban } from '../../views/kanban/types';
+import { codeGroups } from '../../views/list/group-label';
 import { defineList, type BadgeTone, type ColumnDef, type RowOf } from '../../views/list/types';
 import { toListQuery, toggleFilter } from '../../views/search/model';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
@@ -99,6 +100,7 @@ export const TENDERS_LIST = defineList({
   // D30, phone: one labelled column per card, reference first (marches.css leaves the secondary figures to the record).
   phoneOrder: ['reference', 'buyer', 'estimate', 'deadline', 'chip', 'stage'],
   search: TENDER_SEARCH,
+  groupLabel: codeGroups({ nature: mk('nature') }),
   sortFields: ['deadline', 'created', 'estimate', 'reference'],
   defaultSort: { field: 'deadline', dir: 'asc' },
   pageSize: 80,
