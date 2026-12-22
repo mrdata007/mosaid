@@ -1,17 +1,12 @@
+// Reads a bank statement file (CSV or Excel) into signed lines, for the person to check before they are saved; nothing is saved here.
+// This is money: a line is read for certain, or left out because it is not an operation (and the person is told), or the file is
+// refused with the line and the column. What reads two ways is never guessed: a sign, a date, a total.
 import {
-  IMPORT_MAX_ROWS, isFormulaNoValue, normHeader, parseDate, parseMoney, type ImportCell,
+  BANK_STATEMENT_MAX_ROWS, decodeText, IMPORT_MAX_ROWS, isFormulaNoValue, normalizeDigits, parseCsv, parseDate, parseMoney,
+  type ImportCell, type StatementFileIssue, type StatementSkippedLine,
 } from '@erp/contract';
 import { ImportFileError, parseUpload } from '../imports/parse.js';
-
-const fields = [
-  { key: 'date', aliases: ['Date', 'Date opération', 'Date comptable'] },
-  { key: 'label', aliases: ['Libellé', 'Description', 'Désignation', 'Libellé opération'] },
-  { key: 'debit', aliases: ['Débit'] },
-  { key: 'credit', aliases: ['Crédit'] },
-  { key: 'amount', aliases: ['Montant', 'Montant MAD'] },
-  { key: 'currency', aliases: ['Devise', 'Code devise', 'Currency'] },
-  { key: 'balance', aliases: ['Solde', 'Solde après opération', 'Solde progressif'] },
-];
+import { balanceWords, direction, fieldOf, isDirham, type Field } from './statement-words.js';
 
 export interface StatementLine {
   date: string;
@@ -20,55 +15,282 @@ export interface StatementLine {
   balance: bigint | null;
 }
 
-function invalid(): never {
-  throw new ImportFileError('unsupported_type');
-}
-
-function money(value: ImportCell): bigint {
-  if (typeof value === 'string') {
-    if (/^\(\s*[+-]/.test(value)) invalid();
-    if (/^\+\d/.test(value)) value = value.slice(1);
+/** The file opened, but it cannot be read for certain: every fault with its place. The values are the file's own: mask them before they leave. */
+export class StatementRefusal extends Error {
+  constructor(public issues: StatementFileIssue[]) {
+    super('statement_refused');
+    this.name = 'StatementRefusal';
   }
-  const parsed = parseMoney(value);
-  if (!parsed.ok) invalid();
-  return BigInt(parsed.centimes);
 }
 
-export async function readStatement(bytes: Buffer): Promise<StatementLine[]> {
-  const { headers, rows } = await parseUpload(bytes, { maxRows: IMPORT_MAX_ROWS, headerFields: fields });
-  const columns = new Map<string, number>();
-  headers.forEach((header, index) => {
-    const field = fields.find(f => f.aliases.some(alias => normHeader(alias) === normHeader(header)));
-    if (!field) return;
-    if (columns.has(field.key)) invalid();
-    columns.set(field.key, index);
+type Row = readonly ImportCell[];
+interface Operation extends StatementLine {
+  line: number;
+  /** Where its amount stands and, when the file says it (« Débit », « Crédit », « Sens »), which way the money goes. */
+  side: 'debit' | 'credit' | 'amount';
+  way: 'out' | 'in' | null;
+  written: { date: ImportCell; amount: ImportCell };
+}
+/** The balance printed on a line: after an operation, or alone (null). */
+interface Printed {
+  line: number;
+  operation: Operation | null;
+  balance: bigint | null;
+}
+
+// ---- cells ----------------------------------------------------------------------------------------------------------------
+
+const textOf = (cell: ImportCell) => (typeof cell === 'number' || (typeof cell === 'string' && !isFormulaNoValue(cell)) ? String(cell) : '');
+/** Nothing in the cell, or the dash that says so. */
+const isBlank = (cell: ImportCell) => cell === null || /^[-–—]$/.test(String(cell));
+
+/** Centimes, or null when the cell is not an amount. A sign inside brackets says two things at once. */
+function cents(cell: ImportCell): bigint | null {
+  if (typeof cell === 'string' && /^\(\s*[+-]/.test(cell)) return null;
+  const parsed = parseMoney(typeof cell === 'string' ? cell.replace(/^\+\s*(?=\d)/, '') : cell);
+  return parsed.ok ? BigInt(parsed.centimes) : null;
+}
+
+/** The day written first, then the month: 21/12/2026, 21-12-26 (this century). An Excel date comes as 2026-12-21. Never the month first. */
+function dayOf(cell: ImportCell): string | null {
+  const parsed = parseDate(normalizeDigits(textOf(cell)).replace(/^(\d{1,2}[/.-]\d{1,2}[/.-])(\d\d)(?!\d)/, (_, dayMonth: string, year: string) => dayMonth + '20' + year));
+  return parsed.ok ? parsed.date : null;
+}
+const NUMBERS_OF_DATE = /^(\d{1,4})[/.-](\d{1,2})[/.-](\d{1,4})(?!\d)/;
+
+// ---- the headings ---------------------------------------------------------------------------------------------------------
+
+/** Lines looked at for the headings: the bank writes its name, the account and the period above them. */
+const HEADING_ROWS = 50;
+
+function columnsOf(row: Row): { field: Field; index: number }[] {
+  const named = row.flatMap((cell, index) => {
+    const field = fieldOf(textOf(cell));
+    return field ? [{ field, index }] : [];
   });
-  const split = columns.has('debit') && columns.has('credit');
-  if (!columns.has('date') || !columns.has('label') ||
-      (columns.has('amount') ? columns.has('debit') || columns.has('credit') : !split)) invalid();
+  const label = named.some(c => c.field === 'label');
+  return named.flatMap(c => (c.field !== 'nature' ? [c] : label ? [] : [{ ...c, field: 'label' as const }]));
+}
+type Columns = ReturnType<typeof columnsOf>;
+const has = (columns: Columns, ...fields: Field[]) => fields.every(field => columns.some(c => c.field === field));
+const hasAmounts = (columns: Columns) => has(columns, 'amount') || has(columns, 'debit', 'credit');
+const isHeading = (columns: Columns) => has(columns, 'date', 'label') && hasAmounts(columns);
 
-  const lines: StatementLine[] = [];
-  for (const row of rows) {
-    if (row.every(cell => cell === null)) continue;
-    const cell = (key: string) => row[columns.get(key) ?? -1] ?? null;
-    if (columns.has('currency') && !['MAD', 'DH', 'DHS'].includes(String(cell('currency')).toUpperCase())) invalid();
-    const date = parseDate(cell('date'));
-    const label = cell('label');
-    if (!date.ok || typeof label !== 'string' || isFormulaNoValue(label)) invalid();
-    let amount: bigint;
-    if (split) {
-      const debit = money(cell('debit') ?? 0);
-      const credit = money(cell('credit') ?? 0);
-      if (debit < 0n || credit < 0n || (debit > 0n && credit > 0n)) invalid();
-      amount = credit - debit;
-    } else {
-      amount = money(cell('amount'));
+/** The separator is the one that makes a line of headings: a title above them (« BANQUE EXEMPLE ») holds none and must not decide. */
+function withSeparator(bytes: Buffer): Buffer {
+  const text = decodeText(bytes)?.text.replace(/^\uFEFF/, '');
+  if (!text || /^sep=/i.test(text)) return bytes;
+  const top = text.split(/\r\n?|\n/, HEADING_ROWS).join('\n');
+  for (const mark of [';', '\t', ',']) {
+    let rows: string[][];
+    try {
+      rows = parseCsv(`sep=${mark}\n${top}`);
+    } catch {
+      continue; // a quote opened in these lines and closed after them
     }
-    if (!amount) invalid();
-    const balance = cell('balance');
-    lines.push({ date: date.date, label, amount, balance: balance === null ? null : money(balance) });
+    if (rows.some(row => isHeading(columnsOf(row)))) {
+      const bom = bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf;
+      return Buffer.concat([Buffer.from(`sep=${mark}\n`), bom ? bytes.subarray(3) : bytes]);
+    }
   }
-  return lines;
+  return bytes;
+}
+
+/** The line of headings and where each column stands, or why there is none that can be trusted. */
+function findHeading(table: readonly Row[], firstLine: number): { top: number; at: Map<Field, number> } {
+  const read = table.slice(0, HEADING_ROWS).map(columnsOf);
+  const top = read.findIndex(isHeading);
+  if (top < 0) {
+    const kinds = (columns: Columns) => new Set(columns.map(c => c.field)).size;
+    const best = read.reduce((a, columns, i) => (kinds(columns) > kinds(read[a]!) ? i : a), 0);
+    const columns = read[best]!;
+    if (kinds(columns) < 2) throw new StatementRefusal([{ kind: 'headings', line: null, column: null, value: '' }]);
+    const value = table[best]!.map(textOf).filter(Boolean).join(' · ');
+    throw new StatementRefusal([
+      ...(has(columns, 'date') ? [] : ['dateColumn' as const]),
+      ...(has(columns, 'label') ? [] : ['labelColumn' as const]),
+      ...(hasAmounts(columns) ? [] : ['amountColumn' as const]),
+    ].map(kind => ({ kind, line: firstLine + best, column: null, value })));
+  }
+  const at = new Map<Field, number>();
+  const twice: [number, number][] = [];
+  for (const { field, index } of read[top]!) {
+    if (at.has(field)) twice.push([at.get(field)!, index]);
+    else at.set(field, index);
+  }
+  const split = at.get('debit') ?? at.get('credit');
+  if (at.has('amount') && split !== undefined) twice.push([at.get('amount')!, split]);
+  if (twice.length) {
+    throw new StatementRefusal(twice.map(([a, b]) => ({ kind: 'twoColumns', line: firstLine + top, column: textOf(table[top]![a]!), value: textOf(table[top]![b]!) })));
+  }
+  return { top, at };
+}
+
+// ---- what the file as a whole says ----------------------------------------------------------------------------------------
+
+const size = (n: bigint) => (n < 0n ? -n : n);
+
+/** From one printed balance to the next: `moved` must be the amount of the line `of` (0 for a balance alone). */
+interface Step {
+  of: Printed;
+  from: Printed;
+  moved: bigint;
+}
+const amountOf = (printed: Printed) => printed.operation?.amount ?? 0n;
+
+/**
+ * What each line moved, by the balances printed: the oldest line first, or the newest first. Empty when the sizes fit neither (no
+ * balance, one per day, a line missing): they prove nothing then, and the database compares them again on import.
+ */
+function stepsOf(printed: readonly Printed[]): Step[] {
+  const pairs = printed.slice(1).map((below, i) => ({ above: printed[i]!, below })).filter(p => p.above.balance !== null && p.below.balance !== null);
+  const step = (of: Printed, from: Printed): Step => ({ of, from, moved: of.balance! - from.balance! });
+  const readings = [pairs.map(p => step(p.below, p.above)), pairs.map(p => step(p.above, p.below))]
+    .filter(steps => steps.every(s => size(s.moved) === size(amountOf(s.of))));
+  return readings.find(steps => steps.every(s => s.moved === amountOf(s.of))) ?? readings[0] ?? [];
+}
+
+/** Dates whose day and month (or, on two figures, day and year) may be swapped: which doubt, and the first line that raises it. */
+function doubtfulDate(operations: readonly Operation[]): { kind: 'dateOrder' | 'mixedDates'; operation: Operation } | null {
+  const written = operations.map(operation => ({ operation, n: NUMBERS_OF_DATE.exec(normalizeDigits(textOf(operation.written.date)))! }));
+  const yearLeads = (w: (typeof written)[number]) => w.n[1]!.length === 4;
+  const first = written[0]!;
+  // An Excel that reads the month first turns 03/12/2026 into a date (12 March) and leaves 21/12/2026 as text.
+  const other = written.find(w => yearLeads(w) !== yearLeads(first));
+  if (other) return { kind: 'mixedDates', operation: other.operation };
+  if (yearLeads(first)) return null;
+  // The day is the figure that changes most from line to line.
+  const figures = (i: number) => new Set(written.map(w => Number(w.n[i])));
+  const [days, months, years] = [figures(1), figures(2), figures(3)];
+  const monthFirst = months.size > days.size && [...days].every(day => day <= 12);
+  const yearFirst = years.size > days.size && [...years].every(year => year <= 31);
+  return monthFirst || yearFirst ? { kind: 'dateOrder', operation: first.operation } : null;
+}
+
+// ---- the file -------------------------------------------------------------------------------------------------------------
+
+export interface StatementFile {
+  lines: StatementLine[];
+  /** The lines that are not operations, in the order of the file. */
+  skipped: StatementSkippedLine[];
+}
+
+/** The operations of a statement file. Throws ImportFileError (not a file we open) or StatementRefusal. */
+export async function readStatement(bytes: Buffer): Promise<StatementLine[]> {
+  return (await readStatementFile(bytes)).lines;
+}
+
+/** readStatement, with the lines it left out. */
+export async function readStatementFile(bytes: Buffer): Promise<StatementFile> {
+  const sheet = await parseUpload(withSeparator(bytes), { maxRows: IMPORT_MAX_ROWS });
+  const table: Row[] = [sheet.headers.map(h => h || null), ...sheet.rows];
+  const { top, at } = findHeading(table, sheet.headerRow);
+  const heading = (field: Field) => textOf(table[top]![at.get(field)!]!);
+
+  const operations: Operation[] = [];
+  const printed: Printed[] = [];
+  const skipped: StatementSkippedLine[] = [];
+  const toProve: number[] = [];
+  const issues: StatementFileIssue[] = [];
+  const stop = () => {
+    if (issues.length) throw new StatementRefusal(issues);
+  };
+
+  table.slice(top + 1).forEach((row, i) => {
+    if (row.every(cell => cell === null)) return;
+    const line = sheet.headerRow + top + 1 + i;
+    const cell = (field: Field): ImportCell => row[at.get(field) ?? -1] ?? null;
+    const refuse = (kind: StatementFileIssue['kind'], field?: Field) => {
+      const value = field ? cell(field) : null;
+      issues.push({
+        kind: !field ? kind : value === null ? 'missing' : isFormulaNoValue(value) ? 'formula' : kind,
+        line, column: field ? heading(field) : null, value: textOf(value),
+      });
+    };
+
+    const date = dayOf(cell('date'));
+    const label = textOf(cell('label'));
+    // What the line says: its label, with what stands in the date column when that is not a date; else whatever it holds.
+    const said = [date ? '' : textOf(cell('date')), label].filter(Boolean).join(' ') || row.map(textOf).filter(Boolean).join(' ');
+    const sides = (['debit', 'credit', 'amount'] as const).filter(field => !isBlank(cell(field)));
+    const filled = sides.filter(field => cents(cell(field)) !== 0n);
+    const skip = (kind: StatementSkippedLine['kind']) => {
+      skipped.push({ line, kind, text: said });
+      const balance = cents(cell('balance'));
+      if (balance !== null && filled.length < 2) printed.push({ line, operation: null, balance }); // a total of both sides may carry its net there
+    };
+
+    if ([...at.values()].every(index => row[index] === table[top]![index])) return skip('text'); // the headings again, on each printed page
+    const carried = balanceWords(said);
+    if (carried === 'sure' || (carried && !(date && filled.length === 1))) return skip('balance');
+    if (carried) return refuse('total', 'label');
+    const [side] = filled;
+    if (!side) {
+      if (sides.length) return skip('zero'); // 0,00 is written: nothing moved
+      const alone = !isBlank(cell('balance'));
+      if (date && label && !alone) return refuse('noAmount');
+      if (date && label) toProve.push(line); // « ARRETE AU 31/12 »: a balance if it is the one of the line before; else an operation that lost its amount
+      if (label && !date && NUMBERS_OF_DATE.test(normalizeDigits(textOf(cell('date'))))) return refuse('date', 'date');
+      return skip(alone ? 'balance' : 'text');
+    }
+
+    const faults = issues.length;
+    if (!date) refuse('date', 'date');
+    if (!label) refuse('missing', 'label');
+    if (label.length > 2000) refuse('tooLong', 'label');
+    if (at.has('currency') && !isDirham(textOf(cell('currency')))) refuse('currency', 'currency');
+    const amount = cents(cell(side));
+    for (const field of filled) if (cents(cell(field)) === null) refuse('amount', field);
+    if (filled.length > 1) refuse('bothSides');
+    let way: Operation['way'] = side === 'debit' ? 'out' : side === 'credit' ? 'in' : null;
+    if (at.has('direction')) {
+      const says = direction(textOf(cell('direction')));
+      if (!says || (way && says !== way)) refuse('direction', 'direction');
+      way = says;
+    }
+    const balance = isBlank(cell('balance')) ? null : cents(cell('balance'));
+    if (balance === null && !isBlank(cell('balance'))) refuse('amount', 'balance');
+    if (issues.length > faults || !date || amount === null) return;
+    const operation: Operation = { line, date, label, amount, balance, side, way, written: { date: cell('date'), amount: cell(side) } };
+    operations.push(operation);
+    printed.push({ line, operation, balance });
+  });
+  stop();
+  const amountLost = (line: number) => issues.push({ kind: 'noAmount', line, column: null, value: '' });
+  if (!operations.length) {
+    toProve.forEach(amountLost);
+    stop();
+    throw new StatementRefusal([{ kind: 'empty', line: null, column: null, value: '' }]);
+  }
+  if (operations.length > BANK_STATEMENT_MAX_ROWS) throw new ImportFileError('too_many_rows');
+
+  const doubt = (kind: StatementFileIssue['kind'], operation: Operation, field: Field, value: ImportCell) =>
+    issues.push({ kind, line: operation.line, column: heading(field), value: textOf(value) });
+  const swapped = doubtfulDate(operations);
+  if (swapped) doubt(swapped.kind, swapped.operation, 'date', swapped.operation.written.date);
+
+  // A bank may write every debit with a minus: it is still money out. On some of them only, it may be a debit given back.
+  const minusIsOut = operations.every(o => o.way !== 'out' || o.amount < 0n);
+  for (const o of operations) {
+    if (!o.way) continue;
+    if (o.amount < 0n && !(o.way === 'out' && minusIsOut)) doubt('sign', o, o.side, o.written.amount);
+    o.amount = o.way === 'out' ? -size(o.amount) : size(o.amount);
+  }
+  stop();
+
+  const steps = stepsOf(printed);
+  toProve.filter(line => !steps.some(s => s.of.line === line)).forEach(amountLost);
+  // One amount column and no « Sens »: the minus of the money out must be seen, or a plus on all the money in, or the balances must say it.
+  const plus = (o: Operation) => textOf(o.written.amount).startsWith('+');
+  const lone = operations.filter(o => !o.way);
+  const bare = lone.find(o => o.amount > 0n && !plus(o));
+  const minusSeen = lone.some(o => o.amount < 0n) && !lone.some(plus);
+  const proved = new Set(steps.filter(s => s.moved === amountOf(s.of)).map(s => s.of.line));
+  if (bare && !minusSeen && !lone.every(o => proved.has(o.line))) doubt('unsigned', bare, 'amount', bare.written.amount);
+  else for (const { of, moved } of steps) if (of.operation && moved !== amountOf(of)) doubt('balances', of.operation, of.operation.side, of.operation.written.amount);
+  stop();
+
+  return { lines: operations.map(({ date, label, amount, balance }) => ({ date, label, amount, balance })), skipped };
 }
 
 interface Period {

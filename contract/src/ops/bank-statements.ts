@@ -23,15 +23,39 @@ export const bankStatementLines = defineOp({
   name: 'bank_statements.lines', input: statement,
   output: z.array(z.strictObject({ id, line: z.int().positive(), date: day, label: z.string(), amount: cents, balance: cents.nullable(), accountantReview: z.boolean(), keywordFlag: z.boolean() })),
 });
+export const BANK_STATEMENT_MAX_ROWS = 5000;
 export const bankStatementGrid = defineOp({
   name: 'bank_statements.grid',
   input: z.strictObject({
     clientEventId: id, accountId: id, start: day, end: day, opening: cents, closing: cents,
     fileSha256: z.string().regex(/^[a-f0-9]{64}$/).optional(),
-    rows: z.array(z.tuple([day, z.string().trim().min(1).max(2000), cents, cents.nullable()])).max(5000)
+    rows: z.array(z.tuple([day, z.string().trim().min(1).max(2000), cents, cents.nullable()])).max(BANK_STATEMENT_MAX_ROWS)
   }),
   output: z.strictObject({ id }),
 });
+// Reading a statement file: POST /v1/bank/statements/preview, the file's bytes in, nothing saved (so not an op). Lines are numbered as
+// Excel numbers them; `text` and `value` repeat a cell of the file, account numbers masked.
+const skippedLine = z.strictObject({ line: z.int().positive(), kind: z.enum(['balance', 'zero', 'text']), text: z.string() });
+const fileIssue = z.strictObject({
+  kind: z.enum([
+    // the headings: none found, one missing, two for the same thing
+    'headings', 'dateColumn', 'labelColumn', 'amountColumn', 'twoColumns',
+    // one line
+    'missing', 'formula', 'date', 'amount', 'noAmount', 'bothSides', 'sign', 'direction', 'currency', 'tooLong', 'total', 'balances',
+    // the whole file: money in or out is not said, the day and the month may be swapped (in the text, or by Excel), no operation
+    'unsigned', 'dateOrder', 'mixedDates', 'empty',
+  ]),
+  line: z.int().positive().nullable(),
+  /** The column's heading, as the file writes it. */
+  column: z.string().nullable(),
+  value: z.string(),
+});
+export type StatementSkippedLine = z.output<typeof skippedLine>;
+export type StatementFileIssue = z.output<typeof fileIssue>;
+/** The signed lines, for the person to check in the grid. `skipped`: lines left out because they are not operations (absent when none). */
+export const bankStatementPreview = bankStatementGrid.input.pick({ rows: true, fileSha256: true }).required().extend({ skipped: z.array(skippedLine).optional() });
+/** The refusal of a file that opens but cannot be read for certain ({ code: 'invalid_input' } too): the first faults, and how many in all. */
+export const bankStatementRefusal = z.object({ issues: z.array(fileIssue).min(1), count: z.int().positive() });
 export const bankStatementProposals = defineOp({
   name: 'bank_statements.proposals', input: line,
   output: z.array(z.strictObject({
