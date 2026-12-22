@@ -39,6 +39,14 @@ export function safeCell(v: WriteCell): string {
   return out.length > MAX_CELL ? out.slice(0, MAX_CELL) : out;
 }
 
+/**
+ * The text safeCell was given, from the text it wrote: takes off the one ' it puts before a formula start. Any other
+ * leading ' is somebody's own text ("'Aïn Chock") and stays.
+ */
+export function readSafeCell(s: string): string {
+  return s.startsWith("'") && FORMULA_START.test(s.slice(1)) ? s.slice(1) : s;
+}
+
 const esc = (s: string) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
 export function columnLetters(index: number): string {
