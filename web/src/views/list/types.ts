@@ -208,7 +208,10 @@ export interface ListViewDef<T extends OpDef = OpDef> {
   totalsOnly?: 'confirmed' | 'posted';
   /** The empty state (nothing filtered) also carries buttons: "Nouveau" when the person may create, "Importer depuis Excel" when an importTarget is set. */
   emptyActions?: boolean;
-  /** The words of a group row when the server's label is a code (e.g. GW5 reason "abime" -> "Abîmé"); absent = the server's label. */
+  /**
+   * The words of a group whose server label is a code that no status chip of a column with the same id names (e.g. GW5
+   * reason "abime" -> "Abîmé"; codeGroups in group-label.ts). Absent = the chip's words, else the server's label.
+   */
   groupLabel?: (groupBy: string, key: string | null, label: string | null) => string | null;
   /** Optional expandable detail panel rendered inline below an expanded row (e.g. W3-D Stock per store). */
   rowExpand?: { labelKey: LabelKey; render: ComponentType<{ row: RowOf<T> }> };
