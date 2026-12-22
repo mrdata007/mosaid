@@ -3,6 +3,7 @@
 // instruments.alerts. (The Excel/CSV export has its own file: instrument-export.test.ts.)
 // Read only: nothing here changes a payment state. Test values only.
 import { randomUUID } from 'node:crypto';
+import { instrumentsAlerts, isIssuedPaper, issuedFollowStatus, issuedList } from '@erp/contract';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Role } from '../../db/src/seed.js';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
@@ -218,5 +219,58 @@ describe('instruments.alerts issuedFollowup', () => {
     expect(afterNonSupplier.inCirculation).toEqual({ count: 0, totalCentimes: 0 });
     expect(afterNonSupplier.dueSoon).toEqual({ count: 0, totalCentimes: 0, items: [] });
     expect(afterNonSupplier.cashedThisMonth).toEqual({ count: 2, totalCentimes: 250000 });
+  });
+});
+
+describe('issued.list, issuedFollowup and circulationVsBalance count the same cheques (1596)', () => {
+  it('supplier payments by cheque / LCN are listed and counted; a cheque written here and recorded as a payment is one', async () => {
+    const owner = tok('owner');
+    const today = (await t.asAdmin((q) => q<{ d: string }>('SELECT app.today()::text AS d')))[0]!.d;
+    // what the web does with an answer: the strict contract, unknown keys refused
+    const read = async (who: string) => {
+      const rows = issuedList.output.parse(await data('issued.list', who));
+      const alerts = instrumentsAlerts.output.parse(await data('instruments.alerts', who, { asOf: today }));
+      const out = rows.filter((r) => issuedFollowStatus(r) === 'in_circulation');
+      const sum = (of: typeof out) => ({ count: of.length, totalCentimes: of.reduce((n, r) => n + r.amountCentimes, 0) });
+      const box = alerts.circulationVsBalance!;
+      expect(alerts.issuedFollowup!.inCirculation).toEqual(sum(out));
+      expect({ count: box.inCirculationCount, totalCentimes: box.inCirculationCentimes }).toEqual(sum(out.filter((r) => r.kind === 'cheque')));
+      return { rows, out };
+    };
+    const paySupplier = async (method: 'cheque' | 'lcn', amountCentimes: number, instrumentNumber: string, dueDate?: string) =>
+      (await data<{ id: string }>('supplier_payments.record', owner, {
+        clientEventId: randomUUID(), supplierId: L.p.supplier, method, amountCentimes, paidOn: today, instrument: { instrumentNumber, ...(dueDate ? { dueDate } : {}) },
+      })).id;
+    const before = await read(owner);
+    expect(before.rows.every(isIssuedPaper)).toBe(true);
+
+    const cheque = await paySupplier('cheque', 91000, 'CHQ 77');
+    const lcn = await paySupplier('lcn', 92000, 'LCN 78', today);
+    const alone = await read(tok('achats'));
+    expect(alone.out.map((r) => r.id).sort()).toEqual([...before.out.map((r) => r.id), cheque, lcn].sort());
+    expect(alone.rows.filter((r) => !isIssuedPaper(r)).map((r) => [r.id, r.leafNumber, r.payeeName, r.issueDate, r.dueDate]).sort()).toEqual(
+      [[cheque, 'CHQ 77', 'Fournisseur 1', today, null], [lcn, 'LCN 78', 'Fournisseur 1', today, today]].sort());
+
+    // « Préparer un chèque »: a free payee, handed over; then the owner records the supplier payment with its number
+    const books = await data<{ id: string; kind: string }[]>('instrument_books.list', owner);
+    const paper = (await data<{ id: string }>('issued.save', owner, {
+      clientEventId: randomUUID(), bookId: books.find((b) => b.kind === 'cheque')!.id, payeeName: 'Vernis Rif', amountCentimes: 93000,
+      wordsLang: 'fr', place: 'Rabat', issueDate: today,
+    })).id;
+    const number = (await data<{ leafNumber: string }>('issued.get', owner, { id: paper })).leafNumber;
+    const res = await app.inject({ method: 'POST', url: '/v1/instrument-print/give', headers: bearer(owner), payload: { clientEventId: randomUUID(), paperId: paper, number, handwritten: true } });
+    expect(res.statusCode, res.body).toBe(200);
+    const payment = await paySupplier('cheque', 93000, number);
+    const both = await read(owner);
+    expect(both.out).toHaveLength(alone.out.length + 1);
+    expect(both.rows.find((r) => r.id === paper)).toMatchObject({ leafNumber: number, state: 'given', outcome: null });
+    expect(both.rows.some((r) => r.id === payment)).toBe(false);
+
+    // the bank debits the payment: its paper is cashed, and leaves the header and the box together
+    await data('supplier_payments.set_status', owner, { clientEventId: randomUUID(), paymentId: payment, status: 'cleared', statusOn: today });
+    const cashed = await read(owner);
+    expect(cashed.out).toHaveLength(alone.out.length);
+    expect(cashed.rows.find((r) => r.id === paper)).toMatchObject({ outcome: 'cashed', outcomeOn: today });
+    expect(await call('issued.list', tok('ventes'))).toEqual({ status: 403, body: { code: 'forbidden_role' } });
   });
 });
