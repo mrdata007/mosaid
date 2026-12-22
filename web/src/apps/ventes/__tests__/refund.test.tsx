@@ -3,10 +3,10 @@
 // when there is one box only; one event id per window, kept after a lost answer; a refund is cancelled with a reason; nothing
 // is offered without the two rights the database asks for. The rules themselves: db/test/customer-refunds.test.ts.
 import { customerRefundsList, customerRefundsOptions, customerRefundsRecord, customersGet, invoicesGet, mePermissions, paymentsGet } from '@erp/contract';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { act, configure, getConfig, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { createQueryClient } from '../../../api/query';
 import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
 import { SessionGate } from '../../../auth/SessionGate';
@@ -100,10 +100,15 @@ async function inCash(user: User, dlg: Awaited<ReturnType<typeof refundWindow>>[
   await user.selectOptions(dlg.getByLabelText('Caisse'), REFUND_BOX.id);
 }
 
+// As in livraison.test.tsx: on a loaded PC the first screen can take longer than the 5 s findBy* waits (test-setup.ts).
+// Only the wait is longer; every assertion is unchanged.
+const SETUP_WAIT = getConfig().asyncUtilTimeout;
 beforeAll(async () => {
+  configure({ asyncUtilTimeout: 20_000 });
   const [ventes, compta] = ['ventes', 'comptabilite'].map((id) => APPS.find((a) => a.id === id)!);
   await Promise.all([import('../../../shell/ActionPage'), import('../../../views/bureau/RecordDesk'), screensOf(ventes!, 'clients'), screensOf(compta!, 'avoirs'), screensOf(compta!, 'paiements')]);
 }, 180_000);
+afterAll(() => configure({ asyncUtilTimeout: SETUP_WAIT }));
 afterEach(async () => {
   if (i18n.language !== 'fr') await setLanguage('fr', document, '');
 });
