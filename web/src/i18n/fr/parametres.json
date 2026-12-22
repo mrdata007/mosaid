@@ -970,6 +970,8 @@
     "title": "Informations facultatives",
     "logo": "Logo de la société",
     "removeLogo": "Retirer le logo",
+    "logoPending": "Ce logo n’est pas encore enregistré. Appuyez sur « {{save}} ».",
+    "logoRemovePending": "Le logo n’est pas encore retiré. Appuyez sur « {{save}} ».",
     "tooLarge": "Choisissez une image de 5 Mo maximum.",
     "vat": "Régime de TVA",
     "vatHint": "Indiquez le libellé figurant dans vos documents. Ce champ est descriptif.",
