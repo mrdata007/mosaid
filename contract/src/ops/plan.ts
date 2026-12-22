@@ -500,6 +500,8 @@ export const PLAN_READ_OPS: readonly string[] = Object.freeze([
   'crm_tags.list',
   'crm_teams.list',
   'customer_prices.list',
+  'customer_refunds.list',
+  'customer_refunds.options',
   'customers.credit_check',
   'customers.credit_colour',
   'customers.credit_hold',

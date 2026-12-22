@@ -1546,7 +1546,7 @@ describe('Release Bar R3 — 21 Golden Money & VAT Reference Cases', () => {
     expect(await vatTotals(4)).toEqual({ deductible: 10_000, lost: 0 });
   });
 
-  it('G20: a later credit note on a paid invoice creates customer credit and reverses collected cash-basis VAT', async () => {
+  it('G20: a later credit note on a paid invoice creates customer credit and reverses collected cash-basis VAT; the refund takes the credit back to zero', async () => {
     const c = await freshCompany('Golden G20 Paid Invoice Credit', { includeVat: false, costBasis: 'ht' });
     const owner = tok(c, 'owner');
     const fin = tok(c, 'finance');
@@ -1584,6 +1584,20 @@ describe('Release Bar R3 — 21 Golden Money & VAT Reference Cases', () => {
     expect(febSummary.lines).toEqual([{ side: 'collected', source: 'credit_note', vatRateBp: 2000, baseHtCentimes: -50_000, vatCentimes: -10_000 }]);
     expect(febSummary.settled).toEqual([{ side: 'collected', vatCentimes: -10_000 }]);
     expect(vatReturnTotal(feb, 'collected')).toBe(-10_000);
+
+    // 1601: that credit is given back on February 10, by bank transfer: nothing left owed to the customer, no VAT figure moves
+    const refund = (amountCentimes: number) => callOp('customer_refunds.record', fin, {
+      clientEventId: randomUUID(), customerId: c.p.customer, creditNoteId, method: 'transfer', amountCentimes, refundedOn: '2026-02-10',
+    });
+    expect((await refund(60_000)).status).toBe(200);
+    expect((await refund(1)).body.code).toBe('refund_above_credit');
+    expect((await op<AgingRow[]>('receivables.aging', fin, { asOf: '2026-02-28' })).find((row) => row.partnerId === c.p.customer)).toBeUndefined();
+    expect(await op<StatementResp>('customers.statement', fin, { customerId: c.p.customer, from: '2026-02-01', to: '2026-02-28' })).toMatchObject({
+      openingCentimes: 0, closingCentimes: 0, lines: [{ documentId: creditNoteId, creditCentimes: 60_000 }, { kind: 'refund', debitCentimes: 60_000 }],
+    });
+    expect(vatReturnTotal(await op<VatReturnLine[]>('ledger.vat_return', fin, { year: 2026, period: 1 }), 'collected')).toBe(20_000);
+    expect(vatReturnTotal(await op<VatReturnLine[]>('ledger.vat_return', fin, { year: 2026, period: 2 }), 'collected')).toBe(-10_000);
+    expect((await op<VatSummaryResp>('vat.summary', fin, { year: 2026, month: 2 })).settled).toEqual([{ side: 'collected', vatCentimes: -10_000 }]);
   });
 
   it('G21: overdue receivables use each due date and only the unpaid balance at every bucket boundary', async () => {

@@ -683,6 +683,11 @@ const BODIES: Record<string, () => Promise<object>> = {
   // 1485: endorsed / protest / bounced then settled (unknown ids -> not_found past the guard).
   'payments.endorse': async () => ({ clientEventId: randomUUID(), paymentId: randomUUID(), supplierId: supplier, endorsedOn: '2026-01-15', allocations: [] }),
   'payments.return_endorsement': async () => ({ clientEventId: randomUUID(), paymentId: randomUUID(), returnedOn: '2026-01-15' }),
+  // 1601: customer refunds (a customer with no credit -> refund_above_credit, an unknown refund -> not_found, past the guard).
+  'customer_refunds.options': async () => ({ customerId: customer }),
+  'customer_refunds.list': async () => ({}),
+  'customer_refunds.record': async () => ({ clientEventId: randomUUID(), customerId: customer, method: 'transfer', amountCentimes: 1000, refundedOn: '2026-01-15' }),
+  'customer_refunds.cancel': async () => ({ clientEventId: randomUUID(), refundId: randomUUID(), cancelledOn: '2026-01-15', reason: 'Erreur' }),
   'payments.protest': async () => ({ clientEventId: randomUUID(), paymentId: randomUUID(), protestOn: '2026-01-15', costCentimes: 0 }),
   'payments.settle_bounced': async () => ({ clientEventId: randomUUID(), paymentId: randomUUID(), settledByPaymentId: randomUUID() }),
   'supplier_payments.set_status': async () => ({ clientEventId: randomUUID(), paymentId: randomUUID(), status: 'bounced', statusOn: '2026-01-15' }),

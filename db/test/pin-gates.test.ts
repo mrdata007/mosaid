@@ -101,10 +101,11 @@ describe('app.pin_threshold', () => {
   it('holds every family in centimes (lead decisions 2026-12-04); an unknown family is refused', async () => {
     const rows = await t.asAdmin((q) => q<{ f: string; v: string }>(
       `SELECT f, app.pin_threshold(f)::text AS v FROM unnest($1::text[]) f`,
-      [['supplier_payment', 'cash_move', 'expense', 'staff_advance', 'cash_count', 'scrap', 'credit_note', 'customer_payment_undo', 'stock_adjust', 'customer_credit']]));
+      [['supplier_payment', 'cash_move', 'expense', 'staff_advance', 'cash_count', 'scrap', 'credit_note', 'customer_payment_undo', 'stock_adjust', 'customer_credit', 'customer_refund']]));
     expect(Object.fromEntries(rows.map((r) => [r.f, Number(r.v)]))).toEqual({
       supplier_payment: 1_000_000, cash_move: 1_000_000, expense: 200_000, staff_advance: 200_000, cash_count: 200_000,
       scrap: 200_000, credit_note: 500_000, customer_payment_undo: 500_000, stock_adjust: 500_000, customer_credit: 5_000_000,
+      customer_refund: 500_000, // 1601: money out to a customer, lower than supplier_payment
     });
     await expect(t.asAdmin((q) => q("SELECT app.pin_threshold('nope')"))).rejects.toThrow('pin_family_unknown');
   });
@@ -158,7 +159,7 @@ describe('the AI channel and connectors: never', () => {
     const fresh = await session({ company: A, role: 'finance', pinMinutesAgo: 0 });
     expect(await once({ company: A, role: 'finance', hash: fresh })).toBe('ok'); // the grant exists now
     const ai: Caller = { company: A, role: 'finance', hash: fresh, ai: true };
-    for (const family of ['supplier_payment', 'cash_move', 'expense', 'staff_advance', 'cash_count', 'scrap', 'credit_note', 'customer_payment_undo', 'stock_adjust']) {
+    for (const family of ['supplier_payment', 'cash_move', 'expense', 'staff_advance', 'cash_count', 'scrap', 'credit_note', 'customer_payment_undo', 'stock_adjust', 'customer_refund']) {
       expect([family, await amount(ai, family, 1)]).toEqual([family, 'pin_required']);
     }
     expect(await once(ai)).toBe('pin_required');

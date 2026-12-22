@@ -248,6 +248,9 @@ export const AUDITED_TABLES = [
   'agent_pending_actions',
   // 1300: proposed customer payments (Mosaid IA draft; confirm / reject)
   'customer_payment_proposals',
+  // 1601: money given back to a customer (record, cancel) and the payments it was taken from
+  'customer_refunds',
+  'customer_refund_lines',
   // 1251, 1254 (W5-7 customer portal): invited contacts and shared Drive documents
   'portal_contacts',
   'portal_shared_documents',

@@ -1,0 +1,71 @@
+/* Customer refunds (refund.tsx): the credit that can be given back and the refunds made, on the customer's page and in the
+   credit note's window. One refund per row: the amount first, then when, how and from where, then what can be done. */
+.o-refunds {
+  display: grid;
+  gap: var(--mo-s-3);
+  justify-items: start;
+  max-inline-size: 40rem;
+  margin-block-start: var(--mo-s-5);
+}
+
+.o-refunds p { margin: 0; }
+
+.o-refunds__title {
+  margin: 0;
+  font-size: var(--mo-text-md);
+  font-weight: var(--mo-weight-bold);
+}
+
+.o-refunds__list {
+  inline-size: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.o-refunds__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mo-s-2) var(--mo-s-4);
+  padding-block: var(--mo-s-3);
+  border-block-end: 1px solid var(--o-color-border);
+}
+
+.o-refunds__row > .mo-money { font-weight: var(--mo-weight-bold); }
+.o-refunds__row[data-cancelled] > .mo-money { font-weight: var(--mo-weight-regular); text-decoration: line-through; }
+
+.o-refunds__what {
+  display: flex;
+  flex: 1 1 12rem;
+  flex-wrap: wrap;
+  gap: 0 var(--mo-s-3);
+}
+
+.o-refunds__cancelled { color: var(--o-color-muted); }
+
+/* The two windows, giving money back and taking a refund back. They open on the credit note and on the customer's page, where
+   money.css is not loaded: loading it there changes the order of the styles, and so the look, of other windows of Ventes. */
+.o-refund-form {
+  min-inline-size: min(35rem, 80vw);
+  max-inline-size: 100%;
+}
+
+.o-refund-form select,
+.o-refund-form input {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.o-refunds__refusal,
+.o-refund-form .o-money__refusal { color: var(--o-color-danger); }
+
+.o-refund-form .o-money__warning {
+  margin: var(--mo-s-2) 0 0;
+  padding: var(--mo-s-2) var(--mo-s-3);
+  border: 1px solid var(--o-color-badge-warning);
+  border-radius: var(--mo-r-sm);
+}
+
+/* What the window is about, above its fields. */
+.o-refunds__intro { margin-block-end: var(--mo-s-3); }

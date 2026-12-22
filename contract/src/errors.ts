@@ -252,6 +252,12 @@ export const DB_CODES = [
   'number_taken',
   'other_company',
   'over_allocated',
+  // 1601 customer refunds: more than the unused credit really received, or a payment / allocation a refund rests on that is
+  // cancelled or released first, or a refund still matched to a bank statement line (409); dated before the credit existed (400).
+  'refund_above_credit',
+  'refund_before_credit',
+  'refund_linked',
+  'refund_matched',
   'seller_cash_art_193',
   'backdated_settlement',
   'last_closed_turnover_ht_required',

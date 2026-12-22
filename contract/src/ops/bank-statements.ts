@@ -66,14 +66,14 @@ export const bankStatementRefusal = z.object({ issues: z.array(fileIssue).min(1)
 export const bankStatementProposals = defineOp({
   name: 'bank_statements.proposals', input: line,
   output: z.array(z.strictObject({
-    kind: z.enum(['payment', 'deposit', 'expense', 'cash_movement', 'issued_instrument']), id, amount: cents,
+    kind: z.enum(['payment', 'deposit', 'expense', 'cash_movement', 'issued_instrument', 'customer_refund']), id, amount: cents,
     action: z.enum(['link', 'clear', 'bounce']), reference: z.string(), referenceHit: z.boolean(), partnerHit: z.boolean(), daysApart: z.int().nonnegative()
   })),
 });
 const result = z.strictObject({ id });
 const event = z.strictObject({ clientEventId: id });
 const allocation = z.strictObject({
-  kind: z.enum(['payment', 'deposit', 'expense', 'cash_movement', 'issued_instrument']), id,
+  kind: z.enum(['payment', 'deposit', 'expense', 'cash_movement', 'issued_instrument', 'customer_refund']), id,
   amount: z.string().regex(/^[1-9]\d{0,18}$/), action: z.enum(['link', 'clear', 'bounce'])
 });
 export const bankConfirm = defineOp({
