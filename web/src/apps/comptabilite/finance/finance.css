@@ -227,10 +227,20 @@
 .mo-fin-field textarea,
 .mo-fin-field select,
 .mo-fin-field input {
+  font: inherit;
+}
+
+.mo-fin-field textarea,
+.mo-fin-field input {
   padding: 8px 10px;
   border: 1px solid var(--o-color-border);
   border-radius: 8px;
-  font: inherit;
+}
+
+.mo-fin-field select {
+  border: 1px solid var(--mo-dd-border);
+  border-radius: var(--mo-dd-radius);
+  background-color: var(--mo-dd-bg);
 }
 
 /* Accueil "Cette semaine" tile */

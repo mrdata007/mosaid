@@ -165,7 +165,18 @@
   white-space: nowrap;
 }
 
-.o-import__select,
+.o-import__select {
+  max-inline-size: 100%;
+  min-inline-size: var(--o-dropdown-min-w);
+  min-block-size: var(--mo-dd-h);
+  padding-inline-start: var(--mo-dd-pad-start);
+  border: var(--o-hairline) solid var(--mo-dd-border);
+  border-radius: var(--mo-dd-radius);
+  background-color: var(--mo-dd-bg);
+  color: var(--mo-dd-fg);
+  font: inherit;
+}
+
 .o-import__text {
   min-inline-size: var(--o-dropdown-min-w);
   block-size: var(--o-input-h);
@@ -176,7 +187,6 @@
   font: inherit;
 }
 
-.o-import__select:focus,
 .o-import__text:focus {
   border-block-end-color: var(--o-color-action);
   outline: none;

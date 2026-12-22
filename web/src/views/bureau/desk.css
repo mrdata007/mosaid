@@ -257,7 +257,8 @@ html[data-customer] [data-bureau="form"] .o-desk-bar .o-statusbar { margin: 0; m
 .o-desk-edit > div { grid-column: span 2; min-inline-size: 0; }
 .o-desk-edit :is([data-col="product"],[data-col="description"]) { grid-column: span 3; }
 .o-desk-edit > div > span:first-child { font-size: var(--bureau-small); color: var(--mo-muted); display: block; margin-block-end: var(--mo-s-2); }
-.o-desk-edit :is(select,input,.o-field__input) { min-block-size: var(--bureau-hit); min-inline-size: 0; inline-size: 100%; padding-inline: var(--mo-s-3); background: var(--bureau-card); border: var(--o-hairline) solid var(--mo-line-strong); border-radius: var(--mo-s-3); font: inherit; color: var(--mo-text); }
+.o-desk-edit :is(select,input,.o-field__input) { min-block-size: var(--bureau-hit); min-inline-size: 0; inline-size: 100%; padding-inline-start: var(--mo-s-3); background-color: var(--bureau-card); border: var(--o-hairline) solid var(--mo-line-strong); border-radius: var(--mo-s-3); font: inherit; color: var(--mo-text); }
+.o-desk-edit :is(input,.o-field__input:not(select)) { padding-inline-end: var(--mo-s-3); }
 .o-desk-edit footer { grid-column: 1 / -1; display: flex; gap: var(--mo-s-3); justify-content: space-between; }
 .o-desk .o-desk-edit footer button:first-child { color: var(--design-danger); }
 .o-desk .o-desk-edit footer button:last-child { margin-inline-start: auto; background: var(--bureau-card); color: var(--bureau-link); padding-inline: var(--mo-s-4); }

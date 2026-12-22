@@ -7,6 +7,7 @@ import './styles/tokens.css';
 import './styles/odoo-metrics.css';
 import './styles/brand-map.css';
 import './styles/base.css';
+import './styles/dropdowns.css';
 import './styles/customer.css';
 import './styles/customer-layout.css';
 import './styles/customer-motion.css';
