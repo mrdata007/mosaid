@@ -212,10 +212,15 @@ describe('books on', () => {
 });
 
 describe('expenses.categories / expenses.create_category', () => {
-  it('who may confirm also reaches the page (Mosaid Finance): owner and admin; office, worker and driver do not', async () => {
-    for (const role of ['owner', 'admin'] as const) {
+  it('who may confirm also reaches the page (Mosaid Finance): owner, admin and finance; office, worker and driver do not', async () => {
+    for (const role of ['owner', 'admin', 'finance'] as const) {
       expect(await data('money.director_access', tok(Off, role)), role).toMatchObject({ enabled: true });
       expect((await data<string[]>('me.permissions', tok(Off, role))).filter((c) => c.startsWith('expenses.')).sort(), role).toEqual(expect.arrayContaining(['expenses.confirm', 'expenses.view']));
+    }
+    // books on, a category without an account: owner and finance link it in the dialog, an admin is told to ask the owner
+    for (const [role, links] of [['owner', true], ['finance', true], ['admin', false]] as const) {
+      const codes = await data<string[]>('me.permissions', tok(On, role));
+      expect(codes.includes('ledger.view') && codes.includes('ledger.setup'), role).toBe(links);
     }
     for (const role of ['office', 'worker', 'driver'] as const) {
       expect((await data<string[]>('me.permissions', tok(Off, role))).filter((c) => c === 'expenses.confirm' || c === 'expenses.view'), role).toEqual([]);
