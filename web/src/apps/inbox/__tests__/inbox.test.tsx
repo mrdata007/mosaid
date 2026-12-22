@@ -7,7 +7,7 @@ import { INBOX_REASONS, inboxBin, inboxBinList, inboxGet, inboxList, inboxReclas
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { beforeEach, describe, expect, it } from 'vitest';
+import { beforeEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { ApiFailure } from '../../../api/errors';
 import { createQueryClient } from '../../../api/query';
 import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
@@ -335,6 +335,17 @@ describe('item form', () => {
   it('an item that is gone says so', async () => {
     renderAt(`${BASE}?item=00000000-0000-4000-8000-0000000e9999`);
     expect(await screen.findByText("Ce document n'existe plus ou vous n'y avez pas accès.")).toBeInTheDocument();
+  });
+});
+
+describe('a phone', () => {
+  it('names every paper and leaves out what was not read yet', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('48em'), media: query, addEventListener: () => {}, removeEventListener: () => {} }));
+    onTestFinished(() => { vi.unstubAllGlobals(); });
+    renderAt(BASE);
+    const row = await waitFor(() => rowOf(IB.unread)!);
+    expect(row).toHaveTextContent('Document du 18/11/2026 09:12');
+    expect(row).not.toHaveTextContent('—');
   });
 });
 

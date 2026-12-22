@@ -32,6 +32,7 @@ export function useNothingYet(def: Listed, state: ViewState, empty: boolean, ext
   const q = useOp(def.op, all as OpInput<OpDef>, { enabled: ask, retry: false });
   if (!empty) return 'no';
   if (!defaults && state.search.length === 0) return 'yes';
+  // before isPending: a question that is not asked stays pending for ever
   if (!ask || q.isError) return 'no';
   if (q.isPending) return 'checking';
   return (q.data as { total?: number } | undefined)?.total === 0 ? 'yes' : 'no';
