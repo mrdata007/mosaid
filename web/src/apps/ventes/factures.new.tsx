@@ -24,6 +24,7 @@ import { useApiClient, useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import { formatNumber } from '../../i18n/format';
 import { Money } from '../../i18n/Money';
+import { badDateIn } from '../../lib/bad-date';
 import { useLabel, usePermissions } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
 import { DateInput } from '../../views/form/DateInput';
@@ -206,6 +207,8 @@ export function NewInvoiceDialog({ onClose, invoicePath = INVOICE_PATH, source }
 
   async function create() {
     if (sending.current || (staleCopy && !write.fixed)) return;
+    // the leave question saves through here too; the tick gives the cursor back to the box once that window is closed
+    if (!write.fixed && badDateIn(box.current)) return setFocusTick((n) => n + 1);
     // a body not fixed yet: every problem is said at once, nothing is sent
     if (!write.fixed && checkNewInvoice(customer?.id ?? null, { invoiceDate: shownInvoiceDate, dueDate: shownDueDate }, lines).count > 0) {
       setShowProblems(true);

@@ -9,7 +9,7 @@ import { MemoryRouter } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import '../../../i18n';
 import '../../../i18n/ns/calc';
-import { IMPORT_OPTIONS, localToday, missingOptions, optionsToSend, startingOptions, withFileName } from '../../../views/import/logic';
+import { IMPORT_OPTIONS, missingOptions, optionsToSend, startingOptions, withFileName } from '../../../views/import/logic';
 import { importTargetOf } from '../../../views/import/route';
 import type { CalcLine } from '../logic';
 import { PriceListPicker, unitFits, unitNorm } from '../pricelists';
@@ -125,9 +125,8 @@ describe('the importer options of the target', () => {
   });
 
   it("the list date starts on today's day in Western digits; the file's name is added when the mapping is sent", () => {
-    expect(localToday(new Date(2026, 11, 5, 23, 59))).toBe('2026-12-05');
-    expect(localToday(new Date(2026, 0, 9))).toBe('2026-01-09');
-    expect(startingOptions('calc_price_list', new Date(2026, 11, 5))).toEqual({ listDate: '2026-12-05' });
+    expect(startingOptions('calc_price_list', new Date('2026-12-05T23:59:00Z'))).toEqual({ listDate: '2026-12-05' });
+    expect(startingOptions('calc_price_list', new Date('2026-01-09T12:00:00Z'))).toEqual({ listDate: '2026-01-09' });
     expect(startingOptions('customers')).toEqual({});
     const sent = optionsToSend('calc_price_list', withFileName('calc_price_list', { supplier: 'Sotrafer', listDate: '2026-12-05', extra: 'x' }, 'sotrafer déc.xlsx'));
     expect(sent).toEqual({ supplier: 'Sotrafer', listDate: '2026-12-05', sourceFile: 'sotrafer déc.xlsx' });

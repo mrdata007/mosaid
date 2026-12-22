@@ -9,7 +9,7 @@
 //   * Email-code sign-in ONLY (no SMS). View and download ONLY (no payment endpoints).
 import { createHash, createHmac, randomBytes, randomInt } from 'node:crypto';
 import { Readable } from 'node:stream';
-import { z } from '@erp/contract';
+import { moroccoDay, z } from '@erp/contract';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { DbConn, DbPool } from '../db.js';
 import { ApiError } from '../errors.js';
@@ -96,19 +96,6 @@ function hmacHex(pepper: string, payload: string): string {
 
 function randomToken(): string {
   return randomBytes(32).toString('base64url');
-}
-
-function casablancaToday(now: Date): string {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Africa/Casablanca',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(now);
-  const y = parts.find((p) => p.type === 'year')?.value ?? '2026';
-  const m = parts.find((p) => p.type === 'month')?.value ?? '01';
-  const d = parts.find((p) => p.type === 'day')?.value ?? '01';
-  return `${y}-${m}-${d}`;
 }
 
 function attachmentDisposition(clean: string): string {
@@ -562,7 +549,7 @@ export function registerPortalRoutes(app: FastifyInstance, deps: PortalRoutesDep
     if (!readLimiter.allow(h)) return reply.code(429).send({ code: 'rate_limited' });
     const q = StatementQuery.safeParse(req.query ?? {});
     if (!q.success) return reply.code(400).send({ code: 'invalid_input' });
-    const today = casablancaToday(deps.now());
+    const today = moroccoDay(deps.now());
     const to = q.data.to ?? today;
     const from = q.data.from ?? `${to.slice(0, 4)}-01-01`;
     const recordView = viewThrottle.shouldRecord(h, 'view_statement');

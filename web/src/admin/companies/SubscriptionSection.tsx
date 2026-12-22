@@ -5,7 +5,7 @@
 // « Corriger la date payé jusqu'au ». A price below the grid is a discount with its reason (printed on the invoice).
 // No payment while RISMA's RC / ICE / IF are not set, nor on a test company; a warning when the client has no ICE.
 // Any staff member reads it. A failed read shows one quiet line (the rest of the page still works).
-import { PLAN_TIERS, SUBSCRIPTION_PERIODS, type AdminSubscriptionAnswer, type z } from '@erp/contract';
+import { moroccoDay, PLAN_TIERS, SUBSCRIPTION_PERIODS, type AdminSubscriptionAnswer, type z } from '@erp/contract';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { normalizeNumberText } from '../../views/form/parse';
@@ -34,12 +34,6 @@ export function dhToCentimes(raw: string): number | null {
 
 /** Centimes -> '896,40' for a field (no currency, no group). */
 const dhField = (centimes: number) => `${Math.floor(centimes / 100)},${String(centimes % 100).padStart(2, '0')}`;
-
-/** Today in this browser, yyyy-mm-dd. */
-function todayIso(now = new Date()): string {
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`;
-}
 
 const TONE: Record<Sub['phase'], string> = { none: 'neutral', pending: 'info', paid: 'success', grace: 'warning', read_only: 'warning', blocked: 'danger' };
 
@@ -75,7 +69,7 @@ export function SubscriptionSection({ companyId, currentTier, onChanged }: { com
   const [tier, setTier] = useState<Tier>(currentTier);
   const [period, setPeriod] = useState<Period>('semiannual');
   const [amount, setAmount] = useState('');
-  const [receivedOn, setReceivedOn] = useState(todayIso());
+  const [receivedOn, setReceivedOn] = useState(moroccoDay());
   const [reference, setReference] = useState('');
   const [days, setDays] = useState('10');
   const [agreed, setAgreed] = useState('');
@@ -97,12 +91,12 @@ export function SubscriptionSection({ companyId, currentTier, onChanged }: { com
     setTier(d?.subscription?.planTier ?? currentTier);
     setPeriod(d?.subscription?.period === 'yearly' ? 'yearly' : 'semiannual'); // an old monthly row is never offered again
     setAmount(d?.subscription ? dhField(d.subscription.amountTtcCentimes) : '');
-    setReceivedOn(todayIso());
+    setReceivedOn(moroccoDay());
     setReference('');
     setDays('10');
     setAgreed(d?.subscription && d.subscription.discountReason ? dhField(d.subscription.amountHtCentimes) : '');
     setDiscountWhy(d?.subscription?.discountReason ?? '');
-    setFixDate(d?.paidUntil ?? todayIso());
+    setFixDate(d?.paidUntil ?? moroccoDay());
     setOpen(k);
   }
 
@@ -161,7 +155,7 @@ export function SubscriptionSection({ companyId, currentTier, onChanged }: { com
 
   const amountOk = dhToCentimes(amount) !== null && dhToCentimes(amount)! > 0;
   const refOk = reference.trim() === '' || REF_RE.test(reference.trim());
-  const dateOk = /^\d{4}-\d{2}-\d{2}$/.test(receivedOn) && receivedOn <= todayIso();
+  const dateOk = /^\d{4}-\d{2}-\d{2}$/.test(receivedOn) && receivedOn <= moroccoDay();
   const daysN = Number(normalizeNumberText(days));
   const daysOk = /^\d{1,2}$/.test(normalizeNumberText(days)) && daysN >= 1 && daysN <= 30;
   const canGrace = d !== null && d.planState === 'active' && d.paidUntil !== null;
@@ -359,7 +353,7 @@ export function SubscriptionSection({ companyId, currentTier, onChanged }: { com
             <input id="mo-adm-pay-amount" className="mo-adm-input" inputMode="decimal" aria-invalid={!amountOk || undefined} value={amount} onChange={(e) => setAmount(e.target.value)} />
           </Field>
           <Field id="mo-adm-pay-date" label={t('subscription.payDate')}>
-            <input id="mo-adm-pay-date" className="mo-adm-input" type="date" max={todayIso()} aria-invalid={!dateOk || undefined} value={receivedOn} onChange={(e) => setReceivedOn(e.target.value)} />
+            <input id="mo-adm-pay-date" className="mo-adm-input" type="date" max={moroccoDay()} aria-invalid={!dateOk || undefined} value={receivedOn} onChange={(e) => setReceivedOn(e.target.value)} />
           </Field>
           <Field id="mo-adm-pay-ref" label={t('subscription.payRef')} hint={t('subscription.payRefHelp')}>
             <input id="mo-adm-pay-ref" className="mo-adm-input" maxLength={40} aria-invalid={!refOk || undefined} value={reference} onChange={(e) => setReference(e.target.value)} />

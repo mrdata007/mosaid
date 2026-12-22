@@ -24,7 +24,7 @@
 // Layouts by version (PAYSLIP_RENDERERS): a payslip is always drawn with the layout frozen at its first print
 // (mentions.layoutVersion). A new layout is a new entry (v2 ...); an existing entry is never changed.
 // [Docs: pdfkit.org/docs (Text, Vector graphics), pdfkit 0.20.2]
-import { CANCELLED_MARK, PAYSLIP_PDF_LAYOUT, type PayslipDocument } from '@erp/contract';
+import { CANCELLED_MARK, moroccoDay, PAYSLIP_PDF_LAYOUT, type PayslipDocument } from '@erp/contract';
 import PDFDocument from 'pdfkit';
 import { heightOf as arHeight, text as arText } from './arabic.js';
 import { CURRENCY_LABEL, money } from './render.js';
@@ -54,11 +54,7 @@ const BASIS: Record<string, [string, string]> = {
 export const frDate = (iso: string): string => iso.slice(0, 10).split('-').reverse().join('/');
 
 /** A timestamp's calendar day in Casablanca, "31/03/2026" (the delivery date of the first print). */
-export function casablancaDay(ts: string): string {
-  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Casablanca', day: '2-digit', month: '2-digit', year: 'numeric' }).formatToParts(new Date(ts));
-  const get = (t: string) => parts.find((p) => p.type === t)?.value ?? '';
-  return `${get('day')}/${get('month')}/${get('year')}`;
-}
+export const casablancaDay = (ts: string): string => frDate(moroccoDay(new Date(ts)));
 
 /** "8.50" -> "8,5"; whole numbers without decimals. */
 export function num(n: number): string {

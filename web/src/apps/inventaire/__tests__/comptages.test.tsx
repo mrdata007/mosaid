@@ -2,7 +2,7 @@
 // missing reasons, search by barcode), the sheet screen (each line saved at once, Valider with stale lines then
 // posted, one clientEventId kept until a definite answer), supplier returns (from a posted receipt, the cap, the
 // event), lots list, the stock list's Nouveau by right, the stock settings minimum.
-import { locationsList, mePermissions, stockTransfer, stockCountsPost, stockCountsSaveLines, supplierReturnsCreate, supplierReturnsCreditLinks, supplierReturnsLinkCreditNote } from '@erp/contract';
+import { locationsList, mePermissions, stockItems, stockTransfer, stockCountsPost, stockCountsSaveLines, supplierReturnsCreate, supplierReturnsCreditLinks, supplierReturnsLinkCreditNote } from '@erp/contract';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -23,7 +23,7 @@ import { companyServer } from '../../fixtures';
 import { APPS } from '../../registry';
 import { INVENTAIRE } from '../app';
 import { bumpCount, countSummary, differenceOf, differenceText, linesMissingReason, matchLines, parseCount, type CountLine } from '../comptages';
-import { INV_RECEIPTS, inventaireServer } from '../fixtures';
+import { INV_RECEIPTS, inventaireServer, invItemId, invUnitId } from '../fixtures';
 import { CreditReturnLinksDialog, linkChanges } from '../credit-links.dialog';
 import { l3Server, type L3Options } from '../l3.fixtures';
 import { parseMinimum } from '../lots';
@@ -193,6 +193,36 @@ describe('count sheet screen', () => {
     await waitFor(() => expect(screen.getByRole('heading', { level: 1, name: 'INV-2026-0007' })).toBeInTheDocument());
     const posts = r.calls('stock_counts.post').map((c) => (c.input as { clientEventId: string }).clientEventId);
     expect(new Set(posts).size).toBe(1);
+  });
+
+  it('a mistyped date (expiry of a found lot): "Ajouter" waits, the counts typed meanwhile are still saved; corrected, it is added with it', async () => {
+    const glue = {
+      id: invItemId(9), code: 'IT-0109', name: 'Colle carrelage', photoPath: 'file:00000000-0000-4000-8000-000000000999', unitId: invUnitId(1), unitCode: 'Unité', active: true,
+      tracksBatches: true, minQtyBase: null, qtyBase: '0.000', usableQtyBase: '0.000', belowMin: false, valueCentimes: null, unitCostCentimes: null, salePriceCentimes: null,
+      saleVatRateBp: null, invoicePolicy: 'order' as const,
+    };
+    const r = renderAt('/a/inventaire/ajustements/00000000-0000-4000-8090-000000000001', {
+      first: Array.from({ length: 8 }, () => fixture(stockItems, { rows: [glue], total: 1, groups: [], totals: null })),
+    });
+    const counted = await screen.findByRole('textbox', { name: /^Compté Carreau 60x60 gris · L-001$/ });
+    await r.user.click(screen.getByText('Ajouter un article ou un lot trouvé'));
+    await r.user.type(screen.getByLabelText('Chercher (nom ou référence)'), 'Colle');
+    await r.user.selectOptions(await screen.findByRole('combobox', { name: 'Article' }), await screen.findByRole('option', { name: /Colle carrelage/ }));
+    await r.user.type(screen.getByLabelText('Lot (existant ou nouveau)'), 'L-900');
+    const expiry = screen.getByLabelText('Expiration');
+    await r.user.type(expiry, '31/11/2027');
+    await r.user.click(screen.getByRole('button', { name: 'Ajouter' }));
+    expect(expiry).toHaveFocus();
+    expect(r.calls('stock_counts.save_lines')).toHaveLength(0);
+    await r.user.type(counted, '1');
+    await r.user.tab();
+    await waitFor(() => expect(r.calls('stock_counts.save_lines')).toHaveLength(1));
+    expect(r.calls('stock_counts.save_lines')[0]!.input).toMatchObject({ lines: [{ countedQtyBase: 1 }] });
+    await r.user.clear(expiry);
+    await r.user.type(expiry, '30/11/2027');
+    await r.user.click(screen.getByRole('button', { name: 'Ajouter' }));
+    await waitFor(() => expect(r.calls('stock_counts.save_lines')).toHaveLength(2));
+    expect(r.calls('stock_counts.save_lines')[1]!.input).toMatchObject({ lines: [{ itemId: glue.id, batchNumber: 'L-900', expiryDate: '2027-11-30' }] });
   });
 
   it('without stock.correct the sheet is counted but not validated', async () => {

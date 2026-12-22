@@ -204,8 +204,14 @@ for (const lang of ['fr', 'ar'] as const) {
     await activate(card.locator('.o-btn--primary'));
     const body = page.getByRole('dialog').locator('.o-dialog__body');
     const [paidFrom, category] = [body.locator('select').first(), body.locator('select').last()];
-    // what is missing is said under its field, on the screen, however long the form is
     const confirm = page.getByRole('dialog').locator('.o-btn--primary');
+    // a date that does not exist holds it back and takes the cursor: its message must not push the button from under the finger
+    const date = body.locator('.o-date__input');
+    await date.fill('31/11/2026');
+    await activate(confirm);
+    await expect(date).toBeFocused();
+    await date.fill('10/12/2026');
+    // what is missing is said under its field, on the screen, however long the form is
     await activate(confirm);
     await expect(body.getByRole('alert')).toBeInViewport({ ratio: 1 });
     await category.selectOption('new');
@@ -232,5 +238,6 @@ for (const lang of ['fr', 'ar'] as const) {
     const writes = ['expenses.create_category', 'ledger.rule_save', 'expenses.confirm'].map(name => '/v1/op/' + name);
     expect(seen.map(r => r.path).filter(path => writes.includes(path))).toEqual(writes);
     expect(seen.find(r => r.path === writes[1])!.body).toMatchObject({ vatDeductible: false });
+    expect(seen.find(r => r.path === writes[2])!.body).toMatchObject({ fields: { expenseDate: '2026-12-10' } });
   });
 }

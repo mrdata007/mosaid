@@ -5,7 +5,7 @@
 // (owner sees the Bilan, admin sees no Bilan and sends no projects.sheet, ventes has no Journal). Gate 3 baselines
 // of the main screens (desktop).
 import { expect, test, type Page } from './settled';
-import { mePermissions, tasksSetStage } from '@erp/contract';
+import { mePermissions, moroccoDay, tasksSetStage } from '@erp/contract';
 import { failure, fixture, type FixtureEntry } from '../src/api/transport';
 import { chatterServer } from '../src/apps/chatter-fixtures';
 import { companyServer, planFixtures } from '../src/apps/fixtures';
@@ -14,13 +14,12 @@ import { dragCardAfter, waitForBoardOp } from './drag-board';
 import { mockApi, signedIn, type SeenRequest } from './mock-api';
 
 type Role = keyof typeof ROLE_CODES;
-const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Casablanca' }).format(new Date());
 
 function projets(page: Page, o: { role?: Role; first?: FixtureEntry[]; server?: ProjetsOptions } = {}): Promise<SeenRequest[]> {
   const codes = ROLE_CODES[o.role ?? 'owner'];
   return mockApi(page, {
     routes: signedIn,
-    ops: [...(o.first ?? []), fixture(mePermissions, [...codes]), ...companyServer(), ...planFixtures(), ...projetsServer({ codes, today: today(), ...o.server }).entries, ...chatterServer().entries],
+    ops: [...(o.first ?? []), fixture(mePermissions, [...codes]), ...companyServer(), ...planFixtures(), ...projetsServer({ codes, today: moroccoDay(), ...o.server }).entries, ...chatterServer().entries],
   });
 }
 
@@ -194,7 +193,7 @@ test.describe('Feuilles de temps and the close', () => {
     await form.getByLabel('Description').fill('Assemblage');
     await form.getByRole('button', { name: 'Ajouter une ligne' }).click();
     await expect(page.getByRole('tabpanel').getByText('Assemblage')).toBeVisible();
-    expect(ops(seen, 'timesheets.log')[0]!.body).toMatchObject({ minutes: 90, taskId: taskId(3), workDate: today() });
+    expect(ops(seen, 'timesheets.log')[0]!.body).toMatchObject({ minutes: 90, taskId: taskId(3), workDate: moroccoDay() });
     // every draft validated at once
     await page.goto('/a/projet/a-valider');
     await page.getByRole('checkbox', { name: 'Tout sélectionner sur la page' }).check();

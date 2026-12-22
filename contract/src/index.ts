@@ -70,6 +70,7 @@ export * from './admin-tenants.js';
 export * from './admin-flags.js';
 export { API_ERROR_CODES, API_ONLY_CODES, DB_CODES, type ApiErrorCode } from './errors.js';
 export { FOLD_FROM, FOLD_MULTI, FOLD_TO, partnerMatches, phoneDigits, searchFold, searchMatch, searchWords } from './search-fold.js';
+export { moroccoDay, moroccoFormat } from './morocco-time.js';
 export * from './ops/core.js';
 export * from './ops/auth.js';
 export * from './ops/common.js';

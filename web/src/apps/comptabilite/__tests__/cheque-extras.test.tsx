@@ -296,12 +296,23 @@ describe('W4-7b cheque extras web UI', () => {
     await user.selectOptions(reasonSelect, 'absence_ou_insuffisance_provision');
     expect(saveBtn).toBeEnabled();
 
+    // 2026-12-22: a mistyped date is not replaced by the one that stood there before: nothing is sent, the cursor goes to it
+    const day = dialog.getByLabelText('Date du résultat');
+    await user.clear(day);
+    await user.type(day, '31/11/2026');
+    await user.click(saveBtn);
+    expect(day).toHaveFocus();
+    expect(calls('POST /v1/instrument-print/outcome')).toHaveLength(0);
+    await user.clear(day);
+    await user.type(day, '30/11/2026');
+
     await user.click(saveBtn);
     await waitFor(() => expect(calls('POST /v1/instrument-print/outcome')).toHaveLength(1));
     expect(calls('POST /v1/instrument-print/outcome')[0]?.input).toMatchObject({
       paperId,
       outcome: 'rejected',
       reasonCode: 'absence_ou_insuffisance_provision',
+      on: '2026-11-30',
     });
   });
 

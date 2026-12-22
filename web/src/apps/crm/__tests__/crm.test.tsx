@@ -592,6 +592,18 @@ describe('CR-10 form', () => {
     await waitFor(() => expect(document.querySelector('.o-ribbon')?.textContent).toBe('Gagnée'));
   });
 
+  it('a mistyped date holds a stage click back too (it saves the card first)', async () => {
+    const { user, calls } = renderAt(`/a/crm/pipeline/${oppId(3)}`);
+    const step = await screen.findByRole('button', { name: 'Proposition' });
+    const close = screen.getByRole('textbox', { name: 'Clôture prévue' });
+    await user.clear(close);
+    await user.type(close, '31/11/2026');
+    await user.click(step);
+    expect(close).toHaveFocus();
+    expect(close).toHaveValue('31/11/2026');
+    expect(calls(opportunitiesSetStage.name)).toHaveLength(0);
+  });
+
   it('Nouveau devis with a customer: the draft quote of that customer opens in Ventes', async () => {
     const { user, router, sales, calls } = renderAt(`/a/crm/pipeline/${oppId(3)}`);
     await user.click(await screen.findByRole('button', { name: 'Nouveau devis' }));

@@ -182,13 +182,13 @@ const NO_ID = '00000000-0000-4000-8000-000000000000';
 const DONE_CODES = ['instrument_unavailable', 'empty_document', 'invalid_date', 'already_decided', 'invalid_transition'] as const;
 type DoneCode = (typeof DONE_CODES)[number];
 /** Refusals of bank_deposits.done raised before any write: the next attempt gets a new event id. */
-const DONE_NOTHING_WRITTEN = ['instrument_unavailable', 'empty_document', 'invalid_date', 'invalid_transition', 'not_found', 'forbidden', 'invalid_input'];
+const DONE_NOTHING_WRITTEN = ['instrument_unavailable', 'empty_document', 'invalid_date', 'invalid_transition', 'not_found', 'forbidden', 'invalid_input', 'period_locked', 'year_closed'];
 
 /** What a failed "Valider" says: a slip refusal of its own, or the money dialogs' words (network, PIN…). */
 export function doneRefusal(e: unknown): { key: LabelKey; renew: boolean } {
   if (!(e instanceof ApiFailure)) return { key: 'compta:money.refusal.other' as LabelKey, renew: false };
   if ((DONE_CODES as readonly string[]).includes(e.code)) return { key: k(`errors.${e.code as DoneCode}`), renew: DONE_NOTHING_WRITTEN.includes(e.code) };
-  const money = e.code === 'network' || e.status >= 500 ? 'network' : e.code === 'pin_required' ? 'pin' : e.status === 403 ? 'forbidden' : ['invalid_event', 'not_found', 'invalid_input'].includes(e.code) ? e.code : 'other';
+  const money = e.code === 'network' || e.status >= 500 ? 'network' : e.code === 'pin_required' ? 'pin' : e.status === 403 ? 'forbidden' : ['invalid_event', 'not_found', 'invalid_input', 'period_locked', 'year_closed'].includes(e.code) ? e.code : 'other';
   return { key: `compta:money.refusal.${money}` as LabelKey, renew: DONE_NOTHING_WRITTEN.includes(money) };
 }
 

@@ -132,7 +132,7 @@ function DateRange({ label, from, to, onFrom, onTo }: { label: string; from: str
           {l(k('filter.from'))}
         </label>
         <div className="o-field__value">
-          <DateInput id={`${ids}-a`} value={from} onChange={onFrom} />
+          <DateInput id={`${ids}-a`} value={from} onChange={onFrom} stops="nothing" />
         </div>
       </div>
       <div className="o-field" data-size="date">
@@ -140,7 +140,7 @@ function DateRange({ label, from, to, onFrom, onTo }: { label: string; from: str
           {l(k('filter.to'))}
         </label>
         <div className="o-field__value">
-          <DateInput id={`${ids}-b`} value={to} onChange={onTo} />
+          <DateInput id={`${ids}-b`} value={to} onChange={onTo} stops="nothing" />
         </div>
       </div>
     </fieldset>

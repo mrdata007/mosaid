@@ -1,6 +1,7 @@
 // The admin dashboard's own i18next instance (plan D4): the `admin` catalogue plus the few shared keys the
 // reused parts read (states: common; Dialog / Pager: views.dialog / views.pager; AuthCard: auth.logo).
 // It never loads the customer app's catalogues or its first-load labels (virtual:i18n-labels).
+import { moroccoFormat } from '@erp/contract';
 import i18next from 'i18next';
 import { initReactI18next } from 'react-i18next';
 import admin from '../i18n/fr/admin.json';
@@ -31,5 +32,5 @@ export function formatDateTime(iso: string | null): string {
   if (!iso) return '';
   const d = new Date(iso);
   if (Number.isNaN(d.getTime())) return '';
-  return new Intl.DateTimeFormat(ADMIN_LOCALE, { dateStyle: 'short', timeStyle: 'short', timeZone: 'Africa/Casablanca' }).format(d);
+  return moroccoFormat(ADMIN_LOCALE, { dateStyle: 'short', timeStyle: 'short' })(d);
 }

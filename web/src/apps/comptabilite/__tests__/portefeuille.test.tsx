@@ -366,6 +366,9 @@ describe('portfolio rules', () => {
     expect(doneRefusal(new ApiFailure(409, 'instrument_unavailable'))).toEqual({ key: 'compta:remises.errors.instrument_unavailable', renew: true });
     expect(doneRefusal(new ApiFailure(400, 'empty_document')).renew).toBe(true);
     expect(doneRefusal(new ApiFailure(409, 'already_decided'))).toEqual({ key: 'compta:remises.errors.already_decided', renew: false });
+    // a deposit day in a closed month or year: nothing written, another day is needed
+    expect(doneRefusal(new ApiFailure(409, 'period_locked'))).toEqual({ key: 'compta:money.refusal.period_locked', renew: true });
+    expect(doneRefusal(new ApiFailure(409, 'year_closed'))).toEqual({ key: 'compta:money.refusal.year_closed', renew: true });
     expect(doneRefusal(new ApiFailure(0, 'network'))).toEqual({ key: 'compta:money.refusal.network', renew: false });
     expect(doneRefusal(new ApiFailure(401, 'pin_required'))).toEqual({ key: 'compta:money.refusal.pin', renew: false });
     expect(doneRefusal(new ApiFailure(400, 'invalid_event'))).toEqual({ key: 'compta:money.refusal.invalid_event', renew: false });

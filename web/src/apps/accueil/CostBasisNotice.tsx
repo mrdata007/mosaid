@@ -3,7 +3,7 @@
 // stock value, costs and margins carry that VAT. Owner only (the one who can act); a link to the "TVA sur les
 // achats" block of Comptabilité > Paramètres. "J'ai compris" hides it in this browser for 30 days (lib/prefs.ts
 // keeps the day only), then it comes back while the cause stays. The same warning stays in the block itself.
-import type { meCompany, OpOutput } from '@erp/contract';
+import { moroccoDay, type meCompany, type OpOutput } from '@erp/contract';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
@@ -15,8 +15,6 @@ export const COST_BASIS_PREF = 'owner.costBasis.hiddenOn';
 export const COST_BASIS_HIDE_DAYS = 30;
 
 const isString = (v: unknown): v is string => typeof v === 'string';
-/** Today in Casablanca, YYYY-MM-DD. */
-const today = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Casablanca' }).format(new Date());
 
 /** Whole days from `from` to `to` (both YYYY-MM-DD); NaN on a broken value. */
 function daysBetween(from: string, to: string): number {
@@ -34,7 +32,7 @@ export function costBasisNoticeDue(c: OpOutput<typeof meCompany> | undefined, hi
 export function CostBasisNotice({ company, settingsPath }: { company: OpOutput<typeof meCompany> | undefined; settingsPath: string | null }) {
   const { t } = useTranslation('accueil');
   const [hiddenOn, setHiddenOn] = useState(() => readPref(`owner.costBasis.hiddenOn`, '', isString));
-  if (!costBasisNoticeDue(company, hiddenOn, today())) return null;
+  if (!costBasisNoticeDue(company, hiddenOn, moroccoDay())) return null;
   return (
     <section className="design-strip o-accueil__cost-basis" data-warn="" aria-labelledby="o-accueil-cost-basis">
       <div>
@@ -53,7 +51,7 @@ export function CostBasisNotice({ company, settingsPath }: { company: OpOutput<t
           type="button"
           className="o-btn o-btn--secondary"
           onClick={() => {
-            const day = today();
+            const day = moroccoDay();
             writePref(`owner.costBasis.hiddenOn`, day);
             setHiddenOn(day);
           }}

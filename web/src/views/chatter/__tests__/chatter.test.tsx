@@ -198,6 +198,27 @@ describe('chatter: writing', () => {
     expect(calls('activities.done')).toHaveLength(2);
   });
 
+  it('a mistyped date: none of the three buttons plans the activity (it used to be planned for the date before it)', async () => {
+    const { user, calls } = renderChatter(chatterServer().entries);
+    await screen.findByText('16 novembre 2026');
+    await user.click(screen.getByRole('button', { name: 'Activités' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Planifier une activité' });
+    const due = within(dialog).getByRole('textbox', { name: "Date d'échéance" });
+    await user.clear(due);
+    await user.type(due, '31/11/2026');
+    for (const name of ['Planifier', 'Planifier et marquer comme terminée', 'Terminer et planifier la suivante']) {
+      await user.click(within(dialog).getByRole('button', { name }));
+      expect(due).toHaveFocus();
+      expect(due).toHaveValue('31/11/2026');
+    }
+    expect(calls('activities.plan')).toHaveLength(0);
+    await user.clear(due);
+    await user.type(due, '30/11/2026');
+    await user.click(within(dialog).getByRole('button', { name: 'Planifier et marquer comme terminée' }));
+    await waitFor(() => expect(calls('activities.plan')).toHaveLength(1));
+    expect(calls('activities.plan')[0]).toMatchObject({ dueDate: '2026-11-30' });
+  });
+
   it('phone: the two "mark done" actions wait under Plus', async () => {
     const real = window.matchMedia;
     window.matchMedia = ((q: string) => ({ matches: q === '(width < 48em)', addEventListener() {}, removeEventListener() {} })) as unknown as typeof window.matchMedia;
