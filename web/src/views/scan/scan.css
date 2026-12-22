@@ -263,7 +263,7 @@ html.o-scan-open {
 }
 
 .o-scan-pick__list li[data-done] {
-  color: var(--o-color-badge-success);
+  color: var(--o-color-text-success);
   font-weight: var(--o-font-weight-strong);
 }
 

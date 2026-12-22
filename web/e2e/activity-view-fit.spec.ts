@@ -6,6 +6,7 @@ import { activitiesMine, activitiesMySummary, activityTypesList } from '@erp/con
 import { expect, test, type Page } from './settled';
 import { fixture } from '../src/api/transport';
 import { DEMO_ACTIVITY_TYPES } from '../src/apps/chatter-fixtures';
+import { faintWords } from './contrast';
 import { defaultOps, mockApi } from './mock-api';
 
 // phones, the edge of the phone layout (767 / 768), tablets, a laptop
@@ -104,31 +105,6 @@ async function offScreen(page: Page, sel: string): Promise<string[]> {
   );
 }
 
-/** The lowest WCAG contrast of the elements' text on what is painted behind them (4.5 is the least that can be read). */
-async function lowestContrast(page: Page, sel: string): Promise<number> {
-  return page.locator(sel).evaluateAll((els) => {
-    const ctx = document.createElement('canvas').getContext('2d', { willReadFrequently: true })!;
-    const paint = (css: string[]) => {
-      ctx.clearRect(0, 0, 1, 1);
-      for (const c of css) {
-        ctx.fillStyle = c;
-        ctx.fillRect(0, 0, 1, 1);
-      }
-      const d = ctx.getImageData(0, 0, 1, 1).data;
-      const f = (v: number) => (v / 255 <= 0.04045 ? v / 255 / 12.92 : ((v / 255 + 0.055) / 1.055) ** 2.4);
-      return 0.2126 * f(d[0]!) + 0.7152 * f(d[1]!) + 0.0722 * f(d[2]!);
-    };
-    return Math.min(
-      ...els.map((e) => {
-        const behind: string[] = [];
-        for (let p: Element | null = e; p; p = p.parentElement) behind.unshift(getComputedStyle(p).backgroundColor);
-        const [a, b] = [paint([...behind, getComputedStyle(e).color]), paint(behind)];
-        return (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05);
-      }),
-    );
-  });
-}
-
 for (const w of WIDTHS) {
   for (const lang of LANGS) {
     test.describe(`activities ${w} px ${lang}`, () => {
@@ -170,7 +146,7 @@ for (const w of WIDTHS) {
         // the due words are colours on the page: late, today and planned are all readable, light and dark
         for (const theme of ['light', 'dark']) {
           await page.evaluate((x) => document.documentElement.setAttribute('data-theme', x), theme);
-          expect(await lowestContrast(page, '.o-activity__chip'), theme).toBeGreaterThanOrEqual(4.5);
+          expect(await faintWords(page, '.o-activity'), theme).toEqual([]);
           if (theme === 'dark') await shot(page, 'activity-view-dark', w, lang);
         }
       });

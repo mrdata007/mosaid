@@ -65,7 +65,7 @@
   flex-wrap: wrap;
   gap: var(--o-chatter-btn-gap);
   font-weight: var(--o-font-weight-strong);
-  color: var(--mo-ok-ink, var(--o-color-badge-success)); /* the ink has a dark value, the pill's fill has none */
+  color: var(--o-color-text-success);
 }
 
 /* the warning ink, not the pill's fill (near-white on the page) */
