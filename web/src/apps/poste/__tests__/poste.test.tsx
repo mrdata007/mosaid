@@ -2,7 +2,7 @@
 // Commencer -> Pause -> Commencer -> Terminé -> the run -> Matière utilisée sent as a proposed line), a tap already
 // made elsewhere said in words (nothing written), refusals in plain French with the same event id after a network
 // failure, the empty / error states and the return to "Qui êtes-vous ?" after 60 s untouched.
-import { mePermissions, shopfloorBoard, stepsRecord } from '@erp/contract';
+import { employeesFaces, mePermissions, shopfloorBoard, stepsRecord } from '@erp/contract';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -27,12 +27,12 @@ const BASE = '/a/poste/travail';
 
 function renderAt(
   path: string,
-  opts: { permissions?: string[]; first?: FixtureEntry[] | ((s: ReturnType<typeof posteServer>) => FixtureEntry[]); server?: PosteOptions } = {},
+  opts: { permissions?: string[]; first?: FixtureEntry[] | ((s: ReturnType<typeof posteServer>) => FixtureEntry[]); server?: PosteOptions; shared?: boolean } = {},
 ) {
   const s = posteServer(opts.server);
   const first = typeof opts.first === 'function' ? opts.first(s) : (opts.first ?? []);
   const transport = fixtureTransport([...first, fixture(mePermissions, opts.permissions ?? SHOP), ...companyServer({ isOwner: false }), ...s.entries], {
-    'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Téléphone atelier' } },
+    'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Téléphone atelier', shared: opts.shared ?? false } },
   });
   const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
   render(
@@ -256,6 +256,31 @@ describe('states', () => {
 
   it('a worker id that is not a face: back to "Qui êtes-vous ?"', async () => {
     renderAt(`${BASE}?w=00000000-0000-4000-8092-999999999999`);
+    expect(await screen.findByRole('heading', { name: 'Qui êtes-vous ?' })).toBeInTheDocument();
+  });
+});
+
+describe('a personal login', () => {
+  // the server marks my own face (employees.faces isSelf)
+  const mine = [fixture(employeesFaces, Object.values(PS_WORKERS).map((w) => ({ ...w, isSelf: w.id === ME.id })))];
+
+  it('opens my own work at once: no question, no "Changer", and a link to a colleague does not make me him', async () => {
+    renderAt(`${BASE}?w=${PS_WORKERS.hamid.id}`, { first: mine });
+    await screen.findByRole('region', { name: 'Prochain travail' });
+    expect(screen.queryByRole('heading', { name: 'Qui êtes-vous ?' })).toBeNull();
+    expect(document.querySelector('.o-ps-me__name')).toHaveTextContent('Youssef Amrani');
+    expect(screen.queryByRole('button', { name: 'Changer' })).toBeNull();
+  });
+
+  it('lets the chef record for somebody else', async () => {
+    const { user } = renderAt(BASE, { first: mine, permissions: [...SHOP, 'production.manage'] });
+    await user.click(await screen.findByRole('button', { name: 'Changer' }));
+    await user.click(await screen.findByRole('button', { name: 'Hamid Tazi' }));
+    await waitFor(() => expect(document.querySelector('.o-ps-me__name')).toHaveTextContent('Hamid Tazi'));
+  });
+
+  it('keeps the question on the shared phone, whoever is signed in there', async () => {
+    renderAt(BASE, { first: mine, shared: true });
     expect(await screen.findByRole('heading', { name: 'Qui êtes-vous ?' })).toBeInTheDocument();
   });
 });
