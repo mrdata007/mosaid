@@ -5,13 +5,14 @@
 // Period March 2025, fixed past dates, test values only. Hand-computed:
 //   supplier invoice 10,000.00 DH TTC (VAT 1,666.67) and supplier credit note 2,000.00 DH (VAT 333.33);
 //   customer invoice 3 CHAIR at 100.00 TTC = 300.00 (VAT 50.00), credit note 1 CHAIR = 100.00 (VAT 16.67);
-//   expense 240.00 (VAT 40.00); customer transfer 150.00 kept, cheque 50.00 bounced left out; supplier transfer 600.00.
+//   expense 240.00 (VAT 40.00, recoverable: its supplier has an ICE and an IF, 1599); customer transfer 150.00 kept, cheque 50.00 bounced left out; supplier transfer 600.00.
 import { randomUUID } from 'node:crypto';
 import Fastify from 'fastify';
 import { readSheet } from 'read-excel-file/node';
 import { afterAll, beforeAll, expect, it } from 'vitest';
 import { createTestDb, type TestDb, type UserCtx } from '../../db/src/testing.js';
 import { approveInvoiceText, chairLine, seedInvoicing, type InvoicingCo } from '../../db/test/fixtures/invoicing.js';
+import { giveFixtureSupplierTaxId } from '../../db/test/fixtures/ledger-expense.js';
 import { mapDbError } from '../src/errors.js';
 import { registerExportRoutes } from '../src/export/routes.js';
 import { reportData } from '../src/export/reports.js';
@@ -33,6 +34,7 @@ async function val<T>(u: UserCtx, sql: string, params: unknown[] = []): Promise<
 beforeAll(async () => {
   t = await createTestDb();
   c = await seedInvoicing(t, 'Atelier Dossier');
+  await giveFixtureSupplierTaxId(t, c.p.supplier);
   pool = poolFor(t);
   const office = c.as('office'),
     admin = c.as('admin');
@@ -98,7 +100,7 @@ beforeAll(async () => {
     const id = await val<string>(c.as('driver'), `SELECT app.propose_expense($1, 'test/t.jpg', NULL, '{"total_centimes": 24000, "vat_centimes": 4000}'::jsonb)::text AS v`, [
       randomUUID(),
     ]);
-    if (decide === 'confirm') await t.asUser(admin, (q) => q(`SELECT app.confirm_expense($1, $2::jsonb)`, [id, JSON.stringify({ expense_date: date, paid_from: 'bank' })]));
+    if (decide === 'confirm') await t.asUser(admin, (q) => q(`SELECT app.confirm_expense($1, $2::jsonb)`, [id, JSON.stringify({ expense_date: date, paid_from: 'bank', supplier_id: c.p.supplier })]));
     if (decide === 'reject') await t.asUser(admin, (q) => q('SELECT app.reject_expense($1)', [id]));
   };
   await expense('2025-03-12', 'confirm');

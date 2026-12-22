@@ -36,8 +36,7 @@ export type RecordKind =
 type Target = readonly [app: string, action: string];
 
 /**
- * Each type's screens in order of preference; the first one the person may open wins. Empty = no screen yet
- * (expense: no expense op the web can read).
+ * Each type's screens in order of preference; the first one the person may open wins.
  */
 export const RECORD_TARGETS: Readonly<Record<RecordKind, readonly Target[]>> = {
   quote: [['ventes', 'devis']],
@@ -51,7 +50,8 @@ export const RECORD_TARGETS: Readonly<Record<RecordKind, readonly Target[]>> = {
   supplier_invoice: [['comptabilite', 'factures-fournisseurs']],
   payment: [['comptabilite', 'paiements']],
   supplier_payment: [['comptabilite', 'paiements-fournisseurs']],
-  expense: [],
+  // 1595: Mosaid Finance › Dépenses shows one expense alone (?id=)
+  expense: [['finance', 'depenses']],
   product: [['ventes', 'produits']],
   item: [['ventes', 'produits'], ['inventaire', 'produits'], ['achats', 'produits']],
   production_run: [['fabrication', 'ordres']],
@@ -70,7 +70,7 @@ const isKind = (type: string): type is RecordKind => Object.hasOwn(RECORD_TARGET
 function pathOf([app, action]: Target, id: string): string {
   const path = `/a/${app}/${action}`;
   if (app === 'documents') return path + '?doc=' + encodeURIComponent(id);
-  if (app === 'calculateur') return path + '?id=' + encodeURIComponent(id);
+  if (app === 'calculateur' || app === 'finance') return path + '?id=' + encodeURIComponent(id);
   return path + '/' + encodeURIComponent(id);
 }
 

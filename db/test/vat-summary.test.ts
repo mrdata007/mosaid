@@ -3,7 +3,8 @@
 // accountant]; nothing here says so.
 //   app.vat_summary(year, month): by document date. collected = posted invoices and credit notes
 //   (credit notes negative) per line rate; deductible = confirmed supplier invoices, supplier credit
-//   notes and expenses per printed rate (NULL when not known). Opening balances excluded.
+//   notes and expenses whose VAT is recoverable (1599: app._ledger_expense_rule, the rule of the books)
+//   per printed rate (NULL when not known). Opening balances excluded.
 //   app.vat_settled_summary(year, month): by the day money really moved (cash / transfer: paid_on;
 //   cheque / LCN: the day it became cleared). VAT share of an allocation = round(allocation x
 //   document VAT / document total); the allocation that finishes the document takes the remainder.
@@ -20,6 +21,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { seedCompany } from '../src/seed.js';
 import { createTestDb, type TestDb, type UserCtx } from '../src/testing.js';
 import { approveInvoiceText, chairLine, seedInvoicing, type InvoicingCo } from './fixtures/invoicing.js';
+import { giveFixtureSupplierTaxId } from './fixtures/ledger-expense.js';
 
 let t: TestDb;
 
@@ -35,6 +37,7 @@ let n = 0;
 async function fresh(): Promise<InvoicingCo> {
   n += 1;
   const c = await seedInvoicing(t, `Atelier V${n}`);
+  await giveFixtureSupplierTaxId(t, c.p.supplier);
   await t.asUser(c.as('owner'), (q) =>
     q(`SELECT app.post_stock_movement($1, $2, NULL, 'opening', 10, 380000, 'test', NULL)`, [c.chair, c.cat.warehouse]),
   );
@@ -111,7 +114,7 @@ describe('vat_summary (by document date)', () => {
     await supplierInvoice(c, 'F-100', '2025-03-10', 120000, 20000, 2000);
     const e = await val<string>(c.as('driver'), `SELECT app.propose_expense($1, 'test/t.jpg', NULL, $2::jsonb)::text AS v`, [
       crypto.randomUUID(),
-      JSON.stringify({ total_centimes: 24000, vat_centimes: 4000 }),
+      JSON.stringify({ total_centimes: 24000, vat_centimes: 4000, supplier_id: c.p.supplier }),
     ]);
     await t.asUser(c.as('admin'), (q) => q(`SELECT app.confirm_expense($1, '{"expense_date": "2025-03-12", "paid_from": "bank"}'::jsonb)`, [e]));
     // A rejected expense and a draft invoice in March count nowhere.
@@ -193,8 +196,9 @@ describe('vat_settled_summary (by the day money moved)', () => {
         JSON.stringify([{ document_id: sinv, amount_centimes: 60000 }]),
       ]),
     );
-    const e = await val<string>(c.as('driver'), `SELECT app.propose_expense($1, 'test/t.jpg', NULL, '{"total_centimes": 24000, "vat_centimes": 4000}'::jsonb)::text AS v`, [
+    const e = await val<string>(c.as('driver'), `SELECT app.propose_expense($1, 'test/t.jpg', NULL, $2::jsonb)::text AS v`, [
       crypto.randomUUID(),
+      JSON.stringify({ total_centimes: 24000, vat_centimes: 4000, supplier_id: c.p.supplier }),
     ]);
     await t.asUser(c.as('admin'), (q) => q(`SELECT app.confirm_expense($1, '{"expense_date": "2025-08-20", "paid_from": "bank"}'::jsonb)`, [e]));
     expect(await settled(c.as('admin'), 2025, 6)).toEqual([['collected', 1667]]);
@@ -206,6 +210,95 @@ describe('vat_settled_summary (by the day money moved)', () => {
       ['collected', 1666],
       ['deductible', 4000],
     ]);
+  });
+});
+
+describe('an expense counts only when its VAT is recoverable, as in the books (1599)', () => {
+  // One expense of 24000 / 4000 per month of 2025, so each case is read alone.
+  let c: InvoicingCo;
+  let cancelled: [number, number];
+  const ids = new Map<number, string>();
+  const COUNTED = [[['deductible', 'expense', null, 20000, 4000]], [['deductible', 4000]]];
+  const NOWHERE = [[], []];
+  const both = async (year: number, month: number) => [await summary(c.as('admin'), year, month), await settled(c.as('admin'), year, month)];
+  /** What the books say of that month's expense. */
+  const rule = async (month: number) =>
+    (await t.asAdmin((q) => q<{ v: boolean }>('SELECT deductible AS v FROM app._ledger_expense_rule($1)', [ids.get(month)])))[0]!.v;
+
+  beforeAll(async () => {
+    c = await fresh();
+    const supplier = async (name: string, ice: string | null, taxId: string | null) =>
+      (
+        await t.asAdmin((q) =>
+          q<{ id: string }>(
+            `INSERT INTO suppliers (company_id, name, photo_path, legal_name, ice, tax_id, created_by) VALUES ($1, $2, 'test/s.jpg', $2, $3, $4, $5) RETURNING id::text AS id`,
+            [c.co.companyId, name, ice, taxId, c.co.userIds.owner],
+          ),
+        )
+      )[0]!.id;
+    const category = async (name: string, vatDeductible: boolean) => {
+      const id = await val<string>(c.as('owner'), 'SELECT app.create_expense_category($1)::text AS v', [name]);
+      await t.asUser(c.as('owner'), (q) =>
+        q(
+          `SELECT app.save_ledger_rule('expense_default', 'expense_category', $1, NULL,
+                    (SELECT id FROM public.ledger_accounts WHERE company_id = $2 AND code = '6145'), $3)`,
+          [id, c.co.companyId, vatDeductible],
+        ),
+      );
+      return id;
+    };
+    const expense = async (month: number, fields: object) => {
+      const e = await val<string>(c.as('driver'), `SELECT app.propose_expense($1, 'test/t.jpg', NULL, '{"total_centimes": 24000, "vat_centimes": 4000}'::jsonb)::text AS v`, [
+        crypto.randomUUID(),
+      ]);
+      await t.asUser(c.as('admin'), (q) =>
+        q('SELECT app.confirm_expense($1, $2::jsonb)', [e, JSON.stringify({ expense_date: `2025-0${month}-10`, paid_from: 'bank', ...fields })]),
+      );
+      ids.set(month, e);
+      return e;
+    };
+    await expense(1, {});
+    await expense(2, { supplier_id: await supplier('Sans IF', '000000000000004', null) });
+    await expense(3, { supplier_id: await supplier('Sans ICE', null, '87654321') });
+    await expense(4, { supplier_id: c.p.supplier });
+    await expense(5, { supplier_id: c.p.supplier, category_id: await category('Repas', false) });
+    await expense(6, { supplier_id: c.p.supplier, category_id: await category('Fournitures', true) });
+    const gone = await expense(7, {});
+    await t.asUser(c.as('admin'), (q) => q(`SELECT app.cancel_expense($1, 'doublon')`, [gone]));
+    const [day] = await t.asAdmin((q) =>
+      q<{ y: number; m: number }>(
+        `SELECT extract(year FROM cancelled_at AT TIME ZONE 'Africa/Casablanca')::int AS y, extract(month FROM cancelled_at AT TIME ZONE 'Africa/Casablanca')::int AS m
+           FROM expenses WHERE id = $1`,
+        [gone],
+      ),
+    );
+    cancelled = [day!.y, day!.m];
+  });
+
+  it.each([
+    [1, 'no supplier', false],
+    [2, 'a supplier without an IF', false],
+    [3, 'a supplier without an ICE', false],
+    [4, 'a supplier with an ICE and an IF', true],
+    [5, 'that supplier, in a category whose VAT is not recoverable', false],
+    [6, 'that supplier, in a category whose VAT is recoverable', true],
+  ] as const)('month %i, %s: counted = %s, in both summaries, base and VAT alike', async (month, _case, counted) => {
+    expect(await rule(month)).toBe(counted);
+    expect(await both(2025, month)).toEqual(counted ? COUNTED : NOWHERE);
+  });
+
+  it('cancelled without a supplier: nowhere on its date, and nothing taken back on the day of its cancellation', async () => {
+    expect(await both(2025, 7)).toEqual(NOWHERE);
+    expect(await both(...cancelled)).toEqual(NOWHERE);
+  });
+
+  it('the supplier gets its IF later: the VAT comes back; the company does not ask for a supplier: only the category decides', async () => {
+    await t.asAdmin((q) => q(`UPDATE suppliers SET tax_id = '11223344' WHERE company_id = $1 AND name = 'Sans IF'`, [c.co.companyId]));
+    expect(await both(2025, 2)).toEqual(COUNTED);
+    expect(await both(2025, 1)).toEqual(NOWHERE);
+    await t.asUser(c.as('owner'), (q) => q(`SELECT app.save_ledger_settings('{"expense_vat_needs_supplier": false}'::jsonb)`));
+    expect(await both(2025, 1)).toEqual(COUNTED);
+    expect(await both(2025, 5)).toEqual(NOWHERE);
   });
 });
 
