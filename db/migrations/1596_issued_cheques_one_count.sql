@@ -21,7 +21,8 @@
 --       account, then the nth paper left goes with the nth payment left. Two cheques and their two payments are two
 --       cheques, whatever account the payments carry;
 --     - a debit typed on both sides is one debit: the debited payment goes with the paper marked cashed, and the other
---       cheque stays out until its own debit;
+--       cheque stays out until its own debit. Known limit, two banks: the account of the payment wins. Left on the default
+--       account and debited, it is the cheque of that bank, even when only the other bank's paper is marked cashed;
 --     - only a paper handed over, and only while neither side is rejected or cancelled: a dead record never hides a
 --       cheque that is still out;
 --     - never a paper with a category (loyer, CNSS, TVA...) or an expense: it has its own accounting entry.
@@ -80,13 +81,14 @@ CREATE FUNCTION app._issued_rows() RETURNS TABLE (
        AND (i.kind = 'cheque' OR p.due_date = i.due_date)
   ),
   own AS (
-    -- first a payment of the paper's own bank account: a debited one, unless another paper is the one marked cashed
+    -- first a payment of the paper's own bank account: a debited one, unless another paper is the one marked cashed.
+    -- Two papers of one account on one payment (two series): the paper that says the same as the payment has it
     SELECT DISTINCT ON (payment_id) paper_id, payment_id
-      FROM (SELECT DISTINCT ON (paper_id) paper_id, payment_id, prepared_at
+      FROM (SELECT DISTINCT ON (paper_id) paper_id, payment_id, prepared_at, cashed = debited AS agrees
               FROM twin
              WHERE same_account
              ORDER BY paper_id, (debited = (cashed OR NOT one_cashed)) DESC, created_at, payment_id) x
-     ORDER BY payment_id, prepared_at, paper_id
+     ORDER BY payment_id, agrees DESC, prepared_at, paper_id
   ),
   same AS (
     SELECT paper_id, payment_id FROM own

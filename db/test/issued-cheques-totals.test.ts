@@ -321,10 +321,14 @@ describe('one cheque, written in Mosaid and recorded as a payment, counts once',
 
   it('two such cheques, one debit typed on both sides: one is cashed, the other one is still out', async () => {
     const before = await agree();
-    const cases: [paper: number, payment: number, account: string][] =
-      [[0, 0, account], [0, 1, account], [1, 0, account], [1, 1, account], [0, 1, thirdAccount], [1, 0, thirdAccount]];
-    for (const [i, [paper, payment, on]] of cases.entries()) {
-      const x = await twins(75_000 + i, [on, on]);
+    const cases: [paper: number, payment: number, accounts: string[], other?: Parameters<typeof bookOn>[1]][] = [
+      [0, 0, [account, account]], [0, 1, [account, account]], [1, 0, [account, account]], [1, 1, [account, account]],
+      [0, 1, [thirdAccount, thirdAccount]], [1, 0, [thirdAccount, thirdAccount]],
+      // two series of one bank and one payment: it is the payment of the cheque marked cashed, the first or the second
+      [0, 0, [account], { account, series: 'C' }], [1, 0, [account], { account, series: 'C' }],
+    ];
+    for (const [i, [paper, payment, on, other]] of cases.entries()) {
+      const x = await twins(75_000 + i, on, other);
       await setPaper(x.papers[paper]!, 'cashed');
       await setPayment(x.payments[payment]!, 'cleared');
       const s = await agree();
