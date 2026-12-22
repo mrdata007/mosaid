@@ -169,6 +169,8 @@ CREATE FUNCTION app._refunded_live(p_company uuid, p_invoice uuid, p_payment uui
 --   payment  the part of a received payment no invoice uses.
 -- credit = the unused credit; refundable = what may really be paid back: never more than the money received (cleared or
 -- endorsed on p_on, net of the tax the customer withheld). since = the day that credit was complete.
+-- A past day never sees money that was elsewhere that day: a payment moved from another invoice counts from the day it was
+-- released (app._alloc_hold_day, as in the other as-of reports), a cancelled refund gives its credit back on its own day.
 CREATE FUNCTION app._refund_sources(p_company uuid, p_customer uuid, p_invoice uuid, p_on date)
   RETURNS TABLE (kind text, id uuid, since date, credit_centimes bigint, refundable_centimes bigint)
   LANGUAGE sql STABLE
@@ -185,26 +187,36 @@ CREATE FUNCTION app._refund_sources(p_company uuid, p_customer uuid, p_invoice u
     ), money AS (
       SELECT a.invoice_id, sum(coalesce((a.fiscal_evidence ->> 'gross')::bigint, a.amount_centimes)) AS gross,
              coalesce(sum(a.amount_centimes) FILTER (WHERE p.status::text IN ('cleared', 'endorsed') AND p.status_changed_on <= p_on), 0) AS received,
-             max(greatest(p.paid_on, p.status_changed_on)) AS last_on
+             max(greatest(p.paid_on, p.status_changed_on, h.day)) AS last_on
         FROM docs d
         JOIN public.payment_allocations a ON a.company_id = p_company AND a.invoice_id = d.id AND a.released_at IS NULL
-        JOIN public.payments p ON p.company_id = a.company_id AND p.id = a.payment_id AND p.paid_on <= p_on
+        JOIN public.payments p ON p.company_id = a.company_id AND p.id = a.payment_id
+        CROSS JOIN LATERAL (SELECT app._alloc_hold_day(p_company, a.id, a.payment_id, a.invoice_id, NULL, a.created_at) AS day) h
+       WHERE greatest(p.paid_on, h.day) <= p_on
        GROUP BY a.invoice_id
+    ), given AS (
+      SELECT l.invoice_id, l.payment_id, max(r.cancelled_on) AS undone,
+             coalesce(sum(l.amount_centimes) FILTER (WHERE r.cancelled_on IS NULL OR r.cancelled_on > p_on), 0) AS amt
+        FROM public.customer_refunds r
+        JOIN public.customer_refund_lines l ON l.company_id = r.company_id AND l.refund_id = r.id
+       WHERE r.company_id = p_company AND r.customer_id = p_customer
+       GROUP BY l.invoice_id, l.payment_id
     ), inv AS (
-      SELECT d.id, greatest(d.last_on, m.last_on) AS since, d.credited + coalesce(m.gross, 0) - d.ttc - b.amt AS credit,
-             coalesce(m.received, 0) - b.amt AS received
+      SELECT d.id, greatest(d.last_on, m.last_on, g.undone) AS since,
+             d.credited + coalesce(m.gross, 0) - d.ttc - coalesce(g.amt, 0) AS credit, coalesce(m.received, 0) - coalesce(g.amt, 0) AS received
         FROM docs d
         LEFT JOIN money m ON m.invoice_id = d.id
-        CROSS JOIN LATERAL (SELECT app._refunded_live(p_company, d.id, NULL) AS amt) b
+        LEFT JOIN given g ON g.invoice_id = d.id
     ), pay AS (
-      SELECT p.id, greatest(p.status_changed_on, (SELECT max(a.released_on) FROM public.payment_allocations a
-                                                   WHERE a.company_id = p.company_id AND a.payment_id = p.id)) AS since,
+      SELECT p.id, greatest(p.status_changed_on, u.released, g.undone) AS since,
              p.status::text IN ('cleared', 'endorsed') AND p.status_changed_on <= p_on AS received,
-             p.amount_centimes - coalesce((SELECT sum(a.amount_centimes) FROM public.payment_allocations a
-                                            WHERE a.company_id = p.company_id AND a.payment_id = p.id
-                                              AND (a.released_at IS NULL OR a.released_on > p_on)), 0)
-                               - app._refunded_live(p_company, NULL, p.id) AS credit
+             p.amount_centimes - u.used - coalesce(g.amt, 0) AS credit
         FROM public.payments p
+        LEFT JOIN given g ON g.payment_id = p.id
+        CROSS JOIN LATERAL (
+          SELECT coalesce(sum(x.amt) FILTER (WHERE x.day IS NULL OR x.day > p_on), 0) AS used, max(x.day) AS released
+            FROM (SELECT a.amount_centimes AS amt, coalesce(a.released_on, app._casablanca_day(a.released_at)) AS day
+                    FROM public.payment_allocations a WHERE a.company_id = p.company_id AND a.payment_id = p.id) x) u
        WHERE p_invoice IS NULL AND p.company_id = p_company AND p.direction = 'in' AND p.customer_id = p_customer
          AND p.status NOT IN ('bounced', 'cancelled') AND p.paid_on <= p_on
     )
@@ -301,6 +313,8 @@ CREATE FUNCTION app.record_customer_refund_once(p_event uuid, p_customer_id uuid
     IF p_method = 'cash' THEN
       IF p_cash_register_id IS NULL OR p_bank_account_id IS NOT NULL THEN
         RAISE EXCEPTION 'invalid_event';
+      ELSIF NOT EXISTS (SELECT 1 FROM public.cash_registers g WHERE g.company_id = c AND g.id = p_cash_register_id AND g.active) THEN
+        RAISE EXCEPTION 'not_found';
       END IF;
     ELSIF p_method = 'transfer' THEN
       IF p_cash_register_id IS NOT NULL THEN

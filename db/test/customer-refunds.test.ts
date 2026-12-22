@@ -18,15 +18,20 @@ const admin = <T extends object>(sql: string, args: unknown[] = []): Promise<T[]
 const val = async <T>(who: UserCtx, sql: string, args: unknown[] = []): Promise<T> => (await t.asUser(who, (q) => q<{ v: T }>(sql, args)))[0]!.v;
 
 async function addBank(c: InvoicingCo, label: string): Promise<string> {
-  const [id, key] = [randomUUID(), randomUUID()];
-  await admin('INSERT INTO company_file_keys (id, company_id, wrapped_key) VALUES ($1, $2, $3)', [key, c.co.companyId, 'test:' + Buffer.alloc(60).toString('base64')]);
-  await admin(`INSERT INTO bank_accounts (company_id, id, label, bank_name, rib_key_id, rib_enc, rib_last4) VALUES ($1, $2, $3, 'Banque fictive', $4, $5, '0000')`,
-    [c.co.companyId, id, label, key, Buffer.concat([Buffer.from('MSDRV1\0\0'), Buffer.alloc(56)])]);
+  const id = randomUUID();
+  let key = (await admin<{ id: string }>('SELECT id::text FROM company_file_keys WHERE company_id = $1', [c.co.companyId]))[0]?.id;
+  if (!key) {
+    key = randomUUID();
+    await admin('INSERT INTO company_file_keys (id, company_id, wrapped_key) VALUES ($1, $2, $3)', [key, c.co.companyId, 'test:' + Buffer.alloc(60).toString('base64')]);
+  }
+  await t.asUser(c.as('owner'), (q) => q(`SELECT app.bank_account_add_once($1, $2, $3, 'Banque fictive', $4, $5, '0000', $6)`,
+    [randomUUID(), id, label, key, Buffer.concat([Buffer.from('MSDRV1\0\0'), Buffer.alloc(56)]), (randomUUID() + randomUUID()).replaceAll('-', '')]));
   return id;
 }
 let n = 0;
 async function company(books = true): Promise<Co> {
   const c = await seedInvoicing(t, `Remboursements ${++n}`);
+  await admin('UPDATE companies SET prices_include_vat = false WHERE id = $1', [c.co.companyId]);
   const box = await val<string>(c.as('admin'), `SELECT app.create_cash_register('Caisse', NULL)::text AS v`);
   const bank = await addBank(c, 'Compte courant');
   if (books) await ledgerOn(t, c.co.companyId);
@@ -76,14 +81,14 @@ const allocate = (c: Co, payment: string, inv: string, amount: number): Promise<
 
 async function openOf(c: Co, inv: string, asOf: string | null = null) {
   const [r] = await t.asUser(c.as('finance'), (q) => q<Record<string, string>>(
-    `SELECT total_centimes::int AS total, credited_centimes::int AS credited, paid_centimes::int AS paid, open_centimes::int AS open, state
+    `SELECT total_centimes::int AS total, credited_centimes::int AS credited, paid_centimes::int AS paid, open_centimes::int AS open, credit_centimes::int AS credit, state
        FROM app.document_open('in', ARRAY[$1::uuid], coalesce($2::date, app.today()))`, [inv, asOf]));
   return r;
 }
 async function aging(c: Co, asOf: string) {
   const [r] = await t.asUser(c.as('finance'), (q) => q<{ open: number; unalloc: number; credit: number }>(
-    `SELECT total_open_centimes::int AS open, unallocated_centimes::int AS unalloc, credit_centimes::int AS credit
-       FROM app.receivables_aging($1::date) WHERE partner_id = $2`, [asOf, c.p.customer]));
+    `SELECT total_open_centimes::int AS open, unallocated_centimes::int AS unalloc, customer_credit_centimes::int AS credit
+       FROM app.receivables_aging($1::date) WHERE customer_id = $2`, [asOf, c.p.customer]));
   return r ?? null;
 }
 const balance = async (c: Co): Promise<{ onAccount: number; receivable: number }> => (await t.asUser(c.as('finance'), (q) => q<{ onAccount: number; receivable: number }>(
@@ -112,7 +117,7 @@ describe('from invoice to refund', () => {
     const c = await company(books);
     const { inv, credit } = await credited(c);
     expect(await cash(c)).toBe(120000);
-    expect(await openOf(c, inv)).toMatchObject({ credited: 120000, paid: 120000, open: -120000 });
+    expect(await openOf(c, inv)).toMatchObject({ credited: 120000, paid: 120000, open: 0, credit: 120000 });
     expect(await balance(c)).toEqual({ onAccount: 120000, receivable: -120000 });
     expect(await options(c, credit)).toMatchObject({ creditCentimes: 120000, refundableCentimes: 120000, owedCentimes: 0, since: '2025-04-05', openCentimes: 0,
       cashRegisters: [{ id: c.box, name: 'Caisse', balanceCentimes: 120000 }], bankAccounts: [{ id: c.bank, label: 'Compte courant' }] });
@@ -123,8 +128,8 @@ describe('from invoice to refund', () => {
     const id = await refund(c, { credit, note: 'Travaux annulés' });
 
     expect(await cash(c)).toBe(0);
-    expect(await openOf(c, inv)).toMatchObject({ credited: 120000, paid: 0, open: 0 });
-    expect(await openOf(c, inv, '2025-04-09')).toMatchObject({ paid: 120000, open: -120000 }); // the day before: not yet given back
+    expect(await openOf(c, inv)).toMatchObject({ credited: 120000, paid: 0, open: 0, credit: 0 });
+    expect(await openOf(c, inv, '2025-04-09')).toMatchObject({ paid: 120000, open: 0, credit: 120000 }); // the day before: not yet given back
     expect(await balance(c)).toEqual({ onAccount: 0, receivable: 0 });
     expect(await aging(c, '2025-04-09')).toEqual({ open: 0, unalloc: 0, credit: 120000 });
     expect(await aging(c, '2025-04-10')).toBeNull();
@@ -287,19 +292,19 @@ describe('cancelling a refund', () => {
     await expect(cancel(c, id, '2025-04-09')).rejects.toThrow('invalid_date');
     await expect(cancel(c, id, '2999-01-01')).rejects.toThrow('invalid_date');
     // a rule pointed elsewhere in between: the cancellation gives back to the box account that was credited
-    await t.asUser(c.as('owner'), (q) => q(`SELECT app.save_ledger_rule('cash', 'cash_register', $1, NULL, (SELECT id FROM ledger_accounts WHERE company_id = app.current_company_id() AND code = '5165'))`, [c.box]))
-      .catch(() => undefined);
+    await t.asUser(c.as('owner'), (q) => q(`SELECT app.save_ledger_rule('cash', 'cash_register', $1, NULL, (SELECT id FROM ledger_accounts WHERE company_id = app.current_company_id() AND code = '5165'))`, [c.box]));
     await cancel(c, id);
     expect(await cash(c)).toBe(120000);
-    expect(await openOf(c, inv)).toMatchObject({ paid: 120000, open: -120000 });
-    expect(await openOf(c, inv, '2025-04-15')).toMatchObject({ paid: 0, open: 0 }); // between the two days it was given back
-    expect(await options(c, credit)).toMatchObject({ refundableCentimes: 120000 });
+    expect(await openOf(c, inv)).toMatchObject({ paid: 120000, open: 0, credit: 120000 });
+    expect(await openOf(c, inv, '2025-04-15')).toMatchObject({ paid: 0, open: 0, credit: 0 }); // between the two days it was given back
+    expect(await options(c, credit)).toMatchObject({ refundableCentimes: 120000, since: '2025-04-20' });
     const s = await statement(c);
     expect(s.lines.slice(-2).map((l) => [l.date, l.kind, l.number, l.balanceCentimes])).toEqual([
       ['2025-04-10', 'refund', '2025/0001', 0], ['2025-04-20', 'refund_cancelled', '2025/0001', -120000]]);
     expect((await entries(id))[1]).toBe('cancel 2025-04-20 CS: Cr 3421 120000 customer, Dr 5161 120000 box');
     await expect(cancel(c, id)).rejects.toThrow('already_decided');
     await expectLedgerClean(t, c.as('owner'));
+    await expect(refund(c, { credit, on: '2025-04-19' })).rejects.toThrow('refund_before_credit'); // still out of the box that day
     await refund(c, { credit, on: '2025-04-21' });
     expect(await cash(c)).toBe(0);
     await expectLedgerClean(t, c.as('owner'));
@@ -370,8 +375,11 @@ describe('an overpayment', () => {
     expect(await options(c)).toMatchObject({ creditCentimes: 0, openCentimes: 48000 });
     await expect(setStatus(c, free, 'cancelled', '2025-05-10')).rejects.toThrow('refund_linked');
     await expectLedgerClean(t, c.as('owner'));
-    // closing March and April with 4421: only what is still held moves
-    await t.asUser(c.as('owner'), (q) => q('SELECT app.lock_period_once($1, 2025, 3)', [randomUUID()]));
+    // closing the months moves the advances to 4421: only what was still held at each month end
+    for (const month of [1, 2, 3, 4]) await t.asUser(c.as('owner'), (q) => q('SELECT app.lock_period_once($1, 2025, $2)', [randomUUID(), month]));
+    expect(await admin(`SELECT e.entry_date::text AS day, sum(l.debit_centimes)::int AS moved FROM ledger_entries e JOIN ledger_lines l ON l.entry_id = e.id
+                         WHERE e.company_id = $1 AND e.source_type = 'advance_move' AND e.source_event NOT LIKE '%:mirror' GROUP BY 1 ORDER BY 1`, [c.co.companyId]))
+      .toEqual([{ day: '2025-03-31', moved: 120000 }, { day: '2025-04-30', moved: 72000 }]);
     await expectLedgerClean(t, c.as('owner'));
   });
 
@@ -402,9 +410,17 @@ describe('an overpayment', () => {
     const payment = await pay(c, 'cash', 120000, '2025-03-10', inv);
     const [a] = await admin<{ id: string }>('SELECT id::text FROM payment_allocations WHERE payment_id = $1', [payment]);
     await t.asUser(c.as('finance'), (q) => q('SELECT app.release_allocation($1)', [a!.id]));
-    const { since } = await options(c);
+    const today = await val<string>(c.as('finance'), 'SELECT app.today()::text AS v');
+    expect(await options(c)).toMatchObject({ refundableCentimes: 120000, since: today });
     await expect(refund(c, { on: '2025-03-20' })).rejects.toThrow('refund_before_credit');
-    await refund(c, { on: since! });
+
+    // the same money moved to an invoice that is then credited: its credit starts the day the money came to it
+    const moved = await invoice(c, 100000, '2025-03-05');
+    await allocate(c, payment, moved, 120000);
+    const credit = await creditNote(c, moved, '2025-04-05');
+    expect(await options(c, credit)).toMatchObject({ refundableCentimes: 120000, since: today });
+    await expect(refund(c, { credit, on: '2025-04-10' })).rejects.toThrow('refund_before_credit');
+    await refund(c, { credit, on: today });
     expect(await cash(c)).toBe(0);
   });
 });

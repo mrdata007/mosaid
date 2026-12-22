@@ -47,4 +47,6 @@ export const PIN_OPS_FROZEN: ReadonlySet<string> = new Set([
   'payments.return_endorsement',
   // 1594 (Ali 2026-12-21): a stock write-off (negative adjustment) above 5 000 DH at cost (AMOUNT, the stock count line).
   'stock.post',
+  // 1601: money given back to a customer, and its cancellation (AMOUNT, 5 000 DH). No connector, voice or AI tool, ever.
+  'customer_refunds.record', 'customer_refunds.cancel',
 ]);

@@ -382,8 +382,10 @@ export const StatementLine = z.strictObject({
    * greatest(payment day, invoice day); documentId = the payment, number = the certificate reference or null
    * while the certificate is still to receive. ras_reversed: that RAS given back (a debit) when the allocation is
    * released (cheque bounced, payment cancelled, manual release).
+   * refund (1601): money given back to the customer (a debit); documentId = the refund, number = its « 2026/0001 ».
+   * refund_cancelled: that refund cancelled (a credit), on the cancellation day.
    */
-  kind: z.enum(['invoice', 'opening', 'credit_note', 'payment', 'payment_bounced', 'payment_cancelled', 'ras', 'ras_reversed']),
+  kind: z.enum(['invoice', 'opening', 'credit_note', 'payment', 'payment_bounced', 'payment_cancelled', 'ras', 'ras_reversed', 'refund', 'refund_cancelled']),
   documentId: Id,
   /** Printed number of an invoice / credit note; original opening_ref of an imported opening invoice; YYYY-NNNN for a payment; RAS certificate reference (null: to receive) on ras / ras_reversed; null for a lump opening balance. */
   number: z.string().nullable(),
