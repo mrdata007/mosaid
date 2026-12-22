@@ -99,7 +99,7 @@ systemd (démarrage au boot + sauvegarde chaque nuit à 02:30), construction, d�
 
 Commandes (dans le conteneur `migrate`, connexion admin ; le service `migrate` reçoit le **même** `PIN_PEPPER`
 que l'API et `WEB_APP_URL` depuis le fichier des secrets :
-`docker compose -p mosaid --env-file /etc/mosaid/mosaid.env -f deploy/docker-compose.prod.yml run --rm migrate node_modules/.bin/tsx src/cli/<commande>.ts ...`) :
+`docker compose -p mosaid --env-file /etc/mosaid/mosaid.env -f deploy/docker-compose.prod.yml run --rm --no-deps migrate node_modules/.bin/tsx src/cli/<commande>.ts ...`) :
 `create-company.ts --name "…" --owner "…" --owner-phone +212… --admin "…" --admin-phone +212… [--confirm]`,
 `issue-credentials.ts --company <id> --user <id> [--confirm]`, `issue-credentials.ts --sleeping`.
 
@@ -130,7 +130,7 @@ partie de la version (et de son empreinte sha256). Copier les 8 fichiers (`cgu`,
 
 ```sh
 cd /opt/mosaid
-RUN="docker compose -p mosaid --env-file /etc/mosaid/mosaid.env -f deploy/docker-compose.prod.yml run --rm -v /etc/mosaid/terms:/terms:ro migrate node_modules/.bin/tsx src/cli/publish-terms.ts"
+RUN="docker compose -p mosaid --env-file /etc/mosaid/mosaid.env -f deploy/docker-compose.prod.yml run --rm --no-deps -v /etc/mosaid/terms:/terms:ro migrate node_modules/.bin/tsx src/cli/publish-terms.ts"
 $RUN --kind cgu --version 1 --required-for owner \
   --title-fr "<titre>" --summary-fr "<résumé>" --checkbox-fr "<case>" --body-fr /terms/cgu-fr.md \
   --title-ar "<عنوان>" --summary-ar "<ملخص>" --checkbox-ar "<خانة>" --body-ar /terms/cgu-ar.md
@@ -312,6 +312,28 @@ Internet --443--> web (Caddy: HTTPS Let's Encrypt, en-têtes de sécurité, appl
   Si les migrations échouent, `mosaid.sh up` affiche l'état des conteneurs et les dernières lignes de
   `migrate` et `api`, et `install.sh` s'arrête avec « FAILED » (relancer après correction : sans risque).
   Testé par `deploy/scripts/localtest.sh` (étape 2b : rôle ajouté après l'installation, deux passages).
+- **JIT de Postgres coupé (2026-12-22)** : `db` démarre avec `postgres -c jit=off`. Le planificateur compte 1 000 lignes
+  pour une fonction `app.*` qui n'en renvoie qu'une, son coût estimé grandit avec le nombre de factures, et Postgres
+  compilait ~300 fonctions pour ouvrir UNE commande (4 à 17 s, 0,2 s sans). Réglé dans `docker-compose.prod.yml` et pas
+  par une migration : un réglage `ALTER DATABASE` / `ALTER ROLE` n'est pas dans nos sauvegardes, un serveur restauré
+  l'aurait perdu. `docker-compose.yml` et les bases de test font pareil. `deploy/mosaid.sh smoke` échoue si le JIT est
+  actif pour `erp_api`. **Changer un réglage de `db` recrée son conteneur** au prochain `install.sh` / `up` : volume
+  `pgdata` gardé, arrêt propre (60 s au plus), quelques secondes sans base ; l'API en place redémarre seule.
+- **Qui remplace `db` (2026-12-22)** : seulement `ensure_roles` dans `deploy/mosaid.sh` (`up`, `restart`, `roles`,
+  `admin-login`). Les tâches et les timers ne la démarrent, ne l'arrêtent et ne la remplacent jamais : `ops`,
+  `notice-reader` et `finance-agent` n'ont pas de `depends_on`, `migrate` se lance à la main avec `--no-deps` (un
+  `compose run` remplace aussi une dépendance dont les réglages ont changé, avec l'arrêt court de Docker). Elles
+  attendent la base 90 s au plus, puis échouent et alertent ; une base arrêtée à la main reste donc arrêtée.
+  **Si `db` ne démarre pas pendant une mise à jour** (`install.sh` s'arrête à l'étape 7b ; les données ne sont pas
+  touchées et les images sont encore celles d'avant), remettre l'ancien dossier, en root :
+
+  ```sh
+  docker logs --tail 20 mosaid-db-1        # pourquoi
+  OLD=$(ls -d /opt/_old/mosaid-src-before-* | sort -t- -k5n | tail -1); echo "$OLD"   # le plus récent = la version d'avant
+  mv /opt/mosaid-src "/opt/_old/mosaid-src-failed-$(date +%s)" && mv "$OLD" /opt/mosaid-src
+  cd /opt/mosaid-src && MOSAID_ENV_FILE=/etc/mosaid/mosaid.env bash deploy/mosaid.sh restart
+  MOSAID_ENV_FILE=/etc/mosaid/mosaid.env bash deploy/mosaid.sh smoke
+  ```
 - **Création de société / identifiants** : `sudo deploy/mosaid.sh create-company <options>` et
   `sudo deploy/mosaid.sh issue-credentials <options>` lancent `api/src/cli/create-company.ts` /
   `issue-credentials.ts` dans le service `ops` (dossier `/srv/api`), avec le `PIN_PEPPER` du serveur (la
@@ -444,6 +466,9 @@ Commandes / commands (`deploy/mosaid.sh`, fichier des secrets par défaut `/etc/
   sur la base ACTUELLE (aucune migration défaite ni lancée), puis le même smoke test que le déploiement. `up` garde les
   images remplacées sous `prev-<date>` (les 5 dernières). Journal : `docs/reviews/rollback-drill-template.md`.
   Retour à la dernière version : `deploy/mosaid.sh restart`.
+  Lancé depuis un dossier d'avant le 2026-12-22 remis en place, l'étape de sauvegarde de `rollback` (comme `restart` et
+  les timers de ce dossier) recrée `db` une fois de plus, avec ses anciens réglages et l'arrêt court de Docker : faire
+  d'abord `docker stop -t 60 mosaid-db-1`.
 - Après la migration 1262, utilisez une image API qui accepte le champ `attendanceLabourCentimes` de
   `projects.sheet`. Une image antérieure renvoie `output_mismatch` à l’ouverture de l’onglet **Bilan**.
   *After migration 1262, use an API image that accepts `attendanceLabourCentimes` in `projects.sheet`.
