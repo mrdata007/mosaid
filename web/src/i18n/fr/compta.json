@@ -1615,7 +1615,9 @@
       "payment_bounced": "Paiement rejeté",
       "payment_cancelled": "Paiement annulé",
       "ras": "Retenue à la source",
-      "ras_reversed": "Retenue à la source annulée"
+      "ras_reversed": "Retenue à la source annulée",
+      "refund": "Remboursement au client",
+      "refund_cancelled": "Remboursement annulé"
     },
     "ras": {
       "ras": "Retenue à la source (certificat {{ref}})",
