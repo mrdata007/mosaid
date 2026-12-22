@@ -20,6 +20,11 @@
   font-weight: var(--o-font-weight-strong);
 }
 
+/* in Paramètres it reads like the title of a setting */
+.o-settings__box .o-start-number__title {
+  font-weight: var(--mo-weight-display);
+}
+
 /* a printed number stays whole on its line; one longer than the line still wraps (375 px) */
 .o-start-number__n,
 .o-start-number__facts bdi,
