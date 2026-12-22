@@ -403,6 +403,8 @@ export const LIVRAISON_FORM: FormDef<Delivery, DeliveryDraft, DeliveryLine> = {
     set: (d, lines) => ({ ...d, lines }),
     key: (l) => l.key,
     newLine: () => ({ key: '', itemId: '', description: '', qty: '', unitId: '', returned: '' }),
+    // F19: the note's lines are the database's: `save` only sends the store, so no trash and no add link
+    fixed: true,
     stubLinks: [],
     // camera scan (Ali 2026-12-03): a picking check on this phone (the note's lines are read only: nothing is saved)
     extra: DeliveryPicking,
