@@ -1,10 +1,10 @@
 // G2 (2026-12-01): our date box and our file picker replace the browser's <input type="date"> (mm/dd/yyyy on an
 // English Windows) and <input type="file"> ("Choose File / No file chosen"): jj/mm/aaaa shown and typed, the ISO
 // value sent, French and Arabic words, the field's own label still naming the real input.
-import { fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { setLanguage } from '../../../i18n';
 import { DateInput } from '../DateInput';
 import { FilePicker } from '../FilePicker';
@@ -122,6 +122,30 @@ describe('DateInput: jj/mm/aaaa on screen, ISO in the value', () => {
     await user.pointer({ keys: '[TouchA]', target: screen.getByRole('button', { name: 'Enregistrer' }) });
     expect(shown).toEqual([false]);
     expect(await screen.findByRole('alert')).toHaveTextContent('Date invalide (jj/mm/aaaa)');
+  });
+
+  // On a busy machine the end of the press is handled late: the message came under the corrected date, then left during
+  // the next press, which did not count.
+  it('a date put right before the message comes: no message under it', () => {
+    vi.useFakeTimers();
+    onTestFinished(() => void vi.useRealTimers());
+    render(<><DateHarness initial="2026-12-15" /><button type="button">Enregistrer</button></>);
+    const box = screen.getByLabelText('Du');
+    const save = screen.getByRole('button', { name: 'Enregistrer' });
+    const press = () => {
+      fireEvent.change(box, { target: { value: '31/11/2026' } });
+      fireEvent.mouseDown(save);
+      fireEvent.blur(box);
+      fireEvent.mouseUp(save);
+    };
+    press();
+    act(() => void vi.runAllTimers());
+    expect(screen.getByRole('alert')).toHaveTextContent('Date invalide (jj/mm/aaaa)');
+    press();
+    fireEvent.change(box, { target: { value: '10/12/2026' } });
+    act(() => void vi.runAllTimers());
+    expect(screen.queryByRole('alert')).toBeNull();
+    expect(box).not.toHaveAttribute('aria-invalid');
   });
 
   it.each([

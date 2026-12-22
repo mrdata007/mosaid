@@ -121,6 +121,8 @@ export function DateInput({
   const shown = text ?? dateText(value);
   const locale = i18n.language === 'ar' ? 'ar-MA' : 'fr-MA';
   const mistyped = text !== null && parseDateText(text) === 'invalid';
+  // The message stands only under a text that is not a date: it may come late (commit below), once the date is put right.
+  const told = bad && mistyped;
 
   // Is something being pressed? Followed only while the text is not a date (commit below). By the mouse events, which a tap
   // sends too: a finger leaves the box after pointerup, during that mousedown.
@@ -252,9 +254,9 @@ export function DateInput({
           placeholder={formatHint ? t('form.datePlaceholder') : EMPTY}
           disabled={disabled}
           aria-label={ariaLabel}
-          aria-invalid={invalid || bad || undefined}
+          aria-invalid={invalid || told || undefined}
           aria-required={required || undefined}
-          aria-describedby={[bad ? `${id}-bad` : undefined, describedBy].filter(Boolean).join(' ') || undefined}
+          aria-describedby={[told ? `${id}-bad` : undefined, describedBy].filter(Boolean).join(' ') || undefined}
           data-bad-date={mistyped && !disabled && stops !== 'nothing' ? stops : undefined}
           value={shown}
           onChange={(e) => {
@@ -362,7 +364,7 @@ export function DateInput({
         </div>
       )}
       {name !== undefined && <input type="hidden" name={name} value={value ?? ''} />}
-      {bad && (
+      {told && (
         <div className="o-field__error o-date__bad" id={`${id}-bad`} role="alert">
           {t('form.invalidDate')}
         </div>
