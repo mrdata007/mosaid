@@ -22,6 +22,7 @@ import { useLabel } from '../../shell/context';
 import type { FieldDef, FormAction, FormDef, Option } from '../../views/form/types';
 import { moneyInput, parseMoney } from '../../views/form/parse';
 import { defineKanban } from '../../views/kanban/types';
+import { codeGroups } from '../../views/list/group-label';
 import { defineList, type BadgeTone, type ColumnDef, type RowOf } from '../../views/list/types';
 import { ErrorState, Loading } from '../../views/states/states';
 import { uploadKey, uploadThen } from '../documents/events';
@@ -104,6 +105,7 @@ export const GUARANTEES_LIST = defineList({
     defaultFilters: [],
     maxGroupBys: 1,
   },
+  groupLabel: codeGroups({ kind: mk('guaranteeKind') }),
   sortFields: ['created', 'amount', 'release'],
   defaultSort: { field: 'created', dir: 'desc' },
   pageSize: 80,

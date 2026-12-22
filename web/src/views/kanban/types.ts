@@ -51,7 +51,7 @@ export interface KanbanViewDef<T extends OpDef = OpDef> {
   cardAction?: ComponentType<{ rec: RowOf<T> }>;
   /** A card opens this path instead of the record's form (e.g. W8: a project card opens its task board). */
   openPath?: (row: RowOf<T>) => string;
-  /** Name of a group whose server label is a code (e.g. a status), else null = the server's label. */
+  /** Name of a group whose server label is a code (e.g. a status), else null = what its list calls the group (list/group-label.ts). */
   groupLabelKey?: (groupBy: string, key: string | null) => LabelKey | null;
   /**
    * GA-11: grouped, every column starts folded (its name and count only, a click opens it): grouping 300 customers

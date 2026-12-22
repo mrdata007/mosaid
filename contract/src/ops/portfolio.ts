@@ -114,7 +114,8 @@ export const IssuedFollowupItem = z.strictObject({
 const IssuedTotal = z.strictObject({ count: z.number().int().nonnegative(), totalCentimes: z.number().int().nonnegative() });
 
 /**
- * Issued cheques and LCN follow-up (read only): in circulation = handed over, not yet cashed or rejected;
+ * Issued cheques and LCN follow-up (read only), the totals of issued.list: papers written in Mosaid and supplier payments
+ * by cheque / LCN without one, each cheque once (1596). In circulation = handed over, not yet cashed or rejected;
  * due within 3 days = a due day from asOf to asOf + 3; cashed this month = outcome cashed in asOf's month.
  */
 export const IssuedFollowup = z.strictObject({

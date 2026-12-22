@@ -22,6 +22,7 @@ import type { FieldDef, FormAction, FormDef, Option, SmartButton } from '../../v
 import { dateText, parseDateText } from '../../views/form/parse';
 import { DragBoard, type BoardColumn } from '../../views/kanban/DragBoard';
 import { defineKanban } from '../../views/kanban/types';
+import { codeGroups } from '../../views/list/group-label';
 import { defineList, type BadgeTone, type ColumnDef, type RowOf } from '../../views/list/types';
 import { toListQuery } from '../../views/search/model';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
@@ -82,6 +83,7 @@ export const CONTRACTS_LIST = defineList({
     { id: 'status', labelKey: mk('contract.status'), widget: 'badge', value: (r: CRow) => r.status, badge: statusBadge, width: 160 },
   ] as ColumnDef<CRow>[],
   search: CONTRACT_SEARCH,
+  groupLabel: codeGroups({ client_kind: mk('clientKind'), nature: mk('nature') }),
   sortFields: ['number', 'created', 'notified', 'amount'],
   defaultSort: { field: 'created', dir: 'desc' },
   pageSize: 80,

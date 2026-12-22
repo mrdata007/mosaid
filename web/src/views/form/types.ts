@@ -305,6 +305,8 @@ export interface SmartButton {
   labelKey: LabelKey;
   /** null = no count in the database (a stub draws the label alone, never an invented number). */
   count: number | null;
+  /** The one document it opens, named by its number in place of the count ("Avoir AV-2026-0001": one button per document). */
+  number?: string | null;
   icon: 'truck' | 'invoice' | 'sales' | 'document' | 'inout' | 'flask' | 'swap';
   /** No screen to open yet: drawn, inert. */
   inert?: boolean;
@@ -480,7 +482,8 @@ export interface FormDef<R, D, L = unknown> {
   /** `text` replaces the label (already translated, e.g. "Payé le 12/11/2026"); `due` = the "Montant dû" row. */
   /** `pending`: a line has an error to fix; the row says « à corriger » instead of an amount (the area stays in place). */
   /** `keep`: a document number inside the label that is never cut over two lines; `deduction`: a deposit taken off. */
-  totals?: (rec: R | null, draft?: D, ctx?: FormContext) => { labelKey: LabelKey; centimes: number; big?: boolean; text?: string; due?: boolean; pending?: boolean; keep?: string; deduction?: boolean }[];
+  /** `wide`: a line taken off after the total (a credit note, its payment): on a phone the row takes the whole width. */
+  totals?: (rec: R | null, draft?: D, ctx?: FormContext) => { labelKey: LabelKey; centimes: number; big?: boolean; text?: string; due?: boolean; pending?: boolean; keep?: string; deduction?: boolean; wide?: boolean }[];
   /** The chatter under a saved record (W12): its record type and id for the chatter ops. */
   chatter?: (rec: R) => ChatterRecord;
   /** Permissions the chatter needs beyond the form's own (the record type's See code in app.chatter_require); without them it is not drawn. */
