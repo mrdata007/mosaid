@@ -245,6 +245,7 @@ describe('states', () => {
   it('no active employee', async () => {
     renderAt(BASE, { server: { noFaces: true } });
     expect(await screen.findByText('Aucun ouvrier.')).toBeInTheDocument();
+    expect(screen.getByText('Le bureau ajoute les ouvriers dans Employés.')).toBeInTheDocument();
   });
 
   it('the board fails: an error with a retry that works', async () => {

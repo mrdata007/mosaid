@@ -17,7 +17,7 @@
 import { employeesFaces, itemsList, shopfloorBoard, stepsDone, stepsRecord, unitsList, usagesPropose, type OpOutput } from '@erp/contract';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useSearchParams } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { useApiClient, useOp } from '../../api/query';
 import { useSession } from '../../auth/session';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
@@ -26,6 +26,7 @@ import { ControlPanel } from '../../views/ControlPanel';
 import { SearchIcon } from '../../views/icons';
 import { ChevronIcon } from '../../views/icons-shell';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
+import { useOpenable } from '../links';
 import { photoUrl } from '../ventes/produits.values';
 import { forget, forgetPrefix, withEvent } from './events';
 import { BackIcon, BoxIcon, DoneIcon, EraseIcon, PauseIcon, PlayIcon, ResumeIcon, ReturnIcon, SwapPersonIcon } from './icons';
@@ -164,6 +165,8 @@ function OnStep({ ids, faces }: { ids: string[]; faces: ReadonlyMap<string, Face
 
 function WhoPicker({ faces, onPick }: { faces: Face[]; onPick: (id: string) => void }) {
   const { t } = useTranslation('poste');
+  const navigate = useNavigate();
+  const canAdd = useOpenable()('/a/employes/nouveau') !== null;
   const sorted = [...faces].sort((a, b) => a.displayName.localeCompare(b.displayName, 'fr'));
   return (
     <section className="o-ps-who" aria-labelledby="o-ps-who-title">
@@ -172,7 +175,7 @@ function WhoPicker({ faces, onPick }: { faces: Face[]; onPick: (id: string) => v
       </h2>
       <p className="o-ps-muted">{t('who.help')}</p>
       {sorted.length === 0 ? (
-        <Empty title={t('who.empty')} help={t('who.emptyHelp')} />
+        canAdd ? <Empty title={t('who.empty')} help={t('who.emptyAdd')} action={{ label: t('who.add'), onClick: () => navigate('/a/employes/nouveau') }} /> : <Empty title={t('who.empty')} help={t('who.emptyHelp')} />
       ) : (
         <ul className="o-ps-faces" aria-label={t('who.grid')}>
           {sorted.map((f) => (

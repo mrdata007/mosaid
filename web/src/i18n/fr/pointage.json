@@ -72,6 +72,8 @@
     "noSite": "Ce chantier n'est pas accessible.",
     "noSites": "Aucun chantier",
     "noSitesHelp": "Demandez au bureau de vous ajouter à l'équipe d'un chantier.",
+    "noSitesCreate": "Créez votre premier chantier et son équipe, puis faites le pointage ici.",
+    "createSite": "Créer un chantier",
     "noFaces": "Aucun ouvrier",
     "noFacesHelp": "Appuyez sur « Ajouter un journalier » pour le premier.",
     "others_one": "Autre ouvrier ({{count}})",

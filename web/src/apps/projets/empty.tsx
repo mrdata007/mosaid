@@ -8,6 +8,7 @@ import { useAction } from '../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../shell/context';
 import { activeFilters, type SearchDef, type SearchState } from '../../views/search/model';
 import { FilterEmpty } from '../../views/states/FilterEmpty';
+import type { EmptyProps } from '../../views/states/nothing-yet';
 import { Empty } from '../../views/states/states';
 import { grants } from '../permissions';
 import type { LabelKey } from '../registry';
@@ -22,13 +23,13 @@ export function activeFilterNames(search: SearchDef, state: SearchState, label: 
   return [...names, ...state.search.map((s) => i18n.t('emptyState.searchText', { ns: 'projet', text: s.text }))];
 }
 
-function ProjetEmpty({ kind }: { kind: 'tasks' | 'projects' }) {
+function ProjetEmpty({ kind, nothing }: EmptyProps & { kind: 'tasks' | 'projects' }) {
   const a = useAction();
   const label = useLabel();
   const granted = usePermissions();
   const search = a.action.list?.search as SearchDef | undefined;
   const names = search ? activeFilterNames(search, a.state, label) : [];
-  if (names.length > 0) {
+  if (names.length > 0 && !nothing) {
     return (
       <FilterEmpty
         names={names}
@@ -51,11 +52,11 @@ function ProjetEmpty({ kind }: { kind: 'tasks' | 'projects' }) {
 }
 
 /** Mes tâches / Toutes les tâches (list and cards). */
-export function TasksEmpty() {
-  return <ProjetEmpty kind="tasks" />;
+export function TasksEmpty({ nothing }: EmptyProps) {
+  return <ProjetEmpty kind="tasks" nothing={nothing} />;
 }
 
 /** Projets (list and cards). */
-export function ProjectsEmpty() {
-  return <ProjetEmpty kind="projects" />;
+export function ProjectsEmpty({ nothing }: EmptyProps) {
+  return <ProjetEmpty kind="projects" nothing={nothing} />;
 }

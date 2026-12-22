@@ -771,6 +771,12 @@ describe('G12: Projet empty screens say why', () => {
     expect(screen.queryByText(/Filtre actif/)).toBeNull();
   });
 
+  it('Toutes les tâches of a new company: its default filter is not to blame', async () => {
+    renderAt('/a/projet/taches', { server: { empty: true } });
+    expect(await screen.findByText("Aucune tâche pour l'instant.")).toBeInTheDocument();
+    expect(screen.queryByText(/Filtre actif/)).toBeNull();
+  });
+
   it('Projets with none yet: why and the next step (Nouveau), or who creates them for a reader', async () => {
     const owner = renderAt('/a/projet/projets', { server: { empty: true } });
     expect(await screen.findByText("Aucun projet pour l'instant.")).toBeInTheDocument();

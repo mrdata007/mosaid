@@ -24,6 +24,7 @@ import { showStubs } from '../replica';
 import { canImport } from '../import/access';
 import { importHref, loadImportRoute } from '../import/route';
 import { activeFilters, toListQuery } from '../search/model';
+import { useNothingYet } from '../states/nothing-yet';
 import { Empty, ErrorState, Loading } from '../states/states';
 import { ViewControlPanel } from '../ViewControlPanel';
 import type { KanbanViewDef } from './types';
@@ -193,7 +194,7 @@ function Photo({ src, alt }: { src: string; alt: string }) {
  * / importTarget), or the kanban's own `emptyHelp`; a filtered search says to widen it. A bare "Aucun enregistrement"
  * told a new customer nothing (UI sweep round 2).
  */
-function KanbanEmpty({ def, canCreate }: { def: AnyKanban; canCreate: boolean }) {
+function KanbanEmpty({ def, canCreate, nothing }: { def: AnyKanban; canCreate: boolean; nothing: boolean }) {
   const a = useAction();
   const list = def.list;
   const { t } = useTranslation('views');
@@ -202,7 +203,7 @@ function KanbanEmpty({ def, canCreate }: { def: AnyKanban; canCreate: boolean })
   const location = useLocation();
   const granted = usePermissions();
   if (showStubs()) return <Empty />;
-  const filtered = a.state.search.length > 0 || activeFilters(list.search, a.state).length > 0;
+  const filtered = !nothing && (a.state.search.length > 0 || activeFilters(list.search, a.state).length > 0);
   const guidance = filtered || (def.directory && !canCreate) ? undefined : (def.emptyHelp ?? list.emptyHelp);
   const withButtons = list.emptyActions === true && !filtered;
   const startNew = !withButtons || !canCreate || list.createDialog ? undefined : () => navigate(list.newPath ?? `/a/${a.app.id}/${a.actionId}/new`);
@@ -254,10 +255,12 @@ function KanbanScreen({ def }: { def: AnyKanban }) {
   const horizon = groups.reduce((sum, g) => sum + (g.htCentimes ?? 0), 0);
   const open =(rows: unknown[]) => (id: string) => a.openRecord(id, rows.map((r) => list.rowId(r as never)));
 
+  const nothing = useNothingYet(list, a.state, !showStubs() && !q.isPending && !q.isError && page?.total === 0);
+
   let body;
   if (q.isPending) body = <Loading rows={4} />;
   else if (q.isError) body = <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
-  else if (!page || page.total === 0) body = list.empty && !showStubs() ? <list.empty /> : <KanbanEmpty def={def} canCreate={canCreate} />;
+  else if (!page || page.total === 0) body = nothing === 'checking' ? <Loading rows={4} /> : list.empty && !showStubs() ? <list.empty nothing={nothing === 'yes'} /> : <KanbanEmpty def={def} canCreate={canCreate} nothing={nothing === 'yes'} />;
   else if (query.groupBy)
     body = (
       <div className="o-kanban o-kanban--grouped" aria-busy={q.isPlaceholderData || undefined}>

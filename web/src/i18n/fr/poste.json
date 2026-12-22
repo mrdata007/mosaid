@@ -9,6 +9,8 @@
     "grid": "Ouvriers",
     "empty": "Aucun ouvrier.",
     "emptyHelp": "Le bureau ajoute les ouvriers dans Employés.",
+    "emptyAdd": "Ajoutez vos ouvriers dans Employés : ils apparaîtront ici.",
+    "add": "Ajouter un ouvrier",
     "change": "Changer"
   },
   "work": {
