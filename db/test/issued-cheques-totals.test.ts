@@ -28,6 +28,7 @@ let t: TestDb;
 let c: InvoicingCo;
 let account: string;
 let otherAccount: string;
+let thirdAccount: string;
 let cheques: string;
 let lcns: string;
 let day = '';
@@ -79,7 +80,7 @@ const issue = async (amount: number, o: Parameters<typeof write>[1] = {}) => {
   return { id, number: await give(id) };
 };
 /** Two cheques on one number and one amount (the first bank's, then the other book's), and their payments. */
-const twins = async (amount: number, accounts: (string | undefined)[], other: Parameters<typeof bookOn>[1] = {}) => {
+const twins = async (amount: number, accounts: string[], other: Parameters<typeof bookOn>[1] = {}) => {
   const first = await issue(amount);
   const second = await issue(amount, { book: await bookOn(first.number, other) });
   const payments: string[] = [];
@@ -120,9 +121,12 @@ beforeAll(async () => {
   await ledgerOn(t, c.co.companyId);
   account = await instrumentAccount(t, c);
   otherAccount = randomUUID();
+  thirdAccount = randomUUID();
   const [key] = await t.asAdmin((q) => q<{ id: string }>('SELECT rib_key_id AS id FROM bank_accounts WHERE id = $1', [account]));
-  await t.asUser(c.as('owner'), (q) => q("SELECT app.bank_account_add_once($1,$2,'Deuxième compte','Autre banque',$3,$4,'4321',$5)",
-    [randomUUID(), otherAccount, key!.id, Buffer.concat([Buffer.from('MSDRV1\0\0'), Buffer.alloc(56, 71)]), 'e'.repeat(64)]));
+  for (const [id, label, byte, hash] of [[otherAccount, 'Deuxième compte', 71, 'e'], [thirdAccount, 'Troisième compte', 72, 'f']] as const) {
+    await t.asUser(c.as('owner'), (q) => q("SELECT app.bank_account_add_once($1,$2,$6,'Autre banque',$3,$4,'4321',$5)",
+      [randomUUID(), id, key!.id, Buffer.concat([Buffer.from('MSDRV1\0\0'), Buffer.alloc(56, byte)]), hash.repeat(64), label]));
+  }
   day = (await t.asAdmin((q) => q<{ d: string }>('SELECT app.today()::text AS d')))[0]!.d;
   await t.asAdmin((q) => q(
     `INSERT INTO auth.sessions(token_hash,company_id,user_id,device_id,expires_at,pin_verified_at) VALUES ($1,$2,$3,$4,now()+interval '1 hour',now())`,
@@ -247,7 +251,7 @@ describe('one cheque, written in Mosaid and recorded as a payment, counts once',
     const before = await agree();
     const { id, number } = await issue(55_000, { kind: 'lcn', due: plus(4) });
     const later = await issue(56_000, { kind: 'lcn', due: plus(5) });
-    await pay(55_000, number, { kind: 'lcn', due: plus(4) });
+    const recorded = await pay(55_000, number, { kind: 'lcn', due: plus(4) });
     await pay(56_000, later.number, { kind: 'lcn', due: plus(6) });
     await pay(55_000, number); // a cheque with the number of the LCN
     const cheque = await issue(55_500);
@@ -255,7 +259,8 @@ describe('one cheque, written in Mosaid and recorded as a payment, counts once',
     const s = await agree();
     expect(added(before.out, s.out)).toEqual({ count: 6, totalCentimes: (55_000 + 56_000 + 55_500) * 2 });
     expect(s.rows.filter((r) => r.kind === 'lcn' && r.amountCentimes === 55_000).map((r) => r.id)).toEqual([id]);
-    expect(s.box.lcnDueThisWeek.outgoing!.items.filter((i) => i.instrumentNumber === number)).toHaveLength(1);
+    // the box names it by its payment, as it did for a paper linked to one (1187)
+    expect(s.box.lcnDueThisWeek.outgoing!.items.filter((i) => i.instrumentNumber === number)).toEqual([expect.objectContaining({ id: recorded, source: 'payment' })]);
   });
 
   it('a paper stands for one payment only: a payment recorded twice stays visible', async () => {
@@ -284,7 +289,7 @@ describe('one cheque, written in Mosaid and recorded as a payment, counts once',
     // per account: the papers only, as before 1596
     const papersOut = s.rows.filter((r) => r.source === undefined && r.kind === 'cheque' && r.state === 'given' && r.outcome === null);
     expect(s.box.circulationVsBalance.accounts.map((x) => [x.bankAccountId, x.inCirculationCount, x.inCirculationCentimes]).sort()).toEqual(
-      [[account, papersOut.length, group(papersOut).totalCentimes], [otherAccount, 0, 0]].sort());
+      [[account, papersOut.length, group(papersOut).totalCentimes], [otherAccount, 0, 0], [thirdAccount, 0, 0]].sort());
   });
 
   it('the books of two banks reach the same number: a payment is one of the two cheques, the other one stays out', async () => {
@@ -306,7 +311,7 @@ describe('one cheque, written in Mosaid and recorded as a payment, counts once',
     const before = await agree();
     const both = [
       { amount: 74_000, ...(await twins(74_000, [account, account])) }, // two banks, both payments on the default account
-      { amount: 74_100, ...(await twins(74_100, [undefined, undefined])) }, // or without any account
+      { amount: 74_100, ...(await twins(74_100, [thirdAccount, thirdAccount])) }, // or that account is a third bank's
       { amount: 74_200, ...(await twins(74_200, [account, account], { account, series: 'B' })) }, // two series of one bank
     ];
     const s = await agree();
@@ -316,8 +321,8 @@ describe('one cheque, written in Mosaid and recorded as a payment, counts once',
 
   it('two such cheques, one debit typed on both sides: one is cashed, the other one is still out', async () => {
     const before = await agree();
-    const cases: [paper: number, payment: number, account: string | undefined][] =
-      [[0, 0, account], [0, 1, account], [1, 0, account], [1, 1, account], [0, 1, undefined], [1, 0, undefined]];
+    const cases: [paper: number, payment: number, account: string][] =
+      [[0, 0, account], [0, 1, account], [1, 0, account], [1, 1, account], [0, 1, thirdAccount], [1, 0, thirdAccount]];
     for (const [i, [paper, payment, on]] of cases.entries()) {
       const x = await twins(75_000 + i, [on, on]);
       await setPaper(x.papers[paper]!, 'cashed');
