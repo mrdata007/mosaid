@@ -147,6 +147,7 @@ it('requires PIN and all three rights for the accountant file and includes every
     'Factures clients',
     'Avoirs clients',
     'Paiements clients',
+    'Remboursements clients',
     'Factures fournisseurs',
     'Avoirs fournisseurs',
     'Paiements fournisseurs',

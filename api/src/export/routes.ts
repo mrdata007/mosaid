@@ -80,6 +80,8 @@ const allowed = new Set([
   'expenses.list',
   // 1600: the "TVA récupérable" column of the expenses sheet
   'vat.recoverable_expenses',
+  // 1601: the "Remboursements clients" sheet
+  'customer_refunds.list',
 ]);
 const gate = (accountant: boolean) => ({
   name: accountant ? 'export.accountant' : 'export.read',

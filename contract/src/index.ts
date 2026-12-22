@@ -17,6 +17,7 @@ import { DRIVE_OPS } from './ops/drive.js';
 import { moneyDirectorAccess } from './ops/money-director-access.js';
 import { moneyFinanceWeekly, moneyFinanceWeeklyRows } from './ops/money-finance-weekly.js';
 import { MONEY_OPS } from './ops/money.js';
+import { CUSTOMER_REFUND_OPS } from './ops/customer-refunds.js';
 import { OPENING_ITEMS_OPS } from './ops/opening-items.js';
 import { INBOX_OPS } from './ops/inbox.js';
 import { CAPTURE_OPS } from './ops/capture.js';
@@ -88,6 +89,7 @@ export * from './ops/accounting.js';
 export * from './ops/money-director-access.js';
 export * from './ops/money-finance-weekly.js';
 export * from './ops/money.js';
+export * from './ops/customer-refunds.js';
 export * from './ops/opening-items.js';
 export * from './speech/index.js';
 export * from './ops/purchasing.js';
@@ -236,6 +238,8 @@ export const ALL_OPS: readonly OpDef[] = [...CORE_OPS, ...AUTH_OPS, ...PEOPLE_OP
   moneyFinanceWeekly,
   moneyFinanceWeeklyRows,
   ...CHECKS_OPS, ...STOCK_COUNT_OPS, ...SUPPLIER_RETURNS_OPS,
+  // 1601: money given back to a customer (customer_refunds.*)
+  ...CUSTOMER_REFUND_OPS,
   // sage-task-1
   ...CONTACT_DIRECTORY_OPS,
   ...CRM_TEAMS_OPS,

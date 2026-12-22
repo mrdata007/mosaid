@@ -1100,7 +1100,8 @@
       "netRefund": "Net à rembourser :",
       "creditNote": "Avoir {{number}} du {{date}}",
       "inFavour": "Crédit en faveur du client :",
-      "withheld": "Retenue à la source"
+      "withheld": "Retenue à la source",
+      "refundedOn": "Remboursé au client le {{date}}"
     },
     "steps": {
       "draft": "Brouillon",
@@ -1566,6 +1567,52 @@
       },
       "repStrip": "Client bloqué pour crédit : {{reason}} — la commande ne pourra pas être confirmée ni livrée",
       "repStripNoReason": "Client bloqué pour crédit — la commande ne pourra pas être confirmée ni livrée"
+    }
+  },
+  "refund": {
+    "title": "Rembourser le client",
+    "action": "Rembourser le client",
+    "credit": "Crédit en faveur du client",
+    "choose": "Choisir",
+    "boxWith": "{{name}} : {{amount}} en caisse",
+    "date": "Date du remboursement",
+    "confirm": "Rembourser",
+    "done": "Client remboursé.",
+    "nothing": "Ce client n’a aucun crédit à rembourser.",
+    "notYet": "{{amount}} de ce crédit ne peuvent pas encore être rendus : un chèque n’est pas encore encaissé, ou le client a retenu une taxe.",
+    "owed": "La banque a rejeté un paiement déjà remboursé : le client vous doit {{amount}}.",
+    "otherInvoices": "Ce client doit aussi {{amount}} sur d’autres factures.",
+    "since": "Le crédit complet date du {{date}}.",
+    "noBox": "Aucune caisse active : choisissez le virement.",
+    "noBank": "Aucun compte bancaire enregistré : le virement sera noté sans compte.",
+    "cashAdvice": "À partir de 20 000 DH, préférez un virement : la loi limite les règlements en espèces.",
+    "invalid": {
+      "method": "Choisissez le mode de paiement.",
+      "box": "Choisissez la caisse d’où sort l’argent.",
+      "bank": "Choisissez le compte d’où part le virement.",
+      "amount": "Saisissez un montant (par exemple 1 250,00).",
+      "tooMuch": "Montant trop élevé : vous pouvez rendre {{amount}} au plus.",
+      "date": "Saisissez la date du remboursement."
+    },
+    "list": {
+      "title": "Remboursements au client",
+      "cancelled": "Annulé le {{date}} : {{reason}}",
+      "last": "Les {{count}} derniers remboursements.",
+      "failed": "Les remboursements n’ont pas pu être chargés.",
+      "retry": "Réessayer"
+    },
+    "cancel": {
+      "action": "Annuler",
+      "title": "Annuler le remboursement {{number}}",
+      "to": "{{amount}} reviennent sur {{place}} et le client retrouve son crédit.",
+      "toUnknown": "Le client retrouve son crédit de {{amount}}.",
+      "date": "Date de l’annulation",
+      "reason": "Motif",
+      "example": "Ex. : erreur de montant",
+      "missing": "Écrivez le motif et la date.",
+      "confirm": "Annuler le remboursement",
+      "back": "Retour",
+      "done": "Remboursement annulé."
     }
   },
   "reps": {

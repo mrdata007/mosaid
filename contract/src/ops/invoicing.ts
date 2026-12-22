@@ -299,6 +299,11 @@ export const invoicesGet = defineOp({
      * openCentimes counts as paid. Display only. Absent when nothing is withheld, as creditNotes.
      */
     payments: z.array(DocumentPayment.extend({ withheldCentimes: z.number().int().optional() })),
+    /**
+     * 1601: what was given back to the customer out of this invoice's credit (payments.view), the refunds still in force, oldest
+     * first: openCentimes and creditCentimes count each one against the payments. Display only. Absent when none, as creditNotes.
+     */
+    refunds: z.array(z.strictObject({ refundId: Id, number: z.string(), refundedOn: IsoDate, amountCentimes: z.number().int() })).optional(),
     lines: z.array(
       z.strictObject({
         /** The invoice line id (credit_notes.create names it as invoiceLineId). */

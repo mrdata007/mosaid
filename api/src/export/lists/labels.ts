@@ -289,6 +289,8 @@ const labels: Record<string, Record<string, readonly [string, string]>> = {
     payment_cancelled: ['Paiement annulé', 'أداء ملغى'],
     ras: ['Retenue à la source', 'الحجز في المنبع'],
     ras_reversed: ['Retenue à la source annulée', 'إلغاء الحجز في المنبع'],
+    refund: ['Remboursement au client', 'مبلغ مردود للزبون'],
+    refund_cancelled: ['Remboursement annulé', 'إلغاء ردّ المبلغ'],
   },
   yesNo: {
     true: ['Oui', 'نعم'],

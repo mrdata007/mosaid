@@ -138,6 +138,8 @@ export const PLAN_WRITE_OPS: readonly string[] = [
   'customer_open_items.add',
   'customer_prices.delete',
   'customer_prices.save',
+  'customer_refunds.cancel',
+  'customer_refunds.record',
   'customers.create',
   'customers.request_check', // 0773 (Block B5a)
   'customers.set_credit',

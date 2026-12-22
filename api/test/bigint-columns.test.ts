@@ -14,6 +14,8 @@ const REVIEWED = [
   'ai_tool_calls.list',
   // W5-3 (1202): total_open_centimes, unpaused_open_centimes, on_account_centimes (bigint), mapped with int().
   'collection.queue',
+  // 1601: amount_centimes per refund (bigint), mapped with int() = Number().
+  'customer_refunds.list',
   'customers.credit_check',
   'customers.exposure',
   'holdbacks.list',
