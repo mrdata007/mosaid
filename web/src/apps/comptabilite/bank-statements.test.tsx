@@ -46,6 +46,36 @@ it.each(['file', 'manual'])('opens the statement form from the %s shortcut witho
   expect(transport.calls.some(c => c.name === bankStatementGrid.name)).toBe(false);
 });
 
+// 2026-12-22: this page saves by itself (no shared record form or window) and never looks for a mistyped date: the page's
+// own API client does (shell/ActionPage.tsx). Before, « Au » 31/11/2026 was saved as the date typed before it.
+it('a mistyped date saves no statement, with the cursor in the box; corrected, that date is sent', async () => {
+  const accountId = '11111111-1111-4111-8111-111111111111';
+  const transport = fixtureTransport([fixture(mePermissions, ['bank.import', 'bank.view']), ...companyServer(),
+    fixture(statementAccounts, [{ id: accountId, label: 'Compte fictif' }]), fixture(bankStatementsList, []), fixture(bankStatementGrid, { id: accountId })], {
+    'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Essai' } },
+  });
+  const router = createMemoryRouter(appRoutes(), { initialEntries: ['/a/comptabilite/rapprocher?entry=manual'] });
+  render(<SessionGate transport={transport} queryClient={createQueryClient()}><ShellConfigProvider><RouterProvider router={router} /></ShellConfigProvider></SessionGate>);
+  const user = userEvent.setup();
+  const end = await screen.findByLabelText('Au');
+  await user.type(document.querySelector('textarea[name=rows]')!, '03/11/2026;Essai fictif;-0,01;');
+  await user.type(screen.getByLabelText('Du'), '01/11/2026');
+  await user.type(end, '30/11/2026');
+  await user.type(screen.getByLabelText('Solde initial'), '1,00');
+  await user.type(screen.getByLabelText('Solde final'), '0,99');
+  await user.clear(end);
+  await user.type(end, '31/11/2026');
+  await user.click(screen.getByRole('button', { name: 'Vérifier et enregistrer' }));
+  await waitFor(() => expect(end).toHaveFocus());
+  expect(end).toHaveValue('31/11/2026');
+  expect(screen.getByText('Date invalide (jj/mm/aaaa)')).toBeInTheDocument();
+  expect(transport.calls.some((c) => c.name === bankStatementGrid.name)).toBe(false);
+  await user.clear(end);
+  await user.type(end, '29/11/2026');
+  await user.click(screen.getByRole('button', { name: 'Vérifier et enregistrer' }));
+  await waitFor(() => expect(transport.calls.find((c) => c.name === bankStatementGrid.name)?.input).toMatchObject({ start: '2026-11-01', end: '2026-11-29' }));
+});
+
 it('previews a file and saves its edited facts and fingerprint only on confirmation', async () => {
   const accountId = '11111111-1111-4111-8111-111111111111';
   const transport = fixtureTransport([fixture(mePermissions,['bank.import','bank.view']), ...companyServer(),
@@ -157,6 +187,19 @@ describe('a statement file the server refuses, or reads without some of its line
     expect(document.querySelector('.o-bank-entry__issues')).toBeNull();
   });
 
+  it.each([
+    ['fr', ['Non lu dans ce fichier :', 'Feuille « Janvier »', 'Colonne masquée « Référence »', 'Une opération s’y trouve ?']],
+    ['ar', ['لم يُقرأ من هذا الملف:', 'الورقة «\u2068Janvier\u2069»', 'العمود المخفي «\u2068Référence\u2069»', 'هل بينها عملية؟']],
+  ] as const)('%s: says which sheets and hidden columns were not read, also when no line was left out', async (language, texts) => {
+    const unread = [{ kind: 'sheet', name: 'Janvier' }, { kind: 'hiddenColumn', name: 'Référence' }];
+    const { choose } = await open({ status: 200, body: { ...good, unread } }, language);
+    await choose();
+    const box = (await screen.findByText(texts[0])).closest('[role=status]')!;
+    for (const text of texts) expect(box).toHaveTextContent(text);
+    expect(box.querySelectorAll('ul')).toHaveLength(1); // nothing said of lines
+    expect(document.querySelector('textarea[name=rows]')).toHaveValue('21/12/2026;"FRAIS";-45.00;9955.00');
+  });
+
   it('a refused file leaves no line and no fingerprint of the file before it; lines typed by hand stay', async () => {
     const ok = { status: 200, body: good };
     const refused = { status: 400, body: { code: 'invalid_input', issues: [{ kind: 'empty', line: null, column: null, value: '' }], count: 1 } };
@@ -196,7 +239,7 @@ describe('a statement file the server refuses, or reads without some of its line
       for (const kind of issue.kind.options) {
         const text = say(`fileIssue.${kind}`, { line: 41, column: 'COLONNE', value: 'VALEUR' });
         expect(text, `${lng} ${kind}`).not.toMatch(/fileIssue|\{\{/);
-        const wholeFile = ['headings', 'empty'].includes(kind) || (kind.startsWith('pdf') && kind !== 'pdfLine');
+        const wholeFile = ['headings', 'empty', 'sheet'].includes(kind) || (kind.startsWith('pdf') && kind !== 'pdfLine');
         if (!wholeFile) expect(text, `${lng} ${kind}`).toContain('41');
       }
       for (const count of [1, 2, 3, 11, 100]) {

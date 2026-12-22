@@ -37,10 +37,11 @@ export const bankStatementGrid = defineOp({
 // Excel numbers them; `text` and `value` repeat a cell of the file, account numbers masked. In a PDF, a line left out has its rank among
 // the operations, and `line` of an issue is the page.
 const skippedLine = z.strictObject({ line: z.int().positive(), kind: z.enum(['balance', 'zero', 'text']), text: z.string() });
+const unreadPart = z.strictObject({ kind: z.enum(['sheet', 'hiddenColumn']), name: z.string() });
 const fileIssue = z.strictObject({
   kind: z.enum([
-    // the headings: none found, one missing, two for the same thing
-    'headings', 'dateColumn', 'labelColumn', 'amountColumn', 'twoColumns',
+    // the headings: none found, one missing, two for the same thing, one hidden in Excel; and the one sheet read, when the workbook has others
+    'headings', 'dateColumn', 'labelColumn', 'amountColumn', 'twoColumns', 'hiddenColumn', 'sheet',
     // one line
     'missing', 'formula', 'date', 'amount', 'noAmount', 'bothSides', 'sign', 'direction', 'currency', 'tooLong', 'total', 'balances',
     // the whole file: money in or out is not said, the day and the month may be swapped (in the text, or by Excel), no operation
@@ -54,9 +55,12 @@ const fileIssue = z.strictObject({
   value: z.string(),
 });
 export type StatementSkippedLine = z.output<typeof skippedLine>;
+export type StatementUnreadPart = z.output<typeof unreadPart>;
 export type StatementFileIssue = z.output<typeof fileIssue>;
-/** The signed lines, for the person to check in the grid. `skipped`: lines left out because they are not operations (absent when none). */
-export const bankStatementPreview = bankStatementGrid.input.pick({ rows: true, fileSha256: true }).required().extend({ skipped: z.array(skippedLine).optional() });
+/** The signed lines, for the person to check in the grid. `skipped`: lines left out because they are not operations. `unread`: the other
+ *  sheets of the workbook that hold something, and the hidden columns the statement does not need. Both absent when empty. */
+export const bankStatementPreview = bankStatementGrid.input.pick({ rows: true, fileSha256: true }).required()
+  .extend({ skipped: z.array(skippedLine).optional(), unread: z.array(unreadPart).optional() });
 /** The refusal of a file that opens but cannot be read for certain ({ code: 'invalid_input' } too): the first faults, and how many in all. */
 export const bankStatementRefusal = z.object({ issues: z.array(fileIssue).min(1), count: z.int().positive() });
 export const bankStatementProposals = defineOp({

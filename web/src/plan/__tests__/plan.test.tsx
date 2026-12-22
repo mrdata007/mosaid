@@ -92,7 +92,7 @@ describe('indigo trial bar (owner, trial, full access)', () => {
     await user.click(await screen.findByRole('button', { name: "Masquer pour aujourd'hui" }));
     expect(strip()).toBeNull();
     expect(localStorage.getItem('mosaid.v1.trialStrip.hiddenOn')).toBe(JSON.stringify(todayKey()));
-    expect(todayKey(new Date(2026, 10, 18, 23, 59))).toBe('2026-11-18');
+    expect(todayKey(new Date('2026-11-18T23:59:00Z'))).toBe('2026-11-18');
   });
 
   it('a hide stored for today does not hide the strip once 7 days or less are left', async () => {

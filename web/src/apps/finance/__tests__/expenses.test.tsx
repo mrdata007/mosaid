@@ -9,7 +9,8 @@ import { onlineManager } from '@tanstack/react-query';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { afterEach, describe, expect, it, onTestFinished } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
+import { oldMoroccoZoneData } from '../../../../../contract/test/old-zone-data';
 import { createQueryClient } from '../../../api/query';
 import { failure, fixture, fixtureTransport, type Answer, type FixtureEntry } from '../../../api/transport';
 import { SessionGate } from '../../../auth/SessionGate';
@@ -183,6 +184,40 @@ describe('Dépenses: confirm', () => {
     await send();
     await waitFor(() => expect(calls('expenses.confirm')).toHaveLength(1));
     expect(calls('expenses.confirm')[0]!.fields).toEqual({ totalCentimes: 9990, vatCentimes: 0, vatRateBp: null, expenseDate: '2026-10-06', categoryId: null, paidFrom: 'bank', cashRegisterId: null, bankAccountId: null });
+  }, 60_000);
+
+  // Live test 2026-12-22 (payments, supplier bills): a mistyped date was saved as the one from before, without a word.
+  it('a receipt date that does not exist: nothing is sent, the cursor is in the box; put right, that date is sent', async () => {
+    const { user, calls, writes } = mount({ rows: [{ ...base, paidFrom: 'bank' }] });
+    const { ui, send } = await openConfirm(user);
+    const day = ui.getByLabelText('Date du reçu');
+    await user.clear(day);
+    await user.type(day, '31/11/2026');
+    await send();
+    expect(calls('expenses.confirm').map((c) => c.fields)).toEqual([]);
+    expect(day).toHaveFocus();
+    expect(day).toHaveValue('31/11/2026');
+    expect(ui.getByRole('alert')).toHaveTextContent('Date invalide (jj/mm/aaaa)');
+    await user.clear(day);
+    await user.type(day, '30/11/2026');
+    await send();
+    expect(await screen.findByText('Dépense confirmée.')).toBeInTheDocument();
+    expect(writes()).toEqual(['expenses.confirm']);
+    expect(calls('expenses.confirm')[0]!.fields).toMatchObject({ expenseDate: '2026-11-30' });
+  }, 60_000);
+
+  it('23:30 on a device whose zone data is older than September 2026: a receipt of tomorrow is still in the future', async () => {
+    const restore = oldMoroccoZoneData();
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-30T23:30:00Z') });
+    onTestFinished(() => {
+      vi.useRealTimers();
+      restore();
+    });
+    const { user, calls } = mount({ rows: [{ ...base, paidFrom: 'bank', expenseDate: '2026-12-01' }] });
+    const { ui, send } = await openConfirm(user);
+    await send();
+    expect(calls('expenses.confirm').map((c) => c.fields)).toEqual([]);
+    expect(ui.getByRole('alert')).toHaveTextContent('La date ne peut pas être dans le futur.');
   }, 60_000);
 
   it.each([

@@ -3,9 +3,9 @@
 // refused with the line and the column. What reads two ways is never guessed: a sign, a date, a total.
 import {
   BANK_STATEMENT_MAX_ROWS, decodeText, IMPORT_MAX_ROWS, isFormulaNoValue, normalizeDigits, parseCsv, parseDate, parseMoney,
-  type ImportCell, type StatementFileIssue, type StatementSkippedLine,
+  type ImportCell, type StatementFileIssue, type StatementSkippedLine, type StatementUnreadPart,
 } from '@erp/contract';
-import { ImportFileError, parseUpload } from '../imports/parse.js';
+import { columnLetter, ImportFileError, parseUpload } from '../imports/parse.js';
 import { XLSX_LIMITS } from '../imports/xlsx-safe.js';
 import { balanceWords, direction, fieldOf, isDirham, type Field } from './statement-words.js';
 
@@ -96,21 +96,28 @@ function withSeparator(bytes: Buffer): Buffer {
   return bytes;
 }
 
-/** The line of headings and where each column stands, or why there is none that can be trusted. */
-function findHeading(table: readonly Row[], firstLine: number): { top: number; at: Map<Field, number> } {
+/** The line of headings and where each column stands, or why there is none that can be trusted. `hidden`: the columns hidden in Excel.
+ *  `elsewhere`: the sheet read, named when the statement may be on another one. */
+function findHeading(table: readonly Row[], firstLine: number, hidden: ReadonlySet<number>, elsewhere: StatementFileIssue[]): { top: number; at: Map<Field, number> } {
   const read = table.slice(0, HEADING_ROWS).map(columnsOf);
   const top = read.findIndex(isHeading);
   if (top < 0) {
     const kinds = (columns: Columns) => new Set(columns.map(c => c.field)).size;
     const best = read.reduce((a, columns, i) => (kinds(columns) > kinds(read[a]!) ? i : a), 0);
     const columns = read[best]!;
-    if (kinds(columns) < 2) throw new StatementRefusal([{ kind: 'headings', line: null, column: null, value: '' }]);
+    if (kinds(columns) < 2) throw new StatementRefusal([{ kind: 'headings', line: null, column: null, value: '' }, ...elsewhere]);
     const value = table[best]!.map(textOf).filter(Boolean).join(' · ');
-    throw new StatementRefusal([
+    const missing = [
       ...(has(columns, 'date') ? [] : ['dateColumn' as const]),
       ...(has(columns, 'label') ? [] : ['labelColumn' as const]),
       ...(hasAmounts(columns) ? [] : ['amountColumn' as const]),
-    ].map(kind => ({ kind, line: firstLine + best, column: null, value })));
+    ];
+    throw new StatementRefusal([...missing.map(kind => ({ kind, line: firstLine + best, column: null, value })), ...elsewhere]);
+  }
+  // Left out, a hidden « Devise » or « Sens » would change what the file says; read, it would say what the person cannot see.
+  const unseen = read[top]!.filter(c => hidden.has(c.index));
+  if (unseen.length) {
+    throw new StatementRefusal(unseen.map(c => ({ kind: 'hiddenColumn', line: firstLine + top, column: textOf(table[top]![c.index]!), value: '' })));
   }
   const at = new Map<Field, number>();
   const twice: [number, number][] = [];
@@ -133,21 +140,20 @@ const size = (n: bigint) => (n < 0n ? -n : n);
 /** From one printed balance to the next: `moved` must be the amount of the line `of` (0 for a balance alone). */
 interface Step {
   of: Printed;
-  from: Printed;
   moved: bigint;
 }
 const amountOf = (printed: Printed) => printed.operation?.amount ?? 0n;
+const agrees = (step: Step) => step.moved === amountOf(step.of);
 
 /**
- * What each line moved, by the balances printed: the oldest line first, or the newest first. Empty when the sizes fit neither (no
- * balance, one per day, a line missing): they prove nothing then, and the database compares them again on import.
+ * What each line moved, by the balances printed: with the oldest line first, and with the newest first. A reading whose sizes do not fit is
+ * left out. With none (one balance per day, a line missing) they prove nothing, and the database compares them again on import.
  */
-function stepsOf(printed: readonly Printed[]): Step[] {
+function readingsOf(printed: readonly Printed[]): Step[][] {
   const pairs = printed.slice(1).map((below, i) => ({ above: printed[i]!, below })).filter(p => p.above.balance !== null && p.below.balance !== null);
-  const step = (of: Printed, from: Printed): Step => ({ of, from, moved: of.balance! - from.balance! });
-  const readings = [pairs.map(p => step(p.below, p.above)), pairs.map(p => step(p.above, p.below))]
+  const step = (of: Printed, from: Printed): Step => ({ of, moved: of.balance! - from.balance! });
+  return [pairs.map(p => step(p.below, p.above)), pairs.map(p => step(p.above, p.below))]
     .filter(steps => steps.every(s => size(s.moved) === size(amountOf(s.of))));
-  return readings.find(steps => steps.every(s => s.moved === amountOf(s.of))) ?? readings[0] ?? [];
 }
 
 /** Dates whose day and month (or, on two figures, day and year) may be swapped: which doubt, and the first line that raises it. */
@@ -173,6 +179,8 @@ export interface StatementFile {
   lines: StatementLine[];
   /** The lines that are not operations, in the order of the file. */
   skipped: StatementSkippedLine[];
+  /** What else the workbook holds: its other sheets, the hidden columns that do not count. */
+  unread?: StatementUnreadPart[];
 }
 
 /** The operations of a statement file. Throws ImportFileError (not a file we open) or StatementRefusal. */
@@ -182,10 +190,20 @@ export async function readStatement(bytes: Buffer): Promise<StatementLine[]> {
 
 /** readStatement, with the lines it left out. */
 export async function readStatementFile(bytes: Buffer): Promise<StatementFile> {
-  const sheet = await parseUpload(withSeparator(bytes), { maxRows: IMPORT_MAX_ROWS });
-  const table: Row[] = [sheet.headers.map(h => h || null), ...sheet.rows];
-  const { top, at } = findHeading(table, sheet.headerRow);
-  const heading = (field: Field) => textOf(table[top]![at.get(field)!]!);
+  const sheet = await parseUpload(withSeparator(bytes), { maxRows: IMPORT_MAX_ROWS, keepHidden: true });
+  const others = sheet.sheets.filter(s => !s.hidden && !s.empty && s.name !== sheet.sheetName);
+  const elsewhere: StatementFileIssue[] = others.length ? [{ kind: 'sheet', line: null, column: null, value: sheet.sheetName ?? '' }] : [];
+  const hidden = new Set(sheet.hiddenAt);
+  const whole: Row[] = [sheet.headers.map(h => h || null), ...sheet.rows];
+  const { top, at } = findHeading(whole, sheet.headerRow, hidden, elsewhere);
+  const heading = (field: Field) => textOf(whole[top]![at.get(field)!]!);
+  const below = whole.slice(top + 1);
+  const unread: StatementUnreadPart[] = [
+    ...others.map(s => ({ kind: 'sheet' as const, name: s.name })),
+    ...[...hidden].filter(index => below.some(row => (row[index] ?? null) !== null))
+      .map(index => ({ kind: 'hiddenColumn' as const, name: textOf(whole[top]![index] ?? null) || columnLetter(index) })),
+  ];
+  const table = hidden.size ? whole.map(row => row.map((cell, index) => (hidden.has(index) ? null : cell))) : whole;
 
   const operations: Operation[] = [];
   const printed: Printed[] = [];
@@ -261,7 +279,7 @@ export async function readStatementFile(bytes: Buffer): Promise<StatementFile> {
   if (!operations.length) {
     toProve.forEach(amountLost);
     stop();
-    throw new StatementRefusal([{ kind: 'empty', line: null, column: null, value: '' }]);
+    throw new StatementRefusal([{ kind: 'empty', line: null, column: null, value: '' }, ...elsewhere]);
   }
   if (operations.length > BANK_STATEMENT_MAX_ROWS) throw new ImportFileError('too_many_rows');
 
@@ -270,8 +288,11 @@ export async function readStatementFile(bytes: Buffer): Promise<StatementFile> {
   const swapped = doubtfulDate(operations);
   if (swapped) doubt(swapped.kind, swapped.operation, 'date', swapped.operation.written.date);
 
-  // A bank may write every debit with a minus: it is still money out. On some of them only, it may be a debit given back.
-  const minusIsOut = operations.every(o => o.way !== 'out' || o.amount < 0n);
+  // A bank may write every debit with a minus: it is still money out. On some of them only, it may be a debit given back. When the file has
+  // one debit, nothing tells which: the balances must say it (below).
+  const debits = operations.filter(o => o.way === 'out');
+  const minusIsOut = debits.every(o => o.amount < 0n);
+  const onlyDebit = minusIsOut && debits.length === 1 ? debits[0]! : null;
   for (const o of operations) {
     if (!o.way) continue;
     if (o.amount < 0n && !(o.way === 'out' && minusIsOut)) doubt('sign', o, o.side, o.written.amount);
@@ -279,20 +300,24 @@ export async function readStatementFile(bytes: Buffer): Promise<StatementFile> {
   }
   stop();
 
-  const steps = stepsOf(printed);
+  const readings = readingsOf(printed);
+  const steps = readings.find(r => r.every(agrees)) ?? readings[0] ?? [];
   const compared = new Set(steps.map(s => s.of.line));
   toProve.filter(line => !compared.has(line)).forEach(amountLost);
+  // Proved: the balances give the line its sign, whichever end of the file is the oldest.
+  const agreed = readings.map(r => new Set(r.filter(agrees).map(s => s.of.line)));
+  const proved = (o: Operation) => agreed.length > 0 && agreed.every(lines => lines.has(o.line));
   // One amount column and no « Sens »: the minus of the money out must be seen, or a plus on all the money in, or the balances must say it.
   const plus = (o: Operation) => textOf(o.written.amount).startsWith('+');
   const lone = operations.filter(o => !o.way);
   const bare = lone.find(o => o.amount > 0n && !plus(o));
   const minusSeen = lone.some(o => o.amount < 0n) && !lone.some(plus);
-  const proved = new Set(steps.filter(s => s.moved === amountOf(s.of)).map(s => s.of.line));
-  if (bare && !minusSeen && !lone.every(o => proved.has(o.line))) doubt('unsigned', bare, 'amount', bare.written.amount);
-  else for (const { of, moved } of steps) if (of.operation && moved !== amountOf(of)) doubt('balances', of.operation, of.operation.side, of.operation.written.amount);
+  if (bare && !minusSeen && !lone.every(proved)) doubt('unsigned', bare, 'amount', bare.written.amount);
+  else for (const s of steps) if (s.of.operation && !agrees(s)) doubt('balances', s.of.operation, s.of.operation.side, s.of.operation.written.amount);
+  if (onlyDebit && !proved(onlyDebit) && !issues.some(i => i.line === onlyDebit.line)) doubt('sign', onlyDebit, onlyDebit.side, onlyDebit.written.amount);
   stop();
 
-  return { lines: operations.map(({ date, label, amount, balance }) => ({ date, label, amount, balance })), skipped };
+  return { lines: operations.map(({ date, label, amount, balance }) => ({ date, label, amount, balance })), skipped, ...(unread.length ? { unread } : {}) };
 }
 
 interface Period {

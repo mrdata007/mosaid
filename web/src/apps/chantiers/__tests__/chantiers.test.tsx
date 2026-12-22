@@ -603,6 +603,21 @@ describe('material requests', () => {
     await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/a\/chantiers\/demandes\//));
   });
 
+  it('a mistyped date ("Pour le") sends nothing (it used to go without a date); corrected, the request has it', async () => {
+    const { user, calls } = renderAt(`/a/chantiers/demande?p=${siteId(1)}`, { role: 'chef' });
+    await user.type(await screen.findByPlaceholderText('par ex. ciment 50 kg'), 'Treillis soudé');
+    const day = screen.getByRole('textbox', { name: 'Pour le' });
+    await user.type(day, '31/11/2026');
+    await user.click(screen.getByRole('button', { name: 'Envoyer' }));
+    expect(day).toHaveFocus();
+    expect(calls(siteRequestsDraft.name)).toHaveLength(0);
+    await user.clear(day);
+    await user.type(day, '30/11/2026');
+    await user.click(screen.getByRole('button', { name: 'Envoyer' }));
+    await waitFor(() => expect(calls(siteRequestsDraft.name)).toHaveLength(1));
+    expect(calls(siteRequestsDraft.name)[0]!.input).toMatchObject({ neededOn: '2026-11-30' });
+  });
+
   it('nothing typed: the page says what is missing and sends nothing', async () => {
     const { user, calls } = renderAt(`/a/chantiers/demande?p=${siteId(1)}`, { role: 'chef' });
     await user.click(await screen.findByRole('button', { name: 'Envoyer' }));

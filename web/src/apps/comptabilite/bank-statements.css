@@ -74,6 +74,9 @@
 .o-bank-entry__issues li {
   overflow-wrap: anywhere;
 }
+.o-bank-entry__issues ul + p {
+  margin-block-start: 6px;
+}
 .o-bank-entry__issues .o-bank-entry__hint {
   margin-block: 6px 0;
   font-weight: inherit;

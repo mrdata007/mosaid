@@ -4,35 +4,6 @@ import { describe, expect, it } from 'vitest';
 import { UsageMeter } from '../UsageMeter';
 import { formatResetDay, nextMonthStart, usageLevelOf, usagePercent } from '../usage';
 
-/** YYYY-MM-DD of an instant on the Casablanca calendar (read from Intl, with Casablanca's own offset). */
-function casablancaDay(d: Date): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Casablanca', year: 'numeric', month: '2-digit', day: '2-digit', numberingSystem: 'latn' }).format(d);
-}
-
-/** Offset of Casablanca from UTC at an instant, in minutes (built from Date.UTC only: no machine zone involved). */
-function casablancaOffsetMin(d: Date): number {
-  const parts = new Intl.DateTimeFormat('en-US', {
-    timeZone: 'Africa/Casablanca',
-    hourCycle: 'h23',
-    year: 'numeric',
-    month: 'numeric',
-    day: 'numeric',
-    hour: 'numeric',
-    minute: 'numeric',
-    second: 'numeric',
-  }).formatToParts(d);
-  const n = (type: string) => Number(parts.find((p) => p.type === type)!.value);
-  const wall = Date.UTC(n('year'), n('month') - 1, n('day'), n('hour'), n('minute'), n('second'));
-  return Math.round((wall - Math.floor(d.getTime() / 1000) * 1000) / 60_000);
-}
-
-/** The instant showing this wall-clock time in Casablanca (whatever offset the runtime's zone data gives). */
-function casablancaInstant(y: number, mo: number, d: number, h: number, mi: number, s: number): Date {
-  const guess = Date.UTC(y, mo - 1, d, h, mi, s);
-  const first = new Date(guess - casablancaOffsetMin(new Date(guess)) * 60_000);
-  return new Date(guess - casablancaOffsetMin(first) * 60_000);
-}
-
 describe('usage helpers', () => {
   it('usagePercent floors, caps at 100 and reads a 0 quota as full', () => {
     expect(usagePercent(0, 200)).toBe(0);
@@ -62,21 +33,14 @@ describe('usage helpers', () => {
   });
 
   it('nextMonthStart at the Casablanca year boundary (last second of 31 Dec, first second of 1 Jan)', () => {
-    const lastDec = casablancaInstant(2026, 12, 31, 23, 59, 59);
-    const firstJan = casablancaInstant(2027, 1, 1, 0, 0, 0);
-    expect(firstJan.getTime() - lastDec.getTime()).toBe(1000);
-    expect(nextMonthStart(lastDec)).toBe('2027-01-01');
-    expect(nextMonthStart(firstJan)).toBe('2027-02-01');
+    expect(nextMonthStart(new Date('2026-12-31T23:59:59Z'))).toBe('2027-01-01');
+    expect(nextMonthStart(new Date('2027-01-01T00:00:00Z'))).toBe('2027-02-01');
   });
 
   it('nextMonthStart at a month end 23:30 UTC follows the Casablanca calendar day', () => {
-    // 30 Nov 23:30 UTC: 30 Nov in Casablanca at +00, already 1 Dec at +01. The expectation follows the
-    // Casablanca day of this runtime's time zone data, never the machine's own zone.
-    const at = new Date('2026-11-30T23:30:00Z');
-    expect(nextMonthStart(at)).toBe(casablancaDay(at).startsWith('2026-12') ? '2027-01-01' : '2026-12-01');
-    // 31 Jan 23:30 UTC (+00 and +01 alike): next reset 1 Feb or 1 Mar, never anything else
-    const jan = new Date('2027-01-31T23:30:00Z');
-    expect(nextMonthStart(jan)).toBe(casablancaDay(jan).startsWith('2027-02') ? '2027-03-01' : '2027-02-01');
+    // Casablanca is on UTC+0 since 2026-09-20: still the last day of the month, whatever this runtime's zone data says.
+    expect(nextMonthStart(new Date('2026-11-30T23:30:00Z'))).toBe('2026-12-01');
+    expect(nextMonthStart(new Date('2027-01-31T23:30:00Z'))).toBe('2027-02-01');
   });
 
   it('formatResetDay writes DD/MM/YYYY and leaves anything else as is', () => {

@@ -333,6 +333,27 @@ export const companySetInvoiceStartNumber = defineOp({
   stepUp: true,
 });
 
+/**
+ * sales.view (2026-12-22). Where the company's invoice series stands for a year (absent = this year). Read before
+ * company.set_invoice_start_number, and on the confirmation sheet of the first invoice:
+ * - started: an invoice of any year already has its official number, so the first number can no longer be chosen
+ *   (already_decided);
+ * - nextNumber: what the next invoice of that year gets; null for a caller without numbering.view (never a false 1);
+ * - highestImported: of the unpaid invoices brought from the earlier software and dated that year, the highest one
+ *   (its printed reference and the number read in it), null when none holds a number. A year written last or stuck
+ *   in front is not the number: "0450/2026" and "FA20260450" both read 450.
+ */
+export const companyInvoiceNumbering = defineOp({
+  name: 'company.invoice_numbering',
+  input: z.strictObject({ year: z.number().int().min(2000).max(2100).optional() }),
+  output: z.strictObject({
+    year: z.number().int(),
+    started: z.boolean(),
+    nextNumber: z.number().int().min(1).nullable(),
+    highestImported: z.strictObject({ ref: z.string().min(1), number: z.number().int().min(1) }).nullable(),
+  }),
+});
+
 // ---- company legal details (P-21, 0106) ----------------------------------------------------
 
 /** The legal forms offered on the form (the printed text; same list as app._legal_forms, 0106). */
@@ -518,6 +539,7 @@ export const CORE_OPS = [
   companyAckInvoicingNotice,
   companySetInvoiceNumberFormat,
   companySetInvoiceStartNumber,
+  companyInvoiceNumbering,
   companySetCostBasis,
   companyCostBasisSwitchPreview,
   companySwitchCostBasis,

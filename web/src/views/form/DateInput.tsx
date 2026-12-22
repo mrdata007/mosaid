@@ -1,12 +1,15 @@
 // Our own date field (plan W-D4b §5 + W4-8): a text input that always shows dd/mm/yyyy, whatever Windows or
 // the browser is set to; strict parsing on blur / Enter (also d/m/yy and ddmmyyyy); the value stays ISO
-// yyyy-mm-dd. An invalid date is refused (the value is not changed, the field says why).
+// yyyy-mm-dd. An invalid date is refused: the value is not changed, the field says why, and nothing is saved while it
+// stands (`stops`, lib/bad-date.ts).
 // W4-8: an optional calendar pop-up (Monday first, FR/AR, RTL, keyboard accessible). Typing still works.
 // G2 (2026-12-01): it also replaces every browser <input type="date"> (those showed mm/dd/yyyy on an English
 // Windows): `name` adds a hidden input carrying the ISO value for a <form> read with FormData, `formatHint`
 // shows "jj/mm/aaaa" where an empty box would say nothing.
+import { moroccoDay } from '@erp/contract';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { DateStops } from '../../lib/bad-date';
 import { addDays, addMonths, monthGrid, startOfMonth, startOfWeek, step } from '../calendar/dates';
 import { CalendarViewIcon, ChevronIcon } from '../icons';
 import { dateText, parseDateText } from './parse';
@@ -15,7 +18,6 @@ import './date-input.css';
 const EMPTY = '—';
 const EDGE = 8;
 const noon = (iso: string) => new Date(`${iso}T12:00:00Z`);
-const todayIso = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Casablanca', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 const canFloat = (): boolean => typeof HTMLElement !== 'undefined' && typeof HTMLElement.prototype.showPopover === 'function';
 
 function placePopup(el: HTMLElement, at: HTMLElement): void {
@@ -84,6 +86,7 @@ export function DateInput({
   ariaLabel,
   onDraftChange,
   describedBy,
+  stops = 'page',
 }: {
   id: string;
   value: string | null;
@@ -100,12 +103,14 @@ export function DateInput({
   onDraftChange?: (value: ReturnType<typeof parseDateText>) => void;
   /** The id of the caller's own message about this field (aria-describedby; FW1). */
   describedBy?: string | undefined;
+  /** What a mistyped date holds back: 'form' only when the form around it asks badDateIn itself, 'nothing' for a filter. */
+  stops?: DateStops | undefined;
 }) {
   const { t, i18n } = useTranslation('views');
   const [text, setText] = useState<string | null>(null); // null = not being typed: show the value
   const [bad, setBad] = useState(false);
   const [open, setOpen] = useState(false);
-  const [today] = useState(todayIso);
+  const [today] = useState(() => moroccoDay());
   const [viewMonth, setViewMonth] = useState(() => startOfMonth(value ?? today));
   const [focusedDay, setFocusedDay] = useState(() => value ?? today);
   const popId = useId();
@@ -115,12 +120,34 @@ export function DateInput({
   const floating = useFloatingPopup(open, wrapRef, popRef);
   const shown = text ?? dateText(value);
   const locale = i18n.language === 'ar' ? 'ar-MA' : 'fr-MA';
+  const mistyped = text !== null && parseDateText(text) === 'invalid';
+  // The message stands only under a text that is not a date: it may come late (commit below), once the date is put right.
+  const told = bad && mistyped;
+
+  // Is something being pressed? Followed only while the text is not a date (commit below). By the mouse events, which a tap
+  // sends too: a finger leaves the box after pointerup, during that mousedown.
+  const pressing = useRef(false);
+  useEffect(() => {
+    if (!mistyped) return;
+    pressing.current = false;
+    const follow = (e: MouseEvent) => {
+      pressing.current = e.type === 'mousedown';
+    };
+    const types = ['mousedown', 'mouseup'] as const;
+    for (const type of types) window.addEventListener(type, follow, true);
+    return () => {
+      for (const type of types) window.removeEventListener(type, follow, true);
+    };
+  }, [mistyped]);
 
   const commit = () => {
     if (text === null) return;
     const parsed = parseDateText(text);
     if (parsed === 'invalid') {
-      setBad(true);
+      // The message pushes down what is below the box. Left by pressing a button, it waits for the end of the press: the
+      // button would move from under the pointer or the finger and the press would not count.
+      if (pressing.current) window.addEventListener('mouseup', () => setTimeout(() => setBad(true)), { once: true });
+      else setBad(true);
       return;
     }
     setBad(false);
@@ -227,9 +254,10 @@ export function DateInput({
           placeholder={formatHint ? t('form.datePlaceholder') : EMPTY}
           disabled={disabled}
           aria-label={ariaLabel}
-          aria-invalid={invalid || bad || undefined}
+          aria-invalid={invalid || told || undefined}
           aria-required={required || undefined}
-          aria-describedby={[bad ? `${id}-bad` : undefined, describedBy].filter(Boolean).join(' ') || undefined}
+          aria-describedby={[told ? `${id}-bad` : undefined, describedBy].filter(Boolean).join(' ') || undefined}
+          data-bad-date={mistyped && !disabled && stops !== 'nothing' ? stops : undefined}
           value={shown}
           onChange={(e) => {
             setText(e.target.value);
@@ -336,8 +364,8 @@ export function DateInput({
         </div>
       )}
       {name !== undefined && <input type="hidden" name={name} value={value ?? ''} />}
-      {bad && (
-        <div className="o-field__error" id={`${id}-bad`} role="alert">
+      {told && (
+        <div className="o-field__error o-date__bad" id={`${id}-bad`} role="alert">
           {t('form.invalidDate')}
         </div>
       )}

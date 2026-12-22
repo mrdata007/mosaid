@@ -1,6 +1,7 @@
 // The notice importer's fixed rules (plan 2026-11-18-plan-new-apps.md §6.10, "Rules of the importer").
 // One host, hard-coded. The pace numbers are CEILINGS: the environment may make the importer slower or
 // smaller (MI0 may lower them), never faster or bigger (that needs Ali).
+import { moroccoDay, moroccoFormat } from '@erp/contract';
 
 /** The only host the importer ever talks to. https only; a redirect elsewhere is never followed. */
 export const PORTAL_HOST = 'www.marchespublics.gov.ma';
@@ -123,16 +124,12 @@ export function userAgent(infoUrl: string | undefined): string {
   return `MosaidBot/1.0 (+${infoUrl})`;
 }
 
-/** The hour in Casablanca (the tz database knows Morocco's changes). */
-export function casablancaHour(at: Date): number {
-  const h = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Casablanca', hour: '2-digit', hourCycle: 'h23' }).format(at);
-  return Number(h);
-}
+const hourFmt = moroccoFormat('en-GB', { hour: '2-digit', hourCycle: 'h23' });
+/** The hour in Casablanca. */
+export const casablancaHour = (at: Date): number => Number(hourFmt(at));
 
 /** 'YYYY-MM-DD' in Casablanca. */
-export function casablancaDay(at: Date): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Casablanca', year: 'numeric', month: '2-digit', day: '2-digit' }).format(at);
-}
+export const casablancaDay = moroccoDay;
 
 export function inWindow(at: Date, limits: ImportLimits): boolean {
   const h = casablancaHour(at);

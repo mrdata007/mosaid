@@ -24,6 +24,7 @@ import {
   CalcAiRunAnswer,
   driveDocumentsGet,
   driveDocumentsList,
+  moroccoDay,
   suggestPatch,
   tenderLinesToCalc,
   tendersList,
@@ -39,6 +40,7 @@ import { ApiFailure } from '../../api/errors';
 import { apiBase } from '../../api/transport';
 import { useApiClient, useOp } from '../../api/query';
 import { useSession } from '../../auth/session';
+import { badDateIn } from '../../lib/bad-date';
 import { useAiGate } from '../../terms/ai-gate';
 import { DateInput } from '../../views/form/DateInput';
 import { InvoiceIcon, MosaidMark, PencilIcon, PictureIcon } from '../../views/icons';
@@ -110,10 +112,7 @@ type SessionCode = (typeof SESSION_CODES)[number];
 const isSessionCode = (c: string | null): c is SessionCode => c !== null && (SESSION_CODES as readonly string[]).includes(c);
 const DOOR_KEY = ['calc_ai.door'] as const;
 type DoorMemo = { code: SessionCode; month: string } | null;
-const thisMonth = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-};
+const thisMonth = () => moroccoDay().slice(0, 7);
 function useDoorMemo(): [SessionCode | null, (code: SessionCode | null) => void] {
   const queries = useQueryClient();
   // the query only holds what was set: a refresh of every query gives back the same value
@@ -726,7 +725,7 @@ function PricesReview({ draft, payload }: { draft: CalcAiDraft; payload: Extract
         </label>
         <div className="o-calc-ai__field">
           <label htmlFor={`calc-list-date-${draft.id}`}>{t('ai.listDate')}</label>
-          <DateInput id={`calc-list-date-${draft.id}`} value={listDate || null} onChange={(v) => setListDate(v ?? '')} formatHint />
+          <DateInput id={`calc-list-date-${draft.id}`} value={listDate || null} onChange={(v) => setListDate(v ?? '')} formatHint stops="form" />
         </div>
       </div>
       <fieldset className="o-calc-ai__basis">
@@ -783,7 +782,7 @@ function PricesReview({ draft, payload }: { draft: CalcAiDraft; payload: Extract
         </p>
       )}
       <div className="o-calc-ai__actions">
-        <button type="button" className="o-btn o-btn--primary" disabled={write.busy || count === 0 || bad || noVat || !supplierOk || !dateOk || done !== null} onClick={() => void save()}>
+        <button type="button" className="o-btn o-btn--primary" disabled={write.busy || count === 0 || bad || noVat || !supplierOk || !dateOk || done !== null} onClick={(e) => { if (!badDateIn(e.currentTarget.closest('article'))) void save(); }}>
           {t('ai.save')}
         </button>
         <Reject id={draft.id} busy={write.busy} onRun={write.run} />

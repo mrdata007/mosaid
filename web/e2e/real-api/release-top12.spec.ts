@@ -3,6 +3,7 @@
 // Asserts exact visible numbers, statuses, balances, and real browser XLSX download bytes.
 import { readFileSync } from 'node:fs';
 import { inflateRawSync } from 'node:zlib';
+import { moroccoDay } from '@erp/contract';
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 
 const PIN = '482913';
@@ -74,10 +75,7 @@ function unzipEntries(buf: Buffer): Map<string, string> {
 
 /** Today formatted dd/mm/yyyy in Africa/Casablanca (as DateInput expects). */
 function todayDdMmYyyy(addDays = 0): string {
-  const d = new Date(Date.now() + addDays * 86_400_000);
-  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Casablanca', day: '2-digit', month: '2-digit', year: 'numeric' }).formatToParts(d);
-  const get = (t: string) => parts.find((p) => p.type === t)!.value;
-  return `${get('day')}/${get('month')}/${get('year')}`;
+  return moroccoDay(new Date(Date.now() + addDays * 86_400_000)).split('-').reverse().join('/');
 }
 
 function op<T = unknown>(page: Page, name: string, input: object): Promise<{ status: number; data: T; code?: string }> {

@@ -2,6 +2,8 @@
 // filter may stand for several), the text search, and the period of the date filter's option (V7: "Date de la
 // commande : 365 derniers jours", a month, a quarter or a year). Everything else active in the search is
 // listed as "not applied" (a view never shows data that looks filtered but is not).
+import { moroccoDay } from '@erp/contract';
+import { addDays } from '../calendar/dates';
 import { filtersInForce, searchOf, type SearchState } from '../search/model';
 import { unappliedFacets } from './NotApplied';
 import type { AggregateViewDef } from './types';
@@ -11,17 +13,16 @@ export interface Period {
   dateTo: string;
 }
 
-const iso = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-const lastDay = (y: number, m: number) => new Date(y, m, 0).getDate(); // m = 1..12
+const lastDay = (y: number, m: number) => new Date(Date.UTC(y, m, 0)).getUTCDate(); // m = 1..12
 
 /**
- * One option of a date filter -> its period, both ends kept, in the browser's calendar (the company's day).
+ * One option of a date filter -> its period, both ends kept, counted from the company's day (Morocco).
  * '365d' = the 365 days before today and today; 'YYYY-MM' a month; 'YYYY-qN' a quarter; 'YYYY' a year.
  */
 export function periodOf(option: string, today: Date): Period | null {
   if (option === '365d') {
-    const from = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 365);
-    return { dateFrom: iso(from), dateTo: iso(today) };
+    const dateTo = moroccoDay(today);
+    return { dateFrom: addDays(dateTo, -365), dateTo };
   }
   let m = /^(\d{4})-(\d{2})$/.exec(option);
   if (m) {

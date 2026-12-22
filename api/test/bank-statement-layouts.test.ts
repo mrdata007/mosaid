@@ -3,7 +3,7 @@
 import { readFile } from 'node:fs/promises';
 import { describe, expect, it } from 'vitest';
 import { checkStatement, readStatement, readStatementFile, StatementRefusal } from '../src/bank/statement.js';
-import { xlsxFile, type FixtureCell } from './fixtures-imports.js';
+import { rawZip, xlsxEntries, xlsxFile, type FixtureCell } from './fixtures-imports.js';
 
 const csv = (...lines: string[]) => Buffer.from(lines.join('\r\n'));
 const excel = (...rows: FixtureCell[][]) => xlsxFile({ sheets: [{ name: 'Relevé', rows }] });
@@ -18,7 +18,7 @@ async function refusal(bytes: Buffer) {
   return (error as StatementRefusal).issues;
 }
 
-describe('the 19 sample files hold the same three operations, 10 000,00 before and 14 104,99 after', () => {
+describe('18 of the 19 sample files are read: the same three operations, 10 000,00 before and 14 104,99 after', () => {
   const samples: Record<string, ReturnType<typeof balance>[]> = {
     'a-simple.csv': [],
     'b-titres.csv': [],
@@ -31,7 +31,6 @@ describe('the 19 sample files hold the same three operations, 10 000,00 before a
     'i-nature.csv': [],
     'j-montant.csv': [],
     'k-montant-sens.csv': [],
-    'l-debit-moins.csv': [],
     'm-date-courte.csv': [],
     'n-virgule.csv': [],
     'o-arabe.csv': [],
@@ -51,6 +50,12 @@ describe('the 19 sample files hold the same three operations, 10 000,00 before a
   });
   it.each(Object.entries(samples))('%s: the lines left out are named', async (name, skipped) => {
     expect((await readStatementFile(await readFile(new URL('./fixtures/bank/layouts/' + name, import.meta.url)))).skipped).toEqual(skipped);
+  });
+  it('l-debit-moins.csv: its only debit has a minus, and no balance before it says that the money went out: refused; with that balance, read', async () => {
+    const file = await readFile(new URL('./fixtures/bank/layouts/l-debit-moins.csv', import.meta.url), 'latin1');
+    expect(await refusal(Buffer.from(file, 'latin1'))).toEqual([{ kind: 'sign', line: 7, column: 'Débit', value: '-45,00' }]);
+    const opened = file.replace('\n21/12/2026;', '\n01/12/2026;;SOLDE PRECEDENT;;;10 000,00\n21/12/2026;');
+    expect(await amounts(Buffer.from(opened, 'latin1'))).toEqual([-4500n, 124500n, 290499n]);
   });
 });
 
@@ -199,13 +204,30 @@ describe('a sign is never guessed', () => {
       { kind: 'direction', line: 3, column: 'Sens', value: 'X' }, { kind: 'missing', line: 4, column: 'Sens', value: '' },
     ]);
     expect(await refusal(sens('21/12/2026;RETOUR;-45,00;C'))).toEqual([{ kind: 'sign', line: 2, column: 'Montant', value: '-45,00' }]);
-    expect(await amounts(sens('21/12/2026;FRAIS;-45,00;D', '21/12/2026;VIREMENT;45,00;C'))).toEqual([-4500n, 4500n]);
+    expect(await amounts(sens('21/12/2026;FRAIS;-45,00;D', '21/12/2026;AGIOS;-3,00;D', '21/12/2026;VIREMENT;45,00;C'))).toEqual([-4500n, -300n, 4500n]);
     expect(await refusal(csv('Date;Libellé;Débit;Crédit;Sens', '21/12/2026;FRAIS;45,00;;D', '21/12/2026;FRAIS;45,00;;C'))).toEqual([{ kind: 'direction', line: 3, column: 'Sens', value: 'C' }]);
   });
   it('a debit with a minus is money out when they all have one, unclear when only some do', async () => {
     const debits = (...values: string[]) => csv('Date;Libellé;Débit;Crédit', ...values.map(v => `21/12/2026;FRAIS;${v};`));
     expect(await amounts(debits('-45,00', '-3,00'))).toEqual([-4500n, -300n]);
     expect(await refusal(debits('45,00', '-3,00'))).toEqual([{ kind: 'sign', line: 3, column: 'Débit', value: '-3,00' }]);
+  });
+  it('the only debit, with a minus: a charge, or a charge given back? Only the balances can say', async () => {
+    const split = (...lines: string[]) => csv('Date;Libellé;Débit;Crédit;Solde', ...lines);
+    const before = '01/12/2026;SOLDE PRECEDENT;;;10 000,00';
+    const doubt = (line: number) => [{ kind: 'sign', line, column: 'Débit', value: '-45,00' }];
+    expect(await refusal(split('21/12/2026;EXTOURNE FRAIS;-45,00;;'))).toEqual(doubt(2));
+    expect(await refusal(split('20/12/2026;VIREMENT;;300,00;', '21/12/2026;EXTOURNE FRAIS;-45,00;;'))).toEqual(doubt(3)); // a credit says nothing of it
+    expect(await refusal(sens('21/12/2026;EXTOURNE FRAIS;-45,00;D'))).toEqual([{ kind: 'sign', line: 2, column: 'Montant', value: '-45,00' }]);
+    // the balance before it is printed: above it, or below when the newest line comes first
+    expect(await amounts(split(before, '21/12/2026;FRAIS;-45,00;;9 955,00'))).toEqual([-4500n]);
+    expect(await amounts(split('21/12/2026;FRAIS;-45,00;;9 955,00', before))).toEqual([-4500n]);
+    // the balance went up: the money came in
+    expect(await refusal(split(before, '21/12/2026;EXTOURNE FRAIS;-45,00;;10 045,00'))).toEqual([{ kind: 'balances', line: 3, column: 'Débit', value: '-45,00' }]);
+    // the same amount twice: with the oldest line first it went out, with the newest first nothing says it
+    expect(await refusal(split('22/12/2026;VIREMENT;;45,00;10 090,00', '21/12/2026;EXTOURNE FRAIS;-45,00;;10 045,00'))).toEqual(doubt(3));
+    // balances that do not follow prove nothing
+    expect(await refusal(split(before, '21/12/2026;FRAIS;-45,00;;9 955,00', '22/12/2026;VIREMENT;;300,00;99 999,00'))).toEqual(doubt(3));
   });
   it('a lone « Montant » must show its signs: a minus somewhere, or a plus everywhere', async () => {
     expect(await refusal(lone('21/12/2026;FRAIS;45,00;', '22/12/2026;VIREMENT;1 245,00;'))).toEqual([{ kind: 'unsigned', line: 2, column: 'Montant', value: '45,00' }]);
@@ -231,6 +253,46 @@ describe('a sign is never guessed', () => {
     const newest = lone('22/12/2026;VIREMENT;1 245,00;11 200,00', '21/12/2026;FRAIS;-45,00;9 955,00', '01/12/2026;SOLDE PRECEDENT;;10 000,00');
     expect(await amounts(newest)).toEqual([124500n, -4500n]);
     expect(await amounts(lone('21/12/2026;FRAIS;-45,00;9 955,00', '22/12/2026;VIREMENT;1 245,00;99 999,00'))).toEqual([-4500n, 124500n]);
+  });
+});
+
+describe('an Excel workbook: nothing it holds is dropped in silence', () => {
+  const titles = ['Date', 'Libellé', 'Débit', 'Crédit'];
+  const charge = [excelDate('2026-12-21'), 'FRAIS', 45, null];
+  const read = [{ date: '2026-12-21', label: 'FRAIS', amount: -4500n, balance: null }];
+  /** Its sheets in order. Hidden in Excel: these columns (A is 1), this sheet. */
+  function workbook(sheets: Record<string, FixtureCell[][]>, hide: { columns?: number[]; sheet?: string } = {}) {
+    const cols = hide.columns ? `<cols>${hide.columns.map(c => `<col min="${c}" max="${c}" width="12" hidden="1"/>`).join('')}</cols>` : '';
+    return rawZip(xlsxEntries({ sheets: Object.entries(sheets).map(([name, rows]) => ({ name, rows })) }).map(entry => ({
+      ...entry, data: String(entry.data).replace('<sheetData>', cols + '<sheetData>').replace(`<sheet name="${hide.sheet}"`, `<sheet name="${hide.sheet}" state="hidden"`),
+    })));
+  }
+  it('another sheet that holds something is named; an empty or a hidden one is not', async () => {
+    expect(await readStatementFile(workbook({ Décembre: [titles, charge], Janvier: [titles, charge], Feuil3: [], Listes: [['x']] }, { sheet: 'Listes' })))
+      .toEqual({ lines: read, skipped: [], unread: [{ kind: 'sheet', name: 'Janvier' }] });
+    expect(await readStatementFile(workbook({ Décembre: [titles, charge] }))).toEqual({ lines: read, skipped: [] });
+  });
+  it.each([
+    ['no headings', [['BANQUE EXEMPLE']], { kind: 'headings', line: null, column: null, value: '' }],
+    ['some of the headings', [['Date', 'Libellé']], { kind: 'amountColumn', line: 1, column: null, value: 'Date · Libellé' }],
+    ['no operation', [titles], { kind: 'empty', line: null, column: null, value: '' }],
+  ])('the first sheet is not the statement (%s): the refusal says that only that one was read', async (_, rows, issue) => {
+    expect(await refusal(workbook({ Infos: rows, Relevé: [titles, charge] }))).toEqual([issue, { kind: 'sheet', line: null, column: null, value: 'Infos' }]);
+    expect(await refusal(workbook({ Infos: rows }))).toEqual([issue]);
+  });
+  it.each([['Devise', 'EUR'], ['Sens', 'C'], ['Solde', 9955], ['Montant', -45]])('a hidden column that counts refuses the file: « %s »', async (heading, value) => {
+    expect(await refusal(workbook({ Relevé: [[...titles, heading], [...charge, value]] }, { columns: [5] }))).toEqual([{ kind: 'hiddenColumn', line: 1, column: heading, value: '' }]);
+  });
+  it('and one the statement cannot do without is not said to be missing, but hidden', async () => {
+    expect(await refusal(workbook({ Relevé: [['BANQUE EXEMPLE'], [], titles, charge] }, { columns: [2, 4] }))).toEqual([
+      { kind: 'hiddenColumn', line: 3, column: 'Libellé', value: '' }, { kind: 'hiddenColumn', line: 3, column: 'Crédit', value: '' },
+    ]);
+  });
+  it('any other hidden column is named, and nothing of it is read', async () => {
+    const rows = [[...titles, 'Opération', 'Référence', null, 'Note'], [...charge, 'AGIOS', 'R1', 'x', null], [null, null, null, null, null, 'R2', null, null]];
+    expect(await readStatementFile(workbook({ Relevé: rows }, { columns: [5, 6, 7, 8] }))).toEqual({
+      lines: read, skipped: [], unread: ['Opération', 'Référence', 'G'].map(name => ({ kind: 'hiddenColumn', name })), // « Note » is empty
+    });
   });
 });
 
