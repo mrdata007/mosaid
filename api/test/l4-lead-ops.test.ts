@@ -7,6 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import { seedInvoicing, type InvoicingCo } from '../../db/test/fixtures/invoicing.js';
+import { giveFixtureSupplierTaxId } from '../../db/test/fixtures/ledger-expense.js';
 import type { DbPool } from '../src/db.js';
 import { EXPORT_PAGE_LIMIT, runBatch, type ExecDeps } from '../src/executor.js';
 import { monthDays } from '../src/rows.js';
@@ -45,7 +46,8 @@ async function expense(c: InvoicingCo, total: number, vat: number, date: string 
     )
   )[0]!.id;
   if (date) {
-    await t.asUser(ctx(c, 'admin'), (q) => q(`SELECT app.confirm_expense($1, $2::jsonb)`, [id, JSON.stringify({ expense_date: date, paid_from: 'bank' })]));
+    // 1599: vat.summary counts an expense only when its VAT is recoverable (a supplier with an ICE and an IF)
+    await t.asUser(ctx(c, 'admin'), (q) => q(`SELECT app.confirm_expense($1, $2::jsonb)`, [id, JSON.stringify({ expense_date: date, paid_from: 'bank', supplier_id: c.p.supplier })]));
   }
   return id;
 }
@@ -54,6 +56,7 @@ beforeAll(async () => {
   t = await createTestDb();
   A = await seedInvoicing(t, 'Atelier L4-A');
   B = await seedInvoicing(t, 'Atelier L4-B');
+  for (const c of [A, B]) await giveFixtureSupplierTaxId(t, c.p.supplier);
   sessions = fakeSessions({ admin: ctx(A, 'admin'), office: ctx(A, 'office'), driver: ctx(A, 'driver'), other: ctx(B, 'admin') });
   pool = poolFor(t, 4);
   app = buildServer({ db: pool, config: testConfig(), sessions });
