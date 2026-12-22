@@ -51,6 +51,8 @@ export interface ParsedSheet {
   headerChoices: { row: number; text: string }[];
   /** BUG-6: hidden columns left out (their header, else their letter). */
   hiddenColumns: string[];
+  /** With keepHidden, instead: where the hidden columns stand in `rows` (0-based). */
+  hiddenAt?: readonly number[];
 }
 
 export interface ParseLimits {
@@ -67,6 +69,8 @@ export interface ParseLimits {
    * statement: never a file of ours, read to the letter.
    */
   ownFiles?: boolean | undefined;
+  /** The bank statement: hidden columns stay in the rows. Left out, one could not say that it held the currency, or which way the money goes. */
+  keepHidden?: boolean | undefined;
 }
 
 export const IMPORT_MAX_COLUMNS = 60;
@@ -223,7 +227,7 @@ interface ShapeInput {
 function shape(input: ShapeInput, matrix: readonly (readonly ImportCell[])[], limits: ParseLimits): ParsedSheet {
   const { maxRows } = limits;
   if (matrix.length > maxRows + 1 + 2 * XLSX_LIMITS.rowSlack) throw new ImportFileError('too_many_rows');
-  const hidden = new Set(input.hiddenColumns);
+  const hidden = new Set(limits.keepHidden ? [] : input.hiddenColumns);
   /** visible column -> the sheet's column (0-based) */
   const sheetCol: number[] = [];
   const all: ImportCell[][] = matrix.map((r) =>
@@ -275,6 +279,7 @@ function shape(input: ShapeInput, matrix: readonly (readonly ImportCell[])[], li
     sheets: input.sheets,
     headerChoices: headerChoices(rows),
     hiddenColumns,
+    ...(limits.keepHidden ? { hiddenAt: input.hiddenColumns } : {}),
   };
 }
 
