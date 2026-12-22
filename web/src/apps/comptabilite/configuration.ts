@@ -22,7 +22,7 @@ import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import { defineLocalList, localPage } from '../../views/list/types';
 import type { SettingBlock, SettingsDef } from '../../views/settings/types';
-import { StartNumberSetting } from '../invoice-start';
+import { StartNumberSetting, startNumberShown } from '../invoice-start';
 import { printedNumber } from '../invoice-start.logic';
 import { useOpenable } from '../links';
 import type { LabelKey } from '../registry';
@@ -167,19 +167,22 @@ export const PARAMETRES: SettingsDef = {
       const formatLocked = Boolean(q.data?.invoicingLive);
       const formatBlock = formatLocked ? { message: t('parametres.errors.format_locked') } : undefined;
       // a locked format is shown on the next invoice's number: "0001" would contradict the first number just chosen
-      const series = useOp(companyInvoiceNumbering, {}).data;
+      const series = useOp(companyInvoiceNumbering, {});
       return {
         data: q.data ? { invoicingLive: q.data.invoicingLive } : undefined,
         strings: q.data
           ? {
-              numberFormat: formatLocked ? printedNumber(q.data.invoiceNumberFormat, series?.year ?? 2026, series?.nextNumber ?? 1) : q.data.invoiceNumberFormat,
+              numberFormat: formatLocked ? printedNumber(q.data.invoiceNumberFormat, series.data?.year ?? 2026, series.data?.nextNumber ?? 1) : q.data.invoiceNumberFormat,
               costBasis: q.data.costBasis,
             }
           : undefined,
         texts: rates.data ? { vatRates: vatRatesText(rates.data) } : undefined,
         blocked: invBlock || basisBlock || formatBlock ? { invoicingLive: invBlock, costBasis: basisBlock, numberFormat: formatBlock } : undefined,
         notes: { costBasis: costBasisNotes(q.data, t) },
-        extra: { numberFormat: createElement(StartNumberSetting, { company: q.data }), costBasis: createElement(CostBasisSwitchAction, { company: q.data }) },
+        extra: {
+          numberFormat: startNumberShown(series) ? createElement(StartNumberSetting, { company: q.data }) : undefined,
+          costBasis: createElement(CostBasisSwitchAction, { company: q.data }),
+        },
         isOwner: q.data?.isOwner ?? false,
         isPending: q.isPending || rates.isPending,
         error: q.error ?? rates.error,

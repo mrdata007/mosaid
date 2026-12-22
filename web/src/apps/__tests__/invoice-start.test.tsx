@@ -296,6 +296,8 @@ describe('Comptabilité › Paramètres', () => {
     expect(await screen.findByText('Format du numéro de facture', {}, OPENS)).toBeInTheDocument();
     await waitFor(() => expect(calls(companyInvoiceNumbering.name)).not.toHaveLength(0));
     expect(screen.queryByTestId('start-number')).toBeNull();
+    // not even an empty line under the format (screenshot baseline g2-compta-parametres)
+    expect(screen.getByText('Format du numéro de facture').closest('.o-settings__box')!.querySelector('.o-settings__extra')).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
   });
 });

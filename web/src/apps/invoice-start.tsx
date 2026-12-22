@@ -30,6 +30,9 @@ const useNumbering = (year?: number) => useOp(companyInvoiceNumbering, year === 
 /** Nothing to tell this person: the API does not know the read yet, or they may not see the sales. */
 const silent = (e: unknown) => e instanceof ApiFailure && (e.code === 'unknown_op' || e.status === 403);
 
+/** Whether StartNumberSetting draws something: the settings page leaves a space for a block even when it is empty. */
+export const startNumberShown = (q: { data?: unknown; error: unknown }) => q.data !== undefined || (q.error !== null && !silent(q.error));
+
 function ReadAgain({ onRetry }: { onRetry: () => void }) {
   const { t } = useTranslation('views');
   return (
