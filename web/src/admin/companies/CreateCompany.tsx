@@ -10,7 +10,7 @@
 // people as before. The review (GET /demo-requests/:id/review) blocks a phone that is already a login and asks the
 // reason to say "ICE" / "mail" when the ICE is already converted or the e-mail already on an account (the server
 // checks the same). Ali types nothing for a complete request.
-import { AdminCreateCompanyAnswer, AdminSeat, type AdminDemoAnswer, type AdminDemoReviewAnswer, type z } from '@erp/contract';
+import { AdminCreateCompanyAnswer, AdminSeat, moroccoFormat, type AdminDemoAnswer, type AdminDemoReviewAnswer, type z } from '@erp/contract';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useNavigate } from 'react-router';
@@ -32,7 +32,7 @@ export function readPhone(raw: string): string | null {
   return r.success ? r.data : null;
 }
 
-const dayFmt = new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Africa/Casablanca' });
+const dayFmt = moroccoFormat('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
 
 /** The reason guard, the same whole-word rule as the database (1360, Fable F1). */
 export const saysIce = (r: string) => /\bICE\b/i.test(r);
@@ -41,7 +41,7 @@ export const saysMail = (r: string) => /\be-?mails?\b/i.test(r);
 /** "Demande de démo du 19/11/2026 (Essai Travaux SARL)" — the prefilled reason. */
 export function demoReason(d: { createdAt: string; companyName: string }): string {
   const at = new Date(d.createdAt);
-  const day = Number.isNaN(at.getTime()) ? d.createdAt : dayFmt.format(at);
+  const day = Number.isNaN(at.getTime()) ? d.createdAt : dayFmt(at);
   return `Demande de démo du ${day} (${d.companyName})`;
 }
 
@@ -122,7 +122,7 @@ function ReviewNotes({ review, failed }: { review: Review | null; failed: boolea
             {review.siblings.map((x) => (
               <li key={x.id}>
                 {t('review.sibling', {
-                  day: dayFmt.format(new Date(x.createdAt)),
+                  day: dayFmt(new Date(x.createdAt)),
                   company: x.companyName,
                   status: t(`demo.status_${x.status}`),
                   same: [x.sameEmail && t('demo.email'), x.sameIce && t('demo.ice'), x.samePhone && t('demo.phone')].filter(Boolean).join(', '),

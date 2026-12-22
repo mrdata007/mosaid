@@ -1,3 +1,5 @@
+import { moroccoFormat } from '@erp/contract';
+
 export type Lang = 'fr' | 'ar';
 export type ExportRow = Record<string, unknown>;
 export type CellType = 'text' | 'code' | 'int' | 'qty' | 'money' | 'date' | 'datetime' | 'enum';
@@ -36,8 +38,7 @@ export function dirhams(value: unknown): string {
   return (n < 0n ? '-' : '') + digits.slice(0, -2) + '.' + digits.slice(-2);
 }
 
-const dateTime = new Intl.DateTimeFormat('fr-FR', {
-  timeZone: 'Africa/Casablanca',
+const dateTime = moroccoFormat('fr-FR', {
   day: '2-digit',
   month: '2-digit',
   year: 'numeric',
@@ -48,7 +49,7 @@ const dateTime = new Intl.DateTimeFormat('fr-FR', {
 });
 export function localDate(value: unknown, time = false): string {
   const iso = String(value);
-  if (time) return dateTime.format(new Date(iso)).replace(',', '');
+  if (time) return dateTime(new Date(iso)).replace(',', '');
   return iso.slice(8, 10) + '/' + iso.slice(5, 7) + '/' + iso.slice(0, 4);
 }
 export function display(value: unknown, type: CellType): string {

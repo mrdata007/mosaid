@@ -3,7 +3,7 @@
 // saves it. Nothing is stored and nothing is computed here. The first print asks for the payment date (it is frozen
 // with the payslip's mentions); a mention missing on the employee's or the company's card is said by name, never
 // printed half-empty. Pay data never goes to the assistant (assistant/page-context.ts drops /a/paie/*).
-import { PayslipPdfAnswer, payrollPayslipsList, payslipMissing, type OpOutput, type PayslipMentionCode } from '@erp/contract';
+import { moroccoDay, PayslipPdfAnswer, payrollPayslipsList, payslipMissing, type OpOutput, type PayslipMentionCode } from '@erp/contract';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { request } from '../../api/client';
@@ -40,13 +40,6 @@ export function savePdf(answer: { fileName: string; pdfBase64: string }): void {
   a.click();
   a.remove();
   setTimeout(() => URL.revokeObjectURL(url), 60_000);
-}
-
-/** Today in Casablanca, ISO (the payment date suggested at the first print). */
-function todayIso(): string {
-  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Casablanca', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
-  const get = (k: string) => parts.find((p) => p.type === k)?.value ?? '';
-  return `${get('year')}-${get('month')}-${get('day')}`;
 }
 
 function MissingLine({ codes }: { codes: PayslipMentionCode[] }) {
@@ -90,7 +83,7 @@ export function PayslipPdfButton({ payslipId, describedBy }: { payslipId: string
         const cards = codes.filter((c) => c !== 'paid_on');
         // Only the payment date is missing: ask it. A card to complete first: say which field.
         if (cards.length === 0 && codes.includes('paid_on')) {
-          setPaidOn((d) => d ?? todayIso());
+          setPaidOn((d) => d ?? moroccoDay());
           setAsking(true);
         } else setMissing(cards.length > 0 ? cards : codes);
       } else setRefusal(refusalOf(e));

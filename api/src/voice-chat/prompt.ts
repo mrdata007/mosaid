@@ -13,6 +13,7 @@
 // voice: accent, everyday words), never to a transcript, a name or the language of the tool answers;
 // the app setting decides when unsure, and the language stays for the whole conversation unless the
 // owner clearly changes.
+import { moroccoFormat } from '@erp/contract';
 
 export type AppLanguage = 'ary' | 'fr';
 
@@ -26,9 +27,7 @@ export interface PromptInput {
 }
 
 /** "samedi 21 novembre 2026", the Casablanca day. */
-export function casablancaDate(d: Date): string {
-  return new Intl.DateTimeFormat('fr-FR', { timeZone: 'Africa/Casablanca', weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(d);
-}
+export const casablancaDate = moroccoFormat('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' });
 
 /** The company name as one safe line: no line breaks or control characters, 120 characters at most. */
 function oneLine(s: string): string {

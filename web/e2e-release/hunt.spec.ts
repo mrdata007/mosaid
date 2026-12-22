@@ -1,6 +1,7 @@
 import { randomInt, randomUUID } from 'node:crypto';
 import { appendFileSync, mkdtempSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { moroccoDay } from '@erp/contract';
 import { expect, test } from '@playwright/test';
 import { articles, parseArgs } from '../../api/src/cli/seed-trades/profiles';
 import { appOrigin, json, op, webHeaders } from './browser';
@@ -24,7 +25,7 @@ for (const [index, profile] of profiles.entries()) {
         const run = randomUUID();
         const root = mkdtempSync(join(process.env.R4_RUN_DIR!, 'hunt-' + profile.trade + '-' + path + '-'));
         const name = parseArgs([profile.trade, 'R4 ' + profile.label + ' ' + run.slice(0, 8)]).name;
-        const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Casablanca', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+        const date = moroccoDay();
         const item = articles(profile.trade)[0]?.name ?? 'Journée de conseil';
         const sha = process.env.R4_SHA!;
         const description = [name, path, lang, viewport.width + ' px', date, sha, run].join(' / ');

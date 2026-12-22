@@ -2,7 +2,7 @@
 // office screens. The site chief taps each face (présent / demi-journée / absent, overtime minutes) and signs
 // with his PIN; the office validates. Mosaid COUNTS days: no amount is computed here (the gross comes from the
 // server, wages.view only).
-import type { attendanceDayCorrect, attendanceSheetGet, attendanceSheetSave, OpInput, OpOutput } from '@erp/contract';
+import { moroccoDay, type attendanceDayCorrect, type attendanceSheetGet, type attendanceSheetSave, type OpInput, type OpOutput } from '@erp/contract';
 import { ApiFailure } from '../../api/errors';
 import { formatNumber } from '../../i18n/format';
 import { normalizeDigits } from '../../views/form/parse';
@@ -17,9 +17,7 @@ export type DayInput = OpInput<typeof attendanceSheetSave>['days'][number];
  * Today in Morocco as YYYY-MM-DD (the database's day; same as Comptabilité money.tsx todayIso, kept here so the
  * e2e fixtures load this file without the screens).
  */
-export function todayIso(now = new Date()): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Casablanca', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
-}
+export const todayIso = moroccoDay;
 
 /** The days a roll call may be made for (database: today and the 7 days before, Casablanca time). */
 export const DAYS_BACK = 7;

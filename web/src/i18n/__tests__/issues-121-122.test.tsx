@@ -7,6 +7,7 @@ import {
   bankStatementProposals,
   bankStatementsList,
   mePermissions,
+  moroccoFormat,
   statementAccounts,
 } from '@erp/contract';
 import { cleanup, render, screen, within } from '@testing-library/react';
@@ -113,11 +114,7 @@ describe('#121: Arabic localization gaps', () => {
     const whenEl = items[0]!.querySelector('.o-pj-journal__when');
     expect(whenEl).not.toBeNull();
     const latest = [...pj.journal].sort((a, b) => b.at.localeCompare(a.at))[0]!;
-    const expectedAr = new Intl.DateTimeFormat('ar-MA', {
-      dateStyle: 'short',
-      timeStyle: 'short',
-      timeZone: 'Africa/Casablanca',
-    }).format(new Date(latest.at));
+    const expectedAr = moroccoFormat('ar-MA', { dateStyle: 'short', timeStyle: 'short' })(new Date(latest.at));
     expect(whenEl!.textContent).toBe(expectedAr);
   });
 

@@ -10,7 +10,11 @@ import type { Invoice } from './factures.form';
 import { INVOICE_PATH, recordPath } from './links';
 import { InvoicePaymentWithNext } from './next-step';
 
-/** The credit reduces the original receivable. A collection can never be allocated to the credit itself. */
+/**
+ * The credit reduces the original receivable. A collection can never be allocated to the credit itself.
+ * A credit owed to the customer sits in the matching of the payment that paid the original invoice: the steps to use it
+ * on another invoice are said in words (2026-12-22; run on the database in db/test/document-open-and-money-once.test.ts).
+ */
 export function CreditPaymentDialog({ rec, onClose }: { rec: Invoice; onClose: () => void }) {
   const { t } = useTranslation('views');
   const { t: sales } = useTranslation('ventes');
@@ -33,7 +37,15 @@ export function CreditPaymentDialog({ rec, onClose }: { rec: Invoice; onClose: (
       {q.isPending ? <Loading rows={2} /> : q.error ? <ErrorState error={q.error} onRetry={q.refetch} />
         : due == null ? <p role="alert">{t('actionsMenu.unavailable')}</p>
         : due > 0 ? <p>{t('actionsMenu.remaining')} <Money centimes={due} /></p>
-        : credit != null && credit > 0 ? <p>{t('actionsMenu.creditDue')} <Money centimes={credit} /></p>
+        : credit != null && credit > 0 ? <>
+          <p>{t('actionsMenu.creditDue')} <Money centimes={credit} /></p>
+          <p>{t('actionsMenu.creditUse')}</p>
+          <ol>
+            <li>{t('actionsMenu.creditUseRelease')}</li>
+            <li>{t('actionsMenu.creditUsePayment')}</li>
+            <li>{t('actionsMenu.creditUseAllocate')}</li>
+          </ol>
+        </>
         : original?.paymentState === 'in_payment' ? <p>{t('actionsMenu.inPayment')}</p>
         : <p>{t('actionsMenu.settled')}</p>}
     </Dialog>

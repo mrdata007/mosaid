@@ -17,6 +17,7 @@ import { Money } from '../../i18n/Money';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { grants, linkAllowed } from '../../apps/permissions';
 import { i18n } from '../../i18n';
+import { badDateIn } from '../../lib/bad-date';
 import { useLabel, usePermissions } from '../../shell/context';
 import { bureauView, DocumentFrame, RecordTotals } from '../bureau/Bureau';
 import { ControlPanel } from '../ControlPanel';
@@ -114,6 +115,8 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
   useEffect(() => {
     if (refused > 0) root.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
   }, [refused]);
+  // counts the discards: the fields start afresh, so a mistyped date goes too (its text is the box's own, not the draft's)
+  const [discards, setDiscards] = useState(0);
   const [busy, setBusy] = useState(false);
   // Synchronous re-entry lock so rapid double-clicks / Enter presses cannot start a second mutation before React commits `busy`.
   const actionBusyRef = useRef(false);
@@ -190,6 +193,8 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
 
   async function save(): Promise<boolean> {
     if (actionBusyRef.current) return false;
+    // before `busy`: the fields are then drawn read-only and the mistyped text would be lost
+    if (badDateIn(root.current)) return false;
     if (!validateDraft()) return false;
     actionBusyRef.current = true;
     setBusy(true);
@@ -206,6 +211,7 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
     setDraft(null);
     setErrors({});
     setFailure(null);
+    setDiscards((n) => n + 1);
     // a discarded new record must not stay behind in the history
     if (isNew) leaveTo(navigate, listPath);
   }
@@ -288,6 +294,7 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
   const stepRun = rec && def.stepTo && editable && !readOnly ? def.stepTo(rec) : null;
   async function moveTo(stepId: string) {
     if (!stepRun || actionBusyRef.current) return;
+    if (badDateIn(root.current)) return;
     if (dirty && !validateDraft()) return;
     actionBusyRef.current = true;
     setBusy(true);
@@ -343,6 +350,8 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
   // the click on a button: its own dialog, a question first, or run it
   const press = (x: FormAction<unknown>) => {
     if (actionBusyRef.current || (rec !== null && x.blocked?.when(rec, ctx))) return;
+    // also with nothing changed: "Confirmer" must not go on with the date from before the mistyped one
+    if (badDateIn(root.current)) return;
     if (x.dialog) setDialogFor(x);
     else if (x.confirm && (!x.confirmWhen || (rec !== null && x.confirmWhen(rec, current)))) setAsking(x);
     else void run(x);
@@ -373,7 +382,7 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
   const tabs = def.tabs.filter((x) => seen(x) && grants(granted, x.needs ?? []) && (x.when?.(rec) ?? true));
   const openTab = tabs.find((x) => x.id === tab && !x.stub);
   const fieldGroups = (groups: FieldDef<unknown, unknown>[][], first: boolean) => (
-    <div className="o-sheet__groups">
+    <div key={discards} className="o-sheet__groups">
       {groups.map((group, gi) => (
         <div key={gi} className="o-sheet__group">
           {first && !showStubs() && def.groupLabels?.[gi] && <h2 className="o-sheet__group-title">{label(def.groupLabels[gi])}</h2>}

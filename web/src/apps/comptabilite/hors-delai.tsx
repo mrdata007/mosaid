@@ -211,7 +211,7 @@ export function FacturesHorsDelai() {
               {label(k('asOf'))}
             </label>
             <div className="o-field__value">
-              <DateInput id={`${ids}-d`} value={asOf ?? q.data?.asOf ?? null} onChange={setAsOf} formatHint />
+              <DateInput id={`${ids}-d`} value={asOf ?? q.data?.asOf ?? null} onChange={setAsOf} formatHint stops="nothing" />
             </div>
           </div>
         </div>
