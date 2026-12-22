@@ -108,10 +108,14 @@ html[data-customer] .o-mp-page[data-bureau][data-mp-settings] {
     padding-inline-start: var(--mo-s-4);
   }
   input.o-field__input { padding-inline-end: var(--mo-s-4); }
+  select.o-field__input { padding-inline-end: var(--mo-dd-pad-end); }
+  @supports (appearance: base-select) {
+    select.o-field__input { padding-inline-end: var(--mo-s-4); }
+  }
   .o-field__input::placeholder { color: var(--mo-muted); opacity: 1; }
   .o-field__input[aria-invalid] { border-color: var(--o-color-text-danger); }
   .o-field__input:focus-visible { outline: var(--mo-s-1) solid var(--bureau-link); outline-offset: var(--mo-s-1); }
-  .o-field__input:disabled { background: var(--mo-surface-2); color: var(--mo-text-2); opacity: 1; }
+  .o-field__input:disabled { background-color: var(--mo-surface-2); color: var(--mo-text-2); opacity: 1; }
   .o-field__label, .o-mp-range legend {
     font-size: var(--mo-text-sm);
     color: var(--mo-text-2);
@@ -238,7 +242,7 @@ html[data-customer] .o-mp-page[data-bureau][data-mp-settings] {
     min-inline-size: 0;
     border-radius: var(--mo-r-lg);
     border: var(--bureau-border);
-    background: var(--mo-surface-2);
+    background-color: var(--mo-surface-2);
   }
   .o-mp-profile__term-head, .o-mp-profile__add {
     display: flex;
@@ -306,7 +310,7 @@ html[data-customer] .o-mp-page[data-bureau][data-mp-settings] {
       font-size: var(--mo-text-sm);
       padding: var(--mo-s-2);
       border-radius: 0;
-      background: var(--mo-surface-2);
+      background-color: var(--mo-surface-2);
       color: var(--mo-text-2);
       border-color: transparent;
     }
@@ -377,7 +381,7 @@ html[data-customer] .o-mp-page[data-bureau][data-mp-settings] {
       position: sticky;
       inset-block-start: 0;
       z-index: 1;
-      background: var(--mo-surface-2);
+      background-color: var(--mo-surface-2);
       font-size: var(--bureau-small);
       font-weight: var(--mo-weight-bold);
       color: var(--mo-text-2);
@@ -395,7 +399,7 @@ html[data-customer] .o-mp-page[data-bureau][data-mp-settings] {
     .o-mp-check {
       display: inline-block;
       padding: var(--mo-s-2) var(--mo-s-3);
-      background: var(--mo-surface-2);
+      background-color: var(--mo-surface-2);
       color: var(--mo-text-2);
       font-size: var(--bureau-small);
       border-radius: var(--mo-r-md);
@@ -505,7 +509,7 @@ html[data-customer] .o-mp-page[data-bureau][data-mp-settings] {
     .o-mp-profile__actions .o-btn { flex: 1 0 auto; padding-inline: var(--mo-s-3); }
     .o-mp-config__head .o-btn { max-inline-size: 100%; }
     .o-list .o-mp-rowbtns { display: flex; flex-wrap: wrap; gap: var(--mo-s-3); }
-    .o-list .o-mp-rowbtns .o-btn { background: var(--mo-surface-2); }
+    .o-list .o-mp-rowbtns .o-btn { background-color: var(--mo-surface-2); }
     .o-mp-config__nature { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); }
   }
   @media (width < 23em) {

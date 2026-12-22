@@ -1,7 +1,7 @@
 // Search box with facets (catalogue G-10): facets, a text input that proposes "Rechercher <champ> pour : …",
 // and the toggler that opens the panel. Backspace in an empty box removes the last facet.
 import './search.css';
-import { useState, type KeyboardEvent } from 'react';
+import { useEffect, useId, useRef, useState, type KeyboardEvent } from 'react';
 import { useTranslation } from 'react-i18next';
 import { readPref, writePref } from '../../lib/prefs';
 import { useLabel } from '../../shell/context';
@@ -41,6 +41,8 @@ export function SearchBar({ def, prefsKey, state, onChange, title, searchCaption
   const { t } = useTranslation('views');
   const label = useLabel();
   const placeholder = t('search.placeholder');
+  const listId = useId();
+  const listRef = useRef<HTMLUListElement>(null);
   const [text, setText] = useState('');
   const [active, setActive] = useState(0);
   const [favorites, setFavorites] = useState<Favorite[]>(() => readPref(`${prefsKey}.favorites`, [], isFavorites));
@@ -48,6 +50,11 @@ export function SearchBar({ def, prefsKey, state, onChange, title, searchCaption
   const shown = facets(def, state).filter(f => !compactTasks || f.kind !== 'filter' ||
     !f.values.every(v => ['open', 'closed', 'mine', 'late', 'high'].includes(v)));
   const suggestions = text.trim() ? def.searchFields : [];
+
+  useEffect(() => {
+    if (!suggestions.length) return;
+    listRef.current?.querySelector<HTMLElement>('[aria-selected="true"]')?.scrollIntoView?.({ block: 'nearest' });
+  }, [active, suggestions.length]);
 
   const facetLabel = (f: Facet): string => {
     if (f.kind === 'search') {
@@ -85,7 +92,10 @@ export function SearchBar({ def, prefsKey, state, onChange, title, searchCaption
       e.preventDefault();
       setActive((active - 1 + suggestions.length) % suggestions.length);
     } else if (e.key === 'Escape') {
-      setText('');
+      if (text) {
+        e.stopPropagation();
+        setText('');
+      }
     } else if (e.key === 'Backspace' && text === '') {
       const last = shown.at(-1);
       if (compactTasks) {
@@ -128,8 +138,8 @@ export function SearchBar({ def, prefsKey, state, onChange, title, searchCaption
           aria-label={placeholder}
           role="combobox"
           aria-expanded={suggestions.length > 0}
-          aria-controls="o-search-suggestions"
-          aria-activedescendant={suggestions.length ? `o-search-sugg-${active}` : undefined}
+          aria-controls={suggestions.length > 0 ? listId : undefined}
+          aria-activedescendant={suggestions.length ? `${listId}-${active}` : undefined}
           value={text}
           onChange={(e) => {
             setText(e.target.value);
@@ -138,12 +148,12 @@ export function SearchBar({ def, prefsKey, state, onChange, title, searchCaption
           onKeyDown={onKey}
         />
         {suggestions.length > 0 && (
-          <ul id="o-search-suggestions" className="o-searchview__suggestions" role="listbox">
+          <ul ref={listRef} id={listId} className="o-searchview__suggestions" role="listbox">
             {suggestions.map((s, i) => (
               // oxlint-disable-next-line jsx-a11y/click-events-have-key-events -- keyboard handled on the input (combobox)
               <li
                 key={s.id}
-                id={`o-search-sugg-${i}`}
+                id={`${listId}-${i}`}
                 role="option"
                 aria-selected={i === active}
                 className="o-searchview__suggestion"
