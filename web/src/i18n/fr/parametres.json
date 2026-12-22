@@ -323,7 +323,8 @@
       "noPin": "Code PIN pas encore choisi : ajoutez son téléphone, l'utilisateur choisira son code à la première ouverture."
     },
     "actions": {
-      "enrol": "Ajouter un appareil",
+      "enrol": "Ajouter son téléphone",
+      "enrolShop": "Ajouter un appareil",
       "reset": "Réinitialiser le PIN",
       "unlock": "Débloquer",
       "unlockNow": "Débloquer maintenant",
@@ -1031,6 +1032,6 @@
   },
   "listEmpty": {
     "enrolmentsTitle": "Aucun code d’inscription actif",
-    "enrolmentsHelp": "Ouvrez la fiche d’une personne dans Utilisateurs, puis « Ajouter un appareil »."
+    "enrolmentsHelp": "Ouvrez la fiche d’une personne dans Utilisateurs, puis « Ajouter son téléphone »."
   }
 }

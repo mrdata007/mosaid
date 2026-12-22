@@ -230,7 +230,7 @@ describe('Utilisateurs', () => {
     renderAt(`/a/parametres/utilisateurs/${PERSON.otherOwner}`);
     expect(await screen.findByText('Propriétaire du compte : personne d\'autre ne peut le modifier.')).toBeInTheDocument();
     expect(screen.queryByRole('combobox', { name: 'Rôle' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Ajouter un appareil' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Ajouter son téléphone' })).toBeNull();
   });
 
   it('a locked person: Débloquer on his one active phone (the revoked one is not offered)', async () => {
@@ -277,17 +277,17 @@ describe('Utilisateurs', () => {
     expect(screen.queryByRole('button', { name: 'Débloquer le mot de passe' })).toBeNull();
   });
 
-  it('no PIN chosen yet: "Ajouter un appareil", no "Réinitialiser le PIN"', async () => {
+  it('no PIN chosen yet: "Ajouter son téléphone", no "Réinitialiser le PIN"', async () => {
     const { calls } = renderAt(`/a/parametres/utilisateurs/${PERSON.noPin}`, { admin: { fresh: true } });
-    expect(await screen.findByRole('button', { name: 'Ajouter un appareil' })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: 'Ajouter son téléphone' })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Réinitialiser le PIN' })).toBeNull();
     expect(calls('people.reset_pin')).toHaveLength(0);
   });
 
-  it('Ajouter un appareil: the PIN asked in the dialog, then a one-time link and its QR; nothing is sent by e-mail', async () => {
+  it('Ajouter son téléphone: the PIN asked in the dialog, then a one-time link and its QR; nothing is sent by e-mail', async () => {
     const { user, calls } = renderAt(`/a/parametres/utilisateurs/${PERSON.karim}`);
-    await user.click(await screen.findByRole('button', { name: 'Ajouter un appareil' }));
-    const dialog = await screen.findByRole('dialog', { name: 'Ajouter un appareil' });
+    await user.click(await screen.findByRole('button', { name: 'Ajouter son téléphone' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Ajouter son téléphone' });
     expect(within(dialog).getByLabelText("Nom de l'appareil")).toHaveValue('Téléphone de Karim Exemple');
     await user.click(within(dialog).getByRole('button', { name: 'Créer le lien' }));
     await user.type(await within(screen.getByRole('dialog')).findByLabelText('Code PIN (6 chiffres)'), GOOD_PIN);
@@ -309,8 +309,8 @@ describe('Utilisateurs', () => {
   describe('#372 manual enrolment code', () => {
     async function makeCode(opts: Parameters<typeof renderAt>[1], tick: boolean) {
       const r = renderAt(`/a/parametres/utilisateurs/${PERSON.karim}`, opts);
-      await r.user.click(await screen.findByRole('button', { name: 'Ajouter un appareil' }));
-      const dialog = await screen.findByRole('dialog', { name: 'Ajouter un appareil' });
+      await r.user.click(await screen.findByRole('button', { name: 'Ajouter son téléphone' }));
+      const dialog = await screen.findByRole('dialog', { name: 'Ajouter son téléphone' });
       if (tick) await r.user.click(within(dialog).getByRole('checkbox', { name: /code à 12 chiffres/ }));
       return { ...r, dialog };
     }
@@ -370,7 +370,7 @@ describe('Utilisateurs', () => {
         const { user, calls } = renderAt(`/a/parametres/utilisateurs/${PERSON.karim}`, { pwa: 'on', admin: { fresh: true } });
         const open = await screen.findByRole('button', { name: i18n.t('parametres:users.actions.enrol') });
         await user.click(open);
-        const dialog = await screen.findByRole('dialog', { name: i18n.t('parametres:enrol.title') });
+        const dialog = await screen.findByRole('dialog', { name: i18n.t('parametres:users.actions.enrol') });
         await user.click(within(dialog).getByRole('checkbox', { name: i18n.t('parametres:enrol.withShortCode') }));
         await user.click(within(dialog).getByRole('button', { name: i18n.t('parametres:enrol.create') }));
         const code = (await screen.findByLabelText(i18n.t('parametres:enrol.shortCode'))) as HTMLInputElement;
