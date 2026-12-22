@@ -78,7 +78,8 @@ export function resolveColumns(headers: readonly string[], fields: readonly Head
 
 /**
  * BUG-6: usual columns Mosaid keeps no field for (e-mail, fax, web site). The screen says "non importée"
- * on such a column instead of leaving it silently unmapped. Folded by normHeader.
+ * on such a column instead of leaving it silently unmapped. Folded by normHeader. A target that has a field for
+ * one of them (customers: the e-mail) maps it first, so nothing is said there.
  */
 export const NOT_IMPORTED_HEADERS: readonly string[] = Object.freeze([
   'E-mail',

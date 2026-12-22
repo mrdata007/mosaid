@@ -74,6 +74,7 @@
   --o-color-badge-primary: var(--o-color-primary); /* Devis envoyé: the reference's primary decoration (not yet seen by the cataloguer) */
   --o-color-badge-danger: #d44c59; /* danger pill as measured in comptabilite.md / inventaire.md (Non payées, Annulé) */
   --o-color-text-danger: #d44c59; /* C-10 overdue rows: number and "il y a N jours" (Odoo 17 text-danger) */
+  --o-color-text-success: var(--o-color-badge-success); /* good news in words (money in, done, planned): the pill's own green here, an ink per theme in customer.css */
   --o-color-badge-warning: #e99d00; /* warning pill (comptabilite.md, inventaire.md) */
   --o-color-badge-warning-text: #000000; /* inventaire.md: black text on the warning pill */
   --o-color-warning: #e99d00; /* warning marks (credit chip dot, line underline, review dot): the warning pill fill */

@@ -1,7 +1,7 @@
 // Status colours (owner decision 2026-12-14, "Option A, orange braise"): no yellow; watch = warm red-orange,
 // draft = brand indigo. Every value is read from the stylesheets and its WCAG 2 contrast computed here, so a
 // later edit that breaks a ratio fails this file.
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 
@@ -26,7 +26,12 @@ function value(map: Record<string, string>, name: string, depth = 0): string {
   const v = map[name];
   if (!v || depth > 8) throw new Error(`no value for ${name}`);
   const ref = /^var\((--[a-z0-9-]+)\)$/.exec(v);
-  return ref ? value(map, ref[1]!, depth + 1) : v.toLowerCase();
+  if (ref) return value(map, ref[1]!, depth + 1);
+  const mix = /^color-mix\(in srgb, var\((--[a-z0-9-]+)\) (\d+)%, var\((--[a-z0-9-]+)\)\)$/.exec(v);
+  if (!mix) return v.toLowerCase();
+  const [a, b, part] = [value(map, mix[1]!, depth + 1), value(map, mix[3]!, depth + 1), Number(mix[2]) / 100];
+  const byte = (h: string, i: number) => parseInt(h.slice(1 + 2 * i, 3 + 2 * i), 16);
+  return `#${[0, 1, 2].map((i) => Math.round(byte(a, i) * part + byte(b, i) * (1 - part)).toString(16).padStart(2, '0')).join('')}`;
 }
 
 const channel = (c: number) => (c <= 0.04045 ? c / 12.92 : ((c + 0.055) / 1.055) ** 2.4);
@@ -127,5 +132,47 @@ describe('status colours: orange braise for watch, indigo for draft (2026-12-14)
     for (const s of ['#121119', '#1d1c29', '#27263a']) {
       expect(ratio(darkInk, s)).toBeGreaterThanOrEqual(4.5);
     }
+  });
+});
+
+// 2026-12-22: words that kept a colour made for white paper could not be read in the dark (8 screens, 1.0 to 2.13:1).
+// The same screens are opened and measured in the browser by e2e/dark-words.spec.ts and e2e/activity-view-fit.spec.ts.
+describe('dark mode: words have a dark colour of their own', () => {
+  const SHEETS = { light: ['#ffffff', '#f3f3f8', '#f8f8fc'], dark: ['#121119', '#1d1c29', '#27263a'] };
+
+  it('good news in words (money in, done, planned): 4.5:1 in both themes, and light keeps the green it had', () => {
+    for (const s of SHEETS.light) expect(ratio(value(light, '--o-color-text-success'), s)).toBeGreaterThanOrEqual(4.5);
+    for (const s of SHEETS.dark) expect(ratio(value(dark, '--o-color-text-success'), s)).toBeGreaterThanOrEqual(4.5);
+    expect(value(light, '--o-color-text-success')).toBe(value(light, '--o-color-badge-success'));
+  });
+
+  it('the green fill of a pill is never the colour of words: it has no dark value', () => {
+    const files = (readdirSync(join(web, 'src'), { recursive: true }) as string[]).filter((f) => f.endsWith('.css'));
+    expect(files.length).toBeGreaterThan(100);
+    expect(files.filter((f) => /(?:^|[;{\s])color:\s*var\(--o-color-badge-success\)/.test(css(join('src', f))))).toEqual([]);
+  });
+
+  it('the column titles of a pivot', () => {
+    for (const s of SHEETS.dark) expect(ratio(value(dark, '--o-color-pivot-measure'), s)).toBeGreaterThanOrEqual(4.5);
+  });
+
+  it('Capture: its pale indigo washes turn dark under light words, and its indigo words light on a dark page', () => {
+    const capture = { ...dark, ...block(css('src/apps/capture/capture.css'), "html[data-customer][data-theme='dark'] [class*='mo-cap']") };
+    for (const wash of ['--mo-indigo-50', '--mo-indigo-100']) {
+      for (const ink of ['--mo-text', '--mo-text-2', '--mo-muted', '--mo-indigo-press']) {
+        expect({ wash, ink, ok: ratio(value(capture, ink), value(capture, wash)) >= 4.5 }).toEqual({ wash, ink, ok: true });
+      }
+    }
+    for (const s of SHEETS.dark) expect(ratio(value(capture, '--mo-indigo-press'), s)).toBeGreaterThanOrEqual(4.5);
+    // a pill still shows on the chosen document's card
+    expect(value(capture, '--mo-indigo-100')).not.toBe(value(capture, '--mo-indigo-50'));
+  });
+
+  it('the ratios written in the comments', () => {
+    const r = (a: string, b: string) => Number(ratio(a, b).toFixed(2));
+    expect(r('#075e39', '#1d1c29')).toBe(2.13);
+    expect(r('#c6c5d3', '#1d1c29')).toBe(9.86);
+    expect(r('#d7d3ff', '#30295e')).toBe(9.13);
+    expect(r('#ffe8dd', '#ffffff')).toBe(1.18);
   });
 });

@@ -251,11 +251,12 @@
 
 .o-chatter__due {
   font-weight: var(--o-font-weight-strong);
-  color: var(--o-color-badge-success);
+  color: var(--o-color-text-success);
 }
 
+/* the warning ink, as the clock of the lists: the pill's fill is near-white on the page (1.18:1) */
 .o-chatter__activity[data-due="today"] .o-chatter__due {
-  color: var(--o-color-badge-warning);
+  color: var(--o-color-warning-text);
 }
 
 .o-chatter__activity[data-due="overdue"] .o-chatter__due {

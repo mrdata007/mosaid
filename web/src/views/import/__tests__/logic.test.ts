@@ -1,4 +1,4 @@
-import { API_ERROR_CODES, CUSTOMER_OPEN_ITEMS_IMPORT_META, FORMULA_NO_VALUE, IMPORT_FILE_ERRORS, SUPPLIER_OPEN_ITEMS_IMPORT_META } from '@erp/contract';
+import { API_ERROR_CODES, CUSTOMER_OPEN_ITEMS_IMPORT_META, CUSTOMERS_IMPORT_META, FORMULA_NO_VALUE, IMPORT_FILE_ERRORS, SUPPLIER_OPEN_ITEMS_IMPORT_META, SUPPLIERS_IMPORT_META } from '@erp/contract';
 import { describe, expect, it, vi } from 'vitest';
 import { ApiFailure } from '../../../api/errors';
 import { CUSTOMERS_META } from '../fixtures';
@@ -223,6 +223,17 @@ describe('fix round A (QA 2026-11-20)', () => {
     expect(unimportedReason(CUSTOMERS_META, 'Ville', '')).toBeNull();
     expect(unimportedReason(CUSTOMERS_META, 'Adresse e-mail', 'city')).toBeNull();
     expect(unimportedReason(CUSTOMERS_META, 'Remarque', '')).toBeNull();
+  });
+
+  it("2026-12-22: the real customers import takes the e-mail column, so its note is gone; suppliers still say it", () => {
+    for (const header of ['E-mail', 'Adresse e-mail', 'Courriel', 'البريد الإلكتروني']) {
+      expect(suggestMapping(CUSTOMERS_IMPORT_META, ['Nom', header]), header).toEqual({ name: 0, email: 1 });
+      // left to "Ne pas importer" by the person: no false reason beside it
+      expect(unimportedReason(CUSTOMERS_IMPORT_META, header, ''), header).toBeNull();
+      expect(suggestMapping(SUPPLIERS_IMPORT_META, ['Nom', header]), header).toEqual({ name: 0 });
+      expect(unimportedReason(SUPPLIERS_IMPORT_META, header, ''), header).toBe('notKept');
+    }
+    expect(unimportedReason(CUSTOMERS_IMPORT_META, 'Fax', '')).toBe('notKept');
   });
 
   it('BUG-7: a formula with no saved value is never shown as our marker', () => {

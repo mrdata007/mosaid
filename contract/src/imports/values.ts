@@ -1,6 +1,7 @@
 // Cell value parsing, shared by the importer screens and the server (copied from
 // tools/odoo-import/src/values.ts; the CLI keeps its own copy for now, plan D4).
 // Money is integer centimes (MAD); never summed as floats.
+import { z } from 'zod';
 import type { ImportCell } from './cells.js';
 
 /**
@@ -195,6 +196,26 @@ export function normalizePhone(v: ValueCell): PhoneResult {
   if (/^0[5-8]\d{8}$/.test(s)) return { ok: true, phone: s };
   if (/^[5-8]\d{8}$/.test(s)) return { ok: true, phone: `0${s}`, padded: true };
   return { ok: false };
+}
+
+export type EmailResult = { ok: true; email: string | null } | { ok: false; reason: 'email_format' | 'email_several' | 'too_long' };
+
+/** Marks nobody sees that come along when an address is copied (zero-width, right-to-left): never part of it. */
+const INVISIBLE = /[\u00AD\u200B-\u200F\u202A-\u202E\u2060-\u2069\uFEFF]/g;
+/** As the sign-up form and the senders of a customer's e-mails (z.email): an address kept here is one they can use. */
+const EmailAddress = z.string().toLowerCase().pipe(z.email());
+
+/**
+ * An e-mail cell -> the one address the customer card keeps (customers.set_mail: lower case, 254 characters at
+ * most). Several addresses in the cell -> refused, never guessed. Blank, or a lone sign ("-") -> email: null.
+ */
+export function normalizeEmail(v: ValueCell): EmailResult {
+  const s = cellText(typeof v === 'string' ? v.replace(INVISIBLE, '') : v);
+  if (s === null || !/[\p{L}\p{N}@]/u.test(s)) return { ok: true, email: null };
+  if (s.split(/[\s,;/|]+/).filter((part) => part.includes('@')).length > 1) return { ok: false, reason: 'email_several' };
+  if (s.length > 254) return { ok: false, reason: 'too_long' };
+  const r = EmailAddress.safeParse(s);
+  return r.success ? { ok: true, email: r.data } : { ok: false, reason: 'email_format' };
 }
 
 export interface IceResult {
