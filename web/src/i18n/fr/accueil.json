@@ -605,6 +605,92 @@
     "priceInfo": "D’après les factures fournisseurs confirmées, de la plus récente à la plus ancienne.",
     "productNote": "Sous-traitance sans lien direct : hors du calcul de la marge."
   },
+  "expenses": {
+    "title": "Dépenses",
+    "note": "Une dépense à confirmer ne compte pas encore : ni dans la caisse, ni dans la TVA, ni dans vos comptes.",
+    "readOnly": "Une personne autorisée la confirme ou la rejette.",
+    "filters": "Dépenses à afficher",
+    "filter": {
+      "todo": "À confirmer",
+      "confirmed": "Confirmées",
+      "all": "Toutes"
+    },
+    "empty": {
+      "todo": "Aucune dépense à confirmer. Les reçus approuvés dans Capture arrivent ici.",
+      "confirmed": "Aucune dépense confirmée pour le moment.",
+      "all": "Aucune dépense pour le moment."
+    },
+    "first200": "Seules les 200 dernières sont affichées. Traitez-les pour voir les suivantes.",
+    "back": "Toutes les dépenses",
+    "status": {
+      "proposed": "À confirmer",
+      "needs_check": "À compléter",
+      "confirmed": "Confirmée",
+      "rejected": "Rejetée",
+      "cancelled": "Annulée"
+    },
+    "noTotal": "Montant à compléter",
+    "noDate": "Date à compléter",
+    "vat": "TVA",
+    "number": "N° {{number}}",
+    "receipt": "Voir le reçu",
+    "reason": "Motif :",
+    "from": {
+      "cash": "Payée par la caisse",
+      "bank": "Payée par la banque"
+    },
+    "confirm": {
+      "action": "Confirmer",
+      "title": "Confirmer la dépense",
+      "done": "Dépense confirmée.",
+      "total": "Total payé, TVA comprise (DH)",
+      "vat": "Dont TVA (DH)",
+      "vatHint": "Écrivez 0 s’il n’y a pas de TVA sur le reçu.",
+      "date": "Date du reçu",
+      "paidFrom": "Payée avec",
+      "choose": "Choisissez",
+      "cash": "La caisse",
+      "bank": "La banque",
+      "noTill": "Aucune caisse active : la dépense est payée par la banque.",
+      "category": "Catégorie",
+      "noCategory": "Sans catégorie",
+      "newCategory": "Nouvelle catégorie…",
+      "categoryName": "Nom de la catégorie",
+      "toLink": "{{name}} (compte à choisir)",
+      "account": "Compte comptable",
+      "accountHint": "C’est là que la dépense apparaît dans votre comptabilité. Ce choix est gardé pour la catégorie."
+    },
+    "missing": {
+      "total": "Indiquez le total payé.",
+      "vat": "Indiquez la TVA. Écrivez 0 s’il n’y en a pas.",
+      "vatTooHigh": "La TVA ne peut pas dépasser le total payé.",
+      "date": "Indiquez la date du reçu.",
+      "future": "La date ne peut pas être dans le futur.",
+      "paidFrom": "Choisissez la caisse ou la banque.",
+      "till": "Choisissez la caisse.",
+      "bankAccount": "Choisissez le compte bancaire.",
+      "category": "Choisissez une catégorie.",
+      "name": "Donnez un nom à la catégorie.",
+      "account": "Choisissez un compte proposé dans la liste.",
+      "noAccount": "Cette catégorie n’a pas encore de compte comptable. Choisissez-en une autre, ou demandez au propriétaire de la société de confirmer cette dépense.",
+      "reason": "Indiquez le motif."
+    },
+    "reject": {
+      "action": "Rejeter",
+      "title": "Rejeter cette dépense ?",
+      "body": "Elle ne comptera nulle part. Rien n’est pris dans la caisse ni à la banque.",
+      "confirm": "Rejeter la dépense",
+      "done": "Dépense rejetée."
+    },
+    "cancel": {
+      "action": "Annuler la dépense",
+      "title": "Annuler cette dépense ?",
+      "cash": "Elle ne compte plus nulle part et l’argent revient dans la caisse.",
+      "bank": "Elle ne compte plus : ni à la banque, ni dans la TVA, ni dans vos comptes.",
+      "reason": "Motif de l’annulation",
+      "done": "Dépense annulée."
+    }
+  },
   "exposure": {
     "menu": "Chèques et LCN",
     "title": "Chèques et LCN",

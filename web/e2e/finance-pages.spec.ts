@@ -1,4 +1,5 @@
 import {
+  cashRegisters, expensesCategories, expensesConfirm, expensesCreateCategory, expensesList, ledgerAccounts, ledgerRuleSave,
   moneyCashThirteenWeeks, moneyDirectorAccess, moneyInstrumentExposure, moneyReceivables,
   moneyFinanceWeekly, moneyWeeklyEmail, moneyFinanceWeeklyRows, type CashProjection, type CashProjectionLine, type WeeklyMoneyRow,
 } from '@erp/contract';
@@ -54,8 +55,30 @@ function projection(): CashProjection {
   };
 }
 
+/** 1595: one approved receipt, the books on and no category yet: the longest way to confirm it. */
+function expenseOps() {
+  const expense = {
+    id: '00000000-0000-4000-8000-000000000011', status: 'proposed' as const, checkReason: null, number: null, year: null, expenseDate: day(-2),
+    totalCentimes: 24000, vatCentimes: 4000, vatRateBp: 2000, paidFrom: null, cashRegisterId: null, categoryId: null, categoryName: null, supplierId: null,
+    supplierName: null, projectId: null, photoPath: 'file:00000000-0000-4000-8000-000000000012', cancelReason: null,
+  };
+  let done = false;
+  return [
+    fixture(expensesList, ({ status }) => (done || status === 'needs_check' ? [] : [expense])),
+    fixture(expensesCategories, { accounting: true, categories: [] }),
+    fixture(cashRegisters, [{ id: '00000000-0000-4000-8000-000000000013', name: 'Caisse du magasin', photoPath: null, active: true, isDefault: true, balanceCentimes: 100_000 }]),
+    fixture(ledgerAccounts, [{ id: '00000000-0000-4000-8000-000000000014', code: '61431', name: 'Voyages et déplacements', parentId: null, isGroup: false, fromTemplate: true, technical: false, active: true, partnerKind: null, isNonDeductible: false }]),
+    fixture(expensesCreateCategory, { id: '00000000-0000-4000-8000-000000000015' }),
+    fixture(ledgerRuleSave, { id: '00000000-0000-4000-8000-000000000016' }),
+    fixture(expensesConfirm, () => {
+      done = true;
+      return { id: expense.id };
+    }),
+  ];
+}
+
 function ops() {
-  const permissions = [...OWNER, 'collection.view'];
+  const permissions = [...OWNER, 'collection.view', 'expenses.view', 'expenses.confirm', 'ledger.view', 'ledger.setup'];
   const custom = [
     fixture(moneyDirectorAccess, { enabled: true, weekly: true, receivables: true, exposure: true, cash: true, owner: true }),
     fixture(moneyFinanceWeekly, { state: 'ready', today, monday: '2026-12-14', facts: [
@@ -80,6 +103,7 @@ function ops() {
       }],
     }),
     fixture(moneyCashThirteenWeeks, projection()),
+    ...expenseOps(),
   ];
   const defaults = defaultOps({ permissions, first: accueilServer(permissions) });
   return [...custom, ...defaults.filter(e => !custom.some(f => f.op === e.op))];
@@ -162,5 +186,42 @@ for (const lang of ['fr', 'ar'] as const) {
     await expect(panel.locator('.cash-weeks-pair button').filter({ hasText: /-0,01\sDH/ })).toBeVisible();
     await activate(page.locator('a.design-back'));
     await expect(panel.locator('.o-exposure-paper summary')).toContainText(cheque.reference);
+  });
+
+  test(`Mosaid Finance · an approved receipt is confirmed · ${lang}`, async ({ page, isMobile }, testInfo) => {
+    if (isMobile) await page.setViewportSize({ width: 360, height: 780 });
+    await page.clock.setFixedTime(new Date(today + 'T10:00:00Z'));
+    const seen = await mockApi(page, { ops: ops() });
+    const activate = (el: Locator) => isMobile ? el.tap() : el.click();
+    await page.goto('/a/finance/resume?lang=' + lang);
+    await openFinancePage(page, isMobile, 'depenses');
+    const panel = page.locator('.o-finance');
+    const card = panel.locator('.o-expense');
+    await expect(card).toContainText('240,00 DH');
+    await fits(panel);
+    await page.screenshot({ path: testInfo.outputPath('expenses.png'), scale: 'css', animations: 'disabled' });
+
+    await activate(card.locator('.o-btn--primary'));
+    const body = page.getByRole('dialog').locator('.o-dialog__body');
+    const [paidFrom, category] = [body.locator('select').first(), body.locator('select').last()];
+    // what is missing is said under its field, on the screen, however long the form is
+    const confirm = page.getByRole('dialog').locator('.o-btn--primary');
+    await activate(confirm);
+    await expect(body.getByRole('alert')).toBeInViewport({ ratio: 1 });
+    await category.selectOption('new');
+    await paidFrom.selectOption('cash');
+    await expect(body).toContainText('Caisse du magasin');
+    await body.evaluate(el => el.scrollTo(0, 0));
+    await activate(confirm);
+    await expect(body.getByRole('alert')).toBeInViewport({ ratio: 1 });
+    await body.locator('input[maxlength="80"]').fill('Péage');
+    await body.locator('input[list]').fill('61431 Voyages et déplacements');
+    await fits(body);
+    await page.screenshot({ path: testInfo.outputPath('confirm.png'), scale: 'css', animations: 'disabled' });
+    await activate(confirm);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+    await expect(card).toHaveCount(0);
+    const writes = ['expenses.create_category', 'ledger.rule_save', 'expenses.confirm'].map(name => '/v1/op/' + name);
+    expect(seen.map(r => r.path).filter(path => writes.includes(path))).toEqual(writes);
   });
 }

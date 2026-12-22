@@ -1051,7 +1051,13 @@
       "duplicate_document": "Ce numéro existe déjà. Rien n'a été enregistré.",
       "issued_paper_managed": "Ce chèque ou cette LCN a déjà été remis au fournisseur : rien n'a été modifié. Enregistrez son sort (encaissé, rejeté ou annulé) dans le module Chèques.",
       "category_not_on_lcn": "Une catégorie (salaires, TVA, loyer…) se paie par chèque, pas par LCN : rien n'a été enregistré. Choisissez un carnet de chèques.",
-      "instrument_unavailable": "Ce chèque ou cette LCN figure sur une remise à la banque en cours : retirez-le de la remise d'abord. Rien n'a été enregistré."
+      "instrument_unavailable": "Ce chèque ou cette LCN figure sur une remise à la banque en cours : retirez-le de la remise d'abord. Rien n'a été enregistré.",
+      "expense_category_account_required": "Cette catégorie n'a pas de compte comptable actif : choisissez son compte, ou une autre catégorie. La dépense n'est pas confirmée.",
+      "project_closed": "Le projet lié à cette dépense est clôturé : rouvrez-le, puis confirmez. Rien n'a été enregistré.",
+      "account_not_postable": "Ce compte ne reçoit pas d'écritures (compte de regroupement ou désactivé). Choisissez un compte de détail actif.",
+      "period_locked": "Ce mois est verrouillé : choisissez une date dans un mois ouvert. Rien n'a été enregistré.",
+      "year_closed": "Cet exercice est clôturé : choisissez une date dans un exercice ouvert. Rien n'a été enregistré.",
+      "rule_missing": "Une règle comptable manque pour cette opération : demandez au comptable de la compléter dans Comptabilité, Règles."
     },
     "endorse": {
       "title": "Endosser à un fournisseur",
