@@ -806,6 +806,8 @@ describe('the Brevo sender and its settings', () => {
     expect(plain.textContent).not.toContain('https://');
     expect(plain.textContent).toMatch(/[؀-ۿ]/);
     expect(plain.textContent).toContain('PIN');
+    // Mosaid's WhatsApp number ends an Arabic line: it carries its own direction, or it is drawn backwards (F20)
+    expect(plain.textContent).toContain('واتساب: \u2066+212 6 60 90 41 66\u2069');
     // the link mail without any template id carries the link in plain text
     const noIds = { ...cfg, provider: { ...cfg.provider, templates: {} } };
     expect((brevoBody(noIds, mail) as { textContent: string }).textContent).toContain(mail.url);

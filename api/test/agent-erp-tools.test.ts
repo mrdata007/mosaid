@@ -1,6 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
-import { isPlanReadOp, suppliersList } from '@erp/contract';
+import { customersList, isPlanReadOp, suppliersList } from '@erp/contract';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import { seedInvoicing, type InvoicingCo } from '../../db/test/fixtures/invoicing.js';
 import { salesTools, type SalesRuntime } from '../src/agent/tools/erp/index.js';
@@ -146,6 +146,33 @@ describe('ERP proposals and approval-bound commits',()=>{
     await expect(tools.createCustomer.propose(context,{name:'Café Vert'})).rejects.toThrow('customer_exists');
     await expect(create(randomUUID(),'Café Vert')).rejects.toThrow('duplicate_partner');
     await create(null,'Café Vert');
+    // two namesakes made by hand: the name exists, it is not "ambiguous"
+    await expect(tools.createCustomer.propose(context,{name:'Café Vert'})).rejects.toThrow('customer_exists');
+  });
+
+  it('creates a customer whose name is only a part of another one, once (1603)', async()=>{
+    const {tools,approve,commit,writes}=fixture();
+    const tool=tools.createCustomer;
+    await db.asUser(company.as('owner'),q=>q("SELECT app.create_customer('Omar Tazi','placeholder:web','{}'::jsonb)"));
+    const input={name:'Omar'};
+    const list=REGISTRY.get('customers.list')!;
+    const search={field:'name',text:input.name};
+    expect(await runOp(exec,list,'owner',customersList.input.parse({search}))).toMatchObject({total:1});
+    expect(await runOp(exec,list,'owner',customersList.input.parse({search,exactName:true}))).toMatchObject({total:0});
+    expect(await runOp(exec,list,'owner',customersList.input.parse({search:{field:'name',text:' OMÁR tazi '},exactName:true}))).toMatchObject({total:1});
+    const proposed=await tool.propose(context,input);
+    const id=randomUUID();
+    const row={...proposed,input,tool:tool.name,ops:tool.ops,clientEventId:id,lang:'fr' as const};
+    approve(row);
+    const {resultRefs}=await commit(ctx=>tool.commit(ctx,input,id));
+    expect(resultRefs).toEqual([{type:'customer',id:expect.any(String)}]);
+    // a second approval of the same name writes nothing
+    const other=randomUUID();
+    approve({...row,clientEventId:other});
+    await expect(commit(ctx=>tool.commit(ctx,input,other))).rejects.toThrow('stale_proposal');
+    await expect(tool.propose(context,{name:'omar'})).rejects.toThrow('customer_exists');
+    expect(writes).toEqual(['customers.create']);
+    expect(await db.asUser(company.as('owner'),q=>q("SELECT name FROM customers WHERE name LIKE 'Omar%' ORDER BY name"))).toEqual([{name:'Omar'},{name:'Omar Tazi'}]);
   });
 
   it('checks stored preview, source fingerprint and server pricing before the quote write', async()=>{
