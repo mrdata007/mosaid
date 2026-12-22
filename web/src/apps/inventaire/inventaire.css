@@ -667,3 +667,6 @@ html[data-customer] .o-count .o-count__row > td:last-child > .o-btn {
     }
   }
 }
+
+/* a goods line: the product name sits level with its quantities */
+[data-form^="inventaire."] .o-lines__table td[data-wrap] { vertical-align: middle; }
