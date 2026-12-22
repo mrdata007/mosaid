@@ -21,12 +21,13 @@ import { ListView } from '../../list/ListView';
 import { PivotView } from '../../pivot/PivotView';
 
 // Chart.js draws on a canvas jsdom does not have: the chart is replaced by a recorder of its config
-const charts: { type: string; labels: string[]; values: number[]; label: string }[] = [];
+const charts: { type: string; labels: string[]; values: number[]; label: string; fill: string | string[]; edge: string }[] = [];
 vi.mock('chart.js', () => {
   class Chart {
     static register() {}
-    constructor(_el: unknown, config: { type: string; data: { labels: string[]; datasets: { data: number[]; label: string }[] } }) {
-      charts.push({ type: config.type, labels: config.data.labels, values: config.data.datasets[0]!.data, label: config.data.datasets[0]!.label });
+    constructor(_el: unknown, config: { type: string; data: { labels: string[]; datasets: { data: number[]; label: string; backgroundColor: string | string[]; borderColor: string }[] } }) {
+      const set = config.data.datasets[0]!;
+      charts.push({ type: config.type, labels: config.data.labels, values: set.data, label: set.label, fill: set.backgroundColor, edge: set.borderColor });
     }
     destroy() {}
   }
@@ -171,6 +172,36 @@ describe('graph (W14)', () => {
   it('a Regrouper par Statut facet sets the x axis (status labels as on the badges)', async () => {
     renderView('/a/ventes/devis?view=graph&g=status&f=');
     await waitFor(() => expect(charts.at(-1)?.labels).toContain('Bon de commande'));
+  });
+
+  it('F14: a pie has a colour per slice (they were all one colour, and so was the legend), drawn again in the other theme; bars and lines keep theirs', async () => {
+    const hues = (theme: string, values: string[]) => `${theme} canvas { ${['indigo', 'blue', 'teal', 'pink', 'violet', 'slate'].map((h, i) => `--mo-app-${h}: ${values[i]};`).join(' ')} --o-color-chart: ${values[0]}; }`;
+    const sheet = document.createElement('style');
+    sheet.textContent = `canvas { --o-color-surface: #ffffff; --o-color-text: #0e0e14; }
+      ${hues('html', ['#3b2bf5', '#1d4ed8', '#0e7490', '#be185d', '#7c3aed', '#475569'])}
+      ${hues("html[data-theme='dark']", ['#b6adff', '#86bcff', '#77d5da', '#f7adc9', '#d1a8ff', '#c4c7d5'])}`;
+    document.head.append(sheet);
+    try {
+      const { user } = renderView('/a/ventes/devis?view=graph&g=status&f=');
+      await waitFor(() => expect(charts.at(-1)).toMatchObject({ type: 'bar', fill: '#3b2bf5', edge: '#3b2bf5' }));
+      await user.click(screen.getByRole('button', { name: 'Graphique linéaire' }));
+      await waitFor(() => expect(charts.at(-1)).toMatchObject({ type: 'line', fill: '#3b2bf5', edge: '#3b2bf5' }));
+      await user.click(screen.getByRole('button', { name: 'Graphique circulaire' }));
+      await waitFor(() => expect(charts.at(-1)?.type).toBe('pie'));
+      const light = charts.at(-1)!;
+      expect(light.values.length).toBeGreaterThan(3);
+      expect(light.fill).toHaveLength(light.values.length);
+      expect(new Set(light.fill).size).toBe(light.values.length);
+      expect(light).toMatchObject({ edge: '#ffffff' });
+
+      document.documentElement.dataset.theme = 'dark';
+      await waitFor(() => expect(charts.at(-1)!.fill[0]).toBe('#b6adff'));
+      expect(charts.at(-1)).toMatchObject({ type: 'pie', labels: light.labels, values: light.values });
+      expect(new Set(charts.at(-1)!.fill).size).toBe(light.values.length);
+    } finally {
+      sheet.remove();
+      delete document.documentElement.dataset.theme;
+    }
   });
 });
 

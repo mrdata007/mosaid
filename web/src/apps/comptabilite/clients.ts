@@ -13,6 +13,7 @@ import { formatMoney } from '../../i18n/format';
 import type { FormAction, FormDef, SmartButton } from '../../views/form/types';
 import { BILL_PATH, CUSTOMER_PATH, listWith, NEEDS, recordPath, SUPPLIER_PATH } from '../ventes/links';
 import { DEPOSIT_TAG } from '../ventes/deposit-tag';
+import { codeGroups } from '../../views/list/group-label';
 import { defineList, type BadgeTone, type ColumnDef } from '../../views/list/types';
 import { formatDateValue } from '../../views/list/widgets';
 import type { Status } from '../../mosaid/Shape';
@@ -196,6 +197,7 @@ function paymentsListDef(direction: Direction) {
     banner: JournalFilters,
     op: direction === 'in' ? paymentsList : supplierPaymentsList,
     key: `compta.paiements.${direction}.list`,
+    groupLabel: codeGroups({ method: 'compta:money.method' }),
     phoneOrder: ['partner', 'amount', 'status', 'date', 'number', 'method', 'instrument'],
     rowId: (r: PaymentRow) => r.id,
     columns: [
