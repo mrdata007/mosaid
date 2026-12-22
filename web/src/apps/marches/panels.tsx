@@ -434,7 +434,33 @@ function AttachDialog({ paper, onClose }: { paper: Paper; onClose: () => void })
       ) : (
         <ul className="o-mp-picklist" role="listbox" aria-label={label(mk('papers.document'))}>
           {q.data.rows.map((d) => (
-            <li key={d.id} role="option" aria-selected={chosen === d.id} className="o-mp-picklist__item" data-chosen={chosen === d.id || undefined} tabIndex={0} onClick={() => setChosen(d.id)} onKeyDown={(e) => (e.key === 'Enter' || e.key === ' ') && setChosen(d.id)}>
+            <li
+              key={d.id}
+              role="option"
+              aria-selected={chosen === d.id}
+              className="o-mp-picklist__item"
+              data-chosen={chosen === d.id || undefined}
+              tabIndex={0}
+              onClick={() => setChosen(d.id)}
+              onKeyDown={(e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                  e.preventDefault();
+                  setChosen(d.id);
+                } else if (e.key === 'ArrowDown') {
+                  e.preventDefault();
+                  (e.currentTarget.nextElementSibling as HTMLElement | null)?.focus();
+                } else if (e.key === 'ArrowUp') {
+                  e.preventDefault();
+                  (e.currentTarget.previousElementSibling as HTMLElement | null)?.focus();
+                } else if (e.key === 'Home') {
+                  e.preventDefault();
+                  (e.currentTarget.parentElement?.firstElementChild as HTMLElement | null)?.focus();
+                } else if (e.key === 'End') {
+                  e.preventDefault();
+                  (e.currentTarget.parentElement?.lastElementChild as HTMLElement | null)?.focus();
+                }
+              }}
+            >
               <span>{d.name}</span>
               {d.expiresOn && <span className="o-mp-muted">{mt('papers.expiresOn', { date: d.expiresOn.split('-').reverse().join('/') })}</span>}
             </li>

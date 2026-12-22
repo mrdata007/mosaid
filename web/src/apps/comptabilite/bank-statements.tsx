@@ -85,6 +85,7 @@ function FileError({ error, refusal }: { error: unknown; refusal: FileRefusal | 
   const { t: tv } = useTranslation('views', { keyPrefix: 'import.errors.file' });
   if (refusal) {
     const more = refusal.count - refusal.issues.length;
+    const isPdf = refusal.issues[0]!.kind.startsWith('pdf'); // nobody corrects the bank's PDF
     return (
       <div role="alert" className="o-bank-entry__issues">
         <p>{t('fileRefused')}</p>
@@ -92,14 +93,14 @@ function FileError({ error, refusal }: { error: unknown; refusal: FileRefusal | 
           {refusal.issues.map((i, k) => <li key={k}>{t(`fileIssue.${i.kind}`, { line: i.line, column: i.column, value: i.value })}</li>)}
           {more > 0 && <li>{t('moreIssues', { count: more })}</li>}
         </ul>
-        <p className="o-bank-entry__hint">{t('fileFix')} {t('fileByHand')}</p>
+        <p className="o-bank-entry__hint">{!isPdf && <>{t('fileFix')} </>}{t('fileByHand')}</p>
       </div>
     );
   }
   const code = IMPORT_FILE_ERRORS.find(c => error instanceof ApiFailure && error.code === c);
   if (!code) return <ErrorState error={error} />;
   return <>
-    <ErrorState error={error} message={tv(code)} />
+    <ErrorState error={error} message={code === 'unsupported_type' ? t('fileType') : tv(code)} />
     <p className="o-bank-entry__hint">{t('fileByHand')}</p>
   </>;
 }
@@ -265,7 +266,7 @@ function EntryGrid({ first, accounts, onSaved, canManageAccounts }: { first: boo
         </div>
         <div className="o-bank-entry__field">
           <label className="o-bank-entry__label" htmlFor={`${ids}-file`}>{t('file')}</label>
-          <FilePicker id={`${ids}-file`} inputRef={fileInput} accept=".csv,.xlsx" disabled={loading || write.busy} fileName={loading ? t('reading') : fileName || null}
+          <FilePicker id={`${ids}-file`} inputRef={fileInput} accept=".csv,.xlsx,.pdf" disabled={loading || write.busy} fileName={loading ? t('reading') : fileName || null}
             onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (file) { setFileName(file.name); void preview(file); } }} />
         </div>
         {uploadError != null && <FileError error={uploadError} refusal={refusal} />}
@@ -277,7 +278,7 @@ function EntryGrid({ first, accounts, onSaved, canManageAccounts }: { first: boo
               <InfoHint label={t('grid')}>{t('gridExample')}</InfoHint>
             </span>
             <span className="o-bank-entry__hint" id={`${ids}-rows-format`}>{t('gridFormat')}</span>
-            <textarea ref={rowsInput} id={`${ids}-rows`} aria-describedby={`${ids}-rows-format`} className="o-field__input" name="rows" rows={6} value={grid} disabled={loading} onChange={e => setGrid(e.target.value)}
+            <textarea ref={rowsInput} id={`${ids}-rows`} dir="ltr" aria-describedby={`${ids}-rows-format`} className="o-field__input" name="rows" rows={6} value={grid} disabled={loading} onChange={e => setGrid(e.target.value)}
               aria-invalid={lineIssues.length > 0 || headerIssues.includes('empty') || undefined} />
           </div>
         ) : (
