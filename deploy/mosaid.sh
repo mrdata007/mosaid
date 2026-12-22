@@ -82,7 +82,9 @@ fi
 # existing database. Idempotent; no password, no LOGIN role. The file goes in on stdin, so it works
 # without recreating the running db container.
 ensure_roles() {
-  "${COMPOSE[@]}" up -d --wait db
+  # --timeout: when db's settings changed, compose replaces the running container. Give the old one time to stop cleanly:
+  # after Docker's own default (seconds) it is killed, and the new one has to recover from the WAL first.
+  "${COMPOSE[@]}" up -d --wait --timeout 60 db
   # On a FRESH volume the healthcheck already passes on initdb's temporary server (socket only),
   # which then shuts down. Wait for the real one: it listens on TCP.
   local n=0
