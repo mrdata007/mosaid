@@ -9,6 +9,7 @@
 // within the 60 minutes after a PIN, nothing is asked. Cancel (button, Esc, close) rejects with PinCancelled.
 // Errors with a `code` from this client (StaffFailure) or from api.ts (AdminFailure, once it knows the PIN codes)
 // are both understood.
+import { moroccoFormat } from '@erp/contract';
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Dialog } from '../../views/dialog/Dialog';
 import { useAdminSession } from '../session';
@@ -91,7 +92,7 @@ export function PinGateProvider({ children }: { children: ReactNode }) {
 /** "14:35" in Morocco's time. */
 export function clock(iso: string): string {
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? '' : new Intl.DateTimeFormat('fr-MA', { hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Casablanca' }).format(d);
+  return Number.isNaN(d.getTime()) ? '' : moroccoFormat('fr-MA', { hour: '2-digit', minute: '2-digit' })(d);
 }
 
 /** The French sentence for a refused PIN / password try: remaining attempts, or the lock and when it ends. */

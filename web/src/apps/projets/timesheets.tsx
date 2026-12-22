@@ -11,6 +11,7 @@ import { Link } from 'react-router';
 import { useApiClient, useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import { Money } from '../../i18n/Money';
+import { badDateIn } from '../../lib/bad-date';
 import { useLabel, usePermissions } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
 import { Pager } from '../../views/Pager';
@@ -473,7 +474,7 @@ export function TaskLinesPanel({ rec }: { rec: { id: string; projectId: string; 
           aria-label={label(pk('lines.add'))}
           onSubmit={(e) => {
             e.preventDefault();
-            void log();
+            if (!badDateIn(e.currentTarget)) void log();
           }}
         >
           <Row labelKey={pk('fields.workDate')}>{(id) => <DateInput id={id} value={draft.workDate} invalid={!!errors.workDate} onChange={(v) => edit({ ...draft, workDate: v })} />}</Row>

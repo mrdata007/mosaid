@@ -315,11 +315,11 @@ export function LedgerReports() {
         {(settings.data?.live || settings.data?.paused) && !entry && !manual && <div className="o-pf-bar mo-book-range">
           {!asOf && <div className="o-field">
             <label htmlFor="books-start">{label(key('from'))}</label>
-            <DateInput id="books-start" value={from || null} onChange={(v) => change('from', v)} required />
+            <DateInput id="books-start" value={from || null} onChange={(v) => change('from', v)} required stops="nothing" />
           </div>}
           <div className="o-field">
             <label htmlFor="books-end">{label(key(asOf ? 'asOf' : 'to'))}</label>
-            <DateInput id="books-end" value={to || null} onChange={(v) => change('to', v)} required />
+            <DateInput id="books-end" value={to || null} onChange={(v) => change('to', v)} required stops="nothing" />
           </div>
         </div>}
         {settings.data && !settings.data.live && !settings.data.paused ? <SetupPanel /> : valid ? <Body key={report + from + to} report={report} range={range} entry={entry} manual={manual} />

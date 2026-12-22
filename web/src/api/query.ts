@@ -1,9 +1,10 @@
 // TanStack Query on top of callOp: query key = [op name, input]. 4xx answers are never retried
 // (asking again will not change them); offline and 5xx are retried twice; a dropped request that callOp
 // already asked twice (detail 'retried') is not asked again here.
-import type { OpDef, OpInput, OpOutput } from '@erp/contract';
+import { isPlanReadOp, type OpDef, type OpInput, type OpOutput } from '@erp/contract';
 import { keepPreviousData, QueryClient, useMutation, useQuery, type Query, type UseMutationResult, type UseQueryResult } from '@tanstack/react-query';
 import { createContext, createElement, useContext, type ReactNode } from 'react';
+import { badDateIn } from '../lib/bad-date';
 import type { ApiClient } from './client';
 import { ApiFailure } from './errors';
 
@@ -17,6 +18,17 @@ export function useApiClient(): ApiClient {
   const client = useContext(ClientContext);
   if (!client) throw new Error('useApiClient outside <ApiProvider>');
   return client;
+}
+
+/** The client of a page (shell/ActionPage.tsx): it writes nothing while a date box of the page holds a mistyped date. */
+export function pageClient(client: ApiClient): ApiClient {
+  return {
+    ...client,
+    callOp: async (op, input, signal) => {
+      if (!isPlanReadOp(op.name) && badDateIn(document, 'page')) throw new ApiFailure(0, 'invalid_input');
+      return client.callOp(op, input, signal);
+    },
+  };
 }
 
 export function opKey<T extends OpDef>(op: T, input: OpInput<T>): readonly [string, OpInput<T>] {

@@ -89,8 +89,8 @@ function ActivityForm({ record, types, members, meId, now, onClose, onSaved }: {
 
   const ready = !busy && f.typeId !== '' && f.assignee !== '' && f.due !== '';
   const others = [
-    { label: t('chatter.plan.scheduleDone'), disabled: !ready, onClick: () => void submit('done') },
-    { label: t('chatter.plan.doneNext'), disabled: !ready, onClick: () => void submit('next') },
+    { label: t('chatter.plan.scheduleDone'), saves: true, disabled: !ready, onClick: () => void submit('done') },
+    { label: t('chatter.plan.doneNext'), saves: true, disabled: !ready, onClick: () => void submit('next') },
   ];
   const schedule = { label: t('chatter.plan.schedule'), primary: true, disabled: !ready, onClick: () => void submit('close') };
   const cancel = { label: t('chatter.plan.cancel'), onClick: onClose };

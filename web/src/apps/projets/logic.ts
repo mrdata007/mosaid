@@ -1,5 +1,6 @@
 // Projets (W8): small pure helpers. Hours are typed "h:mm" and sent as whole minutes; every figure (minutes,
 // centimes, counts, margins) comes from the server: nothing here adds up a total.
+import { moroccoDay } from '@erp/contract';
 import { i18n } from '../../i18n';
 import { formatNumber } from '../../i18n/format';
 import { formatDateValue } from '../../views/list/widgets';
@@ -29,9 +30,7 @@ export function parseHours(text: string): number | null {
 }
 
 /** The company's day (Casablanca) as YYYY-MM-DD: a timesheet line may not be in the future. */
-export function todayCasablanca(now: Date = new Date()): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Casablanca', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
-}
+export const todayCasablanca = moroccoDay;
 
 /** Field errors of a timesheet line before it is sent (rule 6: h:mm, no future day). */
 export function lineErrors(d: { workDate: string | null; hours: string }, today: string): Record<string, 'required' | 'invalidNumber'> {

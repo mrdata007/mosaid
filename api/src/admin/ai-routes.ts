@@ -4,7 +4,7 @@
 // the company routes of slice A5 (write-routes.ts).
 //   GET /admin/v1/ai/usage?month=YYYY-MM              lecture
 //   GET /admin/v1/ai/usage/:companyId?month=YYYY-MM   lecture
-import { ADMIN_COOKIE, AdminAiUsageAnswer, AdminAiUsageCompanyAnswer, AdminAiUsageQuery, type z } from '@erp/contract';
+import { ADMIN_COOKIE, AdminAiUsageAnswer, AdminAiUsageCompanyAnswer, AdminAiUsageQuery, moroccoDay, type z } from '@erp/contract';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { sha256hex } from '../auth/session.js';
 import type { DbPool } from '../db.js';
@@ -54,7 +54,7 @@ export function registerAdminAiRoutes(app: FastifyInstance, deps: AdminAiDeps): 
     const month =
       (rows[0]?.month as string | undefined) ??
       q.month ??
-      new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Casablanca', year: 'numeric', month: '2-digit' }).format(new Date());
+      moroccoDay().slice(0, 7);
     return AdminAiUsageAnswer.parse({
       month,
       rows: rows.map((r) => ({

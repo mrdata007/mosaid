@@ -1,6 +1,6 @@
 // The month's AI allowance as members see it (1521): a whole percent, a level and the reset day. Pure helpers,
 // shared by the Mosaid IA panel and Paramètres (formule). Western digits in French and Arabic.
-import { AI_USAGE_NEAR_PERCENT, type AiUsageLevel } from '@erp/contract';
+import { AI_USAGE_NEAR_PERCENT, moroccoDay, type AiUsageLevel } from '@erp/contract';
 
 /**
  * The input every text_chat.status call of this web sends: ask for the usage share (1521). One value so all
@@ -23,9 +23,7 @@ export function usagePercent(used: number, quota: number): number {
 
 /** First day of next month in Casablanca (the month the AI counters use), YYYY-MM-DD. */
 export function nextMonthStart(now: Date = new Date()): string {
-  const parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Casablanca', year: 'numeric', month: '2-digit', numberingSystem: 'latn' }).formatToParts(now);
-  const y = Number(parts.find((p) => p.type === 'year')?.value);
-  const m = Number(parts.find((p) => p.type === 'month')?.value);
+  const [y, m] = moroccoDay(now).split('-').map(Number) as [number, number];
   const ny = m === 12 ? y + 1 : y;
   const nm = m === 12 ? 1 : m + 1;
   return `${ny}-${String(nm).padStart(2, '0')}-01`;

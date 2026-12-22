@@ -1,4 +1,4 @@
-import { invoicesAggregate, ordersAggregate, type OpOutput } from '@erp/contract';
+import { invoicesAggregate, moroccoDay, ordersAggregate, type OpOutput } from '@erp/contract';
 import { Chart, BarController, BarElement, CategoryScale, LinearScale, LineController, LineElement, PointElement, Tooltip } from 'chart.js';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -56,12 +56,7 @@ export function SalesPanel() {
   const { t, i18n } = useTranslation('accueil');
   const [months, setMonths] = useState(12);
   const [now] = useState(() => new Date());
-  const today = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Africa/Casablanca',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(now);
+  const today = moroccoDay(now);
   const start = new Date(today);
   start.setUTCDate(1);
   start.setUTCMonth(start.getUTCMonth() - months + 1);

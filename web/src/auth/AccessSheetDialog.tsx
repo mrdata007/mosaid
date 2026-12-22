@@ -3,7 +3,7 @@
 // as for a new device). The answer is shown ONCE on the "Fiche d'accès": the app address, the identifier,
 // the temporary password, its end, Imprimer / Copier. It lives in this component's state only: never in
 // storage, the address bar, a log or the query cache; closing the dialog forgets it (plan §3.5).
-import { IssueCredentialsAnswer, IssueCredentialsBody, peopleList, type z } from '@erp/contract';
+import { IssueCredentialsAnswer, IssueCredentialsBody, moroccoFormat, peopleList, type z } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -20,12 +20,12 @@ import './access-sheet.css';
 type Sheet = z.output<typeof IssueCredentialsAnswer>;
 type Step = { kind: 'ask' } | { kind: 'pin' } | { kind: 'done'; sheet: Sheet };
 
-const untilFmt = new Intl.DateTimeFormat(LOCALE, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: 'Africa/Casablanca' });
+const untilFmt = moroccoFormat(LOCALE, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
 /** "27/11/2026 10:00" (Casablanca time) from the server's ISO end. */
 export function sheetUntil(iso: string): string {
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? iso : untilFmt.format(d);
+  return Number.isNaN(d.getTime()) ? iso : untilFmt(d);
 }
 
 /** The person this dialog is for (Paramètres' Person, only what the dialog reads). */

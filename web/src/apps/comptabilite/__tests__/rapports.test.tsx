@@ -5,7 +5,7 @@ import { mePermissions, payablesAging, receivablesAging, vatSummary, type OpOutp
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createQueryClient } from '../../../api/query';
 import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
 import { SessionGate } from '../../../auth/SessionGate';
@@ -245,6 +245,26 @@ describe('S6 Rapport de taxes', () => {
     const { calls } = renderAt('/a/comptabilite/rapport-taxes?period=2025-04');
     await screen.findByRole('region', { name: 'TVA du mois' });
     expect(calls(vatSummary.name).at(-1)?.input).toEqual({ year: 2025, month: 4 });
+  });
+  it('Dossier comptable: a mistyped date downloads nothing; corrected, the file is asked for that period', async () => {
+    const fetched = vi.spyOn(globalThis, 'fetch').mockResolvedValue(Response.json({ code: 'export_unavailable' }, { status: 503 }));
+    try {
+      const { user } = renderAt('/a/comptabilite/rapport-taxes?period=2026-11');
+      const to = await screen.findByRole('textbox', { name: 'Au' });
+      const download = screen.getByRole('button', { name: 'Télécharger le dossier' });
+      await user.clear(to);
+      await user.type(to, '31/11/2026');
+      await user.click(download);
+      expect(to).toHaveFocus();
+      expect(fetched).not.toHaveBeenCalled();
+      await user.clear(to);
+      await user.type(to, '29/11/2026');
+      await user.click(download);
+      await waitFor(() => expect(fetched).toHaveBeenCalledOnce());
+      expect(JSON.parse(String(fetched.mock.calls[0]![1]!.body))).toMatchObject({ from: '2026-11-01', to: '2026-11-29' });
+    } finally {
+      fetched.mockRestore();
+    }
   });
   it("0727: on the 'ht' basis the purchase side reads TVA déductible, no TTC note", async () => {
     renderAt('/a/comptabilite/rapport-taxes');

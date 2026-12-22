@@ -2,10 +2,10 @@ import { devicesRevoke, mePermissions } from '@erp/contract';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { act, renderHook, waitFor } from '@testing-library/react';
 import type { ReactNode } from 'react';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createClient } from '../client';
 import { ApiFailure } from '../errors';
-import { ApiProvider, createQueryClient, opKey, shouldRetry, useOp, useOpMutation } from '../query';
+import { ApiProvider, createQueryClient, opKey, pageClient, shouldRetry, useOp, useOpMutation } from '../query';
 import { failure, fixture, fixtureTransport, type FixtureEntry } from '../transport';
 import { DEMO_PERMISSIONS, demoFixtures } from '../../apps/fixtures';
 
@@ -69,6 +69,37 @@ describe('useOpMutation', () => {
     });
     expect(requestStepUp).toHaveBeenCalledTimes(1);
     expect(transport.calls.map((c) => c.name)).toEqual(['devices.revoke', 'devices.revoke']);
+  });
+});
+
+// 2026-12-22: a screen that saves without the shared record form or window sent the date that stood in the box before the
+// mistyped one. Every screen under /a/:app/:action gets this client (shell/ActionPage.tsx).
+describe('pageClient: a mistyped date on the page', () => {
+  afterEach(() => {
+    document.body.innerHTML = '';
+  });
+  const onPage = (mark: string | null) => {
+    document.body.innerHTML = `<input id="day"${mark ? ` data-bad-date="${mark}"` : ''}>`;
+    const transport = fixtureTransport([fixture(devicesRevoke, { ok: true }), ...demoFixtures()]);
+    return { transport, client: pageClient(createClient(transport)) };
+  };
+
+  it('nothing is written: refused before it is sent, as something to correct, and the cursor goes to the box', async () => {
+    const { client, transport } = onPage('page');
+    await expect(client.callOp(devicesRevoke, { deviceId: DEVICE })).rejects.toMatchObject({ code: 'invalid_input' });
+    expect(transport.calls).toHaveLength(0);
+    expect(document.getElementById('day')).toHaveFocus();
+  });
+
+  it('reading goes on', async () => {
+    const { client } = onPage('page');
+    await expect(client.callOp(mePermissions, {})).resolves.toEqual(DEMO_PERMISSIONS);
+  });
+
+  it.each([null, 'form'])('writing goes on when the box is fine or belongs to a form that looks itself (%s)', async (mark) => {
+    const { client, transport } = onPage(mark);
+    await expect(client.callOp(devicesRevoke, { deviceId: DEVICE })).resolves.toEqual({ ok: true });
+    expect(transport.calls).toHaveLength(1);
   });
 });
 
