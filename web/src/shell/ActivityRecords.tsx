@@ -41,7 +41,8 @@ export function recordsOf(rows: readonly MineRow[], recordType: string): { id: s
 function RecordRow({ type, rec, onOpen }: { type: string; rec: { id: string; label: string | null; overdue: boolean }; onOpen: () => void }) {
   const { t: tv } = useTranslation('views');
   const to = useRecordLink(type, rec.id);
-  const text = rec.label ?? tv(`chatter.recordTypes.${type}` as 'chatter.recordTypes.quote');
+  // no name: a record this person may not open; its type is all there is to say
+  const text = <bdi>{rec.label ?? tv(`chatter.recordTypes.${type}` as 'chatter.recordTypes.quote')}</bdi>;
   if (!to)
     return (
       <span className="o-activity-menu__record" data-due={rec.overdue ? 'overdue' : undefined}>

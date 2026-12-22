@@ -13,10 +13,11 @@ export const RecordType = z.enum([
   'project_task', 'tender', 'guarantee', 'opportunity',
 ]);
 /**
- * The record types an activity of the caller's systray can sit on: RecordType plus a Calculateur calculation (1448-1449:
- * « À chiffrer », planned by calc.ask_price only; no chatter input op takes it).
+ * The record types an activity of the caller's systray can sit on: RecordType plus the two the server plans by itself (no
+ * chatter input op takes them): a Calculateur calculation (1448-1449: « À chiffrer », calc.ask_price) and a public contract
+ * (0131: « Demander la mainlevée » after the final reception). A type missing here fails the caller's whole list.
  */
-export const ActivityRecordType = z.enum([...RecordType.options, 'calc_estimate']);
+export const ActivityRecordType = z.enum([...RecordType.options, 'calc_estimate', 'public_contract']);
 const Ref = { recordType: RecordType, recordId: Id };
 export const DueState = z.enum(['overdue', 'today', 'planned']);
 const Body = z.string().trim().min(1).max(4000);

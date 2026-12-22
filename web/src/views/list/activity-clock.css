@@ -32,5 +32,5 @@
 }
 
 .o-activity-clock[data-state="planned"] {
-  color: var(--o-color-badge-success);
+  color: var(--o-color-text-success);
 }
