@@ -53,13 +53,27 @@ html[data-customer] .o-list-view .o-list[data-phone-cards] .o-list__row[data-com
   inset-inline-start: 0;
 }
 .o-list[data-phone-cards] .o-list__row[data-compact] > .o-list__field[data-col]:nth-child(2) { flex: 1 1 100%; }
-.o-list[data-phone-cards] .o-list__row[data-compact] > .o-list__field[data-col]:nth-child(2):has(+ [data-lead]) { flex-basis: calc(100% - 9.5rem); }
+.o-list[data-phone-cards] .o-list__row[data-compact] > .o-list__field[data-col]:nth-child(2):has(+ [data-lead]) {
+  flex: 1 1 0;
+  min-inline-size: 45%;
+}
+.o-list[data-phone-cards] .o-list__row[data-compact] > .o-list__field[data-col]:has(> .o-list__expand) {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--mo-s-2);
+}
 .o-list[data-phone-cards] .o-list__row[data-compact] > .o-list__field[data-lead] {
   flex: none;
   margin-inline-start: auto;
   font-size: var(--mo-text-lg);
   font-weight: 700;
   .mo-money { font-size: inherit; }
+}
+/* the name and its figure keep the first line for themselves: a full-width break before the other fields */
+.o-list[data-phone-cards] .o-list__row[data-compact]:has(> [data-lead]) {
+  &::after { order: 1; flex: 0 0 100%; margin-block-end: calc(-1 * var(--mo-s-1)); content: ""; }
+  > [data-lead] ~ .o-list__field { order: 2; }
 }
 .o-list__term[data-quiet] {
   position: absolute;

@@ -619,6 +619,14 @@ describe('screens', () => {
     expect(screen.getByRole('link', { name: /Bon de commande/ })).toHaveAttribute('href', `/a/achats/bons/${FORM_POS.partial}`);
   });
 
+  it('a validated receipt has no big button: Annuler waits in the Actions menu', async () => {
+    const { user } = renderAt('/a/achats/receptions/00000000-0000-4000-8032-000000000001');
+    await user.click(await screen.findByRole('button', { name: 'Actions' }));
+    expect(screen.getByRole('menuitem', { name: 'Annuler' })).toBeInTheDocument();
+    expect(document.querySelector('.o-statusbar__buttons .o-btn--primary')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Annuler' })).toBeNull();
+  });
+
   it('the request form: Odoo columns, the older typed line read only with its note, totals from the server', async () => {
     renderAt(`/a/achats/demandes/${FORM_POS.draft}`);
     await screen.findByRole('textbox', { name: 'Prix unitaire 1' });

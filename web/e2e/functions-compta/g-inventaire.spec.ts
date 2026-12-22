@@ -132,7 +132,7 @@ test('Interne: Nouveau transfer moves stock between warehouses', async () => {
   await owner.getByRole('button', { name: 'Ajouter un produit' }).click();
   await pickMany2One(owner, 'Produit 1', 'Planche bois', /^Planche bois/);
   await owner.getByLabel('Quantité 1').fill('7');
-  await owner.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+  await owner.getByRole('button', { name: 'Transférer le stock', exact: true }).click();
   await pinIfAsked(owner, 1500);
   await expect(owner).toHaveURL(/interne\/[0-9a-f-]{36}$/, { timeout: 20_000 });
   const a1 = await qtyAt(wood, STATE.warehouse);

@@ -585,6 +585,7 @@ export function transferScan(lines: TransferLineDraft[], hit: ScanHit, qty: numb
 
 export const TRANSFER_FORM: FormDef<Transfer, BatchTransferDraft, TransferLineDraft> = {
   key: 'inventaire.transfer.form',
+  createLabelKey: k('save'),
   editNeeds: ['stock.post'],
   useRecord: useTransfer,
   recordId: (r) => r.id,

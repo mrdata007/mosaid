@@ -59,7 +59,7 @@ async function startArea(r: ReturnType<typeof renderAt>, fill: (u: typeof r.user
   await r.user.selectOptions(location, await within(location).findByRole('option', { name: 'Dépôt principal' }));
   await r.user.selectOptions(screen.getByRole('combobox', { name: 'Articles' }), 'Une zone');
   await fill(r.user);
-  await r.user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+  await r.user.click(screen.getByRole('button', { name: 'Commencer le comptage' }));
   await waitFor(() => expect(r.router.state.location.pathname).toMatch(/\/a\/inventaire\/ajustements\/00000000-0000-4000-8090-000000000002$/));
 }
 
@@ -303,13 +303,13 @@ describe('Block C count sheets (C1 & C6)', () => {
     await r.user.selectOptions(await screen.findByRole('combobox', { name: 'Articles' }), 'Une zone');
     await r.user.type(await screen.findByRole('textbox', { name: 'Nom ou référence contient' }), 'Charnière');
     expect(await screen.findByText(/à compter dans cette zone/, {}, { timeout: 5000 })).toBeInTheDocument();
-    await r.user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await r.user.click(screen.getByRole('button', { name: 'Commencer le comptage' }));
     expect(await screen.findByText(/déjà dans le comptage en cours \(Quincaillerie\)/, {}, { timeout: 5000 })).toBeInTheDocument();
     // Switch to disjoint zone "Bois" -> succeeds!
     await r.user.clear(screen.getByRole('textbox', { name: 'Nom ou référence contient' }));
     await r.user.selectOptions(screen.getByRole('combobox', { name: 'Catégorie' }), 'Bois (30)');
     expect(await screen.findByText('30 articles à compter dans cette zone.', {}, { timeout: 5000 })).toBeInTheDocument();
-    await r.user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await r.user.click(screen.getByRole('button', { name: 'Commencer le comptage' }));
     await waitFor(() => expect(r.router.state.location.pathname).toMatch(/\/a\/inventaire\/ajustements\/00000000-0000-4000-8090-000000000003$/), { timeout: 5000 });
   }, 20_000);
 
@@ -323,7 +323,7 @@ describe('Block C count sheets (C1 & C6)', () => {
     expect(screen.getByText('Indiquez un début de référence ou un mot.')).toBeInTheDocument();
     await r.user.type(screen.getByRole('textbox', { name: 'Nom ou référence contient' }), 'Planche');
     expect(await screen.findByText('30 articles à compter dans cette zone.')).toBeInTheDocument();
-    await r.user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await r.user.click(screen.getByRole('button', { name: 'Commencer le comptage' }));
     await waitFor(() => expect(r.router.state.location.pathname).toMatch(/\/a\/inventaire\/ajustements\/00000000-0000-4000-8090-000000000002$/));
   });
 });

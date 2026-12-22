@@ -881,6 +881,7 @@ function ValidateCount({ rec, onShowFlagged }: { rec: CountSheet; onShowFlagged:
       )}
       {gate === 'costs' && !message && <p className="o-count__flag" role="status">{label(k('first.needsCostsCheck'))}</p>}
       {message && <p className="o-inv-refusal" role="alert">{message}</p>}
+      {summary.counted > 0 && summary.left > 0 && <p>{i18n.t('counts.sheet.uncounted', { ns: 'inventaire', left: summary.left })}</p>}
       <button type="button" className="o-btn o-btn--primary o-count__validate" disabled={busy || gate === 'costs'} onClick={() => void post()}>
         {label(k('sheet.validate'))}
       </button>
@@ -957,6 +958,7 @@ function OpenCountNotice({ draft, rec }: { draft: CountDraft; rec: CountSheet | 
 
 export const COMPTAGE_FORM: FormDef<CountSheet, CountDraft> = {
   key: 'inventaire.count.form',
+  createLabelKey: k('sheet.start'),
   editNeeds: ['stock.post'],
   draftNotice: OpenCountNotice,
   useRecord(rid) {

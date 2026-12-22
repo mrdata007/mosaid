@@ -515,7 +515,7 @@
     "unitLocked": "L’unité de mesure est fixe après un mouvement de stock.",
     "nameLabel": "Nom du produit",
     "name": "Nom du produit",
-    "namePlaceholder": "par ex. Cheeseburger",
+    "namePlaceholder": "par ex. Table en noyer",
     "checks": {
       "canSell": "Peut être vendu",
       "canBuy": "Peut être acheté",
@@ -1011,7 +1011,7 @@
       "opening": "Solde d'ouverture"
     },
     "paymentState": {
-      "not_paid": "Non payées",
+      "not_paid": "Non payée",
       "partial": "Partiellement réglé",
       "in_payment": "En paiement",
       "paid": "Payé",

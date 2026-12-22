@@ -166,9 +166,9 @@ function GraphScreen({ def }: { def: AggregateViewDef }) {
       <figcaption>{measureLabel}</figcaption>
       <ul>
         {values.map((v, i) => (
-          <li key={i}>
+          <li key={i} style={{ '--share': v / max } as React.CSSProperties}>
             <bdi>{labels[i]}</bdi>
-            <span aria-hidden="true" style={{ '--bar': (v / max * 100) + '%', '--share': v / max } as React.CSSProperties} />
+            <span aria-hidden="true" style={{ '--bar': (v / max * 100) + '%' } as React.CSSProperties} />
             <strong>{amount(v)}</strong>
           </li>
         ))}

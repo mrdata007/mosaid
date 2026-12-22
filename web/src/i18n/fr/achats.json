@@ -48,8 +48,8 @@
     "full": "Entièrement reçu"
   },
   "billingStatus": {
-    "nothing_to_bill": "Rien à facturer",
-    "to_bill": "À facturer",
+    "nothing_to_bill": "Pas de facture attendue",
+    "to_bill": "Facture attendue",
     "fully_billed": "Entièrement facturé"
   },
   "filters": {
@@ -60,7 +60,7 @@
     "closed": "Verrouillé",
     "cancelled": "Annulé",
     "toReceive": "À recevoir",
-    "toBill": "À facturer",
+    "toBill": "Facture attendue",
     "waiting": "En attente",
     "late": "En retard"
   },

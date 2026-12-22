@@ -222,8 +222,7 @@ html[data-customer] [data-bureau="journal"]:is(.mo-rel-page, .mo-cf-page, .mo-fi
   .mo-rel-card {
     gap: var(--bureau-gap);
     padding: var(--bureau-pad);
-    border-block: 0;
-    border-inline-end: 0;
+    &:not([data-tone='red']) { border-color: transparent; }
   }
   .mo-rel-invoices {
     background: var(--bureau-page);

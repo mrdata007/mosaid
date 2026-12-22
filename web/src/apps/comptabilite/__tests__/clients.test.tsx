@@ -6,7 +6,7 @@ import { demoInvoice } from '../../ventes/factures.fixtures';
 import { demoOrder } from '../../ventes/commandes.fixtures';
 import { invoiceTotals } from '../../ventes/factures.form';
 import { invoicesList, mePermissions, paymentsAllocate, paymentsList, paymentsRecord, paymentsReleaseAllocation, paymentsSetStatus, supplierPaymentsList } from '@erp/contract';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -328,6 +328,16 @@ describe('payments (C-15)', () => {
     expect(sent[0]!.clientEventId).toBe(sent[1]!.clientEventId);
     expect(sent[1]).toMatchObject({ status: 'cleared', statusOn: todayIso() });
     expect(await screen.findByRole('button', { name: 'Marquer comme rejeté' })).toBeInTheDocument();
+  });
+
+  it('the big button is the next step: Déposé on a recorded cheque, none on a cashed payment (never Rejeté or Annuler)', async () => {
+    renderAt(`/a/comptabilite/paiements/${paymentId(10)}`);
+    expect(await screen.findByRole('button', { name: 'Marquer comme déposé' })).toHaveClass('o-btn--primary');
+    expect(screen.getByRole('button', { name: 'Marquer comme encaissé' })).not.toHaveClass('o-btn--primary');
+    cleanup();
+    renderAt(`/a/comptabilite/paiements/${paymentId(11)}`);
+    expect(await screen.findByRole('button', { name: 'Annuler le paiement' })).not.toHaveClass('o-btn--primary');
+    expect(document.querySelector('.o-statusbar__buttons .o-btn--primary')).toBeNull();
   });
 
   it('a 2xx with a broken body (bad_answer): the retry sends the SAME event id', async () => {
