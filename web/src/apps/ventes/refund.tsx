@@ -17,7 +17,6 @@ import { formatDateValue } from '../../views/list/widgets';
 import { ErrorState, Loading } from '../../views/states/states';
 import { RefusalLine, Row, todayIso, useMoneyWrite } from '../comptabilite/money';
 import { grants } from '../permissions';
-import '../comptabilite/money.css';
 import './refund.css';
 
 type Options = OpOutput<typeof customerRefundsOptions>;
@@ -108,7 +107,7 @@ function RefundForm({ o, creditNoteId, w, onClose }: { o: Options; creditNoteId:
         { label: label('compta:money.cancel'), onClick: onClose },
       ]}
     >
-      <div className="o-money">
+      <div className="o-refund-form">
         <p className="o-dialog__text o-refunds__intro">
           <strong><bdi>{o.customerName}</bdi></strong><br />
           {/* the whole credit, as on the customer's page; what cannot be given back yet follows, and the rest is filled in */}
@@ -188,7 +187,7 @@ export function CancelRefundDialog({ refund, onClose }: { refund: CustomerRefund
         { label: t('refund.cancel.back'), onClick: onClose },
       ]}
     >
-      <div className="o-money">
+      <div className="o-refund-form">
         <p className="o-dialog__text o-refunds__intro">{place === null ? t('refund.cancel.toUnknown', { amount }) : t('refund.cancel.to', { amount, place })}</p>
         <Row labelKey="ventes:refund.cancel.reason" id={`${ids}-r`}>
           <input id={`${ids}-r`} className="o-field__input" maxLength={300} placeholder={t('refund.cancel.example')} aria-invalid={(missing && reason.trim() === '') || undefined}
@@ -214,7 +213,7 @@ export function RefundList({ customerId, creditNoteId, onCancel }: Source & { on
   const q = useOp(customerRefundsList, { customerId, ...(creditNoteId ? { creditNoteId } : {}), offset: 0, limit: SHOWN });
   if (q.isPending) return <Loading rows={1} />;
   if (q.error) return (
-    <p role="alert" className="o-money__refusal">
+    <p role="alert" className="o-refunds__refusal">
       {t('refund.list.failed')} <button type="button" className="o-btn o-btn--secondary" onClick={() => void q.refetch()}>{t('refund.list.retry')}</button>
     </p>
   );

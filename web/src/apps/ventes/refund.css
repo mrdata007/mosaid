@@ -44,5 +44,28 @@
 
 .o-refunds__cancelled { color: var(--o-color-muted); }
 
+/* The two windows, giving money back and taking a refund back. They open on the credit note and on the customer's page, where
+   money.css is not loaded: loading it there changes the order of the styles, and so the look, of other windows of Ventes. */
+.o-refund-form {
+  min-inline-size: min(35rem, 80vw);
+  max-inline-size: 100%;
+}
+
+.o-refund-form select,
+.o-refund-form input {
+  min-inline-size: 0;
+  max-inline-size: 100%;
+}
+
+.o-refunds__refusal,
+.o-refund-form .o-money__refusal { color: var(--o-color-danger); }
+
+.o-refund-form .o-money__warning {
+  margin: var(--mo-s-2) 0 0;
+  padding: var(--mo-s-2) var(--mo-s-3);
+  border: 1px solid var(--o-color-badge-warning);
+  border-radius: var(--mo-r-sm);
+}
+
 /* What the window is about, above its fields. */
 .o-refunds__intro { margin-block-end: var(--mo-s-3); }
