@@ -179,9 +179,6 @@ html[data-customer] :is([data-bureau="books"], [data-bureau="bank-review"]) {
   }
   .mo-od [role="status"] strong { font-size: var(--bureau-section); color: var(--bureau-link); }
   .mo-od-actions {
-    position: sticky;
-    inset-block-end: 0;
-    z-index: 1;
     margin-block: 0;
     padding: var(--mo-s-4);
     background: var(--bureau-card);

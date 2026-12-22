@@ -60,6 +60,8 @@ export const noteInvoiceLinks = (r: DeliveryRow): CellLink[] => r.invoices.map((
 export const LIVRAISONS_LIST = defineList({
   op: deliveriesList,
   key: 'inventaire.livraisons.list',
+  phoneOrder: ['contact', 'reference', 'date', 'status', 'origin', 'invoice'],
+  phoneCompact: true,
   rowId: (r: DeliveryRow) => r.id,
   columns: [
     { id: 'priority', labelKey: p('columns.priority'), widget: 'star', value: () => null, width: 31, stub: true },

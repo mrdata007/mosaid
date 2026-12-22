@@ -83,17 +83,6 @@ html[data-customer] [data-bureau="list"][data-list^="compta."] {
       td[data-col="supplier"]::before { display: none; }
       [data-phone-label]:empty { display: none; }
     }
-    .o-bureau-summary dl:has(> :nth-child(4)) {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-      row-gap: var(--mo-s-2);
-    }
-    .o-bureau-summary dl:has(> :nth-child(4)) > div {
-      padding-inline: var(--mo-s-3);
-      grid-column: auto;
-    }
-    .o-bureau-summary dl > div:nth-child(3) { border: 0; }
-    .o-bureau-summary dl > div:not(:first-child) dd { font-size: min(var(--mo-text-xl), 11cqi); }
-    .o-bureau-summary dt { font-size: var(--bureau-small); }
   }
 }
 

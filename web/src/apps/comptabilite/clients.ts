@@ -122,6 +122,7 @@ function invoicesListDef(kind: 'invoices' | 'credit_notes') {
     useInput: withOpening,
     phoneCards: true,
     phoneOrder: ['customer', 'total', 'dueDate', 'payment', 'number', 'status', 'open'],
+    phoneCompact: true,
     totalsOnly: 'posted',
     rowId: (r) => r.id,
     // Credit notes are applied to the original invoice. The API only supplies
@@ -197,6 +198,7 @@ function paymentsListDef(direction: Direction) {
     op: direction === 'in' ? paymentsList : supplierPaymentsList,
     key: `compta.paiements.${direction}.list`,
     phoneOrder: ['partner', 'amount', 'status', 'date', 'number', 'method', 'instrument'],
+    phoneCompact: true,
     rowId: (r: PaymentRow) => r.id,
     columns: [
       { id: 'date', labelKey: p('columns.date'), widget: 'date', value: (r: PaymentRow) => r.paidOn, sort: 'date', width: 92 },
@@ -376,7 +378,8 @@ function paymentForm(direction: Direction): FormDef<Payment, PaymentDraft, Alloc
     ],
     actions(r) {
       if (!r) return [];
-      const moves: FormAction<Payment>[] = statusMoves(r.method, r.status).map((s) => ({ id: `status-${s}`, labelKey: p(`actions.${s}`), needs: [record], dialog: statusDialogFor(direction, s), primary: s === 'cleared' }));
+      // the big button is the next step of the status bar (Enregistré, Déposé, Encaissé); a rejection or a cancellation never is
+      const moves: FormAction<Payment>[] = statusMoves(r.method, r.status).map((s, i) => ({ id: `status-${s}`, labelKey: p(`actions.${s}`), needs: [record], dialog: statusDialogFor(direction, s), primary: i === 0 && (s === 'deposited' || s === 'cleared'), destructive: s === 'bounced' || s === 'cancelled' }));
       // the free part of a payment still in force may pay an open invoice / bill
       const free = r.amountCentimes > r.allocatedCentimes && r.status !== 'bounced' && r.status !== 'cancelled';
       const allocate: FormAction<Payment>[] = free ? [{ id: 'allocate', labelKey: p('actions.allocate'), needs: [record], dialog: direction === 'in' ? CustomerAllocateDialog : SupplierAllocateDialog }] : [];

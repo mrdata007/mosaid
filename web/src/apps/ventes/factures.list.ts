@@ -52,6 +52,7 @@ export const FACTURES_LIST = defineList({
   op: invoicesList,
   key: 'ventes.factures.list',
   phoneOrder: ['customer', 'total', 'dueDate', 'payment', 'number', 'type', 'status', 'invoiceDate'],
+  phoneCompact: true,
   totalsOnly: 'posted',
   phoneCards: true,
   banner: FacturesTabs,
@@ -60,8 +61,8 @@ export const FACTURES_LIST = defineList({
   columns: [
     { id: 'number', labelKey: f('columns.number'), widget: 'text', value: (r) => r.displayNumber ?? r.openingRef ?? (r.kind === 'opening' ? i18n.t('factures.opening', { ns: 'ventes' }) : i18n.t('factureForm.draftTitle', { ns: 'ventes' })), sort: 'number', strong: true, width: 110 },
     // 1568: Facture d'acompte tag (empty for an ordinary invoice)
-    { id: 'type', labelKey: f('columns.type'), widget: 'badge', value: (r) => (r.isDeposit ? 'deposit' : null), badge: (r) => (r.isDeposit ? DEPOSIT_TAG : null), width: 150 },
-    { id: 'customer', labelKey: f('columns.customer'), widget: 'avatar', value: (r) => r.customerName, sort: 'customer', grow: true },
+    { id: 'type', labelKey: f('columns.type'), widget: 'badge', value: (r) => (r.isDeposit ? 'deposit' : null), badge: (r) => (r.isDeposit ? DEPOSIT_TAG : null), width: 150, hideEmpty: true },
+    { id: 'customer', labelKey: f('columns.customer'), widget: 'avatar', value: (r) => r.customerName, sort: 'customer', grow: true, priority: 1 },
     { id: 'invoiceDate', labelKey: f('columns.invoiceDate'), widget: 'date', value: (r) => r.invoiceDate, sort: 'date', width: 150 },
     { id: 'dueDate', labelKey: f('columns.dueDate'), widget: 'date', value: (r) => r.dueDate, sort: 'due', optional: 'show', width: 150 },
     // BTP-007: an opening has one amount (VAT not split): no HT cell, out of the HT sum, in the Total sum

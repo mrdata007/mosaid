@@ -13,7 +13,7 @@ import type { LabelKey } from '../../apps/registry';
 import { columnNeeds, columnPriority, fitColumns, keepsWhole, type FitColumn, type Measure } from './fit';
 import type { ColumnDef, GroupSum } from './types';
 import { Cell, cellText, isReferenceColumn } from './widgets';
-import { keepsPhoneLabel, phoneLine } from './phone-label';
+import { isLead, keepsPhoneLabel, phoneLine, speaksForItself } from './phone-label';
 import './phone-cards.css';
 
 export interface ListGroupData {
@@ -31,6 +31,8 @@ export interface ListTableProps<Row> {
   phoneSortMenu?: { field: string; dir: 'asc' | 'desc'; columns: ColumnDef<Row>[] };
   /** Priority of the selected fields on a labelled phone card. Other selected fields follow. */
   phoneOrder?: readonly string[];
+  /** ListViewDef.phoneCompact: a labelled card of 2 or 3 lines. */
+  phoneCompact?: boolean;
   /** Preserve the metadata of a document when the panel reduces the space for columns. */
   documentPanel?: boolean;
   columns: ColumnDef<Row>[];
@@ -120,7 +122,8 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
   // activity clock), only a star or a drag handle is not said
   const said = (c: ColumnDef<Row>, i: number) =>
     i > 0 && c.widget !== 'star' && c.widget !== 'handle' && (phone || (p.documentPanel && ['activity', 'date', 'avatar'].includes(c.widget)) || (columnPriority(c, i) <= 2 && c.widget !== 'activity'));
-  const candidates = narrow ? ordered.filter((c) => c !== partner && !(c.narrowHide && c !== ordered[0])) : ordered;
+  const drawable = ordered.filter((c) => !c.hideEmpty || showStubs() || p.rows.length === 0 || p.rows.some((r) => c.value(r) !== null));
+  const candidates = narrow ? drawable.filter((c) => c !== partner && !(c.narrowHide && c !== ordered[0])) : drawable;
   // G1: the columns that fit the room the table really has (views/list/fit.ts); money, the status and the name
   // stay longest. Not on the phone cards (one card per record) nor in the replica build (the reference's widths).
   const fitting = !cards && !showStubs();
@@ -278,7 +281,7 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
       </button>
     );
     const tr = (
-      <tr key={id} className="o-list__row" data-labelled={priority ? true : undefined} aria-selected={sel} tabIndex={0} onClick={() => p.onOpen(id, r)} onKeyDown={(e) => rowKey(e, id, r)}>
+      <tr key={id} className="o-list__row" data-labelled={priority ? true : undefined} data-compact={(priority && p.phoneCompact) || undefined} aria-selected={sel} tabIndex={0} onClick={() => p.onOpen(id, r)} onKeyDown={(e) => rowKey(e, id, r)}>
         <td className="o-list__check" onClick={(e) => e.stopPropagation()}>
           <label className="o-list__select"><input type="checkbox" className="o-check" aria-label={t('list.selectRow')} checked={sel} onChange={() => p.onSelect(id)} /></label>
         </td>
@@ -289,14 +292,14 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
           const words = withUnit ? c.unitText?.(r) : null;
           const names = c.id === 'assignees' && typeof value === 'string' ? value.split(', ') : [];
           return (
-            <td className="o-list__field" key={c.id} data-col={c.id} data-tabular={tabular(c)} data-danger={c.danger?.(r) || undefined} data-info={c.info?.(r) || undefined} data-strong={!ci || c.emphasis || undefined}>
+            <td className="o-list__field" key={c.id} data-col={c.id} data-tabular={tabular(c)} data-danger={c.danger?.(r) || undefined} data-info={c.info?.(r) || undefined} data-strong={!ci || c.emphasis || undefined} data-lead={(p.phoneCompact && isLead(c, ci)) || undefined}>
               {!ci && expand && (
                 <button type="button" className="o-list__expand" aria-expanded={isExpanded} aria-label={label(expand.labelKey)}
                   onClick={e => { e.stopPropagation(); p.onToggleRow?.(id); }}>
                   <ChevronIcon className={isExpanded ? 'o-list__caret o-list__caret--open' : 'o-list__caret'} />
                 </button>
               )}
-              {ci > 0 && <span className="o-list__term">{label(c.labelKey)}</span>}
+              {ci > 0 && <span className="o-list__term" data-quiet={(p.phoneCompact && speaksForItself(c, ci)) || undefined}>{label(c.labelKey)}</span>}
               <span className="o-list__value" dir={c.id === 'code' || (withUnit && !words) ? 'ltr' : undefined}>
                 {value == null || value === '' ? '—' : names.length > 1 ? <bdi title={String(value)}>{t('remainingNames', { name: names[0], n: names.length - 1 })}</bdi> : words ? <bdi>{words}</bdi> : <Cell col={c} row={r} />}
                 {withUnit && !words && <> <Cell col={unit} row={r} /></>}

@@ -89,6 +89,7 @@ export const RECEPTIONS_LIST = defineList({
   op: receiptsList,
   key: 'inventaire.receptions.list',
   phoneOrder: ['contact', 'reference', 'date', 'status'],
+  phoneCompact: true,
   rowId: (r: ReceiptRow) => r.id,
   columns: [
     { id: 'priority', labelKey: p('columns.priority'), widget: 'star', value: () => null, width: 31, stub: true },
@@ -632,6 +633,7 @@ export const RECEPTION_FORM: FormDef<Receipt, ReceiptDraft, ReceiptLineDraft> = 
         id: 'product',
         labelKey: p('lines.product'),
         widget: 'many2one',
+        wrap: true,
         source: itemSource,
         get: (l) => l.item,
         // a new item: its base unit (unitId null = base unit for receipts.draft / update)
