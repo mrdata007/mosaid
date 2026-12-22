@@ -164,9 +164,13 @@ describe('from invoice to refund', () => {
     await expectLedgerClean(t, c.as('owner'));
     // The weekly finance letter counts it in the money that went out that week, and in no other week.
     await admin('INSERT INTO finance_agent_settings (company_id) VALUES ($1)', [c.co.companyId]);
-    const out = async (from: string, to: string) => (await admin<{ v: number }>(
-      `SELECT (finance._compute_letter_sections(s.company_id, $2::date, $3::date, s) #>> '{cash_flow,outTotalCentimes}')::int AS v FROM finance_agent_settings s WHERE s.company_id = $1`,
-      [c.co.companyId, from, to]))[0]!.v;
+    const out = (from: string, to: string) => t.asAdmin(async (q) => {
+      await q(`SELECT set_config('app.company_id', $1, true), set_config('app.user_id', $2, true), set_config('app.device_id', '', true)`, [c.co.companyId, c.co.userIds.owner]);
+      const [letter] = await q<{ v: number }>(
+        `SELECT (finance._compute_letter_sections(s.company_id, $2::date, $3::date, s) #>> '{cash_flow,outTotalCentimes}')::int AS v FROM finance_agent_settings s WHERE s.company_id = $1`,
+        [c.co.companyId, from, to]);
+      return letter!.v;
+    });
     expect([await out('2025-03-31', '2025-04-06'), await out('2025-04-07', '2025-04-13'), await out('2025-04-14', '2025-04-20')]).toEqual([0, 120000, 0]);
   });
 
