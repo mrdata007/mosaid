@@ -655,6 +655,26 @@ describe('V5 screens', () => {
     // a text line (no item) never carries a stock return
     const textLine = { ...l1!, itemId: null };
     expect(creditPlan({ ...inv, lines: [textLine] }, { [textLine.lineId]: { qty: '1', returnTo: 'stock' } })).toEqual({ lines: [{ invoiceLineId: textLine.lineId, qty: 1 }] });
+    // F18 (1604): neither does a service
+    const service = { ...l1!, isService: true };
+    expect(creditPlan({ ...inv, lines: [service] }, { [service.lineId]: { qty: '1', returnTo: 'stock' } })).toEqual({ lines: [{ invoiceLineId: service.lineId, qty: 1 }] });
+  });
+
+  it('F18: the credit note asks no return place for a service, only for the goods', async () => {
+    const { user, inv, calls } = renderAt(`/a/ventes/factures/${FORM_INVOICES.posted}`, { invoicing: { live: true } });
+    const rec = inv.invoices.get(FORM_INVOICES.posted)!;
+    const [goods, service] = rec.lines;
+    rec.lines = rec.lines.map((l) => (l.lineId === service!.lineId ? { ...l, isService: true } : l));
+    await user.click(await screen.findByRole('button', { name: 'Avoir' }));
+    const dlg = screen.getByRole('dialog', { name: 'Avoir' });
+    expect(within(dlg).getAllByRole('textbox', { name: /Quantité à créditer/ })).toHaveLength(rec.lines.length);
+    const places = within(dlg).getAllByRole('combobox', { name: /Retour en stock/ });
+    expect(places.map((x) => x.getAttribute('aria-label'))).toEqual([expect.stringContaining(goods!.description)]);
+    await user.selectOptions(places[0]!, 'stock');
+    await user.click(within(dlg).getByRole('button', { name: 'Extourner' }));
+    await waitFor(() => expect(calls('credit_notes.create')).toHaveLength(1));
+    const sent = calls('credit_notes.create')[0]!.input as { lines: { invoiceLineId: string; returnTo?: string }[] };
+    expect(sent.lines.map((l) => [l.invoiceLineId, l.returnTo])).toEqual([[goods!.lineId, 'stock'], [service!.lineId, undefined]]);
   });
 
   it('N3: the dialog sends the lowered quantity and the stock return; a wrong quantity is said and nothing is sent', async () => {

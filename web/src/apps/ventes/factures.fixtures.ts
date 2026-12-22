@@ -484,7 +484,7 @@ export function invoicingServer(orders: OrdersState, opts: InvoicingOptions = {}
     if (opts.missingMentions?.[inv.customerId]?.length) return fail(400, 'missing_mentions');
     if (inv.lines.some((line) => line.vatRateBp === 0 && !line.vatExemptionArticle && !line.vatOutOfScope)) return fail(400, 'vat_exemption_required');
     // 0077: only a counter-sale item line (no order line, no note) ships at post and needs a location
-    if (!i.deliverLocationId && inv.lines.some((l) => l.itemId && !l.salesOrderLineId && !l.deliveryNoteLineId)) return fail(400, 'delivery_required');
+    if (!i.deliverLocationId && inv.lines.some((l) => l.itemId && !l.isService && !l.salesOrderLineId && !l.deliveryNoteLineId)) return fail(400, 'delivery_required');
     number += 1;
     const pay = opts.paymentsView ?? true;
     const done: DemoInvoice = {

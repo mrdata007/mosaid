@@ -561,7 +561,8 @@
     },
     "policyHelp": {
       "order": "Vous pouvez les facturer avant qu'ils ne soient livrés.",
-      "delivery": "Facturation après livraison, sur les quantités livrées, non commandées."
+      "delivery": "Facturation après livraison, sur les quantités livrées, non commandées.",
+      "service": "Un service ne se livre pas : il se facture dès la commande, jusqu'à la quantité commandée."
     },
     "smart": {
       "documents": "Documents",

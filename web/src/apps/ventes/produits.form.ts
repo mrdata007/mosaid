@@ -238,7 +238,8 @@ const fields = {
     get: (d) => d.invoicePolicy,
     set: (d, v) => ({ ...d, invoicePolicy: v === 'delivery' ? 'delivery' : 'order' }),
     // V-11: "Vous pouvez les facturer avant qu'ils ne soient livrés." under the field, italic grey
-    useHint: (d) => i18n.t(`produitForm.policyHelp.${d.invoicePolicy}`, { ns: 'ventes' }),
+    // 1604: a service is never delivered: whatever the policy, it is invoiced as soon as the order exists
+    useHint: (d) => i18n.t(`produitForm.policyHelp.${d.itemType === 'service' ? 'service' : d.invoicePolicy}`, { ns: 'ventes' }),
     hintStyle: 'note',
   } satisfies F,
   unit: { id: 'unit', labelKey: f('unit'), widget: 'many2one', required: true, source: unitSource, readOnly: hasStockMovements, hintAlways: true, useHint: (_d, r) => hasStockMovements(r) ? i18n.t('produitForm.unitLocked', { ns: 'ventes' }) : null, get: (d) => d.unit, set: (d, v) => ({ ...d, unit: (v as Option | null) ?? null }) } satisfies F,

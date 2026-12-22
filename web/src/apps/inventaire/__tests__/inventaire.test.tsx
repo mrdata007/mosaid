@@ -1205,6 +1205,18 @@ describe('W3-D: multi-store BL, multi-line transfers, per-store stock, reorder o
     expect(screen.queryByRole('combobox', { name: "Emplacement d'origine" })).toBeNull();
   });
 
+  it('F18 (1604): a service on a draft BL is not said missing from the store; the goods still are', async () => {
+    const draft = demoDeliveries().find((n) => n.id === INV_DELIVERIES.draft)!;
+    const [goods, service] = draft.lines;
+    const stock = (qtyBase: string) => fixture(stockByLocation, [{ itemId: goods!.itemId, locationId: locId(1), locationName: 'Dépôt principal', locationKind: 'warehouse' as const, isDefault: true, active: true, qtyBase, valueCentimes: null, unitCostCentimes: null }]);
+    const note = { ...draft, lines: [goods!, { ...service!, isService: true }] };
+    renderAt(`/a/inventaire/livraisons/${INV_DELIVERIES.draft}`, { overrides: [fixture(deliveriesGet, note), stock(goods!.qty)] });
+    expect(await screen.findByText('Stock disponible dans cet emplacement.')).toBeInTheDocument();
+    cleanup();
+    renderAt(`/a/inventaire/livraisons/${INV_DELIVERIES.draft}`, { overrides: [fixture(deliveriesGet, note), stock('1.000')] });
+    expect(await screen.findByText('Stock insuffisant dans cet emplacement pour 1 article.')).toBeInTheDocument();
+  });
+
   it('F19: a draft BL never offers to add or remove a line (its save only sends the store); saving the store works', async () => {
     const { user, calls } = renderAt(`/a/inventaire/livraisons/${INV_DELIVERIES.draft}`);
     const store = await screen.findByRole('combobox', { name: "Emplacement d'origine" });

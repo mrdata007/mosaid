@@ -64,6 +64,9 @@ export function defaultLot(lots: ReturnLots[number]['lots'] | undefined): string
   return delivered.length === 1 ? delivered[0]!.batchId : '';
 }
 
+/** Whether a line has goods to put back: an item that is not a service (1604: nothing of a service was ever in stock). */
+export const canGoBack = (l: Pick<Invoice['lines'][number], 'itemId' | 'isService'>): boolean => l.itemId !== null && !l.isService;
+
 export type CreditPlan = { lines: CreditLine[] } | { error: 'nothing' | 'invalid' | 'too_much' };
 
 const round3 = (n: number) => Math.round(n * 1000) / 1000;
@@ -85,7 +88,7 @@ export function depositCredit(rec: Pick<Invoice, 'lines'>): { lines: Record<stri
 
 /**
  * The lines to credit from what was typed: a blank or 0 skips a line; more than the invoiced quantity is refused
- * here (the server also counts the earlier credit notes). A stock return is only sent for an item line.
+ * here (the server also counts the earlier credit notes). A stock return is only sent for a line that has goods (canGoBack).
  */
 export function creditPlan(rec: Invoice, edits: Readonly<Record<string, CreditEdit>>): CreditPlan {
   const lines: CreditLine[] = [];
@@ -99,7 +102,7 @@ export function creditPlan(rec: Invoice, edits: Readonly<Record<string, CreditEd
     const q = round3(qty);
     if (q === 0) continue;
     if (q > round3(Number(l.qty))) return { error: 'too_much' };
-    const back = l.itemId && e.returnTo !== 'none';
+    const back = canGoBack(l) && e.returnTo !== 'none';
     lines.push({ invoiceLineId: l.lineId, qty: q, ...(back ? { returnTo: e.returnTo as 'stock' | 'damaged' } : {}), ...(back && e.batchId ? { batchId: e.batchId } : {}) });
   }
   return lines.length === 0 ? { error: 'nothing' } : { lines };
@@ -139,7 +142,7 @@ export function CreditNoteDialog({ rec, onClose }: { rec: Invoice; onClose: () =
   const sent = useRef<{ clientEventId: string; invoiceId: string; lines: CreditLine[]; date: null } | null>(null);
   const [edits, setEdits] = useState(() => defaultEdits(rec));
   // EPI-004: the lots of the lot-tracked lines (a failure only hides the lot choice: the database then uses the delivered lots)
-  const lotsQ = useOp(creditNotesReturnLots, { invoiceId: rec.id }, { enabled: rec.lines.some((l) => l.itemId) });
+  const lotsQ = useOp(creditNotesReturnLots, { invoiceId: rec.id }, { enabled: rec.lines.some(canGoBack) });
   const lotsByLine = new Map((lotsQ.data ?? []).map((x) => [x.invoiceLineId, x.lots]));
   // the request is fixed from the first click on (a retry sends the same one): the lines stop being editable
   const [fixed, setFixed] = useState(false);
@@ -294,7 +297,7 @@ function CreditRow({
         disabled={disabled}
         onChange={(e) => onChange({ ...edit, qty: e.target.value })}
       />
-      {line.itemId && (
+      {canGoBack(line) && (
         <select
           className="o-field__input o-delivery-lines__return"
           aria-label={`${returnLabel} ${line.description}`}
@@ -309,7 +312,7 @@ function CreditRow({
           ))}
         </select>
       )}
-      {line.itemId && lots && edit.returnTo !== 'none' && (
+      {canGoBack(line) && lots && edit.returnTo !== 'none' && (
         <select
           className="o-field__input o-delivery-lines__return"
           aria-label={`${label(k('lot.label'))} ${line.description}`}
