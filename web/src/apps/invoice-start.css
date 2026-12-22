@@ -47,7 +47,12 @@
 }
 
 .o-start-number--card[data-tone="warning"] {
-  border-inline-start: 4px solid var(--o-color-badge-warning);
+  border-inline-start: 4px solid var(--o-color-warning);
+}
+
+/* above the figures of the confirmation sheet */
+.o-post-confirm > .o-start-number {
+  margin-block-end: var(--mo-s-3);
 }
 
 .o-start-number__facts {

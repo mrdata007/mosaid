@@ -45,8 +45,8 @@ interface Options extends StartNumberInit {
   live?: boolean;
   /** Answers put before the others (e.g. one refusal). */
   first?: FixtureEntry[];
-  /** An API that does not know the new read. */
-  older?: boolean;
+  /** The new read is not answered (an older API), or by `first` alone. */
+  noRead?: boolean;
 }
 
 function renderAt(path: string, opts: Options = {}) {
@@ -65,7 +65,7 @@ function renderAt(path: string, opts: Options = {}) {
     ...planFixtures(),
   ].filter((e) => !answered.has(e.op.name));
   const transport = fixtureTransport(
-    [...(opts.first ?? []), fixture(mePermissions, opts.permissions ?? ALL), ...series.entries.filter((e) => !(opts.older && e.op === companyInvoiceNumbering)), ...others],
+    [...(opts.first ?? []), fixture(mePermissions, opts.permissions ?? ALL), ...series.entries.filter((e) => !(opts.noRead && e.op === companyInvoiceNumbering)), ...others],
     {
       'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
       'POST /v1/auth/step-up': { status: 200, body: { ok: true } },
@@ -91,6 +91,10 @@ const FIXED = 'Une facture a déjà son numéro officiel : le premier numéro ne
 const setter = companySetInvoiceStartNumber.name;
 
 type User = ReturnType<typeof userEvent.setup>;
+/** The first screen of a file loads its code: slow on a busy machine. */
+const OPENS = { timeout: 15_000 };
+const settingsBlock = () => screen.findByTestId('start-number', {}, OPENS);
+const importNote = () => screen.findByTestId('start-number-after-import', {}, OPENS);
 /** Opens the dialog from `where` and types the number. */
 async function typeNumber(user: User, where: HTMLElement, number: string) {
   await user.click(within(where).getByRole('button', { name: /^(Choisir|Changer) le premier numéro$/ }));
@@ -105,7 +109,7 @@ async function choose(user: User, where: HTMLElement, number: string) {
   return dialog;
 }
 async function openSheet(user: User) {
-  await user.click(await screen.findByRole('button', { name: 'Confirmer' }));
+  await user.click(await screen.findByRole('button', { name: 'Confirmer' }, OPENS));
   return screen.findByRole('dialog', { name: 'Confirmer cette facture ?' });
 }
 
@@ -137,7 +141,7 @@ describe('the printed number and the number inside it', () => {
 describe('Comptabilité › Paramètres', () => {
   it('the owner chooses the first number next to the format, even once invoicing is live; the next number is read again', async () => {
     const { user, calls } = renderAt(SETTINGS, { highest: FA450 });
-    const block = await screen.findByTestId('start-number');
+    const block = await settingsBlock();
     // in the box of the number format, which is locked by now
     const box = block.closest<HTMLElement>('.o-settings__box')!;
     expect(within(box).getByText('Format du numéro de facture')).toBeInTheDocument();
@@ -164,13 +168,16 @@ describe('Comptabilité › Paramètres', () => {
     expect(await screen.findByText('Votre prochaine facture aura le numéro FA-2026-0463.')).toBeInTheDocument();
     expect(screen.getByTestId('start-number')).toHaveTextContent('Prochaine facture de 2026 : FA-2026-0463');
     expect(within(screen.getByTestId('start-number')).queryByRole('note')).toBeNull();
+    // the example of the locked format follows: "0001" would contradict the choice
+    expect(box).toHaveTextContent('FA-2026-0463');
+    expect(box).not.toHaveTextContent('FA-2026-0001');
     // still changeable until the first confirmed invoice
     expect(screen.getByRole('button', { name: 'Changer le premier numéro' })).toBeEnabled();
   });
 
   it('a number the imported invoices already reach is said before it is saved; the safe answer comes first', async () => {
     const { user, calls } = renderAt(SETTINGS, { highest: FA450 });
-    const dialog = await choose(user, await screen.findByTestId('start-number'), '450');
+    const dialog = await choose(user, await settingsBlock(), '450');
     const field = within(dialog).getByRole('textbox');
     expect(within(dialog).getByRole('alert')).toHaveTextContent('La facture FA-2026-0450 existe déjà dans vos factures importées. Commencez à 451 ou plus');
     // it takes the place of "Enregistrer ce numéro": a double click there never keeps the number
@@ -191,7 +198,7 @@ describe('Comptabilité › Paramètres', () => {
 
   it('the owner may still keep a lower number, as the server allows', async () => {
     const { user, calls } = renderAt(SETTINGS, { highest: FA450 });
-    const dialog = await choose(user, await screen.findByTestId('start-number'), '12');
+    const dialog = await choose(user, await settingsBlock(), '12');
     await user.click(within(dialog).getByRole('button', { name: 'Enregistrer quand même' }));
     await waitFor(() => expect(calls(setter)).toEqual([{ year: 2026, nextNumber: 12 }]));
     // the page goes on saying that numbers will be used twice
@@ -201,7 +208,7 @@ describe('Comptabilité › Paramètres', () => {
 
   it('nothing typed or not a number: said under the field, nothing sent', async () => {
     const { user, calls } = renderAt(SETTINGS);
-    const dialog = await choose(user, await screen.findByTestId('start-number'), 'FA-451');
+    const dialog = await choose(user, await settingsBlock(), 'FA-451');
     const field = within(dialog).getByRole('textbox');
     expect(field).toHaveAttribute('aria-invalid', 'true');
     expect(field).toHaveFocus();
@@ -211,7 +218,7 @@ describe('Comptabilité › Paramètres', () => {
 
   it('once an invoice has its number: said plainly, no button', async () => {
     renderAt(SETTINGS, { started: true, next: 12, highest: FA450 });
-    const block = await screen.findByTestId('start-number');
+    const block = await settingsBlock();
     expect(block).toHaveTextContent('Prochaine facture de 2026 : FA-2026-0012');
     expect(block).toHaveTextContent(FIXED);
     expect(within(block).queryByRole('button')).toBeNull();
@@ -220,14 +227,14 @@ describe('Comptabilité › Paramètres', () => {
 
   it('not the owner: sees the number, cannot choose it', async () => {
     renderAt(SETTINGS, { isOwner: false, highest: FA450 });
-    const block = await screen.findByTestId('start-number');
+    const block = await settingsBlock();
     expect(block).toHaveTextContent('Seul le propriétaire peut choisir ce numéro.');
     expect(within(block).queryByRole('button')).toBeNull();
   });
 
   it('an invoice confirmed while the number is typed: the server refuses, the dialog stays and says the number is fixed', async () => {
     const { user, calls, series } = renderAt(SETTINGS);
-    const dialog = await typeNumber(user, await screen.findByTestId('start-number'), '451');
+    const dialog = await typeNumber(user, await settingsBlock(), '451');
     series.state.started = true;
     await user.click(within(dialog).getByRole('button', { name: 'Enregistrer ce numéro' }));
     await waitFor(() => expect(within(dialog).queryByRole('textbox')).toBeNull());
@@ -241,7 +248,7 @@ describe('Comptabilité › Paramètres', () => {
 
   it('an invoice confirmed since the page was read: opening the dialog says so, it never vanishes without a word', async () => {
     const { user, series } = renderAt(SETTINGS);
-    const block = await screen.findByTestId('start-number');
+    const block = await settingsBlock();
     series.state.started = true;
     await user.click(within(block).getByRole('button', { name: 'Choisir le premier numéro' }));
     await waitFor(() => expect(within(block).queryByRole('button')).toBeNull());
@@ -252,7 +259,7 @@ describe('Comptabilité › Paramètres', () => {
     const needsPin = failure(companySetInvoiceStartNumber, 401, 'pin_required');
     const series = startNumberServer();
     const { user, calls } = renderAt(SETTINGS, { first: [needsPin, needsPin, series.entries.find((e) => e.op === companySetInvoiceStartNumber)!] });
-    const dialog = await choose(user, await screen.findByTestId('start-number'), '451');
+    const dialog = await choose(user, await settingsBlock(), '451');
     const pin = await screen.findByRole('dialog', { name: 'Confirmez avec votre code PIN' });
     await user.click(within(pin).getByRole('button', { name: 'Annuler' }));
     expect(await within(dialog).findByText("Code PIN non saisi : rien n'a changé.")).toBeInTheDocument();
@@ -267,23 +274,27 @@ describe('Comptabilité › Paramètres', () => {
 
   it('a lost connection on save keeps what was typed', async () => {
     const { user } = renderAt(SETTINGS, { first: [failure(companySetInvoiceStartNumber, 503, 'internal')] });
-    const dialog = await choose(user, await screen.findByTestId('start-number'), '451');
+    const dialog = await choose(user, await settingsBlock(), '451');
     expect(await within(dialog).findByRole('alert')).toBeInTheDocument();
     expect(within(dialog).getByRole('textbox')).toHaveValue('451');
     expect(within(dialog).getByRole('button', { name: 'Enregistrer ce numéro' })).toBeEnabled();
   });
 
-  it('the read fails: said, with a way to ask again', async () => {
-    const { user } = renderAt(SETTINGS, { first: [failure(companyInvoiceNumbering, 400, 'internal')] });
-    const alert = (await screen.findByText("Le numéro de la prochaine facture n'a pas pu être lu.")).closest<HTMLElement>('[role="alert"]')!;
+  it('the read fails: said, with a way to ask again; the rest of the page works', async () => {
+    let down = true;
+    const read = startNumberServer().entries.find((e) => e.op === companyInvoiceNumbering)!;
+    const { user } = renderAt(SETTINGS, { noRead: true, first: [{ op: companyInvoiceNumbering, answer: (i) => (down ? { status: 400, body: { code: 'internal' } } : read.answer(i)) }] });
+    const alert = (await screen.findByText("Le numéro de la prochaine facture n'a pas pu être lu.", {}, OPENS)).closest<HTMLElement>('[role="alert"]')!;
+    expect(screen.getByText('Format du numéro de facture')).toBeInTheDocument();
+    down = false;
     await user.click(within(alert).getByRole('button', { name: 'Réessayer' }));
-    expect(await screen.findByTestId('start-number')).toBeInTheDocument();
+    expect(await settingsBlock()).toHaveTextContent('Prochaine facture de 2026 : FA-2026-0001');
   });
 
   it('an API without the new read: the page is as before', async () => {
-    const { calls } = renderAt(SETTINGS, { older: true });
-    expect(await screen.findByText('Format du numéro de facture')).toBeInTheDocument();
-    await waitFor(() => expect(calls(companyInvoiceNumbering.name)).toHaveLength(1));
+    const { calls } = renderAt(SETTINGS, { noRead: true });
+    expect(await screen.findByText('Format du numéro de facture', {}, OPENS)).toBeInTheDocument();
+    await waitFor(() => expect(calls(companyInvoiceNumbering.name)).not.toHaveLength(0));
     expect(screen.queryByTestId('start-number')).toBeNull();
     expect(screen.queryByRole('alert')).toBeNull();
   });
@@ -292,7 +303,7 @@ describe('Comptabilité › Paramètres', () => {
 describe('the end of the unpaid customer invoices import', () => {
   it('says that the next invoice would reuse a number, and the owner chooses from there', async () => {
     const { user, calls } = renderAt(IMPORT_END, { highest: FA450 });
-    const note = await screen.findByTestId('start-number-after-import');
+    const note = await importNote();
     expect(note).toHaveTextContent('Le plus haut numéro importé est FA-2026-0450, mais votre prochaine facture aurait le numéro FA-2026-0001.');
     await choose(user, note, '451');
     await waitFor(() => expect(calls(setter)).toEqual([{ year: 2026, nextNumber: 451 }]));
@@ -301,21 +312,21 @@ describe('the end of the unpaid customer invoices import', () => {
 
   it('asks even when no imported number is higher (the last invoices may all be paid)', async () => {
     renderAt(IMPORT_END);
-    const note = await screen.findByTestId('start-number-after-import');
+    const note = await importNote();
     expect(note).toHaveTextContent('Votre prochaine facture aura le numéro FA-2026-0001. Vérifiez qu\'il suit la toute dernière facture de votre ancien logiciel, même déjà payée.');
     expect(within(note).getByRole('button', { name: 'Choisir le premier numéro' })).toBeEnabled();
   });
 
   it('someone else than the owner is told to ask the owner', async () => {
     renderAt(IMPORT_END, { isOwner: false, counter: false, highest: FA450 });
-    const note = await screen.findByTestId('start-number-after-import');
+    const note = await importNote();
     expect(note).toHaveTextContent('Demandez au propriétaire de le faire dans Comptabilité › Paramètres');
     expect(within(note).queryByRole('button')).toBeNull();
   });
 
   it('nothing once an invoice has its number', async () => {
     const { calls } = renderAt(IMPORT_END, { started: true, highest: FA450 });
-    expect(await screen.findByText(/Import terminé/)).toBeInTheDocument();
+    expect(await screen.findByText(/Import terminé/, {}, OPENS)).toBeInTheDocument();
     await waitFor(() => expect(calls(companyInvoiceNumbering.name)).toHaveLength(1));
     expect(screen.queryByTestId('start-number-after-import')).toBeNull();
   });
@@ -410,7 +421,7 @@ describe('in Arabic', () => {
     await setLanguage('ar', document, '');
     expect(i18n.dir()).toBe('rtl');
     const { user, calls } = renderAt(SETTINGS, { highest: FA450 });
-    const block = await screen.findByTestId('start-number');
+    const block = await settingsBlock();
     expect(block).toHaveTextContent('الفاتورة القادمة لسنة 2026: FA-2026-0001');
     for (const n of within(block).getAllByText(/^FA-2026-\d{4}$/)) expect(n).toHaveAttribute('dir', 'ltr');
     await user.click(within(block).getByRole('button', { name: 'اختيار رقم أول فاتورة' }));

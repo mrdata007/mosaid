@@ -15,7 +15,7 @@
 // 2026-12-22: under the number format, the number of the next invoice and the owner's way to choose the first one
 // (company.set_invoice_start_number, 1162: possible until an invoice has its number, also once invoicing is live).
 // Every other box of C-60 is a stub of the replica build (no such setting in the database).
-import { companySetCostBasis, companySetInvoiceNumberFormat, companySetInvoicingLive, meCompany, vatRates, type OpOutput } from '@erp/contract';
+import { companyInvoiceNumbering, companySetCostBasis, companySetInvoiceNumberFormat, companySetInvoicingLive, meCompany, vatRates, type OpOutput } from '@erp/contract';
 import { createElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useOp } from '../../api/query';
@@ -166,11 +166,13 @@ export const PARAMETRES: SettingsDef = {
       const basisBlock = costBasisBlock(q.data, t);
       const formatLocked = Boolean(q.data?.invoicingLive);
       const formatBlock = formatLocked ? { message: t('parametres.errors.format_locked') } : undefined;
+      // a locked format is shown on the next invoice's number: "0001" would contradict the first number just chosen
+      const series = useOp(companyInvoiceNumbering, {}).data;
       return {
         data: q.data ? { invoicingLive: q.data.invoicingLive } : undefined,
         strings: q.data
           ? {
-              numberFormat: formatLocked ? formatNumberPreview(q.data.invoiceNumberFormat) : q.data.invoiceNumberFormat,
+              numberFormat: formatLocked ? printedNumber(q.data.invoiceNumberFormat, series?.year ?? 2026, series?.nextNumber ?? 1) : q.data.invoiceNumberFormat,
               costBasis: q.data.costBasis,
             }
           : undefined,
