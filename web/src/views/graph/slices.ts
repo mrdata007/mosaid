@@ -30,7 +30,8 @@ export function sliceColours(count: number, read: (name: string) => string): str
   const page = read('--o-color-surface');
   const ink = read('--o-color-text');
   return Array.from({ length: count }, (_, slice) => {
-    // the last slice touches the first: a 31st one takes the next colour instead of the first again
+    // the last slice touches the first: a 31st one takes the next colour instead of the first again. Past 30 slices the
+    // colours come back, so two entries of the legend can share one
     const i = slice > 0 && slice === count - 1 && slice % CYCLE === 0 ? slice + 1 : slice;
     const hue = i % HUES.length;
     const tint = TINTS[(HUES[hue]![1] + Math.floor(i / HUES.length)) % TINTS.length]!;

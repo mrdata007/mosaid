@@ -40,7 +40,8 @@ export function groupLabel(def: GroupedList, groupBy: string | null, g: Group): 
 
 /**
  * The group-by of the groups on screen. While another grouping loads, the last answer stays (keepPrevious): its groups are
- * still those of the previous group-by, and are named by it.
+ * still those of the previous group-by, and are named by it. (State set while rendering: React's own pattern for a value
+ * kept from an earlier render; it stops as soon as both are equal.)
  */
 export function useShownGroupBy(groupBy: string | null, answer: { isSuccess: boolean; isPlaceholderData: boolean }): string | null {
   const [shown, setShown] = useState(groupBy);
