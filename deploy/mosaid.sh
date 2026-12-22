@@ -6,7 +6,7 @@
 #   deploy/mosaid.sh roles     create the missing NOLOGIN roles (deploy/roles.sql); `up` and `restart` do it first
 #   deploy/mosaid.sh stop      stop the containers (data volumes are kept)
 #   deploy/mosaid.sh ps|logs [service]
-#   deploy/mosaid.sh smoke     check the live site from this machine (deploy/scripts/smoke.sh)
+#   deploy/mosaid.sh smoke     check the live site from this machine (deploy/scripts/smoke.sh), and that database JIT is off
 #   deploy/mosaid.sh backup    nightly backup (database dump + Drive copy -> backup box)
 #   deploy/mosaid.sh n8n-backup   encrypted copy of n8n's data volume only (also part of `backup`; n8n is paused a few seconds)
 #   deploy/mosaid.sh n8n-check-walls   from inside n8n: what it must NOT reach (real ports, the host, metadata) and the internet control
@@ -114,6 +114,20 @@ start_stack() {
     "${COMPOSE[@]}" logs --no-log-prefix --tail=15 admin-api >&2 || true
     return 1
   fi
+}
+
+# Database JIT must be off (docker-compose.prod.yml, `command` of db: why). Asked as the API's own login, so a setting put on
+# the database or on that login is seen too.
+check_jit() {
+  local jit
+  if [[ -z "$("${COMPOSE[@]}" ps -q db 2>/dev/null)" ]]; then
+    echo "  skip  database JIT: the database does not run on this machine"
+    return 0
+  fi
+  jit="$("${COMPOSE[@]}" exec -T db psql -X -tA -h 127.0.0.1 -U erp_api -d erp -c 'SHOW jit' 2>&1 | tr -d '\r')" || true
+  if [[ "$jit" == off ]]; then echo "  ok    database JIT is off for the API's login"; return 0; fi
+  echo "  FAIL  database JIT is [$jit] for the API's login, want off: sales orders take seconds to open"
+  return 1
 }
 
 # 0206: each server job leaves a heartbeat in the database (staff.record_heartbeat, migration login)
@@ -321,7 +335,12 @@ case "$cmd" in
   ps) "${COMPOSE[@]}" ps "$@" ;;
   logs) "${COMPOSE[@]}" logs --tail=200 "$@" ;;
   config) "${COMPOSE[@]}" config "$@" ;;
-  smoke) MOSAID_ENV_FILE="$MOSAID_ENV_FILE" "$HERE/scripts/smoke.sh" ;;
+  smoke)
+    rc=0
+    MOSAID_ENV_FILE="$MOSAID_ENV_FILE" "${MOSAID_SMOKE_SCRIPT:-$HERE/scripts/smoke.sh}" || rc=$?
+    check_jit || rc=1   # last: the deploy log keeps only the end of this output (`smoke | tail -25`)
+    exit "$rc"
+    ;;
   backup) with_beat backup backup_all ;;
   n8n-backup) n8n_backup ;;
   n8n-firewall) "$HERE/scripts/n8n-firewall.sh" "$@" ;;

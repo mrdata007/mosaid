@@ -143,7 +143,7 @@ echo "  erp_portal exists (login, nobypassrls), SET ROLE app_portal + portal.com
 step "3. smoke test through Caddy"
 "$DEPLOY/mosaid.sh" issue-register publish
 "${DC[@]}" run --rm -T ops /srv/deploy/issue-register-health.sh check active
-SMOKE_RESOLVE=127.0.0.1 SMOKE_INSECURE=1 "$HERE/smoke.sh"
+SMOKE_RESOLVE=127.0.0.1 SMOKE_INSECURE=1 "$DEPLOY/mosaid.sh" smoke
 
 step "3b. admin dashboard: staff account (server command) + login through Caddy"
 sheet="$("$DEPLOY/mosaid.sh" staff create --email localtest@example.invalid --name "Local test" --role admin)"

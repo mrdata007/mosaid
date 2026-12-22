@@ -51,6 +51,11 @@ x-hardening: &hardening
 services:
   db:
     image: *image_postgres
+    # JIT off for every session. The planner takes each set-returning app.* function for 1 000 rows, so its cost estimate is
+    # huge and PostgreSQL compiled ~300 functions to open ONE sales order (4-17 s; under 1 s without). Set here and not in a
+    # migration: ALTER DATABASE / ALTER ROLE settings are not in our pg_dump backups, so a restored server would have JIT
+    # back on with the migration marked as applied. Checked after each deploy by `deploy/mosaid.sh smoke`.
+    command: ["postgres", "-c", "jit=off"]
     restart: unless-stopped
     <<: *hardening
     # The postgres entrypoint starts as root, fixes the data folder owner, then drops to `postgres`.
