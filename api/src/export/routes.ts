@@ -22,7 +22,9 @@ import { sessionToken, type WebCookies } from '../http.js';
 import { accountantRights, accountantSheets } from './accountant.js';
 import { csv } from './csv.js';
 import { lists } from './lists/index.js';
-import { reportPdf, type Stamp } from './pdf.js';
+import type { FileStore } from '../files/store.js';
+import { readLetterhead } from '../pdf/letterhead-load.js';
+import { onLetterhead, reportPdf, type Stamp } from './pdf.js';
 import { counted, MAX_ROWS, pages, read, tooLarge } from './read.js';
 import { pick, reportData, reportOps, titles } from './reports.js';
 import { workbook } from './xlsx.js';
@@ -54,7 +56,7 @@ const inputs = {
 };
 type Kind = keyof typeof inputs;
 type Input = z.output<(typeof inputs)[Kind]>;
-type Deps = ExecDeps & { cookies: WebCookies };
+type Deps = ExecDeps & { cookies: WebCookies; files: FileStore };
 
 async function header(conn: DbConn, when: Date): Promise<Stamp> {
   // Only the report masthead. All financial data goes through the registered ops.
@@ -171,7 +173,10 @@ export function registerExportRoutes(app: FastifyInstance, deps: Deps) {
           const data = await reportData(tx, input.report, input.params, input.lang, stamp.today);
           count.rows = data.rows.length;
           if (count.rows > MAX_ROWS) tooLarge();
-          if (input.format === 'pdf') return reportPdf(data, input.report, input.lang, stamp);
+          if (input.format === 'pdf') {
+            const paper = onLetterhead(input.report) ? (await conn.query<{ v: Parameters<typeof readLetterhead>[1] }>('SELECT app.company_letterhead() AS v'))[0]?.v : null;
+            return reportPdf(data, input.report, input.lang, stamp, await readLetterhead(deps.files, paper));
+          }
           const noteRows = (data.notes ?? []).map((note) => ({ [data.columns[0]!.id]: note }));
           return workbook(
             [

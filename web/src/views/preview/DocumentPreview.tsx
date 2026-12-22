@@ -5,11 +5,12 @@
 // no number, as its PDF does. J12 was never captured: this page is Mosaid's own layout (no gate 1 / 2).
 // The views catalogue first (i18n/index.ts): this engine's chunk loads it.
 import '../../i18n/ns/views';
-import { CANCELLED_MARK, companyPreviewLegal, DRAFT_MARK, meCompany, partyOf } from '@erp/contract';
+import { CANCELLED_MARK, companyLetterheadGet, companyPreviewLegal, DRAFT_MARK, meCompany, partyOf } from '@erp/contract';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useLocation } from 'react-router';
 import { useOp } from '../../api/query';
+import { apiBase } from '../../api/transport';
 import { useSession } from '../../auth/session';
 import { Money } from '../../i18n/Money';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
@@ -74,6 +75,10 @@ function PreviewBody({ form, rec, formPath }: { form: AnyForm; rec: unknown; for
     { kind, partnerId, invoiceId },
     { enabled: true, retry: false },
   );
+  // 1605: the company's letterhead. The page here is one long sheet: the picture's header on top, its footer band with the
+  // legal mentions at the end. No answer (an error, an older server): the plain page.
+  const letterheadId = useOp(companyLetterheadGet, {}, { retry: false }).data?.fileId ?? null;
+  const paper = letterheadId ? { backgroundImage: `url("${apiBase()}/v1/files/${letterheadId}")` } : undefined;
   const seller = legal.data?.seller ?? null;
   const partner = legal.data?.partner ?? null;
   const sellerFallback = legal.data?.companyName || company.data?.name || '';
@@ -138,6 +143,19 @@ function PreviewBody({ form, rec, formPath }: { form: AnyForm; rec: unknown; for
     }
   }
 
+  const sellerBlock = (
+    <>
+      <p className="o-portal__company">{sellerParty.name}</p>
+      {sellerParty.lines.length > 0 && (
+        <div className="o-portal__legal" data-testid="preview-seller-legal">
+          {sellerParty.lines.map((line, idx) => (
+            <p key={idx}><bdi>{line}</bdi></p>
+          ))}
+        </div>
+      )}
+    </>
+  );
+
   return (
     <div className="o-preview-bg">
       <p className="o-form-banner o-preview__banner" role="status" data-tone="info">
@@ -186,20 +204,14 @@ function PreviewBody({ form, rec, formPath }: { form: AnyForm; rec: unknown; for
             </div>
           )}
         </aside>
-        <article className="o-portal__doc" aria-label={t('preview.document')}>
+        <article className="o-portal__doc" aria-label={t('preview.document')} data-letterhead={paper ? '' : undefined}>
+          {paper && <div className="o-portal__paper-top" style={paper} data-testid="preview-letterhead" />}
           {mark && (
             <p className="o-portal__mark" role="note" data-mark={mark}>
               {mark === 'draft' ? DRAFT_MARK : CANCELLED_MARK}
             </p>
           )}
-          <p className="o-portal__company">{sellerParty.name}</p>
-          {sellerParty.lines.length > 0 && (
-            <div className="o-portal__legal" data-testid="preview-seller-legal">
-              {sellerParty.lines.map((line, idx) => (
-                <p key={idx}><bdi>{line}</bdi></p>
-              ))}
-            </div>
-          )}
+          {!paper && sellerBlock}
           <h1 className="o-portal__title">{number ? <>{doc} <bdi className="o-portal__number">{number}</bdi></> : doc}</h1>
           <dl className="o-portal__info">
             <div>
@@ -287,6 +299,7 @@ function PreviewBody({ form, rec, formPath }: { form: AnyForm; rec: unknown; for
               </div>
             ))}
           </dl>
+          {paper && <div className="o-portal__paper-foot" style={paper}>{sellerBlock}</div>}
         </article>
       </div>
     </div>

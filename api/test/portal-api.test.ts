@@ -5,6 +5,7 @@ import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
+import { LETTERHEAD_PATH } from '@erp/contract';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Role } from '../../db/src/seed.js';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
@@ -18,6 +19,7 @@ import { diskStore } from '../src/files/store.js';
 import { recordingMailer } from '../src/mail/mailer.js';
 import { buildServer } from '../src/server.js';
 import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
+import { a4Png } from './letterhead-pictures.js';
 
 const PORTAL_ORIGIN = 'https://portail.mosaid.ma';
 const PORTAL_HEADERS = { origin: PORTAL_ORIGIN, 'x-mosaid-portal': '1' };
@@ -303,6 +305,7 @@ describe('W5-7 Portal HTTP API security & flows', () => {
     expect(pdf1.headers['content-type']).toBe('application/pdf');
     expect(pdf1.headers['content-security-policy']).toContain('sandbox');
     expect(pdf1.rawPayload.subarray(0, 5).toString('utf8')).toBe('%PDF-');
+    expect(pdf1.rawPayload.includes('/Subtype /Image')).toBe(false); // no letterhead yet (1605)
 
     const pdf2 = await app.inject({
       method: 'GET',
@@ -403,6 +406,14 @@ describe('W5-7 Portal HTTP API security & flows', () => {
     expect(dl.headers['content-type']).toContain('application/pdf');
     expect(dl.headers['content-disposition']).toContain('attachment');
     expect(dl.rawPayload.toString('utf8')).toBe('Bon de garantie officiel - Client API');
+
+    // 1605: the customer's own download of the invoice is on the company's letterhead, once it has one
+    const set = await app.inject({
+      method: 'POST', url: `${LETTERHEAD_PATH}?id=${randomUUID()}`, headers: { ...bearer(tokenFor('owner')), 'content-type': 'application/octet-stream' }, payload: a4Png(),
+    });
+    expect(set.statusCode).toBe(200);
+    const headed = await app.inject({ method: 'GET', url: `/v1/portal/invoices/${invoiceId}/pdf`, headers: { cookie: ck.pair, origin: PORTAL_ORIGIN } });
+    expect([headed.statusCode, headed.rawPayload.includes('/Subtype /Image')]).toEqual([200, true]);
   });
 
   it('company-copy policy classifies all new public portal tables cleanly', async () => {

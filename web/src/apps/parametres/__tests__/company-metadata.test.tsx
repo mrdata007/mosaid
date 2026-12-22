@@ -1,4 +1,4 @@
-import { companyIndustryGet, companyOnboardingGet, companySetOnboarding, meCompany, mePermissions } from '@erp/contract';
+import { companyIndustryGet, companyLetterheadGet, companyOnboardingGet, companySetOnboarding, meCompany, mePermissions } from '@erp/contract';
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -27,6 +27,7 @@ describe('CompanyMetadata cache invalidation (BUG-019)', () => {
         fixture(mePermissions, ['company.edit']),
         ...companyServer({ isOwner: true }),
         fixture(companyIndustryGet, () => ({ industries: [], primary: null, detail: null, suggested: null })),
+        fixture(companyLetterheadGet, { fileId: null }),
         fixture(companyOnboardingGet, () => ({ logoFileId: null, vatLabel })),
         fixture(companySetOnboarding, (input) => {
           const next = input as { vatLabel?: string | null };
@@ -90,6 +91,7 @@ describe('CompanyMetadata: replacing the company logo', () => {
         fixture(mePermissions, ['company.edit']),
         ...companyServer({ isOwner: true }),
         fixture(companyIndustryGet, () => ({ industries: [], primary: null, detail: null, suggested: null })),
+        fixture(companyLetterheadGet, { fileId: null }),
         fixture(companyOnboardingGet, () => ({ logoFileId, vatLabel: null })),
         fixture(companySetOnboarding, (input) => {
           sent.push(input);

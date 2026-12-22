@@ -9,6 +9,7 @@
 import { CANCELLED_MARK } from '@erp/contract';
 import PDFDocument from 'pdfkit';
 import { heightOf as arHeight, hasArabic, text as arText } from './arabic.js';
+import { LETTERHEAD_PAGE_NUMBER, LETTERHEAD_SAFE, pageMargins, useLetterhead, type Letterhead } from './letterhead.js';
 import { CURRENCY_LABEL, money, qtyFr, type PdfParty } from './render.js';
 
 /** The working-copy mark (Verdict MP1 ruling 4): a bordereau printed before the filing. */
@@ -47,6 +48,8 @@ export interface BordereauDoc {
   groups: BordereauGroup[];
   total: BordereauFigures;
   creationDate: Date;
+  /** 1605: the company's letterhead picture, or none. */
+  letterhead?: Letterhead | null;
 }
 
 const NONE = '—';
@@ -62,7 +65,7 @@ export function renderBordereau(d: BordereauDoc): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({
       size: 'A4',
-      margin: 40,
+      ...pageMargins(d.letterhead, 40),
       compress: false,
       bufferPages: true,
       info: { Title: `Bordereau des prix ${d.reference}`, Producer: 'Mosaid', Creator: 'Mosaid', CreationDate: d.creationDate },
@@ -74,19 +77,24 @@ export function renderBordereau(d: BordereauDoc): Promise<Buffer> {
 
     const W = doc.page.width;
     const H = doc.page.height;
-    const BOTTOM = H - 60;
+    const lh = d.letterhead ?? null;
+    useLetterhead(doc, lh, d.company);
+    const TOP = lh ? LETTERHEAD_SAFE.top : 40;
+    const BOTTOM = H - (lh ? LETTERHEAD_SAFE.bottom : 60);
     // Columns: N°, Désignation, Unité, Quantité, Prix unitaire HT, Montant HT.
     const xs = [40, 80, 290, 335, 395, 470];
     const ws = [36, 206, 42, 56, 72, W - 40 - 470];
     const head = ['N°', 'Désignation', 'Unité', 'Quantité', 'P.U. HT', 'Montant HT'];
 
     // Header (first page): our company left, title + reference + buyer right.
-    doc.font('Helvetica-Bold').fontSize(12);
-    arText(doc, d.company.name, 40, 40, { width: 250 });
-    doc.font('Helvetica').fontSize(8);
-    for (const l of d.company.lines) arText(doc, l, undefined, undefined, { width: 250 });
-    const leftEnd = doc.y;
-    doc.font('Helvetica-Bold').fontSize(14).text('Bordereau des prix — Détail estimatif', 300, 40, { width: W - 340, align: 'right' });
+    if (!lh) {
+      doc.font('Helvetica-Bold').fontSize(12);
+      arText(doc, d.company.name, 40, 40, { width: 250 });
+      doc.font('Helvetica').fontSize(8);
+      for (const l of d.company.lines) arText(doc, l, undefined, undefined, { width: 250 });
+    }
+    const leftEnd = lh ? 0 : doc.y;
+    doc.font('Helvetica-Bold').fontSize(14).text('Bordereau des prix — Détail estimatif', 300, TOP, { width: W - 340, align: 'right' });
     doc.font('Helvetica').fontSize(9);
     arText(doc, `Appel d'offres n° ${d.reference}`, undefined, undefined, { width: W - 340, align: 'right' });
     arText(doc, `Maître d'ouvrage : ${d.buyerName}`, undefined, undefined, { width: W - 340, align: 'right' });
@@ -104,7 +112,7 @@ export function renderBordereau(d: BordereauDoc): Promise<Buffer> {
 
     const newPage = () => {
       doc.addPage();
-      y = 40;
+      y = TOP;
     };
     const ensure = (h: number) => {
       if (y + h > BOTTOM) {
@@ -189,7 +197,7 @@ export function renderBordereau(d: BordereauDoc): Promise<Buffer> {
       // The foot line sits in the bottom margin: no margin while writing it, so pdfkit adds no page.
       doc.page.margins.bottom = 0;
       doc.font('Helvetica').fontSize(8).fillColor('#666666');
-      arText(doc, `${d.reference} — page ${i - range.start + 1} / ${range.count}`, 40, H - 40, { width: W - 80, align: 'center', lineBreak: false });
+      arText(doc, `${d.reference} — page ${i - range.start + 1} / ${range.count}`, 40, H - (lh ? LETTERHEAD_PAGE_NUMBER : 40), { width: W - 80, align: 'center', lineBreak: false });
       doc.fillColor('#000000');
       if (d.mark) {
         doc.save();

@@ -556,6 +556,8 @@ export const PLAN_WRITE_OPS: readonly string[] = [
   'onboarding.set_later',
   'onboarding.welcome_once',
   'company.set_onboarding',
+  'company.letterhead_remove',
+  'documents.letterhead_set',
   // 1400-1407 Calculateur de devis
   'calc.create',
   'calc.save',
