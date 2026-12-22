@@ -6,15 +6,15 @@ import { choice } from './lists/labels.js';
 import type { Stamp } from './pdf.js';
 import { counted, pages, read, unavailable } from './read.js';
 import { costBasisTtc, openingVatNotes, pick, reportData, titles, vatFooterRows, vatRows } from './reports.js';
-import type { OpOutput, vatSummary } from '@erp/contract';
+import type { OpOutput, vatRecoverableExpenses, vatSummary } from '@erp/contract';
 
 export const accountantRights = ['vat.view', 'payments.view', 'supplier_payments.view'] as const;
 
 /**
  * The booked documents of the period, one sheet each (lead ruling 2026-11-26, review of PR #54): only what the
  * books hold, so every sheet reconciles with the tax report sheet (app.vat_summary counts posted customer
- * invoices / credit notes and confirmed supplier invoices / credit notes, by document date). One exception, 1599:
- * the expenses sheet lists the VAT written on every receipt, the tax report only the VAT that is recoverable:
+ * invoices / credit notes and confirmed supplier invoices / credit notes, by document date). An expense has two
+ * VAT figures, each named (1600): the one written on the receipt, and the recoverable one, which the tax report counts:
  * - customer invoices and credit notes: posted (drafts and cancelled left out); openings go to their own sheet;
  * - supplier bills and supplier credit notes: confirmed (proposed, needs_check, rejected, cancelled left out);
  * - payments: recorded, deposited or cleared (bounced and cancelled left out).
@@ -49,11 +49,16 @@ async function* inPeriod(tx: BatchTx, op: string, filters: readonly string[], da
   }
 }
 
-/** Confirmed expenses dated in the period (expenses.list from / to, offset pages; proposed, rejected, cancelled left out). */
+/**
+ * Confirmed expenses dated in the period (expenses.list from / to, offset pages; proposed, rejected, cancelled left out),
+ * each with its recoverable VAT: what the server says (vat.recoverable_expenses), 0 when it does not list the expense.
+ */
 async function* expenses(tx: BatchTx, from: string, to: string) {
+  const recoverable = await read<OpOutput<typeof vatRecoverableExpenses>>(tx, 'vat.recoverable_expenses', { from, to });
+  const vatOf = new Map(recoverable.map((r) => [r.expenseId, r.vatCentimes]));
   for (let offset = 0; ; offset += 200) {
     const rows = await read<ExportRow[]>(tx, 'expenses.list', { status: 'confirmed', from, to, offset, limit: 200 });
-    yield* rows;
+    for (const r of rows) yield { ...r, recoverableVatCentimes: vatOf.get(String(r.id)) ?? 0 };
     if (rows.length < 200) return;
   }
 }
@@ -182,7 +187,8 @@ export async function accountantSheets(
       c('categoryName', 'Catégorie', 'الفئة'),
       c('supplierName', 'Fournisseur', 'المورد'),
       c('totalCentimes', 'Total TTC', 'المجموع مع الضريبة', 'money'),
-      c('vatCentimes', 'TVA', 'الضريبة', 'money'),
+      c('vatCentimes', 'TVA sur le reçu', 'الضريبة حسب الوصل', 'money'),
+      c('recoverableVatCentimes', 'TVA récupérable', 'الضريبة القابلة للاسترجاع', 'money'),
       choice('status', 'Statut', 'الحالة', 'bill'),
     ],
     expenses(tx, from, to),

@@ -5,7 +5,8 @@
 // Period March 2025, fixed past dates, test values only. Hand-computed:
 //   supplier invoice 10,000.00 DH TTC (VAT 1,666.67) and supplier credit note 2,000.00 DH (VAT 333.33);
 //   customer invoice 3 CHAIR at 100.00 TTC = 300.00 (VAT 50.00), credit note 1 CHAIR = 100.00 (VAT 16.67);
-//   expense 240.00 (VAT 40.00, recoverable: its supplier has an ICE and an IF, 1599); customer transfer 150.00 kept, cheque 50.00 bounced left out; supplier transfer 600.00.
+//   expense 240.00 (VAT 40.00, recoverable: its supplier has an ICE and an IF, 1599); expense 120.00 without a supplier (VAT
+//   20.00 on the receipt, none recoverable, 1600); customer transfer 150.00 kept, cheque 50.00 bounced left out; supplier transfer 600.00.
 import { randomUUID } from 'node:crypto';
 import Fastify from 'fastify';
 import { readSheet } from 'read-excel-file/node';
@@ -99,14 +100,16 @@ beforeAll(async () => {
     ]),
   );
 
-  const expense = async (date: string | null, decide: 'confirm' | 'reject' | null) => {
-    const id = await val<string>(c.as('driver'), `SELECT app.propose_expense($1, 'test/t.jpg', NULL, '{"total_centimes": 24000, "vat_centimes": 4000}'::jsonb)::text AS v`, [
+  const expense = async (date: string | null, decide: 'confirm' | 'reject' | null, supplier: string | null = c.p.supplier, total = 24000, vat = 4000) => {
+    const id = await val<string>(c.as('driver'), `SELECT app.propose_expense($1, 'test/t.jpg', NULL, $2::jsonb)::text AS v`, [
       randomUUID(),
+      JSON.stringify({ total_centimes: total, vat_centimes: vat }),
     ]);
-    if (decide === 'confirm') await t.asUser(admin, (q) => q(`SELECT app.confirm_expense($1, $2::jsonb)`, [id, JSON.stringify({ expense_date: date, paid_from: 'bank', supplier_id: c.p.supplier })]));
+    if (decide === 'confirm') await t.asUser(admin, (q) => q(`SELECT app.confirm_expense($1, $2::jsonb)`, [id, JSON.stringify({ expense_date: date, paid_from: 'bank', supplier_id: supplier })]));
     if (decide === 'reject') await t.asUser(admin, (q) => q('SELECT app.reject_expense($1)', [id]));
   };
   await expense('2025-03-12', 'confirm');
+  await expense('2025-03-14', 'confirm', null, 12000, 2000); // no supplier: its VAT cannot be claimed
   await expense('2025-04-12', 'confirm'); // after the period
   await expense(null, null); // proposed: nowhere
   await expense(null, 'reject'); // rejected: nowhere
@@ -170,7 +173,11 @@ it('only booked documents of the period: no draft, proposal, rejected expense, b
   expect((await sheet('Paiements clients')).map((r) => r['Montant'])).toEqual([150]);
   expect((await sheet('Paiements fournisseurs')).map((r) => r['Montant'])).toEqual([600]);
   const expenses = await sheet('Dépenses', 'Date');
-  expect(expenses.map((r) => [r['Total TTC'], r['TVA'], r['Statut']])).toEqual([[240, 40, 'Comptabilisé']]);
+  expect(expenses.map((r) => [r['Total TTC'], r['TVA sur le reçu'], r['TVA récupérable'], r['Statut']])).toEqual([
+    [120, 20, 0, 'Comptabilisé'],
+    [240, 40, 40, 'Comptabilisé'],
+  ]);
+  expect(Object.keys(expenses[0]!)).not.toContain('TVA'); // never one figure for the two (1600)
 });
 
 it('every document sheet reconciles with the tax report sheet, centime for centime', async () => {
@@ -189,14 +196,27 @@ it('every document sheet reconciles with the tax report sheet, centime for centi
   expect(taxVat('Factures fournisseurs')).toBe(centimes(bills, 'TVA'));
   expect(taxBase('Factures fournisseurs')).toBe(centimes(bills, 'Total TTC') - centimes(bills, 'TVA'));
   expect(taxVat('Avoirs fournisseurs')).toBe(-centimes(credits, 'TVA'));
-  expect(taxVat('Dépenses')).toBe(centimes(exp, 'TVA'));
+  expect(taxVat('Dépenses')).toBe(centimes(exp, 'TVA récupérable'));
   // the hand-computed figures behind it
-  expect([centimes(inv, 'TVA'), centimes(cn, 'TVA'), centimes(bills, 'TVA'), centimes(credits, 'TVA'), centimes(exp, 'TVA')]).toEqual([
+  expect([centimes(inv, 'TVA'), centimes(cn, 'TVA'), centimes(bills, 'TVA'), centimes(credits, 'TVA'), centimes(exp, 'TVA récupérable')]).toEqual([
     5000, 1667, 166_667, 33_333, 4000,
   ]);
+  expect(centimes(exp, 'TVA sur le reçu')).toBe(6000);
   expect(new Set(tax.map((r) => r['Source']))).toEqual(
     new Set(['Factures clients', 'Avoirs clients', 'Factures fournisseurs', 'Avoirs fournisseurs', 'Dépenses']),
   );
+});
+
+it('in Arabic too, the expenses sheet names both VAT figures (1600)', async () => {
+  const res = await app.inject({
+    method: 'POST',
+    url: '/v1/export/accountant',
+    payload: { from: '2025-03-01', to: '2025-03-31', lang: 'ar' },
+    headers: bearer('owner'),
+  });
+  expect(res.statusCode, res.body.slice(0, 200)).toBe(200);
+  const [head, first] = (await readSheet(res.rawPayload, 'المصاريف')) as Cell[][];
+  expect(['المجموع مع الضريبة', 'الضريبة حسب الوصل', 'الضريبة القابلة للاسترجاع'].map((name) => first![head!.indexOf(name)])).toEqual([120, 20, 0]);
 });
 
 it('Lisez-moi: generated at the Casablanca time, with the row counts of every sheet', async () => {
