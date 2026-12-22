@@ -71,6 +71,16 @@
   margin: 0;
   padding-inline-start: 1.2em;
 }
+.o-bank-entry__issues li {
+  overflow-wrap: anywhere;
+}
+.o-bank-entry__issues .o-bank-entry__hint {
+  margin-block: 6px 0;
+  font-weight: inherit;
+}
+.o-bank-entry__issues--info {
+  border-color: var(--o-color-border, #d1d5db);
+}
 
 /* Rapprocher › partial payment (W4-8): labelled toggle + G2 form bar */
 .o-bank-partial {

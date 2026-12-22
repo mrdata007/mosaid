@@ -1,7 +1,7 @@
 import {
-  bankAccountant, bankConfirm, bankMarkPersonal, bankMatches, bankStatementGrid, bankStatementLines,
-  bankStatementProposals, bankStatementsList, bankUndo, bankVoid, FILE_MAX_BYTES, issuedLinkBankLine, issuedList, parseMoney,
-  statementAccounts, paymentsList, supplierPaymentsList, bankDepositsGet, paymentsGet, supplierPaymentsGet, type OpOutput, type OpInput,
+  bankAccountant, bankConfirm, bankMarkPersonal, bankMatches, bankStatementGrid, bankStatementLines, bankStatementPreview,
+  bankStatementProposals, bankStatementRefusal, bankStatementsList, bankUndo, bankVoid, FILE_MAX_BYTES, IMPORT_FILE_ERRORS, issuedLinkBankLine, issuedList, parseMoney,
+  statementAccounts, paymentsList, supplierPaymentsList, bankDepositsGet, paymentsGet, supplierPaymentsGet, type OpOutput, type OpInput, type StatementSkippedLine, type z,
 } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
@@ -77,6 +77,50 @@ export function statementSaveErrorKey(e: unknown): 'saveInvalid' | 'saveDuplicat
   return null;
 }
 
+type FileRefusal = z.output<typeof bankStatementRefusal>;
+
+/** A file that was not read: every line the server names, or what is wrong with the file itself. The lines can still be typed. */
+function FileError({ error, refusal }: { error: unknown; refusal: FileRefusal | undefined }) {
+  const { t } = useTranslation('compta', { keyPrefix: 'sage-task-3' });
+  const { t: tv } = useTranslation('views', { keyPrefix: 'import.errors.file' });
+  if (refusal) {
+    const more = refusal.count - refusal.issues.length;
+    return (
+      <div role="alert" className="o-bank-entry__issues">
+        <p>{t('fileRefused')}</p>
+        <ul>
+          {refusal.issues.map((i, k) => <li key={k}>{t(`fileIssue.${i.kind}`, { line: i.line, column: i.column, value: i.value })}</li>)}
+          {more > 0 && <li>{t('moreIssues', { count: more })}</li>}
+        </ul>
+        <p className="o-bank-entry__hint">{t('fileFix')} {t('fileByHand')}</p>
+      </div>
+    );
+  }
+  const code = IMPORT_FILE_ERRORS.find(c => error instanceof ApiFailure && error.code === c);
+  if (!code) return <ErrorState error={error} />;
+  return <>
+    <ErrorState error={error} message={tv(code)} />
+    <p className="o-bank-entry__hint">{t('fileByHand')}</p>
+  </>;
+}
+
+const SKIPPED_SHOWN = 100;
+
+/** The lines of the file that are not in the grid: balances, totals, text. Said, because one of them could be an operation. */
+function FileSkipped({ lines }: { lines: StatementSkippedLine[] }) {
+  const { t } = useTranslation('compta', { keyPrefix: 'sage-task-3' });
+  return (
+    <div role="status" className="o-bank-entry__issues o-bank-entry__issues--info">
+      <p>{t('skipped', { count: lines.length })}</p>
+      <ul>
+        {lines.slice(0, SKIPPED_SHOWN).map(l => <li key={l.line}>{t(`skippedLine.${l.kind}`, { line: l.line, text: l.text })}</li>)}
+        {lines.length > SKIPPED_SHOWN && <li>{t('moreSkipped', { count: lines.length - SKIPPED_SHOWN })}</li>}
+      </ul>
+      <p className="o-bank-entry__hint">{t('skippedHelp')}</p>
+    </div>
+  );
+}
+
 function EntryGrid({ first, accounts, onSaved, canManageAccounts }: { first: boolean; accounts: { id: string; label: string }[]; onSaved: (id: string) => void; canManageAccounts: boolean }) {
   const { t } = useTranslation('compta', { keyPrefix: 'sage-task-3' });
   const client = useApiClient();
@@ -89,6 +133,8 @@ function EntryGrid({ first, accounts, onSaved, canManageAccounts }: { first: boo
   const [fingerprint, setFingerprint] = useState<string>();
   const [loading, setLoading] = useState(false);
   const [uploadError, setUploadError] = useState<unknown>();
+  const [refusal, setRefusal] = useState<FileRefusal>();
+  const [skipped, setSkipped] = useState<StatementSkippedLine[]>([]);
   const [selectedAccount, setSelectedAccount] = useState('');
   const [addingAccount, setAddingAccount] = useState(false);
   // G2: a labelled button opens the entry (it was a bare disclosure arrow); the dates are typed jj/mm/aaaa
@@ -110,12 +156,17 @@ function EntryGrid({ first, accounts, onSaved, canManageAccounts }: { first: boo
   async function preview(file: File) {
     setLoading(true);
     setUploadError(undefined);
+    setSkipped([]);
+    let answer: unknown; // a refusal keeps only its code (ApiFailure): the lines it names are read here
     try {
       if (file.size > FILE_MAX_BYTES) throw new ApiFailure(413, 'too_large');
       const upload = transport.upload?.bind(transport);
       if (!upload) throw new ApiFailure(400, 'unsupported_type');
-      const result = await client.route(() => upload('/v1/bank/statements/preview', file),
-        bankStatementGrid.input.pick({ rows: true, fileSha256: true }).required());
+      const result = await client.route(async () => {
+        const res = await upload('/v1/bank/statements/preview', file);
+        answer = res.body;
+        return res;
+      }, bankStatementPreview);
       const decimal = (value: string | null) => {
         if (value === null) return '';
         const cents = BigInt(value);
@@ -126,10 +177,12 @@ function EntryGrid({ first, accounts, onSaved, canManageAccounts }: { first: boo
         [date.split('-').reverse().join('/'), '"' + label.replaceAll('"', '""') + '"', decimal(amount), decimal(balance)].join(';')).join('\n'));
       setManual(true);
       setFingerprint(result.fileSha256);
+      setSkipped(result.skipped ?? []);
       setLineIssues([]);
       setHeaderIssues([]);
     } catch (err) {
       setUploadError(err);
+      setRefusal(bankStatementRefusal.safeParse(answer).data);
     } finally {
       setLoading(false);
     }
@@ -158,6 +211,7 @@ function EntryGrid({ first, accounts, onSaved, canManageAccounts }: { first: boo
       const saved = await client.callOp(bankStatementGrid, { ...input, clientEventId });
       setGrid('');
       setFingerprint(undefined);
+      setSkipped([]);
       onSaved(saved.id);
     });
   }
@@ -196,7 +250,8 @@ function EntryGrid({ first, accounts, onSaved, canManageAccounts }: { first: boo
           <FilePicker id={`${ids}-file`} inputRef={fileInput} accept=".csv,.xlsx" disabled={loading || write.busy} fileName={loading ? t('reading') : fileName || null}
             onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (file) { setFileName(file.name); void preview(file); } }} />
         </div>
-        {uploadError != null && <ErrorState error={uploadError} />}
+        {uploadError != null && <FileError error={uploadError} refusal={refusal} />}
+        {skipped.length > 0 && <FileSkipped lines={skipped} />}
         {manual ? (
           <div className="o-bank-entry__field o-bank-entry__grid">
             <span className="o-bank-entry__label">
