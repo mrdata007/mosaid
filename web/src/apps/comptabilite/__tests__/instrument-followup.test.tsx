@@ -207,12 +207,14 @@ describe('Chèques et effets émis', () => {
     const { user, all } = renderAt('/a/comptabilite/cheques-emis', { first: [fixture(issuedList, [...PAID_ROWS, issued(4, { state: 'prepared' })]), fixture(instrumentsAlerts, PAID_ALERTS)] });
     const table = within(await screen.findByTestId('issued-table'));
     const total = /9\s?199,95/;
-    expect(await screen.findByTestId('issued-total-circulation')).toHaveTextContent(/^Chèques et LCN en circulation.*4 pièces$/);
-    expect(screen.getByTestId('issued-total-circulation')).toHaveTextContent(total);
-    expect(screen.queryByText(/Aucun effet en circulation/)).toBeNull();
+    // the box shows once the figures are there (the header card is already on screen, with a dash, before them)
     const box = await screen.findByTestId('cheque-circulation-alert');
     expect(box).toHaveTextContent('4 chèques émis non encaissés');
     expect(box).toHaveTextContent(total);
+    const header = screen.getByTestId('issued-total-circulation');
+    expect(header).toHaveTextContent(/^Chèques et LCN en circulation.*4 pièces$/);
+    expect(header).toHaveTextContent(total);
+    expect(screen.queryByText(/Aucun effet en circulation/)).toBeNull();
     // the four the box counts are the four « Remis (en circulation) » lines
     expect(screen.getByRole('button', { name: 'Remis (en circulation) (4)' })).toBeVisible();
     for (const r of PAID_ROWS) {
@@ -234,6 +236,7 @@ describe('Chèques et effets émis', () => {
     i18n.addResourceBundle('ar', 'compta', (await import('../../../i18n/ar/compta.json')).default, true, true);
     renderAt('/a/comptabilite/cheques-emis', { first: [fixture(issuedList, PAID_ROWS), fixture(instrumentsAlerts, PAID_ALERTS)] });
     const table = within(await screen.findByTestId('issued-table'));
+    await screen.findByTestId('cheque-circulation-alert');
     try {
       await i18n.changeLanguage('ar');
       expect(await table.findByRole('link', { name: 'أداء المورّد 0900001' })).toBeVisible();
