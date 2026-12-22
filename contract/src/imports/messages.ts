@@ -75,6 +75,8 @@ const REASONS = {
   ice_format: '15 chiffres',
   too_long: 'trop long',
   negative: 'ne peut pas être négatif',
+  email_format: 'adresse e-mail incorrecte (exemple : contact@example.com)',
+  email_several: 'une seule adresse e-mail par client',
 };
 
 const AR_REASONS: Record<keyof typeof REASONS, string> = {
@@ -86,6 +88,8 @@ const AR_REASONS: Record<keyof typeof REASONS, string> = {
   ice_format: 'يجب أن يتكوّن المعرّف الموحد للمقاولة من 15 رقماً.',
   too_long: 'القيمة طويلة جداً. اختصرها.',
   negative: 'أدخل صفراً أو عدداً موجباً.',
+  email_format: 'عنوان بريد إلكتروني غير صالح (مثال: contact@example.com).',
+  email_several: 'أدخل عنواناً واحداً فقط لكل زبون.',
 };
 
 function arabicReason(p: ImportMessageParams): string {

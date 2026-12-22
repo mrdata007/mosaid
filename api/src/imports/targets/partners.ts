@@ -13,6 +13,8 @@
 //   that column is not mapped or empty (info rc_city_split). Junk stays refused.
 //   Phone    normalised (contract normalizePhone): +212 / 00212 / 212 -> 0XXXXXXXXX; spaces, dots, dashes,
 //            brackets dropped; 9 digits get their 0 back (warning phone_padded); junk refused, naming the field.
+//   E-mail   customers only (contract normalizeEmail): one address, lower case; a bad one or several refused. Kept by a
+//            second step, customers.set_mail (partners.edit too): the « E-mails » tab. Nothing is switched on by it.
 // ERP, same ICE under another name: "exists" with the name already in Mosaid (existingNote).
 //   Type     Société / Particulier (oui / non…); default Société. Raison sociale empty = the Nom for a société.
 //   Adresse, Adresse 2, Code postal joined with ", ".
@@ -31,6 +33,7 @@ import {
   legalIdProblem,
   legalIdWarning,
   LEGAL_ID_RULES,
+  normalizeEmail,
   normalizeIce,
   normalizeLegalId,
   normalizePhone,
@@ -42,7 +45,7 @@ import {
   type ImportTargetMeta,
   type LegalIdKind,
 } from '@erp/contract';
-import type { FieldCells, ImportIssue, ImportTarget, LookupContext, ParsedLine } from './types.js';
+import type { FieldCells, ImportIssue, ImportStep, ImportTarget, LookupContext, ParsedLine } from './types.js';
 
 export interface PartnerRecord {
   name: string;
@@ -57,6 +60,7 @@ export interface PartnerRecord {
   city: string | null;
   phone: string | null;
   paymentTermsDays: number | null;
+  email: string | null;
 }
 
 export interface PartnerLookups {
@@ -177,6 +181,8 @@ export function partnerTarget(cfg: {
   /** partners.index kind (partners.view: every partner of the table, active or not, one light read). */
   indexKind: 'customers' | 'suppliers';
   createOp: 'customers.create' | 'suppliers.create';
+  /** The op that keeps the E-mail column (customers; suppliers have no such column). */
+  mailOp?: 'customers.set_mail';
 }): ImportTarget<PartnerRecord, PartnerLookups, PartnerOptions> {
   const { meta } = cfg;
   const L = (key: string) => labelOf(meta, key);
@@ -259,6 +265,9 @@ export function partnerTarget(cfg: {
     const phone = ph.phone;
     if (ph.padded) warnings.push({ code: 'phone_padded', params: { field: L('phone'), value: phone } });
 
+    const mail = normalizeEmail(cells.email ?? null);
+    if (!mail.ok) return refuse({ code: 'invalid_value', params: { field: L('email'), value: text(cells.email), reason: mail.reason } });
+
     const days = parseInteger(cells.paymentTermsDays);
     if (days === 'bad') return refuse({ code: 'invalid_value', params: { field: L('paymentTermsDays'), value: text(cells.paymentTermsDays), reason: 'nombre de jours entier' } });
 
@@ -285,6 +294,7 @@ export function partnerTarget(cfg: {
       city: text(cells.city),
       phone,
       paymentTermsDays: days,
+      email: mail.email,
     };
     return { ok: true, record, key: ice ? `ice:${ice}` : `name:${folded}`, ...(warnings.length ? { warnings } : {}), ...(info ? { info } : {}) };
   }
@@ -344,7 +354,16 @@ export function partnerTarget(cfg: {
         const v = record[k];
         if (v !== null) legal[k] = v;
       }
-      return [{ op: cfg.createOp, input: { name: record.name, legal } }];
+      const steps: ImportStep[] = [{ op: cfg.createOp, input: { name: record.name, legal } }];
+      if (cfg.mailOp && record.email !== null) {
+        // the address only: language and refusal are sent as a new customer has them (French, none), and sending
+        // automatically stays the owner's own switch (mail.settings_set, off by default)
+        steps.push({
+          op: cfg.mailOp,
+          input: (prev: readonly unknown[]) => ({ customerId: (prev[0] as { id: string }).id, email: record.email, language: 'fr', optedOut: false }),
+        });
+      }
+      return steps;
     },
   };
 }
