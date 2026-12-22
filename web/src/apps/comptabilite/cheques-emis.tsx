@@ -2,10 +2,12 @@
 // where each one stands (remis / en circulation, non remis, encaissé, rejeté, annulé) and its days. Read only: it
 // reads issued.list (supplier_payments.view) and the three totals of instruments.alerts (issuedFollowup: in
 // circulation, to be debited within 3 days, cashed this month, integer centimes, the server's). It changes nothing.
+// List, totals and the « Chèques en circulation » box count the same cheques (1596): the papers written in Mosaid and the
+// supplier payments by cheque / LCN without one, whose number opens the payment.
 // The status is named by the contract's issuedFollowStatus (the same words as the Excel/CSV export).
-import { instrumentsAlerts, issuedFollowStatus, issuedList, ISSUED_FOLLOW_STATUSES, type IssuedFollowStatus, type OpOutput } from '@erp/contract';
+import { instrumentsAlerts, isIssuedPaper, issuedFollowStatus, issuedList, ISSUED_FOLLOW_STATUSES, type IssuedFollowStatus, type OpOutput } from '@erp/contract';
 import { useEffect, useRef, useState } from 'react';
-import { useSearchParams } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import { Money } from '../../i18n/Money';
@@ -110,7 +112,7 @@ export function ChequesEmis() {
           <Empty help={label(k('empty'))} />
         ) : (
           <div className="o-pf-scroll">
-            <table className="o-list o-pf-table" data-testid="issued-table">
+            <table className="o-list o-pf-table o-pf-table--issued" data-testid="issued-table">
               <thead>
                 <tr>
                   <th>{label(k('columns.kind'))}</th>
@@ -130,18 +132,24 @@ export function ChequesEmis() {
                 {rows.map((r) => {
                   const st = issuedFollowStatus(r);
                   const badge = ISSUED_STATUS[st];
+                  const paper = isIssuedPaper(r) ? r : null;
                   return (
                     <tr key={r.id} data-status={st} ref={selected === r.id ? selectedRow : undefined}
                       tabIndex={selected === r.id ? -1 : undefined} aria-current={selected === r.id ? 'true' : undefined}>
                       <td data-label={label(k('columns.kind'))}>{label(k(`kind.${r.kind}`))}</td>
                       <td data-label={label(k('columns.number'))}>
-                        <bdi>{r.leafNumber ?? ''}</bdi>
+                        {paper ? <bdi>{paper.leafNumber ?? ''}</bdi> : (
+                          <Link className="o-link" to={`/a/comptabilite/paiements-fournisseurs/${encodeURIComponent(r.id)}`}
+                            aria-label={`${label('compta:paiements.smart.supplierPayment' as LabelKey)} ${r.leafNumber}`}>
+                            <bdi>{r.leafNumber}</bdi>
+                          </Link>
+                        )}
                       </td>
                       <td data-label={label(k('columns.payee'))}>{r.payeeName}</td>
                       <td data-label={label(k('columns.issueDate'))}>{formatDateValue(r.issueDate)}</td>
                       <td data-label={label(k('columns.dueDate'))}>{r.dueDate ? formatDateValue(r.dueDate) : ''}</td>
                       <td data-label={label(k('columns.outcomeOn'))}>{r.outcomeOn ? formatDateValue(r.outcomeOn) : ''}</td>
-                      <td data-label={label(k('columns.bankDebit'))}>{r.bankDebitDate ? formatDateValue(r.bankDebitDate) : ''}</td>
+                      <td data-label={label(k('columns.bankDebit'))}>{paper?.bankDebitDate ? formatDateValue(paper.bankDebitDate) : ''}</td>
                       <td data-num data-label={label(k('columns.amount'))}>
                         <Money centimes={r.amountCentimes} />
                       </td>

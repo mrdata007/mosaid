@@ -104,6 +104,19 @@ describe('Excel / CSV export of the cheque lists', () => {
     expect((await post({ op: 'instruments.list', lang: 'fr', format: 'xlsx', query: {} }, 'finance')).statusCode).toBe(200);
   });
 
+  it('issued.list: a supplier payment by cheque without a paper is a line of the file, as on the screen (1596)', async () => {
+    await data('supplier_payments.record', tok('finance'), {
+      clientEventId: randomUUID(), supplierId: L.p.supplier, method: 'cheque', amountCentimes: 249995, paidOn: '2025-06-03',
+      instrument: { instrumentNumber: '0900002', dueDate: '2025-06-20' },
+    });
+    const columns = ['kind', 'number', 'payee', 'issueDate', 'dueDate', 'outcomeOn', 'bankDebitDate', 'amount', 'status'];
+    const fr = await post({ op: 'issued.list', lang: 'fr', format: 'csv', query: {}, columns }, 'achats');
+    expect(fr.statusCode, fr.body.slice(0, 300)).toBe(200);
+    expect(fr.body.trimEnd().split('\r\n').slice(1)).toEqual(['Chèque;0900002;Fournisseur 1;03/06/2025;20/06/2025;;;2499,95;Remis (en circulation)']);
+    const ar = await post({ op: 'issued.list', lang: 'ar', format: 'csv', query: {}, columns: ['number', 'status'] }, 'achats');
+    expect(ar.body.trimEnd().split('\r\n').slice(1)).toEqual(['0900002;مسلَّم (متداول)']);
+  });
+
   it('the export keeps the op rights: no payments.view, no portfolio file', async () => {
     expect((await post({ op: 'instruments.list', lang: 'fr', format: 'csv', query: {} }, 'worker')).statusCode).toBe(403);
     expect((await post({ op: 'issued.list', lang: 'fr', format: 'csv', query: {} }, 'ventes')).statusCode).toBe(403);

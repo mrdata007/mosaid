@@ -864,6 +864,18 @@ html[data-customer] .o-list-view[data-bureau] {
   }
   /* what is still owed (payments) comes after Net à payer, not between the deposit and it */
   html[data-customer] [data-bureau="form"] .o-bureau-totals[data-expanded]:has(.o-totals__row[data-deduction]) .o-totals__row[data-due] { order: 2; }
+  /* so does all that comes off it before Montant dû (credit notes, payments): 8 400,00 - 1 200,00 - 2 000,00 = 5 200,00 */
+  html[data-customer] [data-bureau="form"] .o-bureau-totals[data-expanded]:has(.o-totals__row[data-deduction]) .o-totals__row[data-big] ~ .o-totals__row { order: 2; }
+  /* a credit note's long label (its number and date), and the payments under it, have the whole width, the amount at the end, as Montant dû */
+  html[data-customer] [data-bureau="form"] .o-bureau-totals .o-totals__row[data-wide] {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0 var(--mo-s-2);
+    text-align: start;
+  }
 }
 
 /* Keep the final phone row and totals above the floating assistant. */
