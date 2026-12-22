@@ -2,8 +2,8 @@
 // the computer and the phone, in French and Arabic. No screenshot: the whole sentence must be inside the window with nothing over it.
 import { customersCreate, quotesConfirm } from '@erp/contract';
 import { failure } from '../src/api/transport';
-import { demoQuote, salesServer } from '../src/apps/ventes/fixtures';
-import { mockApi, signedIn } from './mock-api';
+import { demoQuote, quotesFixture, salesServer } from '../src/apps/ventes/fixtures';
+import { defaultOps, mockApi, signedIn } from './mock-api';
 import { expect, test, type Locator } from './settled';
 
 const quote = demoQuote('draft');
@@ -27,7 +27,8 @@ const WORDS = {
 /** Whole inside the window, and nothing drawn over it (a bar that stays on top, the buttons of a window). */
 async function inSight(alert: Locator, text: RegExp) {
   await expect(alert).toContainText(text);
-  await expect(alert).toBeInViewport({ ratio: 1 });
+  // not 1: the scroll is rounded to whole pixels, so a quarter of a pixel may stay out; the points below ask for the first and last lines
+  await expect(alert).toBeInViewport({ ratio: 0.98 });
   await expect.poll(() => alert.evaluate((el) => {
     const r = el.getBoundingClientRect();
     return [r.top + 2, r.top + r.height / 2, r.bottom - 2].every((y) => el.contains(document.elementFromPoint(r.left + r.width / 2, y)));
@@ -68,7 +69,9 @@ for (const lang of ['fr', 'ar'] as const) {
   });
 
   test(`Confirmer refused from the end of a long quote opened from its list · ${lang}`, async ({ page }) => {
-    await mockApi(page, { sales: salesServer([long]), first: [failure(quotesConfirm, 409, 'project_closed')] });
+    // the list holds this one quote (the default list has its own, which this server could not open)
+    const list = quotesFixture([long]);
+    await mockApi(page, { ops: [failure(quotesConfirm, 409, 'project_closed'), list, ...defaultOps({ sales: salesServer([long]) }).filter((e) => e.op !== list.op)] });
     await page.goto(`/a/ventes/devis?lang=${lang}`);
     await page.getByText(quote.customerName).first().click();
     const desk = page.locator('.o-desk');
