@@ -305,6 +305,7 @@ describe('W5-7 Portal HTTP API security & flows', () => {
     expect(pdf1.headers['content-type']).toBe('application/pdf');
     expect(pdf1.headers['content-security-policy']).toContain('sandbox');
     expect(pdf1.rawPayload.subarray(0, 5).toString('utf8')).toBe('%PDF-');
+    expect(pdf1.rawPayload.includes('/Subtype /Image')).toBe(false); // no letterhead yet (1605)
 
     const pdf2 = await app.inject({
       method: 'GET',
@@ -407,15 +408,11 @@ describe('W5-7 Portal HTTP API security & flows', () => {
     expect(dl.rawPayload.toString('utf8')).toBe('Bon de garantie officiel - Client API');
 
     // 1605: the customer's own download of the invoice is on the company's letterhead, once it has one
-    const invoicePdf = () =>
-      app.inject({ method: 'GET', url: `/v1/portal/invoices/${invoiceId}/pdf`, headers: { cookie: ck.pair, origin: PORTAL_ORIGIN } });
-    const unheaded = await invoicePdf();
-    expect([unheaded.statusCode, unheaded.rawPayload.includes('/Subtype /Image')]).toEqual([200, false]);
     const set = await app.inject({
       method: 'POST', url: `${LETTERHEAD_PATH}?id=${randomUUID()}`, headers: { ...bearer(tokenFor('owner')), 'content-type': 'application/octet-stream' }, payload: a4Png(),
     });
     expect(set.statusCode).toBe(200);
-    const headed = await invoicePdf();
+    const headed = await app.inject({ method: 'GET', url: `/v1/portal/invoices/${invoiceId}/pdf`, headers: { cookie: ck.pair, origin: PORTAL_ORIGIN } });
     expect([headed.statusCode, headed.rawPayload.includes('/Subtype /Image')]).toEqual([200, true]);
   });
 
