@@ -3,7 +3,7 @@
 // The temporary password is made here and hashed with the PasswordHasher (argon2id, PIN_PEPPER: the
 // SAME pepper as the server, or the sheet will not log in); only its hash goes to the database. The
 // clear password exists only in the answer, to be shown once.
-import { TEMP_PASSWORD_DAYS } from '@erp/contract';
+import { moroccoFormat, TEMP_PASSWORD_DAYS } from '@erp/contract';
 import type { Db } from '../../../db/src/db.js';
 import { newTemporaryPassword, normaliseTemporary, type PasswordHasher } from '../auth/password.js';
 
@@ -131,8 +131,7 @@ export async function issueStaffSheet(db: Db, hasher: PasswordHasher, o: { compa
 
 /** The sheet as printed / read on a call (plan §3.5). `appUrl`: WEB_APP_URL. */
 export function sheetLines(s: AccessSheet, appUrl: string): string[] {
-  const until = new Date(s.expiresAt);
-  const day = until.toLocaleString('fr-FR', { timeZone: 'Africa/Casablanca', dateStyle: 'long', timeStyle: 'short' });
+  const day = moroccoFormat('fr-FR', { dateStyle: 'long', timeStyle: 'short' })(new Date(s.expiresAt));
   return [
     'Fiche d\'accès Mosaid',
     `  Adresse de l'application : ${appUrl.replace(/\/+$/, '')}`,

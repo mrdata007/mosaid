@@ -25,9 +25,6 @@ let pool: ReturnType<typeof poolFor>;
 let book: Buffer;
 const app = Fastify();
 const now = () => new Date(Date.UTC(2026, 10, 26, 23, 30));
-// Morocco is on GMT (UTC+0) for good since 20/09/2026 (tzdata 2026c). A machine with older time-zone data
-// still says UTC+1; the live server and CI have the new data.
-const CASA_NEW_RULE = (process.versions.tz ?? '') >= '2026c';
 
 async function val<T>(u: UserCtx, sql: string, params: unknown[] = []): Promise<T> {
   return (await t.asUser(u, (q) => q<{ v: T }>(sql, params)))[0]!.v;
@@ -199,7 +196,7 @@ it('every document sheet reconciles with the tax report sheet, centime for centi
 
 it('Lisez-moi: generated at the Casablanca time, with the row counts of every sheet', async () => {
   const readme = await sheet('Lisez-moi', 'Rubrique');
-  expect(readme.find((r) => r['Rubrique'] === 'Généré le')?.['Valeur']).toBe(CASA_NEW_RULE ? '26/11/2026 23:30:00' : '27/11/2026 00:30:00');
+  expect(readme.find((r) => r['Rubrique'] === 'Généré le')?.['Valeur']).toBe('26/11/2026 23:30:00');
   expect(readme.find((r) => r['Rubrique'] === 'Factures fournisseurs')?.['Lignes']).toBe(1);
   expect(readme.find((r) => r['Rubrique'] === "Soldes d'ouverture")?.['Lignes']).toBe(2);
 });

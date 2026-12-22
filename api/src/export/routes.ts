@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { Readable } from 'node:stream';
 import { pipeline } from 'node:stream/promises';
-import { z } from '@erp/contract';
+import { moroccoDay, z } from '@erp/contract';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { ApiError } from '../errors.js';
 import type { DbConn } from '../db.js';
@@ -218,7 +218,7 @@ export function registerExportRoutes(app: FastifyInstance, deps: Deps) {
           count.rows,
         ]);
       });
-      const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Casablanca' }).format(when);
+      const date = moroccoDay(when);
       reply
         .header('Cache-Control', 'private, no-store')
         .header('X-Content-Type-Options', 'nosniff')

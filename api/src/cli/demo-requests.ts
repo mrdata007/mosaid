@@ -7,6 +7,7 @@
 // Nothing is sent anywhere.
 import { writeFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { moroccoFormat } from '@erp/contract';
 import type { Db } from '../../../db/src/db.js';
 import { toCsv, type DemoRow } from '../admin/core/csv.js';
 import { openAdminDb, requireEnv } from './pg-db.js';
@@ -47,7 +48,8 @@ export async function listDemoRequests(db: Db, since: string | null): Promise<De
   );
 }
 
-const day = (d: Date | string) => new Date(d).toLocaleString('fr-MA', { timeZone: 'Africa/Casablanca', dateStyle: 'short', timeStyle: 'short' });
+const dayFmt = moroccoFormat('fr-MA', { dateStyle: 'short', timeStyle: 'short' });
+const day = (d: Date | string) => dayFmt(new Date(d));
 
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   let args: DemoListArgs;
