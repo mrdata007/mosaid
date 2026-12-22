@@ -653,7 +653,7 @@ html[data-customer] .o-count .o-count__row > td:last-child > .o-btn {
 /* Goods papers on a phone: one card per product (views/form/form.css). The name is the title, "how many" is the big
    figure beside its unit, a box this line does not use (no lot) is not drawn. */
 @media (width < 48em) {
-  [data-customer] :is([data-form^="inventaire."], [data-form="achats.receipt.form"]) .o-lines__row {
+  [data-customer] :is([data-form^="inventaire."], [data-form="achats.receipt.form"]) .o-lines__row:where(:not(.mo-tstack *)) {
     > td { order: 1; }
     > td:is([data-col="product"], [data-col="qty"], [data-col="qtyDone"], [data-col="unit"]) { order: 0; }
     > .o-lines__trash { order: 2; }
@@ -669,4 +669,4 @@ html[data-customer] .o-count .o-count__row > td:last-child > .o-btn {
 }
 
 /* a goods line: the product name sits level with its quantities */
-[data-form^="inventaire."] .o-lines__table td[data-wrap] { vertical-align: middle; }
+[data-form^="inventaire."] .o-lines__table:not(.mo-tstack) td[data-wrap] { vertical-align: middle; }

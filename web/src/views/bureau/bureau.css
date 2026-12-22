@@ -452,6 +452,8 @@ html[data-customer] [data-bureau] .o-bureau-totals [data-big] .mo-money { font: 
   .o-bureau-summary dl > div dd,
   .o-bureau-summary dl > div:is(:first-child, :last-child) dd { margin: 0; font-size: var(--mo-text-base); line-height: 1.4; }
   .o-bureau-summary dl > div:last-child { border-radius: var(--mo-r-md); }
+  html .o-bureau-summary dl > div[data-toggle] > dd.o-bureau-summary__net { margin-block-start: 0; font-size: inherit; }
+  .o-bureau-summary dl > div[data-toggle] { padding-block: var(--mo-s-1) var(--mo-s-2); }
   html[data-customer] [data-bureau="form"] .o-statusbar__steps { flex: 1 1 100%; }
   html[data-customer] [data-bureau="form"] .o-statusbar__step { flex: 1 0 auto; padding-inline: var(--mo-s-3); font-size: var(--bureau-small); }
   html[data-customer] [data-bureau="form"] .o-sheet__groups { display: block; }
