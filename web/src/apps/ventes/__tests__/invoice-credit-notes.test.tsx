@@ -122,9 +122,9 @@ function totalsOnScreen(): [label: string, centimes: number][] {
     return [row.querySelector('dt')!.textContent!, Number(amount.replace(/[^\d-]/g, ''))];
   });
 }
-/** What a person gets by adding the lines up: the total, less the credit notes, less what is paid and withheld. */
-const addUp = (rows: [string, number][], total: string, less: RegExp[]) =>
-  rows.reduce((n, [label, amount]) => (label === total ? n + amount : less.some((x) => x.test(label)) ? n - Math.abs(amount) : n), 0);
+/** What a person gets by adding the lines up: the total, less the credit notes, less what is paid and withheld, plus what was given back. */
+const addUp = (rows: [string, number][], total: string, less: RegExp[], more: RegExp[] = []) =>
+  rows.reduce((n, [label, amount]) => (label === total || more.some((x) => x.test(label)) ? n + amount : less.some((x) => x.test(label)) ? n - Math.abs(amount) : n), 0);
 
 // Every chunk these screens load is there before the first test: a busy PC can need longer for them than a findBy waits,
 // and React drops the work a click leaves waiting for a chunk (user-event does not await its act()). The real first
@@ -206,6 +206,38 @@ describe('an invoice with a posted credit note', () => {
     expect(addUp(rows, 'Total TTC :', [/^Avoir/, /^Payé/])).toBe(-153_600);
   }, 60_000);
 
+  // 1601: customer refunds. Without this line the screen would again say one thing and owe another.
+  const given = (n: number, refundedOn: string, amountCentimes: number) => ({ refundId: `00000000-0000-4000-8005-00000000f9${n}0`, number: `2026/000${n}`, refundedOn, amountCentimes });
+  const small = (patch: Partial<Invoice>) => reported({
+    htCentimes: 125_000, vatCentimes: 25_000, ttcCentimes: 150_000, openCentimes: 0, paymentState: 'paid', creditNotes: [credit(AV1, 1, '2026-11-28', 30_000)], payments: [payment(1, '2026-11-20', 150_000)], ...patch,
+  });
+  it('1 500 paid, 300 credited, 300 given back to the customer: the refund has its line and the total comes down to 0', async () => {
+    open(INVOICE_PATH, [small({ creditCentimes: 0, refunds: [given(1, '2026-12-02', 30_000)] })]);
+    expect(await screen.findByRole('heading', { level: 1, name: 'FA-2026-0033' })).toBeInTheDocument();
+    const rows = totalsOnScreen();
+    expect(rows.slice(2)).toEqual([
+      ['Total TTC :', 150_000],
+      ['Avoir AV-2026-0001 du 28/11/2026', -30_000],
+      ['Payé le 20/11/2026', 150_000],
+      ['Remboursé au client le 02/12/2026', 30_000],
+      ['Montant dû :', 0],
+    ]);
+    expect(addUp(rows, 'Total TTC :', [/^Avoir/, /^Payé/], [/^Remboursé/])).toBe(0);
+  }, 60_000);
+
+  it('given back in part, twice: one line each, and the rest is still the credit of the customer', async () => {
+    open(INVOICE_PATH, [small({ creditCentimes: 5_000, refunds: [given(1, '2026-12-02', 10_000), given(2, '2026-12-05', 15_000)] })]);
+    expect(await screen.findByRole('heading', { level: 1, name: 'FA-2026-0033' })).toBeInTheDocument();
+    const rows = totalsOnScreen();
+    expect(rows.slice(5)).toEqual([
+      ['Remboursé au client le 02/12/2026', 10_000],
+      ['Remboursé au client le 05/12/2026', 15_000],
+      ['Montant dû :', 0],
+      ['Crédit en faveur du client :', 5_000],
+    ]);
+    expect(addUp(rows, 'Total TTC :', [/^Avoir/, /^Payé/], [/^Remboursé/])).toBe(-5_000);
+  }, 60_000);
+
   it('in Arabic: the same lines in Arabic words, Western digits, the number and the date kept left to right', async () => {
     for (const ns of ['ventes', 'views', 'shell', 'compta', 'common']) i18n.addResourceBundle('ar', ns, (await import(`../../../i18n/ar/${ns}.json`)).default, true, true);
     await i18n.changeLanguage('ar');
@@ -224,6 +256,16 @@ describe('an invoice with a posted credit note', () => {
     expect(addUp(rows, 'الصافي للأداء:', [/^إشعار دائن/, /^تم الأداء/, /^الحجز/])).toBe(-35_000);
     expect(creditButton(2, 'إشعار دائن')).toHaveAttribute('href', `/a/comptabilite/avoirs/${AV2}`);
     expect(document.querySelector('.o-bureau-totals')!.textContent).not.toMatch(/[\u0660-\u0669\u06f0-\u06f9]/);
+  }, 60_000);
+
+  it('money given back, in Arabic: its line in Arabic words, and the total still comes down to what is left', async () => {
+    for (const ns of ['ventes', 'views', 'shell', 'compta', 'common']) i18n.addResourceBundle('ar', ns, (await import(`../../../i18n/ar/${ns}.json`)).default, true, true);
+    await i18n.changeLanguage('ar');
+    open(INVOICE_PATH, [small({ creditCentimes: 5_000, refunds: [given(1, '2026-12-02', 25_000)] })]);
+    expect(await screen.findByRole('heading', { level: 1, name: 'FA-2026-0033' })).toBeInTheDocument();
+    const rows = totalsOnScreen();
+    expect(rows.slice(-3)).toEqual([['رُدّ للزبون في 02/12/2026', 25_000], ['المبلغ المستحق:', 0], ['الرصيد لصالح الزبون:', 5_000]]);
+    expect(addUp(rows, rows[2]![0], [/^إشعار دائن/, /^تم الأداء/], [/^رُدّ/])).toBe(-5_000);
   }, 60_000);
 
   it('with sales.view alone: the credit note and its button, no payment, amount due or credit figure', async () => {

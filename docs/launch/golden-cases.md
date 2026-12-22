@@ -51,7 +51,7 @@ All figures below are in centimes. All three historical discrepancies (`G08b · 
 | **G17** | BTP Décompte & Retenue de Garantie | Public works `M-G17`: D1 (`960 000 c` held) + D2 capped at `7%` (`1 476 000 c` period, `2 436 000 c` cum) + D1 release | Holdbacks open `2 436 000 → 1 476 000 c`; Dossier post-release outstanding `17 484 000 c` (`#103` fixed) | green | OK (2026-12-02) |
 | **G18** | Penny-stress multi-line invoices | 30-line HT invoice (`12×20%`, `12×10%`, `6×0%`) + 15-line TTC invoice (`15×0,03 @ 20%`) | HT: `15 282 / 2 531 / 17 813 c` (`+5 c` & `-6 c` shifts); TTC: `37 / 8 / 45 c` (`-7 c` shift) | green | OK (2026-12-02) |
 | **G19** | Supplier cash caps | Two bills paid the same day, then 12 days of cash payments in March and an April payment | February deductible/lost `83 333 / 16 667 c`, March `833 333 / 26 667 c`, April `10 000 / 0 c` | green | OK (2026-12-02) |
-| **G20** | Credit after payment, cash-basis VAT | January invoice paid in full, one of two units credited in February | Customer credit `60 000 c`, February statement `−60 000 c`, collected VAT January `20 000 c` and February `−10 000 c` | green | OK (2026-12-02) |
+| **G20** | Credit after payment, cash-basis VAT, then the refund | January invoice paid in full, one of two units credited in February, the credit given back five days later | Customer credit `60 000 c`, February statement `−60 000 c`, collected VAT January `20 000 c` and February `−10 000 c`; after the refund: credit `0`, statement `0`, the VAT of both months unchanged | green | OK (2026-12-02) |
 | **G21** | Receivables by due date | Five invoices, one partial payment, June 30 and July 1 aging | June buckets `12 000 / 24 000 / 30 000 / 48 000 / 60 000 c`, total `174 000 c` on both dates | green | OK (2026-12-02) |
 
 ---
@@ -500,8 +500,11 @@ February’s cash VAT return shows **83 333 c deductible and 16 667 c lost**. In
 | January 10 | Two units × 50 000 HT = 100 000 HT, plus 20 000 VAT = 120 000 TTC | 120 000 due | 0 before collection |
 | January 15 | Bank transfer of 120 000, allocated in full | 120 000 − 120 000 = 0 | 100 000 × 20% = **20 000** |
 | February 5 | Credit note for one unit, 50 000 HT + 10 000 VAT = 60 000 TTC | 0 − 60 000 = **−60 000** | −50 000 × 20% = **−10 000** |
+| February 10 | Refund of the credit by bank transfer, 60 000 | −60 000 + 60 000 = **0** | unchanged: the credit note already gave the VAT back |
 
-At February 28, receivables aging shows **0 c open**, **0 c unallocated** and **60 000 c customer credit** available for a refund or future settlement. The February customer statement opens at **0 c** and closes at **−60 000 c**. Reading both months after the credit note leaves January at **20 000 c collected** and records the reversal in February. Across both months, collected VAT is **20 000 − 10 000 = 10 000 c**, the VAT on the one unit retained.
+Before the refund, at February 28, receivables aging shows **0 c open**, **0 c unallocated** and **60 000 c customer credit** available for a refund or future settlement. The February customer statement opens at **0 c** and closes at **−60 000 c**. Reading both months after the credit note leaves January at **20 000 c collected** and records the reversal in February. Across both months, collected VAT is **20 000 − 10 000 = 10 000 c**, the VAT on the one unit retained.
+
+After the refund of February 10 (`customer_refunds.record`), the customer is no longer in the receivables aging of February 28, the February statement closes at **0 c** (credit note 60 000 c, refund 60 000 c), one more cent is refused, and the collected VAT is still **20 000 c** in January and **−10 000 c** in February.
 
 ### G21 — Five due-date buckets and a partial payment
 

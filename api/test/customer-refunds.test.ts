@@ -186,6 +186,29 @@ describe('customer_refunds over the API', () => {
     expect((await ask(paymentsList, c.fin)).rows.find((r) => r.id === plain)).not.toHaveProperty('refundedCentimes');
   });
 
+  it('the bank returns the cheque after its credit was given back: the invoice owes that money again, and still adds up', async () => {
+    const c = await company();
+    const inv = await invoice(c, [['Pose', 100_000], ['Livraison', 25_000]], '2026-03-03');
+    const { id: cheque } = await data<{ id: string }>('payments.record', c.fin, {
+      clientEventId: randomUUID(), customerId: c.p.customer, method: 'cheque', amountCentimes: 150_000, paidOn: '2026-03-10',
+      instrument: { instrumentNumber: 'CH-1', bankName: 'Banque fictive' }, allocations: [{ documentId: inv, amountCentimes: 150_000 }],
+    });
+    const status = (to: string, on: string) => data('payments.set_status', c.fin, { clientEventId: randomUUID(), paymentId: cheque, status: to, statusOn: on });
+    const credit = await creditNote(c, inv, 'Livraison', '2026-03-15');
+    const options = () => ask(customerRefundsOptions, c.fin, { customerId: c.p.customer, creditNoteId: credit });
+    expect(await options()).toMatchObject({ creditCentimes: 30_000, refundableCentimes: 0, waitingCentimes: 30_000, since: null });
+    await status('cleared', '2026-03-20');
+    expect(await options()).toMatchObject({ refundableCentimes: 30_000, waitingCentimes: 0, since: '2026-03-20' });
+    await data('cash.move', tok(c, 'owner'), { clientEventId: randomUUID(), registerId: c.box, kind: 'opening', amountCentimes: 100_000, occurredOn: '2026-01-02' });
+    await ask(customerRefundsRecord, c.fin, giveBack(c, 30_000, '2026-03-21', credit));
+    expect(addsUpTo(await invoiceOf(c, inv))).toBe(0);
+
+    await status('bounced', '2026-03-25');
+    const after = await invoiceOf(c, inv);
+    expect(after).toMatchObject({ ttcCentimes: 150_000, openCentimes: 150_000, creditCentimes: 0, refunds: [{ amountCentimes: 30_000 }] });
+    expect(addsUpTo(after)).toBe(150_000); // 1 500 - 300 credited - 0 kept of the cheque + 300 given back
+  });
+
   it('every refusal has its own code, and nothing is written', async () => {
     const c = await company();
     const inv = await invoice(c, [['Pose', 1_000_000]], '2026-03-03');
@@ -195,7 +218,7 @@ describe('customer_refunds over the API', () => {
     expect(await record(c.fin, 1_200_001)).toBe('409 refund_above_credit');
     expect(await record(c.fin, 10_000, '2026-04-04')).toBe('400 refund_before_credit');
     expect(await record(tok(c, 'ventes'), 10_000)).toBe('403 forbidden_role');
-    expect(await record(tok(c, 'finance', false), 500_001)).toBe('403 pin_required');
+    expect(await record(tok(c, 'finance', false), 500_001)).toBe('401 pin_required');
     expect(await record(c.fin, 10_000, '2026-04-10', { cashRegisterId: null })).toBe('400 invalid_event');
     expect(await record(c.fin, 10_000, '2026-04-10', { method: 'cheque' })).toBe('400 invalid_input');
     const other = await company();

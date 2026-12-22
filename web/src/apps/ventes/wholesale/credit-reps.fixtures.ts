@@ -34,6 +34,7 @@ import {
 } from '@erp/contract';
 import { fixture, type FixtureEntry } from '../../../api/transport';
 import { DEMO_CUSTOMERS, DEMO_ITEMS, hasUnitPrice } from '../fixtures';
+import { refundsServer } from '../refund.fixtures';
 
 const uuid = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
 
@@ -145,6 +146,7 @@ export function creditRepsServer(opts: CreditRepsOptions = {}) {
   const itemName = (id: string | undefined) => DEMO_ITEMS.find((i) => i.id === id)?.name ?? '';
 
   const entries: FixtureEntry[] = [
+    ...refundsServer().entries,
     fixture(customersExposure, (i) => exposureOf(i.customerId)),
     fixture(customersCreditCheck, (i) => {
       const e = exposureOf(i.customerId);
