@@ -44,18 +44,22 @@ CREATE FUNCTION app._issued_rows() RETURNS TABLE (
 )
   LANGUAGE sql STABLE
   SET search_path = pg_catalog, app, public, pg_temp
+  -- As in 1182: PostgreSQL 16 sees the CTEs as one row and picks a nested loop, every paper against every payment (7 s for
+  -- 1 000 papers and 3 000 supplier cheques). Hash joins read each table once. JIT off: the cost estimate is then huge.
+  SET enable_nestloop = off
+  SET jit = off
   AS $$
   WITH paper AS (
     SELECT i.*, l.number AS leaf_number
       FROM public.issued_instruments i
       LEFT JOIN public.instrument_leaves l ON (l.company_id, l.id) = (i.company_id, i.leaf_id)
-     WHERE i.company_id = app.current_company_id() AND app._cheque_payroll_allowed(i.non_supplier_category, false)
+     WHERE i.company_id = (SELECT app.current_company_id()) AND app._cheque_payroll_allowed(i.non_supplier_category, false)
   ),
   loose AS (
     -- supplier payments by cheque / LCN that no paper carries through payment_id
     SELECT p.*, nullif(ltrim(regexp_replace(p.instrument_number, '[^0-9]', '', 'g'), '0'), '') AS digits
       FROM public.payments p
-     WHERE p.company_id = app.current_company_id() AND p.direction = 'out' AND p.method IN ('cheque', 'lcn')
+     WHERE p.company_id = (SELECT app.current_company_id()) AND p.direction = 'out' AND p.method IN ('cheque', 'lcn')
        AND NOT EXISTS (SELECT 1 FROM public.issued_instruments x WHERE x.company_id = p.company_id AND x.payment_id = p.id)
        AND NOT EXISTS (SELECT 1 FROM public.received_instrument_endorsements e
                         WHERE e.company_id = p.company_id AND e.supplier_payment_id = p.id)
@@ -89,16 +93,17 @@ CREATE FUNCTION app._issued_rows() RETURNS TABLE (
          i.prepared_at
     FROM paper i
     LEFT JOIN same s ON s.paper_id = i.id
-    LEFT JOIN public.payments p ON (p.company_id, p.id) = (i.company_id, coalesce(i.payment_id, s.payment_id))
+    -- the company as a value: a hash join would otherwise read the rows of every company
+    LEFT JOIN public.payments p ON p.company_id = (SELECT app.current_company_id()) AND p.id = coalesce(i.payment_id, s.payment_id)
     LEFT JOIN public.issued_instrument_bank_links bl
-      ON (bl.company_id, bl.issued_instrument_id) = (i.company_id, i.id) AND bl.unlinked_at IS NULL
+      ON bl.company_id = (SELECT app.current_company_id()) AND bl.issued_instrument_id = i.id AND bl.unlinked_at IS NULL
   UNION ALL
   SELECT NULL, p.id, p.method::text, p.instrument_number, su.name, NULL, p.amount_centimes, p.paid_on, p.due_date, 'given',
          CASE p.status WHEN 'cleared' THEN 'cashed' WHEN 'bounced' THEN 'rejected' WHEN 'cancelled' THEN 'cancelled' END,
          CASE WHEN p.status IN ('cleared', 'bounced', 'cancelled') THEN p.status_changed_on END,
          p.created_at
     FROM loose p
-    JOIN public.suppliers su ON (su.company_id, su.id) = (p.company_id, p.supplier_id)
+    JOIN public.suppliers su ON su.company_id = (SELECT app.current_company_id()) AND su.id = p.supplier_id
    WHERE NOT EXISTS (SELECT 1 FROM same s WHERE s.payment_id = p.id)
   $$;
 
@@ -204,6 +209,7 @@ CREATE OR REPLACE FUNCTION app.cheques_alerts(p_as_of date DEFAULT NULL) RETURNS
     v_projected bigint := NULL;
     v_level text := 'ok';
     v_accounts jsonb := '[]'::jsonb;
+    v_circ_accounts jsonb := '{}'::jsonb;
   BEGIN
     PERFORM app.require_member();
     IF app._payroll_ai_channel()
@@ -277,26 +283,28 @@ CREATE OR REPLACE FUNCTION app.cheques_alerts(p_as_of date DEFAULT NULL) RETURNS
 
     IF v_can_out THEN
       -- Cheques in circulation: the header and the list read the same rows (1596), a cheque with a payment counts once.
-      SELECT count(*)::int, coalesce(sum(i.amount_centimes), 0)::bigint
-        INTO v_circ_count, v_circ_centimes
-        FROM app._issued_rows() i
-       WHERE i.kind = 'cheque' AND i.state = 'given' AND i.outcome IS NULL;
+      -- Read once, per bank account (none for a payment without a paper): the total is their sum.
+      WITH circ_agg AS (
+        SELECT i.bank_account_id, count(*) AS cnt, sum(i.amount_centimes) AS amt
+          FROM app._issued_rows() i
+         WHERE i.kind = 'cheque' AND i.state = 'given' AND i.outcome IS NULL
+         GROUP BY i.bank_account_id
+      )
+      SELECT coalesce(sum(g.cnt), 0)::int, coalesce(sum(g.amt), 0)::bigint,
+             coalesce(jsonb_object_agg(g.bank_account_id, jsonb_build_array(g.cnt, g.amt)) FILTER (WHERE g.bank_account_id IS NOT NULL), '{}'::jsonb)
+        INTO v_circ_count, v_circ_centimes, v_circ_accounts
+        FROM circ_agg g;
 
       IF v_can_cash THEN
         SELECT d.bank_centimes, d.bank_as_of
           INTO v_bank_centimes, v_bank_as_of
           FROM app.cash_position_detail() d;
 
-        WITH circ_agg AS (
-          SELECT i.bank_account_id, count(*)::int AS cnt, sum(i.amount_centimes)::bigint AS amt
-            FROM app._issued_rows() i
-           WHERE i.kind = 'cheque' AND i.state = 'given' AND i.outcome IS NULL
-           GROUP BY i.bank_account_id
-        ),
-        acc_rows AS (
+        WITH acc_rows AS (
           SELECT a.id AS bank_account_id, a.label, a.bank_name,
                  s.closing_centimes AS balance_centimes, s.period_end AS balance_as_of,
-                 coalesce(ca.cnt, 0)::int AS circ_count, coalesce(ca.amt, 0)::bigint AS circ_centimes
+                 coalesce((v_circ_accounts -> a.id::text ->> 0)::int, 0) AS circ_count,
+                 coalesce((v_circ_accounts -> a.id::text ->> 1)::bigint, 0) AS circ_centimes
             FROM public.bank_accounts a
             LEFT JOIN LATERAL (
               SELECT b.period_end, b.closing_centimes
@@ -304,7 +312,6 @@ CREATE OR REPLACE FUNCTION app.cheques_alerts(p_as_of date DEFAULT NULL) RETURNS
                WHERE b.company_id = a.company_id AND b.account_id = a.id AND b.status IN ('balanced', 'reconciled')
                ORDER BY b.period_end DESC, b.created_at DESC, b.id DESC LIMIT 1
             ) s ON true
-            LEFT JOIN circ_agg ca ON ca.bank_account_id = a.id
            WHERE a.company_id = c AND a.active
         )
         SELECT coalesce(jsonb_agg(jsonb_build_object(

@@ -353,6 +353,21 @@ describe('one cheque, written in Mosaid and recorded as a payment, counts once',
   });
 });
 
+it('speed: the shared rows are hashed, never every paper against every payment (PostgreSQL 16 did: 7 s on a big company)', async () => {
+  const [fn] = await t.asAdmin((q) => q<{ body: string; settings: string[] }>(
+    "SELECT prosrc AS body, proconfig AS settings FROM pg_proc WHERE oid = 'app._issued_rows()'::regprocedure"));
+  const lines = await t.asUser(c.as('owner'), async (q) => {
+    await q('SET LOCAL ROLE app_owner');
+    for (const s of fn!.settings) await q('SELECT set_config($1, $2, true)', [s.slice(0, s.indexOf('=')), s.slice(s.indexOf('=') + 1)]);
+    return q<{ 'QUERY PLAN': string }>('EXPLAIN (COSTS OFF) ' + fn!.body);
+  });
+  const plan = lines.map((r) => r['QUERY PLAN']).join('\n');
+  expect(plan).toContain('Hash');
+  expect(plan).not.toContain('Nested Loop');
+  // the company is a value, never one lookup per row read
+  expect(plan).not.toMatch(/^\s*(Join )?Filter: .*current_company_id\(\)/m);
+});
+
 describe('rights and company are the same as before', () => {
   it('without supplier_payments.view: no list, no header, no outgoing figure; never on the AI channel', async () => {
     const sales = c.as('ventes');
