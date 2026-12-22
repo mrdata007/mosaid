@@ -6,6 +6,7 @@ import {
   type ImportCell, type StatementFileIssue, type StatementSkippedLine,
 } from '@erp/contract';
 import { ImportFileError, parseUpload } from '../imports/parse.js';
+import { XLSX_LIMITS } from '../imports/xlsx-safe.js';
 import { balanceWords, direction, fieldOf, isDirham, type Field } from './statement-words.js';
 
 export interface StatementLine {
@@ -65,11 +66,10 @@ const HEADING_ROWS = 50;
 
 function columnsOf(row: Row): { field: Field; index: number }[] {
   const named = row.flatMap((cell, index) => {
-    const field = fieldOf(textOf(cell));
-    return field ? [{ field, index }] : [];
+    const found = fieldOf(textOf(cell));
+    return found ? [{ ...found, index }] : [];
   });
-  const label = named.some(c => c.field === 'label');
-  return named.flatMap(c => (c.field !== 'nature' ? [c] : label ? [] : [{ ...c, field: 'label' as const }]));
+  return named.filter(c => !c.instead || !named.some(other => other.field === c.field && !other.instead));
 }
 type Columns = ReturnType<typeof columnsOf>;
 const has = (columns: Columns, ...fields: Field[]) => fields.every(field => columns.some(c => c.field === field));
@@ -84,9 +84,9 @@ function withSeparator(bytes: Buffer): Buffer {
   for (const mark of [';', '\t', ',']) {
     let rows: string[][];
     try {
-      rows = parseCsv(`sep=${mark}\n${top}`);
+      rows = parseCsv(`sep=${mark}\n${top}`, { maxFields: XLSX_LIMITS.maxColumnIndex });
     } catch {
-      continue; // a quote opened in these lines and closed after them
+      continue; // a quote opened in these lines and closed after them, or more columns than parseUpload takes
     }
     if (rows.some(row => isHeading(columnsOf(row)))) {
       const bom = bytes[0] === 0xef && bytes[1] === 0xbb && bytes[2] === 0xbf;
@@ -228,9 +228,10 @@ export async function readStatementFile(bytes: Buffer): Promise<StatementFile> {
     if (!side) {
       if (sides.length) return skip('zero'); // 0,00 is written: nothing moved
       const alone = !isBlank(cell('balance'));
-      if (date && label && !alone) return refuse('noAmount');
-      if (date && label) toProve.push(line); // « ARRETE AU 31/12 »: a balance if it is the one of the line before; else an operation that lost its amount
       if (label && !date && NUMBERS_OF_DATE.test(normalizeDigits(textOf(cell('date'))))) return refuse('date', 'date');
+      if (label && date && !alone) return refuse('noAmount');
+      // « ARRETE DE COMPTE »: a balance if it is the one of the line before (checked below), else an operation that lost its amount
+      if (label && date) toProve.push(line);
       return skip(alone ? 'balance' : 'text');
     }
 
@@ -279,7 +280,8 @@ export async function readStatementFile(bytes: Buffer): Promise<StatementFile> {
   stop();
 
   const steps = stepsOf(printed);
-  toProve.filter(line => !steps.some(s => s.of.line === line)).forEach(amountLost);
+  const compared = new Set(steps.map(s => s.of.line));
+  toProve.filter(line => !compared.has(line)).forEach(amountLost);
   // One amount column and no « Sens »: the minus of the money out must be seen, or a plus on all the money in, or the balances must say it.
   const plus = (o: Operation) => textOf(o.written.amount).startsWith('+');
   const lone = operations.filter(o => !o.way);

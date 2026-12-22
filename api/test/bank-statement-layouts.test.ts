@@ -75,6 +75,11 @@ describe('usual headings', () => {
   it.each([['D', 'C'], ['DB', 'CR'], ['Débit', 'Crédit'], ['DEBITEUR', 'CREDITEUR'], ['-', '+'], ['مدين', 'دائن']])('« Sens » written %s and %s', async (out, into) => {
     expect(await amounts(csv('Date;Libellé;Montant;Sens', `21/12/2026;FRAIS;45,00;${out}`, `22/12/2026;VIREMENT;1 245,00;${into}`))).toEqual([-4500n, 124500n]);
   });
+  it('a heading read before today still wins over the newer ones beside it', async () => {
+    const lines = await readStatement(csv('Date de comptabilisation;Date opération;Intitulé;Libellé;Débiteur;Créditeur;Montant de la transaction;Montant',
+      '23/12/2026;21/12/2026;COMPTE COURANT;FRAIS;ESSAI SARL;BANQUE EXEMPLE;-4,20;-45,00'));
+    expect(lines).toEqual([{ date: '2026-12-21', label: 'FRAIS', amount: -4500n, balance: null }]);
+  });
   it('« Libellé » is the label even beside « Opération »; the value date and a reference are not read', async () => {
     expect(await readStatement(csv('Date;Date de valeur;Opération;Libellé;Référence;Débit;Crédit;Solde', '21/12/2026;23/12/2026;AGIOS;FRAIS DE TENUE;SOLDE FINAL;45,00;;9 955,00')))
       .toEqual([{ date: '2026-12-21', label: 'FRAIS DE TENUE', amount: -4500n, balance: 995500n }]);
@@ -178,6 +183,11 @@ describe('what cannot be read is refused with its line and column', () => {
   it('still says when it is not a file of ours', async () => {
     await expect(readStatement(Buffer.from('%PDF-1.5\nDate;Libellé'))).rejects.toMatchObject({ code: 'unsupported_type' });
     await expect(readStatement(csv('Date;Libellé;Débit;Crédit', ...Array<string>(5001).fill('21/12/2026;FRAIS;45,00;')))).rejects.toMatchObject({ code: 'too_many_rows' });
+  });
+  it('a file made to be slow is answered at once', async () => {
+    await expect(readStatement(csv('Nature;'.repeat(600_000)))).rejects.toMatchObject({ code: 'too_many_columns' });
+    const balances = Array<string>(19_000).fill('21/12/2026;ARRETE;;;0,00');
+    expect((await readStatementFile(csv('Date;Libellé;Débit;Crédit;Solde', '20/12/2026;FRAIS;45,00;;0,00', ...balances))).skipped).toHaveLength(19_000);
   });
 });
 

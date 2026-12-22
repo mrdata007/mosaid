@@ -12,28 +12,42 @@ function words(text: string): string[] {
     .filter(word => word && !LINKS.has(word));
 }
 
-const HEADINGS = {
-  // never the value date: a file that gives only that one is refused
-  date: ['Date', 'Date opération', 'Date op', 'Date opér', 'Date comptable', 'Date comptabilisation', 'Date écriture', 'Date mouvement', 'Date transaction',
-    'التاريخ', 'تاريخ العملية', 'تاريخ الحركة', 'تاريخ المعاملة', 'تاريخ القيد'],
-  label: ['Libellé', 'Libellé opération', 'Description', 'Désignation', 'Intitulé', 'البيان', 'بيان العملية', 'الوصف'],
-  /** The label too, when the file has no column of the line above. */
-  nature: ['Opération', 'Nature', 'Nature opération', 'Détail', 'Détail opération', 'Motif', 'العملية', 'طبيعة العملية', 'التفاصيل'],
-  debit: ['Débit', 'Débiteur', 'Montant débit', 'Montant débiteur', 'Mouvement débit', 'Mouvement débiteur',
-    'مدين', 'مبلغ مدين', 'مبالغ مدينة', 'حركة مدينة', 'حركات مدينة'],
-  credit: ['Crédit', 'Créditeur', 'Montant crédit', 'Montant créditeur', 'Mouvement crédit', 'Mouvement créditeur',
-    'دائن', 'مبلغ دائن', 'مبالغ دائنة', 'حركة دائنة', 'حركات دائنة'],
-  amount: ['Montant', 'Montant opération', 'Montant mouvement', 'Montant transaction', 'المبلغ', 'مبلغ العملية'],
-  direction: ['Sens', 'Sens opération', 'Sens mouvement', 'Sens écriture', 'Code sens', 'Signe', 'D/C', 'C/D', 'Débit/Crédit', 'Crédit/Débit', 'Débit ou crédit',
-    'الاتجاه', 'اتجاه العملية', 'مدين/دائن', 'دائن/مدين'],
-  currency: ['Devise', 'Code devise', 'Currency', 'Monnaie', 'العملة'],
-  balance: ['Solde', 'Solde après opération', 'Solde progressif', 'الرصيد', 'الرصيد بعد العملية'],
-};
-export type Field = keyof typeof HEADINGS;
-const FIELDS = new Map(Object.entries(HEADINGS).flatMap(([field, headings]) => headings.map(h => [words(h).join(' '), field as Field] as const)));
+export type Field = 'date' | 'label' | 'debit' | 'credit' | 'amount' | 'direction' | 'currency' | 'balance';
 
-/** What a column holds, from its heading. */
-export const fieldOf = (heading: string): Field | undefined => FIELDS.get(words(heading).join(' '));
+/** `names`: the column itself. `otherwise`: read in its place when the file has none of those (« Opération » is the label where there is no « Libellé »). */
+const HEADINGS: Record<Field, { names: string[]; otherwise?: string[] }> = {
+  date: {
+    names: ['Date', 'Date opération', 'Date comptable', 'التاريخ', 'تاريخ العملية'],
+    // never the value date: a file that gives only that one is refused
+    otherwise: ['Date op', 'Date opér', 'Date comptabilisation', 'Date écriture', 'Date mouvement', 'Date transaction', 'تاريخ الحركة', 'تاريخ المعاملة', 'تاريخ القيد'],
+  },
+  label: {
+    names: ['Libellé', 'Libellé opération', 'Description', 'Désignation', 'البيان', 'بيان العملية'],
+    otherwise: ['Intitulé', 'Opération', 'Nature', 'Nature opération', 'Détail', 'Détail opération', 'Motif', 'الوصف', 'العملية', 'طبيعة العملية', 'التفاصيل'],
+  },
+  debit: {
+    names: ['Débit', 'مدين'],
+    otherwise: ['Montant débit', 'Montant débiteur', 'Mouvement débit', 'Mouvement débiteur', 'مبلغ مدين', 'مبالغ مدينة', 'حركة مدينة', 'حركات مدينة'],
+  },
+  credit: {
+    names: ['Crédit', 'دائن'],
+    otherwise: ['Montant crédit', 'Montant créditeur', 'Mouvement crédit', 'Mouvement créditeur', 'مبلغ دائن', 'مبالغ دائنة', 'حركة دائنة', 'حركات دائنة'],
+  },
+  amount: { names: ['Montant', 'المبلغ'], otherwise: ['Montant opération', 'Montant mouvement', 'Montant transaction', 'مبلغ العملية'] },
+  direction: {
+    names: ['Sens', 'Sens opération', 'Sens mouvement', 'Sens écriture', 'Code sens', 'Signe', 'D/C', 'C/D', 'Débit/Crédit', 'Crédit/Débit', 'Débit ou crédit',
+      'الاتجاه', 'اتجاه العملية', 'مدين/دائن', 'دائن/مدين'],
+  },
+  currency: { names: ['Devise', 'Code devise', 'Currency', 'Monnaie', 'العملة'] },
+  balance: { names: ['Solde', 'Solde après opération', 'Solde progressif', 'الرصيد', 'الرصيد بعد العملية'] },
+};
+const FIELDS = new Map((Object.keys(HEADINGS) as Field[]).flatMap(field => {
+  const { names, otherwise = [] } = HEADINGS[field];
+  return [...names, ...otherwise].map((name, i) => [words(name).join(' '), { field, instead: i >= names.length }] as const);
+}));
+
+/** What a column holds, from its heading; `instead`: only when no other column holds it. */
+export const fieldOf = (heading: string) => FIELDS.get(words(heading).join(' '));
 
 const OUT = new Set(['D', 'DB', 'Débit', 'Débiteur', 'مدين'].map(normHeader));
 const IN = new Set(['C', 'CR', 'Crédit', 'Créditeur', 'دائن'].map(normHeader));
