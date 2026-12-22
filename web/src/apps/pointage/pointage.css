@@ -40,8 +40,10 @@
 }
 
 /* "Aujourd'hui (mer. 18/11)": the date is never cut */
-.o-pt-pick select.o-pt-pick__day {
-  --mo-dd-w: 16rem;
+@media (pointer: fine) {
+  .o-pt-pick select.o-pt-pick__day {
+    --mo-dd-w: 16rem;
+  }
 }
 
 .o-pt-muted {
