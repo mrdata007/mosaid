@@ -148,6 +148,41 @@ describe('form: editing', () => {
     expect(calls('quotes.update')[0]!.input).not.toHaveProperty('lines');
   });
 
+  // 2026-12-22: 31/11/2026 was saved as the date that stood in the box before, without a word.
+  it('a mistyped date holds Enregistrer back, with the cursor in the box; corrected, that date is sent', async () => {
+    const { user, calls } = renderForm(path());
+    await screen.findByRole('heading', { level: 1, name: 'Devis' });
+    const exp = screen.getByRole('textbox', { name: 'Expiration' });
+    await user.clear(exp);
+    await user.type(exp, '20/12/2026');
+    await user.tab();
+    await user.clear(exp);
+    await user.type(exp, '31/11/2026');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(exp).toHaveFocus();
+    expect(exp).toHaveValue('31/11/2026');
+    expect(screen.getByText('Date invalide (jj/mm/aaaa)')).toBeInTheDocument();
+    expect(calls('quotes.update')).toHaveLength(0);
+    await user.clear(exp);
+    await user.type(exp, '30/11/2026');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls('quotes.update')).toHaveLength(1));
+    expect(calls('quotes.update')[0]!.input).toMatchObject({ validUntil: '2026-11-30' });
+  });
+
+  it('a mistyped date holds the other buttons back too, even with nothing else changed (Confirmer)', async () => {
+    const { user, calls } = renderForm(path());
+    await screen.findByRole('heading', { level: 1, name: 'Devis' });
+    const exp = screen.getByRole('textbox', { name: 'Expiration' });
+    await user.clear(exp);
+    await user.type(exp, '31/11/2026');
+    await user.click(screen.getByRole('button', { name: 'Confirmer' }));
+    expect(exp).toHaveFocus();
+    expect(exp).toHaveValue('31/11/2026');
+    expect(calls('quotes.confirm')).toHaveLength(0);
+    expect(calls('quotes.update')).toHaveLength(0);
+  });
+
   it.each(['-1', '0'])('rejects quote quantity %s before sending the lines', async (value) => {
     const { user, calls } = renderForm(path());
     const qty = await screen.findByRole('textbox', { name: 'Quantité 1' });
@@ -242,6 +277,20 @@ describe('form: editing', () => {
     expect(within(lineRows()[0]!).getByRole('textbox', { name: 'Quantité 1' })).toHaveValue('2');
   });
 
+  it('discard also puts the saved date back in the place of a mistyped date', async () => {
+    const { user } = renderForm(path());
+    await screen.findByRole('heading', { level: 1, name: 'Devis' });
+    const exp = () => screen.getByRole('textbox', { name: 'Expiration' });
+    await user.clear(exp());
+    await user.type(exp(), '20/12/2026');
+    await user.tab();
+    await user.clear(exp());
+    await user.type(exp(), '31/11/2026');
+    await user.click(screen.getByRole('button', { name: 'Annuler les modifications' }));
+    expect(exp()).toHaveValue('16/12/2026');
+    expect(screen.queryByText('Date invalide (jj/mm/aaaa)')).toBeNull();
+  });
+
   it('new quote: Client is required; pick one by typing; add a line; save creates and opens the record', async () => {
     const { user, calls, router } = renderForm('/a/ventes/devis/new', []);
     expect(await screen.findByRole('heading', { level: 1, name: 'Nouveau devis' })).toBeInTheDocument();
@@ -293,6 +342,24 @@ describe('form: leaving with unsaved changes', () => {
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/'));
     expect(calls('quotes.update')).toHaveLength(1);
+  });
+
+  it('"Enregistrer" with a mistyped date stays on the page, the text still there, and saves nothing', async () => {
+    const { user, router, calls } = renderForm(path());
+    await screen.findByRole('heading', { level: 1, name: 'Devis' });
+    const exp = screen.getByRole('textbox', { name: 'Expiration' });
+    await user.clear(exp);
+    await user.type(exp, '20/12/2026');
+    await user.tab();
+    await user.clear(exp);
+    await user.type(exp, '31/11/2026');
+    await act(() => router.navigate('/'));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(router.state.location.pathname).toBe(path());
+    expect(screen.getByRole('textbox', { name: 'Expiration' })).toHaveValue('31/11/2026');
+    expect(screen.getByText('Date invalide (jj/mm/aaaa)')).toBeInTheDocument();
+    expect(calls('quotes.update')).toHaveLength(0);
   });
 
   it('no question when nothing changed', async () => {

@@ -5,6 +5,7 @@ import { useTranslation } from 'react-i18next';
 import { useApiClient } from '../../api/query';
 import { useSession } from '../../auth/session';
 import { ApiFailure } from '../../api/errors';
+import { badDateIn } from '../../lib/bad-date';
 import { DateInput } from '../../views/form/DateInput';
 import { FilePicker } from '../../views/form/FilePicker';
 import '../../views/form/form.css';
@@ -207,7 +208,7 @@ function UploadForm({ notice, tender, standalone }: PvUploadProps) {
           <input id={`${ids}-region`} className="o-field__input" value={region} onChange={(e) => setRegion(e.target.value)} />
         </div>
         <div className="o-formbar__actions">
-          <button type="button" className="o-btn o-btn--primary" disabled={!file} onClick={() => void send()}>
+          <button type="button" className="o-btn o-btn--primary" disabled={!file} onClick={(e) => { if (!badDateIn(e.currentTarget.closest('fieldset'))) void send(); }}>
             {t('pv.submit')}
           </button>
         </div>

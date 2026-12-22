@@ -1,4 +1,4 @@
-import { AgentPreview, invoicesGet, isPlanReadOp, mePermissions, paymentsPropose, z } from '@erp/contract';
+import { AgentPreview, invoicesGet, isPlanReadOp, mePermissions, moroccoDay, paymentsPropose, z } from '@erp/contract';
 import { isAiChannel } from '../../../ai/channel.js';
 import type { BatchTx } from '../../../executor.js';
 import { fingerprint } from '../../../mcp/audit.js';
@@ -11,7 +11,6 @@ import { ToolStop } from './shared.js';
 const name = 'erp.propose_payment';
 const requiredPermission = 'payments.propose';
 const ops = Object.freeze([mePermissions.name, invoicesGet.name, paymentsPropose.name]);
-const localDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Africa/Casablanca' });
 const centimes = z.number().int().positive().max(1_000_000_000_000);
 
 // The supervisor binds the current invoice. Customer, allocation and event ID
@@ -43,7 +42,7 @@ async function prepare(tx: Pick<BatchTx, 'run'>, ctx: ToolContext, raw: unknown)
       || !Number.isSafeInteger(openCentimes) || openCentimes === null || openCentimes <= 0) throw new ToolStop('invalid_transition');
   const amountCentimes = input.amountCentimes === 'balance' ? openCentimes : input.amountCentimes;
   if (!centimes.safeParse(amountCentimes).success || amountCentimes > openCentimes) throw new ToolStop('invalid_amount');
-  const today = localDay.format(ctx.now());
+  const today = moroccoDay(ctx.now());
   const paidOn = input.paidOn === 'today' ? today : input.paidOn;
   if (paidOn > today || paidOn < invoice.invoiceDate) throw new ToolStop('invalid_date');
 

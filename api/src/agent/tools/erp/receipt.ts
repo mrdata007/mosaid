@@ -1,9 +1,7 @@
 import {
-  AgentPreview, itemsList, locationsList, mePermissions, PositiveQty, purchaseOrdersGet, suppliersGet, unitsList,
+  AgentPreview, itemsList, locationsList, mePermissions, moroccoDay, PositiveQty, purchaseOrdersGet, suppliersGet, unitsList,
 } from '@erp/contract';
 import { ToolStop, type Lang, type Prepared, type ReadOp } from './shared.js';
-
-const localDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Africa/Casablanca' });
 
 // purchase_orders.get returns numeric(14,3) strings. Compare quantities as
 // thousandths, never rounding a residual or multiplying by a pack size.
@@ -39,7 +37,7 @@ export async function prepareReceipt(
   if (defaults.length !== 1 || warehouse?.kind !== 'warehouse') throw new ToolStop('invalid_location');
   const items = new Map((await read(itemsList, {})).map(i => [i.id, i]));
   const units = new Map((await read(unitsList, {})).map(u => [u.id, u.code]));
-  const expectedDate = localDay.format(now);
+  const expectedDate = moroccoDay(now);
   const t = (fr: string, ar: string) => lang === 'ar' ? ar : fr;
   const lines = [];
   const diff = [];

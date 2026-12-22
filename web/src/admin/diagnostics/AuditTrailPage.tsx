@@ -5,7 +5,7 @@ import { useCallback, useState, type FormEvent } from 'react';
 import { Link } from 'react-router';
 import { Pager } from '../../views/Pager';
 import { ErrorState } from '../../views/states/states';
-import type { z } from '@erp/contract';
+import { moroccoDay, moroccoFormat, type z } from '@erp/contract';
 import type { AdminAuditFacetsAnswer, AdminAuditSearchAnswer } from '@erp/contract';
 import { adminErrorKey } from '../api';
 import { useActionLabel } from '../auditAction';
@@ -21,9 +21,11 @@ export const AUDIT_SEARCH_PAGE_SIZE = 50;
 const DEFAULTS = { q: '', action: '', staff: '', company: '', since: '', until: '', vue: 'table' };
 const DASH = '—';
 
-const casaDay = (iso: string) => new Intl.DateTimeFormat('fr-MA', { dateStyle: 'full', timeZone: 'Africa/Casablanca' }).format(new Date(iso));
-const casaTime = (iso: string) => new Intl.DateTimeFormat('fr-MA', { timeStyle: 'short', timeZone: 'Africa/Casablanca' }).format(new Date(iso));
-const casaKey = (iso: string) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Casablanca' }).format(new Date(iso));
+const dayText = moroccoFormat('fr-MA', { dateStyle: 'full' });
+const timeText = moroccoFormat('fr-MA', { timeStyle: 'short' });
+const casaDay = (iso: string) => dayText(new Date(iso));
+const casaTime = (iso: string) => timeText(new Date(iso));
+const casaKey = (iso: string) => moroccoDay(new Date(iso));
 
 const show = (v: unknown): string => (v === null || v === undefined ? DASH : typeof v === 'string' ? v : JSON.stringify(v));
 

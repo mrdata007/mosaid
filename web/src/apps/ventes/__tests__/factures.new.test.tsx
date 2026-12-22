@@ -558,6 +558,33 @@ describe('Nouveau on Factures clients (dialog)', () => {
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Nouvelle facture' })).toBeNull());
   });
 
+  // 2026-12-22: the draft was made with the date that stood in the box before the mistyped one.
+  it('a mistyped date: neither "Créer" nor "Enregistrer le brouillon" (leave question) makes the draft; corrected, that date is sent', async () => {
+    const { user, calls } = renderAt('/a/ventes/factures');
+    const dialog = await openAndFill(user);
+    const due = within(dialog).getByRole('textbox', { name: "Date d'échéance" });
+    const create = within(dialog).getByRole('button', { name: 'Créer la facture en brouillon' });
+    await user.clear(due);
+    await user.type(due, '30/02/2027');
+    await user.click(create);
+    expect(due).toHaveFocus();
+    expect(due).toHaveValue('30/02/2027');
+    expect(calls(invoicesCreate.name)).toHaveLength(0);
+
+    await user.click(within(dialog).getByRole('button', { name: 'Fermer' }));
+    const guard = await screen.findByRole('dialog', { name: 'Facture pas encore créée' });
+    await user.click(within(guard).getByRole('button', { name: 'Enregistrer le brouillon' }));
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Facture pas encore créée' })).toBeNull());
+    expect(due).toHaveFocus();
+    expect(calls(invoicesCreate.name)).toHaveLength(0);
+
+    await user.clear(due);
+    await user.type(due, '28/02/2027');
+    await user.click(create);
+    await waitFor(() => expect(calls(invoicesCreate.name)).toHaveLength(1));
+    expect(calls(invoicesCreate.name)[0]).toMatchObject({ dueDate: '2027-02-28' });
+  });
+
   it('UX-02 live preview: replaces server placeholder with live HT / TVA / TTC across mixed VAT rates matching created draft to the centime', async () => {
     const { user, router, inv } = renderAt('/a/ventes/factures', {
       first: [

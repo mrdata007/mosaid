@@ -1,7 +1,7 @@
 // W4-4 Paiements occasionnels: the pure helpers of the screen (no React). Every amount the screen keeps is the server's;
 // the preview before "Préparer" uses the contract's golden arithmetic (occasionalWithholding), the same rule as the
 // database, and says the server computes the real one.
-import { occasionalWithholding } from '@erp/contract';
+import { moroccoDay, occasionalWithholding } from '@erp/contract';
 import { ApiFailure } from '../../api/errors';
 import { normalizeDigits } from '../../views/form/parse';
 
@@ -22,9 +22,7 @@ export function occRefusalOf(e: unknown): OccRefusal {
 /**
  * Today in Casablanca, as a form's first value only (the server refuses a date after its own today: invalid_date).
  */
-export function casablancaToday(now = new Date()): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Casablanca', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
-}
+export const casablancaToday = moroccoDay;
 
 /** The year of a ?y= parameter, else the Casablanca year of today. */
 export function yearOf(param: string | null, now = new Date()): number {
