@@ -178,6 +178,8 @@ html[data-customer] [data-bureau="journal"] {
     z-index: 1;
   }
   .o-pf-table :is(th, td) { padding-block: var(--mo-s-4); }
+  /* Chèques et effets émis (1596): only a supplier payment's number is a link; its tap target takes the cell's padding, so its row is no taller */
+  .o-pf-table--issued .o-link { margin-block: calc(-1 * var(--mo-s-4)); }
   .o-pf-table :is(tfoot, .o-pf-summary) { background: var(--bureau-wash); font-weight: 700; }
   .o-pf-table td[data-num] { font-variant-numeric: tabular-nums; font-weight: 600; }
   .o-pf-table tbody tr:hover { background: var(--bureau-wash); }
