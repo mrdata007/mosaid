@@ -20,7 +20,7 @@ import type { FieldDef, FormAction, FormDef, Option, SmartButton } from '../../v
 import { formatQty } from '../../views/list/widgets';
 import { moneyInput, parseMoney, normalizeNumberText } from '../../views/form/parse';
 import { formatMoney } from '../../i18n/format';
-import { useSalesVatOptions, useUnitOptions } from './devis.form';
+import { formatUnitOptionLabel, useSalesVatOptions, useUnitOptions } from './devis.form';
 import { isRetiredRate } from './vat2026';
 import { purchasePicker } from '../PurchaseQuickCreate';
 import { photoUrl } from './produits.values';
@@ -321,7 +321,9 @@ export const PRODUIT_FORM: FormDef<Product, ProductDraft> = {
     return useMemo(() => {
       if (rec !== null) return null;
       const lower = (s: string) => s.trim().toLowerCase();
-      const piece = options.find((o) => lower(o.label) === 'pièce') ?? options.find((o) => lower(o.label) === 'piece');
+      // the options carry the words on screen ("قطعة" in Arabic), not the stored code
+      const named = (code: string) => options.find((o) => lower(o.label) === lower(formatUnitOptionLabel(code)));
+      const piece = named('pièce') ?? named('piece');
       return piece ? { unit: piece } : null;
     }, [rec, options]);
   },
