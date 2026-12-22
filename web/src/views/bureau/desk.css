@@ -218,6 +218,8 @@ html[data-customer] [data-bureau="form"] .o-desk-bar .o-statusbar { margin: 0; m
   padding-block-end: var(--desk-space);
 }
 .o-desk-lines > * { margin-block-start: var(--desk-space); }
+/* the answer to a click comes into view under the bar that stays on top (ErrorState reveal), as the line being edited */
+.o-desk-lines > .o-state--error { scroll-margin-block: calc(2 * var(--mo-s-11)) var(--bureau-gap); }
 .o-desk-items h2 { font-size: var(--mo-touch-text-lg); }
 .o-desk .o-desk-items .o-desk-line, .o-desk-columns {
   inline-size: 100%; display: grid; grid-template-columns: var(--desk-cols); align-items: center; gap: var(--mo-s-3);

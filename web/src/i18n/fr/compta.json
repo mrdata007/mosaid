@@ -2419,6 +2419,10 @@
   },
   "supplierForm": {
     "createdToChecker": "Fournisseur créé. Ses informations sont envoyées au Vérificateur pour vérification.",
-    "savedToChecker": "Enregistré. Les informations légales du fournisseur sont envoyées au Vérificateur pour vérification."
+    "savedToChecker": "Enregistré. Les informations légales du fournisseur sont envoyées au Vérificateur pour vérification.",
+    "errors": {
+      "duplicate_partner": "Un autre fournisseur a déjà cet ICE : vérifiez le numéro, ou cherchez ce fournisseur dans la liste (archivés compris).",
+      "invalid_event": "Une information de la fiche n'est pas acceptée : vérifiez le nom, les numéros (IF, RC, patente), le délai de paiement et la date de l'attestation fiscale (jamais dans le futur)."
+    }
   }
 }

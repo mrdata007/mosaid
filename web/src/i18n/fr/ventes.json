@@ -200,7 +200,8 @@
     "project": "Projet",
     "errors": {
       "vat_rate_retired": "Depuis le 1er janvier 2026, seuls les taux de 20 % et 10 % (et 0 % exonéré) s'appliquent.",
-      "calc_linked": "Ce devis vient du Calculateur de devis : modifiez ses lignes depuis le calcul, ou détachez-le."
+      "calc_linked": "Ce devis vient du Calculateur de devis : modifiez ses lignes depuis le calcul, ou détachez-le.",
+      "empty_document": "Ce devis n'a aucune ligne : ajoutez d'abord au moins un produit ou un service."
     },
     "calc": {
       "start": "Calculer avec le Calculateur de devis",
@@ -468,6 +469,10 @@
       "delete": "Supprimer"
     },
     "createdToChecker": "Client créé. Ses informations sont envoyées au Vérificateur pour vérification.",
+    "errors": {
+      "duplicate_partner": "Un autre client a déjà cet ICE : vérifiez le numéro, ou cherchez ce client dans la liste (archivés compris).",
+      "invalid_event": "Une information de la fiche n'est pas acceptée : vérifiez le nom, les numéros (IF, RC, patente) et le délai de paiement."
+    },
     "balanceDue": "Reste à payer : {{amount}}",
     "balanceZero": "Reste à payer : {{amount}}",
     "negativeDays": "Le délai ne peut pas être négatif.",
@@ -1866,6 +1871,8 @@
       "unknownMarked": "Le devis a reçu son numéro et porte la mention « Envoyé ». La réception de l’e-mail reste incertaine. Vérifiez auprès du client avant de renvoyer le devis.",
       "forbidden": "Vous n'avez pas le droit d'envoyer ce document.",
       "changed": "Ce document a changé : il ne peut plus être envoyé tel quel. Fermez et rouvrez-le.",
+      "tooLarge": "Le PDF est trop lourd pour un e-mail. Rien n'a été envoyé : imprimez le document et envoyez-le vous-même.",
+      "nothingSent": "Rien n'a été envoyé.",
       "generic": "L'envoi n'a pas abouti. Réessayez."
     }
   },
