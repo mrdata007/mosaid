@@ -120,8 +120,9 @@
       appearance: base-select;
     }
 
-    /* One line, cut with "…" when the chosen value is longer than the box: as a row of items (inline-flex) the value
-       wrapped, the box grew, or the value pushed the arrow out. The arrow is laid over the end padding. */
+    /* One line, cut when the chosen value is longer than the box: as a row of items (inline-flex) the value wrapped and
+       the box grew, or it pushed the arrow out. The arrow lies over the end padding, on the colour of the box, so a
+       long value stops before it. */
     :where(select:not([multiple]):not([size]):not(.o-desk-position select)) {
       position: relative;
       display: inline-block;
@@ -139,18 +140,10 @@
       content: "";
       position: absolute;
       inset-block: 0;
-      inset-inline-end: 10px;
-      margin-block: auto;
-      inline-size: 16px;
-      block-size: 16px;
-      color: var(--mo-dd-muted);
-      background-color: currentcolor;
-      mask: var(--mo-dd-chevron-mask) no-repeat center / contain;
-      transition: rotate var(--mo-fast, 120ms) var(--mo-ease, ease);
-    }
-
-    :where(select:not([multiple]):not([size]):not(.o-desk-position select)):open::picker-icon {
-      rotate: 180deg;
+      inset-inline-end: -1px; /* no sliver of the value at a part pixel */
+      inline-size: calc(var(--mo-dd-pad-end) + 1px);
+      background: var(--mo-dd-chevron) no-repeat center / 16px 16px;
+      background-color: inherit;
     }
 
     :where(select:not([multiple]):not([size]):not(.o-desk-position select))::picker(select) {
@@ -233,7 +226,6 @@
 
 @media (prefers-reduced-motion: reduce) {
   :where(select:not([multiple]):not([size]):not(.o-desk-position select)),
-  :where(select:not([multiple]):not([size]):not(.o-desk-position select))::picker-icon,
   :where(select:not([multiple]):not([size]):not(.o-desk-position select))::picker(select),
   :where(select:not([multiple]):not([size]):not(.o-desk-position select)) option {
     transition: none;

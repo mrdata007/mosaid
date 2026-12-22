@@ -43,16 +43,17 @@ test('a phone keeps its own list', async ({ page, isMobile }) => {
   await expect(dialog.locator('select').first()).toHaveCSS('appearance', 'none');
 });
 
-test('a filter of a bar keeps its width when the choice changes', async ({ page, isMobile }) => {
+test('a filter of a bar keeps its size when the choice changes', async ({ page, isMobile }) => {
   test.skip(isMobile, 'on a phone the filter fills the line');
   await mockApi(page, { permissions: ['sales.view', 'payments.view', 'company.edit'], first: [fixture(financeAlertsList, { rows: [], total: 0, overflow: [] })] });
   await page.goto('/a/comptabilite/alertes-finance');
   const select = page.getByRole('combobox', { name: 'Règle' });
   await expect(select).toBeVisible();
-  const widths = await select.evaluate((el: HTMLSelectElement) => Array.from(el.options, (o) => {
+  const sizes = await select.evaluate((el: HTMLSelectElement) => Array.from(el.options, (o) => {
     el.value = o.value;
-    return el.getBoundingClientRect().width;
+    const box = el.getBoundingClientRect();
+    return `${box.width} x ${box.height}`; // a long choice does not wrap either
   }));
-  expect(widths.length).toBeGreaterThan(1);
-  expect(new Set(widths).size).toBe(1);
+  expect(sizes.length).toBeGreaterThan(1);
+  expect(new Set(sizes).size).toBe(1);
 });
