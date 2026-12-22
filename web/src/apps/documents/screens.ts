@@ -8,6 +8,7 @@ import '../../i18n/ns/ventes';
 import '../../i18n/ns/views';
 import { driveDocumentsList, driveRetention, driveSetRetention, meCompany } from '@erp/contract';
 import { useOp } from '../../api/query';
+import { codeGroups } from '../../views/list/group-label';
 import { defineList, defineStubList, type ColumnDef, type RowOf } from '../../views/list/types';
 import type { SettingsDef } from '../../views/settings/types';
 import type { AppScreens, LabelKey } from '../registry';
@@ -30,6 +31,7 @@ const EXPIRY = {
   soon: { tone: 'warning', s: 'warning', labelKey: k('expiry.soon') },
   valid: { tone: 'success', s: 'ok', labelKey: k('expiry.valid') },
 } as const;
+const expiryGroup = codeGroups({ expiry: k('expiry') });
 
 /** M-DO-31 "Pièces de la société": the papers with their dates; red / orange / green from the server's expiryState. */
 export const PIECES_LIST = defineList({
@@ -62,6 +64,7 @@ export const PIECES_LIST = defineList({
     defaultFilters: [],
     maxGroupBys: 1,
   },
+  groupLabel: (by, key, label) => (by === 'doc_type' && key ? docTypeName(key) : expiryGroup(by, key, label)),
   sortFields: ['name', 'expires'],
   defaultSort: { field: 'expires', dir: 'asc' },
   pageSize: 80,

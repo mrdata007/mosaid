@@ -109,6 +109,7 @@ Copies: `design/tokens.css` and `preview/tokens.css` are copies for design and t
 - Orange text is always `--mo-warn-ink` (the fill is for shapes).
 - A grey ring (`.mo-dot`) is **not** a status: it means "empty slot" (step to come, PIN try left).
 - App tile hues (`tokens.css:62-68`): indigo, violet #7C3AED, blue #1D4ED8, teal #0E7490, pink #BE185D, slate #475569. None is a status colour.
+- Pie slices (`views/graph/slices.ts`): the six app tile hues in five tints, 30 colours, 3:1 on the page in both themes. Bars and lines keep the one chart colour (`--o-color-chart`).
 
 ### 3.3 Colour, customer skin and dark (`customer.css`)
 
@@ -226,7 +227,7 @@ Class prefixes: `o-*` shared components (views, shell), `mo-*` Mosaid-only (auth
 | **Field** `.o-field__input` | typed value | `views/form/form.css:240-270` | rest = bottom hairline, hover darker, focus = full indigo border + ring, `aria-invalid="true"` = red border + message that says how to fix, read-only = no line. Always a visible label. Never rewrite what is typed (see 6.3) |
 | **Many2One / date / file** | pick a record, a date, a file | `views/form/Many2One.tsx`, `DateInput.tsx`, `FilePicker.tsx` | open on tap, 44 px rows, show "no result" text |
 | **Card** (`.design-*`, `.o-calc-card`, kanban card) | one thing = one card | `views/kanban/kanban.css:14`; `apps/accueil/accueil.css` | radius 10 to 18, 1 px border, picture first. Whole card is the link |
-| **List** `.o-list` | many records, compare columns | `views/list/ListView.tsx`, `list.css`, `phone-cards.css` | 40 px rows (52 on phone). Amounts end-aligned, status chip last. Empty, loading, filtered-empty, error all handled. On phone becomes cards |
+| **List** `.o-list` | many records, compare columns | `views/list/ListView.tsx`, `list.css`, `phone-cards.css` | 40 px rows (52 on phone). Amounts end-aligned, status chip last. A group row says words (« Rejeté (1) »), never the server's code: `groupLabel` in `views/list/group-label.ts`, for the kanban columns too. Empty, loading, filtered-empty, error all handled. On phone becomes cards |
 | **Kanban** `.o-kanban`, `DragBoard` | work moves through stages | `views/kanban/KanbanView.tsx`, `dragboard.css` | column head = stage + count. Dragging = lifted. Progress bar on the card (#401). Keyboard alternative to drag. Read-only cards keep their links focusable and omit the drag control. On boards with `touchHold`, swipe to scroll and hold to move a card. |
 | **List summary** `ListSummary` | read totals for the current filters | `views/bureau/Bureau.tsx` | Use the server total for a permitted column. Set `groupSumLabelKey` when the field has a different meaning in this view, such as estimated revenue in CRM. |
 | **Form sheet + Statusbar** | one record | `views/form/FormView.tsx`, `Statusbar.tsx`, `form.css:100`, `formbar.css` | actions left (primary first), steps right. `aria-current="step"` on current step. All buttons disabled while an action runs. Phone: current step only, sticky primary |

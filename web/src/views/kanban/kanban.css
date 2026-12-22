@@ -154,6 +154,8 @@
 
 .o-kanban__column-caret {
   flex: none;
+  inline-size: 1em; /* without a size the drawing fills the column and pushes the name out (city groups, 2026-12-22) */
+  block-size: 1em;
   transition: transform 0.15s;
 }
 
