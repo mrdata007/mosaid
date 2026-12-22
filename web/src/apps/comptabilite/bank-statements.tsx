@@ -158,6 +158,7 @@ function EntryGrid({ first, accounts, onSaved, canManageAccounts }: { first: boo
   async function preview(file: File) {
     setLoading(true);
     setUploadError(undefined);
+    setRefusal(undefined);
     setSkipped([]);
     // The file before goes, with its lines: beside the name of the new one they would pass for its own. Lines typed or changed by hand stay.
     setFingerprint(undefined);
