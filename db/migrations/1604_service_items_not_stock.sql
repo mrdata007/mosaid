@@ -830,6 +830,11 @@ AS $function$
       RAISE EXCEPTION 'already_decided';
     END IF;
     PERFORM app._require_invoicing_live();
+    -- 1604: a draft made before 1604 may name a return place for a service. Nothing comes back: the note no longer says
+    -- so (as the ones app.create_credit_note makes now), no stock moves, and its order line can be invoiced again.
+    UPDATE public.invoice_lines x SET return_to = NULL, return_batch_id = NULL
+     WHERE x.company_id = v_company AND x.invoice_id = cn.id AND (x.return_to IS NOT NULL OR x.return_batch_id IS NOT NULL)
+       AND app._is_service_item(x.item_id);
     SELECT count(*) INTO v_n FROM public.invoice_lines x WHERE x.company_id = v_company AND x.invoice_id = cn.id;
     IF v_n = 0 THEN
       RAISE EXCEPTION 'empty_document';
@@ -929,7 +934,6 @@ AS $function$
         FROM public.invoice_lines x
        WHERE x.company_id = v_company AND x.invoice_id = cn.id
          AND x.sales_order_line_id IS NOT NULL AND x.return_to IN ('stock', 'damaged')
-         AND NOT app._is_service_item(x.item_id) -- 1604
        GROUP BY x.sales_order_line_id
        ORDER BY x.sales_order_line_id
     LOOP
@@ -955,14 +959,11 @@ AS $function$
     END IF;
     PERFORM app._require_legal_approved(cn.customer_id);
 
-    -- 1604: here and below, a service line (a draft made before 1604 may name a return place) moves no stock.
-    IF EXISTS (SELECT 1 FROM public.invoice_lines x WHERE x.company_id = v_company AND x.invoice_id = cn.id AND x.return_to IS NOT NULL
-                  AND NOT app._is_service_item(x.item_id)) THEN
+    IF EXISTS (SELECT 1 FROM public.invoice_lines x WHERE x.company_id = v_company AND x.invoice_id = cn.id AND x.return_to IS NOT NULL) THEN
       SELECT x.id INTO v_stock FROM public.locations x WHERE x.company_id = v_company AND x.is_default;
       SELECT x.id INTO v_damaged FROM public.locations x WHERE x.company_id = v_company AND x.kind = 'damaged' AND x.active
        ORDER BY x.created_at LIMIT 1;
       IF EXISTS (SELECT 1 FROM public.invoice_lines x WHERE x.company_id = v_company AND x.invoice_id = cn.id
-                    AND NOT app._is_service_item(x.item_id) -- 1604
                     AND ((x.return_to = 'stock'
                           AND coalesce(app._credit_return_location(v_company, x.corrects_line_id, x.sales_order_line_id, x.item_id, x.return_batch_id),
                                        app._credit_return_location(v_company, x.corrects_line_id, x.sales_order_line_id, x.item_id, NULL),
@@ -974,7 +975,6 @@ AS $function$
       -- invoice line delivered (what is left of them after earlier returns); nothing to cover it -> batch_required.
       IF EXISTS (SELECT 1 FROM public.invoice_lines x JOIN public.items it ON it.company_id = x.company_id AND it.id = x.item_id
                   WHERE x.company_id = v_company AND x.invoice_id = cn.id AND x.return_to IS NOT NULL AND it.tracks_batches
-                    AND it.item_type IS DISTINCT FROM 'service' -- 1604
                     AND x.return_batch_id IS NULL
                     AND coalesce((SELECT sum(d.qty_base) FROM app._credit_delivered_batches(x.corrects_line_id) d), 0) < x.qty_base) THEN
         RAISE EXCEPTION 'batch_required';
@@ -989,12 +989,10 @@ AS $function$
     -- stock write (the 0756 order of app._post_delivery_note / app.transfer_stock_batch_once).
     PERFORM app._lock_stock_items(v_company, ARRAY(
       SELECT x.item_id FROM public.invoice_lines x
-       WHERE x.company_id = v_company AND x.invoice_id = cn.id AND x.return_to IS NOT NULL
-         AND NOT app._is_service_item(x.item_id))); -- 1604
+       WHERE x.company_id = v_company AND x.invoice_id = cn.id AND x.return_to IS NOT NULL));
 
     FOR l IN SELECT * FROM public.invoice_lines x
               WHERE x.company_id = v_company AND x.invoice_id = cn.id AND x.return_to IS NOT NULL ORDER BY x.position LOOP
-      CONTINUE WHEN app._is_service_item(l.item_id); -- 1604
       v_loc := CASE l.return_to
         WHEN 'stock' THEN coalesce(
           app._credit_return_location(v_company, l.corrects_line_id, l.sales_order_line_id, l.item_id, l.return_batch_id),

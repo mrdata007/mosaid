@@ -299,6 +299,9 @@ describe('selling: chairs + Pose (invoice what is delivered) + Transport on one 
     await admin(`UPDATE invoice_lines SET return_to = 'damaged' WHERE invoice_id = $1`, [old]);
     await postCreditNote(c, old);
     await expectNoStock(c.pose);
+    // Nothing came back: the note no longer says so, and the order can be invoiced again, as after a note made now.
+    expect((await invoiceLines(old)).map((l) => l.return_to)).toEqual([null]);
+    expect(await figures(c, o.lines[1]!)).toMatchObject({ invoiced: '0.000', to_invoice: '1.000' });
     await expectStockInvariants(t, c.co.companyId);
   });
 
