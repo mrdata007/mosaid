@@ -170,6 +170,19 @@ describe('a statement file the server refuses, or reads without some of its line
     expect(document.querySelector('.o-bank-entry__issues')).toBeNull();
   });
 
+  it.each([
+    ['fr', ['Non lu dans ce fichier :', 'Feuille « Janvier »', 'Colonne masquée « Référence »', 'Une opération s’y trouve ?']],
+    ['ar', ['لم يُقرأ من هذا الملف:', 'الورقة «\u2068Janvier\u2069»', 'العمود المخفي «\u2068Référence\u2069»', 'هل بينها عملية؟']],
+  ] as const)('%s: says which sheets and hidden columns were not read, also when no line was left out', async (language, texts) => {
+    const unread = [{ kind: 'sheet', name: 'Janvier' }, { kind: 'hiddenColumn', name: 'Référence' }];
+    const { choose } = await open({ status: 200, body: { ...good, unread } }, language);
+    await choose();
+    const box = (await screen.findByText(texts[0])).closest('[role=status]')!;
+    for (const text of texts) expect(box).toHaveTextContent(text);
+    expect(box.querySelectorAll('ul')).toHaveLength(1); // nothing said of lines
+    expect(document.querySelector('textarea[name=rows]')).toHaveValue('21/12/2026;"FRAIS";-45.00;9955.00');
+  });
+
   it('a refused file leaves no line and no fingerprint of the file before it; lines typed by hand stay', async () => {
     const ok = { status: 200, body: good };
     const refused = { status: 400, body: { code: 'invalid_input', issues: [{ kind: 'empty', line: null, column: null, value: '' }], count: 1 } };
@@ -209,7 +222,7 @@ describe('a statement file the server refuses, or reads without some of its line
       for (const kind of issue.kind.options) {
         const text = say(`fileIssue.${kind}`, { line: 41, column: 'COLONNE', value: 'VALEUR' });
         expect(text, `${lng} ${kind}`).not.toMatch(/fileIssue|\{\{/);
-        if (!['headings', 'empty'].includes(kind)) expect(text, `${lng} ${kind}`).toContain('41');
+        if (!['headings', 'empty', 'sheet'].includes(kind)) expect(text, `${lng} ${kind}`).toContain('41');
       }
       for (const count of [1, 2, 3, 11, 100]) {
         for (const key of ['skipped', 'moreSkipped', 'moreIssues'] as const) {

@@ -1,7 +1,7 @@
 import {
   bankAccountant, bankConfirm, bankMarkPersonal, bankMatches, bankStatementGrid, bankStatementLines, bankStatementPreview,
   bankStatementProposals, bankStatementRefusal, bankStatementsList, bankUndo, bankVoid, FILE_MAX_BYTES, IMPORT_FILE_ERRORS, issuedLinkBankLine, issuedList, parseMoney,
-  statementAccounts, paymentsList, supplierPaymentsList, bankDepositsGet, paymentsGet, supplierPaymentsGet, type OpOutput, type OpInput, type StatementSkippedLine, type z,
+  statementAccounts, paymentsList, supplierPaymentsList, bankDepositsGet, paymentsGet, supplierPaymentsGet, type OpOutput, type OpInput, type z,
 } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState, type FormEvent } from 'react';
@@ -106,16 +106,25 @@ function FileError({ error, refusal }: { error: unknown; refusal: FileRefusal | 
 
 const SKIPPED_SHOWN = 100;
 
-/** The lines of the file that are not in the grid: balances, totals, text. Said, because one of them could be an operation. */
-function FileSkipped({ lines }: { lines: StatementSkippedLine[] }) {
+type LeftOut = Pick<z.output<typeof bankStatementPreview>, 'skipped' | 'unread'>;
+
+/** What the file holds that is not in the grid: balances, totals and text, other sheets, hidden columns. Said, because an operation could be there. */
+function FileLeftOut({ skipped = [], unread = [] }: LeftOut) {
   const { t } = useTranslation('compta', { keyPrefix: 'sage-task-3' });
+  if (!skipped.length && !unread.length) return null;
   return (
     <div role="status" className="o-bank-entry__issues o-bank-entry__issues--info">
-      <p>{t('skipped', { count: lines.length })}</p>
-      <ul>
-        {lines.slice(0, SKIPPED_SHOWN).map(l => <li key={l.line}>{t(`skippedLine.${l.kind}`, { line: l.line, text: l.text })}</li>)}
-        {lines.length > SKIPPED_SHOWN && <li>{t('moreSkipped', { count: lines.length - SKIPPED_SHOWN })}</li>}
-      </ul>
+      {skipped.length > 0 && <>
+        <p>{t('skipped', { count: skipped.length })}</p>
+        <ul>
+          {skipped.slice(0, SKIPPED_SHOWN).map(l => <li key={l.line}>{t(`skippedLine.${l.kind}`, { line: l.line, text: l.text })}</li>)}
+          {skipped.length > SKIPPED_SHOWN && <li>{t('moreSkipped', { count: skipped.length - SKIPPED_SHOWN })}</li>}
+        </ul>
+      </>}
+      {unread.length > 0 && <>
+        <p>{t('unread')}</p>
+        <ul>{unread.map((u, k) => <li key={k}>{t(`unreadPart.${u.kind}`, { name: u.name })}</li>)}</ul>
+      </>}
       <p className="o-bank-entry__hint">{t('skippedHelp')}</p>
     </div>
   );
@@ -135,7 +144,7 @@ function EntryGrid({ first, accounts, onSaved, canManageAccounts }: { first: boo
   const [loading, setLoading] = useState(false);
   const [uploadError, setUploadError] = useState<unknown>();
   const [refusal, setRefusal] = useState<FileRefusal>();
-  const [skipped, setSkipped] = useState<StatementSkippedLine[]>([]);
+  const [leftOut, setLeftOut] = useState<LeftOut>({});
   const [selectedAccount, setSelectedAccount] = useState('');
   const [addingAccount, setAddingAccount] = useState(false);
   // G2: a labelled button opens the entry (it was a bare disclosure arrow); the dates are typed jj/mm/aaaa
@@ -157,7 +166,8 @@ function EntryGrid({ first, accounts, onSaved, canManageAccounts }: { first: boo
   async function preview(file: File) {
     setLoading(true);
     setUploadError(undefined);
-    setSkipped([]);
+    setRefusal(undefined);
+    setLeftOut({});
     // The file before goes, with its lines: beside the name of the new one they would pass for its own. Lines typed or changed by hand stay.
     setFingerprint(undefined);
     if (grid === fileLines.current) {
@@ -185,7 +195,7 @@ function EntryGrid({ first, accounts, onSaved, canManageAccounts }: { first: boo
       setGrid(fileLines.current);
       setManual(true);
       setFingerprint(result.fileSha256);
-      setSkipped(result.skipped ?? []);
+      setLeftOut(result);
       setLineIssues([]);
       setHeaderIssues([]);
     } catch (err) {
@@ -219,7 +229,7 @@ function EntryGrid({ first, accounts, onSaved, canManageAccounts }: { first: boo
       const saved = await client.callOp(bankStatementGrid, { ...input, clientEventId });
       setGrid('');
       setFingerprint(undefined);
-      setSkipped([]);
+      setLeftOut({});
       onSaved(saved.id);
     });
   }
@@ -259,7 +269,7 @@ function EntryGrid({ first, accounts, onSaved, canManageAccounts }: { first: boo
             onChange={e => { const file = e.target.files?.[0]; e.target.value = ''; if (file) { setFileName(file.name); void preview(file); } }} />
         </div>
         {uploadError != null && <FileError error={uploadError} refusal={refusal} />}
-        {skipped.length > 0 && <FileSkipped lines={skipped} />}
+        <FileLeftOut {...leftOut} />
         {manual ? (
           <div className="o-bank-entry__field o-bank-entry__grid">
             <span className="o-bank-entry__label">

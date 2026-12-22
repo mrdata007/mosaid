@@ -82,7 +82,7 @@ export function registerBankPreview(app: FastifyInstance, deps: PreviewDeps, gri
     }, async (req, reply) => {
       if (!Buffer.isBuffer(req.body)) return reply.code(400).send({ code: 'unsupported_type' });
       try {
-        const { lines, skipped } = await readStatementFile(req.body);
+        const { lines, skipped, unread } = await readStatementFile(req.body);
         return {
           fileSha256: createHash('sha256').update(req.body).digest('hex'),
           rows: lines.map(line => [
@@ -91,6 +91,7 @@ export function registerBankPreview(app: FastifyInstance, deps: PreviewDeps, gri
             line.amount.toString(), line.balance?.toString() ?? null,
           ]),
           ...(skipped.length ? { skipped: skipped.map(line => ({ ...line, text: shown(line.text) })) } : {}),
+          ...(unread ? { unread: unread.map(part => ({ ...part, name: shown(part.name) })) } : {}),
         } satisfies z.input<typeof bankStatementPreview>;
       } catch (err) {
         if (err instanceof StatementRefusal) {

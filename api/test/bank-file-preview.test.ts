@@ -6,6 +6,7 @@ import { seedCompany } from '../../db/src/seed.js';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import { registerBankPreview } from '../src/bank/preview.js';
 import { webCookies } from '../src/http.js';
+import { xlsxFile } from './fixtures-imports.js';
 import { bearer, fakeSessions, poolFor } from './helpers.js';
 
 const server = Fastify({ logger: false });
@@ -55,6 +56,16 @@ it('reads a file with its balance lines, and tells which lines it left out', asy
     rows: [['2026-11-03', 'FRAIS', '-4500', '5500']],
     skipped: [{ line: 3, kind: 'balance', text: 'SOLDE PRECEDENT' }, { line: 5, kind: 'text', text: 'Virement — masqué' }, { line: 6, kind: 'balance', text: 'TOTAL' }],
   });
+});
+it('names the other sheets of a workbook, an account number masked', async () => {
+  const statement = { name: 'Relevé', rows: [['Date', 'Libellé', 'Montant', 'Sens'], ['21/12/2026', 'FRAIS', 45, 'D']] };
+  const result = await upload('importer', xlsxFile({ sheets: [statement, { name: 'Janvier', rows: [['x']] }, { name: RIB, rows: [['x']] }] }));
+  expect(bankStatementPreview.parse(result.json())).toMatchObject({
+    rows: [['2026-12-21', 'FRAIS', '-4500', null]], unread: [{ kind: 'sheet', name: 'Janvier' }, { kind: 'sheet', name: 'Virement — masqué' }],
+  });
+  const refused = await upload('importer', xlsxFile({ sheets: [{ name: RIB, rows: [['x']] }, statement] }));
+  expect(bankStatementRefusal.parse(refused.json()).issues).toMatchObject([{ kind: 'headings' }, { kind: 'sheet', value: 'Virement — masqué' }]);
+  expect(result.body + refused.body).not.toMatch(/0001234|7890123/);
 });
 it('refuses an unreadable file with the line and the column, the first 20 faults and how many in all', async () => {
   const result = await upload('importer', lines('Date;Libellé;Montant;Sens', '03/11/2026;FRAIS;45,00;X', ...Array<string>(24).fill('11/23/2026;FRAIS;45,00;D')));
