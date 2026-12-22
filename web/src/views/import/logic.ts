@@ -13,6 +13,7 @@ import {
   isFormulaNoValue,
   isNotImportedHeader,
   isPersonalHeader,
+  moroccoDay,
   normHeader,
   openAmountWarning,
   resolveColumns,
@@ -182,16 +183,10 @@ export const IMPORT_OPTIONS: Readonly<Record<string, readonly OptionField[]>> = 
   ],
 };
 
-/** Today's date in the person's own calendar day, "2026-12-05" (Western digits, never the UTC day). */
-export function localToday(now: Date = new Date()): string {
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`;
-}
-
-/** Options a target starts with: its date options that start on today's date. */
+/** Options a target starts with: its date options that start on today's date (Morocco), "2026-12-05". */
 export function startingOptions(target: string, now: Date = new Date()): Record<string, unknown> {
   const out: Record<string, unknown> = {};
-  for (const o of IMPORT_OPTIONS[target] ?? []) if (o.today) out[o.key] = localToday(now);
+  for (const o of IMPORT_OPTIONS[target] ?? []) if (o.today) out[o.key] = moroccoDay(now);
   return out;
 }
 

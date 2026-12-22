@@ -5,6 +5,7 @@
 // G2 (2026-12-01): it also replaces every browser <input type="date"> (those showed mm/dd/yyyy on an English
 // Windows): `name` adds a hidden input carrying the ISO value for a <form> read with FormData, `formatHint`
 // shows "jj/mm/aaaa" where an empty box would say nothing.
+import { moroccoDay } from '@erp/contract';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
 import { addDays, addMonths, monthGrid, startOfMonth, startOfWeek, step } from '../calendar/dates';
@@ -15,7 +16,6 @@ import './date-input.css';
 const EMPTY = '—';
 const EDGE = 8;
 const noon = (iso: string) => new Date(`${iso}T12:00:00Z`);
-const todayIso = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Casablanca', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
 const canFloat = (): boolean => typeof HTMLElement !== 'undefined' && typeof HTMLElement.prototype.showPopover === 'function';
 
 function placePopup(el: HTMLElement, at: HTMLElement): void {
@@ -105,7 +105,7 @@ export function DateInput({
   const [text, setText] = useState<string | null>(null); // null = not being typed: show the value
   const [bad, setBad] = useState(false);
   const [open, setOpen] = useState(false);
-  const [today] = useState(todayIso);
+  const [today] = useState(() => moroccoDay());
   const [viewMonth, setViewMonth] = useState(() => startOfMonth(value ?? today));
   const [focusedDay, setFocusedDay] = useState(() => value ?? today);
   const popId = useId();

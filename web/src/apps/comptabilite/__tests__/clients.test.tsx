@@ -10,6 +10,7 @@ import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { oldMoroccoZoneData } from '../../../../../contract/test/old-zone-data';
 import { ApiFailure } from '../../../api/errors';
 import { createQueryClient } from '../../../api/query';
 import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
@@ -397,6 +398,22 @@ describe('invoice form: payments (C-11)', () => {
     expect(new Set(sent.map((s) => s.clientEventId)).size).toBe(1);
     expect(sent[0]).toMatchObject({ method: 'transfer', amountCentimes: 480_000, allocations: [{ documentId: ledgerInvoiceId(4), amountCentimes: 480_000 }] });
     expect(compta.invoices.get(ledgerInvoiceId(4))!.paymentState).toBe('paid');
+  });
+
+  it('at 23:30 on a device that still puts Morocco at UTC+1, the payment is dated today (tomorrow was refused: 400 invalid_date)', async () => {
+    const restore = oldMoroccoZoneData();
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-18T23:30:00Z') });
+    try {
+      const { user, calls } = renderAt(`/a/comptabilite/factures/${ledgerInvoiceId(4)}`);
+      await user.click(await screen.findByRole('button', { name: 'Enregistrer un paiement' }));
+      const dialog = screen.getByRole('dialog', { name: 'Enregistrer un paiement' });
+      await user.click(within(dialog).getByRole('button', { name: 'Enregistrer le paiement' }));
+      await waitFor(() => expect(calls('payments.record')).toHaveLength(1));
+      expect(calls('payments.record')[0]!.input).toMatchObject({ paidOn: '2026-11-18' });
+    } finally {
+      vi.useRealTimers();
+      restore();
+    }
   });
 
   it('FIN-01: more than the amount due (99 999 typed on 4 800 due): the excess is said, nothing sent until confirmed', async () => {

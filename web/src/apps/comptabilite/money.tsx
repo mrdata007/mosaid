@@ -10,6 +10,7 @@ import {
   cashRegisters,
   instrumentsRejectionReasons,
   invoicesList,
+  moroccoDay,
   paymentsAllocate,
   paymentsWriteWarning,
   paymentsRecord,
@@ -51,9 +52,7 @@ export type PaymentStatus = 'recorded' | 'deposited' | 'cleared' | 'bounced' | '
 export type NewStatus = 'deposited' | 'cleared' | 'bounced' | 'cancelled';
 
 /** Today in Morocco (the database's day for payment and status dates), as YYYY-MM-DD. */
-export function todayIso(now = new Date()): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Casablanca', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
-}
+export const todayIso = moroccoDay;
 
 /** The status moves the database allows (contract money.ts payments.set_status), per method and status. */
 export function statusMoves(method: Method, status: PaymentStatus): NewStatus[] {

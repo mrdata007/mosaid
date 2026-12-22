@@ -648,7 +648,7 @@ describe('timesheets', () => {
   });
 
   it('task tab: log 1:30 -> 90 minutes with an event id; a future day refused in the page; validated lines locked', async () => {
-    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Casablanca' }).format(new Date());
+    const today = todayCasablanca();
     const { user, calls } = renderAt(`/a/projet/taches/${taskId(2)}`, { server: { today } });
     await screen.findByRole('heading', { name: 'Découpe des panneaux' });
     await user.click(screen.getByRole('tab', { name: 'Feuilles de temps' }));
@@ -667,7 +667,7 @@ describe('timesheets', () => {
   });
 
   it('G12: the message goes as soon as the value is corrected (no new "Ajouter" needed)', async () => {
-    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Casablanca' }).format(new Date());
+    const today = todayCasablanca();
     const { user, calls } = renderAt(`/a/projet/taches/${taskId(2)}`, { server: { today } });
     await screen.findByRole('heading', { name: 'Découpe des panneaux' });
     await user.click(screen.getByRole('tab', { name: 'Feuilles de temps' }));

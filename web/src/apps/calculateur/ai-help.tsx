@@ -24,6 +24,7 @@ import {
   CalcAiRunAnswer,
   driveDocumentsGet,
   driveDocumentsList,
+  moroccoDay,
   suggestPatch,
   tenderLinesToCalc,
   tendersList,
@@ -110,10 +111,7 @@ type SessionCode = (typeof SESSION_CODES)[number];
 const isSessionCode = (c: string | null): c is SessionCode => c !== null && (SESSION_CODES as readonly string[]).includes(c);
 const DOOR_KEY = ['calc_ai.door'] as const;
 type DoorMemo = { code: SessionCode; month: string } | null;
-const thisMonth = () => {
-  const d = new Date();
-  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
-};
+const thisMonth = () => moroccoDay().slice(0, 7);
 function useDoorMemo(): [SessionCode | null, (code: SessionCode | null) => void] {
   const queries = useQueryClient();
   // the query only holds what was set: a refresh of every query gives back the same value

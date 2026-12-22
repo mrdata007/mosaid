@@ -1,6 +1,7 @@
 // Search model (plan W7): facets <-> URL view state <-> the op's ListQuery. Pure functions.
 // The server runs fixed SQL: every value sent is one of the op's enums (W-D4), so anything not in the
 // view definition is dropped here before it reaches the request.
+import { moroccoDay } from '@erp/contract';
 import type { LabelKey } from '../../apps/registry';
 import type { ViewState } from '../url-state';
 
@@ -174,13 +175,13 @@ export function toListQuery(
   };
 }
 
-/** Month / quarter / year options of a date filter, counted back from `today` (as the reference shows them). */
+/** Month / quarter / year options of a date filter, counted back from `today` in Morocco (as the reference shows them). */
 export function dateOptions(today: Date, monthName: (d: Date) => string, quarterLabel: (n: number) => string): FilterOption[] {
-  const y = today.getFullYear();
+  const [y, m] = moroccoDay(today).split('-').map(Number) as [number, number];
   const months: FilterOption[] = [0, 1, 2].map((back) => {
-    const d = new Date(y, today.getMonth() - back, 1);
+    const d = new Date(Date.UTC(y, m - 1 - back, 1, 12)); // noon: the same month in every time zone
     return {
-      id: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`,
+      id: d.toISOString().slice(0, 7),
       get label() {
         return monthName(d);
       },

@@ -21,6 +21,7 @@ import { locationLabel } from './location-label';
 import {
   itemsList,
   locationsList,
+  moroccoFormat,
   stockCountsAreaOptions,
   stockCountsCancel,
   stockCountsGet,
@@ -922,7 +923,7 @@ const notArea = (d: CountDraft) => d.scope !== 'area';
 /** STK-07: a moment as the person reads it: 26/11/2026 20:16, Morocco time (never raw UTC ISO). */
 export const when = (s: string | null) =>
   s
-    ? new Intl.DateTimeFormat('fr-FR', { timeZone: 'Africa/Casablanca', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(s)).replace(',', '')
+    ? moroccoFormat('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })(new Date(s)).replace(',', '')
     : null;
 
 /** STK-07: "1 compté sur 4 · 1 écart · 3 non comptés" (singular on 1). */

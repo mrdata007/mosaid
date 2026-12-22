@@ -2,6 +2,7 @@
 // one the database stored (app._payroll_compute through payroll.run_compute; the run totals of payroll.runs_list).
 // This file only reads them, compares stored values with last month's stored values, turns what RH types into
 // the payroll.run_fill object, and says the server's codes in this app's words.
+import { moroccoDay } from '@erp/contract';
 import type { OpInput, OpOutput, payrollRubricsList, payrollRunFill, payrollRunGet, payrollRunsList, payrollSettingsList, payrollSettingsSet } from '@erp/contract';
 import { ApiFailure } from '../../api/errors';
 import { normalizeNumberText } from '../../views/form/parse';
@@ -41,10 +42,16 @@ export function parseMonthInput(text: string): YearMonth | null {
 
 export const monthInputOf = (ym: YearMonth): string => `${ym.year}-${String(ym.month).padStart(2, '0')}`;
 
+/** The month in Morocco at a moment. */
+export function monthAt(now: Date): YearMonth {
+  const [year, month] = moroccoDay(now).split('-').map(Number) as [number, number];
+  return { year, month };
+}
+
 /** The month a new run most likely is: the one after the latest live run, else the current month. */
 export function suggestedMonth(rows: readonly RunRow[], now: Date): YearMonth {
   const live = rows.filter((r) => r.status !== 'annule' && r.kind === 'principal');
-  if (live.length === 0) return { year: now.getFullYear(), month: now.getMonth() + 1 };
+  if (live.length === 0) return monthAt(now);
   const latest = live.reduce((a, b) => (b.year * 12 + b.month > a.year * 12 + a.month ? b : a));
   return nextMonth(latest);
 }
@@ -637,7 +644,7 @@ export function cimrSettingsBody(rows: readonly SettingsRow[], d: CimrDraft): Om
 export function simtSettingsBody(rows: readonly SettingsRow[], rawCode: string, now: Date): Omit<SettingsInput, 'clientEventId'> | 'simt_code' {
   const trimmed = rawCode.trim().toUpperCase();
   if (trimmed !== '' && !/^[A-Z0-9]{6}$/.test(trimmed)) return 'simt_code';
-  const ym = { year: now.getFullYear(), month: now.getMonth() + 1 };
+  const ym = monthAt(now);
   const base = settingsInEffect(rows, ym);
   return {
     validFrom: `${monthInputOf(ym)}-01`,
@@ -658,7 +665,7 @@ export function simtSettingsBody(rows: readonly SettingsRow[], rawCode: string, 
 
 /** The dialog's starting values: the contract in effect this month. */
 export function cimrDraftOf(rows: readonly SettingsRow[], now: Date): CimrDraft {
-  const ym = { year: now.getFullYear(), month: now.getMonth() + 1 };
+  const ym = monthAt(now);
   const cur = settingsInEffect(rows, ym);
   return { month: monthInputOf(ym), employee: ratePercentText(cur?.cimrEmployeeBp), employer: ratePercentText(cur?.cimrEmployerBp),
     product: cur?.cimrProduct ?? 'al_kamil' };
