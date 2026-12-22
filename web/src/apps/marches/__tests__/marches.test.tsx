@@ -276,6 +276,19 @@ describe('M-MP-01 board', () => {
     expect(screen.getByRole('columnheader', { name: 'Activités' })).toBeInTheDocument();
   });
 
+  it('list: a state has its own colour and shape, so won and lost are told apart (DESIGN 3.2)', async () => {
+    const mp = marchesServer();
+    mp.tenders[0]!.stage = 'gagne';
+    mp.tenders[1]!.stage = 'perdu';
+    mp.tenders[2]!.stage = 'repere';
+    renderAt('/a/marches/appels-offres?view=list&f=', { mp });
+    await screen.findByRole('cell', { name: mp.tenders[0]!.reference! });
+    const shapeOf = (word: string) => [...new Set(screen.queryAllByText(word).map((e) => e.closest('[data-s]')?.getAttribute('data-s')).filter(Boolean))];
+    expect(shapeOf('Gagné')).toEqual(['ok']);
+    expect(shapeOf('Perdu')).toEqual(['danger']);
+    expect(shapeOf('Repéré')).toEqual(['info']);
+  });
+
   it('D18 list: an offer not priced yet is left empty, not 0,00 DH', async () => {
     renderAt('/a/marches/appels-offres?view=list');
     const row = (await screen.findByRole('cell', { name: 'AO 21/2026' })).closest('tr')!;

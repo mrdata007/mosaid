@@ -37,6 +37,7 @@ const NO_ID = '00000000-0000-4000-8000-000000000000';
 
 const STATUS_TONE = { draft: 'neutral', accepted: 'info', closed: 'success', cancelled: 'danger' } as const;
 const STATUS_SHAPE = { draft: 'draft', accepted: 'info', closed: 'ok', cancelled: 'danger' } as const;
+const HEALTH_SHAPE = { on_track: 'ok', at_risk: 'warn', off_track: 'danger', on_hold: 'info', done: 'ok' } as const;
 
 export const PROJECT_SEARCH = {
   filters: [
@@ -84,7 +85,7 @@ export const PROJETS_LIST = defineList({
       labelKey: pk('columns.health'),
       widget: 'badge',
       value: (r: ProjectRow) => r.health,
-      badge: (r: ProjectRow) => (r.health ? { tone: HEALTH_TONE[r.health], s: 'info', labelKey: healthKey(r.health) } : null),
+      badge: (r: ProjectRow) => (r.health ? { tone: HEALTH_TONE[r.health], s: HEALTH_SHAPE[r.health], labelKey: healthKey(r.health) } : null),
       width: 130,
     },
     {

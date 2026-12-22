@@ -13,6 +13,7 @@ import { Link, useNavigate } from 'react-router';
 import { useApiClient, useOp, opKey } from '../../api/query';
 import { useQueryClient } from '@tanstack/react-query';
 import { Money } from '../../i18n/Money';
+import type { Status } from '../../mosaid/Shape';
 import { useAction } from '../../shell/ActionPage';
 import { useLabel } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
@@ -36,8 +37,9 @@ type CRow = RowOf<typeof contractsList>;
 const NO_ID = '00000000-0000-4000-8000-000000000000';
 export const C_BASE = '/a/marches/contrats';
 export const STATUS_TONE: Record<ContractStatus, BadgeTone> = { notifie: 'info', en_cours: 'primary', ajourne: 'warning', recu_provisoire: 'success', recu_definitif: 'success', solde: 'neutral', resilie: 'danger' };
+const STATUS_SHAPE: Record<ContractStatus, Status> = { notifie: 'info', en_cours: 'info', ajourne: 'warn', recu_provisoire: 'ok', recu_definitif: 'ok', solde: 'ok', resilie: 'danger' };
 export const contractStatusKey = (s: string) => mk(`contractStatus.${s}`);
-const statusBadge = (r: { status: ContractStatus }) => ({ tone: STATUS_TONE[r.status], s: 'info' as const, labelKey: contractStatusKey(r.status) });
+const statusBadge = (r: { status: ContractStatus }) => ({ tone: STATUS_TONE[r.status], s: STATUS_SHAPE[r.status], labelKey: contractStatusKey(r.status) });
 
 export const CONTRACT_SEARCH = {
   filters: [
