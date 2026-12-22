@@ -144,7 +144,22 @@ export const issuedGet = defineOp({
     allocations: z.array(PaymentAllocation.extend({ grossCentimes: Amount, fiscal: SettlementEvidence })),
   }),
 });
-export const issuedList = defineOp({ name: 'issued.list', input: z.strictObject({}), output: z.array(Issued) });
+/**
+ * A supplier payment by cheque / LCN that has no paper written in Mosaid (1596): a cheque we issued all the same, so it
+ * is in the list as it is in the totals. `id` is the supplier payment's, `leafNumber` the number typed on it. It has no
+ * book, leaf or account: nothing to print, hand over or link to a bank line here.
+ */
+const IssuedPayment = z.strictObject({
+  source: z.literal('payment'), id: Id, kind: Kind, leafNumber: z.string(), payeeName: z.string(), amountCentimes: Amount,
+  issueDate: IsoDate, dueDate: IsoDate.nullable(), state: z.literal('given'),
+  outcome: Issued.shape.outcome, outcomeOn: Issued.shape.outcomeOn,
+});
+/** Every cheque / LCN we issued, one row each: a cheque written in Mosaid and also recorded as a payment is its paper. */
+export const issuedList = defineOp({
+  name: 'issued.list', input: z.strictObject({}), output: z.array(z.union([Issued, IssuedPayment])),
+});
+/** True for a paper written in Mosaid (it has a book and an account), false for a supplier payment alone. */
+export const isIssuedPaper = (row: z.output<typeof Issued> | z.output<typeof IssuedPayment>): row is z.output<typeof Issued> => !('source' in row);
 export const issuedCancel = defineOp({
   name: 'issued.cancel', input: z.strictObject({ id: Id, reason: Text.max(500).optional() }), output: Ok,
 });

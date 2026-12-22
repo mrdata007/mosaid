@@ -41,7 +41,7 @@ import { salesVatNotice, withVatNotice } from './vat2026';
 import { MissingMentionsDetail } from './mentions';
 import { DeliverAndPostDialog, UndeliveredDetail } from './factures.deliver';
 import { MissingChecksDetail } from './checks';
-import { CreditNoteDialog } from './factures.avoir';
+import { CreditNoteDialog, creditNotePath } from './factures.avoir';
 import { NotLiveDetail, PostConfirmDetail, NotLiveWhy } from './factures.post-confirm';
 import { ublAction } from './factures.ubl';
 import { HistoricInvoiceExemptionDialog, InvoiceExemptionDialog, LegacyVatReviewNotice } from './factures.exemption';
@@ -425,10 +425,26 @@ function ribbonOf(r: Invoice): { labelKey: LabelKey; tone: 'success' | 'warning'
   return { labelKey: k(`ribbon.${r.paymentState}`), tone: r.paymentState === 'partial' ? 'warning' : 'success' };
 }
 
-/** Totals: the server's HT / VAT / TTC; then, with payments.view, the payments and "Montant dû" (never a 0 of ours). */
-export function invoiceTotals(r: Invoice | null): { labelKey: LabelKey; centimes: number; big?: boolean; text?: string; due?: boolean; keep?: string; deduction?: boolean }[] {
+type TotalRow = ReturnType<NonNullable<FormDef<Invoice, InvoiceDraft, InvoiceLine>['totals']>>[number];
+
+/** "Avoir AV-2026-0001 du 28/11/2026 -1 536,00": a credit note posted on the invoice, its own TTC taken off. */
+const creditNoteRow = (x: NonNullable<Invoice['creditNotes']>[number]): TotalRow => ({
+  labelKey: k('smart.creditNote'),
+  centimes: -x.ttcCentimes,
+  wide: true,
+  ...(x.displayNumber && x.invoiceDate
+    ? { keep: x.displayNumber, text: i18n.t('factureForm.totals.creditNote', { ns: 'ventes', number: x.displayNumber, date: formatDateValue(x.invoiceDate) }) }
+    : {}),
+});
+
+/**
+ * Totals: the server's HT / VAT / TTC; then everything that comes off that total, so the lines add up to what is owed:
+ * the credit notes posted on the invoice and, with payments.view, the payments (the VAT withheld at source apart: it is
+ * not received, yet no longer owed) and "Montant dû" (never a 0 of ours).
+ */
+export function invoiceTotals(r: Invoice | null): TotalRow[] {
   if (!r) return [];
-  const rows: { labelKey: LabelKey; centimes: number; big?: boolean; text?: string; due?: boolean; keep?: string; deduction?: boolean }[] = r.kind === 'opening' ? [
+  const rows: TotalRow[] = r.kind === 'opening' ? [
     { labelKey: k('openingSubtitle'), centimes: r.ttcCentimes, big: true },
   ] : [
     { labelKey: k('totals.ht'), centimes: r.htCentimes },
@@ -470,19 +486,28 @@ export function invoiceTotals(r: Invoice | null): { labelKey: LabelKey; centimes
     });
     rows.splice(2, 0, ...detail);
   }
-  for (const p of r.payments.filter((x) => !x.released)) {
-    rows.push({ labelKey: k('totals.paidOn'), centimes: p.amountCentimes, text: i18n.t('factureForm.totals.paidOn', { ns: 'ventes', date: formatDateValue(p.paidOn) }) });
+  rows.push(...(r.creditNotes ?? []).map(creditNoteRow));
+  const paid = r.payments.filter((x) => !x.released);
+  // several kinds of lines to take off: on a phone they read in one column, down to Montant dû
+  const column = r.creditNotes?.length || paid.some((x) => x.withheldCentimes) ? { wide: true } : {};
+  for (const p of paid) {
+    rows.push({ labelKey: k('totals.paidOn'), centimes: p.amountCentimes, text: i18n.t('factureForm.totals.paidOn', { ns: 'ventes', date: formatDateValue(p.paidOn) }), ...column });
+    if (p.withheldCentimes) rows.push({ labelKey: k('totals.withheld'), centimes: p.withheldCentimes, ...column });
   }
   if (r.status === 'posted' && r.openCentimes !== null) rows.push({ labelKey: k('totals.due'), centimes: r.openCentimes, due: true });
+  // paid, then credited: Montant dû stops at 0,00 and what was taken off beyond the total is the client's (server figure)
+  if (r.status === 'posted' && (r.creditCentimes ?? 0) > 0) rows.push({ labelKey: k('totals.inFavour'), centimes: r.creditCentimes!, wide: true });
   return rows;
 }
 
-/** C-11: "Bons de commande 1" when the invoice comes from an order; L6: the payments that pay it (payments.view). */
+/** C-11: "Bons de commande 1" when the invoice comes from an order; the credit notes posted on it; L6: the payments that pay it (payments.view). */
 export function invoiceSmartButtons(r: Invoice): SmartButton[] {
   return [
     // FIN-05.2 (CGI art. 145): a credit note leads to the invoice it corrects
     ...(r.corrects ? [{ id: 'corrects', labelKey: k('smart.corrects'), count: 1, icon: 'invoice' as const, fit: true, to: recordPath(INVOICE_PATH, r.corrects.invoiceId), needs: NEEDS.sales }] : []),
     ...(r.salesOrderId ? [{ id: 'orders', labelKey: k('smart.orders'), count: 1, icon: 'document' as const, fit: true, to: recordPath(ORDER_PATH, r.salesOrderId), needs: NEEDS.sales }] : []),
+    // one per credit note, by its number (sales.view reads a credit note, as it reads this invoice)
+    ...(r.creditNotes ?? []).map((x) => ({ id: `credit-note-${x.creditNoteId}`, labelKey: k('smart.creditNote'), count: 1, number: x.displayNumber, icon: 'invoice' as const, fit: true, to: creditNotePath(x.creditNoteId), needs: NEEDS.sales })),
     ...paymentsButton(r.payments, { base: PAYMENT_PATH, partner: r.customerName, needs: NEEDS.payments, oneKey: k('smart.payment'), manyKey: k('smart.payments') }),
   ];
 }
