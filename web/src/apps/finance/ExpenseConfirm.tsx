@@ -8,6 +8,7 @@ import { cashRegisters, expensesCategories, expensesConfirm, expensesCreateCateg
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { ApiFailure } from '../../api/errors';
 import { useApiClient, useOp } from '../../api/query';
 import { formatMoney } from '../../i18n/format';
 import { useLabel, usePermissions } from '../../shell/context';
@@ -132,8 +133,11 @@ export function ExpenseConfirm({ e, onClose }: { e: Expense; onClose: () => void
     }, onClose, 'accueil:expenses.confirm.done');
   }
 
-  const failed = [registers, categories, chart].find((q) => q.isError);
+  // a list that failed, or that waits for the network
+  const failed = [registers, categories, chart].find((q) => q.isError || (q.data === undefined && q.isPaused));
   const loading = (mayCash && registers.isPending) || categories.isPending;
+  // the accounts are on their way: none to pick yet, so nothing to confirm yet (the rest of the form stays)
+  const chartLoading = needsAccount && canLink && chart.isPending;
   // said until it is put right; the missing account of a category is said without being asked (below)
   const problem = missing && missing !== 'noAccount' && missing === firstMissing() ? missing : null;
   const said = (key: string) => problem && FIELD[problem] === key && <div className="o-field__error" role="alert">{t(`expenses.missing.${problem}`)}</div>;
@@ -143,11 +147,11 @@ export function ExpenseConfirm({ e, onClose }: { e: Expense; onClose: () => void
       title={t('expenses.confirm.title')}
       onClose={onClose}
       buttons={[
-        { label: write.retryable ? label('compta:money.retry') : t('expenses.confirm.title'), primary: true, disabled: write.busy || write.blocked || loading || !!failed, onClick: submit },
+        { label: write.retryable ? label('compta:money.retry') : t('expenses.confirm.title'), primary: true, disabled: write.busy || write.blocked || loading || chartLoading || !!failed, onClick: submit },
         { label: label('compta:money.close'), onClick: onClose },
       ]}
     >
-      {failed ? <ErrorState error={failed.error} onRetry={() => void failed.refetch()} /> : loading ? <Loading rows={4} /> : (
+      {failed ? <ErrorState error={failed.error ?? new ApiFailure(0, 'network')} onRetry={() => void failed.refetch()} /> : loading ? <Loading rows={4} /> : (
         <div className="o-money">
           <Row labelKey="accueil:expenses.confirm.total" id={field('total')}>
             <input id={field('total')} className="o-field__input" dir="ltr" inputMode="decimal" value={total} onChange={(x) => setTotal(x.target.value)} />
@@ -207,7 +211,7 @@ export function ExpenseConfirm({ e, onClose }: { e: Expense; onClose: () => void
             </Row>
           )}
           {needsAccount && !canLink && <p role="status">{t('expenses.missing.noAccount')}</p>}
-          {needsAccount && canLink && (chart.isPending ? <Loading rows={1} /> : (
+          {needsAccount && canLink && (chartLoading ? <Loading rows={1} /> : (
             <Row labelKey="accueil:expenses.confirm.account" id={field('account')}>
               <input id={field('account')} className="o-field__input" dir="ltr" list={field('chart')} autoComplete="off" value={account} aria-describedby={field('account-hint')} onChange={(x) => setAccount(x.target.value)} />
               <datalist id={field('chart')}>

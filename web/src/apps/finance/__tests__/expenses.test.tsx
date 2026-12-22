@@ -5,12 +5,13 @@ import {
   cashRegisters, expensesCancel, expensesCategories, expensesConfirm, expensesCreateCategory, expensesGet, expensesList, expensesReject,
   ledgerAccounts, ledgerRuleSave, mePermissions, moneyDirectorAccess, type OpOutput,
 } from '@erp/contract';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { onlineManager } from '@tanstack/react-query';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, describe, expect, it } from 'vitest';
 import { createQueryClient } from '../../../api/query';
-import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
+import { failure, fixture, fixtureTransport, type Answer, type FixtureEntry } from '../../../api/transport';
 import { SessionGate } from '../../../auth/SessionGate';
 import { setLanguage } from '../../../i18n';
 import { appRoutes } from '../../../router';
@@ -102,6 +103,7 @@ async function openConfirm(user: UserEvent, n = 1) {
 }
 
 afterEach(async () => {
+  onlineManager.setOnline(true);
   await setLanguage('fr');
 });
 
@@ -226,6 +228,37 @@ describe('Dépenses: confirm', () => {
     await user.selectOptions(ui.getByLabelText('Catégorie'), 'Péage');
     await send();
     await waitFor(() => expect(writes()).toEqual(['expenses.confirm']));
+  }, 60_000);
+
+  it('the accounts are slow to come: Confirmer waits for them, the form stays', async () => {
+    let come = () => {};
+    const slow = new Promise<Answer>((ok) => { come = () => ok({ status: 200, body: { data: CHART } }); });
+    const { user, writes } = mount({ categories: ON, rows: [{ ...base, paidFrom: 'bank' }], first: [{ op: ledgerAccounts, answer: () => slow as never }] });
+    const { ui, send } = await openConfirm(user);
+    expect(ui.getByRole('button', { name: 'Confirmer la dépense' })).toBeEnabled();
+    await user.selectOptions(ui.getByLabelText('Catégorie'), 'Repas (compte à choisir)');
+    expect(ui.getByRole('button', { name: 'Confirmer la dépense' })).toBeDisabled();
+    expect(ui.getByLabelText('Total payé, TVA comprise (DH)')).toHaveValue('240,00');
+    come();
+    await user.type(await ui.findByLabelText('Compte comptable'), '61431');
+    await send();
+    expect(await screen.findByText('Dépense confirmée.')).toBeInTheDocument();
+    expect(writes()).toEqual(['ledger.rule_save', 'expenses.confirm']);
+  }, 60_000);
+
+  it('offline when the accounts are needed: said, never loading for ever; back online, the form is as it was left', async () => {
+    const { user } = mount({ categories: ON, rows: [{ ...base, paidFrom: 'bank' }] });
+    const { ui } = await openConfirm(user);
+    await user.clear(ui.getByLabelText('Total payé, TVA comprise (DH)'));
+    await user.type(ui.getByLabelText('Total payé, TVA comprise (DH)'), '250');
+    act(() => onlineManager.setOnline(false));
+    await user.selectOptions(ui.getByLabelText('Catégorie'), 'Repas (compte à choisir)');
+    expect(await ui.findByRole('alert')).toHaveTextContent('Pas de connexion au serveur.');
+    expect(ui.getByRole('button', { name: 'Confirmer la dépense' })).toBeDisabled();
+    act(() => onlineManager.setOnline(true));
+    expect(await ui.findByLabelText('Compte comptable')).toBeInTheDocument();
+    expect(ui.getByLabelText('Total payé, TVA comprise (DH)')).toHaveValue('250');
+    expect(ui.getByRole('button', { name: 'Confirmer la dépense' })).toBeEnabled();
   }, 60_000);
 
   it('the server asks the PIN: the PIN dialog, then the same request with the same event id', async () => {
