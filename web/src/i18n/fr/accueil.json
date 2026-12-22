@@ -620,7 +620,7 @@
       "confirmed": "Aucune dépense confirmée pour le moment.",
       "all": "Aucune dépense pour le moment."
     },
-    "first200": "Seules les 200 dernières sont affichées. Traitez-les pour voir les suivantes.",
+    "maybeMore": "La liste est peut-être incomplète. Traitez ces dépenses pour voir les suivantes.",
     "back": "Toutes les dépenses",
     "status": {
       "proposed": "À confirmer",

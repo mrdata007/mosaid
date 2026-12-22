@@ -382,6 +382,17 @@ describe('Dépenses: who sees what, and the states of the page', () => {
     expect(await card(1)).toBeInTheDocument();
   }, 60_000);
 
+  it('À confirmer: when the server answers as many as it can, the page says the list may go on', async () => {
+    const waiting = (n: number) => Array.from({ length: n }, (_, i) => ({ ...base, id: id(2000 + i) }));
+    const { user } = mount({ rows: [...waiting(200), { ...base, status: 'needs_check' }] });
+    expect(await card(1)).toHaveTextContent('À compléter');
+    expect(await card(2199)).toBeInTheDocument();
+    expect(screen.getByText('La liste est peut-être incomplète. Traitez ces dépenses pour voir les suivantes.')).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Confirmées' }));
+    expect(await screen.findByText('Aucune dépense confirmée pour le moment.')).toBeInTheDocument();
+    expect(screen.queryByText(/peut-être incomplète/)).toBeNull();
+  }, 60_000);
+
   it('Toutes goes by pages of 100', async () => {
     const rows = Array.from({ length: 101 }, (_, n) => ({ ...CONFIRMED, id: id(1000 + n), number: n + 1 }));
     const { user, calls } = mount({ rows });

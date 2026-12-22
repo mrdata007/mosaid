@@ -180,7 +180,7 @@ function ExpenseList() {
         ))}
       </div>
       {bad ? <Broken read={bad} /> : !ready ? <Loading rows={4} /> : <Cards rows={rows} empty={t(`expenses.empty.${view}`)} />}
-      {todo && reads.some((q) => q.data?.length === MOST) && <p>{t('expenses.first200')}</p>}
+      {todo && reads.some((q) => q.data?.length === MOST) && <p>{t('expenses.maybeMore')}</p>}
       {!todo && ready && (page > 0 || (others.data?.length ?? 0) > PAGE) && (
         <div className="o-expense__actions">
           {page > 0 && <button type="button" className="o-btn o-btn--secondary" onClick={() => setPage(page - 1)}>{t('exposure.previous')}</button>}
