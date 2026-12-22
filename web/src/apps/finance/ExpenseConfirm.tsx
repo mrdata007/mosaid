@@ -2,8 +2,9 @@
 // the cash box or the bank paid it and picks its category; then expenses.confirm numbers it and takes the money. Nothing is
 // chosen silently: cash box or bank is asked when the receipt does not say. With the books on, a category without a ledger
 // account cannot be confirmed (expense_category_account_required): who holds ledger.view + ledger.setup picks the account
-// here, once per category (ledger.rule_save, PIN); the others are told who can. Creating the category and linking it can be
-// repeated safely, so a refusal after them only asks to confirm again. Amounts are typed or the server's, never computed.
+// here and says whether its VAT is recoverable, once per category (ledger.rule_save, PIN); the others are told who can. A
+// category that has its account already keeps it, whatever is typed. Creating the category and linking it can be repeated
+// safely, so a refusal after them only asks to confirm again. Amounts are typed or the server's, never computed.
 import { cashRegisters, expensesCategories, expensesConfirm, expensesCreateCategory, ledgerAccounts, ledgerRuleSave, type OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState } from 'react';
@@ -17,16 +18,19 @@ import { DateInput } from '../../views/form/DateInput';
 import { moneyInput, parseMoney } from '../../views/form/parse';
 import { ErrorState, Loading } from '../../views/states/states';
 import { RefusalLine, Row, todayIso, useActiveBankAccounts, useMoneyWrite } from '../comptabilite/money';
+import { ALLOWED_RATES_2026 } from '../vat-rates-2026';
 import type { Expense } from './Expenses';
 
 /** The category select's "new one" choice (never an id). */
 const NEW = 'new';
+/** A category's name as app.create_expense_category compares it: letter case and extra spaces do not count. */
+const sameName = (name: string) => name.trim().replace(/\s+/g, ' ').toLowerCase();
 
-type Missing = 'total' | 'vat' | 'vatTooHigh' | 'date' | 'future' | 'paidFrom' | 'till' | 'bankAccount' | 'category' | 'name' | 'account' | 'noAccount';
+type Missing = 'total' | 'vat' | 'vatTooHigh' | 'date' | 'future' | 'paidFrom' | 'till' | 'bankAccount' | 'category' | 'name' | 'account' | 'recoverable' | 'noAccount';
 /** The field each message sits under. That field takes the focus: the form is longer than a phone's screen. */
 const FIELD: Record<Missing, string> = {
   total: 'total', vat: 'vat', vatTooHigh: 'vat', date: 'date', future: 'date', paidFrom: 'from', till: 'till', bankAccount: 'bank',
-  category: 'category', noAccount: 'category', name: 'name', account: 'account',
+  category: 'category', noAccount: 'category', name: 'name', account: 'account', recoverable: 'recoverable',
 };
 type Account = OpOutput<typeof ledgerAccounts>[number];
 const accountText = (a: Pick<Account, 'code' | 'name'>) => `${a.code} ${a.name}`;
@@ -35,6 +39,16 @@ const tillText = (r: OpOutput<typeof cashRegisters>[number]) => `${r.name} · ${
 
 /** The accounts an expense may go to (pure): active, not a group, class 6 (charges) or 2 (assets), as save_ledger_rule asks. */
 export const expenseAccounts = (all: readonly Account[]) => all.filter((a) => a.active && !a.isGroup && /^[26]/.test(a.code));
+
+/**
+ * The VAT rate the amounts give, to the centime (pure): 10 % or 20 %. Null when they give neither (no VAT, or several rates on
+ * one receipt) or do not tell which (a few centimes): the rate is then unknown, never guessed.
+ */
+export function vatRateOf(totalCentimes: number, vatCentimes: number): number | null {
+  const base = totalCentimes - vatCentimes;
+  const fits = ALLOWED_RATES_2026.filter((bp) => bp > 0 && Math.abs(base * bp - vatCentimes * 10_000) <= 10_000);
+  return vatCentimes > 0 && fits.length === 1 ? fits[0]! : null;
+}
 
 export function ExpenseConfirm({ e, onClose }: { e: Expense; onClose: () => void }) {
   const { t } = useTranslation('accueil');
@@ -64,6 +78,7 @@ export function ExpenseConfirm({ e, onClose }: { e: Expense; onClose: () => void
   const [category, setCategory] = useState(e.categoryId ?? '');
   const [name, setName] = useState('');
   const [account, setAccount] = useState('');
+  const [recoverable, setRecoverable] = useState(''); // 'yes' or 'no' once answered: never guessed
   const [missing, setMissing] = useState<Missing | null>(null);
 
   const tills = (registers.data ?? []).filter((r) => r.active);
@@ -72,9 +87,12 @@ export function ExpenseConfirm({ e, onClose }: { e: Expense; onClose: () => void
   const bankId = bank ?? banks.defaultBankId;
 
   const accounting = categories.data?.accounting ?? false;
-  const known = categories.data?.categories.find((c) => c.id === category);
+  const listed = categories.data?.categories ?? [];
+  // a "new" name that is in the list already is that category: with an account, there is nothing to ask and nothing to replace
+  const twin = category === NEW ? listed.find((c) => sameName(c.name) === sameName(name)) : undefined;
+  const known = twin ?? listed.find((c) => c.id === category);
   const chosen = category === NEW ? NEW : (known?.id ?? '');
-  const needsAccount = accounting && (chosen === NEW || known?.hasAccount === false);
+  const needsAccount = accounting && (known ? !known.hasAccount : chosen === NEW);
   const canLink = granted.has('ledger.view') && granted.has('ledger.setup');
   const chart = useOp(ledgerAccounts, {}, { enabled: needsAccount && canLink });
   const accounts = expenseAccounts(chart.data ?? []);
@@ -96,6 +114,7 @@ export function ExpenseConfirm({ e, onClose }: { e: Expense; onClose: () => void
     if (chosen === NEW && !name.trim()) return 'name';
     if (needsAccount && !canLink) return 'noAccount';
     if (needsAccount && !picked) return 'account';
+    if (needsAccount && !recoverable) return 'recoverable';
     return null;
   }
 
@@ -108,16 +127,31 @@ export function ExpenseConfirm({ e, onClose }: { e: Expense; onClose: () => void
       input?.scrollIntoView?.({ block: 'center' });
       return;
     }
+    const totalCentimes = parseMoney(total)!;
+    const vatCentimes = parseMoney(vat)!;
+    // The rate was read with the amounts: once one of them is corrected, it is the rate they now give, or none. Not always none:
+    // the VAT declaration leaves out an expense without a rate, so its VAT would be lost there.
+    const corrected = totalCentimes !== e.totalCentimes || vatCentimes !== e.vatCentimes;
     void write.run(async (clientEventId) => {
       try {
-        const categoryId = chosen === NEW ? (await client.callOp(expensesCreateCategory, { name })).id : chosen || null;
-        if (needsAccount) await client.callOp(ledgerRuleSave, { key: 'expense_default', scopeType: 'expense_category', scopeId: categoryId, vatRateBp: null, accountId: picked!.id, vatDeductible: true });
+        const categoryId = known?.id ?? (chosen === NEW ? (await client.callOp(expensesCreateCategory, { name })).id : null);
+        if (needsAccount) {
+          // Read again just before linking: the name may be that of a category switched off, or linked by someone else a
+          // moment ago. An account and a VAT answer that are there already are never replaced from here.
+          const now = (await client.callOp(expensesCategories, {})).categories.find((c) => c.id === categoryId);
+          if (!now?.hasAccount) {
+            await client.callOp(ledgerRuleSave, {
+              key: 'expense_default', scopeType: 'expense_category', scopeId: categoryId, vatRateBp: null, accountId: picked!.id, vatDeductible: recoverable === 'yes',
+            });
+          }
+        }
         await client.callOp(expensesConfirm, {
           clientEventId,
           expenseId: e.id,
           fields: {
-            totalCentimes: parseMoney(total)!,
-            vatCentimes: parseMoney(vat)!,
+            totalCentimes,
+            vatCentimes,
+            ...(corrected && { vatRateBp: vatRateOf(totalCentimes, vatCentimes) }),
             expenseDate: date!,
             categoryId,
             paidFrom: from!,
@@ -195,9 +229,9 @@ export function ExpenseConfirm({ e, onClose }: { e: Expense; onClose: () => void
             </Row>
           )}
           <Row labelKey="accueil:expenses.confirm.category" id={field('category')}>
-            <select id={field('category')} className="o-field__input" value={chosen} onChange={(x) => { setCategory(x.target.value); setAccount(''); }}>
+            <select id={field('category')} className="o-field__input" value={chosen} onChange={(x) => { setCategory(x.target.value); setAccount(''); setRecoverable(''); }}>
               {accounting ? !chosen && <option value="">{t('expenses.confirm.choose')}</option> : <option value="">{t('expenses.confirm.noCategory')}</option>}
-              {(categories.data?.categories ?? []).map((c) => (
+              {listed.map((c) => (
                 <option key={c.id} value={c.id}>{accounting && !c.hasAccount ? t('expenses.confirm.toLink', { name: c.name }) : c.name}</option>
               ))}
               {(!accounting || canLink) && <option value={NEW}>{t('expenses.confirm.newCategory')}</option>}
@@ -207,19 +241,31 @@ export function ExpenseConfirm({ e, onClose }: { e: Expense; onClose: () => void
           {chosen === NEW && (
             <Row labelKey="accueil:expenses.confirm.categoryName" id={field('name')}>
               <input id={field('name')} className="o-field__input" maxLength={80} value={name} onChange={(x) => setName(x.target.value)} />
+              {accounting && twin?.hasAccount && <div className="o-field__hint" role="status">{t('expenses.confirm.sameName')}</div>}
               {said('name')}
             </Row>
           )}
           {needsAccount && !canLink && <p role="status">{t('expenses.missing.noAccount')}</p>}
           {needsAccount && canLink && (chartLoading ? <Loading rows={1} /> : (
-            <Row labelKey="accueil:expenses.confirm.account" id={field('account')}>
-              <input id={field('account')} className="o-field__input" dir="ltr" list={field('chart')} autoComplete="off" value={account} aria-describedby={field('account-hint')} onChange={(x) => setAccount(x.target.value)} />
-              <datalist id={field('chart')}>
-                {accounts.map((a) => <option key={a.id} value={accountText(a)} />)}
-              </datalist>
-              <div id={field('account-hint')} className="o-field__hint">{t('expenses.confirm.accountHint')}</div>
-              {said('account')}
-            </Row>
+            <>
+              <Row labelKey="accueil:expenses.confirm.account" id={field('account')}>
+                <input id={field('account')} className="o-field__input" dir="ltr" list={field('chart')} autoComplete="off" value={account} aria-describedby={field('account-hint')} onChange={(x) => setAccount(x.target.value)} />
+                <datalist id={field('chart')}>
+                  {accounts.map((a) => <option key={a.id} value={accountText(a)} />)}
+                </datalist>
+                <div id={field('account-hint')} className="o-field__hint">{t('expenses.confirm.accountHint')}</div>
+                {said('account')}
+              </Row>
+              <Row labelKey="accueil:expenses.confirm.recoverable" id={field('recoverable')}>
+                <select id={field('recoverable')} className="o-field__input" value={recoverable} aria-describedby={field('recoverable-hint')} onChange={(x) => setRecoverable(x.target.value)}>
+                  {!recoverable && <option value="">{t('expenses.confirm.choose')}</option>}
+                  <option value="yes">{t('expenses.confirm.yes')}</option>
+                  <option value="no">{t('expenses.confirm.no')}</option>
+                </select>
+                <div id={field('recoverable-hint')} className="o-field__hint">{t('expenses.confirm.recoverableHint')}</div>
+                {said('recoverable')}
+              </Row>
+            </>
           ))}
           {write.busy && <p role="status">{label('compta:money.working')}</p>}
           <div ref={answer}><RefusalLine refusal={write.refusal} /></div>

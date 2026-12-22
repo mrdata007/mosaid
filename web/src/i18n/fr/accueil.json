@@ -656,9 +656,14 @@
       "noCategory": "Sans catégorie",
       "newCategory": "Nouvelle catégorie…",
       "categoryName": "Nom de la catégorie",
+      "sameName": "Cette catégorie existe déjà. Son compte et son choix de TVA restent les mêmes.",
       "toLink": "{{name}} (compte à choisir)",
       "account": "Compte comptable",
-      "accountHint": "C’est là que la dépense apparaît dans votre comptabilité. Ce choix est gardé pour la catégorie."
+      "accountHint": "C’est là que la dépense apparaît dans votre comptabilité. Ce choix est gardé pour la catégorie.",
+      "recoverable": "TVA récupérable pour cette catégorie ?",
+      "recoverableHint": "En général non pour les repas, les réceptions et les voitures de tourisme. Avec Oui, la TVA ne compte que si la dépense a un fournisseur avec ICE et IF.",
+      "yes": "Oui",
+      "no": "Non"
     },
     "missing": {
       "total": "Indiquez le total payé.",
@@ -672,6 +677,7 @@
       "category": "Choisissez une catégorie.",
       "name": "Donnez un nom à la catégorie.",
       "account": "Choisissez un compte proposé dans la liste.",
+      "recoverable": "Choisissez Oui ou Non.",
       "noAccount": "Cette catégorie n’a pas encore de compte comptable. Choisissez-en une autre, ou demandez au propriétaire de la société de confirmer cette dépense.",
       "reason": "Indiquez le motif."
     },

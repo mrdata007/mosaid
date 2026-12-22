@@ -16,7 +16,7 @@ import { SessionGate } from '../../../auth/SessionGate';
 import { setLanguage } from '../../../i18n';
 import { appRoutes } from '../../../router';
 import { companyServer } from '../../fixtures';
-import { expenseAccounts } from '../ExpenseConfirm';
+import { expenseAccounts, vatRateOf } from '../ExpenseConfirm';
 import { receiptUrl, type Expense } from '../Expenses';
 
 const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
@@ -42,9 +42,13 @@ const CHART = [account(701, '61431', 'Voyages et déplacements'), account(702, '
 
 const FINANCE = ['cash.view', 'payments.view', 'supplier_payments.view'];
 const OWNER = [...FINANCE, 'expenses.view', 'expenses.confirm', 'ledger.view', 'ledger.setup'];
+const RECOVERABLE = 'TVA récupérable pour cette catégorie ?';
 
-/** The server's side in memory: rows change state as the real ops do. `first` answers go out before the usual ones. */
-function mount(o: { rows?: Expense[]; categories?: Categories; permissions?: string[]; tills?: number; path?: string; first?: FixtureEntry[] } = {}) {
+/**
+ * The server's side in memory: rows change state as the real ops do. `first` answers go out before the usual ones. `switchedOff`:
+ * a category the list does not show, that its name brings back (app.create_expense_category).
+ */
+function mount(o: { rows?: Expense[]; categories?: Categories; switchedOff?: Categories['categories'][number]; permissions?: string[]; tills?: number; path?: string; first?: FixtureEntry[] } = {}) {
   const rows = (o.rows ?? [base]).map((r) => ({ ...r }));
   const categories: Categories = structuredClone(o.categories ?? OFF);
   const row = (i: string) => rows.find((r) => r.id === i)!;
@@ -58,8 +62,9 @@ function mount(o: { rows?: Expense[]; categories?: Categories; permissions?: str
     fixture(cashRegisters, Array.from({ length: o.tills ?? 1 }, (_, n) => ({ id: id(500 + n), name: `Caisse ${n + 1}`, photoPath: null, active: true, isDefault: false, balanceCentimes: 100_000 }))),
     fixture(ledgerAccounts, CHART),
     fixture(expensesCreateCategory, (i) => {
-      categories.categories.push({ id: id(650), name: i.name, hasAccount: false });
-      return { id: id(650) };
+      const made = o.switchedOff ?? { id: id(650), name: i.name, hasAccount: false };
+      categories.categories.push(made);
+      return { id: made.id };
     }),
     fixture(ledgerRuleSave, (i) => {
       categories.categories.find((c) => c.id === i.scopeId)!.hasAccount = true;
@@ -172,10 +177,26 @@ describe('Dépenses: confirm', () => {
     await user.type(ui.getByLabelText('Date du reçu'), '06/10/2026{Tab}');
     await send();
     await waitFor(() => expect(calls('expenses.confirm')).toHaveLength(1));
-    expect(calls('expenses.confirm')[0]!.fields).toEqual({ totalCentimes: 9990, vatCentimes: 0, expenseDate: '2026-10-06', categoryId: null, paidFrom: 'bank', cashRegisterId: null, bankAccountId: null });
+    expect(calls('expenses.confirm')[0]!.fields).toEqual({ totalCentimes: 9990, vatCentimes: 0, vatRateBp: null, expenseDate: '2026-10-06', categoryId: null, paidFrom: 'bank', cashRegisterId: null, bankAccountId: null });
   }, 60_000);
 
-  it('books on: a category with an account goes straight through; one without asks its account once, then confirms', async () => {
+  it.each([
+    ['the VAT, read at 10 %: the rate the amounts now give', '240', '40', { totalCentimes: 24000, vatCentimes: 4000, vatRateBp: 2000 }],
+    ['the total: two rates on the receipt, so none', '290', '30', { totalCentimes: 29000, vatCentimes: 3000, vatRateBp: null }],
+    ['nothing, the same amounts typed again: the rate that was read stays', '240', '30', { totalCentimes: 24000, vatCentimes: 3000 }],
+  ])('corrected: %s', async (_what, total, vat, sent) => {
+    const { user, calls } = mount({ rows: [{ ...base, vatCentimes: 3000, vatRateBp: 1000, paidFrom: 'bank' }] });
+    const { ui, send } = await openConfirm(user);
+    for (const [label, text] of [['Total payé, TVA comprise (DH)', total], ['Dont TVA (DH)', vat]] as const) {
+      await user.clear(ui.getByLabelText(label));
+      await user.type(ui.getByLabelText(label), text);
+    }
+    await send();
+    await waitFor(() => expect(calls('expenses.confirm')).toHaveLength(1));
+    expect(calls('expenses.confirm')[0]!.fields).toEqual({ ...sent, expenseDate: '2026-10-05', categoryId: null, paidFrom: 'bank', cashRegisterId: null, bankAccountId: null });
+  }, 60_000);
+
+  it('books on: a category with an account goes straight through; one without asks its account and whether its VAT is recoverable, once, then confirms', async () => {
     const { user, calls, writes } = mount({ categories: ON, rows: [base, { ...base, id: id(3) }] });
     const one = await openConfirm(user);
     await user.selectOptions(one.ui.getByLabelText('Payée avec'), 'La banque');
@@ -196,9 +217,25 @@ describe('Dépenses: confirm', () => {
     expect(two.ui.getByRole('alert')).toHaveTextContent('Choisissez un compte proposé dans la liste.');
     await user.clear(field);
     await user.type(field, '61431 Voyages et déplacements');
+    // the VAT: nothing is chosen in advance, the hint says when it is generally « Non », and it must be answered
+    const recoverable = two.ui.getByLabelText(RECOVERABLE);
+    expect(recoverable).toHaveDisplayValue('Choisissez');
+    expect(recoverable).toHaveAccessibleDescription(/^En général non pour les repas, les réceptions et les voitures de tourisme\./);
+    await two.send();
+    expect(two.ui.getByRole('alert')).toHaveTextContent('Choisissez Oui ou Non.');
+    expect(recoverable).toHaveFocus();
+    // another category in between: both questions are asked again, nothing is carried over
+    await user.selectOptions(recoverable, 'Oui');
+    await user.selectOptions(two.ui.getByLabelText('Catégorie'), 'Péage');
+    expect(two.ui.queryByLabelText(RECOVERABLE)).toBeNull();
+    await user.selectOptions(two.ui.getByLabelText('Catégorie'), 'Repas (compte à choisir)');
+    expect(await two.ui.findByLabelText(RECOVERABLE)).toHaveDisplayValue('Choisissez');
+    await user.type(two.ui.getByLabelText('Compte comptable'), '61431');
+    await user.selectOptions(two.ui.getByLabelText(RECOVERABLE), 'Non');
+    expect(writes()).toEqual(['expenses.confirm']);
     await two.send();
     await waitFor(() => expect(writes()).toEqual(['expenses.confirm', 'ledger.rule_save', 'expenses.confirm']));
-    expect(calls('ledger.rule_save')).toEqual([{ key: 'expense_default', scopeType: 'expense_category', scopeId: REPAS, vatRateBp: null, accountId: ACCOUNT, vatDeductible: true }]);
+    expect(calls('ledger.rule_save')).toEqual([{ key: 'expense_default', scopeType: 'expense_category', scopeId: REPAS, vatRateBp: null, accountId: ACCOUNT, vatDeductible: false }]);
     expect(calls('expenses.confirm')[1]!.fields).toMatchObject({ categoryId: REPAS, paidFrom: 'cash', cashRegisterId: TILL });
   }, 60_000);
 
@@ -210,12 +247,55 @@ describe('Dépenses: confirm', () => {
     expect(ui.getByRole('alert')).toHaveTextContent('Donnez un nom à la catégorie.');
     await user.type(ui.getByLabelText('Nom de la catégorie'), 'Parking');
     await user.type(await ui.findByLabelText('Compte comptable'), '61431');
+    await user.selectOptions(ui.getByLabelText(RECOVERABLE), 'Oui');
     await send();
     expect(await screen.findByText('Dépense confirmée.')).toBeInTheDocument();
     expect(writes()).toEqual(['expenses.create_category', 'ledger.rule_save', 'expenses.confirm']);
     expect(calls('expenses.create_category')).toEqual([{ name: 'Parking' }]);
-    expect(calls('ledger.rule_save')[0]).toMatchObject({ scopeId: id(650), accountId: ACCOUNT });
+    expect(calls('ledger.rule_save')[0]).toMatchObject({ scopeId: id(650), accountId: ACCOUNT, vatDeductible: true });
     expect(calls('expenses.confirm')[0]!.fields).toMatchObject({ categoryId: id(650) });
+  }, 60_000);
+
+  it('« Nouvelle catégorie » with a name of the list: it is that category, said so, and its account and VAT answer are not asked nor replaced', async () => {
+    const { user, calls, writes } = mount({ categories: ON, rows: [{ ...base, paidFrom: 'bank' }] });
+    const { ui, send } = await openConfirm(user);
+    await user.selectOptions(ui.getByLabelText('Catégorie'), 'Nouvelle catégorie…');
+    // filled for a new one, before the name gives an existing one
+    await user.type(await ui.findByLabelText('Compte comptable'), '2355');
+    await user.selectOptions(ui.getByLabelText(RECOVERABLE), 'Oui');
+    await user.type(ui.getByLabelText('Nom de la catégorie'), '  péage ');
+    expect(ui.getByText('Cette catégorie existe déjà. Son compte et son choix de TVA restent les mêmes.')).toBeInTheDocument();
+    expect(ui.queryByLabelText('Compte comptable')).toBeNull();
+    expect(ui.queryByLabelText(RECOVERABLE)).toBeNull();
+    await send();
+    expect(await screen.findByText('Dépense confirmée.')).toBeInTheDocument();
+    expect(writes()).toEqual(['expenses.confirm']);
+    expect(calls('expenses.confirm')[0]!.fields).toMatchObject({ categoryId: PEAGE });
+  }, 60_000);
+
+  it('the name of a category that was switched off, with its account: it comes back as it was, nothing is replaced', async () => {
+    const { user, calls, writes } = mount({ categories: ON, switchedOff: { id: id(651), name: 'Parking', hasAccount: true }, rows: [{ ...base, paidFrom: 'bank' }] });
+    const { ui, send } = await openConfirm(user);
+    await user.selectOptions(ui.getByLabelText('Catégorie'), 'Nouvelle catégorie…');
+    await user.type(ui.getByLabelText('Nom de la catégorie'), 'parking');
+    await user.type(await ui.findByLabelText('Compte comptable'), '2355');
+    await user.selectOptions(ui.getByLabelText(RECOVERABLE), 'Oui');
+    await send();
+    expect(await screen.findByText('Dépense confirmée.')).toBeInTheDocument();
+    expect(writes()).toEqual(['expenses.create_category', 'expenses.confirm']);
+    expect(calls('expenses.confirm')[0]!.fields).toMatchObject({ categoryId: id(651) });
+  }, 60_000);
+
+  it('someone else gave the category its account while the dialog was open: theirs stays', async () => {
+    const linked: Categories = { accounting: true, categories: ON.categories.map((c) => ({ ...c, hasAccount: true })) };
+    const { user, writes } = mount({ categories: linked, rows: [{ ...base, paidFrom: 'bank' }], first: [fixture(expensesCategories, ON)] });
+    const { ui, send } = await openConfirm(user);
+    await user.selectOptions(ui.getByLabelText('Catégorie'), 'Repas (compte à choisir)');
+    await user.type(await ui.findByLabelText('Compte comptable'), '61431');
+    await user.selectOptions(ui.getByLabelText(RECOVERABLE), 'Oui');
+    await send();
+    expect(await screen.findByText('Dépense confirmée.')).toBeInTheDocument();
+    expect(writes()).toEqual(['expenses.confirm']);
   }, 60_000);
 
   it('books on, without the accounting rights: the dialog says who can, offers no new category and sends nothing', async () => {
@@ -241,6 +321,7 @@ describe('Dépenses: confirm', () => {
     expect(ui.getByLabelText('Total payé, TVA comprise (DH)')).toHaveValue('240,00');
     come();
     await user.type(await ui.findByLabelText('Compte comptable'), '61431');
+    await user.selectOptions(ui.getByLabelText(RECOVERABLE), 'Non');
     await send();
     expect(await screen.findByText('Dépense confirmée.')).toBeInTheDocument();
     expect(writes()).toEqual(['ledger.rule_save', 'expenses.confirm']);
@@ -279,6 +360,7 @@ describe('Dépenses: confirm', () => {
     const { ui, send } = await openConfirm(user);
     await user.selectOptions(ui.getByLabelText('Catégorie'), 'Repas (compte à choisir)');
     await user.type(await ui.findByLabelText('Compte comptable'), '61431');
+    await user.selectOptions(ui.getByLabelText(RECOVERABLE), 'Non');
     await send();
     expect(await ui.findByRole('alert')).toHaveTextContent("La caisse ne contient pas assez d'espèces pour ce paiement.");
     // the account chosen a moment ago is kept: not asked again
@@ -425,6 +507,17 @@ describe('Dépenses: pure parts', () => {
   it('only our own files have a photo link', () => {
     expect(receiptUrl(`file:${PHOTO}`)).toBe(`/v1/files/${PHOTO}`);
     for (const path of ['expenses/a.jpg', 'file:../x', 'https://example.com/a.jpg', '']) expect(receiptUrl(path)).toBeNull();
+  });
+
+  it('the rate the amounts give: 10 % or 20 % to the centime, else unknown', () => {
+    for (const [total, vat, rate] of [
+      [24000, 4000, 2000], [11000, 1000, 1000], [500, 83, 2000], [12345, 1122, 1000],
+      [29000, 3000, null], [10700, 700, null], [11400, 1400, null], [24000, 0, null], [10, 1, null], [100, 100, null],
+    ] as const) expect(vatRateOf(total, vat), `${total} / ${vat}`).toBe(rate);
+    // a VAT worked out from the total, rounded to the centime, always gives its own rate back
+    for (let total = 100; total < 5_000; total += 1) {
+      for (const bp of [1000, 2000]) expect(vatRateOf(total, Math.round((total * bp) / (10_000 + bp))), `${total} at ${bp}`).toBe(bp);
+    }
   });
 
   it('an expense goes to an active charge (6) or asset (2) account, never a group', () => {

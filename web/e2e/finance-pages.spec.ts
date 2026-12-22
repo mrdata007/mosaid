@@ -216,6 +216,14 @@ for (const lang of ['fr', 'ar'] as const) {
     await expect(body.getByRole('alert')).toBeInViewport({ ratio: 1 });
     await body.locator('input[maxlength="80"]').fill('Péage');
     await body.locator('input[list]').fill('61431 Voyages et déplacements');
+    // the last question: is the VAT of this category recoverable? Nothing is chosen in advance
+    const recoverable = body.locator('select').last();
+    await expect(recoverable).toHaveValue('');
+    await body.evaluate(el => el.scrollTo(0, 0));
+    await activate(confirm);
+    await expect(body.getByRole('alert')).toBeInViewport({ ratio: 1 });
+    await recoverable.selectOption('no');
+    await expect(body.getByRole('alert')).toHaveCount(0);
     await fits(body);
     await page.screenshot({ path: testInfo.outputPath('confirm.png'), scale: 'css', animations: 'disabled' });
     await activate(confirm);
@@ -223,5 +231,6 @@ for (const lang of ['fr', 'ar'] as const) {
     await expect(card).toHaveCount(0);
     const writes = ['expenses.create_category', 'ledger.rule_save', 'expenses.confirm'].map(name => '/v1/op/' + name);
     expect(seen.map(r => r.path).filter(path => writes.includes(path))).toEqual(writes);
+    expect(seen.find(r => r.path === writes[1])!.body).toMatchObject({ vatDeductible: false });
   });
 }
