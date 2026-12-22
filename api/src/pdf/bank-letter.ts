@@ -5,6 +5,7 @@
 // money: it says so nowhere and claims nothing about certification. Deterministic bytes (compress: false, fixed date).
 import PDFDocument from 'pdfkit';
 import { heightOf as arHeight, text as arText } from './arabic.js';
+import { LETTERHEAD_PAGE_NUMBER, LETTERHEAD_SAFE, pageMargins, useLetterhead, type Letterhead } from './letterhead.js';
 import { CURRENCY_LABEL, money, partyOf } from './render.js';
 
 export interface BankLetterTransferLine {
@@ -26,6 +27,8 @@ interface LetterCommon {
   /** The company's own debit account, unsealed for this print only. */
   debitRib: string;
   creationDate: Date;
+  /** 1605: the company's letterhead picture, or none. */
+  letterhead?: Letterhead | null;
 }
 export interface TransferOrderLetter extends LetterCommon {
   kind: 'transfer_order';
@@ -68,7 +71,7 @@ export function renderBankLetter(d: BankLetterDoc): Promise<Buffer> {
     const title = bankLetterTitle(d);
     const doc = new PDFDocument({
       size: 'A4',
-      margin: 40,
+      ...pageMargins(d.letterhead, 40),
       compress: false,
       bufferPages: true,
       info: { Title: `${title} ${d.displayNumber}`, Producer: 'Mosaid', Creator: 'Mosaid', CreationDate: d.creationDate },
@@ -83,17 +86,21 @@ export function renderBankLetter(d: BankLetterDoc): Promise<Buffer> {
     const left = 40;
     const right = W - 40;
     const contentW = right - left;
-    const bottom = H - 70;
+    const lh = d.letterhead ?? null;
+    const bottom = H - (lh ? LETTERHEAD_SAFE.bottom : 70);
 
     // Letterhead (left) and place + date (right)
     const party = partyOf(d.company, d.companyName);
-    doc.font('Helvetica-Bold').fontSize(12).fillColor('#111827');
-    arText(doc, party.name, left, 40, { width: 270 });
-    doc.font('Helvetica').fontSize(8.5).fillColor('#374151');
-    for (const line of party.lines) arText(doc, line, left, undefined, { width: 270 });
-    const headEnd = doc.y;
+    useLetterhead(doc, lh, party);
+    if (!lh) {
+      doc.font('Helvetica-Bold').fontSize(12).fillColor('#111827');
+      arText(doc, party.name, left, 40, { width: 270 });
+      doc.font('Helvetica').fontSize(8.5).fillColor('#374151');
+      for (const line of party.lines) arText(doc, line, left, undefined, { width: 270 });
+    }
+    const headEnd = lh ? LETTERHEAD_SAFE.top + 14 : doc.y;
     doc.font('Helvetica').fontSize(10).fillColor('#111827');
-    arText(doc, `${d.city}, le ${frDate(d.letterDate)}`, 320, 44, { width: right - 320, align: 'right' });
+    arText(doc, `${d.city}, le ${frDate(d.letterDate)}`, 320, lh ? LETTERHEAD_SAFE.top + 2 : 44, { width: right - 320, align: 'right' });
 
     // Addressee
     let y = Math.max(headEnd, 90) + 22;
@@ -148,7 +155,7 @@ export function renderBankLetter(d: BankLetterDoc): Promise<Buffer> {
         );
         if (y + rowH > bottom - 150) {
           doc.addPage();
-          y = header(46);
+          y = header(lh ? LETTERHEAD_SAFE.top + 2 : 46);
         }
         doc.font('Helvetica').fontSize(8.5).fillColor('#111827');
         doc.text(String(idx + 1), xs[0]! + 2, y + 2, { width: ws[0]! - 4, lineBreak: false });
@@ -164,7 +171,7 @@ export function renderBankLetter(d: BankLetterDoc): Promise<Buffer> {
 
       if (y + 150 > bottom) {
         doc.addPage();
-        y = 48;
+        y = lh ? LETTERHEAD_SAFE.top : 48;
       }
       y += 8;
       doc.font('Helvetica-Bold').fontSize(10).fillColor('#111827');
@@ -212,9 +219,9 @@ export function renderBankLetter(d: BankLetterDoc): Promise<Buffer> {
       { width: contentW },
     );
     y = doc.y + 18;
-    if (y + 110 > H - 40) {
+    if (y + 110 > (lh ? bottom : H - 40)) {
       doc.addPage();
-      y = 48;
+      y = lh ? LETTERHEAD_SAFE.top : 48;
     }
     // Signature block: « Le gérant » and the stamp area
     const sigW = 220;
@@ -230,7 +237,7 @@ export function renderBankLetter(d: BankLetterDoc): Promise<Buffer> {
       doc.switchToPage(range.start + i);
       doc.page.margins.bottom = 0;
       doc.font('Helvetica').fontSize(8).fillColor('#6b7280');
-      doc.text(`${d.displayNumber} — page ${i + 1} / ${range.count}`, left, H - 34, { width: contentW, align: 'right', lineBreak: false });
+      doc.text(`${d.displayNumber} — page ${i + 1} / ${range.count}`, left, H - (lh ? LETTERHEAD_PAGE_NUMBER : 34), { width: contentW, align: 'right', lineBreak: false });
     }
     doc.end();
   });

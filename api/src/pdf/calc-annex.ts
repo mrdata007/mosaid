@@ -14,6 +14,7 @@
 import { CANCELLED_MARK, DRAFT_MARK } from '@erp/contract';
 import PDFDocument from 'pdfkit';
 import { heightOf, text as arText } from './arabic.js';
+import { LETTERHEAD_PAGE_NUMBER, LETTERHEAD_SAFE, pageMargins, useLetterhead, type Letterhead } from './letterhead.js';
 import { CURRENCY_LABEL, money, qtyFr, type PdfParty } from './render.js';
 
 export type AnnexLang = 'fr' | 'ar';
@@ -87,6 +88,8 @@ export interface AnnexDoc {
   groups: AnnexGroup[];
   totals: { ht: number; vat: number; ttc: number };
   creationDate: Date;
+  /** 1605: the company's letterhead picture, or none. */
+  letterhead?: Letterhead | null;
 }
 
 const frDate = (iso: string | null | undefined): string | null => (iso ? iso.split('-').reverse().join('/') : null);
@@ -268,7 +271,7 @@ export function renderAnnex(d: AnnexDoc): Promise<Buffer> {
     const title = d.number ? `${w.title} ${d.number}` : w.title;
     const doc = new PDFDocument({
       size: 'A4',
-      margin: 40,
+      ...pageMargins(d.letterhead, 40),
       compress: false,
       bufferPages: true,
       info: { Title: title, Producer: 'Mosaid', Creator: 'Mosaid', CreationDate: d.creationDate },
@@ -283,7 +286,10 @@ export function renderAnnex(d: AnnexDoc): Promise<Buffer> {
     const L = 40;
     const R = W - 40;
     const USABLE = R - L;
-    const BOTTOM = H - 60;
+    const lh = d.letterhead ?? null;
+    useLetterhead(doc, lh, d.company, d.lang);
+    const TOP = lh ? LETTERHEAD_SAFE.top : 40;
+    const BOTTOM = H - (lh ? LETTERHEAD_SAFE.bottom : 60);
     /** Left edge of a box of width bw that starts `offset` points from the reading start (left in FR, right in AR). */
     const edge = (offset: number, bw: number) => (rtl ? R - offset - bw : L + offset);
     const startAlign = rtl ? 'right' : 'left';
@@ -291,16 +297,18 @@ export function renderAnnex(d: AnnexDoc): Promise<Buffer> {
 
     // ---- header: company at the reading start, title and dates at the other end -------------------------------------
     const half = 260;
-    doc.font('Helvetica-Bold').fontSize(12);
-    arText(doc, d.company.name, edge(0, half), 40, { width: half, align: startAlign });
-    doc.font('Helvetica').fontSize(8);
-    for (const l of d.company.lines) arText(doc, l, undefined, undefined, { width: half, align: startAlign });
-    const leftEnd = doc.y;
+    if (!lh) {
+      doc.font('Helvetica-Bold').fontSize(12);
+      arText(doc, d.company.name, edge(0, half), 40, { width: half, align: startAlign });
+      doc.font('Helvetica').fontSize(8);
+      for (const l of d.company.lines) arText(doc, l, undefined, undefined, { width: half, align: startAlign });
+    }
+    const leftEnd = lh ? 0 : doc.y;
     let size = 16;
     const side = W - 360;
     doc.font('Helvetica-Bold').fontSize(size);
     while (size > 12 && doc.widthOfString(title) > side && !rtl) doc.fontSize(--size);
-    arText(doc, title, edge(USABLE - side, side), 40, { width: side, align: endAlign });
+    arText(doc, title, edge(USABLE - side, side), TOP, { width: side, align: endAlign });
     doc.font('Helvetica').fontSize(9);
     for (const [k, v] of d.dates) arText(doc, `${k} : ${v}`, undefined, undefined, { width: side, align: endAlign });
     const buyerTop = Math.max(leftEnd, doc.y) + 10;
@@ -319,7 +327,7 @@ export function renderAnnex(d: AnnexDoc): Promise<Buffer> {
     const ensure = (h: number): boolean => {
       if (y + h <= BOTTOM) return false;
       doc.addPage();
-      y = 40;
+      y = TOP;
       return true;
     };
     const tableHead = () => {
@@ -409,7 +417,7 @@ export function renderAnnex(d: AnnexDoc): Promise<Buffer> {
       doc.switchToPage(i);
       doc.page.margins.bottom = 0;
       doc.font('Helvetica').fontSize(8).fillColor('#666666');
-      arText(doc, `${title} — ${w.page} ${i - range.start + 1} / ${range.count}`, L, H - 40, { width: USABLE, align: 'center', lineBreak: false });
+      arText(doc, `${title} — ${w.page} ${i - range.start + 1} / ${range.count}`, L, H - (lh ? LETTERHEAD_PAGE_NUMBER : 40), { width: USABLE, align: 'center', lineBreak: false });
       doc.fillColor('#000000');
       if (d.draft || d.cancelled) {
         doc.save();

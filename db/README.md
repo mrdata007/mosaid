@@ -396,6 +396,7 @@ The per-migration rows are in "Migrations so far" above; this section is the map
 | `cash_movements` | INSERT of kinds opening, to_bank, from_bank, count_adjustment | `move` | `_ledger_lines_cash_movement` / `_ledger_from_cash_movement` |
 | `stock_movements` | INSERT with a value (not transfer legs, not `to_damaged`); in `monthly` mode it only marks `monthly_stock`, the entry is written at month lock | `move` | `_ledger_lines_stock_movement` / `_ledger_from_stock_movement` |
 | `ledger_vat_withholdings` | INSERT; `cancelled_at` set | `record`, `cancel` | `_ledger_lines_vat_withholding` / `_ledger_from_vat_withholding` |
+| `customer_refunds` (1601) | INSERT; `cancelled_at` set | `record`, `cancel` | `_ledger_lines_customer_refund` / `_ledger_from_customer_refund` |
 
 All triggers are named `ledger_post` (the cancel one `ledger_post_cancel`), AFTER, inside the business transaction: if the entry cannot be written, the business event fails. Each reads `ledger_settings.live` with `FOR SHARE` first (off = does nothing). Allocations and releases of payments post nothing. Only `app._ledger_post` writes entries and lines.
 

@@ -78,6 +78,10 @@ const CONFLICT: readonly DbCode[] = [
   'vat_review_changed',
   'ledger_not_live',
   'account_in_use',
+  // 1601 customer refunds: the credit, or what rests on it, is not (or no longer) in a state that allows it
+  'refund_above_credit',
+  'refund_linked',
+  'refund_matched',
   // Task 14: the activation did not finish inside the 15 s cut: run it from the server (npm run ledger-activate)
   'ledger_cli_required',
   'import_busy',

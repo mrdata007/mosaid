@@ -44,7 +44,10 @@ export const PARTNERS_ENTRIES = [
                AND ($3::text IS NULL
                     OR ($3::text = 'all' AND (c.search_text LIKE ALL ((SELECT sq.p FROM sq)::text[])
                          OR (length((SELECT sq.d FROM sq)) >= 6 AND strpos(c.phone_key, (SELECT sq.d FROM sq)) > 0)))
-                    OR ($3::text = 'name' AND strpos(app.search_fold(normalize(c.name, NFC)), app.search_fold(normalize($4::text, NFC))) > 0)
+                    -- $11: the whole name (exactName, as suppliers.list and the keyed create 1603), else "contains"
+                    OR ($3::text = 'name' AND CASE WHEN $11::boolean THEN
+                         app.search_fold(normalize(btrim(c.name), NFC)) = app.search_fold(normalize(btrim($4::text), NFC))
+                         ELSE strpos(app.search_fold(normalize(c.name, NFC)), app.search_fold(normalize($4::text, NFC))) > 0 END)
                     OR ($3::text = 'phone' AND (SELECT sq.d FROM sq) <> '' AND strpos(c.phone_key, (SELECT sq.d FROM sq)) > 0)
                     OR ($3::text = 'city' AND strpos(app.search_fold(c.city), (SELECT sq.t FROM sq)) > 0)
                     OR ($3::text = 'ice' AND c.ice = $4::text))
@@ -101,7 +104,7 @@ export const PARTNERS_ENTRIES = [
             FROM g`,
     params: (i) => [
       i.filters, i.groupBy, i.search?.field ?? null, i.search?.text ?? null, i.sort.field, i.sort.dir, i.offset, i.limit,
-      i.groupKey !== null, i.groupKey?.value ?? null,
+      i.groupKey !== null, i.groupKey?.value ?? null, i.exactName === true,
     ],
     guard: { permission: 'partners.view' },
     map: pageOf,

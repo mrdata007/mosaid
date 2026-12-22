@@ -185,6 +185,8 @@ const FAMILY_PROBES: readonly FamilyProbe[] = [
     payload: (r) => ({ clientEventId: randomUUID(), customerId: r.customer, reference: 'ISO-PROBE', amountCentimes: 1000, date: '2026-01-15' }),
   },
   { family: 'customer_prices', op: 'customer_prices.list', expect: 'foreign_empty', payload: (r) => ({ customerId: r.customer }) },
+  // 1601: money given back to a customer, on a customer of another company.
+  { family: 'customer_refunds', op: 'customer_refunds.options', expect: 'foreign_refuse', payload: (r) => ({ customerId: r.customer }) },
   { family: 'customers', op: 'customers.get', expect: 'foreign_empty', payload: (r) => ({ customerId: r.customer }) },
   { family: 'decomptes', op: 'decomptes.get', expect: 'foreign_empty', payload: (r) => ({ decompteId: r.decompte }) },
   { family: 'deliveries', op: 'deliveries.get', expect: 'foreign_empty', payload: (r) => ({ deliveryNoteId: r.delivery }) },
@@ -369,6 +371,7 @@ const FAMILY_PROBES: readonly FamilyProbe[] = [
 // Additional list reads (including newly merged ops from df8a4e27) for families whose primary probe was a targeted get.
 const ADDITIONAL_LIST_PROBES: readonly { op: string; expect: ProbeExpect; payload: (r: RealSentinels) => Record<string, unknown> }[] = [
   { op: 'customers.list', expect: 'own_200', payload: () => ({}) },
+  { op: 'customer_refunds.list', expect: 'foreign_empty', payload: (r) => ({ customerId: r.customer }) },
   { op: 'suppliers.list', expect: 'own_200', payload: () => ({}) },
   { op: 'items.list', expect: 'own_200', payload: () => ({}) },
   { op: 'items.names', expect: 'foreign_empty', payload: (r) => ({ ids: [r.item] }) },
@@ -448,6 +451,10 @@ const CROSS_TENANT_WRITES: readonly { op: string; payload: (r: RealSentinels) =>
   {
     op: 'supplier_payments.record',
     payload: (r) => ({ clientEventId: randomUUID(), supplierId: r.supplier, method: 'transfer', amountCentimes: 100, paidOn: '2026-01-15' }),
+  },
+  {
+    op: 'customer_refunds.record',
+    payload: (r) => ({ clientEventId: randomUUID(), customerId: r.customer, method: 'transfer', amountCentimes: 100, refundedOn: '2026-01-15' }),
   },
   // 1300: propose on a REAL customer / invoice, confirm or reject a REAL proposal -> refused, nothing written.
   {

@@ -661,6 +661,7 @@
       "type": "Type de paiement",
       "amount": "Montant",
       "allocated": "Montant affecté",
+      "refunded": "Remboursé au client",
       "date": "Date",
       "memo": "Libellé",
       "instrument": "Numéro",
@@ -1057,7 +1058,11 @@
       "account_not_postable": "Ce compte ne reçoit pas d'écritures (compte de regroupement ou désactivé). Choisissez un compte de détail actif.",
       "period_locked": "Ce mois est verrouillé : choisissez une date dans un mois ouvert. Rien n'a été enregistré.",
       "year_closed": "Cet exercice est clôturé : choisissez une date dans un exercice ouvert. Rien n'a été enregistré.",
-      "rule_missing": "Une règle comptable manque pour cette opération. Rien n'a été enregistré. Contactez l'équipe Mosaid."
+      "rule_missing": "Une règle comptable manque pour cette opération. Rien n'a été enregistré. Contactez l'équipe Mosaid.",
+      "refund_above_credit": "Montant trop élevé : le client n’a plus autant de crédit à rembourser. Rien n’a été enregistré.",
+      "refund_before_credit": "À cette date, le client n’avait pas encore ce crédit : choisissez une date plus récente. Rien n’a été enregistré.",
+      "refund_linked": "Cet argent a été rendu au client : annulez d’abord le remboursement. Rien n’a été enregistré.",
+      "refund_matched": "Ce remboursement est rapproché d’une ligne de relevé bancaire : annulez d’abord ce rapprochement. Rien n’a été enregistré."
     },
     "endorse": {
       "title": "Endosser à un fournisseur",
@@ -1615,7 +1620,9 @@
       "payment_bounced": "Paiement rejeté",
       "payment_cancelled": "Paiement annulé",
       "ras": "Retenue à la source",
-      "ras_reversed": "Retenue à la source annulée"
+      "ras_reversed": "Retenue à la source annulée",
+      "refund": "Remboursement au client",
+      "refund_cancelled": "Remboursement annulé"
     },
     "ras": {
       "ras": "Retenue à la source (certificat {{ref}})",
@@ -1806,6 +1813,7 @@
     "payment": "Paiement",
     "deposit": "Remise",
     "issued_instrument": "Chèque / effet émis",
+    "customer_refund": "Remboursement client",
     "voidAction": "Annuler le relevé",
     "confirmVoid": "Confirmer l’annulation du relevé",
     "void": "Annulé",
@@ -2470,6 +2478,10 @@
   },
   "supplierForm": {
     "createdToChecker": "Fournisseur créé. Ses informations sont envoyées au Vérificateur pour vérification.",
-    "savedToChecker": "Enregistré. Les informations légales du fournisseur sont envoyées au Vérificateur pour vérification."
+    "savedToChecker": "Enregistré. Les informations légales du fournisseur sont envoyées au Vérificateur pour vérification.",
+    "errors": {
+      "duplicate_partner": "Un autre fournisseur a déjà cet ICE : vérifiez le numéro, ou cherchez ce fournisseur dans la liste (archivés compris).",
+      "invalid_event": "Une information de la fiche n'est pas acceptée : vérifiez le nom, les numéros (IF, RC, patente), le délai de paiement et la date de l'attestation fiscale (jamais dans le futur)."
+    }
   }
 }

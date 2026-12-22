@@ -341,6 +341,9 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
   const ribbon = rec && def.ribbon ? def.ribbon(rec) : null;
   const stopped = rec ? actions.find((x) => x.blocked?.when(rec, ctx)) : undefined;
   const blocked = stopped?.blocked ? { id: stopped.id, whyId: `blocked-${stopped.id}`, why: <stopped.blocked.Why id={`blocked-${stopped.id}`} /> } : null;
+  // a refusal said in plain words asks for a correction: the "watch" triangle, not the red square (EPI-014). It is written at the top
+  // of the form; the button pressed can be far below, or in a bar that does not scroll: the message is brought into view.
+  const failureBox = failure !== null && <ErrorState error={failure} message={failureText ?? undefined} shape={failureText ? 'warn' : undefined} reveal />;
   // the question answered yes: run the action asked about
   const answerYes = () => {
     const x = asking;
@@ -438,7 +441,7 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
             )}
             notices={<>
               {readOnly && <ReadOnlyNote />}
-              {failure !== null && <ErrorState error={failure} message={failureText ?? undefined} shape={failureText ? 'warn' : 'danger'} />}
+              {failureBox}
               {banner && <p className="o-form-banner" role="status" data-tone={banner.tone}>{banner.text ?? label(banner.labelKey)}</p>}
               {def.draftNotice && <def.draftNotice draft={current} rec={rec} />}
               {def.notice && <def.notice rec={rec} />}
@@ -572,8 +575,7 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
             onStep={stepRun ? (id) => void moveTo(id) : undefined}
           />
         )}
-        {/* a refusal said in plain words asks for a correction: the "watch" triangle, not the red square (EPI-014) */}
-        {failure !== null && <ErrorState error={failure} message={failureText ?? undefined} shape={failureText ? 'warn' : 'danger'} />}
+        {failureBox}
         {banner && (
           <p className="o-form-banner" role="status" data-tone={banner.tone}>
             {banner.text ?? label(banner.labelKey)}

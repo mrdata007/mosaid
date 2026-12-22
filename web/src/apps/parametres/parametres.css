@@ -283,6 +283,17 @@
   white-space: normal;
 }
 
+/* 1605: a whole A4 page, so its header and footer band can be seen */
+.o-company-letterhead {
+  margin-block-start: 12px;
+}
+
+.o-company-letterhead img {
+  max-inline-size: min(100%, 210px);
+  max-block-size: 297px;
+  border: 1px solid var(--o-border, #ddd);
+}
+
 html[data-customer] .mo-general :is(.o-settings__link, .o-settings__app, .o-btn, .o-field__input) {
   min-block-size: 44px;
 }

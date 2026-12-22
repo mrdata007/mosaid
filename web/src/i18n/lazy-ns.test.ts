@@ -18,8 +18,11 @@ const LABELS = buildLabels(SRC);
 const ALL_NS = [...LAZY, 'common', 'auth', 'shell', 'views', 'plan'];
 const rel = (f: string) => relative(SRC, f).replace(/\\/g, '/');
 
-/** First-load files allowed to read a lazy catalogue (the keys they read are in EXTRA_KEYS). */
-const EAGER_USERS: Record<string, string[]> = { 'shell/ActivityMenu.tsx': ['views'] };
+/**
+ * First-load files allowed to read a lazy catalogue: the keys they read are in EXTRA_KEYS, or behind i18n.exists (states.tsx: a refusal keeps
+ * the general sentence until the catalogue of the screens is loaded).
+ */
+const EAGER_USERS: Record<string, string[]> = { 'shell/ActivityMenu.tsx': ['views'], 'views/states/states.tsx': ['views'] };
 /** Shared lazy views reading a lazy catalogue behind i18n.exists (a fallback when not loaded). */
 // apps/documents/RecordDocuments.tsx (the chatter paperclip) loads documents and compta (money.tsx, via events.ts) with its first imports.
 // STK-08.3: the chatter reads a purchase order's status words (achats) behind i18n.exists, as the quote's (ventes)

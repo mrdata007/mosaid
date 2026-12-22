@@ -29,7 +29,7 @@ import { suppliers } from '../comptabilite/fournisseurs';
 import type { LabelKey } from '../registry';
 import { ReceiptReturnDialog } from './retours-fournisseurs';
 import { StockEvent, stockCode, stockRefusal, withStockEvent } from './events';
-import { checkedReceiptPost, expiredLotConfirm, receiptRefusalText, useTrackedItems } from './receipt-lots';
+import { checkedReceiptPost, expiredLotConfirm, notOrderedRefusal, receiptRefusalText, useTrackedItems } from './receipt-lots';
 import { overReceiptDialog } from './over-receipt';
 import { scanIntoUnitLines } from '../../views/scan/lines';
 import { qtyText, type ScanHit } from '../../views/scan/resolve';
@@ -377,7 +377,12 @@ export async function saveReceipt(client: ApiClient, d: ReceiptDraft, rec: Recei
     // N6: the store the goods go to (DEFAULT_LOCATION = active default warehouse on the server)
     ...(d.location !== (rec.locationId ?? DEFAULT_LOCATION) ? { locationId: d.location === DEFAULT_LOCATION ? null : d.location } : {}),
   };
-  await withStockEvent(`receipt-update:${rec.id}:${JSON.stringify({ header, lines })}`, (clientEventId) => client.callOp(receiptsUpdate, { clientEventId, receiptId: rec.id, header, lines }));
+  try {
+    await withStockEvent(`receipt-update:${rec.id}:${JSON.stringify({ header, lines })}`, (clientEventId) => client.callOp(receiptsUpdate, { clientEventId, receiptId: rec.id, header, lines }));
+  } catch (e) {
+    // another product on a line of the order: said with its line and the product ordered, not "déjà enregistré ?"
+    throw (stockCode(e) === 'invalid_event' ? notOrderedRefusal(rec, d.lines) : null) ?? e;
+  }
   return rec.id;
 }
 
@@ -560,6 +565,7 @@ export const RECEPTION_FORM: FormDef<Receipt, ReceiptDraft, ReceiptLineDraft> = 
   validate: (d) => validateReceipt(d),
   save: saveReceipt,
   saveErrorKeys: { forbidden_role: k('draftRefused'), already_decided: 'inventaire:errors.already_decided', invalid_event: 'inventaire:errors.invalid_event' },
+  saveErrorText: receiptRefusalText,
   canEdit: (r) => r === null || r.status === 'draft',
   status: (r) => r?.status ?? 'draft',
   steps: [

@@ -233,6 +233,7 @@ const LABELS: Record<string, string> = {
   creditCentimes: 'Crédit',
   amountCentimes: 'Montant',
   allocatedCentimes: 'Montant affecté',
+  refundedCentimes: 'Montant remboursé au client',
   costCentimes: 'Coût',
   marginCentimes: 'Marge',
   paymentState: 'Paiement',

@@ -276,6 +276,7 @@ const SAVE_ERRORS = {
   invalid_quantity: k('saveErrors.invalid_quantity'),
   invalid_amount: k('saveErrors.invalid_amount'),
   invalid_rate: k('saveErrors.invalid_rate'),
+  no_conversion: k('saveErrors.no_conversion'),
   price_required: k('saveErrors.price_required'),
   invalid_event: k('saveErrors.invalid_event'),
   not_found: k('saveErrors.not_found'),
@@ -439,7 +440,8 @@ const creditNoteRow = (x: NonNullable<Invoice['creditNotes']>[number]): TotalRow
 /**
  * Totals: the server's HT / VAT / TTC; then everything that comes off that total, so the lines add up to what is owed:
  * the credit notes posted on the invoice and, with payments.view, the payments (the VAT withheld at source apart: it is
- * not received, yet no longer owed) and "Montant dû" (never a 0 of ours).
+ * not received, yet no longer owed), what was given back to the customer (1601: it adds back) and "Montant dû" (never a
+ * 0 of ours).
  */
 export function invoiceTotals(r: Invoice | null): TotalRow[] {
   if (!r) return [];
@@ -493,6 +495,7 @@ export function invoiceTotals(r: Invoice | null): TotalRow[] {
     rows.push({ labelKey: k('totals.paidOn'), centimes: p.amountCentimes, text: i18n.t('factureForm.totals.paidOn', { ns: 'ventes', date: formatDateValue(p.paidOn) }), ...column });
     if (p.withheldCentimes) rows.push({ labelKey: k('totals.withheld'), centimes: p.withheldCentimes, ...column });
   }
+  for (const x of r.refunds ?? []) rows.push({ labelKey: k('totals.refundedOn'), centimes: x.amountCentimes, text: i18n.t('factureForm.totals.refundedOn', { ns: 'ventes', date: formatDateValue(x.refundedOn) }), wide: true });
   if (r.status === 'posted' && r.openCentimes !== null) rows.push({ labelKey: k('totals.due'), centimes: r.openCentimes, due: true });
   // paid, then credited: Montant dû stops at 0,00 and what was taken off beyond the total is the client's (server figure)
   if (r.status === 'posted' && (r.creditCentimes ?? 0) > 0) rows.push({ labelKey: k('totals.inFavour'), centimes: r.creditCentimes!, wide: true });

@@ -20,6 +20,8 @@ import type { Mailer } from '../mail/types.js';
 import { MIN_SECRET_LENGTH, unsubscribeUrl } from '../mail/unsub.js';
 import type { Header, LegalAnswer } from '../pdf/routes.js';
 import { INTERNAL_REGISTRY, REGISTRY } from '../registry/index.js';
+import type { FileStore } from '../files/store.js';
+import { loadLetterhead } from '../pdf/letterhead-load.js';
 import { buildCollectionAttachments } from './attachments.js';
 
 export interface CollectionRouteDeps {
@@ -29,6 +31,7 @@ export interface CollectionRouteDeps {
   cookies: WebCookies;
   ipMax: number;
   mailer: Mailer;
+  files: FileStore;
   mailPublicUrl?: string;
   mailUnsubscribeSecret?: string;
 }
@@ -82,6 +85,7 @@ export function registerCollectionRoutes(app: FastifyInstance, deps: CollectionR
       customerId: claimed.customerId,
       invoices: claimed.invoices,
       now: deps.now(),
+      letterhead: () => loadLetterhead(deps, token),
       loadSource: async (invoiceId) => {
         const header = (await runOp(exec, invoiceGetOp, token, { invoiceId })) as Header | null;
         if (!header || header.customerId !== claimed.customerId || header.status !== 'posted' || header.kind !== 'invoice') {

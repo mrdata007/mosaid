@@ -20,6 +20,7 @@ import { cookieValue, PORTAL_HEADER, portalCookieName } from '../http.js';
 import { renderPortalCode, type MailLang } from '../mail/templates.js';
 import type { Mailer } from '../mail/types.js';
 import {
+  INVOICE_PDF_LAYOUT,
   invoiceLayoutV1,
   invoiceLayoutV2,
   postedInvoiceFileId,
@@ -27,6 +28,7 @@ import {
   type Header,
   type LegalAnswer,
 } from '../pdf/routes.js';
+import { readLetterhead } from '../pdf/letterhead-load.js';
 import { renderPdf } from '../pdf/render.js';
 
 export interface PortalRoutesDeps {
@@ -500,7 +502,9 @@ export function registerPortalRoutes(app: FastifyInstance, deps: PortalRoutesDep
           h,
           req.params.id,
         ]);
-        return rows[0]?.res;
+        const res = rows[0]?.res;
+        const paper = await conn.query<{ v: { companyId: string; fileId: string } | null }>('SELECT portal.company_letterhead($1::text) AS v', [h]);
+        return res ? { ...res, paper: paper[0]?.v ?? null } : res;
       });
       if (!src) return reply.code(404).send({ code: 'not_found' });
       if (src.invoice.kind === 'opening') {
@@ -515,7 +519,8 @@ export function registerPortalRoutes(app: FastifyInstance, deps: PortalRoutesDep
         .header('cross-origin-resource-policy', 'same-origin');
 
       const { doc, posted } = salesPdfDoc('invoice', src.invoice, src.legal, deps.now());
-      if (posted) {
+      const letterhead = await readLetterhead(deps.files, src.paper);
+      if (posted && !letterhead) {
         // Match pdf/routes.ts:364-376: if a posted invoice was already issued with layout v1 or v2
         // and its stored bytes match the exact legacy rendering hash, serve that stored PDF byte-identically.
         for (const [ver, toLegacy] of [
@@ -534,11 +539,11 @@ export function registerPortalRoutes(app: FastifyInstance, deps: PortalRoutesDep
         }
       }
 
-      const fileId = postedInvoiceFileId(req.params.id, deps.pdfIdKey);
+      const fileId = postedInvoiceFileId(req.params.id, deps.pdfIdKey, INVOICE_PDF_LAYOUT, letterhead?.id);
       const cached = await deps.files.get(src.companyId, fileId);
       if (cached) return reply.send(cached);
 
-      const bytes = await renderPdf(doc);
+      const bytes = await renderPdf({ ...doc, letterhead });
       await deps.files.put(src.companyId, fileId, bytes);
       return reply.send(bytes);
     },

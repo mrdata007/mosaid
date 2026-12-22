@@ -37,7 +37,8 @@ export const yearStart = (today: string) => `${today.slice(0, 4)}-01-01`;
 /** Where a line's document opens: invoices and credit notes their invoice, payments their payment. */
 export function linePath(l: Line): string | null {
   if (l.kind === 'invoice' || l.kind === 'credit_note') return `/a/comptabilite/${l.kind === 'invoice' ? 'factures' : 'avoirs'}/${encodeURIComponent(l.documentId)}`;
-  if (l.kind === 'opening') return null;
+  // 1601: a refund is read and cancelled from the customer's sheet or the credit note: it has no page of its own
+  if (l.kind === 'opening' || l.kind === 'refund' || l.kind === 'refund_cancelled') return null;
   return `/a/comptabilite/paiements/${encodeURIComponent(l.documentId)}`;
 }
 
