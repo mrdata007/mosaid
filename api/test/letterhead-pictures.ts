@@ -10,7 +10,7 @@ const chunk = (type: string, body: Buffer) => {
   return Buffer.concat([n, named, c]);
 };
 
-export function a4Png(o: { width?: number; height?: number; alpha?: boolean; palette?: boolean; text?: string; idat?: Buffer } = {}): Buffer {
+export function a4Png(o: { width?: number; height?: number; alpha?: boolean; palette?: boolean; text?: string; idat?: Buffer; bits?: number; interlaced?: boolean } = {}): Buffer {
   const width = o.width ?? 794;
   const height = o.height ?? 1123;
   const step = o.palette ? 1 : o.alpha ? 4 : 3;
@@ -30,7 +30,8 @@ export function a4Png(o: { width?: number; height?: number; alpha?: boolean; pal
   const ihdr = Buffer.alloc(13);
   ihdr.writeUInt32BE(width, 0);
   ihdr.writeUInt32BE(height, 4);
-  ihdr[8] = 8;
+  ihdr[8] = o.bits ?? 8;
+  ihdr[12] = o.interlaced ? 1 : 0;
   ihdr[9] = o.palette ? 3 : o.alpha ? 6 : 2;
   return Buffer.concat([
     Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),

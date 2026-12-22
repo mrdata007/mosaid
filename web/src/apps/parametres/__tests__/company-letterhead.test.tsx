@@ -60,6 +60,6 @@ describe('company letterhead (1605)', () => {
     const user = open({ status: 400, body: { code: 'invalid_file' } });
     await user.upload(await screen.findByLabelText('Image de la page'), picture());
     await user.click(screen.getByRole('button', { name: 'Enregistrer le papier à en-tête' }));
-    expect(await screen.findByText(/PNG ou JPEG au format A4 vertical/)).toBeInTheDocument();
+    expect(await screen.findByText(/PNG ou JPEG au format A4 vertical.*entrelacé ou 16 bits.*JPEG CMJN/)).toBeInTheDocument();
   });
 });

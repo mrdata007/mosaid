@@ -4,6 +4,7 @@
 // - ONLY posted customer invoices (status === 'posted', kind === 'invoice') belonging to that customer & company.
 // - Max 5 files AND max 5 MB total raw PDF bytes (5 * 1024 * 1024); over either limit -> omit ALL attachments
 //   and keep the invoice list in the plain-text body.
+// - 1605: on a letterhead whose picture makes the PDFs too heavy together, ALL are printed plain instead (never a mix).
 import type { MailAttachment } from '../mail/types.js';
 import { oneLine } from '../mail/templates.js';
 import type { Letterhead } from '../pdf/letterhead.js';
@@ -34,6 +35,23 @@ function pdfFilename(displayNumber: string | null | undefined, fallback: string)
   return base.toLowerCase().endsWith('.pdf') ? base : `${base}.pdf`;
 }
 
+/** Every PDF, or null as soon as they weigh more than the cap together. */
+async function renderUnderCap(
+  sources: readonly { number: string; src: CollectionPdfSource }[],
+  now: Date,
+  render: (header: Header, legal: LegalAnswer, now: Date) => Promise<Buffer>,
+): Promise<MailAttachment[] | null> {
+  const attachments: MailAttachment[] = [];
+  let totalBytes = 0;
+  for (const { number, src } of sources) {
+    const buf = await render(src.header, src.legal, now);
+    totalBytes += buf.byteLength;
+    if (totalBytes > MAX_COLLECTION_ATTACHMENTS_BYTES) return null;
+    attachments.push({ name: pdfFilename(src.header.displayNumber, number), content: buf.toString('base64') });
+  }
+  return attachments;
+}
+
 /**
  * Renders PDF attachments for a single customer's posted invoices under the 5-file / 5-MB cap.
  * Enforces customer ownership & posted status on every loaded header before rendering.
@@ -60,16 +78,12 @@ export async function buildCollectionAttachments(params: {
   }
 
   const letterhead = params.render ? null : ((await params.letterhead?.()) ?? null);
-  const renderFn =
-    params.render ??
-    (async (header: Header, legal: LegalAnswer, now: Date) => {
-      const { doc } = salesPdfDoc('invoice', header, legal, now);
-      return renderPdf({ ...doc, letterhead });
-    });
+  const renderWith = (paper: Letterhead | null) => async (header: Header, legal: LegalAnswer, now: Date) => {
+    const { doc } = salesPdfDoc('invoice', header, legal, now);
+    return renderPdf({ ...doc, letterhead: paper });
+  };
 
-  const attachments: MailAttachment[] = [];
-  let totalBytes = 0;
-
+  const sources: { number: string; src: CollectionPdfSource }[] = [];
   for (const inv of eligible) {
     const src = await params.loadSource(inv.invoiceId);
     if (!src) continue;
@@ -77,19 +91,12 @@ export async function buildCollectionAttachments(params: {
     if (src.header.customerId !== params.customerId || src.header.status !== 'posted' || src.header.kind !== 'invoice') {
       continue;
     }
-    const buf = await renderFn(src.header, src.legal, params.now);
-    totalBytes += buf.byteLength;
-    if (totalBytes > MAX_COLLECTION_ATTACHMENTS_BYTES) {
-      return { attachments: [], omittedReason: 'over_limit' };
-    }
-    attachments.push({
-      name: pdfFilename(src.header.displayNumber, inv.number),
-      content: buf.toString('base64'),
-    });
+    sources.push({ number: inv.number, src });
   }
+  if (sources.length === 0) return { attachments: [], omittedReason: 'none' };
 
-  return {
-    attachments,
-    omittedReason: attachments.length > 0 ? null : 'none',
-  };
+  const attachments =
+    (await renderUnderCap(sources, params.now, params.render ?? renderWith(letterhead))) ??
+    (letterhead ? await renderUnderCap(sources, params.now, renderWith(null)) : null);
+  return attachments ? { attachments, omittedReason: null } : { attachments: [], omittedReason: 'over_limit' };
 }

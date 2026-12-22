@@ -97,6 +97,30 @@ describe('documents on a letterhead', () => {
     expect(text).toMatch(/009999999000099/);
   });
 
+  it('a very long name and address: cut into rows inside the band, never over the legal numbers (fr, ar)', async () => {
+    const long = (n: number, words: string) => words.repeat(Math.ceil(n / words.length)).slice(0, n).trim();
+    const cases = [
+      { legal_name: long(200, 'Société Générale des Travaux Fictifs '), address: long(300, 'Lotissement Exemple immeuble 12 bis étage 3 ') },
+      { legal_name: long(200, 'شركة الأشغال الوهمية للتجارة '), address: long(300, 'تجزئة المثال عمارة 12 الطابق الثالث ') },
+      { legal_name: 'X'.repeat(200), address: 'W'.repeat(300) }, // no space to cut at
+    ];
+    for (const over of cases) {
+      for (const lang of ['fr', 'ar'] as const) {
+        const pdf = await renderPdf(quote({ letterhead: await letterhead(), lang, seller: partyOf({ ...LEGAL, ...over }, 'x', lang) }, 1));
+        expectOnLetterhead(pdf);
+        const page = pages(pdf)[0]!;
+        const rows = [...new Set(baselines(page).filter((y) => y > H - 84).map((y) => y.toFixed(1)))].map(Number).sort((a, b) => a - b);
+        const size = Math.max(...[...page.slice(0, page.indexOf('\nQ\n', page.indexOf('/I1 Do') + 20)).matchAll(/\/F\d+ ([\d.]+) Tf/g)].map((m) => Number(m[1])));
+        expect(rows.length).toBeGreaterThanOrEqual(6); // name 2+, address 2+, numbers, phone and e-mail
+        for (let i = 1; i < rows.length; i++) expect(rows[i]! - rows[i - 1]!, `${lang} ${over.legal_name.slice(0, 10)}`).toBeGreaterThanOrEqual(size);
+        const text = pdfTextLayer(pdf);
+        expect(text).toContain('009999999000099');
+        expect(text).toContain('contact@exemple.test');
+        if (over.address.startsWith('Lot')) expect(text.split('Lotissement').length - 1).toBe(over.address.split('Lotissement').length - 1); // nothing lost
+      }
+    }
+  });
+
   it('every other paper the company hands out', async () => {
     const lh = await letterhead();
     const party = partyOf(LEGAL, 'Atelier Exemple');
@@ -167,6 +191,21 @@ describe('the letterhead picture', () => {
     expect(palette.data[25]).toBe(2);
   });
 
+  it('a full-size transparent picture lets the other requests go on while it is laid on white', async () => {
+    let turns = 0;
+    let done = false;
+    const others = (async () => {
+      while (!done) {
+        await new Promise((r) => setImmediate(r));
+        turns += 1;
+      }
+    })();
+    await letterheadImage(a4Png({ alpha: true, width: 2480, height: 3508 }));
+    done = true;
+    await others;
+    expect(turns).toBeGreaterThan(150); // 3508 rows, 32 at a time, twice
+  });
+
   it('JPEG: EXIF and comments dropped, CMYK refused', async () => {
     const out = await letterheadImage(a4Jpeg({ exif: 'GPS-Secret' }));
     expect(out.mime).toBe('image/jpeg');
@@ -178,6 +217,8 @@ describe('the letterhead picture', () => {
     await refused(Buffer.from('<svg xmlns="http://www.w3.org/2000/svg"/>'));
     await refused(Buffer.from('%PDF-1.4'));
     await refused(Buffer.from('RIFF0000WEBPVP8 '));
+    await refused(a4Png({ bits: 16 }));
+    await refused(a4Png({ interlaced: true }));
     await refused(a4Png().subarray(0, 200));
     await refused(a4Png({ width: 1123, height: 794 }));
     await refused(a4Png({ width: 1000, height: 1000 }));

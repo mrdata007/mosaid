@@ -972,7 +972,7 @@
     "picture": "Image de la page",
     "current": "Papier à en-tête actuel",
     "none": "Aucun papier à en-tête : vos documents s’impriment sur une page blanche.",
-    "refused": "Choisissez une image PNG ou JPEG au format A4 vertical (2480 × 3508 points conseillés), de 2 Mo maximum.",
+    "refused": "Choisissez une image PNG ou JPEG au format A4 vertical (2480 × 3508 points conseillés), de 2 Mo maximum. Un PNG entrelacé ou 16 bits et un JPEG CMJN (couleurs d’imprimerie) ne sont pas acceptés : exportez l’image en PNG 8 bits ou en JPEG RVB.",
     "save": "Enregistrer le papier à en-tête",
     "remove": "Retirer le papier à en-tête",
     "saved": "Papier à en-tête enregistré. Vos prochains documents l’utilisent.",

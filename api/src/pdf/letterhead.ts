@@ -70,15 +70,16 @@ function drawFooter(doc: Doc, party: PdfParty): void {
   const room = FOOTER.top - FOOTER.bottom;
   let rows: string[] = [];
   let size = 9;
-  for (; ; size -= 0.5) {
+  for (; ; size -= 0.5) { // 3: far past the longest name and address the forms take
     doc.fontSize(size);
     rows = groups.flatMap((g) => pack(doc, g, width));
-    if (size <= 5 || (rows.length * size * 1.35 <= room && rows.every((r) => textWidth(doc, r) <= width))) break;
+    if (size <= 3 || (rows.length * size * 1.35 <= room && rows.every((r) => textWidth(doc, r) <= width))) break;
   }
   const step = size * 1.35;
   let y = doc.page.height - FOOTER.top + Math.max(0, (room - rows.length * step) / 2);
   for (const r of rows) {
-    arText(doc, r, 40, y, { width, align: 'center', lineBreak: false });
+    // Centred here: given a width, pdfkit would wrap a row that just fits, over the next one.
+    arText(doc, r, 40 + (width - textWidth(doc, r)) / 2, y, { lineBreak: false });
     y += step;
   }
 }
@@ -92,10 +93,34 @@ const joined = (pieces: string[]) => {
   return pieces.map((p) => (mixed && !hasArabic(p) ? `\u2068${p}\u2069` : p)).join('  ·  ');
 };
 
-/** Pieces side by side while they fit, never cut in the middle. */
+/** A piece wider than the band, cut between words into pieces that fit (a single endless word: between letters). */
+function fit(doc: Doc, piece: string, width: number): string[] {
+  if (textWidth(doc, piece) <= width) return [piece];
+  const out: string[] = [];
+  let line = '';
+  for (const word of piece.split(/\s+/)) {
+    const longer = line ? `${line} ${word}` : word;
+    if (textWidth(doc, longer) <= width) {
+      line = longer;
+      continue;
+    }
+    if (line) out.push(line);
+    line = '';
+    for (const letter of word) {
+      if (line && textWidth(doc, line + letter) > width) {
+        out.push(line);
+        line = '';
+      }
+      line += letter;
+    }
+  }
+  return line ? [...out, line] : out;
+}
+
+/** Pieces side by side while they fit; only a piece too wide for a whole row is cut. */
 function pack(doc: Doc, pieces: string[], width: number): string[] {
   const rows: string[][] = [];
-  for (const p of pieces) {
+  for (const p of pieces.flatMap((piece) => fit(doc, piece, width))) {
     const last = rows[rows.length - 1];
     if (last && textWidth(doc, joined([...last, p])) <= width) last.push(p);
     else rows.push([p]);

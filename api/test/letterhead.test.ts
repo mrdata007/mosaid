@@ -119,4 +119,10 @@ describe('company letterhead (1605)', () => {
     expect(again.fileId).toBe(plain.fileId);
     expect(Buffer.compare(again.pdf, plain.pdf)).toBe(0);
   });
+
+  it('the upload has its own low limit per minute', async () => {
+    const codes: number[] = [];
+    for (let i = 0; i < 25; i++) codes.push((await upload('nobody', Buffer.from('x'))).status);
+    expect(codes).toContain(429);
+  });
 });

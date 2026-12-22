@@ -4,7 +4,9 @@
 //         once here (pdfkit would redo it for every PDF), and the inflated size must be exactly the announced one (a
 //         small file cannot unpack into gigabytes). 8 bits or less per sample, not interlaced: every usual export.
 //   JPEG  grey or colour (not CMYK); photo metadata (EXIF, place, comments) dropped; pixels untouched.
-// Same bytes in, same bytes out.
+// Same bytes in, same bytes out. A full-size transparent picture takes seconds of work: it is done a few rows at a time so
+// the other requests go on, and one picture at a time so two uploads never hold their pixels in memory together.
+import { setImmediate as nextTurn } from 'node:timers/promises';
 import { promisify } from 'node:util';
 import { crc32, deflate, inflate } from 'node:zlib';
 import { LETTERHEAD_MAX_BYTES, LETTERHEAD_MAX_HEIGHT, LETTERHEAD_MAX_WIDTH, LETTERHEAD_MIN_WIDTH } from '@erp/contract';
@@ -26,7 +28,17 @@ function checkPixels(width: number, height: number): void {
   if (Math.abs(height / width / A4 - 1) > 0.015) refuse('letterhead_not_a4');
 }
 
-export async function letterheadImage(input: Buffer): Promise<LetterheadImage> {
+let turn: Promise<unknown> = Promise.resolve();
+export function letterheadImage(input: Buffer): Promise<LetterheadImage> {
+  const mine = turn.then(() => clean(input));
+  turn = mine.catch(() => undefined);
+  return mine;
+}
+
+/** Rows of pixels worked on before the other requests get their turn (a few milliseconds). */
+const ROWS_A_TURN = 32;
+
+async function clean(input: Buffer): Promise<LetterheadImage> {
   const mime = sniffMime(input);
   let out: LetterheadImage;
   if (mime === 'image/png') out = { mime, data: await cleanPng(input) };
@@ -98,12 +110,13 @@ async function cleanPng(b: Buffer): Promise<Buffer> {
   if (!alpha && colour !== 4 && colour !== 6) return png(width, height, bits, colour, palette, idat);
 
   // Transparent: on white, as plain colour.
-  const pixels = unfilter(raw, height, stride, Math.max(1, (channels * bits) / 8));
+  const pixels = await unfilter(raw, height, stride, Math.max(1, (channels * bits) / 8));
   const rgbStride = width * 3;
   const out = Buffer.alloc((rgbStride + 1) * height);
   let above = Buffer.alloc(rgbStride);
   const max = (1 << bits) - 1;
   for (let y = 0; y < height; y++) {
+    if (y % ROWS_A_TURN === 0) await nextTurn();
     const row = Buffer.alloc(rgbStride);
     for (let x = 0; x < width; x++) {
       let r: number, g: number, bl: number, a: number;
@@ -143,9 +156,10 @@ async function cleanPng(b: Buffer): Promise<Buffer> {
 }
 
 /** PNG row filters undone (PNG specification, "Filter types"): the samples, one row after the other. */
-function unfilter(raw: Buffer, height: number, stride: number, step: number): Buffer {
+async function unfilter(raw: Buffer, height: number, stride: number, step: number): Promise<Buffer> {
   const out = Buffer.alloc(stride * height);
   for (let y = 0; y < height; y++) {
+    if (y % ROWS_A_TURN === 0) await nextTurn();
     const filter = raw[y * (stride + 1)]!;
     const src = y * (stride + 1) + 1;
     const dst = y * stride;

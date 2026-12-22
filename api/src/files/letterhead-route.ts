@@ -13,6 +13,9 @@ import { letterheadImage } from './letterhead-image.js';
 import type { FileDeps } from './routes.js';
 import { publishThenRegister } from './store.js';
 
+/** A letterhead is set once in a while and costs seconds of work: far fewer tries than for a photo. */
+const UPLOADS_A_MINUTE = 10;
+
 export function registerLetterheadRoute(app: FastifyInstance, deps: FileDeps): void {
   const right = REGISTRY.get('company.onboarding_get');
   const register = INTERNAL_REGISTRY.get('files.register');
@@ -20,7 +23,7 @@ export function registerLetterheadRoute(app: FastifyInstance, deps: FileDeps): v
   if (!right || !register || !set) throw new Error('letterhead ops missing');
   const exec = { pool: deps.pool, sessions: deps.sessions, now: deps.now };
 
-  app.post(LETTERHEAD_PATH, { config: { rateLimit: { max: deps.uploadIpMax, timeWindow: 60_000 } } }, async (req, reply) => {
+  app.post(LETTERHEAD_PATH, { config: { rateLimit: { max: Math.min(deps.uploadIpMax, UPLOADS_A_MINUTE), timeWindow: 60_000 } } }, async (req, reply) => {
     const token = sessionToken(req, deps.cookies);
     if (!token) return reply.code(401).send({ code: 'no_session' });
     const q = LetterheadUploadQuery.safeParse(req.query ?? {});
