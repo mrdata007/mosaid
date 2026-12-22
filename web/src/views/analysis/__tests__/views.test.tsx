@@ -9,7 +9,9 @@ import { chatterServer, DEMO_ACTIVITY_TYPES } from '../../../apps/chatter-fixtur
 import { DEMO_USER_ID, planFixtures } from '../../../apps/fixtures';
 import { aggregateFixture, answerAggregate, calendarFixture, demoQuotes, quotesFixture } from '../../../apps/ventes/fixtures';
 import { SessionGate } from '../../../auth/SessionGate';
-import '../../../i18n';
+import { i18n } from '../../../i18n';
+import arCommon from '../../../i18n/ar/common.json';
+import arViews from '../../../i18n/ar/views.json';
 import { appRoutes } from '../../../router';
 import { ShellConfigProvider, type ViewRenderers } from '../../../shell/context';
 import { ActivityView } from '../../activity/ActivityView';
@@ -317,5 +319,39 @@ describe('activity view (W14)', () => {
     expect(open).toHaveFocus();
     await user.keyboard('{Enter}');
     expect(router.state.location.pathname).toBe(`/a/ventes/devis/${q.id}`);
+  });
+
+  // 2026-12-22, seen on a phone. The layout itself is measured in a real browser: e2e/activity-view-fit.spec.ts
+  it.each(['fr', 'ar'])('what the phone layout needs, %s: names in their own direction, the type on each line, a cell without an activity empty', async (lang) => {
+    const [a, b] = QUOTES;
+    const type = (key: string) => DEMO_ACTIVITY_TYPES.find((t) => t.key === key)!;
+    const act = (n: number, recordId: string, recordLabel: string | null, key: string) => ({
+      id: `00000000-0000-4000-8000-${String(910000 + n).padStart(12, '0')}`, recordType: 'quote' as const, recordId, recordLabel, activityTypeId: type(key).id, typeKey: key, typeName: type(key).name, typeIcon: null,
+      summary: 'Relancer', dueDate: '2026-11-10', dueState: 'planned' as const,
+    });
+    const rows = [act(1, a!.id, 'مقاولة الأطلس', 'call'), act(2, b!.id, null, 'call')];
+    const entries = chatterServer().entries.filter((e) => e.op !== activitiesMine);
+    i18n.addResourceBundle('ar', 'common', arCommon, true, true);
+    i18n.addResourceBundle('ar', 'views', arViews, true, true);
+    try {
+      await i18n.changeLanguage(lang);
+      renderView('/a/ventes/devis?view=activity', [...entries, fixture(activitiesMine, { rows, total: 2, groups: [], totals: null } as never)]);
+      expect((await screen.findByText('مقاولة الأطلس')).tagName).toBe('BDI');
+      // no name from the server (a record this person may not open): its type, not a dash
+      expect(screen.getByRole('button', { name: lang === 'ar' ? 'عرض أثمان' : 'Devis' })).toBeInTheDocument();
+      const table = screen.getByRole('table');
+      const heads = within(table).getAllByRole('columnheader').slice(1).map((h) => h.textContent);
+      expect(heads).toHaveLength(DEMO_ACTIVITY_TYPES.length);
+      for (const row of within(table).getAllByRole('row').slice(1)) {
+        const cells = within(row).getAllByRole('cell');
+        expect(cells.map((c) => c.dataset.caption)).toEqual(heads);
+        // the phone layout hides an empty cell (td:empty): nothing at all inside, not even a space
+        expect(cells.filter((c) => c.childNodes.length > 0).map((c) => c.dataset.caption)).toEqual([lang === 'ar' ? 'اتصال هاتفي' : type('call').name]);
+      }
+      // no column that is not a type (the footer of the reference build made one)
+      expect(table.querySelector('tfoot')).toBeNull();
+    } finally {
+      await i18n.changeLanguage('fr');
+    }
   });
 });

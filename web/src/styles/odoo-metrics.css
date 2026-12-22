@@ -322,6 +322,7 @@
 
   /* activity view (G-20, V-01-devis-activity metrics: table, th_first, th_type) */
   --o-activity-first-w: 300px;
+  --o-activity-name-min: 130px; /* ours: a printed number (BCF-2026-0041) stays on one line when the columns are tight */
   --o-activity-head-h: 157px;
   --o-activity-first-pad: 12px;
   --o-activity-type-pad: 16px;
