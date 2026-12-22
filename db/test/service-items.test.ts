@@ -413,6 +413,13 @@ describe('buying: a service is received and billed without entering stock', () =
     await expect(confirmBill(c, await bill(c, [buy(c, glue, 1, 12000, 2000, { vat_rate_bp: 2000 })]))).rejects.toThrow('batch_required');
   });
 
+  it('a minimum stock typed on a service never asks to reorder it (no receipt could fill it); the wood still is', async () => {
+    for (const item of [c.transport, c.cat.wood]) await saveItem(c, { id: item, min_qty_base: 5000 });
+    const low = await t.asUser(c.as('office'), (q) => q<{ id: string }>('SELECT item_id::text AS id FROM app.low_stock_items()'));
+    expect(low.map((x) => x.id)).toContain(c.cat.wood);
+    expect(low.map((x) => x.id)).not.toContain(c.transport);
+  });
+
   it('last purchase price: the one of the last posted receipt of the service', async () => {
     const own = await saveItem(c, { name: 'Location grue', base_unit_id: c.cat.piece, item_type: 'service' });
     const price = () => val<string | null>(c.as('owner'), 'SELECT app.item_last_purchase_price($1)::numeric(14,2)::text AS v', [own]);

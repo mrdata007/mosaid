@@ -20,6 +20,7 @@
 --   Purchases. A service is received like the rest (quantity, amounts, progress of the order, billing, price check at the
 --     bill), without a stock movement and without a lot. The supplier's credit note takes nothing out of the stock for it.
 --     A supplier return (bon de retour) only lists receipt lines that entered stock, so not these.
+--     A minimum stock typed on a service asks for nothing any more: no receipt could ever fill it (app.low_stock_items).
 --   Project cost (the one exception). A bill line with an item cannot carry a project (supplier_invoice_lines_check1): the
 --     cost of such a service reaches a project through stock movements only. So a service received in a site store, or on a
 --     purchase order that has a project, is written in and out at the same moment (the existing 0079 pair, movement
@@ -54,6 +55,7 @@
 --   - app.confirm_supplier_invoice  1496
 --   - app._ledger_unbilled_lines, app._ledger_checks_stock     0308
 --   - app._last_purchase_price      0728
+--   - app.low_stock_items           0006
 -- Rollback: a new migration that restates them without the 1604 lines (receipt lines of services posted meanwhile have no
 -- movement: the purchase functions must keep reading them).
 
@@ -2200,6 +2202,30 @@ AS $function$
 ALTER FUNCTION app.confirm_supplier_invoice(uuid, uuid) OWNER TO app_owner;
 REVOKE ALL ON FUNCTION app.confirm_supplier_invoice(uuid, uuid) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION app.confirm_supplier_invoice(uuid, uuid) TO app_user;
+
+CREATE OR REPLACE FUNCTION app.low_stock_items()
+ RETURNS TABLE(item_id uuid, qty_base numeric, min_qty_base numeric)
+ LANGUAGE sql
+ STABLE
+ SET search_path TO 'app', 'public', 'pg_temp'
+AS $function$
+    SELECT i.id,
+           coalesce(sum(l.qty_base) FILTER (WHERE loc.kind <> 'damaged'), 0)::numeric(14,3),
+           i.min_qty_base
+      FROM public.items i
+      LEFT JOIN public.stock_levels l ON l.company_id = i.company_id AND l.item_id = i.id
+      LEFT JOIN public.locations loc ON loc.company_id = l.company_id AND loc.id = l.location_id
+     WHERE i.company_id = app.current_company_id()
+       AND i.active
+       AND i.min_qty_base IS NOT NULL
+       AND i.item_type IS DISTINCT FROM 'service' -- 1604: no receipt fills it, so it is never to reorder
+     GROUP BY i.id, i.code, i.min_qty_base
+    HAVING coalesce(sum(l.qty_base) FILTER (WHERE loc.kind <> 'damaged'), 0) < i.min_qty_base
+     ORDER BY i.code
+  $function$;
+ALTER FUNCTION app.low_stock_items() OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app.low_stock_items() FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.low_stock_items() TO app_user;
 
 -- ---------------------------------------------------------------------------------------------
 -- 5. Books and last price: received services without a movement
