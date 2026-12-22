@@ -171,6 +171,10 @@ CREATE FUNCTION app._refunded_live(p_company uuid, p_invoice uuid, p_payment uui
 -- endorsed on p_on, net of the tax the customer withheld). since = the day that credit was complete.
 -- A past day never sees money that was elsewhere that day: a payment moved from another invoice counts from the day it was
 -- released (app._alloc_hold_day, as in the other as-of reports), a cancelled refund gives its credit back on its own day.
+-- Its body is not checked at CREATE time (nor are those of section 7; this transaction only, as 0906 and 1202): the CGI
+-- upgrade tests (cgi-arf-history, cgi-no-rewrite, ras-checkpoint-upgrade) apply every file >= 0400 BEFORE 0328, which adds
+-- payment_allocations.fiscal_evidence. Applied in order (every real database) the bodies are valid, planned at the first call.
+SET LOCAL check_function_bodies = off;
 CREATE FUNCTION app._refund_sources(p_company uuid, p_customer uuid, p_invoice uuid, p_on date)
   RETURNS TABLE (kind text, id uuid, since date, credit_centimes bigint, refundable_centimes bigint)
   LANGUAGE sql STABLE
@@ -226,6 +230,7 @@ CREATE FUNCTION app._refund_sources(p_company uuid, p_customer uuid, p_invoice u
     SELECT 'payment', pay.id, pay.since, pay.credit::bigint, CASE WHEN pay.received THEN pay.credit ELSE 0 END::bigint
       FROM pay WHERE pay.credit > 0
   $$;
+SET LOCAL check_function_bodies = on;
 
 -- Money given back on a payment the bank returned since: the customer owes it again, so it comes off what may be refunded.
 CREATE FUNCTION app._refund_owed(p_company uuid, p_customer uuid) RETURNS bigint
@@ -630,6 +635,7 @@ CREATE INDEX bank_matches_customer_refund ON public.bank_matches (company_id, cu
 -- 7. The existing functions that must see a refund (exact text, counted: see 6 of the header)
 -- ---------------------------------------------------------------------------------------------
 -- The replacements of one function follow each other; it is created again once, with all of them.
+SET LOCAL check_function_bodies = off;  -- see app._refund_sources
 DO $patch$
 DECLARE
   r    record;
@@ -908,7 +914,8 @@ $o$,
     SELECT 'issued_instrument', i.id, i.amount_centimes::numeric,
 $n$),
     ('app.bank_line_choices(uuid)', 1,
-     $o$m.seq::text, lf.number, ii.payee_name)$o$, $n$m.seq::text, lf.number, ii.payee_name, cr.year || '/' || cr.number)$n$),
+     $o$m.seq::text, lf.number, ii.payee_name)$o$,
+     $n$m.seq::text, lf.number, ii.payee_name, cr.year::text || '/' || lpad(cr.number::text, greatest(4, length(cr.number::text)), '0'))$n$),
     ('app.bank_line_choices(uuid)', 1,
      $o$    LEFT JOIN public.instrument_leaves lf ON lf.company_id = c AND lf.id = ii.leaf_id
 $o$,
@@ -959,6 +966,7 @@ $n$),
   EXECUTE body;
 END
 $patch$;
+SET LOCAL check_function_bodies = on;
 
 -- ---------------------------------------------------------------------------------------------
 -- 8. Reads (payments.view)

@@ -339,15 +339,18 @@ describe('cancelling a refund', () => {
 describe('the money a refund rests on', () => {
   it('its payment cannot be released or cancelled first; once the refund is cancelled it can', async () => {
     const c = await company();
-    const { credit, payment } = await credited(c);
+    const { inv, credit, payment } = await credited(c);
     const id = await refund(c, { credit, amount: 1000 });
+    // what was given back is not an amount left to pay: no other payment goes on that invoice
+    const other = await pay(c, 'cash', 5000, '2025-04-12', null);
+    await expect(allocate(c, other, inv, 1)).rejects.toThrow('over_allocated');
     const [a] = await admin<{ id: string }>('SELECT id::text FROM payment_allocations WHERE payment_id = $1', [payment]);
     const release = () => t.asUser(c.as('finance'), (q) => q('SELECT app.release_allocation($1)', [a!.id]));
     await expect(release()).rejects.toThrow('refund_linked');
     await expect(setStatus(c, payment, 'cancelled', '2025-04-20')).rejects.toThrow('refund_linked');
     await cancel(c, id);
     await release();
-    expect(await options(c)).toMatchObject({ creditCentimes: 120000 });
+    expect(await options(c)).toMatchObject({ creditCentimes: 125000 });
     await expectLedgerClean(t, c.as('owner'));
   });
 
@@ -473,7 +476,7 @@ it('a transfer refund is matched to its bank statement line, and cannot be cance
     [randomUUID(), c.bank, JSON.stringify([['2025-04-11', 'VIREMENT EMIS', '-120000', '380000']])]);
   const [line] = await t.asUser(owner, (q) => q<{ id: string }>('SELECT id FROM app.bank_lines($1)', [sheet]));
   expect(await t.asUser(owner, (q) => q('SELECT target_kind, target_id::text, action, reference FROM app.bank_line_choices($1)', [line!.id])))
-    .toEqual([{ target_kind: 'customer_refund', target_id: id, action: 'link', reference: '2025/1' }]);
+    .toEqual([{ target_kind: 'customer_refund', target_id: id, action: 'link', reference: '2025/0001' }]);
   await t.asUser(owner, (q) => q('SELECT app.bank_confirm_once($1, $2, $3)', [randomUUID(), line!.id, JSON.stringify([{ kind: 'customer_refund', id, amount: '120000', action: 'link' }])]));
   const [match] = await t.asUser(owner, (q) => q<{ id: string; target_kind: string; target_id: string }>('SELECT id, target_kind, target_id::text FROM app.bank_line_matches($1)', [line!.id]));
   expect(match).toMatchObject({ target_kind: 'customer_refund', target_id: id });
