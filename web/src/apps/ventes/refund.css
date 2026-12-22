@@ -1,0 +1,45 @@
+/* Customer refunds (refund.tsx): the credit that can be given back and the refunds made, on the customer's page and in the
+   credit note's window. One refund per row: the amount first, then when, how and from where, then what can be done. */
+.o-refunds {
+  display: grid;
+  gap: var(--mo-s-3);
+  justify-items: start;
+  max-inline-size: 40rem;
+  margin-block-start: var(--mo-s-5);
+}
+
+.o-refunds p { margin: 0; }
+
+.o-refunds__title {
+  margin: 0;
+  font-size: var(--mo-text-md);
+  font-weight: var(--mo-weight-bold);
+}
+
+.o-refunds__list {
+  inline-size: 100%;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.o-refunds__row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mo-s-2) var(--mo-s-4);
+  padding-block: var(--mo-s-3);
+  border-block-end: 1px solid var(--o-color-border);
+}
+
+.o-refunds__row > .mo-money { font-weight: var(--mo-weight-bold); }
+.o-refunds__row[data-cancelled] > .mo-money { font-weight: var(--mo-weight-regular); text-decoration: line-through; }
+
+.o-refunds__what {
+  display: flex;
+  flex: 1 1 12rem;
+  flex-wrap: wrap;
+  gap: 0 var(--mo-s-3);
+}
+
+.o-refunds__cancelled { color: var(--o-color-muted); }
