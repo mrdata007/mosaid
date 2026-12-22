@@ -38,6 +38,8 @@ export const HELP_AR: Readonly<Record<string, string>> = {
   'Patente / TP : chiffres uniquement.': 'الرسم المهني (TP): أرقام فقط.',
   'Adresse, Adresse 2 et Code postal sont réunis.': 'يُجمع العنوان وتكملة العنوان والرمز البريدي في حقل واحد.',
   'Un nombre de 9 chiffres retrouve son 0.': 'الرقم المكوّن من 9 أرقام يستعيد الصفر في بدايته.',
+  "Une seule adresse, gardée dans l'onglet E-mails du client. L'import n'active aucun envoi automatique.":
+    'عنوان واحد فقط، يُحفظ في تبويب البريد الإلكتروني ببطاقة الزبون. الاستيراد لا يفعّل أي إرسال تلقائي.',
   '0 à 3650 jours.': 'من 0 إلى 3650 يوماً.',
   'Facultatif. Permet d’importer deux personnes du même nom.': 'اختياري. يسمح باستيراد شخصين يحملان الاسم نفسه.',
   'permanent, journalier ou tâcheron. Vide : le type de la liste.': 'دائم أو يومي أو مقاول بالقطعة (permanent، journalier، tâcheron). إذا تُرك فارغاً: نوع القائمة.',

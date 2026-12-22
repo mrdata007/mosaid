@@ -29,6 +29,17 @@ function legalAliases(kind: LegalIdKind): string[] {
   return [...out];
 }
 
+const EMAIL_FIELD: ImportFieldDef = {
+  key: 'email',
+  labelFr: 'E-mail',
+  labelAr: 'البريد الإلكتروني',
+  aliases: ['Email', 'Mail', 'Adresse e-mail', 'Adresse email', 'Adresse mail', 'Adresse électronique', 'Courriel'],
+  kind: 'text',
+  // a reserved name (RFC 2606): the template's example line, imported by mistake, can never reach anybody
+  example: 'contact@example.com',
+  help: "Une seule adresse, gardée dans l'onglet E-mails du client. L'import n'active aucun envoi automatique.",
+};
+
 function partnerFields(who: 'client' | 'fournisseur'): ImportFieldDef[] {
   // "Raison sociale" last (BUG-6): alone in the file it is the Nom; next to a Nom / Client column it stays the Raison sociale
   const nameAliases =
@@ -75,6 +86,9 @@ function partnerFields(who: 'client' | 'fournisseur'): ImportFieldDef[] {
       example: '0612345678',
       help: 'Un nombre de 9 chiffres retrouve son 0.',
     },
+    // 2026-12-22: the address of the customer's « E-mails » tab (customers.set_mail). Suppliers have no op that keeps
+    // one from a file (theirs is saved when a purchase document is sent): their e-mail column stays "non importée".
+    ...(who === 'client' ? [EMAIL_FIELD] : []),
     {
       key: 'paymentTermsDays',
       labelFr: 'Délai de paiement (jours)',
