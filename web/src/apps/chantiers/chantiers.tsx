@@ -14,6 +14,7 @@ import { useLabel, usePermissions } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
 import type { FieldDef, FormAction, FormDef, Option, SmartButton } from '../../views/form/types';
 import { defineKanban } from '../../views/kanban/types';
+import { codeGroups } from '../../views/list/group-label';
 import { defineList, type ColumnDef, type RowOf } from '../../views/list/types';
 import { grants } from '../permissions';
 import { employeeSource } from '../projets/ui';
@@ -78,6 +79,7 @@ export const CHANTIERS_LIST = defineList({
     },
   ] as ColumnDef<ChantierRow>[],
   search: CHANTIER_SEARCH,
+  groupLabel: codeGroups({ status: ck('projectStatus') }),
   sortFields: ['number', 'name', 'city', 'planned_start'],
   defaultSort: { field: 'number', dir: 'desc' },
   pageSize: 80,
