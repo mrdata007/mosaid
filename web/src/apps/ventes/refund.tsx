@@ -110,7 +110,8 @@ function RefundForm({ o, creditNoteId, w, onClose }: { o: Options; creditNoteId:
       <div className="o-money">
         <p className="o-dialog__text o-refunds__intro">
           <strong><bdi>{o.customerName}</bdi></strong><br />
-          {t('refund.credit')} <strong><Money centimes={o.refundableCentimes} /></strong>
+          {/* the whole credit, as on the customer's page; what cannot be given back yet follows, and the rest is filled in */}
+          {t('refund.credit')} <strong><Money centimes={o.creditCentimes} /></strong>
         </p>
         <Facts o={o} />
         <Row labelKey="compta:money.register.method" id={`${ids}-m`}>

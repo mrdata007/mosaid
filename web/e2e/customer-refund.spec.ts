@@ -149,6 +149,9 @@ for (const lang of ['fr', 'ar'] as const) {
       // the refund window opened from here, with all it has to say above its fields
       await credit.getByRole('button', { name: w.refund.action }).click();
       const form = page.getByRole('dialog', { name: w.refund.title });
+      // the same credit as on the page: 12 500,00, of which 2 500,00 wait, so 10 000,00 are filled in
+      await expect(form.getByLabel(c.money.register.amount)).toHaveValue('10000,00');
+      expect(plain(await form.locator('.o-refunds__intro').textContent())).toContain(`${w.refund.credit} 12 500,00 DH`);
       await form.getByRole('button', { name: w.refund.confirm, exact: true }).click();
       await expect(form.getByRole('alert')).toHaveText(w.refund.invalid.method);
       expect(await inRed(form.getByRole('alert'))).toBe(true);

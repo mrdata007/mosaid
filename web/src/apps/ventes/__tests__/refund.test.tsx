@@ -244,7 +244,7 @@ describe('from the credit note', () => {
   it('in Arabic: the same steps in Arabic words, Western digits', async () => {
     for (const ns of ['ventes', 'views', 'shell', 'compta', 'common']) i18n.addResourceBundle('ar', ns, (await import(`../../../i18n/ar/${ns}.json`)).default, true, true);
     await setLanguage('ar', document, '');
-    const { user, sent } = open(NOTE_PATH, { credit: { ...CREDIT, waitingCentimes: 5_000, openCentimes: 12_000 } });
+    const { user, sent } = open(NOTE_PATH, { credit: { ...CREDIT, creditCentimes: 35_000, waitingCentimes: 5_000, openCentimes: 12_000 } });
     const title = arVentes.refund.title;
     await user.click(await screen.findByRole('button', { name: arVentes.factureForm.actions.payment }));
     await user.click(await within(await screen.findByRole('dialog')).findByRole('button', { name: title }));
@@ -253,8 +253,7 @@ describe('from the credit note', () => {
     await user.selectOptions(dlg.getByLabelText(arCompta.money.register.register), REFUND_BOX.id);
     expect(dlg.getByLabelText(arCompta.money.register.amount)).toHaveValue('300,00');
     const text = words(screen.getByRole('dialog'));
-    expect(text).toContain('300,00');
-    expect(text).toMatch(/50,00.*120,00/);
+    expect(text).toMatch(/350,00.*50,00.*120,00/);
     expect(text).not.toMatch(/[\u0660-\u0669\u06f0-\u06f9]/);
     await user.click(dlg.getByRole('button', { name: arVentes.refund.confirm }));
     await waitFor(() => expect(sent('customer_refunds.record')).toHaveLength(1));
@@ -276,7 +275,10 @@ describe("on the customer's page", () => {
     expect(words(tab.getByText(/doit aussi/))).toBe('Ce client doit aussi 120,00 DH sur d’autres factures.');
     await user.click(tab.getByRole('button', { name: 'Rembourser le client' }));
     const dlg = within(await screen.findByRole('dialog', { name: 'Rembourser le client' }));
+    // the window says the same credit as the page: 500,00, of which 200,00 wait, so 300,00 are filled in
     expect(await dlg.findByLabelText('Montant (DH)')).toHaveValue('300,00');
+    expect(words(dlg.getByText('Hôtel Atlas (exemple)').closest('p')!)).toContain('Crédit en faveur du client 500,00 DH');
+    expect(words(dlg.getByText(/ne peuvent pas encore être rendus/))).toMatch(/^200,00 DH/);
     await inCash(user, dlg);
     await user.click(dlg.getByRole('button', { name: 'Rembourser' }));
     await waitFor(() => expect(sent('customer_refunds.record')).toEqual([expect.objectContaining({ customerId: DEMO_CUSTOMERS[0]!.id, creditNoteId: null })]));
