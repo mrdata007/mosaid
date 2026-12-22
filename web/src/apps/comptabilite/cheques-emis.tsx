@@ -112,7 +112,7 @@ export function ChequesEmis() {
           <Empty help={label(k('empty'))} />
         ) : (
           <div className="o-pf-scroll">
-            <table className="o-list o-pf-table" data-testid="issued-table">
+            <table className="o-list o-pf-table o-pf-table--issued" data-testid="issued-table">
               <thead>
                 <tr>
                   <th>{label(k('columns.kind'))}</th>
