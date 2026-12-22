@@ -343,7 +343,8 @@ describe('a phone', () => {
     vi.stubGlobal('matchMedia', (query: string) => ({ matches: query.includes('48em'), media: query, addEventListener: () => {}, removeEventListener: () => {} }));
     onTestFinished(() => { vi.unstubAllGlobals(); });
     renderAt(BASE);
-    const row = await waitFor(() => rowOf(IB.unread)!);
+    await waitFor(() => expect(rowOf(IB.unread)).not.toBeNull());
+    const row = rowOf(IB.unread)!;
     expect(row).toHaveTextContent('Document du 18/11/2026 09:12');
     expect(row).not.toHaveTextContent('—');
   });
