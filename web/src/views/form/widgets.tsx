@@ -147,7 +147,7 @@ function Widget<D, R>({
     case 'date': {
       const v = typeof value === 'string' ? value : '';
       if (readOnly) return <span className="o-field__text" id={id} dir="ltr">{v ? formatDateValue(v) : '—'}</span>;
-      return <DateInput id={id} value={v || null} onChange={onChange} invalid={invalid} required={def.required} describedBy={describedBy} />;
+      return <DateInput id={id} value={v || null} onChange={onChange} invalid={invalid} required={def.required} describedBy={describedBy} stops="form" />;
     }
     case 'file':
       if (readOnly) {

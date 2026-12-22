@@ -8,7 +8,7 @@
 //   "converted" with its company in the same transaction; the set-up person's sheet is shown once.
 // - 1360: a "complet / incomplet" badge per request and "Dossier" (every field, read-only, every role); the
 //   convert dialog is the review screen, everything prefilled from the file ("Créer le compte").
-import { DEMO_STATUSES, type AdminDemoAnswer, type z } from '@erp/contract';
+import { DEMO_STATUSES, moroccoDay, type AdminDemoAnswer, type z } from '@erp/contract';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Pager } from '../../views/Pager';
@@ -44,10 +44,9 @@ export function DemoStatusBadge({ status }: { status: Status }) {
   );
 }
 
-/** 'demandes-demo-2026-11-20.csv' (the browser's Casablanca day). */
+/** 'demandes-demo-2026-11-20.csv' (the Casablanca day). */
 export function csvFileName(now = new Date()): string {
-  const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Casablanca', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
-  return `demandes-demo-${day}.csv`;
+  return `demandes-demo-${moroccoDay(now)}.csv`;
 }
 
 export function DemoPage() {

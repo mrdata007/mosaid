@@ -1,9 +1,7 @@
-import { ledgerAccounts, ledgerJournals, ledgerPeriods, ledgerRules, ledgerSettings, mePermissions } from '@erp/contract';
+import { ledgerAccounts, ledgerJournals, ledgerPeriods, ledgerRules, ledgerSettings, mePermissions, moroccoDay } from '@erp/contract';
 import { parseJournalRequest } from '../../journal-request.js';
 import { verifyJournal } from '../../verify/journal.js';
 import { ToolStop, type Lang, type Prepared, type ReadOp } from './shared.js';
-
-const localDay = new Intl.DateTimeFormat('sv-SE', { timeZone: 'Africa/Casablanca' });
 
 // Limit this draft to reclassifying ordinary supplies and rent on the seeded
 // chart. Opening entries, control accounts and third-party lines stay manual.
@@ -13,7 +11,7 @@ export async function checkJournalDraft(read: ReadOp, request: string, now: Date
   const parsed = parseJournalRequest(request);
   if (!parsed || !operatingExpense.test(parsed.debit) || !operatingExpense.test(parsed.credit))
     throw new ToolStop('invalid_input');
-  if (parsed.date > localDay.format(now)) throw new ToolStop('invalid_date');
+  if (parsed.date > moroccoDay(now)) throw new ToolStop('invalid_date');
   const rights = await read(mePermissions, {});
   if (!rights.includes('ledger.view') || !rights.includes('ledger.post_manual')) throw new ToolStop('denied');
   const settings = await read(ledgerSettings, {});

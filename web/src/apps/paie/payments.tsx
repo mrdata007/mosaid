@@ -21,6 +21,7 @@ import { useSession, type SessionValue } from '../../auth/session';
 import { withStepUp } from '../../auth/step-up';
 import { formatMoney } from '../../i18n/format';
 import { Money } from '../../i18n/Money';
+import { badDateIn } from '../../lib/bad-date';
 import { usePermissions } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
 import { DateInput } from '../../views/form/DateInput';
@@ -223,7 +224,7 @@ export function TransferFileDialog({ runId, onClose }: { runId: string; onClose:
       title={t('transfer.title')}
       onClose={onClose}
       buttons={[
-        { label: t('transfer.download'), primary: !reissueConflict, disabled: dl.busy || !sources.isSuccess, onClick: () => void submit(false) },
+        { label: t('transfer.download'), primary: !reissueConflict, saves: true, disabled: dl.busy || !sources.isSuccess, onClick: () => void submit(false) },
         { label: t('transfer.cancel'), disabled: dl.busy, onClick: onClose },
       ]}
     >
@@ -318,7 +319,7 @@ export function TransferFileDialog({ runId, onClose }: { runId: string; onClose:
               className="o-btn"
               data-variant="primary"
               disabled={dl.busy || !sources.isSuccess}
-              onClick={() => void submit(true)}
+              onClick={(e) => { if (!badDateIn(e.currentTarget.closest('.o-pa-form'))) void submit(true); }}
             >
               {t('transfer.reissueConfirm')}
             </button>

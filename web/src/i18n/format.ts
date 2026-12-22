@@ -2,6 +2,7 @@
 // narrow no-break space between thousands, comma before centimes, no-break space before the currency.
 // fr-MA in ICU groups with a dot, so the group separator is set here, not left to the locale.
 // Pure module (no import from ./index): Node/Playwright e2e fixtures import helpers that use this file.
+import { moroccoFormat } from '@erp/contract';
 import { normalizeDigits } from '../views/form/parse';
 
 const LOCALE = 'fr-MA';
@@ -52,7 +53,7 @@ export function formatNumber(value: number, opts?: { minimumFractionDigits?: num
 
 /** The long date of the header in the active language: ar-MA in Arabic, fr-MA otherwise (Casablanca day). */
 export function formatLongDate(date: Date, language: string): string {
-  return new Intl.DateTimeFormat(language === 'ar' ? 'ar-MA' : 'fr-MA', { dateStyle: 'long', timeZone: 'Africa/Casablanca' }).format(date);
+  return moroccoFormat(language === 'ar' ? 'ar-MA' : 'fr-MA', { dateStyle: 'long' })(date);
 }
 
 export function formatMoney(centimes: number, currency = CURRENCY_LABEL): string {

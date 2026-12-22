@@ -10,6 +10,7 @@ import {
   cashRecurringUpdate,
   companySetCashForecast,
   meCompany,
+  moroccoDay,
   type CashForecast,
   type CashForecastLineItem,
   type CashRecurring,
@@ -51,10 +52,9 @@ const SIGN_OUT = '−';
 const SP = ' ';
 
 function daysUntilMonthEnd(): number {
-  const now = new Date();
-  const last = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-  const diff = last.getDate() - now.getDate();
-  return Math.max(1, Math.min(diff, 31));
+  const [year, month, day] = moroccoDay().split('-').map(Number) as [number, number, number];
+  const last = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  return Math.max(1, Math.min(last - day, 31));
 }
 
 function horizonDays(h: HorizonKey): number {
@@ -229,14 +229,6 @@ function parseDirhamToCentimes(raw: string): number | null {
   return val;
 }
 
-function todayIsoDate(): string {
-  const d = new Date();
-  const y = d.getFullYear();
-  const m = String(d.getMonth() + 1).padStart(2, '0');
-  const day = String(d.getDate()).padStart(2, '0');
-  return `${y}-${m}-${day}`;
-}
-
 function RecurringTab({ onChanged }: { onChanged: () => void }) {
   const { t } = useTranslation('compta');
   const qc = useQueryClient();
@@ -249,7 +241,7 @@ function RecurringTab({ onChanged }: { onChanged: () => void }) {
   const [category, setCategory] = useState<Category>('rent');
   const [frequency, setFrequency] = useState<Frequency>('monthly');
   const [dayOfMonth, setDayOfMonth] = useState('1');
-  const [startOn, setStartOn] = useState(todayIsoDate);
+  const [startOn, setStartOn] = useState(() => moroccoDay());
   const [endOn, setEndOn] = useState('');
   const [formError, setFormError] = useState(false);
 
@@ -266,7 +258,7 @@ function RecurringTab({ onChanged }: { onChanged: () => void }) {
     setAmountDh('');
     setFrequency(cat === 'tax' ? 'quarterly' : 'monthly');
     setDayOfMonth('1');
-    setStartOn(todayIsoDate());
+    setStartOn(moroccoDay());
     setEndOn('');
     setFormError(false);
     setFormOpen(true);
