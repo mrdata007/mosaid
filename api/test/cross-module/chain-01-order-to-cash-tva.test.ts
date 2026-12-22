@@ -424,7 +424,7 @@ describe('Chain 01 — order to cash + VAT', () => {
     expect(dep.net).toEqual({ '3425': -60_000, '51132': 60_000 });
 
     // Bank statement: CSV preview -> grid (opening 0, +600,00, closing 600,00).
-    const csv = Buffer.from(`Date;Libellé;Montant;Solde\n${today.slice(8, 10)}/${today.slice(5, 7)}/${year};REMISE LCN-FICT-0001;600,00;600,00\n`, 'utf8');
+    const csv = Buffer.from(`Date;Libellé;Montant;Solde\n${today.slice(8, 10)}/${today.slice(5, 7)}/${year};REMISE LCN-FICT-0001;+600,00;600,00\n`, 'utf8');
     const prev = await app.inject({
       method: 'POST',
       url: '/v1/bank/statements/preview',
