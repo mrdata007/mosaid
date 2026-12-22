@@ -132,13 +132,13 @@ const booked = async (id: string) =>
       ),
     )
   ).map((l) => l.txt);
-/** The "Dépenses" sheet of the accountant file: Total TTC and TVA of each row. */
+/** The "Dépenses" sheet of the accountant file: Total TTC, TVA sur le reçu and TVA récupérable of each row. */
 async function accountantRows(c: InvoicingCo): Promise<unknown[][]> {
   const res = await app.inject({ method: 'POST', url: '/v1/export/accountant', headers: bearer(tok(c, 'owner')), payload: { from: '2026-10-01', to: '2026-10-31', lang: 'fr' } });
   expect(res.statusCode, res.body.slice(0, 200)).toBe(200);
   const [head, ...rows] = (await readSheet(res.rawPayload, 'Dépenses')) as unknown[][];
   const at = (name: string) => head!.map(String).indexOf(name);
-  return rows.filter((r) => r[at('Date')] != null).map((r) => [r[at('Total TTC')], r[at('TVA')]]);
+  return rows.filter((r) => r[at('Date')] != null).map((r) => [r[at('Total TTC')], r[at('TVA sur le reçu')], r[at('TVA récupérable')]]);
 }
 const confirmFields = (registerId: string, categoryId: string | null) => ({
   totalCentimes: 24000, vatCentimes: 4000, expenseDate: '2026-10-05', paidFrom: 'cash', cashRegisterId: registerId, bankAccountId: null, categoryId,
@@ -160,7 +160,7 @@ describe('books off', () => {
     expect(await data('expenses.confirm', owner, { clientEventId: randomUUID(), expenseId: id, fields: confirmFields(box, category) })).toEqual({ id });
 
     expect(await data('expenses.get', owner, { id })).toMatchObject({ status: 'confirmed', number: 1, year: 2026, totalCentimes: 24000, vatCentimes: 4000, categoryName: 'Péage', paidFrom: 'cash' });
-    expect([await inTill(Off, box), await expenseVat(Off), await accountantRows(Off)]).toEqual([76_000, NO_VAT, [[240, 40]]]);
+    expect([await inTill(Off, box), await expenseVat(Off), await accountantRows(Off)]).toEqual([76_000, NO_VAT, [[240, 40, 0]]]);
     const entries = await t.asAdmin((q) => q('SELECT 1 FROM ledger_entries WHERE company_id = $1', [Off.co.companyId]));
     expect(entries).toEqual([]);
   });
@@ -174,7 +174,7 @@ describe('books off', () => {
     expect(await data('expenses.reject', owner, { expenseId: refused })).toEqual({ ok: true });
     expect(await data('expenses.cancel', owner, { clientEventId: randomUUID(), expenseId: bank, reason: 'Doublon' })).toEqual({ id: bank });
     expect((await data<{ id: string }[]>('expenses.list', owner, { status: 'confirmed' })).map((e) => e.id)).not.toContain(bank);
-    expect(await accountantRows(Off)).toEqual([[240, 40]]);
+    expect(await accountantRows(Off)).toEqual([[240, 40, 0]]);
   });
 });
 
@@ -204,7 +204,7 @@ describe('books on', () => {
     expect(await data('expenses.categories', tok(On, 'admin'))).toEqual({ accounting: true, categories: [{ id: category, name: 'Déplacements', hasAccount: true }] });
 
     expect(await data('expenses.confirm', owner, { clientEventId: randomUUID(), expenseId: id, fields })).toEqual({ id });
-    expect([await inTill(On, box), await expenseVat(On), await accountantRows(On)]).toEqual([76_000, NO_VAT, [[240, 40]]]);
+    expect([await inTill(On, box), await expenseVat(On), await accountantRows(On)]).toEqual([76_000, NO_VAT, [[240, 40, 0]]]);
     expect(await booked(id)).toEqual(['Dr 61251 24000', 'Cr 5161 24000']);
     const cpc = await data<{ label: string; amountCentimes: string }[]>('ledger.cpc', owner, { from: '2026-10-01', to: '2026-10-31' });
     expect(cpc.some((l) => Math.abs(Number(l.amountCentimes)) === 24000)).toBe(true);
@@ -266,6 +266,9 @@ describe('the VAT of an expense: recoverable or not, the summaries say what the 
     const id = await corrected(supplies, On.p.supplier, 2000);
     const october = { lines: [['expense', 2000, 20000, 4000]], settled: [4000] };
     expect(await expenseVat(On)).toEqual(october);
+    // the accountant file: 160,00 of VAT on October's receipts, 40,00 to claim, as in the summaries (1600)
+    const rows = await accountantRows(On);
+    expect([rows.length, ...[1, 2].map((i) => rows.reduce((n, r) => n + Number(r[i]), 0))]).toEqual([5, 160, 40]);
     expect(await booked(id)).toEqual(['Dr 61251 20000', 'Dr 34552 4000', 'Cr 5141 24000']);
     const declared = await data<{ side: string; line: string; vatRateBp: number; vatCentimes: string | number }[]>('ledger.vat_return', owner, { year: 2026, period: 10 });
     expect(declared.filter((l) => l.side === 'deductible' || (l.side === 'total' && l.line === 'deductible')).map((l) => [l.side, l.vatRateBp, Number(l.vatCentimes)]))

@@ -187,6 +187,7 @@ export const READ_OPS = new Set([
   'receivables.aging',
   'payables.aging',
   'vat.summary',
+  'vat.recoverable_expenses',
   'cash.registers',
   // Achats reads
   'suppliers.list',
