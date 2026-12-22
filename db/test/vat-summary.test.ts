@@ -221,6 +221,9 @@ describe('an expense counts only when its VAT is recoverable, as in the books (1
   const COUNTED = [[['deductible', 'expense', null, 20000, 4000]], [['deductible', 4000]]];
   const NOWHERE = [[], []];
   const both = async (year: number, month: number) => [await summary(c.as('admin'), year, month), await settled(c.as('admin'), year, month)];
+  /** The expenses of a period whose VAT is recoverable, for the accountant file (1600). */
+  const recoverable = (from: string, to: string, who: UserCtx = c.as('admin')) =>
+    t.asUser(who, (q) => q<{ id: string; vat: string }>('SELECT expense_id::text AS id, vat_centimes::text AS vat FROM app.expense_recoverable_vat($1, $2)', [from, to]));
   /** What the books say of that month's expense. */
   const rule = async (month: number) =>
     (await t.asAdmin((q) => q<{ v: boolean }>('SELECT deductible AS v FROM app._ledger_expense_rule($1)', [ids.get(month)])))[0]!.v;
@@ -282,9 +285,38 @@ describe('an expense counts only when its VAT is recoverable, as in the books (1
     [4, 'a supplier with an ICE and an IF', true],
     [5, 'that supplier, in a category whose VAT is not recoverable', false],
     [6, 'that supplier, in a category whose VAT is recoverable', true],
-  ] as const)('month %i, %s: counted = %s, in both summaries, base and VAT alike', async (month, _case, counted) => {
+  ] as const)('month %i, %s: counted = %s, in both summaries, base and VAT alike, and in the accountant file (1600)', async (month, _case, counted) => {
     expect(await rule(month)).toBe(counted);
     expect(await both(2025, month)).toEqual(counted ? COUNTED : NOWHERE);
+    expect(await recoverable(`2025-0${month}-01`, `2025-0${month}-28`)).toEqual(counted ? [{ id: ids.get(month), vat: '4000' }] : []);
+  });
+
+  it('app.expense_recoverable_vat (1600): both days included; no cancelled one, no other company, nothing for a company that recovers no VAT', async () => {
+    const d = await fresh();
+    const add = async (date: string, vat: number) => {
+      const e = await val<string>(d.as('driver'), `SELECT app.propose_expense($1, 'test/t.jpg', NULL, $2::jsonb)::text AS v`, [
+        crypto.randomUUID(),
+        JSON.stringify({ total_centimes: 24000, vat_centimes: vat }),
+      ]);
+      await t.asUser(d.as('admin'), (q) =>
+        q('SELECT app.confirm_expense($1, $2::jsonb)', [e, JSON.stringify({ expense_date: date, paid_from: 'bank', supplier_id: d.p.supplier })]),
+      );
+      return e;
+    };
+    const first = await add('2025-03-01', 4000);
+    const last = await add('2025-03-31', 2400);
+    await add('2025-04-01', 4000);
+    await add('2025-03-15', 0);
+    const gone = await add('2025-03-16', 4000);
+    await t.asUser(d.as('admin'), (q) => q(`SELECT app.cancel_expense($1, 'doublon')`, [gone]));
+    const march = (who: UserCtx) => recoverable('2025-03-01', '2025-03-31', who);
+    expect(await march(d.as('admin'))).toEqual([{ id: first, vat: '4000' }, { id: last, vat: '2400' }]);
+    expect((await recoverable('2025-01-01', '2025-12-31')).map((r) => r.id)).toEqual([ids.get(4), ids.get(6)]);
+    await expect(march(d.as('office'))).rejects.toThrow('forbidden_role');
+    await expect(recoverable('2025-03-31', '2025-03-01', d.as('admin'))).rejects.toThrow('invalid_event');
+    // outside VAT ('ttc'): the VAT is part of the cost, whatever the supplier and the category
+    await t.asAdmin((q) => q(`UPDATE companies SET cost_basis = 'ttc' WHERE id = $1`, [d.co.companyId]));
+    expect(await march(d.as('admin'))).toEqual([]);
   });
 
   it('cancelled without a supplier: nowhere on its date, and nothing taken back on the day of its cancellation', async () => {
