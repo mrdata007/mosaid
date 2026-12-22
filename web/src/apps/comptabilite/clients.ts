@@ -380,8 +380,9 @@ function paymentForm(direction: Direction): FormDef<Payment, PaymentDraft, Alloc
     ],
     actions(r) {
       if (!r) return [];
-      // the big button is the next step of the status bar (Enregistré, Déposé, Encaissé); a rejection or a cancellation never is
-      const moves: FormAction<Payment>[] = statusMoves(r.method, r.status).map((s, i) => ({ id: `status-${s}`, labelKey: p(`actions.${s}`), needs: [record], dialog: statusDialogFor(direction, s), primary: i === 0 && (s === 'deposited' || s === 'cleared'), destructive: s === 'bounced' || s === 'cancelled' }));
+      // the big button is the next step: money in goes to the bank first (Déposé, then Encaissé), our own cheque is just cashed
+      // by the supplier (Encaissé); a rejection or a cancellation never is
+      const moves: FormAction<Payment>[] = statusMoves(r.method, r.status).map((s, i) => ({ id: `status-${s}`, labelKey: p(`actions.${s}`), needs: [record], dialog: statusDialogFor(direction, s), primary: direction === 'in' ? i === 0 && (s === 'deposited' || s === 'cleared') : s === 'cleared', destructive: s === 'bounced' || s === 'cancelled' }));
       // the free part of a payment still in force may pay an open invoice / bill
       const free = r.amountCentimes > r.allocatedCentimes && r.status !== 'bounced' && r.status !== 'cancelled';
       const allocate: FormAction<Payment>[] = free ? [{ id: 'allocate', labelKey: p('actions.allocate'), needs: [record], dialog: direction === 'in' ? CustomerAllocateDialog : SupplierAllocateDialog }] : [];

@@ -25,7 +25,7 @@ import { companyServer } from '../../fixtures';
 import { ordersServer, ordersState } from '../../ventes/commandes.fixtures';
 import { FORM_INVOICES, invoicingServer } from '../../ventes/factures.fixtures';
 import { salesServer } from '../../ventes/fixtures';
-import { dueCell } from '../clients';
+import { dueCell, PAIEMENT_FORM, PAIEMENT_FOURNISSEUR_FORM } from '../clients';
 import { comptaServer, ledgerInvoiceId, paymentId } from '../fixtures';
 import { liveAllocations, MoneyEvent, openInvoicesOf, recordInput, refusalOf, statusMoves, todayIso } from '../money';
 import { checkAllocations, newPaymentInput } from '../payment.new';
@@ -338,6 +338,15 @@ describe('payments (C-15)', () => {
     renderAt(`/a/comptabilite/paiements/${paymentId(11)}`);
     expect(await screen.findByRole('button', { name: 'Annuler le paiement' })).not.toHaveClass('o-btn--primary');
     expect(document.querySelector('.o-statusbar__buttons .o-btn--primary')).toBeNull();
+  });
+
+  it('the next step depends on the direction: money in is deposited first, our own cheque is cashed', () => {
+    const main = (form: typeof PAIEMENT_FORM, status: string) => form.actions!({ method: 'cheque', status, amountCentimes: 100, allocatedCentimes: 100 } as never).filter((a) => a.primary).map((a) => a.id);
+    expect(main(PAIEMENT_FORM, 'recorded')).toEqual(['status-deposited']);
+    expect(main(PAIEMENT_FORM, 'deposited')).toEqual(['status-cleared']);
+    expect(main(PAIEMENT_FOURNISSEUR_FORM, 'recorded')).toEqual(['status-cleared']);
+    expect(main(PAIEMENT_FOURNISSEUR_FORM, 'deposited')).toEqual(['status-cleared']);
+    expect(main(PAIEMENT_FOURNISSEUR_FORM, 'cleared')).toEqual([]);
   });
 
   it('a 2xx with a broken body (bad_answer): the retry sends the SAME event id', async () => {

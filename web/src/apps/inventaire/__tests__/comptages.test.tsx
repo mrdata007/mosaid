@@ -27,7 +27,7 @@ import { INV_RECEIPTS, inventaireServer, invItemId, invUnitId } from '../fixture
 import { CreditReturnLinksDialog, linkChanges } from '../credit-links.dialog';
 import { l3Server, type L3Options } from '../l3.fixtures';
 import { parseMinimum } from '../lots';
-import { srLines, srLinesInput } from '../retours-fournisseurs';
+import { hasLot, srLines, srLinesInput } from '../retours-fournisseurs';
 import { DEFAULT_LOCATION, receiptLocationOptions } from '../receptions';
 import { availableValue, damagedQty } from '../stock';
 import { moveDraft, moveLocationOptions, saveMove, siteStoresAllowed } from '../transferts';
@@ -101,6 +101,12 @@ describe('count sheet rules', () => {
     expect(matchLines(ls, 'l-7')).toHaveLength(1);
     expect(matchLines(ls, '6111', [{ code: '6111', itemId: 'x' }])).toHaveLength(1);
     expect(matchLines(ls, '')).toHaveLength(2);
+  });
+
+  it('supplier return: Lot is drawn for a line that follows lots, or that came in with one', () => {
+    expect(hasLot({ tracksBatches: true, receiptBatchId: null })).toBe(true);
+    expect(hasLot({ tracksBatches: false, receiptBatchId: 'b' })).toBe(true);
+    expect(hasLot({ tracksBatches: false, receiptBatchId: null })).toBe(false);
   });
 
   it('supplier return lines: 0 / empty skipped, over the maximum refused, the receipt lot sent only when changed', () => {
