@@ -3,7 +3,7 @@
 // Morocco left UTC+1 for good on 2026-09-20 (IANA tz 2026c). A device with older time-zone data still adds the hour:
 // from 23:00 to midnight it takes tomorrow for today, and the server refuses the date (invalid_date). Since the change
 // Morocco's clock IS UTC, so a later moment never asks the device about Africa/Casablanca. An earlier one still does:
-// old and new data agree on the past (UTC+1, UTC+0 in Ramadan).
+// old and new data agree on the past (UTC+1, UTC+0 in Ramadan). If Morocco ever changes its clock again, change it here.
 
 /** 2026-09-20 01:00 UTC, when 02:00 (UTC+1) became 01:00 (UTC+0). */
 const ON_UTC_SINCE = Date.UTC(2026, 8, 20, 1);

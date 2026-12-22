@@ -2,6 +2,7 @@
 // 23:00 to midnight it dated exports, payslips and mails tomorrow. They read @erp/contract (moroccoDay, moroccoFormat).
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { oldMoroccoZoneData } from '../../contract/test/old-zone-data.js';
 
@@ -39,10 +40,11 @@ describe('a Node with the old data on 30 November 2026 at 23:30', () => {
 });
 
 it("no other file asks this Node for Morocco: moroccoDay or moroccoFormat instead (PostgreSQL's AT TIME ZONE is fine)", () => {
+  const api = fileURLToPath(new URL('../', import.meta.url));
   // The one probe left on purpose: the notice reader and the finance worker refuse to start on old data.
   const PROBE = join('src', 'notice-reader', 'tz.ts');
-  const files = ['src', 'tools'].flatMap((dir) => (readdirSync(dir, { recursive: true }) as string[]).filter((f) => f.endsWith('.ts')).map((f) => join(dir, f)));
+  const files = ['src', 'tools'].flatMap((dir) => (readdirSync(join(api, dir), { recursive: true }) as string[]).filter((f) => f.endsWith('.ts')).map((f) => join(dir, f)));
   expect(files.length).toBeGreaterThan(100);
-  const asking = files.filter((f) => /['"`]Africa\/Casablanca['"`]/.test(readFileSync(f, 'utf8').replaceAll("AT TIME ZONE 'Africa/Casablanca'", '')));
+  const asking = files.filter((f) => /['"`]Africa\/Casablanca['"`]/.test(readFileSync(join(api, f), 'utf8').replaceAll("AT TIME ZONE 'Africa/Casablanca'", '')));
   expect(asking).toEqual([PROBE]);
 });
