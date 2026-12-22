@@ -12,7 +12,7 @@ import {
   moneyDirectorAccess, moneyCashThirteenWeeks, moneyFinanceWeekly, moneyInstrumentExposure, moneyMargins, moneyReceivables, moneyWeeklyEmail,
   moneyBankGaps, moneyTaxSocial,
   textChatStatus, voiceChatStatus, payrollCnssMonth, payrollOccasionalList, payrollOpeningYtdList, payrollRubricsList, payrollSettingsList,
-  quotesCreate, quotesUpdate, termsOverview,
+  quotesCreate, quotesUpdate, termsOverview, companyInvoiceNumbering,
 } from '@erp/contract';
 import { fixture, type FixtureEntry } from '../src/api/transport';
 import { PLAN_ACTIVE } from '../src/apps/fixtures';
@@ -137,6 +137,7 @@ export async function scrollFixtures(page: Page) {
     fixture(calcRatesAmounts, []), fixture(calcUnvaluedItems, []), fixture(calcPriceLists, []),
     fixture(calcSettingsGet, { defaultMode: 'margin', defaultRateBp: 0, minMarginBp: 0, minJobPriceCentimes: null, priceRounding: 1, contributeMarket: false }),
     fixture(stockCountsAreaOptions, { matching: null, categories: [] }),
+    fixture(companyInvoiceNumbering, { year: 2026, started: false, nextNumber: 1, highestImported: { ref: 'FA-2026-0450', number: 450 } }),
     fixture(mailOutboxList, []),
     fixture(mailSettingsGet, { masterOn: false, c1On: false, c2On: false, c3On: false, i1On: false, m1On: false, m2On: false, instrumentsOn: false, dailyCap: 1 }),
     fixture(mailPrefsGet, { marchesDigest: false, ownerSummary: false, canMarches: true, isOwner: true }),

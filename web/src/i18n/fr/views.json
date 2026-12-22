@@ -491,6 +491,7 @@
       "taken": "La facture <n>{{ref}}</n> existe déjà dans vos factures importées. Commencez à {{number}} ou plus, sinon deux factures auront le même numéro.",
       "final": "Vous pourrez le corriger jusqu'à votre première facture confirmée. Après, il ne change plus.",
       "save": "Enregistrer ce numéro",
+      "fix": "Corriger le numéro",
       "saveAnyway": "Enregistrer quand même",
       "saving": "Enregistrement…"
     },
@@ -509,7 +510,7 @@
       "title": "Ce numéro a sans doute déjà servi",
       "reused": "Vous avez importé la facture <n>{{ref}}</n> de votre ancien logiciel. Choisissez d'abord le numéro qui suit votre dernière facture : une fois cette facture confirmée, il ne changera plus.",
       "askOwner": "La facture <n>{{ref}}</n> vient de l'ancien logiciel. Avant de confirmer, demandez au propriétaire de choisir le premier numéro (Comptabilité › Paramètres) : après, il ne changera plus.",
-      "first": "C'est votre première facture dans Mosaid. Vous en avez déjà fait en {{year}} avec un autre logiciel ? Choisissez d'abord le numéro qui suit la dernière."
+      "first": "C'est votre première facture dans Mosaid. Si vous en avez déjà fait en {{year}} avec un autre logiciel, son numéro doit suivre la dernière : une fois confirmée, il ne changera plus."
     }
   },
   "preview": {

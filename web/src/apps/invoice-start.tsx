@@ -15,7 +15,7 @@ import { ApiFailure } from '../api/errors';
 import { refreshAfterWrite, useApiClient, useOp } from '../api/query';
 import { i18n } from '../i18n';
 import { usePermissions } from '../shell/context';
-import { Dialog } from '../views/dialog/Dialog';
+import { Dialog, type DialogButton } from '../views/dialog/Dialog';
 import { ErrorState, Loading, useToast } from '../views/states/states';
 import { LAST_NUMBER, numberIn, parseFirstNumber, printedNumber } from './invoice-start.logic';
 import './invoice-start.css';
@@ -61,7 +61,7 @@ function StartNumberDialog({ year: asked, onClose }: { year?: number; onClose: (
   const q = useNumbering(asked);
   const [text, setText] = useState('');
   const [tried, setTried] = useState(false);
-  // a number the imported invoices already reach is said once, on save (not at each key typed): saving again keeps it
+  // a number the imported invoices already reach is said on save (not at each key typed); only its own button keeps it
   const [warned, setWarned] = useState(false);
   const [busy, setBusy] = useState(false);
   const [refusal, setRefusal] = useState<unknown>(null);
@@ -71,13 +71,13 @@ function StartNumberDialog({ year: asked, onClose }: { year?: number; onClose: (
   const open = ready && !q.data.started;
   const highest = q.data?.highestImported ?? null;
 
-  async function save(year: number) {
+  async function save(year: number, anyway = false) {
     setTried(true);
     if (first === null) {
       field.current?.focus();
       return;
     }
-    if (highest !== null && first <= highest.number && !warned) {
+    if (highest !== null && first <= highest.number && !anyway) {
       setWarned(true);
       return;
     }
@@ -200,47 +200,60 @@ function StartNumberDialog({ year: asked, onClose }: { year?: number; onClose: (
     );
   }
 
+  function buttons(): DialogButton[] {
+    if (!open) return [{ label: t('dialog.close'), onClick: onClose }];
+    const { year } = q.data;
+    const cancel = { label: t('dialog.cancel'), onClick: onClose };
+    if (busy) return [{ label: t('startNumber.dialog.saving'), primary: true, onClick: () => undefined }, cancel];
+    if (!warned) return [{ label: t('startNumber.dialog.save'), primary: true, onClick: () => void save(year) }, cancel];
+    // the safe answer takes the place of "Enregistrer": a double click there never keeps a number already used
+    const fix = () => {
+      setWarned(false);
+      field.current?.focus();
+      field.current?.select();
+    };
+    return [{ label: t('startNumber.dialog.fix'), primary: true, onClick: fix }, { label: t('startNumber.dialog.saveAnyway'), onClick: () => void save(year, true) }, cancel];
+  }
+
   return createPortal(
-    <Dialog
-      title={t('startNumber.title')}
-      compact
-      busy={busy}
-      onClose={onClose}
-      buttons={
-        open
-          ? [
-              { label: t(busy ? 'startNumber.dialog.saving' : warned ? 'startNumber.dialog.saveAnyway' : 'startNumber.dialog.save'), primary: true, onClick: () => void save(q.data.year) },
-              { label: t('dialog.cancel'), onClick: onClose },
-            ]
-          : [{ label: t('dialog.close'), onClick: onClose }]
-      }
-    >
+    <Dialog title={t('startNumber.title')} compact busy={busy} onClose={onClose} buttons={buttons()}>
       {body()}
     </Dialog>,
     document.body,
   );
 }
 
-/** The button and its dialog. `focus`: the safe answer takes the focus when it appears (the confirmation sheet). */
-function ChooseButton({ year, changed, focus }: { year?: number; changed?: boolean; focus?: boolean }) {
-  const { t } = useTranslation('views');
-  const button = useRef<HTMLButtonElement>(null);
+/** The dialog lives beside the block, not in it: the block may change or go (someone confirmed an invoice) while it is open. */
+function WithDialog({ year, block }: { year?: number; block: (choose: () => void) => ReactNode }) {
   const [open, setOpen] = useState(false);
-  useEffect(() => {
-    if (focus) button.current?.focus();
-  }, [focus]);
   return (
     <>
-      <button ref={button} type="button" className="o-btn o-btn--secondary" onClick={() => setOpen(true)}>
-        {t(changed ? 'startNumber.change' : 'startNumber.choose')}
-      </button>
+      {block(() => setOpen(true))}
       {open && <StartNumberDialog year={year} onClose={() => setOpen(false)} />}
     </>
   );
 }
 
+/** `next`: the number as it stands (1 = nothing chosen). `focus`: this answer takes the focus when it appears. */
+function ChooseButton({ next, focus = false, choose }: { next: number | null; focus?: boolean; choose: () => void }) {
+  const { t } = useTranslation('views');
+  const button = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (focus) button.current?.focus();
+  }, [focus]);
+  return (
+    <button ref={button} type="button" className="o-btn o-btn--secondary" onClick={choose}>
+      {t(next !== null && next > 1 ? 'startNumber.change' : 'startNumber.choose')}
+    </button>
+  );
+}
+
 /** Comptabilité › Paramètres, under "Format du numéro de facture": the next number, and the owner's way to choose the first one. */
 export function StartNumberSetting({ company }: { company: Company | undefined }) {
+  return <WithDialog block={(choose) => <SettingBlock company={company} choose={choose} />} />;
+}
+
+function SettingBlock({ company, choose }: { company: Company | undefined; choose: () => void }) {
   const { t } = useTranslation('views');
   const id = useId();
   const mayEdit = usePermissions().has('company.edit');
@@ -265,13 +278,17 @@ export function StartNumberSetting({ company }: { company: Company | undefined }
         </p>
       )}
       <p className="o-start-number__hint">{t(started ? 'startNumber.fixed' : 'startNumber.untilFirst')}</p>
-      {!started && (company.isOwner && mayEdit ? <ChooseButton changed={nextNumber !== null && nextNumber > 1} /> : <p className="o-start-number__hint">{t('startNumber.ownerOnly')}</p>)}
+      {!started && (company.isOwner && mayEdit ? <ChooseButton next={nextNumber} choose={choose} /> : <p className="o-start-number__hint">{t('startNumber.ownerOnly')}</p>)}
     </section>
   );
 }
 
 /** Under "Import terminé" of the unpaid customer invoices: does the next invoice follow the last one of the earlier software? */
 export function StartNumberAfterImport() {
+  return <WithDialog block={(choose) => <AfterImportBlock choose={choose} />} />;
+}
+
+function AfterImportBlock({ choose }: { choose: () => void }) {
   const { t } = useTranslation('views');
   const id = useId();
   const company = useOp(meCompany, {});
@@ -295,21 +312,25 @@ export function StartNumberAfterImport() {
           t('startNumber.after.unknown')
         )}
       </p>
-      {company.data.isOwner ? <ChooseButton changed={nextNumber !== null && nextNumber > 1} /> : <p>{t('startNumber.after.askOwner')}</p>}
+      {company.data.isOwner ? <ChooseButton next={nextNumber} choose={choose} /> : <p>{t('startNumber.after.askOwner')}</p>}
     </section>
   );
 }
 
 /**
  * On the confirmation sheet of an invoice, while no invoice has its number: `printed` is the number it is about to get
- * (invoices.next_number). Already used by the earlier software -> a warning, and the owner's way to choose (it takes the
- * focus: Enter then never confirms by mistake). Nothing imported and number 1 -> one quiet line for the owner, who may
- * come from another software without importing anything. It never blocks: the owner may know better.
+ * (invoices.next_number). An imported invoice already reaches it -> a warning, and the owner's way to choose takes the
+ * focus: Enter then never confirms by mistake. Otherwise one quiet line for the owner, the last moment to choose or
+ * correct the number (they may come from another software without importing anything). It never blocks.
  */
 export function StartNumberCheck({ invoiceDate, printed }: { invoiceDate: string | null; printed: string }) {
+  const year = invoiceDate ? Number(invoiceDate.slice(0, 4)) : undefined;
+  return <WithDialog year={year} block={(choose) => <CheckBlock year={year} printed={printed} choose={choose} />} />;
+}
+
+function CheckBlock({ year: asked, printed, choose }: { year?: number; printed: string; choose: () => void }) {
   const { t } = useTranslation('views');
   const company = useOp(meCompany, {});
-  const asked = invoiceDate ? Number(invoiceDate.slice(0, 4)) : undefined;
   const q = useNumbering(asked);
   // the quiet line comes after the sheet has given the focus to "Confirmer la facture"
   const [shown, setShown] = useState(false);
@@ -319,22 +340,26 @@ export function StartNumberCheck({ invoiceDate, printed }: { invoiceDate: string
   const { year, highestImported } = q.data;
   const next = numberIn(invoiceNumberFormat, year, printed);
   // a number that cannot be read back (it never should) is no reason to stay silent
-  if (highestImported !== null && (next === null || next <= highestImported.number)) {
-    return (
-      <div className="o-start-number o-start-number--card" data-tone="warning" role="alert" data-testid="start-number-reused">
-        <strong className="o-start-number__title">{t('startNumber.confirm.title')}</strong>
-        <p>
-          <Trans ns="views" i18nKey={isOwner ? 'startNumber.confirm.reused' : 'startNumber.confirm.askOwner'} values={{ ref: highestImported.ref }} components={marks} />
-        </p>
-        {isOwner && <ChooseButton year={asked} focus />}
-      </div>
-    );
-  }
-  if (!shown || !isOwner || next !== 1) return null;
+  const used = highestImported !== null && (next === null || next <= highestImported.number) ? highestImported : null;
+  if (!used && !(isOwner && shown)) return null;
+  // one element for both: once the number is chosen, the dialog gives the focus back to the same button (never to
+  // "Confirmer la facture": a held Enter key would confirm the invoice)
   return (
-    <div className="o-start-number" data-testid="start-number-first">
-      <p>{t('startNumber.confirm.first', { year })}</p>
-      <ChooseButton year={asked} />
+    <div
+      className={used ? 'o-start-number o-start-number--card' : 'o-start-number'}
+      data-tone={used ? 'warning' : undefined}
+      role={used ? 'alert' : undefined}
+      data-testid={used ? 'start-number-reused' : 'start-number-first'}
+    >
+      {used && <strong className="o-start-number__title">{t('startNumber.confirm.title')}</strong>}
+      <p>
+        {used ? (
+          <Trans ns="views" i18nKey={isOwner ? 'startNumber.confirm.reused' : 'startNumber.confirm.askOwner'} values={{ ref: used.ref }} components={marks} />
+        ) : (
+          t('startNumber.confirm.first', { year })
+        )}
+      </p>
+      {isOwner && <ChooseButton next={next} focus={used !== null} choose={choose} />}
     </div>
   );
 }
