@@ -533,6 +533,30 @@ export const expensesCancel = defineOp({
 });
 
 /**
+ * expenses.view (1595). The active expense categories by name, for the confirm dialog. `accounting` = the books are on:
+ * expenses.confirm then refuses a category without an account (expense_category_account_required); `hasAccount` says
+ * whether this one is linked, never to which account (that stays behind ledger.view).
+ */
+export const expensesCategories = defineOp({
+  name: 'expenses.categories',
+  input: z.strictObject({}),
+  output: z.strictObject({
+    accounting: z.boolean(),
+    categories: z.array(z.strictObject({ id: Id, name: z.string(), hasAccount: z.boolean() })),
+  }),
+});
+
+/**
+ * expenses.confirm (1595), no PIN (it moves nothing). A category by its name; the same name again answers the same
+ * category, so no clientEventId. Linking it to an account stays ledger.rule_save (ledger.setup, PIN).
+ */
+export const expensesCreateCategory = defineOp({
+  name: 'expenses.create_category',
+  input: z.strictObject({ name: z.string().trim().min(1).max(80) }),
+  output: IdAnswer,
+});
+
+/**
  * Move cash (cash.manage; PIN above 10 000 DH or the day's PIN-free total, pinGate amount, 1320): opening (once per register), to_bank, from_bank; the amount typed
  * positive. Answer = the movement id. Errors: invalid_event (unknown kind), invalid_amount,
  * invalid_date (future), already_decided (second opening), insufficient_cash, not_found.
@@ -692,6 +716,8 @@ export const MONEY_OPS = [
   expensesConfirm,
   expensesReject,
   expensesCancel,
+  expensesCategories,
+  expensesCreateCategory,
   cashMove,
   cashCount,
   cashBankBalanceSet,
