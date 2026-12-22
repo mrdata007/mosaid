@@ -53,8 +53,12 @@ describe('record map (L12 / B7)', () => {
     expect(drivePath(type, 'r 1')).toBe(`${base}/r%201`);
   });
 
-  it('expense has no screen yet; an unknown type neither', () => {
-    expect(recordPath('expense', 'e1')).toBeNull();
+  it('an expense opens alone in Mosaid Finance › Dépenses (1595), for who sees that page; an unknown type has no screen', () => {
+    expect(recordPath('expense', 'e 1')).toBe('/a/finance/depenses?id=e%201');
+    const g = (codes: string[]) => new Set(codes);
+    expect(grantedRecordPath(APPS, g(['expenses.view', 'finance:enabled']), 'expense', 'e1')).toBe('/a/finance/depenses?id=e1');
+    expect(grantedRecordPath(APPS, g(['expenses.view']), 'expense', 'e1')).toBeNull();
+    expect(grantedRecordPath(APPS, g(['finance:enabled', 'finance:cash']), 'expense', 'e1')).toBeNull();
     expect(recordPath('nope', 'e1')).toBeNull();
     expect(recordPath('toString', 'e1')).toBeNull();
   });

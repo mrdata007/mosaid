@@ -1,0 +1,54 @@
+/* Mosaid Finance › Dépenses: one card per expense, amount and status first; the same on a phone and a desktop. */
+.o-expenses {
+  min-inline-size: 0;
+  padding: var(--mo-s-5);
+  border: var(--o-hairline) solid var(--mo-line);
+  border-radius: var(--mo-r-lg);
+  background: var(--mo-surface);
+  color: var(--mo-text);
+  overflow-wrap: anywhere;
+
+  > p { margin-block: var(--mo-s-3); color: var(--mo-muted); }
+  > ul { list-style: none; margin: 0; padding: 0; }
+  > a, .o-expense__facts a { display: inline-flex; align-items: center; }
+
+  .o-expenses__filters,
+  .o-expense__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: var(--mo-s-3);
+  }
+  .o-expenses__filters { margin-block: var(--mo-s-4); }
+  .o-expenses__filters button[aria-pressed="true"] {
+    background: var(--design-selected);
+    color: var(--design-selected-ink);
+    box-shadow: inset 0 0 0 var(--mo-s-1) currentcolor;
+  }
+  .o-expense {
+    display: grid;
+    gap: var(--mo-s-3);
+    padding-block: var(--mo-s-4);
+    border-block-start: var(--o-hairline) solid var(--mo-line);
+  }
+  .o-expense__head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: space-between;
+    gap: var(--mo-s-2) var(--mo-s-4);
+    strong { font-size: var(--mo-text-lg); font-variant-numeric: tabular-nums; }
+  }
+  .o-expense__status {
+    display: inline-flex;
+    align-items: center;
+    gap: var(--mo-s-2);
+    font-weight: var(--mo-weight-bold);
+  }
+  .o-expense__facts {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: var(--mo-s-1) var(--mo-s-5);
+    color: var(--mo-text-2);
+  }
+}
