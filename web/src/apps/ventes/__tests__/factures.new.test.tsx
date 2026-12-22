@@ -12,7 +12,11 @@ import { ApiFailure } from '../../../api/errors';
 import { createQueryClient } from '../../../api/query';
 import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
 import { SessionGate } from '../../../auth/SessionGate';
-import '../../../i18n';
+import { setLanguage } from '../../../i18n';
+import arVentes from '../../../i18n/ar/ventes.json';
+import arViews from '../../../i18n/ar/views.json';
+import frVentes from '../../../i18n/fr/ventes.json';
+import frViews from '../../../i18n/fr/views.json';
 import { appRoutes } from '../../../router';
 import { ShellConfigProvider, type ViewRenderers } from '../../../shell/context';
 import { moneyInput, qtyInput } from '../../../views/form/parse';
@@ -40,7 +44,7 @@ import {
 } from '../factures.draft';
 import { demoInvoice, FORM_INVOICES, invoicingServer } from '../factures.fixtures';
 import { FACTURE_FORM, type InvoiceLine } from '../factures.form';
-import { DEMO_ITEMS, salesServer } from '../fixtures';
+import { DEMO_ITEMS, DEMO_UNITS, salesServer } from '../fixtures';
 
 const VIEWS: ViewRenderers = {
   list: (p) => <ListView {...p} />,
@@ -111,6 +115,7 @@ describe('free-form draft: the request (pure)', () => {
     expect(createRefusalOf(new ApiFailure(503, 'internal'))).toBe('network');
     expect(createRefusalOf(new ApiFailure(403, 'forbidden_role'))).toBe('forbidden');
     expect(createRefusalOf(new ApiFailure(400, 'invalid_rate'))).toBe('invalid_rate');
+    expect(createRefusalOf(new ApiFailure(400, 'no_conversion'))).toBe('no_conversion');
     expect(createRefusalOf(new ApiFailure(200, 'bad_answer'))).toBe('other');
     expect(createRefusalOf(new Error('boom'))).toBe('other');
     for (const r of ['network', 'other', 'invalid_event'] as const) expect(CREATE_NOTHING_WRITTEN).not.toContain(r);
@@ -118,6 +123,7 @@ describe('free-form draft: the request (pure)', () => {
     expect(createRetryable('other')).toBe(true);
     expect(createRetryable('invalid_event')).toBe(false);
     expect(createRetryable('invalid_rate')).toBe(false);
+    expect(createRetryable('no_conversion')).toBe(false);
   });
 });
 
@@ -414,6 +420,22 @@ describe('Nouveau on Factures clients (dialog)', () => {
     const [a, b] = calls(invoicesCreate.name) as { clientEventId: string; lines: { qty: number }[] }[];
     expect(b!.clientEventId).not.toBe(a!.clientEventId);
     expect(b!.lines[0]!.qty).toBe(3);
+  });
+
+  it('a unit the product does not have: the reason, and the unit can be changed in the window (it used to lock it)', async () => {
+    const { user, calls } = renderAt('/a/ventes/factures', { first: [failure(invoicesCreate, 400, 'no_conversion')] });
+    const dialog = await openAndFill(user);
+    const unit = within(dialog).getByRole('combobox', { name: 'Unité, ligne 1' });
+    await user.selectOptions(unit, DEMO_UNITS[1]!.id);
+    await user.click(within(dialog).getByRole('button', { name: 'Créer la facture en brouillon' }));
+    expect(await within(dialog).findByText(/une unité que son produit n'a pas\. Rien n'a été créé : choisissez une autre unité/)).toBeInTheDocument();
+    expect(unit).toBeEnabled();
+    await user.selectOptions(unit, DEMO_UNITS[0]!.id);
+    await user.click(within(dialog).getByRole('button', { name: 'Créer la facture en brouillon' }));
+    await waitFor(() => expect(calls(invoicesCreate.name)).toHaveLength(2));
+    const [a, b] = calls(invoicesCreate.name) as { clientEventId: string; lines: { unitId?: string }[] }[];
+    expect(b!.clientEventId).not.toBe(a!.clientEventId);
+    expect(b!.lines[0]!.unitId).toBe(DEMO_UNITS[0]!.id);
   });
 
   it('invalid_event: the button is blocked (a draft may exist under this id); "Fermer et revoir la liste" closes and reads the list again', async () => {
@@ -814,6 +836,24 @@ describe('editing a draft invoice (invoices.update)', () => {
     await user.type(qty, '50');
     await user.click(save());
     expect(await screen.findByText(/Une ligne dépasse ce qui reste à facturer sur la commande/)).toBeInTheDocument();
+  });
+
+  it.each([
+    ['fr', frVentes, frViews, /une unité que son produit n'a pas : choisissez une autre unité, ou ajoutez-la sur la fiche du produit.*Rien n'a été modifié\.$/],
+    ['ar', arVentes, arViews, /وحدة غير مضافة إلى منتجه: اختر وحدة أخرى، أو أضفها في بطاقة المنتج.*لم يتم تعديل أي شيء\.$/],
+  ] as const)('a unit the product does not have (%s): the reason, what was chosen stays', async (lang, ventes, views, reason) => {
+    await setLanguage(lang);
+    try {
+      const { user, calls } = renderAt(`/a/ventes/factures/${FORM_INVOICES.draft}`, { first: [failure(invoicesUpdate, 400, 'no_conversion')] });
+      const unit = () => screen.findByRole('combobox', { name: `${ventes.factureForm.line.unit} 1` });
+      await user.selectOptions(await unit(), DEMO_UNITS[1]!.id);
+      await user.click(screen.getByRole('button', { name: views.form.save }));
+      expect((await screen.findByRole('alert')).querySelector('.o-state__title')).toHaveTextContent(reason);
+      expect(calls(invoicesUpdate.name)).toHaveLength(1);
+      expect(await unit()).toHaveValue(DEMO_UNITS[1]!.id);
+    } finally {
+      await setLanguage('fr');
+    }
   });
 
   it('a description changed: saved, and a line says the Checker may be needed again', async () => {

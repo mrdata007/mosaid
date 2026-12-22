@@ -22,6 +22,7 @@ import {
 import { QuoteGuideHint } from './QuoteGuideHint';
 import { QuoteInvoiceDialog } from './factures.dialog';
 import { markDone, QuoteNextStep } from './next-step';
+import { QUOTE_REFUSALS } from './quote-refusals';
 import { QuoteProFormaDialog, QuoteSendDialog } from './sales-mail-dialog';
 import { CopyToQuoteDialog } from './order-copy';
 import { shareRecord } from '../../views/form/share-record';
@@ -459,7 +460,7 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
     }
   },
   saveErrorText: overLimitText,
-  saveErrorKeys: { price_required: 'views:form.linePriceRequired', vat_rate_retired: 'ventes:devisForm.errors.vat_rate_retired', calc_linked: 'ventes:devisForm.errors.calc_linked' },
+  saveErrorKeys: { ...QUOTE_REFUSALS, price_required: 'views:form.linePriceRequired', calc_linked: 'ventes:devisForm.errors.calc_linked' },
   canEdit: (r) => r === null || r.status === 'draft',
   status: (r) => r?.status ?? 'draft',
   steps: [
@@ -480,7 +481,7 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
     // V9: Aperçu = the document as the customer would see it (in the app, no public link). "Envoyer par
     // e-mail" is live (flow gap #2): its dialog shows what leaves, the send marks a draft as sent (send-document.tsx).
     const preview = a('preview', { opens: 'preview' });
-    const confirm = (primary: boolean) => a('confirm', { primary, keepOnPhone: true, reloadOnDecided: true, needs: MANAGE, errorKeys: { vat_rate_retired: 'ventes:devisForm.errors.vat_rate_retired' }, run: async (c, q) => {
+    const confirm = (primary: boolean) => a('confirm', { primary, keepOnPhone: true, reloadOnDecided: true, needs: MANAGE, errorKeys: QUOTE_REFUSALS, run: async (c, q) => {
       const done = await c.callOp(quotesConfirm, { quoteId: q.id });
       // « Fait — et ensuite ? »: the panel above the accepted quote (next-step.tsx)
       markDone('quote-confirmed', q.id);
@@ -536,7 +537,7 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
       { id: 'print', labelKey: 'ventes:devisForm.gear.print', pdf: 'quote' } as FormAction<Quote>,
       { id: 'duplicate', labelKey: 'ventes:devisForm.gear.duplicate', needs: MANAGE, requiresClean: true, dialog: CopyToQuoteDialog },
       ...(r.status === 'draft' ? [remove] : []),
-      ...(r.status === 'draft' ? [{ id: 'markSent', labelKey: 'ventes:devisForm.gear.markSent', needs: MANAGE, errorKeys: { vat_rate_retired: 'ventes:devisForm.errors.vat_rate_retired' }, run: (c, q) => c.callOp(quotesSend, { quoteId: q.id }) } as FormAction<Quote>] : []),
+      ...(r.status === 'draft' ? [{ id: 'markSent', labelKey: 'ventes:devisForm.gear.markSent', needs: MANAGE, errorKeys: QUOTE_REFUSALS, run: (c, q) => c.callOp(quotesSend, { quoteId: q.id }) } as FormAction<Quote>] : []),
       ...(r.status === 'sent'
         ? [{ id: 'markRefused', labelKey: 'ventes:devisForm.gear.markRefused', needs: MANAGE, reloadOnDecided: true, run: (c, q) => c.callOp(quotesRefuse, { quoteId: q.id }) } as FormAction<Quote>]
         : []),

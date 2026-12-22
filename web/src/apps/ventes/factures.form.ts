@@ -276,6 +276,7 @@ const SAVE_ERRORS = {
   invalid_quantity: k('saveErrors.invalid_quantity'),
   invalid_amount: k('saveErrors.invalid_amount'),
   invalid_rate: k('saveErrors.invalid_rate'),
+  no_conversion: k('saveErrors.no_conversion'),
   price_required: k('saveErrors.price_required'),
   invalid_event: k('saveErrors.invalid_event'),
   not_found: k('saveErrors.not_found'),
