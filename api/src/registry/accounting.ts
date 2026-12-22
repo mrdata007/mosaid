@@ -20,7 +20,7 @@ import {
   vatSummary,
 } from '@erp/contract';
 import { registerOp } from '../op-registry.js';
-import { idOf, int, monthDays, pageOf, str, strOrNull } from '../rows.js';
+import { idOf, int, monthDays, onlyWhereSet, pageOf, str, strOrNull } from '../rows.js';
 
 const col = (rows: Record<string, unknown>[], name: string): unknown => rows[0]?.[name] ?? null;
 const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
@@ -462,6 +462,7 @@ export const ACCOUNTING_ENTRIES = [
                                                                   WHEN rc.year IS NOT NULL AND rc.number IS NOT NULL
                                                                   THEN app._doc_display_number('receipt', rc.year, rc.number) END,
                                       'description', coalesce(l.description, i.name), 'qty', l.qty::text,
+                                      'isService', CASE WHEN i.item_type = 'service' THEN true END, -- 1604
                                       'lineTotalCentimes', l.line_total_centimes, 'vatCentimes', l.vat_centimes, 'vatRateBp', l.vat_rate_bp)
                                     ORDER BY l.position)
                                FROM public.supplier_invoice_lines l
@@ -478,7 +479,7 @@ export const ACCOUNTING_ENTRIES = [
             FROM g`,
     params: (i) => [i.billId],
     guard: { permission: 'purchases.view' },
-    map: (rows) => col(rows, 'bill') as never,
+    map: (rows) => onlyWhereSet(col(rows, 'bill'), ['isService']) as never,
   }),
 
   registerOp(receivablesAging, {

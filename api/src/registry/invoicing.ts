@@ -16,15 +16,9 @@ import {
   invoicesList,
 } from '@erp/contract';
 import { registerOp } from '../op-registry.js';
-import { idOf, int, ok, pageOf, snakeKeys } from '../rows.js';
+import { idOf, int, ok, onlyWhereSet, pageOf, snakeKeys } from '../rows.js';
 
 const col = (rows: Record<string, unknown>[], name: string): unknown => rows[0]?.[name] ?? null;
-/** 1571: creditLeftTtcCentimes is sent on the lines of a posted deposit only; every other line answers as before. */
-function withoutEmptyCreditLeft(invoice: unknown): unknown {
-  const lines = (invoice as { lines?: Record<string, unknown>[] } | null)?.lines;
-  for (const l of lines ?? []) if (l.creditLeftTtcCentimes === null) delete l.creditLeftTtcCentimes;
-  return invoice;
-}
 const listParams = (i: {
   filters: readonly string[];
   groupBy: string | null;
@@ -129,6 +123,7 @@ export const INVOICING_ENTRIES = [
                              SELECT json_agg(json_build_object(
                                       'id', l.id, 'position', l.position, 'itemId', l.item_id, 'description', l.description, 'unitId', l.unit_id,
                                       'qty', l.qty::text, 'qtyBase', l.qty_base::text, 'baseUnitId', item.base_unit_id, 'salesOrderLineId', l.sales_order_line_id,
+                                      'isService', CASE WHEN item.item_type = 'service' THEN true END, -- 1604
                                       'allocatedQtyBase', alloc.allocated::numeric(14,3)::text,
                                       'returnedQty', coalesce(rt.returned_qty, 0)::numeric(14,3)::text,
                                       'draftReturnQty', coalesce(rt.draft_qty, 0)::numeric(14,3)::text) ORDER BY l.position)
@@ -153,7 +148,7 @@ export const INVOICING_ENTRIES = [
             FROM g`,
     params: (i) => [i.deliveryNoteId],
     guard: { permission: 'sales.view' },
-    map: (rows) => col(rows, 'note') as never,
+    map: (rows) => onlyWhereSet(col(rows, 'note'), ['isService']) as never,
   }),
 
   registerOp(deliveriesSetAllocation, {
@@ -381,6 +376,7 @@ export const INVOICING_ENTRIES = [
                                       'vatExemptionArticle', l.vat_exemption_article, 'vatExemptionReference', l.vat_exemption_reference,
                                       'deliveryNoteLineId', l.delivery_note_line_id, 'salesOrderLineId', l.sales_order_line_id,
                                       'deductsInvoiceId', l.deducts_invoice_id,
+                                      'isService', CASE WHEN item.item_type = 'service' THEN true END, -- 1604
                                       -- 1571: a posted deposit's line: what a credit note may still take of it (TTC)
                                       'creditLeftTtcCentimes', dl.ttc_centimes)
                                     ORDER BY l.position)
@@ -396,7 +392,7 @@ export const INVOICING_ENTRIES = [
             FROM g`,
     params: (i) => [i.invoiceId],
     guard: { permission: 'sales.view' },
-    map: (rows) => withoutEmptyCreditLeft(col(rows, 'invoice')) as never,
+    map: (rows) => onlyWhereSet(col(rows, 'invoice'), ['creditLeftTtcCentimes', 'isService']) as never,
   }),
 
   registerOp(invoicesCreateFromDeliveries, {
