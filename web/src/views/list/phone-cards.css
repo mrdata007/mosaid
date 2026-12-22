@@ -77,8 +77,8 @@ html[data-customer] .o-list-view .o-list[data-phone-cards] .o-list__row[data-com
 }
 .o-list__term[data-quiet] {
   position: absolute;
-  inline-size: 1px;
-  block-size: 1px;
+  inline-size: var(--o-hairline);
+  block-size: var(--o-hairline);
   overflow: hidden;
   clip-path: inset(50%);
   white-space: nowrap;
