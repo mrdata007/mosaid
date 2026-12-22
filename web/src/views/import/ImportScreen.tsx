@@ -968,6 +968,12 @@ export function ResultLines({ jobId, purged }: { jobId: string; purged: boolean 
       ) : (
         <div className="o-list__scroll">
           <table className="o-list o-import__table">
+            <colgroup>
+              <col className="o-import__col-line" />
+              <col className="o-import__col-status" />
+              <col />
+              {!purged && <col className="o-import__col-values" />}
+            </colgroup>
             <thead>
               <tr>
                 <th scope="col">{tk('lines.line')}</th>
@@ -985,7 +991,7 @@ export function ResultLines({ jobId, purged }: { jobId: string; purged: boolean 
                       {r.status ? tk(`status.${r.status}`) : ''}
                     </span>
                   </td>
-                  <td>
+                  <td className="o-import__reason">
                     <LineMessages code={r.code} params={r.params} warnings={r.warnings} info={r.info} />
                   </td>
                   {!purged && <td className="o-import__muted">{shownCells(r.cells).slice(0, 4).join(' · ')}</td>}

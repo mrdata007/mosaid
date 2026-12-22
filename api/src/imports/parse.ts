@@ -22,6 +22,7 @@ import {
 } from '@erp/contract';
 import { sniffMime } from '../files/sniff.js';
 import { XLSX_LIMITS, XlsxRefusal, sanitizeXlsx, type SheetInfo } from './xlsx-safe.js';
+import { readSafeCell } from './xlsx-write.js';
 
 export class ImportFileError extends Error {
   constructor(
@@ -60,6 +61,12 @@ export interface ParseLimits {
   headerRow?: number | undefined;
   /** The target's fields (labels + aliases) the header line is recognised by. */
   headerFields?: readonly HeaderSpec[] | undefined;
+  /**
+   * The importer: a file Mosaid wrote itself (refused lines, an exported list) may come back, so the apostrophe
+   * safeCell put before a formula start is taken off and the cell reads as it was typed. Left out for a bank
+   * statement: never a file of ours, read to the letter.
+   */
+  ownFiles?: boolean | undefined;
 }
 
 export const IMPORT_MAX_COLUMNS = 60;
@@ -222,7 +229,7 @@ function shape(input: ShapeInput, matrix: readonly (readonly ImportCell[])[], li
   const all: ImportCell[][] = matrix.map((r) =>
     r.map((c): ImportCell => {
       if (typeof c !== 'string') return c ?? null;
-      const t = c.trim();
+      const t = limits.ownFiles ? readSafeCell(c.trim()).trim() : c.trim();
       return t === '' ? null : t;
     }),
   );

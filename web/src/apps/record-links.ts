@@ -31,6 +31,7 @@ export type RecordKind =
   | 'document'
   | 'tender'
   | 'guarantee'
+  | 'public_contract'
   | 'calc_estimate';
 
 type Target = readonly [app: string, action: string];
@@ -62,6 +63,7 @@ export const RECORD_TARGETS: Readonly<Record<RecordKind, readonly Target[]>> = {
   document: [['documents', 'documents']],
   tender: [['marches', 'appels-offres']],
   guarantee: [['marches', 'cautions']],
+  public_contract: [['marches', 'contrats']],
   // 1449: « À chiffrer » activities sit on a calculation; it opens in the Calculateur (?id=, like its own links)
   calc_estimate: [['calculateur', 'calculs']],
 };

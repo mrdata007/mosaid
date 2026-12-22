@@ -386,7 +386,8 @@
       "guarantee": "كفالة",
       "document": "مستند",
       "opportunity": "فرصة",
-      "calc_estimate": "حساب تكلفة"
+      "calc_estimate": "حساب تكلفة",
+      "public_contract": "صفقة"
     }
   },
   "kanban": {
