@@ -698,6 +698,8 @@ const BODIES: Record<string, () => Promise<object>> = {
   'expenses.confirm': async () => ({ clientEventId: randomUUID(), expenseId: randomUUID() }),
   'expenses.reject': async () => ({ expenseId: randomUUID() }),
   'expenses.cancel': async () => ({ clientEventId: randomUUID(), expenseId: randomUUID(), reason: 'test' }),
+  'expenses.categories': async () => ({}),
+  'expenses.create_category': async () => ({ name: `Categorie ${uniq()}` }),
   'cash.move': async () => ({ clientEventId: randomUUID(), registerId: randomUUID(), kind: 'from_bank', amountCentimes: 100, occurredOn: '2026-01-15' }),
   'cash.count': async () => ({ clientEventId: randomUUID(), registerId: randomUUID(), countedCentimes: 0 }),
   'cash.bank_balance_set': async () => ({ clientEventId: randomUUID(), asOf: '2026-01-15', amountCentimes: 100 }),
