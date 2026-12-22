@@ -473,12 +473,19 @@ describe('a service bought for a project: in and out at once, the project takes 
     await expectStockInvariants(t, c.co.companyId);
   });
 
-  it('billed at another price: matched, no stock value is made for the service', async () => {
+  it('billed at another price, then partly credited: no stock value is made, the project keeps the cost taken at receipt', async () => {
     const s = await site(c, 'Villa facturée', 'suivi');
     const r = await received(c, [buy(c, c.pose, 2, 24000, 0)], s.store);
     const b = await bill(c, [buy(c, c.pose, 2, 30000, 0, { vat_rate_bp: 0, receipt_line_id: r.lines[0] })]);
     await confirmBill(c, b);
+    // As goods already used: the difference is written on the bill line, it reaches neither the stock nor the project.
     expect((await billLines(b))[0]).toMatchObject({ matched: '2.000', diff: '6000', move: null });
+    expect(await materials(c, s.project)).toBe(24000);
+    const moves = await movesOf(c.pose);
+    await confirmBill(c, await bill(c, [
+      { item_id: c.pose, unit_id: c.cat.piece, line_total_centimes: 15000, vat_centimes: 0, vat_rate_bp: 0, return_qty: 1 }], 'credit_note', b));
+    expect(await movesOf(c.pose)).toEqual(moves);
+    expect(await materials(c, s.project)).toBe(24000);
     expect((await admin<{ q: string; v: string }>('SELECT total_qty_base::text AS q, total_value_centimes::text AS v FROM item_costs WHERE item_id = $1', [c.pose]))[0]).toEqual({ q: '0.000', v: '0' });
     await expectStockInvariants(t, c.co.companyId);
   });
