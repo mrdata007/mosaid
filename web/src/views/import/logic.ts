@@ -128,7 +128,8 @@ export function shownCells(cells: readonly Cell[] | null | undefined): string[] 
 
 /**
  * BUG-6: why a column left to "Ne pas importer" will not be imported, when the screen can tell: a column of a
- * kind Mosaid keeps nowhere (e-mail, fax, web site), or a personal one (CIN) no field of the target takes.
+ * kind this import keeps nowhere (fax, web site; e-mail too, but not for customers: they have a field for it), or a
+ * personal one (CIN) no field of the target takes.
  * Null when a field of the target could take it (the person chose to leave it) or nothing is known.
  */
 export function unimportedReason(meta: TargetMeta, header: string, choice: string): 'notKept' | 'personal' | null {
