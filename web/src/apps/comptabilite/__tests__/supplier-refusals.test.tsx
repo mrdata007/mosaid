@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 import { createQueryClient } from '../../../api/query';
 import { failure, fixture, fixtureTransport } from '../../../api/transport';
 import { SessionGate } from '../../../auth/SessionGate';
-import { setLanguage, type AppLanguage } from '../../../i18n';
+import { setLanguage } from '../../../i18n';
 import arVentes from '../../../i18n/ar/ventes.json';
 import arViews from '../../../i18n/ar/views.json';
 import frVentes from '../../../i18n/fr/ventes.json';
@@ -26,7 +26,7 @@ const RIGHTS = ['sales.view', 'partners.view', 'partners.edit', 'purchases.view'
 const WORDS = { fr: { form: frVentes.clientForm, save: frViews.form.save }, ar: { form: arVentes.clientForm, save: arViews.form.save } };
 
 /** Opens the new form at `path`, types a name and an ICE, saves; the server refuses with `code`. Answers what the person reads. */
-async function refused(lang: AppLanguage, path: string, op: OpDef, status: number, code: string): Promise<HTMLElement> {
+async function refused(lang: keyof typeof WORDS, path: string, op: OpDef, status: number, code: string): Promise<HTMLElement> {
   await setLanguage(lang);
   const transport = fixtureTransport(
     [failure(op, status, code), fixture(mePermissions, RIGHTS), ...companyServer(), ...comptaServer().entries, ...salesServer().entries, ...chatterServer().entries],

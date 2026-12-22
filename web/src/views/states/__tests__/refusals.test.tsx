@@ -50,7 +50,7 @@ describe('a refusal is said with its reason', () => {
   });
 
   it('no right, no connection, a server error and an unknown refusal keep their sentence and the red square', () => {
-    expect(errorKey(refusal('forbidden', 403))).toBe('errors.forbidden');
+    expect(errorKey(refusal('forbidden_role', 403))).toBe('errors.forbidden');
     expect(errorKey(refusal('network', 0))).toBe('errors.network');
     expect(errorKey(refusal('internal', 500))).toBe('errors.generic');
     expect(errorKey(refusal('unknown_code', 409))).toBe('errors.generic');
