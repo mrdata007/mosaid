@@ -350,7 +350,7 @@ describe('Product form (V-11)', () => {
     const policy = await screen.findByRole('combobox', { name: 'Politique de facturation' });
     const help = "Un service ne se livre pas : il se facture dès la commande, jusqu'à la quantité commandée.";
     expect(screen.queryByText(help)).toBeNull();
-    await user.selectOptions(screen.getByRole('combobox', { name: 'Type' }), 'service');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Type de produit' }), 'service');
     await user.selectOptions(policy, 'delivery');
     expect(screen.getByText(help)).toBeInTheDocument();
     expect(screen.queryByText('Facturation après livraison, sur les quantités livrées, non commandées.')).toBeNull();
