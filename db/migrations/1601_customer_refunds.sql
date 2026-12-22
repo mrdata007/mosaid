@@ -887,6 +887,12 @@ $n$),
       v_res := finance._record_alert(
         p_company, p_day, 'A5_customer'$n$),
 
+    -- The weekly finance letter: what was given back to customers that week is money out, beside suppliers and expenses.
+    ('finance._compute_letter_sections(uuid,date,date,public.finance_agent_settings)', 1,
+     $o$v_out_sup_cash + v_out_sup_bank + v_out_exp_cash + v_out_exp_bank,$o$,
+     $n$v_out_sup_cash + v_out_sup_bank + v_out_exp_cash + v_out_exp_bank
+          + (SELECT coalesce(sum(f.amount_centimes), 0)::bigint FROM app._refund_lines_on(p_company, p_week_end) f WHERE f.refunded_on >= p_week_start),  -- 1601$n$),
+
     -- Bank matching ---------------------------------------------------------------------------
     ('app.bank_proposals(uuid)', 1,
      $o$    SELECT 'issued_instrument', i.id, i.amount_centimes::numeric,

@@ -17,6 +17,7 @@ import { formatDateValue } from '../../views/list/widgets';
 import { ErrorState, Loading } from '../../views/states/states';
 import { RefusalLine, Row, todayIso, useMoneyWrite } from '../comptabilite/money';
 import { grants } from '../permissions';
+import '../comptabilite/money.css';
 import './refund.css';
 
 type Options = OpOutput<typeof customerRefundsOptions>;
@@ -107,7 +108,7 @@ function RefundForm({ o, creditNoteId, w, onClose }: { o: Options; creditNoteId:
       ]}
     >
       <div className="o-money">
-        <p className="o-dialog__text">
+        <p className="o-dialog__text o-refunds__intro">
           <strong><bdi>{o.customerName}</bdi></strong><br />
           {t('refund.credit')} <strong><Money centimes={o.refundableCentimes} /></strong>
         </p>
@@ -186,7 +187,7 @@ export function CancelRefundDialog({ refund, onClose }: { refund: CustomerRefund
       ]}
     >
       <div className="o-money">
-        <p className="o-dialog__text">{place === null ? t('refund.cancel.toUnknown', { amount }) : t('refund.cancel.to', { amount, place })}</p>
+        <p className="o-dialog__text o-refunds__intro">{place === null ? t('refund.cancel.toUnknown', { amount }) : t('refund.cancel.to', { amount, place })}</p>
         <Row labelKey="ventes:refund.cancel.reason" id={`${ids}-r`}>
           <input id={`${ids}-r`} className="o-field__input" maxLength={300} placeholder={t('refund.cancel.example')} aria-invalid={(missing && reason.trim() === '') || undefined}
             value={reason} onChange={(e) => setReason(e.target.value)} />

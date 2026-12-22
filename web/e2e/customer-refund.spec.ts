@@ -82,6 +82,9 @@ async function problems(box: Locator, phone: boolean): Promise<string[]> {
   }, phone);
 }
 
+/** A refusal is written in the refusal colour, not like the rest of the window (its styles are loaded wherever it opens). */
+const inRed = (alert: Locator): Promise<boolean> => alert.evaluate((el) => getComputedStyle(el).color !== getComputedStyle(el.parentElement!).color);
+
 test.beforeEach(async ({ page }) => {
   await page.clock.setFixedTime(new Date('2026-12-02T10:00:00Z'));
 });
@@ -104,6 +107,7 @@ for (const lang of ['fr', 'ar'] as const) {
     await dlg.getByRole('button', { name: w.refund.confirm, exact: true }).click();
     await expect(dlg.getByRole('alert')).toHaveText(w.refund.invalid.box);
     await expect(dlg.getByRole('alert')).toBeInViewport();
+    expect(await inRed(dlg.getByRole('alert'))).toBe(true);
     await expect(dlg.getByRole('button', { name: w.refund.confirm, exact: true })).toBeInViewport();
     expect(await problems(dlg, isMobile)).toEqual([]);
     await dlg.getByLabel(c.money.register.register).selectOption(REFUND_BOX.id);
@@ -142,10 +146,20 @@ for (const lang of ['fr', 'ar'] as const) {
       // the cancelled one says why and has no button any more
       await expect(list.getByRole('button')).toHaveCount(1);
       for (const part of [credit, list]) expect(await problems(part, isMobile), `${width} px`).toEqual([]);
+      // the refund window opened from here, with all it has to say above its fields
+      await credit.getByRole('button', { name: w.refund.action }).click();
+      const form = page.getByRole('dialog', { name: w.refund.title });
+      await form.getByRole('button', { name: w.refund.confirm, exact: true }).click();
+      await expect(form.getByRole('alert')).toHaveText(w.refund.invalid.method);
+      expect(await inRed(form.getByRole('alert'))).toBe(true);
+      expect(await problems(form, isMobile), `${width} px`).toEqual([]);
+      await form.getByRole('button', { name: c.money.cancel, exact: true }).click();
+      await expect(form).toBeHidden();
       await list.getByRole('button').click();
       const dlg = page.getByRole('dialog');
       await dlg.getByRole('button', { name: w.refund.cancel.confirm, exact: true }).click();
       await expect(dlg.getByRole('alert')).toHaveText(w.refund.cancel.missing);
+      expect(await inRed(dlg.getByRole('alert'))).toBe(true);
       expect(await problems(dlg, isMobile), `${width} px`).toEqual([]);
       await dlg.getByRole('button', { name: w.refund.cancel.back, exact: true }).click();
     }

@@ -43,3 +43,6 @@
 }
 
 .o-refunds__cancelled { color: var(--o-color-muted); }
+
+/* What the window is about, above its fields. */
+.o-refunds__intro { margin-block-end: var(--mo-s-3); }
