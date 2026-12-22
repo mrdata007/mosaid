@@ -136,6 +136,11 @@
       padding-inline-start: 8px;
     }
 
+    /* An empty choice has no text line: without one a label beside the box aligned with the bottom of the box. */
+    :where(select:not([multiple]):not([size]):not(.o-desk-position select):has(option:checked:empty))::before {
+      content: "\200b";
+    }
+
     :where(select:not([multiple]):not([size]):not(.o-desk-position select))::picker-icon {
       content: "";
       position: absolute;

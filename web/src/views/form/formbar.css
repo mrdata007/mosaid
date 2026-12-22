@@ -77,7 +77,7 @@ fieldset.o-formbar > legend {
 
 /* choices that are whole sentences (the rules of the financial alerts) */
 .o-formbar [data-size="list"][data-long] {
-  --mo-dd-w: 20rem;
+  --mo-dd-w: 23rem;
 }
 
 .o-formbar [data-size="wide"] {

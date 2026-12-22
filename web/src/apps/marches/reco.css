@@ -459,7 +459,7 @@
 }
 
 .o-mp-reco__sort .o-field__input {
-  inline-size: var(--mo-dd-w, auto);
+  inline-size: var(--mo-dd-w-short, auto);
   max-inline-size: 100%;
   min-inline-size: 0;
 }
