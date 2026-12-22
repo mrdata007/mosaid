@@ -1512,9 +1512,13 @@ AS $function$
       FOR l IN
         SELECT x.id, x.stock_movement_id, u.id AS use_id, u.project_id AS use_project
           FROM public.receipt_lines x
-          -- 1604: a service received for a project was used at once (app.tg_site_direct_use); not undone yet
+          -- 1604: a service received for a project was used at once (app.tg_site_direct_use) and that use is not undone yet.
+          -- Outside a site store only a service is used that way, whatever the type of the item is today.
           LEFT JOIN public.stock_movements u ON u.company_id = x.company_id AND u.source_type = 'site_direct'
-                AND u.source_id = x.stock_movement_id AND app._is_service_item(x.item_id)
+                AND u.source_id = x.stock_movement_id
+                AND (app._is_service_item(x.item_id)
+                     OR EXISTS (SELECT 1 FROM public.locations lo WHERE lo.company_id = u.company_id AND lo.id = u.location_id
+                                   AND lo.kind <> 'site'))
                 AND NOT EXISTS (SELECT 1 FROM public.stock_movements rv WHERE rv.reverses_id = u.id)
          WHERE x.company_id = v_company AND x.receipt_id = r.id AND x.stock_movement_id IS NOT NULL
          ORDER BY x.position
