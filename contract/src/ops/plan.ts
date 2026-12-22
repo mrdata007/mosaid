@@ -797,6 +797,8 @@ export const PLAN_READ_OPS: readonly string[] = Object.freeze([
   // W2-E (0681): the lots of an item for the office's picker
   'usages.lots',
   'vat.rates',
+  // 1600: the accountant file's expenses sheet
+  'vat.recoverable_expenses',
   'vat.summary',
   'vault.expiring',
   'voice.status',
