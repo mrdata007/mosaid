@@ -3,6 +3,7 @@
 #   deploy/scripts/appdown-probe.sh   2 failures -> one alert, silence while down, one recovery, state reset, --test
 #   deploy/mosaid.sh rollback         refusals, --dry-run changes nothing, real path order: backup, no migrate, smoke
 #   deploy/mosaid.sh test-alert       backup path goes through check-backup with MOSAID_TEST_ALERT=1
+#   deploy/mosaid.sh smoke            fails when database JIT is on, on top of the site checks
 #   bash deploy/test/gate-alerts.sh
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -76,6 +77,8 @@ if [[ "$1 $2" == "image inspect" ]]; then
 fi
 if [[ "$1 $2" == "image ls" ]]; then echo prev-20261201T010101; echo prev-20261128T010101; echo local; exit 0; fi
 if [[ "$*" == *"/srv/deploy/backup.sh"* && -f "$STUB_DIR/backup-fails" ]]; then exit 1; fi
+if [[ "$*" == *" ps -a -q db" ]]; then [[ -z "${FAKE_JIT:-}" ]] || echo 0123456789ab; exit 0; fi
+if [[ "$*" == *"SHOW jit" ]]; then echo "${FAKE_JIT:-}"; [[ "${FAKE_JIT:-}" != *error* ]]; exit; fi
 exit 0
 EOF
 cat > "$T/smoke-ok" <<'EOF'
@@ -119,6 +122,24 @@ rm "$T/backup-fails"
 SMOKE="$T/smoke-bad" ms rollback prev-20261201T010101 >"$T/out" 2>&1; rc=$?
 [[ $rc -ne 0 ]] && ok "failed smoke exits non-zero" || ko "failed smoke exits non-zero"
 has "$T/out" "ROLLBACK-SMOKE-FAILED" "failed smoke says so"
+
+echo "smoke: database JIT"
+: > "$T/docker.log"
+FAKE_JIT=off ms smoke >"$T/out" 2>&1; rc=$?
+[[ $rc -eq 0 ]] && ok "JIT off: smoke passes" || { ko "JIT off: smoke passes ($rc)"; cat "$T/out"; }
+[[ "$(tail -n 1 "$T/out")" == *"database JIT is off"* ]] && ok "the JIT line is the last one (the deploy log keeps the end only)" || ko "the JIT line is the last one"
+has "$T/docker.log" "-U erp_api -d erp -c SHOW jit" "asked as the API's own login"
+FAKE_JIT=on ms smoke >"$T/out" 2>&1; rc=$?
+[[ $rc -ne 0 ]] && ok "JIT on: smoke fails" || ko "JIT on: smoke fails"
+has "$T/out" "FAIL  database JIT is [on]" "JIT on: says so"
+FAKE_JIT="psql: error: connection refused" ms smoke >"$T/out" 2>&1; rc=$?
+[[ $rc -ne 0 ]] && ok "database stopped or not answering: smoke fails" || ko "database stopped or not answering: smoke fails"
+has "$T/out" "connection refused" "database stopped or not answering: shows the message"
+FAKE_JIT=off SMOKE="$T/smoke-bad" ms smoke >"$T/out" 2>&1; rc=$?
+[[ $rc -ne 0 ]] && ok "failed site checks still fail with JIT off" || ko "failed site checks still fail with JIT off"
+ms smoke >"$T/out" 2>&1; rc=$?
+[[ $rc -eq 0 ]] && ok "no database on this machine: site checks only" || ko "no database on this machine ($rc)"
+has "$T/out" "skip  database JIT" "no database on this machine: says it skipped"
 
 echo "test-alert"
 : > "$T/docker.log"

@@ -312,6 +312,13 @@ Internet --443--> web (Caddy: HTTPS Let's Encrypt, en-têtes de sécurité, appl
   Si les migrations échouent, `mosaid.sh up` affiche l'état des conteneurs et les dernières lignes de
   `migrate` et `api`, et `install.sh` s'arrête avec « FAILED » (relancer après correction : sans risque).
   Testé par `deploy/scripts/localtest.sh` (étape 2b : rôle ajouté après l'installation, deux passages).
+- **JIT de Postgres coupé (2026-12-22)** : `db` démarre avec `postgres -c jit=off`. Le planificateur compte 1 000 lignes
+  pour une fonction `app.*` qui n'en renvoie qu'une, son coût estimé grandit avec le nombre de factures, et Postgres
+  compilait ~300 fonctions pour ouvrir UNE commande (4 à 17 s, 0,2 s sans). Réglé dans `docker-compose.prod.yml` et pas
+  par une migration : un réglage `ALTER DATABASE` / `ALTER ROLE` n'est pas dans nos sauvegardes, un serveur restauré
+  l'aurait perdu. `docker-compose.yml` et les bases de test font pareil. `deploy/mosaid.sh smoke` échoue si le JIT est
+  actif pour `erp_api`. **Changer un réglage de `db` recrée son conteneur** au prochain `install.sh` / `up` : volume
+  `pgdata` gardé, arrêt propre (60 s au plus), quelques secondes sans base ; l'API en place redémarre seule.
 - **Création de société / identifiants** : `sudo deploy/mosaid.sh create-company <options>` et
   `sudo deploy/mosaid.sh issue-credentials <options>` lancent `api/src/cli/create-company.ts` /
   `issue-credentials.ts` dans le service `ops` (dossier `/srv/api`), avec le `PIN_PEPPER` du serveur (la

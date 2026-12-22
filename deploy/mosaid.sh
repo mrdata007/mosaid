@@ -119,11 +119,11 @@ start_stack() {
 }
 
 # Database JIT must be off (docker-compose.prod.yml, `command` of db: why). Asked as the API's own login, so a setting put on
-# the database or on that login is seen too.
+# the database or on that login is seen too. Skipped only where there is no database container at all; a stopped one fails.
 check_jit() {
   local jit
-  if [[ -z "$("${COMPOSE[@]}" ps -q db 2>/dev/null)" ]]; then
-    echo "  skip  database JIT: the database does not run on this machine"
+  if [[ -z "$("${COMPOSE[@]}" ps -a -q db 2>/dev/null)" ]]; then
+    echo "  skip  database JIT: no database container on this machine"
     return 0
   fi
   jit="$("${COMPOSE[@]}" exec -T db psql -X -tA -h 127.0.0.1 -U erp_api -d erp -c 'SHOW jit' 2>&1 | tr -d '\r')" || true
