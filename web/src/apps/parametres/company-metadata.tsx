@@ -10,6 +10,7 @@ import { usePlan } from '../../plan/context';
 import { FilePicker } from '../../views/form/FilePicker';
 import { ErrorState } from '../../views/states/states';
 import { IndustryPicker } from '../../onboarding/IndustryPicker';
+import { CompanyLetterhead } from './company-letterhead';
 import { Field } from './ui';
 
 type PickedLogo = { id: string; file: File };
@@ -152,6 +153,7 @@ export function CompanyMetadata() {
         </fieldset>
       )}
       <CompanyMetadataFields />
+      <CompanyLetterhead />
     </>
   );
 }

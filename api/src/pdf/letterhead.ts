@@ -6,7 +6,7 @@
 // A4 portrait only. The bytes stay fixed: same content and same picture = same file.
 import { LEGAL_AR, partyOf, type PdfLang, type PdfParty } from '@erp/contract';
 import type PDFDocument from 'pdfkit';
-import { text as arText, textWidth } from './arabic.js';
+import { hasArabic, text as arText, textWidth } from './arabic.js';
 
 type Doc = InstanceType<typeof PDFDocument>;
 
@@ -83,13 +83,22 @@ function drawFooter(doc: Doc, party: PdfParty): void {
   }
 }
 
+/**
+ * Pieces of one row. In a row holding Arabic, each Latin piece is kept whole (FSI ... PDI, not drawn): else the "1" of
+ * "1 rue ..." would jump to the other side of the Arabic piece before it.
+ */
+const joined = (pieces: string[]) => {
+  const mixed = pieces.some(hasArabic);
+  return pieces.map((p) => (mixed && !hasArabic(p) ? `\u2068${p}\u2069` : p)).join('  ·  ');
+};
+
 /** Pieces side by side while they fit, never cut in the middle. */
 function pack(doc: Doc, pieces: string[], width: number): string[] {
-  const rows: string[] = [];
+  const rows: string[][] = [];
   for (const p of pieces) {
-    const joined = rows.length > 0 ? `${rows[rows.length - 1]}  ·  ${p}` : p;
-    if (rows.length > 0 && textWidth(doc, joined) <= width) rows[rows.length - 1] = joined;
-    else rows.push(p);
+    const last = rows[rows.length - 1];
+    if (last && textWidth(doc, joined([...last, p])) <= width) last.push(p);
+    else rows.push([p]);
   }
-  return rows;
+  return rows.map(joined);
 }

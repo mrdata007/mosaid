@@ -91,6 +91,12 @@ describe('documents on a letterhead', () => {
     expectOnLetterhead(await renderPdf(quote({ letterhead: jpeg, title: 'Facture', draft: true, vatBreakdown: vat }, 3)));
   });
 
+  it('Arabic footer: a French address keeps its street number beside the street', async () => {
+    const text = pdfTextLayer(await renderPdf(quote({ letterhead: await letterhead(), lang: 'ar' }, 1)));
+    expect(text).toContain('1 rue des Essais, Agadir');
+    expect(text).toMatch(/009999999000099/);
+  });
+
   it('every other paper the company hands out', async () => {
     const lh = await letterhead();
     const party = partyOf(LEGAL, 'Atelier Exemple');
