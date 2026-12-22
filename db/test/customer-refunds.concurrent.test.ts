@@ -78,13 +78,16 @@ describe.skipIf(!url)('customer refunds on two connections (real Postgres)', () 
   const pay = (inv: string | null, amount = 120000): Promise<string> =>
     val<string>(`SELECT app.record_customer_payment_once($1, $2, 'cash', $5, '2025-03-10', '{}'::jsonb, $3, $4::jsonb, NULL)::text AS v`,
       [randomUUID(), c.p.customer, box, JSON.stringify(inv ? [{ document_id: inv, amount_centimes: amount }] : []), amount]);
-  /** An invoice of 1 200 DH paid in cash, then fully credited. */
-  async function credited(): Promise<{ payment: string; credit: string; allocation: string }> {
+  /** An invoice of 1 200 DH paid in cash, in one payment or several, then fully credited. */
+  async function credited(parts = [120000]): Promise<{ payment: string; credit: string; allocation: string; payments: string[]; allocations: string[] }> {
     const inv = await invoice('2025-03-03');
-    const payment = await pay(inv);
+    const payments: string[] = [];
+    for (const part of parts) payments.push(await pay(inv, part));
     const credit = await val<string>(`SELECT app.create_credit_note($1, (SELECT jsonb_agg(jsonb_build_object('invoice_line_id', id, 'qty', 1)) FROM invoice_lines WHERE invoice_id = $1), '2025-04-05')::text AS v`, [inv]);
     await val('SELECT app.post_credit_note_once($1, $2)::text AS v', [randomUUID(), credit]);
-    return { payment, credit, allocation: await val<string>('SELECT id::text AS v FROM payment_allocations WHERE payment_id = $1', [payment]) };
+    const allocations: string[] = [];
+    for (const p of payments) allocations.push(await val<string>('SELECT id::text AS v FROM payment_allocations WHERE payment_id = $1', [p]));
+    return { payment: payments[0]!, credit, allocation: allocations[0]!, payments, allocations };
   }
   const refund = (conn: Db, credit: string | null, amount = 120000, event = randomUUID()): Promise<{ id: string }[]> =>
     conn.query(`SELECT app.record_customer_refund_once($1, $2, $3, 'cash', $4, '2025-04-10', $5, NULL, NULL)::text AS id`, [event, c.p.customer, credit, amount, box]);
@@ -153,6 +156,23 @@ describe.skipIf(!url)('customer refunds on two connections (real Postgres)', () 
     const free = await pay(null);
     expect(await inOrder((x) => undoPayment(x, free), (x) => refund(x, null))).toBe('refund_above_credit');
     expect(await count()).toBe(1);
+  });
+
+  it('two payments of one refunded invoice taken off it at the same moment: the second waits, and one of them stays', async () => {
+    const half = [60000, 60000];
+    const given = async () => {
+      const x = await credited(half);
+      await begin(c1, 'admin');
+      await refund(c1, x.credit, 60000);
+      await c1.exec('COMMIT');
+      return x;
+    };
+    const a = await given();
+    expect(await inOrder((x) => release(x, a.allocations[0]!), (x) => undoPayment(x, a.payments[1]!))).toBe('refund_linked');
+    const b = await given();
+    expect(await inOrder((x) => undoPayment(x, b.payments[0]!), (x) => release(x, b.allocations[1]!))).toBe('refund_linked');
+    const d = await given();
+    expect(await inOrder((x) => release(x, d.allocations[0]!), (x) => release(x, d.allocations[1]!))).toBe('refund_linked');
   });
 
   it('two cancellations of one refund, and a cancellation against its bank match', async () => {

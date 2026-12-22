@@ -18,8 +18,9 @@
 --    * dated from the day the credit existed to today (Morocco); a cash box never goes negative (app._post_cash);
 --    * the same credit is never used twice: a refunded part counts as used in every open amount (section 6), a payment
 --      cannot be allocated beyond what is left of it, and neither a payment nor an allocation a refund rests on can be
---      cancelled or released first (refund_linked). A cheque the bank returns is a fact and stays recordable: the customer
---      then owes the refunded money again (balance, aging and statement say so);
+--      cancelled or released first (refund_linked): what stays on the invoice must be money really received, at least as
+--      much as was given back. A cheque the bank returns is a fact and stays recordable: the customer then owes the
+--      refunded money again (balance, aging and statement say so);
 --    * never deleted: cancelled with a reason, which gives the credit and the cash back; refused while a bank statement
 --      line is matched to it (refund_matched).
 -- 3. Books, when the ledger is live, posted by the table's own trigger and refused in a locked month or closed year:
@@ -448,8 +449,12 @@ CREATE FUNCTION app.cancel_customer_refund_once(p_event uuid, p_refund_id uuid, 
 -- 4. The money a refund rests on cannot be taken away or used again (whoever writes)
 -- ---------------------------------------------------------------------------------------------
 
--- payment_allocations. INSERT: allocations + refunds never above the payment. Release: the refunded invoice must stay
--- covered without that money. A payment the bank returned (bounced) releases its allocations whatever was refunded.
+-- payment_allocations. INSERT: allocations + refunds never above the payment. Release (cancelling a payment releases too):
+-- without that money the refunded invoice must stay covered, AND what is left on it must be money really received (cleared or
+-- endorsed, net of the tax the customer withheld), at least as much as was given back. A cheque not cashed yet or tax withheld
+-- is no cover: the cash beside it would be free again, and could be given back a second time. The invoice is already locked
+-- here (app._cgi_lock_document_months, before any release): two payments freed at the same moment wait for each other.
+-- A payment the bank returned (bounced) releases its allocations whatever was refunded.
 CREATE FUNCTION app.tg_refund_allocation_guard() RETURNS trigger
   LANGUAGE plpgsql SECURITY DEFINER
   SET search_path = app, public, pg_temp
@@ -457,6 +462,8 @@ CREATE FUNCTION app.tg_refund_allocation_guard() RETURNS trigger
   DECLARE
     v_refunded bigint;
     v_amount   bigint;
+    v_gross    bigint;
+    v_received bigint;
   BEGIN
     IF NEW.direction <> 'in' THEN
       RETURN NULL;
@@ -475,16 +482,23 @@ CREATE FUNCTION app.tg_refund_allocation_guard() RETURNS trigger
       END IF;
       RETURN NULL;
     END IF;
-    IF app._refunded_live(NEW.company_id, NEW.invoice_id, NULL) > 0
-       AND EXISTS (SELECT 1 FROM public.payments p WHERE p.company_id = NEW.company_id AND p.id = NEW.payment_id AND p.status <> 'bounced')
-       AND EXISTS (
+    v_refunded := app._refunded_live(NEW.company_id, NEW.invoice_id, NULL);
+    IF v_refunded = 0 OR EXISTS (SELECT 1 FROM public.payments p
+                                  WHERE p.company_id = NEW.company_id AND p.id = NEW.payment_id AND p.status = 'bounced') THEN
+      RETURN NULL;
+    END IF;
+    SELECT coalesce(sum(coalesce((a.fiscal_evidence ->> 'gross')::bigint, a.amount_centimes)), 0),
+           coalesce(sum(a.amount_centimes) FILTER (WHERE p.status::text IN ('cleared', 'endorsed')), 0)   -- as app._refund_sources
+      INTO v_gross, v_received
+      FROM public.payment_allocations a
+      JOIN public.payments p ON p.company_id = a.company_id AND p.id = a.payment_id
+     WHERE a.company_id = NEW.company_id AND a.invoice_id = NEW.invoice_id AND a.released_at IS NULL;
+    IF v_refunded > v_received OR EXISTS (
          SELECT 1 FROM public.invoices i
           WHERE i.company_id = NEW.company_id AND i.id = NEW.invoice_id
-            AND i.ttc_centimes + app._refunded_live(i.company_id, i.id, NULL)
-                > coalesce((SELECT sum(k.ttc_centimes) FROM public.invoices k
-                             WHERE k.company_id = i.company_id AND k.corrects_invoice_id = i.id AND k.kind = 'credit_note' AND k.status = 'posted'), 0)
-                  + coalesce((SELECT sum(coalesce((a.fiscal_evidence ->> 'gross')::bigint, a.amount_centimes)) FROM public.payment_allocations a
-                               WHERE a.company_id = i.company_id AND a.invoice_id = i.id AND a.released_at IS NULL), 0)) THEN
+            AND i.ttc_centimes + v_refunded
+                > v_gross + coalesce((SELECT sum(k.ttc_centimes) FROM public.invoices k
+                                       WHERE k.company_id = i.company_id AND k.corrects_invoice_id = i.id AND k.kind = 'credit_note' AND k.status = 'posted'), 0)) THEN
       RAISE EXCEPTION 'refund_linked';
     END IF;
     RETURN NULL;

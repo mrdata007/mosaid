@@ -19,7 +19,7 @@ The migration numbers and lines below locate the calls in the installed function
 | Payment status, including received instruments | 1485:478 | Refuse | ledger-treasury, received-instrument-states |
 | Bank unlink reversing a payment | 1180:130 | Reverse on original date through the trigger | issued-bank-link |
 | Cash movement | 0305:323 | Refuse | ledger-treasury |
-| Customer refund or its cancellation | 1601:597 | Refuse. A cancellation is dated in an open month. | customer-refunds |
+| Customer refund or its cancellation | 1601:611 | Refuse. A cancellation is dated in an open month. | customer-refunds |
 | VAT withheld or cancelled | 0305:401 | Refuse | ledger-treasury |
 | Tax adjustment on supplier allocation or release | 0329:90 | Refuse | cgi-settlement |
 | VAT declaration and cash adjustment | 0329:1148, 1160 | Refuse | ledger-vat |

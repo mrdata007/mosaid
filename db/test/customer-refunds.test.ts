@@ -39,16 +39,19 @@ async function company(books = true): Promise<Co> {
 }
 
 /** A posted invoice of one service line, 20 % VAT: price and VAT excluded (100000 -> 120000 to pay). */
-async function invoice(c: Co, ht: number, on: string, qty = 1): Promise<string> {
+async function invoice(c: Co, ht: number, on: string, qty = 1, operation: string | null = null): Promise<string> {
   const id = await createInvoice(t, c.as('office'), c.p.customer, [serviceLine(ht, 'Pose', { qty })], on);
+  if (operation) await t.asUser(c.as('owner'), (q) => q(`SELECT app.set_cgi_operation('in', $1, $2)`, [id, operation]));
   await approveInvoiceText(t, c, id);
   await postInvoice(t, c.as('office'), id);
   return id;
 }
-const pay = (c: Co, method: string, amount: number, on: string, inv: string | null, instrument: object = {}): Promise<string> =>
+/** `withheld`: tax the customer kept back (RAS), so the invoice counts amount + withheld and only `amount` came in. */
+const pay = (c: Co, method: string, amount: number, on: string, inv: string | null, instrument: object = {}, withheld = 0): Promise<string> =>
   val<string>(c.as('finance'), 'SELECT app.record_customer_payment_once($1, $2, $3::app.payment_method, $4, $5::date, $6::jsonb, $7, $8::jsonb, $9)::text AS v', [
     randomUUID(), c.p.customer, method, amount, on, JSON.stringify(instrument), method === 'cash' ? c.box : null,
-    JSON.stringify(inv ? [{ document_id: inv, amount_centimes: amount }] : []), method === 'transfer' ? c.bank : null]);
+    JSON.stringify(inv ? [{ document_id: inv, amount_centimes: amount, ...(withheld ? { fiscal: { gross_centimes: amount + withheld, certificate_ref: 'RAS-1' } } : {}) }] : []),
+    method === 'transfer' ? c.bank : null]);
 async function creditNote(c: Co, inv: string, on: string, qty = 1): Promise<string> {
   const [line] = await admin<{ id: string }>('SELECT id::text FROM invoice_lines WHERE invoice_id = $1', [inv]);
   const id = await val<string>(c.as('ventes'), 'SELECT app.create_credit_note($1, $2::jsonb, $3::date)::text AS v', [inv, JSON.stringify([{ invoice_line_id: line!.id, qty }]), on]);
@@ -78,6 +81,11 @@ const setStatus = (c: Co, payment: string, status: string, on: string): Promise<
   t.asUser(c.as('finance'), (q) => q('SELECT app.set_payment_status($1, $2::app.payment_status, $3::date)', [payment, status, on]));
 const allocate = (c: Co, payment: string, inv: string, amount: number): Promise<unknown> =>
   t.asUser(c.as('finance'), (q) => q('SELECT app.allocate_payment($1, $2, $3)', [payment, inv, amount]));
+/** « Annuler le lettrage »: the payment comes off its invoice. */
+const release = (c: Co, payment: string): Promise<unknown> =>
+  t.asUser(c.as('finance'), (q) => q('SELECT app.release_allocation((SELECT id FROM payment_allocations WHERE payment_id = $1 AND released_at IS NULL))', [payment]));
+/** Money already in the box: what stops a second refund is then the credit, not an empty box. */
+const fillBox = (c: Co): Promise<unknown> => t.asUser(c.as('admin'), (q) => q(`SELECT app.post_cash_movement($1, 'opening', 500000, '2025-01-02', NULL)`, [c.box]));
 
 async function openOf(c: Co, inv: string, asOf: string | null = null) {
   const [r] = await t.asUser(c.as('finance'), (q) => q<Record<string, string>>(
@@ -344,12 +352,10 @@ describe('the money a refund rests on', () => {
     // what was given back is not an amount left to pay: no other payment goes on that invoice
     const other = await pay(c, 'cash', 5000, '2025-04-12', null);
     await expect(allocate(c, other, inv, 1)).rejects.toThrow('over_allocated');
-    const [a] = await admin<{ id: string }>('SELECT id::text FROM payment_allocations WHERE payment_id = $1', [payment]);
-    const release = () => t.asUser(c.as('finance'), (q) => q('SELECT app.release_allocation($1)', [a!.id]));
-    await expect(release()).rejects.toThrow('refund_linked');
+    await expect(release(c, payment)).rejects.toThrow('refund_linked');
     await expect(setStatus(c, payment, 'cancelled', '2025-04-20')).rejects.toThrow('refund_linked');
     await cancel(c, id);
-    await release();
+    await release(c, payment);
     expect(await options(c)).toMatchObject({ creditCentimes: 125000 });
     await expectLedgerClean(t, c.as('owner'));
   });
@@ -359,7 +365,7 @@ describe('the money a refund rests on', () => {
     const inv = await invoice(c, 100000, '2025-03-03');
     const cheque = await pay(c, 'cheque', 120000, '2025-03-10', inv, { number: 'CH-1', bank_name: 'Banque Test' });
     const credit = await creditNote(c, inv, '2025-04-05');
-    await t.asUser(c.as('admin'), (q) => q(`SELECT app.post_cash_movement($1, 'opening', 500000, '2025-01-02', NULL)`, [c.box]));
+    await fillBox(c);
     expect(await options(c, credit)).toMatchObject({ creditCentimes: 120000, refundableCentimes: 0, waitingCentimes: 120000, since: null });
     await expect(refund(c, { credit })).rejects.toThrow('refund_above_credit');
     await setStatus(c, cheque, 'cleared', '2025-04-08');
@@ -371,6 +377,71 @@ describe('the money a refund rests on', () => {
     expect(await openOf(c, inv)).toMatchObject({ credited: 120000, paid: -120000, open: 120000 });
     expect(await balance(c)).toEqual({ onAccount: 0, receivable: 120000 });
     expect((await statement(c)).closingCentimes).toBe(120000);
+    await expectLedgerClean(t, c.as('owner'));
+  });
+
+  // Found in review (#895): a cheque still in the drawer, or tax the customer kept back, passed as cover for the cash beside it.
+  // The cash given back could be freed and given back a second time.
+  it.each(['released', 'cancelled'] as const)('a cheque not cashed yet is no cover: the cash given back cannot be %s, then given back again', async (how) => {
+    const c = await company();
+    await fillBox(c);
+    const today = await val<string>(c.as('finance'), 'SELECT app.today()::text AS v');
+    const inv = await invoice(c, 100000, '2025-03-03');
+    const paid = await pay(c, 'cash', 60000, '2025-03-10', inv);
+    const cheque = await pay(c, 'cheque', 60000, '2025-03-10', inv, { number: 'CH-3', bank_name: 'Banque Test' });
+    const credit = await creditNote(c, inv, '2025-04-05');
+    expect(await options(c, credit)).toMatchObject({ creditCentimes: 120000, refundableCentimes: 60000, waitingCentimes: 60000 });
+    await refund(c, { credit, amount: 60000 });
+    const free = () => (how === 'released' ? release(c, paid) : setStatus(c, paid, 'cancelled', '2025-04-22'));
+    await expect(free()).rejects.toThrow('refund_linked');
+    await expect(refund(c, { amount: 1, on: today })).rejects.toThrow('refund_above_credit');
+    expect([await cash(c), await refunds(c)]).toEqual([500000, 1]);
+
+    // once the cheque is cashed the refund rests on its money, and the cash is free: what goes out never passes what came in
+    await setStatus(c, cheque, 'cleared', '2025-04-21');
+    await free();
+    await expect(release(c, cheque)).rejects.toThrow('refund_linked');
+    if (how === 'released') await refund(c, { amount: 60000, on: today });
+    await expect(refund(c, { amount: 1, on: today })).rejects.toThrow('refund_above_credit');
+    expect(await options(c)).toMatchObject({ creditCentimes: 0, refundableCentimes: 0, waitingCentimes: 0, openCentimes: 0 });
+    expect(await cash(c)).toBe(440000);
+    await expectLedgerClean(t, c.as('owner'));
+  });
+
+  it('the cheque beside it, on which nothing was given back, can still be taken off the invoice or cancelled', async () => {
+    for (const how of ['released', 'cancelled']) {
+      const c = await company();
+      const inv = await invoice(c, 100000, '2025-03-03');
+      const paid = await pay(c, 'cash', 60000, '2025-03-10', inv);
+      const cheque = await pay(c, 'cheque', 60000, '2025-03-10', inv, { number: 'CH-4', bank_name: 'Banque Test' });
+      await refund(c, { credit: await creditNote(c, inv, '2025-04-05'), amount: 60000 });
+      await (how === 'released' ? release(c, cheque) : setStatus(c, cheque, 'cancelled', '2025-04-20'));
+      await expect(release(c, paid)).rejects.toThrow('refund_linked');
+      expect(await openOf(c, inv)).toMatchObject({ open: 0, credit: 0 });
+      await expectLedgerClean(t, c.as('owner'));
+    }
+  });
+
+  it('tax the customer withheld is never given back, and is no cover for the cash beside it', async () => {
+    const c = await company();
+    await fillBox(c);
+    const today = await val<string>(c.as('finance'), 'SELECT app.today()::text AS v');
+    const inv = await invoice(c, 100000, '2026-03-03', 1, 'EQUIPMENT_WORKS'); // tax withheld: a rule of 2026
+    // two halves: 500 DH came in and 100 DH were withheld, so each counts 600 DH on the invoice
+    await pay(c, 'transfer', 50000, '2026-03-08', inv, {}, 10000);
+    const paid = await pay(c, 'cash', 50000, '2026-03-10', inv, {}, 10000);
+    const credit = await creditNote(c, inv, '2026-04-05');
+    expect(await options(c, credit)).toMatchObject({ creditCentimes: 120000, refundableCentimes: 100000, waitingCentimes: 20000 });
+    const id = await refund(c, { credit, amount: 60000, on: '2026-04-10' });
+    await expect(release(c, paid)).rejects.toThrow('refund_linked'); // 500 DH received would be left for 600 DH given back
+    await expect(setStatus(c, paid, 'cancelled', '2026-04-20')).rejects.toThrow('refund_linked');
+    await cancel(c, id, '2026-04-20');
+    await refund(c, { credit, amount: 50000, on: '2026-04-21' });
+    await release(c, paid);                                          // 500 DH received are left for 500 DH given back
+    await refund(c, { amount: 50000, on: today });
+    // 1 000 DH came in and went back, and not the 100 DH withheld that are still on the invoice
+    await expect(refund(c, { amount: 1, on: today })).rejects.toThrow('refund_above_credit');
+    expect(await options(c)).toMatchObject({ creditCentimes: 10000, refundableCentimes: 0, waitingCentimes: 10000 });
     await expectLedgerClean(t, c.as('owner'));
   });
 });
@@ -402,7 +473,7 @@ describe('an overpayment', () => {
 
   it('a cheque returned after its money was given back: owed again, in the balance, the aging and the next refund', async () => {
     const c = await company();
-    await t.asUser(c.as('admin'), (q) => q(`SELECT app.post_cash_movement($1, 'opening', 500000, '2025-01-02', NULL)`, [c.box]));
+    await fillBox(c);
     const cheque = await pay(c, 'cheque', 60000, '2025-03-10', null, { number: 'CH-2', bank_name: 'Banque Test' });
     await setStatus(c, cheque, 'cleared', '2025-03-12');
     const id = await refund(c, { amount: 60000, on: '2025-03-15' });
@@ -425,8 +496,7 @@ describe('an overpayment', () => {
     const c = await company(false);
     const inv = await invoice(c, 100000, '2025-03-03');
     const payment = await pay(c, 'cash', 120000, '2025-03-10', inv);
-    const [a] = await admin<{ id: string }>('SELECT id::text FROM payment_allocations WHERE payment_id = $1', [payment]);
-    await t.asUser(c.as('finance'), (q) => q('SELECT app.release_allocation($1)', [a!.id]));
+    await release(c, payment);
     const today = await val<string>(c.as('finance'), 'SELECT app.today()::text AS v');
     expect(await options(c)).toMatchObject({ refundableCentimes: 120000, since: today });
     await expect(refund(c, { on: '2025-03-20' })).rejects.toThrow('refund_before_credit');
