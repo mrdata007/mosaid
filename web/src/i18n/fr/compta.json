@@ -2289,7 +2289,7 @@
   "emis": {
     "title": "Chèques et effets émis",
     "totals": {
-      "circulation": "En circulation",
+      "circulation": "Chèques et LCN en circulation",
       "dueSoon": "À débiter sous 3 jours",
       "cashedMonth": "Encaissés ce mois",
       "noFigures": "—"

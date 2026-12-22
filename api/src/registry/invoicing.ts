@@ -19,6 +19,17 @@ import { registerOp } from '../op-registry.js';
 import { idOf, int, ok, onlyWhereSet, pageOf, snakeKeys } from '../rows.js';
 
 const col = (rows: Record<string, unknown>[], name: string): unknown => rows[0]?.[name] ?? null;
+/**
+ * What only some invoices have is sent on those alone; every other invoice answers as before (a tab still open on an
+ * older bundle parses strictly). creditNotes: an invoice with a posted credit note. withheldCentimes: a payment with VAT
+ * withheld at source. 1571 creditLeftTtcCentimes: the lines of a posted deposit. 1604 isService: the lines of a service.
+ */
+function withoutEmptyExtras(answer: unknown): unknown {
+  const invoice = answer as { creditNotes?: unknown; payments?: Record<string, unknown>[]; lines?: Record<string, unknown>[] } | null;
+  if (invoice?.creditNotes === null) delete invoice.creditNotes;
+  for (const p of invoice?.payments ?? []) if (p.withheldCentimes === null) delete p.withheldCentimes;
+  return onlyWhereSet(invoice, ['creditLeftTtcCentimes', 'isService']);
+}
 const listParams = (i: {
   filters: readonly string[];
   groupBy: string | null;
@@ -357,10 +368,21 @@ export const INVOICING_ENTRIES = [
                                FROM (SELECT l.vat_rate_bp, sum(l.ht_centimes)::bigint AS ht, sum(l.vat_centimes)::bigint AS vat
                                        FROM public.invoice_lines l WHERE l.company_id = i.company_id AND l.invoice_id = i.id
                                       GROUP BY l.vat_rate_bp) r), '[]'::json),
+                           -- the posted credit notes on this invoice: the very rows app.document_open (joined below) takes off
+                           -- openCentimes today, named (null without any: the key is then not sent)
+                           'creditNotes', (
+                             SELECT json_agg(json_build_object('creditNoteId', cn.id, 'displayNumber', cn.display_number,
+                                                               'invoiceDate', cn.invoice_date, 'ttcCentimes', cn.ttc_centimes)
+                                             ORDER BY cn.invoice_date, cn.year, cn.number, cn.id)
+                               FROM public.invoices cn
+                              WHERE cn.company_id = i.company_id AND cn.corrects_invoice_id = i.id AND cn.kind = 'credit_note'
+                                AND cn.status = 'posted' AND cn.invoice_date <= app.today()),
                            'payments', coalesce((
                              SELECT json_agg(json_build_object(
                                       'allocationId', a.id, 'paymentId', p.id, 'number', p.number, 'year', p.year, 'method', p.method,
                                       'status', p.status, 'paidOn', p.paid_on, 'amountCentimes', a.amount_centimes,
+                                      -- VAT withheld at source (0900, as customers.statement): settled beyond the cash received
+                                      'withheldCentimes', nullif(coalesce((a.fiscal_evidence->>'gross')::bigint, a.amount_centimes) - a.amount_centimes, 0),
                                       'released', a.released_at IS NOT NULL) ORDER BY p.paid_on, a.created_at, a.id)
                                FROM public.payment_allocations a
                                JOIN public.payments p ON p.company_id = a.company_id AND p.id = a.payment_id
@@ -392,7 +414,7 @@ export const INVOICING_ENTRIES = [
             FROM g`,
     params: (i) => [i.invoiceId],
     guard: { permission: 'sales.view' },
-    map: (rows) => onlyWhereSet(col(rows, 'invoice'), ['creditLeftTtcCentimes', 'isService']) as never,
+    map: (rows) => withoutEmptyExtras(col(rows, 'invoice')) as never,
   }),
 
   registerOp(invoicesCreateFromDeliveries, {

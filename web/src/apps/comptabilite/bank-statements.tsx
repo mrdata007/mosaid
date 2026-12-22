@@ -1,6 +1,6 @@
 import {
   bankAccountant, bankConfirm, bankMarkPersonal, bankMatches, bankStatementGrid, bankStatementLines,
-  bankStatementProposals, bankStatementsList, bankUndo, bankVoid, FILE_MAX_BYTES, issuedLinkBankLine, issuedList, parseMoney,
+  bankStatementProposals, bankStatementsList, bankUndo, bankVoid, FILE_MAX_BYTES, isIssuedPaper, issuedLinkBankLine, issuedList, parseMoney,
   statementAccounts, paymentsList, supplierPaymentsList, bankDepositsGet, paymentsGet, supplierPaymentsGet, type OpOutput, type OpInput,
 } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
@@ -419,7 +419,8 @@ function ManualIssuedInstrument({ lineId, accountId, debitCentimes }: { lineId: 
   const client = useApiClient();
   const session = useSession();
   const papers = useOp(issuedList, {}, { enabled: open });
-  const candidates = (papers.data ?? []).filter(
+  // only a paper written in Mosaid is linked here; a supplier payment alone is matched by the proposals of the line
+  const candidates = (papers.data ?? []).filter(isIssuedPaper).filter(
     (p) =>
       p.state === 'given' &&
       p.bankAccountId === accountId &&

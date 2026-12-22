@@ -1088,7 +1088,10 @@
       "deduction": "Acompte",
       "net": "Net à payer :",
       "gross": "Montant TTC :",
-      "netRefund": "Net à rembourser :"
+      "netRefund": "Net à rembourser :",
+      "creditNote": "Avoir {{number}} du {{date}}",
+      "inFavour": "Crédit en faveur du client :",
+      "withheld": "Retenue à la source"
     },
     "steps": {
       "draft": "Brouillon",
@@ -1118,7 +1121,8 @@
       "orders": "Bons de commande",
       "payments": "Paiements",
       "payment": "Paiement",
-      "corrects": "Facture corrigée"
+      "corrects": "Facture corrigée",
+      "creditNote": "Avoir"
     },
     "cancelConfirm": {
       "title": "Annuler la facture en brouillon de {{customer}} ?",
