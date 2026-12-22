@@ -1,11 +1,12 @@
 import { readFile } from 'node:fs/promises';
 import Fastify from 'fastify';
-import { afterAll, beforeAll, it, expect } from 'vitest';
+import { afterAll, beforeAll, describe, it, expect } from 'vitest';
 import { bankStatementPreview, bankStatementRefusal } from '@erp/contract';
 import { seedCompany } from '../../db/src/seed.js';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import { registerBankPreview } from '../src/bank/preview.js';
 import { webCookies } from '../src/http.js';
+import { statementPdf, type PdfOperation } from './fixtures-bank-pdf.js';
 import { xlsxFile } from './fixtures-imports.js';
 import { bearer, fakeSessions, poolFor } from './helpers.js';
 
@@ -81,4 +82,24 @@ it('never repeats an account number in a refusal, even one that a long text woul
     { kind: 'tooLong', line: 4, column: 'Libellé', value: 'y'.repeat(79) + '…' },
   ]);
   expect(result.body).not.toMatch(/0001234|7890123/);
+});
+describe('a statement in PDF', () => {
+  const fee: PdfOperation = { day: '05 12', label: 'FRAIS TENUE DE COMPTE', out: '45,00' };
+  it('gives the same answer as a CSV, account numbers masked, and nothing of the name and address at the top', async () => {
+    const operations: PdfOperation[] = [fee, { day: '08 12', label: 'VIR COMPTE 0001234567890123', into: '1 000,00' }, { ...fee, out: '0,00' }];
+    const result = await upload('importer', await statementPdf({ operations }));
+    expect([result.statusCode, result.headers['cache-control']]).toEqual([200, 'no-store']);
+    expect(bankStatementPreview.parse(result.json())).toMatchObject({
+      rows: [['2026-12-05', 'FRAIS TENUE DE COMPTE', '-4500', null], ['2026-12-08', 'Virement — masqué', '100000', null]],
+      skipped: [{ line: 3, kind: 'zero', text: 'FRAIS TENUE DE COMPTE' }],
+    });
+    expect(result.body).not.toMatch(/SOCIETE|EXEMPLE|0001234|2222/);
+  });
+  it('refuses with the page and the line itself, not hidden as an account number', async () => {
+    const result = await upload('importer', await statementPdf({ operations: [{ ...fee, end: 540 }] }));
+    expect([result.statusCode, result.json().code]).toEqual([400, 'invalid_input']);
+    expect(bankStatementRefusal.parse(result.json())).toEqual({
+      issues: [{ kind: 'pdfLine', line: 1, column: null, value: '0123AB 05 12 FRAIS TENUE DE COMPTE | 05 12 2026 | 45,00' }], count: 1,
+    });
+  });
 });
