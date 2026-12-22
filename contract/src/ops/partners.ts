@@ -79,6 +79,7 @@ export const CustomerListRow = Customer.extend({
  * pairs AND-ed. Search (0721, accents and case ignored): 'all' (GA-06, the default of Enter) = every word inside
  * the name, legal name, city or ICE, or the phone number (6 digits or more, written any way: +212 6…, 06…);
  * 'name' / 'city' = contains; 'phone' = the digits; 'ice' = exact. Groups: per city.
+ * exactName with the 'name' search = the whole name, as suppliers.list (the create of Mosaid IA: "Omar" is not "Omar Tazi").
  * The Checker's status is not in the list (one check per row was too costly): checks.waiting.
  */
 export const CustomersQuery = listQuery({
@@ -87,7 +88,7 @@ export const CustomersQuery = listQuery({
   searchFields: ['all', 'name', 'phone', 'city', 'ice'],
   sortFields: ['name', 'city', 'created'],
   defaultSort: { field: 'name', dir: 'asc' },
-}).extend(GroupKey);
+}).extend(GroupKey).extend({ exactName: z.boolean().optional() });
 export const customersList = defineOp({ name: 'customers.list', input: CustomersQuery, output: listPage(CustomerListRow) });
 
 /**
