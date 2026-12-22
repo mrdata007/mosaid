@@ -8,7 +8,7 @@
 // An API that does not know company.invoice_numbering yet (unknown_op): nothing is drawn, the screens are as before.
 import { companyInvoiceNumbering, companySetInvoiceStartNumber, invoicesNextNumber, meCompany, type OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
+import { useDeferredValue, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { Trans, useTranslation } from 'react-i18next';
 import { ApiFailure } from '../api/errors';
@@ -332,9 +332,8 @@ function CheckBlock({ year: asked, printed, choose }: { year?: number; printed: 
   const { t } = useTranslation('views');
   const company = useOp(meCompany, {});
   const q = useNumbering(asked);
-  // the quiet line comes after the sheet has given the focus to "Confirmer la facture"
-  const [shown, setShown] = useState(false);
-  useEffect(() => setShown(true), []);
+  // never in the first paint: the sheet gives the focus to its first control, which must stay "Confirmer la facture"
+  const shown = useDeferredValue(true, false);
   if (!company.data || !q.data || q.data.started) return null;
   const { isOwner, invoiceNumberFormat } = company.data;
   const { year, highestImported } = q.data;
