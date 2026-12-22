@@ -225,7 +225,7 @@ describe('first count screens', () => {
     await r.user.selectOptions(await screen.findByRole('combobox', { name: 'Emplacement' }), 'Dépôt principal');
     await r.user.selectOptions(screen.getByRole('combobox', { name: 'Articles' }), 'Une zone');
     await r.user.type(screen.getByRole('textbox', { name: 'Nom ou référence contient' }), 'zzz');
-    await r.user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await r.user.click(screen.getByRole('button', { name: 'Commencer le comptage' }));
     expect(await screen.findByText(/Aucun article dans cette zone/)).toBeInTheDocument();
   });
 });

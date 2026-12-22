@@ -52,12 +52,12 @@ html[data-customer] .o-list-view .o-list[data-phone-cards] .o-list__row[data-com
   inset-block-start: 0;
   inset-inline-start: 0;
 }
-.o-list[data-phone-cards] .o-list__row[data-compact] > .o-list__field[data-col]:nth-child(2) { flex: 1 1 100%; }
-.o-list[data-phone-cards] .o-list__row[data-compact] > .o-list__field[data-col]:nth-child(2):has(+ [data-lead]) {
+.o-list[data-phone-cards] .o-list__row[data-labelled][data-compact] > .o-list__field:nth-child(2) { flex: 1 1 100%; }
+.o-list[data-phone-cards] .o-list__row[data-labelled][data-compact] > .o-list__field:nth-child(2):has(+ [data-lead]) {
   flex: 1 1 0;
   min-inline-size: 45%;
 }
-.o-list[data-phone-cards] .o-list__row[data-compact] > .o-list__field[data-col]:has(> .o-list__expand) {
+.o-list[data-phone-cards] .o-list__row[data-labelled][data-compact] > .o-list__field:has(> .o-list__expand) {
   display: flex;
   flex-wrap: nowrap;
   align-items: center;
