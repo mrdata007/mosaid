@@ -142,7 +142,8 @@ describe('F13: the columns of a grouped kanban say the same words', () => {
 
   it.each([['fr', ['novembre 2026', 'Sans date de clôture']], ['ar', ['نونبر 2026', 'دون تاريخ إغلاق']]] as const)('%s: the CRM forecast by month, in its columns and its period list', async (lng, words) => {
     await setLanguage(lng, document, '');
-    open('/a/crm/prevision', [fixture(opportunitiesList, grouped([{ key: '2026-11', label: '2026-11' }, { key: null, label: null }]) as never)]);
+    // a parameter in the address: without one the shell adds g=close_month just after opening, and the period list goes away
+    open('/a/crm/prevision?view=kanban', [fixture(opportunitiesList, grouped([{ key: '2026-11', label: '2026-11' }, { key: null, label: null }]) as never)]);
     await waitFor(() => expect(columns('.o-kanban__column-title')).toEqual(words));
     expect(columns('.o-summary-controls option').slice(1)).toEqual(words.map((w) => expect.stringContaining(w)));
   });
