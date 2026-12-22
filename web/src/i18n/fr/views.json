@@ -378,7 +378,8 @@
       "guarantee": "Caution",
       "document": "Document",
       "opportunity": "Opportunité",
-      "calc_estimate": "Calcul de devis"
+      "calc_estimate": "Calcul de devis",
+      "public_contract": "Marché"
     }
   },
   "kanban": {

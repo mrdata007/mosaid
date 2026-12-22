@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { isNotImportedHeader, normHeader, resolveColumns, type HeaderSpec } from '../../src/imports/headers.js';
+import type { ImportTargetMeta } from '../../src/imports/fields.js';
+import { CUSTOMERS_IMPORT_META, SUPPLIERS_IMPORT_META } from '../../src/imports/meta-partners.js';
 import { ITEMS_IMPORT_META } from '../../src/imports/meta-stock.js';
 
 const PARTNER: readonly HeaderSpec[] = [
@@ -85,6 +87,13 @@ describe('BUG-6 dotted abbreviations and columns Mosaid does not keep', () => {
   it('isNotImportedHeader: e-mail, fax, web site; not a known field', () => {
     for (const h of ['Adresse e-mail', 'E-mail', 'Courriel', 'FAX', 'Site web', 'البريد الإلكتروني']) expect(isNotImportedHeader(h), h).toBe(true);
     for (const h of ['Nom', 'Adresse', 'Téléphone', '']) expect(isNotImportedHeader(h), h).toBe(false);
+  });
+  it('2026-12-22: a customers file keeps its e-mail column, however it is titled; suppliers have no field for it', () => {
+    const specs = (meta: ImportTargetMeta): HeaderSpec[] => meta.fields.map((f) => ({ key: f.key, aliases: [f.labelFr, ...(f.labelAr ? [f.labelAr] : []), ...f.aliases] }));
+    for (const h of ['E-mail', 'email', 'Mail', 'Adresse e-mail', 'Adresse email', 'Adresse mail', 'Adresse électronique', 'Courriel', 'البريد الإلكتروني']) {
+      expect(resolveColumns(['Nom', 'Adresse', h], specs(CUSTOMERS_IMPORT_META)), h).toEqual({ index: { name: 0, address: 1, email: 2 }, missing: [], unused: [] });
+      expect(resolveColumns(['Nom', 'Adresse', h], specs(SUPPLIERS_IMPORT_META)).unused, h).toEqual([h]);
+    }
   });
 });
 

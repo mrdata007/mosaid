@@ -110,8 +110,20 @@ it('explains parser refusals in Arabic and gives both readings of an ambiguous s
   expect(ambiguous).toContain('إذا كنت تقصد مبلغاً عشرياً فقرّبه إلى منزلتين واكتب مثلاً 1,23');
   expect(salePriceMessage(12.345)).toContain('قرّب المبلغ إلى منزلتين عشريتين على الأكثر، مثلاً 12,35');
   for (const reason of ['not_a_number', 'ambiguous_amount', 'more_than_2_decimals', 'too_large',
-    'not_a_date', 'ice_format', 'too_long', 'negative']) {
+    'not_a_date', 'ice_format', 'too_long', 'negative', 'email_format', 'email_several']) {
     expect(price(reason)).not.toBe(price('unknown'));
     expect(price(reason)).not.toContain(reason);
+  }
+});
+
+it('a refused e-mail says why in both languages, naming the column', () => {
+  const p = (reason: string) => ({ field: 'E-mail', value: 'contact@atlas', reason });
+  expect(importMessage('invalid_value', p('email_format'))).toBe('E-mail : valeur illisible (contact@atlas) — adresse e-mail incorrecte (exemple : contact@example.com)');
+  expect(importMessage('invalid_value', p('email_several'))).toBe('E-mail : valeur illisible (contact@atlas) — une seule adresse e-mail par client');
+  for (const reason of ['email_format', 'email_several']) {
+    const ar = importMessage('invalid_value', p(reason), 'ar');
+    expect(ar).toContain('البريد الإلكتروني');
+    expect(ar).not.toContain('E-mail');
+    expect(ar).not.toContain(reason);
   }
 });
