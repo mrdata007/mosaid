@@ -388,7 +388,7 @@ export const INVOICING_ENTRIES = [
                                FROM public.payment_allocations a
                                JOIN public.payments p ON p.company_id = a.company_id AND p.id = a.payment_id
                               WHERE a.company_id = i.company_id AND a.invoice_id = i.id), '[]'::json),
-                           -- 1601: given back to the customer out of this invoice's credit (RLS: payments.view; null without any)
+                           -- 1601: given back to the customer out of this invoice's credit (RLS: payments.view, null without any)
                            'refunds', (
                              SELECT json_agg(json_build_object('refundId', f.id, 'number', f.year::text || '/' || lpad(f.number::text, greatest(4, length(f.number::text)), '0'),
                                                                'refundedOn', f.refunded_on, 'amountCentimes', x.amt) ORDER BY f.refunded_on, f.year, f.number)
