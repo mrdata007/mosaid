@@ -302,6 +302,10 @@ describe('cancelling a refund', () => {
     expect(s.lines.slice(-2).map((l) => [l.date, l.kind, l.number, l.balanceCentimes])).toEqual([
       ['2025-04-10', 'refund', '2025/0001', 0], ['2025-04-20', 'refund_cancelled', '2025/0001', -120000]]);
     expect((await entries(id))[1]).toBe('cancel 2025-04-20 CS: Cr 3421 120000 customer, Dr 5161 120000 box');
+    // a period lists what was given back in it and what came back in it (the accountant's sheet: one row per movement)
+    const listed = async (from: string, to: string) => (await t.asUser(c.as('finance'), (q) => q<{ number: string }>(
+      'SELECT number FROM app.customer_refunds_rows(NULL, NULL, $1::date, $2::date, 50, 0)', [from, to]))).map((r) => r.number);
+    expect([await listed('2025-04-10', '2025-04-10'), await listed('2025-04-11', '2025-04-19'), await listed('2025-04-20', '2025-04-30')]).toEqual([['2025/0001'], [], ['2025/0001']]);
     await expect(cancel(c, id)).rejects.toThrow('already_decided');
     await expectLedgerClean(t, c.as('owner'));
     await expect(refund(c, { credit, on: '2025-04-19' })).rejects.toThrow('refund_before_credit'); // still out of the box that day

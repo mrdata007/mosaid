@@ -145,6 +145,8 @@ describe('a company\'s chart', () => {
       '1320_pin_reduction.sql',
       // 1593 revokes the 1165 bodies (record_supplier_payment, 10 arguments) behind the 1320 PIN gates: applied after them.
       '1593_pin_gated_money_bodies.sql',
+      // 1601 (customer refunds) patches 1320's app.pin_threshold: applied after it.
+      '1601_customer_refunds.sql',
     ];
     let previous: TestDb | undefined;
     try {

@@ -19,6 +19,7 @@ The migration numbers and lines below locate the calls in the installed function
 | Payment status, including received instruments | 1485:478 | Refuse | ledger-treasury, received-instrument-states |
 | Bank unlink reversing a payment | 1180:130 | Reverse on original date through the trigger | issued-bank-link |
 | Cash movement | 0305:323 | Refuse | ledger-treasury |
+| Customer refund or its cancellation | 1601:592 | Refuse. A cancellation is dated in an open month. | customer-refunds |
 | VAT withheld or cancelled | 0305:401 | Refuse | ledger-treasury |
 | Tax adjustment on supplier allocation or release | 0329:90 | Refuse | cgi-settlement |
 | VAT declaration and cash adjustment | 0329:1148, 1160 | Refuse | ledger-vat |
@@ -53,4 +54,4 @@ npm --prefix db test -- test/cgi-settlement.test.ts test/payroll-occasional.test
 npm --prefix db test -- test/ledger-periods.test.ts test/ledger-periods.concurrent.test.ts test/ledger-vat.test.ts
 ```
 
-Run on isolated PGlite and PostgreSQL 16 test databases. The catalogue test checks the installed trigger, the two writers and the 35 posting calls and 10 reversal calls in 30 functions. It counts direct calls after function replacement and renaming. Review any dynamic SQL separately and add a business test when introducing a new path.
+Run on isolated PGlite and PostgreSQL 16 test databases. The catalogue test checks the installed trigger, the two writers and the 36 posting calls and 10 reversal calls in 31 functions. It counts direct calls after function replacement and renaming. Review any dynamic SQL separately and add a business test when introducing a new path.

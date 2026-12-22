@@ -1020,7 +1020,9 @@ CREATE FUNCTION app.customer_refunds_rows(p_customer_id uuid, p_credit_note_id u
         LEFT JOIN public.bank_accounts b ON b.company_id = c AND b.id = r.bank_account_id
        WHERE r.company_id = c
          AND (p_customer_id IS NULL OR r.customer_id = p_customer_id)
-         AND (p_from IS NULL OR r.refunded_on >= p_from) AND (p_to IS NULL OR r.refunded_on <= p_to)
+         -- of a period: the refunds made in it, and those cancelled in it (the money came back that day)
+         AND (r.refunded_on BETWEEN coalesce(p_from, '-infinity'::date) AND coalesce(p_to, 'infinity'::date)
+              OR r.cancelled_on BETWEEN coalesce(p_from, '-infinity'::date) AND coalesce(p_to, 'infinity'::date))
          AND (p_credit_note_id IS NULL OR r.credit_note_id = p_credit_note_id
               OR EXISTS (SELECT 1 FROM public.customer_refund_lines l
                           JOIN public.invoices n ON n.company_id = c AND n.id = p_credit_note_id AND n.corrects_invoice_id = l.invoice_id

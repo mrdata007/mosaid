@@ -56,7 +56,10 @@ export const customerRefundsOptions = defineOp({
   }),
 });
 
-/** payments.view. Refunds newest first: of a customer, of a credit note (every refund of the invoice it corrects), of a period. */
+/**
+ * payments.view. Refunds newest first: of a customer, of a credit note (every refund of the invoice it corrects), of a period
+ * (made in it, or cancelled in it: the money came back that day).
+ */
 export const customerRefundsList = defineOp({
   name: 'customer_refunds.list',
   input: z.strictObject({

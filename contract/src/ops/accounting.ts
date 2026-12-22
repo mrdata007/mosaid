@@ -18,7 +18,7 @@ export const PaymentRow = z.strictObject({
   amountCentimes: z.number().int(),
   /** Sum of the allocations still in force. */
   allocatedCentimes: z.number().int(),
-  /** 1601, customer payments: the part given back to the customer (live refunds): not free to allocate any more. */
+  /** 1601, customer payments: the part given back to the customer (live refunds), not free to allocate any more. Absent when none. */
   refundedCentimes: z.number().int().optional(),
   paidOn: IsoDate,
   dueDate: IsoDate.nullable(),

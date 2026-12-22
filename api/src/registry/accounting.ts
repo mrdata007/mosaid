@@ -38,6 +38,15 @@ const listParams = (i: LQ) => [
   i.groupKey !== null, i.groupKey?.value ?? null,
 ];
 
+/**
+ * 1601: a customer payment carries refundedCentimes only when part of it was given back. The web client reads answers
+ * strictly: a tab opened before the release would fail on a key it does not know, so nearly every row stays as it was.
+ */
+const onlyRefunded = (payment: { refundedCentimes?: number } | null) => {
+  if (payment && !payment.refundedCentimes) delete payment.refundedCentimes;
+  return payment;
+};
+
 const agingMap = (rows: Record<string, unknown>[]) =>
   rows.map((r) => ({
     partnerId: str(r.partner_id),
@@ -201,7 +210,10 @@ export const ACCOUNTING_ENTRIES = [
             FROM g`,
     params: listParams,
     guard: { permission: 'payments.view' },
-    map: pageOf,
+    map: (rows) => {
+      for (const r of arr(rows[0]?.list)) onlyRefunded(r as { refundedCentimes?: number });
+      return pageOf(rows);
+    },
   }),
 
   registerOp(supplierPaymentsList, {
@@ -290,7 +302,7 @@ export const ACCOUNTING_ENTRIES = [
             FROM g`,
     params: (i) => [i.paymentId],
     guard: { permission: 'payments.view' },
-    map: (rows) => col(rows, 'payment') as never,
+    map: (rows) => onlyRefunded(col(rows, 'payment') as { refundedCentimes?: number } | null) as never,
   }),
 
   registerOp(supplierPaymentsGet, {
