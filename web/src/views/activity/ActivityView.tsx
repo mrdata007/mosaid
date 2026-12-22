@@ -74,7 +74,7 @@ function ActivityScreen({ def }: { def: ActivityViewDef }) {
       // wide screens: the table, sideways inside its own box when the types need more room, the record's name kept in view
       // (styles/table-fit.css); phone: a block per record, a line per planned activity (customer-layout.css, data-mobile-rows).
       // Those blocks are not table boxes: the roles keep the table for screen readers.
-      <div className="mo-tfit" data-sticky-first="" tabIndex={0} role="region" aria-label={t('activityView.mine')}>
+      <div className="mo-tfit" data-sticky-first="" tabIndex={0} role="region" aria-label={t('list.activity')}>
         <table className="o-activity" role="table" data-mobile-rows="activity">
           <thead role="rowgroup">
             <tr role="row">

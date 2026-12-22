@@ -339,6 +339,8 @@ describe('activity view (W14)', () => {
       expect((await screen.findByText('مقاولة الأطلس')).tagName).toBe('BDI');
       // no name from the server (a record this person may not open): its type, not a dash
       expect(screen.getByRole('button', { name: lang === 'ar' ? 'عرض أثمان' : 'Devis' })).toBeInTheDocument();
+      // the box that scrolls has a short name of its own, not the sentence written under it (a screen reader said it twice)
+      expect(screen.getByRole('region', { name: lang === 'ar' ? 'الأنشطة' : 'Activités' })).toContainElement(screen.getByRole('table'));
       const table = screen.getByRole('table');
       const heads = within(table).getAllByRole('columnheader').slice(1).map((h) => h.textContent);
       expect(heads).toHaveLength(DEMO_ACTIVITY_TYPES.length);
