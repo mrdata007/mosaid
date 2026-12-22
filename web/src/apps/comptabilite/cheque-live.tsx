@@ -2,6 +2,7 @@ import {
   FileUploadAnswer,
   instrumentBooksGet,
   instrumentsRejectionReasons,
+  isIssuedPaper,
   issuedBankLineCandidates,
   issuedGet,
   issuedLinkBankLine,
@@ -47,7 +48,7 @@ export function LiveChequePrint({ bookId, kind, profile }: { bookId: string; kin
   const [open, setOpen] = useState(false), [selected, setSelected] = useState('');
   const papers = useOp(issuedList, {}, { enabled: open });
   const book = useOp(instrumentBooksGet, { id: bookId }, { enabled: open && !!bookId });
-  const choices = papers.data?.filter(p => p.bookId === bookId) ?? [];
+  const choices = papers.data?.filter(isIssuedPaper).filter(p => p.bookId === bookId) ?? [];
   const paper = choices.find(p => p.id === selected) ?? choices[0];
   const history = useQuery({ queryKey: ['issued.print-history', paper?.id], enabled: open && !!paper, retry: false,
     queryFn: () => client.route(() => session.transport.post(prefix + 'history', { id: paper!.id }), PrintHistory) });

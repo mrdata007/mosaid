@@ -856,11 +856,12 @@ const SMART_ICONS: Record<SmartButton['icon'], (p: { className?: string }) => Re
   swap: SwapIcon,
 };
 
-/** A smart button (catalogue V-03 / V-11): icon, label, then the count or a second label; stubs and inert ones do nothing. */
+/** A smart button (catalogue V-03 / V-11): icon, label, then the count (or the document's number) or a second label; stubs and inert ones do nothing. */
 function SmartButtonView({ b, menu = false, onDocuments }: { b: SmartButton; menu?: boolean; onDocuments?: () => void }) {
   const label = useLabel();
   const Icon = SMART_ICONS[b.icon];
   const location = useLocation();
+  const value = b.number ?? b.count;
   if (b.to && !menu)
     return (
       // the opened record's breadcrumb leads back here
@@ -868,7 +869,7 @@ function SmartButtonView({ b, menu = false, onDocuments }: { b: SmartButton; men
         <Icon className="o-smart__icon" />
         <span className="o-smart__text">
           <span className="o-smart__label">{label(b.labelKey)}</span>
-          {b.count !== null && <span className="o-smart__value">{b.count}</span>}
+          {value !== null && <span className="o-smart__value">{value}</span>}
         </span>
       </Link>
     );
@@ -878,7 +879,7 @@ function SmartButtonView({ b, menu = false, onDocuments }: { b: SmartButton; men
       <Icon className="o-smart__icon" />
       <span className="o-smart__text">
         <span className="o-smart__label">{label(b.labelKey)}</span>
-        {b.label2Key ? <span className="o-smart__label">{label(b.label2Key)}</span> : b.count !== null && <span className="o-smart__value">{b.count}</span>}
+        {b.label2Key ? <span className="o-smart__label">{label(b.label2Key)}</span> : value !== null && <span className="o-smart__value">{value}</span>}
       </span>
     </button>
   );

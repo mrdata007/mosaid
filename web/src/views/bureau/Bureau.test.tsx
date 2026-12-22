@@ -97,6 +97,21 @@ describe('Bureau', () => {
     expect(readFileSync(resolve(__dirname, 'bureau.css'), 'utf8')).toMatch(/\.o-totals__keep\s*\{\s*white-space:\s*nowrap;/);
   });
 
+  it('a credit note row is marked wide; on a phone, what comes off Net à payer is under it, not between it and the deposit', () => {
+    const rows = [
+      { name: 'Montant TTC :', centimes: 1200000 }, { name: 'Acompte FA-2026-0013 du 01/12/2026', centimes: -360000, keep: 'FA-2026-0013', deduction: true }, { name: 'Net à payer :', centimes: 840000, big: true },
+      { name: 'Avoir AV-2026-0001 du 16/12/2026', centimes: -120000, keep: 'AV-2026-0001', wide: true }, { name: 'Montant dû :', centimes: 720000, due: true },
+    ];
+    const { container } = render(<DocumentFrame rows={rows}><article /></DocumentFrame>);
+    const wide = container.querySelectorAll('.o-totals__row[data-wide]');
+    expect([...wide].map((x) => x.textContent)).toEqual([expect.stringMatching(/^Avoir AV-2026-0001 du 16\/12\/2026-1\s200,00\sDH$/)]);
+    expect(wide[0]!.querySelector('.o-totals__keep')!.textContent).toBe('AV-2026-0001');
+    // the order itself is checked in a real browser (e2e/facture-avoirs.spec.ts); here, that the rules are still written
+    const css = readFileSync(resolve(__dirname, 'bureau.css'), 'utf8');
+    expect(css).toMatch(/:has\(\.o-totals__row\[data-deduction\]\) \.o-totals__row\[data-big\] ~ \.o-totals__row\s*\{\s*order:\s*2;/);
+    expect(css).toMatch(/\.o-totals__row\[data-wide\]\s*\{\s*grid-column:\s*1 \/ -1;/);
+  });
+
   it('B03: an amount still to pay is marked so the folded phone bar pins it instead of the total', () => {
     const rows = (open: number) => [{ name: 'Total :', centimes: 1704000, big: true }, { name: 'Montant dû :', centimes: open, due: true }];
     const { rerender } = render(<DocumentFrame rows={rows(704000)}><article /></DocumentFrame>);
