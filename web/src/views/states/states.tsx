@@ -1,7 +1,8 @@
 // The four states every screen has (plan W6): loading skeleton, empty, error + retry, success toast.
 import { Component, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ErrorInfo, type ReactNode } from 'react';
-import { useTranslation } from 'react-i18next';
-import { ApiFailure, type FailureCode } from '../../api/errors';
+import { getI18n, useTranslation } from 'react-i18next';
+import { ApiFailure } from '../../api/errors';
+import type views from '../../i18n/fr/views.json';
 import { Shape } from '../../mosaid/Shape';
 import { readOnlyKey, usePlan } from '../../plan/context';
 import { CloseIcon } from '../icons-shell';
@@ -48,31 +49,20 @@ export function Empty({ title, help, action, secondary, icon }: { title?: string
 
 /**
  * Refusals any screen can meet, said with their reason: the person has something to correct, and "Réessayez" alone never helped.
- * Each sentence must stay true on every screen; one that can say it more precisely keeps its own words (a form: saveErrorKeys,
+ * The sentences are views:refusals, one per refusal code: they load with the screens, not in the first load, which has nothing to
+ * refuse. Each must stay true on every screen; one that can say it more precisely keeps its own words (a form: saveErrorKeys,
  * errorKeys), which win.
  */
-const REFUSALS = {
-  duplicate_partner: 'errors.duplicatePartner',
-  invalid_ice: 'errors.invalidIce',
-  empty_document: 'errors.emptyDocument',
-  invalid_rate: 'errors.invalidRate',
-  invalid_quantity: 'errors.invalidQuantity',
-  invalid_amount: 'errors.invalidAmount',
-  totals_mismatch: 'errors.totalsMismatch',
-  no_conversion: 'errors.noConversion',
-  price_basis_changed: 'errors.priceBasisChanged',
-  project_closed: 'errors.projectClosed',
-  value_changed: 'errors.valueChanged',
-  already_decided: 'errors.alreadyDecided',
-  invalid_transition: 'errors.invalidTransition',
-} as const satisfies Partial<Record<FailureCode, string>>;
+type RefusalKey = `views:refusals.${keyof typeof views.refusals}`;
 
 /** The reason of a refusal the person can correct; undefined for every other failure (no connection, no right, a server error). */
-function refusalKey(e: unknown) {
-  return e instanceof ApiFailure && e.code in REFUSALS ? REFUSALS[e.code as keyof typeof REFUSALS] : undefined;
+function refusalKey(e: unknown): RefusalKey | undefined {
+  if (!(e instanceof ApiFailure)) return undefined;
+  const key = `views:refusals.${e.code}`;
+  return getI18n().exists(key) ? (key as RefusalKey) : undefined;
 }
 
-type ErrorKey = 'errors.timeout' | 'errors.cancelled' | 'errors.network' | 'errors.packOff' | 'errors.planLocked' | 'errors.planUpgrade' | 'errors.creditHold' | 'errors.forbidden' | 'errors.notFound' | 'errors.busy' | 'errors.recoveryNumberingHold' | 'errors.generic' | NonNullable<ReturnType<typeof refusalKey>>;
+type ErrorKey = 'errors.timeout' | 'errors.cancelled' | 'errors.network' | 'errors.packOff' | 'errors.planLocked' | 'errors.planUpgrade' | 'errors.creditHold' | 'errors.forbidden' | 'errors.notFound' | 'errors.busy' | 'errors.recoveryNumberingHold' | 'errors.generic' | RefusalKey;
 
 export function errorKey(e: unknown): ErrorKey {
   if (!(e instanceof ApiFailure)) return 'errors.generic';
@@ -106,7 +96,8 @@ export function useFailureReason(error: unknown): string | null {
   if (error instanceof ApiFailure && error.code === 'account_read_only') return t(readOnlyKey(plan), { ns: 'plan' });
   if (error instanceof ApiFailure && error.code === 'account_blocked') return t('blocked.title', { ns: 'plan' });
   const key = errorKey(error);
-  return key === 'errors.generic' ? null : t(key);
+  // typed as one of the default catalogue's keys: a refusal's names its own catalogue
+  return key === 'errors.generic' ? null : t(key as 'errors.notFound');
 }
 
 /**

@@ -5,7 +5,9 @@ import { afterEach, describe, expect, it, onTestFinished, vi } from 'vitest';
 import { ApiFailure, type FailureCode } from '../../../api/errors';
 import { i18n, setLanguage } from '../../../i18n';
 import ar from '../../../i18n/ar/common.json';
+import arViews from '../../../i18n/ar/views.json';
 import fr from '../../../i18n/fr/common.json';
+import frViews from '../../../i18n/fr/views.json';
 import { errorKey, ErrorState } from '../states';
 
 const REASONS: [FailureCode, RegExp, RegExp][] = [
@@ -41,8 +43,20 @@ describe('a refusal is said with its reason', () => {
     expect(screen.getByRole('alert')).not.toHaveTextContent(ar.errors.generic);
   });
 
-  it('the Arabic sentences are written with Western digits', () => {
-    for (const [code] of REASONS) expect(i18n.t(errorKey(refusal(code)), { lng: 'ar' })).not.toMatch(/[٠-٩۰-۹]/);
+  it('every sentence of the catalogue is a refusal tested above, in both languages; the Arabic ones have Western digits', () => {
+    const codes = REASONS.map(([code]) => code).sort();
+    expect(Object.keys(frViews.refusals).sort()).toEqual(codes);
+    expect(Object.keys(arViews.refusals).sort()).toEqual(codes);
+    expect(Object.values(arViews.refusals).join(' ')).not.toMatch(/[٠-٩۰-۹]/);
+  });
+
+  it('before the screens and their catalogue are loaded, a refusal keeps the general sentence, never a raw key', () => {
+    i18n.removeResourceBundle('fr', 'views');
+    onTestFinished(() => void i18n.addResourceBundle('fr', 'views', frViews, true, true));
+    expect(errorKey(refusal('empty_document', 400))).toBe('errors.generic');
+    render(<ErrorState error={refusal('empty_document', 400)} />);
+    expect(screen.getByRole('alert')).toHaveTextContent(fr.errors.generic);
+    expect(shape()).toBe('danger');
   });
 
   it('busy (nothing was written) asks to wait, whatever its status', () => {

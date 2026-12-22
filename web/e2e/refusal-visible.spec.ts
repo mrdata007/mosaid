@@ -70,7 +70,7 @@ for (const lang of ['fr', 'ar'] as const) {
 
   test(`Confirmer refused from the end of a long quote opened from its list · ${lang}`, async ({ page }) => {
     // the list holds this one quote (the default list has its own, which this server could not open)
-    const list = quotesFixture([long]);
+    const list = quotesFixture([{ ...long, activityState: 'none' }]);
     await mockApi(page, { ops: [failure(quotesConfirm, 409, 'project_closed'), list, ...defaultOps({ sales: salesServer([long]) }).filter((e) => e.op !== list.op)] });
     await page.goto(`/a/ventes/devis?lang=${lang}`);
     await page.getByText(quote.customerName).first().click();
