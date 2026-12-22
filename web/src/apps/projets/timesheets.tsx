@@ -141,6 +141,8 @@ const lineList = (
     selectionSummary: rows => formatMinutes(rows.reduce((total, r) => total + r.minutes, 0)),
     phoneOrder: ['employee', 'hours', 'project', 'task', 'date', 'overlap', 'cost', 'status'],
     search: { ...LINE_SEARCH, defaultFilters },
+    // a day as in the date column (the server sends "2026-11-16")
+    groupLabel: (by, key, label) => (by === 'work_date' && key ? formatDateValue(key) : label),
     sortFields: ['work_date', 'employee', 'minutes', 'created'],
     defaultSort: { field: 'work_date', dir: 'desc' },
     pageSize: LIST_LIMIT,

@@ -17,6 +17,7 @@ import { grants } from '../../apps/permissions';
 import { useLabel, usePermissions, type ViewProps } from '../../shell/context';
 import { bureauView } from '../bureau/Bureau';
 import { ActivityClock } from '../list/ActivityClock';
+import { groupLabel, useShownGroupBy } from '../list/group-label';
 import { BuildingIcon, CaretDownIcon, InvoiceIcon, PersonIcon, PictureIcon, SalesIcon, StarIcon } from '../icons';
 import { Pager } from '../Pager';
 import { ProgressBar } from '../ProgressBar';
@@ -241,6 +242,7 @@ function KanbanScreen({ def }: { def: AnyKanban }) {
   const createNeeds = list.createNeeds ?? formNeeds ?? [];
   const canCreate = !list.noCreate && !list.createStub && grants(granted, createNeeds);
   const { t } = useTranslation('views');
+  const label = useLabel();
   const forecast = list.key === 'crm.prevision' && !a.state.groupBy.length;
   const [period, setPeriod] = useState('');
   const query = toListQuery(list.search, forecast ? { ...a.state, groupBy: ['close_month'] } : a.state, list);
@@ -252,6 +254,13 @@ function KanbanScreen({ def }: { def: AnyKanban }) {
   const current = periods.find(g => (g.key ?? 'undated') === period);
   const groups = current ? [current] : page?.groups ?? [];
   const horizon = groups.reduce((sum, g) => sum + (g.htCentimes ?? 0), 0);
+  const shownGroupBy = useShownGroupBy(query.groupBy, q);
+  // some groups come as codes (status, month): the kanban's own words, else those of its list
+  const groupName = (g: Page['groups'][number]): string => {
+    if (shownGroupBy === 'close_month' && g.key == null) return t('undated');
+    const key = shownGroupBy && def.groupLabelKey?.(shownGroupBy, g.key);
+    return key ? label(key) : (groupLabel(list, shownGroupBy, g) ?? t('list.noGroup'));
+  };
   const open =(rows: unknown[]) => (id: string) => a.openRecord(id, rows.map((r) => list.rowId(r as never)));
 
   let body;
@@ -262,7 +271,7 @@ function KanbanScreen({ def }: { def: AnyKanban }) {
     body = (
       <div className="o-kanban o-kanban--grouped" aria-busy={q.isPlaceholderData || undefined}>
         {groups.map((g) => (
-          <GroupColumn key={g.key ?? ''} def={def} query={query} group={g} canCreate={canCreate} />
+          <GroupColumn key={g.key ?? ''} def={def} query={query} group={g} name={groupName(g)} canCreate={canCreate} />
         ))}
       </div>
     );
@@ -289,7 +298,7 @@ function KanbanScreen({ def }: { def: AnyKanban }) {
       {periods.length > 0 && <div className="o-summary-controls">
         <label>{t('closePeriod')} <select className="o-field__input" value={current ? period : ''} onChange={e => setPeriod(e.target.value)}>
           <option value="">{t('allPeriods')}</option>
-          {periods.map(g => <option key={g.key ?? 'undated'} value={g.key ?? 'undated'}>{t('numberedOption', { label: g.key == null ? t('undated') : g.label || g.key, n: g.count })}</option>)}
+          {periods.map(g => <option key={g.key ?? 'undated'} value={g.key ?? 'undated'}>{t('numberedOption', { label: groupName(g), n: g.count })}</option>)}
         </select></label>
         {groups.every(g => g.htCentimes != null) && Number.isSafeInteger(horizon) && <strong>{t('revenueTotal')} <Money centimes={horizon} /></strong>}
       </div>}
@@ -304,18 +313,14 @@ function KanbanScreen({ def }: { def: AnyKanban }) {
  * One column of a grouped kanban: its cards come from the same query with the group's key, one page of the
  * list's size at a time; "Charger plus" asks for the next page of that column (its own offset).
  */
-function GroupColumn({ def, query, group, canCreate }: { def: AnyKanban; query: object; group: Page['groups'][number]; canCreate: boolean }) {
+function GroupColumn({ def, query, group, name, canCreate }: { def: AnyKanban; query: object; group: Page['groups'][number]; name: string; canCreate: boolean }) {
   const { t } = useTranslation('views');
-  const label = useLabel();
   const a = useAction();
   const list = def.list;
   const [pages, setPages] = useState(1);
   const [ids, setIds] = useState<Record<number, string[]>>({});
   // GA-11: a folded column asks nothing until opened
   const [unfolded, setUnfolded] = useState(!def.foldedGroups);
-  // some groups come as codes (status): the definition names them
-  const key = def.groupLabelKey?.((query as { groupBy: string }).groupBy, group.key);
-  const name = def.list.key === 'crm.prevision' && group.key == null ? t('undated') : key ? label(key) : (group.label ?? t('list.noGroup'));
   const offsets = Array.from({ length: pages }, (_, i) => i * list.pageSize);
   const loaded = Object.values(ids).reduce((n, x) => n + x.length, 0);
   const allIds = offsets.flatMap((o) => ids[o] ?? []);
