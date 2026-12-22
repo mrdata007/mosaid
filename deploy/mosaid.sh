@@ -101,6 +101,15 @@ ensure_roles() {
     "${COMPOSE[@]}" exec -T db sh -c 'psql -X -q -h 127.0.0.1 -U postgres -d erp -v ON_ERROR_STOP=1 -v portal_password="$ERP_PORTAL_PASSWORD" -f -' < "$HERE/portal-login.sql"
   fi
 }
+# Jobs and commands never start, stop or replace the database (docker-compose.prod.yml, `ops`: why). They only wait for it, 90 s
+# at most: `ensure_roles` may be replacing it right now (up to 60 s to stop). Then they run anyway and report their own failure.
+wait_db() {
+  local n=0
+  until "${COMPOSE[@]}" exec -T db pg_isready -h 127.0.0.1 -U postgres -d erp -q </dev/null >/dev/null 2>&1; do
+    n=$((n + 1)); [[ $n -lt 45 ]] || { echo "warning: the database has not answered for 90 s (deploy/mosaid.sh ps)" >&2; return 0; }
+    sleep 2
+  done
+}
 # roles, then the migrations + everything else. When the stack does not come up, show why (the
 # `migrate` one-shot's own error is what the operator needs, not compose's one-line summary).
 start_stack() {
@@ -126,9 +135,10 @@ check_jit() {
     echo "  skip  database JIT: no database container on this machine"
     return 0
   fi
-  jit="$("${COMPOSE[@]}" exec -T db psql -X -tA -h 127.0.0.1 -U erp_api -d erp -c 'SHOW jit' 2>&1 | tr -d '\r')" || true
+  # Only the answer (stdout) is compared: compose may print warnings on stderr, which go to the log as they are.
+  jit="$("${COMPOSE[@]}" exec -T db psql -X -tA -h 127.0.0.1 -U erp_api -d erp -c 'SHOW jit' | tr -d '\r')" || true
   if [[ "$jit" == off ]]; then echo "  ok    database JIT is off for the API's login"; return 0; fi
-  echo "  FAIL  database JIT is [$jit] for the API's login, want off: sales orders take seconds to open"
+  echo "  FAIL  database JIT is [${jit:-no answer, see the error}] for the API's login, want off: sales orders take seconds to open"
   return 1
 }
 
@@ -325,6 +335,10 @@ n8n_restore() {
 cmd="${1:-help}"
 shift || true
 case "$cmd" in
+  backup|health-beat|purge-*|whatsapp-*|calc-market|import-notices|notice-reader|notice-reader-switch|finance-agent|billing-mails) wait_db ;;
+  lifecycle-send|send-notifications|staff|create-company|seed-trade|seed-demo|clone-company|delete-test-company|issue-credentials) wait_db ;;
+esac
+case "$cmd" in
   up)
     snapshot_images
     "${COMPOSE[@]}" --profile ops build
@@ -389,7 +403,7 @@ case "$cmd" in
   # pre-deploy (tender agent R12): the built images know Casablanca = UTC+0 since 2026-09-20 (same checks as CI)
   tz-check)
     "${COMPOSE[@]}" --profile notice-reader run --rm -T --entrypoint node notice-reader -e       "const p=new Intl.DateTimeFormat('en-US',{timeZone:'Africa/Casablanca',timeZoneName:'longOffset'}).formatToParts(new Date('2026-12-01T12:00:00Z')).find(x=>x.type==='timeZoneName').value; if(p!=='GMT'&&p!=='GMT+00:00'){console.error('refused: Node '+p);process.exit(1)} console.log('ok: Node tz '+process.versions.tz)"
-    "${COMPOSE[@]}" --profile procurement run --rm -T --entrypoint python procurement-intelligence -m timecheck ;;
+    "${COMPOSE[@]}" --profile procurement run --rm -T --no-deps --entrypoint python procurement-intelligence -m timecheck ;;
   health-beat)
     # / of this server, and the folder of the backups volume (named volume <project>_backups).
     min="${HEALTH_MIN_FREE_PCT:-10}"
@@ -432,7 +446,7 @@ case "$cmd" in
       echo "admin-login: $done_msg"
     fi
     ;;
-  staff) "${COMPOSE[@]}" run --rm -T migrate node_modules/.bin/tsx src/cli/staff.ts "$@" ;;
+  staff) "${COMPOSE[@]}" run --rm -T --no-deps migrate node_modules/.bin/tsx src/cli/staff.ts "$@" ;;
   # Like calc-market: no heartbeat row (the CHECK list of 0761 does not know it); a failure exits non-zero and OnFailure= alerts.
   billing-mails) "${COMPOSE[@]}" run --rm -T -w /srv/api ops node_modules/.bin/tsx src/cli/send-billing-mails.ts "$@" ;;
   lifecycle-send) "${COMPOSE[@]}" run --rm -T -w /srv/api ops node_modules/.bin/tsx src/cli/send-lifecycle-events.ts "$@" ;;
@@ -452,7 +466,7 @@ case "$cmd" in
       *) echo "usage: mosaid.sh test-alert backup|appdown" >&2; exit 2 ;;
     esac ;;
   drill) MOSAID_ENV_FILE="$MOSAID_ENV_FILE" "$HERE/scripts/restore-drill.sh" "$@" ;;
-  seed-demo) "${COMPOSE[@]}" run --rm -T migrate node_modules/.bin/tsx src/cli/seed-demo.ts ;;
+  seed-demo) "${COMPOSE[@]}" run --rm -T --no-deps migrate node_modules/.bin/tsx src/cli/seed-demo.ts ;;
   *)
     sed -n '2,/^set -euo/p' "$0" | sed '$d'
     [[ "$cmd" == help ]] || exit 1

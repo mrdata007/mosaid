@@ -6,6 +6,7 @@
 #   2. build the images, start the stack (migrations as erp_migrator, API as erp_api)
 #   2b. update path: the superuser "roles" step creates a new NOLOGIN role added after install
 #   3. smoke test through Caddy (login page, headers, /healthz; admin dashboard T29-T31)
+#   3a. timer jobs never replace the database, even when the compose file asks for other settings (update in progress)
 #   3b. admin dashboard on admin.mosaid.localhost: staff account by the server command, login through Caddy
 #   4. demo company + one photo + one Drive file through the real API
 #   5. nightly backup job (encrypted dump + Drive copy -> fake box)
@@ -144,6 +145,20 @@ step "3. smoke test through Caddy"
 "$DEPLOY/mosaid.sh" issue-register publish
 "${DC[@]}" run --rm -T ops /srv/deploy/issue-register-health.sh check active
 SMOKE_RESOLVE=127.0.0.1 SMOKE_INSECURE=1 "$DEPLOY/mosaid.sh" smoke
+
+step "3a. timer jobs after a new version is unpacked, before install.sh has replaced the database"
+# The compose file then asks for other database settings than the running container has. `compose run` would apply them there and
+# then, with a few seconds to stop, if the job's service depended on db. Only `ensure_roles` (mosaid.sh) may replace it.
+printf 'services: { db: { labels: { mosaid.localtest: "other settings" } } }\n' > "$LT/db-changed.yml"
+newer() { MOSAID_COMPOSE_EXTRA="$MOSAID_COMPOSE_EXTRA,$LT/db-changed.yml" "$DEPLOY/mosaid.sh" "$@"; }
+db_before="$("${DC[@]}" ps -q db)"
+db_hash="$(docker inspect -f '{{index .Config.Labels "com.docker.compose.config-hash"}}' "$db_before")"
+[[ "$("${DC[@]}" config --hash db)" == "db $db_hash" && "$(newer config --hash db)" != "db $db_hash" ]] || { echo "  test setup: the database settings should differ in the newer file only"; exit 1; }
+newer health-beat
+newer lifecycle-send | grep -F '"live":false'
+[[ -n "$(psql_su -c "SELECT 1 FROM staff.ops_heartbeats WHERE job = 'health_beat'")" ]] || { echo "  health-beat did not reach the database"; exit 1; }
+[[ "$("${DC[@]}" ps -q db)" == "$db_before" ]] || { echo "  a timer job replaced the running database"; exit 1; }
+echo "  both jobs reached the database and left its container alone: ok"
 
 step "3b. admin dashboard: staff account (server command) + login through Caddy"
 sheet="$("$DEPLOY/mosaid.sh" staff create --email localtest@example.invalid --name "Local test" --role admin)"
