@@ -24,8 +24,10 @@ import { SessionGate } from './auth/SessionGate';
 import { applyDirection, initialLanguage, languageFromSearch } from './i18n/direction';
 import { i18n, setLanguage } from './i18n';
 import { applyMoLayer } from './mosaid/layer';
+import { guardOpenSelectKeys } from './lib/open-select-keys';
 import { captureInstallPrompt } from './pwa/install';
 
+guardOpenSelectKeys();
 if (!showStubs()) {
   document.documentElement.dataset.customer = '';
   startAppearance();

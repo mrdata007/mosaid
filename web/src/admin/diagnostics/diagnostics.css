@@ -42,6 +42,7 @@
 }
 
 .mo-dx-filters select {
+  inline-size: var(--mo-dd-w, auto);
   min-block-size: var(--mo-dd-h);
   block-size: auto;
   padding-inline-start: var(--mo-dd-pad-start);

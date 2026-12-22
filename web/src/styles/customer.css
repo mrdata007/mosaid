@@ -699,7 +699,8 @@ html[data-customer]:lang(ar) {
   outline-offset: 2px;
 }
 [data-customer] .o-field__input:focus-visible {
-  outline: none;
+  outline: 2px solid var(--design-accent);
+  outline-offset: -1px;
   box-shadow: var(--mo-dd-focus);
 }
 .design-sr {
