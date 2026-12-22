@@ -39,9 +39,11 @@ export interface JobReport {
   failed: number;
 }
 
+const moroccoHour = moroccoFormat('en-GB', { hour: '2-digit', hour12: false });
+
 /** 08:00 to 20:59 in Africa/Casablanca. */
 export function inSendingHours(now: Date): boolean {
-  const h = Number(moroccoFormat('en-GB', { hour: '2-digit', hour12: false })(now));
+  const h = Number(moroccoHour(now));
   return h >= 8 && h < 21;
 }
 

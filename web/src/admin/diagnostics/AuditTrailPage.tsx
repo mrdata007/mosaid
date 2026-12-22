@@ -21,8 +21,10 @@ export const AUDIT_SEARCH_PAGE_SIZE = 50;
 const DEFAULTS = { q: '', action: '', staff: '', company: '', since: '', until: '', vue: 'table' };
 const DASH = '—';
 
-const casaDay = (iso: string) => moroccoFormat('fr-MA', { dateStyle: 'full' })(new Date(iso));
-const casaTime = (iso: string) => moroccoFormat('fr-MA', { timeStyle: 'short' })(new Date(iso));
+const dayText = moroccoFormat('fr-MA', { dateStyle: 'full' });
+const timeText = moroccoFormat('fr-MA', { timeStyle: 'short' });
+const casaDay = (iso: string) => dayText(new Date(iso));
+const casaTime = (iso: string) => timeText(new Date(iso));
 const casaKey = (iso: string) => moroccoDay(new Date(iso));
 
 const show = (v: unknown): string => (v === null || v === undefined ? DASH : typeof v === 'string' ? v : JSON.stringify(v));
