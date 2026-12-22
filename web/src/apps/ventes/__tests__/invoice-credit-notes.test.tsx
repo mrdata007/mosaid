@@ -3,10 +3,10 @@
 // everything between the two (deposits, credit notes, payments, VAT withheld at source), one line each, and a button
 // opens each credit note. Every figure is the server's (invoices.get); the screen lists them, it computes none.
 import { invoicesGet, mePermissions, type OpOutput } from '@erp/contract';
-import { configure, getConfig, render, screen, waitFor } from '@testing-library/react';
+import { render, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
+import { afterEach, beforeAll, describe, expect, it } from 'vitest';
 import { createQueryClient } from '../../../api/query';
 import { fixture, fixtureTransport } from '../../../api/transport';
 import { SessionGate } from '../../../auth/SessionGate';
@@ -32,6 +32,7 @@ const VIEWS: ViewRenderers = {
   form: (p) => (p.action.form && p.recordId ? <FormView def={p.action.form} recordId={p.recordId} /> : null),
 };
 const ALL = ['sales.view', 'sales.manage', 'sales.post', 'payments.view'];
+const VENTES = APPS.find((a) => a.id === 'ventes')!;
 const COMPTA = APPS.find((a) => a.id === 'comptabilite')!;
 
 const INV = '00000000-0000-4000-8002-00000000e033';
@@ -125,10 +126,12 @@ function totalsOnScreen(): [label: string, centimes: number][] {
 const addUp = (rows: [string, number][], total: string, less: RegExp[]) =>
   rows.reduce((n, [label, amount]) => (label === total ? n + amount : less.some((x) => x.test(label)) ? n - Math.abs(amount) : n), 0);
 
-// The first screen loads the app's chunks: on a busy PC that alone can pass the 5 s of test-setup.ts (as livraison.test.tsx).
-const SETUP_WAIT = getConfig().asyncUtilTimeout;
-beforeAll(() => configure({ asyncUtilTimeout: 20_000 }));
-afterAll(() => configure({ asyncUtilTimeout: SETUP_WAIT }));
+// Every chunk these screens load is there before the first test: a busy PC can need longer for them than a findBy waits,
+// and React drops the work a click leaves waiting for a chunk (user-event does not await its act()). The real first
+// load, from a click, is checked in a browser: e2e/facture-avoirs.spec.ts.
+beforeAll(async () => {
+  await Promise.all([import('../../../shell/ActionPage'), import('../../../views/bureau/RecordDesk'), screensOf(VENTES, 'factures'), screensOf(COMPTA, 'avoirs')]);
+}, 180_000);
 afterEach(async () => {
   if (i18n.language !== 'fr') await i18n.changeLanguage('fr');
 });
@@ -148,9 +151,6 @@ describe('an invoice with a posted credit note', () => {
     expect(document.querySelector('.o-bureau-totals .o-totals__keep')).toHaveTextContent('AV-2026-0001');
     const link = creditButton(1);
     expect(link).toHaveAttribute('href', `/a/comptabilite/avoirs/${AV1}`);
-    // Comptabilité's screens are there before the click: in a test React drops the work a click leaves waiting for them
-    // (act() not awaited by user-event). The first load itself is checked in a real browser: e2e/facture-avoirs.spec.ts.
-    await screensOf(COMPTA, 'avoirs');
     await user.click(link);
     expect(await screen.findByRole('heading', { level: 1, name: 'AV-2026-0001' })).toBeInTheDocument();
     expect(router.state.location.pathname).toBe(`/a/comptabilite/avoirs/${AV1}`);
