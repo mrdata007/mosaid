@@ -32,7 +32,8 @@
 --     receipt took other goods out of the store and left the cost on the project; now the use is undone with it.
 --   Books. The bill still debits the purchase account of the item (nature, 0230 rules unchanged); there is no stock
 --     variation any more, so the service is a charge of the period. The year-end accrual (factures non parvenues) and its
---     information line count received services that are not billed yet, from the amounts of the receipt line.
+--     information line count received services that are not billed yet, from the amounts of the receipt line at the cost
+--     basis of the receipt day (as the value of a movement: a later switch from TTC to HT does not change it).
 --     The last purchase price of a service comes from its last posted receipt (quote calculator, item sheet).
 --
 -- Data: none is changed. Stock that services got before this migration stays as it is, to be reviewed by a person:
@@ -2260,14 +2261,14 @@ AS $function$
       SELECT rc.supplier_id,
              coalesce(n.nature, CASE WHEN EXISTS (SELECT 1 FROM public.products p WHERE p.company_id = rl.company_id AND p.stock_item_id = rl.item_id)
                                      THEN 'finished' ELSE v_set.default_item_nature END) AS nature,
-             coalesce(m.value_centimes, rl.line_total_centimes - CASE WHEN co.cost_basis = 'ht' THEN rl.vat_centimes ELSE 0 END) AS v -- 1604
+             coalesce(m.value_centimes, rl.line_total_centimes - CASE WHEN app._cost_basis_at(rl.company_id, rc.posted_at) = 'ht' THEN rl.vat_centimes ELSE 0 END) AS v -- 1604
         FROM public.receipt_lines rl
         JOIN public.receipts rc ON rc.company_id = rl.company_id AND rc.id = rl.receipt_id AND rc.status = 'posted'
-        JOIN public.companies co ON co.id = rl.company_id
-        -- 1604: a received service has no movement: its amounts are those of the receipt line, on the day it was posted
+        -- 1604: a received service has no movement: its amounts are those of the receipt line, on the day it was posted and
+        -- at the cost basis of that day (a later switch from TTC to HT does not change it), as the value of a movement
         LEFT JOIN public.stock_movements m ON m.id = rl.stock_movement_id
         LEFT JOIN public.ledger_item_natures n ON n.company_id = rl.company_id AND n.item_id = rl.item_id
-       WHERE rl.company_id = p_company AND coalesce(m.value_centimes, rl.line_total_centimes - CASE WHEN co.cost_basis = 'ht' THEN rl.vat_centimes ELSE 0 END) > 0
+       WHERE rl.company_id = p_company AND coalesce(m.value_centimes, rl.line_total_centimes - CASE WHEN app._cost_basis_at(rl.company_id, rc.posted_at) = 'ht' THEN rl.vat_centimes ELSE 0 END) > 0
          AND rc.supplier_id IS NOT NULL
          AND app._casablanca_day(coalesce(m.occurred_at, rc.posted_at)) <= p_as_of
          AND (v_set.books_start IS NULL OR app._casablanca_day(coalesce(m.occurred_at, rc.posted_at)) >= v_set.books_start)
@@ -2417,9 +2418,8 @@ AS $function$
     RETURN QUERY SELECT 'open_runs_value'::text, 'Matières sorties pour des fabrications ouvertes'::text, v_val, v_val, 0::bigint, false;
 
     -- 1604: a received service has no movement: the amounts of its receipt line (app._ledger_unbilled_lines).
-    SELECT coalesce(sum(coalesce(m.value_centimes, rl.line_total_centimes - CASE WHEN co.cost_basis = 'ht' THEN rl.vat_centimes ELSE 0 END)), 0)::bigint INTO v_val
+    SELECT coalesce(sum(coalesce(m.value_centimes, rl.line_total_centimes - CASE WHEN app._cost_basis_at(rl.company_id, rc.posted_at) = 'ht' THEN rl.vat_centimes ELSE 0 END)), 0)::bigint INTO v_val
       FROM public.receipt_lines rl
-      JOIN public.companies co ON co.id = rl.company_id
       JOIN public.receipts rc ON rc.company_id = rl.company_id AND rc.id = rl.receipt_id AND rc.status = 'posted'
       LEFT JOIN public.stock_movements m ON m.id = rl.stock_movement_id
      WHERE rl.company_id = v_company AND app._casablanca_day(coalesce(m.occurred_at, rc.posted_at)) <= v_upto
@@ -2450,7 +2450,8 @@ CREATE OR REPLACE FUNCTION app._last_purchase_price(p_company_id uuid, p_item_id
  STABLE
  SET search_path TO 'app', 'public', 'pg_temp'
 AS $function$
-    -- 1604: a received service leaves no movement: its last price is the one of its last posted receipt.
+    -- 1604: a received service leaves no movement: its last price is the one of its last posted receipt, at the cost basis
+    -- of today, as the goods below (their VAT comes off after a switch from TTC to HT).
     SELECT coalesce((
       SELECT (rl.line_total_centimes - CASE WHEN co.cost_basis = 'ht' THEN rl.vat_centimes ELSE 0 END)::numeric / rl.qty_base
         FROM public.items i

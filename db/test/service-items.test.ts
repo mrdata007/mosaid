@@ -122,6 +122,12 @@ const cancelReceipt = (c: Co, id: string) => run(c.as('admin'), `SELECT app.canc
 const openQty = (c: Co, line: string) => val<string | null>(c.as('admin'), 'SELECT app.receipt_line_open_qty($1)::numeric(14,3)::text AS v', [line]);
 let ref = 0;
 const DATE = async (c: Co) => val<string>(c.as('owner'), 'SELECT app.today()::text AS v');
+/** Received and not billed: the information row of the books, and the year-end accrual as of today. */
+const waitingForBill = async (c: Co) =>
+  Number(await val<string>(c.as('owner'), `SELECT actual_centimes::text AS v FROM app.ledger_checks() WHERE code = 'received_not_billed'`));
+const accrualOf = async (c: Co) =>
+  (await admin<{ v: string | null }>(
+    `SELECT (SELECT sum((x ->> 'credit')::bigint)::text FROM jsonb_array_elements(app._ledger_unbilled_lines($1, $2::date)) x) AS v`, [c.co.companyId, await DATE(c)]))[0]!.v;
 async function bill(c: Co, lines: { line_total_centimes: number; vat_centimes: number }[], kind: 'invoice' | 'credit_note' = 'invoice', corrects: string | null = null): Promise<string> {
   ref += 1;
   const header = {
@@ -442,12 +448,8 @@ describe('buying: a service is received and billed without entering stock', () =
 
   it('received and not billed: counted in the books at its amount until its bill comes', async () => {
     const f = await company('Factures non parvenues', { ledger: true });
-    const today = await DATE(f);
-    const waiting = async () =>
-      Number(await val<string>(f.as('owner'), `SELECT actual_centimes::text AS v FROM app.ledger_checks() WHERE code = 'received_not_billed'`));
-    const accrual = async () =>
-      (await admin<{ v: string | null }>(
-        `SELECT (SELECT sum((x ->> 'credit')::bigint)::text FROM jsonb_array_elements(app._ledger_unbilled_lines($1, $2::date)) x) AS v`, [f.co.companyId, today]))[0]!.v;
+    const waiting = () => waitingForBill(f);
+    const accrual = () => accrualOf(f);
     const r = await received(f, [buy(f, f.transport, 1, 12000, 2000), buy(f, f.cat.wood, 1, 6000, 1000)]);
     const ht = (await admin<{ v: boolean }>(`SELECT cost_basis = 'ht' AS v FROM companies WHERE id = $1`, [f.co.companyId]))[0]!.v;
     expect(await waiting()).toBe(ht ? 15000 : 18000);
@@ -455,6 +457,23 @@ describe('buying: a service is received and billed without entering stock', () =
     await confirmBill(f, await bill(f, [buy(f, f.transport, 1, 12000, 2000, { vat_rate_bp: 2000, receipt_line_id: r.lines[0] })]));
     expect(await waiting()).toBe(ht ? 5000 : 6000);
     await expectLedgerClean(t, f.as('owner'));
+  });
+
+  it('the company goes from TTC to HT later: what waits for its bill keeps its amount of the receipt day, the last price follows, both as for goods', async () => {
+    const f = await seedInvoicing(t, 'Du TTC au HT');
+    await admin(`UPDATE companies SET cost_basis = 'ttc' WHERE id = $1`, [f.co.companyId]); // before any stock
+    const crane = await saveItem(f, { name: 'Location grue', base_unit_id: f.cat.piece, item_type: 'service' });
+    const plank = await saveItem(f, { name: 'Planche', base_unit_id: f.cat.piece, item_type: 'stockable' });
+    const co: Co = { ...f, pose: crane, transport: crane, approved: false };
+    const prices = () => Promise.all([crane, plank].map((i) =>
+      val<string>(co.as('owner'), 'SELECT app.item_last_purchase_price($1)::numeric(14,2)::text AS v', [i])));
+    await received(co, [buy(co, crane, 1, 12000, 2000), buy(co, plank, 1, 12000, 2000)]);
+    expect(await prices()).toEqual(['12000.00', '12000.00']);
+    await run(co.as('owner'), `SELECT app.switch_cost_basis_to_ht_once($1::uuid, 'no')`, [uuid()]);
+    await ledgerOn(t, co.co.companyId); // the switch is refused once the books are live
+    expect(await waitingForBill(co)).toBe(24000);
+    expect(await accrualOf(co)).toBe('24000');
+    expect(await prices()).toEqual(['10000.00', '10000.00']);
   });
 });
 
