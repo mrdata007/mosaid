@@ -16,7 +16,8 @@ export function badDateIn(root: ParentNode | null | undefined, stops?: 'page'): 
   const box = root?.querySelector<HTMLElement>(stops ? `[data-bad-date="${stops}"]` : '[data-bad-date]');
   if (!box) return false;
   box.closest('details')?.setAttribute('open', '');
-  box.blur();
+  box.focus();
+  box.blur(); // left: the box says so at once
   box.focus();
   return true;
 }

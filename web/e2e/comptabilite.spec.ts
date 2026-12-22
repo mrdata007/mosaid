@@ -114,6 +114,27 @@ test.describe('Clients: factures, paiements (C-10, C-11, C-15)', () => {
     await expect(page.getByRole('button', { name: 'Enregistrer un paiement' })).toBeVisible();
   });
 
+  // Live test 2026-12-22: 31/11/2026 was stored as today. Here in a real browser: the message under the date box must not
+  // push the pressed button from under the pointer either (the press would not count).
+  test('a mistyped date: the payment waits and the cursor goes to the date; corrected, it goes with that date', async ({ page }) => {
+    const seen = await mockApi(page, { permissions: ACCOUNTANT, invoicing: { paymentsView: true } });
+    const sent = () => seen.filter((r) => r.path === '/v1/op/payments.record').map((r) => (r.body as { paidOn: string }).paidOn);
+    await page.goto(`/a/comptabilite/factures/${ledgerInvoiceId(4)}`);
+    await page.getByRole('button', { name: 'Enregistrer un paiement' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Enregistrer un paiement' });
+    const day = dialog.getByLabel('Date de paiement');
+    const save = dialog.getByRole('button', { name: 'Enregistrer le paiement' });
+    await day.fill('31/11/2026');
+    await save.click();
+    await expect(day).toBeFocused();
+    await expect(day).toHaveValue('31/11/2026');
+    await expect(dialog.getByRole('alert')).toHaveText('Date invalide (jj/mm/aaaa)');
+    expect(sent()).toEqual([]);
+    await day.fill('30/11/2026');
+    await save.click();
+    await expect.poll(sent).toEqual(['2026-11-30']);
+  });
+
   test('Paiements list and a payment allocated to an open invoice', async ({ page }) => {
     await mockApi(page, { permissions: ACCOUNTANT, invoicing: { paymentsView: true } });
     await page.goto('/a/comptabilite/paiements');
@@ -137,6 +158,31 @@ test.describe('Fournisseurs: factures sans pièce, fournisseurs (C-18, C-20, C-2
     await expect(page.getByRole('row', { name: /F-221/ }).getByText('Sans pièce')).toBeVisible();
     await settle(page);
     await expect(page).toHaveScreenshot('factures-fournisseurs.png');
+  });
+
+  // Live test 2026-12-22: 31/11/2026, due 30/02/2027, was stored as the 15/12/2026 typed before and no due date.
+  test('a new bill with mistyped dates waits, the cursor goes to each in turn; corrected, it goes with those dates', async ({ page }) => {
+    const seen = await mockApi(page, { permissions: ACCOUNTANT });
+    const sent = () => seen.filter((r) => r.path === '/v1/op/bills.propose').map((r) => (r.body as { header: { invoiceDate: string; dueDate: string } }).header);
+    await page.goto('/a/comptabilite/factures-fournisseurs/new');
+    await page.getByRole('combobox', { name: 'Fournisseur' }).fill('Bois');
+    await page.getByRole('option', { name: 'Bois du Moyen Atlas' }).click();
+    const day = page.getByRole('textbox', { name: 'Date de facturation' });
+    const due = page.getByRole('textbox', { name: "Date d'échéance" });
+    const save = page.getByRole('button', { name: 'Enregistrer', exact: true }).first();
+    await day.fill('15/12/2026');
+    await day.press('Tab');
+    await day.fill('31/11/2026');
+    await due.fill('30/02/2027');
+    await save.click();
+    await expect(day).toBeFocused();
+    await day.fill('30/11/2026');
+    await save.click();
+    await expect(due).toBeFocused();
+    expect(sent()).toEqual([]);
+    await due.fill('28/02/2027');
+    await save.click();
+    await expect.poll(() => sent().map((h) => [h.invoiceDate, h.dueDate])).toEqual([['2026-11-30', '2027-02-28']]);
   });
 
   test('a bill without a file: banner, Checker request, then the file attached once', async ({ page }) => {

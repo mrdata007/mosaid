@@ -120,12 +120,31 @@ export function DateInput({
   const floating = useFloatingPopup(open, wrapRef, popRef);
   const shown = text ?? dateText(value);
   const locale = i18n.language === 'ar' ? 'ar-MA' : 'fr-MA';
+  const mistyped = text !== null && parseDateText(text) === 'invalid';
+
+  // Is something being pressed? Followed only while the text is not a date (commit below).
+  const pressing = useRef(false);
+  useEffect(() => {
+    if (!mistyped) return;
+    pressing.current = false;
+    const follow = (e: PointerEvent) => {
+      pressing.current = e.type === 'pointerdown';
+    };
+    const types = ['pointerdown', 'pointerup', 'pointercancel'] as const;
+    for (const type of types) window.addEventListener(type, follow, true);
+    return () => {
+      for (const type of types) window.removeEventListener(type, follow, true);
+    };
+  }, [mistyped]);
 
   const commit = () => {
     if (text === null) return;
     const parsed = parseDateText(text);
     if (parsed === 'invalid') {
-      setBad(true);
+      // The message pushes down what is below the box. Left by pressing a button, it waits for the end of the press: the
+      // button would move from under the pointer and the press would not count.
+      if (pressing.current) window.addEventListener('pointerup', () => setTimeout(() => setBad(true)), { once: true });
+      else setBad(true);
       return;
     }
     setBad(false);
@@ -235,7 +254,7 @@ export function DateInput({
           aria-invalid={invalid || bad || undefined}
           aria-required={required || undefined}
           aria-describedby={[bad ? `${id}-bad` : undefined, describedBy].filter(Boolean).join(' ') || undefined}
-          data-bad-date={!disabled && stops !== 'nothing' && text !== null && parseDateText(text) === 'invalid' ? stops : undefined}
+          data-bad-date={mistyped && !disabled && stops !== 'nothing' ? stops : undefined}
           value={shown}
           onChange={(e) => {
             setText(e.target.value);
@@ -343,7 +362,7 @@ export function DateInput({
       )}
       {name !== undefined && <input type="hidden" name={name} value={value ?? ''} />}
       {bad && (
-        <div className="o-field__error" id={`${id}-bad`} role="alert">
+        <div className="o-field__error o-date__bad" id={`${id}-bad`} role="alert">
           {t('form.invalidDate')}
         </div>
       )}

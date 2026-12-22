@@ -50,6 +50,11 @@
   block-size: var(--o-icon);
 }
 
+/* the cursor comes back to the box while the message is there: its focus ring must not touch the letters */
+.o-date__bad {
+  margin-block-start: var(--mo-s-2);
+}
+
 .o-date__pop {
   position: fixed;
   z-index: 70;

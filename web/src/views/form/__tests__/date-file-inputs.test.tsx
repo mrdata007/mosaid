@@ -97,6 +97,20 @@ describe('DateInput: jj/mm/aaaa on screen, ISO in the value', () => {
     expect(screen.getByTestId('iso')).toHaveTextContent('2026-12-13');
   });
 
+  it('a mistyped date left by pressing a button: the message waits for the end of the press, or it would push the button away', async () => {
+    const user = userEvent.setup();
+    render(<><DateHarness initial="2026-12-15" /><button type="button">Enregistrer</button></>);
+    const box = screen.getByLabelText('Du');
+    const save = screen.getByRole('button', { name: 'Enregistrer' });
+    await user.clear(box);
+    await user.type(box, '31/11/2026');
+    await user.pointer({ keys: '[MouseLeft>]', target: save });
+    expect(save).toHaveFocus();
+    expect(screen.queryByRole('alert')).toBeNull();
+    await user.pointer({ keys: '[/MouseLeft]', target: save });
+    expect(await screen.findByRole('alert')).toHaveTextContent('Date invalide (jj/mm/aaaa)');
+  });
+
   it.each([
     { stops: 'form', mark: 'form', why: 'only the form around it, which looks itself' },
     { stops: 'nothing', mark: null, why: 'a filter: nothing is saved from it' },
