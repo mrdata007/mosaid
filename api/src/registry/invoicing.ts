@@ -22,11 +22,13 @@ const col = (rows: Record<string, unknown>[], name: string): unknown => rows[0]?
 /**
  * What only some invoices have is sent on those alone; every other invoice answers as before (a tab still open on an
  * older bundle parses strictly). creditNotes: an invoice with a posted credit note. withheldCentimes: a payment with VAT
- * withheld at source. 1571 creditLeftTtcCentimes: the lines of a posted deposit. 1604 isService: the lines of a service.
+ * withheld at source. 1571 creditLeftTtcCentimes: the lines of a posted deposit. 1601 refunds: money given back on it.
+ * 1604 isService: the lines of a service.
  */
 function withoutEmptyExtras(answer: unknown): unknown {
-  const invoice = answer as { creditNotes?: unknown; payments?: Record<string, unknown>[]; lines?: Record<string, unknown>[] } | null;
+  const invoice = answer as { creditNotes?: unknown; refunds?: unknown; payments?: Record<string, unknown>[]; lines?: Record<string, unknown>[] } | null;
   if (invoice?.creditNotes === null) delete invoice.creditNotes;
+  if (invoice?.refunds === null) delete invoice.refunds;
   for (const p of invoice?.payments ?? []) if (p.withheldCentimes === null) delete p.withheldCentimes;
   return onlyWhereSet(invoice, ['creditLeftTtcCentimes', 'isService']);
 }
@@ -387,6 +389,13 @@ export const INVOICING_ENTRIES = [
                                FROM public.payment_allocations a
                                JOIN public.payments p ON p.company_id = a.company_id AND p.id = a.payment_id
                               WHERE a.company_id = i.company_id AND a.invoice_id = i.id), '[]'::json),
+                           -- 1601: given back to the customer out of this invoice's credit (RLS: payments.view, null without any)
+                           'refunds', (
+                             SELECT json_agg(json_build_object('refundId', f.id, 'number', f.year::text || '/' || lpad(f.number::text, greatest(4, length(f.number::text)), '0'),
+                                                               'refundedOn', f.refunded_on, 'amountCentimes', x.amt) ORDER BY f.refunded_on, f.year, f.number)
+                               FROM (SELECT l.refund_id, sum(l.amount_centimes)::bigint AS amt FROM public.customer_refund_lines l
+                                      WHERE l.company_id = i.company_id AND l.invoice_id = i.id GROUP BY l.refund_id) x
+                               JOIN public.customer_refunds f ON f.company_id = i.company_id AND f.id = x.refund_id AND f.cancelled_at IS NULL),
                            'lines', coalesce((
                              SELECT json_agg(json_build_object(
                                       'lineId', l.id, 'position', l.position, 'itemId', l.item_id, 'description', l.description, 'unitId', l.unit_id,

@@ -105,6 +105,7 @@ export const FinanceLetterSectionsSchema = z.strictObject({
       inTotalCentimes: z.number().int(),
       inCashCentimes: z.number().int(),
       inBankCentimes: z.number().int(),
+      /** All the money that went out, including what was given back to customers (1601), which no part below names. */
       outTotalCentimes: z.number().int(),
       outSuppliersCashCentimes: z.number().int(),
       outSuppliersBankCentimes: z.number().int(),

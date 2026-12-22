@@ -42,6 +42,7 @@ import {
 import { fixture, type Answer, type FixtureEntry } from '../../api/transport';
 import { demoCustomers } from './clients.fixtures';
 import { FORM_ORDERS, type DemoOrder, type OrdersState } from './commandes.fixtures';
+import { refundsServer } from './refund.fixtures';
 import { documentTotalsOf, lineAmountOf } from './wholesale/pricing';
 
 export type DemoInvoice = NonNullable<OpOutput<typeof invoicesGet>>;
@@ -608,6 +609,7 @@ export function invoicingServer(orders: OrdersState, opts: InvoicingOptions = {}
   };
 
   const entries: FixtureEntry[] = [
+    ...refundsServer().entries,
     fixture(deliveriesList, (q) => {
       let rows = allNotes().filter((r) => (q.filters.includes('to_invoice') ? r.toInvoice : true));
       if (q.search?.field === 'customer') rows = rows.filter((r) => r.customerName.toLowerCase().includes(q.search!.text.toLowerCase()));

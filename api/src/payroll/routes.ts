@@ -3,6 +3,8 @@ import type { FastifyInstance } from 'fastify';
 import { ApiError, mapDbError } from '../errors.js';
 import { runOp, type ExecDeps } from '../executor.js';
 import { sessionToken, type WebCookies } from '../http.js';
+import type { FileStore } from '../files/store.js';
+import { loadLetterhead } from '../pdf/letterhead-load.js';
 import { renderAdvanceReceiptPdf, type AdvanceReceiptData } from '../pdf/advance-receipt.js';
 import { INTERNAL_REGISTRY, REGISTRY } from '../registry/index.js';
 import {
@@ -12,7 +14,7 @@ import {
   type RawTransferData,
 } from './bank-file.js';
 
-type Deps = ExecDeps & { cookies: WebCookies; ipMax: number };
+type Deps = ExecDeps & { cookies: WebCookies; ipMax: number; files: FileStore };
 
 const RunParams = z.strictObject({ id: z.uuid() });
 const AdvanceParams = z.strictObject({ id: z.uuid() });
@@ -109,7 +111,7 @@ export function registerPayrollRoutes(app: FastifyInstance, deps: Deps): void {
       })) as AdvanceReceiptData | null;
       if (!detail) return reply.code(404).send({ code: 'not_found' });
 
-      const bytes = await renderAdvanceReceiptPdf(detail);
+      const bytes = await renderAdvanceReceiptPdf(detail, await loadLetterhead(deps, token));
       return reply
         .header('Cache-Control', 'private, no-store')
         .header('X-Content-Type-Options', 'nosniff')

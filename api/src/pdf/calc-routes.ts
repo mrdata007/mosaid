@@ -29,6 +29,7 @@ import { publishThenRegister, type FileStore } from '../files/store.js';
 import { INTERNAL_REGISTRY, REGISTRY } from '../registry/index.js';
 import { annexDoc, annexFileName, renderAnnex, type AnnexLang, type AnnexMapRow, type AnnexQuote } from './calc-annex.js';
 import { renderSheet, sheetFileName, type SheetIndicators } from './calc-sheet.js';
+import { loadLetterhead } from './letterhead-load.js';
 import { partyOf } from './render.js';
 
 export interface CalcPdfDeps {
@@ -66,13 +67,14 @@ interface LegalAnswer {
  * Read the annex's inputs as the caller and draw it. lang null = the quote's document language (its customer's preferred
  * language, FR by default). Throws the ops' own errors (not_found without a live quote, forbidden_role).
  */
-export async function buildAnnex(exec: Exec, token: string, estimateId: string, wanted: AnnexLang | null) {
+export async function buildAnnex(exec: Exec & { files: FileStore }, token: string, estimateId: string, wanted: AnnexLang | null) {
   const map = (await runOp(exec, entry('calc.annex_map'), token, { id: estimateId })) as { quoteId: string; lang: AnnexLang; rows: AnnexMapRow[] };
   const lang = wanted ?? map.lang;
   const quote = (await runOp(exec, entry('quotes.get'), token, { quoteId: map.quoteId })) as QuoteAnswer | null;
   if (!quote) return null;
   const legal = (await runOp(exec, entry('documents.legal'), token, { customerId: quote.customerId, invoiceId: null })) as LegalAnswer;
   const doc = annexDoc(quote, map.rows, { company: partyOf(legal.seller, legal.companyName), buyer: partyOf(legal.buyer, quote.customerName) }, lang);
+  doc.letterhead = await loadLetterhead(exec, token);
   const bytes = await renderAnnex(doc);
   return { quoteId: map.quoteId, docLang: map.lang, lang, doc, bytes, fileName: annexFileName(doc) };
 }
@@ -188,7 +190,7 @@ async function uploadDriveFile(
  * filed on the next download.
  */
 export async function fileCalcAnnexes(deps: CalcPdfDeps, token: string, estimateId: string, log?: { warn: (o: object, m: string) => void }): Promise<void> {
-  const exec: Exec = { pool: deps.pool, sessions: deps.sessions, now: deps.now };
+  const exec = { pool: deps.pool, sessions: deps.sessions, now: deps.now, files: deps.files };
   try {
     const built = await buildAnnex(exec, token, estimateId, null);
     if (built) await fileAnnexWithQuote(deps, token, built.quoteId, built.fileName, built.bytes);
@@ -200,7 +202,7 @@ export async function fileCalcAnnexes(deps: CalcPdfDeps, token: string, estimate
 export const CALC_PDF_PATH = { annex: '/v1/calc/:id/annex', sheet: '/v1/calc/:id/sheet' } as const;
 
 export function registerCalcPdfRoutes(app: FastifyInstance, deps: CalcPdfDeps): void {
-  const exec: Exec = { pool: deps.pool, sessions: deps.sessions, now: deps.now };
+  const exec = { pool: deps.pool, sessions: deps.sessions, now: deps.now, files: deps.files };
 
   app.post(CALC_PDF_PATH.annex, { config: { rateLimit: { max: deps.ipMax, timeWindow: 60_000 } } }, async (req, reply) => {
     const token = sessionToken(req, deps.cookies);

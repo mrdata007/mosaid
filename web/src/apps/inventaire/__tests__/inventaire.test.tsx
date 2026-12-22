@@ -35,9 +35,12 @@ import { isStockSiteScoped, movePath, stockSmartButtons, type StockProduct } fro
 import { batchLabel, batchTransferDraft, moveDraft, newTransferLine, saveBatchTransfer, saveMove, validateBatchTransfer, validateMove } from '../transferts';
 import { deliveryStoreAvailability, deliveryStoreOptions } from '../stock-by-store';
 import { lotBadge } from '../lots';
-import { receiptProblem, receiptRefusalText } from '../receipt-lots';
-import { i18n } from '../../../i18n';
+import { notOrderedRefusal, receiptProblem, receiptRefusalText } from '../receipt-lots';
+import { i18n, setLanguage } from '../../../i18n';
 import arInventaire from '../../../i18n/ar/inventaire.json';
+import arViews from '../../../i18n/ar/views.json';
+import frInventaire from '../../../i18n/fr/inventaire.json';
+import frViews from '../../../i18n/fr/views.json';
 
 const VIEWS: ViewRenderers = {
   list: (p) => <ListView {...p} />,
@@ -357,6 +360,60 @@ describe('receipts', () => {
     expect(await screen.findByRole('link', { name: /Bon de commande/ })).toHaveAttribute('href', expect.stringMatching(/^\/a\/achats\/bons\//));
     expect(screen.getByText('Dépôt principal')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Valider' })).toBeNull();
+  });
+
+  it.each([
+    ['fr', frInventaire, frViews, /^Le produit n'est pas celui de la commande : ligne 1 · .?Robinet mitigeur.? \(commandé : .?Carreau 60x60 gris.?\)\. Remettez le produit commandé, ou supprimez la ligne et ajoutez le produit reçu sur une nouvelle ligne\.$/],
+    ['ar', arInventaire, arViews, /^المنتج ليس هو المطلوب في الطلبية: السطر 1 · .?Robinet mitigeur.? \(المطلوب: .?Carreau 60x60 gris.?\)\. أعد المنتج المطلوب، أو احذف السطر وأضف المنتج المستلم في سطر جديد\.$/],
+  ] as const)('another product on a line of the order (%s): the line and the product ordered are named; the received product on its own line is saved', async (lang, words, views, reason) => {
+    await setLanguage(lang);
+    try {
+      const { user, calls } = renderAt(`/a/inventaire/receptions/${INV_RECEIPTS.draft}`);
+      const pick = async (row: number) => {
+        const product = screen.getByRole('combobox', { name: `${words.picking.lines.product} ${row}` });
+        await user.clear(product);
+        await user.type(product, 'Robinet');
+        await user.click(await screen.findByRole('option', { name: /Robinet mitigeur/ }));
+      };
+      const save = () => user.click(screen.getByRole('button', { name: views.form.save }));
+      await screen.findByRole('combobox', { name: `${words.picking.lines.product} 1` });
+      await pick(1);
+      await save();
+      const alert = await screen.findByRole('alert');
+      expect(alert.querySelector('.o-state__title')).toHaveTextContent(reason);
+      expect(alert).not.toHaveTextContent(words.errors.invalid_event);
+      expect(calls(receiptsUpdate.name)).toHaveLength(1);
+      // the way out the sentence gives: the line goes, the received product comes as its own line, outside the order
+      await user.click(screen.getByRole('button', { name: `${views.form.deleteLine} 1` }));
+      await user.click(screen.getByRole('button', { name: views.form.addLine }));
+      await pick(2);
+      await user.type(screen.getByRole('textbox', { name: `${words.picking.lines.qty} 2` }), '5');
+      await save();
+      await waitFor(() => expect(calls(receiptsUpdate.name)).toHaveLength(2));
+      const [refused, sent] = calls(receiptsUpdate.name).map((c) => c.input as OpInput<typeof receiptsUpdate>);
+      expect(sent!.clientEventId).not.toBe(refused!.clientEventId);
+      expect(sent!.lines).toEqual([
+        expect.objectContaining({ itemId: invItemId(4), poLineId: refused!.lines![1]!.poLineId }),
+        expect.objectContaining({ itemId: invItemId(3), qty: 5, poLineId: null }),
+      ]);
+      expect(await screen.findByText(views.form.saved)).toBeInTheDocument();
+      expect(screen.queryByRole('alert')).toBeNull();
+    } finally {
+      await setLanguage('fr');
+    }
+  });
+
+  it('notOrderedRefusal: null when no line explains the refusal (the write may already be there); a line the order names by its text, or not at all', () => {
+    const rec = demoReceipts()[0]!;
+    const draft = receiptDraft(rec).lines;
+    expect(notOrderedRefusal(rec, draft)).toBeNull();
+    expect(notOrderedRefusal(rec, [...draft, { poLineId: null, item: { value: invItemId(3), label: 'Robinet mitigeur' } }])).toBeNull();
+    const robinet = { value: invItemId(3), label: 'Robinet mitigeur' };
+    const both = notOrderedRefusal(rec, draft.map((l) => ({ ...l, item: robinet })));
+    expect(both).toMatchObject({ status: 400, code: 'invalid_event' });
+    expect(both!.text.replace(/[\u2068\u2069]/g, '')).toContain('ligne 1 · Robinet mitigeur (commandé : Carreau 60x60 gris), ligne 2 · Robinet mitigeur (commandé : Plinthe chêne)');
+    const unnamed = { lines: rec.lines.map((l) => ({ ...l, description: null, itemId: null })) };
+    expect(notOrderedRefusal(unnamed, [{ ...draft[0]!, item: robinet }])!.text.replace(/[\u2068\u2069]/g, '')).toContain(' : ligne 1 · Robinet mitigeur. Remettez');
   });
 
   it('a person without purchases.view is sent home from Réceptions', async () => {

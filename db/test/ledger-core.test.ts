@@ -355,6 +355,7 @@ describe('period lock routes in the migrated database', () => {
       issued_unlink_bank_line_once: [0, 1],
       _ledger_payroll_carry_reverse: [1, 0],
       _ledger_from_payment_status: [1, 0],
+      _ledger_from_customer_refund: [1, 0], // 1601
     });
   });
 });

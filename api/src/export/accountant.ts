@@ -6,7 +6,7 @@ import { choice } from './lists/labels.js';
 import type { Stamp } from './pdf.js';
 import { counted, pages, read, unavailable } from './read.js';
 import { costBasisTtc, openingVatNotes, pick, reportData, titles, vatFooterRows, vatRows } from './reports.js';
-import type { OpOutput, vatRecoverableExpenses, vatSummary } from '@erp/contract';
+import type { customerRefundsList, OpOutput, vatRecoverableExpenses, vatSummary } from '@erp/contract';
 
 export const accountantRights = ['vat.view', 'payments.view', 'supplier_payments.view'] as const;
 
@@ -17,7 +17,8 @@ export const accountantRights = ['vat.view', 'payments.view', 'supplier_payments
  * VAT figures, each named (1600): the one written on the receipt, and the recoverable one, which the tax report counts:
  * - customer invoices and credit notes: posted (drafts and cancelled left out); openings go to their own sheet;
  * - supplier bills and supplier credit notes: confirmed (proposed, needs_check, rejected, cancelled left out);
- * - payments: recorded, deposited or cleared (bounced and cancelled left out).
+ * - payments: recorded, deposited or cleared (bounced and cancelled left out);
+ * - customer refunds (1601): one row per movement of money, as the cash and bank journals (see `refunds`).
  * `keep` takes the kind the list's filter cannot isolate: invoices.list 'invoices' also matches openings.
  */
 const members: readonly {
@@ -59,6 +60,23 @@ async function* expenses(tx: BatchTx, from: string, to: string) {
   for (let offset = 0; ; offset += 200) {
     const rows = await read<ExportRow[]>(tx, 'expenses.list', { status: 'confirmed', from, to, offset, limit: 200 });
     for (const r of rows) yield { ...r, recoverableVatCentimes: vatOf.get(String(r.id)) ?? 0 };
+    if (rows.length < 200) return;
+  }
+}
+
+/**
+ * Money given back to customers: the refund on its day, and what came back on the day it was cancelled, as a negative
+ * amount. So the sheet adds up to the entries of the period, also when a refund is cancelled in a later month.
+ */
+async function* refunds(tx: BatchTx, from: string, to: string) {
+  const inside = (day: string | null) => day !== null && day >= from && day <= to;
+  for (let offset = 0; ; offset += 200) {
+    const rows = await read<OpOutput<typeof customerRefundsList>>(tx, 'customer_refunds.list', { from, to, offset, limit: 200 });
+    for (const r of rows) {
+      const row = { ...r, account: r.cashRegisterName ?? r.bankAccountLabel };
+      if (inside(r.refundedOn)) yield { ...row, date: r.refundedOn, movement: 'refund', amount: r.amountCentimes };
+      if (inside(r.cancelledOn)) yield { ...row, date: r.cancelledOn, movement: 'refund_cancelled', amount: -r.amountCentimes };
+    }
     if (rows.length < 200) return;
   }
 }
@@ -161,6 +179,23 @@ export async function accountantSheets(
       for await (const r of inPeriod(tx, op, filters, date, from, to)) if (!keep || keep(r)) yield r;
     }
     add(pick(lang, [fr, ar]), lists.get(op)!, periodRows());
+    if (op === 'payments.list') {
+      add(
+        pick(lang, ['Remboursements clients', 'المبالغ المردودة للزبناء']),
+        [
+          c('date', 'Date', 'التاريخ', 'date'),
+          c('number', 'Numéro', 'الرقم', 'code'),
+          choice('movement', 'Type', 'النوع', 'statement'),
+          choice('method', 'Mode de paiement', 'طريقة الأداء', 'method'),
+          c('customerName', 'Client', 'الزبون'),
+          c('creditNoteNumber', 'Avoir', 'إشعار دائن', 'code'),
+          c('account', 'Caisse ou banque', 'الصندوق أو البنك'),
+          c('amount', 'Montant', 'المبلغ', 'money'),
+          c('id', 'Identifiant', 'المعرف', 'code'),
+        ],
+        refunds(tx, from, to),
+      );
+    }
   }
   // D2: customer receivables and supplier payables must never be summed into one SUBTOTAL.
   const openingData = await collectOpenings(tx, lang);

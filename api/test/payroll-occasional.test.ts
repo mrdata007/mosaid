@@ -1,6 +1,9 @@
 // W4-4 through the API: the occasional ops are payroll ops (switch + AI wall, never a model tool), the PIN is asked on
 // confirm, on reverse (owner only) and on the RIB, nowhere else; the voucher (FR + AR) and the yearly list (PDF + CSV) are
 // streamed to the caller with no-store, read as the caller. Invented people only.
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import Fastify from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -10,6 +13,7 @@ import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import type { DbPool } from '../src/db.js';
 import { mapDbError } from '../src/errors.js';
 import { runOp, type ExecDeps } from '../src/executor.js';
+import { diskStore } from '../src/files/store.js';
 import { webCookies } from '../src/http.js';
 import { DRAFT_TOOL_OPS, MCP_INTERNAL_OPS, READ_TOOL_OPS, TOOL_OPS } from '../src/mcp/tools.js';
 import { registerOccasionalRoutes } from '../src/payroll/occasional-routes.js';
@@ -63,7 +67,7 @@ beforeAll(async () => {
     const mapped = mapDbError(e);
     return reply.code(mapped?.status ?? 500).send({ code: mapped?.code ?? 'internal' });
   });
-  registerOccasionalRoutes(app, { pool, sessions, now: () => now, cookies: webCookies(false), ipMax: 100 });
+  registerOccasionalRoutes(app, { pool, sessions, now: () => now, files: diskStore(mkdtempSync(join(tmpdir(), 'erp-print-'))), cookies: webCookies(false), ipMax: 100 });
   await app.ready();
 }, 240_000);
 

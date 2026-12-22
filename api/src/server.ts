@@ -533,9 +533,9 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
     registerCalcPdfRoutes(scope, calcPdfDeps);
     registerInstrumentPrintRoutes(scope, { pool: deps.db, sessions, now, cookies, ipMax: config.filesIpMax, masterKey: config.filesMasterKey ?? null });
     // 1483: ordre de virement / demande de chéquier letters to the bank (PDF streamed, the letter itself is a numbered row)
-    registerBankLetterRoutes(scope, { pool: deps.db, sessions, now, cookies, ipMax: config.filesIpMax, masterKey: config.filesMasterKey ?? null });
+    registerBankLetterRoutes(scope, { pool: deps.db, sessions, now, files, cookies, ipMax: config.filesIpMax, masterKey: config.filesMasterKey ?? null });
     // W4-4: occasional payment voucher and yearly list (streamed, never stored)
-    registerOccasionalRoutes(scope, { pool: deps.db, sessions, now, cookies, ipMax: config.filesIpMax });
+    registerOccasionalRoutes(scope, { pool: deps.db, sessions, now, files, cookies, ipMax: config.filesIpMax });
     // 1120: the month's CNSS BDS file (streamed, never stored)
     registerCnssRoutes(scope, { pool: deps.db, sessions, now, cookies, ipMax: config.filesIpMax });
     // Payroll C11: the annual salary declaration file (DGI état 9421, streamed, never stored)
@@ -543,9 +543,9 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
     // 1130: one person accepts one published text (CGU, privacy, AI data, guidelines); IP kept as a keyed hash only
     registerTermsRoutes(scope, { pool: deps.db, sessions, now, cookies, ipMax: config.opIpMax, pepper: config.pinPepper });
     // L4 exports: lists (xlsx / csv), reports (pdf / xlsx), the accountant workbook (PIN).
-    registerExportRoutes(scope, { pool: deps.db, sessions, now, cookies, filesMasterKey: config.filesMasterKey ?? null });
+    registerExportRoutes(scope, { pool: deps.db, sessions, now, files, cookies, filesMasterKey: config.filesMasterKey ?? null });
     // Payroll C8: salary bank files (SIMT 34, CSV) and advance receipt PDF (non-AI scope).
-    registerPayrollRoutes(scope, { pool: deps.db, sessions, now, cookies, filesMasterKey: config.filesMasterKey ?? null, ipMax: config.filesIpMax });
+    registerPayrollRoutes(scope, { pool: deps.db, sessions, now, files, cookies, filesMasterKey: config.filesMasterKey ?? null, ipMax: config.filesIpMax });
     // W5-3: manual debt collection reminder e-mail route (no links, no penalties, optional invoice PDFs).
     registerMoneyEmail(scope, {
       pool: deps.db, sessions, now, cookies, config,
@@ -558,6 +558,7 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       cookies,
       ipMax: config.opIpMax,
       mailer: deps.mailer ?? httpMailer(config.recovery?.email ?? null),
+      files,
       ...(config.mailPublicUrl ? { mailPublicUrl: config.mailPublicUrl } : {}),
       ...(config.mailUnsubscribeSecret ? { mailUnsubscribeSecret: config.mailUnsubscribeSecret } : {}),
     });
@@ -569,6 +570,7 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       cookies,
       ipMax: config.opIpMax,
       mailer: deps.mailer ?? httpMailer(config.recovery?.email ?? null),
+      files,
     };
     registerSalesSendRoutes(scope, documentMail);
     registerPurchaseSendRoutes(scope, documentMail);

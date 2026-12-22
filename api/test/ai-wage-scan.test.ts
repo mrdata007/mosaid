@@ -38,8 +38,9 @@ const REVIEWED: Record<string, [reason: string, sha256: string]> = {
 /** Reviewed functions / views that read a cost source, reachable from a model-facing op, without the wall. Exact list. */
 const REVIEWED_COST: Record<string, [reason: string, sha256: string]> = {
   'finance._run_alert_rules': ['0709 nightly engine of the finance worker (no model): reads movement values to WRITE the A4_stock alert facts, returns only counts; ' +
-    'every model-visible projection of those facts (app._finance_alert_project / _finance_can_see_alert / finance_alerts_list) walls the value of a made item on an AI channel (1450, #344)',
-    '154a7710ae2a600d660b987c516f51616ebfe2fb2a415cef6bad13f9e5a7e770'],
+    'every model-visible projection of those facts (app._finance_alert_project / _finance_can_see_alert / finance_alerts_list) walls the value of a made item on an AI channel (1450, #344); ' +
+    're-reviewed 1601: the A5_customer alert takes off what was given back on the payment (app._refunded_live: customer_refunds and its lines only), no new cost read',
+    'aa065e09a1ad1e17ff30ebed6fa3afab4765f3a1fd709ca2f43bbc2ce4b78644'],
 };
 
 /**

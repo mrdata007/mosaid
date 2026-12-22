@@ -359,6 +359,9 @@ export const PRODUIT_FORM: FormDef<Product, ProductDraft> = {
     if (Object.keys(input).length > 1) await client.callOp(itemsSave, input);
     return rec.id;
   },
+  // invalid_event: the unit changed although stock has already moved (a movement the page did not show); every other reason
+  // of that code is stopped before the save
+  saveErrorKeys: { code_taken: 'ventes:produitForm.errors.code_taken', invalid_input: 'ventes:produitForm.errors.invalid_input', invalid_event: 'ventes:produitForm.unitLocked' },
   canEdit: (r) => r === null || r.active,
   status: () => '',
   steps: [],

@@ -12,6 +12,7 @@ import { useLabel, usePermissions } from '../../../shell/context';
 import { moneyInput, parseMoney } from '../../../views/form/parse';
 import { ErrorState, Loading } from '../../../views/states/states';
 import type { LabelKey } from '../../registry';
+import { CustomerRefunds } from '../refund';
 import { colourLabel, exposureBar, parseDays, parseLimit, type Exposure } from './credit';
 import { wholesaleError } from './errors';
 import './credit.css';
@@ -145,6 +146,7 @@ export function CustomerCreditPanel({ rec }: { rec: { id: string } }) {
       <LimitsForm customerId={rec.id} e={q.data} />
       <div className="o-wholesale-section">{label(k('card.title'))}</div>
       <CreditCard e={q.data} />
+      <CustomerRefunds customerId={rec.id} />
     </div>
   );
 }

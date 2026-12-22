@@ -120,6 +120,10 @@ function stmtKindLabel(kind: string, d: PortalDict): string {
       return d.stmtKindCancelled;
     case 'ras_reversed':
       return d.stmtKindRasReversed;
+    case 'refund':
+      return d.stmtKindRefund;
+    case 'refund_cancelled':
+      return d.stmtKindRefundCancelled;
     default:
       return kind;
   }

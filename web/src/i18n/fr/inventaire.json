@@ -360,6 +360,8 @@
     "noSupplier": "Choisissez le fournisseur de la réception avant de la valider.",
     "batchMissing": "Indiquez le lot (colonne Lot) de : {{lines}}.",
     "batchNotTracked": "Ces produits ne sont pas suivis par lots : videz leur colonne Lot ({{lines}}).",
+    "notOrdered": "Le produit n'est pas celui de la commande : {{lines}}. Remettez le produit commandé, ou supprimez la ligne et ajoutez le produit reçu sur une nouvelle ligne.",
+    "notOrderedLine": "{{line}} (commandé : {{ordered}})",
     "priceMissing": "Indiquez le montant de : {{lines}}.",
     "batchRequired": "Un produit de cette réception est suivi par lots : indiquez son lot dans la colonne Lot.",
     "lot": "Lot",
