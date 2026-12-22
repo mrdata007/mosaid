@@ -7,6 +7,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTestDb, ledgerOn, type TestDb, type UserCtx } from '../src/testing.js';
 import { seedInvoicing, type InvoicingCo } from './fixtures/invoicing.js';
 import { instrumentAccount } from './fixtures/issued-instruments.js';
+import { mapFixtureExpenseCategory } from './fixtures/ledger-expense.js';
 
 type Kind = 'cheque' | 'lcn';
 interface Row {
@@ -53,12 +54,13 @@ const setPayment = (id: string, status: 'cleared' | 'bounced' | 'cancelled') =>
     [id, status, day, status === 'bounced' ? 'autre' : null, status === 'bounced' ? 'Rejet essai' : null]));
 
 /** A paper written in Mosaid (« Préparer un chèque »: a free payee), not handed over yet. */
-const write = (amount: number, o: { kind?: Kind; due?: string; supplier?: boolean; category?: string } = {}) =>
+const write = (amount: number, o: { kind?: Kind; due?: string; supplier?: boolean; category?: string; expense?: string } = {}) =>
   val<string>(c.as('owner'), 'SELECT app.issued_save($1::jsonb) AS v', [
     JSON.stringify({
       client_event_id: randomUUID(), book_id: o.kind === 'lcn' ? lcns : cheques, amount_centimes: amount, words_lang: 'fr', place: 'Rabat',
       issue_date: day, ...(o.due ? { due_date: o.due } : {}),
       ...(o.supplier ? { supplier_id: c.p.supplier } : { payee_name: 'Vernis Rif' }), ...(o.category ? { non_supplier_category: o.category } : {}),
+      ...(o.expense ? { expense_id: o.expense } : {}),
     }),
   ]);
 const give = async (paper: string): Promise<string> => {
@@ -234,8 +236,10 @@ describe('one cheque, written in Mosaid and recorded as a payment, counts once',
     await pay(55_000, number, { kind: 'lcn', due: plus(4) });
     await pay(56_000, later.number, { kind: 'lcn', due: plus(6) });
     await pay(55_000, number); // a cheque with the number of the LCN
+    const cheque = await issue(55_500);
+    await pay(55_500, cheque.number, { kind: 'lcn', due: plus(4) }); // and an LCN with the number of a cheque
     const s = await agree();
-    expect(added(before.out, s.out)).toEqual({ count: 4, totalCentimes: 55_000 * 2 + 56_000 * 2 });
+    expect(added(before.out, s.out)).toEqual({ count: 6, totalCentimes: (55_000 + 56_000 + 55_500) * 2 });
     expect(s.rows.filter((r) => r.kind === 'lcn' && r.amountCentimes === 55_000).map((r) => r.id)).toEqual([id]);
     expect(s.box.lcnDueThisWeek.outgoing!.items.filter((i) => i.instrumentNumber === number)).toHaveLength(1);
   });
@@ -245,9 +249,12 @@ describe('one cheque, written in Mosaid and recorded as a payment, counts once',
     const { id, number } = await issue(57_000);
     await pay(57_000, number);
     const twice = await pay(57_000, number);
+    const linked = await issue(57_500, { supplier: true }); // handed over: its payment is recorded with it
+    const again = await pay(57_500, linked.number);
     const s = await agree();
-    expect(added(before.cheques, s.cheques)).toEqual({ count: 2, totalCentimes: 114_000 });
+    expect(added(before.cheques, s.cheques)).toEqual({ count: 4, totalCentimes: (57_000 + 57_500) * 2 });
     expect(s.rows.filter((r) => r.amountCentimes === 57_000).map((r) => r.id).sort()).toEqual([id, twice].sort());
+    expect(s.rows.filter((r) => r.amountCentimes === 57_500).map((r) => r.id).sort()).toEqual([linked.id, again].sort());
   });
 
   it('the bank account only chooses between two payments (the form fills in the default account)', async () => {
@@ -309,6 +316,22 @@ describe('one cheque, written in Mosaid and recorded as a payment, counts once',
     const s = await agree(c.as('achats'));
     expect(added(buyer.cheques, s.cheques)).toEqual({ count: 3, totalCentimes: 68_000 * 2 + 69_000 });
     expect(s.rows.filter((r) => r.amountCentimes === 69_000).map((r) => r.id)).toEqual([typed]);
+  });
+
+  it('a paper that pays an expense: the expense has its own accounting entry, never merged', async () => {
+    const before = await agree();
+    const [category] = await t.asAdmin((q) => q<{ id: string }>(
+      "INSERT INTO expense_categories(company_id,name,icon) VALUES ($1,'Téléphone','icons/phone.svg') RETURNING id::text AS id", [c.co.companyId]));
+    await mapFixtureExpenseCategory(t, c.as('owner'), category!.id);
+    const expense = await val<string>(c.as('owner'), "SELECT app.propose_expense($1,'essai/ticket.jpg',NULL,$2::jsonb) AS v",
+      [randomUUID(), JSON.stringify({ total_centimes: 72_000, vat_centimes: 0 })]);
+    await t.asUser(c.as('owner'), (q) => q('SELECT app.confirm_expense($1,$2::jsonb)',
+      [expense, JSON.stringify({ expense_date: day, paid_from: 'bank', category_id: category!.id })]));
+    const paper = await issue(72_000, { expense });
+    const typed = await pay(72_000, paper.number);
+    const s = await agree();
+    expect(added(before.cheques, s.cheques)).toEqual({ count: 2, totalCentimes: 144_000 });
+    expect(s.rows.filter((r) => r.amountCentimes === 72_000).map((r) => r.id).sort()).toEqual([paper.id, typed].sort());
   });
 });
 
