@@ -2,7 +2,7 @@
 // the computer and the phone, in French and Arabic. No screenshot: the whole sentence must be inside the window with nothing over it.
 import { customersCreate, quotesConfirm } from '@erp/contract';
 import { failure } from '../src/api/transport';
-import { demoQuote, quotesFixture, salesServer } from '../src/apps/ventes/fixtures';
+import { demoQuote, demoQuotes, quotesFixture, salesServer } from '../src/apps/ventes/fixtures';
 import { defaultOps, mockApi, signedIn } from './mock-api';
 import { expect, test, type Locator } from './settled';
 
@@ -70,10 +70,11 @@ for (const lang of ['fr', 'ar'] as const) {
 
   test(`Confirmer refused from the end of a long quote opened from its list · ${lang}`, async ({ page }) => {
     // the list holds this one quote (the default list has its own, which this server could not open)
-    const list = quotesFixture([{ ...long, activityState: 'none' }]);
+    const row = { ...demoQuotes(1)[0]!, id: long.id, status: long.status };
+    const list = quotesFixture([row]);
     await mockApi(page, { ops: [failure(quotesConfirm, 409, 'project_closed'), list, ...defaultOps({ sales: salesServer([long]) }).filter((e) => e.op !== list.op)] });
     await page.goto(`/a/ventes/devis?lang=${lang}`);
-    await page.getByText(quote.customerName).first().click();
+    await page.locator('tr, .o-kanban__card').filter({ hasText: row.customerName }).first().click();
     const desk = page.locator('.o-desk');
     await expect(desk).toBeVisible();
     // the end of the document, then the menu of the bar that stays on top
