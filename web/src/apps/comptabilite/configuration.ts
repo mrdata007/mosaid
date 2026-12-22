@@ -15,14 +15,14 @@
 // 2026-12-22: under the number format, the number of the next invoice and the owner's way to choose the first one
 // (company.set_invoice_start_number, 1162: possible until an invoice has its number, also once invoicing is live).
 // Every other box of C-60 is a stub of the replica build (no such setting in the database).
-import { companyInvoiceNumbering, companySetCostBasis, companySetInvoiceNumberFormat, companySetInvoicingLive, meCompany, vatRates, type OpOutput } from '@erp/contract';
+import { companySetCostBasis, companySetInvoiceNumberFormat, companySetInvoicingLive, meCompany, vatRates, type OpOutput } from '@erp/contract';
 import { createElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import { defineLocalList, localPage } from '../../views/list/types';
 import type { SettingBlock, SettingsDef } from '../../views/settings/types';
-import { StartNumberSetting, startNumberShown } from '../invoice-start';
+import { StartNumberSetting, startNumberShown, useNumbering } from '../invoice-start';
 import { printedNumber } from '../invoice-start.logic';
 import { useOpenable } from '../links';
 import type { LabelKey } from '../registry';
@@ -167,7 +167,7 @@ export const PARAMETRES: SettingsDef = {
       const formatLocked = Boolean(q.data?.invoicingLive);
       const formatBlock = formatLocked ? { message: t('parametres.errors.format_locked') } : undefined;
       // a locked format is shown on the next invoice's number: "0001" would contradict the first number just chosen
-      const series = useOp(companyInvoiceNumbering, {});
+      const series = useNumbering();
       return {
         data: q.data ? { invoicingLive: q.data.invoicingLive } : undefined,
         strings: q.data
@@ -180,7 +180,7 @@ export const PARAMETRES: SettingsDef = {
         blocked: invBlock || basisBlock || formatBlock ? { invoicingLive: invBlock, costBasis: basisBlock, numberFormat: formatBlock } : undefined,
         notes: { costBasis: costBasisNotes(q.data, t) },
         extra: {
-          numberFormat: startNumberShown(series) ? createElement(StartNumberSetting, { company: q.data }) : undefined,
+          numberFormat: startNumberShown(series) ? createElement(StartNumberSetting, { company: q.data, series }) : undefined,
           costBasis: createElement(CostBasisSwitchAction, { company: q.data }),
         },
         isOwner: q.data?.isOwner ?? false,

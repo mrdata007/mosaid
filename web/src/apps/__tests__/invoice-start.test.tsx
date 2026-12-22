@@ -283,18 +283,21 @@ describe('Comptabilité › Paramètres', () => {
   it('the read fails: said, with a way to ask again; the rest of the page works', async () => {
     let down = true;
     const read = startNumberServer().entries.find((e) => e.op === companyInvoiceNumbering)!;
-    const { user } = renderAt(SETTINGS, { noRead: true, first: [{ op: companyInvoiceNumbering, answer: (i) => (down ? { status: 400, body: { code: 'internal' } } : read.answer(i)) }] });
+    const { user, calls } = renderAt(SETTINGS, { noRead: true, first: [{ op: companyInvoiceNumbering, answer: (i) => (down ? { status: 400, body: { code: 'internal' } } : read.answer(i)) }] });
     const alert = (await screen.findByText("Le numéro de la prochaine facture n'a pas pu être lu.", {}, OPENS)).closest<HTMLElement>('[role="alert"]')!;
     expect(screen.getByText('Format du numéro de facture')).toBeInTheDocument();
+    // asked once: a read that keeps failing never loops
+    expect(calls(companyInvoiceNumbering.name)).toHaveLength(1);
     down = false;
     await user.click(within(alert).getByRole('button', { name: 'Réessayer' }));
     expect(await settingsBlock()).toHaveTextContent('Prochaine facture de 2026 : FA-2026-0001');
+    expect(calls(companyInvoiceNumbering.name)).toHaveLength(2);
   });
 
   it('an API without the new read: the page is as before', async () => {
     const { calls } = renderAt(SETTINGS, { noRead: true });
     expect(await screen.findByText('Format du numéro de facture', {}, OPENS)).toBeInTheDocument();
-    await waitFor(() => expect(calls(companyInvoiceNumbering.name)).not.toHaveLength(0));
+    await waitFor(() => expect(calls(companyInvoiceNumbering.name)).toHaveLength(1));
     expect(screen.queryByTestId('start-number')).toBeNull();
     // not even an empty line under the format (screenshot baseline g2-compta-parametres)
     expect(screen.getByText('Format du numéro de facture').closest('.o-settings__box')!.querySelector('.o-settings__extra')).toBeNull();
@@ -324,6 +327,13 @@ describe('the end of the unpaid customer invoices import', () => {
     const note = await importNote();
     expect(note).toHaveTextContent('Demandez au propriétaire de le faire dans Comptabilité › Paramètres');
     expect(within(note).queryByRole('button')).toBeNull();
+  });
+
+  it('the read fails: said under the finished import, asked once', async () => {
+    const { calls } = renderAt(IMPORT_END, { noRead: true, first: [failure(companyInvoiceNumbering, 400, 'internal')] });
+    expect(await screen.findByText("Le numéro de la prochaine facture n'a pas pu être lu.", {}, OPENS)).toBeInTheDocument();
+    expect(screen.getByText(/Import terminé/)).toBeInTheDocument();
+    expect(calls(companyInvoiceNumbering.name)).toHaveLength(1);
   });
 
   it('nothing once an invoice has its number', async () => {
@@ -402,6 +412,17 @@ describe('the confirmation sheet of the first invoice', () => {
     expect(within(sheet).getByRole('button', { name: 'Confirmer la facture' })).toHaveFocus();
     await user.keyboard('{Enter}');
     await waitFor(() => expect(calls(invoicesPost.name)).toHaveLength(1));
+  });
+
+  it('the read fails: the sheet is as before, asked once, confirming still works', async () => {
+    const { user, calls } = renderAt(DRAFT, { noRead: true, first: [failure(companyInvoiceNumbering, 400, 'internal')] });
+    const sheet = await openSheet(user);
+    expect(await within(sheet).findByText('FA-2026-0001')).toBeInTheDocument();
+    await waitFor(() => expect(calls(companyInvoiceNumbering.name)).toHaveLength(1));
+    expect(within(sheet).queryByRole('alert')).toBeNull();
+    await user.click(within(sheet).getByRole('button', { name: 'Confirmer la facture' }));
+    await waitFor(() => expect(calls(invoicesPost.name)).toHaveLength(1));
+    expect(calls(companyInvoiceNumbering.name)).toHaveLength(1);
   });
 
   it('an invoice already has its number: the sheet is as before', async () => {

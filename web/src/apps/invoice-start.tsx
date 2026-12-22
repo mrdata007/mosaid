@@ -25,13 +25,15 @@ type Company = OpOutput<typeof meCompany>;
 /** A number inside a sentence: left to right in Arabic too, whole on its line. */
 const marks = { n: <bdi dir="ltr" className="o-start-number__n" /> };
 
-const useNumbering = (year?: number) => useOp(companyInvoiceNumbering, year === undefined ? {} : { year });
+/** Where the invoice series stands for a year (absent = this year). */
+export const useNumbering = (year?: number) => useOp(companyInvoiceNumbering, year === undefined ? {} : { year });
+type Numbering = ReturnType<typeof useNumbering>;
 
 /** Nothing to tell this person: the API does not know the read yet, or they may not see the sales. */
 const silent = (e: unknown) => e instanceof ApiFailure && (e.code === 'unknown_op' || e.status === 403);
 
 /** Whether StartNumberSetting draws something: the settings page leaves a space for a block even when it is empty. */
-export const startNumberShown = (q: { data?: unknown; error: unknown }) => q.data !== undefined || (q.error !== null && !silent(q.error));
+export const startNumberShown = (q: Numbering) => q.data !== undefined || (q.error !== null && !silent(q.error));
 
 function ReadAgain({ onRetry }: { onRetry: () => void }) {
   const { t } = useTranslation('views');
@@ -251,16 +253,19 @@ function ChooseButton({ next, focus = false, choose }: { next: number | null; fo
   );
 }
 
-/** Comptabilité › Paramètres, under "Format du numéro de facture": the next number, and the owner's way to choose the first one. */
-export function StartNumberSetting({ company }: { company: Company | undefined }) {
-  return <WithDialog block={(choose) => <SettingBlock company={company} choose={choose} />} />;
+/**
+ * Comptabilité › Paramètres, under "Format du numéro de facture": the next number, and the owner's way to choose the
+ * first one. `series` is the page's own read: a block that read by itself would ask again each time it appears, and a
+ * read that keeps failing would then loop (shown on the error, hidden while it asks, shown again).
+ */
+export function StartNumberSetting({ company, series }: { company: Company | undefined; series: Numbering }) {
+  return <WithDialog block={(choose) => <SettingBlock company={company} q={series} choose={choose} />} />;
 }
 
-function SettingBlock({ company, choose }: { company: Company | undefined; choose: () => void }) {
+function SettingBlock({ company, q, choose }: { company: Company | undefined; q: Numbering; choose: () => void }) {
   const { t } = useTranslation('views');
   const id = useId();
   const mayEdit = usePermissions().has('company.edit');
-  const q = useNumbering();
   if (!q.data) return q.error && !silent(q.error) ? <ReadAgain onRetry={() => void q.refetch()} /> : null;
   if (!company) return null;
   const { year, started, nextNumber, highestImported } = q.data;
