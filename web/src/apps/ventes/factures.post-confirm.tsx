@@ -8,6 +8,8 @@
 // N1 (flow gaps 2026-12-06): when official invoicing is not active, the sheet says so BEFORE the confirmation, in
 // the place of the promised number (it would not be given: the invoice stays a draft). The owner gets the link to the
 // switch here already.
+// 2026-12-22: while no invoice has its number, an invoice's sheet warns when that number was already used by the
+// earlier software (an imported invoice reaches it) and the owner can choose the first number from here (StartNumberCheck).
 // MOS-UX-018: when Confirmer is refused because official invoicing is off (not_live), the owner gets a direct link
 // to the switch (Comptabilité › Configuration › Paramètres), where MOS-UX-003's confirmation and PIN follow.
 import { invoicesNextNumber, meCompany, type invoicesGet, type OpOutput } from '@erp/contract';
@@ -15,6 +17,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { useOp } from '../../api/query';
 import { Money } from '../../i18n/Money';
+import { StartNumberCheck } from '../invoice-start';
 import { useOpenable } from '../links';
 import { INVOICING_SWITCH_PATH } from './links';
 import './factures.css';
@@ -46,6 +49,7 @@ export function PostConfirmDetail({ rec, dirty }: { rec: Invoice; dirty: boolean
           )}
         </div>
       )}
+      {!credit && !notLive && n.data?.displayNumber && <StartNumberCheck invoiceDate={rec.invoiceDate} printed={n.data.displayNumber} />}
       <dl className="o-post-confirm__facts">
         {!notLive && (
           <div className="o-post-confirm__row" data-big>
