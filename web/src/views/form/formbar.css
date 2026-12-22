@@ -111,7 +111,9 @@ fieldset.o-formbar > legend {
   }
 
   .o-formbar [data-size="list"] select.o-field__input {
-    inline-size: 0;
+    min-inline-size: 0;
+    inline-size: 100%;
+    max-inline-size: 100%;
   }
 
   .o-formbar [data-size="wide"] {

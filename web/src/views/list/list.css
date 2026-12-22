@@ -124,23 +124,36 @@
   inset-block-start: calc(100% + var(--o-dropdown-gap));
   inset-inline: 0;
   z-index: 40;
+  max-block-size: min(var(--o-dropdown-max-h), 60dvh);
   margin: 0;
-  padding-block: var(--o-dropdown-pad-block);
+  padding: var(--mo-s-2);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   list-style: none;
-  background: var(--o-color-surface);
-  border: var(--o-hairline) solid var(--o-color-border);
-  border-radius: var(--o-dropdown-radius);
-  box-shadow: var(--o-shadow-dropdown);
+  background: var(--mo-dd-panel-bg, var(--o-color-surface));
+  border: var(--mo-dd-panel-border, var(--o-hairline) solid var(--o-color-border));
+  border-radius: var(--mo-dd-panel-radius, var(--o-dropdown-radius));
+  box-shadow: var(--mo-dd-shadow, var(--o-shadow-dropdown));
 }
 
 .o-searchview__suggestion {
-  min-block-size: var(--o-menu-item-h);
+  display: flex;
+  align-items: center;
+  min-block-size: var(--mo-dd-item-h, var(--o-menu-item-h));
   padding: var(--o-menu-item-pad-block) var(--o-menu-item-pad-inline);
+  border-radius: var(--mo-r-sm);
   cursor: pointer;
 }
 
+@media (hover: hover) and (pointer: fine) {
+  .o-searchview__suggestion:hover {
+    background: var(--mo-dd-hover, var(--o-color-hover));
+  }
+}
+
 .o-searchview__suggestion[aria-selected="true"] {
-  background: var(--o-color-hover);
+  background: var(--mo-dd-selected-bg, var(--o-color-hover));
+  color: var(--mo-dd-selected-fg, inherit);
 }
 
 /* ---------- facets ---------- */
@@ -195,7 +208,9 @@
 .o-search-menu {
   inset-block-start: calc(100% + var(--o-search-menu-gap));
   padding-block: var(--o-search-menu-pad);
-  max-block-size: none;
+  max-block-size: var(--menu-max-h, var(--o-dropdown-max-h));
+  overflow-y: auto;
+  overscroll-behavior: contain;
 }
 
 .o-search-panel {
@@ -275,9 +290,11 @@
 }
 
 .o-search-panel__select {
+  min-block-size: var(--mo-dd-item-h, var(--o-menu-item-h));
   margin-inline: var(--o-menu-item-pad-inline) 0;
-  padding: 0;
+  padding: var(--o-menu-item-pad-block) 0;
   border: 0;
+  border-radius: var(--mo-r-sm);
   background: none;
   color: var(--o-color-text);
   font: inherit;

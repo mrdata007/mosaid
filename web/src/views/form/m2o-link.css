@@ -20,6 +20,13 @@
   color: var(--o-color-action);
 }
 
+@media (width < 48em), (pointer: coarse) {
+  .o-m2o__open {
+    min-block-size: var(--mo-dd-h);
+    min-inline-size: var(--mo-dd-h);
+  }
+}
+
 .o-m2o__open:hover,
 .o-m2o__open:focus-visible {
   color: var(--o-color-link);

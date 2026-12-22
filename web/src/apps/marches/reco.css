@@ -367,6 +367,14 @@
 .o-mp-profile__add .o-field__input {
   flex: 1;
   min-inline-size: 200px;
+  max-inline-size: 100%;
+}
+
+@media (width < 48em) {
+  .o-mp-profile__add select.o-field__input {
+    flex: 1 0 100%;
+    min-inline-size: 0;
+  }
 }
 
 .o-mp-profile__weights {
@@ -452,6 +460,8 @@
 
 .o-mp-reco__sort .o-field__input {
   inline-size: auto;
+  max-inline-size: 100%;
+  min-inline-size: 0;
 }
 
 /* split view */

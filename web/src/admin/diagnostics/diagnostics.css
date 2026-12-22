@@ -28,14 +28,27 @@
 .mo-dx-filters input,
 .mo-dx-filters select {
   min-block-size: 36px;
-  padding-inline: var(--mo-s-3);
   border: 1px solid var(--mo-line-strong);
   border-radius: var(--mo-r-sm);
-  background: var(--mo-surface);
+  background-color: var(--mo-surface);
   color: var(--mo-text);
   font: inherit;
   font-size: var(--mo-text-md);
   max-inline-size: 100%;
+}
+
+.mo-dx-filters input {
+  padding-inline: var(--mo-s-3);
+}
+
+.mo-dx-filters select {
+  min-block-size: var(--mo-dd-h);
+  block-size: auto;
+  padding-inline-start: var(--mo-dd-pad-start);
+  border-color: var(--mo-dd-border);
+  border-radius: var(--mo-dd-radius);
+  background-color: var(--mo-dd-bg);
+  color: var(--mo-dd-fg);
 }
 
 .mo-dx-filters .mo-dx-grow {

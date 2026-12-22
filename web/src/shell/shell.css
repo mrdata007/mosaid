@@ -191,7 +191,7 @@
   }
 
   .o-menu__item {
-    min-block-size: var(--design-hit, calc(var(--mo-s-9) + var(--mo-s-2)));
+    min-block-size: max(var(--mo-dd-item-h, var(--o-menu-item-h)), var(--design-hit, calc(var(--mo-s-9) + var(--mo-s-2))));
   }
 
   .o-navbar__sections {
@@ -214,14 +214,15 @@
   z-index: 50;
   transform: translateX(var(--menu-shift, 0));
   min-inline-size: var(--o-dropdown-min-w);
-  max-block-size: var(--o-dropdown-max-h);
+  max-block-size: min(var(--o-dropdown-max-h), var(--menu-max-h, var(--o-dropdown-max-h)));
   overflow-y: auto;
-  padding-block: var(--o-dropdown-pad-block);
-  background: var(--o-color-surface);
+  overscroll-behavior: contain;
+  padding: var(--mo-s-2);
+  background: var(--mo-dd-panel-bg, var(--o-color-surface));
   color: var(--o-color-text);
-  border: var(--o-hairline) solid var(--o-color-border);
-  border-radius: var(--o-dropdown-radius);
-  box-shadow: var(--o-shadow-dropdown);
+  border: var(--mo-dd-panel-border, var(--o-hairline) solid var(--o-color-border));
+  border-radius: var(--mo-dd-panel-radius, var(--o-dropdown-radius));
+  box-shadow: var(--mo-dd-shadow, var(--o-shadow-dropdown));
   font-size: var(--o-font-size);
   font-weight: var(--o-font-weight);
   line-height: var(--o-line-height);
@@ -254,9 +255,10 @@
   align-items: center;
   gap: var(--mo-s-3);
   inline-size: 100%;
-  min-block-size: var(--o-menu-item-h);
+  min-block-size: max(var(--o-menu-item-h), var(--mo-dd-item-h, var(--o-menu-item-h)));
   padding: var(--o-menu-item-pad-block) var(--o-menu-item-pad-inline);
   border: 0;
+  border-radius: var(--mo-r-sm);
   background: none;
   color: var(--o-color-text);
   font: inherit;
@@ -278,13 +280,13 @@
 
 @media (hover: hover) and (pointer: fine) {
   .o-menu__item:hover {
-    background: var(--o-color-hover);
+    background: var(--mo-dd-hover, var(--o-color-hover));
   }
 }
 
 .o-menu__item:active,
 .o-menu__item:focus-visible {
-  background: var(--o-color-hover);
+  background: var(--mo-dd-hover, var(--o-color-hover));
 }
 
 .o-menu__header {

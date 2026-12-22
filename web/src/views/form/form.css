@@ -306,13 +306,18 @@
 .o-field__input {
   inline-size: 100%;
   min-block-size: var(--design-target, var(--o-field-h));
-  padding: var(--o-field-pad-block) var(--o-field-pad-end) var(--o-field-pad-block) var(--mo-s-2);
+  padding-block: var(--o-field-pad-block);
+  padding-inline-start: var(--mo-s-2);
   border: var(--o-hairline) solid var(--o-color-border-strong);
   border-radius: var(--o-btn-radius);
-  background: var(--o-color-surface);
+  background-color: var(--o-color-surface);
   color: var(--o-color-text);
   font: inherit;
   outline: none;
+}
+
+.o-field__input:not(select) {
+  padding-inline-end: var(--o-field-pad-end);
 }
 
 .o-m2o .o-field__input {
@@ -330,6 +335,12 @@
   box-shadow: none;
 }
 
+.o-field__input:focus-visible {
+  outline: none;
+  border-color: var(--o-color-action);
+  box-shadow: var(--mo-dd-focus);
+}
+
 .o-field__input[aria-invalid="true"] {
   border-color: var(--o-color-danger);
 }
@@ -337,6 +348,13 @@
 .o-field__input:disabled,
 .o-field__input:where(input, textarea)[readonly] {
   border-color: var(--o-color-border);
+}
+
+.o-field__input:disabled {
+  background-color: var(--mo-dd-disabled-bg);
+  color: var(--mo-dd-disabled-fg);
+  border-color: var(--mo-dd-panel-border);
+  cursor: not-allowed;
 }
 
 .o-field__textarea {
@@ -396,12 +414,23 @@
   position: absolute;
   inset-inline-end: var(--o-m2o-caret-end);
   inset-block-start: 50%;
-  inline-size: 0;
-  block-size: 0;
-  border-block-start: var(--o-m2o-caret-h) solid var(--o-color-action);
-  border-inline: var(--o-m2o-caret-half-w) solid transparent;
+  inline-size: 1rem;
+  block-size: 1rem;
+  background-color: currentColor;
+  color: var(--mo-dd-muted);
+  mask: var(--mo-dd-chevron-mask) no-repeat center / contain;
+  -webkit-mask: var(--mo-dd-chevron-mask) no-repeat center / contain;
   transform: translateY(-50%);
+  transition: rotate var(--mo-fast) var(--mo-ease);
   pointer-events: none;
+}
+
+.o-m2o:has([aria-expanded="true"]) .o-m2o__caret {
+  rotate: 180deg;
+}
+
+.o-m2o[data-disabled] .o-m2o__caret {
+  color: var(--mo-dd-disabled-fg);
 }
 
 .o-m2o__list {
@@ -411,13 +440,13 @@
   z-index: 60;
   max-block-size: var(--o-dropdown-max-h);
   margin: 0;
-  padding-block: var(--o-dropdown-pad-block);
+  padding: var(--mo-s-2);
   overflow-y: auto;
   list-style: none;
-  background: var(--o-color-surface);
-  border: var(--o-hairline) solid var(--o-color-border);
-  border-radius: var(--o-dropdown-radius);
-  box-shadow: var(--o-shadow-dropdown);
+  background: var(--mo-dd-panel-bg);
+  border: var(--o-hairline) solid var(--mo-dd-panel-border);
+  border-radius: var(--mo-dd-panel-radius);
+  box-shadow: var(--mo-dd-shadow);
 }
 
 /* Ali 2026-11-30: the open list in the top layer (Many2One useFloatingList), so the lines table's sideways scroll
@@ -431,22 +460,51 @@
   font: inherit;
 }
 
-.o-m2o__option,
-.o-m2o__empty {
-  min-block-size: var(--o-menu-item-h);
-  padding: var(--o-menu-item-pad-block) var(--o-menu-item-pad-inline);
-}
-
 .o-m2o__option {
+  display: flex;
+  align-items: center;
+  gap: var(--mo-s-3);
+  min-block-size: var(--mo-dd-item-h);
+  padding-block: var(--mo-s-2);
+  padding-inline: var(--mo-s-3);
+  border-radius: var(--mo-r-sm);
   cursor: pointer;
+  transition: background-color var(--mo-fast) var(--mo-ease);
 }
 
+.o-m2o__option:hover,
 .o-m2o__option[aria-selected="true"] {
-  background: var(--o-color-hover);
+  background: var(--mo-dd-hover);
+}
+
+.o-m2o__option[data-chosen] {
+  background: var(--mo-dd-selected-bg);
+  color: var(--mo-dd-selected-fg);
+  font-weight: var(--mo-weight-bold);
+}
+
+.o-m2o__option[data-chosen]::after {
+  content: "";
+  flex: none;
+  inline-size: 1rem;
+  block-size: 1rem;
+  margin-inline-start: auto;
+  background-color: currentColor;
+  mask: var(--mo-dd-check) no-repeat center / contain;
+  -webkit-mask: var(--mo-dd-check) no-repeat center / contain;
 }
 
 .o-m2o__empty {
-  color: var(--o-color-muted);
+  min-block-size: var(--mo-dd-item-h);
+  padding-block: var(--mo-s-2);
+  padding-inline: var(--mo-s-3);
+  color: var(--mo-dd-muted);
+}
+
+.o-m2o__create {
+  border-block-start: var(--o-hairline) solid var(--o-color-separator);
+  color: var(--mo-dd-accent);
+  font-weight: var(--mo-weight-medium);
 }
 
 /* tags */
