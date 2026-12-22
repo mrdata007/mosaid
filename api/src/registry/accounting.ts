@@ -16,6 +16,7 @@ import {
   payablesAging,
   receivablesAging,
   supplierPaymentsList,
+  vatRecoverableExpenses,
   vatSummary,
 } from '@erp/contract';
 import { registerOp } from '../op-registry.js';
@@ -516,6 +517,15 @@ export const ACCOUNTING_ENTRIES = [
     params: (i) => ('year' in i ? monthDays(i.year, i.month) : [i.from, i.to]),
     guard: { permission: 'vat.view' },
     map: (rows) => ({ lines: arr(col(rows, 'lines')), settled: arr(col(rows, 'settled')), openingSettled: arr(col(rows, 'opening_settled')) }) as never,
+  }),
+
+  // 1600: the expenses whose VAT is recoverable (the expenses sheet of the accountant file)
+  registerOp(vatRecoverableExpenses, {
+    sql: `SELECT json_agg(json_build_object('expenseId', v.expense_id, 'vatCentimes', v.vat_centimes)) AS list
+            FROM app.expense_recoverable_vat($1::date, $2::date) v`,
+    params: (i) => [i.from, i.to],
+    guard: { permission: 'vat.view' },
+    map: (rows) => arr(col(rows, 'list')) as never,
   }),
 
   registerOp(cashRegisters, {

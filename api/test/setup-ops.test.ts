@@ -662,6 +662,7 @@ const BODIES: Record<string, () => Promise<object>> = {
   'receivables.aging': async () => ({}),
   'payables.aging': async () => ({ asOf: '2026-01-31' }),
   'vat.summary': async () => ({ year: 2026, month: 1 }),
+  'vat.recoverable_expenses': async () => ({ from: '2026-01-01', to: '2026-01-31' }),
   'cash.registers': async () => ({}),
   'cash.set_default_register': async () => ({ clientEventId: randomUUID(), registerId: randomUUID() }),
   'cash.create_register': async () => ({ clientEventId: randomUUID(), name: `Caisse ${uniq()}` }),

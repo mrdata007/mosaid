@@ -232,6 +232,17 @@ export const vatSummary = defineOp({
   }),
 });
 
+/**
+ * vat.view (1600). The confirmed expenses of an inclusive day range whose VAT is recoverable, with that VAT, by the rule of
+ * the books and of vat.summary (app.expense_recoverable_vat): the "TVA récupérable" column of the accountant file's
+ * expenses sheet. An expense that is not listed recovers nothing.
+ */
+export const vatRecoverableExpenses = defineOp({
+  name: 'vat.recoverable_expenses',
+  input: VatRange,
+  output: z.array(z.strictObject({ expenseId: Id, vatCentimes: z.number().int() })),
+});
+
 /** cash.view. Cash registers with their balance (view cash_register_balances). */
 export const cashRegisters = defineOp({
   name: 'cash.registers',
@@ -325,6 +336,7 @@ export const ACCOUNTING_OPS = [
   receivablesAging,
   payablesAging,
   vatSummary,
+  vatRecoverableExpenses,
   cashRegisters,
   cashRegistersCreate,
   cashSetDefaultRegister,
