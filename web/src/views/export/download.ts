@@ -49,7 +49,7 @@ export function useExport() {
     } catch (err) {
       if (err instanceof ApiFailure && err.code === 'no_session') session?.onSignedOut();
       const code = err instanceof ApiFailure ? err.code : 'network';
-      setMessage(code === 'export_too_large' || code === 'export_unavailable' ? t(`errors.${code}`) : t(errorKey(err)));
+      setMessage(code === 'export_too_large' || code === 'export_unavailable' ? t(`errors.${code}`) : t(errorKey(err) as 'errors.generic'));
       return false;
     } finally {
       setBusy(false);

@@ -200,7 +200,8 @@
     "project": "Projet",
     "errors": {
       "vat_rate_retired": "Depuis le 1er janvier 2026, seuls les taux de 20 % et 10 % (et 0 % exonéré) s'appliquent.",
-      "calc_linked": "Ce devis vient du Calculateur de devis : modifiez ses lignes depuis le calcul, ou détachez-le."
+      "calc_linked": "Ce devis vient du Calculateur de devis : modifiez ses lignes depuis le calcul, ou détachez-le.",
+      "empty_document": "Ce devis n'a aucune ligne : ajoutez d'abord au moins un produit ou un service."
     },
     "calc": {
       "start": "Calculer avec le Calculateur de devis",
@@ -468,6 +469,10 @@
       "delete": "Supprimer"
     },
     "createdToChecker": "Client créé. Ses informations sont envoyées au Vérificateur pour vérification.",
+    "errors": {
+      "duplicate_partner": "Un autre client a déjà cet ICE : vérifiez le numéro, ou cherchez ce client dans la liste (archivés compris).",
+      "invalid_event": "Une information de la fiche n'est pas acceptée : vérifiez le nom, les numéros (IF, RC, patente) et le délai de paiement."
+    },
     "balanceDue": "Reste à payer : {{amount}}",
     "balanceZero": "Reste à payer : {{amount}}",
     "negativeDays": "Le délai ne peut pas être négatif.",
@@ -579,6 +584,10 @@
       "unarchive": "Désarchiver",
       "duplicate": "Dupliquer",
       "delete": "Supprimer"
+    },
+    "errors": {
+      "code_taken": "Un autre produit a déjà cette référence interne (il est peut-être archivé) : choisissez-en une autre.",
+      "invalid_input": "Une valeur est trop longue ou trop grande : 120 caractères au plus pour le nom, 40 pour la référence interne. Rien n'a été enregistré."
     }
   },
   "analyse": {
@@ -821,6 +830,7 @@
       "invalid_quantity": "Une quantité n'est pas valide. Rien n'a été créé.",
       "invalid_amount": "Un prix n'est pas valide. Rien n'a été créé.",
       "invalid_rate": "Un taux de TVA n'est plus actif pour votre société. Rien n'a été créé : choisissez-en un autre.",
+      "no_conversion": "Une ligne utilise une unité que son produit n'a pas. Rien n'a été créé : choisissez une autre unité, ou ajoutez-la sur la fiche du produit (onglet Vente, « Conditionnements »).",
       "price_required": "Il manque un prix sur une ligne. Rien n'a été créé.",
       "price_basis_changed": "Le mode HT ou TTC a changé. Aucune facture créée. Vérifiez le mode actuel et saisissez à nouveau les prix.",
       "invalid_input": "Une valeur n'est pas acceptée (libellé trop long, trop de lignes…). Rien n'a été envoyé.",
@@ -1192,6 +1202,7 @@
       "invalid_quantity": "Une quantité n'est pas valide (elle doit être plus grande que 0). Rien n'a été modifié.",
       "invalid_amount": "Un prix n'est pas valide. Rien n'a été modifié.",
       "invalid_rate": "Un taux de TVA n'est plus actif pour votre société : choisissez-en un autre. Rien n'a été modifié.",
+      "no_conversion": "Une ligne utilise une unité que son produit n'a pas : choisissez une autre unité, ou ajoutez-la sur la fiche du produit (onglet Vente, « Conditionnements »). Rien n'a été modifié.",
       "price_required": "Il manque un prix sur une ligne. Rien n'a été modifié.",
       "invalid_event": "Une ligne ne va pas avec sa commande (article changé) ou n'a pas de libellé. Rien n'a été modifié.",
       "not_found": "La facture, un article ou une unité n'existe plus pour vous : rechargez la page. Rien n'a été modifié.",
@@ -1917,6 +1928,8 @@
       "unknownMarked": "Le devis a reçu son numéro et porte la mention « Envoyé ». La réception de l’e-mail reste incertaine. Vérifiez auprès du client avant de renvoyer le devis.",
       "forbidden": "Vous n'avez pas le droit d'envoyer ce document.",
       "changed": "Ce document a changé : il ne peut plus être envoyé tel quel. Fermez et rouvrez-le.",
+      "tooLarge": "Le PDF est trop lourd pour un e-mail. Rien n'a été envoyé : imprimez le document et envoyez-le vous-même.",
+      "nothingSent": "Rien n'a été envoyé.",
       "generic": "L'envoi n'a pas abouti. Réessayez."
     }
   },

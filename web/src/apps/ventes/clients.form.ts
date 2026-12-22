@@ -242,6 +242,8 @@ export const CLIENT_FORM: FormDef<Customer, CustomerDraft> = {
     if (Object.keys(fields).length > 0) await client.callOp(customersUpdate, { customerId: rec.id, fields });
     return rec.id;
   },
+  // the form sends no event id: here duplicate_partner is always the ICE of another customer (a namesake may be created)
+  saveErrorKeys: { duplicate_partner: 'ventes:clientForm.errors.duplicate_partner', invalid_event: 'ventes:clientForm.errors.invalid_event' },
   // a new customer always opens a Checker check (the database's rule for a create)
   savedKey: (d, rec) => (!rec ? 'ventes:clientForm.createdToChecker' : touchesLegal(changedFields(d, rec)) ? 'ventes:clientForm.savedToChecker' : null),
   canEdit: (r) => r === null || r.active,
