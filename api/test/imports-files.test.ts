@@ -4,7 +4,7 @@ import { FORMULA_NO_VALUE } from '@erp/contract';
 import { afterEach, describe, expect, it } from 'vitest';
 import { ImportFileError, parseUpload, parserStats, stopParserThread, type ParsedSheet } from '../src/imports/parse.js';
 import { sanitizeXlsx, writeStoredZip } from '../src/imports/xlsx-safe.js';
-import { safeCell, writeXlsx } from '../src/imports/xlsx-write.js';
+import { readSafeCell, safeCell, writeXlsx } from '../src/imports/xlsx-write.js';
 import { oleFile, rawZip, sheetXml, xlsxEntries, xlsxFile } from './fixtures-imports.js';
 
 const LIMITS = { maxRows: 5000 };
@@ -19,7 +19,7 @@ async function refusal(p: Promise<unknown>): Promise<string> {
   throw new Error('expected a refusal');
 }
 
-const parse = (b: Buffer, limits: { maxRows: number; preferSheet?: string } = LIMITS): Promise<ParsedSheet> => parseUpload(b, limits);
+const parse = (b: Buffer, limits: { maxRows: number; preferSheet?: string; ownFiles?: boolean } = LIMITS): Promise<ParsedSheet> => parseUpload(b, limits);
 
 afterEach(() => {
   delete process.env.IMPORT_PARSE_TIMEOUT_MS;
@@ -135,6 +135,25 @@ describe('formulas are never evaluated', () => {
     expect(safeCell('Atlas')).toBe('Atlas');
     const back = await parse(writeXlsx([{ name: 'Rapport', rows: [['Ligne', 'Erreur'], ...DANGER.map((d, i) => [i + 2, d])] }]));
     expect(back.rows.map((r) => r[1])).toEqual(DANGER.map((d) => `'${d}`));
+  });
+
+  it("2026-12-22: the importer reads such a file back as it was typed, taking off our ' and no other", async () => {
+    for (const d of [...DANGER, '\tx', ' =1+1', '\n=1+1', '＝1+1', '＋1', '-5']) expect(readSafeCell(safeCell(d)), JSON.stringify(d)).toBe(d);
+    // an apostrophe somebody typed: a name, a number forced to text by hand, one of ours already doubled
+    for (const own of ["'Aïn Chock", "'0612345678", "''=1+1", "'", 'Atlas', "L'Atelier"]) expect(readSafeCell(own), own).toBe(own);
+
+    const IMPORTER = { ...LIMITS, ownFiles: true };
+    // xlsx, as the refused-lines file: every column is text, the title and a negative number are protected too
+    const file = writeXlsx([{ name: 'Lignes refusées', rows: [['Nom', '+ Téléphone', 'Quantité'], ...DANGER.map((d) => [d, '+212 6 12 34 56 78', -5]), ["'Aïn Chock", null, 5]], textColumns: [0, 1, 2] }]);
+    expect(file.toString('utf8')).toContain("'+212 6 12 34 56 78");
+    const back = await parse(file, IMPORTER);
+    expect(back.headers).toEqual(['Nom', '+ Téléphone', 'Quantité']);
+    expect(back.rows).toEqual([...DANGER.map((d) => [d, '+212 6 12 34 56 78', '-5']), ["'Aïn Chock", null, '5']]);
+    // CSV, as an exported list
+    const csv = Buffer.from("Nom;Téléphone\r\n'@cmd;'+212612345678\r\n'Aïn Chock;'0612345678\r\n");
+    expect((await parse(csv, IMPORTER)).rows).toEqual([['@cmd', '+212612345678'], ["'Aïn Chock", "'0612345678"]]);
+    // a bank statement (same reader, not one of our files) is read to the letter
+    expect((await parse(csv)).rows[0]).toEqual(["'@cmd", "'+212612345678"]);
   });
 });
 

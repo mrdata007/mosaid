@@ -1,6 +1,6 @@
 // Copied from tools/odoo-import/test/values.test.ts, plus the import-only cases.
 import { describe, expect, it } from 'vitest';
-import { cellText, normalizeDigits, normalizeIce, normalizeNumberText, normalizePhone, parseBool, parseDate, parseMoney } from '../../src/imports/values.js';
+import { cellText, normalizeDigits, normalizeEmail, normalizeIce, normalizeNumberText, normalizePhone, parseBool, parseDate, parseMoney } from '../../src/imports/values.js';
 
 describe('parseMoney -> integer centimes, never a float sum', () => {
   it.each([
@@ -153,6 +153,40 @@ describe('normalizePhone (BUG-13): one stored form, junk refused', () => {
     expect(normalizePhone('  ')).toEqual({ ok: true, phone: null });
     for (const junk of ['abc', '06 12 34', '0612345678901234', '+212 12345', '0412345678', 'tel: 0612345678', true, -612345678, 6.12])
       expect(normalizePhone(junk), String(junk)).toEqual({ ok: false });
+  });
+});
+
+// 2026-12-22: the « E-mail » column of a customers file (kept by customers.set_mail)
+describe('normalizeEmail: one address, as the customer card keeps it', () => {
+  it.each([
+    ['contact@atlas.test', 'contact@atlas.test'],
+    ['  Contact@Atlas.TEST ', 'contact@atlas.test'],
+    ['prenom.nom+devis@ventes.atlas.co.test', 'prenom.nom+devis@ventes.atlas.co.test'],
+    // marks nobody sees, copied with the address from an Arabic page or a web page
+    ['\u200Fcontact@atlas.test\u200B', 'contact@atlas.test'],
+    ['\u2066contact@atlas.test\u2069\u00A0', 'contact@atlas.test'],
+  ])('%s', (cell, email) => {
+    expect(normalizeEmail(cell)).toEqual({ ok: true, email });
+  });
+
+  it('blank, or a cell that only says "none" with a sign -> null', () => {
+    for (const empty of [null, '', '   ', '-', '--', '/', '.']) expect(normalizeEmail(empty), String(empty)).toEqual({ ok: true, email: null });
+  });
+
+  it('several addresses in one cell: refused, never guessed', () => {
+    for (const two of ['a@atlas.test; b@atlas.test', 'a@atlas.test,b@atlas.test', 'a@atlas.test / b@atlas.test', 'a@atlas.test\nb@atlas.test', 'a@atlas.test ou b@atlas.test'])
+      expect(normalizeEmail(two), two).toEqual({ ok: false, reason: 'email_several' });
+  });
+
+  it('anything no mail server would take: refused, also when the database alone would let it through', () => {
+    for (const bad of ['contact', 'contact@atlas', '@atlas.test', 'contact@@atlas.test', 'contact @atlas.test', 'contact@atlas.test;', '<contact@atlas.test>', 'Atlas <contact@atlas.test>', 'mailto:contact@atlas.test', 'a..b@atlas.test', 'n/a', 612345678, true])
+      expect(normalizeEmail(bad), String(bad)).toEqual({ ok: false, reason: 'email_format' });
+  });
+
+  it('254 characters at most, as customers.set_mail', () => {
+    const domain = '@atlas.test';
+    expect(normalizeEmail('x'.repeat(254 - domain.length) + domain).ok).toBe(true);
+    expect(normalizeEmail('x'.repeat(255 - domain.length) + domain)).toEqual({ ok: false, reason: 'too_long' });
   });
 });
 

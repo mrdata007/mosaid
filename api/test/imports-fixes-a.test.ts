@@ -94,8 +94,9 @@ describe('the QA workbook imports cleanly', () => {
     expect(up.body.headerChoices.map((c) => c.row)).toEqual([1, 3, 4, 5, 7, 8, 10]);
     expect(up.body.headers).toEqual(['Client', 'N° ICE', 'I.F.', 'Ville', 'Adresse e-mail']);
     expect(up.body.hiddenColumns).toEqual(['Notes internes']);
-    expect(up.body.suggested).toEqual({ name: 0, ice: 1, taxId: 2, city: 3 });
-    expect(up.body.unused).toEqual(['Adresse e-mail']);
+    // 2026-12-22: the customers file has a field for its e-mail column (it was "non importée" before)
+    expect(up.body.suggested).toEqual({ name: 0, ice: 1, taxId: 2, city: 3, email: 4 });
+    expect(up.body.unused).toEqual([]);
     expect(isNotImportedHeader('Adresse e-mail')).toBe(true);
     expect(up.body.rowCount).toBe(7);
     // the hidden column was never stored

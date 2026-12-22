@@ -12,9 +12,16 @@
 }
 
 .o-activity-menu__record {
+  display: flex;
+  align-items: center;
   padding-block: calc(var(--o-activity-row-pad) / 4);
-  overflow: hidden;
   color: var(--o-color-text);
+}
+
+/* The name's own box is what cuts it: at its own end, so a long French name in the Arabic menu (or the reverse) keeps its
+   first words, the ones that tell which company it is. */
+.o-activity-menu__record > bdi {
+  overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -37,13 +44,12 @@ a.o-activity-menu__record:focus-visible {
 
 .o-activity-menu__record[data-due='overdue']::before {
   content: '';
-  display: inline-block;
+  flex: none;
   inline-size: calc(var(--o-activity-row-pad) * 0.75);
   block-size: calc(var(--o-activity-row-pad) * 0.75);
   margin-inline-end: calc(var(--o-activity-row-pad) * 0.75);
   border-radius: 50%;
   background: var(--o-color-danger);
-  vertical-align: middle;
 }
 
 .o-activity-menu__more {

@@ -146,7 +146,7 @@
 }
 
 .mo-cf-answer[data-answer="ok"] .mo-cf-answer__icon {
-  color: var(--o-color-badge-success);
+  color: var(--o-color-text-success);
 }
 
 .mo-cf-answer[data-answer="tight"] .mo-cf-answer__icon {
@@ -372,7 +372,7 @@
 }
 
 .mo-cf-row__amt[data-dir="in"] {
-  color: var(--o-color-badge-success);
+  color: var(--o-color-text-success);
 }
 
 .mo-cf-row__amt[data-dir="out"] {
