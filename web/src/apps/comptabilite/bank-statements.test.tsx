@@ -86,7 +86,7 @@ describe('a statement file the server refuses, or reads without some of its line
     const router = createMemoryRouter(appRoutes(), { initialEntries: ['/a/comptabilite/rapprocher?entry=file'] });
     render(<SessionGate transport={transport} queryClient={createQueryClient()}><ShellConfigProvider><RouterProvider router={router} /></ShellConfigProvider></SessionGate>);
     const file = await screen.findByLabelText(language === 'fr' ? /Fichier CSV ou Excel/ : /ملف CSV أو Excel/, {}, { timeout: 10_000 });
-    return { transport, choose: () => userEvent.upload(file, new File(['fictif'], 'releve.csv', { type: 'text/csv' })) };
+    return { transport, choose: (chosen = new File(['fictif'], 'releve.csv', { type: 'text/csv' })) => userEvent.upload(file, chosen) };
   }
 
   it.each([
@@ -106,8 +106,25 @@ describe('a statement file the server refuses, or reads without some of its line
     expect(transport.calls.some(c => c.name === bankStatementGrid.name)).toBe(false);
   });
 
-  it.each([['fr', 'Ce n\'est pas un fichier Excel (.xlsx) ni CSV.', 'à la main'], ['ar', 'هذا ليس ملف Excel (.xlsx) ولا CSV.', 'يدوياً']] as const)(
-    '%s: a file that is not a CSV or Excel file is said in words', async (language, words, byHand) => {
+  it.each([
+    ['fr', ['Page 2 : « 0123AB 05 12 FRAIS | 45,00 » n’a pas pu être lu.', 'Vous pouvez aussi saisir (ou coller) les lignes à la main ci-dessous.'], 'Corrigez le fichier'],
+    ['ar', ['الصفحة 2: تعذّرت قراءة «\u20680123AB 05 12 FRAIS | 45,00\u2069».', 'يمكنك أيضاً إدخال الأسطر (أو لصقها) يدوياً أدناه.'], 'صحّح الملف'],
+  ] as const)('%s: takes a PDF; a refused one names the page, and nobody is asked to correct the bank\'s PDF', async (language, texts, correctIt) => {
+    const issues = [{ kind: 'pdfLine', line: 2, column: null, value: '0123AB 05 12 FRAIS | 45,00' }];
+    const { choose } = await open([{ status: 200, body: good }, { status: 400, body: { code: 'invalid_input', issues, count: 1 } }], language);
+    const pdf = new File(['fictif'], 'releve.pdf', { type: 'application/pdf' });
+    await choose(pdf);
+    const box = document.querySelector('textarea[name=rows]');
+    await waitFor(() => expect(box).toHaveValue('21/12/2026;"FRAIS";-45.00;9955.00'));
+    expect(box).toHaveAttribute('dir', 'ltr'); // date, label, amount, balance: in that order in Arabic too
+    await choose(pdf);
+    const alert = await screen.findByRole('alert');
+    for (const text of texts) expect(alert).toHaveTextContent(text);
+    expect(alert).not.toHaveTextContent(correctIt);
+  });
+
+  it.each([['fr', 'Ce fichier n’est pas un CSV, un Excel (.xlsx) ou un PDF lisible.', 'à la main'], ['ar', 'هذا الملف ليس CSV ولا Excel (.xlsx) ولا PDF مقروءاً.', 'يدوياً']] as const)(
+    '%s: a file that is not a CSV, an Excel or a PDF is said in words', async (language, words, byHand) => {
       const { choose } = await open({ status: 400, body: { code: 'unsupported_type' } }, language);
       await choose();
       expect(await screen.findByRole('alert')).toHaveTextContent(words);
@@ -179,7 +196,8 @@ describe('a statement file the server refuses, or reads without some of its line
       for (const kind of issue.kind.options) {
         const text = say(`fileIssue.${kind}`, { line: 41, column: 'COLONNE', value: 'VALEUR' });
         expect(text, `${lng} ${kind}`).not.toMatch(/fileIssue|\{\{/);
-        if (!['headings', 'empty'].includes(kind)) expect(text, `${lng} ${kind}`).toContain('41');
+        const wholeFile = ['headings', 'empty'].includes(kind) || (kind.startsWith('pdf') && kind !== 'pdfLine');
+        if (!wholeFile) expect(text, `${lng} ${kind}`).toContain('41');
       }
       for (const count of [1, 2, 3, 11, 100]) {
         for (const key of ['skipped', 'moreSkipped', 'moreIssues'] as const) {
