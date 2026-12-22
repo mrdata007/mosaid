@@ -41,9 +41,9 @@
 --    WHERE i.item_type = 'service' AND (c.total_qty_base <> 0 OR c.total_value_centimes <> 0);
 --
 -- Every restated function is copied from its installed definition (pg_get_functiondef after all migrations of main up to
--- 1600), with the lines marked "1604" changed:
+-- 1601), with the lines marked "1604" changed:
 --   - app.order_line_invoicing      0780_credit_note_return_order_invoicing.sql
---   - app._credit_rows              1570_deposit_invoices.sql
+--   - app._credit_rows              1570_deposit_invoices.sql, with the edits of 1601_customer_refunds.sql (its lines are kept)
 --   - app._post_delivery_note       0756 (stock lock order)
 --   - app.post_delivery_return      0901_multi_line_stock_lock_order.sql
 --   - app.create_credit_note        1571_deposit_tryout_fixes.sql
@@ -232,10 +232,13 @@ AS $function$
     pt AS (
       SELECT pay.cid,
              coalesce(sum(pay.amount_centimes) FILTER (WHERE pay.status IN ('recorded', 'deposited')), 0) AS pending,
-             coalesce(sum(pay.amount_centimes - coalesce(al.amt, 0)) FILTER (WHERE pay.status NOT IN ('bounced', 'cancelled')), 0) AS unalloc,
+             coalesce(sum(pay.amount_centimes - coalesce(al.amt, 0)) FILTER (WHERE pay.status NOT IN ('bounced', 'cancelled')), 0)
+               - coalesce(sum(rf.amt), 0) AS unalloc,  -- 1601: on a returned payment too, the money is owed again
              count(*) FILTER (WHERE pay.status = 'bounced') AS bounced_n,
              coalesce(sum(pay.amount_centimes) FILTER (WHERE pay.status = 'bounced'), 0) AS bounced_amt
         FROM pay LEFT JOIN al ON al.payment_id = pay.id
+        LEFT JOIN (SELECT f.payment_id, sum(f.amount_centimes) AS amt FROM co CROSS JOIN LATERAL app._refund_lines_on(co.id, co.d) f
+                    WHERE f.payment_id IS NOT NULL GROUP BY f.payment_id) rf ON rf.payment_id = pay.id
        GROUP BY pay.cid
     ),
     ol AS MATERIALIZED (
