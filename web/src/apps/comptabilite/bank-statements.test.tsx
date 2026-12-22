@@ -397,6 +397,10 @@ it('W4-7a: links a handed-over issued cheque to a debit statement line via Rappr
       supplierId: null, expenseId: null, payeeName: 'Fournisseur Atlas', amountCentimes: 120000,
       wordsLang: 'fr', place: 'Casablanca', issueDate: '2026-11-01', dueDate: null,
       state: 'given', handwritten: false, outcome: null, outcomeOn: null, bankLineId: null, bankDebitDate: null,
+    }, {
+      // 1596: a supplier payment by cheque without a paper is in this list too, but only a paper can be linked here
+      source: 'payment', id: '77777777-7777-4777-8777-777777777777', kind: 'cheque', leafNumber: '0900001', payeeName: 'Paiement seul',
+      amountCentimes: 120000, issueDate: '2026-11-02', dueDate: null, state: 'given', outcome: null, outcomeOn: null,
     }]),
     fixture(issuedLinkBankLine, { id: paperId }),
   ], { 'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Essai' } } });
@@ -409,6 +413,7 @@ it('W4-7a: links a handed-over issued cheque to a debit statement line via Rappr
   await user.click(screen.getByRole('button', { name: 'Lier un chèque ou effet émis' }));
   const sel = await screen.findByLabelText('Chèque ou effet remis');
   await user.selectOptions(sel, paperId);
+  expect(within(sel).queryByRole('option', { name: /0900001|Paiement seul/ })).toBeNull();
   await user.click(screen.getByRole('button', { name: /^Lier et débiter · 1\u202f200,00\u00a0DH$/ }));
   expect(transport.calls.find((c) => c.name === 'issued.link_bank_line')?.input).toMatchObject({
     paperId, lineId,
