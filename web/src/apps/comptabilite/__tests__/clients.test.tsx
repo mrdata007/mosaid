@@ -341,7 +341,7 @@ describe('payments (C-15)', () => {
   });
 
   it('the next step depends on the direction: money in is deposited first, our own cheque is cashed', () => {
-    const main = (form: typeof PAIEMENT_FORM, status: string) => form.actions!({ method: 'cheque', status, amountCentimes: 100, allocatedCentimes: 100 } as never).filter((a) => a.primary).map((a) => a.id);
+    const main = (form: typeof PAIEMENT_FORM, status: string) => form.actions!({ method: 'cheque', status, amountCentimes: 100, allocatedCentimes: 100 } as never, undefined as never).filter((a) => a.primary).map((a) => a.id);
     expect(main(PAIEMENT_FORM, 'recorded')).toEqual(['status-deposited']);
     expect(main(PAIEMENT_FORM, 'deposited')).toEqual(['status-cleared']);
     expect(main(PAIEMENT_FOURNISSEUR_FORM, 'recorded')).toEqual(['status-cleared']);
