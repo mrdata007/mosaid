@@ -40,6 +40,7 @@ import { ApiFailure } from '../../api/errors';
 import { apiBase } from '../../api/transport';
 import { useApiClient, useOp } from '../../api/query';
 import { useSession } from '../../auth/session';
+import { badDateIn } from '../../lib/bad-date';
 import { useAiGate } from '../../terms/ai-gate';
 import { DateInput } from '../../views/form/DateInput';
 import { InvoiceIcon, MosaidMark, PencilIcon, PictureIcon } from '../../views/icons';
@@ -724,7 +725,7 @@ function PricesReview({ draft, payload }: { draft: CalcAiDraft; payload: Extract
         </label>
         <div className="o-calc-ai__field">
           <label htmlFor={`calc-list-date-${draft.id}`}>{t('ai.listDate')}</label>
-          <DateInput id={`calc-list-date-${draft.id}`} value={listDate || null} onChange={(v) => setListDate(v ?? '')} formatHint />
+          <DateInput id={`calc-list-date-${draft.id}`} value={listDate || null} onChange={(v) => setListDate(v ?? '')} formatHint stops="form" />
         </div>
       </div>
       <fieldset className="o-calc-ai__basis">
@@ -781,7 +782,7 @@ function PricesReview({ draft, payload }: { draft: CalcAiDraft; payload: Extract
         </p>
       )}
       <div className="o-calc-ai__actions">
-        <button type="button" className="o-btn o-btn--primary" disabled={write.busy || count === 0 || bad || noVat || !supplierOk || !dateOk || done !== null} onClick={() => void save()}>
+        <button type="button" className="o-btn o-btn--primary" disabled={write.busy || count === 0 || bad || noVat || !supplierOk || !dateOk || done !== null} onClick={(e) => { if (!badDateIn(e.currentTarget.closest('article'))) void save(); }}>
           {t('ai.save')}
         </button>
         <Reject id={draft.id} busy={write.busy} onRun={write.run} />

@@ -43,6 +43,7 @@ import { ApiFailure } from '../../api/errors';
 import { useApiClient, useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import { formatMoney } from '../../i18n/format';
+import { badDateIn } from '../../lib/bad-date';
 import { useLabel, usePermissions } from '../../shell/context';
 import { useMediaQuery } from '../../styles/useMediaQuery';
 import { moneyInput, parseMoney, qtyInput, parseQty } from '../../views/form/parse';
@@ -821,10 +822,10 @@ function AddFound({ save }: { save: (c: LineChange[]) => Promise<boolean> }) {
             <label htmlFor={`${fid}-lot`}>{label(k('sheet.lotNumber'))}</label>
             <input id={`${fid}-lot`} className="o-field__input" maxLength={100} value={lot} onChange={(e) => setLot(e.target.value)} />
             <label htmlFor={`${fid}-exp`}>{label(k('sheet.expiry'))}</label>
-            <DateInput id={`${fid}-exp`} value={expiry || null} formatHint onChange={(iso) => setExpiry(iso ?? '')} />
+            <DateInput id={`${fid}-exp`} value={expiry || null} formatHint stops="form" onChange={(iso) => setExpiry(iso ?? '')} />
           </>
         )}
-        <button type="button" className="o-btn o-btn--outline" disabled={!ready} onClick={() => void add()}>{label(k('sheet.addButton'))}</button>
+        <button type="button" className="o-btn o-btn--outline" disabled={!ready} onClick={(e) => { if (!badDateIn(e.currentTarget.closest('details'))) void add(); }}>{label(k('sheet.addButton'))}</button>
       </div>
     </details>
   );

@@ -338,6 +338,28 @@ describe('M-MP-06 notice sheet', () => {
     expect(requests[1]!.url.search).toBe(first.url.search);
   });
 
+  it('a mistyped date of the PV: the file is not sent; corrected, it goes with that date', async () => {
+    const sent: URL[] = [];
+    const { user } = renderAt('/a/marches/avis/' + noticeId(1), {
+      upload: async (path) => {
+        sent.push(new URL(path, 'https://mosaid.test'));
+        return { status: 503, body: { code: 'unavailable' } };
+      },
+    });
+    await user.click(await screen.findByRole('button', { name: 'Importer un extrait de PV' }));
+    await user.upload(screen.getByLabelText('Extrait de PV (PDF, Word ou HTML)'), new File(['<html>PV</html>'], 'extrait.html', { type: 'text/html' }));
+    const day = screen.getByLabelText('Date du PV si absente du fichier');
+    await user.type(day, '31/11/2026');
+    await user.click(screen.getByRole('button', { name: 'Vérifier le PV' }));
+    expect(day).toHaveFocus();
+    expect(sent).toHaveLength(0);
+    await user.clear(day);
+    await user.type(day, '30/11/2026');
+    await user.click(screen.getByRole('button', { name: 'Vérifier le PV' }));
+    await waitFor(() => expect(sent).toHaveLength(1));
+    expect(sent[0]!.searchParams.get('award_date')).toBe('2026-11-30');
+  });
+
   it('without tenders.manage (the Checker): no Suivre, the portal link stays', async () => {
     renderAt(`/a/marches/avis/${noticeId(1)}`, { role: 'checker' });
     expect(await screen.findByRole('link', { name: 'Ouvrir sur le portail' })).toBeInTheDocument();

@@ -2,6 +2,7 @@
 // (primary first). Focus goes in on open and back to where it was on close; Esc closes; Tab stays inside.
 import { useLayoutEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { badDateIn } from '../../lib/bad-date';
 import { CloseIcon } from '../icons';
 import { showStubs } from '../replica';
 import './dialog.css';
@@ -25,7 +26,10 @@ export function tabStops(root: HTMLElement) {
 export interface DialogButton {
   label: string;
   onClick: () => void;
+  /** The main button. A mistyped date in the window holds it back (lib/bad-date.ts). */
   primary?: boolean;
+  /** A second button that also saves what the window holds ("Enregistrer & créer"): held back the same way. */
+  saves?: boolean;
   destructive?: boolean;
   disabled?: boolean;
   /** Drawn inert in the replica build only (e.g. the e-mail composer's Envoyer: no e-mail is ever sent). */
@@ -129,7 +133,7 @@ export function Dialog({ title, children, buttons, onClose, centered, compact, b
                 data-destructive={b.destructive || undefined}
                 disabled={busy || b.disabled}
                 aria-disabled={b.stub || undefined}
-                onClick={b.stub ? undefined : b.onClick}
+                onClick={b.stub ? undefined : b.primary || b.saves ? () => { if (!badDateIn(box.current)) b.onClick(); } : b.onClick}
               >
                 {b.icon}
                 {b.label}

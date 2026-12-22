@@ -3,6 +3,7 @@
 import { createContext, lazy, Suspense, use, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
+import { ApiProvider, pageClient, useApiClient } from '../api/query';
 import { findAction, grantsAction, grantsApp, type ActionDef, type AppDef, type AppScreens, type ViewType } from '../apps/registry';
 import { ChevronIcon } from '../views/icons-shell';
 import { importTargetOf, loadImportRoute } from '../views/import/route';
@@ -186,9 +187,13 @@ function AwaitScreens(props: ScreenProps) {
 
 function LoadedAction({ app, actionId, action, sub, screens }: ScreenProps & { screens: AppScreens }) {
   const full = useMemo(() => ({ ...action, ...screens[actionId] }), [action, screens, actionId]);
+  const client = useApiClient();
+  const page = useMemo(() => pageClient(client), [client]);
   return (
     <ActionProvider app={app} actionId={actionId} action={full} sub={sub}>
-      <ActionBody />
+      <ApiProvider client={page}>
+        <ActionBody />
+      </ApiProvider>
     </ActionProvider>
   );
 }

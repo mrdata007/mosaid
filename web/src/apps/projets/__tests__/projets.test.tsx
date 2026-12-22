@@ -666,6 +666,25 @@ describe('timesheets', () => {
     expect(calls(timesheetsLog.name)).toHaveLength(1);
   });
 
+  it('task tab: a mistyped date logs nothing (it used to log the day before it); corrected, the line has that day', async () => {
+    const { user, calls } = renderAt(`/a/projet/taches/${taskId(2)}`, { server: { today: todayCasablanca() } });
+    await screen.findByRole('heading', { name: 'Découpe des panneaux' });
+    await user.click(screen.getByRole('tab', { name: 'Feuilles de temps' }));
+    const form = await screen.findByRole('form', { name: 'Ajouter une ligne' });
+    await user.type(within(form).getByLabelText('Heures passées'), '1:30');
+    const day = within(form).getByRole('textbox', { name: 'Date' });
+    await user.clear(day);
+    await user.type(day, '31/11/2026');
+    await user.click(within(form).getByRole('button', { name: 'Ajouter une ligne' }));
+    expect(day).toHaveFocus();
+    expect(calls(timesheetsLog.name)).toHaveLength(0);
+    await user.clear(day);
+    await user.type(day, '30/11/2026');
+    await user.click(within(form).getByRole('button', { name: 'Ajouter une ligne' }));
+    await waitFor(() => expect(calls(timesheetsLog.name)).toHaveLength(1));
+    expect(calls(timesheetsLog.name)[0]!.input).toMatchObject({ workDate: '2026-11-30' });
+  });
+
   it('G12: the message goes as soon as the value is corrected (no new "Ajouter" needed)', async () => {
     const today = todayCasablanca();
     const { user, calls } = renderAt(`/a/projet/taches/${taskId(2)}`, { server: { today } });

@@ -1,6 +1,7 @@
 // Our own date field (plan W-D4b §5 + W4-8): a text input that always shows dd/mm/yyyy, whatever Windows or
 // the browser is set to; strict parsing on blur / Enter (also d/m/yy and ddmmyyyy); the value stays ISO
-// yyyy-mm-dd. An invalid date is refused (the value is not changed, the field says why).
+// yyyy-mm-dd. An invalid date is refused: the value is not changed, the field says why, and nothing is saved while it
+// stands (`stops`, lib/bad-date.ts).
 // W4-8: an optional calendar pop-up (Monday first, FR/AR, RTL, keyboard accessible). Typing still works.
 // G2 (2026-12-01): it also replaces every browser <input type="date"> (those showed mm/dd/yyyy on an English
 // Windows): `name` adds a hidden input carrying the ISO value for a <form> read with FormData, `formatHint`
@@ -8,6 +9,7 @@
 import { moroccoDay } from '@erp/contract';
 import { useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react';
 import { useTranslation } from 'react-i18next';
+import type { DateStops } from '../../lib/bad-date';
 import { addDays, addMonths, monthGrid, startOfMonth, startOfWeek, step } from '../calendar/dates';
 import { CalendarViewIcon, ChevronIcon } from '../icons';
 import { dateText, parseDateText } from './parse';
@@ -84,6 +86,7 @@ export function DateInput({
   ariaLabel,
   onDraftChange,
   describedBy,
+  stops = 'page',
 }: {
   id: string;
   value: string | null;
@@ -100,6 +103,8 @@ export function DateInput({
   onDraftChange?: (value: ReturnType<typeof parseDateText>) => void;
   /** The id of the caller's own message about this field (aria-describedby; FW1). */
   describedBy?: string | undefined;
+  /** What a mistyped date holds back: 'form' only when the form around it asks badDateIn itself, 'nothing' for a filter. */
+  stops?: DateStops | undefined;
 }) {
   const { t, i18n } = useTranslation('views');
   const [text, setText] = useState<string | null>(null); // null = not being typed: show the value
@@ -230,6 +235,7 @@ export function DateInput({
           aria-invalid={invalid || bad || undefined}
           aria-required={required || undefined}
           aria-describedby={[bad ? `${id}-bad` : undefined, describedBy].filter(Boolean).join(' ') || undefined}
+          data-bad-date={!disabled && stops !== 'nothing' && text !== null && parseDateText(text) === 'invalid' ? stops : undefined}
           value={shown}
           onChange={(e) => {
             setText(e.target.value);

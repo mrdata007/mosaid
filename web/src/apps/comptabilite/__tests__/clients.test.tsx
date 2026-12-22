@@ -434,6 +434,27 @@ describe('invoice form: payments (C-11)', () => {
     expect(ids[1]).not.toBe(ids[0]);
   });
 
+  // Live test 2026-12-22: 31/11/2026 typed, then "Enregistrer le paiement": stored as of today, said only as "Paiement
+  // enregistré". The date decides the VAT month.
+  it('a mistyped date stops the payment, with the cursor in the box; corrected, it is recorded with that date', async () => {
+    const { user, calls } = renderAt(`/a/comptabilite/factures/${ledgerInvoiceId(4)}`);
+    await user.click(await screen.findByRole('button', { name: 'Enregistrer un paiement' }));
+    const dialog = screen.getByRole('dialog', { name: 'Enregistrer un paiement' });
+    const day = within(dialog).getByRole('textbox', { name: 'Date de paiement' });
+    await user.clear(day);
+    await user.type(day, '31/11/2026');
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer le paiement' }));
+    expect(calls('payments.record').map((c) => c.input)).toEqual([]);
+    expect(day).toHaveFocus();
+    expect(day).toHaveValue('31/11/2026');
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('Date invalide (jj/mm/aaaa)');
+    await user.clear(day);
+    await user.type(day, '30/11/2026');
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer le paiement' }));
+    await waitFor(() => expect(calls('payments.record')).toHaveLength(1));
+    expect(calls('payments.record')[0]!.input).toMatchObject({ paidOn: '2026-11-30' });
+  });
+
   it('FIN-01: more than the amount due (99 999 typed on 4 800 due): the excess is said, nothing sent until confirmed', async () => {
     const { user, calls } = renderAt(`/a/comptabilite/factures/${ledgerInvoiceId(4)}`);
     await user.click(await screen.findByRole('button', { name: 'Enregistrer un paiement' }));

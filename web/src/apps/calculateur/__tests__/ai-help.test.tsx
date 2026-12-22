@@ -296,6 +296,23 @@ describe('a supplier price list', () => {
     await waitFor(() => expect(callOp).toHaveBeenCalledWith(calcAiAcceptPrices, expect.objectContaining({ basis: 'ttc' })));
   });
 
+  it('a mistyped date of the list saves nothing, with the cursor in the box; corrected, that date is sent', async () => {
+    reads.set(calcAiDrafts.name, [prices]);
+    reads.set(driveDocumentsGet.name, { fileId: 'f1', mime: 'application/pdf' });
+    callOp.mockResolvedValue({ listId: 'l1', created: 2, updated: 0, same: 0 });
+    show();
+    const day = screen.getByLabelText('Date de la liste');
+    await userEvent.clear(day);
+    await userEvent.type(day, '31/11/2026');
+    await userEvent.click(screen.getByRole('button', { name: 'Enregistrer les lignes cochées' }));
+    expect(day).toHaveFocus();
+    expect(callOp).not.toHaveBeenCalledWith(calcAiAcceptPrices, expect.anything());
+    await userEvent.clear(day);
+    await userEvent.type(day, '30/11/2026');
+    await userEvent.click(screen.getByRole('button', { name: 'Enregistrer les lignes cochées' }));
+    await waitFor(() => expect(callOp).toHaveBeenCalledWith(calcAiAcceptPrices, expect.objectContaining({ listDate: '2026-11-30' })));
+  });
+
   it('a price that is not a number blocks the save (nothing is guessed)', async () => {
     reads.set(calcAiDrafts.name, [prices]);
     reads.set(driveDocumentsGet.name, { fileId: 'f1', mime: 'application/pdf' });

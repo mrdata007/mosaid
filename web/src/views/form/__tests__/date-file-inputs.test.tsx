@@ -72,6 +72,44 @@ describe('DateInput: jj/mm/aaaa on screen, ISO in the value', () => {
     expect(onIso).not.toHaveBeenCalled();
   });
 
+  // 2026-12-22: a payment typed 31/11/2026 was saved with the date that stood there before. While its text is not a
+  // date the box marks itself (data-bad-date), and every way to save looks for the mark (lib/bad-date.ts).
+  it('a mistyped date marks the box, already while it is typed, until it is emptied, corrected or picked', async () => {
+    const user = userEvent.setup();
+    render(<DateHarness initial="2026-12-15" />);
+    const box = screen.getByLabelText('Du');
+    expect(box).not.toHaveAttribute('data-bad-date');
+    await user.clear(box);
+    await user.type(box, '31/11/2026');
+    expect(box).toHaveAttribute('data-bad-date', 'page');
+    await user.tab();
+    expect(box).toHaveAttribute('data-bad-date', 'page');
+    expect(screen.getByTestId('iso')).toHaveTextContent('2026-12-15'); // what the caller still holds, and would save
+    await user.clear(box);
+    expect(box).not.toHaveAttribute('data-bad-date');
+    await user.type(box, '30/11/2026');
+    expect(box).not.toHaveAttribute('data-bad-date');
+    await user.clear(box);
+    await user.type(box, '31/11/2026');
+    await user.click(screen.getByRole('button', { name: 'Choisir une date' }));
+    await user.click(screen.getByRole('dialog', { name: 'Calendrier' }).querySelector('button[data-day="2026-12-13"]')!);
+    expect(box).not.toHaveAttribute('data-bad-date');
+    expect(screen.getByTestId('iso')).toHaveTextContent('2026-12-13');
+  });
+
+  it.each([
+    { stops: 'form', mark: 'form', why: 'only the form around it, which looks itself' },
+    { stops: 'nothing', mark: null, why: 'a filter: nothing is saved from it' },
+  ] as const)('a mistyped date with stops="$stops" is marked $mark ($why); a disabled box never is', async ({ stops, mark }) => {
+    const user = userEvent.setup();
+    const box = (disabled: boolean) => <DateInput id="d" ariaLabel="Du" value={null} onChange={() => {}} stops={stops} disabled={disabled} />;
+    const { rerender } = render(box(false));
+    await user.type(screen.getByLabelText('Du'), '31/11/2026');
+    expect(screen.getByLabelText('Du').getAttribute('data-bad-date')).toBe(mark);
+    rerender(box(true));
+    expect(screen.getByLabelText('Du')).not.toHaveAttribute('data-bad-date');
+  });
+
   it('with a name, a <form> read by FormData carries the ISO value ("" when empty)', async () => {
     const user = userEvent.setup();
     render(<DateHarness name="start" />);

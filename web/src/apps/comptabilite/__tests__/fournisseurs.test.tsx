@@ -208,6 +208,50 @@ describe('vendor bills screens', () => {
     // the fixture never saw the first (503): the edited content under the same id is simply saved
   });
 
+  // Live test 2026-12-22: a bill typed 31/11/2026, due 30/02/2027, was stored with the date typed before (15/12/2026)
+  // and no due date. The date decides the VAT month.
+  it('Créer manuellement with mistyped dates: nothing is saved, the cursor goes to each in turn; corrected, those dates are sent', async () => {
+    const { user, calls } = renderAt('/a/comptabilite/factures-fournisseurs/new');
+    const supplier = await screen.findByRole('combobox', { name: 'Fournisseur' });
+    await user.type(supplier, 'Bois');
+    await user.click(await screen.findByRole('option', { name: 'Bois du Moyen Atlas' }));
+    const day = screen.getByRole('textbox', { name: 'Date de facturation' });
+    const due = screen.getByRole('textbox', { name: "Date d'échéance" });
+    const type = async (box: HTMLElement, text: string) => {
+      await user.clear(box);
+      await user.type(box, text);
+    };
+    await type(day, '15/12/2026');
+    await user.tab(); // the box is left: this date is taken
+    await type(day, '31/11/2026');
+    await type(due, '30/02/2027');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(calls(billsPropose.name).map((c) => c.input)).toEqual([]);
+    expect(day).toHaveFocus();
+    expect(day).toHaveValue('31/11/2026');
+    expect(due).toHaveValue('30/02/2027');
+    expect(screen.getAllByText('Date invalide (jj/mm/aaaa)')).toHaveLength(2);
+    await type(day, '30/11/2026');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(due).toHaveFocus();
+    expect(calls(billsPropose.name)).toHaveLength(0);
+    await type(due, '28/02/2027');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls(billsPropose.name)).toHaveLength(1));
+    expect(calls(billsPropose.name)[0]!.input).toMatchObject({ header: { invoiceDate: '2026-11-30', dueDate: '2027-02-28' } });
+  });
+
+  it.each(['Confirmer', 'Demander la vérification'])('a mistyped date holds "%s" back too: the bill never goes on with the date before it', async (button) => {
+    const { user, calls } = renderAt(`/a/comptabilite/factures-fournisseurs/${FORM_BILLS.sansPiece}`);
+    const day = await screen.findByRole('textbox', { name: 'Date de facturation' });
+    await user.clear(day);
+    await user.type(day, '31/11/2026');
+    await user.click(screen.getByRole('button', { name: button }));
+    expect(day).toHaveFocus();
+    expect(day).toHaveValue('31/11/2026');
+    for (const op of ['bills.update', 'bills.request_check', billsConfirm.name]) expect(calls(op)).toHaveLength(0);
+  });
+
   it('a purchases.draft-only role cannot edit an existing bill (bills.update needs purchases.manage)', async () => {
     renderAt(`/a/comptabilite/factures-fournisseurs/${FORM_BILLS.withFile}`, { permissions: ['sales.view', 'purchases.view', 'purchases.draft'] });
     await screen.findByText('F-222');
@@ -310,6 +354,23 @@ describe('vendor bills screens', () => {
     expect(within(dialog).queryByRole('button', { name: 'Réessayer' })).toBeNull();
     expect(arCompta.money.refusal.period_locked).toBe(arCompta.ledgerErrors.period_locked);
     expect(arCompta.money.refusal.year_closed).toBe(arCompta.ledgerErrors.year_closed);
+  });
+
+  it('a mistyped date stops a supplier payment too; corrected, it is recorded with that date', async () => {
+    const { user, calls } = renderAt(`/a/comptabilite/factures-fournisseurs/${FORM_BILLS.overdue}`);
+    await user.click(await screen.findByRole('button', { name: 'Enregistrer un paiement' }));
+    const dialog = screen.getByRole('dialog', { name: 'Enregistrer un paiement' });
+    const day = within(dialog).getByRole('textbox', { name: 'Date de paiement' });
+    await user.clear(day);
+    await user.type(day, '31/11/2026');
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer le paiement' }));
+    expect(calls(supplierPaymentsRecord.name).map((c) => c.input)).toEqual([]);
+    expect(day).toHaveFocus();
+    await user.clear(day);
+    await user.type(day, '30/11/2026');
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer le paiement' }));
+    await waitFor(() => expect(calls(supplierPaymentsRecord.name)).toHaveLength(1));
+    expect(calls(supplierPaymentsRecord.name)[0]!.input).toMatchObject({ paidOn: '2026-11-30' });
   });
 
   it('Art. 193 (ledger off): the payment is recorded and the dialog stays open on the warning until Fermer', async () => {
