@@ -17,12 +17,15 @@ import { enterAsCaller, inTransaction, type ExecDeps } from '../executor.js';
 import { encryptStream, newDataKey, unwrapKey, wrapKey, type MasterKey } from '../files/crypto.js';
 import { sessionToken, type WebCookies } from '../http.js';
 import { unsealRib } from '../payroll/bank-file.js';
+import type { FileStore } from '../files/store.js';
 import { renderBankLetter, type BankLetterDoc } from './bank-letter.js';
+import { readLetterhead } from './letterhead-load.js';
 
 interface Deps extends ExecDeps {
   cookies: WebCookies;
   ipMax: number;
   masterKey: MasterKey | null;
+  files: FileStore;
 }
 
 interface Envelope {
@@ -196,7 +199,7 @@ export function registerBankLetterRoutes(app: FastifyInstance, deps: Deps): void
       .send(bytes);
 
   /** Draws a stored letter: unseal, compare with the fingerprint, render. */
-  async function draw(companyId: string, l: Letter): Promise<Buffer> {
+  async function draw(conn: DbConn, companyId: string, l: Letter): Promise<Buffer> {
     const rib = await debitRib(deps.masterKey, companyId, l.envelope);
     if (fingerprint(deps.masterKey!, companyId, rib) !== l.debitRibFp) throw new ApiError(409, 'rib_changed', l.envelope.label);
     const lineRibs: string[] = [];
@@ -208,7 +211,8 @@ export function registerBankLetterRoutes(app: FastifyInstance, deps: Deps): void
         lineRibs.push(r);
       }
     }
-    return renderBankLetter(docOf(l, rib, lineRibs));
+    const letterhead = await readLetterhead(deps.files, await one(conn, 'SELECT app.company_letterhead() AS v', []));
+    return renderBankLetter({ ...docOf(l, rib, lineRibs), letterhead });
   }
   const getLetter = (conn: DbConn, id: string) => one<Letter>(conn, 'SELECT app._bank_letter_get($1) AS v', [id]);
   const sha = (b: Buffer) => createHash('sha256').update(b).digest('hex');
@@ -266,7 +270,7 @@ export function registerBankLetterRoutes(app: FastifyInstance, deps: Deps): void
       const made = await one<{ id: string; replay: boolean }>(conn, 'SELECT app._bank_letter_issue_transfer($1,$2::uuid[],$3,$4::date,$5,$6) AS v',
         [p.clientEventId, p.paymentIds, p.city, p.letterDate ?? null, p.agency ?? null, fingerprint(deps.masterKey!, companyId, rib)]);
       const letter = await getLetter(conn, made.id);
-      const bytes = await draw(companyId, letter);
+      const bytes = await draw(conn, companyId, letter);
       // A re-sent request (same clientEventId) hands the PDF out again: never silently, it is a print with its reason.
       await conn.query('SELECT app._bank_letter_print_record($1,$2,$3)', [made.id, made.replay ? REPLAY_REASON : null, sha(bytes)]);
       return { bytes, number: letter.displayNumber, id: made.id };
@@ -294,7 +298,7 @@ export function registerBankLetterRoutes(app: FastifyInstance, deps: Deps): void
       const made = await one<{ id: string; replay: boolean }>(conn, 'SELECT app._bank_letter_issue_book($1,$2,$3,$4,$5::date,$6,$7) AS v',
         [p.clientEventId, p.bookId, p.quantity, p.city, p.letterDate ?? null, p.agency ?? null, fingerprint(deps.masterKey!, companyId, rib)]);
       const letter = await getLetter(conn, made.id);
-      const bytes = await draw(companyId, letter);
+      const bytes = await draw(conn, companyId, letter);
       await conn.query('SELECT app._bank_letter_print_record($1,$2,$3)', [made.id, made.replay ? REPLAY_REASON : null, sha(bytes)]);
       return { bytes, number: letter.displayNumber, id: made.id };
     });
@@ -313,7 +317,7 @@ export function registerBankLetterRoutes(app: FastifyInstance, deps: Deps): void
     const { reason } = input(BankLetterReprintBody, req.body);
     const out = await asCaller(req, 'bank_letters.reprint', async (conn, companyId) => {
       const letter = await getLetter(conn, id);
-      const bytes = await draw(companyId, letter);
+      const bytes = await draw(conn, companyId, letter);
       await conn.query('SELECT app._bank_letter_print_record($1,$2,$3)', [id, reason, sha(bytes)]);
       return { bytes, number: letter.displayNumber };
     });

@@ -3,8 +3,9 @@
 // plus the snapshots a posted invoice froze at posting (0029); documents.legal_purchase for purchase orders (A3d);
 // documents.tender_bordereau for the bordereau des prix of a tender (MP1b).
 // Never reachable through /v1/op.
-import { defineOp, z } from '@erp/contract';
+import { defineOp, Ok, z } from '@erp/contract';
 import { registerOp } from '../op-registry.js';
+import { ok } from '../rows.js';
 
 const Legal = z.record(z.string(), z.unknown()).nullable();
 
@@ -123,7 +124,33 @@ export const documentsBankDepositPdf = defineOp({
     .nullable(),
 });
 
+/** 1605: the company's letterhead (null: none) with its own live legal row, for the PDF routes. */
+export const documentsLetterhead = defineOp({
+  name: 'documents.letterhead',
+  input: z.strictObject({}),
+  output: z.strictObject({ companyId: z.uuid(), fileId: z.uuid(), companyName: z.string(), legal: Legal }).nullable(),
+  shop: true,
+});
+/** 1605: sets a picture the upload route has just checked (never reachable with an unchecked file). */
+export const documentsLetterheadSet = defineOp({
+  name: 'documents.letterhead_set',
+  input: z.strictObject({ fileId: z.uuid() }),
+  output: Ok,
+});
+
 export const DOCUMENTS_INTERNAL_ENTRIES = [
+  registerOp(documentsLetterhead, {
+    sql: 'SELECT app.company_letterhead() AS v',
+    params: () => [],
+    guard: 'member',
+    map: (rows) => (rows[0]?.v ?? null) as never,
+  }),
+  registerOp(documentsLetterheadSet, {
+    sql: 'SELECT app.company_set_letterhead($1::uuid) AS done',
+    params: (i) => [i.fileId],
+    guard: { permission: 'company.edit' },
+    map: ok,
+  }),
   registerOp(documentsLegal, {
     sql: `WITH g AS (SELECT app.require_permission('sales.view') AS ok)
           SELECT g.ok IS NULL AS checked,

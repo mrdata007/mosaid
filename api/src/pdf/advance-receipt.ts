@@ -1,5 +1,6 @@
 import PDFDocument from 'pdfkit';
 import { text as arText } from './arabic.js';
+import { pageMargins, useLetterhead, type Letterhead } from './letterhead.js';
 import { CURRENCY_LABEL, money } from './render.js';
 
 export interface AdvanceReceiptData {
@@ -54,11 +55,11 @@ function drawBox(doc: PDFDocument, x: number, y: number, w: number, h: number, c
 }
 
 /** Renders a deterministic bilingual (FR + AR) PDF receipt for a mid-month salary advance, ready to sign. */
-export function renderAdvanceReceiptPdf(a: AdvanceReceiptData): Promise<Buffer> {
+export function renderAdvanceReceiptPdf(a: AdvanceReceiptData, letterhead: Letterhead | null = null): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({
       size: 'A4',
-      margin: 44,
+      ...pageMargins(letterhead, 44),
       compress: false,
       info: {
         Title: `Reçu d'avance ${a.displayNumber}`,
@@ -73,11 +74,12 @@ export function renderAdvanceReceiptPdf(a: AdvanceReceiptData): Promise<Buffer> 
     const W = doc.page.width;
     const left = 44;
     const contentW = W - left * 2;
-    let y = 44;
+    useLetterhead(doc, letterhead);
+    let y = doc.page.margins.top;
 
     // Header: Company & Title
     doc.font('Helvetica-Bold').fontSize(14).fillColor('#111827');
-    arText(doc, a.company.name, left, y, { width: 280 });
+    if (!letterhead) arText(doc, a.company.name, left, y, { width: 280 });
     doc.font('Helvetica-Bold').fontSize(13);
     doc.text("REÇU D'AVANCE SUR SALAIRE", left, y, { width: contentW, align: 'right' });
     y += 18;
@@ -93,7 +95,7 @@ export function renderAdvanceReceiptPdf(a: AdvanceReceiptData): Promise<Buffer> 
       a.company.rc ? `RC: ${a.company.rc}` : null,
       a.company.cnss ? `CNSS: ${a.company.cnss}` : null,
     ].filter(Boolean);
-    if (legalParts.length > 0) {
+    if (legalParts.length > 0 && !letterhead) {
       arText(doc, legalParts.join(' • '), left, y, { width: 320 });
     }
     doc.font('Helvetica-Bold').fillColor('#111827').text(`N° ${a.displayNumber}`, left, y, { width: contentW, align: 'right' });

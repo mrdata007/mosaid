@@ -10,6 +10,7 @@ import { usePlan } from '../../plan/context';
 import { FilePicker } from '../../views/form/FilePicker';
 import { ErrorState } from '../../views/states/states';
 import { IndustryPicker } from '../../onboarding/IndustryPicker';
+import { CompanyLetterhead } from './company-letterhead';
 import { Field } from './ui';
 
 /** previewUrl: the picked file's local address for <img> (blob:, allowed by the app's CSP). */
@@ -171,6 +172,7 @@ export function CompanyMetadata() {
         </fieldset>
       )}
       <CompanyMetadataFields />
+      <CompanyLetterhead />
     </>
   );
 }
