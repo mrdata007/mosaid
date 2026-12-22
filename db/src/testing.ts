@@ -114,6 +114,8 @@ async function openFreshPg(adminUrl: string, templateDir?: string): Promise<{ db
         await admin.exec(`CREATE DATABASE ${name} TEMPLATE ${await pgTemplate(adminUrl, templateDir)}`);
       }
     }
+    // JIT off as in production (deploy/docker-compose.prod.yml), whoever started this server (CI service, docker run).
+    await admin.exec(`ALTER DATABASE ${name} SET jit = off`);
   } finally {
     await admin.close();
   }

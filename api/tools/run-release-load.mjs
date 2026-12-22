@@ -11,7 +11,7 @@ const name = 'mosaid-release-load-' + randomUUID();
 const api = fileURLToPath(new URL('../', import.meta.url));
 const docker = (...args) => execFileSync('docker', args, { encoding: 'utf8' }).trim();
 docker('run', '--rm', '-d', '--name', name, '-p', '127.0.0.1::5432',
-  '-e', 'POSTGRES_PASSWORD=postgres', 'postgres:16.16');
+  '-e', 'POSTGRES_PASSWORD=postgres', 'postgres:16.16', 'postgres', '-c', 'jit=off');   // as in production
 try {
   let ready = false;
   for (let i = 0; i < 90 && !ready; i++) {
