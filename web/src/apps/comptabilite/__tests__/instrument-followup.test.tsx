@@ -149,6 +149,17 @@ const alertsWith = (issuedFollowup: typeof FOLLOWUP | null): OpOutput<typeof ins
   circulationVsBalance: null, issuedFollowup,
 });
 
+// the reported page (1596): 4 supplier payments by cheque without a paper written here, 9 199,95 DH in all
+const paid = (n: number, amountCentimes: number): IssuedRow => ({
+  source: 'payment', id: `30000000-0000-4000-8000-00000000000${n}`, kind: 'cheque', leafNumber: `090000${n}`, payeeName: `Fournisseur réglé ${n}`, amountCentimes,
+  issueDate: '2026-11-1' + n, dueDate: null, state: 'given', outcome: null, outcomeOn: null,
+});
+const PAID_ROWS: IssuedRow[] = [paid(1, 249995), paid(2, 220000), paid(3, 250000), paid(4, 200000)];
+const PAID_ALERTS: OpOutput<typeof instrumentsAlerts> = {
+  ...alertsWith({ asOf: '2026-11-18', inCirculation: { count: 4, totalCentimes: 919995 }, dueSoon: { count: 0, totalCentimes: 0, items: [] }, cashedThisMonth: { count: 0, totalCentimes: 0 } }),
+  circulationVsBalance: { inCirculationCount: 4, inCirculationCentimes: 919995, bankBalanceCentimes: null, bankBalanceAsOf: null, projectedBalanceCentimes: null, alertLevel: 'unknown_balance', accounts: [] },
+};
+
 describe('issued status (pure)', () => {
   it('names each paper once and counts lines per status', () => {
     expect(issuedCounts(ISSUED_ROWS)).toEqual({ in_circulation: 2, not_handed: 1, cashed: 1, rejected: 1, cancelled: 1 });
@@ -190,6 +201,47 @@ describe('Chèques et effets émis', () => {
     await screen.findByTestId('issued-table');
     expect(screen.queryByTestId('issued-due-alert')).toBeNull();
     expect(within(screen.getByTestId('issued-total-circulation')).getByText('—')).toBeVisible();
+  });
+
+  it('a supplier payment by cheque without a paper is in the list, like in the header and the box, and its number opens it (1596)', async () => {
+    const { user, all } = renderAt('/a/comptabilite/cheques-emis', { first: [fixture(issuedList, [...PAID_ROWS, issued(4, { state: 'prepared' })]), fixture(instrumentsAlerts, PAID_ALERTS)] });
+    const table = within(await screen.findByTestId('issued-table'));
+    const total = /9\s?199,95/;
+    expect(await screen.findByTestId('issued-total-circulation')).toHaveTextContent(/^Chèques et LCN en circulation.*4 pièces$/);
+    expect(screen.getByTestId('issued-total-circulation')).toHaveTextContent(total);
+    expect(screen.queryByText(/Aucun effet en circulation/)).toBeNull();
+    const box = await screen.findByTestId('cheque-circulation-alert');
+    expect(box).toHaveTextContent('4 chèques émis non encaissés');
+    expect(box).toHaveTextContent(total);
+    // the four the box counts are the four « Remis (en circulation) » lines
+    expect(screen.getByRole('button', { name: 'Remis (en circulation) (4)' })).toBeVisible();
+    for (const r of PAID_ROWS) {
+      const row = within(table.getByText(r.payeeName).closest('tr')!);
+      expect(row.getByText('Remis (en circulation)')).toBeVisible();
+      expect(row.getByRole('link', { name: `Paiement fournisseur ${r.leafNumber}` })).toHaveAttribute('href', `/a/comptabilite/paiements-fournisseurs/${r.id}`);
+    }
+    // a paper written in Mosaid keeps a plain number
+    const paper = table.getByText('Fournisseur 4').closest('tr')!;
+    expect(within(paper).getByText('0000004')).toBeVisible();
+    expect(within(paper).queryByRole('link')).toBeNull();
+
+    await user.click(screen.getByRole('button', { name: 'Remis (en circulation) (4)' }));
+    expect(within(await screen.findByTestId('issued-table')).getAllByRole('row')).toHaveLength(5);
+    expect(all().filter((c) => WRITE_OPS.has(c.name))).toEqual([]);
+  });
+
+  it('Arabic: a supplier payment line has its Arabic link name, and the header names cheques and LCN', async () => {
+    i18n.addResourceBundle('ar', 'compta', (await import('../../../i18n/ar/compta.json')).default, true, true);
+    renderAt('/a/comptabilite/cheques-emis', { first: [fixture(issuedList, PAID_ROWS), fixture(instrumentsAlerts, PAID_ALERTS)] });
+    const table = within(await screen.findByTestId('issued-table'));
+    try {
+      await i18n.changeLanguage('ar');
+      expect(await table.findByRole('link', { name: 'أداء المورّد 0900001' })).toBeVisible();
+      expect(screen.getByTestId('issued-total-circulation')).toHaveTextContent('الشيكات والكمبيالات المتداولة');
+      expect(screen.getByTestId('issued-total-circulation')).toHaveTextContent(/9\s?199,95/);
+    } finally {
+      await i18n.changeLanguage('fr');
+    }
   });
 
   it('the menu entry needs supplier_payments.view and the Pro plan, like the ops it reads', async () => {
