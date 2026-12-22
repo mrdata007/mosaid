@@ -13,6 +13,7 @@ export const FINANCE: AppDef = {
   menu: [
     { id: 'resume', labelKey: 'accueil:finance.weekly', action: 'resume' },
     { id: 'creances', labelKey: 'accueil:moneyReceivables.title', action: 'creances' },
+    { id: 'depenses', labelKey: 'accueil:expenses.title', action: 'depenses' },
     { id: 'marges', labelKey: 'accueil:margins.title', action: 'marges' },
     { id: 'instruments', labelKey: 'accueil:exposure.menu', action: 'instruments' },
     { id: 'rapprochement', labelKey: 'accueil:bankGaps.title', action: 'rapprochement' },
@@ -20,9 +21,13 @@ export const FINANCE: AppDef = {
     { id: 'fiscalite', labelKey: 'accueil:taxSocial.title', action: 'fiscalite' },
   ],
   loadScreens: () => import('./screens').then(x => x.financeScreens()),
+  // 1595: its own chunk (it brings the Comptabilité money dialogs' texts, which the other pages do not need)
+  screenLoaders: { depenses: () => import('./Expenses').then(x => x.expensesScreens()) },
   actions: {
     resume: { titleKey: 'accueil:finance.weekly', needs: [], capability: 'finance:weekly', views: [] },
     creances: { titleKey: 'accueil:moneyReceivables.title', needs: [], capability: 'finance:receivables', views: [] },
+    // 1595: where an approved receipt is confirmed, rejected or cancelled
+    depenses: { titleKey: 'accueil:expenses.title', needs: ['expenses.view'], capability: 'finance:enabled', views: [] },
     marges: { titleKey: 'accueil:margins.title', needs: [...marginPermissions], capability: 'finance:exposure', views: [] },
     instruments: { titleKey: 'accueil:exposure.menu', needs: [], capability: 'finance:exposure', views: [] },
     rapprochement: { titleKey: 'accueil:bankGaps.title', needs: ['bank.view', 'ledger.view'], capability: 'finance:cash', notSiteScoped: true, views: [] },

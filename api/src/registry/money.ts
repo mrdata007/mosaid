@@ -12,7 +12,9 @@ import {
   cashCount,
   cashMove,
   expensesCancel,
+  expensesCategories,
   expensesConfirm,
+  expensesCreateCategory,
   expensesGet,
   expensesList,
   expensesReject,
@@ -292,6 +294,19 @@ export const MONEY_ENTRIES = [
   registerOp(expensesCancel, {
     sql: `SELECT app.cancel_expense_once($1, $2, $3)::text AS id`,
     params: (i) => [i.clientEventId, i.expenseId, i.reason],
+    guard: { permission: 'expenses.confirm' },
+    map: idOf,
+  }),
+  // 1595: the categories of the confirm dialog (read), and a new one by its name.
+  registerOp(expensesCategories, {
+    sql: `SELECT app.expense_category_choices() AS v`,
+    params: () => [],
+    guard: { permission: 'expenses.view' },
+    map: (rows) => rows[0]?.v as never,
+  }),
+  registerOp(expensesCreateCategory, {
+    sql: `SELECT app.create_expense_category($1)::text AS id`,
+    params: (i) => [i.name],
     guard: { permission: 'expenses.confirm' },
     map: idOf,
   }),

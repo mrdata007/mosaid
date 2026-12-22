@@ -242,7 +242,7 @@ describe('pure helpers', () => {
     expect(canPreview('application/vnd.openxmlformats-officedocument.spreadsheetml.sheet')).toBe(false);
     expect(recordPath('quote', 'q1')).toBe('/a/ventes/devis/q1');
     expect(recordPath('employee', 'e1')).toBe('/a/employes/employes/e1');
-    expect(recordPath('expense', 'x1')).toBeNull();
+    expect(recordPath('expense', 'x1')).toBe('/a/finance/depenses?id=x1');
     expect(parseWorkspace('trash')).toEqual({ kind: 'trash' });
     expect(parseWorkspace('nope')).toEqual({ kind: 'all' });
   });

@@ -193,6 +193,7 @@ export const PLAN_WRITE_OPS: readonly string[] = [
   'enrolments.create',
   'expenses.cancel',
   'expenses.confirm',
+  'expenses.create_category',
   'expenses.reject',
   'files.drive_key',
   'files.face_key',

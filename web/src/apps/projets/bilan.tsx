@@ -45,7 +45,7 @@ export function journalPath(it: { recordType: string; recordId: string }, projec
   return recordPath(it.recordType, it.recordId);
 }
 
-/** Where a cost line's document opens (pure): the supplier bill, or the expense once the web has its screen; null for a switch adjustment line. */
+/** Where a cost line's document opens (pure): the supplier bill or the expense; null for a switch adjustment line. */
 export function costLinePath(l: { source: string; docId: string }): string | null {
   if (l.source === 'cost_basis_switch') return null;
   return recordPath(l.source === 'supplier_invoice_line' ? 'supplier_invoice' : l.source, l.docId);
