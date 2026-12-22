@@ -71,7 +71,7 @@
     "invalidQuantity": "Une quantité n'est pas valide : vérifiez les quantités saisies.",
     "invalidAmount": "Un montant n'est pas valide : vérifiez les montants saisis.",
     "totalsMismatch": "Le total ne correspond pas au détail : vérifiez les montants.",
-    "noConversion": "Une unité ne correspond pas à son produit : choisissez une unité de ce produit.",
+    "noConversion": "Une ligne utilise une unité que son produit n'a pas : choisissez une autre unité, ou ajoutez-la sur la fiche du produit (onglet Vente, « Conditionnements »).",
     "priceBasisChanged": "Le mode HT ou TTC de la société a changé. Rien n'a été enregistré : rechargez la page, puis saisissez à nouveau les prix.",
     "projectClosed": "Le projet ou le chantier est clôturé ou annulé : rien ne peut plus y être ajouté.",
     "valueChanged": "Les données ont changé entre-temps : rechargez la page, puis recommencez.",

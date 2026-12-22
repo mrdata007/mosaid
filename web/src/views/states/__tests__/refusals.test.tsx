@@ -16,7 +16,7 @@ const REASONS: [FailureCode, RegExp, RegExp][] = [
   ['invalid_quantity', /quantité/, /الكميات/],
   ['invalid_amount', /montant/, /المبالغ/],
   ['totals_mismatch', /total ne correspond pas/, /المجموع لا يطابق/],
-  ['no_conversion', /unité ne correspond pas/, /الوحدات لا تناسب/],
+  ['no_conversion', /unité que son produit n'a pas/, /وحدة غير مضافة إلى منتجه/],
   ['price_basis_changed', /HT ou TTC de la société a changé/, /احتساب الأسعار/],
   ['project_closed', /clôturé ou annulé/, /مغلق أو ملغى/],
   ['value_changed', /ont changé entre-temps/, /تغيّرت البيانات/],

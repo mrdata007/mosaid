@@ -84,8 +84,7 @@ describe.each(LANGS)('an everyday mistake says its reason (%s)', (lang) => {
   it('a new customer with the ICE of another one: which customer to look for; what was typed stays', async () => {
     const shown = watchScroll();
     const { user, calls, router } = renderAt('/a/ventes/clients/new', { first: [failure(customersCreate, 409, 'duplicate_partner')] });
-    const name = await screen.findByRole('textbox', { name: w.ventes.clientForm.name }, FIRST);
-    await user.type(name, 'Menuiserie Test');
+    await user.type(await screen.findByRole('textbox', { name: w.ventes.clientForm.name }, FIRST), 'Menuiserie Test');
     await user.type(screen.getByRole('textbox', { name: w.ventes.clientForm.ice }), '001122334000055');
     await user.click(screen.getByRole('button', { name: w.views.form.save }));
     const alert = await screen.findByRole('alert');
@@ -93,7 +92,8 @@ describe.each(LANGS)('an everyday mistake says its reason (%s)', (lang) => {
     expect(alert).not.toHaveTextContent(w.common.errors.generic);
     expect(shown.at(-1)).toBe(alert);
     expect(calls('customers.create')).toHaveLength(1);
-    expect(name).toHaveValue('Menuiserie Test');
+    // the field is drawn again after the save: what was typed is still there
+    expect(screen.getByRole('textbox', { name: w.ventes.clientForm.name })).toHaveValue('Menuiserie Test');
     expect(router.state.location.pathname).toBe('/a/ventes/clients/new');
   });
 
