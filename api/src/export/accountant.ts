@@ -13,7 +13,8 @@ export const accountantRights = ['vat.view', 'payments.view', 'supplier_payments
 /**
  * The booked documents of the period, one sheet each (lead ruling 2026-11-26, review of PR #54): only what the
  * books hold, so every sheet reconciles with the tax report sheet (app.vat_summary counts posted customer
- * invoices / credit notes and confirmed supplier invoices / credit notes, by document date):
+ * invoices / credit notes and confirmed supplier invoices / credit notes, by document date). One exception, 1599:
+ * the expenses sheet lists the VAT written on every receipt, the tax report only the VAT that is recoverable:
  * - customer invoices and credit notes: posted (drafts and cancelled left out); openings go to their own sheet;
  * - supplier bills and supplier credit notes: confirmed (proposed, needs_check, rejected, cancelled left out);
  * - payments: recorded, deposited or cleared (bounced and cancelled left out).

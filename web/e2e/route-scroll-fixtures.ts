@@ -2,7 +2,7 @@
 // A single answer per operation keeps repeated visits independent of navigation order.
 import {
   accountGet, bankAccountsList, bankStatementsList, calcStats, collectionQueue, collectionSettingsGet, financeAlertsList,
-  contactClassificationGet, contactDirectoryList, crmTeamsList,
+  contactClassificationGet, contactDirectoryList, crmTeamsList, expensesList,
   instrumentBookAccounts, instrumentBooksList, issuedList, ledgerJournals, ledgerEntries, ledgerChecks, noticesOwnerAdmins, noticesOwnerNotActivated,
   payablesAging, paymentsProposals, statementAccounts, stockCountsList, supplierReturnsList, vatSummary,
   aiConnectionsList, aiConnectionsMine, aiCreditsStatus, aiToolCallsList, driveRetention, payrollRunsList,
@@ -60,6 +60,14 @@ const settings = {
   expenseVatNeedsSupplier: false, defaultItemNature: 'goods',
 } as const;
 
+// Longer than the screen, so that the last row's buttons have to be reached.
+const expenses = Array.from({ length: 8 }, (_, i) => ({
+  id: `00000000-0000-4000-8000-00000000010${i}`, status: 'proposed' as const, checkReason: null, number: null, year: null,
+  expenseDate: today, totalCentimes: 1000, vatCentimes: 0, vatRateBp: null, paidFrom: null, cashRegisterId: null,
+  categoryId: null, categoryName: null, supplierId: null, supplierName: null, projectId: null,
+  photoPath: 'file:00000000-0000-4000-8000-000000000001', cancelReason: null,
+}));
+
 export async function scrollFixtures(page: Page) {
   const permissions = [...PERMISSION_CODES];
   const base = defaultOps({
@@ -86,6 +94,7 @@ export async function scrollFixtures(page: Page) {
     fixture(moneyTaxSocial, { state: 'ready', today, vat: null, cnss: [] }),
     fixture(moneyInstrumentExposure, { state: 'empty', today }),
     fixture(moneyReceivables, { state: 'empty', today, totalCentimes: null, count: 0, rows: [], next: null }),
+    fixture(expensesList, ({ status }) => (status === 'proposed' ? expenses : [])),
     fixture(moneyCashThirteenWeeks, {
       state: 'ready', basis: 'empty', payroll: false, vat: false, bankDay: null, opening: null,
       firstWith: null, firstWithout: null, excluded: [],

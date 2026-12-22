@@ -216,6 +216,7 @@ export const VatRange = z
  * vat.view. VAT summary (app.vat_summary, accrual) and settled VAT (app.vat_settled_summary) of one month
  * { year, month }, or of an inclusive day range { from, to } (0601, app.vat_summary_range /
  * app.vat_settled_summary_range: the same rules; a whole month by range = the same month by { year, month }).
+ * An expense is on the deductible side only when its VAT is recoverable, as in the books (1599).
  */
 export const vatSummary = defineOp({
   name: 'vat.summary',
