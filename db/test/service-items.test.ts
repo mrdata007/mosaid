@@ -521,16 +521,16 @@ describe('a service bought for a project: in and out at once, the project takes 
     await expectStockInvariants(t, c.co.companyId);
   });
 
-  it('a site that was direct at the receipt and is followed today: the use is undone with the receipt, other goods stay', async () => {
+  it('goods received while a site was direct, the site followed today: their use is undone with the receipt, the other goods stay', async () => {
     const s = await site(c, 'Villa passée en suivi', 'direct');
     const wood = Number(await qtyOf(c.cat.wood));
-    const r = await received(c, [buy(c, c.transport, 1, 12000, 0), buy(c, c.cat.wood, 2, 20000, 0)], s.store);
+    const r = await received(c, [buy(c, c.cat.wood, 2, 20000, 0)], s.store);
     await run(c.as('owner'), 'SELECT app.update_chantier($1, $2::jsonb)', [s.project, JSON.stringify({ site_mode: 'suivi' })]);
     await received(c, [buy(c, c.cat.wood, 5, 50000, 0)], s.store);
-    expect(await materials(c, s.project)).toBe(32000);
+    expect(await materials(c, s.project)).toBe(20000);
+    // Before 1604: two of the five other pieces left the store and the project kept its 20 000.
     await cancelReceipt(c, r.id);
-    expect(await materials(c, s.project)).toBe(0);
-    expect(Number(await qtyOf(c.cat.wood))).toBe(wood + 5);
+    expect({ cost: await materials(c, s.project), wood: Number(await qtyOf(c.cat.wood)) - wood }).toEqual({ cost: 0, wood: 5 });
     await expectStockInvariants(t, c.co.companyId);
   });
 

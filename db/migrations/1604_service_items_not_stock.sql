@@ -26,7 +26,10 @@
 --     purchase order that has a project, is written in and out at the same moment (the existing 0079 pair, movement
 --     'receipt' + 'issue_production' of source 'site_direct'): the stock ends unchanged and the project takes the cost.
 --     Before, only a direct site store did this; elsewhere the service sat in stock until someone issued it. Cancelling the
---     receipt undoes both. A closed project takes no new cost and does not hold the receipt back.
+--     receipt undoes both, whatever the type of the item is by then. A closed project takes no new cost and does not hold
+--     the receipt back. A service still marked "with lots" is asked for its lot in this case only (the movement carries it).
+--     Same condition, older fault: a site that was direct when goods were received and is followed now. Cancelling that
+--     receipt took other goods out of the store and left the cost on the project; now the use is undone with it.
 --   Books. The bill still debits the purchase account of the item (nature, 0230 rules unchanged); there is no stock
 --     variation any more, so the service is a charge of the period. The year-end accrual (factures non parvenues) and its
 --     information line count received services that are not billed yet, from the amounts of the receipt line.
