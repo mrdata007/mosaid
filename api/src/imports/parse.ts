@@ -5,12 +5,14 @@
 // Nothing is written to disk; no cell value is ever logged.
 import { createRequire } from 'node:module';
 import { dirname, join } from 'node:path';
+import { setTimeout as pause } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 import { Worker } from 'node:worker_threads';
 import {
   FILE_MAX_BYTES,
   FORMULA_NO_VALUE,
   HEADER_SCAN_ROWS,
+  IMPORT_FILE_ERRORS,
   decodeText,
   isFormulaNoValue,
   maskHeader,
@@ -29,8 +31,10 @@ export class ImportFileError extends Error {
     public code: ImportFileErrorCode,
     /** Where, for the person (cell_too_long: { line, column, max }); never a cell value. */
     public params?: Readonly<Record<string, string | number>>,
+    /** `cause`: the name of the library's error, for the caller; never sent out. */
+    options?: ErrorOptions,
   ) {
-    super(code);
+    super(code, options);
     this.name = 'ImportFileError';
   }
 }
@@ -73,11 +77,16 @@ export const IMPORT_MAX_COLUMNS = 60;
 export const IMPORT_MAX_CELL_CHARS = 2000;
 const PARSE_TIMEOUT_MS = 15_000;
 const WORKER_OLD_GEN_MB = 256;
+const PDF_UNPACKED_MB = 200;
 
-function workerLimits() {
+function memoryLimit(mb: number): number {
   // Tests lower it to prove an out-of-memory parse is refused; it can only be lowered, never raised.
   const v = Number(process.env.IMPORT_PARSE_MEMORY_MB);
-  const old = Number.isFinite(v) && v > 0 ? Math.min(v, WORKER_OLD_GEN_MB) : WORKER_OLD_GEN_MB;
+  return Number.isFinite(v) && v > 0 ? Math.min(v, mb) : mb;
+}
+
+function workerLimits() {
+  const old = memoryLimit(WORKER_OLD_GEN_MB);
   return { maxOldGenerationSizeMb: old, maxYoungGenerationSizeMb: Math.min(32, old), stackSizeMb: 4 };
 }
 
@@ -97,7 +106,7 @@ export async function parseUpload(bytes: Buffer, limits: ParseLimits): Promise<P
       if (e instanceof XlsxRefusal) throw new ImportFileError(e.code);
       throw new ImportFileError('unsafe_file');
     }
-    const matrix = await parseInWorker(clean.zip, clean.sheetName);
+    const matrix = await parseInWorker<ImportCell[]>(clean.zip, clean.sheetName);
     markFormulas(matrix, clean.formulaCells);
     return safeShape({ format: 'xlsx', sheetName: clean.sheetName, encoding: null, sheets: clean.sheets, hiddenColumns: clean.hiddenColumns }, matrix, limits);
   }
@@ -125,6 +134,21 @@ export async function parseUpload(bytes: Buffer, limits: ParseLimits): Promise<P
     throw new ImportFileError('unsupported_type'); // csv_unclosed_quote: a cut or broken file
   }
   return safeShape({ format: 'csv', sheetName: null, encoding: decoded.encoding, sheets: [], hiddenColumns: [] }, records, limits);
+}
+
+/** A text of a PDF and its place, in points: its page (from 1), its height from the bottom, its two ends. */
+export interface PdfText {
+  page: number;
+  y: number;
+  left: number;
+  right: number;
+  text: string;
+}
+
+/** The texts of a PDF, none when it is a scan. Same limits as an xlsx, and the same turn: one file at a time. Throws ImportFileError. */
+export async function parsePdf(bytes: Buffer): Promise<PdfText[]> {
+  if (bytes.length > FILE_MAX_BYTES) throw new ImportFileError('too_large');
+  return parseInWorker<PdfText>(bytes);
 }
 
 /** BUG-7: a formula cell with no saved value (read as empty) gets FORMULA_NO_VALUE in its place. */
@@ -283,7 +307,9 @@ function shape(input: ShapeInput, matrix: readonly (readonly ImportCell[])[], li
 // under tsx takes seconds on a busy machine). The 15 s limit counts the parse itself; the start
 // has its own limit. The thread is killed on a timeout, on any error, after MAX_USES parses and
 // after IDLE_MS without work, and never keeps the process alive.
+// A PDF is not cleaned first as an xlsx is: it gets a thread of its own, killed after it.
 
+const PDF_WORKER_URL = new URL('./pdf-worker.ts', import.meta.url);
 const WORKER_URL = new URL('./xlsx-worker.ts', import.meta.url);
 /** The worker is TypeScript: it runs under tsx's loader (in `npm start`, vitest and the CLIs alike). */
 const TSX_LOADER = pathToFileURL(join(dirname(createRequire(import.meta.url).resolve('tsx/package.json')), 'dist', 'loader.mjs')).href;
@@ -291,7 +317,7 @@ const STARTUP_TIMEOUT_MS = 60_000;
 const MAX_USES = 25;
 const IDLE_MS = 60_000;
 
-type DoneMsg = { type: 'done'; id: number; ok: true; rows: ImportCell[][] } | { type: 'done'; id: number; ok: false; error: string };
+type DoneMsg = { type: 'done'; id: number; ok: true; rows: unknown[] } | { type: 'done'; id: number; ok: false; error: string };
 
 interface ParserThread {
   worker: Worker;
@@ -354,10 +380,10 @@ function kill(t: ParserThread): void {
   void t.worker.terminate();
 }
 
-function spawn(): ParserThread {
+function spawn(url: URL, execArgv: string[]): ParserThread {
   stats.spawned++;
-  const worker = new Worker(WORKER_URL, {
-    execArgv: ['--import', TSX_LOADER],
+  const worker = new Worker(url, {
+    execArgv,
     resourceLimits: workerLimits(),
     // Piped and thrown away: whatever the library prints never reaches the API logs (it could hold a cell).
     stdout: true,
@@ -386,6 +412,20 @@ function spawn(): ParserThread {
   return t;
 }
 
+/** A PDF of a few MB can unpack to gigabytes, outside the heap that workerLimits caps: past PDF_UNPACKED_MB its thread is killed. */
+async function limitUnpacking(t: ParserThread): Promise<void> {
+  while (t.onDone) {
+    const own = await t.worker.getHeapStatistics().catch(() => null); // null: the thread has ended
+    if (!own || !t.onDone) return;
+    if (own.external_memory > memoryLimit(PDF_UNPACKED_MB) * 1024 * 1024) {
+      stats.killed++;
+      kill(t); // its death answers the job: unsafe_file
+      return;
+    }
+    await pause(50);
+  }
+}
+
 function withTimeout<T>(p: Promise<T>, ms: number, onTimeout: () => void): Promise<T> {
   return new Promise<T>((resolve, reject) => {
     const timer = setTimeout(() => {
@@ -405,30 +445,33 @@ function withTimeout<T>(p: Promise<T>, ms: number, onTimeout: () => void): Promi
   });
 }
 
-async function parseInWorker(zip: Buffer, sheet: string): Promise<ImportCell[][]> {
+/** The rows of one sheet of a clean xlsx, or (no sheet) the texts of a PDF. */
+async function parseInWorker<Row>(file: Buffer, sheet?: string): Promise<Row[]> {
+  const isPdf = sheet === undefined;
   await acquire();
   try {
     if (idleTimer) clearTimeout(idleTimer);
-    const t = thread ?? (thread = spawn());
+    const t = isPdf ? spawn(PDF_WORKER_URL, []) : (thread ??= spawn(WORKER_URL, ['--import', TSX_LOADER]));
     await withTimeout(t.ready, STARTUP_TIMEOUT_MS, () => {
       stats.killed++;
       kill(t);
     });
     t.uses++;
     const id = nextJobId++;
-    const copy = new Uint8Array(zip).buffer; // own ArrayBuffer, moved to the thread
-    const job = new Promise<ImportCell[][]>((resolve, reject) => {
+    const copy = new Uint8Array(file).buffer; // own ArrayBuffer, moved to the thread
+    const job = new Promise<Row[]>((resolve, reject) => {
       t.onDone = (msg) => {
         if (msg.id !== id) return;
-        if (msg.ok) resolve(msg.rows);
+        if (msg.ok) resolve(msg.rows as Row[]);
         else {
           kill(t); // a library error: start clean next time
-          reject(new ImportFileError('unsupported_type'));
+          reject(new ImportFileError(IMPORT_FILE_ERRORS.find((c) => c === msg.error) ?? 'unsupported_type', undefined, { cause: msg.error }));
         }
       };
       t.onDeath = (code) => reject(new ImportFileError(code));
-      t.worker.postMessage({ id, zip: copy, sheet }, [copy]);
+      t.worker.postMessage(isPdf ? { id, file: copy } : { id, zip: copy, sheet }, [copy]);
     });
+    if (isPdf) void limitUnpacking(t);
     try {
       return await withTimeout(job, parseTimeoutMs(), () => {
         stats.killed++;
@@ -437,7 +480,7 @@ async function parseInWorker(zip: Buffer, sheet: string): Promise<ImportCell[][]
     } finally {
       t.onDone = null;
       t.onDeath = null;
-      if (thread === t && t.uses >= MAX_USES) kill(t);
+      if (isPdf || (thread === t && t.uses >= MAX_USES)) kill(t);
     }
   } finally {
     if (thread) {

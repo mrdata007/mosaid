@@ -4,9 +4,11 @@ import type { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import { ApiError, mapDbError } from '../errors.js';
 import { enterAsCaller, inTransaction, runOp, type ExecDeps } from '../executor.js';
 import type { RegistryEntry } from '../op-registry.js';
+import { sniffMime } from '../files/sniff.js';
 import { sessionToken, type WebCookies } from '../http.js';
 import { ImportFileError } from '../imports/parse.js';
 import { fileErrorStatus } from '../imports/routes.js';
+import { readStatementPdf } from './statement-pdf.js';
 import { readStatementFile, StatementRefusal } from './statement.js';
 
 interface PreviewDeps extends ExecDeps {
@@ -82,7 +84,8 @@ export function registerBankPreview(app: FastifyInstance, deps: PreviewDeps, gri
     }, async (req, reply) => {
       if (!Buffer.isBuffer(req.body)) return reply.code(400).send({ code: 'unsupported_type' });
       try {
-        const { lines, skipped } = await readStatementFile(req.body);
+        const read = sniffMime(req.body) === 'application/pdf' ? readStatementPdf : readStatementFile;
+        const { lines, skipped } = await read(req.body);
         return {
           fileSha256: createHash('sha256').update(req.body).digest('hex'),
           rows: lines.map(line => [
