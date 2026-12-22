@@ -1090,7 +1090,8 @@
       "netRefund": "Net à rembourser :",
       "creditNote": "Avoir {{number}} du {{date}}",
       "inFavour": "Crédit en faveur du client :",
-      "withheld": "Retenue à la source"
+      "withheld": "Retenue à la source",
+      "refundedOn": "Remboursé au client le {{date}}"
     },
     "steps": {
       "draft": "Brouillon",

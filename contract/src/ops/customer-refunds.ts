@@ -42,8 +42,10 @@ export const customerRefundsOptions = defineOp({
     customerName: z.string(),
     /** The credit not used yet. */
     creditCentimes: z.number().int(),
-    /** What can be paid back today: the credit less cheques not cashed yet, tax the customer withheld, and owedCentimes. */
+    /** What can be paid back today: the credit less waitingCentimes and owedCentimes. */
     refundableCentimes: z.number().int(),
+    /** The part of the credit not received in money: a cheque not cashed yet, or tax the customer withheld. */
+    waitingCentimes: z.number().int(),
     /** Money given back on a payment the bank returned since: the customer owes it again. */
     owedCentimes: z.number().int(),
     /** The day the whole of it was there; null when nothing can be paid back. */

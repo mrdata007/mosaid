@@ -11,7 +11,7 @@ afterAll(async () => { await t?.db.close(); });
 
 interface Co extends InvoicingCo { box: string; bank: string }
 interface Refund { credit?: string | null; method?: string; amount?: number; on?: string; box?: string | null; bank?: string | null; note?: string | null; event?: string; who?: UserCtx }
-interface Options { creditCentimes: number; refundableCentimes: number; owedCentimes: number; since: string | null; openCentimes: number;
+interface Options { creditCentimes: number; refundableCentimes: number; waitingCentimes: number; owedCentimes: number; since: string | null; openCentimes: number;
   cashRegisters: { id: string; name: string; balanceCentimes: number | null }[]; bankAccounts: { id: string; label: string }[] }
 
 const admin = <T extends object>(sql: string, args: unknown[] = []): Promise<T[]> => t.asAdmin((q) => q<T>(sql, args));
@@ -119,7 +119,7 @@ describe('from invoice to refund', () => {
     expect(await cash(c)).toBe(120000);
     expect(await openOf(c, inv)).toMatchObject({ credited: 120000, paid: 120000, open: 0, credit: 120000 });
     expect(await balance(c)).toEqual({ onAccount: 120000, receivable: -120000 });
-    expect(await options(c, credit)).toMatchObject({ creditCentimes: 120000, refundableCentimes: 120000, owedCentimes: 0, since: '2025-04-05', openCentimes: 0,
+    expect(await options(c, credit)).toMatchObject({ creditCentimes: 120000, refundableCentimes: 120000, waitingCentimes: 0, owedCentimes: 0, since: '2025-04-05', openCentimes: 0,
       cashRegisters: [{ id: c.box, name: 'Caisse', balanceCentimes: 120000 }], bankAccounts: [{ id: c.bank, label: 'Compte courant' }] });
     const vat = [await settled(c, '2025-03-01', '2025-03-31'), await settled(c, '2025-04-01', '2025-04-30')];
     const declared = books ? [await vatReturn(c, 3), await vatReturn(c, 4)] : [];
@@ -347,10 +347,10 @@ describe('the money a refund rests on', () => {
     const cheque = await pay(c, 'cheque', 120000, '2025-03-10', inv, { number: 'CH-1', bank_name: 'Banque Test' });
     const credit = await creditNote(c, inv, '2025-04-05');
     await t.asUser(c.as('admin'), (q) => q(`SELECT app.post_cash_movement($1, 'opening', 500000, '2025-01-02', NULL)`, [c.box]));
-    expect(await options(c, credit)).toMatchObject({ creditCentimes: 120000, refundableCentimes: 0, since: null });
+    expect(await options(c, credit)).toMatchObject({ creditCentimes: 120000, refundableCentimes: 0, waitingCentimes: 120000, since: null });
     await expect(refund(c, { credit })).rejects.toThrow('refund_above_credit');
     await setStatus(c, cheque, 'cleared', '2025-04-08');
-    expect(await options(c, credit)).toMatchObject({ refundableCentimes: 120000, since: '2025-04-08' });
+    expect(await options(c, credit)).toMatchObject({ refundableCentimes: 120000, waitingCentimes: 0, since: '2025-04-08' });
     await expect(refund(c, { credit, on: '2025-04-07' })).rejects.toThrow('refund_before_credit');
     await refund(c, { credit });
     // the bank returns it after all: a fact, always recordable; the customer owes the money given back
@@ -398,7 +398,7 @@ describe('an overpayment', () => {
     expect(await balance(c)).toMatchObject({ receivable: 60000 });
     expect((await statement(c)).closingCentimes).toBe(60000);
     await pay(c, 'cash', 100000, '2025-03-21', null);
-    expect(await options(c)).toMatchObject({ creditCentimes: 100000, owedCentimes: 60000, refundableCentimes: 40000 });
+    expect(await options(c)).toMatchObject({ creditCentimes: 100000, owedCentimes: 60000, refundableCentimes: 40000, waitingCentimes: 0 });
     await expect(refund(c, { amount: 40001 })).rejects.toThrow('refund_above_credit');
     await refund(c, { amount: 40000 });
     expect(await balance(c)).toMatchObject({ receivable: 0 });

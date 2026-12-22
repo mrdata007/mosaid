@@ -980,6 +980,7 @@ CREATE FUNCTION app.customer_refund_options(p_customer_id uuid, p_credit_note_id
         'customerName', (SELECT cu.name FROM public.customers cu WHERE cu.company_id = c AND cu.id = p_customer_id),
         'creditCentimes', t.credit,
         'refundableCentimes', greatest(t.refundable - t.owed, 0),
+        'waitingCentimes', t.credit - t.refundable,
         'owedCentimes', t.owed,
         'since', t.since,
         'openCentimes', (SELECT coalesce(sum(o.open_centimes), 0)::bigint

@@ -1102,7 +1102,8 @@
       "netRefund": "الصافي للاسترداد:",
       "creditNote": "إشعار دائن ⁦{{number}}⁩ بتاريخ ⁦{{date}}⁩",
       "inFavour": "الرصيد لصالح الزبون:",
-      "withheld": "الحجز في المنبع"
+      "withheld": "الحجز في المنبع",
+      "refundedOn": "رُدّ للزبون في {{date}}"
     },
     "steps": {
       "draft": "مسودة",

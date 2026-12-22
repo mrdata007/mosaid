@@ -37,11 +37,10 @@ export const useMayRefund = (): boolean => grants(usePermissions(), ['payments.r
 /** What the person should know before giving money back: only the lines that say something. */
 function Facts({ o }: { o: Options }) {
   const { t } = useTranslation('ventes');
-  const waiting = o.creditCentimes - o.refundableCentimes - o.owedCentimes;
   return (
     <>
       {o.creditCentimes <= 0 && o.owedCentimes === 0 && <p>{t('refund.nothing')}</p>}
-      {waiting > 0 && <p>{t('refund.notYet', { amount: formatMoney(waiting) })}</p>}
+      {o.waitingCentimes > 0 && <p>{t('refund.notYet', { amount: formatMoney(o.waitingCentimes) })}</p>}
       {o.owedCentimes > 0 && <p>{t('refund.owed', { amount: formatMoney(o.owedCentimes) })}</p>}
       {o.openCentimes > 0 && o.refundableCentimes > 0 && <p>{t('refund.otherInvoices', { amount: formatMoney(o.openCentimes) })}</p>}
     </>
