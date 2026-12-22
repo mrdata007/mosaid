@@ -139,7 +139,8 @@
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  padding: 2px 9px 2px 7px;
+  padding-block: 2px;
+  padding-inline: 7px 9px;
   border-radius: var(--mo-r-full);
   font-size: var(--mo-text-xs);
   font-weight: var(--mo-weight-bold);
@@ -445,13 +446,24 @@
 .mo-tn-field select,
 .mo-tn-field textarea {
   min-block-size: 44px;
-  padding: var(--mo-s-2);
   font: inherit;
   font-variant-numeric: tabular-nums;
   border: 1px solid var(--mo-line-strong);
   border-radius: var(--mo-r-sm);
-  background: var(--mo-surface);
+  background-color: var(--mo-surface);
   color: var(--mo-text);
+}
+.mo-tn-field input,
+.mo-tn-field textarea {
+  padding: var(--mo-s-2);
+}
+.mo-tn-field select {
+  padding-block: var(--mo-s-2);
+  padding-inline-start: var(--mo-dd-pad-start);
+  border-color: var(--mo-dd-border);
+  border-radius: var(--mo-dd-radius);
+  background-color: var(--mo-dd-bg);
+  color: var(--mo-dd-fg);
 }
 .mo-tn-field textarea {
   resize: vertical;
@@ -498,9 +510,9 @@
   max-block-size: 70dvh;
   display: flex;
   flex-direction: column;
-  border: 1px solid var(--mo-line);
-  border-radius: var(--mo-r-lg);
-  background: var(--mo-surface);
+  border: 1px solid var(--mo-dd-panel-border);
+  border-radius: var(--mo-dd-panel-radius);
+  background: var(--mo-dd-panel-bg);
   box-shadow: 0 16px 48px rgb(14 14 20 / 24%);
   overflow: hidden;
 }
@@ -535,15 +547,20 @@
   display: flex;
   align-items: center;
   gap: var(--mo-s-3);
-  min-block-size: 44px;
-  padding: var(--mo-s-2) var(--mo-s-3);
-  border-radius: var(--mo-r-sm);
+  min-block-size: var(--mo-dd-item-h);
+  padding-block: var(--mo-s-2);
+  padding-inline: 10px;
+  border-radius: 8px;
   cursor: pointer;
   font-size: var(--mo-text-md);
 }
+.mo-pal__item:hover,
+.mo-pal__item:active {
+  background: var(--mo-dd-hover);
+}
 .mo-pal__item[aria-selected='true'] {
-  background: var(--mo-indigo-100);
-  color: var(--mo-indigo-press);
+  background: var(--mo-dd-selected-bg);
+  color: var(--mo-dd-selected-fg);
 }
 .mo-pal__meta {
   margin-inline-start: auto;
@@ -552,7 +569,7 @@
   white-space: nowrap;
 }
 .mo-pal__item[aria-selected='true'] .mo-pal__meta {
-  color: var(--mo-indigo-press);
+  color: var(--mo-dd-selected-fg);
 }
 .mo-pal__note {
   padding: var(--mo-s-3) var(--mo-s-4);

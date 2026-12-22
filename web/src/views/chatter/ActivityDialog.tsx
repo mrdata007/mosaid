@@ -8,7 +8,6 @@ import { useTranslation } from 'react-i18next';
 import { useApiClient, useOp } from '../../api/query';
 import { useMediaQuery } from '../../styles/useMediaQuery';
 import { Dialog } from '../dialog/Dialog';
-import { CaretDownIcon } from '../icons';
 import { DateInput } from '../form/DateInput';
 import { ErrorState, Loading } from '../states/states';
 import { activityTypeLabel } from './activity-type-label';
@@ -118,7 +117,6 @@ function ActivityForm({ record, types, members, meId, now, onClose, onSaved }: {
                 </option>
               ))}
             </select>
-            <CaretDownIcon className="o-activity-form__caret" />
           </span>
           <label className="o-activity-form__label" htmlFor={`${id}-summary`}>
             {t('chatter.plan.summary')}
@@ -148,7 +146,6 @@ function ActivityForm({ record, types, members, meId, now, onClose, onSaved }: {
                 </option>
               ))}
             </select>
-            <CaretDownIcon className="o-activity-form__caret" />
           </span>
         </div>
         <textarea
