@@ -255,7 +255,7 @@ function Qualifications({ canWrite }: { canWrite: boolean }) {
           title={label(mk('qualifications.deleteTitle'))}
           onClose={() => setDeleting(null)}
           buttons={[
-            { label: label(mk('delete')), primary: true, destructive: true, disabled: w.busy, onClick: () => void w.run(() => client.callOp(companyQualificationsDelete, { qualificationId: deleting.id }), () => setDeleting(null), mk('deleted')) },
+            { label: label(mk('delete')), destructive: true, disabled: w.busy, onClick: () => void w.run(() => client.callOp(companyQualificationsDelete, { qualificationId: deleting.id }), () => setDeleting(null), mk('deleted')) },
             { label: label('views:dialog.cancel'), onClick: () => setDeleting(null) },
           ]}
         >

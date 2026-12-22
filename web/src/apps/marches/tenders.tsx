@@ -760,7 +760,7 @@ function NoGoDialog({ rec, onClose }: { rec: Tender; onClose: () => void }) {
       title={label(mk('nogo.title'))}
       onClose={onClose}
       buttons={[
-        { label: label(mk('actions.nogo')), primary: true, onClick: () => void w.run(() => client.callOp(tendersDecideGo, { tenderId: rec.id, go: false, note: note.trim() || null }), onClose), disabled: w.busy },
+        { label: label(mk('actions.nogo')), destructive: true, onClick: () => void w.run(() => client.callOp(tendersDecideGo, { tenderId: rec.id, go: false, note: note.trim() || null }), onClose), disabled: w.busy },
         { label: label('views:dialog.cancel'), onClick: onClose },
       ]}
     >
@@ -790,7 +790,7 @@ function CancelDialog({ rec, onClose }: { rec: Tender; onClose: () => void }) {
       title={label(mk('cancel.title'))}
       onClose={onClose}
       buttons={[
-        { label: label(mk('actions.cancel')), primary: true, onClick: submit, disabled: w.busy },
+        { label: label(mk('actions.cancel')), destructive: true, onClick: submit, disabled: w.busy },
         { label: label('views:dialog.cancel'), onClick: onClose },
       ]}
     >

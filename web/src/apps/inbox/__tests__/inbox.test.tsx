@@ -369,7 +369,7 @@ describe('the bin (Corbeille)', () => {
     const dialog = await screen.findByRole('dialog');
     expect(within(dialog).getByText(/dans la corbeille\. Vous pouvez le restaurer pendant 30 jours, puis il est supprimé définitivement/)).toBeInTheDocument();
     expect(calls('inbox.bin')).toHaveLength(0);
-    await user.click(within(dialog).getByRole('button', { name: 'Supprimer' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Supprimer le document' }));
     // back to the list with the notice; the item is gone from the list
     expect(await screen.findByText('Mis à la corbeille')).toBeInTheDocument();
     await waitFor(() => expect(document.querySelectorAll('tr[data-item]')).toHaveLength(2));
@@ -436,7 +436,7 @@ describe('the bin (Corbeille)', () => {
   it('a processor bins a rejected item; it leaves the list', async () => {
     const { user, calls } = renderAt(`${BASE}?item=${IB.rejected}`);
     await user.click(await screen.findByRole('button', { name: 'Supprimer' }));
-    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Supprimer' }));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Supprimer le document' }));
     expect(await screen.findByText('Mis à la corbeille')).toBeInTheDocument();
     await waitFor(() => expect(document.querySelectorAll('tr[data-item]')).toHaveLength(9));
     expect(rowOf(IB.rejected)).toBeNull();
@@ -455,9 +455,9 @@ describe('the bin (Corbeille)', () => {
     const { user, calls } = renderAt(`${BASE}?item=${IB.unread}`, { first: [failure(inboxBin, 503, 'internal'), failure(inboxRestore, 503, 'internal')] });
     await user.click(await screen.findByRole('button', { name: 'Supprimer' }));
     const dialog = await screen.findByRole('dialog');
-    await user.click(within(dialog).getByRole('button', { name: 'Supprimer' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Supprimer le document' }));
     expect(await within(dialog).findByText(NET)).toBeInTheDocument();
-    await user.click(within(dialog).getByRole('button', { name: 'Supprimer' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Supprimer le document' }));
     expect(await screen.findByText('Mis à la corbeille')).toBeInTheDocument();
     const sent = calls('inbox.bin').map((c) => c.input as { clientEventId: string });
     expect(sent).toHaveLength(2);

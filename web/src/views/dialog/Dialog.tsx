@@ -1,5 +1,5 @@
 // Modal dialog (catalogue G-13): header with title and close, body, footer buttons left-aligned
-// (primary first). Focus goes in on open and back to where it was on close; Esc closes; Tab stays inside.
+// (primary first). Blue is never the dangerous answer: see `answers` below. Focus goes in on open and back to where it was on close; Esc closes; Tab stays inside.
 import { useLayoutEffect, useId, useRef, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { badDateIn } from '../../lib/bad-date';
@@ -30,11 +30,32 @@ export interface DialogButton {
   primary?: boolean;
   /** A second button that also saves what the window holds ("Enregistrer & créer"): held back the same way. */
   saves?: boolean;
+  /** Deletes, cancels or ends something: drawn in red after the safe answers, never blue (see `answers`). */
   destructive?: boolean;
   disabled?: boolean;
+  /** Set by `answers`: the way out drawn as the main button. A mistyped date never holds it back. */
+  leaves?: boolean;
   /** Drawn inert in the replica build only (e.g. the e-mail composer's Envoyer: no e-mail is ever sent). */
   stub?: boolean;
   icon?: ReactNode;
+}
+
+/**
+ * The window rule of the whole app (owner, 2026-12-22): the safe answer comes first, blue and focused, so Enter never
+ * destroys; the dangerous one comes after it, in red. A lone way out called "Annuler" or "Fermer" becomes "Retour":
+ * beside "Annuler le devis", "Annuler" would mean two things. The replica build keeps its own reference.
+ */
+export function answers(buttons: DialogButton[], words: { back: string; plain: string[] }): DialogButton[] {
+  if (!buttons.some((b) => b.destructive)) return buttons;
+  const safe = buttons.filter((b) => !b.destructive);
+  const main = safe.find((b) => b.primary) ?? safe[0];
+  return [
+    ...safe
+      .filter((b) => b === main)
+      .concat(safe.filter((b) => b !== main))
+      .map((b) => ({ ...b, primary: b === main, label: safe.length === 1 && words.plain.includes(b.label) ? words.back : b.label, leaves: !b.primary })),
+    ...buttons.filter((b) => b.destructive).map((b) => ({ ...b, primary: false, saves: true })),
+  ];
 }
 
 /** centered: the box sits in the middle of the frame (V-03-dialog-planifier-activite.jpg: (575 - 405) / 2 = 85). */
@@ -51,6 +72,7 @@ export function Dialog({ title, children, buttons, onClose, centered, compact, b
   const { t } = useTranslation('views');
   const box = useRef<HTMLDivElement>(null);
   const id = useId();
+  const shown = showStubs() ? buttons : answers(buttons, { back: t('dialog.back'), plain: [t('dialog.cancel'), t('dialog.close')] });
 
   useLayoutEffect(() => {
     const root = box.current!;
@@ -123,7 +145,7 @@ export function Dialog({ title, children, buttons, onClose, centered, compact, b
         </header>
         <div className="o-dialog__body">{children}</div>
         <footer className="o-dialog__footer">
-          {buttons
+          {shown
             .filter((b) => !b.stub || showStubs())
             .map((b) => (
               <button
@@ -133,7 +155,7 @@ export function Dialog({ title, children, buttons, onClose, centered, compact, b
                 data-destructive={b.destructive || undefined}
                 disabled={busy || b.disabled}
                 aria-disabled={b.stub || undefined}
-                onClick={b.stub ? undefined : b.primary || b.saves ? () => { if (!badDateIn(box.current)) b.onClick(); } : b.onClick}
+                onClick={b.stub ? undefined : (b.primary && !b.leaves) || b.saves ? () => { if (!badDateIn(box.current)) b.onClick(); } : b.onClick}
               >
                 {b.icon}
                 {b.label}

@@ -90,8 +90,10 @@
   border-block-start: var(--o-hairline) solid var(--o-color-border);
 }
 
-/* FW1 (UI audit MOS-UI-009): a destructive answer that is not the default one reads as a danger, never as the safe choice. */
-.o-dialog__footer .o-btn--secondary[data-destructive] {
+/* FW1 (UI audit MOS-UI-009): a destructive answer reads as a danger, never as the safe choice. The customer selector
+   repeats it because the Bureau's own second buttons (bureau.css) are more specific and took the red away. */
+.o-dialog__footer .o-btn--secondary[data-destructive],
+html[data-customer] .o-dialog .o-dialog__footer .o-btn--secondary[data-destructive] {
   color: var(--o-color-danger);
   border-color: var(--o-color-danger);
 }

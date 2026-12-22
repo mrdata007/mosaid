@@ -136,7 +136,7 @@ function ReasonDialog({ title, help, busy, refusal, onSend, onClose, cinChoice =
     onSend(note.trim(), deleteCin);
   };
   return (
-    <Dialog title={title} onClose={onClose} buttons={[{ label: t('office.refuse'), primary: !deleteCin, destructive: deleteCin, disabled: busy, onClick: send }, { label: t('add.cancel'), onClick: onClose }]}>
+    <Dialog title={title} onClose={onClose} buttons={[{ label: t('office.refuse'), destructive: true, disabled: busy, onClick: send }, { label: t('add.cancel'), onClick: onClose }]}>
       <div className="o-field o-pt-reason">
         <label className="o-field__label" htmlFor={id}>
           {t('office.reason')}
@@ -167,7 +167,7 @@ function DeleteCinDialog({ p, onClose }: { p: { id: string; displayName: string 
       title={t('office.deleteCinTitle', { name: p.displayName })}
       onClose={onClose}
       buttons={[
-        { label: t('office.deleteCinConfirm'), primary: true, destructive: true, disabled: d.busy, onClick: () => void d.run(() => client.callOp(workersDeleteIdNumber, { proposalId: p.id }), t('office.cinDeleted'), onClose) },
+        { label: t('office.deleteCinConfirm'), destructive: true, disabled: d.busy, onClick: () => void d.run(() => client.callOp(workersDeleteIdNumber, { proposalId: p.id }), t('office.cinDeleted'), onClose) },
         { label: t('add.cancel'), onClick: onClose },
       ]}
     >

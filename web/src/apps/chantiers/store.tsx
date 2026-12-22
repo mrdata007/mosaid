@@ -200,7 +200,7 @@ function CancelDirectDialog({ row, onClose }: { row: DirectRow; onClose: () => v
       title={i18n.t('store.cancelDirectTitle', { ns: 'chantiers', item: row.itemName })}
       onClose={onClose}
       buttons={[
-        { label: label(ck('store.cancelDirect')), primary: true, onClick: submit, disabled: w.busy },
+        { label: label(ck('store.cancelDirect')), destructive: true, onClick: submit, disabled: w.busy },
         { label: label(ck('store.cancelDirectKeep')), onClick: onClose },
       ]}
     >

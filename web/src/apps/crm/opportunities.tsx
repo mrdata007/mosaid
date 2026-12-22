@@ -480,7 +480,7 @@ export function LostDialog({ rec, onClose }: { rec: Opportunity; onClose: () => 
       title={label(ck('lost.title'))}
       onClose={onClose}
       buttons={[
-        { label: label(ck('lost.submit')), primary: true, onClick: submit, disabled: w.busy },
+        { label: label(ck('lost.submit')), destructive: true, onClick: submit, disabled: w.busy },
         { label: label('views:dialog.cancel'), onClick: onClose },
       ]}
     >

@@ -529,7 +529,7 @@ describe('task actions', () => {
       expect(dialog.getByText(/Découpe des panneaux/)).toBeVisible();
       return dialog;
     };
-    await user.click((await choose('Archiver')).getByRole('button', { name: 'Annuler' }));
+    await user.click((await choose('Archiver')).getByRole('button', { name: 'Retour' }));
     expect(calls('tasks.archive')).toHaveLength(0);
     await user.click((await choose('Archiver')).getByRole('button', { name: 'Archiver' }));
     await screen.findByText(/Tâche archivée/);

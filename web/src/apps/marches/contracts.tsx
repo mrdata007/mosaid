@@ -472,7 +472,7 @@ function ResilierDialog({ rec, onClose }: { rec: Contract; onClose: () => void }
       title={label(mk('cResilie.title'))}
       onClose={onClose}
       buttons={[
-        { label: label(mk('cActions.resilie')), primary: true, onClick: submit, disabled: w.busy },
+        { label: label(mk('cActions.resilie')), destructive: true, onClick: submit, disabled: w.busy },
         { label: label('views:dialog.cancel'), onClick: onClose },
       ]}
     >

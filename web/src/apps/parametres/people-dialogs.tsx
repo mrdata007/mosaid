@@ -333,7 +333,7 @@ export function PersonDevices({ rec }: { rec: Person }) {
           title={t('devices.revokeTitle')}
           onClose={() => setAsking(null)}
           buttons={[
-            { label: t('devices.revoke'), primary: true, onClick: () => void revoke(target.id) },
+            { label: t('devices.revoke'), destructive: true, onClick: () => void revoke(target.id) },
             { label: t('pinDialog.cancel'), onClick: () => setAsking(null) },
           ]}
         >

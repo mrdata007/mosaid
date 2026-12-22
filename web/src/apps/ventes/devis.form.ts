@@ -488,7 +488,7 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
     } });
     const cancel = a('cancel', {
       destructive: true,
-      confirm: { titleKey: 'ventes:devisForm.cancelConfirm.title', bodyKey: 'ventes:devisForm.cancelConfirm.body' },
+      confirm: { titleKey: 'ventes:devisForm.cancelConfirm.title', bodyKey: 'ventes:devisForm.cancelConfirm.body', confirmKey: 'ventes:devisForm.cancelConfirm.title' },
       reloadOnDecided: true,
       needs: MANAGE,
       run: (c, q) => c.callOp(quotesCancel, { quoteId: q.id }),

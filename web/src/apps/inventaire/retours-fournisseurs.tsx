@@ -416,7 +416,7 @@ function CancelSupplierReturnDialog({ rec, onClose }: { rec: SupplierReturn; onC
       title={label(k('cancel.title'))}
       onClose={onClose}
       buttons={[
-        { label: label(k('cancel.confirm')), primary: true, disabled: busy || reason.trim() === '', onClick: () => void run() },
+        { label: label(k('cancel.confirm')), destructive: true, disabled: busy || reason.trim() === '', onClick: () => void run() },
         { label: label(k('cancel.back')), onClick: onClose },
       ]}
     >

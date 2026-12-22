@@ -324,7 +324,8 @@ export const LINE_FORM: FormDef<Line, LineDraft> = {
           {
             id: 'delete',
             labelKey: pk('actions.deleteLine'),
-            confirm: { titleKey: pk('deleteLine.title'), bodyKey: pk('deleteLine.body') },
+            destructive: true,
+            confirm: { titleKey: pk('deleteLine.title'), bodyKey: pk('deleteLine.body'), confirmKey: pk('deleteLine.title') },
             run: (c, rec) => c.callOp(timesheetsDeleteDraft, { lineId: rec.id }),
             errorKeys: { immutable_row: pk('errors.immutable_row') },
           },

@@ -235,7 +235,7 @@ export function ReverseDialog({ usageId, onClose }: { usageId: string; onClose: 
       title={label(k('reverseTitle'))}
       onClose={onClose}
       buttons={[
-        { label: label(k('reverse')), primary: true, disabled: busy, onClick: () => void submit() },
+        { label: label(k('reverse')), destructive: true, disabled: busy, onClick: () => void submit() },
         { label: label('fabrication:runs.dialog.back'), onClick: onClose },
       ]}
     >

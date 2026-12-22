@@ -845,7 +845,7 @@ export function CancelRunDialog({ rec, onClose, remove }: { rec: Run; onClose: (
       title={label(k(remove ? 'actions.delete' : 'cancel.title'))}
       onClose={onClose}
       buttons={[
-        { label: label(k(remove ? 'actions.delete' : 'cancel.confirm')), primary: true, disabled: busy, onClick: () => void submit() },
+        { label: label(k(remove ? 'actions.delete' : 'cancel.confirm')), destructive: true, disabled: busy, onClick: () => void submit() },
         { label: label(k('dialog.back')), onClick: onClose },
       ]}
     >

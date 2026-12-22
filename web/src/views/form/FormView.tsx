@@ -326,7 +326,7 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
   const savingForm = pinSave || (taskMenu ? isNew || dirty : isNew && !showStubs());
   const createLabel = isNew && def.createLabelKey && !showStubs() ? label(def.createLabelKey) : null;
   const saveLabel = createLabel ?? t('form.save');
-  const primary = savingForm ? null : actions.find((x) => x.primary) ?? (def.markedPrimaryOnly ? null : actions[0]);
+  const primary = savingForm ? null : actions.find((x) => x.primary) ?? (def.markedPrimaryOnly ? null : actions.find((x) => !x.destructive || showStubs()));
   // B12, phone: the bar keeps the pinned button and one other; the rest go to the "Actions" menu, so the record starts higher.
   const main = primary ?? actions.find((x) => x.primary);
   const second = actions.find((x) => x !== main && x.keepOnPhone) ?? actions.find((x) => x !== main);
@@ -772,19 +772,17 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
           title={ask(asking.confirm!.titleKey)}
           busy={busy}
           onClose={() => setAsking(null)}
-          // a destructive question (UI audit MOS-UI-009, FW1): the safe answer first, primary and focused, so Enter
-          // never destroys; the action second, in the danger style. Otherwise the action is the default one.
-          buttons={
-            asking.destructive
-              ? [
-                  { label: asking.confirm!.backKey ? label(asking.confirm!.backKey) : t('dialog.cancel'), primary: true, disabled: busy, onClick: () => setAsking(null) },
-                  { label: asking.confirm!.confirmKey ? label(asking.confirm!.confirmKey) : t('dialog.confirm'), destructive: true, disabled: busy, onClick: () => answerYes() },
-                ]
-              : [
-                  { label: asking.confirm!.confirmKey ? label(asking.confirm!.confirmKey) : t('dialog.confirm'), primary: true, disabled: busy, onClick: () => answerYes() },
-                  { label: asking.confirm!.backKey ? label(asking.confirm!.backKey) : t('dialog.cancel'), disabled: busy, onClick: () => setAsking(null) },
-                ]
-          }
+          // a destructive question (UI audit MOS-UI-009, FW1) names its action, and Dialog puts the safe answer first
+          buttons={[
+            {
+              label: asking.confirm!.confirmKey ? label(asking.confirm!.confirmKey) : asking.destructive ? label(asking.labelKey) : t('dialog.confirm'),
+              primary: !asking.destructive && !asking.confirm!.danger,
+              destructive: asking.destructive || asking.confirm!.danger,
+              disabled: busy,
+              onClick: () => answerYes(),
+            },
+            { label: asking.confirm!.backKey ? label(asking.confirm!.backKey) : t('dialog.cancel'), disabled: busy, onClick: () => setAsking(null) },
+          ]}
         >
           <p>{ask(asking.confirm!.bodyKey)}</p>
           {(() => {
@@ -811,6 +809,7 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
             },
             {
               label: t('leave.discard'),
+              destructive: true,
               disabled: busy,
               onClick: () => {
                 dirtyRef.current = false;

@@ -496,7 +496,7 @@ function HistoryTab({ canManage }: { canManage: boolean }) {
           title={label(ak('history.deleteTitle'))}
           onClose={() => setDeleting(null)}
           buttons={[
-            { label: label(mk('delete')), primary: true, destructive: true, disabled: w.busy, onClick: () => void w.run(() => client.callOp(marchesRecoHistoryDelete, { entryId: deleting.id }), () => setDeleting(null), ak('history.deleted')) },
+            { label: label(mk('delete')), destructive: true, disabled: w.busy, onClick: () => void w.run(() => client.callOp(marchesRecoHistoryDelete, { entryId: deleting.id }), () => setDeleting(null), ak('history.deleted')) },
             { label: label('views:dialog.cancel' as LabelKey), onClick: () => setDeleting(null) },
           ]}
         >

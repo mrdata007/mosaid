@@ -235,6 +235,7 @@
   "dialog": {
     "close": "Fermer",
     "cancel": "Annuler",
+    "back": "Retour",
     "confirm": "Confirmer"
   },
   "chatter": {

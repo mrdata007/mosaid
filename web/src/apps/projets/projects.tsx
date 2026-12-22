@@ -663,7 +663,7 @@ function CancelDialog({ rec, onClose }: { rec: Project; onClose: () => void }) {
       title={label(pk('cancel.title'))}
       onClose={onClose}
       buttons={[
-        { label: label(pk('actions.cancel')), primary: true, onClick: submit, disabled: w.busy },
+        { label: label(pk('actions.cancel')), destructive: true, onClick: submit, disabled: w.busy },
         { label: label('views:dialog.cancel'), onClick: onClose },
       ]}
     >

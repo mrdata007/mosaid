@@ -243,6 +243,7 @@
   "dialog": {
     "close": "إغلاق",
     "cancel": "إلغاء",
+    "back": "رجوع",
     "confirm": "تأكيد"
   },
   "chatter": {
