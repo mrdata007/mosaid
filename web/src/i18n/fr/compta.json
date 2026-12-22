@@ -1768,7 +1768,7 @@
       "openingDeductible": "{{amount}} réglés ce mois sur des factures fournisseurs d'avant Mosaid : TVA non calculée ici, à vérifier avec votre comptable.",
       "openingCollectedRange": "{{amount}} encaissés sur la période sur des factures d'avant Mosaid : TVA non calculée ici, à vérifier avec votre comptable.",
       "openingDeductibleRange": "{{amount}} réglés sur la période sur des factures fournisseurs d'avant Mosaid : TVA non calculée ici, à vérifier avec votre comptable.",
-      "noteInfo": "TVA du mois issue des pièces enregistrées (factures validées, factures fournisseurs confirmées, dépenses) et TVA réglée dans le mois."
+      "noteInfo": "TVA du mois issue des pièces enregistrées (factures validées, factures fournisseurs confirmées, dépenses dont la TVA est récupérable) et TVA réglée dans le mois."
     }
   },
   "sage-task-3": {

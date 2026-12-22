@@ -8,6 +8,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Role } from '../../db/src/seed.js';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
 import { seedInvoicing, type InvoicingCo } from '../../db/test/fixtures/invoicing.js';
+import { giveFixtureSupplierTaxId } from '../../db/test/fixtures/ledger-expense.js';
 import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { buildServer } from '../src/server.js';
@@ -150,19 +151,23 @@ describe('release-vat: debit & cash basis, multi-rate 20/14/10/7/0%, credit note
     });
     await data('bills.confirm', achats, { clientEventId: randomUUID(), billId });
 
-    // 5. Confirmed expense dated 2025-05-15: 11 000 TTC (10 000 HT, 1 000 VAT @ 10%)
-    const expId = (
-      await t.asUser(L.as('driver'), (q) =>
-        q<{ id: string }>(`SELECT app.propose_expense($1, 'test/t.jpg', NULL, '{"total_centimes": 11000, "vat_centimes": 1000}'::jsonb)::text AS id`, [
-          randomUUID(),
-        ]),
-      )
-    )[0]!.id;
-    await data('expenses.confirm', admin, {
-      clientEventId: randomUUID(),
-      expenseId: expId,
-      fields: { totalCentimes: 11000, vatCentimes: 1000, vatRateBp: 1000, expenseDate: '2025-05-15', paidFrom: 'bank' },
-    });
+    // 5. Confirmed expense dated 2025-05-15: 11 000 TTC (10 000 HT, 1 000 VAT @ 10%), bought from a supplier with an ICE
+    //    and an IF. The same one without a supplier: its VAT is not recoverable, so it is on no line (1599).
+    await giveFixtureSupplierTaxId(t, L.p.supplier);
+    for (const supplierId of [L.p.supplier, null]) {
+      const expId = (
+        await t.asUser(L.as('driver'), (q) =>
+          q<{ id: string }>(`SELECT app.propose_expense($1, 'test/t.jpg', NULL, '{"total_centimes": 11000, "vat_centimes": 1000}'::jsonb)::text AS id`, [
+            randomUUID(),
+          ]),
+        )
+      )[0]!.id;
+      await data('expenses.confirm', admin, {
+        clientEventId: randomUUID(),
+        expenseId: expId,
+        fields: { totalCentimes: 11000, vatCentimes: 1000, vatRateBp: 1000, expenseDate: '2025-05-15', paidFrom: 'bank', supplierId },
+      });
+    }
 
     // 6. Payments for cash-basis test:
     //    - Supplier bill paid by transfer on 2025-05-20 (60 000 -> deductible cash VAT 10 000 in May)

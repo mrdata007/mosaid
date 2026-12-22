@@ -1,8 +1,10 @@
 // A receipt approved in Capture becomes a real expense (1595): photo -> approve -> category -> confirm -> it counts, over HTTP,
-// with the books off and with the books on. The proposal alone counts nowhere; the confirmed expense is in the cash box, the VAT
-// summary and the accountant file, and with the books on in the ledger and the profit statement (CPC).
-// Hand-computed: till 1 000,00; receipt 240,00 of which VAT 40,00 -> till 760,00; deductible VAT 40,00 on a base of 200,00.
-// Books on: no supplier on the receipt, so the VAT stays in the charge: Dr 61251 240,00 / Cr 5161 240,00; result -240,00.
+// with the books off and with the books on. The proposal alone counts nowhere; the confirmed expense is in the cash box and the
+// accountant file, and with the books on in the ledger and the profit statement (CPC).
+// Its VAT follows one rule everywhere (1599, app._ledger_expense_rule): recoverable only from a supplier with an ICE and an IF, in a
+// category whose VAT is recoverable. A receipt has no supplier, so its VAT is on no summary and stays in the charge.
+// Hand-computed: till 1 000,00; receipt 240,00 of which VAT 40,00 -> till 760,00; Dr 61251 240,00 / Cr 5161 240,00; result -240,00.
+// With such a supplier: 40,00 on a base of 200,00 in both VAT summaries; Dr 61251 200,00, Dr 34552 40,00 / Cr 5141 240,00.
 // Test values only; the reader is the fake one (no AI call).
 import { randomBytes, randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -13,6 +15,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Role } from '../../db/src/seed.js';
 import { createTestDb, expectLedgerClean, ledgerOn, type TestDb } from '../../db/src/testing.js';
 import { seedInvoicing, type InvoicingCo } from '../../db/test/fixtures/invoicing.js';
+import { giveFixtureSupplierTaxId } from '../../db/test/fixtures/ledger-expense.js';
 import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { parseMasterKey, type MasterKey } from '../src/files/crypto.js';
@@ -55,6 +58,7 @@ beforeAll(async () => {
   t = await createTestDb();
   Off = await seedInvoicing(t, 'Atelier REC-OFF');
   On = await seedInvoicing(t, 'Atelier REC-ON');
+  await t.asUser(On.as('owner'), (q) => q(`SELECT app.set_company_cost_basis('ht')`)); // recoverable VAT is then kept out of the charge
   await ledgerOn(t, On.co.companyId);
   await t.asAdmin((q) =>
     q(`UPDATE public.companies SET capture_on = true, plan_state = 'active', plan_tier = 'pro' WHERE id = ANY($1::uuid[])`, [[Off.co.companyId, On.co.companyId]]),
@@ -73,7 +77,7 @@ afterAll(async () => {
 });
 
 /** The owner's receipt: photo, reading, approval. Answers the proposed expense's id. */
-async function approvedReceipt(c: InvoicingCo, fields = { total_centimes: 24000, vat_centimes: 4000, expense_date: '2026-10-05' }): Promise<string> {
+async function approvedReceipt(c: InvoicingCo, fields: object = { total_centimes: 24000, vat_centimes: 4000, expense_date: '2026-10-05' }): Promise<string> {
   const owner = tok(c, 'owner');
   const fileId = randomUUID();
   const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.from(`RECEIPT-${fileId}\n`)]);
@@ -106,10 +110,28 @@ async function till(c: InvoicingCo): Promise<string> {
 }
 const inTill = async (c: InvoicingCo, id: string) =>
   (await data<{ id: string; balanceCentimes: number }[]>('cash.registers', tok(c, 'owner'))).find((r) => r.id === id)!.balanceCentimes;
-const expenseVat = async (c: InvoicingCo) =>
-  (await data<{ lines: { side: string; source: string; baseHtCentimes: number; vatCentimes: number }[] }>('vat.summary', tok(c, 'owner'), { year: 2026, month: 10 })).lines
-    .filter((l) => l.source === 'expense')
-    .map((l) => [l.side, l.baseHtCentimes, l.vatCentimes]);
+/** The two VAT summaries, where nothing but expenses is booked here: by document date (source, rate, base, VAT), by the day money moved. */
+async function expenseVat(c: InvoicingCo, period: object = { year: 2026, month: 10 }) {
+  const v = await data<{
+    lines: { side: string; source: string; vatRateBp: number | null; baseHtCentimes: number; vatCentimes: number }[];
+    settled: { side: string; vatCentimes: number }[];
+  }>('vat.summary', tok(c, 'owner'), period);
+  expect(new Set([...v.lines, ...v.settled].map((l) => l.side)).has('collected')).toBe(false);
+  return { lines: v.lines.map((l) => [l.source, l.vatRateBp, l.baseHtCentimes, l.vatCentimes]), settled: v.settled.map((s) => s.vatCentimes) };
+}
+const NO_VAT = { lines: [], settled: [] };
+/** The entry of a confirmed expense, one text per line. */
+const booked = async (id: string) =>
+  (
+    await t.asAdmin((q) =>
+      q<{ txt: string }>(
+        `SELECT CASE WHEN l.debit_centimes > 0 THEN 'Dr ' ELSE 'Cr ' END || a.code || ' ' || greatest(l.debit_centimes, l.credit_centimes) AS txt
+           FROM ledger_entries e JOIN ledger_lines l ON l.entry_id = e.id JOIN ledger_accounts a ON a.id = l.account_id
+          WHERE e.source_type = 'expense' AND e.source_event = 'confirm' AND e.source_id = $1 ORDER BY l.line_no`,
+        [id],
+      ),
+    )
+  ).map((l) => l.txt);
 /** The "Dépenses" sheet of the accountant file: Total TTC and TVA of each row. */
 async function accountantRows(c: InvoicingCo): Promise<unknown[][]> {
   const res = await app.inject({ method: 'POST', url: '/v1/export/accountant', headers: bearer(tok(c, 'owner')), payload: { from: '2026-10-01', to: '2026-10-31', lang: 'fr' } });
@@ -123,14 +145,14 @@ const confirmFields = (registerId: string, categoryId: string | null) => ({
 });
 
 describe('books off', () => {
-  it('receipt -> approve -> confirm: the proposal counts nowhere, the confirmed expense is in the till, the VAT and the accountant file', async () => {
+  it('receipt -> approve -> confirm: the proposal counts nowhere, the confirmed expense is in the till and the accountant file; without a supplier its VAT is on no summary', async () => {
     const owner = tok(Off, 'owner');
     const box = await till(Off);
     const id = await approvedReceipt(Off);
 
     // approved in Capture only: a proposal, counted nowhere
     expect((await data<{ id: string }[]>('expenses.list', owner, { status: 'proposed' })).map((e) => e.id)).toEqual([id]);
-    expect([await inTill(Off, box), await expenseVat(Off), await accountantRows(Off)]).toEqual([100_000, [], []]);
+    expect([await inTill(Off, box), await expenseVat(Off), await accountantRows(Off)]).toEqual([100_000, NO_VAT, []]);
 
     // books off: a category may be left out or made by its name
     expect(await data('expenses.categories', owner)).toEqual({ accounting: false, categories: [] });
@@ -138,7 +160,7 @@ describe('books off', () => {
     expect(await data('expenses.confirm', owner, { clientEventId: randomUUID(), expenseId: id, fields: confirmFields(box, category) })).toEqual({ id });
 
     expect(await data('expenses.get', owner, { id })).toMatchObject({ status: 'confirmed', number: 1, year: 2026, totalCentimes: 24000, vatCentimes: 4000, categoryName: 'Péage', paidFrom: 'cash' });
-    expect([await inTill(Off, box), await expenseVat(Off), await accountantRows(Off)]).toEqual([76_000, [['deductible', 20000, 4000]], [[240, 40]]]);
+    expect([await inTill(Off, box), await expenseVat(Off), await accountantRows(Off)]).toEqual([76_000, NO_VAT, [[240, 40]]]);
     const entries = await t.asAdmin((q) => q('SELECT 1 FROM ledger_entries WHERE company_id = $1', [Off.co.companyId]));
     expect(entries).toEqual([]);
   });
@@ -169,7 +191,7 @@ describe('books on', () => {
       expect(await op('expenses.confirm', owner, { clientEventId: randomUUID(), expenseId: id, fields: { ...fields, categoryId } }))
         .toEqual({ status: 409, body: { code: 'expense_category_account_required' } });
     }
-    expect([await inTill(On, box), await expenseVat(On), await accountantRows(On)]).toEqual([100_000, [], []]);
+    expect([await inTill(On, box), await expenseVat(On), await accountantRows(On)]).toEqual([100_000, NO_VAT, []]);
 
     const accounts = await data<{ id: string; code: string; isGroup: boolean; active: boolean }[]>('ledger.accounts', owner);
     const travel = accounts.find((a) => a.code === '61251')!;
@@ -182,16 +204,8 @@ describe('books on', () => {
     expect(await data('expenses.categories', tok(On, 'admin'))).toEqual({ accounting: true, categories: [{ id: category, name: 'Déplacements', hasAccount: true }] });
 
     expect(await data('expenses.confirm', owner, { clientEventId: randomUUID(), expenseId: id, fields })).toEqual({ id });
-    expect([await inTill(On, box), await expenseVat(On), await accountantRows(On)]).toEqual([76_000, [['deductible', 20000, 4000]], [[240, 40]]]);
-    const lines = await t.asAdmin((q) =>
-      q<{ txt: string }>(
-        `SELECT CASE WHEN l.debit_centimes > 0 THEN 'Dr ' ELSE 'Cr ' END || a.code || ' ' || greatest(l.debit_centimes, l.credit_centimes) AS txt
-           FROM ledger_entries e JOIN ledger_lines l ON l.entry_id = e.id JOIN ledger_accounts a ON a.id = l.account_id
-          WHERE e.source_type = 'expense' AND e.source_id = $1 ORDER BY l.line_no`,
-        [id],
-      ),
-    );
-    expect(lines.map((l) => l.txt)).toEqual(['Dr 61251 24000', 'Cr 5161 24000']);
+    expect([await inTill(On, box), await expenseVat(On), await accountantRows(On)]).toEqual([76_000, NO_VAT, [[240, 40]]]);
+    expect(await booked(id)).toEqual(['Dr 61251 24000', 'Cr 5161 24000']);
     const cpc = await data<{ label: string; amountCentimes: string }[]>('ledger.cpc', owner, { from: '2026-10-01', to: '2026-10-31' });
     expect(cpc.some((l) => Math.abs(Number(l.amountCentimes)) === 24000)).toBe(true);
     await expectLedgerClean(t, { userId: On.co.userIds.owner, companyId: On.co.companyId });
@@ -208,6 +222,63 @@ describe('books on', () => {
     expect(refused).toEqual({ status: 401, body: { code: 'pin_required' } });
     expect(await data('expenses.get', owner, { id })).toMatchObject({ status: 'proposed', number: null });
     expect(await data('expenses.confirm', owner, body)).toEqual({ id });
+  });
+});
+
+describe('the VAT of an expense: recoverable or not, the summaries say what the books say (1599)', () => {
+  /** A receipt read as 240,00 with 30,00 of VAT at 10 %, whose VAT was corrected to 40,00 in the dialog: the rate read with it is replaced. */
+  async function corrected(categoryId: string, supplierId: string | null, vatRateBp: number | null): Promise<string> {
+    const owner = tok(On, 'owner');
+    const id = await approvedReceipt(On, { total_centimes: 24000, vat_centimes: 3000, vat_rate_bp: 1000, expense_date: '2026-10-07' });
+    const fields = { totalCentimes: 24000, vatCentimes: 4000, vatRateBp, expenseDate: '2026-10-07', paidFrom: 'bank', cashRegisterId: null, bankAccountId: null, categoryId, supplierId };
+    await data('expenses.confirm', owner, { clientEventId: randomUUID(), expenseId: id, fields });
+    expect(await data('expenses.get', owner, { id })).toMatchObject({ status: 'confirmed', vatCentimes: 4000, vatRateBp });
+    return id;
+  }
+  const category = async (name: string, code: string, vatDeductible: boolean): Promise<string> => {
+    const owner = tok(On, 'owner');
+    const { id } = await data<{ id: string }>('expenses.create_category', owner, { name });
+    const account = (await data<{ id: string; code: string }[]>('ledger.accounts', owner)).find((a) => a.code === code)!.id;
+    await data('ledger.rule_save', owner, { key: 'expense_default', scopeType: 'expense_category', scopeId: id, accountId: account, vatDeductible });
+    return id;
+  };
+
+  it('a category answered « Non » keeps the VAT in the charge even with a full supplier; its name typed again gives the same category, still linked', async () => {
+    const owner = tok(On, 'owner');
+    await giveFixtureSupplierTaxId(t, On.p.supplier);
+    const meals = await category('Repas', '61251', false);
+    const id = await corrected(meals, On.p.supplier, 2000);
+    expect(await expenseVat(On)).toEqual(NO_VAT);
+    expect(await booked(id)).toEqual(['Dr 61251 24000', 'Cr 5141 24000']);
+    // what the dialog asks before it links a category: the typed name was already linked, so its account and VAT answer stay
+    expect(await data('expenses.create_category', owner, { name: '  repas ' })).toEqual({ id: meals });
+    const { categories } = await data<{ categories: object[] }>('expenses.categories', owner);
+    expect(categories).toContainEqual({ id: meals, name: 'Repas', hasAccount: true });
+  });
+
+  it('« Oui » and a supplier with an ICE and an IF: 40,00 on 200,00 in both summaries, in the books and in the declaration; cancelled, it is given back', async () => {
+    const owner = tok(On, 'owner');
+    const supplies = await category('Fournitures', '61251', true);
+    const without = await corrected(supplies, null, null); // the rate may be unknown
+    expect(await expenseVat(On)).toEqual(NO_VAT);
+    expect(await booked(without)).toEqual(['Dr 61251 24000', 'Cr 5141 24000']);
+
+    const id = await corrected(supplies, On.p.supplier, 2000);
+    const october = { lines: [['expense', 2000, 20000, 4000]], settled: [4000] };
+    expect(await expenseVat(On)).toEqual(october);
+    expect(await booked(id)).toEqual(['Dr 61251 20000', 'Dr 34552 4000', 'Cr 5141 24000']);
+    const declared = await data<{ side: string; line: string; vatRateBp: number; vatCentimes: string | number }[]>('ledger.vat_return', owner, { year: 2026, period: 10 });
+    expect(declared.filter((l) => l.side === 'deductible' || (l.side === 'total' && l.line === 'deductible')).map((l) => [l.side, l.vatRateBp, Number(l.vatCentimes)]))
+      .toEqual([['deductible', 2000, 4000], ['total', 0, 4000]]);
+
+    await data('expenses.cancel', owner, { clientEventId: randomUUID(), expenseId: id, reason: 'Doublon' });
+    expect(await expenseVat(On)).toEqual(october); // October does not change after the fact
+    const [{ day }] = (await t.asAdmin((q) => q<{ day: string }>(`SELECT app.today()::text AS day`))) as [{ day: string }];
+    expect(await expenseVat(On, { from: '2026-10-01', to: day })).toEqual({
+      lines: [['expense', 2000, 20000, 4000], ['expense_cancelled', 2000, -20000, -4000]],
+      settled: [0],
+    });
+    await expectLedgerClean(t, { userId: On.co.userIds.owner, companyId: On.co.companyId });
   });
 });
 

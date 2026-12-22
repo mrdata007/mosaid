@@ -487,7 +487,8 @@ export const expensesGet = defineOp({
 
 /**
  * Confirm a proposed / needs_check expense (expenses.confirm, PIN). `fields` replaces what the photo
- * read (only the keys sent): the database (app.confirm_expense, 0034) numbers it and, paid from a cash
+ * read (only the keys sent; `vatRateBp: null` = the rate is not known, for example once the total or the VAT was
+ * corrected; the VAT declaration leaves out an expense without a rate): the database (app.confirm_expense, 0034) numbers it and, paid from a cash
  * box, takes the cash. Replay with the same clientEventId + content -> the same expense id, nothing
  * done twice; other content -> invalid_event. Errors: invalid_amount, invalid_rate, invalid_date,
  * not_found, already_decided (not proposed), project_closed, expense_category_account_required if
@@ -502,7 +503,7 @@ export const expensesConfirm = defineOp({
       .strictObject({
         totalCentimes: z.number().int().min(1).max(1_000_000_000_000).optional(),
         vatCentimes: Centimes.optional(),
-        vatRateBp: z.number().int().min(0).max(10000).optional(),
+        vatRateBp: z.number().int().min(0).max(10000).nullable().optional(),
         expenseDate: IsoDate.optional(),
         categoryId: Id.nullable().optional(),
         supplierId: Id.nullable().optional(),
