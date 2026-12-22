@@ -233,7 +233,7 @@ html[data-customer] .o-pt[data-bureau="attendance"] {
     > .o-cp > .o-cp__middle { grid-area: 2 / 1 / auto / -1; }
     > .o-cp > .o-cp__end { grid-area: 1 / 2; }
     .o-pt-pick, .o-pt-tabs, .o-pt-filter { inline-size: 100%; }
-    .o-pt-pick select:not(.o-pt-filter) { flex: 1 1 0; inline-size: 0; }
+    .o-pt-pick select:not(.o-pt-filter) { flex: 1 1 0; inline-size: 0; padding-inline-start: var(--mo-s-2); }
     .o-pt-pick:has(.o-pt-pick__day) {
       display: grid;
       grid-template-columns: minmax(0, 1fr);

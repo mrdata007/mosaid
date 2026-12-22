@@ -18,7 +18,9 @@ import './admin.css';
 import { AdminApp } from './AdminApp';
 import { adminI18n } from './i18n';
 import { AdminSessionProvider } from './session';
+import { guardOpenSelectKeys } from '../lib/open-select-keys';
 
+guardOpenSelectKeys();
 const root = document.getElementById('root');
 if (!root) throw new Error('missing #root');
 createRoot(root).render(

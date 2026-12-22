@@ -73,6 +73,7 @@
 }
 
 .mo-adm-select {
+  inline-size: var(--mo-dd-w, auto);
   min-inline-size: 0;
   max-inline-size: 100%;
   min-block-size: var(--mo-dd-h);
