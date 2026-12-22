@@ -17,6 +17,8 @@
 --     (digits only, leading zeros ignored), same amount and, for an LCN, same due date = that paper. The bank account
 --     only breaks a tie (the payment form fills in the default account), it never splits the two.
 --     - a paper stands for one payment at most: a payment recorded twice stays visible;
+--     - a payment stands for one paper at most (the books of two banks can reach the same number): the paper of its
+--       bank account, else the first one prepared. The other cheque stays out until its own debit;
 --     - only a paper handed over, and only while neither side is rejected or cancelled: a dead record never hides a
 --       cheque that is still out;
 --     - never a paper with a category (loyer, CNSS, TVA...) or an expense: it has its own accounting entry.
@@ -58,14 +60,22 @@ CREATE FUNCTION app._issued_rows() RETURNS TABLE (
        AND NOT EXISTS (SELECT 1 FROM public.received_instrument_endorsements e
                         WHERE e.company_id = p.company_id AND e.supplier_payment_id = p.id)
   ),
-  same AS (
-    SELECT DISTINCT ON (i.id) i.id AS paper_id, p.id AS payment_id
+  pairs AS (
+    -- a paper takes one payment at most
+    SELECT DISTINCT ON (i.id) i.id AS paper_id, p.id AS payment_id, i.prepared_at,
+           p.bank_account_id IS NOT DISTINCT FROM i.bank_account_id AS same_account
       FROM paper i
       JOIN loose p ON p.method::text = i.kind AND p.amount_centimes = i.amount_centimes AND p.digits = ltrim(i.leaf_number, '0')
      WHERE i.state = 'given' AND i.payment_id IS NULL AND i.non_supplier_category IS NULL AND i.expense_id IS NULL
        AND (i.outcome IS NULL OR i.outcome = 'cashed') AND p.status IN ('recorded', 'deposited', 'cleared')
        AND (i.kind = 'cheque' OR p.due_date = i.due_date)
      ORDER BY i.id, (p.bank_account_id IS NOT DISTINCT FROM i.bank_account_id) DESC, p.created_at, p.id
+  ),
+  same AS (
+    -- and a payment belongs to one paper at most: the books of two banks can reach the same number
+    SELECT DISTINCT ON (payment_id) paper_id, payment_id
+      FROM pairs
+     ORDER BY payment_id, same_account DESC, prepared_at, paper_id
   )
   SELECT i.id, p.id, i.kind, i.leaf_number, i.payee_name, i.bank_account_id, i.amount_centimes, i.issue_date, i.due_date, i.state,
          coalesce(i.outcome,

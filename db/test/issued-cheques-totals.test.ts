@@ -54,10 +54,10 @@ const setPayment = (id: string, status: 'cleared' | 'bounced' | 'cancelled') =>
     [id, status, day, status === 'bounced' ? 'autre' : null, status === 'bounced' ? 'Rejet essai' : null]));
 
 /** A paper written in Mosaid (« Préparer un chèque »: a free payee), not handed over yet. */
-const write = (amount: number, o: { kind?: Kind; due?: string; supplier?: boolean; category?: string; expense?: string } = {}) =>
+const write = (amount: number, o: { kind?: Kind; due?: string; supplier?: boolean; category?: string; expense?: string; book?: string } = {}) =>
   val<string>(c.as('owner'), 'SELECT app.issued_save($1::jsonb) AS v', [
     JSON.stringify({
-      client_event_id: randomUUID(), book_id: o.kind === 'lcn' ? lcns : cheques, amount_centimes: amount, words_lang: 'fr', place: 'Rabat',
+      client_event_id: randomUUID(), book_id: o.book ?? (o.kind === 'lcn' ? lcns : cheques), amount_centimes: amount, words_lang: 'fr', place: 'Rabat',
       issue_date: day, ...(o.due ? { due_date: o.due } : {}),
       ...(o.supplier ? { supplier_id: c.p.supplier } : { payee_name: 'Vernis Rif' }), ...(o.category ? { non_supplier_category: o.category } : {}),
       ...(o.expense ? { expense_id: o.expense } : {}),
@@ -271,6 +271,24 @@ describe('one cheque, written in Mosaid and recorded as a payment, counts once',
     const papersOut = s.rows.filter((r) => r.source === undefined && r.kind === 'cheque' && r.state === 'given' && r.outcome === null);
     expect(s.box.circulationVsBalance.accounts.map((x) => [x.bankAccountId, x.inCirculationCount, x.inCirculationCentimes]).sort()).toEqual(
       [[account, papersOut.length, group(papersOut).totalCentimes], [otherAccount, 0, 0]].sort());
+  });
+
+  it('the books of two banks reach the same number: a payment is one of the two cheques, the other one stays out', async () => {
+    const before = await agree();
+    const first = await issue(73_000);
+    const book = await val<string>(c.as('owner'), 'SELECT app.instrument_book_create($1::jsonb) AS v', [
+      JSON.stringify({ client_event_id: randomUUID(), bank_account_id: otherAccount, kind: 'cheque', series: 'cheque', first_number: first.number, last_number: first.number }),
+    ]);
+    const second = await issue(73_000, { book });
+    expect(second.number).toBe(first.number);
+    const payment = await pay(73_000, second.number, { account: otherAccount });
+    const both = await agree();
+    expect(added(before.cheques, both.cheques)).toEqual({ count: 2, totalCentimes: 146_000 });
+    expect(both.rows.filter((r) => r.amountCentimes === 73_000).map((r) => r.id).sort()).toEqual([first.id, second.id].sort());
+    await setPayment(payment, 'cleared'); // debited from the second bank: only its cheque is cashed
+    const s = await agree();
+    expect(added(before.cheques, s.cheques)).toEqual({ count: 1, totalCentimes: 73_000 });
+    expect([first, second].map((p) => s.rows.find((r) => r.id === p.id)!.outcome)).toEqual([null, 'cashed']);
   });
 
   it('debited: whichever side says so, the cheque leaves the circulation and is cashed once', async () => {

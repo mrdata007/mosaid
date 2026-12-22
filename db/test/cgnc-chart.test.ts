@@ -145,6 +145,8 @@ describe('a company\'s chart', () => {
       '1320_pin_reduction.sql',
       // 1593 revokes the 1165 bodies (record_supplier_payment, 10 arguments) behind the 1320 PIN gates: applied after them.
       '1593_pin_gated_money_bodies.sql',
+      // 1596 (issued cheques) reads payments.bank_account_id, a column of 1165.
+      '1596_issued_cheques_one_count.sql',
     ];
     let previous: TestDb | undefined;
     try {
@@ -214,7 +216,7 @@ describe('a company\'s chart', () => {
       for (const next of holdBack) {
         copyFileSync(join(MIGRATIONS_DIR, next), join(dir, next));
       }
-      expect(await migrate(upgrade.db, dir)).toEqual(['1165', '1166', '1180', '1181', '1182', '1189', '1320', '1593']);
+      expect(await migrate(upgrade.db, dir)).toEqual(['1165', '1166', '1180', '1181', '1182', '1189', '1320', '1593', '1596']);
       expect(await historical()).toEqual(historicalBefore);
     } finally {
       await previous?.db.close();
