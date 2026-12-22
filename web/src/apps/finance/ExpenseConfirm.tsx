@@ -8,6 +8,7 @@
 import { cashRegisters, expensesCategories, expensesConfirm, expensesCreateCategory, ledgerAccounts, ledgerRuleSave, type OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useEffect, useId, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { ApiFailure } from '../../api/errors';
 import { useApiClient, useOp } from '../../api/query';
@@ -120,7 +121,8 @@ export function ExpenseConfirm({ e, onClose }: { e: Expense; onClose: () => void
 
   function submit() {
     const first = firstMissing();
-    setMissing(first);
+    // drawn first: scrolling before the message is there would leave it below the edge under the last field
+    flushSync(() => setMissing(first));
     if (first) {
       const input = document.getElementById(field(FIELD[first]));
       input?.focus();
@@ -129,8 +131,9 @@ export function ExpenseConfirm({ e, onClose }: { e: Expense; onClose: () => void
     }
     const totalCentimes = parseMoney(total)!;
     const vatCentimes = parseMoney(vat)!;
-    // The rate was read with the amounts: once one of them is corrected, it is the rate they now give, or none. Not always none:
-    // the VAT declaration leaves out an expense without a rate, so its VAT would be lost there.
+    // The rate was read with the amounts: once one of them is corrected (or typed because it could not be read), it is the rate
+    // they now give, or none. Not always none: the VAT declaration leaves out an expense without a rate, so its VAT would be
+    // lost there.
     const corrected = totalCentimes !== e.totalCentimes || vatCentimes !== e.vatCentimes;
     void write.run(async (clientEventId) => {
       try {

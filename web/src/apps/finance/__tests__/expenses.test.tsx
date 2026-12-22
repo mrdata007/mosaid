@@ -9,7 +9,7 @@ import { onlineManager } from '@tanstack/react-query';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent, { type UserEvent } from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, onTestFinished } from 'vitest';
 import { createQueryClient } from '../../../api/query';
 import { failure, fixture, fixtureTransport, type Answer, type FixtureEntry } from '../../../api/transport';
 import { SessionGate } from '../../../auth/SessionGate';
@@ -158,6 +158,10 @@ describe('Dépenses: confirm', () => {
     const { ui, send } = await openConfirm(user);
     // no cash box: the bank, said in words
     expect(ui.getByText('Aucune caisse active : la dépense est payée par la banque.')).toBeInTheDocument();
+    // the message is drawn before its field is brought into view: otherwise the one of the last field ends below the edge
+    const drawn: boolean[] = [];
+    Element.prototype.scrollIntoView = () => void drawn.push(ui.queryByRole('alert') !== null);
+    onTestFinished(() => void Reflect.deleteProperty(Element.prototype, 'scrollIntoView'));
     const says = async (text: string) => {
       await send();
       expect(ui.getByRole('alert')).toHaveTextContent(text);
@@ -172,6 +176,7 @@ describe('Dépenses: confirm', () => {
     await says('Indiquez la date du reçu.');
     await user.type(ui.getByLabelText('Date du reçu'), '01/01/2099{Tab}');
     await says('La date ne peut pas être dans le futur.');
+    expect(drawn).toEqual([true, true, true, true, true]);
     expect(writes()).toEqual([]);
     await user.clear(ui.getByLabelText('Date du reçu'));
     await user.type(ui.getByLabelText('Date du reçu'), '06/10/2026{Tab}');
@@ -301,7 +306,7 @@ describe('Dépenses: confirm', () => {
   it('books on, without the accounting rights: the dialog says who can, offers no new category and sends nothing', async () => {
     const { user, calls, writes } = mount({ categories: ON, rows: [{ ...base, paidFrom: 'bank', categoryId: REPAS }], permissions: [...FINANCE, 'expenses.view', 'expenses.confirm'] });
     const { ui, send } = await openConfirm(user);
-    expect(ui.getByText(/demandez au propriétaire de la société de confirmer cette dépense/)).toBeInTheDocument();
+    expect(ui.getByText(/demandez au propriétaire de la société ou au responsable des finances de confirmer cette dépense/)).toBeInTheDocument();
     expect(ui.queryByRole('option', { name: 'Nouvelle catégorie…' })).toBeNull();
     await send();
     expect([writes(), calls('ledger.accounts')]).toEqual([[], []]);

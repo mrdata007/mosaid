@@ -678,7 +678,7 @@
       "name": "Donnez un nom à la catégorie.",
       "account": "Choisissez un compte proposé dans la liste.",
       "recoverable": "Choisissez Oui ou Non.",
-      "noAccount": "Cette catégorie n’a pas encore de compte comptable. Choisissez-en une autre, ou demandez au propriétaire de la société de confirmer cette dépense.",
+      "noAccount": "Cette catégorie n’a pas encore de compte comptable. Choisissez-en une autre, ou demandez au propriétaire de la société ou au responsable des finances de confirmer cette dépense.",
       "reason": "Indiquez le motif."
     },
     "reject": {
