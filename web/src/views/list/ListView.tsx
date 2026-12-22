@@ -31,6 +31,7 @@ import { ViewSwitcher } from '../ViewSwitcher';
 import { canImport } from '../import/access';
 import { importHref, loadImportRoute } from '../import/route';
 import { ExportDialog } from './ExportDialog';
+import { groupLabel, useShownGroupBy } from './group-label';
 import { ListTable, type ListGroupData } from './ListTable';
 import type { ListViewDef, SelectionAction } from './types';
 
@@ -193,6 +194,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
   const setSearch = (s: SearchState) => a.setState({ ...a.state, ...s, page: 1 });
   const rows = page?.rows ?? [];
   const groupBy = query.groupBy;
+  const shownGroupBy = useShownGroupBy(groupBy, q);
   const listColumns = useMemo(() => {
     const layout = def.bureauList;
     if (!bureau || !layout || !wide || groupBy) return columns;
@@ -452,7 +454,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
           onToggleOptional={toggleOptional}
           rows={rows}
           rowId={def.rowId}
-          groups={groupBy ? (def.groupLabel ? page.groups.map((g) => ({ ...g, label: def.groupLabel!(groupBy, g.key, g.label) })) : page.groups) : null}
+          groups={groupBy ? page.groups.map((g) => ({ ...g, label: groupLabel(def, shownGroupBy, g) })) : null}
           GroupRows={GroupRows}
           totals={page.totals}
           totalsOnly={def.totalsOnly}

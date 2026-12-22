@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { mePermissions, quotesList } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -105,6 +107,12 @@ describe('kanban view (W13)', () => {
     await waitFor(() => expect(col.querySelectorAll('.o-kanban__card')).toHaveLength(100));
     expect(queries().some((q) => q.offset === 80 && (q.groupKey as { value: string } | null)?.value === 'draft')).toBe(true);
     expect(within(col).queryByRole('button', { name: 'Charger plus' })).toBeNull();
+  });
+
+  it('the arrow of a folded column has a size of its own (without one it filled the column and hid the city, 2026-12-22)', () => {
+    const rule = /\.o-kanban__column-caret \{([^}]*)\}/.exec(readFileSync(resolve(import.meta.dirname, '../kanban.css'), 'utf8'))?.[1];
+    expect(rule).toMatch(/\binline-size: 1em;/);
+    expect(rule).toMatch(/\bblock-size: 1em;/);
   });
 
   it('cards are buttons: Enter and Space open the record', async () => {

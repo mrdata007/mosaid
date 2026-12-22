@@ -16,6 +16,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import type { FormDef, SmartButton } from '../../views/form/types';
+import { codeGroups } from '../../views/list/group-label';
 import { defineList, defineLocalList, localPage } from '../../views/list/types';
 import { useAction } from '../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../shell/context';
@@ -386,6 +387,7 @@ export const MOVES_LIST = defineList({
     defaultFilters: [],
     maxGroupBys: 1,
   },
+  groupLabel: codeGroups({ type: 'inventaire:moveType' }),
   sortFields: ['date', 'item', 'qty', 'type'],
   defaultSort: { field: 'date', dir: 'desc' },
   pageSize: 80,
