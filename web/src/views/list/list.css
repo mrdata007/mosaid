@@ -131,7 +131,7 @@
   overscroll-behavior: contain;
   list-style: none;
   background: var(--mo-dd-panel-bg, var(--o-color-surface));
-  border: var(--mo-dd-panel-border, var(--o-hairline) solid var(--o-color-border));
+  border: var(--o-hairline) solid var(--mo-dd-panel-border, var(--o-color-border));
   border-radius: var(--mo-dd-panel-radius, var(--o-dropdown-radius));
   box-shadow: var(--mo-dd-shadow, var(--o-shadow-dropdown));
 }

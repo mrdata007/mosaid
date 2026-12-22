@@ -220,7 +220,7 @@
   padding: var(--mo-s-2);
   background: var(--mo-dd-panel-bg, var(--o-color-surface));
   color: var(--o-color-text);
-  border: var(--mo-dd-panel-border, var(--o-hairline) solid var(--o-color-border));
+  border: var(--o-hairline) solid var(--mo-dd-panel-border, var(--o-color-border));
   border-radius: var(--mo-dd-panel-radius, var(--o-dropdown-radius));
   box-shadow: var(--mo-dd-shadow, var(--o-shadow-dropdown));
   font-size: var(--o-font-size);
