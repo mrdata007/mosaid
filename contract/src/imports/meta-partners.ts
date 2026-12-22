@@ -37,7 +37,7 @@ const EMAIL_FIELD: ImportFieldDef = {
   kind: 'text',
   // a reserved name (RFC 2606): the template's example line, imported by mistake, can never reach anybody
   example: 'contact@example.com',
-  help: "Une seule adresse, gardée dans l'onglet E-mails du client. L'import n'active aucun envoi automatique.",
+  help: "Une seule adresse, gardée dans l'onglet E-mails du client. L'import n'active aucun envoi automatique. Si les e-mails automatiques sont déjà activés, ces clients les recevront.",
 };
 
 function partnerFields(who: 'client' | 'fournisseur'): ImportFieldDef[] {

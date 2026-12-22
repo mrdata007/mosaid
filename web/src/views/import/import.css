@@ -197,7 +197,7 @@
 
 .o-import__field {
   padding: var(--o-badge-pad-block) var(--o-badge-pad-inline);
-  border-radius: var(--o-badge-radius);
+  border-radius: var(--mo-r-lg); /* a pill on one line; a long help keeps its text inside the corners */
   background: var(--o-color-secondary-bg);
   color: var(--o-color-secondary-text);
 }
