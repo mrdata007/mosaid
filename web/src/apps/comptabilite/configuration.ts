@@ -12,6 +12,8 @@
 // 100 % (its non-recoverable part is not in the stock cost yet).
 // FW1 (UX audit MOS-UX-003): switching "Facturation en service" on asks first (what becomes final), then the PIN
 // (company.set_invoicing_live needs a PIN typed in the last 5 minutes, never the 60-minute business window).
+// 2026-12-22: under the number format, the number of the next invoice and the owner's way to choose the first one
+// (company.set_invoice_start_number, 1162: possible until an invoice has its number, also once invoicing is live).
 // Every other box of C-60 is a stub of the replica build (no such setting in the database).
 import { companySetCostBasis, companySetInvoiceNumberFormat, companySetInvoicingLive, meCompany, vatRates, type OpOutput } from '@erp/contract';
 import { createElement } from 'react';
@@ -20,6 +22,8 @@ import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import { defineLocalList, localPage } from '../../views/list/types';
 import type { SettingBlock, SettingsDef } from '../../views/settings/types';
+import { StartNumberSetting } from '../invoice-start';
+import { printedNumber } from '../invoice-start.logic';
 import { useOpenable } from '../links';
 import type { LabelKey } from '../registry';
 import { isRetiredRate } from '../vat-rates-2026';
@@ -45,10 +49,7 @@ type Company = OpOutput<typeof meCompany>;
 
 /** Renders an invoice numbering template such as `{kind_prefix}-{year}-{number:0000}` into a human example (`FA-2026-0001`). */
 export function formatNumberPreview(template: string): string {
-  return template
-    .replace(/\{kind_prefix\}/g, 'FA')
-    .replace(/\{year\}/g, '2026')
-    .replace(/\{number(?::(0+))?\}/g, (_m, zeros?: string) => (zeros ? '1'.padStart(zeros.length, '0') : '1'));
+  return printedNumber(template, 2026, 1);
 }
 
 /** The ready numbering choices; anything else is typed behind "Plus d'options". */
@@ -176,7 +177,7 @@ export const PARAMETRES: SettingsDef = {
         texts: rates.data ? { vatRates: vatRatesText(rates.data) } : undefined,
         blocked: invBlock || basisBlock || formatBlock ? { invoicingLive: invBlock, costBasis: basisBlock, numberFormat: formatBlock } : undefined,
         notes: { costBasis: costBasisNotes(q.data, t) },
-        extra: { costBasis: createElement(CostBasisSwitchAction, { company: q.data }) },
+        extra: { numberFormat: createElement(StartNumberSetting, { company: q.data }), costBasis: createElement(CostBasisSwitchAction, { company: q.data }) },
         isOwner: q.data?.isOwner ?? false,
         isPending: q.isPending || rates.isPending,
         error: q.error ?? rates.error,

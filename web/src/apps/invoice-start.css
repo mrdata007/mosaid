@@ -1,0 +1,85 @@
+/* 2026-12-22: the first invoice number (apps/invoice-start.tsx), in Paramètres, after the import of the unpaid invoices and
+   on the confirmation sheet of an invoice. */
+.o-start-number {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  justify-items: start;
+  gap: var(--mo-s-3);
+  color: var(--o-color-text);
+}
+
+.o-start-number > p,
+.o-start-number__field > p {
+  margin: 0;
+}
+
+.o-start-number__title {
+  margin: 0;
+  color: var(--o-color-text-strong);
+  font-size: inherit;
+  font-weight: var(--o-font-weight-strong);
+}
+
+/* a printed number stays whole on its line; one longer than the line still wraps (375 px) */
+.o-start-number__n,
+.o-start-number__facts bdi,
+.o-start-number__result bdi {
+  display: inline-block;
+  max-inline-size: 100%;
+  color: var(--o-color-text-strong);
+  font-weight: var(--o-font-weight-strong);
+  overflow-wrap: anywhere;
+}
+
+.o-start-number__hint {
+  color: var(--o-color-muted);
+}
+
+.o-start-number__warning {
+  color: var(--o-color-warning-text);
+}
+
+.o-start-number--card {
+  padding: var(--mo-s-4);
+  border: 1px solid var(--o-color-border);
+  border-radius: var(--mo-r-md);
+  background: var(--o-color-surface);
+}
+
+.o-start-number--card[data-tone="warning"] {
+  border-inline-start: 4px solid var(--o-color-badge-warning);
+}
+
+.o-start-number__facts {
+  display: grid;
+  gap: var(--mo-s-2);
+  inline-size: 100%;
+  margin: 0;
+}
+
+.o-start-number__facts > div {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: var(--mo-s-2);
+}
+
+.o-start-number__facts dt {
+  color: var(--o-color-muted);
+}
+
+.o-start-number__facts dd {
+  margin: 0;
+  max-inline-size: 100%;
+}
+
+.o-start-number__facts:empty {
+  display: none;
+}
+
+.o-start-number__field {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: var(--mo-s-2);
+  inline-size: 100%;
+}

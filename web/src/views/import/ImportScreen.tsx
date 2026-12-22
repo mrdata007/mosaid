@@ -14,6 +14,7 @@ import { Link } from 'react-router';
 import { i18n } from '../../i18n';
 import { ApiFailure } from '../../api/errors';
 import { useApiClient, useOp } from '../../api/query';
+import { StartNumberAfterImport } from '../../apps/invoice-start';
 import { useSession } from '../../auth/session';
 import { DateInput } from '../form/DateInput';
 import { moneyInput, parseMoney } from '../form/parse';
@@ -889,6 +890,8 @@ function ProgressStep({
           {tk('result.done', { count: countOf(counts, 'created') + countOf(counts, 'updated') })}
         </p>
       )}
+      {/* the unpaid customer invoices are in: does the next invoice follow the last one of the earlier software? */}
+      {done && meta.key === 'customer_open_items' && <StartNumberAfterImport />}
       {refused && (
         <p className="o-import__problem" role="alert">
           {tk('result.refusedAll')}
