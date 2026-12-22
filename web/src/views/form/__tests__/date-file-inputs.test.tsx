@@ -111,6 +111,19 @@ describe('DateInput: jj/mm/aaaa on screen, ISO in the value', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Date invalide (jj/mm/aaaa)');
   });
 
+  // A finger leaves the box after pointerup, during the mousedown the browser sends for the tap (seen in Chrome).
+  it('the same with a finger: no message yet when the tap reaches the button', async () => {
+    const user = userEvent.setup();
+    const shown: boolean[] = [];
+    render(<><DateHarness initial="2026-12-15" /><button type="button" onClick={() => shown.push(screen.queryByRole('alert') !== null)}>Enregistrer</button></>);
+    const box = screen.getByLabelText('Du');
+    await user.clear(box);
+    await user.type(box, '31/11/2026');
+    await user.pointer({ keys: '[TouchA]', target: screen.getByRole('button', { name: 'Enregistrer' }) });
+    expect(shown).toEqual([false]);
+    expect(await screen.findByRole('alert')).toHaveTextContent('Date invalide (jj/mm/aaaa)');
+  });
+
   it.each([
     { stops: 'form', mark: 'form', why: 'only the form around it, which looks itself' },
     { stops: 'nothing', mark: null, why: 'a filter: nothing is saved from it' },

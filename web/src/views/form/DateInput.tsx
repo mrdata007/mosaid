@@ -122,15 +122,16 @@ export function DateInput({
   const locale = i18n.language === 'ar' ? 'ar-MA' : 'fr-MA';
   const mistyped = text !== null && parseDateText(text) === 'invalid';
 
-  // Is something being pressed? Followed only while the text is not a date (commit below).
+  // Is something being pressed? Followed only while the text is not a date (commit below). By the mouse events, which a tap
+  // sends too: a finger leaves the box after pointerup, during that mousedown.
   const pressing = useRef(false);
   useEffect(() => {
     if (!mistyped) return;
     pressing.current = false;
-    const follow = (e: PointerEvent) => {
-      pressing.current = e.type === 'pointerdown';
+    const follow = (e: MouseEvent) => {
+      pressing.current = e.type === 'mousedown';
     };
-    const types = ['pointerdown', 'pointerup', 'pointercancel'] as const;
+    const types = ['mousedown', 'mouseup'] as const;
     for (const type of types) window.addEventListener(type, follow, true);
     return () => {
       for (const type of types) window.removeEventListener(type, follow, true);
@@ -142,8 +143,8 @@ export function DateInput({
     const parsed = parseDateText(text);
     if (parsed === 'invalid') {
       // The message pushes down what is below the box. Left by pressing a button, it waits for the end of the press: the
-      // button would move from under the pointer and the press would not count.
-      if (pressing.current) window.addEventListener('pointerup', () => setTimeout(() => setBad(true)), { once: true });
+      // button would move from under the pointer or the finger and the press would not count.
+      if (pressing.current) window.addEventListener('mouseup', () => setTimeout(() => setBad(true)), { once: true });
       else setBad(true);
       return;
     }
