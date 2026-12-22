@@ -271,6 +271,16 @@
   padding-block-start: calc(var(--o-hairline) + var(--o-field-pad-block));
 }
 
+@media (width >= 48em) {
+  .o-field:has(> .o-field__value select, > select) {
+    align-items: start;
+  }
+
+  .o-field:has(> .o-field__value select, > select) > :is(.o-field__label, .o-field__head) {
+    padding-block-start: calc((var(--design-target, var(--o-field-h)) - var(--o-font-size) * var(--o-line-height)) / 2);
+  }
+}
+
 @media (width < 48em) {
   .o-sheet__groups {
     grid-template-columns: 1fr;
