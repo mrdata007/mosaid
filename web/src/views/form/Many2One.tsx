@@ -83,6 +83,7 @@ export function Many2One({
   required,
   label,
   focusOnArrival = false,
+  disabled = false,
   onEnterText,
 }: {
   id: string;
@@ -96,6 +97,7 @@ export function Many2One({
   required?: boolean;
   label?: string;
   focusOnArrival?: boolean;
+  disabled?: boolean;
   /** Enter on typed text that matches no choice (e.g. a scanned barcode); the text is kept until it answers. */
   onEnterText?: (text: string) => void;
 }) {
@@ -155,7 +157,15 @@ export function Many2One({
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [enterFor, loading]);
 
+  useEffect(() => {
+    if (disabled) setOpen(false);
+  }, [disabled]);
+  useEffect(() => {
+    if (!open) return;
+    list.current?.querySelector<HTMLElement>(`[id="${listId}-${active}"]`)?.scrollIntoView?.({ block: 'nearest' });
+  }, [open, active, listId]);
   function onKey(e: KeyboardEvent<HTMLInputElement>) {
+    if (disabled) return;
     if (e.key === 'ArrowDown') {
       e.preventDefault();
       if (!open) setOpen(true);
@@ -185,13 +195,14 @@ export function Many2One({
   }
 
   return (
-    <div className="o-m2o" ref={box}>
+    <div className="o-m2o" ref={box} data-disabled={disabled || undefined}>
       <input
         ref={input}
         id={id}
         name={id}
         className="o-field__input"
         role="combobox"
+        disabled={disabled}
         aria-label={label}
         aria-expanded={open}
         aria-controls={listId}
@@ -204,6 +215,7 @@ export function Many2One({
         placeholder={placeholder}
         value={text ?? value?.label ?? ''}
         onChange={(e) => {
+          if (disabled) return;
           setText(e.target.value);
           setOpen(true);
           setActive(0);
@@ -211,7 +223,9 @@ export function Many2One({
         }}
         // the list opens on a click, typing or ArrowDown; not on focus, so a field focused on arrival
         // (first field of a new record, as the reference) shows its teal underline without a list over the form
-        onClick={() => setOpen(true)}
+        onClick={() => {
+          if (!disabled) setOpen(true);
+        }}
         onBlur={() => {
           setOpen(false);
           setText(null);
@@ -230,6 +244,7 @@ export function Many2One({
               id={`${listId}-${i}`}
               role="option"
               aria-selected={i === active}
+              data-chosen={(value !== null && o.value === value.value) || undefined}
               className="o-m2o__option"
               onMouseDown={(e) => {
                 e.preventDefault();
@@ -239,9 +254,9 @@ export function Many2One({
               {o.label}
             </li>
           ))}
-          {!loading && options.length === 0 && <li className="o-m2o__empty">{hint ?? (create && !granted.has(create.permission) ? translate(create.help) : t('form.noResult'))}</li>}
+          {!loading && options.length === 0 && <li role="presentation" className="o-m2o__empty">{hint ?? (create && !granted.has(create.permission) ? translate(create.help) : t('form.noResult'))}</li>}
           {/* a cell that takes a scanned code (onEnterText): one line says a barcode goes there, then Enter */}
-          {onEnterText && <li className="o-m2o__empty o-m2o__hint">{t('form.scanHint')}</li>}
+          {onEnterText && <li role="presentation" className="o-m2o__empty o-m2o__hint">{t('form.scanHint')}</li>}
           {mayCreate && create && (
             // oxlint-disable-next-line jsx-a11y/click-events-have-key-events -- keyboard is on the input (combobox)
             <li

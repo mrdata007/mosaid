@@ -60,13 +60,21 @@
     display: block;
     inline-size: 100%;
     box-sizing: border-box;
-    padding: var(--mo-s-3);
     margin-block-start: var(--mo-s-2);
-    background: var(--mo-surface);
     color: var(--mo-text);
-    border: var(--o-hairline) solid var(--mo-line-strong);
-    border-radius: var(--mo-r-sm);
     font: inherit;
     font-size: var(--mo-text-lg);
+  }
+  :is(input, textarea) {
+    padding: var(--mo-s-3);
+    background: var(--mo-surface);
+    border: var(--o-hairline) solid var(--mo-line-strong);
+    border-radius: var(--mo-r-sm);
+  }
+  select {
+    padding-block: var(--mo-s-3);
+    background-color: var(--mo-dd-bg);
+    border: var(--o-hairline) solid var(--mo-dd-border);
+    border-radius: var(--mo-dd-radius);
   }
 }
