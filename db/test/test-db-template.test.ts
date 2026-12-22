@@ -105,4 +105,10 @@ describe('createTestDb copies', () => {
     const [seen] = await two.asAdmin((q) => q<{ n: number }>(`SELECT count(*)::int AS n FROM pg_class WHERE relname = 'only_in_one'`));
     expect(seen!.n).toBe(0);
   });
+
+  // PGlite has no JIT compiler; a real server has it on by default.
+  it.skipIf(!process.env.TEST_DATABASE_URL)('run with JIT off, as in production (deploy/docker-compose.prod.yml)', async () => {
+    const [row] = await two!.asAdmin((q) => q<{ jit: string }>('SHOW jit'));
+    expect(row!.jit).toBe('off');
+  });
 });
