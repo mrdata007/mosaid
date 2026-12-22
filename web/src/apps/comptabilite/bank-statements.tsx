@@ -131,6 +131,7 @@ function EntryGrid({ first, accounts, onSaved, canManageAccounts }: { first: boo
   const { transport } = useSession();
   const [grid, setGrid] = useState('');
   const [fingerprint, setFingerprint] = useState<string>();
+  const fileLines = useRef(''); // the lines as the last file gave them
   const [loading, setLoading] = useState(false);
   const [uploadError, setUploadError] = useState<unknown>();
   const [refusal, setRefusal] = useState<FileRefusal>();
@@ -157,6 +158,12 @@ function EntryGrid({ first, accounts, onSaved, canManageAccounts }: { first: boo
     setLoading(true);
     setUploadError(undefined);
     setSkipped([]);
+    // The file before goes, with its lines: beside the name of the new one they would pass for its own. Lines typed or changed by hand stay.
+    setFingerprint(undefined);
+    if (grid === fileLines.current) {
+      setGrid('');
+      setLineIssues([]);
+    }
     let answer: unknown; // a refusal keeps only its code (ApiFailure): the lines it names are read here
     try {
       if (file.size > FILE_MAX_BYTES) throw new ApiFailure(413, 'too_large');
@@ -173,8 +180,9 @@ function EntryGrid({ first, accounts, onSaved, canManageAccounts }: { first: boo
         const n = cents < 0n ? -cents : cents;
         return (cents < 0n ? '-' : '') + String(n / 100n) + '.' + String(n % 100n).padStart(2, '0');
       };
-      setGrid(result.rows.map(([date, label, amount, balance]) =>
-        [date.split('-').reverse().join('/'), '"' + label.replaceAll('"', '""') + '"', decimal(amount), decimal(balance)].join(';')).join('\n'));
+      fileLines.current = result.rows.map(([date, label, amount, balance]) =>
+        [date.split('-').reverse().join('/'), '"' + label.replaceAll('"', '""') + '"', decimal(amount), decimal(balance)].join(';')).join('\n');
+      setGrid(fileLines.current);
       setManual(true);
       setFingerprint(result.fileSha256);
       setSkipped(result.skipped ?? []);

@@ -1,5 +1,5 @@
 import { bankDepositsGet, bankStatementRefusal, issuedLinkBankLine, issuedList, paymentsGet, paymentsList, bankConfirm, bankStatementLines, bankStatementProposals, bankStatementsList, bankMatches, bankStatementGrid, statementAccounts, mePermissions } from '@erp/contract';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, describe, it, expect } from 'vitest';
@@ -138,6 +138,31 @@ describe('a statement file the server refuses, or reads without some of its line
     await choose();
     await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
     expect(document.querySelector('.o-bank-entry__issues')).toBeNull();
+  });
+
+  it('a refused file leaves no line and no fingerprint of the file before it; lines typed by hand stay', async () => {
+    const ok = { status: 200, body: good };
+    const refused = { status: 400, body: { code: 'invalid_input', issues: [{ kind: 'empty', line: null, column: null, value: '' }], count: 1 } };
+    const { transport, choose } = await open([ok, refused, ok, refused]);
+    const box = () => document.querySelector<HTMLTextAreaElement>('textarea[name=rows]');
+    const read = '21/12/2026;"FRAIS";-45.00;9955.00';
+    const typed = read + '\n22/12/2026;"VERSEMENT";100.00;10055.00';
+    await choose();
+    await waitFor(() => expect(box()).toHaveValue(read));
+    await choose();
+    await screen.findByRole('alert');
+    expect(box()).toHaveValue('');
+    await choose();
+    await waitFor(() => expect(box()).toHaveValue(read));
+    fireEvent.change(box()!, { target: { value: typed } });
+    await choose();
+    await screen.findByRole('alert');
+    expect(box()).toHaveValue(typed);
+    for (const [label, value] of [['Du', '01/12/2026'], ['Au', '31/12/2026'], ['Solde initial', '10000,00'], ['Solde final', '10055,00']] as const) await userEvent.type(screen.getByLabelText(label), value);
+    await userEvent.click(screen.getByRole('button', { name: 'Vérifier et enregistrer' }));
+    const saved = transport.calls.find(c => c.name === bankStatementGrid.name)?.input as { rows: unknown[]; fileSha256?: string };
+    expect(saved.rows).toHaveLength(2);
+    expect(saved.fileSha256).toBeUndefined(); // else the file before could never be imported again
   });
 
   it('in Arabic: one line left out, its French words in their own order', async () => {
