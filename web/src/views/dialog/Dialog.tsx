@@ -72,7 +72,7 @@ export function Dialog({ title, children, buttons, onClose, centered, compact, b
   const { t } = useTranslation('views');
   const box = useRef<HTMLDivElement>(null);
   const id = useId();
-  const shown = showStubs() ? buttons : answers(buttons, { back: t('dialog.back'), plain: [t('dialog.cancel'), t('dialog.close')] });
+  const shown = showStubs() ? buttons : answers(buttons.filter((b) => !b.stub), { back: t('dialog.back'), plain: [t('dialog.cancel'), t('dialog.close')] });
 
   useLayoutEffect(() => {
     const root = box.current!;

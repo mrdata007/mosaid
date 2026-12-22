@@ -50,6 +50,16 @@ it('puts saving first, staying next and losing the work last', () => {
   expect(buttons.map(blue)).toEqual([true, false, false]);
 });
 
+it('never gives the main place to a button that is not drawn', () => {
+  const buttons = open([
+    { label: 'Extourner', destructive: true, onClick: noop },
+    { label: 'Extourner et créer une facture', stub: true, onClick: noop },
+    { label: 'Ignorer', onClick: noop },
+  ]);
+  expect(buttons.map((b) => b.textContent)).toEqual(['Ignorer', 'Extourner']);
+  expect(buttons.map(blue)).toEqual([true, false]);
+});
+
 it('leaves an ordinary window as it is', () => {
   const buttons = open([{ label: 'Enregistrer', primary: true, onClick: noop }, { label: 'Annuler', onClick: noop }]);
   expect(buttons.map((b) => b.textContent)).toEqual(['Enregistrer', 'Annuler']);

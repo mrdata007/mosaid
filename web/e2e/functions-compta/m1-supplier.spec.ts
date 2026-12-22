@@ -118,7 +118,7 @@ test('Annuler a pending bill (Refusé) and Joindre la pièce', async () => {
     await o.getByRole('button', { name: 'Annuler', exact: true }).first().click();
     const d = o.getByRole('dialog');
     console.log('ANNULER BILL DLG', await dialogText(o));
-    await d.locator('footer .o-btn--primary').click();
+    await d.locator('footer [data-destructive]').click();
     await pinIfAsked(o, 1500);
     await expect(status(o)).toContainText(/Refusé|Annulé/, { timeout: 15_000 });
     return ['✅', `state ${await status(o).innerText()}`];
