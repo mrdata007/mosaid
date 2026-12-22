@@ -411,6 +411,13 @@ describe('buying: a service is received and billed without entering stock', () =
     const glue = await saveItem(c, { name: 'Colle', base_unit_id: c.cat.piece, item_type: 'stockable', tracks_batches: true });
     await expect(postReceipt(c, await draftReceipt(c, [buy(c, glue, 1, 12000, 2000)]))).rejects.toThrow('batch_required');
     await expect(confirmBill(c, await bill(c, [buy(c, glue, 1, 12000, 2000, { vat_rate_bp: 2000 })]))).rejects.toThrow('batch_required');
+    // For a project it is written in and out: a movement of an item with lots carries its lot (app._check_item_batch), so it is asked.
+    const s = await site(c, 'Villa contrôlée', 'suivi');
+    await expect(postReceipt(c, await draftReceipt(c, [buy(c, lots, 1, 12000, 2000)], s.store))).rejects.toThrow('batch_required');
+    await expect(confirmBill(c, await bill(c, [buy(c, lots, 1, 12000, 2000, { vat_rate_bp: 2000 })]), s.store)).rejects.toThrow('batch_required');
+    await received(c, [buy(c, lots, 1, 12000, 2000, { batch_number: 'PV-1' })], s.store);
+    expect((await movesOf(lots)).map((m) => m[0])).toEqual(['receipt', 'issue_production']);
+    expect(await qtyOf(lots)).toBe('0.000');
   });
 
   it('a minimum stock typed on a service never asks to reorder it (no receipt could fill it); the wood still is', async () => {
@@ -473,6 +480,18 @@ describe('a service bought for a project: in and out at once, the project takes 
     await expectStockInvariants(t, c.co.companyId);
   });
 
+  it('a followed site, the service turned into a stocked product since: its receipt is still undone as it was written', async () => {
+    const s = await site(c, 'Villa reclassée', 'suivi');
+    const crane = await saveItem(c, { name: 'Grutage', base_unit_id: c.cat.piece, item_type: 'service' });
+    const r = await received(c, [buy(c, crane, 1, 12000, 0)], s.store);
+    expect(await materials(c, s.project)).toBe(12000);
+    await saveItem(c, { id: crane, item_type: 'stockable' });
+    await cancelReceipt(c, r.id);
+    expect(await materials(c, s.project)).toBe(0);
+    expect(await qtyOf(crane)).toBe('0.000');
+    await expectStockInvariants(t, c.co.companyId);
+  });
+
   it('billed at another price, then partly credited: no stock value is made, the project keeps the cost taken at receipt', async () => {
     const s = await site(c, 'Villa facturée', 'suivi');
     const r = await received(c, [buy(c, c.pose, 2, 24000, 0)], s.store);
@@ -482,8 +501,8 @@ describe('a service bought for a project: in and out at once, the project takes 
     expect((await billLines(b))[0]).toMatchObject({ matched: '2.000', diff: '6000', move: null });
     expect(await materials(c, s.project)).toBe(24000);
     const moves = await movesOf(c.pose);
-    await confirmBill(c, await bill(c, [
-      { item_id: c.pose, unit_id: c.cat.piece, line_total_centimes: 15000, vat_centimes: 0, vat_rate_bp: 0, return_qty: 1 }], 'credit_note', b));
+    const back = { item_id: c.pose, unit_id: c.cat.piece, line_total_centimes: 15000, vat_centimes: 0, vat_rate_bp: 0, return_qty: 1 };
+    await confirmBill(c, await bill(c, [back], 'credit_note', b));
     expect(await movesOf(c.pose)).toEqual(moves);
     expect(await materials(c, s.project)).toBe(24000);
     expect((await admin<{ q: string; v: string }>('SELECT total_qty_base::text AS q, total_value_centimes::text AS v FROM item_costs WHERE item_id = $1', [c.pose]))[0]).toEqual({ q: '0.000', v: '0' });
@@ -494,8 +513,24 @@ describe('a service bought for a project: in and out at once, the project takes 
     const s = await site(c, 'Villa directe', 'direct');
     const r = await received(c, [buy(c, c.transport, 1, 12000, 0), buy(c, c.cat.wood, 1, 10000, 0)], s.store);
     expect(await materials(c, s.project)).toBe(22000);
+    // The ordinary cancellation stays refused for its goods, as before 1604 (which code depends on the stock held elsewhere).
+    await expect(cancelReceipt(c, r.id)).rejects.toThrow(/insufficient_stock|reversal_not_possible/);
+    expect(await materials(c, s.project)).toBe(22000);
     await run(c.as('owner'), `SELECT app.cancel_direct_receipt_once($1, $2, 'erreur')`, [uuid(), r.id]);
     expect(await materials(c, s.project)).toBe(0);
+    await expectStockInvariants(t, c.co.companyId);
+  });
+
+  it('a site that was direct at the receipt and is followed today: the use is undone with the receipt, other goods stay', async () => {
+    const s = await site(c, 'Villa passée en suivi', 'direct');
+    const wood = Number(await qtyOf(c.cat.wood));
+    const r = await received(c, [buy(c, c.transport, 1, 12000, 0), buy(c, c.cat.wood, 2, 20000, 0)], s.store);
+    await run(c.as('owner'), 'SELECT app.update_chantier($1, $2::jsonb)', [s.project, JSON.stringify({ site_mode: 'suivi' })]);
+    await received(c, [buy(c, c.cat.wood, 5, 50000, 0)], s.store);
+    expect(await materials(c, s.project)).toBe(32000);
+    await cancelReceipt(c, r.id);
+    expect(await materials(c, s.project)).toBe(0);
+    expect(Number(await qtyOf(c.cat.wood))).toBe(wood + 5);
     await expectStockInvariants(t, c.co.companyId);
   });
 

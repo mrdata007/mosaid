@@ -1400,7 +1400,8 @@ AS $function$
       END IF;
       SELECT i.tracks_batches, i.item_type IS NOT DISTINCT FROM 'service' INTO v_tracks, v_service
         FROM public.items i WHERE i.company_id = v_company AND i.id = l.item_id;
-      IF v_tracks AND l.batch_number IS NULL AND (NOT v_service OR v_use IS NOT NULL) THEN -- 1604: no lot without a movement
+      -- 1604: a service without a movement needs no lot; for a project its movement carries one (app._check_item_batch), as goods.
+      IF v_tracks AND l.batch_number IS NULL AND (NOT v_service OR v_use IS NOT NULL) THEN
         RAISE EXCEPTION 'batch_required';
       END IF;
       IF NOT v_tracks AND l.batch_number IS NOT NULL THEN
@@ -1514,13 +1515,15 @@ AS $function$
       FOR l IN
         SELECT x.id, x.stock_movement_id, u.id AS use_id, u.project_id AS use_project
           FROM public.receipt_lines x
-          -- 1604: a service received for a project was used at once (app.tg_site_direct_use) and that use is not undone yet.
-          -- Outside a site store only a service is used that way, whatever the type of the item is today.
+          -- 1604: what this receipt wrote out at once (app.tg_site_direct_use) and is not undone yet: a service received for a
+          -- project, whatever the type of the item is today; also goods of a site that was direct then and is not any more
+          -- (else other goods of the store would leave and the project would keep the cost). Goods of a site that is direct
+          -- today keep their own cancellation (app.cancel_direct_receipt_once).
           LEFT JOIN public.stock_movements u ON u.company_id = x.company_id AND u.source_type = 'site_direct'
                 AND u.source_id = x.stock_movement_id
                 AND (app._is_service_item(x.item_id)
-                     OR EXISTS (SELECT 1 FROM public.locations lo WHERE lo.company_id = u.company_id AND lo.id = u.location_id
-                                   AND lo.kind <> 'site'))
+                     OR NOT EXISTS (SELECT 1 FROM public.locations lo WHERE lo.company_id = u.company_id AND lo.id = u.location_id
+                                       AND lo.kind = 'site' AND lo.site_mode = 'direct'))
                 AND NOT EXISTS (SELECT 1 FROM public.stock_movements rv WHERE rv.reverses_id = u.id)
          WHERE x.company_id = v_company AND x.receipt_id = r.id AND x.stock_movement_id IS NOT NULL
          ORDER BY x.position
