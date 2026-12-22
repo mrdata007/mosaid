@@ -4,6 +4,7 @@ import {
   companyCostBasisSwitchLines,
   companyCostBasisSwitchPreview,
   companyAckInvoicingNotice,
+  companyInvoiceNumbering,
   companyLegalGet,
   companyPreviewLegal,
   companySetLegalDetails,
@@ -186,6 +187,53 @@ export const CORE_ENTRIES = [
     params: (i) => [i.year, i.nextNumber, i.kind ?? 'invoice'],
     guard: 'owner',
     map: (rows) => rows[0]?.res as never,
+  }),
+  // 2026-12-22: where the invoice series stands for a year, read before the op above. The rows are those the op above
+  // reads (posted openings of the year with their own reference, at most 9 digits). One difference: the op above takes
+  // the last digits of the reference, so "0450/2026" reads 2026 there. Here a year written last (2026 or 26) or stuck
+  // in front of the number is skipped. The counter is read with numbering.view only (its RLS): no row would look like 1.
+  registerOp(companyInvoiceNumbering, {
+    sql: `WITH g AS MATERIALIZED (SELECT app.require_permission('sales.view') AS ok),
+          y AS MATERIALIZED (
+            SELECT g.ok IS NULL AS checked, coalesce($1::int, extract(year FROM app.today())::int) AS year FROM g
+          ),
+          refs AS (
+            SELECT i.opening_ref AS ref, y.year::text AS yyyy, right(y.year::text, 2) AS yy,
+                   substring(i.opening_ref FROM '([0-9]+)$') AS last_digits,
+                   substring(i.opening_ref FROM '([0-9]+)[^0-9]+[0-9]+$') AS digits_before
+              FROM y
+              JOIN public.invoices i
+                ON i.company_id = app.current_company_id() AND i.kind = 'opening' AND i.status = 'posted'
+               AND i.opening_ref ~ '[0-9]$' AND extract(year FROM i.invoice_date)::int = y.year
+          ),
+          digits AS (
+            SELECT r.ref,
+                   CASE WHEN r.last_digits IN (r.yyyy, r.yy) AND r.digits_before NOT IN (r.yyyy, r.yy) THEN r.digits_before
+                        WHEN length(r.last_digits) > 5 AND left(r.last_digits, 4) = r.yyyy THEN substr(r.last_digits, 5)
+                        ELSE r.last_digits END AS n
+              FROM refs r
+          ),
+          numbered AS (
+            SELECT d.ref, CASE WHEN length(d.n) <= 9 THEN d.n::int END AS number FROM digits d
+          )
+          SELECT y.checked, y.year,
+                 EXISTS (SELECT 1 FROM public.invoices i
+                          WHERE i.company_id = app.current_company_id() AND i.kind = 'invoice' AND i.number IS NOT NULL) AS started,
+                 CASE WHEN app.has_permission('numbering.view')
+                      THEN coalesce((SELECT dc.last_number FROM public.document_counters dc
+                                      WHERE dc.company_id = app.current_company_id() AND dc.doc_type = 'sales_invoice'
+                                        AND dc.year = y.year), 0) + 1 END AS next_number,
+                 (SELECT json_build_object('ref', n.ref, 'number', n.number)
+                    FROM numbered n WHERE n.number >= 1 ORDER BY n.number DESC, n.ref DESC LIMIT 1) AS highest_imported
+            FROM y`,
+    params: (i) => [i.year ?? null],
+    guard: { permission: 'sales.view' },
+    map: (rows) => ({
+      year: Number(rows[0]?.year),
+      started: rows[0]?.started === true,
+      nextNumber: rows[0]?.next_number == null ? null : Number(rows[0].next_number),
+      highestImported: (rows[0]?.highest_imported ?? null) as never,
+    }),
   }),
   // 0727: the owner's answer to "Votre société récupère-t-elle la TVA sur ses achats ?" (owner only in the
   // database, fresh PIN in the contract, replay-safe), basis_locked once a stock movement exists.
