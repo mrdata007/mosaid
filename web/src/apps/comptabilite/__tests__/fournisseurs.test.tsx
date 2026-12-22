@@ -301,6 +301,17 @@ describe('vendor bills screens', () => {
     expect(await within(dialog).findByText(/Plusieurs caisses sont actives/)).toBeInTheDocument();
   });
 
+  it('a supplier payment dated in a closed month says so (not "Réponse inattendue"), without "Réessayer"', async () => {
+    const { user } = renderAt(`/a/comptabilite/factures-fournisseurs/${FORM_BILLS.overdue}`, { first: [failure(supplierPaymentsRecord, 409, 'period_locked')] });
+    await user.click(await screen.findByRole('button', { name: 'Enregistrer un paiement' }));
+    const dialog = screen.getByRole('dialog', { name: 'Enregistrer un paiement' });
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer le paiement' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(/Ce mois est verrouillé : choisissez une date dans un mois ouvert/);
+    expect(within(dialog).queryByRole('button', { name: 'Réessayer' })).toBeNull();
+    expect(arCompta.money.refusal.period_locked).toBe(arCompta.ledgerErrors.period_locked);
+    expect(arCompta.money.refusal.year_closed).toBe(arCompta.ledgerErrors.year_closed);
+  });
+
   it('Art. 193 (ledger off): the payment is recorded and the dialog stays open on the warning until Fermer', async () => {
     const { user } = renderAt(`/a/comptabilite/factures-fournisseurs/${FORM_BILLS.overdue}`, {
       first: [fixture(paymentsWriteWarning, { art193Warning: true })],
@@ -547,6 +558,17 @@ describe('Confirmer a bill that brings items: where the stock goes (N7)', () => 
     const dialog = await screen.findByRole('dialog', { name: 'Confirmer la facture' });
     await user.click(within(dialog).getByRole('button', { name: 'Confirmer' }));
     await within(dialog).findByText(/doit d'abord être vérifiée par le Vérificateur/);
+  });
+
+  // The server moves a late bill to the first open day instead of refusing it; were it to refuse, this dialog says why.
+  it('a closed month is said in words in this dialog too', async () => {
+    const first = [1, 2, 3, 4, 5].map(() => fixture(billsGet, withItems as never));
+    const { user } = renderAt(`/a/comptabilite/factures-fournisseurs/${FORM_BILLS.selfApproved}`, { first: [failure(billsConfirm, 409, 'period_locked'), ...first, fixture(locationsList, places), fixture(locationsList, places)] });
+    await user.click(await screen.findByRole('button', { name: 'Confirmer' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Confirmer la facture' });
+    await user.click(within(dialog).getByRole('button', { name: 'Confirmer' }));
+    await within(dialog).findByText(/Ce mois est verrouillé/);
+    expect(within(dialog).queryByRole('button', { name: 'Réessayer' })).toBeNull();
   });
 
   // Live test 2026-12-14: the dialog said the bill must first be checked, with only Confirmer / Annuler (a dead end).

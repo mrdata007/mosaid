@@ -77,7 +77,7 @@ describe('money rules', () => {
       e.afterFailure(kept);
       expect(e.current).toBe('ev-1');
     }
-    for (const renew of ['over_allocated', 'partner_mismatch', 'invalid_transition', 'invalid_date', 'invalid_amount', 'not_found', 'forbidden', 'invalid_input'] as const) {
+    for (const renew of ['over_allocated', 'partner_mismatch', 'invalid_transition', 'invalid_date', 'invalid_amount', 'not_found', 'forbidden', 'invalid_input', 'period_locked', 'year_closed'] as const) {
       const before = e.current;
       e.afterFailure(renew);
       expect(e.current).not.toBe(before);
@@ -102,6 +102,8 @@ describe('money rules', () => {
     expect(refusalOf(new ApiFailure(500, 'internal'))).toBe('network');
     expect(refusalOf(new ApiFailure(401, 'pin_required'))).toBe('pin');
     expect(refusalOf(new ApiFailure(400, 'over_allocated'))).toBe('over_allocated');
+    expect(refusalOf(new ApiFailure(409, 'period_locked'))).toBe('period_locked');
+    expect(refusalOf(new ApiFailure(409, 'year_closed'))).toBe('year_closed');
     expect(refusalOf(new ApiFailure(403, 'forbidden_role'))).toBe('forbidden');
     expect(refusalOf(new ApiFailure(400, 'value_changed'))).toBe('other');
   });
@@ -414,6 +416,22 @@ describe('invoice form: payments (C-11)', () => {
       vi.useRealTimers();
       restore();
     }
+  });
+
+  it.each([
+    { code: 'period_locked', says: /Ce mois est verrouillé : choisissez une date dans un mois ouvert/ },
+    { code: 'year_closed', says: /Cet exercice est clôturé : choisissez une date dans un exercice ouvert/ },
+  ] as const)('dated in a closed month or year ($code): the reason is said, no "Réessayer", and the next try has a new event id', async ({ code, says }) => {
+    const { user, calls } = renderAt(`/a/comptabilite/factures/${ledgerInvoiceId(4)}`, { first: [failure(paymentsRecord, 409, code)] });
+    await user.click(await screen.findByRole('button', { name: 'Enregistrer un paiement' }));
+    const dialog = screen.getByRole('dialog', { name: 'Enregistrer un paiement' });
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer le paiement' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(says);
+    expect(within(dialog).queryByRole('button', { name: 'Réessayer' })).toBeNull();
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer le paiement' }));
+    await waitFor(() => expect(calls('payments.record')).toHaveLength(2));
+    const ids = calls('payments.record').map((c) => (c.input as { clientEventId: string }).clientEventId);
+    expect(ids[1]).not.toBe(ids[0]);
   });
 
   it('FIN-01: more than the amount due (99 999 typed on 4 800 due): the excess is said, nothing sent until confirmed', async () => {
