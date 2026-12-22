@@ -1,6 +1,6 @@
 import { companyOnboardingGet, companySetOnboarding, CompanyVatLabel, COMPANY_VAT_LABEL_MAX, FILE_MAX_BYTES, FileUploadAnswer, meCompany, type OpInput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
-import { useId, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { request } from '../../api/client';
 import { refreshAfterWrite, useApiClient, useOp } from '../../api/query';
@@ -12,7 +12,8 @@ import { ErrorState } from '../../views/states/states';
 import { IndustryPicker } from '../../onboarding/IndustryPicker';
 import { Field } from './ui';
 
-type PickedLogo = { id: string; file: File };
+/** previewUrl: the picked file's local address for <img> (blob:, allowed by the app's CSP). */
+type PickedLogo = { id: string; file: File; previewUrl: string | null };
 
 function CompanyMetadataFields() {
   const { t } = useTranslation('parametres', { keyPrefix: 'onboardingMetadata' });
@@ -25,7 +26,9 @@ function CompanyMetadataFields() {
   const logoId = useId();
   const vatId = useId();
   const [vatDraft, setVatDraft] = useState<string>();
+  /** undefined: untouched (the saved logo shows); null: removed; a file: the new logo. Nothing is sent before save(). */
   const [logoDraft, setLogoDraft] = useState<PickedLogo | null>();
+  const previewRef = useRef<string | null>(null);
   const [failed, setFailed] = useState(false);
   const [saved, setSaved] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -36,6 +39,16 @@ function CompanyMetadataFields() {
     scope.current = {};
     return () => { scope.current = null; };
   }, [identity]);
+  useEffect(() => () => {
+    if (previewRef.current) URL.revokeObjectURL(previewRef.current);
+  }, []);
+
+  /** Every change of the draft goes through here: the previous preview is freed. */
+  function changeLogo(next: File | null | undefined) {
+    if (previewRef.current) URL.revokeObjectURL(previewRef.current);
+    previewRef.current = next && typeof URL.createObjectURL === 'function' ? URL.createObjectURL(next) : null;
+    setLogoDraft(next ? { id: crypto.randomUUID(), file: next, previewUrl: previewRef.current } : next);
+  }
 
   if (!metadata.data) {
     if (metadata.error) return <ErrorState error={metadata.error} onRetry={() => void metadata.refetch()} />;
@@ -50,6 +63,7 @@ function CompanyMetadataFields() {
   const vatChanged = vatDraft !== undefined && nextVat !== vatLabel;
   const logoChanged = logoDraft !== undefined && (logoDraft !== null || logoFileId !== null);
   const logoTooLarge = logoDraft !== null && logoDraft !== undefined && logoDraft.file.size > FILE_MAX_BYTES;
+  const logoSrc = logoDraft === undefined ? logoFileId && `${apiBase()}/v1/files/${logoFileId}` : logoDraft?.previewUrl;
 
   async function save() {
     if (restricted || saving.current || vatError || logoTooLarge || (!vatChanged && !logoChanged)) return;
@@ -78,7 +92,7 @@ function CompanyMetadataFields() {
       if (scope.current !== currentScope) return;
       if (refreshed.error) throw refreshed.error;
       setVatDraft(undefined);
-      setLogoDraft(undefined);
+      changeLogo(undefined);
       if (picker.current) picker.current.value = '';
       setSaved(true);
     } catch {
@@ -93,7 +107,7 @@ function CompanyMetadataFields() {
     <fieldset className="o-company-metadata" disabled={busy || restricted}>
       <legend>{t('title')}</legend>
       <Field label={t('logo')} htmlFor={logoId} error={logoTooLarge ? t('tooLarge') : undefined}>
-        {logoFileId && logoDraft !== null && <img src={`${apiBase()}/v1/files/${logoFileId}`} alt={t('logo')} />}
+        {logoSrc && <img src={logoSrc} alt={t('logo')} />}
         <FilePicker
           inputRef={picker}
           id={logoId}
@@ -101,18 +115,23 @@ function CompanyMetadataFields() {
           fileName={logoDraft?.file.name ?? null}
           onChange={(event) => {
             const file = event.currentTarget.files?.[0];
-            setLogoDraft(file ? { id: crypto.randomUUID(), file } : undefined);
+            // the file window was cancelled: keep what is on screen (a removed logo must not come back)
+            if (!file) return;
+            changeLogo(file);
             setSaved(false);
           }}
         />
         {(logoDraft || (logoFileId && logoDraft !== null)) && (
           <button type="button" className="o-btn o-btn--outline" onClick={() => {
-            setLogoDraft(null);
+            changeLogo(null);
             setSaved(false);
             if (picker.current) picker.current.value = '';
           }}>
             {t('removeLogo')}
           </button>
+        )}
+        {logoChanged && !logoTooLarge && (
+          <p role="status" className="o-company-metadata__pending">{t(logoDraft ? 'logoPending' : 'logoRemovePending', { save: t('save') })}</p>
         )}
       </Field>
       <Field label={t('vat')} htmlFor={vatId} error={vatError ? t('invalidVat', { max: COMPANY_VAT_LABEL_MAX }) : undefined}>
@@ -129,7 +148,7 @@ function CompanyMetadataFields() {
         />
         <small id={`${vatId}-hint`}>{t('vatHint')}</small>
       </Field>
-      <button type="button" className="o-btn o-btn--outline" disabled={vatError || logoTooLarge || (!vatChanged && !logoChanged)} onClick={() => void save()}>
+      <button type="button" className={`o-btn ${logoChanged ? 'o-btn--primary' : 'o-btn--outline'}`} disabled={vatError || logoTooLarge || (!vatChanged && !logoChanged)} onClick={() => void save()}>
         {t('save')}
       </button>
       {failed && <p role="alert">{t('saveError')}</p>}

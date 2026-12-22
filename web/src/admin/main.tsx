@@ -10,6 +10,7 @@ import '../styles/tokens.css';
 import '../styles/odoo-metrics.css';
 import '../styles/brand-map.css';
 import '../styles/base.css';
+import '../styles/dropdowns.css';
 import '../shell/shell.css';
 import '../views/list/list.css';
 import '../views/form/form.css';
