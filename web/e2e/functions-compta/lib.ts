@@ -1,6 +1,7 @@
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { moroccoDay } from '@erp/contract';
 import { expect, type Browser, type Locator, type Page } from '@playwright/test';
 
 export const PIN = '482913';
@@ -102,10 +103,7 @@ export async function pickMany2One(page: Page, label: string | RegExp, search: s
 }
 
 export function today(addDays = 0): string {
-  const d = new Date(Date.now() + addDays * 86_400_000);
-  const p = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Casablanca', day: '2-digit', month: '2-digit', year: 'numeric' }).formatToParts(d);
-  const g = (x: string) => p.find((y) => y.type === x)!.value;
-  return `${g('day')}/${g('month')}/${g('year')}`;
+  return moroccoDay(new Date(Date.now() + addDays * 86_400_000)).split('-').reverse().join('/');
 }
 
 export const status = (page: Page): Locator => page.locator('.o-statusbar__step[aria-current="step"]');

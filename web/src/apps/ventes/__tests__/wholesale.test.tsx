@@ -551,6 +551,29 @@ describe('screens', () => {
     expect(await screen.findAllByText(/80,00/)).not.toHaveLength(0);
   });
 
+  it('a mistyped date of a price rule: neither "Enregistrer & créer" nor "Enregistrer & fermer" saves it; corrected, that date is sent', async () => {
+    const { user, calls } = renderAt(`/a/ventes/listes-prix/${LIST_ID}`, ADMIN);
+    await screen.findByText('10 % de remise sur le prix de vente');
+    await user.click(screen.getByRole('button', { name: 'Ajouter une ligne' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.type(within(dialog).getByRole('combobox', { name: 'Produit' }), 'Table');
+    await user.click(await within(dialog).findByRole('option', { name: TABLE.name }));
+    await user.type(within(dialog).getByRole('textbox', { name: 'Prix fixe' }), '80');
+    const from = within(dialog).getByRole('textbox', { name: 'Valable du' });
+    await user.type(from, '31/11/2026');
+    for (const name of ['Enregistrer & créer', 'Enregistrer & fermer']) {
+      await user.click(within(dialog).getByRole('button', { name }));
+      expect(from).toHaveFocus();
+      expect(from).toHaveValue('31/11/2026');
+    }
+    expect(calls('price_list_rules.save')).toHaveLength(0);
+    await user.clear(from);
+    await user.type(from, '30/11/2026');
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer & créer' }));
+    await waitFor(() => expect(calls('price_list_rules.save')).toHaveLength(1));
+    expect(calls('price_list_rules.save')[0]!.input).toMatchObject({ validFrom: '2026-11-30' });
+  });
+
   it('H9: a rule\'s item is a button (Enter opens the edit dialog); delete asks first and only the confirm sends it', async () => {
     const { user, calls } = renderAt(`/a/ventes/listes-prix/${LIST_ID}`, ADMIN);
     expect(await screen.findByText('10 % de remise sur le prix de vente')).toBeInTheDocument();

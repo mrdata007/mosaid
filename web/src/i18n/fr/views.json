@@ -135,6 +135,10 @@
     "corrected": "Facture d’origine",
     "remaining": "Reste à encaisser après déduction de l’avoir",
     "creditDue": "Crédit en faveur du client. Aucun encaissement à enregistrer.",
+    "creditUse": "Pour l’utiliser sur une autre facture de ce client :",
+    "creditUseRelease": "Ouvrez la facture d’origine ci-dessus, menu « Actions », puis « Annuler le lettrage ».",
+    "creditUsePayment": "Ouvrez le paiement déjà reçu dans Comptabilité › Clients › Paiements clients.",
+    "creditUseAllocate": "Appuyez sur « Affecter ». Si la facture d’origine est dans la liste, choisissez-la d’abord, gardez le montant proposé et validez, puis « Affecter » de nouveau. Choisissez l’autre facture et validez.",
     "settled": "La facture est soldée. Aucun encaissement à enregistrer.",
     "unavailable": "Le solde de la facture d’origine est indisponible.",
     "invoiceCopy": "Nouvelle facture indépendante. Vérifiez les prix et les dates. Les liens aux commandes, livraisons et paiements ne sont pas repris.",
@@ -467,6 +471,52 @@
     "locked": "Lecture seule",
     "readOnly": "Paramètre en lecture seule.",
     "ownerOnly": "Seul le propriétaire peut modifier ce réglage."
+  },
+  "startNumber": {
+    "title": "Premier numéro de facture",
+    "choose": "Choisir le premier numéro",
+    "change": "Changer le premier numéro",
+    "next": "Prochaine facture de {{year}} :",
+    "reused": "Vous avez importé la facture <n>{{ref}}</n>. Sans changement, des numéros déjà utilisés vont servir une deuxième fois.",
+    "untilFirst": "Vous aviez un autre logiciel ? Continuez votre série de numéros. C'est possible jusqu'à votre première facture confirmée, pas après.",
+    "fixed": "Une facture a déjà son numéro officiel : le premier numéro ne change plus.",
+    "ownerOnly": "Seul le propriétaire peut choisir ce numéro.",
+    "readError": "Le numéro de la prochaine facture n'a pas pu être lu.",
+    "retry": "Réessayer",
+    "saved": "Votre prochaine facture aura le numéro {{number}}.",
+    "dialog": {
+      "intro": "Tapez le numéro qui suit la toute dernière facture de votre ancien logiciel, même si elle est déjà payée.",
+      "imported": "Plus haut numéro importé",
+      "planned": "Numéro prévu aujourd'hui",
+      "importedOnly": "L'import contient seulement les factures non payées : vérifiez la dernière dans votre ancien logiciel.",
+      "field": "Premier numéro dans Mosaid",
+      "example": "Exemple : après <n>{{ref}}</n>, tapez {{number}}.",
+      "digits": "Tapez seulement des chiffres, par exemple {{number}}.",
+      "result": "Votre prochaine facture :",
+      "taken": "La facture <n>{{ref}}</n> existe déjà dans vos factures importées. Commencez à {{number}} ou plus, sinon deux factures auront le même numéro.",
+      "final": "Vous pourrez le corriger jusqu'à votre première facture confirmée. Après, il ne change plus.",
+      "save": "Enregistrer ce numéro",
+      "fix": "Corriger le numéro",
+      "saveAnyway": "Enregistrer quand même",
+      "saving": "Enregistrement…"
+    },
+    "refusal": {
+      "already_decided": "Rien n'a changé : une facture a déjà son numéro officiel, le premier numéro ne change plus.",
+      "pin_required": "Code PIN non saisi : rien n'a changé."
+    },
+    "after": {
+      "title": "Et le numéro de vos prochaines factures ?",
+      "reused": "Le plus haut numéro importé est <n>{{ref}}</n>, mais votre prochaine facture aurait le numéro <n>{{next}}</n>. Choisissez le bon numéro avant de confirmer votre première facture.",
+      "check": "Votre prochaine facture aura le numéro <n>{{next}}</n>. Vérifiez qu'il suit la toute dernière facture de votre ancien logiciel, même déjà payée.",
+      "unknown": "Avant la première facture confirmée, il faut choisir le numéro qui suit la toute dernière facture de l'ancien logiciel, même déjà payée.",
+      "askOwner": "Demandez au propriétaire de le faire dans Comptabilité › Paramètres : lui seul peut choisir ce numéro."
+    },
+    "confirm": {
+      "title": "Ce numéro a sans doute déjà servi",
+      "reused": "Vous avez importé la facture <n>{{ref}}</n> de votre ancien logiciel. Choisissez d'abord le numéro qui suit votre dernière facture : une fois cette facture confirmée, il ne changera plus.",
+      "askOwner": "La facture <n>{{ref}}</n> vient de l'ancien logiciel. Avant de confirmer, demandez au propriétaire de choisir le premier numéro (Comptabilité › Paramètres) : après, il ne changera plus.",
+      "first": "C'est votre première facture dans Mosaid. Si vous en avez déjà fait en {{year}} avec un autre logiciel, son numéro doit suivre la dernière : une fois confirmée, il ne changera plus."
+    }
   },
   "preview": {
     "crumb": "Aperçu",

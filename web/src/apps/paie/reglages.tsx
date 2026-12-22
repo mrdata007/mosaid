@@ -15,6 +15,7 @@ import { useEventFor, useWrite } from './fill';
 import {
   cimrDraftOf,
   cimrSettingsBody,
+  monthAt,
   parseMonthInput,
   ratePercentText,
   refusalOf,
@@ -53,7 +54,7 @@ function CimrCard({ rows }: { rows: SettingsRow[] }) {
   const [d, setD] = useState<CimrDraft>(() => cimrDraftOf(rows, today));
   const [problem, setProblem] = useState<CimrProblem | null>(null);
   const set = (patch: Partial<CimrDraft>) => (setD((x) => ({ ...x, ...patch })), setProblem(null), write.clear());
-  const cur = settingsInEffect(rows, { year: today.getFullYear(), month: today.getMonth() + 1 });
+  const cur = settingsInEffect(rows, monthAt(today));
   const from = cur ? parseMonthInput(cur.validFrom.slice(0, 7)) : null;
 
   function submit() {
@@ -137,7 +138,7 @@ function SimtCard({ rows }: { rows: SettingsRow[] }) {
   const write = useWrite();
   const canEdit = usePermissions().has('payroll.prepare');
   const [today] = useState(() => new Date());
-  const cur = settingsInEffect(rows, { year: today.getFullYear(), month: today.getMonth() + 1 });
+  const cur = settingsInEffect(rows, monthAt(today));
   const currentCode = cur?.simtEmitterCode ?? '';
   const [code, setCode] = useState(currentCode);
   const [bad, setBad] = useState(false);

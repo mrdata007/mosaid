@@ -1,5 +1,5 @@
 import { bankDepositsGet, issuedLinkBankLine, issuedList, paymentsGet, paymentsList, bankConfirm, bankStatementLines, bankStatementProposals, bankStatementsList, bankMatches, bankStatementGrid, statementAccounts, mePermissions } from '@erp/contract';
-import { render, screen, within } from '@testing-library/react';
+import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { it, expect } from 'vitest';
@@ -43,6 +43,36 @@ it.each(['file', 'manual'])('opens the statement form from the %s shortcut witho
   expect(await screen.findByRole('button', { name: 'Saisir un relevé' })).toHaveAttribute('aria-expanded', 'true');
   expect(document.querySelector(entry === 'file' ? '.o-bank-entry input[type=file]' : 'textarea[name=rows]')).toHaveFocus();
   expect(transport.calls.some(c => c.name === bankStatementGrid.name)).toBe(false);
+});
+
+// 2026-12-22: this page saves by itself (no shared record form or window) and never looks for a mistyped date: the page's
+// own API client does (shell/ActionPage.tsx). Before, « Au » 31/11/2026 was saved as the date typed before it.
+it('a mistyped date saves no statement, with the cursor in the box; corrected, that date is sent', async () => {
+  const accountId = '11111111-1111-4111-8111-111111111111';
+  const transport = fixtureTransport([fixture(mePermissions, ['bank.import', 'bank.view']), ...companyServer(),
+    fixture(statementAccounts, [{ id: accountId, label: 'Compte fictif' }]), fixture(bankStatementsList, []), fixture(bankStatementGrid, { id: accountId })], {
+    'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Essai' } },
+  });
+  const router = createMemoryRouter(appRoutes(), { initialEntries: ['/a/comptabilite/rapprocher?entry=manual'] });
+  render(<SessionGate transport={transport} queryClient={createQueryClient()}><ShellConfigProvider><RouterProvider router={router} /></ShellConfigProvider></SessionGate>);
+  const user = userEvent.setup();
+  const end = await screen.findByLabelText('Au');
+  await user.type(document.querySelector('textarea[name=rows]')!, '03/11/2026;Essai fictif;-0,01;');
+  await user.type(screen.getByLabelText('Du'), '01/11/2026');
+  await user.type(end, '30/11/2026');
+  await user.type(screen.getByLabelText('Solde initial'), '1,00');
+  await user.type(screen.getByLabelText('Solde final'), '0,99');
+  await user.clear(end);
+  await user.type(end, '31/11/2026');
+  await user.click(screen.getByRole('button', { name: 'Vérifier et enregistrer' }));
+  await waitFor(() => expect(end).toHaveFocus());
+  expect(end).toHaveValue('31/11/2026');
+  expect(screen.getByText('Date invalide (jj/mm/aaaa)')).toBeInTheDocument();
+  expect(transport.calls.some((c) => c.name === bankStatementGrid.name)).toBe(false);
+  await user.clear(end);
+  await user.type(end, '29/11/2026');
+  await user.click(screen.getByRole('button', { name: 'Vérifier et enregistrer' }));
+  await waitFor(() => expect(transport.calls.find((c) => c.name === bankStatementGrid.name)?.input).toMatchObject({ start: '2026-11-01', end: '2026-11-29' }));
 });
 
 it('previews a file and saves its edited facts and fingerprint only on confirmation', async () => {

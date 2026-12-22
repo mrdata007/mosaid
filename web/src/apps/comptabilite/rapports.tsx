@@ -169,7 +169,7 @@ function AsOfBar({ asOf, onChange, side }: { side: AgingSide; asOf: string | nul
           {label(k('asOf'))}
         </label>
         <div className="o-field__value">
-          <DateInput id={`${ids}-d`} value={asOf ?? todayIso()} onChange={onChange} invalid={false} />
+          <DateInput id={`${ids}-d`} value={asOf ?? todayIso()} onChange={onChange} invalid={false} stops="nothing" />
         </div>
       </div>
       <ReportButtons report={side === 'customers' ? 'aged_customers' : 'aged_suppliers'} params={{ asOf }} />

@@ -14,6 +14,7 @@
 // replacement link of a reminder from a hash and a sealed token given here. Anyone holding the erp_admin database login
 // can call them (documented risk): they cannot read a token (sealed) and are bounded by the unique indexes.
 import type { KeyObject } from 'node:crypto';
+import { moroccoFormat } from '@erp/contract';
 import type { DbPool } from '../db.js';
 import { isTestCompanyName } from '../lead-alert.js';
 import { mintSealedToken } from './activation.js';
@@ -38,9 +39,11 @@ export interface JobReport {
   failed: number;
 }
 
+const moroccoHour = moroccoFormat('en-GB', { hour: '2-digit', hour12: false });
+
 /** 08:00 to 20:59 in Africa/Casablanca. */
 export function inSendingHours(now: Date): boolean {
-  const h = Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hour12: false, timeZone: 'Africa/Casablanca' }).format(now));
+  const h = Number(moroccoHour(now));
   return h >= 8 && h < 21;
 }
 

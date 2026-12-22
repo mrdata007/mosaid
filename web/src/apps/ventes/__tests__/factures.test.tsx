@@ -6,12 +6,18 @@ import { creditNotesCreate, creditNotesReturnLots, invoicesCreate, invoicesGet, 
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createClient } from '../../../api/client';
 import { createQueryClient } from '../../../api/query';
 import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
 import { SessionGate } from '../../../auth/SessionGate';
-import '../../../i18n';
+import { setLanguage } from '../../../i18n';
+import arCompta from '../../../i18n/ar/compta.json';
+import arVentes from '../../../i18n/ar/ventes.json';
+import arViews from '../../../i18n/ar/views.json';
+import frCompta from '../../../i18n/fr/compta.json';
+import frVentes from '../../../i18n/fr/ventes.json';
+import frViews from '../../../i18n/fr/views.json';
 import { appRoutes } from '../../../router';
 import { ShellConfigProvider, type ViewRenderers } from '../../../shell/context';
 import { FormView } from '../../../views/form/FormView';
@@ -36,6 +42,10 @@ const VIEWS: ViewRenderers = {
 };
 
 const ALL = ['sales.view', 'sales.manage', 'sales.post', 'payments.view'];
+
+afterEach(async () => {
+  await setLanguage('fr', document, '');
+});
 
 function servers(opts: { invoicing?: InvoicingOptions; first?: FixtureEntry[] } = {}) {
   const orders = ordersState();
@@ -594,7 +604,39 @@ describe('V5 screens', () => {
     expect(dlg.getByRole('link')).toHaveAttribute('href', expect.stringContaining(original.id));
     expect(calls('invoices.get').map((c) => c.input)).toEqual([{ invoiceId: note.id }, { invoiceId: original.id }]);
     expect(dlg.queryAllByRole('button', { name: 'Enregistrer un paiement' })).toHaveLength(openCentimes > 0 ? 1 : 0);
+    // the way to use the credit on another invoice is said only when there is one
+    expect(dlg.queryAllByRole('listitem')).toHaveLength(creditCentimes > 0 ? 3 : 0);
     expect(calls('payments.record')).toHaveLength(0);
+  });
+
+  // The steps themselves run on the database in db/test/document-open-and-money-once.test.ts; here: each button and menu
+  // the text sends to is written as it is on the screen, in both languages.
+  it.each([
+    ['fr', frViews, frVentes, frCompta],
+    ['ar', arViews, arVentes, arCompta],
+  ] as const)('a credit owed to the customer: how to use it on another invoice, with the names of the real buttons (%s)', async (lang, views, ventes, compta) => {
+    await setLanguage(lang, document, '');
+    const original = { ...demoInvoice('posted', demoOrder('invoiced')), paymentState: 'paid' as const, openCentimes: 0, creditCentimes: 10000 };
+    const note = { ...original, id: ids(1)[0]!, kind: 'credit_note' as const, displayNumber: 'AV-2026-0009',
+      corrects: { invoiceId: original.id, displayNumber: original.displayNumber, invoiceDate: original.invoiceDate },
+      openCentimes: null, paymentState: null, creditCentimes: null };
+    const { user } = renderAt(`/a/comptabilite/avoirs/${note.id}`, {
+      permissions: [...ALL, 'payments.record'],
+      first: [fixture(invoicesGet, note), fixture(invoicesGet, original)],
+    });
+    await user.click(await screen.findByRole('button', { name: ventes.factureForm.actions.payment }));
+    const dlg = within(screen.getByRole('dialog'));
+    const steps = (await dlg.findAllByRole('listitem')).map((li) => li.textContent);
+    expect(steps).toHaveLength(3);
+    // 1. the invoice's Actions menu
+    expect(steps[0]).toContain(views.actions);
+    expect(steps[0]).toContain(ventes.factureForm.gear.release);
+    // 2. the payment, by the menu
+    expect(steps[1]).toContain(compta.app);
+    expect(steps[1]).toContain(compta.menu['clients-menu']);
+    expect(steps[1]).toContain(compta.menu.paiements);
+    // 3. what the old invoice still owes, then the other invoice
+    expect(steps[2]!.split(compta.paiements.actions.allocate)).toHaveLength(3);
   });
 
   it('N3: a credit note by line: a lower quantity, a skipped line, goods back to stock; nothing sent when it is not valid', async () => {

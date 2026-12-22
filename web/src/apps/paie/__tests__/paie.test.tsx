@@ -772,6 +772,44 @@ describe('Paie screens', { timeout: 60_000 }, () => {
     }
   });
 
+  it('transfer file: a mistyped date downloads nothing, neither the first time nor when the file is made again', async () => {
+    const asked: { executionDate?: string }[] = [];
+    const fetched = vi.spyOn(globalThis, 'fetch').mockImplementation(async (_url, init) => {
+      asked.push(JSON.parse(String(init?.body ?? '{}')) as { executionDate?: string });
+      return Response.json({ code: 'transfer_exists', detail: '2026-12-01|608430', lastBatchDate: '2026-12-01', lastBatchTotalCentimes: 608430 }, { status: 409 });
+    });
+    try {
+      const { user } = renderAt(at('controle'), {
+        get: (id) => (id === PREV ? prevRun() : run({ status: 'valide', checkedAt: '2026-11-29T10:00:00.000Z', warnings: [], people: [amina()] })),
+      });
+      await user.click(await screen.findByRole('button', { name: 'Fichier de virement' }, T));
+      const dialog = await screen.findByRole('dialog', { name: 'Fichier de virement des salaires' });
+      const button = (name: string) => within(dialog).getByRole('button', { name });
+      await waitFor(() => expect(button('Télécharger le fichier')).toBeEnabled());
+      const day = within(dialog).getByRole('textbox', { name: "Date d'exécution" });
+      const type = async (text: string) => {
+        await user.clear(day);
+        await user.type(day, text);
+      };
+      await type('31/11/2026');
+      await user.click(button('Télécharger le fichier'));
+      expect(day).toHaveFocus();
+      expect(asked).toHaveLength(0);
+      await type('30/11/2026');
+      await user.click(button('Télécharger le fichier'));
+      await within(dialog).findByRole('button', { name: 'Régénérer quand même' }, T);
+      expect(asked).toEqual([expect.objectContaining({ executionDate: '2026-11-30' })]);
+      await type('31/11/2026');
+      for (const name of ['Régénérer quand même', 'Télécharger le fichier']) {
+        await user.click(button(name));
+        expect(day).toHaveFocus();
+      }
+      expect(asked).toHaveLength(1);
+    } finally {
+      fetched.mockRestore();
+    }
+  });
+
   it('P1-12: cash wages after the bank file are refused in words; the owner voids the file (reason, PIN op)', async () => {
     const postedRun = () => run({ status: 'valide', checkedAt: '2026-11-29T10:00:00.000Z', warnings: [], people: [amina()] });
     const BATCH = '00000000-0000-4000-8000-00000000bb01';

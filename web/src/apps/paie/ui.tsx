@@ -1,6 +1,6 @@
 // Small shared pieces of the Paie screens: the run status badge, a warning in words, a refusal line, the big
 // amount that shrinks to fit (never cut), the rubric names in the screen's language and the number formats.
-import { payrollRubricsList } from '@erp/contract';
+import { moroccoFormat, payrollRubricsList } from '@erp/contract';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useOp } from '../../api/query';
@@ -65,11 +65,10 @@ export function useMonthName() {
 
 /** A day and time of the run's history in the screen's language. */
 export function useWhen() {
-  const time = new Intl.DateTimeFormat('fr-MA', {
-    day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit',
-    timeZone: 'Africa/Casablanca', numberingSystem: 'latn',
+  const time = moroccoFormat('fr-MA', {
+    day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', numberingSystem: 'latn',
   });
-  return (iso: string) => time.format(new Date(iso));
+  return (iso: string) => time(new Date(iso));
 }
 
 /** The rubric's name in the screen's language (the company's pay_rubrics), its code while they load. */

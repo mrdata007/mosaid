@@ -21,6 +21,7 @@ import { locationLabel } from './location-label';
 import {
   itemsList,
   locationsList,
+  moroccoFormat,
   stockCountsAreaOptions,
   stockCountsCancel,
   stockCountsGet,
@@ -42,6 +43,7 @@ import { ApiFailure } from '../../api/errors';
 import { useApiClient, useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import { formatMoney } from '../../i18n/format';
+import { badDateIn } from '../../lib/bad-date';
 import { useLabel, usePermissions } from '../../shell/context';
 import { useMediaQuery } from '../../styles/useMediaQuery';
 import { moneyInput, parseMoney, qtyInput, parseQty } from '../../views/form/parse';
@@ -820,10 +822,10 @@ function AddFound({ save }: { save: (c: LineChange[]) => Promise<boolean> }) {
             <label htmlFor={`${fid}-lot`}>{label(k('sheet.lotNumber'))}</label>
             <input id={`${fid}-lot`} className="o-field__input" maxLength={100} value={lot} onChange={(e) => setLot(e.target.value)} />
             <label htmlFor={`${fid}-exp`}>{label(k('sheet.expiry'))}</label>
-            <DateInput id={`${fid}-exp`} value={expiry || null} formatHint onChange={(iso) => setExpiry(iso ?? '')} />
+            <DateInput id={`${fid}-exp`} value={expiry || null} formatHint stops="form" onChange={(iso) => setExpiry(iso ?? '')} />
           </>
         )}
-        <button type="button" className="o-btn o-btn--outline" disabled={!ready} onClick={() => void add()}>{label(k('sheet.addButton'))}</button>
+        <button type="button" className="o-btn o-btn--outline" disabled={!ready} onClick={(e) => { if (!badDateIn(e.currentTarget.closest('details'))) void add(); }}>{label(k('sheet.addButton'))}</button>
       </div>
     </details>
   );
@@ -922,7 +924,7 @@ const notArea = (d: CountDraft) => d.scope !== 'area';
 /** STK-07: a moment as the person reads it: 26/11/2026 20:16, Morocco time (never raw UTC ISO). */
 export const when = (s: string | null) =>
   s
-    ? new Intl.DateTimeFormat('fr-FR', { timeZone: 'Africa/Casablanca', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(s)).replace(',', '')
+    ? moroccoFormat('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' })(new Date(s)).replace(',', '')
     : null;
 
 /** STK-07: "1 compté sur 4 · 1 écart · 3 non comptés" (singular on 1). */
