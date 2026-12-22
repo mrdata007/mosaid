@@ -211,6 +211,7 @@ describe('W5-7 DB isolation, money parity, RH wall & AI wall', () => {
     expect(info.table_privs).toBeNull();
     expect(info.non_portal_fns).toBeNull();
     expect(info.portal_fns).toEqual([
+      'company_letterhead',
       'company_logo',
       'company_public',
       'documents_list',

@@ -6,6 +6,7 @@
 //   and keep the invoice list in the plain-text body.
 import type { MailAttachment } from '../mail/types.js';
 import { oneLine } from '../mail/templates.js';
+import type { Letterhead } from '../pdf/letterhead.js';
 import { renderPdf } from '../pdf/render.js';
 import { salesPdfDoc, type Header, type LegalAnswer } from '../pdf/routes.js';
 
@@ -43,6 +44,8 @@ export async function buildCollectionAttachments(params: {
   invoices: readonly CollectionPdfCandidate[];
   now: Date;
   loadSource: (invoiceId: string) => Promise<CollectionPdfSource | null>;
+  /** 1605: the company's letterhead, read once and only when a PDF is made. */
+  letterhead?: () => Promise<Letterhead | null>;
   render?: (header: Header, legal: LegalAnswer, now: Date) => Promise<Buffer>;
 }): Promise<BuiltAttachments> {
   if (!params.attachPdf) {
@@ -56,11 +59,12 @@ export async function buildCollectionAttachments(params: {
     return { attachments: [], omittedReason: 'over_limit' };
   }
 
+  const letterhead = params.render ? null : ((await params.letterhead?.()) ?? null);
   const renderFn =
     params.render ??
     (async (header: Header, legal: LegalAnswer, now: Date) => {
       const { doc } = salesPdfDoc('invoice', header, legal, now);
-      return renderPdf(doc);
+      return renderPdf({ ...doc, letterhead });
     });
 
   const attachments: MailAttachment[] = [];

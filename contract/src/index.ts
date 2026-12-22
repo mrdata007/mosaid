@@ -161,7 +161,7 @@ export * from './ops/bank-statements.js';
 // Onboarding
 import { onboardingHide, onboardingSetLater, onboardingStatus } from './ops/onboarding.js';
 import { onboardingWelcomeOnce } from './ops/onboarding-welcome.js';
-import { companyOnboardingGet, companySetOnboarding } from './ops/company-onboarding.js';
+import { companyLetterheadGet, companyLetterheadRemove, companyOnboardingGet, companySetOnboarding } from './ops/company-onboarding.js';
 export * from './ops/onboarding.js';
 export * from './ops/onboarding-welcome.js';
 export * from './ops/company-onboarding.js';
@@ -266,7 +266,7 @@ export const ALL_OPS: readonly OpDef[] = [...CORE_OPS, ...AUTH_OPS, ...PEOPLE_OP
   ...BANK_STATEMENT_OPS,
   // Onboarding
   onboardingStatus, onboardingSetLater, onboardingHide, onboardingWelcomeOnce,
-  companyOnboardingGet, companySetOnboarding,
+  companyOnboardingGet, companySetOnboarding, companyLetterheadGet, companyLetterheadRemove,
   companyIndustryGet, companySetIndustry,
   // Finance agent V1
   ...FINANCE_OPS,

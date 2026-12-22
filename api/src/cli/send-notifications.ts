@@ -14,6 +14,7 @@
 // error (systemd then raises the alert).
 import { pathToFileURL } from 'node:url';
 import { providerFromEnv } from '../auth/recovery-http.js';
+import { diskStore } from '../files/store.js';
 import { httpMailer } from '../mail/mailer.js';
 import { runNotifications } from '../mail/run.js';
 import { openAdminDb, requireEnv } from './pg-db.js';
@@ -57,6 +58,7 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
       {
         db,
         mailer,
+        files: process.env.FILES_DIR ? diskStore(process.env.FILES_DIR) : null, // 1605: the letterhead of an attached invoice
         publicUrl,
         secret: (process.env.MAIL_UNSUBSCRIBE_SECRET ?? '').trim(),
         appUrl: (process.env.WEB_APP_URL ?? 'https://app.mosaid.ma').trim(),
