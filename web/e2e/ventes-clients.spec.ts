@@ -71,6 +71,21 @@ test('find an archived customer with the Archivé filter and un-archive it from 
   await expect(page.getByRole('textbox', { name: 'Nom' })).toHaveValue(archived[0]!.name);
 });
 
+// The two looks of a kanban: the plain one of Ventes, and the directory of Contacts with its "Par ville" button.
+for (const path of ['/a/ventes/clients', '/a/contacts/contacts'])
+  test(`${path} grouped by city: each column says its city, whole, behind a small arrow`, async ({ page }) => {
+    await page.goto(`${path}?view=kanban&g=city`);
+    const heads = page.locator('.o-kanban__column-toggle');
+    await expect(heads).toHaveText([...new Set(active.map((c) => c.city))].sort().map((city) => city ?? 'Aucun'));
+    for (const head of await heads.all()) {
+      const arrow = (await head.locator('svg').boundingBox())!;
+      expect(Math.max(arrow.width, arrow.height)).toBeLessThan(20);
+      const name = await head.locator('.o-kanban__column-title').evaluate((el) => ({ shown: el.clientWidth, needed: el.scrollWidth }));
+      expect(name.shown).toBeGreaterThan(20);
+      expect(name.needed).toBeLessThanOrEqual(name.shown);
+    }
+  });
+
 test('baseline: clients kanban', async ({ page }) => {
   await page.goto('/a/ventes/clients');
   await expect(page.getByText(`1-${active.length} / ${active.length}`)).toBeVisible();

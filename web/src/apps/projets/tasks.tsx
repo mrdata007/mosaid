@@ -15,6 +15,7 @@ import type { CalendarViewDef } from '../../views/analysis/types';
 import { Dialog } from '../../views/dialog/Dialog';
 import type { FieldDef, FormDef, Many2OneSource, Option } from '../../views/form/types';
 import { defineKanban } from '../../views/kanban/types';
+import { codeGroups } from '../../views/list/group-label';
 import { defineList, type ColumnDef, type RowOf } from '../../views/list/types';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
 import { TasksEmpty } from './empty';
@@ -82,6 +83,7 @@ const taskList = (key: string, defaultFilters: string[]) =>
     columns: taskColumns,
     phoneOrder: ['title', 'deadline', 'project', 'assignees', 'spent', 'planned', 'stage'],
     search: { ...TASK_SEARCH, defaultFilters },
+    groupLabel: codeGroups({ priority: pk('priority') }),
     sortFields: ['position', 'deadline', 'priority', 'created', 'title'],
     defaultSort: { field: 'position', dir: 'asc' },
     pageSize: 80,
