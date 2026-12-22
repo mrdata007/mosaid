@@ -109,9 +109,6 @@ html[data-customer] .o-mp-page[data-bureau][data-mp-settings] {
   }
   input.o-field__input { padding-inline-end: var(--mo-s-4); }
   select.o-field__input { padding-inline-end: var(--mo-dd-pad-end); }
-  @supports (appearance: base-select) {
-    select.o-field__input { padding-inline-end: var(--mo-s-4); }
-  }
   .o-field__input::placeholder { color: var(--mo-muted); opacity: 1; }
   .o-field__input[aria-invalid] { border-color: var(--o-color-text-danger); }
   .o-field__input:focus-visible { outline: var(--mo-s-1) solid var(--bureau-link); outline-offset: var(--mo-s-1); }
@@ -433,7 +430,7 @@ html[data-customer] .o-mp-page[data-bureau][data-mp-settings] {
   }
   @media (width < 64em) {
     .o-mp-sections button, .o-mp-profile__dock .o-mp-sections { display: none; }
-    .o-mp-sections select { display: block; inline-size: auto; max-inline-size: calc(2 * var(--mo-s-11) + var(--mo-s-5)); }
+    .o-mp-sections select { display: block; inline-size: var(--mo-dd-w, auto); max-inline-size: calc(2 * var(--mo-s-11) + var(--mo-s-5)); }
     .o-mp-qualifications td:first-child, .o-mp-qualifications td:nth-child(5), .o-mp-templates td:first-child { inline-size: auto; }
     .o-list, .o-list tbody { display: block; }
     .o-list { position: relative; }

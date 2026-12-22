@@ -48,6 +48,7 @@
 }
 
 .o-mp-price__lot-pick select {
+  inline-size: var(--mo-dd-w, auto);
   max-inline-size: 100%;
   min-inline-size: 0;
   font-size: var(--mo-text-sm, 13px);

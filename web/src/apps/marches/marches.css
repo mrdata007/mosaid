@@ -456,8 +456,8 @@
 
 .o-mp-picklist__item:focus-visible {
   background: var(--mo-dd-hover);
-  outline: none;
-  box-shadow: var(--mo-dd-focus);
+  outline: 2px solid var(--mo-dd-accent);
+  outline-offset: -2px;
 }
 
 .o-mp-picklist__item[data-chosen],
@@ -627,7 +627,7 @@
 }
 
 .o-mp-within .o-field__input {
-  inline-size: auto;
+  inline-size: var(--mo-dd-w, auto);
   max-inline-size: 100%;
   min-inline-size: 0;
 }

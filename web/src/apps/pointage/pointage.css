@@ -35,6 +35,17 @@
   min-block-size: 36px;
 }
 
+:is(.o-pt-pick select.o-field__input, select.o-pt-filter) {
+  inline-size: var(--mo-dd-w, auto);
+}
+
+/* "Aujourd'hui (mer. 18/11)": the date is never cut */
+@media (pointer: fine) {
+  .o-pt-pick select.o-pt-pick__day {
+    --mo-dd-w: 16rem;
+  }
+}
+
 .o-pt-muted {
   margin: 0;
   color: var(--o-color-muted);

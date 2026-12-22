@@ -294,6 +294,10 @@
   min-inline-size: 180px;
 }
 
+.o-cw-team-add select.o-field__input {
+  inline-size: var(--mo-dd-w, auto);
+}
+
 /* ---- phone pages (M-CW-22, M-CW-30): one column, at most 560 px wide, big targets ---- */
 .o-cw-phone__body {
   display: flex;
@@ -463,7 +467,7 @@
 }
 
 .o-cw-unit {
-  inline-size: auto;
+  inline-size: var(--mo-dd-w-short, auto);
   min-inline-size: 90px;
 }
 
