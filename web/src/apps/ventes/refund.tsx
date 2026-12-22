@@ -52,9 +52,10 @@ export function RefundDialog({ customerId, creditNoteId, onClose }: Source & { o
   const { t } = useTranslation('ventes');
   const label = useLabel();
   const q = useOp(customerRefundsOptions, { customerId, creditNoteId });
-  // held here, so the form stays in place while its own write refreshes the figures under it
+  // held here, so the form stays in place while its own write refreshes the figures under it; a refresh that fails (back
+  // from the bank's app without network) does not take away what was typed: the server checks the amount again anyway
   const w = useMoneyWrite();
-  if (q.data && (w.busy || (!q.error && q.data.refundableCentimes > 0))) return <RefundForm o={q.data} creditNoteId={creditNoteId} w={w} onClose={onClose} />;
+  if (q.data && (w.busy || q.data.refundableCentimes > 0)) return <RefundForm o={q.data} creditNoteId={creditNoteId} w={w} onClose={onClose} />;
   return (
     <Dialog title={t('refund.title')} onClose={onClose} buttons={[{ label: label('compta:money.close'), onClick: onClose }]}>
       {q.isPending ? <Loading rows={3} /> : q.error ? <ErrorState error={q.error} onRetry={() => void q.refetch()} /> : <Facts o={q.data} />}

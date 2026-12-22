@@ -2,8 +2,8 @@
 // page. The amount is filled in from the server's figure; the method and the cash box are never chosen for the person, even
 // when there is one box only; one event id per window, kept after a lost answer; a refund is cancelled with a reason; nothing
 // is offered without the two rights the database asks for. The rules themselves: db/test/customer-refunds.test.ts.
-import { customerRefundsList, customerRefundsRecord, customersGet, invoicesGet, mePermissions, paymentsGet } from '@erp/contract';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { customerRefundsList, customerRefundsOptions, customerRefundsRecord, customersGet, invoicesGet, mePermissions, paymentsGet } from '@erp/contract';
+import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeAll, describe, expect, it } from 'vitest';
@@ -48,7 +48,7 @@ const note = {
 const NOTE_PATH = `/a/comptabilite/avoirs/${note.id}`;
 const CUSTOMER_PATH = `/a/ventes/clients/${DEMO_CUSTOMERS[0]!.id}`;
 
-function open(path: string, opts: { credit?: Partial<RefundOptions>; refunds?: ReturnType<typeof demoRefund>[]; permissions?: string[]; first?: FixtureEntry[] } = {}) {
+function open(path: string, opts: { credit?: Partial<RefundOptions>; refunds?: ReturnType<typeof demoRefund>[]; permissions?: string[]; first?: FixtureEntry[]; figures?: FixtureEntry } = {}) {
   const server = refundsServer(opts.credit ?? CREDIT, opts.refunds);
   const orders = ordersState();
   const inv = invoicingServer(orders, { live: true });
@@ -59,7 +59,8 @@ function open(path: string, opts: { credit?: Partial<RefundOptions>; refunds?: R
     [
       ...(opts.first ?? []),
       fixture(mePermissions, opts.permissions ?? MAY),
-      ...server.entries,
+      ...server.entries.filter((e) => e.op !== opts.figures?.op),
+      ...(opts.figures ? [opts.figures] : []),
       // the invoice's credit is the server's: it goes down with the refund, and comes back with its cancellation
       fixture(invoicesGet, (i) => (i.invoiceId === note.id ? note : { ...original, creditCentimes: server.options.creditCentimes })),
       ...[...companyServer({ invoicingLive: true }), ...ordersServer(undefined, orders), ...inv.entries, ...reps.entries,
@@ -68,14 +69,15 @@ function open(path: string, opts: { credit?: Partial<RefundOptions>; refunds?: R
     ],
     { 'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } } },
   );
+  const client = createQueryClient();
   render(
-    <SessionGate transport={transport} queryClient={createQueryClient()}>
+    <SessionGate transport={transport} queryClient={client}>
       <ShellConfigProvider views={VIEWS}>
         <RouterProvider router={createMemoryRouter(appRoutes(), { initialEntries: [path] })} />
       </ShellConfigProvider>
     </SessionGate>,
   );
-  return { user: userEvent.setup(), server, sent: (name: string) => transport.calls.filter((c) => c.name === name).map((c) => c.input as Record<string, unknown>) };
+  return { user: userEvent.setup(), server, client, sent: (name: string) => transport.calls.filter((c) => c.name === name).map((c) => c.input as Record<string, unknown>) };
 }
 type User = ReturnType<typeof userEvent.setup>;
 /** What a person reads: no-break spaces as spaces. */
@@ -178,6 +180,23 @@ describe('from the credit note', () => {
     expect(two).toEqual(one);
     expect(more).toEqual([]);
     expect(server.refunds).toHaveLength(1);
+  }, 60_000);
+
+  it('back from another app without network: the figures cannot be refreshed, and what was typed stays and is sent', async () => {
+    let offline = false;
+    const { options } = refundsServer(CREDIT);
+    const figures: FixtureEntry = { op: customerRefundsOptions, answer: () => (offline ? { status: 400, body: { code: 'internal' } } : { status: 200, body: { data: options } }) };
+    const { user, sent, client } = open(NOTE_PATH, { figures });
+    const { dlg, confirm } = await refundWindow(user);
+    await inCash(user, dlg);
+    await user.clear(dlg.getByLabelText('Montant (DH)'));
+    await user.type(dlg.getByLabelText('Montant (DH)'), '120,50');
+    offline = true;
+    act(() => { window.dispatchEvent(new Event('visibilitychange')); });
+    await waitFor(() => expect(client.getQueryCache().find({ queryKey: ['customer_refunds.options'], exact: false })?.state.status).toBe('error'));
+    expect(dlg.getByLabelText('Montant (DH)')).toHaveValue('120,50');
+    await confirm();
+    await waitFor(() => expect(sent('customer_refunds.record')).toEqual([expect.objectContaining({ amountCentimes: 12_050, cashRegisterId: REFUND_BOX.id })]));
   }, 60_000);
 
   it.each(['refund_above_credit', 'refund_before_credit', 'insufficient_cash', 'period_locked'] as const)('refused by the server (%s): said in words, the window stays, the next try is a new request', async (code) => {
