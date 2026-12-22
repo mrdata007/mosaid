@@ -3,10 +3,12 @@
   background: var(--o-color-page);
 }
 
+/* Automatic layout: a type column is never narrower than its longest word or its date (2026-12-22: with fixed columns the
+   dates ran over the next column on a tablet, a title stacked one letter per line on a phone). The name column gives way
+   first, down to a printed number on one line; what still does not fit scrolls inside .mo-tfit. */
 .o-activity {
   inline-size: 100%;
   border-collapse: collapse;
-  table-layout: fixed;
   background: var(--o-color-surface);
   color: var(--o-color-text);
 }
@@ -28,7 +30,6 @@
   vertical-align: bottom;
   font-weight: var(--o-font-weight-strong);
   text-align: start;
-  overflow-wrap: break-word;
 }
 
 .o-activity__toggle {
@@ -50,6 +51,11 @@
   text-align: start;
 }
 
+.o-activity__record .o-link {
+  min-inline-size: var(--o-activity-name-min);
+  text-align: start;
+}
+
 .o-activity__cell {
   padding: var(--o-activity-first-pad);
 }
@@ -59,11 +65,12 @@
   flex-wrap: wrap;
   gap: var(--o-chatter-btn-gap);
   font-weight: var(--o-font-weight-strong);
-  color: var(--o-color-badge-success);
+  color: var(--o-color-text-success);
 }
 
+/* the warning ink, not the pill's fill (near-white on the page) */
 .o-activity__cell[data-due="today"] .o-activity__chip {
-  color: var(--o-color-badge-warning);
+  color: var(--o-color-warning-text);
 }
 
 .o-activity__cell[data-due="overdue"] .o-activity__chip {
@@ -105,4 +112,35 @@
 .o-activity-content .o-state__icon > svg {
   inline-size: 100%;
   block-size: 100%;
+}
+
+/* Scrolled sideways, the name column ends with the shade of table-fit.css: there it is a cell's box-shadow, which no browser
+   paints when the borders are collapsed, and the end of a date showed right beside the name. */
+@container scroll-state(scrollable: inline-start) {
+  .o-activity tr > :first-child::after {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    inset-inline-start: 100%;
+    inline-size: var(--mo-s-2);
+    background: linear-gradient(to right, var(--mo-tfit-ink), transparent);
+  }
+
+  .o-activity:dir(rtl) tr > :first-child::after {
+    background: linear-gradient(to left, var(--mo-tfit-ink), transparent);
+  }
+}
+
+/* Phone: a block per record (customer-layout.css, data-mobile-rows); its name opens it, over the lines of its activities. */
+@media (width < 48em) {
+  .o-activity .o-activity__record {
+    display: block;
+    padding: 0;
+    border: 0;
+  }
+
+  .o-activity__record .o-link {
+    inline-size: 100%;
+    min-block-size: var(--mo-tap-min);
+  }
 }

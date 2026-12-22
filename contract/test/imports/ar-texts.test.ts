@@ -1,6 +1,7 @@
 // BUG-006 (retest 2026-11-26): an Arabic importer screen never shows a French target name or column help.
 import { describe, expect, it } from 'vitest';
 import { IMPORT_TARGET_METAS } from '../../src/imports/fields.js';
+import { CUSTOMERS_IMPORT_META } from '../../src/imports/meta-partners.js';
 
 const ARABIC = /[؀-ۿ]/;
 /** A French word of 3+ Latin letters that is not one of the few technical tokens the Arabic help keeps on purpose. */
@@ -29,5 +30,11 @@ describe('importer Arabic texts', () => {
         }
       }
     }
+  });
+
+  it("2026-12-22: the customers' e-mail help says both that importing switches nothing on and that e-mails already on will reach them", () => {
+    const email = CUSTOMERS_IMPORT_META.fields.find((f) => f.key === 'email')!;
+    expect(email.help).toMatch(/L'import n'active aucun envoi automatique\. Si les e-mails automatiques sont déjà activés, ces clients les recevront\.$/);
+    expect(email.helpAr).toMatch(/لا يفعّل أي إرسال تلقائي\. وإذا كانت الرسائل الإلكترونية التلقائية مفعّلة من قبل، فستصل إلى هؤلاء الزبناء\.$/);
   });
 });

@@ -1419,3 +1419,20 @@
   font-size: var(--mo-text-sm);
   color: var(--mo-muted);
 }
+
+/* ---------- Dark theme ----------
+   The three indigo tints above have a light value only (tokens.css), and one dark value for the whole app would break the
+   places where the same tokens are a fill under white words. So Capture alone gives them a dark one: the pills and the open
+   tab take the theme's "chosen" pair (9.13:1), the wash under a chosen card, a tip or the WhatsApp code is that of the Bureau
+   screens, a touch darker than a pill as it is a touch paler in light. By class name, because the settings card and the dialogs
+   are drawn outside .mo-cap. */
+html[data-customer][data-theme='dark'] [class*='mo-cap'] {
+  --mo-indigo-50: color-mix(in srgb, var(--mo-indigo) 20%, var(--mo-surface));
+  --mo-indigo-100: var(--design-selected);
+  --mo-indigo-press: var(--design-selected-ink);
+}
+
+/* the desk under a scanned page, and the words shown there when it has no picture */
+html[data-customer][data-theme='dark'] .mo-cap-viewer__stage {
+  background: var(--mo-surface-2);
+}

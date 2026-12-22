@@ -104,6 +104,7 @@ html[data-customer] {
   --o-color-home-tile: var(--design-sheet);
   --o-color-danger: var(--mo-danger-ink);
   --o-color-text-danger: var(--mo-danger-ink);
+  --o-color-text-success: var(--mo-ok-ink); /* words; the pill's fill below stays dark in both themes (2.13:1 on a dark sheet) */
   --o-color-plan-trial-bg: var(--mo-indigo); /* the site's announcement bar, both themes: white on it 7.37:1 */
   --o-color-plan-trial-text: #fff;
   --o-color-plan-renewal-bg: var(--mo-warn-bg); /* the paid renewal keeps the warning pair (pay-now reminder) */
@@ -176,6 +177,7 @@ html[data-customer][data-theme='dark'] {
   --o-color-cal-week: #c6c5d3;
   --o-color-cal-week-bg: #27263a;
   --o-color-cal-muted: #a1a0b5;
+  --o-color-pivot-measure: var(--design-muted); /* column titles of a pivot: 9.86:1 on the sheet, the measured grey gave 1.43 */
   --o-color-primary-hover: #bcb6ff;
   --o-color-primary-press: #928af6;
 }
