@@ -34,7 +34,8 @@ export const bankStatementGrid = defineOp({
   output: z.strictObject({ id }),
 });
 // Reading a statement file: POST /v1/bank/statements/preview, the file's bytes in, nothing saved (so not an op). Lines are numbered as
-// Excel numbers them; `text` and `value` repeat a cell of the file, account numbers masked.
+// Excel numbers them; `text` and `value` repeat a cell of the file, account numbers masked. In a PDF, a line left out has its rank among
+// the operations, and `line` of an issue is the page.
 const skippedLine = z.strictObject({ line: z.int().positive(), kind: z.enum(['balance', 'zero', 'text']), text: z.string() });
 const unreadPart = z.strictObject({ kind: z.enum(['sheet', 'hiddenColumn']), name: z.string() });
 const fileIssue = z.strictObject({
@@ -45,6 +46,8 @@ const fileIssue = z.strictObject({
     'missing', 'formula', 'date', 'amount', 'noAmount', 'bothSides', 'sign', 'direction', 'currency', 'tooLong', 'total', 'balances',
     // the whole file: money in or out is not said, the day and the month may be swapped (in the text, or by Excel), no operation
     'unsigned', 'dateOrder', 'mixedDates', 'empty',
+    // a PDF: locked, without text, of a bank or layout we do not know, not one whole statement, not in dirhams, a line, the sums
+    'pdfPassword', 'pdfScan', 'pdfBank', 'pdfOne', 'pdfCurrency', 'pdfLine', 'pdfTotals',
   ]),
   line: z.int().positive().nullable(),
   /** The column's heading, as the file writes it. */
