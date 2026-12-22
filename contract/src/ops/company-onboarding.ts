@@ -41,6 +41,7 @@ export const LetterheadUploadAnswer = z.strictObject({ fileId: z.uuid() });
 
 export const companyLetterheadGet = defineOp({
   name: 'company.letterhead_get',
+  shop: true,
   input: z.strictObject({}),
   output: z.strictObject({ fileId: z.uuid().nullable() }),
 });

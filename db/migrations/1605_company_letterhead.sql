@@ -6,9 +6,10 @@
 CREATE TABLE public.company_letterheads (
   company_id uuid PRIMARY KEY REFERENCES public.companies (id) ON DELETE CASCADE,
   file_id uuid NOT NULL,
-  updated_by uuid REFERENCES public.users (id),
+  updated_by uuid,
   updated_at timestamptz NOT NULL DEFAULT now(),
-  FOREIGN KEY (company_id, file_id) REFERENCES public.files (company_id, id)
+  FOREIGN KEY (company_id, file_id) REFERENCES public.files (company_id, id),
+  FOREIGN KEY (company_id, updated_by) REFERENCES app.company_record_actors (company_id, user_id)
 );
 ALTER TABLE public.company_letterheads OWNER TO app_owner;
 ALTER TABLE public.company_letterheads ENABLE ROW LEVEL SECURITY;
