@@ -5,6 +5,7 @@ import { ApiError } from '../errors.js';
 import { runOp } from '../executor.js';
 import { sessionToken } from '../http.js';
 import type { MailAttachment } from '../mail/types.js';
+import { loadLetterhead } from '../pdf/letterhead-load.js';
 import { renderPdf } from '../pdf/render.js';
 import { purchasePdfDoc, type PoHeader, type PoLegal } from '../pdf/routes.js';
 import { INTERNAL_REGISTRY, REGISTRY } from '../registry/index.js';
@@ -61,7 +62,7 @@ export function registerPurchaseSendRoutes(app: FastifyInstance, deps: SalesSend
         throw new ApiError(409, 'invalid_transition');
       }
       const legal = (await runOp(exec, legalPurchase, token, { supplierId })) as PoLegal;
-      const bytes = await renderPdf(purchasePdfDoc(kind, po, legal, language));
+      const bytes = await renderPdf({ ...purchasePdfDoc(kind, po, legal, language), letterhead: await loadLetterhead(deps, token) });
       if (bytes.byteLength > MAX_SALES_PDF_BYTES) throw new ApiError(409, 'too_large');
       attachment = { name: purchasePdfName(kind, po.displayNumber), content: bytes.toString('base64') };
       subject = purchaseMailSubject(kind, language, po.displayNumber, companyName);

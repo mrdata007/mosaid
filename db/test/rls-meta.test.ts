@@ -208,6 +208,8 @@ describe('RLS meta', () => {
   OWNER_POLICY.add('bank_matches');
   // Onboarding phase B: company metadata is scoped to its definer functions under forced RLS.
   OWNER_POLICY.add('company_onboarding_metadata');
+  // 1605: the company's letterhead picture, forced RLS, definer functions only.
+  OWNER_POLICY.add('company_letterheads');
   // 0329: the Art. 193 flag saved per money write, definer functions only.
   OWNER_POLICY.add('cgi_write_warnings');
   // W5-2 (1190): recurring cash forecast items, forced RLS, definer functions behind AI wall.

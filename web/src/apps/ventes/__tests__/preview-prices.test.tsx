@@ -1,4 +1,4 @@
-import { companyPreviewLegal, LEGAL_AR, meCompany, mePermissions, partyOf } from '@erp/contract';
+import { companyLetterheadGet, companyPreviewLegal, LEGAL_AR, meCompany, mePermissions, partyOf } from '@erp/contract';
 import { render, screen, within } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { describe, expect, it } from 'vitest';
@@ -92,13 +92,14 @@ function companyEntry(pricesIncludeVat: boolean) {
   });
 }
 
-function renderPreview(path: string, { quote, companyTtc }: { quote: ReturnType<typeof demoQuote>; companyTtc: boolean }) {
+function renderPreview(path: string, { quote, companyTtc, letterhead = null }: { quote: ReturnType<typeof demoQuote>; companyTtc: boolean; letterhead?: string | null }) {
   const sales = salesServer([quote]);
   const transport = fixtureTransport(
     [
       fixture(mePermissions, ['sales.view', 'sales.manage']),
       ...companyServer({ pricesIncludeVat: companyTtc }),
       companyEntry(companyTtc),
+      fixture(companyLetterheadGet, { fileId: letterhead }),
       fixture(companyPreviewLegal, {
         companyName: 'Compte Test E2E',
         seller: SELLER,
@@ -120,6 +121,15 @@ function renderPreview(path: string, { quote, companyTtc }: { quote: ReturnType<
 }
 
 describe('S4, S5, P5: HT/TTC clarity, Aperçu legal details, AR labels', () => {
+  it('1605: with a letterhead the Aperçu shows its header, and the legal mentions once, in its footer', async () => {
+    const id = '11111111-1111-4111-8111-111111111111';
+    renderPreview(`/a/ventes/devis/${QUOTE_ID}/apercu`, { quote: demoQuote('sent', QUOTE_ID), companyTtc: false, letterhead: id });
+    expect((await screen.findByTestId('preview-letterhead')).style.backgroundImage).toContain(`/v1/files/${id}`);
+    const legal = await screen.findAllByTestId('preview-seller-legal');
+    expect(legal).toHaveLength(1);
+    expect(legal[0]!.closest('.o-portal__paper-foot')).not.toBeNull();
+  });
+
   it('S5 + S4: FR Aperçu matches PDF partyOf() lines (no duplicate legalForm) and shows Prix unitaire TTC', async () => {
     const quote = { ...demoQuote('sent', QUOTE_ID), pricesIncludeVat: true };
     renderPreview(`/a/ventes/devis/${QUOTE_ID}/apercu`, { quote, companyTtc: true });
