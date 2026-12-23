@@ -70,7 +70,9 @@ export const AdminWaThreadQuery = z.strictObject({ before: z.uuid().optional() }
 export const AdminWaThreadAnswer = z.strictObject({
   ...Contact,
   botPaused: z.boolean(),
-  /** false = the number and the ID of the person's last message are no longer theirs: no answer until they write again. */
+  /** The incoming message an answer written now is for: sent back with it. null = there is none. */
+  answersId: z.uuid().nullable(),
+  /** false = the number and the ID of that message are no longer theirs: no answer until they write again. */
   reachable: z.boolean(),
   unread: z.number().int().min(0),
   /** WhatsApp accepts an answer until then; null = no longer. */
@@ -82,8 +84,8 @@ export const AdminWaThreadAnswer = z.strictObject({
 /** POST /admin/v1/whatsapp/conversations/:id/read — upTo = createdAt of the last message shown. */
 export const AdminWaReadBody = z.strictObject({ upTo: z.string().regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{1,6}Z$/) });
 
-/** POST /admin/v1/whatsapp/conversations/:id/reply */
-export const AdminWaReplyBody = z.strictObject({ clientEventId: z.uuid(), text: z.string().max(4 * WA_TEXT_MAX).refine(waTextOk) });
+/** POST /admin/v1/whatsapp/conversations/:id/reply — answersId: of the conversation as it was on screen; the answer goes to who wrote it. */
+export const AdminWaReplyBody = z.strictObject({ clientEventId: z.uuid(), answersId: z.uuid(), text: z.string().max(4 * WA_TEXT_MAX).refine(waTextOk) });
 export const AdminWaReplyAnswer = z.strictObject({ data: z.strictObject({ conversationId: z.uuid(), messageId: z.uuid() }) });
 
 /** POST /admin/v1/whatsapp/conversations/:id/bot — paused true = no automatic answer in this conversation. */

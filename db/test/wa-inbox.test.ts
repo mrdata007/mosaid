@@ -74,8 +74,11 @@ const msgs = (id: string) =>
     'SELECT id, direction, kind, body, status, error_code FROM staff.wa_messages WHERE conversation_id = $1 ORDER BY created_at',
     [id],
   );
-const reply = (conversation: string, text: string, o: { event?: string; th?: string } = {}) =>
-  asRole('app_staff', (q) => q<{ r: { messageId: string; conversationId: string } }>('SELECT staff.wa_reply_once($1, $2, $3, $4) AS r', [o.th ?? expl, o.event ?? randomUUID(), conversation, text])).then((r) => r[0]!.r);
+/** An answer to a message; by default the one the screen would send. */
+const reply = async (conversation: string, text: string, o: { event?: string; answers?: string | null } = {}) => {
+  const answers = o.answers === undefined ? (await thread(conversation)).answersId : o.answers;
+  return (await asRole('app_staff', (q) => q<{ r: { messageId: string; conversationId: string } }>('SELECT staff.wa_reply_once($1, $2, $3, $4, $5) AS r', [expl, o.event ?? randomUUID(), conversation, answers, text])))[0]!.r;
+};
 const claim = () => asRole('app_auth', (q) => q<{ message_id: string; phone: string | null; wa_user_id: string | null; body: string }>('SELECT message_id::text, phone, wa_user_id, body FROM auth.wa_reply_claim()'));
 const done = (id: string, outcome: string, pid: string | null = null, error: string | null = null) =>
   asRole('app_auth', (q) => q('SELECT auth.wa_send_done($1, $2, $3, $4)', [id, outcome, pid, error]));
@@ -91,6 +94,7 @@ interface Thread {
   unread: number;
   replyUntil: string | null;
   phone: string | null;
+  answersId: string | null;
   reachable: boolean;
   botPaused: boolean;
   older: boolean;
@@ -161,7 +165,7 @@ describe('privileges', () => {
       ['SELECT staff.wa_thread($1, $2, NULL)', [c]],
       ['SELECT staff.wa_mark_read($1, $2, now())', [c]],
       ['SELECT * FROM staff.wa_media($1, $2)', [c]],
-      [`SELECT staff.wa_reply_once($1, gen_random_uuid(), $2, 'Bonjour')`, [c]],
+      [`SELECT staff.wa_reply_once($1, gen_random_uuid(), $2, gen_random_uuid(), 'Bonjour')`, [c]],
       ['SELECT staff.wa_set_bot_once($1, gen_random_uuid(), $2, true)', [c]],
       [`SELECT staff.wa_delete_once($1, gen_random_uuid(), $2, 'demande de la personne')`, [c]],
     ];
@@ -385,6 +389,28 @@ describe('receiving', () => {
       await done(waiting.messageId, 'failed', null, 'meta_1');
       expect(await conv(c)).toMatchObject({ phone_e164: p2, wa_user_id: a2 });
     });
+
+    it('two people in one thread: each answer goes to who wrote the message it answers', async () => {
+      const [p1, p2, p4, a, b] = [phone(), phone(), phone(), uid(), uid()];
+      const at = async (m: number) => (await t.db.query<{ at: string }>(`SELECT (now() - interval '${m} minutes')::text AS at`))[0]!.at;
+      const c = (await receive({ phone: p1, uid: a, at: await at(10) })).conversation_id;
+      const first = await receive({ phone: p2, uid: a, at: await at(8) });
+      await change(p1, null, p4, b, `now() - interval '9 minutes'`);
+      expect((await thread(c)).answersId).toBe(first.message_id);
+      const toA = await reply(c, 'Pour la première');
+      const second = await receive({ phone: p4, uid: b, at: await at(5) });
+      expect([first.conversation_id, second.conversation_id]).toEqual([c, c]);
+      expect(await claim()).toEqual([{ message_id: toA.messageId, phone: p2, wa_user_id: a, body: 'Pour la première' }]);
+      await done(toA.messageId, 'failed', null, 'meta_1');
+      expect((await thread(c)).answersId).toBe(second.message_id);
+      expect(await goesTo(c)).toEqual([p4, b]);
+      // the second one now writes from the number of the first message: that message is answered by its ID only
+      const third = await receive({ phone: p2, uid: b, at: await at(4) });
+      expect(third.conversation_id).toBe(c);
+      const again = await reply(c, 'Encore', { answers: first.message_id });
+      expect(await claim()).toMatchObject([{ message_id: again.messageId, phone: null, wa_user_id: a }]);
+      await done(again.messageId, 'failed', null, 'meta_1');
+    });
   });
 
   // A history is delivered in every order; each time the threads must end as told: [phone, ID, messages (the oldest first),
@@ -420,16 +446,18 @@ describe('receiving', () => {
         `SELECT c.id, c.phone_e164 AS p, c.wa_user_id AS u, string_agg(m.body, ' ' ORDER BY m.at) AS m
            FROM staff.wa_conversations c JOIN staff.wa_messages m ON m.conversation_id = c.id AND m.kind = 'text' AND m.direction = 'in'
           WHERE c.id IN (SELECT x.conversation_id FROM staff.wa_messages x WHERE x.provider_message_id = ANY($1)) GROUP BY c.id`, [[...seen.keys()]]);
-      // one more for each thread that takes one: it leaves for the same address as those that waited, and none leaves elsewhere
+      // one more for each thread that takes one, to its last message; each of the others leaves for the address of its own message
       const goes = new Map(rows.map((r) => [r.id, '-']));
       const offered = new Set<string>();
-      for (const r of rows) if ((await thread(r.id)).replyUntil && offered.add(r.id)) answers.push((await reply(r.id, 'Réponse')).messageId);
-      const where = await t.db.query<{ id: string; c: string }>('SELECT id::text, conversation_id::text AS c FROM staff.wa_messages WHERE id = ANY($1::uuid[])', [answers]);
+      for (const r of rows) if ((await thread(r.id)).replyUntil && offered.add(r.id)) answers.push((await reply(r.id, 'Dernière')).messageId);
+      const where = await t.db.query<{ id: string; c: string; to: string }>('SELECT a.id::text, a.conversation_id::text AS c, m.body AS to FROM staff.wa_messages a JOIN staff.wa_messages m ON m.id = a.answers_id WHERE a.id = ANY($1::uuid[])', [answers]);
       for (let [m] = await claim(); m; [m] = await claim()) {
-        const c = where.find((w) => w.id === m!.message_id)!.c;
-        const to = [name(m.phone), name(m.wa_user_id)].filter(Boolean).join(' ');
-        expect(['-', to]).toContain(goes.get(c));
-        goes.set(c, to);
+        const w = where.find((x) => x.id === m!.message_id)!;
+        const from = items.find((i) => !i.change && `m${i.t}` === w.to)!.ids;
+        const to = [name(m.phone), name(m.wa_user_id)].filter(Boolean);
+        expect(to.length).toBeGreaterThan(0);
+        expect(from).toEqual(expect.arrayContaining(to));
+        if (m.body === 'Dernière') goes.set(w.c, to.join(' '));
         await done(m.message_id, 'failed', null, 'meta_1');
       }
       expect([...goes].filter(([, to]) => to !== '-').map(([c]) => c).sort()).toEqual([...offered].sort());
@@ -617,8 +645,8 @@ describe('receiving', () => {
 
 // People with a phone and an ID change them, and take numbers that others left. What Meta sends about it (messages with or
 // without phone or ID, notices with or without old phone, old ID, new phone) arrives shuffled, some of it twice. Then an answer
-// waits in every thread: it goes to the person who wrote the thread's newest message, by a phone that is still hers or by an ID
-// of hers, or it does not leave. One thing is always told, or nobody could know: a notice names the old phone, unless the
+// waits for every message received: it goes to the person who wrote THAT message, by a phone that is still hers or by an ID of
+// hers, or it does not leave. One thing is always told, or nobody could know: a notice names the old phone, unless the
 // person never writes without her ID and the notice carries that ID (old or unchanged).
 describe('an answer never reaches someone else', () => {
   it('in 400 random histories', async () => {
@@ -627,7 +655,7 @@ describe('an answer never reaches someone else', () => {
     const rnd = () => (state = (state * 48271) % 2147483647) / 2147483647;
     const chance = (p: number) => rnd() < p;
     await t.db.query(`UPDATE staff.wa_messages SET status = 'failed' WHERE status IN ('queued', 'sending')`);
-    const count = { left: 0, byPhone: 0, stayed: 0 };
+    const count = { left: 0, byPhone: 0, stayed: 0, mixed: 0 };
     for (let h = 0; h < 400; h++) {
       let phones = 3;
       let ids = 3;
@@ -660,32 +688,43 @@ describe('an answer never reaches someone else', () => {
       const base = Date.now() - 3_600_000;
       for (const { i, id } of order) await t.db.query(i.sql, [id, ...i.v, new Date(base + i.at * 1000).toISOString()]);
 
-      const threads = await t.db.query<{ id: string; c: string; who: string }>(
-        `WITH n AS (SELECT DISTINCT ON (m.conversation_id) m.conversation_id AS c, split_part(m.body, ':', 1) AS who
-                      FROM staff.wa_messages m WHERE m.provider_message_id LIKE $1 AND m.kind = 'text' ORDER BY m.conversation_id, m.at DESC),
-              q AS (INSERT INTO staff.wa_messages (conversation_id, direction, kind, body, status, staff_id, at)
-                    SELECT n.c, 'staff', 'text', 'Réponse', 'queued', (SELECT id FROM staff.staff_users LIMIT 1), now() FROM n RETURNING id, conversation_id)
-         SELECT q.id::text, q.conversation_id::text AS c, n.who FROM q JOIN n ON n.c = q.conversation_id`, [`wamid.r${h}.%`]);
+      // whatever the thread: in half of the histories two of them become one, even when they are two people
+      if (chance(0.5)) {
+        const [x, y] = await t.db.query<{ c: string }>(`SELECT DISTINCT conversation_id::text AS c FROM staff.wa_messages WHERE provider_message_id LIKE $1 AND kind = 'text' ORDER BY 1`, [`wamid.r${h}.%`]);
+        if (x && y) await t.db.query('SELECT staff._wa_merge($1, $2)', [x.c, y.c]);
+      }
+      const waiting = await t.db.query<{ id: string; m: string; c: string; who: string }>(
+        `WITH n AS (SELECT m.id, m.conversation_id AS c, split_part(m.body, ':', 1) AS who
+                      FROM staff.wa_messages m WHERE m.provider_message_id LIKE $1 AND m.kind = 'text'),
+              q AS (INSERT INTO staff.wa_messages (conversation_id, direction, kind, body, status, staff_id, at, answers_id)
+                    SELECT n.c, 'staff', 'text', 'Réponse', 'queued', (SELECT id FROM staff.staff_users LIMIT 1), now(), n.id FROM n RETURNING id, answers_id)
+         SELECT q.id::text, n.id::text AS m, n.c::text AS c, n.who FROM q JOIN n ON n.id = q.answers_id`, [`wamid.r${h}.%`]);
       const left = new Set<string>();
       for (let [m] = await claim(); m; [m] = await claim()) {
-        const th = threads.find((x) => x.id === m!.message_id)!;
+        const th = waiting.find((x) => x.id === m!.message_id)!;
         const story = `seed ${seed}, history ${h}, to person${th.who} by ${m.phone} / ${m.wa_user_id}\n${order.map((o) => o.i.told).join('\n')}`;
         // the phone comes first when both are there
         if (m.phone !== null) expect(people[Number(th.who)]!.phone, story).toBe(m.phone);
         else expect(m.wa_user_id?.split('.')[2], story).toBe(th.who);
-        left.add(th.c);
+        left.add(th.m);
         count.left++;
         if (m.phone !== null) count.byPhone++;
       }
-      // the screen offers an answer exactly where one leaves
-      for (const th of threads) expect((await thread(th.c)).replyUntil !== null, `seed ${seed}, history ${h}`).toBe(left.has(th.c));
-      count.stayed += threads.length - left.size;
+      // the screen offers an answer exactly where one to its message leaves
+      for (const c of new Set(waiting.map((x) => x.c))) {
+        const th = await thread(c);
+        expect(th.replyUntil !== null, `seed ${seed}, history ${h}`).toBe(left.has(th.answersId!));
+        expect(th.answersId).toBe(th.messages.filter((x) => x.kind === 'text' && x.body !== 'Réponse').at(-1)!.id);
+        if (new Set(waiting.filter((x) => x.c === c).map((x) => x.who)).size > 1) count.mixed++;
+      }
+      count.stayed += waiting.length - left.size;
       await t.db.query('DELETE FROM staff.wa_conversations WHERE id IN (SELECT conversation_id FROM staff.wa_messages WHERE provider_message_id LIKE $1)', [`wamid.r${h}.%`]);
     }
     // the check is about real answers, by both ways
     expect(count.byPhone).toBeGreaterThan(100);
     expect(count.left - count.byPhone).toBeGreaterThan(100);
     expect(count.stayed).toBeGreaterThan(20);
+    expect(count.mixed).toBeGreaterThan(50);
   }, 120_000);
 });
 
@@ -756,7 +795,7 @@ describe('answering', () => {
       try {
         await t.db.query(`UPDATE staff.wa_messages SET at = now() - $2::interval WHERE direction = 'in' AND conversation_id = $1`, [c, age]);
         const [th] = await t.db.query<{ r: Thread }>('SELECT staff.wa_thread($1, $2, NULL) AS r', [expl, c]);
-        const code = await codeOf(t.db.query('SELECT staff.wa_reply_once($1, $2, $3, $4)', [expl, randomUUID(), c, 'Bonjour']));
+        const code = await codeOf(t.db.query('SELECT staff.wa_reply_once($1, $2, $3, $4, $5)', [expl, randomUUID(), c, th!.r.answersId, 'Bonjour']));
         return { open: th!.r.replyUntil !== null, code };
       } finally {
         await t.db.exec('ROLLBACK');
@@ -768,6 +807,33 @@ describe('answering', () => {
     await t.db.query(`UPDATE staff.wa_messages SET at = now() - interval '24 hours' WHERE direction = 'in' AND conversation_id = $1`, [c]);
     expect(await claim()).toEqual([]);
     expect(await statusOf(r.messageId)).toEqual({ status: 'failed', error_code: 'window_closed' });
+    // a newer message opens the window for an answer to it, never for the one that was to the old message
+    const old = (await thread(c)).answersId;
+    const fresh = await receive({ phone: (await conv(c))!.phone_e164 as string });
+    expect((await thread(c)).answersId).toBe(fresh.message_id);
+    expect(await codeOf(reply(c, 'Bonjour', { answers: old }))).toBe('window_closed');
+    expect(await codeOf(reply(c, 'Bonjour'))).toBe('ok');
+    await done((await claim())[0]!.message_id, 'failed', null, 'meta_1');
+  });
+
+  it('an answer is to one incoming message of that conversation: nothing else is taken; without that message it does not leave', async () => {
+    const p = phone();
+    const m = await receive({ phone: p });
+    const c = m.conversation_id;
+    const other = await receive({ phone: phone() });
+    const reaction = await receive({ phone: p, kind: 'reaction', body: '👍' });
+    await asRole('app_auth', (q) => q(`SELECT auth.wa_identity_changed($1, NULL, $2, NULL, $3, now() - interval '2 hours')`, ['wamid.sys.answers', uid(), uid()]));
+    const [line] = await t.db.query<{ id: string }>(`SELECT id FROM staff.wa_messages WHERE provider_message_id = 'wamid.sys.answers'`);
+    const event = randomUUID();
+    const first = await reply(c, 'Bonjour', { event, answers: m.message_id });
+    for (const bad of [null, randomUUID(), other.message_id, reaction.message_id, line!.id, first.messageId]) expect(await codeOf(reply(c, 'Bonjour', { answers: bad })), String(bad)).toBe('not_found');
+    const next = await receive({ phone: p });
+    expect(await reply(c, 'Bonjour', { event, answers: m.message_id })).toEqual(first);
+    expect(await codeOf(reply(c, 'Bonjour', { event, answers: next.message_id }))).toBe('invalid_event');
+    expect(await t.db.query('SELECT answers_id FROM staff.wa_messages WHERE id = $1', [first.messageId])).toEqual([{ answers_id: m.message_id }]);
+    await t.db.query('DELETE FROM staff.wa_messages WHERE id = $1', [m.message_id]);
+    expect(await claim()).toEqual([]);
+    expect(await statusOf(first.messageId)).toEqual({ status: 'failed', error_code: 'no_address' });
   });
 
   it('queues once (same event = same answer), switches the bot off, leaves unread what nobody was shown; the journal holds ids only', async () => {

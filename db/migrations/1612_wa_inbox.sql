@@ -18,8 +18,8 @@
 --    unknown (it may have left) and nothing sends it again by itself.
 -- 5. Who a conversation is: the newest information wins, by Meta's own time, whatever the order of arrival (_wa_set_phone).
 --    A row remembers when its phone was learned, and one step back (the phone and the IDs it had before).
---    That is the display: which thread a message lands in. An answer goes only to the address of the person's last message
---    (_wa_reply_to), and to nobody once a later notice or another thread shows that this number is no longer his.
+--    That is the display: which thread a message lands in. An answer belongs to ONE incoming message (answers_id) and goes only
+--    to the address that message came from (_wa_reply_to), and to nobody once a later notice or another thread shows that this number is no longer his.
 -- 6. A photo sent before its number was linked to a company was sent to Mosaid's team: it stays in the inbox.
 -- 7. app.purge_wa_inbox: files 90 days, messages 12 months, then the empty conversations; those that hold only a change of number,
 --    30 days (admin login, nightly CLI).
@@ -70,6 +70,8 @@ CREATE TABLE staff.wa_messages (
   from_user_id        text,
   to_phone            text,
   to_user_id          text,
+  answers_id          uuid REFERENCES staff.wa_messages (id) ON DELETE SET NULL,   -- the incoming message an answer (bot, staff) is for
+  CHECK (direction <> 'in' OR answers_id IS NULL),
   CHECK (direction = 'in' OR num_nonnulls(from_phone, from_user_id, to_phone, to_user_id) = 0),
   CHECK ((direction = 'in') = (status IS NULL)),
   CHECK ((direction = 'staff') = (staff_id IS NOT NULL)),
@@ -80,6 +82,7 @@ CREATE INDEX wa_messages_thread_idx ON staff.wa_messages (conversation_id, at DE
 CREATE INDEX wa_messages_in_idx ON staff.wa_messages (conversation_id, created_at) WHERE direction = 'in';
 CREATE INDEX wa_messages_out_idx ON staff.wa_messages (created_at) WHERE status IN ('queued', 'sending');
 CREATE INDEX wa_messages_from_idx ON staff.wa_messages (from_phone, at) WHERE from_phone IS NOT NULL;
+CREATE INDEX wa_messages_answers_idx ON staff.wa_messages (answers_id) WHERE answers_id IS NOT NULL;
 CREATE INDEX wa_messages_notice_idx ON staff.wa_messages (at) WHERE kind = 'other' AND body = 'number_changed';
 CREATE INDEX wa_messages_created_idx ON staff.wa_messages (created_at);
 
@@ -314,14 +317,25 @@ CREATE FUNCTION staff._wa_user_id(p text) RETURNS text
   SET search_path = staff, pg_catalog, pg_temp
   AS $$ SELECT CASE WHEN p ~ '^[A-Z]{2}\.[A-Za-z0-9._-]{1,140}$' THEN p END $$;
 
--- Where an answer goes: a fact of one message, never a deduction from the conversation. The message is p_message (the bot answers
--- that one), else the person's newest by Meta's time; reactions and 'number_changed' lines are not messages of his.
+-- The message a conversation waits an answer for: the newest incoming one by Meta's time; reactions and 'number_changed' lines
+-- are not messages of the person.
+CREATE FUNCTION staff._wa_to_answer(p_conversation uuid) RETURNS uuid
+  LANGUAGE sql STABLE SECURITY DEFINER
+  SET search_path = staff, pg_temp
+  AS $$
+    SELECT m.id FROM staff.wa_messages m
+     WHERE m.conversation_id = p_conversation AND m.direction = 'in' AND m.kind <> 'reaction'
+       AND NOT (m.kind = 'other' AND m.body IS NOT DISTINCT FROM 'number_changed')
+     ORDER BY m.at DESC, m.created_at DESC, m.id DESC LIMIT 1
+  $$;
+
+-- Where the answer to a message goes: a fact of that message, never a deduction from its conversation.
 --   phone    the one it came from, unless something as recent says it is not his any more: a notice with that phone (left by
---            someone, or taken by someone) or about his ID, or a message from that phone in another conversation
+--            someone, or taken by someone) or about his ID, or a message from that phone in another conversation or with another ID
 --   user_id  the one it came from, unless a notice as recent replaces it
 --   at       its time, from which WhatsApp's 24 hours count
--- One row, NULL everywhere when there is no such message. Both addresses NULL: no answer until the person writes again.
-CREATE FUNCTION staff._wa_reply_to(p_conversation uuid, p_message uuid, OUT phone text, OUT user_id text, OUT at timestamptz)
+-- One row, NULL everywhere when it is not a message of a person. Both addresses NULL: no answer until the person writes again.
+CREATE FUNCTION staff._wa_reply_to(p_message uuid, OUT phone text, OUT user_id text, OUT at timestamptz)
   LANGUAGE plpgsql STABLE SECURITY DEFINER
   SET search_path = staff, pg_temp
   AS $$
@@ -330,9 +344,8 @@ CREATE FUNCTION staff._wa_reply_to(p_conversation uuid, p_message uuid, OUT phon
     m staff.wa_messages;
   BEGIN
     SELECT x.* INTO m FROM staff.wa_messages x
-     WHERE x.conversation_id = p_conversation AND x.direction = 'in' AND x.kind <> 'reaction'
-       AND NOT (x.kind = 'other' AND x.body IS NOT DISTINCT FROM 'number_changed') AND (p_message IS NULL OR x.id = p_message)
-     ORDER BY x.at DESC, x.created_at DESC, x.id DESC LIMIT 1;
+     WHERE x.id = p_message AND x.direction = 'in' AND x.kind <> 'reaction'
+       AND NOT (x.kind = 'other' AND x.body IS NOT DISTINCT FROM 'number_changed');
     at := m.at;
     user_id := m.from_user_id;
     phone := m.from_phone;
@@ -342,8 +355,9 @@ CREATE FUNCTION staff._wa_reply_to(p_conversation uuid, p_message uuid, OUT phon
     END IF;
     IF EXISTS (SELECT 1 FROM staff.wa_messages n WHERE n.kind = 'other' AND n.body = 'number_changed' AND n.at >= m.at
                 AND (m.from_phone IN (n.from_phone, n.to_phone) OR m.from_user_id IN (n.from_user_id, n.to_user_id)))
-       OR EXISTS (SELECT 1 FROM staff.wa_messages n WHERE n.from_phone = m.from_phone AND n.at >= m.at
-                   AND n.conversation_id <> m.conversation_id) THEN
+       OR EXISTS (SELECT 1 FROM staff.wa_messages n WHERE n.from_phone = m.from_phone AND n.at >= m.at AND n.id <> m.id
+                   AND n.direction = 'in' AND NOT (n.kind = 'other' AND n.body IS NOT DISTINCT FROM 'number_changed')
+                   AND (n.conversation_id <> m.conversation_id OR n.from_user_id IS DISTINCT FROM m.from_user_id)) THEN
       phone := NULL;
     END IF;
   END
@@ -735,19 +749,20 @@ CREATE FUNCTION auth.wa_bot_begin(p_trigger text, p_body text) RETURNS TABLE (me
     IF c.id IS NULL OR c.bot_paused THEN
       RETURN;
     END IF;
-    SELECT * INTO a FROM staff._wa_reply_to(c.id, v_trigger);
+    SELECT * INTO a FROM staff._wa_reply_to(v_trigger);
     IF (a.phone IS NULL AND a.user_id IS NULL) OR auth.whatsapp_has_any_link(a.phone) OR auth.whatsapp_has_any_link(c.phone_e164) THEN
       RETURN;
     END IF;
-    INSERT INTO staff.wa_messages (conversation_id, direction, kind, body, status, at, created_at, claimed_at)
-      VALUES (c.id, 'bot', 'text', left(p_body, 4096), 'sending', v_now, v_now, v_now) RETURNING id INTO v_id;
+    INSERT INTO staff.wa_messages (conversation_id, direction, kind, body, status, at, created_at, claimed_at, answers_id)
+      VALUES (c.id, 'bot', 'text', left(p_body, 4096), 'sending', v_now, v_now, v_now, v_trigger) RETURNING id INTO v_id;
     UPDATE staff.wa_conversations x SET last_message_at = greatest(x.last_message_at, v_now) WHERE x.id = c.id;
     RETURN QUERY SELECT v_id, a.phone, a.user_id;
   END
   $$;
 
 -- The next answer to send, oldest first, one at a time. Closes first: a claim older than 2 minutes (unknown: it may have
--- left) and an answer whose 24 h window closed while it waited.
+-- left) and an answer whose message can no longer be answered: its address is gone, or its 24 h are over. It leaves for the
+-- address of the message it answers, whatever arrived since.
 CREATE FUNCTION auth.wa_reply_claim() RETURNS TABLE (message_id uuid, phone text, wa_user_id text, body text)
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = auth, public, pg_temp
@@ -764,7 +779,7 @@ CREATE FUNCTION auth.wa_reply_claim() RETURNS TABLE (message_id uuid, phone text
     UPDATE staff.wa_messages m SET status = 'unknown' WHERE m.status = 'sending' AND m.claimed_at < now() - interval '2 minutes';
     UPDATE staff.wa_messages m SET status = 'failed',
            error_code = CASE WHEN q.phone IS NULL AND q.user_id IS NULL THEN 'no_address' ELSE 'window_closed' END
-      FROM (SELECT x.id, a.phone, a.user_id, a.at FROM staff.wa_messages x, LATERAL staff._wa_reply_to(x.conversation_id, NULL) a
+      FROM (SELECT x.id, a.phone, a.user_id, a.at FROM staff.wa_messages x, LATERAL staff._wa_reply_to(x.answers_id) a
              WHERE x.status = 'queued') q
      WHERE q.id = m.id AND ((q.phone IS NULL AND q.user_id IS NULL) OR q.at IS NULL OR q.at <= now() - interval '24 hours');
     SELECT m.id INTO v_id FROM staff.wa_messages m WHERE m.status = 'queued' ORDER BY m.created_at, m.id LIMIT 1;
@@ -773,7 +788,7 @@ CREATE FUNCTION auth.wa_reply_claim() RETURNS TABLE (message_id uuid, phone text
     END IF;
     UPDATE staff.wa_messages m SET status = 'sending', claimed_at = clock_timestamp() WHERE m.id = v_id;
     RETURN QUERY SELECT m.id, a.phone, a.user_id, m.body
-                   FROM staff.wa_messages m, LATERAL staff._wa_reply_to(m.conversation_id, NULL) a WHERE m.id = v_id;
+                   FROM staff.wa_messages m, LATERAL staff._wa_reply_to(m.answers_id) a WHERE m.id = v_id;
   END
   $$;
 
@@ -854,7 +869,8 @@ CREATE FUNCTION staff.wa_list(p_token_hash text, p_filter text, p_page integer) 
 
 -- One conversation: who, the bot, until when an answer is accepted (NULL = no longer), and 50 messages, the oldest first:
 -- the last ones, or those before the message p_before. createdAt keeps its microseconds: the page hands it back to
--- staff.wa_mark_read.
+-- staff.wa_mark_read. answersId = the message an answer written now is for, the one 'reachable' and 'replyUntil' speak of: the page
+-- hands it back to staff.wa_reply_once.
 CREATE FUNCTION staff.wa_thread(p_token_hash text, p_conversation uuid, p_before uuid) RETURNS jsonb
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = staff, pg_temp
@@ -863,6 +879,7 @@ CREATE FUNCTION staff.wa_thread(p_token_hash text, p_conversation uuid, p_before
     v uuid := staff._require(p_token_hash, 'exploitation');
     c staff.wa_conversations;
     b staff.wa_messages;
+    v_answers uuid;
     a record;
   BEGIN
     SELECT * INTO c FROM staff.wa_conversations x WHERE x.id = p_conversation;
@@ -875,10 +892,11 @@ CREATE FUNCTION staff.wa_thread(p_token_hash text, p_conversation uuid, p_before
         RAISE EXCEPTION 'not_found';
       END IF;
     END IF;
-    SELECT * INTO a FROM staff._wa_reply_to(c.id, NULL);
+    v_answers := staff._wa_to_answer(c.id);
+    SELECT * INTO a FROM staff._wa_reply_to(v_answers);
     RETURN jsonb_build_object(
              'id', c.id, 'name', c.profile_name, 'phone', c.phone_e164, 'companies', staff._wa_companies(c.phone_e164),
-             'botPaused', c.bot_paused, 'reachable', coalesce(a.phone, a.user_id) IS NOT NULL, 'unread', staff._wa_unread(c.id, c.read_at),
+             'botPaused', c.bot_paused, 'answersId', v_answers, 'reachable', coalesce(a.phone, a.user_id) IS NOT NULL, 'unread', staff._wa_unread(c.id, c.read_at),
              'replyUntil', CASE WHEN coalesce(a.phone, a.user_id) IS NOT NULL AND a.at > now() - interval '24 hours' THEN a.at + interval '24 hours' END)
            || (
       WITH picked AS (
@@ -949,15 +967,17 @@ CREATE FUNCTION staff._wa_company(p_phone text) RETURNS uuid
   $$;
 
 -- Queues an answer (the customer API sends it), switches the automatic answers off. What is read is said by
--- staff.wa_mark_read only: a message that came meanwhile stays unread. WhatsApp accepts it only within 24 h of the contact's last message: 'window_closed' otherwise.
-CREATE FUNCTION staff.wa_reply_once(p_token_hash text, p_event uuid, p_conversation uuid, p_text text) RETURNS jsonb
+-- staff.wa_mark_read only: a message that came meanwhile stays unread. p_answers = the incoming message it answers, of that
+-- conversation ('not_found' otherwise). WhatsApp accepts it only within 24 h of that message, and there must be an address left:
+-- 'window_closed' otherwise.
+CREATE FUNCTION staff.wa_reply_once(p_token_hash text, p_event uuid, p_conversation uuid, p_answers uuid, p_text text) RETURNS jsonb
   LANGUAGE plpgsql VOLATILE SECURITY DEFINER
   SET search_path = staff, pg_temp
   AS $$
   DECLARE
     v uuid := staff._require(p_token_hash, 'exploitation');
     v_text text := staff._clean_reason(p_text);
-    h text := staff._sha256(jsonb_build_object('conversation', p_conversation, 'text', p_text)::text);
+    h text := staff._sha256(jsonb_build_object('conversation', p_conversation, 'answers', p_answers, 'text', p_text)::text);
     r jsonb;
     c staff.wa_conversations;
     a record;
@@ -977,12 +997,15 @@ CREATE FUNCTION staff.wa_reply_once(p_token_hash text, p_event uuid, p_conversat
     IF NOT FOUND THEN
       RAISE EXCEPTION 'not_found';
     END IF;
-    SELECT * INTO a FROM staff._wa_reply_to(c.id, NULL);
-    IF (a.phone IS NULL AND a.user_id IS NULL) OR a.at IS NULL OR a.at <= now() - interval '24 hours' THEN
+    SELECT * INTO a FROM staff._wa_reply_to(p_answers);
+    IF a.at IS NULL OR NOT EXISTS (SELECT 1 FROM staff.wa_messages m WHERE m.id = p_answers AND m.conversation_id = c.id) THEN
+      RAISE EXCEPTION 'not_found';
+    END IF;
+    IF (a.phone IS NULL AND a.user_id IS NULL) OR a.at <= now() - interval '24 hours' THEN
       RAISE EXCEPTION 'window_closed';
     END IF;
-    INSERT INTO staff.wa_messages (conversation_id, direction, kind, body, status, staff_id, at, created_at)
-      VALUES (c.id, 'staff', 'text', v_text, 'queued', v, v_now, v_now) RETURNING id INTO v_id;
+    INSERT INTO staff.wa_messages (conversation_id, direction, kind, body, status, staff_id, at, created_at, answers_id)
+      VALUES (c.id, 'staff', 'text', v_text, 'queued', v, v_now, v_now, p_answers) RETURNING id INTO v_id;
     UPDATE staff.wa_conversations x SET bot_paused = true, last_message_at = greatest(x.last_message_at, v_now) WHERE x.id = c.id;
     PERFORM staff._audit('staff', v, 'wa.reply', staff._wa_company(c.phone_e164), c.id::text, 'réponse écrite dans la boîte WhatsApp',
                          NULL, jsonb_build_object('messageId', v_id), p_event);
@@ -1125,6 +1148,6 @@ GRANT EXECUTE ON FUNCTION staff.wa_list(text, text, integer) TO app_staff;
 GRANT EXECUTE ON FUNCTION staff.wa_thread(text, uuid, uuid) TO app_staff;
 GRANT EXECUTE ON FUNCTION staff.wa_mark_read(text, uuid, timestamptz) TO app_staff;
 GRANT EXECUTE ON FUNCTION staff.wa_media(text, uuid) TO app_staff;
-GRANT EXECUTE ON FUNCTION staff.wa_reply_once(text, uuid, uuid, text) TO app_staff;
+GRANT EXECUTE ON FUNCTION staff.wa_reply_once(text, uuid, uuid, uuid, text) TO app_staff;
 GRANT EXECUTE ON FUNCTION staff.wa_set_bot_once(text, uuid, uuid, boolean) TO app_staff;
 GRANT EXECUTE ON FUNCTION staff.wa_delete_once(text, uuid, uuid, text) TO app_staff;

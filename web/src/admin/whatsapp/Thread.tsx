@@ -230,7 +230,7 @@ export function Thread({ id }: { id: string }) {
         </li>,
       );
     }
-    lines.push(<Bubble key={m.id} message={m} conversation={id} open={until !== null} />);
+    lines.push(<Bubble key={m.id} message={m} conversation={id} answersId={until === null ? null : seen.answersId} />);
   }
 
   return (
@@ -281,7 +281,7 @@ export function Thread({ id }: { id: string }) {
           </button>
         )}
       </div>
-      <Composer conversation={id} phone={seen.phone} reachable={seen.reachable} until={until} />
+      <Composer conversation={id} answersId={seen.answersId} phone={seen.phone} reachable={seen.reachable} until={until} />
     </>
   );
 }

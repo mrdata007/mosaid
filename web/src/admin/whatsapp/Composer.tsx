@@ -10,7 +10,7 @@ import { useDraft } from './drafts';
 import { useT } from './i18n';
 import { digits } from './model';
 
-export function Composer({ conversation, phone, reachable, until }: { conversation: string; phone: string | null; reachable: boolean; until: string | null }) {
+export function Composer({ conversation, answersId, phone, reachable, until }: { conversation: string; answersId: string | null; phone: string | null; reachable: boolean; until: string | null }) {
   const t = useT();
   const admin = useTranslation('admin').t;
   const { api } = useAdminSession();
@@ -28,7 +28,7 @@ export function Composer({ conversation, phone, reachable, until }: { conversati
     el.style.blockSize = `${el.scrollHeight + 2}px`;
   }, [draft.text, until]);
 
-  if (until === null) {
+  if (until === null || answersId === null) {
     return (
       <div className="mo-wa-closed" role="region" aria-label={t('reply.label')}>
         <p>{t(reachable ? 'reply.closed' : 'reason.noAddress')}</p>
@@ -58,7 +58,7 @@ export function Composer({ conversation, phone, reachable, until }: { conversati
 
   const go = () => {
     if (!ready) return;
-    void submit(api, draft.text).then((ok) => ok && box.current?.focus());
+    void submit(api, answersId, draft.text).then((ok) => ok && box.current?.focus());
   };
   return (
     <form

@@ -15,6 +15,7 @@ import { parseInbox } from '../src/whatsapp/inbox-parse.js';
 import { INBOX_ALERTS_PER_DAY, makeInboxAlert, sendOutcomeOf } from '../src/whatsapp/inbox.js';
 import { CloudWhatsAppProvider, FakeWhatsAppProvider, WhatsAppProviderError, type SendTextRequest } from '../src/whatsapp/provider.js';
 import { registerWhatsAppWebhookRoutes, WHATSAPP_WEBHOOK_ROUTE } from '../src/whatsapp/webhook.js';
+import { adminApp, call, login, newStaff } from './admin-helpers.js';
 import { poolFor } from './helpers.js';
 
 const SECRET = 'wa-inbox-app-secret-0123456789abcdef';
@@ -113,7 +114,7 @@ const rows = (from: string | null, userId: string | null = null) =>
 const answer = async (conversation: string, body: string) =>
   (await t.asAdmin(async (q) => {
     await q('SET LOCAL ROLE app_staff');
-    return q<{ id: string }>(`SELECT staff.wa_reply_once($1, gen_random_uuid(), $2, $3) ->> 'messageId' AS id`, [staff, conversation, body]);
+    return q<{ id: string }>(`SELECT staff.wa_reply_once($1, gen_random_uuid(), $2, (staff.wa_thread($1, $2, NULL) ->> 'answersId')::uuid, $3) ->> 'messageId' AS id`, [staff, conversation, body]);
   }))[0]!.id;
 const setBot = (conversation: string, paused: boolean) =>
   t.asAdmin(async (q) => {
@@ -285,6 +286,33 @@ describe('receiving', () => {
     expect(provider.sentTexts[0]).toMatchObject({ body: 'Bien reçu' });
     expect(JSON.stringify(provider.sentTexts)).toContain(p2);
     expect(JSON.stringify(provider.sentTexts)).not.toMatch(new RegExp(`${p1}|${p4}|${b2}`));
+    await app.close();
+  });
+
+  it('two people in one conversation: the answer written on the admin site goes to who wrote the message it answers', async () => {
+    const { post, flush, provider, app } = await make();
+    const pool = poolFor(t);
+    const admin = await adminApp(pool);
+    const cookie = await login(admin.app, t, await newStaff(t, 'wa_two', 'exploitation', { temporary: false }));
+    const [p1, p2, p4, a, b] = [phone(), phone(), phone(), uid(), uid()];
+    const ago = (m: number) => String(Math.floor(Date.now() / 1000) - m * 60);
+    await post(hook([{ from: p1, from_user_id: a, timestamp: ago(10), ...text('Bonjour') }, { from: p2, from_user_id: a, timestamp: ago(8), ...text('Votre prix ?') }]));
+    await post(hook([{ from: p1, timestamp: ago(9), type: 'system', system: { type: 'user_changed_number', wa_id: p4, user_id: b } }]));
+    const [c] = await t.db.query<{ id: string }>(`SELECT conversation_id AS id FROM staff.wa_messages WHERE from_phone = $1`, [`+${p2}`]);
+    const url = `/admin/v1/whatsapp/conversations/${c!.id}`;
+    const seen = (await call(admin.app, 'GET', url, { cookie })).body as { answersId: string };
+    // the other person writes before the answer is sent
+    await post(hook([{ from: p4, from_user_id: b, timestamp: ago(5), ...text('Et moi ?') }]));
+    const now = (await call(admin.app, 'GET', url, { cookie })).body as { answersId: string; messages: { id: string; body: string }[] };
+    expect(now.messages.find((m) => m.id === now.answersId)!.body).toBe('Et moi ?');
+    const sent = await call(admin.app, 'POST', `${url}/reply`, { cookie, body: { clientEventId: randomUUID(), answersId: seen.answersId, text: 'Voici le prix' } });
+    expect(sent.status).toBe(200);
+    await flush();
+    expect(provider.sentTexts).toHaveLength(1);
+    expect(JSON.stringify(provider.sentTexts)).toContain(p2);
+    expect(JSON.stringify(provider.sentTexts)).not.toMatch(new RegExp(`${p1}|${p4}|${b}`));
+    await admin.app.close();
+    await pool.end();
     await app.close();
   });
 

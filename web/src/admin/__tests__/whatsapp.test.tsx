@@ -41,6 +41,8 @@ const thread = (messages: WaMessage[], over: Record<string, unknown> = {}) => ({
   companies: [],
   botPaused: false,
   unread: 0,
+  // as the server: the last incoming message that is not a reaction nor a change of number
+  answersId: messages.filter((m) => m.direction === 'in' && m.kind !== 'reaction' && m.body !== 'number_changed').at(-1)?.id ?? null,
   reachable: true,
   replyUntil: new Date(Date.now() + 20 * 3_600_000).toISOString(),
   older: false,
@@ -257,6 +259,27 @@ describe('conversation', () => {
     }
   });
 
+  it('an answer names the last incoming message on screen, and keeps it when the same send is asked again', async () => {
+    const [first, last, newer] = [msg({ body: 'Un' }), msg({ body: 'Deux' }), msg({ body: 'Trois' })];
+    const around = [first, last, ours({ body: 'Déjà' }), msg({ kind: 'reaction', body: '👍' }), msg({ kind: 'other', body: 'number_changed' })];
+    const { user, calls } = renderAdmin(
+      routes({
+        [`GET /whatsapp/conversations/${A}`]: [ok(thread(around)), ok(thread([...around, newer]))],
+        [`POST /whatsapp/conversations/${A}/reply`]: [fail(500, 'internal'), ok({ data: { conversationId: A, messageId: B } })],
+      }),
+      `/whatsapp/${A}`,
+    );
+    const bodies = () => calls.filter((c) => c.path.endsWith('/reply')).map((c) => c.body as { answersId: string; text: string });
+    await user.type(await box(), 'Bonjour');
+    await user.click(screen.getByRole('button', { name: 'Envoyer' }));
+    expect(await screen.findByText('Trois')).toBeInTheDocument();
+    await user.click(await screen.findByRole('button', { name: 'Envoyer' }));
+    await waitFor(async () => expect(await box()).toHaveValue(''));
+    await user.type(await box(), 'Suite');
+    await user.click(screen.getByRole('button', { name: 'Envoyer' }));
+    await waitFor(() => expect(bodies().map((b) => [b.text, b.answersId])).toEqual([['Bonjour', last.id], ['Bonjour', last.id], ['Suite', newer.id]]));
+  });
+
   it('not sent: the reason and « Renvoyer », one new message even on a double click; uncertain: said in words', async () => {
     const [bad, maybe] = [ours({ body: 'Raté', status: 'failed', errorCode: 'meta_131026' }), ours({ body: 'Peut-être', status: 'unknown' })];
     const { user, calls } = renderAdmin(
@@ -273,7 +296,7 @@ describe('conversation', () => {
     expect(await screen.findByText('Renvoyé plus bas.')).toBeInTheDocument();
     const sent = calls.filter((c) => c.path.endsWith('/reply'));
     expect(sent).toHaveLength(1);
-    expect(sent[0]!.body).toEqual({ clientEventId: expect.any(String), text: 'Raté' });
+    expect(sent[0]!.body).toEqual({ clientEventId: expect.any(String), answersId: expect.any(String), text: 'Raté' });
     expect(screen.getAllByRole('button', { name: 'Renvoyer' })).toHaveLength(1);
   });
 

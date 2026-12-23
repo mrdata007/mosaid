@@ -4,7 +4,7 @@
 //   GET  /admin/v1/whatsapp/conversations/:id?before=     exploitation   the contact and 50 messages
 //   GET  /admin/v1/whatsapp/messages/:id/file             exploitation   a photo, a PDF or a voice note
 //   POST /admin/v1/whatsapp/conversations/:id/read        exploitation   { upTo }
-//   POST /admin/v1/whatsapp/conversations/:id/reply       exploitation   { clientEventId, text }
+//   POST /admin/v1/whatsapp/conversations/:id/reply       exploitation   { clientEventId, answersId, text }
 //   POST /admin/v1/whatsapp/conversations/:id/bot         exploitation   { clientEventId, paused }
 //   POST /admin/v1/whatsapp/conversations/:id/delete      admin          { clientEventId, reason }
 // This program has no network and no WhatsApp access: an answer is QUEUED here and sent by the customer API. Every role
@@ -119,7 +119,7 @@ export function registerAdminWhatsAppRoutes(app: FastifyInstance, deps: AdminWha
   app.post<{ Params: { id: string } }>('/admin/v1/whatsapp/conversations/:id/reply', limit, async (req) => {
     const th = tokenHashOf(req);
     const b = parse(AdminWaReplyBody, req.body);
-    return AdminWaReplyAnswer.parse({ data: await json(th, 'staff.wa_reply_once($1, $2, $3, $4)', [b.clientEventId, idOf(req), b.text]) });
+    return AdminWaReplyAnswer.parse({ data: await json(th, 'staff.wa_reply_once($1, $2, $3, $4, $5)', [b.clientEventId, idOf(req), b.answersId, b.text]) });
   });
 
   app.post<{ Params: { id: string } }>('/admin/v1/whatsapp/conversations/:id/bot', limit, async (req) => {

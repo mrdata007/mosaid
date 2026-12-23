@@ -67,7 +67,7 @@ function Content({ m }: { m: WaMessage }) {
 }
 
 /** Not sent, or not sure: said beside a shape, with the way to send it again. */
-function Trouble({ m, conversation, open }: { m: WaMessage; conversation: string; open: boolean }) {
+function Trouble({ m, conversation, answersId }: { m: WaMessage; conversation: string; answersId: string | null }) {
   const t = useT();
   const admin = useTranslation('admin').t;
   const { api, canWrite } = useAdminSession();
@@ -82,11 +82,11 @@ function Trouble({ m, conversation, open }: { m: WaMessage; conversation: string
       {again.done ? (
         <span>{t('status.resent')}</span>
       ) : (
-        open &&
+        answersId !== null &&
         canWrite &&
         m.direction === 'staff' &&
         m.body !== null && (
-          <button type="button" className="o-btn o-btn--secondary mo-wa-tap" disabled={again.sending} onClick={() => void again.resend(api, m.body ?? '')}>
+          <button type="button" className="o-btn o-btn--secondary mo-wa-tap" disabled={again.sending} onClick={() => void again.resend(api, answersId, m.body ?? '')}>
             {again.sending ? t('reply.sending') : t('status.resend')}
           </button>
         )
@@ -95,7 +95,7 @@ function Trouble({ m, conversation, open }: { m: WaMessage; conversation: string
   );
 }
 
-export function Bubble({ message: m, conversation, open }: { message: WaMessage; conversation: string; open: boolean }) {
+export function Bubble({ message: m, conversation, answersId }: { message: WaMessage; conversation: string; /** what an answer sent now is for; null = no answer possible */ answersId: string | null }) {
   const t = useT();
   const dates = useDates();
   if (m.kind === 'other' && m.body === 'number_changed') {
@@ -122,7 +122,7 @@ export function Bubble({ message: m, conversation, open }: { message: WaMessage;
             </span>
           )}
         </p>
-        {trouble && <Trouble m={m} conversation={conversation} open={open} />}
+        {trouble && <Trouble m={m} conversation={conversation} answersId={answersId} />}
       </div>
     </li>
   );

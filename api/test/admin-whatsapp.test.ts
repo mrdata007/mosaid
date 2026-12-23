@@ -98,14 +98,17 @@ describe('the inbox', () => {
   });
 
   it('an answer is queued once; closed window 409; the longest text of WhatsApp fits; bot switch', async () => {
-    const { c } = await receive('+212600020003', null, 'Bonjour');
-    const body = { clientEventId: randomUUID(), text: 'Bonjour,\nvoici la réponse' };
+    const { c, m } = await receive('+212600020003', null, 'Bonjour');
+    expect((await thread(c)).answersId).toBe(m);
+    const body = { clientEventId: randomUUID(), answersId: m, text: 'Bonjour,\nvoici la réponse' };
     const first = await post(`/conversations/${c}/reply`, body, expl);
     expect(first.status).toBe(200);
     expect((await post(`/conversations/${c}/reply`, body, expl)).body).toEqual(first.body);
-    const long = await post(`/conversations/${c}/reply`, { clientEventId: randomUUID(), text: 'ش'.repeat(4096) }, expl);
+    const long = await post(`/conversations/${c}/reply`, { clientEventId: randomUUID(), answersId: m, text: 'ش'.repeat(4096) }, expl);
     expect(long.status).toBe(200);
-    for (const text of ['', ' \n ', 'x'.repeat(4097), 'a\u0000b']) expect((await post(`/conversations/${c}/reply`, { clientEventId: randomUUID(), text }, expl)).status).toBe(400);
+    for (const text of ['', ' \n ', 'x'.repeat(4097), 'a\u0000b']) expect((await post(`/conversations/${c}/reply`, { clientEventId: randomUUID(), answersId: m, text }, expl)).status).toBe(400);
+    expect((await post(`/conversations/${c}/reply`, { clientEventId: randomUUID(), text: 'à qui ?' }, expl)).status).toBe(400);
+    expect((await post(`/conversations/${c}/reply`, { clientEventId: randomUUID(), answersId: randomUUID(), text: 'à qui ?' }, expl)).status).toBe(404);
     const th = await thread(c);
     expect(th.botPaused).toBe(true);
     expect(th.messages.map((m) => [m.direction, m.status, m.staffName])).toEqual([
@@ -116,7 +119,7 @@ describe('the inbox', () => {
     expect((await post(`/conversations/${c}/bot`, { clientEventId: randomUUID(), paused: false }, expl)).body).toEqual({ data: { conversationId: c, paused: false } });
     expect((await thread(c)).botPaused).toBe(false);
     await t.db.query(`UPDATE staff.wa_messages SET at = now() - interval '25 hours' WHERE direction = 'in' AND conversation_id = $1`, [c]);
-    const closed = await post(`/conversations/${c}/reply`, { clientEventId: randomUUID(), text: 'trop tard' }, expl);
+    const closed = await post(`/conversations/${c}/reply`, { clientEventId: randomUUID(), answersId: m, text: 'trop tard' }, expl);
     expect([closed.status, closed.body]).toEqual([409, { code: 'window_closed' }]);
     expect((await thread(c)).replyUntil).toBeNull();
   });

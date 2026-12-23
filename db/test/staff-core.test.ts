@@ -132,7 +132,7 @@ describe('T1/T2: the role wall (catalog)', () => {
         'staff.wa_list(text,text,integer)',
         'staff.wa_mark_read(text,uuid,timestamp with time zone)',
         'staff.wa_media(text,uuid)',
-        'staff.wa_reply_once(text,uuid,uuid,text)',
+        'staff.wa_reply_once(text,uuid,uuid,uuid,text)',
         'staff.wa_set_bot_once(text,uuid,uuid,boolean)',
         'staff.wa_thread(text,uuid,uuid)',
         'staff.wa_unread(text)',
