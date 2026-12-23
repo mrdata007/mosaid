@@ -1,0 +1,588 @@
+// 1609: the WhatsApp inbox of the back office. Privileges, receiving (once, by number or WhatsApp ID, merges, caps, alerts),
+// files, answers (window, one send, statuses), reading, deletion, retention. Invented people and numbers only.
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { openPg, type Db } from '../src/db.js';
+import { createTestDb, type TestDb } from '../src/testing.js';
+import { seedInvoicing, type InvoicingCo } from './fixtures/invoicing.js';
+
+type Q = Db['query'];
+let t: TestDb;
+let co: InvoicingCo;
+let expl = '';
+let adm = '';
+let lect = '';
+
+const LINKED_ON = '+212600000901';
+const sha = (s: string) => createHash('sha256').update(s).digest('hex');
+
+const asRole = <T>(role: 'app_auth' | 'app_staff' | 'app_user', fn: (q: Q) => Promise<T>) =>
+  t.asAdmin(async (q) => {
+    await q(`SET LOCAL ROLE ${role}`);
+    return fn(q);
+  });
+const codeOf = async (p: Promise<unknown>): Promise<string> => {
+  try {
+    await p;
+    return 'ok';
+  } catch (e) {
+    return String((e as Error).message);
+  }
+};
+
+async function staffSession(name: string, role: string): Promise<string> {
+  const [u] = await t.db.query<{ id: string }>(`SELECT staff.create_staff($1, $2, $3, 'h', 's') AS id`, [`${name}@mosaid.test`, name, role]);
+  await t.db.query('UPDATE staff.staff_users SET pw_temporary = false WHERE id = $1', [u!.id]);
+  const th = sha(randomBytes(16).toString('hex'));
+  await t.db.query(`INSERT INTO staff.sessions (token_hash, staff_id, expires_at) VALUES ($1, $2, now() + interval '7 days')`, [th, u!.id]);
+  return th;
+}
+
+interface Received {
+  outcome: string;
+  conversation_id: string;
+  message_id: string;
+  alert: boolean;
+  known_customer: boolean;
+  bot_allowed: boolean;
+  media_pending: boolean;
+  phone: string | null;
+}
+interface Incoming {
+  id?: string;
+  phone?: string | null;
+  uid?: string | null;
+  name?: string | null;
+  kind?: string;
+  body?: string | null;
+  at?: string | null;
+  media?: string | null;
+  file?: string | null;
+  noBot?: boolean;
+}
+const receiveSql = `SELECT outcome, conversation_id::text, message_id::text, alert, known_customer, bot_allowed, media_pending, phone
+  FROM auth.wa_inbox_receive($1, $2, $3, $4, $5, $6, $7::timestamptz, $8, $9, $10)`;
+const params = (m: Incoming) => [
+  m.id ?? `wamid.${randomUUID()}`, m.phone ?? null, m.uid ?? null, m.name ?? null, m.kind ?? 'text',
+  m.body === undefined ? 'Bonjour' : m.body, m.at ?? null, m.media ?? null, m.file ?? null, m.noBot ?? false,
+];
+const receive = async (m: Incoming): Promise<Received> => (await asRole('app_auth', (q) => q<Received>(receiveSql, params(m))))[0]!;
+
+const conv = async (id: string) => (await t.db.query<Record<string, unknown>>('SELECT * FROM staff.wa_conversations WHERE id = $1', [id]))[0];
+const msgs = (id: string) =>
+  t.db.query<{ id: string; direction: string; kind: string; body: string | null; status: string | null; error_code: string | null }>(
+    'SELECT id, direction, kind, body, status, error_code FROM staff.wa_messages WHERE conversation_id = $1 ORDER BY created_at',
+    [id],
+  );
+const reply = (conversation: string, text: string, o: { event?: string; th?: string } = {}) =>
+  asRole('app_staff', (q) => q<{ r: { messageId: string; conversationId: string } }>('SELECT staff.wa_reply_once($1, $2, $3, $4) AS r', [o.th ?? expl, o.event ?? randomUUID(), conversation, text])).then((r) => r[0]!.r);
+const claim = () => asRole('app_auth', (q) => q<{ message_id: string; phone: string | null; wa_user_id: string | null; body: string }>('SELECT message_id::text, phone, wa_user_id, body FROM auth.wa_reply_claim()'));
+const done = (id: string, outcome: string, pid: string | null = null, error: string | null = null) =>
+  asRole('app_auth', (q) => q('SELECT auth.wa_send_done($1, $2, $3, $4)', [id, outcome, pid, error]));
+const status = (id: string | null, pid: string | null, s: string, error: string | null = null) =>
+  asRole('app_auth', (q) => q<{ r: boolean }>('SELECT auth.wa_status($1, $2, $3, $4) AS r', [id, pid, s, error])).then((r) => r[0]!.r);
+const statusOf = async (id: string) => (await t.db.query<{ status: string; error_code: string | null }>('SELECT status, error_code FROM staff.wa_messages WHERE id = $1', [id]))[0]!;
+const markRead = (c: string, upTo: string) => asRole('app_staff', (q) => q('SELECT staff.wa_mark_read($1, $2, $3::timestamptz)', [expl, c, upTo]));
+const unread = () => asRole('app_staff', (q) => q<{ n: number }>('SELECT staff.wa_unread($1) AS n', [expl])).then((r) => r[0]!.n);
+interface Thread {
+  id: string;
+  unread: number;
+  replyUntil: string | null;
+  botPaused: boolean;
+  older: boolean;
+  companies: { id: string; name: string }[];
+  messages: { id: string; createdAt: string; body: string | null; kind: string; media: { status: string; reason: string | null } | null }[];
+}
+const thread = (c: string, before: string | null = null) =>
+  asRole('app_staff', (q) => q<{ r: Thread }>('SELECT staff.wa_thread($1, $2, $3) AS r', [expl, c, before])).then((r) => r[0]!.r);
+
+let seq = 100;
+/** A new invented number. */
+const phone = () => `+2126000${String(++seq).padStart(5, '0')}`;
+const uid = () => `MA.${randomBytes(9).toString('hex')}`;
+
+beforeAll(async () => {
+  t = await createTestDb();
+  co = await seedInvoicing(t, 'co-wa-inbox');
+  expl = await staffSession('wa-expl', 'exploitation');
+  adm = await staffSession('wa-adm', 'admin');
+  lect = await staffSession('wa-lect', 'lecture');
+  await t.db.query('UPDATE public.companies SET capture_on = true WHERE id = $1', [co.co.companyId]);
+  await t.db.query(
+    `INSERT INTO public.whatsapp_sender_links (company_id, user_id, phone_e164, status, active, verified_by, verified_at)
+     VALUES ($1, $2, $3, 'verified', true, $2, now())`,
+    [co.co.companyId, co.co.userIds.owner, LINKED_ON],
+  );
+});
+
+afterAll(async () => {
+  await t.db.close();
+});
+
+describe('privileges', () => {
+  it('no role reads or writes the three tables', async () => {
+    const rows = await t.db.query<{ who: string; tbl: string; any: boolean }>(`
+      SELECT w.who, c.relname AS tbl, has_table_privilege(w.who, c.oid, 'SELECT,INSERT,UPDATE,DELETE,TRUNCATE,REFERENCES,TRIGGER') AS any
+        FROM pg_class c, (VALUES ('app_user'), ('app_auth'), ('app_staff'), ('app_portal'), ('app_mailer'), ('app_notice_importer')) w(who)
+       WHERE c.relnamespace = 'staff'::regnamespace AND c.relkind = 'r' AND c.relname LIKE 'wa\\_%'`);
+    expect(rows).toHaveLength(18);
+    expect(rows.filter((r) => r.any)).toEqual([]);
+    for (const role of ['app_auth', 'app_staff', 'app_user'] as const) {
+      expect(await codeOf(asRole(role, (q) => q('SELECT 1 FROM staff.wa_messages')))).toMatch(/permission denied/);
+    }
+  });
+
+  it('auth.wa_* for app_auth only, staff.wa_* for app_staff only, helpers and the purge for nobody, app_user nothing', async () => {
+    const rows = await t.db.query<{ fn: string; users: string[] | null; definer: boolean; pub: boolean }>(`
+      SELECT n.nspname || '.' || p.proname AS fn, p.prosecdef AS definer,
+             (SELECT array_agg(w.who ORDER BY w.who) FROM (VALUES ('app_user'), ('app_auth'), ('app_staff'), ('app_portal'), ('app_mailer')) w(who)
+               WHERE has_function_privilege(w.who, p.oid, 'EXECUTE')) AS users,
+             EXISTS (SELECT 1 FROM aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a WHERE a.grantee = 0) AS pub
+        FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+       WHERE (n.nspname = 'staff' AND p.proname ~ '^_?wa_') OR (n.nspname = 'auth' AND p.proname ~ '^wa_') OR p.proname = 'purge_wa_inbox'`);
+    const of = (who: string) => rows.filter((r) => r.users?.includes(who)).map((r) => r.fn).sort();
+    expect(of('app_auth')).toEqual(['auth.wa_bot_begin', 'auth.wa_identity_changed', 'auth.wa_inbox_receive', 'auth.wa_media_claim', 'auth.wa_media_fail', 'auth.wa_media_store', 'auth.wa_reply_claim', 'auth.wa_send_done', 'auth.wa_status']);
+    expect(of('app_staff')).toEqual(['staff.wa_delete_once', 'staff.wa_list', 'staff.wa_mark_read', 'staff.wa_media', 'staff.wa_reply_once', 'staff.wa_set_bot_once', 'staff.wa_thread', 'staff.wa_unread']);
+    expect([...of('app_user'), ...of('app_portal'), ...of('app_mailer')]).toEqual([]);
+    expect(rows.some((r) => r.pub)).toBe(false);
+    expect(rows.filter((r) => r.users && !r.definer)).toEqual([]);
+    expect(rows.find((r) => r.fn === 'app.purge_wa_inbox')!.users).toBeNull();
+  });
+
+  it('role lecture sees and does nothing; only admin deletes', async () => {
+    const c = (await receive({ phone: phone() })).conversation_id;
+    const calls: [string, unknown[]][] = [
+      ['SELECT staff.wa_unread($1)', []],
+      [`SELECT staff.wa_list($1, 'all', 1)`, []],
+      ['SELECT staff.wa_thread($1, $2, NULL)', [c]],
+      ['SELECT staff.wa_mark_read($1, $2, now())', [c]],
+      ['SELECT * FROM staff.wa_media($1, $2)', [c]],
+      [`SELECT staff.wa_reply_once($1, gen_random_uuid(), $2, 'Bonjour')`, [c]],
+      ['SELECT staff.wa_set_bot_once($1, gen_random_uuid(), $2, true)', [c]],
+      [`SELECT staff.wa_delete_once($1, gen_random_uuid(), $2, 'demande de la personne')`, [c]],
+    ];
+    for (const [sql, p] of calls) expect(await codeOf(asRole('app_staff', (q) => q(sql, [lect, ...p]))), sql).toBe('forbidden_role');
+    expect(await codeOf(asRole('app_staff', (q) => q(calls[7]![0], [expl, c])))).toBe('forbidden_role');
+  });
+});
+
+describe('receiving', () => {
+  it('the same message twice: one row, one alert, no second answer from the bot', async () => {
+    const m = { id: 'wamid.twice', phone: phone(), name: 'Contact Exemple', body: 'Bonjour, vos tarifs ?' };
+    const a = await receive(m);
+    expect(a).toMatchObject({ outcome: 'new', alert: true, known_customer: false, bot_allowed: true });
+    const b = await receive(m);
+    expect(b).toMatchObject({ outcome: 'duplicate', alert: false, bot_allowed: false, message_id: null });
+    expect(await msgs(a.conversation_id)).toHaveLength(1);
+  });
+
+  it('a sender known by ID only, then by both: one conversation with the phone', async () => {
+    const [p, u] = [phone(), uid()];
+    const byPhone = await receive({ phone: p, body: 'avec le numéro' });
+    const byId = await receive({ uid: u, body: 'sans numéro' });
+    expect(byId.outcome).toBe('new');
+    expect(byId.conversation_id).not.toBe(byPhone.conversation_id);
+    expect(await conv(byId.conversation_id)).toMatchObject({ phone_e164: null, wa_user_id: u });
+    const both = await receive({ phone: p, uid: u, body: 'les deux' });
+    expect(both.conversation_id).toBe(byPhone.conversation_id);
+    expect(await conv(byId.conversation_id)).toBeUndefined();
+    expect(await conv(both.conversation_id)).toMatchObject({ phone_e164: p, wa_user_id: u });
+    expect((await msgs(both.conversation_id)).map((x) => x.body)).toEqual(['avec le numéro', 'sans numéro', 'les deux']);
+  });
+
+  it('a phone that now belongs to another WhatsApp ID: two people are never mixed', async () => {
+    const [p, u1, u2] = [phone(), uid(), uid()];
+    const first = await receive({ phone: p, uid: u1, body: 'premier' });
+    const second = await receive({ phone: p, uid: u2, body: 'second' });
+    expect(second.conversation_id).not.toBe(first.conversation_id);
+    expect(await conv(first.conversation_id)).toMatchObject({ phone_e164: null, wa_user_id: u1 });
+    expect(await conv(second.conversation_id)).toMatchObject({ phone_e164: p, wa_user_id: u2 });
+    expect(await msgs(first.conversation_id)).toHaveLength(1);
+  });
+
+  it('what was unread before a merge is still unread after it', async () => {
+    const [p, u] = [phone(), uid()];
+    const a = await receive({ phone: p });
+    await markRead(a.conversation_id, new Date().toISOString());
+    await receive({ uid: u });
+    const c = await receive({ phone: p, uid: u });
+    expect((await thread(c.conversation_id)).unread).toBeGreaterThanOrEqual(2);
+  });
+
+  it('number change and ID change: the conversation follows, one line, no alert, not unread, the customer links untouched', async () => {
+    const [p1, p2, u1, u2] = [phone(), phone(), uid(), uid()];
+    const c = (await receive({ phone: p1, uid: u1 })).conversation_id;
+    const other = (await receive({ phone: p2, body: 'ancien fil' })).conversation_id;
+    await markRead(c, new Date().toISOString());
+    await markRead(other, new Date().toISOString());
+    const links = await t.db.query('SELECT * FROM public.whatsapp_sender_links ORDER BY phone_e164');
+    const change = (id: string, ...a: (string | null)[]) =>
+      asRole('app_auth', (q) => q<{ r: boolean }>('SELECT auth.wa_identity_changed($1, $2, $3, $4, $5, now()) AS r', [id, ...a])).then((r) => r[0]!.r);
+    expect(await change('wamid.sys.1', p1, null, p2, u1)).toBe(true);
+    expect(await change('wamid.sys.1', p1, null, p2, u1)).toBe(false);
+    const [row] = await t.db.query<{ id: string; phone_e164: string }>('SELECT id, phone_e164 FROM staff.wa_conversations WHERE wa_user_id = $1', [u1]);
+    expect(row!.phone_e164).toBe(p2);
+    expect((await msgs(row!.id)).map((m) => m.body)).toEqual(['Bonjour', 'ancien fil', 'number_changed']);
+    expect((await thread(row!.id)).unread).toBe(0);
+    expect(await change('wamid.sys.2', null, u1, null, u2)).toBe(true);
+    expect(await conv(row!.id)).toMatchObject({ wa_user_id: u2, phone_e164: p2 });
+    expect(await change('wamid.sys.3', phone(), uid(), phone(), uid())).toBe(false);
+    expect(await t.db.query('SELECT * FROM public.whatsapp_sender_links ORDER BY phone_e164')).toEqual(links);
+  });
+
+  it("a late change notice about a phone that is now someone else's never takes his conversation", async () => {
+    const [p, u] = [phone(), uid()];
+    const c = (await receive({ phone: p, uid: u })).conversation_id;
+    const [r] = await asRole('app_auth', (q) => q<{ r: boolean }>('SELECT auth.wa_identity_changed($1, $2, $3, $4, $5, now()) AS r', ['wamid.sys.late', p, uid(), phone(), uid()]));
+    expect(r!.r).toBe(false);
+    expect(await conv(c)).toMatchObject({ phone_e164: p, wa_user_id: u });
+  });
+
+  it('a photo or document of a linked customer: one line, no caption, no file name, no file; a voice note is kept', async () => {
+    const photo = await receive({ phone: LINKED_ON, kind: 'image', body: 'légende privée', media: 'mid-1', file: 'facture-privee.pdf' });
+    expect(photo).toMatchObject({ outcome: 'new', alert: false, known_customer: true, bot_allowed: false, media_pending: false, phone: LINKED_ON });
+    expect(await msgs(photo.conversation_id)).toMatchObject([{ kind: 'company_document', body: 'passed' }]);
+    expect(await t.db.query('SELECT 1 FROM staff.wa_media WHERE message_id = $1', [photo.message_id])).toEqual([]);
+    expect((await thread(photo.conversation_id)).unread).toBe(0);
+    await t.db.query('UPDATE public.companies SET capture_on = false WHERE id = $1', [co.co.companyId]);
+    const off = await receive({ phone: LINKED_ON, kind: 'document', body: 'x', media: 'mid-2', file: 'b.pdf' });
+    await t.db.query('UPDATE public.companies SET capture_on = true WHERE id = $1', [co.co.companyId]);
+    expect(off.alert).toBe(true);
+    expect((await msgs(off.conversation_id))[1]).toMatchObject({ kind: 'company_document', body: 'capture_off' });
+    const voice = await receive({ phone: LINKED_ON, kind: 'audio', body: null, media: 'mid-3' });
+    expect(voice.media_pending).toBe(true);
+    const th = await thread(off.conversation_id);
+    expect(th.unread).toBe(2);
+    expect(th.companies).toEqual([{ id: co.co.companyId, name: expect.any(String) }]);
+  });
+
+  it('a reaction is stored, and alerts nobody, moves nothing', async () => {
+    const p = phone();
+    const a = await receive({ phone: p, at: '2026-12-01T10:00:00Z' });
+    await markRead(a.conversation_id, new Date().toISOString());
+    const before = await conv(a.conversation_id);
+    const r = await receive({ phone: p, kind: 'reaction', body: '👍' });
+    expect(r).toMatchObject({ outcome: 'new', alert: false, bot_allowed: false });
+    const after = await conv(a.conversation_id);
+    expect([after!.last_message_at, after!.last_inbound_at]).toEqual([before!.last_message_at, before!.last_inbound_at]);
+    expect((await thread(a.conversation_id)).unread).toBe(0);
+  });
+
+  it("Meta's time, never later than now; a name without control or direction characters; unknown kinds become one line", async () => {
+    const f = await receive({ phone: phone(), at: '2099-01-01T00:00:00Z', name: '\u202eA\u0007da \u200f', kind: 'order', body: 'x' });
+    const [m] = await t.db.query<{ ok: boolean; kind: string; body: string | null }>('SELECT at <= clock_timestamp() AS ok, kind, body FROM staff.wa_messages WHERE id = $1', [f.message_id]);
+    expect(m).toEqual({ ok: true, kind: 'other', body: null });
+    expect((await conv(f.conversation_id))!.profile_name).toBe('Ada');
+    expect((await receive({ phone: 'abc', uid: 'nope' })).outcome).toBe('invalid');
+  });
+
+  it('caps: 300 incoming messages, and 20 files, per contact in 24 h', async () => {
+    const p = phone();
+    const c = (await receive({ phone: p })).conversation_id;
+    for (let i = 0; i < 21; i++) {
+      const r = await receive({ phone: p, kind: 'image', body: null, media: `m${i}` });
+      expect(r.media_pending, String(i)).toBe(i < 20);
+    }
+    expect(await t.db.query('SELECT f.status, f.reason, count(*)::int AS n FROM staff.wa_media f JOIN staff.wa_messages m ON m.id = f.message_id WHERE m.conversation_id = $1 GROUP BY 1, 2 ORDER BY 1', [c])).toEqual([
+      { status: 'pending', reason: null, n: 20 },
+      { status: 'refused', reason: 'limit', n: 1 },
+    ]);
+    await t.db.query(`INSERT INTO staff.wa_messages (conversation_id, direction, kind, body, at) SELECT $1, 'in', 'text', 'x', now() FROM generate_series(1, 278)`, [c]);
+    expect((await receive({ phone: p })).outcome).toBe('capped');
+    expect(await msgs(c)).toHaveLength(300);
+    await t.db.query('DELETE FROM staff.wa_conversations WHERE id = $1', [c]);
+  });
+
+  it('caps over all contacts: 300 files and 300 MB in 24 h, 2 GB in all', async () => {
+    const c = (await receive({ phone: phone() })).conversation_id;
+    const fill = async (n: number, bytes: number, age: string) => {
+      // the sizes only matter to the sums: the check on the real length is set aside inside this rolled-back transaction
+      return `ALTER TABLE staff.wa_media DROP CONSTRAINT IF EXISTS wa_media_check1, DROP CONSTRAINT IF EXISTS wa_media_bytes_check;
+        WITH m AS (INSERT INTO staff.wa_messages (conversation_id, direction, kind, at, created_at)
+                   SELECT '${c}', 'in', 'image', now(), now() - interval '${age}' FROM generate_series(1, ${n}) RETURNING id)
+        INSERT INTO staff.wa_media (message_id, status, mime, bytes, sha256, data)
+          SELECT id, 'stored', 'image/png', ${bytes}, repeat('a', 64), '\\x00' FROM m;`;
+    };
+    const tryWith = async (sql: string) => {
+      await t.db.exec('BEGIN');
+      try {
+        for (const part of sql.split(';').filter((x) => x.trim())) await t.db.query(part);
+        const [r] = await t.db.query<Received>(receiveSql, params({ phone: phone(), kind: 'image', body: null, media: 'm' }));
+        return r!.media_pending;
+      } finally {
+        await t.db.exec('ROLLBACK');
+      }
+    };
+    expect(await tryWith(await fill(10, 1000, '1 hour'))).toBe(true);
+    expect(await tryWith(await fill(300, 1000, '1 hour'))).toBe(false);
+    expect(await tryWith(await fill(1, 314_572_800, '1 hour'))).toBe(false);
+    expect(await tryWith(await fill(1, 314_572_800, '3 days'))).toBe(true);
+    expect(await tryWith(await fill(2, 1_073_741_824, '3 days'))).toBe(false);
+  });
+
+  it('alerts: the first message, not the burst after it, again after 2 minutes, again once read', async () => {
+    const p = phone();
+    const a = await receive({ phone: p });
+    const b = await receive({ phone: p });
+    expect([a.alert, b.alert]).toEqual([true, false]);
+    await t.db.query(`UPDATE staff.wa_conversations SET alerted_at = alerted_at - interval '121 seconds' WHERE id = $1`, [a.conversation_id]);
+    expect((await receive({ phone: p })).alert).toBe(true);
+    expect((await receive({ phone: p })).alert).toBe(false);
+    const shown = (await thread(a.conversation_id)).messages;
+    await markRead(a.conversation_id, shown.at(-1)!.createdAt);
+    expect((await receive({ phone: p })).alert).toBe(true);
+    expect((await receive({ phone: p })).alert).toBe(false);
+  });
+
+  it.skipIf(!process.env.TEST_DATABASE_URL)('two webhooks for one new sender at once: one conversation (PostgreSQL)', async () => {
+    const [x, y] = [await openPg(t.url!), await openPg(t.url!)];
+    try {
+      const [p, u] = [phone(), uid()];
+      const run = async (db: Db, m: Incoming) => {
+        await db.exec('BEGIN');
+        const r = await db.query<Received>(receiveSql, params(m));
+        await new Promise((ok) => setTimeout(ok, 50));
+        await db.exec('COMMIT');
+        return r[0]!;
+      };
+      const [a, b] = await Promise.all([run(x, { phone: p, uid: u }), run(y, { phone: p, uid: u })]);
+      expect(a.conversation_id).toBe(b.conversation_id);
+      expect([a.alert, b.alert].sort()).toEqual([false, true]);
+    } finally {
+      await x.close();
+      await y.close();
+    }
+  });
+});
+
+describe('files', () => {
+  const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from('image')]);
+  const claimFile = () => asRole('app_auth', (q) => q<{ message_id: string; provider_media_id: string; attempts: number }>('SELECT message_id::text, provider_media_id, attempts FROM auth.wa_media_claim()'));
+  const fail = (id: string, reason: string | null) => asRole('app_auth', (q) => q<{ r: string }>('SELECT auth.wa_media_fail($1, $2) AS r', [id, reason])).then((r) => r[0]!.r);
+
+  beforeAll(async () => {
+    await t.db.query(`UPDATE staff.wa_media SET status = 'failed', reason = 'gone' WHERE status = 'pending'`);
+  });
+
+  it('claimed once, stored with its bytes, read back by staff', async () => {
+    const m = await receive({ phone: phone(), kind: 'document', body: 'voici', media: 'mid-doc', file: 'devis/../\u202e2026.pdf' });
+    expect(await claimFile()).toEqual([{ message_id: m.message_id, provider_media_id: 'mid-doc', attempts: 1 }]);
+    expect(await claimFile()).toEqual([]);
+    const store = () => asRole('app_auth', (q) => q<{ r: string }>('SELECT auth.wa_media_store($1, $2, $3, $4) AS r', [m.message_id, 'image/png', sha('x'), PNG])).then((r) => r[0]!.r);
+    expect(await store()).toBe('stored');
+    expect(await store()).toBe('none');
+    const [f] = await asRole('app_staff', (q) => q<{ mime: string; data: Uint8Array }>('SELECT mime, data FROM staff.wa_media($1, $2)', [expl, m.message_id]));
+    expect(f!.mime).toBe('image/png');
+    expect(Buffer.from(f!.data).equals(PNG)).toBe(true);
+    const [row] = await t.db.query<{ file_name: string }>('SELECT file_name FROM staff.wa_media WHERE message_id = $1', [m.message_id]);
+    expect(row!.file_name).toBe('devis_.._2026.pdf');
+  });
+
+  it('a refusal closes it; an outage is tried 8 times at most, and never past 7 days', async () => {
+    const a = await receive({ phone: phone(), kind: 'image', media: 'v' });
+    await claimFile();
+    expect(await fail(a.message_id, 'virus')).toBe('refused');
+    const b = await receive({ phone: phone(), kind: 'audio', media: 'o' });
+    for (let i = 1; i <= 8; i++) {
+      await t.db.query(`UPDATE staff.wa_media SET next_attempt_at = now() - interval '1 second' WHERE message_id = $1`, [b.message_id]);
+      expect((await claimFile())[0]!.attempts).toBe(i);
+      expect(await fail(b.message_id, null)).toBe(i < 8 ? 'pending' : 'failed');
+    }
+    const c = await receive({ phone: phone(), kind: 'image', media: 'old' });
+    await t.db.query(`UPDATE staff.wa_messages SET created_at = now() - interval '7 days 1 minute' WHERE id = $1`, [c.message_id]);
+    expect(await claimFile()).toEqual([]);
+    expect(await t.db.query('SELECT status, reason FROM staff.wa_media WHERE message_id = ANY($1) ORDER BY reason', [[b.message_id, c.message_id]])).toEqual([
+      { status: 'failed', reason: 'gone' },
+      { status: 'failed', reason: 'unavailable' },
+    ]);
+  });
+});
+
+describe('answering', () => {
+  it('the 24 h window: open one second before, closed at exactly 24 h, for the answer and for the send', async () => {
+    const c = (await receive({ phone: phone() })).conversation_id;
+    const at = async (age: string) => {
+      await t.db.exec('BEGIN');
+      try {
+        await t.db.query(`UPDATE staff.wa_conversations SET last_inbound_at = now() - $2::interval WHERE id = $1`, [c, age]);
+        const [th] = await t.db.query<{ r: Thread }>('SELECT staff.wa_thread($1, $2, NULL) AS r', [expl, c]);
+        const code = await codeOf(t.db.query('SELECT staff.wa_reply_once($1, $2, $3, $4)', [expl, randomUUID(), c, 'Bonjour']));
+        return { open: th!.r.replyUntil !== null, code };
+      } finally {
+        await t.db.exec('ROLLBACK');
+      }
+    };
+    expect(await at('23 hours 59 minutes 59 seconds')).toEqual({ open: true, code: 'ok' });
+    expect(await at('24 hours')).toEqual({ open: false, code: 'window_closed' });
+    const r = await reply(c, 'Bonjour');
+    await t.db.query(`UPDATE staff.wa_conversations SET last_inbound_at = now() - interval '24 hours' WHERE id = $1`, [c]);
+    expect(await claim()).toEqual([]);
+    expect(await statusOf(r.messageId)).toEqual({ status: 'failed', error_code: 'window_closed' });
+  });
+
+  it('queues once (same event = same answer), switches the bot off, marks read; the journal holds ids only', async () => {
+    const p = phone();
+    const c = (await receive({ phone: p, name: 'Nom Exemple' })).conversation_id;
+    const event = randomUUID();
+    const a = await reply(c, '  Texte confidentiel  ', { event });
+    expect(await reply(c, '  Texte confidentiel  ', { event })).toEqual(a);
+    expect(await codeOf(reply(c, 'autre texte', { event }))).toBe('invalid_event');
+    expect(await msgs(c)).toMatchObject([{ direction: 'in' }, { direction: 'staff', body: 'Texte confidentiel', status: 'queued' }]);
+    expect(await conv(c)).toMatchObject({ bot_paused: true });
+    expect((await thread(c)).unread).toBe(0);
+    const journal = JSON.stringify([
+      await t.db.query('SELECT * FROM staff.audit_log WHERE client_event_id = $1', [event]),
+      await t.db.query('SELECT * FROM staff.admin_events WHERE client_event_id = $1', [event]),
+    ]);
+    expect(journal).toContain('wa.reply');
+    for (const secret of ['confidentiel', p, 'Nom Exemple']) expect(journal).not.toContain(secret);
+    for (const bad of ['', ' \n\u200b', 'x'.repeat(4097)]) expect(await codeOf(reply(c, bad))).toBe('invalid_input');
+    expect(await codeOf(reply(randomUUID(), 'Bonjour'))).toBe('not_found');
+    await done((await claim())[0]!.message_id, 'failed', null, 'meta_1');
+  });
+
+  it('claimed once, oldest first; a claim left for 2 minutes is unknown and never claimed again', async () => {
+    const [p, u] = [phone(), uid()];
+    const c1 = (await receive({ phone: p })).conversation_id;
+    const c2 = (await receive({ uid: u })).conversation_id;
+    const [a, b] = [await reply(c1, 'un'), await reply(c2, 'deux')];
+    expect(await claim()).toEqual([{ message_id: a.messageId, phone: p, wa_user_id: null, body: 'un' }]);
+    expect(await claim()).toEqual([{ message_id: b.messageId, phone: null, wa_user_id: u, body: 'deux' }]);
+    expect(await claim()).toEqual([]);
+    await t.db.query(`UPDATE staff.wa_messages SET claimed_at = now() - interval '121 seconds' WHERE id = $1`, [a.messageId]);
+    expect(await claim()).toEqual([]);
+    expect((await statusOf(a.messageId)).status).toBe('unknown');
+    expect((await statusOf(b.messageId)).status).toBe('sending');
+    await done(b.messageId, 'failed', null, 'meta_131026');
+    expect(await statusOf(b.messageId)).toEqual({ status: 'failed', error_code: 'meta_131026' });
+  });
+
+  it('a status never goes back; unknown becomes the truth; failed only while not delivered', async () => {
+    const c = (await receive({ phone: phone() })).conversation_id;
+    const send = async () => {
+      const r = await reply(c, 'Bonjour');
+      await claim();
+      return r.messageId;
+    };
+    const a = await send();
+    // Meta's status can come before the answer to our own request
+    expect(await status(a, 'wamid.out.a', 'delivered')).toBe(true);
+    await done(a, 'sent', 'wamid.out.a');
+    expect((await statusOf(a)).status).toBe('delivered');
+    expect(await status(null, 'wamid.out.a', 'sent')).toBe(false);
+    expect(await status(null, 'wamid.out.a', 'failed', 'meta_1')).toBe(false);
+    expect(await status(null, 'wamid.out.a', 'played')).toBe(true);
+    expect((await statusOf(a)).status).toBe('read');
+    expect(await status(null, 'wamid.out.a', 'delivered')).toBe(false);
+
+    const b = await send();
+    await done(b, 'unknown');
+    expect(await status(b, 'wamid.out.b', 'delivered')).toBe(true);
+    expect(await statusOf(b)).toEqual({ status: 'delivered', error_code: null });
+
+    const d = await send();
+    await done(d, 'sent', 'wamid.out.d');
+    expect(await status('not-a-uuid', 'wamid.out.d', 'failed', 'meta_131047')).toBe(true);
+    expect(await statusOf(d)).toEqual({ status: 'failed', error_code: 'meta_131047' });
+    expect(await status(d, null, 'sent')).toBe(false);
+    expect(await status(randomUUID(), 'wamid.nobody', 'read')).toBe(false);
+  });
+
+  it('the bot: its exact text is written first; silent when switched off, for a linked phone, after a deletion', async () => {
+    const p = phone();
+    const m = await receive({ id: 'wamid.bot.1', phone: p });
+    const begin = (trigger: string) => asRole('app_auth', (q) => q<{ message_id: string; phone: string }>('SELECT message_id::text, phone FROM auth.wa_bot_begin($1, $2)', [trigger, 'Menu\n[Tarifs]']));
+    const [b] = await begin('wamid.bot.1');
+    expect(b!.phone).toBe(p);
+    await done(b!.message_id, 'sent', 'wamid.bot.out');
+    expect((await msgs(m.conversation_id))[1]).toMatchObject({ direction: 'bot', body: 'Menu\n[Tarifs]', status: 'sent' });
+    const setBot = (paused: boolean) => asRole('app_staff', (q) => q('SELECT staff.wa_set_bot_once($1, $2, $3, $4)', [expl, randomUUID(), m.conversation_id, paused]));
+    await setBot(true);
+    expect(await begin('wamid.bot.1')).toEqual([]);
+    expect((await receive({ phone: p })).bot_allowed).toBe(false);
+    await setBot(false);
+    expect((await receive({ phone: p })).bot_allowed).toBe(true);
+    await receive({ id: 'wamid.bot.linked', phone: LINKED_ON });
+    expect(await begin('wamid.bot.linked')).toEqual([]);
+    expect(await begin('wamid.never')).toEqual([]);
+    expect((await receive({ phone: p, noBot: true })).bot_allowed).toBe(false);
+  });
+});
+
+describe('reading and deleting', () => {
+  it('a message that arrives while the page is open stays unread; the badge counts conversations', async () => {
+    const p = phone();
+    const n = await unread();
+    const c = (await receive({ phone: p })).conversation_id;
+    await receive({ phone: p });
+    expect(await unread()).toBe(n + 1);
+    const shown = (await thread(c)).messages.at(-1)!.createdAt;
+    await receive({ phone: p, body: 'entre-temps' });
+    await markRead(c, shown);
+    expect((await thread(c)).unread).toBe(1);
+    await markRead(c, '2020-01-01T00:00:00Z');
+    expect((await thread(c)).unread).toBe(1);
+    await markRead(c, (await thread(c)).messages.at(-1)!.createdAt);
+    expect(await unread()).toBe(n);
+  });
+
+  it('the list: last message first, filter, preview; the thread: 50 at a time, older ones on request', async () => {
+    const p = phone();
+    const c = (await receive({ phone: p, name: 'Liste Exemple' })).conversation_id;
+    await t.db.query(
+      `INSERT INTO staff.wa_messages (conversation_id, direction, kind, body, at) SELECT $1, 'in', 'text', 'n' || i, now() - interval '2 hours' + i * interval '1 minute' FROM generate_series(1, 70) i`,
+      [c],
+    );
+    const list = (filter: string) => asRole('app_staff', (q) => q<{ r: { total: number; rows: { id: string; unread: number; preview: { body: string } }[] } }>('SELECT staff.wa_list($1, $2, 1) AS r', [expl, filter])).then((r) => r[0]!.r);
+    const all = await list('all');
+    expect(all.rows[0]).toMatchObject({ id: c, name: 'Liste Exemple', unread: 71, preview: { body: 'Bonjour', direction: 'in', kind: 'text' } });
+    const one = await thread(c);
+    expect(one.messages).toHaveLength(50);
+    expect(one.older).toBe(true);
+    const two = await thread(c, one.messages[0]!.id);
+    expect(two.messages).toHaveLength(21);
+    expect(two.older).toBe(false);
+    expect(new Set([...one.messages, ...two.messages].map((m) => m.id)).size).toBe(71);
+    await markRead(c, one.messages.at(-1)!.createdAt);
+    await markRead(c, new Date().toISOString());
+    expect((await list('unread')).rows.some((r) => r.id === c)).toBe(false);
+  });
+
+  it('delete: messages, files and conversation are gone, the journal keeps the reason and ids', async () => {
+    const m = await receive({ phone: phone(), kind: 'image', media: 'x' });
+    const event = randomUUID();
+    const del = () => asRole('app_staff', (q) => q<{ r: unknown }>('SELECT staff.wa_delete_once($1, $2, $3, $4) AS r', [adm, event, m.conversation_id, 'demande de la personne']));
+    const first = await del();
+    expect(await del()).toEqual(first);
+    expect(await conv(m.conversation_id)).toBeUndefined();
+    expect(await msgs(m.conversation_id)).toEqual([]);
+    expect(await t.db.query('SELECT 1 FROM staff.wa_media WHERE message_id = $1', [m.message_id])).toEqual([]);
+    expect(await t.db.query('SELECT action, target, reason FROM staff.audit_log WHERE client_event_id = $1', [event])).toEqual([
+      { action: 'wa.delete', target: m.conversation_id, reason: 'demande de la personne' },
+    ]);
+  });
+});
+
+describe('keeping time', () => {
+  it('files 90 days, messages 12 months, then empty conversations; a dry run changes nothing', async () => {
+    const purge = (dry: boolean, now: string) => t.db.query<{ files: number; messages: number; conversations: number }>('SELECT files, messages, conversations FROM app.purge_wa_inbox($1, $2::timestamptz)', [dry, now]).then((r) => r[0]!);
+    await t.db.query('DELETE FROM staff.wa_conversations');
+    const age = async (id: string, iso: string) => t.db.query('UPDATE staff.wa_messages SET created_at = $2::timestamptz WHERE id = $1', [id, iso]);
+    const p = phone();
+    const file = await receive({ phone: p, kind: 'audio', media: 'x', file: 'a.ogg' });
+    await t.db.query(`UPDATE staff.wa_media SET status = 'stored', mime = 'audio/ogg', bytes = 3, sha256 = $2, data = '\\x010203' WHERE message_id = $1`, [file.message_id, sha('x')]);
+    const old = await receive({ phone: phone(), body: 'ancien' });
+    await age(file.message_id, '2026-06-01T00:00:00Z');
+    await age(old.message_id, '2025-06-01T00:00:00Z');
+    // 90 days to the second, 12 months to the second: still there
+    expect(await purge(true, '2026-06-01T00:00:00Z')).toEqual({ files: 0, messages: 0, conversations: 0 });
+    expect(await purge(true, '2026-08-30T00:00:01Z')).toEqual({ files: 1, messages: 1, conversations: 1 });
+    expect(await msgs(old.conversation_id)).toHaveLength(1);
+    expect(await purge(false, '2026-08-30T00:00:01Z')).toEqual({ files: 1, messages: 1, conversations: 1 });
+    expect(await conv(old.conversation_id)).toBeUndefined();
+    expect(await t.db.query('SELECT status, data, file_name FROM staff.wa_media WHERE message_id = $1', [file.message_id])).toEqual([{ status: 'expired', data: null, file_name: null }]);
+    expect((await thread(file.conversation_id)).messages[0]!.media).toMatchObject({ status: 'expired' });
+    expect(await purge(false, '2027-06-01T00:00:01Z')).toEqual({ files: 0, messages: 1, conversations: 1 });
+    expect(await codeOf(asRole('app_auth', (q) => q('SELECT * FROM app.purge_wa_inbox(true, now())')))).toMatch(/permission denied/);
+  });
+});
