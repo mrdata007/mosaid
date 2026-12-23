@@ -8,6 +8,8 @@ const LE360 = 'Facturation électronique : une réforme progressive pour plus de
 const PMP = 'مدونة التجارة وفق آخر تعديلات القانون رقم 71.24 (code de commerce consolidé, version arabe, février 2026, art. 295) — Présidence du ministère public — https://www.pmp.ma/wp-content/uploads/2025/09/%D9%85%D8%AF%D9%88%D9%86%D8%A9-%D8%A7%D9%84%D8%AA%D8%AC%D8%A7%D8%B1%D8%A9-%D9%86%D8%B3%D8%AE%D8%A9-%D9%86%D9%87%D8%A7%D8%A6%D9%8A%D8%A9-2.pdf — consulté le 2026-11-27';
 const AUJ ='Chèques sans provision : un nouveau traitement judiciaire en vigueur (loi n° 71-24) — Aujourd’hui le Maroc — https://aujourdhui.ma/actualite/cheques-sans-provision-un-nouveau-traitement-judiciaire-en-vigueur — consulté le 2026-11-27';
 const MATIN = 'Chèques en bois : la loi portant assouplissements entre en vigueur — Le Matin — https://lematin.ma/nation/cheques-en-bois-la-loi-portant-assouplissements-entre-en-vigueur/327911 — consulté le 2026-11-27';
+const LF27 = 'Loi de finances n° 60-26 pour l’année budgétaire 2027, Bulletin officiel n° 7568 bis du 11 décembre 2026, page 9549 (en arabe) — Secrétariat général du gouvernement — https://www.sgg.gov.ma/BO/AR/3111/2026/BO_7568-bis_Ar.pdf — consulté le 2026-12-23';
+const MATINEFACT = 'Facturation électronique au Maroc : la plateforme de la DGI est prête, le décret d’application attendu (10 décembre 2026) — Le Matin — https://lematin.ma/economie/facturation-electronique-au-maroc-la-plateforme-de-la-dgi-est-prete/380274 — consulté le 2026-12-23';
 
 export default [
   {
@@ -136,9 +138,10 @@ export default [
   {
     slug: 'facturation-electronique-maroc',
     title: 'Facturation électronique au Maroc : où en est-on ?',
-    description: 'Facturation électronique au Maroc en 2026 : base légale, annonces officielles rapportées, décret attendu et préparation pour une PME.',
+    description: 'Facturation électronique au Maroc en 2026 et 2027 : le nouveau texte de loi, le décret attendu et comment préparer votre PME.',
+    modified: '2026-12-23',
     h1: 'Facturation électronique au Maroc : ce qui est officiel et comment se préparer',
-    lead: 'Beaucoup de calendriers circulent. Cet article sépare ce que dit la loi, ce qui a été annoncé et ce qui reste inconnu à la date de rédaction, le 27 novembre 2026.',
+    lead: 'Beaucoup de calendriers circulent. Cet article sépare ce que dit la loi, ce qui a été annoncé et ce qui reste inconnu au 23 décembre 2026.',
     crumb: 'Facturation électronique',
     card: ['Facturation électronique', 'Ce que dit la loi, ce qui est annoncé et les préparatifs utiles dès maintenant.'],
     keywords: [
@@ -152,18 +155,19 @@ export default [
     sections: [
       {
         id: 'officiel', h2: 'Ce qui est inscrit dans la loi', toc: 'La loi',
-        body: `<p>L’article 145, paragraphe IX, du code général des impôts prévoit que les contribuables soumis à l’impôt sur les sociétés, à l’impôt sur le revenu professionnel au régime du résultat net réel ou simplifié, ainsi que les assujettis à la TVA, doivent se doter d’un <strong>système informatique de facturation</strong> répondant aux critères techniques déterminés par l’administration. Les modalités d’application sont fixées par voie réglementaire, selon les activités de chaque secteur.</p>
-<p>Le principe figure donc dans le code. Les dates, les formats et les seuils qui rendraient la facturation électronique obligatoire au Maroc pour une catégorie donnée dépendent des textes d’application. Les personnes sous contribution professionnelle unique ou auto-entrepreneur sont exclues de l’article, hormis l’adresse électronique.</p>`,
+        body: `<p>La loi de finances 2027 (loi n° 60-26, Bulletin officiel n° 7568 bis du 11 décembre 2026) a réécrit le paragraphe IX de l’article 145 du code général des impôts. À partir du 1er janvier 2027, ce paragraphe dit en substance :</p>
+<ul><li>les contribuables soumis à l’impôt sur les sociétés, à l’impôt sur le revenu professionnel au régime du résultat net réel ou simplifié, ainsi que les assujettis à la TVA, qu’ils soient fournisseurs ou clients, <strong>peuvent</strong> utiliser un système de facturation électronique répondant aux critères techniques fixés par l’administration, pour émettre, envoyer et recevoir des factures électroniques et déclarer les événements qui les suivent ;</li><li>ce système s’applique <strong>progressivement</strong> à ceux dont le chiffre d’affaires du dernier exercice clos dépasse un montant fixé par un texte réglementaire ;</li><li>ce critère de chiffre d’affaires ne s’applique pas aux <strong>fournisseurs de l’État</strong>, des collectivités territoriales, des établissements publics et des autres personnes de droit public soumises aux textes sur les marchés publics : ces fournisseurs peuvent émettre leurs factures par ce système, dans les conditions prévues par ces textes ;</li><li>un texte réglementaire fixe les modalités d’application.</li></ul>
+<p>L’ancienne rédaction demandait aux entreprises de se doter d’un système informatique de facturation, sans texte d’application publié à notre connaissance. La nouvelle pose le cadre, mais ne donne ni date de démarrage, ni montant, ni format de fichier. Les dates, les formats et les seuils qui rendraient la facturation électronique obligatoire au Maroc pour une catégorie donnée dépendent des textes d’application. Les personnes sous contribution professionnelle unique ou auto-entrepreneur sont exclues de l’article, hormis l’adresse électronique.</p>`,
       },
       {
         id: 'annonces', h2: 'Ce qui a été annoncé en 2026', toc: 'Annonces',
         body: `<p>Ce qui suit vient de la presse, pas d’un texte officiel. Selon Le360 (20 avril 2026, reprenant Assabah) et Challenge (1er juin 2026), le directeur général des impôts a annoncé un lancement dans le courant de 2026, de manière progressive. Les points rapportés sont les suivants :</p>
 <ul><li>une première étape de facturation électronique B2B au Maroc, entre entreprises ; les ventes aux particuliers ne seraient pas concernées dans un premier temps ;</li><li>un modèle de validation préalable, où la facture passe par l’administration avant d’atteindre le client ;</li><li>un service en ligne gratuit destiné aux petites structures, et des interfaces pour les entreprises équipées d’un logiciel de gestion ;</li><li>un projet de décret transmis au Secrétariat général du gouvernement.</li></ul>
-<p>Un article publié le 1er juin 2026 précisait que le décret d’application n’était pas encore paru.</p>`,
+<p>Le 10 décembre 2026, Le Matin a rapporté les propos du dirigeant de X-Hub, entreprise qui participe au projet : la plateforme de la DGI serait prête et sa mise en service attendrait le décret d’application, sans date annoncée.</p>`,
       },
       {
         id: 'inconnu', h2: 'Ce qu’il ne faut pas tenir pour acquis', toc: 'Incertitudes',
-        body: `<p>Au 27 novembre 2026, nos recherches n’ont pas permis de trouver le décret publié au Bulletin officiel. Cela ne prouve pas qu’aucun texte n’a paru : vérifiez avant de vous engager. Les calendriers par taille d’entreprise, les seuils, les formats et les amendes que l’on lit sur différents sites ne concordent pas entre eux ; nous ne les reprenons pas.</p>
+        body: `<p>Au 23 décembre 2026, nous n’avons pas trouvé le décret : il ne figure pas dans les Bulletins officiels n° 7568 bis, 7569 et 7570, parus les 11, 14 et 17 décembre. Un texte peut paraître à tout moment : vérifiez avant de vous engager. Les calendriers par taille d’entreprise, les seuils, les formats et les amendes que l’on lit sur différents sites ne concordent pas entre eux ; nous ne les reprenons pas.</p>
 <h3>Où suivre le sujet</h3>
 <ul><li>le portail de la Direction générale des impôts ;</li><li>le Bulletin officiel, pour le décret sur la facturation électronique au Maroc et ses arrêtés ;</li><li>votre comptable ou votre fédération professionnelle.</li></ul>
 <p>Pour chaque information, notez la source, la date et le statut : loi, texte publié, annonce ou commentaire.</p>`,
@@ -189,11 +193,12 @@ export default [
       },
     ],
     faq: [
-      ['Mon entreprise est-elle déjà tenue de transmettre ses factures à l’administration ?', 'Nous n’avons pas trouvé de texte d’application publié à la date de rédaction. La situation peut changer vite : confirmez-la auprès de la DGI ou de votre comptable.'],
+      ['Mon entreprise est-elle déjà tenue de transmettre ses factures à l’administration ?', 'Au 23 décembre 2026, nous n’avons pas trouvé de texte d’application publié. La loi prévoit une application progressive, selon un chiffre d’affaires qui reste à fixer. La situation peut changer vite : confirmez-la auprès de la DGI ou de votre comptable.'],
+      ['Je vends à l’État ou à une commune : suis-je concerné même si je suis petit ?', 'Le critère de chiffre d’affaires ne s’applique pas aux fournisseurs de l’État, des collectivités territoriales et des établissements publics. La loi leur permet d’émettre leurs factures par ce système, selon les textes sur les marchés publics. Les détails attendent les textes d’application.'],
       ['Faut-il changer de logiciel tout de suite ?', 'Pas pour une date annoncée sans texte. En revanche, abandonnez les factures faites à la main dans des fichiers séparés si elles empêchent une numérotation fiable et des fiches complètes.'],
     ],
     related: ['mentions-facture-maroc', 'choisir-erp-pme', 'tva-maroc-preparer-declaration'],
-    sources: [CGI, CHALLENGE, LE360],
+    sources: [LF27, CGI, MATINEFACT, CHALLENGE, LE360],
   },
   {
     slug: 'delais-paiement-relance-impayes',
