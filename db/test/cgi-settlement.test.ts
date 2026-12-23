@@ -234,6 +234,70 @@ it('withholds the VAT of a works supplier in 2027 when the certificate is 100 da
   expect(await settle('LISTED_SERVICE', '2027-03-13', '2027-06-01', 1200000, 200000)).toMatchObject({ ras_bp: 7500, ras: 150000, arf_valid: true });
 });
 
+it('does not count a documented bank deposit as cash from 1 January 2027 (1613)', async () => {
+  const settle = async (paid: string, fiscal: object, used = { cash_today: 0, cash_month: 0 }, direction = 'out') => {
+    const [row] = await admin<{ r: { eligible: number; recovered: number; lost: number; reintegration_ht: number; cash_counted: boolean } }>(
+      `SELECT app._cgi_settlement(jsonb_build_array(jsonb_build_object('gross',600000,'vat',100000,'rate_bp',2000)),
+         jsonb_build_object('direction',$1::text,'method','cash','operation','GOODS','buyer_kind','PRIVATE_ASSUJETTI',
+           'seller_kind','PRIVATE_ASSUJETTI','paid_on',$2::text) || $3::jsonb, $4::jsonb, 600000) AS r`,
+      [direction, paid, JSON.stringify(fiscal), JSON.stringify(used)],
+    );
+    return row!.r;
+  };
+  const deposit = { cash_exception: 'DEPOT_BANCAIRE_JUSTIFIE', exception_reference: 'Dép-3' };
+  const agri = { cash_exception: 'RAW_AGRI', exception_reference: 'PV-7' };
+  const counted = { eligible: 500000, recovered: 83333, lost: 16667, reintegration_ht: 83333, cash_counted: true };
+  const spared = { eligible: 600000, recovered: 100000, lost: 0, reintegration_ht: 0, cash_counted: false };
+
+  expect(await settle('2026-12-31', deposit)).toMatchObject(counted);
+  expect(await settle('2027-01-01', deposit)).toMatchObject(spared);
+  // The ceilings already used up by other payments change nothing for the deposit.
+  expect(await settle('2027-01-01', deposit, { cash_today: 500000, cash_month: 5000000 })).toMatchObject(spared);
+  expect(await settle('2026-12-31', deposit, { cash_today: 500000, cash_month: 5000000 })).toMatchObject({ eligible: 0, recovered: 0, lost: 100000 });
+  // Without its reference, or with another reason, it is ordinary cash.
+  expect(await settle('2027-01-01', { ...deposit, exception_reference: ' ' })).toMatchObject(counted);
+  expect(await settle('2027-01-01', { cash_exception: 'DEPOT_BANCAIRE_JUSTIFIE' })).toMatchObject(counted);
+  expect(await settle('2027-01-01', { cash_exception: 'RETURNED_CHECK', exception_reference: 'Ch-12' })).toMatchObject(counted);
+  expect(await settle('2027-01-01', {})).toMatchObject(counted);
+  // Raw agricultural products: as before, on both sides of the date.
+  for (const paid of ['2026-12-31', '2027-01-01']) {
+    expect(await settle(paid, agri)).toMatchObject(spared);
+    expect(await settle(paid, { ...agri, exception_reference: '' })).toMatchObject(counted);
+  }
+});
+
+it('leaves the whole ceiling to a cash payment made the same day as a documented deposit (1613)', async () => {
+  const deposit = { cash_exception: 'DEPOT_BANCAIRE_JUSTIFIE', exception_reference: 'Dép-3' };
+  await db.db.exec("SET test.cgi_filing_day='2027-01-20'");
+  try {
+    const { c, box } = await company();
+    const pay = async (day: string, fiscal: object, gross = 600000, vat = 100000) =>
+      fact(await record(c, 'out', await bill(c, 'GOODS', gross, vat), gross, fiscal, box, randomUUID(), day));
+    // 2026: the deposit loses the part above 5 000 DH and uses up the day.
+    expect(await pay('2026-12-31', deposit)).toMatchObject({ recovered: 83333, lost: 16667 });
+    expect(await pay('2026-12-31', {}, 120000, 20000)).toMatchObject({ recovered: 0, lost: 20000 });
+    // 2027: it loses nothing, and cash of the same day still has its own 5 000 DH.
+    expect(await pay('2027-01-04', deposit)).toMatchObject({ recovered: 100000, lost: 0, reintegration_ht: 0 });
+    expect(await pay('2027-01-04', {}, 360000, 60000)).toMatchObject({ recovered: 60000, lost: 0 });
+    // Order does not matter: a deposit after cash of 3 600 DH; the next cash has the 1 400 DH that are left.
+    expect(await pay('2027-01-04', deposit)).toMatchObject({ recovered: 100000, lost: 0 });
+    expect(await pay('2027-01-04', {}, 360000, 60000)).toMatchObject({ recovered: 23333, lost: 36667 });
+    // Without its reference the deposit is cash and uses the day.
+    expect(await pay('2027-01-05', { cash_exception: 'DEPOT_BANCAIRE_JUSTIFIE' })).toMatchObject({ recovered: 83333, lost: 16667 });
+    expect(await pay('2027-01-05', {}, 120000, 20000)).toMatchObject({ recovered: 0, lost: 20000 });
+    // The month: 14 400 DH of cash so far (3 600 + 3 600 + 6 000 + 1 200), the two deposits are not in it.
+    const [month] = await admin<{ used: number }>(
+      `SELECT sum((fiscal_evidence->>'gross')::int)::int AS used FROM payment_allocations
+        WHERE company_id=$1 AND (fiscal_evidence->>'cash_counted')::boolean AND fiscal_evidence->'terms'->>'paid_on' >= '2027-01-01'`,
+      [c.co.companyId],
+    );
+    expect(month).toEqual({ used: 1440000 });
+    await expectLedgerClean(db, c.as('owner'));
+  } finally {
+    await db.db.exec('RESET test.cgi_filing_day');
+  }
+});
+
 it.skipIf(!process.env.TEST_DATABASE_URL)('serializes two cash settlements on separate invoices for the same supplier', async () => {
   const { c, box } = await company();
   const docs = [await bill(c, 'GOODS', 360000, 60000), await bill(c, 'GOODS', 360000, 60000)];

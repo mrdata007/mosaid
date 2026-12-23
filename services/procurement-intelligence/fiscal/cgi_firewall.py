@@ -232,8 +232,11 @@ def _line_splits(tx, h, pay, eligible, logs, profile):
 def counts_toward_cash_cap(tx: Transaction, profile: FiscalProfile) -> bool:
     if tx.payment_method != "ESPECES" or tx.direction != "PURCHASE" or tx.document_type != "Invoice":
         return False
-    agricultural_exception = tx.cash_exception == "RAW_AGRI" and bool((tx.exception_document or "").strip())
-    return not (profile.mode == "PUBLISHED" and agricultural_exception)
+    documented = bool((tx.exception_document or "").strip())
+    spared = tx.cash_exception == "RAW_AGRI" or (
+        tx.cash_exception == "DEPOT_BANCAIRE_JUSTIFIE" and tx.payment_date >= profile.cash_deposit_from
+    )
+    return not (profile.mode == "PUBLISHED" and documented and spared)
 
 
 @exact_arithmetic

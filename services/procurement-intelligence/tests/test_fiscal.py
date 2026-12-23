@@ -152,6 +152,32 @@ def test_published_eligibility_and_documented_agriculture():
     assert evaluate_transaction(agri, profile=PUBLISHED).recoverable_tva == 1000
 
 
+@pytest.mark.parametrize(
+    ("paid", "exception", "document", "excess_ht"),
+    [
+        (date(2026, 12, 31), "DEPOT_BANCAIRE_JUSTIFIE", "Dép-3", "833.33"),
+        (date(2027, 1, 1), "DEPOT_BANCAIRE_JUSTIFIE", "Dép-3", "0"),
+        (date(2027, 1, 1), "DEPOT_BANCAIRE_JUSTIFIE", " ", "833.33"),
+        (date(2027, 1, 1), "RETURNED_CHECK", "Ch-12", "833.33"),
+        (date(2026, 12, 31), "RAW_AGRI", "PV-7", "0"),
+        (date(2027, 1, 1), "RAW_AGRI", "PV-7", "0"),
+    ],
+)
+def test_documented_bank_deposit_is_not_cash_from_2027(paid, exception, document, excess_ht):
+    tx = transaction(
+        fiscal_mode="PUBLISHED",
+        payment_method="ESPECES",
+        payment_date=paid,
+        cash_exception=exception,
+        exception_document=document,
+    )
+    r = evaluate_transaction(tx, profile=PUBLISHED)
+    assert r.status == "ACCEPTED"
+    assert r.non_deductible_charge_ht_art_11 == D(excess_ht)
+    assert r.recoverable_tva == D("1000") - r.lost_tva_art_106
+    assert (r.lost_tva_art_106 == 0) == (D(excess_ht) == 0)
+
+
 @pytest.mark.parametrize("profile", [BRIEF, PUBLISHED])
 def test_182_day_march_september_arf_expires_on_calendar_anniversary(profile):
     issued, pay = date(2026, 3, 4), date(2026, 9, 2)

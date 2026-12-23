@@ -57,6 +57,8 @@ class FiscalProfile(Model):
     # Finance law 2027 (60-26), art. 7: CGI art. 117-IV, certificates issued from this date.
     arf_days: int = Field(90, gt=0)
     arf_days_from: date = date(2027, 1, 1)
+    # Same law: CGI arts. 11-II and 106-II accept a documented bank deposit for payments from this date.
+    cash_deposit_from: date = date(2027, 1, 1)
     ras_partial_rate: Rate = Decimal("0.75")
     ras_full_rate: Rate = Decimal("1")
     corporate_thresholds: tuple[CorporateThreshold, ...] = (

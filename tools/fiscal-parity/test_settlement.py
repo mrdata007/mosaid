@@ -93,6 +93,21 @@ def cases():
             traders=traders,
             gross=17,
         )
+    # Finance law 2027: a documented bank deposit is not cash for payments from 2027-01-01.
+    for paid, reason, evidence, used in product(
+        [date(2026, 12, 31), date(2027, 1, 1)],
+        [None, "RAW_AGRI", "RETURNED_CHECK", "DEPOT_BANCAIRE_JUSTIFIE"],
+        [None, "D-3"],
+        [(0, 0), (499999, 4999999), (500000, 5000000)],
+    ):
+        yield dict(
+            paid=paid,
+            method="ESPECES",
+            exception=reason,
+            evidence=evidence,
+            cash_day=used[0],
+            cash_month=used[1],
+        )
     rng = Random(117193)
     for _ in range(160):
         lines = [(rng.randint(1000, 90000), rate) for rate in [0, 10, 20, 10, 20]]
