@@ -111,6 +111,8 @@ export const REFUSALS = [
   'refund_before_credit',
   'refund_linked',
   'refund_matched',
+  // 1607: a payment or an expense still matched to a bank statement line cannot be cancelled
+  'bank_matched',
 ] as const;
 export type Refusal = (typeof REFUSALS)[number];
 
@@ -131,7 +133,7 @@ export function refusalOf(e: unknown): Refusal {
  * already_decided, and invalid_event (the same id already carries another content: it may have been
  * written — never renewed, the screen asks to reload and check).
  */
-export const NOTHING_WRITTEN: readonly Refusal[] = ['cash_default_required', 'insufficient_cash', 'over_allocated', 'seller_cash_art_193', 'backdated_settlement', 'last_closed_turnover_ht_required', 'ras_certificate_required', 'net_settlement_mismatch', 'partner_mismatch', 'invalid_transition', 'invalid_date', 'cheque_future_date', 'invalid_amount', 'not_found', 'forbidden', 'invalid_input', 'check_required', 'empty_document', 'batch_required', 'supplier_return_link_required', 'supplier_return_link_invalid', 'supplier_return_posting_unavailable', 'supplier_discount_original_required', 'supplier_discount_account_unavailable', 'supplier_discount_stock_return', 'duplicate_document', 'issued_paper_managed', 'category_not_on_lcn', 'instrument_unavailable', 'expense_category_account_required', 'account_not_postable', 'period_locked', 'year_closed', 'rule_missing', 'project_closed', 'refund_above_credit', 'refund_before_credit', 'refund_linked', 'refund_matched'];
+export const NOTHING_WRITTEN: readonly Refusal[] = ['cash_default_required', 'insufficient_cash', 'over_allocated', 'seller_cash_art_193', 'backdated_settlement', 'last_closed_turnover_ht_required', 'ras_certificate_required', 'net_settlement_mismatch', 'partner_mismatch', 'invalid_transition', 'invalid_date', 'cheque_future_date', 'invalid_amount', 'not_found', 'forbidden', 'invalid_input', 'check_required', 'empty_document', 'batch_required', 'supplier_return_link_required', 'supplier_return_link_invalid', 'supplier_return_posting_unavailable', 'supplier_discount_original_required', 'supplier_discount_account_unavailable', 'supplier_discount_stock_return', 'duplicate_document', 'issued_paper_managed', 'category_not_on_lcn', 'instrument_unavailable', 'expense_category_account_required', 'account_not_postable', 'period_locked', 'year_closed', 'rule_missing', 'project_closed', 'refund_above_credit', 'refund_before_credit', 'refund_linked', 'refund_matched', 'bank_matched'];
 
 /**
  * One money write per dialog: the event id made when the dialog opens; kept after a network failure or a

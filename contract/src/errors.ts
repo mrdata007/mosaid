@@ -258,6 +258,8 @@ export const DB_CODES = [
   'refund_before_credit',
   'refund_linked',
   'refund_matched',
+  // 1607: a payment or an expense still matched to a bank statement line is cancelled (409): undo that match first
+  'bank_matched',
   'seller_cash_art_193',
   'backdated_settlement',
   'last_closed_turnover_ht_required',
