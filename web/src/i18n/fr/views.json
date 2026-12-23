@@ -14,7 +14,13 @@
   "emptyMonth": "Aucune commande sur cette période · {{period}}",
   "resetMonth": "Toutes les dates",
   "readOnlyNote": "Lecture seule : impossible d'ajouter ou de modifier.",
+  "draftChanged": {
+    "kept": "Votre saisie est toujours à l'écran ; elle n'est pas enregistrée.",
+    "see": "Voir la dernière version",
+    "reload": "Abandonner ma saisie et recharger"
+  },
   "refusals": {
+    "draft_changed": "Quelqu'un a modifié ce brouillon depuis que vous l'avez ouvert : vérifiez la dernière version avant de recommencer.",
     "duplicate_partner": "Une autre fiche a déjà cet ICE ou ce nom : cherchez-la dans la liste (archivées comprises).",
     "invalid_ice": "Cet ICE n'est pas accepté : il doit avoir 15 chiffres, et pas un seul chiffre répété. Vérifiez le numéro.",
     "empty_document": "Ce document n'a aucune ligne à traiter : vérifiez ses lignes et ses quantités.",

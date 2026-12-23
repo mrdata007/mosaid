@@ -12,6 +12,7 @@ import { purchaseOrdersGet, purchaseOrdersRemaining, receiptsCancel, receiptsDra
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
+import { expectedOf } from '../../api/draft-revision';
 import { ApiFailure } from '../../api/errors';
 import { useApiClient, useOp } from '../../api/query';
 import { i18n } from '../../i18n';
@@ -562,7 +563,7 @@ const POST_ERRORS = {
 
 /** receipts.post of the sheet; `yes` = the person's yes to an over-receipt (0732 confirmOver). One event per receipt. */
 const postReceipt = (c: ApiClient, r: Receipt, yes: boolean) =>
-  checkedReceiptPost(c, r.id, (confirmOver) => withEvent(`receipt-post:${r.id}`, (clientEventId) => c.callOp(receiptsPost, { clientEventId, receiptId: r.id, confirmOver })), yes);
+  checkedReceiptPost(c, r.id, (confirmOver) => withEvent(`receipt-post:${r.id}`, (clientEventId) => c.callOp(receiptsPost, { clientEventId, receiptId: r.id, confirmOver, ...expectedOf(r) })), yes);
 
 /** 0732 (GA-03): "Recevoir quand même", the over-receipt question's second button: the same Valider with the yes. */
 export const postOverAction: FormAction<Receipt> = {

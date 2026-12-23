@@ -8,6 +8,7 @@ import { billsAttachFile, billsConfirm, billsGet, billsList, billsUpdate, FILE_M
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useRef, useState } from 'react';
 import { request } from '../../api/client';
+import { draftChanged, expectedOf, saveDraft } from '../../api/draft-revision';
 import { ApiFailure } from '../../api/errors';
 import { useApiClient, useOp } from '../../api/query';
 import { useSession } from '../../auth/session';
@@ -129,7 +130,7 @@ function confirmEventOf(billId: string): MoneyEvent {
 }
 
 /** FW2: the bill's supplier, number and kind (a Bill) let a duplicate_document refusal name the bill already posted. */
-type ConfirmRec = { id: string; lines?: Bill['lines']; kind?: Bill['kind']; supplierId?: string | null; supplierRef?: string | null; fileCheck?: Bill['fileCheck'] };
+type ConfirmRec = { id: string; revision?: string | undefined; lines?: Bill['lines']; kind?: Bill['kind']; supplierId?: string | null; supplierRef?: string | null; fileCheck?: Bill['fileCheck'] };
 
 /**
  * Live test 2026-12-14: a bill entered without a file answered check_required here with only Confirmer / Annuler (a dead
@@ -157,7 +158,7 @@ export function ConfirmBillDialog({ rec, onClose, onFollow, requestCheck }: { re
   const [choice, setChoice] = useState(DEFAULT_STORE);
   const submit = () =>
     void w.run(
-      (clientEventId) => client.callOp(billsConfirm, { clientEventId, billId: rec.id, receiveLocationId: bringsStock ? receiveLocationOf(choice) : null }),
+      (clientEventId) => client.callOp(billsConfirm, { clientEventId, billId: rec.id, receiveLocationId: bringsStock ? receiveLocationOf(choice) : null, ...expectedOf(rec) }),
       () => {
         if (confirmEvents.get(rec.id) === event) confirmEvents.delete(rec.id);
         onClose();
@@ -241,7 +242,7 @@ export function SupplierReturnLinksDialog({ rec, onClose }: { rec: Bill; onClose
   const original = useOp(billsGet, { billId: rec.correctsId ?? rec.id }, { enabled: !!rec.correctsId });
   const [choices, setChoices] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState(false);
+  const [error, setError] = useState<LabelKey | null>(null);
   const saving = useRef(false);
   const originalLineLinks = Object.entries(choices).map(([lineId, originalLineId]) => ({ lineId, originalLineId: originalLineId || null }));
   const lines = original.data?.lines;
@@ -250,13 +251,14 @@ export function SupplierReturnLinksDialog({ rec, onClose }: { rec: Bill; onClose
     if (!originalLineLinks.length || saving.current) return;
     saving.current = true;
     setBusy(true);
-    setError(false);
+    setError(null);
     try {
-      await client.callOp(billsUpdate, { billId: rec.id, header: {}, lines: null, originalLineLinks });
+      const input = { billId: rec.id, header: {}, lines: null, originalLineLinks };
+      await saveDraft(rec, input, (sent) => client.callOp(billsUpdate, { ...input, ...sent }));
       await queryClient.invalidateQueries();
       onClose();
-    } catch {
-      setError(true);
+    } catch (e) {
+      setError(draftChanged(e) ? 'compta:money.refusal.draft_changed' : linkKey('saveError'));
     } finally {
       saving.current = false;
       setBusy(false);
@@ -296,7 +298,7 @@ export function SupplierReturnLinksDialog({ rec, onClose }: { rec: Bill; onClose
           </div>
         );
       })}
-      {error && <p role="alert">{label(linkKey('saveError'))}</p>}
+      {error && <p role="alert">{label(error)}</p>}
     </Dialog>
   );
 }
@@ -326,7 +328,8 @@ export function SupplierCreditReasonDialog({ rec, onClose }: { rec: Bill; onClos
       await client.callOp(ledgerDocumentOptionSet, {
         clientEventId, targetType: 'supplier_invoice', targetId: rec.id, option: 'credit_note_reason', value: reason,
       });
-      if (needsOriginal) await client.callOp(billsUpdate, { billId: rec.id, header: { correctsId: originalId }, lines: null });
+      const input = { billId: rec.id, header: { correctsId: originalId }, lines: null };
+      if (needsOriginal) await saveDraft(rec, input, (sent) => client.callOp(billsUpdate, { ...input, ...sent }));
     }, onClose, linkKey('reasonSaved'));
   }
 

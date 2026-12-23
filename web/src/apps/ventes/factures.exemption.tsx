@@ -2,6 +2,7 @@ import { invoicesUpdate, ledgerDocumentOptionSet, SalesVatExemptionArticle } fro
 import { useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { saveDraft } from '../../api/draft-revision';
 import { ApiFailure } from '../../api/errors';
 import { useApiClient } from '../../api/query';
 import { useLabel } from '../../shell/context';
@@ -82,7 +83,8 @@ export function InvoiceExemptionDialog({ rec, onClose, historic = false }: { rec
           });
         }
       } else {
-        await client.callOp(invoicesUpdate, { invoiceId: rec.id, vatExemptions });
+        const input = { invoiceId: rec.id, vatExemptions };
+        await saveDraft(rec, input, (sent) => client.callOp(invoicesUpdate, { ...input, ...sent }));
       }
       await queryClient.invalidateQueries();
       toast.success(label(historic ? 'ventes:factureExemption.historicSaved' : 'ventes:factureExemption.saved'));

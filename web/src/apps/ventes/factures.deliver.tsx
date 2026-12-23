@@ -8,8 +8,10 @@ import { invoicesPost } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { expectedOf } from '../../api/draft-revision';
 import { ApiFailure } from '../../api/errors';
 import { useApiClient } from '../../api/query';
+import { useLabel } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
 import { qtyInput } from '../../views/form/parse';
 import { useToast } from '../../views/states/states';
@@ -42,11 +44,12 @@ export function UndeliveredDetail({ rec }: { rec: Invoice }) {
   );
 }
 
-type Problem = 'insufficient_stock' | 'already_decided' | 'other';
+type Problem = 'insufficient_stock' | 'already_decided' | 'draft_changed' | 'other';
 
 /** "Créer la livraison et confirmer": the store the goods leave from, then invoices.post with it (PIN). */
 export function DeliverAndPostDialog({ rec, onClose }: { rec: Invoice; onClose: () => void }) {
   const { t } = useTranslation('ventes');
+  const label = useLabel();
   const client = useApiClient();
   const queryClient = useQueryClient();
   const toast = useToast();
@@ -66,14 +69,14 @@ export function DeliverAndPostDialog({ rec, onClose }: { rec: Invoice; onClose: 
     setBusy(true);
     setProblem(null);
     try {
-      await client.callOp(invoicesPost, { invoiceId: rec.id, deliverLocationId: chosen });
+      await client.callOp(invoicesPost, { invoiceId: rec.id, deliverLocationId: chosen, ...expectedOf(rec) });
       await queryClient.invalidateQueries();
       toast.success(t('deliverPost.done'));
       onClose();
     } catch (e) {
       const code = e instanceof ApiFailure ? e.code : 'other';
-      setProblem(code === 'insufficient_stock' || code === 'already_decided' ? code : 'other');
-      if (code === 'already_decided') await queryClient.invalidateQueries();
+      setProblem(code === 'insufficient_stock' || code === 'already_decided' || code === 'draft_changed' ? code : 'other');
+      if (code === 'already_decided' || code === 'draft_changed') await queryClient.invalidateQueries();
     } finally {
       sending.current = false;
       setBusy(false);
@@ -86,7 +89,7 @@ export function DeliverAndPostDialog({ rec, onClose }: { rec: Invoice; onClose: 
       onClose={onClose}
       centered
       buttons={[
-        { label: t('deliverPost.confirm'), primary: true, disabled: busy || !chosen || lines.length === 0 || problem === 'already_decided', onClick: () => void post() },
+        { label: t('deliverPost.confirm'), primary: true, disabled: busy || !chosen || lines.length === 0 || problem === 'already_decided' || problem === 'draft_changed', onClick: () => void post() },
         { label: t('deliverPost.cancel'), onClick: onClose },
       ]}
     >
@@ -115,7 +118,7 @@ export function DeliverAndPostDialog({ rec, onClose }: { rec: Invoice; onClose: 
       )}
       {problem && (
         <div role="alert">
-          <p className="o-dialog__text">{t(`deliverPost.refusal.${problem}`)}</p>
+          <p className="o-dialog__text">{problem === 'draft_changed' ? label('views:refusals.draft_changed') : t(`deliverPost.refusal.${problem}`)}</p>
           {problem === 'insufficient_stock' && chosen && (
             <ShortStockDetail rec={{ locationId: chosen, lines: lines.map((l) => ({ itemId: l.itemId!, description: l.description, unitId: l.baseUnitId ?? l.unitId ?? '', qty: l.qtyBase ?? l.qty })) }} />
           )}

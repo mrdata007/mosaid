@@ -4,7 +4,8 @@
 // tab (set_credit with credit.manage, read-only otherwise), Vendeur on the customer, Portée des vendeurs, and
 // the rep's Mes clients -> Ma commande -> Envoyer au bureau (own customers only).
 import { customersGet, itemsList, mePermissions, quotesCreate, quotesGet, quotesUpdate, repQuoteCreate, repQuoteSubmit } from '@erp/contract';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { focusManager } from '@tanstack/react-query';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { describe, expect, it } from 'vitest';
@@ -339,6 +340,51 @@ describe('reps on screen (fixtures)', () => {
     await credit.user.click(screen.getByRole('button', { name: "Information : Seuil d'alerte" }));
     expect(orange).toBeVisible();
   });
+
+  it('Mes clients: the office changed the draft while the rep was typing (1608): the typed quantity stays until the rep chooses the latest version', async () => {
+    const server = creditRepsServer();
+    const line = { quoteLineId: crypto.randomUUID(), itemId: TABLE.id, unitId: DEMO_UNITS[0]!.id, qty: 1, vatRateBp: 2000, unitPriceCentimes: 12000,
+      listPriceCentimes: 12000, discountBp: null, priceSource: 'manual' as const };
+    server.quotes.push({ id: QUOTE, customerId: REP_CUSTOMERS[0]!.id, status: 'draft', source: 'rep', submittedAt: null, createdAt: '2026-11-19T09:00:00Z', lines: [line] });
+    let at = 1;
+    const revision = () => String(at).repeat(64);
+    const entries = server.entries.map((e): FixtureEntry => {
+      if (e.op.name === 'rep.quote_get') return { op: e.op, answer: (raw) => ({ status: 200, body: { data: { ...(e.answer(raw).body as { data: object }).data, revision: revision() } } }) };
+      if (e.op.name === 'rep.quote_update') return { op: e.op, answer: (raw) => ((raw as { expectedRevision?: string }).expectedRevision === revision() ? e.answer(raw) : { status: 409, body: { code: 'draft_changed' } }) };
+      return e;
+    });
+    const { user, calls } = renderAt(`/a/ventes/mes-clients?c=${REP_CUSTOMERS[0]!.id}&q=${QUOTE}`, REP, { credit: { ...server, entries } });
+    const quantity = () => screen.getByRole('textbox', { name: `Quantité ${TABLE.name}` });
+    await user.click(await screen.findByRole('button', { name: `Plus ${TABLE.name}` }));
+    expect(quantity()).toHaveValue('2');
+    // the office saves 9; the page reads again by itself (the phone comes back to the front)
+    at = 2;
+    server.quotes[0]!.lines = [{ ...line, quoteLineId: crypto.randomUUID(), qty: 9 }];
+    const reads = calls('rep.quote_get').length;
+    act(() => focusManager.setFocused(false));
+    act(() => focusManager.setFocused(true));
+    await act(() => new Promise((r) => setTimeout(r, 50)));
+    await waitFor(() => expect(calls('rep.quote_get').length).toBeGreaterThan(reads));
+    expect(quantity()).toHaveValue('2');
+
+    const save = screen.getByRole('button', { name: 'Enregistrer le brouillon' });
+    await waitFor(() => expect(save).toBeEnabled());
+    await user.click(save);
+    expect(await screen.findByText(/Quelqu'un a modifié ce brouillon/)).toBeInTheDocument();
+    expect(calls('rep.quote_update')).toHaveLength(1);
+    expect(calls('rep.quote_update')[0]!.input).toMatchObject({ expectedRevision: '1'.repeat(64) });
+    expect(quantity()).toHaveValue('2');
+    expect(screen.getByRole('link', { name: 'Voir la dernière version' })).toHaveAttribute('target', '_blank');
+
+    await user.click(screen.getByRole('button', { name: 'Abandonner ma saisie et recharger' }));
+    await waitFor(() => expect(quantity()).toHaveValue('9'));
+    expect(screen.queryByText(/Quelqu'un a modifié ce brouillon/)).toBeNull();
+    await user.click(screen.getByRole('button', { name: `Plus ${TABLE.name}` }));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Enregistrer le brouillon' })).toBeEnabled());
+    await user.click(screen.getByRole('button', { name: 'Enregistrer le brouillon' }));
+    expect(await screen.findByText('Brouillon enregistré')).toBeInTheDocument();
+    expect(calls('rep.quote_update')[1]!.input).toMatchObject({ expectedRevision: '2'.repeat(64), lines: [{ qty: 10 }] });
+  }, 60_000);
 
   it('Mes clients: a quantity-only edit keeps the saved manual price on reopening', async () => {
     const { user, credit, calls } = renderAt('/a/ventes/mes-clients', REP);

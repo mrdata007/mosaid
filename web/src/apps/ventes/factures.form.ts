@@ -26,6 +26,7 @@ import { DuplicateInvoice } from './factures.new';
 import { createElement, Fragment } from 'react';
 import { creditNotesPost, customersGet, invoicesCancelDraft, invoicesGet, invoicesPost, invoicesRequestCheck, invoicesUpdate, type OpOutput } from '@erp/contract';
 import { itemPickSource } from '../items-pick';
+import { expectedOf, saveDraft } from '../../api/draft-revision';
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import { formatNumber2 } from '../../i18n/format';
@@ -262,7 +263,7 @@ export async function saveInvoice(client: Parameters<FormDef<Invoice, InvoiceDra
   const plan = updateInput(rec, { invoiceDate: d.invoiceDate, dueDate: d.dueDate, lines: d.lines.map(typedOf) }, typedLinesOf(rec, TYPED));
   // validateInvoice said it first; never send a request that was not built
   if ('error' in plan) throw new Error(`invoice not valid: ${plan.error}`);
-  await client.callOp(invoicesUpdate, plan.input);
+  await saveDraft(rec, plan.input, (sent) => client.callOp(invoicesUpdate, { ...plan.input, ...sent }));
   return rec.id;
 }
 
@@ -344,7 +345,7 @@ export const postAction: FormAction<Invoice> = a('post', {
     over_invoiced: k('errors.over_invoiced'),
   },
   run: async (c, r) => {
-    const done = await c.callOp(invoicesPost, { invoiceId: r.id, deliverLocationId: null });
+    const done = await c.callOp(invoicesPost, { invoiceId: r.id, deliverLocationId: null, ...expectedOf(r) });
     // « Fait — et ensuite ? »: the panel above the confirmed invoice (next-step.tsx)
     markDone('invoice-posted', r.id);
     return done;
@@ -534,7 +535,7 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
   createStub: true,
   duplicateDialog: DuplicateInvoice,
   useRecord(id) {
-    const q = useOp(invoicesGet, { invoiceId: id ?? '00000000-0000-4000-8000-000000000000' }, { enabled: id !== null });
+    const q = useOp(invoicesGet, { invoiceId: id ?? '00000000-0000-4000-8000-000000000000', withRevision: true }, { enabled: id !== null });
     return { data: q.data, isPending: q.isPending, error: q.error, refetch: () => void q.refetch() };
   },
   recordId: (r) => r.id,

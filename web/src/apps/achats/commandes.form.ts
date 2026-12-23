@@ -23,6 +23,7 @@ import {
   type OpOutput,
 } from '@erp/contract';
 import type { ApiClient } from '../../api/client';
+import { expectedOf, saveDraft } from '../../api/draft-revision';
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import { shareRecord } from '../../views/form/share-record';
@@ -205,8 +206,8 @@ export async function savePo(client: ApiClient, d: PoDraft, rec: PurchaseOrder |
       throw e;
     }
   }
-  const content = JSON.stringify({ lines, expectedDate: d.expectedDate, supplierRef });
-  await withEvent(`update:${rec.id}:${content}`, (clientEventId) => client.callOp(purchaseOrdersUpdate, { clientEventId, purchaseOrderId: rec.id, lines, expectedDate: d.expectedDate, supplierRef }));
+  const input = { purchaseOrderId: rec.id, lines, expectedDate: d.expectedDate, supplierRef };
+  await saveDraft(rec, input, (sent) => client.callOp(purchaseOrdersUpdate, { ...input, ...sent }));
   return rec.id;
 }
 
@@ -233,7 +234,7 @@ export const sendAction = (primary: boolean) =>
     reloadOnDecided: true,
     doneKey: k('confirmed'),
     errorKeys: { empty_document: k('errors.empty_document'), invalid_event: k('errors.invalid_event'), vat_rate_retired: k('errors.vat_rate_retired') },
-    run: (c, r) => withEvent(`send:${r.id}`, (clientEventId) => c.callOp(purchaseOrdersSend, { clientEventId, purchaseOrderId: r.id })),
+    run: (c, r) => withEvent(`send:${r.id}`, (clientEventId) => c.callOp(purchaseOrdersSend, { clientEventId, purchaseOrderId: r.id, ...expectedOf(r) })),
   });
 
 export const cancelAction = act('cancel', {
@@ -338,7 +339,7 @@ export const PO_FORM: FormDef<PurchaseOrder, PoDraft, PoLineDraft> = {
   refresh: 'document',
   editNeeds: MANAGE,
   useRecord(id) {
-    const q = useOp(purchaseOrdersGet, { purchaseOrderId: id ?? NO_ID }, { enabled: id !== null });
+    const q = useOp(purchaseOrdersGet, { purchaseOrderId: id ?? NO_ID, withRevision: true }, { enabled: id !== null });
     return { data: q.data, isPending: q.isPending, error: q.error, refetch: () => void q.refetch() };
   },
   recordId: (r) => r.id,

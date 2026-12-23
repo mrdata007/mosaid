@@ -891,7 +891,7 @@ describe('editing a draft invoice (invoices.update)', () => {
     expect(screen.queryByRole('textbox', { name: 'Quantité 1' })).toBeNull();
     await user.type(due, '31/12/2026{Enter}');
     await user.click(save());
-    await waitFor(() => expect(calls(invoicesUpdate.name)).toEqual([{ invoiceId: FORM_INVOICES.draft, dueDate: '2026-12-31' }]));
+    await waitFor(() => expect(calls(invoicesUpdate.name)).toEqual([{ invoiceId: FORM_INVOICES.draft, dueDate: '2026-12-31', clientEventId: expect.any(String) }]));
   });
 
   it('a price typed "12.500" in the form is refused before anything is sent, with its mark', async () => {

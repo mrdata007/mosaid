@@ -8,6 +8,7 @@ import { meCompany } from '@erp/contract';
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useBlocker, useLocation, useNavigate } from 'react-router';
+import { draftChanged } from '../../api/draft-revision';
 import { ApiFailure } from '../../api/errors';
 import { refreshAfterWrite, useApiClient, useOp } from '../../api/query';
 import { leaveTo } from '../../shell/trail-steps';
@@ -31,6 +32,7 @@ import { Chatter } from '../chatter/Chatter';
 import { EmailPreview } from '../preview/EmailPreview';
 import { documentPdfUrl, openBlankTab } from '../preview/pdf';
 import './sticky-action.css';
+import { DraftChanged } from './DraftChanged';
 import { LinesEditor } from './LinesEditor';
 import { Statusbar } from './Statusbar';
 import { useMediaQuery } from '../../styles/useMediaQuery';
@@ -106,6 +108,9 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
   const dirty = draft !== null;
   // the leave guard reads this at navigation time (state updates land a render later)
   const dirtyRef = useRef(draft !== null);
+  // 1608: the record as it was when the typing began. A refetch may bring someone else's version under the draft: the save
+  // still says which one the person had read.
+  const openedRef = useRef<unknown>(rec);
   const [errors, setErrors] = useState<Record<string, string>>({});
   // FW4 (MOS-UI-003): a refused save puts the cursor on the first invalid field (counts the refusals; the effect runs
   // after the fields have drawn aria-invalid)
@@ -171,6 +176,7 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
   }, [dirty]);
 
   const change = (d: unknown) => {
+    if (!dirtyRef.current) openedRef.current = rec;
     dirtyRef.current = true;
     setDraft(d);
     setErrors({});
@@ -190,7 +196,7 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
     setFailure(null);
     setFailureText(null);
     try {
-      const id = await def.save(client, current, rec, session.transport);
+      const id = await def.save(client, current, dirtyRef.current ? openedRef.current : rec, session.transport);
       dirtyRef.current = false;
       setDraft(null);
       await refreshAfterWrite(queryClient, def.refresh);
@@ -242,6 +248,8 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
     setBusy(true);
     setFailure(null);
     setFailureText(null);
+    // what is confirmed is what was read, or what this very click saves (1608)
+    const read = dirty ? openedRef.current : rec;
     try {
       if (dirty && !(await saveCore())) {
         tab?.close();
@@ -263,7 +271,7 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
           throw e;
         }
       } else if (action.run && rec) {
-        const result = await action.run(client, rec, session.transport);
+        const result = await action.run(client, read ?? rec, session.transport);
         await refreshAfterWrite(queryClient, def.refresh);
         const done = action.doneKeyFor?.(result);
         if (done?.warning) toast.warning(label(done.key));
@@ -358,7 +366,14 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
   const blocked = stopped?.blocked ? { id: stopped.id, whyId: `blocked-${stopped.id}`, why: <stopped.blocked.Why id={`blocked-${stopped.id}`} /> } : null;
   // a refusal said in plain words asks for a correction: the "watch" triangle, not the red square (EPI-014). It is written at the top
   // of the form; the button pressed can be far below, or in a bar that does not scroll: the message is brought into view.
-  const failureBox = failure !== null && <ErrorState error={failure} message={failureText ?? undefined} shape={failureText ? 'warn' : undefined} reveal />;
+  const seeLatest = async () => {
+    if (dirtyRef.current) discard();
+    setFailure(null);
+    await refreshAfterWrite(queryClient, def.refresh);
+  };
+  const failureBox = rec !== null && draftChanged(failure)
+    ? <DraftChanged to={`${listPath}/${encodeURIComponent(def.recordId(rec))}`} typed={dirty} busy={busy} onReload={() => void seeLatest()} />
+    : failure !== null && <ErrorState error={failure} message={failureText ?? undefined} shape={failureText ? 'warn' : undefined} reveal />;
   // the question answered yes: run the action asked about
   const answerYes = () => {
     const x = asking;

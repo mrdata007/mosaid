@@ -1,6 +1,7 @@
 // Ventes › Devis — record (catalogue V-03 "Devis" state, V-04 new quote). Backed by quotes.get / create /
 // update / send / accept / refuse and the server PDF. Every amount shown is the database's; lines being
 // edited show no amount until saved.
+import { expectedOf, saveDraft } from '../../api/draft-revision';
 import { CustomerAddress, useCustomerBlock } from './customer-address';
 import { createElement, Fragment, type ComponentType } from 'react';
 import { QuoteCreditAlert, QuoteLatePayerNotice } from './wholesale/CreditAlert';
@@ -409,7 +410,7 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
   notice: withVatNotice<Quote>(withNextStep(QuoteCreditAlert), salesVatNotice((r) => ({ date: r.quoteDate, draft: r.status === 'draft', lines: r.lines }))),
   smartButtons: quoteSmartButtons,
   useRecord(id) {
-    const q = useOp(quotesGet, { quoteId: id ?? '00000000-0000-4000-8000-000000000000' }, { enabled: id !== null });
+    const q = useOp(quotesGet, { quoteId: id ?? '00000000-0000-4000-8000-000000000000', withRevision: true }, { enabled: id !== null });
     return { data: q.data, isPending: q.isPending, error: q.error, refetch: () => void q.refetch() };
   },
   recordId: (r) => r.id,
@@ -443,7 +444,8 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
       return l.key === before.key && l.description === before.description && l.vatRateBp === before.vatRateBp
         && sameBasis(l, before) && samePrice(l, before);
     })) {
-      await client.callOp(quotesUpdate, { quoteId: rec.id, validUntil: d.validUntil });
+      const input = { quoteId: rec.id, validUntil: d.validUntil };
+      await saveDraft(rec, input, (sent) => client.callOp(quotesUpdate, { ...input, ...sent }));
       return rec.id;
     }
     const lines = await linesInput(client, d, rec ? new Map(original.map(l => [l.key, l])) : undefined);
@@ -452,7 +454,8 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
         const r = await client.callOp(quotesCreate, { customerId: d.customer!.value, lines, projectId: d.project?.value ?? null, validUntil: d.validUntil });
         return r.id;
       }
-      await client.callOp(quotesUpdate, { quoteId: rec.id, lines, validUntil: d.validUntil });
+      const input = { quoteId: rec.id, lines, validUntil: d.validUntil };
+      await saveDraft(rec, input, (sent) => client.callOp(quotesUpdate, { ...input, ...sent }));
       return rec.id;
     } catch (e) {
       // GW2: under the proposal by more than the person's limit -> said with his maximum
@@ -482,7 +485,7 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
     // e-mail" is live (flow gap #2): its dialog shows what leaves, the send marks a draft as sent (send-document.tsx).
     const preview = a('preview', { opens: 'preview' });
     const confirm = (primary: boolean) => a('confirm', { primary, keepOnPhone: true, reloadOnDecided: true, needs: MANAGE, errorKeys: QUOTE_REFUSALS, run: async (c, q) => {
-      const done = await c.callOp(quotesConfirm, { quoteId: q.id });
+      const done = await c.callOp(quotesConfirm, { quoteId: q.id, ...expectedOf(q) });
       // « Fait — et ensuite ? »: the panel above the accepted quote (next-step.tsx)
       markDone('quote-confirmed', q.id);
       return done;
@@ -537,7 +540,7 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
       { id: 'print', labelKey: 'ventes:devisForm.gear.print', pdf: 'quote' } as FormAction<Quote>,
       { id: 'duplicate', labelKey: 'ventes:devisForm.gear.duplicate', needs: MANAGE, requiresClean: true, dialog: CopyToQuoteDialog },
       ...(r.status === 'draft' ? [remove] : []),
-      ...(r.status === 'draft' ? [{ id: 'markSent', labelKey: 'ventes:devisForm.gear.markSent', needs: MANAGE, errorKeys: QUOTE_REFUSALS, run: (c, q) => c.callOp(quotesSend, { quoteId: q.id }) } as FormAction<Quote>] : []),
+      ...(r.status === 'draft' ? [{ id: 'markSent', labelKey: 'ventes:devisForm.gear.markSent', needs: MANAGE, errorKeys: QUOTE_REFUSALS, run: (c, q) => c.callOp(quotesSend, { quoteId: q.id, ...expectedOf(q) }) } as FormAction<Quote>] : []),
       ...(r.status === 'sent'
         ? [{ id: 'markRefused', labelKey: 'ventes:devisForm.gear.markRefused', needs: MANAGE, reloadOnDecided: true, run: (c, q) => c.callOp(quotesRefuse, { quoteId: q.id }) } as FormAction<Quote>]
         : []),
