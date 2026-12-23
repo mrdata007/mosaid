@@ -7,10 +7,14 @@
     "unicorn",
     "import"
   ],
+  "jsPlugins": [
+    "./tools/oxlint-effect-body.mjs"
+  ],
   "categories": {
     "correctness": "error"
   },
   "rules": {
+    "mosaid/effect-body": "error",
     "react/jsx-no-literals": [
       "error",
       {

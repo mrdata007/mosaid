@@ -78,8 +78,12 @@ export function overLimit(net: number, proposedNet: number | null, maxBp: number
 
 type LineInput = OpInput<typeof repQuoteUpdate>['lines'][number];
 
-/** rep.quote_create / update lines; null when a line has no price or a bad quantity / Rem.%. */
-export function repLinesInput(lines: readonly RepLine[], proposals: ReadonlyMap<string, Proposal>, editing = false): LineInput[] | null {
+/**
+ * rep.quote_create / update lines; null when a line has no price or a bad quantity / Rem.%. The figures are those on the screen.
+ * `held` (an update) = the lines the server holds: a line goes without its price only when it is there with that same price, and
+ * one the draft no longer holds is written again as a new one.
+ */
+export function repLinesInput(lines: readonly RepLine[], proposals: ReadonlyMap<string, Proposal>, held?: readonly NonNullable<RepLine['saved']>[]): LineInput[] | null {
   const out: LineInput[] = [];
   for (const l of lines) {
     const qty = parseQty(l.qty);
@@ -87,17 +91,19 @@ export function repLinesInput(lines: readonly RepLine[], proposals: ReadonlyMap<
     if (l.manualDiscount && parsePercentBp(l.discount) === 'invalid') return null;
     const f = lineFigures(l, proposals.get(l.key));
     if (!f) return null;
+    const id = l.saved?.quoteLineId;
+    const base = id ? held?.find((x) => x.quoteLineId === id) : undefined;
     const fields = {
-      ...(editing && (!l.saved || l.saved.quoteLineId) ? { quoteLineId: l.saved?.quoteLineId ?? null } : {}),
+      ...(held && (!l.saved || id) ? { quoteLineId: base ? id : null } : {}),
       ...(l.itemId ? { itemId: l.itemId } : {}),
       ...(l.saved ? { description: l.name } : {}),
       ...(l.unitId ? { unitId: l.unitId } : {}),
       qty,
       vatRateBp: f.vatRateBp,
     };
-    const saved = l.saved;
-    if (editing && saved?.quoteLineId && f.priceSource === (saved.priceSource ?? 'catalog') && f.net === saved.unitPriceCentimes
-      && f.bp === saved.discountBp && (sameRepBasis(l) || f.priceSource === 'manual') && f.list === (saved.listPriceCentimes ?? saved.unitPriceCentimes)) {
+    if (base && f.priceSource === (base.priceSource ?? 'catalog') && f.net === base.unitPriceCentimes && f.bp === base.discountBp
+      && f.priceRuleId === (base.priceRuleId ?? null) && f.list === (base.listPriceCentimes ?? base.unitPriceCentimes)
+      && (f.priceSource === 'manual' || (l.unitId === base.unitId && qty === Number(base.qty)))) {
       out.push(fields);
       continue;
     }

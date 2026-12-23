@@ -5,10 +5,11 @@
 // Screens by the URL query: none = the cards; ?c=<customer> = his page (quotes, orders, new order);
 // ?c=<customer>&q=new = a new draft; ?q=<quote> = that draft. "Envoyer au bureau" = rep.quote_submit: no
 // number, the office sends and confirms.
-import { itemsList, pricesForLine, repCustomers, repOrders, repQuoteCreate, repQuoteGet, repQuoteSubmit, repQuotes, repQuoteUpdate } from '@erp/contract';
+import { itemsList, pricesForLine, repCustomers, repOrders, repQuoteCreate, repQuoteGet, repQuoteSubmit, repQuotes, repQuoteUpdate, type OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
+import { draftChanged, expectedOf, forgetSave, found, saveDraft } from '../../../api/draft-revision';
 import { ApiFailure } from '../../../api/errors';
 import { useApiClient, useOp } from '../../../api/query';
 import { i18n } from '../../../i18n';
@@ -16,6 +17,7 @@ import { formatMoney } from '../../../i18n/format';
 import { Money } from '../../../i18n/Money';
 import { useLabel } from '../../../shell/context';
 import { ArrowStartIcon, CheckIcon, ChevronIcon, ClockIcon, InvoiceIcon, PersonIcon, PhoneIcon, PlusIcon, SearchIcon, TruckIcon } from '../../../views/icons';
+import { DraftChanged } from '../../../views/form/DraftChanged';
 import { parseQty, qtyInput } from '../../../views/form/parse';
 import { Empty, ErrorState, Loading } from '../../../views/states/states';
 import type { LabelKey } from '../../registry';
@@ -230,9 +232,15 @@ interface DraftProps {
   onCreated: (id: string) => void;
   /** The page keeps the sentence after a write (a new draft reopens under its id). */
   onDone: (text: string | null) => void;
+  /** 1608, a saved draft: the quote these lines were read from, what to do when typing starts or ends, and how to show the latest one. */
+  read?: SavedQuote;
+  onTyping?: (typing: boolean) => void;
+  onReload?: () => void;
 }
 
-function Draft({ pricesIncludeVat, customerId, customerName, quoteId, initial, editable, submitted, totals, onCreated, onDone: setDone }: DraftProps) {
+type SavedQuote = NonNullable<OpOutput<typeof repQuoteGet>>;
+
+function Draft({ pricesIncludeVat, customerId, customerName, quoteId, initial, editable, submitted, totals, onCreated, onDone: setDone, read, onTyping, onReload }: DraftProps) {
   const label = useLabel();
   const client = useApiClient();
   const queryClient = useQueryClient();
@@ -245,9 +253,14 @@ function Draft({ pricesIncludeVat, customerId, customerName, quoteId, initial, e
   // Remember the saved draft until navigation replaces this editor.
   const [draftId, setDraftId] = useState(quoteId);
   const [error, setError] = useState<string | null>(null);
+  // the office changed this draft since it was opened (1608): the lines typed stay, the message offers the latest version
+  const [stale, setStale] = useState(false);
+  useEffect(() => {
+    onTyping?.(dirty || busy);
+  }, [dirty, busy, onTyping]);
   // 0186: a held customer: the red strip; drafting and sending to the office stay allowed
   const hold = repHoldOf(useRepHolds().data, customerId);
-  // the clientEventId of the last write that got no answer: the same content resent keeps it (replay-safe)
+  // the clientEventId of the last create or submit that got no answer: the same content resent keeps it (replay-safe)
   const pending = useRef<{ key: string; id: string } | null>(null);
 
   const priced = lines.filter((l): l is RepLine & { itemId: string } => l.itemId !== null && (parseQty(l.qty) ?? 0) > 0);
@@ -257,7 +270,7 @@ function Draft({ pricesIncludeVat, customerId, customerName, quoteId, initial, e
   const proposals = new Map<string, Proposal>();
   if (fresh) priced.forEach((l, i) => prices.data!.lines[i] && proposals.set(l.key, prices.data!.lines[i]!));
   const maxBp = prices.data?.maxDiscountBp ?? 0;
-  const input = fresh || (lines.length > 0 && priced.length === 0) ? repLinesInput(lines, proposals, draftId !== null) : null;
+  const input = fresh || (lines.length > 0 && priced.length === 0) ? repLinesInput(lines, proposals, draftId ? read?.lines ?? [] : undefined) : null;
   const invalidDiscount = lines.some((l) => l.manualDiscount && parsePercentBp(l.discount) === 'invalid');
   const tooLow = lines.some((l) => {
     const p = proposals.get(l.key);
@@ -285,13 +298,20 @@ function Draft({ pricesIncludeVat, customerId, customerName, quoteId, initial, e
   async function save(): Promise<string | null> {
     if (!input) return null;
     if (draftId && !dirty) return draftId;
-    const r = draftId
-      ? await client.callOp(repQuoteUpdate, { clientEventId: eventId('update', draftId), quoteId: draftId, lines: input, deviceAt: deviceNow() })
-      : await client.callOp(repQuoteCreate, { clientEventId: eventId('create', customerId), customerId, lines: input, deviceAt: deviceNow() });
-    pending.current = null;
-    setDraftId(r.id);
+    let id = draftId;
+    if (id) {
+      const quoteId = id;
+      // without `read`: the draft made on this screen, before the page reads it back under its id
+      const from: Pick<SavedQuote, 'lines' | 'revision'> = read ?? { lines: [] };
+      await saveDraft(from, async () => found(await client.callOp(repQuoteGet, { quoteId, withRevision: true })),
+        (base) => ({ quoteId, lines: repLinesInput(lines, proposals, base.lines)!, deviceAt: deviceNow() }), (sent) => client.callOp(repQuoteUpdate, sent));
+    } else {
+      id = (await client.callOp(repQuoteCreate, { clientEventId: eventId('create', customerId), customerId, lines: input, deviceAt: deviceNow() })).id;
+      pending.current = null;
+    }
+    setDraftId(id);
     setDirty(false);
-    return r.id;
+    return id;
   }
 
   async function run(submit: boolean) {
@@ -303,6 +323,7 @@ function Draft({ pricesIncludeVat, customerId, customerName, quoteId, initial, e
     saving.current = true;
     setBusy(true);
     setError(null);
+    setStale(false);
     setDone(null);
     let leavingDraft = false;
     try {
@@ -311,7 +332,7 @@ function Draft({ pricesIncludeVat, customerId, customerName, quoteId, initial, e
       if (submit) {
         const key = contentKey('submit', id, null);
         if (pending.current?.key !== key) pending.current = { key, id: crypto.randomUUID() };
-        await client.callOp(repQuoteSubmit, { clientEventId: pending.current.id, quoteId: id, deviceAt: deviceNow() });
+        await client.callOp(repQuoteSubmit, { clientEventId: pending.current.id, quoteId: id, deviceAt: deviceNow(), ...(read ? expectedOf(read) : {}) });
         pending.current = null;
       }
       await queryClient.invalidateQueries();
@@ -320,8 +341,10 @@ function Draft({ pricesIncludeVat, customerId, customerName, quoteId, initial, e
       // A new quote opens under its ID. After submission the read-only view replaces
       // this draft. Keep both buttons locked until that transition has committed.
       leavingDraft = !quoteId || submit;
+      if (leavingDraft) onTyping?.(false);
     } catch (e) {
-      setError(e instanceof ApiFailure && e.code === 'discount_over_limit' ? i18n.t('reps.mine.overLimit', { ns: 'ventes', max: percentText(maxBp) }) : repError(e));
+      if (onReload && draftChanged(e)) setStale(true);
+      else setError(e instanceof ApiFailure && e.code === 'discount_over_limit' ? i18n.t('reps.mine.overLimit', { ns: 'ventes', max: percentText(maxBp) }) : repError(e));
     } finally {
       if (!leavingDraft) {
         saving.current = false;
@@ -329,6 +352,9 @@ function Draft({ pricesIncludeVat, customerId, customerName, quoteId, initial, e
       }
     }
   }
+
+  // after a save, until the quote is read again: the totals read before it are not those of the lines on the screen
+  const totalsStand = !dirty && (!read || expectedOf(read).expectedRevision === read.revision);
 
   return (
     <>
@@ -383,7 +409,7 @@ function Draft({ pricesIncludeVat, customerId, customerName, quoteId, initial, e
           <PlusIcon />{label(k('addProduct'))}
         </button>
       ))}
-      {totals && !dirty && <p className="mo-ws-totals">{i18n.t('reps.mine.totals', { ns: 'ventes', ht: `\u2066${formatMoney(totals.ht)}\u2069`, ttc: `\u2066${formatMoney(totals.ttc)}\u2069` })}</p>}
+      {totals && totalsStand && <p className="mo-ws-totals">{i18n.t('reps.mine.totals', { ns: 'ventes', ht: `\u2066${formatMoney(totals.ht)}\u2069`, ttc: `\u2066${formatMoney(totals.ttc)}\u2069` })}</p>}
       {editable && (
         <div className="mo-ws-save mo-ws-panel">
           <button type="button" className="o-btn o-btn--secondary" disabled={busy || (!input && !invalidDiscount) || (!dirty && quoteId !== null)} onClick={() => void run(false)}>
@@ -400,6 +426,7 @@ function Draft({ pricesIncludeVat, customerId, customerName, quoteId, initial, e
           {error}
         </p>
       )}
+      {stale && onReload && <DraftChanged to={`?c=${customerId}&q=${quoteId}`} typed={dirty} busy={busy} onReload={onReload} />}
     </>
   );
 }
@@ -416,17 +443,25 @@ function NewDraft({ customerId, onCreated, onDone }: { customerId: string; onCre
 
 function SavedDraft({ quoteId, onDone }: { quoteId: string; onDone: (text: string | null) => void }) {
   const label = useLabel();
-  const q = useOp(repQuoteGet, { quoteId });
+  const queryClient = useQueryClient();
+  const q = useOp(repQuoteGet, { quoteId, withRevision: true });
+  // While lines are being typed the quote stays the one they were read from: a refetch that brings the office's change
+  // would otherwise replace them without a word (1608).
+  const [held, setHeld] = useState<SavedQuote | null>(null);
+  const [reloads, setReloads] = useState(0);
+  const latest = q.data ?? null;
+  const onTyping = useCallback((typing: boolean) => setHeld((h) => (typing ? h ?? latest : null)), [latest]);
   if (q.isPending) return <Loading rows={3} />;
-  if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
-  if (!q.data) return <Empty title={label(k('notMine'))} />;
-  const d = q.data;
+  // a re-read that failed never takes away what is being typed
+  if (q.isError && !held) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
+  const d = held ?? q.data;
+  if (!d) return <Empty title={label(k('notMine'))} />;
   const initial: RepLine[] = d.lines
     .map((l) => ({ key: l.quoteLineId ?? String(l.position), saved: l, itemId: l.itemId, name: l.description, unitId: l.unitId, qty: qtyInput(l.qty),
       discount: percentInput(l.discountBp), manualDiscount: l.priceSource === 'manual' }));
   return (
     <Draft
-      key={`${d.id}|${d.submittedAt ?? ''}|${JSON.stringify(d.lines)}`}
+      key={`${reloads}|${d.id}|${d.submittedAt ?? ''}|${JSON.stringify(d.lines)}`}
       pricesIncludeVat={d.pricesIncludeVat}
       customerId={d.customerId}
       customerName={d.customerName}
@@ -437,6 +472,14 @@ function SavedDraft({ quoteId, onDone }: { quoteId: string; onDone: (text: strin
       totals={{ ht: d.htCentimes, ttc: d.ttcCentimes }}
       onCreated={() => undefined}
       onDone={onDone}
+      read={d}
+      onTyping={onTyping}
+      onReload={() => {
+        forgetSave(d);
+        setHeld(null);
+        setReloads((n) => n + 1);
+        void queryClient.invalidateQueries();
+      }}
     />
   );
 }

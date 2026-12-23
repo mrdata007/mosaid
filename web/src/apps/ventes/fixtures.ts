@@ -149,7 +149,7 @@ export function salesServer(seed: Quote[] = [], customerRows = demoCustomers()):
   let next = 900;
   let number = 1000;
   let orders = 200;
-  const linesOf = (inputLines: readonly (QuoteInputLine & { unitPriceCentimes: number })[], inclusive: boolean): Line[] => {
+  const linesOf = (inputLines: readonly (QuoteInputLine & { unitPriceCentimes: number; quoteLineId?: string | null })[], inclusive: boolean): Line[] => {
     // GA-09 + W3-A4: line amount rounded once (qty x list x (1 - r)), then VAT rounded once per rate.
     const rawAmounts = inputLines.map((l) => lineAmountOf(l.qty, l.unitPriceCentimes, l.listPriceCentimes, l.discountBp));
     const doc = documentTotalsOf(
@@ -160,6 +160,8 @@ export function salesServer(seed: Quote[] = [], customerRows = demoCustomers()):
       const a = doc.lines[i]!;
       const item = DEMO_ITEMS.find((x) => x.id === l.itemId);
       return {
+        // a line sent as a new one (null) gets an id, as in the database; one of a seed without ids stays without
+        ...(l.quoteLineId === undefined ? {} : { quoteLineId: l.quoteLineId ?? uuid(next++) }),
         position: i + 1,
         itemId: l.itemId ?? null,
         description: l.description ?? item?.name ?? '',
@@ -224,8 +226,15 @@ export function salesServer(seed: Quote[] = [], customerRows = demoCustomers()):
       const q = quotes.get(i.quoteId);
       if (!q) return notFound;
       if (q.status !== 'draft') return conflict;
-      if (i.lines && !i.lines.every(hasUnitPrice)) return { status: 400, body: { code: 'price_required' } };
-      quotes.set(q.id, withTotals({ ...q, validUntil: i.validUntil ?? null, lines: i.lines ? linesOf(i.lines, q.pricesIncludeVat) : q.lines }));
+      // 0620: a line named by its id keeps the stored price when none is sent; an id the quote does not hold is refused
+      const stored = (l: { quoteLineId?: string | null | undefined }) => q.lines.find((x) => l.quoteLineId != null && x.quoteLineId === l.quoteLineId);
+      if (i.lines?.some((l) => l.quoteLineId != null && !stored(l))) return notFound;
+      const lines = i.lines?.map((l) => {
+        const s = stored(l);
+        return s && !hasUnitPrice(l) ? { ...l, unitPriceCentimes: s.unitPriceCentimes, listPriceCentimes: s.listPriceCentimes, discountBp: s.discountBp, priceRuleId: s.priceRuleId, priceSource: s.priceSource } : l;
+      });
+      if (lines && !lines.every(hasUnitPrice)) return { status: 400, body: { code: 'price_required' } };
+      quotes.set(q.id, withTotals({ ...q, validUntil: i.validUntil ?? null, lines: lines ? linesOf(lines, q.pricesIncludeVat) : q.lines }));
       return { status: 200, body: { data: { ok: true } } };
     } },
     { op: quotesSend, answer: (input) => {

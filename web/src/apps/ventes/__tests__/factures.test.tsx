@@ -525,7 +525,7 @@ describe('V5 screens', () => {
     await user.click(save);
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Justifier la TVA à 0 %' })).toBeNull());
     expect(calls('invoices.update').map((call) => call.input)).toEqual([
-      { invoiceId: invoice.id, vatExemptions: [{ lineId: zeroLine.lineId, ...(treatment === '92' ? { article: '92' } : { outOfScope: true }), reference: 'REF-EXPORT-TEST' }] },
+      { invoiceId: invoice.id, vatExemptions: [{ lineId: zeroLine.lineId, ...(treatment === '92' ? { article: '92' } : { outOfScope: true }), reference: 'REF-EXPORT-TEST' }], clientEventId: expect.any(String) },
     ]);
     await user.click(screen.getByRole('button', { name: 'Confirmer' }));
     await confirmSheet(user);
@@ -602,7 +602,7 @@ describe('V5 screens', () => {
     const dlg = within(screen.getByRole('dialog'));
     expect(await dlg.findByText(new RegExp(text))).toBeVisible();
     expect(dlg.getByRole('link')).toHaveAttribute('href', expect.stringContaining(original.id));
-    expect(calls('invoices.get').map((c) => c.input)).toEqual([{ invoiceId: note.id }, { invoiceId: original.id }]);
+    expect(calls('invoices.get').map((c) => c.input)).toEqual([{ invoiceId: note.id, withRevision: true }, { invoiceId: original.id }]);
     expect(dlg.queryAllByRole('button', { name: 'Enregistrer un paiement' })).toHaveLength(openCentimes > 0 ? 1 : 0);
     // the way to use the credit on another invoice is said only when there is one
     expect(dlg.queryAllByRole('listitem')).toHaveLength(creditCentimes > 0 ? 3 : 0);

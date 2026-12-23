@@ -2,7 +2,7 @@
 // leaves; one send; refused without the company's or the customer's e-mail), « Créer la facture » on an accepted quote,
 // « Fait — et ensuite ? » after Confirmer (quote, invoice) and a recorded payment, and N1 (the confirm sheet says
 // before the click that official invoicing is not active).
-import { meCompany, mePermissions, planStatus } from '@erp/contract';
+import { meCompany, mePermissions, planStatus, quotesGet } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -140,6 +140,21 @@ describe('Envoyer par e-mail — a quote', () => {
     expect(sends()[0]!.input).toEqual({ kind: 'quote', id: DRAFT, to: 'client@exemple.ma', language: 'fr', message: defaultSendMessage('quote', 'fr', { customer: 'Menuiserie Atlas', company: 'Atelier Démo', number: null }), saveToCustomer: false });
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Envoyer le devis par e-mail' })).toBeNull());
     expect(await screen.findByText('E-mail envoyé à client@exemple.ma.')).toBeInTheDocument();
+  });
+
+  it('a quote changed since it was opened (1608): said in words, nothing sent, and the window does not send it a second time', async () => {
+    const revision = 'a'.repeat(64);
+    const { user, sends } = renderAt(`/a/ventes/devis/${DRAFT}`, {
+      first: [{ op: quotesGet, answer: () => ({ status: 200, body: { data: { ...demoQuote('draft', DRAFT), revision } } }) }],
+      routes: { [PREPARE]: { status: 200, body: prepared() }, [SEND]: { status: 409, body: { code: 'draft_changed' } } },
+    });
+    const dialog = await openSend(user);
+    await within(dialog).findByTestId('send-preview');
+    await user.click(sendButton(dialog));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent("Ce brouillon a changé depuis que vous l'avez ouvert");
+    expect(sends()[0]!.input).toMatchObject({ kind: 'quote', id: DRAFT, expectedRevision: revision });
+    expect(sendButton(dialog)).toBeDisabled();
+    expect(sends()).toHaveLength(1);
   });
 
   it('a double tap on Envoyer sends one request', async () => {

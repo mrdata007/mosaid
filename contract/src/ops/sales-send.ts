@@ -4,7 +4,7 @@
 //   POST /v1/sales/send-document          sends: marks a draft quote as sent first, attaches the same PDF as
 //                                         "Télécharger", logs the send in the record's history
 import { z } from 'zod';
-import { Id, Timestamp } from './common.js';
+import { Expected, Id, Timestamp } from './common.js';
 import { MailLanguage } from './mail.js';
 
 export const SalesSendKind = z.enum(['quote', 'invoice', 'quote_proforma', 'order_proforma', 'order']);
@@ -45,6 +45,8 @@ export const SalesSendInput = z.strictObject({
   message: z.string().trim().min(1).max(2000),
   /** The card has no e-mail: keep the typed address on the customer (only filled when the card is empty). */
   saveToCustomer: z.boolean().default(false),
+  /** 1608: a draft quote as the person read it; changed since -> 409 draft_changed, nothing leaves. */
+  ...Expected,
 });
 
 export const SalesSendOutput = z.strictObject({

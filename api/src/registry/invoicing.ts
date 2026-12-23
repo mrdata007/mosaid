@@ -16,7 +16,7 @@ import {
   invoicesList,
 } from '@erp/contract';
 import { registerOp } from '../op-registry.js';
-import { idOf, int, ok, onlyWhereSet, pageOf, snakeKeys } from '../rows.js';
+import { idOf, int, ok, onlyWhereSet, pageOf, snakeKeys, withRevision } from '../rows.js';
 
 const col = (rows: Record<string, unknown>[], name: string): unknown => rows[0]?.[name] ?? null;
 /**
@@ -420,10 +420,11 @@ export const INVOICING_ENTRIES = [
                     JOIN public.customers c ON c.company_id = i.company_id AND c.id = i.customer_id
                     LEFT JOIN app.document_open('in', ARRAY[$1::uuid], app.today()) o ON o.document_id = i.id
                    WHERE i.company_id = app.current_company_id() AND i.id = $1) AS invoice
+                 , CASE WHEN $2::boolean THEN app.draft_revision('invoice', $1) END AS revision
             FROM g`,
-    params: (i) => [i.invoiceId],
+    params: (i) => [i.invoiceId, i.withRevision ?? false],
     guard: { permission: 'sales.view' },
-    map: (rows) => withoutEmptyExtras(col(rows, 'invoice')) as never,
+    map: (rows) => withRevision(withoutEmptyExtras(col(rows, 'invoice')), rows) as never,
   }),
 
   registerOp(invoicesCreateFromDeliveries, {

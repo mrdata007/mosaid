@@ -526,7 +526,9 @@ export function AccueilPage() {
   const company = useOp(meCompany, {}, { enabled: !showStubs() });
   // W2-E PACK-01: "Chantiers en cours" only with the Construction Pack on (off hides Chantiers everywhere)
   const sitesOn = w.sites && (showStubs() || company.data?.constructionPack === true);
-  useEffect(() => markAccueilSeen(), []);
+  useEffect(() => {
+    markAccueilSeen();
+  }, []);
 
   const plan = usePlan();
   const guide = (plan?.isOwner || company.data?.isOwner || granted.has('users.manage')) && (

@@ -1,6 +1,7 @@
 // Ventes › Devis — record (catalogue V-03 "Devis" state, V-04 new quote). Backed by quotes.get / create /
 // update / send / accept / refuse and the server PDF. Every amount shown is the database's; lines being
 // edited show no amount until saved.
+import { expectedOf, found, saveDraft } from '../../api/draft-revision';
 import { CustomerAddress, useCustomerBlock } from './customer-address';
 import { createElement, Fragment, type ComponentType } from 'react';
 import { QuoteCreditAlert, QuoteLatePayerNotice } from './wholesale/CreditAlert';
@@ -311,7 +312,8 @@ function sameBasis(a: LineDraft, b: LineDraft): boolean {
   return a.item?.value === b.item?.value && a.unitId === b.unitId && parseQty(a.qty) === parseQty(b.qty);
 }
 
-async function linesInput(client: ApiClient, draft: QuoteDraft, originals?: Map<string, LineDraft>) {
+/** `held` = the lines the server holds: a line goes without its price only when it is there with that same price. */
+async function linesInput(client: ApiClient, draft: QuoteDraft, held?: Map<string, LineDraft>) {
   const customerId = draft.customer!.value;
   const lines = [...draft.lines];
   const pending = lines.flatMap((line, i) => needsProposal(customerId, line) ? [i] : []);
@@ -325,14 +327,15 @@ async function linesInput(client: ApiClient, draft: QuoteDraft, originals?: Map<
   }
   return lines.map((l) => {
     const fields = {
-      ...(originals && l.quoteLineId !== undefined ? { quoteLineId: l.quoteLineId } : {}),
+      // a line the draft no longer holds is written again as a new one
+      ...(held && l.quoteLineId !== undefined ? { quoteLineId: held.has(l.key) ? l.quoteLineId : null } : {}),
       ...(l.item ? { itemId: l.item.value } : {}),
       ...(l.description.trim() ? { description: l.description.trim() } : {}),
       ...(l.unitId ? { unitId: l.unitId } : {}),
       qty: parseQty(l.qty) ?? 0,
       vatRateBp: Number(l.vatRateBp ?? 0),
     };
-    const original = originals?.get(l.key);
+    const original = held?.get(l.key);
     if (l.quoteLineId && original && samePrice(l, original) && (sameBasis(l, original) || l.priceSource === 'manual')) {
       return fields;
     }
@@ -409,7 +412,7 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
   notice: withVatNotice<Quote>(withNextStep(QuoteCreditAlert), salesVatNotice((r) => ({ date: r.quoteDate, draft: r.status === 'draft', lines: r.lines }))),
   smartButtons: quoteSmartButtons,
   useRecord(id) {
-    const q = useOp(quotesGet, { quoteId: id ?? '00000000-0000-4000-8000-000000000000' }, { enabled: id !== null });
+    const q = useOp(quotesGet, { quoteId: id ?? '00000000-0000-4000-8000-000000000000', withRevision: true }, { enabled: id !== null });
     return { data: q.data, isPending: q.isPending, error: q.error, refetch: () => void q.refetch() };
   },
   recordId: (r) => r.id,
@@ -437,26 +440,27 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
   },
   async save(client, draft, rec) {
     const d = filledLines(draft);
-    const original = toDraft(d.original ?? rec).lines;
-    if (rec && d.lines.length === original.length && d.lines.every((l, i) => {
-      const before = original[i]!;
-      return l.key === before.key && l.description === before.description && l.vatRateBp === before.vatRateBp
-        && sameBasis(l, before) && samePrice(l, before);
-    })) {
-      await client.callOp(quotesUpdate, { quoteId: rec.id, validUntil: d.validUntil });
-      return rec.id;
-    }
-    const lines = await linesInput(client, d, rec ? new Map(original.map(l => [l.key, l])) : undefined);
+    let lines: Awaited<ReturnType<typeof linesInput>> | undefined;
     try {
       if (!rec) {
+        lines = await linesInput(client, d);
         const r = await client.callOp(quotesCreate, { customerId: d.customer!.value, lines, projectId: d.project?.value ?? null, validUntil: d.validUntil });
         return r.id;
       }
-      await client.callOp(quotesUpdate, { quoteId: rec.id, lines, validUntil: d.validUntil });
+      await saveDraft(rec, async () => found(await client.callOp(quotesGet, { quoteId: rec.id, withRevision: true })), async (base) => {
+        const held = toDraft(base.revision ? base : d.original ?? base).lines;
+        const same = d.lines.length === held.length && d.lines.every((l, i) => {
+          const before = held[i]!;
+          return l.key === before.key && l.description === before.description && l.vatRateBp === before.vatRateBp
+            && sameBasis(l, before) && samePrice(l, before);
+        });
+        lines = same ? undefined : await linesInput(client, d, new Map(held.map(l => [l.key, l])));
+        return { quoteId: rec.id, ...(lines ? { lines } : {}), validUntil: d.validUntil };
+      }, (input) => client.callOp(quotesUpdate, input));
       return rec.id;
     } catch (e) {
       // GW2: under the proposal by more than the person's limit -> said with his maximum
-      throw await overLimit(client, e, d.customer?.value ?? null, lines, d.pricesIncludeVat);
+      throw lines ? await overLimit(client, e, d.customer?.value ?? null, lines, d.pricesIncludeVat) : e;
     }
   },
   saveErrorText: overLimitText,
@@ -482,7 +486,7 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
     // e-mail" is live (flow gap #2): its dialog shows what leaves, the send marks a draft as sent (send-document.tsx).
     const preview = a('preview', { opens: 'preview' });
     const confirm = (primary: boolean) => a('confirm', { primary, keepOnPhone: true, reloadOnDecided: true, needs: MANAGE, errorKeys: QUOTE_REFUSALS, run: async (c, q) => {
-      const done = await c.callOp(quotesConfirm, { quoteId: q.id });
+      const done = await c.callOp(quotesConfirm, { quoteId: q.id, ...expectedOf(q) });
       // « Fait — et ensuite ? »: the panel above the accepted quote (next-step.tsx)
       markDone('quote-confirmed', q.id);
       return done;
@@ -537,7 +541,7 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
       { id: 'print', labelKey: 'ventes:devisForm.gear.print', pdf: 'quote' } as FormAction<Quote>,
       { id: 'duplicate', labelKey: 'ventes:devisForm.gear.duplicate', needs: MANAGE, requiresClean: true, dialog: CopyToQuoteDialog },
       ...(r.status === 'draft' ? [remove] : []),
-      ...(r.status === 'draft' ? [{ id: 'markSent', labelKey: 'ventes:devisForm.gear.markSent', needs: MANAGE, errorKeys: QUOTE_REFUSALS, run: (c, q) => c.callOp(quotesSend, { quoteId: q.id }) } as FormAction<Quote>] : []),
+      ...(r.status === 'draft' ? [{ id: 'markSent', labelKey: 'ventes:devisForm.gear.markSent', needs: MANAGE, errorKeys: QUOTE_REFUSALS, run: (c, q) => c.callOp(quotesSend, { quoteId: q.id, ...expectedOf(q) }) } as FormAction<Quote>] : []),
       ...(r.status === 'sent'
         ? [{ id: 'markRefused', labelKey: 'ventes:devisForm.gear.markRefused', needs: MANAGE, reloadOnDecided: true, run: (c, q) => c.callOp(quotesRefuse, { quoteId: q.id }) } as FormAction<Quote>]
         : []),

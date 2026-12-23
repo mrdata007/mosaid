@@ -235,6 +235,22 @@ describe('POST /v1/sales/send-document', () => {
     expect(await admin("SELECT 1 FROM record_notes WHERE record_type = 'invoice' AND record_id = $1 AND company_id = $2", [id, C.co.companyId])).toHaveLength(1);
   });
 
+  it('a draft changed since the person opened it is neither marked as sent nor mailed (1608)', async () => {
+    await age();
+    const id = await newQuote();
+    const revision = async () => (await t.asUser(C.as('office'), (q) => q<{ v: string }>(`SELECT app.draft_revision('quote', $1) AS v`, [id])))[0]!.v;
+    const old = await revision();
+    await t.asUser(C.as('owner'), (q) => q('SELECT app.update_quote($1, $2::jsonb, NULL)', [id, JSON.stringify([serviceLine(20_000, 'Pose carrelage')])]));
+    const before = mailer.sent.length;
+    const res = await send('office', body('quote', id, { expectedRevision: old }));
+    expect({ status: res.statusCode, body: res.json() }).toEqual({ status: 409, body: { code: 'draft_changed' } });
+    expect(await quoteStatus(id)).toBe('draft');
+    expect(mailer.sent).toHaveLength(before);
+    const ok = await send('office', body('quote', id, { expectedRevision: await revision() }));
+    expect(ok.statusCode).toBe(200);
+    expect(ok.json()).toMatchObject({ markedSent: true });
+  });
+
   it('a draft invoice is refused; a confirmed invoice is sent with its PDF and is not "marked" (no such state)', async () => {
     await age();
     const inv = await createInvoice(t, C.as('office'), C.p.customer, [serviceLine(25_000)]);

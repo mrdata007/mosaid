@@ -15,6 +15,7 @@ const GUIDES = [
     article: true,
     title: 'Facturation électronique Maroc 2026–2027 : guide DGI | Mosaid',
     description: 'Facturation électronique au Maroc en 2026–2027 : ce qui est obligatoire (article 145 CGI), ce qui attend les textes d’application et comment préparer votre PME.',
+    modified: '2026-12-23',
     h1: 'Facturation électronique au Maroc (2026–2027) : ce qui est obligatoire et comment se préparer',
     lead: 'Entre rumeurs de dates limites et vrais articles du Code général des impôts, voici l’état clair de la facturation électronique au Maroc en 2026–2027 pour les TPE et PME.',
     card: ['Facturation électronique 2026–2027', 'Ce qui est obligatoire, ce qui attend le décret et comment préparer votre PME.'],
@@ -25,7 +26,7 @@ const GUIDES = [
         h2: 'Ce qui est déjà obligatoire aujourd’hui (article 145 du CGI)',
         toc: 'Obligations actuelles',
         body: `<p>En 2026, toutes les entreprises soumises à l’IS ou à l’IR (régime RNR/RNS) doivent émettre des factures conformes à l’article 145 du Code général des impôts : numérotation chronologique continue sans trou, ICE à 15 chiffres du vendeur et de l’acheteur B2B, IF, RC, patente, taux de TVA 20 % ou 10 %, mode de règlement et archivage sur 10 ans.</p>
-<p>De nombreuses dates de généralisation circulent en ligne autour de la facturation électronique Maroc 2026 obligatoire. En pratique, l’obligation de télétransmission structurée (format UBL / plateforme nationale DGI) dépend des décrets et calendriers officiels publiés au Bulletin officiel.</p>`,
+<p>De nombreuses dates de généralisation circulent en ligne autour de la facturation électronique Maroc 2026 obligatoire. En pratique, l’obligation de télétransmission structurée (format UBL / plateforme nationale DGI) dépend des décrets et calendriers officiels publiés au Bulletin officiel. La loi de finances 2027 a réécrit l’article 145-IX (en vigueur le 1er janvier 2027) : les entreprises concernées peuvent utiliser un système de facturation électronique, appliqué progressivement au-delà d’un chiffre d’affaires qu’un texte réglementaire doit encore fixer ; aucune date de démarrage n’est donnée. Ce critère ne vaut pas pour les fournisseurs de l’État et des organismes publics, qui peuvent émettre leurs factures par ce système, selon les textes sur les marchés publics. Le détail et les sources sont dans notre <a href="articles/facturation-electronique-maroc.html">article sur la facturation électronique</a>.</p>`,
       },
       {
         id: 'preparer',
