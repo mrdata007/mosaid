@@ -441,6 +441,25 @@ describe('Wave 2 synthetic Odoo products', () => {
     ]);
   });
 
+  it('a product already in Mosaid with stock, listed as a service tracked by lot: left as it is and said so, the other lines are created (1606)', async () => {
+    const owner = h.tok(h.B, 'owner');
+    const item = (await h.op('items.save', owner, { code: 'USED-1', name: 'Déjà utilisé', baseUnitId: catB.piece, itemType: 'stockable' })).body.data as { id: string };
+    await h.t.asUser({ userId: h.B.userIds.owner, companyId: h.B.companyId }, (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'opening', 3, 300, 'test', NULL)`, [item.id, catB.warehouse]));
+    const id = randomUUID();
+    const file = csvFile(['Référence interne', 'Nom', 'Unités', 'Type', 'Suivi'], [
+      ['USED-1', 'Déjà utilisé', 'piece', 'Service', 'Par lots'],
+      ['USED-2', 'Nouveau service', 'piece', 'Service', ''],
+    ]);
+    const uploaded = await h.upload(owner, id, file, 'items');
+    expect(uploaded.body.unused).toEqual([]);
+    const hash = await h.mapJob(owner, id, uploaded.body.suggested, {});
+    await h.checkAll(owner, id);
+    expect((await h.runAll(owner, id, hash)).counts).toEqual({ exists: 1, created: 1 });
+    const items = (await h.op('items.list', owner)).body.data as { code: string }[];
+    expect(items.find((r) => r.code === 'USED-1')).toMatchObject({ itemType: 'stockable', tracksBatches: false });
+    expect(items.find((r) => r.code === 'USED-2')).toMatchObject({ itemType: 'service' });
+  });
+
   it('stores a chosen 0% on blanks and keeps an explicit rate on the next product', async () => {
     const owner = h.tok(h.B, 'owner');
     await h.t.asAdmin((q) => q(`INSERT INTO vat_rates (company_id, rate_bp, label, active) VALUES ($1, 0, '0 %', true)

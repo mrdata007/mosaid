@@ -78,6 +78,8 @@ const CONFLICT: readonly DbCode[] = [
   'vat_review_changed',
   'ledger_not_live',
   'account_in_use',
+  // 1606: a product already used does not become a service, nor the reverse
+  'item_type_in_use',
   // 1601 customer refunds: the credit, or what rests on it, is not (or no longer) in a state that allows it
   'refund_above_credit',
   'refund_linked',

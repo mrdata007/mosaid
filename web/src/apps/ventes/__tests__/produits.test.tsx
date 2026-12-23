@@ -411,6 +411,23 @@ describe('Product form (V-11)', () => {
     }
   });
 
+  it.each([
+    ['fr', frVentes, frViews, /Ce produit a déjà servi .* Créez un nouveau produit\./],
+    ['ar', arVentes, arViews, /سبق استعمال هذا المنتج .* أنشئ منتجاً جديداً\./],
+  ] as const)('a product already used turned into a service (1606, %s): the refusal says to create a new product', async (lang, ventes, views, reason) => {
+    await setLanguage(lang);
+    try {
+      const { fields, types } = ventes.produitForm;
+      const { user, server } = renderAt(`/a/ventes/produits/${FIRST.id}`, FULL, undefined, [failure(itemsSave, 409, 'item_type_in_use')]);
+      await user.selectOptions(await screen.findByRole('combobox', { name: fields.type }), types.service);
+      await user.click(screen.getByRole('button', { name: views.form.save }));
+      expect(await screen.findByRole('alert')).toHaveTextContent(reason);
+      expect(server.saves).toEqual([]);
+    } finally {
+      await setLanguage('fr');
+    }
+  });
+
   it('Politique de facturation (0077): the item policy with its help; changing it sends only invoicePolicy', async () => {
     const { user, server } = renderAt(`/a/ventes/produits/${FIRST.id}`);
     const policy = await screen.findByRole('combobox', { name: 'Politique de facturation' });

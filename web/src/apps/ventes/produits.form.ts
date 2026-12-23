@@ -368,7 +368,7 @@ export const PRODUIT_FORM: FormDef<Product, ProductDraft> = {
   },
   // invalid_event: the unit changed although stock has already moved (a movement the page did not show); every other reason
   // of that code is stopped before the save. invalid_transition: batch tracking switched while a store holds the product
-  saveErrorKeys: { code_taken: 'ventes:produitForm.errors.code_taken', invalid_input: 'ventes:produitForm.errors.invalid_input', invalid_event: 'ventes:produitForm.unitLocked', invalid_transition: 'inventaire:stockSettings.hasStock' },
+  saveErrorKeys: { code_taken: 'ventes:produitForm.errors.code_taken', invalid_input: 'ventes:produitForm.errors.invalid_input', invalid_event: 'ventes:produitForm.unitLocked', invalid_transition: 'inventaire:stockSettings.hasStock', item_type_in_use: 'ventes:produitForm.errors.item_type_in_use' },
   canEdit: (r) => r === null || r.active,
   status: () => '',
   steps: [],

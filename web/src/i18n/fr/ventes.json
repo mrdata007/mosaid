@@ -588,7 +588,8 @@
     },
     "errors": {
       "code_taken": "Un autre produit a déjà cette référence interne (il est peut-être archivé) : choisissez-en une autre.",
-      "invalid_input": "Une valeur est trop longue ou trop grande : 120 caractères au plus pour le nom, 40 pour la référence interne. Rien n'a été enregistré."
+      "invalid_input": "Une valeur est trop longue ou trop grande : 120 caractères au plus pour le nom, 40 pour la référence interne. Rien n'a été enregistré.",
+      "item_type_in_use": "Ce produit a déjà servi (stock, commande, livraison, réception ou facture) : il ne peut plus devenir un service, ni un service devenir un produit. Créez un nouveau produit."
     }
   },
   "analyse": {

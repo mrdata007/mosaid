@@ -83,6 +83,17 @@ describe.skipIf(!url)('batch tracking and stock on two connections (real Postgre
     });
   });
 
+  it('a receipt not committed yet: turning the product into a service waits for it, then is refused', async () => {
+    const item = await newItem();
+    await begin(c1);
+    await begin(c2);
+    await receive(c1, item);
+    const second = settle(c2, c2.query('SELECT app.save_item($1::jsonb)', [JSON.stringify({ id: item, item_type: 'service' })]));
+    await waitUntilBlocked(pid2);
+    await c1.exec('COMMIT');
+    expect(await second).toContain('item_type_in_use');
+  });
+
   it('a document that already holds the stock of the item and has not come to its line: the switch gives up at once, the document goes through', async () => {
     const item = await newItem();
     // what app._post_delivery_note, app._post_receipt and the counts do first (0756, 0901)

@@ -1,5 +1,5 @@
-// 1606 (REVIEW STOP: stock): batch tracking of an item that has stock is switched by no path: app.save_item (product form,
-// product import), app.set_item_stock_settings (0594), a direct UPDATE. Two connections: batch-tracking-with-stock.concurrent.
+// 1606 (REVIEW STOP: stock): batch tracking of an item that has stock is switched by no path: app.save_item (product form),
+// app.set_item_stock_settings (0594), a direct UPDATE. Two connections: batch-tracking-with-stock.concurrent.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTestDb, type TestDb } from '../src/testing.js';
 import { seedInvoicing, type InvoicingCo } from './fixtures/invoicing.js';
