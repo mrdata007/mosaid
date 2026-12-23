@@ -171,7 +171,9 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
     return false;
   }
 
-  async function saveCore(): Promise<boolean> {
+  // `leaving`: the user is on the way to another page, so a new record does not open on its own page first
+  // (that move would end the one that is waiting).
+  async function saveCore(leaving = false): Promise<boolean> {
     setFailure(null);
     setFailureText(null);
     try {
@@ -181,7 +183,7 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
       await refreshAfterWrite(queryClient, def.refresh);
       const note = def.savedKey?.(current, rec) ?? null;
       toast.success(note ? label(note) : t('form.saved'));
-      if (isNew) navigate(`${listPath}/${id}`, { replace: true, state: source ? null : location.state });
+      if (isNew && !leaving) navigate(`${listPath}/${id}`, { replace: true, state: source ? null : location.state });
       return true;
     } catch (e) {
       const known = e instanceof ApiFailure ? def.saveErrorKeys?.[e.code] : undefined;
@@ -191,7 +193,7 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
     }
   }
 
-  async function save(): Promise<boolean> {
+  async function save(leaving = false): Promise<boolean> {
     if (actionBusyRef.current) return false;
     // before `busy`: the fields are then drawn read-only and the mistyped text would be lost
     if (badDateIn(root.current)) return false;
@@ -199,7 +201,7 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
     actionBusyRef.current = true;
     setBusy(true);
     try {
-      return await saveCore();
+      return await saveCore(leaving);
     } finally {
       actionBusyRef.current = false;
       setBusy(false);
@@ -804,7 +806,7 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
               primary: true,
               disabled: busy,
               onClick: () =>
-                void save().then((ok) => {
+                void save(true).then((ok) => {
                   if (ok) blocker.proceed();
                   else blocker.reset();
                 }),

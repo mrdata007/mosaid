@@ -344,6 +344,19 @@ describe('form: leaving with unsaved changes', () => {
     expect(calls('quotes.update')).toHaveLength(1);
   });
 
+  it('"Enregistrer" on a new record saves it once, then goes where the user was going', async () => {
+    const { user, router, calls } = renderForm('/a/ventes/devis/new');
+    await user.click(await screen.findByRole('combobox', { name: 'Client' }));
+    await user.click((await screen.findAllByRole('option'))[0]!);
+    await user.click(screen.getByRole('button', { name: 'Ajouter un produit' }));
+    await user.type(within(lineRows()[0]!).getByRole('textbox', { name: 'Description 1' }), 'Pose sur place');
+    await user.type(within(lineRows()[0]!).getByRole('textbox', { name: 'Prix unitaire 1' }), '1 200');
+    await act(() => router.navigate('/'));
+    await user.click(within(await screen.findByRole('dialog')).getAllByRole('button').find((b) => /^(Enregistrer|Créer)/.test(b.textContent!))!);
+    await waitFor(() => expect(calls('quotes.create')).toHaveLength(1));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+  });
+
   it('"Enregistrer" with a mistyped date stays on the page, the text still there, and saves nothing', async () => {
     const { user, router, calls } = renderForm(path());
     await screen.findByRole('heading', { level: 1, name: 'Devis' });

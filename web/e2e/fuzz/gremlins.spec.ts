@@ -91,6 +91,7 @@ for (const screen of SCREENS) {
     let round = 0;
     const report = (what: string) => problems.push(`[round ${round}, ${page.url().replace(baseURL!, '')}] ${what}`);
     page.on('pageerror', (e) => report(`Uncaught: ${e.message}\n${(e.stack ?? '').split('\n').slice(1, 5).join('\n')}`));
+    page.on('crash', () => report('The browser page crashed'));
     page.on('console', (m) => {
       if (m.type() !== 'error') return;
       // Random input is often refused by the server, and the made-up one lacks some answers. The browser logs both.
