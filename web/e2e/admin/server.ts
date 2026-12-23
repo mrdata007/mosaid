@@ -161,7 +161,7 @@ createServer((req, res) => {
       return 'ok';
     }
     if (req.method === 'POST' && url.pathname === '/wa/age') {
-      await t.asAdmin((q) => q(`UPDATE staff.wa_conversations SET last_inbound_at = now() - interval '25 hours' WHERE phone_e164 = $1`, [`+${url.searchParams.get('phone')}`]));
+      await t.asAdmin((q) => q(`UPDATE staff.wa_messages SET at = now() - interval '25 hours' WHERE direction = 'in' AND from_phone = $1`, [`+${url.searchParams.get('phone')}`]));
       return 'ok';
     }
     return null;

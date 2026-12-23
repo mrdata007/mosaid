@@ -1,4 +1,4 @@
-// The WhatsApp inbox (migration 1609): the messages exchanged on Mosaid's own number.
+// The WhatsApp inbox (migration 1612): the messages exchanged on Mosaid's own number.
 //   GET  /admin/v1/whatsapp/unread                       exploitation   how many conversations wait (the menu badge)
 //   GET  /admin/v1/whatsapp/conversations?filter=&page=   exploitation   the last message first, 50 a page
 //   GET  /admin/v1/whatsapp/conversations/:id?before=     exploitation   the contact and 50 messages

@@ -1,4 +1,4 @@
-// The back-office WhatsApp inbox (migration 1609), customer API side: this program holds the WhatsApp access, the admin
+// The back-office WhatsApp inbox (migration 1612), customer API side: this program holds the WhatsApp access, the admin
 // program has neither network nor token. Everything goes through auth.wa_* as app_auth.
 //   receiveInbox   one webhook = ONE transaction (messages, number changes, statuses, the capture queue): all of it is
 //                  stored or none, so a retry from Meta never loses an alert or a bot answer half way.

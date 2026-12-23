@@ -93,7 +93,7 @@ export const ADMIN_ROUTE_ROLES: Readonly<Record<string, AdminRouteRole>> = Objec
   'GET /admin/v1/owners-not-activated': 'lecture',
   'GET /admin/v1/activation': 'lecture',
   'POST /admin/v1/companies/:id/activation/resend': 'admin',
-  // the WhatsApp inbox (migration 1609): people's messages, so nothing for lecture
+  // the WhatsApp inbox (migration 1612): people's messages, so nothing for lecture
   'GET /admin/v1/whatsapp/unread': 'exploitation',
   'GET /admin/v1/whatsapp/conversations': 'exploitation',
   'GET /admin/v1/whatsapp/conversations/:id': 'exploitation',

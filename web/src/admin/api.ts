@@ -54,7 +54,7 @@ const KNOWN: ReadonlySet<string> = new Set<AdminFailureCode>([
   'pin_locked',
   'bad_pin',
   'weak_pin',
-  // 1609 (WhatsApp inbox)
+  // 1612 (WhatsApp inbox)
   'window_closed',
 ]);
 
@@ -260,7 +260,7 @@ export function adminErrorKey(e: unknown):
     case 'pin_locked':
     case 'bad_pin':
     case 'weak_pin':
-    // 1609 (WhatsApp inbox)
+    // 1612 (WhatsApp inbox)
     case 'window_closed':
       return `error.${e.code}`;
     default:

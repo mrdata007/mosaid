@@ -1,4 +1,4 @@
-// 1609: the WhatsApp inbox of the back office. Privileges, receiving (once, by number or WhatsApp ID, merges, caps, alerts),
+// 1612: the WhatsApp inbox of the back office. Privileges, receiving (once, by number or WhatsApp ID, merges, caps, alerts),
 // files, answers (window, one send, statuses), reading, deletion, retention. Invented people and numbers only.
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -264,8 +264,12 @@ describe('receiving', () => {
   describe('after a change, where an answer goes', () => {
     const change = (oldPhone: string | null, oldUid: string | null, newPhone: string | null, newUid: string | null, at = 'now()') =>
       asRole('app_auth', (q) => q<{ r: boolean }>(`SELECT auth.wa_identity_changed($1, $2, $3, $4, $5, ${at}) AS r`, [`wamid.${randomUUID()}`, oldPhone, oldUid, newPhone, newUid])).then((r) => r[0]!.r);
-    /** The address the next answer really leaves for. */
+    /** The address the next answer really leaves for; 'refused' = the screen offers none and none is taken. */
     const goesTo = async (c: string) => {
+      if ((await thread(c)).replyUntil === null) {
+        expect(await codeOf(reply(c, 'Bonjour'))).toBe('window_closed');
+        return 'refused';
+      }
       const r = await reply(c, 'Bonjour');
       const [m] = await claim();
       expect(m!.message_id).toBe(r.messageId);
@@ -274,13 +278,17 @@ describe('receiving', () => {
     };
     const byId = async (u: string) => (await t.db.query<{ id: string }>('SELECT id FROM staff.wa_conversations WHERE wa_user_id = $1', [u])).map((r) => r.id);
 
-    it('a new ID, with the new number: that number; without it: the ID, then the number once it is known', async () => {
+    it('a new number or ID: no answer until the person writes again, then to where that message came from', async () => {
       const [p1, p2, u1, u2, u3] = [phone(), phone(), uid(), uid(), uid()];
       const c = (await receive({ phone: p1, uid: u1 })).conversation_id;
       expect(await change(null, u1, p2, u2)).toBe(true);
+      expect(await goesTo(c)).toBe('refused');
       expect((await receive({ uid: u2 })).conversation_id).toBe(c);
+      expect(await goesTo(c)).toEqual([null, u2]);
+      expect((await receive({ phone: p2, uid: u2 })).conversation_id).toBe(c);
       expect(await goesTo(c)).toEqual([p2, u2]);
       expect(await change(null, u2, null, u3)).toBe(true);
+      expect(await goesTo(c)).toBe('refused');
       expect((await receive({ uid: u3 })).conversation_id).toBe(c);
       expect(await goesTo(c)).toEqual([null, u3]);
       const p3 = phone();
@@ -288,14 +296,17 @@ describe('receiving', () => {
       expect(await goesTo(c)).toEqual([p3, u3]);
     });
 
-    it('a new number that cannot be shared: by the new ID, and no company of the old number', async () => {
+    it('a new number that cannot be shared: no answer before the next message, and no company of the old number', async () => {
       const [p1, u1, u2] = [phone(), uid(), uid()];
       const c = (await receive({ phone: p1, uid: u1 })).conversation_id;
       await t.db.query('INSERT INTO auth.credentials (user_id, phone_e164) VALUES ($1, $2) ON CONFLICT (user_id) DO UPDATE SET phone_e164 = excluded.phone_e164', [co.co.userIds.owner, p1]);
       expect((await thread(c)).companies).toHaveLength(1);
       expect(await change(null, u1, null, u2)).toBe(true);
+      expect(await thread(c)).toMatchObject({ phone: null, companies: [], reachable: false, replyUntil: null });
+      expect(await goesTo(c)).toBe('refused');
+      await receive({ uid: u2 });
+      expect(await thread(c)).toMatchObject({ phone: null, reachable: true, replyUntil: expect.any(String) });
       expect(await goesTo(c)).toEqual([null, u2]);
-      expect(await thread(c)).toMatchObject({ phone: null, companies: [], reachable: true, replyUntil: expect.any(String) });
     });
 
     it('the new number wrote first: one conversation, its number and ID win', async () => {
@@ -335,7 +346,9 @@ describe('receiving', () => {
       expect(await conv(c)).toMatchObject({ phone_e164: p1, wa_user_id: u1 });
       expect(await msgs(c)).toHaveLength(1);
       expect(await change(p1, null, p2, u2)).toBe(true);
-      expect(await goesTo(c)).toEqual([p2, u2]);
+      expect(await conv(c)).toMatchObject({ phone_e164: p2, wa_user_id: u2 });
+      expect((await thread(c)).reachable).toBe(true); // by the ID of his message: the notice did not name it
+      expect(await goesTo(c)).toEqual([null, u1]);
       expect(await change(null, null, null, null)).toBe(false);
     });
 
@@ -355,13 +368,28 @@ describe('receiving', () => {
       expect(await total()).toBe(before);
       const m = await receive({ uid: u });
       expect(await total()).toBe(before + 1);
-      expect(await goesTo(m.conversation_id)).toEqual([p, u]);
+      expect(await conv(m.conversation_id)).toMatchObject({ phone_e164: p, wa_user_id: u });
+      expect(await goesTo(m.conversation_id)).toEqual([null, u]);
+    });
+
+    it('a number passed on, its new holder changes it, the old ID left out: the answer that waits for the first person goes to her', async () => {
+      const [p1, p2, p4, a1, a2, b2] = [phone(), phone(), phone(), uid(), uid(), uid()];
+      const ago = (m: number) => `now() - interval '${m} minutes'`;
+      const at = async (m: number) => (await t.db.query<{ at: string }>(`SELECT (${ago(m)})::text AS at`))[0]!.at;
+      const c = (await receive({ phone: p1, uid: a1, at: await at(10) })).conversation_id;
+      await change(p1, a1, p2, a2, ago(9));
+      expect((await receive({ phone: p2, uid: a2, at: await at(8) })).conversation_id).toBe(c);
+      const waiting = await reply(c, 'Pour la première personne');
+      await change(p1, null, p4, b2, ago(6));
+      expect(await claim()).toEqual([{ message_id: waiting.messageId, phone: p2, wa_user_id: a2, body: 'Pour la première personne' }]);
+      await done(waiting.messageId, 'failed', null, 'meta_1');
+      expect(await conv(c)).toMatchObject({ phone_e164: p2, wa_user_id: a2 });
     });
   });
 
-  // A history is delivered in every order; each time the threads must end as told: [phone, ID, messages, oldest first].
-  // msg(time, phone, ID) is the message "m<time>"; chg(time, old phone, old ID, new phone, new ID) a change. In every order an
-  // answer is queued to each contact as soon as one can be, and leaves for the address of its thread.
+  // A history is delivered in every order; each time the threads must end as told: [phone, ID, messages (the oldest first),
+  // where an answer leaves for]. msg(time, phone, ID) is the message "m<time>"; chg(time, old phone, old ID, new phone, new ID)
+  // a change. An answer goes to the address of the person's last message, or not at all ('-').
   describe('the newest information wins, in every order of arrival', () => {
     type A = string | null;
     type Item = { t: number; ids: A[]; change: boolean };
@@ -370,13 +398,13 @@ describe('receiving', () => {
     const orders = <T,>(a: T[]): T[][] => (a.length < 2 ? [a] : a.flatMap((x, i) => orders([...a.slice(0, i), ...a.slice(i + 1)]).map((r) => [x, ...r])));
     let run = 0;
     /** The threads left by one order. Names are 'P1' (a phone) and 'U1' (an ID); every run has its own. */
-    const play = async (items: Item[]): Promise<[A, A, string][]> => {
+    const play = async (items: Item[]): Promise<[A, A, string, string][]> => {
       const n = ++run;
       const real = (x: A) => (x === null ? null : x[0] === 'P' ? `+2127${String(n).padStart(6, '0')}${x.slice(1).padStart(2, '0')}` : `MA.run${n}.${x}`);
       const name = (x: A) => (x === null ? null : x[0] === '+' ? `P${Number(x.slice(-2))}` : x.split('.')[2]!);
       const [base] = await t.db.query<{ at: string }>(`SELECT (date_trunc('second', now()) - interval '1 hour')::text AS at`);
       const at = (s: number) => `'${base!.at}'::timestamptz + interval '${s} minutes'`;
-      const answers = new Map<string, string>();
+      const answers: string[] = [];
       const seen = new Map<string, string>();
       for (const i of items) {
         const id = `wamid.${randomUUID()}`;
@@ -384,7 +412,7 @@ describe('receiving', () => {
         if (i.change) await asRole('app_auth', (q) => q(`SELECT auth.wa_identity_changed($1, $2, $3, $4, $5, ${at(i.t)})`, [id, ...v]));
         else {
           const [r] = await asRole('app_auth', (q) => q<{ c: string }>(`SELECT conversation_id::text AS c FROM auth.wa_inbox_receive($1, $2, $3, NULL, 'text', $4, ${at(i.t)}, NULL, NULL, true)`, [id, ...v, `m${i.t}`]));
-          if (!answers.has(r!.c) && (await thread(r!.c)).replyUntil) answers.set(r!.c, (await reply(r!.c, 'Réponse')).messageId);
+          if ((await thread(r!.c)).replyUntil) answers.push((await reply(r!.c, 'Réponse')).messageId);
           seen.set(id, r!.c);
         }
       }
@@ -392,41 +420,43 @@ describe('receiving', () => {
         `SELECT c.id, c.phone_e164 AS p, c.wa_user_id AS u, string_agg(m.body, ' ' ORDER BY m.at) AS m
            FROM staff.wa_conversations c JOIN staff.wa_messages m ON m.conversation_id = c.id AND m.kind = 'text' AND m.direction = 'in'
           WHERE c.id IN (SELECT x.conversation_id FROM staff.wa_messages x WHERE x.provider_message_id = ANY($1)) GROUP BY c.id`, [[...seen.keys()]]);
-      // the answers that waited leave for the address of their thread, or not at all
-      const where = await t.db.query<{ id: string; c: string }>('SELECT id::text, conversation_id::text AS c FROM staff.wa_messages WHERE id = ANY($1::uuid[])', [[...answers.values()]]);
-      const left: string[] = [];
+      // one more for each thread that takes one: it leaves for the same address as those that waited, and none leaves elsewhere
+      const goes = new Map(rows.map((r) => [r.id, '-']));
+      const offered = new Set<string>();
+      for (const r of rows) if ((await thread(r.id)).replyUntil && offered.add(r.id)) answers.push((await reply(r.id, 'Réponse')).messageId);
+      const where = await t.db.query<{ id: string; c: string }>('SELECT id::text, conversation_id::text AS c FROM staff.wa_messages WHERE id = ANY($1::uuid[])', [answers]);
       for (let [m] = await claim(); m; [m] = await claim()) {
-        const row = rows.find((r) => r.id === where.find((w) => w.id === m!.message_id)!.c)!;
-        expect([m.phone, m.wa_user_id]).toEqual([row.p, row.u]);
-        left.push(m.message_id);
+        const c = where.find((w) => w.id === m!.message_id)!.c;
+        const to = [name(m.phone), name(m.wa_user_id)].filter(Boolean).join(' ');
+        expect(['-', to]).toContain(goes.get(c));
+        goes.set(c, to);
         await done(m.message_id, 'failed', null, 'meta_1');
       }
-      const reachable = where.filter((w) => rows.some((r) => r.id === w.c && (r.p ?? r.u) !== null)).map((w) => w.id);
-      expect(left.sort()).toEqual(reachable.sort());
-      return rows.map((r): [A, A, string] => [name(r.p), name(r.u), r.m]).sort((a, b) => (a[2] < b[2] ? -1 : 1));
+      expect([...goes].filter(([, to]) => to !== '-').map(([c]) => c).sort()).toEqual([...offered].sort());
+      return rows.map((r): [A, A, string, string] => [name(r.p), name(r.u), r.m, goes.get(r.id)!]).sort((a, b) => (a[2] < b[2] ? -1 : 1));
     };
     const show = (o: Item[]) => o.map((i) => `${i.change ? 'chg' : 'msg'}${i.t}`).join(' ');
 
-    const HISTORIES: [string, Item[], [A, A, string][]][] = [
-      ['same ID kept, no new number told: by ID', [msg(1, 'P1', 'U1'), chg(2, null, null, null, 'U1')], [[null, 'U1', 'm1']]],
-      ['same ID kept, then the new number', [msg(1, 'P1', 'U1'), chg(2, null, null, null, 'U1'), msg(3, 'P2', 'U1'), msg(4, null, 'U1')], [['P2', 'U1', 'm1 m3 m4']]],
-      ['same ID kept, both numbers told', [msg(1, 'P1', 'U1'), chg(2, 'P1', null, 'P2', 'U1'), msg(3, null, 'U1')], [['P2', 'U1', 'm1 m3']]],
-      ['new ID and new number: late messages stay in the thread', [msg(1, 'P1', 'U1'), msg(2, 'P1', 'U1'), chg(3, 'P1', 'U1', 'P2', 'U2'), msg(4, 'P2', 'U2')], [['P2', 'U2', 'm1 m2 m4']]],
-      ['new ID, no number told: by the new ID', [msg(1, 'P1', 'U1'), chg(2, null, 'U1', null, 'U2'), msg(3, null, 'U2')], [[null, 'U2', 'm1 m3']]],
-      ['two notices of one change, one without the number', [msg(1, 'P1', 'U1'), chg(2, 'P1', 'U1', 'P2', 'U2'), chg(2, null, 'U1', null, 'U2')], [['P2', 'U2', 'm1']]],
-      ['two changes one after the other', [msg(1, 'P1', 'U1'), chg(2, 'P1', 'U1', 'P2', 'U2'), chg(3, 'P2', 'U2', 'P3', 'U3'), msg(4, null, 'U3')], [['P3', 'U3', 'm1 m4']]],
-      ['hidden numbers all along', [msg(1, null, 'U1'), chg(2, null, 'U1', null, 'U2'), msg(3, null, 'U2')], [[null, 'U2', 'm1 m3']]],
-      ['a hidden number, known in between', [msg(1, null, 'U1'), msg(2, 'P1', 'U1'), msg(3, null, 'U1'), msg(4, 'P2', 'U1')], [['P2', 'U1', 'm1 m2 m3 m4']]],
-      ['a phone passes from one person to another', [msg(1, 'P1', 'U1'), msg(2, 'P1', 'U2'), msg(3, null, 'U1')], [[null, 'U1', 'm1 m3'], ['P1', 'U2', 'm2']]],
-      ['a phone passes on, and its new holder leaves it too', [msg(1, 'P1', 'U1'), msg(2, 'P1', 'U2'), msg(3, 'P2', 'U2')], [[null, 'U1', 'm1'], ['P2', 'U2', 'm2 m3']]],
-      ['a phone left by a change, taken by someone else', [msg(1, 'P1', 'U1'), chg(2, 'P1', 'U1', 'P2', 'U2'), msg(3, 'P1', 'U9'), msg(4, null, 'U2')], [['P2', 'U2', 'm1 m4'], ['P1', 'U9', 'm3']]],
-      ['a new number that was someone else\'s', [msg(1, 'P2', 'U9'), msg(2, 'P1', 'U1'), chg(3, 'P1', 'U1', 'P2', 'U2')], [[null, 'U9', 'm1'], ['P2', 'U2', 'm2']]],
-      ['a new number taken by someone else since', [msg(1, 'P1', 'U1'), chg(2, 'P1', 'U1', 'P2', 'U2'), msg(3, 'P2', 'U9')], [[null, 'U2', 'm1'], ['P2', 'U9', 'm3']]],
-      ['the new number wrote without an ID, after the change: our contact', [msg(1, 'P1', 'U1'), chg(2, 'P1', 'U1', 'P2', 'U2'), msg(3, 'P2', null)], [['P2', 'U2', 'm1 m3']]],
-      ['the new number wrote without an ID, before the change: an earlier holder', [msg(1, 'P1', 'U1'), msg(2, 'P2', null), chg(3, 'P1', 'U1', 'P2', 'U2')], [['P2', 'U2', 'm1'], [null, null, 'm2']]],
-      ['numbers only, no ID anywhere', [msg(1, 'P1', null), chg(2, 'P1', null, 'P2', null), msg(3, 'P2', null)], [['P2', null, 'm1 m3']]],
-      ['neither number nor ID left, then he writes from elsewhere', [msg(1, 'P1', 'U1'), chg(2, 'P1', 'U1', null, null), msg(3, 'P2', 'U2')], [[null, null, 'm1'], ['P2', 'U2', 'm3']]],
-      ['no old number, no old ID, a new ID: nothing says who it was, so two threads', [msg(1, 'P1', 'U1'), chg(2, null, null, 'P2', 'U2'), msg(3, 'P2', 'U2')], [['P1', 'U1', 'm1'], ['P2', 'U2', 'm3']]],
+    const HISTORIES: [string, Item[], [A, A, string, string][]][] = [
+      ['same ID kept, no new number told: by the ID', [msg(1, 'P1', 'U1'), chg(2, null, null, null, 'U1')], [[null, 'U1', 'm1', 'U1']]],
+      ['same ID kept, then the new number', [msg(1, 'P1', 'U1'), chg(2, null, null, null, 'U1'), msg(3, 'P2', 'U1'), msg(4, null, 'U1')], [['P2', 'U1', 'm1 m3 m4', 'U1']]],
+      ['same ID kept, both numbers told', [msg(1, 'P1', 'U1'), chg(2, 'P1', null, 'P2', 'U1'), msg(3, null, 'U1')], [['P2', 'U1', 'm1 m3', 'U1']]],
+      ['new ID and new number: late messages stay in the thread', [msg(1, 'P1', 'U1'), msg(2, 'P1', 'U1'), chg(3, 'P1', 'U1', 'P2', 'U2'), msg(4, 'P2', 'U2')], [['P2', 'U2', 'm1 m2 m4', 'P2 U2']]],
+      ['new ID, no number told: by the new ID once he wrote', [msg(1, 'P1', 'U1'), chg(2, null, 'U1', null, 'U2'), msg(3, null, 'U2')], [[null, 'U2', 'm1 m3', 'U2']]],
+      ['two notices of one change, one without the number', [msg(1, 'P1', 'U1'), chg(2, 'P1', 'U1', 'P2', 'U2'), chg(2, null, 'U1', null, 'U2')], [['P2', 'U2', 'm1', '-']]],
+      ['two changes one after the other', [msg(1, 'P1', 'U1'), chg(2, 'P1', 'U1', 'P2', 'U2'), chg(3, 'P2', 'U2', 'P3', 'U3'), msg(4, null, 'U3')], [['P3', 'U3', 'm1 m4', 'U3']]],
+      ['hidden numbers all along', [msg(1, null, 'U1'), chg(2, null, 'U1', null, 'U2'), msg(3, null, 'U2')], [[null, 'U2', 'm1 m3', 'U2']]],
+      ['a hidden number, known in between', [msg(1, null, 'U1'), msg(2, 'P1', 'U1'), msg(3, null, 'U1'), msg(4, 'P2', 'U1')], [['P2', 'U1', 'm1 m2 m3 m4', 'P2 U1']]],
+      ['a phone passes from one person to another', [msg(1, 'P1', 'U1'), msg(2, 'P1', 'U2'), msg(3, null, 'U1')], [[null, 'U1', 'm1 m3', 'U1'], ['P1', 'U2', 'm2', 'P1 U2']]],
+      ['a phone passes on, and its new holder leaves it too', [msg(1, 'P1', 'U1'), msg(2, 'P1', 'U2'), msg(3, 'P2', 'U2')], [[null, 'U1', 'm1', 'U1'], ['P2', 'U2', 'm2 m3', 'P2 U2']]],
+      ['a phone left by a change, taken by someone else', [msg(1, 'P1', 'U1'), chg(2, 'P1', 'U1', 'P2', 'U2'), msg(3, 'P1', 'U9'), msg(4, null, 'U2')], [['P2', 'U2', 'm1 m4', 'U2'], ['P1', 'U9', 'm3', 'P1 U9']]],
+      ['a new number that was someone else\'s', [msg(1, 'P2', 'U9'), msg(2, 'P1', 'U1'), chg(3, 'P1', 'U1', 'P2', 'U2')], [[null, 'U9', 'm1', 'U9'], ['P2', 'U2', 'm2', '-']]],
+      ['a new number taken by someone else since', [msg(1, 'P1', 'U1'), chg(2, 'P1', 'U1', 'P2', 'U2'), msg(3, 'P2', 'U9')], [[null, 'U2', 'm1', '-'], ['P2', 'U9', 'm3', 'P2 U9']]],
+      ['the new number wrote without an ID, after the change: our contact', [msg(1, 'P1', 'U1'), chg(2, 'P1', 'U1', 'P2', 'U2'), msg(3, 'P2', null)], [['P2', 'U2', 'm1 m3', 'P2']]],
+      ['the new number wrote without an ID, before the change: an earlier holder', [msg(1, 'P1', 'U1'), msg(2, 'P2', null), chg(3, 'P1', 'U1', 'P2', 'U2')], [['P2', 'U2', 'm1', '-'], [null, null, 'm2', '-']]],
+      ['numbers only, no ID anywhere', [msg(1, 'P1', null), chg(2, 'P1', null, 'P2', null), msg(3, 'P2', null)], [['P2', null, 'm1 m3', 'P2']]],
+      ['neither number nor ID left, then he writes from elsewhere', [msg(1, 'P1', 'U1'), chg(2, 'P1', 'U1', null, null), msg(3, 'P2', 'U2')], [[null, null, 'm1', '-'], ['P2', 'U2', 'm3', 'P2 U2']]],
+      ['no old number, no old ID, a new ID: nothing says who it was, so two threads', [msg(1, 'P1', 'U1'), chg(2, null, null, 'P2', 'U2'), msg(3, 'P2', 'U2')], [['P1', 'U1', 'm1', 'P1 U1'], ['P2', 'U2', 'm3', 'P2 U2']]],
     ];
     it.each(HISTORIES)('%s', async (_name, items, threads) => {
       for (const o of orders(items)) expect(await play(o), show(o)).toEqual(threads);
@@ -434,15 +464,15 @@ describe('receiving', () => {
 
     it('a new ID without the old one: one thread by the old number; when the change comes first nothing links them: two threads, none to the old number', async () => {
       const [m, c] = [msg(1, 'P1', 'U1'), chg(2, 'P1', null, 'P2', 'U2')];
-      expect(await play([m, c, msg(3, 'P2', 'U2')])).toEqual([['P2', 'U2', 'm1 m3']]);
-      expect(await play([c, m, msg(3, 'P2', 'U2')])).toEqual([[null, 'U1', 'm1'], ['P2', 'U2', 'm3']]);
+      expect(await play([m, c, msg(3, 'P2', 'U2')])).toEqual([['P2', 'U2', 'm1 m3', 'P2 U2']]);
+      expect(await play([c, m, msg(3, 'P2', 'U2')])).toEqual([[null, 'U1', 'm1', 'U1'], ['P2', 'U2', 'm3', 'P2 U2']]);
     });
 
     it('a message without an ID, then an older one with an ID: nothing says it is the same person, so two threads, until he writes again', async () => {
       const [a, b] = [msg(1, 'P1', 'U1'), msg(2, 'P1', null)];
-      expect(await play([a, b])).toEqual([['P1', 'U1', 'm1 m2']]);
-      expect(await play([b, a])).toEqual([[null, 'U1', 'm1'], ['P1', null, 'm2']]);
-      expect(await play([b, a, msg(3, 'P1', 'U1')])).toEqual([['P1', 'U1', 'm1 m2 m3']]);
+      expect(await play([a, b])).toEqual([['P1', 'U1', 'm1 m2', 'P1']]);
+      expect(await play([b, a])).toEqual([[null, 'U1', 'm1', 'U1'], ['P1', null, 'm2', 'P1']]);
+      expect(await play([b, a, msg(3, 'P1', 'U1')])).toEqual([['P1', 'U1', 'm1 m2 m3', 'P1 U1']]);
     });
   });
 
@@ -489,10 +519,12 @@ describe('receiving', () => {
     const a = await receive({ phone: p, at: '2026-12-01T10:00:00Z' });
     await markRead(a.conversation_id, ALL);
     const before = await conv(a.conversation_id);
+    const window = (await thread(a.conversation_id)).replyUntil;
     const r = await receive({ phone: p, kind: 'reaction', body: '👍' });
     expect(r).toMatchObject({ outcome: 'new', alert: false, bot_allowed: false });
     const after = await conv(a.conversation_id);
-    expect([after!.last_message_at, after!.last_inbound_at]).toEqual([before!.last_message_at, before!.last_inbound_at]);
+    expect(after!.last_message_at).toEqual(before!.last_message_at);
+    expect((await thread(a.conversation_id)).replyUntil).toBe(window);
     expect((await thread(a.conversation_id)).unread).toBe(0);
   });
 
@@ -583,6 +615,80 @@ describe('receiving', () => {
   });
 });
 
+// People with a phone and an ID change them, and take numbers that others left. What Meta sends about it (messages with or
+// without phone or ID, notices with or without old phone, old ID, new phone) arrives shuffled, some of it twice. Then an answer
+// waits in every thread: it goes to the person who wrote the thread's newest message, by a phone that is still hers or by an ID
+// of hers, or it does not leave. One thing is always told, or nobody could know: a notice names the old phone, unless the
+// person never writes without her ID and the notice carries that ID (old or unchanged).
+describe('an answer never reaches someone else', () => {
+  it('in 400 random histories', async () => {
+    const seed = Number(process.env.WA_SEED ?? 20261223);
+    let state = seed;
+    const rnd = () => (state = (state * 48271) % 2147483647) / 2147483647;
+    const chance = (p: number) => rnd() < p;
+    await t.db.query(`UPDATE staff.wa_messages SET status = 'failed' WHERE status IN ('queued', 'sending')`);
+    const count = { left: 0, byPhone: 0, stayed: 0 };
+    for (let h = 0; h < 400; h++) {
+      let phones = 3;
+      let ids = 3;
+      const tel = (n: number) => `+2126${String(h).padStart(4, '0')}${String(n).padStart(4, '0')}`;
+      const newId = (who: number) => `MA.r${h}.${who}.${ids++}`;
+      const people = [0, 1, 2].map((who) => ({ who, phone: tel(who), id: `MA.r${h}.${who}.${who}`, showsId: chance(0.5) }));
+      const free: string[] = [];
+      const items: { sql: string; v: (string | null)[]; at: number; who: number; told: string }[] = [];
+      const size = 4 + Math.floor(rnd() * 5);
+      for (let at = 1; at <= size; at++) {
+        const x = people[Math.floor(rnd() * 3)]!;
+        if (chance(0.55)) {
+          const hide = rnd();
+          const v = [hide < 0.2 ? null : x.phone, !x.showsId && hide > 0.7 ? null : x.id];
+          items.push({ sql: `SELECT auth.wa_inbox_receive($1, $2, $3, NULL, 'text', '${x.who}:' || $4, $5::timestamptz, NULL, NULL, false)`, v: [...v, `m${at}`], at, who: x.who, told: `${at} person${x.who} writes from ${v.join(' / ')}` });
+        } else {
+          const was = { ...x };
+          x.phone = free.length > 0 && chance(0.7) ? free.splice(Math.floor(rnd() * free.length), 1)[0]! : tel(phones++);
+          free.push(was.phone);
+          const keeps = chance(0.25);
+          if (!keeps) x.id = newId(x.who);
+          const noFrom = x.showsId && chance(0.4);
+          const v = [noFrom ? null : was.phone, keeps ? null : noFrom || chance(0.6) ? was.id : null, chance(0.6) ? x.phone : null, noFrom || chance(0.85) ? x.id : null];
+          items.push({ sql: 'SELECT auth.wa_identity_changed($1, $2, $3, $4, $5, $6::timestamptz)', v, at, who: x.who, told: `${at} person${x.who} changes ${v.join(' / ')}` });
+        }
+      }
+      const order = items.map((i, n) => ({ i, id: `wamid.r${h}.${n}`, k: rnd() }));
+      for (const o of [...order]) if (chance(0.2)) order.push({ ...o, k: rnd() });
+      order.sort((a, b) => a.k - b.k);
+      const base = Date.now() - 3_600_000;
+      for (const { i, id } of order) await t.db.query(i.sql, [id, ...i.v, new Date(base + i.at * 1000).toISOString()]);
+
+      const threads = await t.db.query<{ id: string; c: string; who: string }>(
+        `WITH n AS (SELECT DISTINCT ON (m.conversation_id) m.conversation_id AS c, split_part(m.body, ':', 1) AS who
+                      FROM staff.wa_messages m WHERE m.provider_message_id LIKE $1 AND m.kind = 'text' ORDER BY m.conversation_id, m.at DESC),
+              q AS (INSERT INTO staff.wa_messages (conversation_id, direction, kind, body, status, staff_id, at)
+                    SELECT n.c, 'staff', 'text', 'Réponse', 'queued', (SELECT id FROM staff.staff_users LIMIT 1), now() FROM n RETURNING id, conversation_id)
+         SELECT q.id::text, q.conversation_id::text AS c, n.who FROM q JOIN n ON n.c = q.conversation_id`, [`wamid.r${h}.%`]);
+      const left = new Set<string>();
+      for (let [m] = await claim(); m; [m] = await claim()) {
+        const th = threads.find((x) => x.id === m!.message_id)!;
+        const story = `seed ${seed}, history ${h}, to person${th.who} by ${m.phone} / ${m.wa_user_id}\n${order.map((o) => o.i.told).join('\n')}`;
+        // the phone comes first when both are there
+        if (m.phone !== null) expect(people[Number(th.who)]!.phone, story).toBe(m.phone);
+        else expect(m.wa_user_id?.split('.')[2], story).toBe(th.who);
+        left.add(th.c);
+        count.left++;
+        if (m.phone !== null) count.byPhone++;
+      }
+      // the screen offers an answer exactly where one leaves
+      for (const th of threads) expect((await thread(th.c)).replyUntil !== null, `seed ${seed}, history ${h}`).toBe(left.has(th.c));
+      count.stayed += threads.length - left.size;
+      await t.db.query('DELETE FROM staff.wa_conversations WHERE id IN (SELECT conversation_id FROM staff.wa_messages WHERE provider_message_id LIKE $1)', [`wamid.r${h}.%`]);
+    }
+    // the check is about real answers, by both ways
+    expect(count.byPhone).toBeGreaterThan(100);
+    expect(count.left - count.byPhone).toBeGreaterThan(100);
+    expect(count.stayed).toBeGreaterThan(20);
+  }, 120_000);
+});
+
 describe('files', () => {
   const PNG = Buffer.concat([Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]), Buffer.from('image')]);
   const claimFile = () => asRole('app_auth', (q) => q<{ message_id: string; provider_media_id: string; attempts: number }>('SELECT message_id::text, provider_media_id, attempts FROM auth.wa_media_claim()'));
@@ -648,7 +754,7 @@ describe('answering', () => {
     const at = async (age: string) => {
       await t.db.exec('BEGIN');
       try {
-        await t.db.query(`UPDATE staff.wa_conversations SET last_inbound_at = now() - $2::interval WHERE id = $1`, [c, age]);
+        await t.db.query(`UPDATE staff.wa_messages SET at = now() - $2::interval WHERE direction = 'in' AND conversation_id = $1`, [c, age]);
         const [th] = await t.db.query<{ r: Thread }>('SELECT staff.wa_thread($1, $2, NULL) AS r', [expl, c]);
         const code = await codeOf(t.db.query('SELECT staff.wa_reply_once($1, $2, $3, $4)', [expl, randomUUID(), c, 'Bonjour']));
         return { open: th!.r.replyUntil !== null, code };
@@ -659,7 +765,7 @@ describe('answering', () => {
     expect(await at('23 hours 59 minutes 59 seconds')).toEqual({ open: true, code: 'ok' });
     expect(await at('24 hours')).toEqual({ open: false, code: 'window_closed' });
     const r = await reply(c, 'Bonjour');
-    await t.db.query(`UPDATE staff.wa_conversations SET last_inbound_at = now() - interval '24 hours' WHERE id = $1`, [c]);
+    await t.db.query(`UPDATE staff.wa_messages SET at = now() - interval '24 hours' WHERE direction = 'in' AND conversation_id = $1`, [c]);
     expect(await claim()).toEqual([]);
     expect(await statusOf(r.messageId)).toEqual({ status: 'failed', error_code: 'window_closed' });
   });
@@ -852,5 +958,16 @@ describe('keeping time', () => {
     expect((await thread(file.conversation_id)).messages.find((m) => m.id === file.message_id)!.media).toMatchObject({ status: 'expired' });
     expect(await purge(false, '2027-06-01T00:00:01Z')).toEqual({ files: 0, messages: 2, conversations: 1 });
     expect(await codeOf(asRole('app_auth', (q) => q('SELECT * FROM app.purge_wa_inbox(true, now())')))).toMatch(/permission denied/);
+  });
+
+  it('a conversation that holds only changes of number: 30 days; with a message, it stays', async () => {
+    await t.db.query('DELETE FROM staff.wa_conversations');
+    const purge = (dry: boolean, days: number) => t.db.query<{ conversations: number }>(`SELECT conversations FROM app.purge_wa_inbox($1, now() + $2 * interval '1 day')`, [dry, days]).then((r) => r[0]!.conversations);
+    const [p, u] = [phone(), uid()];
+    const kept = (await receive({ phone: p, uid: u })).conversation_id;
+    for (const old of [u, uid()]) await asRole('app_auth', (q) => q('SELECT auth.wa_identity_changed($1, NULL, $2, NULL, $3, now())', [`wamid.${randomUUID()}`, old, uid()]));
+    expect([await purge(true, 29), await purge(false, 29)]).toEqual([0, 0]);
+    expect([await purge(true, 31), await purge(false, 31), await purge(false, 31)]).toEqual([1, 1, 0]);
+    expect(await msgs(kept)).toHaveLength(2);
   });
 });

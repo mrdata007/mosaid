@@ -38,7 +38,7 @@ export interface WaInboxPurge {
   conversations: number;
 }
 
-/** 1609: the WhatsApp inbox: files after 90 days, messages after 12 months, then the empty conversations (law 09-08). */
+/** 1612: the WhatsApp inbox: files after 90 days, messages after 12 months, then the empty conversations (law 09-08). */
 export async function purgeWaInbox(db: Db, opts: { dryRun: boolean; now?: Date }): Promise<WaInboxPurge> {
   const [r] = await db.query<WaInboxPurge>('SELECT files, messages, conversations FROM app.purge_wa_inbox($1, coalesce($2::timestamptz, now()))', [
     opts.dryRun,

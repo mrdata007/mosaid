@@ -958,7 +958,7 @@ describe('WhatsApp webhook HTTP + PGlite integration (FakeWhatsAppProvider only)
     const { app, drain } = await buildWebhookApp();
     fakeProvider.seedMedia('m-before-verify', { bytes: VALID_JPEG, reportedMime: 'image/jpeg' });
 
-    // Pending link cannot send documents to the company (silent 200, nothing in the capture queue). 1609: the photo of a
+    // Pending link cannot send documents to the company (silent 200, nothing in the capture queue). 1612: the photo of a
     // number that is not linked yet goes to the back-office inbox, so it is downloaded for that inbox only.
     const pendingMedia = makeMediaWebhookPayload({
       id: 'wamid.pending.1',
@@ -1048,7 +1048,7 @@ describe('WhatsApp webhook HTTP + PGlite integration (FakeWhatsAppProvider only)
       chunkSize: 512 * 1024,
     });
 
-    // Unknown phone -> silent 200, nothing in the capture queue (1609: only the back-office inbox looks at the file)
+    // Unknown phone -> silent 200, nothing in the capture queue (1612: only the back-office inbox looks at the file)
     const unknownBody = makeMediaWebhookPayload({ id: 'wamid.unk.1', from: '212699999999', mediaId: 'm-spoof' });
     const rUnknown = await app.inject({
       method: 'POST',

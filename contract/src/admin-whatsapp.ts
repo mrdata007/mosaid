@@ -1,4 +1,4 @@
-// Admin dashboard: the WhatsApp inbox (migration 1609). Bodies and answers of /admin/v1/whatsapp/*. The admin program
+// Admin dashboard: the WhatsApp inbox (migration 1612). Bodies and answers of /admin/v1/whatsapp/*. The admin program
 // reads and queues; the customer API sends. Role exploitation (people's messages); deleting is admin.
 import { z } from 'zod';
 import { AdminWriteBase, cleanReason, noNul, visibleLength } from './admin.js';
@@ -70,7 +70,7 @@ export const AdminWaThreadQuery = z.strictObject({ before: z.uuid().optional() }
 export const AdminWaThreadAnswer = z.strictObject({
   ...Contact,
   botPaused: z.boolean(),
-  /** false = neither number nor WhatsApp ID left (changed, the new one unknown): no answer until the person writes again. */
+  /** false = the number and the ID of the person's last message are no longer theirs: no answer until they write again. */
   reachable: z.boolean(),
   unread: z.number().int().min(0),
   /** WhatsApp accepts an answer until then; null = no longer. */

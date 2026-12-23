@@ -1,4 +1,4 @@
-// What a signed Meta webhook says, for the back-office WhatsApp inbox (1609): every message of every type, the "changed
+// What a signed Meta webhook says, for the back-office WhatsApp inbox (1612): every message of every type, the "changed
 // number" events and the delivery statuses. Pure: no database, no log. Nothing here is trusted beyond its shape: a type
 // we do not know becomes one line without content ('other'), never an error (a refused payload would come back for days).
 // A sender may come without a phone number: only his WhatsApp user ID (from_user_id) is always there.

@@ -1,4 +1,4 @@
-// The files of the WhatsApp inbox (1609): what is kept, decided by the first bytes and never by a header or a name.
+// The files of the WhatsApp inbox (1612): what is kept, decided by the first bytes and never by a header or a name.
 // Photos and PDF (files/sniff.ts) plus the voice formats WhatsApp sends. Then the virus scan, fail closed.
 import { createHash } from 'node:crypto';
 import { sniffMime, type FileMime } from '../files/sniff.js';

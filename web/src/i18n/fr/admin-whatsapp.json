@@ -89,7 +89,7 @@
     "resent": "Renvoyé plus bas."
   },
   "reason": {
-    "noAddress": "Ce contact a changé de numéro et le nouveau n'est pas connu : vous pourrez répondre quand il écrira de nouveau.",
+    "noAddress": "Ce contact a changé de numéro : vous pourrez répondre quand il écrira de nouveau.",
     "window": "Plus de 24 h depuis son dernier message.",
     "unreachable": "Ce contact ne peut pas recevoir ce message sur WhatsApp.",
     "tooMany": "Trop de messages envoyés d'un coup. Réessayez dans quelques minutes.",

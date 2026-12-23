@@ -1,4 +1,4 @@
-// The WhatsApp inbox routes of the admin program (1609): roles, the guard, list, conversation, read mark, answer, bot
+// The WhatsApp inbox routes of the admin program (1612): roles, the guard, list, conversation, read mark, answer, bot
 // switch, file headers, deletion, and nothing personal in the logs. Invented people and numbers.
 import { createHash, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -115,7 +115,7 @@ describe('the inbox', () => {
     ]);
     expect((await post(`/conversations/${c}/bot`, { clientEventId: randomUUID(), paused: false }, expl)).body).toEqual({ data: { conversationId: c, paused: false } });
     expect((await thread(c)).botPaused).toBe(false);
-    await t.db.query(`UPDATE staff.wa_conversations SET last_inbound_at = now() - interval '25 hours' WHERE id = $1`, [c]);
+    await t.db.query(`UPDATE staff.wa_messages SET at = now() - interval '25 hours' WHERE direction = 'in' AND conversation_id = $1`, [c]);
     const closed = await post(`/conversations/${c}/reply`, { clientEventId: randomUUID(), text: 'trop tard' }, expl);
     expect([closed.status, closed.body]).toEqual([409, { code: 'window_closed' }]);
     expect((await thread(c)).replyUntil).toBeNull();

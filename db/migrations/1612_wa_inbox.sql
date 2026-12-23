@@ -1,4 +1,4 @@
--- 1609: the WhatsApp inbox of the Mosaid back office (Ali, 2026-12-23): the messages exchanged on Mosaid's own WhatsApp
+-- 1612: the WhatsApp inbox of the Mosaid back office (Ali, 2026-12-23): the messages exchanged on Mosaid's own WhatsApp
 -- number, read and answered from the admin site. New objects only; no existing function is restated.
 -- REVIEW STOP: personal data (names, numbers, messages, files), an outbound queue, a deletion for good.
 --
@@ -18,8 +18,11 @@
 --    unknown (it may have left) and nothing sends it again by itself.
 -- 5. Who a conversation is: the newest information wins, by Meta's own time, whatever the order of arrival (_wa_set_phone).
 --    A row remembers when its phone was learned, and one step back (the phone and the IDs it had before).
+--    That is the display: which thread a message lands in. An answer goes only to the address of the person's last message
+--    (_wa_reply_to), and to nobody once a later notice or another thread shows that this number is no longer his.
 -- 6. A photo sent before its number was linked to a company was sent to Mosaid's team: it stays in the inbox.
--- 7. app.purge_wa_inbox: files 90 days, messages 12 months, then the empty conversations (admin login, nightly CLI).
+-- 7. app.purge_wa_inbox: files 90 days, messages 12 months, then the empty conversations; those that hold only a change of number,
+--    30 days (admin login, nightly CLI).
 -- Every time comes from the database clock; Meta's time of a message is kept in "at", never later than now.
 
 -- ---------------------------------------------------------------------------------------------
@@ -32,7 +35,6 @@ CREATE TABLE staff.wa_conversations (
   wa_user_id      text UNIQUE CHECK (wa_user_id ~ '^[A-Z]{2}\.[A-Za-z0-9._-]{1,140}$'),
   profile_name    text CHECK (length(profile_name) BETWEEN 1 AND 120),
   last_message_at timestamptz NOT NULL,
-  last_inbound_at timestamptz,
   read_at         timestamptz,
   waiting_at      timestamptz,   -- created_at of the last message that waits for a reader: unread = later than read_at
   alerted_at      timestamptz,
@@ -42,9 +44,7 @@ CREATE TABLE staff.wa_conversations (
   phone_since     timestamptz,   -- the phone came with a change of number at that time: before it, it was someone else's
   old_phone       text,          -- the phone before, or one that had already passed to someone else...
   old_phone_at    timestamptz,   -- ...and the last time it is known to have been this contact's
-  old_user_ids    text[] NOT NULL DEFAULT '{}',
-  -- nothing left to reach the person (number and ID both gone): no answer until he writes again
-  CHECK (phone_e164 IS NOT NULL OR wa_user_id IS NOT NULL OR last_inbound_at IS NULL)
+  old_user_ids    text[] NOT NULL DEFAULT '{}'
 );
 CREATE INDEX wa_conversations_last_idx ON staff.wa_conversations (last_message_at DESC, id);
 CREATE INDEX wa_conversations_old_phone_idx ON staff.wa_conversations (old_phone) WHERE old_phone IS NOT NULL;
@@ -64,6 +64,13 @@ CREATE TABLE staff.wa_messages (
   at                  timestamptz NOT NULL,
   created_at          timestamptz NOT NULL DEFAULT clock_timestamp(),
   claimed_at          timestamptz,
+  -- who, as Meta gave it, never rewritten: the sender of a message; the OLD phone and ID of a 'number_changed' line, and in
+  -- to_* its new ones (the ID that did not change stands in to_user_id only)
+  from_phone          text,
+  from_user_id        text,
+  to_phone            text,
+  to_user_id          text,
+  CHECK (direction = 'in' OR num_nonnulls(from_phone, from_user_id, to_phone, to_user_id) = 0),
   CHECK ((direction = 'in') = (status IS NULL)),
   CHECK ((direction = 'staff') = (staff_id IS NOT NULL)),
   CHECK (kind <> 'company_document' OR (direction = 'in' AND body IN ('passed', 'capture_off', 'not_kept'))),
@@ -72,6 +79,8 @@ CREATE TABLE staff.wa_messages (
 CREATE INDEX wa_messages_thread_idx ON staff.wa_messages (conversation_id, at DESC, created_at DESC, id DESC);
 CREATE INDEX wa_messages_in_idx ON staff.wa_messages (conversation_id, created_at) WHERE direction = 'in';
 CREATE INDEX wa_messages_out_idx ON staff.wa_messages (created_at) WHERE status IN ('queued', 'sending');
+CREATE INDEX wa_messages_from_idx ON staff.wa_messages (from_phone, at) WHERE from_phone IS NOT NULL;
+CREATE INDEX wa_messages_notice_idx ON staff.wa_messages (at) WHERE kind = 'other' AND body = 'number_changed';
 CREATE INDEX wa_messages_created_idx ON staff.wa_messages (created_at);
 
 CREATE TABLE staff.wa_media (
@@ -117,7 +126,7 @@ CREATE FUNCTION staff._wa_lock() RETURNS void
   LANGUAGE sql VOLATILE SECURITY DEFINER
   SET search_path = staff, pg_temp
   AS $$
-    SELECT pg_advisory_xact_lock(hashtextextended('wa_inbox', 1609))
+    SELECT pg_advisory_xact_lock(hashtextextended('wa_inbox', 1612))
   $$;
 
 -- One line of someone else's text (a WhatsApp name, a file name): no control or direction character, at most p_max long,
@@ -243,7 +252,6 @@ CREATE FUNCTION staff._wa_merge(p_from uuid, p_into uuid) RETURNS void
            profile_name = CASE WHEN f.last_message_at > i.last_message_at THEN coalesce(f.profile_name, i.profile_name)
                                ELSE coalesce(i.profile_name, f.profile_name) END,
            last_message_at = greatest(i.last_message_at, f.last_message_at),
-           last_inbound_at = CASE WHEN coalesce(n.phone_e164, n.wa_user_id, o.wa_user_id) IS NOT NULL THEN greatest(i.last_inbound_at, f.last_inbound_at) END,
            read_at = CASE WHEN v_from AND v_into THEN CASE WHEN f.read_at IS NULL OR i.read_at IS NULL THEN NULL ELSE least(f.read_at, i.read_at) END
                           WHEN v_from THEN f.read_at
                           WHEN v_into THEN i.read_at
@@ -270,8 +278,7 @@ CREATE FUNCTION staff._wa_set_phone(p_conversation uuid, p_phone text, p_at time
     v_phone text := p_phone;
   BEGIN
     UPDATE staff.wa_conversations x
-       SET phone_e164 = NULL, phone_since = NULL, old_phone = p_phone, old_phone_at = x.identity_at,
-           last_inbound_at = CASE WHEN x.wa_user_id IS NOT NULL THEN x.last_inbound_at END
+       SET phone_e164 = NULL, phone_since = NULL, old_phone = p_phone, old_phone_at = x.identity_at
      WHERE x.phone_e164 = p_phone AND x.id <> p_conversation AND x.identity_at < p_at;
     SELECT * INTO STRICT c FROM staff.wa_conversations x WHERE x.id = p_conversation;
     -- two notices of one change may carry the same time: the one without the phone takes nothing away
@@ -289,8 +296,7 @@ CREATE FUNCTION staff._wa_set_phone(p_conversation uuid, p_phone text, p_at time
            identity_at = p_at,
            phone_since = CASE WHEN v_phone = c.phone_e164 THEN c.phone_since WHEN p_change AND v_phone IS NOT NULL THEN p_at END,
            old_phone = CASE WHEN v_phone IS DISTINCT FROM p_phone THEN p_phone WHEN c.phone_e164 IS DISTINCT FROM v_phone THEN coalesce(c.phone_e164, c.old_phone) ELSE c.old_phone END,
-           old_phone_at = CASE WHEN v_phone IS DISTINCT FROM p_phone THEN p_at WHEN c.phone_e164 <> v_phone OR v_phone IS NULL AND c.phone_e164 IS NOT NULL THEN c.identity_at ELSE c.old_phone_at END,
-           last_inbound_at = CASE WHEN v_phone IS NOT NULL OR c.wa_user_id IS NOT NULL THEN c.last_inbound_at END
+           old_phone_at = CASE WHEN v_phone IS DISTINCT FROM p_phone THEN p_at WHEN c.phone_e164 <> v_phone OR v_phone IS NULL AND c.phone_e164 IS NOT NULL THEN c.identity_at ELSE c.old_phone_at END
      WHERE x.id = c.id;
     IF v_phone IS DISTINCT FROM c.phone_e164 THEN
       PERFORM staff._wa_company_files(c.id, NULL);
@@ -307,6 +313,41 @@ CREATE FUNCTION staff._wa_user_id(p text) RETURNS text
   LANGUAGE sql IMMUTABLE
   SET search_path = staff, pg_catalog, pg_temp
   AS $$ SELECT CASE WHEN p ~ '^[A-Z]{2}\.[A-Za-z0-9._-]{1,140}$' THEN p END $$;
+
+-- Where an answer goes: a fact of one message, never a deduction from the conversation. The message is p_message (the bot answers
+-- that one), else the person's newest by Meta's time; reactions and 'number_changed' lines are not messages of his.
+--   phone    the one it came from, unless something as recent says it is not his any more: a notice with that phone (left by
+--            someone, or taken by someone) or about his ID, or a message from that phone in another conversation
+--   user_id  the one it came from, unless a notice as recent replaces it
+--   at       its time, from which WhatsApp's 24 hours count
+-- One row, NULL everywhere when there is no such message. Both addresses NULL: no answer until the person writes again.
+CREATE FUNCTION staff._wa_reply_to(p_conversation uuid, p_message uuid, OUT phone text, OUT user_id text, OUT at timestamptz)
+  LANGUAGE plpgsql STABLE SECURITY DEFINER
+  SET search_path = staff, pg_temp
+  AS $$
+  #variable_conflict use_column
+  DECLARE
+    m staff.wa_messages;
+  BEGIN
+    SELECT x.* INTO m FROM staff.wa_messages x
+     WHERE x.conversation_id = p_conversation AND x.direction = 'in' AND x.kind <> 'reaction'
+       AND NOT (x.kind = 'other' AND x.body IS NOT DISTINCT FROM 'number_changed') AND (p_message IS NULL OR x.id = p_message)
+     ORDER BY x.at DESC, x.created_at DESC, x.id DESC LIMIT 1;
+    at := m.at;
+    user_id := m.from_user_id;
+    phone := m.from_phone;
+    IF EXISTS (SELECT 1 FROM staff.wa_messages n WHERE n.kind = 'other' AND n.body = 'number_changed' AND n.at >= m.at
+                AND n.from_user_id = m.from_user_id) THEN
+      user_id := NULL;
+    END IF;
+    IF EXISTS (SELECT 1 FROM staff.wa_messages n WHERE n.kind = 'other' AND n.body = 'number_changed' AND n.at >= m.at
+                AND (m.from_phone IN (n.from_phone, n.to_phone) OR m.from_user_id IN (n.from_user_id, n.to_user_id)))
+       OR EXISTS (SELECT 1 FROM staff.wa_messages n WHERE n.from_phone = m.from_phone AND n.at >= m.at
+                   AND n.conversation_id <> m.conversation_id) THEN
+      phone := NULL;
+    END IF;
+  END
+  $$;
 
 -- ---------------------------------------------------------------------------------------------
 -- 3. Receiving (EXECUTE: app_auth, the signed webhook)
@@ -331,6 +372,7 @@ CREATE FUNCTION auth.wa_inbox_receive(p_provider_message_id text, p_phone text, 
   DECLARE
     v_phone text := staff._wa_phone(p_phone);
     v_uid text := staff._wa_user_id(p_user_id);
+    v_from text := v_phone;
     v_name text := staff._wa_line(p_profile_name, 120);
     v_kind text := p_kind;
     v_body text := nullif(left(regexp_replace(p_body, '[\u0001-\u0008\u000B\u000C\u000E-\u001F\u007F]', '', 'g'), 4096), '');
@@ -416,8 +458,8 @@ CREATE FUNCTION auth.wa_inbox_receive(p_provider_message_id text, p_phone text, 
       v_body := CASE WHEN v_kind = 'video' THEN v_body END;
     END IF;
 
-    INSERT INTO staff.wa_messages (conversation_id, direction, kind, body, provider_message_id, at, created_at)
-      VALUES (v_id, 'in', v_kind, v_body, p_provider_message_id, v_at, v_now) RETURNING id INTO v_msg;
+    INSERT INTO staff.wa_messages (conversation_id, direction, kind, body, provider_message_id, at, created_at, from_phone, from_user_id)
+      VALUES (v_id, 'in', v_kind, v_body, p_provider_message_id, v_at, v_now, v_from, v_uid) RETURNING id INTO v_msg;
 
     IF v_kind IN ('image', 'document', 'audio') THEN
       v_media := nullif(btrim(p_media_id), '');
@@ -449,7 +491,6 @@ CREATE FUNCTION auth.wa_inbox_receive(p_provider_message_id text, p_phone text, 
     UPDATE staff.wa_conversations x
        SET profile_name = coalesce(v_name, x.profile_name),
            last_message_at = CASE WHEN v_kind = 'reaction' THEN x.last_message_at ELSE greatest(x.last_message_at, v_at) END,
-           last_inbound_at = CASE WHEN v_kind = 'reaction' OR (x.phone_e164 IS NULL AND x.wa_user_id IS NULL) THEN x.last_inbound_at ELSE greatest(x.last_inbound_at, v_at) END,
            waiting_at = CASE WHEN v_waits THEN v_now ELSE x.waiting_at END,
            alerted_at = CASE WHEN v_alert THEN v_now ELSE x.alerted_at END
      WHERE x.id = v_id;
@@ -464,8 +505,8 @@ CREATE FUNCTION auth.wa_inbox_receive(p_provider_message_id text, p_phone text, 
 
 -- WhatsApp says a contact changed number or ID. Any of the four may be missing (Meta leaves a number out when it cannot be
 -- shared, an old ID when it no longer has it). It reads as two facts, both under the rule of _wa_set_phone: the contact had
--- the old phone until then, and has the new one, or none that is known, from then on (an answer then goes by the ID). With
--- neither phone nor ID left, no answer is accepted until the person writes again.
+-- the old phone until then, and has the new one, or none that is known, from then on. This decides
+-- the thread and what it shows; where an answer goes is _wa_reply_to's, which reads the line left here.
 -- Who it was: by the old or new ID; by the old phone when no old ID is given or the row has none, and only the last row known
 -- to have it before the change; by the new phone when it was heard after the change and nothing says it is someone else.
 -- One line is left in the conversation (no alert, not unread). Never touches the customers' WhatsApp links. A contact not
@@ -504,7 +545,8 @@ CREATE FUNCTION auth.wa_identity_changed(p_provider_message_id text, p_old_phone
     -- the last one known to have the old phone before the change
     SELECT h.id INTO v_held
       FROM (SELECT y.id, y.wa_user_id, CASE WHEN y.phone_e164 = v_old_phone THEN y.identity_at ELSE y.old_phone_at END AS t
-              FROM staff.wa_conversations y WHERE v_old_phone IN (y.phone_e164, y.old_phone)) h
+              FROM staff.wa_conversations y
+             WHERE y.phone_e164 = v_old_phone OR (y.old_phone = v_old_phone AND y.identity_at > v_at)) h
      WHERE h.t <= v_at ORDER BY h.t DESC, h.id LIMIT 1;
     -- the new ID has itself been replaced since: the row keeps the one it has
     SELECT c.wa_user_id INTO x FROM staff.wa_conversations c WHERE c.old_user_ids @> ARRAY[v_new_uid] LIMIT 1;
@@ -532,13 +574,13 @@ CREATE FUNCTION auth.wa_identity_changed(p_provider_message_id text, p_old_phone
     -- the ID: the new one; without any, the one it has stays only when the row was heard after the change
     UPDATE staff.wa_conversations c
        SET wa_user_id = n.uid,
-           old_user_ids = ARRAY(SELECT DISTINCT u FROM unnest(c.old_user_ids || c.wa_user_id || v_ids) u WHERE u IS NOT NULL AND u IS DISTINCT FROM n.uid),
-           last_inbound_at = CASE WHEN c.phone_e164 IS NOT NULL OR n.uid IS NOT NULL THEN c.last_inbound_at END
+           old_user_ids = ARRAY(SELECT DISTINCT u FROM unnest(c.old_user_ids || c.wa_user_id || v_ids) u WHERE u IS NOT NULL AND u IS DISTINCT FROM n.uid)
       FROM (SELECT y.id, CASE WHEN v_new_uid IS NULL AND y.identity_at > v_after THEN y.wa_user_id ELSE v_uid END AS uid
               FROM staff.wa_conversations y WHERE y.id = v_id) n
      WHERE c.id = n.id;
-    INSERT INTO staff.wa_messages (conversation_id, direction, kind, body, provider_message_id, at, created_at)
-      VALUES (v_id, 'in', 'other', 'number_changed', p_provider_message_id, v_at, v_now);
+    INSERT INTO staff.wa_messages (conversation_id, direction, kind, body, provider_message_id, at, created_at,
+                                   from_phone, from_user_id, to_phone, to_user_id)
+      VALUES (v_id, 'in', 'other', 'number_changed', p_provider_message_id, v_at, v_now, v_old_phone, v_old_uid, v_phone, v_new_uid);
     RETURN true;
   END
   $$;
@@ -682,19 +724,25 @@ CREATE FUNCTION auth.wa_bot_begin(p_trigger text, p_body text) RETURNS TABLE (me
   DECLARE
     c staff.wa_conversations;
     v_id uuid;
+    v_trigger uuid;
     v_now timestamptz;
+    a record;
   BEGIN
     PERFORM staff._wa_lock();
     v_now := clock_timestamp();
-    SELECT x.* INTO c FROM staff.wa_messages m JOIN staff.wa_conversations x ON x.id = m.conversation_id
-     WHERE m.provider_message_id = p_trigger AND m.direction = 'in';
-    IF c.id IS NULL OR (c.phone_e164 IS NULL AND c.wa_user_id IS NULL) OR c.bot_paused OR auth.whatsapp_has_any_link(c.phone_e164) THEN
+    SELECT m.id INTO v_trigger FROM staff.wa_messages m WHERE m.provider_message_id = p_trigger AND m.direction = 'in';
+    SELECT x.* INTO c FROM staff.wa_messages m JOIN staff.wa_conversations x ON x.id = m.conversation_id WHERE m.id = v_trigger;
+    IF c.id IS NULL OR c.bot_paused THEN
+      RETURN;
+    END IF;
+    SELECT * INTO a FROM staff._wa_reply_to(c.id, v_trigger);
+    IF (a.phone IS NULL AND a.user_id IS NULL) OR auth.whatsapp_has_any_link(a.phone) OR auth.whatsapp_has_any_link(c.phone_e164) THEN
       RETURN;
     END IF;
     INSERT INTO staff.wa_messages (conversation_id, direction, kind, body, status, at, created_at, claimed_at)
       VALUES (c.id, 'bot', 'text', left(p_body, 4096), 'sending', v_now, v_now, v_now) RETURNING id INTO v_id;
     UPDATE staff.wa_conversations x SET last_message_at = greatest(x.last_message_at, v_now) WHERE x.id = c.id;
-    RETURN QUERY SELECT v_id, c.phone_e164, c.wa_user_id;
+    RETURN QUERY SELECT v_id, a.phone, a.user_id;
   END
   $$;
 
@@ -715,17 +763,17 @@ CREATE FUNCTION auth.wa_reply_claim() RETURNS TABLE (message_id uuid, phone text
     PERFORM staff._wa_lock();
     UPDATE staff.wa_messages m SET status = 'unknown' WHERE m.status = 'sending' AND m.claimed_at < now() - interval '2 minutes';
     UPDATE staff.wa_messages m SET status = 'failed',
-           error_code = CASE WHEN c.phone_e164 IS NULL AND c.wa_user_id IS NULL THEN 'no_address' ELSE 'window_closed' END
-      FROM staff.wa_conversations c
-     WHERE c.id = m.conversation_id AND m.status = 'queued'
-       AND (c.last_inbound_at IS NULL OR c.last_inbound_at <= now() - interval '24 hours');
+           error_code = CASE WHEN q.phone IS NULL AND q.user_id IS NULL THEN 'no_address' ELSE 'window_closed' END
+      FROM (SELECT x.id, a.phone, a.user_id, a.at FROM staff.wa_messages x, LATERAL staff._wa_reply_to(x.conversation_id, NULL) a
+             WHERE x.status = 'queued') q
+     WHERE q.id = m.id AND ((q.phone IS NULL AND q.user_id IS NULL) OR q.at IS NULL OR q.at <= now() - interval '24 hours');
     SELECT m.id INTO v_id FROM staff.wa_messages m WHERE m.status = 'queued' ORDER BY m.created_at, m.id LIMIT 1;
     IF v_id IS NULL THEN
       RETURN;
     END IF;
     UPDATE staff.wa_messages m SET status = 'sending', claimed_at = clock_timestamp() WHERE m.id = v_id;
-    RETURN QUERY SELECT m.id, c.phone_e164, c.wa_user_id, m.body
-                   FROM staff.wa_messages m JOIN staff.wa_conversations c ON c.id = m.conversation_id WHERE m.id = v_id;
+    RETURN QUERY SELECT m.id, a.phone, a.user_id, m.body
+                   FROM staff.wa_messages m, LATERAL staff._wa_reply_to(m.conversation_id, NULL) a WHERE m.id = v_id;
   END
   $$;
 
@@ -815,6 +863,7 @@ CREATE FUNCTION staff.wa_thread(p_token_hash text, p_conversation uuid, p_before
     v uuid := staff._require(p_token_hash, 'exploitation');
     c staff.wa_conversations;
     b staff.wa_messages;
+    a record;
   BEGIN
     SELECT * INTO c FROM staff.wa_conversations x WHERE x.id = p_conversation;
     IF NOT FOUND THEN
@@ -826,10 +875,11 @@ CREATE FUNCTION staff.wa_thread(p_token_hash text, p_conversation uuid, p_before
         RAISE EXCEPTION 'not_found';
       END IF;
     END IF;
+    SELECT * INTO a FROM staff._wa_reply_to(c.id, NULL);
     RETURN jsonb_build_object(
              'id', c.id, 'name', c.profile_name, 'phone', c.phone_e164, 'companies', staff._wa_companies(c.phone_e164),
-             'botPaused', c.bot_paused, 'reachable', c.phone_e164 IS NOT NULL OR c.wa_user_id IS NOT NULL, 'unread', staff._wa_unread(c.id, c.read_at),
-             'replyUntil', CASE WHEN c.last_inbound_at > now() - interval '24 hours' THEN c.last_inbound_at + interval '24 hours' END)
+             'botPaused', c.bot_paused, 'reachable', coalesce(a.phone, a.user_id) IS NOT NULL, 'unread', staff._wa_unread(c.id, c.read_at),
+             'replyUntil', CASE WHEN coalesce(a.phone, a.user_id) IS NOT NULL AND a.at > now() - interval '24 hours' THEN a.at + interval '24 hours' END)
            || (
       WITH picked AS (
         SELECT m.* FROM staff.wa_messages m
@@ -910,6 +960,7 @@ CREATE FUNCTION staff.wa_reply_once(p_token_hash text, p_event uuid, p_conversat
     h text := staff._sha256(jsonb_build_object('conversation', p_conversation, 'text', p_text)::text);
     r jsonb;
     c staff.wa_conversations;
+    a record;
     v_id uuid;
     v_now timestamptz;
   BEGIN
@@ -926,7 +977,8 @@ CREATE FUNCTION staff.wa_reply_once(p_token_hash text, p_event uuid, p_conversat
     IF NOT FOUND THEN
       RAISE EXCEPTION 'not_found';
     END IF;
-    IF c.last_inbound_at IS NULL OR c.last_inbound_at <= now() - interval '24 hours' THEN
+    SELECT * INTO a FROM staff._wa_reply_to(c.id, NULL);
+    IF (a.phone IS NULL AND a.user_id IS NULL) OR a.at IS NULL OR a.at <= now() - interval '24 hours' THEN
       RAISE EXCEPTION 'window_closed';
     END IF;
     INSERT INTO staff.wa_messages (conversation_id, direction, kind, body, status, staff_id, at, created_at)
@@ -1011,13 +1063,15 @@ CREATE FUNCTION app.purge_wa_inbox(p_dry_run boolean, p_now timestamptz)
     v_now timestamptz := coalesce(p_now, now());
     v_files timestamptz := v_now - interval '90 days';
     v_old timestamptz := v_now - interval '12 months';
+    v_notice timestamptz := v_now - interval '30 days';   -- of a conversation that holds nothing else than changes of number
   BEGIN
     IF coalesce(p_dry_run, true) THEN
       SELECT count(*)::integer INTO files FROM staff.wa_media f JOIN staff.wa_messages m ON m.id = f.message_id
        WHERE m.created_at < v_files AND f.status = 'stored';
       SELECT count(*)::integer INTO messages FROM staff.wa_messages m WHERE m.created_at < v_old;
       SELECT count(*)::integer INTO conversations FROM staff.wa_conversations c
-       WHERE NOT EXISTS (SELECT 1 FROM staff.wa_messages m WHERE m.conversation_id = c.id AND m.created_at >= v_old);
+       WHERE NOT EXISTS (SELECT 1 FROM staff.wa_messages m WHERE m.conversation_id = c.id
+                            AND m.created_at >= CASE WHEN m.kind = 'other' AND m.body IS NOT NULL THEN v_notice ELSE v_old END);
       RETURN NEXT;
       RETURN;
     END IF;
@@ -1031,7 +1085,9 @@ CREATE FUNCTION app.purge_wa_inbox(p_dry_run boolean, p_now timestamptz)
     DELETE FROM staff.wa_messages m WHERE m.created_at < v_old;
     GET DIAGNOSTICS messages = ROW_COUNT;
     UPDATE staff.wa_conversations c SET waiting_at = NULL WHERE c.waiting_at < v_old;
-    DELETE FROM staff.wa_conversations c WHERE NOT EXISTS (SELECT 1 FROM staff.wa_messages m WHERE m.conversation_id = c.id);
+    DELETE FROM staff.wa_conversations c
+     WHERE NOT EXISTS (SELECT 1 FROM staff.wa_messages m WHERE m.conversation_id = c.id
+                          AND (m.created_at >= v_notice OR m.kind <> 'other' OR m.body IS NULL));
     GET DIAGNOSTICS conversations = ROW_COUNT;
     RETURN NEXT;
   END

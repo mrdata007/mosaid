@@ -86,7 +86,7 @@ const sampleParam = (name: string): string => {
 // 1360: the review of a demo request takes a demo request id (made in the test below)
 let demoId = '';
 const REVIEW = '/admin/v1/demo-requests/:id/review';
-// 1609: the WhatsApp inbox takes a conversation id or a message id (made in the test below)
+// 1612: the WhatsApp inbox takes a conversation id or a message id (made in the test below)
 let wa = { c: '', m: '' };
 const WA = '/admin/v1/whatsapp/';
 const fill = (url: string) => (url === REVIEW ? url.replace(':id', demoId) : url.startsWith(WA) ? url.replace(':id', url.includes('/messages/') ? wa.m : wa.c) : url.replace(/:([A-Za-z]+)/g, (_m, p: string) => sampleParam(p)));
@@ -106,7 +106,7 @@ describe('T17: canary — no GET answer carries business data', () => {
                      '/admin/v1/owners-not-activated',
                      // 1351
                      '/admin/v1/payment-account',
-                     // 1609
+                     // 1612
                      `${WA}unread`, `${WA}conversations`, `${WA}conversations/:id`, `${WA}messages/:id/file`]) {
       expect(gets).toContain(u);
     }
@@ -136,7 +136,7 @@ describe('T17: canary — no GET answer carries business data', () => {
         for (const cookie of [admCookie, lectCookie]) {
           const r = await call(A.app, 'GET', url, { cookie });
           // a query a route does not take is refused (400); everything else answers
-          // (1351: the platform payment account is for admins only: a lecture session gets 403; 1360: the demo review too; 1609: the WhatsApp inbox)
+          // (1351: the platform payment account is for admins only: a lecture session gets 403; 1360: the demo review too; 1612: the WhatsApp inbox)
           if (url === base) expect(r.status, `${url}`).toBe(refusedToLecture(route) && cookie === lectCookie ? 403 : 200);
           expect(r.raw.includes(CANARY), `${url} -> ${r.raw.slice(0, 200)}`).toBe(false);
           checked++;

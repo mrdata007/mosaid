@@ -1,4 +1,4 @@
-// The back-office WhatsApp inbox, customer API side (1609): signed webhooks of every type, the 503 and its retry, the bot
+// The back-office WhatsApp inbox, customer API side (1612): signed webhooks of every type, the 503 and its retry, the bot
 // that stays silent after a person, the answers' worker, the files, the alerts, the logs. FakeWhatsAppProvider only,
 // invented people and numbers.
 import { createHash, createHmac, randomUUID } from 'node:crypto';
@@ -267,6 +267,24 @@ describe('receiving', () => {
     expect(provider.sentTexts).toHaveLength(1);
     expect(provider.sentTexts[0]).toMatchObject({ recipient: u2, body: 'Bien reçu' });
     expect(JSON.stringify(provider.sentTexts)).not.toContain(from);
+    await app.close();
+  });
+
+  it('an answer goes only to the address of the person\'s last message, whoever has her old number now', async () => {
+    const { post, flush, provider, app } = await make();
+    const [p1, p2, p4, a1, a2, b2] = [phone(), phone(), phone(), uid(), uid(), uid()];
+    const ago = (m: number) => String(Math.floor(Date.now() / 1000) - m * 60);
+    await post(hook([{ from: p1, from_user_id: a1, timestamp: ago(10), ...text('Bonjour') }]));
+    await post(hook([{ from: p1, timestamp: ago(9), type: 'system', system: { type: 'user_changed_number', wa_id: p2, user_id: a2, previous_user_id: a1 } }]));
+    await post(hook([{ from: p2, from_user_id: a2, timestamp: ago(8), ...text('Mon nouveau numéro') }]));
+    const [c] = await t.db.query<{ id: string }>('SELECT id FROM staff.wa_conversations WHERE wa_user_id = $1', [a2]);
+    await answer(c!.id, 'Bien reçu');
+    await post(hook([{ from: p1, timestamp: ago(6), type: 'system', system: { type: 'user_changed_number', wa_id: p4, user_id: b2 } }]));
+    await flush();
+    expect(provider.sentTexts).toHaveLength(1);
+    expect(provider.sentTexts[0]).toMatchObject({ body: 'Bien reçu' });
+    expect(JSON.stringify(provider.sentTexts)).toContain(p2);
+    expect(JSON.stringify(provider.sentTexts)).not.toMatch(new RegExp(`${p1}|${p4}|${b2}`));
     await app.close();
   });
 

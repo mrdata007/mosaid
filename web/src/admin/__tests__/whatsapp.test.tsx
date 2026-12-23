@@ -210,7 +210,7 @@ describe('conversation', () => {
   it('nothing left to reach the person: it says so, no box, no call', async () => {
     const waiting = ours({ body: 'En attente', status: 'failed', errorCode: 'no_address' });
     renderAdmin(routes({ [`GET /whatsapp/conversations/${A}`]: [ok(thread([msg(), waiting], { replyUntil: null, phone: null, reachable: false }))] }), `/whatsapp/${A}`);
-    expect(await screen.findAllByText("Ce contact a changé de numéro et le nouveau n'est pas connu : vous pourrez répondre quand il écrira de nouveau.")).toHaveLength(2);
+    expect(await screen.findAllByText("Ce contact a changé de numéro : vous pourrez répondre quand il écrira de nouveau.")).toHaveLength(2);
     expect(screen.queryByText(/Plus de 24 h/)).toBeNull();
     expect(screen.queryByRole('textbox', { name: 'Votre réponse' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Appeler' })).toBeNull();

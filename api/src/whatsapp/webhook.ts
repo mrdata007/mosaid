@@ -7,7 +7,7 @@
 //
 // Security note: Never log secrets, raw request bodies, captions, phone numbers, or media bytes.
 //
-// Every message of a signed webhook also goes to the back-office inbox (1609, inbox.ts) in one transaction before the 200.
+// Every message of a signed webhook also goes to the back-office inbox (1612, inbox.ts) in one transaction before the 200.
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { DbPool } from '../db.js';
@@ -112,7 +112,7 @@ export interface WhatsAppWebhookDeps {
 export interface WhatsAppWebhookHandle {
   /** Resolves once all currently queued and in-flight background media jobs finish. */
   drain(): Promise<void>;
-  /** The inbox workers (1609): null when the webhook is off or without a provider. */
+  /** The inbox workers (1612): null when the webhook is off or without a provider. */
   inbox: InboxWorkers | null;
 }
 
@@ -1019,7 +1019,7 @@ export function registerWhatsAppWebhookRoutes(
           }
         }
 
-        // 4. Store everything in ONE transaction BEFORE the 200: the back-office inbox (1609) and the capture queue of the
+        // 4. Store everything in ONE transaction BEFORE the 200: the back-office inbox (1612) and the capture queue of the
         //    linked customers. If it fails, answer 503: nothing is stored, Meta sends the whole webhook again.
         let persistedAnyMedia = false;
         let receipts: InboxReceipt[];
