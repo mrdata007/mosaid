@@ -450,7 +450,7 @@ rules:
     source: à vérifier
     reads: [cps, decompte]
   - id: retenue_tva_source
-    text_fr: Un client assujetti à la TVA retient 100 % de la TVA d'un fournisseur de travaux qui n'a pas d'attestation de régularité fiscale de moins de 6 mois ; l'État retient 75 % sur certains services. Le mot "travaux" n'est pas défini. Avertir, ne pas calculer, voir le comptable.
+    text_fr: Un client assujetti à la TVA retient 100 % de la TVA d'un fournisseur de travaux qui n'a pas d'attestation de régularité fiscale de moins de 6 mois, ou de moins de 90 jours si elle a été délivrée à partir du 1er janvier 2027 (loi de finances 2027) ; l'État retient 75 % sur certains services. Le mot "travaux" n'est pas défini. Avertir, ne pas calculer, voir le comptable.
     source: à vérifier
     reads: [decompte]
   - id: comptabilite_retenue_penalites

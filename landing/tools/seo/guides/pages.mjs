@@ -87,7 +87,7 @@ const GUIDES = [
     h1: 'TVA au Maroc en 2026 (20 % et 10 %), retenue à la source et droit de timbre 0,25 %',
     lead: 'Tour d’horizon des règles de TVA applicables aux PME marocaines en 2026 : deux taux principaux (20 % et 10 %), attestation de régularité fiscale pour la retenue à la source et timbre sur espèces.',
     card: ['Guide TVA Maroc 2026', 'Taux 20 % et 10 %, retenue à la source TVA et droit de timbre 0,25 %.'],
-    modified: '2026-12-17',
+    modified: '2026-12-23',
     related: ['outils/calculateur-droit-de-timbre-maroc.html', 'outils/convertisseur-montant-lettres-ice-tva.html', 'articles/retenue-source-prestations-services-maroc.html'],
     sections: [
       {
@@ -100,13 +100,16 @@ const GUIDES = [
         id: 'ras-timbre',
         h2: 'Retenue à la source sur la TVA (RAS/TVA) et droit de timbre 0,25 %',
         toc: 'RAS TVA et timbre',
-        body: `<ul><li><strong>Retenue à la source TVA 2026 :</strong> pour les prestations de services et fournitures concernées, le client retient 75 % (ou 100 % en l’absence d’attestation de régularité fiscale de moins de 6 mois) du montant de la TVA selon le statut du prestataire et du client. Vérifiez systématiquement les cas applicables avec votre comptable.</li><li><strong>Droit de timbre espèces 0,25 % :</strong> les quittances de factures, tickets de caisse et reçus réglés en espèces supportent un droit de timbre proportionnel de 0,25 % (article 252-I-B du CGI 2026, lu le 17/12/2026). Ne sont pas soumis à ce droit les contribuables n’ayant pas la qualité de commerçant, les professionnels non soumis à la comptabilité du régime du résultat net réel, les stations de distribution de carburant au détail pour leurs ventes de produits pétroliers et les débitants de tabac vendant au détail. Pour calculer le montant facture par facture, utilisez notre <a href="outils/calculateur-droit-de-timbre-maroc.html">calculateur du droit de timbre 0,25 %</a> et son registre Excel (et la déductibilité fiscale des achats réglés en espèces reste plafonnée par le CGI).</li></ul>
+        body: `<p><strong>Retenue à la source TVA 2026 (article 117 du CGI) :</strong> la règle dépend de ce qui est vendu et du client qui paie.</p>
+<ul><li><strong>Biens d’équipement et travaux (117-IV) :</strong> un client assujetti à la TVA retient 100 % de la TVA si le fournisseur ne présente pas d’attestation de régularité fiscale valide, et rien s’il la présente. L’État, les collectivités territoriales et les organismes publics tenus d’appliquer la réglementation des marchés publics ne font pas cette retenue.</li><li><strong>Services de la liste fixée par voie réglementaire (117-V), payés par l’État ou un organisme public :</strong> 75 % de la TVA, avec ou sans attestation.</li><li><strong>Mêmes services, payés par une entreprise privée assujettie à la TVA à une personne physique :</strong> 75 % avec l’attestation, 100 % sans elle.</li><li><strong>Mêmes services, payés à une société :</strong> 75 % avec l’attestation et 100 % sans elle, mais seulement si le client est une banque, un assureur ou une entreprise dont le chiffre d’affaires hors TVA du dernier exercice clos atteint 500 millions de DH (depuis le 1er juillet 2026), 350 millions de DH (à partir du 1er janvier 2027) ou 200 millions de DH (à partir du 1er janvier 2028). Une PME privée sous ces seuils ne retient rien quand elle paie un service à une société.</li><li><strong>Petites prestations :</strong> les services jusqu’à 5 000 DH sont exclus, dans la limite de 50 000 DH par mois et par prestataire.</li></ul>
+<p>L’attestation doit avoir été délivrée depuis moins de 6 mois, ou depuis moins de 90 jours si elle est délivrée à partir du 1er janvier 2027 (loi de finances 2027, n° 60-26, Bulletin officiel n° 7568 bis du 11 décembre 2026). Vérifiez votre cas avec votre comptable.</p>
+<ul><li><strong>Droit de timbre espèces 0,25 % :</strong> les quittances de factures, tickets de caisse et reçus réglés en espèces supportent un droit de timbre proportionnel de 0,25 % (article 252-I-B du CGI 2026, lu le 17/12/2026). Ne sont pas soumis à ce droit les contribuables n’ayant pas la qualité de commerçant, les professionnels non soumis à la comptabilité du régime du résultat net réel, les stations de distribution de carburant au détail pour leurs ventes de produits pétroliers et les débitants de tabac vendant au détail. Pour calculer le montant facture par facture, utilisez notre <a href="outils/calculateur-droit-de-timbre-maroc.html">calculateur du droit de timbre 0,25 %</a> et son registre Excel (et la déductibilité fiscale des achats réglés en espèces reste plafonnée par le CGI).</li></ul>
 <p class="doc__note">Mosaid affiche un résumé mensuel de TVA collectée et déductible par taux (20 %, 10 %, 0 %) pour votre comptable, mais ne dépose pas vos déclarations sur SIMPL-TVA et ne calcule pas automatiquement la retenue à la source.</p>`,
       },
     ],
     faq: [
       ['Quels sont les taux de TVA en vigueur au Maroc en 2026 ?', 'Les deux taux principaux en 2026 sont 20 % (taux normal) et 10 % (taux réduit), en plus des opérations exonérées (0 %).'],
-      ['Comment éviter la retenue à la source de 100 % sur la TVA ?', 'En présentant à votre client une attestation de régularité fiscale valide (de moins de 6 mois) délivrée par la DGI lorsque votre opération entre dans le champ de la RAS/TVA.'],
+      ['Comment éviter la retenue à la source de 100 % sur la TVA ?', 'En présentant à votre client une attestation de régularité fiscale valide délivrée par la DGI : de moins de 6 mois, ou de moins de 90 jours si elle a été délivrée à partir du 1er janvier 2027. Pour les biens d’équipement et les travaux, il ne retient alors rien. Pour les services de la liste réglementaire, elle évite les 100 %, mais la retenue de 75 % reste due quand le client doit la faire.'],
     ],
   },
   {
@@ -252,6 +255,7 @@ const GUIDES = [
     crumb: 'Guide paie marocaine 2026',
     article: true,
     title: 'Paie marocaine 2026 : CNSS, AMO, ancienneté et Damancom | Mosaid',
+    modified: '2026-12-23',
     description: 'Guide 2026 de la paie au Maroc : taux CNSS/AMO, barème IR 2026, prime d’ancienneté du Code du travail, solde de tout compte et télédéclaration Damancom.',
     h1: 'Paie marocaine 2026 : calcul CNSS/AMO, prime d’ancienneté et Damancom',
     lead: 'Tout ce qu’un gérant ou responsable RH de PME doit savoir en 2026 pour préparer des bulletins de paie conformes au Code du travail marocain et au portail Damancom.',
@@ -263,6 +267,8 @@ const GUIDES = [
         h2: 'Cotisations CNSS, AMO, IR 2026 et prime d’ancienneté',
         toc: 'CNSS, AMO & IR 2026',
         body: `<p>En 2026, le calcul d’un bulletin de paie marocain repose sur des taux précis : CNSS plafonnée à 6 000 DH/mois (4,48 % salarié / 8,98 % employeur), AMO sans plafond (2,26 % salarié / 4,11 % employeur), allocations familiales (6,40 %) et TFP (1,60 %), puis barème progressif de l’IR 2026 de 0 % (jusqu’à 40 000 DH/an) à 37 %.</p>
+<p><strong>Barème annuel de l’IR 2026 :</strong> 0 % jusqu’à 40 000 DH, 10 % jusqu’à 60 000 DH, 20 % jusqu’à 80 000 DH, 30 % jusqu’à 100 000 DH, 34 % jusqu’à 180 000 DH et 37 % au-delà.</p>
+<p><strong>À partir du 1er janvier 2027 :</strong> la loi de finances 2027 (loi n° 60-26, Bulletin officiel n° 7568 bis du 11 décembre 2026, article 247-XXXXVII du CGI) porte la tranche exonérée à 60 000 DH par an. Barème 2027 : 0 % jusqu’à 60 000 DH, 10 % jusqu’à 80 000 DH, 20 % jusqu’à 100 000 DH, 34 % jusqu’à 180 000 DH et 37 % au-delà. Comparez les deux années avec notre <a href="outils/simulateur-salaire-net-brut-maroc.html">simulateur de salaire 2027</a>.</p>
 <p>La <strong>prime d’ancienneté code du travail</strong> (article 350) est obligatoire : 5 % après 2 ans, 10 % après 5 ans, 15 % après 12 ans, 20 % après 20 ans et 25 % après 25 ans de service. Simulez vos bulletins en ligne avec notre <a href="outils/simulateur-salaire-net-brut-maroc.html">simulateur de salaire net / brut Maroc 2026</a>.</p>`,
       },
       {

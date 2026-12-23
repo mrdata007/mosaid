@@ -77,7 +77,7 @@
    "breadcrumb": {
     "@id": "https://mosaid.ma/outils/calculateur-tva-marge.html#breadcrumb"
    },
-   "dateModified": "2026-12-09"
+   "dateModified": "2026-12-23"
   },
   {
    "@type": "BreadcrumbList",
@@ -151,7 +151,7 @@
      "name": "Quels sont les taux de TVA proposés dans ce calculateur ?",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "Cinq taux : 20 % (taux normal), 14 %, 10 %, 7 % et 0 % pour une vente sans TVA ou exonérée. Le calculateur applique le taux que vous choisissez. Il ne détermine pas le taux de votre produit : vérifiez-le dans le CGI ou avec votre comptable."
+      "text": "20 % (taux normal), 10 %, et 0 % pour une vente sans TVA ou exonérée. Les taux de 14 % et 7 % ont pris fin le 1er janvier 2026 : ils restent au choix pour les factures datées d’avant 2026. Le calculateur applique le taux que vous choisissez. Il ne détermine pas le taux de votre produit : vérifiez-le dans le CGI ou avec votre comptable."
      }
     },
     {
@@ -176,8 +176,8 @@
 }
 </script>
 <link rel="preload" href="../fonts/archivo-latin-var.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="../styles.css?v=1aacc646">
-<link rel="stylesheet" href="../pages.css?v=8c558e9d">
+<link rel="stylesheet" href="../styles.css?v=2037bb75">
+<link rel="stylesheet" href="../pages.css?v=f90d01bf">
 <link rel="stylesheet" href="../outils.css?v=952c2f96">
 <script>document.documentElement.classList.add('js')</script>
 <script src="../consent.js?v=ba2198d5" defer></script>
@@ -296,9 +296,9 @@
       <label for="tv-rate">Taux de TVA</label>
       <select id="tv-rate">
         <option value="20">20 % (taux normal)</option>
-        <option value="14">14 %</option>
+        <option value="14">14 % (avant 2026)</option>
         <option value="10">10 %</option>
-        <option value="7">7 %</option>
+        <option value="7">7 % (avant 2026)</option>
         <option value="0">0 % (sans TVA / exonéré)</option>
       </select>
     </div>
@@ -337,9 +337,9 @@
       <label for="tm-vat">Taux de TVA</label>
       <select id="tm-vat">
         <option value="20">20 % (taux normal)</option>
-        <option value="14">14 %</option>
+        <option value="14">14 % (avant 2026)</option>
         <option value="10">10 %</option>
-        <option value="7">7 %</option>
+        <option value="7">7 % (avant 2026)</option>
         <option value="0">0 % (sans TVA / exonéré)</option>
       </select>
     </div>
@@ -374,7 +374,7 @@
 <p>Pour fixer le prix, partez de ce que vous voulez garder et vérifiez toujours quel pourcentage est annoncé : 25 % de marge et 25 % de marque ne donnent pas le même prix. L’article <a href="../articles/calcul-marge-commerciale.html">Calcul de la marge commerciale</a> détaille la différence et l’effet d’une remise. Pour un devis de chantier ou d’atelier, utilisez le <a href="../outils/calculateur-devis-marge-btp-atelier.html">calculateur de devis</a>.</p>
 <p>La marge calculée ici ne tient pas compte de vos frais généraux, de vos remises ni de vos retours : c’est une marge sur achat, pas votre bénéfice.</p>
     </section>
-    <section class="doc__sec faq" id="faq" aria-labelledby="h-faq"><h2 id="h-faq">Questions fréquentes</h2><details><summary>Quels sont les taux de TVA proposés dans ce calculateur ?</summary><p>Cinq taux : 20 % (taux normal), 14 %, 10 %, 7 % et 0 % pour une vente sans TVA ou exonérée. Le calculateur applique le taux que vous choisissez. Il ne détermine pas le taux de votre produit : vérifiez-le dans le CGI ou avec votre comptable.</p></details><details><summary>Quelle différence entre taux de marge et taux de marque ?</summary><p>Le taux de marge rapporte la marge au prix d’achat ; le taux de marque la rapporte au prix de vente HT. Sur un achat à 80 DH vendu 100 DH HT, la marge est de 20 DH : 25 % en taux de marge, 20 % en taux de marque. Le coefficient, ici 1,25, est le prix de vente divisé par le prix d’achat.</p></details><details><summary>Comment passer d’un prix TTC à un prix HT ?</summary><p>Divisez le TTC par 1 plus le taux de TVA : 120 DH TTC à 20 % donnent 100 DH HT. Choisissez « TTC → HT » dans le premier calculateur. Le résultat est arrondi au centime, et le HT plus la TVA donne toujours exactement le TTC.</p></details></section>
+    <section class="doc__sec faq" id="faq" aria-labelledby="h-faq"><h2 id="h-faq">Questions fréquentes</h2><details><summary>Quels sont les taux de TVA proposés dans ce calculateur ?</summary><p>20 % (taux normal), 10 %, et 0 % pour une vente sans TVA ou exonérée. Les taux de 14 % et 7 % ont pris fin le 1er janvier 2026 : ils restent au choix pour les factures datées d’avant 2026. Le calculateur applique le taux que vous choisissez. Il ne détermine pas le taux de votre produit : vérifiez-le dans le CGI ou avec votre comptable.</p></details><details><summary>Quelle différence entre taux de marge et taux de marque ?</summary><p>Le taux de marge rapporte la marge au prix d’achat ; le taux de marque la rapporte au prix de vente HT. Sur un achat à 80 DH vendu 100 DH HT, la marge est de 20 DH : 25 % en taux de marge, 20 % en taux de marque. Le coefficient, ici 1,25, est le prix de vente divisé par le prix d’achat.</p></details><details><summary>Comment passer d’un prix TTC à un prix HT ?</summary><p>Divisez le TTC par 1 plus le taux de TVA : 120 DH TTC à 20 % donnent 100 DH HT. Choisissez « TTC → HT » dans le premier calculateur. Le résultat est arrondi au centime, et le HT plus la TVA donne toujours exactement le TTC.</p></details></section>
     
     
     <section class="doc__sec" aria-labelledby="h-related"><h2 id="h-related">À lire aussi</h2><ul class="related"><li><a href="../articles/calcul-marge-commerciale.html"><strong>Calculer sa marge commerciale</strong><span>Coût par unité, prix plancher et effet d’une remise sur une vente de gros.</span></a></li><li><a href="../outils/calculateur-devis-marge-btp-atelier.html"><strong>Calculateur devis et marge</strong><span>Déboursé sec, chutes, frais généraux, taux de marge et TVA.</span></a></li><li><a href="../outils/calculateur-prix-de-revient-atelier.html"><strong>Prix de revient atelier</strong><span>Coût de revient par lot et par unité, prix de vente selon la marge visée, prix TTC.</span></a></li></ul></section>

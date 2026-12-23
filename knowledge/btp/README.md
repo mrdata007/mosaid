@@ -50,7 +50,6 @@ Ces règles ne sont **jamais envoyées à l'IA quand elle lit un papier**, et **
 
 | id | Quoi | Qui vérifie |
 |---|---|---|
-| `tva_taux` | Taux de TVA : 20 % normal ; 7, 10, 14 % en cours de réforme (loi de finances 2024) | comptable |
 | `ice_format` | L'ICE a 15 chiffres | comptable |
 | `facture_mentions` | Mentions obligatoires d'une facture | comptable |
 | `cheque_lettres_priment` | Chèque : la somme en lettres prime sur les chiffres (loi 15-95, article non vérifié) | avocat |

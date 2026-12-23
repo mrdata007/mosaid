@@ -118,10 +118,16 @@ def _mentions(tx: Transaction, h: History, p: FiscalProfile, issued: FiscalProfi
     return errors
 
 
+def _arf_in_days(issued, profile):
+    return issued is not None and issued >= profile.arf_days_from
+
+
 def _arf_valid(tx, profile):
     issued = tx.arf_issue_date
     if not issued or issued > tx.payment_date:
         return False
+    if _arf_in_days(issued, profile):
+        return tx.payment_date < issued + timedelta(days=profile.arf_days)
     return tx.payment_date < issued + relativedelta(months=profile.arf_months)
 
 
@@ -226,8 +232,11 @@ def _line_splits(tx, h, pay, eligible, logs, profile):
 def counts_toward_cash_cap(tx: Transaction, profile: FiscalProfile) -> bool:
     if tx.payment_method != "ESPECES" or tx.direction != "PURCHASE" or tx.document_type != "Invoice":
         return False
-    agricultural_exception = tx.cash_exception == "RAW_AGRI" and bool((tx.exception_document or "").strip())
-    return not (profile.mode == "PUBLISHED" and agricultural_exception)
+    documented = bool((tx.exception_document or "").strip())
+    spared = tx.cash_exception == "RAW_AGRI" or (
+        tx.cash_exception == "DEPOT_BANCAIRE_JUSTIFIE" and tx.payment_date >= profile.cash_deposit_from
+    )
+    return not (profile.mode == "PUBLISHED" and documented and spared)
 
 
 @exact_arithmetic
@@ -414,7 +423,11 @@ def evaluate_transaction(
             p.version,
             arf_issue_date=tx.arf_issue_date,
             arf_valid=arf,
-            arf_convention=f"{p.arf_months} calendar months",
+            arf_convention=(
+                f"{p.arf_days} days"
+                if _arf_in_days(tx.arf_issue_date, p)
+                else f"{p.arf_months} calendar months"
+            ),
             buyer=tx.buyer.kind,
             supplier=tx.seller.kind,
             monthly_service_ttc=service_month,

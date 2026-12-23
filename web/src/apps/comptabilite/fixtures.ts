@@ -157,16 +157,21 @@ function payment(p: Partial<DemoPayment> & Pick<DemoPayment, 'id' | 'method' | '
 
 const SUPPLIERS = ['Bois du Moyen Atlas', 'Quincaillerie Derb Omar', 'Cuivrerie Fès', 'Transports Souss', 'Tissage Azilal'];
 
-function demoTaxCertificate(taxCertificateDate: string | null): Pick<DemoSupplier, 'taxCertificateDate' | 'taxCertificateExpiresOn' | 'taxCertificateStatus'> {
+export function demoTaxCertificate(taxCertificateDate: string | null): Pick<DemoSupplier, 'taxCertificateDate' | 'taxCertificateExpiresOn' | 'taxCertificateStatus'> {
   if (taxCertificateDate === null) {
     return { taxCertificateDate, taxCertificateExpiresOn: null, taxCertificateStatus: 'missing' };
   }
+  // As app.supplier_tax_certificate (1611): six months, or 90 days when issued from 2027-01-01.
   const issued = new Date(`${taxCertificateDate}T00:00:00Z`);
   const expiry = new Date(issued);
-  expiry.setUTCDate(1);
-  expiry.setUTCMonth(issued.getUTCMonth() + 7);
-  expiry.setUTCDate(0);
-  expiry.setUTCDate(Math.min(issued.getUTCDate(), expiry.getUTCDate()));
+  if (taxCertificateDate >= '2027-01-01') {
+    expiry.setUTCDate(issued.getUTCDate() + 90);
+  } else {
+    expiry.setUTCDate(1);
+    expiry.setUTCMonth(issued.getUTCMonth() + 7);
+    expiry.setUTCDate(0);
+    expiry.setUTCDate(Math.min(issued.getUTCDate(), expiry.getUTCDate()));
+  }
   const taxCertificateExpiresOn = expiry.toISOString().slice(0, 10);
   return { taxCertificateDate, taxCertificateExpiresOn, taxCertificateStatus: taxCertificateExpiresOn <= '2026-11-20' ? 'expired' : 'valid' };
 }

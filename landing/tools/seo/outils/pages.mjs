@@ -94,6 +94,7 @@ const TOOLS = [
     file: 'outils/calculateur-retenue-garantie-btp.html',
     lang: 'fr',
     updated,
+    modified: '2026-12-23',
     parent: 'outils/index.html',
     crumb: 'Retenue de garantie BTP',
     extraCss,
@@ -130,9 +131,9 @@ const TOOLS = [
       <label for="rg-tva">Taux de TVA (%)</label>
       <select id="rg-tva">
         <option value="20">20 % (taux le plus courant)</option>
-        <option value="14">14 %</option>
+        <option value="14">14 % (avant 2026)</option>
         <option value="10">10 %</option>
-        <option value="7">7 %</option>
+        <option value="7">7 % (avant 2026)</option>
         <option value="0">0 % (sans TVA / exonéré)</option>
       </select>
     </div>
@@ -336,6 +337,7 @@ const TOOLS = [
     file: 'outils/calculateur-devis-marge-btp-atelier.html',
     lang: 'fr',
     updated,
+    modified: '2026-12-23',
     parent: 'outils/index.html',
     crumb: 'Devis et marge BTP / atelier',
     extraCss,
@@ -386,9 +388,9 @@ const TOOLS = [
       <label for="dv-tva">Taux de TVA Maroc</label>
       <select id="dv-tva">
         <option value="20">20 % (taux normal)</option>
-        <option value="14">14 %</option>
+        <option value="14">14 % (avant 2026)</option>
         <option value="10">10 %</option>
-        <option value="7">7 %</option>
+        <option value="7">7 % (avant 2026)</option>
         <option value="0">0 % (sans TVA / exonéré)</option>
       </select>
     </div>
@@ -410,13 +412,14 @@ const TOOLS = [
     faq: [
       ['Quelle est la différence entre taux de marge et taux de marque ?', 'Le taux de marge divise votre bénéfice par votre prix de revient (ex. +20 % au-dessus du coût). Le taux de marque divise ce même bénéfice par le prix de vente HT (soit 16,67 % dans cet exemple).'],
       ['Pourquoi intégrer un pourcentage de chutes dans un devis ?', 'En menuiserie, métallerie, carrelage ou peinture, les découpes et pertes représentent couramment 5 % à 15 % de la matière achetée. Les intégrer dès le déboursé sec évite d’éroder votre marge nette.'],
-      ['Quels taux de TVA utiliser pour un devis au Maroc ?', 'Les taux les plus courants sont 20 % (taux normal), 14 %, 10 % et 7 %, ainsi que l’absence de TVA pour les opérations exonérées. Le taux applicable dépend de l’opération : vérifiez-le dans le CGI ou avec votre comptable.'],
+      ['Quels taux de TVA utiliser pour un devis au Maroc ?', 'Depuis le 1er janvier 2026, les taux sont 20 % (taux normal) et 10 %, ainsi que l’absence de TVA pour les opérations exonérées. Le calculateur garde 14 % et 7 % au choix pour les factures datées d’avant 2026. Le taux applicable dépend de l’opération : vérifiez-le dans le CGI ou avec votre comptable.'],
     ],
   },
   {
     file: 'outils/convertisseur-montant-lettres-ice-tva.html',
     lang: 'fr',
     updated,
+    modified: '2026-12-23',
     parent: 'outils/index.html',
     crumb: 'Montant en lettres, ICE et TVA',
     extraCss,
@@ -477,9 +480,9 @@ const TOOLS = [
       <label for="kit-tva-rate">Taux de TVA</label>
       <select id="kit-tva-rate">
         <option value="20">20 % (taux normal)</option>
-        <option value="14">14 %</option>
+        <option value="14">14 % (avant 2026)</option>
         <option value="10">10 %</option>
-        <option value="7">7 %</option>
+        <option value="7">7 % (avant 2026)</option>
         <option value="0">0 % (sans TVA / exonéré)</option>
       </select>
     </div>
@@ -507,6 +510,7 @@ const TOOLS = [
     file: 'outils/calculateur-prix-de-revient-atelier.html',
     lang: 'fr',
     updated,
+    modified: '2026-12-23',
     parent: 'outils/index.html',
     crumb: 'Prix de revient atelier',
     extraCss,
@@ -596,9 +600,9 @@ const TOOLS = [
         <label for="pr2-tva">Taux de TVA appliqué au prix</label>
         <select id="pr2-tva">
           <option value="20" selected>20 %</option>
-          <option value="14">14 %</option>
+          <option value="14">14 % (avant 2026)</option>
           <option value="10">10 %</option>
-          <option value="7">7 %</option>
+          <option value="7">7 % (avant 2026)</option>
           <option value="0">0 %</option>
         </select>
         <span class="calc__hint">Vous choisissez le taux : l’outil ne dit pas lequel s’applique à votre produit.</span>
@@ -654,7 +658,7 @@ const TOOLS = [
       ['Comment intégrer les chutes de matière dans le coût de revient ?', 'Pour chaque matière, ajoutez au coût de la quantité utile le pourcentage de matière perdue à la découpe. Dans l’outil, une chute de 8 % sur une matière à 1 000 DH donne 1 080 DH.'],
       ['Taux de marge ou taux de majoration : lequel saisir ?', 'Les deux sont proposés. Le taux de marge sur le prix de vente rapporte le bénéfice au prix HT ; la majoration rapporte le bénéfice au coût de revient. Pour un même pourcentage, le prix obtenu est plus élevé avec la marge sur le prix. L’outil affiche les deux résultats.'],
       ['Comment répartir les frais généraux sur un lot ?', 'Deux options sont disponibles : un pourcentage des coûts directs (méthode simple) ou un montant fixe par lot. Le bon pourcentage se déduit de vos dépenses annuelles de structure divisées par vos coûts directs annuels : demandez conseil à votre comptable.'],
-      ['Quel taux de TVA choisir ?', 'Le calculateur propose 20 %, 14 %, 10 %, 7 % et 0 % et applique celui que vous sélectionnez. Il ne détermine pas le taux de votre produit : vérifiez-le dans le CGI ou avec votre comptable.'],
+      ['Quel taux de TVA choisir ?', 'Depuis le 1er janvier 2026, les taux sont 20 % (taux normal) et 10 %, et 0 % pour une vente sans TVA ou exonérée. Le calculateur garde 14 % et 7 % au choix pour les factures datées d’avant 2026, et applique le taux que vous sélectionnez. Il ne détermine pas le taux de votre produit : vérifiez-le dans le CGI ou avec votre comptable.'],
       ['Mes chiffres sont-ils enregistrés ?', 'Non. Le calcul se fait dans votre navigateur ; aucune valeur saisie n’est envoyée à un serveur ni conservée.'],
     ],
   },
@@ -662,6 +666,7 @@ const TOOLS = [
     file: 'outils/calculateur-tva-marge.html',
     lang: 'fr',
     updated,
+    modified: '2026-12-23',
     parent: 'outils/index.html',
     crumb: 'TVA et marge commerciale',
     extraCss,
@@ -695,9 +700,9 @@ const TOOLS = [
       <label for="tv-rate">Taux de TVA</label>
       <select id="tv-rate">
         <option value="20">20 % (taux normal)</option>
-        <option value="14">14 %</option>
+        <option value="14">14 % (avant 2026)</option>
         <option value="10">10 %</option>
-        <option value="7">7 %</option>
+        <option value="7">7 % (avant 2026)</option>
         <option value="0">0 % (sans TVA / exonéré)</option>
       </select>
     </div>
@@ -738,9 +743,9 @@ const TOOLS = [
       <label for="tm-vat">Taux de TVA</label>
       <select id="tm-vat">
         <option value="20">20 % (taux normal)</option>
-        <option value="14">14 %</option>
+        <option value="14">14 % (avant 2026)</option>
         <option value="10">10 %</option>
-        <option value="7">7 %</option>
+        <option value="7">7 % (avant 2026)</option>
         <option value="0">0 % (sans TVA / exonéré)</option>
       </select>
     </div>
@@ -775,7 +780,7 @@ const TOOLS = [
       },
     ],
     faq: [
-      ['Quels sont les taux de TVA proposés dans ce calculateur ?', 'Cinq taux : 20 % (taux normal), 14 %, 10 %, 7 % et 0 % pour une vente sans TVA ou exonérée. Le calculateur applique le taux que vous choisissez. Il ne détermine pas le taux de votre produit : vérifiez-le dans le CGI ou avec votre comptable.'],
+      ['Quels sont les taux de TVA proposés dans ce calculateur ?', '20 % (taux normal), 10 %, et 0 % pour une vente sans TVA ou exonérée. Les taux de 14 % et 7 % ont pris fin le 1er janvier 2026 : ils restent au choix pour les factures datées d’avant 2026. Le calculateur applique le taux que vous choisissez. Il ne détermine pas le taux de votre produit : vérifiez-le dans le CGI ou avec votre comptable.'],
       ['Quelle différence entre taux de marge et taux de marque ?', 'Le taux de marge rapporte la marge au prix d’achat ; le taux de marque la rapporte au prix de vente HT. Sur un achat à 80 DH vendu 100 DH HT, la marge est de 20 DH : 25 % en taux de marge, 20 % en taux de marque. Le coefficient, ici 1,25, est le prix de vente divisé par le prix d’achat.'],
       ['Comment passer d’un prix TTC à un prix HT ?', 'Divisez le TTC par 1 plus le taux de TVA : 120 DH TTC à 20 % donnent 100 DH HT. Choisissez « TTC → HT » dans le premier calculateur. Le résultat est arrondi au centime, et le HT plus la TVA donne toujours exactement le TTC.'],
     ],
