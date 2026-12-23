@@ -68,8 +68,12 @@ test('no secret value in any tracked deploy / docs file', () => {
   for (const f of files) {
     if (/\.(png|ico|woff2?)$/.test(f)) continue;
     const text = readFileSync(`${root}${f}`, 'utf8');
-    const hit = text.match(/^\s*(?:export\s+)?[A-Z_]*(?:PASSWORD|PEPPER|SECRET|MASTER_KEY)[A-Z_]*=["']?[A-Za-z0-9_+/=-]{20,}/m);
-    assert.equal(hit, null, `${f}: ${hit?.[0]}`);
+    for (const [, name, value] of text.matchAll(/^\s*(?:export\s+)?([A-Z_]*(?:PASSWORD|PEPPER|SECRET|MASTER_KEY)[A-Z_]*)=["']?([A-Za-z0-9_+/=-]{20,})/gm)) {
+      // the values made up for a test say so, as they are or in base64 (FILES_MASTER_KEY must be base64)
+      const madeUp = [value, Buffer.from(value, 'base64').toString('latin1')].some((v) => /^dummy/i.test(v));
+      // the name only: a real value must not end up in a public CI log
+      assert.ok(madeUp, `${f}: ${name} holds a value that does not start with "dummy"`);
+    }
   }
 });
 
@@ -103,7 +107,8 @@ test('which services receive PIN_PEPPER / STAFF_PEPPER (documented blast radius)
   const names = [...compose.matchAll(/^ {2}([a-z][a-z0-9-]*):\s*$/gm)].map((m) => m[1]).filter((n) => compose.indexOf(`\n  ${n}:\n`) < compose.indexOf('\nnetworks:\n'));
   const has = (v) => names.filter((n) => new RegExp(`^\\s+${v}:`, 'm').test(service(n)));
   assert.deepEqual(has('STAFF_PEPPER').sort(), ['admin-api', 'migrate']);
-  assert.deepEqual(has('PIN_PEPPER').sort(), ['admin-api', 'api', 'migrate']);
+  // ops: create-company / issue-credentials hash the access sheet with the API's own pepper
+  assert.deepEqual(has('PIN_PEPPER').sort(), ['admin-api', 'api', 'migrate', 'ops']);
 });
 
 // FLIPPED by the builder (S4-2 fixed): was { todo: true }.
