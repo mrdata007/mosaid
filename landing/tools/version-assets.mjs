@@ -7,19 +7,27 @@
 //   node landing/tools/version-assets.mjs --check  (exit 1 if a stamp is missing or stale)
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync, readdirSync } from 'node:fs';
-import { join, resolve } from 'node:path';
+import { join, posix, resolve } from 'node:path';
 
 const root = resolve(import.meta.dirname, '..');
 const check = process.argv.includes('--check');
 const hash = (f) => createHash('sha256').update(readFileSync(join(root, f), 'utf8').replace(/\r\n/g, '\n')).digest('hex').slice(0, 8);
 const folder = (dir) => (existsSync(join(root, dir)) ? readdirSync(join(root, dir)).filter((f) => f.endsWith('.html')).map((f) => `${dir}/${f}`) : []);
-const pages = readdirSync(root).filter((f) => f.endsWith('.html')).concat(folder('bot'), folder('articles'), folder('outils'), folder('modeles'), folder('guides'), folder('secteurs'), folder('comparatifs'), folder('maroc'), folder('actualites'), folder('inscription'));
+const pages = readdirSync(root).filter((f) => f.endsWith('.html')).concat(folder('bot'), folder('articles'), folder('outils'), folder('modeles'), folder('guides'), folder('secteurs'), folder('comparatifs'), folder('maroc'), folder('actualites'), folder('inscription'), folder('guide-2027'), folder('guide-2027/merci'));
 let stale = 0;
 for (const page of pages) {
   const path = join(root, page);
   const prefix = page.includes('/') ? '../' : '';
   const html = readFileSync(path, 'utf8');
-  const out = html.replace(/(href|src)="((?:\.\.\/)?)([a-z-]+\.(?:css|js))(?:\?v=[0-9a-f]+)?"/g, (m, attr, up, file) => {
+  const out = html.replace(/(href|src)="((?:\.\.\/)*)([a-z-]+\.(?:css|js))(?:\?v=[0-9a-f]+)?"/g, (m, attr, up, file) => {
+    // guide-2027/ (and its merci/ folder): every local file is stamped from where the link points.
+    if (page.startsWith('guide-2027/')) {
+      const rel = posix.normalize(posix.join(posix.dirname(page), up + file));
+      if (rel.startsWith('..')) return m;
+      let g;
+      try { g = hash(rel); } catch { return m; }
+      return `${attr}="${up}${file}?v=${g}"`;
+    }
     // A file next to the page (inscription/signup.css, signup.js) is stamped from its own folder.
     const local = up === '' && page.startsWith('inscription/');
     if (up !== prefix && !local) return m;

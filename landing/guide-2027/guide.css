@@ -1,0 +1,79 @@
+/* Free guide 2027 ad landing pages (guide-2027/, ar.html, merci/). On top of ../styles.css (tokens, fonts, .btn, .form, .fld).
+   External file on purpose: the site CSP is style-src 'self' (no inline style). Mobile first (390 px), tap targets >= 44 px.
+   Outfit ExtraBold (SIL OFL 1.1, licence in ../fonts/) for the headline, as in the logo; Arabic headlines use Plex bold. */
+@font-face { font-family: "Outfit"; font-weight: 800; font-display: swap; src: url(../fonts/outfit-latin-800-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212; }
+[hidden] { display: none !important; }
+
+.gd { min-height: 100vh; background: var(--ground); color: var(--ink); }
+.gd-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block: 14px; }
+.gd-top a { display: inline-flex; align-items: center; min-height: 44px; }
+.gd-lang { padding-inline: 12px; border-radius: 10px; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; font-size: 15px; }
+.gd-lang:hover { color: var(--indigo); }
+
+.gd-hero { display: grid; gap: 22px; padding-block: 8px 40px; }
+.gd-eyebrow { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 4px 12px; border-radius: 999px; background: var(--indigo-100); color: var(--indigo-press); font-size: 14px; font-weight: 600; }
+.gd-h1 { margin: 12px 0 0; font: 800 clamp(32px, 8.4vw, 56px)/1.05 "Outfit", var(--head); letter-spacing: -0.5px; text-wrap: balance; color: var(--ink); }
+html[dir="rtl"] .gd-h1 { font-family: "Plex", var(--head); font-weight: 700; line-height: 1.3; letter-spacing: 0; }
+.gd-promise { margin: 14px 0 0; font-size: clamp(17px, 4.4vw, 21px); line-height: 1.45; color: var(--text-2); max-width: 38em; }
+
+/* What is inside + the cover placeholder (the real cover comes later: one picture replaces .gd-cover). */
+.gd-inside { display: grid; grid-template-columns: 92px 1fr; gap: 16px; align-items: start; margin-top: 4px; }
+.gd-cover { position: relative; aspect-ratio: 3 / 4; border-radius: 6px 12px 12px 6px; background: linear-gradient(160deg, var(--indigo) 0%, #2217A3 100%); color: #fff; padding: 10px 9px; display: flex; flex-direction: column; justify-content: space-between; box-shadow: 0 10px 24px rgba(34, 23, 163, .28); overflow: hidden; }
+.gd-cover::before { content: ""; position: absolute; inset-block: 0; inset-inline-start: 0; width: 6px; background: rgba(14, 14, 20, .25); }
+html[dir="rtl"] .gd-cover { border-radius: 12px 6px 6px 12px; }
+.gd-cover__brand { font: 800 13px/1 "Outfit", var(--head); letter-spacing: 0; }
+.gd-cover__title { font: 800 12px/1.15 "Outfit", var(--head); }
+html[dir="rtl"] .gd-cover__title { font-family: "Plex", var(--head); font-weight: 700; line-height: 1.35; }
+.gd-cover__year { font: 800 22px/1 "Outfit", var(--head); color: #CFCBFF; }
+.gd-list { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.gd-list li { position: relative; padding-inline-start: 26px; font-size: 15px; line-height: 1.45; }
+.gd-list li::before { content: ""; position: absolute; inset-inline-start: 0; top: 4px; width: 16px; height: 16px; border-radius: 5px; background: var(--indigo); box-shadow: inset 0 0 0 4px var(--indigo-100); }
+.gd-list strong { font-weight: 700; }
+.gd-lang-note { margin: 10px 0 0; font-size: 14px; color: var(--muted); }
+
+/* The form card */
+.gd-card { background: #fff; border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 12px 32px rgba(14, 14, 20, .06); }
+.gd-card.form { padding: 22px 18px; gap: 14px; }
+.gd-card h2 { margin: 0; font: 700 21px/1.2 var(--head); font-stretch: normal; letter-spacing: 0; }
+.gd-card .fld input, .gd-card .fld select { min-height: 48px; }
+.form .gd-consent { display: flex; align-items: flex-start; gap: 12px; min-height: 44px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); font-size: 14.5px; line-height: 1.45; font-weight: 400; cursor: pointer; }
+.form .gd-consent input[type="checkbox"] { flex: 0 0 auto; width: 22px; height: 22px; min-height: 22px; margin: 1px 0 0; padding: 0; accent-color: var(--indigo); }
+.gd-submit { width: 100%; min-height: 52px; font-weight: 600; font-size: 17px; border: 0; cursor: pointer; }
+.gd-submit[disabled] { opacity: .7; cursor: progress; }
+.gd-small, .form .gd-small { margin: 0; font-size: 13px; line-height: 1.5; color: var(--muted); }
+.gd-small a { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
+
+/* Success / error boxes (script, or CSS :target after the no-JS post: #envoye / #erreur) */
+.gd-box { padding: 20px 18px; border-radius: 16px; font-size: 16px; line-height: 1.5; }
+.gd-box h2 { margin: 0 0 6px; font: 700 20px/1.25 var(--head); font-stretch: normal; letter-spacing: 0; }
+.gd-box p { margin: 0; }
+.gd-box p + p { margin-top: 8px; }
+.gd-box--ok { background: #DFF3E9; color: #064B2E; border: 1px solid #A8DBC2; }
+.gd-box--err { background: #FDE6EA; color: #8A0E24; border: 1px solid #F3B3BF; }
+.gd-box:focus { outline: 3px solid var(--indigo); outline-offset: 2px; }
+.gd-target { display: none; }
+.gd-target:target { display: block; }
+
+/* Thanks page */
+.gd-thanks { display: grid; gap: 18px; padding-block: 12px 48px; max-width: 640px; }
+.gd-thanks .btn { min-height: 52px; font-weight: 600; }
+.gd-thanks .gd-eyebrow { justify-self: start; }
+.gd-thanks .gd-card { padding: 22px 18px; display: grid; gap: 12px; }
+.gd-card .gd-promise, .gd-card .gd-lang-note { margin: 0; }
+.gd-trial { font-size: 15.5px; color: var(--text-2); }
+.gd-trial a { color: var(--indigo-press); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; display: inline-flex; align-items: center; min-height: 44px; }
+
+.gd-foot { padding-block: 20px 28px; border-top: 1px solid var(--line); font-size: 13.5px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; }
+.gd-foot a { color: var(--muted); text-decoration: underline; text-underline-offset: 2px; display: inline-flex; align-items: center; min-height: 44px; }
+
+@media (min-width: 960px) {
+  .gd-hero { grid-template-columns: minmax(0, 1.15fr) minmax(360px, .85fr); gap: 56px; align-items: start; padding-block: 28px 64px; }
+  .gd-inside { grid-template-columns: 150px 1fr; gap: 24px; margin-top: 26px; }
+  .gd-cover { padding: 14px 12px; }
+  .gd-cover__brand { font-size: 17px; }
+  .gd-cover__title { font-size: 16px; }
+  .gd-cover__year { font-size: 32px; }
+  .gd-list li { font-size: 16.5px; }
+  .gd-card.form { padding: 28px 26px; position: sticky; top: 24px; }
+  .gd-aside { grid-column: 2; grid-row: 1 / span 2; }
+}

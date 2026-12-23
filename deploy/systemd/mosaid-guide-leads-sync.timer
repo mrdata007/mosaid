@@ -1,0 +1,11 @@
+# Every 15 minutes. A run missed while the server was off happens at boot (Persistent).
+[Unit]
+Description=Mosaid guide 2027 leads to Brevo (retry)
+
+[Timer]
+OnCalendar=*:0/15
+RandomizedDelaySec=30s
+Persistent=true
+
+[Install]
+WantedBy=timers.target
