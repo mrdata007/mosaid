@@ -47,22 +47,24 @@ function useKeyboardRoom() {
 function Row({ row, open }: { row: WaRow; open: boolean }) {
   const t = useT();
   const dates = useDates();
+  const said = previewOf(row.preview, t);
   return (
     <li>
       <Link className="mo-wa-row" to={`/whatsapp/${row.id}`} aria-current={open ? 'page' : undefined} data-unread={row.unread > 0 || undefined}>
-        <span className="mo-wa-row__name" dir="auto">
-          {contactName(row, t)}
+        <span className="mo-wa-row__name">
+          <bdi className="mo-wa-clip">{contactName(row, t)}</bdi>
         </span>
         <time className="mo-wa-meta" dateTime={row.lastMessageAt}>
           {dates.short(row.lastMessageAt)}
         </time>
         {row.companies.length > 0 && (
-          <span className="mo-wa-row__co" dir="auto">
-            {row.companies.map((c) => c.name).join(', ')}
+          <span className="mo-wa-row__co">
+            <bdi className="mo-wa-clip">{row.companies.map((c) => c.name).join(', ')}</bdi>
           </span>
         )}
-        <span className="mo-wa-row__text" dir="auto">
-          {previewOf(row.preview, t)}
+        <span className="mo-wa-row__text">
+          {said.who && <span>{said.who} </span>}
+          <bdi className="mo-wa-clip">{said.text}</bdi>
         </span>
         {row.unread > 0 && (
           <span className="mo-wa-count">

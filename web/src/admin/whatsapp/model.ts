@@ -28,12 +28,13 @@ export function lineOf(m: { kind: WaMessage['kind']; body: string | null }, t: W
   }
 }
 
-/** The line under a name in the list. */
-export function previewOf(p: WaRow['preview'], t: WaT): string {
-  if (!p) return '';
+/** The line under a name in the list: who said it (our words) apart from the text, which may be in the other script. */
+export function previewOf(p: WaRow['preview'], t: WaT): { who: string; text: string } {
+  if (!p) return { who: '', text: '' };
   const text = lineOf(p, t);
-  if (p.direction === 'staff') return p.status === 'failed' || p.status === 'unknown' ? `${t(`status.${p.status}`)} · ${text}` : t('list.you', { text });
-  return p.direction === 'bot' ? t('list.auto', { text }) : text;
+  if (p.direction === 'in') return { who: '', text };
+  if (p.direction === 'bot') return { who: t('list.auto', { text: '' }).trim(), text };
+  return { who: p.status === 'failed' || p.status === 'unknown' ? `${t(`status.${p.status}`)} ·` : t('list.you', { text: '' }).trim(), text };
 }
 
 /** The word under one of our messages. */

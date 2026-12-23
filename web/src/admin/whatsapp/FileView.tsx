@@ -129,7 +129,7 @@ export function FileView({ message: m }: { message: WaMessage }) {
       <span className="mo-wa-doc__name" dir="auto">
         {f.fileName ?? t('kind.document')}
       </span>
-      {f.bytes !== null && <span className="mo-wa-meta">{formatBytes(f.bytes)}</span>}
+      {f.bytes !== null && <span className="mo-wa-meta"><bdi dir="ltr">{formatBytes(f.bytes)}</bdi></span>}
       {failed}
       {download}
     </div>

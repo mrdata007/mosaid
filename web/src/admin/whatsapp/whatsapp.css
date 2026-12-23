@@ -132,13 +132,21 @@
   outline-offset: -2px;
 }
 
+/* a name or a text in its own script, kept on the page's side, cut at its own end */
 .mo-wa-row__name,
 .mo-wa-row__co,
-.mo-wa-row__text {
-  overflow: hidden;
-  text-align: match-parent;
-  text-overflow: ellipsis;
+.mo-wa-row__text,
+.mo-wa-head__name {
+  display: flex;
+  gap: 0.3em;
+  min-inline-size: 0;
   white-space: nowrap;
+}
+
+.mo-wa-clip {
+  min-inline-size: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .mo-wa-row__name {
@@ -210,11 +218,7 @@
 
 .mo-wa-head__name {
   margin: 0;
-  overflow: hidden;
   font-size: var(--mo-text-lg);
-  text-align: match-parent;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 }
 
 .mo-wa-head__more {

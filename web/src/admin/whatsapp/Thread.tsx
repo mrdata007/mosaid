@@ -56,8 +56,8 @@ function Header({ head, onDeleted }: { head: WaThread; onDeleted: () => void }) 
         <ChevronIcon />
       </Link>
       <div className="mo-wa-head__who">
-        <h2 className="mo-wa-head__name" dir="auto">
-          {name}
+        <h2 className="mo-wa-head__name">
+          <bdi className="mo-wa-clip">{name}</bdi>
         </h2>
         <p className="mo-wa-head__more">
           {head.phone && (
