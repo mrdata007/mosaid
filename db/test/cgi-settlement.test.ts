@@ -770,13 +770,18 @@ it('1c: ledger off, Art. 117 RAS is evidence only (net = paid); an unknown rate 
   expect(await admin('SELECT id FROM ledger_entries WHERE company_id=$1', [c.co.companyId])).toEqual([]);
 });
 
-it('1c: ledger on, Art. 117 RAS stays required on works and listed services', async () => {
+it('1c: ledger on, Art. 117 RAS stays required on works; without the turnover a service withholds nothing (1614)', async () => {
   const { c } = await company();
   const works = await bill(c, 'EQUIPMENT_WORKS', 120000, 20000);
   await expect(record(c, 'out', works, 120000)).rejects.toThrow('net_settlement_mismatch');
   const service = await bill(c, 'LISTED_SERVICE');
-  await expect(record(c, 'out', service, 600000)).rejects.toThrow('last_closed_turnover_ht_required');
+  // The turnover is asked for only when the person declares a withholding himself (1614).
+  await expect(record(c, 'out', service, 500000, { gross_centimes: 600000, certificate_ref: 'RAS-0' })).rejects.toThrow('last_closed_turnover_ht_required');
   expect(await admin('SELECT id FROM payments WHERE company_id=$1', [c.co.companyId])).toEqual([]);
+  const s = await record(c, 'out', service, 600000);
+  expect(await fact(s)).toMatchObject({ gross: 600000, net: 600000, ras: 0 });
+  expect(await admin("SELECT fiscal_evidence->'turnover_unknown' AS unknown, fiscal_evidence->'ras_due_bp' AS due FROM payment_allocations WHERE payment_id=$1", [s]))
+    .toEqual([{ unknown: true, due: null }]);
   const p = await record(c, 'out', works, 100000, { gross_centimes: 120000, certificate_ref: 'RAS-1C' });
   expect(await evidence(p)).toMatchObject({ ras_due_bp: 10000, ras_required: true });
   await expectLedgerClean(db, c.as('owner'));
