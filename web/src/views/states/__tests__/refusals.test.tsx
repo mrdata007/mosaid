@@ -21,6 +21,7 @@ const REASONS: [FailureCode, RegExp, RegExp][] = [
   ['no_conversion', /unité que son produit n'a pas/, /وحدة غير مضافة إلى منتجه/],
   ['price_basis_changed', /HT ou TTC de la société a changé/, /احتساب الأسعار/],
   ['project_closed', /clôturé ou annulé/, /مغلق أو ملغى/],
+  ['draft_changed', /Quelqu'un a modifié ce brouillon/, /غيّر شخص آخر هذه المسودة/],
   ['value_changed', /ont changé entre-temps/, /تغيّرت البيانات/],
   ['already_decided', /déjà été traité/, /من قبل/],
   ['invalid_transition', /pas possible dans l'état actuel/, /غير ممكن في الحالة الحالية/],

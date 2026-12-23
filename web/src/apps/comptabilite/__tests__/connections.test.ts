@@ -55,7 +55,7 @@ describe('B1 editing a bill made from a purchase order', () => {
     const d = { ...billDraft(fromOrder), supplierRef: 'F-78', dueDate: '2026-12-18' };
     await saveBill(client, d, fromOrder);
     expect(calls).toEqual([
-      { op: 'bills.update', input: { billId: BILL, header: { supplierId: SUPPLIER, supplierRef: 'F-78', invoiceDate: '2026-11-18', dueDate: '2026-12-18', totalCentimes: 360_000, vatCentimes: 60_000 }, lines: null } },
+      { op: 'bills.update', input: { billId: BILL, header: { supplierId: SUPPLIER, supplierRef: 'F-78', invoiceDate: '2026-11-18', dueDate: '2026-12-18', totalCentimes: 360_000, vatCentimes: 60_000 }, lines: null, clientEventId: expect.any(String) } },
     ]);
   });
 
