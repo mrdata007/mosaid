@@ -136,7 +136,7 @@
 .mo-wa-row__co,
 .mo-wa-row__text {
   overflow: hidden;
-  text-align: start;
+  text-align: match-parent;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
@@ -212,7 +212,7 @@
   margin: 0;
   overflow: hidden;
   font-size: var(--mo-text-lg);
-  text-align: start;
+  text-align: match-parent;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
