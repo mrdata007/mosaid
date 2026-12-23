@@ -446,6 +446,16 @@
     }
   },
   "clientForm": {
+    "fiscalKind": "Type de client",
+    "fiscalKinds": {
+      "PRIVATE_ASSUJETTI": "Entreprise ou particulier",
+      "PUBLIC_ENTITY": "Organisme public",
+      "CREDIT_INSTITUTION": "Banque",
+      "INSURER": "Assurance",
+      "LARGE_CORP_ASSUJETTI": "Grande entreprise qui retient la TVA",
+      "INDIVIDUAL_SUPPLIER": "Personne physique",
+      "OTHER": "Autre"
+    },
     "kind": "Type",
     "individual": "Particulier",
     "company": "Société",

@@ -3,11 +3,13 @@ import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { useApiClient } from '../../api/query';
 import { useLabel } from '../../shell/context';
+import { ApiFailure } from '../../api/errors';
 import { Dialog } from '../../views/dialog/Dialog';
 import { ErrorState } from '../../views/states/states';
 import type { LabelKey } from '../registry';
 
-type Operation = OpInput<typeof fiscalSaleSet>['operation'];
+export type Operation = OpInput<typeof fiscalSaleSet>['operation'];
+export const OPERATIONS = ['GOODS', 'EQUIPMENT_WORKS', 'LISTED_SERVICE'] as const satisfies readonly Operation[];
 type Props = { rec: { id: string; fiscalOperation?: Operation }; onClose: () => void };
 
 function OperationDialog({ rec, onClose, sale }: Props & { sale: boolean }) {
@@ -30,7 +32,7 @@ function OperationDialog({ rec, onClose, sale }: Props & { sale: boolean }) {
       setBusy(false);
     }
   }
-  const title = label('compta:money.fiscal.operation');
+  const title = label(sale ? 'compta:money.fiscal.operation' : 'compta:money.fiscal.nature');
   return (
     <Dialog
       title={title}
@@ -43,14 +45,14 @@ function OperationDialog({ rec, onClose, sale }: Props & { sale: boolean }) {
       <label>
         {title}
         <select className="o-field__input" value={operation} onChange={(e) => select(e.target.value as Operation)}>
-          {(['GOODS', 'EQUIPMENT_WORKS', 'LISTED_SERVICE'] as const).map((o) => (
+          {OPERATIONS.map((o) => (
             <option key={o} value={o}>
               {label(('compta:money.fiscal.' + o) as LabelKey)}
             </option>
           ))}
         </select>
       </label>
-      {error ? <ErrorState error={error} /> : null}
+      {error ? <ErrorState error={error} message={error instanceof ApiFailure && error.code === 'document_linked' ? label('compta:money.fiscal.natureLocked') : undefined} /> : null}
     </Dialog>
   );
 }

@@ -5,7 +5,7 @@
 // same checks as the server, said in French under each field; a real change goes to the Checker ('company_legal'
 // check, needed before invoicing live), the banner and the toast say so. No client event: the same values again
 // change nothing (replay-safe by value).
-import { companyLegalGet, companySetLegalDetails, LEGAL_FORMS, LEGAL_ID_KINDS, meCompany, type LegalIdKind, type OpOutput } from '@erp/contract';
+import { companyLegalGet, companySetLegalDetails, fiscalCompanySet, LEGAL_FORMS, LEGAL_ID_KINDS, meCompany, type LegalIdKind, type OpOutput } from '@erp/contract';
 import { createElement, useMemo } from 'react';
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
@@ -15,7 +15,8 @@ import { SelfApproveNotice } from '../../views/form/SelfApproveNotice';
 import { defineLocalList, type ColumnDef } from '../../views/list/types';
 import type { LabelKey } from '../registry';
 import { CompanyMetadata } from './company-metadata';
-import { legalInput, legalProblem, legalProblems, toLegalDraft, type CompanyLegal, type LegalDraft, type LegalProblem } from './legal';
+import { asChange, changeNeeded, changeOptions } from '../comptabilite/certificate-change';
+import { companyCertificate, fiscalInput, fiscalProblems, legalInput, legalProblem, legalProblems, toCompanyDraft, toLegalDraft, type CompanyDraft, type CompanyLegal, type LegalDraft, type LegalProblem } from './legal';
 
 export type Company = OpOutput<typeof meCompany>;
 export type CompanyRecord = Company & { legal: CompanyLegal };
@@ -44,7 +45,7 @@ export const COMPANIES_LIST = defineLocalList<typeof meCompany, Company>({
 
 function useCompany(id: string | null) {
   const q = useOp(meCompany, {}, { enabled: id !== null });
-  const legal = useOp(companyLegalGet, {}, { enabled: id !== null });
+  const legal = useOp(companyLegalGet, { withFiscal: true }, { enabled: id !== null });
   const data = useMemo(() => {
     if (id === null || q.data === undefined) return undefined;
     if (q.data.id !== id) return null;
@@ -78,7 +79,7 @@ export function legalBanner(r: CompanyRecord): { tone: 'info' | 'warning' | 'dan
 
 /** Hook: the server's fixed list of legal forms (plus the stored one if it is older and not in it). */
 function useLegalFormOptions(): Option[] {
-  const current = useOp(companyLegalGet, {}).data?.legalForm ?? '';
+  const current = useOp(companyLegalGet, { withFiscal: true }).data?.legalForm ?? '';
   return useMemo(() => legalFormOptions(current), [current]);
 }
 
@@ -89,7 +90,7 @@ export const legalFormOptions = (current: string): Option[] => {
   return list.map((x) => ({ value: x, label: x }));
 };
 
-type F = FieldDef<LegalDraft, CompanyRecord>;
+type F = FieldDef<CompanyDraft, CompanyRecord>;
 const field = (id: keyof LegalDraft, extra: Partial<F> = {}): F => ({
   id,
   labelKey: k(`fields.${id}`),
@@ -110,6 +111,35 @@ const field = (id: keyof LegalDraft, extra: Partial<F> = {}): F => ({
   ...extra,
 });
 
+// 1614: what the company is for the VAT withheld at the source, and its own tax certificate (fiscal.set_company)
+const FISCAL_KINDS = ['PRIVATE_ASSUJETTI', 'PUBLIC_ENTITY', 'CREDIT_INSTITUTION', 'INSURER'] as const;
+const noFiscal = (r: CompanyRecord | null) => !r?.legal.fiscal;
+const FISCAL_FIELDS: F[] = [
+  {
+    id: 'fiscalKind', labelKey: k('fields.fiscalKind'), widget: 'selection', hidden: noFiscal,
+    get: (d) => d.fiscalKind,
+    set: (d, v) => (v ? { ...d, fiscalKind: v as CompanyDraft['fiscalKind'] } : d),
+    useOptions: (d) => [...FISCAL_KINDS, ...(d.fiscalKind && !(FISCAL_KINDS as readonly string[]).includes(d.fiscalKind) ? [d.fiscalKind] : [])].map((value) => ({
+      value, label: i18n.t(`company.fiscalKinds.${value}`, { ns: 'parametres' }),
+    })),
+  },
+  {
+    id: 'turnover', labelKey: k('fields.turnover'), widget: 'money', hidden: noFiscal,
+    get: (d) => d.turnover, set: (d, v) => ({ ...d, turnover: String(v ?? '') }),
+    hintAlways: true, useHint: () => i18n.t('company.turnoverHint', { ns: 'parametres' }),
+  },
+  {
+    id: 'arfIssuedOn', labelKey: k('fields.arfIssuedOn'), widget: 'date', hidden: noFiscal,
+    get: (d) => d.arfIssuedOn, set: (d, v) => ({ ...d, arfIssuedOn: typeof v === 'string' ? v : null, arfChange: null }),
+  },
+  {
+    id: 'arfChange', labelKey: k('fields.arfChange'), widget: 'selection', hidden: noFiscal,
+    get: (d) => d.arfChange, set: (d, v) => ({ ...d, arfChange: asChange(v) }),
+    useHidden: (d, r) => !changeNeeded(companyCertificate(d, r?.legal ?? null)),
+    useOptions: (d) => changeOptions({ saved: d.arfSaved, typed: d.arfIssuedOn, wasRecorded: false }, (value) => i18n.t(`company.arfChange.${value}`, { ns: 'parametres' })),
+  },
+];
+
 /** A blocking key no field draws (views/form/widgets.tsx): the save is refused, the field's own line says why. */
 const blockKey = (field: string) => `${field}!`;
 
@@ -122,7 +152,7 @@ function CompanyLegalSelfApproveNotice({ rec }: { rec: CompanyRecord }) {
   });
 }
 
-export const COMPANY_FORM: FormDef<CompanyRecord, LegalDraft> = {
+export const COMPANY_FORM: FormDef<CompanyRecord, CompanyDraft> = {
   key: 'parametres.companies.form',
   createStub: true,
   editNeeds: EDIT,
@@ -130,15 +160,17 @@ export const COMPANY_FORM: FormDef<CompanyRecord, LegalDraft> = {
   recordId: (c) => c.id,
   title: (c) => c?.name ?? null,
   titleLabelKey: k('fields.name'),
-  toDraft: (c) => toLegalDraft(c?.legal ?? null),
+  toDraft: (c) => toCompanyDraft(c?.legal ?? null),
   // UI sweep A (2026-12-11): the line under a field already says why ("Il faut exactement 15 chiffres"); a second generic
   // "Nombre invalide" under it said the same twice. The save stays blocked through a "<field>!" key (views/form/widgets.tsx),
   // the field's own line is then drawn as the error.
-  validate: (d) => Object.fromEntries(Object.keys(legalProblems(d)).map((f) => [blockKey(f), 'invalidNumber'])),
+  validate: (d, rec) => ({ ...Object.fromEntries(Object.keys(legalProblems(d)).map((f) => [blockKey(f), 'invalidNumber' as const])), ...fiscalProblems(d, rec?.legal ?? null) }),
   async save(client, d, rec) {
     if (!rec) throw new Error('one company per account');
     const input = legalInput(d, toLegalDraft(rec.legal));
     if (input) await client.callOp(companySetLegalDetails, input);
+    const fiscal = fiscalInput(d, rec.id, rec.legal);
+    if (fiscal) await client.callOp(fiscalCompanySet, fiscal);
     return rec.id;
   },
   saveErrorKeys: { invalid_ice: k('errors.invalidIce'), invalid_amount: k('errors.invalidAmount'), invalid_event: k('errors.invalidEvent'), forbidden_role: k('errors.forbidden') },
@@ -162,7 +194,7 @@ export const COMPANY_FORM: FormDef<CompanyRecord, LegalDraft> = {
     field('professionalTax'),
     field('cnssNumber'),
   ],
-  right: [field('address'), field('city'), field('phone'), field('email'), field('bankName'), field('bankAccount')],
+  right: [field('address'), field('city'), field('phone'), field('email'), field('bankName'), field('bankAccount'), ...FISCAL_FIELDS],
   tabs: [
     { id: 'general', labelKey: k('tabs.general'), panel: CompanyMetadata },
     { id: 'branches', labelKey: k('tabs.branches'), stub: true, left: [], right: [] },

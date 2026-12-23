@@ -579,6 +579,20 @@
       "partner": "الشريك",
       "branches": "الفروع"
     },
+    "turnoverHint": "اتركه فارغاً إذا كان رقم معاملاتك دون الضريبة أقل من 200 مليون درهم.",
+    "arfChange": {
+      "renewal": "تجديد · الاحتفاظ بالشهادة السابقة",
+      "correction": "تصحيح · سحب التاريخ الخاطئ"
+    },
+    "fiscalKinds": {
+      "PRIVATE_ASSUJETTI": "مقاولة خاصة",
+      "PUBLIC_ENTITY": "هيئة عمومية",
+      "CREDIT_INSTITUTION": "بنك",
+      "INSURER": "شركة تأمين",
+      "LARGE_CORP_ASSUJETTI": "مقاولة كبرى تقتطع الضريبة على القيمة المضافة",
+      "INDIVIDUAL_SUPPLIER": "شخص ذاتي",
+      "OTHER": "أخرى"
+    },
     "fields": {
       "name": "اسم الشركة",
       "legalName": "التسمية القانونية",
@@ -590,6 +604,10 @@
       "tradeRegisterCity": "مدينة المحكمة (RC)",
       "professionalTax": "الرسم المهني (TP)",
       "cnssNumber": "رقم CNSS",
+      "fiscalKind": "نوع الهيئة",
+      "turnover": "رقم المعاملات دون الضريبة لآخر سنة مالية مختتمة (اختياري)",
+      "arfIssuedOn": "تاريخ شهادة الانتظام الضريبي الخاصة بك (اختياري)",
+      "arfChange": "سبب تغيير التاريخ",
       "address": "العنوان",
       "city": "المدينة",
       "phone": "الهاتف",

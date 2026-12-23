@@ -27,6 +27,8 @@ import {
   supplierPaymentsList,
   supplierPaymentsRecord,
   paymentsWriteWarning,
+  fiscalPurchaseSet,
+  fiscalWithholdingAdvice,
   supplierPaymentsReleaseAllocation,
   supplierPaymentsSetStatus,
   suppliersCreate,
@@ -196,6 +198,8 @@ export function demoSuppliers(): DemoSupplier[] {
     activityState: i === 1 ? 'today' : 'none',
     checkStatus: i === 0 ? 'approved' : i === 1 ? 'waiting' : 'none',
     ...demoTaxCertificate(i === 0 ? '2024-08-31' : null),
+    // the first sends services, the second works: something is withheld on both (their certificates are expired / missing)
+    vatWithholding: { worksBp: i === 1 ? 10_000 : 0, servicesBp: i === 0 ? 10_000 : 0 },
     purchaseOrderCount: i === 0 ? 4 : 0,
     billCount: i === 0 ? 2 : i === 1 ? 1 : 0,
   }));
@@ -264,6 +268,11 @@ export function duplicateBills(): DemoBill[] {
     bill(21, { status: 'needs_check', ...sup(1), supplierRef: 'F-227', totalCentimes: 240_000, vatCentimes: 40_000, invoiceDate: '2026-11-14', photoPath: null, withoutFile: true, madeWithoutFile: true, checkReason: 'duplicate_document' }),
   ];
 }
+
+/** 1614: an unpaid bill of services (F-2230, 6 000 DH) from the first supplier, on which 1 000 DH of VAT is withheld. */
+export const SERVICE_BILL = billId(30);
+export const serviceBill = (): DemoBill =>
+  bill(30, { status: 'confirmed', number: 9, year: 2026, totalCentimes: 600_000, vatCentimes: 100_000, openCentimes: 600_000, paymentState: 'not_paid', creditCentimes: 0, fiscalOperation: 'LISTED_SERVICE' });
 
 /** Forms the tests and gates open (invented). */
 export const FORM_BILLS = {
@@ -536,7 +545,7 @@ export function comptaServer(opts: ComptaOptions = {}) {
   };
 
   const billRow = (b: DemoBill): OpOutput<typeof billsList>['rows'][number] => {
-    const { checkReason: _c, photoPath: _p, creditCentimes: _r, payments: _y, madeWithoutFile: _m, fromPurchaseOrder: _po, fileCheck: _f, lines: _l, ...r } = b;
+    const { checkReason: _c, photoPath: _p, creditCentimes: _r, payments: _y, madeWithoutFile: _m, fromPurchaseOrder: _po, fileCheck: _f, lines: _l, fiscalOperation: _o, ...r } = b;
     return r;
   };
   const billHash = (b: DemoBill) => JSON.stringify([b.supplierId, b.supplierRef, b.invoiceDate, b.dueDate, b.totalCentimes, b.vatCentimes, b.lines, b.photoPath]);
@@ -573,6 +582,27 @@ export function comptaServer(opts: ComptaOptions = {}) {
     { op: paymentsRecord, answer: record('in') },
     { op: supplierPaymentsRecord, answer: record('out') },
     fixture(paymentsWriteWarning, (i) => ({ art193Warning: writeWarnings.get(i.clientEventId) ?? false })),
+    // app.withholding_advice, in short: all the VAT of works and services received, 75 % of the services sold
+    fixture(fiscalWithholdingAdvice, (i) => {
+      const inv = i.direction === 'in' ? invoices.get(i.documentId) : undefined;
+      const b = i.direction === 'out' ? bills.get(i.documentId) : undefined;
+      const nature = (inv as { fiscalOperation?: string } | undefined)?.fiscalOperation ?? b?.fiscalOperation ?? 'GOODS';
+      const total = inv?.ttcCentimes ?? b?.totalCentimes ?? 0;
+      const open = inv?.openCentimes ?? b?.openCentimes ?? 0;
+      const gross = i.grossCentimes ?? open;
+      if (nature === 'GOODS' || gross > open) return null;
+      const vat = Math.round(((inv?.vatCentimes ?? b?.vatCentimes ?? 0) * gross) / total);
+      const withheld = inv ? Math.round(vat * 0.75) : vat;
+      return { grossCentimes: gross, withheldCentimes: withheld, netCentimes: gross - withheld, reason: inv ? 'service_public' as const : nature === 'EQUIPMENT_WORKS' ? 'works' as const : 'service_person' as const, certificateValid: false, required: false };
+    }),
+    { op: fiscalPurchaseSet, answer: (raw) => {
+      const i = raw as OpInput<typeof fiscalPurchaseSet>;
+      const b = bills.get(i.id);
+      if (!b) return fail(404, 'not_found');
+      if (b.payments.some((p) => !p.released)) return fail(409, 'document_linked');
+      b.fiscalOperation = i.operation;
+      return data({ ok: true });
+    } },
     fixture(billsList, (q) => {
       let rows = [...bills.values()];
       if (q.supplierId) rows = rows.filter(r => r.supplierId === q.supplierId);
@@ -631,6 +661,7 @@ export function comptaServer(opts: ComptaOptions = {}) {
             withoutFile: i.fileId === null,
             madeWithoutFile: i.fileId === null,
             fromPurchaseOrder: i.purchaseOrderId != null,
+            fiscalOperation: i.fiscalOperation ?? 'GOODS',
             lines: i.lines.map((l, x) => ({ position: x + 1, itemId: l.itemId ?? null, description: l.description ?? null, qty: l.qty === undefined ? null : String(l.qty), lineTotalCentimes: l.lineTotalCentimes ?? null, vatCentimes: l.vatCentimes ?? null, vatRateBp: l.vatRateBp ?? null })),
           });
           bills.set(b.id, b);
@@ -652,6 +683,7 @@ export function comptaServer(opts: ComptaOptions = {}) {
           Object.assign(b, { supplierId: s.id, supplierName: s.name });
         }
         for (const key of ['supplierRef', 'invoiceDate', 'dueDate', 'totalCentimes', 'vatCentimes'] as const) if (h[key] !== undefined) Object.assign(b, { [key]: h[key] });
+        if (i.fiscalOperation) b.fiscalOperation = i.fiscalOperation;
         if (i.lines) b.lines = i.lines.map((l, x) => ({ position: x + 1, itemId: l.itemId ?? null, description: l.description ?? null, qty: l.qty === undefined ? null : String(l.qty), lineTotalCentimes: l.lineTotalCentimes ?? null, vatCentimes: l.vatCentimes ?? null, vatRateBp: l.vatRateBp ?? null }));
         const missing = b.totalCentimes === null || b.lines.length === 0;
         b.status = missing ? 'needs_check' : 'proposed';
@@ -741,7 +773,7 @@ export function comptaServer(opts: ComptaOptions = {}) {
         const i = raw as OpInput<typeof suppliersCreate>;
         const sid = supplierId(100 + ++seq);
         const l = i.legal ?? {};
-        suppliers.set(sid, { id: sid, name: i.name, photoPath: 'placeholder:web', legalName: l.legalName ?? null, ice: l.ice ?? null, taxId: l.taxId ?? null, tradeRegister: l.tradeRegister ?? null, tradeRegisterCity: l.tradeRegisterCity ?? null, professionalTax: l.professionalTax ?? null, address: l.address ?? null, city: l.city ?? null, phone: l.phone ?? null, isCompany: l.isCompany ?? true, paymentTermsDays: l.paymentTermsDays ?? null, active: true, activityState: 'none', checkStatus: 'waiting', purchaseOrderCount: 0, billCount: 0, ...demoTaxCertificate(l.taxCertificateDate ?? null) });
+        suppliers.set(sid, { id: sid, name: i.name, photoPath: 'placeholder:web', legalName: l.legalName ?? null, ice: l.ice ?? null, taxId: l.taxId ?? null, tradeRegister: l.tradeRegister ?? null, tradeRegisterCity: l.tradeRegisterCity ?? null, professionalTax: l.professionalTax ?? null, address: l.address ?? null, city: l.city ?? null, phone: l.phone ?? null, isCompany: l.isCompany ?? true, paymentTermsDays: l.paymentTermsDays ?? null, active: true, activityState: 'none', checkStatus: 'waiting', purchaseOrderCount: 0, billCount: 0, ...demoTaxCertificate(l.taxCertificateDate ?? null), vatWithholding: { worksBp: 0, servicesBp: 0 } });
         return data({ id: sid });
       },
     },

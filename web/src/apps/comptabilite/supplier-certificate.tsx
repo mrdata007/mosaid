@@ -8,14 +8,21 @@ export function SupplierCertificateNotice({ rec }: { rec: Supplier }) {
   const selfApprove = rec.checkStatus === 'waiting'
     ? <SelfApproveNotice subjectType="supplier" subjectId={rec.id} checkStatus={rec.checkStatus} />
     : null;
-  if (rec.taxCertificateStatus === 'valid') return selfApprove;
-  const message = rec.taxCertificateStatus === 'expired' && rec.taxCertificateExpiresOn
-    ? t('supplierCertificate.expired', { date: formatDateValue(rec.taxCertificateExpiresOn) })
-    : t('supplierCertificate.missing');
+  // Only for a supplier of works or services on whom something is withheld (the server looks at his last 12 months)
+  const { worksBp, servicesBp } = rec.vatWithholding ?? { worksBp: 0, servicesBp: 0 };
+  if (worksBp === 0 && servicesBp === 0) return selfApprove;
+  const valid = rec.taxCertificateStatus === 'valid';
+  const message = [
+    ...(valid ? [] : [rec.taxCertificateStatus === 'expired' && rec.taxCertificateExpiresOn
+      ? t('supplierCertificate.expired', { date: formatDateValue(rec.taxCertificateExpiresOn) })
+      : t('supplierCertificate.missing')]),
+    ...(worksBp > 0 ? [t('supplierCertificate.works')] : []),
+    ...(servicesBp > 0 ? [t(servicesBp === 10000 ? 'supplierCertificate.servicesAll' : 'supplierCertificate.servicesPart')] : []),
+  ].join(' ');
   return (
     <>
       {selfApprove}
-      <p className="o-form-banner" role="status" data-tone="warning">{message}</p>
+      <p className="o-form-banner" role="status" data-tone={valid ? 'info' : 'warning'}>{message}</p>
     </>
   );
 }

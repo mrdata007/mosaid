@@ -454,6 +454,16 @@
     }
   },
   "clientForm": {
+    "fiscalKind": "نوع الزبون",
+    "fiscalKinds": {
+      "PRIVATE_ASSUJETTI": "مقاولة أو فرد",
+      "PUBLIC_ENTITY": "هيئة عمومية",
+      "CREDIT_INSTITUTION": "بنك",
+      "INSURER": "شركة تأمين",
+      "LARGE_CORP_ASSUJETTI": "مقاولة كبرى تقتطع الضريبة على القيمة المضافة",
+      "INDIVIDUAL_SUPPLIER": "شخص ذاتي",
+      "OTHER": "أخرى"
+    },
     "kind": "النوع",
     "individual": "فرد",
     "company": "شركة",

@@ -137,11 +137,29 @@ describe('W3-C: search and group-by on 300-customer lists (GA-05 / GA-06 / GA-11
 });
 
 describe('Customer form (contacts.md K-10 / K-11)', () => {
+  it('1614: the type of customer goes to fiscal.set_customer only when it changed; a new customer does not have it', async () => {
+    const { user, calls, router } = renderAt(`/a/ventes/clients/${FIRST.id}`, [...ALL, 'sales.manage']);
+    const kind = await screen.findByRole('combobox', { name: 'Type de client' });
+    expect(within(kind).getAllByRole('option').map((o) => o.textContent)).toEqual(['', 'Entreprise ou particulier', 'Organisme public', 'Banque', 'Assurance', 'Grande entreprise qui retient la TVA']);
+    await user.type(screen.getByRole('textbox', { name: 'Ville' }), 'x');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls('customers.update')).toHaveLength(1));
+    expect(calls('fiscal.set_customer')).toHaveLength(0);
+    await waitFor(() => expect(screen.getByRole('combobox', { name: 'Type de client' })).toBeEnabled());
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Type de client' }), 'LARGE_CORP_ASSUJETTI');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls('fiscal.set_customer')).toHaveLength(1));
+    expect(calls('fiscal.set_customer')[0]!.input).toEqual({ id: FIRST.id, kind: 'LARGE_CORP_ASSUJETTI', publicProcurement: true, turnoverCentimes: null });
+    expect(calls('customers.update')).toHaveLength(1);
+    await router.navigate('/a/ventes/clients/new');
+    await waitFor(() => expect(screen.queryByRole('combobox', { name: 'Type de client' })).toBeNull());
+  });
+
   it('company: opened with customers.get (no list paging); Société checked, building picture, smart buttons; an ICE change goes to the Checker and shows "waiting"', async () => {
     const { user, server, calls } = renderAt(`/a/ventes/clients/${FIRST.id}`);
     const name = await screen.findByRole('textbox', { name: 'Nom' });
     expect(name).toHaveValue(FIRST.name);
-    expect(calls('customers.get')[0]!.input).toEqual({ customerId: FIRST.id });
+    expect(calls('customers.get')[0]!.input).toEqual({ customerId: FIRST.id, withFiscal: true });
     expect(calls('customers.list')).toHaveLength(0);
     // L7: the counts open the customer's orders / invoices (links, no longer inert)
     expect(screen.getByRole('link', { name: new RegExp(`Ventes\\s*${FIRST.salesCount}`) }).getAttribute('href')).toMatch(/^\/a\/ventes\/commandes\?q=customer/);

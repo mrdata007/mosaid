@@ -1003,12 +1003,30 @@
       "payment": "Paiement",
       "confirm": "Annuler le lettrage"
     },
+    "withholding": {
+      "out": "TVA à retenir : {{withheld}} ({{reason}}). À payer au fournisseur : {{net}}. À verser à la DGI au cours du mois suivant : {{withheld}}.",
+      "in": "Votre client peut retenir {{withheld}} de TVA. Vous recevez {{net}}.",
+      "advice": "Conseil : {{text}}",
+      "apply": "Appliquer",
+      "failed": "Impossible de vérifier s’il y a de la TVA à retenir.",
+      "reason": {
+        "works": "travaux ou équipement, sans attestation valable",
+        "service_public": "services payés par un organisme public",
+        "service_person_valid": "services, fournisseur particulier avec attestation",
+        "service_person_none": "services, fournisseur particulier sans attestation valable",
+        "service_large_valid": "services, fournisseur avec attestation",
+        "service_large_none": "services, fournisseur sans attestation valable"
+      }
+    },
     "fiscal": {
+      "nature": "Nature de la facture",
+      "natureHint": "Vide = comme la dernière facture de ce fournisseur.",
+      "natureLocked": "Cette nature ne peut plus changer : un paiement, un avoir, un chèque préparé ou l’accord du Vérificateur en dépend.",
       "operation": "Traitement de la TVA à la source",
       "save": "Enregistrer",
-      "GOODS": "Fournitures ordinaires",
-      "EQUIPMENT_WORKS": "Équipements et travaux",
-      "LISTED_SERVICE": "Prestations de services visées",
+      "GOODS": "Marchandises ou fournitures",
+      "EQUIPMENT_WORKS": "Équipement ou travaux",
+      "LISTED_SERVICE": "Services (location, réparation, transport, conseil…)",
       "title": "Retenue de TVA ou justificatif espèces",
       "gross": "TTC réglé, retenue comprise (DH)",
       "certificate": "Référence de l’attestation RAS",
@@ -2011,6 +2029,9 @@
     "reasonRequired": "Choisissez un renouvellement ou une correction avant d’enregistrer la date.",
     "renewal": "Renouvellement · conserver l’ancienne attestation",
     "correction": "Correction · retirer la date erronée",
+    "works": "Travaux ou équipement : sans attestation valable, retenez toute la TVA.",
+    "servicesAll": "Services : sans attestation valable, retenez toute la TVA.",
+    "servicesPart": "Services : retenez 75 % de la TVA.",
     "missing": "Attestation de régularité fiscale manquante.",
     "expired": "Attestation de régularité fiscale expirée depuis le {{date}}."
   },

@@ -895,6 +895,53 @@ describe('0106 company legal details', () => {
     expect(await screen.findByText(/en attente de validation par le Vérificateur/)).toBeInTheDocument();
   });
 
+  it('1614: the type, the turnover and the certificate date go to fiscal.set_company, only when they changed', async () => {
+    const { user, calls } = renderAt('/a/parametres/societes', { admin: { fresh: true } });
+    await user.click(await screen.findByRole('cell', { name: 'Atelier Démo' }));
+    const save = () => screen.getByRole('button', { name: 'Enregistrer' });
+    const turnover = () => screen.getByRole('textbox', { name: /Chiffre d’affaires HT du dernier exercice clos/ });
+    await waitFor(() => expect(turnover()).toBeEnabled());
+    expect(screen.getByText('Laissez vide si votre chiffre d’affaires HT est en dessous de 200 millions DH.')).toBeInTheDocument();
+    const city = screen.getByRole('textbox', { name: 'Ville' });
+    await user.clear(city);
+    await user.type(city, 'Rabat');
+    await user.click(save());
+    await waitFor(() => expect(calls('company.set_legal_details')).toHaveLength(1));
+    expect(calls('fiscal.set_company')).toHaveLength(0);
+
+    await screen.findByText('Enregistré. Les informations légales sont soumises au Vérificateur.');
+    await waitFor(() => expect(turnover()).toBeEnabled());
+    await user.type(turnover(), 'beaucoup');
+    await user.click(save());
+    expect(calls('fiscal.set_company')).toHaveLength(0);
+    await user.clear(turnover());
+    await user.type(turnover(), '500 000 000');
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Type d’organisme' }), 'Assurance');
+    const date = () => screen.getByRole('textbox', { name: /Date de votre attestation de régularité fiscale/ });
+    await user.type(date(), '01/09/2026');
+    await user.tab();
+    await user.click(save());
+    await waitFor(() => expect(calls('fiscal.set_company')).toHaveLength(1));
+    expect(calls('fiscal.set_company')[0]!.input).toEqual({
+      id: expect.any(String), kind: 'INSURER', publicProcurement: true, turnoverCentimes: 50_000_000_000, arfIssuedOn: '2026-09-01',
+    });
+    expect(calls('company.set_legal_details')).toHaveLength(1);
+
+    // Replacing a stored date asks why, as on the supplier form.
+    const reason = () => screen.queryByRole('combobox', { name: 'Motif du changement de date' });
+    await waitFor(() => expect(date()).toHaveValue('01/09/2026'));
+    expect(reason()).toBeNull();
+    await user.clear(date());
+    await user.type(date(), '01/11/2026');
+    await user.tab();
+    await user.click(save());
+    expect(calls('fiscal.set_company')).toHaveLength(1);
+    await user.selectOptions(reason()!, 'renewal');
+    await user.click(save());
+    await waitFor(() => expect(calls('fiscal.set_company')).toHaveLength(2));
+    expect(calls('fiscal.set_company')[1]!.input).toMatchObject({ arfIssuedOn: '2026-11-01', arfChange: 'renewal', kind: 'INSURER', turnoverCentimes: 50_000_000_000 });
+  });
+
   it('the server\'s refusal of a shape is said plainly', async () => {
     const refuse = { op: companySetLegalDetails, answer: () => ({ status: 400, body: { code: 'invalid_ice' } }) };
     const { user } = renderAt('/a/parametres/societes', { first: [refuse], admin: { fresh: true } });
