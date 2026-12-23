@@ -228,6 +228,11 @@ function hasStockMovements(rec: Product | null): boolean {
   return !!rec && (Number(rec.qtyBase) !== 0 || (rec.movesIn ?? 0) > 0 || (rec.movesOut ?? 0) > 0);
 }
 
+/** 1606: batch tracking is fixed while a store holds the product (qtyBase counts every location, the scrap place too). */
+function hasStock(rec: Product | null): boolean {
+  return Number(rec?.qtyBase ?? 0) !== 0;
+}
+
 const fields = {
   invoicePolicy: {
     id: 'invoicePolicy',
@@ -294,7 +299,7 @@ const fields = {
   // BTP-006: "En stock" leaves out the scrap place (Rebut): scrapped goods are not sellable
   onHand: { id: 'onHand', labelKey: f('onHand'), widget: 'char', get: (_d, r) => { const q = r ? (r.usableQtyBase ?? r.qtyBase) : null; return r && q != null ? `${formatQty(q)} ${r.unitCode}` : ''; } } satisfies F,
   minQty: { id: 'minQty', labelKey: f('minQty'), widget: 'char', get: (d) => d.minQty, set: (d, v) => ({ ...d, minQty: String(v) }) } satisfies F,
-  tracksBatches: { id: 'tracksBatches', labelKey: f('tracksBatches'), widget: 'boolean', get: (d) => d.tracksBatches, set: (d, v) => ({ ...d, tracksBatches: v === true }) } satisfies F,
+  tracksBatches: { id: 'tracksBatches', labelKey: f('tracksBatches'), widget: 'boolean', readOnly: hasStock, hintAlways: true, useHint: (_d, r) => hasStock(r) ? i18n.t('stockSettings.hasStock', { ns: 'inventaire' }) : null, get: (d) => d.tracksBatches, set: (d, v) => ({ ...d, tracksBatches: v === true }) } satisfies F,
 };
 
 const check = (id: string): F => ({ id, labelKey: `ventes:produitForm.checks.${id}` as Key, widget: 'boolean', get: () => null, stub: true });
@@ -361,8 +366,8 @@ export const PRODUIT_FORM: FormDef<Product, ProductDraft> = {
     return rec.id;
   },
   // invalid_event: the unit changed although stock has already moved (a movement the page did not show); every other reason
-  // of that code is stopped before the save
-  saveErrorKeys: { code_taken: 'ventes:produitForm.errors.code_taken', invalid_input: 'ventes:produitForm.errors.invalid_input', invalid_event: 'ventes:produitForm.unitLocked' },
+  // of that code is stopped before the save. invalid_transition: batch tracking switched while a store holds the product
+  saveErrorKeys: { code_taken: 'ventes:produitForm.errors.code_taken', invalid_input: 'ventes:produitForm.errors.invalid_input', invalid_event: 'ventes:produitForm.unitLocked', invalid_transition: 'inventaire:stockSettings.hasStock' },
   canEdit: (r) => r === null || r.active,
   status: () => '',
   steps: [],

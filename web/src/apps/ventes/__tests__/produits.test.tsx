@@ -384,6 +384,33 @@ describe('Product form (V-11)', () => {
     expect(server.saves).toEqual([]);
   });
 
+  it.each([
+    ['fr', frVentes, frViews, 'L’article a encore du stock : videz-le partout avant de changer le suivi par lot.'],
+    ['ar', arVentes, arViews, 'ما زال للمادة مخزون: أفرغه في كل مكان قبل تغيير التتبع بالدفعة.'],
+  ] as const)('batch tracking of a product that has stock (1606, %s): locked with its reason; stock received meanwhile: the refusal says it', async (lang, ventes, views, reason) => {
+    await setLanguage(lang);
+    try {
+      const { fields, tabs } = ventes.produitForm;
+      const first = renderAt(`/a/ventes/produits/${FIRST.id}`);
+      await first.user.click(await screen.findByRole('tab', { name: tabs.inventory }));
+      expect(screen.getByRole('checkbox', { name: fields.tracksBatches })).toBeDisabled();
+      expect(screen.getByText(reason)).toBeInTheDocument();
+      cleanup();
+
+      // the page shows no stock, the server knows better
+      const { user, server, calls } = renderAt(`/a/ventes/produits/${all[3]!.id}`, FULL, undefined, [failure(itemsSave, 409, 'invalid_transition')]);
+      await user.click(await screen.findByRole('tab', { name: tabs.inventory }));
+      expect(screen.queryByText(reason)).toBeNull();
+      await user.click(screen.getByRole('checkbox', { name: fields.tracksBatches }));
+      await user.click(screen.getByRole('button', { name: views.form.save }));
+      expect(await screen.findByRole('alert')).toHaveTextContent(reason);
+      expect(calls('items.save')).toHaveLength(1);
+      expect(server.saves).toEqual([]);
+    } finally {
+      await setLanguage('fr');
+    }
+  });
+
   it('Politique de facturation (0077): the item policy with its help; changing it sends only invoicePolicy', async () => {
     const { user, server } = renderAt(`/a/ventes/produits/${FIRST.id}`);
     const policy = await screen.findByRole('combobox', { name: 'Politique de facturation' });
