@@ -139,10 +139,12 @@ export const PARTNERS_ENTRIES = [
                            'salespersonName', (SELECT u.display_name FROM public.users u WHERE u.id = c.salesperson_user_id),
                            'zoneId', c.zone_id,
                            'zoneName', (SELECT z.name FROM public.delivery_zones z WHERE z.company_id = c.company_id AND z.id = c.zone_id),
-                           'visitNote', c.visit_note)
+                           'visitNote', c.visit_note)::jsonb
+                         || CASE WHEN $2::boolean THEN jsonb_build_object('fiscal', jsonb_build_object('kind', c.cgi_kind,
+                              'publicProcurement', c.cgi_public_procurement, 'turnoverCentimes', c.cgi_turnover_centimes)) ELSE '{}'::jsonb END
                     FROM c) AS customer
             FROM g`,
-    params: (i) => [i.customerId],
+    params: (i) => [i.customerId, i.withFiscal === true],
     guard: { permission: 'partners.view' },
     map: (rows) => col(rows, 'customer') as never,
   }),
@@ -288,7 +290,8 @@ export const PARTNERS_ENTRIES = [
                               WHERE o.company_id = s.company_id AND o.supplier_id = s.id AND o.status <> 'cancelled') END,
                            'billCount', CASE WHEN (SELECT ok FROM pv) THEN (
                              SELECT count(*)::int FROM public.supplier_invoices b
-                              WHERE b.company_id = s.company_id AND b.supplier_id = s.id AND b.kind = 'invoice' AND b.status = 'confirmed') END)
+                              WHERE b.company_id = s.company_id AND b.supplier_id = s.id AND b.kind = 'invoice' AND b.status = 'confirmed') END)::jsonb
+                         || CASE WHEN $2::boolean THEN jsonb_build_object('vatWithholding', app.supplier_withholding(s.id, d.today)) ELSE '{}'::jsonb END
                     FROM s
                     CROSS JOIN LATERAL (SELECT (now() AT TIME ZONE 'Africa/Casablanca')::date AS today) d
                     -- An older certificate that is still valid outlives an early renewal (1613).
@@ -296,7 +299,7 @@ export const PARTNERS_ENTRIES = [
                       app.supplier_certificate_in_force(s.id, d.today), d.today
                     ) cert) AS supplier
             FROM g`,
-    params: (i) => [i.supplierId],
+    params: (i) => [i.supplierId, i.withFiscal === true],
     guard: { permission: 'partners.view' },
     map: (rows) => col(rows, 'supplier') as never,
   }),

@@ -2,7 +2,7 @@
 // layer checked by the Checker: every create / legal change opens a check in the database.
 import { z } from 'zod';
 import { defineOp } from '../op.js';
-import { GroupKey, Id, IdAnswer, listPage, listQuery, Name, Ok, PhotoPath, Timestamp } from './common.js';
+import { FiscalKind, GroupKey, Id, IdAnswer, listPage, listQuery, Name, Ok, PhotoPath, Timestamp } from './common.js';
 import { ActivityState, IsoDate } from './sales.js';
 import { legalIdSchema, RC_CITY_MAX } from '../legal-ids.js';
 import { PartnerPhone } from '../partner-phone.js';
@@ -98,7 +98,8 @@ export const customersList = defineOp({ name: 'customers.list', input: Customers
  */
 export const customersGet = defineOp({
   name: 'customers.get',
-  input: z.strictObject({ customerId: Id }),
+  /** withFiscal: opt-in, so a page opened before 1614 keeps the answer it knows. */
+  input: z.strictObject({ customerId: Id, withFiscal: z.literal(true).optional() }),
   output: CustomerListRow.extend({
     checkStatus: CheckStatus,
     /**
@@ -110,6 +111,8 @@ export const customersGet = defineOp({
     zoneId: Id.nullable().optional(),
     zoneName: z.string().nullable().optional(),
     visitNote: z.string().nullable().optional(),
+    /** 1614, only when asked: what fiscal.set_customer writes. */
+    fiscal: z.strictObject({ kind: FiscalKind, publicProcurement: z.boolean(), turnoverCentimes: z.number().int().nullable() }).optional(),
   }).nullable(),
 });
 
@@ -364,7 +367,7 @@ export const checksGet = defineOp({
  */
 export const suppliersGet = defineOp({
   name: 'suppliers.get',
-  input: z.strictObject({ supplierId: Id }),
+  input: z.strictObject({ supplierId: Id, withFiscal: z.literal(true).optional() }),
   output: Customer.extend({
     activityState: ActivityState,
     checkStatus: CheckStatus,
@@ -375,6 +378,11 @@ export const suppliersGet = defineOp({
     /** First expired day in Casablanca. */
     taxCertificateExpiresOn: IsoDate.nullable(),
     taxCertificateStatus: z.enum(['missing', 'valid', 'expired']),
+    /**
+     * 1614, only when asked: the part of the VAT to withhold today (basis points), for the kinds of bills received from this
+     * supplier in the last 12 months; 0 = no such bill, or nothing to withhold.
+     */
+    vatWithholding: z.strictObject({ worksBp: z.number().int(), servicesBp: z.number().int() }).optional(),
   }).nullable(),
 });
 

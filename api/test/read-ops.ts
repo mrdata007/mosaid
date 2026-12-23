@@ -464,6 +464,8 @@ export const READ_OPS = new Set([
   'onboarding.status', 'company.onboarding_get', 'company.letterhead_get', 'company.industry_get',
   // 0329: the saved Art. 193 flag of a money write
   'payments.write_warning',
+  // 1614: what a payment would withhold
+  'fiscal.withholding_advice',
   // 0706-0710: Finance agent V1 reads (per-reader projections, never raw facts)
   'finance_agent.status',
   'finance_letters.latest',

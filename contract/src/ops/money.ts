@@ -5,7 +5,7 @@
 // supplier_payments.record, sales.manage (credit note), purchases.post (vendor bill).
 import { z } from 'zod';
 import { defineOp } from '../op.js';
-import { Decimal, Expected, Id, IdAnswer, Ok, PositiveQty, SavedDraft } from './common.js';
+import { Decimal, Expected, FiscalKind, FiscalOperation, Id, IdAnswer, Ok, PositiveQty, SavedDraft } from './common.js';
 import { InstrumentRejectionReasonCode } from './portfolio.js';
 import { IsoDate } from './sales.js';
 import { TaxCertificateChange } from './partners.js';
@@ -22,7 +22,6 @@ export const PaymentAllocation = z.strictObject({
   amountCentimes: z.number().int().positive().max(1_000_000_000_000),
   fiscal: SettlementEvidence.optional(),
 });
-const FiscalKind = z.enum(['PRIVATE_ASSUJETTI', 'PUBLIC_ENTITY', 'LARGE_CORP_ASSUJETTI', 'CREDIT_INSTITUTION', 'INSURER', 'INDIVIDUAL_SUPPLIER', 'OTHER']);
 const BuyerTerms = z.strictObject({
   id: Id, kind: FiscalKind, publicProcurement: z.boolean(), turnoverCentimes: z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER).nullable(),
 });
@@ -35,9 +34,34 @@ export const fiscalSupplierSet = defineOp({
   // The first certificate and an unchanged date can omit arfChange.
   name: 'fiscal.set_supplier', input: z.strictObject({ id: Id, kind: FiscalKind, arfIssuedOn: IsoDate.nullable(), arfChange: TaxCertificateChange.optional() }), output: Ok, stepUp: true,
 });
-const Operation = z.strictObject({ id: Id, operation: z.enum(['GOODS', 'EQUIPMENT_WORKS', 'LISTED_SERVICE']) });
+const Operation = z.strictObject({ id: Id, operation: FiscalOperation });
 export const fiscalSaleSet = defineOp({ name: 'fiscal.set_sale_operation', input: Operation, output: Ok });
+/** A draft bill, or a confirmed one while no payment, credit note, prepared cheque or approval relies on it (else document_linked). */
 export const fiscalPurchaseSet = defineOp({ name: 'fiscal.set_purchase_operation', input: Operation, output: Ok });
+
+/**
+ * payments.record (in) or supplier_payments.record (out). The VAT a payment of this document would withhold, by the function the
+ * payment uses; null when nothing is withheld. grossCentimes: what is settled, withholding included (default: all that is owed).
+ * paymentId: the advance to be applied (its own day counts). `required`: the books are on, the payment asks for it.
+ */
+export const fiscalWithholdingAdvice = defineOp({
+  name: 'fiscal.withholding_advice',
+  input: z.strictObject({
+    direction: z.enum(['in', 'out']),
+    documentId: Id,
+    paidOn: IsoDate,
+    grossCentimes: z.number().int().positive().max(1_000_000_000_000).optional(),
+    paymentId: Id.optional(),
+  }),
+  output: z.strictObject({
+    grossCentimes: z.number().int(),
+    withheldCentimes: z.number().int(),
+    netCentimes: z.number().int(),
+    reason: z.enum(['works', 'service_public', 'service_person', 'service_large']),
+    certificateValid: z.boolean(),
+    required: z.boolean(),
+  }).nullable(),
+});
 
 const Payment = {
   clientEventId: Id,
@@ -370,7 +394,10 @@ export const billsPropose = defineOp({
         correctsId: BillHeader.correctsId.default(null),
       }),
       lines: z.array(BillLine).max(200).default([]),
+      /** 1614: the nature of the bill (needs purchases.manage). Left out = as the supplier's last confirmed bill. */
+      fiscalOperation: FiscalOperation.optional(),
     })
+    .refine((v) => v.fiscalOperation === undefined || v.kind === 'invoice', { message: 'fiscalOperation: an invoice' })
     .refine((v) => v.purchaseOrderId == null || (v.kind === 'invoice' && v.lines.length === 0 && v.header.correctsId === null), {
       message: 'purchaseOrderId: an invoice, no lines, no correctsId',
     })
@@ -406,6 +433,8 @@ export const billsUpdate = defineOp({
     lines: z.array(BillLine).max(200).nullable().default(null),
     /** Link existing credit-note lines to lines of the corrected bill without replacing any line. */
     originalLineLinks: z.array(z.strictObject({ lineId: Id, originalLineId: Id.nullable() })).max(200).optional(),
+    /** 1614: the nature of the bill. Left out = unchanged, or the new supplier's own when the supplier changes. */
+    fiscalOperation: FiscalOperation.optional(),
     clientEventId: Id.optional(),
     ...Expected,
   }).refine((v) => v.originalLineLinks === undefined || (v.lines === null && Object.keys(v.header).length === 0), {
@@ -694,7 +723,7 @@ export const paymentsRejectProposal = defineOp({
 
 export const MONEY_OPS = [
   paymentsWriteWarning,
-  fiscalCompanySet, fiscalCustomerSet, fiscalSupplierSet, fiscalSaleSet, fiscalPurchaseSet,
+  fiscalCompanySet, fiscalCustomerSet, fiscalSupplierSet, fiscalSaleSet, fiscalPurchaseSet, fiscalWithholdingAdvice,
   paymentsRecord,
   supplierPaymentsRecord,
   creditNotesCreate,

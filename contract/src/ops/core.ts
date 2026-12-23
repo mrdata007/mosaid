@@ -1,7 +1,7 @@
 // Who am I: the permission codes (the app picks its mode from them) and the company flags.
 import { z } from 'zod';
 import { defineOp } from '../op.js';
-import { Id, IdAnswer, LIST_MAX, listPage, Ok, SortDir, Timestamp } from './common.js';
+import { FiscalKind, Id, IdAnswer, LIST_MAX, listPage, Ok, SortDir, Timestamp } from './common.js';
 import { legalIdSchema } from '../legal-ids.js';
 
 export const mePermissions = defineOp({
@@ -445,12 +445,22 @@ export const CompanyLegal = z.strictObject({
   /** The Checker's state of this revision ('company_legal' check; invoicing live needs it approved). */
   checkStatus: z.enum(['none', 'waiting', 'approved', 'rejected', 'superseded']),
   updatedAt: z.string().nullable(),
+  /** 1614, only when asked (withFiscal): what fiscal.set_company writes. */
+  fiscal: z.strictObject({
+    kind: FiscalKind,
+    publicProcurement: z.boolean(),
+    turnoverCentimes: z.number().int().nullable(),
+    arfIssuedOn: z.string().nullable(),
+    /** A date was entered before: changing it needs a reason (renewal, correction). */
+    arfWasRecorded: z.boolean(),
+  }).optional(),
 });
 
 /** company.edit (owner / admin template). The company's legal details as stored, with the Checker state. */
 export const companyLegalGet = defineOp({
   name: 'company.legal_get',
-  input: z.strictObject({}),
+  /** withFiscal: opt-in, so a page opened before 1614 keeps the answer it knows. */
+  input: z.strictObject({ withFiscal: z.literal(true).optional() }),
   output: CompanyLegal,
 });
 
