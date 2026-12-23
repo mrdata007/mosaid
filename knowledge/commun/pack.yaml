@@ -227,8 +227,8 @@ rules:
     reads: []
 
   - id: tva_taux
-    text_fr: "Taux normal de TVA : 20 %. Taux réduits existants : 7 %, 10 %, 14 %, en cours de changement depuis la loi de finances 2024. Liste à confirmer avec le comptable."
-    source: à vérifier
+    text_fr: "Taux de TVA depuis le 1er janvier 2026 : 20 % (taux normal) et 10 % (taux réduit), en plus des opérations exonérées. Les taux de 7 % et 14 % n'existent plus : on ne les trouve que sur des factures datées d'avant 2026. Quel produit est à 10 % : voir le comptable."
+    source: CGI 2026 art. 99 et 247-XXXXI
     reads: []
   - id: ice_format
     text_fr: L'ICE a 15 chiffres, sans lettre. Un ICE lu avec un autre nombre de chiffres est signalé.

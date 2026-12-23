@@ -20,6 +20,7 @@ const MODELES = [
     file: 'modeles/modele-facture-devis-maroc-excel.html',
     lang: 'fr',
     updated,
+    modified: '2026-12-23',
     parent: 'modeles/index.html',
     crumb: 'Modèle facture et devis Maroc',
     extraCss,
@@ -47,7 +48,7 @@ const MODELES = [
     ],
     faq: [
       ['Ce modèle Excel de facture est-il gratuit et sans inscription ?', 'Oui. Vous pouvez télécharger le fichier .xlsx directement, sans créer de compte ni laisser votre adresse e-mail.'],
-      ['Quels taux de TVA figurent dans le modèle 2026 ?', 'Le classeur propose les taux les plus courants (20 %, 14 %, 10 %, 7 %, 0 %) et vous pouvez adapter le taux ligne par ligne. Le taux applicable dépend de l’opération : vérifiez-le avec votre comptable.'],
+      ['Quels taux de TVA figurent dans le modèle 2026 ?', 'Depuis le 1er janvier 2026, les taux sont 20 % et 10 %, et 0 % pour une opération exonérée. Le classeur garde aussi 14 % et 7 % pour les factures datées d’avant 2026, et vous pouvez adapter le taux ligne par ligne. Le taux applicable dépend de l’opération : vérifiez-le avec votre comptable.'],
       ['Pourquoi passer d’un modèle Excel à un logiciel de facturation ?', 'Un tableur ne bloque pas les doublons de numéros, ne suit pas automatiquement les relances d’impayés et oblige à ressaisir les devis en bons de livraison puis en factures.'],
     ],
   },

@@ -9,6 +9,7 @@ const PMP = 'مدونة التجارة وفق آخر تعديلات القانو
 const AUJ ='Chèques sans provision : un nouveau traitement judiciaire en vigueur (loi n° 71-24) — Aujourd’hui le Maroc — https://aujourdhui.ma/actualite/cheques-sans-provision-un-nouveau-traitement-judiciaire-en-vigueur — consulté le 2026-11-27';
 const MATIN = 'Chèques en bois : la loi portant assouplissements entre en vigueur — Le Matin — https://lematin.ma/nation/cheques-en-bois-la-loi-portant-assouplissements-entre-en-vigueur/327911 — consulté le 2026-11-27';
 const LF27 = 'Loi de finances n° 60-26 pour l’année budgétaire 2027, Bulletin officiel n° 7568 bis du 11 décembre 2026, page 9549 (en arabe) — Secrétariat général du gouvernement — https://www.sgg.gov.ma/BO/AR/3111/2026/BO_7568-bis_Ar.pdf — consulté le 2026-12-23';
+const LF27_TVA = LF27.replace('page 9549', 'page 9547');
 const MATINEFACT = 'Facturation électronique au Maroc : la plateforme de la DGI est prête, le décret d’application attendu (10 décembre 2026) — Le Matin — https://lematin.ma/economie/facturation-electronique-au-maroc-la-plateforme-de-la-dgi-est-prete/380274 — consulté le 2026-12-23';
 
 export default [
@@ -76,6 +77,7 @@ export default [
     slug: 'tva-maroc-preparer-declaration',
     title: 'TVA au Maroc : préparer les pièces avant de déclarer',
     description: 'TVA au Maroc en 2026 : taux, périodicité, échéances, relevé de déductions, paiements en espèces et contrôles à faire avant la déclaration.',
+    modified: '2026-12-23',
     h1: 'TVA au Maroc : préparer les pièces avant la déclaration',
     lead: 'Le jour de la déclaration devrait servir à vérifier, pas à chercher des factures. Voici comment organiser les ventes, les achats et les paiements au fil du mois.',
     crumb: 'Préparer la TVA',
@@ -115,7 +117,7 @@ export default [
       },
       {
         id: 'exclusions', h2: 'Ce qui peut faire perdre la déduction', toc: 'Exclusions',
-        body: `<ul><li>un achat non utilisé pour les besoins de l’exploitation ;</li><li>des exclusions prévues par la loi, par exemple les véhicules de transport de personnes hors cas admis, ou les frais de mission et de réception ;</li><li>une facture qui n’est pas conforme ;</li><li>un paiement non traçable : selon l’article 106-II, la TVA n’est pas déductible sur les achats, travaux ou services dont le montant dépasse 5 000 DH par jour et par fournisseur, dans la limite de 50 000 DH par mois et par fournisseur, lorsque le règlement n’est pas justifié par chèque barré non endossable, effet de commerce, moyen magnétique de paiement, virement bancaire, procédé électronique ou compensation documentée. Les achats d’animaux vivants et de produits agricoles non transformés font exception. Faites confirmer par votre comptable la lecture de ces deux plafonds pour vos achats en espèces.</li></ul>
+        body: `<ul><li>un achat non utilisé pour les besoins de l’exploitation ;</li><li>des exclusions prévues par la loi, par exemple les véhicules de transport de personnes hors cas admis, ou les frais de mission et de réception ;</li><li>une facture qui n’est pas conforme ;</li><li>un paiement non traçable : selon l’article 106-II, la TVA n’est pas déductible sur les achats, travaux ou services dont le montant dépasse 5 000 DH par jour et par fournisseur, dans la limite de 50 000 DH par mois et par fournisseur, lorsque le règlement n’est pas justifié par chèque barré non endossable, effet de commerce, moyen magnétique de paiement, virement bancaire, procédé électronique ou compensation documentée. À partir du 1er janvier 2027, la loi de finances 2027 ajoute le dépôt bancaire à cette liste. Les achats d’animaux vivants et de produits agricoles non transformés font exception. Faites confirmer par votre comptable la lecture de ces deux plafonds pour vos achats en espèces.</li></ul>
 <p>Le code prévoit aussi des retenues à la source de TVA dans certaines situations, notamment lorsque des attestations de régularité fiscale ne sont pas présentées, et pour des prestations de services. Demandez à votre comptable si vous devez retenir, ou si vous risquez de l’être.</p>`,
       },
       {
@@ -133,7 +135,7 @@ export default [
       ['Peut-on déduire une facture ancienne ?', 'Le droit à déduction doit s’exercer dans un délai qui ne dépasse pas un an à compter du mois ou du trimestre de sa naissance, c’est-à-dire du paiement. Faites vérifier les cas tardifs.'],
     ],
     related: ['mentions-facture-maroc', 'facturation-electronique-maroc', 'cheques-lcn-portefeuille'],
-    sources: [CGI],
+    sources: [CGI, LF27_TVA],
   },
   {
     slug: 'facturation-electronique-maroc',
