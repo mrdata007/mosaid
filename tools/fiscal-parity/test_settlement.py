@@ -33,6 +33,13 @@ def cases():
         (DAY, DAY + timedelta(days=1)),
         (date(2028, 2, 28), date(2027, 8, 31)),
         (date(2028, 2, 29), date(2027, 8, 31)),
+        # Finance law 2027: six months until an issue on 2026-12-31, then 90 days.
+        (date(2027, 6, 29), date(2026, 12, 31)),
+        (date(2027, 6, 30), date(2026, 12, 31)),
+        (date(2027, 3, 31), date(2027, 1, 1)),
+        (date(2027, 4, 1), date(2027, 1, 1)),
+        (date(2028, 3, 13), date(2027, 12, 15)),
+        (date(2028, 3, 14), date(2027, 12, 15)),
         (DAY, None),
     ]:
         yield dict(paid=paid, arf=issue, operation="EQUIPMENT_WORKS")

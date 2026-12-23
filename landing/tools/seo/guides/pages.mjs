@@ -87,7 +87,7 @@ const GUIDES = [
     h1: 'TVA au Maroc en 2026 (20 % et 10 %), retenue à la source et droit de timbre 0,25 %',
     lead: 'Tour d’horizon des règles de TVA applicables aux PME marocaines en 2026 : deux taux principaux (20 % et 10 %), attestation de régularité fiscale pour la retenue à la source et timbre sur espèces.',
     card: ['Guide TVA Maroc 2026', 'Taux 20 % et 10 %, retenue à la source TVA et droit de timbre 0,25 %.'],
-    modified: '2026-12-17',
+    modified: '2026-12-23',
     related: ['outils/calculateur-droit-de-timbre-maroc.html', 'outils/convertisseur-montant-lettres-ice-tva.html', 'articles/retenue-source-prestations-services-maroc.html'],
     sections: [
       {
@@ -100,13 +100,13 @@ const GUIDES = [
         id: 'ras-timbre',
         h2: 'Retenue à la source sur la TVA (RAS/TVA) et droit de timbre 0,25 %',
         toc: 'RAS TVA et timbre',
-        body: `<ul><li><strong>Retenue à la source TVA 2026 :</strong> pour les prestations de services et fournitures concernées, le client retient 75 % (ou 100 % en l’absence d’attestation de régularité fiscale de moins de 6 mois) du montant de la TVA selon le statut du prestataire et du client. Vérifiez systématiquement les cas applicables avec votre comptable.</li><li><strong>Droit de timbre espèces 0,25 % :</strong> les quittances de factures, tickets de caisse et reçus réglés en espèces supportent un droit de timbre proportionnel de 0,25 % (article 252-I-B du CGI 2026, lu le 17/12/2026). Ne sont pas soumis à ce droit les contribuables n’ayant pas la qualité de commerçant, les professionnels non soumis à la comptabilité du régime du résultat net réel, les stations de distribution de carburant au détail pour leurs ventes de produits pétroliers et les débitants de tabac vendant au détail. Pour calculer le montant facture par facture, utilisez notre <a href="outils/calculateur-droit-de-timbre-maroc.html">calculateur du droit de timbre 0,25 %</a> et son registre Excel (et la déductibilité fiscale des achats réglés en espèces reste plafonnée par le CGI).</li></ul>
+        body: `<ul><li><strong>Retenue à la source TVA 2026 :</strong> pour les prestations de services et fournitures concernées, le client retient 75 % (ou 100 % en l’absence d’attestation de régularité fiscale de moins de 6 mois, ou de moins de 90 jours si elle a été délivrée à partir du 1er janvier 2027) du montant de la TVA selon le statut du prestataire et du client. La limite de 90 jours vient de la loi de finances 2027 (loi n° 60-26, Bulletin officiel n° 7568 bis du 11 décembre 2026, article 117-IV du CGI). Vérifiez systématiquement les cas applicables avec votre comptable.</li><li><strong>Droit de timbre espèces 0,25 % :</strong> les quittances de factures, tickets de caisse et reçus réglés en espèces supportent un droit de timbre proportionnel de 0,25 % (article 252-I-B du CGI 2026, lu le 17/12/2026). Ne sont pas soumis à ce droit les contribuables n’ayant pas la qualité de commerçant, les professionnels non soumis à la comptabilité du régime du résultat net réel, les stations de distribution de carburant au détail pour leurs ventes de produits pétroliers et les débitants de tabac vendant au détail. Pour calculer le montant facture par facture, utilisez notre <a href="outils/calculateur-droit-de-timbre-maroc.html">calculateur du droit de timbre 0,25 %</a> et son registre Excel (et la déductibilité fiscale des achats réglés en espèces reste plafonnée par le CGI).</li></ul>
 <p class="doc__note">Mosaid affiche un résumé mensuel de TVA collectée et déductible par taux (20 %, 10 %, 0 %) pour votre comptable, mais ne dépose pas vos déclarations sur SIMPL-TVA et ne calcule pas automatiquement la retenue à la source.</p>`,
       },
     ],
     faq: [
       ['Quels sont les taux de TVA en vigueur au Maroc en 2026 ?', 'Les deux taux principaux en 2026 sont 20 % (taux normal) et 10 % (taux réduit), en plus des opérations exonérées (0 %).'],
-      ['Comment éviter la retenue à la source de 100 % sur la TVA ?', 'En présentant à votre client une attestation de régularité fiscale valide (de moins de 6 mois) délivrée par la DGI lorsque votre opération entre dans le champ de la RAS/TVA.'],
+      ['Comment éviter la retenue à la source de 100 % sur la TVA ?', 'En présentant à votre client une attestation de régularité fiscale valide délivrée par la DGI lorsque votre opération entre dans le champ de la RAS/TVA : de moins de 6 mois, ou de moins de 90 jours si elle a été délivrée à partir du 1er janvier 2027 (loi de finances 2027).'],
     ],
   },
   {

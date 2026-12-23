@@ -68,7 +68,7 @@ tva | e-filing for all companies; monthly before end of month, quarterly before 
 tva | rates 20% and 10%; exemptions arts. 91-92 | CGI | art. 99
 tva | cash-basis default, debit option; deduction in month of payment, within 1 year; carry forward | CGI | arts. 95, 101
 tva | exclusions; 5 000 / day / supplier, 50 000 / month limit | CGI | art. 106
-tva | withholding on equipment/works suppliers without a tax certificate under 6 months; some services | CGI | art. 117 IV-V
+tva | withholding on equipment/works suppliers without a tax certificate under 6 months (under 90 days when issued from 1 January 2027); some services | CGI; finance law 2027 no 60-26, BO 7568 bis | art. 117 IV-V; law art. 7
 tva | detailed deduction list fields | CGI | art. 112-II
 facturation-electronique | computerised invoicing system, criteria set by administration, rules by regulation per sector; added by 2018 finance law | CGI | art. 145-IX and footnote
 facturation-electronique | texts not published, no official date; phased rollout from large firms / B2B, free interface for small ones; preparation advice | EFACT | press article

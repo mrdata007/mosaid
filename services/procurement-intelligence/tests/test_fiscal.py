@@ -164,14 +164,34 @@ def test_182_day_march_september_arf_expires_on_calendar_anniversary(profile):
     assert evaluate_transaction(anniversary, profile=profile).ras_tva_amount == 1000
 
 
-def test_arf_month_end_clamps_to_leap_february():
+def test_arf_month_end_clamps_to_february():
     tx = transaction(
-        operation="EQUIPMENT_WORKS", arf_issue_date=date(2027, 8, 31), payment_date=date(2028, 2, 28)
+        operation="EQUIPMENT_WORKS", arf_issue_date=date(2026, 8, 31), payment_date=date(2027, 2, 27)
     )
     assert evaluate_transaction(tx).ras_tva_amount == 0
     assert (
-        evaluate_transaction(tx.model_copy(update={"payment_date": date(2028, 2, 29)})).ras_tva_amount == 1000
+        evaluate_transaction(tx.model_copy(update={"payment_date": date(2027, 2, 28)})).ras_tva_amount == 1000
     )
+
+
+@pytest.mark.parametrize("profile", [BRIEF, PUBLISHED])
+@pytest.mark.parametrize(
+    ("issued", "paid", "ras"),
+    [
+        (date(2026, 12, 31), date(2027, 6, 29), 0),
+        (date(2026, 12, 31), date(2027, 6, 30), 1000),
+        (date(2027, 1, 1), date(2027, 3, 31), 0),
+        (date(2027, 1, 1), date(2027, 4, 1), 1000),
+        (date(2027, 12, 15), date(2028, 3, 13), 0),
+        (date(2027, 12, 15), date(2028, 3, 14), 1000),
+    ],
+)
+def test_arf_ninety_days_from_2027(profile, issued, paid, ras):
+    tx = transaction(
+        operation="EQUIPMENT_WORKS", fiscal_mode=profile.mode, payment_date=paid, arf_issue_date=issued
+    )
+    result = evaluate_transaction(tx, profile=profile)
+    assert result.status == "ACCEPTED" and result.ras_tva_amount == ras
 
 
 @pytest.mark.parametrize(

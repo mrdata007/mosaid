@@ -212,6 +212,28 @@ it('rejects a future certificate on a backdated payment, accepts the 182-day cer
   });
 });
 
+it('withholds the VAT of a works supplier in 2027 when the certificate is 100 days old, not when it is 80 days old (1611)', async () => {
+  const settle = async (operation: string, issued: string, paid: string, gross = 120000, vat = 20000) => {
+    const [row] = await admin<{ r: { ras: number; ras_bp: number; net: number; arf_valid: boolean } }>(
+      `SELECT app._cgi_settlement(jsonb_build_array(jsonb_build_object('gross',$4::bigint,'vat',$5::bigint,'rate_bp',2000)),
+         jsonb_build_object('direction','out','method','transfer','operation',$1::text,'buyer_kind','PRIVATE_ASSUJETTI',
+           'seller_kind','INDIVIDUAL_SUPPLIER','arf_issued_on',$2::text,'paid_on',$3::text), '{}'::jsonb, $4::bigint) AS r`,
+      [operation, issued, paid, gross, vat],
+    );
+    return row!.r;
+  };
+  // 2027-06-01 minus 100 and 80 days; then the last valid and the first expired day.
+  expect(await settle('EQUIPMENT_WORKS', '2027-02-21', '2027-06-01')).toMatchObject({ ras_bp: 10000, ras: 20000, net: 100000, arf_valid: false });
+  expect(await settle('EQUIPMENT_WORKS', '2027-03-13', '2027-06-01')).toMatchObject({ ras_bp: 0, ras: 0, net: 120000, arf_valid: true });
+  expect(await settle('EQUIPMENT_WORKS', '2027-01-01', '2027-03-31')).toMatchObject({ ras: 0, arf_valid: true });
+  expect(await settle('EQUIPMENT_WORKS', '2027-01-01', '2027-04-01')).toMatchObject({ ras: 20000, arf_valid: false });
+  // Issued in 2026: still six months, also for a payment in 2027 (152 days old here).
+  expect(await settle('EQUIPMENT_WORKS', '2026-12-31', '2027-06-01')).toMatchObject({ ras: 0, arf_valid: true });
+  // Services (art. 117-V, above the 5 000 DH of the small ones) follow the same certificate.
+  expect(await settle('LISTED_SERVICE', '2027-02-21', '2027-06-01', 1200000, 200000)).toMatchObject({ ras_bp: 10000, ras: 200000, arf_valid: false });
+  expect(await settle('LISTED_SERVICE', '2027-03-13', '2027-06-01', 1200000, 200000)).toMatchObject({ ras_bp: 7500, ras: 150000, arf_valid: true });
+});
+
 it.skipIf(!process.env.TEST_DATABASE_URL)('serializes two cash settlements on separate invoices for the same supplier', async () => {
   const { c, box } = await company();
   const docs = [await bill(c, 'GOODS', 360000, 60000), await bill(c, 'GOODS', 360000, 60000)];

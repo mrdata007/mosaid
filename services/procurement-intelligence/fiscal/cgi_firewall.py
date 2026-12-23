@@ -118,10 +118,16 @@ def _mentions(tx: Transaction, h: History, p: FiscalProfile, issued: FiscalProfi
     return errors
 
 
+def _arf_in_days(issued, profile):
+    return issued is not None and issued >= profile.arf_days_from
+
+
 def _arf_valid(tx, profile):
     issued = tx.arf_issue_date
     if not issued or issued > tx.payment_date:
         return False
+    if _arf_in_days(issued, profile):
+        return tx.payment_date < issued + timedelta(days=profile.arf_days)
     return tx.payment_date < issued + relativedelta(months=profile.arf_months)
 
 
@@ -414,7 +420,11 @@ def evaluate_transaction(
             p.version,
             arf_issue_date=tx.arf_issue_date,
             arf_valid=arf,
-            arf_convention=f"{p.arf_months} calendar months",
+            arf_convention=(
+                f"{p.arf_days} days"
+                if _arf_in_days(tx.arf_issue_date, p)
+                else f"{p.arf_months} calendar months"
+            ),
             buyer=tx.buyer.kind,
             supplier=tx.seller.kind,
             monthly_service_ttc=service_month,
