@@ -48,8 +48,8 @@
     "full": "مستلم بالكامل"
   },
   "billingStatus": {
-    "nothing_to_bill": "لا فاتورة منتظرة",
-    "to_bill": "في انتظار الفاتورة",
+    "nothing_to_bill": "لا شيء للفوترة",
+    "to_bill": "للفوترة",
     "fully_billed": "مفوتر بالكامل"
   },
   "filters": {

@@ -129,7 +129,7 @@ test.describe('A-01 / A-02 Commandes', () => {
   test('Bons de commande: confirmed orders, billing status, no KPI header', async ({ page }) => {
     await mockApi(page, { permissions: BUYER });
     await page.goto('/a/achats/bons');
-    await expect(page.getByRole('row', { name: /BCF-2026-0043.*Facture attendue/ })).toBeVisible();
+    await expect(page.getByRole('row', { name: /BCF-2026-0043.*À facturer/ })).toBeVisible();
     await expect(page.getByRole('row', { name: /Demande de prix/ })).toHaveCount(0);
     await expect(page.getByRole('region', { name: 'Tableau de bord des achats' })).toHaveCount(0);
   });
