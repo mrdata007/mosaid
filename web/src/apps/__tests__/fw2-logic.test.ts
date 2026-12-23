@@ -103,6 +103,15 @@ describe('MOS-UX-015: the lines a store cannot cover', () => {
     ]);
     expect(shortLines(lines, stock, ID(72))).toEqual([{ line: lines[0], asked: 4, available: 0 }]);
   });
+
+  it('F18 (1604): a service on the note is never named as missing', () => {
+    const lines = [
+      { itemId: ID(3), description: 'Pose', unitId: ID(9), qty: '1.000', isService: true },
+      { itemId: ID(2), description: 'Vis', unitId: ID(9), qty: '4.000' },
+    ];
+    expect(shortLines(lines, [], ID(71))).toEqual([{ line: lines[1], asked: 4, available: 0 }]);
+    expect(shortLines(lines.slice(0, 1), [], ID(71))).toEqual([]);
+  });
 });
 
 describe('MOS-UX-006: the lines an invoice must deliver', () => {
@@ -110,6 +119,8 @@ describe('MOS-UX-006: the lines an invoice must deliver', () => {
     const l = (n: number, p: object) => ({ lineId: ID(n), position: n, itemId: ID(100 + n), description: 'x', unitId: null, qty: '1', unitPriceCentimes: 1, vatRateBp: 2000, htCentimes: 1, vatCentimes: 0, ttcCentimes: 1, deliveryNoteLineId: null, salesOrderLineId: null, ...p });
     const lines = [l(1, {}), l(2, { salesOrderLineId: ID(5) }), l(3, { deliveryNoteLineId: ID(6) }), l(4, { itemId: null })];
     expect(undeliveredLines({ lines } as never).map((x) => x.position)).toEqual([1]);
+    // F18 (1604): a service is invoiced without a delivery
+    expect(undeliveredLines({ lines: [l(1, {}), l(5, { isService: true })] } as never).map((x) => x.position)).toEqual([1]);
   });
 });
 

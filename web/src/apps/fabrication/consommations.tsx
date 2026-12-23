@@ -151,7 +151,7 @@ function RejectDialog({ usage, item, onClose }: { usage: Usage; item: string; on
       title={label(k('rejectTitle'))}
       onClose={onClose}
       buttons={[
-        { label: label(k('reject')), primary: true, disabled: busy, onClick: () => void submit() },
+        { label: label(k('reject')), destructive: true, disabled: busy, onClick: () => void submit() },
         { label: label('fabrication:runs.dialog.back'), onClick: onClose },
       ]}
     >

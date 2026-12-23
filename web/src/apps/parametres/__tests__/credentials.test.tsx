@@ -209,12 +209,12 @@ describe('next step after adding a person, and the pending invites', () => {
   const person = (id: string) => demoPeople().find((p) => p.userId === id)!;
   const ROLE_CHEF = demoPeople().find((p) => p.userId === PERSON.karim)!.roleId;
 
-  it('the sheet is the one primary choice for someone with no access yet (the device code stays, secondary)', () => {
+  it('his phone is the one primary choice for someone with no access yet (the sheet, which asks for an e-mail, stays secondary)', () => {
     const fresh = { ...person(PERSON.nadia), hasPin: false };
     const actions = personActions(fresh);
-    expect(actions.find((a) => a.id === 'credentials')?.primary).toBe(true);
-    expect(actions.find((a) => a.id === 'enrol')?.primary).toBe(false);
-    expect(personActions(person(PERSON.karim)).find((a) => a.id === 'credentials')?.primary).toBe(false);
+    expect(actions.find((a) => a.id === 'enrol')?.primary).toBe(true);
+    expect(actions.find((a) => a.id === 'credentials')?.primary).toBeFalsy();
+    expect(personActions(person(PERSON.karim)).find((a) => a.id === 'enrol')?.primary).toBe(false);
   });
 
   it("after Enregistrer: Donner l'accès shows the access sheet, closing it opens the form of the person", async () => {

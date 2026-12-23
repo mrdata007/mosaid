@@ -252,7 +252,13 @@ html[data-customer][dir="rtl"] .o-docs[data-bureau="library"] .o-searchview__box
   html[data-customer] .o-docs[data-bureau="library"] {
     --bureau-pad: var(--mo-s-3);
     --bureau-gap: var(--mo-s-3);
-    > .o-cp { padding-block: var(--mo-s-3); gap: var(--mo-s-3); }
+    > .o-cp { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; padding-block: var(--mo-s-3); gap: var(--mo-s-3); }
+
+    /* the title and the view button share the first row; the pager is drawn only when there is another page */
+    > .o-cp .o-cp__middle { grid-area: 2 / 1 / auto / -1; }
+    > .o-cp .o-cp__end { grid-area: 1 / 2; }
+    > .o-cp .o-pager:not(:has(button:enabled)) { display: none; }
+    > .o-cp:has(.o-pager button:enabled) .o-cp__end { grid-area: 3 / 1 / auto / -1; }
     .o-cp__start { gap: var(--mo-s-3); justify-content: space-between; }
     .o-breadcrumbs__title { font-size: var(--mo-text-2xl); }
     .o-docs__body, &[data-inspecting] .o-docs__body {

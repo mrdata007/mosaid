@@ -4,11 +4,11 @@ import { mePermissions, itemsList, itemsSave, unitsList } from '@erp/contract';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished } from 'vitest';
 import { createQueryClient } from '../../../api/query';
 import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
 import { SessionGate } from '../../../auth/SessionGate';
-import { setLanguage } from '../../../i18n';
+import { i18n, setLanguage } from '../../../i18n';
 import arVentes from '../../../i18n/ar/ventes.json';
 import arViews from '../../../i18n/ar/views.json';
 import frVentes from '../../../i18n/fr/ventes.json';
@@ -294,7 +294,11 @@ describe('Product form (V-11)', () => {
     expect(server.saves[0]).not.toHaveProperty('costCentimes');
   });
 
-  it('S1: pre-selects pièce as the default unit on a new product and saves without touching the unit box', async () => {
+  it.each(['fr', 'ar'] as const)('S1: pre-selects pièce as the default unit on a new product and saves without touching the unit box (%s)', async (lang) => {
+    if (lang === 'ar') for (const ns of ['ventes', 'views', 'shell']) i18n.addResourceBundle('ar', ns, (await import(`../../../i18n/ar/${ns}.json`)).default, true, true);
+    await i18n.changeLanguage(lang);
+    onTestFinished(async () => { await i18n.changeLanguage('fr'); });
+    const word = (key: string) => i18n.t(key as never) as string;
     const pieceId = '00000000-0000-4000-8000-000000000811';
     const units = [{ id: '00000000-0000-4000-8000-000000000810', code: 'kg', icon: null }, { id: pieceId, code: 'pièce', icon: null }];
     const server = productsServer(demoProducts());
@@ -311,9 +315,9 @@ describe('Product form (V-11)', () => {
       </SessionGate>,
     );
     const user = userEvent.setup();
-    await user.type(await screen.findByRole('textbox', { name: 'Nom du produit' }), 'Porte métallique');
-    expect(screen.getByRole('combobox', { name: 'Unité de mesure' })).toHaveValue('pièce');
-    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await user.type(await screen.findByRole('textbox', { name: word('ventes:produitForm.nameLabel') }), 'Porte métallique');
+    expect(screen.getByRole('combobox', { name: word('ventes:produitForm.fields.unit') })).toHaveValue(lang === 'ar' ? 'قطعة' : 'pièce');
+    await user.click(screen.getByRole('button', { name: word('views:form.save') }));
     await waitFor(() => expect(server.saves).toHaveLength(1));
     expect(server.saves[0]).toMatchObject({ name: 'Porte métallique', baseUnitId: pieceId });
   });
@@ -391,6 +395,17 @@ describe('Product form (V-11)', () => {
     expect(screen.getByText('Facturation après livraison, sur les quantités livrées, non commandées.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(server.saves).toEqual([{ id: FIRST.id, invoicePolicy: 'delivery' }]));
+  });
+
+  it('F18 (1604): on a service the policy help says it is never delivered, whatever the policy', async () => {
+    const { user } = renderAt(`/a/ventes/produits/${FIRST.id}`);
+    const policy = await screen.findByRole('combobox', { name: 'Politique de facturation' });
+    const help = "Un service ne se livre pas : il se facture dès la commande, jusqu'à la quantité commandée.";
+    expect(screen.queryByText(help)).toBeNull();
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Type de produit' }), 'service');
+    await user.selectOptions(policy, 'delivery');
+    expect(screen.getByText(help)).toBeInTheDocument();
+    expect(screen.queryByText('Facturation après livraison, sur les quantités livrées, non commandées.')).toBeNull();
   });
 
   it('without costs.view: no Coût field; without catalog.edit: read-only (the policy shown as text)', async () => {

@@ -89,10 +89,11 @@ export const ANALYSIS_ENTRIES = [
                AND ($5::date IS NULL OR o.order_date <= $5::date)
                AND app._order_list_match(o.status::text, o.created_by, o.year, o.number, c.name, NULL, $3::text[], $6::text, $7::text, true)
           ),
-          policies AS MATERIALIZED (SELECT id, invoice_policy FROM public.items WHERE company_id = app.current_company_id()),
+          policies AS MATERIALIZED (SELECT id, invoice_policy, item_type FROM public.items WHERE company_id = app.current_company_id()),
           picked AS MATERIALIZED (
             SELECT l.id, l.sales_order_id, l.ht_centimes, coalesce(l.qty_base, l.qty) AS ordered, o.status = 'closed' AS closed,
-                   l.item_id IS NOT NULL AS is_item, it.invoice_policy
+                   -- 1604: a service counts like a line without an item (never delivered), as app.order_line_invoicing
+                   l.item_id IS NOT NULL AND it.item_type IS DISTINCT FROM 'service' AS is_item, it.invoice_policy
               FROM public.sales_order_lines l JOIN orders o ON o.id = l.sales_order_id
               LEFT JOIN policies it ON it.id = l.item_id
              WHERE l.company_id = app.current_company_id()

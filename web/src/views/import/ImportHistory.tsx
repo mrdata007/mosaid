@@ -120,7 +120,7 @@ function CancelDialog({ job, onClose }: { job: Job; onClose: () => void }) {
       title={tk('history.cancelTitle')}
       onClose={onClose}
       buttons={[
-        { label: tk('history.cancelConfirm'), primary: true, disabled: busy, onClick: () => void confirm() },
+        { label: tk('history.cancelConfirm'), destructive: true, disabled: busy, onClick: () => void confirm() },
         { label: tk('history.keep'), onClick: onClose },
       ]}
     >

@@ -9,7 +9,7 @@ import type { ApiClient } from '../../api/client';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useSearchParams } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { useApiClient, useOp } from '../../api/query';
 import { useSession } from '../../auth/session';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
@@ -17,6 +17,7 @@ import { useLabel, usePermissions } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
 import { Dialog } from '../../views/dialog/Dialog';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
+import { useOpenable } from '../links';
 import { withEvent } from './events';
 import { tradeLabel } from '../../i18n/trade-label';
 import { adoptQueued, enqueue, saveKey, remove as outboxRemove, flushOutbox, outboxDurable, outboxFor, outboxSnapshot, subscribeOutbox } from './outbox';
@@ -413,6 +414,7 @@ export function RollCallPage() {
   const label = useLabel();
   const [params, setParams] = useSearchParams();
   const { sites, isPending, error, refetch } = useSites();
+  const openable = useOpenable();
   const days = rollCallDays();
   const day = pickDay(params.get('d'));
   const siteId = params.has('site') ? sites.find(s => s.id === params.get('site'))?.id ?? null : sites[0]?.id ?? null;
@@ -423,12 +425,16 @@ export function RollCallPage() {
   };
 
   const outbox = useOutboxFlush();
+  const navigate = useNavigate();
+  const canCreateSite = usePermissions().has('sites.manage') && openable('/a/chantiers/chantiers');
 
   let body;
   if (isPending) body = <Loading rows={6} />;
   else if (error) body = <ErrorState error={error} onRetry={refetch} />;
   else if (!siteId && params.has('site')) body = <Empty title={t('roll.noSite')} />;
-  else if (!siteId) body = <Empty title={t('roll.noSites')} help={t('roll.noSitesHelp')} />;
+  else if (!siteId) body = canCreateSite
+    ? <Empty title={t('roll.noSites')} help={t('roll.noSitesCreate')} action={{ label: t('roll.createSite'), onClick: () => navigate('/a/chantiers/chantiers?new=1') }} />
+    : <Empty title={t('roll.noSites')} help={t('roll.noSitesHelp')} />;
   else body = <Sheet key={`${siteId}|${day}`} siteId={siteId} siteName={sites.find((s) => s.id === siteId)?.name ?? ''} day={day} />;
 
   return (

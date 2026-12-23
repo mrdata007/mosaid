@@ -168,7 +168,7 @@ export function PriceRulesPanel({ rec }: { rec: PriceList }) {
           title={label(k('delete'))}
           onClose={() => setDeleting(null)}
           buttons={[
-            { label: label(k('delete')), primary: true, disabled: busy, onClick: () => void remove(deleting) },
+            { label: label(k('delete')), destructive: true, disabled: busy, onClick: () => void remove(deleting) },
             { label: label(k('dialog.ignore')), onClick: () => setDeleting(null) },
           ]}
         >

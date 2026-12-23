@@ -145,7 +145,10 @@ export function ConfirmBillDialog({ rec, onClose, onFollow, requestCheck }: { re
   const w = useMoneyWrite(event);
   const ids = useId();
   // C5: ask for a receiving store only when at least one item line has no matched receipt.
-  const bringsStock = !rec.lines || rec.lines.some((l) => l.itemId !== null && (l.receiptLineId ?? null) === null);
+  // 1604: services alone put nothing in stock; the store is still asked on an invoice (a site's store sends their cost to the site).
+  const toReceive = (rec.lines ?? []).filter((l) => l.itemId !== null && (l.receiptLineId ?? null) === null);
+  const onlyServices = toReceive.length > 0 && toReceive.every((l) => l.isService);
+  const bringsStock = !rec.lines || (toReceive.length > 0 && !(onlyServices && rec.kind === 'credit_note'));
   const sources = rec.lines
     ? [...new Set(rec.lines.filter((l) => l.itemId !== null && l.receiptLineId).map((l) => l.receiptSourceNumber).filter((s): s is string => Boolean(s)))]
     : [];
@@ -178,7 +181,7 @@ export function ConfirmBillDialog({ rec, onClose, onFollow, requestCheck }: { re
     >
       {bringsStock ? (
         <>
-          <p className="o-dialog__text">{label(c('body'))}</p>
+          <p className="o-dialog__text">{label(c(onlyServices ? 'bodyServices' : 'body'))}</p>
           <div className="o-field">
             <label className="o-field__label" htmlFor={`${ids}-s`}>
               {label(c('store'))}
@@ -202,7 +205,11 @@ export function ConfirmBillDialog({ rec, onClose, onFollow, requestCheck }: { re
         </>
       ) : (
         <p className="o-dialog__text">
-          {sources.length > 0 ? i18n.t('bills.confirmStore.alreadyReceivedOn', { ns: 'compta', docs: sources.join(', ') }) : label(c('alreadyReceived'))}
+          {onlyServices
+            ? label(c('creditServices'))
+            : sources.length > 0
+              ? i18n.t('bills.confirmStore.alreadyReceivedOn', { ns: 'compta', docs: sources.join(', ') })
+              : label(c('alreadyReceived'))}
         </p>
       )}
       {w.busy && <p role="status">{label('compta:money.working' as LabelKey)}</p>}

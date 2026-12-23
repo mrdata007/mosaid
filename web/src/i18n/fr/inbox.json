@@ -257,7 +257,7 @@
   "binDialog": {
     "title": "Supprimer le document",
     "body": "Le document va dans la corbeille. Vous pouvez le restaurer pendant 30 jours, puis il est supprimé définitivement, avec ses pages.",
-    "confirm": "Supprimer",
+    "confirm": "Supprimer le document",
     "cancel": "Annuler"
   },
   "bin": {

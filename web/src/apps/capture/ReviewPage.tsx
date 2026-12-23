@@ -1200,7 +1200,7 @@ function ReviewForm({
           title={t('review.confirmReject.title')}
           onClose={() => setConfirmRejectOpen(false)}
           buttons={[
-            { label: t('review.confirmReject.confirm'), primary: true, onClick: () => void runReject() },
+            { label: t('review.confirmReject.confirm'), destructive: true, onClick: () => void runReject() },
             { label: t('review.confirmReject.cancel'), onClick: () => setConfirmRejectOpen(false) },
           ]}
         >

@@ -17,6 +17,7 @@ import { useApiClient, useOp, opKey } from '../../api/query';
 import { BuyerNotice, BuyerPicker, buyerId, NO_BUYER, type BuyerChoice } from './buyer';
 import { formatMoney } from '../../i18n/format';
 import { Money } from '../../i18n/Money';
+import type { Status } from '../../mosaid/Shape';
 import { useAction } from '../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
@@ -52,6 +53,8 @@ export const BASE = '/a/marches/appels-offres';
 
 export const stageKey = (s: Stage) => mk(`stage.${s}`);
 const STAGE_TONE: Record<Stage, BadgeTone> = { repere: 'neutral', etude: 'info', preparation: 'primary', depose: 'warning', gagne: 'success', perdu: 'danger', annule: 'neutral' };
+/** Colour and shape per state (DESIGN 3.2), so won and lost are told apart without reading. */
+const STAGE_SHAPE: Record<Stage, Status> = { repere: 'info', etude: 'info', preparation: 'info', depose: 'warn', gagne: 'ok', perdu: 'danger', annule: 'danger' };
 const NATURES = ['travaux', 'fournitures', 'services'] as const;
 const PROCEDURES = ['aoo', 'aor', 'concours', 'consultation', 'bon_de_commande', 'autre'] as const;
 
@@ -95,7 +98,7 @@ export const TENDERS_LIST = defineList({
     { id: 'siteVisit', labelKey: mk('columns.siteVisit'), widget: 'text', value: (r: TenderRow) => localText(r.siteVisitLocal), width: 140, optional: 'hide' },
     { id: 'late', labelKey: mk('columns.late'), widget: 'text', value: (r: TenderRow) => (r.submittedLateEntry ? mt('card.late') : ''), danger: (r: TenderRow) => r.submittedLateEntry, width: 110, optional: 'hide' },
     { id: 'activity', labelKey: mk('columns.activity'), widget: 'activity', value: (r: TenderRow) => r.activityState, optional: 'show', width: 63 },
-    { id: 'stage', labelKey: mk('columns.stage'), widget: 'badge', value: (r: TenderRow) => r.stage, badge: (r: TenderRow) => (r.submittedLateEntry ? { tone: 'warning', s: 'warn', labelKey: mk('card.stageLate') } : { tone: STAGE_TONE[r.stage], s: 'info', labelKey: stageKey(r.stage) }), width: 120 },
+    { id: 'stage', labelKey: mk('columns.stage'), widget: 'badge', value: (r: TenderRow) => r.stage, badge: (r: TenderRow) => (r.submittedLateEntry ? { tone: 'warning', s: 'warn', labelKey: mk('card.stageLate') } : { tone: STAGE_TONE[r.stage], s: STAGE_SHAPE[r.stage], labelKey: stageKey(r.stage) }), width: 120 },
   ] as ColumnDef<TenderRow>[],
   // D30, phone: one labelled column per card, reference first (marches.css leaves the secondary figures to the record).
   phoneOrder: ['reference', 'buyer', 'estimate', 'deadline', 'chip', 'stage'],
@@ -762,7 +765,7 @@ function NoGoDialog({ rec, onClose }: { rec: Tender; onClose: () => void }) {
       title={label(mk('nogo.title'))}
       onClose={onClose}
       buttons={[
-        { label: label(mk('actions.nogo')), primary: true, onClick: () => void w.run(() => client.callOp(tendersDecideGo, { tenderId: rec.id, go: false, note: note.trim() || null }), onClose), disabled: w.busy },
+        { label: label(mk('actions.nogo')), destructive: true, onClick: () => void w.run(() => client.callOp(tendersDecideGo, { tenderId: rec.id, go: false, note: note.trim() || null }), onClose), disabled: w.busy },
         { label: label('views:dialog.cancel'), onClick: onClose },
       ]}
     >
@@ -792,7 +795,7 @@ function CancelDialog({ rec, onClose }: { rec: Tender; onClose: () => void }) {
       title={label(mk('cancel.title'))}
       onClose={onClose}
       buttons={[
-        { label: label(mk('actions.cancel')), primary: true, onClick: submit, disabled: w.busy },
+        { label: label(mk('actions.cancel')), destructive: true, onClick: submit, disabled: w.busy },
         { label: label('views:dialog.cancel'), onClick: onClose },
       ]}
     >

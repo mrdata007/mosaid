@@ -183,7 +183,7 @@ export function CancelRefundDialog({ refund, onClose }: { refund: CustomerRefund
       onClose={onClose}
       busy={w.busy}
       buttons={[
-        { label: w.retryable ? label('compta:money.retry') : t('refund.cancel.confirm'), primary: true, disabled: w.blocked, onClick: submit },
+        { label: w.retryable ? label('compta:money.retry') : t('refund.cancel.confirm'), destructive: true, disabled: w.blocked, onClick: submit },
         { label: t('refund.cancel.back'), onClick: onClose },
       ]}
     >

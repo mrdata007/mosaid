@@ -20,7 +20,7 @@ import type { FieldDef, FormAction, FormDef, Option, SmartButton } from '../../v
 import { formatQty } from '../../views/list/widgets';
 import { moneyInput, parseMoney, normalizeNumberText } from '../../views/form/parse';
 import { formatMoney } from '../../i18n/format';
-import { useSalesVatOptions, useUnitOptions } from './devis.form';
+import { formatUnitOptionLabel, useSalesVatOptions, useUnitOptions } from './devis.form';
 import { isRetiredRate } from './vat2026';
 import { purchasePicker } from '../PurchaseQuickCreate';
 import { photoUrl } from './produits.values';
@@ -238,7 +238,8 @@ const fields = {
     get: (d) => d.invoicePolicy,
     set: (d, v) => ({ ...d, invoicePolicy: v === 'delivery' ? 'delivery' : 'order' }),
     // V-11: "Vous pouvez les facturer avant qu'ils ne soient livrés." under the field, italic grey
-    useHint: (d) => i18n.t(`produitForm.policyHelp.${d.invoicePolicy}`, { ns: 'ventes' }),
+    // 1604: a service is never delivered: whatever the policy, it is invoiced as soon as the order exists
+    useHint: (d) => i18n.t(`produitForm.policyHelp.${d.itemType === 'service' ? 'service' : d.invoicePolicy}`, { ns: 'ventes' }),
     hintStyle: 'note',
   } satisfies F,
   unit: { id: 'unit', labelKey: f('unit'), widget: 'many2one', required: true, source: unitSource, readOnly: hasStockMovements, hintAlways: true, useHint: (_d, r) => hasStockMovements(r) ? i18n.t('produitForm.unitLocked', { ns: 'ventes' }) : null, get: (d) => d.unit, set: (d, v) => ({ ...d, unit: (v as Option | null) ?? null }) } satisfies F,
@@ -321,7 +322,9 @@ export const PRODUIT_FORM: FormDef<Product, ProductDraft> = {
     return useMemo(() => {
       if (rec !== null) return null;
       const lower = (s: string) => s.trim().toLowerCase();
-      const piece = options.find((o) => lower(o.label) === 'pièce') ?? options.find((o) => lower(o.label) === 'piece');
+      // the options carry the words on screen ("قطعة" in Arabic), not the stored code
+      const named = (code: string) => options.find((o) => lower(o.label) === lower(formatUnitOptionLabel(code)));
+      const piece = named('pièce') ?? named('piece');
       return piece ? { unit: piece } : null;
     }, [rec, options]);
   },

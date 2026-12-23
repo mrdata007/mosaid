@@ -354,7 +354,7 @@ function RejectDialog({ busy, onConfirm, onClose }: { busy: boolean; onConfirm: 
       title={t('rejectDialog.title')}
       onClose={onClose}
       buttons={[
-        { label: t('rejectDialog.confirm'), primary: true, disabled: busy, onClick: onConfirm },
+        { label: t('rejectDialog.confirm'), destructive: true, disabled: busy, onClick: onConfirm },
         { label: t('rejectDialog.cancel'), onClick: onClose },
       ]}
     >
@@ -401,7 +401,7 @@ function BinDialog({ itemId, onDone, onClose }: { itemId: string; onDone: () => 
       title={t('binDialog.title')}
       onClose={onClose}
       buttons={[
-        { label: t('binDialog.confirm'), primary: true, disabled: busy, onClick: () => void go() },
+        { label: t('binDialog.confirm'), destructive: true, disabled: busy, onClick: () => void go() },
         { label: t('binDialog.cancel'), onClick: onClose },
       ]}
     >

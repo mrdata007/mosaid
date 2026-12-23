@@ -72,6 +72,8 @@ export const deliveriesGet = defineOp({
         qtyBase: Decimal.nullable().optional(),
         baseUnitId: Id.nullable().optional(),
         salesOrderLineId: Id.nullable(),
+        /** 1604: true on the line of a service (listed only: it needs no stock and moves none); left out on every other line. */
+        isService: z.boolean().optional(),
         allocatedQtyBase: Decimal.nullable().optional(),
         /** 0168: taken back by POSTED bons de retour, in the line unit ("0.000" when none). */
         returnedQty: Decimal,
@@ -328,6 +330,8 @@ export const invoicesGet = defineOp({
         htCentimes: z.number().int(),
         vatCentimes: z.number().int(),
         ttcCentimes: z.number().int(),
+        /** 1604: true on the line of a service (invoiced without a delivery, never put back into stock); left out on every other line. */
+        isService: z.boolean().optional(),
         deliveryNoteLineId: Id.nullable(),
         salesOrderLineId: Id.nullable(),
         /**

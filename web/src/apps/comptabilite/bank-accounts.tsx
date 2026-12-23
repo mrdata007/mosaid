@@ -173,7 +173,7 @@ function DeactivateDialog({ account, onClose }: { account: BankAccount; onClose:
       buttons={[
         {
           label: label(w.retryable ? mk('retry') : bk('deactivate')),
-          primary: true,
+          destructive: true,
           disabled: w.busy || w.blocked,
           onClick: () =>
             void w.run(

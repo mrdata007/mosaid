@@ -262,6 +262,7 @@ const printAction: FormAction<Slip> = { id: 'print', labelKey: k('actions.print'
 const cancelAction: FormAction<Slip> = {
   id: 'cancel',
   labelKey: k('actions.cancel'),
+  destructive: true,
   needs: ['payments.record'],
   confirm: { titleKey: k('cancel.title'), bodyKey: k('cancel.body'), confirmKey: k('cancel.confirm'), backKey: k('cancel.back') },
   run: (client, r) => client.callOp(bankDepositsCancel, { id: r.id }),

@@ -580,6 +580,8 @@ export function StatusDialog({
   const isAr = i18n.language.startsWith('ar');
   const needsDetail = reasonCode === 'autre' && !reasonDetail.trim();
   const op = direction === 'in' ? paymentsSetStatus : supplierPaymentsSetStatus;
+  // rejecting or cancelling makes the invoices due again: never the blue answer
+  const undoes = status === 'cancelled' || status === 'bounced';
   const submit = () =>
     statusOn &&
     !needsDetail &&
@@ -600,7 +602,7 @@ export function StatusDialog({
       title={label(k(`status.${status}.title`))}
       onClose={onClose}
       buttons={[
-        { label: label(w.retryable ? k('retry') : k(`status.${status}.confirm`)), primary: true, disabled: w.busy || w.blocked || !statusOn || needsDetail, onClick: submit },
+        { label: label(w.retryable ? k('retry') : k(`status.${status}.confirm`)), primary: !undoes, destructive: undoes, disabled: w.busy || w.blocked || !statusOn || needsDetail, onClick: submit },
         { label: label(k('cancel')), onClick: onClose },
       ]}
     >
@@ -845,7 +847,7 @@ export function ReleaseDialog({ direction, allocations, onClose }: { direction: 
       title={label(k('release.title'))}
       onClose={onClose}
       buttons={[
-        { label: label(w.retryable ? k('retry') : k('release.confirm')), primary: true, disabled: w.busy || w.blocked || !chosen, onClick: submit },
+        { label: label(w.retryable ? k('retry') : k('release.confirm')), destructive: true, disabled: w.busy || w.blocked || !chosen, onClick: submit },
         { label: label(k('cancel')), onClick: onClose },
       ]}
     >

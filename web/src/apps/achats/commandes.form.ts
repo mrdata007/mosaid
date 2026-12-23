@@ -249,7 +249,7 @@ export const cancelAction = act('cancel', {
 export const closeAction = act('lock', {
   needs: MANAGE,
   reloadOn: ['invalid_transition'],
-  confirm: { titleKey: k('lockConfirm.title'), bodyKey: k('lockConfirm.body'), confirmKey: k('lockConfirm.confirm'), backKey: k('cancelConfirm.back') },
+  confirm: { titleKey: k('lockConfirm.title'), bodyKey: k('lockConfirm.body'), confirmKey: k('lockConfirm.confirm'), backKey: k('cancelConfirm.back'), danger: true },
   doneKey: k('locked'),
   run: (c, r) => c.callOp(purchaseOrdersClose, { purchaseOrderId: r.id }),
 });
