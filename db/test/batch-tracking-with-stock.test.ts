@@ -63,6 +63,57 @@ describe.each(PATHS)('%s', (_name, set) => {
   });
 });
 
+describe('stock that does not fit the setting: switching is the way out', () => {
+  const SETTERS = PATHS.slice(0, 2);
+  const deliver = async (item: string, qty: number): Promise<string> => {
+    const dn = await val<string>(A, 'SELECT app.create_delivery_note($1, $2::jsonb, NULL, NULL, $3)::text AS v', [A.p.customer, JSON.stringify([{ item_id: item, qty }]), A.cat.warehouse]);
+    await val(A, 'SELECT app.post_delivery_note($1) AS v', [dn]);
+    return dn;
+  };
+  const cancel = (dn: string) => val(A, `SELECT app.cancel_delivery_note_once(NULL, $1, 'erreur') AS v`, [dn]);
+  const qty = async (item: string) => (await t.asAdmin((q) => q<{ v: number }>('SELECT coalesce(sum(qty_base), 0)::int AS v FROM stock_levels WHERE item_id = $1', [item])))[0]!.v;
+
+  it.each(SETTERS.flatMap(([name, set]) => [false, true].map((was) => [name, was, set] as const)))(
+    '%s (batches: %s): delivered, switched at zero, the note cancelled -> switched back, held again, delivered again', async (_name, was, set) => {
+      const item = await newItem(A, was);
+      const batch = was ? await newBatch(A, item) : null;
+      await move(A, item, batch, 'receipt', 5);
+      const dn = await deliver(item, 5);
+      await set(A, item, !was);
+      await cancel(dn);
+      expect(await qty(item)).toBe(5);
+      await expect(deliver(item, 5)).rejects.toThrow();
+
+      await set(A, item, was);
+      // it fits again: held like any other product
+      await expect(set(A, item, !was)).rejects.toThrow('invalid_transition');
+      await deliver(item, 5);
+      expect(await qty(item)).toBe(0);
+      await expectStockInvariants(t, A.co.companyId);
+    });
+
+  it.each(SETTERS)('%s: mixed stock is cleared part by part, whichever setting is on', async (_name, set) => {
+    const item = await newItem(A, false);
+    await move(A, item, null, 'receipt', 5);
+    const dn = await deliver(item, 5);
+    await set(A, item, true);
+    const batch = await newBatch(A, item);
+    await move(A, item, batch, 'receipt', 3);
+    await cancel(dn);
+    expect(await qty(item)).toBe(8);
+
+    await set(A, item, false); // the 5 without a batch
+    await set(A, item, true); // still mixed: free both ways
+    await set(A, item, false);
+    await deliver(item, 5);
+    await set(A, item, true); // the 3 of the batch
+    await expect(set(A, item, false)).rejects.toThrow('invalid_transition');
+    await deliver(item, 3);
+    expect(await qty(item)).toBe(0);
+    await expectStockInvariants(t, A.co.companyId);
+  });
+});
+
 describe('around the guard', () => {
   it('a receipt reversed back to zero frees the setting', async () => {
     const item = await newItem(A, false);
