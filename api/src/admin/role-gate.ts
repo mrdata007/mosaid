@@ -93,6 +93,15 @@ export const ADMIN_ROUTE_ROLES: Readonly<Record<string, AdminRouteRole>> = Objec
   'GET /admin/v1/owners-not-activated': 'lecture',
   'GET /admin/v1/activation': 'lecture',
   'POST /admin/v1/companies/:id/activation/resend': 'admin',
+  // the WhatsApp inbox (migration 1609): people's messages, so nothing for lecture
+  'GET /admin/v1/whatsapp/unread': 'exploitation',
+  'GET /admin/v1/whatsapp/conversations': 'exploitation',
+  'GET /admin/v1/whatsapp/conversations/:id': 'exploitation',
+  'GET /admin/v1/whatsapp/messages/:id/file': 'exploitation',
+  'POST /admin/v1/whatsapp/conversations/:id/read': 'exploitation',
+  'POST /admin/v1/whatsapp/conversations/:id/reply': 'exploitation',
+  'POST /admin/v1/whatsapp/conversations/:id/bot': 'exploitation',
+  'POST /admin/v1/whatsapp/conversations/:id/delete': 'admin',
 });
 
 /** The high-stakes actions that also ask the staff PIN (documented here; the checks live in the database / the routes). */

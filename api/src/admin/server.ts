@@ -30,6 +30,7 @@ import { registerAdminTenantsRoutes } from './tenants-routes.js';
 import { registerAdminReadRoutes } from './read-routes.js';
 import { makeStaffHasher, type StaffHasher } from './secrets.js';
 import { mapStaffError, staffTx } from './tx.js';
+import { registerAdminWhatsAppRoutes } from './whatsapp-routes.js';
 import { registerAdminWriteRoutes } from './write-routes.js';
 
 export interface AdminServerDeps {
@@ -147,6 +148,7 @@ export function buildAdminServer(deps: AdminServerDeps): FastifyInstance {
     registerAdminTenantsRoutes(scope, { pool: deps.db, config });
     registerAdminPinRoutes(scope, { pool: deps.db, hasher, config });
     registerAdminFlagsRoutes(scope, { pool: deps.db, config });
+    registerAdminWhatsAppRoutes(scope, { pool: deps.db, config });
   });
 
   return app;
