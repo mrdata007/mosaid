@@ -4,6 +4,11 @@
 // - Attachment rules: posted customer invoices only, cross-customer refused, max 5 files & 5 MB total cap
 // - POST /v1/collection/send-email E2E + daily mail_settings cap + opt-out refusal
 // - Automatic mode runNotifications() + C1 handover + company-copy-policy table classification
+import { randomUUID } from 'node:crypto';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { LETTERHEAD_MAX_BYTES, LETTERHEAD_PATH } from '@erp/contract';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import type { Role } from '../../db/src/seed.js';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
@@ -12,12 +17,14 @@ import { catalog } from '../src/cli/company-copy-data.js';
 import { buildCollectionAttachments, MAX_COLLECTION_ATTACHMENTS_BYTES } from '../src/collection/attachments.js';
 import type { DbPool } from '../src/db.js';
 import type { Session, SessionResolver } from '../src/executor.js';
+import { diskStore } from '../src/files/store.js';
 import { buildMailBody, recordingMailer } from '../src/mail/mailer.js';
 import { runNotifications } from '../src/mail/run.js';
 import { renderCollectionReminder } from '../src/mail/templates.js';
 import type { Header, LegalAnswer } from '../src/pdf/routes.js';
 import { buildServer } from '../src/server.js';
 import { bearer, poolFor, testConfig, mirrorSessions } from './helpers.js';
+import { a4Jpeg, a4Png } from './letterhead-pictures.js';
 
 const FORBIDDEN_URL_RE = /(https?:\/\/|www\.|\bhttp\b)/i;
 const FORBIDDEN_PENALTY_RE = /(p[ée]nalit[ée]|majoration|int[ée]r[êe]t|amende|indemnit[ée]|69-21|غرامة|فوائد|تعويض)/i;
@@ -180,6 +187,26 @@ describe('W5-3e PDF attachment rules (posted customer-only, max 5 files, max 5 M
     expect(res.attachments).toEqual([]);
     expect(res.omittedReason).toBe('over_limit');
   });
+
+  it('1605: a letterhead picture of almost 2 MB: 2 invoices on it, 3 and 5 invoices all attached, all plain', async () => {
+    const image = a4Jpeg({ pad: LETTERHEAD_MAX_BYTES - 2_000 });
+    const build = (n: number) =>
+      buildCollectionAttachments({
+        attachPdf: true,
+        customerId,
+        invoices: Array.from({ length: n }, (_, i) => ({ invoiceId: `i${i}`, number: `FA-${i}`, kind: 'invoice' as const })),
+        now: new Date('2026-12-01T00:00:00Z'),
+        loadSource: async (id) => ({ header: makeHeader(id), legal: dummyLegal }),
+        letterhead: async () => ({ id: 'x', image, companyName: 'Atlas', legal: null }),
+      });
+    for (const [n, onPicture] of [[2, true], [3, false], [5, false]] as const) {
+      const res = await build(n);
+      expect(res.omittedReason).toBeNull();
+      const pdfs = res.attachments.map((a) => Buffer.from(a.content, 'base64'));
+      expect(pdfs.map((b) => b.includes('/Subtype /Image'))).toEqual(Array.from({ length: n }, () => onPicture));
+      expect(pdfs.reduce((sum, b) => sum + b.length, 0)).toBeLessThanOrEqual(MAX_COLLECTION_ATTACHMENTS_BYTES);
+    }
+  });
 });
 
 describe('W5-3 HTTP send-email, daily cap, auto mode & clone-company table coverage', () => {
@@ -189,6 +216,7 @@ describe('W5-3 HTTP send-email, daily cap, auto mode & clone-company table cover
   let mailer: ReturnType<typeof recordingMailer>;
   let app: ReturnType<typeof buildServer>;
   let today = '';
+  const filesDir = mkdtempSync(join(tmpdir(), 'erp-relance-'));
 
   const contexts = new Map<string, Omit<Session, 'pinVerifiedAt'>>();
   const sessions: SessionResolver = async (_c, token) => {
@@ -210,6 +238,7 @@ describe('W5-3 HTTP send-email, daily cap, auto mode & clone-company table cover
     app = buildServer({
       db: pool,
       config: testConfig({
+        filesDir,
         mailUnsubscribeSecret: 'test-unsubscribe-secret-0123456789abcdef',
         mailPublicUrl: 'https://api.mosaid.ma',
       }),
@@ -223,6 +252,7 @@ describe('W5-3 HTTP send-email, daily cap, auto mode & clone-company table cover
     await app?.close();
     await pool?.end();
     await t?.db.close();
+    rmSync(filesDir, { recursive: true, force: true });
   });
 
   it('classifies all new collection tables in company-copy-policy (zero unclassified tables)', async () => {
@@ -295,6 +325,13 @@ describe('W5-3 HTTP send-email, daily cap, auto mode & clone-company table cover
     await t.asUser(C.as('owner'), (q) => q(`SELECT app.mail_settings_set('{"dailyCap":1}'::jsonb)`));
     await t.asUser(C.as('owner'), (q) => q(`SELECT app.collection_settings_set('{"enabled":true,"attachPdf":true}'::jsonb)`));
 
+    // 1605: the company has a letterhead; the manual and the automatic reminder attach the invoice on it
+    const paper = await app.inject({
+      method: 'POST', url: `${LETTERHEAD_PATH}?id=${randomUUID()}`, headers: { ...bearer(tok('owner')), 'content-type': 'application/octet-stream' }, payload: a4Png(),
+    });
+    expect(paper.statusCode).toBe(200);
+    const onLetterhead = (content: string) => Buffer.from(content, 'base64').includes('/Subtype /Image');
+
     // First manual send -> 200 with 1 PDF attached, List-Unsubscribe header set, zero URL in text
     const res1 = await app.inject({
       method: 'POST',
@@ -312,6 +349,7 @@ describe('W5-3 HTTP send-email, daily cap, auto mode & clone-company table cover
     expect(mailer.sent[0]!.text).not.toMatch(FORBIDDEN_PENALTY_RE);
     expect(mailer.sent[0]!.headers?.['List-Unsubscribe']).toContain('/v1/public/mail-unsubscribe?t=');
     expect(mailer.sent[0]!.attachments).toHaveLength(1);
+    expect(onLetterhead(mailer.sent[0]!.attachments![0]!.content)).toBe(true);
     // the HTML template rides along: DH amounts, the PDF flag, no level, no body unsubscribe link
     const manualTpl = mailer.sent[0]!.template!;
     expect(manualTpl).toMatchObject({ name: 'client-payment-reminder', lang: 'fr', params: { CUSTOMER_NAME: expect.any(String), ATTACHED: true, MORE_COUNT: 0 } });
@@ -371,6 +409,7 @@ describe('W5-3 HTTP send-email, daily cap, auto mode & clone-company table cover
       {
         db: t.db,
         mailer,
+        files: diskStore(filesDir),
         publicUrl: 'https://api.mosaid.ma',
         secret: 'test-unsubscribe-secret-0123456789abcdef',
         at: new Date(`${today}T08:00:00Z`),
@@ -384,6 +423,7 @@ describe('W5-3 HTTP send-email, daily cap, auto mode & clone-company table cover
     expect(autoMail!.text).not.toMatch(FORBIDDEN_PENALTY_RE);
     expect(autoMail!.headers?.['List-Unsubscribe']).toContain('/v1/public/mail-unsubscribe?t=');
     expect(autoMail!.attachments).toHaveLength(1);
+    expect(onLetterhead(autoMail!.attachments![0]!.content)).toBe(true);
     expect(autoMail!.template).toMatchObject({ name: 'client-payment-reminder', lang: 'fr', params: { ATTACHED: true } });
     expect(autoMail!.template!.params).not.toHaveProperty('UNSUB_URL');
   });

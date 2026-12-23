@@ -26,6 +26,7 @@ import { DRAFT_ONLY_TEMPLATES, NEW_COMPANY_TEMPLATES, TEMPLATE_NAMES, TEMPLATE_R
 import type { Role } from '../src/seed.js';
 import { createTestDb, MIGRATIONS_DIR, type TestDb, type UserCtx } from '../src/testing.js';
 import { approveInvoiceText, chairLine, goLive, seedInvoicing, serviceLine, type InvoicingCo } from './fixtures/invoicing.js';
+import { giveFixtureSupplierTaxId } from './fixtures/ledger-expense.js';
 
 let t: TestDb;
 
@@ -375,14 +376,16 @@ async function creditOneChair(c: InvoicingCo, inv: string, date: string): Promis
     JSON.stringify([{ invoice_line_id: line, qty: 1 }]),
     date,
   ]);
-  await t.asUser(c.as('office'), (q) => q('SELECT app.post_credit_note($1)', [cn]));
+  await t.asUser(c.as('office'), (q) => q('SELECT app.post_credit_note_once(gen_random_uuid(), $1)', [cn]));
 }
 
 describe('a VAT month never changes after the fact [Verify accountant]', () => {
   it('cancelled expense: March 2025 keeps +4000 in both summaries; the cancellation month shows -4000 (expense_cancelled)', async () => {
     const c = await fresh();
-    const e = await val<string>(c.as('driver'), `SELECT app.propose_expense($1, 'test/t.jpg', NULL, '{"total_centimes": 24000, "vat_centimes": 4000}'::jsonb)::text AS v`, [
+    await giveFixtureSupplierTaxId(t, c.p.supplier); // 1599: only an expense whose VAT is recoverable is counted
+    const e = await val<string>(c.as('driver'), `SELECT app.propose_expense($1, 'test/t.jpg', NULL, $2::jsonb)::text AS v`, [
       crypto.randomUUID(),
+      JSON.stringify({ total_centimes: 24000, vat_centimes: 4000, supplier_id: c.p.supplier }),
     ]);
     await t.asUser(c.as('finance'), (q) => q(`SELECT app.confirm_expense($1, '{"expense_date": "2025-03-12", "paid_from": "bank"}'::jsonb)`, [e]));
     const march = [['deductible', 'expense', null, 20000, 4000]];

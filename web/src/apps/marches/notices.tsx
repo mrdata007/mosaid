@@ -27,6 +27,7 @@ import { showStubs } from '../../views/replica';
 import type { FormDef } from '../../views/form/types';
 import { parseMoney } from '../../views/form/parse';
 import { defineKanban } from '../../views/kanban/types';
+import { codeGroups, groupLabel, useShownGroupBy } from '../../views/list/group-label';
 import { defineList, type ColumnDef, type RowOf } from '../../views/list/types';
 import { Pager } from '../../views/Pager';
 import { toListQuery, type SearchDef } from '../../views/search/model';
@@ -179,6 +180,7 @@ export const NOTICES_LIST = defineList({
     { id: 'followed', labelKey: nk('columns.followed'), widget: 'badge', value: (r: NoticeRow) => (r.followedTenderId ? 'suivi' : null), badge: (r: NoticeRow) => (r.followedTenderId ? { tone: 'success', s: 'ok', labelKey: nk('followedBadge') } : null), width: 90 },
   ] as ColumnDef<NoticeRow>[],
   search: NOTICE_SEARCH,
+  groupLabel: codeGroups({ procedure: mk('procedure'), nature: mk('nature') }),
   sortFields: ['deadline', 'read', 'estimate', 'caution'],
   defaultSort: { field: 'deadline', dir: 'asc' },
   pageSize: 80,
@@ -331,6 +333,7 @@ export function NoticeBoard() {
   const query = toListQuery(NOTICE_SEARCH, a.state, NOTICES_LIST);
   const q = useOp(tenderNoticesList, { ...(query as OpInput<typeof tenderNoticesList>), ...extra }, { keepPrevious: true });
   const groups = query.groupBy && q.data ? q.data.groups : [];
+  const shownGroupBy = useShownGroupBy(query.groupBy, q);
   const groupQs = useQueries({
     queries: groups.map((g) => {
       const input = groupInput(query, extra, g.key, NOTICES_LIST.pageSize);
@@ -346,7 +349,7 @@ export function NoticeBoard() {
       <div className="o-mp-notices__groups">
         {groups.map((g, i) => {
           const gq = groupQs[i];
-          const name = g.label ?? (g.key && query.groupBy === 'procedure' ? label(mk(`procedure.${g.key}`)) : g.key && query.groupBy === 'nature' ? label(mk(`nature.${g.key}`)) : (g.key ?? '—'));
+          const name = groupLabel(NOTICES_LIST, shownGroupBy, g) ?? '—';
           return (
             <section key={g.key ?? ''} className="o-mp-notices__group" aria-label={name}>
               <h2 className="o-mp-notices__group-title">

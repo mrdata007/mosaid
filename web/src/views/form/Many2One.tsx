@@ -113,7 +113,9 @@ export function Many2One({
   const list = useRef<HTMLUListElement>(null);
   const floating = useFloatingList(open, box, list);
   // a new value from outside (e.g. a scanned code filled the line): show it, not the typed text
-  useEffect(() => setText(null), [value?.value]);
+  useEffect(() => {
+    setText(null);
+  }, [value?.value]);
   useEffect(() => {
     if (focusOnArrival) input.current?.focus();
     // once, when the field appears
@@ -155,6 +157,10 @@ export function Many2One({
     // oxlint-disable-next-line react-hooks/exhaustive-deps
   }, [enterFor, loading]);
 
+  useEffect(() => {
+    if (!open) return;
+    list.current?.querySelector<HTMLElement>(`[id="${listId}-${active}"]`)?.scrollIntoView?.({ block: 'nearest' });
+  }, [open, active, listId]);
   function onKey(e: KeyboardEvent<HTMLInputElement>) {
     if (e.key === 'ArrowDown') {
       e.preventDefault();
@@ -230,6 +236,7 @@ export function Many2One({
               id={`${listId}-${i}`}
               role="option"
               aria-selected={i === active}
+              data-chosen={(value !== null && o.value === value.value) || undefined}
               className="o-m2o__option"
               onMouseDown={(e) => {
                 e.preventDefault();
@@ -239,9 +246,9 @@ export function Many2One({
               {o.label}
             </li>
           ))}
-          {!loading && options.length === 0 && <li className="o-m2o__empty">{hint ?? (create && !granted.has(create.permission) ? translate(create.help) : t('form.noResult'))}</li>}
+          {!loading && options.length === 0 && <li role="presentation" className="o-m2o__empty">{hint ?? (create && !granted.has(create.permission) ? translate(create.help) : t('form.noResult'))}</li>}
           {/* a cell that takes a scanned code (onEnterText): one line says a barcode goes there, then Enter */}
-          {onEnterText && <li className="o-m2o__empty o-m2o__hint">{t('form.scanHint')}</li>}
+          {onEnterText && <li role="presentation" className="o-m2o__empty o-m2o__hint">{t('form.scanHint')}</li>}
           {mayCreate && create && (
             // oxlint-disable-next-line jsx-a11y/click-events-have-key-events -- keyboard is on the input (combobox)
             <li

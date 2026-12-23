@@ -45,7 +45,7 @@ async function oilInvoice(): Promise<{ c: InvoicingCo; inv: string; line: string
 }
 const credit = (c: InvoicingCo, inv: string, line: string, qty = 1) =>
   val<string>(c.as('office'), 'SELECT app.create_credit_note($1, $2::jsonb)::text AS v', [inv, JSON.stringify([{ invoice_line_id: line, qty }])]);
-const post = (c: InvoicingCo, cn: string) => val<number>(c.as('office'), 'SELECT app.post_credit_note($1) AS v', [cn]);
+const post = (c: InvoicingCo, cn: string) => val<number>(c.as('office'), 'SELECT app.post_credit_note_once(gen_random_uuid(), $1) AS v', [cn]);
 const cancel = (c: InvoicingCo, cn: string) => t.asUser(c.as('office'), (q) => q('SELECT app.cancel_draft_invoice($1)', [cn]));
 
 describe('0675 credit note amounts: draft = posted (EPI-008, 81,00 TTC at 10 %)', () => {

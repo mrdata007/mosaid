@@ -26,12 +26,22 @@
 .o-pick-move :is(select, input, textarea) {
   inline-size: 100%;
   min-inline-size: 0;
+  color: var(--mo-text);
+  font: inherit;
+}
+
+.o-pick-move :is(input, textarea) {
   border-radius: var(--mo-r-md);
   border: var(--o-hairline) solid var(--mo-line);
   padding: var(--mo-s-2) var(--mo-s-3);
   background: var(--mo-surface);
-  color: var(--mo-text);
-  font: inherit;
+}
+
+.o-pick-move select {
+  border-radius: var(--mo-dd-radius);
+  border: var(--o-hairline) solid var(--mo-dd-border);
+  padding-block: var(--mo-s-2);
+  background-color: var(--mo-dd-bg);
 }
 
 .o-pick-move :is(select, input, textarea, button) {

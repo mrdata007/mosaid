@@ -321,7 +321,7 @@ function CancelDialog({ run, onClose, onDone }: { run: Run; onClose: () => void;
       title={t('cancel.title', { month: monthName(run.year, run.month) })}
       onClose={onClose}
       buttons={[
-        { label: t('cancel.confirm'), primary: true, destructive: true, disabled: write.busy, onClick: submit },
+        { label: t('cancel.confirm'), destructive: true, disabled: write.busy, onClick: submit },
         { label: t('cancel.keep'), disabled: write.busy, onClick: onClose },
       ]}
     >

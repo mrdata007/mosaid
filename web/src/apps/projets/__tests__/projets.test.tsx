@@ -529,7 +529,7 @@ describe('task actions', () => {
       expect(dialog.getByText(/Découpe des panneaux/)).toBeVisible();
       return dialog;
     };
-    await user.click((await choose('Archiver')).getByRole('button', { name: 'Annuler' }));
+    await user.click((await choose('Archiver')).getByRole('button', { name: 'Retour' }));
     expect(calls('tasks.archive')).toHaveLength(0);
     await user.click((await choose('Archiver')).getByRole('button', { name: 'Archiver' }));
     await screen.findByText(/Tâche archivée/);
@@ -648,7 +648,7 @@ describe('timesheets', () => {
   });
 
   it('task tab: log 1:30 -> 90 minutes with an event id; a future day refused in the page; validated lines locked', async () => {
-    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Casablanca' }).format(new Date());
+    const today = todayCasablanca();
     const { user, calls } = renderAt(`/a/projet/taches/${taskId(2)}`, { server: { today } });
     await screen.findByRole('heading', { name: 'Découpe des panneaux' });
     await user.click(screen.getByRole('tab', { name: 'Feuilles de temps' }));
@@ -666,8 +666,27 @@ describe('timesheets', () => {
     expect(calls(timesheetsLog.name)).toHaveLength(1);
   });
 
+  it('task tab: a mistyped date logs nothing (it used to log the day before it); corrected, the line has that day', async () => {
+    const { user, calls } = renderAt(`/a/projet/taches/${taskId(2)}`, { server: { today: todayCasablanca() } });
+    await screen.findByRole('heading', { name: 'Découpe des panneaux' });
+    await user.click(screen.getByRole('tab', { name: 'Feuilles de temps' }));
+    const form = await screen.findByRole('form', { name: 'Ajouter une ligne' });
+    await user.type(within(form).getByLabelText('Heures passées'), '1:30');
+    const day = within(form).getByRole('textbox', { name: 'Date' });
+    await user.clear(day);
+    await user.type(day, '31/11/2026');
+    await user.click(within(form).getByRole('button', { name: 'Ajouter une ligne' }));
+    expect(day).toHaveFocus();
+    expect(calls(timesheetsLog.name)).toHaveLength(0);
+    await user.clear(day);
+    await user.type(day, '30/11/2026');
+    await user.click(within(form).getByRole('button', { name: 'Ajouter une ligne' }));
+    await waitFor(() => expect(calls(timesheetsLog.name)).toHaveLength(1));
+    expect(calls(timesheetsLog.name)[0]!.input).toMatchObject({ workDate: '2026-11-30' });
+  });
+
   it('G12: the message goes as soon as the value is corrected (no new "Ajouter" needed)', async () => {
-    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Casablanca' }).format(new Date());
+    const today = todayCasablanca();
     const { user, calls } = renderAt(`/a/projet/taches/${taskId(2)}`, { server: { today } });
     await screen.findByRole('heading', { name: 'Découpe des panneaux' });
     await user.click(screen.getByRole('tab', { name: 'Feuilles de temps' }));
@@ -749,6 +768,12 @@ describe('G12: Projet empty screens say why', () => {
     expect(screen.queryByText('Aucun enregistrement trouvé')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Tout afficher' }));
     expect(await screen.findByText('Prise de mesures')).toBeInTheDocument();
+    expect(screen.queryByText(/Filtre actif/)).toBeNull();
+  });
+
+  it('Toutes les tâches of a new company: its default filter is not to blame', async () => {
+    renderAt('/a/projet/taches', { server: { empty: true } });
+    expect(await screen.findByText("Aucune tâche pour l'instant.")).toBeInTheDocument();
     expect(screen.queryByText(/Filtre actif/)).toBeNull();
   });
 

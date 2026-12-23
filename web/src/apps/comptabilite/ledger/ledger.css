@@ -65,8 +65,11 @@
   min-inline-size: 0;
   border: 1px solid var(--o-color-border);
 }
+/* the label above its box at every width: beside it, a third line left 45 px to type a figure in */
 .mo-od .o-field {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  align-content: start;
   min-inline-size: 0;
   gap: var(--mo-s-1);
 }

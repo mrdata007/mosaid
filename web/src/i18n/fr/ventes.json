@@ -200,7 +200,8 @@
     "project": "Projet",
     "errors": {
       "vat_rate_retired": "Depuis le 1er janvier 2026, seuls les taux de 20 % et 10 % (et 0 % exonéré) s'appliquent.",
-      "calc_linked": "Ce devis vient du Calculateur de devis : modifiez ses lignes depuis le calcul, ou détachez-le."
+      "calc_linked": "Ce devis vient du Calculateur de devis : modifiez ses lignes depuis le calcul, ou détachez-le.",
+      "empty_document": "Ce devis n'a aucune ligne : ajoutez d'abord au moins un produit ou un service."
     },
     "calc": {
       "start": "Calculer avec le Calculateur de devis",
@@ -395,6 +396,14 @@
       "uom": "Unités de mesure"
     },
     "invoicingLiveLink": "Activer la facturation dans Comptabilité › Paramètres",
+    "priceModeConfirm": {
+      "title": "Changer le mode de prix HT / TTC",
+      "body": "Votre société possède déjà des documents de vente. Voulez-vous changer le mode de saisie des prix ?",
+      "existing": "les devis, commandes et factures déjà créés gardent leur mode (aucun document n’est recalculé) ;",
+      "newDocs": "seuls les nouveaux documents créés à partir de maintenant utiliseront le nouveau mode.",
+      "confirm": "Oui, changer le mode",
+      "back": "Retour"
+    },
     "noVatRate": "Aucun taux actif",
     "vatExempt": "Exonéré",
     "retiredRate": "{{rate}} (plus en vigueur en 2026)"
@@ -460,6 +469,13 @@
       "delete": "Supprimer"
     },
     "createdToChecker": "Client créé. Ses informations sont envoyées au Vérificateur pour vérification.",
+    "errors": {
+      "duplicate_partner": "Un autre client a déjà cet ICE : vérifiez le numéro, ou cherchez ce client dans la liste (archivés compris).",
+      "invalid_event": "Une information de la fiche n'est pas acceptée : vérifiez le nom, les numéros (IF, RC, patente) et le délai de paiement."
+    },
+    "balanceDue": "Reste à payer : {{amount}}",
+    "balanceZero": "Reste à payer : {{amount}}",
+    "negativeDays": "Le délai ne peut pas être négatif.",
     "check": {
       "waiting": "En attente du Vérificateur : les informations légales sont en cours de vérification.",
       "rejected": "Refusé par le Vérificateur : corrigez les informations légales."
@@ -504,7 +520,7 @@
     "unitLocked": "L’unité de mesure est fixe après un mouvement de stock.",
     "nameLabel": "Nom du produit",
     "name": "Nom du produit",
-    "namePlaceholder": "par ex. Cheeseburger",
+    "namePlaceholder": "par ex. Table en noyer",
     "checks": {
       "canSell": "Peut être vendu",
       "canBuy": "Peut être acheté",
@@ -550,7 +566,8 @@
     },
     "policyHelp": {
       "order": "Vous pouvez les facturer avant qu'ils ne soient livrés.",
-      "delivery": "Facturation après livraison, sur les quantités livrées, non commandées."
+      "delivery": "Facturation après livraison, sur les quantités livrées, non commandées.",
+      "service": "Un service ne se livre pas : il se facture dès la commande, jusqu'à la quantité commandée."
     },
     "smart": {
       "documents": "Documents",
@@ -568,6 +585,11 @@
       "unarchive": "Désarchiver",
       "duplicate": "Dupliquer",
       "delete": "Supprimer"
+    },
+    "errors": {
+      "code_taken": "Un autre produit a déjà cette référence interne (il est peut-être archivé) : choisissez-en une autre.",
+      "invalid_input": "Une valeur est trop longue ou trop grande : 120 caractères au plus pour le nom, 40 pour la référence interne. Rien n'a été enregistré.",
+      "item_type_in_use": "Ce produit a déjà servi (stock, commande, livraison, réception ou facture) : il ne peut plus devenir un service, ni un service devenir un produit. Créez un nouveau produit."
     }
   },
   "analyse": {
@@ -810,6 +832,7 @@
       "invalid_quantity": "Une quantité n'est pas valide. Rien n'a été créé.",
       "invalid_amount": "Un prix n'est pas valide. Rien n'a été créé.",
       "invalid_rate": "Un taux de TVA n'est plus actif pour votre société. Rien n'a été créé : choisissez-en un autre.",
+      "no_conversion": "Une ligne utilise une unité que son produit n'a pas. Rien n'a été créé : choisissez une autre unité, ou ajoutez-la sur la fiche du produit (onglet Vente, « Conditionnements »).",
       "price_required": "Il manque un prix sur une ligne. Rien n'a été créé.",
       "price_basis_changed": "Le mode HT ou TTC a changé. Aucune facture créée. Vérifiez le mode actuel et saisissez à nouveau les prix.",
       "invalid_input": "Une valeur n'est pas acceptée (libellé trop long, trop de lignes…). Rien n'a été envoyé.",
@@ -1000,7 +1023,7 @@
       "opening": "Solde d'ouverture"
     },
     "paymentState": {
-      "not_paid": "Non payées",
+      "not_paid": "Non payée",
       "partial": "Partiellement réglé",
       "in_payment": "En paiement",
       "paid": "Payé",
@@ -1076,7 +1099,11 @@
       "deduction": "Acompte",
       "net": "Net à payer :",
       "gross": "Montant TTC :",
-      "netRefund": "Net à rembourser :"
+      "netRefund": "Net à rembourser :",
+      "creditNote": "Avoir {{number}} du {{date}}",
+      "inFavour": "Crédit en faveur du client :",
+      "withheld": "Retenue à la source",
+      "refundedOn": "Remboursé au client le {{date}}"
     },
     "steps": {
       "draft": "Brouillon",
@@ -1106,7 +1133,8 @@
       "orders": "Bons de commande",
       "payments": "Paiements",
       "payment": "Paiement",
-      "corrects": "Facture corrigée"
+      "corrects": "Facture corrigée",
+      "creditNote": "Avoir"
     },
     "cancelConfirm": {
       "title": "Annuler la facture en brouillon de {{customer}} ?",
@@ -1176,6 +1204,7 @@
       "invalid_quantity": "Une quantité n'est pas valide (elle doit être plus grande que 0). Rien n'a été modifié.",
       "invalid_amount": "Un prix n'est pas valide. Rien n'a été modifié.",
       "invalid_rate": "Un taux de TVA n'est plus actif pour votre société : choisissez-en un autre. Rien n'a été modifié.",
+      "no_conversion": "Une ligne utilise une unité que son produit n'a pas : choisissez une autre unité, ou ajoutez-la sur la fiche du produit (onglet Vente, « Conditionnements »). Rien n'a été modifié.",
       "price_required": "Il manque un prix sur une ligne. Rien n'a été modifié.",
       "invalid_event": "Une ligne ne va pas avec sa commande (article changé) ou n'a pas de libellé. Rien n'a été modifié.",
       "not_found": "La facture, un article ou une unité n'existe plus pour vous : rechargez la page. Rien n'a été modifié.",
@@ -1542,6 +1571,52 @@
       "repStripNoReason": "Client bloqué pour crédit — la commande ne pourra pas être confirmée ni livrée"
     }
   },
+  "refund": {
+    "title": "Rembourser le client",
+    "action": "Rembourser le client",
+    "credit": "Crédit en faveur du client",
+    "choose": "Choisir",
+    "boxWith": "{{name}} : {{amount}} en caisse",
+    "date": "Date du remboursement",
+    "confirm": "Rembourser",
+    "done": "Client remboursé.",
+    "nothing": "Ce client n’a aucun crédit à rembourser.",
+    "notYet": "{{amount}} de ce crédit ne peuvent pas encore être rendus : un chèque n’est pas encore encaissé, ou le client a retenu une taxe.",
+    "owed": "La banque a rejeté un paiement déjà remboursé : le client vous doit {{amount}}.",
+    "otherInvoices": "Ce client doit aussi {{amount}} sur d’autres factures.",
+    "since": "Le crédit complet date du {{date}}.",
+    "noBox": "Aucune caisse active : choisissez le virement.",
+    "noBank": "Aucun compte bancaire enregistré : le virement sera noté sans compte.",
+    "cashAdvice": "À partir de 20 000 DH, préférez un virement : la loi limite les règlements en espèces.",
+    "invalid": {
+      "method": "Choisissez le mode de paiement.",
+      "box": "Choisissez la caisse d’où sort l’argent.",
+      "bank": "Choisissez le compte d’où part le virement.",
+      "amount": "Saisissez un montant (par exemple 1 250,00).",
+      "tooMuch": "Montant trop élevé : vous pouvez rendre {{amount}} au plus.",
+      "date": "Saisissez la date du remboursement."
+    },
+    "list": {
+      "title": "Remboursements au client",
+      "cancelled": "Annulé le {{date}} : {{reason}}",
+      "last": "Les {{count}} derniers remboursements.",
+      "failed": "Les remboursements n’ont pas pu être chargés.",
+      "retry": "Réessayer"
+    },
+    "cancel": {
+      "action": "Annuler",
+      "title": "Annuler le remboursement {{number}}",
+      "to": "{{amount}} reviennent sur {{place}} et le client retrouve son crédit.",
+      "toUnknown": "Le client retrouve son crédit de {{amount}}.",
+      "date": "Date de l’annulation",
+      "reason": "Motif",
+      "example": "Ex. : erreur de montant",
+      "missing": "Écrivez le motif et la date.",
+      "confirm": "Annuler le remboursement",
+      "back": "Retour",
+      "done": "Remboursement annulé."
+    }
+  },
   "reps": {
     "salesperson": "Vendeur",
     "errors": {
@@ -1855,6 +1930,8 @@
       "unknownMarked": "Le devis a reçu son numéro et porte la mention « Envoyé ». La réception de l’e-mail reste incertaine. Vérifiez auprès du client avant de renvoyer le devis.",
       "forbidden": "Vous n'avez pas le droit d'envoyer ce document.",
       "changed": "Ce document a changé : il ne peut plus être envoyé tel quel. Fermez et rouvrez-le.",
+      "tooLarge": "Le PDF est trop lourd pour un e-mail. Rien n'a été envoyé : imprimez le document et envoyez-le vous-même.",
+      "nothingSent": "Rien n'a été envoyé.",
       "generic": "L'envoi n'a pas abouti. Réessayez."
     }
   },

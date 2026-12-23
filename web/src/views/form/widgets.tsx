@@ -57,11 +57,14 @@ export function FieldRow<D, R>({
   const invalid = Boolean(error) || blocked;
   const hintId = `${id}-hint`;
   const errorId = `${id}-error`;
-  const hintIsError = blocked && !error && Boolean(hint);
+  const useOwnError = typeof def.ownErrorText === 'function' ? def.ownErrorText(draft, rec) : def.ownErrorText === true;
+  const suppressGenericError = useOwnError && error === 'invalidNumber' && Boolean(hint);
+  const hintIsError = (blocked && !error && Boolean(hint)) || suppressGenericError;
+  const showError = Boolean(error) && !suppressGenericError;
   // Ali 2026-12-17: a hint lives behind the "i" next to the label; it stays written under the field while the field is
   // invalid (error or blocked: it may be the reason) or when the field asks for it (FieldDef.hintAlways).
   const hintInPopup = Boolean(hint) && !invalid && def.hintAlways !== true;
-  const describedBy = [hint ? hintId : null, error ? errorId : null].filter(Boolean).join(' ') || undefined;
+  const describedBy = [hint ? hintId : null, showError ? errorId : null].filter(Boolean).join(' ') || undefined;
 
   if (gone) return null;
   return (
@@ -84,7 +87,7 @@ export function FieldRow<D, R>({
             {hintIsError || def.hintStyle === 'note' ? hint : <BidiLines text={hint} />}
           </div>
         )}
-        {error && (
+        {showError && (
           <div id={errorId} className="o-field__error" role="alert">
             {t(`form.${error}` as 'form.required')}
           </div>
@@ -144,7 +147,7 @@ function Widget<D, R>({
     case 'date': {
       const v = typeof value === 'string' ? value : '';
       if (readOnly) return <span className="o-field__text" id={id} dir="ltr">{v ? formatDateValue(v) : '—'}</span>;
-      return <DateInput id={id} value={v || null} onChange={onChange} invalid={invalid} required={def.required} describedBy={describedBy} />;
+      return <DateInput id={id} value={v || null} onChange={onChange} invalid={invalid} required={def.required} describedBy={describedBy} stops="form" />;
     }
     case 'file':
       if (readOnly) {

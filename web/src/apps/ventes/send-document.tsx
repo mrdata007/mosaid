@@ -7,16 +7,18 @@
 // by the send itself.
 import { SalesSendOutput, SalesSendPrepared, isProForma, salesMailSubject, salesPdfName } from '@erp/contract';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { draftChanged } from '../../api/draft-revision';
 import { ApiFailure } from '../../api/errors';
 import { useApiClient } from '../../api/query';
 import { useSession } from '../../auth/session';
-import { usePermissions } from '../../shell/context';
+import { useLabel, usePermissions } from '../../shell/context';
 import { formatDateValue } from '../../views/list/widgets';
 import { Dialog } from '../../views/dialog/Dialog';
 import { openPdf } from '../../views/preview/pdf';
-import { ErrorState, Loading, useToast } from '../../views/states/states';
+import { ErrorState, Loading, useFailureReason, useToast } from '../../views/states/states';
+import { QUOTE_REFUSALS } from './quote-refusals';
 import { defaultSendMessage, type SendKind, type SendLang } from './send-document.messages';
 import './send-document.css';
 
@@ -25,7 +27,7 @@ export const SEND_URL = '/v1/sales/send-document';
 
 const ADDRESS = /^[^\s@,;<>"']+@[^\s@,;<>"']+\.[^\s@,;<>"']+$/;
 
-type ErrorKey = 'inProgress' | 'quota' | 'unavailable' | 'failed' | 'failedMarked' | 'unknownDelivery' | 'unknownMarked' | 'badAddress' | 'noCompanyEmail' | 'forbidden' | 'changed' | 'generic';
+type ErrorKey = 'inProgress' | 'quota' | 'unavailable' | 'failed' | 'failedMarked' | 'unknownDelivery' | 'unknownMarked' | 'badAddress' | 'noCompanyEmail' | 'forbidden' | 'changed' | 'tooLarge' | 'generic';
 
 function errorKeyOf(e: unknown): ErrorKey {
   if (!(e instanceof ApiFailure)) return 'generic';
@@ -47,13 +49,17 @@ function errorKeyOf(e: unknown): ErrorKey {
     case 'invalid_transition':
     case 'not_found':
       return 'changed';
+    case 'too_large':
+      return 'tooLarge';
     default:
       return 'generic';
   }
 }
 
-export function SendDocumentDialog({ kind, id, onClose, credit = false }: { kind: SendKind; id: string; onClose: () => void; credit?: boolean }) {
+/** `expectedRevision`: the quote as the person has it open (1608); a draft changed since is neither marked as sent nor mailed. */
+export function SendDocumentDialog({ kind, id, onClose, credit = false, expectedRevision }: { kind: SendKind; id: string; onClose: () => void; credit?: boolean; expectedRevision?: string }) {
   const { t } = useTranslation('ventes');
+  const label = useLabel();
   const client = useApiClient();
   const { transport } = useSession();
   const qc = useQueryClient();
@@ -70,10 +76,19 @@ export function SendDocumentDialog({ kind, id, onClose, credit = false }: { kind
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ErrorKey | null>(null);
+  const [failure, setFailure] = useState<unknown>(null);
+  const sharedReason = useFailureReason(failure);
   const [touched, setTouched] = useState(false);
   const [save, setSave] = useState(true);
   const canEditCustomer = usePermissions().has('partners.edit');
   const sending = useRef(false);
+  // the answer is written at the end of a long window, above buttons that never scroll: bring it into view
+  const answer = useRef<HTMLParagraphElement>(null);
+  useEffect(() => {
+    if (error) answer.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [error]);
+  const toField = useRef<HTMLInputElement>(null);
+  const messageField = useRef<HTMLTextAreaElement>(null);
   const proForma = isProForma(kind);
   const title = credit ? t('factureForm.actions.sendPrint')
     : proForma ? t('devisForm.actions.proforma')
@@ -108,7 +123,7 @@ export function SendDocumentDialog({ kind, id, onClose, credit = false }: { kind
     return (
       <Dialog title={title} onClose={onClose} buttons={[...print, { label: t('send.close'), primary: true, onClick: onClose }]} centered>
         <div className="o-send">
-          {printError != null && <ErrorState error={printError} />}
+          {printError != null && <ErrorState error={printError} reveal />}
           <p className="o-send__alert" role="alert">
             {t('send.errors.noCompanyEmail')}
           </p>
@@ -133,7 +148,11 @@ export function SendDocumentDialog({ kind, id, onClose, credit = false }: { kind
   async function send() {
     if (sending.current) return;
     setTouched(true);
-    if (!addressOk || !textOk) return;
+    if (!addressOk || !textOk) {
+      // its sentence is under the field, which may be scrolled away
+      (addressOk ? messageField : toField).current?.focus();
+      return;
+    }
     sending.current = true;
     setBusy(true);
     setError(null);
@@ -141,7 +160,7 @@ export function SendDocumentDialog({ kind, id, onClose, credit = false }: { kind
     let unknown = false;
     try {
       await client.route(async () => {
-        const res = await transport.post(SEND_URL, { kind, id, to: address, language, message: text.trim(), saveToCustomer: canEditCustomer && noCardEmail && save });
+        const res = await transport.post(SEND_URL, { kind, id, to: address, language, message: text.trim(), saveToCustomer: canEditCustomer && noCardEmail && save, ...(expectedRevision ? { expectedRevision } : {}) });
         if (res.status >= 400 && res.body && typeof res.body === 'object') {
           if ('markedSent' in res.body && typeof res.body.markedSent === 'boolean') marked = res.body.markedSent;
           unknown = 'deliveryUnknown' in res.body && res.body.deliveryUnknown === true;
@@ -160,28 +179,36 @@ export function SendDocumentDialog({ kind, id, onClose, credit = false }: { kind
       const warning = uncertain ? (marked ? 'unknownMarked' : 'unknownDelivery')
         : numbered ? 'failedMarked' : key;
       setError(warning);
-      sending.current = key === 'inProgress' || uncertain;
-      if (numbered || key === 'failed' || uncertain) await qc.invalidateQueries();
+      setFailure(e);
+      const stale = draftChanged(e);
+      sending.current = key === 'inProgress' || uncertain || stale;
+      if (stale || numbered || key === 'failed' || uncertain) await qc.invalidateQueries();
     } finally {
       setBusy(false);
     }
   }
 
-  const failedKey = error ? `send.errors.${error}` : null;
+  // Refused (the quote has no line, its project is closed…): the reason, in the words of the quote's own screen or the shared ones; the
+  // server refuses only before the mail leaves (sales-send/routes.ts), so nothing was sent. A failure nobody knows says "Réessayez".
+  const own = kind === 'quote' && failure instanceof ApiFailure ? QUOTE_REFUSALS[failure.code] : undefined;
+  const reason = own ? label(own) : sharedReason;
+  const answerText = error === null ? null
+    : error === 'generic' && reason ? `${reason} ${t('send.errors.nothingSent')}`
+    : t(`send.errors.${error}`);
 
   return (
     <Dialog
       title={title}
       onClose={onClose}
       buttons={[
-        { label: busy ? t('send.sending') : t('send.send'), primary: true, disabled: busy || error === 'inProgress' || error === 'unknownDelivery' || error === 'unknownMarked', onClick: () => void send() },
+        { label: busy ? t('send.sending') : t('send.send'), primary: true, disabled: busy || draftChanged(failure) || error === 'inProgress' || error === 'unknownDelivery' || error === 'unknownMarked', onClick: () => void send() },
         ...print,
         { label: t('send.cancel'), onClick: onClose },
       ]}
       centered
     >
       <div className="o-send">
-        {printError != null && <ErrorState error={printError} />}
+        {printError != null && <ErrorState error={printError} reveal />}
         <p className="o-send__note">{t('send.intro')}</p>
         {proForma && <p className="o-send__note">{t('send.proformaNote')}</p>}
         {draftQuote && <p className="o-send__note">{t('send.draftNote')}</p>}
@@ -196,6 +223,7 @@ export function SendDocumentDialog({ kind, id, onClose, credit = false }: { kind
             {t('send.to')}
           </label>
           <input
+            ref={toField}
             id="send-to"
             className="o-send__input"
             type="email"
@@ -236,6 +264,7 @@ export function SendDocumentDialog({ kind, id, onClose, credit = false }: { kind
             {t('send.message')}
           </label>
           <textarea
+            ref={messageField}
             id="send-message"
             className="o-send__text"
             dir={dir}
@@ -283,9 +312,9 @@ export function SendDocumentDialog({ kind, id, onClose, credit = false }: { kind
             {text}
           </dd>
         </dl>
-        {failedKey && (
-          <p className="o-send__alert" role="alert">
-            {t(failedKey as 'send.errors.generic')}
+        {answerText && (
+          <p className="o-send__alert" role="alert" ref={answer}>
+            {answerText}
           </p>
         )}
         {busy && (

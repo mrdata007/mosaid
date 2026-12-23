@@ -8,7 +8,6 @@ import { useTranslation } from 'react-i18next';
 import { useApiClient, useOp } from '../../api/query';
 import { useMediaQuery } from '../../styles/useMediaQuery';
 import { Dialog } from '../dialog/Dialog';
-import { CaretDownIcon } from '../icons';
 import { DateInput } from '../form/DateInput';
 import { ErrorState, Loading } from '../states/states';
 import { activityTypeLabel } from './activity-type-label';
@@ -89,8 +88,8 @@ function ActivityForm({ record, types, members, meId, now, onClose, onSaved }: {
 
   const ready = !busy && f.typeId !== '' && f.assignee !== '' && f.due !== '';
   const others = [
-    { label: t('chatter.plan.scheduleDone'), disabled: !ready, onClick: () => void submit('done') },
-    { label: t('chatter.plan.doneNext'), disabled: !ready, onClick: () => void submit('next') },
+    { label: t('chatter.plan.scheduleDone'), saves: true, disabled: !ready, onClick: () => void submit('done') },
+    { label: t('chatter.plan.doneNext'), saves: true, disabled: !ready, onClick: () => void submit('next') },
   ];
   const schedule = { label: t('chatter.plan.schedule'), primary: true, disabled: !ready, onClick: () => void submit('close') };
   const cancel = { label: t('chatter.plan.cancel'), onClick: onClose };
@@ -118,7 +117,6 @@ function ActivityForm({ record, types, members, meId, now, onClose, onSaved }: {
                 </option>
               ))}
             </select>
-            <CaretDownIcon className="o-activity-form__caret" />
           </span>
           <label className="o-activity-form__label" htmlFor={`${id}-summary`}>
             {t('chatter.plan.summary')}
@@ -148,7 +146,6 @@ function ActivityForm({ record, types, members, meId, now, onClose, onSaved }: {
                 </option>
               ))}
             </select>
-            <CaretDownIcon className="o-activity-form__caret" />
           </span>
         </div>
         <textarea

@@ -35,9 +35,12 @@ import { isStockSiteScoped, movePath, stockSmartButtons, type StockProduct } fro
 import { batchLabel, batchTransferDraft, moveDraft, newTransferLine, saveBatchTransfer, saveMove, validateBatchTransfer, validateMove } from '../transferts';
 import { deliveryStoreAvailability, deliveryStoreOptions } from '../stock-by-store';
 import { lotBadge } from '../lots';
-import { receiptProblem, receiptRefusalText } from '../receipt-lots';
-import { i18n } from '../../../i18n';
+import { notOrderedRefusal, receiptProblem, receiptRefusalText } from '../receipt-lots';
+import { i18n, setLanguage } from '../../../i18n';
 import arInventaire from '../../../i18n/ar/inventaire.json';
+import arViews from '../../../i18n/ar/views.json';
+import frInventaire from '../../../i18n/fr/inventaire.json';
+import frViews from '../../../i18n/fr/views.json';
 
 const VIEWS: ViewRenderers = {
   list: (p) => <ListView {...p} />,
@@ -357,6 +360,60 @@ describe('receipts', () => {
     expect(await screen.findByRole('link', { name: /Bon de commande/ })).toHaveAttribute('href', expect.stringMatching(/^\/a\/achats\/bons\//));
     expect(screen.getByText('Dépôt principal')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Valider' })).toBeNull();
+  });
+
+  it.each([
+    ['fr', frInventaire, frViews, /^Le produit n'est pas celui de la commande : ligne 1 · .?Robinet mitigeur.? \(commandé : .?Carreau 60x60 gris.?\)\. Remettez le produit commandé, ou supprimez la ligne et ajoutez le produit reçu sur une nouvelle ligne\.$/],
+    ['ar', arInventaire, arViews, /^المنتج ليس هو المطلوب في الطلبية: السطر 1 · .?Robinet mitigeur.? \(المطلوب: .?Carreau 60x60 gris.?\)\. أعد المنتج المطلوب، أو احذف السطر وأضف المنتج المستلم في سطر جديد\.$/],
+  ] as const)('another product on a line of the order (%s): the line and the product ordered are named; the received product on its own line is saved', async (lang, words, views, reason) => {
+    await setLanguage(lang);
+    try {
+      const { user, calls } = renderAt(`/a/inventaire/receptions/${INV_RECEIPTS.draft}`);
+      const pick = async (row: number) => {
+        const product = screen.getByRole('combobox', { name: `${words.picking.lines.product} ${row}` });
+        await user.clear(product);
+        await user.type(product, 'Robinet');
+        await user.click(await screen.findByRole('option', { name: /Robinet mitigeur/ }));
+      };
+      const save = () => user.click(screen.getByRole('button', { name: views.form.save }));
+      await screen.findByRole('combobox', { name: `${words.picking.lines.product} 1` });
+      await pick(1);
+      await save();
+      const alert = await screen.findByRole('alert');
+      expect(alert.querySelector('.o-state__title')).toHaveTextContent(reason);
+      expect(alert).not.toHaveTextContent(words.errors.invalid_event);
+      expect(calls(receiptsUpdate.name)).toHaveLength(1);
+      // the way out the sentence gives: the line goes, the received product comes as its own line, outside the order
+      await user.click(screen.getByRole('button', { name: `${views.form.deleteLine} 1` }));
+      await user.click(screen.getByRole('button', { name: views.form.addLine }));
+      await pick(2);
+      await user.type(screen.getByRole('textbox', { name: `${words.picking.lines.qty} 2` }), '5');
+      await save();
+      await waitFor(() => expect(calls(receiptsUpdate.name)).toHaveLength(2));
+      const [refused, sent] = calls(receiptsUpdate.name).map((c) => c.input as OpInput<typeof receiptsUpdate>);
+      expect(sent!.clientEventId).not.toBe(refused!.clientEventId);
+      expect(sent!.lines).toEqual([
+        expect.objectContaining({ itemId: invItemId(4), poLineId: refused!.lines![1]!.poLineId }),
+        expect.objectContaining({ itemId: invItemId(3), qty: 5, poLineId: null }),
+      ]);
+      expect(await screen.findByText(views.form.saved)).toBeInTheDocument();
+      expect(screen.queryByRole('alert')).toBeNull();
+    } finally {
+      await setLanguage('fr');
+    }
+  });
+
+  it('notOrderedRefusal: null when no line explains the refusal (the write may already be there); a line the order names by its text, or not at all', () => {
+    const rec = demoReceipts()[0]!;
+    const draft = receiptDraft(rec).lines;
+    expect(notOrderedRefusal(rec, draft)).toBeNull();
+    expect(notOrderedRefusal(rec, [...draft, { poLineId: null, item: { value: invItemId(3), label: 'Robinet mitigeur' } }])).toBeNull();
+    const robinet = { value: invItemId(3), label: 'Robinet mitigeur' };
+    const both = notOrderedRefusal(rec, draft.map((l) => ({ ...l, item: robinet })));
+    expect(both).toMatchObject({ status: 400, code: 'invalid_event' });
+    expect(both!.text.replace(/[\u2068\u2069]/g, '')).toContain('ligne 1 · Robinet mitigeur (commandé : Carreau 60x60 gris), ligne 2 · Robinet mitigeur (commandé : Plinthe chêne)');
+    const unnamed = { lines: rec.lines.map((l) => ({ ...l, description: null, itemId: null })) };
+    expect(notOrderedRefusal(unnamed, [{ ...draft[0]!, item: robinet }])!.text.replace(/[\u2068\u2069]/g, '')).toContain(' : ligne 1 · Robinet mitigeur. Remettez');
   });
 
   it('a person without purchases.view is sent home from Réceptions', async () => {
@@ -834,7 +891,7 @@ describe('Transfert: the batch taken (N6)', () => {
     await user.selectOptions(screen.getByRole('combobox', { name: 'Emplacement de destination' }), locId(2));
     await user.type(screen.getByRole('textbox', { name: 'Quantité 1' }), '4');
     await user.selectOptions(await screen.findByRole('combobox', { name: 'Lot 1' }), 'LOT-B · exp. 30/06/2027 · 8');
-    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await user.click(screen.getByRole('button', { name: 'Transférer le stock' }));
     await waitFor(() => expect(calls(stockTransfer.name)).toHaveLength(1));
     expect(calls(stockTransfer.name)[0]!.input).toMatchObject({ batchId: lotRow(2, '', null, '0').batchId, qtyBase: 4 });
   });
@@ -1205,6 +1262,47 @@ describe('W3-D: multi-store BL, multi-line transfers, per-store stock, reorder o
     expect(screen.queryByRole('combobox', { name: "Emplacement d'origine" })).toBeNull();
   });
 
+  it('F18 (1604): a service on a draft BL is not said missing from the store; the goods still are', async () => {
+    const draft = demoDeliveries().find((n) => n.id === INV_DELIVERIES.draft)!;
+    const [goods, service] = draft.lines;
+    const stock = (qtyBase: string) => fixture(stockByLocation, [{ itemId: goods!.itemId, locationId: locId(1), locationName: 'Dépôt principal', locationKind: 'warehouse' as const, isDefault: true, active: true, qtyBase, valueCentimes: null, unitCostCentimes: null }]);
+    const note = { ...draft, lines: [goods!, { ...service!, isService: true }] };
+    renderAt(`/a/inventaire/livraisons/${INV_DELIVERIES.draft}`, { overrides: [fixture(deliveriesGet, note), stock(goods!.qty)] });
+    expect(await screen.findByText('Stock disponible dans cet emplacement.')).toBeInTheDocument();
+    cleanup();
+    renderAt(`/a/inventaire/livraisons/${INV_DELIVERIES.draft}`, { overrides: [fixture(deliveriesGet, note), stock('1.000')] });
+    expect(await screen.findByText('Stock insuffisant dans cet emplacement pour 1 article.')).toBeInTheDocument();
+  });
+
+  it('F19: a draft BL never offers to add or remove a line (its save only sends the store); saving the store works', async () => {
+    const { user, calls } = renderAt(`/a/inventaire/livraisons/${INV_DELIVERIES.draft}`);
+    const store = await screen.findByRole('combobox', { name: "Emplacement d'origine" });
+    expect(store).toBeEnabled();
+    const lines = await screen.findByRole('region', { name: 'Lignes du document' });
+    expect(within(lines).getAllByRole('row').length).toBeGreaterThan(1);
+    const lineButtons = () => screen.queryAllByRole('button', { name: /^(Supprimer la ligne|Ajouter un produit)/ }).map((b) => b.getAttribute('aria-label') ?? b.textContent);
+    expect(lineButtons()).toEqual([]);
+    await user.selectOptions(store, locId(2));
+    expect(lineButtons()).toEqual([]);
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls(deliveriesSetLocation.name)).toHaveLength(1));
+  });
+
+  it('F19: no inventory form offers to add or remove lines when none of their cells can be typed in', async () => {
+    // Such a form cannot save its lines: the trash and the add link would say "Enregistré" and change nothing.
+    const forms = new Map<string, unknown>();
+    const typed: string[] = [];
+    for (const { form } of Object.values((await INVENTAIRE.loadScreens?.()) ?? {})) {
+      if (!form?.lines) continue;
+      if (form.lines.columns.some((c: { set?: unknown }) => c.set)) typed.push(form.key);
+      else forms.set(form.key, form.lines.fixed ?? false);
+    }
+    expect([...forms].filter(([, fixed]) => fixed !== true)).toEqual([]);
+    expect([...forms.keys()]).toContain('inventaire.delivery.form');
+    // the inventory forms that do save typed lines keep their add link
+    expect(typed).toEqual(expect.arrayContaining(['inventaire.receipt.form', 'inventaire.transfer.form']));
+  });
+
   it('2. multi-line transfers: validateBatchTransfer & saveBatchTransfer (1 line -> stock.transfer, 20 lines -> stock.transfer_batch, replay-safe)', async () => {
     const empty = batchTransferDraft(null, () => 'seed-batch-v');
     expect(validateBatchTransfer(empty)).toEqual({ from: 'required', to: 'required', lines: 'noLines' });
@@ -1259,7 +1357,7 @@ describe('W3-D: multi-store BL, multi-line transfers, per-store stock, reorder o
       await user.click(await screen.findByRole('option', { name: picks[i]![1] }));
       await user.type(screen.getByRole('textbox', { name: `Quantité ${i + 1}` }), picks[i]![2]);
     }
-    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await user.click(screen.getByRole('button', { name: 'Transférer le stock' }));
     await screen.findByRole('heading', { level: 1, name: /3 lignes/ });
 
     // Navigate back to Interne list: multi-line row shows "3 articles" and blank qty/unit; legacy single-line row keeps item + qty + unit.

@@ -4,7 +4,7 @@
 // by line with projects.assign_run (decision 7). The Journal (projects.manage) pages with `before` = the last item
 // (rule 7); an amount is shown only when the server sends one. L9: a cost line and a journal row open their source
 // record when the web has a screen for it (documents/logic.ts recordPath) and the person may open it; else plain text.
-import { CostKind, projectsCostLines, projectsJournal, projectsSetCostKind, projectsSheet, z, type OpOutput } from '@erp/contract';
+import { CostKind, moroccoFormat, projectsCostLines, projectsJournal, projectsSetCostKind, projectsSheet, z, type OpOutput } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -45,7 +45,7 @@ export function journalPath(it: { recordType: string; recordId: string }, projec
   return recordPath(it.recordType, it.recordId);
 }
 
-/** Where a cost line's document opens (pure): the supplier bill, or the expense once the web has its screen; null for a switch adjustment line. */
+/** Where a cost line's document opens (pure): the supplier bill or the expense; null for a switch adjustment line. */
 export function costLinePath(l: { source: string; docId: string }): string | null {
   if (l.source === 'cost_basis_switch') return null;
   return recordPath(l.source === 'supplier_invoice_line' ? 'supplier_invoice' : l.source, l.docId);
@@ -271,7 +271,7 @@ function JournalPage({ projectId, before, last, onMore }: { projectId: string; b
 function JournalRow({ it, projectId }: { it: JournalItem; projectId: string }) {
   const { i18n: activeI18n } = useTranslation();
   const label = useLabel();
-  const when = new Intl.DateTimeFormat(activeI18n.language === 'ar' ? 'ar-MA' : 'fr-MA', { dateStyle: 'short', timeStyle: 'short', timeZone: 'Africa/Casablanca' }).format(new Date(it.at));
+  const when = moroccoFormat(activeI18n.language === 'ar' ? 'ar-MA' : 'fr-MA', { dateStyle: 'short', timeStyle: 'short' })(new Date(it.at));
   return (
     <li className="o-pj-journal__item" data-kind={it.kind}>
       <span className="o-pj-journal__when" dir="ltr">

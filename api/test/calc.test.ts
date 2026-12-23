@@ -64,7 +64,7 @@ beforeAll(async () => {
     await q(`INSERT INTO role_permissions (company_id, role_id, permission_code) VALUES ($1, $2, 'calc.use')`, [A.companyId, A.roleIds.production]);
     // HT documents for the bridge tests (the TTC case flips it back)
     await q('UPDATE companies SET prices_include_vat = false WHERE id = $1', [A.companyId]);
-    await q(`INSERT INTO units (company_id, code) VALUES ($1, 'kg'), ($1, 'm²')`, [A.companyId]);
+    await q(`INSERT INTO units (company_id, code) VALUES ($1, 'kg'), ($1, 'm²') ON CONFLICT (company_id, code) DO NOTHING`, [A.companyId]);
   });
   // WOOD has a stock value (CMUP 0.10 DH per piece); SCREW has none (« sans valeur »)
   await asOwner(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 100000, 1000000, 'test', NULL)::text AS id`, [cat.wood, cat.warehouse]);

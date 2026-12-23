@@ -5,7 +5,7 @@
 // supplier_payments.record, sales.manage (credit note), purchases.post (vendor bill).
 import { z } from 'zod';
 import { defineOp } from '../op.js';
-import { Decimal, Id, IdAnswer, Ok, PositiveQty } from './common.js';
+import { Decimal, Expected, Id, IdAnswer, Ok, PositiveQty, SavedDraft } from './common.js';
 import { InstrumentRejectionReasonCode } from './portfolio.js';
 import { IsoDate } from './sales.js';
 import { TaxCertificateChange } from './partners.js';
@@ -109,7 +109,7 @@ export const creditNotesReturnLots = defineOp({
 /** Confirm a vendor bill (stock in when it brings items: receiveLocationId). */
 export const billsConfirm = defineOp({
   name: 'bills.confirm',
-  input: z.strictObject({ clientEventId: Id, billId: Id, receiveLocationId: Id.nullable().default(null) }),
+  input: z.strictObject({ clientEventId: Id, billId: Id, receiveLocationId: Id.nullable().default(null), ...Expected }),
   output: IdAnswer,
 });
 
@@ -138,6 +138,7 @@ export const creditNotesPost = defineOp({
  * 1170 (P0-2): bounced / cancelled on a supplier cheque / LCN already handed over (issued paper 'given', payment
  * recorded, deposited or cleared) -> 409 issued_paper_managed: its outcome is recorded in the cheque module (issued
  * outcome) or by the bank-statement bounce.
+ * 1607: cancelled while matched to a bank statement line -> 409 bank_matched (undo that match first); bounced stays allowed.
  */
 const PaymentStatus = z.strictObject({
   clientEventId: Id,
@@ -384,7 +385,8 @@ export const billsPropose = defineOp({
  * given replaces the value (null clears it), an absent one is kept; lines null keeps them, an array
  * replaces them (strict: a bad value raises: not_found, invalid_quantity, invalid_amount,
  * invalid_rate, invalid_event). Confirmed / rejected -> already_decided. The status is recomputed.
- * An edit after the Checker's approval of a bill without a file needs a new check.
+ * An edit after the Checker's approval of a bill without a file needs a new check. clientEventId (1608, optional): a
+ * repeat is answered, not done twice.
  */
 export const billsUpdate = defineOp({
   name: 'bills.update',
@@ -404,10 +406,12 @@ export const billsUpdate = defineOp({
     lines: z.array(BillLine).max(200).nullable().default(null),
     /** Link existing credit-note lines to lines of the corrected bill without replacing any line. */
     originalLineLinks: z.array(z.strictObject({ lineId: Id, originalLineId: Id.nullable() })).max(200).optional(),
+    clientEventId: Id.optional(),
+    ...Expected,
   }).refine((v) => v.originalLineLinks === undefined || (v.lines === null && Object.keys(v.header).length === 0), {
     message: 'originalLineLinks: send links without header or line replacements',
   }),
-  output: Ok,
+  output: SavedDraft,
 });
 
 /**
@@ -487,7 +491,8 @@ export const expensesGet = defineOp({
 
 /**
  * Confirm a proposed / needs_check expense (expenses.confirm, PIN). `fields` replaces what the photo
- * read (only the keys sent): the database (app.confirm_expense, 0034) numbers it and, paid from a cash
+ * read (only the keys sent; `vatRateBp: null` = the rate is not known, for example once the total or the VAT was
+ * corrected; the VAT declaration leaves out an expense without a rate): the database (app.confirm_expense, 0034) numbers it and, paid from a cash
  * box, takes the cash. Replay with the same clientEventId + content -> the same expense id, nothing
  * done twice; other content -> invalid_event. Errors: invalid_amount, invalid_rate, invalid_date,
  * not_found, already_decided (not proposed), project_closed, expense_category_account_required if
@@ -502,7 +507,7 @@ export const expensesConfirm = defineOp({
       .strictObject({
         totalCentimes: z.number().int().min(1).max(1_000_000_000_000).optional(),
         vatCentimes: Centimes.optional(),
-        vatRateBp: z.number().int().min(0).max(10000).optional(),
+        vatRateBp: z.number().int().min(0).max(10000).nullable().optional(),
         expenseDate: IsoDate.optional(),
         categoryId: Id.nullable().optional(),
         supplierId: Id.nullable().optional(),
@@ -524,12 +529,36 @@ export const expensesReject = defineOp({
   output: Ok,
 });
 
-/** Cancel a confirmed expense with a reason (expenses.confirm, PIN): the cash goes back. Replay-safe. Not confirmed -> invalid_transition. */
+/** Cancel a confirmed expense with a reason (expenses.confirm, PIN): the cash goes back. Replay-safe. Not confirmed -> invalid_transition; matched to a bank statement line -> bank_matched (1607). */
 export const expensesCancel = defineOp({
   name: 'expenses.cancel',
   input: z.strictObject({ clientEventId: Id, expenseId: Id, reason: z.string().trim().min(1).max(300) }),
   output: IdAnswer,
   stepUp: true,
+});
+
+/**
+ * expenses.view (1595). The active expense categories by name, for the confirm dialog. `accounting` = the books are on:
+ * expenses.confirm then refuses a category without an account (expense_category_account_required); `hasAccount` says
+ * whether this one is linked, never to which account (that stays behind ledger.view).
+ */
+export const expensesCategories = defineOp({
+  name: 'expenses.categories',
+  input: z.strictObject({}),
+  output: z.strictObject({
+    accounting: z.boolean(),
+    categories: z.array(z.strictObject({ id: Id, name: z.string(), hasAccount: z.boolean() })),
+  }),
+});
+
+/**
+ * expenses.confirm (1595), no PIN (it moves nothing). A category by its name; the same name again answers the same
+ * category, so no clientEventId. Linking it to an account stays ledger.rule_save (ledger.setup, PIN).
+ */
+export const expensesCreateCategory = defineOp({
+  name: 'expenses.create_category',
+  input: z.strictObject({ name: z.string().trim().min(1).max(80) }),
+  output: IdAnswer,
 });
 
 /**
@@ -692,6 +721,8 @@ export const MONEY_OPS = [
   expensesConfirm,
   expensesReject,
   expensesCancel,
+  expensesCategories,
+  expensesCreateCategory,
   cashMove,
   cashCount,
   cashBankBalanceSet,

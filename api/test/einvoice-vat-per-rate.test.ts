@@ -180,18 +180,18 @@ describe('W3-A4 UBL BR-CO-17 per-rate VAT', () => {
     const cn1 = (await t.asUser(owner, (q) =>
       q<{ v: string }>('SELECT app.create_credit_note($1, $2::jsonb)::text AS v', [inv, json([{ invoice_line_id: ils[0]!.id, qty: 1 }])]),
     ))[0]!.v;
-    await t.asUser(owner, (q) => q('SELECT app.post_credit_note($1)', [cn1]));
+    await t.asUser(owner, (q) => q('SELECT app.post_credit_note_once(gen_random_uuid(), $1)', [cn1]));
 
     // Second partial credit note for line 2 alone: cumulative 2004 -> VAT 401 -> carries 201 (1 centime above round(1002 x 20%) = 200!)
     const cn2 = (await t.asUser(owner, (q) =>
       q<{ v: string }>('SELECT app.create_credit_note($1, $2::jsonb)::text AS v', [inv, json([{ invoice_line_id: ils[1]!.id, qty: 1 }])]),
     ))[0]!.v;
-    await t.asUser(owner, (q) => q('SELECT app.post_credit_note($1)', [cn2]));
+    await t.asUser(owner, (q) => q('SELECT app.post_credit_note_once(gen_random_uuid(), $1)', [cn2]));
 
     const cn3 = (await t.asUser(owner, (q) =>
       q<{ v: string }>('SELECT app.create_credit_note($1, $2::jsonb)::text AS v', [inv, json([{ invoice_line_id: ils[2]!.id, qty: 1 }])]),
     ))[0]!.v;
-    await t.asUser(owner, (q) => q('SELECT app.post_credit_note($1)', [cn3]));
+    await t.asUser(owner, (q) => q('SELECT app.post_credit_note_once(gen_random_uuid(), $1)', [cn3]));
 
     const r1 = await ubl(HT, cn1);
     expect(r1.statusCode).toBe(200);

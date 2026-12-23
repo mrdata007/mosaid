@@ -37,6 +37,7 @@ function transferList(o: { key: string; implicit: 'internal' | 'to_damaged'; rea
     op: transfersList,
     key: o.key,
     phoneOrder: ['product', 'qty', 'reason', 'from', 'to', 'date', 'status'],
+    phoneCompact: true,
     rowId: (r: Transfer) => r.id,
     columns: [
       { id: 'date', labelKey: k('columns.date'), widget: 'date', value: (r) => r.occurredAt, sort: 'date', width: 150 },
@@ -584,6 +585,7 @@ export function transferScan(lines: TransferLineDraft[], hit: ScanHit, qty: numb
 
 export const TRANSFER_FORM: FormDef<Transfer, BatchTransferDraft, TransferLineDraft> = {
   key: 'inventaire.transfer.form',
+  createLabelKey: k('save'),
   editNeeds: ['stock.post'],
   useRecord: useTransfer,
   recordId: (r) => r.id,
@@ -675,6 +677,7 @@ export const TRANSFER_FORM: FormDef<Transfer, BatchTransferDraft, TransferLineDr
         id: 'product',
         labelKey: k('columns.product'),
         widget: 'many2one',
+        wrap: true,
         required: true,
         source: itemSource,
         get: (l) => l.item,

@@ -51,6 +51,12 @@ x-hardening: &hardening
 services:
   db:
     image: *image_postgres
+    # JIT off for every session. The planner counts 1 000 rows for a set-returning app.* function that returns one
+    # (order_deposit_totals), so its cost estimate is huge, grows with the number of invoices, and PostgreSQL compiled ~300
+    # functions to open ONE sales order (4 to 17 s; 0.2 s without). Set here and not in a migration: ALTER DATABASE / ALTER
+    # ROLE settings are not in our pg_dump backups, so a restored server would have JIT back on with the migration marked
+    # as applied. Checked after each deploy by `deploy/mosaid.sh smoke`.
+    command: ["postgres", "-c", "jit=off"]
     restart: unless-stopped
     <<: *hardening
     # The postgres entrypoint starts as root, fixes the data folder owner, then drops to `postgres`.
@@ -533,8 +539,7 @@ services:
     cpus: 1
     pids_limit: 100
     networks: [backend]
-    depends_on:
-      db: { condition: service_healthy }
+    # no depends_on: see `ops`
     restart: "no"
 
   # Optional ClamAV daemon for WhatsApp and public inbox malware scanning (`COMPOSE_PROFILES=clamav`).
@@ -593,8 +598,7 @@ services:
     cpus: 1
     pids_limit: 100
     networks: [backend, egress]
-    depends_on:
-      db: { condition: service_healthy }
+    # no depends_on: see `ops`
     restart: "no"
 
   ops:
@@ -703,8 +707,10 @@ services:
     # egress: its own outbound network (the backup box, the alert webhook), NOT the `edge` network
     # Caddy publishes on. It must reach the internet, so it cannot be internal-only.
     networks: [backend, egress]
-    depends_on:
-      db: { condition: service_healthy }
+    # NO depends_on, here and in every service that a timer runs as a one-off: `compose run` also REPLACES a dependency whose
+    # settings changed. Once a new version is unpacked, the next timer (one runs every minute) would replace db before
+    # install.sh does, with Docker's own stop time (a few seconds, then SIGKILL). Only `ensure_roles` in mosaid.sh replaces
+    # db; the jobs wait for it (`wait_db` there).
     restart: "no"
 
 networks:

@@ -12,6 +12,7 @@ import { purchaseOrdersGet, purchaseOrdersRemaining, receiptsCancel, receiptsDra
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
+import { expectedOf } from '../../api/draft-revision';
 import { ApiFailure } from '../../api/errors';
 import { useApiClient, useOp } from '../../api/query';
 import { i18n } from '../../i18n';
@@ -445,7 +446,7 @@ export function CancelReceiptDialog({ rec, onClose }: { rec: Receipt; onClose: (
       title={label(k('cancel.title'))}
       onClose={onClose}
       buttons={[
-        { label: label(k('cancel.confirm')), primary: true, disabled: busy, onClick: () => void submit() },
+        { label: label(k('cancel.confirm')), destructive: true, disabled: busy, onClick: () => void submit() },
         { label: label(k('receive.cancel')), onClick: onClose },
       ]}
     >
@@ -562,7 +563,7 @@ const POST_ERRORS = {
 
 /** receipts.post of the sheet; `yes` = the person's yes to an over-receipt (0732 confirmOver). One event per receipt. */
 const postReceipt = (c: ApiClient, r: Receipt, yes: boolean) =>
-  checkedReceiptPost(c, r.id, (confirmOver) => withEvent(`receipt-post:${r.id}`, (clientEventId) => c.callOp(receiptsPost, { clientEventId, receiptId: r.id, confirmOver })), yes);
+  checkedReceiptPost(c, r.id, (confirmOver) => withEvent(`receipt-post:${r.id}`, (clientEventId) => c.callOp(receiptsPost, { clientEventId, receiptId: r.id, confirmOver, ...expectedOf(r) })), yes);
 
 /** 0732 (GA-03): "Recevoir quand même", the over-receipt question's second button: the same Valider with the yes. */
 export const postOverAction: FormAction<Receipt> = {
@@ -589,7 +590,7 @@ export const postReceiptAction = ra('post', {
   errorDialogs: { over_receipt_unconfirmed: overReceiptDialog(postOverAction) },
   run: (c, r) => postReceipt(c, r, false),
 });
-const cancelReceiptAction = ra('cancel', { needs: ['purchases.post'], dialog: CancelReceiptDialog });
+const cancelReceiptAction = ra('cancel', { destructive: true, needs: ['purchases.post'], dialog: CancelReceiptDialog });
 
 export function receiptActions(r: Receipt | null): FormAction<Receipt>[] {
   if (!r) return [];

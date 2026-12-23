@@ -44,6 +44,7 @@ describe('record map (L12 / B7)', () => {
     ['employee', '/a/employes/employes'],
     ['tender', '/a/marches/appels-offres'],
     ['guarantee', '/a/marches/cautions'],
+    ['public_contract', '/a/marches/contrats'],
     ['supplier_payment', '/a/comptabilite/paiements-fournisseurs'],
     ['payment', '/a/comptabilite/paiements'],
     ['quote', '/a/ventes/devis'],
@@ -52,8 +53,12 @@ describe('record map (L12 / B7)', () => {
     expect(drivePath(type, 'r 1')).toBe(`${base}/r%201`);
   });
 
-  it('expense has no screen yet; an unknown type neither', () => {
-    expect(recordPath('expense', 'e1')).toBeNull();
+  it('an expense opens alone in Mosaid Finance › Dépenses (1595), for who sees that page; an unknown type has no screen', () => {
+    expect(recordPath('expense', 'e 1')).toBe('/a/finance/depenses?id=e%201');
+    const g = (codes: string[]) => new Set(codes);
+    expect(grantedRecordPath(APPS, g(['expenses.view', 'finance:enabled']), 'expense', 'e1')).toBe('/a/finance/depenses?id=e1');
+    expect(grantedRecordPath(APPS, g(['expenses.view']), 'expense', 'e1')).toBeNull();
+    expect(grantedRecordPath(APPS, g(['finance:enabled', 'finance:cash']), 'expense', 'e1')).toBeNull();
     expect(recordPath('nope', 'e1')).toBeNull();
     expect(recordPath('toString', 'e1')).toBeNull();
   });
@@ -73,6 +78,10 @@ describe('record map (L12 / B7)', () => {
     expect(grantedRecordPath(APPS, g(['partners.view', 'purchases.view']), 'supplier', 's')).toBe('/a/comptabilite/fournisseurs/s');
     expect(grantedRecordPath(APPS, g([]), 'tender', 't')).toBeNull();
     expect(grantedRecordPath(APPS, g(['tenders.view']), 'tender', 't')).toBe('/a/marches/appels-offres/t');
+    // Contrats sits in Marchés (tenders.view) and needs contracts.view
+    expect(grantedRecordPath(APPS, g(['tenders.view']), 'public_contract', 'k')).toBeNull();
+    expect(grantedRecordPath(APPS, g(['contracts.view']), 'public_contract', 'k')).toBeNull();
+    expect(grantedRecordPath(APPS, g(['tenders.view', 'contracts.view']), 'public_contract', 'k')).toBe('/a/marches/contrats/k');
     expect(grantedRecordPath(APPS, g(['employees.view']), 'employee', 'e')).toBe('/a/employes/employes/e');
   });
 });

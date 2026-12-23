@@ -81,7 +81,7 @@ describe('#151 credit note return store after BL returns and earlier credit note
     const cn = await val<string>(L.as('office'), 'SELECT app.create_credit_note_once($1, $2, $3::jsonb, NULL, $4::jsonb)::text AS v', [
       uuid(), inv, JSON.stringify([{ invoice_line_id: line, qty, return_to: 'stock' }]), '[]',
     ]);
-    await t.asUser(L.as('office'), (q) => q('SELECT app.post_credit_note($1)', [cn]));
+    await t.asUser(L.as('office'), (q) => q('SELECT app.post_credit_note_once(gen_random_uuid(), $1)', [cn]));
     return admin<{ loc: string; q: string }>(
       `SELECT m.location_id::text AS loc, m.qty_base::text AS q FROM stock_movements m JOIN invoice_lines l ON l.id = m.source_id
         WHERE m.source_type = 'invoice_line' AND m.movement_type = 'customer_return' AND l.invoice_id = $1`, [cn]);
@@ -188,7 +188,7 @@ describe('#151 credit note return store after BL returns and earlier credit note
     const cn = await val<string>(L.as('office'), 'SELECT app.create_credit_note_once($1, $2, $3::jsonb, NULL, $4::jsonb)::text AS v', [
       uuid(), inv, JSON.stringify([{ invoice_line_id: line, qty: 5, return_to: 'stock' }]), '[]',
     ]);
-    await t.asUser(L.as('office'), (q) => q('SELECT app.post_credit_note($1)', [cn]));
+    await t.asUser(L.as('office'), (q) => q('SELECT app.post_credit_note_once(gen_random_uuid(), $1)', [cn]));
     expect(await admin<{ loc: string; b: string; q: string }>(
       `SELECT m.location_id::text AS loc, m.batch_id::text AS b, m.qty_base::text AS q FROM stock_movements m JOIN invoice_lines l ON l.id = m.source_id
         WHERE m.source_type = 'invoice_line' AND m.movement_type = 'customer_return' AND l.invoice_id = $1`, [cn])).toEqual([{ loc: L.cat.warehouse, b: lot, q: '5.000' }]);
@@ -258,7 +258,7 @@ describe('#153 credit_notes.create replay: the lots are in the fingerprint', () 
     expect(await lotOf(cn)).toBe(lotA);
     expect(await create(e, inv, lns, [{ invoice_line_id: line, batch_id: lotA }])).toBe(cn);
     expect(await creditNotesOf(inv)).toBe(1);
-    await t.asUser(L.as('office'), (q) => q('SELECT app.post_credit_note($1)', [cn]));
+    await t.asUser(L.as('office'), (q) => q('SELECT app.post_credit_note_once(gen_random_uuid(), $1)', [cn]));
     expect(await create(e, inv, lns, [{ invoice_line_id: line, batch_id: lotA }])).toBe(cn);
     expect(await lotOf(cn)).toBe(lotA);
     // no lots: [] and null are the same request
@@ -277,7 +277,7 @@ describe('#153 credit_notes.create replay: the lots are in the fingerprint', () 
     expect(await lotOf(cn)).toBe(lotA);
     expect(await creditNotesOf(inv)).toBe(1);
     // the draft posts into the lot of the first request
-    await t.asUser(L.as('office'), (q) => q('SELECT app.post_credit_note($1)', [cn]));
+    await t.asUser(L.as('office'), (q) => q('SELECT app.post_credit_note_once(gen_random_uuid(), $1)', [cn]));
     expect((await admin<{ b: string }>(
       `SELECT m.batch_id::text AS b FROM stock_movements m JOIN invoice_lines l ON l.id = m.source_id
         WHERE m.source_type = 'invoice_line' AND m.movement_type = 'customer_return' AND l.invoice_id = $1`, [cn]))).toEqual([{ b: lotA }]);

@@ -143,6 +143,18 @@ describe('a company\'s chart', () => {
       '1189_cheque_extras_with_bank_link.sql',
       // 1320 (PIN reduction) restates 1165 functions (post_cash_movement, record_supplier_payment_once, confirm_expense, ...)
       '1320_pin_reduction.sql',
+      // 1593 revokes the 1165 bodies (record_supplier_payment, 10 arguments) behind the 1320 PIN gates: applied after them.
+      '1593_pin_gated_money_bodies.sql',
+      // 1596 (issued cheques) reads payments.bank_account_id, a column of 1165.
+      '1596_issued_cheques_one_count.sql',
+      // 1601 (customer refunds) patches 1320's app.pin_threshold: applied after it.
+      '1601_customer_refunds.sql',
+      // 1604 (services are not stock) restates app._credit_rows with the lines of 1601: applied after it.
+      '1604_service_items_not_stock.sql',
+      // 1606 (settings of a used product) restates app._is_service_item of 1604: applied after it.
+      '1606_item_settings_with_history.sql',
+      // 1607 puts its guard on 1601's customer_refunds.
+      '1607_cancel_matched_guard.sql',
     ];
     let previous: TestDb | undefined;
     try {
@@ -212,7 +224,7 @@ describe('a company\'s chart', () => {
       for (const next of holdBack) {
         copyFileSync(join(MIGRATIONS_DIR, next), join(dir, next));
       }
-      expect(await migrate(upgrade.db, dir)).toEqual(['1165', '1166', '1180', '1181', '1182', '1189', '1320']);
+      expect(await migrate(upgrade.db, dir)).toEqual(['1165', '1166', '1180', '1181', '1182', '1189', '1320', '1593', '1596', '1601', '1604', '1606', '1607']);
       expect(await historical()).toEqual(historicalBefore);
     } finally {
       await previous?.db.close();

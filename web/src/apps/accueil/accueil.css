@@ -691,8 +691,22 @@ a.o-home-stat__link:hover .o-home-stat__label { color: var(--mo-text); text-deco
   .o-home__late .o-bureau-due { grid-column: 1 / -1; text-align: start; }
   .o-home__late .o-btn { grid-column: 1 / -1; justify-content: center; }
 
-  /* Raccourcis: one scrolling row, never wrapped */
-  .o-home__pills { position: relative; display: flex; contain: inline-size; overflow-x: auto; padding-block-end: var(--mo-s-2); scroll-snap-type: x proximity; }
+  /* Raccourcis: one scrolling row, never wrapped; P6: fade hint on inline-end edge in both LTR and RTL */
+  .o-home__pills {
+    position: relative;
+    display: flex;
+    contain: inline-size;
+    overflow-x: auto;
+    padding-block-end: var(--mo-s-2);
+    padding-inline-end: var(--mo-s-8);
+    scroll-snap-type: x proximity;
+    -webkit-mask-image: linear-gradient(to right, #000 84%, transparent);
+    mask-image: linear-gradient(to right, #000 84%, transparent);
+  }
+  [dir='rtl'] .o-home__pills {
+    -webkit-mask-image: linear-gradient(to left, #000 84%, transparent);
+    mask-image: linear-gradient(to left, #000 84%, transparent);
+  }
   .o-home__pills > * { flex: none; scroll-snap-align: start; }
   .o-home-pill { white-space: nowrap; }
 

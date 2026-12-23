@@ -6,12 +6,18 @@ import { creditNotesCreate, creditNotesReturnLots, invoicesCreate, invoicesGet, 
 import { act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createClient } from '../../../api/client';
 import { createQueryClient } from '../../../api/query';
 import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
 import { SessionGate } from '../../../auth/SessionGate';
-import '../../../i18n';
+import { setLanguage } from '../../../i18n';
+import arCompta from '../../../i18n/ar/compta.json';
+import arVentes from '../../../i18n/ar/ventes.json';
+import arViews from '../../../i18n/ar/views.json';
+import frCompta from '../../../i18n/fr/compta.json';
+import frVentes from '../../../i18n/fr/ventes.json';
+import frViews from '../../../i18n/fr/views.json';
 import { appRoutes } from '../../../router';
 import { ShellConfigProvider, type ViewRenderers } from '../../../shell/context';
 import { FormView } from '../../../views/form/FormView';
@@ -36,6 +42,10 @@ const VIEWS: ViewRenderers = {
 };
 
 const ALL = ['sales.view', 'sales.manage', 'sales.post', 'payments.view'];
+
+afterEach(async () => {
+  await setLanguage('fr', document, '');
+});
 
 function servers(opts: { invoicing?: InvoicingOptions; first?: FixtureEntry[] } = {}) {
   const orders = ordersState();
@@ -466,7 +476,7 @@ describe('V5 screens', () => {
     expect(screen.queryByRole('columnheader', { name: 'Prix catalogue' })).toBeNull();
     const heads = screen.getAllByRole('columnheader').map((h) => h.textContent?.trim());
     expect(heads.indexOf('Prix avant remise')).toBeLessThan(heads.indexOf('Rem. %'));
-    expect(heads.indexOf('Rem. %')).toBeLessThan(heads.indexOf('Prix'));
+    expect(heads.indexOf('Rem. %')).toBeLessThan(heads.indexOf('Prix HT'));
     const row = screen.getByRole('textbox', { name: 'Prix 1' }).closest('tr')!;
     expect(screen.getByRole('textbox', { name: 'Prix 1' })).toHaveValue('30,00');
     expect(within(row).getByText('33,33')).toBeInTheDocument();
@@ -515,7 +525,7 @@ describe('V5 screens', () => {
     await user.click(save);
     await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Justifier la TVA à 0 %' })).toBeNull());
     expect(calls('invoices.update').map((call) => call.input)).toEqual([
-      { invoiceId: invoice.id, vatExemptions: [{ lineId: zeroLine.lineId, ...(treatment === '92' ? { article: '92' } : { outOfScope: true }), reference: 'REF-EXPORT-TEST' }] },
+      { invoiceId: invoice.id, vatExemptions: [{ lineId: zeroLine.lineId, ...(treatment === '92' ? { article: '92' } : { outOfScope: true }), reference: 'REF-EXPORT-TEST' }], clientEventId: expect.any(String) },
     ]);
     await user.click(screen.getByRole('button', { name: 'Confirmer' }));
     await confirmSheet(user);
@@ -592,9 +602,41 @@ describe('V5 screens', () => {
     const dlg = within(screen.getByRole('dialog'));
     expect(await dlg.findByText(new RegExp(text))).toBeVisible();
     expect(dlg.getByRole('link')).toHaveAttribute('href', expect.stringContaining(original.id));
-    expect(calls('invoices.get').map((c) => c.input)).toEqual([{ invoiceId: note.id }, { invoiceId: original.id }]);
+    expect(calls('invoices.get').map((c) => c.input)).toEqual([{ invoiceId: note.id, withRevision: true }, { invoiceId: original.id }]);
     expect(dlg.queryAllByRole('button', { name: 'Enregistrer un paiement' })).toHaveLength(openCentimes > 0 ? 1 : 0);
+    // the way to use the credit on another invoice is said only when there is one
+    expect(dlg.queryAllByRole('listitem')).toHaveLength(creditCentimes > 0 ? 3 : 0);
     expect(calls('payments.record')).toHaveLength(0);
+  });
+
+  // The steps themselves run on the database in db/test/document-open-and-money-once.test.ts; here: each button and menu
+  // the text sends to is written as it is on the screen, in both languages.
+  it.each([
+    ['fr', frViews, frVentes, frCompta],
+    ['ar', arViews, arVentes, arCompta],
+  ] as const)('a credit owed to the customer: how to use it on another invoice, with the names of the real buttons (%s)', async (lang, views, ventes, compta) => {
+    await setLanguage(lang, document, '');
+    const original = { ...demoInvoice('posted', demoOrder('invoiced')), paymentState: 'paid' as const, openCentimes: 0, creditCentimes: 10000 };
+    const note = { ...original, id: ids(1)[0]!, kind: 'credit_note' as const, displayNumber: 'AV-2026-0009',
+      corrects: { invoiceId: original.id, displayNumber: original.displayNumber, invoiceDate: original.invoiceDate },
+      openCentimes: null, paymentState: null, creditCentimes: null };
+    const { user } = renderAt(`/a/comptabilite/avoirs/${note.id}`, {
+      permissions: [...ALL, 'payments.record'],
+      first: [fixture(invoicesGet, note), fixture(invoicesGet, original)],
+    });
+    await user.click(await screen.findByRole('button', { name: ventes.factureForm.actions.payment }));
+    const dlg = within(screen.getByRole('dialog'));
+    const steps = (await dlg.findAllByRole('listitem')).map((li) => li.textContent);
+    expect(steps).toHaveLength(3);
+    // 1. the invoice's Actions menu
+    expect(steps[0]).toContain(views.actions);
+    expect(steps[0]).toContain(ventes.factureForm.gear.release);
+    // 2. the payment, by the menu
+    expect(steps[1]).toContain(compta.app);
+    expect(steps[1]).toContain(compta.menu['clients-menu']);
+    expect(steps[1]).toContain(compta.menu.paiements);
+    // 3. what the old invoice still owes, then the other invoice
+    expect(steps[2]!.split(compta.paiements.actions.allocate)).toHaveLength(3);
   });
 
   it('N3: a credit note by line: a lower quantity, a skipped line, goods back to stock; nothing sent when it is not valid', async () => {
@@ -613,6 +655,26 @@ describe('V5 screens', () => {
     // a text line (no item) never carries a stock return
     const textLine = { ...l1!, itemId: null };
     expect(creditPlan({ ...inv, lines: [textLine] }, { [textLine.lineId]: { qty: '1', returnTo: 'stock' } })).toEqual({ lines: [{ invoiceLineId: textLine.lineId, qty: 1 }] });
+    // F18 (1604): neither does a service
+    const service = { ...l1!, isService: true };
+    expect(creditPlan({ ...inv, lines: [service] }, { [service.lineId]: { qty: '1', returnTo: 'stock' } })).toEqual({ lines: [{ invoiceLineId: service.lineId, qty: 1 }] });
+  });
+
+  it('F18: the credit note asks no return place for a service, only for the goods', async () => {
+    const { user, inv, calls } = renderAt(`/a/ventes/factures/${FORM_INVOICES.posted}`, { invoicing: { live: true } });
+    const rec = inv.invoices.get(FORM_INVOICES.posted)!;
+    const [goods, service] = rec.lines;
+    rec.lines = rec.lines.map((l) => (l.lineId === service!.lineId ? { ...l, isService: true } : l));
+    await user.click(await screen.findByRole('button', { name: 'Avoir' }));
+    const dlg = screen.getByRole('dialog', { name: 'Avoir' });
+    expect(within(dlg).getAllByRole('textbox', { name: /Quantité à créditer/ })).toHaveLength(rec.lines.length);
+    const places = within(dlg).getAllByRole('combobox', { name: /Retour en stock/ });
+    expect(places.map((x) => x.getAttribute('aria-label'))).toEqual([expect.stringContaining(goods!.description)]);
+    await user.selectOptions(places[0]!, 'stock');
+    await user.click(within(dlg).getByRole('button', { name: 'Extourner' }));
+    await waitFor(() => expect(calls('credit_notes.create')).toHaveLength(1));
+    const sent = calls('credit_notes.create')[0]!.input as { lines: { invoiceLineId: string; returnTo?: string }[] };
+    expect(sent.lines.map((l) => [l.invoiceLineId, l.returnTo])).toEqual([[goods!.lineId, 'stock'], [service!.lineId, undefined]]);
   });
 
   it('N3: the dialog sends the lowered quantity and the stock return; a wrong quantity is said and nothing is sent', async () => {

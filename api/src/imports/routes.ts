@@ -191,6 +191,7 @@ export function registerImportRoutes(app: FastifyInstance, deps: ImportRouteDeps
           preferSheet: q.data.sheet,
           headerRow: q.data.headerRow,
           headerFields: target.meta.fields.map((f) => ({ key: f.key, aliases: [f.labelFr, ...(f.labelAr ? [f.labelAr] : []), ...f.aliases] })),
+          ownFiles: true,
         });
       } catch (e) {
         if (!(e instanceof ImportFileError)) throw e;

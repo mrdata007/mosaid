@@ -2,6 +2,7 @@ import {
   FileUploadAnswer,
   instrumentBooksGet,
   instrumentsRejectionReasons,
+  isIssuedPaper,
   issuedBankLineCandidates,
   issuedGet,
   issuedLinkBankLine,
@@ -21,6 +22,7 @@ import { useSession } from '../../auth/session';
 import { withStepUp } from '../../auth/step-up';
 import { i18n } from '../../i18n';
 import { Money } from '../../i18n/Money';
+import { badDateIn } from '../../lib/bad-date';
 import { useLabel, usePermissions } from '../../shell/context';
 import { DateInput } from '../../views/form/DateInput';
 import { FilePicker } from '../../views/form/FilePicker';
@@ -46,7 +48,7 @@ export function LiveChequePrint({ bookId, kind, profile }: { bookId: string; kin
   const [open, setOpen] = useState(false), [selected, setSelected] = useState('');
   const papers = useOp(issuedList, {}, { enabled: open });
   const book = useOp(instrumentBooksGet, { id: bookId }, { enabled: open && !!bookId });
-  const choices = papers.data?.filter(p => p.bookId === bookId) ?? [];
+  const choices = papers.data?.filter(isIssuedPaper).filter(p => p.bookId === bookId) ?? [];
   const paper = choices.find(p => p.id === selected) ?? choices[0];
   const history = useQuery({ queryKey: ['issued.print-history', paper?.id], enabled: open && !!paper, retry: false,
     queryFn: () => client.route(() => session.transport.post(prefix + 'history', { id: paper!.id }), PrintHistory) });
@@ -286,7 +288,7 @@ export function LiveChequePrint({ bookId, kind, profile }: { bookId: string; kin
                     ? reasonCode === 'autre' && !reason.trim()
                     : !reason.trim()))
             }
-            onClick={() => void run(settle)}
+            onClick={(e) => { if (!badDateIn(e.currentTarget.closest('fieldset'))) void run(settle); }}
           >{label(labelKey('saveOutcome'))}</button>
         </>}
         {isGiven && (linkedLineId || canSearchBankLines) && (

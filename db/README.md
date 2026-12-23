@@ -100,6 +100,7 @@ PGlite has one connection, so true concurrency (numbering race, cost-basis race)
 | `delivery_return_create`, `delivery_return_post`, `delivery_return_cancel` | 0168 |
 | `customer_open_item` (`app.add_customer_open_item_once`), `supplier_open_item` (`app.add_supplier_open_item_once`); result = the opening invoice / bill id | 0199 (imports T4) |
 | `quote_create` (`app.create_quote_once`; quotes.create with a clientEventId, used by the connector quote draft) | 0223 |
+| `quote_update`, `invoice_update`, `bill_update` (`app.save_quote_draft`, `app.save_invoice_draft`, `app.save_bill_draft`; only with a clientEventId) | 1608 |
 | `cost_basis_set` (`app.set_company_cost_basis_once`; result = the company id) | 0727 (GA-01 phase 1, the owner question "Votre société récupère-t-elle la TVA sur ses achats ?") |
 | `payment_propose` (`app.propose_customer_payment_once`; result = the proposal id). The confirm (`app.confirm_customer_payment_proposal_once`) reuses its event id for `customer_payment` (the payment it records) | 1300 |
 | `cost_basis_switch` (`app.switch_cost_basis_to_ht_once`; result = the switch id) | 0728 (W3-A5, GA-01 phase 2: controlled TTC → HT switch with per-item justification report) |
@@ -396,6 +397,7 @@ The per-migration rows are in "Migrations so far" above; this section is the map
 | `cash_movements` | INSERT of kinds opening, to_bank, from_bank, count_adjustment | `move` | `_ledger_lines_cash_movement` / `_ledger_from_cash_movement` |
 | `stock_movements` | INSERT with a value (not transfer legs, not `to_damaged`); in `monthly` mode it only marks `monthly_stock`, the entry is written at month lock | `move` | `_ledger_lines_stock_movement` / `_ledger_from_stock_movement` |
 | `ledger_vat_withholdings` | INSERT; `cancelled_at` set | `record`, `cancel` | `_ledger_lines_vat_withholding` / `_ledger_from_vat_withholding` |
+| `customer_refunds` (1601) | INSERT; `cancelled_at` set | `record`, `cancel` | `_ledger_lines_customer_refund` / `_ledger_from_customer_refund` |
 
 All triggers are named `ledger_post` (the cancel one `ledger_post_cancel`), AFTER, inside the business transaction: if the entry cannot be written, the business event fails. Each reads `ledger_settings.live` with `FOR SHARE` first (off = does nothing). Allocations and releases of payments post nothing. Only `app._ledger_post` writes entries and lines.
 

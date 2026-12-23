@@ -4,7 +4,7 @@
 import { z } from 'zod';
 import { defineOp } from '../op.js';
 import { SetDraftAllocation } from './draft-allocation.js';
-import { Decimal, GroupKey, Id, IdAnswer, listPage, listQuery, Ok, Qty, Timestamp } from './common.js';
+import { Decimal, GroupKey, Id, IdAnswer, listPage, listQuery, Ok, Qty, Revised, Timestamp, WithRevision } from './common.js';
 import { IsoDate, SalesVatExemptionArticle } from './sales.js';
 
 // ---- delivery notes ---------------------------------------------------------------------------
@@ -72,6 +72,8 @@ export const deliveriesGet = defineOp({
         qtyBase: Decimal.nullable().optional(),
         baseUnitId: Id.nullable().optional(),
         salesOrderLineId: Id.nullable(),
+        /** 1604: true on the line of a service (listed only: it needs no stock and moves none); left out on every other line. */
+        isService: z.boolean().optional(),
         allocatedQtyBase: Decimal.nullable().optional(),
         /** 0168: taken back by POSTED bons de retour, in the line unit ("0.000" when none). */
         returnedQty: Decimal,
@@ -223,8 +225,9 @@ export const invoicesList = defineOp({ name: 'invoices.list', input: InvoicesQue
 /** sales.view. One invoice with its lines; null if not found. */
 export const invoicesGet = defineOp({
   name: 'invoices.get',
-  input: z.strictObject({ invoiceId: Id }),
+  input: z.strictObject({ invoiceId: Id, ...WithRevision }),
   output: InvoiceRow.extend({
+    ...Revised,
     /** Exact links, including when several invoiced lines belong to the same delivery. */
     deliveryNotes: z.array(z.strictObject({ id: Id, displayNumber: z.string() })).optional(),
     /** Direct postings only. Not returned without ledger.view. The journal owns the lines and totals. */
@@ -281,8 +284,29 @@ export const invoicesGet = defineOp({
       ttcCentimes: z.number().int(),
       vatBreakdown: z.array(z.strictObject({ vatRateBp: z.number().int(), htCentimes: z.number().int(), vatCentimes: z.number().int() })),
     })).optional(),
-    /** Allocations on this invoice, released ones included (empty without payments.view). */
-    payments: z.array(DocumentPayment),
+    /**
+     * The credit notes posted on this invoice, oldest first, each with its stored TTC: what the screen takes off
+     * between Total TTC and Montant dû, the same ones app.document_open already takes off openCentimes (a draft takes
+     * nothing off and is not named). Display only. Absent when there is none, so a browser tab still on an older bundle
+     * (strict) keeps parsing every other invoice.
+     */
+    creditNotes: z.array(z.strictObject({
+      creditNoteId: Id,
+      displayNumber: z.string().nullable(),
+      invoiceDate: IsoDate.nullable(),
+      ttcCentimes: z.number().int(),
+    })).optional(),
+    /**
+     * Allocations on this invoice, released ones included (empty without payments.view). withheldCentimes: the VAT the
+     * customer kept at source (what the payment settles - the cash received, both stored); with amountCentimes it is what
+     * openCentimes counts as paid. Display only. Absent when nothing is withheld, as creditNotes.
+     */
+    payments: z.array(DocumentPayment.extend({ withheldCentimes: z.number().int().optional() })),
+    /**
+     * 1601: what was given back to the customer out of this invoice's credit (payments.view), the refunds still in force, oldest
+     * first: openCentimes and creditCentimes count each one against the payments. Display only. Absent when none, as creditNotes.
+     */
+    refunds: z.array(z.strictObject({ refundId: Id, number: z.string(), refundedOn: IsoDate, amountCentimes: z.number().int() })).optional(),
     lines: z.array(
       z.strictObject({
         /** The invoice line id (credit_notes.create names it as invoiceLineId). */
@@ -307,6 +331,8 @@ export const invoicesGet = defineOp({
         htCentimes: z.number().int(),
         vatCentimes: z.number().int(),
         ttcCentimes: z.number().int(),
+        /** 1604: true on the line of a service (invoiced without a delivery, never put back into stock); left out on every other line. */
+        isService: z.boolean().optional(),
         deliveryNoteLineId: Id.nullable(),
         salesOrderLineId: Id.nullable(),
         /**

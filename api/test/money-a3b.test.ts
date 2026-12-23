@@ -144,7 +144,7 @@ describe('invoices.aggregate', () => {
     const cn = (await t.asUser(C.as('ventes'), (q) =>
       q<{ id: string }>('SELECT app.create_credit_note($1, $2::jsonb)::text AS id', [inv, JSON.stringify([{ invoice_line_id: lineId, qty: 1 }])]),
     ))[0]!.id;
-    await t.asUser(C.as('ventes'), (q) => q('SELECT app.post_credit_note($1)', [cn])); // -50000 / -60000
+    await t.asUser(C.as('ventes'), (q) => q('SELECT app.post_credit_note_once(gen_random_uuid(), $1)', [cn])); // -50000 / -60000
     const draft = await data<{ id: string }>('invoices.create', tok(C, 'ventes'), { clientEventId: randomUUID(), customerId: C.p.customer, lines: [LINE] });
     const cancelled = await data<{ id: string }>('invoices.create', tok(C, 'ventes'), { clientEventId: randomUUID(), customerId: C.p.customer, lines: [LINE] });
     await data('invoices.cancel_draft', tok(C, 'ventes'), { invoiceId: cancelled.id });

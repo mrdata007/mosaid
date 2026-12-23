@@ -102,7 +102,7 @@ describe('invoices', () => {
       inv,
       JSON.stringify([{ invoice_line_id: line, qty: 1 }]),
     ]);
-    await val<number>(c.as('office'), 'SELECT app.post_credit_note($1) AS v', [cn]);
+    await val<number>(c.as('office'), 'SELECT app.post_credit_note_once(gen_random_uuid(), $1) AS v', [cn]);
     const rows = await t.asAdmin((q) =>
       q<{ status: string; r: number }>(
         'SELECT i.status::text, l.vat_rate_bp AS r FROM invoices i JOIN invoice_lines l ON l.invoice_id = i.id WHERE i.id = $1', [cn],

@@ -58,8 +58,8 @@ jobs:
         run: bash deploy/test/caddyfile-check.sh
       - name: compose config validates; n8n walls (own networks, no secrets, limits, key guard)
         run: bash deploy/test/compose-check.sh
-      - name: Check pinned CI images, env.sh lists, n8n Caddyfile shape and backup order
-        run: node --test deploy/test/n8n-deploy.test.mjs deploy/test/ci-images.test.mjs
+      - name: Check pinned CI images, env.sh lists, n8n Caddyfile shape, backup order, and no secret value in the deploy files
+        run: node --test deploy/test/n8n-deploy.test.mjs deploy/test/ci-images.test.mjs deploy/test/admin-qa-stop4.test.mjs
 
   release-browser:
     name: ${{ matrix.check }}

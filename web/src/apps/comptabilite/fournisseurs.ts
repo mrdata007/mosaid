@@ -25,6 +25,7 @@ import {
 } from '@erp/contract';
 import { createElement, lazy, Suspense } from 'react';
 import { useSearchParams } from 'react-router';
+import { expectedOf, found, saveDraft } from '../../api/draft-revision';
 import { ApiFailure } from '../../api/errors';
 import type { ApiClient } from '../../api/client';
 import { useOp } from '../../api/query';
@@ -395,8 +396,8 @@ export async function saveBill(client: ApiClient, d: BillDraft, rec: Bill | null
     }
   }
   const { correctsId: _c, ...h } = header;
-  const lines = billUpdateLines(d.lines, rec);
-  await client.callOp(billsUpdate, { billId: rec.id, header: h, lines });
+  await saveDraft(rec, async () => found(await client.callOp(billsGet, { billId: rec.id, withRevision: true })),
+    (base) => ({ billId: rec.id, header: h, lines: billUpdateLines(d.lines, base) }), (input) => client.callOp(billsUpdate, input));
   return rec.id;
 }
 
@@ -488,7 +489,7 @@ export const confirmBillAction = a('confirm', {
   },
   run: async (c, r) => {
     const clientEventId = confirmEvent(r.id);
-    const result = await c.callOp(billsConfirm, { clientEventId, billId: r.id, receiveLocationId: null });
+    const result = await c.callOp(billsConfirm, { clientEventId, billId: r.id, receiveLocationId: null, ...expectedOf(r) });
     if (confirmEvents.get(r.id) === clientEventId) confirmEvents.delete(r.id);
     return result;
   },
@@ -573,7 +574,7 @@ function billForm(kind: 'invoice' | 'credit_note'): FormDef<Bill, BillDraft, Bil
     editNeeds: (r) => (r === null ? ['purchases.draft'] : ['purchases.manage']),
     createStub: kind === 'credit_note',
     useRecord(id) {
-      const q = useOp(billsGet, { billId: id ?? NO_ID }, { enabled: id !== null });
+      const q = useOp(billsGet, { billId: id ?? NO_ID, withRevision: true }, { enabled: id !== null });
       return { data: q.data, isPending: q.isPending, error: q.error, refetch: () => void q.refetch() };
     },
     recordId: (r) => r.id,
@@ -918,8 +919,13 @@ export function supplierFormDef(base: FormDef<never, CustomerDraft>): FormDef<Su
     toDraft: supplierDraft,
     duplicate: duplicatePartner,
     save: saveSupplier,
-    saveErrorKeys: { ...shared.saveErrorKeys, arf_change_reason_required: 'compta:supplierCertificate.reasonRequired' },
-    savedKey: (d, rec) => (!rec ? 'ventes:clientForm.createdToChecker' : touchesLegal(changedFields(d, rec as never)) ? 'ventes:clientForm.savedToChecker' : null),
+    saveErrorKeys: {
+      ...shared.saveErrorKeys,
+      duplicate_partner: 'compta:supplierForm.errors.duplicate_partner',
+      invalid_event: 'compta:supplierForm.errors.invalid_event',
+      arf_change_reason_required: 'compta:supplierCertificate.reasonRequired',
+    },
+    savedKey: (d, rec) => (!rec ? 'compta:supplierForm.createdToChecker' : touchesLegal(changedFields(d, rec as never)) ? 'compta:supplierForm.savedToChecker' : null),
     gear(r) {
       if (!r) return [];
       return partnerGear(r, (c, x) => c.callOp(suppliersUpdate, { supplierId: x.id, fields: { active: !r.active } }));

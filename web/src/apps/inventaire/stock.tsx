@@ -16,6 +16,7 @@ import { Link, useNavigate, useSearchParams } from 'react-router';
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import type { FormDef, SmartButton } from '../../views/form/types';
+import { codeGroups } from '../../views/list/group-label';
 import { defineList, defineLocalList, localPage } from '../../views/list/types';
 import { useAction } from '../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../shell/context';
@@ -152,6 +153,7 @@ export const STOCK_LIST = defineList({
   op: stockItems,
   key: 'inventaire.stock.list',
   phoneOrder: ['product', 'qty', 'damaged', 'unitCost', 'value', 'chip'],
+  phoneCompact: true,
   rowId: (r: ItemRow) => r.id,
   columns: [
     { id: 'product', labelKey: k('columns.product'), widget: 'text', value: (r) => `[${r.code}] ${r.name}`, sort: 'name', grow: true },
@@ -249,7 +251,8 @@ export const LOCATION_KIND_KEY: Record<LevelRow['locationKind'], LabelKey> = {
 export const EMPLACEMENTS_LIST = defineList({
   op: stockOnHand,
   key: 'inventaire.onhand.list',
-  phoneOrder: ['product', 'location', 'qty'],
+  phoneOrder: ['product', 'qty', 'location'],
+  phoneCompact: true,
   rowId: (r: LevelRow) => `${r.itemId}|${r.locationId}|${r.batchId ?? ''}`,
   columns: [
     { id: 'location', labelKey: o('columns.location'), widget: 'text', value: (r) => r.locationName, sort: 'location', width: 180 },
@@ -342,6 +345,8 @@ function PickingBanner() {
 export const MOVES_LIST = defineList({
   op: stockMoves,
   key: 'inventaire.moves.list',
+  phoneOrder: ['product', 'qty', 'type', 'location', 'date', 'status'],
+  phoneCompact: true,
   useInput: usePickingInput,
   retainParams: pickingKeys,
   banner: PickingBanner,
@@ -382,6 +387,7 @@ export const MOVES_LIST = defineList({
     defaultFilters: [],
     maxGroupBys: 1,
   },
+  groupLabel: codeGroups({ type: 'inventaire:moveType' }),
   sortFields: ['date', 'item', 'qty', 'type'],
   defaultSort: { field: 'date', dir: 'desc' },
   pageSize: 80,

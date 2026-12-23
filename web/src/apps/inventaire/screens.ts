@@ -28,6 +28,7 @@ import { InventaireOverview } from './overview';
 import { RECEPTION_FORM, RECEPTIONS_KANBAN, RECEPTIONS_LIST } from './receptions';
 import { EMPLACEMENTS_LIST, INV_PRODUIT_FORM, INV_STOCK_PRODUIT_FORM, MOVES_LIST, REASSORT_LIST, STOCK_LIST } from './stock';
 import { INTERNE_LIST, REBUT_LIST, SCRAP_FORM, TRANSFER_FORM } from './transferts';
+import '../../views/form/goods-lines.css';
 import './inventaire.css';
 
 export const SCREENS: AppScreens = {

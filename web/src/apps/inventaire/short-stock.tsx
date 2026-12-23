@@ -16,6 +16,8 @@ export interface NoteLine {
   qty: string;
   qtyBase?: string | null;
   baseUnitId?: string | null;
+  /** 1604: a service needs no stock: never named as missing. */
+  isService?: boolean | undefined;
 }
 
 /** The note's items whose total asked is above what the store holds (in the same order as the lines). Pure. */
@@ -26,11 +28,12 @@ export function shortLines(
 ): { line: NoteLine; asked: number; available: number }[] {
   const held = new Map<string, number>();
   for (const r of byLocation) if (r.locationId === locationId) held.set(r.itemId, (held.get(r.itemId) ?? 0) + Number(r.qtyBase));
+  const goods = lines.filter((l) => !l.isService);
   const asked = new Map<string, number>();
-  for (const l of lines) asked.set(l.itemId, (asked.get(l.itemId) ?? 0) + Number(l.qtyBase ?? l.qty));
+  for (const l of goods) asked.set(l.itemId, (asked.get(l.itemId) ?? 0) + Number(l.qtyBase ?? l.qty));
   const seen = new Set<string>();
   const out: { line: NoteLine; asked: number; available: number }[] = [];
-  for (const l of lines) {
+  for (const l of goods) {
     if (seen.has(l.itemId)) continue;
     seen.add(l.itemId);
     const need = asked.get(l.itemId) ?? 0;

@@ -44,7 +44,7 @@ const custPay = (c: InvoicingCo, amount: number, on: string, inv: string): Promi
 const suppPay = (c: InvoicingCo, amount: number, on: string, bill: string): Promise<string> =>
   val<string>(
     c.as('admin'),
-    `SELECT app.record_supplier_payment($1, 'transfer'::app.payment_method, $2, $3::date, '{}'::jsonb, NULL, $4::jsonb, NULL, NULL)::text AS v`,
+    `SELECT app.record_supplier_payment_once(gen_random_uuid(), $1, 'transfer'::app.payment_method, $2, $3::date, '{}'::jsonb, NULL, $4::jsonb)::text AS v`,
     [c.p.supplier, amount, on, JSON.stringify([{ document_id: bill, amount_centimes: amount }])],
   );
 
@@ -309,7 +309,7 @@ describe('Finding 2: multi-line returns', () => {
   const creditNote = async (c: InvoicingCo, inv: string, lines: { invoice_line_id: string; qty: number }[], date: string): Promise<string> => {
     const cn = await val<string>(c.as('office'), `SELECT app.create_credit_note($1, $2::jsonb, $3::date)::text AS v`, [inv, JSON.stringify(lines), date]);
     const before = await invoiceTotals([cn, inv]);
-    await t.asUser(c.as('office'), (q) => q('SELECT app.post_credit_note($1)', [cn]));
+    await t.asUser(c.as('office'), (q) => q('SELECT app.post_credit_note_once(gen_random_uuid(), $1)', [cn]));
     expect(await invoiceTotals([cn, inv])).toBe(before);
     return cn;
   };

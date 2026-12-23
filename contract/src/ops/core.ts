@@ -51,6 +51,8 @@ export const meCompany = defineOp({
     invoiceNumberFormat: z.string(),
     /** The caller holds the owner role: only then show the owner switches (invoicing live, number format). */
     isOwner: z.boolean(),
+    /** S2 (UI-only): owner holds text.check and no other active non-shop member holds text.check (live). Server-side owner self-approval is already governed by app._owner_may_self_approve(). */
+    soleChecker: z.boolean().optional(),
     /** 0175: the construction pack (Chantiers, Pointage, site stores, Marchés) is on. */
     constructionPack: z.boolean(),
     /**
@@ -238,11 +240,20 @@ export const companyCostBasisSwitchLines = defineOp({
 
 /**
  * company.edit. Turns "Verrouiller les ventes confirmées" on / off (0059). Orders already made keep
- * their lock state. No PIN: the company.edit settings ops have none (activity_types.save; the HT / TTC
- * switch has no op yet).
+ * their lock state. No PIN: the company.edit settings ops have none.
  */
 export const companySetLockConfirmedOrders = defineOp({
   name: 'company.set_lock_confirmed_orders',
+  input: z.strictObject({ on: z.boolean() }),
+  output: Ok,
+});
+
+/**
+ * company.edit. Switches whether typed sales prices include VAT (TTC = true, HT = false).
+ * Wraps app.set_company_prices_include_vat (0028). Existing documents keep the mode they copied.
+ */
+export const companySetPricesIncludeVat = defineOp({
+  name: 'company.set_prices_include_vat',
   input: z.strictObject({ on: z.boolean() }),
   output: Ok,
 });
@@ -320,6 +331,27 @@ export const companySetInvoiceStartNumber = defineOp({
     warning: InvoiceStartWarning.nullable(),
   }),
   stepUp: true,
+});
+
+/**
+ * sales.view (2026-12-22). Where the company's invoice series stands for a year (absent = this year). Read before
+ * company.set_invoice_start_number, and on the confirmation sheet of the first invoice:
+ * - started: an invoice of any year already has its official number, so the first number can no longer be chosen
+ *   (already_decided);
+ * - nextNumber: what the next invoice of that year gets; null for a caller without numbering.view (never a false 1);
+ * - highestImported: of the unpaid invoices brought from the earlier software and dated that year, the highest one
+ *   (its printed reference and the number read in it), null when none holds a number. A year written last or stuck
+ *   in front is not the number: "0450/2026" and "FA20260450" both read 450.
+ */
+export const companyInvoiceNumbering = defineOp({
+  name: 'company.invoice_numbering',
+  input: z.strictObject({ year: z.number().int().min(2000).max(2100).optional() }),
+  output: z.strictObject({
+    year: z.number().int(),
+    started: z.boolean(),
+    nextNumber: z.number().int().min(1).nullable(),
+    highestImported: z.strictObject({ ref: z.string().min(1), number: z.number().int().min(1) }).nullable(),
+  }),
 });
 
 // ---- company legal details (P-21, 0106) ----------------------------------------------------
@@ -452,10 +484,54 @@ export const companySetCustomerPortal = defineOp({
   stepUp: true,
 });
 
+export const PreviewSellerLegal = z.strictObject({
+  legalName: z.string().nullable().optional(),
+  legalForm: z.string().nullable().optional(),
+  capital: z.string().nullable().optional(),
+  ice: z.string().nullable().optional(),
+  if: z.string().nullable().optional(),
+  rc: z.string().nullable().optional(),
+  tradeRegisterCity: z.string().nullable().optional(),
+  patente: z.string().nullable().optional(),
+  cnss: z.string().nullable().optional(),
+  address: z.string().nullable().optional(),
+  city: z.string().nullable().optional(),
+  phone: z.string().nullable().optional(),
+  email: z.string().nullable().optional(),
+});
+
+export const PreviewPartnerLegal = z.strictObject({
+  name: z.string().nullable().optional(),
+  legalName: z.string().nullable().optional(),
+  ice: z.string().nullable().optional(),
+  if: z.string().nullable().optional(),
+  rc: z.string().nullable().optional(),
+  patente: z.string().nullable().optional(),
+  address: z.string().nullable().optional(),
+  city: z.string().nullable().optional(),
+  phone: z.string().nullable().optional(),
+});
+
+/** S5: legal letterhead & partner details for in-app document Aperçu, matching the server PDF. */
+export const companyPreviewLegal = defineOp({
+  name: 'company.preview_legal',
+  input: z.strictObject({
+    kind: z.enum(['sale', 'purchase']),
+    partnerId: z.uuid().nullable(),
+    invoiceId: z.uuid().nullable(),
+  }),
+  output: z.strictObject({
+    companyName: z.string(),
+    seller: PreviewSellerLegal.nullable(),
+    partner: PreviewPartnerLegal.nullable(),
+  }),
+});
+
 export const CORE_OPS = [
   mePermissions,
   meCompany,
   companySetLockConfirmedOrders,
+  companySetPricesIncludeVat,
   companySetPayrollEnabled,
   companySetCashForecast,
   companySetCustomerPortal,
@@ -463,11 +539,13 @@ export const CORE_OPS = [
   companyAckInvoicingNotice,
   companySetInvoiceNumberFormat,
   companySetInvoiceStartNumber,
+  companyInvoiceNumbering,
   companySetCostBasis,
   companyCostBasisSwitchPreview,
   companySwitchCostBasis,
   companyCostBasisSwitchGet,
   companyCostBasisSwitchLines,
   companyLegalGet,
+  companyPreviewLegal,
   companySetLegalDetails,
 ] as const;

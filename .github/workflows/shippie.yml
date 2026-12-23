@@ -1,0 +1,30 @@
+name: Shippie 🚢
+
+on:
+  pull_request:
+
+permissions:
+  pull-requests: write
+  contents: read
+
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    env:
+      # Only true or false, never the key: without the secret the review is skipped and the check stays green.
+      HAS_OPENAI_KEY: ${{ secrets.OPENAI_API_KEY != '' }}
+    steps:
+      - name: No OpenAI key, review skipped
+        if: env.HAS_OPENAI_KEY != 'true'
+        run: echo "::notice::Shippie review skipped, the repository secret OPENAI_API_KEY is not set."
+      - uses: actions/checkout@v4
+        if: env.HAS_OPENAI_KEY == 'true'
+        with:
+          fetch-depth: 0
+      - uses: mattzcarey/shippie@c70064c83192f17c7725489f7227fb8441ae51f3 # v0.21.2 (pinned to a commit)
+        if: env.HAS_OPENAI_KEY == 'true'
+        with:
+          MODEL: openai/gpt-5.5
+          OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
+          GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          TELEMETRY: 'false'

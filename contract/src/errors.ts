@@ -128,6 +128,8 @@ export const DB_CODES = [
   'ai_disabled',
   // 0054: stock.revalue when the value changed since the user saw it.
   'value_changed',
+  // 1608 (409): someone saved this draft since the person opened it: nothing was written.
+  'draft_changed',
   'already_decided',
   'already_verified',
   'already_reversed',
@@ -252,6 +254,16 @@ export const DB_CODES = [
   'number_taken',
   'other_company',
   'over_allocated',
+  // 1606: goods <-> service on an item that has stock, a movement or a document line (409).
+  'item_type_in_use',
+  // 1601 customer refunds: more than the unused credit really received, or a payment / allocation a refund rests on that is
+  // cancelled or released first, or a refund still matched to a bank statement line (409); dated before the credit existed (400).
+  'refund_above_credit',
+  'refund_before_credit',
+  'refund_linked',
+  'refund_matched',
+  // 1607: a payment or an expense still matched to a bank statement line is cancelled (409): undo that match first
+  'bank_matched',
   'seller_cash_art_193',
   'backdated_settlement',
   'last_closed_turnover_ht_required',

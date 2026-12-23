@@ -1,5 +1,8 @@
 // Excel / CSV export of the cheque lists (GCE gap row 39): instruments.list (filters applied), bank_deposits.list,
 // issued.list. Read only. Test values only.
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import Fastify from 'fastify';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -10,6 +13,7 @@ import type { DbPool } from '../src/db.js';
 import { mapDbError } from '../src/errors.js';
 import type { Session, SessionResolver } from '../src/executor.js';
 import { registerExportRoutes } from '../src/export/routes.js';
+import { diskStore } from '../src/files/store.js';
 import { webCookies } from '../src/http.js';
 import { buildServer } from '../src/server.js';
 import { bearer, mirrorSessions, poolFor, testConfig } from './helpers.js';
@@ -63,7 +67,7 @@ beforeAll(async () => {
     if (!mapped) console.error(err);
     return reply.code(mapped?.status ?? 500).send({ code: mapped?.code ?? 'internal' });
   });
-  registerExportRoutes(exportApp, { pool, sessions: mirrorSessions(sessions), now: () => new Date((clock += 61_000)), cookies: webCookies(false) });
+  registerExportRoutes(exportApp, { pool, sessions: mirrorSessions(sessions), now: () => new Date((clock += 61_000)), files: diskStore(mkdtempSync(join(tmpdir(), 'erp-print-'))), cookies: webCookies(false) });
   await exportApp.ready();
   await pay('cheque', 100000, '2025-06-01', 'A-1', 'BMCE', '2025-06-05');
   await pay('cheque', 250000, '2025-06-02', 'A-2', 'CIH', '2025-06-10');
@@ -102,6 +106,19 @@ describe('Excel / CSV export of the cheque lists', () => {
     }
     expect((await post({ op: 'issued.list', lang: 'fr', format: 'xlsx', query: {} }, 'achats')).statusCode).toBe(200);
     expect((await post({ op: 'instruments.list', lang: 'fr', format: 'xlsx', query: {} }, 'finance')).statusCode).toBe(200);
+  });
+
+  it('issued.list: a supplier payment by cheque without a paper is a line of the file, as on the screen (1596)', async () => {
+    await data('supplier_payments.record', tok('finance'), {
+      clientEventId: randomUUID(), supplierId: L.p.supplier, method: 'cheque', amountCentimes: 249995, paidOn: '2025-06-03',
+      instrument: { instrumentNumber: '0900002', dueDate: '2025-06-20' },
+    });
+    const columns = ['kind', 'number', 'payee', 'issueDate', 'dueDate', 'outcomeOn', 'bankDebitDate', 'amount', 'status'];
+    const fr = await post({ op: 'issued.list', lang: 'fr', format: 'csv', query: {}, columns }, 'achats');
+    expect(fr.statusCode, fr.body.slice(0, 300)).toBe(200);
+    expect(fr.body.trimEnd().split('\r\n').slice(1)).toEqual(['Chèque;0900002;Fournisseur 1;03/06/2025;20/06/2025;;;2499,95;Remis (en circulation)']);
+    const ar = await post({ op: 'issued.list', lang: 'ar', format: 'csv', query: {}, columns: ['number', 'status'] }, 'achats');
+    expect(ar.body.trimEnd().split('\r\n').slice(1)).toEqual(['0900002;مسلَّم (متداول)']);
   });
 
   it('the export keeps the op rights: no payments.view, no portfolio file', async () => {

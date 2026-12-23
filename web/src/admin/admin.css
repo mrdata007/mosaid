@@ -73,13 +73,17 @@
 }
 
 .mo-adm-select {
-  block-size: var(--o-btn-h);
-  padding-inline: var(--mo-s-2);
+  inline-size: var(--mo-dd-w, auto);
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  min-block-size: var(--mo-dd-h);
+  block-size: auto;
+  padding-inline-start: var(--mo-dd-pad-start);
   font: inherit;
-  border: var(--o-hairline) solid var(--o-color-border);
-  border-radius: var(--o-btn-radius);
-  background: var(--o-color-surface);
-  color: var(--o-color-text);
+  border: 1px solid var(--mo-dd-border);
+  border-radius: var(--mo-dd-radius);
+  background-color: var(--mo-dd-bg);
+  color: var(--mo-dd-fg);
 }
 
 .mo-adm-section {
@@ -106,12 +110,26 @@
 .mo-adm-input {
   inline-size: 100%;
   block-size: var(--o-btn-h);
-  padding-inline: var(--mo-s-2);
   font: inherit;
   border: var(--o-hairline) solid var(--o-color-border-strong);
   border-radius: var(--o-btn-radius);
-  background: var(--o-color-surface);
+  background-color: var(--o-color-surface);
   color: var(--o-color-text);
+}
+
+.mo-adm-input:not(select) {
+  padding-inline: var(--mo-s-2);
+}
+
+select.mo-adm-input {
+  inline-size: 100%;
+  min-block-size: var(--mo-dd-h);
+  block-size: auto;
+  padding-inline-start: var(--mo-dd-pad-start);
+  border: 1px solid var(--mo-dd-border);
+  border-radius: var(--mo-dd-radius);
+  background-color: var(--mo-dd-bg);
+  color: var(--mo-dd-fg);
 }
 
 .mo-adm-check {

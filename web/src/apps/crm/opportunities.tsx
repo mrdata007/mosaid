@@ -19,6 +19,7 @@ import { useLabel, usePermissions } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
 import type { FieldDef, FormAction, FormDef, Option, SmartButton, Step } from '../../views/form/types';
 import { defineKanban } from '../../views/kanban/types';
+import { codeGroups } from '../../views/list/group-label';
 import { defineList, type ColumnDef, type RowOf } from '../../views/list/types';
 import type { SearchDef } from '../../views/search/model';
 import { useToast } from '../../views/states/states';
@@ -27,7 +28,7 @@ import { activityTypeLabel } from '../../views/chatter/activity-type-label';
 import { CalcPanel, CalcStartDialog } from './calc-link';
 import { withCrmEvent } from './events';
 import { fieldErrorText, FieldRefusal, fieldRefusalText, fieldsOfRefusal, RefusedValues } from './field-errors';
-import { stageLabel, BASE, bpText, ck, moneyInput, NO_ID, oppButtons, orderedHint, parseBp, parseMoney, quotePath, SOURCES, type OppState } from './logic';
+import { stageLabel, BASE, bpText, ck, monthLabel, moneyInput, NO_ID, oppButtons, orderedHint, parseBp, parseMoney, quotePath, SOURCES, type OppState } from './logic';
 import { customerSource, memberSource, Refusal, Row, useTagOptions } from './ui';
 
 export type Opportunity = NonNullable<OpOutput<typeof opportunitiesGet>>;
@@ -93,8 +94,14 @@ const COL = {
   nextDate: { id: 'nextDate', sort: 'next_activity', labelKey: ck('columns.nextDate'), widget: 'date', value: (r: OppRow) => r.nextActivity?.dueDate ?? null, width: 120, danger: (r: OppRow) => r.activityState === 'overdue' },
 } satisfies Record<string, ColumnDef<OppRow>>;
 
+const codeGroup = codeGroups({ state: ck('state'), source: ck('source') });
+/** A group as the cards say it: the month in words (the server sends "2026-11"), the standard stages in the person's language. */
+const groupLabel = (by: string, key: string | null, label: string | null): string | null =>
+  by === 'close_month' ? monthLabel(key) : by === 'stage' && label !== null ? stageLabel(label) : codeGroup(by, key, label);
+
 const listBase = {
   op: opportunitiesList,
+  groupLabel,
   rowId: (r: OppRow) => r.id,
   sortFields: ['position', 'created', 'expected_revenue', 'expected_close', 'priority', 'name'],
   defaultSort: { field: 'position', dir: 'asc' as const },
@@ -480,7 +487,7 @@ export function LostDialog({ rec, onClose }: { rec: Opportunity; onClose: () => 
       title={label(ck('lost.title'))}
       onClose={onClose}
       buttons={[
-        { label: label(ck('lost.submit')), primary: true, onClick: submit, disabled: w.busy },
+        { label: label(ck('lost.submit')), destructive: true, onClick: submit, disabled: w.busy },
         { label: label('views:dialog.cancel'), onClick: onClose },
       ]}
     >

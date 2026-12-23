@@ -1,6 +1,7 @@
 import '../../i18n/ns/views';
 import { useId, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { badDateIn } from '../../lib/bad-date';
 import { usePermissions } from '../../shell/context';
 import { DateInput } from '../form/DateInput';
 import { useExport } from './download';
@@ -66,7 +67,7 @@ export function AccountantCard({ year, month }: { year: number; month: number })
             type="button"
             className="o-btn o-btn--primary"
             disabled={busy || !from || !to || from > to}
-            onClick={() => void start('accountant', { from, to })}
+            onClick={(e) => { if (!badDateIn(e.currentTarget.closest('section'))) void start('accountant', { from, to }); }}
           >
             {t('exportFile.download')}
           </button>

@@ -140,9 +140,9 @@
       "category": "Catégorie suggérée",
       "note": "Note pour la dépense",
       "linesTitle": "Lignes relevées",
-      "notice": "L'approbation crée une proposition de dépense à confirmer ensuite en Finance avec votre code PIN. Aucun mouvement de caisse n'est effectué ici.",
+      "notice": "L'approbation prépare une dépense : elle ne compte pas encore. Confirmez-la ensuite dans Mosaid Finance, page Dépenses. Aucun mouvement de caisse n'est effectué ici.",
       "approveLabel": "Approuver (créer proposition de dépense)",
-      "approvedLink": "Voir les dépenses en Finance"
+      "approvedLink": "Voir les dépenses à confirmer"
     },
     "stock": {
       "sectionTitle": "Estimation visuelle de stock",
@@ -221,6 +221,7 @@
       "openInbox": "Ouvrir dans Boîte de réception",
       "decidedAt": "Traité le {{date}}",
       "linkedExpense": "Proposition de dépense créée",
+      "openExpense": "Ouvrir la dépense",
       "linkedBill": "Brouillon facture fournisseur créé",
       "savedNote": "Note enregistrée",
       "savedSuggestion": "Suggestion de stock enregistrée (aucun mouvement)"

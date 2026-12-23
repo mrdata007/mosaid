@@ -1,5 +1,6 @@
 // A list screen is data (plan W-D2 "screens are data"): one ListViewDef per action, rendered by ListView.
 import { defineOp, listPage, z, type ImportTargetKey, type OpDef, type OpOutput } from '@erp/contract';
+import type { EmptyProps } from '../states/nothing-yet';
 import type { ComponentType } from 'react';
 import type { PermissionCode, PermissionNeeds } from '../../apps/permissions';
 import type { RecordKind } from '../../apps/record-links';
@@ -65,6 +66,8 @@ export interface ColumnDef<Row> {
    * Absent = from the widget (money last, then status / quantity / main name, dates, people, icons).
    */
   priority?: Priority;
+  /** Left out of the table while no row on the page has a value (e.g. the "Type" of an invoice list without a deposit). */
+  hideEmpty?: boolean;
   /** Whole cell in the strong weight (e.g. the reference column). */
   strong?: boolean;
   /** Extra context underneath the primary cell on a phone. */
@@ -123,6 +126,8 @@ export interface ListViewDef<T extends OpDef = OpDef> {
   phoneCards?: boolean;
   /** Priority of the selected fields on a labelled phone card. Other selected fields follow. */
   phoneOrder?: readonly string[];
+  /** Labelled phone cards of 2 or 3 lines: name and main figure first, a label only where the value needs one. */
+  phoneCompact?: boolean;
   /** A visible link to the record alongside the first value, separate from exported data. */
   openRowLabel?: LabelKey;
   /** Wide screen filter panel. Move the partner first and the amount last in the table only. */
@@ -191,11 +196,12 @@ export interface ListViewDef<T extends OpDef = OpDef> {
    */
   banner?: ComponentType;
   /**
+   * `nothing`: only the screen's default filters are on and nothing exists without them (use nothing-yet.ts).
    * G12: the app's own empty state for the list and the kanban of this definition (why it is empty, e.g. a default
    * filter that hides everything with a one-click way to clear it, else one next step). Default: the generic one.
    * Not in the replica build (the reference draws its own).
    */
-  empty?: ComponentType;
+  empty?: ComponentType<EmptyProps>;
   /**
    * Excel / CSV import (plan 2026-11-19 §6): the gear shows "Importer" and "Imports récents" when the caller holds
    * data.import and the target's codes (contract IMPORT_TARGET_METAS; views/import). A key of IMPORT_TARGET_KEYS.
@@ -208,7 +214,10 @@ export interface ListViewDef<T extends OpDef = OpDef> {
   totalsOnly?: 'confirmed' | 'posted';
   /** The empty state (nothing filtered) also carries buttons: "Nouveau" when the person may create, "Importer depuis Excel" when an importTarget is set. */
   emptyActions?: boolean;
-  /** The words of a group row when the server's label is a code (e.g. GW5 reason "abime" -> "Abîmé"); absent = the server's label. */
+  /**
+   * The words of a group whose server label is a code that no status chip of a column with the same id names (e.g. GW5
+   * reason "abime" -> "Abîmé"; codeGroups in group-label.ts). Absent = the chip's words, else the server's label.
+   */
   groupLabel?: (groupBy: string, key: string | null, label: string | null) => string | null;
   /** Optional expandable detail panel rendered inline below an expanded row (e.g. W3-D Stock per store). */
   rowExpand?: { labelKey: LabelKey; render: ComponentType<{ row: RowOf<T> }> };

@@ -2,7 +2,7 @@
 // Confirmer, the owner's own approval shown as "auto-approuvé · sans pièce scannée", a file attached once,
 // file_in_use said plainly), bills.propose replay-safe, bills.update, Enregistrer un paiement on a bill, the
 // suppliers on their own ops, and a Checker (text.check only) who sees no bill and no purchase price here.
-import { billsAttachFile, billsConfirm, billsGet, billsPropose, ledgerDocumentOptionSet, locationsList, mePermissions, paymentsWriteWarning, supplierPaymentsRecord, supplierPaymentsReleaseAllocation } from '@erp/contract';
+import { billsAttachFile, billsConfirm, billsGet, billsPropose, billsUpdate, ledgerDocumentOptionSet, locationsList, mePermissions, paymentsWriteWarning, supplierPaymentsRecord, supplierPaymentsReleaseAllocation } from '@erp/contract';
 import arCompta from '../../../i18n/ar/compta.json';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -33,10 +33,11 @@ const VIEWS: ViewRenderers = {
 
 const BUYER = ['sales.view', 'partners.view', 'partners.edit', 'purchases.view', 'purchases.draft', 'purchases.manage', 'purchases.post', 'purchase_prices.view', 'supplier_payments.view', 'supplier_payments.record'];
 
-function renderAt(path: string, opts: { permissions?: string[]; first?: FixtureEntry[]; extraBills?: DemoBill[] } = {}) {
+function renderAt(path: string, opts: { permissions?: string[]; first?: FixtureEntry[]; overrides?: FixtureEntry[]; extraBills?: DemoBill[] } = {}) {
   const compta = comptaServer({ extraBills: opts.extraBills });
   const transport = fixtureTransport(
-    [...(opts.first ?? []), fixture(mePermissions, opts.permissions ?? BUYER), ...companyServer(), ...compta.entries, ...salesServer().entries, ...chatterServer().entries],
+    [...(opts.first ?? []), fixture(mePermissions, opts.permissions ?? BUYER), ...companyServer(), ...compta.entries, ...salesServer().entries, ...chatterServer().entries]
+      .filter((e) => !opts.overrides?.some((o) => o.op.name === e.op.name)).concat(opts.overrides ?? []),
     { 'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } }, 'POST /v1/files': fileUploadRoute },
   );
   const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
@@ -208,6 +209,50 @@ describe('vendor bills screens', () => {
     // the fixture never saw the first (503): the edited content under the same id is simply saved
   });
 
+  // Live test 2026-12-22: a bill typed 31/11/2026, due 30/02/2027, was stored with the date typed before (15/12/2026)
+  // and no due date. The date decides the VAT month.
+  it('Créer manuellement with mistyped dates: nothing is saved, the cursor goes to each in turn; corrected, those dates are sent', async () => {
+    const { user, calls } = renderAt('/a/comptabilite/factures-fournisseurs/new');
+    const supplier = await screen.findByRole('combobox', { name: 'Fournisseur' });
+    await user.type(supplier, 'Bois');
+    await user.click(await screen.findByRole('option', { name: 'Bois du Moyen Atlas' }));
+    const day = screen.getByRole('textbox', { name: 'Date de facturation' });
+    const due = screen.getByRole('textbox', { name: "Date d'échéance" });
+    const type = async (box: HTMLElement, text: string) => {
+      await user.clear(box);
+      await user.type(box, text);
+    };
+    await type(day, '15/12/2026');
+    await user.tab(); // the box is left: this date is taken
+    await type(day, '31/11/2026');
+    await type(due, '30/02/2027');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(calls(billsPropose.name).map((c) => c.input)).toEqual([]);
+    expect(day).toHaveFocus();
+    expect(day).toHaveValue('31/11/2026');
+    expect(due).toHaveValue('30/02/2027');
+    expect(screen.getAllByText('Date invalide (jj/mm/aaaa)')).toHaveLength(2);
+    await type(day, '30/11/2026');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(due).toHaveFocus();
+    expect(calls(billsPropose.name)).toHaveLength(0);
+    await type(due, '28/02/2027');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls(billsPropose.name)).toHaveLength(1));
+    expect(calls(billsPropose.name)[0]!.input).toMatchObject({ header: { invoiceDate: '2026-11-30', dueDate: '2027-02-28' } });
+  });
+
+  it.each(['Confirmer', 'Demander la vérification'])('a mistyped date holds "%s" back too: the bill never goes on with the date before it', async (button) => {
+    const { user, calls } = renderAt(`/a/comptabilite/factures-fournisseurs/${FORM_BILLS.sansPiece}`);
+    const day = await screen.findByRole('textbox', { name: 'Date de facturation' });
+    await user.clear(day);
+    await user.type(day, '31/11/2026');
+    await user.click(screen.getByRole('button', { name: button }));
+    expect(day).toHaveFocus();
+    expect(day).toHaveValue('31/11/2026');
+    for (const op of ['bills.update', 'bills.request_check', billsConfirm.name]) expect(calls(op)).toHaveLength(0);
+  });
+
   it('a purchases.draft-only role cannot edit an existing bill (bills.update needs purchases.manage)', async () => {
     renderAt(`/a/comptabilite/factures-fournisseurs/${FORM_BILLS.withFile}`, { permissions: ['sales.view', 'purchases.view', 'purchases.draft'] });
     await screen.findByText('F-222');
@@ -299,6 +344,34 @@ describe('vendor bills screens', () => {
     await user.selectOptions(within(dialog).getByLabelText('Mode de paiement'), 'cash');
     await user.click(within(dialog).getByRole('button', { name: 'Enregistrer le paiement' }));
     expect(await within(dialog).findByText(/Plusieurs caisses sont actives/)).toBeInTheDocument();
+  });
+
+  it('a supplier payment dated in a closed month says so (not "Réponse inattendue"), without "Réessayer"', async () => {
+    const { user } = renderAt(`/a/comptabilite/factures-fournisseurs/${FORM_BILLS.overdue}`, { first: [failure(supplierPaymentsRecord, 409, 'period_locked')] });
+    await user.click(await screen.findByRole('button', { name: 'Enregistrer un paiement' }));
+    const dialog = screen.getByRole('dialog', { name: 'Enregistrer un paiement' });
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer le paiement' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(/Ce mois est verrouillé : choisissez une date dans un mois ouvert/);
+    expect(within(dialog).queryByRole('button', { name: 'Réessayer' })).toBeNull();
+    expect(arCompta.money.refusal.period_locked).toBe(arCompta.ledgerErrors.period_locked);
+    expect(arCompta.money.refusal.year_closed).toBe(arCompta.ledgerErrors.year_closed);
+  });
+
+  it('a mistyped date stops a supplier payment too; corrected, it is recorded with that date', async () => {
+    const { user, calls } = renderAt(`/a/comptabilite/factures-fournisseurs/${FORM_BILLS.overdue}`);
+    await user.click(await screen.findByRole('button', { name: 'Enregistrer un paiement' }));
+    const dialog = screen.getByRole('dialog', { name: 'Enregistrer un paiement' });
+    const day = within(dialog).getByRole('textbox', { name: 'Date de paiement' });
+    await user.clear(day);
+    await user.type(day, '31/11/2026');
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer le paiement' }));
+    expect(calls(supplierPaymentsRecord.name).map((c) => c.input)).toEqual([]);
+    expect(day).toHaveFocus();
+    await user.clear(day);
+    await user.type(day, '30/11/2026');
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer le paiement' }));
+    await waitFor(() => expect(calls(supplierPaymentsRecord.name)).toHaveLength(1));
+    expect(calls(supplierPaymentsRecord.name)[0]!.input).toMatchObject({ paidOn: '2026-11-30' });
   });
 
   it('Art. 193 (ledger off): the payment is recorded and the dialog stays open on the warning until Fermer', async () => {
@@ -530,6 +603,33 @@ describe('Confirmer a bill that brings items: where the stock goes (N7)', () => 
     expect(calls(billsConfirm.name)[0]!.input).toMatchObject({ billId: FORM_BILLS.selfApproved, receiveLocationId: STORE, clientEventId: expect.stringMatching(/^[0-9a-f-]{36}$/) });
   });
 
+  it('F18 (1604): services alone put nothing in stock: said, the place is still asked (a site takes their cost)', async () => {
+    const services = { ...withItems, lines: withItems.lines.map((l) => (l.itemId === null ? l : { ...l, isService: true })) };
+    const first = [1, 2, 3, 4, 5].map(() => fixture(billsGet, services as never));
+    const { user, calls } = renderAt(`/a/comptabilite/factures-fournisseurs/${FORM_BILLS.selfApproved}`, { first: [...first, fixture(locationsList, places), fixture(locationsList, places), fixture(locationsList, places)] });
+    await user.click(await screen.findByRole('button', { name: 'Confirmer' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Confirmer la facture' });
+    expect(within(dialog).getByText(/^Seuls des services sont reçus avec cette facture : rien n'entre en stock\./)).toBeInTheDocument();
+    expect(within(dialog).queryByText(/choisissez l'emplacement où ils entrent en stock/)).toBeNull();
+    await user.selectOptions(await within(dialog).findByRole('combobox', { name: 'Emplacement de réception' }), 'Chantier Villa Anfa');
+    await user.click(within(dialog).getByRole('button', { name: 'Confirmer' }));
+    await waitFor(() => expect(calls(billsConfirm.name)).toHaveLength(1));
+    expect(calls(billsConfirm.name)[0]!.input).toMatchObject({ receiveLocationId: STORE });
+  });
+
+  it("F18 (1604): a supplier's credit note on services alone asks no place", async () => {
+    const services = { ...withItems, kind: 'credit_note', lines: withItems.lines.map((l) => (l.itemId === null ? l : { ...l, isService: true })) };
+    const first = [1, 2, 3, 4, 5].map(() => fixture(billsGet, services as never));
+    const { user, calls } = renderAt(`/a/comptabilite/factures-fournisseurs/${FORM_BILLS.selfApproved}`, { first });
+    await user.click(await screen.findByRole('button', { name: 'Confirmer' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Confirmer la facture' });
+    expect(within(dialog).getByText('Cet avoir ne porte que sur des services : le stock ne change pas.')).toBeInTheDocument();
+    expect(within(dialog).queryByRole('combobox', { name: 'Emplacement de réception' })).toBeNull();
+    await user.click(within(dialog).getByRole('button', { name: 'Confirmer' }));
+    await waitFor(() => expect(calls(billsConfirm.name)).toHaveLength(1));
+    expect(calls(billsConfirm.name)[0]!.input).toMatchObject({ receiveLocationId: null });
+  });
+
   it('left on the default depot, the request is as before (receiveLocationId null)', async () => {
     const first = [1, 2, 3, 4, 5].map(() => fixture(billsGet, withItems as never));
     const { user, calls } = renderAt(`/a/comptabilite/factures-fournisseurs/${FORM_BILLS.selfApproved}`, { first: [...first, fixture(locationsList, places), fixture(locationsList, places), fixture(locationsList, places)] });
@@ -547,6 +647,17 @@ describe('Confirmer a bill that brings items: where the stock goes (N7)', () => 
     const dialog = await screen.findByRole('dialog', { name: 'Confirmer la facture' });
     await user.click(within(dialog).getByRole('button', { name: 'Confirmer' }));
     await within(dialog).findByText(/doit d'abord être vérifiée par le Vérificateur/);
+  });
+
+  // The server moves a late bill to the first open day instead of refusing it; were it to refuse, this dialog says why.
+  it('a closed month is said in words in this dialog too', async () => {
+    const first = [1, 2, 3, 4, 5].map(() => fixture(billsGet, withItems as never));
+    const { user } = renderAt(`/a/comptabilite/factures-fournisseurs/${FORM_BILLS.selfApproved}`, { first: [failure(billsConfirm, 409, 'period_locked'), ...first, fixture(locationsList, places), fixture(locationsList, places)] });
+    await user.click(await screen.findByRole('button', { name: 'Confirmer' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Confirmer la facture' });
+    await user.click(within(dialog).getByRole('button', { name: 'Confirmer' }));
+    await within(dialog).findByText(/Ce mois est verrouillé/);
+    expect(within(dialog).queryByRole('button', { name: 'Réessayer' })).toBeNull();
   });
 
   // Live test 2026-12-14: the dialog said the bill must first be checked, with only Confirmer / Annuler (a dead end).
@@ -646,6 +757,141 @@ it('saves the commercial discount reason from the draft supplier credit form', a
     targetType: 'supplier_invoice', targetId: credit.id, option: 'credit_note_reason', value: 'discount',
   });
 });
+
+describe('the reason of a supplier credit (1608): two writes, checked before the first', () => {
+  const rev = (n: number) => String(n).repeat(64);
+  const original = { ...bill('withFile'), id: billId(901), supplierRef: 'X', status: 'confirmed' as const };
+  /** The server's rule: every write leaves a new revision, an old one is refused. `lose`: the ops whose next answers never arrive. */
+  function server(lose: string[] = []) {
+    const st = { at: 1, reason: 'return' as 'return' | 'discount', correctsId: null as string | null, supplierRef: 'AV-1' };
+    const events = new Set<string>();
+    const written: string[] = [];
+    const answered = (name: string, data: unknown) => {
+      const i = lose.indexOf(name);
+      if (i < 0) return { status: 200, body: { data } };
+      lose.splice(i, 1);
+      throw new Error('dropped');
+    };
+    const once = (name: string, raw: unknown, write: () => void) => {
+      const event = (raw as { clientEventId: string }).clientEventId;
+      if (!events.has(event)) { write(); st.at += 1; written.push(name); }
+      events.add(event);
+    };
+    const entries: FixtureEntry[] = [
+      { op: billsGet, answer: (raw) => {
+        const asked = raw as { billId: string; withRevision?: boolean };
+        if (asked.billId !== credit.id) return { status: 200, body: { data: original } };
+        return { status: 200, body: { data: { ...credit, creditNoteReason: st.reason, correctsId: st.correctsId, supplierRef: st.supplierRef, ...(asked.withRevision ? { revision: rev(st.at) } : {}) } } };
+      } },
+      { op: ledgerDocumentOptionSet, answer: (raw) => {
+        once('reason', raw, () => { st.reason = (raw as { value: 'return' | 'discount' }).value; });
+        return answered(ledgerDocumentOptionSet.name, { id: credit.id });
+      } },
+      { op: billsUpdate, answer: (raw) => {
+        const sent = raw as { clientEventId: string; expectedRevision?: string; header: { correctsId: string } };
+        if (!events.has(sent.clientEventId) && sent.expectedRevision !== rev(st.at)) return { status: 409, body: { code: 'draft_changed' } };
+        once('link', raw, () => { st.correctsId = sent.header.correctsId; });
+        return answered(billsUpdate.name, { ok: true, revision: rev(st.at) });
+      } },
+    ];
+    return { st, entries, written };
+  }
+  const credit = { ...bill('selfApproved'), kind: 'credit_note' as const, creditNoteReason: 'return' as const, correctsId: null };
+  async function fill(s: ReturnType<typeof server>) {
+    const page = renderAt(`/a/comptabilite/remboursements/${credit.id}`, { overrides: s.entries, extraBills: [{ ...original, supplierId: credit.supplierId }] });
+    await page.user.click(await screen.findByRole('button', { name: 'Motif de l’avoir' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Motif de l’avoir' }));
+    await page.user.selectOptions(dialog.getByRole('combobox', { name: 'Motif de l’avoir' }), 'discount');
+    await page.user.type(dialog.getByRole('textbox', { name: 'Référence de la facture fournisseur' }), 'X');
+    await dialog.findByRole('option', { name: 'X' });
+    await page.user.selectOptions(dialog.getByRole('combobox', { name: 'Facture d’origine' }), original.id);
+    return { ...page, dialog, save: () => page.user.click(dialog.getByRole('button', { name: /Enregistrer|Réessayer/ })) };
+  }
+
+  it('the bill changed since the window opened: refused before the first write, nothing is half saved', async () => {
+    const s = server();
+    const { dialog, save, calls } = await fill(s);
+    s.st.supplierRef = 'AV-2';
+    s.st.at += 1;
+    await save();
+    expect(await dialog.findByText(/Ce brouillon a changé/)).toBeInTheDocument();
+    expect(calls(ledgerDocumentOptionSet.name)).toHaveLength(0);
+    expect(calls(billsUpdate.name)).toHaveLength(0);
+    expect(s.st).toMatchObject({ reason: 'return', correctsId: null });
+  }, 60_000);
+
+  it.each([['nothing lost', []], ['the answer of the reason lost twice', [ledgerDocumentOptionSet.name, ledgerDocumentOptionSet.name]], ['the answer of the link lost twice', [billsUpdate.name, billsUpdate.name]]])(
+    'alone, %s: the reason then the link, never refused for one\'s own write', async (_how, lose) => {
+      const s = server([...lose]);
+      const { save, calls } = await fill(s);
+      await save();
+      if (lose.length) {
+        await waitFor(() => expect(calls(lose[0]!)).toHaveLength(2), { timeout: 5000 });
+        await waitFor(() => expect(screen.getByRole('dialog').querySelector('[role="alert"]')).not.toBeNull());
+        await save();
+      }
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), { timeout: 5000 });
+      expect(s.st).toMatchObject({ reason: 'discount', correctsId: original.id });
+      // the reason always first, and the link written once
+      expect(s.written[0]).toBe('reason');
+      expect(s.written.filter((w) => w === 'link')).toHaveLength(1);
+    }, 60_000);
+
+  it('someone changes the bill between the two writes: the link is not written on it', async () => {
+    const s = server();
+    const set = s.entries[1]!;
+    s.entries[1] = { op: set.op, answer: (raw) => { const a = set.answer(raw); s.st.supplierRef = 'AV-3'; s.st.at += 1; return a; } };
+    const { dialog, save, calls } = await fill(s);
+    await save();
+    expect(await dialog.findByText(/Ce brouillon a changé/)).toBeInTheDocument();
+    expect(calls(billsUpdate.name)).toHaveLength(0);
+    expect(s.st).toMatchObject({ reason: 'discount', correctsId: null, supplierRef: 'AV-3' });
+  }, 60_000);
+});
+
+it('the links of a supplier credit (1608): a link given up after an unanswered save is not left behind by the next one', async () => {
+  const line = (n: number) => ({ ...bill('withFile').lines[0]!, id: billId(910 + n), position: n, description: `Ligne ${n}`, originalLineId: null as string | null });
+  const source = { ...bill('withFile'), id: billId(905), status: 'confirmed' as const, lines: [line(1), line(2)] };
+  const rec = { ...bill('selfApproved'), kind: 'credit_note' as const, creditNoteReason: 'return' as const, correctsId: source.id, lines: [line(3), line(4)] };
+  let at = 1;
+  let lose = 2;
+  const events = new Map<string, number>();
+  const rev = (n: number) => String(n).repeat(64);
+  const { user, calls } = renderAt(`/a/comptabilite/remboursements/${rec.id}`, { overrides: [
+    { op: billsGet, answer: (raw) => ({ status: 200, body: { data: (raw as { billId: string }).billId === rec.id ? structuredClone({ ...rec, revision: rev(at) }) : source } }) },
+    { op: billsUpdate, answer: (raw) => {
+      const sent = raw as { clientEventId: string; expectedRevision?: string; originalLineLinks: { lineId: string; originalLineId: string | null }[] };
+      if (!events.has(sent.clientEventId)) {
+        if (sent.expectedRevision !== rev(at)) return { status: 409, body: { code: 'draft_changed' } };
+        for (const l of sent.originalLineLinks) rec.lines.find((x) => x.id === l.lineId)!.originalLineId = l.originalLineId;
+        at += 1;
+        events.set(sent.clientEventId, at);
+      }
+      if (lose-- > 0) throw new Error('dropped');
+      return { status: 200, body: { data: { ok: true, revision: rev(events.get(sent.clientEventId)!) } } };
+    } },
+  ] });
+  const window = async () => {
+    await user.click(await screen.findByRole('button', { name: 'Associer les lignes à la facture d’origine' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    const boxes = await dialog.findAllByRole('combobox');
+    return { dialog, first: boxes[0]!, second: boxes[1]!, save: dialog.getByRole('button', { name: 'Enregistrer' }) };
+  };
+  const one = await window();
+  await user.selectOptions(one.first, billId(911));
+  await user.click(one.save);
+  await waitFor(() => expect(calls(billsUpdate.name)).toHaveLength(2), { timeout: 5000 });
+  await one.dialog.findByRole('alert');
+  expect(rec.lines[0]!.originalLineId).toBe(billId(911));
+  await user.click(one.dialog.getByRole('button', { name: 'Annuler' }));
+
+  const two = await window();
+  expect(two.first).toHaveValue('');
+  await user.selectOptions(two.second, billId(912));
+  await user.click(two.save);
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(rec.lines.map((l) => l.originalLineId)).toEqual([null, billId(912)]);
+}, 60_000);
 
 it('preserves the original TTC and unknown VAT when only the legacy line description changes', () => {
   const rec = { ...bill('sansPiece'), lines: [{ ...bill('sansPiece').lines[0]!, itemId: null, lineTotalCentimes: 12000, vatRateBp: 2000, vatCentimes: null }] };
@@ -770,4 +1016,12 @@ it('filters the original by supplier before the 30-row limit and recovers from a
   await user.type(ref, 'X');
   expect(await dialog.findByRole('option', { name: 'X' })).toHaveValue(original.id);
   expect(calls('bills.list').at(-1)?.input).toMatchObject({ supplierId: credit.supplierId, limit: 30 });
+});
+
+it('A3: creating a new supplier shows "Fournisseur créé." (not "Client créé.")', async () => {
+  const { user } = renderAt('/a/comptabilite/fournisseurs/new');
+  await user.type(await screen.findByRole('textbox', { name: 'Nom' }), 'Acier Maghreb');
+  await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+  expect(await screen.findByText(/Fournisseur créé/)).toBeInTheDocument();
+  expect(screen.queryByText(/Client créé/)).toBeNull();
 });

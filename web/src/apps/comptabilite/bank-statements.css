@@ -45,10 +45,17 @@
 .o-bank-entry .o-field__input {
   box-sizing: border-box;
   inline-size: 100%;
-  padding: 6px 8px;
   border: 1px solid var(--o-color-border, #d1d5db);
+}
+.o-bank-entry .o-field__input:not(select) {
+  padding: 6px 8px;
   border-radius: 6px;
   background: var(--o-color-surface, transparent);
+}
+.o-bank-entry select.o-field__input {
+  border-color: var(--mo-dd-border);
+  border-radius: var(--mo-dd-radius);
+  background-color: var(--mo-dd-bg);
 }
 .o-bank-entry textarea.o-field__input {
   min-block-size: 8rem;
@@ -57,6 +64,9 @@
 }
 .o-bank-entry .o-field__input[aria-invalid="true"] {
   border-color: var(--o-color-danger, #b91c1c);
+}
+.o-bank-entry select.o-field__input[aria-invalid="true"] {
+  border-color: var(--mo-dd-danger);
 }
 .o-bank-entry__issues {
   padding: 10px 12px;
@@ -70,6 +80,19 @@
 .o-bank-entry__issues ul {
   margin: 0;
   padding-inline-start: 1.2em;
+}
+.o-bank-entry__issues li {
+  overflow-wrap: anywhere;
+}
+.o-bank-entry__issues ul + p {
+  margin-block-start: 6px;
+}
+.o-bank-entry__issues .o-bank-entry__hint {
+  margin-block: 6px 0;
+  font-weight: inherit;
+}
+.o-bank-entry__issues--info {
+  border-color: var(--o-color-border, #d1d5db);
 }
 
 /* Rapprocher › partial payment (W4-8): labelled toggle + G2 form bar */

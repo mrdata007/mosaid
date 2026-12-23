@@ -1,5 +1,6 @@
 // Cell widgets of the list (plan W7): text, date, money, number, badge, avatar, activity, handle, star.
 // Numbers and dates go through Intl (fr-MA); amounts are the database's centimes, shown as they are.
+import { moroccoFormat } from '@erp/contract';
 import { Fragment, type ReactNode } from 'react';
 import { Link } from 'react-router';
 import { useOpenable } from '../../apps/links';
@@ -15,7 +16,6 @@ import { ActivityClock } from './ActivityClock';
 import type { LabelKey } from '../../apps/registry';
 import type { CellLink, ColumnDef } from './types';
 
-const TZ = 'Africa/Casablanca';
 const qtyFmt = new Intl.NumberFormat(LOCALE, { minimumFractionDigits: 2, maximumFractionDigits: 3 });
 
 /** A quantity the server sends as a decimal string ("12.500") -> "12,50" (2 to 3 decimals, as the reference's 0,00). */
@@ -23,17 +23,17 @@ export function formatQty(v: string | number): string {
   const n = typeof v === 'number' ? v : Number(v);
   return Number.isFinite(n) ? qtyFmt.formatToParts(n).map((part) => part.type === 'group' ? ' ' : part.value).join('') : String(v);
 }
-const dateFmt = new Intl.DateTimeFormat(LOCALE, { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: TZ });
-const dateTimeFmt = new Intl.DateTimeFormat(LOCALE, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit', timeZone: TZ });
+const dateFmt = moroccoFormat(LOCALE, { day: '2-digit', month: '2-digit', year: 'numeric' });
+const dateTimeFmt = moroccoFormat(LOCALE, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 
 /** "2026-11-16" -> 16/11/2026; an ISO timestamp -> 16/11/2026 16:31 (Casablanca time). */
 export function formatDateValue(v: string): string {
   if (/^\d{4}-\d{2}-\d{2}$/.test(v)) {
     const [y, m, d] = v.split('-').map(Number) as [number, number, number];
-    return dateFmt.format(new Date(Date.UTC(y, m - 1, d, 12)));
+    return dateFmt(new Date(Date.UTC(y, m - 1, d, 12)));
   }
   const d = new Date(v);
-  return Number.isNaN(d.getTime()) ? v : dateTimeFmt.format(d);
+  return Number.isNaN(d.getTime()) ? v : dateTimeFmt(d);
 }
 
 function BadgeLink({ to, children }: { to: string; children: ReactNode }) {

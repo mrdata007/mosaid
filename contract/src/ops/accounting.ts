@@ -4,7 +4,7 @@
 // and credit notes are invoices.list / invoices.get (invoicing.ts, filters 'invoices' / 'credit_notes').
 import { z } from 'zod';
 import { defineOp } from '../op.js';
-import { GroupKey, Id, IdAnswer, listPage, listQuery, PhotoPath, Timestamp } from './common.js';
+import { GroupKey, Id, IdAnswer, listPage, listQuery, PhotoPath, Revised, Timestamp, WithRevision } from './common.js';
 import { DocumentPayment, PaymentState } from './invoicing.js';
 import { InstrumentFollowUp, InstrumentRejectionReasonCode } from './portfolio.js';
 import { IsoDate } from './sales.js';
@@ -18,6 +18,8 @@ export const PaymentRow = z.strictObject({
   amountCentimes: z.number().int(),
   /** Sum of the allocations still in force. */
   allocatedCentimes: z.number().int(),
+  /** 1601, customer payments: the part given back to the customer (live refunds), not free to allocate any more. Absent when none. */
+  refundedCentimes: z.number().int().optional(),
   paidOn: IsoDate,
   dueDate: IsoDate.nullable(),
   partnerId: Id.nullable(),
@@ -123,8 +125,9 @@ export const billsList = defineOp({ name: 'bills.list', input: BillsQuery, outpu
 /** purchases.view. One vendor bill with its lines; null if not visible. */
 export const billsGet = defineOp({
   name: 'bills.get',
-  input: z.strictObject({ billId: Id }),
+  input: z.strictObject({ billId: Id, ...WithRevision }),
   output: BillRow.extend({
+    ...Revised,
     /** Only when the caller can open the inbox document. */
     inboxItemId: Id.nullable().optional(),
     fiscalOperation: z.enum(['GOODS','EQUIPMENT_WORKS','LISTED_SERVICE']).optional(),
@@ -165,6 +168,8 @@ export const billsGet = defineOp({
         originalLineId: Id.nullable().optional(),
         position: z.number().int(),
         itemId: Id.nullable(),
+        /** 1604: true on the line of a service (received without entering stock); left out on every other line. */
+        isService: z.boolean().optional(),
         /** C5: matched posted receipt line when goods were already received (null -> confirming creates stock). */
         receiptLineId: Id.nullable().optional(),
         poServiceLineId: Id.nullable().optional(),
@@ -216,6 +221,7 @@ export const VatRange = z
  * vat.view. VAT summary (app.vat_summary, accrual) and settled VAT (app.vat_settled_summary) of one month
  * { year, month }, or of an inclusive day range { from, to } (0601, app.vat_summary_range /
  * app.vat_settled_summary_range: the same rules; a whole month by range = the same month by { year, month }).
+ * An expense is on the deductible side only when its VAT is recoverable, as in the books (1599).
  */
 export const vatSummary = defineOp({
   name: 'vat.summary',
@@ -229,6 +235,17 @@ export const vatSummary = defineOp({
       .array(z.strictObject({ side: z.enum(['collected', 'deductible']), count: z.number().int(), totalCentimes: z.number().int() }))
       .optional(),
   }),
+});
+
+/**
+ * vat.view (1600). The confirmed expenses of an inclusive day range whose VAT is recoverable, with that VAT, by the rule of
+ * the books and of vat.summary (app.expense_recoverable_vat): the "TVA récupérable" column of the accountant file's
+ * expenses sheet. An expense that is not listed recovers nothing.
+ */
+export const vatRecoverableExpenses = defineOp({
+  name: 'vat.recoverable_expenses',
+  input: VatRange,
+  output: z.array(z.strictObject({ expenseId: Id, vatCentimes: z.number().int() })),
 });
 
 /** cash.view. Cash registers with their balance (view cash_register_balances). */
@@ -324,6 +341,7 @@ export const ACCOUNTING_OPS = [
   receivablesAging,
   payablesAging,
   vatSummary,
+  vatRecoverableExpenses,
   cashRegisters,
   cashRegistersCreate,
   cashSetDefaultRegister,

@@ -441,6 +441,8 @@ html[data-customer] .o-count .o-count__row > td:last-child > .o-btn {
   align-items: flex-end;
 }
 
+.o-count__footer > p { margin: 0; }
+
 .o-count__cards {
   display: flex;
   flex-direction: column;

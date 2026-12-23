@@ -10,6 +10,7 @@ import {
   cashRegisters,
   instrumentsRejectionReasons,
   invoicesList,
+  moroccoDay,
   paymentsAllocate,
   paymentsWriteWarning,
   paymentsRecord,
@@ -51,9 +52,7 @@ export type PaymentStatus = 'recorded' | 'deposited' | 'cleared' | 'bounced' | '
 export type NewStatus = 'deposited' | 'cleared' | 'bounced' | 'cancelled';
 
 /** Today in Morocco (the database's day for payment and status dates), as YYYY-MM-DD. */
-export function todayIso(now = new Date()): string {
-  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Casablanca', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
-}
+export const todayIso = moroccoDay;
 
 /** The status moves the database allows (contract money.ts payments.set_status), per method and status. */
 export function statusMoves(method: Method, status: PaymentStatus): NewStatus[] {
@@ -77,6 +76,8 @@ export const REFUSALS = [
   'cheque_future_date',
   'invalid_event',
   'already_decided',
+  // 1608: the bill was changed since the person opened it
+  'draft_changed',
   'not_found',
   'invalid_amount',
   'cash_default_required',
@@ -100,6 +101,20 @@ export const REFUSALS = [
   'category_not_on_lcn',
   // 1485: endorsing a paper that sits on a live deposit slip
   'instrument_unavailable',
+  // 1595: expenses.confirm with the books on (the category's account, the month) and its project
+  'expense_category_account_required',
+  'account_not_postable',
+  'period_locked',
+  'year_closed',
+  'rule_missing',
+  'project_closed',
+  // 1601: money given back to a customer (ventes/refund.tsx), and the payment it was taken from
+  'refund_above_credit',
+  'refund_before_credit',
+  'refund_linked',
+  'refund_matched',
+  // 1607: a payment or an expense still matched to a bank statement line cannot be cancelled
+  'bank_matched',
 ] as const;
 export type Refusal = (typeof REFUSALS)[number];
 
@@ -120,7 +135,7 @@ export function refusalOf(e: unknown): Refusal {
  * already_decided, and invalid_event (the same id already carries another content: it may have been
  * written — never renewed, the screen asks to reload and check).
  */
-export const NOTHING_WRITTEN: readonly Refusal[] = ['cash_default_required', 'insufficient_cash', 'over_allocated', 'seller_cash_art_193', 'backdated_settlement', 'last_closed_turnover_ht_required', 'ras_certificate_required', 'net_settlement_mismatch', 'partner_mismatch', 'invalid_transition', 'invalid_date', 'cheque_future_date', 'invalid_amount', 'not_found', 'forbidden', 'invalid_input', 'check_required', 'empty_document', 'batch_required', 'supplier_return_link_required', 'supplier_return_link_invalid', 'supplier_return_posting_unavailable', 'supplier_discount_original_required', 'supplier_discount_account_unavailable', 'supplier_discount_stock_return', 'duplicate_document', 'issued_paper_managed', 'category_not_on_lcn', 'instrument_unavailable'];
+export const NOTHING_WRITTEN: readonly Refusal[] = ['draft_changed', 'cash_default_required', 'insufficient_cash', 'over_allocated', 'seller_cash_art_193', 'backdated_settlement', 'last_closed_turnover_ht_required', 'ras_certificate_required', 'net_settlement_mismatch', 'partner_mismatch', 'invalid_transition', 'invalid_date', 'cheque_future_date', 'invalid_amount', 'not_found', 'forbidden', 'invalid_input', 'check_required', 'empty_document', 'batch_required', 'supplier_return_link_required', 'supplier_return_link_invalid', 'supplier_return_posting_unavailable', 'supplier_discount_original_required', 'supplier_discount_account_unavailable', 'supplier_discount_stock_return', 'duplicate_document', 'issued_paper_managed', 'category_not_on_lcn', 'instrument_unavailable', 'expense_category_account_required', 'account_not_postable', 'period_locked', 'year_closed', 'rule_missing', 'project_closed', 'refund_above_credit', 'refund_before_credit', 'refund_linked', 'refund_matched', 'bank_matched'];
 
 /**
  * One money write per dialog: the event id made when the dialog opens; kept after a network failure or a
@@ -164,7 +179,7 @@ export function useMoneyWrite(shared?: MoneyEvent) {
       event.afterFailure(r);
       setRefusal(r);
       // maybe already written under this id: show the record as it now is
-      if (r === 'invalid_event' || r === 'other' || r === 'already_decided') await queryClient.invalidateQueries();
+      if (r === 'invalid_event' || r === 'other' || r === 'already_decided' || r === 'draft_changed') await queryClient.invalidateQueries();
     } finally {
       sending.current = false;
       setBusy(false);
@@ -172,7 +187,7 @@ export function useMoneyWrite(shared?: MoneyEvent) {
   }
   // the same id goes out again: say "Réessayer" (except invalid_event: reload and check first)
   const retryable = refusal !== null && !NOTHING_WRITTEN.includes(refusal) && refusal !== 'invalid_event' && refusal !== 'already_decided';
-  return { busy, refusal, run, retryable, blocked: refusal === 'invalid_event', eventId: () => event.current };
+  return { busy, refusal, run, retryable, blocked: refusal === 'invalid_event' || refusal === 'draft_changed', eventId: () => event.current };
 }
 
 /** After the write commits, only its immutable warning is read or retried. */
@@ -569,6 +584,8 @@ export function StatusDialog({
   const isAr = i18n.language.startsWith('ar');
   const needsDetail = reasonCode === 'autre' && !reasonDetail.trim();
   const op = direction === 'in' ? paymentsSetStatus : supplierPaymentsSetStatus;
+  // rejecting or cancelling makes the invoices due again: never the blue answer
+  const undoes = status === 'cancelled' || status === 'bounced';
   const submit = () =>
     statusOn &&
     !needsDetail &&
@@ -589,7 +606,7 @@ export function StatusDialog({
       title={label(k(`status.${status}.title`))}
       onClose={onClose}
       buttons={[
-        { label: label(w.retryable ? k('retry') : k(`status.${status}.confirm`)), primary: true, disabled: w.busy || w.blocked || !statusOn || needsDetail, onClick: submit },
+        { label: label(w.retryable ? k('retry') : k(`status.${status}.confirm`)), primary: !undoes, destructive: undoes, disabled: w.busy || w.blocked || !statusOn || needsDetail, onClick: submit },
         { label: label(k('cancel')), onClick: onClose },
       ]}
     >
@@ -834,7 +851,7 @@ export function ReleaseDialog({ direction, allocations, onClose }: { direction: 
       title={label(k('release.title'))}
       onClose={onClose}
       buttons={[
-        { label: label(w.retryable ? k('retry') : k('release.confirm')), primary: true, disabled: w.busy || w.blocked || !chosen, onClick: submit },
+        { label: label(w.retryable ? k('retry') : k('release.confirm')), destructive: true, disabled: w.busy || w.blocked || !chosen, onClick: submit },
         { label: label(k('cancel')), onClick: onClose },
       ]}
     >
@@ -880,7 +897,10 @@ export function BillReleaseDialog({ rec, onClose }: { rec: PaidDoc; onClose: () 
   return <ReleaseDialog direction="out" allocations={liveAllocations(rec.payments)} onClose={onClose} />;
 }
 
-type PaymentRec = { id: string; method?: Method; partnerId: string | null; partnerName: string | null; amountCentimes: number; allocatedCentimes: number };
+type PaymentRec = { id: string; method?: Method; partnerId: string | null; partnerName: string | null; amountCentimes: number; allocatedCentimes: number; refundedCentimes?: number | undefined };
+
+/** What no invoice uses yet of a payment, less what was given back to the customer from it (1601). */
+export const freeOf = (p: Pick<PaymentRec, 'amountCentimes' | 'allocatedCentimes' | 'refundedCentimes'>): number => p.amountCentimes - p.allocatedCentimes - (p.refundedCentimes ?? 0);
 
 /** A status button's dialog (one component per direction and status, made once). */
 const statusDialogs = new Map<string, (p: { rec: PaymentRec; onClose: () => void }) => ReactNode>();
@@ -895,7 +915,7 @@ export function statusDialogFor(direction: Direction, status: NewStatus) {
 }
 
 export function CustomerAllocateDialog({ rec, onClose }: { rec: PaymentRec; onClose: () => void }) {
-  return <AllocateDialog direction="in" payment={{ id: rec.id, partnerId: rec.partnerId ?? '', partnerName: rec.partnerName ?? '', freeCentimes: rec.amountCentimes - rec.allocatedCentimes }} onClose={onClose} />;
+  return <AllocateDialog direction="in" payment={{ id: rec.id, partnerId: rec.partnerId ?? '', partnerName: rec.partnerName ?? '', freeCentimes: freeOf(rec) }} onClose={onClose} />;
 }
 
 export function SupplierAllocateDialog({ rec, onClose }: { rec: PaymentRec; onClose: () => void }) {

@@ -32,7 +32,7 @@ const eligibleGuide: Answer = { status: 200, headers, body: { data: guideStatus 
 
 function Page({ bind }: { bind: (session: ReturnType<typeof useSession>) => void }) {
   const session = useSession();
-  useLayoutEffect(() => bind(session), [bind, session]);
+  useLayoutEffect(() => { return bind(session); }, [bind, session]);
   return (
     <>
       <button onClick={() => session.onSignedOut()}>Application</button>

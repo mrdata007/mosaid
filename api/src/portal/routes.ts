@@ -9,7 +9,7 @@
 //   * Email-code sign-in ONLY (no SMS). View and download ONLY (no payment endpoints).
 import { createHash, createHmac, randomBytes, randomInt } from 'node:crypto';
 import { Readable } from 'node:stream';
-import { z } from '@erp/contract';
+import { moroccoDay, z } from '@erp/contract';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { DbConn, DbPool } from '../db.js';
 import { ApiError } from '../errors.js';
@@ -20,6 +20,7 @@ import { cookieValue, PORTAL_HEADER, portalCookieName } from '../http.js';
 import { renderPortalCode, type MailLang } from '../mail/templates.js';
 import type { Mailer } from '../mail/types.js';
 import {
+  INVOICE_PDF_LAYOUT,
   invoiceLayoutV1,
   invoiceLayoutV2,
   postedInvoiceFileId,
@@ -27,6 +28,7 @@ import {
   type Header,
   type LegalAnswer,
 } from '../pdf/routes.js';
+import { readLetterhead } from '../pdf/letterhead-load.js';
 import { renderPdf } from '../pdf/render.js';
 
 export interface PortalRoutesDeps {
@@ -96,19 +98,6 @@ function hmacHex(pepper: string, payload: string): string {
 
 function randomToken(): string {
   return randomBytes(32).toString('base64url');
-}
-
-function casablancaToday(now: Date): string {
-  const parts = new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Africa/Casablanca',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).formatToParts(now);
-  const y = parts.find((p) => p.type === 'year')?.value ?? '2026';
-  const m = parts.find((p) => p.type === 'month')?.value ?? '01';
-  const d = parts.find((p) => p.type === 'day')?.value ?? '01';
-  return `${y}-${m}-${d}`;
 }
 
 function attachmentDisposition(clean: string): string {
@@ -513,7 +502,9 @@ export function registerPortalRoutes(app: FastifyInstance, deps: PortalRoutesDep
           h,
           req.params.id,
         ]);
-        return rows[0]?.res;
+        const res = rows[0]?.res;
+        const paper = await conn.query<{ v: { companyId: string; fileId: string } | null }>('SELECT portal.company_letterhead($1::text) AS v', [h]);
+        return res ? { ...res, paper: paper[0]?.v ?? null } : res;
       });
       if (!src) return reply.code(404).send({ code: 'not_found' });
       if (src.invoice.kind === 'opening') {
@@ -528,7 +519,8 @@ export function registerPortalRoutes(app: FastifyInstance, deps: PortalRoutesDep
         .header('cross-origin-resource-policy', 'same-origin');
 
       const { doc, posted } = salesPdfDoc('invoice', src.invoice, src.legal, deps.now());
-      if (posted) {
+      const letterhead = await readLetterhead(deps.files, src.paper);
+      if (posted && !letterhead) {
         // Match pdf/routes.ts:364-376: if a posted invoice was already issued with layout v1 or v2
         // and its stored bytes match the exact legacy rendering hash, serve that stored PDF byte-identically.
         for (const [ver, toLegacy] of [
@@ -547,11 +539,11 @@ export function registerPortalRoutes(app: FastifyInstance, deps: PortalRoutesDep
         }
       }
 
-      const fileId = postedInvoiceFileId(req.params.id, deps.pdfIdKey);
+      const fileId = postedInvoiceFileId(req.params.id, deps.pdfIdKey, INVOICE_PDF_LAYOUT, letterhead?.id);
       const cached = await deps.files.get(src.companyId, fileId);
       if (cached) return reply.send(cached);
 
-      const bytes = await renderPdf(doc);
+      const bytes = await renderPdf({ ...doc, letterhead });
       await deps.files.put(src.companyId, fileId, bytes);
       return reply.send(bytes);
     },
@@ -562,7 +554,7 @@ export function registerPortalRoutes(app: FastifyInstance, deps: PortalRoutesDep
     if (!readLimiter.allow(h)) return reply.code(429).send({ code: 'rate_limited' });
     const q = StatementQuery.safeParse(req.query ?? {});
     if (!q.success) return reply.code(400).send({ code: 'invalid_input' });
-    const today = casablancaToday(deps.now());
+    const today = moroccoDay(deps.now());
     const to = q.data.to ?? today;
     const from = q.data.from ?? `${to.slice(0, 4)}-01-01`;
     const recordView = viewThrottle.shouldRecord(h, 'view_statement');

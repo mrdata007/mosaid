@@ -2,7 +2,7 @@
 // again after any account_* refusal (session.onAccountRefused). Indigo bar (the site's announcement bar) = the owner's trial days; warning band = a paid plan's renewal; red strip
 // = read-only, for everyone; lock page = blocked (replaces the shell; /abonnement stays reachable).
 // Plain Mosaid wording; the read-only red is provisional (J01b screenshot, not measured).
-import { planStatus } from '@erp/contract';
+import { moroccoDay, planStatus } from '@erp/contract';
 import { lazy, Suspense, useEffect, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
@@ -35,21 +35,16 @@ function RefusalToast() {
   const toast = useToast();
   const sentence = t(readOnlyKey(usePlan()));
   const { onAccountRefused } = session;
-  useEffect(
-    () =>
-      onAccountRefused((code) => {
-        if (code === 'account_read_only') toast.warning(sentence);
-      }),
-    [onAccountRefused, toast, sentence],
-  );
+  useEffect(() => {
+    return onAccountRefused((code) => {
+      if (code === 'account_read_only') toast.warning(sentence);
+    });
+  }, [onAccountRefused, toast, sentence]);
   return null;
 }
 
-/** Today in this browser, yyyy-mm-dd (the key of "hidden for the day"). */
-export function todayKey(now = new Date()): string {
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`;
-}
+/** Today in Morocco, yyyy-mm-dd (the key of "hidden for the day"). */
+export const todayKey = moroccoDay;
 
 const isString = (v: unknown): v is string => typeof v === 'string';
 

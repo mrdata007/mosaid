@@ -443,18 +443,17 @@ html[data-customer] [data-bureau] .o-bureau-totals [data-big] .mo-money { font: 
   html[data-customer] [data-bureau="list"][data-documents] .o-list[data-phone-cards] .o-list__row:has(> [data-emphasis] .mo-money) {
     grid-template-columns: var(--mo-tap-min) minmax(0, 1fr) minmax(min-content, .95fr);
   }
-  .o-bureau-summary dl {
-    grid-auto-flow: row;
-    grid-template-columns: minmax(0,1fr) minmax(0,1.9fr);
-    row-gap: var(--mo-s-2);
-  }
-  .o-bureau-summary dl > div { padding: var(--mo-s-3) var(--mo-s-4); }
-  .o-bureau-summary dl > div:first-child dd { font-size: var(--mo-text-xl); }
-  .o-bureau-summary dl > div:last-child:nth-child(odd) { display: flex; align-items: center; justify-content: space-between; grid-column: 1 / -1; flex-wrap: wrap; }
-  .o-bureau-summary dl > div:last-child:nth-child(odd) dd { margin: 0; font-size: var(--mo-text-xl); }
-  .o-bureau-summary dl > div:nth-child(3):not(:last-child) { grid-column: 1 / -1; }
-  .o-bureau-summary dl > div:nth-child(4) { grid-column: 1 / -1; }
-  .o-bureau-summary dl > div:not(:first-child) dd { font-size: min(var(--mo-text-xl),10.4cqi); }
+  /* the totals in one low band: they wrap (an amount is never cut), so the first record starts higher */
+  .o-bureau-summary { padding-block: var(--mo-s-2); }
+  .o-bureau-summary > span { margin-block-end: var(--mo-s-1); }
+  .o-bureau-summary dl { display: flex; flex-wrap: wrap; padding: var(--mo-s-1); }
+  .o-bureau-summary dl > div { flex: 1 1 auto; container-type: normal; padding: var(--mo-s-2) var(--mo-s-3); }
+  .o-bureau-summary dl > div dt { font-size: var(--bureau-small); }
+  .o-bureau-summary dl > div dd,
+  .o-bureau-summary dl > div:is(:first-child, :last-child) dd { margin: 0; font-size: var(--mo-text-base); line-height: 1.4; }
+  .o-bureau-summary dl > div:last-child { border-radius: var(--mo-r-md); }
+  html .o-bureau-summary dl > div[data-toggle] > dd.o-bureau-summary__net { margin-block-start: 0; font-size: inherit; }
+  .o-bureau-summary dl > div[data-toggle] { padding-block: var(--mo-s-1) var(--mo-s-2); }
   html[data-customer] [data-bureau="form"] .o-statusbar__steps { flex: 1 1 100%; }
   html[data-customer] [data-bureau="form"] .o-statusbar__step { flex: 1 0 auto; padding-inline: var(--mo-s-3); font-size: var(--bureau-small); }
   html[data-customer] [data-bureau="form"] .o-sheet__groups { display: block; }
@@ -867,6 +866,18 @@ html[data-customer] .o-list-view[data-bureau] {
   }
   /* what is still owed (payments) comes after Net à payer, not between the deposit and it */
   html[data-customer] [data-bureau="form"] .o-bureau-totals[data-expanded]:has(.o-totals__row[data-deduction]) .o-totals__row[data-due] { order: 2; }
+  /* so does all that comes off it before Montant dû (credit notes, payments): 8 400,00 - 1 200,00 - 2 000,00 = 5 200,00 */
+  html[data-customer] [data-bureau="form"] .o-bureau-totals[data-expanded]:has(.o-totals__row[data-deduction]) .o-totals__row[data-big] ~ .o-totals__row { order: 2; }
+  /* a credit note's long label (its number and date), and the payments under it, have the whole width, the amount at the end, as Montant dû */
+  html[data-customer] [data-bureau="form"] .o-bureau-totals .o-totals__row[data-wide] {
+    grid-column: 1 / -1;
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: baseline;
+    gap: 0 var(--mo-s-2);
+    text-align: start;
+  }
 }
 
 /* Keep the final phone row and totals above the floating assistant. */

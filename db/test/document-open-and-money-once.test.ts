@@ -64,7 +64,7 @@ async function creditNote(c: InvoicingCo, inv: string, qty: number, date: string
     JSON.stringify([{ invoice_line_id: line, qty }]),
     date,
   ]);
-  await t.asUser(c.as('office'), (q) => q('SELECT app.post_credit_note($1)', [cn]));
+  await t.asUser(c.as('office'), (q) => q('SELECT app.post_credit_note_once(gen_random_uuid(), $1)', [cn]));
   return cn;
 }
 
@@ -240,7 +240,7 @@ describe('app.document_open: payables', () => {
     await t.asUser(admin, (q) => q('SELECT app.confirm_supplier_invoice($1)', [scn]));
     await val<string>(
       admin,
-      `SELECT app.record_supplier_payment($1, 'transfer', 50000, '2025-05-20', '{}'::jsonb, NULL, $2::jsonb)::text AS v`,
+      `SELECT app.record_supplier_payment_once(gen_random_uuid(), $1, 'transfer', 50000, '2025-05-20', '{}'::jsonb, NULL, $2::jsonb)::text AS v`,
       [c.p.supplier, JSON.stringify([{ document_id: bill, amount_centimes: 50000 }])],
     );
     const rows = await docOpen(c.as('achats'), 'out', '2025-06-15');
@@ -389,5 +389,31 @@ describe('allocate_payment_once / release_allocation_once', () => {
     expect(await open()).toMatchObject({ open: 100000, paid: 0, state: 'not_paid' });
     const other = await fresh();
     await expect(release(other.as('owner'), randomUUID(), 'in', a)).rejects.toThrow('not_found');
+  });
+
+  // The steps the credit note's "Enregistrer un paiement" window gives (web/src/apps/ventes/credit-payment.tsx), as the
+  // person does them: undo the matching, then "Affecter" the amount its window proposes (the smaller of what the
+  // invoice owes and what is left of the payment). Prices with VAT; invoice 3 x 40000 = 120000 paid by one transfer.
+  it.each([
+    { credited: 1, credit: 40000, owes: 80000, says: 'part of the invoice: what it still owes is given back first' },
+    { credited: 3, credit: 120000, owes: 0, says: 'the whole invoice: it owes nothing, all goes to the other one' },
+  ])('a credit left by a credit note pays another invoice of the customer ($says)', async ({ credited, credit, owes }) => {
+    const one = async (id: string) => (await docOpen(c.as('finance'), 'in', today, [id]))[0]!;
+    const old = await invoice(c, [serviceLine(40000, 'Pose', { qty: 3 })], today, today);
+    const next = await invoice(c, [serviceLine(150000)], today, today);
+    const paid = await payIn(c, 'transfer', 120000, today, [{ document_id: old, amount_centimes: 120000 }]);
+    await creditNote(c, old, credited, today);
+    expect(await one(old)).toMatchObject({ open: 0, credit, state: 'paid' });
+    // the credit sits in the matching: nothing of the payment is free before it is undone
+    await expect(allocate(c.as('ventes'), randomUUID(), 'in', paid, next, 1)).rejects.toThrow('over_allocated');
+
+    const matching = (await t.asAdmin((q) => q<{ id: string }>('SELECT id::text FROM payment_allocations WHERE payment_id = $1 AND released_at IS NULL', [paid])))[0]!.id;
+    await release(c.as('ventes'), randomUUID(), 'in', matching);
+    expect(await one(old)).toMatchObject({ open: owes, credit: 0 });
+    if (owes > 0) await allocate(c.as('ventes'), randomUUID(), 'in', paid, old, owes);
+    await allocate(c.as('ventes'), randomUUID(), 'in', paid, next, credit);
+
+    expect(await one(old)).toMatchObject({ open: 0, credit: 0, state: 'paid' });
+    expect(await one(next)).toMatchObject({ open: 150000 - credit, paid: credit, credit: 0, state: 'partial' });
   });
 });

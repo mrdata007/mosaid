@@ -13,13 +13,14 @@
 // Comptabilité tabs, the smart buttons) is a stub: drawn inert in the replica build, absent in the pilot
 // build (gaps file V-10-produits.gaps.md).
 import { itemsGet, itemsSave, meCompany, type OpInput, type OpOutput } from '@erp/contract';
+import { useMemo } from 'react';
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import type { FieldDef, FormAction, FormDef, Option, SmartButton } from '../../views/form/types';
 import { formatQty } from '../../views/list/widgets';
 import { moneyInput, parseMoney, normalizeNumberText } from '../../views/form/parse';
 import { formatMoney } from '../../i18n/format';
-import { useSalesVatOptions, useUnitOptions } from './devis.form';
+import { formatUnitOptionLabel, useSalesVatOptions, useUnitOptions } from './devis.form';
 import { isRetiredRate } from './vat2026';
 import { purchasePicker } from '../PurchaseQuickCreate';
 import { photoUrl } from './produits.values';
@@ -51,6 +52,8 @@ interface Item {
 export interface Product extends Item {
   /** From items.get: the unit's code, the quantity in every location, the stock value (null without stock_value.view). */
   unitCode: string;
+  /** 1606: some stock does not fit tracksBatches. */
+  batchMismatch?: boolean;
   /** BTP-006: the stock outside the scrap place (Rebut), what "En stock" shows; qtyBase keeps every location. */
   usableQtyBase: string | null;
   valueCentimes: number | null;
@@ -156,6 +159,7 @@ const fromGet = (row: Got): Product => ({
   itemType: row.itemType ?? null,
   minQtyBase: row.minQtyBase,
   tracksBatches: row.tracksBatches,
+  ...(row.batchMismatch ? { batchMismatch: true } : {}),
   active: row.active,
   qtyBase: row.qtyBase,
   salePriceCentimes: row.salePriceCentimes,
@@ -227,6 +231,14 @@ function hasStockMovements(rec: Product | null): boolean {
   return !!rec && (Number(rec.qtyBase) !== 0 || (rec.movesIn ?? 0) > 0 || (rec.movesOut ?? 0) > 0);
 }
 
+/**
+ * 1606: batch tracking is fixed while a store holds the product (qtyBase counts every location, the scrap place too), but open
+ * when some of that stock does not fit the setting: changing it is how that part is moved out.
+ */
+const batchFixed = (rec: Product | null): boolean => !rec?.batchMismatch && Number(rec?.qtyBase ?? 0) !== 0;
+const batchHint = (rec: Product | null) =>
+  rec?.batchMismatch ? i18n.t('stockSettings.mismatch', { ns: 'inventaire' }) : batchFixed(rec) ? i18n.t('stockSettings.hasStock', { ns: 'inventaire' }) : null;
+
 const fields = {
   invoicePolicy: {
     id: 'invoicePolicy',
@@ -237,7 +249,8 @@ const fields = {
     get: (d) => d.invoicePolicy,
     set: (d, v) => ({ ...d, invoicePolicy: v === 'delivery' ? 'delivery' : 'order' }),
     // V-11: "Vous pouvez les facturer avant qu'ils ne soient livrés." under the field, italic grey
-    useHint: (d) => i18n.t(`produitForm.policyHelp.${d.invoicePolicy}`, { ns: 'ventes' }),
+    // 1604: a service is never delivered: whatever the policy, it is invoiced as soon as the order exists
+    useHint: (d) => i18n.t(`produitForm.policyHelp.${d.itemType === 'service' ? 'service' : d.invoicePolicy}`, { ns: 'ventes' }),
     hintStyle: 'note',
   } satisfies F,
   unit: { id: 'unit', labelKey: f('unit'), widget: 'many2one', required: true, source: unitSource, readOnly: hasStockMovements, hintAlways: true, useHint: (_d, r) => hasStockMovements(r) ? i18n.t('produitForm.unitLocked', { ns: 'ventes' }) : null, get: (d) => d.unit, set: (d, v) => ({ ...d, unit: (v as Option | null) ?? null }) } satisfies F,
@@ -250,6 +263,7 @@ const fields = {
     get: (d) => d.salePrice,
     set: (d, v) => ({ ...d, salePrice: String(v) }),
     suffix: (_d, r) => (r?.unitCode ? i18n.t('produitForm.costPer', { ns: 'ventes', unit: r.unitCode }) : null),
+    hintAlways: true,
     useHint: () => usePriceModeHint(),
     hintStyle: 'note',
   } satisfies F,
@@ -292,7 +306,7 @@ const fields = {
   // BTP-006: "En stock" leaves out the scrap place (Rebut): scrapped goods are not sellable
   onHand: { id: 'onHand', labelKey: f('onHand'), widget: 'char', get: (_d, r) => { const q = r ? (r.usableQtyBase ?? r.qtyBase) : null; return r && q != null ? `${formatQty(q)} ${r.unitCode}` : ''; } } satisfies F,
   minQty: { id: 'minQty', labelKey: f('minQty'), widget: 'char', get: (d) => d.minQty, set: (d, v) => ({ ...d, minQty: String(v) }) } satisfies F,
-  tracksBatches: { id: 'tracksBatches', labelKey: f('tracksBatches'), widget: 'boolean', get: (d) => d.tracksBatches, set: (d, v) => ({ ...d, tracksBatches: v === true }) } satisfies F,
+  tracksBatches: { id: 'tracksBatches', labelKey: f('tracksBatches'), widget: 'boolean', readOnly: batchFixed, hintAlways: true, useHint: (_d, r) => batchHint(r), get: (d) => d.tracksBatches, set: (d, v) => ({ ...d, tracksBatches: v === true }) } satisfies F,
 };
 
 const check = (id: string): F => ({ id, labelKey: `ventes:produitForm.checks.${id}` as Key, widget: 'boolean', get: () => null, stub: true });
@@ -314,6 +328,17 @@ export const PRODUIT_FORM: FormDef<Product, ProductDraft> = {
   chatter: (r) => ({ recordType: 'item', recordId: r.id }),
   title: (r) => r?.name ?? null,
   toDraft,
+  useDefaults(rec) {
+    const options = useUnitOptions();
+    return useMemo(() => {
+      if (rec !== null) return null;
+      const lower = (s: string) => s.trim().toLowerCase();
+      // the options carry the words on screen ("قطعة" in Arabic), not the stored code
+      const named = (code: string) => options.find((o) => lower(o.label) === lower(formatUnitOptionLabel(code)));
+      const piece = named('pièce') ?? named('piece');
+      return piece ? { unit: piece } : null;
+    }, [rec, options]);
+  },
   validate(d, rec) {
     const e: Record<string, 'required' | 'invalidNumber'> = {};
     if (!d.name.trim()) e.name = 'required';
@@ -347,6 +372,9 @@ export const PRODUIT_FORM: FormDef<Product, ProductDraft> = {
     if (Object.keys(input).length > 1) await client.callOp(itemsSave, input);
     return rec.id;
   },
+  // invalid_event: the unit changed although stock has already moved (a movement the page did not show); every other reason
+  // of that code is stopped before the save. invalid_transition: batch tracking switched while a store holds the product
+  saveErrorKeys: { code_taken: 'ventes:produitForm.errors.code_taken', invalid_input: 'ventes:produitForm.errors.invalid_input', invalid_event: 'ventes:produitForm.unitLocked', invalid_transition: 'inventaire:stockSettings.hasStock', item_type_in_use: 'ventes:produitForm.errors.item_type_in_use' },
   canEdit: (r) => r === null || r.active,
   status: () => '',
   steps: [],

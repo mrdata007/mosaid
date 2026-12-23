@@ -12,9 +12,11 @@
 //     transfer  5000 on 03-25: settled(03-31) = 20000 >= T -> V = 3333; second half 3333 - 2500 = 833
 //     supplier transfer 60000 on 03-28: round(60000 x 20000 / 120000) = 10000 deductible
 //     expense 03-12: 4000 deductible
+//   1599: beside each expense above, the same one without a supplier (VAT not recoverable), on no line of any range.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTestDb, type TestDb, type UserCtx } from '../src/testing.js';
 import { approveInvoiceText, chairLine, seedInvoicing, type InvoicingCo } from './fixtures/invoicing.js';
+import { giveFixtureSupplierTaxId } from './fixtures/ledger-expense.js';
 
 let t: TestDb;
 let c: InvoicingCo;
@@ -65,6 +67,7 @@ function addSettled(...parts: [string, number][][]): [string, number][] {
 beforeAll(async () => {
   t = await createTestDb();
   c = await seedInvoicing(t, 'Atelier VR');
+  await giveFixtureSupplierTaxId(t, c.p.supplier);
   const office = c.as('office'),
     admin = c.as('admin');
   await t.asUser(c.as('owner'), (q) =>
@@ -92,7 +95,7 @@ beforeAll(async () => {
     inv,
     JSON.stringify([{ invoice_line_id: line, qty: 1 }]),
   ]);
-  await t.asUser(office, (q) => q('SELECT app.post_credit_note($1)', [cn]));
+  await t.asUser(office, (q) => q('SELECT app.post_credit_note_once(gen_random_uuid(), $1)', [cn]));
   await pay(5000, '2025-03-25');
   const sinv = await val<string>(admin, `SELECT app.propose_supplier_invoice($1, 'test/f.jpg', NULL, $2::jsonb, $3::jsonb)::text AS v`, [
     crypto.randomUUID(),
@@ -101,22 +104,24 @@ beforeAll(async () => {
   ]);
   await t.asUser(admin, (q) => q('SELECT app.confirm_supplier_invoice($1)', [sinv]));
   await t.asUser(admin, (q) =>
-    q(`SELECT app.record_supplier_payment($1, 'transfer', 60000, '2025-03-28', '{}'::jsonb, NULL, $2::jsonb)`, [
+    q(`SELECT app.record_supplier_payment_once(gen_random_uuid(), $1, 'transfer', 60000, '2025-03-28', '{}'::jsonb, NULL, $2::jsonb)`, [
       c.p.supplier,
       JSON.stringify([{ document_id: sinv, amount_centimes: 60000 }]),
     ]),
   );
-  const expense = async (date: string) => {
+  const expense = async (date: string, supplier: string | null = c.p.supplier) => {
     const e = await val<string>(c.as('driver'), `SELECT app.propose_expense($1, 'test/t.jpg', NULL, '{"total_centimes": 24000, "vat_centimes": 4000}'::jsonb)::text AS v`, [
       crypto.randomUUID(),
     ]);
-    await t.asUser(admin, (q) => q(`SELECT app.confirm_expense($1, $2::jsonb)`, [e, JSON.stringify({ expense_date: date, paid_from: 'bank' })]));
+    await t.asUser(admin, (q) => q(`SELECT app.confirm_expense($1, $2::jsonb)`, [e, JSON.stringify({ expense_date: date, paid_from: 'bank', supplier_id: supplier })]));
     return e;
   };
   await expense('2025-03-12');
+  await expense('2025-03-12', null); // 1599: on no line
   // A second expense in April, cancelled today: kept in April, reversed on the day of its cancellation.
   const gone = await expense('2025-04-14');
-  await t.asUser(admin, (q) => q(`SELECT app.cancel_expense($1, 'doublon')`, [gone]));
+  const goneToo = await expense('2025-04-14', null); // 1599: on no line, neither day
+  for (const e of [gone, goneToo]) await t.asUser(admin, (q) => q(`SELECT app.cancel_expense($1, 'doublon')`, [e]));
   cancelledDay = (
     await t.asAdmin((q) => q<{ d: string }>(`SELECT ((cancelled_at AT TIME ZONE 'Africa/Casablanca')::date)::text AS d FROM expenses WHERE id = $1`, [gone]))
   )[0]!.d;

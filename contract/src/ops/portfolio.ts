@@ -114,7 +114,8 @@ export const IssuedFollowupItem = z.strictObject({
 const IssuedTotal = z.strictObject({ count: z.number().int().nonnegative(), totalCentimes: z.number().int().nonnegative() });
 
 /**
- * Issued cheques and LCN follow-up (read only): in circulation = handed over, not yet cashed or rejected;
+ * Issued cheques and LCN follow-up (read only), the totals of issued.list: papers written in Mosaid and supplier payments
+ * by cheque / LCN without one, each cheque once (1596). In circulation = handed over, not yet cashed or rejected;
  * due within 3 days = a due day from asOf to asOf + 3; cashed this month = outcome cashed in asOf's month.
  */
 export const IssuedFollowup = z.strictObject({
@@ -382,8 +383,10 @@ export const StatementLine = z.strictObject({
    * greatest(payment day, invoice day); documentId = the payment, number = the certificate reference or null
    * while the certificate is still to receive. ras_reversed: that RAS given back (a debit) when the allocation is
    * released (cheque bounced, payment cancelled, manual release).
+   * refund (1601): money given back to the customer (a debit); documentId = the refund, number = its « 2026/0001 ».
+   * refund_cancelled: that refund cancelled (a credit), on the cancellation day.
    */
-  kind: z.enum(['invoice', 'opening', 'credit_note', 'payment', 'payment_bounced', 'payment_cancelled', 'ras', 'ras_reversed']),
+  kind: z.enum(['invoice', 'opening', 'credit_note', 'payment', 'payment_bounced', 'payment_cancelled', 'ras', 'ras_reversed', 'refund', 'refund_cancelled']),
   documentId: Id,
   /** Printed number of an invoice / credit note; original opening_ref of an imported opening invoice; YYYY-NNNN for a payment; RAS certificate reference (null: to receive) on ras / ras_reversed; null for a lump opening balance. */
   number: z.string().nullable(),

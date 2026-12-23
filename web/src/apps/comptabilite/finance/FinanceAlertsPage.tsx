@@ -176,7 +176,7 @@ export function FinanceAlertsPage() {
       </header>
 
       <div className="mo-fin-filters o-formbar">
-        <div className="o-field" data-size="list">
+        <div className="o-field" data-size="list" data-long>
           <label className="o-field__label" htmlFor="fin-filter-rule">
             {t('financeAgent.filterRule')}
           </label>

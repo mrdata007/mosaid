@@ -13,6 +13,7 @@ import { Link, useNavigate } from 'react-router';
 import { useApiClient, useOp, opKey } from '../../api/query';
 import { useQueryClient } from '@tanstack/react-query';
 import { Money } from '../../i18n/Money';
+import type { Status } from '../../mosaid/Shape';
 import { useAction } from '../../shell/ActionPage';
 import { useLabel } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
@@ -21,6 +22,7 @@ import type { FieldDef, FormAction, FormDef, Option, SmartButton } from '../../v
 import { dateText, parseDateText } from '../../views/form/parse';
 import { DragBoard, type BoardColumn } from '../../views/kanban/DragBoard';
 import { defineKanban } from '../../views/kanban/types';
+import { codeGroups } from '../../views/list/group-label';
 import { defineList, type BadgeTone, type ColumnDef, type RowOf } from '../../views/list/types';
 import { toListQuery } from '../../views/search/model';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
@@ -36,8 +38,9 @@ type CRow = RowOf<typeof contractsList>;
 const NO_ID = '00000000-0000-4000-8000-000000000000';
 export const C_BASE = '/a/marches/contrats';
 export const STATUS_TONE: Record<ContractStatus, BadgeTone> = { notifie: 'info', en_cours: 'primary', ajourne: 'warning', recu_provisoire: 'success', recu_definitif: 'success', solde: 'neutral', resilie: 'danger' };
+const STATUS_SHAPE: Record<ContractStatus, Status> = { notifie: 'info', en_cours: 'info', ajourne: 'warn', recu_provisoire: 'ok', recu_definitif: 'ok', solde: 'ok', resilie: 'danger' };
 export const contractStatusKey = (s: string) => mk(`contractStatus.${s}`);
-const statusBadge = (r: { status: ContractStatus }) => ({ tone: STATUS_TONE[r.status], s: 'info' as const, labelKey: contractStatusKey(r.status) });
+const statusBadge = (r: { status: ContractStatus }) => ({ tone: STATUS_TONE[r.status], s: STATUS_SHAPE[r.status], labelKey: contractStatusKey(r.status) });
 
 export const CONTRACT_SEARCH = {
   filters: [
@@ -80,6 +83,7 @@ export const CONTRACTS_LIST = defineList({
     { id: 'status', labelKey: mk('contract.status'), widget: 'badge', value: (r: CRow) => r.status, badge: statusBadge, width: 160 },
   ] as ColumnDef<CRow>[],
   search: CONTRACT_SEARCH,
+  groupLabel: codeGroups({ client_kind: mk('clientKind'), nature: mk('nature') }),
   sortFields: ['number', 'created', 'notified', 'amount'],
   defaultSort: { field: 'created', dir: 'desc' },
   pageSize: 80,
@@ -472,7 +476,7 @@ function ResilierDialog({ rec, onClose }: { rec: Contract; onClose: () => void }
       title={label(mk('cResilie.title'))}
       onClose={onClose}
       buttons={[
-        { label: label(mk('cActions.resilie')), primary: true, onClick: submit, disabled: w.busy },
+        { label: label(mk('cActions.resilie')), destructive: true, onClick: submit, disabled: w.busy },
         { label: label('views:dialog.cancel'), onClick: onClose },
       ]}
     >

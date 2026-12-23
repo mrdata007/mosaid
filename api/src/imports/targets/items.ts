@@ -152,12 +152,15 @@ function bad(field: string, value: string | null, reason?: string): ParsedLine<I
 }
 const missing = (field: string): ParsedLine<ItemRecord> => ({ ok: false, issues: [{ code: 'required_missing', params: { field } }] });
 
-/** The unit of a cell: exact code first, else the one folded match. */
+/** The unit of a cell: exact code first, then single case-insensitive match, then the one folded match. */
 function findUnit(l: ItemsLookups, code: string): { id: string } | { ambiguous: number } | null {
   const k = fold(code);
   const all = l.units.get(k) ?? [];
   const exact = all.find((u) => u.code === code);
   if (exact) return { id: exact.id };
+  const lower = code.trim().toLowerCase();
+  const ci = all.filter((u) => u.code.trim().toLowerCase() === lower);
+  if (ci.length === 1) return { id: ci[0]!.id };
   if (all.length > 1) return { ambiguous: all.length };
   return all[0] ? { id: all[0].id } : null;
 }

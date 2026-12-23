@@ -71,7 +71,11 @@ describe('0666 credit note return of a lot-tracked item', () => {
   const create = (lns: object[], batches: object[] = [], e = crypto.randomUUID()) => createOn(inv, lns, batches, e);
   const setLots = (cn: string, batches: object[], who = L.as('office')) =>
     t.asUser(who, (q) => q('SELECT app.set_credit_return_batches($1, $2::jsonb)', [cn, JSON.stringify(batches)]));
-  const post = (cn: string) => val<number>(L.as('office'), 'SELECT app.post_credit_note($1) AS v', [cn]);
+  const post = (cn: string) => t.asUser(L.as('office'), async (q) => {
+    // 1593: the body is no longer callable by app_user; the wrapper returns the id, the number is read back.
+    await q('SELECT app.post_credit_note_once(gen_random_uuid(), $1)', [cn]);
+    return (await q<{ v: number }>('SELECT number AS v FROM public.invoices WHERE id = $1', [cn]))[0]!.v;
+  });
   const returns = (cn: string) =>
     admin<{ b: string | null; q: string }>(
       `SELECT m.batch_id::text AS b, m.qty_base::text AS q FROM stock_movements m JOIN invoice_lines l ON l.id = m.source_id
@@ -153,8 +157,12 @@ describe('0666 credit note return of a lot-tracked item', () => {
     await t.asUser(L.as('owner'), (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 5, 5000, 'test', NULL)`, [jam, L.cat.warehouse]));
     const inv3 = await counterSale(jam, 2);
     const line3 = (await lines(inv3))[0]!;
-    // legacy data: tracking switched on directly (the app refuses it while stock exists)
-    await admin(`UPDATE items SET tracks_batches = true WHERE id = $1`, [jam]);
+    // legacy data: tracking switched on while stock exists, before 1606 refused it on every path
+    await t.asAdmin(async (q) => {
+      await q('ALTER TABLE items DISABLE TRIGGER items_batch_tracking_with_stock');
+      await q(`UPDATE items SET tracks_batches = true WHERE id = $1`, [jam]);
+      await q('ALTER TABLE items ENABLE TRIGGER items_batch_tracking_with_stock');
+    });
     const lot = await batch(L, jam, 'CONF-1', 60);
     const cn = await createOn(inv3, [{ invoice_line_id: line3, qty: 1, return_to: 'stock' }]);
     await expect(post(cn)).rejects.toThrow('batch_required');
@@ -203,7 +211,7 @@ describe('0666 review S1: what came back by a BL return is not "delivered" any m
     const cn = await v<string>(L.as('office'), 'SELECT app.set_credit_return_batches(app.create_credit_note_once($1, $2, $3::jsonb, NULL), $4::jsonb)::text AS v', [
       crypto.randomUUID(), inv, JSON.stringify([{ invoice_line_id: line, qty: 4, return_to: 'stock' }]), '[]',
     ]);
-    await v<number>(L.as('office'), 'SELECT app.post_credit_note($1) AS v', [cn]);
+    await v<number>(L.as('office'), 'SELECT app.post_credit_note_once(gen_random_uuid(), $1) AS v', [cn]);
     const moves = await admin<{ b: string; q: string }>(
       `SELECT m.batch_id::text AS b, m.qty_base::text AS q FROM stock_movements m JOIN invoice_lines l ON l.id = m.source_id
         WHERE m.source_type = 'invoice_line' AND m.movement_type = 'customer_return' AND l.invoice_id = $1`, [cn]);

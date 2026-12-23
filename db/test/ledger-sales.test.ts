@@ -103,7 +103,7 @@ const lineIds = async (invoice: string): Promise<string[]> =>
 const woodLine = (c: InvoicingCo, qty: number, price: number): object => ({ item_id: c.cat.wood, qty, unit_price_centimes: price, vat_rate_bp: 2000 });
 const createCredit = (c: InvoicingCo, invoice: string, lines: object[], date: string): Promise<string> =>
   val<string>(c.as('office'), 'SELECT app.create_credit_note_once($1, $2, $3::jsonb, $4::date)::text AS v', [randomUUID(), invoice, JSON.stringify(lines), date]);
-const postCredit = (c: InvoicingCo, cn: string): Promise<unknown> => val(c.as('office'), 'SELECT app.post_credit_note($1) AS v', [cn]);
+const postCredit = (c: InvoicingCo, cn: string): Promise<unknown> => val(c.as('office'), 'SELECT app.post_credit_note_once(gen_random_uuid(), $1) AS v', [cn]);
 const setOption = (c: UserCtx, target: string, id: string, option: string, value: string, ev = randomUUID()): Promise<{ v: string }> =>
   t.asUser(c, (q) => q<{ v: string }>('SELECT app.set_ledger_document_option_once($1, $2, $3, $4, $5)::text AS v', [ev, target, id, option, value])).then((r) => r[0]!);
 const customerBalance = async (c: InvoicingCo, code: string): Promise<number> =>

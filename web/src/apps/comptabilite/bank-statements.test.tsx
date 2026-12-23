@@ -1,11 +1,12 @@
-import { bankDepositsGet, issuedLinkBankLine, issuedList, paymentsGet, paymentsList, bankConfirm, bankStatementLines, bankStatementProposals, bankStatementsList, bankMatches, bankStatementGrid, statementAccounts, mePermissions } from '@erp/contract';
-import { render, screen, within } from '@testing-library/react';
+import { bankDepositsGet, bankStatementRefusal, issuedLinkBankLine, issuedList, paymentsGet, paymentsList, bankConfirm, bankStatementLines, bankStatementProposals, bankStatementsList, bankMatches, bankStatementGrid, statementAccounts, mePermissions } from '@erp/contract';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { it, expect } from 'vitest';
+import { afterEach, describe, it, expect } from 'vitest';
 import { createQueryClient } from '../../api/query';
-import { failure, fixture, fixtureTransport } from '../../api/transport';
+import { failure, fixture, fixtureTransport, type RouteFixtures } from '../../api/transport';
 import { SessionGate } from '../../auth/SessionGate';
+import { i18n, setLanguage } from '../../i18n';
 import { appRoutes } from '../../router';
 import { ShellConfigProvider } from '../../shell/context';
 import { companyServer } from '../fixtures';
@@ -45,6 +46,36 @@ it.each(['file', 'manual'])('opens the statement form from the %s shortcut witho
   expect(transport.calls.some(c => c.name === bankStatementGrid.name)).toBe(false);
 });
 
+// 2026-12-22: this page saves by itself (no shared record form or window) and never looks for a mistyped date: the page's
+// own API client does (shell/ActionPage.tsx). Before, « Au » 31/11/2026 was saved as the date typed before it.
+it('a mistyped date saves no statement, with the cursor in the box; corrected, that date is sent', async () => {
+  const accountId = '11111111-1111-4111-8111-111111111111';
+  const transport = fixtureTransport([fixture(mePermissions, ['bank.import', 'bank.view']), ...companyServer(),
+    fixture(statementAccounts, [{ id: accountId, label: 'Compte fictif' }]), fixture(bankStatementsList, []), fixture(bankStatementGrid, { id: accountId })], {
+    'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Essai' } },
+  });
+  const router = createMemoryRouter(appRoutes(), { initialEntries: ['/a/comptabilite/rapprocher?entry=manual'] });
+  render(<SessionGate transport={transport} queryClient={createQueryClient()}><ShellConfigProvider><RouterProvider router={router} /></ShellConfigProvider></SessionGate>);
+  const user = userEvent.setup();
+  const end = await screen.findByLabelText('Au');
+  await user.type(document.querySelector('textarea[name=rows]')!, '03/11/2026;Essai fictif;-0,01;');
+  await user.type(screen.getByLabelText('Du'), '01/11/2026');
+  await user.type(end, '30/11/2026');
+  await user.type(screen.getByLabelText('Solde initial'), '1,00');
+  await user.type(screen.getByLabelText('Solde final'), '0,99');
+  await user.clear(end);
+  await user.type(end, '31/11/2026');
+  await user.click(screen.getByRole('button', { name: 'Vérifier et enregistrer' }));
+  await waitFor(() => expect(end).toHaveFocus());
+  expect(end).toHaveValue('31/11/2026');
+  expect(screen.getByText('Date invalide (jj/mm/aaaa)')).toBeInTheDocument();
+  expect(transport.calls.some((c) => c.name === bankStatementGrid.name)).toBe(false);
+  await user.clear(end);
+  await user.type(end, '29/11/2026');
+  await user.click(screen.getByRole('button', { name: 'Vérifier et enregistrer' }));
+  await waitFor(() => expect(transport.calls.find((c) => c.name === bankStatementGrid.name)?.input).toMatchObject({ start: '2026-11-01', end: '2026-11-29' }));
+});
+
 it('previews a file and saves its edited facts and fingerprint only on confirmation', async () => {
   const accountId = '11111111-1111-4111-8111-111111111111';
   const transport = fixtureTransport([fixture(mePermissions,['bank.import','bank.view']), ...companyServer(),
@@ -67,6 +98,156 @@ it('previews a file and saves its edited facts and fingerprint only on confirmat
   await user.click(screen.getByRole('button',{name:'Vérifier et enregistrer'}));
   expect(transport.calls.find(c=>c.name==='bank_statements.grid')?.input).toMatchObject({
     accountId, opening:'100', closing:'99', fileSha256:'a'.repeat(64), rows:[['2026-11-03','Essai; fictif','-1',null]]
+  });
+});
+
+describe('a statement file the server refuses, or reads without some of its lines', () => {
+  const accountId = '11111111-1111-4111-8111-111111111111';
+  const good = { fileSha256: 'a'.repeat(64), rows: [['2026-12-21', 'FRAIS', '-4500', '995500']] };
+  afterEach(() => setLanguage('fr', document, ''));
+
+  /** Opens the entry and gives a function that chooses a file; the server gives `answers` in turn. */
+  async function open(answers: RouteFixtures[string], language: 'fr' | 'ar' = 'fr') {
+    await setLanguage(language, document, '');
+    const transport = fixtureTransport([fixture(mePermissions, ['bank.import', 'bank.view']), ...companyServer(),
+      fixture(statementAccounts, [{ id: accountId, label: 'Compte fictif' }]), fixture(bankStatementsList, []), fixture(bankStatementGrid, { id: accountId })], {
+      'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Essai' } }, 'POST /v1/bank/statements/preview': answers,
+    });
+    const router = createMemoryRouter(appRoutes(), { initialEntries: ['/a/comptabilite/rapprocher?entry=file'] });
+    render(<SessionGate transport={transport} queryClient={createQueryClient()}><ShellConfigProvider><RouterProvider router={router} /></ShellConfigProvider></SessionGate>);
+    const file = await screen.findByLabelText(language === 'fr' ? /Fichier CSV ou Excel/ : /ملف CSV أو Excel/, {}, { timeout: 10_000 });
+    return { transport, choose: (chosen = new File(['fictif'], 'releve.csv', { type: 'text/csv' })) => userEvent.upload(file, chosen) };
+  }
+
+  it.each([
+    ['fr', ['Ce fichier n’a pas pu être lu', 'Ligne 8, colonne « Sens » : « X » ne convient pas', 'Ligne 9 : le montant manque', '… et 18 autres erreurs.',
+      'Corrigez le fichier, puis choisissez-le à nouveau. Vous pouvez aussi saisir (ou coller) les lignes à la main ci-dessous.'], 'Saisir à la main', 'Une erreur est survenue'],
+    ['ar', ['تعذّرت قراءة هذا الملف', 'السطر 8، العمود «\u2068Sens\u2069»: «\u2068X\u2069» غير مناسب', 'السطر 9: المبلغ ناقص', '… و18 خطأً آخر.', 'يمكنك أيضاً إدخال الأسطر (أو لصقها) يدوياً أدناه.'],
+      'الإدخال يدوياً', 'حدث خطأ'],
+  ] as const)('%s: names each line and column, and offers to type the lines', async (language, texts, byHand, generic) => {
+    const issues = [{ kind: 'direction', line: 8, column: 'Sens', value: 'X' }, { kind: 'noAmount', line: 9, column: null, value: '' }];
+    const { transport, choose } = await open({ status: 400, body: { code: 'invalid_input', issues, count: 20 } }, language);
+    await choose();
+    const alert = await screen.findByRole('alert');
+    for (const text of texts) expect(alert).toHaveTextContent(text);
+    expect(alert).not.toHaveTextContent(generic);
+    await userEvent.click(screen.getByRole('button', { name: byHand }));
+    expect(document.querySelector('textarea[name=rows]')).toHaveValue('');
+    expect(transport.calls.some(c => c.name === bankStatementGrid.name)).toBe(false);
+  });
+
+  it.each([
+    ['fr', ['Page 2 : « 0123AB 05 12 FRAIS | 45,00 » n’a pas pu être lu.', 'Vous pouvez aussi saisir (ou coller) les lignes à la main ci-dessous.'], 'Corrigez le fichier'],
+    ['ar', ['الصفحة 2: تعذّرت قراءة «\u20680123AB 05 12 FRAIS | 45,00\u2069».', 'يمكنك أيضاً إدخال الأسطر (أو لصقها) يدوياً أدناه.'], 'صحّح الملف'],
+  ] as const)('%s: takes a PDF; a refused one names the page, and nobody is asked to correct the bank\'s PDF', async (language, texts, correctIt) => {
+    const issues = [{ kind: 'pdfLine', line: 2, column: null, value: '0123AB 05 12 FRAIS | 45,00' }];
+    const { choose } = await open([{ status: 200, body: good }, { status: 400, body: { code: 'invalid_input', issues, count: 1 } }], language);
+    const pdf = new File(['fictif'], 'releve.pdf', { type: 'application/pdf' });
+    await choose(pdf);
+    const box = document.querySelector('textarea[name=rows]');
+    await waitFor(() => expect(box).toHaveValue('21/12/2026;"FRAIS";-45.00;9955.00'));
+    expect(box).toHaveAttribute('dir', 'ltr'); // date, label, amount, balance: in that order in Arabic too
+    await choose(pdf);
+    const alert = await screen.findByRole('alert');
+    for (const text of texts) expect(alert).toHaveTextContent(text);
+    expect(alert).not.toHaveTextContent(correctIt);
+  });
+
+  it.each([['fr', 'Ce fichier n’est pas un CSV, un Excel (.xlsx) ou un PDF lisible.', 'à la main'], ['ar', 'هذا الملف ليس CSV ولا Excel (.xlsx) ولا PDF مقروءاً.', 'يدوياً']] as const)(
+    '%s: a file that is not a CSV, an Excel or a PDF is said in words', async (language, words, byHand) => {
+      const { choose } = await open({ status: 400, body: { code: 'unsupported_type' } }, language);
+      await choose();
+      expect(await screen.findByRole('alert')).toHaveTextContent(words);
+      expect(screen.getByText(i18n.t('compta:sage-task-3.fileByHand'))).toHaveTextContent(byHand);
+    });
+
+  it('a server that fails keeps the usual words, and says nothing of the file', async () => {
+    const { choose } = await open({ status: 500, body: { code: 'internal', requestId: 'abc' } });
+    await choose();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Une erreur est survenue');
+    expect(screen.queryByText(/coller\) les lignes/)).toBeNull();
+  });
+
+  it('says which lines were left out, and only then; another file starts again', async () => {
+    const skipped = [{ line: 7, kind: 'balance', text: 'SOLDE PRECEDENT' }, { line: 11, kind: 'zero', text: 'COMMISSION' }, { line: 12, kind: 'text', text: 'Page 1/2' }];
+    const refusal = { status: 400, body: { code: 'invalid_input', issues: [{ kind: 'empty', line: null, column: null, value: '' }], count: 1 } };
+    const { choose } = await open([{ status: 200, body: { ...good, skipped } }, refusal, { status: 200, body: good }]);
+    await choose();
+    const box = (await screen.findByText('3 lignes du fichier ne sont pas des opérations : elles ne sont pas reprises.')).closest('[role=status]')!;
+    expect(within(box as HTMLElement).getAllByRole('listitem').map(li => li.textContent)).toEqual([
+      'Ligne 7 : « SOLDE PRECEDENT » (solde ou total)', 'Ligne 11 : « COMMISSION » (montant de 0)', 'Ligne 12 : « Page 1/2 » (sans montant)',
+    ]);
+    expect(box).toHaveTextContent('Une opération s’y trouve ? Ajoutez-la dans les lignes ci-dessous.');
+    expect(document.querySelector('textarea[name=rows]')).toHaveValue('21/12/2026;"FRAIS";-45.00;9955.00');
+    await choose();
+    expect(await screen.findByRole('alert')).toHaveTextContent('Le fichier ne contient aucune opération.');
+    expect(screen.queryByText(/ne sont pas reprises/)).toBeNull();
+    await choose();
+    await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    expect(document.querySelector('.o-bank-entry__issues')).toBeNull();
+  });
+
+  it.each([
+    ['fr', ['Non lu dans ce fichier :', 'Feuille « Janvier »', 'Colonne masquée « Référence »', 'Une opération s’y trouve ?']],
+    ['ar', ['لم يُقرأ من هذا الملف:', 'الورقة «\u2068Janvier\u2069»', 'العمود المخفي «\u2068Référence\u2069»', 'هل بينها عملية؟']],
+  ] as const)('%s: says which sheets and hidden columns were not read, also when no line was left out', async (language, texts) => {
+    const unread = [{ kind: 'sheet', name: 'Janvier' }, { kind: 'hiddenColumn', name: 'Référence' }];
+    const { choose } = await open({ status: 200, body: { ...good, unread } }, language);
+    await choose();
+    const box = (await screen.findByText(texts[0])).closest('[role=status]')!;
+    for (const text of texts) expect(box).toHaveTextContent(text);
+    expect(box.querySelectorAll('ul')).toHaveLength(1); // nothing said of lines
+    expect(document.querySelector('textarea[name=rows]')).toHaveValue('21/12/2026;"FRAIS";-45.00;9955.00');
+  });
+
+  it('a refused file leaves no line and no fingerprint of the file before it; lines typed by hand stay', async () => {
+    const ok = { status: 200, body: good };
+    const refused = { status: 400, body: { code: 'invalid_input', issues: [{ kind: 'empty', line: null, column: null, value: '' }], count: 1 } };
+    const { transport, choose } = await open([ok, refused, ok, refused]);
+    const box = () => document.querySelector<HTMLTextAreaElement>('textarea[name=rows]');
+    const read = '21/12/2026;"FRAIS";-45.00;9955.00';
+    const typed = read + '\n22/12/2026;"VERSEMENT";100.00;10055.00';
+    await choose();
+    await waitFor(() => expect(box()).toHaveValue(read));
+    await choose();
+    await screen.findByRole('alert');
+    expect(box()).toHaveValue('');
+    await choose();
+    await waitFor(() => expect(box()).toHaveValue(read));
+    fireEvent.change(box()!, { target: { value: typed } });
+    await choose();
+    await screen.findByRole('alert');
+    expect(box()).toHaveValue(typed);
+    for (const [label, value] of [['Du', '01/12/2026'], ['Au', '31/12/2026'], ['Solde initial', '10000,00'], ['Solde final', '10055,00']] as const) await userEvent.type(screen.getByLabelText(label), value);
+    await userEvent.click(screen.getByRole('button', { name: 'Vérifier et enregistrer' }));
+    const saved = transport.calls.find(c => c.name === bankStatementGrid.name)?.input as { rows: unknown[]; fileSha256?: string };
+    expect(saved.rows).toHaveLength(2);
+    expect(saved.fileSha256).toBeUndefined(); // else the file before could never be imported again
+  });
+
+  it('in Arabic: one line left out, its French words in their own order', async () => {
+    const { choose } = await open({ status: 200, body: { ...good, skipped: [{ line: 7, kind: 'balance', text: 'SOLDE AU 30/11/2026' }] } }, 'ar');
+    await choose();
+    expect(await screen.findByText('سطر واحد في الملف ليس عملية، فلم يُؤخذ.')).toBeInTheDocument();
+    expect(screen.getByText('السطر 7: «\u2068SOLDE AU 30/11/2026\u2069» (رصيد أو مجموع)')).toBeInTheDocument();
+  });
+
+  it('every reason has its sentence in both languages, with its line and column', () => {
+    const issue = bankStatementRefusal.shape.issues.element.shape;
+    for (const lng of ['fr', 'ar'] as const) {
+      const say = i18n.getFixedT(lng, 'compta', 'sage-task-3');
+      for (const kind of issue.kind.options) {
+        const text = say(`fileIssue.${kind}`, { line: 41, column: 'COLONNE', value: 'VALEUR' });
+        expect(text, `${lng} ${kind}`).not.toMatch(/fileIssue|\{\{/);
+        const wholeFile = ['headings', 'empty', 'sheet'].includes(kind) || (kind.startsWith('pdf') && kind !== 'pdfLine');
+        if (!wholeFile) expect(text, `${lng} ${kind}`).toContain('41');
+      }
+      for (const count of [1, 2, 3, 11, 100]) {
+        for (const key of ['skipped', 'moreSkipped', 'moreIssues'] as const) {
+          if (lng === 'ar') expect(say(key, { count }), `${key} ${count}`).not.toMatch(/[a-zé]/); // no French form in its place
+        }
+      }
+    }
   });
 });
 
@@ -216,6 +397,10 @@ it('W4-7a: links a handed-over issued cheque to a debit statement line via Rappr
       supplierId: null, expenseId: null, payeeName: 'Fournisseur Atlas', amountCentimes: 120000,
       wordsLang: 'fr', place: 'Casablanca', issueDate: '2026-11-01', dueDate: null,
       state: 'given', handwritten: false, outcome: null, outcomeOn: null, bankLineId: null, bankDebitDate: null,
+    }, {
+      // 1596: a supplier payment by cheque without a paper is in this list too, but only a paper can be linked here
+      source: 'payment', id: '77777777-7777-4777-8777-777777777777', kind: 'cheque', leafNumber: '0900001', payeeName: 'Paiement seul',
+      amountCentimes: 120000, issueDate: '2026-11-02', dueDate: null, state: 'given', outcome: null, outcomeOn: null,
     }]),
     fixture(issuedLinkBankLine, { id: paperId }),
   ], { 'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Essai' } } });
@@ -228,6 +413,7 @@ it('W4-7a: links a handed-over issued cheque to a debit statement line via Rappr
   await user.click(screen.getByRole('button', { name: 'Lier un chèque ou effet émis' }));
   const sel = await screen.findByLabelText('Chèque ou effet remis');
   await user.selectOptions(sel, paperId);
+  expect(within(sel).queryByRole('option', { name: /0900001|Paiement seul/ })).toBeNull();
   await user.click(screen.getByRole('button', { name: /^Lier et débiter · 1\u202f200,00\u00a0DH$/ }));
   expect(transport.calls.find((c) => c.name === 'issued.link_bank_line')?.input).toMatchObject({
     paperId, lineId,

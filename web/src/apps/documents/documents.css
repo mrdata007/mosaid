@@ -260,7 +260,7 @@
 }
 
 .o-docs__thumb[data-kind='excel'] {
-  color: var(--o-color-badge-success);
+  color: var(--o-color-text-success);
 }
 
 .o-docs__thumb[data-kind='word'] {

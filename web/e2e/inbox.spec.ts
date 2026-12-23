@@ -118,7 +118,7 @@ test('Supprimer puts an item in the Corbeille, Restaurer brings it back', async 
   await page.getByRole('button', { name: 'Supprimer' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByText(/restaurer pendant 30 jours/)).toBeVisible();
-  await dialog.getByRole('button', { name: 'Supprimer' }).click();
+  await dialog.getByRole('button', { name: 'Supprimer le document' }).click();
   await expect(dialog).toBeHidden();
   await expect(page.getByText('Mis à la corbeille')).toBeVisible();
   const rows = page.locator('.o-inbox__list tbody tr');

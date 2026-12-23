@@ -9,7 +9,9 @@ import { chatterServer, DEMO_ACTIVITY_TYPES } from '../../../apps/chatter-fixtur
 import { DEMO_USER_ID, planFixtures } from '../../../apps/fixtures';
 import { aggregateFixture, answerAggregate, calendarFixture, demoQuotes, quotesFixture } from '../../../apps/ventes/fixtures';
 import { SessionGate } from '../../../auth/SessionGate';
-import '../../../i18n';
+import { i18n } from '../../../i18n';
+import arCommon from '../../../i18n/ar/common.json';
+import arViews from '../../../i18n/ar/views.json';
 import { appRoutes } from '../../../router';
 import { ShellConfigProvider, type ViewRenderers } from '../../../shell/context';
 import { ActivityView } from '../../activity/ActivityView';
@@ -19,12 +21,13 @@ import { ListView } from '../../list/ListView';
 import { PivotView } from '../../pivot/PivotView';
 
 // Chart.js draws on a canvas jsdom does not have: the chart is replaced by a recorder of its config
-const charts: { type: string; labels: string[]; values: number[]; label: string }[] = [];
+const charts: { type: string; labels: string[]; values: number[]; label: string; fill: string | string[]; edge: string }[] = [];
 vi.mock('chart.js', () => {
   class Chart {
     static register() {}
-    constructor(_el: unknown, config: { type: string; data: { labels: string[]; datasets: { data: number[]; label: string }[] } }) {
-      charts.push({ type: config.type, labels: config.data.labels, values: config.data.datasets[0]!.data, label: config.data.datasets[0]!.label });
+    constructor(_el: unknown, config: { type: string; data: { labels: string[]; datasets: { data: number[]; label: string; backgroundColor: string | string[]; borderColor: string }[] } }) {
+      const set = config.data.datasets[0]!;
+      charts.push({ type: config.type, labels: config.data.labels, values: set.data, label: set.label, fill: set.backgroundColor, edge: set.borderColor });
     }
     destroy() {}
   }
@@ -169,6 +172,36 @@ describe('graph (W14)', () => {
   it('a Regrouper par Statut facet sets the x axis (status labels as on the badges)', async () => {
     renderView('/a/ventes/devis?view=graph&g=status&f=');
     await waitFor(() => expect(charts.at(-1)?.labels).toContain('Bon de commande'));
+  });
+
+  it('F14: a pie has a colour per slice (they were all one colour, and so was the legend), drawn again in the other theme; bars and lines keep theirs', async () => {
+    const hues = (theme: string, values: string[]) => `${theme} canvas { ${['indigo', 'blue', 'teal', 'pink', 'violet', 'slate'].map((h, i) => `--mo-app-${h}: ${values[i]};`).join(' ')} --o-color-chart: ${values[0]}; }`;
+    const sheet = document.createElement('style');
+    sheet.textContent = `canvas { --o-color-surface: #ffffff; --o-color-text: #0e0e14; }
+      ${hues('html', ['#3b2bf5', '#1d4ed8', '#0e7490', '#be185d', '#7c3aed', '#475569'])}
+      ${hues("html[data-theme='dark']", ['#b6adff', '#86bcff', '#77d5da', '#f7adc9', '#d1a8ff', '#c4c7d5'])}`;
+    document.head.append(sheet);
+    try {
+      const { user } = renderView('/a/ventes/devis?view=graph&g=status&f=');
+      await waitFor(() => expect(charts.at(-1)).toMatchObject({ type: 'bar', fill: '#3b2bf5', edge: '#3b2bf5' }));
+      await user.click(screen.getByRole('button', { name: 'Graphique linéaire' }));
+      await waitFor(() => expect(charts.at(-1)).toMatchObject({ type: 'line', fill: '#3b2bf5', edge: '#3b2bf5' }));
+      await user.click(screen.getByRole('button', { name: 'Graphique circulaire' }));
+      await waitFor(() => expect(charts.at(-1)?.type).toBe('pie'));
+      const light = charts.at(-1)!;
+      expect(light.values.length).toBeGreaterThan(3);
+      expect(light.fill).toHaveLength(light.values.length);
+      expect(new Set(light.fill).size).toBe(light.values.length);
+      expect(light).toMatchObject({ edge: '#ffffff' });
+
+      document.documentElement.dataset.theme = 'dark';
+      await waitFor(() => expect(charts.at(-1)!.fill[0]).toBe('#b6adff'));
+      expect(charts.at(-1)).toMatchObject({ type: 'pie', labels: light.labels, values: light.values });
+      expect(new Set(charts.at(-1)!.fill).size).toBe(light.values.length);
+    } finally {
+      sheet.remove();
+      delete document.documentElement.dataset.theme;
+    }
   });
 });
 
@@ -317,5 +350,41 @@ describe('activity view (W14)', () => {
     expect(open).toHaveFocus();
     await user.keyboard('{Enter}');
     expect(router.state.location.pathname).toBe(`/a/ventes/devis/${q.id}`);
+  });
+
+  // 2026-12-22, seen on a phone. The layout itself is measured in a real browser: e2e/activity-view-fit.spec.ts
+  it.each(['fr', 'ar'])('what the phone layout needs, %s: names in their own direction, the type on each line, a cell without an activity empty', async (lang) => {
+    const [a, b] = QUOTES;
+    const type = (key: string) => DEMO_ACTIVITY_TYPES.find((t) => t.key === key)!;
+    const act = (n: number, recordId: string, recordLabel: string | null, key: string) => ({
+      id: `00000000-0000-4000-8000-${String(910000 + n).padStart(12, '0')}`, recordType: 'quote' as const, recordId, recordLabel, activityTypeId: type(key).id, typeKey: key, typeName: type(key).name, typeIcon: null,
+      summary: 'Relancer', dueDate: '2026-11-10', dueState: 'planned' as const,
+    });
+    const rows = [act(1, a!.id, 'مقاولة الأطلس', 'call'), act(2, b!.id, null, 'call')];
+    const entries = chatterServer().entries.filter((e) => e.op !== activitiesMine);
+    i18n.addResourceBundle('ar', 'common', arCommon, true, true);
+    i18n.addResourceBundle('ar', 'views', arViews, true, true);
+    try {
+      await i18n.changeLanguage(lang);
+      renderView('/a/ventes/devis?view=activity', [...entries, fixture(activitiesMine, { rows, total: 2, groups: [], totals: null } as never)]);
+      expect((await screen.findByText('مقاولة الأطلس')).tagName).toBe('BDI');
+      // no name from the server (a record this person may not open): its type, not a dash
+      expect(screen.getByRole('button', { name: lang === 'ar' ? 'عرض أثمان' : 'Devis' })).toBeInTheDocument();
+      // the box that scrolls has a short name of its own, not the sentence written under it (a screen reader said it twice)
+      expect(screen.getByRole('region', { name: lang === 'ar' ? 'الأنشطة' : 'Activités' })).toContainElement(screen.getByRole('table'));
+      const table = screen.getByRole('table');
+      const heads = within(table).getAllByRole('columnheader').slice(1).map((h) => h.textContent);
+      expect(heads).toHaveLength(DEMO_ACTIVITY_TYPES.length);
+      for (const row of within(table).getAllByRole('row').slice(1)) {
+        const cells = within(row).getAllByRole('cell');
+        expect(cells.map((c) => c.dataset.caption)).toEqual(heads);
+        // the phone layout hides an empty cell (td:empty): nothing at all inside, not even a space
+        expect(cells.filter((c) => c.childNodes.length > 0).map((c) => c.dataset.caption)).toEqual([lang === 'ar' ? 'اتصال هاتفي' : type('call').name]);
+      }
+      // no column that is not a type (the footer of the reference build made one)
+      expect(table.querySelector('tfoot')).toBeNull();
+    } finally {
+      await i18n.changeLanguage('fr');
+    }
   });
 });

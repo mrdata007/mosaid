@@ -78,6 +78,14 @@ const CONFLICT: readonly DbCode[] = [
   'vat_review_changed',
   'ledger_not_live',
   'account_in_use',
+  // 1606: a product already used does not become a service, nor the reverse
+  'item_type_in_use',
+  // 1601 customer refunds: the credit, or what rests on it, is not (or no longer) in a state that allows it
+  'refund_above_credit',
+  'refund_linked',
+  'refund_matched',
+  // 1607: a payment or an expense still matched to a bank statement line
+  'bank_matched',
   // Task 14: the activation did not finish inside the 15 s cut: run it from the server (npm run ledger-activate)
   'ledger_cli_required',
   'import_busy',
@@ -127,6 +135,8 @@ const CONFLICT: readonly DbCode[] = [
   // 0663
   'revision_rate_missing',
   'value_changed',
+  // 1608: a draft saved by someone else since it was opened
+  'draft_changed',
   'worker_busy',
   // 0225 Parler à Said
   'voice_chat_off',

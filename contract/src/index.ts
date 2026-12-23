@@ -17,6 +17,7 @@ import { DRIVE_OPS } from './ops/drive.js';
 import { moneyDirectorAccess } from './ops/money-director-access.js';
 import { moneyFinanceWeekly, moneyFinanceWeeklyRows } from './ops/money-finance-weekly.js';
 import { MONEY_OPS } from './ops/money.js';
+import { CUSTOMER_REFUND_OPS } from './ops/customer-refunds.js';
 import { OPENING_ITEMS_OPS } from './ops/opening-items.js';
 import { INBOX_OPS } from './ops/inbox.js';
 import { CAPTURE_OPS } from './ops/capture.js';
@@ -70,6 +71,7 @@ export * from './admin-tenants.js';
 export * from './admin-flags.js';
 export { API_ERROR_CODES, API_ONLY_CODES, DB_CODES, type ApiErrorCode } from './errors.js';
 export { FOLD_FROM, FOLD_MULTI, FOLD_TO, partnerMatches, phoneDigits, searchFold, searchMatch, searchWords } from './search-fold.js';
+export { moroccoDay, moroccoFormat } from './morocco-time.js';
 export * from './ops/core.js';
 export * from './ops/auth.js';
 export * from './ops/common.js';
@@ -87,6 +89,7 @@ export * from './ops/accounting.js';
 export * from './ops/money-director-access.js';
 export * from './ops/money-finance-weekly.js';
 export * from './ops/money.js';
+export * from './ops/customer-refunds.js';
 export * from './ops/opening-items.js';
 export * from './speech/index.js';
 export * from './ops/purchasing.js';
@@ -160,7 +163,7 @@ export * from './ops/bank-statements.js';
 // Onboarding
 import { onboardingHide, onboardingSetLater, onboardingStatus } from './ops/onboarding.js';
 import { onboardingWelcomeOnce } from './ops/onboarding-welcome.js';
-import { companyOnboardingGet, companySetOnboarding } from './ops/company-onboarding.js';
+import { companyLetterheadGet, companyLetterheadRemove, companyOnboardingGet, companySetOnboarding } from './ops/company-onboarding.js';
 export * from './ops/onboarding.js';
 export * from './ops/onboarding-welcome.js';
 export * from './ops/company-onboarding.js';
@@ -235,6 +238,8 @@ export const ALL_OPS: readonly OpDef[] = [...CORE_OPS, ...AUTH_OPS, ...PEOPLE_OP
   moneyFinanceWeekly,
   moneyFinanceWeeklyRows,
   ...CHECKS_OPS, ...STOCK_COUNT_OPS, ...SUPPLIER_RETURNS_OPS,
+  // 1601: money given back to a customer (customer_refunds.*)
+  ...CUSTOMER_REFUND_OPS,
   // sage-task-1
   ...CONTACT_DIRECTORY_OPS,
   ...CRM_TEAMS_OPS,
@@ -265,7 +270,7 @@ export const ALL_OPS: readonly OpDef[] = [...CORE_OPS, ...AUTH_OPS, ...PEOPLE_OP
   ...BANK_STATEMENT_OPS,
   // Onboarding
   onboardingStatus, onboardingSetLater, onboardingHide, onboardingWelcomeOnce,
-  companyOnboardingGet, companySetOnboarding,
+  companyOnboardingGet, companySetOnboarding, companyLetterheadGet, companyLetterheadRemove,
   companyIndustryGet, companySetIndustry,
   // Finance agent V1
   ...FINANCE_OPS,
@@ -303,3 +308,4 @@ export const ALL_OPS: readonly OpDef[] = [...CORE_OPS, ...AUTH_OPS, ...PEOPLE_OP
 export * from './procurement.js';
 export * from './instrument-print.js';
 export * from './pricing.js';
+export * from './pdf-legal.js';

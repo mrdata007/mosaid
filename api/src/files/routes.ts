@@ -37,6 +37,7 @@ import { bearerToken, sessionToken, type WebCookies } from '../http.js';
 import { INTERNAL_REGISTRY, REGISTRY } from '../registry/index.js';
 import { decryptStream, encryptStream, newDataKey, unwrapKey, wrapKey, type MasterKey } from './crypto.js';
 import { DriveSniffer } from './drive-sniff.js';
+import { registerLetterheadRoute } from './letterhead-route.js';
 import { sniffMime } from './sniff.js';
 import { ensureSilhouette, isSilhouetteRow, SILHOUETTE_MIME, SILHOUETTE_PNG } from './silhouette.js';
 import { publishThenRegister, type FileStore } from './store.js';
@@ -328,6 +329,8 @@ export function registerFileRoutes(app: FastifyInstance, deps: FileDeps): void {
     }
     return { id, mime, bytes: data.length };
   }
+
+  registerLetterheadRoute(app, deps);
 
   app.post('/v1/files', { config: { rateLimit: { max: deps.uploadIpMax, timeWindow: 60_000 } } }, async (req, reply) => {
     const token = sessionToken(req, deps.cookies);

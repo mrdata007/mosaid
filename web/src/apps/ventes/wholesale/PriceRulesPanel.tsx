@@ -168,7 +168,7 @@ export function PriceRulesPanel({ rec }: { rec: PriceList }) {
           title={label(k('delete'))}
           onClose={() => setDeleting(null)}
           buttons={[
-            { label: label(k('delete')), primary: true, disabled: busy, onClick: () => void remove(deleting) },
+            { label: label(k('delete')), destructive: true, disabled: busy, onClick: () => void remove(deleting) },
             { label: label(k('dialog.ignore')), onClick: () => setDeleting(null) },
           ]}
         >
@@ -278,7 +278,7 @@ function RuleDialog({ listId, rule, onClose }: { listId: string; rule: Rule | nu
       onClose={onClose}
       buttons={[
         { label: label(k('dialog.saveClose')), primary: true, disabled: busy, onClick: () => void save('close') },
-        ...(rule ? [] : [{ label: label(k('dialog.saveNew')), disabled: busy, onClick: () => void save('new') }]),
+        ...(rule ? [] : [{ label: label(k('dialog.saveNew')), saves: true, disabled: busy, onClick: () => void save('new') }]),
         { label: label(k('dialog.ignore')), onClick: onClose },
       ]}
     >

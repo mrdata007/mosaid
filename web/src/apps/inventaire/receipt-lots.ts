@@ -10,6 +10,7 @@ import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import { parseDateText, qtyInput } from '../../views/form/parse';
 import type { FormAction, Option } from '../../views/form/types';
+import { iso } from '../../views/scan/bidi';
 import type { LabelKey } from '../registry';
 import { todayMorocco } from '../ventes/vat2026';
 
@@ -43,6 +44,21 @@ export function receiptProblem(r: Pick<Receipt, 'supplierId' | 'lines'>): Receip
   if (extra.length > 0) return new ReceiptRefusal('invalid_event', t('batchNotTracked', { lines: lineNames(extra) }));
   // a line without an order and without its amount: the server's price_required sentence says it (receipts.post)
   return null;
+}
+
+/**
+ * Enregistrer refused (receipts.update, invalid_event): the lines kept on their order line with another product than the
+ * one ordered, each with the product ordered; null when no line explains the refusal.
+ */
+export function notOrderedRefusal(r: Pick<Receipt, 'lines'>, draft: readonly { poLineId: string | null; item: Option | null }[]): ReceiptRefusal | null {
+  const lines = draft.flatMap((l, i) => {
+    const before = l.poLineId === null ? undefined : r.lines.find((x) => x.poLineId === l.poLineId);
+    if (!before || before.itemId === l.item?.value) return [];
+    const line = t('line', { n: i + 1, name: iso(l.item?.label ?? '') });
+    const ordered = before.itemName || before.description;
+    return [ordered ? t('notOrderedLine', { line, ordered: iso(ordered) }) : line];
+  });
+  return lines.length > 0 ? new ReceiptRefusal('invalid_event', t('notOrdered', { lines: lines.join(', ') })) : null;
 }
 
 /**
@@ -121,7 +137,7 @@ export async function checkedReceiptPost<T>(client: ApiClient, receiptId: string
   }
 }
 
-/** The sentence of a Valider refusal: the line-by-line one, or the receipt wording of the server's batch_required. */
+/** The sentence of a Valider or Enregistrer refusal: the line-by-line one, or the receipt wording of the server's batch_required. */
 export function receiptRefusalText(e: unknown): string | null {
   if (e instanceof ReceiptRefusal) return e.text;
   if (e instanceof ApiFailure && e.code === 'batch_required') return t('batchRequired');

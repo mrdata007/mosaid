@@ -19,6 +19,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { performance } from 'node:perf_hooks';
 import { fileURLToPath } from 'node:url';
+import { moroccoDay } from '@erp/contract';
 import pg from 'pg';
 import type { Db } from '../../db/src/db.js';
 import { migrate } from '../../db/src/migrate.js';
@@ -401,12 +402,15 @@ async function seedDataset(dbUrl: string, userCount: number, skipSeed: boolean):
       // 3. Units, Locations, Cash Register
       const unitPieceId = (
         await client.query<{ id: string }>(
-          `INSERT INTO public.units (company_id, code, icon) VALUES ($1, 'piece', 'icons/piece.svg') RETURNING id::text AS id`,
+          `INSERT INTO public.units (company_id, code, icon) VALUES ($1, 'piece', 'icons/piece.svg')
+           ON CONFLICT (company_id, code) DO UPDATE SET icon = EXCLUDED.icon
+           RETURNING id::text AS id`,
           [companyId],
         )
       ).rows[0]!.id;
       await client.query(
-        `INSERT INTO public.units (company_id, code, icon) VALUES ($1, 'kg', 'icons/kg.svg'), ($1, 'm', 'icons/m.svg'), ($1, 'boite', 'icons/box.svg')`,
+        `INSERT INTO public.units (company_id, code, icon) VALUES ($1, 'kg', 'icons/kg.svg'), ($1, 'm', 'icons/m.svg'), ($1, 'boite', 'icons/box.svg')
+         ON CONFLICT (company_id, code) DO UPDATE SET icon = EXCLUDED.icon`,
         [companyId],
       );
 
@@ -1286,15 +1290,6 @@ async function enrolUsersOverHttp(
   return enrolled;
 }
 
-function casablancaToday(): string {
-  return new Intl.DateTimeFormat('en-CA', {
-    timeZone: 'Africa/Casablanca',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-  }).format(new Date());
-}
-
 function addDaysIso(isoDate: string, days: number): string {
   const d = new Date(`${isoDate}T00:00:00Z`);
   d.setUTCDate(d.getUTCDate() + days);
@@ -2007,7 +2002,7 @@ async function main(): Promise<void> {
     // 4. Run concurrent load for opts.durationSec
     const metrics = new MetricsCollector();
     const payableQueue = [...ctx.unpaidInvoices];
-    const today = casablancaToday();
+    const today = moroccoDay();
     const dateFrom12m = startOf12MonthsAgo(today);
 
     const runStart = performance.now();

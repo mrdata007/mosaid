@@ -72,7 +72,14 @@ fieldset.o-formbar > legend {
 }
 
 .o-formbar [data-size="list"] select.o-field__input {
-  inline-size: auto;
+  inline-size: var(--mo-dd-w, auto);
+}
+
+/* choices that are whole sentences (the rules of the financial alerts) */
+@media (pointer: fine) {
+  .o-formbar [data-size="list"][data-long] {
+    --mo-dd-w: 23rem;
+  }
 }
 
 .o-formbar [data-size="wide"] {
@@ -111,7 +118,9 @@ fieldset.o-formbar > legend {
   }
 
   .o-formbar [data-size="list"] select.o-field__input {
-    inline-size: 0;
+    min-inline-size: 0;
+    inline-size: 100%;
+    max-inline-size: 100%;
   }
 
   .o-formbar [data-size="wide"] {

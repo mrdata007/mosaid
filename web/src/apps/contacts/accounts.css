@@ -7,6 +7,6 @@
   overflow-wrap: anywhere;
 }
 .o-contact-accounts dl, .o-contact-accounts p { margin: 0; color: var(--mo-muted); }
-.o-contact-accounts dd { margin: 0; color: var(--mo-ink); font-weight: var(--mo-weight-bold); }
+.o-contact-accounts dd { margin: 0; color: var(--mo-text); font-weight: var(--mo-weight-bold); }
 .o-contact-accounts > div { flex: 1 1 35ch; }
 .o-contact-accounts .o-btn { min-block-size: var(--mo-s-10); white-space: normal; }

@@ -8,6 +8,7 @@ import { meCompany } from '@erp/contract';
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useBlocker, useLocation, useNavigate } from 'react-router';
+import { draftChanged, expectedOf, forgetSave, saveUnanswered } from '../../api/draft-revision';
 import { ApiFailure } from '../../api/errors';
 import { refreshAfterWrite, useApiClient, useOp } from '../../api/query';
 import { leaveTo } from '../../shell/trail-steps';
@@ -17,6 +18,7 @@ import { Money } from '../../i18n/Money';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { grants, linkAllowed } from '../../apps/permissions';
 import { i18n } from '../../i18n';
+import { badDateIn } from '../../lib/bad-date';
 import { useLabel, usePermissions } from '../../shell/context';
 import { bureauView, DocumentFrame, RecordTotals } from '../bureau/Bureau';
 import { ControlPanel } from '../ControlPanel';
@@ -30,6 +32,7 @@ import { Chatter } from '../chatter/Chatter';
 import { EmailPreview } from '../preview/EmailPreview';
 import { documentPdfUrl, openBlankTab } from '../preview/pdf';
 import './sticky-action.css';
+import { DraftChanged } from './DraftChanged';
 import { LinesEditor } from './LinesEditor';
 import { Statusbar } from './Statusbar';
 import { useMediaQuery } from '../../styles/useMediaQuery';
@@ -55,17 +58,19 @@ export function FormView({ def, recordId }: { def: AnyForm; recordId: string }) 
   const granted = usePermissions();
   const a = useAction();
   const { t } = useTranslation('views');
+  // something is typed or a window is open: a re-read that failed must not take it away
+  const [held, setHeld] = useState(false);
   if (isNew && !grants(granted, a.action.list?.createNeeds ?? [])) {
     return <div className="o-content"><Empty title={t('creation.restricted')} help={t('creation.ask')} /><Link to={`/a/${a.app.id}/${a.actionId}`}>{t('creation.back')}</Link></div>;
   }
   if (readId && q.isPending) return <Loading rows={6} />;
-  if (readId && q.error) return <ErrorState error={q.error} onRetry={q.refetch} />;
+  if (readId && q.error && !(held && q.data)) return <ErrorState error={q.error} onRetry={q.refetch} />;
   if (readId && !q.data) return <NotFound />;
   if (sourceId && def.duplicateDialog) return <def.duplicateDialog rec={q.data} onClose={() => void navigate(-1)} />;
   if (isNew && def.createStub) return <NotFound />;
   if (sourceId && def.usesCompany && company.isPending) return <Loading rows={3} />;
   if (sourceId && def.usesCompany && !ctx.company) return <ErrorState error={company.error} onRetry={company.refetch} />;
-  return <FormScreen key={sourceId ? `copy-${sourceId}` : recordId} def={def} rec={isNew ? null : q.data} isNew={isNew} source={sourceId ? q.data : null} ctx={ctx} />;
+  return <FormScreen key={sourceId ? `copy-${sourceId}` : recordId} def={def} rec={isNew ? null : q.data} isNew={isNew} source={sourceId ? q.data : null} ctx={ctx} onHold={setHeld} />;
 }
 
 /** The record does not exist (or is another company's): the way back stays. */
@@ -81,7 +86,7 @@ function NotFound() {
   );
 }
 
-function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unknown; isNew: boolean; source: unknown; ctx: FormContext }) {
+function FormScreen({ def, rec, isNew, source, ctx, onHold }: { def: AnyForm; rec: unknown; isNew: boolean; source: unknown; ctx: FormContext; onHold: (held: boolean) => void }) {
   const { t } = useTranslation('views');
   const label = useLabel();
   const granted = usePermissions();
@@ -105,6 +110,10 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
   const dirty = draft !== null;
   // the leave guard reads this at navigation time (state updates land a render later)
   const dirtyRef = useRef(draft !== null);
+  // 1608: the record as it was when the typing began. A refetch may bring someone else's version under the draft: the save
+  // still says which one the person had read. Only for a record that carries a revision; the others save as they did.
+  const openedRef = useRef<unknown>(null);
+  const opened = () => (dirtyRef.current ? openedRef.current ?? rec : rec);
   const [errors, setErrors] = useState<Record<string, string>>({});
   // FW4 (MOS-UI-003): a refused save puts the cursor on the first invalid field (counts the refusals; the effect runs
   // after the fields have drawn aria-invalid)
@@ -114,6 +123,8 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
   useEffect(() => {
     if (refused > 0) root.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus();
   }, [refused]);
+  // counts the discards: the fields start afresh, so a mistyped date goes too (its text is the box's own, not the draft's)
+  const [discards, setDiscards] = useState(0);
   const [busy, setBusy] = useState(false);
   // Synchronous re-entry lock so rapid double-clicks / Enter presses cannot start a second mutation before React commits `busy`.
   const actionBusyRef = useRef(false);
@@ -128,6 +139,14 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
   const [refusalError, setRefusalError] = useState<unknown>(null);
   // the action the refusal answered, for the detail's onRetry (run it again once the detail fixed the cause)
   const [refusedAction, setRefusedAction] = useState<FormAction<unknown> | null>(null);
+  // a window that saved first waits for the record read again: never this one, from before the save
+  const [opensAfter, setOpensAfter] = useState<unknown>(null);
+  const openDialog = rec !== null && rec !== opensAfter ? dialogFor : null;
+  const held = dirty || busy || openDialog !== null || asking !== null || refusal !== null;
+  useEffect(() => {
+    onHold(held);
+    return () => onHold(false);
+  }, [held, onHold]);
   const closeRefusal = () => {
     setRefusal(null);
     setRefusalError(null);
@@ -144,15 +163,33 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
 
   // Leaving with unsaved changes: ask (in-app links) or let the browser ask (reload, close).
   const blocker = useBlocker(({ currentLocation, nextLocation }) => dirtyRef.current && currentLocation.pathname !== nextLocation.pathname);
+  // One answer per question: the dialog stays drawn for a moment after a click, and a save takes time. A second answer,
+  // or one to a move that has ended meanwhile, is an error in the router.
+  const liveBlocker = useRef(blocker);
+  const answered = useRef<unknown>(null);
+  useEffect(() => {
+    liveBlocker.current = blocker;
+  }, [blocker]);
+  const answerLeave = (go: 'proceed' | 'reset') => {
+    const b = liveBlocker.current;
+    if (b.state !== 'blocked' || answered.current === b) return;
+    answered.current = b;
+    b[go]();
+  };
   useEffect(() => {
     if (!dirty) return;
-    const warn = (e: BeforeUnloadEvent) => e.preventDefault();
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
     window.addEventListener('beforeunload', warn);
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirty]);
 
   const change = (d: unknown) => {
+    if (!dirtyRef.current) openedRef.current = rec && typeof rec === 'object' && 'revision' in rec ? rec : null;
     dirtyRef.current = true;
+    setDialogFor(null);
     setDraft(d);
     setErrors({});
   };
@@ -165,17 +202,19 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
     return false;
   }
 
-  async function saveCore(): Promise<boolean> {
+  // `leaving`: the user is on the way to another page, so a new record does not open on its own page first
+  // (that move would end the one that is waiting).
+  async function saveCore(leaving = false): Promise<boolean> {
     setFailure(null);
     setFailureText(null);
     try {
-      const id = await def.save(client, current, rec, session.transport);
+      const id = await def.save(client, current, opened(), session.transport);
       dirtyRef.current = false;
       setDraft(null);
       await refreshAfterWrite(queryClient, def.refresh);
       const note = def.savedKey?.(current, rec) ?? null;
       toast.success(note ? label(note) : t('form.saved'));
-      if (isNew) navigate(`${listPath}/${id}`, { replace: true, state: source ? null : location.state });
+      if (isNew && !leaving) navigate(`${listPath}/${id}`, { replace: true, state: source ? null : location.state });
       return true;
     } catch (e) {
       const known = e instanceof ApiFailure ? def.saveErrorKeys?.[e.code] : undefined;
@@ -185,13 +224,15 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
     }
   }
 
-  async function save(): Promise<boolean> {
+  async function save(leaving = false): Promise<boolean> {
     if (actionBusyRef.current) return false;
+    // before `busy`: the fields are then drawn read-only and the mistyped text would be lost
+    if (badDateIn(root.current)) return false;
     if (!validateDraft()) return false;
     actionBusyRef.current = true;
     setBusy(true);
     try {
-      return await saveCore();
+      return await saveCore(leaving);
     } finally {
       actionBusyRef.current = false;
       setBusy(false);
@@ -199,10 +240,13 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
   }
 
   function discard() {
+    // the save given up got no answer: it may be written, so the record is read again
+    if (dirtyRef.current && openedRef.current && saveUnanswered(openedRef.current)) void refreshAfterWrite(queryClient, 'document');
     dirtyRef.current = false;
     setDraft(null);
     setErrors({});
     setFailure(null);
+    setDiscards((n) => n + 1);
     // a discarded new record must not stay behind in the history
     if (isNew) leaveTo(navigate, listPath);
   }
@@ -218,6 +262,9 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
     setBusy(true);
     setFailure(null);
     setFailureText(null);
+    // what is confirmed is what was read, or what this very click saves (1608)
+    const read = opened();
+    forgetSave(read);
     try {
       if (dirty && !(await saveCore())) {
         tab?.close();
@@ -239,7 +286,7 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
           throw e;
         }
       } else if (action.run && rec) {
-        const result = await action.run(client, rec, session.transport);
+        const result = await action.run(client, read, session.transport);
         await refreshAfterWrite(queryClient, def.refresh);
         const done = action.doneKeyFor?.(result);
         if (done?.warning) toast.warning(label(done.key));
@@ -285,6 +332,7 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
   const stepRun = rec && def.stepTo && editable && !readOnly ? def.stepTo(rec) : null;
   async function moveTo(stepId: string) {
     if (!stepRun || actionBusyRef.current) return;
+    if (badDateIn(root.current)) return;
     if (dirty && !validateDraft()) return;
     actionBusyRef.current = true;
     setBusy(true);
@@ -316,7 +364,7 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
   const savingForm = pinSave || (taskMenu ? isNew || dirty : isNew && !showStubs());
   const createLabel = isNew && def.createLabelKey && !showStubs() ? label(def.createLabelKey) : null;
   const saveLabel = createLabel ?? t('form.save');
-  const primary = savingForm ? null : actions.find((x) => x.primary) ?? (def.markedPrimaryOnly ? null : actions[0]);
+  const primary = savingForm ? null : actions.find((x) => x.primary) ?? (def.markedPrimaryOnly ? null : actions.find((x) => !x.destructive || showStubs()));
   // B12, phone: the bar keeps the pinned button and one other; the rest go to the "Actions" menu, so the record starts higher.
   const main = primary ?? actions.find((x) => x.primary);
   const second = actions.find((x) => x !== main && x.keepOnPhone) ?? actions.find((x) => x !== main);
@@ -331,16 +379,38 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
   const ribbon = rec && def.ribbon ? def.ribbon(rec) : null;
   const stopped = rec ? actions.find((x) => x.blocked?.when(rec, ctx)) : undefined;
   const blocked = stopped?.blocked ? { id: stopped.id, whyId: `blocked-${stopped.id}`, why: <stopped.blocked.Why id={`blocked-${stopped.id}`} /> } : null;
+  // a refusal said in plain words asks for a correction: the "watch" triangle, not the red square (EPI-014). It is written at the top
+  // of the form; the button pressed can be far below, or in a bar that does not scroll: the message is brought into view.
+  const seeLatest = async () => {
+    if (dirtyRef.current) discard();
+    setFailure(null);
+    await refreshAfterWrite(queryClient, def.refresh);
+  };
+  const failureBox = rec !== null && draftChanged(failure)
+    ? <DraftChanged to={`${listPath}/${encodeURIComponent(def.recordId(rec))}`} typed={dirty} busy={busy} onReload={() => void seeLatest()} />
+    : failure !== null && <ErrorState error={failure} message={failureText ?? undefined} shape={failureText ? 'warn' : undefined} reveal />;
   // the question answered yes: run the action asked about
   const answerYes = () => {
     const x = asking;
     setAsking(null);
     if (x) void run(x);
   };
+  // 1608: a window works on the saved record: what is typed is saved first, and the window opens on the record read again
+  const openWindow = async (x: FormAction<unknown>) => {
+    const read = opened() as { revision?: string };
+    const saves = dirtyRef.current && openedRef.current !== null;
+    if (saves && !(await save())) return;
+    setOpensAfter(saves && expectedOf(read).expectedRevision !== (rec as { revision?: string }).revision ? rec : null);
+    forgetSave(read);
+    setDialogFor(x);
+  };
   // the click on a button: its own dialog, a question first, or run it
   const press = (x: FormAction<unknown>) => {
     if (actionBusyRef.current || (rec !== null && x.blocked?.when(rec, ctx))) return;
-    if (x.dialog) setDialogFor(x);
+    // also with nothing changed: "Confirmer" must not go on with the date from before the mistyped one
+    if (badDateIn(root.current)) return;
+    setDialogFor(null);
+    if (x.dialog) void openWindow(x);
     else if (x.confirm && (!x.confirmWhen || (rec !== null && x.confirmWhen(rec, current)))) setAsking(x);
     else void run(x);
   };
@@ -370,7 +440,7 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
   const tabs = def.tabs.filter((x) => seen(x) && grants(granted, x.needs ?? []) && (x.when?.(rec) ?? true));
   const openTab = tabs.find((x) => x.id === tab && !x.stub);
   const fieldGroups = (groups: FieldDef<unknown, unknown>[][], first: boolean) => (
-    <div className="o-sheet__groups">
+    <div key={discards} className="o-sheet__groups">
       {groups.map((group, gi) => (
         <div key={gi} className="o-sheet__group">
           {first && !showStubs() && def.groupLabels?.[gi] && <h2 className="o-sheet__group-title">{label(def.groupLabels[gi])}</h2>}
@@ -426,7 +496,7 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
             )}
             notices={<>
               {readOnly && <ReadOnlyNote />}
-              {failure !== null && <ErrorState error={failure} message={failureText ?? undefined} shape={failureText ? 'warn' : 'danger'} />}
+              {failureBox}
               {banner && <p className="o-form-banner" role="status" data-tone={banner.tone}>{banner.text ?? label(banner.labelKey)}</p>}
               {def.draftNotice && <def.draftNotice draft={current} rec={rec} />}
               {def.notice && <def.notice rec={rec} />}
@@ -560,8 +630,7 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
             onStep={stepRun ? (id) => void moveTo(id) : undefined}
           />
         )}
-        {/* a refusal said in plain words asks for a correction: the "watch" triangle, not the red square (EPI-014) */}
-        {failure !== null && <ErrorState error={failure} message={failureText ?? undefined} shape={failureText ? 'warn' : 'danger'} />}
+        {failureBox}
         {banner && (
           <p className="o-form-banner" role="status" data-tone={banner.tone}>
             {banner.text ?? label(banner.labelKey)}
@@ -705,8 +774,8 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
       </div>
       </>)}
       {emailing && rec !== null && def.preview && <EmailPreview def={def.preview} form={def} rec={rec} onClose={() => setEmailing(false)} />}
-      {dialogFor?.dialog && rec !== null && (
-        <dialogFor.dialog
+      {openDialog?.dialog && (
+        <openDialog.dialog
           rec={rec}
           onClose={() => setDialogFor(null)}
           // the dialog's own follow-up (as an error dialog's `follow`): the same action, the same permission rule
@@ -760,19 +829,17 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
           title={ask(asking.confirm!.titleKey)}
           busy={busy}
           onClose={() => setAsking(null)}
-          // a destructive question (UI audit MOS-UI-009, FW1): the safe answer first, primary and focused, so Enter
-          // never destroys; the action second, in the danger style. Otherwise the action is the default one.
-          buttons={
-            asking.destructive
-              ? [
-                  { label: asking.confirm!.backKey ? label(asking.confirm!.backKey) : t('dialog.cancel'), primary: true, disabled: busy, onClick: () => setAsking(null) },
-                  { label: asking.confirm!.confirmKey ? label(asking.confirm!.confirmKey) : t('dialog.confirm'), destructive: true, disabled: busy, onClick: () => answerYes() },
-                ]
-              : [
-                  { label: asking.confirm!.confirmKey ? label(asking.confirm!.confirmKey) : t('dialog.confirm'), primary: true, disabled: busy, onClick: () => answerYes() },
-                  { label: asking.confirm!.backKey ? label(asking.confirm!.backKey) : t('dialog.cancel'), disabled: busy, onClick: () => setAsking(null) },
-                ]
-          }
+          // a destructive question (UI audit MOS-UI-009, FW1) names its action, and Dialog puts the safe answer first
+          buttons={[
+            {
+              label: asking.confirm!.confirmKey ? label(asking.confirm!.confirmKey) : asking.destructive ? label(asking.labelKey) : t('dialog.confirm'),
+              primary: !asking.destructive && !asking.confirm!.danger,
+              destructive: asking.destructive || asking.confirm!.danger,
+              disabled: busy,
+              onClick: () => answerYes(),
+            },
+            { label: asking.confirm!.backKey ? label(asking.confirm!.backKey) : t('dialog.cancel'), disabled: busy, onClick: () => setAsking(null) },
+          ]}
         >
           <p>{ask(asking.confirm!.bodyKey)}</p>
           {(() => {
@@ -785,28 +852,28 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
         <Dialog
           title={t('leave.title')}
           busy={busy}
-          onClose={() => blocker.reset()}
+          onClose={() => answerLeave('reset')}
           buttons={[
             {
               label: createLabel ?? t('leave.save'),
               primary: true,
               disabled: busy,
-              onClick: () =>
-                void save().then((ok) => {
-                  if (ok) blocker.proceed();
-                  else blocker.reset();
-                }),
+              onClick: () => {
+                if (actionBusyRef.current) return;
+                void save(true).then((ok) => answerLeave(ok ? 'proceed' : 'reset'));
+              },
             },
             {
               label: t('leave.discard'),
+              destructive: true,
               disabled: busy,
               onClick: () => {
                 dirtyRef.current = false;
                 setDraft(null);
-                blocker.proceed();
+                answerLeave('proceed');
               },
             },
-            { label: t('leave.stay'), disabled: busy, onClick: () => blocker.reset() },
+            { label: t('leave.stay'), disabled: busy, onClick: () => answerLeave('reset') },
           ]}
         >
           <p>{t('leave.body')}</p>
@@ -844,11 +911,12 @@ const SMART_ICONS: Record<SmartButton['icon'], (p: { className?: string }) => Re
   swap: SwapIcon,
 };
 
-/** A smart button (catalogue V-03 / V-11): icon, label, then the count or a second label; stubs and inert ones do nothing. */
+/** A smart button (catalogue V-03 / V-11): icon, label, then the count (or the document's number) or a second label; stubs and inert ones do nothing. */
 function SmartButtonView({ b, menu = false, onDocuments }: { b: SmartButton; menu?: boolean; onDocuments?: () => void }) {
   const label = useLabel();
   const Icon = SMART_ICONS[b.icon];
   const location = useLocation();
+  const value = b.number ?? b.count;
   if (b.to && !menu)
     return (
       // the opened record's breadcrumb leads back here
@@ -856,7 +924,7 @@ function SmartButtonView({ b, menu = false, onDocuments }: { b: SmartButton; men
         <Icon className="o-smart__icon" />
         <span className="o-smart__text">
           <span className="o-smart__label">{label(b.labelKey)}</span>
-          {b.count !== null && <span className="o-smart__value">{b.count}</span>}
+          {value !== null && <span className="o-smart__value">{value}</span>}
         </span>
       </Link>
     );
@@ -866,7 +934,7 @@ function SmartButtonView({ b, menu = false, onDocuments }: { b: SmartButton; men
       <Icon className="o-smart__icon" />
       <span className="o-smart__text">
         <span className="o-smart__label">{label(b.labelKey)}</span>
-        {b.label2Key ? <span className="o-smart__label">{label(b.label2Key)}</span> : b.count !== null && <span className="o-smart__value">{b.count}</span>}
+        {b.label2Key ? <span className="o-smart__label">{label(b.label2Key)}</span> : value !== null && <span className="o-smart__value">{value}</span>}
       </span>
     </button>
   );

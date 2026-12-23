@@ -3,6 +3,8 @@
 #   deploy/scripts/appdown-probe.sh   2 failures -> one alert, silence while down, one recovery, state reset, --test
 #   deploy/mosaid.sh rollback         refusals, --dry-run changes nothing, real path order: backup, no migrate, smoke
 #   deploy/mosaid.sh test-alert       backup path goes through check-backup with MOSAID_TEST_ALERT=1
+#   deploy/mosaid.sh smoke            fails when database JIT is on, on top of the site checks
+#   deploy/mosaid.sh lifecycle-send   a job waits for the database, never starts it, and runs anyway after 90 s
 #   bash deploy/test/gate-alerts.sh
 set -uo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
@@ -76,6 +78,10 @@ if [[ "$1 $2" == "image inspect" ]]; then
 fi
 if [[ "$1 $2" == "image ls" ]]; then echo prev-20261201T010101; echo prev-20261128T010101; echo local; exit 0; fi
 if [[ "$*" == *"/srv/deploy/backup.sh"* && -f "$STUB_DIR/backup-fails" ]]; then exit 1; fi
+# FAKE_JIT unset = no database container; empty = a database that does not answer. FAKE_STDERR = what docker prints beside the answer.
+if [[ "$*" == *" ps -a -q db" ]]; then [[ -z "${FAKE_JIT+set}" ]] || echo 0123456789ab; exit 0; fi
+if [[ "$*" == *"SHOW jit" ]]; then echo "${FAKE_STDERR:-}" >&2; [[ -n "${FAKE_JIT:-}" ]] || exit 2; echo "$FAKE_JIT"; exit 0; fi
+if [[ "$*" == *" pg_isready "* && -s "$STUB_DIR/db-away" ]]; then n="$(cat "$STUB_DIR/db-away")"; [[ $n -le 0 ]] || { echo $((n - 1)) > "$STUB_DIR/db-away"; exit 1; }; fi
 exit 0
 EOF
 cat > "$T/smoke-ok" <<'EOF'
@@ -86,7 +92,8 @@ cat > "$T/smoke-bad" <<'EOF'
 #!/usr/bin/env bash
 echo "smoke ran" >> "$STUB_DIR/docker.log"; exit 1
 EOF
-chmod +x "$T/bin/docker" "$T/smoke-ok" "$T/smoke-bad"
+printf '#!/usr/bin/env bash\necho "sleep $*" >> "$STUB_DIR/docker.log"\n' > "$T/bin/sleep"   # no real waiting in these tests
+chmod +x "$T/bin/docker" "$T/bin/sleep" "$T/smoke-ok" "$T/smoke-bad"
 export FAKE_IMAGES="mosaid-api:prev-20261201T010101 mosaid-web:prev-20261201T010101 mosaid-ops:prev-20261201T010101 mosaid-api:local mosaid-web:local mosaid-ops:local"
 ms() { PATH="$T/bin:$PATH" MOSAID_ENV_FILE="$T/env" MOSAID_SMOKE_SCRIPT="${SMOKE:-$T/smoke-ok}" bash "$DEPLOY/mosaid.sh" "$@"; }
 
@@ -119,6 +126,43 @@ rm "$T/backup-fails"
 SMOKE="$T/smoke-bad" ms rollback prev-20261201T010101 >"$T/out" 2>&1; rc=$?
 [[ $rc -ne 0 ]] && ok "failed smoke exits non-zero" || ko "failed smoke exits non-zero"
 has "$T/out" "ROLLBACK-SMOKE-FAILED" "failed smoke says so"
+
+echo "smoke: database JIT"
+: > "$T/docker.log"
+FAKE_JIT=off ms smoke >"$T/out" 2>&1; rc=$?
+[[ $rc -eq 0 ]] && ok "JIT off: smoke passes" || { ko "JIT off: smoke passes ($rc)"; cat "$T/out"; }
+[[ "$(tail -n 1 "$T/out")" == *"database JIT is off"* ]] && ok "the JIT line is the last one (the deploy log keeps the end only)" || ko "the JIT line is the last one"
+has "$T/docker.log" "-U erp_api -d erp -c SHOW jit" "asked as the API's own login"
+FAKE_JIT=on ms smoke >"$T/out" 2>&1; rc=$?
+[[ $rc -ne 0 ]] && ok "JIT on: smoke fails" || ko "JIT on: smoke fails"
+has "$T/out" "FAIL  database JIT is [on]" "JIT on: says so"
+FAKE_JIT=off FAKE_STDERR='level=warning msg="The X variable is not set. Defaulting to a blank string."' ms smoke >"$T/out" 2>&1; rc=$?
+[[ $rc -eq 0 ]] && ok "JIT off with a compose warning beside it: smoke passes" || { ko "JIT off with a compose warning beside it: smoke passes ($rc)"; cat "$T/out"; }
+has "$T/out" "variable is not set" "the compose warning stays visible"
+FAKE_JIT="" FAKE_STDERR="psql: error: connection refused" ms smoke >"$T/out" 2>&1; rc=$?
+[[ $rc -ne 0 ]] && ok "database stopped or not answering: smoke fails" || ko "database stopped or not answering: smoke fails"
+has "$T/out" "connection refused" "database stopped or not answering: shows the message"
+FAKE_JIT=off SMOKE="$T/smoke-bad" ms smoke >"$T/out" 2>&1; rc=$?
+[[ $rc -ne 0 ]] && ok "failed site checks still fail with JIT off" || ko "failed site checks still fail with JIT off"
+ms smoke >"$T/out" 2>&1; rc=$?
+[[ $rc -eq 0 ]] && ok "no database on this machine: site checks only" || ko "no database on this machine ($rc)"
+has "$T/out" "skip  database JIT" "no database on this machine: says it skipped"
+
+echo "jobs and the database"
+: > "$T/docker.log"; echo 3 > "$T/db-away"
+ms lifecycle-send >"$T/out" 2>&1; rc=$?
+job="$(grep -n "run --rm .*send-lifecycle-events.ts" "$T/docker.log" | cut -d: -f1)"
+[[ $rc -eq 0 && "$(grep -c pg_isready "$T/docker.log")" == 4 && "$job" == 8 ]] && ok "database away for 3 tries: the job waits, then runs" || { ko "database away for 3 tries: the job waits, then runs ($rc, line $job)"; cat "$T/docker.log"; }
+[[ ! -s "$T/out" ]] && ok "a short wait prints nothing" || ko "a short wait prints nothing"
+: > "$T/docker.log"; echo 1000 > "$T/db-away"
+ms lifecycle-send >"$T/out" 2>&1
+[[ "$(grep -c "^sleep 2$" "$T/docker.log")" == 44 ]] && ok "database away for good: gives up after 90 s" || ko "database away for good: gives up after 90 s ($(grep -c "^sleep" "$T/docker.log") waits)"
+has "$T/out" "the database has not answered for 90 s" "says so"
+has "$T/docker.log" "send-lifecycle-events.ts" "and runs the job, which reports its own failure"
+grep -qE ' (up|start|restart|create|stop|rm|down)( |$)' "$T/docker.log" && ko "the job starts, stops or replaces nothing" || ok "the job starts, stops or replaces nothing"
+: > "$T/docker.log"; ms alert "text" >/dev/null 2>&1
+hasnt "$T/docker.log" "pg_isready" "an alert never waits for the database"
+rm "$T/db-away"
 
 echo "test-alert"
 : > "$T/docker.log"

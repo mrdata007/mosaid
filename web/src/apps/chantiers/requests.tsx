@@ -30,6 +30,7 @@ import { request } from '../../api/client';
 import { useApiClient, useOp } from '../../api/query';
 import { useSession } from '../../auth/session';
 import { i18n } from '../../i18n';
+import { badDateIn } from '../../lib/bad-date';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
@@ -604,7 +605,7 @@ function RefuseDialog({ rec, onClose }: { rec: SiteRequest; onClose: () => void 
       title={label(ck('refuse.title'))}
       onClose={onClose}
       buttons={[
-        { label: label(ck('request.actions.refuse')), primary: true, onClick: submit, disabled: w.busy },
+        { label: label(ck('request.actions.refuse')), destructive: true, onClick: submit, disabled: w.busy },
         { label: label('views:dialog.cancel'), onClick: onClose },
       ]}
     >
@@ -720,6 +721,7 @@ function RequestForm({ projectId }: { projectId: string }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [shown, setShown] = useState(false);
+  const page = useRef<HTMLDivElement>(null);
   const sending = useRef(false);
   const [eventKey] = useState(() => `site.request:${crypto.randomUUID()}`);
   const noteId = useId();
@@ -730,7 +732,7 @@ function RequestForm({ projectId }: { projectId: string }) {
   const send = async () => {
     setShown(true);
     if (errs.none || Object.keys(errs.byLine).length > 0) return;
-    if (sending.current) return;
+    if (sending.current || badDateIn(page.current)) return;
     sending.current = true;
     setBusy(true);
     setError(null);
@@ -749,7 +751,7 @@ function RequestForm({ projectId }: { projectId: string }) {
     }
   };
   return (
-    <div className="o-cw-request">
+    <div className="o-cw-request" ref={page}>
       <ol className="o-cw-lines">
         {lines.map((l, i) => (
           <li key={l.key} className="o-cw-line">

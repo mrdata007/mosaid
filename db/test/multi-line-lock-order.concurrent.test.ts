@@ -177,7 +177,7 @@ describe.skipIf(!url)('multi-line stock lock order under concurrent posts and ca
       const cn = await val<string>('office', 'SELECT app.create_credit_note($1, $2::jsonb)::text AS v', [
         inv, JSON.stringify(lines.map((l) => ({ invoice_line_id: l.id, qty: 1, return_to: 'stock' }))),
       ]);
-      return { a: ['owner', 'SELECT app.post_credit_note($1)', [cn]], b: transferAsc(), block: middleItem() };
+      return { a: ['owner', 'SELECT app.post_credit_note_once(gen_random_uuid(), $1)', [cn]], b: transferAsc(), block: middleItem() };
     });
     await expectNoDeadlock(outcomes);
   }, 240_000);

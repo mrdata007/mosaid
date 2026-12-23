@@ -52,7 +52,7 @@ it.each(['0325 only', '0326 without recovery', '0326 recovery and 0329 already i
     await val(c.as('achats'), 'SELECT app.confirm_supplier_invoice($1) AS v', [bill]);
     const pay = async (amount: number, date: string): Promise<string> => {
       const payment = await val(admin,
-        "SELECT app.record_supplier_payment($1,'transfer',$2,$3::date,'{}',NULL,'[]',NULL,NULL)::text AS v",
+        "SELECT app.record_supplier_payment_once(gen_random_uuid(), $1, 'transfer', $2, $3::date, '{}', NULL, '[]')::text AS v",
         [c.p.supplier, amount, date],
       );
       return val(admin, "SELECT app.allocate_payment_once($1,'out',$2,$3,$4)::text AS v", [randomUUID(), payment, bill, amount]);

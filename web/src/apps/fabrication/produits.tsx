@@ -228,8 +228,8 @@ export function NewProductDialog({ onClose }: { onClose: () => void }) {
   const navigate = useNavigate();
   const nameId = useId();
   const fileInput = useId();
-  // made when the dialog opens: the same picture sent again is the same upload (contract files.ts)
-  const [fileId] = useState(() => crypto.randomUUID());
+  // one id per picked picture: sent again it is the same upload (contract files.ts), another picture is a new one
+  const [fileId, setFileId] = useState(() => crypto.randomUUID());
   const [name, setName] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const sending = useRef(false);
@@ -282,7 +282,7 @@ export function NewProductDialog({ onClose }: { onClose: () => void }) {
         <label className="o-fab-dialog__label" htmlFor={fileInput}>
           {label(k('addStep.picture'))}
         </label>
-        <FilePicker id={fileInput} accept="image/jpeg,image/png,image/webp" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+        <FilePicker id={fileInput} accept="image/jpeg,image/png,image/webp" onChange={(e) => (setFile(e.target.files?.[0] ?? null), setFileId(crypto.randomUUID()))} />
       </div>
       {refusal && (
         <p className="o-fab-dialog__error" role="alert">
@@ -317,8 +317,8 @@ export function AddStepDialog({ rec, onClose }: { rec: Product; onClose: () => v
   const toast = useToast();
   const nameId = useId();
   const fileInput = useId();
-  // made when the dialog opens: the same picture sent again is the same upload (contract files.ts)
-  const [fileId] = useState(() => crypto.randomUUID());
+  // one id per picked picture: sent again it is the same upload (contract files.ts), another picture is a new one
+  const [fileId, setFileId] = useState(() => crypto.randomUUID());
   const [name, setName] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const sending = useRef(false);
@@ -370,7 +370,7 @@ export function AddStepDialog({ rec, onClose }: { rec: Product; onClose: () => v
         <label className="o-fab-dialog__label" htmlFor={fileInput}>
           {label(k('addStep.picture'))}
         </label>
-        <FilePicker id={fileInput} accept="image/jpeg,image/png,image/webp" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
+        <FilePicker id={fileInput} accept="image/jpeg,image/png,image/webp" onChange={(e) => (setFile(e.target.files?.[0] ?? null), setFileId(crypto.randomUUID()))} />
       </div>
       {refusal && (
         <p className="o-fab-dialog__error" role="alert">

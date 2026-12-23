@@ -6,7 +6,7 @@
 // phone's own clock (deviceAt, kept as given; the server time is recorded too).
 import { z } from 'zod';
 import { defineOp } from '../op.js';
-import { Id, IdAnswer, Ok, Timestamp } from './common.js';
+import { Expected, Id, IdAnswer, Ok, Revised, Timestamp, WithRevision } from './common.js';
 import { CreditColour } from './credit.js';
 import { IsoDate, QuoteLineEdit, QuoteLineInput, QuoteStatus, SalesPriceSource } from './sales.js';
 
@@ -129,9 +129,10 @@ export const repOrders = defineOp({
 /** sales.own. One quote of the rep's customers with its lines; another customer's / unknown -> null. */
 export const repQuoteGet = defineOp({
   name: 'rep.quote_get',
-  input: z.strictObject({ quoteId: Id }),
+  input: z.strictObject({ quoteId: Id, ...WithRevision }),
   output: z
     .strictObject({
+      ...Revised,
       id: Id,
       displayNumber: z.string().nullable(),
       status: QuoteStatus,
@@ -181,8 +182,8 @@ export const repQuoteCreate = defineOp({
 /** sales.own. Replaces the lines of the rep's own draft, not yet submitted (else 409 already_decided). Replay-safe. */
 export const repQuoteUpdate = defineOp({
   name: 'rep.quote_update',
-  input: z.strictObject({ clientEventId: Id, quoteId: Id, lines: z.array(QuoteLineEdit).max(200), deviceAt: DeviceAt }),
-  output: IdAnswer,
+  input: z.strictObject({ clientEventId: Id, quoteId: Id, lines: z.array(QuoteLineEdit).max(200), deviceAt: DeviceAt, ...Expected }),
+  output: IdAnswer.extend(Revised),
 });
 
 /**
@@ -191,7 +192,7 @@ export const repQuoteUpdate = defineOp({
  */
 export const repQuoteSubmit = defineOp({
   name: 'rep.quote_submit',
-  input: z.strictObject({ clientEventId: Id, quoteId: Id, deviceAt: DeviceAt }),
+  input: z.strictObject({ clientEventId: Id, quoteId: Id, deviceAt: DeviceAt, ...Expected }),
   output: IdAnswer,
 });
 

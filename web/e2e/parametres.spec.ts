@@ -167,9 +167,9 @@ test.describe('P-11 / P-12 Utilisateurs', () => {
     expect(bodies(seen, '/v1/op/people.set_role')[1]).toEqual({ userId: PERSON.karim, roleId: ROLE.magasin });
   });
 
-  test('Ajouter un appareil: PIN, then a one-time link and its QR on the screen (never sent)', async ({ page }) => {
+  test('Ajouter son téléphone: PIN, then a one-time link and its QR on the screen (never sent)', async ({ page }) => {
     const seen = await open(page, `/a/parametres/utilisateurs/${PERSON.karim}`);
-    await page.getByRole('button', { name: 'Ajouter un appareil' }).click();
+    await page.getByRole('button', { name: 'Ajouter son téléphone' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Créer le lien' }).click();
     await page.getByRole('dialog').getByLabel('Code PIN (6 chiffres)').fill(GOOD_PIN);
     await page.getByRole('dialog').getByRole('button', { name: 'Valider' }).click();

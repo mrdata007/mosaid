@@ -253,6 +253,10 @@ export const INVENTORY_ENTRIES = [
                  (SELECT json_build_object(
                     'id', i.id, 'code', i.code, 'name', i.name, 'photoPath', i.photo_path, 'unitId', i.base_unit_id,
                     'unitCode', u.code, 'active', i.active, 'tracksBatches', i.tracks_batches,
+                    -- 1606 (app._batch_setting_held): stock that does not fit the batch setting
+                    'batchMismatch', CASE WHEN EXISTS (SELECT 1 FROM public.stock_levels l
+                                                        WHERE l.company_id = i.company_id AND l.item_id = i.id AND l.qty_base <> 0
+                                                          AND (l.batch_id IS NOT NULL) <> i.tracks_batches) THEN true END,
                     'minQtyBase', i.min_qty_base::text,
                     'qtyBase', coalesce((SELECT sum(l.qty_base) FROM public.stock_levels l
                                           WHERE l.company_id = i.company_id AND l.item_id = i.id), 0)::numeric(14,3)::text,
@@ -288,7 +292,12 @@ export const INVENTORY_ENTRIES = [
             FROM g`,
     params: (i) => [i.itemId],
     guard: { anyOf: STOCK_READ_PERMS },
-    map: (rows) => col(rows, 'item') as never,
+    map: (rows) => {
+      // sent only when true: a page opened before the update refuses a key it does not know
+      const item = col(rows, 'item') as Record<string, unknown> | null;
+      if (item?.batchMismatch === null) delete item.batchMismatch;
+      return item as never;
+    },
   }),
 
   registerOp(stockByLocation, {

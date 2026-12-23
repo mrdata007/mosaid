@@ -49,7 +49,7 @@ test('Paiements proposés: Confirmer and Rejeter', async () => {
     await o.waitForTimeout(1000);
     await o.getByRole('button', { name: 'Rejeter', exact: true }).first().click();
     const d = o.getByRole('dialog');
-    if (await d.count()) await d.locator('footer .o-btn--primary').click();
+    if (await d.count()) await d.locator('footer [data-destructive]').click();
     await pinIfAsked(o, 1500);
     await o.waitForTimeout(1200);
     const st = (await op(o, 'invoices.get', { invoiceId: inv2.id })).data.paymentState;
@@ -167,7 +167,7 @@ test('Inventaire: count sheet, product stock settings, location, unit', async ()
     await o.getByLabel('Articles').selectOption('area');
     await o.getByLabel('Référence commence par').fill('WOOD');
     await o.waitForTimeout(800);
-    await o.getByRole('button', { name: 'Enregistrer', exact: true }).click();
+    await o.getByRole('button', { name: 'Commencer le comptage', exact: true }).click();
     await expect(o).toHaveURL(/ajustements\/[0-9a-f-]{36}$/, { timeout: 20_000 });
     const q0 = await sql<{ q: string }>(`select qty_base::text q from stock_levels where location_id=$1 and item_id=(select id from items where code='WOOD')`, [STATE.warehouse]).catch(() => [{ q: '?' }]);
     const qty = o.getByLabel(/Compté Planche bois/);

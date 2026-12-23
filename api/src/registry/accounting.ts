@@ -16,10 +16,11 @@ import {
   payablesAging,
   receivablesAging,
   supplierPaymentsList,
+  vatRecoverableExpenses,
   vatSummary,
 } from '@erp/contract';
 import { registerOp } from '../op-registry.js';
-import { idOf, int, monthDays, pageOf, str, strOrNull } from '../rows.js';
+import { idOf, int, monthDays, onlyWhereSet, pageOf, str, strOrNull, withRevision } from '../rows.js';
 
 const col = (rows: Record<string, unknown>[], name: string): unknown => rows[0]?.[name] ?? null;
 const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
@@ -36,6 +37,15 @@ const listParams = (i: LQ) => [
   i.filters, i.groupBy, i.search?.field ?? null, i.search?.text ?? null, i.sort.field, i.sort.dir, i.offset, i.limit,
   i.groupKey !== null, i.groupKey?.value ?? null,
 ];
+
+/**
+ * 1601: a customer payment carries refundedCentimes only when part of it was given back. The web client reads answers
+ * strictly: a tab opened before the release would fail on a key it does not know, so nearly every row stays as it was.
+ */
+const onlyRefunded = (payment: { refundedCentimes?: number } | null) => {
+  if (payment && !payment.refundedCentimes) delete payment.refundedCentimes;
+  return payment;
+};
 
 const agingMap = (rows: Record<string, unknown>[]) =>
   rows.map((r) => ({
@@ -154,7 +164,10 @@ export const ACCOUNTING_ENTRIES = [
             SELECT p.id, p.number, p.year, p.method::text AS method, p.status::text AS status, p.amount_centimes, p.paid_on, p.due_date,
                    p.customer_id AS partner_id, c.name AS partner_name, p.instrument_number, p.created_at,
                    (SELECT coalesce(sum(a.amount_centimes), 0) FROM public.payment_allocations a
-                     WHERE a.company_id = p.company_id AND a.payment_id = p.id AND a.released_at IS NULL)::bigint AS allocated
+                     WHERE a.company_id = p.company_id AND a.payment_id = p.id AND a.released_at IS NULL)::bigint AS allocated,
+                   (SELECT coalesce(sum(l.amount_centimes), 0) FROM public.customer_refund_lines l
+                      JOIN public.customer_refunds f ON f.company_id = l.company_id AND f.id = l.refund_id AND f.cancelled_at IS NULL
+                     WHERE l.company_id = p.company_id AND l.payment_id = p.id)::bigint AS refunded
               FROM public.payments p
               LEFT JOIN public.customers c ON c.company_id = p.company_id AND c.id = p.customer_id
              WHERE p.company_id = app.current_company_id() AND p.direction = 'in'
@@ -185,7 +198,7 @@ export const ACCOUNTING_ENTRIES = [
                  (SELECT json_build_object('count', count(*)::int, 'htCentimes', NULL, 'ttcCentimes', coalesce(sum(amount_centimes), 0)::bigint) FROM base) AS totals,
                  (SELECT json_agg(json_build_object(
                            'id', r.id, 'number', r.number, 'year', r.year, 'method', r.method, 'status', r.status,
-                           'amountCentimes', r.amount_centimes, 'allocatedCentimes', r.allocated, 'paidOn', r.paid_on, 'dueDate', r.due_date,
+                           'amountCentimes', r.amount_centimes, 'allocatedCentimes', r.allocated, 'refundedCentimes', r.refunded, 'paidOn', r.paid_on, 'dueDate', r.due_date,
                            'partnerId', r.partner_id, 'partnerName', r.partner_name, 'instrumentNumber', r.instrument_number) ORDER BY r.rn)
                     FROM ranked r WHERE r.rn > $7::int AND r.rn <= $7::int + $8::int) AS list,
                  (SELECT json_agg(json_build_object('key', x.key, 'label', x.label, 'count', x.n, 'htCentimes', NULL, 'ttcCentimes', x.amt)
@@ -197,7 +210,10 @@ export const ACCOUNTING_ENTRIES = [
             FROM g`,
     params: listParams,
     guard: { permission: 'payments.view' },
-    map: pageOf,
+    map: (rows) => {
+      for (const r of arr(rows[0]?.list)) onlyRefunded(r as { refundedCentimes?: number });
+      return pageOf(rows);
+    },
   }),
 
   registerOp(supplierPaymentsList, {
@@ -267,6 +283,9 @@ export const ACCOUNTING_ENTRIES = [
                            'createdAt', p.created_at,
                            'allocatedCentimes', (SELECT coalesce(sum(a.amount_centimes), 0) FROM public.payment_allocations a
                                                   WHERE a.company_id = p.company_id AND a.payment_id = p.id AND a.released_at IS NULL),
+                           'refundedCentimes', (SELECT coalesce(sum(l.amount_centimes), 0) FROM public.customer_refund_lines l
+                                                  JOIN public.customer_refunds f ON f.company_id = l.company_id AND f.id = l.refund_id AND f.cancelled_at IS NULL
+                                                 WHERE l.company_id = p.company_id AND l.payment_id = p.id),
                            'allocations', coalesce((
                              SELECT json_agg(json_build_object(
                                       'documentId', coalesce(a.invoice_id, a.supplier_invoice_id),
@@ -283,7 +302,7 @@ export const ACCOUNTING_ENTRIES = [
             FROM g`,
     params: (i) => [i.paymentId],
     guard: { permission: 'payments.view' },
-    map: (rows) => col(rows, 'payment') as never,
+    map: (rows) => onlyRefunded(col(rows, 'payment') as { refundedCentimes?: number } | null) as never,
   }),
 
   registerOp(supplierPaymentsGet, {
@@ -461,6 +480,7 @@ export const ACCOUNTING_ENTRIES = [
                                                                   WHEN rc.year IS NOT NULL AND rc.number IS NOT NULL
                                                                   THEN app._doc_display_number('receipt', rc.year, rc.number) END,
                                       'description', coalesce(l.description, i.name), 'qty', l.qty::text,
+                                      'isService', CASE WHEN i.item_type = 'service' THEN true END, -- 1604
                                       'lineTotalCentimes', l.line_total_centimes, 'vatCentimes', l.vat_centimes, 'vatRateBp', l.vat_rate_bp)
                                     ORDER BY l.position)
                                FROM public.supplier_invoice_lines l
@@ -474,10 +494,11 @@ export const ACCOUNTING_ENTRIES = [
                     LEFT JOIN public.suppliers s ON s.company_id = b.company_id AND s.id = b.supplier_id
                     LEFT JOIN app.document_open('out', ARRAY[$1::uuid], app.today()) o ON o.document_id = b.id
                    WHERE b.company_id = app.current_company_id() AND b.id = $1) AS bill
+                 , CASE WHEN $2::boolean THEN app.draft_revision('bill', $1) END AS revision
             FROM g`,
-    params: (i) => [i.billId],
+    params: (i) => [i.billId, i.withRevision ?? false],
     guard: { permission: 'purchases.view' },
-    map: (rows) => col(rows, 'bill') as never,
+    map: (rows) => withRevision(onlyWhereSet(col(rows, 'bill'), ['isService']), rows) as never,
   }),
 
   registerOp(receivablesAging, {
@@ -516,6 +537,15 @@ export const ACCOUNTING_ENTRIES = [
     params: (i) => ('year' in i ? monthDays(i.year, i.month) : [i.from, i.to]),
     guard: { permission: 'vat.view' },
     map: (rows) => ({ lines: arr(col(rows, 'lines')), settled: arr(col(rows, 'settled')), openingSettled: arr(col(rows, 'opening_settled')) }) as never,
+  }),
+
+  // 1600: the expenses whose VAT is recoverable (the expenses sheet of the accountant file)
+  registerOp(vatRecoverableExpenses, {
+    sql: `SELECT json_agg(json_build_object('expenseId', v.expense_id, 'vatCentimes', v.vat_centimes)) AS list
+            FROM app.expense_recoverable_vat($1::date, $2::date) v`,
+    params: (i) => [i.from, i.to],
+    guard: { permission: 'vat.view' },
+    map: (rows) => arr(col(rows, 'list')) as never,
   }),
 
   registerOp(cashRegisters, {

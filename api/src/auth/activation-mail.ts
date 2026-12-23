@@ -13,6 +13,7 @@
 //   mail_send_status:<n>  the provider answered and refused (4xx / 5xx)
 //   mail_send_unknown     no answer in 10 s (network error): it may have left
 //   mail_no_sender        no sender address configured for a plain-text message
+import { moroccoFormat } from '@erp/contract';
 import { authHeaderValue, type Fetcher, type ProviderConfig } from './recovery-http.js';
 import { escapeHtml, noTags, templateIdFor } from '../mail/brevo.js';
 
@@ -52,9 +53,8 @@ export const oneLine = (s: string, max = 120): string =>
     .trim()
     .slice(0, max);
 
-const dayFmt = new Intl.DateTimeFormat('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'Africa/Casablanca' });
 /** dd/mm/yyyy in Casablanca time, Western digits in French and Arabic mails alike. */
-export const expiryDay = (d: Date): string => dayFmt.format(d);
+export const expiryDay = moroccoFormat('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric' });
 
 const SUBJECTS: Record<ActivationMailKind, Record<'fr' | 'ar', string>> = {
   link: { fr: 'Activez votre accès Mosaid', ar: 'فعّلوا حسابكم على Mosaid' },
@@ -115,7 +115,7 @@ export function plainText(m: ActivationMail): { subject: string; text: string } 
     expired: [
       `مرحباً ${name}،`,
       `انتهت صلاحية رابط تفعيل حساب ${company} دون استعماله. حسابكم غير ضائع.`,
-      'للحصول على رابط جديد، أجيبوا على هذه الرسالة أو راسلونا على واتساب: +212 6 60 90 41 66',
+      'للحصول على رابط جديد، أجيبوا على هذه الرسالة أو راسلونا على واتساب: \u2066+212 6 60 90 41 66\u2069',
       'لن تطلب منكم Mosaid أبداً كلمة المرور أو رمز PIN.',
     ],
   };

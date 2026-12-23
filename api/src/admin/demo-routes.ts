@@ -15,6 +15,7 @@ import {
   AdminDemoStatusBody,
   demoComplete,
   AdminWriteAnswer,
+  moroccoDay,
   type z,
 } from '@erp/contract';
 import type { FastifyInstance, FastifyRequest } from 'fastify';
@@ -52,8 +53,7 @@ function tokenHashOf(req: FastifyRequest): string {
 
 /** 'demandes-demo-2026-11-20.csv' (Casablanca day). */
 export function exportFileName(now: Date): string {
-  const day = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Casablanca', year: 'numeric', month: '2-digit', day: '2-digit' }).format(now);
-  return `demandes-demo-${day}.csv`;
+  return `demandes-demo-${moroccoDay(now)}.csv`;
 }
 
 export function registerAdminDemoRoutes(app: FastifyInstance, deps: AdminDemoDeps): void {

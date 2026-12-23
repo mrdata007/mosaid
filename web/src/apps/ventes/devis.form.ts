@@ -1,12 +1,14 @@
 // Ventes › Devis — record (catalogue V-03 "Devis" state, V-04 new quote). Backed by quotes.get / create /
 // update / send / accept / refuse and the server PDF. Every amount shown is the database's; lines being
 // edited show no amount until saved.
+import { expectedOf, found, saveDraft } from '../../api/draft-revision';
 import { CustomerAddress, useCustomerBlock } from './customer-address';
 import { createElement, Fragment, type ComponentType } from 'react';
 import { QuoteCreditAlert, QuoteLatePayerNotice } from './wholesale/CreditAlert';
 import { QuoteInvoiceNeeds } from './customer-needs';
 import {
   customersList,
+  meCompany,
   quotesCancel,
   quotesConfirm,
   quotesCreate,
@@ -21,6 +23,7 @@ import {
 import { QuoteGuideHint } from './QuoteGuideHint';
 import { QuoteInvoiceDialog } from './factures.dialog';
 import { markDone, QuoteNextStep } from './next-step';
+import { QUOTE_REFUSALS } from './quote-refusals';
 import { QuoteProFormaDialog, QuoteSendDialog } from './sales-mail-dialog';
 import { CopyToQuoteDialog } from './order-copy';
 import { shareRecord } from '../../views/form/share-record';
@@ -170,9 +173,40 @@ const items: Many2OneSource = purchasePicker('item', {
   },
 });
 
+const AR_UNITS: Record<string, string> = {
+  'pièce': 'قطعة',
+  piece: 'قطعة',
+  'unité': 'وحدة',
+  unite: 'وحدة',
+  jour: 'يوم',
+  h: 'ساعة',
+  heure: 'ساعة',
+  lot: 'دفعة',
+  forfait: 'جزافي',
+};
+
+/** P5: show standard unit names in Arabic while keeping the stored DB code untouched. */
+export function formatUnitOptionLabel(code: string): string {
+  if (i18n.dir() === 'rtl') {
+    const mapped = AR_UNITS[code.trim().toLowerCase()];
+    if (mapped) return mapped;
+  }
+  return code;
+}
+
+/** S4: short basis token shown on unit-price headers in BOTH FR and AR ("TTC" / "HT").
+ * Uses the record's own pricesIncludeVat when present; falls back to the company setting only for a new draft. */
+export function usePriceBasisLabel(draft?: unknown): string | null {
+  const own = draft && typeof draft === 'object' ? (draft as { pricesIncludeVat?: boolean }).pricesIncludeVat : undefined;
+  const q = useOp(meCompany, {}, { enabled: typeof own !== 'boolean' });
+  if (typeof own === 'boolean') return own ? 'TTC' : 'HT';
+  if (!q.data) return null;
+  return q.data.pricesIncludeVat ? 'TTC' : 'HT';
+}
+
 export function useUnitOptions(): Option[] {
   const q = useOp(unitsList, {});
-  return (q.data ?? []).map((u) => ({ value: u.id, label: u.code }));
+  return (q.data ?? []).map((u) => ({ value: u.id, label: formatUnitOptionLabel(u.code) }));
 }
 
 export function formatVatOptionLabel(r: { rateBp: number; label: string | null }): string {
@@ -181,7 +215,11 @@ export function formatVatOptionLabel(r: { rateBp: number; label: string | null }
     const pct0 = i18n.dir() === 'rtl' ? '\u20660 %\u2069' : '0 %';
     return `${i18n.t('parametres.vatExempt', { ns: 'ventes' })} (${pct0})`;
   }
-  const raw = r.label ?? i18n.t('devisForm.vatRate', { ns: 'ventes', rate: String(r.rateBp / 100).replace('.', ',') });
+  // P5: in Arabic, replace default French seeded labels like "TVA 20 %" with the localized Arabic rate label.
+  const isDefaultFrenchVat = r.label !== null && /^TVA\s+\d+(?:[.,]\d+)?\s*%$/i.test(r.label.trim());
+  const raw = (i18n.dir() === 'rtl' && isDefaultFrenchVat) || r.label === null
+    ? i18n.t('devisForm.vatRate', { ns: 'ventes', rate: String(r.rateBp / 100).replace('.', ',') })
+    : r.label;
   if (i18n.dir() === 'rtl' && /[\p{N}.,]+\s*%/u.test(raw)) {
     return /\p{Script=Arabic}/u.test(raw)
       ? raw.replace(/[\p{N}.,]+\s*%/gu, (m) => `\u2066${m}\u2069`)
@@ -274,7 +312,8 @@ function sameBasis(a: LineDraft, b: LineDraft): boolean {
   return a.item?.value === b.item?.value && a.unitId === b.unitId && parseQty(a.qty) === parseQty(b.qty);
 }
 
-async function linesInput(client: ApiClient, draft: QuoteDraft, originals?: Map<string, LineDraft>) {
+/** `held` = the lines the server holds: a line goes without its price only when it is there with that same price. */
+async function linesInput(client: ApiClient, draft: QuoteDraft, held?: Map<string, LineDraft>) {
   const customerId = draft.customer!.value;
   const lines = [...draft.lines];
   const pending = lines.flatMap((line, i) => needsProposal(customerId, line) ? [i] : []);
@@ -288,14 +327,15 @@ async function linesInput(client: ApiClient, draft: QuoteDraft, originals?: Map<
   }
   return lines.map((l) => {
     const fields = {
-      ...(originals && l.quoteLineId !== undefined ? { quoteLineId: l.quoteLineId } : {}),
+      // a line the draft no longer holds is written again as a new one
+      ...(held && l.quoteLineId !== undefined ? { quoteLineId: held.has(l.key) ? l.quoteLineId : null } : {}),
       ...(l.item ? { itemId: l.item.value } : {}),
       ...(l.description.trim() ? { description: l.description.trim() } : {}),
       ...(l.unitId ? { unitId: l.unitId } : {}),
       qty: parseQty(l.qty) ?? 0,
       vatRateBp: Number(l.vatRateBp ?? 0),
     };
-    const original = originals?.get(l.key);
+    const original = held?.get(l.key);
     if (l.quoteLineId && original && samePrice(l, original) && (sameBasis(l, original) || l.priceSource === 'manual')) {
       return fields;
     }
@@ -372,7 +412,7 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
   notice: withVatNotice<Quote>(withNextStep(QuoteCreditAlert), salesVatNotice((r) => ({ date: r.quoteDate, draft: r.status === 'draft', lines: r.lines }))),
   smartButtons: quoteSmartButtons,
   useRecord(id) {
-    const q = useOp(quotesGet, { quoteId: id ?? '00000000-0000-4000-8000-000000000000' }, { enabled: id !== null });
+    const q = useOp(quotesGet, { quoteId: id ?? '00000000-0000-4000-8000-000000000000', withRevision: true }, { enabled: id !== null });
     return { data: q.data, isPending: q.isPending, error: q.error, refetch: () => void q.refetch() };
   },
   recordId: (r) => r.id,
@@ -400,30 +440,31 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
   },
   async save(client, draft, rec) {
     const d = filledLines(draft);
-    const original = toDraft(d.original ?? rec).lines;
-    if (rec && d.lines.length === original.length && d.lines.every((l, i) => {
-      const before = original[i]!;
-      return l.key === before.key && l.description === before.description && l.vatRateBp === before.vatRateBp
-        && sameBasis(l, before) && samePrice(l, before);
-    })) {
-      await client.callOp(quotesUpdate, { quoteId: rec.id, validUntil: d.validUntil });
-      return rec.id;
-    }
-    const lines = await linesInput(client, d, rec ? new Map(original.map(l => [l.key, l])) : undefined);
+    let lines: Awaited<ReturnType<typeof linesInput>> | undefined;
     try {
       if (!rec) {
+        lines = await linesInput(client, d);
         const r = await client.callOp(quotesCreate, { customerId: d.customer!.value, lines, projectId: d.project?.value ?? null, validUntil: d.validUntil });
         return r.id;
       }
-      await client.callOp(quotesUpdate, { quoteId: rec.id, lines, validUntil: d.validUntil });
+      await saveDraft(rec, async () => found(await client.callOp(quotesGet, { quoteId: rec.id, withRevision: true })), async (base) => {
+        const held = toDraft(base.revision ? base : d.original ?? base).lines;
+        const same = d.lines.length === held.length && d.lines.every((l, i) => {
+          const before = held[i]!;
+          return l.key === before.key && l.description === before.description && l.vatRateBp === before.vatRateBp
+            && sameBasis(l, before) && samePrice(l, before);
+        });
+        lines = same ? undefined : await linesInput(client, d, new Map(held.map(l => [l.key, l])));
+        return { quoteId: rec.id, ...(lines ? { lines } : {}), validUntil: d.validUntil };
+      }, (input) => client.callOp(quotesUpdate, input));
       return rec.id;
     } catch (e) {
       // GW2: under the proposal by more than the person's limit -> said with his maximum
-      throw await overLimit(client, e, d.customer?.value ?? null, lines, d.pricesIncludeVat);
+      throw lines ? await overLimit(client, e, d.customer?.value ?? null, lines, d.pricesIncludeVat) : e;
     }
   },
   saveErrorText: overLimitText,
-  saveErrorKeys: { price_required: 'views:form.linePriceRequired', vat_rate_retired: 'ventes:devisForm.errors.vat_rate_retired', calc_linked: 'ventes:devisForm.errors.calc_linked' },
+  saveErrorKeys: { ...QUOTE_REFUSALS, price_required: 'views:form.linePriceRequired', calc_linked: 'ventes:devisForm.errors.calc_linked' },
   canEdit: (r) => r === null || r.status === 'draft',
   status: (r) => r?.status ?? 'draft',
   steps: [
@@ -444,15 +485,15 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
     // V9: Aperçu = the document as the customer would see it (in the app, no public link). "Envoyer par
     // e-mail" is live (flow gap #2): its dialog shows what leaves, the send marks a draft as sent (send-document.tsx).
     const preview = a('preview', { opens: 'preview' });
-    const confirm = (primary: boolean) => a('confirm', { primary, keepOnPhone: true, reloadOnDecided: true, needs: MANAGE, errorKeys: { vat_rate_retired: 'ventes:devisForm.errors.vat_rate_retired' }, run: async (c, q) => {
-      const done = await c.callOp(quotesConfirm, { quoteId: q.id });
+    const confirm = (primary: boolean) => a('confirm', { primary, keepOnPhone: true, reloadOnDecided: true, needs: MANAGE, errorKeys: QUOTE_REFUSALS, run: async (c, q) => {
+      const done = await c.callOp(quotesConfirm, { quoteId: q.id, ...expectedOf(q) });
       // « Fait — et ensuite ? »: the panel above the accepted quote (next-step.tsx)
       markDone('quote-confirmed', q.id);
       return done;
     } });
     const cancel = a('cancel', {
       destructive: true,
-      confirm: { titleKey: 'ventes:devisForm.cancelConfirm.title', bodyKey: 'ventes:devisForm.cancelConfirm.body' },
+      confirm: { titleKey: 'ventes:devisForm.cancelConfirm.title', bodyKey: 'ventes:devisForm.cancelConfirm.body', confirmKey: 'ventes:devisForm.cancelConfirm.title' },
       reloadOnDecided: true,
       needs: MANAGE,
       run: (c, q) => c.callOp(quotesCancel, { quoteId: q.id }),
@@ -500,7 +541,7 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
       { id: 'print', labelKey: 'ventes:devisForm.gear.print', pdf: 'quote' } as FormAction<Quote>,
       { id: 'duplicate', labelKey: 'ventes:devisForm.gear.duplicate', needs: MANAGE, requiresClean: true, dialog: CopyToQuoteDialog },
       ...(r.status === 'draft' ? [remove] : []),
-      ...(r.status === 'draft' ? [{ id: 'markSent', labelKey: 'ventes:devisForm.gear.markSent', needs: MANAGE, errorKeys: { vat_rate_retired: 'ventes:devisForm.errors.vat_rate_retired' }, run: (c, q) => c.callOp(quotesSend, { quoteId: q.id }) } as FormAction<Quote>] : []),
+      ...(r.status === 'draft' ? [{ id: 'markSent', labelKey: 'ventes:devisForm.gear.markSent', needs: MANAGE, errorKeys: QUOTE_REFUSALS, run: (c, q) => c.callOp(quotesSend, { quoteId: q.id, ...expectedOf(q) }) } as FormAction<Quote>] : []),
       ...(r.status === 'sent'
         ? [{ id: 'markRefused', labelKey: 'ventes:devisForm.gear.markRefused', needs: MANAGE, reloadOnDecided: true, run: (c, q) => c.callOp(quotesRefuse, { quoteId: q.id }) } as FormAction<Quote>]
         : []),
@@ -590,7 +631,7 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
       // I-103 / I-104: the line's unit when it is a packaging, and its quantity (optional, hidden)
       { id: 'packagingQty', labelKey: 'ventes:wholesale.line.packagingQty', widget: 'number', width: 103, optional: 'hide', get: () => '', useDisplay: packagingCellOf('qty') },
       { id: 'packaging', labelKey: 'ventes:wholesale.line.packaging', widget: 'char', width: 140, optional: 'hide', get: () => '', useDisplay: packagingCellOf('name') },
-      { id: 'price', labelKey: 'ventes:devisForm.line.price', widget: 'money', width: 100, get: (l) => l.price, set: (l, v) => edited(l, { price: String(v), priceSource: 'manual', needsListPrice: false, priceRuleId: null }), useMark: useUnderMark },
+      { id: 'price', labelKey: 'ventes:devisForm.line.price', widget: 'money', width: 100, useHeaderSuffix: usePriceBasisLabel, get: (l) => l.price, set: (l, v) => edited(l, { price: String(v), priceSource: 'manual', needsListPrice: false, priceRuleId: null }), useMark: useUnderMark },
       // V-47 / V-48: Rem.% (optional, shown), filled by the proposal
       { id: 'discount', labelKey: 'ventes:wholesale.line.discount', widget: 'number', width: 76, optional: 'show', get: (l) => l.discount,
         set: (l, v) => edited(l, { discount: String(v), priceSource: 'manual', priceRuleId: null,
@@ -612,6 +653,8 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
     number: (r) => (r.status === 'draft' ? null : r.displayNumber),
     mark: (r) => (r.status === 'draft' ? 'draft' : r.status === 'cancelled' ? 'cancelled' : null),
     customer: (r) => r.customerName,
+    partnerId: (r) => r.customerId,
+    pricesIncludeVat: (r) => r.pricesIncludeVat,
     dates: (r) => [
       { labelKey: 'ventes:devisForm.quoteDate', date: r.quoteDate },
       { labelKey: 'ventes:devisForm.validUntil', date: r.validUntil },

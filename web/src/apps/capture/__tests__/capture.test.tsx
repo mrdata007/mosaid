@@ -1,5 +1,5 @@
 // Unit + component tests for Mosaid Capture Slice 1B.
-import { mePermissions } from '@erp/contract';
+import { mePermissions, moneyDirectorAccess } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -31,9 +31,11 @@ import {
 
 const BASE_CODES = ['inbox.submit', 'inbox.view', 'inbox.process', 'expenses.view', 'expenses.draft', 'stock.view_movements', 'users.manage', 'company.edit'];
 
-function renderApp(path: string, opts: { capture?: CaptureOptions; permissions?: string[]; failApproveCode?: string } = {}) {
+function renderApp(path: string, opts: { capture?: CaptureOptions; permissions?: string[]; failApproveCode?: string; finance?: boolean } = {}) {
   const cap = captureServer({ on: true, ...opts.capture, failApproveCode: opts.failApproveCode });
-  const demo = demoFixtures().filter((f) => f.op !== mePermissions);
+  // finance: the server grants Mosaid Finance (the demo company has it off)
+  const demo = demoFixtures().filter((f) => f.op !== mePermissions && !(opts.finance && f.op === moneyDirectorAccess));
+  if (opts.finance) demo.push(fixture(moneyDirectorAccess, { enabled: true, owner: false, weekly: true, receivables: false, exposure: false, cash: true }));
   const transport = fixtureTransport(
     [fixture(mePermissions, opts.permissions ?? BASE_CODES), ...cap.entries, ...demo],
     {
@@ -410,6 +412,26 @@ describe('Capture ReviewPage ("À valider")', () => {
     expect(fields.total_centimes).toBe(65000);
     expect('vat_centimes' in fields).toBe(false);
     expect('vat_rate_bp' in fields).toBe(false);
+  });
+
+  it('1595: the notice leads to the expenses to confirm; once approved, the same receipt stays open and opens its expense', async () => {
+    const permissions = [...BASE_CODES, 'cash.view', 'payments.view', 'supplier_payments.view'];
+    const { user, router } = renderApp(`/a/capture/a-valider?tab=to_validate&item=${CAP_IDS.receiptFuel}`, { permissions, finance: true });
+    expect(await screen.findByText(/elle ne compte pas encore\. Confirmez-la ensuite dans Mosaid Finance, page Dépenses/)).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Voir les dépenses à confirmer' })).toHaveAttribute('href', '/a/finance/depenses');
+    await user.click(screen.getByRole('button', { name: /Approuver \(créer proposition de dépense\)/i }));
+    const banner = await screen.findByTestId('capture-decided-banner');
+    expect(banner).toHaveTextContent('Proposition de dépense créée');
+    expect(within(banner).getByRole('link', { name: 'Ouvrir la dépense' })).toHaveAttribute('href', '/a/finance/depenses?id=00000000-0000-4000-8000-00000000e099');
+    expect(router.state.location.search).toBe(`?tab=done&item=${CAP_IDS.receiptFuel}`);
+  });
+
+  it('1595: a person without Mosaid Finance gets the same words and no link', async () => {
+    const { user } = renderApp(`/a/capture/a-valider?tab=to_validate&item=${CAP_IDS.receiptFuel}`);
+    expect(await screen.findByText(/Confirmez-la ensuite dans Mosaid Finance/)).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Voir les dépenses à confirmer' })).toBeNull();
+    await user.click(screen.getByRole('button', { name: /Approuver \(créer proposition de dépense\)/i }));
+    expect(within(await screen.findByTestId('capture-decided-banner')).queryByRole('link')).toBeNull();
   });
 
   it('displays stock_photo editable range with Western digits and sends strict location_hint', async () => {

@@ -78,7 +78,7 @@ beforeAll(async () => {
   await t.asAdmin(async (q) => {
     await q(`INSERT INTO role_permissions (company_id, role_id, permission_code) VALUES ($1, $2, 'calc.use')`, [A.companyId, A.roleIds.production]);
     await q('UPDATE companies SET prices_include_vat = false WHERE id = $1', [A.companyId]);
-    await q(`INSERT INTO units (company_id, code) VALUES ($1, 'm²'), ($1, 'u'), ($1, 'm3')`, [A.companyId]);
+    await q(`INSERT INTO units (company_id, code) VALUES ($1, 'm²'), ($1, 'u'), ($1, 'm3') ON CONFLICT (company_id, code) DO NOTHING`, [A.companyId]);
   });
   c = makeCalcClient(app, errorLogs);
 });

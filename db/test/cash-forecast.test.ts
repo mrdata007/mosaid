@@ -399,7 +399,7 @@ describe('W5-2 Cash forecast (1190-1192)', () => {
     const bill2 = await confirmBill(A, 250_000, today, lcnDue, 'SUP-LCN-01');
     await t.asUser(A.as('owner'), (q) =>
       q(
-        `SELECT app.record_supplier_payment($1, 'lcn', 250000, $2::date, $3::jsonb, NULL, $4::jsonb)`,
+        `SELECT app.record_supplier_payment_once(gen_random_uuid(), $1, 'lcn', 250000, $2::date, $3::jsonb, NULL, $4::jsonb)`,
         [
           A.p.supplier,
           today,

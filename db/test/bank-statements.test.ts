@@ -253,7 +253,7 @@ it('reconciles the brief’s slip, outgoing cheque 4471, bank fee and transfer w
   }
   const slip = await one(f, 'SELECT app.save_bank_deposit($1) AS id', [JSON.stringify({ payment_ids: checks })]);
   await one(f, "SELECT app.bank_deposit_done_once($1,$2,'2025-10-31') AS id", [randomUUID(), slip]);
-  const outgoing = await one(f, `SELECT app.record_supplier_payment($1,'cheque',4000000,'2025-11-01','{"number":"4471"}') AS id`, [supplier]);
+  const outgoing = await one(f, `SELECT app.record_supplier_payment_once(gen_random_uuid(), $1, 'cheque', 4000000, '2025-11-01', '{"number":"4471"}', NULL, '[]'::jsonb) AS id`, [supplier]);
   const transfer = await one(f, "SELECT app.record_customer_payment($1,'transfer',5000000,'2025-11-03') AS id", [customer]);
   const id = await stage(f);
   const [depositLine, chequeLine, feeLine, transferLine, unknownLine] = await linesOf(f, id);

@@ -48,8 +48,16 @@
 }
 
 .o-mp-price__lot-pick select {
-  max-inline-size: 200px;
-  font-size: 12px;
+  inline-size: var(--mo-dd-w, auto);
+  max-inline-size: 100%;
+  min-inline-size: 0;
+  font-size: var(--mo-text-sm, 13px);
+}
+
+@media (width < 48em) {
+  .o-mp-price__lot-pick {
+    margin-inline-start: 0;
+  }
 }
 
 .o-mp-price__summary {

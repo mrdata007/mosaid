@@ -13,6 +13,7 @@ import { itemsList, locationsList, mePermissions, receiptsCancel, receiptsDraft,
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import type { ApiClient } from '../../api/client';
+import { expectedOf, found, saveDraft } from '../../api/draft-revision';
 import { ApiFailure } from '../../api/errors';
 import { useApiClient, useOp } from '../../api/query';
 import { i18n } from '../../i18n';
@@ -29,7 +30,7 @@ import { suppliers } from '../comptabilite/fournisseurs';
 import type { LabelKey } from '../registry';
 import { ReceiptReturnDialog } from './retours-fournisseurs';
 import { StockEvent, stockCode, stockRefusal, withStockEvent } from './events';
-import { checkedReceiptPost, expiredLotConfirm, receiptRefusalText, useTrackedItems } from './receipt-lots';
+import { checkedReceiptPost, expiredLotConfirm, notOrderedRefusal, receiptRefusalText, useTrackedItems } from './receipt-lots';
 import { overReceiptDialog } from './over-receipt';
 import { scanIntoUnitLines } from '../../views/scan/lines';
 import { qtyText, type ScanHit } from '../../views/scan/resolve';
@@ -89,6 +90,7 @@ export const RECEPTIONS_LIST = defineList({
   op: receiptsList,
   key: 'inventaire.receptions.list',
   phoneOrder: ['contact', 'reference', 'date', 'status'],
+  phoneCompact: true,
   rowId: (r: ReceiptRow) => r.id,
   columns: [
     { id: 'priority', labelKey: p('columns.priority'), widget: 'star', value: () => null, width: 31, stub: true },
@@ -372,12 +374,18 @@ export async function saveReceipt(client: ApiClient, d: ReceiptDraft, rec: Recei
   }
   if (rec.purchaseOrderId && (d.supplier?.value ?? null) !== rec.supplierId) throw new ApiFailure(409, 'partner_mismatch');
   const lines = updateReceiptLines(d.lines);
-  const header = {
-    ...((d.supplier?.value ?? null) !== rec.supplierId ? { supplierId: d.supplier?.value ?? null } : {}),
+  const headerFrom = (base: Receipt) => ({
+    ...((d.supplier?.value ?? null) !== base.supplierId ? { supplierId: d.supplier?.value ?? null } : {}),
     // N6: the store the goods go to (DEFAULT_LOCATION = active default warehouse on the server)
-    ...(d.location !== (rec.locationId ?? DEFAULT_LOCATION) ? { locationId: d.location === DEFAULT_LOCATION ? null : d.location } : {}),
-  };
-  await withStockEvent(`receipt-update:${rec.id}:${JSON.stringify({ header, lines })}`, (clientEventId) => client.callOp(receiptsUpdate, { clientEventId, receiptId: rec.id, header, lines }));
+    ...(d.location !== (base.locationId ?? DEFAULT_LOCATION) ? { locationId: d.location === DEFAULT_LOCATION ? null : d.location } : {}),
+  });
+  try {
+    await saveDraft(rec, async () => found(await client.callOp(receiptsGet, { receiptId: rec.id, withRevision: true })),
+      (base) => ({ receiptId: rec.id, header: headerFrom(base), lines }), (input) => client.callOp(receiptsUpdate, input));
+  } catch (e) {
+    // another product on a line of the order: said with its line and the product ordered, not "déjà enregistré ?"
+    throw (stockCode(e) === 'invalid_event' ? notOrderedRefusal(rec, d.lines) : null) ?? e;
+  }
   return rec.id;
 }
 
@@ -415,7 +423,7 @@ export function CancelReceiptDialog({ rec, onClose }: { rec: Receipt; onClose: (
       title={label(p('cancel.title'))}
       onClose={onClose}
       buttons={[
-        { label: label(p('cancel.confirm')), primary: true, disabled: busy, onClick: () => void submit() },
+        { label: label(p('cancel.confirm')), destructive: true, disabled: busy, onClick: () => void submit() },
         { label: label(p('cancel.back')), onClick: onClose },
       ]}
     >
@@ -452,7 +460,7 @@ const STOCK_ERRORS = {
 
 /** receipts.post of the sheet; `yes` = the person's yes to an over-receipt (0732 confirmOver). One event per receipt. */
 const postReceipt = (c: ApiClient, r: Receipt, yes: boolean) =>
-  checkedReceiptPost(c, r.id, (confirmOver) => withStockEvent(`receipt-post:${r.id}`, (clientEventId) => c.callOp(receiptsPost, { clientEventId, receiptId: r.id, confirmOver })), yes);
+  checkedReceiptPost(c, r.id, (confirmOver) => withStockEvent(`receipt-post:${r.id}`, (clientEventId) => c.callOp(receiptsPost, { clientEventId, receiptId: r.id, confirmOver, ...expectedOf(r) })), yes);
 
 /** 0732 (GA-03): "Recevoir quand même", the over-receipt question's second button: the same Valider with the yes. */
 export const validateOverAction: FormAction<Receipt> = {
@@ -549,7 +557,7 @@ export const RECEPTION_FORM: FormDef<Receipt, ReceiptDraft, ReceiptLineDraft> = 
   key: 'inventaire.receipt.form',
   editNeeds: (r) => (r ? ['purchases.manage'] : RECEIPT_DRAFT_NEEDS),
   useRecord(rid) {
-    const q = useOp(receiptsGet, { receiptId: rid ?? NO_ID }, { enabled: rid !== null });
+    const q = useOp(receiptsGet, { receiptId: rid ?? NO_ID, withRevision: true }, { enabled: rid !== null });
     return { data: q.data, isPending: q.isPending, error: q.error, refetch: () => void q.refetch() };
   },
   recordId: (r) => r.id,
@@ -560,6 +568,7 @@ export const RECEPTION_FORM: FormDef<Receipt, ReceiptDraft, ReceiptLineDraft> = 
   validate: (d) => validateReceipt(d),
   save: saveReceipt,
   saveErrorKeys: { forbidden_role: k('draftRefused'), already_decided: 'inventaire:errors.already_decided', invalid_event: 'inventaire:errors.invalid_event' },
+  saveErrorText: receiptRefusalText,
   canEdit: (r) => r === null || r.status === 'draft',
   status: (r) => r?.status ?? 'draft',
   steps: [
@@ -632,6 +641,7 @@ export const RECEPTION_FORM: FormDef<Receipt, ReceiptDraft, ReceiptLineDraft> = 
         id: 'product',
         labelKey: p('lines.product'),
         widget: 'many2one',
+        wrap: true,
         source: itemSource,
         get: (l) => l.item,
         // a new item: its base unit (unitId null = base unit for receipts.draft / update)

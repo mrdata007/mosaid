@@ -4,7 +4,7 @@
 // only (never in storage, the address bar, a log or a cache); closing forgets it. sheet === null = a replay
 // of the same action: the password is stored nowhere, so it cannot be shown again ("déjà créé — réimprimer
 // une fiche" = a new sheet, a new journalled action).
-import type { AdminAccessSheet, z } from '@erp/contract';
+import { moroccoFormat, type AdminAccessSheet, type z } from '@erp/contract';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import '../../auth/access-sheet.css';
@@ -13,19 +13,18 @@ import { useToast } from '../../views/states/states';
 
 export type AccessSheet = z.output<typeof AdminAccessSheet>;
 
-const untilFmt = new Intl.DateTimeFormat('fr-FR', {
+const untilFmt = moroccoFormat('fr-FR', {
   day: '2-digit',
   month: '2-digit',
   year: 'numeric',
   hour: '2-digit',
   minute: '2-digit',
-  timeZone: 'Africa/Casablanca',
 });
 
 /** "27/11/2026 10:00" (Casablanca time) from the server's ISO end. */
 export function sheetUntil(iso: string): string {
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? iso : untilFmt.format(d);
+  return Number.isNaN(d.getTime()) ? iso : untilFmt(d);
 }
 
 export function SheetDialog({ name, sheet, onClose, extra }: { name: string; sheet: AccessSheet | null; onClose: () => void; extra?: { label: string; onClick: () => void } }) {

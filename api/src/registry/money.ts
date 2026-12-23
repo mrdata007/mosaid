@@ -12,7 +12,9 @@ import {
   cashCount,
   cashMove,
   expensesCancel,
+  expensesCategories,
   expensesConfirm,
+  expensesCreateCategory,
   expensesGet,
   expensesList,
   expensesReject,
@@ -40,7 +42,7 @@ import {
 } from '@erp/contract';
 import { registerOp } from '../op-registry.js';
 import { ApiError } from '../errors.js';
-import { idOf, ok, snakeKeys, str } from '../rows.js';
+import { idOf, ok, savedDraft, snakeKeys, str } from '../rows.js';
 
 /** The database's instrument keys (migration 0033, payments): number, bank_name, drawer_name, due_date. */
 const instrument = (i: { instrumentNumber?: string; bankName?: string; drawerName?: string; dueDate?: string }) =>
@@ -116,8 +118,8 @@ export const MONEY_ENTRIES = [
     map: (rows) => (rows[0]?.v ?? []) as never,
   }),
   registerOp(billsConfirm, {
-    sql: `SELECT app.confirm_supplier_invoice_once($1, $2, $3)::text AS id`,
-    params: (i) => [i.clientEventId, i.billId, i.receiveLocationId],
+    sql: `SELECT app.confirm_bill_checked_once($1, $2, $3, $4::text)::text AS id`,
+    params: (i) => [i.clientEventId, i.billId, i.receiveLocationId, i.expectedRevision ?? null],
     guard: { permission: 'purchases.post' },
     map: idOf,
   }),
@@ -211,13 +213,15 @@ export const MONEY_ENTRIES = [
     map: idOf,
   }),
   registerOp(billsUpdate, {
-    sql: `SELECT app.update_supplier_invoice($1, $2::jsonb, $3::jsonb, $4::jsonb) AS done`,
+    // 1608: refused (draft_changed) when the bill is no longer the one the person read
+    sql: `SELECT app.save_bill_draft($5::uuid, $1, $2::jsonb, $3::jsonb, $4::jsonb, $6::text) AS revision`,
     params: (i) => [
       i.billId, JSON.stringify(snakeKeys(i.header)), i.lines === null ? null : JSON.stringify(i.lines.map((l) => snakeKeys(l))),
       i.originalLineLinks === undefined ? null : JSON.stringify(i.originalLineLinks.map((l) => snakeKeys(l))),
+      i.clientEventId ?? null, i.expectedRevision ?? null,
     ],
     guard: { permission: 'purchases.manage' },
-    map: ok,
+    map: savedDraft,
   }),
   registerOp(billsAttachFile, {
     sql: `SELECT app.attach_supplier_invoice_file($1, $2)::text AS id`,
@@ -292,6 +296,19 @@ export const MONEY_ENTRIES = [
   registerOp(expensesCancel, {
     sql: `SELECT app.cancel_expense_once($1, $2, $3)::text AS id`,
     params: (i) => [i.clientEventId, i.expenseId, i.reason],
+    guard: { permission: 'expenses.confirm' },
+    map: idOf,
+  }),
+  // 1595: the categories of the confirm dialog (read), and a new one by its name.
+  registerOp(expensesCategories, {
+    sql: `SELECT app.expense_category_choices() AS v`,
+    params: () => [],
+    guard: { permission: 'expenses.view' },
+    map: (rows) => rows[0]?.v as never,
+  }),
+  registerOp(expensesCreateCategory, {
+    sql: `SELECT app.create_expense_category($1)::text AS id`,
+    params: (i) => [i.name],
     guard: { permission: 'expenses.confirm' },
     map: idOf,
   }),

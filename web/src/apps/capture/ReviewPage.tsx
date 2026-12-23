@@ -12,6 +12,8 @@ import { apiBase } from '../../api/transport';
 import { usePermissions } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
 import { ErrorState, Loading, useToast } from '../../views/states/states';
+import { useOpenable } from '../links';
+import { recordPath } from '../record-links';
 import {
   AlertTriangleIcon,
   CheckCircleIcon,
@@ -497,6 +499,8 @@ function ReviewForm({
   const conf = confidenceMap(detail);
   const readOnly = !canProcess;
   const existingDraftHref = draftLink(detail);
+  // 1595: where the approved receipt is confirmed; no link for a person without that page
+  const expensesHref = useOpenable()('/a/finance/depenses');
   const receiptReading = detail.reading?.mode === 'receipt' ? detail.reading : null;
 
   async function runApprove() {
@@ -797,7 +801,16 @@ function ReviewForm({
             </div>
             <div className="mo-cap-notice" role="note">
               <InfoCircleIcon />
-              <span>{t('review.receipt.notice')}</span>
+              <div>
+                {t('review.receipt.notice')}
+                {expensesHref && (
+                  <div style={{ marginBlockStart: '8px' }}>
+                    <Link to={expensesHref} className="mo-cap__btn mo-cap__btn--secondary mo-cap__btn--sm">
+                      {t('review.receipt.approvedLink')}
+                    </Link>
+                  </div>
+                )}
+              </div>
             </div>
           </>
         )}
@@ -1187,7 +1200,7 @@ function ReviewForm({
           title={t('review.confirmReject.title')}
           onClose={() => setConfirmRejectOpen(false)}
           buttons={[
-            { label: t('review.confirmReject.confirm'), primary: true, onClick: () => void runReject() },
+            { label: t('review.confirmReject.confirm'), destructive: true, onClick: () => void runReject() },
             { label: t('review.confirmReject.cancel'), onClick: () => setConfirmRejectOpen(false) },
           ]}
         >
@@ -1222,6 +1235,8 @@ function DetailPane({
   const isReading = isRowReading(detail);
   const isWaiting = detail.review === 'waiting' && !isWaitingHr && !isDecided && !isReading;
   const existingDraftHref = draftLink(detail);
+  const openable = useOpenable();
+  const expenseHref = detail.linkedExpenseId ? openable(recordPath('expense', detail.linkedExpenseId)) : null;
 
   async function runConfirmNotHr() {
     if (submittingRef.current || !isHrUnknown) return;
@@ -1339,6 +1354,11 @@ function DetailPane({
                         {t('review.invoice.openDraft')}
                       </Link>
                     )}
+                    {expenseHref && (
+                      <Link to={expenseHref} className="mo-cap__btn mo-cap__btn--secondary mo-cap__btn--sm">
+                        {t('review.actions.openExpense')}
+                      </Link>
+                    )}
                     {detail.mode === 'invoice' && (
                       <Link to={inboxItemLink(detail.id)} className="mo-cap__btn mo-cap__btn--secondary mo-cap__btn--sm">
                         {t('review.actions.openInbox')}
@@ -1410,10 +1430,12 @@ export function ReviewPage() {
   const activeId = items.some((it) => it.id === selectedParam) ? selectedParam : (items[0]?.id ?? null);
   const detailQuery = useOp(captureGet, { id: activeId ?? '00000000-0000-4000-8000-000000000000' }, { enabled: Boolean(activeId) });
 
-  function selectTab(next: TabId) {
+  /** `item` = keep this document open in the next tab (the one just approved or rejected), else its first one. */
+  function selectTab(next: TabId, item: string | null = null) {
     const q = new URLSearchParams(params);
     q.set('tab', next);
-    q.delete('item');
+    if (item) q.set('item', item);
+    else q.delete('item');
     setParams(q, { replace: true });
   }
 
@@ -1511,7 +1533,7 @@ export function ReviewPage() {
               canProcess={canProcess}
               onMutated={(nextTab) => {
                 if (nextTab && nextTab !== tab) {
-                  selectTab(nextTab);
+                  selectTab(nextTab, activeId);
                 } else {
                   void toValidateQuery.refetch();
                   void waitingHrQuery.refetch();

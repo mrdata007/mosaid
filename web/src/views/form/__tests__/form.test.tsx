@@ -148,6 +148,41 @@ describe('form: editing', () => {
     expect(calls('quotes.update')[0]!.input).not.toHaveProperty('lines');
   });
 
+  // 2026-12-22: 31/11/2026 was saved as the date that stood in the box before, without a word.
+  it('a mistyped date holds Enregistrer back, with the cursor in the box; corrected, that date is sent', async () => {
+    const { user, calls } = renderForm(path());
+    await screen.findByRole('heading', { level: 1, name: 'Devis' });
+    const exp = screen.getByRole('textbox', { name: 'Expiration' });
+    await user.clear(exp);
+    await user.type(exp, '20/12/2026');
+    await user.tab();
+    await user.clear(exp);
+    await user.type(exp, '31/11/2026');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(exp).toHaveFocus();
+    expect(exp).toHaveValue('31/11/2026');
+    expect(screen.getByText('Date invalide (jj/mm/aaaa)')).toBeInTheDocument();
+    expect(calls('quotes.update')).toHaveLength(0);
+    await user.clear(exp);
+    await user.type(exp, '30/11/2026');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls('quotes.update')).toHaveLength(1));
+    expect(calls('quotes.update')[0]!.input).toMatchObject({ validUntil: '2026-11-30' });
+  });
+
+  it('a mistyped date holds the other buttons back too, even with nothing else changed (Confirmer)', async () => {
+    const { user, calls } = renderForm(path());
+    await screen.findByRole('heading', { level: 1, name: 'Devis' });
+    const exp = screen.getByRole('textbox', { name: 'Expiration' });
+    await user.clear(exp);
+    await user.type(exp, '31/11/2026');
+    await user.click(screen.getByRole('button', { name: 'Confirmer' }));
+    expect(exp).toHaveFocus();
+    expect(exp).toHaveValue('31/11/2026');
+    expect(calls('quotes.confirm')).toHaveLength(0);
+    expect(calls('quotes.update')).toHaveLength(0);
+  });
+
   it.each(['-1', '0'])('rejects quote quantity %s before sending the lines', async (value) => {
     const { user, calls } = renderForm(path());
     const qty = await screen.findByRole('textbox', { name: 'Quantité 1' });
@@ -242,6 +277,20 @@ describe('form: editing', () => {
     expect(within(lineRows()[0]!).getByRole('textbox', { name: 'Quantité 1' })).toHaveValue('2');
   });
 
+  it('discard also puts the saved date back in the place of a mistyped date', async () => {
+    const { user } = renderForm(path());
+    await screen.findByRole('heading', { level: 1, name: 'Devis' });
+    const exp = () => screen.getByRole('textbox', { name: 'Expiration' });
+    await user.clear(exp());
+    await user.type(exp(), '20/12/2026');
+    await user.tab();
+    await user.clear(exp());
+    await user.type(exp(), '31/11/2026');
+    await user.click(screen.getByRole('button', { name: 'Annuler les modifications' }));
+    expect(exp()).toHaveValue('16/12/2026');
+    expect(screen.queryByText('Date invalide (jj/mm/aaaa)')).toBeNull();
+  });
+
   it('new quote: Client is required; pick one by typing; add a line; save creates and opens the record', async () => {
     const { user, calls, router } = renderForm('/a/ventes/devis/new', []);
     expect(await screen.findByRole('heading', { level: 1, name: 'Nouveau devis' })).toBeInTheDocument();
@@ -295,12 +344,78 @@ describe('form: leaving with unsaved changes', () => {
     expect(calls('quotes.update')).toHaveLength(1);
   });
 
+  it('"Enregistrer" on a new record saves it once, then goes where the user was going', async () => {
+    const { user, router, calls } = renderForm('/a/ventes/devis/new', []);
+    await user.type(await screen.findByRole('combobox', { name: 'Client' }), 'Ourika');
+    await user.click(await screen.findByRole('option', { name: 'Tapis Ourika' }));
+    await user.click(screen.getByRole('button', { name: 'Ajouter un produit' }));
+    await user.type(within(lineRows()[0]!).getByRole('textbox', { name: 'Description 1' }), 'Pose sur place');
+    await user.type(within(lineRows()[0]!).getByRole('textbox', { name: 'Prix unitaire 1' }), '1 200');
+    await act(() => router.navigate('/'));
+    await user.click(within(await screen.findByRole('dialog')).getAllByRole('button').find((b) => /^(Enregistrer|Créer)/.test(b.textContent!))!);
+    await waitFor(() => expect(calls('quotes.create')).toHaveLength(1));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+  });
+
+  it.each(['Enregistrer', 'Ne pas enregistrer'])('"%s" pressed twice at once answers once and leaves', async (name) => {
+    const { user, router, calls } = renderForm(path());
+    await screen.findByRole('heading', { level: 1, name: 'Devis' });
+    const qty = within(lineRows()[0]!).getByRole('textbox', { name: 'Quantité 1' });
+    await user.clear(qty);
+    await user.type(qty, '4');
+    await act(() => router.navigate('/'));
+    const button = within(await screen.findByRole('dialog')).getByRole('button', { name });
+    act(() => {
+      button.click();
+      button.click();
+    });
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    expect(calls('quotes.update')).toHaveLength(name === 'Enregistrer' ? 1 : 0);
+  });
+
+  it('"Enregistrer" with a mistyped date stays on the page, the text still there, and saves nothing', async () => {
+    const { user, router, calls } = renderForm(path());
+    await screen.findByRole('heading', { level: 1, name: 'Devis' });
+    const exp = screen.getByRole('textbox', { name: 'Expiration' });
+    await user.clear(exp);
+    await user.type(exp, '20/12/2026');
+    await user.tab();
+    await user.clear(exp);
+    await user.type(exp, '31/11/2026');
+    await act(() => router.navigate('/'));
+    await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(router.state.location.pathname).toBe(path());
+    expect(screen.getByRole('textbox', { name: 'Expiration' })).toHaveValue('31/11/2026');
+    expect(screen.getByText('Date invalide (jj/mm/aaaa)')).toBeInTheDocument();
+    expect(calls('quotes.update')).toHaveLength(0);
+  });
+
   it('no question when nothing changed', async () => {
     const { user, router } = renderForm(path());
     await screen.findByRole('heading', { level: 1, name: 'Devis' });
     await user.click(screen.getByRole('link', { name: 'Devis et commandes' }));
     await waitFor(() => expect(router.state.location.pathname).toBe('/a/ventes/devis'));
     expect(screen.queryByRole('dialog')).toBeNull();
+  });
+
+  it('A2: beforeunload guard prevents reload only while dirty', async () => {
+    const { user } = renderForm(path());
+    await screen.findByRole('heading', { level: 1, name: 'Devis' });
+    const fire = () => {
+      const ev = new Event('beforeunload', { cancelable: true }) as BeforeUnloadEvent;
+      window.dispatchEvent(ev);
+      return ev;
+    };
+    expect(fire().defaultPrevented).toBe(false);
+    const qty = within(lineRows()[0]!).getByRole('textbox', { name: 'Quantité 1' });
+    await user.clear(qty);
+    await user.type(qty, '5');
+    const dirtyEv = fire();
+    expect(dirtyEv.defaultPrevented).toBe(true);
+    await user.click(screen.getByRole('button', { name: /Annuler/i }));
+    await waitFor(() => expect(within(lineRows()[0]!).getByRole('textbox', { name: 'Quantité 1' })).not.toHaveValue('5'));
+    expect(fire().defaultPrevented).toBe(false);
   });
 });
 
@@ -367,7 +482,7 @@ describe('form: actions', () => {
       await user.click(screen.getByRole('menuitem', { name: 'Annuler' }));
       const dialog = await screen.findByRole('dialog', { name: 'Annuler le devis' });
       expect(calls('quotes.cancel')).toHaveLength(0);
-      await user.click(within(dialog).getByRole('button', { name: 'Confirmer' }));
+      await user.click(within(dialog).getByRole('button', { name: 'Annuler le devis' }));
       await waitFor(() => expect(calls('quotes.cancel')).toHaveLength(1));
       expect(server.cancelled.has(QUOTE.id)).toBe(true);
       expect(calls('quotes.refuse')).toHaveLength(0);
@@ -532,7 +647,7 @@ describe('form: "Marquer comme refusé" (W10c-6) and permissions', () => {
       const dialog = await screen.findByRole('dialog', { name: 'Supprimer le brouillon ?' });
       expect(dialog).toHaveTextContent(QUOTE.customerName);
       expect(calls('quotes.cancel')).toHaveLength(0);
-      await user.click(within(dialog).getByRole('button', { name: confirm ? 'Supprimer' : 'Annuler' }));
+      await user.click(within(dialog).getByRole('button', { name: confirm ? 'Supprimer' : 'Retour' }));
     }
     await waitFor(() => expect(server.quotes.get(QUOTE.id)?.status).toBe('cancelled'));
     expect(calls('quotes.cancel').map(c => c.input)).toEqual([{ quoteId: QUOTE.id, draftOnly: true }]);

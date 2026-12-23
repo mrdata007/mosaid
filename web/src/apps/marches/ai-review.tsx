@@ -430,7 +430,7 @@ function RejectDialog({ proposalId, tenderId, onClose }: { proposalId: string; t
       title={label(mk('ai.review.rejectTitle'))}
       onClose={onClose}
       buttons={[
-        { label: label(mk('ai.review.reject')), primary: true, onClick: () => void submit(), disabled: busy },
+        { label: label(mk('ai.review.reject')), destructive: true, onClick: () => void submit(), disabled: busy },
         { label: label('views:dialog.cancel'), onClick: onClose },
       ]}
     >

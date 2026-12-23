@@ -104,6 +104,8 @@ export interface PortalDict {
   stmtKindBounced: string;
   stmtKindCancelled: string;
   stmtKindRasReversed: string;
+  stmtKindRefund: string;
+  stmtKindRefundCancelled: string;
   documentsTitle: string;
   documentsEmpty: string;
   downloadDocument: string;
@@ -213,6 +215,8 @@ export const PORTAL_DICT: Record<PortalLang, PortalDict> = {
     stmtKindBounced: 'Règlement impayé',
     stmtKindCancelled: 'Règlement annulé',
     stmtKindRasReversed: 'Retenue annulée',
+    stmtKindRefund: 'Remboursement',
+    stmtKindRefundCancelled: 'Remboursement annulé',
     documentsTitle: 'Documents partagés',
     documentsEmpty: 'Aucun document partagé pour le moment.',
     downloadDocument: 'Télécharger',
@@ -320,6 +324,8 @@ export const PORTAL_DICT: Record<PortalLang, PortalDict> = {
     stmtKindBounced: 'أداء مرفوض',
     stmtKindCancelled: 'أداء ملغى',
     stmtKindRasReversed: 'إلغاء اقتطاع',
+    stmtKindRefund: 'مبلغ مردود إليكم',
+    stmtKindRefundCancelled: 'إلغاء ردّ المبلغ',
     documentsTitle: 'الوثائق المشتركة',
     documentsEmpty: 'لا توجد وثائق مشتركة حالياً.',
     downloadDocument: 'تحميل',

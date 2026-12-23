@@ -354,7 +354,7 @@ function RejectDialog({ busy, onConfirm, onClose }: { busy: boolean; onConfirm: 
       title={t('rejectDialog.title')}
       onClose={onClose}
       buttons={[
-        { label: t('rejectDialog.confirm'), primary: true, disabled: busy, onClick: onConfirm },
+        { label: t('rejectDialog.confirm'), destructive: true, disabled: busy, onClick: onConfirm },
         { label: t('rejectDialog.cancel'), onClick: onClose },
       ]}
     >
@@ -401,7 +401,7 @@ function BinDialog({ itemId, onDone, onClose }: { itemId: string; onDone: () => 
       title={t('binDialog.title')}
       onClose={onClose}
       buttons={[
-        { label: t('binDialog.confirm'), primary: true, disabled: busy, onClick: () => void go() },
+        { label: t('binDialog.confirm'), destructive: true, disabled: busy, onClick: () => void go() },
         { label: t('binDialog.cancel'), onClick: onClose },
       ]}
     >
@@ -486,6 +486,11 @@ export function ItemForm({ itemId, crumbs, onOpen, onBack }: { itemId: string; c
             {acts.createDraft && (
               <button type="button" className="o-btn o-btn--primary" disabled={write.busy} onClick={() => (write.clear(), setDialog('draft'))}>
                 {t('actions.createDraft')}
+              </button>
+            )}
+            {!acts.createDraft && !acts.openLinked && !item.linkedId && item.class === 'supplier_invoice' && item.hrGate !== 'hr' && item.status !== 'rejected' && item.status !== 'done' && granted.has('purchases.draft') && (
+              <button type="button" className="o-btn o-btn--primary" onClick={() => void navigate('/a/comptabilite/factures-fournisseurs/new')}>
+                {t('actions.manualBill')}
               </button>
             )}
             {acts.openLinked && item.linkedId && (

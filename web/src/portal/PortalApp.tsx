@@ -120,6 +120,10 @@ function stmtKindLabel(kind: string, d: PortalDict): string {
       return d.stmtKindCancelled;
     case 'ras_reversed':
       return d.stmtKindRasReversed;
+    case 'refund':
+      return d.stmtKindRefund;
+    case 'refund_cancelled':
+      return d.stmtKindRefundCancelled;
     default:
       return kind;
   }
@@ -171,7 +175,8 @@ export function PortalApp({ initialPortalCode, initialLinkToken, initialLang }: 
   const [invoices, setInvoices] = useState<PortalInvoiceRow[]>([]);
   const [selectedInvoice, setSelectedInvoice] = useState<PortalInvoiceDetail | null>(null);
   const [statement, setStatement] = useState<PortalStatement | null>(null);
-  const [stmtFrom, setStmtFrom] = useState(() => `${new Date().getFullYear()}-01-01`);
+  // the UTC day is Morocco's day (UTC+0 since 2026-09-20), whatever the customer's device says
+  const [stmtFrom, setStmtFrom] = useState(() => `${new Date().getUTCFullYear()}-01-01`);
   const [stmtTo, setStmtTo] = useState(() => new Date().toISOString().slice(0, 10));
   const [documents, setDocuments] = useState<PortalDocument[]>([]);
   const [screenLoading, setScreenLoading] = useState(false);

@@ -8,6 +8,7 @@ import { useLabel, usePermissions } from '../../shell/context';
 import { grants, type PermissionNeeds } from '../../apps/permissions';
 import type { LabelKey } from '../../apps/registry';
 import { activeFilters, type SearchDef, type SearchState } from '../search/model';
+import type { EmptyProps } from './nothing-yet';
 import { Empty } from './states';
 
 /** The names of the active filters, then each searched text in quotes. */
@@ -36,14 +37,14 @@ export function FilterEmpty({ names, help, onShowAll }: { names: string[]; help?
  * The `empty` of a list that has a default filter: the filter named + "Tout afficher" when one is on, else the
  * ListView sentence (a "Nouveau" next step when the person may create, a plain line when not).
  */
-export function ListEmpty({ createNeeds, filteredHelp, emptyTitle, emptyHelp }: { createNeeds: PermissionNeeds; filteredHelp?: string; emptyTitle?: string; emptyHelp?: string }) {
+export function ListEmpty({ nothing, createNeeds, filteredHelp, emptyTitle, emptyHelp }: EmptyProps & { createNeeds: PermissionNeeds; filteredHelp?: string; emptyTitle?: string; emptyHelp?: string }) {
   const { t } = useTranslation('views');
   const a = useAction();
   const label = useLabel();
   const granted = usePermissions();
   const search = a.action.list?.search as SearchDef | undefined;
   const names = search ? activeFilterNames(search, a.state, label, (text) => t('list.searchText', { text })) : [];
-  if (names.length > 0) {
+  if (names.length > 0 && !nothing) {
     return <FilterEmpty names={names} help={filteredHelp} onShowAll={() => a.setState({ ...a.state, filters: [], search: [], groupBy: [], page: 1 })} />;
   }
   return (
@@ -54,7 +55,7 @@ export function ListEmpty({ createNeeds, filteredHelp, emptyTitle, emptyHelp }: 
 }
 
 /** `empty: listEmpty(['x.manage'])` in a list definition. */
-export function listEmpty(createNeeds: PermissionNeeds): () => ReactElement {
-  const ListEmptyFor = () => <ListEmpty createNeeds={createNeeds} />;
+export function listEmpty(createNeeds: PermissionNeeds): (props: EmptyProps) => ReactElement {
+  const ListEmptyFor = ({ nothing }: EmptyProps) => <ListEmpty nothing={nothing} createNeeds={createNeeds} />;
   return ListEmptyFor;
 }

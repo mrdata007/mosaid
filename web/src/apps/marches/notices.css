@@ -244,3 +244,10 @@
 .o-mp-ai__state--ecarte {
   color: var(--o-mp-orange);
 }
+
+/* phone: the three amounts share one row, so the notices start higher */
+@media (width < 48em) {
+  .o-mp-notices__amounts { display: grid; inline-size: 100%; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--mo-s-2); align-items: end; }
+  .o-mp-notices__amount { display: grid; gap: var(--mo-s-1); min-inline-size: 0; }
+  .o-mp-notices__amount .o-field__input { inline-size: 100%; min-inline-size: 0; }
+}

@@ -68,6 +68,11 @@ export interface FieldDef<D, R> {
    * read without asking, or the record's own data (e.g. the customer's address and ICE). Set field by field.
    */
   hintAlways?: boolean;
+  /**
+   * When true (or returning true for the draft), a non-empty `useHint` replaces the generic `invalidNumber` message so
+   * the field's own clear explanation is drawn once as the alert while `validate` keeps the real field name.
+   */
+  ownErrorText?: boolean | ((draft: D, rec: R | null) => boolean);
   /** char: the on-screen keyboard (an ICE is digits only: inputMode 'numeric') and the longest value typed (FW4). */
   inputMode?: 'numeric' | 'decimal' | 'tel' | 'email';
   maxLength?: number;
@@ -106,6 +111,8 @@ export interface LineColumn<L> {
   useLineOptions?: (line: L) => Option[] | undefined;
   /** Absent = always shown; 'show' / 'hide' = in the lines' optional-columns menu, shown / hidden by default (V-48 / I-103). */
   optional?: 'show' | 'hide';
+  /** S4: optional hook returning a short suffix appended to the column header (e.g. 'TTC' or 'HT' in FR and AR). */
+  useHeaderSuffix?: (draft?: unknown) => string | null;
   /** Hook: this cell is read-only for this line (e.g. the lot of an item without lot tracking). */
   useReadOnly?: (line: L) => boolean;
   /** Hook: a warning on this cell (orange, with this sentence as its title), e.g. a net under the proposed price; null = none. */
@@ -177,9 +184,11 @@ export interface FormAction<R> {
    * order number and the customer); `confirmKey` / `backKey` replace the buttons' default words.
    * `detail` says more under the body with the record in hand (FW1: the number, the totals and the consequence of
    * posting an invoice); `dirty` = the screen holds changes not saved yet (they are saved first, then it runs).
-   * A `destructive` action's question puts the safe answer first: it has the focus and the primary style (FW1).
+   * A `destructive` action's question puts the safe answer first: it has the focus and the primary style (FW1);
+   * without a `confirmKey` its button says the action's own label. `danger`: the same window for a step that cannot be
+   * undone but keeps its place among the buttons (a destructive one moves to the Actions menu).
    */
-  confirm?: { titleKey: LabelKey; bodyKey: LabelKey; values?: (rec: R) => Record<string, string>; confirmKey?: LabelKey; backKey?: LabelKey; detail?: ComponentType<{ rec: R; dirty: boolean }> };
+  confirm?: { titleKey: LabelKey; bodyKey: LabelKey; values?: (rec: R) => Record<string, string>; confirmKey?: LabelKey; backKey?: LabelKey; danger?: boolean; detail?: ComponentType<{ rec: R; dirty: boolean }> };
   /** Ask `confirm` only when this says so, from the record and the draft on screen (e.g. an expired lot received); absent = always. */
   confirmWhen?: (rec: R, draft: unknown) => boolean;
   run?: (client: ApiClient, rec: R, transport: Transport) => Promise<unknown>;
@@ -270,6 +279,10 @@ export interface PreviewDef<R> {
   /** The server's mark on the PDF (contract DRAFT_MARK / CANCELLED_MARK), or null. */
   mark: (rec: R) => 'draft' | 'cancelled' | null;
   customer: (rec: R) => string;
+  /** S5: partner id and invoice id (if any) so Aperçu loads the same legal details / snapshots as the PDF. */
+  partnerId?: (rec: R) => string | null;
+  invoiceId?: (rec: R) => string | null;
+  pricesIncludeVat?: (rec: R) => boolean | undefined;
   dates: (rec: R) => { labelKey: LabelKey; date: string | null }[];
   lines: (rec: R) => PreviewLine[];
   /** Accepter et signer / Refuser on the customer page: a quote waiting for an answer (stubs: no portal). */
@@ -292,6 +305,8 @@ export interface SmartButton {
   labelKey: LabelKey;
   /** null = no count in the database (a stub draws the label alone, never an invented number). */
   count: number | null;
+  /** The one document it opens, named by its number in place of the count ("Avoir AV-2026-0001": one button per document). */
+  number?: string | null;
   icon: 'truck' | 'invoice' | 'sales' | 'document' | 'inout' | 'flask' | 'swap';
   /** No screen to open yet: drawn, inert. */
   inert?: boolean;
@@ -467,7 +482,8 @@ export interface FormDef<R, D, L = unknown> {
   /** `text` replaces the label (already translated, e.g. "Payé le 12/11/2026"); `due` = the "Montant dû" row. */
   /** `pending`: a line has an error to fix; the row says « à corriger » instead of an amount (the area stays in place). */
   /** `keep`: a document number inside the label that is never cut over two lines; `deduction`: a deposit taken off. */
-  totals?: (rec: R | null, draft?: D, ctx?: FormContext) => { labelKey: LabelKey; centimes: number; big?: boolean; text?: string; due?: boolean; pending?: boolean; keep?: string; deduction?: boolean }[];
+  /** `wide`: a line taken off after the total (a credit note, its payment): on a phone the row takes the whole width. */
+  totals?: (rec: R | null, draft?: D, ctx?: FormContext) => { labelKey: LabelKey; centimes: number; big?: boolean; text?: string; due?: boolean; pending?: boolean; keep?: string; deduction?: boolean; wide?: boolean }[];
   /** The chatter under a saved record (W12): its record type and id for the chatter ops. */
   chatter?: (rec: R) => ChatterRecord;
   /** Permissions the chatter needs beyond the form's own (the record type's See code in app.chatter_require); without them it is not drawn. */

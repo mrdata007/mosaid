@@ -192,6 +192,41 @@
   color: var(--o-color-text);
 }
 
+/* 1605: the letterhead picture's own header (4 cm of 21) and footer band (3 cm), edge to edge of the sheet */
+.o-portal__paper-top,
+.o-portal__paper-foot {
+  margin-inline: calc(-1 * var(--o-sheet-pad));
+  background-repeat: no-repeat;
+  background-size: 100% auto;
+}
+
+.o-portal__paper-top {
+  margin-block: calc(-1 * var(--o-sheet-pad)) var(--o-sheet-pad);
+  aspect-ratio: 210 / 39;
+  background-position: top;
+}
+
+.o-portal__paper-foot {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  box-sizing: border-box;
+  min-block-size: 0;
+  margin-block: var(--o-sheet-pad) calc(-1 * var(--o-sheet-pad));
+  padding: var(--mo-s-1) var(--o-sheet-pad);
+  aspect-ratio: 210 / 30;
+  background-position: bottom;
+  text-align: center;
+}
+
+.o-portal__paper-foot .o-portal__legal {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: var(--mo-s-4);
+  margin-block: 0;
+}
+
 .o-portal__mark {
   margin: 0 0 var(--o-portal-side-gap);
   padding: var(--o-form-banner-pad);
@@ -234,6 +269,22 @@
 
 .o-portal__info dd {
   margin: 0;
+}
+
+.o-portal__legal,
+.o-portal__partner-legal {
+  font-size: var(--mo-text-sm);
+  color: var(--o-color-muted);
+  line-height: 1.45;
+}
+
+.o-portal__legal p {
+  margin: 0;
+}
+
+.o-portal__legal {
+  margin-block-start: var(--mo-s-1);
+  margin-block-end: var(--mo-s-4);
 }
 
 .o-portal__lines {

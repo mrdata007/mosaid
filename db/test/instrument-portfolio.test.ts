@@ -54,7 +54,7 @@ const payIn = (c: InvoicingCo, method: string, amount: number, on: string, instr
 const payOut = (c: InvoicingCo, method: string, amount: number, on: string, instrument: object = {}, alloc: object[] = []) =>
   val<string>(
     c.as('finance'),
-    'SELECT app.record_supplier_payment($1, $2::app.payment_method, $3, $4::date, $5::jsonb, NULL, $6::jsonb)::text AS v',
+    'SELECT app.record_supplier_payment_once(gen_random_uuid(), $1, $2::app.payment_method, $3, $4::date, $5::jsonb, NULL, $6::jsonb)::text AS v',
     [c.p.supplier, method, amount, on, JSON.stringify(instrument), JSON.stringify(alloc)],
   );
 
@@ -75,7 +75,7 @@ async function invoice(c: InvoicingCo, lines: object[], date: string, first = fa
 async function creditNote(c: InvoicingCo, inv: string, qty: number, date: string): Promise<string> {
   const line = (await t.asAdmin((q) => q<{ id: string }>('SELECT id::text FROM invoice_lines WHERE invoice_id = $1', [inv])))[0]!.id;
   const cn = await val<string>(c.as('office'), 'SELECT app.create_credit_note($1, $2::jsonb, $3::date)::text AS v', [inv, JSON.stringify([{ invoice_line_id: line, qty }]), date]);
-  await t.asUser(c.as('office'), (q) => q('SELECT app.post_credit_note($1)', [cn]));
+  await t.asUser(c.as('office'), (q) => q('SELECT app.post_credit_note_once(gen_random_uuid(), $1)', [cn]));
   return cn;
 }
 

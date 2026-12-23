@@ -22,7 +22,7 @@ for (const lang of ['fr', 'ar'] as const) {
     const discard = settings.getByRole('button', { name: ar ? 'تجاهل' : 'Annuler', exact: true });
     await discard.click();
     await expect(lock).toBeChecked({ checked: initial });
-    await expect(settings.getByText(ar ? 'للقراءة فقط' : 'Lecture seule', { exact: true })).toHaveCount(2);
+    await expect(settings.getByText(ar ? 'للقراءة فقط' : 'Lecture seule', { exact: true })).toHaveCount(1);
     if (ar) {
       await expect(settings).toContainText('معفى');
       await expect(settings).not.toContainText('Exonéré');

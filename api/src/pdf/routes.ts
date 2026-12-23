@@ -30,6 +30,7 @@ import { BORDEREAU_DRAFT_MARK, renderBordereau, type BordereauFigures, type Bord
 import { registerPayslipPdfRoute } from './payslip-route.js';
 import { registerPlanInvoicePdfRoute } from './plan-invoice-route.js';
 import { renderRemittanceSlip, type RemittanceSlipLine } from './remittance-slip.js';
+import { loadLetterhead } from './letterhead-load.js';
 import { CURRENCY_LABEL, legalLines, money, partyOf, renderPdf, type PdfDoc, type PdfLang } from './render.js';
 
 export interface PdfDeps {
@@ -57,9 +58,11 @@ export const INVOICE_PDF_LAYOUT = 'v4';
  * A v4-shaped uuid fixed for one posted invoice (and one layout version): an HMAC of a server secret, so no
  * client can know it in advance and place a file there (review M1).
  */
-export function postedInvoiceFileId(invoiceId: string, key: Buffer, layout: 'v1' | 'v2' | 'v3' | typeof INVOICE_PDF_LAYOUT = INVOICE_PDF_LAYOUT): string {
+export function postedInvoiceFileId(invoiceId: string, key: Buffer, layout: 'v1' | 'v2' | 'v3' | typeof INVOICE_PDF_LAYOUT = INVOICE_PDF_LAYOUT, letterheadId: string | null = null): string {
+  // 1605: on a letterhead, one file per picture (:lh1 = the letterhead layout); the plain file keeps its id and its bytes.
+  const paper = letterheadId ? `:lh1:${letterheadId}` : '';
   // v1 (before W3-A1) had no version in the input
-  const h = createHmac('sha256', key).update(layout === 'v1' ? `mosaid-pdf:invoice:${invoiceId}` : `mosaid-pdf:invoice:${layout}:${invoiceId}`).digest('hex');
+  const h = createHmac('sha256', key).update(layout === 'v1' ? `mosaid-pdf:invoice:${invoiceId}` : `mosaid-pdf:invoice:${layout}:${invoiceId}${paper}`).digest('hex');
   const v = (parseInt(h[16]!, 16) & 0x3) | 0x8;
   return `${h.slice(0, 8)}-${h.slice(8, 12)}-4${h.slice(13, 16)}-${v.toString(16)}${h.slice(17, 20)}-${h.slice(20, 32)}`;
 }
@@ -525,6 +528,7 @@ export function registerPdfRoutes(app: FastifyInstance, deps: PdfDeps): void {
       if (filed && submitted) dates.push(['Offre déposée le', submitted]);
       if (b.tender.offerValidityDays) dates.push(["Validité de l'offre", `${b.tender.offerValidityDays} ${b.tender.offerValidityDays <= 1 ? 'jour' : 'jours'}`]);
       const bytes = await renderBordereau({
+        letterhead: await loadLetterhead(deps, token),
         company: partyOf(b.company, b.companyName),
         reference: b.tender.reference,
         object: b.tender.object,
@@ -545,7 +549,7 @@ export function registerPdfRoutes(app: FastifyInstance, deps: PdfDeps): void {
       const po = (await runOp(exec, ops.purchase, token, { purchaseOrderId: id })) as PoHeader | null;
       if (!po) return reply.code(404).send({ code: 'not_found' });
       const legal = (await runOp(exec, ops.legalPurchase, token, { supplierId: po.supplierId })) as PoLegal;
-      const bytes = await renderPdf(purchasePdfDoc(kind, po, legal));
+      const bytes = await renderPdf({ ...purchasePdfDoc(kind, po, legal), letterhead: await loadLetterhead(deps, token) });
       const sha256 = createHash('sha256').update(bytes).digest('hex');
       return saveFixed(token, orderFileId(id, sha256, deps.idKey, kind), bytes, sha256);
     }
@@ -570,7 +574,9 @@ export function registerPdfRoutes(app: FastifyInstance, deps: PdfDeps): void {
     // dialog applies to its attachment, never to the ordinary order download (#444).
     const lang = kind === 'quote' ? quoteLanguage(legal.buyerLanguage, body.data.lang) : 'fr';
     const { doc, posted } = salesPdfDoc(kind, h, legal, deps.now(), lang);
-    if (posted) {
+    const letterhead = await loadLetterhead(deps, token);
+    // On a letterhead the older plain prints are not looked for: the paper asked for is the one on the letterhead.
+    if (posted && !letterhead) {
       // A posted invoice already printed with an older layout is served from that stored file
       // (byte-identical re-print), only when it matches the exact legacy rendering of this invoice (kind, mime, hash).
       for (const [ver, toLegacy] of [
@@ -596,11 +602,11 @@ export function registerPdfRoutes(app: FastifyInstance, deps: PdfDeps): void {
         }
       }
     }
-    const bytes = await renderPdf(doc);
+    const bytes = await renderPdf({ ...doc, letterhead });
     const sha256 = createHash('sha256').update(bytes).digest('hex');
     // fixed: a file id the server derives (posted invoice; order + content); an existing file there is reused.
     const fixed = posted || kind === 'order';
-    const fileId = posted ? postedInvoiceFileId(id, deps.idKey) : kind === 'order' ? orderFileId(id, sha256, deps.idKey) : randomUUID();
+    const fileId = posted ? postedInvoiceFileId(id, deps.idKey, INVOICE_PDF_LAYOUT, letterhead?.id) : kind === 'order' ? orderFileId(id, sha256, deps.idKey) : randomUUID();
     return save(token, fileId, fixed, bytes, sha256);
   });
 

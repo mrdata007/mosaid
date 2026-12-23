@@ -16,6 +16,7 @@ import { isStaleGuide } from './eligibility';
 import { LanguageButtons } from '../i18n/LanguageSwitch';
 import { GuideHint } from './GuideHint';
 import { IndustryPicker } from './IndustryPicker';
+import { PriceBasisPicker } from './PriceBasisPicker';
 import { hideGuide, setGuideLater } from './status';
 import { useGuideStatus } from './useGuideStatus';
 
@@ -60,6 +61,7 @@ function StepList({ status, blocked, busy, setLater, onOpen }: {
               </div>
               <GuideHint step={step.key} />
               {!blocked && step.key === 'industry' && <IndustryPicker />}
+              {!blocked && step.key === 'company' && granted.has('company.edit') && <PriceBasisPicker />}
               <div className="mo-onboarding__actions">
                 {!blocked && step.destinations.map((destination) => {
                   const to = guideDestination(destination, apps, granted, company.data?.id, owner?.userId);
@@ -115,7 +117,9 @@ export function GuidePage() {
   const restored = useRef(false);
   // back on the guide: the way back to it is no longer needed (the bar itself never clears here: drawn late, a lazy
   // chunk, it would wipe the marker a step link had just left)
-  useEffect(() => clearGuideReturn(), []);
+  useEffect(() => {
+    clearGuideReturn();
+  }, []);
   useEffect(() => {
     if (!status || restored.current || !scroller.current) return;
     restored.current = true;
@@ -130,7 +134,9 @@ export function GuidePage() {
     <div className="o-content mo-onboarding-page" ref={scroller} onScroll={(e) => { if (restored.current) saveGuideScroll(e.currentTarget.scrollTop); }}>
       <section className="mo-onboarding" aria-labelledby="onboarding-title">
         <div className="mo-onboarding__intro">
-          <Link className="o-btn o-btn--secondary mo-onboarding__button" to={plan?.access === 'blocked' ? '/' : '/a/accueil/accueil'}>{t('back')}</Link>
+          {plan?.access === 'blocked' && (
+            <Link className="o-btn o-btn--secondary mo-onboarding__button" to="/">{t('back')}</Link>
+          )}
           <LanguageButtons />
           <h1 id="onboarding-title">{t('title')}</h1>
           {!forbidden && <p>{t('description')}</p>}

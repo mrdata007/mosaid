@@ -2,7 +2,7 @@
 // One POST (activate-virement): plan choice + payment + invoice + renewal date in one database transaction. The start of the
 // period is decided by the database (a recorded payment is final); the form shows the same rule so nothing surprises.
 import { useEffect, useId, useMemo, useRef, useState, type FormEvent } from 'react';
-import { PAYMENT_REFERENCE_RE } from '@erp/contract';
+import { moroccoDay, PAYMENT_REFERENCE_RE } from '@erp/contract';
 import { useToast } from '../../views/states/states';
 import { adminErrorKey, AdminFailure } from '../api';
 import { formatDay, formatDh } from '../format';
@@ -14,12 +14,8 @@ import { useLabels, useTn } from './parts';
 
 type Period = 'semiannual' | 'yearly';
 
-const casablanca = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Casablanca', year: 'numeric', month: '2-digit', day: '2-digit' });
-
 /** Today's Casablanca day, yyyy-mm-dd (the day the database uses), whatever the browser's time zone. */
-export function todayIso(now = new Date()): string {
-  return casablanca.format(now);
-}
+export const todayIso = moroccoDay;
 
 /** A write may have gone through even though no answer came back: these failures send the person to check the payments first. */
 const AMBIGUOUS = new Set(['invalid_event', 'network', 'internal', 'busy', 'unknown_code', 'bad_answer']);

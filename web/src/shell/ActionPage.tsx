@@ -3,12 +3,13 @@
 import { createContext, lazy, Suspense, use, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
+import { ApiProvider, pageClient, useApiClient } from '../api/query';
 import { findAction, grantsAction, grantsApp, type ActionDef, type AppDef, type AppScreens, type ViewType } from '../apps/registry';
 import { ChevronIcon } from '../views/icons-shell';
 import { importTargetOf, loadImportRoute } from '../views/import/route';
 import { Empty, ErrorBoundary, ErrorState, Loading } from '../views/states/states';
 import { parseViewState, serializeViewState, type ViewState } from '../views/url-state';
-import { useLabel, usePermissions, useShellConfig } from './context';
+import { useCaptureStatus, useLabel, usePermissions, useShellConfig } from './context';
 import { usePlan } from '../plan/context';
 import { PhoneNote } from '../pwa/PhoneHint';
 
@@ -186,9 +187,13 @@ function AwaitScreens(props: ScreenProps) {
 
 function LoadedAction({ app, actionId, action, sub, screens }: ScreenProps & { screens: AppScreens }) {
   const full = useMemo(() => ({ ...action, ...screens[actionId] }), [action, screens, actionId]);
+  const client = useApiClient();
+  const page = useMemo(() => pageClient(client), [client]);
   return (
     <ActionProvider app={app} actionId={actionId} action={full} sub={sub}>
-      <ActionBody />
+      <ApiProvider client={page}>
+        <ActionBody />
+      </ApiProvider>
     </ActionProvider>
   );
 }
@@ -197,6 +202,7 @@ export function ActionPage({ sub = null }: { sub?: 'preview' | null }) {
   const params = useParams();
   const { apps } = useShellConfig();
   const granted = usePermissions();
+  const captureStatus = useCaptureStatus();
   const found = findAction(apps, params.app ?? '', params.action ?? '');
   if (!found) {
     // A screen kept out of this build on purpose (replicaOnly, e.g. the ledger screens in the pilot) still goes home,
@@ -204,6 +210,20 @@ export function ActionPage({ sub = null }: { sub?: 'preview' | null }) {
     const app = apps.find((x) => x.id === params.app);
     if (app && Object.hasOwn(app.actions, params.action ?? '')) return <Navigate to="/" replace />;
     return <NotFound />;
+  }
+  // S6: when Capture is actually switched off for the company, explain it clearly instead of "no access";
+  // if the status read itself failed, report the read failure honestly instead of claiming it is disabled.
+  if (found.app.id === 'capture' && (granted.has('inbox.submit') || granted.has('inbox.view'))) {
+    if (captureStatus.status === 'off') {
+      return <CaptureDisabled canCreateBill={granted.has('purchases.draft')} />;
+    }
+    if (captureStatus.status === 'error') {
+      return (
+        <div className="o-content" data-capture-status-error="">
+          <ErrorState error={captureStatus.error} onRetry={captureStatus.refetch} />
+        </div>
+      );
+    }
   }
   // B6: an existing screen the person may not open says so (no silent trip home); home stays the way out
   if (!grantsApp(granted, found.app) || !grantsAction(granted, found.action)) return <NoAccess />;
@@ -214,6 +234,25 @@ export function ActionPage({ sub = null }: { sub?: 'preview' | null }) {
         <WithScreens app={found.app} actionId={params.action ?? ''} action={found.action} sub={sub} />
       </Suspense>
     </ErrorBoundary>
+  );
+}
+
+function CaptureDisabled({ canCreateBill }: { canCreateBill: boolean }) {
+  const { t } = useTranslation('shell');
+  return (
+    <div className="o-content" data-capture-disabled="">
+      <Empty title={t('captureDisabled.title')} help={t('captureDisabled.help')} />
+      <div className="o-state__actions">
+        {canCreateBill && (
+          <Link className="o-btn o-btn--primary" to="/a/comptabilite/factures-fournisseurs/new">
+            {t('captureDisabled.manualBill')}
+          </Link>
+        )}
+        <Link className="o-btn o-btn--secondary" to="/">
+          {t('backHome')}
+        </Link>
+      </div>
+    </div>
   );
 }
 

@@ -418,7 +418,6 @@ function InspectorBody({ doc, folders, categories, readOnlyCompany, canLog, canP
           buttons={[
             {
               label: label(k('forever.confirm')),
-              primary: true,
               destructive: true,
               disabled: w.busy,
               // fresh PIN: the client asks it on 401 pin_required and sends the same call again
@@ -449,7 +448,7 @@ function InspectorBody({ doc, folders, categories, readOnlyCompany, canLog, canP
           buttons={[
             {
               label: label(k('bin.confirm')),
-              primary: true,
+              destructive: true,
               disabled: w.busy,
               onClick: () =>
                 void w.run(() => client.callOp(driveDocumentsTrash, { id: doc.id }), k('bin.done')).then((ok) => {

@@ -85,7 +85,7 @@ describe.skipIf(!url)('cash and allocation races on two connections (real Postgr
   }
 
   const cashOut = (c: Db, supplier: string, register: string): Promise<unknown> =>
-    c.query(`SELECT app.record_supplier_payment($1, 'cash', 60000, '2025-02-01', '{}'::jsonb, $2)`, [supplier, register]);
+    c.query(`SELECT app.record_supplier_payment_once(gen_random_uuid(), $1, 'cash', 60000, '2025-02-01', '{}'::jsonb, $2, '[]'::jsonb)`, [supplier, register]);
   const toBank = (c: Db, register: string): Promise<unknown> =>
     c.query(`SELECT app.post_cash_movement($1, 'to_bank', 60000, '2025-02-01')`, [register]);
 

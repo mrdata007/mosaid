@@ -4,7 +4,7 @@
 import { z } from 'zod';
 import { defineOp } from '../op.js';
 import { SetDraftAllocation } from './draft-allocation.js';
-import { Decimal, GroupKey, Id, IdAnswer, listPage, listQuery, Ok, PhotoPath, PositiveQty, Timestamp } from './common.js';
+import { Decimal, Expected, GroupKey, Id, IdAnswer, listPage, listQuery, Ok, PhotoPath, PositiveQty, Revised, SavedDraft, Timestamp, WithRevision } from './common.js';
 import { ActivityState, IsoDate } from './sales.js';
 
 /** Search as customers.list (0721): 'all' = name, legal name, city, ICE or phone; accents and case ignored. */
@@ -103,8 +103,9 @@ export const purchaseOrdersList = defineOp({
  */
 export const purchaseOrdersGet = defineOp({
   name: 'purchase_orders.get',
-  input: z.strictObject({ purchaseOrderId: Id }),
+  input: z.strictObject({ purchaseOrderId: Id, ...WithRevision }),
   output: PurchaseOrderRow.extend({
+    ...Revised,
     note: z.string().nullable(),
     projectId: Id.nullable().optional(),
     createdByName: z.string().nullable(),
@@ -348,8 +349,9 @@ export const receiptsList = defineOp({
 });
 export const receiptsGet = defineOp({
   name: 'receipts.get',
-  input: z.strictObject({ receiptId: Id }),
+  input: z.strictObject({ receiptId: Id, ...WithRevision }),
   output: ReceiptRow.extend({
+    ...Revised,
     locationId: Id.nullable(),
     lines: z.array(
       z.strictObject({
@@ -432,8 +434,9 @@ export const purchaseOrdersUpdate = defineOp({
     lines: z.array(PoLine).max(200),
     expectedDate: IsoDate.nullable().default(null),
     supplierRef: SupplierRef.nullable().optional(),
+    ...Expected,
   }),
-  output: Ok,
+  output: SavedDraft,
 });
 /**
  * purchases.manage. Sets (null clears) the supplier's reference of a draft or sent order (it often
@@ -452,7 +455,7 @@ export const purchaseOrdersSetSupplierRef = defineOp({
  */
 export const purchaseOrdersSend = defineOp({
   name: 'purchase_orders.send',
-  input: z.strictObject({ clientEventId: Id, purchaseOrderId: Id }),
+  input: z.strictObject({ clientEventId: Id, purchaseOrderId: Id, ...Expected }),
   output: z.strictObject({ number: z.number().int() }),
 });
 /** purchases.manage. draft / sent -> cancelled (posted receipts stay). Otherwise invalid_transition. */
@@ -537,8 +540,9 @@ export const receiptsUpdate = defineOp({
       .max(200)
       .nullable()
       .default(null),
+    ...Expected,
   }),
-  output: Ok,
+  output: SavedDraft,
 });
 /**
  * purchases.post (no PIN since the 2026-12-04 PIN reduction). draft -> posted: numbered, one receipt movement per line.
@@ -548,7 +552,7 @@ export const receiptsUpdate = defineOp({
  */
 export const receiptsPost = defineOp({
   name: 'receipts.post',
-  input: z.strictObject({ clientEventId: Id, receiptId: Id, confirmOver: z.boolean().default(false) }),
+  input: z.strictObject({ clientEventId: Id, receiptId: Id, confirmOver: z.boolean().default(false), ...Expected }),
   output: z.strictObject({ number: z.number().int() }),
 });
 /**

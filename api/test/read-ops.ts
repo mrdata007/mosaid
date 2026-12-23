@@ -35,6 +35,7 @@ export const READ_OPS = new Set([
   // 0242 (expenses)
   'expenses.list',
   'expenses.get',
+  'expenses.categories',
   // 0224 (internal, MCP read tools only)
   'connectors.produced_items',
   'people.list',
@@ -91,8 +92,12 @@ export const READ_OPS = new Set([
   'account.get',
   // 0106
   'company.legal_get',
+  // 1591 (S5)
+  'company.preview_legal',
   // 1086
   'company.owner_transfer_get',
+  // 2026-12-22 (first invoice number)
+  'company.invoice_numbering',
   // 0728 (W3-A5)
   'company.cost_basis_switch_preview',
   'company.cost_basis_switch_get',
@@ -170,11 +175,15 @@ export const READ_OPS = new Set([
   'documents.legal',
   'documents.legal_purchase',
   'documents.tender_bordereau', // MP1b (0103)
+  'documents.letterhead', // 1605 (internal, PDF routes)
   'documents.bank_deposit_pdf', // W4-7b (remittance slip PDF)
   // Comptabilité reads
   'payments.list',
   'supplier_payments.list',
   'payments.get',
+  // 1601: customer refunds
+  'customer_refunds.options',
+  'customer_refunds.list',
   // 1300: proposed customer payments
   'payments.proposals',
   'payments.proposal_get',
@@ -184,6 +193,7 @@ export const READ_OPS = new Set([
   'receivables.aging',
   'payables.aging',
   'vat.summary',
+  'vat.recoverable_expenses',
   'cash.registers',
   // Achats reads
   'suppliers.list',
@@ -451,7 +461,7 @@ export const READ_OPS = new Set([
   'bank_statements.list', 'bank_statements.lines', 'bank_statements.proposals',
   'bank_statements.accounts', 'bank_statements.matches',
   // Onboarding
-  'onboarding.status', 'company.onboarding_get', 'company.industry_get',
+  'onboarding.status', 'company.onboarding_get', 'company.letterhead_get', 'company.industry_get',
   // 0329: the saved Art. 193 flag of a money write
   'payments.write_warning',
   // 0706-0710: Finance agent V1 reads (per-reader projections, never raw facts)

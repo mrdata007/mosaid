@@ -4,7 +4,9 @@ import {
   companyCostBasisSwitchLines,
   companyCostBasisSwitchPreview,
   companyAckInvoicingNotice,
+  companyInvoiceNumbering,
   companyLegalGet,
+  companyPreviewLegal,
   companySetLegalDetails,
   companySetInvoiceNumberFormat,
   companySetInvoiceStartNumber,
@@ -14,6 +16,7 @@ import {
   companySetCashForecast,
   companySetCustomerPortal,
   companySetLockConfirmedOrders,
+  companySetPricesIncludeVat,
   companySetCostBasis,
   companySwitchCostBasis,
   meCompany,
@@ -68,7 +71,7 @@ export const CORE_ENTRIES = [
   }),
   registerOp(meCompany, {
     sql: `SELECT c.id::text AS id, c.name, c.invoicing_live, c.lock_confirmed_orders, app.company_prices_include_vat() AS prices_include_vat,
-                 c.invoice_number_format, app.is_owner() AS is_owner, c.construction_pack,
+                 c.invoice_number_format, app.is_owner() AS is_owner, app.is_sole_checker() AS sole_checker, c.construction_pack,
                  app.recovery_numbering_notice() AS recovery_numbering_notice,
                  app.payroll_enabled() AS payroll_enabled, app.payroll_in_plan() AS payroll_available,
                  app.cash_forecast_enabled() AS cash_forecast,
@@ -90,6 +93,7 @@ export const CORE_ENTRIES = [
         lockConfirmedOrders: r.lock_confirmed_orders === true,
         invoiceNumberFormat: String(r.invoice_number_format),
         isOwner: r.is_owner === true,
+        soleChecker: r.sole_checker === true,
         constructionPack: r.construction_pack === true,
         payrollEnabled: r.payroll_enabled === true,
         payrollAvailable: r.payroll_available === true,
@@ -108,6 +112,12 @@ export const CORE_ENTRIES = [
   }),
   registerOp(companySetLockConfirmedOrders, {
     sql: `SELECT app.set_company_lock_confirmed_orders($1) AS done`,
+    params: (i) => [i.on],
+    guard: { permission: 'company.edit' },
+    map: ok,
+  }),
+  registerOp(companySetPricesIncludeVat, {
+    sql: `SELECT app.set_company_prices_include_vat($1) AS done`,
     params: (i) => [i.on],
     guard: { permission: 'company.edit' },
     map: ok,
@@ -177,6 +187,53 @@ export const CORE_ENTRIES = [
     params: (i) => [i.year, i.nextNumber, i.kind ?? 'invoice'],
     guard: 'owner',
     map: (rows) => rows[0]?.res as never,
+  }),
+  // 2026-12-22: where the invoice series stands for a year, read before the op above. The rows are those the op above
+  // reads (posted openings of the year with their own reference, at most 9 digits). One difference: the op above takes
+  // the last digits of the reference, so "0450/2026" reads 2026 there. Here a year written last (2026 or 26) or stuck
+  // in front of the number is skipped. The counter is read with numbering.view only (its RLS): no row would look like 1.
+  registerOp(companyInvoiceNumbering, {
+    sql: `WITH g AS MATERIALIZED (SELECT app.require_permission('sales.view') AS ok),
+          y AS MATERIALIZED (
+            SELECT g.ok IS NULL AS checked, coalesce($1::int, extract(year FROM app.today())::int) AS year FROM g
+          ),
+          refs AS (
+            SELECT i.opening_ref AS ref, y.year::text AS yyyy, right(y.year::text, 2) AS yy,
+                   substring(i.opening_ref FROM '([0-9]+)$') AS last_digits,
+                   substring(i.opening_ref FROM '([0-9]+)[^0-9]+[0-9]+$') AS digits_before
+              FROM y
+              JOIN public.invoices i
+                ON i.company_id = app.current_company_id() AND i.kind = 'opening' AND i.status = 'posted'
+               AND i.opening_ref ~ '[0-9]$' AND extract(year FROM i.invoice_date)::int = y.year
+          ),
+          digits AS (
+            SELECT r.ref,
+                   CASE WHEN r.last_digits IN (r.yyyy, r.yy) AND r.digits_before NOT IN (r.yyyy, r.yy) THEN r.digits_before
+                        WHEN length(r.last_digits) > 5 AND left(r.last_digits, 4) = r.yyyy THEN substr(r.last_digits, 5)
+                        ELSE r.last_digits END AS n
+              FROM refs r
+          ),
+          numbered AS (
+            SELECT d.ref, CASE WHEN length(d.n) <= 9 THEN d.n::int END AS number FROM digits d
+          )
+          SELECT y.checked, y.year,
+                 EXISTS (SELECT 1 FROM public.invoices i
+                          WHERE i.company_id = app.current_company_id() AND i.kind = 'invoice' AND i.number IS NOT NULL) AS started,
+                 CASE WHEN app.has_permission('numbering.view')
+                      THEN coalesce((SELECT dc.last_number FROM public.document_counters dc
+                                      WHERE dc.company_id = app.current_company_id() AND dc.doc_type = 'sales_invoice'
+                                        AND dc.year = y.year), 0) + 1 END AS next_number,
+                 (SELECT json_build_object('ref', n.ref, 'number', n.number)
+                    FROM numbered n WHERE n.number >= 1 ORDER BY n.number DESC, n.ref DESC LIMIT 1) AS highest_imported
+            FROM y`,
+    params: (i) => [i.year ?? null],
+    guard: { permission: 'sales.view' },
+    map: (rows) => ({
+      year: Number(rows[0]?.year),
+      started: rows[0]?.started === true,
+      nextNumber: rows[0]?.next_number == null ? null : Number(rows[0].next_number),
+      highestImported: (rows[0]?.highest_imported ?? null) as never,
+    }),
   }),
   // 0727: the owner's answer to "Votre société récupère-t-elle la TVA sur ses achats ?" (owner only in the
   // database, fresh PIN in the contract, replay-safe), basis_locked once a stock movement exists.
@@ -306,6 +363,13 @@ export const CORE_ENTRIES = [
     },
   }),
   // 0424: the locked modules with records, and the caller's codes there (read-only entry of the web).
+  // S5: in-app Aperçu letterhead & partner legal details, matching the server PDF (1591).
+  registerOp(companyPreviewLegal, {
+    sql: `SELECT app.company_preview_legal($1, $2, $3) AS v`,
+    params: (i) => [i.kind, i.partnerId, i.invoiceId],
+    guard: { anyOf: ['sales.view', 'purchases.view'] },
+    map: (rows) => rows[0]?.v as never,
+  }),
   registerOp(planLegacy, {
     sql: `SELECT m.module, m.codes FROM app.plan_legacy_modules() m`,
     params: () => [],

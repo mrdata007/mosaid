@@ -11,6 +11,7 @@ import '../../i18n/ns/employes';
 import './pay.css';
 import {
   meCompany,
+  moroccoDay,
   payrollEmployeeProfile,
   payrollPayFactsSet,
   payrollPayTermsSet,
@@ -53,10 +54,10 @@ const DOT_THOUSANDS = /\.\d{3}(?!\d)/;
 /** The sealed RIB as the screen shows it: its last four digits only. */
 export const ribMask = (last4: string): string => `•••• ${last4}`;
 
-/** First day of the month of a local calendar day ("2026-11-30" -> "2026-11-01"). */
+/** First day of the month of a calendar day ("2026-11-30" -> "2026-11-01"). */
 export const monthOf = (day: string): string => `${day.slice(0, 7)}-01`;
-export const todayIso = (now = new Date()): string =>
-  `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+/** Today in Morocco, YYYY-MM-DD. */
+export const todayIso = moroccoDay;
 
 /** The row in effect on `day` (rows come newest first), or null before the first one. */
 export function rowInEffect<R extends { validFrom: string }>(rows: readonly R[], day: string): R | null {

@@ -33,13 +33,20 @@ html[data-customer] :is([data-bureau="books"], [data-bureau="bank-review"]) {
   }
   .o-field__input, select {
     min-block-size: var(--bureau-hit);
-    border-radius: var(--mo-r-md);
     border: var(--o-hairline) solid var(--o-color-border-strong);
     font: var(--mo-weight-medium) var(--mo-text-md)/1.4 var(--mo-font-ui);
     color: var(--mo-text);
+    min-inline-size: 0;
+  }
+  .o-field__input:not(select) {
+    border-radius: var(--mo-r-md);
     background-color: var(--bureau-card);
     padding-inline: var(--mo-s-3);
-    min-inline-size: 0;
+  }
+  select {
+    border-radius: var(--mo-dd-radius);
+    border-color: var(--mo-dd-border);
+    background-color: var(--mo-dd-bg);
   }
   .o-date__btn {
     flex: 0 0 var(--bureau-hit);
@@ -179,9 +186,6 @@ html[data-customer] :is([data-bureau="books"], [data-bureau="bank-review"]) {
   }
   .mo-od [role="status"] strong { font-size: var(--bureau-section); color: var(--bureau-link); }
   .mo-od-actions {
-    position: sticky;
-    inset-block-end: 0;
-    z-index: 1;
     margin-block: 0;
     padding: var(--mo-s-4);
     background: var(--bureau-card);
@@ -277,7 +281,6 @@ html[data-customer] :is([data-bureau="books"], [data-bureau="bank-review"]) {
     &[data-report="journal-cgnc"] .mo-books-grid td:nth-child(n+3) { grid-column: 1 / -1; }
     &[data-report="journal-cgnc"] .mo-books-grid td::before { display: none; }
     .mo-books-grid .o-list tr[data-total] { background: var(--bureau-wash); }
-    .mo-od-actions { padding-inline-end: calc(var(--mo-s-11) + var(--mo-s-3)); }
     .mo-od .mo-od-line { grid-template-columns: repeat(2, minmax(0, 1fr)); }
     .mo-od .mo-od-line > :first-of-type:not(.o-btn), .mo-od .mo-od-line > div { grid-column: 1 / -1; }
     .mo-book-create { inline-size: 100%; }

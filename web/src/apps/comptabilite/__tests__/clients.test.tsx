@@ -6,10 +6,11 @@ import { demoInvoice } from '../../ventes/factures.fixtures';
 import { demoOrder } from '../../ventes/commandes.fixtures';
 import { invoiceTotals } from '../../ventes/factures.form';
 import { invoicesList, mePermissions, paymentsAllocate, paymentsList, paymentsRecord, paymentsReleaseAllocation, paymentsSetStatus, supplierPaymentsList } from '@erp/contract';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { oldMoroccoZoneData } from '../../../../../contract/test/old-zone-data';
 import { ApiFailure } from '../../../api/errors';
 import { createQueryClient } from '../../../api/query';
 import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
@@ -24,7 +25,7 @@ import { companyServer } from '../../fixtures';
 import { ordersServer, ordersState } from '../../ventes/commandes.fixtures';
 import { FORM_INVOICES, invoicingServer } from '../../ventes/factures.fixtures';
 import { salesServer } from '../../ventes/fixtures';
-import { dueCell } from '../clients';
+import { dueCell, PAIEMENT_FORM, PAIEMENT_FOURNISSEUR_FORM } from '../clients';
 import { comptaServer, ledgerInvoiceId, paymentId } from '../fixtures';
 import { liveAllocations, MoneyEvent, openInvoicesOf, recordInput, refusalOf, statusMoves, todayIso } from '../money';
 import { checkAllocations, newPaymentInput } from '../payment.new';
@@ -76,7 +77,7 @@ describe('money rules', () => {
       e.afterFailure(kept);
       expect(e.current).toBe('ev-1');
     }
-    for (const renew of ['over_allocated', 'partner_mismatch', 'invalid_transition', 'invalid_date', 'invalid_amount', 'not_found', 'forbidden', 'invalid_input'] as const) {
+    for (const renew of ['over_allocated', 'partner_mismatch', 'invalid_transition', 'invalid_date', 'invalid_amount', 'not_found', 'forbidden', 'invalid_input', 'period_locked', 'year_closed'] as const) {
       const before = e.current;
       e.afterFailure(renew);
       expect(e.current).not.toBe(before);
@@ -101,6 +102,8 @@ describe('money rules', () => {
     expect(refusalOf(new ApiFailure(500, 'internal'))).toBe('network');
     expect(refusalOf(new ApiFailure(401, 'pin_required'))).toBe('pin');
     expect(refusalOf(new ApiFailure(400, 'over_allocated'))).toBe('over_allocated');
+    expect(refusalOf(new ApiFailure(409, 'period_locked'))).toBe('period_locked');
+    expect(refusalOf(new ApiFailure(409, 'year_closed'))).toBe('year_closed');
     expect(refusalOf(new ApiFailure(403, 'forbidden_role'))).toBe('forbidden');
     expect(refusalOf(new ApiFailure(400, 'value_changed'))).toBe('other');
   });
@@ -327,6 +330,25 @@ describe('payments (C-15)', () => {
     expect(await screen.findByRole('button', { name: 'Marquer comme rejeté' })).toBeInTheDocument();
   });
 
+  it('the big button is the next step: Déposé on a recorded cheque, none on a cashed payment (never Rejeté or Annuler)', async () => {
+    renderAt(`/a/comptabilite/paiements/${paymentId(10)}`);
+    expect(await screen.findByRole('button', { name: 'Marquer comme déposé' })).toHaveClass('o-btn--primary');
+    expect(screen.getByRole('button', { name: 'Marquer comme encaissé' })).not.toHaveClass('o-btn--primary');
+    cleanup();
+    renderAt(`/a/comptabilite/paiements/${paymentId(11)}`);
+    expect(await screen.findByRole('button', { name: 'Annuler le paiement' })).not.toHaveClass('o-btn--primary');
+    expect(document.querySelector('.o-statusbar__buttons .o-btn--primary')).toBeNull();
+  });
+
+  it('the next step depends on the direction: money in is deposited first, our own cheque is cashed', () => {
+    const main = (form: typeof PAIEMENT_FORM, status: string) => form.actions!({ method: 'cheque', status, amountCentimes: 100, allocatedCentimes: 100 } as never, undefined as never).filter((a) => a.primary).map((a) => a.id);
+    expect(main(PAIEMENT_FORM, 'recorded')).toEqual(['status-deposited']);
+    expect(main(PAIEMENT_FORM, 'deposited')).toEqual(['status-cleared']);
+    expect(main(PAIEMENT_FOURNISSEUR_FORM, 'recorded')).toEqual(['status-cleared']);
+    expect(main(PAIEMENT_FOURNISSEUR_FORM, 'deposited')).toEqual(['status-cleared']);
+    expect(main(PAIEMENT_FOURNISSEUR_FORM, 'cleared')).toEqual([]);
+  });
+
   it('a 2xx with a broken body (bad_answer): the retry sends the SAME event id', async () => {
     const broken = { op: paymentsSetStatus, answer: () => ({ status: 200, body: { data: { nope: true } } }) };
     const { user, calls } = renderAt(`/a/comptabilite/paiements/${paymentId(10)}`, { first: [broken] });
@@ -397,6 +419,59 @@ describe('invoice form: payments (C-11)', () => {
     expect(new Set(sent.map((s) => s.clientEventId)).size).toBe(1);
     expect(sent[0]).toMatchObject({ method: 'transfer', amountCentimes: 480_000, allocations: [{ documentId: ledgerInvoiceId(4), amountCentimes: 480_000 }] });
     expect(compta.invoices.get(ledgerInvoiceId(4))!.paymentState).toBe('paid');
+  });
+
+  it('at 23:30 on a device that still puts Morocco at UTC+1, the payment is dated today (tomorrow was refused: 400 invalid_date)', async () => {
+    const restore = oldMoroccoZoneData();
+    vi.useFakeTimers({ toFake: ['Date'], now: new Date('2026-11-18T23:30:00Z') });
+    try {
+      const { user, calls } = renderAt(`/a/comptabilite/factures/${ledgerInvoiceId(4)}`);
+      await user.click(await screen.findByRole('button', { name: 'Enregistrer un paiement' }));
+      const dialog = screen.getByRole('dialog', { name: 'Enregistrer un paiement' });
+      await user.click(within(dialog).getByRole('button', { name: 'Enregistrer le paiement' }));
+      await waitFor(() => expect(calls('payments.record')).toHaveLength(1));
+      expect(calls('payments.record')[0]!.input).toMatchObject({ paidOn: '2026-11-18' });
+    } finally {
+      vi.useRealTimers();
+      restore();
+    }
+  });
+
+  it.each([
+    { code: 'period_locked', says: /Ce mois est verrouillé : choisissez une date dans un mois ouvert/ },
+    { code: 'year_closed', says: /Cet exercice est clôturé : choisissez une date dans un exercice ouvert/ },
+  ] as const)('dated in a closed month or year ($code): the reason is said, no "Réessayer", and the next try has a new event id', async ({ code, says }) => {
+    const { user, calls } = renderAt(`/a/comptabilite/factures/${ledgerInvoiceId(4)}`, { first: [failure(paymentsRecord, 409, code)] });
+    await user.click(await screen.findByRole('button', { name: 'Enregistrer un paiement' }));
+    const dialog = screen.getByRole('dialog', { name: 'Enregistrer un paiement' });
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer le paiement' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent(says);
+    expect(within(dialog).queryByRole('button', { name: 'Réessayer' })).toBeNull();
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer le paiement' }));
+    await waitFor(() => expect(calls('payments.record')).toHaveLength(2));
+    const ids = calls('payments.record').map((c) => (c.input as { clientEventId: string }).clientEventId);
+    expect(ids[1]).not.toBe(ids[0]);
+  });
+
+  // Live test 2026-12-22: 31/11/2026 typed, then "Enregistrer le paiement": stored as of today, said only as "Paiement
+  // enregistré". The date decides the VAT month.
+  it('a mistyped date stops the payment, with the cursor in the box; corrected, it is recorded with that date', async () => {
+    const { user, calls } = renderAt(`/a/comptabilite/factures/${ledgerInvoiceId(4)}`);
+    await user.click(await screen.findByRole('button', { name: 'Enregistrer un paiement' }));
+    const dialog = screen.getByRole('dialog', { name: 'Enregistrer un paiement' });
+    const day = within(dialog).getByRole('textbox', { name: 'Date de paiement' });
+    await user.clear(day);
+    await user.type(day, '31/11/2026');
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer le paiement' }));
+    expect(calls('payments.record').map((c) => c.input)).toEqual([]);
+    expect(day).toHaveFocus();
+    expect(day).toHaveValue('31/11/2026');
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('Date invalide (jj/mm/aaaa)');
+    await user.clear(day);
+    await user.type(day, '30/11/2026');
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer le paiement' }));
+    await waitFor(() => expect(calls('payments.record')).toHaveLength(1));
+    expect(calls('payments.record')[0]!.input).toMatchObject({ paidOn: '2026-11-30' });
   });
 
   it('FIN-01: more than the amount due (99 999 typed on 4 800 due): the excess is said, nothing sent until confirmed', async () => {

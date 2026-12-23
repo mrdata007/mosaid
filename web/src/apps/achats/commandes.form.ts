@@ -23,6 +23,7 @@ import {
   type OpOutput,
 } from '@erp/contract';
 import type { ApiClient } from '../../api/client';
+import { expectedOf, found, saveDraft } from '../../api/draft-revision';
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import { shareRecord } from '../../views/form/share-record';
@@ -33,7 +34,7 @@ import { purchasePicker } from '../PurchaseQuickCreate';
 import { itemPickSource } from '../items-pick';
 import { withEvent } from './events';
 import { suppliers } from '../comptabilite/fournisseurs';
-import { useSalesVatLineOptions, useSalesVatOptions, useUnitOptions } from '../ventes/devis.form';
+import { usePriceBasisLabel, useSalesVatLineOptions, useSalesVatOptions, useUnitOptions } from '../ventes/devis.form';
 import { BILL_PATH, listWith, NEEDS, recordPath } from '../ventes/links';
 import type { LabelKey } from '../registry';
 import { BILLING_STATUS, poNumber, RECEIPT_STATUS } from './commandes.list';
@@ -72,6 +73,7 @@ export interface PoLineDraft {
 }
 
 export interface PoDraft {
+  pricesIncludeVat?: boolean;
   /** Made when a new order opens: keys its purchase_orders.create event id (one order per new form). */
   seed: string;
   supplier: Option | null;
@@ -86,6 +88,7 @@ const newKey = () => `po-new-${++seq}`;
 export function poDraft(rec: PurchaseOrder | null, seed: () => string = () => crypto.randomUUID()): PoDraft {
   if (!rec) return { seed: seed(), supplier: null, supplierRef: '', expectedDate: null, lines: [] };
   return {
+    pricesIncludeVat: rec.pricesIncludeVat,
     seed: rec.id,
     supplier: { value: rec.supplierId, label: rec.supplierName },
     supplierRef: rec.supplierRef ?? '',
@@ -203,8 +206,8 @@ export async function savePo(client: ApiClient, d: PoDraft, rec: PurchaseOrder |
       throw e;
     }
   }
-  const content = JSON.stringify({ lines, expectedDate: d.expectedDate, supplierRef });
-  await withEvent(`update:${rec.id}:${content}`, (clientEventId) => client.callOp(purchaseOrdersUpdate, { clientEventId, purchaseOrderId: rec.id, lines, expectedDate: d.expectedDate, supplierRef }));
+  await saveDraft(rec, async () => found(await client.callOp(purchaseOrdersGet, { purchaseOrderId: rec.id, withRevision: true })),
+    () => ({ purchaseOrderId: rec.id, lines, expectedDate: d.expectedDate, supplierRef }), (input) => client.callOp(purchaseOrdersUpdate, input));
   return rec.id;
 }
 
@@ -231,7 +234,7 @@ export const sendAction = (primary: boolean) =>
     reloadOnDecided: true,
     doneKey: k('confirmed'),
     errorKeys: { empty_document: k('errors.empty_document'), invalid_event: k('errors.invalid_event'), vat_rate_retired: k('errors.vat_rate_retired') },
-    run: (c, r) => withEvent(`send:${r.id}`, (clientEventId) => c.callOp(purchaseOrdersSend, { clientEventId, purchaseOrderId: r.id })),
+    run: (c, r) => withEvent(`send:${r.id}`, (clientEventId) => c.callOp(purchaseOrdersSend, { clientEventId, purchaseOrderId: r.id, ...expectedOf(r) })),
   });
 
 export const cancelAction = act('cancel', {
@@ -247,7 +250,7 @@ export const cancelAction = act('cancel', {
 export const closeAction = act('lock', {
   needs: MANAGE,
   reloadOn: ['invalid_transition'],
-  confirm: { titleKey: k('lockConfirm.title'), bodyKey: k('lockConfirm.body'), confirmKey: k('lockConfirm.confirm'), backKey: k('cancelConfirm.back') },
+  confirm: { titleKey: k('lockConfirm.title'), bodyKey: k('lockConfirm.body'), confirmKey: k('lockConfirm.confirm'), backKey: k('cancelConfirm.back'), danger: true },
   doneKey: k('locked'),
   run: (c, r) => c.callOp(purchaseOrdersClose, { purchaseOrderId: r.id }),
 });
@@ -336,7 +339,7 @@ export const PO_FORM: FormDef<PurchaseOrder, PoDraft, PoLineDraft> = {
   refresh: 'document',
   editNeeds: MANAGE,
   useRecord(id) {
-    const q = useOp(purchaseOrdersGet, { purchaseOrderId: id ?? NO_ID }, { enabled: id !== null });
+    const q = useOp(purchaseOrdersGet, { purchaseOrderId: id ?? NO_ID, withRevision: true }, { enabled: id !== null });
     return { data: q.data, isPending: q.isPending, error: q.error, refetch: () => void q.refetch() };
   },
   recordId: (r) => r.id,
@@ -456,7 +459,7 @@ export const PO_FORM: FormDef<PurchaseOrder, PoDraft, PoLineDraft> = {
       { id: 'received', labelKey: k('line.received'), widget: 'number', width: 70, get: (l) => (l.received === null ? '' : qtyInput(l.received)), useDisplay: receivedText, useMark: overText },
       { id: 'billed', labelKey: k('line.billed'), widget: 'number', width: 70, get: (l) => (l.billed === null ? '' : qtyInput(l.billed)) },
       { id: 'unit', labelKey: k('line.unit'), widget: 'selection', width: 80, get: (l) => l.unitId, set: (l, v) => edited(l, { unitId: (v as string | null) ?? null }), useOptions: useUnitOptions },
-      { id: 'price', labelKey: k('line.price'), widget: 'money', nonnegativePrice: true, width: 110, get: (l) => l.price, set: (l, v) => edited(l, { price: String(v) }) },
+      { id: 'price', labelKey: k('line.price'), widget: 'money', nonnegativePrice: true, width: 110, useHeaderSuffix: usePriceBasisLabel, get: (l) => l.price, set: (l, v) => edited(l, { price: String(v) }) },
       { id: 'vat', labelKey: k('line.taxes'), widget: 'selection', width: 110, get: (l) => l.vatRateBp, set: (l, v) => edited(l, { vatRateBp: (v as string | null) ?? null }),
         // VAT 2026: a purchase order / price request is dated today: only 0 / 10 / 20 % (a saved line keeps its rate)
         useOptions: useSalesVatOptions, useLineOptions: useSalesVatLineOptions },
@@ -471,6 +474,8 @@ export const PO_FORM: FormDef<PurchaseOrder, PoDraft, PoLineDraft> = {
     number: (r) => r.displayNumber,
     mark: (r) => (r.status === 'draft' ? 'draft' : r.status === 'cancelled' ? 'cancelled' : null),
     customer: (r) => r.supplierName,
+    partnerId: (r) => r.supplierId,
+    pricesIncludeVat: (r) => r.pricesIncludeVat,
     dates: (r) => [
       { labelKey: k('fields.orderDate'), date: r.orderDate },
       { labelKey: k('fields.expectedDate'), date: r.expectedDate },

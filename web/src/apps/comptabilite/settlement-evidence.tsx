@@ -1,4 +1,5 @@
 import type { OpInput, paymentsAllocate } from '@erp/contract';
+import { useId } from 'react';
 import { parseMoney } from '../../views/form/parse';
 
 type Evidence = NonNullable<OpInput<typeof paymentsAllocate>['fiscal']>;
@@ -33,31 +34,38 @@ export function SettlementEvidence({
   disabled: boolean;
   text: (key: string) => string;
 }) {
+  const id = useId();
   return (
     <details>
       <summary>{text('title')}</summary>
       <fieldset disabled={disabled}>
-        <label>
+        <label htmlFor={`${id}-gross`}>
           {text('gross')}
           <input
+            id={`${id}-gross`}
+            aria-label={text('gross')}
             className="o-field__input"
             inputMode="decimal"
             value={value.gross ?? ''}
             onChange={(e) => change({ ...value, gross: e.target.value })}
           />
         </label>
-        <label>
+        <label htmlFor={`${id}-certificate`}>
           {text('certificate')}
           <input
+            id={`${id}-certificate`}
+            aria-label={text('certificate')}
             className="o-field__input"
             maxLength={180}
             value={value.certificate ?? ''}
             onChange={(e) => change({ ...value, certificate: e.target.value })}
           />
         </label>
-        <label>
+        <label htmlFor={`${id}-exception`}>
           {text('exception')}
           <select
+            id={`${id}-exception`}
+            aria-label={text('exception')}
             className="o-field__input"
             value={value.exception ?? ''}
             onChange={(e) => change({ ...value, exception: e.target.value as Evidence['cashException'] })}
@@ -71,9 +79,11 @@ export function SettlementEvidence({
           </select>
         </label>
         {value.exception && (
-          <label>
+          <label htmlFor={`${id}-reference`}>
             {text('reference')}
             <input
+              id={`${id}-reference`}
+              aria-label={text('reference')}
               className="o-field__input"
               maxLength={250}
               value={value.reference ?? ''}
@@ -82,8 +92,9 @@ export function SettlementEvidence({
           </label>
         )}
         {value.exception === 'RAW_AGRI' && (
-          <label>
+          <label htmlFor={`${id}-traders`}>
             <input
+              id={`${id}-traders`}
               type="checkbox"
               checked={!!value.betweenTraders}
               onChange={(e) => change({ ...value, betweenTraders: e.target.checked })}

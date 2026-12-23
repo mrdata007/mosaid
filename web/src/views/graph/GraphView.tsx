@@ -39,6 +39,7 @@ import { MeasuresMenu } from '../pivot/PivotView';
 import { showStubs } from '../replica';
 import { Empty, ErrorState, Loading } from '../states/states';
 import { ViewControlPanel } from '../ViewControlPanel';
+import { sliceColours } from './slices';
 import '../pivot/pivot.css';
 import './graph.css';
 
@@ -109,6 +110,13 @@ function GraphScreen({ def }: { def: AggregateViewDef }) {
   const max = values.reduce((n, v) => Math.max(n, Math.abs(v)), 1);
   const amount = (v: number) => measure === 'count' ? <bdi>{v}</bdi> : <Money centimes={v} />;
   const dataKey = JSON.stringify([labels, values, mode, stacked, measure, dim]);
+  // the canvas keeps the colours it was drawn with: drawn again when the theme changes
+  const [theme, setTheme] = useState(() => document.documentElement.dataset.theme);
+  useEffect(() => {
+    const observer = new MutationObserver(() => setTheme(document.documentElement.dataset.theme));
+    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
+    return () => observer.disconnect();
+  }, []);
 
   useEffect(() => {
     const el = canvas.current;
@@ -117,9 +125,14 @@ function GraphScreen({ def }: { def: AggregateViewDef }) {
     const grid = cssVar(el, '--o-color-chart-grid');
     const text = cssVar(el, '--o-color-text');
     const font = { family: cssVar(el, '--o-font') };
+    // a pie has a colour per slice (the legend names them), with a hairline of the page between two
+    const paint =
+      mode === 'pie'
+        ? { backgroundColor: sliceColours(values.length, (name) => cssVar(el, name)), borderColor: cssVar(el, '--o-color-surface'), borderWidth: values.length > 200 ? 0 : 1 }
+        : { backgroundColor: color, borderColor: color };
     const config: ChartConfiguration = {
       type: mode,
-      data: { labels, datasets: [{ label: measureLabel, data: values, backgroundColor: color, borderColor: color }] },
+      data: { labels, datasets: [{ label: measureLabel, data: values, ...paint }] },
       options: {
         responsive: true,
         maintainAspectRatio: false,
@@ -139,9 +152,9 @@ function GraphScreen({ def }: { def: AggregateViewDef }) {
     };
     const chart = new Chart(el, config);
     return () => chart.destroy();
-    // the chart is rebuilt when what it shows changes (dataKey), not on every render
+    // the chart is rebuilt when what it shows changes (dataKey) or the theme does, not on every render
     // oxlint-disable-next-line react-hooks/exhaustive-deps
-  }, [dataKey]);
+  }, [dataKey, theme]);
 
   let body;
   // stub: the chart area stays blank (no op, no number)
@@ -166,9 +179,9 @@ function GraphScreen({ def }: { def: AggregateViewDef }) {
       <figcaption>{measureLabel}</figcaption>
       <ul>
         {values.map((v, i) => (
-          <li key={i}>
+          <li key={i} style={{ '--share': v / max } as React.CSSProperties}>
             <bdi>{labels[i]}</bdi>
-            <span aria-hidden="true" style={{ '--bar': (v / max * 100) + '%', '--share': v / max } as React.CSSProperties} />
+            <span aria-hidden="true" style={{ '--bar': (v / max * 100) + '%' } as React.CSSProperties} />
             <strong>{amount(v)}</strong>
           </li>
         ))}

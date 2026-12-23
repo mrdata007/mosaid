@@ -16,6 +16,7 @@ import {
   purchaseOrdersKpis,
   purchaseOrdersList,
   purchaseOrdersRemaining,
+  purchaseOrdersGet,
   purchaseOrdersSend,
   purchaseOrdersSetSupplierRef,
   purchaseOrdersUpdate,
@@ -35,7 +36,11 @@ import { ApiFailure } from '../../../api/errors';
 import { createQueryClient } from '../../../api/query';
 import { failure, fixture, fixtureTransport, type FixtureEntry, type RouteFixtures } from '../../../api/transport';
 import { SessionGate } from '../../../auth/SessionGate';
-import '../../../i18n';
+import { setLanguage } from '../../../i18n';
+import arAchats from '../../../i18n/ar/achats.json';
+import arViews from '../../../i18n/ar/views.json';
+import frAchats from '../../../i18n/fr/achats.json';
+import frViews from '../../../i18n/fr/views.json';
 import { appRoutes } from '../../../router';
 import { ShellConfigProvider, type ViewRenderers } from '../../../shell/context';
 import { FormView } from '../../../views/form/FormView';
@@ -102,6 +107,25 @@ describe('supplier mail actions', () => {
   const url = 'POST /v1/purchases/send-document';
   const prepared = url + '/prepare';
   const success = { status: 200, body: { outboxId: '00000000-0000-4000-8000-000000000555', recorded: true } };
+  it('a draft order changed since it was opened (1608): said in words, and the window does not send it a second time', async () => {
+    const revision = 'a'.repeat(64);
+    const r = po('draft');
+    const { user, calls } = renderAt('/a/achats/demandes/' + r.id, {
+      overrides: [fixture(purchaseOrdersGet, { ...r, revision })],
+      routes: {
+        [prepared]: { status: 200, body: { id: r.id, kind: 'rfq', displayNumber: null, supplierName: r.supplierName, supplierId: r.supplierId, supplierEmail: 'supplier@example.test', companyName: 'TEST', companyEmail: 'buyer@example.test', lastSentAt: null, canSave: true } },
+        [url]: { status: 409, body: { code: 'draft_changed' } },
+      },
+    });
+    await user.click(await screen.findByRole('button', { name: 'Envoyer par e-mail' }, { timeout: 10_000 }));
+    await screen.findByLabelText('E-mail du fournisseur');
+    await user.click(screen.getByRole('button', { name: 'Envoyer' }));
+    expect(await screen.findByText("Ce brouillon a changé depuis que vous l'avez ouvert : vérifiez la dernière version avant de recommencer.")).toBeInTheDocument();
+    expect(calls(url)[0]!.input).toMatchObject({ kind: 'rfq', id: r.id, expectedRevision: revision });
+    expect(screen.getByRole('button', { name: 'Envoyer' })).toBeDisabled();
+    expect(calls(url)).toHaveLength(1);
+  });
+
   for (const state of ['draft', 'late'] as const) {
     const rfq = state === 'draft';
     const path = '/a/achats/' + (rfq ? 'demandes/' : 'bons/') + FORM_POS[state];
@@ -619,10 +643,18 @@ describe('screens', () => {
     expect(screen.getByRole('link', { name: /Bon de commande/ })).toHaveAttribute('href', `/a/achats/bons/${FORM_POS.partial}`);
   });
 
+  it('a validated receipt has no big button: Annuler waits in the Actions menu', async () => {
+    const { user } = renderAt('/a/achats/receptions/00000000-0000-4000-8032-000000000001');
+    await user.click(await screen.findByRole('button', { name: 'Actions' }));
+    expect(screen.getByRole('menuitem', { name: 'Annuler' })).toBeInTheDocument();
+    expect(document.querySelector('.o-statusbar__buttons .o-btn--primary')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Annuler' })).toBeNull();
+  });
+
   it('the request form: Odoo columns, the older typed line read only with its note, totals from the server', async () => {
     renderAt(`/a/achats/demandes/${FORM_POS.draft}`);
     await screen.findByRole('textbox', { name: 'Prix unitaire 1' });
-    for (const h of ['Produit', 'Description', 'Quantité', 'Unité', 'Prix unitaire', 'TVA', 'Sous-total']) expect(screen.getByRole('columnheader', { name: h })).toBeInTheDocument();
+    for (const h of ['Produit', 'Description', 'Quantité', 'Unité', 'Prix unitaire HT', 'TVA', 'Sous-total']) expect(screen.getByRole('columnheader', { name: h })).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'Prix unitaire 1' })).toHaveValue('2000,00');
     expect(screen.queryByRole('textbox', { name: 'Prix unitaire 2' })).toBeNull();
     expect(screen.queryByRole('textbox', { name: 'Quantité 2' })).toBeNull();
@@ -645,6 +677,24 @@ describe('screens', () => {
       expect.objectContaining({ qty: 12, lineTotalCentimes: 288_000, vatCentimes: 48_000 }),
     ]);
     expect(sent.lines[0]).not.toHaveProperty('lineTotalCentimes');
+  });
+
+  it.each([
+    ['fr', frAchats, frViews, /^Une ligne utilise une unité que son produit n'a pas : choisissez une autre unité, ou ajoutez-la sur la fiche du produit/],
+    ['ar', arAchats, arViews, /^في أحد السطور وحدة غير مضافة إلى منتجه: اختر وحدة أخرى، أو أضفها في بطاقة المنتج/],
+  ] as const)('a unit the product does not have (%s): the reason, what was chosen stays', async (lang, achats, views, reason) => {
+    await setLanguage(lang);
+    try {
+      const { user, calls } = renderAt(`/a/achats/demandes/${FORM_POS.draft}`, { first: [failure(purchaseOrdersUpdate, 400, 'no_conversion')] });
+      const unit = () => screen.findByRole('combobox', { name: `${achats.form.line.unit} 1` });
+      await user.selectOptions(await unit(), DEMO_UNITS[1]!.id);
+      await user.click(screen.getByRole('button', { name: views.form.save }));
+      expect((await screen.findByRole('alert')).querySelector('.o-state__title')).toHaveTextContent(reason);
+      expect(calls(purchaseOrdersUpdate.name)).toHaveLength(1);
+      expect(await unit()).toHaveValue(DEMO_UNITS[1]!.id);
+    } finally {
+      await setLanguage('fr');
+    }
   });
 
   it('explains the direct new-supplier route to a buyer with read-only contacts', async () => {

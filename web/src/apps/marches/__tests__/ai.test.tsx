@@ -264,7 +264,7 @@ describe('IA tab of the tender', () => {
     expect(card).toHaveTextContent("L'IA conseille, c'est vous qui décidez.");
     expect(calls('tenders.decide_go')).toHaveLength(0);
     // the form's own Go button is still the only way to decide
-    expect(screen.getAllByRole('button', { name: 'Go' }).length).toBeGreaterThan(0);
+    expect(screen.getAllByRole('button', { name: "Répondre à l'appel d'offres" }).length).toBeGreaterThan(0);
     expect(calls('tenders.decide_go')).toHaveLength(0);
   });
 

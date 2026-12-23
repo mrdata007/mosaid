@@ -108,6 +108,7 @@ export const PLAN_WRITE_OPS: readonly string[] = [
   'company.set_legal_details',
   'company.set_lock_confirmed_orders',
   'company.set_payroll_enabled',
+  'company.set_prices_include_vat',
   'company.set_voice',
   'company.switch_cost_basis',
   'company_qualifications.delete',
@@ -137,6 +138,8 @@ export const PLAN_WRITE_OPS: readonly string[] = [
   'customer_open_items.add',
   'customer_prices.delete',
   'customer_prices.save',
+  'customer_refunds.cancel',
+  'customer_refunds.record',
   'customers.create',
   'customers.request_check', // 0773 (Block B5a)
   'customers.set_credit',
@@ -192,6 +195,7 @@ export const PLAN_WRITE_OPS: readonly string[] = [
   'enrolments.create',
   'expenses.cancel',
   'expenses.confirm',
+  'expenses.create_category',
   'expenses.reject',
   'files.drive_key',
   'files.face_key',
@@ -552,6 +556,8 @@ export const PLAN_WRITE_OPS: readonly string[] = [
   'onboarding.set_later',
   'onboarding.welcome_once',
   'company.set_onboarding',
+  'company.letterhead_remove',
+  'documents.letterhead_set',
   // 1400-1407 Calculateur de devis
   'calc.create',
   'calc.save',

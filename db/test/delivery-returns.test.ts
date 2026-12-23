@@ -248,7 +248,7 @@ describe('refusals', () => {
     const inv = await draftInvoice(o, 4, o.line);
     await postInvoice(inv);
     const cn = await creditNote(inv, 4, 'stock');
-    await t.asUser(c.as('office'), (q) => q('SELECT app.post_credit_note($1)', [cn]));
+    await t.asUser(c.as('office'), (q) => q('SELECT app.post_credit_note_once(gen_random_uuid(), $1)', [cn]));
     const seven = await createBr(d.dn, [{ delivery_note_line_id: d.dnl, qty: 7 }]);
     await expect(postBr(seven)).rejects.toThrow('over_returned');
     await returnNow(d, 6);
@@ -277,7 +277,7 @@ describe('refusals', () => {
     await expect(creditNote(inv0, 1, 'stock')).rejects.toThrow('over_credit');
     await expect(creditNote(inv0, 1, 'damaged')).rejects.toThrow('over_credit');
     const cnBilling = await creditNote(inv0, 4, null);
-    await t.asUser(c.as('office'), (q) => q('SELECT app.post_credit_note($1)', [cnBilling]));
+    await t.asUser(c.as('office'), (q) => q('SELECT app.post_credit_note_once(gen_random_uuid(), $1)', [cnBilling]));
 
     // 2. 10 ordered, 3 delivered: return_to 'stock' for 4 refused; for 3 succeeds; additional 1 refused
     const o3 = await order(10);
@@ -287,7 +287,7 @@ describe('refusals', () => {
     await expect(creditNote(inv3, 4, 'stock')).rejects.toThrow('over_credit');
     const cn3 = await creditNote(inv3, 3, 'stock');
     await expect(creditNote(inv3, 1, 'stock')).rejects.toThrow('over_credit');
-    await t.asUser(c.as('office'), (q) => q('SELECT app.post_credit_note($1)', [cn3]));
+    await t.asUser(c.as('office'), (q) => q('SELECT app.post_credit_note_once(gen_random_uuid(), $1)', [cn3]));
 
     // 3. post_credit_note guard: draft created when 3 delivered, then DN cancelled (0 delivered) -> post refused over_credit
     const oCancel = await order(10);
@@ -296,7 +296,7 @@ describe('refusals', () => {
     await postInvoice(invCancel);
     const cnDraft = await creditNote(invCancel, 3, 'stock');
     await t.asUser(c.as('ventes'), (q) => q('SELECT app.cancel_delivery_note_once(NULL, $1, $2)', [dCancel.dn, 'erreur']));
-    await expect(t.asUser(c.as('office'), (q) => q('SELECT app.post_credit_note($1)', [cnDraft]))).rejects.toThrow('over_credit');
+    await expect(t.asUser(c.as('office'), (q) => q('SELECT app.post_credit_note_once(gen_random_uuid(), $1)', [cnDraft]))).rejects.toThrow('over_credit');
   });
 
   it('dates, note state, reason, location, lines of another note', async () => {

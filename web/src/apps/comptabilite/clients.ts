@@ -13,13 +13,14 @@ import { formatMoney } from '../../i18n/format';
 import type { FormAction, FormDef, SmartButton } from '../../views/form/types';
 import { BILL_PATH, CUSTOMER_PATH, listWith, NEEDS, recordPath, SUPPLIER_PATH } from '../ventes/links';
 import { DEPOSIT_TAG } from '../ventes/deposit-tag';
+import { codeGroups } from '../../views/list/group-label';
 import { defineList, type BadgeTone, type ColumnDef } from '../../views/list/types';
 import { formatDateValue } from '../../views/list/widgets';
 import type { Status } from '../../mosaid/Shape';
 import type { LabelKey } from '../registry';
 import { NewCustomerPaymentDialog, NewSupplierPaymentDialog } from './payment.new';
 import { EndorseDialog, ProtestDialog, ReturnEndorsementDialog, SettleBouncedDialog } from './follow-up';
-import { CustomerAllocateDialog, statusDialogFor, statusMoves, SupplierAllocateDialog, type Direction } from './money';
+import { CustomerAllocateDialog, freeOf, statusDialogFor, statusMoves, SupplierAllocateDialog, type Direction } from './money';
 
 const f = (s: string) => `compta:factures.${s}` as LabelKey;
 const p = (s: string) => `compta:paiements.${s}` as LabelKey;
@@ -122,6 +123,7 @@ function invoicesListDef(kind: 'invoices' | 'credit_notes') {
     useInput: withOpening,
     phoneCards: true,
     phoneOrder: ['customer', 'total', 'dueDate', 'payment', 'number', 'status', 'open'],
+    phoneCompact: true,
     totalsOnly: 'posted',
     rowId: (r) => r.id,
     // Credit notes are applied to the original invoice. The API only supplies
@@ -196,7 +198,9 @@ function paymentsListDef(direction: Direction) {
     banner: JournalFilters,
     op: direction === 'in' ? paymentsList : supplierPaymentsList,
     key: `compta.paiements.${direction}.list`,
+    groupLabel: codeGroups({ method: 'compta:money.method' }),
     phoneOrder: ['partner', 'amount', 'status', 'date', 'number', 'method', 'instrument'],
+    phoneCompact: true,
     rowId: (r: PaymentRow) => r.id,
     columns: [
       { id: 'date', labelKey: p('columns.date'), widget: 'date', value: (r: PaymentRow) => r.paidOn, sort: 'date', width: 92 },
@@ -376,9 +380,11 @@ function paymentForm(direction: Direction): FormDef<Payment, PaymentDraft, Alloc
     ],
     actions(r) {
       if (!r) return [];
-      const moves: FormAction<Payment>[] = statusMoves(r.method, r.status).map((s) => ({ id: `status-${s}`, labelKey: p(`actions.${s}`), needs: [record], dialog: statusDialogFor(direction, s), primary: s === 'cleared' }));
+      // the big button is the next step: money in goes to the bank first (Déposé, then Encaissé), our own cheque is just cashed
+      // by the supplier (Encaissé); a rejection or a cancellation never is
+      const moves: FormAction<Payment>[] = statusMoves(r.method, r.status).map((s, i) => ({ id: `status-${s}`, labelKey: p(`actions.${s}`), needs: [record], dialog: statusDialogFor(direction, s), primary: direction === 'in' ? i === 0 && (s === 'deposited' || s === 'cleared') : s === 'cleared', destructive: s === 'bounced' || s === 'cancelled' }));
       // the free part of a payment still in force may pay an open invoice / bill
-      const free = r.amountCentimes > r.allocatedCentimes && r.status !== 'bounced' && r.status !== 'cancelled';
+      const free = freeOf(r) > 0 && r.status !== 'bounced' && r.status !== 'cancelled';
       const allocate: FormAction<Payment>[] = free ? [{ id: 'allocate', labelKey: p('actions.allocate'), needs: [record], dialog: direction === 'in' ? CustomerAllocateDialog : SupplierAllocateDialog }] : [];
       return [...allocate, ...moves, ...followUpActions(direction, r)];
     },
@@ -388,6 +394,8 @@ function paymentForm(direction: Direction): FormDef<Payment, PaymentDraft, Alloc
       { id: 'partner', labelKey: direction === 'in' ? p('columns.customer') : p('columns.supplier'), widget: 'char', get: (_d, r) => r?.partnerName ?? null, readOnly: () => true },
       { id: 'amount', labelKey: p('fields.amount'), widget: 'money', get: (_d, r) => r?.amountCentimes ?? null, readOnly: () => true },
       { id: 'allocated', labelKey: p('fields.allocated'), widget: 'money', get: (_d, r) => r?.allocatedCentimes ?? null, readOnly: () => true },
+      // 1601: the part of it given back to the customer (customer payments only; absent when none)
+      { id: 'refunded', labelKey: p('fields.refunded'), widget: 'money', get: (_d, r) => r?.refundedCentimes ?? null, readOnly: () => true, hidden: (r) => !r?.refundedCentimes },
       { id: 'date', labelKey: p('fields.date'), widget: 'date', get: (_d, r) => r?.paidOn ?? null, readOnly: () => true },
       { id: 'memo', labelKey: p('fields.memo'), widget: 'char', get: (_d, r) => r?.note ?? null, readOnly: () => true },
     ],

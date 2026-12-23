@@ -688,6 +688,8 @@ export function inventaireServer(opts: InventaireOptions = {}) {
           const r = receipts.get(i.receiptId);
           if (!r) return fail(404, 'not_found');
           if (r.status !== 'draft') return fail(409, 'already_decided');
+          // 1498: a line of the order keeps the product ordered, else nothing is written
+          if (i.lines?.some((l) => l.poLineId !== null && r.lines.find((x) => x.poLineId === l.poLineId)?.itemId !== l.itemId)) return fail(400, 'invalid_event');
           if (i.header?.locationId !== undefined) r.locationId = i.header.locationId ?? INV_LOCATIONS.find((l) => l.isDefault)!.id;
           if (i.lines)
             r.lines = i.lines.map((l, k) => ({
@@ -713,6 +715,7 @@ export function inventaireServer(opts: InventaireOptions = {}) {
               expiryDate: l.expiryDate ?? null,
               lineTotalCentimes: l.lineTotalCentimes ?? null,
               vatCentimes: l.vatCentimes ?? null,
+              poLineId: l.poLineId,
             }));
           r.needsCheck = false;
           return data({ ok: true });

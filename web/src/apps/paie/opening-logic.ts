@@ -1,7 +1,7 @@
 // Reprise des cumuls (1177-1179): the pure parts of the screen. The form's text fields -> the figures the server checks
 // again (contract openingYtdProblem), the CSV template and its reading (one line per person, the same columns as the
 // form), the person a CSV line names (CIN or CNSS number), and the refusals in this screen's words.
-import { OPENING_CSV_COLUMNS, openingYtdProblem, type OpeningYtdFigures, type OpeningYtdPerson } from '@erp/contract';
+import { moroccoDay, OPENING_CSV_COLUMNS, openingYtdProblem, type OpeningYtdFigures, type OpeningYtdPerson } from '@erp/contract';
 import { ApiFailure } from '../../api/errors';
 import { moneyInput, parseMoney, normalizeNumberText } from '../../views/form/parse';
 
@@ -138,8 +138,8 @@ export function openingRefusalOf(e: unknown): OpeningRefusal {
   return (OPENING_REFUSALS as readonly string[]).includes(e.code) ? (e.code as OpeningRefusal) : 'other';
 }
 
-/** The year the screen shows: ?y=YYYY, else this year. */
+/** The year the screen shows: ?y=YYYY, else this year in Morocco. */
 export function openingYearOf(param: string | null, today = new Date()): number {
   const n = param && /^\d{4}$/.test(param) ? Number(param) : NaN;
-  return n >= 2000 && n <= 2100 ? n : today.getFullYear();
+  return n >= 2000 && n <= 2100 ? n : Number(moroccoDay(today).slice(0, 4));
 }

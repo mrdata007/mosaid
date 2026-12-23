@@ -396,7 +396,7 @@
     "clients": "Clients",
     "fournisseurs-menu": "Fournisseurs",
     "factures-fournisseurs": "Factures fournisseurs",
-    "remboursements": "Remboursements",
+    "remboursements": "Avoirs fournisseurs",
     "montants-fournisseurs": "Montants à régler",
     "paiements-fournisseurs": "Paiements fournisseurs",
     "carnets": "Carnets",
@@ -661,6 +661,7 @@
       "type": "Type de paiement",
       "amount": "Montant",
       "allocated": "Montant affecté",
+      "refunded": "Remboursé au client",
       "date": "Date",
       "memo": "Libellé",
       "instrument": "Numéro",
@@ -674,8 +675,8 @@
       "settledBy": "Impayé soldé par",
       "settles": "Impayés soldés"
     },
-    "receive": "Recevoir",
-    "send": "Envoyer",
+    "receive": "Reçu",
+    "send": "Versé",
     "document": "Document",
     "live": "Lettré",
     "released": "Lettrage annulé",
@@ -804,6 +805,8 @@
     "confirmStore": {
       "title": "Confirmer la facture",
       "body": "Cette facture comporte des articles : choisissez l'emplacement où ils entrent en stock. Le stock n'est mis à jour qu'à la confirmation.",
+      "bodyServices": "Seuls des services sont reçus avec cette facture : rien n'entre en stock. Pour un chantier, choisissez son emplacement : le coût va au chantier.",
+      "creditServices": "Cet avoir ne porte que sur des services : le stock ne change pas.",
       "store": "Emplacement de réception",
       "storesFailed": "La liste des emplacements n'a pas pu être chargée : seul l'entrepôt par défaut est proposé.",
       "changed": "Cette facture a été modifiée entre-temps (déjà confirmée ou refusée) : fermez et rechargez la page.",
@@ -1039,6 +1042,7 @@
       "cheque_future_date": "Un chèque est payable à vue : sa date ne peut pas être dans le futur. Pour payer plus tard, choisissez une LCN avec une échéance.",
       "invalid_event": "Cette opération a peut-être déjà été enregistrée : rechargez la page et vérifiez avant de recommencer.",
       "already_decided": "Déjà fait : la page affiche l'état actuel.",
+      "draft_changed": "Ce brouillon a changé depuis que vous l'avez ouvert : vérifiez la dernière version avant de recommencer.",
       "not_found": "Document introuvable.",
       "cash_default_required": "Plusieurs caisses sont actives. Demandez au propriétaire de définir la caisse par défaut dans Comptabilité.",
       "insufficient_cash": "La caisse ne contient pas assez d'espèces pour ce paiement.",
@@ -1051,7 +1055,18 @@
       "duplicate_document": "Ce numéro existe déjà. Rien n'a été enregistré.",
       "issued_paper_managed": "Ce chèque ou cette LCN a déjà été remis au fournisseur : rien n'a été modifié. Enregistrez son sort (encaissé, rejeté ou annulé) dans le module Chèques.",
       "category_not_on_lcn": "Une catégorie (salaires, TVA, loyer…) se paie par chèque, pas par LCN : rien n'a été enregistré. Choisissez un carnet de chèques.",
-      "instrument_unavailable": "Ce chèque ou cette LCN figure sur une remise à la banque en cours : retirez-le de la remise d'abord. Rien n'a été enregistré."
+      "instrument_unavailable": "Ce chèque ou cette LCN figure sur une remise à la banque en cours : retirez-le de la remise d'abord. Rien n'a été enregistré.",
+      "expense_category_account_required": "Cette catégorie n'a pas de compte comptable actif : choisissez son compte, ou une autre catégorie. La dépense n'est pas confirmée.",
+      "project_closed": "Le projet lié à cette dépense est clôturé : rouvrez-le, puis confirmez. Rien n'a été enregistré.",
+      "account_not_postable": "Ce compte ne reçoit pas d'écritures (compte de regroupement ou désactivé). Choisissez un compte de détail actif.",
+      "period_locked": "Ce mois est verrouillé : choisissez une date dans un mois ouvert. Rien n'a été enregistré.",
+      "year_closed": "Cet exercice est clôturé : choisissez une date dans un exercice ouvert. Rien n'a été enregistré.",
+      "rule_missing": "Une règle comptable manque pour cette opération. Rien n'a été enregistré. Contactez l'équipe Mosaid.",
+      "refund_above_credit": "Montant trop élevé : le client n’a plus autant de crédit à rembourser. Rien n’a été enregistré.",
+      "refund_before_credit": "À cette date, le client n’avait pas encore ce crédit : choisissez une date plus récente. Rien n’a été enregistré.",
+      "refund_linked": "Cet argent a été rendu au client : annulez d’abord le remboursement. Rien n’a été enregistré.",
+      "refund_matched": "Ce remboursement est rapproché d’une ligne de relevé bancaire : annulez d’abord ce rapprochement. Rien n’a été enregistré.",
+      "bank_matched": "Cette opération est rapprochée d’une ligne de relevé bancaire : ouvrez d’abord « Rapprocher » et annulez ce lien. Rien n’a été modifié."
     },
     "endorse": {
       "title": "Endosser à un fournisseur",
@@ -1609,7 +1624,9 @@
       "payment_bounced": "Paiement rejeté",
       "payment_cancelled": "Paiement annulé",
       "ras": "Retenue à la source",
-      "ras_reversed": "Retenue à la source annulée"
+      "ras_reversed": "Retenue à la source annulée",
+      "refund": "Remboursement au client",
+      "refund_cancelled": "Remboursement annulé"
     },
     "ras": {
       "ras": "Retenue à la source (certificat {{ref}})",
@@ -1762,7 +1779,7 @@
       "openingDeductible": "{{amount}} réglés ce mois sur des factures fournisseurs d'avant Mosaid : TVA non calculée ici, à vérifier avec votre comptable.",
       "openingCollectedRange": "{{amount}} encaissés sur la période sur des factures d'avant Mosaid : TVA non calculée ici, à vérifier avec votre comptable.",
       "openingDeductibleRange": "{{amount}} réglés sur la période sur des factures fournisseurs d'avant Mosaid : TVA non calculée ici, à vérifier avec votre comptable.",
-      "noteInfo": "TVA du mois issue des pièces enregistrées (factures validées, factures fournisseurs confirmées, dépenses) et TVA réglée dans le mois."
+      "noteInfo": "TVA du mois issue des pièces enregistrées (factures validées, factures fournisseurs confirmées, dépenses dont la TVA est récupérable) et TVA réglée dans le mois."
     }
   },
   "sage-task-3": {
@@ -1800,6 +1817,7 @@
     "payment": "Paiement",
     "deposit": "Remise",
     "issued_instrument": "Chèque / effet émis",
+    "customer_refund": "Remboursement client",
     "voidAction": "Annuler le relevé",
     "confirmVoid": "Confirmer l’annulation du relevé",
     "void": "Annulé",
@@ -1813,7 +1831,7 @@
     "issue_opening": "Écart au solde du relevé précédent",
     "issue_closing": "Écart au solde final",
     "issue_sequence": "Période déjà couverte, ou une période plus récente est déjà enregistrée",
-    "file": "Fichier CSV ou Excel (5 Mo maximum)",
+    "file": "Fichier CSV ou Excel, ou PDF d’Attijariwafa bank (5 Mo maximum)",
     "partialInstrument": "Rapprocher tout ou partie d’un paiement",
     "finalCentime": "Confirmer le dernier centime et passer le chèque ou l’effet au statut encaissé",
     "undoWarning": "L’annulation retire seulement ce lien. Le statut du paiement reste inchangé et les affectations libérées le restent.",
@@ -1836,6 +1854,57 @@
     "reading": "Lecture du fichier…",
     "moreIssues_one": "… et {{count}} autre erreur.",
     "moreIssues_other": "… et {{count}} autres erreurs.",
+    "fileType": "Ce fichier n’est pas un CSV, un Excel (.xlsx) ou un PDF lisible.",
+    "fileRefused": "Ce fichier n’a pas pu être lu. Aucune ligne n’en est reprise.",
+    "fileFix": "Corrigez le fichier, puis choisissez-le à nouveau.",
+    "fileByHand": "Vous pouvez aussi saisir (ou coller) les lignes à la main ci-dessous.",
+    "fileIssue": {
+      "headings": "Aucune ligne d’en-têtes reconnue. Il faut « Date », « Libellé », puis « Débit » et « Crédit » (ou « Montant » et « Sens »).",
+      "dateColumn": "Ligne {{line}} : il manque la colonne « Date » (date de l’opération). En-têtes lus : {{value}}.",
+      "labelColumn": "Ligne {{line}} : il manque la colonne « Libellé ». En-têtes lus : {{value}}.",
+      "amountColumn": "Ligne {{line}} : il manque « Débit » et « Crédit » (ou « Montant » et « Sens »). En-têtes lus : {{value}}.",
+      "twoColumns": "Ligne {{line}} : « {{column}} » et « {{value}} » font double emploi. Gardez une seule des deux colonnes.",
+      "hiddenColumn": "Ligne {{line}} : la colonne « {{column}} » est masquée dans Excel. Affichez-la, ou supprimez-la si elle ne sert pas.",
+      "sheet": "Seule la feuille « {{value}} » a été lue. Si le relevé est sur une autre feuille, placez-la en premier.",
+      "missing": "Ligne {{line}}, colonne « {{column}} » : la case est vide.",
+      "formula": "Ligne {{line}}, colonne « {{column}} » : la formule n’a pas de résultat. Ouvrez le fichier dans Excel, enregistrez-le, puis réessayez.",
+      "date": "Ligne {{line}}, colonne « {{column}} » : date « {{value}} » illisible. Écrivez le jour, puis le mois : 26/11/2026.",
+      "amount": "Ligne {{line}}, colonne « {{column}} » : montant « {{value}} » illisible. Écrivez par exemple 1 500,00.",
+      "noAmount": "Ligne {{line}} : le montant manque. Si c’est un solde, supprimez la ligne.",
+      "bothSides": "Ligne {{line}} : un débit et un crédit sur la même ligne. Gardez un seul montant.",
+      "sign": "Ligne {{line}}, colonne « {{column}} » : avec son signe moins, « {{value}} » peut être une entrée ou une sortie. Écrivez le montant sans moins, au débit si l’argent sort, au crédit s’il entre.",
+      "direction": "Ligne {{line}}, colonne « {{column}} » : « {{value}} » ne convient pas. Écrivez D (débit) si l’argent sort, C (crédit) s’il entre.",
+      "currency": "Ligne {{line}}, colonne « {{column}} » : « {{value}} » n’est pas le dirham. Seules les opérations en DH sont acceptées.",
+      "tooLong": "Ligne {{line}}, colonne « {{column}} » : le texte dépasse 2 000 caractères. Raccourcissez-le.",
+      "total": "Ligne {{line}} : « {{value}} » est-il une opération ou un total ? Supprimez la ligne si c’est un total, sinon complétez le libellé.",
+      "balances": "Ligne {{line}}, colonne « {{column}} » : d’après les soldes du fichier, « {{value}} » va dans l’autre sens (entrée ou sortie). Vérifiez ces colonnes.",
+      "unsigned": "Ligne {{line}}, colonne « {{column}} » : rien ne dit si « {{value}} » entre ou sort. Ajoutez une colonne « Sens » avec D (débit) ou C (crédit) à chaque ligne.",
+      "dateOrder": "Ligne {{line}}, colonne « {{column}} » : l’ordre du jour, du mois et de l’année n’est pas sûr dans « {{value}} ». Écrivez les dates ainsi : 2026-11-26 (année, mois, jour).",
+      "mixedDates": "Ligne {{line}}, colonne « {{column}} » : « {{value}} » n’est pas écrit comme les autres dates. Excel a pu échanger le jour et le mois. Reprenez le fichier de la banque, sans l’enregistrer dans Excel.",
+      "empty": "Le fichier ne contient aucune opération.",
+      "pdfPassword": "Ce PDF est protégé par un mot de passe. Enregistrez-le sans mot de passe, puis choisissez-le à nouveau.",
+      "pdfScan": "Ce PDF est une image (scan ou photo) : il n’y a pas de texte à lire. Choisissez le PDF d’origine, téléchargé sur le site de la banque.",
+      "pdfBank": "La présentation de ce PDF n’est pas reconnue. Seul le relevé de compte d’Attijariwafa bank est lu en PDF pour l’instant. Demandez à votre banque un fichier CSV ou Excel.",
+      "pdfOne": "Le PDF doit contenir un seul relevé, avec toutes ses pages (de « SOLDE DEPART » à « SOLDE FINAL »).",
+      "pdfCurrency": "Ce relevé n’indique pas « DIRHAM ». Seules les opérations en DH sont acceptées.",
+      "pdfLine": "Page {{line}} : « {{value}} » n’a pas pu être lu.",
+      "pdfTotals": "Les opérations lues ne donnent pas les totaux écrits sur le relevé."
+    },
+    "skipped_one": "Une ligne du fichier n’est pas une opération : elle n’est pas reprise.",
+    "skipped_other": "{{count}} lignes du fichier ne sont pas des opérations : elles ne sont pas reprises.",
+    "skippedLine": {
+      "balance": "Ligne {{line}} : « {{text}} » (solde ou total)",
+      "zero": "Ligne {{line}} : « {{text}} » (montant de 0)",
+      "text": "Ligne {{line}} : « {{text}} » (sans montant)"
+    },
+    "moreSkipped_one": "… et une autre ligne.",
+    "moreSkipped_other": "… et {{count}} autres lignes.",
+    "unread": "Non lu dans ce fichier :",
+    "unreadPart": {
+      "sheet": "Feuille « {{name}} »",
+      "hiddenColumn": "Colonne masquée « {{name}} »"
+    },
+    "skippedHelp": "Une opération s’y trouve ? Ajoutez-la dans les lignes ci-dessous.",
     "saveInvalid": "Le relevé a été refusé : vérifiez la période (Du avant Au), les dates des lignes et qu’aucun montant n’est à 0, puis réessayez.",
     "saveDuplicate": "Ce relevé, ou une de ses lignes (même date, même montant, même libellé), est déjà enregistré sur ce compte. Ouvrez le relevé existant dans la liste ou annulez-le avant de recommencer.",
     "saveAccount": "Ce compte bancaire est introuvable ou archivé. Choisissez un autre compte.",
@@ -2281,7 +2350,7 @@
   "emis": {
     "title": "Chèques et effets émis",
     "totals": {
-      "circulation": "En circulation",
+      "circulation": "Chèques et LCN en circulation",
       "dueSoon": "À débiter sous 3 jours",
       "cashedMonth": "Encaissés ce mois",
       "noFigures": "—"
@@ -2410,5 +2479,13 @@
     "supplierPaymentsHelp": "Enregistrez un règlement depuis une facture fournisseur ou cliquez sur « Nouveau ».",
     "customerPaymentsTitle": "Aucun paiement client",
     "customerPaymentsHelp": "Enregistrez un encaissement depuis une facture client ou cliquez sur « Nouveau »."
+  },
+  "supplierForm": {
+    "createdToChecker": "Fournisseur créé. Ses informations sont envoyées au Vérificateur pour vérification.",
+    "savedToChecker": "Enregistré. Les informations légales du fournisseur sont envoyées au Vérificateur pour vérification.",
+    "errors": {
+      "duplicate_partner": "Un autre fournisseur a déjà cet ICE : vérifiez le numéro, ou cherchez ce fournisseur dans la liste (archivés compris).",
+      "invalid_event": "Une information de la fiche n'est pas acceptée : vérifiez le nom, les numéros (IF, RC, patente), le délai de paiement et la date de l'attestation fiscale (jamais dans le futur)."
+    }
   }
 }

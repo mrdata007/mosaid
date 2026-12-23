@@ -21,6 +21,7 @@ import { locationLabel } from '../inventaire/location-label';
 import {
   employeesFaces,
   locationsList,
+  moroccoDay,
   productsGet,
   productsList,
   projectsGet,
@@ -540,10 +541,9 @@ export function closeInput(
 }
 
 /** A finished-goods lot whose expiry is already past (Casablanca day): warned, not refused. */
-export function expiryPast(expiry: string, today: string = casablancaToday()): boolean {
+export function expiryPast(expiry: string, today: string = moroccoDay()): boolean {
   return expiry !== '' && expiry < today;
 }
-const casablancaToday = () => new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Casablanca' }).format(new Date());
 
 export function CloseRunDialog({ rec, onClose }: { rec: Run; onClose: () => void }) {
   const label = useLabel();
@@ -845,7 +845,7 @@ export function CancelRunDialog({ rec, onClose, remove }: { rec: Run; onClose: (
       title={label(k(remove ? 'actions.delete' : 'cancel.title'))}
       onClose={onClose}
       buttons={[
-        { label: label(k(remove ? 'actions.delete' : 'cancel.confirm')), primary: true, disabled: busy, onClick: () => void submit() },
+        { label: label(k(remove ? 'actions.delete' : 'cancel.confirm')), destructive: true, disabled: busy, onClick: () => void submit() },
         { label: label(k('dialog.back')), onClick: onClose },
       ]}
     >

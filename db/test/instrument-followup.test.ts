@@ -6,7 +6,8 @@
 //        cheque 250000 CIH  2026-09-02 due 2026-09-10 (recorded)
 //        lcn    400000 BMCE 2026-09-03 due 2026-10-01 (recorded)
 //        cheque  30000 BMCE 2026-09-04 (recorded, then cleared)
-//   out: cheque 500000 CIH 2026-09-01 (recorded)
+//   out: cheque 500000 CIH 2026-09-01 (recorded): a cheque we issued without a paper here, so it is in circulation in the
+//        issued follow-up too (1596; before, only the box counted it)
 // Issued, as of today (days relative): A cheque 100000 given due today+2 (due soon), B lcn 200000 given due today+20 (circulation
 // only), C cheque 50000 given then cashed today (cashed this month), D cheque 70000 prepared only, E cheque 80000
 // prepared then cancelled.
@@ -40,7 +41,7 @@ const payIn = (method: string, amount: number, on: string, instrument: object) =
 const payOut = (method: string, amount: number, on: string, instrument: object) =>
   val<string>(
     c.as('finance'),
-    'SELECT app.record_supplier_payment($1, $2::app.payment_method, $3, $4::date, $5::jsonb, NULL, $6::jsonb)::text AS v',
+    'SELECT app.record_supplier_payment_once(gen_random_uuid(), $1, $2::app.payment_method, $3, $4::date, $5::jsonb, NULL, $6::jsonb)::text AS v',
     [c.p.supplier, method, amount, on, JSON.stringify(instrument), '[]'],
   );
 type Row = { payment_id: string; amount_centimes: string; bank_account_id: string | null; deposited_on: string | null; status: string };
@@ -173,8 +174,8 @@ describe('issued_followup', () => {
       JSON.stringify({ client_event_id: randomUUID(), bank_account_id: account, kind, series, first_number: first, last_number: last }),
     ]);
 
-  it('is empty before any paper, null without supplier_payments.view', async () => {
-    expect(await follow()).toMatchObject({ inCirculation: { count: 0, totalCentimes: 0 }, dueSoon: { count: 0, items: [] }, cashedThisMonth: { count: 0 } });
+  it('counts the supplier cheque recorded without a paper, null without supplier_payments.view', async () => {
+    expect(await follow()).toMatchObject({ inCirculation: { count: 1, totalCentimes: 500000 }, dueSoon: { count: 0, items: [] }, cashedThisMonth: { count: 0 } });
     expect(await follow(c.as('ventes'))).toBeNull();
   });
 
@@ -192,7 +193,7 @@ describe('issued_followup', () => {
     await asPin(`SELECT app.instrument_outcome($1,$2,'cashed',$3::date,NULL,NULL)`, [randomUUID(), cc, day]);
     await t.asUser(c.as('owner'), (q) => q('SELECT app.issued_cancel($1,$2)', [e, 'erreur']));
     const f = (await follow())!;
-    expect(f.inCirculation).toEqual({ count: 2, totalCentimes: 300000 });
+    expect(f.inCirculation).toEqual({ count: 3, totalCentimes: 800000 }); // A + B + the supplier cheque
     expect(f.dueSoon.count).toBe(1);
     expect(f.dueSoon.totalCentimes).toBe(100000);
     expect(f.dueSoon.items[0]).toMatchObject({ instrumentNumber: '0007001', daysUntilDue: 2, amountCentimes: 100000 });

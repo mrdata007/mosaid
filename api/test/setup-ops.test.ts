@@ -401,6 +401,8 @@ const BODIES: Record<string, () => Promise<object>> = {
   'plan.legacy': async () => ({}),
   'plan.invoice_print': async () => ({ paymentId: randomUUID() }),
   'company.set_lock_confirmed_orders': async () => ({ on: false }),
+  // on: matches seedCompany's prices_include_vat = true so the matrix sweep does not flip company A's mode
+  'company.set_prices_include_vat': async () => ({ on: true }),
   // on: payroll stays on for company A, so the payroll ops below are judged by their guard (C2)
   'company.set_payroll_enabled': async () => ({ on: true }),
   // on: cash forecast stays on for company A, so W5-2 ops below are judged by their guard (1190)
@@ -459,6 +461,7 @@ const BODIES: Record<string, () => Promise<object>> = {
     ]),
   }),
   'company.legal_get': async () => ({}),
+  'company.preview_legal': async () => ({ kind: 'sale', partnerId: null, invoiceId: null }),
   'company.set_legal_details': async () => ({ city: `Ville ${uniq()}` }),
   // 0728 (W3-A5)
   'company.cost_basis_switch_preview': async () => ({ vatRecovered: 'unknown' }),
@@ -659,6 +662,7 @@ const BODIES: Record<string, () => Promise<object>> = {
   'receivables.aging': async () => ({}),
   'payables.aging': async () => ({ asOf: '2026-01-31' }),
   'vat.summary': async () => ({ year: 2026, month: 1 }),
+  'vat.recoverable_expenses': async () => ({ from: '2026-01-01', to: '2026-01-31' }),
   'cash.registers': async () => ({}),
   'cash.set_default_register': async () => ({ clientEventId: randomUUID(), registerId: randomUUID() }),
   'cash.create_register': async () => ({ clientEventId: randomUUID(), name: `Caisse ${uniq()}` }),
@@ -679,6 +683,11 @@ const BODIES: Record<string, () => Promise<object>> = {
   // 1485: endorsed / protest / bounced then settled (unknown ids -> not_found past the guard).
   'payments.endorse': async () => ({ clientEventId: randomUUID(), paymentId: randomUUID(), supplierId: supplier, endorsedOn: '2026-01-15', allocations: [] }),
   'payments.return_endorsement': async () => ({ clientEventId: randomUUID(), paymentId: randomUUID(), returnedOn: '2026-01-15' }),
+  // 1601: customer refunds (a customer with no credit -> refund_above_credit, an unknown refund -> not_found, past the guard).
+  'customer_refunds.options': async () => ({ customerId: customer }),
+  'customer_refunds.list': async () => ({}),
+  'customer_refunds.record': async () => ({ clientEventId: randomUUID(), customerId: customer, method: 'transfer', amountCentimes: 1000, refundedOn: '2026-01-15' }),
+  'customer_refunds.cancel': async () => ({ clientEventId: randomUUID(), refundId: randomUUID(), cancelledOn: '2026-01-15', reason: 'Erreur' }),
   'payments.protest': async () => ({ clientEventId: randomUUID(), paymentId: randomUUID(), protestOn: '2026-01-15', costCentimes: 0 }),
   'payments.settle_bounced': async () => ({ clientEventId: randomUUID(), paymentId: randomUUID(), settledByPaymentId: randomUUID() }),
   'supplier_payments.set_status': async () => ({ clientEventId: randomUUID(), paymentId: randomUUID(), status: 'bounced', statusOn: '2026-01-15' }),
@@ -695,6 +704,8 @@ const BODIES: Record<string, () => Promise<object>> = {
   'expenses.confirm': async () => ({ clientEventId: randomUUID(), expenseId: randomUUID() }),
   'expenses.reject': async () => ({ expenseId: randomUUID() }),
   'expenses.cancel': async () => ({ clientEventId: randomUUID(), expenseId: randomUUID(), reason: 'test' }),
+  'expenses.categories': async () => ({}),
+  'expenses.create_category': async () => ({ name: `Categorie ${uniq()}` }),
   'cash.move': async () => ({ clientEventId: randomUUID(), registerId: randomUUID(), kind: 'from_bank', amountCentimes: 100, occurredOn: '2026-01-15' }),
   'cash.count': async () => ({ clientEventId: randomUUID(), registerId: randomUUID(), countedCentimes: 0 }),
   'cash.bank_balance_set': async () => ({ clientEventId: randomUUID(), asOf: '2026-01-15', amountCentimes: 100 }),
@@ -761,6 +772,7 @@ const BODIES: Record<string, () => Promise<object>> = {
   'company.set_invoice_number_format': async () => ({ format: '{kind_prefix}-{year}-{number:0000}' }),
   // 1162 (Gate 2): year 2099 with nextNumber 1 is a no-op (no counter row created, current year untouched).
   'company.set_invoice_start_number': async () => ({ year: 2099, nextNumber: 1 }),
+  'company.invoice_numbering': async () => ({}),
   // 0727: the seeded company is on 'ttc' (db/src/seed.ts): the same basis again changes nothing (or basis_locked).
   'company.set_cost_basis': async () => ({ clientEventId: randomUUID(), basis: 'ttc' }),
   'payments.allocate': async () => ({ clientEventId: randomUUID(), paymentId: randomUUID(), documentId: randomUUID(), amountCentimes: 1 }),
@@ -1572,6 +1584,8 @@ const BODIES: Record<string, () => Promise<object>> = {
   'onboarding.welcome_once': async () => ({}),
   'company.onboarding_get': async () => ({}),
   'company.set_onboarding': async () => ({ vatLabel: null }),
+  'company.letterhead_get': async () => ({}),
+  'company.letterhead_remove': async () => ({}),
   'company.industry_get': async () => ({}),
   'company.set_industry': async () => ({ industries: [] }),
   // Finance agent V1 (0706-0710)

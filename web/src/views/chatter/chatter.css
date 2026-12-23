@@ -251,11 +251,12 @@
 
 .o-chatter__due {
   font-weight: var(--o-font-weight-strong);
-  color: var(--o-color-badge-success);
+  color: var(--o-color-text-success);
 }
 
+/* the warning ink, as the clock of the lists: the pill's fill is near-white on the page (1.18:1) */
 .o-chatter__activity[data-due="today"] .o-chatter__due {
-  color: var(--o-color-badge-warning);
+  color: var(--o-color-warning-text);
 }
 
 .o-chatter__activity[data-due="overdue"] .o-chatter__due {
@@ -379,24 +380,7 @@
 }
 
 .o-activity-form__select {
-  position: relative;
   display: grid;
-}
-
-.o-activity-form__select select {
-  appearance: none;
-  padding-inline-end: var(--o-chatter-pad-inline);
-}
-
-.o-activity-form__caret {
-  position: absolute;
-  inset-block-start: 50%;
-  inset-inline-end: 0;
-  inline-size: var(--o-icon-sm);
-  block-size: var(--o-icon-sm);
-  color: var(--o-color-action);
-  transform: translateY(-50%);
-  pointer-events: none;
 }
 
 .o-activity-form__label {
@@ -404,27 +388,57 @@
   color: var(--o-color-text-strong);
 }
 
+.o-activity-form__input {
+  font: inherit;
+}
+
 /* F3: as the form fields: no line at rest, a grey bottom line on hover, a coloured bottom line on focus
    (never a four-sided frame) */
-.o-activity-form__input {
+.o-activity-form__input:not(select) {
   min-block-size: var(--o-field-h);
   padding: var(--o-field-pad-block) 0;
   border: 0;
   border-block-end: var(--o-hairline) solid transparent;
   background: none;
   color: var(--o-color-text);
-  font: inherit;
 }
 
-.o-activity-form__input:hover {
+.o-activity-form__input:not(select):hover {
   border-block-end-color: var(--o-color-border);
 }
 
-.o-activity-form__input:focus,
-.o-activity-form__input:focus-visible {
+.o-activity-form__input:not(select):focus,
+.o-activity-form__input:not(select):focus-visible {
   border-block-end-color: var(--o-color-action);
   outline: none;
   box-shadow: none;
+}
+
+select.o-activity-form__input {
+  min-block-size: var(--mo-dd-h);
+  padding-block: var(--o-field-pad-block);
+  padding-inline-start: var(--mo-dd-pad-start);
+  border: var(--o-hairline) solid var(--mo-dd-border);
+  border-radius: var(--mo-dd-radius);
+  background-color: var(--mo-dd-bg);
+  color: var(--mo-dd-fg);
+}
+
+select.o-activity-form__input:enabled:not([aria-invalid="true"]):hover {
+  border-color: var(--mo-dd-fg);
+  background-color: var(--mo-dd-hover);
+}
+
+select.o-activity-form__input:focus,
+select.o-activity-form__input:focus-visible {
+  border-color: var(--mo-dd-accent);
+  box-shadow: var(--mo-dd-focus);
+}
+
+select.o-activity-form__input:disabled {
+  border-color: var(--mo-dd-panel-border);
+  background-color: var(--mo-dd-disabled-bg);
+  color: var(--mo-dd-disabled-fg);
 }
 
 .o-activity-form__note {

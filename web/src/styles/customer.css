@@ -104,6 +104,7 @@ html[data-customer] {
   --o-color-home-tile: var(--design-sheet);
   --o-color-danger: var(--mo-danger-ink);
   --o-color-text-danger: var(--mo-danger-ink);
+  --o-color-text-success: var(--mo-ok-ink); /* words; the pill's fill below stays dark in both themes (2.13:1 on a dark sheet) */
   --o-color-plan-trial-bg: var(--mo-indigo); /* the site's announcement bar, both themes: white on it 7.37:1 */
   --o-color-plan-trial-text: #fff;
   --o-color-plan-renewal-bg: var(--mo-warn-bg); /* the paid renewal keeps the warning pair (pay-now reminder) */
@@ -130,6 +131,21 @@ html[data-customer] {
   --o-btn-radius: 8px;
   --o-btn-h: 36px;
   --o-sheet-radius: var(--design-radius);
+  --mo-dd-h: var(--o-btn-h);
+  --mo-dd-radius: var(--o-btn-radius);
+  --mo-dd-bg: var(--design-sheet);
+  --mo-dd-panel-bg: var(--design-sheet);
+  --mo-dd-fg: var(--design-ink);
+  --mo-dd-muted: var(--design-muted);
+  --mo-dd-border: var(--design-edge);
+  --mo-dd-panel-border: var(--design-rule);
+  --mo-dd-hover: var(--design-inset);
+  --mo-dd-selected-bg: var(--design-selected);
+  --mo-dd-selected-fg: var(--design-selected-ink);
+  --mo-dd-accent: var(--design-accent);
+  --mo-dd-danger: var(--design-danger);
+  --mo-dd-disabled-bg: var(--design-inset);
+  --mo-dd-disabled-fg: var(--design-muted);
 }
 html[data-customer] {
   color-scheme: light;
@@ -176,8 +192,24 @@ html[data-customer][data-theme='dark'] {
   --o-color-cal-week: #c6c5d3;
   --o-color-cal-week-bg: #27263a;
   --o-color-cal-muted: #a1a0b5;
+  --o-color-pivot-measure: var(--design-muted); /* column titles of a pivot: 9.86:1 on the sheet, the measured grey gave 1.43 */
   --o-color-primary-hover: #bcb6ff;
   --o-color-primary-press: #928af6;
+  --mo-dd-bg: var(--design-sheet);
+  --mo-dd-panel-bg: var(--design-sheet);
+  --mo-dd-fg: var(--design-ink);
+  --mo-dd-muted: var(--design-muted);
+  --mo-dd-border: var(--design-edge);
+  --mo-dd-panel-border: var(--design-rule);
+  --mo-dd-hover: var(--design-inset);
+  --mo-dd-selected-bg: var(--design-selected);
+  --mo-dd-selected-fg: var(--design-selected-ink);
+  --mo-dd-accent: var(--design-accent);
+  --mo-dd-danger: var(--design-danger);
+  --mo-dd-disabled-bg: var(--design-inset);
+  --mo-dd-disabled-fg: var(--design-muted);
+  --mo-dd-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23c6c5d3' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --mo-dd-shadow: 0 14px 36px -8px rgb(0 0 0 / 55%), 0 2px 8px -1px rgb(0 0 0 / 35%);
 }
 html[data-customer]:lang(ar) {
   --design-font: 'IBM Plex Sans Arabic', Archivo, system-ui, sans-serif;
@@ -189,6 +221,8 @@ html[data-customer]:lang(ar) {
 @media (pointer: coarse), (width < 48em) {
   html[data-customer] {
     --design-target: max(var(--mo-s-10), var(--mo-tap-min));
+    --mo-dd-h: 44px;
+    --mo-dd-item-h: 44px;
   }
 }
 @media (width < 48em) {
@@ -663,6 +697,11 @@ html[data-customer]:lang(ar) {
 [data-customer] :focus-visible {
   outline: 3px solid var(--design-accent);
   outline-offset: 2px;
+}
+[data-customer] .o-field__input:focus-visible {
+  outline: 2px solid var(--design-accent);
+  outline-offset: -1px;
+  box-shadow: var(--mo-dd-focus);
 }
 .design-sr {
   position: absolute;

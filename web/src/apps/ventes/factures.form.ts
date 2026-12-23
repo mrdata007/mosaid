@@ -26,6 +26,7 @@ import { DuplicateInvoice } from './factures.new';
 import { createElement, Fragment } from 'react';
 import { creditNotesPost, customersGet, invoicesCancelDraft, invoicesGet, invoicesPost, invoicesRequestCheck, invoicesUpdate, type OpOutput } from '@erp/contract';
 import { itemPickSource } from '../items-pick';
+import { expectedOf, found, saveDraft } from '../../api/draft-revision';
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import { formatNumber2 } from '../../i18n/format';
@@ -36,12 +37,12 @@ import type { FormAction, FormDef, Many2OneSource, Option, SmartButton } from '.
 import { INVOICE_PATH, NEEDS, ORDER_PATH, PAYMENT_PATH, paymentsButton, recordPath } from './links';
 import { formatDateValue } from '../../views/list/widgets';
 import type { LabelKey } from '../registry';
-import { useCustomerBlock, useItemName, useSalesVatLineOptions, useSalesVatOptions, useUnitOptions } from './devis.form';
+import { useCustomerBlock, useItemName, usePriceBasisLabel, useSalesVatLineOptions, useSalesVatOptions, useUnitOptions } from './devis.form';
 import { salesVatNotice, withVatNotice } from './vat2026';
 import { MissingMentionsDetail } from './mentions';
 import { DeliverAndPostDialog, UndeliveredDetail } from './factures.deliver';
 import { MissingChecksDetail } from './checks';
-import { CreditNoteDialog } from './factures.avoir';
+import { CreditNoteDialog, creditNotePath } from './factures.avoir';
 import { NotLiveDetail, PostConfirmDetail, NotLiveWhy } from './factures.post-confirm';
 import { ublAction } from './factures.ubl';
 import { HistoricInvoiceExemptionDialog, InvoiceExemptionDialog, LegacyVatReviewNotice } from './factures.exemption';
@@ -94,6 +95,7 @@ export interface InvoiceLine {
 export type InvoiceDeduction = NonNullable<Invoice['deductions']>[number];
 
 export interface InvoiceDraft {
+  pricesIncludeVat?: boolean;
   customer: Option | null;
   invoiceDate: string | null;
   dueDate: string | null;
@@ -118,6 +120,7 @@ function toDraft(rec: Invoice | null): InvoiceDraft {
   if (!rec) return { customer: null, invoiceDate: null, dueDate: null, lines: [] };
   const deposit = rec.isDeposit === true;
   return {
+    pricesIncludeVat: rec.pricesIncludeVat,
     customer: { value: rec.customerId, label: rec.customerName },
     invoiceDate: rec.invoiceDate,
     dueDate: rec.dueDate,
@@ -257,10 +260,12 @@ export function validateInvoice(d: InvoiceDraft, rec: Invoice | null): Record<st
 /** Enregistrer on a draft invoice: invoices.update with what changed (factures.draft.ts updateInput). */
 export async function saveInvoice(client: Parameters<FormDef<Invoice, InvoiceDraft, InvoiceLine>['save']>[0], d: InvoiceDraft, rec: Invoice | null): Promise<string> {
   if (!rec || !editableInvoice(rec)) throw new Error('only a draft invoice is saved here');
-  const plan = updateInput(rec, { invoiceDate: d.invoiceDate, dueDate: d.dueDate, lines: d.lines.map(typedOf) }, typedLinesOf(rec, TYPED));
-  // validateInvoice said it first; never send a request that was not built
-  if ('error' in plan) throw new Error(`invoice not valid: ${plan.error}`);
-  await client.callOp(invoicesUpdate, plan.input);
+  await saveDraft(rec, async () => found(await client.callOp(invoicesGet, { invoiceId: rec.id, withRevision: true })), (base) => {
+    const plan = updateInput(base, { invoiceDate: d.invoiceDate, dueDate: d.dueDate, lines: d.lines.map(typedOf) }, typedLinesOf(base, TYPED));
+    // validateInvoice said it first; never send a request that was not built
+    if ('error' in plan) throw new Error(`invoice not valid: ${plan.error}`);
+    return plan.input;
+  }, (input) => client.callOp(invoicesUpdate, input));
   return rec.id;
 }
 
@@ -274,6 +279,7 @@ const SAVE_ERRORS = {
   invalid_quantity: k('saveErrors.invalid_quantity'),
   invalid_amount: k('saveErrors.invalid_amount'),
   invalid_rate: k('saveErrors.invalid_rate'),
+  no_conversion: k('saveErrors.no_conversion'),
   price_required: k('saveErrors.price_required'),
   invalid_event: k('saveErrors.invalid_event'),
   not_found: k('saveErrors.not_found'),
@@ -341,7 +347,7 @@ export const postAction: FormAction<Invoice> = a('post', {
     over_invoiced: k('errors.over_invoiced'),
   },
   run: async (c, r) => {
-    const done = await c.callOp(invoicesPost, { invoiceId: r.id, deliverLocationId: null });
+    const done = await c.callOp(invoicesPost, { invoiceId: r.id, deliverLocationId: null, ...expectedOf(r) });
     // « Fait — et ensuite ? »: the panel above the confirmed invoice (next-step.tsx)
     markDone('invoice-posted', r.id);
     return done;
@@ -422,10 +428,27 @@ function ribbonOf(r: Invoice): { labelKey: LabelKey; tone: 'success' | 'warning'
   return { labelKey: k(`ribbon.${r.paymentState}`), tone: r.paymentState === 'partial' ? 'warning' : 'success' };
 }
 
-/** Totals: the server's HT / VAT / TTC; then, with payments.view, the payments and "Montant dû" (never a 0 of ours). */
-export function invoiceTotals(r: Invoice | null): { labelKey: LabelKey; centimes: number; big?: boolean; text?: string; due?: boolean; keep?: string; deduction?: boolean }[] {
+type TotalRow = ReturnType<NonNullable<FormDef<Invoice, InvoiceDraft, InvoiceLine>['totals']>>[number];
+
+/** "Avoir AV-2026-0001 du 28/11/2026 -1 536,00": a credit note posted on the invoice, its own TTC taken off. */
+const creditNoteRow = (x: NonNullable<Invoice['creditNotes']>[number]): TotalRow => ({
+  labelKey: k('smart.creditNote'),
+  centimes: -x.ttcCentimes,
+  wide: true,
+  ...(x.displayNumber && x.invoiceDate
+    ? { keep: x.displayNumber, text: i18n.t('factureForm.totals.creditNote', { ns: 'ventes', number: x.displayNumber, date: formatDateValue(x.invoiceDate) }) }
+    : {}),
+});
+
+/**
+ * Totals: the server's HT / VAT / TTC; then everything that comes off that total, so the lines add up to what is owed:
+ * the credit notes posted on the invoice and, with payments.view, the payments (the VAT withheld at source apart: it is
+ * not received, yet no longer owed), what was given back to the customer (1601: it adds back) and "Montant dû" (never a
+ * 0 of ours).
+ */
+export function invoiceTotals(r: Invoice | null): TotalRow[] {
   if (!r) return [];
-  const rows: { labelKey: LabelKey; centimes: number; big?: boolean; text?: string; due?: boolean; keep?: string; deduction?: boolean }[] = r.kind === 'opening' ? [
+  const rows: TotalRow[] = r.kind === 'opening' ? [
     { labelKey: k('openingSubtitle'), centimes: r.ttcCentimes, big: true },
   ] : [
     { labelKey: k('totals.ht'), centimes: r.htCentimes },
@@ -467,19 +490,29 @@ export function invoiceTotals(r: Invoice | null): { labelKey: LabelKey; centimes
     });
     rows.splice(2, 0, ...detail);
   }
-  for (const p of r.payments.filter((x) => !x.released)) {
-    rows.push({ labelKey: k('totals.paidOn'), centimes: p.amountCentimes, text: i18n.t('factureForm.totals.paidOn', { ns: 'ventes', date: formatDateValue(p.paidOn) }) });
+  rows.push(...(r.creditNotes ?? []).map(creditNoteRow));
+  const paid = r.payments.filter((x) => !x.released);
+  // several kinds of lines to take off: on a phone they read in one column, down to Montant dû
+  const column = r.creditNotes?.length || paid.some((x) => x.withheldCentimes) ? { wide: true } : {};
+  for (const p of paid) {
+    rows.push({ labelKey: k('totals.paidOn'), centimes: p.amountCentimes, text: i18n.t('factureForm.totals.paidOn', { ns: 'ventes', date: formatDateValue(p.paidOn) }), ...column });
+    if (p.withheldCentimes) rows.push({ labelKey: k('totals.withheld'), centimes: p.withheldCentimes, ...column });
   }
+  for (const x of r.refunds ?? []) rows.push({ labelKey: k('totals.refundedOn'), centimes: x.amountCentimes, text: i18n.t('factureForm.totals.refundedOn', { ns: 'ventes', date: formatDateValue(x.refundedOn) }), wide: true });
   if (r.status === 'posted' && r.openCentimes !== null) rows.push({ labelKey: k('totals.due'), centimes: r.openCentimes, due: true });
+  // paid, then credited: Montant dû stops at 0,00 and what was taken off beyond the total is the client's (server figure)
+  if (r.status === 'posted' && (r.creditCentimes ?? 0) > 0) rows.push({ labelKey: k('totals.inFavour'), centimes: r.creditCentimes!, wide: true });
   return rows;
 }
 
-/** C-11: "Bons de commande 1" when the invoice comes from an order; L6: the payments that pay it (payments.view). */
+/** C-11: "Bons de commande 1" when the invoice comes from an order; the credit notes posted on it; L6: the payments that pay it (payments.view). */
 export function invoiceSmartButtons(r: Invoice): SmartButton[] {
   return [
     // FIN-05.2 (CGI art. 145): a credit note leads to the invoice it corrects
     ...(r.corrects ? [{ id: 'corrects', labelKey: k('smart.corrects'), count: 1, icon: 'invoice' as const, fit: true, to: recordPath(INVOICE_PATH, r.corrects.invoiceId), needs: NEEDS.sales }] : []),
     ...(r.salesOrderId ? [{ id: 'orders', labelKey: k('smart.orders'), count: 1, icon: 'document' as const, fit: true, to: recordPath(ORDER_PATH, r.salesOrderId), needs: NEEDS.sales }] : []),
+    // one per credit note, by its number (sales.view reads a credit note, as it reads this invoice)
+    ...(r.creditNotes ?? []).map((x) => ({ id: `credit-note-${x.creditNoteId}`, labelKey: k('smart.creditNote'), count: 1, number: x.displayNumber, icon: 'invoice' as const, fit: true, to: creditNotePath(x.creditNoteId), needs: NEEDS.sales })),
     ...paymentsButton(r.payments, { base: PAYMENT_PATH, partner: r.customerName, needs: NEEDS.payments, oneKey: k('smart.payment'), manyKey: k('smart.payments') }),
   ];
 }
@@ -504,7 +537,7 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
   createStub: true,
   duplicateDialog: DuplicateInvoice,
   useRecord(id) {
-    const q = useOp(invoicesGet, { invoiceId: id ?? '00000000-0000-4000-8000-000000000000' }, { enabled: id !== null });
+    const q = useOp(invoicesGet, { invoiceId: id ?? '00000000-0000-4000-8000-000000000000', withRevision: true }, { enabled: id !== null });
     return { data: q.data, isPending: q.isPending, error: q.error, refetch: () => void q.refetch() };
   },
   recordId: (r) => r.id,
@@ -709,7 +742,7 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
       // price, and it comes before Rem.% and the net Prix so the line reads left to right: 33,33 − 10 % = 30,00.
       { id: 'listPrice', labelKey: k('line.listPrice'), widget: 'money', width: 93, get: (l) => (discounted(l) ? moneyInput(l.listPriceCentimes!) : '') },
       { id: 'discount', labelKey: 'ventes:wholesale.line.discount', widget: 'number', width: 80, get: (l) => (discounted(l) ? percentText(l.discountBp) : '') },
-      { id: 'price', labelKey: k('line.price'), widget: 'money', width: 93, get: (l) => l.price, set: (l, v) => edited(l, { price: String(v) }), useDisplay: shownPrice, useMark: (l) => (priceDotAmbiguous(l.price) ? i18n.t('factureForm.priceDot', { ns: 'ventes' }) : null) },
+      { id: 'price', labelKey: k('line.price'), widget: 'money', width: 93, useHeaderSuffix: usePriceBasisLabel, get: (l) => l.price, set: (l, v) => edited(l, { price: String(v) }), useDisplay: shownPrice, useMark: (l) => (priceDotAmbiguous(l.price) ? i18n.t('factureForm.priceDot', { ns: 'ventes' }) : null) },
       { id: 'vat', labelKey: k('line.vat'), widget: 'selection', width: 126, get: (l) => l.vatRateBp, set: (l, v) => edited(l, { vatRateBp: (v as string | null) ?? null }), useOptions: useSalesVatOptions, useLineOptions: useSalesVatLineOptions },
       { id: 'ht', labelKey: k('line.ht'), widget: 'amount', width: 128, get: (l) => l.ht, useMark: discountSum },
     ],
@@ -721,6 +754,9 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
     number: (r) => r.status === 'draft' ? null : r.displayNumber,
     mark: (r) => r.status === 'draft' ? 'draft' : r.status === 'cancelled' ? 'cancelled' : null,
     customer: (r) => r.customerName,
+    partnerId: (r) => r.customerId,
+    invoiceId: (r) => (r.status === 'posted' ? r.id : null),
+    pricesIncludeVat: (r) => r.pricesIncludeVat,
     dates: (r) => [{ labelKey: k('invoiceDate'), date: r.invoiceDate }, { labelKey: k('dueDate'), date: r.dueDate }],
     lines: (r) => r.lines.map((l) => ({
       key: l.lineId, description: l.description, qty: l.qty, unitPriceCentimes: l.unitPriceCentimes,

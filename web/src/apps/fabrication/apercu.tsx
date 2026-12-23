@@ -7,7 +7,7 @@
 // (usages.reverse, production.confirm); the other decisions are on Consommations à valider.
 // Atelier en direct = runs.open: each open run, its product's steps in order and who is on each step now (step taps
 // from the shop phone). Names come from products.list (steps) and employees.faces (every member).
-import { employeesFaces, productsList, runsOpen, usagesReverse } from '@erp/contract';
+import { employeesFaces, moroccoFormat, productsList, runsOpen, usagesReverse } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useState, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
@@ -235,7 +235,7 @@ export function ReverseDialog({ usageId, onClose }: { usageId: string; onClose: 
       title={label(k('reverseTitle'))}
       onClose={onClose}
       buttons={[
-        { label: label(k('reverse')), primary: true, disabled: busy, onClick: () => void submit() },
+        { label: label(k('reverse')), destructive: true, disabled: busy, onClick: () => void submit() },
         { label: label('fabrication:runs.dialog.back'), onClick: onClose },
       ]}
     >
@@ -371,7 +371,7 @@ export function AtelierPage() {
         end={
           <div className="o-summary-controls">
             {runs.isRefetchError && <span role="alert">{label('fabrication:staleRefresh')}</span>}
-            {runs.dataUpdatedAt > 0 && <small>{label('fabrication:lastRefresh')} <bdi dir="ltr">{new Intl.DateTimeFormat('fr-MA', { timeZone: 'Africa/Casablanca', hour: '2-digit', minute: '2-digit', second: '2-digit' }).format(runs.dataUpdatedAt)}</bdi></small>}
+            {runs.dataUpdatedAt > 0 && <small>{label('fabrication:lastRefresh')} <bdi dir="ltr">{moroccoFormat('fr-MA', { hour: '2-digit', minute: '2-digit', second: '2-digit' })(new Date(runs.dataUpdatedAt))}</bdi></small>}
             <button type="button" className="o-btn o-btn--secondary" disabled={runs.isFetching} onClick={() => void runs.refetch()}>
             {label('fabrication:atelier.refresh')}
             </button>

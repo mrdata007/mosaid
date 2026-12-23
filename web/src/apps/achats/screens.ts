@@ -31,6 +31,7 @@ import {
 } from './commandes.list';
 import { ACHATS_PRODUIT_FORM } from './produits';
 import { RECEPTION_FORM, RECEPTIONS_LIST } from './receptions';
+import '../../views/form/goods-lines.css';
 import './achats.css';
 
 import './purchase-documents.css';

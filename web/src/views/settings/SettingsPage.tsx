@@ -93,8 +93,8 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
   const stubs = showStubs();
   const bureau = !stubs && (def.key === 'ventes.parametres' || def.key === 'compta.parametres');
 
-  // a read-only or text box shows the database to everyone who may open the page; a writable one needs live.needs
-  const shown = (b: SettingBox) => (b.readOnly || b.text || b.ownerOnly ? true : b.live || b.input ? mayEdit : stubs);
+  // a read-only, showReadOnly or text box shows the database to everyone who may open the page; a writable one needs live.needs
+  const shown = (b: SettingBox) => (b.readOnly || b.showReadOnly || b.text || b.ownerOnly ? true : b.live || b.input ? mayEdit : stubs);
   // an owner-only box is drawn for everyone, writable for the owner only (the database checks it again)
   const ownerLocked = (b: SettingBox) => b.ownerOnly === true && values.isOwner !== true;
   const sections = def.sections.map((s) => ({ ...s, boxes: s.boxes.filter(shown) })).filter((s) => s.boxes.length > 0);
@@ -114,8 +114,15 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
     setDraftText({});
   };
 
-  // a box switched ON that asks first (its sheet says what becomes final); nothing is sent before the answer
-  const askFirst = sections.flatMap((s) => s.boxes).find((b) => b.confirmOn && b.live !== undefined && changed[b.live] === true) ?? null;
+  // a box switched ON (confirmOn) or toggled either way (confirmChange, unless askConfirm[key] === false) that asks first
+  const askFirst =
+    sections.flatMap((s) => s.boxes).find((b) => {
+      if (b.live === undefined) return false;
+      if (b.confirmOn && changed[b.live] === true) return true;
+      if (b.confirmChange && b.live in changed && values.askConfirm?.[b.live] !== false) return true;
+      return false;
+    }) ?? null;
+  const activeConfirm = asking?.confirmOn ?? asking?.confirmChange ?? null;
 
   async function save(confirmed = false) {
     for (const box of sections.flatMap(s => s.boxes)) {
@@ -166,7 +173,8 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
             const writable = mayEdit && (b.live !== undefined || b.input !== undefined) && !b.readOnly && !ownerLocked(b) && !block;
             const checked = b.live !== undefined ? (block ? (values.data?.[b.live] ?? false) : (draft[b.live] ?? values.data?.[b.live] ?? false)) : b.on === true;
             const text = b.text !== undefined ? values.texts?.[b.text] : undefined;
-            const describedBy = [b.descKey && 'desc-' + b.id, bureau && b.readOnly && 'lock-' + b.id].filter(Boolean).join(' ');
+            const readOnly = b.readOnly === true || (b.showReadOnly === true && !mayEdit);
+            const describedBy = [b.descKey && 'desc-' + b.id, bureau && readOnly && 'lock-' + b.id].filter(Boolean).join(' ');
             return (
               <div key={b.id} className="o-settings__box" data-stub={live ? undefined : true}>
                 <div className="o-settings__left">
@@ -178,7 +186,7 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
                       checked={checked}
                       aria-describedby={describedBy || undefined}
                       // a stub keeps its catalogued look (teal when on): inert, not greyed by "disabled"
-                      disabled={(writable && busy) || b.readOnly || ownerLocked(b) || Boolean(block)}
+                      disabled={(writable && busy) || readOnly || ownerLocked(b) || Boolean(block)}
                       aria-disabled={live ? undefined : true}
                       onChange={(e) => {
                         if (writable) setDraft({ ...draft, [b.live!]: e.target.checked });
@@ -200,7 +208,7 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
                       </InfoHint>
                     )}
                   </div>
-                  {bureau && b.readOnly && <span className="o-settings__lock" id={'lock-' + b.id}><LockIcon />{t('settings.locked')}</span>}
+                  {bureau && readOnly && <span className="o-settings__lock" id={'lock-' + b.id}><LockIcon />{t('settings.locked')}</span>}
                   {b.descKey && b.descAlways && <div className="o-settings__desc" id={'desc-' + b.id}>{label(b.descKey)}</div>}
                   {text !== undefined && <div className="o-settings__desc o-settings__value">{text}</div>}
                   {b.input !== undefined && b.options !== undefined && (
@@ -332,15 +340,15 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
           {body()}
         </div>
       </div>
-      {asking?.confirmOn && (
+      {asking && activeConfirm && (
         <Dialog
-          title={label(asking.confirmOn.titleKey)}
+          title={label(activeConfirm.titleKey)}
           onClose={() => setAsking(null)}
           buttons={[
-            // the safe answer first: it has the focus, so Enter never switches it on by mistake
-            { label: label(asking.confirmOn.backKey), primary: true, onClick: () => setAsking(null) },
+            // the safe answer first: it has the focus, so Enter never confirms by mistake
+            { label: label(activeConfirm.backKey), primary: true, onClick: () => setAsking(null) },
             {
-              label: label(asking.confirmOn.confirmKey),
+              label: label(activeConfirm.confirmKey),
               onClick: () => {
                 setAsking(null);
                 void save(true);
@@ -349,9 +357,9 @@ export function SettingsPage({ def }: { def: SettingsDef }) {
           ]}
         >
           <div className="o-settings__confirm" data-testid="settings-confirm">
-            <p className="o-dialog__text">{fill(asking.confirmOn.bodyKey, values.strings)}</p>
+            <p className="o-dialog__text">{fill(activeConfirm.bodyKey, values.strings)}</p>
             <ul className="o-settings__confirm-points">
-              {asking.confirmOn.pointKeys.map((p) => (
+              {activeConfirm.pointKeys.map((p) => (
                 <li key={p}>{fill(p, values.strings)}</li>
               ))}
             </ul>

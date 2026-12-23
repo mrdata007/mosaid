@@ -27,10 +27,12 @@ import { activeFilters, toListQuery, type SearchState } from '../search/model';
 import { SearchBar } from '../search/SearchBar';
 import { openPdf } from '../preview/pdf';
 import { Empty, ErrorState, Loading, useToast } from '../states/states';
+import { useNothingYet } from '../states/nothing-yet';
 import { ViewSwitcher } from '../ViewSwitcher';
 import { canImport } from '../import/access';
 import { importHref, loadImportRoute } from '../import/route';
 import { ExportDialog } from './ExportDialog';
+import { groupLabel, useShownGroupBy } from './group-label';
 import { ListTable, type ListGroupData } from './ListTable';
 import type { ListViewDef, SelectionAction } from './types';
 
@@ -138,7 +140,8 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
   const label = useLabel();
   const a = useAction();
   const [openingRecord, startOpeningRecord] = useTransition();
-  const query = { ...toListQuery(def.search, a.state, def), ...def.useInput?.() };
+  const extra = def.useInput?.();
+  const query = { ...toListQuery(def.search, a.state, def), ...extra };
   const source = def.source;
   // 'local': the op answers the whole set once (one cache entry), the page is cut here; 'none': no op at all
   const noOp = source?.kind === 'none' || source?.kind === 'empty';
@@ -184,6 +187,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
   const wide = useMediaQuery('(width >= 75em)');
   const panel = bureau && wide && def.bureauList && def.banner;
   const directory = bureau ? a.action.kanban?.directory : undefined;
+  const nothing = useNothingYet(def, a.state, !showStubs() && !q.isPending && !q.isError && page?.total === 0, extra);
   const activeFilterIds = useMemo(() => new Set(activeFilters(def.search, a.state)), [def.search, a.state]);
   const columns = useMemo(
     () => allowed.filter((c) => !c.optional || shownOptional.has(c.id) || (c.showWhenFilter?.some((f) => activeFilterIds.has(f)) ?? false)),
@@ -193,6 +197,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
   const setSearch = (s: SearchState) => a.setState({ ...a.state, ...s, page: 1 });
   const rows = page?.rows ?? [];
   const groupBy = query.groupBy;
+  const shownGroupBy = useShownGroupBy(groupBy, q);
   const listColumns = useMemo(() => {
     const layout = def.bureauList;
     if (!bureau || !layout || !wide || groupBy) return columns;
@@ -374,6 +379,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
             phoneCards={def.phoneCards === true || !!def.phoneOrder}
             phoneSortMenu={{ ...query.sort, columns: allowed }}
             phoneOrder={def.phoneOrder}
+            phoneCompact={def.phoneCompact}
             openRowLabel={def.openRowLabel}
             documentPanel={Boolean(panel)}
             columns={listColumns}
@@ -399,7 +405,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
       </div>
     );
   else if (!page || (page.total === 0 && (!def.minRows || !showStubs()))) {
-    const filtered = a.state.search.length > 0 || activeFilters(def.search, a.state).length > 0;
+    const filtered = nothing !== 'yes' && (a.state.search.length > 0 || activeFilters(def.search, a.state).length > 0);
     const canCreate = !readOnly && !def.noCreate && !def.createStub && grants(granted, def.createNeeds ?? []);
     const guidance = filtered ? undefined : (directory && canCreate ? a.action.kanban?.emptyHelp : undefined) ?? def.emptyHelp;
     const related = guidance?.link;
@@ -411,7 +417,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
     } : undefined;
     const startImport = withButtons && hasImport && !readOnly ? () => void loadImportRoute().then(() => navigate(importHref(location.search, 'new'))) : undefined;
     const noPhoto = def.key === 'employes.photo' && !a.state.search.length && activeFilterIds.size === 1 && activeFilterIds.has('photo_missing');
-    body = noPhoto ? <Empty title={t('noPhotoMissing')} action={{ label: t('showAllEmployees'), onClick: () => navigate('/a/employes/employes') }} /> : showStubs() ? <Empty /> : def.empty ? <def.empty /> : (
+    body = noPhoto ? <Empty title={t('noPhotoMissing')} action={{ label: t('showAllEmployees'), onClick: () => navigate('/a/employes/employes') }} /> : showStubs() ? <Empty /> : nothing === 'checking' ? <Loading rows={4} /> : def.empty ? <def.empty nothing={nothing === 'yes'} /> : (
       <div className="o-list-empty">
         <Empty
           title={guidance ? label(guidance.titleKey) : t('states.empty', { ns: 'common' })}
@@ -442,6 +448,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
           phoneCards={def.phoneCards === true || !!def.phoneOrder}
           phoneSortMenu={{ ...query.sort, columns: allowed }}
           phoneOrder={def.phoneOrder}
+          phoneCompact={def.phoneCompact}
           openRowLabel={def.openRowLabel}
           documentPanel={Boolean(panel)}
           columns={listColumns}
@@ -450,7 +457,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
           onToggleOptional={toggleOptional}
           rows={rows}
           rowId={def.rowId}
-          groups={groupBy ? (def.groupLabel ? page.groups.map((g) => ({ ...g, label: def.groupLabel!(groupBy, g.key, g.label) })) : page.groups) : null}
+          groups={groupBy ? page.groups.map((g) => ({ ...g, label: groupLabel(def, shownGroupBy, g) })) : null}
           GroupRows={GroupRows}
           totals={page.totals}
           totalsOnly={def.totalsOnly}

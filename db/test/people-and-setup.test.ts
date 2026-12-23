@@ -443,8 +443,8 @@ describe('0039 setup functions', () => {
 
   it('save_unit / save_location / save_product: create and edit; photo required for products', async () => {
     const u = await one(office(), 'SELECT app.save_unit($1::jsonb)::text AS id', [JSON.stringify({ code: 'metre', icon: 'icons/m.svg' })]);
-    await one(office(), 'SELECT app.save_unit($1::jsonb)::text AS id', [JSON.stringify({ id: u, code: 'm' })]);
-    expect(await t.asAdmin((q) => q('SELECT code FROM units WHERE id = $1', [u]))).toEqual([{ code: 'm' }]);
+    await one(office(), 'SELECT app.save_unit($1::jsonb)::text AS id', [JSON.stringify({ id: u, code: 'mm' })]);
+    expect(await t.asAdmin((q) => q('SELECT code FROM units WHERE id = $1', [u]))).toEqual([{ code: 'mm' }]);
     await expect(one(office(), 'SELECT app.save_unit($1::jsonb)::text AS id', [JSON.stringify({ code: 'piece' })])).rejects.toThrow('duplicate_unit');
 
     const l = await one(office(), 'SELECT app.save_location($1::jsonb)::text AS id', [JSON.stringify({ kind: 'vehicle', name: 'Camion 2' })]);

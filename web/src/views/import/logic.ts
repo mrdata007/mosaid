@@ -13,6 +13,7 @@ import {
   isFormulaNoValue,
   isNotImportedHeader,
   isPersonalHeader,
+  moroccoDay,
   normHeader,
   openAmountWarning,
   resolveColumns,
@@ -128,7 +129,8 @@ export function shownCells(cells: readonly Cell[] | null | undefined): string[] 
 
 /**
  * BUG-6: why a column left to "Ne pas importer" will not be imported, when the screen can tell: a column of a
- * kind Mosaid keeps nowhere (e-mail, fax, web site), or a personal one (CIN) no field of the target takes.
+ * kind this import keeps nowhere (fax, web site; e-mail too, but not for customers: they have a field for it), or a
+ * personal one (CIN) no field of the target takes.
  * Null when a field of the target could take it (the person chose to leave it) or nothing is known.
  */
 export function unimportedReason(meta: TargetMeta, header: string, choice: string): 'notKept' | 'personal' | null {
@@ -182,16 +184,10 @@ export const IMPORT_OPTIONS: Readonly<Record<string, readonly OptionField[]>> = 
   ],
 };
 
-/** Today's date in the person's own calendar day, "2026-12-05" (Western digits, never the UTC day). */
-export function localToday(now: Date = new Date()): string {
-  const p = (n: number) => String(n).padStart(2, '0');
-  return `${now.getFullYear()}-${p(now.getMonth() + 1)}-${p(now.getDate())}`;
-}
-
-/** Options a target starts with: its date options that start on today's date. */
+/** Options a target starts with: its date options that start on today's date (Morocco), "2026-12-05". */
 export function startingOptions(target: string, now: Date = new Date()): Record<string, unknown> {
   const out: Record<string, unknown> = {};
-  for (const o of IMPORT_OPTIONS[target] ?? []) if (o.today) out[o.key] = localToday(now);
+  for (const o of IMPORT_OPTIONS[target] ?? []) if (o.today) out[o.key] = moroccoDay(now);
   return out;
 }
 

@@ -3,6 +3,7 @@
 // Asserts exact visible numbers, statuses, balances, and real browser XLSX download bytes.
 import { readFileSync } from 'node:fs';
 import { inflateRawSync } from 'node:zlib';
+import { moroccoDay } from '@erp/contract';
 import { expect, test, type Browser, type Locator, type Page } from '@playwright/test';
 
 const PIN = '482913';
@@ -74,10 +75,7 @@ function unzipEntries(buf: Buffer): Map<string, string> {
 
 /** Today formatted dd/mm/yyyy in Africa/Casablanca (as DateInput expects). */
 function todayDdMmYyyy(addDays = 0): string {
-  const d = new Date(Date.now() + addDays * 86_400_000);
-  const parts = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Casablanca', day: '2-digit', month: '2-digit', year: 'numeric' }).formatToParts(d);
-  const get = (t: string) => parts.find((p) => p.type === t)!.value;
-  return `${get('day')}/${get('month')}/${get('year')}`;
+  return moroccoDay(new Date(Date.now() + addDays * 86_400_000)).split('-').reverse().join('/');
 }
 
 function op<T = unknown>(page: Page, name: string, input: object): Promise<{ status: number; data: T; code?: string }> {
@@ -405,7 +403,7 @@ test.describe.serial('Daily Top 12 on the real API', () => {
     await owner.getByLabel(words('Emplacement de destination', 'مستودع الوجهة')).selectOption(s.storeSecondId);
     await pickMany2One(owner, words('Produit 1', 'المنتج 1'), 'Planche', 'Planche bois');
     await owner.getByLabel(words('Quantité 1', 'الكمية 1')).fill('4');
-    await owner.getByRole('button', { name: words('Enregistrer', 'حفظ'), exact: true }).click();
+    await owner.getByRole('button', { name: words('Transférer le stock', 'تحويل المخزون'), exact: true }).click();
     await pinIfAsked(owner);
     await expect(owner).toHaveURL(/\/a\/inventaire\/interne\/[0-9a-f-]{36}$/, { timeout: 15_000 });
     await expect(owner.locator('.o-statusbar__step[aria-current="step"]')).toHaveText(words('Validé', 'مكتمل'));
@@ -421,7 +419,7 @@ test.describe.serial('Daily Top 12 on the real API', () => {
     await owner.getByLabel(words('Emplacement de destination', 'مستودع الوجهة')).selectOption(s.storeMainId);
     await pickMany2One(owner, words('Produit 1', 'المنتج 1'), 'Planche', 'Planche bois');
     await owner.getByLabel(words('Quantité 1', 'الكمية 1')).fill('1');
-    await owner.getByRole('button', { name: words('Enregistrer', 'حفظ'), exact: true }).click();
+    await owner.getByRole('button', { name: words('Transférer le stock', 'تحويل المخزون'), exact: true }).click();
     await pinIfAsked(owner);
     await expect(owner).toHaveURL(/\/a\/inventaire\/interne\/[0-9a-f-]{36}$/, { timeout: 15_000 });
     await expect(owner.locator('.o-statusbar__step[aria-current="step"]')).toHaveText(words('Validé', 'مكتمل'));
@@ -441,7 +439,7 @@ test.describe.serial('Daily Top 12 on the real API', () => {
     await owner.getByLabel(words('Articles', 'المواد')).selectOption('area');
     await owner.getByLabel(words('Référence commence par', 'المرجع يبدأ بـ')).fill('WOOD');
     await expect(owner.locator('.o-sheet')).toContainText(words(/1 article/, /1 مادة/), { timeout: 10_000 });
-    await owner.getByRole('button', { name: words('Enregistrer', 'حفظ'), exact: true }).click();
+    await owner.getByRole('button', { name: words('Commencer le comptage', 'بدء الجرد'), exact: true }).click();
     await expect(owner).toHaveURL(/\/a\/inventaire\/ajustements\/[0-9a-f-]{36}$/, { timeout: 15_000 });
 
     // Sheet shows Planche bois expected 12 and NOT Vis
@@ -486,7 +484,7 @@ test.describe.serial('Daily Top 12 on the real API', () => {
     await owner.getByLabel(words('Emplacement', 'الموقع')).selectOption(s.storeSecondId);
     await owner.getByLabel(words('Articles', 'المواد')).selectOption('area');
     await owner.getByLabel(words('Référence commence par', 'المرجع يبدأ بـ')).fill('WOOD');
-    await owner.getByRole('button', { name: words('Enregistrer', 'حفظ'), exact: true }).click();
+    await owner.getByRole('button', { name: words('Commencer le comptage', 'بدء الجرد'), exact: true }).click();
     await expect(owner).toHaveURL(/\/a\/inventaire\/ajustements\/[0-9a-f-]{36}$/, { timeout: 15_000 });
 
     await expect(countLines).toBeVisible();

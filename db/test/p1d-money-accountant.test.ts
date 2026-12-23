@@ -73,7 +73,7 @@ async function credit(inv: string, qty: number, returnTo: 'stock' | 'damaged' | 
     inv,
     JSON.stringify([{ invoice_line_id: line, qty, ...(returnTo ? { return_to: returnTo } : {}) }]),
   ]);
-  if (post) await t.asUser(c.as('office'), (q) => q('SELECT app.post_credit_note($1)', [cn]));
+  if (post) await t.asUser(c.as('office'), (q) => q('SELECT app.post_credit_note_once(gen_random_uuid(), $1)', [cn]));
   return cn;
 }
 
@@ -103,7 +103,7 @@ describe('D3 / 0780: app.order_line_invoicing credit-note return rule', () => {
       const cn = await credit(inv, 1, 'stock', false);
       expect(await figures(o.line)).toEqual({ delivered: '3.000', invoiced: '3.000', basis: '3.000', to_invoice: '0.000' });
 
-      await t.asUser(c.as('office'), (q) => q('SELECT app.post_credit_note($1)', [cn]));
+      await t.asUser(c.as('office'), (q) => q('SELECT app.post_credit_note_once(gen_random_uuid(), $1)', [cn]));
       expect(await figures(o.line)).toEqual({ delivered: '2.000', invoiced: '2.000', basis: '2.000', to_invoice: '0.000' });
       await expect(invoiceOrder(o, 1, false)).rejects.toThrow('over_invoiced');
     });
@@ -181,7 +181,7 @@ describe('D3 / 0780: app.order_line_invoicing credit-note return rule', () => {
         { invoice_line_id: l2.id, qty: 1 },
       ]),
     ]);
-    await t.asUser(c.as('office'), (q) => q('SELECT app.post_credit_note($1)', [cn]));
+    await t.asUser(c.as('office'), (q) => q('SELECT app.post_credit_note_once(gen_random_uuid(), $1)', [cn]));
 
     expect(await figures(o1.line)).toEqual({ delivered: '2.000', invoiced: '2.000', basis: '2.000', to_invoice: '0.000' });
     expect(await figures(o2.line)).toEqual({ delivered: '4.000', invoiced: '3.000', basis: '4.000', to_invoice: '1.000' });
@@ -244,7 +244,7 @@ describe('D4 / 0781: app.vat_settled_opening_range', () => {
     );
     // Cleared transfer on supplier opening (2000 DH)
     await t.asUser(adminUser, (q) =>
-      q(`SELECT app.record_supplier_payment($1, 'transfer', 200000, '2025-05-15', '{}'::jsonb, NULL, $2::jsonb)`, [
+      q(`SELECT app.record_supplier_payment_once(gen_random_uuid(), $1, 'transfer', 200000, '2025-05-15', '{}'::jsonb, NULL, $2::jsonb)`, [
         c.p.supplier,
         JSON.stringify([{ document_id: suppOpen, amount_centimes: 200000 }]),
       ]),

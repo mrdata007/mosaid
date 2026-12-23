@@ -1,3 +1,6 @@
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import Fastify from 'fastify';
 import { readSheet } from 'read-excel-file/node';
@@ -7,6 +10,7 @@ import { seedCompany, type SeededCompany } from '../../db/src/seed.js';
 import { registerExportRoutes } from '../src/export/routes.js';
 import { mapDbError } from '../src/errors.js';
 import { runOp } from '../src/executor.js';
+import { diskStore } from '../src/files/store.js';
 import { webCookies } from '../src/http.js';
 import { REGISTRY } from '../src/registry/index.js';
 import { bearer, fakeSessions, poolFor } from './helpers.js';
@@ -46,7 +50,7 @@ beforeAll(async () => {
     if (!mapped) console.error(err);
     return reply.code(mapped?.status ?? 500).send({ code: mapped?.code ?? 'internal' });
   });
-  registerExportRoutes(app, { pool, sessions: sessions(), now, cookies: webCookies(false) });
+  registerExportRoutes(app, { pool, sessions: sessions(), now, files: diskStore(mkdtempSync(join(tmpdir(), 'erp-print-'))), cookies: webCookies(false) });
   await app.ready();
 });
 beforeEach(() => {
@@ -143,6 +147,7 @@ it('requires PIN and all three rights for the accountant file and includes every
     'Factures clients',
     'Avoirs clients',
     'Paiements clients',
+    'Remboursements clients',
     'Factures fournisseurs',
     'Avoirs fournisseurs',
     'Paiements fournisseurs',

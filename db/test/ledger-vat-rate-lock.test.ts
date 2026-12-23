@@ -72,7 +72,7 @@ async function confirmedBill(c: Co, date: string, lines: BillLine[]): Promise<st
 const suppPay = (c: Co, method: 'cash' | 'transfer', amount: number, on: string, bill: string | null): Promise<string> =>
   val<string>(
     c.as('admin'),
-    `SELECT app.record_supplier_payment($1, $2::app.payment_method, $3, $4::date, '{}'::jsonb, $5, $6::jsonb, NULL, NULL)::text AS v`,
+    `SELECT app.record_supplier_payment_once(gen_random_uuid(), $1, $2::app.payment_method, $3, $4::date, '{}'::jsonb, $5, $6::jsonb)::text AS v`,
     [c.p.supplier, method, amount, on, method === 'cash' ? c.register : null, JSON.stringify(bill ? [{ document_id: bill, amount_centimes: amount }] : [])],
   );
 

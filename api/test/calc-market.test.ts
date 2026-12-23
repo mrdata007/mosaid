@@ -46,8 +46,8 @@ describe('Repère Mosaid', () => {
     const { supplier } = await seedPartners(t, P);
     const ids = await t.asAdmin(async (q) => {
       const one = async (sql: string, p: unknown[]) => (await q<{ id: string }>(sql, p))[0]!.id;
-      const kg = await one(`INSERT INTO units (company_id, code) VALUES ($1, 'kg') RETURNING id::text AS id`, [P.companyId]);
-      const tonne = await one(`INSERT INTO units (company_id, code) VALUES ($1, 't') RETURNING id::text AS id`, [P.companyId]);
+      const kg = await one(`INSERT INTO units (company_id, code) VALUES ($1, 'kg') ON CONFLICT (company_id, code) DO UPDATE SET code = EXCLUDED.code RETURNING id::text AS id`, [P.companyId]);
+      const tonne = await one(`INSERT INTO units (company_id, code) VALUES ($1, 't') ON CONFLICT (company_id, code) DO UPDATE SET code = EXCLUDED.code RETURNING id::text AS id`, [P.companyId]);
       const item = await one(`INSERT INTO items (company_id, code, name, photo_path, base_unit_id) VALUES ($1, 'ACR', 'Mon acier S235', 'test/a.jpg', $2) RETURNING id::text AS id`, [P.companyId, kg]);
       await q('INSERT INTO item_unit_conversions (company_id, item_id, unit_id, factor_to_base) VALUES ($1, $2, $3, 1000)', [P.companyId, item, tonne]);
       const loc = await one(`SELECT id::text AS id FROM locations WHERE company_id = $1 ORDER BY created_at LIMIT 1`, [P.companyId]).catch(() => '');

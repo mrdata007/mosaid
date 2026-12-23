@@ -146,7 +146,7 @@
 }
 
 .mo-cf-answer[data-answer="ok"] .mo-cf-answer__icon {
-  color: var(--o-color-badge-success);
+  color: var(--o-color-text-success);
 }
 
 .mo-cf-answer[data-answer="tight"] .mo-cf-answer__icon {
@@ -372,7 +372,7 @@
 }
 
 .mo-cf-row__amt[data-dir="in"] {
-  color: var(--o-color-badge-success);
+  color: var(--o-color-text-success);
 }
 
 .mo-cf-row__amt[data-dir="out"] {
@@ -447,11 +447,20 @@
 
 .mo-cf-field input,
 .mo-cf-field select {
+  font: inherit;
+}
+
+.mo-cf-field input {
   padding: 8px 10px;
   border: 1px solid var(--o-color-border);
   border-radius: 8px;
-  font: inherit;
   background: var(--o-color-surface);
+}
+
+.mo-cf-field select {
+  border: 1px solid var(--mo-dd-border);
+  border-radius: var(--mo-dd-radius);
+  background-color: var(--mo-dd-bg);
 }
 
 .mo-cf-form-actions {

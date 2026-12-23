@@ -1,14 +1,18 @@
 // V6: Ventes › Produits — kanban / list (stock.items; Coût only with costs.view), Variantes (same rows), and
 // the product form (items.list + stock.items by code; items.save with only the changed keys; Archiver).
-import { mePermissions, itemsList } from '@erp/contract';
+import { itemsGet, mePermissions, itemsList, itemsSave, unitsList } from '@erp/contract';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished } from 'vitest';
 import { createQueryClient } from '../../../api/query';
-import { fixture, fixtureTransport } from '../../../api/transport';
+import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
 import { SessionGate } from '../../../auth/SessionGate';
-import '../../../i18n';
+import { i18n, setLanguage } from '../../../i18n';
+import arVentes from '../../../i18n/ar/ventes.json';
+import arViews from '../../../i18n/ar/views.json';
+import frVentes from '../../../i18n/fr/ventes.json';
+import frViews from '../../../i18n/fr/views.json';
 import { appRoutes } from '../../../router';
 import { ShellConfigProvider, type ViewRenderers } from '../../../shell/context';
 import { FormView } from '../../../views/form/FormView';
@@ -30,10 +34,10 @@ const VIEWS: ViewRenderers = {
 const SALES = ['sales.view'];
 const FULL = ['sales.view', 'catalog.edit', 'costs.view', 'stock_value.view'];
 
-function renderAt(path: string, permissions = FULL, products = demoProducts()) {
+function renderAt(path: string, permissions = FULL, products = demoProducts(), first: FixtureEntry[] = []) {
   const server = productsServer(products);
   const sales = salesServer().entries.filter((e) => e.op !== itemsList);
-  const transport = fixtureTransport([fixture(mePermissions, permissions), ...sales, ...server.entries, ...chatterServer().entries], {
+  const transport = fixtureTransport([...first, fixture(mePermissions, permissions), ...sales, ...server.entries, ...chatterServer().entries], {
     'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
   });
   const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
@@ -290,6 +294,34 @@ describe('Product form (V-11)', () => {
     expect(server.saves[0]).not.toHaveProperty('costCentimes');
   });
 
+  it.each(['fr', 'ar'] as const)('S1: pre-selects pièce as the default unit on a new product and saves without touching the unit box (%s)', async (lang) => {
+    if (lang === 'ar') for (const ns of ['ventes', 'views', 'shell']) i18n.addResourceBundle('ar', ns, (await import(`../../../i18n/ar/${ns}.json`)).default, true, true);
+    await i18n.changeLanguage(lang);
+    onTestFinished(async () => { await i18n.changeLanguage('fr'); });
+    const word = (key: string) => i18n.t(key as never) as string;
+    const pieceId = '00000000-0000-4000-8000-000000000811';
+    const units = [{ id: '00000000-0000-4000-8000-000000000810', code: 'kg', icon: null }, { id: pieceId, code: 'pièce', icon: null }];
+    const server = productsServer(demoProducts());
+    const sales = salesServer().entries.filter((e) => e.op !== itemsList && e.op !== unitsList);
+    const transport = fixtureTransport([fixture(mePermissions, FULL), ...sales, fixture(unitsList, () => units), ...server.entries, ...chatterServer().entries], {
+      'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
+    });
+    const router = createMemoryRouter(appRoutes(), { initialEntries: ['/a/ventes/produits/new'] });
+    render(
+      <SessionGate transport={transport} queryClient={createQueryClient()}>
+        <ShellConfigProvider views={VIEWS}>
+          <RouterProvider router={router} />
+        </ShellConfigProvider>
+      </SessionGate>,
+    );
+    const user = userEvent.setup();
+    await user.type(await screen.findByRole('textbox', { name: word('ventes:produitForm.nameLabel') }), 'Porte métallique');
+    expect(screen.getByRole('combobox', { name: word('ventes:produitForm.fields.unit') })).toHaveValue(lang === 'ar' ? 'قطعة' : 'pièce');
+    await user.click(screen.getByRole('button', { name: word('views:form.save') }));
+    await waitFor(() => expect(server.saves).toHaveLength(1));
+    expect(server.saves[0]).toMatchObject({ name: 'Porte métallique', baseUnitId: pieceId });
+  });
+
   it('keeps the base unit editable for an unused stock item', async () => {
     renderAt(`/a/ventes/produits/${all[3]!.id}`);
     expect(await screen.findByRole('combobox', { name: 'Unité de mesure' })).toBeEnabled();
@@ -308,6 +340,113 @@ describe('Product form (V-11)', () => {
     await waitFor(() => expect(server.saves).toEqual([{ id: FIRST.id, name: 'Table basse', minQtyBase: 3 }]));
   });
 
+  it.each([
+    ['fr', frVentes, frViews, /Un autre produit a déjà cette référence interne \(il est peut-être archivé\)/],
+    ['ar', arVentes, arViews, /يوجد منتج آخر بنفس المرجع الداخلي \(قد يكون مؤرشفاً\)/],
+  ] as const)('the reference of another product (%s): said so, what was typed stays, another reference is saved', async (lang, ventes, views, reason) => {
+    await setLanguage(lang);
+    try {
+      const { user, server } = renderAt(`/a/ventes/produits/${FIRST.id}`, FULL, undefined, [failure(itemsSave, 409, 'code_taken')]);
+      // the fields are drawn again after a save: found again each time
+      const code = () => screen.findByRole('textbox', { name: ventes.produitForm.fields.code });
+      await user.clear(await code());
+      await user.type(await code(), all[1]!.code);
+      await user.click(screen.getByRole('button', { name: views.form.save }));
+      expect(await screen.findByRole('alert')).toHaveTextContent(reason);
+      expect(await code()).toHaveValue(all[1]!.code);
+      expect(server.saves).toEqual([]);
+      await user.type(await code(), '-B');
+      await user.click(screen.getByRole('button', { name: views.form.save }));
+      await waitFor(() => expect(server.saves).toEqual([{ id: FIRST.id, code: `${all[1]!.code}-B` }]));
+      await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    } finally {
+      await setLanguage('fr');
+    }
+  });
+
+  it('the other refusals of a product: a reference too long (nothing sent), a unit changed after a stock movement', async () => {
+    const { user, server, calls } = renderAt(`/a/ventes/produits/${all[3]!.id}`, FULL, undefined, [failure(itemsSave, 400, 'invalid_event')]);
+    const code = () => screen.findByRole('textbox', { name: 'Référence interne' });
+    await user.clear(await code());
+    await user.type(await code(), 'R'.repeat(41));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/trop longue ou trop grande : 120 caractères au plus pour le nom, 40 pour la référence interne/);
+    expect(calls('items.save')).toHaveLength(0);
+    await user.clear(await code());
+    await user.type(await code(), all[3]!.code);
+    const unit = screen.getByRole('combobox', { name: 'Unité de mesure' });
+    await user.clear(unit);
+    await user.type(unit, 'm²');
+    await user.click(await screen.findByRole('option', { name: 'm²' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls('items.save')).toHaveLength(1));
+    expect(await screen.findByRole('alert')).toHaveTextContent("L’unité de mesure est fixe après un mouvement de stock.");
+    expect(server.saves).toEqual([]);
+  });
+
+  it.each([
+    ['fr', frVentes, frViews, 'L’article a encore du stock : videz-le partout avant de changer le suivi par lot.'],
+    ['ar', arVentes, arViews, 'ما زال للمادة مخزون: أفرغه في كل مكان قبل تغيير التتبع بالدفعة.'],
+  ] as const)('batch tracking of a product that has stock (1606, %s): locked with its reason; stock received meanwhile: the refusal says it', async (lang, ventes, views, reason) => {
+    await setLanguage(lang);
+    try {
+      const { fields, tabs } = ventes.produitForm;
+      const first = renderAt(`/a/ventes/produits/${FIRST.id}`);
+      await first.user.click(await screen.findByRole('tab', { name: tabs.inventory }));
+      expect(screen.getByRole('checkbox', { name: fields.tracksBatches })).toBeDisabled();
+      expect(screen.getByText(reason)).toBeInTheDocument();
+      cleanup();
+
+      // the page shows no stock, the server knows better
+      const { user, server, calls } = renderAt(`/a/ventes/produits/${all[3]!.id}`, FULL, undefined, [failure(itemsSave, 409, 'invalid_transition')]);
+      await user.click(await screen.findByRole('tab', { name: tabs.inventory }));
+      expect(screen.queryByText(reason)).toBeNull();
+      await user.click(screen.getByRole('checkbox', { name: fields.tracksBatches }));
+      await user.click(screen.getByRole('button', { name: views.form.save }));
+      expect(await screen.findByRole('alert')).toHaveTextContent(reason);
+      expect(calls('items.save')).toHaveLength(1);
+      expect(server.saves).toEqual([]);
+    } finally {
+      await setLanguage('fr');
+    }
+  });
+
+  it.each([
+    ['fr', frVentes, frViews, 'Une partie du stock ne suit pas ce réglage : changez-le pour pouvoir sortir cette partie.'],
+    ['ar', arVentes, arViews, 'جزء من المخزون لا يوافق هذا الإعداد: غيّره لتتمكن من إخراج هذا الجزء.'],
+  ] as const)('stock that does not fit the batch setting (1606, %s): the box is open, says why, and is saved', async (lang, ventes, views, reason) => {
+    await setLanguage(lang);
+    try {
+      const got = productsServer().products[0]!;
+      const mismatch = fixture(itemsGet, () => ({ ...got, batchMismatch: true, movesIn: null, movesOut: null, qtySold: null }));
+      const { user, server } = renderAt(`/a/ventes/produits/${FIRST.id}`, FULL, undefined, [mismatch]);
+      await user.click(await screen.findByRole('tab', { name: ventes.produitForm.tabs.inventory }));
+      expect(screen.getByText(reason)).toBeInTheDocument();
+      await user.click(screen.getByRole('checkbox', { name: ventes.produitForm.fields.tracksBatches }));
+      await user.click(screen.getByRole('button', { name: views.form.save }));
+      await waitFor(() => expect(server.saves).toEqual([{ id: FIRST.id, tracksBatches: !got.tracksBatches }]));
+    } finally {
+      await setLanguage('fr');
+    }
+  });
+
+  it.each([
+    ['fr', frVentes, frViews, /Ce produit a déjà servi .* Créez un nouveau produit\./],
+    ['ar', arVentes, arViews, /سبق استعمال هذا المنتج .* أنشئ منتجاً جديداً\./],
+  ] as const)('a product already used turned into a service (1606, %s): the refusal says to create a new product', async (lang, ventes, views, reason) => {
+    await setLanguage(lang);
+    try {
+      const { fields, types } = ventes.produitForm;
+      const { user, server } = renderAt(`/a/ventes/produits/${FIRST.id}`, FULL, undefined, [failure(itemsSave, 409, 'item_type_in_use')]);
+      await user.selectOptions(await screen.findByRole('combobox', { name: fields.type }), types.service);
+      await user.click(screen.getByRole('button', { name: views.form.save }));
+      expect(await screen.findByRole('alert')).toHaveTextContent(reason);
+      expect(server.saves).toEqual([]);
+    } finally {
+      await setLanguage('fr');
+    }
+  });
+
   it('Politique de facturation (0077): the item policy with its help; changing it sends only invoicePolicy', async () => {
     const { user, server } = renderAt(`/a/ventes/produits/${FIRST.id}`);
     const policy = await screen.findByRole('combobox', { name: 'Politique de facturation' });
@@ -319,6 +458,17 @@ describe('Product form (V-11)', () => {
     expect(screen.getByText('Facturation après livraison, sur les quantités livrées, non commandées.')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(server.saves).toEqual([{ id: FIRST.id, invoicePolicy: 'delivery' }]));
+  });
+
+  it('F18 (1604): on a service the policy help says it is never delivered, whatever the policy', async () => {
+    const { user } = renderAt(`/a/ventes/produits/${FIRST.id}`);
+    const policy = await screen.findByRole('combobox', { name: 'Politique de facturation' });
+    const help = "Un service ne se livre pas : il se facture dès la commande, jusqu'à la quantité commandée.";
+    expect(screen.queryByText(help)).toBeNull();
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Type de produit' }), 'service');
+    await user.selectOptions(policy, 'delivery');
+    expect(screen.getByText(help)).toBeInTheDocument();
+    expect(screen.queryByText('Facturation après livraison, sur les quantités livrées, non commandées.')).toBeNull();
   });
 
   it('without costs.view: no Coût field; without catalog.edit: read-only (the policy shown as text)', async () => {

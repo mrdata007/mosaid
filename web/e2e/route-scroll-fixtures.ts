@@ -2,7 +2,7 @@
 // A single answer per operation keeps repeated visits independent of navigation order.
 import {
   accountGet, bankAccountsList, bankStatementsList, calcStats, collectionQueue, collectionSettingsGet, financeAlertsList,
-  contactClassificationGet, contactDirectoryList, crmTeamsList,
+  contactClassificationGet, contactDirectoryList, crmTeamsList, expensesList,
   instrumentBookAccounts, instrumentBooksList, issuedList, ledgerJournals, ledgerEntries, ledgerChecks, noticesOwnerAdmins, noticesOwnerNotActivated,
   payablesAging, paymentsProposals, statementAccounts, stockCountsList, supplierReturnsList, vatSummary,
   aiConnectionsList, aiConnectionsMine, aiCreditsStatus, aiToolCallsList, driveRetention, payrollRunsList,
@@ -12,7 +12,7 @@ import {
   moneyDirectorAccess, moneyCashThirteenWeeks, moneyFinanceWeekly, moneyInstrumentExposure, moneyMargins, moneyReceivables, moneyWeeklyEmail,
   moneyBankGaps, moneyTaxSocial,
   textChatStatus, voiceChatStatus, payrollCnssMonth, payrollOccasionalList, payrollOpeningYtdList, payrollRubricsList, payrollSettingsList,
-  quotesCreate, quotesUpdate, termsOverview,
+  quotesCreate, quotesUpdate, termsOverview, companyInvoiceNumbering,
 } from '@erp/contract';
 import { fixture, type FixtureEntry } from '../src/api/transport';
 import { PLAN_ACTIVE } from '../src/apps/fixtures';
@@ -60,6 +60,14 @@ const settings = {
   expenseVatNeedsSupplier: false, defaultItemNature: 'goods',
 } as const;
 
+// Longer than the screen, so that the last row's buttons have to be reached.
+const expenses = Array.from({ length: 8 }, (_, i) => ({
+  id: `00000000-0000-4000-8000-00000000010${i}`, status: 'proposed' as const, checkReason: null, number: null, year: null,
+  expenseDate: today, totalCentimes: 1000, vatCentimes: 0, vatRateBp: null, paidFrom: null, cashRegisterId: null,
+  categoryId: null, categoryName: null, supplierId: null, supplierName: null, projectId: null,
+  photoPath: 'file:00000000-0000-4000-8000-000000000001', cancelReason: null,
+}));
+
 export async function scrollFixtures(page: Page) {
   const permissions = [...PERMISSION_CODES];
   const base = defaultOps({
@@ -86,6 +94,7 @@ export async function scrollFixtures(page: Page) {
     fixture(moneyTaxSocial, { state: 'ready', today, vat: null, cnss: [] }),
     fixture(moneyInstrumentExposure, { state: 'empty', today }),
     fixture(moneyReceivables, { state: 'empty', today, totalCentimes: null, count: 0, rows: [], next: null }),
+    fixture(expensesList, ({ status }) => (status === 'proposed' ? expenses : [])),
     fixture(moneyCashThirteenWeeks, {
       state: 'ready', basis: 'empty', payroll: false, vat: false, bankDay: null, opening: null,
       firstWith: null, firstWithout: null, excluded: [],
@@ -137,6 +146,7 @@ export async function scrollFixtures(page: Page) {
     fixture(calcRatesAmounts, []), fixture(calcUnvaluedItems, []), fixture(calcPriceLists, []),
     fixture(calcSettingsGet, { defaultMode: 'margin', defaultRateBp: 0, minMarginBp: 0, minJobPriceCentimes: null, priceRounding: 1, contributeMarket: false }),
     fixture(stockCountsAreaOptions, { matching: null, categories: [] }),
+    fixture(companyInvoiceNumbering, { year: 2026, started: false, nextNumber: 1, highestImported: { ref: 'FA-2026-0450', number: 450 } }),
     fixture(mailOutboxList, []),
     fixture(mailSettingsGet, { masterOn: false, c1On: false, c2On: false, c3On: false, i1On: false, m1On: false, m2On: false, instrumentsOn: false, dailyCap: 1 }),
     fixture(mailPrefsGet, { marchesDigest: false, ownerSummary: false, canMarches: true, isOwner: true }),

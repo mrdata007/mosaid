@@ -20,12 +20,14 @@ async function openPay(id: string): Promise<void> {
   await c.owner.goto(`/a/comptabilite/paiements/${id}`);
   await expect(status(c.owner)).toBeVisible({ timeout: 15_000 });
 }
+/** These windows undo something: their answer is the red one (the blue one is the way out). */
+const UNDOES = ['Marquer comme rejeté', 'Annuler le paiement', 'Endossement retourné'];
 async function dlgGo(name: string, label: string, after?: () => Promise<void>): Promise<void> {
   await c.owner.getByRole('button', { name, exact: true }).first().click();
   const dlg = c.owner.getByRole('dialog');
   await expect(dlg).toBeVisible();
   if (after) await after();
-  void label; await dlg.locator('footer .o-btn--primary').click();
+  void label; await dlg.locator(UNDOES.includes(name) ? 'footer [data-destructive]' : 'footer .o-btn--primary').click();
   await pinIfAsked(c.owner, 1500);
   await expect(dlg).toHaveCount(0, { timeout: 15_000 });
 }

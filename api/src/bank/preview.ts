@@ -1,13 +1,15 @@
 import { createHash } from 'node:crypto';
-import { FILE_MAX_BYTES } from '@erp/contract';
+import { FILE_MAX_BYTES, type bankStatementPreview, type bankStatementRefusal, type z } from '@erp/contract';
 import type { FastifyInstance, FastifyRequest, FastifyReply } from 'fastify';
 import { ApiError, mapDbError } from '../errors.js';
 import { enterAsCaller, inTransaction, runOp, type ExecDeps } from '../executor.js';
 import type { RegistryEntry } from '../op-registry.js';
+import { sniffMime } from '../files/sniff.js';
 import { sessionToken, type WebCookies } from '../http.js';
 import { ImportFileError } from '../imports/parse.js';
 import { fileErrorStatus } from '../imports/routes.js';
-import { readStatement } from './statement.js';
+import { readStatementPdf } from './statement-pdf.js';
+import { readStatementFile, StatementRefusal } from './statement.js';
 
 interface PreviewDeps extends ExecDeps {
   cookies: WebCookies;
@@ -27,6 +29,13 @@ function previewLabel(label: string): string {
   const cue = folded.match(/\b(frais|commissions?|agios|cnss|impots?|taxes?|escompte|tva|timbre|dgi|remboursement\s+(?:de\s+)?pret|ech\s+pret|echeance\s+(?:de\s+)?(?:pret|credit|emprunt))\b/i);
   return cue ? cue[0] + ' Virement — masqué' : 'Virement — masqué';
 }
+
+/** A cell of the file repeated in a message: an account number masked first, then cut (a number cut in two would escape the mask). */
+function shown(text: string): string {
+  const masked = previewLabel(text);
+  return masked.length > 80 ? masked.slice(0, 79) + '…' : masked;
+}
+const MAX_ISSUES = 20;
 
 /** Preview belongs only to the authorized uploader. The database repeats the machine
  * checks on import. An original file must never enter the general import-job table. */
@@ -75,16 +84,23 @@ export function registerBankPreview(app: FastifyInstance, deps: PreviewDeps, gri
     }, async (req, reply) => {
       if (!Buffer.isBuffer(req.body)) return reply.code(400).send({ code: 'unsupported_type' });
       try {
-        const lines = await readStatement(req.body);
+        const read = sniffMime(req.body) === 'application/pdf' ? readStatementPdf : readStatementFile;
+        const { lines, skipped, unread } = await read(req.body);
         return {
           fileSha256: createHash('sha256').update(req.body).digest('hex'),
           rows: lines.map(line => [
             line.date,
             previewLabel(line.label),
             line.amount.toString(), line.balance?.toString() ?? null,
-          ])
-        };
+          ]),
+          ...(skipped.length ? { skipped: skipped.map(line => ({ ...line, text: shown(line.text) })) } : {}),
+          ...(unread ? { unread: unread.map(part => ({ ...part, name: shown(part.name) })) } : {}),
+        } satisfies z.input<typeof bankStatementPreview>;
       } catch (err) {
+        if (err instanceof StatementRefusal) {
+          const issues = err.issues.slice(0, MAX_ISSUES).map(issue => ({ ...issue, value: shown(issue.value) }));
+          return reply.code(400).send({ code: 'invalid_input', issues, count: err.issues.length } satisfies z.input<typeof bankStatementRefusal> & { code: string });
+        }
         if (err instanceof ImportFileError) return reply.code(fileErrorStatus(err.code)).send({ code: err.code });
         throw err;
       }

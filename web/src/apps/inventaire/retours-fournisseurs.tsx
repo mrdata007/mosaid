@@ -102,11 +102,16 @@ export function srLinesInput(lines: readonly SrLineDraft[]): { lines: { receiptL
   return out.length ? { lines: out } : { error: 'noLines' };
 }
 
+/** The Lot column is drawn when a line follows lots, or came in with one (an item that stopped following them). */
+export const hasLot = (l: Pick<SrLineDraft, 'tracksBatches' | 'receiptBatchId'>) => l.tracksBatches || l.receiptBatchId !== null;
+
 // ---- list ------------------------------------------------------------------------------------------------
 
 export const RETOURS_FOURNISSEURS_LIST = defineList({
   op: supplierReturnsList,
   key: 'inventaire.retours-fournisseurs.list',
+  phoneOrder: ['supplier', 'reference', 'date', 'status', 'receipt', 'location'],
+  phoneCompact: true,
   rowId: (r: ReturnRow) => r.id,
   columns: [
     { id: 'reference', labelKey: k('columns.number'), widget: 'text', value: supplierReturnNumber, sort: 'number', strong: true, width: 140 },
@@ -299,12 +304,13 @@ function useLotOptions(l: SrLineDraft, locationId: string | null): Option[] {
 
 function SrLinesTable({ lines, locationId, editable, onChange }: { lines: SrLineDraft[]; locationId: string | null; editable: boolean; onChange: (receiptLineId: string, x: Partial<Pick<SrLineDraft, 'qty' | 'batchId'>>) => void }) {
   const label = useLabel();
+  const lots = lines.some(hasLot);
   return (
     <table className="o-list o-lines__table o-sr-lines mo-tstack" role="table">
       <thead role="rowgroup">
         <tr role="row">
           <th role="columnheader">{label(k('lines.product'))}</th>
-          <th role="columnheader">{label(k('lines.lot'))}</th>
+          {lots && <th role="columnheader">{label(k('lines.lot'))}</th>}
           <th role="columnheader" data-num>{label(k('lines.received'))}</th>
           <th role="columnheader" data-num>{label(k('lines.returned'))}</th>
           <th role="columnheader" data-num>{label(k('lines.max'))}</th>
@@ -314,20 +320,20 @@ function SrLinesTable({ lines, locationId, editable, onChange }: { lines: SrLine
       </thead>
       <tbody role="rowgroup">
         {lines.map((l, i) => (
-          <SrLineRow key={l.receiptLineId} line={l} row={i + 1} locationId={locationId} editable={editable} onChange={(x) => onChange(l.receiptLineId, x)} />
+          <SrLineRow key={l.receiptLineId} line={l} row={i + 1} locationId={locationId} withLot={lots} editable={editable} onChange={(x) => onChange(l.receiptLineId, x)} />
         ))}
       </tbody>
     </table>
   );
 }
 
-function SrLineRow({ line, row, locationId, editable, onChange }: { line: SrLineDraft; row: number; locationId: string | null; editable: boolean; onChange: (x: Partial<Pick<SrLineDraft, 'qty' | 'batchId'>>) => void }) {
+function SrLineRow({ line, row, locationId, withLot, editable, onChange }: { line: SrLineDraft; row: number; locationId: string | null; withLot: boolean; editable: boolean; onChange: (x: Partial<Pick<SrLineDraft, 'qty' | 'batchId'>>) => void }) {
   const label = useLabel();
   const lots = useLotOptions(line, locationId);
   return (
     <tr role="row" className="o-lines__row">
-      <td role="cell">{line.itemName}</td>
-      <td role="cell" data-label={label(k('lines.lot'))}>
+      <td role="cell" data-wrap="">{line.itemName}</td>
+      {withLot && <td role="cell" data-label={label(k('lines.lot'))}>
         {line.tracksBatches && editable ? (
           <select className="o-field__input" aria-label={`${label(k('lines.lot'))} ${row}`} value={line.batchId ?? ''} onChange={(e) => onChange({ batchId: e.target.value || null })}>
             {lots.map((o) => (
@@ -337,7 +343,7 @@ function SrLineRow({ line, row, locationId, editable, onChange }: { line: SrLine
         ) : (
           (lots.find((o) => o.value === line.batchId)?.label ?? line.receiptBatchNumber ?? '')
         )}
-      </td>
+      </td>}
       <td role="cell" data-num data-label={label(k('lines.received'))}>{qtyInput(line.received)}</td>
       <td role="cell" data-num data-label={label(k('lines.returned'))}>{qtyInput(line.returned)}</td>
       <td role="cell" data-num data-label={label(k('lines.max'))}>{qtyInput(line.max)}</td>
@@ -416,7 +422,7 @@ function CancelSupplierReturnDialog({ rec, onClose }: { rec: SupplierReturn; onC
       title={label(k('cancel.title'))}
       onClose={onClose}
       buttons={[
-        { label: label(k('cancel.confirm')), primary: true, disabled: busy || reason.trim() === '', onClick: () => void run() },
+        { label: label(k('cancel.confirm')), destructive: true, disabled: busy || reason.trim() === '', onClick: () => void run() },
         { label: label(k('cancel.back')), onClick: onClose },
       ]}
     >
@@ -516,10 +522,14 @@ export const RETOUR_FOURNISSEUR_FORM: FormDef<SupplierReturn, SrDraft, SrLineDra
     fixed: true,
     stubLinks: [],
     // STK-08: a posted / cancelled return has no Reçu / Déjà retourné / Maximum (sent empty) and says "Retourné"
-    useHiddenColumns: (lines) => (lines.length > 0 && lines.every((l) => l.received === '') ? ['received', 'returned', 'max', 'qty'] : ['qtyDone']),
+    // Lot only when a line has one: the product's name takes the room
+    useHiddenColumns: (lines) => [
+      ...(lines.length > 0 && lines.every((l) => l.received === '') ? ['received', 'returned', 'max', 'qty'] : ['qtyDone']),
+      ...(lines.some(hasLot) ? [] : ['lot']),
+    ],
     columns: [
-      { id: 'product', labelKey: k('lines.product'), widget: 'char', get: (l) => l.itemName, readOnlyFor: () => true },
-      { id: 'lot', labelKey: k('lines.lot'), widget: 'selection', width: 190, get: (l) => l.batchId, set: (l, v) => ({ ...l, batchId: (v as string | null) ?? l.receiptBatchId }), useLineOptions: (l) => (l.tracksBatches ? [{ value: l.batchId ?? '', label: l.receiptBatchNumber ?? '' }] : []), readOnlyFor: (l) => !l.tracksBatches },
+      { id: 'product', labelKey: k('lines.product'), widget: 'char', wrap: true, get: (l) => l.itemName, readOnlyFor: () => true },
+      { id: 'lot', labelKey: k('lines.lot'), widget: 'selection', width: 140, get: (l) => l.batchId, set: (l, v) => ({ ...l, batchId: (v as string | null) ?? l.receiptBatchId }), useLineOptions: (l) => (hasLot(l) ? [{ value: l.batchId ?? '', label: l.receiptBatchNumber ?? '' }] : []), readOnlyFor: (l) => !l.tracksBatches },
       { id: 'received', labelKey: k('lines.received'), widget: 'number', width: 90, get: (l) => (l.received ? qtyInput(l.received) : ''), readOnlyFor: () => true },
       { id: 'returned', labelKey: k('lines.returned'), widget: 'number', width: 110, get: (l) => (l.returned ? qtyInput(l.returned) : ''), readOnlyFor: () => true },
       { id: 'max', labelKey: k('lines.max'), widget: 'number', width: 90, get: (l) => (l.max ? qtyInput(l.max) : ''), readOnlyFor: () => true },

@@ -11,6 +11,7 @@ import { Link } from 'react-router';
 import { useApiClient, useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import { Money } from '../../i18n/Money';
+import { badDateIn } from '../../lib/bad-date';
 import { useLabel, usePermissions } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
 import { Pager } from '../../views/Pager';
@@ -141,6 +142,8 @@ const lineList = (
     selectionSummary: rows => formatMinutes(rows.reduce((total, r) => total + r.minutes, 0)),
     phoneOrder: ['employee', 'hours', 'project', 'task', 'date', 'overlap', 'cost', 'status'],
     search: { ...LINE_SEARCH, defaultFilters },
+    // a day as in the date column (the server sends "2026-11-16")
+    groupLabel: (by, key, label) => (by === 'work_date' && key ? formatDateValue(key) : label),
     sortFields: ['work_date', 'employee', 'minutes', 'created'],
     defaultSort: { field: 'work_date', dir: 'desc' },
     pageSize: LIST_LIMIT,
@@ -323,7 +326,8 @@ export const LINE_FORM: FormDef<Line, LineDraft> = {
           {
             id: 'delete',
             labelKey: pk('actions.deleteLine'),
-            confirm: { titleKey: pk('deleteLine.title'), bodyKey: pk('deleteLine.body') },
+            destructive: true,
+            confirm: { titleKey: pk('deleteLine.title'), bodyKey: pk('deleteLine.body'), confirmKey: pk('deleteLine.title') },
             run: (c, rec) => c.callOp(timesheetsDeleteDraft, { lineId: rec.id }),
             errorKeys: { immutable_row: pk('errors.immutable_row') },
           },
@@ -473,7 +477,7 @@ export function TaskLinesPanel({ rec }: { rec: { id: string; projectId: string; 
           aria-label={label(pk('lines.add'))}
           onSubmit={(e) => {
             e.preventDefault();
-            void log();
+            if (!badDateIn(e.currentTarget)) void log();
           }}
         >
           <Row labelKey={pk('fields.workDate')}>{(id) => <DateInput id={id} value={draft.workDate} invalid={!!errors.workDate} onChange={(v) => edit({ ...draft, workDate: v })} />}</Row>

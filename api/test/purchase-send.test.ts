@@ -147,6 +147,24 @@ describe('supplier mail', () => {
     expect((await sql('SELECT id FROM record_notes WHERE record_id=$1 AND kind=$2', [id, 'note']))).toHaveLength(2);
   });
 
+  it('a draft order changed since the buyer read it (1608): refused, nothing leaves; the latest version goes, and so does a page that sends no revision', async () => {
+    const id = await draft();
+    const revision = async () => (await op('purchase_orders.get', tok(L, 'achats'), { purchaseOrderId: id, withRevision: true })).body.data!.revision;
+    const read = await revision();
+    const change = await op('purchase_orders.update', tok(L, 'admin'), {
+      clientEventId: randomUUID(), purchaseOrderId: id, lines: [{ itemId: L.cat.wood, unitId: L.cat.piece, qty: 12, unitPriceCentimes: 1000, vatRateBp: 2000 }],
+    });
+    expect(change.status).toBe(200);
+    const before = mailer.sent.length;
+    const late = await send(id, { expectedRevision: read });
+    expect({ status: late.statusCode, body: late.json() }).toEqual({ status: 409, body: { code: 'draft_changed' } });
+    expect(mailer.sent).toHaveLength(before);
+    expect((await get(id)).rfqSentAt).toBeNull();
+    expect((await send(id, { expectedRevision: await revision() })).statusCode).toBe(200);
+    expect(mailer.sent).toHaveLength(before + 1);
+    expect((await send(await draft())).statusCode).toBe(200);
+  });
+
   it('preserves a draft on a provider refusal and permits an explicit retry with a new event', async () => {
     const id = await draft();
     const before = mailer.sent.length;

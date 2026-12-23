@@ -55,6 +55,10 @@ const PIN_DECISIONS: Readonly<Record<string, Decision>> = {
   'payments.endorse': 'AMOUNT',
   // 1485: giving an endorsement back (reverses that supplier payment): the same supplier-payment line as endorsing.
   'payments.return_endorsement': 'AMOUNT',
+  // 1594 (Ali 2026-12-21): a stock write-off (negative adjustment) above 5 000 DH at cost, the stock count line.
+  'stock.post': 'AMOUNT',
+  // 1601 (new ops, 2026-12-22): money given back to a customer and its cancellation, above 5 000 DH (stricter than a supplier payment).
+  'customer_refunds.record': 'AMOUNT', 'customer_refunds.cancel': 'AMOUNT',
 };
 
 const ALL: [string, RegistryEntry][] = [...REGISTRY.entries(), ...INTERNAL_REGISTRY.entries()];
@@ -63,12 +67,12 @@ const names = (d: Decision | Decision[]) =>
   Object.entries(PIN_DECISIONS).filter(([, v]) => (Array.isArray(d) ? d.includes(v) : v === d)).map(([k]) => k).sort();
 
 describe('the PIN list (one table, both ways)', () => {
-  it('counts: 145 = KEEP 83 (80 always, 23 of them the 5-minute account PIN, + 3 WHEN) / DROP 44 / AMOUNT 15 / ONCE 3', () => {
+  it('counts: 148 = KEEP 83 (80 always, 23 of them the 5-minute account PIN, + 3 WHEN) / DROP 44 / AMOUNT 18 / ONCE 3', () => {
     const count = (d: Decision) => names(d).length;
-    expect(Object.keys(PIN_DECISIONS)).toHaveLength(145);
+    expect(Object.keys(PIN_DECISIONS)).toHaveLength(148);
     expect({ keep: count('KEEP') + count('KEEP5m') + count('WHEN'), always: count('KEEP') + count('KEEP5m'), fiveMin: count('KEEP5m'),
       when: count('WHEN'), drop: count('DROP'), amount: count('AMOUNT'), once: count('ONCE') })
-      .toEqual({ keep: 83, always: 80, fiveMin: 23, when: 3, drop: 44, amount: 15, once: 3 });
+      .toEqual({ keep: 83, always: 80, fiveMin: 23, when: 3, drop: 44, amount: 18, once: 3 });
     // the review's 142 (82 / 44 / 13 / 3) + ai_drafts.accept_transfer
     expect(count('KEEP') + count('KEEP5m') + count('WHEN') - 1).toBe(82);
   });

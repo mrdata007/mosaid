@@ -120,7 +120,7 @@ const custPay = (c: InvoicingCo, method: string, amount: number, on: string, opt
 const suppPay = (c: InvoicingCo, method: string, amount: number, on: string, opts: { instr?: string; box?: string | null } = {}): Promise<string> =>
   val<string>(
     c.as('admin'),
-    `SELECT app.record_supplier_payment($1, $2::app.payment_method, $3, $4::date, $5::jsonb, $6, '[]'::jsonb, NULL, NULL)::text AS v`,
+    `SELECT app.record_supplier_payment_once(gen_random_uuid(), $1, $2::app.payment_method, $3, $4::date, $5::jsonb, $6, '[]'::jsonb)::text AS v`,
     [c.p.supplier, method, amount, on, opts.instr ?? '{}', opts.box ?? null],
   );
 const setStatus = (c: InvoicingCo, payment: string, status: string, on: string, who: 'office' | 'admin' = 'office'): Promise<unknown> =>

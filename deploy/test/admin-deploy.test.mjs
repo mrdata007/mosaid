@@ -215,7 +215,7 @@ test('install.sh: erp_admin before the migrations, generated secrets, health-bea
     assert.ok(set < q.indexOf("ALTER ROLE erp_admin PASSWORD :'admin_password';"), `${f}: SETs before the password`);
   }
   assert.match(file('admin-login.sql'), /CREATE ROLE erp_admin LOGIN NOINHERIT NOBYPASSRLS NOCREATEDB NOCREATEROLE;/, 'no password in CREATE ROLE');
-  assert.match(m, /staff\) "\$\{COMPOSE\[@\]\}" run --rm -T migrate node_modules\/\.bin\/tsx src\/cli\/staff\.ts "\$@"/);
+  assert.match(m, /staff\) "\$\{COMPOSE\[@\]\}" run --rm -T --no-deps migrate node_modules\/\.bin\/tsx src\/cli\/staff\.ts "\$@"/);
 });
 
 test('env.sh: commas -> spaces, empty = everyone, a bad value closes the admin site only (S4-1)', (t) => {

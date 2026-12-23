@@ -14,6 +14,7 @@ import { Link } from 'react-router';
 import { i18n } from '../../i18n';
 import { ApiFailure } from '../../api/errors';
 import { useApiClient, useOp } from '../../api/query';
+import { StartNumberAfterImport } from '../../apps/invoice-start';
 import { useSession } from '../../auth/session';
 import { DateInput } from '../form/DateInput';
 import { moneyInput, parseMoney } from '../form/parse';
@@ -889,6 +890,8 @@ function ProgressStep({
           {tk('result.done', { count: countOf(counts, 'created') + countOf(counts, 'updated') })}
         </p>
       )}
+      {/* the unpaid customer invoices are in: does the next invoice follow the last one of the earlier software? */}
+      {done && meta.key === 'customer_open_items' && <StartNumberAfterImport />}
       {refused && (
         <p className="o-import__problem" role="alert">
           {tk('result.refusedAll')}
@@ -965,6 +968,12 @@ export function ResultLines({ jobId, purged }: { jobId: string; purged: boolean 
       ) : (
         <div className="o-list__scroll">
           <table className="o-list o-import__table">
+            <colgroup>
+              <col className="o-import__col-line" />
+              <col className="o-import__col-status" />
+              <col />
+              {!purged && <col className="o-import__col-values" />}
+            </colgroup>
             <thead>
               <tr>
                 <th scope="col">{tk('lines.line')}</th>
@@ -982,7 +991,7 @@ export function ResultLines({ jobId, purged }: { jobId: string; purged: boolean 
                       {r.status ? tk(`status.${r.status}`) : ''}
                     </span>
                   </td>
-                  <td>
+                  <td className="o-import__reason">
                     <LineMessages code={r.code} params={r.params} warnings={r.warnings} info={r.info} />
                   </td>
                   {!purged && <td className="o-import__muted">{shownCells(r.cells).slice(0, 4).join(' · ')}</td>}

@@ -1,0 +1,246 @@
+/* Shared styling for native <select> dropdowns across customer and admin screens.
+   Logical properties only (dir="rtl" safe). Uses low-specificity :where() selectors
+   so layout overrides (width, flex, max-inline-size) continue to win cleanly. */
+
+:root {
+  --mo-dd-h: var(--mo-control-h, 34px);
+  --mo-dd-radius: 8px;
+  --mo-dd-panel-radius: 12px;
+  --mo-dd-bg: var(--o-color-surface, #fff);
+  --mo-dd-panel-bg: var(--o-color-surface, #fff);
+  --mo-dd-fg: var(--o-color-text-strong, #0e0e14);
+  --mo-dd-muted: var(--o-color-muted, #535467);
+  --mo-dd-border: var(--o-color-border-strong, #818396);
+  --mo-dd-panel-border: var(--o-color-border, #dedee7);
+  --mo-dd-hover: var(--o-color-hover, #f3f2ff);
+  --mo-dd-selected-bg: var(--mo-indigo-100, #e7e5fe);
+  --mo-dd-selected-fg: var(--mo-indigo-press, #2217a3);
+  --mo-dd-accent: var(--mo-indigo, #3b2bf5);
+  --mo-dd-danger: var(--o-color-danger, #c81e3a);
+  --mo-dd-disabled-bg: var(--o-color-surface-2, #f8f8fc);
+  --mo-dd-disabled-fg: var(--o-color-muted, #535467);
+  --mo-dd-shadow: 0 10px 28px -8px rgb(14 14 20 / 18%), 0 2px 6px -1px rgb(14 14 20 / 8%);
+  --mo-dd-pad-start: 10px;
+  --mo-dd-pad-end: 30px;
+  --mo-dd-item-h: 36px;
+  --mo-dd-focus: 0 0 0 3px color-mix(in srgb, var(--mo-dd-accent) 22%, transparent);
+  --mo-dd-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23535467' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --mo-dd-chevron-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --mo-dd-check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E");
+}
+
+:root[data-theme='dark'] {
+  --mo-dd-chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' viewBox='0 0 24 24' fill='none' stroke='%23c6c5d3' stroke-width='1.75' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --mo-dd-shadow: 0 14px 36px -8px rgb(0 0 0 / 55%), 0 2px 8px -1px rgb(0 0 0 / 35%);
+}
+
+@media (pointer: coarse), (width < 48em) {
+  :root {
+    --mo-dd-h: 44px;
+    --mo-dd-item-h: 44px;
+  }
+}
+
+[data-density='touch'] {
+  --mo-dd-h: 56px;
+  --mo-dd-item-h: 52px;
+}
+
+/* The arrow and its room are !important: many screens give their boxes "background: <colour>" and an end padding, made
+   for text boxes; on a select they removed the arrow (phones, Firefox) or ran the text under it.
+   Closed native <select> (excludes multi-selects, listboxes with size, and RecordDesk invisible overlay select) */
+:where(select:not([multiple]):not([size]):not(.o-desk-position select)) {
+  appearance: none;
+  min-block-size: var(--mo-dd-h);
+  min-inline-size: 0;
+  max-inline-size: 100%;
+  padding-block: 4px;
+  padding-inline-start: var(--mo-dd-pad-start);
+  padding-inline-end: var(--mo-dd-pad-end) !important;
+  border: 1px solid var(--mo-dd-border);
+  border-radius: var(--mo-dd-radius);
+  background-color: var(--mo-dd-bg);
+  background-image: var(--mo-dd-chevron) !important;
+  background-repeat: no-repeat !important;
+  background-position: right 10px center !important;
+  background-size: 16px 16px !important;
+  color: var(--mo-dd-fg);
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  cursor: pointer;
+  transition:
+    border-color var(--mo-fast, 120ms) var(--mo-ease, ease),
+    background-color var(--mo-fast, 120ms) var(--mo-ease, ease),
+    box-shadow var(--mo-fast, 120ms) var(--mo-ease, ease);
+}
+
+:where(select:not([multiple]):not([size]):not(.o-desk-position select)):dir(rtl) {
+  background-position: left 10px center !important;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  :where(select:not([multiple]):not([size]):not(.o-desk-position select)):enabled:not([aria-invalid='true']):hover {
+    border-color: var(--mo-dd-fg);
+    background-color: var(--mo-dd-hover);
+  }
+}
+
+:where(select:not([multiple]):not([size]):not(.o-desk-position select)):focus-visible {
+  outline: 2px solid var(--mo-dd-accent);
+  outline-offset: -1px;
+  border-color: var(--mo-dd-accent);
+  box-shadow: var(--mo-dd-focus);
+}
+
+:where(select:not([multiple]):not([size]):not(.o-desk-position select))[aria-invalid='true'] {
+  border-color: var(--mo-dd-danger);
+}
+
+:where(select:not([multiple]):not([size]):not(.o-desk-position select)):disabled {
+  background-color: var(--mo-dd-disabled-bg);
+  color: var(--mo-dd-disabled-fg);
+  border-color: var(--mo-dd-panel-border);
+  cursor: not-allowed;
+  opacity: 0.72;
+}
+
+/* Progressive enhancement: customizable <select> picker where supported, with a mouse only. A phone or a tablet keeps
+   its own list (the wheel of an iPhone): Safari on iOS supports base-select too. */
+@supports (appearance: base-select) {
+  @media (pointer: fine) {
+    /* This select is as wide as the chosen value, no longer as its longest choice: a list that sizes itself in a
+       toolbar takes one of these widths instead, so nothing moves when the choice changes. Elsewhere: auto. */
+    :root {
+      --mo-dd-w: 14rem;
+      --mo-dd-w-short: 8rem;
+    }
+
+    :where(select:not([multiple]):not([size]):not(.o-desk-position select)),
+    :where(select:not([multiple]):not([size]):not(.o-desk-position select))::picker(select) {
+      appearance: base-select;
+    }
+
+    /* One line, cut when the chosen value is longer than the box: as a row of items (inline-flex) the value wrapped and
+       the box grew, or it pushed the arrow out. The arrow lies over the end padding, on the colour of the box, so a
+       long value stops before it. */
+    :where(select:not([multiple]):not([size]):not(.o-desk-position select)) {
+      position: relative;
+      display: inline-block;
+      align-content: center;
+      overflow: clip;
+      white-space: nowrap;
+      background-image: none !important;
+    }
+
+    :where(table select:not([multiple]):not([size])) {
+      padding-inline-start: 8px;
+    }
+
+    /* An empty choice has no text line: without one a label beside the box aligned with the bottom of the box. */
+    :where(select:not([multiple]):not([size]):not(.o-desk-position select):has(option:checked:empty))::before {
+      content: "\200b";
+    }
+
+    :where(select:not([multiple]):not([size]):not(.o-desk-position select))::picker-icon {
+      content: "";
+      position: absolute;
+      inset-block: 0;
+      inset-inline-end: -1px; /* no sliver of the value at a part pixel */
+      inline-size: calc(var(--mo-dd-pad-end) + 1px);
+      background: var(--mo-dd-chevron) no-repeat center / 16px 16px;
+      background-color: inherit;
+    }
+
+    :where(select:not([multiple]):not([size]):not(.o-desk-position select))::picker(select) {
+      border: 1px solid var(--mo-dd-panel-border);
+      border-radius: var(--mo-dd-panel-radius);
+      background: var(--mo-dd-panel-bg);
+      color: var(--mo-dd-fg);
+      padding: 6px;
+      margin-block-start: 4px;
+      max-block-size: min(var(--o-dropdown-max-h, 403px), 60dvh);
+      overflow-y: auto;
+      overscroll-behavior: contain;
+      box-shadow: var(--mo-dd-shadow);
+    }
+
+    :where(select:not([multiple]):not([size]):not(.o-desk-position select)) option {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      min-block-size: var(--mo-dd-item-h);
+      padding-block: 6px;
+      padding-inline: 10px;
+      border-radius: 8px;
+      color: var(--mo-dd-fg);
+      cursor: pointer;
+      white-space: normal;
+      overflow-wrap: anywhere;
+      transition: background-color var(--mo-fast, 120ms) var(--mo-ease, ease);
+    }
+
+    :where(select:not([multiple]):not([size]):not(.o-desk-position select)) option:hover,
+    :where(select:not([multiple]):not([size]):not(.o-desk-position select)) option:focus-visible {
+      background: var(--mo-dd-hover);
+    }
+
+    /* the row the keyboard is on, also when it is the chosen one (same background) */
+    :where(select:not([multiple]):not([size]):not(.o-desk-position select)) option:focus-visible {
+      outline: 2px solid var(--mo-dd-accent);
+      outline-offset: -2px;
+    }
+
+    :where(select:not([multiple]):not([size]):not(.o-desk-position select)) option:checked {
+      background: var(--mo-dd-selected-bg);
+      color: var(--mo-dd-selected-fg);
+      font-weight: 600;
+    }
+
+    :where(select:not([multiple]):not([size]):not(.o-desk-position select)) option:checked:hover,
+    :where(select:not([multiple]):not([size]):not(.o-desk-position select)) option:checked:focus-visible {
+      background: var(--mo-dd-selected-bg);
+      color: var(--mo-dd-selected-fg);
+    }
+
+    :where(select:not([multiple]):not([size]):not(.o-desk-position select)) option::checkmark {
+      order: 1;
+      margin-inline-start: auto;
+      content: "";
+      inline-size: 16px;
+      block-size: 16px;
+      background-color: var(--mo-dd-accent);
+      mask: var(--mo-dd-check) no-repeat center / contain;
+      flex-shrink: 0;
+    }
+
+    :where(select:not([multiple]):not([size]):not(.o-desk-position select)) option:disabled {
+      color: var(--mo-dd-disabled-fg);
+      opacity: 0.6;
+      cursor: not-allowed;
+    }
+
+    :where(select:not([multiple]):not([size]):not(.o-desk-position select)) optgroup {
+      font-size: 12px;
+      font-weight: 600;
+      color: var(--mo-dd-muted);
+      padding-block: 6px 2px;
+      padding-inline: 10px;
+    }
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :where(select:not([multiple]):not([size]):not(.o-desk-position select)),
+  :where(select:not([multiple]):not([size]):not(.o-desk-position select))::picker(select),
+  :where(select:not([multiple]):not([size]):not(.o-desk-position select)) option {
+    transition: none;
+  }
+}
+
+@media (forced-colors: active) {
+  :where(select:not([multiple]):not([size]):not(.o-desk-position select)),
+  :where(select:not([multiple]):not([size]):not(.o-desk-position select))::picker(select) {
+    appearance: auto;
+    background-image: none !important;
+  }
+}

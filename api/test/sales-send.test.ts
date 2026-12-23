@@ -224,7 +224,7 @@ describe('POST /v1/sales/send-document', () => {
     const before = mailer.sent.length;
     expect((await send('office', body('invoice', id))).statusCode).toBe(409);
     expect(mailer.sent).toHaveLength(before);
-    await t.asUser(C.as('office'), (q) => q('SELECT app.post_credit_note($1)', [id]));
+    await t.asUser(C.as('office'), (q) => q('SELECT app.post_credit_note_once(gen_random_uuid(), $1)', [id]));
     expect((await send('office', body('invoice', id))).statusCode).toBe(200);
     expect((await send('office', body('invoice', id))).statusCode).toBe(409);
     expect(mailer.sent).toHaveLength(before + 1);
@@ -233,6 +233,22 @@ describe('POST /v1/sales/send-document', () => {
     expect(mail.attachments![0]!.name).toMatch(/^AV-\d{4}-\d{4}\.pdf$/);
     expect(salesMailSubject('credit_note', 'ar', 'AV-1', 'TEST')).toBe('إشعار دائن AV-1 — TEST');
     expect(await admin("SELECT 1 FROM record_notes WHERE record_type = 'invoice' AND record_id = $1 AND company_id = $2", [id, C.co.companyId])).toHaveLength(1);
+  });
+
+  it('a draft changed since the person opened it is neither marked as sent nor mailed (1608)', async () => {
+    await age();
+    const id = await newQuote();
+    const revision = async () => (await t.asUser(C.as('office'), (q) => q<{ v: string }>(`SELECT app.draft_revision('quote', $1) AS v`, [id])))[0]!.v;
+    const old = await revision();
+    await t.asUser(C.as('owner'), (q) => q('SELECT app.update_quote($1, $2::jsonb, NULL)', [id, JSON.stringify([serviceLine(20_000, 'Pose carrelage')])]));
+    const before = mailer.sent.length;
+    const res = await send('office', body('quote', id, { expectedRevision: old }));
+    expect({ status: res.statusCode, body: res.json() }).toEqual({ status: 409, body: { code: 'draft_changed' } });
+    expect(await quoteStatus(id)).toBe('draft');
+    expect(mailer.sent).toHaveLength(before);
+    const ok = await send('office', body('quote', id, { expectedRevision: await revision() }));
+    expect(ok.statusCode).toBe(200);
+    expect(ok.json()).toMatchObject({ markedSent: true });
   });
 
   it('a draft invoice is refused; a confirmed invoice is sent with its PDF and is not "marked" (no such state)', async () => {

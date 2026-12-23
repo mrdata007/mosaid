@@ -165,7 +165,18 @@
   white-space: nowrap;
 }
 
-.o-import__select,
+.o-import__select {
+  max-inline-size: 100%;
+  min-inline-size: var(--o-dropdown-min-w);
+  min-block-size: var(--mo-dd-h);
+  padding-inline-start: var(--mo-dd-pad-start);
+  border: var(--o-hairline) solid var(--mo-dd-border);
+  border-radius: var(--mo-dd-radius);
+  background-color: var(--mo-dd-bg);
+  color: var(--mo-dd-fg);
+  font: inherit;
+}
+
 .o-import__text {
   min-inline-size: var(--o-dropdown-min-w);
   block-size: var(--o-input-h);
@@ -176,7 +187,6 @@
   font: inherit;
 }
 
-.o-import__select:focus,
 .o-import__text:focus {
   border-block-end-color: var(--o-color-action);
   outline: none;
@@ -197,7 +207,7 @@
 
 .o-import__field {
   padding: var(--o-badge-pad-block) var(--o-badge-pad-inline);
-  border-radius: var(--o-badge-radius);
+  border-radius: var(--mo-r-lg); /* a pill on one line; a long help keeps its text inside the corners */
   background: var(--o-color-secondary-bg);
   color: var(--o-color-secondary-text);
 }
@@ -367,6 +377,41 @@
 
 .o-import__more {
   display: block;
+}
+
+/* 2026-12-22: why a line is refused, or a column not imported, is read in full: it wraps instead of ending in "…"
+   (two classes, stronger than list.css's one-line cells whatever the order of the two files) */
+.o-import__table .o-import__more {
+  white-space: normal;
+}
+
+.o-import__table .o-import__reason {
+  overflow: visible;
+  overflow-wrap: anywhere;
+  text-overflow: clip;
+  white-space: normal;
+}
+
+/* on a phone the table scrolls sideways (list.css): the reason keeps to the part on screen, beside line and status */
+@media (width < 48em) {
+  .o-import__table .o-import__reason {
+    min-inline-size: 12rem;
+  }
+}
+
+/* from a tablet up the columns have fixed widths (list.css): the short ones take what they need, the reason the rest */
+@media (width >= 48em) {
+  .o-import__col-line {
+    inline-size: var(--o-smart-w);
+  }
+
+  .o-import__col-status {
+    inline-size: var(--o-dropdown-min-w);
+  }
+
+  .o-import__col-values {
+    inline-size: 30%;
+  }
 }
 
 /* " — " before a name or a help text (drawn, so the text itself stays the translated value) */

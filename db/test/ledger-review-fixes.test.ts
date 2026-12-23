@@ -65,7 +65,7 @@ const custPay = (c: InvoicingCo, method: string, amount: number, on: string, all
 const suppPay = (c: InvoicingCo, method: string, amount: number, on: string, allocs: object[] = [], box: string | null = null): Promise<string> =>
   val<string>(
     c.as('admin'),
-    `SELECT app.record_supplier_payment($1, $2::app.payment_method, $3, $4::date, '{}'::jsonb, $5, $6::jsonb, NULL, NULL)::text AS v`,
+    `SELECT app.record_supplier_payment_once(gen_random_uuid(), $1, $2::app.payment_method, $3, $4::date, '{}'::jsonb, $5, $6::jsonb)::text AS v`,
     [c.p.supplier, method, amount, on, box, JSON.stringify(allocs)],
   );
 
@@ -235,7 +235,7 @@ describe('Finding 2: linked returns reverse original posting accounts', () => {
       `SELECT app.create_credit_note($1, $2::jsonb, '2025-01-20'::date)::text AS v`,
       [inv, JSON.stringify([{ invoice_line_id: invLineId, qty: 0.4 }])],
     );
-    await t.asUser(c.as('office'), (q) => q('SELECT app.post_credit_note($1)', [cn1]));
+    await t.asUser(c.as('office'), (q) => q('SELECT app.post_credit_note_once(gen_random_uuid(), $1)', [cn1]));
 
     const cn1Acc = (
       await rows<{ code: string }>(
@@ -254,7 +254,7 @@ describe('Finding 2: linked returns reverse original posting accounts', () => {
       `SELECT app.create_credit_note($1, $2::jsonb, '2025-01-25'::date)::text AS v`,
       [inv, JSON.stringify([{ invoice_line_id: invLineId, qty: 0.6 }])],
     );
-    await t.asUser(c.as('office'), (q) => q('SELECT app.post_credit_note($1)', [cn2]));
+    await t.asUser(c.as('office'), (q) => q('SELECT app.post_credit_note_once(gen_random_uuid(), $1)', [cn2]));
 
     const bal7124 = (
       await rows<{ bal: string }>(
@@ -280,7 +280,7 @@ describe('Finding 2: linked returns reverse original posting accounts', () => {
         cnDisc,
       ]),
     );
-    await t.asUser(c.as('office'), (q) => q('SELECT app.post_credit_note($1)', [cnDisc]));
+    await t.asUser(c.as('office'), (q) => q('SELECT app.post_credit_note_once(gen_random_uuid(), $1)', [cnDisc]));
     const discAcc = (
       await rows<{ code: string }>(
         `SELECT a.code FROM ledger_entries e
