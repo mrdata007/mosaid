@@ -151,7 +151,7 @@ describe('Envoyer par e-mail — a quote', () => {
     const dialog = await openSend(user);
     await within(dialog).findByTestId('send-preview');
     await user.click(sendButton(dialog));
-    expect(await within(dialog).findByRole('alert')).toHaveTextContent("Quelqu'un a modifié ce brouillon depuis que vous l'avez ouvert");
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent("Ce brouillon a changé depuis que vous l'avez ouvert");
     expect(sends()[0]!.input).toMatchObject({ kind: 'quote', id: DRAFT, expectedRevision: revision });
     expect(sendButton(dialog)).toBeDisabled();
     expect(sends()).toHaveLength(1);
