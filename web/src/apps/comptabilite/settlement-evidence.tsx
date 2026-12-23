@@ -36,7 +36,7 @@ export function SettlementEvidence({
 }) {
   const id = useId();
   return (
-    <details>
+    <details open={value.gross ? true : undefined}>
       <summary>{text('title')}</summary>
       <fieldset disabled={disabled}>
         <label htmlFor={`${id}-gross`}>

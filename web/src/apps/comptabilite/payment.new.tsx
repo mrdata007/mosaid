@@ -13,13 +13,14 @@ import { useApiClient } from '../../api/query';
 import { Money } from '../../i18n/Money';
 import { useLabel } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
-import { parseMoney } from '../../views/form/parse';
+import { moneyInput, parseMoney } from '../../views/form/parse';
 import { formatDateValue } from '../../views/list/widgets';
 import { PartnerPicker, type Partner } from '../partner-pick';
 import type { LabelKey } from '../registry';
-import { Art193Dialog, PaymentFields, RefusalLine, usePaymentFields, useMoneyWrite, useOpenDocuments, type Direction, type OpenDocument, type PaymentFieldValues } from './money';
+import { Art193Dialog, PaymentFields, RefusalLine, usePaymentFields, useMoneyWrite, useOpenDocuments, withholdingText, type Direction, type OpenDocument, type PaymentFieldValues } from './money';
 
 import { SettlementEvidence, settlementEvidence, type ProofForm } from './settlement-evidence';
+import { WithholdingLine } from './withholding-line';
 
 const SP = ' ';
 const k = (s: string) => `compta:money.${s}` as LabelKey;
@@ -102,6 +103,15 @@ export function NewPaymentDialog({ direction, onClose }: { direction: Direction;
     );
   }
 
+  /** « Appliquer » on one document: the net takes the place of what was typed; a payment that was exactly shared out stays so. */
+  function applyWithholding(documentId: string, net: string, next: ProofForm) {
+    const shared = Object.values(typed).reduce((sum, v) => sum + (parseMoney(v) ?? 0), 0);
+    const change = (parseMoney(net) ?? 0) - (parseMoney(typed[documentId] ?? '') ?? 0);
+    if (parseMoney(f.amount) === shared) f.setAmount(moneyInput(shared + change));
+    setTyped((all) => ({ ...all, [documentId]: net }));
+    setProof((all) => ({ ...all, [documentId]: next }));
+  }
+
   if (recordedEvent) return <Art193Dialog eventId={recordedEvent} titleKey={k('new.title')} onClose={onClose} />;
 
   return (
@@ -157,6 +167,10 @@ export function NewPaymentDialog({ direction, onClose }: { direction: Direction;
               ) : (
                 open.docs.map((d) => <div key={d.id}><DocRow doc={d} value={typed[d.id] ?? ''} disabled={w.busy} onChange={(v) => setTyped((t) => ({ ...t, [d.id]: v }))} amountLabel={label(k('allocate.amount'))} />
                   {reservations.data?.includes(d.id) && <small>{label('compta:issuedCheque.reservedBill')}</small>}
+                  {typed[d.id]?.trim() && (
+                    <WithholdingLine direction={direction} documentId={d.id} number={d.number} paidOn={f.paidOn} amount={parseMoney(typed[d.id]!)} proof={proof[d.id] ?? {}} disabled={w.busy} text={withholdingText}
+                      onApply={(net, next) => applyWithholding(d.id, net, next)} />
+                  )}
                   {typed[d.id]?.trim() && <SettlementEvidence text={s => label(k('fiscal.' + s))} value={proof[d.id] ?? {}} change={v => setProof(prev => ({ ...prev, [d.id]: v }))} disabled={w.busy} />}</div>)
               )}
             </fieldset>

@@ -43,6 +43,7 @@ import { grants } from '../permissions';
 import type { LabelKey } from '../registry';
 
 import { SettlementEvidence, settlementEvidence, type ProofForm } from './settlement-evidence';
+import { WithholdingLine } from './withholding-line';
 
 const k = (s: string) => `compta:money.${s}` as LabelKey;
 
@@ -486,6 +487,10 @@ export function paymentExcess(t: Pick<PaymentTarget, 'openCentimes'>, amountCent
   return amountCentimes > t.openCentimes ? amountCentimes - t.openCentimes : null;
 }
 
+/** The sentences of the withholding line, in the active language. */
+export const withholdingText = (key: string, values: Record<string, string> = {}): string =>
+  (i18n.t as unknown as (k: string, v: Record<string, string>) => string)(`money.withholding.${key}`, { ns: 'compta', ...values });
+
 export function RegisterPaymentDialog({ target, onClose }: { target: PaymentTarget; onClose: () => void }) {
   const label = useLabel();
   const client = useApiClient();
@@ -544,6 +549,10 @@ export function RegisterPaymentDialog({ target, onClose }: { target: PaymentTarg
               ns: 'compta', open: formatMoney(target.openCentimes), excess: formatMoney(excess!), amount: formatMoney(typed!),
             })}
           </p>
+        )}
+        {target.openCentimes !== null && target.openCentimes > 0 && (
+          <WithholdingLine direction={target.direction} documentId={target.documentId} number={target.number} paidOn={f.paidOn} amount={typed} proof={form} disabled={w.busy} text={withholdingText}
+            onApply={(amount, proof) => { f.setAmount(amount); setForm(proof); }} />
         )}
         {target.openCentimes !== null && target.openCentimes > 0 && <SettlementEvidence text={s => label(k('fiscal.' + s))} value={form} change={setForm} disabled={w.busy} />}
         {w.busy && <p role="status">{label(k('working'))}</p>}
@@ -815,6 +824,11 @@ export function AllocateDialog({ direction, payment, onClose }: { direction: Dir
           <Row labelKey={k('allocate.amount')} id={`${ids}-a`}>
             <input id={`${ids}-a`} className="o-field__input" inputMode="decimal" value={shown} onChange={(e) => setAmount(e.target.value)} />
           </Row>
+        )}
+        {doc && (
+          <WithholdingLine key={doc.id} direction={direction} documentId={doc.id} number={doc.number} paidOn={todayIso()} paymentId={payment.id} amount={parseMoney(shown)} proof={form}
+            {...(amount === null ? { limit: { openCentimes: doc.openCentimes, freeCentimes: payment.freeCentimes } } : {})} disabled={w.busy} text={withholdingText}
+            onApply={(net, proof) => { setAmount(net); setForm(proof); }} />
         )}
         {doc && <SettlementEvidence text={s => label(k('fiscal.' + s))} value={form} change={setForm} disabled={w.busy} />}
         {w.busy && <p role="status">{label(k('working'))}</p>}
