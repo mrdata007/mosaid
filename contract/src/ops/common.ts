@@ -9,7 +9,7 @@ export const Ok = z.strictObject({ ok: z.literal(true) });
  * `withRevision: true`: a page opened before the update refuses an answer with a key it does not know. The save, and
  * the button that sends / confirms / posts, give it back as `expectedRevision`: the draft changed since -> 409
  * draft_changed, nothing written. Left out (an older page, Mosaid IA, the connector, an import) = not checked. A save
- * asked with it answers the new one; without `revision` when the answer is a repeat (same clientEventId).
+ * asked with it answers the revision it left, and a repeat (same clientEventId) answers that same one again.
  */
 export const Revision = z.string().regex(/^[a-f0-9]{64}$/);
 export const WithRevision = { withRevision: z.literal(true).optional() };

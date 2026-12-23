@@ -45,7 +45,7 @@ export function registerPurchaseSendRoutes(app: FastifyInstance, deps: SalesSend
     if (!token) return reply.code(401).send({ code: 'no_session' });
     const parsed = PurchaseSendInput.safeParse(req.body);
     if (!parsed.success) return reply.code(400).send({ code: 'invalid_input' });
-    const { kind, id, to, clientEventId, language, message, saveToSupplier } = parsed.data;
+    const { kind, id, to, clientEventId, language, message, saveToSupplier, expectedRevision } = parsed.data;
     if (!deps.mailer.live) throw new ApiError(503, 'mail_unavailable');
 
     const delivery = (await runOp(exec, claim, token, { kind, id, to, clientEventId })) as Claim;
@@ -57,10 +57,12 @@ export function registerPurchaseSendRoutes(app: FastifyInstance, deps: SalesSend
     let attachment: MailAttachment;
     let subject: string;
     try {
-      const po = (await runOp(exec, purchase, token, { purchaseOrderId: id })) as PoHeader | null;
+      const po = (await runOp(exec, purchase, token, { purchaseOrderId: id, withRevision: true })) as (PoHeader & { revision?: string }) | null;
       if (!po || po.supplierId !== supplierId || po.status !== (kind === 'rfq' ? 'draft' : 'sent')) {
         throw new ApiError(409, 'invalid_transition');
       }
+      // 1608: the very order the PDF is drawn from is the one the person read
+      if (kind === 'rfq' && expectedRevision && po.revision !== expectedRevision) throw new ApiError(409, 'draft_changed');
       const legal = (await runOp(exec, legalPurchase, token, { supplierId })) as PoLegal;
       const bytes = await renderPdf({ ...purchasePdfDoc(kind, po, legal, language), letterhead: await loadLetterhead(deps, token) });
       if (bytes.byteLength > MAX_SALES_PDF_BYTES) throw new ApiError(409, 'too_large');

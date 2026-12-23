@@ -70,14 +70,37 @@ describe.each(DRAFTS.map((d) => [d.kind, d] as const))('%s', (kind, d) => {
     const event = randomUUID();
     const next = await run(c, first, d.save(c, id, 5, rev, event));
     const kept = await read(d.content, id);
-    expect(await run(c, first, d.save(c, id, 5, rev, event))).toBeNull();
+    expect(await run(c, first, d.save(c, id, 5, rev, event))).toBe(next);
     expect(await read(d.content, id)).toBe(kept);
     await run(c, second, d.save(c, id, 7, next, null));
     const later = await read(d.content, id);
-    expect(await run(c, first, d.save(c, id, 5, rev, event))).toBeNull();
+    // the revision its own save left, not the colleague's: going on from it is still refused
+    expect(await run(c, first, d.save(c, id, 5, rev, event))).toBe(next);
+    expect(await read(d.content, id)).toBe(later);
+    await expect(run(c, first, d.save(c, id, 6, next, null))).rejects.toThrow('draft_changed');
+    await expect(run(c, d.committer, d.commit(id, next, randomUUID()))).rejects.toThrow('draft_changed');
     expect(await read(d.content, id)).toBe(later);
     // another content under the same event is still refused
     await expect(run(c, first, d.save(c, id, 8, rev, event))).rejects.toThrow('invalid_event');
+  });
+
+  it('one person whose answer was lost: the repeat gives the revision to go on with, to save and to commit', async () => {
+    const { id, rev } = await open();
+    const call = d.save(c, id, 5, rev, randomUUID());
+    await run(c, first, call);
+    const mine = await run(c, first, call);
+    expect(mine).toBe(await revision(c, 'admin', kind, id));
+    const next = await run(c, first, d.save(c, id, 6, mine, randomUUID()));
+    await run(c, d.committer, d.commit(id, next, randomUUID()));
+    expect(await read(d.status, id)).toBe(d.committed);
+  });
+
+  it('one login in two tabs: the copy left behind is refused like anybody else\'s', async () => {
+    const { id, rev } = await open();
+    await run(c, first, d.save(c, id, 5, rev, randomUUID()));
+    const kept = await read(d.content, id);
+    await expect(run(c, first, d.save(c, id, 9, rev, randomUUID()))).rejects.toThrow('draft_changed');
+    expect(await read(d.content, id)).toBe(kept);
   });
 
   it('what was changed since it was read is not sent, confirmed or posted', async () => {
@@ -146,10 +169,15 @@ describe('quotes, beyond the save', () => {
     expect(rev).toBe(await revision(c, 'ventes', 'quote', id));
     const event = randomUUID();
     const next = await save(c, 2, rev, event);
-    expect(await save(c, 2, rev, event)).toBeNull();
+    expect(await save(c, 2, rev, event)).toBe(next);
     await run(c, 'ventes', quote.save(c, id, 5, next, null));
     const kept = await read(quote.content, id);
     await expect(save(c, 3, next)).rejects.toThrow('draft_changed');
+    const submit = (co: InvoicingCo, expected: string | null, ev: string = randomUUID()) =>
+      run(co, 'rep', ['SELECT app.rep_submit_quote_checked_once($1, $2, now(), $3)::text AS v', [ev, id, expected]]);
+    await expect(submit(c, next)).rejects.toThrow('draft_changed');
+    expect(await read('SELECT (submitted_at IS NULL)::text AS v FROM quotes WHERE id = $1', id)).toBe('true');
+    await expect(submit(other, next)).rejects.toThrow('not_found');
     expect(await read(quote.content, id)).toBe(kept);
 
     expect(await revision(other, 'rep', 'rep_quote', id)).toBeNull();
@@ -157,5 +185,36 @@ describe('quotes, beyond the save', () => {
     await run(c, 'owner', ['SELECT app.set_customer_salesperson($1, $2)::text AS v', [c.p.customer, c.co.userIds.ventes]]);
     expect(await revision(c, 'rep', 'rep_quote', id)).toBeNull();
     await expect(save(c, 3, next)).rejects.toThrow('not_found');
+    await expect(submit(c, next)).rejects.toThrow('not_found');
+    // the rep's again: sent to the office as the phone shows it, once, and the same request is answered again
+    await run(c, 'owner', ['SELECT app.set_customer_salesperson($1, $2)::text AS v', [c.p.customer, c.co.userIds.rep]]);
+    const sent = randomUUID();
+    const latest = await revision(c, 'rep', 'rep_quote', id);
+    expect(await submit(c, latest, sent)).toBe(id);
+    expect(await submit(c, latest, sent)).toBe(id);
+    expect(await read('SELECT (submitted_at IS NULL)::text AS v FROM quotes WHERE id = $1', id)).toBe('false');
+  });
+});
+
+describe('invoices and bills, beyond the lines', () => {
+  it.each([['invoice', 'in', DRAFTS[1]!], ['bill', 'out', DRAFTS[2]!]] as const)('%s: another kind of operation is a change', async (kind, direction, d) => {
+    const id = await d.make(t, c);
+    const rev = await revision(c, 'admin', kind, id);
+    await run(c, 'admin', ['SELECT app.set_cgi_operation($1, $2, $3::app.cgi_operation)::text AS v', [direction, id, 'EQUIPMENT_WORKS']]);
+    expect(await revision(c, 'admin', kind, id)).not.toBe(rev);
+    await expect(run(c, d.committer, d.commit(id, rev, randomUUID()))).rejects.toThrow('draft_changed');
+    await run(c, 'admin', ['SELECT app.set_cgi_operation($1, $2, $3::app.cgi_operation)::text AS v', [direction, id, 'GOODS']]);
+    expect(await revision(c, 'admin', kind, id)).toBe(rev);
+  });
+
+  it.each([['invoice', 'invoice', DRAFTS[1]!], ['bill', 'supplier_invoice', DRAFTS[2]!]] as const)('%s: another credit note reason is a change', async (kind, target, d) => {
+    const id = await d.make(t, c);
+    const seen = [await revision(c, 'admin', kind, id)];
+    for (const reason of ['return', 'discount']) {
+      await t.asAdmin((q) => q(`INSERT INTO ledger_document_options (company_id, target_type, target_id, credit_note_reason) VALUES ($1, $2, $3, $4)
+        ON CONFLICT (company_id, target_type, target_id) DO UPDATE SET credit_note_reason = EXCLUDED.credit_note_reason`, [c.co.companyId, target, id, reason]));
+      seen.push(await revision(c, 'admin', kind, id));
+    }
+    expect(new Set(seen).size).toBe(3);
   });
 });

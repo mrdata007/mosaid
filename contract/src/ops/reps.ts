@@ -192,7 +192,7 @@ export const repQuoteUpdate = defineOp({
  */
 export const repQuoteSubmit = defineOp({
   name: 'rep.quote_submit',
-  input: z.strictObject({ clientEventId: Id, quoteId: Id, deviceAt: DeviceAt }),
+  input: z.strictObject({ clientEventId: Id, quoteId: Id, deviceAt: DeviceAt, ...Expected }),
   output: IdAnswer,
 });
 

@@ -102,7 +102,7 @@ describe.each(DRAFTS.map((d) => [d.kind, d, OPS[d.kind]!] as const))('%s', (_kin
     const id = await d.make(t, c);
     const again = { expectedRevision: await revisionOf(id), clientEventId: randomUUID() };
     const one = await save(id, 5, again);
-    expect(await save(id, 5, again)).toEqual({ status: 200, body: { data: { ok: true } } });
+    expect(await save(id, 5, again)).toEqual({ status: 200, body: { data: { ok: true, revision: one.body.data!.revision } } });
     expect(await revisionOf(id)).toBe(one.body.data!.revision);
   });
 
@@ -144,7 +144,11 @@ it('a sales rep\'s phone does not overwrite what the office changed', async () =
   expect((await op(c, 'ventes', 'quotes.update', { quoteId, lines: service(5) })).status).toBe(200);
   const late = { quoteId, lines: lines(3), deviceAt };
   expect(await op(c, 'rep', 'rep.quote_update', { ...late, clientEventId: randomUUID(), expectedRevision: mine.body.data!.revision })).toEqual({ status: 409, body: { code: 'draft_changed' } });
+  // « Envoyer au bureau » from the old copy
+  const submit = { quoteId, deviceAt };
+  expect(await op(c, 'rep', 'rep.quote_submit', { ...submit, clientEventId: randomUUID(), expectedRevision: mine.body.data!.revision })).toEqual({ status: 409, body: { code: 'draft_changed' } });
   // a phone still on the page from before the update
   expect((await op(c, 'rep', 'rep.quote_get', { quoteId })).body.data).not.toHaveProperty('revision');
   expect(await op(c, 'rep', 'rep.quote_update', { ...late, clientEventId: randomUUID() })).toEqual({ status: 200, body: { data: { id: quoteId } } });
+  expect(await op(c, 'rep', 'rep.quote_submit', { ...submit, clientEventId: randomUUID() })).toEqual({ status: 200, body: { data: { id: quoteId } } });
 });

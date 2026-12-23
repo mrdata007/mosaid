@@ -115,8 +115,8 @@ export const REPS_ENTRIES = [
     map: (rows) => withRevision(idOf(rows), rows),
   }),
   registerOp(repQuoteSubmit, {
-    sql: `SELECT app.rep_submit_quote_once($1, $2, $3::timestamptz)::text AS id`,
-    params: (i) => [i.clientEventId, i.quoteId, i.deviceAt],
+    sql: `SELECT app.rep_submit_quote_checked_once($1, $2, $3::timestamptz, $4::text)::text AS id`,
+    params: (i) => [i.clientEventId, i.quoteId, i.deviceAt, i.expectedRevision ?? null],
     guard: { permission: 'sales.own' },
     map: idOf,
   }),
