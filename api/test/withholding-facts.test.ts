@@ -90,6 +90,19 @@ it('gives the advice of a confirmed bill, and corrects its nature', async () => 
   // The correction after the confirmation goes through the existing operation.
   expect((await op('owner', 'fiscal.set_purchase_operation', { id, operation: 'GOODS' })).status).toBe(200);
   expect((await op('owner', 'fiscal.withholding_advice', ask)).body.data).toBeNull();
+  expect((await op('owner', 'fiscal.set_purchase_operation', { id, operation: 'EQUIPMENT_WORKS' })).status).toBe(200);
+
+  // Paid whole although VAT is to be withheld: only the plain amount, and only « true ».
+  const pay = (amount: number, fiscal: object) => op('owner', 'supplier_payments.record', {
+    clientEventId: randomUUID(), supplierId: c.p.supplier, method: 'transfer', amountCentimes: amount, paidOn: day,
+    allocations: [{ documentId: id, amountCentimes: amount, fiscal }],
+  });
+  expect((await pay(600000, { withoutWithholding: false })).status).toBe(400);
+  expect((await pay(500000, { grossCentimes: 600000, certificateRef: 'RAS', withoutWithholding: true })).body.code).toBe('invalid_event');
+  const paid = await pay(600000, { withoutWithholding: true });
+  expect(paid.status).toBe(200);
+  const [row] = await t.asAdmin((q) => q<{ f: Data }>('SELECT fiscal_evidence AS f FROM payment_allocations WHERE payment_id=$1', [paid.body.data!.id]));
+  expect(row!.f).toMatchObject({ without_withholding: true, ras_due_bp: 10000, ras: 0 });
 });
 
 it('refuses a nature on a credit note', async () => {

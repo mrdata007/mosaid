@@ -1,7 +1,7 @@
 // 1614: the facts the VAT withholding rule reads (who sells, who buys, what is bought) and the advice shown before a payment.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, expect, it } from 'vitest';
-import { createTestDb, ledgerOn, type TestDb } from '../src/testing.js';
+import { createTestDb, expectLedgerClean, ledgerOn, type TestDb } from '../src/testing.js';
 import { approveInvoiceText, createInvoice, postInvoice, seedInvoicing, serviceLine, type InvoicingCo } from './fixtures/invoicing.js';
 
 let db: TestDb;
@@ -241,4 +241,82 @@ it('gives the company page what fiscal.set_company writes', async () => {
   await owner(c, "SELECT app.set_cgi_party('company',$1,'INSURER',false,123,'2026-08-01')", [c.co.companyId]);
   expect(await read()).toEqual({ kind: 'INSURER', publicProcurement: false, turnoverCentimes: 123, arfIssuedOn: '2026-08-01', arfWasRecorded: true });
   await expect(as(c, 'magasin', 'SELECT app.company_fiscal_get()')).rejects.toThrow('forbidden_role');
+});
+
+it('books on: a supplier can be paid whole when the person says so; what was due stays in the evidence', async () => {
+  const c = await company(true);
+  await person(c);
+  const doc = await bill(c, 'LISTED_SERVICE');
+  await expect(pay(c, doc, 600000)).rejects.toThrow('net_settlement_mismatch');
+  // Only whole, only true.
+  await expect(pay(c, doc, 500000, { gross_centimes: 600000, certificate_ref: 'RAS 1', without_withholding: true })).rejects.toThrow('invalid_event');
+  await expect(pay(c, doc, 600000, { without_withholding: false })).rejects.toThrow('invalid_event');
+  const paid = await evidence(await pay(c, doc, 200000, { without_withholding: true }));
+  expect(paid).toMatchObject({ ras: 0, net: 200000, gross: 200000, ras_due_bp: 10000, ras_required: false, without_withholding: true });
+  // The rest can still be withheld on, and an advance applied whole.
+  const a = (await advice(c, 'out', doc, 200000))!;
+  const withheld = await evidence(await pay(c, doc, a.netCentimes, { gross_centimes: 200000, certificate_ref: 'RAS 1' }));
+  expect(withheld).toMatchObject({ ras: a.withheldCentimes, ras_required: true });
+  expect(withheld).not.toHaveProperty('without_withholding');
+  const [adv] = await owner<{ id: string }>(c, "SELECT app.record_supplier_payment_once($1,$2,'transfer',200000,$3,'{}',NULL,'[]') AS id", [randomUUID(), c.p.supplier, day]);
+  const allocate = (fiscal: object) => owner(c, "SELECT app.allocate_payment_noted($1,'out',$2,$3,200000,$4::jsonb)", [randomUUID(), adv!.id, doc, JSON.stringify(fiscal)]);
+  await expect(allocate({})).rejects.toThrow('net_settlement_mismatch');
+  await allocate({ without_withholding: true });
+  expect(await owner(c, "SELECT open_centimes::int AS open FROM app.document_open('out',ARRAY[$1::uuid],app.today())", [doc])).toEqual([{ open: 0 }]);
+  await expectLedgerClean(db, c.as('owner'));
+});
+
+it('books on: a received cheque handed to a supplier, without a bill, is then applied to it with the withholding', async () => {
+  const c = await company(true);
+  const doc = await bill(c, 'EQUIPMENT_WORKS');
+  const [cheque] = await owner<{ id: string }>(c, "SELECT app.record_customer_payment_once($1,$2,'cheque',500000,$3,$4,NULL,'[]') AS id", [
+    randomUUID(), c.p.customer, day, JSON.stringify({ number: '0000042' })]);
+  const endorse = (allocations: object[]) => owner<{ id: string }>(c, 'SELECT app.instrument_endorse_once($1,$2,$3,$4,$5::jsonb,NULL) AS id', [
+    randomUUID(), cheque!.id, c.p.supplier, day, JSON.stringify(allocations)]);
+  await expect(endorse([{ document_id: doc, amount_centimes: 500000 }])).rejects.toThrow('net_settlement_mismatch');
+  const [out] = await endorse([]);
+  const a = (await advice(c, 'out', doc, null, day, out!.id))!;
+  expect(a).toMatchObject({ netCentimes: 500000, withheldCentimes: 100000 });
+  await owner(c, "SELECT app.allocate_payment_noted($1,'out',$2,$3,500000,$4::jsonb)", [randomUUID(), out!.id, doc, JSON.stringify({ gross_centimes: 600000, certificate_ref: 'RAS 4' })]);
+  expect(await evidence(out!.id)).toMatchObject({ gross: 600000, ras: 100000 });
+  await expectLedgerClean(db, c.as('owner'));
+});
+
+it('books on: a customer who withheld nothing is recorded as he paid; his choice cannot carry our key', async () => {
+  const c = await company(true);
+  await owner(c, "SELECT app.set_cgi_party('customer',$1,'PUBLIC_ENTITY',true,NULL,NULL)", [c.p.customer]);
+  const id = await createInvoice(db, c.as('owner'), c.p.customer, [serviceLine(500000, 'Conseil', { vat_rate_bp: 2000 })], day);
+  await owner(c, "SELECT app.set_cgi_operation('in',$1,'LISTED_SERVICE')", [id]);
+  await approveInvoiceText(db, c, id);
+  await postInvoice(db, c.as('owner'), id);
+  expect(await advice(c, 'in', id)).toMatchObject({ withheldCentimes: 75000, required: false });
+  const receive = async (amount: number, fiscal: object) => (await owner<{ id: string }>(c, "SELECT app.record_customer_payment_once($1,$2,'transfer',$3,$4,'{}',NULL,$5::jsonb) AS id", [
+    randomUUID(), c.p.customer, amount, day, JSON.stringify([{ document_id: id, amount_centimes: amount, fiscal }])]))[0]!.id;
+  await expect(receive(300000, { without_withholding: true })).rejects.toThrow('invalid_event');
+  expect(await evidence(await receive(300000, {}))).toMatchObject({ ras: 0, net: 300000, ras_due_bp: 7500, ras_required: false });
+  // What he did withhold is still checked.
+  await expect(receive(290000, { gross_centimes: 300000, certificate_ref: 'A 1' })).rejects.toThrow('net_settlement_mismatch');
+  expect(await evidence(await receive(262500, { gross_centimes: 300000, certificate_ref: 'A 1' }))).toMatchObject({ ras: 37500, ras_required: true });
+  await expectLedgerClean(db, c.as('owner'));
+});
+
+it('a bill the Checker approved is corrected with his right only, while unpaid', async () => {
+  const c = await company();
+  await person(c);
+  // typed without a file
+  const [typed] = await owner<{ id: string }>(c, "SELECT app.propose_supplier_bill_with_source_once($1,NULL,'invoice',$2::jsonb,$3::jsonb,NULL,NULL) AS id", [
+    randomUUID(), JSON.stringify({ supplier_id: c.p.supplier, supplier_ref: 'SP-1', invoice_date: day, total_centimes: 600000, vat_centimes: 100000 }),
+    JSON.stringify([{ description: 'Pose', line_total_centimes: 600000, vat_centimes: 100000, vat_rate_bp: 2000 }]),
+  ]);
+  const id = typed!.id;
+  const [check] = await as<{ id: string }>(c, 'achats', 'SELECT app.request_supplier_invoice_check($1) AS id', [id]);
+  await as(c, 'checker', 'SELECT app.decide_text_check($1,true)', [check!.id]);
+  await confirm(c, id);
+  const change = (role: Parameters<InvoicingCo['as']>[0], operation: string) => as(c, role, "SELECT app.set_cgi_operation('out',$1,$2)", [id, operation]);
+  await expect(change('achats', 'LISTED_SERVICE')).rejects.toThrow('forbidden_role');
+  await expect(change('checker', 'LISTED_SERVICE')).rejects.toThrow('forbidden_role');
+  await change('owner', 'LISTED_SERVICE');
+  expect(await nature(id)).toBe('LISTED_SERVICE');
+  await pay(c, id, 100000);
+  await expect(change('owner', 'GOODS')).rejects.toThrow('document_linked');
 });

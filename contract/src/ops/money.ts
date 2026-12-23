@@ -16,6 +16,8 @@ export const SettlementEvidence = z.strictObject({
   cashException: z.enum(['RAW_AGRI','RETURNED_CHECK','DEPOT_BANCAIRE_JUSTIFIE']).optional(),
   exceptionReference: z.string().trim().min(1).max(250).optional(),
   betweenTraders: z.boolean().optional(),
+  /** 1614, a supplier payment only: paid whole although VAT was to be withheld, the person said so. Never with a gross above the amount (invalid_event). */
+  withoutWithholding: z.literal(true).optional(),
 });
 export const PaymentAllocation = z.strictObject({
   documentId: Id,

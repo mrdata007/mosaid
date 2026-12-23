@@ -6,8 +6,11 @@
 -- 2. A supplier recorded as a person (is_company = false) is an individual supplier while no kind was chosen for him; the
 --    company itself when its legal form is a sole trader's. One function builds these terms, app._cgi_party_terms.
 -- 3. The nature of a supplier bill is proposed from the supplier's last confirmed bill, can be sent with the draft
---    (same transaction), and can be corrected after the confirmation while nothing recorded relies on it.
+--    (same transaction), and can be corrected after the confirmation while nothing recorded relies on it. A bill the
+--    Checker approved needs text.check as well.
 -- 4. app.withholding_advice: what a payment would withhold, calculated by the function the payment itself uses.
+--    With the books on, a supplier payment that is not reduced says so in its evidence (without_withholding); what was
+--    due stays in ras_due_bp. A customer's payment is recorded as received: withholding is his duty.
 -- 5. app.supplier_withholding, app.company_fiscal_get: the facts the supplier page and the company page show.
 --
 -- Settlements already recorded keep their stored evidence: nothing is recomputed.
@@ -140,10 +143,11 @@ DECLARE
   terms jsonb; result jsonb; lines jsonb; credit jsonb;
   evidence jsonb:=coalesce(NEW.fiscal_evidence,'{}'); gross bigint; total bigint; tax bigint; issued date; op text;
   doc uuid:=coalesce(NEW.invoice_id,NEW.supplier_invoice_id); is_invoice boolean; cited text; live boolean;
-  slot bigint; v_rel_day date;
+  slot bigint; v_rel_day date; paid_whole boolean;
 BEGIN
   SELECT * INTO STRICT p FROM public.payments WHERE company_id=NEW.company_id AND id=NEW.payment_id;
-  PERFORM app._json_keys(evidence,ARRAY['gross_centimes','certificate_ref','cash_exception','exception_reference','between_traders']);
+  PERFORM app._json_keys(evidence,ARRAY['gross_centimes','certificate_ref','cash_exception','exception_reference','between_traders','without_withholding']);
+  paid_whole:=coalesce(app._j_bool(evidence,'without_withholding'),false);
   IF p.direction='out' THEN
     SELECT * INTO STRICT bill FROM public.supplier_invoices WHERE company_id=p.company_id AND id=doc FOR UPDATE;
     issued:=bill.invoice_date; total:=bill.total_centimes; tax:=coalesce(bill.vat_centimes,0); op:=bill.cgi_operation; is_invoice:=bill.kind='invoice';
@@ -175,11 +179,13 @@ BEGIN
     RAISE EXCEPTION 'invalid_event';
   END IF;
   gross:=coalesce((evidence->>'gross_centimes')::bigint,NEW.amount_centimes);
-  -- Ledger off: RAS is evidence only. Nothing is required and net = paid, unless the user
-  -- declares a withholding (gross above the cash paid), which is then checked as usual.
+  -- Only a supplier payment that withholds nothing can say it was paid whole.
+  IF evidence ? 'without_withholding' AND NOT (paid_whole AND p.direction='out' AND gross=NEW.amount_centimes) THEN RAISE EXCEPTION 'invalid_event'; END IF;
+  -- Ledger off, a customer's payment or a bill knowingly paid whole: RAS is evidence only. Nothing is required and
+  -- net = paid, unless the user declares a withholding (gross above the cash paid), which is then checked as usual.
   terms:=terms||jsonb_build_object('document_total',total,'operation',op,'direction',p.direction,'method',p.method,'paid_on',p.paid_on,
     'cash_exception',evidence->'cash_exception','exception_reference',evidence->'exception_reference','between_traders',evidence->'between_traders',
-    'enforce_art_193',coalesce(live,false),'enforce_ras',coalesce(live,false) OR gross<>NEW.amount_centimes);
+    'enforce_art_193',coalesce(live,false),'enforce_ras',(coalesce(live,false) AND p.direction='out' AND NOT paid_whole) OR gross<>NEW.amount_centimes);
   IF gross>app._document_open(p.direction,doc) THEN RAISE EXCEPTION 'over_allocated'; END IF;
   slot:=nextval('app.cgi_cash_order');
   credit:=app._cgi_credit_lines(p.company_id,p.direction,doc,lines);
@@ -196,7 +202,8 @@ BEGIN
     -- An ordinary transfer against it has no statutory adjustment to substitute.
     'preserve_filed_split',p.direction='out' AND p.method<>'cash' AND (result->>'ras')::bigint=0
       AND (result->>'excluded')::bigint=0 AND EXISTS (SELECT 1 FROM public.payment_allocations earlier
-        WHERE earlier.company_id=p.company_id AND earlier.supplier_invoice_id=doc AND earlier.fiscal_evidence IS NULL));
+        WHERE earlier.company_id=p.company_id AND earlier.supplier_invoice_id=doc AND earlier.fiscal_evidence IS NULL))
+    ||CASE WHEN paid_whole THEN '{"without_withholding":true}'::jsonb ELSE '{}'::jsonb END;
   RETURN NEW;
 END $$;
 
@@ -238,7 +245,7 @@ BEGIN
     'reason',CASE WHEN op='EQUIPMENT_WORKS' THEN 'works' WHEN terms->>'buyer_kind'='PUBLIC_ENTITY' THEN 'service_public'
                   WHEN terms->>'seller_kind'='INDIVIDUAL_SUPPLIER' THEN 'service_person' ELSE 'service_large' END,
     'certificateValid',(r->>'arf_valid')::boolean,
-    'required',coalesce((SELECT s.live FROM public.ledger_settings s WHERE s.company_id=company),false));
+    'required',p_direction='out' AND coalesce((SELECT s.live FROM public.ledger_settings s WHERE s.company_id=company),false));
 END $$;
 ALTER FUNCTION app.withholding_advice(text,uuid,date,bigint,uuid) OWNER TO app_owner;
 REVOKE ALL ON FUNCTION app.withholding_advice(text,uuid,date,bigint,uuid) FROM PUBLIC;
@@ -300,13 +307,18 @@ BEGIN
     IF NOT FOUND THEN RAISE EXCEPTION 'not_found'; END IF;
     IF current_state NOT IN ('proposed','needs_check','confirmed') THEN RAISE EXCEPTION 'invalid_transition'; END IF;
     -- A confirmed bill can still be corrected while nothing recorded relies on its nature: a payment or a credit note
-    -- applied to it, a cheque prepared for it, or the approval of its content by the Checker.
+    -- applied to it, or a cheque prepared for it.
     IF current_state='confirmed' AND (
          EXISTS (SELECT 1 FROM public.payment_allocations a WHERE a.company_id=company AND a.supplier_invoice_id=p_id AND a.released_at IS NULL)
       OR EXISTS (SELECT 1 FROM public.supplier_invoices n WHERE n.company_id=company AND n.corrects_id=p_id AND n.kind='credit_note' AND n.status='confirmed')
       OR EXISTS (SELECT 1 FROM app._instrument_reservations(p_id))
-      OR EXISTS (SELECT 1 FROM public.text_checks k WHERE k.company_id=company AND k.subject_type='supplier_invoice' AND k.subject_id=p_id AND k.status='approved')
     ) THEN RAISE EXCEPTION 'document_linked'; END IF;
+    -- The Checker approved this content: only someone with his right changes it. (Nothing reads the approval after the
+    -- confirmation, except the pages, which then show that the content changed.)
+    IF current_state='confirmed' AND EXISTS (SELECT 1 FROM public.text_checks k WHERE k.company_id=company
+         AND k.subject_type='supplier_invoice' AND k.subject_id=p_id AND k.status='approved') THEN
+      PERFORM app.require_permission('text.check');
+    END IF;
     UPDATE public.supplier_invoices SET cgi_operation=p_operation WHERE company_id=company AND id=p_id;
   ELSE RAISE EXCEPTION 'invalid_event'; END IF;
 END $$;

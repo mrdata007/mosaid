@@ -42,6 +42,8 @@ const Kind = z.enum(['cheque', 'lcn']);
 const Digits = z.string().regex(/^[0-9]+$/);
 const Language = z.enum(['fr', 'ar']);
 const Amount = PaymentAllocation.shape.amountCentimes;
+/** A paper is prepared for the net amount; a bill paid whole is recorded from the bill. */
+const PreparedAllocation = PaymentAllocation.extend({ fiscal: SettlementEvidence.omit({ withoutWithholding: true }).optional() });
 const ById = z.strictObject({ id: Id });
 const Text = z.string().trim().min(1);
 
@@ -105,7 +107,7 @@ export const issuedSave = defineOp({
     nonSupplierCategory: ChequeNonSupplierCategoryCode.optional(),
     payeeName: Text.max(200).optional(), amountCentimes: Amount, wordsLang: Language.default('fr'), place: Text.max(120), issueDate: IsoDate,
     dueDate: IsoDate.optional(), cause: Text.max(250).optional(), drawerName: Text.max(200).optional(), drawerAddress: Text.max(500).optional(),
-    reserveLeaf: z.boolean().default(true), allocations: z.array(PaymentAllocation).max(100).default([]),
+    reserveLeaf: z.boolean().default(true), allocations: z.array(PreparedAllocation).max(100).default([]),
     /** Free remarks, the invoice this paper pays (date) and its payment delay in days. Informational, never printed. */
     remarks: Text.max(500).optional(), invoiceDate: IsoDate.optional(), paymentDelayDays: z.number().int().min(0).max(3650).optional(),
     /** LCN only: the drawee (tiré) and the bank branch where it is domiciled. */
