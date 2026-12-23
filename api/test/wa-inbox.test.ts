@@ -14,6 +14,7 @@ import { sniffAudio } from '../src/whatsapp/inbox-media.js';
 import { parseInbox } from '../src/whatsapp/inbox-parse.js';
 import { INBOX_ALERTS_PER_DAY, makeInboxAlert, sendOutcomeOf } from '../src/whatsapp/inbox.js';
 import { CloudWhatsAppProvider, FakeWhatsAppProvider, WhatsAppProviderError, type SendTextRequest } from '../src/whatsapp/provider.js';
+import { isPotentialVerifyCodeText } from '../src/whatsapp/sales-bot.js';
 import { registerWhatsAppWebhookRoutes, WHATSAPP_WEBHOOK_ROUTE } from '../src/whatsapp/webhook.js';
 import { adminApp, call, login, newStaff } from './admin-helpers.js';
 import { poolFor } from './helpers.js';
@@ -222,6 +223,20 @@ describe('receiving', () => {
     await app.close();
   });
 
+  it('a code written with a colon, or nothing, before it: the menu, as for any text the bot does not know; the code is not in the inbox', async () => {
+    const { post, provider, app } = await make({ bot: true });
+    const from = phone();
+    for (const [i, s] of ['MOSAID:1A2B3C4D', 'MOSAID1A2B3C4D'].entries()) {
+      await post(hook([{ from, ...text(s) }]));
+      expect(provider.sentInteractives.length + provider.sentTexts.length, s).toBe(i + 1);
+    }
+    const kept = await rows(from);
+    expect(kept.filter((r) => r.direction === 'in').map((r) => r.body)).toEqual(['MOSAID:••••', 'MOSAID••••']);
+    expect(kept.filter((r) => r.direction === 'bot')).toHaveLength(2);
+    expect(JSON.stringify([kept, provider.sentInteractives, provider.sentTexts])).not.toMatch(/1A2B3C4D/i);
+    await app.close();
+  });
+
   it('system events: a new number, a new user ID; statuses with our id come back to our message', async () => {
     const ID = randomUUID();
     const p = parseInbox(
@@ -338,8 +353,10 @@ describe('receiving', () => {
   it('a link code typed another way, or in a name, is hidden; a normal sentence is left alone', () => {
     const one = (body: string, name = 'Contact Exemple') => parseInbox(JSON.parse(hook([{ from: '212600000001', ...text(body) }], { name }))).events[0] as { body: string; profileName: string; botInput: string | null };
     for (const sep of [':', ' : ', '\u2013', '\u2014', '\u2011', ' \u2014 ', '\u00a0', '.', '']) {
-      const e = one(`mon code Mosaid${sep}1a2B3c4D merci`);
-      expect([e.body, e.botInput], JSON.stringify(sep)).toEqual([`mon code Mosaid${sep}•••• merci`, null]);
+      const raw = `mon code Mosaid${sep}1a2B3c4D merci`;
+      const e = one(raw);
+      // hidden in what is stored; the bot reads the text as written: silent only by its own rule
+      expect([e.body, e.botInput], JSON.stringify(sep)).toEqual([`mon code Mosaid${sep}•••• merci`, isPotentialVerifyCodeText(raw) ? null : raw]);
     }
     expect(one('Bonjour', 'Ali MOSAID-1A2B3C4D').profileName).toBe('Ali MOSAID-••••');
     for (const s of ['Mosaid pour nous', 'Mosaid : facturation, devis', 'Mosaid\u2014 bonne idée', 'Mosaid: 2026', 'mosaid.ma']) expect(one(s, s)).toMatchObject({ body: s, profileName: s, botInput: s });
@@ -361,7 +378,7 @@ describe('receiving', () => {
     for (const code of ['1A2B3C4D', '12345678', 'abcdefab']) {
       expect(body(`MOSAID-${code}`)).toBeNull();
       for (const [a, b] of [['voici ', ' merci'], ['رمزي ', ' شكرا'], ['(', ') ok'], ['', 'é'], ['', 'شكرا'], ['a', '.']] as const) {
-        expect(body(`${a}mosaid-${code}${b}`), a + code + b).toMatchObject({ body: `${a}mosaid-••••${b}`, botInput: null });
+        expect(body(`${a}mosaid-${code}${b}`), a + code + b).toMatchObject({ body: `${a}mosaid-••••${b}`, botInput: a === 'a' ? `${a}mosaid-${code}${b}` : null });
       }
     }
     expect(body('MOSAID-1A2B3C4D et MOSAID-12345678 ici')!.body).toBe('MOSAID-•••• et MOSAID-•••• ici');

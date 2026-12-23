@@ -331,7 +331,8 @@ CREATE FUNCTION staff._wa_to_answer(p_conversation uuid) RETURNS uuid
 
 -- Where the answer to a message goes: a fact of that message, never a deduction from its conversation.
 --   phone    the one it came from, unless something as recent says it is not his any more: a notice with that phone (left by
---            someone, or taken by someone) or about his ID, or a message from that phone in another conversation or with another ID
+--            someone, or taken by someone) or about his ID, or a message from that phone in another conversation or with another ID,
+--            or a message of his, same ID, from another phone
 --   user_id  the one it came from, unless a notice as recent replaces it
 --   at       its time, from which WhatsApp's 24 hours count
 -- One row, NULL everywhere when it is not a message of a person. Both addresses NULL: no answer until the person writes again.
@@ -357,7 +358,10 @@ CREATE FUNCTION staff._wa_reply_to(p_message uuid, OUT phone text, OUT user_id t
                 AND (m.from_phone IN (n.from_phone, n.to_phone) OR m.from_user_id IN (n.from_user_id, n.to_user_id)))
        OR EXISTS (SELECT 1 FROM staff.wa_messages n WHERE n.from_phone = m.from_phone AND n.at >= m.at AND n.id <> m.id
                    AND n.direction = 'in' AND NOT (n.kind = 'other' AND n.body IS NOT DISTINCT FROM 'number_changed')
-                   AND (n.conversation_id <> m.conversation_id OR n.from_user_id IS DISTINCT FROM m.from_user_id)) THEN
+                   AND (n.conversation_id <> m.conversation_id OR n.from_user_id IS DISTINCT FROM m.from_user_id))
+       OR EXISTS (SELECT 1 FROM staff.wa_messages n WHERE n.conversation_id = m.conversation_id AND n.direction = 'in'
+                   AND n.body IS DISTINCT FROM 'number_changed' AND n.at >= m.at
+                   AND n.from_user_id = m.from_user_id AND n.from_phone <> m.from_phone) THEN
       phone := NULL;
     END IF;
   END

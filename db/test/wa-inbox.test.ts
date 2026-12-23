@@ -85,7 +85,16 @@ const done = (id: string, outcome: string, pid: string | null = null, error: str
 const status = (id: string | null, pid: string | null, s: string, error: string | null = null) =>
   asRole('app_auth', (q) => q<{ r: boolean }>('SELECT auth.wa_status($1, $2, $3, $4) AS r', [id, pid, s, error])).then((r) => r[0]!.r);
 const statusOf = async (id: string) => (await t.db.query<{ status: string; error_code: string | null }>('SELECT status, error_code FROM staff.wa_messages WHERE id = $1', [id]))[0]!;
-const markRead = (c: string, upTo: string) => asRole('app_staff', (q) => q('SELECT staff.wa_mark_read($1, $2, $3::timestamptz)', [expl, c, upTo]));
+/** PGlite's clock counts in milliseconds: two statements may carry the same time. This waits for the next one. */
+const nextTick = async () => {
+  const [now] = await t.db.query<{ at: string }>('SELECT clock_timestamp()::text AS at');
+  while (!(await t.db.query<{ later: boolean }>('SELECT clock_timestamp() > $1::timestamptz AS later', [now!.at]))[0]!.later);
+};
+/** What comes next in a test comes after the mark, not at the same time. */
+const markRead = async (c: string, upTo: string) => {
+  await asRole('app_staff', (q) => q('SELECT staff.wa_mark_read($1, $2, $3::timestamptz)', [expl, c, upTo]));
+  await nextTick();
+};
 /** Everything so far: the function never goes past the database clock (a Date of ours would be cut to the millisecond). */
 const ALL = '2099-01-01T00:00:00Z';
 const unread = () => asRole('app_staff', (q) => q<{ n: number }>('SELECT staff.wa_unread($1) AS n', [expl])).then((r) => r[0]!.n);
@@ -390,6 +399,19 @@ describe('receiving', () => {
       expect(await conv(c)).toMatchObject({ phone_e164: p2, wa_user_id: a2 });
     });
 
+    it('the same person writes from another number, without a notice: the message before is answered by the ID only', async () => {
+      const [p1, p2, u] = [phone(), phone(), uid()];
+      const at = async (m: number) => (await t.db.query<{ at: string }>(`SELECT (now() - interval '${m} minutes')::text AS at`))[0]!.at;
+      const first = await receive({ phone: p1, uid: u, at: await at(10) });
+      const c = first.conversation_id;
+      const waiting = await reply(c, 'Bonjour');
+      expect((await receive({ uid: u, at: await at(9) })).conversation_id).toBe(c);
+      expect((await receive({ phone: p2, uid: u, at: await at(8) })).conversation_id).toBe(c);
+      expect(await claim()).toEqual([{ message_id: waiting.messageId, phone: null, wa_user_id: u, body: 'Bonjour' }]);
+      await done(waiting.messageId, 'failed', null, 'meta_1');
+      expect(await goesTo(c)).toEqual([p2, u]);
+    });
+
     it('two people in one thread: each answer goes to who wrote the message it answers', async () => {
       const [p1, p2, p4, a, b] = [phone(), phone(), phone(), uid(), uid()];
       const at = async (m: number) => (await t.db.query<{ at: string }>(`SELECT (now() - interval '${m} minutes')::text AS at`))[0]!.at;
@@ -647,7 +669,8 @@ describe('receiving', () => {
 // without phone or ID, notices with or without old phone, old ID, new phone) arrives shuffled, some of it twice. Then an answer
 // waits for every message received: it goes to the person who wrote THAT message, by a phone that is still hers or by an ID of
 // hers, or it does not leave. One thing is always told, or nobody could know: a notice names the old phone, unless the
-// person never writes without her ID and the notice carries that ID (old or unchanged).
+// person never writes without her ID and the notice carries that ID (old or unchanged). A notice may be missing altogether (the
+// number changes, the ID stays): then no answer goes to the old number once she was seen on another one, or anyone else on that one.
 describe('an answer never reaches someone else', () => {
   it('in 400 random histories', async () => {
     const seed = Number(process.env.WA_SEED ?? 20261223);
@@ -655,31 +678,38 @@ describe('an answer never reaches someone else', () => {
     const rnd = () => (state = (state * 48271) % 2147483647) / 2147483647;
     const chance = (p: number) => rnd() < p;
     await t.db.query(`UPDATE staff.wa_messages SET status = 'failed' WHERE status IN ('queued', 'sending')`);
-    const count = { left: 0, byPhone: 0, stayed: 0, mixed: 0 };
+    const count = { left: 0, byPhone: 0, stayed: 0, mixed: 0, unknown: 0 };
     for (let h = 0; h < 400; h++) {
       let phones = 3;
       let ids = 3;
       const tel = (n: number) => `+2126${String(h).padStart(4, '0')}${String(n).padStart(4, '0')}`;
       const newId = (who: number) => `MA.r${h}.${who}.${ids++}`;
-      const people = [0, 1, 2].map((who) => ({ who, phone: tel(who), id: `MA.r${h}.${who}.${who}`, showsId: chance(0.5) }));
+      const people = [0, 1, 2].map((who) => ({ who, phone: tel(who), id: `MA.r${h}.${who}.${who}`, showsId: chance(0.5), missed: false }));
       const free: string[] = [];
-      const items: { sql: string; v: (string | null)[]; at: number; who: number; told: string }[] = [];
+      const items: { sql: string; v: (string | null)[]; at: number; who: number; told: string; notice: boolean }[] = [];
+      const missing: string[] = [];
       const size = 4 + Math.floor(rnd() * 5);
       for (let at = 1; at <= size; at++) {
         const x = people[Math.floor(rnd() * 3)]!;
         if (chance(0.55)) {
           const hide = rnd();
           const v = [hide < 0.2 ? null : x.phone, !x.showsId && hide > 0.7 ? null : x.id];
-          items.push({ sql: `SELECT auth.wa_inbox_receive($1, $2, $3, NULL, 'text', '${x.who}:' || $4, $5::timestamptz, NULL, NULL, false)`, v: [...v, `m${at}`], at, who: x.who, told: `${at} person${x.who} writes from ${v.join(' / ')}` });
+          items.push({ sql: `SELECT auth.wa_inbox_receive($1, $2, $3, NULL, 'text', '${x.who}:' || $4, $5::timestamptz, NULL, NULL, false)`, v: [...v, `m${at}`], at, who: x.who, notice: false, told: `${at} person${x.who} writes from ${v.join(' / ')}` });
         } else {
           const was = { ...x };
           x.phone = free.length > 0 && chance(0.7) ? free.splice(Math.floor(rnd() * free.length), 1)[0]! : tel(phones++);
           free.push(was.phone);
+          if (x.showsId && chance(0.3)) {
+            x.missed = true;
+            missing.push(`${at} person${x.who} changes ${was.phone} to ${x.phone}, no notice`);
+            continue;
+          }
           const keeps = chance(0.25);
           if (!keeps) x.id = newId(x.who);
           const noFrom = x.showsId && chance(0.4);
-          const v = [noFrom ? null : was.phone, keeps ? null : noFrom || chance(0.6) ? was.id : null, chance(0.6) ? x.phone : null, noFrom || chance(0.85) ? x.id : null];
-          items.push({ sql: 'SELECT auth.wa_identity_changed($1, $2, $3, $4, $5, $6::timestamptz)', v, at, who: x.who, told: `${at} person${x.who} changes ${v.join(' / ')}` });
+          const named = noFrom || x.missed; // her ID is then the only link
+          const v = [noFrom ? null : was.phone, keeps ? null : named || chance(0.6) ? was.id : null, chance(0.6) ? x.phone : null, named || chance(0.85) ? x.id : null];
+          items.push({ sql: 'SELECT auth.wa_identity_changed($1, $2, $3, $4, $5, $6::timestamptz)', v, at, who: x.who, notice: true, told: `${at} person${x.who} changes ${v.join(' / ')}` });
         }
       }
       const order = items.map((i, n) => ({ i, id: `wamid.r${h}.${n}`, k: rnd() }));
@@ -693,22 +723,27 @@ describe('an answer never reaches someone else', () => {
         const [x, y] = await t.db.query<{ c: string }>(`SELECT DISTINCT conversation_id::text AS c FROM staff.wa_messages WHERE provider_message_id LIKE $1 AND kind = 'text' ORDER BY 1`, [`wamid.r${h}.%`]);
         if (x && y) await t.db.query('SELECT staff._wa_merge($1, $2)', [x.c, y.c]);
       }
-      const waiting = await t.db.query<{ id: string; m: string; c: string; who: string }>(
-        `WITH n AS (SELECT m.id, m.conversation_id AS c, split_part(m.body, ':', 1) AS who
+      const waiting = await t.db.query<{ id: string; m: string; c: string; who: string; at: number }>(
+        `WITH n AS (SELECT m.id, m.conversation_id AS c, split_part(m.body, ':', 1) AS who, split_part(m.body, ':m', 2)::int AS at
                       FROM staff.wa_messages m WHERE m.provider_message_id LIKE $1 AND m.kind = 'text'),
               q AS (INSERT INTO staff.wa_messages (conversation_id, direction, kind, body, status, staff_id, at, answers_id)
                     SELECT n.c, 'staff', 'text', 'Réponse', 'queued', (SELECT id FROM staff.staff_users LIMIT 1), now(), n.id FROM n RETURNING id, answers_id)
-         SELECT q.id::text, n.id::text AS m, n.c::text AS c, n.who FROM q JOIN n ON n.id = q.answers_id`, [`wamid.r${h}.%`]);
+         SELECT q.id::text, n.id::text AS m, n.c::text AS c, n.who, n.at FROM q JOIN n ON n.id = q.answers_id`, [`wamid.r${h}.%`]);
       const left = new Set<string>();
       for (let [m] = await claim(); m; [m] = await claim()) {
         const th = waiting.find((x) => x.id === m!.message_id)!;
-        const story = `seed ${seed}, history ${h}, to person${th.who} by ${m.phone} / ${m.wa_user_id}\n${order.map((o) => o.i.told).join('\n')}`;
+        const story = `seed ${seed}, history ${h}, to person${th.who} by ${m.phone} / ${m.wa_user_id}\n${[...order.map((o) => o.i.told), ...missing].join('\n')}`;
         // the phone comes first when both are there
-        if (m.phone !== null) expect(people[Number(th.who)]!.phone, story).toBe(m.phone);
+        if (m.phone !== null && people[Number(th.who)]!.phone !== m.phone) {
+          // no longer hers: only when a notice is missing, and nothing received since could tell
+          expect(people[Number(th.who)]!.missed, story).toBe(true);
+          const tells = items.filter((i) => i.at > th.at && (i.who === Number(th.who) ? i.notice || (i.v[0] !== null && i.v[0] !== m!.phone) : i.v[0] === m!.phone || (i.notice && i.v[2] === m!.phone)));
+          expect(tells.map((i) => i.told), story).toEqual([]);
+          count.unknown++;
+        } else if (m.phone !== null) count.byPhone++;
         else expect(m.wa_user_id?.split('.')[2], story).toBe(th.who);
         left.add(th.m);
         count.left++;
-        if (m.phone !== null) count.byPhone++;
       }
       // the screen offers an answer exactly where one to its message leaves
       for (const c of new Set(waiting.map((x) => x.c))) {
@@ -722,7 +757,8 @@ describe('an answer never reaches someone else', () => {
     }
     // the check is about real answers, by both ways
     expect(count.byPhone).toBeGreaterThan(100);
-    expect(count.left - count.byPhone).toBeGreaterThan(100);
+    expect(count.left - count.byPhone - count.unknown).toBeGreaterThan(100);
+    expect(count.unknown).toBeLessThan(count.byPhone / 5);
     expect(count.stayed).toBeGreaterThan(20);
     expect(count.mixed).toBeGreaterThan(50);
   }, 120_000);
@@ -933,6 +969,7 @@ describe('reading and deleting', () => {
     await receive({ phone: p });
     expect(await unread()).toBe(n + 1);
     const shown = (await thread(c)).messages.at(-1)!.createdAt;
+    await nextTick();
     await receive({ phone: p, body: 'entre-temps' });
     await markRead(c, shown);
     expect((await thread(c)).unread).toBe(1);

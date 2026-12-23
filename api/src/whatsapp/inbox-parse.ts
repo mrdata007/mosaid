@@ -213,9 +213,9 @@ export function parseInbox(payload: unknown, expectedPhoneNumberId?: string): Pa
         const content = contentOf(m);
         if (content.kind === 'text' && content.body !== null && isLinkCodeMessage(content.body)) continue;
         if (content.body !== null && content.kind !== 'reaction') {
-          // the bot stays silent on what may be a code, by its own rule; what is stored loses a real code only
+          // the bot decides by its own rule, on the text as written: silent on what may be a code, its usual menu otherwise
           const text = hideLinkCodes(content.body);
-          if (text !== content.body || isPotentialVerifyCodeText(content.body) || extractVerificationCode(content.botInput) !== null) content.botInput = null;
+          if (isPotentialVerifyCodeText(content.body) || extractVerificationCode(content.botInput) !== null) content.botInput = null;
           content.body = text;
         }
         out.events.push({
