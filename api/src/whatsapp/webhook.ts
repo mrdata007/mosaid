@@ -1024,13 +1024,14 @@ export function registerWhatsAppWebhookRoutes(
         let receipts: InboxReceipt[];
         try {
           receipts = await receiveInbox(deps.pool, parsed, async (conn, { message: m, phone }) => {
-            if ((m.kind !== 'image' && m.kind !== 'document') || m.mediaId === null) return;
+            const from = phone ?? m.phone;
+            if ((m.kind !== 'image' && m.kind !== 'document') || m.mediaId === null || from === null) return;
             const caption = sanitizeCaption(m.body);
             const rows = await conn.query<{ enqueued: boolean }>(
               `SELECT auth.whatsapp_enqueue_media(
                  $1::text, $2::text, $3::text, $4::text, $5::text
                ) AS enqueued`,
-              [m.providerMessageId, phone ?? m.phone, m.mediaId, caption, detectCaptureMode(caption, m.pdfHint ? 'application/pdf' : undefined)],
+              [m.providerMessageId, from, m.mediaId, caption, detectCaptureMode(caption, m.pdfHint ? 'application/pdf' : undefined)],
             );
             if (rows[0]?.enqueued) persistedAnyMedia = true;
           });

@@ -32,6 +32,21 @@ export async function purgePendingSelfSignups(db: Db, opts: { dryRun: boolean; n
   return Number(rows[0]?.n ?? 0);
 }
 
+export interface WaInboxPurge {
+  files: number;
+  messages: number;
+  conversations: number;
+}
+
+/** 1609: the WhatsApp inbox: files after 90 days, messages after 12 months, then the empty conversations (law 09-08). */
+export async function purgeWaInbox(db: Db, opts: { dryRun: boolean; now?: Date }): Promise<WaInboxPurge> {
+  const [r] = await db.query<WaInboxPurge>('SELECT files, messages, conversations FROM app.purge_wa_inbox($1, coalesce($2::timestamptz, now()))', [
+    opts.dryRun,
+    opts.now ? opts.now.toISOString() : null,
+  ]);
+  return { files: Number(r?.files ?? 0), messages: Number(r?.messages ?? 0), conversations: Number(r?.conversations ?? 0) };
+}
+
 if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
   let args: { dryRun: boolean };
   try {
@@ -46,6 +61,9 @@ if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) 
     const s = await purgePendingSelfSignups(db, args);
     console.log(args.dryRun ? `dry run: ${n} demo request(s) older than 12 months would be deleted` : `purged ${n} demo request(s) older than 12 months`);
     console.log(args.dryRun ? `dry run: ${s} unconfirmed self-signup(s) older than 7 days would be deleted` : `purged ${s} unconfirmed self-signup(s) older than 7 days`);
+    const w = await purgeWaInbox(db, args);
+    const counts = `${w.files} WhatsApp file(s) older than 90 days, ${w.messages} message(s) older than 12 months, ${w.conversations} empty conversation(s)`;
+    console.log(args.dryRun ? `dry run: ${counts} would be deleted` : `purged ${counts}`);
   } finally {
     await db.close();
   }
