@@ -41,6 +41,7 @@ const thread = (messages: WaMessage[], over: Record<string, unknown> = {}) => ({
   companies: [],
   botPaused: false,
   unread: 0,
+  reachable: true,
   replyUntil: new Date(Date.now() + 20 * 3_600_000).toISOString(),
   older: false,
   messages,
@@ -81,7 +82,9 @@ describe('menu', () => {
   it('« WhatsApp » with the number of unread conversations; « Modules » is behind « Plus »; still seven entries', async () => {
     const { user } = renderAdmin(routes({ 'GET /whatsapp/unread': [ok({ unread: 3 })] }), '/whatsapp');
     expect(await screen.findByRole('link', { name: 'WhatsApp, conversations non lues : 3' })).toHaveAttribute('href', '/whatsapp');
-    expect(document.querySelectorAll('.mo-adm-sections > li')).toHaveLength(7);
+    const entries = [...document.querySelectorAll('.mo-adm-sections > li')].map((li) => li.textContent);
+    expect(entries).toHaveLength(7);
+    expect(entries.slice(3, 6)).toEqual(['Entreprises', 'WhatsApp3', 'Diagnostics']);
     expect(screen.queryByRole('link', { name: 'Modules' })).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Plus' }));
     expect(screen.getByRole('menuitem', { name: 'Modules' })).toHaveAttribute('href', '/modules');
@@ -202,6 +205,56 @@ describe('conversation', () => {
     expect(await screen.findByText("Ce contact n'a pas partagé son numéro.")).toBeInTheDocument();
     expect(screen.queryByRole('link', { name: 'Appeler' })).toBeNull();
     expect(screen.getByRole('heading', { name: 'Contact WhatsApp' })).toBeInTheDocument();
+  });
+
+  it('nothing left to reach the person: it says so, no box, no call', async () => {
+    const waiting = ours({ body: 'En attente', status: 'failed', errorCode: 'no_address' });
+    renderAdmin(routes({ [`GET /whatsapp/conversations/${A}`]: [ok(thread([msg(), waiting], { replyUntil: null, phone: null, reachable: false }))] }), `/whatsapp/${A}`);
+    expect(await screen.findAllByText("Ce contact a changé de numéro et le nouveau n'est pas connu : vous pourrez répondre quand il écrira de nouveau.")).toHaveLength(2);
+    expect(screen.queryByText(/Plus de 24 h/)).toBeNull();
+    expect(screen.queryByRole('textbox', { name: 'Votre réponse' })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'Appeler' })).toBeNull();
+  });
+
+  it("WhatsApp's *bold* is bold, as text; other stars stay", async () => {
+    renderAdmin(
+      routes({
+        'GET /whatsapp/conversations': [ok({ total: 1, rows: [row({ preview: { direction: 'bot', kind: 'text', body: '*Mosaid* bonjour', status: 'sent' } })] })],
+        [`GET /whatsapp/conversations/${A}`]: [ok(thread([msg({ body: '*Gras* et *<b>deux mots</b>*, 5*3*2, * rien *' })]))],
+      }),
+      `/whatsapp/${A}`,
+    );
+    const p = (await screen.findByText('Gras')).closest('p')!;
+    expect([...p.querySelectorAll('strong')].map((x) => x.textContent)).toEqual(['Gras', '<b>deux mots</b>']);
+    expect(p).toHaveTextContent('Gras et <b>deux mots</b>, 5*3*2, * rien *');
+    expect(screen.getByText('Mosaid bonjour')).toBeInTheDocument();
+  });
+
+  it('narrow: the switch and the deletion are behind « Plus d\'actions »', async () => {
+    vi.stubGlobal('matchMedia', (q: string) => ({ matches: q === '(width < 68em)', addEventListener() {}, removeEventListener() {} }));
+    try {
+      const { user, calls } = renderAdmin(
+        routes({
+          'GET /session': [sessionAs('admin')],
+          [`GET /whatsapp/conversations/${A}`]: [ok(thread([msg()])), ok(thread([msg()], { botPaused: true }))],
+          [`POST /whatsapp/conversations/${A}/bot`]: [ok({ data: { conversationId: A, paused: true } })],
+        }),
+        `/whatsapp/${A}`,
+      );
+      const more = await screen.findByRole('button', { name: "Plus d'actions" });
+      expect(screen.queryByRole('button', { name: 'Supprimer la conversation' })).toBeNull();
+      await user.click(more);
+      const sw = screen.getByRole('menuitemcheckbox', { name: /Réponses automatiques/ });
+      expect(sw).toHaveAttribute('aria-checked', 'true');
+      await user.click(sw);
+      await waitFor(() => expect(screen.getByRole('menuitemcheckbox')).toHaveAttribute('aria-checked', 'false'));
+      expect(calls.find((c) => c.path.endsWith('/bot'))!.body).toEqual({ clientEventId: expect.any(String), paused: true });
+      await user.click(screen.getByRole('menuitem', { name: 'Supprimer la conversation' }));
+      expect(await screen.findByRole('dialog', { name: 'Supprimer la conversation avec Contact Exemple' })).toBeInTheDocument();
+      expect(screen.queryByRole('menu')).toBeNull();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('not sent: the reason and « Renvoyer », one new message even on a double click; uncertain: said in words', async () => {

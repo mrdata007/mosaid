@@ -34,9 +34,11 @@
     "stickerHelp": "Autocollant : il n'est pas gardé ici.",
     "numberChanged": "Ce contact a changé de numéro WhatsApp.",
     "passed": "Document envoyé à son entreprise dans Mosaid. Il n'est pas visible ici.",
-    "captureOff": "Document non enregistré : son entreprise n'a pas activé la réception par WhatsApp. Il n'est pas visible ici."
+    "captureOff": "Document non enregistré : son entreprise n'a pas activé la réception par WhatsApp. Il n'est pas visible ici.",
+    "notKept": "Photo ou document non gardé : ce contact est un client Mosaid. Demandez-lui de l'envoyer de nouveau."
   },
   "thread": {
+    "more": "Plus d'actions",
     "messages": "Messages",
     "back": "Retour aux conversations",
     "older": "Afficher les messages plus anciens",
@@ -87,6 +89,7 @@
     "resent": "Renvoyé plus bas."
   },
   "reason": {
+    "noAddress": "Ce contact a changé de numéro et le nouveau n'est pas connu : vous pourrez répondre quand il écrira de nouveau.",
     "window": "Plus de 24 h depuis son dernier message.",
     "unreachable": "Ce contact ne peut pas recevoir ce message sur WhatsApp.",
     "tooMany": "Trop de messages envoyés d'un coup. Réessayez dans quelques minutes.",

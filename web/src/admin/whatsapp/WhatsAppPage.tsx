@@ -80,7 +80,9 @@ function Row({ row, open }: { row: WaRow; open: boolean }) {
 export function WhatsAppPage() {
   const { canWrite, session } = useAdminSession();
   const staffId = session?.staffId ?? '';
-  useEffect(() => ownDrafts(staffId), [staffId]);
+  useEffect(() => {
+    ownDrafts(staffId);
+  }, [staffId]);
   return canWrite ? <Inbox /> : <Navigate to="/apercu" replace />;
 }
 

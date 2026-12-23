@@ -242,15 +242,42 @@
   cursor: pointer;
 }
 
-.mo-wa-bot input {
+.mo-wa-bot input,
+.mo-wa-check {
   flex: none;
   inline-size: 20px;
   block-size: 20px;
   accent-color: var(--mo-indigo);
 }
 
-.mo-wa-bot small {
+.mo-wa-bot small,
+.mo-wa-menu small {
   display: block;
+}
+
+/* the two actions behind « ⋯ », where the header has one line only */
+.mo-wa-head:has(.mo-wa-more) {
+  flex-wrap: nowrap;
+}
+
+.mo-wa-head:has(.mo-wa-more) .mo-wa-head__who {
+  flex-basis: 0;
+}
+
+.mo-wa-more {
+  display: inline-grid;
+  place-items: center;
+  min-inline-size: 44px;
+  min-block-size: 44px;
+}
+
+.mo-wa-more svg {
+  inline-size: var(--o-icon);
+  block-size: var(--o-icon);
+}
+
+.mo-wa-check {
+  pointer-events: none;
 }
 
 .mo-wa-scrollbox {
@@ -559,11 +586,6 @@
     padding-inline: var(--mo-s-3);
   }
 
-  .mo-wa-head__acts {
-    flex-basis: 100%;
-    justify-content: space-between;
-  }
-
   .mo-wa-head__more a {
     padding-block: var(--mo-s-2);
   }
@@ -585,9 +607,5 @@
     inset-block-start: var(--wa-top);
     z-index: 5;
     block-size: var(--wa-room);
-  }
-
-  .mo-wa[data-keyboard] .mo-wa-head__acts {
-    display: none;
   }
 }

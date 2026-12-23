@@ -5,6 +5,9 @@ import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, typ
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 import { moroccoDay } from '@erp/contract';
+import { useMediaQuery } from '../../styles/useMediaQuery';
+import { Dropdown } from '../../views/Dropdown';
+import { MoreIcon } from '../../views/icons';
 import { ChevronIcon } from '../../views/icons-shell';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
 import { AdminFailure, adminErrorKey } from '../api';
@@ -18,6 +21,8 @@ import { announceChange, isAwake, isGone, THREAD_MS, useLive } from './live';
 import { contactName, lastShown, mergeShown, untilText, type Shown, type WaThread } from './model';
 
 const NEAR_END_PX = 80;
+/** Below this the header has no room for its two actions on one line: they go behind « ⋯ ». */
+const NARROW = '(width < 68em)';
 
 function Header({ head, onDeleted }: { head: WaThread; onDeleted: () => void }) {
   const t = useT();
@@ -29,6 +34,12 @@ function Header({ head, onDeleted }: { head: WaThread; onDeleted: () => void }) 
   const safe = useSafeWrite(null, announceChange, t('remove.checkFirst'));
   const base = `/whatsapp/conversations/${encodeURIComponent(head.id)}`;
   const name = contactName(head, t);
+  const narrow = useMediaQuery(NARROW);
+  const botOn = !(paused ?? head.botPaused);
+  const askDelete = () => {
+    safe.begin(head.id);
+    setDeleting(true);
+  };
 
   async function setBot(next: boolean) {
     if (paused !== null) return;
@@ -72,27 +83,49 @@ function Header({ head, onDeleted }: { head: WaThread; onDeleted: () => void }) 
           ))}
         </p>
       </div>
-      <div className="mo-wa-head__acts">
-        <label className="mo-wa-bot">
-          <input type="checkbox" role="switch" checked={!(paused ?? head.botPaused)} disabled={paused !== null} onChange={(e) => void setBot(!e.target.checked)} />
-          <span>
-            {t('bot.label')}
-            <small className="mo-wa-meta">{t('bot.help')}</small>
-          </span>
-        </label>
-        {s.isAdmin && (
-          <button
-            type="button"
-            className="o-btn o-btn--secondary mo-wa-tap"
-            onClick={() => {
-              safe.begin(head.id);
-              setDeleting(true);
-            }}
-          >
-            {t('remove.open')}
-          </button>
-        )}
-      </div>
+      {narrow ? (
+        <Dropdown label={t('thread.more')} button={<MoreIcon />} buttonClassName="o-btn o-btn--secondary mo-wa-more" menuClassName="o-menu mo-wa-menu" align="end">
+          {(close) => (
+            <>
+              <button type="button" role="menuitemcheckbox" aria-checked={botOn} aria-disabled={paused !== null} className="o-menu__item" onClick={() => void setBot(botOn)}>
+                <input type="checkbox" className="mo-wa-check" checked={botOn} readOnly tabIndex={-1} aria-hidden="true" />
+                <span>
+                  {t('bot.label')}
+                  <small className="mo-wa-meta">{t('bot.help')}</small>
+                </span>
+              </button>
+              {s.isAdmin && (
+                <button
+                  type="button"
+                  role="menuitem"
+                  className="o-menu__item"
+                  onClick={() => {
+                    close();
+                    askDelete();
+                  }}
+                >
+                  {t('remove.open')}
+                </button>
+              )}
+            </>
+          )}
+        </Dropdown>
+      ) : (
+        <div className="mo-wa-head__acts">
+          <label className="mo-wa-bot">
+            <input type="checkbox" role="switch" checked={botOn} disabled={paused !== null} onChange={() => void setBot(botOn)} />
+            <span>
+              {t('bot.label')}
+              <small className="mo-wa-meta">{t('bot.help')}</small>
+            </span>
+          </label>
+          {s.isAdmin && (
+            <button type="button" className="o-btn o-btn--secondary mo-wa-tap" onClick={askDelete}>
+              {t('remove.open')}
+            </button>
+          )}
+        </div>
+      )}
       {deleting && (
         <SafeReasonDialog safe={safe} title={t('remove.title', { name })} onClose={() => setDeleting(false)} onConfirm={(reason) => void remove(reason)}>
           <p>{t('remove.help')}</p>
@@ -248,7 +281,7 @@ export function Thread({ id }: { id: string }) {
           </button>
         )}
       </div>
-      <Composer conversation={id} phone={seen.phone} until={until} />
+      <Composer conversation={id} phone={seen.phone} reachable={seen.reachable} until={until} />
     </>
   );
 }

@@ -26,6 +26,7 @@ export const ADMIN_NAV: readonly MenuEntry[] = [
   { path: '/abonnements', key: 'menu.tenants' },
   { path: '/renouvellements', key: 'menu.renewals' },
   { path: '/entreprises', key: 'menu.companies' },
+  { path: '/whatsapp', key: 'menu.whatsapp', writeOnly: true },
   {
     group: 'diagnostics',
     key: 'menu.diagnostics',
@@ -35,7 +36,6 @@ export const ADMIN_NAV: readonly MenuEntry[] = [
       { path: '/diagnostics/infrastructure', key: 'menu.infra' },
     ],
   },
-  { path: '/whatsapp', key: 'menu.whatsapp', writeOnly: true },
   {
     group: 'more',
     key: 'menu.more',

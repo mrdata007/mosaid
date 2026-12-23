@@ -45,7 +45,7 @@ export const AdminWaMessage = z.strictObject({
   id: z.uuid(),
   direction: z.enum(WA_DIRECTIONS),
   kind: z.enum(WA_KINDS),
-  /** company_document: 'passed' | 'capture_off'; other: 'number_changed' | null; the words of the person otherwise. */
+  /** company_document: 'passed' | 'capture_off' | 'not_kept'; other: 'number_changed' | null; the words of the person otherwise. */
   body: z.string().nullable(),
   status: z.enum(WA_STATUSES).nullable(),
   /** meta_<number>, http_<status>, window_closed, ...: a code, never a text of Meta. */
@@ -70,6 +70,8 @@ export const AdminWaThreadQuery = z.strictObject({ before: z.uuid().optional() }
 export const AdminWaThreadAnswer = z.strictObject({
   ...Contact,
   botPaused: z.boolean(),
+  /** false = neither number nor WhatsApp ID left (changed, the new one unknown): no answer until the person writes again. */
+  reachable: z.boolean(),
   unread: z.number().int().min(0),
   /** WhatsApp accepts an answer until then; null = no longer. */
   replyUntil: z.string().nullable(),

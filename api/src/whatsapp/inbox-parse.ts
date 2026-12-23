@@ -2,7 +2,7 @@
 // number" events and the delivery statuses. Pure: no database, no log. Nothing here is trusted beyond its shape: a type
 // we do not know becomes one line without content ('other'), never an error (a refused payload would come back for days).
 // A sender may come without a phone number: only his WhatsApp user ID (from_user_id) is always there.
-import { extractVerificationCode, isLinkCodeMessage, maskLinkCodes, normalizeWaPhoneE164, normalizeWaUserId, timingSafeEqualStrings } from './wa-text.js';
+import { extractVerificationCode, hideLinkCodes, isLinkCodeMessage, maskLinkCodes, normalizeWaPhoneE164, normalizeWaUserId, timingSafeEqualStrings } from './wa-text.js';
 
 export type InboxKind = 'text' | 'button' | 'image' | 'document' | 'audio' | 'video' | 'sticker' | 'location' | 'contacts' | 'reaction' | 'other';
 
@@ -146,12 +146,16 @@ function contactOf(contacts: Obj[], from: string | null, userId: string | null):
   );
 }
 
+const STATUSES = new Set(['sent', 'delivered', 'read', 'played', 'failed']);
+const OUR_ID_RE = /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/;
+
+/** null = a status that means nothing here. */
 function statusOf(s: Obj): InboxStatus | null {
   const status = typeof s.status === 'string' ? s.status : '';
-  if (!status) return null;
+  if (!STATUSES.has(status)) return null;
   const code = obj(list(s.errors)[0]).code;
   return {
-    messageId: typeof s.biz_opaque_callback_data === 'string' ? s.biz_opaque_callback_data.slice(0, 512) : null,
+    messageId: typeof s.biz_opaque_callback_data === 'string' && OUR_ID_RE.test(s.biz_opaque_callback_data) ? s.biz_opaque_callback_data : null,
     providerMessageId: typeof s.id === 'string' && MSG_ID_RE.test(s.id) ? s.id : null,
     status,
     errorCode: (typeof code === 'number' || typeof code === 'string') && /^[0-9]{1,10}$/.test(String(code)) ? `meta_${code}` : null,
@@ -181,13 +185,18 @@ export function parseInbox(payload: unknown, expectedPhoneNumberId?: string): Pa
           continue;
         }
         if (m.type === 'system') {
+          // from = the old number, system.wa_id = the new one; each is left out when it cannot be shared
           const s = obj(m.system);
+          if (s.type !== 'user_changed_number' && s.type !== 'user_changed_user_id') {
+            out.skipped++;
+            continue;
+          }
           out.events.push({
             type: 'identity',
             providerMessageId: id,
             oldPhone: phone,
-            oldUserId: normalizeWaUserId(s.previous_user_id) ?? userId,
-            newPhone: s.type === 'user_changed_number' ? normalizeWaPhoneE164(s.wa_id) : null,
+            oldUserId: normalizeWaUserId(s.previous_user_id),
+            newPhone: normalizeWaPhoneE164(s.wa_id),
             newUserId: normalizeWaUserId(s.user_id),
             at: ts.at,
           });
@@ -214,10 +223,11 @@ export function parseInbox(payload: unknown, expectedPhoneNumberId?: string): Pa
           providerMessageId: id,
           phone,
           userId,
-          profileName: orNull(str(obj(card.profile).name, 300)),
+          profileName: orNull(hideLinkCodes(str(obj(card.profile).name, 300))),
           timestamp: ts.raw,
           at: ts.at,
           ...content,
+          fileName: content.fileName === null ? null : hideLinkCodes(content.fileName),
         });
       }
       for (const s of list(value.statuses)) {

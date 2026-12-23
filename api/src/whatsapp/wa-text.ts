@@ -7,6 +7,9 @@ const USER_ID_RE = /^[A-Z]{2}\.[A-Za-z0-9._-]{1,140}$/;
 const VERIFY_CODE_RE = /\b(MOSAID-[0-9A-Fa-f]{8})\b/i;
 // "mosaid", a separator, then 4 to 12 letters / digits (accents and Arabic digits included, as isPotentialVerifyCodeText folds them)
 const CODE_LIKE_RE = /(m[oòóôö]s[aàáâä][iìíîï]d[\s_-]+)[0-9a-zÀ-ÿ\u0660-\u0669\u06f0-\u06f9]{4,}/giu;
+// a real code (8 hex characters, 1581) however it was typed: a colon, any dash, any space, nothing at all before it. Words
+// after "Mosaid" are not hexadecimal, so a sentence is left alone.
+const TYPED_CODE_RE = /(mosaid[\s:\uFF1A._\-\u00AD\u2010-\u2015\u2212\uFE58\uFE63\uFF0D\u200B-\u200F\u2060]{0,6})[0-9a-f]{8}(?![\p{L}\p{N}])/giu;
 const MASK = '••••';
 
 /** Constant-time string comparison using SHA-256 digests so lengths never leak timing. */
@@ -49,10 +52,16 @@ export function isLinkCodeMessage(text: string): boolean {
   return around.length <= 20;
 }
 
+/** Hides a link code in any text, whatever stands between "MOSAID" and the code. */
+export function hideLinkCodes(text: string): string {
+  return text.replace(TYPED_CODE_RE, `$1${MASK}`);
+}
+
 /** A text that carries a link code, right or mistyped: the code part becomes ••••. masked = something was hidden. */
-export function maskLinkCodes(text: string): { text: string; masked: boolean } {
+export function maskLinkCodes(raw: string): { text: string; masked: boolean } {
+  const text = hideLinkCodes(raw);
   const suspect = (s: string): boolean => VERIFY_CODE_RE.test(s) || isPotentialVerifyCodeText(s);
-  if (!suspect(text)) return { text, masked: false };
+  if (!suspect(text)) return { text, masked: text !== raw };
   const out = text.replace(CODE_LIKE_RE, `$1${MASK}`);
   return { text: suspect(out) ? MASK : out, masked: true };
 }

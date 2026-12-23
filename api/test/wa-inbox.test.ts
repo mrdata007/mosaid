@@ -221,27 +221,81 @@ describe('receiving', () => {
   });
 
   it('system events: a new number, a new user ID; statuses with our id come back to our message', async () => {
+    const ID = randomUUID();
     const p = parseInbox(
       JSON.parse(
         hook(
           [
-            { from: '212600000001', type: 'system', system: { type: 'user_changed_number', wa_id: '212600000002', user_id: 'MA.b' } },
-            { from_user_id: 'MA.a', type: 'system', system: { type: 'user_changed_user_id', previous_user_id: 'MA.a', user_id: 'MA.b', wa_id: '212600000001' } },
+            // the two examples of Meta's reference, then the same without / with the numbers
+            { from: '212600000001', type: 'system', system: { body: 'changed', type: 'user_changed_number', wa_id: '212600000002', user_id: 'MA.b', previous_user_id: 'MA.a', parent_user_id: 'MA.ENT.b' } },
+            { type: 'system', system: { body: 'changed', type: 'user_changed_user_id', user_id: 'MA.b', previous_user_id: 'MA.a' } },
+            { type: 'system', system: { type: 'user_changed_number', user_id: 'MA.b', previous_user_id: 'MA.a' } },
+            { type: 'system', system: { type: 'user_changed_user_id', wa_id: '212600000002', user_id: 'MA.b', previous_user_id: 'MA.a' } },
+            { from: '212600000001', type: 'system', system: { type: 'user_changed_number', wa_id: '212600000002' } },
+            { from: '212600000001', type: 'system', system: { type: 'something_else' } },
             { from: undefined, ...text('personne') },
           ],
-          { contacts: [], statuses: [{ id: 'wamid.o', status: 'failed', biz_opaque_callback_data: 'x', errors: [{ code: 131047, title: 'text of Meta' }] }] },
+          { contacts: [], statuses: [{ id: 'wamid.o', status: 'failed', biz_opaque_callback_data: ID, errors: [{ code: 131047, title: 'text of Meta' }] }] },
         ),
       ),
       NUMBER_ID,
     );
     expect(p.events).toMatchObject([
-      { type: 'identity', oldPhone: '+212600000001', newPhone: '+212600000002', newUserId: 'MA.b' },
+      { type: 'identity', oldPhone: '+212600000001', oldUserId: 'MA.a', newPhone: '+212600000002', newUserId: 'MA.b' },
       { type: 'identity', oldPhone: null, oldUserId: 'MA.a', newPhone: null, newUserId: 'MA.b' },
+      { type: 'identity', oldPhone: null, oldUserId: 'MA.a', newPhone: null, newUserId: 'MA.b' },
+      { type: 'identity', oldPhone: null, oldUserId: 'MA.a', newPhone: '+212600000002', newUserId: 'MA.b' },
+      { type: 'identity', oldPhone: '+212600000001', oldUserId: null, newPhone: '+212600000002', newUserId: null },
     ]);
-    expect(p.skipped).toBe(1);
-    expect(p.statuses).toEqual([{ messageId: 'x', providerMessageId: 'wamid.o', status: 'failed', errorCode: 'meta_131047' }]);
+    expect(p.events).toHaveLength(5);
+    expect(p.skipped).toBe(2);
+    expect(p.statuses).toEqual([{ messageId: ID, providerMessageId: 'wamid.o', status: 'failed', errorCode: 'meta_131047' }]);
     expect(parseInbox(JSON.parse(hook([{ from: '212600000001', ...text('x') }])), '999').events).toEqual([]);
     for (const junk of [null, 'x', [], { entry: [null, { changes: [{ field: 'messages', value: { messages: [null, 3, {}] } }] }] }]) expect(parseInbox(junk).events).toEqual([]);
+  });
+
+  it('after a change without a number, the answer leaves by the new ID, never to the old number', async () => {
+    const { post, flush, provider, app } = await make();
+    const [from, u1, u2] = [phone(), uid(), uid()];
+    await post(hook([{ from, from_user_id: u1, ...text('Bonjour') }]));
+    await post(hook([{ type: 'system', system: { type: 'user_changed_user_id', user_id: u2, previous_user_id: u1 } }]));
+    await post(hook([{ from_user_id: u2, ...text('Toujours moi') }], { contacts: [{ user_id: u2, profile: { name: 'Contact Exemple' } }] }));
+    const [c] = await t.db.query<{ id: string }>('SELECT id FROM staff.wa_conversations WHERE wa_user_id = $1', [u2]);
+    await answer(c!.id, 'Bien reçu');
+    await flush();
+    expect(provider.sentTexts).toHaveLength(1);
+    expect(provider.sentTexts[0]).toMatchObject({ recipient: u2, body: 'Bien reçu' });
+    expect(JSON.stringify(provider.sentTexts)).not.toContain(from);
+    await app.close();
+  });
+
+  it('a status that means nothing here, or an id that is not ours, is left out: the webhook is accepted', async () => {
+    const { post, app } = await make();
+    const from = phone();
+    const statuses = [
+      { id: 'wamid.s1', status: 'warning' },
+      { id: 'wamid.s2', status: 'se\u0000nt' },
+      { id: 'wamid.s3', status: 'read', biz_opaque_callback_data: 'not\u0000ours' },
+      { id: 'wamid.s4', status: 'played' },
+      { id: 'wamid.s5', status: 7 },
+    ];
+    expect(parseInbox(JSON.parse(hook([], { statuses }))).statuses).toEqual([
+      { messageId: null, providerMessageId: 'wamid.s3', status: 'read', errorCode: null },
+      { messageId: null, providerMessageId: 'wamid.s4', status: 'played', errorCode: null },
+    ]);
+    expect(await post(hook([{ from, ...text('un') }], { statuses }))).toBe(200);
+    expect((await rows(from)).map((r) => r.body)).toContain('un');
+    await app.close();
+  });
+
+  it('a link code typed another way, or in a name, is hidden; a normal sentence is left alone', () => {
+    const one = (body: string, name = 'Contact Exemple') => parseInbox(JSON.parse(hook([{ from: '212600000001', ...text(body) }], { name }))).events[0] as { body: string; profileName: string; botInput: string | null };
+    for (const sep of [':', ' : ', '\u2013', '\u2014', '\u2011', ' \u2014 ', '\u00a0', '.', '']) {
+      const e = one(`mon code Mosaid${sep}1a2B3c4D merci`);
+      expect([e.body, e.botInput], JSON.stringify(sep)).toEqual([`mon code Mosaid${sep}•••• merci`, null]);
+    }
+    expect(one('Bonjour', 'Ali MOSAID-1A2B3C4D').profileName).toBe('Ali MOSAID-••••');
+    for (const s of ['Mosaid pour nous', 'Mosaid : facturation, devis', 'Mosaid\u2014 bonne idée', 'Mosaid: 2026', 'mosaid.ma']) expect(one(s, s)).toMatchObject({ body: s, profileName: s, botInput: s });
   });
 
   it('alerts say who kind of person writes, link to the conversation, and stop at 150 a day', async () => {

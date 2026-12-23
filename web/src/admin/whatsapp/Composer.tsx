@@ -10,7 +10,7 @@ import { useDraft } from './drafts';
 import { useT } from './i18n';
 import { digits } from './model';
 
-export function Composer({ conversation, phone, until }: { conversation: string; phone: string | null; until: string | null }) {
+export function Composer({ conversation, phone, reachable, until }: { conversation: string; phone: string | null; reachable: boolean; until: string | null }) {
   const t = useT();
   const admin = useTranslation('admin').t;
   const { api } = useAdminSession();
@@ -31,7 +31,7 @@ export function Composer({ conversation, phone, until }: { conversation: string;
   if (until === null) {
     return (
       <div className="mo-wa-closed" role="region" aria-label={t('reply.label')}>
-        <p>{t('reply.closed')}</p>
+        <p>{t(reachable ? 'reply.closed' : 'reason.noAddress')}</p>
         {draft.text.trim() !== '' && (
           <p className="mo-wa-kept">
             <span>{t('reply.kept')}</span>
@@ -50,7 +50,7 @@ export function Composer({ conversation, phone, until }: { conversation: string;
             </a>
           </div>
         ) : (
-          <p>{t('reply.noPhone')}</p>
+          reachable && <p>{t('reply.noPhone')}</p>
         )}
       </div>
     );

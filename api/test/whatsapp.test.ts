@@ -2012,10 +2012,11 @@ describe('WhatsApp webhook HTTP + PGlite integration (FakeWhatsAppProvider only)
     );
     await app.close();
 
-    // Upstream failure on sendInteractive falls back cleanly to plain-text menu (previewUrl: false)
+    // sendInteractive clearly refused (4xx) falls back cleanly to plain-text menu (previewUrl: false)
     const fallbackProvider = new FakeWhatsAppProvider();
+    let refusal = 400;
     fallbackProvider.sendInteractive = async () => {
-      throw new WhatsAppProviderError('upstream_error', 502);
+      throw new WhatsAppProviderError('upstream_error', refusal || undefined);
     };
     const fbLogs: string[] = [];
     const { app: fbApp, drain: fbDrain } = await buildWebhookApp({
@@ -2038,6 +2039,20 @@ describe('WhatsApp webhook HTTP + PGlite integration (FakeWhatsAppProvider only)
       { toE164: '+212688554422', body: SALES_BOT_REPLIES.menu, previewUrl: false },
     ]);
     expect(fbLogs.join('')).toContain('whatsapp_sales_bot_interactive_fallback');
+    // 502, or a cut without any answer: the menu may have arrived, nothing is sent a second time
+    for (const code of [502, 0]) {
+      refusal = code;
+      const again = makeTextWebhookPayload({ id: `wamid.int.fb.${code}`, from: '212688554422', body: 'bonjour', timestamp: String(fixedNowSec - 10) });
+      const res = await fbApp.inject({
+        method: 'POST',
+        url: WHATSAPP_WEBHOOK_ROUTE,
+        headers: { 'content-type': 'application/json', 'x-hub-signature-256': signMeta(again) },
+        payload: again,
+      });
+      expect(res.statusCode).toBe(200);
+      await fbDrain();
+      expect(fallbackProvider.sentTexts, String(code)).toHaveLength(1);
+    }
     await fbApp.close();
 
     // Prototype keys sent via webhook from an unlinked number return HTTP 200 and send the normal FR welcome menu

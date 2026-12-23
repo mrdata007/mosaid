@@ -7,13 +7,13 @@ import { useAdminSession } from '../session';
 import { useResend } from './drafts';
 import { FileView } from './FileView';
 import { useDates, useT } from './i18n';
-import { hasFile, locationText, reasonOf, statusKey, type WaMessage } from './model';
+import { boldParts, hasFile, locationText, reasonOf, statusKey, type WaMessage } from './model';
 
 function Content({ m }: { m: WaMessage }) {
   const t = useT();
   const text = (s: string) => (
     <p className="mo-wa-text" dir="auto">
-      {s}
+      {boldParts(s).map((p, i) => (p.bold ? <strong key={i}>{p.text}</strong> : p.text))}
     </p>
   );
   switch (m.kind) {
@@ -53,7 +53,7 @@ function Content({ m }: { m: WaMessage }) {
         </>
       );
     case 'company_document':
-      return <p className="mo-wa-file-note">{t(m.body === 'capture_off' ? 'kind.captureOff' : 'kind.passed')}</p>;
+      return <p className="mo-wa-file-note">{t(m.body === 'capture_off' ? 'kind.captureOff' : m.body === 'not_kept' ? 'kind.notKept' : 'kind.passed')}</p>;
     case 'other':
       return <p className="mo-wa-file-note">{t('kind.other')}</p>;
     default:

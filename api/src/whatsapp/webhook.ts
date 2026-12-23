@@ -22,7 +22,7 @@ import {
   WHATSAPP_MAX_MEDIA_BYTES,
   WhatsAppMediaError,
 } from './media.js';
-import { makeInboxAlert, receiveInbox, sendBotMessage, startInboxWorkers, type InboxReceipt, type InboxWorkers } from './inbox.js';
+import { makeInboxAlert, receiveInbox, sendBotMessage, sendOutcomeOf, startInboxWorkers, type InboxReceipt, type InboxWorkers } from './inbox.js';
 import { parseInbox } from './inbox-parse.js';
 import { WhatsAppProviderError, type WhatsAppProvider } from './provider.js';
 import { buildSalesBotMessage, isWithinCustomerServiceWindow, SalesBotGuard, type SalesBotOutboundMessage } from './sales-bot.js';
@@ -771,7 +771,8 @@ export function registerWhatsAppWebhookRoutes(
               provider.sendInteractive!({ ...interactive, ...to }, ac.signal),
             );
           } catch (err) {
-            if (err instanceof WhatsAppProviderError && err.code === 'upstream_error' && !closed && !ac.signal.aborted) {
+            // only when WhatsApp clearly refused the menu: after a cut or a 5xx it may have arrived
+            if (err instanceof WhatsAppProviderError && sendOutcomeOf(err).outcome === 'failed' && !closed && !ac.signal.aborted) {
               log.warn({ code: err.code, senderRef }, 'whatsapp_sales_bot_interactive_fallback');
               await text(fallbackText, false);
             } else {

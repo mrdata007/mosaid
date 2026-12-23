@@ -72,6 +72,13 @@ test('10b. WhatsApp on a phone: the badge on the menu button, one pane at a time
   await expect(page.getByRole('button', { name: 'Envoyer', exact: true })).toBeInViewport({ ratio: 1 });
   expect(await box.evaluate((el) => parseFloat(getComputedStyle(el).fontSize))).toBeGreaterThanOrEqual(16);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+  // one line above the messages: back, who, « ⋯ » with the two rarer actions
+  const head = page.locator('.mo-wa-head');
+  expect((await head.boundingBox())!.height).toBeLessThanOrEqual(80);
+  await page.getByRole('button', { name: "Plus d'actions" }).click();
+  await expect(page.getByRole('menuitemcheckbox', { name: /Réponses automatiques/ })).toBeInViewport({ ratio: 1 });
+  await expect(page.getByRole('menuitem', { name: 'Supprimer la conversation' })).toBeInViewport({ ratio: 1 });
+  await page.keyboard.press('Escape');
   await answer(page, 'Bien reçu');
   await expect(line(page, 'Bien reçu')).toContainText('Envoyé', { timeout: 15_000 });
   await page.getByRole('link', { name: 'Retour aux conversations' }).click();

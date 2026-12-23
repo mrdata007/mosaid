@@ -8,6 +8,23 @@ export type WaMessage = z.output<typeof AdminWaMessage>;
 
 export const contactName = (c: { name: string | null; phone: string | null }, t: WaT): string => c.name ?? c.phone ?? t('contact');
 
+// WhatsApp's *bold*: stars on the outside of words, on one line ("5*3*2" is not bold)
+const BOLD_RE = /(^|[^\p{L}\p{N}*])\*([^*\s](?:[^*\n]*[^*\s])?)\*(?![\p{L}\p{N}*])/gu;
+
+/** A text in pieces, the bold ones marked; the pieces hold every character but the stars. */
+export function boldParts(s: string): { text: string; bold: boolean }[] {
+  const out: { text: string; bold: boolean }[] = [];
+  let at = 0;
+  for (const m of s.matchAll(BOLD_RE)) {
+    const start = m.index + (m[1] ?? '').length;
+    if (start > at) out.push({ text: s.slice(at, start), bold: false });
+    out.push({ text: m[2] ?? '', bold: true });
+    at = m.index + m[0].length;
+  }
+  if (at < s.length) out.push({ text: s.slice(at), bold: false });
+  return out;
+}
+
 const FILE_KINDS = new Set(['image', 'document', 'audio']);
 
 /** One message as one line of plain text. */
@@ -16,7 +33,7 @@ export function lineOf(m: { kind: WaMessage['kind']; body: string | null }, t: W
   switch (m.kind) {
     case 'text':
     case 'button':
-      return body;
+      return boldParts(body).map((p) => p.text).join('');
     case 'reaction':
       return body ? t('kind.reaction', { text: body }) : t('kind.reactionRemoved');
     case 'company_document':
@@ -43,6 +60,7 @@ export function statusKey(s: WaMessage['status']): string {
 }
 
 const REASONS: [RegExp, string][] = [
+  [/^no_address$/, 'noAddress'],
   [/^(window_closed|meta_131047)$/, 'window'],
   [/^meta_(131026|131021|131030|131045|131051)$/, 'unreachable'],
   [/^(meta_(4|80007|130429|131048|131056)|http_429)$/, 'tooMany'],
