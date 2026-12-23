@@ -561,6 +561,19 @@ describe('suppliers (C-18)', () => {
     });
   });
 
+  it('says the last valid day of a valid certificate, for the saved date only', async () => {
+    const { user, calls } = renderAt(`/a/comptabilite/fournisseurs/${supplierId(3)}`);
+    const date = () => screen.getByRole('textbox', { name: /Date d.attestation de régularité fiscale/ });
+    await waitFor(() => expect(date()).toBeEnabled());
+    await user.type(date(), '01/09/2026');
+    await user.tab();
+    expect(screen.queryByText(/Attestation valable/)).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls('suppliers.update')).toHaveLength(1));
+    // the server's date, 01/03/2027, is the first expired day
+    expect(await screen.findByText('Attestation valable jusqu’au 28/02/2027.')).toBeInTheDocument();
+  });
+
   it('requires a fresh renewal or correction choice each time a later date is entered', async () => {
     const { user, calls } = renderAt(`/a/comptabilite/fournisseurs/${supplierId(1)}`);
     const date = await screen.findByRole('textbox', { name: /Date d.attestation de régularité fiscale/ });

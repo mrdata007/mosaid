@@ -2032,6 +2032,7 @@
     "works": "Travaux ou équipement : sans attestation valable, retenez toute la TVA.",
     "servicesAll": "Services : sans attestation valable, retenez toute la TVA.",
     "servicesPart": "Services : retenez 75 % de la TVA.",
+    "validUntil": "Attestation valable jusqu’au {{date}}.",
     "missing": "Attestation de régularité fiscale manquante.",
     "expired": "Attestation de régularité fiscale expirée depuis le {{date}}."
   },

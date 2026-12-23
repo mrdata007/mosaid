@@ -843,6 +843,14 @@ const certificateDates = (d: SupplierDraft, rec: Supplier | null): CertificateDa
   saved: rec ? rec.taxCertificateDate : d.originalCertificateDate, typed: d.taxCertificateDate, wasRecorded: rec?.taxCertificateWasRecorded === true,
 });
 
+/** « Attestation valable jusqu'au … »: the last valid day (the server's date is the first expired one), for the saved date only. */
+function certificateValidText(d: SupplierDraft, rec: Supplier | null): string | null {
+  if (!rec?.taxCertificateExpiresOn || rec.taxCertificateStatus !== 'valid' || d.taxCertificateDate !== rec.taxCertificateDate) return null;
+  const last = new Date(`${rec.taxCertificateExpiresOn}T00:00:00Z`);
+  last.setUTCDate(last.getUTCDate() - 1);
+  return i18n.t('supplierCertificate.validUntil', { ns: 'compta', date: formatDateValue(last.toISOString().slice(0, 10)) });
+}
+
 function supplierDraft(rec: Supplier | null): SupplierDraft {
   return {
     kind: rec && !rec.isCompany ? 'individual' : 'company',
@@ -912,6 +920,8 @@ export function supplierFormDef(base: FormDef<never, CustomerDraft>): FormDef<Su
         widget: 'date',
         get: (d) => d.taxCertificateDate,
         set: (d, value) => ({ ...d, taxCertificateDate: typeof value === 'string' ? value : null, taxCertificateChange: null }),
+        hintAlways: true,
+        useHint: (d, r) => certificateValidText(d, r),
       },
       {
         id: 'taxCertificateChange',
