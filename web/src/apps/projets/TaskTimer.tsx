@@ -72,7 +72,7 @@ export function TaskTimer({ rec, onClose }: { rec: Task; onClose: () => void }) 
   if (discard) return <Dialog title={label(k('leave'))} onClose={() => setDiscard(false)}
     buttons={[
       { label: label(k('stay')), primary: true, onClick: () => setDiscard(false) },
-      { label: label(k('close')), onClick: onClose },
+      { label: label(k('close')), destructive: true, onClick: onClose },
     ]}><p>{label(k(uncertain ? 'unknown' : 'discard'))}</p></Dialog>;
   return <Dialog title={label(k('title'))} onClose={close} buttons={[
     running ? { label: label(k('stop')), primary: true, onClick: stop } :

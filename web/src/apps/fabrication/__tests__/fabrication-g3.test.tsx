@@ -45,8 +45,14 @@ function renderAt(path: string, opts: { first?: FixtureEntry[]; server?: Fabrica
 
 
 describe('G3 Ordres de fabrication: the default filter "À faire" is named when it hides everything', () => {
-  it('no open run: "Filtre actif : À faire" + "Tout afficher" (which clears the filter); never the bare generic line', async () => {
-    const { user } = renderAt('/a/fabrication/ordres', { server: { empty: true } });
+  it('nothing exists yet: the default filter is not to blame, the next step is said at once', async () => {
+    renderAt('/a/fabrication/ordres', { server: { empty: true } });
+    expect(await screen.findByText(/Cliquez sur « Nouveau »/, {}, { timeout: 10_000 })).toBeInTheDocument();
+    expect(screen.queryByText(/Filtre actif/)).toBeNull();
+  });
+
+  it('a filter the person chose is still named, with "Tout afficher" (which clears it); never the bare generic line', async () => {
+    const { user } = renderAt('/a/fabrication/ordres?f=open', { server: { empty: true } });
     expect(await screen.findByText('Filtre actif : À faire', {}, { timeout: 10_000 })).toBeInTheDocument();
     expect(screen.queryByText('Essayez une recherche plus large ou retirez les filtres.')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Tout afficher' }));

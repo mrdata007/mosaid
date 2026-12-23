@@ -83,7 +83,6 @@ export function Many2One({
   required,
   label,
   focusOnArrival = false,
-  disabled = false,
   onEnterText,
 }: {
   id: string;
@@ -97,7 +96,6 @@ export function Many2One({
   required?: boolean;
   label?: string;
   focusOnArrival?: boolean;
-  disabled?: boolean;
   /** Enter on typed text that matches no choice (e.g. a scanned barcode); the text is kept until it answers. */
   onEnterText?: (text: string) => void;
 }) {
@@ -158,14 +156,10 @@ export function Many2One({
   }, [enterFor, loading]);
 
   useEffect(() => {
-    if (disabled) setOpen(false);
-  }, [disabled]);
-  useEffect(() => {
     if (!open) return;
     list.current?.querySelector<HTMLElement>(`[id="${listId}-${active}"]`)?.scrollIntoView?.({ block: 'nearest' });
   }, [open, active, listId]);
   function onKey(e: KeyboardEvent<HTMLInputElement>) {
-    if (disabled) return;
     if (e.key === 'ArrowDown') {
       e.preventDefault();
       if (!open) setOpen(true);
@@ -195,14 +189,13 @@ export function Many2One({
   }
 
   return (
-    <div className="o-m2o" ref={box} data-disabled={disabled || undefined}>
+    <div className="o-m2o" ref={box}>
       <input
         ref={input}
         id={id}
         name={id}
         className="o-field__input"
         role="combobox"
-        disabled={disabled}
         aria-label={label}
         aria-expanded={open}
         aria-controls={listId}
@@ -215,7 +208,6 @@ export function Many2One({
         placeholder={placeholder}
         value={text ?? value?.label ?? ''}
         onChange={(e) => {
-          if (disabled) return;
           setText(e.target.value);
           setOpen(true);
           setActive(0);
@@ -223,9 +215,7 @@ export function Many2One({
         }}
         // the list opens on a click, typing or ArrowDown; not on focus, so a field focused on arrival
         // (first field of a new record, as the reference) shows its teal underline without a list over the form
-        onClick={() => {
-          if (!disabled) setOpen(true);
-        }}
+        onClick={() => setOpen(true)}
         onBlur={() => {
           setOpen(false);
           setText(null);

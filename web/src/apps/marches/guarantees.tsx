@@ -14,6 +14,7 @@ import { useRef, useState } from 'react';
 import type { ApiClient } from '../../api/client';
 import { useApiClient, useOp } from '../../api/query';
 import { useSession } from '../../auth/session';
+import type { Status } from '../../mosaid/Shape';
 import { Dialog } from '../../views/dialog/Dialog';
 import { FilePicker } from '../../views/form/FilePicker';
 import { Money } from '../../i18n/Money';
@@ -33,6 +34,7 @@ type GRow = RowOf<typeof guaranteesList>;
 const NO_ID = '00000000-0000-4000-8000-000000000000';
 export const G_BASE = '/a/marches/cautions';
 const STATUS_TONE: Record<GRow['status'], BadgeTone> = { a_constituer: 'warning', active: 'info', a_liberer: 'primary', mainlevee_demandee: 'primary', liberee: 'success', saisie: 'danger' };
+const STATUS_SHAPE: Record<GRow['status'], Status> = { a_constituer: 'warn', active: 'info', a_liberer: 'warn', mainlevee_demandee: 'info', liberee: 'ok', saisie: 'danger' };
 const FORMS = ['caution_bancaire', 'depot', 'retenue_sur_acomptes'] as const;
 
 /** "Argent bloqué en banque" (tenders.aggregate): the figure is the server's. */
@@ -61,7 +63,7 @@ export function BlockedMoney() {
   );
 }
 
-const statusBadge = (r: GRow) => ({ tone: STATUS_TONE[r.status], s: 'info' as const, labelKey: mk(`guaranteeStatus.${r.status}`) });
+const statusBadge = (r: GRow) => ({ tone: STATUS_TONE[r.status], s: STATUS_SHAPE[r.status], labelKey: mk(`guaranteeStatus.${r.status}`) });
 
 export const GUARANTEES_LIST = defineList({
   op: guaranteesList,

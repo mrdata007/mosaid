@@ -445,7 +445,7 @@ export function CancelReceiptDialog({ rec, onClose }: { rec: Receipt; onClose: (
       title={label(k('cancel.title'))}
       onClose={onClose}
       buttons={[
-        { label: label(k('cancel.confirm')), primary: true, disabled: busy, onClick: () => void submit() },
+        { label: label(k('cancel.confirm')), destructive: true, disabled: busy, onClick: () => void submit() },
         { label: label(k('receive.cancel')), onClick: onClose },
       ]}
     >
@@ -589,7 +589,6 @@ export const postReceiptAction = ra('post', {
   errorDialogs: { over_receipt_unconfirmed: overReceiptDialog(postOverAction) },
   run: (c, r) => postReceipt(c, r, false),
 });
-// destructive: under Actions, never the page's big button (a validated receipt has no other one)
 const cancelReceiptAction = ra('cancel', { destructive: true, needs: ['purchases.post'], dialog: CancelReceiptDialog });
 
 export function receiptActions(r: Receipt | null): FormAction<Receipt>[] {

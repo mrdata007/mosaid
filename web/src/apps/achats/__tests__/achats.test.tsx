@@ -35,7 +35,11 @@ import { ApiFailure } from '../../../api/errors';
 import { createQueryClient } from '../../../api/query';
 import { failure, fixture, fixtureTransport, type FixtureEntry, type RouteFixtures } from '../../../api/transport';
 import { SessionGate } from '../../../auth/SessionGate';
-import '../../../i18n';
+import { setLanguage } from '../../../i18n';
+import arAchats from '../../../i18n/ar/achats.json';
+import arViews from '../../../i18n/ar/views.json';
+import frAchats from '../../../i18n/fr/achats.json';
+import frViews from '../../../i18n/fr/views.json';
 import { appRoutes } from '../../../router';
 import { ShellConfigProvider, type ViewRenderers } from '../../../shell/context';
 import { FormView } from '../../../views/form/FormView';
@@ -653,6 +657,24 @@ describe('screens', () => {
       expect.objectContaining({ qty: 12, lineTotalCentimes: 288_000, vatCentimes: 48_000 }),
     ]);
     expect(sent.lines[0]).not.toHaveProperty('lineTotalCentimes');
+  });
+
+  it.each([
+    ['fr', frAchats, frViews, /^Une ligne utilise une unité que son produit n'a pas : choisissez une autre unité, ou ajoutez-la sur la fiche du produit/],
+    ['ar', arAchats, arViews, /^في أحد السطور وحدة غير مضافة إلى منتجه: اختر وحدة أخرى، أو أضفها في بطاقة المنتج/],
+  ] as const)('a unit the product does not have (%s): the reason, what was chosen stays', async (lang, achats, views, reason) => {
+    await setLanguage(lang);
+    try {
+      const { user, calls } = renderAt(`/a/achats/demandes/${FORM_POS.draft}`, { first: [failure(purchaseOrdersUpdate, 400, 'no_conversion')] });
+      const unit = () => screen.findByRole('combobox', { name: `${achats.form.line.unit} 1` });
+      await user.selectOptions(await unit(), DEMO_UNITS[1]!.id);
+      await user.click(screen.getByRole('button', { name: views.form.save }));
+      expect((await screen.findByRole('alert')).querySelector('.o-state__title')).toHaveTextContent(reason);
+      expect(calls(purchaseOrdersUpdate.name)).toHaveLength(1);
+      expect(await unit()).toHaveValue(DEMO_UNITS[1]!.id);
+    } finally {
+      await setLanguage('fr');
+    }
   });
 
   it('explains the direct new-supplier route to a buyer with read-only contacts', async () => {

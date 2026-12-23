@@ -101,7 +101,7 @@ export function BulkActions({ selected, selecting, onClear, onProcessed, onBusy 
       <button type="button" className="o-btn o-btn--secondary" disabled={selecting} onClick={() => { setNote(''); setApprove(false); }}>{t('bulk.reject')}</button>
     </div>
     {approve !== null && <Dialog title={t(approve ? 'bulk.approve' : 'bulk.reject')} onClose={() => setApprove(null)}
-      buttons={[{ label: t('bulk.confirm'), primary: true, disabled: !approve && !note.trim(), onClick: confirm },
+      buttons={[{ label: t(approve ? 'bulk.confirm' : 'bulk.reject'), primary: approve, destructive: !approve, disabled: !approve && !note.trim(), onClick: confirm },
         { label: t('rejectDialog.cancel'), onClick: () => setApprove(null) }]}>
       <ul>{(['customer','supplier'] as const).map(type => {
         const n = [...selected.values()].filter(c => c.type === type).length;

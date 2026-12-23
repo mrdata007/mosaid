@@ -50,7 +50,7 @@ test('Comptes bancaires: Nouveau, Modifier, Définir par défaut, Désactiver', 
   console.log('DEFAULT', JSON.stringify(def));
   rec('comptabilite', '**Définir par défaut**', '✅', 'confirmed');
   await o.getByRole('button', { name: 'Désactiver' }).last().click();
-  await o.getByRole('dialog').locator('footer .o-btn--primary').click();
+  await o.getByRole('dialog').locator('footer [data-destructive]').click();
   await pinIfAsked(o, 1500);
   await o.waitForTimeout(800);
   await shot(o, 'comptabilite', 'comptes-bancaires');

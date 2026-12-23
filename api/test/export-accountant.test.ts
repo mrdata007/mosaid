@@ -7,6 +7,9 @@
 //   customer invoice 3 CHAIR at 100.00 TTC = 300.00 (VAT 50.00), credit note 1 CHAIR = 100.00 (VAT 16.67);
 //   expense 240.00 (VAT 40.00, recoverable: its supplier has an ICE and an IF, 1599); expense 120.00 without a supplier (VAT
 //   20.00 on the receipt, none recoverable, 1600); customer transfer 150.00 kept, cheque 50.00 bounced left out; supplier transfer 600.00.
+import { mkdtempSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { randomUUID } from 'node:crypto';
 import Fastify from 'fastify';
 import { readSheet } from 'read-excel-file/node';
@@ -18,6 +21,7 @@ import { mapDbError } from '../src/errors.js';
 import { registerExportRoutes } from '../src/export/routes.js';
 import { reportData } from '../src/export/reports.js';
 import type { BatchTx } from '../src/executor.js';
+import { diskStore } from '../src/files/store.js';
 import { webCookies } from '../src/http.js';
 import { bearer, fakeSessions, poolFor } from './helpers.js';
 
@@ -117,7 +121,7 @@ beforeAll(async () => {
     return reply.code(mapped?.status ?? 500).send({ code: mapped?.code ?? 'internal' });
   });
   const sessions = fakeSessions({ owner: { userId: c.co.userIds.owner, companyId: c.co.companyId, deviceId: c.co.deviceId, pinVerifiedAt: now() } });
-  registerExportRoutes(app, { pool, sessions, now, cookies: webCookies(false) });
+  registerExportRoutes(app, { pool, sessions, now, files: diskStore(mkdtempSync(join(tmpdir(), 'erp-print-'))), cookies: webCookies(false) });
   await app.ready();
   const res = await app.inject({
     method: 'POST',

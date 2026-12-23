@@ -140,7 +140,7 @@ test('real API Marchés: create -> lot -> lines (14,17) -> papers -> check (vent
   expect(got.canSubmit).toBe(false);
   // ventes prepares: no Go, no Marquer déposé
   await expect(ventes.getByRole('button', { name: 'Demander la vérification' })).toBeVisible();
-  await expect(ventes.getByRole('button', { name: 'Go', exact: true })).toHaveCount(0);
+  await expect(ventes.getByRole('button', { name: "Répondre à l'appel d'offres", exact: true })).toHaveCount(0);
   await expect(ventes.getByRole('button', { name: 'Marquer comme déposé' })).toHaveCount(0);
 
   // 2. a lot
@@ -181,13 +181,13 @@ test('real API Marchés: create -> lot -> lines (14,17) -> papers -> check (vent
   await expect(ventes.getByText('En attente du Vérificateur')).toBeVisible();
   await checker.goto(`/a/marches/appels-offres/${id}`);
   await expect(checker.getByRole('list', { name: 'Prêt à déposer ?' })).toBeVisible();
-  for (const b of ['Demander la vérification', 'Marquer comme déposé', 'Go']) await expect(checker.getByRole('button', { name: b, exact: true })).toHaveCount(0);
+  for (const b of ['Demander la vérification', 'Marquer comme déposé', "Répondre à l'appel d'offres"]) await expect(checker.getByRole('button', { name: b, exact: true })).toHaveCount(0);
   await approveOnScreen(checker, id, /AO E2E-1/);
 
   // 6. the owner says go
   await owner.goto(`/a/marches/appels-offres/${id}`);
   await expect(owner.getByText('Approuvée', { exact: true })).toBeVisible();
-  await owner.getByRole('button', { name: 'Go', exact: true }).click();
+  await owner.getByRole('button', { name: "Répondre à l'appel d'offres", exact: true }).click();
   await owner.getByRole('dialog', { name: "Répondre à cet appel d'offres ?" }).getByRole('button', { name: 'Confirmer' }).click();
   const gate = owner.getByRole('list', { name: 'Prêt à déposer ?' });
   await expect(gate.getByText('Décision « Go » prise')).toBeVisible();

@@ -146,7 +146,7 @@ export function EnrolDialog({ rec, onClose }: { rec: Person; onClose: () => void
   if (step.kind === 'pin') {
     return (
       <Dialog
-        title={t('enrol.title')}
+        title={t(rec.isShopAccount ? 'enrol.title' : 'users.actions.enrol')}
         onClose={onClose}
         buttons={[
           { label: t('enrol.confirmPin'), primary: true, disabled: busy || pin.length !== PIN_LENGTH, onClick: () => void confirmPin() },
@@ -167,7 +167,7 @@ export function EnrolDialog({ rec, onClose }: { rec: Person; onClose: () => void
 
   return (
     <Dialog
-      title={t('enrol.title')}
+      title={t(rec.isShopAccount ? 'enrol.title' : 'users.actions.enrol')}
       onClose={onClose}
       buttons={[
         { label: t(failure instanceof ApiFailure && failure.code === 'network' ? 'enrol.retry' : 'enrol.create'), primary: true, disabled: busy || label.trim() === '', onClick: () => void run(create) },
@@ -333,7 +333,7 @@ export function PersonDevices({ rec }: { rec: Person }) {
           title={t('devices.revokeTitle')}
           onClose={() => setAsking(null)}
           buttons={[
-            { label: t('devices.revoke'), primary: true, onClick: () => void revoke(target.id) },
+            { label: t('devices.revoke'), destructive: true, onClick: () => void revoke(target.id) },
             { label: t('pinDialog.cancel'), onClick: () => setAsking(null) },
           ]}
         >

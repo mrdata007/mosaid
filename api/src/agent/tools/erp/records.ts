@@ -31,8 +31,7 @@ export async function prepareRecord(read: ReadOp, lang: Lang, command: RecordCom
 
   if (command.kind === 'createCustomer') {
     const { name, isCompany } = command.input;
-    const matches = await read(customersList, { search: { field: 'name', text: name }, limit: 2 });
-    if (matches.total > 1) throw new ToolStop('ambiguous_customer');
+    const matches = await read(customersList, { exactName: true, search: { field: 'name', text: name }, limit: 2 });
     if (matches.total) throw new ToolStop('customer_exists');
     const diff: Prepared['preview']['diff'] = [{ field: 'name', label: t('Nom', 'الاسم'), before: null, after: name }];
     if (isCompany !== undefined) {

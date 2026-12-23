@@ -8,6 +8,8 @@ import {
   companyLegalGet,
   companySetAiConnectors,
   companyIndustryGet,
+  companyLetterheadGet,
+  companyLetterheadRemove,
   companyOnboardingGet,
   companySetIndustry,
   companySetOnboarding,
@@ -206,6 +208,7 @@ export function adminServer(opts: AdminOptions = {}) {
     return p && p.manageable ? p : null;
   };
 
+  let letterhead: string | null = null;
   let metadata: OpOutput<typeof companyOnboardingGet> = { logoFileId: null, vatLabel: null };
   let industry: OpOutput<typeof companyIndustryGet> = { industries: [], primary: null, detail: null, suggested: null };
   const entries: FixtureEntry[] = [
@@ -354,6 +357,8 @@ export function adminServer(opts: AdminOptions = {}) {
     }),
     { op: companyLegalGet, answer: () => ok(state.legal) },
     { op: companyOnboardingGet, answer: () => ok(metadata) },
+    { op: companyLetterheadGet, answer: () => ok({ fileId: letterhead }) },
+    { op: companyLetterheadRemove, answer: () => { letterhead = null; return ok({ ok: true as const }); } },
     { op: companyIndustryGet, answer: () => ok(industry) },
     { op: companySetIndustry, answer: (raw) => {
       const input = raw as OpInput<typeof companySetIndustry>;

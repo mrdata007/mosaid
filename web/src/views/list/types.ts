@@ -1,5 +1,6 @@
 // A list screen is data (plan W-D2 "screens are data"): one ListViewDef per action, rendered by ListView.
 import { defineOp, listPage, z, type ImportTargetKey, type OpDef, type OpOutput } from '@erp/contract';
+import type { EmptyProps } from '../states/nothing-yet';
 import type { ComponentType } from 'react';
 import type { PermissionCode, PermissionNeeds } from '../../apps/permissions';
 import type { RecordKind } from '../../apps/record-links';
@@ -195,11 +196,12 @@ export interface ListViewDef<T extends OpDef = OpDef> {
    */
   banner?: ComponentType;
   /**
+   * `nothing`: only the screen's default filters are on and nothing exists without them (use nothing-yet.ts).
    * G12: the app's own empty state for the list and the kanban of this definition (why it is empty, e.g. a default
    * filter that hides everything with a one-click way to clear it, else one next step). Default: the generic one.
    * Not in the replica build (the reference draws its own).
    */
-  empty?: ComponentType;
+  empty?: ComponentType<EmptyProps>;
   /**
    * Excel / CSV import (plan 2026-11-19 §6): the gear shows "Importer" and "Imports récents" when the caller holds
    * data.import and the target's codes (contract IMPORT_TARGET_METAS; views/import). A key of IMPORT_TARGET_KEYS.

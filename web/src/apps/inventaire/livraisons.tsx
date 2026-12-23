@@ -149,7 +149,7 @@ export function CancelDeliveryDialog({ rec, onClose }: { rec: Delivery; onClose:
       title={label(p('cancel.title'))}
       onClose={onClose}
       buttons={[
-        { label: label(p('cancel.confirm')), primary: true, disabled: busy, onClick: () => void submit() },
+        { label: label(p('cancel.confirm')), destructive: true, disabled: busy, onClick: () => void submit() },
         { label: label(p('cancel.back')), onClick: onClose },
       ]}
     >

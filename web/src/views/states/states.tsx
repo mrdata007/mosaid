@@ -1,7 +1,8 @@
 // The four states every screen has (plan W6): loading skeleton, empty, error + retry, success toast.
-import { Component, createContext, useCallback, useContext, useEffect, useMemo, useState, type ErrorInfo, type ReactNode } from 'react';
-import { useTranslation } from 'react-i18next';
+import { Component, createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ErrorInfo, type ReactNode } from 'react';
+import { getI18n, useTranslation } from 'react-i18next';
 import { ApiFailure } from '../../api/errors';
+import type views from '../../i18n/fr/views.json';
 import { Shape } from '../../mosaid/Shape';
 import { readOnlyKey, usePlan } from '../../plan/context';
 import { CloseIcon } from '../icons-shell';
@@ -46,7 +47,22 @@ export function Empty({ title, help, action, secondary, icon }: { title?: string
   );
 }
 
-type ErrorKey = 'errors.timeout' | 'errors.cancelled' | 'errors.network' | 'errors.packOff' | 'errors.planLocked' | 'errors.planUpgrade' | 'errors.creditHold' | 'errors.forbidden' | 'errors.notFound' | 'errors.busy' | 'errors.recoveryNumberingHold' | 'errors.generic';
+/**
+ * Refusals any screen can meet, said with their reason: the person has something to correct, and "Réessayez" alone never helped.
+ * The sentences are views:refusals, one per refusal code: they load with the screens, not in the first load, which has nothing to
+ * refuse. Each must stay true on every screen; one that can say it more precisely keeps its own words (a form: saveErrorKeys,
+ * errorKeys), which win.
+ */
+type RefusalKey = `views:refusals.${keyof typeof views.refusals}`;
+
+/** The reason of a refusal the person can correct; undefined for every other failure (no connection, no right, a server error). */
+function refusalKey(e: unknown): RefusalKey | undefined {
+  if (!(e instanceof ApiFailure)) return undefined;
+  const key = `views:refusals.${e.code}`;
+  return getI18n().exists(key) ? (key as RefusalKey) : undefined;
+}
+
+type ErrorKey = 'errors.timeout' | 'errors.cancelled' | 'errors.network' | 'errors.packOff' | 'errors.planLocked' | 'errors.planUpgrade' | 'errors.creditHold' | 'errors.forbidden' | 'errors.notFound' | 'errors.busy' | 'errors.recoveryNumberingHold' | 'errors.generic' | RefusalKey;
 
 export function errorKey(e: unknown): ErrorKey {
   if (!(e instanceof ApiFailure)) return 'errors.generic';
@@ -64,27 +80,45 @@ export function errorKey(e: unknown): ErrorKey {
   if (e.code === 'credit_hold') return 'errors.creditHold';
   if (e.status === 403) return 'errors.forbidden';
   if (e.status === 404) return 'errors.notFound';
-  if (e.code === 'rate_limited') return 'errors.busy';
-  return 'errors.generic';
+  // busy: two writes met on the same rows, nothing was written
+  if (e.code === 'rate_limited' || e.code === 'busy') return 'errors.busy';
+  return refusalKey(e) ?? 'errors.generic';
 }
 
 /**
- * `message` = a plain sentence the screen already has for this refusal (else the code's generic text). The
- * plan's refusals (0060) are said with the strip's words, never a code: read-only = the sentence for this
- * person (owner / others), blocked = the lock page's.
+ * The shared sentence of a failure; null when nobody knows its reason (errors.generic, "Réessayez"). The plan's refusals
+ * (0060) are said with the strip's words, never a code: read-only = the sentence for this person (owner / others),
+ * blocked = the lock page's.
  */
-export function ErrorState({ error, onRetry, message, shape = 'danger', hideForbiddenRetry = false }: {
-  error: unknown; onRetry?: () => void; message?: string; shape?: 'danger' | 'warn'; hideForbiddenRetry?: boolean;
-}) {
+export function useFailureReason(error: unknown): string | null {
   const { t } = useTranslation();
   const plan = usePlan();
+  if (error instanceof ApiFailure && error.code === 'account_read_only') return t(readOnlyKey(plan), { ns: 'plan' });
+  if (error instanceof ApiFailure && error.code === 'account_blocked') return t('blocked.title', { ns: 'plan' });
+  const key = errorKey(error);
+  // typed as one of the default catalogue's keys: a refusal's names its own catalogue
+  return key === 'errors.generic' ? null : t(key as 'errors.notFound');
+}
+
+/**
+ * `message` = a plain sentence the screen already has for this refusal (else the shared one, useFailureReason). `shape`: a
+ * refusal to correct has the "watch" triangle, a failure the red square (EPI-014). `reveal` = the answer to a click, drawn
+ * away from the button (the top of a long form): it is brought into view when it appears.
+ */
+export function ErrorState({ error, onRetry, message, shape = refusalKey(error) ? 'warn' : 'danger', hideForbiddenRetry = false, reveal = false }: {
+  error: unknown; onRetry?: () => void; message?: string; shape?: 'danger' | 'warn'; hideForbiddenRetry?: boolean; reveal?: boolean;
+}) {
+  const { t } = useTranslation();
+  const reason = useFailureReason(error);
+  const box = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (reveal) box.current?.scrollIntoView?.({ block: 'nearest' });
+  }, [reveal, error]);
   const requestId = error instanceof ApiFailure ? error.requestId : undefined;
-  if (message === undefined && error instanceof ApiFailure && error.code === 'account_read_only') message = t(readOnlyKey(plan), { ns: 'plan' });
-  if (message === undefined && error instanceof ApiFailure && error.code === 'account_blocked') message = t('blocked.title', { ns: 'plan' });
   return (
-    <div className="o-state o-state--error" role="alert">
+    <div className="o-state o-state--error" role="alert" ref={box}>
       <Shape s={shape} className="o-state__shape" />
-      <p className="o-state__title">{message ?? t(errorKey(error))}</p>
+      <p className="o-state__title">{message ?? reason ?? t('errors.generic')}</p>
       {requestId && <p className="o-state__help">{t('errors.requestId', { id: requestId })}</p>}
       {onRetry && !(hideForbiddenRetry && error instanceof ApiFailure && error.status === 403) && (
         <button type="button" className="o-btn o-btn--secondary" onClick={onRetry}>

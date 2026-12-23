@@ -1,14 +1,18 @@
 // V6: Ventes › Produits — kanban / list (stock.items; Coût only with costs.view), Variantes (same rows), and
 // the product form (items.list + stock.items by code; items.save with only the changed keys; Archiver).
-import { mePermissions, itemsList, unitsList } from '@erp/contract';
+import { mePermissions, itemsList, itemsSave, unitsList } from '@erp/contract';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, onTestFinished } from 'vitest';
 import { createQueryClient } from '../../../api/query';
-import { fixture, fixtureTransport } from '../../../api/transport';
+import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
 import { SessionGate } from '../../../auth/SessionGate';
-import '../../../i18n';
+import { i18n, setLanguage } from '../../../i18n';
+import arVentes from '../../../i18n/ar/ventes.json';
+import arViews from '../../../i18n/ar/views.json';
+import frVentes from '../../../i18n/fr/ventes.json';
+import frViews from '../../../i18n/fr/views.json';
 import { appRoutes } from '../../../router';
 import { ShellConfigProvider, type ViewRenderers } from '../../../shell/context';
 import { FormView } from '../../../views/form/FormView';
@@ -30,10 +34,10 @@ const VIEWS: ViewRenderers = {
 const SALES = ['sales.view'];
 const FULL = ['sales.view', 'catalog.edit', 'costs.view', 'stock_value.view'];
 
-function renderAt(path: string, permissions = FULL, products = demoProducts()) {
+function renderAt(path: string, permissions = FULL, products = demoProducts(), first: FixtureEntry[] = []) {
   const server = productsServer(products);
   const sales = salesServer().entries.filter((e) => e.op !== itemsList);
-  const transport = fixtureTransport([fixture(mePermissions, permissions), ...sales, ...server.entries, ...chatterServer().entries], {
+  const transport = fixtureTransport([...first, fixture(mePermissions, permissions), ...sales, ...server.entries, ...chatterServer().entries], {
     'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
   });
   const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
@@ -290,7 +294,11 @@ describe('Product form (V-11)', () => {
     expect(server.saves[0]).not.toHaveProperty('costCentimes');
   });
 
-  it('S1: pre-selects pièce as the default unit on a new product and saves without touching the unit box', async () => {
+  it.each(['fr', 'ar'] as const)('S1: pre-selects pièce as the default unit on a new product and saves without touching the unit box (%s)', async (lang) => {
+    if (lang === 'ar') for (const ns of ['ventes', 'views', 'shell']) i18n.addResourceBundle('ar', ns, (await import(`../../../i18n/ar/${ns}.json`)).default, true, true);
+    await i18n.changeLanguage(lang);
+    onTestFinished(async () => { await i18n.changeLanguage('fr'); });
+    const word = (key: string) => i18n.t(key as never) as string;
     const pieceId = '00000000-0000-4000-8000-000000000811';
     const units = [{ id: '00000000-0000-4000-8000-000000000810', code: 'kg', icon: null }, { id: pieceId, code: 'pièce', icon: null }];
     const server = productsServer(demoProducts());
@@ -307,9 +315,9 @@ describe('Product form (V-11)', () => {
       </SessionGate>,
     );
     const user = userEvent.setup();
-    await user.type(await screen.findByRole('textbox', { name: 'Nom du produit' }), 'Porte métallique');
-    expect(screen.getByRole('combobox', { name: 'Unité de mesure' })).toHaveValue('pièce');
-    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await user.type(await screen.findByRole('textbox', { name: word('ventes:produitForm.nameLabel') }), 'Porte métallique');
+    expect(screen.getByRole('combobox', { name: word('ventes:produitForm.fields.unit') })).toHaveValue(lang === 'ar' ? 'قطعة' : 'pièce');
+    await user.click(screen.getByRole('button', { name: word('views:form.save') }));
     await waitFor(() => expect(server.saves).toHaveLength(1));
     expect(server.saves[0]).toMatchObject({ name: 'Porte métallique', baseUnitId: pieceId });
   });
@@ -330,6 +338,50 @@ describe('Product form (V-11)', () => {
     await user.type(min, '3');
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(server.saves).toEqual([{ id: FIRST.id, name: 'Table basse', minQtyBase: 3 }]));
+  });
+
+  it.each([
+    ['fr', frVentes, frViews, /Un autre produit a déjà cette référence interne \(il est peut-être archivé\)/],
+    ['ar', arVentes, arViews, /يوجد منتج آخر بنفس المرجع الداخلي \(قد يكون مؤرشفاً\)/],
+  ] as const)('the reference of another product (%s): said so, what was typed stays, another reference is saved', async (lang, ventes, views, reason) => {
+    await setLanguage(lang);
+    try {
+      const { user, server } = renderAt(`/a/ventes/produits/${FIRST.id}`, FULL, undefined, [failure(itemsSave, 409, 'code_taken')]);
+      // the fields are drawn again after a save: found again each time
+      const code = () => screen.findByRole('textbox', { name: ventes.produitForm.fields.code });
+      await user.clear(await code());
+      await user.type(await code(), all[1]!.code);
+      await user.click(screen.getByRole('button', { name: views.form.save }));
+      expect(await screen.findByRole('alert')).toHaveTextContent(reason);
+      expect(await code()).toHaveValue(all[1]!.code);
+      expect(server.saves).toEqual([]);
+      await user.type(await code(), '-B');
+      await user.click(screen.getByRole('button', { name: views.form.save }));
+      await waitFor(() => expect(server.saves).toEqual([{ id: FIRST.id, code: `${all[1]!.code}-B` }]));
+      await waitFor(() => expect(screen.queryByRole('alert')).toBeNull());
+    } finally {
+      await setLanguage('fr');
+    }
+  });
+
+  it('the other refusals of a product: a reference too long (nothing sent), a unit changed after a stock movement', async () => {
+    const { user, server, calls } = renderAt(`/a/ventes/produits/${all[3]!.id}`, FULL, undefined, [failure(itemsSave, 400, 'invalid_event')]);
+    const code = () => screen.findByRole('textbox', { name: 'Référence interne' });
+    await user.clear(await code());
+    await user.type(await code(), 'R'.repeat(41));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent(/trop longue ou trop grande : 120 caractères au plus pour le nom, 40 pour la référence interne/);
+    expect(calls('items.save')).toHaveLength(0);
+    await user.clear(await code());
+    await user.type(await code(), all[3]!.code);
+    const unit = screen.getByRole('combobox', { name: 'Unité de mesure' });
+    await user.clear(unit);
+    await user.type(unit, 'm²');
+    await user.click(await screen.findByRole('option', { name: 'm²' }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls('items.save')).toHaveLength(1));
+    expect(await screen.findByRole('alert')).toHaveTextContent("L’unité de mesure est fixe après un mouvement de stock.");
+    expect(server.saves).toEqual([]);
   });
 
   it('Politique de facturation (0077): the item policy with its help; changing it sends only invoicePolicy', async () => {

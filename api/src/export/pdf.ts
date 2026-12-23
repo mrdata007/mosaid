@@ -1,5 +1,6 @@
 import PDFDocument from 'pdfkit';
 import { heightOf, text, textWidth } from '../pdf/arabic.js';
+import { LETTERHEAD_SAFE, useLetterhead, type Letterhead } from '../pdf/letterhead.js';
 import { display, localDate, type Lang } from './columns.js';
 import { disclaimer, type Report, type ReportName } from './reports.js';
 
@@ -13,7 +14,10 @@ export interface Stamp {
   today: string;
 }
 
-export async function reportPdf(report: Report, name: ReportName, lang: Lang, stamp: Stamp): Promise<Buffer> {
+/** 1605: the reports printed on the company's letterhead: the one it hands to a customer (portrait). */
+export const onLetterhead = (name: ReportName): boolean => name === 'customer_statement';
+
+export async function reportPdf(report: Report, name: ReportName, lang: Lang, stamp: Stamp, letterhead: Letterhead | null = null): Promise<Buffer> {
   const landscape = name.startsWith('aged_');
   const doc = new PDFDocument({
     size: landscape ? [841.89, 595.28] : 'A4',
@@ -28,12 +32,15 @@ export async function reportPdf(report: Report, name: ReportName, lang: Lang, st
       .on('error', reject)
       .on('end', () => resolve(Buffer.concat(chunks)));
   });
-  const margin = 26,
+  const lh = onLetterhead(name) ? letterhead : null;
+  useLetterhead(doc, lh, null, lang);
+  const margin = lh ? 40 : 26,
+    top = lh ? LETTERHEAD_SAFE.top : margin,
     width = doc.page.width - 2 * margin,
-    bottom = doc.page.height - 48;
+    bottom = doc.page.height - (lh ? LETTERHEAD_SAFE.bottom + 4 : 48);
   const rtl = lang === 'ar',
     align = rtl ? 'right' : 'left';
-  let y = margin;
+  let y: number = top;
   const columns = rtl ? [...report.columns].reverse() : report.columns;
   const weights = columns.map((c) => (c.id === 'partnerName' ? 2.9 : c.type === 'text' || c.type === 'enum' ? 1.5 : 1));
   const cells = (row: Record<string, unknown>) => columns.map((c) => display(c.get(row, lang), c.type));
@@ -88,9 +95,11 @@ export async function reportPdf(report: Report, name: ReportName, lang: Lang, st
       .stroke('#dddddd');
   }
   function header() {
-    y = margin;
-    line(stamp.company, 12, true);
-    line('ICE ' + (stamp.ice ?? '—') + '    IF ' + (stamp.taxId ?? '—') + '    RC ' + (stamp.rc ?? '—'), 8);
+    y = top;
+    if (!lh) {
+      line(stamp.company, 12, true);
+      line('ICE ' + (stamp.ice ?? '—') + '    IF ' + (stamp.taxId ?? '—') + '    RC ' + (stamp.rc ?? '—'), 8);
+    }
     line(report.title, 15, true);
     line(report.period, 10);
     const date = localDate(stamp.when.toISOString(), true);

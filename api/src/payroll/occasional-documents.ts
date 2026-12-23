@@ -7,6 +7,7 @@ import PDFDocument from 'pdfkit';
 import { csv } from '../export/csv.js';
 import { column, type Lang } from '../export/columns.js';
 import { heightOf, text } from '../pdf/arabic.js';
+import { pageMargins, useLetterhead, type Letterhead } from '../pdf/letterhead.js';
 import { CURRENCY_LABEL, money } from '../pdf/render.js';
 
 type Payment = z.output<typeof OccasionalPayment>;
@@ -72,17 +73,18 @@ function masthead(company: Company): string[] {
 }
 
 /** The voucher of one payment: a draft carries the draft mark and no number; a reversed one ANNULÉ and its reason. */
-export function voucherPdf(p: Payment, lang: Lang, creationDate: Date): Promise<Buffer> {
+export function voucherPdf(p: Payment, lang: Lang, creationDate: Date, letterhead: Letterhead | null = null): Promise<Buffer> {
   const rtl = lang === 'ar';
   const align = rtl ? 'right' : 'left';
   const doc = new PDFDocument({
-    size: 'A4', margin: 48, compress: false,
+    size: 'A4', ...pageMargins(letterhead, 48), compress: false,
     info: { Title: `${pick('fr', 'voucher')} ${p.number ?? ''}`.trim(), Producer: 'Mosaid', Creator: 'Mosaid', CreationDate: creationDate },
   });
   const bytes = collect(doc);
   const M = 48;
   const W = doc.page.width - 2 * M;
-  let y = M;
+  useLetterhead(doc, letterhead, null, lang);
+  let y = doc.page.margins.top;
   const line = (s: string, size: number, bold = false, gap = 4, opts: { align?: 'left' | 'right' | 'center' } = {}) => {
     doc.font(bold ? 'Helvetica-Bold' : 'Helvetica').fontSize(size);
     const o = { width: W, align: opts.align ?? align };
@@ -105,9 +107,11 @@ export function voucherPdf(p: Payment, lang: Lang, creationDate: Date): Promise<
     y += h + 6;
   };
 
-  line(p.company.name, 13, true, 2);
-  for (const l of masthead(p.company)) line(l, 9, false, 2);
-  y += 14;
+  if (!letterhead) {
+    line(p.company.name, 13, true, 2);
+    for (const l of masthead(p.company)) line(l, 9, false, 2);
+    y += 14;
+  }
   line(pick(lang, 'voucher'), 16, true, 6, { align: 'center' });
   if (p.status === 'brouillon') line(pick(lang, 'draft'), 13, true, 6, { align: 'center' });
   if (p.status === 'annule') line(pick(lang, 'cancelled'), 13, true, 6, { align: 'center' });
@@ -137,7 +141,11 @@ export function voucherPdf(p: Payment, lang: Lang, creationDate: Date): Promise<
   y += 6;
   // From 2027 the rate comes from the transitional art. 247-XXXXVIII, on top of art. 73-II-G-1°.
   line(pick(lang, 'law').replace('{article}', p.paidOn >= '2027-01-01' ? '73-II-G-1° et 247-XXXXVIII' : '73-II-G-1°'), 8, false, 18);
-  // Two signature boxes.
+  // Two signature boxes (on a letterhead: never over its footer).
+  if (letterhead && y + 80 > doc.page.height - doc.page.margins.bottom) {
+    doc.addPage();
+    y = doc.page.margins.top;
+  }
   const bw = (W - 20) / 2;
   const boxes = rtl ? [pick(lang, 'payer'), pick(lang, 'received')].reverse() : [pick(lang, 'payer'), pick(lang, 'received')];
   boxes.forEach((label, i) => {

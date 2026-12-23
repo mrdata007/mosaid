@@ -12,12 +12,15 @@ import { ApiError } from '../errors.js';
 import { runOp, type SessionResolver } from '../executor.js';
 import { sessionToken, type WebCookies } from '../http.js';
 import { REGISTRY } from '../registry/index.js';
+import type { FileStore } from '../files/store.js';
+import { loadLetterhead } from '../pdf/letterhead-load.js';
 import { voucherPdf, yearCsv, yearPdf } from './occasional-documents.js';
 
 export interface OccasionalRouteDeps {
   pool: DbPool;
   sessions: SessionResolver;
   now: () => Date;
+  files: FileStore;
   cookies: WebCookies;
   ipMax: number;
 }
@@ -49,7 +52,7 @@ export function registerOccasionalRoutes(app: FastifyInstance, deps: OccasionalR
     const body = VoucherBody.safeParse(req.body);
     if (!body.success) throw new ApiError(400, 'invalid_input');
     const p = payrollOccasionalGet.output.parse(await runOp(exec, ops.payment, token, { paymentId: body.data.paymentId }));
-    const bytes = await voucherPdf(p, body.data.lang, deps.now());
+    const bytes = await voucherPdf(p, body.data.lang, deps.now(), await loadLetterhead(deps, token));
     const name = `mosaid-${p.number ?? 'brouillon'}-${body.data.lang}.pdf`;
     return send(reply, bytes, 'application/pdf', name);
   });

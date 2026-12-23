@@ -323,7 +323,8 @@
       "noPin": "Code PIN pas encore choisi : ajoutez son téléphone, l'utilisateur choisira son code à la première ouverture."
     },
     "actions": {
-      "enrol": "Ajouter un appareil",
+      "enrol": "Ajouter son téléphone",
+      "enrolShop": "Ajouter un appareil",
       "reset": "Réinitialiser le PIN",
       "unlock": "Débloquer",
       "unlockNow": "Débloquer maintenant",
@@ -966,6 +967,19 @@
       "ms": "{{value}} ms"
     }
   },
+  "letterhead": {
+    "title": "Papier à en-tête",
+    "help": "Une image de votre page A4 complète, dessinée derrière chaque page de vos devis, bons de commande, factures et autres documents. Placez votre logo dans les 4 premiers centimètres et gardez une bande claire et vide de 3 cm en bas : Mosaid y écrit l’adresse, l’ICE, l’IF, le RC, la patente, le téléphone et l’e-mail de la société.",
+    "picture": "Image de la page",
+    "current": "Papier à en-tête actuel",
+    "none": "Aucun papier à en-tête : vos documents s’impriment sur une page blanche.",
+    "refused": "Choisissez une image PNG ou JPEG au format A4 vertical (2480 × 3508 points conseillés), de 2 Mo maximum. Un PNG entrelacé ou 16 bits et un JPEG CMJN (couleurs d’imprimerie) ne sont pas acceptés : exportez l’image en PNG 8 bits ou en JPEG RVB.",
+    "save": "Enregistrer le papier à en-tête",
+    "remove": "Retirer le papier à en-tête",
+    "saved": "Papier à en-tête enregistré. Vos prochains documents l’utilisent.",
+    "removed": "Papier à en-tête retiré.",
+    "failed": "Impossible d’enregistrer le papier à en-tête. Réessayez."
+  },
   "onboardingMetadata": {
     "title": "Informations facultatives",
     "logo": "Logo de la société",
@@ -1033,6 +1047,6 @@
   },
   "listEmpty": {
     "enrolmentsTitle": "Aucun code d’inscription actif",
-    "enrolmentsHelp": "Ouvrez la fiche d’une personne dans Utilisateurs, puis « Ajouter un appareil »."
+    "enrolmentsHelp": "Ouvrez la fiche d’une personne dans Utilisateurs, puis « Ajouter son téléphone »."
   }
 }

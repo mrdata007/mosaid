@@ -272,6 +272,13 @@ describe('M-PT-01 Appel du jour', () => {
   it('a day outside the window opens today; empty company: no sites, said plainly', async () => {
     renderAt('/a/pointage/appel?d=2026-10-01', { permissions: SITE_PHONE, server: { empty: true } });
     expect(await screen.findByText('Aucun chantier')).toBeInTheDocument();
+    expect(screen.getByText(/Demandez au bureau/)).toBeInTheDocument();
+  });
+
+  it('no site yet, for who may create one: the button to the first site', async () => {
+    const { user, router } = renderAt('/a/pointage/appel', { permissions: [...SITE_PHONE, 'sites.view', 'sites.manage'], first: [fixture(chantiersList, { rows: [], total: 0, groups: [], totals: null })] });
+    await user.click(await screen.findByRole('button', { name: 'Créer un chantier' }));
+    expect(router.state.location.pathname + router.state.location.search).toBe('/a/chantiers/chantiers?new=1');
   });
 });
 
@@ -407,7 +414,7 @@ describe('M-PT-10 Feuilles à valider', () => {
     expect(screen.getByRole('button', { name: 'Valider' })).toBeDisabled();
     // refusing stays possible; closing that dialog keeps Valider off, with the reason still on screen
     await user.click(screen.getByRole('button', { name: 'Refuser' }));
-    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Annuler' }));
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Retour' }));
     expect(screen.getByRole('button', { name: 'Valider' })).toBeDisabled();
     expect(screen.getByRole('alert')).toHaveTextContent('doit valider');
     await router.navigate(`/a/pointage/a-valider?s=${SHEETS.anfaWaiting}&p=${SITES.anfa.id}&d=2026-11-15`);

@@ -259,8 +259,8 @@
     "caution": "Caution"
   },
   "actions": {
-    "go": "Go",
-    "nogo": "No-go",
+    "go": "Répondre à l'appel d'offres",
+    "nogo": "Ne pas répondre",
     "requestCheck": "Demander la vérification",
     "file": "Marquer comme déposé",
     "won": "Gagné",
@@ -872,7 +872,7 @@
     "requestTermsCheck": "Demander la vérification",
     "newDecompte": "Nouveau décompte",
     "solde": "Marquer soldé",
-    "resilie": "Résilier"
+    "resilie": "Résilier le marché"
   },
   "cSmart": {
     "project": "Projet",

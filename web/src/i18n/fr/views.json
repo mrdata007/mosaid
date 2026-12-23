@@ -14,6 +14,21 @@
   "emptyMonth": "Aucune commande sur cette période · {{period}}",
   "resetMonth": "Toutes les dates",
   "readOnlyNote": "Lecture seule : impossible d'ajouter ou de modifier.",
+  "refusals": {
+    "duplicate_partner": "Une autre fiche a déjà cet ICE ou ce nom : cherchez-la dans la liste (archivées comprises).",
+    "invalid_ice": "Cet ICE n'est pas accepté : il doit avoir 15 chiffres, et pas un seul chiffre répété. Vérifiez le numéro.",
+    "empty_document": "Ce document n'a aucune ligne à traiter : vérifiez ses lignes et ses quantités.",
+    "invalid_rate": "Un taux de TVA n'est plus actif pour votre société : choisissez-en un autre.",
+    "invalid_quantity": "Une quantité n'est pas valide : vérifiez les quantités saisies.",
+    "invalid_amount": "Un montant n'est pas valide : vérifiez les montants saisis.",
+    "totals_mismatch": "Le total ne correspond pas au détail : vérifiez les montants.",
+    "no_conversion": "Une ligne utilise une unité que son produit n'a pas : choisissez une autre unité, ou ajoutez-la sur la fiche du produit (onglet Vente, « Conditionnements »).",
+    "price_basis_changed": "Le mode HT ou TTC de la société a changé. Rien n'a été enregistré : rechargez la page, puis saisissez à nouveau les prix.",
+    "project_closed": "Le projet ou le chantier est clôturé ou annulé : rien ne peut plus y être ajouté.",
+    "value_changed": "Les données ont changé entre-temps : rechargez la page, puis recommencez.",
+    "already_decided": "Cet enregistrement a déjà été traité (validé, refusé ou annulé) : rechargez la page pour voir son état actuel.",
+    "invalid_transition": "Cette action n'est pas possible dans l'état actuel : rechargez la page."
+  },
   "bureau": {
     "find": "Nom ou numéro",
     "noMatch": "Aucun résultat sur cette page",
@@ -235,6 +250,7 @@
   "dialog": {
     "close": "Fermer",
     "cancel": "Annuler",
+    "back": "Retour",
     "confirm": "Confirmer"
   },
   "chatter": {

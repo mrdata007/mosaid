@@ -49,7 +49,7 @@ test('Paiements proposés: Confirmer and Rejeter', async () => {
     await o.waitForTimeout(1000);
     await o.getByRole('button', { name: 'Rejeter', exact: true }).first().click();
     const d = o.getByRole('dialog');
-    if (await d.count()) await d.locator('footer .o-btn--primary').click();
+    if (await d.count()) await d.locator('footer [data-destructive]').click();
     await pinIfAsked(o, 1500);
     await o.waitForTimeout(1200);
     const st = (await op(o, 'invoices.get', { invoiceId: inv2.id })).data.paymentState;

@@ -13,7 +13,9 @@ import type { DbPool } from '../db.js';
 import { ApiError } from '../errors.js';
 import { runOp, type SessionResolver } from '../executor.js';
 import { sessionToken, type WebCookies } from '../http.js';
+import type { FileStore } from '../files/store.js';
 import type { MailAttachment, Mailer } from '../mail/types.js';
+import { loadLetterhead } from '../pdf/letterhead-load.js';
 import { renderPdf } from '../pdf/render.js';
 import { quoteLanguage, salesPdfDoc, type Header, type LegalAnswer } from '../pdf/routes.js';
 import { INTERNAL_REGISTRY, REGISTRY } from '../registry/index.js';
@@ -25,6 +27,7 @@ export interface SalesSendRouteDeps {
   cookies: WebCookies;
   ipMax: number;
   mailer: Mailer;
+  files: FileStore;
 }
 
 /** One PDF, 5 MB at most (Brevo's attachment limit is far higher; a quote or invoice is a few tens of KB). */
@@ -118,7 +121,7 @@ export function registerSalesSendRoutes(app: FastifyInstance, deps: SalesSendRou
       const legal = (await runOp(exec, ops.legal, token, { customerId: header.customerId, invoiceId: kind === 'invoice' ? id : null })) as LegalAnswer;
       const pdfLang = kind === 'quote' ? quoteLanguage(legal.buyerLanguage, language) : language;
       const { doc } = salesPdfDoc(kind, header, legal, deps.now(), pdfLang);
-      const bytes = await renderPdf(doc);
+      const bytes = await renderPdf({ ...doc, letterhead: await loadLetterhead(deps, token) });
       if (bytes.byteLength > MAX_SALES_PDF_BYTES) throw new ApiError(409, 'too_large');
       attachment = { name: salesPdfName(kind, header.status === 'draft' ? null : header.displayNumber ?? null), content: bytes.toString('base64') };
     } catch (err) {

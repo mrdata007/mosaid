@@ -11,6 +11,7 @@ import { useApiClient, useOp } from '../../api/query';
 import { Money } from '../../i18n/Money';
 import { Breadcrumbs, useAction, type Crumb } from '../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../shell/context';
+import { useMediaQuery } from '../../styles/useMediaQuery';
 import { ControlPanel } from '../../views/ControlPanel';
 import { ChevronIcon } from '../../views/icons-shell';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
@@ -33,6 +34,10 @@ const rowKey = (open: () => void) => (e: KeyboardEvent) => {
 function InboxTable({ rows, onOpen }: { rows: Row[]; onOpen: (id: string) => void }) {
   const { t } = useTranslation('inbox');
   const none = t('none');
+  // a phone card starts with its name and leaves out what was not read yet; the table keeps its columns
+  const phone = useMediaQuery('(width < 48em)');
+  const name = (r: Row) => partnerText(r) ?? (phone ? (r.reference ?? t('item.untitled', { date: localText(r.receivedAtLocal) })) : none);
+  const blank = phone ? null : none;
   return (
     <div className="o-list__scroll mo-tfit" tabIndex={0} role="region" aria-label={t('title')}>
       <table data-mobile-rows="mail" className="o-list o-inbox__list">
@@ -56,16 +61,16 @@ function InboxTable({ rows, onOpen }: { rows: Row[]; onOpen: (id: string) => voi
                 <span dir="ltr">{localText(r.receivedAtLocal)}</span>
               </td>
               <td data-rank="5" data-caption={t('col.sender')} className="o-list__cell">
-                {r.senderName ?? none}
+                {r.senderName ?? blank}
                 {r.external && <span className="o-inbox__ext-badge">{t('external.badge')}</span>}
               </td>
               <td data-rank="2" data-caption={t('col.class')} className="o-list__cell">
                 <ClassLabel cls={r.class} />
               </td>
-              <td data-rank="1" data-caption={t('col.partner')} className="o-list__cell">{partnerText(r) ?? none}</td>
-              <td data-rank="7" data-caption={t('col.reference')} className="o-list__cell">{r.reference ?? none}</td>
+              <td data-rank="1" data-caption={t('col.partner')} className="o-list__cell">{name(r)}</td>
+              <td data-rank="7" data-caption={t('col.reference')} className="o-list__cell">{r.reference ?? blank}</td>
               <td data-rank="3" data-caption={t('col.total')} className="o-list__cell" data-num="">
-                {r.totalCentimes === null ? none : <Money centimes={r.totalCentimes} />}
+                {r.totalCentimes === null ? blank : <Money centimes={r.totalCentimes} />}
               </td>
               <td data-rank="4" data-caption={t('col.status')} className="o-list__cell">
                 <StatusBadge status={r.status} />

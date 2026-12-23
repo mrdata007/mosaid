@@ -11,6 +11,8 @@
 // All I/O goes through `db` (as app_mailer) and `mailer`: no address, name or text is ever logged; the
 // summary holds counts only.
 import type { Db } from '../../../db/src/db.js';
+import type { FileStore } from '../files/store.js';
+import { readLetterhead } from '../pdf/letterhead-load.js';
 import { buildCollectionAttachments, type CollectionPdfSource } from '../collection/attachments.js';
 import { MAIL_UNSUB_ROUTE } from '../public/mail-unsubscribe.js';
 import { c1Template, collectionTemplate, m1Template } from './template-params.js';
@@ -42,6 +44,8 @@ export interface RunDeps {
   secret: string;
   /** Public origin of the web app (WEB_APP_URL), for the link in the cheque / LCN reminders. No link line when empty. */
   appUrl?: string;
+  /** 1605: where the company's letterhead picture is, for an attached invoice PDF. None: the plain page. */
+  files?: FileStore | null;
   /** The run's moment (tests); default now. */
   at?: Date;
   /** A company's run stopped: its id (a uuid, not personal data) and an error code only (QA 5). */
@@ -258,6 +262,10 @@ export async function runCollectionAuto(
         customerId: row.customer_id,
         invoices: claimed.invoices,
         now: at,
+        letterhead: async () =>
+          deps.files
+            ? readLetterhead(deps.files, (await call<{ v: Parameters<typeof readLetterhead>[1] }>(db, 'SELECT app.collection_letterhead($1::uuid) AS v', [row.company_id]))[0]?.v)
+            : null,
         loadSource: async (invoiceId) => {
           const src = (
             await call<{ v: CollectionPdfSource | null }>(

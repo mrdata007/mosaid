@@ -34,10 +34,10 @@ const AGENT_OFF = { available: true, enabled: false, isOwner: true, paused: fals
 
 for (const { lang, q } of LANGS) {
   test.describe(`G3 empty screens (${lang})`, () => {
-    test('Ordres de fabrication: the default filter is named, Tout afficher clears it', async ({ page }) => {
+    test('Ordres de fabrication: a filter the person chose is named, Tout afficher clears it', async ({ page }) => {
       const perms = ['production.manage', 'production.confirm', 'production.draft', 'catalog.edit', 'stock.view_movements', 'stock.post'];
       await mockApi(page, { ops: [fixture(mePermissions, perms), ...companyServer(), ...planFixtures(), ...fabricationServer({ empty: true }).entries, ...chatterServer({ items: [] }).entries] });
-      await page.goto(url('/a/fabrication/ordres', q));
+      await page.goto(url('/a/fabrication/ordres?f=open', q));
       await expect(page.locator('[data-filter-active]')).toBeVisible();
       await expect(page.locator('[data-filter-active] button')).toBeVisible();
       await settle(page);

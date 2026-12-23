@@ -84,7 +84,7 @@ function RejectDialog({ busy, onConfirm, onClose }: { busy: boolean; onConfirm: 
       buttons={[
         {
           label: t('rejectDialog.confirm'),
-          primary: true,
+          destructive: true,
           disabled: busy,
           onClick: () => {
             setTouched(true);

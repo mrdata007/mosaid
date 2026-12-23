@@ -166,7 +166,7 @@ export function ReturnEndorsementDialog({ rec, onClose }: { rec: FollowUpPayment
       title={label(k('returnEndorsement.title'))}
       onClose={onClose}
       buttons={[
-        { label: label(w.retryable ? k('retry') : k('returnEndorsement.confirm')), primary: true, disabled: w.busy || w.blocked || !returnedOn, onClick: submit },
+        { label: label(w.retryable ? k('retry') : k('returnEndorsement.confirm')), destructive: true, disabled: w.busy || w.blocked || !returnedOn, onClick: submit },
         { label: label(k('cancel')), onClick: onClose },
       ]}
     >

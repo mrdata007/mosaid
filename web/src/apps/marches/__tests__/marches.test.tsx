@@ -276,6 +276,19 @@ describe('M-MP-01 board', () => {
     expect(screen.getByRole('columnheader', { name: 'Activités' })).toBeInTheDocument();
   });
 
+  it('list: a state has its own colour and shape, so won and lost are told apart (DESIGN 3.2)', async () => {
+    const mp = marchesServer();
+    mp.tenders[0]!.stage = 'gagne';
+    mp.tenders[1]!.stage = 'perdu';
+    mp.tenders[2]!.stage = 'repere';
+    renderAt('/a/marches/appels-offres?view=list&f=', { mp });
+    await screen.findByRole('cell', { name: mp.tenders[0]!.reference! });
+    const shapeOf = (word: string) => [...new Set(screen.queryAllByText(word).map((e) => e.closest('[data-s]')?.getAttribute('data-s')).filter(Boolean))];
+    expect(shapeOf('Gagné')).toEqual(['ok']);
+    expect(shapeOf('Perdu')).toEqual(['danger']);
+    expect(shapeOf('Repéré')).toEqual(['info']);
+  });
+
   it('D18 list: an offer not priced yet is left empty, not 0,00 DH', async () => {
     renderAt('/a/marches/appels-offres?view=list');
     const row = (await screen.findByRole('cell', { name: 'AO 21/2026' })).closest('tr')!;
@@ -379,7 +392,7 @@ describe('M-MP-10 form', () => {
   it('ventes: no Go, no Marquer déposé, no cost column, no estimate request; can ask the check', async () => {
     const { user, calls } = renderAt(`/a/marches/appels-offres/${tenderId(2)}`, { role: 'ventes' });
     await screen.findByRole('button', { name: 'Demander la vérification' });
-    expect(screen.queryByRole('button', { name: 'Go' })).toBeNull();
+    expect(screen.queryByRole('button', { name: "Répondre à l'appel d'offres" })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Marquer comme déposé' })).toBeNull();
     await user.click(screen.getByRole('tab', { name: 'Bordereau des prix' }));
     await screen.findByText(/Aucune ligne/);
@@ -400,7 +413,7 @@ describe('M-MP-10 form', () => {
   it('the Checker reads, edits nothing (no buttons, no line actions)', async () => {
     const { user } = renderAt(`/a/marches/appels-offres/${tenderId(3)}`, { role: 'checker' });
     await screen.findByRole('list', { name: 'Prêt à déposer ?' });
-    for (const b of ['Go', 'Demander la vérification', 'Marquer comme déposé', "Annuler l'appel d'offres"]) expect(screen.queryByRole('button', { name: b })).toBeNull();
+    for (const b of ["Répondre à l'appel d'offres", 'Demander la vérification', 'Marquer comme déposé', "Annuler l'appel d'offres"]) expect(screen.queryByRole('button', { name: b })).toBeNull();
     await user.click(screen.getByRole('tab', { name: 'Bordereau des prix' }));
     await screen.findByRole('table', { name: 'Bordereau des prix' });
     expect(screen.queryByRole('button', { name: 'Ajouter une ligne' })).toBeNull();

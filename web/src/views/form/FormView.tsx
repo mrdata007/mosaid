@@ -326,7 +326,7 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
   const savingForm = pinSave || (taskMenu ? isNew || dirty : isNew && !showStubs());
   const createLabel = isNew && def.createLabelKey && !showStubs() ? label(def.createLabelKey) : null;
   const saveLabel = createLabel ?? t('form.save');
-  const primary = savingForm ? null : actions.find((x) => x.primary) ?? (def.markedPrimaryOnly ? null : actions.find((x) => !x.destructive));
+  const primary = savingForm ? null : actions.find((x) => x.primary) ?? (def.markedPrimaryOnly ? null : actions.find((x) => !x.destructive || showStubs()));
   // B12, phone: the bar keeps the pinned button and one other; the rest go to the "Actions" menu, so the record starts higher.
   const main = primary ?? actions.find((x) => x.primary);
   const second = actions.find((x) => x !== main && x.keepOnPhone) ?? actions.find((x) => x !== main);
@@ -341,6 +341,9 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
   const ribbon = rec && def.ribbon ? def.ribbon(rec) : null;
   const stopped = rec ? actions.find((x) => x.blocked?.when(rec, ctx)) : undefined;
   const blocked = stopped?.blocked ? { id: stopped.id, whyId: `blocked-${stopped.id}`, why: <stopped.blocked.Why id={`blocked-${stopped.id}`} /> } : null;
+  // a refusal said in plain words asks for a correction: the "watch" triangle, not the red square (EPI-014). It is written at the top
+  // of the form; the button pressed can be far below, or in a bar that does not scroll: the message is brought into view.
+  const failureBox = failure !== null && <ErrorState error={failure} message={failureText ?? undefined} shape={failureText ? 'warn' : undefined} reveal />;
   // the question answered yes: run the action asked about
   const answerYes = () => {
     const x = asking;
@@ -438,7 +441,7 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
             )}
             notices={<>
               {readOnly && <ReadOnlyNote />}
-              {failure !== null && <ErrorState error={failure} message={failureText ?? undefined} shape={failureText ? 'warn' : 'danger'} />}
+              {failureBox}
               {banner && <p className="o-form-banner" role="status" data-tone={banner.tone}>{banner.text ?? label(banner.labelKey)}</p>}
               {def.draftNotice && <def.draftNotice draft={current} rec={rec} />}
               {def.notice && <def.notice rec={rec} />}
@@ -572,8 +575,7 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
             onStep={stepRun ? (id) => void moveTo(id) : undefined}
           />
         )}
-        {/* a refusal said in plain words asks for a correction: the "watch" triangle, not the red square (EPI-014) */}
-        {failure !== null && <ErrorState error={failure} message={failureText ?? undefined} shape={failureText ? 'warn' : 'danger'} />}
+        {failureBox}
         {banner && (
           <p className="o-form-banner" role="status" data-tone={banner.tone}>
             {banner.text ?? label(banner.labelKey)}
@@ -772,19 +774,17 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
           title={ask(asking.confirm!.titleKey)}
           busy={busy}
           onClose={() => setAsking(null)}
-          // a destructive question (UI audit MOS-UI-009, FW1): the safe answer first, primary and focused, so Enter
-          // never destroys; the action second, in the danger style. Otherwise the action is the default one.
-          buttons={
-            asking.destructive
-              ? [
-                  { label: asking.confirm!.backKey ? label(asking.confirm!.backKey) : t('dialog.cancel'), primary: true, disabled: busy, onClick: () => setAsking(null) },
-                  { label: asking.confirm!.confirmKey ? label(asking.confirm!.confirmKey) : t('dialog.confirm'), destructive: true, disabled: busy, onClick: () => answerYes() },
-                ]
-              : [
-                  { label: asking.confirm!.confirmKey ? label(asking.confirm!.confirmKey) : t('dialog.confirm'), primary: true, disabled: busy, onClick: () => answerYes() },
-                  { label: asking.confirm!.backKey ? label(asking.confirm!.backKey) : t('dialog.cancel'), disabled: busy, onClick: () => setAsking(null) },
-                ]
-          }
+          // a destructive question (UI audit MOS-UI-009, FW1) names its action, and Dialog puts the safe answer first
+          buttons={[
+            {
+              label: asking.confirm!.confirmKey ? label(asking.confirm!.confirmKey) : asking.destructive ? label(asking.labelKey) : t('dialog.confirm'),
+              primary: !asking.destructive && !asking.confirm!.danger,
+              destructive: asking.destructive || asking.confirm!.danger,
+              disabled: busy,
+              onClick: () => answerYes(),
+            },
+            { label: asking.confirm!.backKey ? label(asking.confirm!.backKey) : t('dialog.cancel'), disabled: busy, onClick: () => setAsking(null) },
+          ]}
         >
           <p>{ask(asking.confirm!.bodyKey)}</p>
           {(() => {
@@ -811,6 +811,7 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
             },
             {
               label: t('leave.discard'),
+              destructive: true,
               disabled: busy,
               onClick: () => {
                 dirtyRef.current = false;

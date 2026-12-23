@@ -10,10 +10,13 @@ declare module 'pdfkit' {
     /** Number: the baseline sits this many points ABOVE y (negative = below); default 'top' (pdfkit.org/docs/text). */
     baseline?: number | 'top' | 'alphabetic' | 'middle' | 'bottom';
   }
+  /** A picture opened once and drawn on many pages (pdfkit.org/docs/images). */
+  interface OpenedImage { width: number; height: number; label: string }
   interface DocumentOptions {
     autoFirstPage?: boolean;
     size?: string | [number, number];
     margin?: number;
+    margins?: { top: number; bottom: number; left: number; right: number };
     compress?: boolean;
     info?: Record<string, string | Date>;
     font?: string;
@@ -27,6 +30,8 @@ declare module 'pdfkit' {
     on(event: 'data', fn: (chunk: Buffer) => void): this;
     on(event: 'end', fn: () => void): this;
     on(event: 'error', fn: (e: Error) => void): this;
+    /** After each addPage, the first page excepted (pdfkit.org/docs/getting_started, "Adding pages"). */
+    on(event: 'pageAdded', fn: () => void): this;
     font(name: string): this;
     /** A font file under a name, then doc.font(name) (pdfkit.org/docs/text, "Fonts"). */
     registerFont(name: string, src: Buffer | string): this;
@@ -51,7 +56,8 @@ declare module 'pdfkit' {
     rect(x: number, y: number, width: number, height: number): this;
     roundedRect(x: number, y: number, width: number, height: number, radius?: number): this;
     fill(color?: string): this;
-    image(src: string | Buffer, x: number, y: number, options?: { fit?: [number, number]; align?: string; valign?: string }): this;
+    openImage(src: string | Buffer): OpenedImage;
+    image(src: string | Buffer | OpenedImage, x: number, y: number, options?: { fit?: [number, number]; align?: string; valign?: string; width?: number; height?: number }): this;
     clip(rule?: 'even-odd' | 'non-zero'): this;
     lineWidth(width: number): this;
     rotate(angle: number, options?: { origin?: [number, number] }): this;
