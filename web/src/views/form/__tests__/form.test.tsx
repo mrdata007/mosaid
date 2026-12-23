@@ -357,6 +357,22 @@ describe('form: leaving with unsaved changes', () => {
     await waitFor(() => expect(router.state.location.pathname).toBe('/'));
   });
 
+  it.each(['Enregistrer', 'Ne pas enregistrer'])('"%s" pressed twice at once answers once and leaves', async (name) => {
+    const { user, router, calls } = renderForm(path());
+    await screen.findByRole('heading', { level: 1, name: 'Devis' });
+    const qty = within(lineRows()[0]!).getByRole('textbox', { name: 'Quantité 1' });
+    await user.clear(qty);
+    await user.type(qty, '4');
+    await act(() => router.navigate('/'));
+    const button = within(await screen.findByRole('dialog')).getByRole('button', { name });
+    act(() => {
+      button.click();
+      button.click();
+    });
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    expect(calls('quotes.update')).toHaveLength(name === 'Enregistrer' ? 1 : 0);
+  });
+
   it('"Enregistrer" with a mistyped date stays on the page, the text still there, and saves nothing', async () => {
     const { user, router, calls } = renderForm(path());
     await screen.findByRole('heading', { level: 1, name: 'Devis' });

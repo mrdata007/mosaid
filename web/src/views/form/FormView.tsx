@@ -147,6 +147,19 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
 
   // Leaving with unsaved changes: ask (in-app links) or let the browser ask (reload, close).
   const blocker = useBlocker(({ currentLocation, nextLocation }) => dirtyRef.current && currentLocation.pathname !== nextLocation.pathname);
+  // One answer per question: the dialog stays drawn for a moment after a click, and a save takes time. A second answer,
+  // or one to a move that has ended meanwhile, is an error in the router.
+  const liveBlocker = useRef(blocker);
+  const answered = useRef<unknown>(null);
+  useEffect(() => {
+    liveBlocker.current = blocker;
+  }, [blocker]);
+  const answerLeave = (go: 'proceed' | 'reset') => {
+    const b = liveBlocker.current;
+    if (b.state !== 'blocked' || answered.current === b) return;
+    answered.current = b;
+    b[go]();
+  };
   useEffect(() => {
     if (!dirty) return;
     const warn = (e: BeforeUnloadEvent) => {
@@ -799,17 +812,16 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
         <Dialog
           title={t('leave.title')}
           busy={busy}
-          onClose={() => blocker.reset()}
+          onClose={() => answerLeave('reset')}
           buttons={[
             {
               label: createLabel ?? t('leave.save'),
               primary: true,
               disabled: busy,
-              onClick: () =>
-                void save(true).then((ok) => {
-                  if (ok) blocker.proceed();
-                  else blocker.reset();
-                }),
+              onClick: () => {
+                if (actionBusyRef.current) return;
+                void save(true).then((ok) => answerLeave(ok ? 'proceed' : 'reset'));
+              },
             },
             {
               label: t('leave.discard'),
@@ -818,10 +830,10 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
               onClick: () => {
                 dirtyRef.current = false;
                 setDraft(null);
-                blocker.proceed();
+                answerLeave('proceed');
               },
             },
-            { label: t('leave.stay'), disabled: busy, onClick: () => blocker.reset() },
+            { label: t('leave.stay'), disabled: busy, onClick: () => answerLeave('reset') },
           ]}
         >
           <p>{t('leave.body')}</p>
