@@ -215,6 +215,25 @@ describe('suppliers.get / create / update', () => {
     expect(await get()).toMatchObject({ taxCertificateDate: null, taxCertificateWasRecorded: true, taxCertificateExpiresOn: null, taxCertificateStatus: 'missing' });
   });
 
+  it('shows the certificate a payment of today would use, not only the current date (1613)', async () => {
+    const [d] = await t.asAdmin((q) => q<{ older: string; renewed: string; expires: string }>(
+      `SELECT to_char(x.day - 40, 'YYYY-MM-DD') AS older, to_char(x.day - 1, 'YYYY-MM-DD') AS renewed,
+              to_char(c.expires_on, 'YYYY-MM-DD') AS expires
+         FROM (SELECT (now() AT TIME ZONE 'Africa/Casablanca')::date AS day) x
+         CROSS JOIN LATERAL app.supplier_tax_certificate(x.day - 40, x.day) c`,
+    ));
+    const { id } = await data<{ id: string }>('suppliers.create', tok(L, 'ventes'), {
+      name: 'Atelier renouvellement test', legal: { taxCertificateDate: d!.older },
+    });
+    const update = (fields: object) => op('suppliers.update', tok(L, 'ventes'), { supplierId: id, fields });
+    expect((await update({ taxCertificateDate: d!.renewed, taxCertificateChange: 'renewal' })).status).toBe(200);
+    // The renewal was entered by mistake and is taken back: the older certificate still counts.
+    expect((await update({ taxCertificateDate: null, taxCertificateChange: 'correction' })).status).toBe(200);
+    expect(await data('suppliers.get', tok(L, 'achats'), { supplierId: id })).toMatchObject({
+      taxCertificateDate: null, taxCertificateExpiresOn: d!.expires, taxCertificateStatus: 'valid',
+    });
+  });
+
   it('roles and walls: achats cannot create (partners.edit) -> 403; unknown / other company -> null; duplicate ICE -> 409', async () => {
     expect((await op('suppliers.create', tok(L, 'achats'), { name: 'X' })).status).toBe(403);
     expect(await data('suppliers.get', tok(B, 'achats'), { supplierId: L.p.supplier })).toBeNull();

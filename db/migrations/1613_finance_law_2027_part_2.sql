@@ -80,3 +80,46 @@ BEGIN
     'arf_valid',arf,'cash_counted',cash_counted,'service_registered',op='LISTED_SERVICE','lines',shares,
     'art_193_warning',art_193,'ras_required',ras_required,'ras_due_bp',ras_due_bp,'service_basis',service);
 END $$;
+
+-- 2. AN EARLY RENEWAL DOES NOT CANCEL AN OLDER CERTIFICATE THAT IS STILL VALID (follows 1611).
+--    app._cgi_arf_as_of (0330) took the newest date of issue. Since 1611 the newest no longer always lasts longest:
+--    31 December 2026 is valid until 29 June 2027, a renewal of 5 January 2027 only until 4 April 2027.
+--    Now: among the certificates issued on or before the payment day and not retracted, the one that expires last (the
+--    newest when two expire on the same day). app.supplier_tax_certificate gives the expiry. Between two certificates
+--    issued before 2027, or two issued from 2027, the choice is the same as before.
+--    Which certificates are known does not change: the current one and the documented renewals (0330).
+--    Guarded on 0330 as in 1050, for the upgrade tests that apply the later migrations first.
+DO $migration$
+BEGIN
+  IF EXISTS (SELECT 1 FROM public.schema_migrations WHERE version = '0330') THEN
+    EXECUTE $ddl$
+CREATE OR REPLACE FUNCTION app._cgi_arf_as_of(p_company uuid,p_supplier uuid,p_current date,p_payment_day date)
+RETURNS date LANGUAGE sql STABLE SET search_path=pg_catalog,app,public AS $$
+  SELECT c.issued_on FROM (
+    SELECT p_current AS issued_on WHERE p_current<=p_payment_day
+    UNION ALL
+    SELECT h.issued_on FROM app.cgi_arf_history h
+      WHERE h.company_id=p_company AND h.supplier_id IS NOT DISTINCT FROM p_supplier AND h.issued_on<=p_payment_day
+        AND h.documented_renewal AND NOT h.retracted
+  ) c CROSS JOIN LATERAL app.supplier_tax_certificate(c.issued_on,p_payment_day) cert
+  ORDER BY cert.expires_on DESC,c.issued_on DESC LIMIT 1
+$$;
+    $ddl$;
+  END IF;
+END $migration$;
+
+-- 3. The supplier page shows the certificate that a payment of today would use, when it is valid; otherwise the state of
+--    the current one, as before. Same rights as app.supplier_arf_was_recorded (0330).
+CREATE FUNCTION app.supplier_certificate_in_force(p_supplier uuid,p_today date)
+RETURNS date LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,app,public AS $$
+DECLARE company uuid:=app.current_company_id(); current_issue date; used date;
+BEGIN
+  PERFORM app.require_permission('partners.view');
+  SELECT s.tax_certificate_date INTO current_issue FROM public.suppliers s WHERE s.company_id=company AND s.id=p_supplier;
+  IF NOT FOUND THEN RETURN NULL; END IF;
+  used:=app._cgi_arf_as_of(company,p_supplier,current_issue,p_today);
+  RETURN CASE WHEN (SELECT c.status='valid' FROM app.supplier_tax_certificate(used,p_today) c) THEN used ELSE current_issue END;
+END $$;
+ALTER FUNCTION app.supplier_certificate_in_force(uuid,date) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app.supplier_certificate_in_force(uuid,date) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION app.supplier_certificate_in_force(uuid,date) TO app_user;

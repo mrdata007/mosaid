@@ -290,8 +290,10 @@ export const PARTNERS_ENTRIES = [
                              SELECT count(*)::int FROM public.supplier_invoices b
                               WHERE b.company_id = s.company_id AND b.supplier_id = s.id AND b.kind = 'invoice' AND b.status = 'confirmed') END)
                     FROM s
+                    CROSS JOIN LATERAL (SELECT (now() AT TIME ZONE 'Africa/Casablanca')::date AS today) d
+                    -- An older certificate that is still valid outlives an early renewal (1613).
                     CROSS JOIN LATERAL app.supplier_tax_certificate(
-                      s.tax_certificate_date, (now() AT TIME ZONE 'Africa/Casablanca')::date
+                      app.supplier_certificate_in_force(s.id, d.today), d.today
                     ) cert) AS supplier
             FROM g`,
     params: (i) => [i.supplierId],

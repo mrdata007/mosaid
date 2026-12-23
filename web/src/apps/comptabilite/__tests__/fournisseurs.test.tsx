@@ -22,7 +22,7 @@ import { companyServer } from '../../fixtures';
 import { salesServer } from '../../ventes/fixtures';
 import { billActions, billBanner, billDraft, checkReasonText, billHeaderInput, billLinesInput, billLinesUnchanged, billUpdateLines, FACTURES_FOURNISSEURS_LIST, lineTtcCentimes } from '../fournisseurs';
 import { receiveLocationOf } from '../bills.dialogs';
-import { art193Warns, billId, comptaServer, demoBills, fileUploadRoute, FORM_BILLS, supplierId, type DemoBill } from '../fixtures';
+import { art193Warns, billId, comptaServer, demoBills, demoTaxCertificate, fileUploadRoute, FORM_BILLS, supplierId, type DemoBill } from '../fixtures';
 import { billNumber } from '../money';
 
 const VIEWS: ViewRenderers = {
@@ -411,6 +411,14 @@ describe('vendor bills screens', () => {
     expect(input).toMatchObject({ cashRegisterId: till.value, allocations: [{ documentId: FORM_BILLS.overdue, fiscal: { grossCentimes: 240_000 } }] });
     const event = { clientEventId: (input as { clientEventId: string }).clientEventId };
     expect(calls('payments.write_warning').map(call => call.input)).toEqual([event, event]);
+  });
+
+  it('the certificate expiry of the fixture matches the database: six months, 90 days when issued from 2027 (1611)', () => {
+    const expiry = (issued: string) => demoTaxCertificate(issued).taxCertificateExpiresOn;
+    expect(expiry('2026-08-31')).toBe('2027-02-28');
+    expect(expiry('2026-12-31')).toBe('2027-06-30');
+    expect(expiry('2027-01-01')).toBe('2027-04-01');
+    expect(expiry('2027-12-15')).toBe('2028-03-14');
   });
 
   it('Art. 193 in the fixture matches the database: an exception counts only when documented, RAW_AGRI not between traders', () => {
