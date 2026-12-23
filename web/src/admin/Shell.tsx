@@ -10,9 +10,13 @@ import { ChevronIcon, MenuIcon, MosaidMark } from '../views/icons-shell';
 import { Empty } from '../views/states/states';
 import { useAdminSession } from './session';
 import { CommandPalette, PALETTE_EVENT } from './tenants';
+import { useT } from './whatsapp/i18n';
+import { useUnread } from './whatsapp/live';
+import './whatsapp/whatsapp.css';
 
-type MenuKey = 'menu.overview' | 'menu.tenants' | 'menu.renewals' | 'menu.companies' | 'menu.radar' | 'menu.trail' | 'menu.infra' | 'menu.modules' | 'menu.demo' | 'menu.ai' | 'menu.staff' | 'menu.payment' | 'menu.health' | 'menu.audit';
-type MenuLeaf = { path: string; key: MenuKey; adminOnly?: boolean };
+type MenuKey = 'menu.whatsapp' | 'menu.overview' | 'menu.tenants' | 'menu.renewals' | 'menu.companies' | 'menu.radar' | 'menu.trail' | 'menu.infra' | 'menu.modules' | 'menu.demo' | 'menu.ai' | 'menu.staff' | 'menu.payment' | 'menu.health' | 'menu.audit';
+/** writeOnly: hidden for role lecture (the server refuses it too). */
+type MenuLeaf = { path: string; key: MenuKey; adminOnly?: boolean; writeOnly?: boolean };
 type MenuGroup = { group: string; key: 'menu.diagnostics' | 'menu.more'; items: readonly MenuLeaf[] };
 type MenuEntry = MenuLeaf | MenuGroup;
 
@@ -31,11 +35,12 @@ export const ADMIN_NAV: readonly MenuEntry[] = [
       { path: '/diagnostics/infrastructure', key: 'menu.infra' },
     ],
   },
-  { path: '/modules', key: 'menu.modules' },
+  { path: '/whatsapp', key: 'menu.whatsapp', writeOnly: true },
   {
     group: 'more',
     key: 'menu.more',
     items: [
+      { path: '/modules', key: 'menu.modules' },
       { path: '/demandes', key: 'menu.demo' },
       { path: '/ia', key: 'menu.ai' },
       { path: '/equipe', key: 'menu.staff' },
@@ -76,6 +81,16 @@ function NavGroup({ entry, items }: { entry: MenuGroup; items: readonly MenuLeaf
         ))
       }
     </Dropdown>
+  );
+}
+
+/** How many WhatsApp conversations wait: the number for the eye (the link or button says it in words). */
+function UnreadBadge({ n }: { n: number }) {
+  if (n === 0) return null;
+  return (
+    <span className="mo-wa-badge" aria-hidden="true">
+      {n > 99 ? '99+' : n}
+    </span>
   );
 }
 
@@ -120,7 +135,10 @@ function UserMenu() {
 export function AdminShell({ children }: { children: ReactNode }) {
   const { t } = useTranslation('admin');
   const s = useAdminSession();
-  const allowed = (m: MenuLeaf) => !m.adminOnly || s.isAdmin;
+  const tw = useT();
+  const unread = useUnread(s.canWrite);
+  const spoken = (m: MenuLeaf) => (m.path === '/whatsapp' && unread > 0 ? tw('badge', { n: unread }) : undefined);
+  const allowed = (m: MenuLeaf) => (!m.adminOnly || s.isAdmin) && (!m.writeOnly || s.canWrite);
   const nav = ADMIN_NAV.map((e) => (isGroup(e) ? { ...e, items: e.items.filter(allowed) } : e)).filter((e) => (isGroup(e) ? e.items.length > 0 : allowed(e)));
   return (
     <div id="admin" className="o-webclient" data-role={s.session?.role}>
@@ -136,15 +154,26 @@ export function AdminShell({ children }: { children: ReactNode }) {
                 {isGroup(e) ? (
                   <NavGroup entry={e} items={e.items} />
                 ) : (
-                  <NavLink className="o-navbar__item" to={e.path}>
+                  <NavLink className="o-navbar__item" to={e.path} aria-label={spoken(e)}>
                     {t(e.key)}
+                    {e.path === '/whatsapp' && <UnreadBadge n={unread} />}
                   </NavLink>
                 )}
               </li>
             ))}
           </ul>
           <div className="o-navbar__burger">
-            <Dropdown label={t('menu.label')} button={<MenuIcon />} buttonClassName="o-navbar__item o-navbar__icon" menuClassName="o-menu">
+            <Dropdown
+              label={unread > 0 ? tw('menuBadge', { n: unread }) : t('menu.label')}
+              button={
+                <span className="mo-wa-burger">
+                  <MenuIcon />
+                  <UnreadBadge n={unread} />
+                </span>
+              }
+              buttonClassName="o-navbar__item o-navbar__icon"
+              menuClassName="o-menu"
+            >
               {(close) =>
                 nav.map((e) =>
                   isGroup(e) ? (
@@ -159,8 +188,9 @@ export function AdminShell({ children }: { children: ReactNode }) {
                       ))}
                     </div>
                   ) : (
-                    <NavLink key={e.path} role="menuitem" className="o-menu__item" to={e.path} onClick={() => close()}>
+                    <NavLink key={e.path} role="menuitem" className="o-menu__item" to={e.path} aria-label={spoken(e)} onClick={() => close()}>
                       {t(e.key)}
+                      {e.path === '/whatsapp' && <UnreadBadge n={unread} />}
                     </NavLink>
                   ),
                 )
