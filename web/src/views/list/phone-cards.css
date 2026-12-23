@@ -34,3 +34,52 @@
 .o-list[data-phone-cards] .o-list__group > :is(td:empty, .o-list__opt) { display: none; }
 .o-list[data-phone-cards] > tbody > tr:not(.o-list__row, .o-list__group, .o-list__detail, .o-list__blank) > td { flex: 1; }
 .o-list[data-phone-cards] .o-list__group-btn { min-block-size: var(--mo-tap-min); text-align: start; }
+
+/* Compact cards (ListViewDef.phoneCompact): the name and its figure on the first line, then the chips and the other
+   fields one after the other, wrapped. The label stays only where the value does not speak for itself. */
+html[data-customer] .o-list-view .o-list[data-phone-cards] .o-list__row[data-compact] {
+  position: relative;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--mo-s-1) var(--mo-s-4);
+  margin-block: var(--mo-s-2);
+  padding-block: var(--mo-s-3);
+  padding-inline: var(--mo-tap-min) var(--mo-s-4);
+}
+.o-list[data-phone-cards] .o-list__row[data-compact] > .o-list__check {
+  position: absolute;
+  inset-block-start: 0;
+  inset-inline-start: 0;
+}
+.o-list[data-phone-cards] .o-list__row[data-labelled][data-compact] > .o-list__field:nth-child(2) { flex: 1 1 100%; }
+.o-list[data-phone-cards] .o-list__row[data-labelled][data-compact] > .o-list__field:nth-child(2):has(+ [data-lead]) {
+  flex: 1 1 0;
+  min-inline-size: 45%;
+}
+.o-list[data-phone-cards] .o-list__row[data-labelled][data-compact] > .o-list__field:has(> .o-list__expand) {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: var(--mo-s-2);
+}
+.o-list[data-phone-cards] .o-list__row[data-compact] > .o-list__field[data-lead] {
+  flex: none;
+  margin-inline-start: auto;
+  font-size: var(--mo-text-lg);
+  font-weight: 700;
+  .mo-money { font-size: inherit; }
+}
+/* the name and its figure keep the first line for themselves: a full-width break before the other fields */
+.o-list[data-phone-cards] .o-list__row[data-compact]:has(> [data-lead]) {
+  &::after { order: 1; flex: 0 0 100%; margin-block-end: calc(-1 * var(--mo-s-1)); content: ""; }
+  > [data-lead] ~ .o-list__field { order: 2; }
+}
+.o-list__term[data-quiet] {
+  position: absolute;
+  inline-size: var(--o-hairline);
+  block-size: var(--o-hairline);
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}

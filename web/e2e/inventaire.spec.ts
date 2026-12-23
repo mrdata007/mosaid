@@ -146,10 +146,10 @@ test.describe('I-16 Interne, I-21 Rebut', () => {
     await page.getByRole('combobox', { name: "Emplacement d'origine" }).selectOption({ label: 'Dépôt principal' });
     await page.getByRole('combobox', { name: 'Emplacement de destination' }).selectOption({ label: 'Camion 1' });
     await page.getByRole('textbox', { name: 'Quantité 1' }).fill('9999');
-    await page.getByRole('button', { name: 'Enregistrer' }).click();
+    await page.getByRole('button', { name: 'Transférer le stock' }).click();
     await expect(page.getByText('Stock insuffisant à cet emplacement pour cette quantité.')).toBeVisible();
     await page.getByRole('textbox', { name: 'Quantité 1' }).fill('25');
-    await page.getByRole('button', { name: 'Enregistrer' }).click();
+    await page.getByRole('button', { name: 'Transférer le stock' }).click();
     await expect(page).toHaveURL(/\/a\/inventaire\/interne\/[0-9a-f-]{36}$/);
     await expect(page.getByRole('heading', { level: 1, name: 'Ciment CPJ 45' })).toBeVisible();
     const ids = seen.filter((r) => r.path === `/v1/op/${stockTransfer.name}`).map((r) => (r.body as { clientEventId: string }).clientEventId);

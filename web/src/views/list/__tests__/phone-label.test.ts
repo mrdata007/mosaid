@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
-import { keepsPhoneLabel, phoneLine } from '../phone-label';
+import { isLead, keepsPhoneLabel, phoneLine, speaksForItself } from '../phone-label';
 import type { ColumnDef } from '../types';
 
 const col = (o: Partial<ColumnDef<unknown>>): ColumnDef<unknown> => ({ id: 'x', labelKey: 'x' as never, widget: 'text', value: () => null, ...o });
@@ -21,6 +21,21 @@ describe('phoneLine: nothing is pushed onto the title / reference slots', () => 
     const css = readFileSync(resolve(__dirname, '../phone-cards.css'), 'utf8').replace(/\/\*[\s\S]*?\*\//g, '');
     expect(css).toContain(':where(');
     expect(css).not.toContain('data-col');
+  });
+});
+
+describe('compact cards', () => {
+  it('only a figure in the second place stands beside the name', () => {
+    expect(isLead(col({ widget: 'money' }), 1)).toBe(true);
+    expect(isLead(col({ widget: 'number' }), 1)).toBe(true);
+    expect(isLead(col({ widget: 'money' }), 2)).toBe(false);
+    expect(isLead(col({ widget: 'date' }), 1)).toBe(false);
+  });
+  it('a chip and the record date need no label; another date or amount keeps it', () => {
+    expect(speaksForItself(col({ widget: 'badge' }), 3)).toBe(true);
+    expect(speaksForItself(col({ id: 'date', widget: 'date' }), 3)).toBe(true);
+    expect(speaksForItself(col({ id: 'dueDate', widget: 'date' }), 3)).toBe(false);
+    expect(speaksForItself(col({ widget: 'money' }), 4)).toBe(false);
   });
 });
 

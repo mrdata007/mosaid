@@ -379,6 +379,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
             phoneCards={def.phoneCards === true || !!def.phoneOrder}
             phoneSortMenu={{ ...query.sort, columns: allowed }}
             phoneOrder={def.phoneOrder}
+            phoneCompact={def.phoneCompact}
             openRowLabel={def.openRowLabel}
             documentPanel={Boolean(panel)}
             columns={listColumns}
@@ -447,6 +448,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
           phoneCards={def.phoneCards === true || !!def.phoneOrder}
           phoneSortMenu={{ ...query.sort, columns: allowed }}
           phoneOrder={def.phoneOrder}
+          phoneCompact={def.phoneCompact}
           openRowLabel={def.openRowLabel}
           documentPanel={Boolean(panel)}
           columns={listColumns}

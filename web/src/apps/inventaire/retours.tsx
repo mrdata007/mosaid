@@ -72,6 +72,8 @@ export const returnNumber = (r: { displayNumber: string | null }) => r.displayNu
 export const RETOURS_LIST = defineList({
   op: deliveryReturnsList,
   key: 'inventaire.retours.list',
+  phoneOrder: ['contact', 'reference', 'date', 'status', 'note', 'reason'],
+  phoneCompact: true,
   rowId: (r: ReturnRow) => r.id,
   columns: [
     { id: 'reference', labelKey: p('columns.reference'), widget: 'text', value: returnNumber, sort: 'number', strong: true, width: 124 },
@@ -292,7 +294,7 @@ function NoteLineRow({ line, input, row, destinations, onChange }: { line: Note[
   const drafts = Number(line.draftReturnQty) > 0 ? i18n.t('returns.dialog.inDrafts', { ns: 'inventaire', qty: qtyInput(line.draftReturnQty) }) : null;
   return (
     <tr role="row" className="o-lines__row">
-      <td role="cell">{name}</td>
+      <td role="cell" data-wrap="">{name}</td>
       <td role="cell" data-num data-label={label(k('lines.delivered'))}>{qtyInput(line.qty)}</td>
       <td role="cell" data-num data-label={label(k('lines.returned'))}>
         {qtyInput(line.returnedQty)}
@@ -474,7 +476,7 @@ export const RETOUR_FORM: FormDef<DeliveryReturn, ReturnDraft, ReturnLineDraft> 
     fixed: true,
     stubLinks: [],
     columns: [
-      { id: 'product', labelKey: p('lines.product'), widget: 'many2one', get: (l) => ({ value: l.itemId, label: l.description }), useDisplay: (l) => useItemName(l.itemId) || l.description },
+      { id: 'product', labelKey: p('lines.product'), widget: 'many2one', wrap: true, get: (l) => ({ value: l.itemId, label: l.description }), useDisplay: (l) => useItemName(l.itemId) || l.description },
       { id: 'delivered', labelKey: k('lines.delivered'), widget: 'number', width: 90, get: (l) => qtyInput(l.delivered) },
       // the server's posted returns of the note line (a posted BR counts itself)
       { id: 'returned', labelKey: k('lines.returnedPosted'), widget: 'number', width: 130, get: (l) => qtyInput(l.returned) },
