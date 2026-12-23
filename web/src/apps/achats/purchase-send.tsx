@@ -4,9 +4,11 @@ import { PurchaseSendOutput, PurchaseSendPrepared, purchaseMailSubject, purchase
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { draftChanged, expectedOf } from '../../api/draft-revision';
 import { ApiFailure } from '../../api/errors';
 import { useApiClient } from '../../api/query';
 import { useSession } from '../../auth/session';
+import { useLabel } from '../../shell/context';
 import { formatDateValue } from '../../views/list/widgets';
 import { Dialog } from '../../views/dialog/Dialog';
 import { ErrorState, Loading, useToast } from '../../views/states/states';
@@ -74,6 +76,7 @@ export default function PurchaseSendDialog({ rec, onClose }: { rec: PurchaseOrde
   const { transport } = useSession();
   const qc = useQueryClient();
   const toast = useToast();
+  const label = useLabel();
   const prep = useQuery({
     queryKey: ['purchase-send-prepare', kind, id],
     queryFn: () => client.route(() => transport.post(URL + '/prepare', { kind, id }), PurchaseSendPrepared),
@@ -86,6 +89,8 @@ export default function PurchaseSendDialog({ rec, onClose }: { rec: PurchaseOrde
   const [messages, setMessages] = useState<Partial<Record<Lang, string>>>({});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ErrorKey | null>(null);
+  // 1608: the draft is not the one this person read: it is not sent from here any more
+  const [stale, setStale] = useState(false);
   const [touched, setTouched] = useState(false);
   const [save, setSave] = useState(false);
   const sending = useRef(false);
@@ -133,13 +138,18 @@ export default function PurchaseSendDialog({ rec, onClose }: { rec: PurchaseOrde
     try {
       const result = await client.route(() => transport.post(URL, {
         kind, id, to: address, language, message: text.trim(), clientEventId,
-        saveToSupplier: noCardEmail && p.canSave && save,
+        saveToSupplier: noCardEmail && p.canSave && save, ...(kind === 'rfq' ? expectedOf(rec) : {}),
       }), PurchaseSendOutput);
       if (result.recorded) toast.success(t('send.sent', { to: address }));
       else toast.warning(buy('mail.historyUnavailable'));
       onClose();
       void qc.invalidateQueries();
     } catch (e) {
+      if (draftChanged(e)) {
+        setStale(true);
+        void qc.invalidateQueries();
+        return;
+      }
       const key = errorKeyOf(e);
       setError(key);
       // A definite provider rejection closes the reservation. On an uncertain response keep its id.
@@ -149,14 +159,14 @@ export default function PurchaseSendDialog({ rec, onClose }: { rec: PurchaseOrde
       setBusy(false);
     }
   }
-  const failedKey = error ? `send.errors.${error}` : null;
+  const failed = stale ? label('views:refusals.draft_changed') : error && t(`send.errors.${error}` as 'send.errors.generic');
   return (
     <Dialog
       title={title}
       onClose={onClose}
       busy={busy}
       buttons={[
-        { label: busy ? t('send.sending') : t('send.send'), primary: true, disabled: busy || error === 'inProgress', onClick: () => void send() },
+        { label: busy ? t('send.sending') : t('send.send'), primary: true, disabled: busy || stale || error === 'inProgress', onClick: () => void send() },
         { label: t('send.cancel'), onClick: onClose },
       ]}
       centered
@@ -256,9 +266,9 @@ export default function PurchaseSendDialog({ rec, onClose }: { rec: PurchaseOrde
           </dl>
           <p className="o-send__body" dir={dir} lang={language} data-testid="send-preview-body">{text.trim()}</p>
         </div>
-        {failedKey && (
+        {failed && (
           <p className="o-send__alert" role="alert">
-            {t(failedKey as 'send.errors.generic')}
+            {failed}
           </p>
         )}
         {busy && (

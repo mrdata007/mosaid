@@ -8,7 +8,7 @@ import { meCompany } from '@erp/contract';
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useBlocker, useLocation, useNavigate } from 'react-router';
-import { draftChanged } from '../../api/draft-revision';
+import { draftChanged, saveUnanswered } from '../../api/draft-revision';
 import { ApiFailure } from '../../api/errors';
 import { refreshAfterWrite, useApiClient, useOp } from '../../api/query';
 import { leaveTo } from '../../shell/trail-steps';
@@ -229,6 +229,8 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
   }
 
   function discard() {
+    // the save given up got no answer: it may be written, so the record is read again
+    if (dirtyRef.current && openedRef.current && saveUnanswered(openedRef.current)) void refreshAfterWrite(queryClient, def.refresh);
     dirtyRef.current = false;
     setDraft(null);
     setErrors({});
@@ -357,7 +359,8 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
   const overflow = phone && !showStubs() ? actions.filter((x) => x !== main && x !== second) : [];
   const barActions = actions.filter((x) => !overflow.includes(x));
   const menuActions = [...overflow, ...gear];
-  const locked = (x: FormAction<unknown>) => readOnly && writes(x);
+  // requiresClean: closed while something is typed, wherever the action is drawn
+  const locked = (x: FormAction<unknown>) => (readOnly && writes(x)) || (x.requiresClean === true && dirty);
   const title = def.title(rec) ?? t('form.newTitle');
   const savedDraft = rec && !dirty && !showStubs() ? def.savedDraft?.(rec) : null;
   const breadcrumb = savedDraft ? label(savedDraft.status) : title;
@@ -521,7 +524,7 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
                           className="o-menu__item"
                           data-destructive={(taskMenu || overflow.includes(x)) && x.destructive || undefined}
                           aria-disabled={x.stub || undefined}
-                          disabled={busy || locked(x) || (x.requiresClean && dirty)}
+                          disabled={busy || locked(x)}
                           title={x.requiresClean && dirty ? t('actionsMenu.saveBeforeAction') : undefined}
                           onClick={() => {
                             if (x.stub) return;

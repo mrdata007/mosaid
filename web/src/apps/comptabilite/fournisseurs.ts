@@ -496,13 +496,13 @@ export const confirmBillAction = a('confirm', {
   },
 });
 
-const creditReasonAction = a('creditReason', { needs: ['purchases.post'], labelKey: b('returnLinks.reasonTitle'), dialog: SupplierCreditReasonDialog });
-const linkReturnAction = a('linkReturn', { needs: MANAGE, dialog: SupplierReturnLinksDialog });
+const creditReasonAction = a('creditReason', { needs: ['purchases.post'], requiresClean: true, labelKey: b('returnLinks.reasonTitle'), dialog: SupplierCreditReasonDialog });
+const linkReturnAction = a('linkReturn', { needs: MANAGE, requiresClean: true, dialog: SupplierReturnLinksDialog });
 // L3 (lead decision d): pick the posted supplier return each returned line belongs to (no double stock exit).
 // The dialog is the Inventaire lane's, loaded on first use (its own chunk loads its catalogue).
 const LazyCreditReturnLinks = lazy(() => import('../inventaire/credit-links.dialog').then((m) => ({ default: m.CreditReturnLinksDialog })));
 const CreditReturnLinksDialog = (props: { rec: Bill; onClose: () => void }) => createElement(Suspense, { fallback: null }, createElement(LazyCreditReturnLinks, props));
-export const linkSupplierReturnAction: FormAction<Bill> = { id: 'linkSupplierReturn', labelKey: b('actions.linkSupplierReturn'), needs: MANAGE, dialog: CreditReturnLinksDialog };
+export const linkSupplierReturnAction: FormAction<Bill> = { id: 'linkSupplierReturn', labelKey: b('actions.linkSupplierReturn'), needs: MANAGE, requiresClean: true, dialog: CreditReturnLinksDialog };
 const attachAction = a('attach', { needs: MANAGE, dialog: AttachFileDialog });
 const payAction = a('pay', { primary: true, needs: ['supplier_payments.record'], dialog: BillPaymentDialog });
 const releaseAction: FormAction<Bill> = { id: 'release', labelKey: b('actions.release'), needs: ['supplier_payments.record'], dialog: BillReleaseDialog };
@@ -626,7 +626,7 @@ function billForm(kind: 'invoice' | 'credit_note'): FormDef<Bill, BillDraft, Bil
     },
     actions: billActions,
     gear: (r) => [
-      ...(r?.kind === 'invoice' && (r.status === 'proposed' || r.status === 'needs_check') ? [a('fiscal', { labelKey: 'compta:money.fiscal.operation', needs: MANAGE, dialog: PurchaseFiscalDialog })] : []),
+      ...(r?.kind === 'invoice' && (r.status === 'proposed' || r.status === 'needs_check') ? [a('fiscal', { labelKey: 'compta:money.fiscal.operation', needs: MANAGE, requiresClean: true, dialog: PurchaseFiscalDialog })] : []),
       ...(r?.payments.some(p => !p.released) ? [releaseAction] : []),
     ],
     left: [

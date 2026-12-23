@@ -2,7 +2,7 @@
 // Confirmer, the owner's own approval shown as "auto-approuvé · sans pièce scannée", a file attached once,
 // file_in_use said plainly), bills.propose replay-safe, bills.update, Enregistrer un paiement on a bill, the
 // suppliers on their own ops, and a Checker (text.check only) who sees no bill and no purchase price here.
-import { billsAttachFile, billsConfirm, billsGet, billsPropose, ledgerDocumentOptionSet, locationsList, mePermissions, paymentsWriteWarning, supplierPaymentsRecord, supplierPaymentsReleaseAllocation } from '@erp/contract';
+import { billsAttachFile, billsConfirm, billsGet, billsPropose, billsUpdate, ledgerDocumentOptionSet, locationsList, mePermissions, paymentsWriteWarning, supplierPaymentsRecord, supplierPaymentsReleaseAllocation } from '@erp/contract';
 import arCompta from '../../../i18n/ar/compta.json';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -33,10 +33,11 @@ const VIEWS: ViewRenderers = {
 
 const BUYER = ['sales.view', 'partners.view', 'partners.edit', 'purchases.view', 'purchases.draft', 'purchases.manage', 'purchases.post', 'purchase_prices.view', 'supplier_payments.view', 'supplier_payments.record'];
 
-function renderAt(path: string, opts: { permissions?: string[]; first?: FixtureEntry[]; extraBills?: DemoBill[] } = {}) {
+function renderAt(path: string, opts: { permissions?: string[]; first?: FixtureEntry[]; overrides?: FixtureEntry[]; extraBills?: DemoBill[] } = {}) {
   const compta = comptaServer({ extraBills: opts.extraBills });
   const transport = fixtureTransport(
-    [...(opts.first ?? []), fixture(mePermissions, opts.permissions ?? BUYER), ...companyServer(), ...compta.entries, ...salesServer().entries, ...chatterServer().entries],
+    [...(opts.first ?? []), fixture(mePermissions, opts.permissions ?? BUYER), ...companyServer(), ...compta.entries, ...salesServer().entries, ...chatterServer().entries]
+      .filter((e) => !opts.overrides?.some((o) => o.op.name === e.op.name)).concat(opts.overrides ?? []),
     { 'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } }, 'POST /v1/files': fileUploadRoute },
   );
   const router = createMemoryRouter(appRoutes(), { initialEntries: [path] });
@@ -755,6 +756,97 @@ it('saves the commercial discount reason from the draft supplier credit form', a
   expect(calls(ledgerDocumentOptionSet.name)[0]!.input).toMatchObject({
     targetType: 'supplier_invoice', targetId: credit.id, option: 'credit_note_reason', value: 'discount',
   });
+});
+
+describe('the reason of a supplier credit (1608): two writes, checked before the first', () => {
+  const rev = (n: number) => String(n).repeat(64);
+  const original = { ...bill('withFile'), id: billId(901), supplierRef: 'X', status: 'confirmed' as const };
+  /** The server's rule: every write leaves a new revision, an old one is refused. `lose`: the ops whose next answers never arrive. */
+  function server(lose: string[] = []) {
+    const st = { at: 1, reason: 'return' as 'return' | 'discount', correctsId: null as string | null, supplierRef: 'AV-1' };
+    const events = new Set<string>();
+    const written: string[] = [];
+    const answered = (name: string, data: unknown) => {
+      const i = lose.indexOf(name);
+      if (i < 0) return { status: 200, body: { data } };
+      lose.splice(i, 1);
+      throw new Error('dropped');
+    };
+    const once = (name: string, raw: unknown, write: () => void) => {
+      const event = (raw as { clientEventId: string }).clientEventId;
+      if (!events.has(event)) { write(); st.at += 1; written.push(name); }
+      events.add(event);
+    };
+    const entries: FixtureEntry[] = [
+      { op: billsGet, answer: (raw) => {
+        const asked = raw as { billId: string; withRevision?: boolean };
+        if (asked.billId !== credit.id) return { status: 200, body: { data: original } };
+        return { status: 200, body: { data: { ...credit, creditNoteReason: st.reason, correctsId: st.correctsId, supplierRef: st.supplierRef, ...(asked.withRevision ? { revision: rev(st.at) } : {}) } } };
+      } },
+      { op: ledgerDocumentOptionSet, answer: (raw) => {
+        once('reason', raw, () => { st.reason = (raw as { value: 'return' | 'discount' }).value; });
+        return answered(ledgerDocumentOptionSet.name, { id: credit.id });
+      } },
+      { op: billsUpdate, answer: (raw) => {
+        const sent = raw as { clientEventId: string; expectedRevision?: string; header: { correctsId: string } };
+        if (!events.has(sent.clientEventId) && sent.expectedRevision !== rev(st.at)) return { status: 409, body: { code: 'draft_changed' } };
+        once('link', raw, () => { st.correctsId = sent.header.correctsId; });
+        return answered(billsUpdate.name, { ok: true, revision: rev(st.at) });
+      } },
+    ];
+    return { st, entries, written };
+  }
+  const credit = { ...bill('selfApproved'), kind: 'credit_note' as const, creditNoteReason: 'return' as const, correctsId: null };
+  async function fill(s: ReturnType<typeof server>) {
+    const page = renderAt(`/a/comptabilite/remboursements/${credit.id}`, { overrides: s.entries, extraBills: [{ ...original, supplierId: credit.supplierId }] });
+    await page.user.click(await screen.findByRole('button', { name: 'Motif de l’avoir' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Motif de l’avoir' }));
+    await page.user.selectOptions(dialog.getByRole('combobox', { name: 'Motif de l’avoir' }), 'discount');
+    await page.user.type(dialog.getByRole('textbox', { name: 'Référence de la facture fournisseur' }), 'X');
+    await dialog.findByRole('option', { name: 'X' });
+    await page.user.selectOptions(dialog.getByRole('combobox', { name: 'Facture d’origine' }), original.id);
+    return { ...page, dialog, save: () => page.user.click(dialog.getByRole('button', { name: /Enregistrer|Réessayer/ })) };
+  }
+
+  it('the bill changed since the window opened: refused before the first write, nothing is half saved', async () => {
+    const s = server();
+    const { dialog, save, calls } = await fill(s);
+    s.st.supplierRef = 'AV-2';
+    s.st.at += 1;
+    await save();
+    expect(await dialog.findByText(/Ce brouillon a changé/)).toBeInTheDocument();
+    expect(calls(ledgerDocumentOptionSet.name)).toHaveLength(0);
+    expect(calls(billsUpdate.name)).toHaveLength(0);
+    expect(s.st).toMatchObject({ reason: 'return', correctsId: null });
+  }, 60_000);
+
+  it.each([['nothing lost', []], ['the answer of the reason lost twice', [ledgerDocumentOptionSet.name, ledgerDocumentOptionSet.name]], ['the answer of the link lost twice', [billsUpdate.name, billsUpdate.name]]])(
+    'alone, %s: the reason then the link, never refused for one\'s own write', async (_how, lose) => {
+      const s = server([...lose]);
+      const { save, calls } = await fill(s);
+      await save();
+      if (lose.length) {
+        await waitFor(() => expect(calls(lose[0]!)).toHaveLength(2), { timeout: 5000 });
+        await waitFor(() => expect(screen.getByRole('dialog').querySelector('[role="alert"]')).not.toBeNull());
+        await save();
+      }
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull(), { timeout: 5000 });
+      expect(s.st).toMatchObject({ reason: 'discount', correctsId: original.id });
+      // the reason always first, and the link written once
+      expect(s.written[0]).toBe('reason');
+      expect(s.written.filter((w) => w === 'link')).toHaveLength(1);
+    }, 60_000);
+
+  it('someone changes the bill between the two writes: the link is not written on it', async () => {
+    const s = server();
+    const set = s.entries[1]!;
+    s.entries[1] = { op: set.op, answer: (raw) => { const a = set.answer(raw); s.st.supplierRef = 'AV-3'; s.st.at += 1; return a; } };
+    const { dialog, save, calls } = await fill(s);
+    await save();
+    expect(await dialog.findByText(/Ce brouillon a changé/)).toBeInTheDocument();
+    expect(calls(billsUpdate.name)).toHaveLength(0);
+    expect(s.st).toMatchObject({ reason: 'discount', correctsId: null, supplierRef: 'AV-3' });
+  }, 60_000);
 });
 
 it('preserves the original TTC and unknown VAT when only the legacy line description changes', () => {

@@ -9,7 +9,7 @@ import { itemsList, pricesForLine, repCustomers, repOrders, repQuoteCreate, repQ
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { draftChanged, expectedOf, keepRevision } from '../../../api/draft-revision';
+import { draftChanged, expectedOf, saveDraft } from '../../../api/draft-revision';
 import { ApiFailure } from '../../../api/errors';
 import { useApiClient, useOp } from '../../../api/query';
 import { i18n } from '../../../i18n';
@@ -255,10 +255,14 @@ function Draft({ pricesIncludeVat, customerId, customerName, quoteId, initial, e
   const [error, setError] = useState<string | null>(null);
   // the office changed this draft since it was opened (1608): the lines typed stay, the message offers the latest version
   const [stale, setStale] = useState(false);
-  useEffect(() => onTyping?.(dirty), [dirty, onTyping]);
+  useEffect(() => {
+    onTyping?.(dirty);
+  }, [dirty, onTyping]);
   // 0186: a held customer: the red strip; drafting and sending to the office stay allowed
   const hold = repHoldOf(useRepHolds().data, customerId);
-  // the clientEventId of the last write that got no answer: the same content resent keeps it (replay-safe)
+  // the draft made on this screen, before the page reads it back under its id
+  const made = useRef({});
+  // the clientEventId of the last create or submit that got no answer: the same content resent keeps it (replay-safe)
   const pending = useRef<{ key: string; id: string } | null>(null);
 
   const priced = lines.filter((l): l is RepLine & { itemId: string } => l.itemId !== null && (parseQty(l.qty) ?? 0) > 0);
@@ -296,14 +300,17 @@ function Draft({ pricesIncludeVat, customerId, customerName, quoteId, initial, e
   async function save(): Promise<string | null> {
     if (!input) return null;
     if (draftId && !dirty) return draftId;
-    const r = draftId
-      ? await client.callOp(repQuoteUpdate, { clientEventId: eventId('update', draftId), quoteId: draftId, lines: input, deviceAt: deviceNow(), ...(read ? expectedOf(read) : {}) })
-      : await client.callOp(repQuoteCreate, { clientEventId: eventId('create', customerId), customerId, lines: input, deviceAt: deviceNow() });
-    pending.current = null;
-    if (read) keepRevision(read, r as { revision?: string });
-    setDraftId(r.id);
+    let id = draftId;
+    if (id) {
+      const quote = { quoteId: id, lines: input };
+      await saveDraft(read ?? made.current, quote, (sent) => client.callOp(repQuoteUpdate, { ...quote, deviceAt: deviceNow(), ...sent }));
+    } else {
+      id = (await client.callOp(repQuoteCreate, { clientEventId: eventId('create', customerId), customerId, lines: input, deviceAt: deviceNow() })).id;
+      pending.current = null;
+    }
+    setDraftId(id);
     setDirty(false);
-    return r.id;
+    return id;
   }
 
   async function run(submit: boolean) {
@@ -324,7 +331,7 @@ function Draft({ pricesIncludeVat, customerId, customerName, quoteId, initial, e
       if (submit) {
         const key = contentKey('submit', id, null);
         if (pending.current?.key !== key) pending.current = { key, id: crypto.randomUUID() };
-        await client.callOp(repQuoteSubmit, { clientEventId: pending.current.id, quoteId: id, deviceAt: deviceNow() });
+        await client.callOp(repQuoteSubmit, { clientEventId: pending.current.id, quoteId: id, deviceAt: deviceNow(), ...(read ? expectedOf(read) : {}) });
         pending.current = null;
       }
       await queryClient.invalidateQueries();

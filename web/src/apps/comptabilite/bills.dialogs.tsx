@@ -8,7 +8,7 @@ import { billsAttachFile, billsConfirm, billsGet, billsList, billsUpdate, FILE_M
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useRef, useState } from 'react';
 import { request } from '../../api/client';
-import { draftChanged, expectedOf, saveDraft } from '../../api/draft-revision';
+import { draftChanged, expectedOf, keepRevision, saveDraft, settleDraft } from '../../api/draft-revision';
 import { ApiFailure } from '../../api/errors';
 import { useApiClient, useOp } from '../../api/query';
 import { useSession } from '../../auth/session';
@@ -303,6 +303,9 @@ export function SupplierReturnLinksDialog({ rec, onClose }: { rec: Bill; onClose
   );
 }
 
+/** The bill without what this window sets first, and without the state of its check: what must not have moved meanwhile. */
+const besidesReason = ({ revision: _r, creditNoteReason: _c, fileCheck: _f, ...bill }: Bill) => JSON.stringify(bill);
+
 export function SupplierCreditReasonDialog({ rec, onClose }: { rec: Bill; onClose: () => void }) {
   const label = useLabel();
   const client = useApiClient();
@@ -311,6 +314,9 @@ export function SupplierCreditReasonDialog({ rec, onClose }: { rec: Bill; onClos
   const [reference, setReference] = useState('');
   const [originalId, setOriginalId] = useState('');
   const w = useMoneyWrite();
+  // 1608: the bill as the window found it, and as it was just before this window's own write of the reason
+  const [opened] = useState(rec);
+  const before = useRef<{ bill: Bill; reason: 'return' | 'discount' } | null>(null);
   const needsOriginal = reason === 'discount' && !rec.correctsId;
   const search = reference.trim();
   const originals = useOp(billsList, {
@@ -323,13 +329,34 @@ export function SupplierCreditReasonDialog({ rec, onClose }: { rec: Bill; onClos
   function save() {
     if (!canSave) return;
     void w.run(async (clientEventId) => {
+      const readBill = async () => {
+        const bill = await client.callOp(billsGet, { billId: opened.id, withRevision: true });
+        if (!bill) throw new ApiFailure(404, 'not_found');
+        return bill;
+      };
+      const changed = () => new ApiFailure(409, 'draft_changed');
+      // Two writes follow: a bill changed since is refused before the first, so nothing is left half saved.
+      await settleDraft(opened);
+      const now = await readBill();
+      const own = before.current;
+      // the reason alone moved, and to the one this window sent: its own write, whose answer was lost
+      const mine = own && besidesReason(now) === besidesReason(own.bill) && [own.bill.creditNoteReason, own.reason].includes(now.creditNoteReason ?? null);
+      const { expectedRevision } = expectedOf(opened);
+      if (expectedRevision && now.revision !== expectedRevision && !mine) throw changed();
+      before.current = { bill: now, reason };
       // Set the treatment first. If saving the link fails, confirmation still refuses an
       // unlinked discount and cannot silently treat it as a return.
       await client.callOp(ledgerDocumentOptionSet, {
         clientEventId, targetType: 'supplier_invoice', targetId: rec.id, option: 'credit_note_reason', value: reason,
       });
+      // the link may be there already: an earlier try whose answer was lost
+      if (!needsOriginal || now.correctsId === originalId) return;
+      // the reason is part of the revision: go on from the bill as that write left it, if nothing else moved
+      const after = await readBill();
+      if (besidesReason(after) !== besidesReason(now) || after.creditNoteReason !== reason) throw changed();
+      keepRevision(opened, after);
       const input = { billId: rec.id, header: { correctsId: originalId }, lines: null };
-      if (needsOriginal) await saveDraft(rec, input, (sent) => client.callOp(billsUpdate, { ...input, ...sent }));
+      await saveDraft(opened, input, (sent) => client.callOp(billsUpdate, { ...input, ...sent }));
     }, onClose, linkKey('reasonSaved'));
   }
 

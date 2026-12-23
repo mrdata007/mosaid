@@ -175,7 +175,7 @@ export interface FormAction<R> {
   keepOnPhone?: boolean;
   /** The button is drawn disabled while `when` says so; `Why` is drawn next to it, says why and what to do (`id` = its description). */
   blocked?: { when: (rec: R, ctx: FormContext) => boolean; Why: ComponentType<{ id: string }> };
-  /** Gear actions that must operate on the exact saved record on screen. */
+  /** Actions that must operate on the exact saved record on screen: closed while something is typed. */
   requiresClean?: boolean;
   /** Drawn only in replica builds; never fakes the action. */
   stub?: boolean;

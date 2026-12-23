@@ -16,6 +16,7 @@ import {
   purchaseOrdersKpis,
   purchaseOrdersList,
   purchaseOrdersRemaining,
+  purchaseOrdersGet,
   purchaseOrdersSend,
   purchaseOrdersSetSupplierRef,
   purchaseOrdersUpdate,
@@ -106,6 +107,25 @@ describe('supplier mail actions', () => {
   const url = 'POST /v1/purchases/send-document';
   const prepared = url + '/prepare';
   const success = { status: 200, body: { outboxId: '00000000-0000-4000-8000-000000000555', recorded: true } };
+  it('a draft order changed since it was opened (1608): said in words, and the window does not send it a second time', async () => {
+    const revision = 'a'.repeat(64);
+    const r = po('draft');
+    const { user, calls } = renderAt('/a/achats/demandes/' + r.id, {
+      overrides: [fixture(purchaseOrdersGet, { ...r, revision })],
+      routes: {
+        [prepared]: { status: 200, body: { id: r.id, kind: 'rfq', displayNumber: null, supplierName: r.supplierName, supplierId: r.supplierId, supplierEmail: 'supplier@example.test', companyName: 'TEST', companyEmail: 'buyer@example.test', lastSentAt: null, canSave: true } },
+        [url]: { status: 409, body: { code: 'draft_changed' } },
+      },
+    });
+    await user.click(await screen.findByRole('button', { name: 'Envoyer par e-mail' }));
+    await screen.findByLabelText('E-mail du fournisseur');
+    await user.click(screen.getByRole('button', { name: 'Envoyer' }));
+    expect(await screen.findByText("Ce brouillon a changé depuis que vous l'avez ouvert : vérifiez la dernière version avant de recommencer.")).toBeInTheDocument();
+    expect(calls(url)[0]!.input).toMatchObject({ kind: 'rfq', id: r.id, expectedRevision: revision });
+    expect(screen.getByRole('button', { name: 'Envoyer' })).toBeDisabled();
+    expect(calls(url)).toHaveLength(1);
+  });
+
   for (const state of ['draft', 'late'] as const) {
     const rfq = state === 'draft';
     const path = '/a/achats/' + (rfq ? 'demandes/' : 'bons/') + FORM_POS[state];

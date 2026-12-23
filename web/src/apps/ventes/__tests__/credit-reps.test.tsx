@@ -370,7 +370,7 @@ describe('reps on screen (fixtures)', () => {
     const save = screen.getByRole('button', { name: 'Enregistrer le brouillon' });
     await waitFor(() => expect(save).toBeEnabled());
     await user.click(save);
-    expect(await screen.findByText(/Quelqu'un a modifié ce brouillon/)).toBeInTheDocument();
+    expect(await screen.findByText(/Ce brouillon a changé/)).toBeInTheDocument();
     expect(calls('rep.quote_update')).toHaveLength(1);
     expect(calls('rep.quote_update')[0]!.input).toMatchObject({ expectedRevision: '1'.repeat(64) });
     expect(quantity()).toHaveValue('2');
@@ -378,12 +378,56 @@ describe('reps on screen (fixtures)', () => {
 
     await user.click(screen.getByRole('button', { name: 'Abandonner ma saisie et recharger' }));
     await waitFor(() => expect(quantity()).toHaveValue('9'));
-    expect(screen.queryByText(/Quelqu'un a modifié ce brouillon/)).toBeNull();
+    expect(screen.queryByText(/Ce brouillon a changé/)).toBeNull();
     await user.click(screen.getByRole('button', { name: `Plus ${TABLE.name}` }));
     await waitFor(() => expect(screen.getByRole('button', { name: 'Enregistrer le brouillon' })).toBeEnabled());
     await user.click(screen.getByRole('button', { name: 'Enregistrer le brouillon' }));
     expect(await screen.findByText('Brouillon enregistré')).toBeInTheDocument();
     expect(calls('rep.quote_update')[1]!.input).toMatchObject({ expectedRevision: '2'.repeat(64), lines: [{ qty: 10 }] });
+  }, 60_000);
+
+  it('Mes clients: « Envoyer au bureau » says which version the rep read (1608); after a save whose answer was lost, that save goes first', async () => {
+    const server = creditRepsServer();
+    server.quotes.push({ id: QUOTE, customerId: REP_CUSTOMERS[0]!.id, status: 'draft', source: 'rep', submittedAt: null, createdAt: '2026-11-19T09:00:00Z', lines: [{ quoteLineId: crypto.randomUUID(), itemId: TABLE.id, unitId: DEMO_UNITS[0]!.id, qty: 1, vatRateBp: 2000, unitPriceCentimes: 12000,
+      listPriceCentimes: 12000, discountBp: null, priceSource: 'manual' as const }] });
+    let at = 1;
+    let lost = 2;
+    const revision = () => String(at).repeat(64);
+    const events = new Set<string>();
+    type Sent = { clientEventId: string; expectedRevision?: string };
+    const entries = server.entries.map((e): FixtureEntry => {
+      if (e.op.name === 'rep.quote_get') return { op: e.op, answer: (raw) => ({ status: 200, body: { data: { ...(e.answer(raw).body as { data: object }).data, revision: revision() } } }) };
+      if (e.op.name !== 'rep.quote_update' && e.op.name !== 'rep.quote_submit') return e;
+      return { op: e.op, answer: (raw) => {
+        const sent = raw as Sent;
+        if (!events.has(sent.clientEventId)) {
+          if (sent.expectedRevision !== revision()) return { status: 409, body: { code: 'draft_changed' } };
+          e.answer(raw);
+          events.add(sent.clientEventId);
+          at += 1;
+        }
+        if (e.op.name === 'rep.quote_update' && lost-- > 0) throw new Error('dropped');
+        return { status: 200, body: { data: e.op.name === 'rep.quote_update' ? { id: QUOTE, revision: revision() } : { id: QUOTE } } };
+      } };
+    });
+    const { user, calls } = renderAt(`/a/ventes/mes-clients?c=${REP_CUSTOMERS[0]!.id}&q=${QUOTE}`, REP, { credit: { ...server, entries } });
+    await user.click(await screen.findByRole('button', { name: `Plus ${TABLE.name}` }));
+    const save = screen.getByRole('button', { name: 'Enregistrer le brouillon' });
+    await waitFor(() => expect(save).toBeEnabled());
+    await user.click(save);
+    await waitFor(() => expect(calls('rep.quote_update')).toHaveLength(2), { timeout: 5000 });
+    await screen.findByRole('alert');
+    await user.click(screen.getByRole('button', { name: `Plus ${TABLE.name}` }));
+    const submit = screen.getByRole('button', { name: 'Envoyer au bureau' });
+    await waitFor(() => expect(submit).toBeEnabled());
+    await user.click(submit);
+    await waitFor(() => expect(calls('rep.quote_submit')).toHaveLength(1), { timeout: 5000 });
+    const saves = calls('rep.quote_update').map((c) => c.input as Sent & { lines: { qty: number }[] });
+    expect(saves.map((s) => s.lines[0]!.qty)).toEqual([2, 2, 2, 3]);
+    expect(saves[2]!.clientEventId).toBe(saves[0]!.clientEventId);
+    expect(saves[3]!.expectedRevision).toBe('2'.repeat(64));
+    expect(calls('rep.quote_submit')[0]!.input).toMatchObject({ quoteId: QUOTE, expectedRevision: '3'.repeat(64) });
+    expect(screen.queryByText(/Ce brouillon a changé/)).toBeNull();
   }, 60_000);
 
   it('Mes clients: a quantity-only edit keeps the saved manual price on reopening', async () => {

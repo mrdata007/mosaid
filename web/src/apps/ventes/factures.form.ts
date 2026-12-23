@@ -294,6 +294,7 @@ const exemptionAction: FormAction<Invoice> = {
   labelKey: 'ventes:factureExemption.open',
   dialog: InvoiceExemptionDialog,
   needs: MANAGE,
+  requiresClean: true,
 };
 
 /** FW2 (MOS-UX-006): "Créer la livraison et confirmer", the follow-up of a delivery_required refusal (its own dialog: the store, then the PIN). */
@@ -612,7 +613,7 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
     if (r.status === 'posted' && r.lines.some((line) => line.vatRateBp === 0 && !line.vatExemptionArticle && !line.vatOutOfScope)) {
       exemption.push({ id: 'historicVatExemption', labelKey: 'ventes:factureExemption.historic', needs: ['ledger.setup'], dialog: HistoricInvoiceExemptionDialog });
     }
-    return [{ id: 'print', labelKey: k('gear.print'), pdf: 'invoice' }, ...(editableInvoice(r) ? [a('fiscal', {labelKey:'compta:money.fiscal.operation',needs:MANAGE,dialog:SaleFiscalDialog})] : []), ...exemption, ...release, ...copy, ...remove, shareRecord<Invoice>()];
+    return [{ id: 'print', labelKey: k('gear.print'), pdf: 'invoice' }, ...(editableInvoice(r) ? [a('fiscal', {labelKey:'compta:money.fiscal.operation',needs:MANAGE,requiresClean:true,dialog:SaleFiscalDialog})] : []), ...exemption, ...release, ...copy, ...remove, shareRecord<Invoice>()];
   },
   smartButtons: invoiceSmartButtons,
   left: [
