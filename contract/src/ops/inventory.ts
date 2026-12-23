@@ -139,6 +139,8 @@ export const itemsGet = defineOp({
     costCentimes: z.number().int().nullable().optional(),
     category: z.string().nullable().optional(),
     itemType: z.enum(['stockable', 'service', 'consumable']).nullable().optional(),
+    /** 1606: true when some stock does not fit tracksBatches (no batch on an item that tracks them, or the reverse); left out otherwise. */
+    batchMismatch: z.boolean().optional(),
     movesIn: z.number().int().nullable(),
     movesOut: z.number().int().nullable(),
     qtySold: Decimal.nullable(),
