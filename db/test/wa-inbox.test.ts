@@ -83,6 +83,8 @@ const status = (id: string | null, pid: string | null, s: string, error: string 
   asRole('app_auth', (q) => q<{ r: boolean }>('SELECT auth.wa_status($1, $2, $3, $4) AS r', [id, pid, s, error])).then((r) => r[0]!.r);
 const statusOf = async (id: string) => (await t.db.query<{ status: string; error_code: string | null }>('SELECT status, error_code FROM staff.wa_messages WHERE id = $1', [id]))[0]!;
 const markRead = (c: string, upTo: string) => asRole('app_staff', (q) => q('SELECT staff.wa_mark_read($1, $2, $3::timestamptz)', [expl, c, upTo]));
+/** Everything so far: the function never goes past the database clock (a Date of ours would be cut to the millisecond). */
+const ALL = '2099-01-01T00:00:00Z';
 const unread = () => asRole('app_staff', (q) => q<{ n: number }>('SELECT staff.wa_unread($1) AS n', [expl])).then((r) => r[0]!.n);
 interface Thread {
   id: string;
@@ -205,7 +207,7 @@ describe('receiving', () => {
   it('what was unread before a merge is still unread after it', async () => {
     const [p, u] = [phone(), uid()];
     const a = await receive({ phone: p });
-    await markRead(a.conversation_id, new Date().toISOString());
+    await markRead(a.conversation_id, ALL);
     await receive({ uid: u });
     const c = await receive({ phone: p, uid: u });
     expect((await thread(c.conversation_id)).unread).toBeGreaterThanOrEqual(2);
@@ -215,8 +217,8 @@ describe('receiving', () => {
     const [p1, p2, u1, u2] = [phone(), phone(), uid(), uid()];
     const c = (await receive({ phone: p1, uid: u1 })).conversation_id;
     const other = (await receive({ phone: p2, body: 'ancien fil' })).conversation_id;
-    await markRead(c, new Date().toISOString());
-    await markRead(other, new Date().toISOString());
+    await markRead(c, ALL);
+    await markRead(other, ALL);
     const links = await t.db.query('SELECT * FROM public.whatsapp_sender_links ORDER BY phone_e164');
     const change = (id: string, ...a: (string | null)[]) =>
       asRole('app_auth', (q) => q<{ r: boolean }>('SELECT auth.wa_identity_changed($1, $2, $3, $4, $5, now()) AS r', [id, ...a])).then((r) => r[0]!.r);
@@ -368,7 +370,7 @@ describe('receiving', () => {
   it('a reaction is stored, and alerts nobody, moves nothing', async () => {
     const p = phone();
     const a = await receive({ phone: p, at: '2026-12-01T10:00:00Z' });
-    await markRead(a.conversation_id, new Date().toISOString());
+    await markRead(a.conversation_id, ALL);
     const before = await conv(a.conversation_id);
     const r = await receive({ phone: p, kind: 'reaction', body: '👍' });
     expect(r).toMatchObject({ outcome: 'new', alert: false, bot_allowed: false });
@@ -659,7 +661,7 @@ describe('reading and deleting', () => {
       return r!.row;
     };
     const c = (await receive({ phone: p })).conversation_id;
-    await markRead(c, new Date().toISOString());
+    await markRead(c, ALL);
     await receive({ phone: p, kind: 'reaction', body: '👍' });
     expect(await same(c)).toBe(false);
     await receive({ uid: u });
@@ -689,7 +691,7 @@ describe('reading and deleting', () => {
     expect(two.older).toBe(false);
     expect(new Set([...one.messages, ...two.messages].map((m) => m.id)).size).toBe(71);
     await markRead(c, one.messages.at(-1)!.createdAt);
-    await markRead(c, new Date().toISOString());
+    await markRead(c, ALL);
     expect((await list('unread')).rows.some((r) => r.id === c)).toBe(false);
   });
 
