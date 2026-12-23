@@ -191,7 +191,7 @@ test.describe('win path', () => {
     await page.getByRole('button', { name: 'Demander la vérification' }).click();
     await expect(page.getByText('En attente du Vérificateur')).toBeVisible();
     mp.approveBid(id);
-    await page.getByRole('button', { name: 'Go', exact: true }).click();
+    await page.getByRole('button', { name: "Répondre à l'appel d'offres", exact: true }).click();
     await page.getByRole('dialog', { name: "Répondre à cet appel d'offres ?" }).getByRole('button', { name: 'Confirmer' }).click();
     const gate = page.getByRole('list', { name: 'Prêt à déposer ?' });
     await expect(gate.getByText('Décision « Go » prise')).toBeVisible();
@@ -260,7 +260,7 @@ test.describe('role run', () => {
     const seen = await marches(page, { role: 'ventes' });
     await page.goto(`/a/marches/appels-offres/${tenderId(3)}`);
     await expect(page.getByRole('button', { name: 'Demander la vérification' })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Go', exact: true })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: "Répondre à l'appel d'offres", exact: true })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Marquer comme déposé' })).toHaveCount(0);
     await page.getByRole('tab', { name: 'Bordereau des prix' }).click();
     await expect(page.getByRole('table', { name: 'Bordereau des prix' })).toBeVisible();

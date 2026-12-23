@@ -453,7 +453,7 @@ describe('form: actions', () => {
       await user.click(screen.getByRole('menuitem', { name: 'Annuler' }));
       const dialog = await screen.findByRole('dialog', { name: 'Annuler le devis' });
       expect(calls('quotes.cancel')).toHaveLength(0);
-      await user.click(within(dialog).getByRole('button', { name: 'Confirmer' }));
+      await user.click(within(dialog).getByRole('button', { name: 'Annuler le devis' }));
       await waitFor(() => expect(calls('quotes.cancel')).toHaveLength(1));
       expect(server.cancelled.has(QUOTE.id)).toBe(true);
       expect(calls('quotes.refuse')).toHaveLength(0);
@@ -618,7 +618,7 @@ describe('form: "Marquer comme refusé" (W10c-6) and permissions', () => {
       const dialog = await screen.findByRole('dialog', { name: 'Supprimer le brouillon ?' });
       expect(dialog).toHaveTextContent(QUOTE.customerName);
       expect(calls('quotes.cancel')).toHaveLength(0);
-      await user.click(within(dialog).getByRole('button', { name: confirm ? 'Supprimer' : 'Annuler' }));
+      await user.click(within(dialog).getByRole('button', { name: confirm ? 'Supprimer' : 'Retour' }));
     }
     await waitFor(() => expect(server.quotes.get(QUOTE.id)?.status).toBe('cancelled'));
     expect(calls('quotes.cancel').map(c => c.input)).toEqual([{ quoteId: QUOTE.id, draftOnly: true }]);

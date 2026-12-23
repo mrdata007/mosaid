@@ -12,6 +12,7 @@ import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useApiClient, useOp } from '../../api/query';
 import { Money } from '../../i18n/Money';
+import type { Status } from '../../mosaid/Shape';
 import { useLabel } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
 import type { FieldDef, FormAction, FormDef } from '../../views/form/types';
@@ -28,6 +29,7 @@ import { mk, mt, Refusal, Row, useWrite } from './ui';
 type DRow = RowOf<typeof decomptesList>;
 const NO_ID = '00000000-0000-4000-8000-000000000000';
 const STATUS_TONE: Record<Decompte['status'], BadgeTone> = { brouillon: 'neutral', propose: 'info', approuve: 'primary', facture: 'success' };
+const STATUS_SHAPE: Record<Decompte['status'], Status> = { brouillon: 'draft', propose: 'warn', approuve: 'ok', facture: 'ok' };
 const decStatusKey = (s: string) => mk(`decompteStatus.${s}`);
 
 // ---- list --------------------------------------------------------------------------------------------------
@@ -52,7 +54,7 @@ export const DECOMPTES_LIST = defineList({
     { id: 'netPeriod', labelKey: mk('dec.netPeriod'), widget: 'money', value: (r: DRow) => r.netPeriodCentimes, width: 150, grow: true },
     { id: 'buyerNet', labelKey: mk('dec.buyerNet'), widget: 'money', value: (r: DRow) => r.buyerNetCumCentimes, width: 150, optional: 'show' },
     { id: 'check', labelKey: mk('dec.check'), widget: 'text', value: (r: DRow) => mt(`checkState.${r.checkState}`), width: 160, optional: 'hide' },
-    { id: 'status', labelKey: mk('dec.status'), widget: 'badge', value: (r: DRow) => r.status, badge: (r: DRow) => ({ tone: STATUS_TONE[r.status], s: 'info', labelKey: decStatusKey(r.status) }), width: 120 },
+    { id: 'status', labelKey: mk('dec.status'), widget: 'badge', value: (r: DRow) => r.status, badge: (r: DRow) => ({ tone: STATUS_TONE[r.status], s: STATUS_SHAPE[r.status], labelKey: decStatusKey(r.status) }), width: 120 },
   ] as ColumnDef<DRow>[],
   search: {
     filters: [

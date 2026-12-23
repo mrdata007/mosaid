@@ -306,7 +306,7 @@ function OwnerForm({ s }: { s: AiSettings }) {
           title={t('general.aiSwitch.offTitle')}
           onClose={() => setConfirmOff(false)}
           buttons={[
-            { label: t('general.aiSwitch.turnOff'), primary: true, destructive: true, disabled: busy, onClick: turnOff },
+            { label: t('general.aiSwitch.turnOff'), destructive: true, disabled: busy, onClick: turnOff },
             { label: t('general.aiSwitch.back'), onClick: () => setConfirmOff(false) },
           ]}
         >

@@ -586,7 +586,7 @@ describe('screens', () => {
     await user.click(screen.getAllByRole('button', { name: /^Supprimer la règle/ })[0]!);
     const confirm = await screen.findByRole('dialog');
     expect(calls('price_list_rules.delete')).toHaveLength(0);
-    await user.click(within(confirm).getByRole('button', { name: 'Annuler' }));
+    await user.click(within(confirm).getByRole('button', { name: 'Retour' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     expect(calls('price_list_rules.delete')).toHaveLength(0);
     await user.click(screen.getAllByRole('button', { name: /^Supprimer la règle/ })[0]!);

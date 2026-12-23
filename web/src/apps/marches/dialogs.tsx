@@ -133,7 +133,7 @@ export function LostDialog({ rec, onClose }: { rec: Tender; onClose: () => void 
       title={label(mk('lost.title'))}
       onClose={onClose}
       buttons={[
-        { label: label(mk('actions.lost')), primary: true, onClick: submit, disabled: w.busy },
+        { label: label(mk('actions.lost')), destructive: true, onClick: submit, disabled: w.busy },
         { label: label('views:dialog.cancel'), onClick: onClose },
       ]}
     >

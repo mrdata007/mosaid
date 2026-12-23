@@ -183,7 +183,7 @@ export const ROLE_FORM: FormDef<RoleRec, RoleDraft> = {
   gear(r) {
     if (!r || !r.editable) return [];
     const archive: FormAction<RoleRec> = r.active
-      ? { id: 'archive', labelKey: k('actions.archive'), needs: MANAGE, confirm: { titleKey: k('actions.archiveTitle'), bodyKey: k('actions.archiveBody'), values: (x) => ({ name: roleLabel(x.name) }) }, run: (c, x) => c.callOp(rolesSetActive, { roleId: x.id, active: false }), errorKeys: { role_in_use: k('errors.inUse') } }
+      ? { id: 'archive', labelKey: k('actions.archive'), needs: MANAGE, destructive: true, confirm: { titleKey: k('actions.archiveTitle'), bodyKey: k('actions.archiveBody'), values: (x) => ({ name: roleLabel(x.name) }) }, run: (c, x) => c.callOp(rolesSetActive, { roleId: x.id, active: false }), errorKeys: { role_in_use: k('errors.inUse') } }
       : { id: 'unarchive', labelKey: k('actions.unarchive'), needs: MANAGE, run: (c, x) => c.callOp(rolesSetActive, { roleId: x.id, active: true }) };
     return [archive];
   },

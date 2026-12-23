@@ -605,7 +605,7 @@ function RefuseDialog({ rec, onClose }: { rec: SiteRequest; onClose: () => void 
       title={label(ck('refuse.title'))}
       onClose={onClose}
       buttons={[
-        { label: label(ck('request.actions.refuse')), primary: true, onClick: submit, disabled: w.busy },
+        { label: label(ck('request.actions.refuse')), destructive: true, onClick: submit, disabled: w.busy },
         { label: label('views:dialog.cancel'), onClick: onClose },
       ]}
     >

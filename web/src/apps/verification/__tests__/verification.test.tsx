@@ -756,9 +756,9 @@ describe('L2 selection', () => {
     const confirm = screen.getByRole('dialog');
     expect(confirm).toHaveTextContent('Fiche client');
     expect(confirm).toHaveTextContent('Fiche fournisseur');
-    expect(within(confirm).getByRole('button', { name: 'Confirmer' })).toBeDisabled();
+    expect(within(confirm).getByRole('button', { name: 'Refuser la sélection' })).toBeDisabled();
     await user.type(within(confirm).getByRole('textbox'), 'Corriger les fiches');
-    await user.click(within(confirm).getByRole('button', { name: 'Confirmer' }));
+    await user.click(within(confirm).getByRole('button', { name: 'Refuser la sélection' }));
     expect(await screen.findByText('103 refusées')).toBeVisible();
     expect(calls('checks.decide_many')).toHaveLength(2);
   });

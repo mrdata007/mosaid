@@ -77,7 +77,7 @@ test('delivery: Créer une facture from a posted note; Remise Annuler', async ()
     await o.getByRole('button', { name: 'Enregistrer', exact: true }).click();
     await expect(o).toHaveURL(/remises\/[0-9a-f-]{36}$/, { timeout: 20_000 });
     await o.getByRole('button', { name: 'Annuler la remise' }).click();
-    await o.getByRole('dialog').locator('footer .o-btn--primary').click();
+    await o.getByRole('dialog').locator('footer [data-destructive]').click();
     await pinIfAsked(o, 1500);
     await expect(status(o)).toContainText('Annulée', { timeout: 15_000 });
     const st = (await sql<{ s: string }>(`select status s from payments where id=(select id from payments order by created_at desc limit 1)`))[0]!.s;

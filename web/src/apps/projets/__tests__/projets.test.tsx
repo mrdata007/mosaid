@@ -529,7 +529,7 @@ describe('task actions', () => {
       expect(dialog.getByText(/Découpe des panneaux/)).toBeVisible();
       return dialog;
     };
-    await user.click((await choose('Archiver')).getByRole('button', { name: 'Annuler' }));
+    await user.click((await choose('Archiver')).getByRole('button', { name: 'Retour' }));
     expect(calls('tasks.archive')).toHaveLength(0);
     await user.click((await choose('Archiver')).getByRole('button', { name: 'Archiver' }));
     await screen.findByText(/Tâche archivée/);
@@ -768,6 +768,12 @@ describe('G12: Projet empty screens say why', () => {
     expect(screen.queryByText('Aucun enregistrement trouvé')).toBeNull();
     await user.click(screen.getByRole('button', { name: 'Tout afficher' }));
     expect(await screen.findByText('Prise de mesures')).toBeInTheDocument();
+    expect(screen.queryByText(/Filtre actif/)).toBeNull();
+  });
+
+  it('Toutes les tâches of a new company: its default filter is not to blame', async () => {
+    renderAt('/a/projet/taches', { server: { empty: true } });
+    expect(await screen.findByText("Aucune tâche pour l'instant.")).toBeInTheDocument();
     expect(screen.queryByText(/Filtre actif/)).toBeNull();
   });
 

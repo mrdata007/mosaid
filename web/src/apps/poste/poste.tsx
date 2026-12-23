@@ -1,7 +1,9 @@
 // Poste de travail (plan 4 Block B; Mosaid only, no Odoo reference): the worker's screen on the shared shop phone,
 // phone width first, in the app's look (o-btn, tokens). Ali's rule: workers may not read well, so the screen is
 // simple: faces, photos, big buttons with an icon AND a short word, few choices per screen.
-//   1. Qui êtes-vous ?  the faces (employees.faces); a tap = me (?w=<id>).
+//   1. Qui êtes-vous ?  the faces (employees.faces); a tap = me (?w=<id>). Only on the shared shop phone: on a personal
+//                       login the server says which face is mine (isSelf) and my own work opens at once. The chef
+//                       (production.manage) may still change person, to record for somebody else.
 //   2. Mon travail      my steps now (Pause / Terminé), the next job (Commencer), every open run (?run=<id>).
 //   3. A run            its steps in order: À faire / En cours (+ who) / Terminée; Commencer, Reprendre, Pause,
 //                       Terminé for me; Matière utilisée (?m=1).
@@ -15,14 +17,16 @@
 import { employeesFaces, itemsList, shopfloorBoard, stepsDone, stepsRecord, unitsList, usagesPropose, type OpOutput } from '@erp/contract';
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
-import { useSearchParams } from 'react-router';
+import { useNavigate, useSearchParams } from 'react-router';
 import { useApiClient, useOp } from '../../api/query';
+import { useSession } from '../../auth/session';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
-import { useLabel } from '../../shell/context';
+import { useLabel, usePermissions } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
 import { SearchIcon } from '../../views/icons';
 import { ChevronIcon } from '../../views/icons-shell';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
+import { useOpenable } from '../links';
 import { photoUrl } from '../ventes/produits.values';
 import { forget, forgetPrefix, withEvent } from './events';
 import { BackIcon, BoxIcon, DoneIcon, EraseIcon, PauseIcon, PlayIcon, ResumeIcon, ReturnIcon, SwapPersonIcon } from './icons';
@@ -161,6 +165,8 @@ function OnStep({ ids, faces }: { ids: string[]; faces: ReadonlyMap<string, Face
 
 function WhoPicker({ faces, onPick }: { faces: Face[]; onPick: (id: string) => void }) {
   const { t } = useTranslation('poste');
+  const navigate = useNavigate();
+  const canAdd = useOpenable()('/a/employes/nouveau') !== null;
   const sorted = [...faces].sort((a, b) => a.displayName.localeCompare(b.displayName, 'fr'));
   return (
     <section className="o-ps-who" aria-labelledby="o-ps-who-title">
@@ -169,7 +175,7 @@ function WhoPicker({ faces, onPick }: { faces: Face[]; onPick: (id: string) => v
       </h2>
       <p className="o-ps-muted">{t('who.help')}</p>
       {sorted.length === 0 ? (
-        <Empty title={t('who.empty')} help={t('who.emptyHelp')} />
+        canAdd ? <Empty title={t('who.empty')} help={t('who.emptyAdd')} action={{ label: t('who.add'), onClick: () => navigate('/a/employes/nouveau') }} /> : <Empty title={t('who.empty')} help={t('who.emptyHelp')} />
       ) : (
         <ul className="o-ps-faces" aria-label={t('who.grid')}>
           {sorted.map((f) => (
@@ -531,7 +537,14 @@ export function PostePage() {
   const sending = useRef(false);
   const facesQ = useOp(employeesFaces, {});
   const wanted = params.get('w');
-  const me = (facesQ.data ?? []).find((f) => f.id === wanted) ?? null;
+  const { shared } = useSession();
+  const chef = usePermissions().has('production.manage');
+  const faceList = facesQ.data ?? [];
+  // my own face, on my own login (never on the shared phone, where anybody may stand)
+  const self = shared ? null : (faceList.find((f) => f.isSelf) ?? null);
+  const asked = faceList.find((f) => f.id === wanted) ?? null;
+  const picking = chef && params.get('who') === '1';
+  const me = self === null ? asked : picking ? null : chef && asked ? asked : self;
   const board = useOp(shopfloorBoard, {}, { enabled: me !== null });
   const runId = params.get('run');
   const material = params.get('m') === '1';
@@ -545,7 +558,7 @@ export function PostePage() {
     setNote(opts.note ?? null);
   };
 
-  useIdle(wanted !== null, () => go({}, { replace: true }));
+  useIdle(me !== null && me !== self, () => go({}, { replace: true }));
 
   const tap = async (what: Tap, run: BoardRun, step: BoardStep) => {
     if (sending.current || !me) return;
@@ -628,9 +641,11 @@ export function PostePage() {
         <header className="o-ps-me">
           <FaceImg face={me} size="md" />
           <span className="o-ps-me__name">{me.displayName}</span>
-          <Big tone="secondary" icon={<SwapPersonIcon />} onClick={() => go({})}>
-            {t('who.change')}
-          </Big>
+          {(self === null || chef) && (
+            <Big tone="secondary" icon={<SwapPersonIcon />} onClick={() => (self ? setParams({ who: '1' }) : go({}))}>
+              {t('who.change')}
+            </Big>
+          )}
         </header>
         <NoteLine note={note} />
         {inner}

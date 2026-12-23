@@ -190,7 +190,7 @@ export function CreditNoteDialog({ rec, onClose }: { rec: Invoice; onClose: () =
     nothingLeft || (refusal && refusal !== 'network' && !editable)
       ? [{ label: label(k('close')), primary: true, onClick: onClose }]
       : [
-          { label: label(refusal === 'network' ? k('retry') : k('reverse')), primary: true, disabled: busy, onClick: () => void reverse() },
+          { label: label(refusal === 'network' ? k('retry') : k('reverse')), destructive: true, disabled: busy, onClick: () => void reverse() },
           { label: label(k('reverseAndInvoice')), stub: true, onClick: () => undefined },
           { label: label(k('ignore')), onClick: onClose },
         ];

@@ -128,9 +128,10 @@ const readOnly = (id: string, get: (p: Person) => string | null): F => ({ id, la
 /** The header buttons of a person, by what the caller may do and the person's state. */
 export function personActions(p: Person | null): FormAction<Person>[] {
   if (!p || !p.manageable || !p.active) return [];
-  const out: FormAction<Person>[] = [{ id: 'enrol', labelKey: k('actions.enrol'), needs: MANAGE, dialog: EnrolDialog, primary: !p.isShopAccount && !p.hasPin && !canIssueCredentials(p) }];
+  const out: FormAction<Person>[] = [{ id: 'enrol', labelKey: k(p.isShopAccount ? 'actions.enrolShop' : 'actions.enrol'), needs: MANAGE, dialog: EnrolDialog, primary: !p.isShopAccount && !p.hasPin && (!canIssueCredentials(p) || accessState(p) === null) }];
+  // the phone is the easy way in (a QR code, then only a PIN) and comes first: the sheet asks for an e-mail address.
   // 0193: an access sheet (identifier + one-time password), never for an owner or a shop account
-  if (canIssueCredentials(p)) out.push({ id: 'credentials', labelKey: k('actions.credentials'), needs: MANAGE, dialog: AccessSheetDialog, primary: !p.hasPin && accessState(p) === null });
+  if (canIssueCredentials(p)) out.push({ id: 'credentials', labelKey: k('actions.credentials'), needs: MANAGE, dialog: AccessSheetDialog });
   if (!p.isShopAccount) {
     // 0156: a worker's timed lock ends by itself; "Débloquer maintenant" ends it early, the PIN is kept.
     if (p.locked && p.lockMinutesLeft !== null)
@@ -206,7 +207,7 @@ export const USER_FORM: FormDef<Person, PersonDraft> = {
     return [
       ...edits,
       p.active
-        ? { id: 'archive', readOnlyAllowed: true, labelKey: k('actions.archive'), needs: MANAGE, confirm: { titleKey: k('actions.archiveTitle'), bodyKey: k('actions.archiveBody'), values: (x) => ({ name: x.displayName }) }, run: (c, x) => c.callOp(peopleSetActive, { userId: x.userId, active: false }), errorKeys: { last_owner: k('errors.lastOwner'), owner_transfer_pending: k('errors.ownerTransferPending') } }
+        ? { id: 'archive', readOnlyAllowed: true, labelKey: k('actions.archive'), needs: MANAGE, destructive: true, confirm: { titleKey: k('actions.archiveTitle'), bodyKey: k('actions.archiveBody'), values: (x) => ({ name: x.displayName }) }, run: (c, x) => c.callOp(peopleSetActive, { userId: x.userId, active: false }), errorKeys: { last_owner: k('errors.lastOwner'), owner_transfer_pending: k('errors.ownerTransferPending') } }
         : { id: 'unarchive', labelKey: k('actions.unarchive'), needs: MANAGE, run: (c, x) => c.callOp(peopleSetActive, { userId: x.userId, active: true }) },
     ];
   },

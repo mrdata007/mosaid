@@ -157,7 +157,7 @@ test('Créer une facture from the order; Verrouiller; bill totals', async () => 
   rec('achats', 'Créer une facture', bill.totalCentimes === 120000 && bill.vatCentimes === 20000 ? '✅' : '❌', `bill TTC ${fmt(bill.totalCentimes)} VAT ${fmt(bill.vatCentimes)} (10 x 120,00 TTC incl. 20 %, as the order)`);
   await owner.goto(`/a/achats/demandes/${poId}`);
   await owner.getByRole('button', { name: 'Verrouiller' }).click();
-  await owner.getByRole('dialog').locator('footer .o-btn--primary').click();
+  await owner.getByRole('dialog').locator('footer [data-destructive]').click();
   await pinIfAsked(owner, 1500);
   await expect(status(owner)).toContainText('Verrouillé', { timeout: 15_000 });
   rec('achats', 'Verrouiller', '✅', 'state Verrouillé');

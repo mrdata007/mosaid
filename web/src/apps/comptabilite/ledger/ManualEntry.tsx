@@ -149,7 +149,7 @@ export function ManualEntry({ start, range }: { start: string | null; range: Ran
       {blocker.state === 'blocked' && <Dialog title={label(k('leave'))} onClose={blocker.reset}
         buttons={[
           { label: label(k('stay')), primary: true, onClick: blocker.reset },
-          { label: label(k('discard')), disabled: cmd.busy, onClick: blocker.proceed },
+          { label: label(k('discard')), destructive: true, disabled: cmd.busy, onClick: blocker.proceed },
         ]}><p>{label(k('unsaved'))}</p></Dialog>}
     </section>
   );

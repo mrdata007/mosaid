@@ -300,7 +300,7 @@ describe('chatter: delete a note and move an activity (S5)', () => {
     await user.click(buttons[0]!);
     const dialog = await screen.findByRole('dialog', { name: 'Supprimer cette note ?' });
     // Annuler: nothing sent
-    await user.click(within(dialog).getByRole('button', { name: 'Annuler' }));
+    await user.click(within(dialog).getByRole('button', { name: 'Retour' }));
     expect(calls('notes.delete')).toHaveLength(0);
     await user.click(screen.getByRole('button', { name: 'Supprimer' }));
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Supprimer' }));

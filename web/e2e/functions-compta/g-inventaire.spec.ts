@@ -67,7 +67,7 @@ test('Réception: Nouveau, Enregistrer, Valider -> Fait, stock in; Retourner au 
   await (await ab.count() ? ab : owner.getByRole('menuitem', { name: /Annuler/ })).first().click();
   const d2 = owner.getByRole('dialog');
   await d2.locator('textarea, input').first().fill('Erreur de saisie test');
-  await d2.locator('footer .o-btn--primary').click();
+  await d2.locator('footer [data-destructive]').click();
   await pinIfAsked(owner, 1500);
   await expect(status(owner)).toContainText('Annulé', { timeout: 20_000 });
   const q3 = await qtyAt(wood, STATE.warehouse);

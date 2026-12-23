@@ -28,7 +28,7 @@ export function RowActions({ name, actions }: { name: string; actions: RowAction
       {asking && (
         <Dialog title={asking.label} onClose={() => setAsking(null)} buttons={[
           { label: label('views:dialog.cancel' as LabelKey), onClick: () => setAsking(null) },
-          { label: asking.label, primary: true, destructive: true, onClick: () => { setAsking(null); asking.onSelect(); } },
+          { label: asking.label, destructive: true, onClick: () => { setAsking(null); asking.onSelect(); } },
         ]}>
           <p>{asking.description}</p>
         </Dialog>
