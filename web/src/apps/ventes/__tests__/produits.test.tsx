@@ -1,6 +1,6 @@
 // V6: Ventes › Produits — kanban / list (stock.items; Coût only with costs.view), Variantes (same rows), and
 // the product form (items.list + stock.items by code; items.save with only the changed keys; Archiver).
-import { mePermissions, itemsList, itemsSave, unitsList } from '@erp/contract';
+import { itemsGet, mePermissions, itemsList, itemsSave, unitsList } from '@erp/contract';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -406,6 +406,25 @@ describe('Product form (V-11)', () => {
       expect(await screen.findByRole('alert')).toHaveTextContent(reason);
       expect(calls('items.save')).toHaveLength(1);
       expect(server.saves).toEqual([]);
+    } finally {
+      await setLanguage('fr');
+    }
+  });
+
+  it.each([
+    ['fr', frVentes, frViews, 'Une partie du stock ne suit pas ce réglage : changez-le pour pouvoir sortir cette partie.'],
+    ['ar', arVentes, arViews, 'جزء من المخزون لا يوافق هذا الإعداد: غيّره لتتمكن من إخراج هذا الجزء.'],
+  ] as const)('stock that does not fit the batch setting (1606, %s): the box is open, says why, and is saved', async (lang, ventes, views, reason) => {
+    await setLanguage(lang);
+    try {
+      const got = productsServer().products[0]!;
+      const mismatch = fixture(itemsGet, () => ({ ...got, batchMismatch: true, movesIn: null, movesOut: null, qtySold: null }));
+      const { user, server } = renderAt(`/a/ventes/produits/${FIRST.id}`, FULL, undefined, [mismatch]);
+      await user.click(await screen.findByRole('tab', { name: ventes.produitForm.tabs.inventory }));
+      expect(screen.getByText(reason)).toBeInTheDocument();
+      await user.click(screen.getByRole('checkbox', { name: ventes.produitForm.fields.tracksBatches }));
+      await user.click(screen.getByRole('button', { name: views.form.save }));
+      await waitFor(() => expect(server.saves).toEqual([{ id: FIRST.id, tracksBatches: !got.tracksBatches }]));
     } finally {
       await setLanguage('fr');
     }

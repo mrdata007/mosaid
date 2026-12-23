@@ -917,6 +917,7 @@
     "minHelp": "Si vide : pas de minimum (Réassort).",
     "tracks": "Suivi par lot",
     "tracksHelp": "Modifiable seulement quand l’article n’a plus de stock nulle part.",
+    "mismatch": "Une partie du stock ne suit pas ce réglage : changez-le pour pouvoir sortir cette partie.",
     "save": "Enregistrer",
     "back": "Annuler",
     "saved": "Réglages de stock enregistrés",
