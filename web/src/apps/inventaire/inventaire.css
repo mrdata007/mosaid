@@ -649,24 +649,3 @@ html[data-customer] .o-count .o-count__row > td:last-child > .o-btn {
     .o-stock-recent header > .o-btn { min-block-size: var(--opcard-hit); }
   }
 }
-
-/* Goods papers on a phone: one card per product (views/form/form.css). The name is the title, "how many" is the big
-   figure beside its unit, a box this line does not use (no lot) is not drawn. */
-@media (width < 48em) {
-  [data-customer] :is([data-form^="inventaire."], [data-form="achats.receipt.form"]) .o-lines__row:where(:not(.mo-tstack *)) {
-    > td { order: 1; }
-    > td:is([data-col="product"], [data-col="qty"], [data-col="qtyDone"], [data-col="unit"]) { order: 0; }
-    > .o-lines__trash { order: 2; }
-    > td:is(:empty, :has(> :is(span, bdi):only-child:empty)) { display: none; }
-    > [data-col="product"] { font-weight: var(--o-font-weight-strong); font-size: var(--mo-text-base); }
-    > [data-col="product"]:not(:has(input))::before { display: none; }
-    > :is([data-col="qty"], [data-col="qtyDone"]) :is(bdi, .o-field__input) {
-      font-size: var(--mo-text-xl);
-      font-weight: 700;
-      font-variant-numeric: tabular-nums;
-    }
-  }
-}
-
-/* a goods line: the product name sits level with its quantities */
-[data-form^="inventaire."] .o-lines__table td[data-wrap] { vertical-align: middle; }
