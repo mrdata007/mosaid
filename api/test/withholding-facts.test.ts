@@ -80,9 +80,11 @@ it('gives the advice of a confirmed bill, and corrects its nature', async () => 
   });
   const ask = { direction: 'out', documentId: id, paidOn: day };
   expect(await read('fiscal.withholding_advice', ask)).toEqual({
-    grossCentimes: 600000, withheldCentimes: 100000, netCentimes: 500000, reason: 'works', certificateValid: false, required: false,
+    grossCentimes: 600000, withheldCentimes: 100000, netCentimes: 500000, reason: 'works', certificateValid: false, presumed: false, required: false,
   });
   expect(await read('fiscal.withholding_advice', { ...ask, grossCentimes: 300000 })).toMatchObject({ withheldCentimes: 50000, netCentimes: 250000 });
+  expect(await read('fiscal.withholding_advice', { ...ask, amountCentimes: 250000 })).toMatchObject({ grossCentimes: 300000, netCentimes: 250000 });
+  expect((await op('owner', 'fiscal.withholding_advice', { ...ask, amountCentimes: 250000, grossCentimes: 300000 })).body.code).toBe('invalid_event');
   // Another company learns nothing; the wrong direction's right is not enough.
   expect((await op('owner', 'fiscal.withholding_advice', ask, other)).body.data).toBeNull();
   expect((await op('chef_chantier', 'fiscal.withholding_advice', ask)).status).toBe(403);
@@ -118,5 +120,5 @@ it('gives the fiscal facts only when asked, so that an older page keeps its answ
   expect(await read('customers.get', { customerId: c.p.customer })).not.toHaveProperty('fiscal');
   expect((await read('customers.get', { customerId: c.p.customer, withFiscal: true })).fiscal).toMatchObject({ kind: 'PRIVATE_ASSUJETTI', turnoverCentimes: null });
   expect(await read('suppliers.get', { supplierId: c.p.supplier })).not.toHaveProperty('vatWithholding');
-  expect((await read('suppliers.get', { supplierId: c.p.supplier, withFiscal: true })).vatWithholding).toEqual({ worksBp: 10000, servicesBp: 0 }); // the draft of the first test
+  expect((await read('suppliers.get', { supplierId: c.p.supplier, withFiscal: true })).vatWithholding).toEqual({ worksBp: 10000, servicesBp: 0, servicesPresumed: false }); // the draft of the first test
 });

@@ -43,8 +43,10 @@ export const fiscalPurchaseSet = defineOp({ name: 'fiscal.set_purchase_operation
 
 /**
  * payments.record (in) or supplier_payments.record (out). The VAT a payment of this document would withhold, by the function the
- * payment uses; null when nothing is withheld. grossCentimes: what is settled, withholding included (default: all that is owed).
- * paymentId: the advance to be applied (its own day counts). `required`: the books are on, the payment asks for it.
+ * payment uses; null when nothing is withheld. amountCentimes: the money that moves, the answer says what part of the document it
+ * settles. grossCentimes: that part, typed by the person. Never both (invalid_event); neither: all that is owed.
+ * paymentId: the advance to be applied (its own day counts). `presumed`: the supplier is only recorded as a person, it applies if he
+ * has no company. `required`: the books are on, the payment asks for it (never when presumed).
  */
 export const fiscalWithholdingAdvice = defineOp({
   name: 'fiscal.withholding_advice',
@@ -52,6 +54,7 @@ export const fiscalWithholdingAdvice = defineOp({
     direction: z.enum(['in', 'out']),
     documentId: Id,
     paidOn: IsoDate,
+    amountCentimes: z.number().int().positive().max(1_000_000_000_000).optional(),
     grossCentimes: z.number().int().positive().max(1_000_000_000_000).optional(),
     paymentId: Id.optional(),
   }),
@@ -61,6 +64,7 @@ export const fiscalWithholdingAdvice = defineOp({
     netCentimes: z.number().int(),
     reason: z.enum(['works', 'service_public', 'service_person', 'service_large']),
     certificateValid: z.boolean(),
+    presumed: z.boolean(),
     required: z.boolean(),
   }).nullable(),
 });

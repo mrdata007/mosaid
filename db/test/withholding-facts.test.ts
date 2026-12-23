@@ -27,6 +27,8 @@ async function company(live = false) {
   return c;
 }
 const person = (c: InvoicingCo) => admin('UPDATE suppliers SET is_company=false WHERE id=$1', [c.p.supplier]);
+/** « Personne physique », chosen on his page. */
+const individual = (c: InvoicingCo) => owner(c, "SELECT app.set_cgi_party('supplier',$1,'INDIVIDUAL_SUPPLIER',true,NULL,NULL)", [c.p.supplier]);
 const otherSupplier = async (c: InvoicingCo) =>
   (await owner<{ id: string }>(c, "SELECT app.create_supplier('Autre','placeholder:web','{}') AS id"))[0]!.id;
 async function draft(c: InvoicingCo, gross = 600000, vat = 100000, supplier = c.p.supplier, issued = day) {
@@ -52,24 +54,78 @@ const pay = async (c: InvoicingCo, doc: string, net: number, fiscal: object = {}
   ]))[0]!.id;
 const evidence = async (payment: string) =>
   (await admin<{ f: Row }>('SELECT fiscal_evidence AS f FROM payment_allocations WHERE payment_id=$1', [payment]))[0]!.f;
-type Advice = { grossCentimes: number; withheldCentimes: number; netCentimes: number; reason: string; certificateValid: boolean; required: boolean };
+type Advice = { grossCentimes: number; withheldCentimes: number; netCentimes: number; reason: string; certificateValid: boolean; presumed: boolean; required: boolean };
 const advice = async (c: InvoicingCo, direction: 'in' | 'out', doc: string, gross: number | null = null, on = day, payment: string | null = null) =>
-  (await owner<{ v: Advice | null }>(c, 'SELECT app.withholding_advice($1,$2,$3,$4,$5) AS v', [direction, doc, on, gross, payment]))[0]!.v;
+  (await owner<{ v: Advice | null }>(c, 'SELECT app.withholding_advice($1,$2,$3,NULL,$4,$5) AS v', [direction, doc, on, gross, payment]))[0]!.v;
 
-it('a supplier recorded as a person is an individual supplier: 100 % of the VAT, 75 % with a certificate', async () => {
+it('a supplier only recorded as a person: advised, never asked for; a declared withholding is his (100 % of the VAT, 75 % with a certificate)', async () => {
   const c = await company(true);
   const doc = await bill(c, 'LISTED_SERVICE');
   expect(await advice(c, 'out', doc)).toBeNull();
   await person(c);
   expect(await advice(c, 'out', doc)).toEqual({
-    grossCentimes: 600000, withheldCentimes: 100000, netCentimes: 500000, reason: 'service_person', certificateValid: false, required: true,
+    grossCentimes: 600000, withheldCentimes: 100000, netCentimes: 500000, reason: 'service_person', certificateValid: false, presumed: true, required: false,
   });
-  await expect(pay(c, doc, 600000)).rejects.toThrow('net_settlement_mismatch');
+  // Paid whole without a word: recorded as a company's.
+  const whole = await evidence(await pay(c, await bill(c, 'LISTED_SERVICE'), 600000));
+  expect(whole).toMatchObject({ ras: 0, net: 600000, ras_due_bp: null, turnover_unknown: true });
+  expect(whole).not.toHaveProperty('without_withholding');
+  // Works are not presumed: the rule does not look at who he is.
+  expect(await advice(c, 'out', await bill(c, 'EQUIPMENT_WORKS'))).toMatchObject({ reason: 'works', presumed: false, required: true });
   await owner(c, "SELECT app.set_cgi_party('supplier',$1,'PRIVATE_ASSUJETTI',true,NULL,'2026-08-01')", [c.p.supplier]);
   expect(await advice(c, 'out', doc)).toMatchObject({ withheldCentimes: 75000, netCentimes: 525000, certificateValid: true });
   const paid = await evidence(await pay(c, doc, 525000, { gross_centimes: 600000, certificate_ref: 'RAS 1' }));
   expect(paid).toMatchObject({ ras: 75000, net: 525000, ras_due_bp: 7500, turnover_unknown: false, terms: { seller_kind: 'INDIVIDUAL_SUPPLIER' } });
   expect(await admin('SELECT cgi_kind FROM suppliers WHERE id=$1', [c.p.supplier])).toEqual([{ cgi_kind: 'PRIVATE_ASSUJETTI' }]);
+  // Chosen on his page: the rule itself.
+  await owner(c, "SELECT app.set_cgi_party('supplier',$1,'INDIVIDUAL_SUPPLIER',true,NULL,'2026-08-01')", [c.p.supplier]);
+  const chosen = await bill(c, 'LISTED_SERVICE');
+  expect(await advice(c, 'out', chosen)).toMatchObject({ presumed: false, required: true });
+  await expect(pay(c, chosen, 600000)).rejects.toThrow('net_settlement_mismatch');
+});
+
+it('a buyer outside VAT withholds nothing: an auto-entrepreneur company, a customer recorded as a person', async () => {
+  const c = await company();
+  await individual(c);
+  const doc = await bill(c, 'LISTED_SERVICE');
+  expect(await advice(c, 'out', doc)).toMatchObject({ withheldCentimes: 100000 });
+  await owner(c, 'SELECT app.company_set_legal_details($1)', [JSON.stringify({ legal_form: 'Auto-entrepreneur' })]);
+  expect(await advice(c, 'out', doc)).toBeNull();
+  // A kind chosen on purpose wins over the legal form.
+  await owner(c, "SELECT app.set_cgi_party('company',$1,'LARGE_CORP_ASSUJETTI',true,NULL,NULL)", [c.co.companyId]);
+  expect(await advice(c, 'out', doc)).toMatchObject({ withheldCentimes: 100000 });
+  await owner(c, "SELECT app.set_cgi_party('company',$1,'OTHER',true,NULL,NULL)", [c.co.companyId]);
+  expect(await advice(c, 'out', doc)).toBeNull();
+
+  const seller = await company();
+  const sale = await createInvoice(db, seller.as('owner'), seller.p.customer, [serviceLine(500000, 'Conseil', { vat_rate_bp: 2000 })], day);
+  await owner(seller, "SELECT app.set_cgi_operation('in',$1,'LISTED_SERVICE')", [sale]);
+  await approveInvoiceText(db, seller, sale);
+  await postInvoice(db, seller.as('owner'), sale);
+  await owner(seller, 'SELECT app.company_set_legal_details($1)', [JSON.stringify({ legal_form: 'Entreprise individuelle' })]);
+  await admin('UPDATE customers SET is_company=true WHERE id=$1', [seller.p.customer]);
+  expect(await advice(seller, 'in', sale)).toMatchObject({ withheldCentimes: 100000 });
+  await admin('UPDATE customers SET is_company=false WHERE id=$1', [seller.p.customer]);
+  expect(await advice(seller, 'in', sale)).toBeNull();
+});
+
+it('the money typed: the part of the bill it settles, above and below what is left to pay', async () => {
+  const c = await company(true);
+  const ask = async (doc: string, money: number | null, gross: number | null = null, payment: string | null = null) =>
+    (await owner<{ v: Advice | null }>(c, "SELECT app.withholding_advice('out',$1,$2,$3,$4,$5) AS v", [doc, day, money, gross, payment]))[0]!.v;
+  const doc = await bill(c, 'EQUIPMENT_WORKS');
+  const all = { grossCentimes: 600000, withheldCentimes: 100000, netCentimes: 500000 };
+  for (const money of [null, 500000, 500001, 600000, 700000]) expect(await ask(doc, money)).toMatchObject(all);
+  expect(await ask(doc, 250000)).toMatchObject({ grossCentimes: 300000, withheldCentimes: 50000, netCentimes: 250000 });
+  expect(await ask(doc, null, 300000)).toMatchObject({ grossCentimes: 300000, netCentimes: 250000 });
+  await expect(ask(doc, 250000, 300000)).rejects.toThrow('invalid_event');
+  // An advance of 5 000 on a bill of 12 000 is used whole.
+  const larger = await bill(c, 'EQUIPMENT_WORKS', 1200000, 200000);
+  const [adv] = await owner<{ id: string }>(c, "SELECT app.record_supplier_payment_once($1,$2,'transfer',500000,$3,'{}',NULL,'[]') AS id", [randomUUID(), c.p.supplier, day]);
+  const a = (await ask(larger, 500000, null, adv!.id))!;
+  expect(a).toMatchObject(all);
+  await owner(c, "SELECT app.allocate_payment_noted($1,'out',$2,$3,$4,$5::jsonb)", [randomUUID(), adv!.id, larger, a.netCentimes, JSON.stringify({ gross_centimes: a.grossCentimes, certificate_ref: 'RAS 1' })]);
+  expect(await owner(c, "SELECT open_centimes::int AS open FROM app.document_open('out',ARRAY[$1::uuid],app.today())", [larger])).toEqual([{ open: 600000 }]);
 });
 
 it('the turnover decides between companies; a large company without a turnover withholds', async () => {
@@ -91,7 +147,7 @@ it('the turnover decides between companies; a large company without a turnover w
 
 it('the advice is the payment to the centime: installments, an advance, the 5 000 and 50 000 DH limits', async () => {
   const c = await company(true);
-  await person(c);
+  await individual(c);
   const doc = await bill(c, 'LISTED_SERVICE', 600001, 100001);
   let left = 600001;
   for (const gross of [200000, 199999, null]) {
@@ -117,7 +173,7 @@ it('the advice is the payment to the centime: installments, an advance, the 5 00
 
 it('is silent on goods, on a bill without VAT, above what is owed and on works with a certificate', async () => {
   const c = await company();
-  await person(c);
+  await individual(c);
   expect(await advice(c, 'out', await bill(c, 'GOODS'))).toBeNull();
   expect(await advice(c, 'out', await bill(c, 'LISTED_SERVICE', 600000, 0))).toBeNull();
   const works = await bill(c, 'EQUIPMENT_WORKS', 120000, 20000);
@@ -147,9 +203,9 @@ it('a customer who withholds: a public body on services, and a sole trader as se
 
 it('asks for the right of the direction and never answers for another company', async () => {
   const c = await company();
-  await person(c);
+  await individual(c);
   const doc = await bill(c, 'LISTED_SERVICE');
-  await expect(as(c, 'checker', "SELECT app.withholding_advice('out',$1,$2,NULL,NULL)", [doc, day])).rejects.toThrow('forbidden_role');
+  await expect(as(c, 'checker', "SELECT app.withholding_advice('out',$1,$2,NULL,NULL,NULL)", [doc, day])).rejects.toThrow('forbidden_role');
   expect(await advice(await company(), 'out', doc)).toBeNull();
 });
 
@@ -196,7 +252,7 @@ it('creates the bill and its nature together: all or nothing, the same request t
 
 it('corrects the nature of a confirmed bill only while nothing recorded relies on it', async () => {
   const c = await company();
-  await person(c);
+  await individual(c);
   const doc = await bill(c, 'GOODS');
   await setNature(c, doc, 'LISTED_SERVICE');
   expect(await nature(doc)).toBe('LISTED_SERVICE');
@@ -224,14 +280,16 @@ it('tells the supplier page what applies, from his bills of the last 12 months',
   await person(c);
   const read = async (on = day) => (await owner<{ v: object }>(c, 'SELECT app.supplier_withholding($1,$2) AS v', [c.p.supplier, on]))[0]!.v;
   await bill(c, 'GOODS');
-  expect(await read()).toEqual({ worksBp: 0, servicesBp: 0 });
+  expect(await read()).toEqual({ worksBp: 0, servicesBp: 0, servicesPresumed: false });
   await bill(c, 'LISTED_SERVICE');
   const works = await draft(c);
   await setNature(c, works, 'EQUIPMENT_WORKS');
-  expect(await read()).toEqual({ worksBp: 10000, servicesBp: 10000 });
+  expect(await read()).toEqual({ worksBp: 10000, servicesBp: 10000, servicesPresumed: true });
   await owner(c, 'SELECT app.reject_supplier_invoice($1)', [works]);
-  expect(await read()).toEqual({ worksBp: 0, servicesBp: 10000 });
-  expect(await read('2027-09-02')).toEqual({ worksBp: 0, servicesBp: 0 });
+  expect(await read()).toEqual({ worksBp: 0, servicesBp: 10000, servicesPresumed: true });
+  expect(await read('2027-09-02')).toEqual({ worksBp: 0, servicesBp: 0, servicesPresumed: false });
+  await individual(c);
+  expect(await read()).toEqual({ worksBp: 0, servicesBp: 10000, servicesPresumed: false });
 });
 
 it('gives the company page what fiscal.set_company writes', async () => {
@@ -240,12 +298,15 @@ it('gives the company page what fiscal.set_company writes', async () => {
   expect(await read()).toEqual({ kind: 'PRIVATE_ASSUJETTI', publicProcurement: true, turnoverCentimes: null, arfIssuedOn: null, arfWasRecorded: false });
   await owner(c, "SELECT app.set_cgi_party('company',$1,'INSURER',false,123,'2026-08-01')", [c.co.companyId]);
   expect(await read()).toEqual({ kind: 'INSURER', publicProcurement: false, turnoverCentimes: 123, arfIssuedOn: '2026-08-01', arfWasRecorded: true });
-  await expect(as(c, 'magasin', 'SELECT app.company_fiscal_get()')).rejects.toThrow('forbidden_role');
+  // The turnover: for who may edit the company only.
+  for (const role of ['finance', 'ventes', 'achats', 'magasin'] as const) {
+    await expect(as(c, role, 'SELECT app.company_fiscal_get()')).rejects.toThrow('forbidden_role');
+  }
 });
 
 it('books on: a supplier can be paid whole when the person says so; what was due stays in the evidence', async () => {
   const c = await company(true);
-  await person(c);
+  await individual(c);
   const doc = await bill(c, 'LISTED_SERVICE');
   await expect(pay(c, doc, 600000)).rejects.toThrow('net_settlement_mismatch');
   // Only whole, only true.
@@ -302,7 +363,7 @@ it('books on: a customer who withheld nothing is recorded as he paid; his choice
 
 it('a bill the Checker approved is corrected with his right only, while unpaid', async () => {
   const c = await company();
-  await person(c);
+  await individual(c);
   // typed without a file
   const [typed] = await owner<{ id: string }>(c, "SELECT app.propose_supplier_bill_with_source_once($1,NULL,'invoice',$2::jsonb,$3::jsonb,NULL,NULL) AS id", [
     randomUUID(), JSON.stringify({ supplier_id: c.p.supplier, supplier_ref: 'SP-1', invoice_date: day, total_centimes: 600000, vat_centimes: 100000 }),

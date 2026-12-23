@@ -81,8 +81,8 @@ export const MONEY_ENTRIES = [
   }),
   // 1614: a read; the function asks for the permission of the direction
   registerOp(fiscalWithholdingAdvice, {
-    sql: 'SELECT app.withholding_advice($1, $2, $3::date, $4::bigint, $5::uuid) AS v',
-    params: (i) => [i.direction, i.documentId, i.paidOn, i.grossCentimes ?? null, i.paymentId ?? null],
+    sql: 'SELECT app.withholding_advice($1, $2, $3::date, $4::bigint, $5::bigint, $6::uuid) AS v',
+    params: (i) => [i.direction, i.documentId, i.paidOn, i.amountCentimes ?? null, i.grossCentimes ?? null, i.paymentId ?? null],
     guard: { anyOf: ['payments.record', 'supplier_payments.record'] },
     map: (rows) => (rows[0]?.v ?? null) as never,
   }),

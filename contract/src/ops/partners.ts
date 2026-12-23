@@ -505,7 +505,7 @@ export const suppliersGet = defineOp({
      * 1614, only when asked: the part of the VAT to withhold today (basis points), for the kinds of bills received from this
      * supplier in the last 12 months; 0 = no such bill, or nothing to withhold.
      */
-    vatWithholding: z.strictObject({ worksBp: z.number().int(), servicesBp: z.number().int() }).optional(),
+    vatWithholding: z.strictObject({ worksBp: z.number().int(), servicesBp: z.number().int(), servicesPresumed: z.boolean() }).optional(),
   }).nullable(),
 });
 
