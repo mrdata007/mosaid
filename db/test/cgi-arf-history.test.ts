@@ -92,6 +92,50 @@ it('resolves the supplier ARF by payment day across the ordinary partner and CGI
   await expectLedgerClean(db, c.as('owner'));
 });
 
+it('keeps an older certificate that lasts longer than its early renewal (1613)', async () => {
+  const { owner, company, setCertificate, bill, settle } = fixtures(db);
+  const [saved] = await db.asAdmin((q) => q<{ def: string }>("SELECT pg_get_functiondef('app.today()'::regprocedure) AS def"));
+  await db.db.exec(`CREATE OR REPLACE FUNCTION app.today() RETURNS date LANGUAGE sql STABLE
+    SET search_path = app, public, pg_temp AS $$ SELECT DATE '2027-12-31' $$`);
+  try {
+    const inForce = async (c: InvoicingCo, day: string) => (await owner<{ issued: string | null }>(c,
+      'SELECT app.supplier_certificate_in_force($1,$2)::text AS issued', [c.p.supplier, day]))[0]!.issued;
+
+    // Valid until 29 June 2027; the renewal of 5 January 2027 only until 4 April 2027.
+    const c = await company('Renouvellement anticipe test');
+    await setCertificate(c, 'supplier', '2026-12-31');
+    await setCertificate(c, 'supplier', '2027-01-05', 'renewal');
+    await settle(c, 'out', await bill(c), '2026-12-30', null, false); // before both
+    await settle(c, 'out', await bill(c), '2027-01-04', '2026-12-31', true); // between the two
+    await settle(c, 'out', await bill(c), '2027-04-20', '2026-12-31', true);
+    await settle(c, 'out', await bill(c), '2027-06-29', '2026-12-31', true);
+    await settle(c, 'out', await bill(c), '2027-06-30', '2026-12-31', false);
+    expect(await inForce(c, '2027-04-20')).toBe('2026-12-31');
+    expect(await inForce(c, '2027-06-30')).toBe('2027-01-05'); // nothing valid: the current one is shown
+    // A normal renewal takes over.
+    await setCertificate(c, 'supplier', '2027-07-01', 'renewal');
+    await settle(c, 'out', await bill(c), '2027-07-01', '2027-07-01', true);
+    await settle(c, 'out', await bill(c), '2027-09-28', '2027-07-01', true);
+    await settle(c, 'out', await bill(c), '2027-09-29', '2027-07-01', false);
+    expect(await inForce(c, '2027-09-28')).toBe('2027-07-01');
+    await expectLedgerClean(db, c.as('owner'));
+
+    // A retracted certificate (correction) is never used, even when it would last longer.
+    const r = await company('Attestation retiree test');
+    await setCertificate(r, 'supplier', '2026-12-31');
+    await setCertificate(r, 'supplier', '2027-01-05', 'correction');
+    await settle(r, 'out', await bill(r), '2027-04-04', '2027-01-05', true);
+    await settle(r, 'out', await bill(r), '2027-04-20', '2027-01-05', false);
+    expect(await inForce(r, '2027-04-20')).toBe('2027-01-05');
+
+    // Another company sees nothing.
+    expect((await owner<{ issued: string | null }>(r, 'SELECT app.supplier_certificate_in_force($1,$2)::text AS issued',
+      [c.p.supplier, '2027-04-20']))[0]!.issued).toBeNull();
+  } finally {
+    await db.db.exec(saved!.def);
+  }
+});
+
 it('resolves the seller company ARF for backdated receipts and honors an end-of-month expiry', async () => {
   const { company, setCertificate, salesInvoice, settle } = fixtures(db);
   const c = await company('Historique vendeur test');

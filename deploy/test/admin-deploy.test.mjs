@@ -186,6 +186,16 @@ test('install.sh: erp_admin before the migrations, generated secrets, health-bea
   assert.match(file('systemd/mosaid-lifecycle-send.timer'), /^OnCalendar=\*:0\/1$/m);
   assert.match(file('systemd/mosaid-lifecycle-send.service'), /ExecStart=@MOSAID_DIR@\/deploy\/mosaid\.sh lifecycle-send$/m);
   assert.match(file('mosaid.sh'), /lifecycle-send\) .*src\/cli\/send-lifecycle-events\.ts/);
+  // 1610: the guide 2027 leads retry job, every 15 minutes
+  assert.match(s, /mosaid-guide-leads-sync\.service mosaid-guide-leads-sync\.timer/);
+  assert.match(s, /systemctl enable [^\n]*mosaid-guide-leads-sync\.timer/);
+  assert.match(s, /systemctl start [^\n]*mosaid-guide-leads-sync\.timer/);
+  assert.match(file('systemd/mosaid-guide-leads-sync.timer'), /^OnCalendar=\*:0\/15$/m);
+  assert.match(file('systemd/mosaid-guide-leads-sync.service'), /ExecStart=@MOSAID_DIR@\/deploy\/mosaid\.sh guide-leads-sync$/m);
+  assert.match(file('mosaid.sh'), /guide-leads-sync\) .*src\/cli\/guide-leads-sync\.ts sync /);
+  assert.match(file('mosaid.sh'), /guide-leads-requeue\) .*src\/cli\/guide-leads-sync\.ts requeue /);
+  assert.match(file('mosaid.sh'), /guide-leads-status\) .*src\/cli\/guide-leads-sync\.ts status /);
+  assert.match(file('mosaid.sh'), /guide-leads-purge\) .*src\/cli\/guide-leads-sync\.ts purge /);
   // the n8n key lives ONLY in the ops service (the sender), never in the internet-facing api service
   const compose = file('docker-compose.prod.yml');
   assert.equal(compose.split('N8N_LIFECYCLE_KEY: ${N8N_LIFECYCLE_KEY:-}').length - 1, 1);

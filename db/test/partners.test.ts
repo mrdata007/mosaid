@@ -366,6 +366,34 @@ describe('supplier tax certificate dates', () => {
     expect(values).toEqual([{ before: 'valid', anniversary: 'expired', after: 'expired', leap_before: 'valid', leap_anniversary: 'expired', missing: 'missing' }]);
   });
 
+  it('from an issue on 1 January 2027 a certificate lasts 90 days; an older one keeps six months (1611)', async () => {
+    const at = async (issued: string | null, today: string | null) =>
+      (await t.asAdmin((q) => q<{ expires_on: string | null; status: string }>(
+        'SELECT expires_on::text, status FROM app.supplier_tax_certificate($1::date, $2::date)', [issued, today])))[0];
+    for (const [issued, expires, lastValidDay] of [
+      ['2026-12-31', '2027-06-30', '2027-06-29'], // the date of issue decides, not the payment in 2027
+      ['2027-01-01', '2027-04-01', '2027-03-31'],
+      ['2027-12-15', '2028-03-14', '2028-03-13'], // crosses the year and 29 February 2028
+    ]) {
+      expect(await at(issued!, issued!)).toEqual({ expires_on: expires, status: 'valid' });
+      expect(await at(issued!, lastValidDay!)).toEqual({ expires_on: expires, status: 'valid' });
+      expect(await at(issued!, expires!)).toEqual({ expires_on: expires, status: 'expired' });
+    }
+    expect(await at(null, '2027-02-01')).toEqual({ expires_on: null, status: 'missing' });
+    expect(await at('2027-02-01', null)).toEqual({ expires_on: '2027-05-02', status: 'missing' });
+    expect(await at('2027-02-02', '2027-02-01')).toEqual({ expires_on: '2027-05-03', status: 'missing' });
+    expect(await at('2026-12-31', '2026-12-30')).toEqual({ expires_on: '2027-06-30', status: 'missing' });
+  });
+
+  it('1611 leaves the function as it was for its callers: owner, grants, volatility, search_path', async () => {
+    const rows = await t.asAdmin((q) => q(`
+      SELECT p.proowner::regrole::text AS owner, p.provolatile::text AS volatility, p.prosecdef AS definer, p.proconfig AS config,
+             has_function_privilege('app_user', p.oid, 'EXECUTE') AS app_user,
+             EXISTS (SELECT 1 FROM aclexplode(p.proacl) a WHERE a.grantee = 0) AS everyone
+        FROM pg_proc p WHERE p.oid = 'app.supplier_tax_certificate(date,date)'::regprocedure`));
+    expect(rows).toEqual([{ owner: 'app_owner', volatility: 'i', definer: false, config: ['search_path=pg_catalog'], app_user: true, everyone: false }]);
+  });
+
   it('allows suppliers only, keeps certificate changes out of the Checker revision, and rejects invalid SQL dates', async () => {
     const c = as(A, 'owner');
     const create = (date: string) => one<{ id: string }>(c,

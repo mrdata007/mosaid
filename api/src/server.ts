@@ -63,6 +63,9 @@ import { registerDemoRequestRoute } from './public/demo-request.js';
 import { registerSitePostsRoutes } from './public/site-posts.js';
 import { registerOpsStatusRoutes } from './public/ops-status.js';
 import { registerSelfSignupRoutes } from './public/self-signup.js';
+import { registerGuideLeadRoutes } from './public/guide-leads.js';
+import { makeGuideTokens } from './public/guide-token.js';
+import { guideBrevoConfig, sendGuideDoi, type GuideBrevoResult, type GuideLead } from './mail/brevo-guide.js';
 import { makeLeadAlert, type LeadAlert } from './lead-alert.js';
 import { makeDemoReceivedSender, type DemoReceivedSender } from './mail/demo-received.js';
 import { httpTemplateMailer } from './mail/template-send.js';
@@ -97,6 +100,10 @@ export interface ServerDeps {
   leadAlert?: LeadAlert;
   /** 1455: the « demande reçue » e-mail to a prospect. Default: Brevo (template demo-received) when the e-mail provider is set. Tests pass a recorder. */
   demoReceivedMail?: DemoReceivedSender;
+  /** 1610: the Brevo double opt-in call of the guide 2027 leads. Default: Brevo when configured, else null. Tests pass a fake. */
+  guideBrevo?: ((lead: GuideLead) => Promise<GuideBrevoResult>) | null;
+  /** 1610 tests: receives each background Brevo job of the guide form so it can be awaited. */
+  guideTrack?: (job: Promise<void>) => void;
   config: Config;
   /** How a bearer token becomes a session. Default: the database (auth.session_context). */
   sessions?: SessionResolver;
@@ -632,6 +639,24 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
       alert: leadAlert,
       activationSealKey: signupActivationSealKey,
       pepper: config.pinPepper,
+    });
+  });
+
+  // 1610 Guide 2027 leads (/v1/public/guide-leads): OFF (404) unless BREVO_GUIDE_LIST_ID and BREVO_GUIDE_DOI_TEMPLATE_ID
+  // are set. Own scope for its body parser, CORS and error shapes. No session, no cookie read.
+  const guideCfg = guideBrevoConfig(config.guideBrevo ?? null, config.recovery?.email);
+  void app.register(async (scope) => {
+    registerGuideLeadRoutes(scope, {
+      pool: deps.db,
+      enabled: config.guideBrevo != null,
+      origins: config.publicSiteOrigins ?? ['https://mosaid.ma'],
+      tokens: makeGuideTokens(config.pinPepper, () => now().getTime()),
+      ipMaxPerHour: config.guideIpMaxPerHour ?? 30,
+      netMaxPerHour: config.guideNetMaxPerHour ?? 60,
+      brevoDailyMax: config.guideBrevoDailyMax ?? 100,
+      brevo: deps.guideBrevo !== undefined ? deps.guideBrevo : guideCfg ? (lead) => sendGuideDoi(guideCfg, lead) : null,
+      alert: leadAlert,
+      ...(deps.guideTrack ? { track: deps.guideTrack } : {}),
     });
   });
 

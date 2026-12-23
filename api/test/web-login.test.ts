@@ -630,6 +630,8 @@ describe('review fixes (W4 review)', () => {
       '/v1/portal/payments',
       '/v1/portal/public/:portalCode',
       '/v1/portal/statement',
+      // 1610 free guide 2027 form: public, no session, no cookie read, no tenant data; exact Origin check, per-IP limit; answers only a short-lived signed form token (30 min, used once), or 404 while the feature is off.
+      '/v1/public/guide-leads/token',
       // W5-5c (1221): public per-company upload link metadata, no session, no cookie read; returns company display name + label + maxFileBytes only (no-store, no-referrer, noindex).
       '/v1/public/inbox-upload/:token',
       // Automatic e-mails (2026-11-20): public, no session, no cookie read; GET only shows a form and changes nothing.

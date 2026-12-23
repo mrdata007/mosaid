@@ -33,6 +33,13 @@ def cases():
         (DAY, DAY + timedelta(days=1)),
         (date(2028, 2, 28), date(2027, 8, 31)),
         (date(2028, 2, 29), date(2027, 8, 31)),
+        # Finance law 2027: six months until an issue on 2026-12-31, then 90 days.
+        (date(2027, 6, 29), date(2026, 12, 31)),
+        (date(2027, 6, 30), date(2026, 12, 31)),
+        (date(2027, 3, 31), date(2027, 1, 1)),
+        (date(2027, 4, 1), date(2027, 1, 1)),
+        (date(2028, 3, 13), date(2027, 12, 15)),
+        (date(2028, 3, 14), date(2027, 12, 15)),
         (DAY, None),
     ]:
         yield dict(paid=paid, arf=issue, operation="EQUIPMENT_WORKS")
@@ -85,6 +92,21 @@ def cases():
             evidence=evidence,
             traders=traders,
             gross=17,
+        )
+    # Finance law 2027: a documented bank deposit is not cash for payments from 2027-01-01.
+    for paid, reason, evidence, used in product(
+        [date(2026, 12, 31), date(2027, 1, 1)],
+        [None, "RAW_AGRI", "RETURNED_CHECK", "DEPOT_BANCAIRE_JUSTIFIE"],
+        [None, "D-3"],
+        [(0, 0), (499999, 4999999), (500000, 5000000)],
+    ):
+        yield dict(
+            paid=paid,
+            method="ESPECES",
+            exception=reason,
+            evidence=evidence,
+            cash_day=used[0],
+            cash_month=used[1],
         )
     rng = Random(117193)
     for _ in range(160):

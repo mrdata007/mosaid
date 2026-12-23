@@ -34,6 +34,10 @@
 #   deploy/mosaid.sh tz-check  pre-deploy: Node (api image) and Python (procurement image) know Casablanca = UTC+0 (2026-09-20)
 #   deploy/mosaid.sh billing-mails [--dry-run [--day YYYY-MM-DD]]  the daily billing e-mails (trial, renewal, overdue, grace; 1455)
 #   deploy/mosaid.sh lifecycle-send [--dry-run]  post the lifecycle e-mail events (and demo leads) waiting in the outbox to n8n (1457; every 5 min)
+#   deploy/mosaid.sh guide-leads-sync [--dry-run]  retry the Brevo double opt-in of the guide 2027 leads not yet sent, newest first, then delete leads older than 24 months (1610; every 15 min)
+#   deploy/mosaid.sh guide-leads-status  counts of the guide 2027 leads (sent, waiting, given up, Brevo calls today; no address)
+#   deploy/mosaid.sh guide-leads-requeue  re-arm the guide 2027 leads given up after the Brevo retries (after fixing Brevo)
+#   deploy/mosaid.sh guide-leads-purge [--months 24] [--dry-run]  the 24-month retention rule by hand
 #   deploy/mosaid.sh send-notifications [--dry-run]  the automatic e-mails (2026-11-20; needs DATABASE_MAILER_URL)
 #   deploy/mosaid.sh create-company [args] / issue-credentials [args]  the credential CLIs (api/src/cli), in ops, with PIN_PEPPER
 #   deploy/mosaid.sh clone-company <source uuid> "<new name>" / delete-test-company <test uuid>
@@ -450,6 +454,10 @@ case "$cmd" in
   # Like calc-market: no heartbeat row (the CHECK list of 0761 does not know it); a failure exits non-zero and OnFailure= alerts.
   billing-mails) "${COMPOSE[@]}" run --rm -T -w /srv/api ops node_modules/.bin/tsx src/cli/send-billing-mails.ts "$@" ;;
   lifecycle-send) "${COMPOSE[@]}" run --rm -T -w /srv/api ops node_modules/.bin/tsx src/cli/send-lifecycle-events.ts "$@" ;;
+  guide-leads-sync) "${COMPOSE[@]}" run --rm -T -w /srv/api ops node_modules/.bin/tsx src/cli/guide-leads-sync.ts sync "$@" ;;
+  guide-leads-status) "${COMPOSE[@]}" run --rm -T -w /srv/api ops node_modules/.bin/tsx src/cli/guide-leads-sync.ts status "$@" ;;
+  guide-leads-requeue) "${COMPOSE[@]}" run --rm -T -w /srv/api ops node_modules/.bin/tsx src/cli/guide-leads-sync.ts requeue "$@" ;;
+  guide-leads-purge) "${COMPOSE[@]}" run --rm -T -w /srv/api ops node_modules/.bin/tsx src/cli/guide-leads-sync.ts purge "$@" ;;
   send-notifications) "${COMPOSE[@]}" run --rm -T -w /srv/api ops node_modules/.bin/tsx src/cli/send-notifications.ts "$@" ;;
   create-company) "${COMPOSE[@]}" run --rm -T -w /srv/api ops node_modules/.bin/tsx src/cli/create-company.ts "$@" ;;
   seed-trade) "${COMPOSE[@]}" run --rm -T -w /srv/api ops node_modules/.bin/tsx src/cli/seed-trades/index.ts "$@" ;;

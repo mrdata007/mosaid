@@ -77,7 +77,7 @@
    "breadcrumb": {
     "@id": "https://mosaid.ma/outils/calculateur-prix-de-revient-atelier.html#breadcrumb"
    },
-   "dateModified": "2026-12-09"
+   "dateModified": "2026-12-23"
   },
   {
    "@type": "BreadcrumbList",
@@ -183,7 +183,7 @@
      "name": "Quel taux de TVA choisir ?",
      "acceptedAnswer": {
       "@type": "Answer",
-      "text": "Le calculateur propose 20 %, 14 %, 10 %, 7 % et 0 % et applique celui que vous sélectionnez. Il ne détermine pas le taux de votre produit : vérifiez-le dans le CGI ou avec votre comptable."
+      "text": "Depuis le 1er janvier 2026, les taux sont 20 % (taux normal) et 10 %, et 0 % pour une vente sans TVA ou exonérée. Le calculateur garde 14 % et 7 % au choix pour les factures datées d’avant 2026, et applique le taux que vous sélectionnez. Il ne détermine pas le taux de votre produit : vérifiez-le dans le CGI ou avec votre comptable."
      }
     },
     {
@@ -200,8 +200,8 @@
 }
 </script>
 <link rel="preload" href="../fonts/archivo-latin-var.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="../styles.css?v=1aacc646">
-<link rel="stylesheet" href="../pages.css?v=8c558e9d">
+<link rel="stylesheet" href="../styles.css?v=2037bb75">
+<link rel="stylesheet" href="../pages.css?v=f90d01bf">
 <link rel="stylesheet" href="../outils.css?v=952c2f96">
 <script>document.documentElement.classList.add('js')</script>
 <script src="../consent.js?v=ba2198d5" defer></script>
@@ -376,9 +376,9 @@
         <label for="pr2-tva">Taux de TVA appliqué au prix</label>
         <select id="pr2-tva">
           <option value="20" selected>20 %</option>
-          <option value="14">14 %</option>
+          <option value="14">14 % (avant 2026)</option>
           <option value="10">10 %</option>
-          <option value="7">7 %</option>
+          <option value="7">7 % (avant 2026)</option>
           <option value="0">0 %</option>
         </select>
         <span class="calc__hint">Vous choisissez le taux : l’outil ne dit pas lequel s’applique à votre produit.</span>
@@ -428,7 +428,7 @@
 <p>Le même 25 % donne donc 6 233,47 DH ou 5 843,88 DH selon qu’on le lit sur le prix ou sur le coût. Dans le premier cas, la porte coûte 389,59 DH et se vend 519,46 DH HT. Un prix de revient juste ne dit rien sur le marché : comparez-le ensuite aux prix de vos concurrents.</p>
 <p>Ce calcul porte sur un lot. Pour suivre les consommations réelles de matière et le temps passé fabrication par fabrication, découvrez le <a href="../logiciel-gestion-production-atelier.html">logiciel de gestion de production d’atelier Mosaid</a> ; vous pouvez <a href="../logiciel-erp-maroc.html">l’essayer gratuitement pendant 7 jours</a>. Pour chiffrer un devis de chantier, voir aussi le <a href="../outils/calculateur-devis-marge-btp-atelier.html">calculateur de devis BTP et atelier</a>.</p>
     </section>
-    <section class="doc__sec faq" id="faq" aria-labelledby="h-faq"><h2 id="h-faq">Questions fréquentes</h2><details><summary>Quelle est la différence entre prix de revient et prix de vente ?</summary><p>Le prix de revient est ce que coûte la fabrication (matières, main-d’œuvre, machine, frais généraux). Le prix de vente ajoute votre bénéfice, puis la TVA pour obtenir le prix TTC.</p></details><details><summary>Comment intégrer les chutes de matière dans le coût de revient ?</summary><p>Pour chaque matière, ajoutez au coût de la quantité utile le pourcentage de matière perdue à la découpe. Dans l’outil, une chute de 8 % sur une matière à 1 000 DH donne 1 080 DH.</p></details><details><summary>Taux de marge ou taux de majoration : lequel saisir ?</summary><p>Les deux sont proposés. Le taux de marge sur le prix de vente rapporte le bénéfice au prix HT ; la majoration rapporte le bénéfice au coût de revient. Pour un même pourcentage, le prix obtenu est plus élevé avec la marge sur le prix. L’outil affiche les deux résultats.</p></details><details><summary>Comment répartir les frais généraux sur un lot ?</summary><p>Deux options sont disponibles : un pourcentage des coûts directs (méthode simple) ou un montant fixe par lot. Le bon pourcentage se déduit de vos dépenses annuelles de structure divisées par vos coûts directs annuels : demandez conseil à votre comptable.</p></details><details><summary>Quel taux de TVA choisir ?</summary><p>Le calculateur propose 20 %, 14 %, 10 %, 7 % et 0 % et applique celui que vous sélectionnez. Il ne détermine pas le taux de votre produit : vérifiez-le dans le CGI ou avec votre comptable.</p></details><details><summary>Mes chiffres sont-ils enregistrés ?</summary><p>Non. Le calcul se fait dans votre navigateur ; aucune valeur saisie n’est envoyée à un serveur ni conservée.</p></details></section>
+    <section class="doc__sec faq" id="faq" aria-labelledby="h-faq"><h2 id="h-faq">Questions fréquentes</h2><details><summary>Quelle est la différence entre prix de revient et prix de vente ?</summary><p>Le prix de revient est ce que coûte la fabrication (matières, main-d’œuvre, machine, frais généraux). Le prix de vente ajoute votre bénéfice, puis la TVA pour obtenir le prix TTC.</p></details><details><summary>Comment intégrer les chutes de matière dans le coût de revient ?</summary><p>Pour chaque matière, ajoutez au coût de la quantité utile le pourcentage de matière perdue à la découpe. Dans l’outil, une chute de 8 % sur une matière à 1 000 DH donne 1 080 DH.</p></details><details><summary>Taux de marge ou taux de majoration : lequel saisir ?</summary><p>Les deux sont proposés. Le taux de marge sur le prix de vente rapporte le bénéfice au prix HT ; la majoration rapporte le bénéfice au coût de revient. Pour un même pourcentage, le prix obtenu est plus élevé avec la marge sur le prix. L’outil affiche les deux résultats.</p></details><details><summary>Comment répartir les frais généraux sur un lot ?</summary><p>Deux options sont disponibles : un pourcentage des coûts directs (méthode simple) ou un montant fixe par lot. Le bon pourcentage se déduit de vos dépenses annuelles de structure divisées par vos coûts directs annuels : demandez conseil à votre comptable.</p></details><details><summary>Quel taux de TVA choisir ?</summary><p>Depuis le 1er janvier 2026, les taux sont 20 % (taux normal) et 10 %, et 0 % pour une vente sans TVA ou exonérée. Le calculateur garde 14 % et 7 % au choix pour les factures datées d’avant 2026, et applique le taux que vous sélectionnez. Il ne détermine pas le taux de votre produit : vérifiez-le dans le CGI ou avec votre comptable.</p></details><details><summary>Mes chiffres sont-ils enregistrés ?</summary><p>Non. Le calcul se fait dans votre navigateur ; aucune valeur saisie n’est envoyée à un serveur ni conservée.</p></details></section>
     
     
     <section class="doc__sec" aria-labelledby="h-related"><h2 id="h-related">À lire aussi</h2><ul class="related"><li><a href="../logiciel-gestion-production-atelier.html"><strong>Fabrication et atelier</strong><span>Ordres de fabrication, poste d’atelier, matières et coût de revient.</span></a></li><li><a href="../outils/calculateur-devis-marge-btp-atelier.html"><strong>Calculateur devis et marge</strong><span>Déboursé sec, chutes, frais généraux, taux de marge et TVA.</span></a></li><li><a href="../articles/calcul-marge-commerciale.html"><strong>Calculer sa marge commerciale</strong><span>Coût par unité, prix plancher et effet d’une remise sur une vente de gros.</span></a></li></ul></section>
