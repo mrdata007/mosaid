@@ -396,7 +396,7 @@
     "clients": "Clients",
     "fournisseurs-menu": "Fournisseurs",
     "factures-fournisseurs": "Factures fournisseurs",
-    "remboursements": "Remboursements",
+    "remboursements": "Avoirs fournisseurs",
     "montants-fournisseurs": "Montants à régler",
     "paiements-fournisseurs": "Paiements fournisseurs",
     "carnets": "Carnets",
@@ -675,8 +675,8 @@
       "settledBy": "Impayé soldé par",
       "settles": "Impayés soldés"
     },
-    "receive": "Recevoir",
-    "send": "Envoyer",
+    "receive": "Reçu",
+    "send": "Versé",
     "document": "Document",
     "live": "Lettré",
     "released": "Lettrage annulé",
@@ -1064,7 +1064,8 @@
       "refund_above_credit": "Montant trop élevé : le client n’a plus autant de crédit à rembourser. Rien n’a été enregistré.",
       "refund_before_credit": "À cette date, le client n’avait pas encore ce crédit : choisissez une date plus récente. Rien n’a été enregistré.",
       "refund_linked": "Cet argent a été rendu au client : annulez d’abord le remboursement. Rien n’a été enregistré.",
-      "refund_matched": "Ce remboursement est rapproché d’une ligne de relevé bancaire : annulez d’abord ce rapprochement. Rien n’a été enregistré."
+      "refund_matched": "Ce remboursement est rapproché d’une ligne de relevé bancaire : annulez d’abord ce rapprochement. Rien n’a été enregistré.",
+      "bank_matched": "Cette opération est rapprochée d’une ligne de relevé bancaire : ouvrez d’abord « Rapprocher » et annulez ce lien. Rien n’a été modifié."
     },
     "endorse": {
       "title": "Endosser à un fournisseur",

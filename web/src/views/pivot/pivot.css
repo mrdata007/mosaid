@@ -154,3 +154,12 @@
   inline-size: var(--o-icon-sm);
   block-size: var(--o-icon-sm);
 }
+
+/* Phone: the names wrap and take at most half the screen, so the first amounts stay in view. */
+@media (width < 48em) {
+  .o-pivot th.o-pivot__row-head {
+    max-inline-size: 45vw;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+}

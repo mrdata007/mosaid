@@ -459,6 +459,19 @@ describe('Dépenses: reject and cancel', () => {
     expect(await card(2)).toHaveTextContent('Payée deux fois');
     expect(within(await card(2)).queryByRole('button')).toBeNull();
   }, 60_000);
+
+  it('matched to a bank statement line: said in words, in French and Arabic, and the expense stays', async () => {
+    const { user } = mount({ rows: [{ ...CONFIRMED, paidFrom: 'bank' }], first: [failure(expensesCancel, 409, 'bank_matched')] });
+    expect(await screen.findByText(/Aucune dépense à confirmer/, {}, LONG)).toBeInTheDocument();
+    await user.click(screen.getByRole('button', { name: 'Confirmées' }));
+    await user.click(within(await card(2)).getByRole('button', { name: 'Annuler la dépense' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Annuler cette dépense ?' });
+    await user.type(within(dialog).getByLabelText('Motif de l’annulation'), 'Doublon');
+    await user.click(within(dialog).getByRole('button', { name: 'Annuler la dépense' }));
+    expect(await within(dialog).findByRole('alert')).toHaveTextContent('Cette opération est rapprochée d’une ligne de relevé bancaire : ouvrez d’abord « Rapprocher » et annulez ce lien. Rien n’a été modifié.');
+    await act(() => setLanguage('ar'));
+    expect(await screen.findByText('هذه العملية مطابَقة مع سطر في كشف البنك: افتح أولاً «المطابقة البنكية» وألغِ هذا الربط. لم يتغير أي شيء.')).toBeInTheDocument();
+  }, 60_000);
 });
 
 describe('Dépenses: who sees what, and the states of the page', () => {

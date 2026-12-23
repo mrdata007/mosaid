@@ -1,4 +1,5 @@
 import type { ColumnDef } from './types';
+import { isReferenceColumn } from './widgets';
 
 /** Widgets whose value explains itself on a phone card: no label needed. */
 const SELF_EXPLAINING = new Set(['date', 'money', 'activity', 'badge']);
@@ -28,4 +29,17 @@ export function keepsPhoneLabel<Row>(c: ColumnDef<Row>, index: number, columns: 
     if (same > 1) return true;
   }
   return !SELF_EXPLAINING.has(c.widget);
+}
+
+/** Compact card: the figure drawn beside the name (the second field, when it is an amount or a quantity). */
+export function isLead<Row>(c: ColumnDef<Row>, index: number): boolean {
+  return index === 1 && (c.widget === 'money' || c.widget === 'number');
+}
+
+/**
+ * Compact card: this value needs no visible label (screen readers still get it): the figure beside the name, a status
+ * chip, the record's number, its own date. Every other amount or date says what it is ("Échéance", "Reste à payer").
+ */
+export function speaksForItself<Row>(c: ColumnDef<Row>, index: number): boolean {
+  return isLead(c, index) || c.widget === 'badge' || c.id === 'date' || isReferenceColumn(c);
 }

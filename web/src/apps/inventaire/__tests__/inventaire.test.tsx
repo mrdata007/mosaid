@@ -891,7 +891,7 @@ describe('Transfert: the batch taken (N6)', () => {
     await user.selectOptions(screen.getByRole('combobox', { name: 'Emplacement de destination' }), locId(2));
     await user.type(screen.getByRole('textbox', { name: 'Quantité 1' }), '4');
     await user.selectOptions(await screen.findByRole('combobox', { name: 'Lot 1' }), 'LOT-B · exp. 30/06/2027 · 8');
-    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await user.click(screen.getByRole('button', { name: 'Transférer le stock' }));
     await waitFor(() => expect(calls(stockTransfer.name)).toHaveLength(1));
     expect(calls(stockTransfer.name)[0]!.input).toMatchObject({ batchId: lotRow(2, '', null, '0').batchId, qtyBase: 4 });
   });
@@ -1357,7 +1357,7 @@ describe('W3-D: multi-store BL, multi-line transfers, per-store stock, reorder o
       await user.click(await screen.findByRole('option', { name: picks[i]![1] }));
       await user.type(screen.getByRole('textbox', { name: `Quantité ${i + 1}` }), picks[i]![2]);
     }
-    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await user.click(screen.getByRole('button', { name: 'Transférer le stock' }));
     await screen.findByRole('heading', { level: 1, name: /3 lignes/ });
 
     // Navigate back to Interne list: multi-line row shows "3 articles" and blank qty/unit; legacy single-line row keeps item + qty + unit.

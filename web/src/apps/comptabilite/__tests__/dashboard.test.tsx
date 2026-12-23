@@ -127,7 +127,7 @@ describe('Tableau de bord screen', () => {
     expect(trigger).toHaveFocus();
     await user.click(screen.getByRole('button', { name: 'Actions du journal · Factures fournisseurs' }));
     const bills = within(screen.getByRole('menu', { name: 'Actions du journal · Factures fournisseurs' }));
-    expect(bills.getByRole('menuitem', { name: 'Remboursements' })).toHaveAttribute('href', '/a/comptabilite/remboursements');
+    expect(bills.getByRole('menuitem', { name: 'Avoirs fournisseurs' })).toHaveAttribute('href', '/a/comptabilite/remboursements');
     expect(bills.queryByRole('menuitem', { name: 'Paiements fournisseurs' })).toBeNull();
     expect(bills.queryByRole('menuitem', { name: 'Balance âgée des fournisseurs' })).toBeNull();
   });

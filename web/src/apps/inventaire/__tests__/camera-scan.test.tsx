@@ -94,7 +94,7 @@ async function countSheet(permissions?: string[]) {
   await r.user.click(await screen.findByRole('link', { name: 'Nouveau' }, SLOW));
   const location = await screen.findByRole('combobox', { name: 'Emplacement' });
   await r.user.selectOptions(location, await within(location).findByRole('option', { name: 'Dépôt principal' }));
-  await r.user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+  await r.user.click(screen.getByRole('button', { name: 'Commencer le comptage' }));
   await screen.findByRole('textbox', { name: /^Compté Carreau 60x60 gris$/ });
   await r.user.click(screen.getByRole('button', { name: SCAN_BUTTON }));
   const sheet = await screen.findByRole('dialog', { name: 'Scanner pour compter' });
@@ -195,7 +195,7 @@ describe('camera scan on a count sheet', () => {
     const r = renderAt('/a/inventaire/ajustements');
     await r.user.click(await screen.findByRole('link', { name: 'Nouveau' }, SLOW));
     await r.user.selectOptions(await screen.findByRole('combobox', { name: 'Emplacement' }), 'Dépôt principal');
-    await r.user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await r.user.click(screen.getByRole('button', { name: 'Commencer le comptage' }));
     await screen.findByRole('textbox', { name: /^Compté Carreau 60x60 gris$/ });
     await r.user.click(screen.getByRole('button', { name: SCAN_BUTTON }));
     const sheet = await screen.findByRole('dialog', { name: 'Scanner pour compter' });
@@ -220,7 +220,7 @@ describe('camera scan on a count sheet', () => {
     const r = renderAt('/a/inventaire/ajustements');
     await r.user.click(await screen.findByRole('link', { name: 'Nouveau' }, SLOW));
     await r.user.selectOptions(await screen.findByRole('combobox', { name: 'Emplacement' }), 'Dépôt principal');
-    await r.user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await r.user.click(screen.getByRole('button', { name: 'Commencer le comptage' }));
     await screen.findByRole('textbox', { name: /^Compté Carreau 60x60 gris$/ });
     await r.user.click(screen.getByRole('button', { name: SCAN_BUTTON }));
     const sheet = await screen.findByRole('dialog', { name: 'Scanner pour compter' });
@@ -248,7 +248,7 @@ describe('camera scan on a count sheet', () => {
     const r = renderAt('/a/inventaire/ajustements');
     await r.user.click(await screen.findByRole('link', { name: 'Nouveau' }, SLOW));
     await r.user.selectOptions(await screen.findByRole('combobox', { name: 'Emplacement' }), 'Dépôt principal');
-    await r.user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await r.user.click(screen.getByRole('button', { name: 'Commencer le comptage' }));
     await screen.findByRole('textbox', { name: /^Compté Carreau 60x60 gris$/ });
     expect(screen.queryByRole('button', { name: SCAN_BUTTON })).toBeNull();
     expect(screen.getByRole('searchbox', { name: 'Chercher un article ou un code-barres' })).toBeInTheDocument();

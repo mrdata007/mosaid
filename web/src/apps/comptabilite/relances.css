@@ -37,7 +37,6 @@
 .mo-rel-card {
   background: var(--o-color-surface);
   border: 1px solid var(--o-color-border);
-  border-inline-start: 4px solid var(--o-color-badge-warning);
   border-radius: 12px;
   padding: 16px;
   display: flex;
@@ -46,11 +45,11 @@
 }
 
 .mo-rel-card[data-tone='red'] {
-  border-inline-start-color: var(--o-color-badge-danger);
+  border-color: var(--o-color-badge-danger);
 }
 
 .mo-rel-card[data-paused='true'] {
-  border-inline-start-color: var(--o-color-muted);
+  border-color: var(--o-color-border);
   opacity: 0.92;
 }
 

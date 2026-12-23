@@ -84,6 +84,8 @@ const CONFLICT: readonly DbCode[] = [
   'refund_above_credit',
   'refund_linked',
   'refund_matched',
+  // 1607: a payment or an expense still matched to a bank statement line
+  'bank_matched',
   // Task 14: the activation did not finish inside the 15 s cut: run it from the server (npm run ledger-activate)
   'ledger_cli_required',
   'import_busy',
