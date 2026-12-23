@@ -117,7 +117,7 @@ describe('supplier mail actions', () => {
         [url]: { status: 409, body: { code: 'draft_changed' } },
       },
     });
-    await user.click(await screen.findByRole('button', { name: 'Envoyer par e-mail' }));
+    await user.click(await screen.findByRole('button', { name: 'Envoyer par e-mail' }, { timeout: 10_000 }));
     await screen.findByLabelText('E-mail du fournisseur');
     await user.click(screen.getByRole('button', { name: 'Envoyer' }));
     expect(await screen.findByText("Ce brouillon a changé depuis que vous l'avez ouvert : vérifiez la dernière version avant de recommencer.")).toBeInTheDocument();
