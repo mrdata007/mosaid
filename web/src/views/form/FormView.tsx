@@ -109,8 +109,9 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
   // the leave guard reads this at navigation time (state updates land a render later)
   const dirtyRef = useRef(draft !== null);
   // 1608: the record as it was when the typing began. A refetch may bring someone else's version under the draft: the save
-  // still says which one the person had read.
-  const openedRef = useRef<unknown>(rec);
+  // still says which one the person had read. Only for a record that carries a revision; the others save as they did.
+  const openedRef = useRef<unknown>(null);
+  const opened = () => (dirtyRef.current ? openedRef.current ?? rec : rec);
   const [errors, setErrors] = useState<Record<string, string>>({});
   // FW4 (MOS-UI-003): a refused save puts the cursor on the first invalid field (counts the refusals; the effect runs
   // after the fields have drawn aria-invalid)
@@ -176,7 +177,7 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
   }, [dirty]);
 
   const change = (d: unknown) => {
-    if (!dirtyRef.current) openedRef.current = rec;
+    if (!dirtyRef.current) openedRef.current = rec && typeof rec === 'object' && 'revision' in rec ? rec : null;
     dirtyRef.current = true;
     setDraft(d);
     setErrors({});
@@ -196,7 +197,7 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
     setFailure(null);
     setFailureText(null);
     try {
-      const id = await def.save(client, current, dirtyRef.current ? openedRef.current : rec, session.transport);
+      const id = await def.save(client, current, opened(), session.transport);
       dirtyRef.current = false;
       setDraft(null);
       await refreshAfterWrite(queryClient, def.refresh);
@@ -249,7 +250,7 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
     setFailure(null);
     setFailureText(null);
     // what is confirmed is what was read, or what this very click saves (1608)
-    const read = dirty ? openedRef.current : rec;
+    const read = opened();
     try {
       if (dirty && !(await saveCore())) {
         tab?.close();
@@ -271,7 +272,7 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
           throw e;
         }
       } else if (action.run && rec) {
-        const result = await action.run(client, read ?? rec, session.transport);
+        const result = await action.run(client, read, session.transport);
         await refreshAfterWrite(queryClient, def.refresh);
         const done = action.doneKeyFor?.(result);
         if (done?.warning) toast.warning(label(done.key));
