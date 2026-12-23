@@ -216,10 +216,10 @@ describe('WhatsApp env config & provider adapters (zero real Meta calls)', () =>
       accessToken: undefined,
       phoneNumberId: TEST_PHONE_NUMBER_ID,
     });
-    expect(META_GRAPH_BASE_URL).toBe('https://graph.facebook.com/v21.0/');
+    expect(META_GRAPH_BASE_URL).toBe('https://graph.facebook.com/v26.0/');
   });
 
-  it('CloudWhatsAppProvider pins graph.facebook.com/v21.0, validates URLs, caps bytes, and never leaks secrets', async () => {
+  it('CloudWhatsAppProvider pins graph.facebook.com/v26.0, validates URLs, caps bytes, and never leaks secrets', async () => {
     const requestedUrls: string[] = [];
     const postedBodies: Array<Record<string, unknown>> = [];
     const mockFetch: typeof fetch = async (input, init) => {
@@ -282,7 +282,7 @@ describe('WhatsApp env config & provider adapters (zero real Meta calls)', () =>
       expect((err as Error).message).toBe('upstream_error');
     }
 
-    // Slice 3 sendTemplate hook posts to fixed Graph v21.0 endpoint
+    // Slice 3 sendTemplate hook posts to fixed Graph v26.0 endpoint
     const sent = await provider.sendTemplate(
       { toE164: '+212612345678', templateName: 'payment_reminder_d3', languageCode: 'fr' },
       new AbortController().signal,
@@ -957,9 +957,9 @@ describe('WhatsApp webhook HTTP + PGlite integration (FakeWhatsAppProvider only)
   it('requires proof-of-ownership code via webhook before accepting docs, and ignores wrong phone_number_id', async () => {
     const { app, drain } = await buildWebhookApp();
     fakeProvider.seedMedia('m-before-verify', { bytes: VALID_JPEG, reportedMime: 'image/jpeg' });
-    const downloadsStart = fakeProvider.downloadCalls.length;
 
-    // Pending link cannot receive documents (silent 200, zero downloads)
+    // Pending link cannot send documents to the company (silent 200, nothing in the capture queue). 1609: the photo of a
+    // number that is not linked yet goes to the back-office inbox, so it is downloaded for that inbox only.
     const pendingMedia = makeMediaWebhookPayload({
       id: 'wamid.pending.1',
       from: '212612000111',
@@ -973,7 +973,10 @@ describe('WhatsApp webhook HTTP + PGlite integration (FakeWhatsAppProvider only)
     });
     expect(rPending.statusCode).toBe(200);
     await drain();
-    expect(fakeProvider.downloadCalls.length).toBe(downloadsStart);
+    expect(
+      await t.asAdmin((q) => q(`SELECT 1 FROM public.whatsapp_pending_media WHERE provider_message_id = 'wamid.pending.1'`)),
+    ).toHaveLength(0);
+    expect(await t.asAdmin((q) => q('SELECT 1 FROM public.inbox_items'))).toHaveLength(0);
 
     // Wrong code -> silent 200, stays pending
     const badCodeBody = makeTextWebhookPayload({
@@ -1045,9 +1048,7 @@ describe('WhatsApp webhook HTTP + PGlite integration (FakeWhatsAppProvider only)
       chunkSize: 512 * 1024,
     });
 
-    const beforeDownloads = fakeProvider.downloadCalls.length;
-
-    // Unknown phone -> silent 200, no download call
+    // Unknown phone -> silent 200, nothing in the capture queue (1609: only the back-office inbox looks at the file)
     const unknownBody = makeMediaWebhookPayload({ id: 'wamid.unk.1', from: '212699999999', mediaId: 'm-spoof' });
     const rUnknown = await app.inject({
       method: 'POST',
@@ -1056,7 +1057,11 @@ describe('WhatsApp webhook HTTP + PGlite integration (FakeWhatsAppProvider only)
       payload: unknownBody,
     });
     expect(rUnknown.statusCode).toBe(200);
-    expect(fakeProvider.downloadCalls.length).toBe(beforeDownloads);
+    await drain();
+    expect(
+      await t.asAdmin((q) => q(`SELECT 1 FROM public.whatsapp_pending_media WHERE provider_message_id = 'wamid.unk.1'`)),
+    ).toHaveLength(0);
+    const beforeDownloads = fakeProvider.downloadCalls.length;
 
     // Wrong phone_number_id on verified sender -> silent 200, no download call
     const wrongIdMedia = makeMediaWebhookPayload({

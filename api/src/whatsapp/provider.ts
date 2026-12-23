@@ -1,11 +1,11 @@
 // Capture Slice 2 — WhatsApp Business Cloud API provider interface, Cloud adapter, and Fake adapter.
 // Security rules:
-//   - Fixed Meta Graph base URL: https://graph.facebook.com/v21.0/
+//   - Fixed Meta Graph base URL: https://graph.facebook.com/v26.0/
 //   - Env var names read by name only (never logged, never serialized, never echoed in errors).
 //   - Media download enforces a hard streaming byte cap and HTTPS Meta-host allowlist (SSRF guard).
 //   - sendTemplate is the Slice 3 payment-reminder hook (defined here, NOT called in Slice 2).
 
-export const META_GRAPH_BASE_URL = 'https://graph.facebook.com/v21.0/';
+export const META_GRAPH_BASE_URL = 'https://graph.facebook.com/v26.0/';
 
 export const WHATSAPP_ENV_NAMES = {
   verifyToken: 'WHATSAPP_VERIFY_TOKEN',
@@ -64,9 +64,18 @@ export interface SendTemplateRequest {
   components?: SendTemplateComponent[];
 }
 
+/**
+ * Who receives a message: the phone number, or Meta's ID of the user (BSUID) when he shares no number (with both, the number
+ * is used). callbackData: our own id of the message; Meta sends it back with every delivery status.
+ */
+export interface MessageTarget {
+  toE164?: string;
+  recipient?: string;
+  callbackData?: string;
+}
+
 /** Free-form reply payload sent inside Meta's 24-hour customer service window (NOT a paid template). */
-export interface SendTextRequest {
-  toE164: string;
+export interface SendTextRequest extends MessageTarget {
   body: string;
   /** Opt-in URL preview card in WhatsApp; defaults to false so failure notices never render previews. */
   previewUrl?: boolean;
@@ -85,24 +94,22 @@ export interface SendInteractiveListRow {
 
 /** Interactive reply-button or list message payload inside Meta's 24-hour customer service window. */
 export type SendInteractiveRequest =
-  | {
+  | (MessageTarget & {
       kind: 'button';
-      toE164: string;
       headerImageUrl?: string;
       body: string;
       footer?: string;
       buttons: SendInteractiveButton[];
-    }
-  | {
+    })
+  | (MessageTarget & {
       kind: 'list';
-      toE164: string;
       headerText?: string;
       body: string;
       footer?: string;
       buttonText: string;
       sectionTitle: string;
       rows: SendInteractiveListRow[];
-    };
+    });
 
 export interface WhatsAppProvider {
   downloadMedia(mediaId: string, maxBytes: number, signal: AbortSignal): Promise<WhatsAppMediaDownload>;
@@ -128,7 +135,8 @@ export type WhatsAppProviderErrorCode =
 
 /** Error carrying a stable code only (never secrets, phone numbers, URLs with tokens, or bodies). */
 export class WhatsAppProviderError extends Error {
-  constructor(readonly code: WhatsAppProviderErrorCode, readonly status?: number) {
+  /** metaCode: the number Meta gives for a refusal (131047, 131026...), digits only; never its text. */
+  constructor(readonly code: WhatsAppProviderErrorCode, readonly status?: number, readonly metaCode?: string) {
     super(code);
     this.name = 'WhatsAppProviderError';
   }
@@ -137,12 +145,24 @@ export class WhatsAppProviderError extends Error {
 const MEDIA_ID_RE = /^[A-Za-z0-9_-]{1,128}$/;
 const PHONE_NUMBER_ID_RE = /^[0-9]{1,32}$/;
 const E164_RE = /^\+[1-9][0-9]{7,14}$/;
+const RECIPIENT_RE = /^[A-Z]{2}\.[A-Za-z0-9._-]{1,140}$/;
+const CALLBACK_DATA_RE = /^[A-Za-z0-9_-]{1,64}$/;
+const MAX_ANSWER_BYTES = 64 * 1024;
 const TEMPLATE_NAME_RE = /^[a-z0-9_]{1,128}$/;
 const LANG_CODE_RE = /^[a-z]{2}(?:_[A-Z]{2})?$/;
 
-/** Validates a SendInteractiveRequest against Meta Cloud API v21.0 limits and builds the request body. */
+/** The addressing part of a request body, or null when nobody valid is named. */
+function targetFields(t: MessageTarget): Record<string, string> | null {
+  if (t.callbackData !== undefined && !CALLBACK_DATA_RE.test(t.callbackData)) return null;
+  const callback: Record<string, string> = t.callbackData !== undefined ? { biz_opaque_callback_data: t.callbackData } : {};
+  if (t.toE164 !== undefined) return E164_RE.test(t.toE164) ? { to: t.toE164, ...callback } : null;
+  return t.recipient !== undefined && RECIPIENT_RE.test(t.recipient) ? { recipient: t.recipient, ...callback } : null;
+}
+
+/** Validates a SendInteractiveRequest against Meta Cloud API v26.0 limits and builds the request body. */
 function buildInteractivePayload(req: SendInteractiveRequest): Record<string, unknown> {
-  if (!E164_RE.test(req.toE164)) {
+  const target = targetFields(req);
+  if (target === null) {
     throw new WhatsAppProviderError('invalid_interactive_request');
   }
   const text = req.body.trim();
@@ -182,7 +202,7 @@ function buildInteractivePayload(req: SendInteractiveRequest): Record<string, un
     });
     return {
       messaging_product: 'whatsapp',
-      to: req.toE164,
+      ...target,
       type: 'interactive',
       interactive: {
         type: 'button',
@@ -226,7 +246,7 @@ function buildInteractivePayload(req: SendInteractiveRequest): Record<string, un
   });
   return {
     messaging_product: 'whatsapp',
-    to: req.toE164,
+    ...target,
     type: 'interactive',
     interactive: {
       type: 'list',
@@ -309,7 +329,7 @@ export interface CloudWhatsAppProviderOptions {
   fetchFn?: typeof fetch;
 }
 
-/** Production Meta WhatsApp Business Cloud API v21.0 adapter. */
+/** Production Meta WhatsApp Business Cloud API v26.0 adapter. */
 export class CloudWhatsAppProvider implements WhatsAppProvider {
   private readonly accessToken: string;
   private readonly phoneNumberId: string;
@@ -404,33 +424,17 @@ export class CloudWhatsAppProvider implements WhatsAppProvider {
     return { bytes, reportedMime };
   }
 
-  /** Sends a free-form text reply inside Meta's 24-hour customer service window (NOT a paid template). */
-  async sendText(req: SendTextRequest, signal: AbortSignal): Promise<{ providerMessageId: string }> {
-    const text = req.body.trim();
-    if (!E164_RE.test(req.toE164) || text.length === 0 || text.length > 4096) {
-      throw new WhatsAppProviderError('invalid_text_request');
-    }
-
-    const endpoint = new URL(`${this.phoneNumberId}/messages`, META_GRAPH_BASE_URL);
-    const body = JSON.stringify({
-      messaging_product: 'whatsapp',
-      to: req.toE164,
-      type: 'text',
-      text: {
-        preview_url: Boolean(req.previewUrl),
-        body: text,
-      },
-    });
-
+  /** POST /<number>/messages. A refusal carries its HTTP status and Meta's numeric code, never its text. */
+  private async postMessage(payload: Record<string, unknown>, signal: AbortSignal): Promise<{ providerMessageId: string }> {
     let res: Response;
     try {
-      res = await this.fetchFn(endpoint, {
+      res = await this.fetchFn(new URL(`${this.phoneNumberId}/messages`, META_GRAPH_BASE_URL), {
         method: 'POST',
         headers: {
           Authorization: `Bearer ${this.accessToken}`,
           'Content-Type': 'application/json',
         },
-        body,
+        body: JSON.stringify(payload),
         redirect: 'error',
         signal,
       });
@@ -438,56 +442,47 @@ export class CloudWhatsAppProvider implements WhatsAppProvider {
       throw new WhatsAppProviderError(signal.aborted ? 'aborted' : 'upstream_error');
     }
 
-    if (!res.ok) throw new WhatsAppProviderError('upstream_error', res.status);
-
-    let data: { messages?: Array<{ id?: unknown }> };
-    try {
-      data = (await res.json()) as { messages?: Array<{ id?: unknown }> };
-    } catch {
-      throw new WhatsAppProviderError('upstream_error');
+    interface Answer {
+      messages?: Array<{ id?: unknown }>;
+      error?: { code?: unknown };
     }
-    const id = data.messages?.[0]?.id;
+    const data = await readResponseWithCap(res, MAX_ANSWER_BYTES, signal)
+      .then((b) => JSON.parse(b.toString('utf8')) as Answer | null)
+      .catch(() => null);
+    if (!res.ok) {
+      const code = String(data?.error?.code ?? '');
+      throw new WhatsAppProviderError('upstream_error', res.status, /^[0-9]{1,10}$/.test(code) ? code : undefined);
+    }
+    const id = data?.messages?.[0]?.id;
     if (typeof id !== 'string' || id.length === 0) {
       throw new WhatsAppProviderError('upstream_error');
     }
     return { providerMessageId: id };
   }
 
+  /** Sends a free-form text reply inside Meta's 24-hour customer service window (NOT a paid template). */
+  async sendText(req: SendTextRequest, signal: AbortSignal): Promise<{ providerMessageId: string }> {
+    const text = req.body.trim();
+    const target = targetFields(req);
+    if (target === null || text.length === 0 || text.length > 4096) {
+      throw new WhatsAppProviderError('invalid_text_request');
+    }
+
+    return this.postMessage({
+      messaging_product: 'whatsapp',
+      ...target,
+      type: 'text',
+      text: {
+        preview_url: Boolean(req.previewUrl),
+        body: text,
+      },
+    }, signal);
+  }
+
   /** Sends an interactive button or list reply inside Meta's 24-hour customer service window. */
   async sendInteractive(req: SendInteractiveRequest, signal: AbortSignal): Promise<{ providerMessageId: string }> {
     const payload = buildInteractivePayload(req);
-    const endpoint = new URL(`${this.phoneNumberId}/messages`, META_GRAPH_BASE_URL);
-    const body = JSON.stringify(payload);
-
-    let res: Response;
-    try {
-      res = await this.fetchFn(endpoint, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${this.accessToken}`,
-          'Content-Type': 'application/json',
-        },
-        body,
-        redirect: 'error',
-        signal,
-      });
-    } catch {
-      throw new WhatsAppProviderError(signal.aborted ? 'aborted' : 'upstream_error');
-    }
-
-    if (!res.ok) throw new WhatsAppProviderError('upstream_error', res.status);
-
-    let data: { messages?: Array<{ id?: unknown }> };
-    try {
-      data = (await res.json()) as { messages?: Array<{ id?: unknown }> };
-    } catch {
-      throw new WhatsAppProviderError('upstream_error');
-    }
-    const id = data.messages?.[0]?.id;
-    if (typeof id !== 'string' || id.length === 0) {
-      throw new WhatsAppProviderError('upstream_error');
-    }
-    return { providerMessageId: id };
+    return this.postMessage(payload, signal);
   }
 
   /** Slice 3 hook: sends an approved WhatsApp template message (NOT called by Slice 2). */
@@ -496,8 +491,7 @@ export class CloudWhatsAppProvider implements WhatsAppProvider {
       throw new WhatsAppProviderError('invalid_template_request');
     }
 
-    const endpoint = new URL(`${this.phoneNumberId}/messages`, META_GRAPH_BASE_URL);
-    const body = JSON.stringify({
+    return this.postMessage({
       messaging_product: 'whatsapp',
       to: req.toE164,
       type: 'template',
@@ -506,37 +500,7 @@ export class CloudWhatsAppProvider implements WhatsAppProvider {
         language: { code: req.languageCode },
         ...(req.components ? { components: req.components } : {}),
       },
-    });
-
-    let res: Response;
-    try {
-      res = await this.fetchFn(endpoint, {
-        method: 'POST',
-        headers: {
-          Authorization: `Bearer ${this.accessToken}`,
-          'Content-Type': 'application/json',
-        },
-        body,
-        redirect: 'error',
-        signal,
-      });
-    } catch {
-      throw new WhatsAppProviderError(signal.aborted ? 'aborted' : 'upstream_error');
-    }
-
-    if (!res.ok) throw new WhatsAppProviderError('upstream_error', res.status);
-
-    let data: { messages?: Array<{ id?: unknown }> };
-    try {
-      data = (await res.json()) as { messages?: Array<{ id?: unknown }> };
-    } catch {
-      throw new WhatsAppProviderError('upstream_error');
-    }
-    const id = data.messages?.[0]?.id;
-    if (typeof id !== 'string' || id.length === 0) {
-      throw new WhatsAppProviderError('upstream_error');
-    }
-    return { providerMessageId: id };
+    }, signal);
   }
 }
 
@@ -555,6 +519,8 @@ export class FakeWhatsAppProvider implements WhatsAppProvider {
   readonly sentTexts: SendTextRequest[] = [];
   readonly sentInteractives: SendInteractiveRequest[] = [];
   readonly sentTemplates: SendTemplateRequest[] = [];
+  /** Our own id given with each text / interactive message, in the order they left. */
+  readonly callbackData: Array<string | undefined> = [];
   private seq = 0;
 
   seedMedia(mediaId: string, fixture: FakeMediaFixture): void {
@@ -608,11 +574,13 @@ export class FakeWhatsAppProvider implements WhatsAppProvider {
       throw new WhatsAppProviderError('aborted');
     }
     const text = req.body.trim();
-    if (!E164_RE.test(req.toE164) || text.length === 0 || text.length > 4096) {
+    const target = targetFields(req);
+    if (target === null || text.length === 0 || text.length > 4096) {
       throw new WhatsAppProviderError('invalid_text_request');
     }
+    this.callbackData.push(req.callbackData);
     this.sentTexts.push({
-      toE164: req.toE164,
+      ...(req.toE164 !== undefined ? { toE164: req.toE164 } : { recipient: req.recipient }),
       body: text,
       ...(req.previewUrl !== undefined ? { previewUrl: req.previewUrl } : {}),
     });
@@ -625,6 +593,7 @@ export class FakeWhatsAppProvider implements WhatsAppProvider {
       throw new WhatsAppProviderError('aborted');
     }
     buildInteractivePayload(req);
+    this.callbackData.push(req.callbackData);
     this.sentInteractives.push(req);
     this.seq += 1;
     return { providerMessageId: `wamid.fake.interactive.${this.seq}` };
