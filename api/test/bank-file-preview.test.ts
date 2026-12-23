@@ -93,7 +93,10 @@ describe('a statement in PDF', () => {
       rows: [['2026-12-05', 'FRAIS TENUE DE COMPTE', '-4500', null], ['2026-12-08', 'Virement — masqué', '100000', null]],
       skipped: [{ line: 3, kind: 'zero', text: 'FRAIS TENUE DE COMPTE' }],
     });
-    expect(result.body).not.toMatch(/SOCIETE|EXEMPLE|0001234|2222/);
+    // the file's fingerprint is left out: a random hash can hold 2222 by chance
+    const { fileSha256, ...answer } = result.json() as { fileSha256: string };
+    expect(fileSha256).toMatch(/^[0-9a-f]{64}$/);
+    expect(JSON.stringify(answer)).not.toMatch(/SOCIETE|EXEMPLE|0001234|2222/);
   });
   it('refuses with the page and the line itself, not hidden as an account number', async () => {
     const result = await upload('importer', await statementPdf({ operations: [{ ...fee, end: 540 }] }));
