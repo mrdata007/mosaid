@@ -85,8 +85,7 @@
     "failed": "Non envoyé",
     "unknown": "Envoi incertain",
     "unknownHelp": "La connexion a coupé pendant l'envoi : le client l'a peut-être reçu.",
-    "resend": "Renvoyer",
-    "resent": "Renvoyé plus bas."
+    "takeBack": "Reprendre le texte"
   },
   "reason": {
     "noAddress": "Ce contact a changé de numéro : vous pourrez répondre quand il écrira de nouveau.",

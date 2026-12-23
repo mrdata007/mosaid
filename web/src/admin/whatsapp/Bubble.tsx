@@ -1,10 +1,7 @@
 // One message: the contact's at the start side, ours at the end side. Plain text only: nothing a contact writes becomes a
-// link or a drawing. Under ours: where the message is, in words, and « Renvoyer » when it did not leave for sure.
-import { AdminFailure, adminErrorKey } from '../api';
-import { useTranslation } from 'react-i18next';
+// link or a drawing. Under ours: where the message is, in words, and « Reprendre le texte » when it did not leave for sure.
 import { Shape } from '../../mosaid/Shape';
 import { useAdminSession } from '../session';
-import { useResend } from './drafts';
 import { FileView } from './FileView';
 import { useDates, useT } from './i18n';
 import { boldParts, hasFile, locationText, reasonOf, statusKey, type WaMessage } from './model';
@@ -66,36 +63,25 @@ function Content({ m }: { m: WaMessage }) {
   }
 }
 
-/** Not sent, or not sure: said beside a shape, with the way to send it again. */
-function Trouble({ m, conversation, answersId }: { m: WaMessage; conversation: string; answersId: string | null }) {
+/** Not sent, or not sure: said beside a shape, with the way to take the text back into the box. */
+function Trouble({ m, onTakeBack }: { m: WaMessage; onTakeBack: ((text: string) => void) | null }) {
   const t = useT();
-  const admin = useTranslation('admin').t;
-  const { api, canWrite } = useAdminSession();
-  const again = useResend(conversation, m.id);
+  const { canWrite } = useAdminSession();
   const failed = m.status === 'failed';
+  const text = m.direction === 'staff' && canWrite ? m.body : null;
   return (
     <div className="mo-wa-trouble" data-tone={failed ? 'danger' : 'warn'}>
       <span>{failed ? reasonOf(m.errorCode, t) : t('status.unknownHelp')}</span>
-      {again.error && (
-        <span role="alert">{again.error === 'unclear' ? admin('error.network') : again.error instanceof AdminFailure ? admin(adminErrorKey(again.error)) : null}</span>
-      )}
-      {again.done ? (
-        <span>{t('status.resent')}</span>
-      ) : (
-        answersId !== null &&
-        canWrite &&
-        m.direction === 'staff' &&
-        m.body !== null && (
-          <button type="button" className="o-btn o-btn--secondary mo-wa-tap" disabled={again.sending} onClick={() => void again.resend(api, answersId, m.body ?? '')}>
-            {again.sending ? t('reply.sending') : t('status.resend')}
-          </button>
-        )
+      {onTakeBack !== null && text !== null && (
+        <button type="button" className="o-btn o-btn--secondary mo-wa-tap" onClick={() => onTakeBack(text)}>
+          {t('status.takeBack')}
+        </button>
       )}
     </div>
   );
 }
 
-export function Bubble({ message: m, conversation, answersId }: { message: WaMessage; conversation: string; /** what an answer sent now is for; null = no answer possible */ answersId: string | null }) {
+export function Bubble({ message: m, onTakeBack }: { message: WaMessage; /** null = there is no box to put a text into */ onTakeBack: ((text: string) => void) | null }) {
   const t = useT();
   const dates = useDates();
   if (m.kind === 'other' && m.body === 'number_changed') {
@@ -122,7 +108,7 @@ export function Bubble({ message: m, conversation, answersId }: { message: WaMes
             </span>
           )}
         </p>
-        {trouble && <Trouble m={m} conversation={conversation} answersId={answersId} />}
+        {trouble && <Trouble m={m} onTakeBack={onTakeBack} />}
       </div>
     </li>
   );

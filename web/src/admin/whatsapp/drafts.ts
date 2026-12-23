@@ -17,10 +17,8 @@ const EMPTY: Draft = { text: '', sending: false, error: null };
 
 let owner = '';
 const drafts = new Map<string, Draft>();
-/** key -> the event id of a send without an answer yet. */
+/** conversation -> the event id of a send without an answer yet. */
 const events = new Map<string, { text: string; id: string; answersId: string }>();
-/** Messages sent again from here: their button goes away. */
-const resent = new Set<string>();
 const listeners = new Set<() => void>();
 let version = 0;
 
@@ -39,7 +37,6 @@ export function ownDrafts(staffId: string): void {
   owner = staffId;
   drafts.clear();
   events.clear();
-  resent.clear();
 }
 
 const put = (key: string, d: Draft): void => {
@@ -49,26 +46,26 @@ const put = (key: string, d: Draft): void => {
 };
 
 /** True when the server took the message. */
-async function send(api: AdminApi, key: string, conversation: string, answersId: string, text: string): Promise<boolean> {
-  const was = drafts.get(key) ?? EMPTY;
+async function send(api: AdminApi, conversation: string, answersId: string, text: string): Promise<boolean> {
+  const was = drafts.get(conversation) ?? EMPTY;
   if (was.sending) return false; // one send at a time
   const mine = owner;
-  put(key, { ...was, sending: true, error: null });
-  const known = events.get(key);
+  put(conversation, { ...was, sending: true, error: null });
+  const known = events.get(conversation);
   const event = known?.text === text ? known : { text, id: crypto.randomUUID(), answersId };
-  events.set(key, event);
+  events.set(conversation, event);
   const settle = (d: Partial<Draft>) => {
-    if (owner === mine) put(key, { ...(drafts.get(key) ?? EMPTY), sending: false, ...d });
+    if (owner === mine) put(conversation, { ...(drafts.get(conversation) ?? EMPTY), sending: false, ...d });
   };
   try {
     await api.post(`/whatsapp/conversations/${encodeURIComponent(conversation)}/reply`, { clientEventId: event.id, answersId: event.answersId, text });
-    events.delete(key);
+    events.delete(conversation);
     settle({ text: '', error: null });
     announceChange();
     return true;
   } catch (e) {
     const unclear = !(e instanceof AdminFailure) || AMBIGUOUS_CODES.has(e.code);
-    if (!unclear) events.delete(key); // refused for sure: the next try is a new message
+    if (!unclear) events.delete(conversation); // refused for sure: the next try is a new message
     settle({ error: unclear ? 'unclear' : e });
     announceChange();
     return false;
@@ -79,25 +76,13 @@ export function useDraft(conversation: string) {
   useSyncExternalStore(subscribe, () => version);
   const draft = drafts.get(conversation) ?? EMPTY;
   const setText = useCallback((text: string) => put(conversation, { ...(drafts.get(conversation) ?? EMPTY), text, error: null }), [conversation]);
-  const submit = useCallback((api: AdminApi, answersId: string, text: string) => send(api, conversation, conversation, answersId, text), [conversation]);
+  const submit = useCallback((api: AdminApi, answersId: string, text: string) => send(api, conversation, answersId, text), [conversation]);
   return { draft, setText, submit };
 }
 
-/** « Renvoyer »: the same text as a new message, once per message shown. */
-export function useResend(conversation: string, message: string) {
-  useSyncExternalStore(subscribe, () => version);
-  const key = `again:${message}`;
-  const state = drafts.get(key) ?? EMPTY;
-  return {
-    sending: state.sending,
-    error: state.error,
-    done: resent.has(message),
-    async resend(api: AdminApi, answersId: string, text: string) {
-      if (resent.has(message)) return;
-      if (await send(api, key, conversation, answersId, text)) {
-        resent.add(message);
-        changed();
-      }
-    },
-  };
+/** « Reprendre le texte »: a text that did not leave goes back into the box, after what is typed there. Nothing is sent. */
+export function takeBack(conversation: string, text: string): void {
+  const was = drafts.get(conversation) ?? EMPTY;
+  if (was.sending) return; // the box empties when that send ends
+  put(conversation, { ...was, text: was.text.trim() === '' ? text : `${was.text}\n${text}`, error: null });
 }

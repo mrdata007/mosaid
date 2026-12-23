@@ -46,7 +46,10 @@ test('10. WhatsApp: arrives, badge, answer, sent, read, writes again', async ({ 
     await answer(page, `Essai ${how}`);
     await expect(line(page, `Essai ${how}`)).toContainText(said, { timeout: 15_000 });
   }
-  await line(page, 'Essai refused').getByRole('button', { name: 'Renvoyer' }).click();
+  await line(page, 'Essai refused').getByRole('button', { name: 'Reprendre le texte' }).click();
+  await expect(page.getByRole('textbox', { name: 'Votre réponse' })).toHaveValue('Essai refused');
+  await expect(page.getByRole('textbox', { name: 'Votre réponse' })).toBeFocused();
+  await page.getByRole('button', { name: 'Envoyer', exact: true }).click();
   await expect.poll(async () => (await sent()).texts.filter((x) => x.body === 'Essai refused').length, { timeout: 15_000 }).toBe(1);
 
   await fetch(`${CONTROL}/wa/age?phone=${from}`, { method: 'POST' });

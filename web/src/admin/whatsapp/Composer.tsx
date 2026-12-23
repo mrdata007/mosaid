@@ -1,7 +1,7 @@
 // The answer. Enter = a new line, « Envoyer » or Ctrl+Enter sends. WhatsApp accepts an answer for 24 hours after the
 // contact's last message: after that the box gives way to the two other means (a call, one's own WhatsApp).
 import { waTextOk, WA_TEXT_MAX } from '@erp/contract';
-import { useId, useLayoutEffect, useRef } from 'react';
+import { useId, useImperativeHandle, useLayoutEffect, useRef, type Ref } from 'react';
 import { useTranslation } from 'react-i18next';
 import { adminErrorKey } from '../api';
 import { formatCount } from '../format';
@@ -10,12 +10,24 @@ import { useDraft } from './drafts';
 import { useT } from './i18n';
 import { digits } from './model';
 
-export function Composer({ conversation, answersId, phone, reachable, until }: { conversation: string; answersId: string | null; phone: string | null; reachable: boolean; until: string | null }) {
+/** What the thread may ask of the box: the cursor after its last character. */
+export interface BoxHandle {
+  toEnd: () => void;
+}
+
+export function Composer({ handle, conversation, answersId, phone, reachable, until }: { handle: Ref<BoxHandle>; conversation: string; answersId: string | null; phone: string | null; reachable: boolean; until: string | null }) {
   const t = useT();
   const admin = useTranslation('admin').t;
   const { api } = useAdminSession();
   const { draft, setText, submit } = useDraft(conversation);
   const box = useRef<HTMLTextAreaElement>(null);
+  useImperativeHandle(handle, () => ({
+    toEnd: () => {
+      const el = box.current;
+      el?.focus();
+      el?.setSelectionRange(el.value.length, el.value.length);
+    },
+  }), []);
   const id = useId();
   const long = draft.text.trim().length > WA_TEXT_MAX;
   const ready = waTextOk(draft.text) && !draft.sending;

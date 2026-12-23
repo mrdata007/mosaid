@@ -2,6 +2,7 @@
 // Refreshed every 6 seconds. The reader stays where he is when something arrives; "read" goes up to the last message he
 // has on screen, so one that arrives while he reads further up stays unread.
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type ReactNode } from 'react';
+import { flushSync } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import { Link, useNavigate } from 'react-router';
 import { moroccoDay } from '@erp/contract';
@@ -15,7 +16,8 @@ import { SafeReasonDialog } from '../SafeReasonDialog';
 import { useAdminSession } from '../session';
 import { useSafeWrite } from '../useSafeWrite';
 import { Bubble } from './Bubble';
-import { Composer } from './Composer';
+import { Composer, type BoxHandle } from './Composer';
+import { takeBack } from './drafts';
 import { useDates, useT } from './i18n';
 import { announceChange, isAwake, isGone, THREAD_MS, useLive } from './live';
 import { contactName, lastShown, mergeShown, untilText, type Shown, type WaThread } from './model';
@@ -148,6 +150,7 @@ export function Thread({ id }: { id: string }) {
   const [olderState, setOlderState] = useState<'idle' | 'loading' | 'failed'>('idle');
   const [atEnd, setAtEnd] = useState(true);
   const scroller = useRef<HTMLDivElement>(null);
+  const box = useRef<BoxHandle>(null);
   /** Distance to the end kept while older messages come in above. */
   const keep = useRef<number | null>(null);
   const readTo = useRef<string | null>(null);
@@ -217,6 +220,10 @@ export function Thread({ id }: { id: string }) {
     return <Loading />;
   }
 
+  const onTakeBack = (text: string) => {
+    flushSync(() => takeBack(id, text));
+    box.current?.toEnd();
+  };
   const until = untilText(seen.replyUntil, Date.now(), t, dates);
   const lines: ReactNode[] = [];
   let day = '';
@@ -230,7 +237,7 @@ export function Thread({ id }: { id: string }) {
         </li>,
       );
     }
-    lines.push(<Bubble key={m.id} message={m} conversation={id} answersId={until === null ? null : seen.answersId} />);
+    lines.push(<Bubble key={m.id} message={m} onTakeBack={until === null || seen.answersId === null ? null : onTakeBack} />);
   }
 
   return (
@@ -281,7 +288,7 @@ export function Thread({ id }: { id: string }) {
           </button>
         )}
       </div>
-      <Composer conversation={id} answersId={seen.answersId} phone={seen.phone} reachable={seen.reachable} until={until} />
+      <Composer handle={box} conversation={id} answersId={seen.answersId} phone={seen.phone} reachable={seen.reachable} until={until} />
     </>
   );
 }

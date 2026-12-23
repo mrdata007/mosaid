@@ -195,9 +195,10 @@ describe('conversation', () => {
   });
 
   it('window closed: no box; a call or one\'s own WhatsApp; without a number it says so', async () => {
-    renderAdmin(routes({ [`GET /whatsapp/conversations/${A}`]: [ok(thread([msg()], { replyUntil: null }))] }), `/whatsapp/${A}`);
+    renderAdmin(routes({ [`GET /whatsapp/conversations/${A}`]: [ok(thread([msg(), ours({ status: 'failed', errorCode: 'meta_1' })], { replyUntil: null }))] }), `/whatsapp/${A}`);
     expect(await screen.findByText("Plus de 24 h depuis son dernier message : WhatsApp n'accepte plus de réponse ici.")).toBeInTheDocument();
     expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Reprendre le texte' })).toBeNull();
     expect(screen.getByRole('link', { name: 'Appeler' })).toHaveAttribute('href', `tel:${PHONE}`);
     expect(screen.getByRole('link', { name: 'Écrire depuis mon WhatsApp' })).toHaveAttribute('href', 'https://wa.me/212600000001');
   });
@@ -214,6 +215,7 @@ describe('conversation', () => {
     renderAdmin(routes({ [`GET /whatsapp/conversations/${A}`]: [ok(thread([msg(), waiting], { replyUntil: null, phone: null, reachable: false }))] }), `/whatsapp/${A}`);
     expect(await screen.findAllByText("Ce contact a changé de numéro : vous pourrez répondre quand il écrira de nouveau.")).toHaveLength(2);
     expect(screen.queryByText(/Plus de 24 h/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Reprendre le texte' })).toBeNull();
     expect(screen.queryByRole('textbox', { name: 'Votre réponse' })).toBeNull();
     expect(screen.queryByRole('link', { name: 'Appeler' })).toBeNull();
   });
@@ -280,7 +282,7 @@ describe('conversation', () => {
     await waitFor(() => expect(bodies().map((b) => [b.text, b.answersId])).toEqual([['Bonjour', last.id], ['Bonjour', last.id], ['Suite', newer.id]]));
   });
 
-  it('not sent: the reason and « Renvoyer », one new message even on a double click; uncertain: said in words', async () => {
+  it('not sent: the reason and « Reprendre le texte », back in the box and nothing sent before « Envoyer »; uncertain: said in words', async () => {
     const [bad, maybe] = [ours({ body: 'Raté', status: 'failed', errorCode: 'meta_131026' }), ours({ body: 'Peut-être', status: 'unknown' })];
     const { user, calls } = renderAdmin(
       routes({
@@ -292,12 +294,24 @@ describe('conversation', () => {
     expect(await screen.findByText('Ce contact ne peut pas recevoir ce message sur WhatsApp.')).toBeInTheDocument();
     expect(screen.getByText("La connexion a coupé pendant l'envoi : le client l'a peut-être reçu.")).toBeInTheDocument();
     expect(screen.getByText('Envoi incertain')).toBeInTheDocument();
-    await user.dblClick(screen.getAllByRole('button', { name: 'Renvoyer' })[0]!);
-    expect(await screen.findByText('Renvoyé plus bas.')).toBeInTheDocument();
-    const sent = calls.filter((c) => c.path.endsWith('/reply'));
-    expect(sent).toHaveLength(1);
-    expect(sent[0]!.body).toEqual({ clientEventId: expect.any(String), answersId: expect.any(String), text: 'Raté' });
-    expect(screen.getAllByRole('button', { name: 'Renvoyer' })).toHaveLength(1);
+    const back = () => screen.getAllByRole('button', { name: 'Reprendre le texte' });
+    const sent = () => calls.filter((c) => c.path.endsWith('/reply'));
+    await user.click(back()[0]!);
+    const field = (await box()) as HTMLTextAreaElement;
+    expect(field).toHaveValue('Raté');
+    expect(field).toHaveFocus();
+    expect(field.selectionStart).toBe(4);
+    // what is typed stays, the text comes after it
+    await user.click(back()[1]!);
+    expect(field).toHaveValue('Raté\nPeut-être');
+    expect(field.selectionStart).toBe(field.value.length);
+    expect(sent()).toHaveLength(0);
+    await user.click(screen.getByRole('button', { name: 'Envoyer' }));
+    await waitFor(() => expect(field).toHaveValue(''));
+    expect(sent().map((c) => c.body)).toEqual([{ clientEventId: expect.any(String), answersId: expect.any(String), text: 'Raté\nPeut-être' }]);
+    // the failed answer stays, marked
+    expect(screen.getByText('Ce contact ne peut pas recevoir ce message sur WhatsApp.')).toBeInTheDocument();
+    expect(back()).toHaveLength(2);
   });
 
   it('automatic answers: the switch', async () => {
