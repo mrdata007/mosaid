@@ -849,6 +849,50 @@ describe('the reason of a supplier credit (1608): two writes, checked before the
   }, 60_000);
 });
 
+it('the links of a supplier credit (1608): a link given up after an unanswered save is not left behind by the next one', async () => {
+  const line = (n: number) => ({ ...bill('withFile').lines[0]!, id: billId(910 + n), position: n, description: `Ligne ${n}`, originalLineId: null as string | null });
+  const source = { ...bill('withFile'), id: billId(905), status: 'confirmed' as const, lines: [line(1), line(2)] };
+  const rec = { ...bill('selfApproved'), kind: 'credit_note' as const, creditNoteReason: 'return' as const, correctsId: source.id, lines: [line(3), line(4)] };
+  let at = 1;
+  let lose = 2;
+  const events = new Map<string, number>();
+  const rev = (n: number) => String(n).repeat(64);
+  const { user, calls } = renderAt(`/a/comptabilite/remboursements/${rec.id}`, { overrides: [
+    { op: billsGet, answer: (raw) => ({ status: 200, body: { data: (raw as { billId: string }).billId === rec.id ? structuredClone({ ...rec, revision: rev(at) }) : source } }) },
+    { op: billsUpdate, answer: (raw) => {
+      const sent = raw as { clientEventId: string; expectedRevision?: string; originalLineLinks: { lineId: string; originalLineId: string | null }[] };
+      if (!events.has(sent.clientEventId)) {
+        if (sent.expectedRevision !== rev(at)) return { status: 409, body: { code: 'draft_changed' } };
+        for (const l of sent.originalLineLinks) rec.lines.find((x) => x.id === l.lineId)!.originalLineId = l.originalLineId;
+        at += 1;
+        events.set(sent.clientEventId, at);
+      }
+      if (lose-- > 0) throw new Error('dropped');
+      return { status: 200, body: { data: { ok: true, revision: rev(events.get(sent.clientEventId)!) } } };
+    } },
+  ] });
+  const window = async () => {
+    await user.click(await screen.findByRole('button', { name: 'Associer les lignes à la facture d’origine' }));
+    const dialog = within(await screen.findByRole('dialog'));
+    const boxes = await dialog.findAllByRole('combobox');
+    return { dialog, first: boxes[0]!, second: boxes[1]!, save: dialog.getByRole('button', { name: 'Enregistrer' }) };
+  };
+  const one = await window();
+  await user.selectOptions(one.first, billId(911));
+  await user.click(one.save);
+  await waitFor(() => expect(calls(billsUpdate.name)).toHaveLength(2), { timeout: 5000 });
+  await one.dialog.findByRole('alert');
+  expect(rec.lines[0]!.originalLineId).toBe(billId(911));
+  await user.click(one.dialog.getByRole('button', { name: 'Annuler' }));
+
+  const two = await window();
+  expect(two.first).toHaveValue('');
+  await user.selectOptions(two.second, billId(912));
+  await user.click(two.save);
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect(rec.lines.map((l) => l.originalLineId)).toEqual([null, billId(912)]);
+}, 60_000);
+
 it('preserves the original TTC and unknown VAT when only the legacy line description changes', () => {
   const rec = { ...bill('sansPiece'), lines: [{ ...bill('sansPiece').lines[0]!, itemId: null, lineTotalCentimes: 12000, vatRateBp: 2000, vatCentimes: null }] };
   const draft = billDraft(rec);

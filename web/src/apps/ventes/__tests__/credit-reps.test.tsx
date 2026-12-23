@@ -189,7 +189,7 @@ describe('reps (pure)', () => {
       ['first', prop({ source: 'item', priceRuleId: null, priceCentimes: 10500, listPriceCentimes: 10500, discountBp: null })],
       ['second', prop({ priceCentimes: 9000, listPriceCentimes: 10000 })],
     ]);
-    const input = repLinesInput([changed, untouched], proposals, true)!;
+    const input = repLinesInput([changed, untouched], proposals, [stored, { ...stored, quoteLineId: 'stored2' }])!;
     expect(input).toMatchObject([
       { quoteLineId: 'stored2', unitPriceCentimes: 9000, discountBp: 1000, priceSource: 'rule', priceRuleId: 'r1' },
       { quoteLineId: 'stored1', qty: 1 },
@@ -197,6 +197,9 @@ describe('reps (pure)', () => {
     expect(input[1]).not.toHaveProperty('priceSource');
     expect(input[1]).not.toHaveProperty('unitPriceCentimes');
     expect(lineFigures(untouched, proposals.get('first'))).toMatchObject({ net: 10000, priceSource: 'rule', priceRuleId: 'old' });
+    // the draft holds another price, or no longer that line: the price on the screen is sent
+    expect(repLinesInput([untouched], proposals, [{ ...stored, unitPriceCentimes: 9500 }])![0]).toMatchObject({ quoteLineId: 'stored1', unitPriceCentimes: 10000 });
+    expect(repLinesInput([untouched], proposals, [])![0]).toMatchObject({ quoteLineId: null, unitPriceCentimes: 10000 });
   });
 
   it('keeps the saved manual list on its original basis and waits for a price on a new basis', () => {
@@ -210,7 +213,7 @@ describe('reps (pure)', () => {
     const carton = { ...line, unitId: 'carton' };
     expect(lineFigures(carton, undefined)).toBeNull();
     expect(lineFigures(carton, prop({ unitId: 'carton', priceCentimes: null }))).toBeNull();
-    expect(repLinesInput([carton], new Map(), true)).toBeNull();
+    expect(repLinesInput([carton], new Map(), [saved])).toBeNull();
   });
 
   it('the limit: under the proposed net by more than the maximum (G2 rule); the owner has none', () => {
@@ -386,7 +389,7 @@ describe('reps on screen (fixtures)', () => {
     expect(calls('rep.quote_update')[1]!.input).toMatchObject({ expectedRevision: '2'.repeat(64), lines: [{ qty: 10 }] });
   }, 60_000);
 
-  it('Mes clients: « Envoyer au bureau » says which version the rep read (1608); after a save whose answer was lost, that save goes first', async () => {
+  it('Mes clients: « Envoyer au bureau » says which version the rep read (1608); after a save whose answer was lost, the quote is read again first', async () => {
     const server = creditRepsServer();
     server.quotes.push({ id: QUOTE, customerId: REP_CUSTOMERS[0]!.id, status: 'draft', source: 'rep', submittedAt: null, createdAt: '2026-11-19T09:00:00Z', lines: [{ quoteLineId: crypto.randomUUID(), itemId: TABLE.id, unitId: DEMO_UNITS[0]!.id, qty: 1, vatRateBp: 2000, unitPriceCentimes: 12000,
       listPriceCentimes: 12000, discountBp: null, priceSource: 'manual' as const }] });
@@ -423,8 +426,9 @@ describe('reps on screen (fixtures)', () => {
     await user.click(submit);
     await waitFor(() => expect(calls('rep.quote_submit')).toHaveLength(1), { timeout: 5000 });
     const saves = calls('rep.quote_update').map((c) => c.input as Sent & { lines: { qty: number }[] });
+    // the same request again (its time of the phone included) says which revision it left; then the new one
     expect(saves.map((s) => s.lines[0]!.qty)).toEqual([2, 2, 2, 3]);
-    expect(saves[2]!.clientEventId).toBe(saves[0]!.clientEventId);
+    expect(saves[2]).toEqual(saves[0]);
     expect(saves[3]!.expectedRevision).toBe('2'.repeat(64));
     expect(calls('rep.quote_submit')[0]!.input).toMatchObject({ quoteId: QUOTE, expectedRevision: '3'.repeat(64) });
     expect(screen.queryByText(/Ce brouillon a changé/)).toBeNull();

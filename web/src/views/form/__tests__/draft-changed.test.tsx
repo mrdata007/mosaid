@@ -1,118 +1,25 @@
 // 1608 on the screen: two people on the same draft. The save says which version the person had read, a refused one keeps what was
 // typed and offers the latest version, and Enregistrer then Confirmer in one click is never taken for someone else's change.
-import { mePermissions } from '@erp/contract';
-import { focusManager } from '@tanstack/react-query';
+import { focusManager, onlineManager } from '@tanstack/react-query';
 import { act, render, screen, waitFor, within } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router';
+import { MemoryRouter } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ApiFailure } from '../../../api/errors';
-import { expectedOf, saveDraft } from '../../../api/draft-revision';
-import { createQueryClient } from '../../../api/query';
-import { fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
-import { achatsServer, FORM_POS } from '../../../apps/achats/fixtures';
-import { chatterServer } from '../../../apps/chatter-fixtures';
-import { comptaServer, FORM_BILLS } from '../../../apps/comptabilite/fixtures';
-import { companyServer } from '../../../apps/fixtures';
-import { INV_RECEIPTS, inventaireServer } from '../../../apps/inventaire/fixtures';
+import { expectedOf, forgetSave, latestOf, saveDraft } from '../../../api/draft-revision';
+import type { FixtureEntry } from '../../../api/transport';
+import { FORM_BILLS } from '../../../apps/comptabilite/fixtures';
 import { ordersServer, ordersState } from '../../../apps/ventes/commandes.fixtures';
-import { FORM_INVOICES, invoicingServer } from '../../../apps/ventes/factures.fixtures';
-import { demoQuote, salesServer } from '../../../apps/ventes/fixtures';
-import { SessionGate } from '../../../auth/SessionGate';
+import { invoicingServer } from '../../../apps/ventes/factures.fixtures';
 import { setLanguage } from '../../../i18n';
-import { appRoutes } from '../../../router';
-import { ShellConfigProvider, type ViewRenderers } from '../../../shell/context';
-import { ListView } from '../../list/ListView';
 import { DraftChanged } from '../DraftChanged';
-import { FormView } from '../FormView';
+import { box, CHANGED, DRAFTS, fill, hex, KEPT, open, REP_DRAFT, type Body, type Draft, type User } from './draft-server';
 
-const VIEWS: ViewRenderers = {
-  list: (p) => <ListView {...p} />,
-  form: (p) => (p.action.form && p.recordId ? <FormView def={p.action.form} recordId={p.recordId} /> : null),
-};
-const RIGHTS = ['partners.view', 'sales.view', 'sales.manage', 'sales.post', 'payments.view', 'purchases.view', 'purchases.draft', 'purchases.manage', 'purchases.post', 'purchase_prices.view', 'stock.view_movements', 'stock.post'];
-const CHANGED = "Ce brouillon a changé depuis que vous l'avez ouvert : vérifiez la dernière version avant de recommencer.";
-const KEPT = "Votre saisie est toujours à l'écran ; elle n'est pas enregistrée.";
-const hex = (n: number) => n.toString(16).padStart(64, '0');
-
-type Body = Record<string, unknown>;
-interface Draft { kind: string; path: string; id: string; get: string; save: string; key: string; entries: () => FixtureEntry[]; field: string | RegExp; typed: string }
-const sales = () => salesServer([demoQuote('draft')]).entries;
-const DRAFTS: Draft[] = [
-  { kind: 'quote', path: '/a/ventes/devis/', id: demoQuote('draft').id, get: 'quotes.get', save: 'quotes.update', key: 'quoteId', entries: sales, field: 'Quantité 1', typed: '7' },
-  { kind: 'invoice', path: '/a/ventes/factures/', id: FORM_INVOICES.draft, get: 'invoices.get', save: 'invoices.update', key: 'invoiceId', field: 'Quantité 1', typed: '7',
-    entries: () => { const orders = ordersState(); return [...ordersServer(undefined, orders), ...invoicingServer(orders, { live: true }).entries, ...sales()]; } },
-  { kind: 'bill', path: '/a/comptabilite/factures-fournisseurs/', id: FORM_BILLS.sansPiece, get: 'bills.get', save: 'bills.update', key: 'billId', entries: () => [...comptaServer().entries, ...sales()], field: 'Date de facturation', typed: '02/11/2026' },
-  { kind: 'purchase order', path: '/a/achats/demandes/', id: FORM_POS.draft, get: 'purchase_orders.get', save: 'purchase_orders.update', key: 'purchaseOrderId', entries: () => [...achatsServer().entries, ...comptaServer().entries, ...sales()], field: 'Quantité 1', typed: '7' },
-  { kind: 'receipt', path: '/a/inventaire/receptions/', id: INV_RECEIPTS.draftNoPo, get: 'receipts.get', save: 'receipts.update', key: 'receiptId', entries: () => inventaireServer().entries, field: 'Quantité 1', typed: '7' },
-];
-
-/**
- * The server's rule on top of the demo servers: the revision given with the draft, compared with the one a write sends; a repeated
- * event gets the revision its first request left. `loses`: the next requests of the save get no answer, written or not.
- */
-function guarded(d: Draft, entries: FixtureEntry[], commit?: string) {
-  let at = 1;
-  const events = new Map<string, string>();
-  const losing: { written: boolean }[] = [];
-  const wrapped = entries.map((e): FixtureEntry => {
-    if (e.op.name === d.get) {
-      return { op: e.op, answer: (raw) => {
-        const a = e.answer(raw);
-        const data = (a.body as { data?: Body | null }).data;
-        return (raw as Body).withRevision && data ? { ...a, body: { data: { ...data, revision: hex(at) } } } : a;
-      } };
-    }
-    if (e.op.name !== d.save && e.op.name !== commit) return e;
-    return { op: e.op, answer: (raw) => {
-      const { expectedRevision: sent, clientEventId } = raw as { expectedRevision?: string; clientEventId?: string };
-      const lose = e.op.name === d.save ? losing.shift() : undefined;
-      if (lose && !lose.written) throw new Error('dropped before the server');
-      const first = events.get(clientEventId ?? '');
-      if (first) {
-        if (lose) throw new Error('dropped');
-        return { status: 200, body: { data: { ok: true, revision: first } } };
-      }
-      if (sent !== undefined && sent !== hex(at)) return { status: 409, body: { code: 'draft_changed' } };
-      const a = e.answer(raw);
-      if (a.status !== 200 || e.op.name !== d.save) return a;
-      at += 1;
-      if (clientEventId) events.set(clientEventId, hex(at));
-      if (lose) throw new Error('dropped after the server');
-      return sent === undefined ? a : { ...a, body: { data: { ok: true, revision: hex(at) } } };
-    } };
-  });
-  return { entries: wrapped, colleagueSaves: () => { at += 1; }, loses: (...how: boolean[]) => { losing.push(...how.map((written) => ({ written }))); }, now: () => hex(at) };
-}
-
-function open(d: Draft, commit?: string) {
-  const g = guarded(d, d.entries(), commit);
-  const transport = fixtureTransport([fixture(mePermissions, RIGHTS), ...companyServer({ invoicingLive: true }), ...g.entries, ...chatterServer().entries], {
-    'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
-  });
-  const router = createMemoryRouter(appRoutes(), { initialEntries: [d.path + d.id] });
-  const queryClient = createQueryClient();
-  render(
-    <SessionGate transport={transport} queryClient={queryClient}>
-      <ShellConfigProvider views={VIEWS}>
-        <RouterProvider router={router} />
-      </ShellConfigProvider>
-    </SessionGate>,
-  );
-  const inputs = (name: string) => transport.calls.filter((c) => c.name === name).map((c) => c.input as Body);
-  return { ...g, router, queryClient, inputs, user: userEvent.setup() };
-}
-const field = (d: Draft) => screen.findByRole('textbox', { name: d.field }, { timeout: 15_000 });
-async function type(d: Draft, user: ReturnType<typeof userEvent.setup>, text = d.typed) {
-  const box = await field(d);
-  await user.clear(box);
-  await user.type(box, text);
-  // a date is taken when its box is left
-  await user.tab();
-}
+const field = (d: Draft) => box(d.field);
+const type = (d: Draft, user: User, text = d.typed) => fill(user, d.field, text);
 
 afterEach(async () => {
   focusManager.setFocused(undefined);
+  onlineManager.setOnline(true);
   await setLanguage('fr', document, '');
 });
 
@@ -168,6 +75,13 @@ describe.each(DRAFTS.map((d) => [d.kind, d] as const))('%s', (_kind, d) => {
   }, 60_000);
 });
 
+/** A bill whose line brings an item: its stock comes in with it, so Confirmer opens its own window. */
+const withItem = (e: FixtureEntry): FixtureEntry => (e.op.name !== 'bills.get' ? e : { op: e.op, answer: (raw) => {
+  const a = e.answer(raw);
+  const data = (a.body as { data: { lines: Body[] } }).data;
+  return { ...a, body: { data: { ...data, lines: data.lines.map((l, i) => (i === 0 ? { ...l, itemId: '00000000-0000-4000-8000-0000000fe002' } : l)) } } };
+} });
+
 describe('confirming', () => {
   const quote = DRAFTS[0]!;
   it('what was typed, saved and confirmed in one click carries the revision its own save left', async () => {
@@ -198,12 +112,6 @@ describe('confirming', () => {
 
   it('a bill changed since it was opened is not confirmed: the window says so and its button stays closed', async () => {
     const bill = DRAFTS[2]!;
-    // an item line: the stock comes in with the bill, so its own window asks where
-    const withItem = (e: FixtureEntry): FixtureEntry => (e.op.name !== 'bills.get' ? e : { op: e.op, answer: (raw) => {
-      const a = e.answer(raw);
-      const data = (a.body as { data: { lines: Body[] } }).data;
-      return { ...a, body: { data: { ...data, lines: data.lines.map((l, i) => (i === 0 ? { ...l, itemId: '00000000-0000-4000-8000-0000000fe002' } : l)) } } };
-    } });
     const { user, inputs, colleagueSaves } = open({ ...bill, id: FORM_BILLS.selfApproved, entries: () => bill.entries().map(withItem) }, 'bills.confirm');
     await field(bill);
     colleagueSaves();
@@ -259,61 +167,6 @@ describe('one person on a weak connection', () => {
     expect(screen.queryByText(CHANGED)).toBeNull();
   }, 60_000);
 
-  it.each([['written the first time', [true, true]], ['written the second time', [false, true]], ['never written', [false, false]]])('both tries fail (%s), the person types more: the first save goes again as it was, then the new one', async (_how, tries) => {
-    const { user, inputs, loses, now } = open(quote);
-    await type(quote, user);
-    loses(...tries);
-    await user.click(save());
-    await waitFor(() => expect(inputs('quotes.update')).toHaveLength(2), { timeout: 5000 });
-    await screen.findByRole('alert');
-    await type(quote, user, '8');
-    await user.click(save());
-    expect(await screen.findByText('Enregistré')).toBeInTheDocument();
-    const sent = inputs('quotes.update');
-    expect(sent).toHaveLength(4);
-    expect(sent[2]).toEqual(sent[0]);
-    expect(sent[3]).toMatchObject({ expectedRevision: hex(2) });
-    expect((sent[3]!.lines as Body[])[0]).toMatchObject({ qty: 8 });
-    expect(sent[3]!.clientEventId).not.toBe(sent[0]!.clientEventId);
-    expect(now()).toBe(hex(3));
-    expect(screen.queryByText(CHANGED)).toBeNull();
-  }, 60_000);
-
-  it('both tries fail and the save is asked again with nothing more typed: that same save, once', async () => {
-    const { user, inputs, loses, now } = open(quote);
-    await type(quote, user);
-    loses(true, true);
-    await user.click(save());
-    await waitFor(() => expect(inputs('quotes.update')).toHaveLength(2), { timeout: 5000 });
-    await screen.findByRole('alert');
-    await user.click(save());
-    expect(await screen.findByText('Enregistré')).toBeInTheDocument();
-    expect(inputs('quotes.update')).toHaveLength(3);
-    expect(inputs('quotes.update')[2]).toEqual(inputs('quotes.update')[0]);
-    expect(now()).toBe(hex(2));
-  }, 60_000);
-
-  // another tab of the same login is another copy to the server: nothing in the request tells the two apart, nor should it
-  it.each([['written', true], ['never written', false]])('someone else, or the other tab of the same login, saved after the lost save (%s): refused, the typed text stays', async (_how, written) => {
-    const { user, inputs, loses, colleagueSaves, now } = open(quote);
-    await type(quote, user);
-    loses(written, written);
-    await user.click(save());
-    await waitFor(() => expect(inputs('quotes.update')).toHaveLength(2), { timeout: 5000 });
-    await screen.findByRole('alert');
-    colleagueSaves();
-    const theirs = now();
-    await type(quote, user, '8');
-    await user.click(save());
-    expect(await screen.findByText(CHANGED)).toBeInTheDocument();
-    expect(await field(quote)).toHaveValue('8');
-    expect(now()).toBe(theirs);
-    // again: still refused, nothing of theirs is touched
-    await user.click(save());
-    await waitFor(() => expect(screen.getByText(CHANGED)).toBeInTheDocument());
-    expect(now()).toBe(theirs);
-  }, 60_000);
-
   it('a save given up after both tries failed: the draft is read again, as it may have been written', async () => {
     const { user, inputs, loses } = open(quote, 'quotes.confirm');
     await type(quote, user);
@@ -324,6 +177,143 @@ describe('one person on a weak connection', () => {
     const reads = inputs('quotes.get').length;
     await user.click(screen.getByRole('button', { name: 'Annuler les modifications' }));
     await waitFor(() => expect(inputs('quotes.get').length).toBeGreaterThan(reads));
+  }, 60_000);
+
+  it('offline right after « Enregistré »: the screen still shows the old quantity, so Confirmer is refused; then the latest version, and it confirms', async () => {
+    const { user, inputs, committed } = open(quote, 'quotes.confirm');
+    await type(quote, user);
+    act(() => onlineManager.setOnline(false));
+    await user.click(save());
+    expect(await screen.findByText('Enregistré')).toBeInTheDocument();
+    expect(await field(quote)).toHaveValue('2');
+    await user.click(screen.getByRole('button', { name: 'Confirmer' }));
+    expect(await screen.findByText(CHANGED)).toBeInTheDocument();
+    expect(committed()).toBeNull();
+    act(() => onlineManager.setOnline(true));
+    await user.click(screen.getByRole('button', { name: 'Voir la dernière version' }));
+    await waitFor(() => expect(screen.getByRole('textbox', { name: quote.field })).toHaveValue('7'));
+    await user.click(screen.getByRole('button', { name: 'Confirmer' }));
+    await waitFor(() => expect(inputs('quotes.confirm')).toHaveLength(2));
+    expect((committed()!.lines as Body[])[0]).toMatchObject({ qty: '7.000' });
+  }, 60_000);
+
+  it('offline right after « Enregistré », then typing again: my own save is not taken for someone else\'s', async () => {
+    const { user, doc } = open(quote);
+    await type(quote, user);
+    act(() => onlineManager.setOnline(false));
+    await user.click(save());
+    await screen.findByText('Enregistré');
+    expect(await field(quote)).toHaveValue('2');
+    await fill(user, 'Quantité 2', '9');
+    await user.click(save());
+    await waitFor(() => expect((doc().lines as Body[]).map((l) => l.qty)).toEqual(['2.000', '9.000']));
+    expect(screen.queryByText(CHANGED)).toBeNull();
+  }, 60_000);
+});
+
+describe('a window works on the saved record', () => {
+  const cases: [string, Draft, string][] = [
+    ['quote, « Envoyer par e-mail »', DRAFTS[0]!, 'Envoyer par e-mail'],
+    ['price request, « Envoyer par e-mail »', DRAFTS[3]!, 'Envoyer par e-mail'],
+    ['bill that brings an item, Confirmer', { ...DRAFTS[2]!, id: FORM_BILLS.selfApproved, entries: () => DRAFTS[2]!.entries().map(withItem) }, 'Confirmer'],
+  ];
+  it.each(cases)('%s: what was typed is saved, then the window opens', async (_name, d, button) => {
+    const { user, inputs, now } = open(d);
+    await type(d, user);
+    const reads = inputs(d.get).length;
+    await user.click(screen.getByRole('button', { name: button }));
+    expect(await screen.findByRole('dialog')).toBeInTheDocument();
+    expect(inputs(d.save)).toHaveLength(1);
+    expect(now()).toBe(hex(2));
+    expect(inputs(d.get).length).toBeGreaterThan(reads);
+    expect(screen.getByRole('textbox', { name: d.field, hidden: true })).toHaveValue(d.typed);
+  }, 60_000);
+
+  it.each(cases)('%s: a save that is refused opens nothing, the typed text stays', async (_name, d, button) => {
+    const { user, colleagueSaves } = open(d);
+    await type(d, user);
+    colleagueSaves();
+    await user.click(screen.getByRole('button', { name: button }));
+    expect(await screen.findByText(CHANGED)).toBeInTheDocument();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(await field(d)).toHaveValue(d.typed);
+  }, 60_000);
+
+  it('a value that is not valid opens nothing and sends nothing', async () => {
+    const { user, inputs } = open(DRAFTS[0]!);
+    await type(DRAFTS[0]!, user, '0');
+    await user.click(screen.getByRole('button', { name: 'Envoyer par e-mail' }));
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(inputs('quotes.update')).toHaveLength(0);
+  }, 60_000);
+
+  it('saved but not read again: no window on the old amounts', async () => {
+    const d = DRAFTS[0]!;
+    const { user, inputs, readsFail } = open(d);
+    await type(d, user);
+    readsFail(true);
+    await user.click(screen.getByRole('button', { name: 'Envoyer par e-mail' }));
+    await waitFor(() => expect(inputs(d.save)).toHaveLength(1));
+    await waitFor(() => expect(screen.queryByRole('textbox', { name: d.field })).toBeNull(), { timeout: 15_000 });
+    expect(screen.queryByRole('dialog')).toBeNull();
+  }, 60_000);
+});
+
+it.each([['written', [true, true]], ['never written', [false, false]]])('the 0 % VAT window after an unanswered save (%s): the treatment chosen last is the one kept, no false refusal', async (_how, tries) => {
+  const orders = ordersState();
+  const d = { ...DRAFTS[1]!, entries: () => [...ordersServer(undefined, orders), ...invoicingServer(orders, { live: true, draftZeroVat: true }).entries, ...DRAFTS[0]!.entries()] };
+  const { user, inputs, loses, doc } = open(d);
+  await field(d);
+  await user.click(screen.getByRole('button', { name: 'Actions' }));
+  await user.click(await screen.findByRole('menuitem', { name: 'Renseigner les justificatifs' }));
+  const dialog = within(await screen.findByRole('dialog', { name: 'Justifier la TVA à 0 %' }));
+  const treatment = dialog.getByRole('combobox', { name: 'Traitement fiscal' });
+  await user.selectOptions(treatment, '92');
+  await user.type(dialog.getByRole('textbox', { name: 'Motif ou référence du justificatif' }), 'REF 1');
+  loses(...tries);
+  const keep = dialog.getByRole('button', { name: 'Enregistrer les justificatifs' });
+  await user.click(keep);
+  await waitFor(() => expect(inputs(d.save)).toHaveLength(2), { timeout: 5000 });
+  await waitFor(() => expect(keep).toBeEnabled());
+  await user.selectOptions(treatment, '94');
+  await user.click(keep);
+  await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  expect((doc().lines as Body[])[0]).toMatchObject({ vatExemptionArticle: '94', vatExemptionReference: 'REF 1' });
+}, 60_000);
+
+describe('a re-read in the background that fails', () => {
+  const reread = async (queryClient: ReturnType<typeof open>['queryClient']) => { await act(() => queryClient.invalidateQueries()); };
+
+  it.each([...DRAFTS, REP_DRAFT].map((d) => [d.kind, d] as const))('%s: what is typed stays on the screen, and it can be saved', async (_kind, d) => {
+    const { user, queryClient, readsFail, now } = open(d);
+    await type(d, user);
+    readsFail(true);
+    await reread(queryClient);
+    expect(await field(d)).toHaveValue(d.typed);
+    readsFail(false);
+    const button = screen.getByRole('button', { name: /^Enregistrer/ });
+    await waitFor(() => expect(button).toBeEnabled());
+    await user.click(button);
+    await waitFor(() => expect(now()).toBe(hex(2)));
+    expect(await field(d)).toHaveValue(d.typed);
+  }, 60_000);
+
+  it.each([DRAFTS[1]!, REP_DRAFT].map((d) => [d.kind, d] as const))('%s: with nothing typed, the old amounts are not shown as current', async (_kind, d) => {
+    const { queryClient, readsFail } = open(d);
+    await field(d);
+    readsFail(true);
+    await reread(queryClient);
+    await waitFor(() => expect(screen.queryByRole('textbox', { name: d.field })).toBeNull(), { timeout: 15_000 });
+  }, 60_000);
+
+  it('an open window stays open', async () => {
+    const { user, queryClient, readsFail } = open(DRAFTS[1]!);
+    await field(DRAFTS[1]!);
+    await user.click(screen.getByRole('button', { name: 'Confirmer' }));
+    await screen.findByRole('dialog');
+    readsFail(true);
+    await reread(queryClient);
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
   }, 60_000);
 });
 
@@ -342,33 +332,75 @@ it('the message goes away without an error where scrollIntoView answers a Promis
 });
 
 describe('the revision helper', () => {
-  type Sent = { clientEventId: string; expectedRevision?: string };
+  type Rec = { qty: number; revision?: string };
   const network = () => Promise.reject(new ApiFailure(0, 'network'));
+  const refused = (code: 'over_invoiced' | 'draft_changed') => () => Promise.reject(new ApiFailure(409, code));
+  const left = (n: number) => () => Promise.resolve({ revision: hex(n) });
+  /** Saves `qty` from `rec`: the answers of the server in turn, the draft it holds, and what `content` was given. */
+  async function save(rec: Rec, qty: number, now: Rec | null, ...answers: (() => Promise<{ revision?: string }>)[]) {
+    const bases: Rec[] = [];
+    const sent: object[] = [];
+    const read = vi.fn(async () => now!);
+    let error: unknown = null;
+    await saveDraft(rec, read, (base) => { bases.push(base); return { qty, at: Math.random() }; }, (input) => { sent.push(input); return answers.shift()!(); }).catch((e: unknown) => { error = e; });
+    return { bases, sent, reads: read.mock.calls.length, code: error instanceof ApiFailure ? error.code : null };
+  }
 
-  it('an unanswered save goes again as it was before the next one; a refusal that wrote nothing does not hold the next one up', async () => {
-    const rec = { id: 'a', revision: hex(1) };
-    const sent: [string, Sent][] = [];
-    const writer = (name: string, ...answers: (() => Promise<{ revision?: string }>)[]) => (s: Sent) => { sent.push([name, s]); return answers.shift()!(); };
-    await expect(saveDraft(rec, { qty: 1 }, writer('one', network, () => Promise.reject(new ApiFailure(503, 'unknown_code')), () => Promise.resolve({ revision: hex(2) })))).rejects.toThrow('network');
-    // the server is still in trouble: the second content is not sent
-    await expect(saveDraft(rec, { qty: 2 }, writer('two'))).rejects.toThrow('unknown_code');
-    await saveDraft(rec, { qty: 2 }, writer('two', () => Promise.resolve({ revision: hex(3) })));
-    expect(sent.map(([name]) => name)).toEqual(['one', 'one', 'one', 'two']);
-    expect(sent[2]).toEqual(sent[0]);
-    expect(sent[3]![1]).toEqual({ clientEventId: expect.any(String), expectedRevision: hex(2) });
-    expect(expectedOf(rec)).toEqual({ expectedRevision: hex(3) });
-
-    await expect(saveDraft(rec, { qty: 4 }, writer('four', network, () => Promise.reject(new ApiFailure(409, 'over_invoiced'))))).rejects.toThrow('network');
-    await saveDraft(rec, { qty: 5 }, writer('five', () => Promise.resolve({ revision: hex(4) })));
-    expect(sent.at(-1)![1]).toMatchObject({ expectedRevision: hex(3) });
-    expect(expectedOf(rec)).toEqual({ expectedRevision: hex(4) });
+  it('the first save goes from the copy; the next one reads the draft again and works out what to send against it', async () => {
+    const rec: Rec = { qty: 1, revision: hex(1) };
+    const one = await save(rec, 2, null, left(2));
+    expect(one).toMatchObject({ bases: [rec], reads: 0, sent: [{ qty: 2, expectedRevision: hex(1) }] });
+    const now: Rec = { qty: 2, revision: hex(2) };
+    expect(await save(rec, 3, now, left(3))).toMatchObject({ bases: [now], reads: 1, sent: [{ qty: 3, expectedRevision: hex(2) }] });
+    // a colleague since: refused before anything is worked out or sent
+    expect(await save(rec, 4, { qty: 9, revision: hex(4) })).toMatchObject({ bases: [], sent: [], code: 'draft_changed' });
   });
 
-  it('another copy of the same record is its own reading', async () => {
-    const rec = { id: 'a', revision: hex(1) };
-    await saveDraft(rec, { qty: 1 }, () => Promise.resolve({ revision: hex(2) }));
+  it('a lost save: never written, the draft as it was; written, the same request again says so; someone else, refused', async () => {
+    const rec = (): Rec => ({ qty: 1, revision: hex(1) });
+    const never = rec();
+    await save(never, 2, null, network);
+    expect(await save(never, 3, { qty: 1, revision: hex(1) }, left(2))).toMatchObject({ bases: [{ qty: 1 }], sent: [{ qty: 3, expectedRevision: hex(1) }], code: null });
+
+    const written = rec();
+    const again = vi.fn(network);
+    const mine: object[] = [];
+    await saveDraft(written, () => Promise.reject(new Error('not read')), () => ({ qty: 2, at: Math.random() }), (input) => { mine.push(input); return again(); }).catch(() => undefined);
+    again.mockImplementation(left(2) as never);
+    expect(await save(written, 3, { qty: 2, revision: hex(2) }, left(3))).toMatchObject({ bases: [{ qty: 2 }], sent: [{ qty: 3, expectedRevision: hex(2) }], code: null });
+    expect(mine).toHaveLength(2);
+    expect(mine[1]).toBe(mine[0]);
+
+    const other = rec();
+    await saveDraft(other, () => Promise.reject(new Error('not read')), () => ({}), vi.fn(network).mockImplementationOnce(network).mockImplementation(refused('draft_changed') as never)).catch(() => undefined);
+    expect(await save(other, 3, { qty: 9, revision: hex(2) })).toMatchObject({ sent: [], code: 'draft_changed' });
+    // and still: nothing was learnt that would let the next try through
+    expect(await save(other, 3, { qty: 9, revision: hex(2) })).toMatchObject({ sent: [], code: 'draft_changed' });
+  });
+
+  it('a plain refusal leaves the last save as it was', async () => {
+    const rec: Rec = { qty: 1, revision: hex(1) };
+    expect(await save(rec, 2, null, refused('over_invoiced'))).toMatchObject({ code: 'over_invoiced', reads: 0 });
+    expect(await save(rec, 3, null, left(2))).toMatchObject({ reads: 0, sent: [{ expectedRevision: hex(1) }] });
+    expect(await save(rec, 4, { qty: 3, revision: hex(2) }, refused('over_invoiced'))).toMatchObject({ code: 'over_invoiced' });
+    expect(await save(rec, 5, { qty: 3, revision: hex(2) }, left(3))).toMatchObject({ code: null, sent: [{ expectedRevision: hex(2) }] });
+  });
+
+  it('what a save left serves the write of the same click only; another copy is its own reading; a copy without a revision is written as before', async () => {
+    const rec: Rec = { qty: 1, revision: hex(1) };
+    await save(rec, 2, null, left(2));
     expect(expectedOf(rec)).toEqual({ expectedRevision: hex(2) });
     expect(expectedOf({ ...rec })).toEqual({ expectedRevision: hex(1) });
-    expect(expectedOf({})).toEqual({});
+    forgetSave(rec);
+    expect(expectedOf(rec)).toEqual({ expectedRevision: hex(1) });
+    // forgotten for the buttons, not for the next save
+    expect((await latestOf(rec, async () => ({ qty: 2, revision: hex(2) }))).qty).toBe(2);
+
+    const old: Rec = { qty: 1 };
+    await save(old, 2, null, network);
+    const next = await save(old, 3, null, left(2));
+    expect(next).toMatchObject({ bases: [old], reads: 0 });
+    expect(next.sent[0]).not.toHaveProperty('expectedRevision');
+    expect(expectedOf(old)).toEqual({});
   });
 });
