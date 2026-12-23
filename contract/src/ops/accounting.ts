@@ -167,6 +167,8 @@ export const billsGet = defineOp({
         originalLineId: Id.nullable().optional(),
         position: z.number().int(),
         itemId: Id.nullable(),
+        /** 1604: true on the line of a service (received without entering stock); left out on every other line. */
+        isService: z.boolean().optional(),
         /** C5: matched posted receipt line when goods were already received (null -> confirming creates stock). */
         receiptLineId: Id.nullable().optional(),
         poServiceLineId: Id.nullable().optional(),
