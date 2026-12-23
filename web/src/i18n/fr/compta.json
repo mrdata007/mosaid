@@ -1004,21 +1004,27 @@
       "confirm": "Annuler le lettrage"
     },
     "withholding": {
-      "out": "TVA à retenir : {{withheld}} ({{reason}}). À payer au fournisseur : {{net}}. À verser à la DGI au cours du mois suivant : {{withheld}}.",
-      "in": "Votre client peut retenir {{withheld}} de TVA. Vous recevez {{net}}.",
+      "out": "TVA à retenir : {{withheld}} ({{reason}}). À payer au fournisseur : {{net}}, pour {{gross}} réglés sur la facture. À verser à la DGI au cours du mois suivant : {{withheld}}.",
+      "in": "Votre client peut retenir {{withheld}} de TVA. Vous recevez {{net}}, pour {{gross}} réglés sur la facture.",
       "advice": "Conseil : {{text}}",
       "apply": "Appliquer",
       "failed": "Impossible de vérifier s’il y a de la TVA à retenir.",
       "refused": {
         "supplier": "TVA à retenir sur cette facture : utilisez « Appliquer », ou corrigez la nature de la facture si elle est fausse.",
-        "endorse": "TVA à retenir sur cette facture : endossez sans choisir de facture. Puis ouvrez le paiement créé et affectez-le à la facture."
+        "endorse": "TVA à retenir sur cette facture : endossez sans choisir de facture. Puis ouvrez le paiement créé et affectez-le à la facture.",
+        "supplierAsk": "TVA à retenir sur cette facture : utilisez « Appliquer ». Si la nature de la facture est fausse, demandez à la personne qui gère les achats de la corriger.",
+        "several": "Ces factures ensemble dépassent la limite : il y a de la TVA à retenir. Enregistrez un paiement par facture pour voir le montant, ou payez la totalité.",
+        "unread": "Il y a de la TVA à retenir sur cette facture, mais son montant n’a pas pu être calculé ici. Réessayez, ou payez la totalité."
       },
       "whole": {
         "title": "Payer sans retenir la TVA ?",
         "law": "La loi vous demande de retenir {{withheld}} de TVA et de les verser à la DGI. Si vous payez tout au fournisseur, la DGI peut vous réclamer cette TVA.",
         "nature": "Si la nature de la facture est fausse, corrigez-la d’abord sur la facture.",
         "withhold": "Retenir la TVA",
-        "pay": "Payer la totalité"
+        "pay": "Payer la totalité",
+        "lawNoAmount": "La loi vous demande de retenir de la TVA et de la verser à la DGI. Si vous payez tout au fournisseur, la DGI peut vous réclamer cette TVA.",
+        "natureAsk": "Si la nature de la facture est fausse, demandez à la personne qui gère les achats de la corriger.",
+        "back": "Revenir au paiement"
       },
       "reason": {
         "works": "travaux ou équipement, sans attestation valable",
@@ -1027,13 +1033,14 @@
         "service_person_none": "services, fournisseur particulier sans attestation valable",
         "service_large_valid": "services, fournisseur avec attestation",
         "service_large_none": "services, fournisseur sans attestation valable"
-      }
+      },
+      "presumed": "Ce fournisseur est enregistré comme une personne. S’il n’a pas de société, la TVA est à retenir : {{withheld}}. À payer : {{net}}. Si c’est une société, corrigez sa fiche."
     },
     "fiscal": {
       "nature": "Nature de la facture",
       "natureHint": "Vide = comme la dernière facture de ce fournisseur.",
       "natureLocked": "Cette nature ne peut plus changer : un paiement, un avoir ou un chèque préparé en dépend.",
-      "natureApproved": "Cette facture a été approuvée par le Vérificateur : lui ou le patron peut corriger sa nature.",
+      "natureApproved": "Cette facture a été approuvée par le Vérificateur : demandez au patron de corriger sa nature.",
       "operation": "Traitement de la TVA à la source",
       "save": "Enregistrer",
       "GOODS": "Marchandises ou fournitures",
@@ -2046,7 +2053,9 @@
     "servicesPart": "Services : retenez 75 % de la TVA.",
     "validUntil": "Attestation valable jusqu’au {{date}}.",
     "missing": "Attestation de régularité fiscale manquante.",
-    "expired": "Attestation de régularité fiscale expirée depuis le {{date}}."
+    "expired": "Attestation de régularité fiscale expirée depuis le {{date}}.",
+    "presumedAll": "Ce fournisseur est enregistré comme une personne. S’il n’a pas de société, retenez toute la TVA de ses services. Si c’est une société, corrigez son type ci-dessous.",
+    "presumedPart": "Ce fournisseur est enregistré comme une personne. S’il n’a pas de société, retenez 75 % de la TVA de ses services. Si c’est une société, corrigez son type ci-dessous."
   },
   "financeAgent": {
     "lettersTitle": "Lettres hebdomadaires",

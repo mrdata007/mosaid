@@ -8,6 +8,7 @@ import { customersCreate, customersGet, customersUpdate, fiscalCustomerSet, lega
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import { legacyHintText, legalIdHintText, rcCityWarningText } from '../../i18n/legal-id-text';
+import { fiscalChoice, fiscalOf, type FiscalChoice } from '../parametres/legal';
 import type { LabelKey } from '../registry';
 import type { FieldDef, FormAction, FormDef, Option, SmartButton } from '../../views/form/types';
 import { termsNote } from './wholesale/credit';
@@ -37,11 +38,10 @@ export interface CustomerDraft {
   phone: string;
   paymentTermsDays: string;
   /** What the customer is for the VAT withheld at the source (1614); only on a saved customer. */
-  fiscalKind?: FiscalKind | undefined;
+  fiscalKind?: FiscalChoice | undefined;
 }
 
-type FiscalKind = NonNullable<Customer['fiscal']>['kind'];
-const FISCAL_KINDS = ['PRIVATE_ASSUJETTI', 'PUBLIC_ENTITY', 'CREDIT_INSTITUTION', 'INSURER', 'LARGE_CORP_ASSUJETTI'] as const satisfies readonly FiscalKind[];
+const FISCAL_KINDS = ['PRIVATE_ASSUJETTI', 'PUBLIC_ENTITY', 'PUBLIC_COMPANY', 'CREDIT_INSTITUTION', 'INSURER', 'LARGE_CORP_ASSUJETTI'] as const satisfies readonly FiscalChoice[];
 
 const NO_ID = '00000000-0000-4000-8000-000000000000';
 
@@ -60,7 +60,7 @@ function toDraft(rec: Customer | null): CustomerDraft {
     city: rec?.city ?? '',
     phone: rec?.phone ?? '',
     paymentTermsDays: rec?.paymentTermsDays === null || rec?.paymentTermsDays === undefined ? '' : String(rec.paymentTermsDays),
-    ...(rec?.fiscal ? { fiscalKind: rec.fiscal.kind } : {}),
+    ...(rec?.fiscal ? { fiscalKind: fiscalChoice(rec.fiscal) } : {}),
   };
 }
 
@@ -247,9 +247,9 @@ export const CLIENT_FORM: FormDef<Customer, CustomerDraft> = {
     const fields = changedFields(d, rec);
     if (Object.keys(fields).length > 0) await client.callOp(customersUpdate, { customerId: rec.id, fields });
     // PIN; asked only when the type changed. A large company withholds whatever its turnover: none is kept.
-    if (rec.fiscal && d.fiscalKind && d.fiscalKind !== rec.fiscal.kind) {
+    if (rec.fiscal && d.fiscalKind && d.fiscalKind !== fiscalChoice(rec.fiscal)) {
       await client.callOp(fiscalCustomerSet, {
-        id: rec.id, kind: d.fiscalKind, publicProcurement: rec.fiscal.publicProcurement,
+        id: rec.id, ...fiscalOf(d.fiscalKind, rec.fiscal.publicProcurement),
         turnoverCentimes: d.fiscalKind === 'LARGE_CORP_ASSUJETTI' ? null : rec.fiscal.turnoverCentimes,
       });
     }
@@ -329,7 +329,7 @@ export const CLIENT_FORM: FormDef<Customer, CustomerDraft> = {
       needs: ['sales.manage'],
       hidden: (r) => !r?.fiscal,
       get: (d) => d.fiscalKind,
-      set: (d, v) => (v ? { ...d, fiscalKind: v as FiscalKind } : d),
+      set: (d, v) => (v ? { ...d, fiscalKind: v as FiscalChoice } : d),
       useOptions: (d) => [...FISCAL_KINDS, ...(d.fiscalKind && !(FISCAL_KINDS as readonly string[]).includes(d.fiscalKind) ? [d.fiscalKind] : [])].map((value) => ({
         value, label: i18n.t(`clientForm.fiscalKinds.${value}`, { ns: 'ventes' }),
       })),

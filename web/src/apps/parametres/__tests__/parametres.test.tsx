@@ -940,6 +940,19 @@ describe('0106 company legal details', () => {
     await user.click(save());
     await waitFor(() => expect(calls('fiscal.set_company')).toHaveLength(2));
     expect(calls('fiscal.set_company')[1]!.input).toMatchObject({ arfIssuedOn: '2026-11-01', arfChange: 'renewal', kind: 'INSURER', turnoverCentimes: 50_000_000_000 });
+
+    // A public company outside public procurement, and a business outside VAT, are choices of the same list.
+    await waitFor(() => expect(turnover()).toBeEnabled());
+    const type = () => screen.getByRole('combobox', { name: 'Type d’organisme' });
+    await user.selectOptions(type(), 'Entreprise publique (hors marchés publics)');
+    await user.click(save());
+    await waitFor(() => expect(calls('fiscal.set_company')).toHaveLength(3));
+    expect(calls('fiscal.set_company')[2]!.input).toMatchObject({ kind: 'PUBLIC_ENTITY', publicProcurement: false });
+    await waitFor(() => expect(type()).toHaveDisplayValue('Entreprise publique (hors marchés publics)'));
+    await user.selectOptions(type(), 'Non concernée (auto-entrepreneur, activité hors TVA)');
+    await user.click(save());
+    await waitFor(() => expect(calls('fiscal.set_company')).toHaveLength(4));
+    expect(calls('fiscal.set_company')[3]!.input).toMatchObject({ kind: 'OTHER' });
   });
 
   it('the server\'s refusal of a shape is said plainly', async () => {

@@ -140,7 +140,7 @@ describe('Customer form (contacts.md K-10 / K-11)', () => {
   it('1614: the type of customer goes to fiscal.set_customer only when it changed; a new customer does not have it', async () => {
     const { user, calls, router } = renderAt(`/a/ventes/clients/${FIRST.id}`, [...ALL, 'sales.manage']);
     const kind = await screen.findByRole('combobox', { name: 'Type de client' });
-    expect(within(kind).getAllByRole('option').map((o) => o.textContent)).toEqual(['', 'Entreprise ou particulier', 'Organisme public', 'Banque', 'Assurance', 'Grande entreprise qui retient la TVA']);
+    expect(within(kind).getAllByRole('option').map((o) => o.textContent)).toEqual(['', 'Entreprise ou particulier', 'Organisme public', 'Entreprise publique (hors marchés publics)', 'Banque', 'Assurance', 'Grande entreprise qui retient la TVA']);
     await user.type(screen.getByRole('textbox', { name: 'Ville' }), 'x');
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(calls('customers.update')).toHaveLength(1));

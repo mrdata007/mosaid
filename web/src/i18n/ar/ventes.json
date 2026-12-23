@@ -462,7 +462,8 @@
       "INSURER": "شركة تأمين",
       "LARGE_CORP_ASSUJETTI": "مقاولة كبرى تقتطع الضريبة على القيمة المضافة",
       "INDIVIDUAL_SUPPLIER": "شخص ذاتي",
-      "OTHER": "أخرى"
+      "OTHER": "أخرى",
+      "PUBLIC_COMPANY": "مقاولة عمومية (خارج الصفقات العمومية)"
     },
     "kind": "النوع",
     "individual": "فرد",

@@ -190,6 +190,8 @@ export interface BillDraft {
   lines: BillLine[];
   /** The nature of the bill (1614); '' = not chosen: the server takes the one of this supplier's last bill. */
   operation?: Operation | '';
+  /** Chosen by the person in this form: kept when the supplier changes. */
+  operationChosen?: boolean;
 }
 
 let lineSeq = 0;
@@ -567,7 +569,7 @@ function editLine(line: BillLine, patch: Partial<BillLine>): BillLine {
   }
   return { ...line, ...patch, ...(Object.hasOwn(patch, 'total') ? { historicalTtc: undefined } : {}) };
 }
-const field = (id: keyof Omit<BillDraft, 'seed' | 'lines' | 'supplier' | 'operation'>, labelKey: LabelKey, widget: FieldDef<BillDraft, Bill>['widget']): FieldDef<BillDraft, Bill> => ({
+const field = (id: keyof Omit<BillDraft, 'seed' | 'lines' | 'supplier' | 'operation' | 'operationChosen'>, labelKey: LabelKey, widget: FieldDef<BillDraft, Bill>['widget']): FieldDef<BillDraft, Bill> => ({
   id,
   labelKey,
   widget,
@@ -638,7 +640,7 @@ function billForm(kind: 'invoice' | 'credit_note'): FormDef<Bill, BillDraft, Bil
       ...(r?.payments.some(p => !p.released) ? [releaseAction] : []),
     ],
     left: [
-      { id: 'supplier', labelKey: b('fields.supplier'), widget: 'many2one', opens: 'supplier', required: true, get: (d) => d.supplier, set: (d, v) => ({ ...d, supplier: (v as Option | null) ?? null, ...((v as Option | null)?.value === d.supplier?.value ? {} : { operation: '' as const }) }), source: suppliers },
+      { id: 'supplier', labelKey: b('fields.supplier'), widget: 'many2one', opens: 'supplier', required: true, get: (d) => d.supplier, set: (d, v) => ({ ...d, supplier: (v as Option | null) ?? null, ...(d.operationChosen || (v as Option | null)?.value === d.supplier?.value ? {} : { operation: '' as const }) }), source: suppliers },
       // FW2 (MOS-UX-007): a number already used for this supplier is said while it is typed
       { ...field('supplierRef', b('fields.reference'), 'char'), hintAlways: true, useHint: (d, r) => useDuplicateRefHint(d, r, kind) },
       {
@@ -657,7 +659,10 @@ function billForm(kind: 'invoice' | 'credit_note'): FormDef<Bill, BillDraft, Bil
         needs: MANAGE,
         hidden: (r) => r !== null && r.kind !== 'invoice',
         get: (d) => d.operation,
-        set: (d, v) => ({ ...d, operation: (OPERATIONS as readonly unknown[]).includes(v) ? (v as Operation) : '' }),
+        set: (d, v) => {
+          const operation = (OPERATIONS as readonly unknown[]).includes(v) ? (v as Operation) : '' as const;
+          return { ...d, operation, operationChosen: operation !== '' };
+        },
         useOptions: () => OPERATIONS.map((value) => ({ value, label: i18n.t(`money.fiscal.${value}`, { ns: 'compta' }) })),
         hintAlways: true,
         useHint: (d, r) => (!d.operation && (r === null || r.status === 'proposed' || r.status === 'needs_check') ? i18n.t('money.fiscal.natureHint', { ns: 'compta' }) : null),

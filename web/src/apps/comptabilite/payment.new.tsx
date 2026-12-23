@@ -17,9 +17,9 @@ import { moneyInput, parseMoney } from '../../views/form/parse';
 import { formatDateValue } from '../../views/list/widgets';
 import { PartnerPicker, type Partner } from '../partner-pick';
 import type { LabelKey } from '../registry';
-import { Art193Dialog, PaymentFields, RefusalLine, usePaymentFields, useMoneyWrite, useOpenDocuments, withholdingText, type Direction, type OpenDocument, type PaymentFieldValues } from './money';
+import { Art193Dialog, mismatchOf, PaymentFields, RefusalLine, usePaymentFields, useMoneyWrite, useOpenDocuments, withholdingText, type Direction, type Mismatch, type OpenDocument, type PaymentFieldValues } from './money';
 
-import { SettlementEvidence, settlementEvidence, type ProofForm } from './settlement-evidence';
+import { declares, SettlementEvidence, settlementEvidence, type ProofForm } from './settlement-evidence';
 import { PayWholeDialog, WithholdingLine, type WithholdingDue } from './withholding-line';
 
 const SP = ' ';
@@ -77,12 +77,13 @@ export function NewPaymentDialog({ direction, onClose }: { direction: Direction;
   const [typed, setTyped] = useState<Record<string, string>>({});
   const [problem, setProblem] = useState<'partner' | 'allocation' | 'allocTooMuch' | null>(null);
   const [recordedEvent, setRecordedEvent] = useState<string | null>(null);
-  // 1614: by bill, the VAT due its line shows; the question; the amounts the person chose to pay whole
+  // 1614: by bill, the VAT its line shows; the question (none listed: the server asked, no line did); the amounts paid whole
   const due = useRef<Record<string, WithholdingDue>>({});
   const [question, setQuestion] = useState<Record<string, WithholdingDue> | null>(null);
   const [wholeOk, setWholeOk] = useState<Record<string, number>>({});
+  const [mismatch, setMismatch] = useState<Mismatch | undefined>();
 
-  function submit(paidWhole: Record<string, number> = wholeOk, answered = false) {
+  function submit(answer?: 'whole') {
     if (!partner) return setProblem('partner');
     const fields = f.validate();
     if (!fields) return;
@@ -90,12 +91,20 @@ export function NewPaymentDialog({ direction, onClose }: { direction: Direction;
     const listed = new Set(open.docs.map((d) => d.id));
     const checked = checkAllocations(Object.fromEntries(Object.entries(typed).filter(([id]) => listed.has(id))), fields.amountCentimes);
     if ('error' in checked) return setProblem(checked.error);
-    const isWhole = (a: { documentId: string; amountCentimes: number }) => (answered || a.documentId in due.current) && paidWhole[a.documentId] === a.amountCentimes;
+    const plain = checked.allocations.filter((a) => !declares(proof[a.documentId] ?? {}, a.amountCentimes));
+    // the answer « Payer la totalité » holds for the bills asked about (all the plain ones when none was named) and these amounts
+    const named = question ? Object.keys(question) : [];
+    const paidWhole = answer ? { ...wholeOk, ...Object.fromEntries((named.length ? checked.allocations.filter((a) => named.includes(a.documentId)) : plain).map((a) => [a.documentId, a.amountCentimes])) } : wholeOk;
+    if (answer) {
+      setWholeOk(paidWhole);
+      setQuestion(null);
+    }
+    const isWhole = (a: { documentId: string; amountCentimes: number }) => direction === 'out' && paidWhole[a.documentId] === a.amountCentimes && !declares(proof[a.documentId] ?? {}, a.amountCentimes);
     const asked = Object.fromEntries(checked.allocations.flatMap((a) => {
       const d = due.current[a.documentId];
-      return d && !isWhole(a) ? [[a.documentId, d]] : [];
+      return d?.ask && !isWhole(a) ? [[a.documentId, d]] : [];
     }));
-    if (!answered && Object.keys(asked).length > 0) {
+    if (Object.keys(asked).length > 0) {
       setProblem(null);
       return setQuestion(asked);
     }
@@ -104,6 +113,7 @@ export function NewPaymentDialog({ direction, onClose }: { direction: Direction;
       return fiscal ? { ...a, fiscal } : a;
     });
     setProblem(null);
+    setMismatch(mismatchOf(direction, checked.allocations.some((a) => a.documentId in due.current), checked.allocations.length, plain.length));
     void w.run(
       (eventId) => {
         const input = newPaymentInput(direction, partner.id, fields, allocations, eventId);
@@ -129,16 +139,11 @@ export function NewPaymentDialog({ direction, onClose }: { direction: Direction;
   if (question) {
     return (
       <PayWholeDialog
-        withheldCentimes={Object.values(question).reduce((sum, d) => sum + d.withheldCentimes, 0)}
+        withheldCentimes={Object.keys(question).length ? Object.values(question).reduce((sum, d) => sum + d.withheldCentimes, 0) : null}
         text={withholdingText}
         onClose={() => setQuestion(null)}
         onWithhold={() => { applyWithholding(question); setQuestion(null); }}
-        onWhole={() => {
-          const whole = { ...wholeOk, ...Object.fromEntries(Object.entries(question).map(([id, d]) => [id, d.amountCentimes])) };
-          setWholeOk(whole);
-          setQuestion(null);
-          submit(whole, true);
-        }}
+        onWhole={() => submit('whole')}
       />
     );
   }
@@ -199,6 +204,7 @@ export function NewPaymentDialog({ direction, onClose }: { direction: Direction;
                   {typed[d.id]?.trim() && (
                     <WithholdingLine direction={direction} documentId={d.id} number={d.number} paidOn={f.paidOn} amount={parseMoney(typed[d.id]!)} proof={proof[d.id] ?? {}} disabled={w.busy} text={withholdingText}
                       onApply={(net, next) => applyWithholding({ [d.id]: { net, proof: next } })}
+                      onProof={(next) => setProof((all) => ({ ...all, [d.id]: next }))}
                       onDue={(x) => { if (x) due.current[d.id] = x; else delete due.current[d.id]; }} />
                   )}
                   {typed[d.id]?.trim() && <SettlementEvidence text={s => label(k('fiscal.' + s))} value={proof[d.id] ?? {}} change={v => setProof(prev => ({ ...prev, [d.id]: v }))} disabled={w.busy} />}</div>)
@@ -212,7 +218,7 @@ export function NewPaymentDialog({ direction, onClose }: { direction: Direction;
           </p>
         )}
         {w.busy && <p role="status">{label(k('working'))}</p>}
-        <RefusalLine refusal={w.refusal} mismatch={direction === 'out' ? 'supplier' : undefined} />
+        <RefusalLine refusal={w.refusal} mismatch={mismatch} onWhole={() => setQuestion({})} />
       </div>
     </Dialog>
   );

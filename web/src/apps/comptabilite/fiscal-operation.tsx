@@ -53,7 +53,7 @@ function OperationDialog({ rec, onClose, sale }: Props & { sale: boolean }) {
         </select>
       </label>
       {error ? <ErrorState error={error} message={error instanceof ApiFailure && error.code === 'document_linked' ? label('compta:money.fiscal.natureLocked')
-        // the page offers this to purchases.manage only: a right refused here is the Checker's (a bill he approved)
+        // the page offers this to purchases.manage only: a right refused here is the Checker's (a bill he approved); the owner has both
         : !sale && error instanceof ApiFailure && error.code === 'forbidden_role' ? label('compta:money.fiscal.natureApproved') : undefined} /> : null}
     </Dialog>
   );

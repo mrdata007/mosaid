@@ -4,13 +4,15 @@ import { fiscalWithholdingAdvice } from '@erp/contract';
 import { useEffect, useState } from 'react';
 import { useOp } from '../../api/query';
 import { formatMoney } from '../../i18n/format';
+import { usePermissions } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
 import { moneyInput, parseMoney } from '../../views/form/parse';
+import { grants } from '../permissions';
 import type { ProofForm } from './settlement-evidence';
 
 const WAIT_MS = 400;
 /** The value once the person stopped typing for a moment (no request per key). */
-function useSettled(value: number | null): number | null {
+function useSettled<T>(value: T): T {
   const [settled, setSettled] = useState(value);
   useEffect(() => {
     if (value === settled) return;
@@ -20,40 +22,50 @@ function useSettled(value: number | null): number | null {
   return settled;
 }
 
-/** VAT the law asks to withhold (books on), on screen and not applied: the window asks before it records the whole amount. */
+type Text = (key: string, values?: Record<string, string>) => string;
+
+/** VAT to withhold on screen and not applied. */
 export interface WithholdingDue {
-  /** The amount typed: the answer « Payer la totalité » holds for this amount only. */
-  amountCentimes: number;
+  /** The law asks for it (books on): the window asks before it records the whole amount. */
+  ask: boolean;
   withheldCentimes: number;
   net: string;
   proof: ProofForm;
 }
 
+/** Correcting the nature of a bill needs purchases.manage: the others are told whom to ask. */
+export function useMayCorrectNature(): boolean {
+  return grants(usePermissions(), ['purchases.manage']);
+}
+
+/** `withheldCentimes` null: the server asks for a withholding this window could not calculate, only paying whole is offered. */
 export function PayWholeDialog({ withheldCentimes, text, onWithhold, onWhole, onClose }: {
-  withheldCentimes: number;
-  text: (key: string, values?: Record<string, string>) => string;
+  withheldCentimes: number | null;
+  text: Text;
   onWithhold: () => void;
   onWhole: () => void;
   onClose: () => void;
 }) {
+  const mayCorrect = useMayCorrectNature();
   return (
     <Dialog
       title={text('whole.title')}
       onClose={onClose}
-      buttons={[
-        { label: text('whole.withhold'), primary: true, onClick: onWithhold },
-        { label: text('whole.pay'), onClick: onWhole },
-      ]}
+      buttons={withheldCentimes === null
+        ? [{ label: text('whole.back'), primary: true, onClick: onClose }, { label: text('whole.pay'), onClick: onWhole }]
+        : [{ label: text('whole.withhold'), primary: true, onClick: onWithhold }, { label: text('whole.pay'), onClick: onWhole }]}
     >
       <div className="o-money">
-        <p className="o-dialog__text">{text('whole.law', { withheld: `\u2066${formatMoney(withheldCentimes)}\u2069` })}</p>
-        <p className="o-dialog__text">{text('whole.nature')}</p>
+        <p className="o-dialog__text">
+          {withheldCentimes === null ? text('whole.lawNoAmount') : text('whole.law', { withheld: `\u2066${formatMoney(withheldCentimes)}\u2069` })}
+        </p>
+        <p className="o-dialog__text">{text(mayCorrect ? 'whole.nature' : 'whole.natureAsk')}</p>
       </div>
     </Dialog>
   );
 }
 
-export function WithholdingLine({ direction, documentId, number, paidOn, paymentId, amount, proof, limit, disabled, text, onApply, onDue }: {
+export function WithholdingLine({ direction, documentId, number, paidOn, paymentId, amount, proof, disabled, text, onApply, onProof, onDue }: {
   direction: 'in' | 'out';
   documentId: string;
   /** The bill's number, for our own certificate's reference (a supplier payment). */
@@ -61,68 +73,69 @@ export function WithholdingLine({ direction, documentId, number, paidOn, payment
   paidOn: string | null;
   /** The advance being applied: its own day counts. */
   paymentId?: string;
-  /** The amount typed (centimes): what is settled, withholding included, until « Appliquer » makes it the net. */
+  /** The amount typed (centimes): the money that moves. The server says what part of the document it settles. */
   amount: number | null;
   proof: ProofForm;
-  /** An advance: what it can still pay. The whole document is proposed first, then only this much of it. */
-  limit?: { openCentimes: number; freeCentimes: number };
   disabled: boolean;
   /** The sentences (money.withholding.*): the window that draws the line holds the catalogue. */
-  text: (key: string, values?: Record<string, string>) => string;
+  text: Text;
   onApply: (amount: string, proof: ProofForm) => void;
-  /** Told at each change; null when there is nothing to ask. */
+  onProof: (proof: ProofForm) => void;
+  /** Told at each change; null when nothing is to apply. */
   onDue?: (due: WithholdingDue | null) => void;
 }) {
-  const declared = proof.gross?.trim() ? parseMoney(proof.gross) : null;
-  const wanted = declared ?? limit?.openCentimes ?? amount;
-  const gross = useSettled(wanted);
-  const ask = (grossCentimes: number | null, enabled: boolean) => [
-    { direction, documentId, paidOn: paidOn ?? '', ...(grossCentimes ? { grossCentimes } : {}), ...(paymentId ? { paymentId } : {}) },
-    { enabled: enabled && paidOn !== null && grossCentimes !== null && grossCentimes > 0 },
-  ] as const;
-  const whole = useOp(fiscalWithholdingAdvice, ...ask(gross, true));
-  const tooMuch = declared === null && limit !== undefined && (whole.data?.netCentimes ?? 0) > limit.freeCentimes;
-  const part = useOp(fiscalWithholdingAdvice, ...ask(limit?.freeCentimes ?? null, tooMuch));
-  const q = tooMuch ? part : whole;
+  const { applied, ...typedProof } = proof;
+  // a gross typed by hand is calculated as typed; the one « Appliquer » filled follows the amount
+  const declared = !applied && proof.gross?.trim() ? parseMoney(proof.gross) : null;
+  const wanted = declared !== null ? `g${declared}` : amount !== null && amount > 0 ? `a${amount}` : null;
+  const settledKey = useSettled(wanted);
+  const cents = Number(settledKey?.slice(1) ?? 0);
+  const q = useOp(
+    fiscalWithholdingAdvice,
+    { direction, documentId, paidOn: paidOn ?? '', ...(settledKey?.startsWith('g') ? { grossCentimes: cents } : { amountCentimes: cents }), ...(paymentId ? { paymentId } : {}) },
+    { enabled: paidOn !== null && cents > 0 },
+  );
   // while the person types, the last answer is for another amount: it is neither shown nor applied
-  const settled = gross === wanted;
-  const a = settled && !q.error ? q.data : null;
-  const apply = a ? {
+  const settled = settledKey === wanted && wanted !== null;
+  const a = settled && !q.error ? (q.data ?? null) : null;
+  const stale = applied !== undefined && amount !== applied.amountCentimes;
+  useEffect(() => {
+    if (!stale) return;
+    const { gross: _gross, certificate, ...rest } = typedProof;
+    onProof({ ...rest, ...(certificate && certificate !== applied.certificate ? { certificate } : {}) });
+  });
+  // our own certificate for a supplier; a customer gives his
+  const certificate = direction === 'out' && !proof.certificate?.trim() && number ? `RAS ${number}`.slice(0, 180) : undefined;
+  const isApplied = a !== null && amount === a.netCentimes && !!proof.gross?.trim() && parseMoney(proof.gross) === a.grossCentimes;
+  const due: WithholdingDue | null = a && !isApplied ? {
+    ask: a.required && direction === 'out' && amount !== null && (declared === null || declared === amount),
+    withheldCentimes: a.withheldCentimes,
     net: moneyInput(a.netCentimes),
     proof: {
-      ...proof,
+      ...typedProof,
       gross: moneyInput(a.grossCentimes),
-      // our own certificate for a supplier; a customer gives his
-      ...(direction === 'out' && !proof.certificate?.trim() && number ? { certificate: `RAS ${number}`.slice(0, 180) } : {}),
+      ...(certificate ? { certificate } : {}),
+      applied: { gross: moneyInput(a.grossCentimes), amountCentimes: a.netCentimes, ...(certificate ? { certificate } : {}) },
     },
   } : null;
-  // a gross declared by hand above the amount is a withholding already: the server checks it
-  const due = a && apply && a.required && direction === 'out' && amount !== null && (declared === null || declared === amount)
-    ? { amountCentimes: amount, withheldCentimes: a.withheldCentimes, ...apply } : null;
   useEffect(() => {
     onDue?.(due);
     return () => onDue?.(null);
   });
   if (settled && q.error) return <p role="status" className="o-dialog__text">{text('failed')}</p>;
-  if (!a || !apply) return null;
+  if (!a) return null;
   // isolated left-to-right: an amount never turns around inside an Arabic sentence
-  const withheld = `\u2066${formatMoney(a.withheldCentimes)}\u2069`;
-  const net = `\u2066${formatMoney(a.netCentimes)}\u2069`;
+  const isolated = (centimes: number) => `\u2066${formatMoney(centimes)}\u2069`;
+  const amounts = { withheld: isolated(a.withheldCentimes), net: isolated(a.netCentimes), gross: isolated(a.grossCentimes) };
   const reason = a.reason === 'works' || a.reason === 'service_public' ? a.reason : (`${a.reason}_${a.certificateValid ? 'valid' : 'none'}`);
-  const sentence = direction === 'in'
-    ? text('in', { withheld, net })
-    : text('out', { withheld, net, reason: text(`reason.${reason}`) });
-  const applied = declared === a.grossCentimes && amount === a.netCentimes;
+  const sentence = direction === 'in' ? text('in', amounts)
+    : a.presumed ? text('presumed', amounts)
+      : text('out', { ...amounts, reason: text(`reason.${reason}`) });
   return (
     <div className="o-money__withholding" role="status">
-      <p>{a.required || direction === 'in' ? sentence : text('advice', { text: sentence })}</p>
-      {!applied && (
-        <button
-          type="button"
-          className="o-btn"
-          disabled={disabled}
-          onClick={() => onApply(apply.net, apply.proof)}
-        >
+      <p>{a.required || a.presumed || direction === 'in' ? sentence : text('advice', { text: sentence })}</p>
+      {due && (
+        <button type="button" className="o-btn" disabled={disabled} onClick={() => onApply(due.net, due.proof)}>
           {text('apply')}
         </button>
       )}

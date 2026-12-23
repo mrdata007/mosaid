@@ -28,9 +28,15 @@ export interface LegalDraft {
 }
 
 type Fiscal = NonNullable<CompanyLegal['fiscal']>;
+/** The kinds as the page lists them: a public company outside public procurement is one of them. */
+export type FiscalChoice = Fiscal['kind'] | 'PUBLIC_COMPANY';
+export const fiscalChoice = (f: Pick<Fiscal, 'kind' | 'publicProcurement'>): FiscalChoice => (f.kind === 'PUBLIC_ENTITY' && !f.publicProcurement ? 'PUBLIC_COMPANY' : f.kind);
+export const fiscalOf = (choice: FiscalChoice, publicProcurement: boolean): Pick<Fiscal, 'kind' | 'publicProcurement'> =>
+  choice === 'PUBLIC_COMPANY' ? { kind: 'PUBLIC_ENTITY', publicProcurement: false }
+    : { kind: choice, publicProcurement: choice === 'PUBLIC_ENTITY' ? true : publicProcurement };
 /** 1614: what the VAT withholding rule needs to know about the company (fiscal.set_company, PIN). */
 export interface CompanyDraft extends LegalDraft {
-  fiscalKind: Fiscal['kind'] | null;
+  fiscalKind: FiscalChoice | null;
   turnover: string;
   arfIssuedOn: string | null;
   arfChange: CertificateChange | null;
@@ -42,7 +48,7 @@ export function toCompanyDraft(l: CompanyLegal | null): CompanyDraft {
   const f = l?.fiscal;
   return {
     ...toLegalDraft(l),
-    fiscalKind: f?.kind ?? null,
+    fiscalKind: f ? fiscalChoice(f) : null,
     turnover: f?.turnoverCentimes == null ? '' : moneyInput(f.turnoverCentimes),
     arfIssuedOn: f?.arfIssuedOn ?? null,
     arfChange: null,
@@ -68,11 +74,11 @@ export function fiscalProblems(d: CompanyDraft, l: CompanyLegal | null): Record<
 export function fiscalInput(d: CompanyDraft, id: string, l: CompanyLegal): OpInput<typeof fiscalCompanySet> | null {
   const f = l.fiscal;
   if (!f) return null;
-  const kind = d.fiscalKind ?? f.kind;
+  const chosen = d.fiscalKind ?? fiscalChoice(f);
   const turnoverCentimes = turnoverOf(d);
-  if (kind === f.kind && turnoverCentimes === f.turnoverCentimes && d.arfIssuedOn === f.arfIssuedOn) return null;
+  if (chosen === fiscalChoice(f) && turnoverCentimes === f.turnoverCentimes && d.arfIssuedOn === f.arfIssuedOn) return null;
   return {
-    id, kind, publicProcurement: f.publicProcurement, turnoverCentimes, arfIssuedOn: d.arfIssuedOn,
+    id, ...fiscalOf(chosen, f.publicProcurement), turnoverCentimes, arfIssuedOn: d.arfIssuedOn,
     ...(d.arfChange && d.arfIssuedOn !== f.arfIssuedOn ? { arfChange: d.arfChange } : {}),
   };
 }

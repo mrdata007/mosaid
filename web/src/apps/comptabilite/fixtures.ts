@@ -199,7 +199,7 @@ export function demoSuppliers(): DemoSupplier[] {
     checkStatus: i === 0 ? 'approved' : i === 1 ? 'waiting' : 'none',
     ...demoTaxCertificate(i === 0 ? '2024-08-31' : null),
     // the first sends services, the second works: something is withheld on both (their certificates are expired / missing)
-    vatWithholding: { worksBp: i === 1 ? 10_000 : 0, servicesBp: i === 0 ? 10_000 : 0 },
+    vatWithholding: { worksBp: i === 1 ? 10_000 : 0, servicesBp: i === 0 ? 10_000 : 0, servicesPresumed: false },
     purchaseOrderCount: i === 0 ? 4 : 0,
     billCount: i === 0 ? 2 : i === 1 ? 1 : 0,
   }));
@@ -589,11 +589,17 @@ export function comptaServer(opts: ComptaOptions = {}) {
       const nature = (inv as { fiscalOperation?: string } | undefined)?.fiscalOperation ?? b?.fiscalOperation ?? 'GOODS';
       const total = inv?.ttcCentimes ?? b?.totalCentimes ?? 0;
       const open = inv?.openCentimes ?? b?.openCentimes ?? 0;
-      const gross = i.grossCentimes ?? open;
-      if (nature === 'GOODS' || gross > open) return null;
-      const vat = Math.round(((inv?.vatCentimes ?? b?.vatCentimes ?? 0) * gross) / total);
-      const withheld = inv ? Math.round(vat * 0.75) : vat;
-      return { grossCentimes: gross, withheldCentimes: withheld, netCentimes: gross - withheld, reason: inv ? 'service_public' as const : nature === 'EQUIPMENT_WORKS' ? 'works' as const : 'service_person' as const, certificateValid: false, required: false };
+      if (nature === 'GOODS' || (i.grossCentimes ?? 0) > open) return null;
+      const on = (g: number) => Math.round(Math.round(((inv?.vatCentimes ?? b?.vatCentimes ?? 0) * g) / total) * (inv ? 0.75 : 1));
+      let gross = i.grossCentimes ?? open;
+      // the money typed: the part of the document whose net it is
+      if (i.amountCentimes !== undefined && i.amountCentimes < open - on(open)) {
+        gross = Math.round((i.amountCentimes * open) / (open - on(open)));
+        while (gross - on(gross) > i.amountCentimes) gross--;
+        while (gross - on(gross) < i.amountCentimes) gross++;
+      }
+      const withheld = on(gross);
+      return { grossCentimes: gross, withheldCentimes: withheld, netCentimes: gross - withheld, reason: inv ? 'service_public' as const : nature === 'EQUIPMENT_WORKS' ? 'works' as const : 'service_person' as const, certificateValid: false, presumed: false, required: false };
     }),
     { op: fiscalPurchaseSet, answer: (raw) => {
       const i = raw as OpInput<typeof fiscalPurchaseSet>;
@@ -773,7 +779,7 @@ export function comptaServer(opts: ComptaOptions = {}) {
         const i = raw as OpInput<typeof suppliersCreate>;
         const sid = supplierId(100 + ++seq);
         const l = i.legal ?? {};
-        suppliers.set(sid, { id: sid, name: i.name, photoPath: 'placeholder:web', legalName: l.legalName ?? null, ice: l.ice ?? null, taxId: l.taxId ?? null, tradeRegister: l.tradeRegister ?? null, tradeRegisterCity: l.tradeRegisterCity ?? null, professionalTax: l.professionalTax ?? null, address: l.address ?? null, city: l.city ?? null, phone: l.phone ?? null, isCompany: l.isCompany ?? true, paymentTermsDays: l.paymentTermsDays ?? null, active: true, activityState: 'none', checkStatus: 'waiting', purchaseOrderCount: 0, billCount: 0, ...demoTaxCertificate(l.taxCertificateDate ?? null), vatWithholding: { worksBp: 0, servicesBp: 0 } });
+        suppliers.set(sid, { id: sid, name: i.name, photoPath: 'placeholder:web', legalName: l.legalName ?? null, ice: l.ice ?? null, taxId: l.taxId ?? null, tradeRegister: l.tradeRegister ?? null, tradeRegisterCity: l.tradeRegisterCity ?? null, professionalTax: l.professionalTax ?? null, address: l.address ?? null, city: l.city ?? null, phone: l.phone ?? null, isCompany: l.isCompany ?? true, paymentTermsDays: l.paymentTermsDays ?? null, active: true, activityState: 'none', checkStatus: 'waiting', purchaseOrderCount: 0, billCount: 0, ...demoTaxCertificate(l.taxCertificateDate ?? null), vatWithholding: { worksBp: 0, servicesBp: 0, servicesPresumed: false } });
         return data({ id: sid });
       },
     },

@@ -112,7 +112,7 @@ const field = (id: keyof LegalDraft, extra: Partial<F> = {}): F => ({
 });
 
 // 1614: what the company is for the VAT withheld at the source, and its own tax certificate (fiscal.set_company)
-const FISCAL_KINDS = ['PRIVATE_ASSUJETTI', 'PUBLIC_ENTITY', 'CREDIT_INSTITUTION', 'INSURER'] as const;
+const FISCAL_KINDS = ['PRIVATE_ASSUJETTI', 'PUBLIC_ENTITY', 'PUBLIC_COMPANY', 'CREDIT_INSTITUTION', 'INSURER', 'OTHER'] as const;
 const noFiscal = (r: CompanyRecord | null) => !r?.legal.fiscal;
 const FISCAL_FIELDS: F[] = [
   {
