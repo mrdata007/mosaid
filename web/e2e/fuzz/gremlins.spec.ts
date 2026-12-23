@@ -95,7 +95,8 @@ for (const screen of SCREENS) {
       if (m.type() !== 'error') return;
       // Random input is often refused by the server, and the made-up one lacks some answers. The browser logs both.
       if (m.text().startsWith('Failed to load resource') && m.location().url.includes('/v1/')) refused += 1;
-      else report(`Console: ${m.text().slice(0, 600)}`);
+      // A phone number or an e-mail pressed by a script: the browser refuses to open the other app.
+      else if (!/^Not allowed to launch '(tel|mailto|sms):/.test(m.text())) report(`Console: ${m.text().slice(0, 600)}`);
     });
     await context.route((url) => /^https?:$/.test(url.protocol) && url.origin !== new URL(baseURL!).origin, (route) => route.abort());
     context.on('page', (popup) => void popup.close().catch(() => undefined));

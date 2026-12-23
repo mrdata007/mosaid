@@ -6,9 +6,9 @@ on:
   workflow_dispatch:
     inputs:
       seed:
-        description: 'Same seed, same random actions'
+        description: 'Same seed, same random actions (empty: new ones each run; a failure prints its seed)'
         type: string
-        default: '1234'
+        default: ''
   push:
     branches: ['test/gremlins-**']
 
@@ -18,9 +18,6 @@ permissions:
 concurrency:
   group: chaos-${{ github.ref }}
   cancel-in-progress: true
-
-env:
-  FUZZ_SEED: ${{ inputs.seed || '1234' }}
 
 jobs:
   # A crash is planted on every click: the test must see it, otherwise a green run means nothing.
@@ -56,8 +53,8 @@ jobs:
         with: { node-version: '24' }
       - run: (cd contract && npm ci) && (cd web && npm ci && npx vite build)
       - working-directory: web
-        env: { FUZZ_ALL: '1', FUZZ_LANG: '${{ matrix.lang }}', FUZZ_WORKERS: '3' }
-        run: npx playwright test -c playwright.fuzz.config.ts --project=${{ matrix.project }} --shard=${{ matrix.shard }}/4
+        env: { SEED: '${{ inputs.seed }}', FUZZ_ALL: '1', FUZZ_LANG: '${{ matrix.lang }}', FUZZ_WORKERS: '3' }
+        run: FUZZ_SEED="${SEED:-$((GITHUB_RUN_NUMBER * 1000))}" npx playwright test -c playwright.fuzz.config.ts --project=${{ matrix.project }} --shard=${{ matrix.shard }}/4
       - if: failure()
         uses: actions/upload-artifact@v4
         with:
