@@ -9,7 +9,7 @@ import { itemsList, pricesForLine, repCustomers, repOrders, repQuoteCreate, repQ
 import { useQueryClient } from '@tanstack/react-query';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useSearchParams } from 'react-router';
-import { draftChanged, expectedOf, saveDraft } from '../../../api/draft-revision';
+import { draftChanged, expectedOf, forgetSave, found, saveDraft } from '../../../api/draft-revision';
 import { ApiFailure } from '../../../api/errors';
 import { useApiClient, useOp } from '../../../api/query';
 import { i18n } from '../../../i18n';
@@ -256,12 +256,10 @@ function Draft({ pricesIncludeVat, customerId, customerName, quoteId, initial, e
   // the office changed this draft since it was opened (1608): the lines typed stay, the message offers the latest version
   const [stale, setStale] = useState(false);
   useEffect(() => {
-    onTyping?.(dirty);
-  }, [dirty, onTyping]);
+    onTyping?.(dirty || busy);
+  }, [dirty, busy, onTyping]);
   // 0186: a held customer: the red strip; drafting and sending to the office stay allowed
   const hold = repHoldOf(useRepHolds().data, customerId);
-  // the draft made on this screen, before the page reads it back under its id
-  const made = useRef({});
   // the clientEventId of the last create or submit that got no answer: the same content resent keeps it (replay-safe)
   const pending = useRef<{ key: string; id: string } | null>(null);
 
@@ -272,7 +270,7 @@ function Draft({ pricesIncludeVat, customerId, customerName, quoteId, initial, e
   const proposals = new Map<string, Proposal>();
   if (fresh) priced.forEach((l, i) => prices.data!.lines[i] && proposals.set(l.key, prices.data!.lines[i]!));
   const maxBp = prices.data?.maxDiscountBp ?? 0;
-  const input = fresh || (lines.length > 0 && priced.length === 0) ? repLinesInput(lines, proposals, draftId !== null) : null;
+  const input = fresh || (lines.length > 0 && priced.length === 0) ? repLinesInput(lines, proposals, draftId ? read?.lines ?? [] : undefined) : null;
   const invalidDiscount = lines.some((l) => l.manualDiscount && parsePercentBp(l.discount) === 'invalid');
   const tooLow = lines.some((l) => {
     const p = proposals.get(l.key);
@@ -302,8 +300,11 @@ function Draft({ pricesIncludeVat, customerId, customerName, quoteId, initial, e
     if (draftId && !dirty) return draftId;
     let id = draftId;
     if (id) {
-      const quote = { quoteId: id, lines: input };
-      await saveDraft(read ?? made.current, quote, (sent) => client.callOp(repQuoteUpdate, { ...quote, deviceAt: deviceNow(), ...sent }));
+      const quoteId = id;
+      // without `read`: the draft made on this screen, before the page reads it back under its id
+      const from: Pick<SavedQuote, 'lines' | 'revision'> = read ?? { lines: [] };
+      await saveDraft(from, async () => found(await client.callOp(repQuoteGet, { quoteId, withRevision: true })),
+        (base) => ({ quoteId, lines: repLinesInput(lines, proposals, base.lines)!, deviceAt: deviceNow() }), (sent) => client.callOp(repQuoteUpdate, sent));
     } else {
       id = (await client.callOp(repQuoteCreate, { clientEventId: eventId('create', customerId), customerId, lines: input, deviceAt: deviceNow() })).id;
       pending.current = null;
@@ -340,6 +341,7 @@ function Draft({ pricesIncludeVat, customerId, customerName, quoteId, initial, e
       // A new quote opens under its ID. After submission the read-only view replaces
       // this draft. Keep both buttons locked until that transition has committed.
       leavingDraft = !quoteId || submit;
+      if (leavingDraft) onTyping?.(false);
     } catch (e) {
       if (onReload && draftChanged(e)) setStale(true);
       else setError(e instanceof ApiFailure && e.code === 'discount_over_limit' ? i18n.t('reps.mine.overLimit', { ns: 'ventes', max: percentText(maxBp) }) : repError(e));
@@ -350,6 +352,9 @@ function Draft({ pricesIncludeVat, customerId, customerName, quoteId, initial, e
       }
     }
   }
+
+  // after a save, until the quote is read again: the totals read before it are not those of the lines on the screen
+  const totalsStand = !dirty && (!read || expectedOf(read).expectedRevision === read.revision);
 
   return (
     <>
@@ -404,7 +409,7 @@ function Draft({ pricesIncludeVat, customerId, customerName, quoteId, initial, e
           <PlusIcon />{label(k('addProduct'))}
         </button>
       ))}
-      {totals && !dirty && <p className="mo-ws-totals">{i18n.t('reps.mine.totals', { ns: 'ventes', ht: `\u2066${formatMoney(totals.ht)}\u2069`, ttc: `\u2066${formatMoney(totals.ttc)}\u2069` })}</p>}
+      {totals && totalsStand && <p className="mo-ws-totals">{i18n.t('reps.mine.totals', { ns: 'ventes', ht: `\u2066${formatMoney(totals.ht)}\u2069`, ttc: `\u2066${formatMoney(totals.ttc)}\u2069` })}</p>}
       {editable && (
         <div className="mo-ws-save mo-ws-panel">
           <button type="button" className="o-btn o-btn--secondary" disabled={busy || (!input && !invalidDiscount) || (!dirty && quoteId !== null)} onClick={() => void run(false)}>
@@ -447,9 +452,10 @@ function SavedDraft({ quoteId, onDone }: { quoteId: string; onDone: (text: strin
   const latest = q.data ?? null;
   const onTyping = useCallback((typing: boolean) => setHeld((h) => (typing ? h ?? latest : null)), [latest]);
   if (q.isPending) return <Loading rows={3} />;
-  if (q.isError) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
-  if (!q.data) return <Empty title={label(k('notMine'))} />;
+  // a re-read that failed never takes away what is being typed
+  if (q.isError && !held) return <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   const d = held ?? q.data;
+  if (!d) return <Empty title={label(k('notMine'))} />;
   const initial: RepLine[] = d.lines
     .map((l) => ({ key: l.quoteLineId ?? String(l.position), saved: l, itemId: l.itemId, name: l.description, unitId: l.unitId, qty: qtyInput(l.qty),
       discount: percentInput(l.discountBp), manualDiscount: l.priceSource === 'manual' }));
@@ -469,6 +475,7 @@ function SavedDraft({ quoteId, onDone }: { quoteId: string; onDone: (text: strin
       read={d}
       onTyping={onTyping}
       onReload={() => {
+        forgetSave(d);
         setHeld(null);
         setReloads((n) => n + 1);
         void queryClient.invalidateQueries();

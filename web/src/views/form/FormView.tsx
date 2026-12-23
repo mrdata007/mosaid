@@ -8,7 +8,7 @@ import { meCompany } from '@erp/contract';
 import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useBlocker, useLocation, useNavigate } from 'react-router';
-import { draftChanged, saveUnanswered } from '../../api/draft-revision';
+import { draftChanged, expectedOf, forgetSave, saveUnanswered } from '../../api/draft-revision';
 import { ApiFailure } from '../../api/errors';
 import { refreshAfterWrite, useApiClient, useOp } from '../../api/query';
 import { leaveTo } from '../../shell/trail-steps';
@@ -58,17 +58,19 @@ export function FormView({ def, recordId }: { def: AnyForm; recordId: string }) 
   const granted = usePermissions();
   const a = useAction();
   const { t } = useTranslation('views');
+  // something is typed or a window is open: a re-read that failed must not take it away
+  const [held, setHeld] = useState(false);
   if (isNew && !grants(granted, a.action.list?.createNeeds ?? [])) {
     return <div className="o-content"><Empty title={t('creation.restricted')} help={t('creation.ask')} /><Link to={`/a/${a.app.id}/${a.actionId}`}>{t('creation.back')}</Link></div>;
   }
   if (readId && q.isPending) return <Loading rows={6} />;
-  if (readId && q.error) return <ErrorState error={q.error} onRetry={q.refetch} />;
+  if (readId && q.error && !(held && q.data)) return <ErrorState error={q.error} onRetry={q.refetch} />;
   if (readId && !q.data) return <NotFound />;
   if (sourceId && def.duplicateDialog) return <def.duplicateDialog rec={q.data} onClose={() => void navigate(-1)} />;
   if (isNew && def.createStub) return <NotFound />;
   if (sourceId && def.usesCompany && company.isPending) return <Loading rows={3} />;
   if (sourceId && def.usesCompany && !ctx.company) return <ErrorState error={company.error} onRetry={company.refetch} />;
-  return <FormScreen key={sourceId ? `copy-${sourceId}` : recordId} def={def} rec={isNew ? null : q.data} isNew={isNew} source={sourceId ? q.data : null} ctx={ctx} />;
+  return <FormScreen key={sourceId ? `copy-${sourceId}` : recordId} def={def} rec={isNew ? null : q.data} isNew={isNew} source={sourceId ? q.data : null} ctx={ctx} onHold={setHeld} />;
 }
 
 /** The record does not exist (or is another company's): the way back stays. */
@@ -84,7 +86,7 @@ function NotFound() {
   );
 }
 
-function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unknown; isNew: boolean; source: unknown; ctx: FormContext }) {
+function FormScreen({ def, rec, isNew, source, ctx, onHold }: { def: AnyForm; rec: unknown; isNew: boolean; source: unknown; ctx: FormContext; onHold: (held: boolean) => void }) {
   const { t } = useTranslation('views');
   const label = useLabel();
   const granted = usePermissions();
@@ -137,6 +139,14 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
   const [refusalError, setRefusalError] = useState<unknown>(null);
   // the action the refusal answered, for the detail's onRetry (run it again once the detail fixed the cause)
   const [refusedAction, setRefusedAction] = useState<FormAction<unknown> | null>(null);
+  // a window that saved first waits for the record read again: never this one, from before the save
+  const [opensAfter, setOpensAfter] = useState<unknown>(null);
+  const openDialog = rec !== null && rec !== opensAfter ? dialogFor : null;
+  const held = dirty || busy || openDialog !== null || asking !== null || refusal !== null;
+  useEffect(() => {
+    onHold(held);
+    return () => onHold(false);
+  }, [held, onHold]);
   const closeRefusal = () => {
     setRefusal(null);
     setRefusalError(null);
@@ -179,6 +189,7 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
   const change = (d: unknown) => {
     if (!dirtyRef.current) openedRef.current = rec && typeof rec === 'object' && 'revision' in rec ? rec : null;
     dirtyRef.current = true;
+    setDialogFor(null);
     setDraft(d);
     setErrors({});
   };
@@ -230,7 +241,7 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
 
   function discard() {
     // the save given up got no answer: it may be written, so the record is read again
-    if (dirtyRef.current && openedRef.current && saveUnanswered(openedRef.current)) void refreshAfterWrite(queryClient, def.refresh);
+    if (dirtyRef.current && openedRef.current && saveUnanswered(openedRef.current)) void refreshAfterWrite(queryClient, 'document');
     dirtyRef.current = false;
     setDraft(null);
     setErrors({});
@@ -253,6 +264,7 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
     setFailureText(null);
     // what is confirmed is what was read, or what this very click saves (1608)
     const read = opened();
+    forgetSave(read);
     try {
       if (dirty && !(await saveCore())) {
         tab?.close();
@@ -359,8 +371,7 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
   const overflow = phone && !showStubs() ? actions.filter((x) => x !== main && x !== second) : [];
   const barActions = actions.filter((x) => !overflow.includes(x));
   const menuActions = [...overflow, ...gear];
-  // requiresClean: closed while something is typed, wherever the action is drawn
-  const locked = (x: FormAction<unknown>) => (readOnly && writes(x)) || (x.requiresClean === true && dirty);
+  const locked = (x: FormAction<unknown>) => readOnly && writes(x);
   const title = def.title(rec) ?? t('form.newTitle');
   const savedDraft = rec && !dirty && !showStubs() ? def.savedDraft?.(rec) : null;
   const breadcrumb = savedDraft ? label(savedDraft.status) : title;
@@ -384,12 +395,22 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
     setAsking(null);
     if (x) void run(x);
   };
+  // 1608: a window works on the saved record: what is typed is saved first, and the window opens on the record read again
+  const openWindow = async (x: FormAction<unknown>) => {
+    const read = opened() as { revision?: string };
+    const saves = dirtyRef.current && openedRef.current !== null;
+    if (saves && !(await save())) return;
+    setOpensAfter(saves && expectedOf(read).expectedRevision !== (rec as { revision?: string }).revision ? rec : null);
+    forgetSave(read);
+    setDialogFor(x);
+  };
   // the click on a button: its own dialog, a question first, or run it
   const press = (x: FormAction<unknown>) => {
     if (actionBusyRef.current || (rec !== null && x.blocked?.when(rec, ctx))) return;
     // also with nothing changed: "Confirmer" must not go on with the date from before the mistyped one
     if (badDateIn(root.current)) return;
-    if (x.dialog) setDialogFor(x);
+    setDialogFor(null);
+    if (x.dialog) void openWindow(x);
     else if (x.confirm && (!x.confirmWhen || (rec !== null && x.confirmWhen(rec, current)))) setAsking(x);
     else void run(x);
   };
@@ -524,7 +545,7 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
                           className="o-menu__item"
                           data-destructive={(taskMenu || overflow.includes(x)) && x.destructive || undefined}
                           aria-disabled={x.stub || undefined}
-                          disabled={busy || locked(x)}
+                          disabled={busy || locked(x) || (x.requiresClean && dirty)}
                           title={x.requiresClean && dirty ? t('actionsMenu.saveBeforeAction') : undefined}
                           onClick={() => {
                             if (x.stub) return;
@@ -753,8 +774,8 @@ function FormScreen({ def, rec, isNew, source, ctx }: { def: AnyForm; rec: unkno
       </div>
       </>)}
       {emailing && rec !== null && def.preview && <EmailPreview def={def.preview} form={def} rec={rec} onClose={() => setEmailing(false)} />}
-      {dialogFor?.dialog && rec !== null && (
-        <dialogFor.dialog
+      {openDialog?.dialog && (
+        <openDialog.dialog
           rec={rec}
           onClose={() => setDialogFor(null)}
           // the dialog's own follow-up (as an error dialog's `follow`): the same action, the same permission rule

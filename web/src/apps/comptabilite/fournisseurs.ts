@@ -25,7 +25,7 @@ import {
 } from '@erp/contract';
 import { createElement, lazy, Suspense } from 'react';
 import { useSearchParams } from 'react-router';
-import { expectedOf, saveDraft } from '../../api/draft-revision';
+import { expectedOf, found, saveDraft } from '../../api/draft-revision';
 import { ApiFailure } from '../../api/errors';
 import type { ApiClient } from '../../api/client';
 import { useOp } from '../../api/query';
@@ -396,9 +396,8 @@ export async function saveBill(client: ApiClient, d: BillDraft, rec: Bill | null
     }
   }
   const { correctsId: _c, ...h } = header;
-  const lines = billUpdateLines(d.lines, rec);
-  const input = { billId: rec.id, header: h, lines };
-  await saveDraft(rec, input, (sent) => client.callOp(billsUpdate, { ...input, ...sent }));
+  await saveDraft(rec, async () => found(await client.callOp(billsGet, { billId: rec.id, withRevision: true })),
+    (base) => ({ billId: rec.id, header: h, lines: billUpdateLines(d.lines, base) }), (input) => client.callOp(billsUpdate, input));
   return rec.id;
 }
 
@@ -496,13 +495,13 @@ export const confirmBillAction = a('confirm', {
   },
 });
 
-const creditReasonAction = a('creditReason', { needs: ['purchases.post'], requiresClean: true, labelKey: b('returnLinks.reasonTitle'), dialog: SupplierCreditReasonDialog });
-const linkReturnAction = a('linkReturn', { needs: MANAGE, requiresClean: true, dialog: SupplierReturnLinksDialog });
+const creditReasonAction = a('creditReason', { needs: ['purchases.post'], labelKey: b('returnLinks.reasonTitle'), dialog: SupplierCreditReasonDialog });
+const linkReturnAction = a('linkReturn', { needs: MANAGE, dialog: SupplierReturnLinksDialog });
 // L3 (lead decision d): pick the posted supplier return each returned line belongs to (no double stock exit).
 // The dialog is the Inventaire lane's, loaded on first use (its own chunk loads its catalogue).
 const LazyCreditReturnLinks = lazy(() => import('../inventaire/credit-links.dialog').then((m) => ({ default: m.CreditReturnLinksDialog })));
 const CreditReturnLinksDialog = (props: { rec: Bill; onClose: () => void }) => createElement(Suspense, { fallback: null }, createElement(LazyCreditReturnLinks, props));
-export const linkSupplierReturnAction: FormAction<Bill> = { id: 'linkSupplierReturn', labelKey: b('actions.linkSupplierReturn'), needs: MANAGE, requiresClean: true, dialog: CreditReturnLinksDialog };
+export const linkSupplierReturnAction: FormAction<Bill> = { id: 'linkSupplierReturn', labelKey: b('actions.linkSupplierReturn'), needs: MANAGE, dialog: CreditReturnLinksDialog };
 const attachAction = a('attach', { needs: MANAGE, dialog: AttachFileDialog });
 const payAction = a('pay', { primary: true, needs: ['supplier_payments.record'], dialog: BillPaymentDialog });
 const releaseAction: FormAction<Bill> = { id: 'release', labelKey: b('actions.release'), needs: ['supplier_payments.record'], dialog: BillReleaseDialog };
@@ -626,7 +625,7 @@ function billForm(kind: 'invoice' | 'credit_note'): FormDef<Bill, BillDraft, Bil
     },
     actions: billActions,
     gear: (r) => [
-      ...(r?.kind === 'invoice' && (r.status === 'proposed' || r.status === 'needs_check') ? [a('fiscal', { labelKey: 'compta:money.fiscal.operation', needs: MANAGE, requiresClean: true, dialog: PurchaseFiscalDialog })] : []),
+      ...(r?.kind === 'invoice' && (r.status === 'proposed' || r.status === 'needs_check') ? [a('fiscal', { labelKey: 'compta:money.fiscal.operation', needs: MANAGE, dialog: PurchaseFiscalDialog })] : []),
       ...(r?.payments.some(p => !p.released) ? [releaseAction] : []),
     ],
     left: [

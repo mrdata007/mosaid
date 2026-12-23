@@ -13,7 +13,7 @@ import { itemsList, locationsList, mePermissions, receiptsCancel, receiptsDraft,
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import type { ApiClient } from '../../api/client';
-import { expectedOf, saveDraft } from '../../api/draft-revision';
+import { expectedOf, found, saveDraft } from '../../api/draft-revision';
 import { ApiFailure } from '../../api/errors';
 import { useApiClient, useOp } from '../../api/query';
 import { i18n } from '../../i18n';
@@ -374,14 +374,14 @@ export async function saveReceipt(client: ApiClient, d: ReceiptDraft, rec: Recei
   }
   if (rec.purchaseOrderId && (d.supplier?.value ?? null) !== rec.supplierId) throw new ApiFailure(409, 'partner_mismatch');
   const lines = updateReceiptLines(d.lines);
-  const header = {
-    ...((d.supplier?.value ?? null) !== rec.supplierId ? { supplierId: d.supplier?.value ?? null } : {}),
+  const headerFrom = (base: Receipt) => ({
+    ...((d.supplier?.value ?? null) !== base.supplierId ? { supplierId: d.supplier?.value ?? null } : {}),
     // N6: the store the goods go to (DEFAULT_LOCATION = active default warehouse on the server)
-    ...(d.location !== (rec.locationId ?? DEFAULT_LOCATION) ? { locationId: d.location === DEFAULT_LOCATION ? null : d.location } : {}),
-  };
+    ...(d.location !== (base.locationId ?? DEFAULT_LOCATION) ? { locationId: d.location === DEFAULT_LOCATION ? null : d.location } : {}),
+  });
   try {
-    const input = { receiptId: rec.id, header, lines };
-    await saveDraft(rec, input, (sent) => client.callOp(receiptsUpdate, { ...input, ...sent }));
+    await saveDraft(rec, async () => found(await client.callOp(receiptsGet, { receiptId: rec.id, withRevision: true })),
+      (base) => ({ receiptId: rec.id, header: headerFrom(base), lines }), (input) => client.callOp(receiptsUpdate, input));
   } catch (e) {
     // another product on a line of the order: said with its line and the product ordered, not "déjà enregistré ?"
     throw (stockCode(e) === 'invalid_event' ? notOrderedRefusal(rec, d.lines) : null) ?? e;

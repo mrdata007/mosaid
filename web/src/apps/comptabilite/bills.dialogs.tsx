@@ -8,7 +8,7 @@ import { billsAttachFile, billsConfirm, billsGet, billsList, billsUpdate, FILE_M
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useRef, useState } from 'react';
 import { request } from '../../api/client';
-import { draftChanged, expectedOf, keepRevision, saveDraft, settleDraft } from '../../api/draft-revision';
+import { draftChanged, expectedOf, found, latestOf, saveDraft } from '../../api/draft-revision';
 import { ApiFailure } from '../../api/errors';
 import { useApiClient, useOp } from '../../api/query';
 import { useSession } from '../../auth/session';
@@ -244,17 +244,25 @@ export function SupplierReturnLinksDialog({ rec, onClose }: { rec: Bill; onClose
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<LabelKey | null>(null);
   const saving = useRef(false);
-  const originalLineLinks = Object.entries(choices).map(([lineId, originalLineId]) => ({ lineId, originalLineId: originalLineId || null }));
+  const changed = Object.keys(choices).length > 0;
+  /** The links the server does not hold as this window shows them, and every one chosen here. */
+  const linksInput = (held: Bill) => rec.lines.flatMap((line) => {
+    const lineId = line.id;
+    if (!lineId) return [];
+    const shown = choices[lineId] ?? line.originalLineId ?? '';
+    const now = held.lines.find((l) => l.id === lineId)?.originalLineId ?? '';
+    return lineId in choices || shown !== now ? [{ lineId, originalLineId: shown || null }] : [];
+  });
   const lines = original.data?.lines;
 
   async function save() {
-    if (!originalLineLinks.length || saving.current) return;
+    if (!changed || saving.current) return;
     saving.current = true;
     setBusy(true);
     setError(null);
     try {
-      const input = { billId: rec.id, header: {}, lines: null, originalLineLinks };
-      await saveDraft(rec, input, (sent) => client.callOp(billsUpdate, { ...input, ...sent }));
+      await saveDraft(rec, async () => found(await client.callOp(billsGet, { billId: rec.id, withRevision: true })),
+        (held) => ({ billId: rec.id, header: {}, lines: null, originalLineLinks: linksInput(held) }), (input) => client.callOp(billsUpdate, input));
       await queryClient.invalidateQueries();
       onClose();
     } catch (e) {
@@ -270,7 +278,7 @@ export function SupplierReturnLinksDialog({ rec, onClose }: { rec: Bill; onClose
       title={label(linkKey('title'))}
       onClose={onClose}
       buttons={[
-        { label: label(linkKey('save')), primary: true, disabled: busy || !lines || !originalLineLinks.length, onClick: () => void save() },
+        { label: label(linkKey('save')), primary: true, disabled: busy || !lines || !changed, onClick: () => void save() },
         { label: label('compta:money.cancel'), onClick: onClose },
       ]}
     >
@@ -314,8 +322,8 @@ export function SupplierCreditReasonDialog({ rec, onClose }: { rec: Bill; onClos
   const [reference, setReference] = useState('');
   const [originalId, setOriginalId] = useState('');
   const w = useMoneyWrite();
-  // 1608: the bill as the window found it, and as it was just before this window's own write of the reason
-  const [opened] = useState(rec);
+  // 1608: the bill this window goes on from, and as it was just before its own write of the reason
+  const copy = useRef(rec);
   const before = useRef<{ bill: Bill; reason: 'return' | 'discount' } | null>(null);
   const needsOriginal = reason === 'discount' && !rec.correctsId;
   const search = reference.trim();
@@ -329,20 +337,14 @@ export function SupplierCreditReasonDialog({ rec, onClose }: { rec: Bill; onClos
   function save() {
     if (!canSave) return;
     void w.run(async (clientEventId) => {
-      const readBill = async () => {
-        const bill = await client.callOp(billsGet, { billId: opened.id, withRevision: true });
-        if (!bill) throw new ApiFailure(404, 'not_found');
-        return bill;
-      };
-      const changed = () => new ApiFailure(409, 'draft_changed');
+      const readBill = async () => found(await client.callOp(billsGet, { billId: rec.id, withRevision: true }));
       // Two writes follow: a bill changed since is refused before the first, so nothing is left half saved.
-      await settleDraft(opened);
       const now = await readBill();
       const own = before.current;
       // the reason alone moved, and to the one this window sent: its own write, whose answer was lost
       const mine = own && besidesReason(now) === besidesReason(own.bill) && [own.bill.creditNoteReason, own.reason].includes(now.creditNoteReason ?? null);
-      const { expectedRevision } = expectedOf(opened);
-      if (expectedRevision && now.revision !== expectedRevision && !mine) throw changed();
+      if (now.revision !== copy.current.revision && mine) copy.current = now;
+      else await latestOf(copy.current, async () => now);
       before.current = { bill: now, reason };
       // Set the treatment first. If saving the link fails, confirmation still refuses an
       // unlinked discount and cannot silently treat it as a return.
@@ -353,10 +355,9 @@ export function SupplierCreditReasonDialog({ rec, onClose }: { rec: Bill; onClos
       if (!needsOriginal || now.correctsId === originalId) return;
       // the reason is part of the revision: go on from the bill as that write left it, if nothing else moved
       const after = await readBill();
-      if (besidesReason(after) !== besidesReason(now) || after.creditNoteReason !== reason) throw changed();
-      keepRevision(opened, after);
-      const input = { billId: rec.id, header: { correctsId: originalId }, lines: null };
-      await saveDraft(opened, input, (sent) => client.callOp(billsUpdate, { ...input, ...sent }));
+      if (besidesReason(after) !== besidesReason(now) || after.creditNoteReason !== reason) throw new ApiFailure(409, 'draft_changed');
+      if (after.revision !== now.revision) copy.current = after;
+      await saveDraft(copy.current, readBill, () => ({ billId: rec.id, header: { correctsId: originalId }, lines: null }), (input) => client.callOp(billsUpdate, input));
     }, onClose, linkKey('reasonSaved'));
   }
 

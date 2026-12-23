@@ -23,7 +23,7 @@ import {
   type OpOutput,
 } from '@erp/contract';
 import type { ApiClient } from '../../api/client';
-import { expectedOf, saveDraft } from '../../api/draft-revision';
+import { expectedOf, found, saveDraft } from '../../api/draft-revision';
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import { shareRecord } from '../../views/form/share-record';
@@ -206,8 +206,8 @@ export async function savePo(client: ApiClient, d: PoDraft, rec: PurchaseOrder |
       throw e;
     }
   }
-  const input = { purchaseOrderId: rec.id, lines, expectedDate: d.expectedDate, supplierRef };
-  await saveDraft(rec, input, (sent) => client.callOp(purchaseOrdersUpdate, { ...input, ...sent }));
+  await saveDraft(rec, async () => found(await client.callOp(purchaseOrdersGet, { purchaseOrderId: rec.id, withRevision: true })),
+    () => ({ purchaseOrderId: rec.id, lines, expectedDate: d.expectedDate, supplierRef }), (input) => client.callOp(purchaseOrdersUpdate, input));
   return rec.id;
 }
 

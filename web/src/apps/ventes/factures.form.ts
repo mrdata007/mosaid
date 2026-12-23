@@ -26,7 +26,7 @@ import { DuplicateInvoice } from './factures.new';
 import { createElement, Fragment } from 'react';
 import { creditNotesPost, customersGet, invoicesCancelDraft, invoicesGet, invoicesPost, invoicesRequestCheck, invoicesUpdate, type OpOutput } from '@erp/contract';
 import { itemPickSource } from '../items-pick';
-import { expectedOf, saveDraft } from '../../api/draft-revision';
+import { expectedOf, found, saveDraft } from '../../api/draft-revision';
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import { formatNumber2 } from '../../i18n/format';
@@ -260,10 +260,12 @@ export function validateInvoice(d: InvoiceDraft, rec: Invoice | null): Record<st
 /** Enregistrer on a draft invoice: invoices.update with what changed (factures.draft.ts updateInput). */
 export async function saveInvoice(client: Parameters<FormDef<Invoice, InvoiceDraft, InvoiceLine>['save']>[0], d: InvoiceDraft, rec: Invoice | null): Promise<string> {
   if (!rec || !editableInvoice(rec)) throw new Error('only a draft invoice is saved here');
-  const plan = updateInput(rec, { invoiceDate: d.invoiceDate, dueDate: d.dueDate, lines: d.lines.map(typedOf) }, typedLinesOf(rec, TYPED));
-  // validateInvoice said it first; never send a request that was not built
-  if ('error' in plan) throw new Error(`invoice not valid: ${plan.error}`);
-  await saveDraft(rec, plan.input, (sent) => client.callOp(invoicesUpdate, { ...plan.input, ...sent }));
+  await saveDraft(rec, async () => found(await client.callOp(invoicesGet, { invoiceId: rec.id, withRevision: true })), (base) => {
+    const plan = updateInput(base, { invoiceDate: d.invoiceDate, dueDate: d.dueDate, lines: d.lines.map(typedOf) }, typedLinesOf(base, TYPED));
+    // validateInvoice said it first; never send a request that was not built
+    if ('error' in plan) throw new Error(`invoice not valid: ${plan.error}`);
+    return plan.input;
+  }, (input) => client.callOp(invoicesUpdate, input));
   return rec.id;
 }
 
@@ -294,7 +296,6 @@ const exemptionAction: FormAction<Invoice> = {
   labelKey: 'ventes:factureExemption.open',
   dialog: InvoiceExemptionDialog,
   needs: MANAGE,
-  requiresClean: true,
 };
 
 /** FW2 (MOS-UX-006): "Créer la livraison et confirmer", the follow-up of a delivery_required refusal (its own dialog: the store, then the PIN). */
@@ -613,7 +614,7 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
     if (r.status === 'posted' && r.lines.some((line) => line.vatRateBp === 0 && !line.vatExemptionArticle && !line.vatOutOfScope)) {
       exemption.push({ id: 'historicVatExemption', labelKey: 'ventes:factureExemption.historic', needs: ['ledger.setup'], dialog: HistoricInvoiceExemptionDialog });
     }
-    return [{ id: 'print', labelKey: k('gear.print'), pdf: 'invoice' }, ...(editableInvoice(r) ? [a('fiscal', {labelKey:'compta:money.fiscal.operation',needs:MANAGE,requiresClean:true,dialog:SaleFiscalDialog})] : []), ...exemption, ...release, ...copy, ...remove, shareRecord<Invoice>()];
+    return [{ id: 'print', labelKey: k('gear.print'), pdf: 'invoice' }, ...(editableInvoice(r) ? [a('fiscal', {labelKey:'compta:money.fiscal.operation',needs:MANAGE,dialog:SaleFiscalDialog})] : []), ...exemption, ...release, ...copy, ...remove, shareRecord<Invoice>()];
   },
   smartButtons: invoiceSmartButtons,
   left: [
