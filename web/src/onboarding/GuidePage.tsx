@@ -117,7 +117,9 @@ export function GuidePage() {
   const restored = useRef(false);
   // back on the guide: the way back to it is no longer needed (the bar itself never clears here: drawn late, a lazy
   // chunk, it would wipe the marker a step link had just left)
-  useEffect(() => clearGuideReturn(), []);
+  useEffect(() => {
+    clearGuideReturn();
+  }, []);
   useEffect(() => {
     if (!status || restored.current || !scroller.current) return;
     restored.current = true;

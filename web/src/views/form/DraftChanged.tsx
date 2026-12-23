@@ -1,4 +1,4 @@
-// 1608: the write was refused because someone changed the draft since this person opened it. What was typed stays on the screen; the
+// 1608: the write was refused because the draft changed since this person opened it. What was typed stays on the screen; the
 // latest version opens beside it, and only the person's own click gives the typed text up.
 import '../../i18n/ns/views';
 import { useEffect, useRef } from 'react';
@@ -10,7 +10,10 @@ import { Shape } from '../../mosaid/Shape';
 export function DraftChanged({ to, typed, busy = false, onReload }: { to: string; typed: boolean; busy?: boolean; onReload: () => void }) {
   const { t } = useTranslation('views');
   const box = useRef<HTMLDivElement>(null);
-  useEffect(() => box.current?.scrollIntoView?.({ block: 'nearest' }), []);
+  // braces: in a recent Chrome scrollIntoView returns a Promise, and React would call it when the box goes away
+  useEffect(() => {
+    box.current?.scrollIntoView?.({ block: 'nearest' });
+  }, []);
   return (
     <div className="o-state o-state--error" role="alert" ref={box}>
       <Shape s="warn" className="o-state__shape" />
