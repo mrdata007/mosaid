@@ -25,6 +25,12 @@ interface Co extends InvoicingCo {
   approved: boolean;
 }
 const saveItem = (c: InvoicingCo, p: object) => val<string>(c.as('owner'), 'SELECT app.save_item($1::jsonb)::text AS v', [JSON.stringify(p)]);
+/** Old data: the type of a used item changed before 1606 refused it. */
+const oldTypeChange = (item: string, type: 'service' | 'stockable') => t.asAdmin(async (q) => {
+  await q('ALTER TABLE items DISABLE TRIGGER items_service_switch_with_history');
+  await q('UPDATE items SET item_type = $2 WHERE id = $1', [item, type]);
+  await q('ALTER TABLE items ENABLE TRIGGER items_service_switch_with_history');
+});
 async function company(name: string, opts: { ledger?: boolean } = {}): Promise<Co> {
   const c = await seedInvoicing(t, name);
   if (opts.ledger) await ledgerOn(t, c.co.companyId); // before the opening stock, so that every row is in the books
@@ -507,7 +513,7 @@ describe('a service bought for a project: in and out at once, the project takes 
     const crane = await saveItem(c, { name: 'Grutage', base_unit_id: c.cat.piece, item_type: 'service' });
     const r = await received(c, [buy(c, crane, 1, 12000, 0)], s.store);
     expect(await materials(c, s.project)).toBe(12000);
-    await saveItem(c, { id: crane, item_type: 'stockable' });
+    await oldTypeChange(crane, 'stockable');
     await cancelReceipt(c, r.id);
     expect(await materials(c, s.project)).toBe(0);
     expect(await qtyOf(crane)).toBe('0.000');
@@ -566,10 +572,10 @@ describe('a service bought for a project: in and out at once, the project takes 
     expect(Number(await qtyOf(c.cat.wood))).toBe(wood + 1);
     expect(await qtyOf(c.transport)).toBe('0.000');
 
-    // The type may change afterwards: the receipt is still undone as it was written.
-    await saveItem(c, { id: c.transport, item_type: 'stockable' });
+    // The type changed afterwards: the receipt is still undone as it was written.
+    await oldTypeChange(c.transport, 'stockable');
     await cancelReceipt(c, first.id);
-    await saveItem(c, { id: c.transport, item_type: 'service' });
+    await oldTypeChange(c.transport, 'service');
     expect(await materials(c, s.project)).toBe(0);
     expect(await qtyOf(c.transport)).toBe('0.000');
 
@@ -590,7 +596,7 @@ describe('stock a service got before 1604', () => {
     const stock = async () => (await admin<{ q: string; v: string }>('SELECT total_qty_base::text AS q, total_value_centimes::text AS v FROM item_costs WHERE item_id = $1', [old]))[0]!;
     const was = await stock();
     expect(was.q).toBe('3.000');
-    await saveItem(c, { id: old, item_type: 'service' });
+    await oldTypeChange(old, 'service');
 
     const o = await order(c, [sale(old, 2, 30000)]);
     await postNote(c, await draftNote(c, o.id, [{ item_id: old, qty: 2, sales_order_line_id: o.lines[0]! }]));

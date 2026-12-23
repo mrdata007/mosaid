@@ -1,6 +1,6 @@
 // V6: Ventes › Produits — kanban / list (stock.items; Coût only with costs.view), Variantes (same rows), and
 // the product form (items.list + stock.items by code; items.save with only the changed keys; Archiver).
-import { mePermissions, itemsList, itemsSave, unitsList } from '@erp/contract';
+import { itemsGet, mePermissions, itemsList, itemsSave, unitsList } from '@erp/contract';
 import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -382,6 +382,69 @@ describe('Product form (V-11)', () => {
     await waitFor(() => expect(calls('items.save')).toHaveLength(1));
     expect(await screen.findByRole('alert')).toHaveTextContent("L’unité de mesure est fixe après un mouvement de stock.");
     expect(server.saves).toEqual([]);
+  });
+
+  it.each([
+    ['fr', frVentes, frViews, 'L’article a encore du stock : videz-le partout avant de changer le suivi par lot.'],
+    ['ar', arVentes, arViews, 'ما زال للمادة مخزون: أفرغه في كل مكان قبل تغيير التتبع بالدفعة.'],
+  ] as const)('batch tracking of a product that has stock (1606, %s): locked with its reason; stock received meanwhile: the refusal says it', async (lang, ventes, views, reason) => {
+    await setLanguage(lang);
+    try {
+      const { fields, tabs } = ventes.produitForm;
+      const first = renderAt(`/a/ventes/produits/${FIRST.id}`);
+      await first.user.click(await screen.findByRole('tab', { name: tabs.inventory }));
+      expect(screen.getByRole('checkbox', { name: fields.tracksBatches })).toBeDisabled();
+      expect(screen.getByText(reason)).toBeInTheDocument();
+      cleanup();
+
+      // the page shows no stock, the server knows better
+      const { user, server, calls } = renderAt(`/a/ventes/produits/${all[3]!.id}`, FULL, undefined, [failure(itemsSave, 409, 'invalid_transition')]);
+      await user.click(await screen.findByRole('tab', { name: tabs.inventory }));
+      expect(screen.queryByText(reason)).toBeNull();
+      await user.click(screen.getByRole('checkbox', { name: fields.tracksBatches }));
+      await user.click(screen.getByRole('button', { name: views.form.save }));
+      expect(await screen.findByRole('alert')).toHaveTextContent(reason);
+      expect(calls('items.save')).toHaveLength(1);
+      expect(server.saves).toEqual([]);
+    } finally {
+      await setLanguage('fr');
+    }
+  });
+
+  it.each([
+    ['fr', frVentes, frViews, 'Une partie du stock ne suit pas ce réglage : changez-le pour pouvoir sortir cette partie.'],
+    ['ar', arVentes, arViews, 'جزء من المخزون لا يوافق هذا الإعداد: غيّره لتتمكن من إخراج هذا الجزء.'],
+  ] as const)('stock that does not fit the batch setting (1606, %s): the box is open, says why, and is saved', async (lang, ventes, views, reason) => {
+    await setLanguage(lang);
+    try {
+      const got = productsServer().products[0]!;
+      const mismatch = fixture(itemsGet, () => ({ ...got, batchMismatch: true, movesIn: null, movesOut: null, qtySold: null }));
+      const { user, server } = renderAt(`/a/ventes/produits/${FIRST.id}`, FULL, undefined, [mismatch]);
+      await user.click(await screen.findByRole('tab', { name: ventes.produitForm.tabs.inventory }));
+      expect(screen.getByText(reason)).toBeInTheDocument();
+      await user.click(screen.getByRole('checkbox', { name: ventes.produitForm.fields.tracksBatches }));
+      await user.click(screen.getByRole('button', { name: views.form.save }));
+      await waitFor(() => expect(server.saves).toEqual([{ id: FIRST.id, tracksBatches: !got.tracksBatches }]));
+    } finally {
+      await setLanguage('fr');
+    }
+  });
+
+  it.each([
+    ['fr', frVentes, frViews, /Ce produit a déjà servi .* Créez un nouveau produit\./],
+    ['ar', arVentes, arViews, /سبق استعمال هذا المنتج .* أنشئ منتجاً جديداً\./],
+  ] as const)('a product already used turned into a service (1606, %s): the refusal says to create a new product', async (lang, ventes, views, reason) => {
+    await setLanguage(lang);
+    try {
+      const { fields, types } = ventes.produitForm;
+      const { user, server } = renderAt(`/a/ventes/produits/${FIRST.id}`, FULL, undefined, [failure(itemsSave, 409, 'item_type_in_use')]);
+      await user.selectOptions(await screen.findByRole('combobox', { name: fields.type }), types.service);
+      await user.click(screen.getByRole('button', { name: views.form.save }));
+      expect(await screen.findByRole('alert')).toHaveTextContent(reason);
+      expect(server.saves).toEqual([]);
+    } finally {
+      await setLanguage('fr');
+    }
   });
 
   it('Politique de facturation (0077): the item policy with its help; changing it sends only invoicePolicy', async () => {

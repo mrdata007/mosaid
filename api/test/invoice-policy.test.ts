@@ -108,6 +108,25 @@ describe('items: invoicePolicy on save and every read', () => {
     expect(one.invoicePolicy).toBe('delivery');
   });
 
+  it('items.get: batchMismatch only when some stock does not fit the batch setting (1606); items.save then switches it', async () => {
+    const who = tok(L, 'owner');
+    const { id } = await data<{ id: string }>('items.save', who, { name: 'Commode', baseUnitId: L.cat.piece });
+    const flag = async () => (await data<{ batchMismatch?: boolean }>('items.get', who, { itemId: id })).batchMismatch;
+    const dn = await t.asUser(L.as('owner'), async (q) => {
+      await q(`SELECT app.post_stock_movement($1, $2, NULL, 'opening', 5, 50000, 'test', NULL)`, [id, L.cat.warehouse]);
+      const v = (await q<{ v: string }>('SELECT app.create_delivery_note($1, $2::jsonb, NULL, NULL, $3)::text AS v', [L.p.customer, JSON.stringify([{ item_id: id, qty: 5 }]), L.cat.warehouse]))[0]!.v;
+      await q('SELECT app.post_delivery_note($1)', [v]);
+      return v;
+    });
+    expect((await op('items.save', who, { id, tracksBatches: true })).status).toBe(200);
+    expect(await flag()).toBeUndefined();
+    await t.asUser(L.as('owner'), (q) => q(`SELECT app.cancel_delivery_note_once(NULL, $1, 'erreur')`, [dn]));
+    expect(await flag()).toBe(true);
+    expect((await op('items.save', who, { id, tracksBatches: false })).status).toBe(200);
+    expect(await flag()).toBeUndefined();
+    expect(await op('items.save', who, { id, tracksBatches: true })).toEqual({ status: 409, body: { code: 'invalid_transition' } });
+  });
+
   it('a bad value -> 400 (contract); without catalog.edit -> 403; another company -> 404', async () => {
     expect((await setPolicy(L, L.chair, 'ordered')).status).toBe(400);
     expect((await op('items.save', tok(L, 'checker'), { id: L.chair, invoicePolicy: 'delivery' })).status).toBe(403);

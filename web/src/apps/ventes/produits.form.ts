@@ -52,6 +52,8 @@ interface Item {
 export interface Product extends Item {
   /** From items.get: the unit's code, the quantity in every location, the stock value (null without stock_value.view). */
   unitCode: string;
+  /** 1606: some stock does not fit tracksBatches. */
+  batchMismatch?: boolean;
   /** BTP-006: the stock outside the scrap place (Rebut), what "En stock" shows; qtyBase keeps every location. */
   usableQtyBase: string | null;
   valueCentimes: number | null;
@@ -157,6 +159,7 @@ const fromGet = (row: Got): Product => ({
   itemType: row.itemType ?? null,
   minQtyBase: row.minQtyBase,
   tracksBatches: row.tracksBatches,
+  ...(row.batchMismatch ? { batchMismatch: true } : {}),
   active: row.active,
   qtyBase: row.qtyBase,
   salePriceCentimes: row.salePriceCentimes,
@@ -228,6 +231,14 @@ function hasStockMovements(rec: Product | null): boolean {
   return !!rec && (Number(rec.qtyBase) !== 0 || (rec.movesIn ?? 0) > 0 || (rec.movesOut ?? 0) > 0);
 }
 
+/**
+ * 1606: batch tracking is fixed while a store holds the product (qtyBase counts every location, the scrap place too), but open
+ * when some of that stock does not fit the setting: changing it is how that part is moved out.
+ */
+const batchFixed = (rec: Product | null): boolean => !rec?.batchMismatch && Number(rec?.qtyBase ?? 0) !== 0;
+const batchHint = (rec: Product | null) =>
+  rec?.batchMismatch ? i18n.t('stockSettings.mismatch', { ns: 'inventaire' }) : batchFixed(rec) ? i18n.t('stockSettings.hasStock', { ns: 'inventaire' }) : null;
+
 const fields = {
   invoicePolicy: {
     id: 'invoicePolicy',
@@ -295,7 +306,7 @@ const fields = {
   // BTP-006: "En stock" leaves out the scrap place (Rebut): scrapped goods are not sellable
   onHand: { id: 'onHand', labelKey: f('onHand'), widget: 'char', get: (_d, r) => { const q = r ? (r.usableQtyBase ?? r.qtyBase) : null; return r && q != null ? `${formatQty(q)} ${r.unitCode}` : ''; } } satisfies F,
   minQty: { id: 'minQty', labelKey: f('minQty'), widget: 'char', get: (d) => d.minQty, set: (d, v) => ({ ...d, minQty: String(v) }) } satisfies F,
-  tracksBatches: { id: 'tracksBatches', labelKey: f('tracksBatches'), widget: 'boolean', get: (d) => d.tracksBatches, set: (d, v) => ({ ...d, tracksBatches: v === true }) } satisfies F,
+  tracksBatches: { id: 'tracksBatches', labelKey: f('tracksBatches'), widget: 'boolean', readOnly: batchFixed, hintAlways: true, useHint: (_d, r) => batchHint(r), get: (d) => d.tracksBatches, set: (d, v) => ({ ...d, tracksBatches: v === true }) } satisfies F,
 };
 
 const check = (id: string): F => ({ id, labelKey: `ventes:produitForm.checks.${id}` as Key, widget: 'boolean', get: () => null, stub: true });
@@ -362,8 +373,8 @@ export const PRODUIT_FORM: FormDef<Product, ProductDraft> = {
     return rec.id;
   },
   // invalid_event: the unit changed although stock has already moved (a movement the page did not show); every other reason
-  // of that code is stopped before the save
-  saveErrorKeys: { code_taken: 'ventes:produitForm.errors.code_taken', invalid_input: 'ventes:produitForm.errors.invalid_input', invalid_event: 'ventes:produitForm.unitLocked' },
+  // of that code is stopped before the save. invalid_transition: batch tracking switched while a store holds the product
+  saveErrorKeys: { code_taken: 'ventes:produitForm.errors.code_taken', invalid_input: 'ventes:produitForm.errors.invalid_input', invalid_event: 'ventes:produitForm.unitLocked', invalid_transition: 'inventaire:stockSettings.hasStock', item_type_in_use: 'ventes:produitForm.errors.item_type_in_use' },
   canEdit: (r) => r === null || r.active,
   status: () => '',
   steps: [],

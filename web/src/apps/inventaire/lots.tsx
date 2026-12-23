@@ -96,7 +96,7 @@ export function parseMinimum(text: string): number | null | 'invalid' {
   return n;
 }
 
-type Settable = { id: string; minQtyBase: string | null; tracksBatches: boolean };
+type Settable = { id: string; minQtyBase: string | null; tracksBatches: boolean; batchMismatch?: boolean };
 
 export function StockSettingsDialog({ rec, onClose }: { rec: Settable; onClose: () => void }) {
   const label = useLabel();
@@ -144,7 +144,7 @@ export function StockSettingsDialog({ rec, onClose }: { rec: Settable; onClose: 
         <label className="o-field__label" htmlFor={`${fid}-tracks`}>{label(s('tracks'))}</label>
         <div className="o-field__value">
           <input id={`${fid}-tracks`} type="checkbox" className="o-check" checked={tracks} onChange={(e) => setTracks(e.target.checked)} />
-          <div className="o-br-hint">{label(s('tracksHelp'))}</div>
+          <div className="o-br-hint">{label(s(rec.batchMismatch ? 'mismatch' : 'tracksHelp'))}</div>
         </div>
       </div>
       {message && <p className="o-inv-refusal" role="alert">{message}</p>}
