@@ -345,9 +345,9 @@ describe('form: leaving with unsaved changes', () => {
   });
 
   it('"Enregistrer" on a new record saves it once, then goes where the user was going', async () => {
-    const { user, router, calls } = renderForm('/a/ventes/devis/new');
-    await user.click(await screen.findByRole('combobox', { name: 'Client' }));
-    await user.click((await screen.findAllByRole('option'))[0]!);
+    const { user, router, calls } = renderForm('/a/ventes/devis/new', []);
+    await user.type(await screen.findByRole('combobox', { name: 'Client' }), 'Ourika');
+    await user.click(await screen.findByRole('option', { name: 'Tapis Ourika' }));
     await user.click(screen.getByRole('button', { name: 'Ajouter un produit' }));
     await user.type(within(lineRows()[0]!).getByRole('textbox', { name: 'Description 1' }), 'Pose sur place');
     await user.type(within(lineRows()[0]!).getByRole('textbox', { name: 'Prix unitaire 1' }), '1 200');
