@@ -24,6 +24,7 @@ const REASONS: [FailureCode, RegExp, RegExp][] = [
   ['value_changed', /ont changé entre-temps/, /تغيّرت البيانات/],
   ['already_decided', /déjà été traité/, /من قبل/],
   ['invalid_transition', /pas possible dans l'état actuel/, /غير ممكن في الحالة الحالية/],
+  ['bank_matched', /rapprochée d’une ligne de relevé bancaire/, /مع سطر في كشف البنك/],
 ];
 const refusal = (code: FailureCode, status = 409) => new ApiFailure(status, code);
 const shape = () => screen.getByRole('alert').querySelector('.o-state__shape')!.getAttribute('data-s');

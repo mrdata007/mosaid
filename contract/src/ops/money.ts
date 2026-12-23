@@ -138,6 +138,7 @@ export const creditNotesPost = defineOp({
  * 1170 (P0-2): bounced / cancelled on a supplier cheque / LCN already handed over (issued paper 'given', payment
  * recorded, deposited or cleared) -> 409 issued_paper_managed: its outcome is recorded in the cheque module (issued
  * outcome) or by the bank-statement bounce.
+ * 1607: cancelled while matched to a bank statement line -> 409 bank_matched (undo that match first); bounced stays allowed.
  */
 const PaymentStatus = z.strictObject({
   clientEventId: Id,
@@ -525,7 +526,7 @@ export const expensesReject = defineOp({
   output: Ok,
 });
 
-/** Cancel a confirmed expense with a reason (expenses.confirm, PIN): the cash goes back. Replay-safe. Not confirmed -> invalid_transition. */
+/** Cancel a confirmed expense with a reason (expenses.confirm, PIN): the cash goes back. Replay-safe. Not confirmed -> invalid_transition; matched to a bank statement line -> bank_matched (1607). */
 export const expensesCancel = defineOp({
   name: 'expenses.cancel',
   input: z.strictObject({ clientEventId: Id, expenseId: Id, reason: z.string().trim().min(1).max(300) }),

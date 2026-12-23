@@ -27,7 +27,8 @@
     "project_closed": "Le projet ou le chantier est clôturé ou annulé : rien ne peut plus y être ajouté.",
     "value_changed": "Les données ont changé entre-temps : rechargez la page, puis recommencez.",
     "already_decided": "Cet enregistrement a déjà été traité (validé, refusé ou annulé) : rechargez la page pour voir son état actuel.",
-    "invalid_transition": "Cette action n'est pas possible dans l'état actuel : rechargez la page."
+    "invalid_transition": "Cette action n'est pas possible dans l'état actuel : rechargez la page.",
+    "bank_matched": "Cette opération est rapprochée d’une ligne de relevé bancaire : ouvrez d’abord « Rapprocher » et annulez ce lien. Rien n’a été modifié."
   },
   "bureau": {
     "find": "Nom ou numéro",
