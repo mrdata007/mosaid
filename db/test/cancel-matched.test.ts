@@ -1,5 +1,5 @@
-// 1607 (MONEY): a payment or an expense matched to a bank statement line cannot be cancelled before that match is undone
-// (bank_matched). A cheque the bank returns is not a cancellation: it stays recordable. Fixed past dates, made-up amounts.
+// 1607 (MONEY): a payment, an expense or a customer refund matched to a bank statement line cannot be cancelled before that
+// match is undone (bank_matched, refund_matched). A cheque the bank returns is not a cancellation: it stays recordable. Fixed past dates, made-up amounts.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { openPg, type Db } from '../src/db.js';
@@ -40,6 +40,9 @@ async function expense(c: Co, amount = 24000): Promise<string> {
   await val(c.as('admin'), 'SELECT app.confirm_expense_once($1, $2, $3::jsonb)::text AS v', [randomUUID(), id, fields]);
   return id;
 }
+/** Money given back by transfer, out of a payment used on no invoice. */
+const refund = (c: Co, amount = 60000): Promise<string> =>
+  val(c.as('finance'), `SELECT app.record_customer_refund_once($1, $2, NULL, 'transfer', $3, '2025-03-12', NULL, $4, NULL)::text AS v`, [randomUUID(), c.p.customer, amount, c.bank]);
 
 /** A balanced statement of March 2025 with these lines; answers the line ids. */
 async function lines(c: Co, rows: [day: string, label: string, amount: number][]): Promise<string[]> {
@@ -60,8 +63,22 @@ async function undo(c: Co, line: string): Promise<void> {
 const setStatus = (c: Co, direction: 'in' | 'out', id: string, status = 'cancelled', on = '2025-03-20', who = c.as('finance')) =>
   val(who, 'SELECT app.set_payment_status_once($1, $2, $3, $4::app.payment_status, $5::date)::text AS v', [randomUUID(), id, direction, status, on]);
 const cancelExpense = (c: Co, id: string, who = c.as('finance')) => val(who, `SELECT app.cancel_expense_once($1, $2, 'Doublon')::text AS v`, [randomUUID(), id]);
+const cancelRefund = (c: Co, id: string, who = c.as('finance')) => val(who, `SELECT app.cancel_customer_refund_once($1, $2, '2025-03-20', 'Doublon')::text AS v`, [randomUUID(), id]);
+const refundLive = async (id: string): Promise<boolean> =>
+  (await t.asAdmin((q) => q<{ v: boolean }>('SELECT cancelled_at IS NULL AS v FROM customer_refunds WHERE id = $1', [id])))[0]!.v;
 const statusOf = async (table: 'payments' | 'expenses', id: string): Promise<string> =>
   (await t.asAdmin((q) => q<{ v: string }>(`SELECT status::text AS v FROM ${table} WHERE id = $1`, [id])))[0]!.v;
+
+/** A person who may record and cancel, but does not see the bank. */
+async function withoutBank(c: Co): Promise<UserCtx> {
+  await t.asUser(c.as('owner'), async (q) => {
+    const [r] = await q<{ id: string }>(`SELECT app.create_role('Règlements', NULL, false) AS id`);
+    await q('SELECT app.set_role_permissions($1, $2::text[])', [r!.id, ['payments.record', 'supplier_payments.record', 'expenses.confirm']]);
+    await q('SELECT app.set_member_role($1, $2)', [c.co.userIds.rh, r!.id]);
+  });
+  expect(await val(c.as('rh'), `SELECT app.has_permission('bank.view') AS v`)).toBe(false);
+  return c.as('rh');
+}
 
 describe('cancelling what the bank statement confirms', () => {
   it('a customer transfer: refused while matched (the invoice stays paid, the books too), possible once the match is undone', async () => {
@@ -118,14 +135,7 @@ describe('cancelling what the bank statement confirms', () => {
 
   it('refused as well for someone who may cancel but not see the bank', async () => {
     const c = await company();
-    const rights = ['payments.record', 'supplier_payments.record', 'expenses.confirm'];
-    await t.asUser(c.as('owner'), async (q) => {
-      const [r] = await q<{ id: string }>(`SELECT app.create_role('Règlements', NULL, false) AS id`);
-      await q('SELECT app.set_role_permissions($1, $2::text[])', [r!.id, rights]);
-      await q('SELECT app.set_member_role($1, $2)', [c.co.userIds.rh, r!.id]);
-    });
-    const who = c.as('rh');
-    expect(await val(who, `SELECT app.has_permission('bank.view') AS v`)).toBe(false);
+    const who = await withoutBank(c);
     const [paid, spent, free] = [await paidIn(c), await expense(c), await paidIn(c)];
     const [one, two] = await lines(c, [['2025-03-11', 'VIR CLIENT', 120000], ['2025-03-12', 'PRLV PEAGE', -24000]]);
     await match(c, one!, 'payment', paid, 120000);
@@ -144,6 +154,38 @@ describe('cancelling what the bank statement confirms', () => {
     await cancelExpense(b, spent);
     await expect(setStatus(b, 'in', mine)).rejects.toThrow('not_found');
     await expect(setStatus(a, 'in', mine)).rejects.toThrow('bank_matched');
+  });
+});
+
+describe('a customer refund', () => {
+  it('matched: the same answer with and without the right to see the bank; possible once the match is undone', async () => {
+    const c = await company();
+    const who = await withoutBank(c);
+    await paidIn(c, 240000);
+    const [one, two, free] = [await refund(c), await refund(c), await refund(c)];
+    const [first, second] = await lines(c, [['2025-03-13', 'VIR EMIS 1', -60000], ['2025-03-14', 'VIR EMIS 2', -60000]]);
+    await match(c, first!, 'customer_refund', one, 60000);
+    await match(c, second!, 'customer_refund', two, 60000);
+    await expect(cancelRefund(c, one)).rejects.toThrow('refund_matched');
+    await expect(cancelRefund(c, one, who)).rejects.toThrow('refund_matched');
+    expect(await refundLive(one)).toBe(true);
+    await cancelRefund(c, free, who); // nothing matched
+    await undo(c, first!);
+    await cancelRefund(c, one, who);
+    expect([await refundLive(one), await refundLive(two)]).toEqual([false, true]);
+  });
+
+  it('another company cancels its own, and cannot reach this one', async () => {
+    const [a, b] = [await company(), await company()];
+    const who = await withoutBank(b);
+    await paidIn(a);
+    await paidIn(b);
+    const [mine, theirs] = [await refund(a), await refund(b)];
+    const [line] = await lines(a, [['2025-03-13', 'VIR EMIS', -60000]]);
+    await match(a, line!, 'customer_refund', mine, 60000);
+    await expect(cancelRefund(b, mine, who)).rejects.toThrow('not_found');
+    await cancelRefund(b, theirs, who);
+    expect([await refundLive(mine), await refundLive(theirs)]).toEqual([true, false]);
   });
 });
 
@@ -186,7 +228,8 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('one person matches while anothe
   const ROUNDS = 6;
   beforeAll(async () => {
     c = await company();
-    sheet = await lines(c, Array.from({ length: 2 * (ROUNDS + 2) }, (_, i) => [`2025-03-${10 + i}`, `PRLV ${i}`, -24000]));
+    sheet = await lines(c, Array.from({ length: 3 * (ROUNDS + 2) }, (_, i) => [`2025-03-${10 + Math.floor(i / 2)}`, `PRLV ${i}`, -24000]));
+    await paidIn(c, 24000 * (ROUNDS + 2)); // what the refunds are taken from
     c1 = await openPg(t.url as string);
     c2 = await openPg(t.url as string);
     pid2 = Number((await c2.query<{ p: number }>('SELECT pg_backend_pid() AS p'))[0]!.p);
@@ -218,18 +261,20 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('one person matches while anothe
   }
 
   const kinds = {
-    payment: { make: () => paidOut(c, 24000), late: 'invalid_transition',
+    payment: { make: () => paidOut(c, 24000), target: 'payment', late: 'invalid_transition', refused: 'bank_matched',
       cancel: (x: Db, id: string) => x.query(`SELECT app.set_payment_status_once($1, $2, 'out', 'cancelled', '2025-03-20')`, [randomUUID(), id]) },
-    expense: { make: () => expense(c), late: 'not_found',
+    expense: { make: () => expense(c), target: 'expense', late: 'not_found', refused: 'bank_matched',
       cancel: (x: Db, id: string) => x.query(`SELECT app.cancel_expense_once($1, $2, 'Doublon')`, [randomUUID(), id]) },
+    refund: { make: () => refund(c, 24000), target: 'customer_refund', late: 'not_found', refused: 'refund_matched',
+      cancel: (x: Db, id: string) => x.query(`SELECT app.cancel_customer_refund_once($1, $2, '2025-03-20', 'Doublon')`, [randomUUID(), id]) },
   };
-  it.each(['payment', 'expense'] as const)('%s: whoever is second waits, then is refused; a free race never ends in both, nor in a deadlock', async (kind) => {
-    const { make, late, cancel } = kinds[kind];
+  it.each(['payment', 'expense', 'refund'] as const)('%s: whoever is second waits, then is refused; a free race never ends in both, nor in a deadlock', async (kind) => {
+    const { make, target, late, refused, cancel } = kinds[kind];
     const own = sheet.splice(0, ROUNDS + 2);
-    const confirm = (x: Db, i: number, id: string) => x.query(CONFIRM, [randomUUID(), own[i], item(kind, id, 24000)]);
+    const confirm = (x: Db, i: number, id: string) => x.query(CONFIRM, [randomUUID(), own[i], item(target, id, 24000)]);
 
     const one = await make();
-    expect(await inOrder((x) => confirm(x, 0, one), (x) => cancel(x, one))).toBe('bank_matched');
+    expect(await inOrder((x) => confirm(x, 0, one), (x) => cancel(x, one))).toBe(refused);
     const two = await make();
     expect(await inOrder((x) => cancel(x, two), (x) => confirm(x, 1, two))).toBe(late);
 
@@ -238,7 +283,7 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('one person matches while anothe
       await begin(c1, 'admin');
       await begin(c2, 'finance');
       const ends = await Promise.all([settle(c1, confirm(c1, i + 2, id)), settle(c2, cancel(c2, id))]);
-      expect([['ok', 'bank_matched'], [late, 'ok']]).toContainEqual(ends);
+      expect([['ok', refused], [late, 'ok']]).toContainEqual(ends);
     }
   }, 60_000);
 });
