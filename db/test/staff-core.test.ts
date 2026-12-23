@@ -127,6 +127,15 @@ describe('T1/T2: the role wall (catalog)', () => {
         'staff.session(text)',
         'staff.staff_disable_once(text,uuid,uuid,text)',
         'staff.staff_list(text)',
+        // 1612 (the WhatsApp inbox)
+        'staff.wa_delete_once(text,uuid,uuid,text)',
+        'staff.wa_list(text,text,integer)',
+        'staff.wa_mark_read(text,uuid,timestamp with time zone)',
+        'staff.wa_media(text,uuid)',
+        'staff.wa_reply_once(text,uuid,uuid,uuid,text)',
+        'staff.wa_set_bot_once(text,uuid,uuid,boolean)',
+        'staff.wa_thread(text,uuid,uuid)',
+        'staff.wa_unread(text)',
         // 0207
         'staff.add_sector_once(text,uuid,uuid,text,text)',
         'staff.set_ai_budget_once(text,uuid,uuid,bigint,text)',
@@ -233,7 +242,7 @@ describe('T1/T2: the role wall (catalog)', () => {
              (SELECT count(*)::int FROM pg_policy p WHERE p.polrelid = c.oid AND p.polroles <> ARRAY['app_owner'::regrole]::oid[]) AS bad_policies
         FROM pg_class c WHERE c.relnamespace = 'staff'::regnamespace AND c.relkind = 'r' ORDER BY 1`);
     // 0206: ops_heartbeats, server_flags
-    expect(rows.map((r) => r.name)).toEqual(['admin_events', 'audit_log', 'auth_events', 'ops_heartbeats', 'pin_events', 'pin_sessions', 'pin_state', 'server_flags', 'sessions', 'staff_users']); // 1494: pin_*
+    expect(rows.map((r) => r.name)).toEqual(['admin_events', 'audit_log', 'auth_events', 'ops_heartbeats', 'pin_events', 'pin_sessions', 'pin_state', 'server_flags', 'sessions', 'staff_users', 'wa_conversations', 'wa_media', 'wa_messages']); // 1494: pin_*; 1612: wa_*
     expect(rows.every((r) => r.owner === 'app_owner' && r.rls && r.forced && r.policies === 1 && r.bad_policies === 0)).toBe(true);
   });
 
@@ -315,7 +324,7 @@ describe('T3: no session, no answer (7 days at most, 12 hours idle)', () => {
     // plans (0423): + set_plan_tier_once, add_ai_doc_pack_once
     // 1351: + payment_account, set_payment_account_once (1350's per-company RIB function is dropped).
     // 1380: + resend_activation_once, activation_statuses (the three activation_job_* have no session, like begin_login)
-    expect(fns.length).toBe(65); // 1519: + activation_ref_get; 1492: + 7 tenants/KPI/activation; 1493: + 4 radar/audit/infra (owner approved 2026-12-09); 1494: + pin_status, begin_pin_check, finish_pin_check, require_pin, check_role, set_plan_pinned, company_modules_get / _list, set_company_module_once (was 44); 1360: + demo_review; 1391: + 5 subscription functions; 1380: + 2; 1480: + 4 self-signup
+    expect(fns.length).toBe(73); // 1612: + 8 wa_*; 1519: + activation_ref_get; 1492: + 7 tenants/KPI/activation; 1493: + 4 radar/audit/infra (owner approved 2026-12-09); 1494: + pin_status, begin_pin_check, finish_pin_check, require_pin, check_role, set_plan_pinned, company_modules_get / _list, set_company_module_once (was 44); 1360: + demo_review; 1391: + 5 subscription functions; 1380: + 2; 1480: + 4 self-signup
     await createStaff('t3admin', 'admin');
   });
 

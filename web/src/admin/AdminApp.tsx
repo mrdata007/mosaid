@@ -20,6 +20,7 @@ import { useAdminSession } from './session';
 import { AdminShell } from './Shell';
 import { StaffPage } from './staff/StaffPage';
 import { OverviewPage, RenewalsPage, TenantsPage } from './tenants';
+import { WhatsAppPage } from './whatsapp/WhatsAppPage';
 
 function Gate({ children }: { children: ReactNode }) {
   const { t } = useTranslation('admin');
@@ -43,6 +44,8 @@ export function AdminRoutes() {
       <Route path="/modules" element={<FlagsMatrixPage />} />
       <Route path="/entreprises" element={<CompaniesPage />} />
       <Route path="/entreprises/:id" element={<CompanyPage />} />
+      <Route path="/whatsapp" element={<WhatsAppPage />} />
+      <Route path="/whatsapp/:id" element={<WhatsAppPage />} />
       <Route path="/demandes" element={<DemoPage />} />
       <Route path="/ia" element={<AiUsagePage />} />
       <Route path="/ia/:id" element={<AiCompanyPage />} />

@@ -6,6 +6,8 @@
 //                             channel = 'whatsapp', hr_gate = 'pending' (NEVER bypasses RH wall).
 //
 // Security note: Never log secrets, raw request bodies, captions, phone numbers, or media bytes.
+//
+// Every message of a signed webhook also goes to the back-office inbox (1612, inbox.ts) in one transaction before the 200.
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import type { DbPool } from '../db.js';
@@ -20,21 +22,22 @@ import {
   WHATSAPP_MAX_MEDIA_BYTES,
   WhatsAppMediaError,
 } from './media.js';
+import { makeInboxAlert, receiveInbox, sendBotMessage, sendOutcomeOf, startInboxWorkers, type InboxReceipt, type InboxWorkers } from './inbox.js';
+import { parseInbox } from './inbox-parse.js';
 import { WhatsAppProviderError, type WhatsAppProvider } from './provider.js';
-import {
-  buildSalesBotMessage,
-  isPotentialVerifyCodeText,
-  isWithinCustomerServiceWindow,
-  SalesBotGuard,
-} from './sales-bot.js';
+import { buildSalesBotMessage, isWithinCustomerServiceWindow, SalesBotGuard, type SalesBotOutboundMessage } from './sales-bot.js';
+import { extractVerificationCode, normalizeWaPhoneE164, timingSafeEqualStrings } from './wa-text.js';
+
+export { extractVerificationCode, normalizeWaPhoneE164, timingSafeEqualStrings };
 
 export const WHATSAPP_WEBHOOK_ROUTE = '/webhooks/whatsapp';
-const MAX_WEBHOOK_BODY_BYTES = 1024 * 1024; // 1 MiB JSON envelope ceiling
+const MAX_WEBHOOK_BODY_BYTES = 3 * 1024 * 1024; // Meta's own ceiling for one webhook
 const DOWNLOAD_TIMEOUT_MS = 15_000;
 const DEFAULT_IP_MAX_PER_MIN = 300;
 const DEFAULT_QUEUE_CONCURRENCY = 4;
 const DEFAULT_QUEUE_MAX_PENDING = 100;
 const DEFAULT_MEDIA_POLL_MS = 30_000;
+const DEFAULT_REPLY_POLL_MS = 2_000;
 const MAX_MEDIA_ATTEMPTS = 10;
 const FAILED_PURGE_INTERVAL_MS = 60 * 60 * 1000; // 1 hour
 const FAILED_PURGE_RETENTION_DAYS = 30;
@@ -59,9 +62,7 @@ const PERMANENT_MEDIA_ERROR_CODES = new Set([
   'infected_file',
 ]);
 const SIG_HEADER_RE = /^sha256=([0-9a-f]{64})$/;
-const E164_RE = /^\+[1-9][0-9]{7,14}$/;
 const PROVIDER_MSG_ID_RE = /^[^\s\x00-\x1f]{1,256}$/;
-const VERIFY_CODE_RE = /\b(MOSAID-[0-9A-Fa-f]{8})\b/i;
 
 export type WhatsAppCaptureMode = 'invoice' | 'receipt' | 'handwritten' | 'stock_photo';
 
@@ -94,6 +95,8 @@ export interface WhatsAppWebhookDeps {
   queueMaxPending?: number;
   /** Optional periodic DB poll interval for pending media retries in ms (default 30s). */
   mediaPollMs?: number;
+  /** Optional interval of the inbox answers' worker in ms (default 2s). */
+  replyPollMs?: number;
   /** Optional clock override for deterministic tests (default () => new Date()). */
   now?: () => Date;
   /** Optional sales bot kill switch (default true). */
@@ -109,6 +112,8 @@ export interface WhatsAppWebhookDeps {
 export interface WhatsAppWebhookHandle {
   /** Resolves once all currently queued and in-flight background media jobs finish. */
   drain(): Promise<void>;
+  /** The inbox workers (1612): null when the webhook is off or without a provider. */
+  inbox: InboxWorkers | null;
 }
 
 export interface ParsedInboundMediaMessage {
@@ -137,13 +142,6 @@ export interface ParsedWebhookMessages {
   texts: ParsedInboundTextMessage[];
 }
 
-/** Constant-time string comparison using SHA-256 digests so lengths never leak timing. */
-export function timingSafeEqualStrings(a: string, b: string): boolean {
-  const ha = createHash('sha256').update(a, 'utf8').digest();
-  const hb = createHash('sha256').update(b, 'utf8').digest();
-  return timingSafeEqual(ha, hb);
-}
-
 /** Keyed HMAC-SHA256 prefix for correlating phone numbers in logs without plain SHA-256. */
 export function keyedPhoneHash(phoneE164: string, key: string): string {
   return createHmac('sha256', key).update(phoneE164, 'utf8').digest('hex').slice(0, 12);
@@ -158,22 +156,6 @@ export function verifyMetaSignature(rawBody: Buffer, headerValue: unknown, appSe
   const received = Buffer.from(match[1], 'hex');
   if (expected.length !== received.length) return false;
   return timingSafeEqual(expected, received);
-}
-
-/** Normalizes Meta's `from` digits to strict E.164 (`+<digits>`), or null if invalid. */
-export function normalizeWaPhoneE164(raw: unknown): string | null {
-  if (typeof raw !== 'string') return null;
-  const cleaned = raw.trim().replace(/^00/, '').replace(/^\+/, '').replace(/[^0-9]/g, '');
-  if (!cleaned) return null;
-  const e164 = `+${cleaned}`;
-  return E164_RE.test(e164) ? e164 : null;
-}
-
-/** Extracts an uppercase MOSAID-XXXXXXXX proof-of-ownership code from a text message, if present. */
-export function extractVerificationCode(text: string | null | undefined): string | null {
-  if (!text) return null;
-  const match = VERIFY_CODE_RE.exec(text.trim());
-  return match && match[1] ? match[1].toUpperCase() : null;
 }
 
 /**
@@ -344,46 +326,18 @@ export function extractInboundWebhookMessages(
   return result;
 }
 
-/**
- * Returns provider_message_ids from a webhook payload whose message is a `document` that is not
- * explicitly labeled as an image MIME type, so enqueue can default uncaptioned PDFs to 'invoice'
- * without altering the exported ParsedInboundMediaMessage shape.
- */
-function collectPdfHintMessageIds(payload: unknown): Set<string> {
-  const ids = new Set<string>();
-  if (!payload || typeof payload !== 'object') return ids;
-  const entries = (payload as { entry?: unknown }).entry;
-  if (!Array.isArray(entries)) return ids;
-  for (const entry of entries) {
-    if (!entry || typeof entry !== 'object') continue;
-    const changes = (entry as { changes?: unknown }).changes;
-    if (!Array.isArray(changes)) continue;
-    for (const change of changes) {
-      if (!change || typeof change !== 'object') continue;
-      const ch = change as { field?: unknown; value?: unknown };
-      if (ch.field !== 'messages' || !ch.value || typeof ch.value !== 'object') continue;
-      const messages = (ch.value as { messages?: unknown }).messages;
-      if (!Array.isArray(messages)) continue;
-      for (const msg of messages) {
-        if (!msg || typeof msg !== 'object') continue;
-        const m = msg as { id?: unknown; type?: unknown; document?: { mime_type?: unknown } };
-        if (m.type !== 'document' || typeof m.id !== 'string') continue;
-        const mime = typeof m.document?.mime_type === 'string' ? m.document.mime_type.trim().toLowerCase() : '';
-        if (!mime.startsWith('image/')) {
-          ids.add(m.id.trim());
-        }
-      }
-    }
-  }
-  return ids;
-}
-
 /** Extracts inbound image/document messages from a Meta WhatsApp webhook envelope. */
 export function extractInboundMediaMessages(
   payload: unknown,
   expectedPhoneNumberId?: string,
 ): ParsedInboundMediaMessage[] {
   return extractInboundWebhookMessages(payload, expectedPhoneNumberId).media;
+}
+
+/** A menu as the contact sees it: its text, then what can be tapped, in brackets. */
+function interactiveAsText(m: Exclude<SalesBotOutboundMessage, { kind: 'text' }>): string {
+  const taps = m.kind === 'button' ? m.buttons.map((b) => b.title) : [m.buttonText, ...m.rows.map((r) => r.title)];
+  return `${m.body}\n${taps.map((x) => `[${x}]`).join(' ')}`;
 }
 
 const tooLarge = (): Error => Object.assign(new Error('too_large'), { statusCode: 413 });
@@ -445,7 +399,7 @@ export function registerWhatsAppWebhookRoutes(
   }
 
   interface SalesJob {
-    msg: ParsedInboundTextMessage;
+    msg: { providerMessageId: string; input: string; timestamp: string | null };
     senderRef: string;
     log: FastifyRequest['log'];
   }
@@ -477,8 +431,11 @@ export function registerWhatsAppWebhookRoutes(
   let closed = false;
   const baseLog = app.log;
 
+  let inbox: InboxWorkers | null = null;
+  const inboxAlert = makeInboxAlert(deps.alert, now);
+
   const isIdle = (): boolean =>
-    !claimingMedia && !maintenanceRunning && activeMedia === 0 && activeSales === 0 && salesQueue.length === 0;
+    (inbox?.isIdle() ?? true) && !claimingMedia && !maintenanceRunning && activeMedia === 0 && activeSales === 0 && salesQueue.length === 0;
 
   const notifyDrainIfIdle = (): void => {
     if (isIdle()) {
@@ -784,23 +741,6 @@ export function registerWhatsAppWebhookRoutes(
         return;
       }
 
-      // Never reply with the sales bot to potential/mistyped verification codes.
-      if (isPotentialVerifyCodeText(msg.body)) {
-        return;
-      }
-
-      // Numbers with ANY link row (pending, verified, or revoked) NEVER receive sales replies.
-      const linkRows = await inTransaction(deps.pool, async (conn) => {
-        await conn.query('SET LOCAL ROLE app_auth');
-        return conn.query<{ linked: boolean }>(
-          'SELECT auth.whatsapp_has_any_link($1::text) AS linked',
-          [msg.senderPhoneE164],
-        );
-      });
-      if (linkRows[0]?.linked || closed) {
-        return;
-      }
-
       const gate = salesBotGuard.allowAndRecord(msg.providerMessageId, senderRef, nowMs);
       if (gate === 'duplicate') {
         return;
@@ -810,63 +750,37 @@ export function registerWhatsAppWebhookRoutes(
         return;
       }
 
-      const outbound = buildSalesBotMessage(msg.body);
+      const outbound = buildSalesBotMessage(msg.input);
       const ac = new AbortController();
       activeControllers.add(ac);
       const timer = setTimeout(() => ac.abort(), downloadTimeoutMs);
       timer.unref?.();
 
+      // Each message is written in the inbox before it leaves; the database says there whether the bot may still speak (a
+      // person answered meanwhile, or the number has ANY link row: pending, verified or revoked).
+      const text = (body: string, previewUrl: boolean) =>
+        sendBotMessage(deps.pool, msg.providerMessageId, body, (to) => provider.sendText({ ...to, body, previewUrl }, ac.signal));
+
       try {
         if (outbound.kind === 'text') {
-          await provider.sendText(
-            { toE164: msg.senderPhoneE164, body: outbound.body, previewUrl: outbound.previewUrl },
-            ac.signal,
-          );
+          await text(outbound.body, outbound.previewUrl);
         } else if (provider.sendInteractive) {
+          const { fallbackText, ...interactive } = outbound;
           try {
-            if (outbound.kind === 'button') {
-              await provider.sendInteractive(
-                {
-                  kind: 'button',
-                  toE164: msg.senderPhoneE164,
-                  headerImageUrl: outbound.headerImageUrl,
-                  body: outbound.body,
-                  footer: outbound.footer,
-                  buttons: outbound.buttons,
-                },
-                ac.signal,
-              );
-            } else {
-              await provider.sendInteractive(
-                {
-                  kind: 'list',
-                  toE164: msg.senderPhoneE164,
-                  headerText: outbound.headerText,
-                  body: outbound.body,
-                  footer: outbound.footer,
-                  buttonText: outbound.buttonText,
-                  sectionTitle: outbound.sectionTitle,
-                  rows: outbound.rows,
-                },
-                ac.signal,
-              );
-            }
+            await sendBotMessage(deps.pool, msg.providerMessageId, interactiveAsText(outbound), (to) =>
+              provider.sendInteractive!({ ...interactive, ...to }, ac.signal),
+            );
           } catch (err) {
-            if (err instanceof WhatsAppProviderError && err.code === 'upstream_error' && !closed && !ac.signal.aborted) {
+            // only when WhatsApp clearly refused the menu: after a cut or a 5xx it may have arrived
+            if (err instanceof WhatsAppProviderError && sendOutcomeOf(err).outcome === 'failed' && !closed && !ac.signal.aborted) {
               log.warn({ code: err.code, senderRef }, 'whatsapp_sales_bot_interactive_fallback');
-              await provider.sendText(
-                { toE164: msg.senderPhoneE164, body: outbound.fallbackText, previewUrl: false },
-                ac.signal,
-              );
+              await text(fallbackText, false);
             } else {
               throw err;
             }
           }
         } else {
-          await provider.sendText(
-            { toE164: msg.senderPhoneE164, body: outbound.fallbackText, previewUrl: false },
-            ac.signal,
-          );
+          await text(outbound.fallbackText, false);
         }
       } catch (err) {
         const code = err instanceof WhatsAppProviderError ? err.code : 'upstream_error';
@@ -962,6 +876,20 @@ export function registerWhatsAppWebhookRoutes(
   }, mediaPollMs);
   pollTimer.unref?.();
 
+  if (enabled && deps.provider) {
+    inbox = startInboxWorkers({
+      pool: deps.pool,
+      provider: deps.provider,
+      scanner,
+      log: baseLog,
+      maxMediaBytes,
+      timeoutMs: downloadTimeoutMs,
+      mediaPollMs,
+      replyPollMs: deps.replyPollMs ?? DEFAULT_REPLY_POLL_MS,
+      onIdle: notifyDrainIfIdle,
+    });
+  }
+
   const drain = (): Promise<void> => {
     if (isIdle()) {
       return Promise.resolve();
@@ -974,6 +902,7 @@ export function registerWhatsAppWebhookRoutes(
   app.addHook('onClose', async () => {
     closed = true;
     clearInterval(pollTimer);
+    inbox?.stop();
     salesQueue.length = 0;
     for (const ac of activeControllers) {
       ac.abort();
@@ -1069,10 +998,8 @@ export function registerWhatsAppWebhookRoutes(
           return reply.code(400).send({ code: 'invalid_payload' });
         }
 
-        const { media: messages, verifications, texts } = extractInboundWebhookMessages(payload, deps.phoneNumberId);
-        if (messages.length === 0 && verifications.length === 0 && texts.length === 0) {
-          return reply.code(200).send({ ok: true });
-        }
+        const { verifications } = extractInboundWebhookMessages(payload, deps.phoneNumberId);
+        const parsed = parseInbox(payload, deps.phoneNumberId);
 
         // 3b. Process proof-of-ownership verification messages (MOSAID-XXXXXXXX) synchronously.
         // Always silent 200 OK regardless of outcome (no oracle, NO sales reply).
@@ -1092,41 +1019,42 @@ export function registerWhatsAppWebhookRoutes(
           }
         }
 
-        // 4. Durably persist inbound media messages in Postgres BEFORE returning 200 OK.
-        //    If persistence fails, answer 503 so Meta retries (never drop media silently).
+        // 4. Store everything in ONE transaction BEFORE the 200: the back-office inbox (1612) and the capture queue of the
+        //    linked customers. If it fails, answer 503: nothing is stored, Meta sends the whole webhook again.
         let persistedAnyMedia = false;
-        const pdfHintIds = messages.length > 0 ? collectPdfHintMessageIds(payload) : null;
-        for (const msg of messages) {
-          const initialMode = detectCaptureMode(
-            msg.caption,
-            pdfHintIds?.has(msg.providerMessageId) ? 'application/pdf' : undefined,
-          );
-          try {
-            const rows = await inTransaction(deps.pool, async (conn) => {
-              await conn.query('SET LOCAL ROLE app_auth');
-              return conn.query<{ enqueued: boolean }>(
-                `SELECT auth.whatsapp_enqueue_media(
-                   $1::text, $2::text, $3::text, $4::text, $5::text
-                 ) AS enqueued`,
-                [msg.providerMessageId, msg.senderPhoneE164, msg.mediaId, msg.caption, initialMode],
-              );
-            });
+        let receipts: InboxReceipt[];
+        try {
+          receipts = await receiveInbox(deps.pool, parsed, async (conn, { message: m, phone }) => {
+            const from = phone ?? m.phone;
+            if ((m.kind !== 'image' && m.kind !== 'document') || m.mediaId === null || from === null) return;
+            const caption = sanitizeCaption(m.body);
+            const rows = await conn.query<{ enqueued: boolean }>(
+              `SELECT auth.whatsapp_enqueue_media(
+                 $1::text, $2::text, $3::text, $4::text, $5::text
+               ) AS enqueued`,
+              [m.providerMessageId, from, m.mediaId, caption, detectCaptureMode(caption, m.pdfHint ? 'application/pdf' : undefined)],
+            );
             if (rows[0]?.enqueued) persistedAnyMedia = true;
-          } catch {
-            req.log.error({ code: 'media_persist_failed' }, 'whatsapp_media_enqueue_failed');
-            return reply.code(503).send({ code: 'storage_unavailable' });
-          }
+          });
+        } catch {
+          req.log.error({ code: 'inbox_persist_failed' }, 'whatsapp_inbox_store_failed');
+          return reply.code(503).send({ code: 'storage_unavailable' });
         }
+        const capped = receipts.filter((r) => r.outcome === 'capped').length;
+        if (capped > 0) req.log.warn({ code: 'inbox_capped', n: capped }, 'whatsapp_inbox_not_stored');
+        if (parsed.skipped > 0) req.log.warn({ code: 'inbox_no_sender', n: parsed.skipped }, 'whatsapp_inbox_not_stored');
         if (persistedAnyMedia) {
           kickMediaWorker();
         }
+        if (receipts.some((r) => r.mediaPending)) inbox?.kickFiles();
+        for (const r of receipts) if (r.alert) inboxAlert(r);
 
-        // 5. Enqueue non-code text messages onto the separate bounded sales queue (when enabled).
+        // 5. Queue what the sales bot may answer (when enabled) onto its own bounded queue.
         if (salesBotEnabled) {
-          for (const tmsg of texts) {
-            if (isPotentialVerifyCodeText(tmsg.body)) continue;
-            const senderRef = keyedPhoneHash(tmsg.senderPhoneE164, hashKey);
-            enqueueSalesJob({ msg: tmsg, senderRef, log: req.log });
+          for (const { message: m, botAllowed, phone } of receipts) {
+            if (!botAllowed || m.botInput === null) continue;
+            const senderRef = keyedPhoneHash(phone ?? m.userId ?? '', hashKey);
+            enqueueSalesJob({ msg: { providerMessageId: m.providerMessageId, input: m.botInput, timestamp: m.timestamp }, senderRef, log: req.log });
           }
         }
 
@@ -1136,5 +1064,5 @@ export function registerWhatsAppWebhookRoutes(
     );
   });
 
-  return { drain };
+  return { drain, inbox };
 }

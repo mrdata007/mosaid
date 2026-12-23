@@ -69,6 +69,7 @@ export * from './instrument-followup.js';
 export * from './admin-diagnostics.js';
 export * from './admin-tenants.js';
 export * from './admin-flags.js';
+export * from './admin-whatsapp.js';
 export { API_ERROR_CODES, API_ONLY_CODES, DB_CODES, type ApiErrorCode } from './errors.js';
 export { FOLD_FROM, FOLD_MULTI, FOLD_TO, partnerMatches, phoneDigits, searchFold, searchMatch, searchWords } from './search-fold.js';
 export { moroccoDay, moroccoFormat } from './morocco-time.js';

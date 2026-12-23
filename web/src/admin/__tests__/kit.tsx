@@ -56,8 +56,9 @@ export function fakeServer(routes: Record<string, Handler[]>) {
       const h = q.length > 1 ? q.shift()! : q[0]!;
       return typeof h === 'function' ? h(body, query) : h;
     })();
-    const text = a.body === undefined ? '' : JSON.stringify(a.body);
-    return { ok: a.status >= 200 && a.status < 300, status: a.status, text: async () => text } as unknown as Response;
+    const file = a.body instanceof Blob ? a.body : null; // a file answer (WhatsApp inbox)
+    const text = a.body === undefined || file ? '' : JSON.stringify(a.body);
+    return { ok: a.status >= 200 && a.status < 300, status: a.status, text: async () => text, blob: async () => file ?? new Blob([text]) } as unknown as Response;
   });
   return { fetch: fetch as unknown as typeof globalThis.fetch, calls };
 }

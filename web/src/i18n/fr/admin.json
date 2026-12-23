@@ -48,7 +48,8 @@
     "staff": "Équipe",
     "payment": "Paiement",
     "diagnostics": "Diagnostics",
-    "more": "Plus"
+    "more": "Plus",
+    "whatsapp": "WhatsApp"
   },
   "user": {
     "logout": "Se déconnecter",
@@ -127,7 +128,8 @@
     "pin_not_set": "Créez d'abord votre code PIN (page Équipe) pour faire cette action.",
     "pin_locked": "Trop d'essais : votre code PIN est bloqué pour un moment. Réessayez plus tard.",
     "bad_pin": "Code PIN incorrect.",
-    "weak_pin": "Ce code PIN est trop simple. Choisissez-en un autre."
+    "weak_pin": "Ce code PIN est trop simple. Choisissez-en un autre.",
+    "window_closed": "Plus de 24 h depuis son dernier message : WhatsApp n'accepte plus de réponse ici."
   },
   "onboarding": {
     "create": "Créer une entreprise",
@@ -665,6 +667,11 @@
       "pin_locked": "PIN bloqué",
       "pin_set": "PIN défini ou modifié",
       "reset": "Mot de passe réinitialisé"
+    },
+    "wa": {
+      "bot": "Réponses automatiques WhatsApp modifiées",
+      "delete": "Conversation WhatsApp supprimée",
+      "reply": "Réponse WhatsApp envoyée"
     }
   }
 }

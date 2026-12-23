@@ -2,7 +2,7 @@
 // route table, so a new route is covered without editing this file), T18 phone masked + reveal,
 // T19 status through HTTP, T24 health flags yes / no only, the server-flags report of the customer
 // API, and the QA STOP 1 leftover: a deadlock answers a retryable 503 busy, never a 500.
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { SEED_DISPLAY_NAMES, seedCompany, type SeededCompany } from '../../db/src/seed.js';
 import { createTestDb, type TestDb } from '../../db/src/testing.js';
@@ -86,9 +86,14 @@ const sampleParam = (name: string): string => {
 // 1360: the review of a demo request takes a demo request id (made in the test below)
 let demoId = '';
 const REVIEW = '/admin/v1/demo-requests/:id/review';
-const fill = (url: string) => (url === REVIEW ? url.replace(':id', demoId) : url.replace(/:([A-Za-z]+)/g, (_m, p: string) => sampleParam(p)));
+// 1612: the WhatsApp inbox takes a conversation id or a message id (made in the test below)
+let wa = { c: '', m: '' };
+const WA = '/admin/v1/whatsapp/';
+const fill = (url: string) => (url === REVIEW ? url.replace(':id', demoId) : url.startsWith(WA) ? url.replace(':id', url.includes('/messages/') ? wa.m : wa.c) : url.replace(/:([A-Za-z]+)/g, (_m, p: string) => sampleParam(p)));
 
 const ADMIN_ONLY_GETS = new Set(['/admin/v1/payment-account', REVIEW]);
+/** Refused to role lecture: the admin-only reads, and the WhatsApp inbox (admin and exploitation). */
+const refusedToLecture = (route: string) => ADMIN_ONLY_GETS.has(route) || route.startsWith(WA);
 
 describe('T17: canary — no GET answer carries business data', () => {
   it('every GET route of the admin server answers without the marker (admin and lecture sessions, with queries)', async () => {
@@ -100,7 +105,9 @@ describe('T17: canary — no GET answer carries business data', () => {
                      // A8 (0209)
                      '/admin/v1/owners-not-activated',
                      // 1351
-                     '/admin/v1/payment-account']) {
+                     '/admin/v1/payment-account',
+                     // 1612
+                     `${WA}unread`, `${WA}conversations`, `${WA}conversations/:id`, `${WA}messages/:id/file`]) {
       expect(gets).toContain(u);
     }
     demoId = (
@@ -109,6 +116,19 @@ describe('T17: canary — no GET answer carries business data', () => {
          VALUES ('Prospect', 'Revue', 'prospect.revue@exemple.test', '1-10', 'Prospect Revue SARL', '001360000000777') RETURNING id::text AS id`,
       )
     )[0]!.id;
+    // a conversation of the owner of the marked company, with a file
+    wa = await t.asAdmin(async (q) => {
+      await q('SET LOCAL ROLE app_auth');
+      const m = (
+        await q<{ c: string; m: string }>(
+          `SELECT conversation_id::text AS c, message_id::text AS m
+             FROM auth.wa_inbox_receive('wamid.canari', '+212612345612', NULL, 'Contact Exemple', 'document', NULL, now(), 'media-canari', 'essai.pdf', false)`,
+        )
+      )[0]!;
+      const pdf = Buffer.from('%PDF-1.4\n%%EOF\n', 'latin1');
+      await q('SELECT auth.wa_media_store($1, $2, $3, $4)', [m.m, 'application/pdf', createHash('sha256').update(pdf).digest('hex'), pdf]);
+      return m;
+    });
     let checked = 0;
     for (const route of gets) {
       const base = fill(route);
@@ -116,8 +136,8 @@ describe('T17: canary — no GET answer carries business data', () => {
         for (const cookie of [admCookie, lectCookie]) {
           const r = await call(A.app, 'GET', url, { cookie });
           // a query a route does not take is refused (400); everything else answers
-          // (1351: the platform payment account is for admins only: a lecture session gets 403; 1360: the demo review too)
-          if (url === base) expect(r.status, `${url}`).toBe(ADMIN_ONLY_GETS.has(route) && cookie === lectCookie ? 403 : 200);
+          // (1351: the platform payment account is for admins only: a lecture session gets 403; 1360: the demo review too; 1612: the WhatsApp inbox)
+          if (url === base) expect(r.status, `${url}`).toBe(refusedToLecture(route) && cookie === lectCookie ? 403 : 200);
           expect(r.raw.includes(CANARY), `${url} -> ${r.raw.slice(0, 200)}`).toBe(false);
           checked++;
         }
