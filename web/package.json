@@ -19,6 +19,7 @@
     "diff": "node tools/diff.mjs",
     "e2e:api": "vite build && playwright test -c playwright.real-api.config.ts",
     "e2e:release": "playwright install --with-deps --only-shell chromium && vite build && playwright test -c playwright.real-api.config.ts --project=release-*",
+    "e2e:fuzz": "vite build && playwright test -c playwright.fuzz.config.ts",
     "e2e:admin": "vite build && vite build -c vite.admin.config.ts && playwright test -c playwright.admin.config.ts",
     "e2e:replica": "vite build --mode replica --outDir .diff/replica-dist && playwright test -c playwright.replica.config.ts"
   },
@@ -48,6 +49,7 @@
     "@types/react": "^19.3.0",
     "@types/react-dom": "^19.3.0",
     "@vitejs/plugin-react": "^6.3.0",
+    "gremlins.js": "2.2.0",
     "jpeg-js": "^0.4.4",
     "jsdom": "^31.0.1",
     "oxlint": "^1.94.0",

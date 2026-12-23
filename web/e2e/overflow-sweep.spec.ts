@@ -15,6 +15,7 @@ import { expect, test, type Page } from './settled';
 import { SESSION_PROOF_HEADER } from '../src/onboarding/eligibility';
 import { GUIDE_TEST_PROOF, guideServer } from '../src/onboarding/fixtures';
 import { defaultOps, mockApi, type MockOptions } from './mock-api';
+import { discover, KEY_SCREENS, settleScreen } from './screens';
 
 const ALL = [...PERMISSION_CODES];
 const LONG_COMPANY = 'Société Marocaine des Travaux Publics et du Bâtiment SARL';
@@ -108,37 +109,6 @@ const MEASURE = () => {
   return out;
 };
 
-/** The app's screens, found from the rail and the section menus of the live shell. */
-async function discover(page: Page): Promise<string[]> {
-  await open(page, '/apps', 'fr');
-  const apps = await page.locator('.design-destinations a[href^="/a/"], .design-rail-foot a[href^="/a/"]').evaluateAll((as) => as.map((a) => a.getAttribute('href')!));
-  const urls = new Set<string>(apps);
-  for (const app of apps) {
-    await page.goto(app);
-    await settleScreen(page);
-    const bar = page.locator('.design-path');
-    const buttons = bar.locator('button.o-navbar__item');
-    const count = await buttons.count();
-    for (let i = 0; i < count; i++) {
-      if (!(await buttons.nth(i).isVisible())) continue;
-      await buttons.nth(i).click({ timeout: 3000 });
-      for (const h of await page.locator('[role="menuitem"][href^="/a/"]').evaluateAll((as) => as.map((a) => a.getAttribute('href')!))) urls.add(h);
-      await page.keyboard.press('Escape');
-    }
-    for (const h of await bar.locator('a.o-navbar__item[href^="/a/"]').evaluateAll((as) => as.map((a) => a.getAttribute('href')!))) urls.add(h);
-  }
-  for (const extra of ['/apps', '/profil', '/abonnement', '/installer', '/premiers-pas']) urls.add(extra);
-  return [...urls];
-}
-
-/** Loaded enough to measure: the shell is up and no loading state is left (never waits for network idle: some screens poll). */
-async function settleScreen(page: Page) {
-  await page.locator('.o-content, .design-header').first().waitFor({ timeout: 8000 }).catch(() => undefined);
-  await page.getByText(/^(Chargement|جارٍ التحميل|جار التحميل)/).first().waitFor({ state: 'detached', timeout: 4000 }).catch(() => undefined);
-  await page.locator('.o-state--loading').first().waitFor({ state: 'detached', timeout: 4000 }).catch(() => undefined);
-  await page.waitForTimeout(200);
-}
-
 const OPENERS = /^(\+\s*)?(Nouveau|Nouvelle|Créer|Ajouter|Importer|Enregistrer un|Saisir|Planifier|جديد|إنشاء|إضافة|استيراد)/;
 
 async function sweepScreen(page: Page, url: string, lang: 'fr' | 'ar'): Promise<Finding[]> {
@@ -190,16 +160,6 @@ async function sweepScreen(page: Page, url: string, lang: 'fr' | 'ar'): Promise<
   return found;
 }
 
-/** The screens the permanent test visits (one or two per app, the ones the owner's real window showed problems on). SWEEP_ALL=1 walks every screen. */
-const KEY_SCREENS = [
-  '/apps', '/profil', '/abonnement', '/installer', '/premiers-pas',
-  '/a/accueil/accueil', '/a/ventes/devis', '/a/ventes/clients', '/a/crm/pipeline', '/a/comptabilite/tableau-de-bord',
-  '/a/comptabilite/carnets', '/a/comptabilite/comptes-bancaires', '/a/comptabilite/factures', '/a/achats/demandes', '/a/inventaire/apercu',
-  '/a/fabrication/ordres', '/a/documents/documents', '/a/projet/projets', '/a/marches/appels-offres', '/a/marches/echeances',
-  '/a/verification/attente', '/a/chantiers/chantiers', '/a/contacts/contacts', '/a/employes/employes', '/a/pointage/appel',
-  '/a/inbox/boite', '/a/poste/travail', '/a/paie/mois', '/a/parametres/general',
-];
-
 // Known, listed in the doc, not fixed yet (screen prefix -> kinds). Anything else must be clean.
 const KNOWN: { prefix: string; kind: Kind }[] = [
   // Achats > Demandes de prix: the KPI block + list header push main 26 px past the window (FR) / 5 px (AR); not traced yet, see the doc.
@@ -211,7 +171,7 @@ test.describe('desktop overflow sweep', () => {
   test.setTimeout(1_500_000);
 
   test('every screen, FR and AR, stays inside 1280 x 631', async ({ page }) => {
-    const screens = process.env.SWEEP_ONLY ? process.env.SWEEP_ONLY.split(",").map((s) => "/" + s.replace(/^\//, "")) : process.env.SWEEP_ALL ? await discover(page) : KEY_SCREENS;
+    const screens = process.env.SWEEP_ONLY ? process.env.SWEEP_ONLY.split(",").map((s) => "/" + s.replace(/^\//, "")) : process.env.SWEEP_ALL ? (await open(page, '/apps', 'fr'), await discover(page)) : KEY_SCREENS;
     if (process.env.SWEEP_ALL) expect(screens.length).toBeGreaterThan(100);
     const all: Finding[] = [];
     for (const lang of ['fr', 'ar'] as const) {

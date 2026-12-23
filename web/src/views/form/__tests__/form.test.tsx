@@ -344,6 +344,35 @@ describe('form: leaving with unsaved changes', () => {
     expect(calls('quotes.update')).toHaveLength(1);
   });
 
+  it('"Enregistrer" on a new record saves it once, then goes where the user was going', async () => {
+    const { user, router, calls } = renderForm('/a/ventes/devis/new', []);
+    await user.type(await screen.findByRole('combobox', { name: 'Client' }), 'Ourika');
+    await user.click(await screen.findByRole('option', { name: 'Tapis Ourika' }));
+    await user.click(screen.getByRole('button', { name: 'Ajouter un produit' }));
+    await user.type(within(lineRows()[0]!).getByRole('textbox', { name: 'Description 1' }), 'Pose sur place');
+    await user.type(within(lineRows()[0]!).getByRole('textbox', { name: 'Prix unitaire 1' }), '1 200');
+    await act(() => router.navigate('/'));
+    await user.click(within(await screen.findByRole('dialog')).getAllByRole('button').find((b) => /^(Enregistrer|Créer)/.test(b.textContent!))!);
+    await waitFor(() => expect(calls('quotes.create')).toHaveLength(1));
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+  });
+
+  it.each(['Enregistrer', 'Ne pas enregistrer'])('"%s" pressed twice at once answers once and leaves', async (name) => {
+    const { user, router, calls } = renderForm(path());
+    await screen.findByRole('heading', { level: 1, name: 'Devis' });
+    const qty = within(lineRows()[0]!).getByRole('textbox', { name: 'Quantité 1' });
+    await user.clear(qty);
+    await user.type(qty, '4');
+    await act(() => router.navigate('/'));
+    const button = within(await screen.findByRole('dialog')).getByRole('button', { name });
+    act(() => {
+      button.click();
+      button.click();
+    });
+    await waitFor(() => expect(router.state.location.pathname).toBe('/'));
+    expect(calls('quotes.update')).toHaveLength(name === 'Enregistrer' ? 1 : 0);
+  });
+
   it('"Enregistrer" with a mistyped date stays on the page, the text still there, and saves nothing', async () => {
     const { user, router, calls } = renderForm(path());
     await screen.findByRole('heading', { level: 1, name: 'Devis' });
