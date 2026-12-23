@@ -43,7 +43,7 @@ import { grants } from '../permissions';
 import type { LabelKey } from '../registry';
 
 import { SettlementEvidence, settlementEvidence, type ProofForm } from './settlement-evidence';
-import { WithholdingLine } from './withholding-line';
+import { PayWholeDialog, WithholdingLine, type WithholdingDue } from './withholding-line';
 
 const k = (s: string) => `compta:money.${s}` as LabelKey;
 
@@ -218,11 +218,12 @@ export function Art193Dialog({ eventId, titleKey, onClose }: { eventId: string; 
   );
 }
 
-export function RefusalLine({ refusal }: { refusal: Refusal | null }) {
+/** `mismatch`: on a supplier's bill a wrong net is VAT to withhold, and the sentence says what to do there. */
+export function RefusalLine({ refusal, mismatch }: { refusal: Refusal | null; mismatch?: 'supplier' | 'endorse' | undefined }) {
   const label = useLabel();
   return refusal ? (
     <p className="o-money__refusal" role="alert">
-      {label(k(`refusal.${refusal}`))}
+      {label(k(refusal === 'net_settlement_mismatch' && mismatch ? `withholding.refused.${mismatch}` : `refusal.${refusal}`))}
     </p>
   ) : null;
 }
@@ -287,6 +288,7 @@ export function recordInput(
   f: { method: Method; amountCentimes: number; paidOn: string; number: string; bank: string; dueDate: string | null; cashRegisterId: string | null; bankAccountId?: string | null },
   clientEventId: string,
   form: ProofForm = {},
+  whole = false,
 ) {
   const instrument = f.method === 'cheque' || f.method === 'lcn';
   const base = {
@@ -297,7 +299,7 @@ export function recordInput(
     instrument: instrument ? { instrumentNumber: f.number.trim(), ...(f.bank.trim() ? { bankName: f.bank.trim() } : {}), ...(f.dueDate ? { dueDate: f.dueDate } : {}) } : {},
     cashRegisterId: f.method === 'cash' ? f.cashRegisterId : null,
     ...(f.method !== 'cash' && f.bankAccountId ? { bankAccountId: f.bankAccountId } : {}),
-    allocations: t.openCentimes === null || t.openCentimes <= 0 ? [] : [{ documentId: t.documentId, ...(settlementEvidence(form) ? { fiscal: settlementEvidence(form) } : {}), amountCentimes: Math.min(f.amountCentimes, t.openCentimes) }],
+    allocations: t.openCentimes === null || t.openCentimes <= 0 ? [] : [{ documentId: t.documentId, ...(settlementEvidence(form, whole) ? { fiscal: settlementEvidence(form, whole) } : {}), amountCentimes: Math.min(f.amountCentimes, t.openCentimes) }],
   };
   return t.direction === 'in' ? { ...base, customerId: t.partnerId } : { ...base, supplierId: t.partnerId };
 }
@@ -505,17 +507,25 @@ export function RegisterPaymentDialog({ target, onClose }: { target: PaymentTarg
   const excess = typed === null ? null : paymentExcess(target, typed);
   const asking = excess !== null && excessOk !== typed;
   const [warned, setWarned] = useState(false);
+  // 1614: the VAT due the line shows, the question it brings, the amount the person chose to pay whole
+  const due = useRef<WithholdingDue | null>(null);
+  const [question, setQuestion] = useState<WithholdingDue | null>(null);
+  const [wholeOk, setWholeOk] = useState<number | null>(null);
+  // what the bill takes: an amount above what is owed leaves the rest as an advance
+  const onBill = typed !== null && target.direction === 'out' && target.openCentimes !== null ? Math.min(typed, target.openCentimes) : typed;
 
-  function submit() {
+  function submit(paidWhole?: number) {
     const fields = f.validate();
     if (!fields) return;
     if (paymentExcess(target, fields.amountCentimes) !== null && excessOk !== fields.amountCentimes) {
       if (!warned) return setWarned(true);
       setExcessOk(fields.amountCentimes);
     }
+    const whole = paidWhole !== undefined || (due.current !== null && due.current.amountCentimes === wholeOk);
+    if (due.current && !whole) return setQuestion(due.current);
     void w.run(
       (eventId) => {
-        const input = recordInput(target, fields, eventId, form);
+        const input = recordInput(target, fields, eventId, form, whole);
         return target.direction === 'in'
           ? client.callOp(paymentsRecord, input as Parameters<typeof client.callOp<typeof paymentsRecord>>[1])
           : client.callOp(supplierPaymentsRecord, input as Parameters<typeof client.callOp<typeof supplierPaymentsRecord>>[1]);
@@ -526,13 +536,24 @@ export function RegisterPaymentDialog({ target, onClose }: { target: PaymentTarg
   }
 
   if (recordedEvent) return <Art193Dialog eventId={recordedEvent} titleKey={k('register.title')} onClose={onClose} />;
+  if (question) {
+    return (
+      <PayWholeDialog
+        withheldCentimes={question.withheldCentimes}
+        text={withholdingText}
+        onClose={() => setQuestion(null)}
+        onWithhold={() => { f.setAmount(question.net); setForm(question.proof); setQuestion(null); }}
+        onWhole={() => { setWholeOk(question.amountCentimes); setQuestion(null); submit(question.amountCentimes); }}
+      />
+    );
+  }
 
   return (
     <Dialog
       title={label(k('register.title'))}
       onClose={onClose}
       buttons={[
-        { label: label(w.retryable ? k('retry') : asking && warned ? k('register.excessConfirm') : k('register.confirm')), primary: true, disabled: w.busy || w.blocked, onClick: submit },
+        { label: label(w.retryable ? k('retry') : asking && warned ? k('register.excessConfirm') : k('register.confirm')), primary: true, disabled: w.busy || w.blocked, onClick: () => submit() },
         { label: label(k('cancel')), onClick: onClose },
       ]}
     >
@@ -551,12 +572,12 @@ export function RegisterPaymentDialog({ target, onClose }: { target: PaymentTarg
           </p>
         )}
         {target.openCentimes !== null && target.openCentimes > 0 && (
-          <WithholdingLine direction={target.direction} documentId={target.documentId} number={target.number} paidOn={f.paidOn} amount={typed} proof={form} disabled={w.busy} text={withholdingText}
-            onApply={(amount, proof) => { f.setAmount(amount); setForm(proof); }} />
+          <WithholdingLine direction={target.direction} documentId={target.documentId} number={target.number} paidOn={f.paidOn} amount={onBill} proof={form} disabled={w.busy} text={withholdingText}
+            onApply={(amount, proof) => { f.setAmount(amount); setForm(proof); }} onDue={(d) => { due.current = d; }} />
         )}
         {target.openCentimes !== null && target.openCentimes > 0 && <SettlementEvidence text={s => label(k('fiscal.' + s))} value={form} change={setForm} disabled={w.busy} />}
         {w.busy && <p role="status">{label(k('working'))}</p>}
-        <RefusalLine refusal={w.refusal} />
+        <RefusalLine refusal={w.refusal} mismatch={target.direction === 'out' ? 'supplier' : undefined} />
       </div>
     </Dialog>
   );
@@ -767,23 +788,40 @@ export function AllocateDialog({ direction, payment, onClose }: { direction: Dir
   const shown = amount ?? (doc ? moneyInput(Math.min(doc.openCentimes, payment.freeCentimes)) : '');
   const op = direction === 'in' ? paymentsAllocate : supplierPaymentsAllocate;
   const [recordedEvent, setRecordedEvent] = useState<string | null>(null);
-  function submit() {
+  const due = useRef<WithholdingDue | null>(null);
+  const [question, setQuestion] = useState<WithholdingDue | null>(null);
+  const [wholeOk, setWholeOk] = useState<{ doc: string; cents: number } | null>(null);
+  function submit(paidWhole = false) {
     const cents = parseMoney(shown);
     if (!doc || cents === null || cents < 1) return;
+    const whole = paidWhole || (due.current !== null && wholeOk?.doc === doc.id && wholeOk.cents === cents);
+    if (due.current && !whole) return setQuestion(due.current);
+    const fiscal = settlementEvidence(form, whole);
     void w.run(
       (clientEventId) =>
-        client.callOp(op, { clientEventId, paymentId: payment.id, documentId: doc.id, amountCentimes: cents, ...(settlementEvidence(form) ? { fiscal: settlementEvidence(form) } : {}) }),
+        client.callOp(op, { clientEventId, paymentId: payment.id, documentId: doc.id, amountCentimes: cents, ...(fiscal ? { fiscal } : {}) }),
       () => setRecordedEvent(w.eventId()),
       k('allocated'),
     );
   }
   if (recordedEvent) return <Art193Dialog eventId={recordedEvent} titleKey={k('allocate.title')} onClose={onClose} />;
+  if (question && doc) {
+    return (
+      <PayWholeDialog
+        withheldCentimes={question.withheldCentimes}
+        text={withholdingText}
+        onClose={() => setQuestion(null)}
+        onWithhold={() => { setAmount(question.net); setForm(question.proof); setQuestion(null); }}
+        onWhole={() => { setAmount(shown); setWholeOk({ doc: doc.id, cents: question.amountCentimes }); setQuestion(null); submit(true); }}
+      />
+    );
+  }
   return (
     <Dialog
       title={label(k('allocate.title'))}
       onClose={onClose}
       buttons={[
-        { label: label(w.retryable ? k('retry') : k('allocate.confirm')), primary: true, disabled: w.busy || w.blocked || !doc, onClick: submit },
+        { label: label(w.retryable ? k('retry') : k('allocate.confirm')), primary: true, disabled: w.busy || w.blocked || !doc, onClick: () => submit() },
         { label: label(k('cancel')), onClick: onClose },
       ]}
     >
@@ -828,11 +866,11 @@ export function AllocateDialog({ direction, payment, onClose }: { direction: Dir
         {doc && (
           <WithholdingLine key={doc.id} direction={direction} documentId={doc.id} number={doc.number} paidOn={todayIso()} paymentId={payment.id} amount={parseMoney(shown)} proof={form}
             {...(amount === null ? { limit: { openCentimes: doc.openCentimes, freeCentimes: payment.freeCentimes } } : {})} disabled={w.busy} text={withholdingText}
-            onApply={(net, proof) => { setAmount(net); setForm(proof); }} />
+            onApply={(net, proof) => { setAmount(net); setForm(proof); }} onDue={(d) => { due.current = d; }} />
         )}
         {doc && <SettlementEvidence text={s => label(k('fiscal.' + s))} value={form} change={setForm} disabled={w.busy} />}
         {w.busy && <p role="status">{label(k('working'))}</p>}
-        <RefusalLine refusal={w.refusal} />
+        <RefusalLine refusal={w.refusal} mismatch={direction === 'out' ? 'supplier' : undefined} />
       </div>
     </Dialog>
   );

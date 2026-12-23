@@ -11,7 +11,8 @@ export interface ProofForm {
   betweenTraders?: boolean;
 }
 
-export function settlementEvidence(form: ProofForm): Evidence | undefined {
+/** `whole`: the person chose to pay a supplier without withholding the VAT due. */
+export function settlementEvidence(form: ProofForm, whole = false): Evidence | undefined {
   const gross = form.gross?.trim();
   const proof: Evidence = {
     ...(gross ? { grossCentimes: parseMoney(gross) ?? 0 } : {}),
@@ -19,6 +20,7 @@ export function settlementEvidence(form: ProofForm): Evidence | undefined {
     ...(form.exception
       ? { cashException: form.exception, exceptionReference: form.reference?.trim(), betweenTraders: !!form.betweenTraders }
       : {}),
+    ...(whole ? { withoutWithholding: true as const } : {}),
   };
   return Object.keys(proof).length ? proof : undefined;
 }

@@ -1,5 +1,5 @@
 // 1614: the VAT to withhold on a payment (the line and « Appliquer »), and the nature of a supplier bill.
-import { fiscalWithholdingAdvice, mePermissions } from '@erp/contract';
+import { fiscalPurchaseSet, fiscalWithholdingAdvice, mePermissions, supplierPaymentsRecord } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -92,6 +92,82 @@ describe('the VAT to withhold on a payment', () => {
     expect(plain(dialog)).not.toContain('Conseil');
   });
 
+  /** The demo's advice, with the books on. */
+  const booksOn = (): FixtureEntry => {
+    const entry = comptaServer({ extraBills: [serviceBill()] }).entries.find((e) => e.op.name === 'fiscal.withholding_advice')!;
+    return { op: entry.op, answer: (i) => {
+      const r = entry.answer(i) as { status: number; body: { data: object | null } };
+      return { ...r, body: { data: r.body.data && { ...r.body.data, required: true } } };
+    } };
+  };
+  const question = () => screen.findByRole('dialog', { name: 'Payer sans retenir la TVA ?' });
+  const record = (user: ReturnType<typeof userEvent.setup>) => user.click(screen.getByRole('button', { name: 'Enregistrer le paiement' }));
+
+  it('books on: asks before paying the whole amount; « Retenir la TVA » fills the net and stays in the window', async () => {
+    const { user, calls } = renderAt(billPath(SERVICE_BILL), { overrides: [booksOn()] });
+    await within(await openPayment(user)).findByRole('button', { name: 'Appliquer' });
+    await record(user);
+    const ask = await question();
+    expect(plain(ask)).toContain('La loi vous demande de retenir 1 000,00 DH de TVA et de les verser à la DGI. Si vous payez tout au fournisseur, la DGI peut vous réclamer cette TVA.');
+    expect(plain(ask)).toContain('Si la nature de la facture est fausse, corrigez-la d’abord sur la facture.');
+    expect(within(ask).getAllByRole('button').map((b) => b.textContent).slice(-2)).toEqual(['Retenir la TVA', 'Payer la totalité']);
+    await user.click(within(ask).getByRole('button', { name: 'Retenir la TVA' }));
+    expect(screen.getByRole('textbox', { name: 'Montant (DH)' })).toHaveValue('5000,00');
+    expect(calls('supplier_payments.record')).toHaveLength(0);
+    await record(user);
+    await waitFor(() => expect(calls('supplier_payments.record')).toHaveLength(1));
+    const [allocation] = (calls('supplier_payments.record')[0]!.input as { allocations: { fiscal: object }[] }).allocations;
+    expect(allocation).toMatchObject({ amountCentimes: 500_000, fiscal: { grossCentimes: 600_000 } });
+    expect(allocation!.fiscal).not.toHaveProperty('withoutWithholding');
+  });
+
+  it('books on: « Payer la totalité » records the whole amount with the choice; another amount asks again', async () => {
+    const { user, calls } = renderAt(billPath(SERVICE_BILL), { overrides: [booksOn()] });
+    await within(await openPayment(user)).findByRole('button', { name: 'Appliquer' });
+    await record(user);
+    await user.click(within(await question()).getByRole('button', { name: 'Fermer' }));
+    const amount = screen.getByRole('textbox', { name: 'Montant (DH)' });
+    await user.clear(amount);
+    await user.type(amount, '3000');
+    await screen.findByRole('button', { name: 'Appliquer' });
+    await record(user);
+    await user.click(within(await question()).getByRole('button', { name: 'Payer la totalité' }));
+    await waitFor(() => expect(calls('supplier_payments.record')).toHaveLength(1));
+    expect(calls('supplier_payments.record')[0]!.input).toMatchObject({
+      amountCentimes: 300_000, allocations: [{ documentId: SERVICE_BILL, amountCentimes: 300_000, fiscal: { withoutWithholding: true } }],
+    });
+  });
+
+  it('books on: the new payment asks once for its bills, and a refused payment is sent again the same way', async () => {
+    let refuse = true;
+    const { user, calls } = renderAt('/a/comptabilite/paiements-fournisseurs?view=list', { overrides: [booksOn(), { op: supplierPaymentsRecord, answer: () =>
+      refuse ? { status: 503, body: { code: 'unavailable' } } : { status: 200, body: { data: { id: SERVICE_BILL } } } }] });
+    await user.click(await screen.findByRole('button', { name: 'Nouveau' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.type(within(dialog).getByRole('searchbox', { name: /Fournisseur/ }), 'Bois');
+    await user.click(await within(dialog).findByText('Bois du Moyen Atlas'));
+    await user.type(within(dialog).getByRole('textbox', { name: 'Montant (DH)' }), '6000');
+    await user.type(await within(dialog).findByRole('textbox', { name: /F-2230/ }), '6000');
+    await within(dialog).findByRole('button', { name: 'Appliquer' });
+    await record(user);
+    await user.click(within(await question()).getByRole('button', { name: 'Payer la totalité' }));
+    await waitFor(() => expect(calls('supplier_payments.record')).toHaveLength(1));
+    refuse = false;
+    await user.click(await screen.findByRole('button', { name: 'Réessayer' }));
+    await waitFor(() => expect(calls('supplier_payments.record')).toHaveLength(2));
+    const [first, second] = calls('supplier_payments.record').map((c) => c.input);
+    expect(second).toEqual(first);
+    expect(first).toMatchObject({ amountCentimes: 600_000, allocations: [{ amountCentimes: 600_000, fiscal: { withoutWithholding: true } }] });
+  });
+
+  it('says what to do when the server still finds VAT to withhold', async () => {
+    const { user } = renderAt(billPath(SERVICE_BILL), { overrides: [
+      fixture(fiscalWithholdingAdvice, null), { op: supplierPaymentsRecord, answer: () => ({ status: 400, body: { code: 'net_settlement_mismatch' } }) }] });
+    await openPayment(user);
+    await record(user);
+    expect(await screen.findByText('TVA à retenir sur cette facture : utilisez « Appliquer », ou corrigez la nature de la facture si elle est fausse.')).toBeInTheDocument();
+  });
+
   it('says nothing on goods, and a failed reading does not stop the payment', async () => {
     const { user, calls } = renderAt(billPath(FORM_BILLS.overdue));
     const dialog = await openPayment(user);
@@ -175,5 +251,15 @@ describe('the nature of a supplier bill', () => {
     await user.selectOptions(within(dialog).getByRole('combobox'), 'GOODS');
     await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(compta.bills.get(SERVICE_BILL)!.fiscalOperation).toBe('GOODS'));
+  });
+
+  it('a bill the Checker approved: without his right, it says who can correct it', async () => {
+    const { user } = renderAt(billPath(SERVICE_BILL), { overrides: [{ op: fiscalPurchaseSet, answer: () => ({ status: 403, body: { code: 'forbidden_role' } }) }] });
+    await user.click(await screen.findByRole('button', { name: 'Actions' }));
+    await user.click(await screen.findByRole('menuitem', { name: 'Nature de la facture' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Nature de la facture' });
+    await user.selectOptions(within(dialog).getByRole('combobox'), 'GOODS');
+    await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
+    expect(await within(dialog).findByText('Cette facture a été approuvée par le Vérificateur : lui ou le patron peut corriger sa nature.')).toBeInTheDocument();
   });
 });

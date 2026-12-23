@@ -634,7 +634,7 @@ function billForm(kind: 'invoice' | 'credit_note'): FormDef<Bill, BillDraft, Bil
     actions: billActions,
     gear: (r) => [
       // a draft has the field; a confirmed bill is corrected here while nothing relies on it (the server checks)
-      ...(r?.kind === 'invoice' && r.status === 'confirmed' && r.payments.every((p) => p.released) && !(r.fileCheck?.status === 'approved' && r.fileCheck.matchesCurrent) ? [a('fiscal', { labelKey: 'compta:money.fiscal.nature', needs: MANAGE, dialog: PurchaseFiscalDialog })] : []),
+      ...(r?.kind === 'invoice' && r.status === 'confirmed' && r.payments.every((p) => p.released) ? [a('fiscal', { labelKey: 'compta:money.fiscal.nature', needs: MANAGE, dialog: PurchaseFiscalDialog })] : []),
       ...(r?.payments.some(p => !p.released) ? [releaseAction] : []),
     ],
     left: [

@@ -136,7 +136,7 @@ export function EndorseDialog({ rec, onClose }: { rec: FollowUpPayment; onClose:
           </p>
         )}
         {w.busy && <p role="status">{label(k('working'))}</p>}
-        <RefusalLine refusal={w.refusal} />
+        <RefusalLine refusal={w.refusal} mismatch="endorse" />
       </div>
     </Dialog>
   );

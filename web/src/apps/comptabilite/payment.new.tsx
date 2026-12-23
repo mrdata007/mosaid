@@ -8,7 +8,7 @@
 import { paymentsRecord, supplierPaymentsRecord, z } from '@erp/contract';
 import { useQuery } from '@tanstack/react-query';
 import { useSession } from '../../auth/session';
-import { useId, useState } from 'react';
+import { useId, useRef, useState } from 'react';
 import { useApiClient } from '../../api/query';
 import { Money } from '../../i18n/Money';
 import { useLabel } from '../../shell/context';
@@ -20,7 +20,7 @@ import type { LabelKey } from '../registry';
 import { Art193Dialog, PaymentFields, RefusalLine, usePaymentFields, useMoneyWrite, useOpenDocuments, withholdingText, type Direction, type OpenDocument, type PaymentFieldValues } from './money';
 
 import { SettlementEvidence, settlementEvidence, type ProofForm } from './settlement-evidence';
-import { WithholdingLine } from './withholding-line';
+import { PayWholeDialog, WithholdingLine, type WithholdingDue } from './withholding-line';
 
 const SP = ' ';
 const k = (s: string) => `compta:money.${s}` as LabelKey;
@@ -77,8 +77,12 @@ export function NewPaymentDialog({ direction, onClose }: { direction: Direction;
   const [typed, setTyped] = useState<Record<string, string>>({});
   const [problem, setProblem] = useState<'partner' | 'allocation' | 'allocTooMuch' | null>(null);
   const [recordedEvent, setRecordedEvent] = useState<string | null>(null);
+  // 1614: by bill, the VAT due its line shows; the question; the amounts the person chose to pay whole
+  const due = useRef<Record<string, WithholdingDue>>({});
+  const [question, setQuestion] = useState<Record<string, WithholdingDue> | null>(null);
+  const [wholeOk, setWholeOk] = useState<Record<string, number>>({});
 
-  function submit() {
+  function submit(paidWhole: Record<string, number> = wholeOk, answered = false) {
     if (!partner) return setProblem('partner');
     const fields = f.validate();
     if (!fields) return;
@@ -86,8 +90,17 @@ export function NewPaymentDialog({ direction, onClose }: { direction: Direction;
     const listed = new Set(open.docs.map((d) => d.id));
     const checked = checkAllocations(Object.fromEntries(Object.entries(typed).filter(([id]) => listed.has(id))), fields.amountCentimes);
     if ('error' in checked) return setProblem(checked.error);
+    const isWhole = (a: { documentId: string; amountCentimes: number }) => (answered || a.documentId in due.current) && paidWhole[a.documentId] === a.amountCentimes;
+    const asked = Object.fromEntries(checked.allocations.flatMap((a) => {
+      const d = due.current[a.documentId];
+      return d && !isWhole(a) ? [[a.documentId, d]] : [];
+    }));
+    if (!answered && Object.keys(asked).length > 0) {
+      setProblem(null);
+      return setQuestion(asked);
+    }
     const allocations = checked.allocations.map(a => {
-      const fiscal = settlementEvidence(proof[a.documentId] ?? {});
+      const fiscal = settlementEvidence(proof[a.documentId] ?? {}, isWhole(a));
       return fiscal ? { ...a, fiscal } : a;
     });
     setProblem(null);
@@ -103,23 +116,39 @@ export function NewPaymentDialog({ direction, onClose }: { direction: Direction;
     );
   }
 
-  /** « Appliquer » on one document: the net takes the place of what was typed; a payment that was exactly shared out stays so. */
-  function applyWithholding(documentId: string, net: string, next: ProofForm) {
-    const shared = Object.values(typed).reduce((sum, v) => sum + (parseMoney(v) ?? 0), 0);
-    const change = (parseMoney(net) ?? 0) - (parseMoney(typed[documentId] ?? '') ?? 0);
-    if (parseMoney(f.amount) === shared) f.setAmount(moneyInput(shared + change));
-    setTyped((all) => ({ ...all, [documentId]: net }));
-    setProof((all) => ({ ...all, [documentId]: next }));
+  /** « Appliquer »: the net takes the place of what was typed; a payment that was exactly shared out stays so. */
+  function applyWithholding(nets: Record<string, Pick<WithholdingDue, 'net' | 'proof'>>) {
+    const total = (all: Record<string, string>) => Object.values(all).reduce((sum, v) => sum + (parseMoney(v) ?? 0), 0);
+    const next = { ...typed, ...Object.fromEntries(Object.entries(nets).map(([id, n]) => [id, n.net])) };
+    if (parseMoney(f.amount) === total(typed)) f.setAmount(moneyInput(total(next)));
+    setTyped(next);
+    setProof((all) => ({ ...all, ...Object.fromEntries(Object.entries(nets).map(([id, n]) => [id, n.proof])) }));
   }
 
   if (recordedEvent) return <Art193Dialog eventId={recordedEvent} titleKey={k('new.title')} onClose={onClose} />;
+  if (question) {
+    return (
+      <PayWholeDialog
+        withheldCentimes={Object.values(question).reduce((sum, d) => sum + d.withheldCentimes, 0)}
+        text={withholdingText}
+        onClose={() => setQuestion(null)}
+        onWithhold={() => { applyWithholding(question); setQuestion(null); }}
+        onWhole={() => {
+          const whole = { ...wholeOk, ...Object.fromEntries(Object.entries(question).map(([id, d]) => [id, d.amountCentimes])) };
+          setWholeOk(whole);
+          setQuestion(null);
+          submit(whole, true);
+        }}
+      />
+    );
+  }
 
   return (
     <Dialog
       title={label(k('new.title'))}
       onClose={onClose}
       buttons={[
-        { label: label(w.retryable ? k('retry') : k('register.confirm')), primary: true, disabled: w.busy || w.blocked || !partner, onClick: submit },
+        { label: label(w.retryable ? k('retry') : k('register.confirm')), primary: true, disabled: w.busy || w.blocked || !partner, onClick: () => submit() },
         { label: label(k('cancel')), onClick: onClose },
       ]}
     >
@@ -169,7 +198,8 @@ export function NewPaymentDialog({ direction, onClose }: { direction: Direction;
                   {reservations.data?.includes(d.id) && <small>{label('compta:issuedCheque.reservedBill')}</small>}
                   {typed[d.id]?.trim() && (
                     <WithholdingLine direction={direction} documentId={d.id} number={d.number} paidOn={f.paidOn} amount={parseMoney(typed[d.id]!)} proof={proof[d.id] ?? {}} disabled={w.busy} text={withholdingText}
-                      onApply={(net, next) => applyWithholding(d.id, net, next)} />
+                      onApply={(net, next) => applyWithholding({ [d.id]: { net, proof: next } })}
+                      onDue={(x) => { if (x) due.current[d.id] = x; else delete due.current[d.id]; }} />
                   )}
                   {typed[d.id]?.trim() && <SettlementEvidence text={s => label(k('fiscal.' + s))} value={proof[d.id] ?? {}} change={v => setProof(prev => ({ ...prev, [d.id]: v }))} disabled={w.busy} />}</div>)
               )}
@@ -182,7 +212,7 @@ export function NewPaymentDialog({ direction, onClose }: { direction: Direction;
           </p>
         )}
         {w.busy && <p role="status">{label(k('working'))}</p>}
-        <RefusalLine refusal={w.refusal} />
+        <RefusalLine refusal={w.refusal} mismatch={direction === 'out' ? 'supplier' : undefined} />
       </div>
     </Dialog>
   );

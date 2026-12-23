@@ -1009,6 +1009,17 @@
       "advice": "Conseil : {{text}}",
       "apply": "Appliquer",
       "failed": "Impossible de vérifier s’il y a de la TVA à retenir.",
+      "refused": {
+        "supplier": "TVA à retenir sur cette facture : utilisez « Appliquer », ou corrigez la nature de la facture si elle est fausse.",
+        "endorse": "TVA à retenir sur cette facture : endossez sans choisir de facture. Puis ouvrez le paiement créé et affectez-le à la facture."
+      },
+      "whole": {
+        "title": "Payer sans retenir la TVA ?",
+        "law": "La loi vous demande de retenir {{withheld}} de TVA et de les verser à la DGI. Si vous payez tout au fournisseur, la DGI peut vous réclamer cette TVA.",
+        "nature": "Si la nature de la facture est fausse, corrigez-la d’abord sur la facture.",
+        "withhold": "Retenir la TVA",
+        "pay": "Payer la totalité"
+      },
       "reason": {
         "works": "travaux ou équipement, sans attestation valable",
         "service_public": "services payés par un organisme public",
@@ -1021,7 +1032,8 @@
     "fiscal": {
       "nature": "Nature de la facture",
       "natureHint": "Vide = comme la dernière facture de ce fournisseur.",
-      "natureLocked": "Cette nature ne peut plus changer : un paiement, un avoir, un chèque préparé ou l’accord du Vérificateur en dépend.",
+      "natureLocked": "Cette nature ne peut plus changer : un paiement, un avoir ou un chèque préparé en dépend.",
+      "natureApproved": "Cette facture a été approuvée par le Vérificateur : lui ou le patron peut corriger sa nature.",
       "operation": "Traitement de la TVA à la source",
       "save": "Enregistrer",
       "GOODS": "Marchandises ou fournitures",
@@ -1344,7 +1356,7 @@
     "outcomeDay": "Date du résultat",
     "noticeOn": "Date de réception de l’injonction bancaire",
     "billChanged": "Cette facture a déjà été réglée ou réservée. Vérifiez son solde avant d’imprimer.",
-    "settlementChanged": "Le montant net ne correspond plus à la retenue à la source. Vérifiez le règlement.",
+    "settlementChanged": "Le montant ne correspond pas à la TVA à retenir sur cette facture : enregistrez le paiement depuis la facture.",
     "numberChanged": "Ce numéro de formule n’est plus disponible. Vérifiez le carnet.",
     "recoveredPaperBlocked": "Ce numéro est bloqué après la restauration.",
     "stateChanged": "Le papier a changé d’état. Consultez son dernier résultat.",

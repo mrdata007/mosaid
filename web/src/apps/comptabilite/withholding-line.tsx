@@ -4,6 +4,7 @@ import { fiscalWithholdingAdvice } from '@erp/contract';
 import { useEffect, useState } from 'react';
 import { useOp } from '../../api/query';
 import { formatMoney } from '../../i18n/format';
+import { Dialog } from '../../views/dialog/Dialog';
 import { moneyInput, parseMoney } from '../../views/form/parse';
 import type { ProofForm } from './settlement-evidence';
 
@@ -19,7 +20,40 @@ function useSettled(value: number | null): number | null {
   return settled;
 }
 
-export function WithholdingLine({ direction, documentId, number, paidOn, paymentId, amount, proof, limit, disabled, text, onApply }: {
+/** VAT the law asks to withhold (books on), on screen and not applied: the window asks before it records the whole amount. */
+export interface WithholdingDue {
+  /** The amount typed: the answer « Payer la totalité » holds for this amount only. */
+  amountCentimes: number;
+  withheldCentimes: number;
+  net: string;
+  proof: ProofForm;
+}
+
+export function PayWholeDialog({ withheldCentimes, text, onWithhold, onWhole, onClose }: {
+  withheldCentimes: number;
+  text: (key: string, values?: Record<string, string>) => string;
+  onWithhold: () => void;
+  onWhole: () => void;
+  onClose: () => void;
+}) {
+  return (
+    <Dialog
+      title={text('whole.title')}
+      onClose={onClose}
+      buttons={[
+        { label: text('whole.withhold'), primary: true, onClick: onWithhold },
+        { label: text('whole.pay'), onClick: onWhole },
+      ]}
+    >
+      <div className="o-money">
+        <p className="o-dialog__text">{text('whole.law', { withheld: `\u2066${formatMoney(withheldCentimes)}\u2069` })}</p>
+        <p className="o-dialog__text">{text('whole.nature')}</p>
+      </div>
+    </Dialog>
+  );
+}
+
+export function WithholdingLine({ direction, documentId, number, paidOn, paymentId, amount, proof, limit, disabled, text, onApply, onDue }: {
   direction: 'in' | 'out';
   documentId: string;
   /** The bill's number, for our own certificate's reference (a supplier payment). */
@@ -36,6 +70,8 @@ export function WithholdingLine({ direction, documentId, number, paidOn, payment
   /** The sentences (money.withholding.*): the window that draws the line holds the catalogue. */
   text: (key: string, values?: Record<string, string>) => string;
   onApply: (amount: string, proof: ProofForm) => void;
+  /** Told at each change; null when there is nothing to ask. */
+  onDue?: (due: WithholdingDue | null) => void;
 }) {
   const declared = proof.gross?.trim() ? parseMoney(proof.gross) : null;
   const wanted = declared ?? limit?.openCentimes ?? amount;
@@ -49,10 +85,26 @@ export function WithholdingLine({ direction, documentId, number, paidOn, payment
   const part = useOp(fiscalWithholdingAdvice, ...ask(limit?.freeCentimes ?? null, tooMuch));
   const q = tooMuch ? part : whole;
   // while the person types, the last answer is for another amount: it is neither shown nor applied
-  if (gross !== wanted) return null;
-  if (q.error) return <p role="status" className="o-dialog__text">{text('failed')}</p>;
-  const a = q.data;
-  if (!a) return null;
+  const settled = gross === wanted;
+  const a = settled && !q.error ? q.data : null;
+  const apply = a ? {
+    net: moneyInput(a.netCentimes),
+    proof: {
+      ...proof,
+      gross: moneyInput(a.grossCentimes),
+      // our own certificate for a supplier; a customer gives his
+      ...(direction === 'out' && !proof.certificate?.trim() && number ? { certificate: `RAS ${number}`.slice(0, 180) } : {}),
+    },
+  } : null;
+  // a gross declared by hand above the amount is a withholding already: the server checks it
+  const due = a && apply && a.required && direction === 'out' && amount !== null && (declared === null || declared === amount)
+    ? { amountCentimes: amount, withheldCentimes: a.withheldCentimes, ...apply } : null;
+  useEffect(() => {
+    onDue?.(due);
+    return () => onDue?.(null);
+  });
+  if (settled && q.error) return <p role="status" className="o-dialog__text">{text('failed')}</p>;
+  if (!a || !apply) return null;
   // isolated left-to-right: an amount never turns around inside an Arabic sentence
   const withheld = `\u2066${formatMoney(a.withheldCentimes)}\u2069`;
   const net = `\u2066${formatMoney(a.netCentimes)}\u2069`;
@@ -69,12 +121,7 @@ export function WithholdingLine({ direction, documentId, number, paidOn, payment
           type="button"
           className="o-btn"
           disabled={disabled}
-          onClick={() => onApply(moneyInput(a.netCentimes), {
-            ...proof,
-            gross: moneyInput(a.grossCentimes),
-            // our own certificate for a supplier; a customer gives his
-            ...(direction === 'out' && !proof.certificate?.trim() && number ? { certificate: `RAS ${number}`.slice(0, 180) } : {}),
-          })}
+          onClick={() => onApply(apply.net, apply.proof)}
         >
           {text('apply')}
         </button>
