@@ -1,4 +1,4 @@
--- 1592: leads of the free guide « Le guide 2027 du dirigeant de PME marocaine » (ad funnel, 2026-12-21).
+-- 1610: leads of the free guide « Le guide 2027 du dirigeant de PME marocaine » (ad funnel, 2026-12-21).
 -- REVIEW STOP: public unauthenticated write, personal data (law 09-08).
 --
 -- 1. auth.guide_leads: one row per e-mail (lower-cased, unique). We keep our own copy of the list; Brevo holds the

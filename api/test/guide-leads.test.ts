@@ -1,4 +1,4 @@
-// 1592: the guide 2027 form API (GET token + POST lead), the Brevo double opt-in helper and the retry job.
+// 1610: the guide 2027 form API (GET token + POST lead), the Brevo double opt-in helper and the retry job.
 // Covers: OFF switch, CORS, the form token (missing / early / expired / used / other network), validation (field names
 // only; the first-name rule), honeypot, ONE neutral answer, one row and one Brevo call per e-mail, limits per IP / network /
 // e-mail (invalid forms not counted), Brevo failing / throwing / not configured (lead kept, retried by the job with growing

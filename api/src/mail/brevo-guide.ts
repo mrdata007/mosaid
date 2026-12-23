@@ -1,4 +1,4 @@
-// 1592: the free guide 2027 leads -> Brevo list with double opt-in (ad funnel, 2026-12-21).
+// 1610: the free guide 2027 leads -> Brevo list with double opt-in (ad funnel, 2026-12-21).
 // One call per lead: POST https://api.brevo.com/v3/contacts/doubleOptinConfirmation
 //   { email, includeListIds: [BREVO_GUIDE_LIST_ID], templateId: BREVO_GUIDE_DOI_TEMPLATE_ID, redirectionUrl, attributes }
 // Brevo creates / updates the contact, sends ONE confirmation e-mail (the DOI template; counted on the free plan's

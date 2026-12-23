@@ -1,4 +1,4 @@
-// 1592: the free guide 2027 ad landing pages (landing/guide-2027/ FR + AR, merci/ FR + AR) and their script guide.js.
+// 1610: the free guide 2027 ad landing pages (landing/guide-2027/ FR + AR, merci/ FR + AR) and their script guide.js.
 // Static rules (the site CSP and Ali's rules): no inline script or style, noindex, no tracking script, no CNDP or
 // certification wording, no hosting claim, Western digits only, the consent box unticked, every field labelled.
 // Behaviour (jsdom, real HTML, real script): utm_* of the address go into the hidden fields, the checks in plain words,

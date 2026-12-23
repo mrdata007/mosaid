@@ -1,5 +1,5 @@
 // `npm run guide-leads-sync -- [sync [--dry-run] | status | requeue | purge [--months N] [--dry-run]]`
-// 1592: the free guide 2027 leads, ops side. NOT part of the API process.
+// 1610: the free guide 2027 leads, ops side. NOT part of the API process.
 //   sync     (default; deploy/systemd/mosaid-guide-leads-sync.timer, every 15 minutes; deploy/mosaid.sh guide-leads-sync)
 //            Retries the Brevo double opt-in of the leads not yet sent (Brevo down, key not set yet, day's cap reached),
 //            NEWEST first, growing delays per lead (15 min, 1 h, 3 h, 6 h, 12 h, 24 h ...; given up after 9 calls).

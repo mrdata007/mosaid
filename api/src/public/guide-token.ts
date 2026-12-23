@@ -1,4 +1,4 @@
-// 1592: the form token of the guide 2027 page (bot / mail-bomb brake, no outside service).
+// 1610: the form token of the guide 2027 page (bot / mail-bomb brake, no outside service).
 // GET /v1/public/guide-leads/token gives the page a short token; POST /v1/public/guide-leads must carry it (field
 // `jeton`). Token = <issued ms, base36>.<16 random bytes>.<HMAC-SHA256>, the HMAC keyed by the server's PIN pepper
 // (derived key, never the pepper itself) over the time, the nonce and the visitor's network (/24 for IPv4, /48 for
