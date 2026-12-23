@@ -135,6 +135,8 @@ const CONFLICT: readonly DbCode[] = [
   // 0663
   'revision_rate_missing',
   'value_changed',
+  // 1608: a draft saved by someone else since it was opened
+  'draft_changed',
   'worker_busy',
   // 0225 Parler à Said
   'voice_chat_off',

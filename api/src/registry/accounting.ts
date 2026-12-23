@@ -20,7 +20,7 @@ import {
   vatSummary,
 } from '@erp/contract';
 import { registerOp } from '../op-registry.js';
-import { idOf, int, monthDays, onlyWhereSet, pageOf, str, strOrNull } from '../rows.js';
+import { idOf, int, monthDays, onlyWhereSet, pageOf, str, strOrNull, withRevision } from '../rows.js';
 
 const col = (rows: Record<string, unknown>[], name: string): unknown => rows[0]?.[name] ?? null;
 const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
@@ -494,10 +494,11 @@ export const ACCOUNTING_ENTRIES = [
                     LEFT JOIN public.suppliers s ON s.company_id = b.company_id AND s.id = b.supplier_id
                     LEFT JOIN app.document_open('out', ARRAY[$1::uuid], app.today()) o ON o.document_id = b.id
                    WHERE b.company_id = app.current_company_id() AND b.id = $1) AS bill
+                 , CASE WHEN $2::boolean THEN app.draft_revision('bill', $1) END AS revision
             FROM g`,
-    params: (i) => [i.billId],
+    params: (i) => [i.billId, i.withRevision ?? false],
     guard: { permission: 'purchases.view' },
-    map: (rows) => onlyWhereSet(col(rows, 'bill'), ['isService']) as never,
+    map: (rows) => withRevision(onlyWhereSet(col(rows, 'bill'), ['isService']), rows) as never,
   }),
 
   registerOp(receivablesAging, {

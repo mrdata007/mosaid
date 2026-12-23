@@ -1042,6 +1042,7 @@
       "cheque_future_date": "Un chèque est payable à vue : sa date ne peut pas être dans le futur. Pour payer plus tard, choisissez une LCN avec une échéance.",
       "invalid_event": "Cette opération a peut-être déjà été enregistrée : rechargez la page et vérifiez avant de recommencer.",
       "already_decided": "Déjà fait : la page affiche l'état actuel.",
+      "draft_changed": "Ce brouillon a changé depuis que vous l'avez ouvert : vérifiez la dernière version avant de recommencer.",
       "not_found": "Document introuvable.",
       "cash_default_required": "Plusieurs caisses sont actives. Demandez au propriétaire de définir la caisse par défaut dans Comptabilité.",
       "insufficient_cash": "La caisse ne contient pas assez d'espèces pour ce paiement.",

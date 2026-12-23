@@ -35,13 +35,11 @@ function RefusalToast() {
   const toast = useToast();
   const sentence = t(readOnlyKey(usePlan()));
   const { onAccountRefused } = session;
-  useEffect(
-    () =>
-      onAccountRefused((code) => {
-        if (code === 'account_read_only') toast.warning(sentence);
-      }),
-    [onAccountRefused, toast, sentence],
-  );
+  useEffect(() => {
+    return onAccountRefused((code) => {
+      if (code === 'account_read_only') toast.warning(sentence);
+    });
+  }, [onAccountRefused, toast, sentence]);
   return null;
 }
 

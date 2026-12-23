@@ -4,7 +4,7 @@
 import { z } from 'zod';
 import { defineOp } from '../op.js';
 import { SetDraftAllocation } from './draft-allocation.js';
-import { Decimal, GroupKey, Id, IdAnswer, listPage, listQuery, Ok, Qty, Timestamp } from './common.js';
+import { Decimal, GroupKey, Id, IdAnswer, listPage, listQuery, Ok, Qty, Revised, Timestamp, WithRevision } from './common.js';
 import { IsoDate, SalesVatExemptionArticle } from './sales.js';
 
 // ---- delivery notes ---------------------------------------------------------------------------
@@ -225,8 +225,9 @@ export const invoicesList = defineOp({ name: 'invoices.list', input: InvoicesQue
 /** sales.view. One invoice with its lines; null if not found. */
 export const invoicesGet = defineOp({
   name: 'invoices.get',
-  input: z.strictObject({ invoiceId: Id }),
+  input: z.strictObject({ invoiceId: Id, ...WithRevision }),
   output: InvoiceRow.extend({
+    ...Revised,
     /** Exact links, including when several invoiced lines belong to the same delivery. */
     deliveryNotes: z.array(z.strictObject({ id: Id, displayNumber: z.string() })).optional(),
     /** Direct postings only. Not returned without ledger.view. The journal owns the lines and totals. */

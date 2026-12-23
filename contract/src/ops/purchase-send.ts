@@ -1,6 +1,6 @@
 // Supplier mail is sent by an explicit HTTP route, never by confirming a purchase order.
 import { z } from 'zod';
-import { Id, Timestamp } from './common.js';
+import { Expected, Id, Timestamp } from './common.js';
 import { MailLanguage } from './mail.js';
 
 export const PurchaseSendKind = z.enum(['rfq', 'purchase_order']);
@@ -21,6 +21,8 @@ export const PurchaseSendInput = PurchaseSendPrepareInput.extend({
   language: MailLanguage,
   message: z.string().trim().min(1).max(2000),
   saveToSupplier: z.boolean().default(false),
+  /** 1608: a draft order as the person read it; changed since -> 409 draft_changed, nothing leaves. */
+  ...Expected,
 });
 export const PurchaseSendOutput = z.strictObject({ outboxId: Id, recorded: z.boolean() });
 

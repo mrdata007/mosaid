@@ -14,6 +14,12 @@ export const strArray = (v: unknown): string[] => (Array.isArray(v) ? v.map(Stri
 export const idOf = (rows: Record<string, unknown>[]): { id: string } => ({ id: String(rows[0]?.id) });
 export const ok = (): { ok: true } => ({ ok: true as const });
 
+/** 1608: a document read with its `revision` column (asked with withRevision; null: not asked, or no longer a draft). */
+export const withRevision = <T>(doc: T, rows: Record<string, unknown>[]): T =>
+  (doc !== null && typeof rows[0]?.revision === 'string' ? { ...doc, revision: rows[0].revision } : doc);
+/** 1608: the answer of a draft save. Its SQL gives the revision only to a caller that sent one: an older page knows no such key. */
+export const savedDraft = (rows: Record<string, unknown>[]): { ok: true; revision?: string } => withRevision(ok(), rows);
+
 /** camelCase keys of a save op -> the snake_case keys the database function expects (absent stays absent). */
 export function snakeKeys(o: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = {};

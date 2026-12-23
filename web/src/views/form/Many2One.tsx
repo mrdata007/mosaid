@@ -113,7 +113,9 @@ export function Many2One({
   const list = useRef<HTMLUListElement>(null);
   const floating = useFloatingList(open, box, list);
   // a new value from outside (e.g. a scanned code filled the line): show it, not the typed text
-  useEffect(() => setText(null), [value?.value]);
+  useEffect(() => {
+    setText(null);
+  }, [value?.value]);
   useEffect(() => {
     if (focusOnArrival) input.current?.focus();
     // once, when the field appears

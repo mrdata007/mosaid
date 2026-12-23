@@ -13,6 +13,7 @@ import { itemsList, locationsList, mePermissions, receiptsCancel, receiptsDraft,
 import { useQueryClient } from '@tanstack/react-query';
 import { useId, useState } from 'react';
 import type { ApiClient } from '../../api/client';
+import { expectedOf, found, saveDraft } from '../../api/draft-revision';
 import { ApiFailure } from '../../api/errors';
 import { useApiClient, useOp } from '../../api/query';
 import { i18n } from '../../i18n';
@@ -373,13 +374,14 @@ export async function saveReceipt(client: ApiClient, d: ReceiptDraft, rec: Recei
   }
   if (rec.purchaseOrderId && (d.supplier?.value ?? null) !== rec.supplierId) throw new ApiFailure(409, 'partner_mismatch');
   const lines = updateReceiptLines(d.lines);
-  const header = {
-    ...((d.supplier?.value ?? null) !== rec.supplierId ? { supplierId: d.supplier?.value ?? null } : {}),
+  const headerFrom = (base: Receipt) => ({
+    ...((d.supplier?.value ?? null) !== base.supplierId ? { supplierId: d.supplier?.value ?? null } : {}),
     // N6: the store the goods go to (DEFAULT_LOCATION = active default warehouse on the server)
-    ...(d.location !== (rec.locationId ?? DEFAULT_LOCATION) ? { locationId: d.location === DEFAULT_LOCATION ? null : d.location } : {}),
-  };
+    ...(d.location !== (base.locationId ?? DEFAULT_LOCATION) ? { locationId: d.location === DEFAULT_LOCATION ? null : d.location } : {}),
+  });
   try {
-    await withStockEvent(`receipt-update:${rec.id}:${JSON.stringify({ header, lines })}`, (clientEventId) => client.callOp(receiptsUpdate, { clientEventId, receiptId: rec.id, header, lines }));
+    await saveDraft(rec, async () => found(await client.callOp(receiptsGet, { receiptId: rec.id, withRevision: true })),
+      (base) => ({ receiptId: rec.id, header: headerFrom(base), lines }), (input) => client.callOp(receiptsUpdate, input));
   } catch (e) {
     // another product on a line of the order: said with its line and the product ordered, not "déjà enregistré ?"
     throw (stockCode(e) === 'invalid_event' ? notOrderedRefusal(rec, d.lines) : null) ?? e;
@@ -458,7 +460,7 @@ const STOCK_ERRORS = {
 
 /** receipts.post of the sheet; `yes` = the person's yes to an over-receipt (0732 confirmOver). One event per receipt. */
 const postReceipt = (c: ApiClient, r: Receipt, yes: boolean) =>
-  checkedReceiptPost(c, r.id, (confirmOver) => withStockEvent(`receipt-post:${r.id}`, (clientEventId) => c.callOp(receiptsPost, { clientEventId, receiptId: r.id, confirmOver })), yes);
+  checkedReceiptPost(c, r.id, (confirmOver) => withStockEvent(`receipt-post:${r.id}`, (clientEventId) => c.callOp(receiptsPost, { clientEventId, receiptId: r.id, confirmOver, ...expectedOf(r) })), yes);
 
 /** 0732 (GA-03): "Recevoir quand même", the over-receipt question's second button: the same Valider with the yes. */
 export const validateOverAction: FormAction<Receipt> = {
@@ -555,7 +557,7 @@ export const RECEPTION_FORM: FormDef<Receipt, ReceiptDraft, ReceiptLineDraft> = 
   key: 'inventaire.receipt.form',
   editNeeds: (r) => (r ? ['purchases.manage'] : RECEIPT_DRAFT_NEEDS),
   useRecord(rid) {
-    const q = useOp(receiptsGet, { receiptId: rid ?? NO_ID }, { enabled: rid !== null });
+    const q = useOp(receiptsGet, { receiptId: rid ?? NO_ID, withRevision: true }, { enabled: rid !== null });
     return { data: q.data, isPending: q.isPending, error: q.error, refetch: () => void q.refetch() };
   },
   recordId: (r) => r.id,

@@ -5,7 +5,7 @@
 // supplier_payments.record, sales.manage (credit note), purchases.post (vendor bill).
 import { z } from 'zod';
 import { defineOp } from '../op.js';
-import { Decimal, Id, IdAnswer, Ok, PositiveQty } from './common.js';
+import { Decimal, Expected, Id, IdAnswer, Ok, PositiveQty, SavedDraft } from './common.js';
 import { InstrumentRejectionReasonCode } from './portfolio.js';
 import { IsoDate } from './sales.js';
 import { TaxCertificateChange } from './partners.js';
@@ -109,7 +109,7 @@ export const creditNotesReturnLots = defineOp({
 /** Confirm a vendor bill (stock in when it brings items: receiveLocationId). */
 export const billsConfirm = defineOp({
   name: 'bills.confirm',
-  input: z.strictObject({ clientEventId: Id, billId: Id, receiveLocationId: Id.nullable().default(null) }),
+  input: z.strictObject({ clientEventId: Id, billId: Id, receiveLocationId: Id.nullable().default(null), ...Expected }),
   output: IdAnswer,
 });
 
@@ -385,7 +385,8 @@ export const billsPropose = defineOp({
  * given replaces the value (null clears it), an absent one is kept; lines null keeps them, an array
  * replaces them (strict: a bad value raises: not_found, invalid_quantity, invalid_amount,
  * invalid_rate, invalid_event). Confirmed / rejected -> already_decided. The status is recomputed.
- * An edit after the Checker's approval of a bill without a file needs a new check.
+ * An edit after the Checker's approval of a bill without a file needs a new check. clientEventId (1608, optional): a
+ * repeat is answered, not done twice.
  */
 export const billsUpdate = defineOp({
   name: 'bills.update',
@@ -405,10 +406,12 @@ export const billsUpdate = defineOp({
     lines: z.array(BillLine).max(200).nullable().default(null),
     /** Link existing credit-note lines to lines of the corrected bill without replacing any line. */
     originalLineLinks: z.array(z.strictObject({ lineId: Id, originalLineId: Id.nullable() })).max(200).optional(),
+    clientEventId: Id.optional(),
+    ...Expected,
   }).refine((v) => v.originalLineLinks === undefined || (v.lines === null && Object.keys(v.header).length === 0), {
     message: 'originalLineLinks: send links without header or line replacements',
   }),
-  output: Ok,
+  output: SavedDraft,
 });
 
 /**

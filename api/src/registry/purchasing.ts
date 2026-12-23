@@ -26,7 +26,7 @@ import {
   suppliersList,
 } from '@erp/contract';
 import { registerOp } from '../op-registry.js';
-import { idOf, int, ok, pageOf, snakeKeys, str } from '../rows.js';
+import { idOf, int, ok, pageOf, savedDraft, snakeKeys, str, withRevision } from '../rows.js';
 
 /** Contract lines -> the database's snake_case line keys (0025: _insert_po_lines / _insert_receipt_lines). */
 const linesJson = (lines: readonly Record<string, unknown>[]): string => JSON.stringify(lines.map((l) => snakeKeys(l)));
@@ -323,10 +323,11 @@ export const PURCHASING_ENTRIES = [
                     JOIN public.suppliers s ON s.company_id = o.company_id AND s.id = o.supplier_id
                     LEFT JOIN public.users u ON u.id = o.created_by
                     CROSS JOIN agg a) AS po
+                 , CASE WHEN $2::boolean THEN app.draft_revision('purchase_order', $1) END AS revision
             FROM g`,
-    params: (i) => [i.purchaseOrderId],
+    params: (i) => [i.purchaseOrderId, i.withRevision ?? false],
     guard: { permission: 'purchases.view' },
-    map: (rows) => col(rows, 'po') as never,
+    map: (rows) => withRevision(col(rows, 'po'), rows) as never,
   }),
 
   registerOp(receiptsList, {
@@ -448,10 +449,11 @@ export const PURCHASING_ENTRIES = [
                     FROM public.receipts r
                     LEFT JOIN public.suppliers s ON s.company_id = r.company_id AND s.id = r.supplier_id
                    WHERE r.company_id = app.current_company_id() AND r.id = $1) AS receipt
+                 , CASE WHEN $2::boolean THEN app.draft_revision('receipt', $1) END AS revision
             FROM g`,
-    params: (i) => [i.receiptId],
+    params: (i) => [i.receiptId, i.withRevision ?? false],
     guard: { permission: 'purchases.view' },
-    map: (rows) => col(rows, 'receipt') as never,
+    map: (rows) => withRevision(col(rows, 'receipt'), rows) as never,
   }),
 
   // ---- writes: one app.* call each (0052 *_once wrappers: permission, event lock, replay) ----------
@@ -462,14 +464,15 @@ export const PURCHASING_ENTRIES = [
     map: idOf,
   }),
   registerOp(purchaseOrdersUpdate, {
-    sql: `SELECT app.update_purchase_order_once($1, $2, $3::jsonb, $4::date, $5)::text AS id`,
-    params: (i) => [i.clientEventId, i.purchaseOrderId, linesJson(i.lines), i.expectedDate, i.supplierRef ?? null],
+    // 1608: refused (draft_changed) when the draft is no longer the one the person read
+    sql: `SELECT app.save_purchase_order_draft($1, $2, $3::jsonb, $4::date, $5, $6::text) AS revision`,
+    params: (i) => [i.clientEventId, i.purchaseOrderId, linesJson(i.lines), i.expectedDate, i.supplierRef ?? null, i.expectedRevision ?? null],
     guard: { permission: 'purchases.manage' },
-    map: ok,
+    map: savedDraft,
   }),
   registerOp(purchaseOrdersSend, {
-    sql: `SELECT app.send_purchase_order_once($1, $2) AS number`,
-    params: (i) => [i.clientEventId, i.purchaseOrderId],
+    sql: `SELECT app.send_purchase_order_checked_once($1, $2, $3::text) AS number`,
+    params: (i) => [i.clientEventId, i.purchaseOrderId, i.expectedRevision ?? null],
     guard: { permission: 'purchases.manage' },
     map: (rows) => ({ number: int(col(rows, 'number')) }),
   }),
@@ -839,15 +842,16 @@ export const PURCHASING_ENTRIES = [
   }),
   registerOp(receiptsUpdate, {
     // W2-C S4 (0667): without costs.view the amounts are not read, so lines sent without them keep the saved ones
-    sql: `SELECT app.update_receipt_draft_once($1, $2, $3::jsonb, app._receipt_lines_keep_prices($2, $4::jsonb))::text AS id`,
-    params: (i) => [i.clientEventId, i.receiptId, JSON.stringify(snakeKeys(i.header)), i.lines === null ? null : linesJson(i.lines)],
+    // 1608: refused (draft_changed) when the draft is no longer the one the person read
+    sql: `SELECT app.save_receipt_draft($1, $2, $3::jsonb, app._receipt_lines_keep_prices($2, $4::jsonb), $5::text) AS revision`,
+    params: (i) => [i.clientEventId, i.receiptId, JSON.stringify(snakeKeys(i.header)), i.lines === null ? null : linesJson(i.lines), i.expectedRevision ?? null],
     guard: { permission: 'purchases.manage' },
-    map: ok,
+    map: savedDraft,
   }),
   // 0732 (GA-03): confirmOver = the person's yes to an over-receipt ("Recevoir quand même"), else over_receipt_unconfirmed
   registerOp(receiptsPost, {
-    sql: `SELECT app.post_receipt_once($1, $2, $3::boolean) AS number`,
-    params: (i) => [i.clientEventId, i.receiptId, i.confirmOver],
+    sql: `SELECT app.post_receipt_checked_once($1, $2, $3::boolean, $4::text) AS number`,
+    params: (i) => [i.clientEventId, i.receiptId, i.confirmOver, i.expectedRevision ?? null],
     guard: { permission: 'purchases.post' },
     map: (rows) => ({ number: int(col(rows, 'number')) }),
   }),

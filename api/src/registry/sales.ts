@@ -35,7 +35,7 @@ import {
   vatSaveRate,
 } from '@erp/contract';
 import { registerOp } from '../op-registry.js';
-import { idOf, int, ok, pageOf, snakeKeys, str } from '../rows.js';
+import { idOf, int, ok, pageOf, savedDraft, snakeKeys, str, withRevision } from '../rows.js';
 
 const col = (rows: Record<string, unknown>[], name: string): unknown => rows[0]?.[name] ?? null;
 const listOf = (rows: Record<string, unknown>[]): unknown[] => (Array.isArray(rows[0]?.list) ? (rows[0]!.list as unknown[]) : []);
@@ -155,10 +155,11 @@ export const SALES_ENTRIES = [
                     FROM public.quotes q
                     JOIN public.customers c ON c.company_id = q.company_id AND c.id = q.customer_id
                    WHERE q.company_id = app.current_company_id() AND q.id = $1) AS quote
+                 , CASE WHEN $3::boolean THEN app.draft_revision('quote', $1) END AS revision
             FROM g`,
-    params: (i) => [i.quoteId, i.withConfirmRevision ?? false],
+    params: (i) => [i.quoteId, i.withConfirmRevision ?? false, i.withRevision ?? false],
     guard: { permission: 'sales.view' },
-    map: (rows) => col(rows, 'quote') as never,
+    map: (rows) => withRevision(col(rows, 'quote'), rows) as never,
   }),
 
   registerOp(quotesCreate, {
@@ -169,14 +170,15 @@ export const SALES_ENTRIES = [
     map: idOf,
   }),
   registerOp(quotesUpdate, {
-    sql: `SELECT app.update_quote($1, $2::jsonb, $3::date) AS done`,
-    params: (i) => [i.quoteId, i.lines ? linesJson(i.lines) : null, i.validUntil],
+    // 1608: refused (draft_changed) when the draft is no longer the one the person read
+    sql: `SELECT app.save_quote_draft($4::uuid, $1, $2::jsonb, $3::date, $5::text) AS revision`,
+    params: (i) => [i.quoteId, i.lines ? linesJson(i.lines) : null, i.validUntil, i.clientEventId ?? null, i.expectedRevision ?? null],
     guard: { permission: 'sales.manage' },
-    map: ok,
+    map: savedDraft,
   }),
   registerOp(quotesSend, {
-    sql: `SELECT app.send_quote($1) AS number`,
-    params: (i) => [i.quoteId],
+    sql: `SELECT app.send_quote_checked($1, $2::text) AS number`,
+    params: (i) => [i.quoteId, i.expectedRevision ?? null],
     guard: { permission: 'sales.manage' },
     map: (rows) => ({ number: int(col(rows, 'number')) }),
   }),
@@ -188,7 +190,7 @@ export const SALES_ENTRIES = [
   }),
   // One function = one transaction: send (draft only) then accept (0049).
   registerOp(quotesConfirm, {
-    sql: `SELECT app.confirm_quote_once($1::uuid, $2, $3::text)::text AS order_id`,
+    sql: `SELECT app.confirm_quote_checked_once($1::uuid, $2, $3::text)::text AS order_id`,
     params: (i) => [i.clientEventId ?? null, i.quoteId, i.expectedRevision ?? null],
     guard: { permission: 'sales.manage' },
     map: (rows) => ({ orderId: str(col(rows, 'order_id')) }),
@@ -519,15 +521,18 @@ export const SALES_ENTRIES = [
   // 0076: app.update_invoice_draft = app.update_invoice + the order's to-invoice ceiling
   // (over_invoiced). Only the header keys sent are passed (absent = unchanged, null = cleared).
   registerOp(invoicesUpdate, {
-    sql: `SELECT app.update_invoice_draft($1, $2::jsonb, $3::jsonb, $4::jsonb) AS done`,
+    // 1608: refused (draft_changed) when the draft is no longer the one the person read
+    sql: `SELECT app.save_invoice_draft($5::uuid, $1, $2::jsonb, $3::jsonb, $4::jsonb, $6::text) AS revision`,
     params: (i) => [
       i.invoiceId,
       JSON.stringify(snakeKeys({ invoiceDate: i.invoiceDate, dueDate: i.dueDate, paymentTermsText: i.paymentTermsText })),
       i.lines === undefined ? null : linesJson(i.lines),
       i.vatExemptions ? JSON.stringify(i.vatExemptions.map(snakeKeys)) : null,
+      i.clientEventId ?? null,
+      i.expectedRevision ?? null,
     ],
     guard: { permission: 'sales.manage' },
-    map: ok,
+    map: savedDraft,
   }),
   registerOp(invoicesRequestCheck, {
     sql: `SELECT app.request_invoice_check($1)::text AS check_id`,
@@ -559,8 +564,8 @@ export const SALES_ENTRIES = [
     },
   }),
   registerOp(invoicesPost, {
-    sql: `SELECT app.post_invoice($1, $2, $3::jsonb) AS number`,
-    params: (i) => [i.invoiceId, i.deliverLocationId, i.vatExemptions ? JSON.stringify(i.vatExemptions.map(snakeKeys)) : null],
+    sql: `SELECT app.post_invoice_checked($1, $2, $3::jsonb, $4::text) AS number`,
+    params: (i) => [i.invoiceId, i.deliverLocationId, i.vatExemptions ? JSON.stringify(i.vatExemptions.map(snakeKeys)) : null, i.expectedRevision ?? null],
     guard: { permission: 'sales.post' },
     map: (rows) => ({ number: int(col(rows, 'number')) }),
   }),

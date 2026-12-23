@@ -9,6 +9,7 @@ import { SalesSendOutput, SalesSendPrepared, isProForma, salesMailSubject, sales
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { draftChanged } from '../../api/draft-revision';
 import { ApiFailure } from '../../api/errors';
 import { useApiClient } from '../../api/query';
 import { useSession } from '../../auth/session';
@@ -55,7 +56,8 @@ function errorKeyOf(e: unknown): ErrorKey {
   }
 }
 
-export function SendDocumentDialog({ kind, id, onClose, credit = false }: { kind: SendKind; id: string; onClose: () => void; credit?: boolean }) {
+/** `expectedRevision`: the quote as the person has it open (1608); a draft changed since is neither marked as sent nor mailed. */
+export function SendDocumentDialog({ kind, id, onClose, credit = false, expectedRevision }: { kind: SendKind; id: string; onClose: () => void; credit?: boolean; expectedRevision?: string }) {
   const { t } = useTranslation('ventes');
   const label = useLabel();
   const client = useApiClient();
@@ -158,7 +160,7 @@ export function SendDocumentDialog({ kind, id, onClose, credit = false }: { kind
     let unknown = false;
     try {
       await client.route(async () => {
-        const res = await transport.post(SEND_URL, { kind, id, to: address, language, message: text.trim(), saveToCustomer: canEditCustomer && noCardEmail && save });
+        const res = await transport.post(SEND_URL, { kind, id, to: address, language, message: text.trim(), saveToCustomer: canEditCustomer && noCardEmail && save, ...(expectedRevision ? { expectedRevision } : {}) });
         if (res.status >= 400 && res.body && typeof res.body === 'object') {
           if ('markedSent' in res.body && typeof res.body.markedSent === 'boolean') marked = res.body.markedSent;
           unknown = 'deliveryUnknown' in res.body && res.body.deliveryUnknown === true;
@@ -178,8 +180,9 @@ export function SendDocumentDialog({ kind, id, onClose, credit = false }: { kind
         : numbered ? 'failedMarked' : key;
       setError(warning);
       setFailure(e);
-      sending.current = key === 'inProgress' || uncertain;
-      if (numbered || key === 'failed' || uncertain) await qc.invalidateQueries();
+      const stale = draftChanged(e);
+      sending.current = key === 'inProgress' || uncertain || stale;
+      if (stale || numbered || key === 'failed' || uncertain) await qc.invalidateQueries();
     } finally {
       setBusy(false);
     }
@@ -198,7 +201,7 @@ export function SendDocumentDialog({ kind, id, onClose, credit = false }: { kind
       title={title}
       onClose={onClose}
       buttons={[
-        { label: busy ? t('send.sending') : t('send.send'), primary: true, disabled: busy || error === 'inProgress' || error === 'unknownDelivery' || error === 'unknownMarked', onClick: () => void send() },
+        { label: busy ? t('send.sending') : t('send.send'), primary: true, disabled: busy || draftChanged(failure) || error === 'inProgress' || error === 'unknownDelivery' || error === 'unknownMarked', onClick: () => void send() },
         ...print,
         { label: t('send.cancel'), onClick: onClose },
       ]}

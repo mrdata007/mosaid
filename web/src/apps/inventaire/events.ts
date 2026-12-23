@@ -9,6 +9,7 @@ import { ApiFailure } from '../../api/errors';
 
 /** Refusals of the stock writes that are certain to have written nothing (0054 / 0052 raise before the write). */
 export const STOCK_NOTHING_WRITTEN: readonly string[] = [
+  'draft_changed',
   'insufficient_stock',
   'invalid_movement',
   'invalid_quantity',

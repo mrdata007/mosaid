@@ -76,6 +76,8 @@ export const REFUSALS = [
   'cheque_future_date',
   'invalid_event',
   'already_decided',
+  // 1608: the bill was changed since the person opened it
+  'draft_changed',
   'not_found',
   'invalid_amount',
   'cash_default_required',
@@ -133,7 +135,7 @@ export function refusalOf(e: unknown): Refusal {
  * already_decided, and invalid_event (the same id already carries another content: it may have been
  * written — never renewed, the screen asks to reload and check).
  */
-export const NOTHING_WRITTEN: readonly Refusal[] = ['cash_default_required', 'insufficient_cash', 'over_allocated', 'seller_cash_art_193', 'backdated_settlement', 'last_closed_turnover_ht_required', 'ras_certificate_required', 'net_settlement_mismatch', 'partner_mismatch', 'invalid_transition', 'invalid_date', 'cheque_future_date', 'invalid_amount', 'not_found', 'forbidden', 'invalid_input', 'check_required', 'empty_document', 'batch_required', 'supplier_return_link_required', 'supplier_return_link_invalid', 'supplier_return_posting_unavailable', 'supplier_discount_original_required', 'supplier_discount_account_unavailable', 'supplier_discount_stock_return', 'duplicate_document', 'issued_paper_managed', 'category_not_on_lcn', 'instrument_unavailable', 'expense_category_account_required', 'account_not_postable', 'period_locked', 'year_closed', 'rule_missing', 'project_closed', 'refund_above_credit', 'refund_before_credit', 'refund_linked', 'refund_matched', 'bank_matched'];
+export const NOTHING_WRITTEN: readonly Refusal[] = ['draft_changed', 'cash_default_required', 'insufficient_cash', 'over_allocated', 'seller_cash_art_193', 'backdated_settlement', 'last_closed_turnover_ht_required', 'ras_certificate_required', 'net_settlement_mismatch', 'partner_mismatch', 'invalid_transition', 'invalid_date', 'cheque_future_date', 'invalid_amount', 'not_found', 'forbidden', 'invalid_input', 'check_required', 'empty_document', 'batch_required', 'supplier_return_link_required', 'supplier_return_link_invalid', 'supplier_return_posting_unavailable', 'supplier_discount_original_required', 'supplier_discount_account_unavailable', 'supplier_discount_stock_return', 'duplicate_document', 'issued_paper_managed', 'category_not_on_lcn', 'instrument_unavailable', 'expense_category_account_required', 'account_not_postable', 'period_locked', 'year_closed', 'rule_missing', 'project_closed', 'refund_above_credit', 'refund_before_credit', 'refund_linked', 'refund_matched', 'bank_matched'];
 
 /**
  * One money write per dialog: the event id made when the dialog opens; kept after a network failure or a
@@ -177,7 +179,7 @@ export function useMoneyWrite(shared?: MoneyEvent) {
       event.afterFailure(r);
       setRefusal(r);
       // maybe already written under this id: show the record as it now is
-      if (r === 'invalid_event' || r === 'other' || r === 'already_decided') await queryClient.invalidateQueries();
+      if (r === 'invalid_event' || r === 'other' || r === 'already_decided' || r === 'draft_changed') await queryClient.invalidateQueries();
     } finally {
       sending.current = false;
       setBusy(false);
@@ -185,7 +187,7 @@ export function useMoneyWrite(shared?: MoneyEvent) {
   }
   // the same id goes out again: say "Réessayer" (except invalid_event: reload and check first)
   const retryable = refusal !== null && !NOTHING_WRITTEN.includes(refusal) && refusal !== 'invalid_event' && refusal !== 'already_decided';
-  return { busy, refusal, run, retryable, blocked: refusal === 'invalid_event', eventId: () => event.current };
+  return { busy, refusal, run, retryable, blocked: refusal === 'invalid_event' || refusal === 'draft_changed', eventId: () => event.current };
 }
 
 /** After the write commits, only its immutable warning is read or retried. */
