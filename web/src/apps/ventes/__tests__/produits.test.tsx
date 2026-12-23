@@ -397,6 +397,17 @@ describe('Product form (V-11)', () => {
     await waitFor(() => expect(server.saves).toEqual([{ id: FIRST.id, invoicePolicy: 'delivery' }]));
   });
 
+  it('F18 (1604): on a service the policy help says it is never delivered, whatever the policy', async () => {
+    const { user } = renderAt(`/a/ventes/produits/${FIRST.id}`);
+    const policy = await screen.findByRole('combobox', { name: 'Politique de facturation' });
+    const help = "Un service ne se livre pas : il se facture dès la commande, jusqu'à la quantité commandée.";
+    expect(screen.queryByText(help)).toBeNull();
+    await user.selectOptions(screen.getByRole('combobox', { name: 'Type de produit' }), 'service');
+    await user.selectOptions(policy, 'delivery');
+    expect(screen.getByText(help)).toBeInTheDocument();
+    expect(screen.queryByText('Facturation après livraison, sur les quantités livrées, non commandées.')).toBeNull();
+  });
+
   it('without costs.view: no Coût field; without catalog.edit: read-only (the policy shown as text)', async () => {
     renderAt(`/a/ventes/produits/${FIRST.id}`, SALES);
     expect(await screen.findByRole('heading', { level: 1, name: FIRST.name })).toBeInTheDocument();

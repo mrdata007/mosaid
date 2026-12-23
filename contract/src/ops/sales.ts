@@ -240,7 +240,8 @@ export const ordersList = defineOp({ name: 'orders.list', input: OrdersQuery, ou
 
 /**
  * sales.view. One sales order (the same row and invoice status rule as orders.list) with its lines and
- * their progress: deliveredQty = on posted delivery notes (item lines; null for a service line),
+ * their progress: deliveredQty = on posted delivery notes (item lines; null for a service line: a line
+ * without an item, or, since 1604, an item of type "service", which is never delivered),
  * invoicedQty = on live invoices (drafts included) minus POSTED credit notes (0077),
  * toInvoiceQty = max(basis - invoiced, 0), basis by the item's invoicePolicy (0077): delivered for
  * 'delivery', ordered for 'order' and for a service line (app.order_line_invoicing, the same figures

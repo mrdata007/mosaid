@@ -149,6 +149,8 @@ describe('a company\'s chart', () => {
       '1596_issued_cheques_one_count.sql',
       // 1601 (customer refunds) patches 1320's app.pin_threshold: applied after it.
       '1601_customer_refunds.sql',
+      // 1604 (services are not stock) restates app._credit_rows with the lines of 1601: applied after it.
+      '1604_service_items_not_stock.sql',
       // 1607 puts its guard on 1601's customer_refunds.
       '1607_cancel_matched_guard.sql',
     ];
@@ -220,7 +222,7 @@ describe('a company\'s chart', () => {
       for (const next of holdBack) {
         copyFileSync(join(MIGRATIONS_DIR, next), join(dir, next));
       }
-      expect(await migrate(upgrade.db, dir)).toEqual(['1165', '1166', '1180', '1181', '1182', '1189', '1320', '1593', '1596', '1601', '1607']);
+      expect(await migrate(upgrade.db, dir)).toEqual(['1165', '1166', '1180', '1181', '1182', '1189', '1320', '1593', '1596', '1601', '1604', '1607']);
       expect(await historical()).toEqual(historicalBefore);
     } finally {
       await previous?.db.close();

@@ -26,6 +26,17 @@ export function snakeKeys(o: Record<string, unknown>): Record<string, unknown> {
 
 export const jsonOf = (o: Record<string, unknown>): string => JSON.stringify(snakeKeys(o));
 
+/**
+ * A document whose lines have optional keys sent only where they apply (creditLeftTtcCentimes, 1571: a posted deposit;
+ * isService, 1604: a service). An empty one is left out, so every other line answers exactly as before: a page opened
+ * before the update refuses an answer with a key it does not know.
+ */
+export function onlyWhereSet(doc: unknown, keys: readonly string[]): unknown {
+  const lines = (doc as { lines?: Record<string, unknown>[] } | null)?.lines;
+  for (const l of lines ?? []) for (const k of keys) if (l[k] === null) delete l[k];
+  return doc;
+}
+
 /** A list read with ListQuery: one row with `total`, `list` (json_agg: null when empty) and `groups`. */
 export const pageOf = (rows: Record<string, unknown>[]): never => {
   const r = rows[0] ?? {};

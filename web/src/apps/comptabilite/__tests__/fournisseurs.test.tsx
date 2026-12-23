@@ -602,6 +602,33 @@ describe('Confirmer a bill that brings items: where the stock goes (N7)', () => 
     expect(calls(billsConfirm.name)[0]!.input).toMatchObject({ billId: FORM_BILLS.selfApproved, receiveLocationId: STORE, clientEventId: expect.stringMatching(/^[0-9a-f-]{36}$/) });
   });
 
+  it('F18 (1604): services alone put nothing in stock: said, the place is still asked (a site takes their cost)', async () => {
+    const services = { ...withItems, lines: withItems.lines.map((l) => (l.itemId === null ? l : { ...l, isService: true })) };
+    const first = [1, 2, 3, 4, 5].map(() => fixture(billsGet, services as never));
+    const { user, calls } = renderAt(`/a/comptabilite/factures-fournisseurs/${FORM_BILLS.selfApproved}`, { first: [...first, fixture(locationsList, places), fixture(locationsList, places), fixture(locationsList, places)] });
+    await user.click(await screen.findByRole('button', { name: 'Confirmer' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Confirmer la facture' });
+    expect(within(dialog).getByText(/^Seuls des services sont reçus avec cette facture : rien n'entre en stock\./)).toBeInTheDocument();
+    expect(within(dialog).queryByText(/choisissez l'emplacement où ils entrent en stock/)).toBeNull();
+    await user.selectOptions(await within(dialog).findByRole('combobox', { name: 'Emplacement de réception' }), 'Chantier Villa Anfa');
+    await user.click(within(dialog).getByRole('button', { name: 'Confirmer' }));
+    await waitFor(() => expect(calls(billsConfirm.name)).toHaveLength(1));
+    expect(calls(billsConfirm.name)[0]!.input).toMatchObject({ receiveLocationId: STORE });
+  });
+
+  it("F18 (1604): a supplier's credit note on services alone asks no place", async () => {
+    const services = { ...withItems, kind: 'credit_note', lines: withItems.lines.map((l) => (l.itemId === null ? l : { ...l, isService: true })) };
+    const first = [1, 2, 3, 4, 5].map(() => fixture(billsGet, services as never));
+    const { user, calls } = renderAt(`/a/comptabilite/factures-fournisseurs/${FORM_BILLS.selfApproved}`, { first });
+    await user.click(await screen.findByRole('button', { name: 'Confirmer' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Confirmer la facture' });
+    expect(within(dialog).getByText('Cet avoir ne porte que sur des services : le stock ne change pas.')).toBeInTheDocument();
+    expect(within(dialog).queryByRole('combobox', { name: 'Emplacement de réception' })).toBeNull();
+    await user.click(within(dialog).getByRole('button', { name: 'Confirmer' }));
+    await waitFor(() => expect(calls(billsConfirm.name)).toHaveLength(1));
+    expect(calls(billsConfirm.name)[0]!.input).toMatchObject({ receiveLocationId: null });
+  });
+
   it('left on the default depot, the request is as before (receiveLocationId null)', async () => {
     const first = [1, 2, 3, 4, 5].map(() => fixture(billsGet, withItems as never));
     const { user, calls } = renderAt(`/a/comptabilite/factures-fournisseurs/${FORM_BILLS.selfApproved}`, { first: [...first, fixture(locationsList, places), fixture(locationsList, places), fixture(locationsList, places)] });
