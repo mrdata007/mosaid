@@ -41,12 +41,12 @@ async function expense(c: Co, amount = 24000): Promise<string> {
   return id;
 }
 
-/** A balanced statement of one month with these lines; answers the line ids. */
-async function lines(c: Co, rows: [day: string, label: string, amount: number][], month = '2025-03'): Promise<string[]> {
+/** A balanced statement of March 2025 with these lines; answers the line ids. */
+async function lines(c: Co, rows: [day: string, label: string, amount: number][]): Promise<string[]> {
   let balance = 90000000;
   const grid = rows.map(([day, label, amount]) => [day, label, String(amount), String((balance += amount))]);
-  const sheet = await val<string>(c.as('owner'), `SELECT app.bank_statement_grid_once($1, $2, $3::date, $4::date, 90000000, $5, $6)::text AS v`,
-    [randomUUID(), c.bank, `${month}-01`, `${month}-28`, balance, JSON.stringify(grid)]);
+  const sheet = await val<string>(c.as('owner'), `SELECT app.bank_statement_grid_once($1, $2, '2025-03-01', '2025-03-31', 90000000, $3, $4)::text AS v`,
+    [randomUUID(), c.bank, balance, JSON.stringify(grid)]);
   return (await t.asUser(c.as('owner'), (q) => q<{ id: string }>('SELECT id FROM app.bank_lines($1)', [sheet]))).map((r) => r.id);
 }
 const CONFIRM = 'SELECT app.bank_confirm_once($1, $2, $3)::text AS v';
@@ -182,8 +182,11 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('one person matches while anothe
   let c1: Db;
   let c2: Db;
   let pid2: number;
+  let sheet: string[];
+  const ROUNDS = 6;
   beforeAll(async () => {
     c = await company();
+    sheet = await lines(c, Array.from({ length: 2 * (ROUNDS + 2) }, (_, i) => [`2025-03-${10 + i}`, `PRLV ${i}`, -24000]));
     c1 = await openPg(t.url as string);
     c2 = await openPg(t.url as string);
     pid2 = Number((await c2.query<{ p: number }>('SELECT pg_backend_pid() AS p'))[0]!.p);
@@ -220,12 +223,10 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('one person matches while anothe
     expense: { make: () => expense(c), late: 'not_found',
       cancel: (x: Db, id: string) => x.query(`SELECT app.cancel_expense_once($1, $2, 'Doublon')`, [randomUUID(), id]) },
   };
-  let month = 0;
   it.each(['payment', 'expense'] as const)('%s: whoever is second waits, then is refused; a free race never ends in both, nor in a deadlock', async (kind) => {
     const { make, late, cancel } = kinds[kind];
-    const ROUNDS = 6;
-    const sheet = await lines(c, Array.from({ length: ROUNDS + 2 }, (_, i) => [`2025-0${3 + month}-1${i}`, `PRLV ${kind} ${i}`, -24000]), `2025-0${3 + month++}`);
-    const confirm = (x: Db, i: number, id: string) => x.query(CONFIRM, [randomUUID(), sheet[i], item(kind, id, 24000)]);
+    const own = sheet.splice(0, ROUNDS + 2);
+    const confirm = (x: Db, i: number, id: string) => x.query(CONFIRM, [randomUUID(), own[i], item(kind, id, 24000)]);
 
     const one = await make();
     expect(await inOrder((x) => confirm(x, 0, one), (x) => cancel(x, one))).toBe('bank_matched');
