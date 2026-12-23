@@ -2,7 +2,8 @@
 // number" events and the delivery statuses. Pure: no database, no log. Nothing here is trusted beyond its shape: a type
 // we do not know becomes one line without content ('other'), never an error (a refused payload would come back for days).
 // A sender may come without a phone number: only his WhatsApp user ID (from_user_id) is always there.
-import { extractVerificationCode, hideLinkCodes, isLinkCodeMessage, maskLinkCodes, normalizeWaPhoneE164, normalizeWaUserId, timingSafeEqualStrings } from './wa-text.js';
+import { isPotentialVerifyCodeText } from './sales-bot.js';
+import { extractVerificationCode, hideLinkCodes, isLinkCodeMessage, normalizeWaPhoneE164, normalizeWaUserId, timingSafeEqualStrings } from './wa-text.js';
 
 export type InboxKind = 'text' | 'button' | 'image' | 'document' | 'audio' | 'video' | 'sticker' | 'location' | 'contacts' | 'reaction' | 'other';
 
@@ -212,11 +213,10 @@ export function parseInbox(payload: unknown, expectedPhoneNumberId?: string): Pa
         const content = contentOf(m);
         if (content.kind === 'text' && content.body !== null && isLinkCodeMessage(content.body)) continue;
         if (content.body !== null && content.kind !== 'reaction') {
-          const { text, masked } = maskLinkCodes(content.body);
-          if (masked || extractVerificationCode(content.botInput) !== null) {
-            content.body = text;
-            content.botInput = null;
-          }
+          // the bot stays silent on what may be a code, by its own rule; what is stored loses a real code only
+          const text = hideLinkCodes(content.body);
+          if (text !== content.body || isPotentialVerifyCodeText(content.body) || extractVerificationCode(content.botInput) !== null) content.botInput = null;
+          content.body = text;
         }
         out.events.push({
           type: 'message',

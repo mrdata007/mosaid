@@ -207,15 +207,16 @@ describe('receiving', () => {
     await app.close();
   });
 
-  it('a link code is never stored, right or mistyped; a sentence around it is kept, the code hidden', async () => {
+  it('a link code is never stored; the words around it are kept, the code hidden; the bot says nothing', async () => {
     const { post, provider, app } = await make({ bot: true });
     const from = phone();
-    expect(await post(hook([{ from, ...text('MOSAID-1A2B3C4D') }, { from, ...text('Code : mosaid-1a2b3c4d') }]))).toBe(200);
+    expect(await post(hook([{ from, ...text('MOSAID-1A2B3C4D') }, { from, ...text(' *mosaid-1a2b3c4d* ') }]))).toBe(200);
     expect(await rows(from)).toEqual([]);
-    await post(hook([{ from, ...text('Bonjour, je vous envoie mon code MOSAID-1A2B3C4D pour le téléphone') }, { from, ...text('mosaid 1a2b3c') }]));
+    await post(hook([{ from, ...text('Bonjour, je vous envoie mon code MOSAID-1A2B3C4D pour le téléphone') }, { from, ...text('MOSAID-1A2B3C4D rappelez moi') }, { from, ...text('mosaid 1a2b3c') }]));
     const bodies = (await rows(from)).map((r) => r.body);
     expect(bodies[0]).toBe('Bonjour, je vous envoie mon code MOSAID-•••• pour le téléphone');
-    expect(JSON.stringify(bodies)).not.toMatch(/1a2b3c/i);
+    expect(bodies.slice(1)).toEqual(['MOSAID-•••• rappelez moi', 'mosaid 1a2b3c']);
+    expect(JSON.stringify(bodies)).not.toMatch(/1a2b3c4d/i);
     expect(provider.sentTexts.length + provider.sentInteractives.length).toBe(0);
     await app.close();
   });
@@ -296,6 +297,30 @@ describe('receiving', () => {
     }
     expect(one('Bonjour', 'Ali MOSAID-1A2B3C4D').profileName).toBe('Ali MOSAID-••••');
     for (const s of ['Mosaid pour nous', 'Mosaid : facturation, devis', 'Mosaid\u2014 bonne idée', 'Mosaid: 2026', 'mosaid.ma']) expect(one(s, s)).toMatchObject({ body: s, profileName: s, botInput: s });
+  });
+
+  it.each([
+    'mosaid 0600000001 rappelez moi', 'mosaid 150000 dh par an ?', 'bghit mosaid daba', 'Mosaid-Maroc', 'mosaid-basic', 'Mosaid café Casablanca', 'Mosaid ١٥٠٠٠٠ درهم',
+    'Mosaid 06 00 00 00 01', 'mosaid +212600000001', 'mosaid 20261223', 'Mosaid 23/12/2026 à 10h', 'mosaid 12345678', 'Mosaid: 15000000 DH HT', 'mosaid 2026-12-23', 'Mosaid 1500,00 dh',
+    'MOSAID-0600000001', 'mosaid-pro ou mosaid-marches ?', 'Mosaid décembre', 'mosaid facade', 'Mosaid effaceed', 'mosaid demande de devis', 'MOSAID SARL AU', 'Mosaid 2 utilisateurs, 3 dépôts', 'mosaid_erp', 'mosaid1500',
+    'chhal taman dyal mosaid', 'mosaid wach kayn chi demo', 'Mosaid 3afak 3ayet liya', 'mosaid bch7al f 3am', 'salam mosaid bghit nsewel 3la facture',
+    'السلام عليكم، بغيت نعرف ثمن Mosaid', 'Mosaid شحال فالعام؟', 'mosaid 0600000001 عيطو ليا', 'واش Mosaid كيخدم مع المقاولات', 'Mosaid 23/12/2026 موعد', 'ثمن mosaid-pro 15000 درهم',
+  ])('kept word for word: %s', async (s) => {
+    const p = parseInbox(JSON.parse(hook([{ from: '212600000001', ...text(s) }, { from: '212600000001', type: 'image', image: { id: 'm', caption: s } }], { name: s }))).events;
+    expect(p).toMatchObject([{ body: s, profileName: s }, { body: s }]);
+  });
+
+  it('the exact code is hidden wherever it stands, whatever its characters; written another way, when digits and letters mix', () => {
+    const body = (s: string) => (parseInbox(JSON.parse(hook([{ from: '212600000001', ...text(s) }]))).events[0] as { body: string; botInput: string | null } | undefined) ?? null;
+    for (const code of ['1A2B3C4D', '12345678', 'abcdefab']) {
+      expect(body(`MOSAID-${code}`)).toBeNull();
+      for (const [a, b] of [['voici ', ' merci'], ['رمزي ', ' شكرا'], ['(', ') ok'], ['', 'é'], ['', 'شكرا'], ['a', '.']] as const) {
+        expect(body(`${a}mosaid-${code}${b}`), a + code + b).toMatchObject({ body: `${a}mosaid-••••${b}`, botInput: null });
+      }
+    }
+    expect(body('MOSAID-1A2B3C4D et MOSAID-12345678 ici')!.body).toBe('MOSAID-•••• et MOSAID-•••• ici');
+    expect(body('mosaid 1a2b3c4d')!.body).toBe('mosaid ••••');
+    expect(body('mosaid 1a2b3c4dx')!.body).toBe('mosaid 1a2b3c4dx');
   });
 
   it('alerts say who kind of person writes, link to the conversation, and stop at 150 a day', async () => {
