@@ -4,7 +4,7 @@
 // check_required, pin_required); the rest of invoicing (lists, delivery notes) is S2.
 import { z } from 'zod';
 import { defineOp } from '../op.js';
-import { Decimal, GroupKey, Id, IdAnswer, InvoicePolicy, listPage, listQuery, Ok, Qty, Timestamp } from './common.js';
+import { Decimal, GroupKey, Id, IdAnswer, InvoicePolicy, listPage, listQuery, Expected, Ok, Qty, Revised, SavedDraft, Timestamp, WithRevision } from './common.js';
 
 export const IsoDate = z.iso.date();
 export const SalesPriceSource = z.enum(['manual', 'catalog', 'rule']);
@@ -142,8 +142,9 @@ export const QuoteLine = z.strictObject({
 /** sales.view. One quote with its lines; null when it does not exist (or another company's). */
 export const quotesGet = defineOp({
   name: 'quotes.get',
-  input: z.strictObject({ quoteId: Id, withConfirmRevision: z.literal(true).optional() }),
+  input: z.strictObject({ quoteId: Id, withConfirmRevision: z.literal(true).optional(), ...WithRevision }),
   output: QuoteRow.extend({
+    ...Revised,
     confirmRevision: z.string().regex(/^[a-f0-9]{64}$/).optional(),
     pricesIncludeVat: z.boolean(),
     projectId: Id.nullable(),
@@ -175,17 +176,17 @@ export const quotesCreate = defineOp({
   output: IdAnswer,
 });
 
-/** sales.manage. Omit lines for a header-only edit. */
+/** sales.manage. Omit lines for a header-only edit. clientEventId (1608, optional): a repeat is answered, not done twice. */
 export const quotesUpdate = defineOp({
   name: 'quotes.update',
-  input: z.strictObject({ quoteId: Id, lines: z.array(QuoteLineEdit).min(1).max(200).optional(), validUntil: IsoDate.nullable().default(null) }),
-  output: Ok,
+  input: z.strictObject({ quoteId: Id, lines: z.array(QuoteLineEdit).min(1).max(200).optional(), validUntil: IsoDate.nullable().default(null), clientEventId: Id.optional(), ...Expected }),
+  output: SavedDraft,
 });
 
 /** sales.manage. draft -> sent: dated today, numbered by the database. */
 export const quotesSend = defineOp({
   name: 'quotes.send',
-  input: z.strictObject({ quoteId: Id }),
+  input: z.strictObject({ quoteId: Id, ...Expected }),
   output: z.strictObject({ number: z.number().int() }),
 });
 
@@ -371,7 +372,7 @@ export const invoicesCreateDeposit = defineOp({
  * made from delivery notes: 409 document_linked). Lines naming an order line may not take that line
  * above what is left to invoice (orders.get toInvoiceQty, this draft's own lines counted once):
  * 400 over_invoiced, nothing changed. A changed text (description, rate, terms) needs a new Checker
- * approval (invoices.request_check). Not replay-guarded: sending the same content twice is harmless.
+ * approval (invoices.request_check). clientEventId (1608, optional): a repeat is answered, not done twice.
  */
 export const SalesVatExemptionArticle = z.enum(['91', '92', '94']);
 const salesVatProof = { lineId: Id, reference: z.string().trim().min(1).max(300) };
@@ -389,8 +390,10 @@ export const invoicesUpdate = defineOp({
     paymentTermsText: z.string().trim().min(1).max(300).nullable().optional(),
     vatExemptions: SalesVatExemptions.optional(),
     lines: z.array(SalesLineInput.extend({ salesOrderLineId: Id.optional() })).min(1).max(200).optional(),
+    clientEventId: Id.optional(),
+    ...Expected,
   }),
-  output: Ok,
+  output: SavedDraft,
 });
 
 /** sales.manage. Sends the draft's text to the Checker (needed before a customer's first invoice). */
@@ -453,6 +456,7 @@ export const invoicesPost = defineOp({
     invoiceId: Id,
     deliverLocationId: Id.nullable().default(null),
     vatExemptions: SalesVatExemptions.optional(),
+    ...Expected,
   }),
   output: z.strictObject({ number: z.number().int() }),
 });
@@ -461,11 +465,12 @@ export const invoicesPost = defineOp({
  * sales.manage. Confirmer: draft OR sent -> accepted + sales order in one transaction (a draft is
  * numbered and dated today exactly as quotes.send, then accepted; a failure leaves it a draft).
  * Errors: those of quotes.send / quotes.accept (already_decided on a decided or cancelled quote).
+ * expectedRevision alone (1608, the screen): changed since -> draft_changed. With a clientEventId (1541, Mosaid IA): value_changed.
  */
 export const quotesConfirm = defineOp({
   name: 'quotes.confirm',
-  input: z.strictObject({ quoteId: Id, clientEventId: Id.optional(), expectedRevision: z.string().regex(/^[a-f0-9]{64}$/).optional() })
-    .refine(i => (i.clientEventId === undefined) === (i.expectedRevision === undefined)),
+  input: z.strictObject({ quoteId: Id, clientEventId: Id.optional(), ...Expected })
+    .refine(i => i.clientEventId === undefined || i.expectedRevision !== undefined),
   output: z.strictObject({ orderId: Id }),
 });
 

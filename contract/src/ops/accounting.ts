@@ -4,7 +4,7 @@
 // and credit notes are invoices.list / invoices.get (invoicing.ts, filters 'invoices' / 'credit_notes').
 import { z } from 'zod';
 import { defineOp } from '../op.js';
-import { GroupKey, Id, IdAnswer, listPage, listQuery, PhotoPath, Timestamp } from './common.js';
+import { GroupKey, Id, IdAnswer, listPage, listQuery, PhotoPath, Revised, Timestamp, WithRevision } from './common.js';
 import { DocumentPayment, PaymentState } from './invoicing.js';
 import { InstrumentFollowUp, InstrumentRejectionReasonCode } from './portfolio.js';
 import { IsoDate } from './sales.js';
@@ -125,8 +125,9 @@ export const billsList = defineOp({ name: 'bills.list', input: BillsQuery, outpu
 /** purchases.view. One vendor bill with its lines; null if not visible. */
 export const billsGet = defineOp({
   name: 'bills.get',
-  input: z.strictObject({ billId: Id }),
+  input: z.strictObject({ billId: Id, ...WithRevision }),
   output: BillRow.extend({
+    ...Revised,
     /** Only when the caller can open the inbox document. */
     inboxItemId: Id.nullable().optional(),
     fiscalOperation: z.enum(['GOODS','EQUIPMENT_WORKS','LISTED_SERVICE']).optional(),

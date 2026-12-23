@@ -93,7 +93,7 @@ export function registerSalesSendRoutes(app: FastifyInstance, deps: SalesSendRou
     if (!token) return reply.code(401).send({ code: 'no_session' });
     const parsed = SalesSendInput.safeParse(req.body ?? {});
     if (!parsed.success) return reply.code(400).send({ code: 'invalid_input' });
-    const { kind, id, to, language, message, saveToCustomer } = parsed.data;
+    const { kind, id, to, language, message, saveToCustomer, expectedRevision } = parsed.data;
 
     // nothing configured to send with: before any row or any change
     if (!deps.mailer.live) throw new ApiError(503, 'mail_unavailable');
@@ -113,7 +113,7 @@ export function registerSalesSendRoutes(app: FastifyInstance, deps: SalesSendRou
       if (header.customerId !== claimed.customerId || header.status !== claimed.status) throw new ApiError(409, 'invalid_transition');
       // a draft quote is marked sent first (numbered and dated by the database): the PDF is the sent one, never "BROUILLON"
       if (kind === 'quote' && header.status === 'draft') {
-        await runOp(exec, ops.quoteSend, token, { quoteId: id });
+        await runOp(exec, ops.quoteSend, token, { quoteId: id, expectedRevision });
         markedSent = true;
         header = await headerOf(token, kind, id);
         if (!header) throw new ApiError(404, 'not_found');

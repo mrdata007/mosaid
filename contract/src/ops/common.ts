@@ -4,6 +4,18 @@ import { z } from 'zod';
 export const Id = z.uuid();
 export const IdAnswer = z.strictObject({ id: z.uuid() });
 export const Ok = z.strictObject({ ok: z.literal(true) });
+/**
+ * 1608: the content of a draft as one opaque value. A *.get answers it (`revision`) only when asked with
+ * `withRevision: true`: a page opened before the update refuses an answer with a key it does not know. The save, and
+ * the button that sends / confirms / posts, give it back as `expectedRevision`: the draft changed since -> 409
+ * draft_changed, nothing written. Left out (an older page, Mosaid IA, the connector, an import) = not checked. A save
+ * asked with it answers the new one; without `revision` when the answer is a repeat (same clientEventId).
+ */
+export const Revision = z.string().regex(/^[a-f0-9]{64}$/);
+export const WithRevision = { withRevision: z.literal(true).optional() };
+export const Revised = { revision: Revision.optional() };
+export const Expected = { expectedRevision: Revision.optional() };
+export const SavedDraft = Ok.extend(Revised);
 /** A decimal quantity as the database prints it (e.g. "12.500"): never a float on the way out. */
 export const Decimal = z.string().regex(/^-?[0-9]+(\.[0-9]+)?$/);
 /** ISO 8601 timestamp. */

@@ -128,6 +128,8 @@ export const DB_CODES = [
   'ai_disabled',
   // 0054: stock.revalue when the value changed since the user saw it.
   'value_changed',
+  // 1608 (409): someone saved this draft since the person opened it: nothing was written.
+  'draft_changed',
   'already_decided',
   'already_verified',
   'already_reversed',

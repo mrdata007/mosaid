@@ -17,7 +17,7 @@ import {
   repScopesSet,
 } from '@erp/contract';
 import { registerOp } from '../op-registry.js';
-import { idOf, jsonOf, ok, snakeKeys, str } from '../rows.js';
+import { idOf, jsonOf, ok, snakeKeys, str, withRevision } from '../rows.js';
 
 const col = (rows: Record<string, unknown>[], name: string): unknown => rows[0]?.[name] ?? null;
 const arr = (v: unknown): unknown[] => (Array.isArray(v) ? v : []);
@@ -96,10 +96,10 @@ export const REPS_ENTRIES = [
     map: (rows) => arr(col(rows, 'list')) as never,
   }),
   registerOp(repQuoteGet, {
-    sql: `SELECT app.rep_quote($1) AS quote`,
-    params: (i) => [i.quoteId],
+    sql: `SELECT app.rep_quote($1) AS quote, CASE WHEN $2::boolean THEN app.draft_revision('rep_quote', $1) END AS revision`,
+    params: (i) => [i.quoteId, i.withRevision ?? false],
     guard: { permission: 'sales.own' },
-    map: (rows) => col(rows, 'quote') as never,
+    map: (rows) => withRevision(col(rows, 'quote'), rows) as never,
   }),
   registerOp(repQuoteCreate, {
     sql: `SELECT app.rep_create_quote_once($1, $2, $3::jsonb, $4::timestamptz)::text AS id`,
@@ -108,10 +108,11 @@ export const REPS_ENTRIES = [
     map: idOf,
   }),
   registerOp(repQuoteUpdate, {
-    sql: `SELECT app.rep_update_quote_once($1, $2, $3::jsonb, $4::timestamptz)::text AS id`,
-    params: (i) => [i.clientEventId, i.quoteId, linesJson(i.lines), i.deviceAt],
+    // 1608: the office may have changed the rep's draft meanwhile: refused (draft_changed), never overwritten
+    sql: `SELECT app.save_rep_quote_draft($1, $2, $3::jsonb, $4::timestamptz, $5::text) AS revision, $2::uuid::text AS id`,
+    params: (i) => [i.clientEventId, i.quoteId, linesJson(i.lines), i.deviceAt, i.expectedRevision ?? null],
     guard: { permission: 'sales.own' },
-    map: idOf,
+    map: (rows) => withRevision(idOf(rows), rows),
   }),
   registerOp(repQuoteSubmit, {
     sql: `SELECT app.rep_submit_quote_once($1, $2, $3::timestamptz)::text AS id`,
