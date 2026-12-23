@@ -20,8 +20,12 @@ import type { Invoice } from './factures.form';
 
 type Line = Invoice['lines'][number];
 
-/** The lines Confirmer cannot post without a delivery: an item, and neither an order line nor a delivery note line (0773). Pure. */
-export const undeliveredLines = (rec: { lines: readonly Line[] }): Line[] => rec.lines.filter((l) => l.itemId !== null && l.salesOrderLineId === null && l.deliveryNoteLineId === null);
+/**
+ * The lines Confirmer cannot post without a delivery: an item, and neither an order line nor a delivery note line (0773).
+ * 1604: a service is never delivered. Pure.
+ */
+export const undeliveredLines = (rec: { lines: readonly Line[] }): Line[] =>
+  rec.lines.filter((l) => l.itemId !== null && !l.isService && l.salesOrderLineId === null && l.deliveryNoteLineId === null);
 
 /** ErrorDialog.detail of delivery_required: the lines, by name and quantity. */
 export function UndeliveredDetail({ rec }: { rec: Invoice }) {
