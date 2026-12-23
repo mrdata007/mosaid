@@ -48,6 +48,11 @@ describe('delivery plan (pure)', () => {
     expect(canDeliver(demoOrder('invoiced'))).toBe(false);
     expect(canDeliver(demoOrder('cancelled'))).toBe(false);
     expect(canDeliver({ ...open, lines: [{ ...l1!, itemId: null, deliveredQty: null, deliveredLineQty: null }] })).toBe(false);
+    // F18 (1604): a service product (an item with no delivered quantity) is not asked, and does not keep the order to deliver
+    const service = { ...l2!, invoicePolicy: null, deliveredQty: null, deliveredLineQty: null, availableLineQty: null };
+    expect(canDeliver({ ...open, lines: [service] })).toBe(false);
+    expect(deliverableLines({ ...open, lines: [l1!, service] }).map((l) => l.orderLineId)).toEqual([l1!.orderLineId]);
+    expect(canDeliver({ ...open, lines: [{ ...l1!, deliveredLineQty: l1!.qty }, service] })).toBe(false);
     // half delivered: the rest
     expect(deliverableLines({ ...open, lines: [{ ...l2!, deliveredLineQty: '3.000' }] })[0]!.remaining).toBe(5);
     // F1: deliver 3 of 3, then credit 1 with return (or bon de retour 1) -> net delivered 2, returned 1 -> 0 left to deliver

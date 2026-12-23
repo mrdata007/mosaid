@@ -219,6 +219,8 @@ export interface DeliveryLine {
   unitId: string;
   /** GW5: taken back by posted bons de retour (the server's figure). */
   returned: string;
+  /** 1604: listed on the note only: no store has to hold it. */
+  isService?: boolean | undefined;
 }
 export interface DeliveryDraft {
   locationId: string;
@@ -227,25 +229,22 @@ export interface DeliveryDraft {
 type DF = FieldDef<DeliveryDraft, Delivery>;
 const ro = () => true;
 
+/** The lines the store has to hold: not the services a note may list (1604). */
+const goodsOf = <L extends { isService?: boolean | undefined }>(lines: readonly L[]): L[] => lines.filter((l) => !l.isService);
+
 function useDeliveryLocationOptions(d: DeliveryDraft): Option[] {
   const all = useLocationOptions();
-  const stores = useDeliveryStores(
-    d.lines.map((l) => l.itemId),
-    d.locationId || null,
-  );
+  const stores = useDeliveryStores(goodsOf(d.lines).map((l) => l.itemId), d.locationId || null);
   return stores.options.length > 0 ? stores.options : all;
 }
 
 function useDeliveryLocationHint(d: DeliveryDraft, r: Delivery | null): string | null {
-  const stores = useDeliveryStores(
-    r?.status === 'draft' ? d.lines.map((l) => l.itemId) : [],
-    d.locationId || null,
-  );
+  const stores = useDeliveryStores(r?.status === 'draft' ? goodsOf(d.lines).map((l) => l.itemId) : [], d.locationId || null);
   if (!r || r.status !== 'draft') return null;
   return deliveryStoreHintText(
     stores.byLocation,
     d.locationId || r.locationId,
-    r.lines.map((l) => ({ itemId: l.itemId, qtyBase: Number(l.qtyBase ?? l.qty) })),
+    goodsOf(r.lines).map((l) => ({ itemId: l.itemId, qtyBase: Number(l.qtyBase ?? l.qty) })),
   );
 }
 
@@ -339,7 +338,7 @@ export const LIVRAISON_FORM: FormDef<Delivery, DeliveryDraft, DeliveryLine> = {
   // the lines as the database has them (read only); location is editable while draft (0745, W3-D)
   toDraft: (r) => ({
     locationId: r?.locationId ?? '',
-    lines: (r?.lines ?? []).map((l) => ({ key: `${r!.id}-${l.position}`, itemId: l.itemId, description: l.description, qty: qtyInput(l.qty), unitId: l.unitId, returned: qtyInput(l.returnedQty) })),
+    lines: (r?.lines ?? []).map((l) => ({ key: `${r!.id}-${l.position}`, itemId: l.itemId, description: l.description, qty: qtyInput(l.qty), unitId: l.unitId, returned: qtyInput(l.returnedQty), isService: l.isService })),
   }),
   validate(d, r) {
     const errors: Record<string, 'required'> = {};
@@ -405,6 +404,8 @@ export const LIVRAISON_FORM: FormDef<Delivery, DeliveryDraft, DeliveryLine> = {
     set: (d, lines) => ({ ...d, lines }),
     key: (l) => l.key,
     newLine: () => ({ key: '', itemId: '', description: '', qty: '', unitId: '', returned: '' }),
+    // F19: the note's lines are the database's: `save` only sends the store, so no trash and no add link
+    fixed: true,
     stubLinks: [],
     // camera scan (Ali 2026-12-03): a picking check on this phone (the note's lines are read only: nothing is saved)
     extra: DeliveryPicking,

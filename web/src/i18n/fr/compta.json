@@ -805,6 +805,8 @@
     "confirmStore": {
       "title": "Confirmer la facture",
       "body": "Cette facture comporte des articles : choisissez l'emplacement où ils entrent en stock. Le stock n'est mis à jour qu'à la confirmation.",
+      "bodyServices": "Seuls des services sont reçus avec cette facture : rien n'entre en stock. Pour un chantier, choisissez son emplacement : le coût va au chantier.",
+      "creditServices": "Cet avoir ne porte que sur des services : le stock ne change pas.",
       "store": "Emplacement de réception",
       "storesFailed": "La liste des emplacements n'a pas pu être chargée : seul l'entrepôt par défaut est proposé.",
       "changed": "Cette facture a été modifiée entre-temps (déjà confirmée ou refusée) : fermez et rechargez la page.",

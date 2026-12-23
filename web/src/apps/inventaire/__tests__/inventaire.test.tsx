@@ -1262,6 +1262,47 @@ describe('W3-D: multi-store BL, multi-line transfers, per-store stock, reorder o
     expect(screen.queryByRole('combobox', { name: "Emplacement d'origine" })).toBeNull();
   });
 
+  it('F18 (1604): a service on a draft BL is not said missing from the store; the goods still are', async () => {
+    const draft = demoDeliveries().find((n) => n.id === INV_DELIVERIES.draft)!;
+    const [goods, service] = draft.lines;
+    const stock = (qtyBase: string) => fixture(stockByLocation, [{ itemId: goods!.itemId, locationId: locId(1), locationName: 'Dépôt principal', locationKind: 'warehouse' as const, isDefault: true, active: true, qtyBase, valueCentimes: null, unitCostCentimes: null }]);
+    const note = { ...draft, lines: [goods!, { ...service!, isService: true }] };
+    renderAt(`/a/inventaire/livraisons/${INV_DELIVERIES.draft}`, { overrides: [fixture(deliveriesGet, note), stock(goods!.qty)] });
+    expect(await screen.findByText('Stock disponible dans cet emplacement.')).toBeInTheDocument();
+    cleanup();
+    renderAt(`/a/inventaire/livraisons/${INV_DELIVERIES.draft}`, { overrides: [fixture(deliveriesGet, note), stock('1.000')] });
+    expect(await screen.findByText('Stock insuffisant dans cet emplacement pour 1 article.')).toBeInTheDocument();
+  });
+
+  it('F19: a draft BL never offers to add or remove a line (its save only sends the store); saving the store works', async () => {
+    const { user, calls } = renderAt(`/a/inventaire/livraisons/${INV_DELIVERIES.draft}`);
+    const store = await screen.findByRole('combobox', { name: "Emplacement d'origine" });
+    expect(store).toBeEnabled();
+    const lines = await screen.findByRole('region', { name: 'Lignes du document' });
+    expect(within(lines).getAllByRole('row').length).toBeGreaterThan(1);
+    const lineButtons = () => screen.queryAllByRole('button', { name: /^(Supprimer la ligne|Ajouter un produit)/ }).map((b) => b.getAttribute('aria-label') ?? b.textContent);
+    expect(lineButtons()).toEqual([]);
+    await user.selectOptions(store, locId(2));
+    expect(lineButtons()).toEqual([]);
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls(deliveriesSetLocation.name)).toHaveLength(1));
+  });
+
+  it('F19: no inventory form offers to add or remove lines when none of their cells can be typed in', async () => {
+    // Such a form cannot save its lines: the trash and the add link would say "Enregistré" and change nothing.
+    const forms = new Map<string, unknown>();
+    const typed: string[] = [];
+    for (const { form } of Object.values((await INVENTAIRE.loadScreens?.()) ?? {})) {
+      if (!form?.lines) continue;
+      if (form.lines.columns.some((c: { set?: unknown }) => c.set)) typed.push(form.key);
+      else forms.set(form.key, form.lines.fixed ?? false);
+    }
+    expect([...forms].filter(([, fixed]) => fixed !== true)).toEqual([]);
+    expect([...forms.keys()]).toContain('inventaire.delivery.form');
+    // the inventory forms that do save typed lines keep their add link
+    expect(typed).toEqual(expect.arrayContaining(['inventaire.receipt.form', 'inventaire.transfer.form']));
+  });
+
   it('2. multi-line transfers: validateBatchTransfer & saveBatchTransfer (1 line -> stock.transfer, 20 lines -> stock.transfer_batch, replay-safe)', async () => {
     const empty = batchTransferDraft(null, () => 'seed-batch-v');
     expect(validateBatchTransfer(empty)).toEqual({ from: 'required', to: 'required', lines: 'noLines' });

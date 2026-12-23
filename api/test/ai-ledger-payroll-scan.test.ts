@@ -41,8 +41,8 @@ const REVIEWED: Record<string, [reason: string, sha256: string]> = {
   // an AI caller of a company that has any occasional or payroll settlement events. Re-reviewed.
   'app._ledger_checks_treasury': ['bank, cash and cheque rule accounts against payments + uncashed category cheques (51419/4415 filtered by _ledger_ai_hidden_entries); bank_vs_typed* hidden from AI when occasional or payroll settlements exist',
     '2110388f1ce5ad9c37b8910a026ff0f26815c61600657eaa9285b69fc8beeca2'],
-  'app._ledger_checks_stock': ['stock rule accounts against the stock value',
-    '06c36a75f68baf3726905a24ba96433cbfec4cfc6b3a32b443c06d1d5e19ac37'],
+  'app._ledger_checks_stock': ['stock rule accounts against the stock value (re-reviewed 1604: the information row "received, not billed" takes a received service from its receipt line, reading receipts and receipt_lines, at the cost basis of the receipt day (app._cost_basis_at: cost_basis_switches and companies.cost_basis); no new ledger read, no pay table)',
+    'ff716e5f945a8d135a8f2650aa1b7c0be98edd1b7b6d3b50984ef1cbbe39495f'],
   'app._ledger_checks_periods': ['current-company journal and fiscal-year counts. Only human ledger checks compare restored series floors with posted numbers. No amounts are read',
     'e33dedc32e90cf1d4a818d5d76dc5795fbaee572071d1e83f3e5ef375044ec07'],
   'app._ledger_checks_vat': ['VAT accounts against the VAT documents',
