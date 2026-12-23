@@ -54,6 +54,8 @@ const KNOWN: ReadonlySet<string> = new Set<AdminFailureCode>([
   'pin_locked',
   'bad_pin',
   'weak_pin',
+  // 1612 (WhatsApp inbox)
+  'window_closed',
 ]);
 
 export class AdminFailure extends Error {
@@ -104,6 +106,8 @@ export interface AdminApi {
   writeText(path: string, body: Record<string, unknown>, opts: WriteOptions): Promise<string>;
   /** A POST whose answer is a file (a RISMA invoice, PDF): the bytes; a refusal is still `{ code }`. */
   postBlob(path: string, body?: Record<string, unknown>): Promise<Blob>;
+  /** A GET whose answer is a file (a photo, a voice note of the WhatsApp inbox): the bytes with the server's type. */
+  getBlob(path: string): Promise<Blob>;
 }
 
 /** Paths whose no_session is an answer, not a lost session (the login form, the first session check). */
@@ -116,7 +120,7 @@ export function createAdminApi(hooks: AdminApiHooks, opts: AdminApiOptions = {})
   async function request<T>(method: 'GET' | 'POST', path: string, body?: unknown, asText = false, asBlob = false): Promise<T> {
     const headers: Record<string, string> = {
       'X-Mosaid-Admin': '1',
-      Accept: asBlob ? 'application/pdf, application/json' : asText ? 'text/csv, application/json' : 'application/json',
+      Accept: asBlob ? (method === 'GET' ? '*/*' : 'application/pdf, application/json') : asText ? 'text/csv, application/json' : 'application/json',
     };
     if (body !== undefined) headers['Content-Type'] = 'application/json';
     let res: Response;
@@ -172,6 +176,9 @@ export function createAdminApi(hooks: AdminApiHooks, opts: AdminApiOptions = {})
     postBlob(path: string, body?: Record<string, unknown>) {
       return request<Blob>('POST', path, body ?? {}, false, true);
     },
+    getBlob(path: string) {
+      return request<Blob>('GET', path, undefined, false, true);
+    },
   };
 }
 
@@ -211,6 +218,7 @@ export function adminErrorKey(e: unknown):
   | 'error.pin_locked'
   | 'error.bad_pin'
   | 'error.weak_pin'
+  | 'error.window_closed'
   | 'error.generic' {
   if (!(e instanceof AdminFailure)) return 'error.generic';
   switch (e.code) {
@@ -252,6 +260,8 @@ export function adminErrorKey(e: unknown):
     case 'pin_locked':
     case 'bad_pin':
     case 'weak_pin':
+    // 1612 (WhatsApp inbox)
+    case 'window_closed':
       return `error.${e.code}`;
     default:
       return 'error.generic';

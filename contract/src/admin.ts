@@ -67,6 +67,8 @@ export const ADMIN_CODES = [
   // 1518 review B: the old monthly formula never gets a new period
   'monthly_closed',
   'too_large',
+  // 1612: WhatsApp takes an answer only within 24 h of the contact's last message
+  'window_closed',
 ] as const;
 export type AdminCode = (typeof ADMIN_CODES)[number];
 

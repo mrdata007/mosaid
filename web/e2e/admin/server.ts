@@ -5,7 +5,7 @@
 // http://localhost origin (allowed on loopback outside production), so the guard, the __Host- cookie and the
 // Origin / Host / X-Mosaid-Admin checks run exactly as in production. Invented data only; nothing is kept.
 // Run with api's tsx: node ../api/node_modules/tsx/dist/cli.mjs e2e/admin/server.ts
-import { randomBytes } from 'node:crypto';
+import { createHmac, randomBytes } from 'node:crypto';
 import { createServer } from 'node:http';
 import { mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -21,6 +21,7 @@ import { createStaff } from '../../../api/src/cli/staff.js';
 import { singleConnectionPool } from '../../../api/src/db.js';
 import { parseMasterKey } from '../../../api/src/files/crypto.js';
 import { buildServer } from '../../../api/src/server.js';
+import { FakeWhatsAppProvider, WhatsAppProviderError, type SendTextRequest } from '../../../api/src/whatsapp/provider.js';
 import { seedCompany } from '../../../db/src/seed.js';
 import { createTestDb } from '../../../db/src/testing.js';
 
@@ -95,6 +96,39 @@ const codes = {
   wall: await adminEnrolment(t.db, { companyId: wallCo.companyId, userId: wallCo.userIds.owner, isShop: false, label: 'e2e admin wall' }),
 };
 
+// WhatsApp (scenario 10): the webhook is on, signed with a throw-away secret; the provider is the fake one, so nothing
+// ever leaves this PC. next = how the next answer of the team ends.
+const waSecret = randomBytes(32).toString('hex');
+const WA_NUMBER_ID = '123456789012345';
+class E2eWhatsApp extends FakeWhatsAppProvider {
+  next: 'ok' | 'refused' | 'cut' = 'ok';
+  override async sendText(req: SendTextRequest, signal: AbortSignal) {
+    const how = this.next;
+    this.next = 'ok';
+    if (how === 'refused') throw new WhatsAppProviderError('upstream_error', 400, '131026');
+    if (how === 'cut') throw new WhatsAppProviderError('upstream_error');
+    return super.sendText(req, signal);
+  }
+}
+const whatsapp = new E2eWhatsApp();
+/** What Meta would post: { messages, contacts, statuses }, signed. files: { mediaId: base64 } the fake can hand over. */
+async function metaPosts(value: { files?: Record<string, string> } & Record<string, unknown>): Promise<number> {
+  const { files, ...rest } = value;
+  for (const [id, b64] of Object.entries(files ?? {})) whatsapp.seedMedia(id, { bytes: Buffer.from(b64, 'base64'), reportedMime: 'application/octet-stream' });
+  const body = JSON.stringify({ object: 'whatsapp_business_account', entry: [{ changes: [{ field: 'messages', value: { metadata: { phone_number_id: WA_NUMBER_ID }, ...rest } }] }] });
+  const r = await fetch(`http://127.0.0.1:${API_PORT}/webhooks/whatsapp`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json', 'x-hub-signature-256': `sha256=${createHmac('sha256', waSecret).update(body).digest('hex')}` },
+    body,
+  });
+  return r.status;
+}
+const bodyOf = async (req: AsyncIterable<Buffer>): Promise<string> => {
+  const parts: Buffer[] = [];
+  for await (const c of req) parts.push(c);
+  return Buffer.concat(parts).toString('utf8');
+};
+
 // --- test control (loopback only): what the browser cannot do --------------------------------------------------
 // POST /age-staff?email=…: the staff member's open sessions were last seen 13 hours ago. The idle limit (12 h) is
 // fixed inside the database (staff.session / staff._require): the session is aged instead of waiting 12 hours.
@@ -116,8 +150,32 @@ createServer((req, res) => {
     );
     return;
   }
-  res.statusCode = 404;
-  res.end();
+  // WhatsApp: POST /wa (a webhook, signed here) · GET /wa/sent (what left, with our ids) · POST /wa/next?refused|cut ·
+  // POST /wa/age?phone=… (his last message is 25 hours old)
+  const url = new URL(req.url ?? '/', 'http://control');
+  const wa = async (): Promise<string | null> => {
+    if (req.method === 'POST' && url.pathname === '/wa') return String(await metaPosts(JSON.parse(await bodyOf(req)) as Record<string, unknown>));
+    if (req.method === 'GET' && url.pathname === '/wa/sent') return JSON.stringify({ texts: whatsapp.sentTexts, ids: whatsapp.callbackData.slice(-1) });
+    if (req.method === 'POST' && url.pathname === '/wa/next') {
+      whatsapp.next = url.searchParams.has('refused') ? 'refused' : 'cut';
+      return 'ok';
+    }
+    if (req.method === 'POST' && url.pathname === '/wa/age') {
+      await t.asAdmin((q) => q(`UPDATE staff.wa_messages SET at = now() - interval '25 hours' WHERE direction = 'in' AND from_phone = $1`, [`+${url.searchParams.get('phone')}`]));
+      return 'ok';
+    }
+    return null;
+  };
+  wa().then(
+    (answer) => {
+      if (answer === null) res.statusCode = 404;
+      res.end(answer ?? undefined);
+    },
+    (e: unknown) => {
+      res.statusCode = 500;
+      res.end(String(e));
+    },
+  );
 }).listen(CONTROL_PORT, '127.0.0.1');
 
 // --- the customer API -------------------------------------------------------------------------------------------
@@ -142,7 +200,13 @@ const api = buildServer({
     webOrigins: [APP_ORIGIN],
     cookieSecure: false, // as e2e/real-api: plain cookie names on loopback, still httpOnly + SameSite=Strict
     filesMasterKey: parseMasterKey(randomBytes(32).toString('base64'), 'e2e'),
+    whatsappWebhook: 'on',
+    whatsappSalesBot: 'on',
+    whatsappAppSecret: waSecret,
+    whatsappVerifyToken: randomBytes(16).toString('hex'),
+    whatsappPhoneNumberId: WA_NUMBER_ID,
   },
+  whatsappProvider: whatsapp,
   pins: makePinHasher(pinPepper, { cost: 1024 }),
   passwords: makePasswordHasher(pinPepper),
 });
