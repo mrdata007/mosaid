@@ -1,0 +1,66 @@
+# Chaos test (gremlins.js): random clicks and input on every screen of the app, on the made-up server, never the live site.
+# Not a merge check: a random run can fail for a new reason. Run: Actions -> Chaos test -> Run workflow.
+name: Chaos test
+
+on:
+  workflow_dispatch:
+    inputs:
+      seed:
+        description: 'Same seed, same random actions'
+        type: string
+        default: '1234'
+  push:
+    branches: ['test/gremlins-**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: chaos-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FUZZ_SEED: ${{ inputs.seed || '1234' }}
+
+jobs:
+  # A crash is planted on every click: the test must see it, otherwise a green run means nothing.
+  control:
+    name: The test catches a planted crash
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '24' }
+      - run: (cd contract && npm ci) && (cd web && npm ci && npx vite build)
+      - working-directory: web
+        env: { FUZZ_PLANT: '1', FUZZ_SCREENS: 'a/ventes/devis,a/contacts/contacts', FUZZ_WORKERS: '2' }
+        run: |
+          npx playwright test -c playwright.fuzz.config.ts --project=desktop > plant.log 2>&1 && { cat plant.log; echo 'The planted crash was not seen'; exit 1; }
+          tail -60 plant.log
+          grep -q '2 failed' plant.log && grep -q 'Uncaught: planted crash' plant.log
+
+  screens:
+    name: ${{ matrix.project }} ${{ matrix.lang }} ${{ matrix.shard }}/4
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        project: [desktop, phone]
+        lang: [fr, ar]
+        shard: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '24' }
+      - run: (cd contract && npm ci) && (cd web && npm ci && npx vite build)
+      - working-directory: web
+        env: { FUZZ_ALL: '1', FUZZ_LANG: '${{ matrix.lang }}', FUZZ_WORKERS: '3' }
+        run: npx playwright test -c playwright.fuzz.config.ts --project=${{ matrix.project }} --shard=${{ matrix.shard }}/4
+      - if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: chaos-${{ matrix.project }}-${{ matrix.lang }}-${{ matrix.shard }}
+          path: web/test-results
+          retention-days: 7
