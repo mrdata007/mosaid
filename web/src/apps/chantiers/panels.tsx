@@ -15,6 +15,7 @@ import { formatDateValue } from '../../views/list/widgets';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
 import { grants } from '../permissions';
 import type { Chantier } from './chantiers';
+import { isKept, keptText, refreshKept } from '../../offline/kept';
 import { ck, lotLabel, MEMBER_ROLES, parsePercent, roleKey, type MemberRole } from './logic';
 import { Progress, Refusal, RequestBadge, Row } from './ui';
 
@@ -32,9 +33,13 @@ export function useWrite() {
     setBusy(true);
     setError(null);
     try {
-      await write();
-      await queryClient.invalidateQueries();
-      toast.success(label(ck('done')));
+      if (isKept(await write())) {
+        await refreshKept(queryClient);
+        toast.success(keptText());
+      } else {
+        await queryClient.invalidateQueries();
+        toast.success(label(ck('done')));
+      }
       onDone();
     } catch (e) {
       setError(e);

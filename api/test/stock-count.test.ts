@@ -116,6 +116,23 @@ describe('stock_counts', () => {
     expect(code(await op('stock_counts.cancel', o, { countId }))).toEqual([409, 'already_decided']);
   });
 
+  it('1618: a line counted without internet is refused when somebody counted it meanwhile', async () => {
+    const o = tok(L, 'owner');
+    const { countId } = await data<{ countId: string }>('stock_counts.start', o, { clientEventId: randomUUID(), locationId: L.cat.warehouse, itemIds: [L.cat.wood] });
+    const lineId = (await data<Sheet>('stock_counts.get', o, { countId })).lines[0]!.id;
+    const save = (countedQtyBase: number, seenCountedQtyBase?: number | null) =>
+      op('stock_counts.save_lines', o, { countId, lines: [{ lineId, countedQtyBase, ...(seenCountedQtyBase === undefined ? {} : { seenCountedQtyBase }) }] });
+    expect(code(await save(7, null))[0]).toBe(200);
+    expect(code(await save(9, null))).toEqual([409, 'value_changed']);
+    expect((await data<Sheet>('stock_counts.get', o, { countId })).lines[0]!.countedQtyBase).toBe('7.000');
+    // the same line sent twice, then with what was seen, then without the check ("Garder mon chiffre")
+    expect(code(await save(7, null))[0]).toBe(200);
+    expect(code(await save(8, 7))[0]).toBe(200);
+    expect(code(await save(9))[0]).toBe(200);
+    await data('stock_counts.cancel', o, { countId });
+    expect(code(await save(9, 9))).toEqual([409, 'already_decided']);
+  });
+
   it('walls and rights: another company 404; no stock.post 403; reason missing 400 invalid_input; nothing counted empty_document', async () => {
     expect(code(await op('stock_counts.start', tok(B, 'owner'), { clientEventId: randomUUID(), locationId: L.cat.warehouse }))).toEqual([404, 'not_found']);
     expect(code(await op('stock_counts.start', tok(L, 'magasin'), { clientEventId: randomUUID(), locationId: L.cat.vehicle }))).toEqual([403, 'forbidden_role']);

@@ -128,6 +128,20 @@ describe('site_stock.cancel_direct_receipt', () => {
     expect(await status(rid)).toBe('posted');
   });
 
+  it('1618: a count made without internet is refused when the stock moved meanwhile, and a repeat answers the first result', async () => {
+    const s = (await data<{ id: string }>('chantiers.create', tok(C, 'owner'), { clientEventId: randomUUID(), name: 'Hors ligne Tinghir', siteMode: 'suivi', lots: [] })).id;
+    const l = (await data<{ siteLocationId: string }>('chantiers.get', tok(C, 'owner'), { projectId: s })).siteLocationId;
+    await receive(5, 50000, l);
+    const count = (countedQtyBase: number, seenQtyBase: number | undefined, clientEventId: string = randomUUID()) =>
+      call('site_stock.count', tok(C, 'owner'), { clientEventId, projectId: s, itemId: C.cat.wood, countedQtyBase, ...(seenQtyBase === undefined ? {} : { seenQtyBase }) });
+    expect(await count(4, 9)).toEqual(err(409, 'stale'));
+    const event = randomUUID();
+    const first = await count(4, 5, event);
+    expect(first.status).toBe(200);
+    expect(await count(4, 5, event)).toEqual(first);
+    expect((await count(3, undefined)).status).toBe(200);
+  });
+
   it('plan gate: read-only (-5 days) and blocked (-31 days) refuse, nothing changes', async () => {
     const s = (await data<{ id: string }>('chantiers.create', tok(C, 'owner'), { clientEventId: randomUUID(), name: 'Gate Zagora', lots: [] })).id;
     const l = (await data<{ siteLocationId: string }>('chantiers.get', tok(C, 'owner'), { projectId: s })).siteLocationId;

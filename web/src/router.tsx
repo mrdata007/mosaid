@@ -28,6 +28,9 @@ function ActionRoute({ sub }: { sub?: 'preview' }) {
 // "Installer Mosaid sur le téléphone" (pwa/InstallGuidePage), its own chunk
 const InstallGuidePage = lazy(() => import('./pwa/InstallGuidePage').then((m) => ({ default: m.InstallGuidePage })));
 
+// Work without internet: what waits on this phone, what needs a decision (offline/OfflinePage), its own chunk
+const OfflinePage = lazy(() => import('./offline/OfflinePage').then((m) => ({ default: m.OfflinePage })));
+
 const GuidePage = lazy(() => import('./onboarding/GuidePage').then((m) => ({ default: m.GuidePage })));
 
 export function appRoutes(): RouteObject[] {
@@ -57,6 +60,7 @@ export function appRoutes(): RouteObject[] {
         { path: 'a/*', element: <NotFound /> },
         { path: 'premiers-pas', element: <Suspense fallback={<SessionLoading />}><GuidePage /></Suspense> },
         { path: 'installer', element: <Suspense fallback={<SessionLoading />}><InstallGuidePage /></Suspense> },
+        { path: 'hors-ligne', element: <Suspense fallback={<Loading rows={4} />}><OfflinePage /></Suspense> },
         { path: 'abonnement', element: <SubscriptionPage /> },
         {
           path: 'profil',

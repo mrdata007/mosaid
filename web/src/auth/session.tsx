@@ -4,11 +4,13 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { planStatus, SHARED_IDLE_MS } from '@erp/contract';
-import { createClient, type AccountCode, type ApiClient } from '../api/client';
+import { createClient, type AccountCode, type ApiClient, type ClientHooks } from '../api/client';
 import { ApiFailure } from '../api/errors';
 import type { Transport } from '../api/transport';
 import { activationTokenFromHash, authApi, enrolCodeFromHash, hasActivationHash, hasEnrolHash, type AuthApi, type WebSession } from './web-api';
 import { forgetNameClips } from '../voice/name';
+import { readPref, writePref } from '../lib/prefs';
+import { offlineEngine } from '../offline/slot';
 
 export type SessionView = 'loading' | 'enrol' | 'activate' | 'no_device' | 'setup' | 'choose_pin' | 'setup_pin' | 'login' | 'shared' | 'signed_in' | 'expired' | 'locked' | 'error' | 'recover' | 'reset';
 
@@ -94,6 +96,15 @@ function firstPinFlag(set?: boolean): boolean {
   }
 }
 
+// Work without internet (docs/offline.md): 'on' = this browser holds an offline copy; 'leaving' = the person signed out without
+// a connection, the server is told first thing. The rest is a chunk of its own (offline/start.ts).
+const isText = (v: unknown): v is string => typeof v === 'string';
+const offlineMark = () => readPref(`offline.start`, '', isText);
+const offlineStart = () => import('../offline/start');
+/** With an offline copy at hand, how long the opening waits for the server. */
+const OPEN_MS = 6_000;
+const slow = (ms: number) => new Promise<never>((_, reject) => setTimeout(() => reject(new ApiFailure(0, 'network', undefined, 'timeout')), ms));
+
 export function SessionProvider({ transport, queryClient, children }: { transport: Transport; queryClient: QueryClient; children: ReactNode }) {
   // The link's code (and ?app=1 flag) are read once, at the first render, then wiped from the address bar (effect below).
   const [enrolCode] = useState<string | null>(() => (hasEnrolHash(window.location.hash) ? (enrolCodeFromHash(window.location.hash) ?? '') : null));
@@ -108,6 +119,8 @@ export function SessionProvider({ transport, queryClient, children }: { transpor
   const refreshVersion = useRef(0);
   const bootstrapProof = useRef<string | null | undefined>(undefined);
   const loggingOut = useRef(false);
+  /** The person key this app was opened as without a connection; null once the server confirmed. */
+  const openedAs = useRef<string | null>(null);
   const [shared, setShared] = useState(false);
   const [failure, setFailure] = useState<ApiFailure | null>(null);
   const [stepUpOpen, setStepUpOpen] = useState(false);
@@ -138,26 +151,30 @@ export function SessionProvider({ transport, queryClient, children }: { transpor
     if (loggingOut.current) return;
     refreshVersion.current++;
     bootstrapProof.current = undefined;
+    openedAs.current = null;
+    offlineEngine()?.pause();
     setConfirmed(null);
     queryClient.clear();
     finishStepUp(false);
     setView((v) => (v === 'signed_in' ? 'expired' : 'login'));
   }, [queryClient, finishStepUp]);
 
-  const client = useMemo(
-    () =>
-      // oxlint-disable-next-line react/refs -- the refs are read when an op asks for the PIN (an event), never while rendering
-      createClient(transport, {
+  const { client, background } = useMemo(() => {
+      const hooks = {
         onSignedOut,
-        requestStepUp,
         // the plan changed under us (trial over, account locked): read plan.status again, then tell the shell
         onAccountRefused: (code) => {
           void queryClient.invalidateQueries({ queryKey: [planStatus.name] });
           for (const l of accountListeners.current) l(code);
         },
-      }),
+      } satisfies ClientHooks;
+      // oxlint-disable-next-line react/refs -- the refs are read when an op asks for the PIN (an event), never while rendering
+      return { client: createClient(transport, { ...hooks, requestStepUp, offline: offlineEngine }), background: createClient(transport, hooks) };
+    },
     [transport, queryClient, onSignedOut, requestStepUp],
   );
+  const latestRefresh = useRef<() => Promise<void>>(async () => undefined);
+  const ties = useMemo(() => ({ background, queryClient, refresh: () => latestRefresh.current() }), [background, queryClient]);
 
   const onAccountRefused = useCallback((listener: (code: AccountCode) => void) => {
     accountListeners.current.add(listener);
@@ -175,9 +192,26 @@ export function SessionProvider({ transport, queryClient, children }: { transpor
 
   const refresh = useCallback(async () => {
     const version = ++refreshVersion.current;
+    const mark = offlineMark();
     try {
-      const s = await auth.session();
+      if (mark === 'leaving') {
+        await auth.logout().catch((e: unknown) => {
+          if (e instanceof ApiFailure && e.status > 0 && e.status < 500) return; // the server ended that session itself
+          throw e;
+        });
+        writePref(`offline.start`, 'on');
+      }
+      const s = await (mark === 'on' && openedAs.current === null ? Promise.race([auth.session(), slow(OPEN_MS)]) : auth.session());
       if (version !== refreshVersion.current) return;
+      // opened without a connection: the server says now who it is; the same person goes on where they are
+      const same = openedAs.current !== null && openedAs.current === s.personKey;
+      if (openedAs.current !== null && !same) queryClient.clear();
+      openedAs.current = null;
+      if (mark !== '' || (s.pwa === 'on' && s.personKey !== null))
+        void offlineStart()
+          .then((o) => o.follow({ ...s, pwa: s.pwa ?? 'off', shared: s.shared === true }, ties))
+          .then(() => queryClient.invalidateQueries({ predicate: (q) => q.state.status === 'error' }))
+          .catch(() => undefined);
       if (s.state === 'signed_in') {
         if (bootstrapProof.current !== undefined && bootstrapProof.current !== s.sessionProof) {
           queryClient.clear();
@@ -185,7 +219,7 @@ export function SessionProvider({ transport, queryClient, children }: { transpor
         }
         bootstrapProof.current = s.sessionProof;
         setConfirmed((current) => current?.sessionProof === s.sessionProof ? current : {
-          identity: {},
+          identity: (same && current?.identity) || {},
           sessionProof: s.sessionProof,
           welcomeRole: s.welcomePending && s.sessionProof ? s.welcomeRole ?? 'other' : undefined,
         });
@@ -203,12 +237,31 @@ export function SessionProvider({ transport, queryClient, children }: { transpor
       if (next !== 'choose_pin') firstPinFlag(false);
     } catch (e) {
       if (version !== refreshVersion.current) return;
+      const failure = e instanceof ApiFailure ? e : new ApiFailure(0, 'network');
+      if (mark === 'on' && (failure.code === 'network' || failure.status >= 502)) {
+        if (openedAs.current !== null) return; // still without an answer: the work goes on
+        const pass = await offlineStart().then((o) => o.openPass(ties)).catch(() => null);
+        if (version !== refreshVersion.current) return;
+        if (pass) {
+          openedAs.current = pass.key;
+          setConfirmed({ identity: {}, sessionProof: null, welcomeRole: undefined });
+          setDisplayName(pass.name);
+          setShared(false);
+          setPwa('on');
+          setFailure(null);
+          setView('signed_in');
+          return;
+        }
+      }
       bootstrapProof.current = undefined;
       setConfirmed(null);
       setFailure(e instanceof ApiFailure ? e : new ApiFailure(0, 'network'));
       setView('error');
     }
-  }, [auth, finishStepUp, queryClient]);
+  }, [auth, finishStepUp, queryClient, ties]);
+  useEffect(() => {
+    latestRefresh.current = refresh;
+  }, [refresh]);
 
   useEffect(() => {
     if (enrolCode !== null) {
@@ -236,6 +289,8 @@ export function SessionProvider({ transport, queryClient, children }: { transpor
   }, []);
 
   const signedIn = useCallback(async () => {
+    // the sign-out still owed to the server was the previous person's: it must not close this new session
+    if (offlineMark() === 'leaving') writePref(`offline.start`, 'on');
     bootstrapProof.current = undefined;
     setConfirmed(null);
     queryClient.clear();
@@ -248,7 +303,23 @@ export function SessionProvider({ transport, queryClient, children }: { transpor
     refreshVersion.current++;
     setConfirmed((current) => current?.welcomeRole ? { ...current, welcomeRole: undefined } : current);
     try {
-      await auth.logout();
+      if (offlineMark() !== '' && !shared) {
+        // the copies go first, then the server is told; without a connection it is told at the next opening
+        await offlineStart().then((o) => o.leave(ties)).catch(() => undefined);
+        try {
+          await auth.logout();
+        } catch (e) {
+          if (!(e instanceof ApiFailure && e.code === 'network')) throw e;
+          writePref(`offline.start`, 'leaving');
+          openedAs.current = null;
+          setConfirmed(null);
+          queryClient.clear();
+          setFailure(e);
+          setView('error');
+          return;
+        }
+      } else await auth.logout();
+      openedAs.current = null;
       setView('loading');
       bootstrapProof.current = undefined;
       setConfirmed(null);
@@ -260,7 +331,7 @@ export function SessionProvider({ transport, queryClient, children }: { transpor
     } finally {
       loggingOut.current = false;
     }
-  }, [auth, queryClient, finishStepUp, refresh]);
+  }, [auth, queryClient, finishStepUp, refresh, shared, ties]);
 
   // 0155: signed in on the shared device -> back to the faces after SHARED_IDLE_MS without a tap or a key
   // (the next person never finds the previous one signed in). The server's 30 minutes stay the limit.

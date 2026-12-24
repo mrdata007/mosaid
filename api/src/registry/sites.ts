@@ -387,8 +387,8 @@ export const SITES_ENTRIES = [
     map: idOf,
   }),
   registerOp(siteStockCount, {
-    sql: `SELECT app.site_stock_count_once($1, $2, $3, $4, $5)::text AS id`,
-    params: (i) => [i.clientEventId, i.projectId, i.itemId, i.batchId, i.countedQtyBase],
+    sql: `SELECT app.site_stock_count_once($1, $2, $3, $4, $5, $6::numeric)::text AS id`,
+    params: (i) => [i.clientEventId, i.projectId, i.itemId, i.batchId, i.countedQtyBase, i.seenQtyBase ?? null],
     guard: { permission: 'stock.post' },
     map: (rows) => ({ movementId: (col(rows, 'id') as string | null) ?? null }),
   }),

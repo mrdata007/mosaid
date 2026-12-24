@@ -60,6 +60,10 @@ else
   ko "no /assets script in index.html"
 fi
 
+# 3b. the worker that opens the app without a connection (docs/offline.md): asked again each time, never the app's page
+code="$("${CURL[@]}" -D "$TMP/hw" -o "$TMP/sw.js" -w '%{http_code} %{content_type}' "$(url "$APP" /sw.js)")"
+[[ "$code" == "200 "*javascript* ]] && grep -qi '^cache-control:.*no-cache' "$TMP/hw" && ok "worker /sw.js -> $code, no-cache" || ko "worker /sw.js -> $code"
+
 # 4. deep link -> the app (router), not a 404
 code="$("${CURL[@]}" -o "$TMP/deep" -w '%{http_code}' "$(url "$APP" /a/ventes/devis)")"
 [[ "$code" == 200 ]] && grep -q '<div id="root">' "$TMP/deep" && ok "deep link /a/ventes/devis -> app" || ko "deep link -> $code"

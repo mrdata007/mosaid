@@ -19,6 +19,7 @@ import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { grants, linkAllowed } from '../../apps/permissions';
 import { i18n } from '../../i18n';
 import { badDateIn } from '../../lib/bad-date';
+import { isKept, keptText, refreshKept } from '../../offline/kept';
 import { useLabel, usePermissions } from '../../shell/context';
 import { bureauView, DocumentFrame, RecordTotals } from '../bureau/Bureau';
 import { ControlPanel } from '../ControlPanel';
@@ -211,6 +212,12 @@ function FormScreen({ def, rec, isNew, source, ctx, onHold }: { def: AnyForm; re
       const id = await def.save(client, current, opened(), session.transport);
       dirtyRef.current = false;
       setDraft(null);
+      if (isKept(id)) {
+        await refreshKept(queryClient);
+        toast.success(keptText());
+        if (!leaving) navigate('/hors-ligne', { replace: true });
+        return true;
+      }
       await refreshAfterWrite(queryClient, def.refresh);
       const note = def.savedKey?.(current, rec) ?? null;
       toast.success(note ? label(note) : t('form.saved'));

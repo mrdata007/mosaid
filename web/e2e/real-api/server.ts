@@ -108,6 +108,47 @@ createServer((req, res) => {
     );
     return;
   }
+  // Work without internet (offline.spec.ts): a building company with a site, its store, the depot and a count sheet
+  if (req.method === 'POST' && req.url === '/offline/setup') {
+    offlineSetup().then(
+      (payload) => {
+        res.setHeader('Content-Type', 'application/json');
+        res.end(JSON.stringify(payload));
+      },
+      (e: unknown) => {
+        res.statusCode = 500;
+        res.end(String(e));
+      },
+    );
+    return;
+  }
+  // ... what somebody else does meanwhile: a delivery (qty > 0) into a place; and the level the database really holds
+  const off = /^\/offline\/off\?company=([0-9a-f-]{36})$/.exec(req.url ?? '');
+  if (req.method === 'POST' && off) {
+    t.asAdmin((q) => q('UPDATE companies SET install_app = false WHERE id = $1', [off[1]!])).then(
+      () => res.end('ok'),
+      (e: unknown) => {
+        res.statusCode = 500;
+        res.end(String(e));
+      },
+    );
+    return;
+  }
+  const move = /^\/offline\/(receive|level)\?company=([0-9a-f-]{36})&user=([0-9a-f-]{36})&item=([0-9a-f-]{36})&location=([0-9a-f-]{36})(?:&qty=(\d+))?$/.exec(req.url ?? '');
+  if (move) {
+    const [, what, companyId, userId, item, location, qty] = move;
+    (what === 'receive'
+      ? t.asUser({ companyId: companyId!, userId: userId! }, (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', $3, $4, 'e2e', NULL)`, [item, location, Number(qty), Number(qty) * 1000])).then(() => 'ok')
+      : t.asAdmin((q) => q<{ v: string }>('SELECT coalesce(sum(qty_base), 0)::text AS v FROM stock_levels WHERE item_id = $1 AND location_id = $2', [item, location])).then((r) => String(Number(r[0]!.v)))
+    ).then(
+      (out) => res.end(out),
+      (e: unknown) => {
+        res.statusCode = 500;
+        res.end(String(e));
+      },
+    );
+    return;
+  }
   // Release Top 12: on-demand isolated company with fresh enrolment codes (zero extra boot time, never expires after earlier specs)
   if (req.method === 'POST' && req.url === '/top12/setup') {
     (async () => {
@@ -156,6 +197,36 @@ createServer((req, res) => {
   res.end(String(shiftMs));
 }).listen(CONTROL_PORT, '127.0.0.1');
 
+async function offlineSetup() {
+  const co = await seedCompany(t, 'Bâtiment Hors Ligne E2E');
+  const catalog = await seedCatalog(t, co.companyId);
+  const deviceId = co.deviceId;
+  const as = { companyId: co.companyId, userId: co.userIds.owner, deviceId };
+  await t.asAdmin((q) => q('UPDATE companies SET install_app = true WHERE id = $1', [co.companyId]));
+  const site = await t.asUser(as, async (q) => {
+    await q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 50, 50000, 'e2e', NULL)`, [catalog.wood, catalog.warehouse]);
+    const project = (await q<{ v: string }>(`SELECT app.create_chantier_once($1, NULL, 'Villa Hors Ligne', NULL, '{}'::jsonb, 'suivi', NULL)::text AS v`, [randomUUID()]))[0]!.v;
+    return project;
+  });
+  const store = (await t.asAdmin((q) => q<{ v: string }>('SELECT site_location_id::text AS v FROM chantiers WHERE project_id = $1', [site])))[0]!.v;
+  await t.asUser(as, (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 10, 10000, 'e2e', NULL)`, [catalog.wood, store]));
+  await t.asUser(as, (q) =>
+    q(`SELECT app.save_employee($1::jsonb)`, [
+      JSON.stringify({ display_name: 'Hassan Maçon', face_photo_path: `file:${randomUUID()}`, worker_kind: 'journalier', pay_basis: 'jour', day_rate_centimes: 15000 }),
+    ]),
+  );
+  const code = (userId: string, isShop = false) => adminEnrolment(t.db, { companyId: co.companyId, userId, isShop, label: 'e2e offline' });
+  return {
+    companyId: co.companyId,
+    userId: co.userIds.owner,
+    site,
+    store,
+    depot: catalog.warehouse,
+    wood: catalog.wood,
+    codes: { owner: await code(co.userIds.owner), second: await code(co.userIds.owner), admin: await code(co.userIds.admin) },
+  };
+}
+
 const filesDir = mkdtempSync(join(tmpdir(), 'mosaid-e2e-files-'));
 const files = diskStore(filesDir);
 const app = buildServer({
@@ -178,6 +249,8 @@ const app = buildServer({
     healthIpMax: 1000,
     filesDir,
     webOrigins: [ORIGIN],
+    // the installable app and the work without internet: only for their own spec (playwright.offline.config.ts)
+    pwaMode: process.env.MOSAID_E2E_PWA === 'on' ? 'on' : 'off',
     cookieSecure: false, // dev mode on loopback only (plain cookie names, still httpOnly + SameSite=Strict)
     // W5 Drive: a throw-away master key for this run only (files are encrypted on the temp disk)
     filesMasterKey: parseMasterKey(randomBytes(32).toString('base64'), 'e2e'),

@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { ApiFailure } from '../api/errors';
 import { AuthCard, AuthError } from './AuthCard';
 import { authErrorKey } from './messages';
-import { SetupPage } from './SetupPage';
+import { SetupPage } from './SetupPageLazy';
 import { EnrolCodeForm } from './EnrolCodeForm';
 import { PasswordLoginForm, SignInAside, type AccessSheet } from './PasswordLoginPage';
 import { PIN_LENGTH, PinField } from './PinField';

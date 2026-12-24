@@ -1067,5 +1067,14 @@
   "listEmpty": {
     "enrolmentsTitle": "Aucun code d’inscription actif",
     "enrolmentsHelp": "Ouvrez la fiche d’une personne dans Utilisateurs, puis « Ajouter son téléphone »."
+  },
+  "offline": {
+    "title": "Travailler sans internet",
+    "desc": "Le dépôt et les chantiers continuent quand le réseau coupe. Leur travail part tout seul au retour du réseau. Chaque téléphone personnel garde les noms et les quantités pendant 7 jours, jamais les prix. En cas de perte d'un téléphone, retirez-le dans Appareils.",
+    "error": "Le changement n'a pas été enregistré. Réessayez.",
+    "ownerOnly": "Seul le propriétaire peut changer ce choix.",
+    "open": "Voir le travail en attente",
+    "onDone": "Le travail sans internet est activé.",
+    "offDone": "Le travail sans internet est arrêté."
   }
 }

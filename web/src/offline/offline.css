@@ -1,0 +1,141 @@
+/* Work without internet: the strip above the navbar and the page /hors-ligne. 44 px targets, colour with a shape. */
+.mo-offline-bar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--mo-s-2);
+  min-block-size: var(--design-hit);
+  padding-inline: var(--mo-s-4);
+  background: var(--mo-warn-bg);
+  color: var(--mo-warn-ink);
+}
+
+.mo-offline-bar[data-tone='check'] {
+  background: var(--mo-danger-bg);
+  color: var(--mo-danger-ink);
+}
+
+.mo-offline-bar[data-tone='wait'] {
+  background: var(--mo-info-bg);
+  color: var(--mo-info-ink);
+}
+
+.mo-offline-bar__text {
+  display: flex;
+  flex: 1;
+  flex-wrap: wrap;
+  gap: 0 var(--mo-s-3);
+  min-inline-size: 0;
+}
+
+.mo-offline-bar__link {
+  display: inline-flex;
+  align-items: center;
+  min-block-size: var(--design-hit);
+  padding-inline: var(--mo-s-3);
+  color: inherit;
+  font-weight: var(--mo-weight-bold);
+  text-decoration: underline;
+}
+
+.mo-offline {
+  display: grid;
+  flex: 1 1 auto;
+  align-content: start;
+  gap: var(--mo-s-5);
+  box-sizing: border-box;
+  inline-size: 100%;
+  max-inline-size: 44rem;
+  min-block-size: 0;
+  margin-inline: auto;
+  padding: var(--mo-s-4);
+  padding-block-end: calc(var(--mo-s-11) + var(--mo-s-7));
+  overflow-y: auto;
+  color: var(--o-color-text);
+}
+
+.mo-offline :is(h1, h2, p) {
+  margin: 0;
+}
+
+.mo-offline h1 {
+  font-size: 1.5rem;
+}
+
+.mo-offline h2 {
+  font-size: 1.15rem;
+}
+
+.mo-offline .o-btn {
+  justify-self: start;
+  min-block-size: var(--design-hit);
+}
+
+.mo-offline-state {
+  display: flex;
+  gap: var(--mo-s-3);
+  align-items: flex-start;
+  padding: var(--mo-s-4);
+  border-radius: var(--o-dropdown-radius);
+  background: var(--mo-info-bg);
+  color: var(--mo-info-ink);
+}
+
+.mo-offline-state[data-down] {
+  background: var(--mo-warn-bg);
+  color: var(--mo-warn-ink);
+}
+
+.mo-offline-box,
+.mo-offline-list {
+  display: grid;
+  gap: var(--mo-s-3);
+}
+
+.mo-offline-list {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.mo-offline-item {
+  display: grid;
+  gap: var(--mo-s-2);
+  padding: var(--mo-s-3) var(--mo-s-4);
+  border: var(--o-hairline) solid var(--o-color-border);
+  border-radius: var(--o-dropdown-radius);
+  background: var(--o-color-surface);
+}
+
+.mo-offline-item__what {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: var(--mo-s-1) var(--mo-s-2);
+}
+
+.mo-offline-item__more {
+  display: flex;
+  flex-basis: 100%;
+  flex-wrap: wrap;
+  gap: 0 var(--mo-s-3);
+}
+
+.mo-offline-item__why {
+  display: flex;
+  gap: var(--mo-s-2);
+  align-items: baseline;
+  color: var(--mo-danger-ink);
+}
+
+.mo-offline-item__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--mo-s-2);
+}
+
+.mo-offline-item__kind,
+.mo-offline-item__more,
+.mo-offline-muted {
+  color: var(--o-color-muted);
+}

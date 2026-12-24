@@ -1,0 +1,104 @@
+{
+  "title": "Travail sans internet",
+  "bar": {
+    "offline": "Pas de réseau. Vous pouvez continuer.",
+    "slow": "Le serveur ne répond pas. Vous pouvez continuer.",
+    "waiting_one": "{{count}} saisie à envoyer",
+    "waiting_other": "{{count}} saisies à envoyer",
+    "waiting_many": "{{count}} saisies à envoyer",
+    "sending": "Envoi en cours…",
+    "check_one": "{{count}} saisie à vérifier",
+    "check_other": "{{count}} saisies à vérifier",
+    "check_many": "{{count}} saisies à vérifier",
+    "others": "Du travail d'une autre personne attend sur ce téléphone",
+    "open": "Voir"
+  },
+  "news": {
+    "sent_one": "{{count}} saisie envoyée",
+    "sent_other": "{{count}} saisies envoyées",
+    "sent_many": "{{count}} saisies envoyées",
+    "refused_one": "{{count}} saisie à vérifier",
+    "refused_other": "{{count}} saisies à vérifier",
+    "refused_many": "{{count}} saisies à vérifier"
+  },
+  "state": {
+    "online": "Connecté",
+    "onlineHelp": "Tout ce que vous faites part tout de suite.",
+    "offline": "Pas de réseau",
+    "offlineHelp": "Votre travail est gardé sur ce téléphone. Il part tout seul au retour du réseau."
+  },
+  "send": "Envoyer maintenant",
+  "waiting": {
+    "title": "À envoyer",
+    "none": "Rien à envoyer.",
+    "rollCalls_one": "{{count}} pointage à envoyer",
+    "rollCalls_other": "{{count}} pointages à envoyer",
+    "rollCalls_many": "{{count}} pointages à envoyer",
+    "openRollCalls": "Ouvrir le pointage"
+  },
+  "check": {
+    "title": "À vérifier",
+    "help": "Mosaid n'a pas enregistré ces saisies. Choisissez quoi faire."
+  },
+  "others": {
+    "title": "Travail d'une autre personne",
+    "help_one": "{{name}} a {{count}} saisie sur ce téléphone. Elle partira quand cette personne se connectera ici.",
+    "help_other": "{{name}} a {{count}} saisies sur ce téléphone. Elles partiront quand cette personne se connectera ici.",
+    "help_many": "{{name}} a {{count}} saisies sur ce téléphone. Elles partiront quand cette personne se connectera ici.",
+    "someone": "Quelqu'un"
+  },
+  "kind": {
+    "use": "Utilisé",
+    "count": "Compté",
+    "request": "Demande",
+    "line": "Inventaire",
+    "transfer": "Transfert"
+  },
+  "action": {
+    "open": "Ouvrir l'écran",
+    "retry": "Réessayer",
+    "keepMine": "Garder mon chiffre",
+    "pin": "Envoyer avec mon code PIN",
+    "delete": "Supprimer"
+  },
+  "delete": {
+    "title": "Supprimer cette saisie ?",
+    "body": "« {{what}} » ne sera jamais envoyé. On ne peut pas revenir en arrière.",
+    "keep": "Garder"
+  },
+  "why": {
+    "changed": "Le stock a changé entre-temps. Quelqu'un d'autre l'a modifié. Recomptez, ou gardez votre chiffre.",
+    "insufficient_stock": "Il n'y a plus assez de stock.",
+    "closed": "Ce chantier ou cet inventaire est terminé.",
+    "forbidden": "Vous n'avez plus le droit de faire cette saisie.",
+    "not_found": "L'article ou le lieu n'existe plus.",
+    "pin_required": "Votre code PIN est demandé.",
+    "batch_required": "Choisissez le lot sur l'écran, puis supprimez cette saisie.",
+    "other": "Mosaid a refusé cette saisie. Réessayez, ou refaites-la sur l'écran."
+  },
+  "again": {
+    "network": "Toujours pas de réseau. La saisie reste gardée.",
+    "refused": "Mosaid a encore refusé cette saisie."
+  },
+  "copy": {
+    "title": "Ce que ce téléphone garde",
+    "body": "Vos chantiers, les équipes, les articles et les quantités, pendant 7 jours. Jamais les prix ni les montants.",
+    "shared": "Ce téléphone est partagé. Il garde le travail non envoyé, mais pas de copie des écrans.",
+    "last": "Dernière mise à jour : {{when}}",
+    "never": "Pas encore mis à jour.",
+    "refresh": "Mettre à jour maintenant",
+    "refreshing": "Mise à jour…",
+    "done": "C'est à jour.",
+    "failed": "La mise à jour n'a pas fini. Réessayez avec du réseau."
+  },
+  "can": {
+    "title": "Ce qui marche sans réseau",
+    "yes": "Pointage, demandes de matériel, stock du chantier (utilisé, compté), inventaire, transferts.",
+    "no": "Le reste demande du réseau : prix, factures, photos, signatures, réceptions."
+  },
+  "off": {
+    "title": "Rien à montrer ici",
+    "help": "Le travail sans internet n'est pas activé sur cet appareil.",
+    "home": "Retour à l'accueil"
+  }
+}

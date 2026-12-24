@@ -14,13 +14,14 @@ import '../../i18n/ns/accueil';
 import '../../i18n/ns/views';
 import '../../views/bureau/bureau.css';
 import './parametres.css';
-import { companySetCashForecast, companySetConstructionPack, companySetCustomerPortal, companySetPayrollEnabled, devicesList, meCompany, mePermissions, peopleList, planSummary, textChatStatus, type OpOutput } from '@erp/contract';
+import { companySetCashForecast, companySetConstructionPack, companySetCustomerPortal, companySetInstallApp, companySetPayrollEnabled, devicesList, installAppStatus, meCompany, mePermissions, peopleList, planSummary, textChatStatus, type OpOutput } from '@erp/contract';
 import { OwnerTransferBox } from './owner-transfer';
 import { useQueryClient } from '@tanstack/react-query';
 import { lazy, Suspense, useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { opKey, useOp, useOpMutation } from '../../api/query';
+import { useSession } from '../../auth/session';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { usePermissions } from '../../shell/context';
 import { cashForecastSold } from '../registry';
@@ -215,6 +216,47 @@ function MailBand() {
   );
 }
 
+/** Work without internet (docs/offline.md): the company's switch, the owner's; shown once the server offers it. */
+export function OfflineBox() {
+  const { t } = useTranslation('parametres');
+  const toast = useToast();
+  const { refresh } = useSession();
+  const status = useOp(installAppStatus, {});
+  const set = useOpMutation(companySetInstallApp);
+  if (!status.data?.available) return null;
+  const { on, isOwner } = status.data;
+  const change = (next: boolean) =>
+    set.mutate({ on: next }, {
+      onSuccess: () => {
+        toast.success(t(next ? 'offline.onDone' : 'offline.offDone'));
+        // this browser follows at once (session.tsx), the others at their next opening
+        void refresh();
+      },
+    });
+  return (
+    <div className="o-settings__box">
+      <div className="o-settings__left">
+        <input
+          id="offline-enabled"
+          type="checkbox"
+          className="o-check o-settings__check"
+          checked={on}
+          disabled={!isOwner || set.isPending}
+          aria-describedby="offline-note"
+          onChange={(e) => change(e.currentTarget.checked)}
+        />
+      </div>
+      <div className="o-settings__right">
+        <label className="o-settings__title" htmlFor="offline-enabled">{t('offline.title')}</label>
+        <div className="o-settings__desc" id="offline-note">{t('offline.desc')}</div>
+        {!isOwner && <div className="o-settings__desc o-settings__note">{t('offline.ownerOnly')}</div>}
+        {set.isError && <div className="o-field__error" role="alert">{t('offline.error')}</div>}
+        {on && <Go to="/hors-ligne">{t('offline.open')}</Go>}
+      </div>
+    </div>
+  );
+}
+
 /** Help area: "Installer Mosaid sur le téléphone" (pwa/InstallGuidePage). */
 function InstallBand() {
   const { t } = useTranslation('onboarding');
@@ -223,6 +265,7 @@ function InstallBand() {
       <Box title={t('install.title')} info={t('install.settings.help')}>
         <Go to="/installer">{t('install.card.open')}</Go>
       </Box>
+      <OfflineBox />
     </Section>
   );
 }

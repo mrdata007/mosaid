@@ -430,7 +430,8 @@ export interface FormDef<R, D, L = unknown> {
   newIntro?: ComponentType<{ state: unknown }>;
   /** Field errors before saving: field id -> message key (views:form.*). */
   validate: (draft: D, rec: R | null) => Record<string, 'required' | 'invalidNumber' | 'positiveQuantity' | 'defaultWarehouse' | 'invalidAmount' | 'invalidDate' | 'noLines'>;
-  save: (client: ApiClient, draft: D, rec: R | null, transport?: Transport) => Promise<string>;
+  /** The record's id, or { kept: true }: no answer, kept on the phone and sent later (offline/slot.ts). */
+  save: (client: ApiClient, draft: D, rec: R | null, transport?: Transport) => Promise<string | { kept: true }>;
   /** A plain sentence for a known refusal of save (e.g. invalid_event: it may already be saved). */
   saveErrorKeys?: Partial<Record<FailureCode, LabelKey>>;
   /** A sentence made from the refusal itself (e.g. GW2 discount_over_limit with the person's maximum); null = saveErrorKeys / generic. */

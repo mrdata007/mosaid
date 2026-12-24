@@ -42,6 +42,8 @@ import { defineList, type ColumnDef, type RowOf } from '../../views/list/types';
 import { formatQty } from '../../views/list/widgets';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
 import { PhoneOnlyHint } from '../../pwa/PhoneHint';
+import { keptText } from '../../offline/kept';
+import { sendOrKeep } from '../../offline/slot';
 import { useOpenable } from '../links';
 import { grants } from '../permissions';
 import { photoUrl } from '../ventes/produits.values';
@@ -714,6 +716,7 @@ function RequestForm({ projectId }: { projectId: string }) {
   const toast = useToast();
   const granted = usePermissions();
   const items = useItems();
+  const sites = useMySites();
   const units = useOp(unitsList, {});
   const [lines, setLines] = useState<RequestLineDraft[]>(() => [newRequestLine()]);
   const [neededOn, setNeededOn] = useState('');
@@ -738,7 +741,22 @@ function RequestForm({ projectId }: { projectId: string }) {
     setError(null);
     try {
       const content = { projectId, neededOn: neededOn || null, note: note.trim(), lines: requestLinesInput(lines) };
-      const { id } = await withSiteEvent(eventKey, (clientEventId) => client.callOp(siteRequestsDraft, { clientEventId, ...content }));
+      const first = lines.find((l) => l.text.trim() !== '');
+      const sent = await withSiteEvent(eventKey, (clientEventId) =>
+        sendOrKeep(client, siteRequestsDraft, { clientEventId, ...content }, {
+          kind: 'request',
+          title: first?.text.trim() || items.find((i) => i.id === lines[0]?.itemId)?.name || '',
+          ...(content.lines.length > 1 ? { amount: `+ ${content.lines.length - 1}` } : {}),
+          place: sites.data?.rows.find((s) => s.projectId === projectId)?.name,
+          path: `/a/chantiers/demande?p=${projectId}`,
+        }),
+      );
+      if (sent.kept) {
+        toast.success(keptText());
+        void navigate('/hors-ligne', { replace: true });
+        return;
+      }
+      const { id } = sent.out;
       await queryClient.invalidateQueries();
       toast.success(label(ck('request.sent')));
       // the filled-in request page must not stay behind: Back from the sent request goes where he came from
