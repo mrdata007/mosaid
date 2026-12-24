@@ -24,7 +24,7 @@ export async function iphone(out: string): Promise<Phone> {
     if (status !== 200) throw new Error(`${j.value.error}: ${j.value.message}`);
     return j.value;
   };
-  const begin = () => call<{ sessionId: string; capabilities: Record<string, unknown> }>('POST', '/session', {
+  const begin = () => call<{ sessionId: string }>('POST', '/session', {
     capabilities: {
       alwaysMatch: {
         platformName: 'iOS',
@@ -34,6 +34,8 @@ export async function iphone(out: string): Promise<Phone> {
         'appium:platformVersion': process.env.IPHONE_IOS,
         'appium:usePreinstalledWDA': true,
         'appium:noReset': true,
+        // Safari's own questions (« Save password? ») would block every call
+        'appium:autoDismissAlerts': true,
         'appium:newCommandTimeout': 600,
         'appium:wdaLaunchTimeout': 600_000,
         'appium:webviewConnectTimeout': 60_000,
@@ -60,9 +62,8 @@ export async function iphone(out: string): Promise<Phone> {
     }
   };
   await call('POST', `${at}/timeouts`, { script: 30_000, pageLoad: 60_000 });
-  const caps = session.capabilities;
   return {
-    name: `${String(caps['appium:deviceName'] ?? caps.deviceName)}, iOS ${String(caps['appium:platformVersion'] ?? caps.platformVersion)}, Safari (simulator)`,
+    name: `${process.env.IPHONE_NAME ?? 'iPhone'}, iOS ${process.env.IPHONE_IOS}, Safari (simulator)`,
     goto: async (url) => void (await call('POST', `${at}/url`, { url })),
     run,
     tap: (name, where) =>
