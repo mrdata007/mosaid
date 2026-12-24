@@ -205,7 +205,7 @@ describe('the form', () => {
     expect(res.headers['access-control-allow-origin']).toBe(SITE);
     expect(res.headers['cache-control']).toBe('no-store');
     await h.settle();
-    expect(h.calls).toEqual([{ email: 'salma.main@atlas-test.ma', firstName: 'Salma', sector: 'btp', language: 'fr', source: 'meta' }]);
+    expect(h.calls).toEqual([{ offer: 'guide-2027', email: 'salma.main@atlas-test.ma', firstName: 'Salma', sector: 'btp', language: 'fr', source: 'meta' }]);
     expect(await leads()).toEqual([
       { email: 'salma.main@atlas-test.ma', first_name: 'Salma', sector: 'btp', language: 'fr', utm_campaign: 'guide-btp', brevo_error: null, synced: true, attempts: 1, given_up: false },
     ]);

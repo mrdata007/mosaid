@@ -19,11 +19,24 @@ import { authHeaderValue, type ProviderConfig } from '../auth/recovery-http.js';
 export const GUIDE_SECTORS = ['btp', 'atelier', 'negoce', 'marches', 'autre'] as const;
 export type GuideSector = (typeof GUIDE_SECTORS)[number];
 
-/** Where the confirmation click lands (the thanks page with the PDF), by the form's language. */
-export const GUIDE_REDIRECT = {
-  fr: 'https://mosaid.ma/guide-2027/merci/',
-  ar: 'https://mosaid.ma/guide-2027/merci/ar.html',
-} as const;
+/** 1619: supported lead-magnet offers sharing the guide_leads pipeline and Brevo daily cap. */
+export const GUIDE_OFFERS = ['guide-2027', 'pack-btp'] as const;
+export type GuideOffer = (typeof GUIDE_OFFERS)[number];
+
+/** Where the confirmation click lands, by offer and form language. */
+export const GUIDE_OFFER_REDIRECT: Record<GuideOffer, { fr: string; ar: string }> = {
+  'guide-2027': {
+    fr: 'https://mosaid.ma/guide-2027/merci/',
+    ar: 'https://mosaid.ma/guide-2027/merci/ar.html',
+  },
+  'pack-btp': {
+    fr: 'https://mosaid.ma/pack-btp/merci/',
+    ar: 'https://mosaid.ma/pack-btp/merci/ar.html',
+  },
+};
+
+/** Back-compat alias for the Guide 2027 redirect map. */
+export const GUIDE_REDIRECT = GUIDE_OFFER_REDIRECT['guide-2027'];
 
 /** Sector as shown in Brevo (SECTEUR attribute): readable French words, the same for both page languages. */
 export const GUIDE_SECTOR_LABEL: Record<GuideSector, string> = {
@@ -50,6 +63,7 @@ export interface GuideBrevoConfig extends GuideBrevoSettings {
 }
 
 export interface GuideLead {
+  offer?: GuideOffer;
   email: string;
   firstName: string;
   sector: GuideSector;
@@ -75,6 +89,19 @@ export function guideSettingsFromEnv(env: Record<string, string | undefined>): G
   const templateId = posInt(env.BREVO_GUIDE_DOI_TEMPLATE_ID);
   if (listId === 'bad') throw new Error('BREVO_GUIDE_LIST_ID');
   if (templateId === 'bad') throw new Error('BREVO_GUIDE_DOI_TEMPLATE_ID');
+  if (listId === null || templateId === null) return null;
+  return { listId, templateId };
+}
+
+/**
+ * 1619: BREVO_PACK_BTP_LIST_ID + BREVO_PACK_BTP_DOI_TEMPLATE_ID -> settings for the BTP/Marchés publics pack,
+ * or null when either is empty (offer off). Throws the NAME of a bad variable, never its value.
+ */
+export function packBtpSettingsFromEnv(env: Record<string, string | undefined>): GuideBrevoSettings | null {
+  const listId = posInt(env.BREVO_PACK_BTP_LIST_ID);
+  const templateId = posInt(env.BREVO_PACK_BTP_DOI_TEMPLATE_ID);
+  if (listId === 'bad') throw new Error('BREVO_PACK_BTP_LIST_ID');
+  if (templateId === 'bad') throw new Error('BREVO_PACK_BTP_DOI_TEMPLATE_ID');
   if (listId === null || templateId === null) return null;
   return { listId, templateId };
 }
@@ -111,8 +138,8 @@ export function validFirstName(s: string): boolean {
   return NAME_RE.test(s) && HAS_LETTER.test(s) && s === s.trim() && !/\s{2}/.test(s);
 }
 
-/** SOURCE (a tag from our own links): letters, digits, dot, underscore, hyphen; anything else = guide-2027. */
-const sourceTag = (s: string | null): string => (s && /^[A-Za-z0-9._-]{1,60}$/.test(s) ? s : 'guide-2027');
+/** SOURCE (a tag from our own links): letters, digits, dot, underscore, hyphen; anything else = offer name. */
+const sourceTag = (s: string | null, offer: GuideOffer): string => (s && /^[A-Za-z0-9._-]{1,60}$/.test(s) ? s : offer);
 
 /**
  * The double opt-in body. `withAttributes` false (the contact already exists in Brevo, created by someone else or
@@ -120,17 +147,18 @@ const sourceTag = (s: string | null): string => (s && /^[A-Za-z0-9._-]{1,60}$/.t
  * contact's PRENOM / SECTEUR / SOURCE. A first name that fails validFirstName is sent empty.
  */
 export function guideDoiBody(cfg: GuideBrevoSettings, lead: GuideLead, withAttributes = true): Record<string, unknown> {
+  const offer: GuideOffer = lead.offer ?? 'guide-2027';
   return {
     email: lead.email,
     includeListIds: [cfg.listId],
     templateId: cfg.templateId,
-    redirectionUrl: GUIDE_REDIRECT[lead.language],
+    redirectionUrl: GUIDE_OFFER_REDIRECT[offer][lead.language],
     ...(withAttributes
       ? {
           attributes: {
             PRENOM: validFirstName(lead.firstName) ? lead.firstName : '',
             SECTEUR: GUIDE_SECTOR_LABEL[lead.sector],
-            SOURCE: sourceTag(lead.source),
+            SOURCE: sourceTag(lead.source, offer),
           },
         }
       : {}),

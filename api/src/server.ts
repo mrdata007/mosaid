@@ -65,7 +65,7 @@ import { registerOpsStatusRoutes } from './public/ops-status.js';
 import { registerSelfSignupRoutes } from './public/self-signup.js';
 import { registerGuideLeadRoutes } from './public/guide-leads.js';
 import { makeGuideTokens } from './public/guide-token.js';
-import { guideBrevoConfig, sendGuideDoi, type GuideBrevoResult, type GuideLead } from './mail/brevo-guide.js';
+import { guideBrevoConfig, sendGuideDoi, type GuideBrevoResult, type GuideLead, type GuideOffer } from './mail/brevo-guide.js';
 import { makeLeadAlert, type LeadAlert } from './lead-alert.js';
 import { makeDemoReceivedSender, type DemoReceivedSender } from './mail/demo-received.js';
 import { httpTemplateMailer } from './mail/template-send.js';
@@ -642,19 +642,29 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
     });
   });
 
-  // 1610 Guide 2027 leads (/v1/public/guide-leads): OFF (404) unless BREVO_GUIDE_LIST_ID and BREVO_GUIDE_DOI_TEMPLATE_ID
-  // are set. Own scope for its body parser, CORS and error shapes. No session, no cookie read.
+  // 1610/1619 Lead-magnet forms (/v1/public/guide-leads): each offer ('guide-2027' | 'pack-btp') is OFF (404) unless
+  // its Brevo list + DOI template ids are set. Own scope for body parser, CORS and error shapes. No session, no cookie read.
   const guideCfg = guideBrevoConfig(config.guideBrevo ?? null, config.recovery?.email);
+  const packBtpCfg = guideBrevoConfig(config.packBtpBrevo ?? null, config.recovery?.email);
+  const enabledGuideOffers = new Set<GuideOffer>();
+  if (config.guideBrevo != null) enabledGuideOffers.add('guide-2027');
+  if (config.packBtpBrevo != null) enabledGuideOffers.add('pack-btp');
+  const guideBrevoByOffer: Partial<Record<GuideOffer, ((lead: GuideLead) => Promise<GuideBrevoResult>) | null>> = {
+    'guide-2027': deps.guideBrevo !== undefined ? deps.guideBrevo : guideCfg ? (lead) => sendGuideDoi(guideCfg, lead) : null,
+    'pack-btp': deps.guideBrevo !== undefined ? deps.guideBrevo : packBtpCfg ? (lead) => sendGuideDoi(packBtpCfg, lead) : null,
+  };
   void app.register(async (scope) => {
     registerGuideLeadRoutes(scope, {
       pool: deps.db,
-      enabled: config.guideBrevo != null,
+      enabled: enabledGuideOffers.size > 0,
+      enabledOffers: enabledGuideOffers,
       origins: config.publicSiteOrigins ?? ['https://mosaid.ma'],
       tokens: makeGuideTokens(config.pinPepper, () => now().getTime()),
       ipMaxPerHour: config.guideIpMaxPerHour ?? 30,
       netMaxPerHour: config.guideNetMaxPerHour ?? 60,
       brevoDailyMax: config.guideBrevoDailyMax ?? 100,
-      brevo: deps.guideBrevo !== undefined ? deps.guideBrevo : guideCfg ? (lead) => sendGuideDoi(guideCfg, lead) : null,
+      brevo: guideBrevoByOffer['guide-2027'] ?? null,
+      brevoByOffer: guideBrevoByOffer,
       alert: leadAlert,
       ...(deps.guideTrack ? { track: deps.guideTrack } : {}),
     });

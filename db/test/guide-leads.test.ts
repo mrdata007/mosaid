@@ -120,10 +120,12 @@ describe('auth.guide_leads: table rules', () => {
       'guide_brevo_cap_alert_once',
       'guide_lead_brevo_result',
       'guide_lead_claim_batch',
+      'guide_lead_claim_batch_offers',
       'guide_lead_requeue',
       'guide_lead_status',
       'guide_leads_purge',
       'submit_guide_lead',
+      'submit_guide_lead_offer',
     ]);
     for (const f of fns) {
       expect(f.usr, f.name).toBe(false);
