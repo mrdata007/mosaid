@@ -19,7 +19,7 @@ import { authHeaderValue, type ProviderConfig } from '../auth/recovery-http.js';
 export const GUIDE_SECTORS = ['btp', 'atelier', 'negoce', 'marches', 'autre'] as const;
 export type GuideSector = (typeof GUIDE_SECTORS)[number];
 
-/** 1618: supported lead-magnet offers sharing the guide_leads pipeline and Brevo daily cap. */
+/** 1619: supported lead-magnet offers sharing the guide_leads pipeline and Brevo daily cap. */
 export const GUIDE_OFFERS = ['guide-2027', 'pack-btp'] as const;
 export type GuideOffer = (typeof GUIDE_OFFERS)[number];
 
@@ -94,7 +94,7 @@ export function guideSettingsFromEnv(env: Record<string, string | undefined>): G
 }
 
 /**
- * 1618: BREVO_PACK_BTP_LIST_ID + BREVO_PACK_BTP_DOI_TEMPLATE_ID -> settings for the BTP/Marchés publics pack,
+ * 1619: BREVO_PACK_BTP_LIST_ID + BREVO_PACK_BTP_DOI_TEMPLATE_ID -> settings for the BTP/Marchés publics pack,
  * or null when either is empty (offer off). Throws the NAME of a bad variable, never its value.
  */
 export function packBtpSettingsFromEnv(env: Record<string, string | undefined>): GuideBrevoSettings | null {

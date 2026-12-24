@@ -1,4 +1,4 @@
-// 1618: Pack BTP & Marchés publics ad funnel — API multi-offer routing, Brevo pack settings,
+// 1619: Pack BTP & Marchés publics ad funnel — API multi-offer routing, Brevo pack settings,
 // self-signup UTM attribution, CLI funnel args, and WhatsApp sales-bot PACK BTP triggers.
 import { generateKeyPairSync } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -55,7 +55,7 @@ beforeEach(async () => {
   });
 });
 
-describe('1618 Brevo pack-btp settings & DOI redirect', () => {
+describe('1619 Brevo pack-btp settings & DOI redirect', () => {
   it('parses BREVO_PACK_BTP_* env vars cleanly and throws only variable name on invalid input', () => {
     expect(packBtpSettingsFromEnv({})).toBeNull();
     expect(packBtpSettingsFromEnv({ BREVO_PACK_BTP_LIST_ID: '8' })).toBeNull();
@@ -95,7 +95,7 @@ describe('1618 Brevo pack-btp settings & DOI redirect', () => {
   });
 });
 
-describe('1618 HTTP routes: pack-btp lead capture & attributed self-signup', () => {
+describe('1619 HTTP routes: pack-btp lead capture & attributed self-signup', () => {
   it('returns 404 for offre=pack-btp when only guide-2027 is enabled, and accepts when enabled', async () => {
     const onlyGuide = buildServer({
       db: poolFor(t),
@@ -212,7 +212,7 @@ describe('1618 HTTP routes: pack-btp lead capture & attributed self-signup', () 
   });
 });
 
-describe('1618 WhatsApp sales-bot PACK BTP triggers', () => {
+describe('1619 WhatsApp sales-bot PACK BTP triggers', () => {
   it('routes FR and AR Pack BTP keywords to interactive button messages with titles <= 20 chars', () => {
     for (const phrase of ['PACK BTP', 'Bonjour, je veux le pack marchés publics', 'excel btp', 'bpde']) {
       const msg = buildSalesBotMessage(phrase);

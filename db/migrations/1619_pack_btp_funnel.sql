@@ -1,4 +1,4 @@
--- 1618: BTP & Marchés publics ad funnel — multi-offer guide_leads ('guide-2027' | 'pack-btp'),
+-- 1619: BTP & Marchés publics ad funnel — multi-offer guide_leads ('guide-2027' | 'pack-btp'),
 --       first-party UTM / source attribution on auth.self_signups, and a zero-PII funnel summary RPC.
 -- REVIEW STOP: public unauthenticated writes, personal data (law 09-08). Safe to run twice.
 --

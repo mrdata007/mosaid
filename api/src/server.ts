@@ -642,7 +642,7 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
     });
   });
 
-  // 1610/1618 Lead-magnet forms (/v1/public/guide-leads): each offer ('guide-2027' | 'pack-btp') is OFF (404) unless
+  // 1610/1619 Lead-magnet forms (/v1/public/guide-leads): each offer ('guide-2027' | 'pack-btp') is OFF (404) unless
   // its Brevo list + DOI template ids are set. Own scope for body parser, CORS and error shapes. No session, no cookie read.
   const guideCfg = guideBrevoConfig(config.guideBrevo ?? null, config.recovery?.email);
   const packBtpCfg = guideBrevoConfig(config.packBtpBrevo ?? null, config.recovery?.email);

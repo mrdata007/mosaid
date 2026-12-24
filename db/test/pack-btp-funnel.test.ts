@@ -1,4 +1,4 @@
-// 1618: Pack BTP & Marchés publics ad funnel — multi-offer guide_leads, self_signups UTM attribution,
+// 1619: Pack BTP & Marchés publics ad funnel — multi-offer guide_leads, self_signups UTM attribution,
 // and zero-PII funnel_attribution_summary RPC.
 import { createHash } from 'node:crypto';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
@@ -32,7 +32,7 @@ const asAuth = <T>(fn: (q: Db['query']) => Promise<T>) =>
 
 const sha = (s: string) => createHash('sha256').update(s).digest('hex');
 
-describe('1618 multi-offer auth.guide_leads', () => {
+describe('1619 multi-offer auth.guide_leads', () => {
   it('allows the same e-mail to claim both guide-2027 and pack-btp independently while sharing the daily Brevo cap', async () => {
     const [g1] = await asAuth((q) =>
       q<{ outcome: string; offer: string; claimed: boolean; cap_hit: boolean; lead_id: string }>(
@@ -99,7 +99,7 @@ describe('1618 multi-offer auth.guide_leads', () => {
   });
 });
 
-describe('1618 auth.self_signups attribution and funnel summary', () => {
+describe('1619 auth.self_signups attribution and funnel summary', () => {
   it('persists source and UTM tags on submit_self_signup_attributed and aggregates zero-PII counts', async () => {
     await asAuth((q) =>
       q(

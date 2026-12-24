@@ -159,7 +159,7 @@ const EnvSchema = z.object({
   // and Brevo double opt-in calls a day (the free plan sends about 300 e-mails a day in all).
   BREVO_GUIDE_LIST_ID: z.string().optional(),
   BREVO_GUIDE_DOI_TEMPLATE_ID: z.string().optional(),
-  // 1618 Pack BTP & Marchés publics ad funnel: independent Brevo list + DOI template (shares GUIDE_BREVO_DAILY_MAX).
+  // 1619 Pack BTP & Marchés publics ad funnel: independent Brevo list + DOI template (shares GUIDE_BREVO_DAILY_MAX).
   BREVO_PACK_BTP_LIST_ID: z.string().optional(),
   BREVO_PACK_BTP_DOI_TEMPLATE_ID: z.string().optional(),
   GUIDE_IP_MAX_PER_HOUR: z.coerce.number().int().min(1).max(1000).default(30),
@@ -341,7 +341,7 @@ export interface Config {
   selfSignupPendingMax?: number;
   /** 1610 Guide 2027 leads: the Brevo list and double opt-in template ids; absent / null = the form answers 404. */
   guideBrevo?: GuideBrevoSettings | null;
-  /** 1618 Pack BTP & Marchés publics leads: the Brevo list and DOI template ids; absent / null = pack-btp answers 404. */
+  /** 1619 Pack BTP & Marchés publics leads: the Brevo list and DOI template ids; absent / null = pack-btp answers 404. */
   packBtpBrevo?: GuideBrevoSettings | null;
   /** 1610 Guide 2027 leads: tries per IP and hour; absent = 30. */
   guideIpMaxPerHour?: number;

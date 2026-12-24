@@ -38,7 +38,7 @@
 #   deploy/mosaid.sh guide-leads-status  counts of the guide 2027 leads (sent, waiting, given up, Brevo calls today; no address)
 #   deploy/mosaid.sh guide-leads-requeue  re-arm the guide 2027 leads given up after the Brevo retries (after fixing Brevo)
 #   deploy/mosaid.sh guide-leads-purge [--months 24] [--dry-run]  the 24-month retention rule by hand
-#   deploy/mosaid.sh funnel-attribution [--days 30]  counts-only lead & signup attribution by offer/plan and UTM (1618; zero PII)
+#   deploy/mosaid.sh funnel-attribution [--days 30]  counts-only lead & signup attribution by offer/plan and UTM (1619; zero PII)
 #   deploy/mosaid.sh send-notifications [--dry-run]  the automatic e-mails (2026-11-20; needs DATABASE_MAILER_URL)
 #   deploy/mosaid.sh create-company [args] / issue-credentials [args]  the credential CLIs (api/src/cli), in ops, with PIN_PEPPER
 #   deploy/mosaid.sh clone-company <source uuid> "<new name>" / delete-test-company <test uuid>

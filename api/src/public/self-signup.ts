@@ -95,7 +95,7 @@ export const SelfSignupSchema = z
     ia_version: z.coerce.number().int().min(1).max(9999).optional(),
     ia_langue: z.enum(['fr', 'ar']).optional(),
     ia_sha256: z.string().trim().toLowerCase().regex(/^[0-9a-f]{64}$/).optional(),
-    // 1618: optional first-party attribution from ad funnels / landing links (sanitized, never rejects signup).
+    // 1619: optional first-party attribution from ad funnels / landing links (sanitized, never rejects signup).
     source: tag(60),
     utm_source: tag(100),
     utm_medium: tag(100),

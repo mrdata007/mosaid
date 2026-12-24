@@ -122,7 +122,7 @@ export interface GuideLeadRouteDeps {
   pool: DbPool;
   /** BREVO_GUIDE_LIST_ID + BREVO_GUIDE_DOI_TEMPLATE_ID set. False = every route answers 404 (unless enabledOffers is non-empty). */
   enabled: boolean;
-  /** 1618: exact set of enabled offers. When omitted, defaults to ['guide-2027'] if enabled is true, else empty. */
+  /** 1619: exact set of enabled offers. When omitted, defaults to ['guide-2027'] if enabled is true, else empty. */
   enabledOffers?: ReadonlySet<GuideOffer>;
   /** Exact origins of the public site, e.g. ['https://mosaid.ma']. */
   origins: readonly string[];
@@ -140,7 +140,7 @@ export interface GuideLeadRouteDeps {
   newAlertAbove?: number;
   /** The Brevo call (default / guide-2027); null = Brevo not configured on this server (leads wait for the retry job). */
   brevo: ((lead: GuideLead) => Promise<GuideBrevoResult>) | null;
-  /** 1618: optional per-offer Brevo senders; falls back to `brevo` for 'guide-2027'. */
+  /** 1619: optional per-offer Brevo senders; falls back to `brevo` for 'guide-2027'. */
   brevoByOffer?: Partial<Record<GuideOffer, ((lead: GuideLead) => Promise<GuideBrevoResult>) | null>>;
   /** Phone alert to Ali (ntfy): Brevo cap reached, unusual day. Never personal data. */
   alert?: LeadAlert;
