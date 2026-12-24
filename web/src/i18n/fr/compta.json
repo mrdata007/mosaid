@@ -144,6 +144,7 @@
         "advance_rate_unconfirmed": "Vérifiez le taux de TVA de l’avance.",
         "opening_vat_unconfirmed": "Vérifiez la TVA du solde d’ouverture.",
         "over_12_months": "Paiement de plus de 12 mois à vérifier.",
+        "credit_note": "Régularisation avoir",
         "art91_prorata_100": "Vérifiez le prorata de déduction.",
         "withholding_not_recorded": "Vérifiez la retenue à la source."
       },
@@ -691,6 +692,7 @@
     "endorsementReturned": "retourné le {{date}}"
   },
   "bills": {
+    "withheldExcess": "{{amount}} retenus en trop : l’avoir a réduit la TVA de cette facture.",
     "sources": {
       "label": "Documents à l’origine de la facture",
       "order": "Bon de commande",

@@ -137,6 +137,8 @@ export const billsGet = defineOp({
     creditNoteReason: z.enum(['return', 'discount']).nullable().optional(),
     /** 0074: what the supplier owes us when credit notes exceed what was left (null as openCentimes). */
     creditCentimes: z.number().int().nullable(),
+    /** 1615: VAT withheld beyond the VAT the bill still has after its credit notes (absent: an older server; 0: nothing). */
+    withheldExcessCentimes: z.number().int().optional(),
     /** Allocations on this bill, released ones included (empty without supplier_payments.view). */
     payments: z.array(DocumentPayment),
     /** 0075: the bill was entered without a file; it needs the Checker even after a file is attached. */
