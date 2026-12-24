@@ -179,6 +179,9 @@ services:
       # 1610 Guide 2027 leads (/v1/public/guide-leads): OFF (404) while the two Brevo ids are empty. The Brevo key is RECOVERY_EMAIL_KEY.
       BREVO_GUIDE_LIST_ID: ${BREVO_GUIDE_LIST_ID:-}
       BREVO_GUIDE_DOI_TEMPLATE_ID: ${BREVO_GUIDE_DOI_TEMPLATE_ID:-}
+      # 1619 Pack BTP & Marchés publics leads (same endpoint with offre=pack-btp): OFF (404) while empty. Shares GUIDE_BREVO_DAILY_MAX.
+      BREVO_PACK_BTP_LIST_ID: ${BREVO_PACK_BTP_LIST_ID:-}
+      BREVO_PACK_BTP_DOI_TEMPLATE_ID: ${BREVO_PACK_BTP_DOI_TEMPLATE_ID:-}
       GUIDE_IP_MAX_PER_HOUR: ${GUIDE_IP_MAX_PER_HOUR:-30}
       GUIDE_NET_MAX_PER_HOUR: ${GUIDE_NET_MAX_PER_HOUR:-60}
       GUIDE_BREVO_DAILY_MAX: ${GUIDE_BREVO_DAILY_MAX:-100}
@@ -660,9 +663,11 @@ services:
       # 2026-12-18: with RECOVERY_EMAIL_URL / _KEY / _AUTH / _FORMAT and MAIL_TEMPLATE_IDS above (the api's own Brevo settings) the
       # lifecycle e-mails go straight to Brevo, not to n8n. LIFECYCLE_MAIL_VIA=n8n forces the n8n path.
       LIFECYCLE_MAIL_VIA: ${LIFECYCLE_MAIL_VIA:-}
-      # 1610: the retry job of the guide 2027 leads (deploy/mosaid.sh guide-leads-sync) uses the same Brevo key and ids as api.
+      # 1610/1619: the retry job of the guide 2027 and Pack BTP leads (deploy/mosaid.sh guide-leads-sync) uses the same Brevo key and ids as api.
       BREVO_GUIDE_LIST_ID: ${BREVO_GUIDE_LIST_ID:-}
       BREVO_GUIDE_DOI_TEMPLATE_ID: ${BREVO_GUIDE_DOI_TEMPLATE_ID:-}
+      BREVO_PACK_BTP_LIST_ID: ${BREVO_PACK_BTP_LIST_ID:-}
+      BREVO_PACK_BTP_DOI_TEMPLATE_ID: ${BREVO_PACK_BTP_DOI_TEMPLATE_ID:-}
       GUIDE_BREVO_DAILY_MAX: ${GUIDE_BREVO_DAILY_MAX:-100}
       # Same switch as api. The sender also requires the lifecycle webhook and owner consent.
       WEEKLY_MONEY_EMAIL: ${WEEKLY_MONEY_EMAIL:-off}

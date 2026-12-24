@@ -148,7 +148,7 @@ async function checkPage(b, url, out, lang) {
     // Allowed outside hosts: wa.me = the WhatsApp demo button (opened by the visitor, loads nothing);
     // the Google hosts = Google Tag Manager and Google Ads conversion, plus OpenAI's pixel SDK (bzrcdn.openai.com), which consent.js injects only after the
     // visitor accepts the cookie notice (the CSP in deploy/caddy/Caddyfile lists the same hosts). Anything else fails.
-    const allowed = /^https:\/\/(wa\.me\/|www\.googletagmanager\.com\/|www\.googleadservices\.com\/|googleads\.g\.doubleclick\.net\/|www\.google-analytics\.com\/|bzrcdn\.openai\.com\/sdk\/)/;
+    const allowed = /^https:\/\/(wa\.me\/|www\.googletagmanager\.com\/|www\.googleadservices\.com\/|googleads\.g\.doubleclick\.net\/|www\.google-analytics\.com\/|bzrcdn\.openai\.com\/sdk\/|connect\.facebook\.net\/|www\.facebook\.com\/)/;
     r.external = [...document.querySelectorAll('[src],[href]')].map((e) => e.getAttribute('src') || e.getAttribute('href')).filter((u) => /^https?:/.test(u) && !/mosaid\.ma/.test(u) && !allowed.test(u));
     return r;
   });

@@ -15,10 +15,14 @@ const VERIFY_CODE_SPACE_HINT_RE = /\bmosaid[\s_-]+(?:(?=[0-9a-f]*[a-f])[0-9a-f]{
 const VERIFY_CODE_HYPHEN_HINT_RE = /\bmosaid-[a-z0-9]{4,12}\b/i;
 
 export const SALES_BOT_TRIAL_URL_FR = 'https://mosaid.ma/inscription/';
+export const SALES_BOT_TRIAL_MARCHES_URL_FR = 'https://mosaid.ma/inscription/?formule=marches&source=wa-pack-btp';
+export const SALES_BOT_PACK_BTP_URL_FR = 'https://mosaid.ma/pack-btp/merci/?src=wa';
 export const SALES_BOT_DEMO_URL_FR = 'https://mosaid.ma/demo.html';
 export const SALES_BOT_TARIFS_URL_FR = 'https://mosaid.ma/tarifs.html';
 export const SALES_BOT_WELCOME_IMAGE_FR = 'https://mosaid.ma/img/whatsapp/welcome-fr.png';
 export const SALES_BOT_TRIAL_URL_AR = 'https://mosaid.ma/inscription/ar.html';
+export const SALES_BOT_TRIAL_MARCHES_URL_AR = 'https://mosaid.ma/inscription/ar.html?formule=marches&source=wa-pack-btp';
+export const SALES_BOT_PACK_BTP_URL_AR = 'https://mosaid.ma/pack-btp/merci/ar.html?src=wa';
 export const SALES_BOT_DEMO_URL_AR = 'https://mosaid.ma/ar-demo.html';
 export const SALES_BOT_TARIFS_URL_AR = 'https://mosaid.ma/ar-tarifs.html';
 export const SALES_BOT_WELCOME_IMAGE_AR = 'https://mosaid.ma/img/whatsapp/welcome-ar.png';
@@ -75,6 +79,18 @@ export const SALES_BOT_REPLIES = {
     `• Essai gratuit 7 jours (200 Crédits IA inclus, sans carte bancaire) : ${SALES_BOT_TRIAL_URL_FR}\n` +
     `• Demander une démo : ${SALES_BOT_DEMO_URL_FR}\n\n` +
     'Sans abonnement, votre compte reste accessible en lecture seule pendant 30 jours.',
+  trial_marches:
+    '*Essai gratuit 7 jours — Formule Marchés*\n' +
+    'Dossiers d’appels d’offres, cautions, ordres de service, attachements, décomptes et retenue de garantie.\n\n' +
+    `• Démarrer l’essai (200 Crédits IA, sans carte bancaire) : ${SALES_BOT_TRIAL_MARCHES_URL_FR}\n` +
+    `• Demander une démo : ${SALES_BOT_DEMO_URL_FR}`,
+  pack_btp:
+    '*Pack gratuit · Marchés publics & BTP (Maroc)*\n' +
+    'Voici vos 5 modèles Excel (BPDE, attachement, décompte retenue 7 %, révision BAT6, pointage) et les 4 calculateurs en ligne :\n\n' +
+    `• Télécharger le Pack (ZIP) : ${SALES_BOT_PACK_BTP_URL_FR}\n` +
+    '• Simulateur prix de référence (décret 2-22-431) : https://mosaid.ma/outils/simulateur-prix-reference-marches-publics.html\n' +
+    '• Calculateur retenue de garantie 7 % : https://mosaid.ma/outils/calculateur-retenue-garantie-btp.html\n\n' +
+    `*Essai gratuit 7 jours (Formule Marchés)* : ${SALES_BOT_TRIAL_MARCHES_URL_FR}`,
 } as const;
 
 export const SALES_BOT_REPLIES_AR = {
@@ -125,6 +141,18 @@ export const SALES_BOT_REPLIES_AR = {
     `• تجربة مجانية لمدة 7 أيام (تشمل 200 رصيد ذكاء اصطناعي، دون بطاقة بنكية): ${SALES_BOT_TRIAL_URL_AR}\n` +
     `• طلب عرض تجريبي: ${SALES_BOT_DEMO_URL_AR}\n\n` +
     'دون اشتراك، يبقى حسابكم متاحاً للقراءة فقط لمدة 30 يوماً.',
+  trial_marches:
+    '*تجربة مجانية 7 أيام — باقة الصفقات (Marchés)*\n' +
+    'ملفات طلبات العروض، الكفالات، أوامر الخدمة، الكشوفات والاقتطاع الضماني.\n\n' +
+    `• ابدأ التجربة المجانية (200 رصيد ذكاء اصطناعي، دون بطاقة بنكية): ${SALES_BOT_TRIAL_MARCHES_URL_AR}\n` +
+    `• طلب عرض تجريبي: ${SALES_BOT_DEMO_URL_AR}`,
+  pack_btp:
+    '*الباك المجاني · الصفقات العمومية والبناء (المغرب)*\n' +
+    'إليكم 5 ملفات Excel جاهزة (BPDE، كشف المنجزات، الكشف المؤقت والاقتطاع 7%، مراجعة الأثمان BAT6، ورقة الحضور) مع 4 حاسبات مباشرة:\n\n' +
+    `• تحميل الباك (ZIP): ${SALES_BOT_PACK_BTP_URL_AR}\n` +
+    '• محاكي الثمن المرجعي (مرسوم 2-22-431): https://mosaid.ma/outils/simulateur-prix-reference-marches-publics.html\n' +
+    '• حاسبة الاقتطاع الضماني 7%: https://mosaid.ma/outils/calculateur-retenue-garantie-btp.html\n\n' +
+    `*تجربة مجانية 7 أيام (باقة الصفقات)*: ${SALES_BOT_TRIAL_MARCHES_URL_AR}`,
 } as const;
 
 export type SalesBotOutboundMessage =
@@ -218,6 +246,40 @@ const SECTORS_LIST_AR: SalesBotOutboundMessage = {
   fallbackText: SALES_BOT_REPLIES_AR.menu,
 };
 
+const PACK_BTP_MESSAGE_FR: SalesBotOutboundMessage = {
+  kind: 'button',
+  headerImageUrl: SALES_BOT_WELCOME_IMAGE_FR,
+  body:
+    '*Pack gratuit · Marchés publics & BTP*\n\n' +
+    'Téléchargez les 5 modèles Excel (BPDE, attachement, décompte 7 %, BAT6, pointage) et accédez aux 4 calculateurs en ligne :\n' +
+    `${SALES_BOT_PACK_BTP_URL_FR}\n\n` +
+    'Vous gérez plusieurs marchés publics ou chantiers ? Testez Mosaid gratuitement pendant 7 jours.',
+  footer: 'mosaid.ma · Pack Marchés publics & BTP',
+  buttons: [
+    { id: 'wa_trial_marches_fr', title: 'Essai 7j · Marchés' },
+    { id: 'wa_pricing_fr', title: 'Voir les tarifs' },
+    { id: 'wa_demo_fr', title: 'Demander une démo' },
+  ],
+  fallbackText: SALES_BOT_REPLIES.pack_btp,
+};
+
+const PACK_BTP_MESSAGE_AR: SalesBotOutboundMessage = {
+  kind: 'button',
+  headerImageUrl: SALES_BOT_WELCOME_IMAGE_AR,
+  body:
+    '*الباك المجاني · الصفقات العمومية والبناء*\n\n' +
+    'حمّلوا 5 ملفات Excel جاهزة (BPDE، كشف المنجزات، الكشف المؤقت 7%، BAT6، الحضور) و4 حاسبات مباشرة:\n' +
+    `${SALES_BOT_PACK_BTP_URL_AR}\n\n` +
+    'تسيّرون عدة صفقات عمومية أو أوراش؟ جرّبوا Mosaid مجاناً لمدة 7 أيام.',
+  footer: 'mosaid.ma · الصفقات العمومية والبناء',
+  buttons: [
+    { id: 'wa_trial_marches_ar', title: 'تجربة 7 أيام' },
+    { id: 'wa_pricing_ar', title: 'الأسعار والباقات' },
+    { id: 'wa_demo_ar', title: 'طلب عرض تجريبي' },
+  ],
+  fallbackText: SALES_BOT_REPLIES_AR.pack_btp,
+};
+
 const INTERACTIVE_REPLY_MAP: ReadonlyMap<string, SalesBotOutboundMessage> = new Map<string, SalesBotOutboundMessage>([
   ['wa_sectors_fr', SECTORS_LIST_FR],
   ['wa_sectors_ar', SECTORS_LIST_AR],
@@ -233,6 +295,12 @@ const INTERACTIVE_REPLY_MAP: ReadonlyMap<string, SalesBotOutboundMessage> = new 
   ['wa_pricing_ar', { kind: 'text', body: SALES_BOT_REPLIES_AR.pricing, previewUrl: true }],
   ['wa_trial_fr', { kind: 'text', body: SALES_BOT_REPLIES.trial, previewUrl: true }],
   ['wa_trial_ar', { kind: 'text', body: SALES_BOT_REPLIES_AR.trial, previewUrl: true }],
+  ['wa_trial_marches_fr', { kind: 'text', body: SALES_BOT_REPLIES.trial_marches, previewUrl: true }],
+  ['wa_trial_marches_ar', { kind: 'text', body: SALES_BOT_REPLIES_AR.trial_marches, previewUrl: true }],
+  ['wa_demo_fr', { kind: 'text', body: SALES_BOT_REPLIES.trial, previewUrl: true }],
+  ['wa_demo_ar', { kind: 'text', body: SALES_BOT_REPLIES_AR.trial, previewUrl: true }],
+  ['wa_pack_btp_fr', PACK_BTP_MESSAGE_FR],
+  ['wa_pack_btp_ar', PACK_BTP_MESSAGE_AR],
 ]);
 
 /** Converts Arabic-Indic (٠-٩) and Eastern Arabic (۰-۹) digits to Western digits (0-9). */
@@ -293,6 +361,15 @@ export function buildSalesBotMessage(rawText: string): SalesBotOutboundMessage {
     /^(?:oui(?:\s+(?:merci|svp|s['’]il\s+vous\s+plait|volontiers))?|d['’]?accord|yes(?:\s+please)?)$/.test(strippedNorm) ||
     hasArabicWord(trimmed, ['تجربة', 'تجربه', 'جرب', 'تسجيل', 'التسجيل', 'عرض']) ||
     /^(?:نعم|موافق|أجل|اجل|ايوا|أيوا|بالتأكيد)(?:\s+(?:شكرا|شكراً|من\s+فضلك))?$/.test(strippedAr);
+
+  const isPackBtpIntent =
+    /\b(?:pack\s+(?:btp|marches?(?:\s+publics?)?|excel)|excel\s+(?:btp|marches?)|bpde)\b/.test(norm) ||
+    hasArabicWord(trimmed, ['باك']) ||
+    /(?:ملفات|نماذج)\s+(?:الصفقات|البناء|الأوراش|الاوراش)/.test(trimmed);
+
+  if (isPackBtpIntent) {
+    return isAr ? PACK_BTP_MESSAGE_AR : PACK_BTP_MESSAGE_FR;
+  }
 
   if (isTrialIntent) {
     return { kind: 'text', body: replies.trial, previewUrl: true };
