@@ -342,6 +342,7 @@ describe('period lock routes in the migrated database', () => {
       close_fiscal_year_once: [5, 0],
       reopen_fiscal_year_once: [0, 1],
       _cgi_post_allocation: [1, 0],
+      _cgi_post_credit_loss: [1, 0], // 1615, mode 'slide': a locked month sends it to the next open one (credit-note-vat.test.ts)
       _ledger_from_expense: [1, 0],
       declare_vat_return_once: [2, 0],
       _ledger_from_occasional_payment: [2, 1],

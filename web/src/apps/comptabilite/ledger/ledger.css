@@ -96,7 +96,7 @@
   white-space: normal;
   overflow: visible;
   padding: var(--mo-s-3);
-  overflow-wrap: anywhere;
+  overflow-wrap: break-word;
   text-align: start;
 }
 .mo-books-grid .o-list [data-money] {

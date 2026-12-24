@@ -1,6 +1,6 @@
 // 1614: the VAT to withhold on a payment (the line and « Appliquer »), and the nature of a supplier bill.
 import { fiscalPurchaseSet, fiscalWithholdingAdvice, mePermissions, supplierPaymentsRecord } from '@erp/contract';
-import { render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, describe, expect, it } from 'vitest';
@@ -351,5 +351,34 @@ describe('the nature of a supplier bill', () => {
     await user.selectOptions(within(dialog).getByRole('combobox'), 'GOODS');
     await user.click(within(dialog).getByRole('button', { name: 'Enregistrer' }));
     expect(await within(dialog).findByText('Cette facture a été approuvée par le Vérificateur : demandez au patron de corriger sa nature.')).toBeInTheDocument();
+  });
+});
+
+// 1615: a credit note came after the payment
+describe('a bill whose VAT was withheld in excess', () => {
+  it('says the amount, in French and in Arabic; nothing when there is none', async () => {
+    const paid = { ...serviceBill(), withheldExcessCentimes: 2_000 };
+    renderAt(billPath(SERVICE_BILL), { extraBills: [paid] });
+    expect(await screen.findByText(/^20,00\s+DH retenus en trop/)).toBeVisible();
+    cleanup();
+    await setLanguage('ar');
+    renderAt(billPath(SERVICE_BILL), { extraBills: [paid] });
+    expect(await screen.findByText(/^تم اقتطاع .*20,00.* أكثر من اللازم/)).toBeVisible();
+    cleanup();
+    await setLanguage('fr');
+    renderAt(billPath(SERVICE_BILL), { extraBills: [{ ...paid, withheldExcessCentimes: 0 }] });
+    expect(await screen.findAllByText(/F-2230/)).not.toHaveLength(0);
+    expect(screen.queryByText(/retenus en trop/)).toBeNull();
+  });
+
+  it('says "at least" when the payments were withheld at different rates', async () => {
+    const paid = { ...serviceBill(), withheldExcessCentimes: 0, withheldExcessMinCentimes: 125_000 };
+    renderAt(billPath(SERVICE_BILL), { extraBills: [paid] });
+    expect(await screen.findByText(/^Au moins 1[\s\u202f]250,00\s+DH retenus en trop/)).toBeVisible();
+    cleanup();
+    await setLanguage('ar');
+    renderAt(billPath(SERVICE_BILL), { extraBills: [paid] });
+    expect(await screen.findByText(/^تم اقتطاع .*250,00.* على الأقل أكثر من اللازم/)).toBeVisible();
+    await setLanguage('fr');
   });
 });

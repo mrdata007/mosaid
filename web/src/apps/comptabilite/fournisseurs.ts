@@ -43,6 +43,7 @@ import { changedFields, createInput, duplicatePartner, partnerGear, touchesLegal
 import { useVatOptions } from '../ventes/devis.form';
 import { SupplierBillRetiredNotice, withVatNotice } from '../ventes/vat2026';
 import { BillDuplicateNotice, DuplicateBillDetail, useDuplicateRefHint } from './bill-duplicate';
+import { BillWithheldExcess } from './bill-withheld-excess';
 import { BillSources } from './bill-sources';
 import { BillCheckWaitingDetail } from './bill-check-wait';
 import { SupplierCall } from './supplier-call';
@@ -623,7 +624,8 @@ function billForm(kind: 'invoice' | 'credit_note'): FormDef<Bill, BillDraft, Bil
     banner: billBanner,
     // VAT 2026: a bill dated from 2026 with a 7 % / 14 % line, warning only (confirmation is not refused here)
     // FW2 (MOS-UX-007 / 016): a number already posted for this supplier, with the bill and the way out
-    notice: withVatNotice<Bill>(BillSources, withVatNotice<Bill>(BillDuplicateNotice, SupplierBillRetiredNotice)),
+    // 1615: what was withheld in excess once a credit note is there
+    notice: withVatNotice<Bill>(BillSources, withVatNotice<Bill>(BillWithheldExcess, withVatNotice<Bill>(BillDuplicateNotice, SupplierBillRetiredNotice))),
     // L6: the supplier payments that pay this bill
     smartButtons: (r) => {
       const buttons: SmartButton[] = paymentsButton(r.payments, { base: SUPPLIER_PAYMENT_PATH, partner: r.supplierName, needs: NEEDS.supplierPayments, oneKey: b('smart.payment'), manyKey: b('smart.payments') });

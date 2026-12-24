@@ -102,7 +102,7 @@ export default [
         id: 'controles', h2: 'Les contrôles du bureau', toc: 'Contrôles',
         body: `<ul><li>une même personne n’apparaît pas sur deux chantiers pour la même journée ;</li><li>chaque nom correspond à une fiche connue, et tout nouveau journalier est identifié ;</li><li>les heures supplémentaires ont été demandées ou approuvées ;</li><li>le total des journées concorde avec les ressources prévues et l’avancement ;</li><li>la feuille d’un jour d’arrêt mentionne la cause.</li></ul>
 <p>Le tableau de pointage des ouvriers par semaine fait ressortir les anomalies. <strong>Exemple inventé</strong> : 12 ouvriers sur 6 jours donnent au plus 72 journées. Si la feuille en totalise 76, il y a un doublon ou un nom en trop.</p>
-<p>Le paiement, les majorations et les déclarations sociales obéissent au droit du travail : faites-les établir par la personne chargée de la paie. Le pointage lui fournit les faits.</p>`,
+<p>Le paiement, les majorations et les déclarations sociales obéissent au droit du travail : faites-les établir par la personne chargée de la paie. Le pointage lui fournit les faits. Pour démarrer sur tableur, téléchargez notre <a href="modeles/modele-feuille-pointage-ouvriers-excel.html">modèle Excel de feuille de pointage ouvriers</a> et testez le passage du brut au net avec le <a href="outils/simulateur-salaire-net-brut-maroc.html">simulateur de salaire net / brut Maroc</a>.</p>`,
       },
       {
         id: 'public', h2: 'Les points propres aux travaux publics', toc: 'Marchés publics',

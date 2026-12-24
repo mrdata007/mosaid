@@ -43,7 +43,7 @@ const MODELES = [
         h2: 'Mentions obligatoires d’une facture au Maroc (article 145 du CGI)',
         toc: 'Mentions obligatoires',
         body: `<ul><li><strong>Identifiants de votre entreprise :</strong> raison sociale, adresse, ICE (15 chiffres), identifiant fiscal (IF), registre du commerce (RC) et taxe professionnelle (patente).</li><li><strong>Identifiants du client :</strong> raison sociale, adresse et ICE client (obligatoire en B2B).</li><li><strong>Numérotation continue :</strong> série chronologique sans rupture ni doublon (ex. FA-2026-0001).</li><li><strong>Détail fiscal :</strong> date, désignation, quantité, prix unitaire HT, taux de TVA, montant de TVA, total TTC et mode de règlement (avec, selon votre régime, un droit de timbre de 0,25 % en cas de paiement en espèces : voir notre <a href="outils/calculateur-droit-de-timbre-maroc.html">calculateur du droit de timbre</a>).</li></ul>
-<p>Dès que votre volume dépasse quelques factures par mois, Excel ne protège plus la numérotation continue ni le suivi des impayés. Le <a href="comptabilite-facturation-maroc.html">logiciel de facturation au Maroc Mosaid</a> transforme vos devis en commandes, bons de livraison et factures PDF sans ressaisie.</p>`,
+<p>Dès que votre volume dépasse quelques factures par mois, Excel ne protège plus la <a href="articles/numerotation-factures-maroc.html">numérotation continue</a> ni le suivi des impayés (pour annuler une facture émise, utilisez notre <a href="modeles/modele-facture-avoir-excel.html">modèle Excel de facture d’avoir</a>). Le <a href="comptabilite-facturation-maroc.html">logiciel de facturation au Maroc Mosaid</a> transforme vos devis en commandes, bons de livraison et factures PDF sans ressaisie.</p>`,
       },
     ],
     faq: [
@@ -104,7 +104,7 @@ const MODELES = [
         h2: 'Télécharger le tableau de suivi chèques et LCN Excel',
         toc: 'Télécharger',
         body: `${dlBox('modele-echeancier-cheques-lcn.xlsx', 'modele-echeancier-cheques-lcn.xlsx', 'Suivi des chèques et LCN reçus et émis : numéro, partenaire, échéance, montant en DH et statut.')}
-<p>Ce tableau suivi chèques et LCN Excel Maroc évite d’oublier une remise en banque ou une échéance fournisseur. Pour relire un montant en lettres avant d’écrire un chèque, utilisez notre <a href="outils/convertisseur-montant-lettres-ice-tva.html">convertisseur montant en lettres FR / AR</a>.</p>`,
+<p>Ce tableau suivi chèques et LCN Excel Maroc évite d’oublier une remise en banque ou une échéance fournisseur. Pour préparer le dépôt au guichet, téléchargez aussi notre <a href="modeles/modele-bordereau-remise-cheques-excel.html">modèle Excel de bordereau de remise de chèques</a>, et pour relire un montant en lettres avant d’écrire un chèque, utilisez notre <a href="outils/convertisseur-montant-lettres-ice-tva.html">convertisseur montant en lettres FR / AR</a>.</p>`,
       },
       {
         id: 'automatiser',

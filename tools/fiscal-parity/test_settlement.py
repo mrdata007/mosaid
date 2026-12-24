@@ -1,7 +1,7 @@
 """Compare the published reference profile with the actual PostgreSQL centime calculation."""
 
 from datetime import date, datetime, time, timedelta
-from decimal import Decimal
+from decimal import ROUND_HALF_UP, Decimal
 from itertools import product
 import os
 from random import Random
@@ -11,7 +11,7 @@ from psycopg.types.json import Jsonb
 import pytest
 
 from fiscal.cgi_firewall import evaluate_transaction
-from fiscal.models import History, InvoiceLine, Party, Transaction
+from fiscal.models import GivenBack, History, InvoiceLine, OpenLine, Party, Transaction
 
 D = Decimal
 DAY = date(2026, 9, 1)
@@ -19,6 +19,36 @@ DAY = date(2026, 9, 1)
 
 def amount(centimes):
     return D(centimes) / 100
+
+
+def with_credit_cases():
+    """What is left on each line after a credit note: some lines were paid beyond their new amount."""
+    rng = Random(161500)
+    for number in range(160):
+        rates = rng.sample([0, 10, 20], rng.randint(1, 3)) + ([20] if number % 4 == 0 else [])
+        left = []
+        for i, rate in enumerate(rates):
+            ht = rng.randint(1000, 90000)
+            if i and rng.random() < 0.6:
+                ht = -rng.randint(1, 3000)
+            vat = int(D(ht * rate / D(100)).to_integral_value(ROUND_HALF_UP)) + rng.choice([0, 0, 1])
+            lost = -rng.randint(0, abs(vat)) if ht < 0 and vat < 0 else 0
+            back = (lost, -rng.randint(0, abs(ht)) if lost else 0)
+            left.append((ht, vat, rate, back if ht + vat <= 0 else None))
+        room = sum(ht + vat for ht, vat, _, _ in left)
+        if room < 1:
+            continue
+        yield dict(
+            left=left,
+            gross=rng.choice([room, rng.randint(1, room)]),
+            method=rng.choice(["ESPECES", "VIREMENT"]),
+            cash_day=rng.choice([0, 499999, 500000]),
+            cash_month=500000,
+            operation=rng.choice(["GOODS", "EQUIPMENT_WORKS"]),
+            direction=rng.choice(["PURCHASE", "PURCHASE", "SALE"]),
+            basis=rng.randint(0, 9000),
+            taken=rng.randint(0, 9000),
+        )
 
 
 def cents(value):
@@ -138,7 +168,7 @@ def db():
         yield conn
 
 
-@pytest.mark.parametrize("case", list(cases()))
+@pytest.mark.parametrize("case", [*cases(), *with_credit_cases()])
 def test_settlement(db, case):
     paid = case.get("paid", DAY)
 
@@ -155,6 +185,9 @@ def test_settlement(db, case):
         )
 
     turnover = case.get("turnover", 50000000000)
+    left = case.get("left")
+    if left:
+        case = case | dict(lines=[(90000, rate) for _, _, rate, _ in left])
     lines = tuple(
         InvoiceLine(
             description="Poste",
@@ -194,6 +227,17 @@ def test_settlement(db, case):
         cash_month=amount(case.get("cash_month", 0)),
         service_month=amount(case.get("service", 0)),
         ras_bases_by_rate={key: amount(basis) for key in ("0", "0.75", "1")},
+        ras_taken_by_rate={key: amount(case.get("taken", 0)) for key in ("0", "0.75", "1")},
+        open_lines=tuple(
+            OpenLine(
+                ht=amount(ht),
+                vat=amount(vat),
+                back=back and GivenBack(lost_cash_art_106_ii=amount(back[0]), reintegration_ht=amount(back[1])),
+            )
+            for ht, vat, _, back in left
+        )
+        if left
+        else None,
     )
     expected = evaluate_transaction(tx, h)
     terms = dict(
@@ -219,12 +263,21 @@ def test_settlement(db, case):
         )
         for l in lines
     ]
+    if left:
+        terms["credit_rule"] = 2
+        terms["document_total"] = total
+        native_lines = [
+            dict(gross=ht + vat, vat=vat, excluded=False, rate_bp=rate * 100)
+            | (dict(back=dict(lost=back[0], reintegration_ht=back[1])) if back else {})
+            for ht, vat, rate, back in left
+        ]
     history = dict(
         previous=previous,
         cash_today=cents(h.cash_today),
         cash_month=cents(h.cash_month),
         service_month=cents(h.service_month),
         ras_bases={key: basis for key in ("0", "7500", "10000")},
+        ras_taken={key: case.get("taken", 0) for key in ("0", "7500", "10000")},
     )
     actual = db.execute(
         "SELECT app._cgi_settlement(%s,%s,%s,%s)",

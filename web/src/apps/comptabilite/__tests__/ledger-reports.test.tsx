@@ -1,6 +1,6 @@
 import {
   ledgerAccounts, ledgerBalanceSheet, ledgerCpc, ledgerEntries, ledgerEntryGet, ledgerJournals, ledgerPeriods, ledgerPostManual,
-  ledgerRules, ledgerSettings, ledgerTrialBalance, ledgerVatDeclare, ledgerVatHistory, ledgerVatReview, mePermissions, planStatus,
+  ledgerRules, ledgerSettings, ledgerTrialBalance, ledgerVatDeclare, ledgerVatHistory, ledgerVatReview, mePermissions, planStatus, type OpOutput,
 } from '@erp/contract';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
@@ -49,8 +49,8 @@ function mount(route: string, first: FixtureEntry[] = [], rights = ['ledger.view
 }
 afterEach(async () => { await setLanguage('fr'); });
 
-const snapshot = (revision: string, due: string, filed = false) => fixture(ledgerVatReview, {
-  revision: revision.repeat(64), deductions: [], filed,
+const snapshot = (revision: string, due: string, filed = false, deductions: OpOutput<typeof ledgerVatReview>['deductions'] = []) => fixture(ledgerVatReview, {
+  revision: revision.repeat(64), deductions, filed,
   figures: vatTotals.map(line => ({
     side: 'total', line, vatRateBp: 0, baseCentimes: '0', vatCentimes: line === 'due' ? due : '0', flag: null,
   })),
@@ -72,6 +72,19 @@ it('opens the actual frozen month after a frequency switch and prepares the next
   expect(await screen.findByRole('checkbox', { name: /J’ai vérifié/ })).not.toBeChecked();
   expect(calls(ledgerVatReview.name).at(-1)!.input).toEqual({ year: 2025, period: 2, kind: 'quarterly' });
   expect(screen.queryByText(/Déclaration enregistrée.*figés/)).toBeNull();
+});
+
+it('the row of a credit note is named and asks for no check', async () => {
+  const row = { orderNo: 1, status: 'deducted', missing: null, kind: 'bill', invoiceNo: 'F-12', invoiceNoInternal: false, description: 'Pose',
+    htCentimes: -10_000, vatCentimes: -2_000, lostCentimes: 0, ttcCentimes: -12_000, supplierIf: '12233', supplierIce: '001234567000090', supplierName: 'Atlas',
+    vatRateBp: 2000, paymentMode: null, paymentDate: '2025-02-05', invoiceDate: '2025-01-02', flag: 'credit_note' };
+  mount('declaration-tva?asOf=2025-02-28', [
+    fixture(ledgerSettings, { ...settings, booksStart: '2025-01-01' }), fixture(ledgerPeriods, []), fixture(ledgerVatHistory, []),
+    snapshot('a', '0', false, [row]),
+  ]);
+  expect(await screen.findByText('Régularisation avoir')).toBeVisible();
+  expect(screen.getByText(/-20,00/)).toBeVisible();
+  expect(screen.queryByRole('alert')).toBeNull();
 });
 
 it('a paused ledger does not claim empty figures are frozen', async () => {
