@@ -1,0 +1,87 @@
+/* Pack BTP & Marchés publics ad landing pages (pack-btp/, ar.html, merci/).
+   External file only: site CSP is style-src 'self' (zero inline styles). Mobile-first (390 px), tap targets >= 44 px. */
+@font-face { font-family: "Outfit"; font-weight: 800; font-display: swap; src: url(../fonts/outfit-latin-800-normal.woff2) format("woff2"); unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+2000-206F, U+20AC, U+2122, U+2212; }
+[hidden] { display: none !important; }
+
+.pk { min-height: 100vh; background: var(--ground); color: var(--ink); }
+.pk-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block: 14px; }
+.pk-top a { display: inline-flex; align-items: center; min-height: 44px; }
+.pk-lang { padding-inline: 12px; border-radius: 10px; color: var(--ink); text-decoration: underline; text-underline-offset: 3px; font-size: 15px; }
+.pk-lang:hover { color: var(--indigo); }
+
+.pk-hero { display: grid; gap: 22px; padding-block: 8px 44px; }
+.pk-eyebrow { display: inline-flex; align-items: center; gap: 8px; min-height: 32px; padding: 4px 12px; border-radius: 999px; background: var(--indigo-100); color: var(--indigo-press); font-size: 14px; font-weight: 600; }
+.pk-h1 { margin: 12px 0 0; font: 800 clamp(30px, 8vw, 52px)/1.06 "Outfit", var(--head); letter-spacing: -0.5px; text-wrap: balance; color: var(--ink); }
+html[dir="rtl"] .pk-h1 { font-family: "Plex", var(--head); font-weight: 700; line-height: 1.3; letter-spacing: 0; }
+.pk-promise { margin: 14px 0 0; font-size: clamp(16.5px, 4.2vw, 20px); line-height: 1.48; color: var(--text-2); max-width: 39em; }
+
+/* Pack preview cards */
+.pk-bundle { margin-top: 8px; display: grid; gap: 14px; }
+.pk-sec-h { margin: 0; font: 700 17px/1.3 var(--head); color: var(--ink); }
+.pk-files { margin: 0; padding: 0; list-style: none; display: grid; gap: 10px; }
+.pk-files li { display: grid; grid-template-columns: 36px 1fr; gap: 12px; align-items: start; padding: 12px 14px; border-radius: 12px; background: #fff; border: 1px solid var(--line); }
+.pk-badge { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; border-radius: 9px; background: var(--indigo-100); color: var(--indigo-press); font: 800 12px/1 "Outfit", var(--head); }
+.pk-files strong { display: block; font-size: 15px; line-height: 1.3; color: var(--ink); }
+.pk-files span { display: block; margin-top: 2px; font-size: 13.5px; line-height: 1.4; color: var(--muted); }
+
+.pk-tools-strip { padding: 14px 16px; border-radius: 12px; background: var(--surface-2); border: 1px solid var(--line); }
+.pk-tools-strip p { margin: 6px 0 0; font-size: 14px; line-height: 1.5; color: var(--text-2); }
+
+/* Form card + WhatsApp alternative */
+.pk-aside { display: grid; gap: 14px; }
+.pk-card { background: #fff; border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 12px 32px rgba(14, 14, 20, .06); }
+.pk-card.form { padding: 22px 18px; gap: 14px; }
+.pk-card h2 { margin: 0; font: 700 20px/1.25 var(--head); letter-spacing: 0; }
+.pk-card .fld input, .pk-card .fld select { min-height: 48px; }
+.form .pk-consent { display: flex; align-items: flex-start; gap: 12px; min-height: 44px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: var(--surface-2); font-size: 14px; line-height: 1.45; font-weight: 400; cursor: pointer; }
+.form .pk-consent input[type="checkbox"] { flex: 0 0 auto; width: 22px; height: 22px; min-height: 22px; margin: 1px 0 0; padding: 0; accent-color: var(--indigo); }
+.pk-submit { width: 100%; min-height: 52px; font-weight: 600; font-size: 16.5px; border: 0; cursor: pointer; }
+.pk-submit[disabled] { opacity: .7; cursor: progress; }
+.pk-small, .form .pk-small { margin: 0; font-size: 13px; line-height: 1.5; color: var(--muted); }
+.pk-small a { color: var(--ink); text-decoration: underline; text-underline-offset: 2px; }
+
+.pk-wa-card { padding: 18px; border-radius: 16px; background: #F1FAF5; border: 1px solid #B7E4CC; display: grid; gap: 10px; }
+.pk-wa-card h2 { margin: 0; font: 700 17px/1.3 var(--head); color: #064B2E; }
+.pk-wa-card p { margin: 0; font-size: 14px; line-height: 1.45; color: #15593C; }
+.pk-wa-card .btn { width: 100%; min-height: 48px; justify-content: center; }
+
+/* Status boxes */
+.pk-box { padding: 20px 18px; border-radius: 16px; font-size: 15.5px; line-height: 1.5; }
+.pk-box h2 { margin: 0 0 6px; font: 700 20px/1.25 var(--head); }
+.pk-box p { margin: 0; }
+.pk-box p + p { margin-top: 8px; }
+.pk-box--ok { background: #DFF3E9; color: #064B2E; border: 1px solid #A8DBC2; }
+.pk-box--err { background: #FDE6EA; color: #8A0E24; border: 1px solid #F3B3BF; }
+.pk-box:focus { outline: 3px solid var(--indigo); outline-offset: 2px; }
+.pk-target { display: none; }
+.pk-target:target { display: block; }
+
+/* Thank-you / delivery page */
+.pk-thanks { display: grid; gap: 20px; padding-block: 12px 52px; max-width: 780px; }
+.pk-thanks .pk-eyebrow { justify-self: start; }
+.pk-dl-card { padding: 22px 18px; display: grid; gap: 14px; }
+.pk-dl-card .btn { min-height: 52px; font-weight: 600; justify-self: start; }
+.pk-calc-grid { display: grid; gap: 12px; }
+.pk-calc-item { display: block; padding: 16px; border-radius: 14px; background: #fff; border: 1px solid var(--line); text-decoration: none; color: var(--ink); transition: border-color .15s ease, transform .15s ease; }
+.pk-calc-item:hover { border-color: var(--indigo); transform: translateY(-1px); }
+.pk-calc-item strong { display: block; font-size: 15.5px; color: var(--indigo-press); }
+.pk-calc-item span { display: block; margin-top: 4px; font-size: 13.5px; line-height: 1.45; color: var(--text-2); }
+
+.pk-bridge { padding: 22px 18px; border-radius: 16px; background: linear-gradient(155deg, #1E1766 0%, var(--indigo-press) 100%); color: #fff; display: grid; gap: 12px; }
+.pk-bridge h2 { margin: 0; font: 700 21px/1.25 var(--head); color: #fff; }
+.pk-bridge p { margin: 0; font-size: 15px; line-height: 1.5; color: #E4E2FF; }
+.pk-bridge__actions { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 4px; }
+.pk-bridge__actions .btn { min-height: 48px; }
+
+.pk-foot { padding-block: 20px 28px; border-top: 1px solid var(--line); font-size: 13.5px; color: var(--muted); display: flex; flex-wrap: wrap; gap: 6px 16px; align-items: center; }
+.pk-foot a { color: var(--muted); text-decoration: underline; text-underline-offset: 2px; display: inline-flex; align-items: center; min-height: 44px; }
+
+@media (min-width: 720px) {
+  .pk-calc-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+@media (min-width: 960px) {
+  .pk-hero { grid-template-columns: minmax(0, 1.12fr) minmax(360px, .88fr); gap: 48px; align-items: start; padding-block: 24px 64px; }
+  .pk-aside { grid-column: 2; grid-row: 1 / span 2; position: sticky; top: 24px; }
+  .pk-card.form { padding: 26px 24px; }
+}
