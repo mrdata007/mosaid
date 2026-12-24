@@ -12,10 +12,10 @@
 --
 -- Patched in place: _ledger_vat_historical_state and the four of point 3. Restated: ledger_vat_review, ledger_vat_return, and
 -- _ledger_vat_deduction_items (its last query is now app._ledger_vat_item_rows).
--- Guarded on 0332 as in 1050, 1613, 1614 and 1615, for the upgrade tests that apply the later migrations first.
+-- Guarded on 0332 as in 1050, 1613, 1614 and 1615, and on 0324 and 0331, whose functions it reads, for the upgrade tests that apply the later migrations first.
 DO $migration$
 BEGIN
-  IF NOT EXISTS (SELECT 1 FROM public.schema_migrations WHERE version = '0332') THEN RETURN; END IF;
+  IF (SELECT count(*) FROM public.schema_migrations WHERE version IN ('0324', '0331', '0332')) < 3 THEN RETURN; END IF;
   EXECUTE $ddl$
 DO $patch$
 DECLARE r record; body text; n integer;
