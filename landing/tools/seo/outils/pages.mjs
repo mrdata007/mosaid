@@ -937,8 +937,8 @@ const HUB = {
   title: 'Outils et calculateurs gratuits pour PME au Maroc | Mosaid',
   description: 'Outils gratuits pour PME au Maroc : facture, prix de référence, révision BAT6, retenue de garantie, salaire 2026–2027, loi 69-21, droit de timbre, TVA.',
   h1: 'Outils et calculateurs gratuits pour les PME au Maroc',
-  lead: 'Dix outils gratuits pour les PME au Maroc, sans inscription et sans suivi, conçus pour le quotidien des gérants, comptables et conducteurs de travaux.',
-  card: ['Outils et calculateurs gratuits', '10 outils Maroc : facture, marchés publics, BTP, paie 2027, loi 69-21, droit de timbre, devis, prix de revient, TVA et marge.'],
+  lead: 'Onze outils gratuits pour les PME au Maroc, sans inscription et sans suivi, conçus pour le quotidien des gérants, comptables et conducteurs de travaux.',
+  card: ['Outils et calculateurs gratuits', '11 outils Maroc : facture, marchés publics, révision BAT6, BTP, paie 2026–2027, loi 69-21, timbre, devis, coût, TVA et marge.'],
   related: ['logiciel-erp-maroc.html', 'comptabilite-facturation-maroc.html', 'logiciel-marches-publics-maroc.html'],
   sections: [
     {
@@ -950,7 +950,7 @@ const HUB = {
   <li><a class="outils-card" href="outils/simulateur-prix-reference-marches-publics.html"><span class="outils-card__tag">Marchés publics</span><strong>Simulateur de prix de référence (décret 2-22-431)</strong><span>Calculez les seuils 20 % / 25 %, le prix de référence P et votre fenêtre gagnante.</span></a></li>
   <li><a class="outils-card" href="outils/calculateur-retenue-garantie-btp.html"><span class="outils-card__tag">BTP &amp; Chantiers</span><strong>Calculateur de retenue de garantie 7 % (CCAG-T)</strong><span>Suivez le prélèvement de 10 % par décompte, le plafond de 7 % et le net à payer.</span></a></li>
   <li><a class="outils-card" href="outils/simulateur-salaire-net-brut-maroc.html"><span class="outils-card__tag">Paie Maroc 2026–2027</span><strong>Simulateur salaire net / brut, CNSS, AMO et IR 2026–2027</strong><span>Conversion brut ↔ net, barèmes IR 2026 et loi de finances 2027, ancienneté et coût total employeur.</span></a></li>
-  <li><a class="outils-card" href="guides/revision-prix-marches-btp-index-bat6.html"><span class="outils-card__tag">BTP &amp; Index 2026</span><strong>Calculateur de révision des prix et barème d’indexation BAT6 / TR</strong><span>Index globaux officiels du ministère de l’Équipement, calculateur P = P0 × formule et modèle Excel.</span></a></li>
+  <li><a class="outils-card" href="guides/revision-prix-marches-btp-index-bat6.html"><span class="outils-card__tag">BTP &amp; Index 2026</span><strong>Calculateur de révision des prix et barème d’indexation BAT6 / TR</strong><span>Index globaux officiels du ministère de l’Équipement, calculateur P = P0 × (k + a × I/I0) et modèle Excel.</span></a></li>
   <li><a class="outils-card" href="outils/calculateur-amendes-loi-69-21.html"><span class="outils-card__tag">Facturation &amp; DGI</span><strong>Calculateur d’amendes loi 69-21 (délais de paiement)</strong><span>Estimez l’amende de retard avec des taux modifiables (hypothèses à vérifier).</span></a></li>
   <li><a class="outils-card" href="outils/calculateur-devis-marge-btp-atelier.html"><span class="outils-card__tag">Atelier &amp; BTP</span><strong>Calculateur de devis, chutes et marge nette</strong><span>Déboursé sec, chutes matière, frais généraux, taux de marge, taux de marque et TVA.</span></a></li>
   <li><a class="outils-card" href="outils/calculateur-prix-de-revient-atelier.html"><span class="outils-card__tag">Atelier &amp; fabrication</span><strong>Calculateur de prix de revient d’atelier</strong><span>Coût de revient par lot et par unité, prix de vente selon la marge visée, prix TTC.</span></a></li>
@@ -969,7 +969,7 @@ const HUB = {
     },
   ],
   faq: [
-    ['Faut-il créer un compte pour utiliser ces outils ?', 'Non. Les dix outils sont gratuits, ouverts sans inscription et sans carte bancaire.'],
+    ['Faut-il créer un compte pour utiliser ces outils ?', 'Non. Les onze outils sont gratuits, ouverts sans inscription et sans carte bancaire.'],
     ['Les chiffres que je saisis sont-ils enregistrés par Mosaid ?', 'Non. Tous les calculs tournent localement dans votre navigateur ; aucune donnée saisie dans les simulateurs n’est envoyée à un serveur.'],
   ],
 };

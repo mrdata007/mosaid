@@ -370,7 +370,7 @@ const REMISE = {
   file: 'modeles/modele-bordereau-remise-cheques-excel.html',
   modified: '2026-12-24',
   crumb: 'Bordereau de remise de chèques',
-  title: 'Modèle bordereau remise de chèque Excel gratuit | Mosaid',
+  title: 'Bordereau de remise de chèques : modèle Excel gratuit | Mosaid',
   description: 'Téléchargez gratuitement le modèle Excel de bordereau de remise de chèques en banque au Maroc : tireur, banque, date, nombre de chèques et total en DH.',
   h1: 'Modèle de bordereau de remise de chèques en banque (Excel)',
   lead: 'Préparez la remise de vos chèques clients avant d’aller à la banque : une ligne par chèque, le nombre de chèques et le total calculés, et une trace à rapprocher du relevé bancaire.',
