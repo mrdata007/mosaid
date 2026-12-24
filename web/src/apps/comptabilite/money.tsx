@@ -179,8 +179,10 @@ export function useMoneyWrite(shared?: MoneyEvent) {
       const r = refusalOf(e);
       event.afterFailure(r);
       setRefusal(r);
-      // maybe already written under this id: show the record as it now is (net_settlement_mismatch: the advice read before is old)
-      if (r === 'invalid_event' || r === 'other' || r === 'already_decided' || r === 'draft_changed' || r === 'net_settlement_mismatch') await queryClient.invalidateQueries();
+      // nothing written, the advice read before is old: read again without holding the button the refusal brings
+      if (r === 'net_settlement_mismatch') void queryClient.invalidateQueries();
+      // maybe already written under this id: show the record as it now is
+      if (r === 'invalid_event' || r === 'other' || r === 'already_decided' || r === 'draft_changed') await queryClient.invalidateQueries();
     } finally {
       sending.current = false;
       setBusy(false);

@@ -214,8 +214,12 @@ describe('the VAT to withhold on a payment', () => {
   });
 
   it('several bills refused together, no line asking: one payment by bill, or all of them whole', async () => {
+    // the page behind reads its list again after the refusal, and that reading never ends: the way out does not wait for it
+    let refused = false;
+    const list = comptaServer().entries.find((e) => e.op.name === 'supplier_payments.list')!;
+    const slowList: FixtureEntry = { op: list.op, answer: (i) => (refused ? new Promise(() => {}) as never : list.answer(i)) };
     const { user, calls } = renderAt('/a/comptabilite/paiements-fournisseurs?view=list', {
-      overrides: [fixture(fiscalWithholdingAdvice, null), refusesSilence], extraBills: [serviceBill(), secondServiceBill()] });
+      overrides: [fixture(fiscalWithholdingAdvice, null), slowList, { ...refusesSilence, answer: (i) => { refused = true; return refusesSilence.answer(i); } }], extraBills: [serviceBill(), secondServiceBill()] });
     await user.click(await screen.findByRole('button', { name: 'Nouveau' }));
     const dialog = await screen.findByRole('dialog');
     await user.type(within(dialog).getByRole('searchbox', { name: /Fournisseur/ }), 'Bois');
