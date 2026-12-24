@@ -3,8 +3,8 @@
 -- 1. app.purge_drive: a locked document is never erased by the timed clean-up (same rule as drive_delete_permanently, 1617).
 -- 2. app._ledger_vat_ded_state: the payments that settle a bill deduct exactly its VAT and its base, per rate, in whatever
 --    order they were typed. The centime of rounding goes on the last payment. What was declared stays as declared.
--- 3. Notes « à recalculer »: only when entering the payment again would give something else than rounding, and taken away
---    when the settlement they speak of is undone or is right again.
+-- 3. Notes « à recalculer »: on a customer's payment only when what he withheld would change (the VAT of a sale comes from the
+--    invoice), and taken away when the settlement they speak of is undone or is right again.
 -- 4. A customer's withholding beyond what the invoice still allows after a credit note can be recorded as it was paid,
 --    with its certificate; app.invoice_withheld_excess says how much is in excess.
 -- 5. Supplier cash paid under a documented exception does not count towards the cash limit in the finance alerts and letter.
@@ -25,25 +25,14 @@ DO $migration$
 BEGIN
   IF (SELECT count(*) FROM public.schema_migrations WHERE version IN ('0324', '0331', '0332')) < 3 THEN RETURN; END IF;
   EXECUTE $ddl$
--- Two settlements of the same lines that differ by rounding only: the cash loss is the same to the centime.
-CREATE FUNCTION app._cgi_same_lines(a jsonb,b jsonb) RETURNS boolean LANGUAGE sql IMMUTABLE SET search_path=pg_catalog AS $$
-  SELECT coalesce(jsonb_array_length(a)=jsonb_array_length(b) AND NOT EXISTS (
-    SELECT FROM jsonb_array_elements(a) WITH ORDINALITY x(l,n) JOIN jsonb_array_elements(b) WITH ORDINALITY y(l,n) USING (n)
-     WHERE (x.l->'id',x.l->'lost',x.l->'reintegration_ht') IS DISTINCT FROM (y.l->'id',y.l->'lost',y.l->'reintegration_ht')
-        OR EXISTS (SELECT FROM unnest(ARRAY['ht','vat','recovered','excluded']) k
-                    WHERE abs(coalesce((x.l->>k)::bigint,0)-coalesce((y.l->>k)::bigint,0))>2)),false)
-$$;
-
 CREATE OR REPLACE FUNCTION app._cgi_result_changed(frozen jsonb,prior jsonb,replayed jsonb,p_check_amounts boolean,p_check_due boolean)
-RETURNS boolean LANGUAGE sql IMMUTABLE SET search_path=pg_catalog,app AS $$
+RETURNS boolean LANGUAGE sql IMMUTABLE SET search_path=pg_catalog AS $$
   SELECT CASE WHEN replayed->>'status'='BLOCKED' THEN prior IS DISTINCT FROM replayed ELSE EXISTS (
     -- 1618: on a customer's payment only what was withheld is read; the VAT of a sale comes from the invoice.
     SELECT FROM jsonb_each(replayed) v
     WHERE (v.key IN ('eligible','ras_bp') OR (p_check_amounts AND v.key IN ('net','ras'))
-           OR (p_check_amounts AND frozen->'terms'->>'direction' IS DISTINCT FROM 'in' AND v.key IN ('lost','reintegration_ht')))
+           OR (p_check_amounts AND frozen->'terms'->>'direction' IS DISTINCT FROM 'in' AND v.key IN ('vat','recovered','lost','excluded','reintegration_ht','lines')))
       AND frozen ? v.key AND frozen->v.key IS DISTINCT FROM v.value AND prior->v.key IS DISTINCT FROM v.value)
-    OR (p_check_amounts AND frozen->'terms'->>'direction' IS DISTINCT FROM 'in' AND frozen ? 'lines' AND replayed ? 'lines'
-      AND NOT app._cgi_same_lines(frozen->'lines',replayed->'lines') AND NOT app._cgi_same_lines(prior->'lines',replayed->'lines'))
     OR (p_check_due AND frozen ? 'ras_due_bp'
       AND coalesce((replayed->>'ras_due_bp')::integer,0)<>coalesce((frozen->>'ras_due_bp')::integer,0)
       AND coalesce((replayed->>'ras_due_bp')::integer,0)<>coalesce((prior->>'ras_due_bp')::integer,0)) END
@@ -220,7 +209,6 @@ DO $own$
 DECLARE sig regprocedure;
 BEGIN
   FOREACH sig IN ARRAY ARRAY[
-    'app._cgi_same_lines(jsonb,jsonb)'::regprocedure,
     'app._cgi_result_changed(jsonb,jsonb,jsonb,boolean,boolean)'::regprocedure,
     'app._cgi_clear_cash_notes(uuid,uuid,date)'::regprocedure,
     'app.tg_cgi_expense_cancelled()'::regprocedure,

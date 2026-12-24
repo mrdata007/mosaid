@@ -74,15 +74,22 @@ describe('payments typed out of the order of their dates', () => {
 });
 
 describe('notes « à recalculer »', () => {
-  for (const direction of ['in', 'out'] as const)
-    it(`${direction === 'in' ? 'a customer' : 'a supplier'} payment typed after a later one leaves none for a centime of rounding`, async () => {
-      const w = await world(db);
-      const id = direction === 'in' ? await w.invoice(BILLS[0]!, day(8, 2)) : await w.bill(BILLS[0]!, day(8, 2));
-      await w.pay(id, 333_333, day(9, 20), { direction });
-      await w.pay(id, 100_001, day(9, 10), { direction });
-      await w.pay(id, 50_007, day(9, 5), { direction });
-      expect(await w.recheckNotes()).toBe(0);
-    });
+  it('a customer payment typed after a later one leaves none: nothing would change', async () => {
+    const w = await world(db);
+    const id = await w.invoice(BILLS[0]!, day(8, 2));
+    for (const [amount, on] of [[333_333, 20], [100_001, 10], [50_007, 5]] as const) await w.pay(id, amount, day(9, on), { direction: 'in' });
+    expect(await w.recheckNotes()).toBe(0);
+  });
+
+  it('a note of a supplier payment goes once the calculation gives the stored result again', async () => {
+    const w = await world(db);
+    const id = await w.bill([line(240_000, 2000)], day(8, 2));
+    await w.pay(id, 10_004, day(9, 20));
+    const later = await w.pay(id, 10_004, day(9, 10));
+    expect(await w.recheckNotes()).toBe(1); // one centime of VAT on the first one
+    await w.cancel(later, day(9, 25));
+    expect(await w.recheckNotes()).toBe(0);
+  });
 
   // 6 000 DH in cash the same day: the second payment is over the limit of 5 000 DH.
   const overLimit = async () => {
@@ -175,13 +182,13 @@ it('upgrade: declared months and settlements untouched, the needless notes go, t
     const file = readdirSync(MIGRATIONS_DIR).find((f) => f.startsWith('1618_'))!;
     for (const f of readdirSync(MIGRATIONS_DIR)) if (/^\d{4}_.*\.sql$/.test(f) && f < file) copyFileSync(join(MIGRATIONS_DIR, f), join(dir, f));
     t = await createTestDb(dir);
-    const [w, real, odd] = [await world(t), await world(t), await world(t)];
+    const [w, seller, real, odd] = [await world(t), await world(t), await world(t), await world(t)];
     const id = await outOfOrder(w, BILLS[1]!);
     await w.declare(8);
-    const sale = await w.invoice(BILLS[0]!, day(8, 2));
-    await w.pay(sale, 333_333, day(9, 20), { direction: 'in' });
-    await w.pay(sale, 100_001, day(9, 10), { direction: 'in' });
-    expect(await w.recheckNotes()).toBeGreaterThan(0);
+    const sale = await seller.invoice(BILLS[0]!, day(8, 2));
+    await seller.pay(sale, 333_333, day(9, 20), { direction: 'in' });
+    await seller.pay(sale, 100_001, day(9, 10), { direction: 'in' });
+    expect(await seller.recheckNotes()).toBeGreaterThan(0);
     await real.owner('SELECT app.save_ledger_settings($1::jsonb)', [JSON.stringify({ cash_deduction_mode: 'excess', cash_deduction_day_limit_centimes: 500_000, cash_deduction_month_limit_centimes: 5_000_000 })]);
     const [b1, b2] = [await real.bill([line(1_200_000, 2000)], day(8, 2)), await real.bill([line(600_000, 2000)], day(8, 2))];
     const first = await real.pay(b1, 300_000, day(8, 10), { cash: true });
@@ -205,7 +212,7 @@ it('upgrade: declared months and settlements untouched, the needless notes go, t
     expect(await returns(w)).toEqual(before.returns);
     expect(await w.admin('SELECT id,fiscal_evidence FROM payment_allocations WHERE company_id=$1 ORDER BY id', [w.company])).toEqual(before.stored);
     expect(await w.admin('SELECT to_jsonb(e) AS e FROM ledger_entries e WHERE company_id=$1 ORDER BY seq', [w.company])).toEqual(before.entries);
-    expect(await w.recheckNotes()).toBe(0);
+    expect(await seller.recheckNotes()).toBe(0);
     expect(await real.recheckNotes()).toBe(1);
     expect(await odd.recheckNotes()).toBe(oddNotes);
     // The centime missing from August comes in September.
