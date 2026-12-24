@@ -458,6 +458,7 @@ export const ACCOUNTING_ENTRIES = [
                            'paymentState', CASE WHEN o.state = 'paid' AND o.paid_centimes = 0 AND o.pending_centimes = 0 AND o.credited_centimes > 0
                                                 THEN 'credited' ELSE o.state END,
                            'creditCentimes', o.credit_centimes, 'withheldExcessCentimes', app.bill_withheld_excess(b.id),
+                           'withheldExcessMinCentimes', app.bill_withheld_excess_min(b.id),
                            'payments', coalesce((
                              SELECT json_agg(json_build_object(
                                       'allocationId', a.id, 'paymentId', p.id, 'number', p.number, 'year', p.year, 'method', p.method,

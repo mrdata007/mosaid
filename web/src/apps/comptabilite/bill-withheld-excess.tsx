@@ -1,13 +1,15 @@
 import { useTranslation } from 'react-i18next';
 import { formatMoney } from '../../i18n/format';
 
-/** FormDef.notice of a supplier bill (1615): the VAT withheld beyond what the bill still has after its credit notes. */
-export function BillWithheldExcess({ rec }: { rec: { withheldExcessCentimes?: number } }) {
+/** FormDef.notice of a supplier bill (1615): the VAT withheld beyond what the bill still has after its credit notes, or the least of it (1616). */
+export function BillWithheldExcess({ rec }: { rec: { withheldExcessCentimes?: number; withheldExcessMinCentimes?: number } }) {
   const { t } = useTranslation('compta');
-  if (!rec.withheldExcessCentimes) return null;
+  const exact = rec.withheldExcessCentimes;
+  const amount = exact || rec.withheldExcessMinCentimes;
+  if (!amount) return null;
   return (
     <p className="o-form-banner" role="status" data-tone="warning">
-      {t('bills.withheldExcess', { amount: formatMoney(rec.withheldExcessCentimes) })}
+      {t(exact ? 'bills.withheldExcess' : 'bills.withheldExcessMin', { amount: formatMoney(amount) })}
     </p>
   );
 }

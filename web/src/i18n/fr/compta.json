@@ -693,6 +693,7 @@
   },
   "bills": {
     "withheldExcess": "{{amount}} retenus en trop : l’avoir a réduit la TVA de cette facture.",
+    "withheldExcessMin": "Au moins {{amount}} retenus en trop : l’avoir a réduit la TVA de cette facture.",
     "sources": {
       "label": "Documents à l’origine de la facture",
       "order": "Bon de commande",
