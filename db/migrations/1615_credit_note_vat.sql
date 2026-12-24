@@ -284,12 +284,11 @@ BEGIN
      WHERE x.rate_bp=h.r_rate AND x.assets=h.r_assets AND x.excluded=0
    ) t ON true
  ), credited AS MATERIALIZED (
-   -- A bill recorded before the books has no VAT of its own there: its payments' own shares are all there is to count.
+   -- A bill recorded before the books has no entry there: its payments' own shares are all there is to count.
    SELECT c.corrects_id AS doc,max(c.invoice_date) AS day FROM public.supplier_invoices c
     WHERE c.company_id=p_company AND c.kind='credit_note' AND c.status='confirmed' AND c.corrects_id IS NOT NULL AND c.invoice_date<=p_as_of
-      AND EXISTS (SELECT 1 FROM public.ledger_entries e JOIN public.ledger_lines l ON (l.company_id,l.entry_id)=(e.company_id,e.id)
-                   WHERE e.company_id=p_company AND e.source_type='supplier_invoice' AND e.source_id=c.corrects_id AND e.source_event='confirm'
-                     AND l.vat_base_centimes IS NOT NULL AND l.vat_rate_bp IS NOT NULL)
+      AND EXISTS (SELECT 1 FROM public.ledger_source_events v WHERE v.company_id=p_company AND v.source_type='supplier_invoice'
+                   AND v.source_id=c.corrects_id AND v.source_event='confirm' AND v.entry_id IS NOT NULL)
     GROUP BY 1
  ), paid AS (
    -- The bills settled by at least one payment with its own evidence, and whether nothing is left to pay on them.
@@ -318,7 +317,7 @@ BEGIN
      FROM rates r CROSS JOIN LATERAL (
        SELECT (r.basis->3->>(k.n::int-1))::bigint AS base,(r.basis->4->>(k.n::int-1))::bigint AS vat
          FROM jsonb_array_elements(r.basis->1) WITH ORDINALITY k(rate,n)
-        WHERE k.rate::text::integer=r.r_rate AND (r.basis->2->>(k.n::int-1))::boolean=r.r_assets) b
+        WHERE k.rate::text::integer=r.r_rate AND (r.basis->2->>(k.n::int-1))::boolean=r.r_assets AND (r.basis->4->>(k.n::int-1))::bigint>=0) b
  )
  SELECT c.r_kind,c.r_doc,c.r_pay,c.r_eff,c.r_rate,c.r_assets,c.base,c.vat,c.lost,c.r_prorata,c.r_excluded,c.r_flag,
    c.aid,c.first_end,c.model_base,c.model_vat,c.model_lost,c.bill_basis,c.cash_excess FROM counted c

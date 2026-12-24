@@ -385,6 +385,8 @@ describe('the VAT given back comes off the prorata at which it was deducted', ()
         'SELECT prorata AS p,vat::int AS vat,lost::int AS lost FROM app._cgi_credit_prorata($1::jsonb,$2,$3)', [JSON.stringify(moves.map((m) => ({ lost: 0, ...m }))), vat, lost]))).map((x) => [x.p, [x.vat, x.lost]]));
     // the third payment (100 %) gives back 300 of line a, paid at 50 %, and pays 300 of line b
     expect(await at([{ line: 'a', p: 5000, vat: 500 }, { line: 'a', p: 10_000, vat: -300 }, { line: 'b', p: 10_000, vat: 300 }], 500)).toEqual({ 5000: [-300, 0], 10_000: [300, 0] });
+    // line b, already paid at 100 %, gives nothing back for line a
+    expect(await at([{ line: 'a', p: 5000, vat: 500 }, { line: 'b', p: 10_000, vat: 300 }, { line: 'a', p: 10_000, vat: -300 }], 500)).toEqual({ 5000: [-300, 0], 10_000: [300, 0] });
     // no line to give it back from: the rate, in proportion
     expect(await at([{ line: 'a', p: 5000, vat: 600, lost: 60 }, { line: 'b', p: 10_000, vat: 300, lost: 300 }, { line: 'c', p: 2000, vat: -90, lost: -36 }], 810, 324)).toEqual({ 5000: [-60, -6], 10_000: [-30, -30], 2000: [90, 36] });
     // more VAT once the bill is settled: shared the same way, however much it is
