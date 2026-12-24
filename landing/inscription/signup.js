@@ -177,10 +177,22 @@
   }
 
   // 1574: the plan named in the link (?formule=), when it is one of the three.
+  // 1618: also read first-party attribution tags (source, utm_*) from URL with sessionStorage fallback.
   const FORMULES = ['basic', 'pro', 'marches'];
+  const cleanTag = (v, max) => String(v || '').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, max);
+  const attribution = {};
   let linked = null;
   try {
-    linked = new URLSearchParams(window.location.search).get('formule');
+    const qs = new URLSearchParams(window.location.search);
+    linked = qs.get('formule');
+    let stored = {};
+    try { stored = JSON.parse(window.sessionStorage.getItem('mosaid_utm') || '{}') || {}; } catch { stored = {}; }
+    const src = cleanTag(qs.get('source') || stored.source, 60);
+    if (src) attribution.source = src;
+    for (const k of ['utm_source', 'utm_medium', 'utm_campaign', 'utm_content']) {
+      const val = cleanTag(qs.get(k) || stored[k], 100);
+      if (val) attribution[k] = val;
+    }
   } catch {
     linked = null;
   }
@@ -384,6 +396,9 @@
         js: '1',
       });
       if (ice !== '') body.set('ice', ice);
+      for (const k of ['source', 'utm_source', 'utm_medium', 'utm_campaign', 'utm_content']) {
+        if (attribution[k]) body.set(k, attribution[k]);
+      }
       if (ia) {
         body.set('ia_donnees', 'oui');
         body.set('ia_version', String(iaDoc.version));
@@ -396,6 +411,7 @@
         body: body.toString(),
       });
       if (res.ok) {
+        if (typeof window.mosaidTrackTrial === 'function') window.mosaidTrackTrial();
         form.reset();
         if (linked && FORMULES.includes(linked)) {
           const radio = form.querySelector(`input[name="formule"][value="${linked}"]`);
