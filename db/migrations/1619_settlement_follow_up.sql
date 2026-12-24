@@ -1,4 +1,4 @@
--- 1618 Follow-up of the VAT and payment releases, and the timed clean-up of the bin (REVIEW STOP: money; permanent deletion).
+-- 1619 Follow-up of the VAT and payment releases, and the timed clean-up of the bin (REVIEW STOP: money; permanent deletion).
 --
 -- 1. app.purge_drive: a locked document of the bin is not erased by the timed clean-up (same rule as drive_delete_permanently,
 --    1617). Identity documents keep the periods they have, locked or not.
@@ -20,8 +20,8 @@ DO $patch$
 DECLARE body text; old text:=$o$       WHERE NOT app._drive_doc_keep(d.company_id, d.linked_type, d.linked_id)$o$;
 BEGIN
   SELECT pg_get_functiondef('app.purge_drive(boolean,timestamptz)'::regprocedure) INTO body;
-  IF (length(body)-length(replace(body,old,'')))/length(old)<>1 THEN RAISE EXCEPTION '1618: purge_drive is not the version expected'; END IF;
-  EXECUTE replace(body,old,old||E'\n'||$n$         -- 1618: a lock keeps a document of the bin; the identity document of a worker or of a proposal follows its own period.
+  IF (length(body)-length(replace(body,old,'')))/length(old)<>1 THEN RAISE EXCEPTION '1619: purge_drive is not the version expected'; END IF;
+  EXECUTE replace(body,old,old||E'\n'||$n$         -- 1619: a lock keeps a document of the bin; the identity document of a worker or of a proposal follows its own period.
          AND NOT (d.locked AND x.reason = 'bin' AND NOT EXISTS (SELECT 1 FROM public.worker_proposals w WHERE w.company_id = d.company_id AND w.id_document_id = d.id)
                   AND NOT EXISTS (SELECT 1 FROM public.employees e WHERE e.company_id = d.company_id AND e.id_document_id = d.id))$n$);
 END $patch$;
@@ -33,7 +33,7 @@ BEGIN
 CREATE OR REPLACE FUNCTION app._cgi_result_changed(frozen jsonb,prior jsonb,replayed jsonb,p_check_amounts boolean,p_check_due boolean)
 RETURNS boolean LANGUAGE sql IMMUTABLE SET search_path=pg_catalog AS $$
   SELECT CASE WHEN replayed->>'status'='BLOCKED' THEN prior IS DISTINCT FROM replayed ELSE EXISTS (
-    -- 1618: on a customer's payment only what was withheld is read; the VAT of a sale comes from the invoice.
+    -- 1619: on a customer's payment only what was withheld is read; the VAT of a sale comes from the invoice.
     SELECT FROM jsonb_each(replayed) v
     WHERE (v.key IN ('eligible','ras_bp') OR (p_check_amounts AND v.key IN ('net','ras'))
            OR (p_check_amounts AND frozen->'terms'->>'direction' IS DISTINCT FROM 'in' AND v.key IN ('vat','recovered','lost','excluded','reintegration_ht','lines')))
@@ -110,7 +110,7 @@ BEGIN
 $o$,
      $n$        WHERE k.rate::text::integer=r.r_rate AND (r.basis->2->>(k.n::int-1))::boolean=r.r_assets) b
  ), whole AS (
-   -- 1618: the bills without a credit note. Each payment keeps the shares of the moment it was typed: in another order than
+   -- 1619: the bills without a credit note. Each payment keeps the shares of the moment it was typed: in another order than
    -- their dates, their rounding does not always add up to the bill. The last payment takes the centimes. One pass, no join of
    -- one list with another; the evidence is read again only where the sums differ from the bill.
    SELECT c.*,(sum(c.base) OVER k)::bigint AS all_base,(sum(c.vat) OVER k)::bigint AS all_vat,count(*) OVER k AS parts,
@@ -149,7 +149,7 @@ $n$),
     ('app._ledger_vat_sales(uuid,date)',1,
      $o$FROM s2 q WHERE q.t - q.rs > 0
 $o$,
-     $n$FROM s2 q WHERE q.t - q.rs > 0 OR (q.t > 0 AND q.wh_n > 0)  -- 1618
+     $n$FROM s2 q WHERE q.t - q.rs > 0 OR (q.t > 0 AND q.wh_n > 0)  -- 1619
 $n$),
     ('app._ledger_vat_sales(uuid,date)',1,
      $o$    SELECT 'withheld_collected'::text, 0, 0::bigint, sum(w.amount_centimes)::bigint, NULL::text
@@ -160,7 +160,7 @@ $n$),
        AND (w.cancelled_on IS NULL OR w.cancelled_on > p_as_of)
     HAVING sum(w.amount_centimes) > 0
 $o$,
-     $n$    SELECT 'withheld_collected'::text, 0, 0::bigint, sum(g.amount)::bigint, NULL::text FROM (  -- 1618: per invoice
+     $n$    SELECT 'withheld_collected'::text, 0, 0::bigint, sum(g.amount)::bigint, NULL::text FROM (  -- 1619: per invoice
     SELECT least(sum(w.amount_centimes), CASE WHEN max(s.v) IS NOT NULL THEN greatest(max(s.v), 0) END) AS amount
       FROM public.ledger_vat_withholdings w
       LEFT JOIN s2 s ON s.id = w.invoice_id AND s.kind = 'invoice'
@@ -179,7 +179,7 @@ $n$),
 $o$,
      $n$        PERFORM app._cgi_recheck_note(p.company_id,p.id,'recorded',(later.payment).id,(later.allocation).id);
       END IF;
-    ELSE PERFORM app._cgi_recheck_clear(later.payment,later.allocation,NULL,NULL);  -- 1618
+    ELSE PERFORM app._cgi_recheck_clear(later.payment,later.allocation,NULL,NULL);  -- 1619
     END IF;
 $n$),
     ('app._cgi_check_later_cash(public.payments,bigint,uuid,uuid)',1,$o$    ELSIF event<>'recorded' THEN$o$,$n$    ELSE$n$),
@@ -187,7 +187,7 @@ $n$),
     ('app.tg_cgi_release_day()',1,
      $o$    IF OLD.fiscal_evidence IS NOT NULL THEN
 $o$,
-     $n$    -- 1618: a settlement undone has nothing left to calculate again.
+     $n$    -- 1619: a settlement undone has nothing left to calculate again.
     UPDATE public.record_notes SET deleted_at=now(),deleted_by=coalesce(app.current_user_id(),author_user_id)
       WHERE company_id=OLD.company_id AND cgi_recheck_allocation_id=OLD.id AND deleted_at IS NULL;
     IF OLD.fiscal_evidence IS NOT NULL THEN
@@ -196,7 +196,7 @@ $n$),
     ('app._cgi_replay(public.payments,uuid,bigint,uuid,jsonb,jsonb,jsonb,bigint,uuid,uuid)',1,
      $o$  RETURN app._cgi_settlement(p_lines,p_terms,history,p_gross);$o$,
      $n$  history:=app._cgi_settlement(p_lines,p_terms,history,p_gross);
-  -- 1618: a withholding beyond what the document still allows is kept as the customer made it.
+  -- 1619: a withholding beyond what the document still allows is kept as the customer made it.
   IF p_terms ? 'ras_declared' AND history->>'status'='ACCEPTED' THEN
     history:=history||jsonb_build_object('ras',p_terms->'ras_declared','net',p_gross-(p_terms->>'ras_declared')::bigint);
   END IF;
@@ -204,7 +204,7 @@ $n$),
     ('app.tg_cgi_allocation()',1,
      $o$  cited:=nullif(btrim(evidence->>'certificate_ref'),'');
 $o$,
-     $n$  -- 1618: more than all the invoice still allows after its credit notes is not a slip on this amount: the customer did it.
+     $n$  -- 1619: more than all the invoice still allows after its credit notes is not a slip on this amount: the customer did it.
   -- Never more, with what is withheld already, than the rate on the VAT of the invoice before its credit notes (one centime of
   -- rounding per payment).
   IF p.direction='in' AND terms->>'credit_rule'='2' AND (result->>'ras_bp')::integer>0 AND gross-NEW.amount_centimes>(result->>'ras')::bigint
@@ -225,7 +225,7 @@ $n$),
 $o$,
      $n$      RETURN 0;
     END IF;
-    p_amount := app._cgi_counted_cash(p_company, p_id, p_amount);  -- 1618
+    p_amount := app._cgi_counted_cash(p_company, p_id, p_amount);  -- 1619
 $n$),
     ('app._ledger_vat_cash_over(uuid,uuid,date,timestamptz,uuid,bigint,date)',1,
      $o$p.id, p.amount_centimes AS amt$o$,$n$p.id, app._cgi_counted_cash(p.company_id, p.id, p.amount_centimes) AS amt$n$),
@@ -237,14 +237,14 @@ $n$),
            AND p.created_at > p_enabled_at AND app._casablanca_day(p.created_at) = p_day
 $o$,
      $n$AND p.status = 'cleared' AND p.supplier_id IS NOT NULL
-           AND p.created_at > p_enabled_at AND (app._casablanca_day(p.created_at) = p_day OR EXISTS (  -- 1618
+           AND p.created_at > p_enabled_at AND (app._casablanca_day(p.created_at) = p_day OR EXISTS (  -- 1619
              SELECT 1 FROM public.payment_allocations a WHERE a.company_id = p.company_id AND a.payment_id = p.id
                 AND a.fiscal_evidence ->> 'cash_counted' = 'false' AND app._casablanca_day(a.released_at) = p_day))
 $n$)
   ) v(fn,times,old,new) LOOP
     SELECT pg_get_functiondef(r.fn::regprocedure) INTO body;
     n:=(length(body)-length(replace(body,r.old,'')))/length(r.old);
-    IF n<>r.times THEN RAISE EXCEPTION '1618: % is not the version expected (% for %)',r.fn,n,left(r.old,60); END IF;
+    IF n<>r.times THEN RAISE EXCEPTION '1619: % is not the version expected (% for %)',r.fn,n,left(r.old,60); END IF;
     EXECUTE replace(body,r.old,r.new);
   END LOOP;
 END $patch$;
@@ -278,7 +278,7 @@ BEGIN
         UPDATE public.record_notes SET deleted_at=now(),deleted_by=author_user_id WHERE cgi_recheck_allocation_id=r.id AND deleted_at IS NULL;
       ELSE PERFORM app._cgi_recheck_clear(r.payment,r.allocation,NULL,NULL);
       END IF;
-    EXCEPTION WHEN OTHERS THEN RAISE NOTICE '1618: note of % kept (%)',r.id,SQLERRM;
+    EXCEPTION WHEN OTHERS THEN RAISE NOTICE '1619: note of % kept (%)',r.id,SQLERRM;
     END;
   END LOOP;
 END $notes$;

@@ -217,6 +217,8 @@ export const StockCountLineChange = z
     countedQtyBase: CountedQty.nullable().optional(),
     reason: StockCountReason.nullable().optional(),
     note: Note.nullable().optional(),
+    /** 1618: the count the screen showed (null = not counted). The line now holds neither it nor the new count -> 409 value_changed, nothing saved. */
+    seenCountedQtyBase: CountedQty.nullable().optional(),
     remove: z.literal(true).optional(),
     /** 0741: the unit cost of a first-count line (costs.view; else forbidden_role; another line: invalid_event). */
     unitCostCentimes: z.number().int().min(0).max(1_000_000_000_000).optional(),
@@ -224,6 +226,7 @@ export const StockCountLineChange = z
   .refine((c) => (c.lineId === undefined) !== (c.itemId === undefined), { path: ['lineId'] })
   .refine((c) => c.lineId !== undefined || c.remove === undefined, { path: ['remove'] })
   .refine((c) => c.lineId === undefined || (c.batchId === undefined && c.batchNumber === undefined && c.expiryDate === undefined), { path: ['batchId'] })
+  .refine((c) => c.seenCountedQtyBase === undefined || (c.lineId !== undefined && c.countedQtyBase !== undefined), { path: ['seenCountedQtyBase'] })
   .refine((c) => c.batchId === undefined || c.batchId === null || c.batchNumber === undefined, { path: ['batchNumber'] });
 
 /** stock.post. Draft only (already_decided). Lot-tracked item without a lot -> batch_required; untracked with one -> invalid_movement. */

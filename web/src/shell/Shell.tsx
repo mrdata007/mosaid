@@ -3,7 +3,7 @@
 // /abonnement stays reachable (without the navbar, whose reads the API refuses then).
 import { mePermissions } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useSyncExternalStore } from 'react';
 import { Link, Outlet, useLocation, useMatch, useRouteError } from 'react-router';
 import { useTrailRecorder } from './in-app-history';
 import { useTranslation } from 'react-i18next';
@@ -13,11 +13,11 @@ import { opKey, useApiClient } from '../api/query';
 import { codeCount, LegacyPermissions, PermissionsProvider, usePermissions, useShellConfig } from './context';
 import { HomeSkeleton } from './HomeSkeleton';
 import { Navbar } from './Navbar';
-import { OwnerNotices } from './OwnerNotices';
 import { AssistantWidget } from '../assistant/AssistantWidget';
 import { VoiceChatProvider } from '../voice-chat/context';
 import { usePlan } from '../plan/context';
 import { LockPage, PlanProvider, PlanStrip, SubscriptionPage } from '../plan/PlanShell';
+import { offlineEngine, watchOfflineEngine } from '../offline/slot';
 import { OPS_COUNT } from './ops-count';
 import './shell.css';
 import './plan.css';
@@ -26,6 +26,10 @@ import './plan.css';
 const GuideReturnBar = lazy(() => import('../onboarding/GuideReturnBar').then((m) => ({ default: m.GuideReturnBar })));
 // the scroll keeper (HistoryTrail): its own small chunk, the first load stays in budget
 const HistoryTrail = lazy(() => import('./HistoryTrail').then((m) => ({ default: m.HistoryTrail })));
+
+// the owner's notices: lazy, out of the first load (they ask the server first anyway)
+const OwnerNotices = lazy(() => import('./OwnerNotices').then((m) => ({ default: m.OwnerNotices })));
+const OfflineBar = lazy(() => import('../offline/OfflineBar').then((m) => ({ default: m.OfflineBar })));
 
 function RoutedContent() {
   const { pathname, search } = useLocation();
@@ -68,6 +72,19 @@ function RoutedContent() {
   );
 }
 
+/** Work without internet: the strip (offline/OfflineBar), only where this browser has the engine. */
+function OfflineStrip() {
+  const engine = useSyncExternalStore(watchOfflineEngine, offlineEngine);
+  if (!engine) return null;
+  return (
+    <ErrorBoundary fallback={() => null}>
+      <Suspense fallback={null}>
+        <OfflineBar />
+      </Suspense>
+    </ErrorBoundary>
+  );
+}
+
 function Frame() {
   const assistantSlot = useRef<HTMLSpanElement>(null);
   const granted = usePermissions();
@@ -76,12 +93,15 @@ function Frame() {
     <VoiceChatProvider enabled={!isPoste}>
       <div id="app" className="o-webclient" data-ops={OPS_COUNT} data-permissions={codeCount(granted)}>
         <PlanStrip />
+        <OfflineStrip />
         <LegacyPermissions>
           <Navbar assistantSlot={assistantSlot} />
           <main className="o-action-manager">
             {/* 0194: owner / admins only (who holds an admin role; the owner who has not activated his seat) */}
             <ErrorBoundary fallback={() => null}>
-              <OwnerNotices />
+              <Suspense fallback={null}>
+                <OwnerNotices />
+              </Suspense>
             </ErrorBoundary>
             {/* a step opened from Premiers pas: the way back to the guide (onboarding/guide-return.ts) */}
             <ErrorBoundary fallback={() => null}>

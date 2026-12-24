@@ -327,6 +327,41 @@ describe('PWA API compatibility and server mode', () => {
   });
 });
 
+describe('1618: the person key of the offline work', () => {
+  const HEADER = 'x-mosaid-person-key';
+  const session = async (app: FastifyInstance, b: Browser, url: string) => {
+    const r = await app.inject({ method: 'GET', url, headers: { [WEB_HEADER]: '1', cookie: [...b.jar.entries()].map(([k, v]) => `${k}=${v}`).join('; ') } });
+    return { state: (r.json() as { state: string }).state, key: r.headers[HEADER] as string | undefined, body: r.body };
+  };
+  async function signedIn(userId: string, ip: string): Promise<Browser> {
+    const e = await post(appOn, '/v1/auth/enrolments', { forUserId: userId, isShop: false, label: 'Hors ligne' }, ownerA.token!);
+    const b = new Browser(() => appOn, ip);
+    expect((await b.post('/v1/web/enrol', { code: keep(String(e.body.code)) })).status).toBe(200);
+    expect((await b.post('/v1/web/pin', { pin: '602417' })).status).toBe(200);
+    expect((await b.post('/v1/web/login', { pin: '602417' })).status).toBe(200);
+    return b;
+  }
+  it('is the same for the same person on two browsers, another for somebody else, and says nothing about them', async () => {
+    await op(appOn, 'company.set_install_app', ownerA.token!, { on: true });
+    const one = await session(appOn, await signedIn(A.userIds.magasin, '198.51.100.31'), '/v1/web/session?welcome=1&app=1');
+    expect(one).toMatchObject({ state: 'signed_in' });
+    expect(one.key).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(one.body).not.toContain(one.key!);
+    expect(one.key).not.toContain(A.userIds.magasin);
+    const other = await session(appOn, await signedIn(A.userIds.rh, '198.51.100.32'), '/v1/web/session?welcome=1&app=1');
+    expect(other.key).toMatch(/^[A-Za-z0-9_-]{43}$/);
+    expect(other.key).not.toBe(one.key);
+  });
+  it('is not sent to an older page, nor to a browser that is not signed in', async () => {
+    const b = await signedIn(A.userIds.production, '198.51.100.33');
+    expect((await session(appOn, b, '/v1/web/session?welcome=1')).key).toBeUndefined();
+    expect((await session(appOn, b, '/v1/web/session?welcome=1&app=1')).key).toBeDefined();
+    b.jar.delete('__Host-mo_sess');
+    expect((await session(appOn, b, '/v1/web/session?welcome=1&app=1')).key).toBeUndefined();
+    expect((await session(appOn, new Browser(() => appOn), '/v1/web/session?welcome=1&app=1')).key).toBeUndefined();
+  });
+});
+
 describe('short enrolment codes, standalone stamping, and session pwa flag', () => {
   it('enrolments route returns shortCode only when withShortCode=true and company switch is on', async () => {
     await op(appOn, 'company.set_install_app', ownerA.token!, { on: false });

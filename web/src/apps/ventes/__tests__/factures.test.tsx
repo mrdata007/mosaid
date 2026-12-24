@@ -100,7 +100,7 @@ describe('invoice sources', () => {
     await user.click(screen.getByRole('tab', { name: 'Lignes de facture' }));
     expect(screen.queryByText('Fin du mois')).toBeNull();
   });
-  it('1618: says what the customer withheld in excess after a credit note, nothing otherwise', async () => {
+  it('1619: says what the customer withheld in excess after a credit note, nothing otherwise', async () => {
     renderAt(path, { first: [fixture(invoicesGet, { ...linked, withheldExcessCentimes: 25_000 })] });
     expect(await screen.findByText(/^250,00\s+DH retenus en trop/)).toBeVisible();
     cleanup();

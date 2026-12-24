@@ -421,6 +421,8 @@ export const siteStockCount = defineOp({
     itemId: Id,
     batchId: Id.nullable().default(null),
     countedQtyBase: z.number().finite().min(0).max(QTY_MAX),
+    /** 1618: the quantity the screen showed when the person counted. Another level at arrival -> 409 stale, nothing posted. Absent = no check. */
+    seenQtyBase: z.number().finite().min(-QTY_MAX).max(QTY_MAX).optional(),
   }),
   output: z.strictObject({ movementId: Id.nullable() }),
   pinGate: 'amount',

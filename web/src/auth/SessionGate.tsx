@@ -1,18 +1,20 @@
 // Shows the login screen the session needs, or the app once signed in (with the step-up dialog on top).
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
-import type { ReactNode } from 'react';
+import { lazy, Suspense, type ReactNode } from 'react';
 import type { Transport } from '../api/transport';
 import { ApiProvider } from '../api/query';
-import { ActivatePage } from './ActivatePage';
 import { FacePickerPage } from './FacePickerPage';
 import { PasswordResetPage } from './PasswordResetPage';
 import { RecoveryPage } from './RecoveryPage';
 import { ConsentNoDevicePage, isConsentPath } from '../connect/ConsentNoDevice';
 import { ChoosePinPage, EnrolPage, LoginPage, LockedPage, NoDevicePage, SessionErrorPage, SessionExpiredPage, SessionLoading } from './pages';
 import { SessionProvider, useSession } from './session';
-import { SetupPage } from './SetupPage';
+import { SetupPage } from './SetupPageLazy';
 import { StepUpDialog } from './StepUpDialog';
 import { TermsGate } from '../terms/TermsGate';
+
+// the e-mailed activation link, used once per account: its own chunk (bundle budget)
+const ActivatePage = lazy(() => import('./ActivatePage').then((m) => ({ default: m.ActivatePage })));
 
 function Gate({ children }: { children: ReactNode }) {
   const s = useSession();
@@ -22,7 +24,11 @@ function Gate({ children }: { children: ReactNode }) {
     case 'enrol':
       return <EnrolPage />;
     case 'activate':
-      return <ActivatePage />;
+      return (
+        <Suspense fallback={<SessionLoading />}>
+          <ActivatePage />
+        </Suspense>
+      );
     case 'no_device':
       // MCP plan §3.1: a browser that is not enrolled cannot link an assistant (no "ask for a link" here)
       return isConsentPath(window.location.pathname) ? <ConsentNoDevicePage /> : <NoDevicePage />;

@@ -391,7 +391,7 @@ export const INVOICING_ENTRIES = [
                                FROM public.payment_allocations a
                                JOIN public.payments p ON p.company_id = a.company_id AND p.id = a.payment_id
                               WHERE a.company_id = i.company_id AND a.invoice_id = i.id), '[]'::json),
-                           -- 1618: what he withheld beyond the VAT the invoice still has after its credit notes (not sent at 0)
+                           -- 1619: what he withheld beyond the VAT the invoice still has after its credit notes (not sent at 0)
                            'withheldExcessCentimes', x.excess_centimes, 'withheldExcessMinCentimes', x.least_centimes,
                            -- 1601: given back to the customer out of this invoice's credit (RLS: payments.view, null without any)
                            'refunds', (

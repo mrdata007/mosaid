@@ -1,14 +1,15 @@
-/* AI connector consent card (MCP plan §3.1): the login card, wider, with label / value rows like a form sheet. */
-.mo-consent {
+/* AI connector consent card (MCP plan §3.1): the login card, wider, with label / value rows like a form sheet.
+   Two classes where a login-card rule is replaced: the two sheets load in no fixed order. */
+.mo-auth.mo-consent {
   align-items: start;
 }
 
-.mo-consent__card {
+.mo-auth__card.mo-consent__card {
   inline-size: min(100%, 520px);
   margin-block: var(--mo-s-5);
 }
 
-.mo-consent__logo {
+.mo-auth__logo.mo-consent__logo {
   inline-size: 128px;
   margin-block-end: var(--mo-s-5);
 }
@@ -138,11 +139,11 @@ a.mo-consent__next:hover {
 }
 
 @media (width <= 480px) {
-  .mo-consent {
+  .mo-auth.mo-consent {
     padding: var(--mo-s-3);
   }
 
-  .mo-consent__card {
+  .mo-auth__card.mo-consent__card {
     margin-block: 0;
     padding: var(--mo-s-7) var(--mo-s-5);
   }

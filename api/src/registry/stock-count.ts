@@ -75,7 +75,7 @@ export const STOCK_COUNT_ENTRIES: readonly RegistryEntry[] = [
   }),
   // camelCase keys -> the function's snake_case keys; an absent key stays absent (= unchanged), null stays null.
   registerOp(stockCountsSaveLines, {
-    sql: `SELECT app.stock_count_save_lines($1, $2::jsonb)`,
+    sql: `SELECT app.stock_count_save_lines_seen($1, $2::jsonb)`,
     params: (i) => [i.countId, JSON.stringify(i.lines.map((l) => snakeKeys(l)))],
     guard: { permission: 'stock.post' },
     map: ok,

@@ -1,4 +1,4 @@
-// callOp(): the one way the app calls the API (plan W3; W-D7: the phone outbox slots in here later).
+// callOp(): the one way the app calls the API (plan W3; W-D7: the saved copies of offline/ answer here when nothing else does).
 // Input is parsed by the op's schema before sending, the answer by its output schema after.
 // 401 no_session -> onSignedOut; 401 pin_required -> ask the PIN (step-up dialog) and retry once.
 // 403 account_read_only / account_blocked (the company's plan, 0060) -> onAccountRefused, never retried:
@@ -9,6 +9,7 @@
 // Never when the browser says it is offline, nor when the caller cancelled, nor for a read that timed out. The screen's "Pas de connexion"
 // card then only shows when the second try fails too, or at once when offline.
 import { isPlanReadOp, type OpDef, type OpInput, type OpOutput, type z } from '@erp/contract';
+import type { OfflineEngine } from '../offline/slot';
 import { ApiFailure, failureFromAnswer } from './errors';
 import type { Answer, Transport } from './transport';
 
@@ -19,6 +20,8 @@ export interface ClientHooks {
   requestStepUp?: () => Promise<boolean>;
   /** The company's plan refused the call (read-only: a write; blocked: anything outside the allow-list). */
   onAccountRefused?: (code: AccountCode) => void;
+  /** Work without internet (offline/slot.ts): the saved copy of a read when nothing answers; null = not on here. */
+  offline?: () => OfflineEngine | null;
 }
 
 export interface ClientOptions {
@@ -174,7 +177,8 @@ export function createClient(transport: Transport, hooks: ClientHooks = {}, opti
       if (!parsedInput.success) throw new ApiFailure(0, 'invalid_input');
       const body: unknown = parsedInput.data;
       try {
-        return await once(op, body, signal);
+        const ask = () => once(op, body, signal);
+        return await (hooks.offline?.()?.through(op.name, body, ask) ?? ask());
       } catch (e) {
         signedOutIf(e);
         if (!(e instanceof ApiFailure && e.status === 401 && e.code === 'pin_required')) throw e;

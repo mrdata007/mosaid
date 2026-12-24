@@ -214,7 +214,7 @@ describe('invoices.get: the credit notes posted on the invoice', () => {
     expect((await read(L, plain)).payments[0]).not.toHaveProperty('withheldCentimes');
   });
 
-  it('1618: a customer who withholds more than the credited invoice still allows: recorded as he paid, the excess is said', async () => {
+  it('1619: a customer who withholds more than the credited invoice still allows: recorded as he paid, the excess is said', async () => {
     const owner = tok(B, 'owner');
     await data('fiscal.set_customer', owner, { id: B.p.customer, kind: 'PUBLIC_ENTITY', publicProcurement: true, turnoverCentimes: null });
     const { id: inv } = await data<{ id: string }>('invoices.create', owner, {

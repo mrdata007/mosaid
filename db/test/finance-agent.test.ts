@@ -795,7 +795,7 @@ describe('0709 Nightly alert rules A1-A6, exclusions, dedupe, cap 10, mutes, per
     expect(monthRow!.metrics).toMatchObject({ excessCentimes: 600_000, periodKind: 'month' });
   });
 
-  it('1618: cash paid under a documented exception does not count towards the limit, in the alerts and in the letter; the rest still does', async () => {
+  it('1619: cash paid under a documented exception does not count towards the limit, in the alerts and in the letter; the rest still does', async () => {
     const co = await seedCompany(t, 'Documented Cash Co');
     const ptn = await seedPartners(t, co);
     const oCtx: UserCtx = { userId: co.userIds.owner, companyId: co.companyId, deviceId: co.deviceId };
@@ -803,7 +803,7 @@ describe('0709 Nightly alert rules A1-A6, exclusions, dedupe, cap 10, mutes, per
     await t.asAdmin(async (q) => {
       await q(`UPDATE public.companies SET cost_basis = 'ht' WHERE id = $1`, [co.companyId]);
       await q(`INSERT INTO app.test_companies (company_id, origin) VALUES ($1, 'seed')`, [co.companyId]);
-      await q(`SELECT app.admin_set_finance_rollout($1, true, false, '1618 test')`, [co.companyId]);
+      await q(`SELECT app.admin_set_finance_rollout($1, true, false, '1619 test')`, [co.companyId]);
     });
     await owner(`SELECT app.set_company_finance_agent(true, '2026-11-27', 'test', false)`);
     await owner(`SELECT app.finance_agent_settings_save(1::smallint, 'encaissement', 'monthly', true, 20::smallint, 'test')`);
