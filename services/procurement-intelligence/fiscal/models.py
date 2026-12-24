@@ -6,7 +6,7 @@ from typing import Literal
 from pydantic import Field, model_validator
 
 from erp_core.profiles import FiscalMode
-from erp_core.types import ZERO, Amount, Audit, Model, Number, Quantity, Rate, money
+from erp_core.types import ZERO, Amount, Audit, Model, Money, Number, Quantity, Rate, money
 
 EntityKind = Literal[
     "PRIVATE_ASSUJETTI",
@@ -111,9 +111,19 @@ class PaidTax(Model):
     reintegration_ht: Amount = ZERO
 
 
+class GivenBack(Model):
+    """What the cash limit took on a line now paid beyond its amount (both zero or negative)."""
+
+    lost_cash_art_106_ii: Money = ZERO
+    reintegration_ht: Money = ZERO
+
+
 class OpenLine(Model):
-    ht: Amount
-    vat: Amount
+    """What is left on a line after the credit notes and the earlier payments; below zero, it is given back."""
+
+    ht: Money
+    vat: Money
+    back: GivenBack | None = None
 
     @property
     def gross(self):
@@ -137,7 +147,8 @@ class History(Model):
     registered: bool = False
     immutable_fields_match: bool = True
     previously_settled: Amount = ZERO
-    ras_bases_by_rate: dict[str, Amount] = Field(default_factory=dict)
+    ras_bases_by_rate: dict[str, Money] = Field(default_factory=dict)
+    ras_taken_by_rate: dict[str, Amount] = Field(default_factory=dict)
     last_payment_date: date | None = None
     open_lines: tuple[OpenLine, ...] | None = None
     credit_source: CreditSource | None = None
@@ -154,6 +165,13 @@ class History(Model):
 class TaxLineResult(PaidTax):
     base_ht: Amount
     tva: Amount
+    # Negative when a payment gives back a line paid beyond its amount.
+    settled_ht: Money = ZERO
+    settled_tva: Money = ZERO
+    recovered: Money = ZERO
+    excluded_art_106_i: Money = ZERO
+    lost_cash_art_106_ii: Money = ZERO
+    reintegration_ht: Money = ZERO
 
 
 class RasCertificate(Model):
@@ -161,7 +179,7 @@ class RasCertificate(Model):
     payer_ice: str
     supplier_ice: str
     payment_date: date
-    settled_tva: Amount
+    settled_tva: Money
     rate: Rate
     withheld_mad: Amount
     citation: str
@@ -186,12 +204,12 @@ class Verdict(Model):
     total_tva: Amount
     total_ttc: Amount
     settlement_ttc: Amount = ZERO
-    recoverable_tva: Amount = ZERO
-    lost_tva_art_106: Amount = ZERO
-    non_deductible_charge_ht_art_11: Amount = ZERO
+    recoverable_tva: Money = ZERO
+    lost_tva_art_106: Money = ZERO
+    non_deductible_charge_ht_art_11: Money = ZERO
     ras_tva_amount: Amount = ZERO
     ras_rate: Rate = ZERO
-    ras_basis_tva: Amount = ZERO
+    ras_basis_tva: Money = ZERO
     net_cash_settlement: Amount = ZERO
     certificate: RasCertificate | None = None
     delay: Delay | None = None

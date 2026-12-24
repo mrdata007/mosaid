@@ -8,6 +8,7 @@ from erp_core.profiles import PROFILES, FiscalProfile
 from erp_core.types import ZERO, audit, exact_arithmetic, money, month_after
 from fiscal.models import (
     Delay,
+    GivenBack,
     History,
     RasCertificate,
     TaxLineResult,
@@ -170,14 +171,23 @@ def _ras_rate(tx, profile, arf, service_month):
 
 
 def _line_splits(tx, h, pay, eligible, logs, profile):
-    weights = [line.gross for line in (h.open_lines if h.open_lines is not None else tx.lines)]
+    open_lines = h.open_lines or (None,) * len(tx.lines)
+    # After a credit note a line can be paid beyond its amount: it is given back whole, the others receive it.
+    given = [line is not None and line.gross <= 0 and bool(line.gross or line.vat) for line in open_lines]
+    weights = [
+        ZERO if back else line.gross
+        for back, line in zip(given, h.open_lines if h.open_lines is not None else tx.lines, strict=True)
+    ]
+    kept = [(line.back or GivenBack()) if back else GivenBack() for back, line in zip(given, open_lines, strict=True)]
+    moved = -sum((line.gross for back, line in zip(given, open_lines, strict=True) if back), ZERO)
+    moved_ok = moved + sum((b.lost_cash_art_106_ii + b.reintegration_ht for b in kept), ZERO)
     taxes = (
         [line.vat for line in h.open_lines] if h.open_lines is not None else [line.tva for line in tx.lines]
     )
     prior = ZERO if h.open_lines is not None else h.previously_settled
     before = apportion(prior, weights)
-    after = apportion(prior + pay, weights)
-    eligible_through = apportion(prior + eligible, weights)
+    after = apportion(prior + pay + moved, weights)
+    eligible_through = apportion(min(max(prior + eligible + moved_ok, prior), prior + pay + moved), weights)
     rows = []
     for i, (line, old, new, cut) in enumerate(zip(tx.lines, before, after, eligible_through, strict=True)):
 
@@ -187,6 +197,10 @@ def _line_splits(tx, h, pay, eligible, logs, profile):
         vat = vat_at(new) - vat_at(old)
         gross, allowed = new - old, cut - old
         denied = vat_at(new) - vat_at(cut)
+        charge = gross - allowed - denied
+        if given[i]:
+            vat, gross = taxes[i], open_lines[i].gross
+            denied, charge = kept[i].lost_cash_art_106_ii, kept[i].reintegration_ht
         excluded = lost = recovered = reintegrate = ZERO
         if h.credit_source and tx.direction == "PURCHASE":
             source = h.credit_source.refundable[i]
@@ -199,7 +213,7 @@ def _line_splits(tx, h, pay, eligible, logs, profile):
                 else ZERO
             )
         elif tx.direction == "PURCHASE":
-            reintegrate = gross - allowed - denied
+            reintegrate = charge
             if line.expense in EXCLUSIONS:
                 excluded = vat
                 logs.append(
@@ -367,7 +381,12 @@ def evaluate_transaction(
     rate, citation = _ras_rate(tx, p, arf, service_month)
     settled_vat = sum((r.settled_tva for r in rows), ZERO)
     prior_basis = h.ras_bases_by_rate.get(format(rate.normalize(), "f"), ZERO)
-    ras = money((prior_basis + settled_vat) * rate) - money(prior_basis * rate)
+    if h.open_lines is not None and not h.credit_source:
+        # What was withheld in excess counts first; never negative, and one centime at least stays to pay.
+        taken = h.ras_taken_by_rate.get(format(rate.normalize(), "f"), ZERO)
+        ras = max(ZERO, min(money((prior_basis + settled_vat) * rate) - taken, pay - Decimal("0.01")))
+    else:
+        ras = money((prior_basis + settled_vat) * rate) - money(prior_basis * rate)
     if h.credit_source:
         source = h.credit_source
         rate = (
