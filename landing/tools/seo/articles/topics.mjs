@@ -50,4 +50,10 @@ export const TOPICS = [
   ['facture-acompte-maroc', 'factures', 'comptabilite-facturation-maroc.html', null, 'Facture d’acompte au Maroc : émission, TVA et déduction sur le solde', '2026-12-07'],
   ['facture-proforma-devis-maroc', 'factures', 'comptabilite-facturation-maroc.html', null, 'Facture proforma et devis au Maroc : différences et passage en facture', '2026-12-07'],
   ['passer-excel-logiciel-facturation', 'factures', 'comptabilite-facturation-maroc.html', null, 'Quitter Excel pour un logiciel de facturation : méthode de migration', '2026-12-07'],
+  ['ordre-de-service-marche-public-maroc', 'marches', 'logiciel-btp-suivi-chantier.html', null, 'Ordre de service (OS) en marché public au Maroc : types, délais et réserves', '2026-12-24'],
+  ['avance-marche-public-maroc', 'marches', 'logiciel-marches-publics-maroc.html', null, 'Avance sur marché public au Maroc : conditions, taux, caution et remboursement', '2026-12-24'],
+  ['sous-traitance-marche-public-maroc', 'marches', 'logiciel-marches-publics-maroc.html', null, 'Sous-traitance en marché public au Maroc : plafond de 50 %, règles et précautions', '2026-12-24'],
+  ['ajournement-resiliation-marche-public-travaux', 'marches', 'logiciel-btp-suivi-chantier.html', null, 'Ajournement et résiliation d’un marché public de travaux au Maroc (CCAG-T)', '2026-12-24'],
+  ['interets-moratoires-delai-paiement-marche-public', 'marches', 'logiciel-marches-publics-maroc.html', null, 'Intérêts moratoires et délai de paiement des marchés publics au Maroc', '2026-12-24'],
+  ['groupement-entreprises-marche-public-maroc', 'marches', 'logiciel-marches-publics-maroc.html', null, 'Groupement d’entreprises en marché public au Maroc : conjoint, solidaire et convention', '2026-12-24'],
 ];
