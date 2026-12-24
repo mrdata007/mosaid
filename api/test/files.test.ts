@@ -282,6 +282,11 @@ describe('0041 hardening of the file routes', () => {
       const op = async () =>
         (await limited.inject({ method: 'POST', url: '/v1/op/me.permissions', headers: bearer('tok-office-a'), payload: {} })).statusCode;
       expect([await op(), await op(), await op()]).toEqual([200, 200, 429]);
+      // #118: exports count per address before any session is read (no session here).
+      for (const kind of ['list', 'report', 'accountant']) {
+        const out = async () => (await limited.inject({ method: 'POST', url: `/v1/export/${kind}`, payload: {} })).statusCode;
+        expect([await out(), await out(), await out()]).toEqual([401, 401, 429]);
+      }
       const health = async () => (await limited.inject({ method: 'GET', url: '/healthz' })).statusCode;
       expect([await health(), await health()]).toEqual([200, 429]);
       const r = await limited.inject({ method: 'GET', url: '/healthz' });

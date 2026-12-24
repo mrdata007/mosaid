@@ -67,6 +67,9 @@ export const ADMIN_CODES = [
   // 1518 review B: the old monthly formula never gets a new period
   'monthly_closed',
   'too_large',
+  // 1480: a sign-up already decided; its ICE, e-mail or phone is already on an account
+  'invalid_state',
+  'already_exists',
   // 1612: WhatsApp takes an answer only within 24 h of the contact's last message
   'window_closed',
 ] as const;

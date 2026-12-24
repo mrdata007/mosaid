@@ -244,7 +244,7 @@ export function registerAuthRoutes(app: FastifyInstance, deps: AuthDeps): void {
   if (!createEntry) throw new Error('enrolments.create missing');
   const installAppStatusEntry = REGISTRY.get('install_app.status');
   if (!installAppStatusEntry) throw new Error('install_app.status missing');
-  app.post('/v1/auth/enrolments', async (req, reply) => {
+  app.post('/v1/auth/enrolments', { config: perIp }, async (req, reply) => {
     const token = sessionToken(req, deps.cookies);
     if (!token) return reply.code(401).send({ code: 'no_session' });
     const b = parse(CreateEnrolmentBody, req.body);

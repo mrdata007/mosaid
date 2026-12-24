@@ -183,6 +183,17 @@ describe('POST approve', () => {
     expect(again.body).toMatchObject({ data: { status: 'verified', replay: true } });
   });
 
+  it('#523: a second decision with a new event answers 409 invalid_state; a known ICE answers 409 already_exists', async () => {
+    const id = await row('to_review', true);
+    expect((await post(A, id, 'approve', expl)).status).toBe(200);
+    for (const action of ['approve', 'reject', 'block']) {
+      expect(await post(A, id, action, expl)).toMatchObject({ status: 409, body: { code: 'invalid_state' } });
+    }
+    const twin = await row('to_review', true);
+    await t.db.query('UPDATE auth.self_signups SET owner_email = (SELECT owner_email FROM auth.self_signups WHERE id = $2) WHERE id = $1', [twin, id]);
+    expect(await post(A, twin, 'approve', expl)).toMatchObject({ status: 409, body: { code: 'already_exists' } });
+  });
+
   it('refused: unverified to_review, pending, unknown id, bad id', async () => {
     const unverified = await row('to_review', false);
     expect((await post(A, unverified, 'approve', expl)).status).toBeGreaterThanOrEqual(400);

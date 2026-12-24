@@ -49,6 +49,9 @@ const STAFF_DB_CODES: Readonly<Record<string, { status: number; code: AdminCode 
   monthly_closed: { status: 409, code: 'monthly_closed' },
   // QA STOP 5 S5-2: a person who belongs to another company too (0193 app._refuse_other_company)
   other_company: { status: 409, code: 'other_company' },
+  // 1480: a sign-up already decided, or whose ICE / e-mail / phone is already on an account
+  invalid_state: { status: 409, code: 'invalid_state' },
+  already_exists: { status: 409, code: 'already_exists' },
   // 1612: more than 24 h since the contact's last WhatsApp message
   window_closed: { status: 409, code: 'window_closed' },
 });

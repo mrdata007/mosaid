@@ -1882,7 +1882,6 @@
     "reopened": "Les montants suivants seront de nouveau dus sur ces factures :",
     "noReopen": "Aucune facture ne sera rouverte.",
     "unavailable": "Paiement indisponible.",
-    "splitSlip": "Un bordereau de plus de 50 chèques ou effets doit être encaissé en plusieurs fois, en sélectionnant les paiements séparément.",
     "noAccounts": "Aucun compte bancaire configuré. Ajoutez un compte bancaire pour importer un relevé.",
     "addAccount": "Ajouter un compte bancaire",
     "gridExample": "Exemple : 26/11/2026 ; Virement Omar Amrani ; 1500,00 ; 125000,00",

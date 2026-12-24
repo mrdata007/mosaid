@@ -550,7 +550,7 @@ export function buildServer(deps: ServerDeps): FastifyInstance {
     // 1130: one person accepts one published text (CGU, privacy, AI data, guidelines); IP kept as a keyed hash only
     registerTermsRoutes(scope, { pool: deps.db, sessions, now, cookies, ipMax: config.opIpMax, pepper: config.pinPepper });
     // L4 exports: lists (xlsx / csv), reports (pdf / xlsx), the accountant workbook (PIN).
-    registerExportRoutes(scope, { pool: deps.db, sessions, now, files, cookies, filesMasterKey: config.filesMasterKey ?? null });
+    registerExportRoutes(scope, { pool: deps.db, sessions, now, files, cookies, filesMasterKey: config.filesMasterKey ?? null, ipMax: config.filesIpMax });
     // Payroll C8: salary bank files (SIMT 34, CSV) and advance receipt PDF (non-AI scope).
     registerPayrollRoutes(scope, { pool: deps.db, sessions, now, files, cookies, filesMasterKey: config.filesMasterKey ?? null, ipMax: config.filesIpMax });
     // W5-3: manual debt collection reminder e-mail route (no links, no penalties, optional invoice PDFs).

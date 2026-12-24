@@ -477,6 +477,10 @@ describe('rate limits', () => {
       for (let i = 0; i < 5; i++) codes.push((await post(limited.app, '/v1/auth/login', body)).status);
       expect(codes).toEqual([401, 401, 401, 429, 429]);
       expect((await post(limited.app, '/v1/auth/login', body)).body).toEqual({ code: 'rate_limited' });
+      // #146: asking for an enrolment code counts too.
+      const asked = [];
+      for (let i = 0; i < 4; i++) asked.push((await post(limited.app, '/v1/auth/enrolments', {})).status);
+      expect(asked).toEqual([401, 401, 401, 429]);
     } finally {
       await limited.app.close();
     }
