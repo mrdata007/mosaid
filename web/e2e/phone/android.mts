@@ -15,7 +15,7 @@ export async function androidPhone(out: string): Promise<Phone> {
   const openChrome = async () => {
     [device] = (await _android.devices()) as [AndroidDevice];
     adb('reverse', 'tcp:4292', 'tcp:4292');
-    ctx = await device.launchBrowser();
+    ctx = await device.launchBrowser({ hasTouch: true });
     page = await ctx.newPage();
     page.setDefaultTimeout(30_000);
   };

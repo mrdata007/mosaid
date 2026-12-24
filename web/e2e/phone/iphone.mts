@@ -1,4 +1,5 @@
 import { writeFileSync } from 'node:fs';
+import { request } from 'node:http';
 import { setTimeout as sleep } from 'node:timers/promises';
 import type { Phone } from './phone.mts';
 
@@ -9,9 +10,18 @@ const SAFARI = 'com.apple.mobilesafari';
  *  no airplane mode: only the server's door is shut. */
 export async function iphone(out: string): Promise<Phone> {
   const call = async <T,>(method: string, path: string, body?: unknown): Promise<T> => {
-    const r = await fetch(APPIUM + path, { method, headers: { 'content-type': 'application/json' }, body: body === undefined ? undefined : JSON.stringify(body) });
-    const j = (await r.json()) as { value: T & { error?: string; message?: string } };
-    if (!r.ok) throw new Error(`${j.value.error}: ${j.value.message}`);
+    // not fetch: it gives up after 5 minutes, and the first session can take longer
+    const [status, text] = await new Promise<[number, string]>((done, fail) => {
+      const q = request(APPIUM + path, { method, headers: { 'content-type': 'application/json' } }, (r) => {
+        let all = '';
+        r.setEncoding('utf8').on('data', (d: string) => (all += d));
+        r.on('end', () => done([r.statusCode ?? 0, all]));
+      });
+      q.on('error', fail);
+      q.end(body === undefined ? undefined : JSON.stringify(body));
+    });
+    const j = JSON.parse(text) as { value: T & { error?: string; message?: string } };
+    if (status !== 200) throw new Error(`${j.value.error}: ${j.value.message}`);
     return j.value;
   };
   const session = await call<{ sessionId: string; capabilities: Record<string, unknown> }>('POST', '/session', {
@@ -21,6 +31,8 @@ export async function iphone(out: string): Promise<Phone> {
         browserName: 'Safari',
         'appium:automationName': 'XCUITest',
         'appium:udid': process.env.IPHONE_UDID,
+        'appium:platformVersion': process.env.IPHONE_IOS,
+        'appium:usePreinstalledWDA': true,
         'appium:noReset': true,
         'appium:newCommandTimeout': 600,
         'appium:wdaLaunchTimeout': 600_000,

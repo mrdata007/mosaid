@@ -46,6 +46,12 @@ jobs:
       - name: The trial
         working-directory: web
         run: node e2e/phone/trial.mts android
+      - name: Small copies of the screenshots, in the log
+        if: always()
+        working-directory: web/test-results/phone-android
+        run: |
+          python3 -m pip install -q pillow --break-system-packages
+          python3 ../../e2e/phone/log-pictures.py
       - if: failure()
         run: tail -40 emulator.log
       - uses: actions/upload-artifact@v4
@@ -68,18 +74,29 @@ jobs:
           import json, sys
           d = json.load(sys.stdin)['devices']
           runs = sorted((k for k in d if '.iOS-' in k and d[k]), key=lambda k: [int(x) for x in k.split('iOS-')[1].split('-')])
-          print([x['udid'] for x in d[runs[-1]] if x['name'].startswith('iPhone')][0])")
-          echo "IPHONE_UDID=$ID" >> "$GITHUB_ENV"
+          print([x['udid'] for x in d[runs[-1]] if x['name'].startswith('iPhone')][0], runs[-1].split('iOS-')[1].replace('-', '.'))")
+          IOS=${ID#* } ID=${ID% *}
+          echo "iOS $IOS, $ID"
+          { echo "IPHONE_UDID=$ID"; echo "IPHONE_IOS=$IOS"; } >> "$GITHUB_ENV"
           xcrun simctl boot "$ID" && xcrun simctl bootstatus "$ID" -b
           npm install --prefix "$RUNNER_TEMP/appium" appium@3 > /dev/null
           "$RUNNER_TEMP/appium/node_modules/.bin/appium" driver install xcuitest > /dev/null
-          nohup "$RUNNER_TEMP/appium/node_modules/.bin/appium" --log-level warn > appium.log 2>&1 &
+          # the helper app that lets Appium press the buttons: downloaded ready-made (building it takes 5 to 15 minutes)
+          "$RUNNER_TEMP/appium/node_modules/.bin/appium" driver run xcuitest download-wda-sim --platform=ios --outdir="$RUNNER_TEMP/wda"
+          xcrun simctl install "$ID" "$RUNNER_TEMP/wda/WebDriverAgentRunner-Runner.app"
+          nohup "$RUNNER_TEMP/appium/node_modules/.bin/appium" --log-level info --log-no-colors > appium.log 2>&1 &
           sleep 10
       - name: The trial
         working-directory: web
         run: node e2e/phone/trial.mts iphone
+      - name: Small copies of the screenshots, in the log
+        if: always()
+        working-directory: web/test-results/phone-iphone
+        run: |
+          python3 -m pip install -q pillow --break-system-packages
+          python3 ../../e2e/phone/log-pictures.py
       - if: failure()
-        run: tail -60 appium.log
+        run: tail -150 appium.log | cut -c1-400
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: phone-iphone, path: web/test-results/phone-iphone, retention-days: 14 }

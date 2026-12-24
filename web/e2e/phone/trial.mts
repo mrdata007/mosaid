@@ -81,7 +81,7 @@ const control = async (path: string, method = 'GET') => {
 };
 
 let phone: Phone | undefined;
-let step = '';
+let step = 'starting the phone';
 const passed: string[] = [];
 async function check(name: string, run: () => Promise<void>): Promise<void> {
   step = name;

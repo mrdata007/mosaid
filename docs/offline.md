@@ -58,6 +58,10 @@ A movement is dated when it reaches the server, not when it was typed.
 
 `PWA_MODE` on the server (`off` by default, `on`, `kill`) and « Paramètres › Général » for each company (owner only). Both must be on. With either off, the next opening erases the copies and removes the worker; unsent work can still leave.
 
+To change `PWA_MODE` on the live server: Actions › Deploy › Run workflow, « Work without internet ». The usual deploys leave it as it is. `kill` is the emergency stop.
+
 ## Tests
+
+Whole phones: Actions › Phone trial (`web/e2e/phone/`): Android with Chrome (airplane mode, app killed, phone restarted) and the iPhone simulator with Safari (app killed), against the real server and build.
 
 `npm run e2e:offline` (in `web/`): real server, real build, connection cut. Unit: `src/offline/__tests__`, `tools/offline-worker.test.mjs`, `db/test/offline-counts.test.ts`, and the "1618" cases of `api/test`.
