@@ -45,7 +45,7 @@ jobs:
           sleep 20
       - name: The trial
         working-directory: web
-        run: node e2e/phone/trial.mts android
+        run: node ../api/node_modules/tsx/dist/cli.mjs e2e/phone/trial.ts android
       - name: Small copies of the screenshots, in the log
         if: always()
         working-directory: web/test-results/phone-android
@@ -85,10 +85,12 @@ jobs:
           "$RUNNER_TEMP/appium/node_modules/.bin/appium" driver run xcuitest download-wda-sim --platform=ios --outdir="$RUNNER_TEMP/wda"
           xcrun simctl install "$ID" "$RUNNER_TEMP/wda/WebDriverAgentRunner-Runner.app"
           nohup "$RUNNER_TEMP/appium/node_modules/.bin/appium" --log-level info --log-no-colors > appium.log 2>&1 &
-          sleep 10
+          # the first opening of Safari on a new phone is the slowest one: done here, before anybody waits for it
+          xcrun simctl openurl "$ID" about:blank || true
+          sleep 60
       - name: The trial
         working-directory: web
-        run: node e2e/phone/trial.mts iphone
+        run: node ../api/node_modules/tsx/dist/cli.mjs e2e/phone/trial.ts iphone
       - name: Small copies of the screenshots, in the log
         if: always()
         working-directory: web/test-results/phone-iphone

@@ -1,13 +1,13 @@
 // Work without internet, tried on a whole phone instead of a phone-sized window (docs/offline.md): Android with its own
 // Chrome (airplane mode, app killed, phone restarted) or an iPhone with its own Safari (app killed). Run by
-// .github/workflows/phone.yml, which starts the phone; here: node e2e/phone/trial.mts android|iphone
+// .github/workflows/phone.yml, which starts the phone; here: node ../api/node_modules/tsx/dist/cli.mjs e2e/phone/trial.ts android|iphone
 import { spawn, type ChildProcess } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { connect, createServer, type Server, type Socket } from 'node:net';
 import { setTimeout as sleep } from 'node:timers/promises';
-import { androidPhone } from './android.mts';
-import { iphone } from './iphone.mts';
-import type { Phone } from './phone.mts';
+import { androidPhone } from './android';
+import { iphone } from './iphone';
+import type { Phone } from './phone';
 
 const PIN = '482913';
 const [WEB, BEHIND, API, CONTROL] = [4292, 4293, 8291, 8292];
@@ -79,6 +79,13 @@ const control = async (path: string, method = 'GET') => {
   if (!r.ok) throw new Error(await r.text());
   return r.text();
 };
+
+/** What the phone's browser holds: the small marks, and the keys (not the contents) of the drawers. */
+const HELD = `
+  const names = (await indexedDB.databases()).map((d) => d.name);
+  const db = names.includes('mosaid-offline') ? await new Promise((ok, no) => { const r = indexedDB.open('mosaid-offline'); r.onsuccess = () => ok(r.result); r.onerror = () => no(r.error); }) : null;
+  const count = (d) => new Promise((ok) => { const r = db.transaction(d).objectStore(d).getAllKeys(); r.onsuccess = () => ok(d === 'meta' ? r.result : r.result.length); });
+  return JSON.stringify({ marks: { ...localStorage }, copies: db && (await count('copies')), outbox: db && (await count('outbox')), meta: db && (await count('meta')), files: (await caches.keys()).length });`;
 
 let phone: Phone | undefined;
 let step = 'starting the phone';
@@ -161,6 +168,7 @@ async function main(): Promise<void> {
   await check('no network: the app is killed and opened again', async () => {
     await p.killApp();
     await go(stock);
+    console.log(`      kept: ${await p.run<string>(HELD)}`);
     await shows(7);
   });
   if (p.restart)
@@ -213,6 +221,7 @@ try {
   console.error(`FAILED at « ${step} »`, e);
   if (phone) {
     await phone.shot('failed').catch(() => undefined);
+    console.error('kept:', await phone.run<string>(HELD).catch(String));
     console.error(await phone.run<string>('return location.href + "\\n" + document.body.innerText').catch(String));
   }
 }

@@ -100,6 +100,9 @@ function firstPinFlag(set?: boolean): boolean {
 // a connection, the server is told first thing. The rest is a chunk of its own (offline/start.ts).
 const isText = (v: unknown): v is string => typeof v === 'string';
 const offlineMark = () => readPref(`offline.start`, '', isText);
+/** The mark is written lazily by the browser: a phone that dies in the first minute loses it, not the copies (IndexedDB, on
+ *  disk at once). A page run by the worker is one opened without a connection, or one that could be: the copies are looked at. */
+const mayOpenOffline = (mark: string) => mark === 'on' || (mark === '' && typeof navigator !== 'undefined' && !!navigator.serviceWorker?.controller);
 const offlineStart = () => import('../offline/start');
 /** With an offline copy at hand, how long the opening waits for the server. */
 const OPEN_MS = 6_000;
@@ -238,7 +241,7 @@ export function SessionProvider({ transport, queryClient, children }: { transpor
     } catch (e) {
       if (version !== refreshVersion.current) return;
       const failure = e instanceof ApiFailure ? e : new ApiFailure(0, 'network');
-      if (mark === 'on' && (failure.code === 'network' || failure.status >= 502)) {
+      if (mayOpenOffline(mark) && (failure.code === 'network' || failure.status >= 502)) {
         if (openedAs.current !== null) return; // still without an answer: the work goes on
         const pass = await offlineStart().then((o) => o.openPass(ties)).catch(() => null);
         if (version !== refreshVersion.current) return;

@@ -1,4 +1,4 @@
-/** What the trial (trial.mts) asks of a phone. `script` is the body of a function run in the page; it may return a promise. */
+/** What the trial (trial.ts) asks of a phone. `script` is the body of a function run in the page; it may return a promise. */
 export interface Phone {
   name: string;
   goto(url: string): Promise<void>;

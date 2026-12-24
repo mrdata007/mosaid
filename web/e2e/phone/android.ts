@@ -2,7 +2,7 @@ import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { setTimeout as sleep } from 'node:timers/promises';
 import { _android, type AndroidDevice, type BrowserContext, type Page } from '@playwright/test';
-import type { Phone } from './phone.mts';
+import type { Phone } from './phone';
 
 const adb = (...args: string[]) => execFileSync('adb', args, { timeout: 180_000, maxBuffer: 64e6 });
 const shell = (cmd: string) => adb('shell', cmd).toString().trim();
@@ -20,6 +20,7 @@ export async function androidPhone(out: string): Promise<Phone> {
     page.setDefaultTimeout(30_000);
   };
   const airplane = (on: boolean) => shell(`cmd connectivity airplane-mode ${on ? 'enable' : 'disable'}`);
+  shell('pm grant com.android.chrome android.permission.POST_NOTIFICATIONS'); // no question over the app's own screens
   await openChrome();
   const chrome = /versionName=(\S+)/.exec(shell('dumpsys package com.android.chrome'))?.[1];
   return {

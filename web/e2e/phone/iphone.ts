@@ -1,7 +1,7 @@
 import { writeFileSync } from 'node:fs';
 import { request } from 'node:http';
 import { setTimeout as sleep } from 'node:timers/promises';
-import type { Phone } from './phone.mts';
+import type { Phone } from './phone';
 
 const APPIUM = 'http://127.0.0.1:4723';
 const SAFARI = 'com.apple.mobilesafari';
@@ -24,7 +24,7 @@ export async function iphone(out: string): Promise<Phone> {
     if (status !== 200) throw new Error(`${j.value.error}: ${j.value.message}`);
     return j.value;
   };
-  const session = await call<{ sessionId: string; capabilities: Record<string, unknown> }>('POST', '/session', {
+  const begin = () => call<{ sessionId: string; capabilities: Record<string, unknown> }>('POST', '/session', {
     capabilities: {
       alwaysMatch: {
         platformName: 'iOS',
@@ -41,6 +41,8 @@ export async function iphone(out: string): Promise<Phone> {
       },
     },
   });
+  // a borrowed computer can be too slow for the first try
+  const session = await begin().catch(async (e: unknown) => (console.log(`again: ${String(e)}`), await sleep(20_000), begin())).catch(async () => (await sleep(20_000), begin()));
   const at = `/session/${session.sessionId}`;
   const run = <T,>(script: string): Promise<T> =>
     call<{ ok?: T; no?: string }>('POST', `${at}/execute/async`, {
