@@ -16,7 +16,7 @@ export interface KeepInfo {
   path: string;
   /** The place whose stock changes (use, count). */
   locationId?: string;
-  /** The quantity (or the count) the screen showed: checked by the server when the work arrives late (1616). */
+  /** The quantity (or the count) the screen showed: checked by the server when the work arrives late (1618). */
   seen?: string | null;
   /** A newer entry with the same key replaces what is still "to check". */
   key?: string;

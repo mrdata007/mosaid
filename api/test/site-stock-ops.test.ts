@@ -128,7 +128,7 @@ describe('site_stock.cancel_direct_receipt', () => {
     expect(await status(rid)).toBe('posted');
   });
 
-  it('1616: a count made without internet is refused when the stock moved meanwhile, and a repeat answers the first result', async () => {
+  it('1618: a count made without internet is refused when the stock moved meanwhile, and a repeat answers the first result', async () => {
     const s = (await data<{ id: string }>('chantiers.create', tok(C, 'owner'), { clientEventId: randomUUID(), name: 'Hors ligne Tinghir', siteMode: 'suivi', lots: [] })).id;
     const l = (await data<{ siteLocationId: string }>('chantiers.get', tok(C, 'owner'), { projectId: s })).siteLocationId;
     await receive(5, 50000, l);

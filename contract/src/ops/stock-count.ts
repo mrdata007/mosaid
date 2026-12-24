@@ -217,7 +217,7 @@ export const StockCountLineChange = z
     countedQtyBase: CountedQty.nullable().optional(),
     reason: StockCountReason.nullable().optional(),
     note: Note.nullable().optional(),
-    /** 1616: the count the screen showed (null = not counted). The line now holds neither it nor the new count -> 409 value_changed, nothing saved. */
+    /** 1618: the count the screen showed (null = not counted). The line now holds neither it nor the new count -> 409 value_changed, nothing saved. */
     seenCountedQtyBase: CountedQty.nullable().optional(),
     remove: z.literal(true).optional(),
     /** 0741: the unit cost of a first-count line (costs.view; else forbidden_role; another line: invalid_event). */

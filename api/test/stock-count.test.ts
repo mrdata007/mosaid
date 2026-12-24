@@ -116,7 +116,7 @@ describe('stock_counts', () => {
     expect(code(await op('stock_counts.cancel', o, { countId }))).toEqual([409, 'already_decided']);
   });
 
-  it('1616: a line counted without internet is refused when somebody counted it meanwhile', async () => {
+  it('1618: a line counted without internet is refused when somebody counted it meanwhile', async () => {
     const o = tok(L, 'owner');
     const { countId } = await data<{ countId: string }>('stock_counts.start', o, { clientEventId: randomUUID(), locationId: L.cat.warehouse, itemIds: [L.cat.wood] });
     const lineId = (await data<Sheet>('stock_counts.get', o, { countId })).lines[0]!.id;

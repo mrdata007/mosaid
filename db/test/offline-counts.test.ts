@@ -1,4 +1,4 @@
-// 1616: counts written without internet (REVIEW STOP: stock moves).
+// 1618: counts written without internet (REVIEW STOP: stock moves).
 //   - site count: the stock moved since the person counted -> 'stale', nothing posted; not moved -> posted; the count
 //     equals the stock of now -> accepted; no seen quantity -> as before; a repeat answers the first result
 //   - count sheet: the line was counted by someone else meanwhile -> 'value_changed', nothing saved; the same value, or

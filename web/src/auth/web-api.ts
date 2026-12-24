@@ -40,7 +40,7 @@ import { ApiFailure } from '../api/errors';
 import { apiBase, type Answer, type Transport } from '../api/transport';
 
 export const SESSION_PROOF_HEADER = 'x-mosaid-session-proof';
-/** 1616: an opaque key of the signed-in person, sent only where Mosaid may work without internet (offline/engine.ts). */
+/** 1618: an opaque key of the signed-in person, sent only where Mosaid may work without internet (offline/engine.ts). */
 export const PERSON_KEY_HEADER = 'x-mosaid-person-key';
 export type WebSession = z.output<typeof WebSessionAnswerWithWelcome> & { sessionProof: string | null; personKey: string | null };
 export type FaceTile = z.output<typeof WebFacesAnswer>['faces'][number];

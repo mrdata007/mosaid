@@ -1,4 +1,4 @@
--- 1616: a count written without internet arrives late. It must never wipe out what happened in between.
+-- 1618: a count written without internet arrives late. It must never wipe out what happened in between.
 --
 -- 1. site_stock.count posts (counted - level at arrival). Written at 9:00 without internet and sent at 11:00, it would
 --    undo a delivery of 10:00. The phone now sends the quantity it showed when the person counted: another level at
@@ -43,7 +43,7 @@ CREATE FUNCTION app.site_stock_count_once(p_event uuid, p_project uuid, p_item u
     PERFORM app._lock_item_costs(c, p_item);
     v_level := app._lock_level(c, p_item, v_store, p_batch);
     v_diff := (p_counted::numeric(14,3) - v_level)::numeric(14,3);
-    -- 1616: the stock moved since the person counted. A count equal to the level changes nothing: accepted.
+    -- 1618: the stock moved since the person counted. A count equal to the level changes nothing: accepted.
     IF p_seen IS NOT NULL AND v_diff <> 0 AND p_seen::numeric(14,3) <> v_level THEN
       RAISE EXCEPTION 'stale';
     END IF;

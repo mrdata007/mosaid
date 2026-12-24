@@ -370,4 +370,15 @@ describe('a bill whose VAT was withheld in excess', () => {
     expect(await screen.findAllByText(/F-2230/)).not.toHaveLength(0);
     expect(screen.queryByText(/retenus en trop/)).toBeNull();
   });
+
+  it('says "at least" when the payments were withheld at different rates', async () => {
+    const paid = { ...serviceBill(), withheldExcessCentimes: 0, withheldExcessMinCentimes: 125_000 };
+    renderAt(billPath(SERVICE_BILL), { extraBills: [paid] });
+    expect(await screen.findByText(/^Au moins 1[\s\u202f]250,00\s+DH retenus en trop/)).toBeVisible();
+    cleanup();
+    await setLanguage('ar');
+    renderAt(billPath(SERVICE_BILL), { extraBills: [paid] });
+    expect(await screen.findByText(/^تم اقتطاع .*250,00.* على الأقل أكثر من اللازم/)).toBeVisible();
+    await setLanguage('fr');
+  });
 });

@@ -1,7 +1,7 @@
 # Work without internet
 
 The depot and the building sites keep working when the connection drops. What they do is kept on the phone and sent when it comes back.
-Code: `web/src/offline/`, `web/tools/offline-worker.mjs`, migration 1616. This page replaces section 2 of `docs/superpowers/specs/2026-11-29-pwa-architecture.md` (the "offline page only" worker was never built).
+Code: `web/src/offline/`, `web/tools/offline-worker.mjs`, migration 1618. This page replaces section 2 of `docs/superpowers/specs/2026-11-29-pwa-architecture.md` (the "offline page only" worker was never built).
 
 ## Principles
 
@@ -60,4 +60,4 @@ A movement is dated when it reaches the server, not when it was typed.
 
 ## Tests
 
-`npm run e2e:offline` (in `web/`): real server, real build, connection cut. Unit: `src/offline/__tests__`, `tools/offline-worker.test.mjs`, `db/test/offline-counts.test.ts`, and the "1616" cases of `api/test`.
+`npm run e2e:offline` (in `web/`): real server, real build, connection cut. Unit: `src/offline/__tests__`, `tools/offline-worker.test.mjs`, `db/test/offline-counts.test.ts`, and the "1618" cases of `api/test`.

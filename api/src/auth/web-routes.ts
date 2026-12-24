@@ -281,7 +281,7 @@ export function registerWebRoutes(app: FastifyInstance, deps: WebDeps): void {
         const [flag] = await c.query<{ on: boolean }>('SELECT auth.device_install_app($1) AS on', [secretHash]);
         installApp = flag?.on === true;
       }
-      // 1616: whose offline copies and unsent work this is (also with the switch off: what still waits must leave)
+      // 1618: whose offline copies and unsent work this is (also with the switch off: what still waits must leave)
       if (wantsApp && tokenHash && first.state === 'signed_in') {
         const [who] = await c.query<{ user_id: string; company_id: string }>(
           'SELECT user_id::text AS user_id, company_id::text AS company_id FROM auth.session_context($1)', [tokenHash]);
