@@ -33,8 +33,8 @@ const REVIEWED: Record<string, [reason: string, sha256: string]> = {
     'e1e745a8ee3ccb4890ce53f597b3c31c3113687c85dca2382c458fbb2cabb8f4'],
   'app._ledger_checks_sales': ['customer partner accounts, 7 accounts and VAT lines of invoices (re-reviewed 1485: endorsed joins the payment status list, no new ledger read); re-reviewed 1570: the document side of receivables and sales_ht subtracts deposit HT from invoice lines via app._advance_line_ht, which reads invoices / invoice_lines only, no new ledger read; re-reviewed 1601: the document side of receivables adds the money given back to customers (app._refund_lines_on, which reads customer_refunds and its lines only), no new ledger read',
     'a628adc9ccfdab9a9765a6cef94797c077c165bc8b40031e514aea587d3fbc3b'],
-  'app._ledger_checks_purchases': ['supplier partner accounts and the vat_deductible accounts (re-reviewed 1485: endorsed joins the payment status list, no new ledger read)',
-    '8a53365dedd89cd19c79f5714ff1f4e2cf0113e6fa697c9e2ab836157b41dccc'],
+  'app._ledger_checks_purchases': ['supplier partner accounts and the vat_deductible accounts (re-reviewed 1614: the « à recalculer » notes leave out the deleted ones and keep those without a payment as cause, no new ledger read)',
+    '1fa189d4f34a5fd7c3c2631ee7bb32cfc89c6a63c9274cf4151622eec879f9e9'],
   // W4-4 (1031), W4-1 (1035), W4-5 (1166) & W4-7b (1189): a payroll or occasional payment's hidden entry credits
   // the bank / 51419; cheques_issued & notes_issued filter out app._ledger_ai_hidden_entries (so payroll cheques
   // on 51419 stay invisible to AI), and per-bank bank_vs_typed:<id> and total bank_vs_typed rows are left out for

@@ -166,7 +166,8 @@ BEGIN
     issued:=inv.invoice_date; total:=inv.ttc_centimes; tax:=inv.vat_centimes; op:=inv.cgi_operation; is_invoice:=inv.kind='invoice';
   END IF;
   IF NOT is_invoice OR p.paid_on<DATE '2026-01-01' THEN
-    IF evidence<>'{}' THEN RAISE EXCEPTION 'invalid_event'; END IF;
+    -- An opening document or an earlier year: outside the rule, nothing was due, paying it whole needs no trace.
+    IF evidence<>'{}' AND NOT (p.direction='out' AND evidence='{"without_withholding":true}') THEN RAISE EXCEPTION 'invalid_event'; END IF;
     NEW.fiscal_evidence:=NULL; RETURN NEW;
   END IF;
   -- Mosaid can apply a dated advance to a later invoice. The cash cap and ARF use the

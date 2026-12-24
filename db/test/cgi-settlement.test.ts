@@ -1311,6 +1311,7 @@ it.skipIf(!process.env.TEST_DATABASE_URL)('waits for the document before its cas
     const [p2] = await writer.query<{ id: string }>(cashPaymentSql, cashArgs(c, box, 500000, 3, b));
     await writer.exec('COMMIT');
     expect(await outcome).toBe('released');
+    await releaser.exec('COMMIT');
     expect(await recheck(c, p2!.id)).toEqual([UNLINKED]);
     expect(await fact(p2!.id)).toMatchObject({ recovered: 83333, lost: 0 });
   } finally {
