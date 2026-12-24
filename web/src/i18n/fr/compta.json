@@ -1003,12 +1003,49 @@
       "payment": "Paiement",
       "confirm": "Annuler le lettrage"
     },
+    "withholding": {
+      "out": "TVA à retenir : {{withheld}} ({{reason}}). À payer au fournisseur : {{net}}, pour {{gross}} réglés sur la facture. À verser à la DGI au cours du mois suivant : {{withheld}}.",
+      "in": "Votre client peut retenir {{withheld}} de TVA. Vous recevez {{net}}, pour {{gross}} réglés sur la facture.",
+      "advice": "Conseil : {{text}}",
+      "apply": "Appliquer",
+      "failed": "Impossible de vérifier s’il y a de la TVA à retenir.",
+      "refused": {
+        "supplier": "TVA à retenir sur cette facture : utilisez « Appliquer », ou corrigez la nature de la facture si elle est fausse.",
+        "endorse": "TVA à retenir sur cette facture : endossez sans choisir de facture. Puis ouvrez le paiement créé et affectez-le à la facture.",
+        "supplierAsk": "TVA à retenir sur cette facture : utilisez « Appliquer ». Si la nature de la facture est fausse, demandez à la personne qui gère les achats de la corriger.",
+        "several": "Ces factures ensemble dépassent la limite : il y a de la TVA à retenir. Enregistrez un paiement par facture pour voir le montant, ou payez la totalité.",
+        "unread": "Il y a de la TVA à retenir sur cette facture, mais son montant n’a pas pu être calculé ici. Réessayez, ou payez la totalité."
+      },
+      "whole": {
+        "title": "Payer sans retenir la TVA ?",
+        "law": "La loi vous demande de retenir {{withheld}} de TVA et de les verser à la DGI. Si vous payez tout au fournisseur, la DGI peut vous réclamer cette TVA.",
+        "nature": "Si la nature de la facture est fausse, corrigez-la d’abord sur la facture.",
+        "withhold": "Retenir la TVA",
+        "pay": "Payer la totalité",
+        "lawNoAmount": "La loi vous demande de retenir de la TVA et de la verser à la DGI. Si vous payez tout au fournisseur, la DGI peut vous réclamer cette TVA.",
+        "natureAsk": "Si la nature de la facture est fausse, demandez à la personne qui gère les achats de la corriger.",
+        "back": "Revenir au paiement"
+      },
+      "reason": {
+        "works": "travaux ou équipement, sans attestation valable",
+        "service_public": "services payés par un organisme public",
+        "service_person_valid": "services, fournisseur particulier avec attestation",
+        "service_person_none": "services, fournisseur particulier sans attestation valable",
+        "service_large_valid": "services, fournisseur avec attestation",
+        "service_large_none": "services, fournisseur sans attestation valable"
+      },
+      "presumed": "Ce fournisseur est enregistré comme une personne. S’il n’a pas de société, la TVA est à retenir : {{withheld}}. À payer : {{net}}. Si c’est une société, corrigez sa fiche."
+    },
     "fiscal": {
+      "nature": "Nature de la facture",
+      "natureHint": "Vide = comme la dernière facture de ce fournisseur.",
+      "natureLocked": "Cette nature ne peut plus changer : un paiement, un avoir ou un chèque préparé en dépend.",
+      "natureApproved": "Cette facture a été approuvée par le Vérificateur : demandez au patron de corriger sa nature.",
       "operation": "Traitement de la TVA à la source",
       "save": "Enregistrer",
-      "GOODS": "Fournitures ordinaires",
-      "EQUIPMENT_WORKS": "Équipements et travaux",
-      "LISTED_SERVICE": "Prestations de services visées",
+      "GOODS": "Marchandises ou fournitures",
+      "EQUIPMENT_WORKS": "Équipement ou travaux",
+      "LISTED_SERVICE": "Services (location, réparation, transport, conseil…)",
       "title": "Retenue de TVA ou justificatif espèces",
       "gross": "TTC réglé, retenue comprise (DH)",
       "certificate": "Référence de l’attestation RAS",
@@ -1326,7 +1363,7 @@
     "outcomeDay": "Date du résultat",
     "noticeOn": "Date de réception de l’injonction bancaire",
     "billChanged": "Cette facture a déjà été réglée ou réservée. Vérifiez son solde avant d’imprimer.",
-    "settlementChanged": "Le montant net ne correspond plus à la retenue à la source. Vérifiez le règlement.",
+    "settlementChanged": "Le montant ne correspond pas à la TVA à retenir sur cette facture : enregistrez le paiement depuis la facture.",
     "numberChanged": "Ce numéro de formule n’est plus disponible. Vérifiez le carnet.",
     "recoveredPaperBlocked": "Ce numéro est bloqué après la restauration.",
     "stateChanged": "Le papier a changé d’état. Consultez son dernier résultat.",
@@ -2011,8 +2048,14 @@
     "reasonRequired": "Choisissez un renouvellement ou une correction avant d’enregistrer la date.",
     "renewal": "Renouvellement · conserver l’ancienne attestation",
     "correction": "Correction · retirer la date erronée",
+    "works": "Travaux ou équipement : sans attestation valable, retenez toute la TVA.",
+    "servicesAll": "Services : sans attestation valable, retenez toute la TVA.",
+    "servicesPart": "Services : retenez 75 % de la TVA.",
+    "validUntil": "Attestation valable jusqu’au {{date}}.",
     "missing": "Attestation de régularité fiscale manquante.",
-    "expired": "Attestation de régularité fiscale expirée depuis le {{date}}."
+    "expired": "Attestation de régularité fiscale expirée depuis le {{date}}.",
+    "presumedAll": "Ce fournisseur est enregistré comme une personne. S’il n’a pas de société, retenez toute la TVA de ses services. Si c’est une société, corrigez son type ci-dessous.",
+    "presumedPart": "Ce fournisseur est enregistré comme une personne. S’il n’a pas de société, retenez 75 % de la TVA de ses services. Si c’est une société, corrigez son type ci-dessous."
   },
   "financeAgent": {
     "lettersTitle": "Lettres hebdomadaires",

@@ -1235,6 +1235,8 @@ describe('Release Bar R3 — 21 Golden Money & VAT Reference Cases', () => {
       fileId: await registerDocFile(c),
       header: { supplierId: c.p.supplier, supplierRef: 'FF-CASH-CAP', invoiceDate: '2026-09-01', totalCentimes: 600_000, vatCentimes: 100_000 },
       lines: [{ description: 'Marchandises', lineTotalCentimes: 600_000, vatCentimes: 100_000, vatRateBp: 2000 }],
+      // said here: left out, the bill takes the nature of this supplier's last confirmed bill (A: works) (1614)
+      fiscalOperation: 'GOODS',
     });
     await op('bills.confirm', achats, { clientEventId: randomUUID(), billId: billC });
     await op('supplier_payments.record', fin, {

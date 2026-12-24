@@ -2,8 +2,9 @@
 // P-21 form, the same checks as the server (contract CompanyLegalInput: digits once the spaces are removed) said in
 // French, and the input holding only the keys that changed (absent = kept, null = cleared). A real change opens
 // the Checker's 'company_legal' check; the same values again change nothing on the server.
-import { LEGAL_ID_RULES, normalizeLegalId, type companyLegalGet, type companySetLegalDetails, type LegalIdKind, type OpInput, type OpOutput } from '@erp/contract';
-import { parseMoney, normalizeDigits } from '../../views/form/parse';
+import { LEGAL_ID_RULES, normalizeLegalId, type companyLegalGet, type companySetLegalDetails, type fiscalCompanySet, type LegalIdKind, type OpInput, type OpOutput } from '@erp/contract';
+import { moneyInput, parseMoney, normalizeDigits } from '../../views/form/parse';
+import { changeMissing, type CertificateChange, type CertificateDates } from '../comptabilite/certificate-change';
 
 export type LegalInput = OpInput<typeof companySetLegalDetails>;
 export type CompanyLegal = OpOutput<typeof companyLegalGet>;
@@ -24,6 +25,62 @@ export interface LegalDraft {
   email: string;
   bankName: string;
   bankAccount: string;
+}
+
+type Fiscal = NonNullable<CompanyLegal['fiscal']>;
+/** The kinds as the page lists them: a public company outside public procurement is one of them. */
+export type FiscalChoice = Fiscal['kind'] | 'PUBLIC_COMPANY';
+export const fiscalChoice = (f: Pick<Fiscal, 'kind' | 'publicProcurement'>): FiscalChoice => (f.kind === 'PUBLIC_ENTITY' && !f.publicProcurement ? 'PUBLIC_COMPANY' : f.kind);
+export const fiscalOf = (choice: FiscalChoice, publicProcurement: boolean): Pick<Fiscal, 'kind' | 'publicProcurement'> =>
+  choice === 'PUBLIC_COMPANY' ? { kind: 'PUBLIC_ENTITY', publicProcurement: false }
+    : { kind: choice, publicProcurement: choice === 'PUBLIC_ENTITY' ? true : publicProcurement };
+/** 1614: what the VAT withholding rule needs to know about the company (fiscal.set_company, PIN). */
+export interface CompanyDraft extends LegalDraft {
+  fiscalKind: FiscalChoice | null;
+  turnover: string;
+  arfIssuedOn: string | null;
+  arfChange: CertificateChange | null;
+  /** The date as stored (the reasons offered depend on it). */
+  arfSaved: string | null;
+}
+
+export function toCompanyDraft(l: CompanyLegal | null): CompanyDraft {
+  const f = l?.fiscal;
+  return {
+    ...toLegalDraft(l),
+    fiscalKind: f ? fiscalChoice(f) : null,
+    turnover: f?.turnoverCentimes == null ? '' : moneyInput(f.turnoverCentimes),
+    arfIssuedOn: f?.arfIssuedOn ?? null,
+    arfChange: null,
+    arfSaved: f?.arfIssuedOn ?? null,
+  };
+}
+
+export const companyCertificate = (d: Pick<CompanyDraft, 'arfIssuedOn'>, l: CompanyLegal | null): CertificateDates => ({
+  saved: l?.fiscal?.arfIssuedOn ?? null, typed: d.arfIssuedOn, wasRecorded: l?.fiscal?.arfWasRecorded === true,
+});
+
+const turnoverOf = (d: Pick<CompanyDraft, 'turnover'>) => (d.turnover.trim() === '' ? null : parseMoney(d.turnover));
+
+export function fiscalProblems(d: CompanyDraft, l: CompanyLegal | null): Record<string, 'required' | 'invalidNumber'> {
+  if (!l?.fiscal) return {};
+  return {
+    ...(d.turnover.trim() !== '' && (turnoverOf(d) ?? -1) < 0 ? { turnover: 'invalidNumber' as const } : {}),
+    ...(changeMissing(companyCertificate(d, l), d.arfChange) ? { arfChange: 'required' as const } : {}),
+  };
+}
+
+/** fiscal.set_company input (it writes every key: what the form does not show is sent back as stored), or null when nothing changed. */
+export function fiscalInput(d: CompanyDraft, id: string, l: CompanyLegal): OpInput<typeof fiscalCompanySet> | null {
+  const f = l.fiscal;
+  if (!f) return null;
+  const chosen = d.fiscalKind ?? fiscalChoice(f);
+  const turnoverCentimes = turnoverOf(d);
+  if (chosen === fiscalChoice(f) && turnoverCentimes === f.turnoverCentimes && d.arfIssuedOn === f.arfIssuedOn) return null;
+  return {
+    id, ...fiscalOf(chosen, f.publicProcurement), turnoverCentimes, arfIssuedOn: d.arfIssuedOn,
+    ...(d.arfChange && d.arfIssuedOn !== f.arfIssuedOn ? { arfChange: d.arfChange } : {}),
+  };
 }
 
 export const LEGAL_KEYS = ['legalName', 'legalForm', 'capital', 'ice', 'taxId', 'tradeRegister', 'tradeRegisterCity', 'professionalTax', 'cnssNumber', 'address', 'city', 'phone', 'email', 'bankName', 'bankAccount'] as const satisfies readonly (keyof LegalDraft)[];

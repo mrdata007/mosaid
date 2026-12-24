@@ -515,12 +515,16 @@ describe('suppliers (C-18)', () => {
 
   it('shows a missing certificate alongside the Checker warning, and shows an expired certificate to readers', async () => {
     const { router } = renderAt(`/a/comptabilite/fournisseurs/${supplierId(2)}`, { permissions: BUYER.filter((p) => p !== 'partners.edit') });
-    expect(await screen.findByText('Attestation de régularité fiscale manquante.')).toBeInTheDocument();
+    expect(await screen.findByText('Attestation de régularité fiscale manquante. Travaux ou équipement : sans attestation valable, retenez toute la TVA.')).toBeInTheDocument();
     expect(screen.getByText(/en attente du Vérificateur/i)).toBeInTheDocument();
     expect(screen.queryByRole('textbox', { name: /Date d.attestation/ })).not.toBeInTheDocument();
     await router.navigate(`/a/comptabilite/fournisseurs/${supplierId(1)}`);
-    expect(await screen.findByText('Attestation de régularité fiscale expirée depuis le 28/02/2025.')).toBeInTheDocument();
+    expect(await screen.findByText('Attestation de régularité fiscale expirée depuis le 28/02/2025. Services : sans attestation valable, retenez toute la TVA.')).toBeInTheDocument();
     expect(screen.getByText('31/08/2024')).toBeInTheDocument();
+    // 1614: nothing about the certificate for a supplier who sends neither works nor services
+    await router.navigate(`/a/comptabilite/fournisseurs/${supplierId(3)}`);
+    expect(await screen.findByText('Cuivrerie Fès', { selector: 'h1, h1 *, .o-form-title, .o-form-title *' })).toBeInTheDocument();
+    expect(screen.queryByText(/Attestation de régularité fiscale manquante/)).toBeNull();
   });
 
   it('saves the date on creation and explicitly clears it on edit', async () => {
@@ -532,7 +536,10 @@ describe('suppliers (C-18)', () => {
     await user.click(save());
     await waitFor(() => expect(calls('suppliers.create')).toHaveLength(1));
     expect(calls('suppliers.create')[0]!.input).toMatchObject({ name: 'Atelier test', legal: { taxCertificateDate: '2024-08-31' } });
-    await screen.findByText('Attestation de régularité fiscale expirée depuis le 28/02/2025.');
+    // 1614: a new supplier has sent no bill: his certificate is not asked for yet
+    await waitFor(() => expect(calls('suppliers.get')).not.toHaveLength(0));
+    expect(screen.queryByText(/Attestation de régularité fiscale/)).toBeNull();
+    await waitFor(() => expect(screen.getByRole('textbox', { name: label })).toBeEnabled());
     await user.clear(screen.getByRole('textbox', { name: label }));
     await user.tab();
     const reason = () => screen.getByRole('combobox', { name: 'Motif du changement de date' });
@@ -542,7 +549,7 @@ describe('suppliers (C-18)', () => {
     await user.click(save());
     await waitFor(() => expect(calls('suppliers.update')).toHaveLength(1));
     expect(calls('suppliers.update')[0]!.input).toMatchObject({ fields: { taxCertificateDate: null, taxCertificateChange: 'correction' } });
-    expect(await screen.findByText('Attestation de régularité fiscale manquante.')).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByRole('combobox', { name: 'Motif du changement de date' })).toBeNull());
     await user.type(screen.getByRole('textbox', { name: label }), '31/08/2024');
     await user.tab();
     expect(reason()).toHaveValue('');
@@ -552,6 +559,19 @@ describe('suppliers (C-18)', () => {
     expect(calls('suppliers.update')[1]!.input).toMatchObject({
       fields: { taxCertificateDate: '2024-08-31', taxCertificateChange: 'correction' },
     });
+  });
+
+  it('says the last valid day of a valid certificate, for the saved date only', async () => {
+    const { user, calls } = renderAt(`/a/comptabilite/fournisseurs/${supplierId(3)}`);
+    const date = () => screen.getByRole('textbox', { name: /Date d.attestation de régularité fiscale/ });
+    await waitFor(() => expect(date()).toBeEnabled());
+    await user.type(date(), '01/09/2026');
+    await user.tab();
+    expect(screen.queryByText(/Attestation valable/)).toBeNull();
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls('suppliers.update')).toHaveLength(1));
+    // the server's date, 01/03/2027, is the first expired day
+    expect(await screen.findByText('Attestation valable jusqu’au 28/02/2027.')).toBeInTheDocument();
   });
 
   it('requires a fresh renewal or correction choice each time a later date is entered', async () => {

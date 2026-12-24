@@ -9,16 +9,26 @@ export interface ProofForm {
   exception?: Evidence['cashException'];
   reference?: string;
   betweenTraders?: boolean;
+  /** What « Appliquer » filled, and for which amount: another amount makes it stale (withholding-line.tsx). */
+  applied?: { gross: string; amountCentimes: number; certificate?: string };
 }
 
-export function settlementEvidence(form: ProofForm): Evidence | undefined {
+/** The person declares a withholding: a gross other than the amount. */
+export const declares = (form: ProofForm, amountCentimes: number): boolean => {
   const gross = form.gross?.trim();
+  return !!gross && parseMoney(gross) !== amountCentimes;
+};
+
+/** `whole`: the person chose to pay a supplier without withholding the VAT due. */
+export function settlementEvidence(form: ProofForm, whole = false): Evidence | undefined {
+  const gross = whole ? '' : form.gross?.trim();
   const proof: Evidence = {
     ...(gross ? { grossCentimes: parseMoney(gross) ?? 0 } : {}),
     ...(form.certificate?.trim() ? { certificateRef: form.certificate.trim() } : {}),
     ...(form.exception
       ? { cashException: form.exception, exceptionReference: form.reference?.trim(), betweenTraders: !!form.betweenTraders }
       : {}),
+    ...(whole ? { withoutWithholding: true as const } : {}),
   };
   return Object.keys(proof).length ? proof : undefined;
 }
@@ -36,7 +46,7 @@ export function SettlementEvidence({
 }) {
   const id = useId();
   return (
-    <details>
+    <details open={value.gross ? true : undefined}>
       <summary>{text('title')}</summary>
       <fieldset disabled={disabled}>
         <label htmlFor={`${id}-gross`}>
@@ -47,7 +57,10 @@ export function SettlementEvidence({
             className="o-field__input"
             inputMode="decimal"
             value={value.gross ?? ''}
-            onChange={(e) => change({ ...value, gross: e.target.value })}
+            onChange={(e) => {
+              const { applied: _applied, ...typed } = value;
+              change({ ...typed, gross: e.target.value });
+            }}
           />
         </label>
         <label htmlFor={`${id}-certificate`}>

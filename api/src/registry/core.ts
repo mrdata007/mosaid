@@ -295,8 +295,8 @@ export const CORE_ENTRIES = [
   }),
   // 0106: the legal details (P-21). company.edit; the shapes are checked again in the database.
   registerOp(companyLegalGet, {
-    sql: `SELECT app.company_legal_get() AS v`,
-    params: () => [],
+    sql: `SELECT app.company_legal_get() || CASE WHEN $1::boolean THEN jsonb_build_object('fiscal', app.company_fiscal_get()) ELSE '{}'::jsonb END AS v`,
+    params: (i) => [i.withFiscal === true],
     guard: { permission: 'company.edit' },
     map: (rows) => rows[0]?.v as never,
   }),

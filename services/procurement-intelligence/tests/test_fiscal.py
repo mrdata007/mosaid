@@ -138,7 +138,14 @@ def test_small_installment_of_large_service_and_partial_tax_base():
 
 def test_published_eligibility_and_documented_agriculture():
     tx = transaction(fiscal_mode="PUBLISHED", operation="LISTED_SERVICE")
-    assert "last_closed_turnover_ht_required" in evaluate_transaction(tx, profile=PUBLISHED).errors
+    unknown = evaluate_transaction(tx, profile=PUBLISHED)
+    assert (unknown.status, unknown.ras_tva_amount) == ("ACCEPTED", 0)
+    assert next(a for a in unknown.audit if a.rule == "ras").facts["turnover_unknown"] == "True"
+    large = BUYER.model_copy(update={"kind": "LARGE_CORP_ASSUJETTI"})
+    assert (
+        evaluate_transaction(tx.model_copy(update={"buyer": large}), profile=PUBLISHED).ras_tva_amount
+        == 1000
+    )
     bank = BUYER.model_copy(update={"kind": "CREDIT_INSTITUTION"})
     assert (
         evaluate_transaction(tx.model_copy(update={"buyer": bank}), profile=PUBLISHED).ras_tva_amount == 1000

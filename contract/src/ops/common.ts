@@ -109,3 +109,8 @@ export function listPage<R extends z.ZodType>(row: R) {
  * dimension, never SQL. Requires groupBy.
  */
 export const GroupKey = { groupKey: z.strictObject({ value: z.string().max(200).nullable() }).nullable().default(null) };
+
+/** CGI art. 117: what a company or a customer is when VAT is withheld at the source (0328, 1614). */
+export const FiscalKind = z.enum(['PRIVATE_ASSUJETTI', 'PUBLIC_ENTITY', 'LARGE_CORP_ASSUJETTI', 'CREDIT_INSTITUTION', 'INSURER', 'INDIVIDUAL_SUPPLIER', 'OTHER']);
+/** The nature of a bill or an invoice for the same rule. */
+export const FiscalOperation = z.enum(['GOODS', 'EQUIPMENT_WORKS', 'LISTED_SERVICE']);

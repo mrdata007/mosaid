@@ -8,7 +8,8 @@
 // supplier_payments.view (nothing drawn). Confirmer needs the PIN (bills.confirm, one event id per page and
 // bill). Supplier payments: "Enregistrer un paiement" (supplier_payments.record + allocation, PIN).
 import { JournalFilters } from './JournalFilters';
-import { PurchaseFiscalDialog } from './fiscal-operation';
+import { OPERATIONS, PurchaseFiscalDialog, type Operation } from './fiscal-operation';
+import { asChange, changeMissing, changeNeeded, changeOptions, type CertificateChange, type CertificateDates } from './certificate-change';
 import {
   billsConfirm,
   billsGet,
@@ -187,6 +188,10 @@ export interface BillDraft {
   totalAuto?: boolean;
   vatAuto?: boolean;
   lines: BillLine[];
+  /** The nature of the bill (1614); '' = not chosen: the server takes the one of this supplier's last bill. */
+  operation?: Operation | '';
+  /** Chosen by the person in this form: kept when the supplier changes. */
+  operationChosen?: boolean;
 }
 
 let lineSeq = 0;
@@ -259,6 +264,7 @@ function billDraftBase(rec: Bill | null, seed: () => string): BillDraft {
     dueDate: rec?.dueDate ?? null,
     total: money(rec?.totalCentimes ?? null),
     vat: money(rec?.vatCentimes ?? null),
+    operation: rec?.fiscalOperation ?? '',
     lines: (rec?.lines ?? []).map((l) => {
       // Server stores TTC in lineTotalCentimes; display HT (= TTC - VAT) in the "Hors taxes" column.
       const historicalTtc = l.vatCentimes === null ? l.lineTotalCentimes : null;
@@ -386,7 +392,7 @@ export async function saveBill(client: ApiClient, d: BillDraft, rec: Bill | null
     const lines = billLinesInput(d.lines);
     const event = proposeEvent(d.seed);
     try {
-      const source = d.inboxItemId ? { inboxItemId: d.inboxItemId } : {};
+      const source = { ...(d.inboxItemId ? { inboxItemId: d.inboxItemId } : {}), ...(d.operation && kind === 'invoice' ? { fiscalOperation: d.operation } : {}) };
       const id = (await client.callOp(billsPropose, { clientEventId: event.current, fileId: null, kind, header, lines, ...source })).id;
       if (proposeEvents.get(d.seed) === event) proposeEvents.delete(d.seed);
       return id;
@@ -397,7 +403,11 @@ export async function saveBill(client: ApiClient, d: BillDraft, rec: Bill | null
   }
   const { correctsId: _c, ...h } = header;
   await saveDraft(rec, async () => found(await client.callOp(billsGet, { billId: rec.id, withRevision: true })),
-    (base) => ({ billId: rec.id, header: h, lines: billUpdateLines(d.lines, base) }), (input) => client.callOp(billsUpdate, input));
+    (base) => ({
+      billId: rec.id, header: h, lines: billUpdateLines(d.lines, base),
+      // with another supplier the server proposes his: what is on the screen is sent again
+      ...(d.operation && (d.operation !== base.fiscalOperation || h.supplierId !== base.supplierId) ? { fiscalOperation: d.operation } : {}),
+    }), (input) => client.callOp(billsUpdate, input));
   return rec.id;
 }
 
@@ -559,7 +569,7 @@ function editLine(line: BillLine, patch: Partial<BillLine>): BillLine {
   }
   return { ...line, ...patch, ...(Object.hasOwn(patch, 'total') ? { historicalTtc: undefined } : {}) };
 }
-const field = (id: keyof Omit<BillDraft, 'seed' | 'lines' | 'supplier'>, labelKey: LabelKey, widget: FieldDef<BillDraft, Bill>['widget']): FieldDef<BillDraft, Bill> => ({
+const field = (id: keyof Omit<BillDraft, 'seed' | 'lines' | 'supplier' | 'operation' | 'operationChosen'>, labelKey: LabelKey, widget: FieldDef<BillDraft, Bill>['widget']): FieldDef<BillDraft, Bill> => ({
   id,
   labelKey,
   widget,
@@ -625,11 +635,12 @@ function billForm(kind: 'invoice' | 'credit_note'): FormDef<Bill, BillDraft, Bil
     },
     actions: billActions,
     gear: (r) => [
-      ...(r?.kind === 'invoice' && (r.status === 'proposed' || r.status === 'needs_check') ? [a('fiscal', { labelKey: 'compta:money.fiscal.operation', needs: MANAGE, dialog: PurchaseFiscalDialog })] : []),
+      // a draft has the field; a confirmed bill is corrected here while nothing relies on it (the server checks)
+      ...(r?.kind === 'invoice' && r.status === 'confirmed' && r.payments.every((p) => p.released) ? [a('fiscal', { labelKey: 'compta:money.fiscal.nature', needs: MANAGE, dialog: PurchaseFiscalDialog })] : []),
       ...(r?.payments.some(p => !p.released) ? [releaseAction] : []),
     ],
     left: [
-      { id: 'supplier', labelKey: b('fields.supplier'), widget: 'many2one', opens: 'supplier', required: true, get: (d) => d.supplier, set: (d, v) => ({ ...d, supplier: (v as Option | null) ?? null }), source: suppliers },
+      { id: 'supplier', labelKey: b('fields.supplier'), widget: 'many2one', opens: 'supplier', required: true, get: (d) => d.supplier, set: (d, v) => ({ ...d, supplier: (v as Option | null) ?? null, ...(d.operationChosen || (v as Option | null)?.value === d.supplier?.value ? {} : { operation: '' as const }) }), source: suppliers },
       // FW2 (MOS-UX-007): a number already used for this supplier is said while it is typed
       { ...field('supplierRef', b('fields.reference'), 'char'), hintAlways: true, useHint: (d, r) => useDuplicateRefHint(d, r, kind) },
       {
@@ -640,6 +651,22 @@ function billForm(kind: 'invoice' | 'credit_note'): FormDef<Bill, BillDraft, Bil
         get: (d, r) => i18n.t(r?.photoPath ? 'bills.fileAttached' : d.inboxItemId ? 'bills.sourcePending' : 'bills.sansPiece', { ns: 'compta' }),
         readOnly: () => true,
       },
+      // 1614: read by the VAT withholding rule when the bill is paid
+      ...(kind === 'invoice' ? [{
+        id: 'operation',
+        labelKey: 'compta:money.fiscal.nature',
+        widget: 'selection',
+        needs: MANAGE,
+        hidden: (r) => r !== null && r.kind !== 'invoice',
+        get: (d) => d.operation,
+        set: (d, v) => {
+          const operation = (OPERATIONS as readonly unknown[]).includes(v) ? (v as Operation) : '' as const;
+          return { ...d, operation, operationChosen: operation !== '' };
+        },
+        useOptions: () => OPERATIONS.map((value) => ({ value, label: i18n.t(`money.fiscal.${value}`, { ns: 'compta' }) })),
+        hintAlways: true,
+        useHint: (d, r) => (!d.operation && (r === null || r.status === 'proposed' || r.status === 'needs_check') ? i18n.t('money.fiscal.natureHint', { ns: 'compta' }) : null),
+      } satisfies FieldDef<BillDraft, Bill>] : []),
     ],
     right: [
       { ...field('invoiceDate', b('fields.invoiceDate'), 'date'), hintAlways: true, useHint: invoiceDateHint },
@@ -813,16 +840,21 @@ export const FOURNISSEURS_KANBAN = defineKanban({
 
 type SupplierDraft = CustomerDraft & {
   taxCertificateDate: string | null;
-  taxCertificateChange: 'renewal' | 'correction' | null;
+  taxCertificateChange: CertificateChange | null;
   originalCertificateDate: string | null;
 };
 
-const renewalAvailable = (d: SupplierDraft): boolean =>
-  d.taxCertificateDate !== null && (d.originalCertificateDate === null || d.taxCertificateDate > d.originalCertificateDate);
+const certificateDates = (d: SupplierDraft, rec: Supplier | null): CertificateDates => ({
+  saved: rec ? rec.taxCertificateDate : d.originalCertificateDate, typed: d.taxCertificateDate, wasRecorded: rec?.taxCertificateWasRecorded === true,
+});
 
-const certificateReasonRequired = (d: SupplierDraft, rec: Supplier | null): boolean =>
-  rec !== null && d.taxCertificateDate !== rec.taxCertificateDate
-  && (rec.taxCertificateDate !== null || rec.taxCertificateWasRecorded === true);
+/** « Attestation valable jusqu'au … »: the last valid day (the server's date is the first expired one), for the saved date only. */
+function certificateValidText(d: SupplierDraft, rec: Supplier | null): string | null {
+  if (!rec?.taxCertificateExpiresOn || rec.taxCertificateStatus !== 'valid' || d.taxCertificateDate !== rec.taxCertificateDate) return null;
+  const last = new Date(`${rec.taxCertificateExpiresOn}T00:00:00Z`);
+  last.setUTCDate(last.getUTCDate() - 1);
+  return i18n.t('supplierCertificate.validUntil', { ns: 'compta', date: formatDateValue(last.toISOString().slice(0, 10)) });
+}
 
 function supplierDraft(rec: Supplier | null): SupplierDraft {
   return {
@@ -879,7 +911,7 @@ export function supplierFormDef(base: FormDef<never, CustomerDraft>): FormDef<Su
     key: 'compta.fournisseurs.form',
     tabs: [],
     useRecord(id) {
-      const q = useOp(suppliersGet, { supplierId: id ?? NO_ID }, { enabled: id !== null });
+      const q = useOp(suppliersGet, { supplierId: id ?? NO_ID, withFiscal: true }, { enabled: id !== null });
       return { data: q.data, isPending: q.isPending, error: q.error, refetch: () => void q.refetch() };
     },
     banner: (r) => (r.checkStatus === 'waiting' ? { tone: 'warning', labelKey: 'ventes:clientForm.check.waiting' } : r.checkStatus === 'rejected' ? { tone: 'danger', labelKey: 'ventes:clientForm.check.rejected' } : null),
@@ -893,25 +925,22 @@ export function supplierFormDef(base: FormDef<never, CustomerDraft>): FormDef<Su
         widget: 'date',
         get: (d) => d.taxCertificateDate,
         set: (d, value) => ({ ...d, taxCertificateDate: typeof value === 'string' ? value : null, taxCertificateChange: null }),
+        hintAlways: true,
+        useHint: (d, r) => certificateValidText(d, r),
       },
       {
         id: 'taxCertificateChange',
         labelKey: 'compta:supplierCertificate.change',
         widget: 'selection',
         get: (d) => d.taxCertificateChange,
-        set: (d, value) => ({ ...d, taxCertificateChange: value === 'renewal' || value === 'correction' ? value : null }),
-        useHidden: (d, r) => !certificateReasonRequired(d, r),
-        useOptions: (d) => (renewalAvailable(d) ? ['renewal', 'correction'] as const : ['correction'] as const).map((value) => ({
-          value, label: i18n.t(`supplierCertificate.${value}`, { ns: 'compta' }),
-        })),
+        set: (d, value) => ({ ...d, taxCertificateChange: asChange(value) }),
+        useHidden: (d, r) => !changeNeeded(certificateDates(d, r)),
+        useOptions: (d) => changeOptions({ saved: d.originalCertificateDate, typed: d.taxCertificateDate, wasRecorded: false }, (value) => i18n.t(`supplierCertificate.${value}`, { ns: 'compta' })),
       },
     ],
     validate(d, rec) {
       const errors = shared.validate(d, rec);
-      if (certificateReasonRequired(d, rec) && !d.taxCertificateChange) errors.taxCertificateChange = 'required';
-      if (d.taxCertificateChange === 'renewal' && !renewalAvailable(d)) {
-        errors.taxCertificateChange = 'required';
-      }
+      if (changeMissing(certificateDates(d, rec), d.taxCertificateChange)) errors.taxCertificateChange = 'required';
       return errors;
     },
     smartButtons: supplierSmartButtons,

@@ -139,9 +139,9 @@ def _corporate_buyer(tx, profile):
     if not rules:
         return False
     threshold = max(rules, key=lambda r: r.effective_from).turnover_ht
-    return bank or (
-        tx.buyer.last_closed_turnover_ht is not None and tx.buyer.last_closed_turnover_ht >= threshold
-    )
+    if tx.buyer.last_closed_turnover_ht is None:
+        return bank or tx.buyer.kind == "LARGE_CORP_ASSUJETTI"
+    return bank or tx.buyer.last_closed_turnover_ht >= threshold
 
 
 def _ras_rate(tx, profile, arf, service_month):
@@ -276,20 +276,16 @@ def evaluate_transaction(
     service_month = h.service_month + (
         total if tx.operation == "LISTED_SERVICE" and not h.service_registered else ZERO
     )
-    needs_corporate_test = (
-        tx.operation == "LISTED_SERVICE"
-        and tx.seller.kind not in ("OTHER", "INDIVIDUAL_SUPPLIER")
-        and tx.buyer.kind in ("LARGE_CORP_ASSUJETTI", "PRIVATE_ASSUJETTI")
-        and (total > p.service_small or service_month > p.service_monthly)
-    )
-    if (
+    turnover_unknown = (
         p.mode == "PUBLISHED"
         and not h.credit_source
-        and needs_corporate_test
+        and tx.operation == "LISTED_SERVICE"
+        and tx.seller.kind not in ("OTHER", "INDIVIDUAL_SUPPLIER")
+        and tx.buyer.kind == "PRIVATE_ASSUJETTI"
         and tx.buyer.last_closed_turnover_ht is None
+        and (total > p.service_small or service_month > p.service_monthly)
         and any(t.effective_from <= tx.payment_date for t in p.corporate_thresholds)
-    ):
-        errors.append("last_closed_turnover_ht_required")
+    )
     logs = [
         audit(
             "invoice_mentions",
@@ -328,12 +324,6 @@ def evaluate_transaction(
                     issued.version,
                     days=tx.contractual_days,
                     limit=issued.max_due_days,
-                )
-            )
-        if "last_closed_turnover_ht_required" in errors:
-            logs.append(
-                audit(
-                    "corporate_eligibility", "CGI arts. 117-V-c et 247-XXXXVI", p.version, missing="turnover"
                 )
             )
         if h.credit_error:
@@ -430,6 +420,7 @@ def evaluate_transaction(
             ),
             buyer=tx.buyer.kind,
             supplier=tx.seller.kind,
+            turnover_unknown=turnover_unknown,
             monthly_service_ttc=service_month,
             settled_vat=settled_vat,
             prior_basis_at_rate=prior_basis,

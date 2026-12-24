@@ -287,7 +287,7 @@ test.describe('0106 Sociétés: legal details', () => {
     const seen = await open(page, '/a/parametres/societes');
     await page.getByRole('main').getByText('Atelier Démo', { exact: true }).click();
     await expect(page.getByText(/Toute modification des informations légales est soumise au Vérificateur/)).toBeVisible();
-    const ice = page.getByRole('textbox', { name: 'ICE' });
+    const ice = page.getByRole('textbox', { name: 'ICE', exact: true });
     await expect(ice).toHaveValue('001234567000089');
     await ice.fill('12345');
     await expect(page.getByText('Il faut exactement 15 chiffres (les espaces ne comptent pas).')).toBeVisible();

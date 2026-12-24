@@ -1,7 +1,7 @@
 // Money writes (Plan 4b, REVIEW STOP): one app.*_once call each (0047: permission, event lock, replay,
 // then the existing function). stepUp is enforced by the executor from the contract.
 import {
-  fiscalCompanySet, fiscalCustomerSet, fiscalSupplierSet, fiscalSaleSet, fiscalPurchaseSet,
+  fiscalCompanySet, fiscalCustomerSet, fiscalSupplierSet, fiscalSaleSet, fiscalPurchaseSet, fiscalWithholdingAdvice,
   billsAttachFile,
   billsConfirm,
   billsPropose,
@@ -78,6 +78,13 @@ export const MONEY_ENTRIES = [
   registerOp(fiscalPurchaseSet, {
     sql: "SELECT app.set_cgi_operation('out',$1,$2::app.cgi_operation)",
     params: i => [i.id, i.operation], guard: { permission: 'purchases.manage' }, map: ok,
+  }),
+  // 1614: a read; the function asks for the permission of the direction
+  registerOp(fiscalWithholdingAdvice, {
+    sql: 'SELECT app.withholding_advice($1, $2, $3::date, $4::bigint, $5::bigint, $6::uuid) AS v',
+    params: (i) => [i.direction, i.documentId, i.paidOn, i.amountCentimes ?? null, i.grossCentimes ?? null, i.paymentId ?? null],
+    guard: { anyOf: ['payments.record', 'supplier_payments.record'] },
+    map: (rows) => (rows[0]?.v ?? null) as never,
   }),
   registerOp(paymentsWriteWarning, {
     sql: `SELECT art_193_warning FROM app.payment_write_warning($1)`,
@@ -205,20 +212,21 @@ export const MONEY_ENTRIES = [
   // 0075: vendor bills entered by hand (a file is optional: "sans pièce" needs the Checker).
   // 0099: with purchaseOrderId the database makes the lines from the order (received - billed); NULL = the 0075 path.
   registerOp(billsPropose, {
-    sql: `SELECT app.propose_supplier_bill_with_source_once($1, $2, $3::app.payable_kind, $4::jsonb, $5::jsonb, $6::uuid, $7::uuid)::text AS id`,
+    sql: `SELECT app.propose_supplier_bill_with_source_once($1, $2, $3::app.payable_kind, $4::jsonb, $5::jsonb, $6::uuid, $7::uuid, $8::app.cgi_operation)::text AS id`,
     params: (i) => [
       i.clientEventId, i.fileId, i.kind, JSON.stringify(snakeKeys(i.header)), JSON.stringify(i.lines.map((l) => snakeKeys(l))), i.purchaseOrderId ?? null, i.inboxItemId ?? null,
+      i.fiscalOperation ?? null,
     ],
     guard: { permission: 'purchases.draft' },
     map: idOf,
   }),
   registerOp(billsUpdate, {
     // 1608: refused (draft_changed) when the bill is no longer the one the person read
-    sql: `SELECT app.save_bill_draft($5::uuid, $1, $2::jsonb, $3::jsonb, $4::jsonb, $6::text) AS revision`,
+    sql: `SELECT app.save_bill_draft($5::uuid, $1, $2::jsonb, $3::jsonb, $4::jsonb, $6::text, $7::app.cgi_operation) AS revision`,
     params: (i) => [
       i.billId, JSON.stringify(snakeKeys(i.header)), i.lines === null ? null : JSON.stringify(i.lines.map((l) => snakeKeys(l))),
       i.originalLineLinks === undefined ? null : JSON.stringify(i.originalLineLinks.map((l) => snakeKeys(l))),
-      i.clientEventId ?? null, i.expectedRevision ?? null,
+      i.clientEventId ?? null, i.expectedRevision ?? null, i.fiscalOperation ?? null,
     ],
     guard: { permission: 'purchases.manage' },
     map: savedDraft,

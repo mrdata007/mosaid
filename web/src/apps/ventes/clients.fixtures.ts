@@ -4,7 +4,7 @@
 // the list in memory (a create or a legal change puts the check back to "waiting", as the database). The
 // first five are the quote fixtures' customers (same ids and names; the first one has an address and an
 // ICE, catalogue V-03).
-import { customersCreate, customersGet, customersUpdate, customersList, PHOTO_PLACEHOLDER_WEB, type OpInput, type OpOutput } from '@erp/contract';
+import { customersCreate, customersGet, customersUpdate, customersList, fiscalCustomerSet, PHOTO_PLACEHOLDER_WEB, type OpInput, type OpOutput } from '@erp/contract';
 import { fixture, type FixtureEntry } from '../../api/transport';
 import { partnerMatches, phoneDigits, searchFold } from '../../lib/search-fold';
 
@@ -90,6 +90,7 @@ const LEGAL_KEYS = ['legalName', 'ice', 'taxId', 'tradeRegister', 'tradeRegister
 export function customersServer(all = demoCustomers()): { entries: FixtureEntry[]; customers: DemoCustomer[]; updates: unknown[]; creates: unknown[] } {
   const customers = all.map((c) => ({ ...c }));
   const checks = new Map<string, CheckState>(customers.map((c, i) => [c.id, i === 0 ? 'approved' : i % 6 === 5 ? 'waiting' : 'none']));
+  const fiscal = new Map<string, Omit<OpInput<typeof fiscalCustomerSet>, 'id'>>();
   const updates: unknown[] = [];
   const creates: unknown[] = [];
   let next = 0;
@@ -97,8 +98,13 @@ export function customersServer(all = demoCustomers()): { entries: FixtureEntry[
     fixture(customersList, (q) => answerCustomers(customers, q)),
     fixture(customersGet, (i) => {
       const c = customers.find((x) => x.id === i.customerId);
-      return c ? { ...c, checkStatus: checks.get(c.id) ?? 'none' } : null;
+      return c ? { ...c, checkStatus: checks.get(c.id) ?? 'none', ...(i.withFiscal ? { fiscal: fiscal.get(c.id) ?? { kind: 'PRIVATE_ASSUJETTI' as const, publicProcurement: true, turnoverCentimes: null } } : {}) } : null;
     }),
+    { op: fiscalCustomerSet, answer: (raw) => {
+      const { id, ...terms } = raw as OpInput<typeof fiscalCustomerSet>;
+      fiscal.set(id, terms);
+      return { status: 200, body: { data: { ok: true } } };
+    } },
     {
       op: customersUpdate,
       answer: (input) => {

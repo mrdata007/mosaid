@@ -2,7 +2,7 @@
 // layer checked by the Checker: every create / legal change opens a check in the database.
 import { z } from 'zod';
 import { defineOp } from '../op.js';
-import { GroupKey, Id, IdAnswer, listPage, listQuery, Name, Ok, PhotoPath, Timestamp } from './common.js';
+import { FiscalKind, GroupKey, Id, IdAnswer, listPage, listQuery, Name, Ok, PhotoPath, Timestamp } from './common.js';
 import { ActivityState, IsoDate } from './sales.js';
 import { legalIdSchema, RC_CITY_MAX } from '../legal-ids.js';
 import { PartnerPhone } from '../partner-phone.js';
@@ -11,6 +11,129 @@ import { PartnerPhone } from '../partner-phone.js';
 export * from '../legal-ids.js';
 // The partner phone rule (G10): digits and separators, 8 to 15 digits; refused text never reaches the database.
 export * from '../partner-phone.js';
+
+// ---- company legal details (P-21, 0106) ----------------------------------------------------
+// Here and not in core.ts: the shell loads core.ts first and never reads them (first load budget, web/tools/bundle-budget.mjs).
+
+/** The legal forms offered on the form (the printed text; same list as app._legal_forms, 0106). */
+export const LEGAL_FORMS = [
+  'SARL',
+  'SARL AU',
+  'SA',
+  'SAS',
+  'SNC',
+  'SCS',
+  'SCA',
+  'GIE',
+  'Entreprise individuelle',
+  'Auto-entrepreneur',
+  'Coopérative',
+  'Association',
+] as const;
+export const LegalForm = z.enum(LEGAL_FORMS);
+
+/** Digits only once the spaces are removed (the server removes them too and checks again). */
+const digits = (min: number, max: number) =>
+  z
+    .string()
+    .max(40)
+    .refine((v) => new RegExp(`^[0-9]{${min},${max}}$`).test(v.replace(/\s/g, '')), { message: `${min}-${max} chiffres` });
+const legalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max)
+    // eslint-disable-next-line no-control-regex
+    .regex(/^[^\u0000-\u001f]*$/);
+
+/**
+ * ICE / IF / RC / patente: the shared rule of legal-ids.ts (0197; spaces, dots, dashes removed: ICE 15 digits,
+ * IF 6-10, RC 1-10 with its city, TP 5-12). CNSS 7-10, RIB 24 digits (spaces removed). [Verify with the accountant.]
+ */
+export const CompanyLegalInput = z.strictObject({
+  legalName: legalText(200).nullable().optional(),
+  legalForm: LegalForm.nullable().optional(),
+  /** The share capital in centimes; printed by the server as "100 000 DH". */
+  capitalCentimes: z.number().int().min(0).max(1_000_000_000_000_000).nullable().optional(),
+  ice: legalIdSchema('ice').nullable().optional(),
+  taxId: legalIdSchema('taxId').nullable().optional(),
+  tradeRegister: legalIdSchema('tradeRegister').nullable().optional(),
+  /** The court city of the RC (required by the server when an RC is set). */
+  tradeRegisterCity: legalText(60).nullable().optional(),
+  professionalTax: legalIdSchema('professionalTax').nullable().optional(),
+  cnssNumber: digits(7, 10).nullable().optional(),
+  address: legalText(300).nullable().optional(),
+  city: legalText(80).nullable().optional(),
+  phone: z
+    .string()
+    .max(30)
+    .refine((v) => /^\+?[0-9]{9,15}$/.test(v.replace(/[\s.-]/g, '')), { message: 'téléphone' })
+    .nullable()
+    .optional(),
+  email: z
+    .string()
+    .trim()
+    .max(120)
+    .regex(/^[^@\s]+@[^@\s]+\.[^@\s]+$/)
+    .nullable()
+    .optional(),
+  bankName: legalText(100).nullable().optional(),
+  bankAccount: digits(24, 24).nullable().optional(),
+});
+
+export const CompanyLegal = z.strictObject({
+  legalName: z.string().nullable(),
+  legalForm: z.string().nullable(),
+  capitalText: z.string().nullable(),
+  /** null when the stored text is not in the server's own format (typed before 0106). */
+  capitalCentimes: z.number().int().nullable(),
+  ice: z.string().nullable(),
+  taxId: z.string().nullable(),
+  tradeRegister: z.string().nullable(),
+  tradeRegisterCity: z.string().nullable(),
+  professionalTax: z.string().nullable(),
+  cnssNumber: z.string().nullable(),
+  address: z.string().nullable(),
+  city: z.string().nullable(),
+  phone: z.string().nullable(),
+  email: z.string().nullable(),
+  bankName: z.string().nullable(),
+  bankAccount: z.string().nullable(),
+  /** 0 = never saved. */
+  legalRev: z.number().int(),
+  /** The Checker's state of this revision ('company_legal' check; invoicing live needs it approved). */
+  checkStatus: z.enum(['none', 'waiting', 'approved', 'rejected', 'superseded']),
+  updatedAt: z.string().nullable(),
+  /** 1614, only when asked (withFiscal): what fiscal.set_company writes. */
+  fiscal: z.strictObject({
+    kind: FiscalKind,
+    publicProcurement: z.boolean(),
+    turnoverCentimes: z.number().int().nullable(),
+    arfIssuedOn: z.string().nullable(),
+    /** A date was entered before: changing it needs a reason (renewal, correction). */
+    arfWasRecorded: z.boolean(),
+  }).optional(),
+});
+
+/** company.edit (owner / admin template). The company's legal details as stored, with the Checker state. */
+export const companyLegalGet = defineOp({
+  name: 'company.legal_get',
+  /** withFiscal: opt-in, so a page opened before 1614 keeps the answer it knows. */
+  input: z.strictObject({ withFiscal: z.literal(true).optional() }),
+  output: CompanyLegal,
+});
+
+/**
+ * company.edit. Keys absent keep their value, null clears. A real change bumps the revision and opens
+ * the Checker's 'company_legal' check; the same values again change nothing (replay-safe). Wrong shape
+ * -> invalid_ice (ICE) / invalid_amount (capital) / invalid_event (the rest; also an RC without its city).
+ */
+export const companySetLegalDetails = defineOp({
+  name: 'company.set_legal_details',
+  input: CompanyLegalInput,
+  output: z.strictObject({ legalRev: z.number().int() }),
+  stepUp: true,
+});
 
 /**
  * The photo column of a partner made without a picture (the column stays NOT NULL). One place for
@@ -98,7 +221,8 @@ export const customersList = defineOp({ name: 'customers.list', input: Customers
  */
 export const customersGet = defineOp({
   name: 'customers.get',
-  input: z.strictObject({ customerId: Id }),
+  /** withFiscal: opt-in, so a page opened before 1614 keeps the answer it knows. */
+  input: z.strictObject({ customerId: Id, withFiscal: z.literal(true).optional() }),
   output: CustomerListRow.extend({
     checkStatus: CheckStatus,
     /**
@@ -110,6 +234,8 @@ export const customersGet = defineOp({
     zoneId: Id.nullable().optional(),
     zoneName: z.string().nullable().optional(),
     visitNote: z.string().nullable().optional(),
+    /** 1614, only when asked: what fiscal.set_customer writes. */
+    fiscal: z.strictObject({ kind: FiscalKind, publicProcurement: z.boolean(), turnoverCentimes: z.number().int().nullable() }).optional(),
   }).nullable(),
 });
 
@@ -364,7 +490,7 @@ export const checksGet = defineOp({
  */
 export const suppliersGet = defineOp({
   name: 'suppliers.get',
-  input: z.strictObject({ supplierId: Id }),
+  input: z.strictObject({ supplierId: Id, withFiscal: z.literal(true).optional() }),
   output: Customer.extend({
     activityState: ActivityState,
     checkStatus: CheckStatus,
@@ -375,6 +501,11 @@ export const suppliersGet = defineOp({
     /** First expired day in Casablanca. */
     taxCertificateExpiresOn: IsoDate.nullable(),
     taxCertificateStatus: z.enum(['missing', 'valid', 'expired']),
+    /**
+     * 1614, only when asked: the part of the VAT to withhold today (basis points), for the kinds of bills received from this
+     * supplier in the last 12 months; 0 = no such bill, or nothing to withhold.
+     */
+    vatWithholding: z.strictObject({ worksBp: z.number().int(), servicesBp: z.number().int(), servicesPresumed: z.boolean() }).optional(),
   }).nullable(),
 });
 

@@ -46,6 +46,7 @@ def cases():
     for buyer, seller, operation, valid in product(
         [
             "PRIVATE_ASSUJETTI",
+            "LARGE_CORP_ASSUJETTI",
             "PUBLIC_ENTITY",
             "CREDIT_INSTITUTION",
             "INSURER",
@@ -68,8 +69,11 @@ def cases():
         (date(2027, 1, 1), 35000000000),
         (date(2028, 1, 1), 20000000000),
     ]:
-        for turnover in [None, threshold - 1, threshold, threshold + 1]:
-            yield dict(paid=paid, turnover=turnover, operation="LISTED_SERVICE")
+        for buyer, turnover in product(
+            ["PRIVATE_ASSUJETTI", "LARGE_CORP_ASSUJETTI"],
+            [None, threshold - 1, threshold, threshold + 1],
+        ):
+            yield dict(paid=paid, buyer=buyer, turnover=turnover, operation="LISTED_SERVICE")
     for total, prior in product(
         [499999, 500000, 500001], [0, 4499999, 4500000, 4500001, 5000000]
     ):

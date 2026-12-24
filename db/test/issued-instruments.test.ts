@@ -739,3 +739,19 @@ it.skipIf(!process.env.TEST_DATABASE_URL)('serializes two books claiming the sam
   expect(claims.find((r) => r.status === 'rejected')).toMatchObject({ reason: { message: 'over_allocated' } });
   await save(draft(left, { expense_id: expense, amount_centimes: 8000 }), a.as('finance'));
 });
+
+it('a paper made whole is handed over even when VAT became due after it was printed; its bill keeps its nature meanwhile (1614)', async () => {
+  const { c, today, confirmed, give } = await ledgerIssuer();
+  const finance = c.as('finance');
+  await query(c.as('owner'), "SELECT app.set_cgi_party('supplier',$1,'INDIVIDUAL_SUPPLIER',true,NULL,NULL)", [c.p.supplier]);
+  const small = await instrumentBill(db, c, 120000, 20000, 'LISTED_SERVICE');
+  const paper = await confirmed('cheque', 120000, { allocations: [{ document_id: small, amount_centimes: 120000 }] });
+  await expect(query(c.as('owner'), "SELECT app.set_cgi_operation('out',$1,'GOODS')", [small])).rejects.toThrow('document_linked');
+  // The month passes 50 000 DH with this supplier: the small service is now concerned as well.
+  const large = await instrumentBill(db, c, 6000000, 1000000, 'LISTED_SERVICE');
+  await query(finance, "SELECT app.record_supplier_payment_once($1,$2,'transfer',5000000,$3,NULL,NULL,$4)", [randomUUID(), c.p.supplier, today,
+    JSON.stringify([{ document_id: large, amount_centimes: 5000000, fiscal: { gross_centimes: 6000000, certificate_ref: 'RAS 1' } }])]);
+  await give(paper);
+  const [settled] = await db.asAdmin(q => q<{ f: object }>('SELECT fiscal_evidence AS f FROM payment_allocations WHERE supplier_invoice_id=$1', [small]));
+  expect(settled!.f).toMatchObject({ ras: 0, net: 120000, ras_due_bp: 10000, without_withholding: true });
+});

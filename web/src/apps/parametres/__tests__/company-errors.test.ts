@@ -3,17 +3,17 @@
 import { describe, expect, it } from 'vitest';
 import '../../../i18n';
 import { COMPANY_FORM } from '../company';
-import { toLegalDraft } from '../legal';
+import { toCompanyDraft } from '../legal';
 
 describe('company legal form errors', () => {
   it('blocks the save on a short ICE without a second generic message under the field', () => {
-    const errors = COMPANY_FORM.validate({ ...toLegalDraft(null), city: 'Casablanca', ice: '123' }, null);
+    const errors = COMPANY_FORM.validate({ ...toCompanyDraft(null), city: 'Casablanca', ice: '123' }, null);
     expect(Object.keys(errors)).toContain('ice!');
     expect(Object.keys(errors)).not.toContain('ice');
   });
 
   it('blocks nothing when every number is right', () => {
-    const errors = COMPANY_FORM.validate({ ...toLegalDraft(null), city: 'Casablanca', ice: '001234567000089' }, null);
+    const errors = COMPANY_FORM.validate({ ...toCompanyDraft(null), city: 'Casablanca', ice: '001234567000089' }, null);
     expect(Object.keys(errors)).toEqual([]);
   });
 });

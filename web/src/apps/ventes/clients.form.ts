@@ -4,10 +4,11 @@
 // a placeholder; no photos of people by construction, verdict V4 §6). Legal fields (raison sociale, ICE, IF,
 // RC + ville du RC, patente, adresse, ville, société / particulier) go to the Checker: the database opens a check on a create and on
 // every change of them, exactly as from the phones; the toast says so.
-import { customersCreate, customersGet, customersUpdate, legalIdProblem, type LegalIdKind, type OpOutput } from '@erp/contract';
+import { customersCreate, customersGet, customersUpdate, fiscalCustomerSet, legalIdProblem, type LegalIdKind, type OpOutput } from '@erp/contract';
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import { legacyHintText, legalIdHintText, rcCityWarningText } from '../../i18n/legal-id-text';
+import { fiscalChoice, fiscalOf, type FiscalChoice } from '../parametres/legal';
 import type { LabelKey } from '../registry';
 import type { FieldDef, FormAction, FormDef, Option, SmartButton } from '../../views/form/types';
 import { termsNote } from './wholesale/credit';
@@ -36,7 +37,11 @@ export interface CustomerDraft {
   city: string;
   phone: string;
   paymentTermsDays: string;
+  /** What the customer is for the VAT withheld at the source (1614); only on a saved customer. */
+  fiscalKind?: FiscalChoice | undefined;
 }
+
+const FISCAL_KINDS = ['PRIVATE_ASSUJETTI', 'PUBLIC_ENTITY', 'PUBLIC_COMPANY', 'CREDIT_INSTITUTION', 'INSURER', 'LARGE_CORP_ASSUJETTI'] as const satisfies readonly FiscalChoice[];
 
 const NO_ID = '00000000-0000-4000-8000-000000000000';
 
@@ -55,6 +60,7 @@ function toDraft(rec: Customer | null): CustomerDraft {
     city: rec?.city ?? '',
     phone: rec?.phone ?? '',
     paymentTermsDays: rec?.paymentTermsDays === null || rec?.paymentTermsDays === undefined ? '' : String(rec.paymentTermsDays),
+    ...(rec?.fiscal ? { fiscalKind: fiscalChoice(rec.fiscal) } : {}),
   };
 }
 
@@ -217,7 +223,7 @@ export const CLIENT_FORM: FormDef<Customer, CustomerDraft> = {
   key: 'ventes.clients.form',
   editNeeds: EDIT,
   useRecord(id) {
-    const q = useOp(customersGet, { customerId: id ?? NO_ID }, { enabled: id !== null });
+    const q = useOp(customersGet, { customerId: id ?? NO_ID, withFiscal: true }, { enabled: id !== null });
     return { data: q.data, isPending: q.isPending, error: q.error, refetch: () => void q.refetch() };
   },
   banner: checkBanner,
@@ -240,6 +246,13 @@ export const CLIENT_FORM: FormDef<Customer, CustomerDraft> = {
     if (!rec) return (await client.callOp(customersCreate, createInput(d))).id;
     const fields = changedFields(d, rec);
     if (Object.keys(fields).length > 0) await client.callOp(customersUpdate, { customerId: rec.id, fields });
+    // PIN; asked only when the type changed. A large company withholds whatever its turnover: none is kept.
+    if (rec.fiscal && d.fiscalKind && d.fiscalKind !== fiscalChoice(rec.fiscal)) {
+      await client.callOp(fiscalCustomerSet, {
+        id: rec.id, ...fiscalOf(d.fiscalKind, rec.fiscal.publicProcurement),
+        turnoverCentimes: d.fiscalKind === 'LARGE_CORP_ASSUJETTI' ? null : rec.fiscal.turnoverCentimes,
+      });
+    }
     return rec.id;
   },
   // the form sends no event id: here duplicate_partner is always the ICE of another customer (a namesake may be created)
@@ -307,6 +320,19 @@ export const CLIENT_FORM: FormDef<Customer, CustomerDraft> = {
       ownErrorText: (d) => normalizeNumberText((d.paymentTermsDays ?? '').trim()).startsWith('-'),
       useHint: (d) => (normalizeNumberText((d.paymentTermsDays ?? '').trim()).startsWith('-') ? i18n.t('clientForm.negativeDays', { ns: 'ventes' }) : termsNote(d.paymentTermsDays ?? '')),
       hintStyle: 'note',
+    },
+    // the supplier form takes these fields too: a supplier has no `fiscal`, the field is not drawn there
+    {
+      id: 'fiscalKind',
+      labelKey: 'ventes:clientForm.fiscalKind',
+      widget: 'selection',
+      needs: ['sales.manage'],
+      hidden: (r) => !r?.fiscal,
+      get: (d) => d.fiscalKind,
+      set: (d, v) => (v ? { ...d, fiscalKind: v as FiscalChoice } : d),
+      useOptions: (d) => [...FISCAL_KINDS, ...(d.fiscalKind && !(FISCAL_KINDS as readonly string[]).includes(d.fiscalKind) ? [d.fiscalKind] : [])].map((value) => ({
+        value, label: i18n.t(`clientForm.fiscalKinds.${value}`, { ns: 'ventes' }),
+      })),
     },
   ],
   // GW2 (V-45) + GW3: tab Ventes & Achats = Vendeur, Zone, Note de visite, then the customer's price list and

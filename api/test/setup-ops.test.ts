@@ -656,6 +656,7 @@ const BODIES: Record<string, () => Promise<object>> = {
   'supplier_payments.list': async () => ({}),
   'payments.get': async () => ({ paymentId: randomUUID() }),
   'supplier_payments.get': async () => ({ paymentId: randomUUID() }),
+  'fiscal.withholding_advice': async () => ({ direction: 'in', documentId: randomUUID(), paidOn: '2026-09-01' }),
   'payments.write_warning': async () => ({ clientEventId: randomUUID() }),
   'bills.list': async () => ({ filters: ['confirmed'] }),
   'bills.get': async () => ({ billId: randomUUID() }),
@@ -1795,7 +1796,9 @@ describe('matrix through the API: every op x every template role = its declared 
         expect([e.op.name, res.status === 500 || res.body.code === 'invalid_input']).toEqual([e.op.name, false]);
         got[e.op.name] = res.status === 403 && res.body.code === 'forbidden_role' ? 'deny' : 'allow';
         // Onboarding welcome requires a real customer session, unlike the matrix fixtures.
-        want[e.op.name] = e.op.name !== 'onboarding.welcome_once' && allowedFor(r, e.guard) ? 'allow' : 'deny';
+        // 1614: the guard lets either payment right in, the function asks for the one of the direction (here 'in').
+        const guard: typeof e.guard = e.op.name === 'fiscal.withholding_advice' ? { permission: 'payments.record' } : e.guard;
+        want[e.op.name] = e.op.name !== 'onboarding.welcome_once' && allowedFor(r, guard) ? 'allow' : 'deny';
       }
       expect(got).toEqual(want);
       // ~270 ops per role since 0066: over the 30 s default on a loaded machine (as db permission-matrix).

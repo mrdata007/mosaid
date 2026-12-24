@@ -742,6 +742,13 @@ const evidence = async (payment: string) =>
        FROM payment_allocations WHERE payment_id=$1`,
     [payment],
   ))[0]!;
+/** « Règlement à recalculer »: the notes on a payment whose stored result another one, typed or undone after it, would change. */
+const recheck = async (c: InvoicingCo, payment: string) =>
+  (await owner<{ body: string }>(c, "SELECT body FROM app.record_thread('payment',$1,NULL,NULL,50,'à recalculer')", [payment])).map((n) => n.body);
+const TYPED = expect.stringMatching(/^Règlement à recalculer : le paiement \d+\/\d+ du \d\d\/\d\d\/\d{4} a été enregistré après lui\. Annulez ce règlement/);
+const UNLINKED = expect.stringContaining("Règlement à recalculer : l'affectation du paiement ");
+const CANCELLED = expect.stringContaining(' a été annulé après lui.');
+
 /** A supplier cash payment with no allocation (an advance). */
 async function advance(c: InvoicingCo, box: string, amount: number, day: string, event = randomUUID()) {
   const [row] = await owner<{ id: string }>(c, "SELECT app.record_supplier_payment_once($1,$2,'cash',$3,$4::date,'{}',$5,'[]')::text AS id", [
@@ -770,19 +777,24 @@ it('1c: ledger off, Art. 117 RAS is evidence only (net = paid); an unknown rate 
   expect(await admin('SELECT id FROM ledger_entries WHERE company_id=$1', [c.co.companyId])).toEqual([]);
 });
 
-it('1c: ledger on, Art. 117 RAS stays required on works and listed services', async () => {
+it('1c: ledger on, Art. 117 RAS stays required on works; without the turnover a service withholds nothing (1614)', async () => {
   const { c } = await company();
   const works = await bill(c, 'EQUIPMENT_WORKS', 120000, 20000);
   await expect(record(c, 'out', works, 120000)).rejects.toThrow('net_settlement_mismatch');
   const service = await bill(c, 'LISTED_SERVICE');
-  await expect(record(c, 'out', service, 600000)).rejects.toThrow('last_closed_turnover_ht_required');
+  // The turnover is asked for only when the person declares a withholding himself (1614).
+  await expect(record(c, 'out', service, 500000, { gross_centimes: 600000, certificate_ref: 'RAS-0' })).rejects.toThrow('last_closed_turnover_ht_required');
   expect(await admin('SELECT id FROM payments WHERE company_id=$1', [c.co.companyId])).toEqual([]);
+  const s = await record(c, 'out', service, 600000);
+  expect(await fact(s)).toMatchObject({ gross: 600000, net: 600000, ras: 0 });
+  expect(await admin("SELECT fiscal_evidence->'turnover_unknown' AS unknown, fiscal_evidence->'ras_due_bp' AS due FROM payment_allocations WHERE payment_id=$1", [s]))
+    .toEqual([{ unknown: true, due: null }]);
   const p = await record(c, 'out', works, 100000, { gross_centimes: 120000, certificate_ref: 'RAS-1C' });
   expect(await evidence(p)).toMatchObject({ ras_due_bp: 10000, ras_required: true });
   await expectLedgerClean(db, c.as('owner'));
 });
 
-it('1b: listed-service history counts only earlier registrations; a backdated registration that lifts a later small one is refused', async () => {
+it('1b: listed-service history counts only earlier registrations; a backdated registration that lifts a later small one is recorded, the small one gets a note', async () => {
   const { c } = await company();
   await owner(c, "SELECT app.set_cgi_party('supplier',$1,'INDIVIDUAL_SUPPLIER',true,NULL,NULL)", [c.p.supplier]);
   // Sept 25: a MAD 48,000 service (not small itself, 100% RAS without ARF).
@@ -797,30 +809,32 @@ it('1b: listed-service history counts only earlier registrations; a backdated re
   const o20 = await record(c, 'out', later, 240000, {}, null, randomUUID(), '2026-10-20');
   expect(await fact(o20)).toMatchObject({ ras: 0 });
   const across = await bill(c, 'LISTED_SERVICE', 4800000, 800000, '2026-10-01');
-  await expect(
-    record(c, 'out', across, 4000000, { gross_centimes: 4800000, certificate_ref: 'RAS-05' }, null, randomUUID(), '2026-10-05'),
-  ).rejects.toThrow('backdated_settlement');
+  const frozen = await fact(o20);
+  await record(c, 'out', across, 4000000, { gross_centimes: 4800000, certificate_ref: 'RAS-05' }, null, randomUUID(), '2026-10-05');
+  expect(await fact(o20)).toEqual(frozen);
+  expect(await recheck(c, o20)).toEqual([TYPED]);
+  expect(await recheck(c, s10)).toEqual([]);
   await expectLedgerClean(db, c.as('owner'));
 });
 
-it('1b: a reserved advance may be allocated and a RAW_AGRI exemption is refused when it would reopen a frozen monthly allowance', async () => {
+it('1b: a reserved advance may be allocated and a RAW_AGRI exemption that reopens a frozen monthly allowance leaves a note', async () => {
   const { c, box } = await company();
   const first = await advance(c, box, 1000, '2026-09-02');
   const second = await advance(c, box, 500000, '2026-09-03');
   await advance(c, box, 4499000, '2026-09-01');
   const x = await bill(c, 'GOODS', 120000, 20000);
-  await record(c, 'out', x, 1000, {}, box, randomUUID(), '2026-09-05'); // frozen with both advances counted
+  const capped = await record(c, 'out', x, 1000, {}, box, randomUUID(), '2026-09-05'); // frozen with both advances counted
   const y = await bill(c, 'GOODS', 120000, 20000);
   await expect(allocateNoted(c, 'out', first, y, 1000)).resolves.toHaveLength(1);
   const z = await bill(c, 'GOODS', 120000, 20000);
-  await expect(
-    allocateNoted(c, 'out', second, z, 1000, { cash_exception: 'RAW_AGRI', exception_reference: 'PV-7', between_traders: false }),
-  ).rejects.toThrow('backdated_settlement');
+  expect(await recheck(c, capped)).toEqual([]);
+  await allocateNoted(c, 'out', second, z, 1000, { cash_exception: 'RAW_AGRI', exception_reference: 'PV-7', between_traders: false });
+  expect(await recheck(c, capped)).toEqual([TYPED]);
   await expect(advance(c, box, 1000, '2026-09-04')).resolves.toBeTruthy();
   await expectLedgerClean(db, c.as('owner'));
 });
 
-it('1b: installments in date order within a month are fine; an earlier month entered after a later one is refused', async () => {
+it('1b: installments in date order within a month are fine; an earlier month entered after a later one is recorded', async () => {
   const { c } = await company();
   const goods = await bill(c);
   await record(c, 'out', goods, 300000, {}, null, randomUUID(), '2026-09-05');
@@ -829,9 +843,11 @@ it('1b: installments in date order within a month are fine; an earlier month ent
   const works = await bill(c, 'EQUIPMENT_WORKS', 24006, 4001);
   const oct = await record(c, 'out', works, 10002, { gross_centimes: 12003, certificate_ref: 'RAS-OCT' }, null, randomUUID(), '2026-10-02');
   expect(await fact(oct)).toMatchObject({ ras: 2001 });
-  await expect(
-    record(c, 'out', works, 10003, { gross_centimes: 12003, certificate_ref: 'RAS-SEP' }, null, randomUUID(), '2026-09-20'),
-  ).rejects.toThrow('backdated_settlement');
+  // The earlier one is the first of the bill in its turn: the same rounding centime, and a note on the other.
+  const sep = await record(c, 'out', works, 10002, { gross_centimes: 12003, certificate_ref: 'RAS-SEP' }, null, randomUUID(), '2026-09-20');
+  expect(await fact(sep)).toMatchObject({ ras: 2001 });
+  expect(await fact(oct)).toMatchObject({ ras: 2001 });
+  expect(await recheck(c, oct)).toEqual([TYPED]);
   await expectLedgerClean(db, c.as('owner'));
 });
 
@@ -888,7 +904,7 @@ const individualSupplier = (c: InvoicingCo) =>
 const withCertificate = (c: InvoicingCo, doc: string, gross: number, net: number, day: number) =>
   record(c, 'out', doc, net, { gross_centimes: gross, certificate_ref: 'RAS-' + day }, null, randomUUID(), september(day));
 
-it('combines two backdated MAD 24,000 services before deciding the frozen MAD 2,400 service rate', async () => {
+it('keeps the rate of a MAD 2,400 service when two MAD 24,000 services are typed later with an earlier day', async () => {
   for (const chronological of [false, true]) {
     const { c } = await company(false);
     await individualSupplier(c);
@@ -900,9 +916,10 @@ it('combines two backdated MAD 24,000 services before deciding the frozen MAD 2,
     await withCertificate(c, first, 2400000, 2000000, 5);
     const secondPayment = withCertificate(c, second, 2400000, 2000000, 10);
     if (last) {
-      await expect(secondPayment).rejects.toThrow('backdated_settlement');
+      await secondPayment;
       expect(await evidence(last)).toMatchObject({ ras_due_bp: 0, ras: 0 });
-      expect(await admin('SELECT id FROM payments WHERE company_id=$1', [c.co.companyId])).toHaveLength(2);
+      // books off and nothing withheld: the rate alone is no reason to type it again
+      expect(await recheck(c, last)).toEqual([]);
     } else {
       await secondPayment;
       const taxed = await withCertificate(c, small, 240000, 200000, 20);
@@ -934,24 +951,23 @@ async function cashCapCase() {
   await advance(c, box, 4500000, september(1));
   return { c, box, doc };
 }
-async function checkCashRollback(c: InvoicingCo, later: string) {
+async function checkCashNote(c: InvoicingCo, later: string) {
   expect(await fact(later)).toMatchObject({ recovered: 83333, lost: 0 });
-  expect(await admin('SELECT id FROM payments WHERE company_id=$1', [c.co.companyId])).toHaveLength(2);
-  expect(await admin("SELECT id FROM cash_movements WHERE company_id=$1 AND source_type='payment'", [c.co.companyId])).toHaveLength(2);
+  expect(await recheck(c, later)).toEqual([TYPED]);
+  expect(await admin('SELECT id FROM payments WHERE company_id=$1', [c.co.companyId])).toHaveLength(3);
+  expect(await admin("SELECT id FROM cash_movements WHERE company_id=$1 AND source_type='payment'", [c.co.companyId])).toHaveLength(3);
   expect(await admin('SELECT id FROM ledger_entries WHERE company_id=$1', [c.co.companyId])).toEqual([]);
 }
 
-it('protects the frozen September 10 cash recovery when both writes have the same transaction timestamp', async () => {
+it('keeps the September 10 cash recovery and notes it when both writes have the same transaction timestamp', async () => {
   const { c, box, doc } = await cashCapCase();
   const later = await db.asUser(c.as('owner'), async q => {
     const [payment] = await q<{ id: string }>(cashPaymentSql, cashArgs(c, box, 500000, 10, doc));
     await q('SET CONSTRAINTS ALL IMMEDIATE');
-    await q('SAVEPOINT backdate');
-    await expect(q(cashPaymentSql, cashArgs(c, box, 500000, 5))).rejects.toThrow('backdated_settlement');
-    await q('ROLLBACK TO SAVEPOINT backdate');
+    await q(cashPaymentSql, cashArgs(c, box, 500000, 5));
     return payment!.id;
   });
-  await checkCashRollback(c, later);
+  await checkCashNote(c, later);
 
   const control = await cashCapCase();
   await advance(control.c, control.box, 500000, september(5));
@@ -959,7 +975,7 @@ it('protects the frozen September 10 cash recovery when both writes have the sam
   expect(await fact(after)).toMatchObject({ recovered: 0, lost: 83333 });
 });
 
-it.skipIf(!process.env.TEST_DATABASE_URL)('rejects a backdated cash advance from a PostgreSQL transaction opened before the frozen payment', async () => {
+it.skipIf(!process.env.TEST_DATABASE_URL)('records a backdated cash advance from a PostgreSQL transaction opened before the frozen payment', async () => {
   const { c, box, doc } = await cashCapCase();
   const earlierTx = await openPg(db.url!);
   try {
@@ -969,8 +985,8 @@ it.skipIf(!process.env.TEST_DATABASE_URL)('rejects a backdated cash advance from
     const later = await record(c, 'out', doc, 500000, {}, box, randomUUID(), september(10));
     expect(await earlierTx.query('SELECT now()<created_at AS older FROM payments WHERE id=$1', [later])).toEqual([{ older: true }]);
     await earlierTx.query(cashPaymentSql, cashArgs(c, box, 500000, 5));
-    await expect(earlierTx.exec('COMMIT')).rejects.toThrow('backdated_settlement');
-    await checkCashRollback(c, later);
+    await earlierTx.exec('COMMIT');
+    await checkCashNote(c, later);
   } finally {
     await earlierTx.close();
   }
@@ -986,21 +1002,22 @@ it('accepts a backdated MAD 10 cash advance when a later MAD 10 payment stays be
   expect(frozen).toMatchObject({ recovered: 167, lost: 0 });
 });
 
-it('assigns the odd VAT centime to the first dated works certificate and refuses to move it on live books', async () => {
+it('assigns the odd VAT centime to the first dated works certificate; typed after, the earlier one takes it too (books on)', async () => {
   for (const chronological of [false, true]) {
     const { c } = await company();
     const doc = await bill(c, 'EQUIPMENT_WORKS', 24006, 4001);
     if (chronological) await withCertificate(c, doc, 12003, 10002, 5);
     const later = await withCertificate(c, doc, 12003, chronological ? 10003 : 10002, 20);
     if (!chronological) {
-      await expect(withCertificate(c, doc, 12003, 10003, 5)).rejects.toThrow('backdated_settlement');
+      await withCertificate(c, doc, 12003, 10002, 5);
+      expect(await recheck(c, later)).toEqual([TYPED]);
     }
     expect(await fact(later)).toMatchObject({ ras: chronological ? 2000 : 2001 });
     const certs = await admin(`SELECT fiscal_evidence->>'certificate_ref' AS certificate_ref,
-      (fiscal_evidence->>'ras')::int AS amount FROM payment_allocations WHERE company_id=$1 ORDER BY amount DESC`, [c.co.companyId]);
+      (fiscal_evidence->>'ras')::int AS amount FROM payment_allocations WHERE company_id=$1 ORDER BY amount DESC,certificate_ref DESC`, [c.co.companyId]);
     expect(certs).toEqual(chronological
       ? [{ certificate_ref: 'RAS-5', amount: 2001 }, { certificate_ref: 'RAS-20', amount: 2000 }]
-      : [{ certificate_ref: 'RAS-20', amount: 2001 }]);
+      : [{ certificate_ref: 'RAS-5', amount: 2001 }, { certificate_ref: 'RAS-20', amount: 2001 }]);
   }
 });
 
@@ -1056,7 +1073,7 @@ it('a locked cash advance cannot add a fiscal adjustment through supplier alloca
   expect(await admin("SELECT id FROM ledger_entries WHERE company_id=$1 AND source_type='fiscal_allocation'", [c.co.companyId])).toEqual([]);
 });
 
-it.each([false, true])('protects frozen VAT when an exempt advance is released (ledger live %s)', async live => {
+it.each([false, true])('keeps the VAT of a later payment, with a note, when an exempt advance is released (ledger live %s)', async live => {
   const day = september(3);
   const { c, box } = await company(live);
   const a = await bill(c, 'GOODS', 600000, 100000, day);
@@ -1076,12 +1093,9 @@ it.each([false, true])('protects frozen VAT when an exempt advance is released (
   const after = await record(control.c, 'out', second, 500000, {}, control.box, randomUUID(), day);
   expect(await fact(after)).toMatchObject({ recovered: 0, lost: 83333 });
 
-  await expect(release(c, exempt!.id).then(async () => {
-    const [replacement] = await allocateNoted(c, 'out', p1, d, 500000);
-    return admin(`SELECT (fiscal_evidence->>'recovered')::int AS recovered,
-      (fiscal_evidence->>'lost')::int AS lost FROM payment_allocations WHERE id=$1 OR payment_id=$2`, [replacement!.id, p2]);
-  })).rejects.toThrow('backdated_settlement');
-  expect(await admin('SELECT released_at FROM payment_allocations WHERE id=$1', [exempt!.id])).toEqual([{ released_at: null }]);
+  await release(c, exempt!.id);
+  expect(await recheck(c, p2)).toEqual([UNLINKED]);
+  await allocateNoted(c, 'out', p1, d, 500000);
   expect(await fact(p2)).toMatchObject({ recovered: 83333, lost: 0 });
   if (live) await expectLedgerClean(db, c.as('owner'));
 });
@@ -1103,7 +1117,7 @@ const serviceResult = (payment: string) => admin(`SELECT (fiscal_evidence->>'ser
   (fiscal_evidence->>'ras_due_bp')::int AS rate, (fiscal_evidence->>'ras')::int AS ras
   FROM payment_allocations WHERE payment_id=$1`, [payment]);
 
-it('protects frozen RAS when releasing August would register a MAD 48,000 service in September', async () => {
+it('keeps the RAS of a later payment, with a note, when releasing August registers a MAD 48,000 service in September', async () => {
   const { c } = await company(true, '2026-08-01');
   const { august, small } = await augustService(c, 'transfer');
   const later = await record(c, 'out', small, 240000, {}, null, randomUUID(), september(20));
@@ -1117,9 +1131,9 @@ it('protects frozen RAS when releasing August would register a MAD 48,000 servic
   expect(await serviceResult(taxed)).toEqual([{ basis: 5040000, rate: 10000, ras: 40000 }]);
 
   const allocation = (await fact(august)).id;
-  await expect(release(c, allocation).then(() => serviceResult(later))).rejects.toThrow('backdated_settlement');
+  await release(c, allocation);
   expect(await serviceResult(later)).toEqual(frozen);
-  expect(await admin('SELECT released_at FROM payment_allocations WHERE id=$1', [allocation])).toEqual([{ released_at: null }]);
+  expect(await recheck(c, later)).toEqual([UNLINKED]);
   await expectLedgerClean(db, c.as('owner'));
 });
 
@@ -1140,8 +1154,6 @@ it.each([
   if (live) expect(posted.length).toBeGreaterThan(0);
   const status = (state: string, event = randomUUID()) =>
     owner(c, "SELECT app.set_payment_status_once($1,$2,'out',$3,$4)", [event, august, state, september(22)]);
-  await expect(release(c, (await fact(august)).id)).rejects.toThrow('backdated_settlement');
-  await expect(status('cancelled')).rejects.toThrow('backdated_settlement');
   const event = randomUUID();
   await status('bounced', event);
   await status('bounced', event);
@@ -1152,11 +1164,12 @@ it.each([
   const thread = (payment: string) => owner<{ body: string }>(c,
     "SELECT body FROM app.record_thread('payment',$1,NULL,NULL,50,'à recalculer')", [payment]);
   const instrument = method === 'cheque' ? 'du chèque CH-AOUT' : "de l'effet LCN-AOUT";
-  expect(await thread(later)).toEqual([{ body: expect.stringContaining('à recalculer après le rejet ' + instrument) }]);
+  // Only the rate would change: worth a note once the books are on, when it is asked for.
+  expect(await thread(later)).toEqual(live ? [{ body: expect.stringContaining('à recalculer après le rejet ' + instrument) }] : []);
   expect(await thread(unaffected)).toEqual([]);
   const reviews = (day: string) => owner(c, "SELECT code,label,blocking FROM app.ledger_checks($1) WHERE code LIKE 'cgi_recheck_%'", [day]);
   expect(await reviews(september(21))).toEqual([]);
-  expect(await reviews(september(22))).toEqual([{ code: 'cgi_recheck_' + allocation, label: expect.stringContaining(allocation), blocking: false }]);
+  expect(await reviews(september(22))).toEqual(!live ? [] : [{ code: 'cgi_recheck_' + allocation, label: expect.stringContaining(allocation), blocking: false }]);
   if (live) await expectLedgerClean(db, c.as('owner'));
 });
 
@@ -1167,7 +1180,8 @@ it.each([false, true])('uses the ledger switch for backdated MAD 100.04 goods in
   const frozen = await fact(october);
   const earlier = record(c, 'out', doc, 10004, {}, null, randomUUID(), september(20));
   if (live) {
-    await expect(earlier).rejects.toThrow('backdated_settlement');
+    await earlier;
+    expect(await recheck(c, october)).toEqual([TYPED]);
     await expectLedgerClean(db, c.as('owner'));
   } else {
     expect(await fact(await earlier)).toMatchObject({ gross: 10004, recovered: 1667, ras: 0 });
@@ -1190,14 +1204,14 @@ it.each([
   expect(laterFact.recovered).toBe(1668);
   const undo = action === 'release' ? release(c, allocation) :
     owner(c, "SELECT app.set_payment_status_once($1,$2,'out','cancelled','2026-10-03')", [randomUUID(), first]);
-  if (live) await expect(undo).rejects.toThrow('backdated_settlement');
-  else await undo;
+  await undo;
 
   expect(await admin(`SELECT a.released_at IS NOT NULL AS released,p.status FROM payment_allocations a
     JOIN payments p ON (p.company_id,p.id)=(a.company_id,a.payment_id) WHERE a.id=$1`, [allocation]))
-    .toEqual([{ released: !live, status: !live && action === 'cancel' ? 'cancelled' : 'cleared' }]);
+    .toEqual([{ released: true, status: action === 'cancel' ? 'cancelled' : 'cleared' }]);
   expect(await allocationProof(laterFact.id)).toEqual(frozen);
-  expect(await owner(c, "SELECT code FROM app.ledger_checks() WHERE code LIKE 'cgi_recheck_%'")).toEqual([]);
+  expect(await recheck(c, later)).toEqual(live ? [action === 'cancel' ? CANCELLED : UNLINKED] : []);
+  expect(await owner(c, "SELECT code FROM app.ledger_checks() WHERE code LIKE 'cgi_recheck_%'")).toEqual(live ? [{ code: 'cgi_recheck_' + laterFact.id }] : []);
   if (live) await expectLedgerClean(db, c.as('owner'));
 });
 
@@ -1260,12 +1274,13 @@ it.each(['manual', 'bounce'] as const)('locks all documents before the union of 
   });
 });
 
-it('protects a later slot of the same cash advance even when releasing it leaves the total reservation unchanged', async () => {
+it('notes a later slot of the same cash advance even when releasing it leaves the total reservation unchanged', async () => {
   const { c, box } = await company(false);
   const p = await advance(c, box, 1000000, september(3));
   const [first] = await allocateNoted(c, 'out', p, await bill(c), 500000);
   const [later] = await allocateNoted(c, 'out', p, await bill(c), 500000);
-  await expect(release(c, first!.id)).rejects.toThrow('backdated_settlement');
+  await release(c, first!.id);
+  expect(await recheck(c, p)).toEqual([UNLINKED]);
   expect(await admin("SELECT (fiscal_evidence->>'lost')::int AS lost FROM payment_allocations WHERE id=$1", [later!.id]))
     .toEqual([{ lost: 83333 }]);
 });
@@ -1295,7 +1310,9 @@ it.skipIf(!process.env.TEST_DATABASE_URL)('waits for the document before its cas
       [c.co.companyId, c.p.supplier])).toEqual([{ free: true }]);
     const [p2] = await writer.query<{ id: string }>(cashPaymentSql, cashArgs(c, box, 500000, 3, b));
     await writer.exec('COMMIT');
-    expect(await outcome).toBe('backdated_settlement');
+    expect(await outcome).toBe('released');
+    await releaser.exec('COMMIT');
+    expect(await recheck(c, p2!.id)).toEqual([UNLINKED]);
     expect(await fact(p2!.id)).toMatchObject({ recovered: 83333, lost: 0 });
   } finally {
     await writer.close();
@@ -1304,7 +1321,7 @@ it.skipIf(!process.env.TEST_DATABASE_URL)('waits for the document before its cas
 });
 
 it('assesses both registrations on a bounced cheque together and flags the later service once', async () => {
-  const { c } = await company(false);
+  const { c } = await company(true, '2026-08-01');
   await individualSupplier(c);
   const big = [
     await bill(c, 'LISTED_SERVICE', 2400000, 400000, '2026-08-30'),
@@ -1312,8 +1329,8 @@ it('assesses both registrations on a bounced cheque together and flags the later
   ];
   const [cheque] = await owner<{ id: string }>(c,
     "SELECT app.record_supplier_payment_once($1,$2,'cheque',240000,'2026-08-30',$3,NULL,$4) AS id",
-    [randomUUID(), c.p.supplier, '{"number":"CH-DOUBLE"}', JSON.stringify(big.map(document_id => ({ document_id, amount_centimes: 120000 })))]);
-  for (const doc of big) await record(c, 'out', doc, 120000, {}, null, randomUUID(), september(5));
+    [randomUUID(), c.p.supplier, '{"number":"CH-DOUBLE"}', JSON.stringify(big.map(document_id => ({ document_id, amount_centimes: 120000, fiscal: { without_withholding: true } })))]);
+  for (const doc of big) await record(c, 'out', doc, 120000, { without_withholding: true }, null, randomUUID(), september(5));
   const small = await bill(c, 'LISTED_SERVICE', 240000, 40000);
   const later = await record(c, 'out', small, 240000, {}, null, randomUUID(), september(20));
   expect(await serviceResult(later)).toEqual([{ basis: 240000, rate: 0, ras: 0 }]);

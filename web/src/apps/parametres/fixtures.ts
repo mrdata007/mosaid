@@ -6,6 +6,7 @@
 import {
   aiConnectorsSettings,
   companyLegalGet,
+  fiscalCompanySet,
   companySetAiConnectors,
   companyIndustryGet,
   companyLetterheadGet,
@@ -209,6 +210,7 @@ export function adminServer(opts: AdminOptions = {}) {
   };
 
   let letterhead: string | null = null;
+  let fiscal: NonNullable<Legal['fiscal']> = { kind: 'PRIVATE_ASSUJETTI', publicProcurement: true, turnoverCentimes: null, arfIssuedOn: null, arfWasRecorded: false };
   let metadata: OpOutput<typeof companyOnboardingGet> = { logoFileId: null, vatLabel: null };
   let industry: OpOutput<typeof companyIndustryGet> = { industries: [], primary: null, detail: null, suggested: null };
   const entries: FixtureEntry[] = [
@@ -355,7 +357,13 @@ export function adminServer(opts: AdminOptions = {}) {
       state.enrolments = state.enrolments.filter((x) => x !== e);
       return ok({ ok: true });
     }),
-    { op: companyLegalGet, answer: () => ok(state.legal) },
+    { op: companyLegalGet, answer: (raw) => ok({ ...state.legal, ...((raw as OpInput<typeof companyLegalGet>).withFiscal ? { fiscal } : {}) }) },
+    guarded(fiscalCompanySet, (i) => {
+      const { id: _id, arfChange, ...terms } = i as OpInput<typeof fiscalCompanySet>;
+      if (fiscal.arfWasRecorded && terms.arfIssuedOn !== fiscal.arfIssuedOn && !arfChange) return fail(400, 'arf_change_reason_required');
+      fiscal = { ...terms, arfWasRecorded: fiscal.arfWasRecorded || terms.arfIssuedOn !== null };
+      return ok({ ok: true });
+    }),
     { op: companyOnboardingGet, answer: () => ok(metadata) },
     { op: companyLetterheadGet, answer: () => ok({ fileId: letterhead }) },
     { op: companyLetterheadRemove, answer: () => { letterhead = null; return ok({ ok: true as const }); } },
