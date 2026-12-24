@@ -7,7 +7,7 @@ import { providerFromEnv, smsNeedsEmail, type RecoveryProviders } from './auth/r
 import { parseMasterKey, type MasterKey } from './files/crypto.js';
 import { MIN_INBOX_LINK_SECRET_LENGTH } from './inbox/link-token.js';
 import { MIN_SECRET_LENGTH } from './mail/unsub.js';
-import { guideSettingsFromEnv, type GuideBrevoSettings } from './mail/brevo-guide.js';
+import { guideSettingsFromEnv, packBtpSettingsFromEnv, type GuideBrevoSettings } from './mail/brevo-guide.js';
 import { loadPrices, loadRoutes, type Price } from './ai/router/routes.js';
 import { ENDPOINT_KEY_ENV_RE, loadEndpoints } from './ai/router/endpoints.js';
 import type { EndpointTable, RouteTable } from './ai/router/types.js';
@@ -159,6 +159,9 @@ const EnvSchema = z.object({
   // and Brevo double opt-in calls a day (the free plan sends about 300 e-mails a day in all).
   BREVO_GUIDE_LIST_ID: z.string().optional(),
   BREVO_GUIDE_DOI_TEMPLATE_ID: z.string().optional(),
+  // 1618 Pack BTP & Marchés publics ad funnel: independent Brevo list + DOI template (shares GUIDE_BREVO_DAILY_MAX).
+  BREVO_PACK_BTP_LIST_ID: z.string().optional(),
+  BREVO_PACK_BTP_DOI_TEMPLATE_ID: z.string().optional(),
   GUIDE_IP_MAX_PER_HOUR: z.coerce.number().int().min(1).max(1000).default(30),
   GUIDE_NET_MAX_PER_HOUR: z.coerce.number().int().min(1).max(10000).default(60),
   // Default 100: the free plan's ~300 e-mails a day are shared with recovery, billing and lifecycle mail.
@@ -338,6 +341,8 @@ export interface Config {
   selfSignupPendingMax?: number;
   /** 1610 Guide 2027 leads: the Brevo list and double opt-in template ids; absent / null = the form answers 404. */
   guideBrevo?: GuideBrevoSettings | null;
+  /** 1618 Pack BTP & Marchés publics leads: the Brevo list and DOI template ids; absent / null = pack-btp answers 404. */
+  packBtpBrevo?: GuideBrevoSettings | null;
   /** 1610 Guide 2027 leads: tries per IP and hour; absent = 30. */
   guideIpMaxPerHour?: number;
   /** 1610 Guide 2027 leads: tries per network (/24 IPv4, /48 IPv6) and hour; absent = 60. */
@@ -504,6 +509,12 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
   let guideBrevo: GuideBrevoSettings | null = null;
   try {
     guideBrevo = guideSettingsFromEnv({ BREVO_GUIDE_LIST_ID: e.BREVO_GUIDE_LIST_ID, BREVO_GUIDE_DOI_TEMPLATE_ID: e.BREVO_GUIDE_DOI_TEMPLATE_ID });
+  } catch (err) {
+    bad.push((err as Error).message);
+  }
+  let packBtpBrevo: GuideBrevoSettings | null = null;
+  try {
+    packBtpBrevo = packBtpSettingsFromEnv({ BREVO_PACK_BTP_LIST_ID: e.BREVO_PACK_BTP_LIST_ID, BREVO_PACK_BTP_DOI_TEMPLATE_ID: e.BREVO_PACK_BTP_DOI_TEMPLATE_ID });
   } catch (err) {
     bad.push((err as Error).message);
   }
@@ -677,6 +688,7 @@ export function loadConfig(env: Record<string, string | undefined>): Config {
     selfSignupDailyMax: e.SELF_SIGNUP_DAILY_MAX,
     selfSignupPendingMax: e.SELF_SIGNUP_PENDING_MAX,
     guideBrevo,
+    packBtpBrevo,
     guideIpMaxPerHour: e.GUIDE_IP_MAX_PER_HOUR,
     guideNetMaxPerHour: e.GUIDE_NET_MAX_PER_HOUR,
     guideBrevoDailyMax: e.GUIDE_BREVO_DAILY_MAX,

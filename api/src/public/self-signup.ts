@@ -40,6 +40,17 @@ const TOKEN_RE = /^[A-Za-z0-9_-]{32,128}$/;
 
 const cleanLine = (min: number, max: number) => z.string().trim().min(min).max(max).regex(NO_CONTROL);
 
+/** Optional attribution tag: trimmed, control characters dropped, cut to `max`; empty = null. Never refuses signup. */
+const tag = (max: number) =>
+  z
+    .string()
+    .max(500)
+    .optional()
+    .transform((v) => {
+      const s = (v ?? '').replace(/[\u0000-\u001f\u007f]+/g, ' ').trim().slice(0, max).trim();
+      return s === '' ? null : s;
+    });
+
 const MoroccanPhone = z
   .string()
   .max(40)
@@ -84,6 +95,12 @@ export const SelfSignupSchema = z
     ia_version: z.coerce.number().int().min(1).max(9999).optional(),
     ia_langue: z.enum(['fr', 'ar']).optional(),
     ia_sha256: z.string().trim().toLowerCase().regex(/^[0-9a-f]{64}$/).optional(),
+    // 1618: optional first-party attribution from ad funnels / landing links (sanitized, never rejects signup).
+    source: tag(60),
+    utm_source: tag(100),
+    utm_medium: tag(100),
+    utm_campaign: tag(100),
+    utm_content: tag(100),
     // Honeypot: a person never sees it. Any value = a bot -> neutral 200, nothing stored.
     site_web: z.string().max(500).optional(),
     js: z.literal('1').optional(),
@@ -292,7 +309,7 @@ export function registerSelfSignupRoutes(app: FastifyInstance, deps: SelfSignupR
         await conn.query('SET LOCAL ROLE app_auth');
         return conn.query<{ outcome: string; reason: string | null; signup_id: string | null; dedupe_key: string | null }>(
           `SELECT outcome, reason, signup_id::text, dedupe_key
-             FROM auth.submit_self_signup_plan($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18)`,
+             FROM auth.submit_self_signup_attributed($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15, $16, $17, $18, $19, $20, $21, $22, $23)`,
           [
             d.entreprise,
             d.ice,
@@ -312,6 +329,11 @@ export function registerSelfSignupRoutes(app: FastifyInstance, deps: SelfSignupR
             ai.sha,
             ai.ip,
             SIGNUP_FORMULE_TIER[d.formule],
+            d.source,
+            d.utm_source,
+            d.utm_medium,
+            d.utm_campaign,
+            d.utm_content,
           ],
         );
       });

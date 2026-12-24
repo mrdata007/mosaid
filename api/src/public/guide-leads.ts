@@ -31,7 +31,7 @@ import { sha256hex } from '../auth/session.js';
 import type { DbPool } from '../db.js';
 import { inTransaction } from '../executor.js';
 import type { LeadAlert } from '../lead-alert.js';
-import { emailTag, GUIDE_SECTORS, validFirstName, type GuideBrevoResult, type GuideLead } from '../mail/brevo-guide.js';
+import { emailTag, GUIDE_OFFERS, GUIDE_SECTORS, validFirstName, type GuideBrevoResult, type GuideLead, type GuideOffer } from '../mail/brevo-guide.js';
 import { networkOf, type GuideTokens } from './guide-token.js';
 
 export const GUIDE_LEADS_ROUTE = '/v1/public/guide-leads';
@@ -102,6 +102,7 @@ export const GuideLeadSchema = z
     secteur: z.enum(GUIDE_SECTORS),
     langue: z.enum(['fr', 'ar']),
     consentement: Consent,
+    offre: z.enum(GUIDE_OFFERS).optional().default('guide-2027'),
     source: tag(60),
     utm_source: tag(100),
     utm_medium: tag(100),
@@ -119,8 +120,10 @@ export type GuideLeadInput = z.infer<typeof GuideLeadSchema>;
 
 export interface GuideLeadRouteDeps {
   pool: DbPool;
-  /** BREVO_GUIDE_LIST_ID + BREVO_GUIDE_DOI_TEMPLATE_ID set. False = every route answers 404. */
+  /** BREVO_GUIDE_LIST_ID + BREVO_GUIDE_DOI_TEMPLATE_ID set. False = every route answers 404 (unless enabledOffers is non-empty). */
   enabled: boolean;
+  /** 1618: exact set of enabled offers. When omitted, defaults to ['guide-2027'] if enabled is true, else empty. */
+  enabledOffers?: ReadonlySet<GuideOffer>;
   /** Exact origins of the public site, e.g. ['https://mosaid.ma']. */
   origins: readonly string[];
   /** The form tokens (issue on GET, check on POST). */
@@ -135,8 +138,10 @@ export interface GuideLeadRouteDeps {
   brevoDailyMax: number;
   /** New leads a day above which Ali gets one alert (default GUIDE_NEW_ALERT). */
   newAlertAbove?: number;
-  /** The Brevo call; null = Brevo not configured on this server (leads wait for the retry job). */
+  /** The Brevo call (default / guide-2027); null = Brevo not configured on this server (leads wait for the retry job). */
   brevo: ((lead: GuideLead) => Promise<GuideBrevoResult>) | null;
+  /** 1618: optional per-offer Brevo senders; falls back to `brevo` for 'guide-2027'. */
+  brevoByOffer?: Partial<Record<GuideOffer, ((lead: GuideLead) => Promise<GuideBrevoResult>) | null>>;
   /** Phone alert to Ali (ntfy): Brevo cap reached, unusual day. Never personal data. */
   alert?: LeadAlert;
   /** Tests: receives the background Brevo job so it can be awaited. */
@@ -160,8 +165,10 @@ type Outcome = { ok: true } | { ok: false; http: number; code: string; fields?: 
 function send(req: FastifyRequest, reply: FastifyReply, origin: string | null, o: Outcome) {
   if (!wantsJson(req) && origin) {
     // Plain HTML form (no JavaScript): back to the page that sent it (one of OUR origins: never an open redirect).
-    const lang = (req.body as { langue?: unknown } | undefined)?.langue === 'ar' ? 'ar.html' : '';
-    return reply.code(303).header('location', `${origin}/guide-2027/${lang}#${o.ok ? 'envoye' : 'erreur'}`).send();
+    const body = req.body as { langue?: unknown; offre?: unknown } | undefined;
+    const lang = body?.langue === 'ar' ? 'ar.html' : '';
+    const folder = body?.offre === 'pack-btp' ? 'pack-btp' : 'guide-2027';
+    return reply.code(303).header('location', `${origin}/${folder}/${lang}#${o.ok ? 'envoye' : 'erreur'}`).send();
   }
   if (o.ok) return reply.code(200).send({ ok: true, status: 'pending' });
   return reply.code(o.http).send(o.fields ? { code: o.code, fields: o.fields } : { code: o.code });
@@ -173,6 +180,7 @@ interface SubmitRow {
   claimed: boolean;
   cap_hit: boolean;
   new_today: number;
+  offer: string | null;
   email: string | null;
   first_name: string | null;
   sector: string | null;
@@ -207,6 +215,14 @@ export async function runGuideBrevoJob(
 }
 
 export function registerGuideLeadRoutes(app: FastifyInstance, deps: GuideLeadRouteDeps): void {
+  const activeOffers: ReadonlySet<GuideOffer> = deps.enabledOffers ?? (deps.enabled ? new Set<GuideOffer>(['guide-2027']) : new Set<GuideOffer>());
+  const anyEnabled = activeOffers.size > 0;
+  const senderFor = (offer: GuideOffer): ((lead: GuideLead) => Promise<GuideBrevoResult>) | null => {
+    if (deps.brevoByOffer && Object.hasOwn(deps.brevoByOffer, offer)) {
+      return deps.brevoByOffer[offer] ?? null;
+    }
+    return offer === 'guide-2027' ? deps.brevo : null;
+  };
   const allowed = new Set(deps.origins);
   const originOf = (req: FastifyRequest): string | null => {
     const o = req.headers.origin;
@@ -254,7 +270,7 @@ export function registerGuideLeadRoutes(app: FastifyInstance, deps: GuideLeadRou
   });
 
   app.options(GUIDE_LEADS_ROUTE, async (req, reply) => {
-    if (!deps.enabled) return reply.code(404).send({ code: 'not_found' });
+    if (!anyEnabled) return reply.code(404).send({ code: 'not_found' });
     if (!originOf(req)) return reply.code(403).send({ code: 'bad_origin' });
     reply
       .header('access-control-allow-methods', 'POST, OPTIONS')
@@ -264,13 +280,13 @@ export function registerGuideLeadRoutes(app: FastifyInstance, deps: GuideLeadRou
   });
 
   app.get(GUIDE_TOKEN_ROUTE, { config: { rateLimit: { max: GUIDE_TOKEN_MAX_PER_HOUR, timeWindow: hour } } }, async (req, reply) => {
-    if (!deps.enabled) return reply.code(404).send({ code: 'not_found' });
+    if (!anyEnabled) return reply.code(404).send({ code: 'not_found' });
     if (!originOf(req)) return reply.code(403).send({ code: 'bad_origin' });
     return reply.code(200).send({ token: deps.tokens.issue(req.ip) });
   });
 
   app.post(GUIDE_LEADS_ROUTE, { bodyLimit: GUIDE_LEADS_BODY_LIMIT }, async (req, reply) => {
-    if (!deps.enabled) return reply.code(404).send({ code: 'not_found' });
+    if (!anyEnabled) return reply.code(404).send({ code: 'not_found' });
     const origin = originOf(req);
     if (!origin) return reply.code(403).send({ code: 'bad_origin' });
 
@@ -280,6 +296,7 @@ export function registerGuideLeadRoutes(app: FastifyInstance, deps: GuideLeadRou
       return send(req, reply, origin, { ok: false, http: 400, code: 'invalid_input', fields });
     }
     const d = parsed.data;
+    if (!activeOffers.has(d.offre)) return reply.code(404).send({ code: 'not_found' });
 
     if (d.site_web !== undefined && d.site_web.trim() !== '') {
       req.log.info('guide_lead_honeypot');
@@ -297,14 +314,15 @@ export function registerGuideLeadRoutes(app: FastifyInstance, deps: GuideLeadRou
       if (!r.isAllowed && r.isExceeded) return send(req, reply, origin, { ok: false, http: 429, code: 'rate_limited' });
     }
 
+    const offerBrevo = senderFor(d.offre);
     let row: SubmitRow | undefined;
     try {
       const rows = await inTransaction(deps.pool, async (conn) => {
         await conn.query('SET LOCAL ROLE app_auth');
         return conn.query<SubmitRow>(
-          `SELECT outcome, lead_id::text, claimed, cap_hit, new_today, email, first_name, sector, language, source
-             FROM auth.submit_guide_lead($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
-          [d.email, d.prenom, d.secteur, d.langue, d.source, d.utm_source, d.utm_medium, d.utm_campaign, d.utm_content, deps.brevo !== null, deps.brevoDailyMax],
+          `SELECT outcome, lead_id::text, claimed, cap_hit, new_today, offer, email, first_name, sector, language, source
+             FROM auth.submit_guide_lead_offer($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12)`,
+          [d.email, d.prenom, d.secteur, d.langue, d.source, d.utm_source, d.utm_medium, d.utm_campaign, d.utm_content, offerBrevo !== null, deps.brevoDailyMax, d.offre],
         );
       });
       row = rows[0];
@@ -316,7 +334,7 @@ export function registerGuideLeadRoutes(app: FastifyInstance, deps: GuideLeadRou
       throw err;
     }
 
-    req.log.info({ outcome: row?.outcome ?? 'existing', claimed: row?.claimed === true, capHit: row?.cap_hit === true, lead: emailTag(d.email) }, 'guide_lead');
+    req.log.info({ offer: d.offre, outcome: row?.outcome ?? 'existing', claimed: row?.claimed === true, capHit: row?.cap_hit === true, lead: emailTag(d.email) }, 'guide_lead');
 
     if (row?.cap_hit) {
       // One alert a day (the database remembers it, shared with the retry job).
@@ -325,25 +343,26 @@ export function registerGuideLeadRoutes(app: FastifyInstance, deps: GuideLeadRou
           await conn.query('SET LOCAL ROLE app_auth');
           return conn.query<{ r: boolean }>('SELECT auth.guide_brevo_cap_alert_once($1) AS r', [deps.brevoDailyMax]);
         });
-        if (a?.r) deps.alert?.(`Mosaid guide 2027 : plafond du jour atteint (${deps.brevoDailyMax} e-mails Brevo). Les nouveaux contacts sont gardés et partiront demain.`);
+        if (a?.r) deps.alert?.(`Mosaid leads (${d.offre}) : plafond du jour atteint (${deps.brevoDailyMax} e-mails Brevo). Les nouveaux contacts sont gardés et partiront demain.`);
       } catch {
         // the alert is a convenience; the lead is stored
       }
     }
     if ((row?.new_today ?? 0) > (deps.newAlertAbove ?? GUIDE_NEW_ALERT) && lastBusyAlert !== today()) {
       lastBusyAlert = today();
-      deps.alert?.(`Mosaid guide 2027 : plus de ${deps.newAlertAbove ?? GUIDE_NEW_ALERT} nouveaux contacts aujourd'hui (vérifier s'il s'agit de robots).`);
+      deps.alert?.(`Mosaid leads : plus de ${deps.newAlertAbove ?? GUIDE_NEW_ALERT} nouveaux contacts aujourd'hui (vérifier s'il s'agit de robots).`);
     }
 
-    if (row?.claimed && row.lead_id && row.email && deps.brevo) {
+    if (row?.claimed && row.lead_id && row.email && offerBrevo) {
       const lead: GuideLead = {
+        offer: row.offer === 'pack-btp' ? 'pack-btp' : 'guide-2027',
         email: row.email,
         firstName: row.first_name ?? d.prenom,
         sector: (row.sector ?? d.secteur) as GuideLead['sector'],
         language: row.language === 'ar' ? 'ar' : 'fr',
         source: row.source,
       };
-      const job = runGuideBrevoJob(deps.pool, deps.brevo, row.lead_id, lead, req.log).then(() => undefined);
+      const job = runGuideBrevoJob(deps.pool, offerBrevo, row.lead_id, lead, req.log).then(() => undefined);
       deps.track?.(job);
     }
 
