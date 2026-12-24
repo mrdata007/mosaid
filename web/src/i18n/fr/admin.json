@@ -129,6 +129,8 @@
     "pin_locked": "Trop d'essais : votre code PIN est bloqué pour un moment. Réessayez plus tard.",
     "bad_pin": "Code PIN incorrect.",
     "weak_pin": "Ce code PIN est trop simple. Choisissez-en un autre.",
+    "invalid_state": "Cette demande a déjà été traitée, ou n'est pas encore confirmée. Rechargez la page.",
+    "already_exists": "Un compte existe déjà avec cet ICE, cet e-mail ou ce téléphone.",
     "window_closed": "Plus de 24 h depuis son dernier message : WhatsApp n'accepte plus de réponse ici."
   },
   "onboarding": {

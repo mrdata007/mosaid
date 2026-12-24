@@ -67,7 +67,7 @@ beforeAll(async () => {
     if (!mapped) console.error(err);
     return reply.code(mapped?.status ?? 500).send({ code: mapped?.code ?? 'internal' });
   });
-  registerExportRoutes(exportApp, { pool, sessions: mirrorSessions(sessions), now: () => new Date((clock += 61_000)), files: diskStore(mkdtempSync(join(tmpdir(), 'erp-print-'))), cookies: webCookies(false) });
+  registerExportRoutes(exportApp, { pool, sessions: mirrorSessions(sessions), now: () => new Date((clock += 61_000)), files: diskStore(mkdtempSync(join(tmpdir(), 'erp-print-'))), cookies: webCookies(false), ipMax: 10_000 });
   await exportApp.ready();
   await pay('cheque', 100000, '2025-06-01', 'A-1', 'BMCE', '2025-06-05');
   await pay('cheque', 250000, '2025-06-02', 'A-2', 'CIH', '2025-06-10');

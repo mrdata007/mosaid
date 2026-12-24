@@ -50,7 +50,7 @@ beforeAll(async () => {
     if (!mapped) console.error(err);
     return reply.code(mapped?.status ?? 500).send({ code: mapped?.code ?? 'internal' });
   });
-  registerExportRoutes(app, { pool, sessions: sessions(), now, files: diskStore(mkdtempSync(join(tmpdir(), 'erp-print-'))), cookies: webCookies(false) });
+  registerExportRoutes(app, { pool, sessions: sessions(), now, files: diskStore(mkdtempSync(join(tmpdir(), 'erp-print-'))), cookies: webCookies(false), ipMax: 10_000 });
   await app.ready();
 });
 beforeEach(() => {

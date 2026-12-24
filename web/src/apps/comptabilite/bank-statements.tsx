@@ -466,8 +466,7 @@ function InstrumentDialog({ choice, incoming, onConfirm, onClose }: {
   // A debit on the bank statement returns a customer's incoming cheque.
   const payment = useOp(incoming ? supplierPaymentsGet : paymentsGet, { paymentId: choice.id }, { enabled: !deposit });
   const error = deposit ? slip.error : payment.error;
-  const tooLarge = deposit && (slip.data?.lines.length ?? 0) > 50;
-  const ready = deposit ? !!slip.data?.lines.length && !slip.isFetching && !tooLarge : !!payment.data && !payment.isFetching;
+  const ready = deposit ? !!slip.data?.lines.length && !slip.isFetching : !!payment.data && !payment.isFetching;
   const allocations = payment.data?.allocations.filter(a => !a.released) ?? [];
   return <Dialog title={t(deposit ? 'confirmSlip' : 'confirmBounce')} onClose={onClose}
     buttons={[{ label: t('cancelEffect'), onClick: onClose }, { label: t('confirm') + separator + formatBigIntMoney(choice.amount), primary: true, disabled: !ready || !!error, onClick: onConfirm }]}>
@@ -475,7 +474,6 @@ function InstrumentDialog({ choice, incoming, onConfirm, onClose }: {
       <p>{t('instrumentsCleared')}</p>
       <ul>{slip.data.lines.map(l => <li key={l.paymentId}>{l.instrumentNumber || l.paymentId}{separator}<StatementAmount value={String(l.amountCentimes)} /></li>)}</ul>
       <p>{t('noReopen')}</p>
-      {tooLarge && <p>{t('splitSlip')}</p>}
     </> : <Loading /> : payment.isSuccess ? payment.data ? <>
       <p>{t('instrumentBounced')} {payment.data.instrumentNumber || choice.reference}</p>
       {allocations.length ? <><p>{t('reopened')}</p><ul>{allocations.map(a =>
@@ -658,7 +656,6 @@ export function BankStatements() {
             {accounts.data?.find(a => a.id === s.accountId)?.label ?? t('account')}{separator}{formatDateValue(s.start)}{dateRange}{formatDateValue(s.end)}{separator}{t(s.status)}
           </button></li>)}</ul>}
       {selected && <>
-        <p>{t('splitSlip')}</p>
         <p>{t('opening')} <StatementAmount value={selected.opening} />{separator}{t('closing')} <StatementAmount value={selected.closing} /></p>
         {selected.checks.map((issue, i) => <p role="status" key={i}>{t(`issue_${issue.issue}` as const)}
           {'line' in issue && separator + issue.line}{'gap' in issue && <>{separator}<StatementAmount value={issue.gap} /></>}</p>)}

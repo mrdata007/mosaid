@@ -121,7 +121,7 @@ beforeAll(async () => {
     return reply.code(mapped?.status ?? 500).send({ code: mapped?.code ?? 'internal' });
   });
   const sessions = fakeSessions({ owner: { userId: c.co.userIds.owner, companyId: c.co.companyId, deviceId: c.co.deviceId, pinVerifiedAt: now() } });
-  registerExportRoutes(app, { pool, sessions, now, files: diskStore(mkdtempSync(join(tmpdir(), 'erp-print-'))), cookies: webCookies(false) });
+  registerExportRoutes(app, { pool, sessions, now, files: diskStore(mkdtempSync(join(tmpdir(), 'erp-print-'))), cookies: webCookies(false), ipMax: 10_000 });
   await app.ready();
   const res = await app.inject({
     method: 'POST',

@@ -54,6 +54,9 @@ const KNOWN: ReadonlySet<string> = new Set<AdminFailureCode>([
   'pin_locked',
   'bad_pin',
   'weak_pin',
+  // 1480 (self sign-ups)
+  'invalid_state',
+  'already_exists',
   // 1612 (WhatsApp inbox)
   'window_closed',
 ]);
@@ -218,6 +221,8 @@ export function adminErrorKey(e: unknown):
   | 'error.pin_locked'
   | 'error.bad_pin'
   | 'error.weak_pin'
+  | 'error.invalid_state'
+  | 'error.already_exists'
   | 'error.window_closed'
   | 'error.generic' {
   if (!(e instanceof AdminFailure)) return 'error.generic';
@@ -260,6 +265,9 @@ export function adminErrorKey(e: unknown):
     case 'pin_locked':
     case 'bad_pin':
     case 'weak_pin':
+    // 1480 (self sign-ups)
+    case 'invalid_state':
+    case 'already_exists':
     // 1612 (WhatsApp inbox)
     case 'window_closed':
       return `error.${e.code}`;
