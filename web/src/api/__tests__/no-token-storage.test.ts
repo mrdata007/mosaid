@@ -4,6 +4,8 @@
 // hidden) — never a token or a PIN; checked below. FW3 adds ONE narrow exception to "no business data": the Pointage outbox
 // (`pointage.outbox`): a roll call saved with no network (employee ids, present / absent, minutes: no name, CIN or rate)
 // waits there to be sent again with its first event id (MOS-UX-017).
+// 2026-12-24 (work without internet, docs/offline.md): offline/store.ts, the second file, holds IndexedDB `mosaid-offline`:
+// names and quantities (Boss's rule: no money) and work not sent yet. What enters is checked in offline/__tests__/engine.test.ts.
 import { readdirSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
@@ -17,12 +19,14 @@ function sources(dir: string): string[] {
 }
 
 describe('no token storage', () => {
-  it('no source but lib/prefs.ts touches localStorage, sessionStorage, indexedDB or document.cookie', () => {
+  it('no source but lib/prefs.ts and offline/store.ts touches localStorage, sessionStorage, indexedDB or document.cookie', () => {
     const banned = /\b(localStorage|sessionStorage|indexedDB|document\.cookie)\b/;
     const files = sources(join(process.cwd(), 'src'));
     expect(files.length).toBeGreaterThan(5);
     const allowed = join(process.cwd(), 'src', 'lib', 'prefs.ts');
-    expect(files.filter((f) => f !== allowed && banned.test(readFileSync(f, 'utf8')))).toEqual([]);
+    const drawer = join(process.cwd(), 'src', 'offline', 'store.ts');
+    expect(files.filter((f) => f !== allowed && f !== drawer && banned.test(readFileSync(f, 'utf8')))).toEqual([]);
+    expect(readFileSync(drawer, 'utf8')).not.toMatch(/\b(localStorage|sessionStorage|document\.cookie)\b/);
   });
 
   it('lib/prefs.ts is only called with screen-preference keys', () => {

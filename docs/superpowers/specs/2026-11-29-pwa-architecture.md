@@ -1,5 +1,7 @@
 # Mosaid installable web app (PWA): architecture
 
+> 2026-12-24: the service worker and everything offline below are replaced by [docs/offline.md](../../offline.md).
+
 Read on origin/main 80c94c3b (migrations end at 0761). Design only; nothing built or tested.
 
 ## 0. Facts that shape the design (checked on official docs)

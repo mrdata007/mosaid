@@ -33,6 +33,7 @@
     "vitest.config.ts",
     "playwright.config.ts",
     "playwright.real-api.config.ts",
+    "playwright.offline.config.ts",
     "playwright.admin.config.ts",
     "playwright.launch.config.ts",
     "e2e-smoke"

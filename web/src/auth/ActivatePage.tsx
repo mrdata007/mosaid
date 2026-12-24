@@ -16,7 +16,7 @@ import { ApiFailure } from '../api/errors';
 import { AuthCard, AuthError } from './AuthCard';
 import { authErrorKey } from './messages';
 import { useSession } from './session';
-import { SetupPage } from './SetupPage';
+import { SetupPage } from './SetupPageLazy';
 
 type Phase = 'checking' | 'dead' | 'phone' | 'setup' | 'failed';
 

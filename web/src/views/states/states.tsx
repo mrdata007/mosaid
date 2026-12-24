@@ -130,11 +130,11 @@ export function ErrorState({ error, onRetry, message, shape = refusalKey(error) 
 }
 
 /** Catches a render crash in one screen; the navbar stays usable. */
-export class ErrorBoundary extends Component<{ children: ReactNode; fallback: (reset: () => void) => ReactNode }, { failed: boolean }> {
-  override state = { failed: false };
+export class ErrorBoundary extends Component<{ children: ReactNode; fallback: (reset: () => void, error: unknown) => ReactNode }, { failed: boolean; error?: unknown }> {
+  override state: { failed: boolean; error?: unknown } = { failed: false };
 
-  static getDerivedStateFromError(): { failed: boolean } {
-    return { failed: true };
+  static getDerivedStateFromError(error: unknown): { failed: boolean; error: unknown } {
+    return { failed: true, error };
   }
 
   override componentDidCatch(_error: unknown, _info: ErrorInfo): void {
@@ -142,7 +142,7 @@ export class ErrorBoundary extends Component<{ children: ReactNode; fallback: (r
   }
 
   override render(): ReactNode {
-    return this.state.failed ? this.props.fallback(() => this.setState({ failed: false })) : this.props.children;
+    return this.state.failed ? this.props.fallback(() => this.setState({ failed: false }), this.state.error) : this.props.children;
   }
 }
 

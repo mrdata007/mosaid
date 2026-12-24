@@ -103,5 +103,8 @@
     "notFound": "Aucune demande en attente n'a été trouvée. Rechargez la page.",
     "pinCancelled": "Code PIN non saisi : rien n'a été validé.",
     "error": "Validation impossible pour le moment. Réessayez."
+  },
+  "offline": {
+    "kept": "Pas de réseau. C'est gardé sur ce téléphone et envoyé au retour du réseau."
   }
 }

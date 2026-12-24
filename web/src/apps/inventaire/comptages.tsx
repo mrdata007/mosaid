@@ -59,6 +59,8 @@ import { countScan } from '../../views/scan/lines';
 import { milli, qtyText, type ScanHit } from '../../views/scan/resolve';
 import { iso } from '../../views/scan/bidi';
 import { PICKING_STATE, refusalText } from './receptions';
+import { refreshKept } from '../../offline/kept';
+import { sendOrKeep } from '../../offline/slot';
 import { InfoHint } from '../../views/info/InfoHint';
 
 const k = (s: string) => `inventaire:counts.${s}` as LabelKey;
@@ -343,16 +345,30 @@ function useLineSaver(sheet: CountSheet) {
   const queryClient = useQueryClient();
   const [error, setError] = useState<string | null>(null);
   /** true = saved; false = refused or lost (said above the lines; the caller may try again). */
-  async function save(changes: LineChange[]): Promise<boolean> {
+  async function save(changes: LineChange[], line?: CountLine): Promise<boolean> {
     setError(null);
+    let kept = false;
     try {
-      await client.callOp(stockCountsSaveLines, { countId: sheet.id, lines: changes });
+      const [change] = changes;
+      if (!change?.lineId || !line) await client.callOp(stockCountsSaveLines, { countId: sheet.id, lines: changes });
+      else {
+        const sent = await sendOrKeep(client, stockCountsSaveLines, { countId: sheet.id, lines: [change] }, {
+          kind: 'line',
+          title: line.batchNumber ? `${line.itemName} · ${line.batchNumber}` : line.itemName,
+          ...(change.countedQtyBase == null ? {} : { amount: `${qtyInput(String(change.countedQtyBase))} ${line.unitCode}` }),
+          place: sheet.locationName,
+          path: `/a/inventaire/ajustements/${sheet.id}`,
+          seen: line.countedQtyBase,
+          key: `line:${line.id}`,
+        });
+        kept = sent.kept;
+      }
       return true;
     } catch (e) {
       setError(i18n.t('counts.sheet.saveFailed', { ns: 'inventaire', error: overlapText(e) ?? refusalText(e) }));
       return false;
     } finally {
-      await queryClient.invalidateQueries();
+      await (kept ? refreshKept(queryClient) : queryClient.invalidateQueries());
     }
   }
   return { save, error };
@@ -587,7 +603,7 @@ function CostEditor({ line, name, editable, basis, save }: { line: CountLine; na
   );
 }
 
-function CountLineEditor({ line, sheet, editable, layout, showValue, costs, costColumn = false, save }: { line: CountLine; sheet: CountSheet; editable: boolean; layout: 'row' | 'card'; showValue: boolean; costs: boolean; costColumn?: boolean; save: (c: LineChange[]) => Promise<boolean> }) {
+function CountLineEditor({ line, sheet, editable, layout, showValue, costs, costColumn = false, save }: { line: CountLine; sheet: CountSheet; editable: boolean; layout: 'row' | 'card'; showValue: boolean; costs: boolean; costColumn?: boolean; save: (c: LineChange[], line?: CountLine) => Promise<boolean> }) {
   const label = useLabel();
   const client = useApiClient();
   const queryClient = useQueryClient();
@@ -611,7 +627,7 @@ function CountLineEditor({ line, sheet, editable, layout, showValue, costs, cost
     if (v === (sent.current === undefined ? saved : sent.current)) return;
     sent.current = v;
     // review S2: a count not saved is sent again (next pause, blur, Enter or the retry below) and said on its line
-    const ok = await save([{ lineId: line.id, countedQtyBase: v }]);
+    const ok = await save([{ lineId: line.id, countedQtyBase: v }], line);
     if (!ok) sent.current = undefined;
     setUnsaved(!ok);
   }
@@ -690,7 +706,7 @@ function CountLineEditor({ line, sheet, editable, layout, showValue, costs, cost
         className="o-field__input"
         aria-label={`${label(k('sheet.reason'))} ${name}`}
         value={line.reason ?? ''}
-        onChange={(e) => void save([{ lineId: line.id, reason: (e.target.value || null) as CountReason | null }])}
+        onChange={(e) => void save([{ lineId: line.id, reason: (e.target.value || null) as CountReason | null }], line)}
       >
         <option value="" />
         {COUNT_REASONS.map((r) => (
@@ -705,7 +721,7 @@ function CountLineEditor({ line, sheet, editable, layout, showValue, costs, cost
           maxLength={500}
           value={note}
           onChange={(e) => setNote(e.target.value)}
-          onBlur={() => void (note.trim() !== (line.note ?? '') && save([{ lineId: line.id, note: note.trim() === '' ? null : note.trim() }]))}
+          onBlur={() => void (note.trim() !== (line.note ?? '') && save([{ lineId: line.id, note: note.trim() === '' ? null : note.trim() }], line))}
         />
       )}
     </span>

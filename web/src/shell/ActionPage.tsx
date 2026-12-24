@@ -3,6 +3,7 @@
 import { createContext, lazy, Suspense, use, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
+import { ApiFailure } from '../api/errors';
 import { ApiProvider, pageClient, useApiClient } from '../api/query';
 import { findAction, grantsAction, grantsApp, type ActionDef, type AppDef, type AppScreens, type ViewType } from '../apps/registry';
 import { ChevronIcon } from '../views/icons-shell';
@@ -228,7 +229,7 @@ export function ActionPage({ sub = null }: { sub?: 'preview' | null }) {
   // B6: an existing screen the person may not open says so (no silent trip home); home stays the way out
   if (!grantsApp(granted, found.app) || !grantsAction(granted, found.action)) return <NoAccess />;
   return (
-    <ErrorBoundary key={`${found.app.id}/${params.action}`} fallback={(reset) => <ErrorState error={null} onRetry={reset} />}>
+    <ErrorBoundary key={`${found.app.id}/${params.action}`} fallback={(reset, e) => <ErrorState error={e instanceof ApiFailure ? e : null} onRetry={reset} />}>
       {FIELD_SCREENS.has(`${found.app.id}/${params.action}`) && !params.recordId && <PhoneNote id={found.app.id === 'fabrication' ? 'fabrication' : `${found.app.id}.${params.action}`} className="mo-phone-hint--inline" />}
       <Suspense fallback={<Loading rows={6} />}>
         <WithScreens app={found.app} actionId={params.action ?? ''} action={found.action} sub={sub} />

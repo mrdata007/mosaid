@@ -33,7 +33,7 @@ import { cookieValue, type WebCookies } from '../http.js';
 import type { PinHasher } from './pin.js';
 import { choosePin, pinLogin } from './routes.js';
 import { newToken, SESSION_SECONDS, sha256hex } from './session.js';
-import { makeSessionProof, SESSION_PROOF_HEADER } from './session-proof.js';
+import { makePersonKey, makeSessionProof, PERSON_KEY_HEADER, SESSION_PROOF_HEADER } from './session-proof.js';
 import { faceLogin, sharedTiles } from './shared.js';
 import { wantsWelcome, welcomeAuthTx } from './welcome.js';
 
@@ -255,7 +255,7 @@ export function registerWebRoutes(app: FastifyInstance, deps: WebDeps): void {
     const token = cookieValue(req, cookies.session);
     const tokenHash = token ? sha256hex(token) : null;
     const negotiated = wantsWelcome(req.query);
-    const { row: r, deviceInstallApp } = await welcomeAuthTx(pool, negotiated ? 'auth.web_session(text,text)' : undefined, async (c, welcome) => {
+    const { row: r, deviceInstallApp, personKey } = await welcomeAuthTx(pool, negotiated ? 'auth.web_session(text,text)' : undefined, async (c, welcome) => {
       const rows = await c.query<{ state: string; display_name: string; shared: boolean; company_id: string | null; welcome_role?: string | null }>(
         welcome
           ? `SELECT state, display_name, shared, company_id::text, welcome_role
@@ -269,7 +269,8 @@ export function registerWebRoutes(app: FastifyInstance, deps: WebDeps): void {
         welcome ? [secretHash, tokenHash] : [secretHash, tokenHash, negotiated],
       );
       const first = rows[0];
-      if (!first) return { row: undefined, deviceInstallApp: false };
+      if (!first) return { row: undefined, deviceInstallApp: false, personKey: null };
+      let personKey: string | null = null;
       let isOwner: boolean | undefined;
       if (first.state === 'signed_out') {
         const own = await c.query<{ is_owner: boolean }>('SELECT auth.web_device_is_owner($1) AS is_owner', [secretHash]);
@@ -280,7 +281,13 @@ export function registerWebRoutes(app: FastifyInstance, deps: WebDeps): void {
         const [flag] = await c.query<{ on: boolean }>('SELECT auth.device_install_app($1) AS on', [secretHash]);
         installApp = flag?.on === true;
       }
-      return { row: { ...first, is_owner: isOwner }, deviceInstallApp: installApp };
+      // 1616: whose offline copies and unsent work this is (also with the switch off: what still waits must leave)
+      if (wantsApp && tokenHash && first.state === 'signed_in') {
+        const [who] = await c.query<{ user_id: string; company_id: string }>(
+          'SELECT user_id::text AS user_id, company_id::text AS company_id FROM auth.session_context($1)', [tokenHash]);
+        if (who) personKey = makePersonKey(config.pinPepper, who.company_id, who.user_id);
+      }
+      return { row: { ...first, is_owner: isOwner }, deviceInstallApp: installApp, personKey };
     });
     if (!r) return noDevice();
     // 0193: + needs_setup (a browser made by an access sheet, set-up not done).
@@ -291,6 +298,7 @@ export function registerWebRoutes(app: FastifyInstance, deps: WebDeps): void {
       ...(r.is_owner !== undefined ? { isOwner: r.is_owner } : {}),
     });
     if (tokenHash && r.company_id) reply.header(SESSION_PROOF_HEADER, makeSessionProof(config.pinPepper, tokenHash, r.company_id));
+    if (personKey) reply.header(PERSON_KEY_HEADER, personKey);
     const role = r.welcome_role != null ? WelcomeRole.safeParse(r.welcome_role) : null;
     const pwa: 'on' | 'off' | 'kill' | undefined = wantsApp
       ? (pwaMode === 'kill' ? 'kill' : pwaMode === 'on' && deviceInstallApp ? 'on' : 'off')

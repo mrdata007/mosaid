@@ -9,7 +9,7 @@ export default defineConfig({
   workers: 1,
   use: { baseURL: 'http://localhost:4173', channel: 'chrome', headless: true, viewport: { width: 1280, height: 631 }, deviceScaleFactor: 1.5 },
   projects: [
-    { name: 'desktop', testIgnore: '**/release-top12.spec.ts' },
+    { name: 'desktop', testIgnore: ['**/release-top12.spec.ts', '**/offline.spec.ts'] },
     ...['fr', 'ar'].flatMap((locale) =>
       [{ width: 1280, height: 631 }, { width: 375, height: 812 }].map((viewport) => ({
         name: `release-${locale}-${viewport.width}`,

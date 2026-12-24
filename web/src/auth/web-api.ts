@@ -40,7 +40,9 @@ import { ApiFailure } from '../api/errors';
 import { apiBase, type Answer, type Transport } from '../api/transport';
 
 export const SESSION_PROOF_HEADER = 'x-mosaid-session-proof';
-export type WebSession = z.output<typeof WebSessionAnswerWithWelcome> & { sessionProof: string | null };
+/** 1616: an opaque key of the signed-in person, sent only where Mosaid may work without internet (offline/engine.ts). */
+export const PERSON_KEY_HEADER = 'x-mosaid-person-key';
+export type WebSession = z.output<typeof WebSessionAnswerWithWelcome> & { sessionProof: string | null; personKey: string | null };
 export type FaceTile = z.output<typeof WebFacesAnswer>['faces'][number];
 
 /** 0193: 400 weak_password from POST /v1/web/setup, with the rule the new password broke. */
@@ -109,12 +111,14 @@ export function authApi(t: Transport): AuthApi {
   return {
     session: async () => {
       let sessionProof: string | null = null;
+      let personKey: string | null = null;
       const session = await request(async () => {
         const answer = await t.get('/v1/web/session?welcome=1&app=1');
         sessionProof = answer.headers?.get(SESSION_PROOF_HEADER) ?? null;
+        personKey = answer.headers?.get(PERSON_KEY_HEADER) ?? null;
         return answer;
       }, WebSessionAnswerWithWelcome, false);
-      return { ...session, sessionProof };
+      return { ...session, sessionProof, personKey };
     },
     enrol: (code) => {
       const b = body(WebEnrolBody, { code });

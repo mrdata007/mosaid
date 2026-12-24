@@ -17,6 +17,7 @@ import { useLabel, usePermissions } from '../../shell/context';
 import { dateText, parseQty, qtyInput } from '../../views/form/parse';
 import type { FieldDef, FormDef, Option } from '../../views/form/types';
 import { defineList, type ListViewDef } from '../../views/list/types';
+import { sendOrKeep, type KeepInfo } from '../../offline/slot';
 import type { LabelKey } from '../registry';
 import { StockEvent, stockRefusal } from './events';
 import { itemSource, PICKING_STATE } from './receptions';
@@ -507,7 +508,7 @@ export function validateBatchTransfer(d: BatchTransferDraft): Record<string, 're
  * stock.transfer for backward compatibility; 2+ lines (or a transfer with a note) call
  * stock.transfer_batch atomically in one transaction.
  */
-export async function saveBatchTransfer(client: ApiClient, d: BatchTransferDraft): Promise<string> {
+export async function saveBatchTransfer(client: ApiClient, d: BatchTransferDraft): Promise<string | { kept: true }> {
   const event = moveEvent(d.seed);
   const from = d.from!;
   const to = d.to!;
@@ -521,26 +522,32 @@ export async function saveBatchTransfer(client: ApiClient, d: BatchTransferDraft
     resolved.push({ itemId: l.item!.value, batchId, qtyBase });
   }
   try {
-    const out =
+    const info: KeepInfo = {
+      kind: 'transfer',
+      title: filled[0]!.item!.label,
+      amount: filled.length > 1 ? `+ ${filled.length - 1}` : [qtyInput(String(resolved[0]!.qtyBase)), filled[0]!.unitCode].filter(Boolean).join(' '),
+      path: '/a/inventaire/interne',
+    };
+    const sent =
       resolved.length === 1 && note === null
-        ? await client.callOp(stockTransfer, {
+        ? await sendOrKeep(client, stockTransfer, {
             clientEventId: event.current,
             itemId: resolved[0]!.itemId,
             fromLocationId: from,
             toLocationId: to,
             batchId: resolved[0]!.batchId,
             qtyBase: resolved[0]!.qtyBase,
-          })
-        : await client.callOp(stockTransferBatch, {
+          }, info)
+        : await sendOrKeep(client, stockTransferBatch, {
             clientEventId: event.current,
             fromLocationId: from,
             toLocationId: to,
             lines: resolved,
             note,
-          });
+          }, info);
     events.delete(d.seed);
     forgetPicks(eventId);
-    return out.transferId;
+    return sent.kept ? sent : sent.out.transferId;
   } catch (e) {
     event.afterFailure(stockRefusal(e));
     if (event.current !== eventId) forgetPicks(eventId);

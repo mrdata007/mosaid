@@ -62,7 +62,7 @@ describe('password login on the "no device" screen', () => {
       'POST /v1/web/password/login': [{ status: 200, body: { next: 'prepare' } }, { status: 200, body: { needsPin: true } }],
     });
     await signInWith(user, LOGIN, SHEET);
-    const fields = screen.getAllByRole('textbox');
+    const fields = await screen.findAllByRole('textbox');
     await user.type(fields[0]!, EMAIL);
     await user.type(fields[1]!, EMAIL);
     await user.click(screen.getByRole('button', { name: 'Continuer' }));

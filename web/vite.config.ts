@@ -6,6 +6,7 @@ import { defineConfig, searchForWorkspaceRoot, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { ALL_OPS } from '../contract/src/index.js';
 import { i18nLabels } from './tools/i18n-labels.mjs';
+import { offlineWorker } from './tools/offline-worker.mjs';
 
 // The voice phrase list lives in contract/ (shared with the pack tool); Vite only serves files inside web/
 // unless told otherwise. Allow that one folder, nothing else of the repo.
@@ -90,7 +91,7 @@ export default defineConfig(({ mode }) => ({
     ...CONTRACT_DEFINES,
     ...(mode === 'replica' ? { 'import.meta.env.VITE_REPLICA': JSON.stringify('1') } : {}),
   },
-  plugins: [react(), I18N_LABELS, preloadArchivo()],
+  plugins: [react(), I18N_LABELS, preloadArchivo(), offlineWorker(fileURLToPath(new URL('./src', import.meta.url)))],
   server: { proxy: API_PROXY, fs: { allow: SPEECH_FS_ALLOW } },
   // preview proxies too: npm run e2e:api runs the real API behind it (plain e2e answers /v1 itself).
   preview: { port: 4173, strictPort: true, headers: SECURITY_HEADERS, proxy: API_PROXY },

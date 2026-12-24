@@ -14,6 +14,7 @@ import { Pager } from '../../views/Pager';
 import { parseQty } from '../../views/form/parse';
 import { formatDateValue, formatQty } from '../../views/list/widgets';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
+import { sendOrKeep, type KeepInfo } from '../../offline/slot';
 import { grants } from '../permissions';
 import type { Chantier } from './chantiers';
 import { withSiteEvent } from './events';
@@ -21,7 +22,7 @@ import { canCancelDirect, ck, directRows, modeKey } from './logic';
 import { useWrite } from './panels';
 import { BigButton, Refusal, Row } from './ui';
 
-type Site = Pick<Chantier, 'projectId' | 'siteLocationId' | 'siteMode' | 'archived' | 'projectStatus'>;
+type Site = Pick<Chantier, 'name' | 'projectId' | 'siteLocationId' | 'siteMode' | 'archived' | 'projectStatus'>;
 export type StoreRow = OpOutput<typeof stockOnHand>['rows'][number];
 type DirectRow = OpOutput<typeof stockMoves>['rows'][number];
 
@@ -221,6 +222,18 @@ function CancelDirectDialog({ row, onClose }: { row: DirectRow; onClose: () => v
   );
 }
 
+/** What "to send" says about a use or a count kept on the phone, and the level the person had in front of them. */
+const keepInfo = (kind: 'use' | 'count', site: Site, row: StoreRow, n: number): KeepInfo => ({
+  kind,
+  title: row.batchNumber ? `${row.itemName} · ${row.batchNumber}` : row.itemName,
+  amount: `${formatQty(String(n))} ${row.unitCode}`,
+  place: site.name,
+  path: `/a/chantiers/terrain?p=${site.projectId}&v=stock`,
+  locationId: row.locationId,
+  seen: row.qtyBase,
+  ...(kind === 'count' ? { key: `count:${row.locationId}:${row.itemId}:${row.batchId ?? ''}` } : {}),
+});
+
 /** Utilisé: a quantity out of the store, for the project (site_stock.use, PIN asked by the API client). */
 export function UseDialog({ site, row, onClose }: { site: Site; row: StoreRow; onClose: () => void }) {
   const label = useLabel();
@@ -232,7 +245,7 @@ export function UseDialog({ site, row, onClose }: { site: Site; row: StoreRow; o
   const submit = () => {
     const n = parseQty(qty);
     if (n === null || n <= 0) return setBad(true);
-    void w.run(() => withSiteEvent(eventKey, (clientEventId) => client.callOp(siteStockUse, { clientEventId, projectId: site.projectId, itemId: row.itemId, batchId: row.batchId, qtyBase: n })), onClose);
+    void w.run(() => withSiteEvent(eventKey, (clientEventId) => sendOrKeep(client, siteStockUse, { clientEventId, projectId: site.projectId, itemId: row.itemId, batchId: row.batchId, qtyBase: n }, keepInfo('use', site, row, n))), onClose);
   };
   return (
     <Dialog
@@ -272,8 +285,9 @@ export function CountDialog({ site, row, onClose }: { site: Site; row: StoreRow;
     const n = parseQty(qty);
     if (n === null || n < 0) return setBad(true);
     void w.run(async () => {
-      const out = await withSiteEvent(eventKey, (clientEventId) => client.callOp(siteStockCount, { clientEventId, projectId: site.projectId, itemId: row.itemId, batchId: row.batchId, countedQtyBase: n }));
-      if (out.movementId === null) toast.success(label(ck('store.countSame')));
+      const sent = await withSiteEvent(eventKey, (clientEventId) => sendOrKeep(client, siteStockCount, { clientEventId, projectId: site.projectId, itemId: row.itemId, batchId: row.batchId, countedQtyBase: n }, keepInfo('count', site, row, n)));
+      if (sent.kept) return sent;
+      if (sent.out.movementId === null) toast.success(label(ck('store.countSame')));
     }, onClose);
   };
   return (
