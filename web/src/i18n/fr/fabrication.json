@@ -312,7 +312,7 @@
       "batch_required": "Choisissez le lot dans lequel la matière revient."
     },
     "errors": {
-      "invalid_movement": "Aucun mouvement de stock possible à cet emplacement : l'emplacement est archivé, ou le lot ne correspond pas à l'article."
+      "invalid_movement": "Aucun mouvement de stock possible à cet emplacement : il est archivé, c'est un emplacement de rebut ou de chantier, ou le lot ne correspond pas à l'article."
     },
     "lot": "Lot",
     "lotAuto": "Automatique (le lot qui expire en premier)",

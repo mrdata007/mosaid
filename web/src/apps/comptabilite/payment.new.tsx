@@ -113,7 +113,8 @@ export function NewPaymentDialog({ direction, onClose }: { direction: Direction;
       return fiscal ? { ...a, fiscal } : a;
     });
     setProblem(null);
-    setMismatch(mismatchOf(direction, checked.allocations.some((a) => a.documentId in due.current), checked.allocations.length, plain.length));
+    // a bill paid whole has its answer: its line is not the one the refusal is about
+    setMismatch(mismatchOf(direction, checked.allocations.some((a) => a.documentId in due.current && !isWhole(a)), checked.allocations.length, plain.length));
     void w.run(
       (eventId) => {
         const input = newPaymentInput(direction, partner.id, fields, allocations, eventId);
