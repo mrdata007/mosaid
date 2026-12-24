@@ -36,12 +36,17 @@ const uuid = /^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/i;
 const number = (r: { journal: string; number: number | null; seq: number }) =>
   <bdi dir="ltr">{r.journal} {r.number ?? '#' + r.seq}</bdi>;
 
+/** Text of a cell: a word stays whole (ledger.css), only a reference too long for a column is cut. */
+export const Words = ({ children }: { children: string }) => (
+  <bdi>{children.split(/(\S{21,})/).map((s, i) => (i % 2 ? <span key={i} className="mo-books-long">{s}</span> : s))}</bdi>
+);
+
 type Row = { id: string; cells: ReactNode[]; emphasis?: boolean };
 export function Table({ title, labels, rows, numeric }: { title: string; labels: string[]; rows: Row[]; numeric: number }) {
   const label = useLabel();
   if (!rows.length) return <Empty help={label(key('empty'))} />;
   return (
-    <div className="o-pf-scroll mo-books-grid" role="region" aria-label={title} tabIndex={0}>
+    <div className="o-pf-scroll mo-books-grid" role="region" aria-label={title} tabIndex={0} data-wide={labels.length > 7 || undefined}>
       <table className="o-list" aria-label={title}>
         <thead><tr>{labels.map((s, i) => <th key={s} scope="col" data-money={i >= numeric || undefined}>{label(key(s))}</th>)}</tr></thead>
         <tbody>{rows.map((r) => (
@@ -66,9 +71,9 @@ function Detail({ id, range }: { id: string; range: Range }) {
     id: String(line.lineNo),
     cells: [
       <Link key="link" className="o-link" to={reportUrl('grand-livre-cgnc', range, { account: line.accountCode })}>
-        <bdi>{line.accountCode}{separator}{line.accountName}</bdi>
+        <Words>{line.accountCode + separator + line.accountName}</Words>
       </Link>,
-      <bdi key="label">{line.label ?? e.label}</bdi>, amount(line.debitCentimes), amount(line.creditCentimes),
+      <Words key="label">{line.label ?? e.label}</Words>, amount(line.debitCentimes), amount(line.creditCentimes),
     ],
   }));
   const debit = e.lines.reduce((s, l) => s + BigInt(l.debitCentimes), 0n);
@@ -107,7 +112,7 @@ function Movements({ range, journal, accountId }: PageProps) {
       cells: [
         date(r.entryDate),
         <Link key="link" className="o-link" to={reportUrl('journal-cgnc', range, { entry: id })}>{number(r)}</Link>,
-        <bdi key="label">{r.label ?? '—'}</bdi>,
+        <Words key="label">{r.label ?? '—'}</Words>,
         ...('runningCentimes' in r ? [amount(r.debitCentimes), amount(r.creditCentimes), amount(r.runningCentimes)] : [amount(r.totalCentimes)]),
       ],
     };

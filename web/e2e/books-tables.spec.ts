@@ -1,0 +1,61 @@
+// Books tables: on a phone, a tablet and a small laptop nothing scrolls sideways, every word and number stays whole, and a
+// reference too long for its column goes to the next line instead of being cut (general ledger, deductions of the VAT return).
+import { ledgerAccountLines, ledgerAccounts, ledgerPeriods, ledgerSettings, ledgerVatHistory, ledgerVatReview } from '@erp/contract';
+import { fixture } from '../src/api/transport';
+import { vatTotals } from '../src/apps/comptabilite/ledger/vat';
+import { mockApi } from './mock-api';
+import { expect, test } from './settled';
+
+const id = (n: number) => `00000000-0000-4000-8000-${String(n).padStart(12, '0')}`;
+const LONG = 'REFCMD20261012ABCDEFGHJKLMNPQRSTUV12';
+const settings = {
+  live: true, paused: false, liveAt: '2026-10-01', booksStart: '2026-10-01', fiscalStartMonth: 1, stockPosting: 'monthly', vatRegime: 'encaissement', vatPeriod: 'monthly',
+  instrumentVatDate: 'cleared', vatProrataBp: 10000, advanceVatRateBp: 2000, defaultExemptionKind: 'out_of_scope', cashDeductionMode: 'off', cashDeductionDayLimitCentimes: 0,
+  cashDeductionMonthLimitCentimes: 0, penaltyVatDue: false, expenseVatNeedsSupplier: false, defaultItemNature: 'goods',
+} as const;
+const move = (n: number, label: string) => ({
+  cursor: 'c' + n, entryId: id(100 + n), lineId: id(200 + n), lineNo: 1, entryDate: '2026-10-12', seq: n, journal: 'AC', number: n, label,
+  debitCentimes: '0', creditCentimes: '118525040', runningCentimes: '-1185250400', customerId: null, supplierId: null,
+});
+const deduction = (orderNo: number, more: object) => ({
+  orderNo, status: 'deducted', missing: null, kind: 'bill', invoiceNo: 'F-2026-01', invoiceNoInternal: false, description: 'Fournitures', htCentimes: 12500000, vatCentimes: 2500000,
+  lostCentimes: 0, ttcCentimes: 15000000, supplierIf: '12345678', supplierIce: '001234567000089', supplierName: 'Menuiserie Exemple SARL', vatRateBp: 2000, paymentMode: '4',
+  paymentDate: '2026-10-12', invoiceDate: '2026-10-02', flag: null, ...more,
+});
+
+for (const lang of ['fr', 'ar']) test(`books tables fit with whole words (${lang})`, async ({ page }) => {
+  await page.clock.setFixedTime(new Date('2026-11-19T10:00:00Z'));
+  await mockApi(page, { permissions: ['ledger.view', 'vat.view'], first: [
+    fixture(ledgerSettings, settings), fixture(ledgerPeriods, []), fixture(ledgerVatHistory, []),
+    fixture(ledgerAccounts, [{ id: id(1), code: '44110000', name: 'Fournisseurs', isGroup: false, parentId: null, active: true, fromTemplate: true, technical: false, partnerKind: 'supplier', isNonDeductible: false }] as never),
+    fixture(ledgerAccountLines, ['Facture fournisseur F-2026-0012', 'Approvisionnement Quincaillerie', 'Régularisation de TVA après avoir', LONG].map((x, i) => move(i + 1, x)) as never),
+    fixture(ledgerVatReview, {
+      revision: 'a'.repeat(64), filed: false,
+      deductions: [deduction(1, { flag: 'credit_note', supplierName: 'Approvisionnements Industriels du Nord' }), deduction(2, { invoiceNo: LONG }), deduction(3, { status: 'excluded', missing: 'ICE manquant, IF manquant' })],
+      figures: vatTotals.map((line) => ({ side: 'total', line, vatRateBp: 0, baseCentimes: '0', vatCentimes: '125000000', flag: null })),
+    } as never),
+  ] });
+  for (const url of ['grand-livre-cgnc?from=2026-10-01&to=2026-10-31&account=44110000', 'declaration-tva?asOf=2026-11-01']) {
+    await page.goto(`/a/comptabilite/${url}&lang=${lang}`);
+    await expect(page.locator('.mo-books-grid td').filter({ hasText: LONG })).toBeVisible();
+    for (const width of [375, 700, 768, 1024]) {
+      await page.setViewportSize({ width, height: 844 });
+      const read = () => page.evaluate(() => [...document.querySelectorAll('.mo-books-grid')].flatMap((grid) => {
+        const box = grid.getBoundingClientRect();
+        const bad = grid.scrollWidth > grid.clientWidth ? [`scrolls ${grid.scrollWidth - grid.clientWidth} px`] : [];
+        const texts = document.createTreeWalker(grid.querySelector('tbody')!, NodeFilter.SHOW_TEXT);
+        for (let n = texts.nextNode(); n; n = texts.nextNode())
+          for (const word of n.textContent!.matchAll(/[\p{L}\p{N}]+/gu)) {
+            const range = document.createRange();
+            range.setStart(n, word.index);
+            range.setEnd(n, word.index + word[0].length);
+            const parts = [...range.getClientRects()].filter((r) => r.width > 0);
+            if (word[0].length <= 20 && new Set(parts.map((r) => Math.round(r.top))).size > 1) bad.push(`broken ${word[0]}`);
+            if (parts.some((r) => r.left < box.left - 1 || r.right > box.right + 1)) bad.push(`cut ${word[0]}`);
+          }
+        return bad;
+      }));
+      await expect.poll(read, `${url} at ${width}`).toEqual([]);
+    }
+  }
+});
