@@ -45,13 +45,13 @@ export default [
         body: `<p>Le décompte provisoire des travaux ne vient pas de l’entreprise : l’agent chargé du suivi dresse, chaque fois que nécessaire et au moins une fois par mois, un décompte à partir des attachements. Il est soumis à la signature du maître d’ouvrage et une copie vous parvient dans les dix jours suivant cette signature. Pour un marché à prix unitaires, il applique les prix du bordereau aux quantités réellement exécutées et constatées, avec la <a href="guides/revision-prix-marches-btp-index-bat6.html">révision des prix et son barème d’indexation</a> le cas échéant. Pour un prix global, il suit la décomposition du montant.</p>
 <p><strong>Exemple inventé</strong> : marché de 2 000 000 DH, retenue de garantie de 10 % plafonnée à 7 %, sans avance, révision ni pénalité.</p>
 <table><thead><tr><th>Mois</th><th>Travaux cumulés</th><th>Retenue cumulée</th><th>Acomptes antérieurs</th><th>Acompte du mois</th></tr></thead><tbody><tr><td>1</td><td>400 000</td><td>40 000</td><td>0</td><td>360 000</td></tr><tr><td>2</td><td>1 000 000</td><td>100 000</td><td>360 000</td><td>540 000</td></tr><tr><td>3</td><td>1 600 000</td><td>140 000</td><td>900 000</td><td>560 000</td></tr></tbody></table>
-<p>Au troisième mois, la retenue atteint son plafond de 140 000 DH. Les approvisionnements peuvent aussi donner lieu à acompte, jusqu’aux quatre cinquièmes de leur valeur, lorsque le CPS prévoit leur bordereau et que les conditions du cahier sont remplies.</p>`,
+<p>Au troisième mois, la retenue atteint son plafond de 140 000 DH. Si votre marché prévoit une <a href="articles/avance-marche-public-maroc.html">avance sur marché public</a>, son remboursement s’impute aussi sur les acomptes. Les approvisionnements peuvent aussi donner lieu à acompte, jusqu’aux quatre cinquièmes de leur valeur, lorsque le CPS prévoit leur bordereau et que les conditions du cahier sont remplies.</p>`,
       },
       {
         id: 'paiement', h2: 'Délai de paiement et intérêts moratoires', toc: 'Paiement',
         body: `<p>Selon le décret n° 2-16-344, l’ordonnancement et le paiement doivent intervenir dans les 60 jours suivant la constatation du service fait : 45 jours au plus pour ordonnancer, 15 pour le visa et le règlement. Pour les acomptes d’un marché de travaux, cette constatation est datée de la signature des attachements. Elle doit intervenir dans les 30 jours de leur dépôt ; à défaut, elle est réputée acquise le 31e jour. Les pièces manquantes imputables au titulaire suspendent le délai.</p>
-<p>Un retard imputable à l’administration ouvre droit à des intérêts moratoires sans formalité préalable. La formule est : créance × jours de retard × taux / 365, la créance étant prise toutes taxes comprises, retenue de garantie déduite. Le taux est publié chaque trimestre sur le portail des marchés publics. Avec un taux fictif de 3 %, 360 000 DH payés 30 jours trop tard donneraient environ 888 DH.</p>
-<p>Le CCAG ouvre aussi, sous ses conditions, un droit à l’ajournement au-delà de quatre mois de retard et à la résiliation au-delà de huit mois.</p>`,
+<p>Un retard imputable à l’administration ouvre droit à des <a href="articles/interets-moratoires-delai-paiement-marche-public.html">intérêts moratoires</a> sans formalité préalable. La formule est : créance × jours de retard × taux / 365, la créance étant prise toutes taxes comprises, retenue de garantie déduite. Le taux est publié chaque trimestre sur le portail des marchés publics. Avec un taux fictif de 3 %, 360 000 DH payés 30 jours trop tard donneraient environ 888 DH.</p>
+<p>Le CCAG ouvre aussi, sous ses conditions, un droit à l’<a href="articles/ajournement-resiliation-marche-public-travaux.html">ajournement ou à la résiliation du marché</a> au-delà de quatre mois de retard de paiement, puis à la résiliation au-delà de huit mois.</p>`,
       },
       {
         id: 'definitif', h2: 'Décompte définitif et réserves', toc: 'Décompte définitif',
@@ -133,7 +133,7 @@ export default [
     slug: 'penalites-retard-reception-travaux',
     title: 'Pénalités de retard travaux publics : calcul, plafond 8 %',
     description: 'Pénalités de retard d’un marché public de travaux : 1/1000 du montant par jour calendaire, plafond de 8 %, sauf clause du CPS. Exemple et réceptions.',
-    modified: '2026-12-17',
+    modified: '2026-12-24',
     h1: 'Pénalités de retard d’un marché de travaux : calcul, plafond et réception des travaux',
     lead: 'Sauf clause différente du CPS, la pénalité de retard d’un marché de travaux est de 1/1000 du montant du marché par jour calendaire, plafonnée à 8 % ; elle est déduite d’office des sommes dues. Voici le calcul avec un exemple, puis les réceptions provisoire et définitive qui ferment le chantier.',
     crumb: 'Pénalités et réceptions',
@@ -152,7 +152,7 @@ export default [
         id: 'delai', h2: 'D’abord, bien compter le délai', toc: 'Délai',
         body: `<p>Dans le CCAG-Travaux, le délai d’exécution court à partir de la date fixée par l’ordre de service de commencement. Un délai exprimé en jours se compte en jours de calendrier. S’il finit un jour férié ou chômé, il est prolongé jusqu’à la fin du premier jour ouvrable suivant. Le CPS peut ajouter des délais partiels.</p>
 <p>Des délais supplémentaires sont possibles en cas de force majeure, d’ajournement partiel, d’augmentation de la masse des travaux ou de travaux supplémentaires. Ils se formalisent ; un accord verbal sur le chantier ne protège pas.</p>
-<p>Un ordre de service que vous contestez se retourne signé avec la mention « signé avec réserve », et les réserves s’expliquent par écrit dans les dix jours. Les termes du marché (ordre de service, réception, décompte) sont définis dans notre <a href="guide-marches-publics-maroc.html">guide des marchés publics</a>.</p>`,
+<p>Un <a href="articles/ordre-de-service-marche-public-maroc.html">ordre de service</a> que vous contestez se retourne signé avec la mention « signé avec réserve », et les réserves s’expliquent par écrit dans les dix jours. En cas de blocage prolongé ou de rupture, voir <a href="articles/ajournement-resiliation-marche-public-travaux.html">ajournement et résiliation d’un marché de travaux</a>. Les termes du marché (ordre de service, réception, décompte) sont définis dans notre <a href="guide-marches-publics-maroc.html">guide des marchés publics</a>.</p>`,
       },
       {
         id: 'calcul', h2: 'Calcul de la pénalité de retard', toc: 'Calcul',

@@ -56,7 +56,7 @@ const inputs = {
 };
 type Kind = keyof typeof inputs;
 type Input = z.output<(typeof inputs)[Kind]>;
-type Deps = ExecDeps & { cookies: WebCookies; files: FileStore };
+type Deps = ExecDeps & { cookies: WebCookies; files: FileStore; ipMax: number };
 
 async function header(conn: DbConn, when: Date): Promise<Stamp> {
   // Only the report masthead. All financial data goes through the registered ops.
@@ -257,6 +257,6 @@ export function registerExportRoutes(app: FastifyInstance, deps: Deps) {
     }
   }
   for (const kind of ['list', 'report', 'accountant'] as const) {
-    app.post('/v1/export/' + kind, (req, reply) => send(kind, req, reply));
+    app.post('/v1/export/' + kind, { config: { rateLimit: { max: deps.ipMax, timeWindow: 60_000 } } }, (req, reply) => send(kind, req, reply));
   }
 }

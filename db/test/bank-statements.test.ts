@@ -275,6 +275,33 @@ it('reconciles the brief’s slip, outgoing cheque 4471, bank fee and transfer w
   expect((await statementOf(f, id))[0]!.status).toBe('balanced');
 });
 
+it.each([55, 500])('1617 (#99): a slip of %i cheques is matched to its bank line, every cheque cleared, once', async count => {
+  const f = await fixture();
+  const { customer } = await seedPartners(db, f.company);
+  const checks: string[] = [];
+  await db.asUser(owner(f.company), async q => {
+    for (let i = 1; i <= count; i++) {
+      const [p] = await q<{ id: string }>("SELECT app.record_customer_payment($1,'cheque',$2,'2025-10-30',$3) AS id",
+        [customer, 1000 + i, JSON.stringify({ number: `GR-${i}`, bank_name: 'Banque fictive', drawer_name: 'Client fictif' })]);
+      checks.push(p!.id);
+    }
+  });
+  const total = 1000 * count + (count * (count + 1)) / 2;
+  const slip = await one(f, 'SELECT app.save_bank_deposit($1) AS id', [JSON.stringify({ payment_ids: checks })]);
+  await one(f, "SELECT app.bank_deposit_done_once($1,$2,'2025-10-31') AS id", [randomUUID(), slip]);
+  const id = await stage(f, [['2025-11-01', 'REM FICTIF', String(total), null]], String(12000000 + total));
+  const [line] = await linesOf(f, id);
+  expect(await propose(f, line!.id)).toContainEqual({ target_id: slip, action: 'clear' });
+  const item = { kind: 'deposit', id: slip, amount: String(total), action: 'clear' };
+  await expect(confirm(f, line!.id, [{ ...item, amount: String(total - 1) }])).rejects.toThrow('invalid_amount');
+  const event = randomUUID();
+  await confirm(f, line!.id, [item], event);
+  expect(await confirm(f, line!.id, [item], event)).toBe(line!.id);
+  expect(await call(f, 'SELECT status::text, count(*)::int AS n FROM payments WHERE id=ANY($1::uuid[]) GROUP BY status', [checks])).toEqual([{ status: 'cleared', n: count }]);
+  expect(await db.asAdmin(q => q('SELECT count(*)::int AS n FROM bank_matches WHERE deposit_id=$1', [slip]))).toEqual([{ n: count }]);
+  expect((await statementOf(f, id))[0]!.status).toBe('reconciled');
+}, 120_000);
+
 it('suggests an opposite-side rejection and bounces a cheque on the bank date only after confirmation', async () => {
   const f = await fixture();
   const { customer } = await seedPartners(db, f.company);

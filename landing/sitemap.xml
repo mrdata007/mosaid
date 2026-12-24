@@ -42,7 +42,7 @@
   </url>
   <url>
     <loc>https://mosaid.ma/logiciel-marches-publics-maroc.html</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-24</lastmod>
     <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/ar-safaqat-oumoumia.html"/>
     <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/logiciel-marches-publics-maroc.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/logiciel-marches-publics-maroc.html"/>
@@ -233,6 +233,14 @@
     <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/articles/"/>
   </url>
   <url>
+    <loc>https://mosaid.ma/articles/ajournement-resiliation-marche-public-travaux.html</loc>
+    <lastmod>2026-12-24</lastmod>
+  </url>
+  <url>
+    <loc>https://mosaid.ma/articles/avance-marche-public-maroc.html</loc>
+    <lastmod>2026-12-24</lastmod>
+  </url>
+  <url>
     <loc>https://mosaid.ma/articles/avenant-marche-public-travaux.html</loc>
     <lastmod>2026-12-24</lastmod>
     <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/articles/ar-avenant-marche-public-travaux.html"/>
@@ -299,7 +307,7 @@
   </url>
   <url>
     <loc>https://mosaid.ma/articles/repondre-appel-offres-maroc.html</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-24</lastmod>
     <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/articles/ar-repondre-appel-offres-maroc.html"/>
     <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/articles/repondre-appel-offres-maroc.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/articles/repondre-appel-offres-maroc.html"/>
@@ -348,7 +356,7 @@
   </url>
   <url>
     <loc>https://mosaid.ma/articles/penalites-retard-reception-travaux.html</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-24</lastmod>
     <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/articles/ar-penalites-retard-reception-travaux.html"/>
     <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/articles/penalites-retard-reception-travaux.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/articles/penalites-retard-reception-travaux.html"/>
@@ -442,7 +450,19 @@
     <lastmod>2026-12-05</lastmod>
   </url>
   <url>
+    <loc>https://mosaid.ma/articles/groupement-entreprises-marche-public-maroc.html</loc>
+    <lastmod>2026-12-24</lastmod>
+  </url>
+  <url>
+    <loc>https://mosaid.ma/articles/interets-moratoires-delai-paiement-marche-public.html</loc>
+    <lastmod>2026-12-24</lastmod>
+  </url>
+  <url>
     <loc>https://mosaid.ma/articles/numerotation-factures-maroc.html</loc>
+    <lastmod>2026-12-24</lastmod>
+  </url>
+  <url>
+    <loc>https://mosaid.ma/articles/ordre-de-service-marche-public-maroc.html</loc>
     <lastmod>2026-12-24</lastmod>
   </url>
   <url>
@@ -477,6 +497,10 @@
     <xhtml:link rel="alternate" hreflang="ar" href="https://mosaid.ma/articles/ar-revision-prix-marches-publics-travaux.html"/>
     <xhtml:link rel="alternate" hreflang="fr" href="https://mosaid.ma/articles/revision-prix-marches-publics-travaux.html"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://mosaid.ma/articles/revision-prix-marches-publics-travaux.html"/>
+  </url>
+  <url>
+    <loc>https://mosaid.ma/articles/sous-traitance-marche-public-maroc.html</loc>
+    <lastmod>2026-12-24</lastmod>
   </url>
   <url>
     <loc>https://mosaid.ma/articles/suivi-commandes-fournisseurs.html</loc>
@@ -772,7 +796,7 @@
   </url>
   <url>
     <loc>https://mosaid.ma/modeles/modele-situation-travaux-decompte-btp-excel.html</loc>
-    <lastmod>2026-12-17</lastmod>
+    <lastmod>2026-12-24</lastmod>
   </url>
   <url>
     <loc>https://mosaid.ma/modeles/modele-bordereau-prix-bpde-checklist-marches-publics.html</loc>

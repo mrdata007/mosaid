@@ -369,6 +369,32 @@ describe('FAB-07.2: the office enters a line on the run', () => {
     await expect(add(s, s.as('office'), shopEv, run, s.cat.wood, '5')).rejects.toThrow('invalid_event');
   });
 
+  it('1617 (#155): an archived employee -> not_found, a damaged or site store -> invalid_movement; a line already recorded still replays', async () => {
+    const s = await fresh();
+    await receiveWood(s, s.cat.warehouse, '10', 10000);
+    const run = await newRun(s);
+    const { damaged, site } = await t.asAdmin(async (q) => {
+      const store = async (kind: string, project: string | null) =>
+        (await q<{ id: string }>(`INSERT INTO locations (company_id, name, kind, project_id, site_mode) VALUES ($1, $2::text, $2::text::app.location_kind, $3::uuid, CASE WHEN $3::uuid IS NOT NULL THEN 'suivi' END) RETURNING id::text AS id`, [s.co.companyId, kind, project]))[0]!.id;
+      const known = await q<{ id: string; kind: string }>(`SELECT id::text, kind::text FROM locations WHERE company_id = $1 AND kind = 'damaged'`, [s.co.companyId]);
+      const project = (await q<{ id: string }>(`INSERT INTO projects (company_id, number, year, name, photo_path, created_by) VALUES ($1, 9001, 2026, 'Chantier test', 'test/p.jpg', $2) RETURNING id::text AS id`, [s.co.companyId, s.co.userIds.owner]))[0]!.id;
+      return { damaged: known[0]?.id ?? (await store('damaged', null)), site: await store('site', project) };
+    });
+    for (const place of [damaged, site]) {
+      await expect(add(s, s.as('office'), crypto.randomUUID(), run, s.cat.wood, '1', 'used', place)).rejects.toThrow('invalid_movement');
+    }
+    const ev = crypto.randomUUID();
+    const [line] = await add(s, s.as('office'), ev, run, s.cat.wood, '2');
+    expect(line!.status).toBe('confirmed');
+    await t.asAdmin((q) => q('UPDATE employees SET active = false WHERE id = $1', [s.prod.e1]));
+    for (const direction of ['used', 'returned']) {
+      await expect(add(s, s.as('office'), crypto.randomUUID(), run, s.cat.wood, '1', direction)).rejects.toThrow('not_found');
+    }
+    expect((await add(s, s.as('office'), ev, run, s.cat.wood, '2'))[0]).toEqual(line);
+    expect(await level(s.cat.wood, s.cat.warehouse, null)).toBe('8.000');
+    expect(await t.asAdmin((q) => q('SELECT id FROM material_usages WHERE run_id = $1', [run]))).toHaveLength(1);
+  });
+
   it('a closed run -> run_closed; 0 -> invalid_quantity; a worker -> forbidden_role', async () => {
     const s = await fresh();
     const run = await newRun(s);

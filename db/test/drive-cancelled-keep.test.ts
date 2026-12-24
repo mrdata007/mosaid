@@ -288,5 +288,29 @@ describe('0107 deliberate permanent delete: only a record cancelled from its dra
     const dKept = await doc(c.as('owner'), 'Facture comptabilisée', ['invoice', inv]);
     await expect(del(c.as('owner'), dKept.doc)).rejects.toThrow(/document_linked/);
   });
-});
 
+  it('1617 (#117): a lock holds against the permanent delete; a document in the bin cannot be locked but an old one can be unlocked', async () => {
+    const lock = (d: string, on: boolean) => t.asUser(c.as('owner'), (q) => q('SELECT app.drive_lock_document($1, $2)', [d, on]));
+    const rows = (d: string) => count('SELECT count(*)::int AS n FROM drive_documents WHERE id = $1', [d]);
+    // A document of a cancelled draft is deletable without passing by the bin: the lock must hold here.
+    const inv = await draftInvoice();
+    await run('SELECT app.cancel_draft_invoice($1)', [inv], 'owner');
+    const linked = await doc(c.as('owner'), 'Brouillon verrouillé', ['invoice', inv]);
+    await lock(linked.doc, true);
+    await expect(del(c.as('owner'), linked.doc)).rejects.toThrow(/invalid_transition/);
+    expect(await rows(linked.doc)).toBe(1);
+    await lock(linked.doc, false);
+    await del(c.as('owner'), linked.doc);
+    expect(await rows(linked.doc)).toBe(0);
+
+    const binned = await doc(c.as('owner'), 'En corbeille');
+    await t.asUser(c.as('owner'), (q) => q('SELECT app.drive_trash_document($1)', [binned.doc]));
+    await expect(lock(binned.doc, true)).rejects.toThrow(/invalid_transition/);
+    // Locked in the bin before 1617.
+    await admin('UPDATE drive_documents SET locked = true WHERE id = $1', [binned.doc]);
+    await expect(del(c.as('owner'), binned.doc)).rejects.toThrow(/invalid_transition/);
+    await lock(binned.doc, false);
+    await del(c.as('owner'), binned.doc);
+    expect(await rows(binned.doc)).toBe(0);
+  });
+});
