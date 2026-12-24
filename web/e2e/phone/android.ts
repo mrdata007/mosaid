@@ -35,6 +35,10 @@ export async function androidPhone(out: string): Promise<Phone> {
       const box = page.locator(selector).nth(nth);
       await box.tap();
       await box.fill(value);
+      // put the keyboard away, as a thumb would: it moves the page under the next tap
+      await sleep(700);
+      if (shell('dumpsys input_method').includes('mInputShown=true')) shell('input keyevent 4');
+      await sleep(700);
     },
     shot: async (name) => writeFileSync(`${out}/${name}.png`, adb('exec-out', 'screencap', '-p')),
     cut: async () => {

@@ -13,10 +13,6 @@ on:
 permissions:
   contents: read
 
-concurrency:
-  group: phone-${{ github.ref }}
-  cancel-in-progress: true
-
 jobs:
   android:
     name: Android, Chrome
