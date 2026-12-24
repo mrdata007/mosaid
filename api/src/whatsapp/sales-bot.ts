@@ -363,7 +363,7 @@ export function buildSalesBotMessage(rawText: string): SalesBotOutboundMessage {
     /^(?:نعم|موافق|أجل|اجل|ايوا|أيوا|بالتأكيد)(?:\s+(?:شكرا|شكراً|من\s+فضلك))?$/.test(strippedAr);
 
   const isPackBtpIntent =
-    /\b(?:pack\s+(?:btp|marches?(?:\s+publics?)?|excel|gratuit)|excel\s+(?:btp|marches?)|bpde)\b/.test(norm) ||
+    /\b(?:pack\s+(?:btp|marches?(?:\s+publics?)?|excel)|excel\s+(?:btp|marches?)|bpde)\b/.test(norm) ||
     hasArabicWord(trimmed, ['باك']) ||
     /(?:ملفات|نماذج)\s+(?:الصفقات|البناء|الأوراش|الاوراش)/.test(trimmed);
 

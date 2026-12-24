@@ -152,22 +152,26 @@ describe('1618 auth.self_signups attribution and funnel summary', () => {
     await expect(asAuth((q) => q(`SELECT * FROM auth.funnel_attribution_summary(0)`))).rejects.toThrow(/invalid_input/);
     await expect(asAuth((q) => q(`SELECT * FROM auth.funnel_attribution_summary(400)`))).rejects.toThrow(/invalid_input/);
 
-    // Security check: app_user cannot execute new auth functions.
+    // Security check: SECURITY DEFINER, fixed search_path, app_auth execute only (never app_user or PUBLIC).
     const privs = await t.asAdmin((q) =>
-      q<{ name: string; auth: boolean; usr: boolean }>(`
+      q<{ name: string; secdef: boolean; has_sp: boolean; auth: boolean; usr: boolean; pub: boolean }>(`
         SELECT p.proname AS name,
+               p.prosecdef AS secdef,
+               exists(SELECT 1 FROM unnest(coalesce(p.proconfig, ARRAY[]::text[])) c WHERE c LIKE 'search_path=%') AS has_sp,
                has_function_privilege('app_auth', p.oid, 'EXECUTE') AS auth,
-               has_function_privilege('app_user', p.oid, 'EXECUTE') AS usr
+               has_function_privilege('app_user', p.oid, 'EXECUTE') AS usr,
+               has_function_privilege('public', p.oid, 'EXECUTE') AS pub
           FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
          WHERE n.nspname = 'auth'
-           AND p.proname IN ('submit_guide_lead_offer', 'guide_lead_claim_batch_offers', 'submit_self_signup_attributed', 'funnel_attribution_summary')
+           AND p.proname IN ('submit_guide_lead_offer', 'guide_lead_claim_batch', 'guide_lead_claim_batch_offers', 'submit_self_signup_attributed', 'funnel_attribution_summary')
          ORDER BY 1`),
     );
     expect(privs).toEqual([
-      { name: 'funnel_attribution_summary', auth: true, usr: false },
-      { name: 'guide_lead_claim_batch_offers', auth: true, usr: false },
-      { name: 'submit_guide_lead_offer', auth: true, usr: false },
-      { name: 'submit_self_signup_attributed', auth: true, usr: false },
+      { name: 'funnel_attribution_summary', secdef: true, has_sp: true, auth: true, usr: false, pub: false },
+      { name: 'guide_lead_claim_batch', secdef: true, has_sp: true, auth: true, usr: false, pub: false },
+      { name: 'guide_lead_claim_batch_offers', secdef: true, has_sp: true, auth: true, usr: false, pub: false },
+      { name: 'submit_guide_lead_offer', secdef: true, has_sp: true, auth: true, usr: false, pub: false },
+      { name: 'submit_self_signup_attributed', secdef: true, has_sp: true, auth: true, usr: false, pub: false },
     ]);
   });
 });

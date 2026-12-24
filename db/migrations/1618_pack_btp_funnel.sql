@@ -189,6 +189,19 @@ ALTER FUNCTION auth.guide_lead_claim_batch_offers(integer, integer, text[]) OWNE
 REVOKE ALL ON FUNCTION auth.guide_lead_claim_batch_offers(integer, integer, text[]) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION auth.guide_lead_claim_batch_offers(integer, integer, text[]) TO app_auth;
 
+-- Scope the legacy 2-arg function to 'guide-2027' so an older ops container cannot claim 'pack-btp' rows.
+CREATE OR REPLACE FUNCTION auth.guide_lead_claim_batch(p_limit integer, p_brevo_daily_max integer)
+  RETURNS TABLE (lead_id uuid, email text, first_name text, sector text, language text, source text)
+  LANGUAGE sql VOLATILE SECURITY DEFINER
+  SET search_path = auth, app, public, pg_temp
+  AS $$
+    SELECT lead_id, email, first_name, sector, language, source
+      FROM auth.guide_lead_claim_batch_offers(p_limit, p_brevo_daily_max, ARRAY['guide-2027']::text[])
+  $$;
+ALTER FUNCTION auth.guide_lead_claim_batch(integer, integer) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION auth.guide_lead_claim_batch(integer, integer) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION auth.guide_lead_claim_batch(integer, integer) TO app_auth;
+
 -- ---------------------------------------------------------------------------------------------
 -- 4. First-party attribution on auth.self_signups
 -- ---------------------------------------------------------------------------------------------

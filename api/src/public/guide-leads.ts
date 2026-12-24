@@ -290,6 +290,12 @@ export function registerGuideLeadRoutes(app: FastifyInstance, deps: GuideLeadRou
     const origin = originOf(req);
     if (!origin) return reply.code(403).send({ code: 'bad_origin' });
 
+    const rawOffre = (req.body as { offre?: unknown } | undefined)?.offre;
+    const requestedOffer: GuideOffer = rawOffre === undefined ? 'guide-2027' : (GUIDE_OFFERS as readonly unknown[]).includes(rawOffre) ? (rawOffre as GuideOffer) : 'guide-2027';
+    if ((rawOffre === undefined || (GUIDE_OFFERS as readonly unknown[]).includes(rawOffre)) && !activeOffers.has(requestedOffer)) {
+      return reply.code(404).send({ code: 'not_found' });
+    }
+
     const parsed = GuideLeadSchema.safeParse(req.body ?? {});
     if (!parsed.success) {
       const fields = [...new Set(parsed.error.issues.map((i) => String(i.path[0] ?? '')).filter((f) => f !== '' && f !== 'site_web' && f !== 'js' && f !== 'jeton'))].sort();

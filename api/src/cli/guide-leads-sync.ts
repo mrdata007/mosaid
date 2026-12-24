@@ -151,12 +151,12 @@ export async function runGuideLeadsSync(
   s.capHit = st.calls_today >= opts.brevoDailyMax && st.waiting > 0;
   if (s.capHit) {
     const [a] = await asAuth<{ r: boolean }>(db, 'SELECT auth.guide_brevo_cap_alert_once($1) AS r', [opts.brevoDailyMax]);
-    if (a?.r) s.alerts.push(`Mosaid guide 2027 : plafond du jour atteint (${opts.brevoDailyMax} e-mails Brevo). ${st.waiting} contact(s) attendent demain.`);
+    if (a?.r) s.alerts.push(`Mosaid leads : plafond du jour atteint (${opts.brevoDailyMax} e-mails Brevo). ${st.waiting} contact(s) attendent demain.`);
   }
   if (s.givenUp > 0) {
     const codes = Object.keys(s.errors).sort().join(', ');
     s.alerts.push(
-      `Mosaid guide 2027 : ${s.givenUp} contact(s) abandonné(s) après les essais Brevo (${codes}); ${st.given_up} en tout. Après correction : deploy/mosaid.sh guide-leads-requeue`,
+      `Mosaid leads : ${s.givenUp} contact(s) abandonné(s) après les essais Brevo (${codes}); ${st.given_up} en tout. Après correction : deploy/mosaid.sh guide-leads-requeue`,
     );
   }
   return s;
@@ -167,7 +167,7 @@ async function phoneAlert(url: string | undefined, text: string): Promise<void> 
   const target = url?.trim();
   if (!target) return;
   try {
-    await fetch(target, { method: 'POST', headers: { Title: 'Mosaid guide 2027', Tags: 'warning' }, body: text, signal: AbortSignal.timeout(5_000), redirect: 'error' });
+    await fetch(target, { method: 'POST', headers: { Title: 'Mosaid leads', Tags: 'warning' }, body: text, signal: AbortSignal.timeout(5_000), redirect: 'error' });
   } catch {
     console.error('guide-leads-sync: alert not sent');
   }
