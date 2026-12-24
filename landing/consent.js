@@ -88,7 +88,7 @@
   const PATH = location.pathname;
   const DEMO_DONE = /\/(merci|ar-merci|demande-recue)\.html$/.test(PATH);
   const PACK_OR_GUIDE_DONE = /\/(pack-btp|guide-2027)\/merci\/(index\.html|ar\.html)?$/.test(PATH);
-  const VIEW_CONTENT_PAGE = /\/(pack-btp\/(index\.html|ar\.html)?|logiciel-marches-publics-maroc\.html|tarifs\.html|ar-tarifs\.html)$/.test(PATH);
+  const VIEW_CONTENT_PAGE = /\/(pack-btp\/(index\.html|ar\.html)?|logiciel-marches-publics-maroc\.html|ar-safaqat-oumoumia\.html|tarifs\.html|ar-tarifs\.html)$/.test(PATH);
 
   const oncePerTab = (k) => {
     try {
@@ -133,8 +133,12 @@
     const parts = location.hostname.split('.');
     const domains = ['', location.hostname];
     for (let i = 0; i < parts.length - 1; i++) domains.push('.' + parts.slice(i).join('.'));
-    document.cookie.split(';').map((c) => c.split('=')[0].trim()).filter((n) => /^(_ga|_gid|_gcl|_gac|FPLC|_fbp|_fbc|fr)$/.test(n)).forEach((n) => {
+    document.cookie.split(';').map((c) => c.split('=')[0].trim()).filter((n) => /^(_ga|_gid|_gcl|_gac|FPLC)/.test(n)).forEach((n) => {
       domains.forEach((d) => { document.cookie = n + '=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/' + (d ? '; domain=' + d : ''); });
+    });
+    // Meta Pixel cookies (_fbp, _fbc, fr): exact names, expired both plain and Secure.
+    document.cookie.split(';').map((c) => c.split('=')[0].trim()).filter((n) => /^(_fbp|_fbc|fr)$/.test(n)).forEach((n) => {
+      domains.forEach((d) => { ['', '; Secure'].forEach((sec) => { document.cookie = n + '=; expires=Thu, 01 Jan 1970 00:00:00 GMT; path=/' + (d ? '; domain=' + d : '') + sec; }); });
     });
     // OpenAI pixel: its click-id / consent cookies (oppref, __oppref, __obref, __oaiq_consent) and its localStorage keys.
     document.cookie.split(';').map((c) => c.split('=')[0].trim()).filter((n) => /^(oppref|__oppref|__obref|_?_?oaiq)/.test(n)).forEach((n) => {
