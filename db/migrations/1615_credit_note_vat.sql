@@ -317,7 +317,7 @@ BEGIN
      FROM rates r CROSS JOIN LATERAL (
        SELECT (r.basis->3->>(k.n::int-1))::bigint AS base,(r.basis->4->>(k.n::int-1))::bigint AS vat
          FROM jsonb_array_elements(r.basis->1) WITH ORDINALITY k(rate,n)
-        WHERE k.rate::text::integer=r.r_rate AND (r.basis->2->>(k.n::int-1))::boolean=r.r_assets AND (r.basis->4->>(k.n::int-1))::bigint>=0) b
+        WHERE k.rate::text::integer=r.r_rate AND (r.basis->2->>(k.n::int-1))::boolean=r.r_assets) b
  )
  SELECT c.r_kind,c.r_doc,c.r_pay,c.r_eff,c.r_rate,c.r_assets,c.base,c.vat,c.lost,c.r_prorata,c.r_excluded,c.r_flag,
    c.aid,c.first_end,c.model_base,c.model_vat,c.model_lost,c.bill_basis,c.cash_excess FROM counted c

@@ -397,6 +397,18 @@ describe('the VAT given back comes off the prorata at which it was deducted', ()
   });
 });
 
+it('a bill credited away in small credit notes gives all its VAT back', async () => {
+  const w = await world(db);
+  const id = await w.bill([line(100, 2000), line(1_000, 0)], day(8, 2));
+  await w.pay(id, 1_100, day(8, 10)); // 17 centimes of VAT
+  for (const gross of [33, 33, 34]) await w.bill([line(gross, 2000)], day(9, 5), id); // 6 + 6 + 6
+  const left = Object.values(await w.deducted(id)).reduce((s, [vat]) => s + vat!, 0);
+  expect(Math.abs(left)).toBeLessThanOrEqual(1);
+  await declareAll(w);
+  expect(await w.recoverable()).toBe(0);
+  await expectLedgerClean(db, w.c.as('owner'));
+});
+
 describe('a bill dated before the books', () => {
   it('its payments keep their own shares, no row of the credit note', async () => {
     const w = await world(db, { live: false });
