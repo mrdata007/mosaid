@@ -48,7 +48,7 @@ export default [
       },
       {
         id: 'prix', h2: 'Étape 4 : chiffrer et signer l’offre financière', toc: 'Le prix',
-        body: `<p>L’offre financière réunit l’acte d’engagement et, selon le type de prix, le bordereau des prix avec le détail estimatif, ou le bordereau du prix global avec sa décomposition. Les modèles du dossier ne se modifient pas : un libellé, une unité ou une quantité différente expose à l’écartement. La méthode et un exemple chiffré figurent dans <a href="articles/bordereau-prix-offre-financiere.html">préparer son offre financière</a>.</p>
+        body: `<p>L’offre financière réunit l’acte d’engagement et, selon le type de prix, le bordereau des prix avec le détail estimatif, ou le bordereau du prix global avec sa décomposition. Les modèles du dossier ne se modifient pas : un libellé, une unité ou une quantité différente expose à l’écartement. La méthode et un exemple chiffré figurent dans <a href="articles/bordereau-prix-offre-financiere.html">préparer son offre financière</a>, avec notre <a href="modeles/modele-bordereau-prix-bpde-checklist-marches-publics.html">modèle Excel de BPDE et checklist</a>.</p>
 <p>Lancez la caution dès le début, car la banque a ses propres délais : voir <a href="articles/cautionnement-provisoire.html">le cautionnement provisoire</a>. Le CPS et le règlement de consultation se joignent paraphés et signés, avec la mention « lu et accepté ».</p>`,
       },
       {
@@ -178,7 +178,7 @@ export default [
       },
       {
         id: 'retenue', h2: 'Calcul de la retenue de garantie', toc: 'Calcul',
-        body: `<p>Le calcul de la retenue de garantie d’un marché public au Maroc part des acomptes. À défaut de clause différente, chaque acompte est payé après retenue d’un dixième. La retenue cesse de croître lorsqu’elle atteint 7 % du montant initial, augmenté le cas échéant des avenants. Le CPS peut aussi prévoir un paiement sans retenue.</p>
+        body: `<p>Le calcul de la retenue de garantie d’un marché public au Maroc part des acomptes. À défaut de clause différente, chaque acompte est payé après retenue d’un dixième. La retenue cesse de croître lorsqu’elle atteint 7 % du montant initial, augmenté le cas échéant des <a href="articles/avenant-marche-public-travaux.html">avenants du marché</a>. Le CPS peut aussi prévoir un paiement sans retenue.</p>
 <p><strong>Exemple inventé :</strong> marché de 1 500 000 DH toutes taxes comprises, sans avenant. Le cautionnement définitif est de 45 000 DH et le plafond de retenue de 105 000 DH.</p>
 <table><thead><tr><th>Acompte</th><th>Travaux de la période</th><th>Retenue</th><th>Retenue cumulée</th><th>Net</th></tr></thead><tbody><tr><td>1</td><td>300 000</td><td>30 000</td><td>30 000</td><td>270 000</td></tr><tr><td>2</td><td>500 000</td><td>50 000</td><td>80 000</td><td>450 000</td></tr><tr><td>3</td><td>400 000</td><td>25 000</td><td>105 000</td><td>375 000</td></tr><tr><td>4</td><td>300 000</td><td>0</td><td>105 000</td><td>300 000</td></tr></tbody></table>
 <p>Au troisième acompte, un dixième ferait 40 000 DH, mais seuls 25 000 DH manquent pour atteindre le plafond. L’exemple ignore les avances, la révision des prix et les pénalités, qui modifient un décompte réel. Refaites le calcul avec vos chiffres dans notre <a href="outils/calculateur-retenue-garantie-btp.html">calculateur de retenue de garantie</a> ; la retenue s’inscrit sur chaque <a href="articles/attachements-decomptes-travaux.html">décompte provisoire</a>.</p>`,
@@ -243,7 +243,7 @@ export default [
         body: `<p>Le CPS d’un marché public au Maroc fixe les clauses propres à ce marché. Il doit au moins traiter le mode de passation, les parties, l’objet et le lieu, l’ordre de priorité des pièces, le prix, le délai d’exécution, les conditions de réception, de règlement, d’avances et de résiliation. Il peut déroger au cahier des clauses administratives générales, et doit alors indiquer les articles concernés. Le reste du CCAG s’applique sans être recopié.</p>
 <p>Pour des travaux, plusieurs valeurs du CCAG-Travaux jouent « sauf stipulation différente » : relevez systématiquement ce que votre CPS en fait.</p>
 <table><thead><tr><th>Sujet</th><th>Valeur du CCAG-T à défaut de clause</th><th>Question de lecture</th></tr></thead><tbody><tr><td>Cautionnement définitif</td><td>3 % du montant initial</td><td>Le taux est-il différent ?</td></tr><tr><td>Retenue de garantie</td><td>10 % des acomptes, plafond 7 %</td><td>Est-elle maintenue ?</td></tr><tr><td>Pénalité de retard</td><td>1/1000 du montant par jour, plafond 8 %</td><td>Quel taux, quels délais partiels ?</td></tr><tr><td>Délai de garantie</td><td>12 mois</td><td>Est-il allongé ?</td></tr></tbody></table>
-<p>Regardez aussi la formule de révision des prix, les approvisionnements payables, les garanties particulières, les assurances et la clause de main-d’œuvre locale, dont le taux est fixé par le CPS dans la limite de 20 % de l’effectif requis.</p>`,
+<p>Regardez aussi la <a href="guides/revision-prix-marches-btp-index-bat6.html">formule de révision des prix et le barème d’indexation</a>, les approvisionnements payables, les garanties particulières, les assurances et la clause de main-d’œuvre locale, dont le taux est fixé par le CPS dans la limite de 20 % de l’effectif requis.</p>`,
       },
       {
         id: 'contradictions', h2: 'Traquer les contradictions', toc: 'Contradictions',
@@ -299,7 +299,7 @@ export default [
         body: `<p>Le prix du marché comprend le bénéfice, les droits, impôts et taxes, les frais généraux, les faux frais et plus largement toutes les dépenses induites jusqu’à l’exécution. Bâtissez chaque poste important à partir d’un sous-détail.</p>
 <p><strong>Exemple inventé</strong> pour un mètre carré d’enduit :</p>
 <table><thead><tr><th>Élément</th><th>Montant en DH hors taxes</th></tr></thead><tbody><tr><td>Matériaux, pertes comprises</td><td>28</td></tr><tr><td>Main-d’œuvre chargée</td><td>32</td></tr><tr><td>Matériel et échafaudage</td><td>8</td></tr><tr><td>Coût direct</td><td>68</td></tr><tr><td>Frais de chantier et frais généraux (hypothèse de 15 %)</td><td>10,20</td></tr><tr><td>Marge (hypothèse de 8 % sur le sous-total)</td><td>6,26</td></tr><tr><td>Prix proposé hors taxes</td><td>84,46</td></tr></tbody></table>
-<p>Ajoutez ensuite la taxe sur la valeur ajoutée applicable, comme le modèle le demande. N’oubliez ni le transport, ni les essais, ni le repli du chantier, ni le coût des garanties. Les marchés de travaux sont passés à prix révisables : lisez la formule prévue au lieu de gonfler vos prix à l’aveugle.</p>`,
+<p>Ajoutez ensuite la taxe sur la valeur ajoutée applicable, comme le modèle le demande. N’oubliez ni le transport, ni les essais, ni le repli du chantier, ni le coût des garanties. Les marchés de travaux sont passés à prix révisables : lisez la formule prévue et notre <a href="guides/revision-prix-marches-btp-index-bat6.html">barème d’indexation 2026 (BAT6, TR)</a> au lieu de gonfler vos prix à l’aveugle.</p>`,
       },
       {
         id: 'forme', h2: 'Les contrôles de forme', toc: 'Forme',

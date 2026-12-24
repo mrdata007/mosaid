@@ -10,9 +10,9 @@ const LOI0908 = 'Loi n° 09-08 sur la protection des données à caractère pers
 export default [
   {
     slug: 'attachements-decomptes-travaux',
-    title: 'Attachement des travaux : exemple, modèle et décompte',
+    title: 'Attachement des travaux Maroc : exemple, délais et modèle',
     description: 'L’attachement relève chaque mois les quantités exécutées ; le décompte les valorise et fixe l’acompte. Exemple chiffré, délais CCAG-Travaux, modèle Excel.',
-    modified: '2026-12-17',
+    modified: '2026-12-24',
     h1: 'Attachement des travaux et décompte : exemple, délais et modèle',
     lead: 'L’attachement des travaux est le relevé, au moins mensuel, des quantités exécutées par l’entreprise ; le décompte applique ensuite les prix du bordereau à ces quantités et fixe l’acompte à payer. Voici un exemple, les délais du CCAG-Travaux et un modèle Excel à télécharger.',
     crumb: 'Attachements et décomptes',
@@ -42,7 +42,7 @@ export default [
       },
       {
         id: 'provisoire', h2: 'Le décompte provisoire', toc: 'Décompte provisoire',
-        body: `<p>Le décompte provisoire des travaux ne vient pas de l’entreprise : l’agent chargé du suivi dresse, chaque fois que nécessaire et au moins une fois par mois, un décompte à partir des attachements. Il est soumis à la signature du maître d’ouvrage et une copie vous parvient dans les dix jours suivant cette signature. Pour un marché à prix unitaires, il applique les prix du bordereau aux quantités réellement exécutées et constatées, avec la révision des prix le cas échéant. Pour un prix global, il suit la décomposition du montant.</p>
+        body: `<p>Le décompte provisoire des travaux ne vient pas de l’entreprise : l’agent chargé du suivi dresse, chaque fois que nécessaire et au moins une fois par mois, un décompte à partir des attachements. Il est soumis à la signature du maître d’ouvrage et une copie vous parvient dans les dix jours suivant cette signature. Pour un marché à prix unitaires, il applique les prix du bordereau aux quantités réellement exécutées et constatées, avec la <a href="guides/revision-prix-marches-btp-index-bat6.html">révision des prix et son barème d’indexation</a> le cas échéant. Pour un prix global, il suit la décomposition du montant.</p>
 <p><strong>Exemple inventé</strong> : marché de 2 000 000 DH, retenue de garantie de 10 % plafonnée à 7 %, sans avance, révision ni pénalité.</p>
 <table><thead><tr><th>Mois</th><th>Travaux cumulés</th><th>Retenue cumulée</th><th>Acomptes antérieurs</th><th>Acompte du mois</th></tr></thead><tbody><tr><td>1</td><td>400 000</td><td>40 000</td><td>0</td><td>360 000</td></tr><tr><td>2</td><td>1 000 000</td><td>100 000</td><td>360 000</td><td>540 000</td></tr><tr><td>3</td><td>1 600 000</td><td>140 000</td><td>900 000</td><td>560 000</td></tr></tbody></table>
 <p>Au troisième mois, la retenue atteint son plafond de 140 000 DH. Les approvisionnements peuvent aussi donner lieu à acompte, jusqu’aux quatre cinquièmes de leur valeur, lorsque le CPS prévoit leur bordereau et que les conditions du cahier sont remplies.</p>`,
@@ -60,7 +60,7 @@ export default [
       },
       {
         id: 'routine', h2: 'La routine de fin de mois', toc: 'Routine',
-        body: `<p>Fixez un jour : métrés, photos, rapprochement avec le bordereau, remise, accusé de réception, puis suivi de la signature et du paiement. Mosaid, formule Marchés, réunit dans le contrat les conditions, ordres de service, avenants, attachements et réceptions, avec le dossier du marché et sa marge. Vérifiez les montants avec le CPS et le CCAG. Voir le <a href="logiciel-marches-publics-maroc.html">logiciel marchés publics</a> et notre article sur <a href="articles/caution-definitive-retenue-garantie.html">la retenue de garantie</a>.</p>`,
+        body: `<p>Fixez un jour : métrés, photos, rapprochement avec le bordereau, remise, accusé de réception, puis suivi de la signature et du paiement. Mosaid, formule Marchés, réunit dans le contrat les conditions, ordres de service, <a href="articles/avenant-marche-public-travaux.html">avenants</a>, attachements et réceptions, avec le dossier du marché et sa marge. Vérifiez les montants avec le CPS et le CCAG. Voir le <a href="logiciel-marches-publics-maroc.html">logiciel marchés publics</a> et notre article sur <a href="articles/caution-definitive-retenue-garantie.html">la retenue de garantie</a>.</p>`,
       },
     ],
     faq: [

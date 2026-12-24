@@ -2,7 +2,8 @@ export default [
   {
     slug: 'numerotation-factures-maroc',
     title: 'Numérotation des factures au Maroc : règles et erreurs',
-    description: 'Comment numéroter vos factures au Maroc sans trou ni doublon : séquence chronologique, préfixes annuels, avoirs et gestion des annulations.',
+    description: 'Comment numéroter vos factures au Maroc sans trou ni doublon (CGI art. 145) : séquence chronologique, préfixes annuels, avoirs et gestion des annulations.',
+    modified: '2026-12-24',
     h1: 'Numérotation des factures au Maroc : règles, chronologie et erreurs à éviter',
     lead: 'Une numérotation propre protège votre entreprise en cas de contrôle fiscal et simplifie le rapprochement avec vos clients. Voici les règles pratiques à appliquer dès le premier jour de l’exercice.',
     crumb: 'Numérotation des factures',
@@ -34,7 +35,7 @@ export default [
       },
       {
         id: 'annulation', h2: '4. Comment annuler une facture déjà numérotée', toc: 'Annulation',
-        body: `<p>Une règle d’or en comptabilité marocaine : on ne supprime jamais une facture validée. Pour annuler une facture déjà numérotée (erreur de client, changement de prix, commande annulée après émission), la seule procédure propre consiste à émettre une <a href="articles/facture-avoir-retour-client.html">facture d’avoir</a> du même montant, en mentionnant clairement la référence et la date de la facture initiale.</p>
+        body: `<p>Une règle d’or en comptabilité marocaine : on ne supprime jamais une facture validée. Pour annuler une facture déjà numérotée (erreur de client, changement de prix, commande annulée après émission), la seule procédure propre consiste à émettre une <a href="articles/facture-avoir-retour-client.html">facture d’avoir</a> (voir aussi notre <a href="modeles/modele-facture-avoir-excel.html">modèle Excel de facture d’avoir gratuit</a>) du même montant, en mentionnant clairement la référence et la date de la facture initiale.</p>
 <p>Les deux documents restent archivés ensemble. Le solde du client revient à zéro, la TVA collectée est ajustée sur la période concernée selon les règles confirmées avec votre comptable, et la piste d’audit reste parfaitement intacte.</p>`,
       },
       {

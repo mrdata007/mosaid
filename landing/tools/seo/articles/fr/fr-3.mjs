@@ -63,7 +63,7 @@ export default [
       },
       {
         id: 'mosaid', h2: 'Préremplir au lieu de retaper', toc: 'Mosaid',
-        body: `<p>Dans Mosaid, l’ICE, l’identifiant fiscal, le registre du commerce et la patente que vous renseignez sont imprimés sur vos factures, et les numéros se suivent sans trou. Faites valider votre modèle par votre comptable. Voir la <a href="comptabilite-facturation-maroc.html">page facturation</a>.</p>`,
+        body: `<p>Dans Mosaid, l’ICE, l’identifiant fiscal, le registre du commerce et la patente que vous renseignez sont imprimés sur vos factures, et les numéros se suivent sans trou. Pour une facture réglée en espèces, contrôlez aussi le <a href="outils/calculateur-droit-de-timbre-maroc.html">droit de timbre de 0,25 %</a>. Faites valider votre modèle par votre comptable. Voir la <a href="comptabilite-facturation-maroc.html">page facturation</a>.</p>`,
       },
     ],
     faq: [
@@ -118,7 +118,7 @@ export default [
       {
         id: 'exclusions', h2: 'Ce qui peut faire perdre la déduction', toc: 'Exclusions',
         body: `<ul><li>un achat non utilisé pour les besoins de l’exploitation ;</li><li>des exclusions prévues par la loi, par exemple les véhicules de transport de personnes hors cas admis, ou les frais de mission et de réception ;</li><li>une facture qui n’est pas conforme ;</li><li>un paiement non traçable : selon l’article 106-II, la TVA n’est pas déductible sur les achats, travaux ou services dont le montant dépasse 5 000 DH par jour et par fournisseur, dans la limite de 50 000 DH par mois et par fournisseur, lorsque le règlement n’est pas justifié par chèque barré non endossable, effet de commerce, moyen magnétique de paiement, virement bancaire, procédé électronique ou compensation documentée. À partir du 1er janvier 2027, la loi de finances 2027 ajoute le dépôt bancaire à cette liste. Les achats d’animaux vivants et de produits agricoles non transformés font exception. Faites confirmer par votre comptable la lecture de ces deux plafonds pour vos achats en espèces.</li></ul>
-<p>Le code prévoit aussi des retenues à la source de TVA dans certaines situations, notamment lorsque des attestations de régularité fiscale ne sont pas présentées, et pour des prestations de services. Demandez à votre comptable si vous devez retenir, ou si vous risquez de l’être.</p>`,
+<p>Le code prévoit aussi des retenues à la source de TVA dans certaines situations, notamment lorsque des attestations de régularité fiscale ne sont pas présentées, et pour des prestations de services. En cas d’encaissement en espèces, pensez également au <a href="outils/calculateur-droit-de-timbre-maroc.html">droit de timbre de 0,25 %</a>. Demandez à votre comptable si vous devez retenir, ou si vous risquez de l’être.</p>`,
       },
       {
         id: 'controle', h2: 'La liste de contrôle du mois', toc: 'Contrôle',
@@ -204,9 +204,9 @@ export default [
   },
   {
     slug: 'delais-paiement-relance-impayes',
-    title: 'Délais de paiement Maroc (loi 69-21) : 60 jours et relance',
-    description: 'Loi 69-21 : 60 jours sans accord, 120 jours maximum par accord, amende au taux BAM puis 0,85 % par mois, déclaration trimestrielle, relance.',
-    modified: '2026-12-17',
+    title: 'Loi 69-21 délais de paiement Maroc : 60 j, amende, relance',
+    description: 'Loi 69-21 sur les délais de paiement au Maroc : 60 ou 120 jours, amende taux BAM + 0,85 %/mois, déclaration SIMPL et calendrier de relance impayé.',
+    modified: '2026-12-24',
     h1: 'Délais de paiement au Maroc (loi 69-21) et relance des impayés',
     lead: 'Entre entreprises, la loi 69-21 fixe 60 jours à compter de la facture quand rien n’est convenu, et 120 jours au plus par accord ; le dépassement coûte une amende au débiteur. Voici la règle, la déclaration et un calendrier de relance pour être payé à temps.',
     crumb: 'Délais et impayés',
@@ -243,7 +243,7 @@ export default [
       {
         id: 'relance', h2: 'Un calendrier de relance', toc: 'Relance',
         body: `<table><thead><tr><th>Moment (exemple)</th><th>Action</th><th>Trace</th></tr></thead><tbody><tr><td>7 jours avant</td><td>Confirmer la réception et la date de règlement</td><td>Nom du contact</td></tr><tr><td>Jour 3 de retard</td><td>Appel courtois, puis courriel avec le relevé</td><td>Réponse notée</td></tr><tr><td>Jour 15</td><td>Courrier ferme, pièces jointes, date limite</td><td>Preuve d’envoi</td></tr><tr><td>Jour 30</td><td>Dirigeant à dirigeant, livraisons nouvelles à décider</td><td>Engagement écrit</td></tr><tr><td>Ensuite</td><td>Mise en demeure et avis d’un avocat</td><td>Dossier complet</td></tr></tbody></table>
-<p>La relance d’un impayé client reste factuelle : numéro, date, montant restant, échéance, moyen de régler. Exemple : « Sauf erreur de notre part, la facture FA-0231 de 18 400 DH, échue le 5 octobre, reste due. Merci de nous indiquer la date du virement avant vendredi. »</p>`,
+<p>La relance d’un impayé client reste factuelle : numéro, date, montant restant, échéance, moyen de régler. Exemple : « Sauf erreur de notre part, la facture FA-0231 de 18 400 DH, échue le 5 octobre, reste due. Merci de nous indiquer la date du virement avant vendredi. » Téléchargez nos trois niveaux prêts à adapter dans le <a href="modeles/modele-lettre-relance-impaye.html">modèle Word de lettre de relance pour facture impayée</a>.</p>`,
       },
       {
         id: 'recouvrer', h2: 'Quand la relance ne suffit plus', toc: 'Recouvrer',
@@ -251,7 +251,7 @@ export default [
       },
       {
         id: 'mosaid', h2: 'Voir les retards à temps', toc: 'Mosaid',
-        body: `<p>Mosaid suit les règlements, la balance par ancienneté et le relevé par client, et liste pour votre comptable les factures fournisseurs qui dépassent le délai. Il n’envoie pas de relances automatiques et ne produit pas la déclaration. Voir la <a href="comptabilite-facturation-maroc.html">facturation et les règlements</a>.</p>`,
+        body: `<p>Mosaid suit les règlements, la balance par ancienneté et le relevé par client, prépare vos relances d’impayés (avec envoi automatique par e-mail en option dans les paramètres) et liste pour votre comptable les factures fournisseurs qui dépassent le délai. Il ne dépose pas la déclaration SIMPL. Voir la <a href="comptabilite-facturation-maroc.html">facturation et les règlements</a> et notre <a href="guides/gestion-lcn-cheques-maroc-incidents-bam.html">guide chèque et LCN en cas de rejet</a>.</p>`,
       },
     ],
     faq: [
@@ -286,7 +286,7 @@ export default [
         body: `<p>La LCN désigne la lettre de change normalisée au Maroc, le format que traitent les banques. Pour remplir une lettre de change au Maroc ou la contrôler, partez de l’article 159 du code de commerce :</p>
 <ol><li>la dénomination « lettre de change » dans le texte du titre ;</li><li>l’ordre pur et simple de payer une somme déterminée ;</li><li>le nom du tiré ;</li><li>l’échéance ;</li><li>le lieu de paiement ;</li><li>le nom du bénéficiaire ;</li><li>la date et le lieu de création ;</li><li>le nom et la signature du tireur.</li></ol>
 <p>Le code prévoit quelques rattrapages, par exemple une lettre sans échéance est payable à vue. Hors de ces cas, un titre incomplet ne vaut pas lettre de change. Pour un chèque, contrôlez la dénomination, la somme, le tiré, le lieu de paiement, la date et le lieu de création et la signature, sur une formule délivrée par la banque.</p>
-<p>Que faire quand un chèque ou une LCN est rejeté ? Notre <a href="guides/gestion-lcn-cheques-maroc-incidents-bam.html">guide chèque et LCN : règles, rejet et recours</a> détaille les démarches. Pour tenir les échéances, partez du <a href="modeles/modele-echeancier-cheques-lcn-excel.html">modèle Excel d’échéancier chèques et LCN</a>.</p>`,
+<p>Que faire quand un chèque ou une LCN est rejeté ? Notre <a href="guides/gestion-lcn-cheques-maroc-incidents-bam.html">guide chèque et LCN : règles, rejet et recours</a> détaille les démarches. Pour tenir les échéances, partez du <a href="modeles/modele-echeancier-cheques-lcn-excel.html">modèle Excel d’échéancier chèques et LCN</a> et du <a href="modeles/modele-bordereau-remise-cheques-excel.html">modèle de bordereau de remise de chèques</a>.</p>`,
       },
       {
         id: 'dates', h2: 'Les dates à ne pas dépasser', toc: 'Délais',
