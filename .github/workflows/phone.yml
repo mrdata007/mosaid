@@ -1,0 +1,85 @@
+# Work without internet (docs/offline.md) tried on whole phones: Android with Chrome (airplane mode, app killed, phone
+# restarted) and iPhone with Safari (app killed). Slow, so it is not part of CI: it runs by hand (Actions > Phone trial >
+# Run workflow) and when the trial itself changes. Screenshots are kept 14 days with each run.
+name: Phone trial
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'web/e2e/phone/**'
+      - '.github/workflows/phone.yml'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: phone-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  android:
+    name: Android, Chrome
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    env:
+      IMAGE: system-images;android-35;google_apis;x86_64
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '24' }
+      - name: Build the app
+        run: (for p in contract knowledge db api web; do (cd $p && npm ci); done) && cd web && npx vite build
+      - name: Start the phone
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+          T="$ANDROID_HOME/cmdline-tools/latest/bin"
+          (yes || true) | "$T/sdkmanager" --licenses > /dev/null
+          "$T/sdkmanager" --install emulator platform-tools "$IMAGE" > /dev/null
+          echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
+          export ANDROID_AVD_HOME="$HOME/.android/avd" && mkdir -p "$ANDROID_AVD_HOME"
+          echo no | "$T/avdmanager" create avd -n phone -k "$IMAGE" -d pixel_7
+          nohup "$ANDROID_HOME/emulator/emulator" -avd phone -no-window -no-audio -no-boot-anim -no-snapshot -gpu swiftshader_indirect -memory 4096 > emulator.log 2>&1 &
+          timeout 400 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell 'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done'
+          sleep 20
+      - name: The trial
+        working-directory: web
+        run: node e2e/phone/trial.mts android
+      - if: failure()
+        run: tail -40 emulator.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: phone-android, path: web/test-results/phone-android, retention-days: 14 }
+
+  iphone:
+    name: iPhone, Safari
+    runs-on: macos-latest
+    timeout-minutes: 50
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '24' }
+      - name: Build the app
+        run: (for p in contract knowledge db api web; do (cd $p && npm ci); done) && cd web && npx vite build
+      - name: Start the phone
+        run: |
+          ID=$(xcrun simctl list devices available -j | python3 -c "
+          import json, sys
+          d = json.load(sys.stdin)['devices']
+          runs = sorted((k for k in d if '.iOS-' in k and d[k]), key=lambda k: [int(x) for x in k.split('iOS-')[1].split('-')])
+          print([x['udid'] for x in d[runs[-1]] if x['name'].startswith('iPhone')][0])")
+          echo "IPHONE_UDID=$ID" >> "$GITHUB_ENV"
+          xcrun simctl boot "$ID" && xcrun simctl bootstatus "$ID" -b
+          npm install --prefix "$RUNNER_TEMP/appium" appium@3 > /dev/null
+          "$RUNNER_TEMP/appium/node_modules/.bin/appium" driver install xcuitest > /dev/null
+          nohup "$RUNNER_TEMP/appium/node_modules/.bin/appium" --log-level warn > appium.log 2>&1 &
+          sleep 10
+      - name: The trial
+        working-directory: web
+        run: node e2e/phone/trial.mts iphone
+      - if: failure()
+        run: tail -60 appium.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with: { name: phone-iphone, path: web/test-results/phone-iphone, retention-days: 14 }
