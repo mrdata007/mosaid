@@ -158,7 +158,7 @@ export function enrichBuy(pages) {
     return {
       ...page,
       title: x.title ?? page.title, description: x.description ?? page.description, h1: x.h1 ?? page.h1,
-      modified: '2026-12-17', sections, faq: [...page.faq, ...x.faq],
+      modified: page.modified && page.modified > '2026-12-17' ? page.modified : '2026-12-17', sections, faq: [...page.faq, ...x.faq],
     };
   });
   for (const file of Object.keys(BUY)) if (!seen.has(file)) throw new Error(`fr-buy: page ${file} not found`);

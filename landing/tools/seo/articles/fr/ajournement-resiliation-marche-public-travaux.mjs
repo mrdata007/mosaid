@@ -1,5 +1,5 @@
 // Article: Ajournement et résiliation d'un marché public de travaux (CCAG-Travaux).
-const CCAGT = 'CCAG-Travaux, décret n° 2-14-394 du 13 mai 2016 (articles 48, 69, 70 et 79) — Trésorerie Générale du Royaume — https://www.tgr.gov.ma/wps/wcm/connect/48e2b53e-6fa9-4ee9-a6ae-bbde89b37b6f/2-14-394ccag.pdf?MOD=AJPERES — consulté le 2026-12-24';
+const CCAGT = 'CCAG-Travaux, décret n° 2-14-394 du 13 mai 2016 (articles 48, 67, 69, 70 et 79) — Trésorerie Générale du Royaume — https://www.tgr.gov.ma/wps/wcm/connect/48e2b53e-6fa9-4ee9-a6ae-bbde89b37b6f/2-14-394ccag.pdf?MOD=AJPERES — consulté le 2026-12-24';
 const DECRET = 'Décret n° 2-22-431 du 8 mars 2023 relatif aux marchés publics (article 170) — Trésorerie Générale du Royaume — https://www.tgr.gov.ma/wps/wcm/connect/1f3081fc-2d01-41de-8339-9a2c7de0480f/DECRET+2-22-431+FR.pdf?MOD=AJPERES — consulté le 2026-12-24';
 
 export default [
@@ -34,8 +34,8 @@ export default [
         toc: 'Mise en demeure (15 j)',
         body: `<p>À l’inverse, lorsque l’entrepreneur ne respecte pas les clauses du marché, accumule un retard critique ou refuse d’exécuter un ordre de service, l’article 79 organise la procédure disciplinaire : le maître d’ouvrage notifie une <strong>mise en demeure de marché public</strong> par ordre de service. Sauf cas d’urgence dûment motivé, le délai accordé à l’entreprise pour redresser la situation ne peut pas être inférieur à quinze jours.</p>
 <p>Si l’entreprise ne s’exécute pas à l’issue de ce délai, l’autorité compétente peut prononcer des mesures coercitives du CCAG-Travaux lourdes :</p>
-<table><thead><tr><th>Mesure coercitive (art. 79)</th><th>Conséquence pour l’entreprise</th></tr></thead><tbody><tr><td>Résiliation simple</td><td>Fin anticipée du marché sans indemnité pour le titulaire</td></tr><tr><td>Résiliation aux torts avec confiscation</td><td>Perte du <a href="articles/caution-definitive-retenue-garantie.html">cautionnement définitif</a> (et le cas échéant de la retenue)</td></tr><tr><td>Nouveau marché aux frais et risques</td><td>Les surcoûts payés au nouvel entrepreneur restent à la charge du titulaire défaillant</td></tr><tr><td>Exécution en régie aux frais et risques</td><td>Le maître d’ouvrage fait achever tout ou partie des travaux aux frais de l’entreprise</td></tr></tbody></table>
-<p>Rappel : lorsque le plafond des <a href="articles/penalites-retard-reception-travaux.html">pénalités de retard (8 %)</a> est atteint, l’autorité compétente peut aussi engager la résiliation du marché.</p>`,
+<table><thead><tr><th>Mesure coercitive (art. 79)</th><th>Conséquence pour l’entreprise</th></tr></thead><tbody><tr><td>Résiliation pure et simple</td><td>Fin anticipée du marché sans indemnité pour le titulaire</td></tr><tr><td>Résiliation aux torts avec confiscation</td><td>Perte du <a href="articles/caution-definitive-retenue-garantie.html">cautionnement définitif</a> (et le cas échéant de la retenue de garantie)</td></tr><tr><td>Nouveau marché aux frais et risques</td><td>Les surcoûts payés au nouvel entrepreneur restent à la charge du titulaire défaillant</td></tr></tbody></table>
+<p>Vérifiez toujours l’article 79 du CCAG-Travaux et votre CPS pour l’ensemble des mesures applicables. Rappel : lorsque le plafond des <a href="articles/penalites-retard-reception-travaux.html">pénalités de retard (8 %)</a> est atteint, l’autorité compétente peut aussi engager la résiliation du marché.</p>`,
       },
       {
         id: 'cas-resiliation',

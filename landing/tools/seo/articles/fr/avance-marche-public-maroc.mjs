@@ -1,5 +1,5 @@
 // Article: Avance sur marché public au Maroc (décret n° 2-14-272).
-const AVANCE = 'Décret n° 2-14-272 du 14 mai 2014 relatif aux avances en matière de marchés publics, Bulletin officiel n° 6257 du 19 mai 2014 (articles 2 à 8, texte à vérifier dans sa version consolidée)';
+const AVANCE = 'Décret n° 2-14-272 du 14 mai 2014 relatif aux avances en matière de marchés publics, Bulletin officiel n° 6262 du 5 juin 2014 (édition de traduction officielle ; édition arabe BO n° 6257 du 19 mai 2014, articles 2 à 8 — à vérifier dans sa version consolidée)';
 const DECRET = 'Décret n° 2-22-431 du 8 mars 2023 relatif aux marchés publics (article 170) — Trésorerie Générale du Royaume — https://www.tgr.gov.ma/wps/wcm/connect/1f3081fc-2d01-41de-8339-9a2c7de0480f/DECRET+2-22-431+FR.pdf?MOD=AJPERES — consulté le 2026-12-24';
 const CCAGT = 'CCAG-Travaux, décret n° 2-14-394 du 13 mai 2016 (articles 62 et 64) — Trésorerie Générale du Royaume — https://www.tgr.gov.ma/wps/wcm/connect/48e2b53e-6fa9-4ee9-a6ae-bbde89b37b6f/2-14-394ccag.pdf?MOD=AJPERES — consulté le 2026-12-24';
 

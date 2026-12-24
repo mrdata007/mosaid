@@ -1,6 +1,6 @@
 // Article: Intérêts moratoires et délai de paiement des marchés publics au Maroc (décret n° 2-16-344).
 const DELAIS = 'Décret n° 2-16-344 du 22 juillet 2016 fixant les délais de paiement et les intérêts moratoires relatifs aux commandes publiques (modifié par le décret n° 2-19-184) — Trésorerie Générale du Royaume — https://www.tgr.gov.ma/wps/wcm/connect/364cb0e2-3c51-493e-be4c-284a982e1763/2-16-344+interets+moratoires.pdf?MOD=AJPERES — consulté le 2026-12-24';
-const CCAGT = 'CCAG-Travaux, décret n° 2-14-394 du 13 mai 2016 (article 61) — Trésorerie Générale du Royaume — https://www.tgr.gov.ma/wps/wcm/connect/48e2b53e-6fa9-4ee9-a6ae-bbde89b37b6f/2-14-394ccag.pdf?MOD=AJPERES — consulté le 2026-12-24';
+const CCAGT = 'CCAG-Travaux, décret n° 2-14-394 du 13 mai 2016 (articles 61, 62 et 67) — Trésorerie Générale du Royaume — https://www.tgr.gov.ma/wps/wcm/connect/48e2b53e-6fa9-4ee9-a6ae-bbde89b37b6f/2-14-394ccag.pdf?MOD=AJPERES — consulté le 2026-12-24';
 
 export default [
   {
@@ -45,7 +45,7 @@ export default [
 <p>Le calcul des intérêts moratoires d’un marché public suit la formule :</p>
 <p><strong>Intérêts moratoires = Créance TTC nette × Nombre de jours de retard × Taux annuel / 365</strong></p>
 <ul><li><strong>Créance TTC nette :</strong> montant TTC dû au titre de l’acompte ou du solde, retenue de garantie et précomptes d’<a href="articles/avance-marche-public-maroc.html">avance</a> déduits ;</li><li><strong>Nombre de jours de retard :</strong> jours calendaires écoulés entre le lendemain de l’expiration du délai de 60 jours et la date du paiement effectif ;</li><li><strong>Taux annuel :</strong> taux publié trimestriellement sur le portail des marchés publics (marchespublics.gov.ma), vérifié pour la période concernée.</li></ul>
-<p><strong>Exemple pédagogique (chiffres et taux fictifs) :</strong> acompte net TTC de <strong>480 000 DH</strong>, service fait constaté le 1er avril 2026 (échéance des 60 jours au 31 mai), virement reçu le 20 juillet 2026 soit <strong>50 jours de retard</strong>, avec un taux trimestriel supposé à 3,20 % :</p>
+<p><strong>Exemple pédagogique (chiffres et taux fictifs) :</strong> acompte net TTC de <strong>480 000 DH</strong>, service fait constaté le 1er février 2026 (échéance des 60 jours au jeudi 2 avril 2026), virement reçu le vendredi 22 mai 2026 soit <strong>50 jours de retard</strong> au cours du même trimestre, avec un taux trimestriel supposé à 3,20 % :</p>
 <p>480 000 × 50 × 0,032 / 365 = <strong>2 104,11 DH</strong> (à vérifier avec le taux officiel publié pour le trimestre concerné et le décompte du comptable public).</p>`,
       },
       {

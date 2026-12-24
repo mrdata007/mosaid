@@ -1,5 +1,5 @@
 // Article: Ordre de service (OS) dans un marché public au Maroc (CCAG-Travaux).
-const CCAGT = 'CCAG-Travaux, décret n° 2-14-394 du 13 mai 2016 (articles 11, 40, 48 et 55) — Trésorerie Générale du Royaume — https://www.tgr.gov.ma/wps/wcm/connect/48e2b53e-6fa9-4ee9-a6ae-bbde89b37b6f/2-14-394ccag.pdf?MOD=AJPERES — consulté le 2026-12-24';
+const CCAGT = 'CCAG-Travaux, décret n° 2-14-394 du 13 mai 2016 (articles 8, 11, 40, 48, 55 et 79) — Trésorerie Générale du Royaume — https://www.tgr.gov.ma/wps/wcm/connect/48e2b53e-6fa9-4ee9-a6ae-bbde89b37b6f/2-14-394ccag.pdf?MOD=AJPERES — consulté le 2026-12-24';
 const DECRET = 'Décret n° 2-22-431 du 8 mars 2023 relatif aux marchés publics (article 170) — Trésorerie Générale du Royaume — https://www.tgr.gov.ma/wps/wcm/connect/1f3081fc-2d01-41de-8339-9a2c7de0480f/DECRET+2-22-431+FR.pdf?MOD=AJPERES — consulté le 2026-12-24';
 
 export default [
@@ -49,7 +49,7 @@ export default [
         h2: '4. Exemple chiffré : impact d’un arrêt et d’une reprise sur le délai',
         toc: 'Exemple de délai',
         body: `<p>Prenons un chantier fictif (chiffres inventés) assorti d’un délai d’exécution de <strong>180 jours calendaires</strong>, sans clause dérogatoire dans le CPS :</p>
-<table><thead><tr><th>Date</th><th>Pièce notifiée</th><th>Effet sur le compteur de délai</th></tr></thead><tbody><tr><td>1er mars 2026</td><td>OS n° 1 : commencement des travaux</td><td>Jour 1 du délai ; fin initiale prévue après 180 jours calendaires</td></tr><tr><td>15 mai 2026</td><td>OS n° 2 : ordre de service arrêt (réseau enterré à déplacer)</td><td>75 jours consommés ; il reste 105 jours au contrat</td></tr><tr><td>1er juillet 2026</td><td>OS n° 3 : ordre de service reprise</td><td>Le compteur repart pour les 105 jours restants</td></tr></tbody></table>
+<table><thead><tr><th>Date</th><th>Pièce notifiée</th><th>Effet sur le compteur de délai</th></tr></thead><tbody><tr><td>1er mars 2026</td><td>OS n° 1 : commencement des travaux</td><td>Jour 1 du délai ; fin initiale prévue après 180 jours calendaires</td></tr><tr><td>15 mai 2026</td><td>OS n° 2 : ordre de service d’arrêt (réseau enterré à déplacer)</td><td>75 jours consommés ; il reste 105 jours au contrat</td></tr><tr><td>1er juillet 2026</td><td>OS n° 3 : ordre de service de reprise</td><td>Le compteur repart pour les 105 jours restants</td></tr></tbody></table>
 <p>Sans l’OS n° 2 écrit, les 47 jours d’attente auraient été comptés comme retard imputable à l’entreprise, exposant le marché à des <a href="articles/penalites-retard-reception-travaux.html">pénalités de retard de 1/1000 par jour</a>. Un ordre de service d’arrêt et de reprise bien archivé protège directement votre marge et votre décompte.</p>`,
       },
       {
