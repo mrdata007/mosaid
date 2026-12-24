@@ -108,10 +108,23 @@ describe('admin without costs.view through the 9 voice tools', () => {
     return out;
   }
   const LEAK = /9[\s  .]?876|987654|9876,54|7[\s  .]?654|765432|7654,32|3333|33,33|coût|marge/i;
+  // The answers print ids, and a random UUID can hold 3333 or 7654: only whole UUIDs are left out of the check.
+  const leaks = (text: string) => LEAK.test(text.replace(/(?<![0-9a-f])[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}(?![0-9a-f])/gi, ''));
+
+  it('the check itself: digits inside a UUID are no leak, a figure beside one still is', () => {
+    const id = '33337654-9876-4333-8333-987654765432';
+    expect(LEAK.test(id)).toBe(true);
+    expect(leaks(`Chaise (id : ${id})`)).toBe(false);
+    for (const figure of ['9876,54', '9 876,54', '33,33', '7654,32', '765432', 'coût']) {
+      expect(leaks(`Chaise (id : ${id}) ${figure}`), figure).toBe(true);
+      expect(leaks(`${figure} (id : ${id})`), figure).toBe(true);
+    }
+    expect(leaks('33337654-9876-4333-8333')).toBe(true); // not a whole UUID
+  });
 
   it('owner (control): no cost, margin or stock value either (R2-T17: nobody gets them by voice)', async () => {
     const out = await runAll(ownerWeb);
-    for (const o of out) expect([o.call, LEAK.test(o.text)]).toEqual([o.call, false]);
+    for (const o of out) expect([o.call, leaks(o.text)]).toEqual([o.call, false]);
     // normal data is still served; marges_devis is no longer a valid argument (refused), nothing else may fail
     expect(out.find((o) => o.call.startsWith('caisses'))!.err).toBe(false);
     for (const o of out.filter((x) => x.err)) expect(o.call).toMatch(/marges_devis/);
@@ -120,7 +133,7 @@ describe('admin without costs.view through the 9 voice tools', () => {
   it('admin: no cost, margin or stock value in any of the 9 tools', async () => {
     {
       const out = await runAll(adminWeb);
-      for (const o of out) expect([o.call, LEAK.test(o.text)]).toEqual([o.call, false]);
+      for (const o of out) expect([o.call, leaks(o.text)]).toEqual([o.call, false]);
       // and the admin is still served normal data
       expect(out.find((o) => o.call.startsWith('caisses'))!.err).toBe(false);
       // the only refusals allowed are the permission ones: no rate limit or other failure may hide a leak
