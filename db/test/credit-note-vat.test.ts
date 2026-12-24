@@ -349,6 +349,18 @@ it('random bills, payments, cash and credit notes: every settled bill is bill le
   expect(negative).toBeGreaterThan(5);
 }, 600_000);
 
+it('without a credit note nothing of the rule is used: evidence, entries, rows of the return', async () => {
+  const w = await world(db);
+  const doc = await w.bill([line(900_000, 2000), line(300_000, 1000)], day(8, 1));
+  const first = await w.pay(doc, 700_000, day(8, 5), { cash: true });
+  await w.release(first);
+  await w.pay(doc, 500_000, day(9, 5));
+  await w.pay(doc, 700_000, day(10, 5), { cash: true });
+  expect(await w.admin("SELECT id FROM payment_allocations WHERE company_id=$1 AND (fiscal_evidence::text LIKE '%credit_rule%' OR fiscal_evidence::text LIKE '%\"back\"%')", [w.company])).toEqual([]);
+  expect(await w.admin("SELECT id FROM ledger_source_events WHERE company_id=$1 AND source_event LIKE '%:credit'", [w.company])).toEqual([]);
+  expect(await w.admin("SELECT r_doc FROM app._ledger_vat_ded_state($1,'2100-01-01') WHERE r_kind='bill' AND r_pay IS NULL", [w.company])).toEqual([]);
+});
+
 it('settlements recorded before 1615 are replayed as they were calculated', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'credit-note-vat-'));
   let t: TestDb | undefined;
