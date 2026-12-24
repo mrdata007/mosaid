@@ -108,6 +108,7 @@ ${table(
 const DECOMPTE = {
   ...base,
   file: 'modeles/modele-situation-travaux-decompte-btp-excel.html',
+  modified: '2026-12-24',
   crumb: 'Décompte provisoire BTP',
   title: 'Modèle décompte provisoire BTP Excel (Maroc) | Mosaid',
   description: 'Modèle Excel de décompte provisoire BTP : cumul HT, TVA, retenue de garantie 10 % plafonnée à 7 % (CCAG-T), acompte à payer. Exemple en DH.',
@@ -147,7 +148,7 @@ ${table(
       h2: 'Remplir le décompte sans erreur de cumul',
       toc: 'Mode d’emploi',
       body: `<ol><li>En haut, saisissez le montant initial du marché TTC (avenants compris), le taux de TVA, le taux de retenue par acompte et le plafond prévus par votre CPS.</li><li>Pour chaque poste, reportez la quantité cumulée du dernier attachement accepté.</li><li>Saisissez en montant la révision des prix cumulée (calculez-la avec nos <a href="guides/revision-prix-marches-btp-index-bat6.html">index de révision des prix 2026 et le calculateur</a>) et les pénalités éventuelles.</li><li>Saisissez la somme des acomptes déjà payés : le classeur donne l’acompte du décompte.</li></ol>
-<p>Pour simuler plusieurs décomptes successifs en ligne, essayez aussi notre <a href="outils/calculateur-retenue-garantie-btp.html">calculateur de retenue de garantie 7 % BTP</a>. Le modèle ne calcule ni l’avance ni son remboursement : ajoutez une ligne si votre marché en prévoit une.</p>`,
+<p>Pour simuler plusieurs décomptes successifs en ligne, essayez aussi notre <a href="outils/calculateur-retenue-garantie-btp.html">calculateur de retenue de garantie 7 % BTP</a>. Le modèle ne calcule ni l’<a href="articles/avance-marche-public-maroc.html">avance sur marché public</a> ni son remboursement : ajoutez une ligne si votre marché en prévoit une.</p>`,
     },
     {
       id: 'regles',

@@ -11,7 +11,7 @@ export default [
     slug: 'repondre-appel-offres-maroc',
     title: 'Répondre à un appel d’offres au Maroc : étapes et pièces',
     description: 'Répondre à un appel d’offres public au Maroc en 6 étapes : décision, dossier, pièces administratives et techniques, offre financière, caution, dépôt.',
-    modified: '2026-12-17',
+    modified: '2026-12-24',
     h1: 'Comment répondre à un appel d’offres au Maroc, étape par étape',
     lead: 'Pour répondre à un appel d’offres au Maroc, téléchargez le dossier sur le portail des marchés publics, réunissez les pièces administratives et techniques, chiffrez le bordereau, faites établir la caution provisoire si elle est exigée, puis déposez le pli signé électroniquement avant l’heure limite. Voici chaque étape dans l’ordre.',
     crumb: 'Répondre à un appel d’offres',
@@ -42,9 +42,9 @@ export default [
       {
         id: 'pieces', h2: 'Étape 3 : réunir le dossier administratif et technique', toc: 'Les pièces',
         body: `<p>Au moment de l’offre, le dossier administratif comprend en principe la preuve des pouvoirs du signataire, la déclaration sur l’honneur, le cautionnement provisoire quand il est demandé et, pour un groupement, sa convention. Pour des prestations courantes, le dossier technique d’un appel d’offres au Maroc tient en une note sur les moyens humains et techniques et sur les prestations déjà réalisées, avec le plan de charge si le règlement le prévoit. Les prestations non courantes demandent en plus des attestations de référence. Lorsqu’un système de qualification et de classification s’applique, le certificat correspondant remplace une partie de ces pièces.</p>
-<p>Vous vous demandez comment répondre à un appel d’offres BTP ? Commencez par la qualification exigée. Les autres conditions de participation se vérifient aussi avant tout : capacités requises, situation fiscale régulière, affiliation et déclarations à la CNSS à jour, activité en rapport avec l’objet. La sous-traitance annoncée ne doit pas dépasser la moitié du marché ni porter sur son lot principal.</p>
+<p>Vous vous demandez comment répondre à un appel d’offres BTP ? Commencez par la qualification exigée. Les autres conditions de participation se vérifient aussi avant tout : capacités requises, situation fiscale régulière, affiliation et déclarations à la CNSS à jour, activité en rapport avec l’objet. La <a href="articles/sous-traitance-marche-public-maroc.html">sous-traitance en marché public</a> annoncée ne doit pas dépasser la moitié du marché ni porter sur son lot principal.</p>
 <h3>Comment répondre à un appel d’offres en groupement</h3>
-<p>Le groupement est conjoint, chaque membre exécutant une partie distincte, ou solidaire. La convention désigne un mandataire et répartit les rôles. Pour des travaux soumis à qualification, chaque membre doit détenir son certificat.</p>`,
+<p>Le <a href="articles/groupement-entreprises-marche-public-maroc.html">groupement d’entreprises</a> est conjoint, chaque membre exécutant une partie distincte, ou solidaire. La convention désigne un mandataire et répartit les rôles. Pour des travaux soumis à qualification, chaque membre doit détenir son certificat.</p>`,
       },
       {
         id: 'prix', h2: 'Étape 4 : chiffrer et signer l’offre financière', toc: 'Le prix',

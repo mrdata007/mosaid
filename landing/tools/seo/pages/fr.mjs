@@ -60,7 +60,7 @@ export default enrichBuy(enrichMoney([
     ],
   },
   {
-    file: 'logiciel-marches-publics-maroc.html', signupFormule: 'marches', lang: 'fr', updated, crumb: 'Logiciel marchés publics',
+    file: 'logiciel-marches-publics-maroc.html', signupFormule: 'marches', lang: 'fr', updated, modified: '2026-12-24', crumb: 'Logiciel marchés publics',
     alternates: { ar: 'ar-safaqat-oumoumia.html' },
     title: 'Logiciel marchés publics au Maroc pour soumissionnaires | Mosaid',
     description: 'Logiciel de gestion des marchés publics au Maroc : suivi des appels d’offres, pièces, cautions, bordereau des prix, attachements et décomptes.',
@@ -89,8 +89,8 @@ export default enrichBuy(enrichMoney([
       },
       {
         id: 'execution', h2: 'Exécution : ordres de service, attachements et décomptes', toc: 'Exécution',
-        body: `<p>Après l’attribution, le contrat réunit les délais, les ordres de service, les <a href="articles/avenant-marche-public-travaux.html">avenants de marché public</a>, les réceptions et les attachements. Le décompte provisoire d’un marché public se prépare à partir des quantités constatées, puis conduit à la facture.</p>
-<ul><li>retenue de garantie, avance et pénalités de retard sont calculées à partir des conditions que vous saisissez ;</li><li>la révision des prix se saisit en montant : Mosaid n’applique pas de formule d’index (pour préparer ce montant, voir nos <a href="guides/revision-prix-marches-btp-index-bat6.html">index de révision des prix et calculateur</a>) ;</li><li>pour les marchés publics, le suivi du délai de paiement donne une estimation des intérêts moratoires ;</li><li>la marge se lit par marché, à partir des dépenses enregistrées.</li></ul>
+        body: `<p>Après l’attribution, le contrat réunit les délais, les <a href="articles/ordre-de-service-marche-public-maroc.html">ordres de service</a>, les <a href="articles/avenant-marche-public-travaux.html">avenants de marché public</a>, les réceptions et les attachements. Le décompte provisoire d’un marché public se prépare à partir des quantités constatées, puis conduit à la facture.</p>
+<ul><li>retenue de garantie, <a href="articles/avance-marche-public-maroc.html">avance</a> et pénalités de retard sont calculées à partir des conditions que vous saisissez ;</li><li>la révision des prix se saisit en montant : Mosaid n’applique pas de formule d’index (pour préparer ce montant, voir nos <a href="guides/revision-prix-marches-btp-index-bat6.html">index de révision des prix et calculateur</a>) ;</li><li>pour les marchés publics, le suivi du délai de paiement donne une estimation des <a href="articles/interets-moratoires-delai-paiement-marche-public.html">intérêts moratoires</a> ;</li><li>la marge se lit par marché, à partir des dépenses enregistrées.</li></ul>
 <p>Vérifiez toujours ces montants avec le CPS et le CCAG applicable à votre marché.</p>`,
       },
       {
@@ -121,7 +121,7 @@ export default enrichBuy(enrichMoney([
       },
       {
         id: 'repondre', h2: 'Comment répondre à un appel d’offres au Maroc', toc: 'Répondre',
-        body: `<ol><li>Lire l’avis d’appel d’offres et retirer le dossier ;</li><li>vérifier les conditions de participation, par exemple la qualification et classification des entreprises du BTP au Maroc lorsqu’elles sont exigées ;</li><li>réunir le dossier administratif d’un marché public au Maroc et le dossier technique demandés ;</li><li>constituer le cautionnement provisoire s’il est prévu ;</li><li>chiffrer l’offre financière avec le bordereau des prix ;</li><li>déposer avant la date limite, selon les modalités du dossier, y compris la soumission électronique de marché public au Maroc.</li></ol>`,
+        body: `<ol><li>Lire l’avis d’appel d’offres et retirer le dossier ;</li><li>vérifier les conditions de participation, par exemple la qualification et classification des entreprises du BTP au Maroc lorsqu’elles sont exigées, ou préparer un <a href="articles/groupement-entreprises-marche-public-maroc.html">groupement d’entreprises</a> ou une <a href="articles/sous-traitance-marche-public-maroc.html">sous-traitance</a> dans les limites du décret ;</li><li>réunir le dossier administratif d’un marché public au Maroc et le dossier technique demandés ;</li><li>constituer le cautionnement provisoire s’il est prévu ;</li><li>chiffrer l’offre financière avec le bordereau des prix ;</li><li>déposer avant la date limite, selon les modalités du dossier, y compris la soumission électronique de marché public au Maroc.</li></ol>`,
       },
       {
         id: 'avant', h2: 'Avant la remise de l’offre', toc: 'Avant l’offre',
@@ -137,7 +137,7 @@ export default enrichBuy(enrichMoney([
         id: 'apres', h2: 'Après l’attribution', toc: 'Après l’attribution',
         terms: [
           ['caution-definitive', 'Cautionnement définitif', 'Le cautionnement définitif d’un marché public au Maroc est la garantie constituée par le titulaire pour assurer la bonne exécution. Elle est libérée dans les conditions prévues par les textes et le CPS. Taux et calcul : <a href="articles/caution-definitive-retenue-garantie.html">caution définitive et retenue de garantie</a>.'],
-          ['ordre-service', 'Ordre de service de marché public : définition', 'Décision écrite du maître d’ouvrage adressée au titulaire, par exemple pour commencer, arrêter ou reprendre les travaux.'],
+          ['ordre-service', 'Ordre de service de marché public : définition', 'Décision écrite du maître d’ouvrage adressée au titulaire, par exemple pour commencer, arrêter ou reprendre les travaux. Types, délais et réserves : <a href="articles/ordre-de-service-marche-public-maroc.html">ordre de service (OS) en marché public</a>.'],
           ['attachement', 'Attachement de travaux : définition', 'Constat écrit des quantités réellement exécutées. L’attachement de travaux au Maroc sert de base au décompte. Exemple et modèle : <a href="articles/attachements-decomptes-travaux.html">attachement des travaux et décompte</a>.'],
           ['retenue', 'Retenue de garantie', 'La retenue de garantie de travaux en marché public est une somme prélevée sur les paiements pour couvrir la réparation des défauts. Elle peut être remplacée par une caution lorsque les textes le permettent.'],
           ['revision', 'Révision des prix au Maroc', 'Ajustement du montant selon la formule et les index prévus par le marché, lorsque les prix sont révisables. Les valeurs des index du mois et un calculateur sont sur notre page <a href="guides/revision-prix-marches-btp-index-bat6.html">barème d’indexation et index de révision des prix 2026</a>. En cas de travaux supplémentaires, voir <a href="articles/avenant-marche-public-travaux.html">avenant de marché public au Maroc</a>.'],
@@ -146,8 +146,8 @@ export default enrichBuy(enrichMoney([
       {
         id: 'paiement', h2: 'Paiement et réception', toc: 'Paiement et réception',
         terms: [
-          ['decompte', 'Décompte provisoire et décompte définitif', 'Les décomptes provisoires établissent les acomptes au fil de l’exécution. Le décompte définitif arrête le montant total résultant de l’exécution ; lorsqu’il y a des décomptes partiels définitifs, le décompte général définitif les récapitule. On cherche souvent ce solde sous les noms de décompte final d’un marché public ou de décompte général d’un marché public.'],
-          ['reception', 'Réception provisoire et définitive d’un marché public', 'La réception provisoire constate l’achèvement des travaux et ouvre le délai de garantie. La réception définitive intervient à la fin de ce délai. Voir <a href="articles/penalites-retard-reception-travaux.html">pénalités de retard et réception des travaux</a>.'],
+          ['decompte', 'Décompte provisoire et décompte définitif', 'Les décomptes provisoires établissent les acomptes au fil de l’exécution, avec le remboursement de l’<a href="articles/avance-marche-public-maroc.html">avance sur marché public</a> le cas échéant. Le décompte définitif arrête le montant total résultant de l’exécution ; lorsqu’il y a des décomptes partiels définitifs, le décompte général définitif les récapitule. On cherche souvent ce solde sous les noms de décompte final d’un marché public ou de décompte général d’un marché public. En cas de retard de paiement, voir <a href="articles/interets-moratoires-delai-paiement-marche-public.html">délai de paiement et intérêts moratoires</a>.'],
+          ['reception', 'Réception provisoire et définitive d’un marché public', 'La réception provisoire constate l’achèvement des travaux et ouvre le délai de garantie. La réception définitive intervient à la fin de ce délai. Voir <a href="articles/penalites-retard-reception-travaux.html">pénalités de retard et réception des travaux</a>, et en cas d’interruption ou de rupture : <a href="articles/ajournement-resiliation-marche-public-travaux.html">ajournement et résiliation d’un marché de travaux</a>.'],
           ['bon-commande', 'Bon de commande de marché public au Maroc', 'Procédure simplifiée pour des achats de faible montant, dans la limite fixée par la réglementation. Voir le détail : <a href="articles/bon-de-commande-public.html">bon de commande public au Maroc : seuil et procédure</a>.'],
         ],
       },
