@@ -1,24 +1,29 @@
 -- 1618 Follow-up of the VAT and payment releases, and the timed clean-up of the bin (REVIEW STOP: money; permanent deletion).
 --
--- 1. app.purge_drive: a locked document is never erased by the timed clean-up (same rule as drive_delete_permanently, 1617).
+-- 1. app.purge_drive: a locked document of the bin is not erased by the timed clean-up (same rule as drive_delete_permanently,
+--    1617). Identity documents keep the periods they have, locked or not.
 -- 2. app._ledger_vat_ded_state: the payments that settle a bill deduct exactly its VAT and its base, per rate, in whatever
 --    order they were typed. The centime of rounding goes on the last payment. What was declared stays as declared.
 -- 3. Notes « à recalculer »: on a customer's payment only when what he withheld would change (the VAT of a sale comes from the
 --    invoice), and taken away when the settlement they speak of is undone or is right again.
 -- 4. A customer's withholding beyond what the invoice still allows after a credit note can be recorded as it was paid,
---    with its certificate; app.invoice_withheld_excess says how much is in excess.
+--    with its certificate, up to the rate on the VAT of the invoice; app.invoice_withheld_excess says how much is in excess.
+--    app._ledger_vat_sales: an invoice never counts more VAT collected than it has left after its credit notes; the
+--    withheld amount stays whole on its own line. Declared returns stay as they are: a difference comes in the next one.
 -- 5. Supplier cash paid under a documented exception does not count towards the cash limit in the finance alerts and letter.
 --
 -- Patched in place, from: purge_drive 0101, _ledger_vat_ded_state and _cgi_replay 1615, _cgi_check_later_cash,
 -- tg_cgi_check_allocation, tg_cgi_release_day and tg_cgi_check_cash 0328/1613/1614, tg_cgi_allocation 1615,
--- _ledger_vat_cash_over 0314, finance._run_alert_rules 0709. Restated: _cgi_result_changed 1615.
+-- _ledger_vat_cash_over 0314, _ledger_vat_sales 1601, finance._run_alert_rules 0709. Restated: _cgi_result_changed 1615.
 -- Guarded on 0332 as in 1613 to 1616, and on 0324 and 0331, for the upgrade tests that apply the later migrations first.
 DO $patch$
 DECLARE body text; old text:=$o$       WHERE NOT app._drive_doc_keep(d.company_id, d.linked_type, d.linked_id)$o$;
 BEGIN
   SELECT pg_get_functiondef('app.purge_drive(boolean,timestamptz)'::regprocedure) INTO body;
   IF (length(body)-length(replace(body,old,'')))/length(old)<>1 THEN RAISE EXCEPTION '1618: purge_drive is not the version expected'; END IF;
-  EXECUTE replace(body,old,old||E'\n'||$n$         AND NOT d.locked  -- 1618$n$);
+  EXECUTE replace(body,old,old||E'\n'||$n$         -- 1618: a lock keeps a document of the bin; the identity document of a worker or of a proposal follows its own period.
+         AND NOT (d.locked AND x.reason = 'bin' AND NOT EXISTS (SELECT 1 FROM public.worker_proposals w WHERE w.company_id = d.company_id AND w.id_document_id = d.id)
+                  AND NOT EXISTS (SELECT 1 FROM public.employees e WHERE e.company_id = d.company_id AND e.id_document_id = d.id))$n$);
 END $patch$;
 
 DO $migration$
@@ -104,35 +109,14 @@ BEGIN
  )
 $o$,
      $n$        WHERE k.rate::text::integer=r.r_rate AND (r.basis->2->>(k.n::int-1))::boolean=r.r_assets) b
- ), sums AS (
-   -- 1618: the other bills. Each payment keeps the shares of the moment it was typed: in another order than their dates,
-   -- their rounding does not always add up to the bill. The last payment takes the centimes.
-   SELECT c.r_doc,c.r_rate,c.r_assets,sum(c.base)::bigint AS base,sum(c.vat)::bigint AS vat,(array_agg(c.bill_basis))[1] AS basis
-     FROM counted c WHERE c.r_kind='bill' AND NOT EXISTS (SELECT 1 FROM credited d WHERE d.doc=c.r_doc)
-    GROUP BY 1,2,3 HAVING count(*)>1
  ), whole AS (
-   SELECT q.r_doc,sum(coalesce((a.fiscal_evidence->>'gross')::bigint,a.amount_centimes))>=max(q.total) AS settled,
-     2*sum(coalesce(jsonb_array_length(a.fiscal_evidence->'lines'),1)) AS most
-     FROM (SELECT DISTINCT c.r_doc,c.aid,c.frozen,(c.bill_basis->>0)::bigint AS total FROM counted c
-            WHERE c.r_kind='bill' AND c.r_doc IN (SELECT s.r_doc FROM sums s)) q
-     JOIN public.payment_allocations a ON (a.company_id,a.id)=(p_company,q.aid)
-    GROUP BY 1 HAVING bool_or(q.frozen IS NOT NULL AND a.fiscal_evidence IS NOT NULL)
- ), evened AS (
-   SELECT DISTINCT ON (c.r_doc,c.r_rate,c.r_assets) c.aid,c.r_rate,c.r_assets,x.base,x.vat
-     FROM sums s JOIN whole w ON w.r_doc=s.r_doc
-     CROSS JOIN LATERAL (
-       SELECT app._cgi_credit_cap(s.base,(s.basis->3->>(k.n::int-1))::bigint,w.settled)-s.base AS base,
-              app._cgi_credit_cap(s.vat,(s.basis->4->>(k.n::int-1))::bigint,w.settled)-s.vat AS vat
-         FROM jsonb_array_elements(s.basis->1) WITH ORDINALITY k(rate,n)
-        WHERE k.rate::text::integer=s.r_rate AND (s.basis->2->>(k.n::int-1))::boolean=s.r_assets) x
-     JOIN counted c ON c.r_kind='bill' AND (c.r_doc,c.r_rate,c.r_assets)=(s.r_doc,s.r_rate,s.r_assets)
-     JOIN public.payments p ON (p.company_id,p.id)=(p_company,c.r_pay)
-    -- More than rounding is something else: left as it is.
-    WHERE (x.base,x.vat)<>(0,0) AND abs(x.base)<=w.most AND abs(x.vat)<=w.most
-      AND c.vat-c.lost+x.vat>=0 AND c.base+x.base>=0
-      AND EXISTS (SELECT 1 FROM public.ledger_source_events v WHERE v.company_id=p_company AND v.source_type='supplier_invoice'
-                   AND v.source_id=s.r_doc AND v.source_event='confirm' AND v.entry_id IS NOT NULL)
-    ORDER BY c.r_doc,c.r_rate,c.r_assets,c.r_eff DESC,p.paid_on DESC,p.number DESC,c.aid DESC
+   -- 1618: the bills without a credit note. Each payment keeps the shares of the moment it was typed: in another order than
+   -- their dates, their rounding does not always add up to the bill. The last payment takes the centimes. One pass, no join of
+   -- one list with another; the evidence is read again only where the sums differ from the bill.
+   SELECT c.*,(sum(c.base) OVER k)::bigint AS all_base,(sum(c.vat) OVER k)::bigint AS all_vat,count(*) OVER k AS parts,
+     row_number() OVER (k ORDER BY c.r_eff DESC,c.aid DESC) AS place,array_agg(c.aid) OVER d AS aids,
+     c.r_kind='bill' AND c.r_doc NOT IN (SELECT d.doc FROM credited d) AS plain
+     FROM counted c WINDOW d AS (PARTITION BY c.r_kind,c.r_doc),k AS (PARTITION BY c.r_kind,c.r_doc,c.r_rate,c.r_assets)
  )
 $n$),
     ('app._ledger_vat_ded_state(uuid,date,timestamptz,uuid[])',1,
@@ -141,7 +125,51 @@ $n$),
 $o$,
      $n$ SELECT c.r_kind,c.r_doc,c.r_pay,c.r_eff,c.r_rate,c.r_assets,c.base+coalesce(e.base,0),c.vat+coalesce(e.vat,0),c.lost,c.r_prorata,c.r_excluded,c.r_flag,
    c.aid,c.first_end,c.model_base,c.model_vat,c.model_lost,c.bill_basis,c.cash_excess
-   FROM counted c LEFT JOIN evened e ON (e.aid,e.r_rate,e.r_assets)=(c.aid,c.r_rate,c.r_assets)
+   FROM whole c LEFT JOIN LATERAL (
+     SELECT x.base,x.vat FROM (
+       SELECT (c.bill_basis->3->>(k.n::int-1))::bigint AS base,(c.bill_basis->4->>(k.n::int-1))::bigint AS vat
+         FROM jsonb_array_elements(c.bill_basis->1) WITH ORDINALITY k(rate,n)
+        WHERE c.plain AND c.place=1 AND c.parts>1
+          AND k.rate::text::integer=c.r_rate AND (c.bill_basis->2->>(k.n::int-1))::boolean=c.r_assets) b
+     CROSS JOIN LATERAL (
+       SELECT sum(coalesce(f.gross,a.amount_centimes))>=(c.bill_basis->>0)::bigint AS settled,2*sum(coalesce(jsonb_array_length(f.lines),1)) AS most,
+         bool_or(a.fiscal_evidence IS NOT NULL AND NOT coalesce(f.preserve_filed_split,false)) AS own
+         FROM public.payment_allocations a LEFT JOIN LATERAL jsonb_to_record(a.fiscal_evidence) f(gross bigint,lines jsonb,preserve_filed_split boolean) ON true
+        WHERE a.company_id=p_company AND a.id=ANY(c.aids)) z
+     CROSS JOIN LATERAL (SELECT app._cgi_credit_cap(c.all_base,b.base,z.settled)-c.all_base AS base,app._cgi_credit_cap(c.all_vat,b.vat,z.settled)-c.all_vat AS vat) x
+      -- More than rounding is something else: left as it is.
+      WHERE (b.base,b.vat)<>(c.all_base,c.all_vat) AND z.own
+        AND (x.base,x.vat)<>(0,0) AND abs(x.base)<=z.most AND abs(x.vat)<=z.most AND c.vat-c.lost+x.vat>=0 AND c.base+x.base>=0
+        AND EXISTS (SELECT 1 FROM public.ledger_source_events v WHERE v.company_id=p_company AND v.source_type='supplier_invoice'
+                     AND v.source_id=c.r_doc AND v.source_event='confirm' AND v.entry_id IS NOT NULL)
+   ) e ON true
+$n$),
+    -- The sales return: what is withheld counts as collected up to the VAT the invoice has left after its credit notes; an
+    -- invoice its withholding covers whole is settled like any other.
+    ('app._ledger_vat_sales(uuid,date)',1,
+     $o$FROM s2 q WHERE q.t - q.rs > 0
+$o$,
+     $n$FROM s2 q WHERE q.t - q.rs > 0 OR (q.t > 0 AND q.wh_n > 0)  -- 1618
+$n$),
+    ('app._ledger_vat_sales(uuid,date)',1,
+     $o$    SELECT 'withheld_collected'::text, 0, 0::bigint, sum(w.amount_centimes)::bigint, NULL::text
+      FROM public.ledger_vat_withholdings w
+      JOIN public.invoices i ON i.company_id = w.company_id AND i.id = w.invoice_id
+      JOIN cfg c ON i.invoice_date >= c.f AND i.invoice_date < c.t AND c.vat_regime = 'encaissement'
+     WHERE w.company_id = p_company AND w.withheld_on >= v_b AND w.withheld_on <= p_as_of
+       AND (w.cancelled_on IS NULL OR w.cancelled_on > p_as_of)
+    HAVING sum(w.amount_centimes) > 0
+$o$,
+     $n$    SELECT 'withheld_collected'::text, 0, 0::bigint, sum(g.amount)::bigint, NULL::text FROM (  -- 1618: per invoice
+    SELECT least(sum(w.amount_centimes), CASE WHEN max(s.v) IS NOT NULL THEN greatest(max(s.v), 0) END) AS amount
+      FROM public.ledger_vat_withholdings w
+      LEFT JOIN s2 s ON s.id = w.invoice_id AND s.kind = 'invoice'
+      JOIN public.invoices i ON i.company_id = w.company_id AND i.id = w.invoice_id
+      JOIN cfg c ON i.invoice_date >= c.f AND i.invoice_date < c.t AND c.vat_regime = 'encaissement'
+     WHERE w.company_id = p_company AND w.withheld_on >= v_b AND w.withheld_on <= p_as_of
+       AND (w.cancelled_on IS NULL OR w.cancelled_on > p_as_of)
+     GROUP BY w.invoice_id) g
+    HAVING sum(g.amount) > 0
 $n$),
     -- 3. Notes.
     ('app.tg_cgi_check_allocation()',1,
@@ -177,7 +205,13 @@ $n$),
      $o$  cited:=nullif(btrim(evidence->>'certificate_ref'),'');
 $o$,
      $n$  -- 1618: more than all the invoice still allows after its credit notes is not a slip on this amount: the customer did it.
+  -- Never more, with what is withheld already, than the rate on the VAT of the invoice before its credit notes (one centime of
+  -- rounding per payment).
   IF p.direction='in' AND terms->>'credit_rule'='2' AND (result->>'ras_bp')::integer>0 AND gross-NEW.amount_centimes>(result->>'ras')::bigint
+     AND (SELECT gross-NEW.amount_centimes+coalesce(sum((a.fiscal_evidence->>'ras')::bigint),0)
+             <=round(tax*greatest((result->>'ras_bp')::integer,max((a.fiscal_evidence->>'ras_bp')::integer))/10000.0)+count(a.id)
+            FROM public.payment_allocations a WHERE a.company_id=p.company_id AND a.invoice_id=doc AND a.released_at IS NULL
+             AND a.id<>NEW.id AND (a.fiscal_evidence->>'ras')::bigint>0)
      AND gross-NEW.amount_centimes>(app._cgi_replay(p,doc,slot,NEW.id,terms,lines,credit,app._document_open('in',doc))->>'ras')::bigint THEN
     terms:=terms||jsonb_build_object('ras_declared',gross-NEW.amount_centimes);
     result:=app._cgi_replay(p,doc,slot,NEW.id,terms,lines,credit,gross);
@@ -196,7 +230,17 @@ $n$),
     ('app._ledger_vat_cash_over(uuid,uuid,date,timestamptz,uuid,bigint,date)',1,
      $o$p.id, p.amount_centimes AS amt$o$,$n$p.id, app._cgi_counted_cash(p.company_id, p.id, p.amount_centimes) AS amt$n$),
     ('finance._run_alert_rules(uuid,date,timestamptz)',2,
-     $o$p.id AS doc_id, p.amount_centimes AS amt,$o$,$n$p.id AS doc_id, app._cgi_counted_cash(p.company_id, p.id, p.amount_centimes) AS amt,$n$)
+     $o$p.id AS doc_id, p.amount_centimes AS amt,$o$,$n$p.id AS doc_id, app._cgi_counted_cash(p.company_id, p.id, p.amount_centimes) AS amt,$n$),
+    -- A documented settlement undone that night: its cash counts again.
+    ('finance._run_alert_rules(uuid,date,timestamptz)',2,
+     $o$AND p.status = 'cleared' AND p.supplier_id IS NOT NULL
+           AND p.created_at > p_enabled_at AND app._casablanca_day(p.created_at) = p_day
+$o$,
+     $n$AND p.status = 'cleared' AND p.supplier_id IS NOT NULL
+           AND p.created_at > p_enabled_at AND (app._casablanca_day(p.created_at) = p_day OR EXISTS (  -- 1618
+             SELECT 1 FROM public.payment_allocations a WHERE a.company_id = p.company_id AND a.payment_id = p.id
+                AND a.fiscal_evidence ->> 'cash_counted' = 'false' AND app._casablanca_day(a.released_at) = p_day))
+$n$)
   ) v(fn,times,old,new) LOOP
     SELECT pg_get_functiondef(r.fn::regprocedure) INTO body;
     n:=(length(body)-length(replace(body,r.old,'')))/length(r.old);

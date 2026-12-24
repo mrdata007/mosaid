@@ -835,6 +835,19 @@ describe('0709 Nightly alert rules A1-A6, exclusions, dedupe, cap 10, mutes, per
     expect(rows).toHaveLength(1);
     expect(rows[0]!.metrics).toMatchObject({ excessCentimes: 100_000, periodKind: 'day', occurredOn: '2026-10-12' });
     expect(await letter()).toMatchObject({ computed: false, reason: 'cash_limit_without_ledger' });
+
+    // The documented settlement is undone ten days later and made again without the exception: that night sees the 13 000 DH.
+    const [a] = await t.asAdmin((q) => q<{ id: string; payment: string }>(`SELECT a.id::text, a.payment_id::text AS payment FROM public.payment_allocations a WHERE a.company_id = $1 AND a.fiscal_evidence ->> 'cash_counted' = 'false'`, [co.companyId]));
+    await owner(`SELECT app.release_allocation_once($1, 'out', $2)`, [randomUUID(), a!.id]);
+    await owner(`SELECT app.allocate_payment_once($1, 'out', $2, $3, 400000)`, [randomUUID(), a!.payment, bill]);
+    await t.asAdmin(async (q) => {
+      await q(`ALTER TABLE public.payment_allocations DISABLE TRIGGER USER`);
+      await q(`UPDATE public.payment_allocations SET released_at = '2026-10-20 12:00+00' WHERE id = $1`, [a!.id]);
+      await q(`ALTER TABLE public.payment_allocations ENABLE TRIGGER USER`);
+    });
+    await asAuth((q) => q(`SELECT finance.run_alerts($1, '2026-10-20')`, [co.companyId]));
+    const after = (await owner<{ v: { rows: { metrics: Record<string, unknown> }[] } }>(`SELECT app.finance_alerts_list('test', 'A3_cash_limit', NULL, 20, 0) AS v`))[0]!.v.rows;
+    expect(after.map((r) => r.metrics)).toContainEqual(expect.objectContaining({ excessCentimes: 800_000, periodKind: 'day', occurredOn: '2026-10-10' }));
   });
 
   it('S-3, S-5, S-6, S-9, S-10: A1 cheap items, A2_bill, cross-day A2_expense, hidden project, A5_supplier vs open bills, A6 exception, missed nights catch-up', async () => {

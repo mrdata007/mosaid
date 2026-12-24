@@ -73,6 +73,24 @@ describe('payments typed out of the order of their dates', () => {
   });
 });
 
+it('many bills: no list of the calculation is read again for each payment', async () => {
+  const w = await world(db);
+  for (let i = 0; i < 12; i++) await outOfOrder(w, BILLS[i % BILLS.length]!);
+  const [f] = await w.admin<{ body: string }>("SELECT prosrc AS body FROM pg_proc WHERE oid='app._ledger_vat_ded_state(uuid,date,timestamptz,uuid[])'::regprocedure");
+  const query = f!.body.slice(f!.body.lastIndexOf('RETURN QUERY') + 'RETURN QUERY'.length, f!.body.lastIndexOf('END')).trim().replace(/;$/, '');
+  const args = { p_company: `'${w.company}'::uuid`, p_as_of: "'2026-10-31'::date", p_known_at: 'NULL::timestamptz', p_omit: "'{}'::uuid[]" };
+  const sql = query.replace(/\b(p_company|p_as_of|p_known_at|p_omit)\b/g, (x) => args[x as keyof typeof args]);
+  const [plan] = await w.admin<{ 'QUERY PLAN': { Plan: Node }[] }>(`EXPLAIN (ANALYZE, FORMAT JSON) ${sql}`);
+  type Node = { 'Node Type': string; 'CTE Name'?: string; 'Actual Loops': number; 'Actual Rows': number; Plans?: Node[] };
+  const nodes: Node[] = [];
+  const walk = (n: Node) => { nodes.push(n); n.Plans?.forEach(walk); };
+  walk(plan!['QUERY PLAN'][0]!.Plan);
+  expect(nodes[0]!['Actual Rows']).toBe(12 * 3 * 2);
+  const lists = nodes.filter((n) => n['Node Type'] === 'CTE Scan');
+  expect(lists.length).toBeGreaterThan(0);
+  expect(lists.filter((n) => n['Actual Loops'] > 2).map((n) => [n['CTE Name'], n['Actual Loops']])).toEqual([]);
+});
+
 describe('notes « à recalculer »', () => {
   it('a customer payment typed after a later one leaves none: nothing would change', async () => {
     const w = await world(db);
@@ -163,6 +181,69 @@ describe('a customer who withholds more than the invoice still allows', () => {
     const over = withheld(1_000_000, 1_200_000);
     await expect(w.pay(plain, over.net, day(9, 10), over.o)).rejects.toThrow('net_settlement_mismatch');
   });
+
+  it('a slip is refused: never more in all than the rate on the VAT of the invoice before its credit notes', async () => {
+    const w = await world(db);
+    await w.owner("SELECT app.set_cgi_party('customer',$1,'PUBLIC_ENTITY',true,NULL,NULL)", [w.c.p.customer]);
+    const id = await w.invoice([line(1_200_000, 2000)], day(8, 2), 'LISTED_SERVICE');
+    await w.pay(id, 525_000, day(8, 10), { direction: 'in', fiscal: { gross_centimes: 600_000, certificate_ref: 'A1' } });
+    await w.invoiceCredit(id, 2000, 0.01, day(9, 1)); // 5 880 DH left, 735 of them to withhold
+    for (const net of [464_500, 512_998, 100_000]) {
+      const p = withheld(net, 588_000);
+      await expect(w.pay(id, p.net, day(9, 10), p.o), String(net)).rejects.toThrow('net_settlement_mismatch');
+    }
+    const p = withheld(513_000, 588_000); // as if nothing had been credited: 1 500 in all
+    await w.pay(id, p.net, day(9, 10), p.o);
+    expect(await excess(w, id)).toBe(1_500);
+  });
+
+  // What the declared returns say of the invoice and what the books keep: 2 000 of VAT (1 600 with two rates), 75 % withheld.
+  const collected = async (two: boolean, q: number, order: 'credit first' | 'payment first' | 'declared between', undo: boolean) => {
+    const w = await world(db);
+    await w.owner("SELECT app.set_cgi_party('customer',$1,'PUBLIC_ENTITY',true,NULL,NULL)", [w.c.p.customer]);
+    const lines = two ? [line(600_000, 2000), line(660_000, 1000)] : [line(1_200_000, 2000)];
+    const id = await w.invoice(lines, day(8, 2), 'LISTED_SERVICE');
+    const [vat, ras] = [sum(lines, 'vat'), sum(lines, 'vat') * 0.75];
+    const credit = (on: string) => w.invoiceCredit(id, 2000, q, on);
+    if (order === 'credit first') await credit(day(8, 5));
+    const gross = await w.openOf(id, 'in');
+    const payment = await w.pay(id, gross - ras, day(8, 10), { direction: 'in', fiscal: { gross_centimes: gross, certificate_ref: 'A' } });
+    if (order === 'payment first') await credit(day(8, 25));
+    await w.declare(8);
+    const august = await returns(w);
+    if (order === 'declared between') await credit(day(9, 5));
+    if (undo) await w.owner("SELECT app.set_payment_status_once($1,$2,'in','cancelled',$3::date)", [randomUUID(), payment, day(9, 20)]);
+    await w.declare(9);
+    expect((await returns(w)).slice(0, 1)).toEqual(august);
+    const rows = await w.admin<{ side: string; line: string; rate: number; base: number; vat: number }>(
+      `SELECT x.side,x.line,x.vat_rate_bp AS rate,sum(x.base_centimes)::int AS base,sum(x.vat_centimes)::int AS vat FROM vat_returns r
+        CROSS JOIN LATERAL jsonb_to_recordset(r.lines) x(side text,line text,vat_rate_bp int,base_centimes bigint,vat_centimes bigint) WHERE r.company_id=$1 GROUP BY 1,2,3`, [w.company]);
+    const of = (side: string) => rows.filter((r) => r.side === side).reduce((s, r) => s + r.vat, 0);
+    const [t] = await w.admin<{ due: number; credit: number; used: number }>('SELECT sum(due_centimes)::int AS due,sum(credit_centimes)::int AS credit,sum(credit_used_centimes)::int AS used FROM vat_returns WHERE company_id=$1', [w.company]);
+    const account = async (code: string) =>
+      (await w.admin<{ v: number }>('SELECT coalesce(sum(l.debit_centimes-l.credit_centimes),0)::int AS v FROM ledger_lines l JOIN ledger_accounts a ON (a.company_id,a.id)=(l.company_id,l.account_id) WHERE l.company_id=$1 AND a.code LIKE $2', [w.company, `${code}%`]))[0]!.v;
+    // Where the withholding waits until the return takes it: read from the entry of the payment.
+    const [held] = await w.admin<{ code: string }>("SELECT a.code FROM ledger_lines l JOIN ledger_entries e ON e.id=l.entry_id JOIN ledger_accounts a ON a.id=l.account_id WHERE e.company_id=$1 AND l.debit_centimes=$2 AND a.code LIKE '34%' AND a.code NOT LIKE '342%' LIMIT 1", [w.company, ras]);
+    const left = vat - Math.round(lines[0]!.vat * q);
+    for (const l of lines) {
+      const sales = rows.find((r) => r.line === 'sales' && r.rate === l.rate) ?? { base: 0, vat: 0 };
+      const share = l.rate === 2000 ? 1 - q : 1;
+      expect(sales.base, `base ${l.rate}`).toBe(undo ? 0 : Math.round((l.gross - l.vat) * share));
+      expect(sales.vat, `VAT ${l.rate}`).toBeLessThanOrEqual(Math.round(l.vat * share));
+      expect(sales.vat).toBeGreaterThanOrEqual(0);
+    }
+    expect({ collected: of('collected'), withheld: of('withheld'), net: t!.due + t!.used - t!.credit }).toEqual(undo ? { collected: 0, withheld: 0, net: 0 } : { collected: left, withheld: ras, net: left - ras });
+    expect(await account('4455')).toBe(undo ? 0 - left : 0); // undone: the VAT of what is owed again
+    expect(held).toBeDefined();
+    expect(await account(held!.code)).toBe(0);
+    await expectLedgerClean(db, w.c.as('owner'));
+  };
+  for (const order of ['credit first', 'payment first', 'declared between'] as const)
+    for (const undo of [false, true])
+      it(`the return never collects more than the VAT left: ${order}${undo ? ', then undone' : ''}`, async () => {
+        for (const [two, q] of [[false, 0.2], [false, 0.3], [false, 0.6], [true, 0.3], [true, 0.6]] as const) await collected(two, q, order, undo);
+        if (order !== 'credit first') for (const q of [0.9, 1]) await collected(false, q, order, undo);
+      }, 120_000);
 
   it('says nothing to a member who does not see the payments, or for another company', async () => {
     const [w, other] = [await world(db), await world(db)];
