@@ -275,7 +275,7 @@ it('reconciles the brief’s slip, outgoing cheque 4471, bank fee and transfer w
   expect((await statementOf(f, id))[0]!.status).toBe('balanced');
 });
 
-it.each([55, 500])('1615 (#99): a slip of %i cheques is matched to its bank line, every cheque cleared, once', async count => {
+it.each([55, 500])('1617 (#99): a slip of %i cheques is matched to its bank line, every cheque cleared, once', async count => {
   const f = await fixture();
   const { customer } = await seedPartners(db, f.company);
   const checks: string[] = [];

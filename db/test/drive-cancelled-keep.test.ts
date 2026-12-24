@@ -289,7 +289,7 @@ describe('0107 deliberate permanent delete: only a record cancelled from its dra
     await expect(del(c.as('owner'), dKept.doc)).rejects.toThrow(/document_linked/);
   });
 
-  it('1615 (#117): a lock holds against the permanent delete; a document in the bin cannot be locked but an old one can be unlocked', async () => {
+  it('1617 (#117): a lock holds against the permanent delete; a document in the bin cannot be locked but an old one can be unlocked', async () => {
     const lock = (d: string, on: boolean) => t.asUser(c.as('owner'), (q) => q('SELECT app.drive_lock_document($1, $2)', [d, on]));
     const rows = (d: string) => count('SELECT count(*)::int AS n FROM drive_documents WHERE id = $1', [d]);
     // A document of a cancelled draft is deletable without passing by the bin: the lock must hold here.
@@ -306,7 +306,7 @@ describe('0107 deliberate permanent delete: only a record cancelled from its dra
     const binned = await doc(c.as('owner'), 'En corbeille');
     await t.asUser(c.as('owner'), (q) => q('SELECT app.drive_trash_document($1)', [binned.doc]));
     await expect(lock(binned.doc, true)).rejects.toThrow(/invalid_transition/);
-    // Locked in the bin before 1615.
+    // Locked in the bin before 1617.
     await admin('UPDATE drive_documents SET locked = true WHERE id = $1', [binned.doc]);
     await expect(del(c.as('owner'), binned.doc)).rejects.toThrow(/invalid_transition/);
     await lock(binned.doc, false);

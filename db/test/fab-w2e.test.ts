@@ -369,7 +369,7 @@ describe('FAB-07.2: the office enters a line on the run', () => {
     await expect(add(s, s.as('office'), shopEv, run, s.cat.wood, '5')).rejects.toThrow('invalid_event');
   });
 
-  it('1615 (#155): an archived employee -> not_found, a damaged or site store -> invalid_movement; a line already recorded still replays', async () => {
+  it('1617 (#155): an archived employee -> not_found, a damaged or site store -> invalid_movement; a line already recorded still replays', async () => {
     const s = await fresh();
     await receiveWood(s, s.cat.warehouse, '10', 10000);
     const run = await newRun(s);

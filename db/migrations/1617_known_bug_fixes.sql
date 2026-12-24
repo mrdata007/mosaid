@@ -1,4 +1,4 @@
--- 1615 Known bugs of the health check of 2026-12-24 (REVIEW STOP: money, part 1; permanent deletion, part 3).
+-- 1617 Known bugs of the health check of 2026-12-24 (REVIEW STOP: money, part 1; permanent deletion, part 3).
 --
 -- 1. app.bank_confirm_once (#99): a deposit slip of 51 to 500 cheques can be matched to its bank line. save_bank_deposit
 --    allows 500 papers, the confirmation stopped at 50. A request still names 1 to 50 targets; all other checks unchanged.
@@ -62,7 +62,7 @@ BEGIN
       FOR member IN SELECT dl.payment_id,dl.amount_centimes FROM public.bank_deposit_lines dl
         WHERE dl.company_id=c AND dl.bank_deposit_id=d.id AND NOT dl.released ORDER BY dl.payment_id LOOP
         n:=n+1;
-        -- 1615: a slip holds up to 500 papers (save_bank_deposit), so a confirmation takes as many.
+        -- 1617: a slip holds up to 500 papers (save_bank_deposit), so a confirmation takes as many.
         IF n>500 THEN RAISE EXCEPTION 'invalid_input'; END IF;
         slip_total:=slip_total+member.amount_centimes;
         PERFORM app._bank_apply_item(l,'payment',member.payment_id,member.amount_centimes,'clear',d.id,manual);
@@ -153,7 +153,7 @@ CREATE OR REPLACE FUNCTION app.add_material_usage(
     IF v_location IS NULL THEN
       RAISE EXCEPTION 'not_found';
     END IF;
-    -- 1615: the stores a run may have (0680): never the damaged store, never a site store.
+    -- 1617: the stores a run may have (0680): never the damaged store, never a site store.
     IF EXISTS (SELECT 1 FROM public.locations l
                 WHERE l.company_id = v_company AND l.id = v_location AND l.kind IN ('damaged', 'site')) THEN
       RAISE EXCEPTION 'invalid_movement';
@@ -213,7 +213,7 @@ CREATE OR REPLACE FUNCTION app.drive_delete_permanently(p_document uuid, p_confi
        OR NOT app.drive_doc_deletable(d.company_id, d.linked_type, d.linked_id) THEN
       RAISE EXCEPTION 'document_linked';
     END IF;
-    -- 1615: a lock protects from the permanent delete as it does from the bin (0064 drive_trash_document).
+    -- 1617: a lock protects from the permanent delete as it does from the bin (0064 drive_trash_document).
     IF d.locked THEN
       RAISE EXCEPTION 'invalid_transition';
     END IF;
@@ -264,7 +264,7 @@ CREATE OR REPLACE FUNCTION app.drive_lock_document(p_document uuid, p_locked boo
     IF d.locked = p_locked THEN
       RETURN;
     END IF;
-    -- 1615: nothing in the bin is locked (unlocking an old one stays possible).
+    -- 1617: nothing in the bin is locked (unlocking an old one stays possible).
     IF p_locked AND d.trashed_at IS NOT NULL THEN
       RAISE EXCEPTION 'invalid_transition';
     END IF;
