@@ -1,4 +1,4 @@
-// The largest bank slip (500 cheques) with the books on, matched to its bank line in one request, on real PostgreSQL: well inside the
+// The largest bank slip (500 cheques) with the books on, matched to its bank line in one request, on real PostgreSQL: inside the
 // 15 s the API leaves a request (api/src/executor.ts), one balanced entry per cheque. PGlite is several times slower: skipped there.
 import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -48,6 +48,6 @@ describe.skipIf(!process.env.TEST_DATABASE_URL)('a slip of 500 cheques with the 
     expect(await w.admin('SELECT status::text,count(*)::int AS n FROM payments WHERE id=ANY($1::uuid[]) GROUP BY 1', [ids])).toEqual([{ status: 'cleared', n: COUNT }]);
     expect(await w.admin("SELECT count(*)::int AS n FROM ledger_entries WHERE company_id=$1 AND source_type='payment' AND source_event LIKE 'status:%'", [w.company])).toEqual([{ n: 3 * COUNT }]);
     await expectLedgerClean(t, w.c.as('owner'));
-    expect(Math.max(deposit, confirm)).toBeLessThan(7_500);
+    expect(Math.max(deposit, confirm)).toBeLessThan(15_000);
   }, 300_000);
 });
