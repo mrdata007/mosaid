@@ -214,6 +214,30 @@ describe('invoices.get: the credit notes posted on the invoice', () => {
     expect((await read(L, plain)).payments[0]).not.toHaveProperty('withheldCentimes');
   });
 
+  it('1618: a customer who withholds more than the credited invoice still allows: recorded as he paid, the excess is said', async () => {
+    const owner = tok(B, 'owner');
+    await data('fiscal.set_customer', owner, { id: B.p.customer, kind: 'PUBLIC_ENTITY', publicProcurement: true, turnoverCentimes: null });
+    const { id: inv } = await data<{ id: string }>('invoices.create', owner, {
+      clientEventId: randomUUID(), customerId: B.p.customer, lines: [{ description: 'Conseil', qty: 1, unitPriceCentimes: 10_000_000, vatRateBp: 2000 }],
+    });
+    await data('fiscal.set_sale_operation', owner, { id: inv, operation: 'LISTED_SERVICE' });
+    await post(B, inv);
+    const record = (amountCentimes: number, grossCentimes: number, certificateRef: string) => data('payments.record', owner, {
+      clientEventId: randomUUID(), customerId: B.p.customer, method: 'transfer', amountCentimes, paidOn: today,
+      allocations: [{ documentId: inv, amountCentimes, fiscal: { grossCentimes, certificateRef } }],
+    });
+    await record(5_250_000, 6_000_000, 'RAS-2026-02');
+    await credit(B, inv, 'Conseil', 0.45); // 11 000,00 of VAT left: 8 250,00 to withhold, 7 500,00 done
+    const before = await read(B, inv);
+    expect(before).not.toHaveProperty('withheldExcessCentimes');
+    expect(before).not.toHaveProperty('withheldExcessMinCentimes');
+    await record(500_000, 600_000, 'RAS-2026-03'); // 1 000,00 withheld where 750,00 were left
+    const r = await read(B, inv);
+    expect(r).toMatchObject({ openCentimes: 0, withheldExcessCentimes: 25_000 });
+    expect(r.payments.map((p) => p.withheldCentimes)).toEqual([750_000, 100_000]);
+    expect(await read(B, inv, 'checker')).not.toHaveProperty('withheldExcessCentimes');
+  });
+
   it('rights: sales.view reads the credit notes it may already open, without any payment figure; another company reads nothing', async () => {
     const inv = await invoice(L, [{ description: 'Banc', ht: 100_000 }]);
     const cn = await credit(L, inv, 'Banc', 0.5);

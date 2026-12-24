@@ -20,6 +20,7 @@
 // read-only under the lines (factures.deposit.tsx), the totals then read Total TTC, each deposit deducted, Net à payer
 // (the stored header TTC); the database writes them again on every save (update_invoice_draft).
 import { CustomerAddress } from './customer-address';
+import { BillWithheldExcess } from '../comptabilite/bill-withheld-excess';
 import { SaleFiscalDialog } from '../comptabilite/fiscal-operation';
 import { shareRecord } from '../../views/form/share-record';
 import { DuplicateInvoice } from './factures.new';
@@ -569,7 +570,7 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
   // + W5-3d: late-payer warning banner on draft customer invoices (warns, never blocks)
   // + the customer's address / ICE asked here when missing, before Confirmer refuses for them (customer-needs.tsx)
   notice: withVatNotice<Invoice>(
-    ({ rec }) => createElement('div', null, createElement(InvoiceNextStep, { rec }), createElement(InvoiceDueStrip, { rec }), createElement(InvoiceLatePayerNotice, { rec }), createElement(InvoiceDraftNeeds, { rec }), createElement(LegacyVatReviewNotice, { rec })),
+    ({ rec }) => createElement('div', null, createElement(InvoiceNextStep, { rec }), createElement(InvoiceDueStrip, { rec }), createElement(BillWithheldExcess, { rec }), createElement(InvoiceLatePayerNotice, { rec }), createElement(InvoiceDraftNeeds, { rec }), createElement(LegacyVatReviewNotice, { rec })),
     salesVatNotice((r) => ({ kind: r.kind, date: r.invoiceDate, draft: r.status === 'draft', lines: r.lines })),
   ),
   ribbon: ribbonOf,

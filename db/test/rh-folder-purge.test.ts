@@ -289,6 +289,18 @@ describe('0101 app.purge_drive', () => {
     expect((await purge(false, later(31 * DAY))).filter((r) => r.company_id === co.companyId)).toEqual([]);
   });
 
+  it('a locked document stays in the bin, whatever its age, until it is unlocked', async () => {
+    const co = await seedCompany(t, `Lock ${randomUUID().slice(0, 6)}`);
+    const { doc, file } = await newDoc(as('ventes', co), await systemFolder('ventes', co));
+    await t.asUser(as('owner', co), (q) => q('SELECT app.drive_trash_document($1)', [doc]));
+    await admin('UPDATE drive_documents SET locked = true WHERE id = $1', [doc]); // locked in the bin before 1617 refused it
+    for (const dry of [true, false]) expect((await purge(dry, later(400 * DAY))).filter((r) => r.company_id === co.companyId)).toEqual([]);
+    expect(await count('SELECT count(*)::int AS n FROM drive_document_versions WHERE document_id = $1', [doc])).toBe(1);
+    expect(await count('SELECT count(*)::int AS n FROM files WHERE id = $1', [file])).toBe(1);
+    await t.asUser(as('owner', co), (q) => q('SELECT app.drive_lock_document($1, false)', [doc]));
+    expect((await purge(false, later(400 * DAY))).filter((r) => r.company_id === co.companyId).map((r) => r.document_id)).toEqual([doc]);
+  });
+
   it('a company setting moves the window (bin 60 days)', async () => {
     const co = await seedCompany(t, `Bin60 ${randomUUID().slice(0, 6)}`);
     await t.asUser(as('owner', co), (q) => q(`SELECT app.set_drive_retention('{"bin_days": 60}'::jsonb)`));

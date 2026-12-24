@@ -3,7 +3,7 @@
 // form (C-11) with its not_live and check_required dialogs, payment figures drawn only when the server sends
 // them, Commandes à facturer (to_invoice sent, no facet, no Nouveau) and the V-09 help box.
 import { creditNotesCreate, creditNotesReturnLots, invoicesCreate, invoicesGet, invoicesPost, mePermissions, ordersGet } from '@erp/contract';
-import { act, render, screen, waitFor, within } from '@testing-library/react';
+import { cleanup, act, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, describe, expect, it, vi } from 'vitest';
@@ -99,6 +99,14 @@ describe('invoice sources', () => {
     expect(screen.getByText('Fin du mois')).toBeVisible();
     await user.click(screen.getByRole('tab', { name: 'Lignes de facture' }));
     expect(screen.queryByText('Fin du mois')).toBeNull();
+  });
+  it('1618: says what the customer withheld in excess after a credit note, nothing otherwise', async () => {
+    renderAt(path, { first: [fixture(invoicesGet, { ...linked, withheldExcessCentimes: 25_000 })] });
+    expect(await screen.findByText(/^250,00\s+DH retenus en trop/)).toBeVisible();
+    cleanup();
+    renderAt(path, { first: [fixture(invoicesGet, linked)] });
+    await screen.findByRole('tab', { name: 'Autres informations' });
+    expect(screen.queryByText(/retenus en trop/)).toBeNull();
   });
   it('does not offer finance and stock links to a salesperson without those rights', async () => {
     const { user } = renderAt(path, { first: [fixture(invoicesGet, linked)] });

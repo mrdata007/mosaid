@@ -302,6 +302,9 @@ export const invoicesGet = defineOp({
      * openCentimes counts as paid. Display only. Absent when nothing is withheld, as creditNotes.
      */
     payments: z.array(DocumentPayment.extend({ withheldCentimes: z.number().int().optional() })),
+    /** 1618: VAT the customer withheld beyond what the invoice still has after its credit notes; Min: at least that, with different rates. Absent when none. */
+    withheldExcessCentimes: z.number().int().optional(),
+    withheldExcessMinCentimes: z.number().int().optional(),
     /**
      * 1601: what was given back to the customer out of this invoice's credit (payments.view), the refunds still in force, oldest
      * first: openCentimes and creditCentimes count each one against the payments. Display only. Absent when none, as creditNotes.

@@ -26,9 +26,11 @@ const col = (rows: Record<string, unknown>[], name: string): unknown => rows[0]?
  * 1604 isService: the lines of a service.
  */
 function withoutEmptyExtras(answer: unknown): unknown {
-  const invoice = answer as { creditNotes?: unknown; refunds?: unknown; payments?: Record<string, unknown>[]; lines?: Record<string, unknown>[] } | null;
+  const invoice = answer as { creditNotes?: unknown; refunds?: unknown; withheldExcessCentimes?: number; withheldExcessMinCentimes?: number; payments?: Record<string, unknown>[]; lines?: Record<string, unknown>[] } | null;
   if (invoice?.creditNotes === null) delete invoice.creditNotes;
   if (invoice?.refunds === null) delete invoice.refunds;
+  if (!invoice?.withheldExcessCentimes) delete invoice?.withheldExcessCentimes;
+  if (!invoice?.withheldExcessMinCentimes) delete invoice?.withheldExcessMinCentimes;
   for (const p of invoice?.payments ?? []) if (p.withheldCentimes === null) delete p.withheldCentimes;
   return onlyWhereSet(invoice, ['creditLeftTtcCentimes', 'isService']);
 }
@@ -389,6 +391,8 @@ export const INVOICING_ENTRIES = [
                                FROM public.payment_allocations a
                                JOIN public.payments p ON p.company_id = a.company_id AND p.id = a.payment_id
                               WHERE a.company_id = i.company_id AND a.invoice_id = i.id), '[]'::json),
+                           -- 1618: what he withheld beyond the VAT the invoice still has after its credit notes (not sent at 0)
+                           'withheldExcessCentimes', x.excess_centimes, 'withheldExcessMinCentimes', x.least_centimes,
                            -- 1601: given back to the customer out of this invoice's credit (RLS: payments.view, null without any)
                            'refunds', (
                              SELECT json_agg(json_build_object('refundId', f.id, 'number', f.year::text || '/' || lpad(f.number::text, greatest(4, length(f.number::text)), '0'),
@@ -419,6 +423,7 @@ export const INVOICING_ENTRIES = [
                     FROM public.invoices i
                     JOIN public.customers c ON c.company_id = i.company_id AND c.id = i.customer_id
                     LEFT JOIN app.document_open('in', ARRAY[$1::uuid], app.today()) o ON o.document_id = i.id
+                    CROSS JOIN LATERAL app.invoice_withheld_excess(i.id) x
                    WHERE i.company_id = app.current_company_id() AND i.id = $1) AS invoice
                  , CASE WHEN $2::boolean THEN app.draft_revision('invoice', $1) END AS revision
             FROM g`,
