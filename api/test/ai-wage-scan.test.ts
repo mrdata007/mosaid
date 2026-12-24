@@ -40,7 +40,7 @@ const REVIEWED_COST: Record<string, [reason: string, sha256: string]> = {
   'finance._run_alert_rules': ['0709 nightly engine of the finance worker (no model): reads movement values to WRITE the A4_stock alert facts, returns only counts; ' +
     'every model-visible projection of those facts (app._finance_alert_project / _finance_can_see_alert / finance_alerts_list) walls the value of a made item on an AI channel (1450, #344); ' +
     're-reviewed 1601: the A5_customer alert takes off what was given back on the payment (app._refunded_live: customer_refunds and its lines only), no new cost read; ' +
-    '1619: the A3_cash_limit amounts leave out documented cash (app._cgi_counted_cash: payment_allocations only) and the night a documented settlement is undone is read, no new cost read',
+    '1620: the A3_cash_limit amounts leave out documented cash (app._cgi_counted_cash: payment_allocations only) and the night a documented settlement is undone is read, no new cost read',
     '05dc4162143ac3fced4937391b1be8c1409cd51dff6f01d65a8231e43f04a0dc'],
 };
 

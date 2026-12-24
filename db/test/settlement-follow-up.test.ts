@@ -1,4 +1,4 @@
-// 1619: payments typed out of order deduct the bill's VAT and base to the centime, notes « à recalculer » only when something
+// 1620: payments typed out of order deduct the bill's VAT and base to the centime, notes « à recalculer » only when something
 // would change, a customer who withholds more than the invoice still allows, documented cash and the cash limit.
 import { randomUUID } from 'node:crypto';
 import { copyFileSync, mkdtempSync, readdirSync, rmSync } from 'node:fs';
@@ -260,7 +260,7 @@ it('upgrade: declared months and settlements untouched, the needless notes go, t
   const dir = mkdtempSync(join(tmpdir(), 'settlement-follow-up-'));
   let t: TestDb | undefined;
   try {
-    const file = readdirSync(MIGRATIONS_DIR).find((f) => f.startsWith('1619_'))!;
+    const file = readdirSync(MIGRATIONS_DIR).find((f) => f.startsWith('1620_'))!;
     for (const f of readdirSync(MIGRATIONS_DIR)) if (/^\d{4}_.*\.sql$/.test(f) && f < file) copyFileSync(join(MIGRATIONS_DIR, f), join(dir, f));
     t = await createTestDb(dir);
     const [w, seller, real, odd] = [await world(t), await world(t), await world(t), await world(t)];
@@ -288,7 +288,7 @@ it('upgrade: declared months and settlements untouched, the needless notes go, t
       entries: await w.admin('SELECT to_jsonb(e) AS e FROM ledger_entries e WHERE company_id=$1 ORDER BY seq', [w.company]) };
 
     copyFileSync(join(MIGRATIONS_DIR, file), join(dir, file));
-    expect(await migrate(t.db, dir)).toEqual(['1619']);
+    expect(await migrate(t.db, dir)).toEqual(['1620']);
 
     expect(await returns(w)).toEqual(before.returns);
     expect(await w.admin('SELECT id,fiscal_evidence FROM payment_allocations WHERE company_id=$1 ORDER BY id', [w.company])).toEqual(before.stored);
