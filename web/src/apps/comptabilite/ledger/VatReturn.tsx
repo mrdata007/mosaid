@@ -87,7 +87,8 @@ function ReturnPeriod({ f, state }: { f: Filing; state: ReturnType<typeof filing
   const { figures, deductions, revision, filed } = review.data;
   const confirmed = approved === revision;
   const complete = vatTotals.every((line) => figures.some((r) => r.side === 'total' && r.line === line));
-  const warned = figures.some((r) => r.flag) || deductions.some((r) => r.status === 'excluded' || r.flag);
+  // 1615: the row of a credit note is information, nothing to check.
+  const warned = figures.some((r) => r.flag) || deductions.some((r) => r.status === 'excluded' || (r.flag && r.flag !== 'credit_note'));
   const range = { from: f.start, to: f.end };
   const error = messageKey(cmd.error);
   return (
