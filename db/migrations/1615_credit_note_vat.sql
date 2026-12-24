@@ -7,9 +7,10 @@
 --    VAT of the next payments of the same bill; app.bill_withheld_excess gives what remains in excess.
 -- 3. The VAT return, purchases: a bill with a credit note has its own row, dated the credit's day (kind "bill", no
 --    payment, flag "credit_note"). Settled bill: the VAT of each rate is bill less credits. Open bill: never more than
---    that. The row is recalculated from the start of the bill, so it goes when a later payment does the work itself.
+--    that. VAT given back comes off the prorata at which it was deducted. The row is recalculated from the start of the
+--    bill, so it goes when a later payment does the work itself. A bill recorded before the books start has no row.
 -- 4. The VAT lost to the cash limit follows in proportion, with one entry on the credit's day (or the first day of the
---    first period not declared yet, or of the first open month).
+--    first period not declared yet, or of the first open month). The bills already recorded get theirs here.
 --
 -- Settlements, entries and returns already recorded keep what they hold. Evidence without "credit_rule" is replayed as
 -- it was calculated. Bills and invoices without a credit note: nothing changes.
@@ -37,6 +38,60 @@ CREATE FUNCTION app._cgi_credit_lost(p_lost bigint,p_paid bigint,p_cap bigint) R
 LANGUAGE sql IMMUTABLE SET search_path=pg_catalog AS $$
   SELECT CASE WHEN p_paid=p_cap THEN p_lost WHEN p_paid<=0 THEN 0 ELSE round(p_lost::numeric*p_cap/p_paid)::bigint END
 $$;
+
+-- What the row of the credit note adds at each prorata, for one VAT rate of a bill. The VAT given back comes off the
+-- percentages at which it was deducted, in proportion: first on its own line, then on the rate.
+-- p_moves: the shares of the payments in their order, {line, p, vat, lost}.
+CREATE FUNCTION app._cgi_credit_prorata(p_moves jsonb,p_due_vat bigint,p_due_lost bigint)
+RETURNS TABLE(prorata integer,vat bigint,lost bigint)
+LANGUAGE plpgsql IMMUTABLE SET search_path=pg_catalog,app AS $$
+DECLARE quantity text; due bigint; m record; line_of text[]; at integer[]; held bigint[]; weights bigint[]; parts bigint[];
+  rest bigint; pass integer; i integer; last_at integer; added jsonb:='{}';
+BEGIN
+  IF (SELECT count(DISTINCT (x->>'p')::integer) FROM jsonb_array_elements(p_moves) x)=1 THEN
+    RETURN QUERY SELECT min((x->>'p')::integer),(p_due_vat-sum((x->>'vat')::bigint))::bigint,(p_due_lost-sum((x->>'lost')::bigint))::bigint
+      FROM jsonb_array_elements(p_moves) x;
+    RETURN;
+  END IF;
+  FOREACH quantity IN ARRAY ARRAY['vat','lost'] LOOP
+    due:=CASE quantity WHEN 'vat' THEN p_due_vat ELSE p_due_lost END;
+    line_of:='{}'; at:='{}'; held:='{}'; last_at:=NULL;
+    FOR m IN SELECT coalesce(x->>'line','') AS line,(x->>'p')::integer AS p,(x->>quantity)::bigint AS amount
+               FROM jsonb_array_elements(p_moves) WITH ORDINALITY y(x,n) ORDER BY n LOOP
+      rest:=greatest(-m.amount,0);
+      FOR pass IN 1..2 LOOP
+        EXIT WHEN rest=0;
+        SELECT array_agg(CASE WHEN pass=2 OR l=m.line THEN greatest(h,0) ELSE 0 END ORDER BY n) INTO weights FROM unnest(line_of,held) WITH ORDINALITY u(l,h,n);
+        CONTINUE WHEN weights IS NULL;
+        parts:=app._cgi_apportion(least(rest,(SELECT sum(w) FROM unnest(weights) w))::bigint,weights);
+        FOR i IN 1..cardinality(held) LOOP held[i]:=held[i]-parts[i]; rest:=rest-parts[i]; END LOOP;
+      END LOOP;
+      IF m.amount>0 OR rest>0 THEN
+        line_of:=line_of||m.line; at:=at||m.p; held:=held||CASE WHEN m.amount>0 THEN m.amount ELSE -rest END;
+      END IF;
+      IF m.amount>0 OR last_at IS NULL THEN last_at:=m.p; END IF;
+    END LOOP;
+    -- Then the bill less its credits: less comes off what is held, more first fills what is below zero.
+    rest:=due-coalesce((SELECT sum(h) FROM unnest(held) h),0);
+    IF rest<>0 AND cardinality(held)>0 THEN
+      SELECT array_agg(greatest(-sign(rest)*h,0)::bigint ORDER BY n) INTO weights FROM unnest(held) WITH ORDINALITY u(h,n);
+      parts:=app._cgi_apportion(least(abs(rest),(SELECT sum(w) FROM unnest(weights) w))::bigint,weights);
+      FOR i IN 1..cardinality(held) LOOP held[i]:=held[i]+sign(rest)*parts[i]; END LOOP;
+      rest:=due-(SELECT sum(h) FROM unnest(held) h);
+      -- What is still to add is shared like what is given back.
+      IF rest>0 AND (SELECT max(h) FROM unnest(held) h)>0 THEN
+        SELECT array_agg(h*(rest/t+1) ORDER BY n) INTO weights FROM (SELECT greatest(h,0) AS h,n,sum(greatest(h,0)) OVER ()::bigint AS t FROM unnest(held) WITH ORDINALITY u(h,n)) k;
+        parts:=app._cgi_apportion(rest,weights);
+        FOR i IN 1..cardinality(held) LOOP held[i]:=held[i]+parts[i]; END LOOP;
+        rest:=0;
+      END IF;
+    END IF;
+    at:=at||last_at; held:=held||rest;
+    added:=added||jsonb_build_object(quantity,(SELECT jsonb_object_agg(k.p,k.h) FROM (SELECT p,sum(h) AS h FROM unnest(at,held) u(p,h) GROUP BY p) k));
+  END LOOP;
+  RETURN QUERY SELECT k.p,(coalesce((added->'vat'->>(k.p::text))::bigint,0)-k.v)::bigint,(coalesce((added->'lost'->>(k.p::text))::bigint,0)-k.l)::bigint
+    FROM (SELECT (x->>'p')::integer AS p,sum((x->>'vat')::bigint) AS v,sum((x->>'lost')::bigint) AS l FROM jsonb_array_elements(p_moves) x GROUP BY 1) k;
+END $$;
 
 CREATE OR REPLACE FUNCTION app._cgi_allocation_history(p public.payments,p_doc uuid,p_slot bigint,p_allocation uuid,p_omit uuid DEFAULT NULL,p_void_payment uuid DEFAULT NULL)
 RETURNS jsonb LANGUAGE sql STABLE SET search_path=pg_catalog,app,public AS $$
@@ -229,8 +284,12 @@ BEGIN
      WHERE x.rate_bp=h.r_rate AND x.assets=h.r_assets AND x.excluded=0
    ) t ON true
  ), credited AS MATERIALIZED (
+   -- A bill recorded before the books has no VAT of its own there: its payments' own shares are all there is to count.
    SELECT c.corrects_id AS doc,max(c.invoice_date) AS day FROM public.supplier_invoices c
     WHERE c.company_id=p_company AND c.kind='credit_note' AND c.status='confirmed' AND c.corrects_id IS NOT NULL AND c.invoice_date<=p_as_of
+      AND EXISTS (SELECT 1 FROM public.ledger_entries e JOIN public.ledger_lines l ON (l.company_id,l.entry_id)=(e.company_id,e.id)
+                   WHERE e.company_id=p_company AND e.source_type='supplier_invoice' AND e.source_id=c.corrects_id AND e.source_event='confirm'
+                     AND l.vat_base_centimes IS NOT NULL AND l.vat_rate_bp IS NOT NULL)
     GROUP BY 1
  ), paid AS (
    -- The bills settled by at least one payment with its own evidence, and whether nothing is left to pay on them.
@@ -240,9 +299,20 @@ BEGIN
      JOIN public.payment_allocations a ON (a.company_id,a.id)=(p_company,q.aid)
     GROUP BY 1,2 HAVING bool_or(q.frozen IS NOT NULL AND a.fiscal_evidence IS NOT NULL)
  ), rates AS (
-   SELECT c.r_doc,p.day,p.settled,c.r_rate,c.r_assets,sum(c.base)::bigint AS base,sum(c.vat)::bigint AS vat,sum(c.lost)::bigint AS lost,
-     (array_agg(c.r_prorata ORDER BY c.vat>0 DESC,c.r_eff DESC,c.aid))[1] AS prorata,max(c.r_excluded) AS excluded,(array_agg(c.bill_basis))[1] AS basis
-     FROM counted c JOIN paid p ON p.doc=c.r_doc WHERE c.r_kind='bill' GROUP BY 1,2,3,4,5
+   SELECT c.r_doc,b.day,b.settled,c.r_rate,c.r_assets,sum(s.base)::bigint AS base,sum(s.vat)::bigint AS vat,sum(s.lost)::bigint AS lost,
+     jsonb_agg(jsonb_build_object('line',s.id,'p',c.r_prorata,'vat',s.vat,'lost',s.lost)
+       ORDER BY p.paid_on,p.number,coalesce((a.fiscal_evidence->>'slot')::bigint,0),a.id,s.n) AS moves,
+     max(c.r_excluded) AS excluded,(array_agg(c.bill_basis))[1] AS basis
+     FROM counted c JOIN paid b ON b.doc=c.r_doc
+     JOIN public.payment_allocations a ON (a.company_id,a.id)=(p_company,c.aid)
+     JOIN public.payments p ON (p.company_id,p.id)=(p_company,a.payment_id)
+     CROSS JOIN LATERAL (SELECT coalesce(jsonb_agg(x ORDER BY n) FILTER (WHERE c.frozen IS NOT NULL AND (x->>'rate_bp')::integer=c.r_rate
+           AND (x->>'assets')::boolean=c.r_assets AND (x->>'excluded')::bigint=0),'[]') AS own
+         FROM jsonb_array_elements(a.fiscal_evidence->'lines') WITH ORDINALITY y(x,n)) f
+     CROSS JOIN LATERAL (
+       SELECT x->>'id' AS id,(x->>'ht')::bigint AS base,(x->>'vat')::bigint AS vat,(x->>'lost')::bigint AS lost,n FROM jsonb_array_elements(f.own) WITH ORDINALITY y(x,n)
+       UNION ALL SELECT NULL,c.base,c.vat,c.lost,0 WHERE f.own='[]') s
+    WHERE c.r_kind='bill' GROUP BY 1,2,3,4,5
  ), due AS (
    SELECT r.*,app._cgi_credit_cap(r.base,b.base,r.settled) AS due_base,app._cgi_credit_cap(r.vat,b.vat,r.settled) AS due_vat
      FROM rates r CROSS JOIN LATERAL (
@@ -253,10 +323,12 @@ BEGIN
  SELECT c.r_kind,c.r_doc,c.r_pay,c.r_eff,c.r_rate,c.r_assets,c.base,c.vat,c.lost,c.r_prorata,c.r_excluded,c.r_flag,
    c.aid,c.first_end,c.model_base,c.model_vat,c.model_lost,c.bill_basis,c.cash_excess FROM counted c
  UNION ALL
- SELECT 'bill',d.r_doc,NULL,d.day,d.r_rate,d.r_assets,d.due_base-d.base,d.due_vat-d.vat,x.lost,d.prorata,d.excluded,NULL,
+ SELECT 'bill',d.r_doc,NULL,d.day,d.r_rate,d.r_assets,s.base,s.vat,s.lost,s.prorata,d.excluded,NULL,
    NULL,NULL,NULL,NULL,NULL,NULL,NULL
-   FROM due d CROSS JOIN LATERAL (SELECT app._cgi_credit_lost(d.lost,d.vat,d.due_vat)-d.lost AS lost) x
-  WHERE (d.due_base,d.due_vat,x.lost)<>(d.base,d.vat,0);
+   FROM due d CROSS JOIN LATERAL (
+     SELECT x.prorata,x.vat,x.lost,CASE WHEN row_number() OVER (ORDER BY x.prorata)=1 THEN d.due_base-d.base ELSE 0 END AS base
+       FROM app._cgi_credit_prorata(d.moves,d.due_vat,app._cgi_credit_lost(d.lost,d.vat,d.due_vat)) x) s
+  WHERE (s.base,s.vat,s.lost)<>(0,0,0);
 END $$;
 
 -- VAT lost to the cash limit, bills with a credit note: every event that can change it, not recorded in the books yet.
@@ -389,37 +461,22 @@ END $$;
 CREATE TRIGGER ledger_post_credit_loss AFTER INSERT OR UPDATE OF status ON public.supplier_invoices FOR EACH ROW
   WHEN (NEW.kind='credit_note' AND NEW.status='confirmed' AND NEW.corrects_id IS NOT NULL) EXECUTE FUNCTION app.tg_cgi_credit_loss();
 
--- What was withheld on a supplier bill beyond the VAT it still has after its credit notes. 0: nothing to say.
+-- What was withheld on a supplier bill beyond the VAT it still has after its credit notes, whatever is left to pay.
+-- 0: nothing to say, or payments withheld at different rates.
 CREATE FUNCTION app.bill_withheld_excess(p_bill uuid) RETURNS bigint
-LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog,app,public AS $$
-DECLARE company uuid:=app.current_company_id(); b public.supplier_invoices; excess bigint; credit jsonb;
-BEGIN
-  IF NOT app.has_permission('supplier_payments.view') THEN RETURN 0; END IF;
-  SELECT * INTO b FROM public.supplier_invoices x WHERE x.company_id=company AND x.id=p_bill AND x.kind='invoice' AND x.status='confirmed';
-  IF NOT FOUND OR NOT EXISTS (SELECT 1 FROM public.supplier_invoices c WHERE c.company_id=company AND c.corrects_id=p_bill AND c.kind='credit_note' AND c.status='confirmed')
-     OR NOT EXISTS (SELECT 1 FROM public.payment_allocations a WHERE a.company_id=company AND a.supplier_invoice_id=p_bill AND a.released_at IS NULL
-                      AND (a.fiscal_evidence->>'ras')::bigint>0) THEN RETURN 0; END IF;
-  BEGIN
-    credit:=app._cgi_credit_lines(company,'out',p_bill,app._cgi_document_lines(company,'out',p_bill,b.total_centimes,coalesce(b.vat_centimes,0)));
-  EXCEPTION WHEN raise_exception THEN RETURN 0;  -- a credit note not linked to the lines yet
-  END;
-  WITH live AS (
-    SELECT a.fiscal_evidence AS f FROM public.payment_allocations a
-     WHERE a.company_id=company AND a.supplier_invoice_id=p_bill AND a.released_at IS NULL AND a.fiscal_evidence IS NOT NULL
-  ), paid AS (
-    SELECT x.rate_bp,sum(x.vat)::bigint AS vat FROM live CROSS JOIN LATERAL jsonb_to_recordset(f->'lines') x(rate_bp int,vat bigint) GROUP BY 1
-  ), net AS (
-    SELECT x.rate_bp,sum(x.vat)::bigint AS vat FROM jsonb_to_recordset(credit) x(rate_bp int,vat bigint) GROUP BY 1
-  ), kept AS (
-    SELECT coalesce(sum(app._cgi_credit_cap(p.vat,n.vat,false)),0) AS vat,coalesce(sum(p.vat),0) AS paid
-      FROM paid p JOIN net n ON n.rate_bp IS NOT DISTINCT FROM p.rate_bp
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog,app,public AS $$
+  WITH bill AS (
+    SELECT b.company_id,b.id,coalesce(b.vat_centimes,0)-sum(coalesce(c.vat_centimes,0)) AS vat
+      FROM public.supplier_invoices b JOIN public.supplier_invoices c ON (c.company_id,c.corrects_id)=(b.company_id,b.id) AND c.kind='credit_note' AND c.status='confirmed'
+     WHERE b.company_id=app.current_company_id() AND b.id=p_bill AND b.kind='invoice' AND b.status='confirmed' AND app.has_permission('supplier_payments.view')
+     GROUP BY 1,2
   ), taken AS (
-    SELECT (f->>'ras_bp')::integer AS bp,sum((f->>'vat')::bigint) AS vat,sum((f->>'ras')::bigint) AS ras FROM live GROUP BY 1
+    SELECT sum((a.fiscal_evidence->>'ras')::bigint) AS ras,min((a.fiscal_evidence->>'ras_bp')::integer) AS bp,max((a.fiscal_evidence->>'ras_bp')::integer) AS top
+      FROM bill b JOIN public.payment_allocations a ON (a.company_id,a.supplier_invoice_id)=(b.company_id,b.id)
+     WHERE a.released_at IS NULL AND (a.fiscal_evidence->>'ras')::bigint>0
   )
-  SELECT greatest(0,sum(t.ras)-sum(round(t.vat*t.bp/10000*CASE WHEN k.paid>0 THEN k.vat/k.paid ELSE 0 END)))::bigint
-    INTO excess FROM taken t CROSS JOIN kept k WHERE t.bp>0;
-  RETURN coalesce(excess,0);
-END $$;
+  SELECT coalesce((SELECT greatest(0,t.ras-round(b.vat*t.bp/10000))::bigint FROM bill b,taken t WHERE t.bp=t.top),0)
+$$;
 
 DO $patch$
 DECLARE body text; cur text; n integer; r record;
@@ -479,6 +536,7 @@ BEGIN
     'app._cgi_credit_terms(jsonb,jsonb,jsonb)'::regprocedure,
     'app._cgi_credit_cap(bigint,bigint,boolean)'::regprocedure,
     'app._cgi_credit_lost(bigint,bigint,bigint)'::regprocedure,
+    'app._cgi_credit_prorata(jsonb,bigint,bigint)'::regprocedure,
     'app._cgi_credit_loss_events(uuid,uuid)'::regprocedure,
     'app._cgi_post_credit_loss(uuid,uuid,text,date,boolean)'::regprocedure,
     'app.tg_cgi_credit_loss()'::regprocedure,
@@ -489,5 +547,17 @@ BEGIN
   END LOOP;
 END $own$;
 GRANT EXECUTE ON FUNCTION app.bill_withheld_excess(uuid) TO app_user;
+
+-- The books already on: the entry of each bill with a credit note, once, by the rule above (never in a declared or
+-- locked month). Books paused or not started: app._ledger_replay does it when they are turned on.
+DO $catchup$
+DECLARE r record;
+BEGIN
+  FOR r IN SELECT DISTINCT ON (s.company_id,e.bill) s.company_id,e.bill,e.source_id,e.source_event,e.day
+             FROM public.ledger_settings s CROSS JOIN LATERAL app._cgi_credit_loss_events(s.company_id) e
+            WHERE s.live ORDER BY s.company_id,e.bill,e.day DESC,e.ts DESC,e.source_id LOOP
+    PERFORM app._cgi_post_credit_loss(r.bill,r.source_id,r.source_event,r.day,false);
+  END LOOP;
+END $catchup$;
   $ddl$;
 END $migration$;

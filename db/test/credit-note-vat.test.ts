@@ -25,7 +25,7 @@ const line = (gross: number, rate: number): Line => ({ gross, vat: Math.round((g
 const sum = (lines: Line[], k: 'gross' | 'vat') => lines.reduce((s, l) => s + l[k], 0);
 
 /** A company with its books on (or not yet), and what the tests do with it. */
-async function world(t: TestDb, { live = true, regime }: { live?: boolean; regime?: string } = {}) {
+async function world(t: TestDb, { live = true, regime, prorata }: { live?: boolean; regime?: string; prorata?: number } = {}) {
   const c: InvoicingCo = await seedInvoicing(t, randomUUID());
   const company = c.co.companyId;
   const owner = <T extends object = Row>(sql: string, args: unknown[] = []) => t.asUser(c.as('owner'), (q) => q<T>(sql, args));
@@ -34,6 +34,8 @@ async function world(t: TestDb, { live = true, regime }: { live?: boolean; regim
   await owner("SELECT app.set_company_cost_basis('ht')");
   await admin("UPDATE suppliers SET tax_id='12233' WHERE id=$1", [c.p.supplier]);
   if (live) await ledgerOn(t, company, '2026-08-01');
+  const setProrata = (bp: number) => owner('SELECT app.save_ledger_settings($1::jsonb)', [JSON.stringify({ vat_prorata_bp: bp })]);
+  if (prorata !== undefined) await setProrata(prorata);
   if (regime) await owner('SELECT app.save_ledger_settings($1::jsonb)', [JSON.stringify({ vat_regime: regime })]);
   const [box] = await owner<{ id: string }>("SELECT app.create_cash_register('Caisse') AS id");
   await owner("SELECT app.post_cash_movement($1,'opening',1000000000,'2026-08-01')", [box!.id]);
@@ -90,6 +92,9 @@ async function world(t: TestDb, { live = true, regime }: { live?: boolean; regim
   };
   const correction = async (doc: string, on = '2100-01-01') =>
     (await admin<{ vat: number }>("SELECT coalesce(sum(r_vat),0)::int AS vat FROM app._ledger_vat_ded_state($1,$2::date) WHERE r_doc=$3 AND r_kind='bill' AND r_pay IS NULL", [company, on, doc]))[0]!.vat;
+  /** What the declared returns deduct, one month after the other, prorata applied. */
+  const filed = async () =>
+    (await admin<{ v: number }>('SELECT deductible_centimes::int AS v FROM vat_returns WHERE company_id=$1 ORDER BY period_end', [company])).map((x) => x.v);
   /** VAT lost to the cash limit, as the books hold it for a bill. */
   const lostInBooks = async (doc: string) =>
     (await admin<{ v: number }>(
@@ -114,7 +119,7 @@ async function world(t: TestDb, { live = true, regime }: { live?: boolean; regim
     }
     expect(await lostInBooks(doc)).toBe(lost);
   };
-  return { c, company, owner, admin, bill: paper, invoice, invoiceCredit, pay, release, cancel, declare, openOf, shares, deducted, correction, lostInBooks, recoverable, recheckNotes, agree };
+  return { c, company, owner, admin, bill: paper, invoice, invoiceCredit, pay, release, cancel, declare, openOf, shares, deducted, correction, filed, setProrata, lostInBooks, recoverable, recheckNotes, agree };
 }
 type World = Awaited<ReturnType<typeof world>>;
 const declareAll = async (w: World, from = 8) => {
@@ -260,7 +265,7 @@ it('VAT withheld: never negative, what was withheld in excess counts first, the 
   await w.pay(id, 120_000, day(8, 10), { fiscal: half }); // 18 000 of VAT withheld
   expect(await excess()).toBe(0);
   await w.bill([line(84_000, 2000)], day(9, 5), id); // 6 000 of VAT left at 20 %, 10 000 at 10 %
-  expect(await excess()).toBe(6_000); // 12 000 paid at 20 % for 6 000
+  expect(await excess()).toBe(2_000); // 18 000 withheld, 16 000 of VAT on the whole bill
   // the last payment has -6 000 + 4 000 of VAT: nothing is withheld, nothing more than the open amount is paid
   expect(await w.openOf(id)).toBe(8_000);
   expect(await advice(day(10, 5))).toBeNull();
@@ -269,7 +274,167 @@ it('VAT withheld: never negative, what was withheld in excess counts first, the 
   const [ras] = await w.admin<{ least: number; total: number }>("SELECT min((fiscal_evidence->>'ras')::int) AS least,sum((fiscal_evidence->>'ras')::int)::int AS total FROM payment_allocations WHERE supplier_invoice_id=$1", [id]);
   expect(ras).toEqual({ least: 0, total: 18_000 });
   expect(await w.openOf(id)).toBe(0);
-  expect(await excess()).toBe(2_000); // 18 000 withheld, 16 000 of VAT
+  expect(await excess()).toBe(2_000);
+  await expectLedgerClean(db, w.c.as('owner'));
+});
+
+describe('VAT withheld in excess: the exact figure, or nothing', () => {
+  const said = async (w: World, id: string, role: 'owner' | 'office' = 'owner') =>
+    (await db.asUser(w.c.as(role), (q) => q<{ v: number }>('SELECT app.bill_withheld_excess($1)::int AS v', [id])))[0]!.v;
+
+  it('two rates, the credit note settles the bill; only for the people who see supplier payments', async () => {
+    const w = await world(db);
+    const lines = [line(1_200_000, 2000), line(1_100_000, 1000)];
+    const credits = [line(1_000_000, 2000)];
+    const id = await w.bill(lines, day(8, 2), undefined, 'EQUIPMENT_WORKS');
+    await w.pay(id, 1_300_000 - 169_566, day(8, 10), { fiscal: { gross_centimes: 1_300_000, certificate_ref: 'R1' } });
+    await w.bill(credits, day(9, 5), id);
+    expect(await w.openOf(id)).toBe(0);
+    expect(await w.deducted(id)).toEqual({ 1000: [100_000, 0], 2000: [33_333, 0] });
+    expect(await said(w, id)).toBe(169_566 - 133_333);
+    expect(await said(w, id, 'office')).toBe(0);
+  });
+
+  it('a payment made whole counts: 100 000 withheld, 150 000 of VAT left, nothing in excess', async () => {
+    const w = await world(db);
+    const id = await w.bill([line(1_200_000, 2000)], day(8, 2), undefined, 'EQUIPMENT_WORKS');
+    await w.pay(id, 600_000, day(8, 10), { fiscal: { without_withholding: true } });
+    await w.pay(id, 500_000, day(8, 12), { fiscal: { gross_centimes: 600_000, certificate_ref: 'R2' } });
+    await w.bill([line(300_000, 2000)], day(9, 5), id);
+    expect(await said(w, id)).toBe(0);
+    await w.bill([line(600_000, 2000)], day(9, 6), id);
+    expect(await said(w, id)).toBe(50_000);
+  });
+
+  it('a later payment withholds only what was not withheld yet', async () => {
+    const w = await world(db);
+    const id = await w.bill([line(120_000, 2000), line(220_000, 1000)], day(8, 2), undefined, 'EQUIPMENT_WORKS');
+    await w.pay(id, 170_000 - 20_000, day(8, 10), { fiscal: { gross_centimes: 170_000, certificate_ref: 'R1' } }); // half of 40 000
+    await w.bill([line(120_000, 2000)], day(9, 5), id); // 20 000 of VAT left, all of it withheld
+    expect(await said(w, id)).toBe(0);
+    await w.pay(id, 20_000, day(9, 10));
+    await w.pay(id, await w.openOf(id), day(10, 5));
+    const [ras] = await w.admin<{ n: number; total: number }>("SELECT count(*)::int AS n,sum((fiscal_evidence->>'ras')::int)::int AS total FROM payment_allocations WHERE supplier_invoice_id=$1", [id]);
+    expect(ras).toEqual({ n: 3, total: 20_000 });
+  });
+
+  it('one centime stays to pay when the VAT is more than the payment', async () => {
+    const w = await world(db);
+    const id = await w.bill([line(120_000, 2000), line(100_000, 0)], day(8, 2), undefined, 'EQUIPMENT_WORKS');
+    await w.pay(id, 100_000, day(8, 10), { fiscal: { gross_centimes: 110_000, certificate_ref: 'R1' } });
+    await w.bill([line(100_000, 0)], day(9, 5), id);
+    // 10 000 to pay: the line without VAT gives 50 000 back, the other takes 60 000 with its 10 000 of VAT
+    const [advice] = await w.owner<{ v: { grossCentimes: number; withheldCentimes: number; netCentimes: number } }>("SELECT app.withholding_advice('out',$1,$2,NULL,NULL,NULL) AS v", [id, day(10, 5)]);
+    expect(advice!.v).toMatchObject({ grossCentimes: 10_000, withheldCentimes: 9_999, netCentimes: 1 });
+    await w.pay(id, 1, day(10, 5), { fiscal: { gross_centimes: 10_000, certificate_ref: 'R2' } });
+    expect(await w.openOf(id)).toBe(0);
+  });
+});
+
+describe('the VAT given back comes off the prorata at which it was deducted', () => {
+  // half of the bill paid (100 000 of VAT), then 150 000 of the 200 000 of VAT credited
+  const lines = [line(1_200_000, 2000), line(1_800_000, 0)];
+  const credits = [line(900_000, 2000)];
+
+  it.each([[5000, 10_000, 25_000], [10_000, 5000, 50_000], [0, 10_000, 0], [5000, 5000, 25_000]])('%i then %i: %i in all, given back once', async (before, after, all) => {
+    for (const sameMonth of [false, true]) {
+      const w = await world(db, { prorata: before });
+      const id = await w.bill(lines, day(8, 2));
+      await w.pay(id, 1_500_000, day(8, 10));
+      await w.declare(8);
+      if (sameMonth) await w.setProrata(after);
+      await w.bill(credits, day(9, 5), id);
+      if (!sameMonth) {
+        await w.declare(9);
+        expect(await w.filed()).toEqual([all * 2, 0 - all]);
+        await w.setProrata(after);
+      }
+      await w.pay(id, 600_000, day(sameMonth ? 9 : 10, 10));
+      expect(await w.openOf(id)).toBe(0);
+      await declareAll(w, sameMonth ? 9 : 10);
+      expect(await w.filed()).toEqual([all * 2, 0 - all, 0, 0]);
+      expect(await w.recoverable()).toBe(0);
+      await expectLedgerClean(db, w.c.as('owner'));
+    }
+  });
+
+  it('several payments at different percentages, one of them in cash, then two credit notes', async () => {
+    const w = await world(db, { prorata: 5000 });
+    const id = await w.bill([line(1_800_000, 2000)], day(8, 2));
+    await w.pay(id, 900_000, day(8, 10)); // 150 000 at 50 %
+    await w.declare(8);
+    await w.setProrata(10_000);
+    await w.pay(id, 900_000, day(9, 10), { cash: true }); // 150 000 at 100 %, of which 66 667 lost
+    await w.declare(9);
+    expect(await w.filed()).toEqual([75_000, 83_333]);
+    await w.setProrata(8000);
+    await w.bill([line(450_000, 2000)], day(10, 5), id); // a quarter comes off each
+    await w.declare(10);
+    expect((await w.filed())[2]).toBe(-18_750 - 20_833);
+    expect(await w.lostInBooks(id)).toBe(50_000);
+    await w.bill([line(450_000, 2000)], day(11, 5), id); // half in all
+    await w.declare(11);
+    expect((await w.filed()).reduce((s, v) => s + v, 0)).toBe(37_500 + 41_666);
+    expect(await w.recoverable()).toBe(0);
+    await expectLedgerClean(db, w.c.as('owner'));
+  });
+
+  it('a line paid at one percentage, another at the next: each gives its own back', async () => {
+    const at = async (moves: { line: string; p: number; vat: number; lost?: number }[], vat: number, lost = 0) =>
+      Object.fromEntries((await db.asAdmin((q) => q<{ p: number; vat: number; lost: number }>(
+        'SELECT prorata AS p,vat::int AS vat,lost::int AS lost FROM app._cgi_credit_prorata($1::jsonb,$2,$3)', [JSON.stringify(moves.map((m) => ({ lost: 0, ...m }))), vat, lost]))).map((x) => [x.p, [x.vat, x.lost]]));
+    // the third payment (100 %) gives back 300 of line a, paid at 50 %, and pays 300 of line b
+    expect(await at([{ line: 'a', p: 5000, vat: 500 }, { line: 'a', p: 10_000, vat: -300 }, { line: 'b', p: 10_000, vat: 300 }], 500)).toEqual({ 5000: [-300, 0], 10_000: [300, 0] });
+    // no line to give it back from: the rate, in proportion
+    expect(await at([{ line: 'a', p: 5000, vat: 600, lost: 60 }, { line: 'b', p: 10_000, vat: 300, lost: 300 }, { line: 'c', p: 2000, vat: -90, lost: -36 }], 810, 324)).toEqual({ 5000: [-60, -6], 10_000: [-30, -30], 2000: [90, 36] });
+    // more VAT once the bill is settled: shared the same way, however much it is
+    expect(await at([{ line: 'a', p: 5000, vat: 300 }, { line: 'a', p: 0, vat: 100 }], 480)).toEqual({ 5000: [60, 0], 0: [20, 0] });
+    expect(await at([{ line: 'a', p: 5000, vat: 3 }, { line: 'a', p: 0, vat: 1 }], 400)).toEqual({ 5000: [297, 0], 0: [99, 0] });
+    // the payment that was given back is gone: nothing stays below zero
+    expect(await at([{ line: 'a', p: 5000, vat: -300 }, { line: 'b', p: 10_000, vat: 100 }], 150)).toEqual({ 5000: [300, 0], 10_000: [50, 0] });
+  });
+});
+
+describe('a bill dated before the books', () => {
+  it('its payments keep their own shares, no row of the credit note', async () => {
+    const w = await world(db, { live: false });
+    const id = await w.bill([line(1_200_000, 2000)], day(7, 2));
+    await w.owner("SELECT app.ledger_activate_once($1,'2026-08-01',true)", [randomUUID()]);
+    await w.pay(id, 300_000, day(8, 10));
+    await w.declare(8);
+    await w.bill([line(300_000, 2000)], day(9, 5), id);
+    expect(await w.correction(id)).toBe(0);
+    await w.pay(id, 600_000, day(9, 10));
+    expect(await w.openOf(id)).toBe(0);
+    expect(await w.deducted(id)).toEqual({ 2000: [150_000, 0] });
+    await w.declare(9);
+    expect(await w.filed()).toEqual([0, 150_000]);
+    await expectLedgerClean(db, w.c.as('owner'));
+  });
+});
+
+it('VAT lost to the cash limit: a line given back takes its share along, a release too', async () => {
+  const w = await world(db);
+  const lines = [line(1_200_000, 2000), line(700_000, 0)];
+  const credits = [line(900_000, 2000)];
+  const id = await w.bill(lines, day(8, 2));
+  await w.pay(id, 950_000, day(8, 10), { cash: true }); // 100 000 of VAT, 47 368 lost
+  expect(await w.lostInBooks(id)).toBe(47_368);
+  await w.bill(credits, day(9, 5), id);
+  expect(await w.lostInBooks(id)).toBe(23_684);
+  const last = await w.pay(id, 50_000, day(10, 5));
+  expect((await w.shares(id))[2000]).toMatchObject({ vat: 50_000, lost: 23_684 });
+  await w.agree(id, credits, lines);
+  await w.release(last);
+  await w.agree(id, credits, lines);
+
+  // paid twice in cash, credited, then the second payment released: the first one alone
+  const b = await w.bill([line(1_800_000, 2000)], day(8, 2));
+  await w.pay(b, 900_000, day(9, 10), { cash: true });
+  const second = await w.pay(b, 900_000, day(9, 11), { cash: true });
+  await w.bill([line(900_000, 2000)], day(10, 5), b);
+  await w.release(second);
+  await w.agree(b, [line(900_000, 2000)], [line(1_800_000, 2000)]);
   await expectLedgerClean(db, w.c.as('owner'));
 });
 
@@ -395,6 +560,73 @@ it('settlements recorded before 1615 are replayed as they were calculated', asyn
     expect(await filed()).toEqual(returns);
     expect(await w.recoverable()).toBe(0);
     await expectLedgerClean(t, w.c.as('owner'));
+  } finally {
+    await t?.db.close();
+    rmSync(dir, { recursive: true, force: true });
+  }
+}, 300_000);
+
+it('books already on before 1615: the entries are there, returns and months can be declared and locked, what is closed stays', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'credit-note-vat-'));
+  let t: TestDb | undefined;
+  try {
+    const file = readdirSync(MIGRATIONS_DIR).find((f) => f.startsWith('1615_'))!;
+    for (const f of readdirSync(MIGRATIONS_DIR)) if (/^\d{4}_.*\.sql$/.test(f) && f < file) copyFileSync(join(MIGRATIONS_DIR, f), join(dir, f));
+    t = await createTestDb(dir);
+    const paidInCash = async (w: World) => {
+      const id = await w.bill([line(1_200_000, 2000)], day(8, 2));
+      await w.pay(id, 1_200_000, day(8, 10), { cash: true });
+      await w.bill([line(600_000, 2000)], day(9, 5), id);
+      return id;
+    };
+    const lock = (w: World, m: number) => w.owner('SELECT app.lock_period_once($1,2026,$2)', [randomUUID(), m]);
+    // nothing declared; August and September declared and locked; September locked only; paused; books not started; no credit note
+    const [open, closed, locked, paused, off, plain] = [await world(t), await world(t), await world(t), await world(t, { live: false }), await world(t, { live: false }), await world(t)];
+    await paused.owner("SELECT app.ledger_activate_once($1,'2026-08-01',true)", [randomUUID()]);
+    const bill = new Map<World, string>();
+    for (const w of [open, closed, locked, paused, off]) bill.set(w, await paidInCash(w));
+    await plain.pay(await plain.bill([line(1_200_000, 2000)], day(8, 2)), 1_200_000, day(8, 10), { cash: true });
+    for (const m of [8, 9]) { await closed.declare(m); await lock(closed, m); await lock(locked, m); }
+    await paused.owner('SELECT app.ledger_pause()');
+    const all = [open, closed, locked, paused, off, plain];
+    const books = (w: World) => w.admin<{ id: string }>(
+      'SELECT e.id,e.entry_date::text AS day,(SELECT jsonb_agg(to_jsonb(l) ORDER BY l.line_no) FROM ledger_lines l WHERE l.entry_id=e.id) AS lines FROM ledger_entries e WHERE e.company_id=$1 ORDER BY e.seq', [w.company]);
+    const rest = (w: World) => Promise.all([
+      w.admin('SELECT * FROM vat_returns WHERE company_id=$1 ORDER BY period_end', [w.company]),
+      w.admin('SELECT id,fiscal_evidence FROM payment_allocations WHERE company_id=$1 ORDER BY id', [w.company]),
+      w.admin('SELECT start_date::text,status FROM fiscal_periods WHERE company_id=$1 ORDER BY 1', [w.company])]);
+    const before = [];
+    for (const w of all) before.push({ books: await books(w), rest: await rest(w) });
+
+    copyFileSync(join(MIGRATIONS_DIR, file), join(dir, file));
+    expect(await migrate(t.db, dir)).toEqual(['1615']);
+    const added = [];
+    for (const [i, w] of all.entries()) {
+      const now = await books(w);
+      expect(now.slice(0, before[i]!.books.length)).toEqual(before[i]!.books);
+      expect((await rest(w)).slice(0, 2)).toEqual(before[i]!.rest.slice(0, 2));
+      added.push(now.slice(before[i]!.books.length).map((e) => (e as unknown as { day: string }).day));
+    }
+    expect(added).toEqual([[day(9, 5)], [day(10, 1)], [day(10, 1)], [], [], []]);
+    expect(await migrate(t.db, dir)).toEqual([]);
+
+    for (const w of [open, closed, locked]) {
+      expect(await w.lostInBooks(bill.get(w)!)).toBe(58_334);
+      await expectLedgerClean(t, w.c.as('owner'));
+    }
+    await lock(open, 8);
+    await open.owner('SELECT app.unlock_period_once($1,2026,8,$2)', [randomUUID(), 'test']);
+    await declareAll(open);
+    await declareAll(closed, 10);
+    await paused.owner('SELECT app.ledger_resume_once($1)', [randomUUID()]);
+    await declareAll(paused);
+    await off.owner("SELECT app.ledger_activate_once($1,'2026-08-01',true)", [randomUUID()]);
+    await declareAll(off);
+    for (const w of [open, closed, paused, off]) {
+      expect(await w.lostInBooks(bill.get(w)!)).toBe(58_334);
+      expect(await w.recoverable()).toBe(0);
+      await expectLedgerClean(t, w.c.as('owner'));
+    }
   } finally {
     await t?.db.close();
     rmSync(dir, { recursive: true, force: true });
