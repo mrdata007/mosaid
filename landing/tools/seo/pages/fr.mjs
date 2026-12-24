@@ -85,11 +85,11 @@ export default enrichBuy(enrichMoney([
       },
       {
         id: 'bordereau', h2: 'Bordereau des prix et offre', toc: 'Bordereau',
-        body: `<p>Saisissez le bordereau des prix d’un marché public au Maroc ou importez-le depuis Excel, complétez vos prix unitaires, puis sortez le document en PDF. Le bordereau des prix et le détail estimatif restent rattachés au lot concerné.</p>`,
+        body: `<p>Saisissez le bordereau des prix d’un marché public au Maroc ou importez-le depuis Excel, complétez vos prix unitaires, puis sortez le document en PDF. Le bordereau des prix et le détail estimatif restent rattachés au lot concerné. Pour préparer ou contrôler votre offre en amont, téléchargez notre <a href="modeles/modele-bordereau-prix-bpde-checklist-marches-publics.html">modèle Excel de BPDE gratuit</a>.</p>`,
       },
       {
         id: 'execution', h2: 'Exécution : ordres de service, attachements et décomptes', toc: 'Exécution',
-        body: `<p>Après l’attribution, le contrat réunit les délais, les ordres de service, les avenants, les réceptions et les attachements. Le décompte provisoire d’un marché public se prépare à partir des quantités constatées, puis conduit à la facture.</p>
+        body: `<p>Après l’attribution, le contrat réunit les délais, les ordres de service, les <a href="articles/avenant-marche-public-travaux.html">avenants de marché public</a>, les réceptions et les attachements. Le décompte provisoire d’un marché public se prépare à partir des quantités constatées, puis conduit à la facture.</p>
 <ul><li>retenue de garantie, avance et pénalités de retard sont calculées à partir des conditions que vous saisissez ;</li><li>la révision des prix se saisit en montant : Mosaid n’applique pas de formule d’index (pour préparer ce montant, voir nos <a href="guides/revision-prix-marches-btp-index-bat6.html">index de révision des prix et calculateur</a>) ;</li><li>pour les marchés publics, le suivi du délai de paiement donne une estimation des intérêts moratoires ;</li><li>la marge se lit par marché, à partir des dépenses enregistrées.</li></ul>
 <p>Vérifiez toujours ces montants avec le CPS et le CCAG applicable à votre marché.</p>`,
       },
@@ -105,17 +105,17 @@ export default enrichBuy(enrichMoney([
     ],
   },
   {
-    file: 'guide-marches-publics-maroc.html', lang: 'fr', updated, modified: '2026-12-17', crumb: 'Guide des marchés publics', parent: 'logiciel-marches-publics-maroc.html',
-    title: 'Marchés publics au Maroc : guide et lexique | Mosaid',
-    description: 'Appel d’offres, CPS, cautionnement provisoire et définitif, retenue de garantie, attachement et décompte : les mots des marchés publics au Maroc.',
-    h1: 'Marchés publics au Maroc : le guide des mots à connaître',
+    file: 'guide-marches-publics-maroc.html', lang: 'fr', updated, modified: '2026-12-24', crumb: 'Guide des marchés publics', parent: 'logiciel-marches-publics-maroc.html',
+    title: 'Marchés publics Maroc : guide, CCAG-T et lexique | Mosaid',
+    description: 'Décret 2-22-431 et CCAG-Travaux 2016 au Maroc : appel d’offres, CPS, BPDE, cautions, retenue de garantie, attachement, avenant et décompte expliqués.',
+    h1: 'Marchés publics au Maroc : le guide des mots à connaître (décret 2-22-431 et CCAG-T)',
     lead: 'Un lexique simple pour les entreprises qui soumissionnent : de l’avis d’appel d’offres à la réception définitive.',
     card: ['Guide des marchés publics', 'CPS, cautions, bordereau, attachement, décompte : le lexique.'],
     related: ['logiciel-marches-publics-maroc.html', 'logiciel-btp-suivi-chantier.html', 'comptabilite-facturation-maroc.html'],
     sections: [
       {
         id: 'cadre', h2: 'Le cadre : décret des marchés publics et CCAG', toc: 'Cadre',
-        body: `<p>Le décret des marchés publics au Maroc en vigueur est le décret n° 2-22-431 du 8 mars 2023, applicable depuis le 1<sup>er</sup> septembre 2023 ; on l’appelle souvent « décret marchés publics 2023 ». L’exécution des travaux relève en outre du cahier des clauses administratives générales, le CCAG-Travaux au Maroc, et des clauses propres à chaque marché.</p>
+        body: `<p>Le décret des marchés publics au Maroc en vigueur est le décret n° 2-22-431 du 8 mars 2023, applicable depuis le 1<sup>er</sup> septembre 2023 ; on l’appelle souvent « décret marchés publics 2023 » (voir aussi notre <a href="guides/marches-publics-tpme-offre-basse-enregistrement.html">guide marchés réservés TPME 30 % et offre basse</a>). L’exécution des travaux relève en outre du cahier des clauses administratives générales, le CCAG-Travaux au Maroc (CCAG-T 2016, décret n° 2-14-394), et des clauses propres à chaque marché.</p>
 <p>Les avis et les dossiers sont publiés sur le portail des marchés publics du Maroc, marchespublics.gov.ma, qui reste la source de référence.</p>
 <p class="doc__note">Ces définitions sont simplifiées. Elles ne remplacent ni les textes en vigueur ni le dossier de votre marché : en cas de doute, c’est le texte officiel qui s’applique.</p>`,
       },
@@ -129,7 +129,7 @@ export default enrichBuy(enrichMoney([
           ['appel-offres', 'Appel d’offres au Maroc', 'Procédure par laquelle un maître d’ouvrage met des entreprises en concurrence et attribue le marché selon les critères annoncés dans le dossier.'],
           ['avis', 'Avis d’appel d’offres', 'Publication qui annonce la consultation : objet, acheteur, dates, estimation éventuelle et lieu de retrait du dossier.'],
           ['cps', 'CPS de marché public : définition', 'Le cahier des prescriptions spéciales fixe les clauses du marché : prestations, délais, prix, garanties et pénalités.'],
-          ['bordereau', 'Bordereau des prix unitaires', 'Liste des prestations avec un prix pour chaque unité. Le détail estimatif multiplie ces prix par les quantités prévues. Méthode et exemple : <a href="articles/bordereau-prix-offre-financiere.html">bordereau des prix (BPDE) et offre financière</a>.'],
+          ['bordereau', 'Bordereau des prix unitaires', 'Liste des prestations avec un prix pour chaque unité. Le détail estimatif multiplie ces prix par les quantités prévues. Méthode et exemple : <a href="articles/bordereau-prix-offre-financiere.html">bordereau des prix (BPDE) et offre financière</a> et <a href="modeles/modele-bordereau-prix-bpde-checklist-marches-publics.html">modèle Excel BPDE gratuit</a>.'],
           ['caution-provisoire', 'Cautionnement provisoire au Maroc', 'Garantie demandée au concurrent pour assurer le sérieux de son offre. Son montant figure dans le dossier et sa restitution obéit aux règles du décret. Voir <a href="articles/cautionnement-provisoire.html">le cautionnement provisoire : montant et mainlevée</a>.'],
         ],
       },
@@ -140,7 +140,7 @@ export default enrichBuy(enrichMoney([
           ['ordre-service', 'Ordre de service de marché public : définition', 'Décision écrite du maître d’ouvrage adressée au titulaire, par exemple pour commencer, arrêter ou reprendre les travaux.'],
           ['attachement', 'Attachement de travaux : définition', 'Constat écrit des quantités réellement exécutées. L’attachement de travaux au Maroc sert de base au décompte. Exemple et modèle : <a href="articles/attachements-decomptes-travaux.html">attachement des travaux et décompte</a>.'],
           ['retenue', 'Retenue de garantie', 'La retenue de garantie de travaux en marché public est une somme prélevée sur les paiements pour couvrir la réparation des défauts. Elle peut être remplacée par une caution lorsque les textes le permettent.'],
-          ['revision', 'Révision des prix au Maroc', 'Ajustement du montant selon la formule et les index prévus par le marché, lorsque les prix sont révisables. Les valeurs des index du mois et un calculateur sont sur notre page <a href="guides/revision-prix-marches-btp-index-bat6.html">index de révision des prix 2026</a>.'],
+          ['revision', 'Révision des prix au Maroc', 'Ajustement du montant selon la formule et les index prévus par le marché, lorsque les prix sont révisables. Les valeurs des index du mois et un calculateur sont sur notre page <a href="guides/revision-prix-marches-btp-index-bat6.html">barème d’indexation et index de révision des prix 2026</a>. En cas de travaux supplémentaires, voir <a href="articles/avenant-marche-public-travaux.html">avenant de marché public au Maroc</a>.'],
         ],
       },
       {
@@ -148,7 +148,7 @@ export default enrichBuy(enrichMoney([
         terms: [
           ['decompte', 'Décompte provisoire et décompte définitif', 'Les décomptes provisoires établissent les acomptes au fil de l’exécution. Le décompte définitif arrête le montant total résultant de l’exécution ; lorsqu’il y a des décomptes partiels définitifs, le décompte général définitif les récapitule. On cherche souvent ce solde sous les noms de décompte final d’un marché public ou de décompte général d’un marché public.'],
           ['reception', 'Réception provisoire et définitive d’un marché public', 'La réception provisoire constate l’achèvement des travaux et ouvre le délai de garantie. La réception définitive intervient à la fin de ce délai. Voir <a href="articles/penalites-retard-reception-travaux.html">pénalités de retard et réception des travaux</a>.'],
-          ['bon-commande', 'Bon de commande de marché public au Maroc', 'Procédure simplifiée pour des achats de faible montant, dans la limite fixée par la réglementation.'],
+          ['bon-commande', 'Bon de commande de marché public au Maroc', 'Procédure simplifiée pour des achats de faible montant, dans la limite fixée par la réglementation. Voir le détail : <a href="articles/bon-de-commande-public.html">bon de commande public au Maroc : seuil et procédure</a>.'],
         ],
       },
     ],
@@ -198,7 +198,7 @@ export default enrichBuy(enrichMoney([
       {
         id: 'ressources', h2: 'Guides pratiques sur la facturation au Maroc', toc: 'Guides pratiques',
         body: `<p>Pour approfondir vos obligations et structurer votre cycle de vente, consultez nos dossiers dédiés :</p>
-<ul><li><a href="articles/choisir-logiciel-facturation-maroc.html">Comment choisir un logiciel de facturation au Maroc pour une PME</a> ;</li><li><a href="articles/numerotation-factures-maroc.html">Numérotation des factures au Maroc : règles et erreurs à éviter</a> ;</li><li><a href="articles/mentions-facture-maroc.html">Les mentions habituelles d’une facture au Maroc (ICE, IF, RC)</a> ;</li><li><a href="articles/facture-acompte-maroc.html">Facture d’acompte au Maroc : émission, TVA et déduction sur le solde</a> ;</li><li><a href="articles/facture-proforma-devis-maroc.html">Facture proforma et devis au Maroc : différences et passage en facture</a> ;</li><li><a href="articles/passer-excel-logiciel-facturation.html">Quitter Excel pour un logiciel de facturation : méthode de migration</a> ;</li><li><a href="articles/facture-avoir-retour-client.html">Comment faire une facture d’avoir après un retour client</a>.</li></ul>`,
+<ul><li><a href="articles/choisir-logiciel-facturation-maroc.html">Comment choisir un logiciel de facturation au Maroc pour une PME</a> ;</li><li><a href="articles/numerotation-factures-maroc.html">Numérotation des factures au Maroc : règles et erreurs à éviter</a> ;</li><li><a href="articles/mentions-facture-maroc.html">Les mentions habituelles d’une facture au Maroc (ICE, IF, RC)</a> ;</li><li><a href="articles/facture-acompte-maroc.html">Facture d’acompte au Maroc : émission, TVA et déduction sur le solde</a> ;</li><li><a href="articles/facture-proforma-devis-maroc.html">Facture proforma et devis au Maroc : différences et passage en facture</a> ;</li><li><a href="articles/passer-excel-logiciel-facturation.html">Quitter Excel pour un logiciel de facturation : méthode de migration</a> ;</li><li><a href="articles/facture-avoir-retour-client.html">Comment faire une facture d’avoir après un retour client</a> ;</li><li><a href="outils/calculateur-droit-de-timbre-maroc.html">Calculateur du taux de droit de timbre 0,25 % sur espèces (CGI 2026)</a> ;</li><li><a href="guides/facturation-electronique-maroc-2026-2027.html">Facturation électronique au Maroc 2026–2027 : guide DGI</a>.</li></ul>`,
       },
     ],
     faq: [
@@ -519,7 +519,7 @@ export default enrichBuy(enrichMoney([
     alternates: { ar: 'ar-oujour-paie.html' },
     title: 'Logiciel de paie au Maroc : bulletins, CNSS et IR | Mosaid',
     description: 'Logiciel de paie au Maroc pour PME : bulletins de paie, CNSS, AMO et IR, acomptes, virements, préparation Damancom e-BDS et état 9421.',
-    h1: 'Module Paie au Maroc : bulletins de salaire, retenues et fichiers prêts à déposer',
+    h1: 'Logiciel de paie en ligne au Maroc : bulletins, CNSS, AMO et IR',
     lead: 'Ce logiciel de gestion de paie au Maroc fonctionne comme un logiciel de paie en ligne : préparez la gestion de la paie au Maroc étape par étape et sortez vos fichiers de virement et de déclaration.',
     card: ['Paie', 'Bulletins de salaire, CNSS, AMO, IR, acomptes et fichiers bancaires.'],
     related: ['logiciel-btp-suivi-chantier.html', 'securite-donnees.html', 'logiciel-erp-maroc.html'],
@@ -527,7 +527,7 @@ export default enrichBuy(enrichMoney([
       {
         id: 'calcul', h2: 'Salariés au mois, à la journée ou à l’heure', toc: 'Calcul de la paie',
         body: `<p>Le module Paie de Mosaid couvre les salariés payés au mois, à la journée ou à l’heure (hors travail à la tâche et régime agricole SMAG), ainsi que le suivi des intervenants occasionnels, pour éditer chaque bulletin de paie au Maroc sans tableur dispersé.</p>
-<ul><li>salaire de base ou jours / heures validés, heures supplémentaires, prime d’ancienneté, primes saisies par les RH et jours payés (congés, jours fériés) ;</li><li>calcul des retenues et cotisations (CNSS, AMO, CIMR selon le contrat de votre entreprise, impôt sur le revenu IR) à partir de barèmes datés que votre comptable peut vérifier avant validation ;</li><li>gestion des acomptes en cours de mois avec reçu PDF signé et retenue automatique sur le bulletin suivant.</li></ul>`,
+<ul><li>salaire de base ou jours / heures validés, heures supplémentaires, prime d’ancienneté, primes saisies par les RH et jours payés (congés, jours fériés) ;</li><li>calcul des retenues et cotisations (CNSS, AMO, CIMR selon le contrat de votre entreprise, impôt sur le revenu IR) à partir de barèmes datés que votre comptable peut vérifier avant validation (testez les barèmes 2026 et 2027 avec notre <a href="outils/simulateur-salaire-net-brut-maroc.html">simulateur de salaire net / brut Maroc</a>) ;</li><li>gestion des acomptes en cours de mois avec reçu PDF signé et retenue automatique sur le bulletin suivant.</li></ul>`,
       },
       {
         id: 'validation', h2: 'Validation en trois étapes et écriture comptable', toc: 'Validation et bulletins',
@@ -538,7 +538,7 @@ export default enrichBuy(enrichMoney([
         id: 'fichiers', h2: 'Virements bancaires, CNSS e-BDS et état 9421', toc: 'Virements et déclarations',
         body: `<p>Mosaid prépare les fichiers que vous déposez vous-même sur vos portails habituels :</p>
 <ul><li><strong>virements de salaires</strong> : export au format SIMT 34 ou en CSV configurable, avec RIB bénéficiaires protégés ;</li><li><strong>déclaration CNSS au Maroc</strong> : pour préparer votre déclaration CNSS Damancom, importez le fichier préétabli téléchargé sur Damancom, contrôlez les correspondances et les écarts, puis exportez le fichier BDS ;</li><li><strong>déclaration annuelle des salaires (état 9421 au Maroc)</strong> : contrôle des champs manquants et génération du fichier XML de l’état 9421 Simpl-IR à vérifier avant dépôt.</li></ul>
-<p class="doc__note">Mosaid ne se connecte pas à votre banque et ne dépose aucune déclaration à votre place sur Damancom ou Simpl-IR. Vérifiez toujours vos barèmes et vos fichiers avec votre comptable avant dépôt.</p>`,
+<p class="doc__note">Mosaid ne se connecte pas à votre banque et ne dépose aucune déclaration à votre place sur Damancom ou Simpl-IR. Vérifiez toujours vos barèmes et vos fichiers avec votre comptable avant dépôt. Pour revoir les taux et échéances en détail, consultez notre <a href="guides/paie-marocaine-2026-cnss-amo-damancom.html">guide de la paie marocaine (CNSS, AMO, IR et Damancom)</a>.</p>`,
       },
       {
         id: 'confidentialite-paie', h2: 'Cloisonnement strict et limites actuelles', toc: 'Confidentialité et limites',
@@ -571,7 +571,7 @@ export default enrichBuy(enrichMoney([
       {
         id: 'remises', h2: 'Bordereaux de remise et rapprochement bancaire', toc: 'Remises en banque',
         body: `<p>Groupez les chèques et LCN à déposer dans un bordereau de remise numéroté. Lorsque vous importez votre relevé bancaire au format CSV ou Excel, le rapprochement bancaire retrouve les titres par leur numéro pour marquer les encaissements et repérer immédiatement un rejet.</p>
-<p>En cas d’impayé, vous enregistrez la date de l’avis et le motif de rejet ; le solde du client ou du fournisseur reflète aussitôt la réalité.</p>`,
+<p>En cas d’impayé, vous enregistrez la date de l’avis et le motif de rejet ; le solde du client ou du fournisseur reflète aussitôt la réalité. Pour préparer une remise sur tableur, téléchargez notre <a href="modeles/modele-bordereau-remise-cheques-excel.html">modèle Excel de bordereau de remise de chèques</a>, et pour les délais légaux après rejet, lisez le <a href="guides/gestion-lcn-cheques-maroc-incidents-bam.html">guide chèque et LCN au Maroc</a>.</p>`,
       },
       {
         id: 'impression', h2: 'Carnets et impression sur vos formules bancaires', toc: 'Carnets et impression',

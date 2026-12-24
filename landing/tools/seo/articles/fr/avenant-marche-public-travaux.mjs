@@ -1,8 +1,9 @@
 export default [
   {
     slug: 'avenant-marche-public-travaux',
-    title: 'Avenant de marché public au Maroc et travaux supplémentaires',
-    description: 'Identifiez quand un avenant intervient dans un marché de travaux, préparez son chiffrage et suivez l’ordre de service, l’approbation et la notification.',
+    title: 'Avenant marché public Maroc : plafond 10 % et CCAG-T',
+    description: 'Avenant de marché public de travaux au Maroc (CCAG-T art. 12 et 55) : plafond 10 %, travaux supplémentaires, chiffrage, ordre de service et approbation.',
+    modified: '2026-12-24',
     h1: 'Comment préparer et suivre un avenant de marché public de travaux ?',
     lead: 'Une prestation imprévue apparaît en cours de travaux. Avant de la chiffrer, retrouvez la clause concernée et identifiez la pièce qui encadre le changement. Un dossier bien suivi permet de rapprocher la demande, son coût, sa notification et les travaux exécutés.',
     crumb: 'Avenant de marché de travaux',
@@ -39,7 +40,7 @@ export default [
       {
         id: 'suivi', h2: '5. Assurer le suivi des avenants après approbation', toc: 'Approbation et suivi',
         body: `<p>L’article 12 rattache le caractère définitif de l’avenant à son approbation par l’autorité compétente. Le maître d’ouvrage en notifie une copie à l’entrepreneur par ordre de service. Enregistrez la date, l’ordre et la version reçue. Vérifiez le prix, les références et le délai qui figurent sur la pièce. Reportez les modifications au responsable du planning et à l’équipe qui suit les dépenses.</p>
-<p>Lors des relevés, conservez la référence de chaque prestation modifiée et rapprochez ce qui est exécuté de la pièce correspondante. Cela permet de suivre les quantités constatées, le montant valorisé et l’état des pièces avant les opérations de fin de chantier. Pour les étapes suivantes, voyez le <a href="articles/attachements-decomptes-travaux.html">guide sur les attachements et décomptes</a>.</p>
+<p>Lors des relevés, conservez la référence de chaque prestation modifiée et rapprochez ce qui est exécuté de la pièce correspondante. Cela permet de suivre les quantités constatées, le montant valorisé et l’état des pièces avant les opérations de fin de chantier. Pour les étapes suivantes, voyez le <a href="articles/attachements-decomptes-travaux.html">guide sur les attachements et décomptes</a> et notre <a href="guides/revision-prix-marches-btp-index-bat6.html">barème d’indexation de révision des prix 2026</a>.</p>
 <p>Dans la formule Marchés de Mosaid, vous pouvez suivre les avenants avec les ordres de service et le dossier du marché. Découvrez la <a href="logiciel-marches-publics-maroc.html">page Mosaid Marchés publics</a> ou <a href="inscription/">créez votre compte</a> autour d’un exemple de changement en cours de chantier.</p>`,
       },
     ],

@@ -32,7 +32,7 @@ const GUIDES = [
         id: 'preparer',
         h2: 'Quatre actions concrètes pour préparer votre PME dès 2026',
         toc: 'Se préparer',
-        body: `<ol><li><strong>Nettoyer les fiches clients et fournisseurs :</strong> contrôlez chaque ICE à 15 chiffres avec notre <a href="outils/convertisseur-montant-lettres-ice-tva.html">vérificateur d’ICE</a> et vérifiez l’identité sur ice.gov.ma.</li><li><strong>Quitter Word et Excel :</strong> un tableur ne verrouille ni la séquence numérique ni la liaison entre avoirs et factures d’origine.</li><li><strong>Appliquer les taux de TVA 2026 :</strong> 20 %, 10 % et 0 %.</li><li><strong>Suivre les annonces officielles de la DGI</strong> avec votre expert-comptable.</li></ol>
+        body: `<ol><li><strong>Nettoyer les fiches clients et fournisseurs :</strong> contrôlez chaque ICE à 15 chiffres avec notre <a href="outils/convertisseur-montant-lettres-ice-tva.html">vérificateur d’ICE</a> et vérifiez l’identité sur ice.gov.ma.</li><li><strong>Quitter Word et Excel :</strong> un tableur ne verrouille ni la <a href="articles/numerotation-factures-maroc.html">numérotation continue des factures</a> ni la liaison entre avoirs et factures d’origine.</li><li><strong>Appliquer les taux de TVA 2026 :</strong> 20 %, 10 % et 0 %.</li><li><strong>Suivre les annonces officielles de la DGI</strong> avec votre expert-comptable.</li></ol>
 <p class="doc__note">Transparence Mosaid : Mosaid assure une numérotation continue, imprime vos mentions légales (ICE, IF, RC, patente) et relie devis, BL, factures et avoirs, mais n’est pas connecté à ce jour à une plateforme de facturation électronique de la DGI.</p>`,
       },
     ],
@@ -49,6 +49,7 @@ const GUIDES = [
     crumb: 'Loi 69-21 et SIMPL',
     article: true,
     title: 'Loi 69-21 délais de paiement Maroc et déclaration SIMPL | Mosaid',
+    modified: '2026-12-24',
     description: 'Guide 2026 de la loi 69-21 au Maroc : seuil de 2 MDH, déclaration trimestrielle SIMPL, calcul des amendes (BAM + 0,85 %/mois) et pièges à éviter.',
     h1: 'Loi 69-21 sur les délais de paiement : déclaration SIMPL (>2 MDH) et amendes',
     lead: 'Toutes les entreprises marocaines dépassant 2 millions de dirhams de chiffre d’affaires HT doivent déposer une déclaration trimestrielle sur SIMPL et acquitter les amendes de retard au Trésor.',
@@ -67,7 +68,7 @@ const GUIDES = [
         h2: 'Calcul des amendes et pièges courants à éviter',
         toc: 'Amendes et pièges',
         body: `<ul><li><strong>Base de calcul :</strong> le montant TTC de chaque facture fournisseur payée ou échue hors délai.</li><li><strong>Taux :</strong> taux directeur de Bank Al-Maghrib pour le 1er mois de retard + 0,85 % par mois ou fraction de mois supplémentaire (tout mois commencé est dû en entier). Estimez votre exposition avec notre <a href="outils/calculateur-amendes-loi-69-21.html">calculateur d’amendes loi 69-21</a>.</li><li><strong>Piège n° 1 :</strong> oublier de déclarer un trimestre « néant » expose à une amende forfaitaire de 5 000 DH à 250 000 DH selon votre chiffre d’affaires.</li><li><strong>Piège n° 2 :</strong> une facture contestée non documentée par écrit reste comptabilisée comme échue.</li></ul>
-<p class="doc__note">Mosaid dresse la liste de vos factures fournisseurs dépassant les délais pour votre comptable, mais ne dépose pas la déclaration SIMPL à votre place.</p>`,
+<p class="doc__note">Mosaid dresse la liste de vos factures fournisseurs dépassant les délais pour votre comptable, mais ne dépose pas la déclaration SIMPL à votre place. Pour vos clients en retard, partez de nos <a href="modeles/modele-lettre-relance-impaye.html">modèles Word de lettre de relance</a>, et pour vos chèques ou LCN rejetés, consultez notre <a href="guides/gestion-lcn-cheques-maroc-incidents-bam.html">guide chèque et LCN</a>.</p>`,
       },
     ],
     faq: [
@@ -120,6 +121,7 @@ const GUIDES = [
     crumb: 'Marchés publics TPME 2026',
     article: true,
     title: 'Marchés réservés TPME 30 %, offre basse et 0,1 % | Mosaid',
+    modified: '2026-12-24',
     description: 'Décret 2-22-431 au Maroc : quota de 30 % réservé aux TPME, seuil d’offre anormalement basse (-20 % / -25 %) et droit d’enregistrement des marchés publics.',
     h1: 'Marchés publics (décret 2-22-431) : marchés réservés TPME, offre basse et enregistrement',
     lead: 'Trois règles clés à maîtriser pour soumissionner efficacement en 2026 : le quota de 30 % réservé aux TPME, la règle de l’offre anormalement basse et les frais d’enregistrement du marché.',
@@ -138,7 +140,7 @@ const GUIDES = [
         h2: 'Offre anormalement basse et droit d’enregistrement à 0,1 %',
         toc: 'Offre basse & 0,1 %',
         body: `<ul><li><strong>Offre anormalement basse :</strong> toute offre inférieure de plus de <strong>20 %</strong> à l’estimation (travaux) ou de plus de <strong>25 %</strong> (fournitures et services) est écartée d’office avant le calcul du prix de référence. Testez vos scénarios avec notre <a href="outils/simulateur-prix-reference-marches-publics.html">simulateur de prix de référence</a>.</li><li><strong>Enregistrement marché public 0,1 % :</strong> la loi de finances 2026 révise le régime d’enregistrement des actes et marchés publics (droit proportionnel de 0,1 % selon les dispositions fiscales applicables) : confirmez le montant exact auprès de votre comptable avant la signature du marché.</li></ul>
-<p>Centralisez vos dossiers d’appel d’offres, cautions et décomptes dans le <a href="logiciel-marches-publics-maroc.html">logiciel marchés publics Mosaid</a>.</p>`,
+<p>Centralisez vos dossiers d’appel d’offres, cautions et décomptes dans le <a href="logiciel-marches-publics-maroc.html">logiciel marchés publics Mosaid</a>. Après l’attribution, appuyez-vous sur notre <a href="guides/revision-prix-marches-btp-index-bat6.html">barème d’indexation et calculateur de révision des prix 2026</a> et notre guide sur <a href="articles/avenant-marche-public-travaux.html">les avenants de marché public</a>.</p>`,
       },
     ],
     faq: [
@@ -152,13 +154,13 @@ const GUIDES = [
     file: 'guides/gestion-lcn-cheques-maroc-incidents-bam.html',
     lang: 'fr',
     updated,
-    modified: '2026-12-17',
+    modified: '2026-12-24',
     parent: 'guides/index.html',
     alternates: { ar: 'guides/ar-gestion-lcn-cheques-maroc-incidents-bam.html' },
     crumb: 'Guide LCN et chèques Maroc',
     article: true,
-    title: 'Chèque et LCN au Maroc : règles, rejet et recours | Mosaid',
-    description: 'Chèque rejeté ou LCN impayée : présentation sous 20 jours ou 5 jours ouvrables, protêt, mise en demeure de 30 jours (loi 71-24) et recours du porteur.',
+    title: 'Chèque et LCN Maroc 2026 : délais, rejet, recours | Mosaid',
+    description: 'Chèque rejeté ou LCN impayée au Maroc (loi 71-24) : présentation 20 j / 5 j ouvrables, protêt, mise en demeure 30 j, prescription et incidents BAM.',
     h1: 'Chèque et LCN au Maroc : règles, rejet et recours du porteur',
     lead: 'Un chèque se présente dans les 20 jours de sa date ; une LCN, le jour de l’échéance ou l’un des cinq jours ouvrables suivants. En cas de rejet, gardez le justificatif de la banque, faites dresser le protêt de la LCN dans les cinq jours ouvrables et agissez avant la prescription. Voici les règles, l’aval, l’escompte et les recours.',
     card: ['Chèque et LCN : rejet et recours', 'Délais de présentation, protêt, mise en demeure, prescription, aval et escompte.'],
@@ -184,7 +186,7 @@ const GUIDES = [
         h2: 'Incidents de paiement Bank Al-Maghrib et suivi effets de commerce',
         toc: 'Incidents & suivi',
         body: `<p>Un chèque ou une LCN revenu impayé pour défaut ou insuffisance de provision entraîne une déclaration au Service central des incidents de paiement (SCIP) de Bank Al-Maghrib et peut conduire à une interdiction bancaire.</p>
-<p>Un suivi effets de commerce rigoureux est donc vital. Commencez avec notre <a href="modeles/modele-echeancier-cheques-lcn-excel.html">modèle Excel d’échéancier chèques et LCN</a> ou passez au <a href="logiciel-cheques-lcn-maroc.html">module Chèques et LCN de Mosaid</a> (portefeuille reçu/émis, remises, impayés et impression calibrée ; notez que l’escompte et l’endossement ne font pas partie de l’offre actuelle).</p>`,
+<p>Un suivi effets de commerce rigoureux est donc vital. Commencez avec notre <a href="modeles/modele-echeancier-cheques-lcn-excel.html">modèle Excel d’échéancier chèques et LCN</a> et notre <a href="modeles/modele-bordereau-remise-cheques-excel.html">modèle Excel de bordereau de remise de chèques</a>, ou passez au <a href="logiciel-cheques-lcn-maroc.html">module Chèques et LCN de Mosaid</a> (portefeuille reçu/émis, remises, impayés et impression calibrée ; notez que l’escompte et l’endossement ne font pas partie de l’offre actuelle).</p>`,
       },
     ],
     faq: [

@@ -158,7 +158,7 @@ const TOOLS = [
         toc: 'Règles CCAG-T',
         body: `<p>Dans les marchés publics de travaux régis par le CCAG-T au Maroc, la retenue de garantie est prélevée au taux de <strong>10 % sur le montant de chaque décompte provisoire</strong>. Elle cesse de croître dès que le cumul des sommes retenues atteint <strong>7 % du montant initial du marché</strong> (augmenté le cas échéant des avenants).</p>
 <p>Sur le dernier décompte qui franchit ce seuil, seul le reliquat nécessaire pour atteindre 7 % est prélevé. Les décomptes suivants sont ensuite réglés sans nouvelle retenue de garantie. L’entreprise peut également demander à remplacer la retenue de garantie par une caution bancaire personnelle et solidaire.</p>
-<p>Pour suivre vos attachements, situations de travaux, décomptes et retenues de garantie sur chaque chantier, découvrez le <a href="logiciel-btp-suivi-chantier.html">logiciel BTP et suivi de chantier Mosaid</a>.</p>`,
+<p>Pour suivre vos attachements, situations de travaux, décomptes et retenues de garantie sur chaque chantier, découvrez le <a href="logiciel-btp-suivi-chantier.html">logiciel BTP et suivi de chantier Mosaid</a>. Pour calculer la révision des prix sur vos décomptes, utilisez aussi notre <a href="guides/revision-prix-marches-btp-index-bat6.html">barème d’indexation et calculateur BAT6 / TR 2026</a>.</p>`,
       },
     ],
     faq: [
@@ -171,17 +171,18 @@ const TOOLS = [
     file: 'outils/simulateur-salaire-net-brut-maroc.html',
     lang: 'fr',
     updated: '2026-12-20',
+    modified: '2026-12-24',
     parent: 'outils/index.html',
     crumb: 'Simulateur salaire Maroc 2027',
     extraCss,
     extraJs,
     webApp: true,
-    title: 'Simulateur salaire net brut Maroc 2027 : CNSS, AMO, IR | Mosaid',
-    description: 'Calculez le salaire net ou brut au Maroc en 2027 ou 2026 : CNSS plafonnée à 6 000 DH, AMO 2,26 %, barème IR (0 % à 37 %), ancienneté et coût employeur.',
+    title: 'Calculateur salaire net brut Maroc 2026–2027 (IR) | Mosaid',
+    description: 'Calculez le salaire net ou brut au Maroc en 2026 et 2027 (loi de finances 2027) : CNSS, AMO 2,26 %, barème IR 0 % à 37 %, ancienneté et coût employeur.',
     h1: 'Simulateur de salaire net / brut au Maroc 2027 (CNSS, AMO, IR et coût employeur)',
     lead: 'Utilisez ce simulateur de salaire net au Maroc 2026 et 2027 pour convertir un brut en net ou un net en brut et estimer le coût total employeur au Maroc : CNSS, AMO, frais professionnels, barème IR, ancienneté et charges de famille.',
     card: ['Simulateur salaire Maroc 2027', 'Calcul brut/net, CNSS, AMO, IR 2026 et 2027 et coût total employeur.'],
-    related: ['logiciel-paie-maroc.html', 'logiciel-erp-maroc.html', 'outils/calculateur-amendes-loi-69-21.html'],
+    related: ['logiciel-paie-maroc.html', 'guides/paie-marocaine-2026-cnss-amo-damancom.html', 'logiciel-erp-maroc.html'],
     sections: [
       {
         id: 'simulateur',
@@ -324,7 +325,7 @@ const TOOLS = [
         body: `<p class="doc__note"><strong>Vérifiez le texte en vigueur</strong> (loi 69-21 au Bulletin officiel, notes de la DGI sur tax.gov.ma) : les points ci-dessous sont les hypothèses de départ du calculateur, pas une lecture juridique de la loi.</p>
 <p>La <strong>loi n° 69-21</strong> encadre les délais de paiement entre entreprises au Maroc :</p>
 <ul><li><strong>Délai (hypothèse) :</strong> 60 jours par défaut à compter de la date d’émission de la facture, ou 90 à 120 jours si un accord écrit le prévoit.</li><li><strong>Calcul (hypothèse) :</strong> pourcentage appliqué sur le <strong>montant TTC</strong> payé hors délai : taux directeur de Bank Al-Maghrib pour le 1er mois de retard, plus une majoration par mois supplémentaire (0,85 % au départ). Le calculateur compte chaque tranche de trente jours entamée comme un mois, ce qui simplifie le calendrier de la loi.</li><li><strong>Déclaration :</strong> les modalités et les dates de déclaration ne sont pas calculées ici : consultez les notes de la DGI.</li></ul>
-<p class="doc__note">Mosaid recense vos factures fournisseurs dépassant les délais de paiement pour les remettre à votre comptable, mais ne dépose pas la déclaration SIMPL à votre place. Consultez notre <a href="comptabilite-facturation-maroc.html">page Facturation et comptabilité</a>.</p>`,
+<p class="doc__note">Mosaid recense vos factures fournisseurs dépassant les délais de paiement pour les remettre à votre comptable, mais ne dépose pas la déclaration SIMPL à votre place. Consultez notre <a href="guides/loi-69-21-delais-paiement-simpl-maroc.html">guide loi 69-21 et déclaration SIMPL</a> et notre <a href="comptabilite-facturation-maroc.html">page Facturation et comptabilité</a>.</p>`,
       },
     ],
     faq: [
@@ -915,7 +916,7 @@ const TOOLS = [
         id: 'automatiser',
         h2: 'Quand une facture saisie à la main ne suffit plus',
         toc: 'Aller plus loin',
-        body: `<p>Un modèle rempli à chaque vente reste un travail répété : ressaisir le client, recopier les prix, tenir la numérotation à la main. Quand vos factures se comptent par dizaines, Mosaid garde vos fiches clients, vos devis, vos bons de livraison et vos factures au même endroit, avec une numérotation continue : voir la page <a href="comptabilite-facturation-maroc.html">comptabilité et facturation au Maroc</a>.</p>`,
+        body: `<p>Un modèle rempli à chaque vente reste un travail répété : ressaisir le client, recopier les prix, tenir la <a href="articles/numerotation-factures-maroc.html">numérotation continue des factures</a> à la main. Quand vos factures se comptent par dizaines, Mosaid garde vos fiches clients, vos devis, vos bons de livraison et vos factures au même endroit, avec une numérotation continue : voir la page <a href="comptabilite-facturation-maroc.html">comptabilité et facturation au Maroc</a>.</p>`,
       },
     ],
     faq: [
@@ -930,10 +931,11 @@ const HUB = {
   file: 'outils/index.html',
   lang: 'fr',
   updated: '2026-12-17',
+  modified: '2026-12-24',
   crumb: 'Outils gratuits',
   extraCss,
   title: 'Outils et calculateurs gratuits pour PME au Maroc | Mosaid',
-  description: '10 outils gratuits pour PME au Maroc : facture, prix de référence, retenue de garantie, salaire 2027, loi 69-21, droit de timbre, devis, TVA, marge.',
+  description: 'Outils gratuits pour PME au Maroc : facture, prix de référence, révision BAT6, retenue de garantie, salaire 2026–2027, loi 69-21, droit de timbre, TVA.',
   h1: 'Outils et calculateurs gratuits pour les PME au Maroc',
   lead: 'Dix outils gratuits pour les PME au Maroc, sans inscription et sans suivi, conçus pour le quotidien des gérants, comptables et conducteurs de travaux.',
   card: ['Outils et calculateurs gratuits', '10 outils Maroc : facture, marchés publics, BTP, paie 2027, loi 69-21, droit de timbre, devis, prix de revient, TVA et marge.'],
@@ -947,7 +949,8 @@ const HUB = {
 <ul class="outils-grid">
   <li><a class="outils-card" href="outils/simulateur-prix-reference-marches-publics.html"><span class="outils-card__tag">Marchés publics</span><strong>Simulateur de prix de référence (décret 2-22-431)</strong><span>Calculez les seuils 20 % / 25 %, le prix de référence P et votre fenêtre gagnante.</span></a></li>
   <li><a class="outils-card" href="outils/calculateur-retenue-garantie-btp.html"><span class="outils-card__tag">BTP &amp; Chantiers</span><strong>Calculateur de retenue de garantie 7 % (CCAG-T)</strong><span>Suivez le prélèvement de 10 % par décompte, le plafond de 7 % et le net à payer.</span></a></li>
-  <li><a class="outils-card" href="outils/simulateur-salaire-net-brut-maroc.html"><span class="outils-card__tag">Paie Maroc 2026</span><strong>Simulateur salaire net / brut, CNSS, AMO et IR 2026</strong><span>Conversion brut ↔ net, ancienneté, charges de famille et coût total employeur.</span></a></li>
+  <li><a class="outils-card" href="outils/simulateur-salaire-net-brut-maroc.html"><span class="outils-card__tag">Paie Maroc 2026–2027</span><strong>Simulateur salaire net / brut, CNSS, AMO et IR 2026–2027</strong><span>Conversion brut ↔ net, barèmes IR 2026 et loi de finances 2027, ancienneté et coût total employeur.</span></a></li>
+  <li><a class="outils-card" href="guides/revision-prix-marches-btp-index-bat6.html"><span class="outils-card__tag">BTP &amp; Index 2026</span><strong>Calculateur de révision des prix et barème d’indexation BAT6 / TR</strong><span>Index globaux officiels du ministère de l’Équipement, calculateur P = P0 × formule et modèle Excel.</span></a></li>
   <li><a class="outils-card" href="outils/calculateur-amendes-loi-69-21.html"><span class="outils-card__tag">Facturation &amp; DGI</span><strong>Calculateur d’amendes loi 69-21 (délais de paiement)</strong><span>Estimez l’amende de retard avec des taux modifiables (hypothèses à vérifier).</span></a></li>
   <li><a class="outils-card" href="outils/calculateur-devis-marge-btp-atelier.html"><span class="outils-card__tag">Atelier &amp; BTP</span><strong>Calculateur de devis, chutes et marge nette</strong><span>Déboursé sec, chutes matière, frais généraux, taux de marge, taux de marque et TVA.</span></a></li>
   <li><a class="outils-card" href="outils/calculateur-prix-de-revient-atelier.html"><span class="outils-card__tag">Atelier &amp; fabrication</span><strong>Calculateur de prix de revient d’atelier</strong><span>Coût de revient par lot et par unité, prix de vente selon la marge visée, prix TTC.</span></a></li>
@@ -961,7 +964,7 @@ const HUB = {
       id: 'pourquoi',
       h2: 'Des outils autonomes reliés à votre gestion quotidienne',
       toc: 'À propos',
-      body: `<p>Ces calculateurs répondent aux questions ponctuelles des PME marocaines : vérifier un prix de référence avant un dépôt sur marchespublics.gov.ma, simuler un recrutement au barème IR 2026, contrôler une retenue de garantie ou relire un chèque en lettres.</p>
+      body: `<p>Ces calculateurs répondent aux questions ponctuelles des PME marocaines : vérifier un prix de référence avant un dépôt sur marchespublics.gov.ma, simuler un recrutement au barème IR 2026 ou 2027, contrôler une retenue de garantie ou relire un chèque en lettres.</p>
 <p>Lorsque vous souhaitez réunir vos devis, vos factures, vos stocks, vos chantiers, votre paie, vos chèques et vos marchés publics au même endroit sans ressaisie, vous pouvez essayer <a href="logiciel-erp-maroc.html">Mosaid gratuitement pendant 7 jours</a>.</p>`,
     },
   ],

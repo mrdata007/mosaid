@@ -9,7 +9,7 @@
       "id": "https://mosaid.ma/outils/simulateur-salaire-net-brut-maroc.html",
       "url": "https://mosaid.ma/outils/simulateur-salaire-net-brut-maroc.html",
       "title": "Simulateur de salaire net / brut au Maroc 2027 (CNSS, AMO, IR et coût employeur)",
-      "summary": "Calculez le salaire net ou brut au Maroc en 2027 ou 2026 : CNSS plafonnée à 6 000 DH, AMO 2,26 %, barème IR (0 % à 37 %), ancienneté et coût employeur.",
+      "summary": "Calculez le salaire net ou brut au Maroc en 2026 et 2027 (loi de finances 2027) : CNSS, AMO 2,26 %, barème IR 0 % à 37 %, ancienneté et coût employeur.",
       "date_published": "2026-12-20",
       "tags": [
         "outils"
@@ -36,22 +36,22 @@
     {
       "id": "https://mosaid.ma/guides/revision-prix-marches-btp-index-bat6.html",
       "url": "https://mosaid.ma/guides/revision-prix-marches-btp-index-bat6.html",
-      "title": "Index de révision des prix au Maroc 2026 : barème d’indexation BAT6, TR, OA et calculateur",
-      "summary": "BAT6 : 251,9 en septembre 2026 (définitif), 253,2 en octobre (provisoire), barème du 27/11/2026. Index BAT, TR, OA, SF, CEP et calculateur.",
+      "title": "Barème d’indexation : index de révision des prix au Maroc 2026 (BAT6, TR, OA)",
+      "summary": "Barème d’indexation 2026 (ministère de l’Équipement) : BAT6 = 251,9 (sept. déf.), 253,2 (oct. prov.). Index BAT, TR, OA, calculateur et Excel.",
       "date_published": "2026-12-17",
       "tags": [
         "guides"
       ],
       "_mosaid": {
         "section": "guides",
-        "linkedin_text": "Index de révision des prix au Maroc 2026 : barème d’indexation BAT6, TR, OA et calculateur\n\nLes valeurs des index globaux BTP publiées par le ministère chargé de l’Équipement, mois par mois, avec le lien vers chaque barème officiel. Puis la formule, un exemple en dirhams, un calculateur et un modèle Excel.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/guides/revision-prix-marches-btp-index-bat6.html\n\n#GuidesMaroc #FiscaliteMaroc #PMEMaroc #Mosaid"
+        "linkedin_text": "Barème d’indexation : index de révision des prix au Maroc 2026 (BAT6, TR, OA)\n\nLes valeurs des index globaux BTP publiées par le ministère chargé de l’Équipement, mois par mois, avec le lien vers chaque barème officiel. Puis la formule, un exemple en dirhams, un calculateur et un modèle Excel.\n\nÀ découvrir sur mosaid.ma :\nhttps://mosaid.ma/guides/revision-prix-marches-btp-index-bat6.html\n\n#GuidesMaroc #FiscaliteMaroc #PMEMaroc #Mosaid"
       }
     },
     {
       "id": "https://mosaid.ma/modeles/modele-attachement-travaux-excel.html",
       "url": "https://mosaid.ma/modeles/modele-attachement-travaux-excel.html",
       "title": "Modèle d’attachement de travaux Excel, avec métré et exemple chiffré",
-      "summary": "Modèle Excel gratuit d’attachement des travaux : quantités antérieures, du mois et cumulées, % exécuté, métré et exemple chiffré en dirhams.",
+      "summary": "Téléchargez gratuitement le modèle Excel d’attachement des travaux au Maroc : quantités du mois et cumulées, % exécuté, métré et exemple en dirhams.",
       "date_published": "2026-12-17",
       "tags": [
         "modeles"
@@ -65,7 +65,7 @@
       "id": "https://mosaid.ma/modeles/modele-bordereau-prix-bpde-checklist-marches-publics.html",
       "url": "https://mosaid.ma/modeles/modele-bordereau-prix-bpde-checklist-marches-publics.html",
       "title": "Modèle Excel de bordereau des prix-détail estimatif (BPDE) et checklist du dossier",
-      "summary": "Modèle Excel de bordereau des prix-détail estimatif (BPDE) : prix total par poste, HT, TVA et TTC, contrôle des prix manquants, exemple et checklist.",
+      "summary": "Téléchargez gratuitement le modèle Excel de bordereau des prix-détail estimatif (BPDE) Maroc : totaux HT, TVA, TTC, contrôle et checklist du dossier.",
       "date_published": "2026-12-17",
       "tags": [
         "modeles"
@@ -79,7 +79,7 @@
       "id": "https://mosaid.ma/modeles/modele-bordereau-remise-cheques-excel.html",
       "url": "https://mosaid.ma/modeles/modele-bordereau-remise-cheques-excel.html",
       "title": "Modèle de bordereau de remise de chèques en banque (Excel)",
-      "summary": "Modèle Excel gratuit de bordereau de remise de chèques en banque : numéro, tireur, banque tirée, date, nombre de chèques et total en dirhams.",
+      "summary": "Téléchargez gratuitement le modèle Excel de bordereau de remise de chèques en banque au Maroc : tireur, banque, date, nombre de chèques et total en DH.",
       "date_published": "2026-12-17",
       "tags": [
         "modeles"
@@ -107,7 +107,7 @@
       "id": "https://mosaid.ma/modeles/modele-facture-avoir-excel.html",
       "url": "https://mosaid.ma/modeles/modele-facture-avoir-excel.html",
       "title": "Modèle de facture d’avoir Excel, avec exemple de retour de marchandise",
-      "summary": "Modèle Excel gratuit de facture d’avoir : facture d’origine, quantités retournées, HT, TVA et TTC à déduire, contrôle des quantités. Exemple en DH.",
+      "summary": "Téléchargez gratuitement le modèle Excel de facture d’avoir au Maroc : référence facture d’origine, quantités retournées, HT, TVA, TTC et exemple en DH.",
       "date_published": "2026-12-17",
       "tags": [
         "modeles"
@@ -149,7 +149,7 @@
       "id": "https://mosaid.ma/outils/calculateur-droit-de-timbre-maroc.html",
       "url": "https://mosaid.ma/outils/calculateur-droit-de-timbre-maroc.html",
       "title": "Calculateur du droit de timbre de 0,25 % sur les paiements en espèces (Maroc 2026)",
-      "summary": "Calculez le droit de timbre de 0,25 % sur les factures réglées en espèces (CGI 2026, art. 252-I-B) : exemple en dirhams et registre Excel mensuel.",
+      "summary": "Taux du droit de timbre au Maroc en 2026 : 0,25 % sur les factures payées en espèces (CGI art. 252-I-B). Calculateur gratuit, exemple et registre Excel.",
       "date_published": "2026-12-17",
       "tags": [
         "outils"
@@ -387,7 +387,7 @@
       "id": "https://mosaid.ma/articles/numerotation-factures-maroc.html",
       "url": "https://mosaid.ma/articles/numerotation-factures-maroc.html",
       "title": "Numérotation des factures au Maroc : règles, chronologie et erreurs à éviter",
-      "summary": "Comment numéroter vos factures au Maroc sans trou ni doublon : séquence chronologique, préfixes annuels, avoirs et gestion des annulations.",
+      "summary": "Comment numéroter vos factures au Maroc sans trou ni doublon (CGI art. 145) : séquence chronologique, préfixes annuels, avoirs et gestion des annulations.",
       "date_published": "2026-12-07",
       "tags": [
         "articles"
@@ -485,7 +485,7 @@
       "id": "https://mosaid.ma/guides/gestion-lcn-cheques-maroc-incidents-bam.html",
       "url": "https://mosaid.ma/guides/gestion-lcn-cheques-maroc-incidents-bam.html",
       "title": "Chèque et LCN au Maroc : règles, rejet et recours du porteur",
-      "summary": "Chèque rejeté ou LCN impayée : présentation sous 20 jours ou 5 jours ouvrables, protêt, mise en demeure de 30 jours (loi 71-24) et recours du porteur.",
+      "summary": "Chèque rejeté ou LCN impayée au Maroc (loi 71-24) : présentation 20 j / 5 j ouvrables, protêt, mise en demeure 30 j, prescription et incidents BAM.",
       "date_published": "2026-12-06",
       "tags": [
         "guides"
@@ -821,7 +821,7 @@
       "id": "https://mosaid.ma/articles/avenant-marche-public-travaux.html",
       "url": "https://mosaid.ma/articles/avenant-marche-public-travaux.html",
       "title": "Comment préparer et suivre un avenant de marché public de travaux ?",
-      "summary": "Identifiez quand un avenant intervient dans un marché de travaux, préparez son chiffrage et suivez l’ordre de service, l’approbation et la notification.",
+      "summary": "Avenant de marché public de travaux au Maroc (CCAG-T art. 12 et 55) : plafond 10 %, travaux supplémentaires, chiffrage, ordre de service et approbation.",
       "date_published": "2026-12-05",
       "tags": [
         "articles"
@@ -1129,7 +1129,7 @@
       "id": "https://mosaid.ma/articles/delais-paiement-relance-impayes.html",
       "url": "https://mosaid.ma/articles/delais-paiement-relance-impayes.html",
       "title": "Délais de paiement au Maroc (loi 69-21) et relance des impayés",
-      "summary": "Loi 69-21 : 60 jours sans accord, 120 jours maximum par accord, amende au taux BAM puis 0,85 % par mois, déclaration trimestrielle, relance.",
+      "summary": "Loi 69-21 (69.21) au Maroc : délais 60/120 jours, amende taux BAM + 0,85 %/mois, déclaration trimestrielle SIMPL et calendrier de relance impayé.",
       "date_published": "2026-11-27",
       "tags": [
         "articles"
