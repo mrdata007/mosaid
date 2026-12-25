@@ -121,7 +121,7 @@ test.describe('M-CW-01 Chantiers', () => {
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     const finance = page.getByRole('tab', { name: 'التقدّم المالي' });
     await finance.click();
-    const assignable = page.getByRole('list', { name: 'التكاليف اللي يمكن توزيعها' });
+    const assignable = page.getByRole('list', { name: 'التكاليف القابلة للتوزيع' });
     const assign = assignable.getByRole('button', { name: 'عيّن حصّة لـ Planche bois' });
     await assign.click();
     const editor = page.getByRole('dialog', { name: 'عيّن حصّة' });

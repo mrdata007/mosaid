@@ -120,13 +120,13 @@ test.describe('UI pass PR 4: Content, Contrast, Plan & Empty States (UI-19..UI-2
     await page.setViewportSize({ width: 1280, height: 631 });
     await mockApi(page, { ops: contentOps(), routes: { ...signedIn } });
 
-    // UI-19: /a/documents/pieces shows "Annexe de devis" (FR) and "ملحق عرض ثمن" (AR), never raw "calc_annex"
+    // UI-19: /a/documents/pieces shows "Annexe de devis" (FR) and "ملحق عرض أثمان" (AR), never raw "calc_annex"
     await page.goto('/a/documents/pieces');
     await expect(page.getByText('Annexe de devis')).toBeVisible();
     expect(await page.evaluate(() => document.body.innerText)).not.toContain('calc_annex');
 
     await page.goto('/a/documents/pieces?lang=ar');
-    await expect(page.getByText('ملحق عرض ثمن')).toBeVisible();
+    await expect(page.getByText('ملحق عرض أثمان')).toBeVisible();
     expect(await page.evaluate(() => document.body.innerText)).not.toContain('calc_annex');
 
     // UI-20: /a/inbox/propositions-ia formats createdAtLocal as dd/mm/yyyy HH:mm (no ISO 2026-12-10)

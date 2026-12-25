@@ -296,7 +296,7 @@ test('#121: Achats Analyse renders the selected month in Arabic', async ({ page 
   await expect(html).toHaveAttribute('lang', 'ar');
   await expect(html).toHaveAttribute('dir', 'rtl');
   await expect(page.locator('.o-graph-summary strong')).toBeVisible();
-  await expect(page.locator('.o-facet').getByText('أوامر الشراء', { exact: true })).toBeVisible();
+  await expect(page.locator('.o-facet').getByText('سندات الطلب', { exact: true })).toBeVisible();
   await page.locator('.o-searchview__toggle').click();
   await page.getByRole('menuitem', { name: 'تاريخ الطلبية', exact: true }).click();
   const selectedMonth = page.locator('.o-search-panel__item--option[aria-checked="true"]');

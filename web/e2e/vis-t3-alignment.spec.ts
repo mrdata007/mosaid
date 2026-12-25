@@ -131,7 +131,7 @@ test.describe('T3 labels on the level of their fields', () => {
         await mockApi(page);
         await page.goto(withLang('/a/ventes/factures', lang));
         await settle(page, lang);
-        await page.locator('.o-cp__start .o-btn--primary').first().click();
+        await page.locator(':is(.o-cp__start, .o-cp__actions) .o-btn--primary').first().click();
         await expect(page.locator('[role=dialog] .o-field').first()).toBeVisible();
         expectOnLevel(await labelGaps(page, '[role=dialog]'), `facture ${lang} ${width}`, 3);
         await page.unrouteAll({ behavior: 'ignoreErrors' });
@@ -199,12 +199,20 @@ test.describe('T3 one line for the form trail and its buttons (E9 / A10)', () =>
         await page.goto(withLang(`/a/parametres/roles/${ROLE.magasin}`, lang));
         await settle(page, lang);
         await expect(page.locator('.o-form-crumbs__parent')).toBeVisible();
-        const current = await textCentre(page, '.o-form-crumbs__current');
         const parent = await textCentre(page, '.o-form-crumbs__parent');
+        // a phone's one sheet design names the record in the sheet's heading; the repeat in the trail is read but not
+        // drawn, so the buttons are held level with "Rôles"
+        const phone = width < 768;
+        if (phone) {
+          await expect(page.locator('.o-form-crumbs__current')).toHaveCSS('clip-path', 'inset(50%)');
+          await expect(page.locator('.o-sheet__title-input')).toHaveValue('Magasin');
+        }
+        const current = phone ? parent : await textCentre(page, '.o-form-crumbs__current');
         expect(Math.abs(parent - current), `${lang} ${width}: "Rôles" vs "Magasin" centre (px)`).toBeLessThanOrEqual(2);
         // a "/" between them, drawn on the same line
         const slash = await page.locator('.o-form-crumbs__parent').evaluate((el) => getComputedStyle(el, '::after').content);
-        expect(slash, `${lang} ${width}: separator`).toContain('/');
+        if (phone) expect(slash, `${lang} ${width}: no separator before a name that is not drawn`).toBe('none');
+        else expect(slash, `${lang} ${width}: separator`).toContain('/');
         const actions = page.locator('.o-form-crumbs__row :is(.o-btn, .o-cp__gear)').first();
         if (await actions.count()) expect(Math.abs((await boxCentre(page, '.o-form-crumbs__row :is(.o-btn, .o-cp__gear)')) - current), `${lang} ${width}: Actions vs title centre (px)`).toBeLessThanOrEqual(2);
         const nouveau = page.locator('.o-cp__start > .o-btn').first();
@@ -371,13 +379,25 @@ test.describe('T3 baseline rows: textarea, many2one, checkbox (review of #826)',
       await mockApi(page, { ops: [fixture(mePermissions, ALL), ...companyServer({ isOwner: true }), ...s.entries, ...demoFixtures().filter((f) => f.op !== mePermissions)], routes: { ...signedIn, ...s.routes } });
       await page.goto(`/a/parametres/roles/${ROLE.magasin}`);
       await settle(page, 'fr');
-      expectRowsOnLevel(await anyFieldRows(page, '.o-sheet'), `role ${width}`, ['checkbox']);
+      // the one sheet design: the field's label stands above its box, both on the same start edge, and each permission
+      // box is level with its name
+      const field = page.locator('.o-sheet__group .o-field:has(input[type=checkbox])').first();
+      const [lab, check] = [(await field.locator('.o-field__label').boundingBox())!, (await field.locator('input').boundingBox())!];
+      expect(check.y - (lab.y + lab.height), `role ${width}: box under its label (px)`).toBeGreaterThanOrEqual(0);
+      expect(check.y - (lab.y + lab.height), `role ${width}: box close to its label (px)`).toBeLessThanOrEqual(12);
+      expect(Math.abs(check.x - lab.x), `role ${width}: box and label start together (px)`).toBeLessThanOrEqual(2);
+      const offs = await page.locator('.mo-admin__code').evaluateAll((els) => els.map((e) => {
+        const [box, name] = [e.querySelector('input')!.getBoundingClientRect(), e.querySelector('label')!.getBoundingClientRect()];
+        return Math.abs((name.top + name.bottom) / 2 - (box.top + box.bottom) / 2);
+      }));
+      expect(offs.length, `role ${width}: permission rows`).toBeGreaterThan(5);
+      expect(Math.max(...offs), `role ${width}: each box level with its name (px)`).toBeLessThanOrEqual(3);
       await page.unrouteAll({ behavior: 'ignoreErrors' });
 
       await mockApi(page);
       await page.goto('/a/ventes/factures');
       await settle(page, 'fr');
-      await page.locator('.o-cp__start .o-btn--primary').first().click();
+      await page.locator(':is(.o-cp__start, .o-cp__actions) .o-btn--primary').first().click();
       await expect(page.locator('[role=dialog] .o-field').first()).toBeVisible();
       expectRowsOnLevel(await anyFieldRows(page, '[role=dialog]'), `facture ${width}`, ['input']);
       await page.unrouteAll({ behavior: 'ignoreErrors' });
@@ -412,7 +432,12 @@ test.describe('T3 baseline rows: textarea, many2one, checkbox (review of #826)',
       await page.goto('/a/inventaire/receptions/new');
       await expect(page.locator('.o-sheet .o-m2o').first()).toBeVisible();
       await page.waitForLoadState('networkidle');
-      expectRowsOnLevel(await anyFieldRows(page, '.o-sheet'), `réception ${width}`, ['many2one']);
+      // stacked like every sheet: the label above its box, on the same start edge
+      const receipt = page.locator('.o-sheet .o-field:has(.o-m2o)').first();
+      const [name, m2o] = [(await receipt.locator('.o-field__label').boundingBox())!, (await receipt.locator('.o-m2o').boundingBox())!];
+      expect(m2o.y - (name.y + name.height), `réception ${width}: many2one under its label (px)`).toBeGreaterThanOrEqual(0);
+      expect(m2o.y - (name.y + name.height), `réception ${width}: many2one close to its label (px)`).toBeLessThanOrEqual(12);
+      expect(Math.abs(m2o.x - name.x), `réception ${width}: many2one and label start together (px)`).toBeLessThanOrEqual(2);
       await page.unrouteAll({ behavior: 'ignoreErrors' });
     }
   });

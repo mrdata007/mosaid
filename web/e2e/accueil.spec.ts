@@ -353,7 +353,7 @@ test.describe('Accueil: card parts never touch the label, the strip amount is gr
       await expect(strip).toBeVisible();
       const text = (await strip.locator('.mo-money').innerText()).trim();
       expect(text).toMatch(/\d{1,3}( \d{3})+,\d{2}[   ]DH/);
-      expect(text.replace(/[  ]/g, ' ')).toBe('23 662 312,45 DH');
+      expect(text.replace(/[\u2066-\u2069]/g, '').replace(/[  ]/g, ' ')).toBe('23 662 312,45 DH');
 
       const wide = await page.evaluate(() => ({ s: document.documentElement.scrollWidth, c: document.documentElement.clientWidth }));
       expect(wide.s).toBeLessThanOrEqual(wide.c);

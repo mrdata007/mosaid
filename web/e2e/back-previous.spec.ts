@@ -33,11 +33,12 @@ for (const lang of ['fr', 'ar'] as const) {
     const row = page.locator('main .o-list__row').filter({ visible: true }).nth(3);
     await expect(row).toBeVisible();
     const top = await scroller(page).evaluate((el) => {
-      // At this depth the fourth row is fully visible on both the table and the taller phone cards.
-      el.scrollTop = 300;
+      // At this depth the fourth row is fully visible, under the sticky header of the table as on the taller phone
+      // cards (the one-line totals start the rows higher than before).
+      el.scrollTop = 200;
       return el.scrollTop;
     });
-    expect(top).toBe(300);
+    expect(top).toBe(200);
     await expect(row).toBeInViewport({ ratio: 1 });
 
     // Keep the new form pending while the URL already names it. The mounted
@@ -62,7 +63,8 @@ for (const lang of ['fr', 'ar'] as const) {
     }
     await expect(page).toHaveURL(path);
     await expect(page.locator('main .o-list-view')).not.toHaveAttribute('inert', '');
-    await expect(page.locator('main .o-list-view').getByRole('button').first()).toBeEnabled();
+    // Nouveau ends the title row now, so the first button of the view may be the pager's disabled one
+    await expect(page.locator('main .o-list-view').getByRole('button', { name: /^(Actions|إجراءات)$/ }).or(page.locator('main .o-list-view .o-cp__gear')).first()).toBeEnabled();
     await expect.poll(() => scroller(page).evaluate((el) => el.scrollTop)).toBe(top);
   });
 
@@ -74,8 +76,9 @@ for (const lang of ['fr', 'ar'] as const) {
     await expect(rows.nth(20)).toBeVisible({ timeout: 15_000 }).catch(() => undefined);
     await historyReady(page);
     const area = scroller(page);
-    await area.evaluate((el) => (el.scrollTop = Math.min(300, el.scrollHeight - el.clientHeight)));
+    await area.evaluate((el) => (el.scrollTop = Math.min(200, el.scrollHeight - el.clientHeight)));
     const top = await area.evaluate((el) => el.scrollTop);
+    expect(top).toBe(200);
     // the row now at the top of the visible list
     const row = page.locator('main .o-list__row').filter({ visible: true }).nth(3);
     await row.click();

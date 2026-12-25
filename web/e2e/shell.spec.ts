@@ -84,7 +84,7 @@ test('a deep-linked quote returns to its list and the grid stays reachable', asy
   await expect(page).toHaveURL(/\/a\/ventes\/devis$/);
 });
 
-test('preview and record Back preserve the quote list filters', async ({ page }) => {
+test('preview and record Back preserve the quote list filters', async ({ page, isMobile }) => {
   const draft = { ...demoQuotes(1)[0]!, id: FORM_QUOTES.draft, status: 'draft' as const };
   const list = quotesFixture([draft]);
   await mockApi(page, { ops: [list, ...defaultOps().filter(entry => entry.op !== list.op)] });
@@ -92,9 +92,10 @@ test('preview and record Back preserve the quote list filters', async ({ page })
   await page.locator('tr.o-list__row').first().click();
   const record = '/a/ventes/devis/' + FORM_QUOTES.draft;
   await expect(page).toHaveURL(record);
-  // The document reader puts secondary actions in the menu and links back to Devis.
-  await page.getByRole('button', { name: 'Actions', exact: true }).click();
-  const preview = page.getByRole('menuitem', { name: 'Aperçu', exact: true });
+  // A draft opens in the full form on a computer (Aperçu in its status bar); the phone's reading page keeps
+  // secondary actions in the menu and links back to Devis.
+  if (isMobile) await page.getByRole('button', { name: 'Actions', exact: true }).click();
+  const preview = page.getByRole(isMobile ? 'menuitem' : 'button', { name: 'Aperçu', exact: true });
   await expect(preview).toBeVisible();
   await preview.click();
   await expect(page).toHaveURL(record + '/apercu');
@@ -103,8 +104,9 @@ test('preview and record Back preserve the quote list filters', async ({ page })
   await expect(back).toHaveAttribute('href', record);
   await back.click();
   await expect(page).toHaveURL(record);
-  await expect(page.getByRole('heading', { name: 'Détail du devis', exact: true })).toBeVisible();
-  const quotes = page.getByRole('link', { name: 'Devis', exact: true });
+  await expect(page.getByRole('heading', isMobile ? { name: 'Détail du devis', exact: true } : { level: 1, name: 'Devis', exact: true })).toBeVisible();
+  // the full form's parent crumb is read with the "/" drawn after it
+  const quotes = page.getByRole('link', { name: isMobile ? 'Devis' : /^Devis et commandes( \/)?$/, exact: true });
   await expect(quotes).toHaveAttribute('href', '/a/ventes/devis?f=draft');
   await quotes.click();
   await expect(page).toHaveURL(/\/a\/ventes\/devis\?f=draft$/);

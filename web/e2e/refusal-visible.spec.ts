@@ -85,19 +85,27 @@ for (const lang of ['fr', 'ar'] as const) {
     })).toBe(true);
   });
 
-  test(`Confirmer refused from the end of a long quote opened from its list · ${lang}`, async ({ page }) => {
+  test(`Confirmer refused from the end of a long quote opened from its list · ${lang}`, async ({ page, isMobile }) => {
     // the list holds this one quote (the default list has its own, which this server could not open)
-    const row = { ...demoQuotes(1)[0]!, id: long.id, status: long.status };
+    // a computer: a sent quote opens on the reading page (a draft opens in the form, the test above); phone: any quote
+    const doc = isMobile ? long : { ...long, status: 'sent' as const };
+    const row = { ...demoQuotes(1)[0]!, id: doc.id, status: doc.status };
     const list = quotesFixture([row]);
-    await mockApi(page, { ops: [failure(quotesConfirm, 409, 'project_closed'), list, ...defaultOps({ sales: salesServer([long]) }).filter((e) => e.op !== list.op)] });
+    await mockApi(page, { ops: [failure(quotesConfirm, 409, 'project_closed'), list, ...defaultOps({ sales: salesServer([doc]) }).filter((e) => e.op !== list.op)] });
     await page.goto(`/a/ventes/devis?lang=${lang}`);
     await page.locator('tr, .o-kanban__card').filter({ hasText: row.customerName }).first().click();
     const desk = page.locator('.o-desk');
     await expect(desk).toBeVisible();
     // the end of the document, then the menu of the bar that stays on top
     await desk.locator('.o-desk-lines > :last-child').evaluate((el) => el.scrollIntoView({ block: 'end' }));
-    await desk.getByRole('button', { name: w.actions, exact: true }).click();
-    await desk.getByRole('menuitem', { name: w.confirm, exact: true }).click();
-    await inSight(desk.getByRole('alert'), w.closed);
+    if (isMobile) {
+      await desk.getByRole('button', { name: w.actions, exact: true }).click();
+      await desk.getByRole('menuitem', { name: w.confirm, exact: true }).click();
+      await inSight(desk.getByRole('alert'), w.closed);
+    } else {
+      // inside the app frame the buttons are the form's status bar, above the document
+      await page.getByRole('button', { name: w.confirm, exact: true }).evaluate((el: HTMLElement) => el.click());
+      await inSight(page.getByRole('alert'), w.closed);
+    }
   });
 }

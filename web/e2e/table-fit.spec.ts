@@ -104,7 +104,7 @@ const SCREENS: Screen[] = [
     async open(page, lang) {
       await mockApi(page, { permissions: INVOICES });
       await page.goto(withLang('/a/ventes/factures', lang));
-      await page.locator('.o-cp__start .o-btn--primary').first().click();
+      await page.locator(':is(.o-cp__start, .o-cp__actions) .o-btn--primary').first().click();
       const dialog = page.getByRole('dialog').first();
       await slow(dialog.locator('.o-new-invoice__line').nth(1)).toBeVisible();
       return dialog;

@@ -65,7 +65,8 @@ async function moneyWhole(page: Page, what: string, scope = '.o-list') {
       const a = el.getBoundingClientRect();
       const b = cell.getBoundingClientRect();
       return {
-        text: (el.textContent ?? '').trim(),
+        // an Arabic amount is isolated left to right (U+2066 ... U+2069): not part of what is read
+        text: (el.textContent ?? '').replace(/[\u2066-\u2069]/g, '').trim(),
         inCell: a.left >= b.left - 1 && a.right <= b.right + 1,
         onScreen: a.left >= -1 && a.right <= innerWidth + 1,
         ellipsis: getComputedStyle(cell).textOverflow === 'ellipsis' && getComputedStyle(cell).overflow !== 'visible' && cell.scrollWidth > cell.clientWidth + 1,

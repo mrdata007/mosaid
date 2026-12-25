@@ -2,6 +2,7 @@
 // guard, and gate 3 baselines of the quote form in each catalogued state.
 import { expect, test, type Page } from './settled';
 import { FORM_QUOTES, mockApi } from './mock-api';
+import { fullForm } from './full-form';
 
 test.beforeEach(async ({ page }) => {
   await mockApi(page);
@@ -47,8 +48,10 @@ const STATES = [
 ] as const;
 
 for (const [state, path, title] of STATES) {
-  test(`baseline: quote form ${state}`, async ({ page }) => {
+  test(`baseline: quote form ${state}`, async ({ page, isMobile }) => {
     await ready(page, path, title);
+    // a sent or accepted quote opens on its reading page: the form is behind "Détails et historique"
+    if (state === 'sent' || state === 'accepted') await fullForm(page, isMobile);
     // item names arrive with items.list: wait for the first line's product
     if (state === 'draft') await expect(page.getByRole('combobox', { name: 'Produit 1' })).toHaveValue('Table en noyer');
     else if (state !== 'new') await expect(page.locator('.o-lines__row').first()).toContainText('Table en noyer');

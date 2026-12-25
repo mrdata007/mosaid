@@ -9,6 +9,7 @@ import { invoicesCreate, invoicesGet } from '@erp/contract';
 import { demoInvoice, FORM_INVOICES } from '../src/apps/ventes/factures.fixtures';
 import { DEMO_PERMISSIONS } from '../src/apps/fixtures';
 import { defaultOps, mockApi, formAction } from './mock-api';
+import { fullForm } from './full-form';
 
 const WITH_PAYMENTS = [...DEMO_PERMISSIONS, 'payments.view'];
 
@@ -18,7 +19,7 @@ async function settle(page: Page) {
   await page.evaluate(() => document.fonts.ready);
 }
 
-test('order -> Créer une facture -> double click makes ONE draft -> Confirmer -> the order shows Facturé', async ({ page }) => {
+test('order -> Créer une facture -> double click makes ONE draft -> Confirmer -> the order shows Facturé', async ({ page, isMobile }) => {
   const seen = await mockApi(page, { invoicingLive: true, permissions: WITH_PAYMENTS });
   await page.goto(`/a/ventes/commandes/${FORM_ORDERS.toInvoice}`);
   await expect(page.getByRole('heading', { level: 1, name: 'BC-2026-0087' })).toBeVisible();
@@ -44,8 +45,10 @@ test('order -> Créer une facture -> double click makes ONE draft -> Confirmer -
   await page.getByRole('link', { name: /Bons de commande\s*1/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'BC-2026-0087' })).toBeVisible();
   await expect(page.getByRole('link', { name: /Factures\s*1/ })).toBeVisible();
-  // line 1: Quantité 2,00 · Livré 2,00 · Facturé 2,00 (was 0,00 before the draft)
-  await expect(page.locator('.o-lines__row').first().locator('td', { hasText: /^2,00$/ })).toHaveCount(3);
+  // the confirmed order is on its reading page on a computer: the lines table is in the full form
+  await fullForm(page, isMobile);
+  // line 1: Quantité 2 · Livré 2 · Facturé 2 (was 0 before the draft); a quantity has no needless decimals
+  await expect(page.locator('.o-lines__row').first().locator('td', { hasText: /^2$/ })).toHaveCount(3);
   await expect(page.getByRole('button', { name: 'Créer une facture', exact: true })).toHaveCount(0);
 });
 

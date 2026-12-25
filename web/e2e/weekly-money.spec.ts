@@ -39,7 +39,9 @@ async function fits(card: Locator) {
 }
 
 // Parse rendered amounts independently of the application's formatter.
-function cents(text: string) {
+function cents(rendered: string) {
+  // the Arabic text isolates an amount left to right (U+2066 ... U+2069)
+  const text = rendered.replace(/[\u2066-\u2069]/g, '');
   expect(text).toMatch(/^[0-9]{1,3}(?:\s[0-9]{3})*,[0-9]{2}\sDH$/);
   return BigInt(text.replace(/\D/g, ''));
 }
@@ -121,6 +123,7 @@ for (const lang of ['fr', 'ar'] as const) {
         const row = tag.parentElement!.getBoundingClientRect();
         return {
           offset: Math.abs(a.y + a.height / 2 - b.y - b.height / 2),
+          size: parseFloat(getComputedStyle(tag).fontSize),
           ratio: parseFloat(getComputedStyle(tag).fontSize) / parseFloat(getComputedStyle(name).fontSize),
           inside: b.left >= row.left - 1 && b.right <= row.right + 1 && tag.scrollWidth <= tag.clientWidth + 1,
           follows: document.dir === 'rtl' ? b.right <= a.left : b.left >= a.right,
@@ -128,7 +131,9 @@ for (const lang of ['fr', 'ar'] as const) {
       });
       expect(fit.offset).toBeLessThanOrEqual(1);
       expect(fit.ratio).toBeGreaterThanOrEqual(0.6);
-      expect(fit.ratio).toBeLessThanOrEqual(0.65);
+      // the smallest text the project allows (12 px), and never as big as the name
+      expect(fit.size).toBe(12);
+      expect(fit.ratio).toBeLessThan(1);
       expect(fit.inside && fit.follows).toBe(true);
     }
     await page.goto(`/apps?lang=${lang}`);

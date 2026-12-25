@@ -14,6 +14,7 @@ import { demoOrder, FORM_ORDERS } from '../src/apps/ventes/commandes.fixtures';
 import { DEMO_PERMISSIONS } from '../src/apps/fixtures';
 import type { FixtureEntry } from '../src/api/transport';
 import { defaultOps, mockApi, signedIn } from './mock-api';
+import { fullForm } from './full-form';
 
 type Invoice = NonNullable<OpOutput<typeof invoicesGet>>;
 type Line = Invoice['lines'][number];
@@ -342,10 +343,11 @@ for (const lang of LANGS) {
   const t = T[lang];
 
   // (1) the bon de commande, its deposit action and the "Créer les factures" dialog in both deposit modes
-  test(`(1) order 12 000,00 TTC: Créer une facture -> deposit dialog, percent, amount, over the maximum (${lang})`, async ({ page }) => {
+  test(`(1) order 12 000,00 TTC: Créer une facture -> deposit dialog, percent, amount, over the maximum (${lang})`, async ({ page, isMobile }) => {
     await mockWith(page);
     await open(page, `/a/ventes/commandes/${ORDER_ID}`, lang);
     await expect(page.getByRole('heading', { level: 1, name: 'BC-2026-0087' })).toBeVisible();
+    await fullForm(page, isMobile, lang);
     await expectTotal(page, lang === 'fr' ? 'Total TTC :' : 'TTC', '12 000,00');
     const action = page.getByRole('button', { name: t.invoiceBtn, exact: true });
     await expect(action).toBeVisible();
@@ -408,10 +410,11 @@ for (const lang of LANGS) {
   });
 
   // (2) the posted deposit invoice and its row in the list (Type column)
-  test(`(2) posted facture d'acompte FA-2026-0013: tag, HT / TVA / TTC by rate (${lang})`, async ({ page }) => {
+  test(`(2) posted facture d'acompte FA-2026-0013: tag, HT / TVA / TTC by rate (${lang})`, async ({ page, isMobile }) => {
     await mockWith(page, { withDeposit: true, invoices: [depositInvoice(true)] });
     await open(page, `/a/ventes/factures/${DEP}`, lang);
     await expect(page.getByRole('heading', { level: 1, name: 'FA-2026-0013' })).toBeVisible();
+    await fullForm(page, isMobile, lang);
     await expect(page.getByText(t.deposit, { exact: true }).first()).toBeVisible();
     await expect(page.getByText('BC-2026-0087').first()).toBeVisible();
     if (lang === 'ar') {
@@ -474,6 +477,7 @@ for (const lang of LANGS) {
       await mockWith(page, { withDeposit: true, invoices: [finalInvoice(), depositInvoice(false)] });
       await open(page, `/a/ventes/factures/${FIN}`, lang);
       await expect(page.getByRole('heading', { level: 1, name: 'FA-2026-0014' })).toBeVisible();
+      await fullForm(page, isMobile, lang);
       const block = page.getByTestId('deposit-deductions');
       await block.scrollIntoViewIfNeeded();
       await expect(block.getByRole('heading', { name: t.deducted })).toBeVisible();

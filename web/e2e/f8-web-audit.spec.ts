@@ -1,5 +1,6 @@
 // F8 front-end audit regressions (#1, #2, #7, #8, #10) verified in the built app under SECURITY_HEADERS CSP.
 import { expect, test, type Page } from './settled';
+import { fullForm } from './full-form';
 import { ledgerInvoiceId } from '../src/apps/comptabilite/fixtures';
 import { mockApi } from './mock-api';
 
@@ -182,7 +183,7 @@ test.describe('F8 Web Front-End Audit', () => {
     expect(await readCspViolations(page)).toEqual([]);
   });
 
-  test('Audit #8: .o-lines scrollable region is keyboard-focusable with localized aria-label (FR & AR)', async ({ page }) => {
+  test('Audit #8: .o-lines scrollable region is keyboard-focusable with localized aria-label (FR & AR)', async ({ page, isMobile }) => {
     await trackCsp(page);
     await mockApi(page, { permissions: ACCOUNTANT, invoicing: { paymentsView: true } });
 
@@ -192,6 +193,8 @@ test.describe('F8 Web Front-End Audit', () => {
     ] as const) {
       const q = lang === 'ar' ? '?lang=ar' : '';
       await page.goto(`/a/comptabilite/factures/${ledgerInvoiceId(4)}${q}`);
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      await fullForm(page, isMobile, lang);
       // visual audit T2: the scrolling box inside .o-lines (.mo-tfit) is the one focusable region
       const region = page.locator('.o-lines .mo-tfit');
       await expect(region).toBeVisible();

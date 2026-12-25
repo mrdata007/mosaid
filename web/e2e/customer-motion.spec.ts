@@ -37,17 +37,16 @@ test('sales screens enter once on navigation and keep the list filters on return
   await expect.poll(async () => (await screens()).at(-1)).toBe('o-view o-kanban-view');
   await pickView(page, 'Liste');
   await page.locator('.o-list__row').first().click();
-  // The document reader puts secondary actions in the menu and links back to Devis.
-  await page.getByRole('button', { name: 'Actions', exact: true }).click();
-  const preview = page.getByRole('menuitem', { name: 'Aperçu', exact: true });
+  // A draft opens in the full form, ready to edit: Aperçu is in its status bar.
+  const preview = page.getByRole('button', { name: 'Aperçu', exact: true });
   await expect(preview).toBeVisible();
   await preview.click();
   await expect(page.locator('.o-preview-view')).toBeVisible();
   const back = page.getByRole('link', { name: 'Retour', exact: true });
   await back.click();
-  await expect(page.locator('.o-desk-paper')).toBeVisible();
-  await expect(page.getByRole('heading', { name: 'Détail du devis', exact: true })).toBeVisible();
-  await page.getByRole('link', { name: 'Devis', exact: true }).click();
+  await expect(page.getByRole('heading', { level: 1, name: 'Devis', exact: true })).toBeVisible();
+  await expect(page.locator('.o-lines__row').first()).toBeVisible();
+  await page.getByRole('link', { name: /^Devis et commandes( \/)?$/ }).click();
   await expect(page).toHaveURL(/f=draft/);
   await expect(page.locator('.o-list__row')).toHaveCount(1);
   await expect.poll(screens).toEqual([

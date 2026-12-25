@@ -2,6 +2,7 @@
 // the Commandes list, filter "À facturer", open an order; cancel an order; turn on "Verrouiller les ventes
 // confirmées", lock, unlock, cancel; the calendar keeps the list's filter and search.
 import { expect, test, type Page } from './settled';
+import { fullForm } from './full-form';
 import { demoOrders, FORM_ORDERS } from '../src/apps/ventes/commandes.fixtures';
 import { DEMO_PERMISSIONS } from '../src/apps/fixtures';
 import { mockApi, formAction } from './mock-api';
@@ -153,9 +154,12 @@ test('baseline: commandes list', async ({ page }) => {
 });
 
 for (const [kind, id] of Object.entries(FORM_ORDERS)) {
-  test(`baseline: order ${kind}`, async ({ page }) => {
+  test(`baseline: order ${kind}`, async ({ page, isMobile }) => {
     await page.goto(`/a/ventes/commandes/${id}`);
     await expect(page.getByRole('heading', { level: 1, name: 'BC-2026-0087' })).toBeVisible();
+    // a confirmed order opens on its reading page on a computer: the fields and the lines table are behind it
+    // (a locked one is still in the full form)
+    if (kind !== 'locked') await fullForm(page, isMobile);
     await expect(page.locator('.o-field__hint, .o-lines__row').first()).toBeVisible();
     await page.waitForLoadState('networkidle');
     await page.evaluate(() => document.fonts.ready);

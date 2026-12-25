@@ -90,17 +90,23 @@ test.describe('G6 Comptabilité', () => {
     await expect(page.getByText('مخصوم من الفاتورة').first()).toBeVisible();
   });
 
-  test('Comptes bancaires: the button comes before the title, as on the list screens', async ({ page }) => {
+  test('Comptes bancaires: the button ends the title row, as on the list screens', async ({ page, isMobile }) => {
     const account = { id: '00000000-0000-4000-8000-000000000a01', label: 'Compte principal', bankName: 'Banque Démo', ribLast4: '1234', isDefault: true, active: true };
     await mockApi(page, { permissions: ALL, first: [fixture(bankAccountsList, [account])] });
     await page.goto('/a/comptabilite/comptes-bancaires');
     const button = page.getByRole('button', { name: 'Nouveau compte bancaire' });
     await expect(button).toBeVisible();
-    const start = page.locator('.o-cp__start');
-    await expect(start.locator('> *').first()).toContainText('Nouveau compte bancaire');
+    // DESIGN.md "Page header": title first, Nouveau at the far end; on a phone Nouveau stays first
+    const title = page.locator('.o-cp').getByText('Comptes bancaires', { exact: true }).first();
+    const place = page.locator(isMobile ? '.o-cp__start' : '.o-cp__actions');
+    await expect(place.locator('> *').first()).toContainText('Nouveau compte bancaire');
     const b = (await button.boundingBox())!;
-    const t = (await start.getByText('Comptes bancaires').first().boundingBox())!;
-    expect(b.x).toBeLessThan(t.x);
+    const t = (await title.boundingBox())!;
+    if (isMobile) expect(b.x).toBeLessThan(t.x);
+    else {
+      expect(b.x).toBeGreaterThan(t.x + t.width);
+      expect(Math.abs(b.y + b.height / 2 - (t.y + t.height / 2))).toBeLessThanOrEqual(2);
+    }
     await noSideScroll(page);
   });
 
@@ -168,9 +174,9 @@ test.describe('G6 Clients cards', () => {
   test('initials in a circle, no grey placeholder picture', async ({ page }) => {
     await mockApi(page, { permissions: ALL });
     await page.goto('/a/ventes/clients');
-    await expect(page.locator('.o-kanban__initials').first()).toBeVisible();
-    await expect(page.locator('.o-kanban__picture svg')).toHaveCount(0);
-    await expect(page.locator('.o-kanban__card', { hasText: 'Atelier Atlas' }).locator('.o-kanban__initials')).toHaveText('AA');
+    await expect(page.locator('.o-directory-avatar').first()).toBeVisible();
+    await expect(page.locator('.o-directory-card img, .o-kanban__picture svg')).toHaveCount(0);
+    await expect(page.locator('.o-directory-card', { hasText: 'Atelier Atlas' }).locator('.o-directory-avatar')).toHaveText('AA');
     await noSideScroll(page);
   });
 });
