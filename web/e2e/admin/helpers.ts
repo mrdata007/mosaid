@@ -54,14 +54,27 @@ export async function openCompany(page: Page, name: string): Promise<void> {
   await expect(page.getByRole('heading', { level: 1, name })).toBeVisible();
 }
 
-/** The open reason dialog: type the reason, press Continuer. */
-export async function confirmWithReason(page: Page, title: string | RegExp, reason: string): Promise<void> {
+/**
+ * The open reason dialog: type the reason, press Continuer. `firstPin` = a protected action by a staff member who has no
+ * PIN yet: the server refuses it, the page has the PIN created (with the password), then sends the same action again.
+ */
+export async function confirmWithReason(page: Page, title: string | RegExp, reason: string, firstPin?: { password: string; pin: string }): Promise<void> {
   const dialog = page.getByRole('dialog', { name: title });
   await expect(dialog).toBeVisible();
   const go = dialog.getByRole('button', { name: 'Continuer' });
   await expect(go).toBeDisabled(); // no reason yet: nothing can be sent
   await dialog.getByLabel('Motif (noté au journal)').fill(reason);
   await go.click();
+  if (firstPin) {
+    const setup = page.getByRole('dialog', { name: 'Créez votre code PIN' });
+    await setup.getByLabel('Votre mot de passe actuel').fill(firstPin.password);
+    for (const name of ['Nouveau code PIN', 'Confirmez le code PIN']) {
+      await setup.getByRole('group', { name, exact: true }).locator('input').first().click();
+      await page.keyboard.type(firstPin.pin);
+    }
+    await setup.getByRole('button', { name: 'Enregistrer le code PIN' }).click();
+    await expect(setup).toHaveCount(0);
+  }
   await expect(dialog).toHaveCount(0);
 }
 

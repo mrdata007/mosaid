@@ -17,7 +17,7 @@ test('3. lock a company -> the customer app shows the blocked screen -> unlock',
   const status = page.locator('.o-field', { hasText: 'Statut' }).first();
   await toolbar.getByRole('button', { name: 'Suspendre' }).click();
   await expect(page.getByRole('dialog', { name: "Suspendre l'entreprise" })).toContainText('Les données restent intactes.');
-  await confirmWithReason(page, "Suspendre l'entreprise", 'Impayé depuis deux mois, relances restées sans réponse');
+  await confirmWithReason(page, "Suspendre l'entreprise", 'Impayé depuis deux mois, relances restées sans réponse', { password: s.staff.admin.password, pin: '604173' });
   await expect(status).toContainText('Suspendue');
   await expect(toolbar.getByRole('button', { name: 'Suspendre' })).toHaveCount(0);
 

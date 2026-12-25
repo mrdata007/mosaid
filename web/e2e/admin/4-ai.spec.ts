@@ -8,7 +8,7 @@ test('4. AI usage numbers, switch a document type on, set a budget', async ({ pa
   await staffLogin(page, s.staff.admin);
   await goTo(page, 'IA', 'Plus');
 
-  // seeded: 2 calls (1 ok, 1 failed), 2 x (1 500 + 300) tokens, 4 + 1 USD, Marchés budget 24 USD -> 20.8 %
+  // seeded: 2 calls (1 ok, 1 failed), 2 x (1 500 + 300) tokens, 4 + 1 USD, a company on trial has the Atelier plan's budget (1482, 1560): 0.80 USD -> 625 %
   const row = page.getByRole('row').filter({ hasText: 'IA Gamma E2E' });
   await expect(row).toHaveCount(1);
   const cells = row.getByRole('cell');
@@ -17,8 +17,8 @@ test('4. AI usage numbers, switch a document type on, set a budget', async ({ pa
   await expect(cells.nth(3)).toHaveText('1');
   await expect(cells.nth(4)).toHaveText(/^3[.\s]?600$/);
   await expect(cells.nth(5)).toHaveText(/^5,00\s?\$(?:US)?$/);
-  await expect(cells.nth(6)).toHaveText(/^24,00\s?\$(?:US)?$/);
-  await expect(cells.nth(7)).toHaveText(/^20,8\s?%$/);
+  await expect(cells.nth(6)).toHaveText(/^0,80\s?\$(?:US)?$/);
+  await expect(cells.nth(7)).toHaveText(/^625\s?%$/);
 
   // the detail, then the company page (switches and budget are set there)
   await row.getByRole('link', { name: 'IA Gamma E2E' }).click();

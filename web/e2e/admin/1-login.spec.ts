@@ -1,7 +1,7 @@
 // §9.1 Login (e-mail + temporary password, D1-bis) -> the forced password change -> the shell. The session is the
 // __Host-mo_adm cookie (HttpOnly, Secure, SameSite=Strict, host-only), invisible to the page.
 import { expect, test } from '@playwright/test';
-import { ADMIN_URL, state } from './helpers';
+import { ADMIN_URL, goTo, state } from './helpers';
 
 const NEW_PASSWORD = 'olive cartable falaise 42';
 
@@ -37,10 +37,21 @@ test('1. login with the temporary password -> forced change -> shell', async ({ 
   await page.getByLabel('Nouveau mot de passe, encore une fois').fill(NEW_PASSWORD);
   await page.getByRole('button', { name: 'Enregistrer' }).click();
 
-  // the shell: six menus, the companies list
+  // the shell: the menus of an admin, the rarer screens behind « Diagnostics » and « Plus », then the companies list
   const nav = page.getByRole('navigation', { name: "Menu de l'administration" });
   await expect(nav).toBeVisible();
-  for (const m of ['Entreprises', 'Demandes de démo', 'IA', 'Santé du système', 'Journal', 'Équipe']) await expect(nav.getByRole('link', { name: m, exact: true })).toBeVisible();
+  for (const m of ['Aperçu', 'Abonnements', 'Renouvellements', 'Entreprises', 'WhatsApp']) await expect(nav.getByRole('link', { name: m, exact: true })).toBeVisible();
+  for (const [group, items] of [
+    ['Diagnostics', ['Activité des entreprises', 'Journal des actions', 'Infrastructure']],
+    ['Plus', ['Modules', 'Demandes de démo', 'IA', 'Équipe', 'Paiement', 'Santé du système', 'Journal']],
+  ] as const) {
+    const button = nav.getByRole('button', { name: group, exact: true });
+    await button.click();
+    await expect(page.getByRole('menuitem')).toHaveText([...items]);
+    await button.click();
+    await expect(page.getByRole('menuitem')).toHaveCount(0);
+  }
+  await goTo(page, 'Entreprises');
   await expect(page.getByRole('cell', { name: 'Menuiserie Essai Fini' })).toBeVisible();
 
   // the cookie: set by the admin program, as in production
