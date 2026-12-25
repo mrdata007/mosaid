@@ -49,7 +49,7 @@ describe('#151 credit note return store after BL returns and earlier credit note
       [L.co.companyId, `PLANCHE-${n}`, L.cat.piece],
     ))[0]!.id;
     for (const loc of [L.cat.warehouse, storeB]) {
-      await t.asUser(owner(), (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 10, 100000, 'test', NULL)`, [item, loc]));
+      await t.asUser(owner(), (q) => q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 10, 100000, 'test', NULL)`, [item, loc]));
     }
   }
   async function order10() {
@@ -175,7 +175,7 @@ describe('#151 credit note return store after BL returns and earlier credit note
       `INSERT INTO batches (company_id, item_id, batch_number, expiry_date) VALUES ($1, $2, $3, app.today() + 60) RETURNING id::text AS id`,
       [L.co.companyId, item, `COL-${n}`]))[0]!.id;
     for (const loc of [L.cat.warehouse, storeB]) {
-      await t.asUser(owner(), (q) => q(`SELECT app.post_stock_movement($1, $2, $3, 'receipt', 10, 100000, 'test', NULL)`, [item, loc, lot]));
+      await t.asUser(owner(), (q) => q(`SELECT app.post_stock_movement_once(NULL, $1, $2, $3, 'receipt', 10, 100000, 'test', NULL)`, [item, loc, lot]));
     }
     const { order, ol } = await order10();
     await deliver5(order, ol, L.cat.warehouse);
@@ -247,7 +247,7 @@ describe('#153 credit_notes.create replay: the lots are in the fingerprint', () 
     oil = await makeLotItem(t, L, 'HUILE-0911');
     lotA = await batch('H911-A', 40);
     lotB = await batch('H911-B', 90);
-    await t.asUser(owner(), (q) => q(`SELECT app.post_stock_movement($1, $2, $3, 'receipt', 20, 20000, 'test', NULL)`, [oil, L.cat.warehouse, lotA]));
+    await t.asUser(owner(), (q) => q(`SELECT app.post_stock_movement_once(NULL, $1, $2, $3, 'receipt', 20, 20000, 'test', NULL)`, [oil, L.cat.warehouse, lotA]));
   });
 
   it('identical replay -> the same id, one credit note, the lot unchanged (draft and posted)', async () => {

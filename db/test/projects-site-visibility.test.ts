@@ -165,7 +165,7 @@ describe('0250: project names for the readers of linked documents, details still
     moves = [];
     for (const project of [regProject, siteB]) {
       const r = await t.asUser(as('owner'), (q) =>
-        q<{ id: string }>(`SELECT app.post_stock_movement($1, $2, NULL, 'opening', 1, 100, 'manual', NULL, $3, now(), 0)::text AS id`, [
+        q<{ id: string }>(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'opening', 1, 100, 'manual', NULL, $3, now(), 0)::text AS id`, [
           cat[0]!.wood,
           cat[0]!.wh,
           project,

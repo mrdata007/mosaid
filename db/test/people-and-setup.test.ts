@@ -435,7 +435,7 @@ describe('0039 setup functions', () => {
     await expect(one(ctx(B, 'office'), 'SELECT app.save_item($1::jsonb)::text AS id', [JSON.stringify({ id: cat.wood, name: 'x' })])).rejects.toThrow(
       'not_found',
     );
-    await as(ctx(A, 'owner'), `SELECT app.post_stock_movement($1, $2, NULL, 'opening', 5, 5000, 'test', NULL)`, [cat.wood, cat.warehouse]);
+    await as(ctx(A, 'owner'), `SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'opening', 5, 5000, 'test', NULL)`, [cat.wood, cat.warehouse]);
     await expect(one(office(), 'SELECT app.save_item($1::jsonb)::text AS id', [JSON.stringify({ id: cat.wood, base_unit_id: cat.box })])).rejects.toThrow(
       'invalid_event',
     );

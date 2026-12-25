@@ -59,7 +59,7 @@ beforeAll(async () => {
   ai = { ...web, aiChannel: true };
 
   await t.asUser(W.as('owner'), (q) =>
-    q(`SELECT app.post_stock_movement($1, $2, NULL, 'opening', 20, 200000, 'test', NULL)`, [W.cat.wood, W.cat.warehouse]));
+    q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'opening', 20, 200000, 'test', NULL)`, [W.cat.wood, W.cat.warehouse]));
   await t.asAdmin((q) => q('INSERT INTO item_catalog_costs (company_id, item_id, cost_centimes) VALUES ($1, $2, 23500)',
     [W.co.companyId, W.chair]));
 

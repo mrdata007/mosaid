@@ -75,6 +75,8 @@ export interface QuoteDraft {
   lines: LineDraft[];
   /** The project the quote is for (quotes.create projectId): set only by a prefill (C1b, a won tender's project); kept by the database. */
   project?: Option | null;
+  /** A new quote only: one id for the whole form, so that pressing again after a lost answer finds the same quote. */
+  clientEventId?: string;
 }
 
 /** What a won tender hands to a new quote (navigation state `{ prefill }`, Marchés next.tsx): its customer and project, if any. */
@@ -264,7 +266,7 @@ export { useItemName };
 // ---- record <-> draft ---------------------------------------------------------------------------
 
 function toDraft(rec: Quote | null): QuoteDraft {
-  if (!rec) return { customer: null, validUntil: null, lines: [{ ...newQuoteLine(), key: 'new-start' }], project: null };
+  if (!rec) return { customer: null, validUntil: null, lines: [{ ...newQuoteLine(), key: 'new-start' }], project: null, clientEventId: crypto.randomUUID() };
   return {
     original: rec,
     pricesIncludeVat: rec.pricesIncludeVat,
@@ -444,7 +446,7 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
     try {
       if (!rec) {
         lines = await linesInput(client, d);
-        const r = await client.callOp(quotesCreate, { customerId: d.customer!.value, lines, projectId: d.project?.value ?? null, validUntil: d.validUntil });
+        const r = await client.callOp(quotesCreate, { customerId: d.customer!.value, lines, projectId: d.project?.value ?? null, validUntil: d.validUntil, ...(d.clientEventId ? { clientEventId: d.clientEventId } : {}) });
         return r.id;
       }
       await saveDraft(rec, async () => found(await client.callOp(quotesGet, { quoteId: rec.id, withRevision: true })), async (base) => {
@@ -464,7 +466,7 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
     }
   },
   saveErrorText: overLimitText,
-  saveErrorKeys: { ...QUOTE_REFUSALS, price_required: 'views:form.linePriceRequired', calc_linked: 'ventes:devisForm.errors.calc_linked' },
+  saveErrorKeys: { ...QUOTE_REFUSALS, price_required: 'views:form.linePriceRequired', calc_linked: 'ventes:devisForm.errors.calc_linked', invalid_event: 'ventes:devisForm.errors.invalid_event' },
   canEdit: (r) => r === null || r.status === 'draft',
   status: (r) => r?.status ?? 'draft',
   steps: [

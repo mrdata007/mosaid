@@ -370,3 +370,18 @@ describe('search text with % and _ matches literally (list, calendar, aggregate:
     expect((await data<Agg>('orders.aggregate', k, { rows: 'customer', search: null, filters: ['open', 'closed', 'cancelled'] })).totals.count).toBe(3);
   });
 });
+
+it('orders: the short way without a filter or a search answers exactly like the shared condition, cancelled orders included in the list only', async () => {
+  const k = tok(L, 'owner');
+  // Filters that name every status (list) or every live status (aggregate) go through app._order_list_match.
+  const all = await data<Page>('orders.list', k, { filters: ['open', 'closed', 'cancelled'] });
+  expect(all.rows.map((r) => r.status)).toContain('cancelled');
+  expect(await data<Page>('orders.list', k, { filters: [] })).toEqual(all);
+  for (const shape of [{ rows: 'month', cols: null }, { rows: 'customer', cols: 'status' }]) {
+    const live = await data<Agg>('orders.aggregate', k, { ...shape, filters: ['open', 'closed'], search: null });
+    expect(live.totals.count).toBe(all.rows.filter((r) => r.status !== 'cancelled').length);
+    expect(await data<Agg>('orders.aggregate', k, { ...shape, filters: [], search: null })).toEqual(live);
+    const due = await data<Agg>('orders.aggregate', k, { ...shape, filters: ['open', 'closed', 'to_invoice'], search: null });
+    expect(await data<Agg>('orders.aggregate', k, { ...shape, filters: ['to_invoice'], search: null })).toEqual(due);
+  }
+});

@@ -50,7 +50,7 @@ async function fresh(live = true): Promise<InvoicingCo> {
   n += 1;
   const c = await seedInvoicing(t, `Atelier D${n}`, { live });
   await t.asUser(c.as('owner'), (q) =>
-    q(`SELECT app.post_stock_movement($1, $2, NULL, 'opening', 20, 760000, 'test', NULL)`, [c.chair, c.cat.warehouse]),
+    q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'opening', 20, 760000, 'test', NULL)`, [c.chair, c.cat.warehouse]),
   );
   return c;
 }

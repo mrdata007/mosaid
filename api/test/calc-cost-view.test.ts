@@ -47,7 +47,7 @@ beforeAll(async () => {
   });
   // SCREW: 100 pieces at 0,10 = CMUP 10 c a piece; 1 box = 100 pieces (seedCatalog)
   await t.asUser({ userId: A.userIds.owner, companyId: A.companyId, deviceId: A.deviceId },
-    (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 100, 1000, 'test', NULL)`, [cat.screw, cat.warehouse]));
+    (q) => q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 100, 1000, 'test', NULL)`, [cat.screw, cat.warehouse]));
   c = makeCalcClient(app);
 });
 afterAll(async () => {

@@ -60,7 +60,7 @@ async function fresh(): Promise<Co> {
 const call = (c: UserCtx, sql: string, params: unknown[] = []): Promise<unknown> => t.asUser(c, (q) => q(sql, params));
 
 async function receiveWood(s: Co): Promise<void> {
-  await call(s.as('owner'), `SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 10, 120000, 'test', NULL)`, [
+  await call(s.as('owner'), `SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 10, 120000, 'test', NULL)`, [
     s.cat.wood,
     s.cat.warehouse,
   ]);
@@ -161,7 +161,7 @@ describe('fix 2: manual reversal refused on a closed or cancelled project', () =
       const prj = await newProject(s, 'Salon');
       const move = (
         await t.asUser(s.as('owner'), (q) =>
-          q<{ id: string }>(`SELECT app.post_stock_movement($1, $2, NULL, 'issue_production', 2, NULL, 'chantier', NULL, $3)::text AS id`, [
+          q<{ id: string }>(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'issue_production', 2, NULL, 'chantier', NULL, $3)::text AS id`, [
             s.cat.wood,
             s.cat.warehouse,
             prj,
@@ -190,7 +190,7 @@ describe('fix 2: manual reversal refused on a closed or cancelled project', () =
     const prj = await newProject(s, 'Salon');
     const move = (
       await t.asUser(s.as('owner'), (q) =>
-        q<{ id: string }>(`SELECT app.post_stock_movement($1, $2, NULL, 'issue_production', 2, NULL, 'chantier', NULL, $3)::text AS id`, [
+        q<{ id: string }>(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'issue_production', 2, NULL, 'chantier', NULL, $3)::text AS id`, [
           s.cat.wood,
           s.cat.warehouse,
           prj,
@@ -243,7 +243,7 @@ async function seedVarnish(s: Co): Promise<Varnish> {
     [ids.today, '1', 10000],
     [ids.good, '3', 30000],
   ] as const) {
-    await call(s.as('owner'), `SELECT app.post_stock_movement($1, $2, $3, 'receipt', $4::numeric, $5::bigint, 'test', NULL)`, [
+    await call(s.as('owner'), `SELECT app.post_stock_movement_once(NULL, $1, $2, $3, 'receipt', $4::numeric, $5::bigint, 'test', NULL)`, [
       ids.item,
       s.cat.warehouse,
       batch,
@@ -403,7 +403,7 @@ describe('fix 4: public post_stock_movement accepts only plain source types', ()
   it('each look-alike / bad label -> invalid_movement, no row; plain labels (1 and 40 chars) still post', async () => {
     const s = await fresh();
     const post = (source: string | null): Promise<unknown> =>
-      call(s.as('owner'), `SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 1, 100, $3, NULL)`, [s.cat.wood, s.cat.warehouse, source]);
+      call(s.as('owner'), `SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 1, 100, $3, NULL)`, [s.cat.wood, s.cat.warehouse, source]);
     for (const [label, source] of REFUSED) {
       await expect(post(source), label).rejects.toThrow('invalid_movement');
     }

@@ -84,8 +84,8 @@ beforeAll(async () => {
   // Wood: 10 for 100 000 + 3 for 33 335 -> 13 for 133 335, CMUP 10 256.54 -> 10 257. Then 3 to the van
   // and 1 to the damaged place: in = 2 receipts + 2 transfer-ins, out = 2 transfer-outs.
   await t.asUser(L.as('owner'), async (q) => {
-    await q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 10, 100000, 'test', NULL)`, [c.wood, c.warehouse]);
-    await q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 3, 33335, 'test', NULL)`, [c.wood, c.warehouse]);
+    await q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 10, 100000, 'test', NULL)`, [c.wood, c.warehouse]);
+    await q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 3, 33335, 'test', NULL)`, [c.wood, c.warehouse]);
     await q('SELECT app.transfer_stock($1, $2, $3, NULL, 3)', [c.wood, c.warehouse, c.vehicle]);
     await q('SELECT app.transfer_stock($1, $2, $3, NULL, 1)', [c.wood, c.warehouse, c.damaged]);
   });
@@ -97,7 +97,7 @@ beforeAll(async () => {
   await t.asUser(L.as('ventes'), (q) => q('SELECT app.cancel_sales_order($1)', [cancelled]));
   await order(L, [{ item_id: L.cat.screw, unit_id: L.cat.box, qty: 2, unit_price_centimes: 5000, vat_rate_bp: 2000 }]);
   // Company B moves and sells its own wood: never in L's counts.
-  await t.asUser(B.as('owner'), (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 7, 7000, 'test', NULL)`, [B.cat.wood, B.cat.warehouse]));
+  await t.asUser(B.as('owner'), (q) => q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 7, 7000, 'test', NULL)`, [B.cat.wood, B.cat.warehouse]));
   await order(B, [woodLine(B, 9)]);
   // rep gets stock_value.view (+ its requirement) but not costs.view: value yes, unit cost no.
   await sql(`INSERT INTO role_permissions (company_id, role_id, permission_code) VALUES ($1, $2, 'purchase_prices.view'), ($1, $2, 'stock_value.view')`, [

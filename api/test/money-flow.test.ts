@@ -354,7 +354,7 @@ it('credit_notes.create: identical replay -> same id; the same clientEventId wit
     `INSERT INTO batches (company_id, item_id, batch_number) VALUES ($1, $2, $3) RETURNING id::text AS id`, [c.co.companyId, oil, n]))[0]!.id;
   const lotA = await lot('A');
   const lotB = await lot('B');
-  await t.asUser(c.as('owner'), (q) => q(`SELECT app.post_stock_movement($1, $2, $3, 'receipt', 5, 5000, 'test', NULL)`, [oil, c.cat.warehouse, lotA]));
+  await t.asUser(c.as('owner'), (q) => q(`SELECT app.post_stock_movement_once(NULL, $1, $2, $3, 'receipt', 5, 5000, 'test', NULL)`, [oil, c.cat.warehouse, lotA]));
   const sale = await createInvoice(t, c.as('office'), c.p.customer, [{ item_id: oil, qty: 2, unit_price_centimes: 6000, vat_rate_bp: 2000 }]);
   await approveInvoiceText(t, c, sale);
   await postInvoice(t, c.as('office'), sale, c.cat.warehouse);

@@ -61,7 +61,7 @@ export async function seedEstimateFixture(
 
   const receipt = (item: string, qty: string, value: number): Promise<unknown> =>
     t.asUser(office, (q) =>
-      q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', $3::numeric, $4::bigint, 'fixture', NULL)`, [
+      q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', $3::numeric, $4::bigint, 'fixture', NULL)`, [
         item,
         catalog.warehouse,
         qty,

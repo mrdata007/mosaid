@@ -703,6 +703,29 @@ describe('form: many2one as the reference (W10c-7)', () => {
   });
 });
 
+describe('form: actions that need a saved record', () => {
+  it('unsaved changes: the menu says in words why the action is closed (a phone shows no title), nothing once clean', async () => {
+    const { user } = renderForm(path());
+    await screen.findByRole('heading', { level: 1, name: 'Devis' });
+    const why = 'Enregistrez ou annulez vos modifications pour utiliser cette action.';
+    await user.click(screen.getByRole('button', { name: 'Actions' }));
+    expect(await screen.findByRole('menuitem', { name: 'Dupliquer' })).toBeEnabled();
+    expect(screen.queryByText(why)).toBeNull();
+    await user.keyboard('{Escape}');
+    await user.type(within(lineRows()[0]!).getByRole('textbox', { name: 'Quantité 1' }), '4');
+    await user.click(screen.getByRole('button', { name: 'Actions' }));
+    const closed = await screen.findByRole('menuitem', { name: 'Dupliquer' });
+    expect(closed).toBeDisabled();
+    expect(closed).toHaveAccessibleDescription(why);
+    expect(screen.getByText(why)).toBeVisible();
+    // the keyboard and a screen reader meet the reason first, then only what can be used
+    expect(screen.getByText(why)).toHaveFocus();
+    const open = screen.getAllByRole('menuitem').filter((x) => !x.matches(':disabled, [aria-disabled="true"]'));
+    await user.keyboard('{ArrowDown}');
+    expect(open.length ? open[0] : screen.getByText(why)).toHaveFocus();
+  });
+});
+
 describe('form: synchronous re-entry guard (BUG-011)', () => {
   it('blocks duplicate Enregistrer calls on two synchronous clicks and still saves before running a dirty action', async () => {
     const { user, calls } = renderForm(path());

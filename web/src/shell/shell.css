@@ -268,6 +268,15 @@
   cursor: pointer;
 }
 
+/* an entry that cannot be used now looks it, with or without a mouse */
+.o-menu__item:is(:disabled, [aria-disabled="true"]),
+.o-menu__item:is(:disabled, [aria-disabled="true"]):is(:hover, :active, :focus-visible) {
+  background: none;
+  color: var(--o-color-muted);
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
 .o-menu__icon {
   flex: none;
   inline-size: var(--o-icon-sm);

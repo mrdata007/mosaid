@@ -60,7 +60,7 @@ beforeAll(async () => {
   // Seed 20 WOOD @ 100 DH/pc (total 200 000 centimes -> CMUP = 10 000 centimes/pc).
   // Seeded employee E1 hourly cost = 6 000 centimes/h (60 DH/h); E2 = 4 000 centimes/h (40 DH/h).
   await t.asUser(W.as('owner'), (q) =>
-    q(`SELECT app.post_stock_movement($1, $2, NULL, 'opening', 20, 200000, 'test', NULL)`, [W.cat.wood, W.cat.warehouse]),
+    q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'opening', 20, 200000, 'test', NULL)`, [W.cat.wood, W.cat.warehouse]),
   );
   pool = poolFor(t, 4);
   app = buildServer({ db: pool, config: testConfig(), sessions: mirrorSessions(sessions) });

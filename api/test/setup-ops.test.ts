@@ -112,7 +112,7 @@ beforeAll(async () => {
     await q('INSERT INTO memberships (company_id, user_id, role_id) VALUES ($1, $2, $3)', [A.companyId, shopUser, A.roleIds.worker]);
   });
   contexts.set(SHOP, { ctx: { userId: shopUser, companyId: A.companyId, deviceId: A.deviceId, isShop: true }, fresh: false });
-  await asOwner(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 100000, 1000000, 'test', NULL)::text AS id`, [cat.wood, cat.warehouse]);
+  await asOwner(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 100000, 1000000, 'test', NULL)::text AS id`, [cat.wood, cat.warehouse]);
   run = await asOwner('SELECT app.create_production_run($1, 1)::text AS id', [prod.product]);
   // Payroll C2: the payroll ops answer by their guard only while the company switch is on.
   await asOwner('SELECT app.set_payroll_enabled(true)::text AS id');

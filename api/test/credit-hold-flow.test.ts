@@ -65,7 +65,7 @@ beforeAll(async () => {
   L = await seedInvoicing(t, 'Grossiste Blocage API');
   B = await seedInvoicing(t, 'Grossiste Voisin Blocage API');
   K = L.p.customer;
-  await t.asUser(L.as('owner'), (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'opening', 100, 3800000, 'test', NULL)`, [L.chair, L.cat.warehouse]));
+  await t.asUser(L.as('owner'), (q) => q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'opening', 100, 3800000, 'test', NULL)`, [L.chair, L.cat.warehouse]));
   pool = poolFor(t, 4);
   app = buildServer({ db: pool, config: testConfig(), sessions: mirrorSessions(sessions) });
   await app.ready();

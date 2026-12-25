@@ -288,7 +288,7 @@ describe('other project costs in project_actuals', () => {
       ['30', 360000],
     ] as const) {
       await t.asUser(office, (q) =>
-        q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', $3::numeric, $4::bigint, 'test', NULL)`, [c.cat.wood, c.cat.warehouse, qty, value]),
+        q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', $3::numeric, $4::bigint, 'test', NULL)`, [c.cat.wood, c.cat.warehouse, qty, value]),
       );
     }
     const run = await val<string>(office, 'SELECT app.create_production_run($1, 1::numeric, $2)::text AS v', [prod.product, project]);

@@ -15,7 +15,7 @@ beforeAll(async () => {
   t = await createTestDb();
   c = await seedInvoicing(t, 'Atelier Bloc D', { live: true });
   await t.asUser(c.as('owner'), (q) =>
-    q(`SELECT app.post_stock_movement($1, $2, NULL, 'opening', 200, 7600000, 'test', NULL)`, [c.chair, c.cat.warehouse]),
+    q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'opening', 200, 7600000, 'test', NULL)`, [c.chair, c.cat.warehouse]),
   );
 });
 

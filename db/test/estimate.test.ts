@@ -183,7 +183,7 @@ describe('estimate engine', () => {
           )
         )[0]!.id;
         await t.asUser(f.office, (q) =>
-          q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 10, 20000, 'test', NULL)`, [glue, f.catalog.warehouse]),
+          q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 10, 20000, 'test', NULL)`, [glue, f.catalog.warehouse]),
         );
         await useAndConfirm(t, f, f.runIds[0]!, glue, f.catalog.piece, '1', f.production.e1);
       },
@@ -206,7 +206,7 @@ describe('estimate engine', () => {
         )[0]!.id;
         // Found stock (positive adjustment, valued 0): no receipt, no opening -> no purchase price.
         await t.asUser(f.office, (q) =>
-          q(`SELECT app.post_stock_movement($1, $2, NULL, 'adjustment', 40, NULL, 'test', NULL)`, [nopr, f.catalog.warehouse]),
+          q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'adjustment', 40, NULL, 'test', NULL)`, [nopr, f.catalog.warehouse]),
         );
         for (const run of f.runIds) await useAndConfirm(t, f, run, nopr, f.catalog.piece, '1', f.production.e1);
       },

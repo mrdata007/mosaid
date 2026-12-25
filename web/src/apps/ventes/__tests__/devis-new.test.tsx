@@ -2,13 +2,13 @@
 // products does not appear", and the design review of the quote screens. The new quote: one empty starter line,
 // "Ajouter un produit" a visible button, the product list drawn on top of the page (a popover placed on the field,
 // so the lines table's sideways scroll box cannot clip it), an untouched empty line never blocks a save.
-import { itemsSave, mePermissions, unitsList, unitsSave } from '@erp/contract';
+import { itemsSave, mePermissions, quotesCreate, unitsList, unitsSave } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeAll, describe, expect, it, vi } from 'vitest';
 import { createQueryClient } from '../../../api/query';
-import { fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
+import { failure, fixture, fixtureTransport, type FixtureEntry } from '../../../api/transport';
 import { SessionGate } from '../../../auth/SessionGate';
 import { currentLanguage, i18n, setLanguage } from '../../../i18n';
 import { appRoutes } from '../../../router';
@@ -136,6 +136,21 @@ describe('new quote: starter line and the add button (design review)', () => {
     await waitFor(() => expect(calls('quotes.create')).toHaveLength(1));
     expect(calls('quotes.create')[0]!.input).toMatchObject({ customerId: DEMO_CUSTOMERS[3]!.id, lines: [{ description: 'Pose sur place', qty: 1, unitPriceCentimes: 120000, vatRateBp: 2000 }] });
     expect((calls('quotes.create')[0]!.input as { lines: unknown[] }).lines).toHaveLength(1);
+  });
+
+  it('pressing Enregistrer again after a failed answer sends the same event, a new quote another one', async () => {
+    const { user, calls } = renderNew([], [failure(quotesCreate, 409, 'invalid_event')]);
+    await pickCustomer(user);
+    await user.type(within(lineRows()[0]!).getByRole('textbox', { name: 'Description 1' }), 'Pose sur place');
+    await user.type(within(lineRows()[0]!).getByRole('textbox', { name: 'Prix unitaire 1' }), '1 200');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(await screen.findByRole('alert')).toHaveTextContent('Ce devis est peut-être déjà enregistré : regardez la liste des devis avant de recommencer.');
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    await waitFor(() => expect(calls('quotes.create')).toHaveLength(2));
+    const events = calls('quotes.create').map((c) => (c.input as { clientEventId?: string }).clientEventId);
+    expect(events[0]).toMatch(/^[0-9a-f-]{36}$/);
+    expect(events[1]).toBe(events[0]);
+    expect(DEVIS_FORM.toDraft(null).clientEventId).not.toBe(DEVIS_FORM.toDraft(null).clientEventId);
   });
 
   it('the starter line is only for a quote started blank: a pre-filled quote (won tender) gets none, its given lines kept', () => {

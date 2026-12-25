@@ -3,7 +3,8 @@
 // Esc closes and gives focus back to the button; a click outside or Tab closes.
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 
-const ITEM = '[role="menuitem"]:not([aria-disabled="true"]), [role="menuitemcheckbox"]:not([aria-disabled="true"]), [role="menuitemradio"]:not([aria-disabled="true"]), [data-menu-focus]';
+// A disabled button takes no focus: the arrows go past it.
+const ITEM = '[role="menuitem"]:not([aria-disabled="true"], :disabled), [role="menuitemcheckbox"]:not([aria-disabled="true"], :disabled), [role="menuitemradio"]:not([aria-disabled="true"], :disabled), [data-menu-focus]';
 
 export function Dropdown({
   label,

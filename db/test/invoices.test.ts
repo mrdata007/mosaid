@@ -34,7 +34,7 @@ async function fresh(withChairs = true): Promise<InvoicingCo> {
   const c = await seedInvoicing(t, `Atelier I${n}`);
   if (withChairs) {
     await t.asUser(c.as('owner'), (q) =>
-      q(`SELECT app.post_stock_movement($1, $2, NULL, 'opening', 10, 380000, 'test', NULL)`, [c.chair, c.cat.warehouse]),
+      q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'opening', 10, 380000, 'test', NULL)`, [c.chair, c.cat.warehouse]),
     );
   }
   return c;

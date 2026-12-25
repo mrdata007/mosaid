@@ -18,8 +18,8 @@ beforeAll(async () => {
   c = await seedInvoicing(t, 'Atelier Politique');
   other = await seedInvoicing(t, 'Atelier Voisin');
   await t.asUser(c.as('owner'), async (q) => {
-    await q(`SELECT app.post_stock_movement($1, $2, NULL, 'opening', 50, 1900000, 'test', NULL)`, [c.chair, c.cat.warehouse]);
-    await q(`SELECT app.post_stock_movement($1, $2, NULL, 'opening', 1000, 100000, 'test', NULL)`, [c.cat.screw, c.cat.warehouse]);
+    await q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'opening', 50, 1900000, 'test', NULL)`, [c.chair, c.cat.warehouse]);
+    await q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'opening', 1000, 100000, 'test', NULL)`, [c.cat.screw, c.cat.warehouse]);
   });
 });
 afterAll(async () => {

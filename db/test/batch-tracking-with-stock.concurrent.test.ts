@@ -49,7 +49,7 @@ describe.skipIf(!url)('batch tracking and stock on two connections (real Postgre
     async () => { await conn.exec('COMMIT'); return 'ok'; },
     async (e: unknown) => { await conn.exec('ROLLBACK'); return e instanceof Error ? e.message : String(e); });
 
-  const receive = (conn: Db, item: string) => conn.query(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 5, 500, 'test', NULL)`, [item, c.cat.warehouse]);
+  const receive = (conn: Db, item: string) => conn.query(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 5, 500, 'test', NULL)`, [item, c.cat.warehouse]);
   const SWITCHES: [string, (conn: Db, item: string) => Promise<unknown>][] = [
     ['app.save_item', (conn, item) => conn.query('SELECT app.save_item($1::jsonb)', [JSON.stringify({ id: item, tracks_batches: true })])],
     ['app.set_item_stock_settings', (conn, item) => conn.query('SELECT app.set_item_stock_settings($1, NULL, true)', [item])],

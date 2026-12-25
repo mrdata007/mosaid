@@ -80,7 +80,7 @@ describe.skipIf(!url)('chantiers under parallel callers (real Postgres)', () => 
     )[0]!.v;
     const store = (await t.asAdmin((q) => q<{ id: string }>('SELECT site_location_id::text AS id FROM chantiers WHERE project_id = $1', [site])))[0]!.id;
     await t.asUser({ userId: A.userIds.owner, companyId: A.companyId }, (q) =>
-      q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 7, 7000, 'test', NULL)`, [cat.wood, store]),
+      q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 7, 7000, 'test', NULL)`, [cat.wood, store]),
     );
     const res = await race(conns.map(() => [`SELECT app.site_stock_count_once($1, $2, $3, NULL, 5)::text AS v`, [randomUUID(), site, cat.wood]]));
     expect(res.map((r) => r.status)).toEqual(Array(CALLERS).fill('fulfilled'));

@@ -26,6 +26,8 @@ import { purchasePicker } from '../PurchaseQuickCreate';
 import { photoUrl } from './produits.values';
 import { ProductSalePanel } from './wholesale/ProductSalePanel';
 import { ProductStockByStorePanel } from '../inventaire/stock-by-store';
+import { isStockSiteScoped } from '../inventaire/site-scope';
+import { usePermissions } from '../../shell/context';
 
 type Got = NonNullable<OpOutput<typeof itemsGet>>;
 
@@ -236,8 +238,12 @@ function hasStockMovements(rec: Product | null): boolean {
  * when some of that stock does not fit the setting: changing it is how that part is moved out.
  */
 const batchFixed = (rec: Product | null): boolean => !rec?.batchMismatch && Number(rec?.qtyBase ?? 0) !== 0;
-const batchHint = (rec: Product | null) =>
-  rec?.batchMismatch ? i18n.t('stockSettings.mismatch', { ns: 'inventaire' }) : batchFixed(rec) ? i18n.t('stockSettings.hasStock', { ns: 'inventaire' }) : null;
+const useBatchHint = (rec: Product | null): string | null => {
+  const scoped = isStockSiteScoped(usePermissions());
+  const why = rec?.batchMismatch ? i18n.t('stockSettings.mismatch', { ns: 'inventaire' }) : batchFixed(rec) ? i18n.t('stockSettings.hasStock', { ns: 'inventaire' }) : null;
+  // A person limited to his sites reads his own stores only: what holds the box may be elsewhere, so it is said.
+  return [why, rec && scoped && i18n.t('stockSettings.otherSites', { ns: 'inventaire' })].filter(Boolean).join(' ') || null;
+};
 
 const fields = {
   invoicePolicy: {
@@ -306,7 +312,7 @@ const fields = {
   // BTP-006: "En stock" leaves out the scrap place (Rebut): scrapped goods are not sellable
   onHand: { id: 'onHand', labelKey: f('onHand'), widget: 'char', get: (_d, r) => { const q = r ? (r.usableQtyBase ?? r.qtyBase) : null; return r && q != null ? `${formatQty(q)} ${r.unitCode}` : ''; } } satisfies F,
   minQty: { id: 'minQty', labelKey: f('minQty'), widget: 'char', get: (d) => d.minQty, set: (d, v) => ({ ...d, minQty: String(v) }) } satisfies F,
-  tracksBatches: { id: 'tracksBatches', labelKey: f('tracksBatches'), widget: 'boolean', readOnly: batchFixed, hintAlways: true, useHint: (_d, r) => batchHint(r), get: (d) => d.tracksBatches, set: (d, v) => ({ ...d, tracksBatches: v === true }) } satisfies F,
+  tracksBatches: { id: 'tracksBatches', labelKey: f('tracksBatches'), widget: 'boolean', readOnly: batchFixed, hintAlways: true, useHint: (_d, r) => useBatchHint(r), get: (d) => d.tracksBatches, set: (d, v) => ({ ...d, tracksBatches: v === true }) } satisfies F,
 };
 
 const check = (id: string): F => ({ id, labelKey: `ventes:produitForm.checks.${id}` as Key, widget: 'boolean', get: () => null, stub: true });

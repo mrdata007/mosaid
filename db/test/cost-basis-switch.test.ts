@@ -174,7 +174,7 @@ async function postMove(
   }
   const rows = await t.asUser(who, (q) =>
     q<{ id: string }>(
-      `SELECT app.post_stock_movement($1, $2, NULL, $3::app.movement_type, $4::numeric, $5::bigint, 'test', NULL,
+      `SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, $3::app.movement_type, $4::numeric, $5::bigint, 'test', NULL,
                                       $6::uuid, coalesce($7::timestamptz, now()), $8::bigint)::text AS id`,
       [itemId, locId, type, qty, value, projectId, occurredAt ?? null, vat],
     ),

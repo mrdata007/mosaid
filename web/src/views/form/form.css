@@ -1175,6 +1175,14 @@ a.o-smart {
   min-inline-size: var(--design-hit);
   min-block-size: var(--design-hit);
 }
+/* why the entries that need a saved form are closed: read on a phone too */
+.o-form-crumbs .o-menu__note {
+  margin: 0;
+  padding: var(--mo-s-3) var(--mo-s-5);
+  max-inline-size: 34ch;
+  white-space: normal;
+  color: var(--o-color-text);
+}
 .o-form-view[data-task-menu] .o-form-crumbs__row .o-btn svg { inline-size: var(--o-icon); }
 .o-form-view[data-task-menu] [data-destructive] { color: var(--o-color-danger); }
 .o-form-view[data-action-labels] .o-form-crumbs__row {

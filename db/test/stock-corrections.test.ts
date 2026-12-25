@@ -49,7 +49,7 @@ async function post(
 ): Promise<string> {
   const rows = await t.asUser(c, (q) =>
     q<{ id: string }>(
-      `SELECT app.post_stock_movement($1, $2, NULL, $3::app.movement_type, $4::numeric, $5::bigint, $6, NULL, $7::uuid, now(), $8::bigint)::text AS id`,
+      `SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, $3::app.movement_type, $4::numeric, $5::bigint, $6, NULL, $7::uuid, now(), $8::bigint)::text AS id`,
       [item, location, type, qty, value, opts.sourceType ?? 'test', opts.project ?? null, opts.vat ?? 0],
     ),
   );

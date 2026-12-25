@@ -254,7 +254,7 @@ describe('project actuals (company C, clean numbers)', () => {
       ['30', 360000],
     ] as const) {
       await t.asUser(office, (q) =>
-        q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', $3::numeric, $4::bigint, 'test', NULL)`, [
+        q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', $3::numeric, $4::bigint, 'test', NULL)`, [
           cCat.wood,
           cCat.warehouse,
           qty,

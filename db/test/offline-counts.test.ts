@@ -18,7 +18,7 @@ const val = async <T>(who: UserCtx, sql: string, params: unknown[] = []): Promis
 const admin = <T extends Record<string, unknown>>(sql: string, params: unknown[] = []) => t.asAdmin((q) => q<T>(sql, params));
 const owner = () => C.as('owner');
 const move = (location: string, qty: number) =>
-  t.asUser(owner(), (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', $3, $4, 'test', NULL)`, [C.cat.wood, location, qty, qty * 100]));
+  t.asUser(owner(), (q) => q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', $3, $4, 'test', NULL)`, [C.cat.wood, location, qty, qty * 100]));
 const level = async () =>
   Number((await admin<{ q: string }>('SELECT coalesce(sum(qty_base), 0)::text AS q FROM stock_levels WHERE item_id = $1 AND location_id = $2', [C.cat.wood, store]))[0]!.q);
 const moves = async () => (await admin<{ n: number }>('SELECT count(*)::int AS n FROM stock_movements WHERE company_id = $1', [C.co.companyId]))[0]!.n;

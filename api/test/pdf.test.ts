@@ -201,7 +201,7 @@ describe('PDFs', () => {
 
   it('delivery note: quantities, no price', async () => {
     const owner = tok(A, 'owner');
-    await t.asUser(A.as('owner'), (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 100, 100000, 'test', NULL)`, [A.cat.wood, A.cat.warehouse]));
+    await t.asUser(A.as('owner'), (q) => q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 100, 100000, 'test', NULL)`, [A.cat.wood, A.cat.warehouse]));
     const { id } = await op<{ id: string }>('deliveries.create', owner, {
       customerId: A.p.customer,
       lines: [{ itemId: A.cat.wood, qty: 3 }],

@@ -575,6 +575,9 @@ function LinkError({ error }: { error: unknown }) {
   if (error instanceof ApiFailure && error.code === 'invalid_date') {
     return <ErrorState error={error} message={t('issuedLinkDateInvalid')} />;
   }
+  if (error instanceof ApiFailure && (error.code === 'period_locked' || error.code === 'document_linked' || error.code === 'instrument_bounced')) {
+    return <ErrorState error={error} message={t(`refused_${error.code}`)} />;
+  }
   return <ErrorState error={error} />;
 }
 
@@ -608,9 +611,9 @@ function Matches({ lineId, accountId, lineAmount, balanced, flagged, keywordFlag
     {matches.isSuccess && matches.data.length === 0 && <p role="status">{t('pendingAccountant')}</p>}
     {matches.data?.map(m => <div className="o-bank-match" key={m.matchId}>
       <span>{t('matched')}{separator}{t(m.kind)}{separator}<StatementAmount value={m.amount} />{separator}{t(m.action)}{m.manualOverride && <strong>{separator}{t('manualOverride')}</strong>}</span>
-      {mayConfirm && m.action === 'link' && m.kind !== 'issued_instrument' && (
+      {mayConfirm && m.action !== 'bounce' && m.kind !== 'issued_instrument' && (
         <div className="o-bank-match__undo">
-          <span id={`undo-${m.matchId}`}>{t('undoWarning')}</span>
+          <span id={`undo-${m.matchId}`}>{t(m.action === 'clear' ? 'undoClearWarning' : 'undoWarning')}</span>
           <button type="button" className="o-btn o-btn--secondary" disabled={write.busy} aria-describedby={`undo-${m.matchId}`}
             onClick={() => void write.run(m.matchId, clientEventId => client.callOp(bankUndo, { clientEventId, matchId: m.matchId }))}>{t('undo')}</button>
         </div>

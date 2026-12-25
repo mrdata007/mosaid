@@ -53,7 +53,7 @@ async function post(
 ): Promise<string> {
   const rows = await t.asUser(c, (q) =>
     q<{ id: string }>(
-      `SELECT app.post_stock_movement($1, $2, NULL, $3::app.movement_type, $4::numeric, $5::bigint, 'test', NULL,
+      `SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, $3::app.movement_type, $4::numeric, $5::bigint, 'test', NULL,
                                       NULL, now(), $6::bigint)::text AS id`,
       [item, location, type, qty, total, vat],
     ),
@@ -131,7 +131,7 @@ describe('receipts on basis ttc (company T)', () => {
   it('receipt with the old 10 arguments (no VAT) -> vat 0, value = total, CMUP and last price unchanged rules', async () => {
     const rows = await t.asUser(ctx(T, 'office'), (q) =>
       q<{ id: string }>(
-        `SELECT app.post_stock_movement($1, $2, NULL, 'receipt'::app.movement_type, 1000::numeric, 50000::bigint, 'test', NULL,
+        `SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt'::app.movement_type, 1000::numeric, 50000::bigint, 'test', NULL,
                                         NULL, now())::text AS id`,
         [tCat.screw, tCat.warehouse],
       ),

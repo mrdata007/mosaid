@@ -63,7 +63,7 @@ beforeAll(async () => {
   B = await seedInvoicing(t, 'Autre Grossiste Fictif');
   await t.asUser(L.as('owner'), async (q) => {
     await q('SELECT app.set_company_prices_include_vat(false)');
-    await q(`SELECT app.post_stock_movement($1, $2, NULL, 'opening', 200, 8000000, 'test', NULL)`, [L.chair, L.cat.warehouse]);
+    await q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'opening', 200, 8000000, 'test', NULL)`, [L.chair, L.cat.warehouse]);
   });
   today = (await t.asAdmin((q) => q<{ d: string }>('SELECT app.today()::text AS d')))[0]!.d;
   pool = poolFor(t, 4);

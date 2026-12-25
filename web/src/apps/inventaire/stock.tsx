@@ -27,6 +27,7 @@ import { serializeViewState } from '../../views/url-state';
 import type { LabelKey } from '../registry';
 import { PRODUIT_FORM, type Product, type ProductDraft } from '../ventes/produits.form';
 import { stockSettingsAction } from './lots';
+import { isStockSiteScoped } from './site-scope';
 import { missingQty, ReorderOrderDialog } from './reassort.dialog';
 import { PICKING_STATE } from './receptions';
 import { StockRowExpand } from './stock-by-store';
@@ -41,15 +42,6 @@ type ReorderRow = OpOutput<typeof stockReorder>[number];
 
 /** A list filtered on one item: the search facet "Produit: <code>" (the op's item search matches code or name). */
 export const itemSearch = (code: string) => `q=${encodeURIComponent(`item:${code}`)}`;
-
-/**
- * 0170 (Ali 2026-11-19): a site person (site codes, no sites.view_all; the server's app.stock_site_scoped
- * from the same codes) reads the stores of its own sites and the depot only, so its totals and "under the
- * minimum" count those stores only: the lists say so. Owner and office roles: no label.
- */
-export function isStockSiteScoped(granted: ReadonlySet<string>): boolean {
-  return !granted.has('sites.view_all') && (granted.has('sites.view') || granted.has('site_requests.draft') || granted.has('attendance.draft'));
-}
 
 export function SiteScopeBanner() {
   const granted = usePermissions();

@@ -60,7 +60,7 @@ async function status(who: UserCtx): Promise<Record<string, unknown>> {
 async function move(who: UserCtx, cat: SeededCatalog, type: 'opening' | 'receipt', qty: number, total: number, vat: number): Promise<string> {
   const rows = await t.asUser(who, (q) =>
     q<{ id: string }>(
-      `SELECT app.post_stock_movement($1, $2, NULL, $3::app.movement_type, $4::numeric, $5::bigint, 'test', NULL,
+      `SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, $3::app.movement_type, $4::numeric, $5::bigint, 'test', NULL,
                                       NULL, now(), $6::bigint)::text AS id`,
       [cat.wood, cat.warehouse, type, qty, total, vat],
     ),

@@ -25,7 +25,7 @@ describe.skipIf(!url)('count sheets and returns under parallel sessions (real Po
     L = await seedInvoicing(t, 'Atelier concurrent L3');
     for (let i = 0; i < 3; i++) conns.push(await openPg(t.url as string));
     for (const item of [L.cat.wood, L.cat.screw]) {
-      await t.asUser(L.as('owner'), (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 1000, 1000000, 'test', NULL)`, [item, L.cat.warehouse]));
+      await t.asUser(L.as('owner'), (q) => q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 1000, 1000000, 'test', NULL)`, [item, L.cat.warehouse]));
     }
     // The documents list their lines in the reverse of the count's (item id) order.
     const sorted = [L.cat.wood, L.cat.screw].sort();

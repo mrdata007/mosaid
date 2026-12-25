@@ -75,8 +75,8 @@ beforeAll(async () => {
   )[0]!.id;
   lot = (await t.asAdmin((q) => q<{ id: string }>(`INSERT INTO batches (company_id, item_id, batch_number) VALUES ($1, $2, 'LOT-K') RETURNING id::text AS id`, [C.co.companyId, glue])))[0]!.id;
   await t.asUser(as('owner'), async (q) => {
-    await q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 100, 100000, 'test', NULL)`, [C.cat.wood, C.cat.warehouse]);
-    await q(`SELECT app.post_stock_movement($1, $2, $3, 'opening', 20, 2000, 'test', NULL)`, [glue, C.cat.warehouse, lot]);
+    await q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 100, 100000, 'test', NULL)`, [C.cat.wood, C.cat.warehouse]);
+    await q(`SELECT app.post_stock_movement_once(NULL, $1, $2, $3, 'opening', 20, 2000, 'test', NULL)`, [glue, C.cat.warehouse, lot]);
     await q('SELECT app.transfer_stock($1, $2, $3, NULL, 7)', [C.cat.wood, C.cat.warehouse, storeA]);
     await q('SELECT app.transfer_stock($1, $2, $3, NULL, 11)', [C.cat.wood, C.cat.warehouse, storeB]);
     await q('SELECT app.transfer_stock($1, $2, $3, $4, 6)', [glue, C.cat.warehouse, storeA, lot]);

@@ -347,7 +347,7 @@ describe('period lock routes in the migrated database', () => {
       declare_vat_return_once: [2, 0],
       _ledger_from_occasional_payment: [2, 1],
       post_ledger_entry_once: [1, 0],
-      tg_payment_status_history_ledger_post: [0, 1],
+      tg_payment_status_history_ledger_post: [0, 2], // 1621: a clearing undone from its bank line, never in a locked month (known-problems-2.test.ts)
       _issued_non_supplier_clear_entry: [1, 0],
       _ledger_from_pay_run: [3, 2],
       _ledger_from_issued_instrument: [1, 1],

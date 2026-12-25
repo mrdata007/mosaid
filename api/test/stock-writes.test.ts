@@ -57,7 +57,7 @@ beforeAll(async () => {
   L = await seedInvoicing(t, 'Atelier L');
   B = await seedInvoicing(t, 'Atelier B');
   await t.asUser(L.as('owner'), (q) =>
-    q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 10, 100000, 'test', NULL)`, [L.cat.wood, L.cat.warehouse]),
+    q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 10, 100000, 'test', NULL)`, [L.cat.wood, L.cat.warehouse]),
   );
   glue = (
     await sql<{ id: string }>(
@@ -69,8 +69,8 @@ beforeAll(async () => {
   late = (await sql<{ id: string }>(batch, [L.co.companyId, glue, 'LOT-B', '2031-01-01']))[0]!.id;
   early = (await sql<{ id: string }>(batch, [L.co.companyId, glue, 'LOT-A', '2030-01-01']))[0]!.id;
   await t.asUser(L.as('owner'), async (q) => {
-    await q(`SELECT app.post_stock_movement($1, $2, $3, 'opening', 5, 5000, 'test', NULL)`, [glue, L.cat.warehouse, late]);
-    await q(`SELECT app.post_stock_movement($1, $2, $3, 'opening', 4, 4000, 'test', NULL)`, [glue, L.cat.warehouse, early]);
+    await q(`SELECT app.post_stock_movement_once(NULL, $1, $2, $3, 'opening', 5, 5000, 'test', NULL)`, [glue, L.cat.warehouse, late]);
+    await q(`SELECT app.post_stock_movement_once(NULL, $1, $2, $3, 'opening', 4, 4000, 'test', NULL)`, [glue, L.cat.warehouse, early]);
   });
   pool = poolFor(t, 4);
   filesDir = mkdtempSync(join(tmpdir(), 'erp-stock-pv-'));
@@ -178,7 +178,7 @@ describe('stock.revalue / stock.reverse (stock.correct)', () => {
     const who = tok(L, 'owner');
     const read = async () => Number((await sql<{ v: string }>('SELECT total_value_centimes::text AS v FROM item_costs WHERE item_id = $1', [L.cat.wood]))[0]!.v);
     const seen = await read();
-    await t.asUser(L.as('owner'), (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 2, 3000, 'test', NULL)`, [L.cat.wood, L.cat.warehouse]));
+    await t.asUser(L.as('owner'), (q) => q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 2, 3000, 'test', NULL)`, [L.cat.wood, L.cat.warehouse]));
     const now = await read();
     expect(now).not.toBe(seen);
     const n = await moves();
@@ -375,7 +375,7 @@ describe('L2 stock destruction evidence', () => {
     expect(await moves()).toBe(n);
 
     await t.asUser(L.as('owner'), (q) =>
-      q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 3, 300, 'test', NULL)`, [L.cat.screw, L.cat.warehouse]),
+      q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 3, 300, 'test', NULL)`, [L.cat.screw, L.cat.warehouse]),
     );
     const saved = await op('stock.scrap', who, request);
     expect(saved.status).toBe(200);
@@ -417,7 +417,7 @@ describe('L2 stock destruction evidence', () => {
       const fromLocationId = chantier!.location;
       const itemId = L.cat.screw;
       await t.asUser(L.as('owner'), async (q) => {
-        await q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 1, 100, 'test', NULL)`, [itemId, L.cat.warehouse]);
+        await q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 1, 100, 'test', NULL)`, [itemId, L.cat.warehouse]);
         await q('SELECT app.transfer_stock($1, $2, $3, NULL, 1)', [itemId, L.cat.warehouse, fromLocationId]);
       });
       const scanFileId = randomUUID();

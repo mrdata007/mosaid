@@ -305,7 +305,7 @@ describe('0709 Nightly alert rules A1-A6, exclusions, dedupe, cap 10, mutes, per
     await t.asUser(oCtx, (q) => q(`SELECT app.post_cash_movement($1, 'opening', 5000000, $2::date, 'init')`, [regId, yday]));
     await t.asUser(oCtx, (q) =>
       q(
-        `SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 100, 10000000, 'test', NULL, NULL, ($3::date + time '09:00') AT TIME ZONE 'Africa/Casablanca')`,
+        `SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 100, 10000000, 'test', NULL, NULL, ($3::date + time '09:00') AT TIME ZONE 'Africa/Casablanca')`,
         [cCat.wood, cCat.warehouse, yday],
       ),
     );
@@ -381,7 +381,7 @@ describe('0709 Nightly alert rules A1-A6, exclusions, dedupe, cap 10, mutes, per
     // 6. A4_stock: negative adjustment of -5 units (5% <= 10%, value = 5000 DH >= 1000 DH -> VALUE-ONLY trigger!)
     await t.asUser(oCtx, (q) =>
       q(
-        `SELECT app.post_stock_movement($1, $2, NULL, 'adjustment', -5, NULL, 'manual', NULL, NULL, ($3::date + time '12:00') AT TIME ZONE 'Africa/Casablanca')`,
+        `SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'adjustment', -5, NULL, 'manual', NULL, NULL, ($3::date + time '12:00') AT TIME ZONE 'Africa/Casablanca')`,
         [cCat.wood, cCat.warehouse, yday],
       ),
     );
@@ -584,13 +584,13 @@ describe('0709 Nightly alert rules A1-A6, exclusions, dedupe, cap 10, mutes, per
     // Also on cost_basis = 'ttc': -5% loss of 5000 DH MUST NOT fire A4_stock (qty-only rule)
     await t.asUser(offCtx, (q) =>
       q(
-        `SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 100, 10000000, 'test', NULL, NULL, ($3::date + time '09:00') AT TIME ZONE 'Africa/Casablanca')`,
+        `SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 100, 10000000, 'test', NULL, NULL, ($3::date + time '09:00') AT TIME ZONE 'Africa/Casablanca')`,
         [offCat.wood, offCat.warehouse, yday],
       ),
     );
     await t.asUser(offCtx, (q) =>
       q(
-        `SELECT app.post_stock_movement($1, $2, NULL, 'adjustment', -5, NULL, 'manual', NULL, NULL, ($3::date + time '12:00') AT TIME ZONE 'Africa/Casablanca')`,
+        `SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'adjustment', -5, NULL, 'manual', NULL, NULL, ($3::date + time '12:00') AT TIME ZONE 'Africa/Casablanca')`,
         [offCat.wood, offCat.warehouse, yday],
       ),
     );
@@ -657,7 +657,7 @@ describe('0709 Nightly alert rules A1-A6, exclusions, dedupe, cap 10, mutes, per
     // Seed stock on that site store and insert an A4 alert (qty_triggered = true) on it
     const moveId = (
       await t.asUser(oCtx, (q) =>
-        q<{ id: string }>(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 50, 50000, 'test', NULL)::text AS id`, [cCat.wood, siteLoc]),
+        q<{ id: string }>(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 50, 50000, 'test', NULL)::text AS id`, [cCat.wood, siteLoc]),
       )
     )[0]!.id;
     await t.asAdmin((q) =>
@@ -684,7 +684,7 @@ describe('0709 Nightly alert rules A1-A6, exclusions, dedupe, cap 10, mutes, per
     // S-8: A4 severity & overflow must not leak val_triggered to non-value readers
     const whMove = (
       await t.asUser(oCtx, (q) =>
-        q<{ id: string }>(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 50, 50000, 'test', NULL)::text AS id`, [cCat.wood, cCat.warehouse]),
+        q<{ id: string }>(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 50, 50000, 'test', NULL)::text AS id`, [cCat.wood, cCat.warehouse]),
       )
     )[0]!.id;
     await t.asAdmin((q) =>

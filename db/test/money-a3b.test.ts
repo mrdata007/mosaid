@@ -380,7 +380,7 @@ describe('app.update_invoice_draft: the order is the ceiling', () => {
   let chairLine = '';
 
   beforeAll(async () => {
-    await t.asUser(c.as('owner'), (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'opening', 10, 380000, 'test', NULL)`, [c.chair, c.cat.warehouse]));
+    await t.asUser(c.as('owner'), (q) => q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'opening', 10, 380000, 'test', NULL)`, [c.chair, c.cat.warehouse]));
     // 0077: invoice on delivered quantities for this block (the default is 'order').
     await t.asUser(c.as('owner'), (q) => q('SELECT app.save_item($1::jsonb)', [JSON.stringify({ id: c.chair, invoice_policy: 'delivery' })]));
     order = await val<string>(c.as('ventes'), 'SELECT app.create_sales_order($1, $2::jsonb)::text AS v', [

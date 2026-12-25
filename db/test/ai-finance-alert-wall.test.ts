@@ -68,7 +68,7 @@ beforeAll(async () => {
   });
   await t.asUser(web(), (q) => q(`SELECT app.set_company_finance_agent(true, '2026-11-27', 'test', false)`));
   const move = async (item: string) => (await t.asUser(web(), (q) =>
-    q<{ id: string }>(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 50, 50000, 'test', NULL)::text AS id`, [item, cat.warehouse])))[0]!.id;
+    q<{ id: string }>(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 50, 50000, 'test', NULL)::text AS id`, [item, cat.warehouse])))[0]!.id;
   const screwMove = await move(cat.screw);
   const woodMove = await move(cat.wood);
   m1 = await record('m1', screwMove, cat.screw, facts(777700, 15, 15, true), 'high');

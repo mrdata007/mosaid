@@ -96,7 +96,7 @@ beforeAll(async () => {
   L = await seedInvoicing(t, 'Atelier L');
   B = await seedInvoicing(t, 'Atelier B');
   for (const c of [L, B]) {
-    await t.asUser(c.as('owner'), (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 10000, 1000000, 'test', NULL)`, [c.cat.wood, c.cat.warehouse]));
+    await t.asUser(c.as('owner'), (q) => q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 10000, 1000000, 'test', NULL)`, [c.cat.wood, c.cat.warehouse]));
   }
   pool = poolFor(t, 4);
   app = buildServer({ db: pool, config: testConfig(), sessions: mirrorSessions(sessions) });
@@ -294,7 +294,7 @@ describe('(a) orders.get line-unit quantities', () => {
       await q(`INSERT INTO item_unit_conversions (company_id, item_id, unit_id, factor_to_base) VALUES ($1, $2, $3, 12)`, [C.co.companyId, C.cat.wood, u]);
       return u;
     });
-    await t.asUser(C.as('owner'), (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 10000, 1000000, 'test', NULL)`, [C.cat.wood, C.cat.warehouse]));
+    await t.asUser(C.as('owner'), (q) => q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 10000, 1000000, 'test', NULL)`, [C.cat.wood, C.cat.warehouse]));
     // 0077: these figures are written for "invoice what is delivered" (the default is now 'order').
     await t.asUser(C.as('owner'), (q) => q('SELECT app.save_item($1::jsonb)', [JSON.stringify({ id: C.cat.wood, invoice_policy: 'delivery' })]));
   });

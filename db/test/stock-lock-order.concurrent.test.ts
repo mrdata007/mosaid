@@ -32,7 +32,7 @@ describe.skipIf(!url)('stock lock order under concurrent posts (real Postgres)',
         [L.co.companyId, `LOCK-${String(i).padStart(2, '0')}`, L.cat.piece],
       ))[0]!.id;
       await t.asUser(L.as('owner'), (q) =>
-        q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 1000, 1000000, 'test', NULL)`, [id, L.cat.warehouse]),
+        q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 1000, 1000000, 'test', NULL)`, [id, L.cat.warehouse]),
       );
       items.push(id);
     }

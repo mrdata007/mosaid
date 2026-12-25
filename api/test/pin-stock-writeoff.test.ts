@@ -75,7 +75,7 @@ beforeAll(async () => {
   });
   // 10 000 planks at 10 DH: 1 000 centimes each (operator mode: the test harness)
   await t.asUser(L.as('owner'), (q) =>
-    q(`SELECT app.post_stock_movement($1, $2, NULL, 'opening', 10000, 10000000, 'test_opening', NULL, NULL)`, [L.cat.wood, L.cat.warehouse]));
+    q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'opening', 10000, 10000000, 'test_opening', NULL, NULL)`, [L.cat.wood, L.cat.warehouse]));
   pool = poolFor(t, 4);
   app = buildServer({ db: pool, config: testConfig(), sessions });
   await app.ready();

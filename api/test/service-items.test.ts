@@ -40,7 +40,7 @@ beforeAll(async () => {
   t = await createTestDb();
   L = await seedInvoicing(t, 'Meubles et pose API', { live: true });
   await t.asUser(L.as('owner'), (q) => q('SELECT app.set_company_prices_include_vat(false)'));
-  await t.asUser(L.as('owner'), (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'opening', 50, 1900000, 'test', NULL)`, [L.chair, L.cat.warehouse]));
+  await t.asUser(L.as('owner'), (q) => q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'opening', 50, 1900000, 'test', NULL)`, [L.chair, L.cat.warehouse]));
   pool = poolFor(t, 4);
   app = buildServer({ db: pool, config: testConfig(), sessions: mirrorSessions(sessions) });
   await app.ready();

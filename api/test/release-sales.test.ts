@@ -66,8 +66,8 @@ beforeAll(async () => {
   L = await seedInvoicing(t, 'Grossiste Atlas Ventes (test wholesaler)', { live: true });
   await t.asUser(L.as('owner'), async (q) => {
     await q('SELECT app.set_company_prices_include_vat(false)');
-    await q(`SELECT app.post_stock_movement($1, $2, NULL, 'opening', 500, 5000000, 'test', NULL)`, [L.cat.wood, L.cat.warehouse]);
-    await q(`SELECT app.post_stock_movement($1, $2, NULL, 'opening', 500, 10000000, 'test', NULL)`, [L.chair, L.cat.warehouse]);
+    await q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'opening', 500, 5000000, 'test', NULL)`, [L.cat.wood, L.cat.warehouse]);
+    await q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'opening', 500, 10000000, 'test', NULL)`, [L.chair, L.cat.warehouse]);
     await q('SELECT app.save_item($1::jsonb)', [JSON.stringify({ id: L.cat.wood, invoice_policy: 'delivery', sale_price_centimes: 20000, sale_vat_rate_bp: 2000 })]);
     await q('SELECT app.save_item($1::jsonb)', [JSON.stringify({ id: L.chair, invoice_policy: 'delivery', sale_price_centimes: 40000, sale_vat_rate_bp: 2000 })]);
   });

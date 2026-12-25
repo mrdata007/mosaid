@@ -231,8 +231,10 @@ export const SALES_ENTRIES = [
                AND l.sales_order_id IN (
                      SELECT o.id FROM public.sales_orders o
                       WHERE o.company_id = app.current_company_id()
-                        -- pre-filter (superset): to_invoice and search are applied in base.
-                        AND app._order_list_match(o.status::text, o.created_by, o.year, o.number, NULL, NULL, $1::text[], NULL, NULL, false))
+                        -- pre-filter (superset): to_invoice and search are applied in base. Without a filter on the order
+                        -- itself every order passes: the shared condition is then not called for each one.
+                        AND CASE WHEN NOT ($1::text[] && ARRAY['mine', 'open', 'closed', 'cancelled']) THEN true
+                                 ELSE app._order_list_match(o.status::text, o.created_by, o.year, o.number, NULL, NULL, $1::text[], NULL, NULL, false) END)
           ),
           -- 0780: goods returned by posted bons de retour or posted credit notes with return to stock
           returned AS (
@@ -279,8 +281,10 @@ export const SALES_ENTRIES = [
               LEFT JOIN progress p ON p.sales_order_id = o.id
              WHERE o.company_id = app.current_company_id()
                -- filters + search: the one condition shared with orders.aggregate (0057).
-               AND app._order_list_match(o.status::text, o.created_by, o.year, o.number, c.name, coalesce(p.any_left, false),
-                                         $1::text[], $3::text, $4::text, false)
+               -- No filter and no search: every order passes, it is not called for each one.
+               AND CASE WHEN $3::text IS NULL AND cardinality($1::text[]) = 0 THEN true
+                        ELSE app._order_list_match(o.status::text, o.created_by, o.year, o.number, c.name, coalesce(p.any_left, false),
+                                                   $1::text[], $3::text, $4::text, false) END
                AND (NOT $9::boolean OR ($2::text IS NOT NULL
                     AND (CASE $2::text WHEN 'customer' THEN o.customer_id::text ELSE o.status::text END) IS NOT DISTINCT FROM $10::text))
           ),

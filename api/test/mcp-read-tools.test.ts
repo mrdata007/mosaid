@@ -134,7 +134,7 @@ beforeAll(async () => {
       JSON.stringify([{ document_id: invoice, amount_centimes: 50000 }]),
     ]);
     await q(`SELECT app.create_cash_register('Caisse atelier')`);
-    await q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 100, 100000, 'test', NULL)`, [C.cat.wood, C.cat.warehouse]);
+    await q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 100, 100000, 'test', NULL)`, [C.cat.wood, C.cat.warehouse]);
   });
   await data('purchase_orders.create', own, {
     clientEventId: randomUUID(),

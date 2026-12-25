@@ -85,7 +85,7 @@ async function seedVarnish(s: Co): Promise<Varnish> {
     [ids.b2, '10', 100000],
   ] as const) {
     await t.asUser(s.as('owner'), (q) =>
-      q(`SELECT app.post_stock_movement($1, $2, $3, 'receipt', $4::numeric, $5::bigint, 'test', NULL)`, [
+      q(`SELECT app.post_stock_movement_once(NULL, $1, $2, $3, 'receipt', $4::numeric, $5::bigint, 'test', NULL)`, [
         ids.item,
         s.cat.warehouse,
         batch,
@@ -291,7 +291,7 @@ describe('FEFO details', () => {
   it('a non-batch item still posts one movement (WOOD 10 / 120000, used 4 -> -4 / -48000)', async () => {
     const s = await fresh();
     await t.asUser(s.as('owner'), (q) =>
-      q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 10, 120000, 'test', NULL)`, [s.cat.wood, s.cat.warehouse]),
+      q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 10, 120000, 'test', NULL)`, [s.cat.wood, s.cat.warehouse]),
     );
     const run = await newRun(s);
     const u = await propose(s, run, s.cat.wood, '4');
@@ -317,7 +317,7 @@ describe('public post_stock_movement: system source types refused (extra fix)', 
     const owner = s.as('owner');
     const post = (source: string): Promise<unknown> =>
       t.asUser(owner, (q) =>
-        q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 1, 100, $3, NULL)`, [s.cat.wood, s.cat.warehouse, source]),
+        q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 1, 100, $3, NULL)`, [s.cat.wood, s.cat.warehouse, source]),
       );
     for (const source of [...SYSTEM, ' Receipt_Line ', 'MATERIAL_USAGE']) {
       await expect(post(source), source).rejects.toThrow('invalid_movement');
@@ -332,7 +332,7 @@ describe('public post_stock_movement: system source types refused (extra fix)', 
   it('confirm_material_usage still posts its own material_usage rows (through the internal function)', async () => {
     const s = await fresh();
     await t.asUser(s.as('owner'), (q) =>
-      q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 10, 120000, 'test', NULL)`, [s.cat.wood, s.cat.warehouse]),
+      q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 10, 120000, 'test', NULL)`, [s.cat.wood, s.cat.warehouse]),
     );
     const run = await newRun(s);
     const u = await propose(s, run, s.cat.wood, '1');

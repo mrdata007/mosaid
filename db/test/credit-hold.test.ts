@@ -62,7 +62,7 @@ beforeAll(async () => {
   t = await createTestDb();
   c = await seedInvoicing(t, 'Grossiste Blocage');
   other = await seedInvoicing(t, 'Grossiste Voisin Blocage');
-  await t.asUser(owner(), (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'opening', 50, 1900000, 'test', NULL)`, [c.chair, c.cat.warehouse]));
+  await t.asUser(owner(), (q) => q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'opening', 50, 1900000, 'test', NULL)`, [c.chair, c.cat.warehouse]));
   K = await newCustomer('Client Bloqué');
   FREE = await newCustomer('Client Libre');
 }, 120_000);

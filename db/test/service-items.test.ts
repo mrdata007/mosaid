@@ -36,7 +36,7 @@ async function company(name: string, opts: { ledger?: boolean } = {}): Promise<C
   if (opts.ledger) await ledgerOn(t, c.co.companyId); // before the opening stock, so that every row is in the books
   const pose = await saveItem(c, { name: 'Pose', base_unit_id: c.cat.piece, item_type: 'service', invoice_policy: 'delivery' });
   const transport = await saveItem(c, { name: 'Transport', base_unit_id: c.cat.piece, item_type: 'service', invoice_policy: 'order' });
-  await run(c.as('owner'), `SELECT app.post_stock_movement($1, $2, NULL, 'opening', 100, 3800000, 'test', NULL)`, [c.chair, c.cat.warehouse]);
+  await run(c.as('owner'), `SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'opening', 100, 3800000, 'test', NULL)`, [c.chair, c.cat.warehouse]);
   return { ...c, pose, transport, approved: false };
 }
 
