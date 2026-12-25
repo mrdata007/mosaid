@@ -126,7 +126,7 @@ describe('money rules', () => {
   });
 
   it('dueCell: "il y a N jours" while overdue, else the date', () => {
-    expect(dueCell({ dueDate: '2026-10-20', overdueDays: 29 })).toBe('il y a 29 jours');
+    expect(dueCell({ dueDate: '2026-10-20', overdueDays: 29 })).toBe('il y a 29\u00a0jours');
     expect(dueCell({ dueDate: '2026-12-30', overdueDays: null })).toMatch(/30\/12\/2026/);
     expect(todayIso(new Date('2026-11-18T12:00:00Z'))).toBe('2026-11-18');
   });

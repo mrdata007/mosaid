@@ -169,7 +169,7 @@
      tablet, or 1024 px with the menu open) each line becomes a two-row card instead of hiding Hors taxes behind a
      sideways scroll: Produit and Description on the first row, the numbers on the second, each under its own label.
      Phones keep their own cards (form.css, under 48em). */
-  .o-lines { container: mo-lines / inline-size; }
+  .o-lines { container: mo-lines / inline-size; position: relative; }
 
   @media (width >= 48em) {
     @container mo-lines (width < 900px) {
@@ -181,6 +181,11 @@
 
       .o-lines__table :is(thead, tbody) { display: block; }
       .o-lines__table thead tr { display: flex; justify-content: flex-end; }
+
+      /* the header holds only the column menu: it sits beside the tabs, so the first card keeps its place in the
+         first screen (1280 x 631) */
+      .o-lines__table thead { position: absolute; inset-block-start: calc(-1 * var(--mo-s-9)); inset-inline-end: 0; }
+      .o-lines__table thead :is(tr, th) { border: 0; background: transparent; }
 
       /* the column menu stays in the header; each visible column's label is repeated in the card */
       .o-lines__table thead th:not(.o-list__opt) {
@@ -196,9 +201,9 @@
         display: flex;
         flex-wrap: wrap;
         align-items: flex-end;
-        gap: var(--mo-s-3) var(--mo-s-4);
+        gap: var(--mo-s-2) var(--mo-s-4);
         margin-block-end: var(--mo-s-3);
-        padding: var(--mo-s-3);
+        padding: var(--mo-s-2) var(--mo-s-3);
         border: var(--o-hairline) solid var(--o-color-border);
         border-radius: var(--o-btn-radius);
       }

@@ -132,7 +132,7 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
   const [room, setRoom] = useState(0);
   const [measured, setMeasured] = useState(!fitting);
   // the list's own font, to measure texts as the browser draws them (known once laid out and the fonts loaded)
-  const [font, setFont] = useState<{ family: string; strong: string } | null>(null);
+  const [font, setFont] = useState<{ family: string; strong: string; pad: number } | null>(null);
   const measure = useMemo(() => (font ? canvasMeasure(font.family, font.strong) : undefined), [font]);
   const groupsAndTotals = [...(p.groups ?? []), ...(p.totals ? [p.totals] : [])];
   const samples = useMemo(
@@ -158,7 +158,7 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
   const fit = fitting
     ? fitColumns(
         candidates.map((c, i): FitColumn => {
-          const needs = columnNeeds(c, samples[i]!, { fontPx: FONT_PX, pad, grow: c.grow === true, measured: fixes.measured[c.id], measure, identity: i === 0 });
+          const needs = columnNeeds(c, samples[i]!, { fontPx: FONT_PX, pad, headPad: font?.pad, grow: c.grow === true, measured: fixes.measured[c.id], measure, identity: i === 0 });
           return { id: c.id, priority: columnPriority(c, i), min: needs.min, pref: needs.pref, defined: c.grow ? undefined : c.width, whole: keepsWhole(c.widget), order: p.columns.indexOf(c), piece: said(c, i) ? needs.piece : 0 };
         }),
         room,
@@ -196,7 +196,11 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
     measureRoom();
     const readFont = () => {
       const head = table.querySelector<HTMLElement>(':scope > thead > tr > th');
-      if (box.clientWidth > 0 && head) setFont({ family: getComputedStyle(table).fontFamily, strong: getComputedStyle(head).fontWeight });
+      // the cell padding as this look draws it: a column is never narrower than its header's words and this
+      const cell = table.querySelector<HTMLElement>(':scope > thead > tr > th[data-col]:not([data-num])');
+      const cs = cell && getComputedStyle(cell);
+      const pad = (cs && parseFloat(cs.paddingInlineStart) + parseFloat(cs.paddingInlineEnd)) || PAD_PX;
+      if (box.clientWidth > 0 && head) setFont({ family: getComputedStyle(table).fontFamily, strong: getComputedStyle(head).fontWeight, pad });
     };
     readFont();
     let live = true;

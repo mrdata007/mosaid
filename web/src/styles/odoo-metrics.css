@@ -32,6 +32,7 @@
 
   /* systray counter and Activités dropdown (G-03): counter 9.8 / 400, p 3px 6px, m-end -4.9px; menu 350 wide, rows 60 tall p 8, icon 42 */
   --o-counter-font: 9.8px;
+  --o-app-soon-font: 10.5px;
   --o-counter-pad-block: 3px;
   --o-counter-pad-inline: 6px;
   --o-counter-shift: -4.9px;

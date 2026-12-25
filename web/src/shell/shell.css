@@ -442,7 +442,7 @@ html[data-customer] .o-home.o-home-skeleton { padding: var(--mo-s-3); }
 }
 .o-app[data-stub] .o-app__caption,
 .o-app__soon { color: var(--o-color-muted); }
-.o-app__soon { font-size: var(--mo-text-xs); }
+.o-app__soon { font-size: var(--o-app-soon-font); }
 
 @media (hover: hover) and (pointer: fine) {
   .o-app:not([data-stub]):hover .o-app__icon {

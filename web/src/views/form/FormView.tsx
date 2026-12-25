@@ -15,7 +15,7 @@ import { leaveTo } from '../../shell/trail-steps';
 import { Shape } from '../../mosaid/Shape';
 import { useSession } from '../../auth/session';
 import { Money } from '../../i18n/Money';
-import { useAction } from '../../shell/ActionPage';
+import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { grants, linkAllowed } from '../../apps/permissions';
 import { i18n } from '../../i18n';
 import { badDateIn } from '../../lib/bad-date';
@@ -84,6 +84,8 @@ function NotFound() {
   const location = useLocation();
   const { t } = useTranslation('views');
   const { t: tc } = useTranslation();
+  // the replica keeps the reference's empty page
+  if (showStubs()) return <div className="o-form-view"><ControlPanel start={<Breadcrumbs crumbs={a.crumbs} />} /><div className="o-content"><Empty /></div></div>;
   return (
     <div className="o-form-view">
       <div className="o-content">

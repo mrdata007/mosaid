@@ -575,8 +575,8 @@
   },
   "factures": {
     "opening": "الرصيد الافتتاحي",
-    "overdueDays_one": "منذ {{count}} يوم",
-    "overdueDays_other": "منذ {{count}} أيام",
+    "overdueDays_one": "منذ {{count}} يوم",
+    "overdueDays_other": "منذ {{count}} أيام",
     "columns": {
       "number": "الرقم",
       "customer": "الزبون",

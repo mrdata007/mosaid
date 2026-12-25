@@ -110,7 +110,7 @@ export interface FitColumn {
 export function columnNeeds<Row>(
   c: ColumnDef<Row>,
   sample: ColumnSample,
-  opts: { fontPx: number; pad: number; grow: boolean; measured?: number | undefined; measure?: Measure | undefined; identity?: boolean },
+  opts: { fontPx: number; pad: number; headPad?: number | undefined; grow: boolean; measured?: number | undefined; measure?: Measure | undefined; identity?: boolean },
 ): { min: number; pref: number; piece: number } {
   const { fontPx, pad } = opts;
   const m = opts.measure ?? estimate;
@@ -131,7 +131,7 @@ export function columnNeeds<Row>(
   };
   // the header may wrap on two lines, never inside a word
   const head = twoLines(sample.header, fontPx, true);
-  const headMin = Math.ceil(head + pad + (sample.sorted ? SORT_ARROW * scale : 0));
+  const headMin = Math.ceil(head + (opts.headPad ?? pad) + (sample.sorted ? SORT_ARROW * scale : 0));
   if (keepsWhole(c.widget)) {
     // a date with its time may put the time under the date (each part whole), the rest stays on one line
     const parts = c.widget === 'date' ? words(sample.texts) : sample.texts;

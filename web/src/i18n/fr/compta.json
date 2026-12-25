@@ -555,8 +555,8 @@
   },
   "factures": {
     "opening": "Solde d'ouverture",
-    "overdueDays_one": "il y a {{count}} jour",
-    "overdueDays_other": "il y a {{count}} jours",
+    "overdueDays_one": "il y a {{count}} jour",
+    "overdueDays_other": "il y a {{count}} jours",
     "columns": {
       "number": "Numéro",
       "customer": "Client",
