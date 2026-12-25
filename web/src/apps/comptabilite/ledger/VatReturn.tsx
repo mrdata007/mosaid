@@ -16,7 +16,7 @@ import { todayIso } from '../money';
 import type { LabelKey } from '../../registry';
 import { messageKey, useLedgerCommand } from './commands';
 import { base, day, reportUrl } from './model';
-import { Table } from './reports';
+import { Table, Words } from './reports';
 import { filings, filingState, rateLabel, saveDeductions, vatTotals, type Filing, type Figures } from './vat';
 
 const k = (s: string) => `compta:books.vat.${s}` as LabelKey;
@@ -62,8 +62,8 @@ function Deductions({ rows }: { rows: OpOutput<typeof ledgerVatDeductions> }) {
       numeric={4} rows={rows.map((r) => ({
         id: String(r.orderNo),
         cells: [
-          <bdi key="supplier">{[r.supplierName, r.supplierIce, r.supplierIf].filter(Boolean).join(divider) || r.description}</bdi>,
-          <bdi key="bill">{[r.invoiceNo, r.invoiceDate && frDay(r.invoiceDate)].filter(Boolean).join(divider)}</bdi>,
+          <Words key="supplier">{[r.supplierName, r.supplierIce, r.supplierIf].filter(Boolean).join(divider) || (r.description ?? '')}</Words>,
+          <Words key="bill">{[r.invoiceNo, r.invoiceDate && frDay(r.invoiceDate)].filter(Boolean).join(divider)}</Words>,
           r.paymentDate && <bdi key="paid" dir="ltr">{frDay(r.paymentDate)}</bdi>,
           [r.status === 'excluded' && label(k('excluded')), why(r.missing), flags(r.flag)].filter(Boolean).join(divider),
           <bdi key="rate" dir="ltr">{rateLabel(r.vatRateBp)}</bdi>, money(r.htCentimes), money(r.vatCentimes), money(r.lostCentimes), money(r.ttcCentimes),

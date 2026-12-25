@@ -236,6 +236,35 @@ describe('the VAT to withhold on a payment', () => {
       expect.objectContaining({ fiscal: { withoutWithholding: true } }), expect.objectContaining({ fiscal: { withoutWithholding: true } })]);
   });
 
+  it('one bill asked about and paid whole, the other over the limit with it: the way out stays, however often the payment is sent', async () => {
+    const second = secondServiceBill();
+    const advice = booksOn();
+    const { user, calls } = renderAt('/a/comptabilite/paiements-fournisseurs?view=list', { extraBills: [serviceBill(), second], overrides: [
+      { op: advice.op, answer: (i) => ((i as { documentId: string }).documentId === second.id ? { status: 200, body: { data: null } } : advice.answer(i)) }, refusesSilence] });
+    await user.click(await screen.findByRole('button', { name: 'Nouveau' }));
+    const dialog = await screen.findByRole('dialog');
+    await user.type(within(dialog).getByRole('searchbox', { name: /Fournisseur/ }), 'Bois');
+    await user.click(await within(dialog).findByText('Bois du Moyen Atlas'));
+    await user.type(within(dialog).getByRole('textbox', { name: 'Montant (DH)' }), '7000');
+    await user.type(await within(dialog).findByRole('textbox', { name: /F-2230/ }), '6000');
+    await user.type(await within(dialog).findByRole('textbox', { name: /F-2231/ }), '1000');
+    await within(dialog).findByRole('button', { name: 'Appliquer' });
+    await record(user);
+    await user.click(within(await question()).getByRole('button', { name: 'Payer la totalité' }));
+    for (const sent of [1, 2, 3]) {
+      await waitFor(() => expect(calls('supplier_payments.record')).toHaveLength(sent));
+      expect(await screen.findByRole('button', { name: 'Payer la totalité' })).toBeInTheDocument();
+      // the line of the large bill is on screen again
+      await screen.findByRole('button', { name: 'Appliquer' });
+      if (sent < 3) await record(user);
+    }
+    await user.click(screen.getByRole('button', { name: 'Payer la totalité' }));
+    await user.click(within(await question()).getByRole('button', { name: 'Payer la totalité' }));
+    await waitFor(() => expect(calls('supplier_payments.record')).toHaveLength(4));
+    expect((calls('supplier_payments.record')[3]!.input as { allocations: object[] }).allocations).toEqual([
+      expect.objectContaining({ fiscal: { withoutWithholding: true } }), expect.objectContaining({ fiscal: { withoutWithholding: true } })]);
+  });
+
   it('without the right on purchases, the question names who can correct the nature', async () => {
     const { user } = renderAt(billPath(SERVICE_BILL), { overrides: [booksOn()], permissions: BUYER.filter((p) => p !== 'purchases.manage') });
     await within(await openPayment(user)).findByRole('button', { name: 'Appliquer' });

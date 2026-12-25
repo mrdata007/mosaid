@@ -246,6 +246,11 @@ html[data-customer] :is([data-bureau="books"], [data-bureau="bank-review"]) {
     .o-pf-content > .mo-book-create { float: inline-end; margin-block: calc(var(--mo-s-6) + var(--mo-s-1)) var(--mo-s-5); }
     .mo-book-create + * { clear: both; }
   }
+  /* Between the cards of a phone and a full page: the same table, closer columns, so the words stay whole. */
+  @container (44rem < width <= 60rem) {
+    .mo-books-grid .o-list :is(th, td) { padding-inline: var(--mo-s-2); }
+    .mo-books-grid td[data-money] { font-size: var(--mo-text-md); }
+  }
   @container (width <= 44rem) {
     .mo-book-range { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--mo-s-3); }
     .mo-book-range .o-field { inline-size: 100%; min-inline-size: 0; }

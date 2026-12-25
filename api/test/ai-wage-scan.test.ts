@@ -39,8 +39,9 @@ const REVIEWED: Record<string, [reason: string, sha256: string]> = {
 const REVIEWED_COST: Record<string, [reason: string, sha256: string]> = {
   'finance._run_alert_rules': ['0709 nightly engine of the finance worker (no model): reads movement values to WRITE the A4_stock alert facts, returns only counts; ' +
     'every model-visible projection of those facts (app._finance_alert_project / _finance_can_see_alert / finance_alerts_list) walls the value of a made item on an AI channel (1450, #344); ' +
-    're-reviewed 1601: the A5_customer alert takes off what was given back on the payment (app._refunded_live: customer_refunds and its lines only), no new cost read',
-    'aa065e09a1ad1e17ff30ebed6fa3afab4765f3a1fd709ca2f43bbc2ce4b78644'],
+    're-reviewed 1601: the A5_customer alert takes off what was given back on the payment (app._refunded_live: customer_refunds and its lines only), no new cost read; ' +
+    '1620: the A3_cash_limit amounts leave out documented cash (app._cgi_counted_cash: payment_allocations only) and the night a documented settlement is undone is read, no new cost read',
+    '7abf83680069bc51cf84432a63f7103b492819107240c73a192999bb1da5b9e5'],
 };
 
 /**

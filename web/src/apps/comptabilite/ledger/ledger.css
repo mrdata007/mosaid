@@ -114,6 +114,7 @@
 @media (pointer: coarse) {
   .mo-books { --books-target: calc(var(--design-hit) + var(--mo-s-2)); }
 }
+.mo-books-long { overflow-wrap: anywhere; }
 @container (max-width: 44rem) {
   .mo-books-grid .o-list :is(tr, tbody, td) { display: block; }
   .mo-books-grid .o-list thead {
@@ -134,6 +135,39 @@
     text-align: end;
   }
   .mo-books-grid .o-list td::before {
+    content: attr(data-heading);
+    color: var(--o-color-muted);
+    font-size: var(--mo-text-sm);
+  }
+}
+/* Nine columns with whole words do not fit a tablet: the same cards up to there. */
+@container (max-width: 60rem) {
+  .mo-books-grid[data-wide] .o-list :is(tr, tbody, td) { display: block; }
+  .mo-books-grid[data-wide] .o-list thead {
+    position: absolute;
+    clip-path: inset(50%);
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+  }
+  .mo-books-grid[data-wide] .o-list tr {
+    margin-block-end: var(--mo-s-3);
+    border: thin solid var(--o-color-border);
+    border-radius: var(--mo-r-md);
+    background: var(--o-color-surface);
+  }
+  .mo-books-grid[data-wide] .o-list td:is(:empty, :last-child) { border-block-end: none; }
+  .mo-books-grid[data-wide] .o-list td:empty { display: none; }
+  .mo-books-grid[data-wide] .o-list td {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: var(--mo-s-2);
+    block-size: auto;
+    text-align: end;
+  }
+  .mo-books-grid[data-wide] .o-list td::before {
     content: attr(data-heading);
     color: var(--o-color-muted);
     font-size: var(--mo-text-sm);

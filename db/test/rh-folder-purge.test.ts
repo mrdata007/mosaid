@@ -289,6 +289,45 @@ describe('0101 app.purge_drive', () => {
     expect((await purge(false, later(31 * DAY))).filter((r) => r.company_id === co.companyId)).toEqual([]);
   });
 
+  it('a locked document stays in the bin, whatever its age, until it is unlocked', async () => {
+    const co = await seedCompany(t, `Lock ${randomUUID().slice(0, 6)}`);
+    const { doc, file } = await newDoc(as('ventes', co), await systemFolder('ventes', co));
+    await t.asUser(as('owner', co), (q) => q('SELECT app.drive_trash_document($1)', [doc]));
+    await admin('UPDATE drive_documents SET locked = true WHERE id = $1', [doc]); // locked in the bin before 1617 refused it
+    for (const dry of [true, false]) expect((await purge(dry, later(400 * DAY))).filter((r) => r.company_id === co.companyId)).toEqual([]);
+    expect(await count('SELECT count(*)::int AS n FROM drive_document_versions WHERE document_id = $1', [doc])).toBe(1);
+    expect(await count('SELECT count(*)::int AS n FROM files WHERE id = $1', [file])).toBe(1);
+    await t.asUser(as('owner', co), (q) => q('SELECT app.drive_lock_document($1, false)', [doc]));
+    expect((await purge(false, later(400 * DAY))).filter((r) => r.company_id === co.companyId).map((r) => r.document_id)).toEqual([doc]);
+  });
+
+  it('the locked photo of an identity card taken on site keeps its own periods: refused, left, still here', async () => {
+    const C = await seedInvoicing(t, `CIN ${randomUUID().slice(0, 6)}`);
+    const chief: UserCtx = { userId: C.co.userIds.chef_chantier, companyId: C.co.companyId };
+    const site = await one<string>(C.as('admin'), `SELECT app.create_chantier_once($1, NULL, 'Villa', NULL, '{}'::jsonb, 'suivi', ARRAY['Gros œuvre'])::text AS v`, [randomUUID()]);
+    await t.asUser(C.as('owner'), (q) => q('SELECT app.set_chantier_members($1, $2::jsonb)', [site, JSON.stringify([{ user_id: chief.userId, role: 'chef' }])]));
+    const propose = async (name: string, cin: string) => {
+      const proposal = await one<string>(chief, `SELECT app.propose_worker_once($1, $2, $3, 'Manœuvre', $4, $5, '', $6)::text AS v`, [randomUUID(), site, name, `file:${randomUUID()}`, await driveFile(chief), cin]);
+      return { proposal, doc: (await admin<{ d: string }>('SELECT id_document_id::text AS d FROM worker_proposals WHERE id = $1', [proposal]))[0]!.d };
+    };
+    const accept = (proposal: string) => one<string>(C.as('admin'), `SELECT app.accept_worker_proposal($1, '{}'::jsonb)::text AS v`, [proposal]);
+    const [refused, left, here] = [await propose('Refusé', 'AB123456'), await propose('Parti', 'AB123457'), await propose('Présent', 'AB123458')];
+    await t.asUser(C.as('admin'), (q) => q('SELECT app.reject_worker_proposal_once($1, $2, $3, true)', [randomUUID(), refused.proposal, 'Inconnu']));
+    const [gone, stays] = [await accept(left.proposal), await accept(here.proposal)];
+    await admin('UPDATE employees SET left_on = app.today() - 500, hired_on = app.today() - 900 WHERE id = $1', [gone]);
+    await admin("UPDATE employees SET worker_kind = 'permanent' WHERE id = $1", [stays]);
+    const paper = await newDoc(C.as('owner'), await systemFolder('ventes', C.co)); // an ordinary document, locked in the bin
+    await t.asUser(C.as('owner'), (q) => q('SELECT app.drive_trash_document($1)', [paper.doc]));
+    await admin('UPDATE drive_documents SET locked = true WHERE id = $1', [paper.doc]);
+    expect((await admin<{ locked: boolean }>('SELECT locked FROM drive_documents WHERE id = ANY($1::uuid[])', [[refused.doc, left.doc, here.doc, paper.doc]])).map((d) => d.locked)).toEqual([true, true, true, true]);
+    const mine = async (at: Date) => (await purge(false, at)).filter((r) => r.company_id === C.co.companyId && r.document_id).map((r) => [r.reason, r.document_id]).sort();
+    expect(await mine(later(29 * DAY))).toEqual([['left_worker', left.doc]]);
+    expect(await mine(later(31 * DAY))).toEqual([['refused_id', refused.doc]]);
+    expect(await mine(later(400 * DAY))).toEqual([]);
+    const versions = (doc: string) => count('SELECT count(*)::int AS n FROM drive_document_versions WHERE document_id = $1', [doc]);
+    expect([await versions(refused.doc), await versions(left.doc), await versions(here.doc), await versions(paper.doc)]).toEqual([0, 0, 1, 1]);
+  });
+
   it('a company setting moves the window (bin 60 days)', async () => {
     const co = await seedCompany(t, `Bin60 ${randomUUID().slice(0, 6)}`);
     await t.asUser(as('owner', co), (q) => q(`SELECT app.set_drive_retention('{"bin_days": 60}'::jsonb)`));
