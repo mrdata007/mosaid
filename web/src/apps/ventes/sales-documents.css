@@ -165,14 +165,14 @@
     .o-lines__row [data-col="description"] { min-inline-size: calc(var(--mo-s-11) * 1.75); }
   }
 
-  /* visual audit T2 (B05, B06, E5): the lines table needs about 850 px for its nine columns. In a narrower box (a
+  /* visual audit T2 (B05, B06, E5): the lines table needs about 900 px. In a narrower box (a
      tablet, or 1024 px with the menu open) each line becomes a two-row card instead of hiding Hors taxes behind a
      sideways scroll: Produit and Description on the first row, the numbers on the second, each under its own label.
      Phones keep their own cards (form.css, under 48em). */
   .o-lines { container: mo-lines / inline-size; }
 
   @media (width >= 48em) {
-    @container mo-lines (width < 850px) {
+    @container mo-lines (width < 900px) {
       .o-lines__table {
         display: block;
         min-inline-size: 0;
