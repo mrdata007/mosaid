@@ -184,8 +184,8 @@ function PhoneMenu({ app }: { app: AppDef }) {
   );
 }
 
-/** Phone (< 480 px): Theme toggle moved out of the cramped top bar into the Profile menu (UX-09). */
-function PhoneThemeMenuItem({ onDone }: { onDone: () => void }) {
+/** Light / dark: in the Profile menu at every width, so the top bar keeps only what is used all day. */
+function ThemeMenuItem({ onDone }: { onDone: () => void }) {
   const { t } = useTranslation('shell');
   const [active, setActive] = useState(currentTheme);
   useEffect(() => {
@@ -246,7 +246,7 @@ function UserMenu({
       menuClassName="o-menu"
       button={
         <>{/* the initial is drawn by CSS (data-initial), not text: the visible text of the button is the name only (label in name, MOS-UI-008) */}<span className="o-avatar" aria-hidden="true" data-initial={initial}>
-        </span>{extended && <><span className="design-user-name">{s.displayName ?? t('profile')}</span><ChevronIcon /></>}</>
+        </span>{extended && <><span className="design-user-name" title={s.displayName ?? undefined}>{s.displayName ?? t('profile')}</span><ChevronIcon /></>}</>
       }
     >
       {(close) => (
@@ -280,10 +280,11 @@ function UserMenu({
                   onActivities?.();
                 }}
               />
-              <PhoneThemeMenuItem onDone={close} />
+              <ThemeMenuItem onDone={close} />
               <hr className="o-menu__sep" />
             </>
           )}
+          {extended && !phone && <ThemeMenuItem onDone={close} />}
           <LanguageMenuItem onDone={close} />
           <button
             type="button"

@@ -69,7 +69,7 @@ test.describe('UI pass PR 1: shell, assistant panel, FAB, dark mode, search face
     await expect(page.locator('.o-state--loading')).toHaveCount(0);
 
     // UI-04: Mosaid IA panel opens cleanly below the top header on 1280x631
-    await page.locator('.mo-asst-fab').click();
+    await page.locator('.design-header .o-assistant-shortcut').click();
     const panel = page.locator('.mo-asst-panel');
     await expect(panel).toBeVisible();
     const panelGeom = await page.evaluate(() => {
@@ -100,8 +100,9 @@ test.describe('UI pass PR 1: shell, assistant panel, FAB, dark mode, search face
       expect(contrast(calContrast.mutedColor, 'rgb(255, 255, 255)')).toBeGreaterThanOrEqual(4.5);
     }
 
-    // UI-07: Switch to dark mode via the real Sombre toggle and verify dark onboarding & active language button + info shape token
-    await page.locator('button[aria-label="Mode sombre"]').click();
+    // UI-07: Switch to dark mode via the real Sombre item (user menu) and verify dark onboarding & active language button + info shape token
+    await page.locator('.design-header .o-navbar__user').click();
+    await page.getByRole('menuitem', { name: 'Mode sombre' }).click();
     await page.goto('/premiers-pas');
     await expect(page.locator('.mo-onboarding__intro')).toBeVisible();
     await expect(page.locator('.mo-lang__btn[aria-pressed="true"]')).toBeVisible();
@@ -126,7 +127,7 @@ test.describe('UI pass PR 1: shell, assistant panel, FAB, dark mode, search face
     await page.goto('/a/pointage/appel');
     await expect(page.locator('.design-rail .design-destinations a[aria-current="page"]')).toBeVisible();
     // The assistant mounts after the rail. It must exist even when the action bar hides it.
-    await expect(page.locator('.mo-asst-root')).toBeAttached();
+    await expect(page.locator('.mo-asst-docked')).toBeAttached();
     const sidebarCheck = await page.evaluate(() => {
       const wrap = document.querySelector('.design-destinations-wrap')!.getBoundingClientRect();
       const active = document.querySelector('.design-rail .design-destinations a[aria-current="page"]')!.getBoundingClientRect();
@@ -134,12 +135,12 @@ test.describe('UI pass PR 1: shell, assistant panel, FAB, dark mode, search face
       const existing = document.querySelector('.o-pt-bar');
       let fabHidden = false;
       if (existing) {
-        fabHidden = getComputedStyle(document.querySelector('.mo-asst-root')!).display === 'none';
+        fabHidden = getComputedStyle(document.querySelector('.mo-asst-docked')!).display === 'none';
       } else {
         const bar = document.createElement('div');
         bar.className = 'o-pt-bar';
         document.body.appendChild(bar);
-        fabHidden = getComputedStyle(document.querySelector('.mo-asst-root')!).display === 'none';
+        fabHidden = getComputedStyle(document.querySelector('.mo-asst-docked')!).display === 'none';
         bar.remove();
       }
       return { activeTop: active.top, activeBottom: active.bottom, wrapTop: wrap.top, wrapBottom: wrap.bottom, fabHidden };

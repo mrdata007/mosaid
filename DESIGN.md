@@ -129,7 +129,7 @@ All customer screens (`html[data-customer]`) use these `--design-*` tokens; dark
 | `--design-selected` / `-ink` | #e7e5fe / #2217a3 | #30295e / #d7d3ff |
 | status ink / bg (ok, warn, danger, draft) | as 3.2 | ok #9de7ba / #17382d; warn #ffb08a / #3a1a0d (fill #ff8a5b); danger #ffb4c0 / #482432; draft #a49dfb / #1b1846 (fill #2e2873) |
 
-- Theme switch: `web/src/styles/appearance.ts` (saved choice `ui.theme`, else the system `prefers-color-scheme`); sets `html[data-theme]`.
+- Theme switch: `web/src/styles/appearance.ts` (saved choice `ui.theme`, else the system `prefers-color-scheme`); sets `html[data-theme]`. The light / dark choice is one item of the user menu at every width (`shell/Navbar.tsx` `ThemeMenuItem`), never a control of the top bar.
 - Primary buttons are a vertical gradient: light `--btn-top` to `--btn-bottom` (`customer.css:1286-1296`), dark `#4a3bec` to `#2c1fb8` (`:1300-1311`). Danger uses `--btn-danger-*`. Secondary, outline and light-primary use `--btn2-*`.
 - `brand-map.css` still holds legacy measured colours (teal link `#017e84`, `#dc3545` danger). They only show on screens outside the customer skin. Do not copy them into new work.
 
@@ -211,6 +211,10 @@ Between 640 and 768 px the density is "desktop" but the layout is "phone". Test 
 
 - Sheet max width 1140 px (`--mo-sheet-max`), chatter 400 px (`--mo-chatter-w`).
 - Customer shell: floating rail on the start side (`--design-rail` 192 to 240 px, 72 px folded), `--design-gap` clamp(16px, 1.7vw, 24px) around everything, cards radius 18 (`customer.css:21-26`, `customer-layout.css`).
+- **Top of a desktop screen** (>= 64em): 12 px inset, the trial bar on one line, a 56 px top bar (app and company names, search, Mosaid IA, activities, notices, user) and the path line under it (45 px). Keep it that short: a list's first row has to start high. Controls in the top bar are quiet (bordered, surface fill); the solid indigo button belongs to the page.
+- **Rail**: Accueil first, then the groups of the Applications page (`shell/home-domains.ts`) under 12 px headings (`role="group"`), flat when there are 6 apps or fewer; folded, a thin line stands for each heading. Rows are 32 px with a mouse, 44 px with a finger. The open app is scrolled into view.
+- **One launcher for Mosaid IA**: the top bar's button. The floating button is drawn only where there is no top bar; nothing on desktop keeps room beside it.
+- **Skip link**: « Aller au contenu » is the first Tab stop and focuses the page's one `<main>`. A screen inside the shell never renders a second `<main>`.
 - Dense tables need a real label column. A label that wraps to 3 lines at 1440 px is too narrow (QA #413). Nothing may overprint another column.
 - Text under 12 px is not allowed, 11 px was flagged in QA.
 - Hover is a bonus only: hover lift is gated to `(hover: hover) and (pointer: fine)` (`customer-motion.css:6`).

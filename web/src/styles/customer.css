@@ -273,7 +273,6 @@ html[data-customer]:lang(ar) {
   inline-size: 112px;
 }
 .design-brand button,
-.design-appearance button,
 .design-path button,
 .design-ranges button,
 .design-rail-foot button {
@@ -292,7 +291,6 @@ html[data-customer]:lang(ar) {
 .design-rail-foot img,
 .design-path svg,
 .design-search svg,
-.design-appearance img,
 .design-user-name + svg {
   inline-size: 18px;
   block-size: 18px;
@@ -452,12 +450,11 @@ html[data-customer]:lang(ar) {
   gap: 6px;
 }
 .design-search,
-.design-appearance,
 .design-header .o-navbar__item {
   display: inline-flex;
   gap: 10px;
   align-items: center;
-  min-block-size: 46px;
+  min-block-size: var(--design-hit);
   padding: 6px 12px;
   border: 1px solid var(--design-rule);
   border-radius: 999px;
@@ -492,7 +489,7 @@ html[data-customer]:lang(ar) {
   unicode-bidi: plaintext;
 }
 /* Desktop overflow sweep (2026-12-10): a long user name never pushes the top bar past the window. The name is cut with an
-   ellipsis, the systray may shrink, the search box gives way first, and at 1280 px or less the Clair / Sombre words go. */
+   ellipsis, the systray may shrink and the search box gives way first. */
 .design-user-name {
   min-inline-size: 0;
   flex: 0 1 auto;
@@ -515,25 +512,10 @@ html[data-customer]:lang(ar) {
   flex: 0 1 auto;
   min-inline-size: 44px;
 }
-.design-appearance {
-  gap: var(--mo-s-1);
-  padding: 0;
-}
-.design-appearance button {
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  inline-size: var(--design-hit);
-  block-size: var(--design-hit);
-}
-.design-header .o-navbar__icon,
-.design-appearance button {
+.design-header .o-navbar__icon {
   min-inline-size: var(--design-hit);
 }
-.design-appearance button[aria-pressed='true'] {
-  background: var(--design-selected);
-}
-[data-theme='dark'] :is(.design-appearance img, .design-rail-foot img) {
+[data-theme='dark'] .design-rail-foot img {
   filter: invert(1);
 }
 .design-path {
@@ -1024,8 +1006,7 @@ html[data-customer]:lang(ar) {
     font-size: 13px;
   }
   .design-search,
-  .design-header .o-navbar__item,
-  .design-appearance button {
+  .design-header .o-navbar__item {
     min-inline-size: 44px;
     min-block-size: 44px;
     inline-size: 44px;
@@ -1042,13 +1023,6 @@ html[data-customer]:lang(ar) {
   }
   .design-header .o-navbar__user {
     padding: 0;
-  }
-  .design-appearance {
-    gap: 0;
-    padding: 0;
-  }
-  .design-appearance button[aria-pressed='true'] {
-    display: none;
   }
   .design-path {
     min-block-size: 46px;
@@ -1468,12 +1442,6 @@ html[data-customer][dir='rtl'] {
     font-size: 13px;
     white-space: nowrap;
   }
-  .design-appearance button {
-    inline-size: auto;
-    gap: 6px;
-    padding-inline: 10px;
-    grid-auto-flow: column;
-  }
   .design-header .o-navbar__icon {
     gap: 6px;
   }
@@ -1529,7 +1497,6 @@ html[data-customer] .o-btn--secondary,
 html[data-customer] .o-btn--outline,
 html[data-customer] .o-btn--light-primary,
 html[data-customer] .design-search,
-html[data-customer] .design-appearance,
 html[data-customer] .design-header .o-navbar__item {
   --depth: 0 1px 0 rgb(255 255 255 / 0.7) inset, 0 2px 4px -1px var(--btn2-shadow);
   border: 1px solid var(--design-rule);
@@ -1537,7 +1504,7 @@ html[data-customer] .design-header .o-navbar__item {
   color: var(--design-ink);
   box-shadow: var(--depth);
 }
-html[data-customer][data-theme='dark'] :is(.o-btn--secondary, .o-btn--outline, .o-btn--light-primary, .design-search, .design-appearance, .design-header .o-navbar__item) {
+html[data-customer][data-theme='dark'] :is(.o-btn--secondary, .o-btn--outline, .o-btn--light-primary, .design-search, .design-header .o-navbar__item) {
   --depth: 0 1px 0 rgb(255 255 255 / 0.08) inset, 0 2px 4px -1px var(--btn2-shadow);
 }
 html[data-customer] .o-btn--outline {
@@ -1571,7 +1538,7 @@ html[data-customer] .design-header .o-navbar__item {
   }
 }
 /* pressed: the shadow shrinks, the button sits 1px lower */
-html[data-customer] :is(.o-btn, .design-search, .design-header .o-navbar__item, .design-appearance button, .design-ranges button):active:not(:disabled, [aria-disabled='true']) {
+html[data-customer] :is(.o-btn, .design-search, .design-header .o-navbar__item, .design-ranges button):active:not(:disabled, [aria-disabled='true']) {
   transform: translateY(1px);
   --depth: 0 1px 2px rgb(20 10 80 / 0.3), 0 2px 3px rgb(0 0 0 / 0.18) inset;
   box-shadow: var(--depth);
@@ -1595,19 +1562,16 @@ html[data-customer] .o-btn--link {
   border-color: transparent;
 }
 /* keep the visible keyboard ring on top of the depth */
-html[data-customer] :is(.o-btn, .design-search, .design-header .o-navbar__item, .design-appearance button, .design-ranges button):focus-visible {
+html[data-customer] :is(.o-btn, .design-search, .design-header .o-navbar__item, .design-ranges button):focus-visible {
   box-shadow: var(--o-focus), var(--depth, none);
 }
 
-/* Round header buttons and segmented controls: the active one is raised indigo, the others stay soft. */
-html[data-customer] :is(.design-appearance button[aria-pressed='true'], .design-ranges button[aria-pressed='true']) {
+/* Segmented controls: the active one is raised indigo, the others stay soft. */
+html[data-customer] .design-ranges button[aria-pressed='true'] {
   background: linear-gradient(180deg, var(--btn-top), var(--btn-bottom));
   color: #fff;
   --depth: var(--btn-lift), 0 4px 9px -3px var(--btn-glow);
   box-shadow: var(--depth);
-}
-html[data-customer] .design-appearance button[aria-pressed='true'] img {
-  filter: brightness(0) invert(1);
 }
 html[data-customer] .design-ranges {
   background: linear-gradient(180deg, var(--design-inset), var(--design-rule));
@@ -1616,7 +1580,7 @@ html[data-customer] .design-ranges {
 html[data-customer] .design-ranges button:not([aria-pressed='true']) {
   color: var(--design-ink);
 }
-html[data-customer] :is(.design-appearance button, .design-ranges button) {
+html[data-customer] .design-ranges button {
   transition:
     transform var(--btn-ease),
     box-shadow var(--btn-ease),
@@ -1624,10 +1588,10 @@ html[data-customer] :is(.design-appearance button, .design-ranges button) {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html[data-customer] :is(.o-btn, .design-search, .design-header .o-navbar__item, .design-appearance button, .design-ranges button) {
+  html[data-customer] :is(.o-btn, .design-search, .design-header .o-navbar__item, .design-ranges button) {
     transition: background-color var(--btn-ease), box-shadow var(--btn-ease);
   }
-  html[data-customer] :is(.o-btn, .design-search, .design-header .o-navbar__item, .design-appearance button, .design-ranges button):is(:hover, :active) {
+  html[data-customer] :is(.o-btn, .design-search, .design-header .o-navbar__item, .design-ranges button):is(:hover, :active) {
     transform: none;
   }
 }

@@ -191,7 +191,7 @@ const SCREENS: Screen[] = [
       await mockApi(page, { ops: [fixture(mePermissions, OFFICE), ...demoFixtures().filter((f) => f.op !== mePermissions), ...inbox.entries] });
       await page.goto(withLang('/a/inbox/boite', lang));
       await slow(page.locator('table.o-inbox__list tbody tr').first()).toBeVisible();
-      return page.locator('main.o-inbox__main');
+      return page.locator('.o-inbox__main');
     },
   },
 ];

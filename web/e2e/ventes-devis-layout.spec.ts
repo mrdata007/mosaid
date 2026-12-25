@@ -32,13 +32,12 @@ for (const lang of ['fr', 'ar'] as const) {
       expect(Math.min(rect.width, rect.height)).toBeGreaterThanOrEqual(44);
     }
     if (info.project.name === 'desktop') {
-      const buttons = page.locator('.design-appearance button');
-      await expect(buttons).toHaveCount(2);
-      for (const button of await buttons.all()) {
-        const rect = await button.boundingBox();
-        expect(rect?.height).toBeGreaterThanOrEqual(44);
-        expect(rect?.width).toBeGreaterThanOrEqual(44);
-      }
+      // the light / dark choice lives in the user menu
+      await page.locator('.design-header .o-navbar__user').click();
+      const item = page.locator('.design-header .o-menu__item:has(.o-menu__theme-icon)');
+      const rect = await item.boundingBox();
+      expect(Math.round(rect!.height)).toBeGreaterThanOrEqual(44);
+      await page.keyboard.press('Escape');
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
   });

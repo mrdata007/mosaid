@@ -455,6 +455,19 @@ html[data-customer] .o-webclient [data-bureau][data-form] > .o-content { padding
   }
 }
 
+/* The launcher in the top bar (.mo-asst-docked) leaves the panel the full height: keep all five statuses in view. */
+@media (width >= 48em) and (height < 45em) {
+  html[data-customer] .o-webclient:has(.mo-asst-docked) [data-bureau="list"][data-std][data-panel] .o-bureau-filters:has(.o-status-tabs) {
+    padding-block: var(--mo-s-3);
+    gap: var(--mo-s-3);
+    .o-status-tabs {
+      padding-block: 0;
+      gap: 0;
+      .o-status-tabs__chip { min-block-size: var(--bureau-hit); }
+    }
+  }
+}
+
 html[data-customer] .o-list-view[data-bureau][data-std] .o-list__scroll > .o-list { background: transparent; }
 html[data-customer] .o-list-view[data-bureau][data-std] .o-list[data-phone-cards] thead tr { background: var(--bureau-page); }
 html[data-customer] .o-list-view[data-bureau][data-std] .o-list__scroll > .o-list .o-list__row > td { border-block: none; background: transparent; }
