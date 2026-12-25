@@ -345,3 +345,18 @@
   inline-size: 100%;
   block-size: 100%;
 }
+
+/* Audit M17: a name takes two lines, then an ellipsis; in a mirrored page a French name keeps its own order, so it is
+   cut at its end, not at its start. */
+html[data-customer] :is(.o-kanban__title, .o-kanban__column-title) {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  min-inline-size: 0;
+  padding-block-end: 0; /* room under the second line would show the top of a third */
+  overflow: hidden;
+  white-space: normal;
+  overflow-wrap: break-word;
+  unicode-bidi: plaintext;
+  text-align: match-parent;
+}

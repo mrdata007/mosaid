@@ -14,7 +14,7 @@ import { ApiFailure } from '../../api/errors';
 import { useOp } from '../../api/query';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../shell/context';
-import { ControlPanel } from '../../views/ControlPanel';
+import { ControlPanel, NewLabel } from '../../views/ControlPanel';
 import type { FieldDef, FormDef, Option } from '../../views/form/types';
 import { ListTable } from '../../views/list/ListTable';
 import type { ColumnDef } from '../../views/list/types';
@@ -81,7 +81,7 @@ export function EspacesPage() {
         start={<Breadcrumbs crumbs={a.crumbs} />}
         create={granted.has('drive.manage') && (
               <Link className="o-btn o-btn--primary" to={`/a/${a.app.id}/${a.actionId}/new`}>
-                {label('views:new' as LabelKey)}
+                <NewLabel>{label('views:new' as LabelKey)}</NewLabel>
               </Link>
             )}
         middle={<SearchBar def={ESPACES_SEARCH} prefsKey="documents.espaces" state={a.state} onChange={(s) => a.setState({ ...a.state, ...s, page: 1 })} title={label(a.action.titleKey)} />}

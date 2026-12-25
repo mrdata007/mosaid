@@ -8,7 +8,7 @@ import { useId, useMemo, useState } from 'react';
 import { useApiClient, useOp } from '../../api/query';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../shell/context';
-import { ControlPanel } from '../../views/ControlPanel';
+import { ControlPanel, NewLabel } from '../../views/ControlPanel';
 import { Dialog } from '../../views/dialog/Dialog';
 import { ListTable } from '../../views/list/ListTable';
 import type { ColumnDef } from '../../views/list/types';
@@ -62,7 +62,7 @@ export function EtiquettesPage() {
         start={<Breadcrumbs crumbs={a.crumbs} />}
         create={manage && (
               <button type="button" className="o-btn o-btn--primary" onClick={() => setEditing('new')}>
-                {label('views:new' as LabelKey)}
+                <NewLabel>{label('views:new' as LabelKey)}</NewLabel>
               </button>
             )}
         middle={<SearchBar def={ETIQUETTES_SEARCH} prefsKey="documents.etiquettes" state={a.state} onChange={(s) => a.setState({ ...a.state, ...s, page: 1 })} title={label(a.action.titleKey)} />}

@@ -340,3 +340,16 @@ html[data-customer] [data-bureau="wholesale"] .o-btn--primary:disabled {
   .mo-ws-table[data-mobile-rows] tbody tr > td[data-rank="1"] { font-size: var(--mo-text-lg); }
   .mo-ws-read { min-block-size: auto; }
 }
+
+/* Audit M11: on a computer the new zone's name, box and button on one line */
+@media (width >= 64em) {
+  .mo-ws .mo-ws-create { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; }
+  .mo-ws .mo-ws-create > .mo-ws-create__head { grid-column: auto; }
+}
+
+/* Audit M11: shorter heads over the roles and the zones on a computer */
+@media (width >= 64em) {
+  .mo-ws .mo-ws-panel > .mo-ws-title,
+  .mo-ws .mo-ws-panel > header { padding-block: var(--mo-s-3); }
+  .mo-ws .mo-ws-panel > .mo-ws-create { padding-block: var(--mo-s-3); }
+}

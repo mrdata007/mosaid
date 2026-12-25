@@ -11,6 +11,7 @@ import { useTranslation } from 'react-i18next';
 import { useOp } from '../../api/query';
 import { LOCALE } from '../../i18n';
 import { Shape } from '../../mosaid/Shape';
+import { showStubs } from '../replica';
 import { useAction } from '../../shell/ActionPage';
 import { useLabel, type ViewProps } from '../../shell/context';
 import { NotApplied, unappliedFacets } from '../analysis/NotApplied';
@@ -28,12 +29,18 @@ import './calendar.css';
 // oxlint-disable-next-line typescript/no-explicit-any -- row type checked where the definition is written
 type AnyCal = CalendarViewDef<any>;
 
-const UTC = 'UTC';
-const fmt = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(LOCALE, { ...o, timeZone: UTC });
-const monthYear = fmt({ month: 'long', year: 'numeric' });
-const dayTitle = fmt({ day: 'numeric', month: 'long', year: 'numeric' });
-const weekdayShort = fmt({ weekday: 'short' });
-const weekdayNarrow = fmt({ weekday: 'narrow' });
+// the month and weekday names follow the screen's language (UI audit round 2, H4); Western digits in both
+const formats = (locale: string) => {
+  const fmt = (o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat(locale, { ...o, timeZone: 'UTC' });
+  return {
+    monthYear: fmt({ month: 'long', year: 'numeric' }),
+    dayTitle: fmt({ day: 'numeric', month: 'long', year: 'numeric' }),
+    weekdayShort: fmt({ weekday: 'short' }),
+    weekdayNarrow: fmt({ weekday: 'narrow' }),
+  };
+};
+const BY_LANGUAGE = { fr: formats(LOCALE), ar: formats('ar-MA') };
+const useFormats = () => BY_LANGUAGE[useTranslation().i18n.language === 'ar' ? 'ar' : 'fr'];
 const noon = (iso: string) => new Date(`${iso}T12:00:00Z`);
 
 export function CalendarView({ action }: ViewProps) {
@@ -47,6 +54,7 @@ function CalendarScreen({ def }: { def: AnyCal }) {
   const a = useAction();
   const label = useLabel();
   const phone = usePhone();
+  const { monthYear, dayTitle, weekdayShort } = useFormats();
   // phone: the day whose records are listed under the grid
   // today's date once per screen (Casablanca); the clock does not move while the calendar is open
   const [today] = useState(() => dayKey(new Date().toISOString()));
@@ -83,6 +91,8 @@ function CalendarScreen({ def }: { def: AnyCal }) {
   // month cells never grow (F1): as many chips as fit in the cell, then "+n de plus"
   const [gridEl, setGridEl] = useState<HTMLDivElement | null>(null);
   const lines = useChipLines(gridEl, scale === 'month');
+  // the clamped box lives inside the button: a button's own children would each take a line
+  const named = (content: React.ReactNode) => (showStubs() ? content : <span className="o-cal__label">{content}</span>);
   const chips = (d: string, all: boolean) => {
     const list = byDay.get(d) ?? [];
     const fit = all ? { shown: list.length, more: 0 } : fitChips(list.length, lines);
@@ -91,9 +101,13 @@ function CalendarScreen({ def }: { def: AnyCal }) {
       <>
         {shown.map((r) => (
           <button key={def.rowId(r)} type="button" className="o-cal__event" data-tone={def.tone(r)} onClick={() => open(r)}>
-            {def.status(r).s && <Shape s={def.status(r).s!} />}
-            <span className="o-sr-only">{label(def.status(r).labelKey)} </span>
-            {def.label(r)}
+            {named(
+              <>
+                {def.status(r).s && <Shape s={def.status(r).s!} />}
+                <span className="o-sr-only">{label(def.status(r).labelKey)} </span>
+                {def.label(r)}
+              </>,
+            )}
           </button>
         ))}
         {fit.more > 0 && (
@@ -199,7 +213,7 @@ function CalendarScreen({ def }: { def: AnyCal }) {
 
   return (
     <div className="o-view o-calendar-view">
-      <ViewControlPanel search={def.search} prefsKey={def.prefsKey} showNew={false} />
+      <ViewControlPanel search={def.search} prefsKey={def.prefsKey} showNew={!showStubs()} />
       <div className="o-cal__toolbar">
         <span className="o-analysis__group o-cal__nav">
           <button type="button" className="o-btn o-btn--secondary o-cal__arrow" aria-label={t('calendar.prev')} title={t('calendar.prev')} onClick={() => setDay(step(scale, day, -1))}>
@@ -338,6 +352,7 @@ function MiniMonth({
   onMonth?: (m: string) => void;
 }) {
   const { t } = useTranslation('views');
+  const { monthYear, weekdayNarrow } = useFormats();
   const weeks = monthGrid(month);
   return (
     <div className="o-cal__mini">

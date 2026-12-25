@@ -623,3 +623,13 @@ html[data-customer] .o-action-manager:has([data-bureau="pipeline"], [data-list^=
     .o-crm-table__move { inline-size: calc(var(--crm-hit) + var(--mo-s-5)); }
   }
 }
+
+/* Audit M17: the name takes two lines, then an ellipsis */
+html[data-customer] .o-crm-card__title > bdi {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  min-inline-size: 0;
+  overflow: hidden;
+  overflow-wrap: break-word;
+}

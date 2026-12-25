@@ -685,7 +685,6 @@ html[data-customer] .o-pj-projects[data-bureau="list"] {
     color: var(--mo-text);
     font: var(--mo-weight-display) var(--mo-touch-text-md)/var(--mo-leading-tight) var(--mo-font-display);
     white-space: normal;
-    overflow: visible;
     overflow-wrap: anywhere;
   }
 
@@ -1042,4 +1041,14 @@ html[data-customer] .o-pj-page[data-bureau="list"] {
   html[data-customer] .o-pj-board-view[data-bureau="list"] .o-pj-board-content {
     padding-inline: var(--mo-s-3);
   }
+}
+
+/* Audit M17: the name takes two lines, then an ellipsis */
+html[data-customer] .o-pj-card__title > bdi {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  min-inline-size: 0;
+  overflow: hidden;
+  overflow-wrap: break-word;
 }

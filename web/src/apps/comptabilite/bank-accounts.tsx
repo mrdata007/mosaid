@@ -16,7 +16,7 @@ import { useId, useState, type ReactNode } from 'react';
 import { useApiClient, useOp } from '../../api/query';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../shell/context';
-import { ControlPanel } from '../../views/ControlPanel';
+import { ControlPanel, NewLabel } from '../../views/ControlPanel';
 import { Dialog } from '../../views/dialog/Dialog';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
 import { grants } from '../permissions';
@@ -241,16 +241,12 @@ export function BankAccounts({ summary }: { summary?: ReactNode } = {}) {
   return (
     <div className="o-pf-view" data-bureau="journal">
       <ControlPanel
-        start={
-          <>
-            {canManage && (
+        start={<Breadcrumbs crumbs={action.crumbs} />}
+        create={canManage && (
               <button type="button" className="o-btn o-btn--primary" onClick={() => setModal({ kind: 'add' })}>
-                {label(bk('new'))}
+                <NewLabel>{label(bk('new'))}</NewLabel>
               </button>
-            )}
-            <Breadcrumbs crumbs={action.crumbs} />
-          </>
-        }
+        )}
       />
       <div className="o-content o-pf-content">
         {summary}

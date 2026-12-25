@@ -205,3 +205,8 @@
   th:first-child { text-align: start; }
   @media (width < 23em) { dl { grid-template-columns: minmax(0, 1fr); } }
 }
+
+/* Audit M7/M8: on a computer the page title starts on the one line of every screen, whatever the width under it */
+@media (width >= 48em) {
+  html[data-customer] .o-finance .o-finance-page { margin-inline: var(--mo-s-3) auto; }
+}

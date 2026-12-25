@@ -790,7 +790,6 @@ html[data-customer] .o-cw-sites[data-bureau="list"] {
     color: var(--mo-text);
     font: var(--mo-weight-display) var(--mo-touch-text-md)/var(--mo-leading-tight) var(--mo-font-display);
     white-space: normal;
-    overflow: visible;
     overflow-wrap: anywhere;
   }
 

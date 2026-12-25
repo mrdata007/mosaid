@@ -212,7 +212,7 @@ function GraphScreen({ def }: { def: AggregateViewDef }) {
 
   return (
     <div className="o-view o-graph-view">
-      <ViewControlPanel search={def.search} prefsKey={def.prefsKey} showNew={false} />
+      <ViewControlPanel search={def.search} prefsKey={def.prefsKey} showNew={!showStubs()} />
       <div className="o-content o-analysis-content o-graph-content">
         <div className="o-analysis__toolbar">
           <MeasuresMenu def={def} measures={[measure]} multi={false} onChange={(m) => setMeasure(m[0] ?? def.defaultMeasure)} />

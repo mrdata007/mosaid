@@ -46,7 +46,6 @@ import { BillDuplicateNotice, DuplicateBillDetail, useDuplicateRefHint } from '.
 import { BillWithheldExcess } from './bill-withheld-excess';
 import { BillSources } from './bill-sources';
 import { BillCheckWaitingDetail } from './bill-check-wait';
-import { SupplierCall } from './supplier-call';
 import { AttachFileDialog, ConfirmBillDialog, SupplierCreditReasonDialog, SupplierReturnLinksDialog } from './bills.dialogs';
 import { dueCell, PAYMENT_PILL } from './clients';
 import { SupplierCertificateNotice } from './supplier-certificate';
@@ -835,7 +834,6 @@ export const FOURNISSEURS_KANBAN = defineKanban({
   subtitle: (r: SupplierRow) => (r.city ? i18n.t('clients.kanbanSub', { ns: 'ventes', city: r.city }) : ''),
   picture: () => 'company',
   initials: true,
-  cardAction: SupplierCall,
   // GA-11: grouped by city, the cities come folded (as the customers)
   foldedGroups: true,
 });

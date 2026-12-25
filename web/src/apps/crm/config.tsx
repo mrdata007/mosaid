@@ -11,7 +11,7 @@ import { useApiClient, useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../shell/context';
-import { ControlPanel } from '../../views/ControlPanel';
+import { ControlPanel, NewLabel } from '../../views/ControlPanel';
 import { Dialog } from '../../views/dialog/Dialog';
 import { normalizeDigits } from '../../views/form/parse';
 import { ArrowRightIcon, CheckIcon, PencilIcon, PlusIcon } from '../../views/icons';
@@ -127,10 +127,9 @@ function ConfigPage({ kind, count, onNew, children }: {
             {count !== undefined && count > 0 && <InfoHint label={label(ck(`menu.${CONFIG_ROUTE[kind]}`))}>{label(ck(`${kind}.description`))}</InfoHint>}
           </>
         }
-        end={create && count !== undefined && count > 0 && (
+        create={create && count !== undefined && count > 0 && (
           <button type="button" className="o-btn o-btn--primary" onClick={create.onClick}>
-            <PlusIcon />
-            {create.label}
+            <NewLabel>{create.label}</NewLabel>
           </button>
         )}
       />

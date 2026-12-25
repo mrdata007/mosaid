@@ -86,7 +86,8 @@
 }
 
 /* Forms and tables share definitions with Sales and Accounting. Only the Contacts route opts in. */
-html[data-customer]:has(.o-navbar__brand[href^="/a/contacts/"]) .o-action-manager {
+html[data-customer]:has(.o-navbar__brand[href^="/a/contacts/"], [data-form="ventes.clients.form"], [data-form="compta.fournisseurs.form"],
+  [data-list="ventes.clients.list"], [data-list="compta.fournisseurs.list"]) .o-action-manager {
   --partner-hit: var(--design-hit);
   --o-list-check-col: var(--partner-hit);
   --o-list-check-pad-inline: 0;
@@ -319,6 +320,13 @@ html[data-customer] .o-contacts-page[data-bureau] {
       box-shadow: var(--bureau-shadow), 0 0 0 var(--o-hairline) var(--bureau-link);
     }
   }
+  /* the card's own extra stays clickable above the whole-card target */
+  .o-directory-card > .o-partner-extra {
+    position: relative;
+    border-block-start: var(--bureau-border);
+    margin: 0;
+    padding-inline: var(--mo-s-5);
+  }
   .o-directory-open {
     display: flex;
     align-items: center;
@@ -377,7 +385,6 @@ html[data-customer] .o-contacts-page[data-bureau] {
       font: var(--mo-weight-display) var(--mo-touch-text-md)/var(--mo-leading-tight) var(--mo-font-display);
       text-align: start;
       white-space: normal;
-      overflow: visible;
     }
   }
   .o-activity-clock { flex: none; }
@@ -489,7 +496,7 @@ html[data-customer] [data-bureau="form"]:has(.o-sheet__group-title) {
     padding: var(--mo-s-3) 0;
     margin-block-end: var(--mo-s-4);
     color: var(--mo-text);
-    font-size: var(--bureau-title);
+    font-size: var(--mo-text-2xl); /* audit M8: a record's title is 28 px in every app */
     input {
       flex: 1;
       color: inherit;

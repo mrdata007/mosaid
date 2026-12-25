@@ -16,7 +16,7 @@ import { ApiFailure } from '../../api/errors';
 import { opKey, useApiClient, useOp } from '../../api/query';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../shell/context';
-import { ControlPanel } from '../../views/ControlPanel';
+import { ControlPanel, NewLabel } from '../../views/ControlPanel';
 import { Dialog } from '../../views/dialog/Dialog';
 import { DateInput } from '../../views/form/DateInput';
 import { normalizeDigits } from '../../views/form/parse';
@@ -313,16 +313,12 @@ export function Carnets() {
   return (
     <div className="o-pf-view" data-bureau="journal">
       <ControlPanel
-        start={
-          <>
-            {canIssue && (
+        start={<Breadcrumbs crumbs={action.crumbs} />}
+        create={canIssue && (
               <button type="button" className="o-btn o-btn--primary" onClick={() => setModal({ kind: 'new' })}>
-                {label(ck('new'))}
+                <NewLabel>{label(ck('new'))}</NewLabel>
               </button>
-            )}
-            <Breadcrumbs crumbs={action.crumbs} />
-          </>
-        }
+        )}
       />
       <div className="o-content o-pf-content">
         {books.data && books.data.length > 0 && <div className="o-pf-bar o-carnets-bar">

@@ -654,3 +654,8 @@ html[data-customer] .o-count .o-count__row > td:last-child > .o-btn {
 
 /* a link inside the sentence is told apart by more than its colour */
 .o-returns-hint a { display: inline-block; align-content: center; min-block-size: var(--mo-s-7); text-decoration: underline; }
+
+/* Audit M11: the scanner's one line takes no more room than its words and their tap height */
+@media (width >= 64em) {
+  html[data-customer] .o-stock-scan { margin-block: calc(-1 * var(--mo-s-3)); }
+}

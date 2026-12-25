@@ -22,6 +22,12 @@
   html[data-customer] .o-cp:has(h1.o-breadcrumbs__title) .o-breadcrumbs { margin: 0; white-space: normal; overflow: visible; }
   html[data-customer] .o-cp:has(h1.o-breadcrumbs__title) .o-breadcrumbs__item { white-space: normal; }
 
+  /* Audit M7: every page title starts on one line; a parent's crumb stands above it, never before it */
+  html[data-customer] .o-cp.o-cp:has(h1.o-breadcrumbs__title):has(.o-breadcrumbs) { padding-inline-start: var(--mo-s-7); }
+  html[data-customer] .o-cp:has(h1.o-breadcrumbs__title) .o-breadcrumbs:has(> li + li) { flex-wrap: wrap; }
+  html[data-customer] .o-cp:has(h1.o-breadcrumbs__title) .o-breadcrumbs__item:not(:last-child) { flex-basis: 100%; }
+  html[data-customer] .o-cp:has(h1.o-breadcrumbs__title) .o-breadcrumbs__item:last-child > .o-breadcrumbs__sep { display: none; }
+
   /* a page's own header: the title first, whatever the page put beside it at the end of the row */
   html[data-customer] .o-cp:not([data-row]):has(h1.o-breadcrumbs__title) > .o-cp__start {
     display: flex;
@@ -61,6 +67,19 @@
     box-shadow: none;
   }
 }
+/* Audit M6: one "Nouveau" on every page, list or not: the same height, the same "+" */
+.o-list-create-icon {
+  flex: none;
+  inline-size: var(--mo-s-5);
+  block-size: var(--mo-s-5);
+}
+
+html[data-customer] .o-cp :is(.o-cp__start, .o-cp__actions) > .o-btn--primary {
+  flex: none;
+  gap: var(--mo-s-2);
+  min-block-size: var(--design-hit);
+}
+
 @media (width >= 64em) {
   html[data-customer] .o-cp[data-row] {
     grid-template-columns: fit-content(40%) minmax(0, 1fr) auto auto;
@@ -95,4 +114,14 @@
     > .o-cp__middle { flex: 0 1 auto; }
     > .o-cp__end { margin-inline-start: auto; }
   }
+}
+
+/* a page with no search keeps Nouveau at the end of the title's line */
+@media (width >= 48em) {
+  html[data-customer] .o-cp:not([data-row]) > .o-cp__actions { margin-inline-start: auto; }
+}
+
+/* Audit M11: Arabic lines are taller; the header gives the room back so the first row stays as high as in French */
+@media (width >= 64em) {
+  html[data-customer][dir="rtl"] .o-list-view > .o-cp:has(h1.o-breadcrumbs__title) { padding-block: var(--mo-s-2) var(--mo-s-1); }
 }

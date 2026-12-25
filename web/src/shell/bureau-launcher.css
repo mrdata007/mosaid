@@ -137,3 +137,8 @@ html[data-customer][dir="rtl"] .o-home .o-app .o-app__caption { line-height: 1.6
   .o-home[data-density='touch'] :is(.o-home__talk, .o-home__scan) .o-btn { inline-size: 100%; justify-content: center; min-block-size: var(--mo-tap-min); font-size: var(--mo-touch-text-md); }
   .o-home[data-density='touch'] :is(.o-home__talk, .o-home__scan) svg { inline-size: var(--mo-s-8); block-size: var(--mo-s-8); }
 }
+
+/* Audit M7: the page title starts on the one line of every screen */
+@media (width >= 48em) {
+  html[data-customer] .o-home.o-home:has(.mo-launch__title) { padding-inline-start: var(--mo-s-7); }
+}
