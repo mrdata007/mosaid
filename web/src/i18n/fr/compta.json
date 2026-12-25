@@ -623,6 +623,7 @@
       "recorded": "Enregistré",
       "deposited": "Déposé",
       "cleared": "Encaissé",
+      "paidOut": "Payé",
       "bounced": "Rejeté",
       "cancelled": "Annulé",
       "endorsed": "Endossé"
@@ -631,6 +632,7 @@
       "recorded": "Enregistré",
       "deposited": "Déposé",
       "cleared": "Encaissé",
+      "paidOut": "Payé",
       "bounced": "Rejeté",
       "cancelled": "Annulé",
       "endorsed": "Endossé"
@@ -640,6 +642,7 @@
       "allocate": "Affecter",
       "deposited": "Marquer comme déposé",
       "cleared": "Marquer comme encaissé",
+      "paidOut": "Marquer comme payé",
       "bounced": "Marquer comme rejeté",
       "cancelled": "Annuler le paiement",
       "endorse": "Endosser",
@@ -961,6 +964,11 @@
         "title": "Paiement encaissé",
         "body": "La banque a crédité ce paiement ce jour-là.",
         "confirm": "Marquer comme encaissé"
+      },
+      "paidOut": {
+        "title": "Paiement effectué",
+        "body": "L’argent est sorti de votre compte ce jour-là.",
+        "confirm": "Marquer comme payé"
       },
       "bounced": {
         "title": "Paiement rejeté",
