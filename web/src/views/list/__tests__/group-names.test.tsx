@@ -49,6 +49,8 @@ const groupRows = () => Array.from(document.querySelectorAll('.o-list__group-btn
 
 /** The lists of the report: code sent by the server -> the words in French, in Arabic. */
 const PAYMENT = { recorded: ['Enregistré', 'مسجّل'], deposited: ['Déposé', 'مودع'], cleared: ['Encaissé', 'مصادق عليه'], bounced: ['Rejeté', 'مرفوض'], cancelled: ['Annulé', 'ملغى'], endorsed: ['Endossé', 'مُظَهَّر'] };
+/** Money paid out: "Payé", never "Encaissé" (received). */
+const PAID_OUT = { ...PAYMENT, cleared: ['Payé', 'مؤدى'] };
 const METHOD = { cash: ['Espèces', 'نقداً'], cheque: ['Chèque', 'شيك'], transfer: ['Virement', 'تحويل بنكي'], lcn: ['LCN', 'كمبيالة'] };
 const INVOICE = { draft: ['Brouillon', 'مسودة'], posted: ['Comptabilisé', 'مصادق عليه'], cancelled: ['Annulé', 'ملغى'] };
 const BILL = { proposed: ['Brouillon', 'مسودة'], needs_check: ['À compléter', 'يحتاج استكمالاً'], confirmed: ['Comptabilisé', 'مصادق عليه'], rejected: ['Refusé', 'مرفوض'], cancelled: ['Annulé', 'ملغى'] };
@@ -61,7 +63,7 @@ const PROJECT = { draft: ['Brouillon', 'مسودة'], accepted: ['Accepté', 'م
 const SCREENS: [name: string, path: string, op: OpDef, words: Record<string, string[]>][] = [
   ['customer payments by status', '/a/comptabilite/paiements?g=status', paymentsList, PAYMENT],
   ['customer payments by method', '/a/comptabilite/paiements?g=method', paymentsList, METHOD],
-  ['supplier payments by status', '/a/comptabilite/paiements-fournisseurs?g=status', supplierPaymentsList, PAYMENT],
+  ['supplier payments by status', '/a/comptabilite/paiements-fournisseurs?g=status', supplierPaymentsList, PAID_OUT],
   ['supplier payments by method', '/a/comptabilite/paiements-fournisseurs?g=method', supplierPaymentsList, METHOD],
   ['invoices', '/a/comptabilite/factures?g=status', invoicesList, INVOICE],
   ['credit notes', '/a/comptabilite/avoirs?g=status', invoicesList, INVOICE],

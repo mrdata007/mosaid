@@ -186,6 +186,12 @@ export const PAYMENT_STATUS: Record<string, Badge> = {
   // 1485: handed on to a supplier (a received paper) / the supplier payment made of it
   endorsed: { tone: 'neutral', s: 'info', labelKey: p('status.endorsed') },
 };
+/** Money we paid out is "Payé", never "Encaissé" (= received); every other status reads the same both ways. */
+const SUPPLIER_PAYMENT_STATUS: Record<string, Badge> = {
+  ...PAYMENT_STATUS,
+  cleared: { tone: 'success', s: 'ok', labelKey: p('status.paidOut') },
+};
+const clearedKey = (direction: Direction) => (direction === 'in' ? 'cleared' : 'paidOut');
 
 /** A payment's number as the database stores it (no printed form in payments.list: gaps C-15). */
 export function paymentNumber(r: { number: number | null; year: number | null }): string {
@@ -194,6 +200,7 @@ export function paymentNumber(r: { number: number | null; year: number | null })
 
 function paymentsListDef(direction: Direction) {
   const partnerKey = direction === 'in' ? p('columns.customer') : p('columns.supplier');
+  const statuses = direction === 'in' ? PAYMENT_STATUS : SUPPLIER_PAYMENT_STATUS;
   return defineList({
     banner: JournalFilters,
     op: direction === 'in' ? paymentsList : supplierPaymentsList,
@@ -210,13 +217,13 @@ function paymentsListDef(direction: Direction) {
       { id: 'partner', labelKey: partnerKey, widget: 'text', value: (r: PaymentRow) => r.partnerName, sort: 'partner', grow: true },
       { id: 'instrument', labelKey: p('columns.instrument'), widget: 'text', value: (r: PaymentRow) => r.instrumentNumber, optional: 'hide', width: 130 },
       { id: 'amount', labelKey: p('columns.amount'), widget: 'money', value: (r: PaymentRow) => r.amountCentimes, sort: 'amount', groupSum: 'ttcCentimes', groupSumLabelKey: p('columns.amount'), emphasis: true, phoneWidth: 96, width: 130 },
-      { id: 'status', labelKey: p('columns.status'), widget: 'badge', value: (r: PaymentRow) => r.status, badge: (r: PaymentRow) => PAYMENT_STATUS[r.status] ?? null, sort: 'status', phoneWidth: 109, width: 132 },
+      { id: 'status', labelKey: p('columns.status'), widget: 'badge', value: (r: PaymentRow) => r.status, badge: (r: PaymentRow) => statuses[r.status] ?? null, sort: 'status', phoneWidth: 109, width: 132 },
     ],
     search: {
       filters: [
         { id: 'recorded', labelKey: p('filters.recorded'), group: 1 },
         { id: 'deposited', labelKey: p('filters.deposited'), group: 1 },
-        { id: 'cleared', labelKey: p('filters.cleared'), group: 1 },
+        { id: 'cleared', labelKey: p(`filters.${clearedKey(direction)}`), group: 1 },
         { id: 'bounced', labelKey: p('filters.bounced'), group: 1 },
         { id: 'cancelled', labelKey: p('filters.cancelled'), group: 1 },
         { id: 'endorsed', labelKey: p('filters.endorsed'), group: 1 },
@@ -371,7 +378,7 @@ function paymentForm(direction: Direction): FormDef<Payment, PaymentDraft, Alloc
     steps: [
       { id: 'recorded', labelKey: p('status.recorded') },
       { id: 'deposited', labelKey: p('status.deposited') },
-      { id: 'cleared', labelKey: p('status.cleared') },
+      { id: 'cleared', labelKey: p(`status.${clearedKey(direction)}`) },
     ],
     extraSteps: [
       { id: 'bounced', labelKey: p('status.bounced') },
@@ -381,8 +388,8 @@ function paymentForm(direction: Direction): FormDef<Payment, PaymentDraft, Alloc
     actions(r) {
       if (!r) return [];
       // the big button is the next step: money in goes to the bank first (Déposé, then Encaissé), our own cheque is just cashed
-      // by the supplier (Encaissé); a rejection or a cancellation never is
-      const moves: FormAction<Payment>[] = statusMoves(r.method, r.status).map((s, i) => ({ id: `status-${s}`, labelKey: p(`actions.${s}`), needs: [record], dialog: statusDialogFor(direction, s), primary: direction === 'in' ? i === 0 && (s === 'deposited' || s === 'cleared') : s === 'cleared', destructive: s === 'bounced' || s === 'cancelled' }));
+      // by the supplier (Payé); a rejection or a cancellation never is
+      const moves: FormAction<Payment>[] = statusMoves(r.method, r.status).map((s, i) => ({ id: `status-${s}`, labelKey: p(`actions.${s === 'cleared' ? clearedKey(direction) : s}`), needs: [record], dialog: statusDialogFor(direction, s), primary: direction === 'in' ? i === 0 && (s === 'deposited' || s === 'cleared') : s === 'cleared', destructive: s === 'bounced' || s === 'cancelled' }));
       // the free part of a payment still in force may pay an open invoice / bill
       const free = freeOf(r) > 0 && r.status !== 'bounced' && r.status !== 'cancelled';
       const allocate: FormAction<Payment>[] = free ? [{ id: 'allocate', labelKey: p('actions.allocate'), needs: [record], dialog: direction === 'in' ? CustomerAllocateDialog : SupplierAllocateDialog }] : [];

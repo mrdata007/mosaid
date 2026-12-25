@@ -48,9 +48,15 @@ function useInvoiceCustomerLabel(value: string) {
   return enabled && customer.data?.name ? t('search.facetField', { field, text: customer.data.name }) : field;
 }
 
+/** The list asks for totals.openingCentimes (opt-in: a tab on an older bundle keeps the old totals shape). */
+const OPENING_INPUT = { withOpening: true } as const;
+const withOpening = () => OPENING_INPUT;
+
 export const FACTURES_LIST = defineList({
   op: invoicesList,
   key: 'ventes.factures.list',
+  // as Comptabilité's list: the summary bar shows the opening balances apart, so Total HT and Total TTC cover the same invoices
+  useInput: withOpening,
   phoneOrder: ['customer', 'total', 'dueDate', 'payment', 'number', 'type', 'status', 'invoiceDate'],
   phoneCompact: true,
   totalsOnly: 'posted',

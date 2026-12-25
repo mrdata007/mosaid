@@ -187,7 +187,8 @@
   margin-block-start: var(--mo-s-5);
   dl { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--mo-s-4); padding-block: var(--mo-s-4); }
   dt { font-size: var(--mo-text-md); }
-  dd > bdi { display: block; margin-block: var(--mo-s-1); font-size: var(--mo-text-lg); font-weight: 700; }
+  /* the amount is dir=ltr: fit-content keeps it under its own label in Arabic, not at the far (left) side of the cell */
+  dd > bdi { display: block; inline-size: fit-content; margin-block: var(--mo-s-1); font-size: var(--mo-text-lg); font-weight: 700; }
   .o-finance-stale { color: var(--o-color-warning-text); font-size: var(--mo-text-sm); }
   .o-finance-outlook { border-block-start: var(--o-hairline) solid var(--mo-line); padding-block-start: var(--mo-s-4); }
   .o-finance-subhead {
