@@ -247,6 +247,20 @@ const SITE_MAPPING = { site: 0, item: 1, qty: 2, unitCost: 3 };
 const materials = async (project: string) =>
   Number((await h.t.asUser({ userId: h.A.userIds.owner, companyId: h.A.companyId }, (q) => q<{ v: string }>('SELECT (app.project_actuals($1)).materials_centimes::text AS v', [project])))[0]!.v);
 
+it('an opening stock on a service: refused by the form and by the file, with the reason, nothing written (1621)', async () => {
+  const owner = h.tok(h.A, 'owner');
+  const { id: service } = await data<{ id: string }>('items.save', owner, { code: 'POSE-S', name: 'Pose', baseUnitId: catA.piece, itemType: 'service' });
+  const before = await counts();
+  const form = await h.op('stock.post', owner, { itemId: service, locationId: catA.vehicle, type: 'opening', qtyBase: 2, totalValueCentimes: 200 });
+  expect({ status: form.status, code: form.body.code }).toEqual({ status: 400, code: 'no_stock_item' });
+  const job = randomUUID();
+  expect((await h.upload(owner, job, csvFile(HEADER, [['POSE-S', 'Camion', '2', '1,00', '']]), 'stock_opening')).status).toBe(200);
+  await h.mapJob(owner, job, MAPPING);
+  expect(await h.checkAll(owner, job)).toMatchObject({ counts: { error: 1 } });
+  expect((await h.rowsOf(owner, job)).rows.map((r) => [r.line, r.status, r.code])).toEqual([[2, 'error', 'no_stock_item']]);
+  expect(await counts()).toEqual(before);
+});
+
 describe("T3b stock d'ouverture chantier", () => {
   it('only a store in mode suivi; dry run writes nothing; run posts into the store with no project (materials untouched)', async () => {
     const owner = h.tok(h.A, 'owner');

@@ -87,7 +87,10 @@ export const ANALYSIS_ENTRIES = [
              WHERE o.company_id = app.current_company_id()
                AND ($4::date IS NULL OR o.order_date >= $4::date)
                AND ($5::date IS NULL OR o.order_date <= $5::date)
-               AND app._order_list_match(o.status::text, o.created_by, o.year, o.number, c.name, NULL, $3::text[], $6::text, $7::text, true)
+               -- Without a filter on the order itself and without a search, the shared condition only leaves the cancelled ones
+               -- out: it is then not called for each order.
+               AND CASE WHEN $6::text IS NULL AND NOT ($3::text[] && ARRAY['mine', 'open', 'closed', 'cancelled']) THEN o.status <> 'cancelled'
+                        ELSE app._order_list_match(o.status::text, o.created_by, o.year, o.number, c.name, NULL, $3::text[], $6::text, $7::text, true) END
           ),
           policies AS MATERIALIZED (SELECT id, invoice_policy, item_type FROM public.items WHERE company_id = app.current_company_id()),
           picked AS MATERIALIZED (
@@ -113,9 +116,11 @@ export const ANALYSIS_ENTRIES = [
              WHERE x.company_id = app.current_company_id() AND x.sales_order_line_id IN (SELECT id FROM picked)
              GROUP BY x.sales_order_line_id
           ),
+          -- The notes are read once, not once per line.
+          notes AS MATERIALIZED (SELECT id, status FROM public.delivery_notes WHERE company_id = app.current_company_id()),
           deliveries AS MATERIALIZED (
             SELECT d.id, d.sales_order_line_id, d.qty_base, n.status
-              FROM public.delivery_note_lines d JOIN public.delivery_notes n ON n.company_id = d.company_id AND n.id = d.delivery_note_id
+              FROM public.delivery_note_lines d JOIN notes n ON n.id = d.delivery_note_id
              WHERE d.company_id = app.current_company_id() AND d.sales_order_line_id IN (SELECT id FROM picked)
           ),
           shipped AS (SELECT sales_order_line_id AS id, sum(qty_base) AS qty FROM deliveries WHERE status = 'posted' GROUP BY sales_order_line_id),
