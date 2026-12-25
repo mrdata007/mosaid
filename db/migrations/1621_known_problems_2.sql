@@ -1,11 +1,14 @@
 -- 1621 Follow-up fixes: money, bank matching, stock and workshop (REVIEW STOP: money; stock).
 --
--- 1. Customer withholding after a credit note: an instalment withheld at the amount of before the credit note is recorded,
+-- 1. Customer withholding after a credit note: an instalment withheld at the amount of before a credit note is recorded,
 --    whichever instalment it is, under the ceiling of 1620. app._cgi_prior_withholding says which amounts those are.
--- 2. app._ledger_vat_ded_state: a rounding to take off a bill goes to the last payments that hold enough, not only the last.
---    What was declared stays as declared.
+-- 2. app._ledger_vat_ded_state: a rounding to take off a bill goes to the last payments that hold enough, not only the last,
+--    and the base of a rate counts its lines too small to have VAT. What was declared stays as declared.
 -- 3. app.bank_undo_once: a cheque, an LCN or a whole deposit slip cleared from a bank line goes back to the status and the day it
---    had before, and the entry of the clearing is reversed. Not in a locked month (period_locked) or a declared one (document_linked).
+--    had before, and the entry of the clearing is reversed. Not in a locked month (period_locked), a declared one
+--    (document_linked), or when a paper of the line came back unpaid (instrument_bounced).
+--    app._payment_status_live: the history of a payment without the steps undone. Everything that asks where a payment was on a
+--    day reads it; payment_status_history keeps every row. A paper undone from its own page (1180) follows the same rule.
 -- 4. A bounce recorded by hand is offered on the bank line of the return, and linked to it: nothing else changes.
 -- 5. app.create_invoice_from_delivery_notes: a service counts for what its order still has to invoice.
 -- 6. app._post_stock_movement: no opening stock on a service (no_stock_item).
@@ -16,21 +19,59 @@
 --
 -- Patched in place, from: tg_cgi_allocation and _ledger_vat_ded_state 1620, bank_undo_once and _bank_apply_item 1601,
 -- bank_line_choices and bank_line_matches 1601, tg_payment_status_history_ledger_post 1180, create_invoice_from_delivery_notes 1570,
+-- readers of the history (list in the patch),
 -- _delivery_note_linked 0077, _post_stock_movement 1604, record_step_event and propose_material_usage 0680. The money part is guarded as 1620.
 
--- What a customer withholds on an instalment (gross p_gross) when he keeps the amounts of before the credit notes, to the
--- centime: his share of the invoice as it was, of what was left to pay, or the plain rate on this instalment.
-CREATE FUNCTION app._cgi_prior_withholding(p_withheld bigint, p_gross bigint, p_open bigint, p_total bigint, p_credited bigint,
-                                           p_whole numeric, p_done bigint, p_plain numeric)
-RETURNS boolean LANGUAGE sql IMMUTABLE SET search_path = pg_catalog AS $$
-  SELECT EXISTS (SELECT 1 FROM (VALUES
-    (p_gross * p_whole / nullif(p_total - p_credited, 0)),   -- the credit note shared between the instalments
-    (p_gross * (p_whole - p_done) / nullif(p_open, 0)),      -- shared between the instalments still to come
-    ((p_gross + p_credited) * p_whole / nullif(p_total, 0)), -- taken off this instalment alone
-    (p_plain)) v(x) WHERE abs(p_withheld - v.x) < 1)
-$$;
-ALTER FUNCTION app._cgi_prior_withholding(bigint,bigint,bigint,bigint,bigint,numeric,bigint,numeric) OWNER TO app_owner;
-REVOKE ALL ON FUNCTION app._cgi_prior_withholding(bigint,bigint,bigint,bigint,bigint,numeric,bigint,numeric) FROM PUBLIC, app_user;
+-- What a customer withholds on an instalment (gross p_gross) when he keeps the rate of before a credit note: that rate on this
+-- instalment, or on the same share of what was left to pay before the credit note. The rate of today is taken too when an
+-- earlier instalment was withheld at the old one. Rounded to the centime, nothing else.
+CREATE FUNCTION app._cgi_prior_withholding(p_company uuid, p_invoice uuid, p_self uuid, p_withheld bigint, p_gross bigint, p_bp integer)
+RETURNS boolean LANGUAGE plpgsql STABLE SET search_path = pg_catalog, app, public AS $$
+DECLARE r record; v_scale numeric := 1; v_rate numeric; v_after numeric;
+BEGIN
+  -- From the last credit note to the first: the invoice and what was paid on it just before each one.
+  FOR r IN
+    WITH notes AS (
+      SELECT c.ttc_centimes AS ttc, c.vat_centimes AS vat, row_number() OVER w AS n,
+             sum(c.ttc_centimes) OVER w AS all_ttc, sum(c.vat_centimes) OVER w AS all_vat
+        FROM public.invoices c
+       WHERE c.company_id = p_company AND c.corrects_invoice_id = p_invoice AND c.kind = 'credit_note' AND c.status = 'posted'
+      WINDOW w AS (ORDER BY c.posted_at, c.id ROWS UNBOUNDED PRECEDING)
+    ), paid AS (
+      -- What was credited when each payment was recorded is in its own evidence.
+      SELECT coalesce((a.fiscal_evidence->>'gross')::bigint, a.amount_centimes) AS gross,
+             i.ttc_centimes - coalesce((SELECT sum((l->>'gross')::bigint) FROM jsonb_array_elements(
+               CASE WHEN jsonb_typeof(a.fiscal_evidence->'credit_lines') = 'array' THEN a.fiscal_evidence->'credit_lines' END) l), i.ttc_centimes) AS credited
+        FROM public.payment_allocations a JOIN public.invoices i ON (i.company_id, i.id) = (a.company_id, a.invoice_id)
+       WHERE a.company_id = p_company AND a.invoice_id = p_invoice AND a.released_at IS NULL AND a.id <> p_self
+    )
+    SELECT i.ttc_centimes - n.all_ttc + n.ttc AS ttc, i.vat_centimes - n.all_vat + n.vat AS vat, n.ttc AS credit, n.vat AS credit_vat,
+           i.ttc_centimes - n.all_ttc + n.ttc - coalesce((SELECT sum(p.gross) FROM paid p WHERE p.credited < n.all_ttc), 0) AS open
+      FROM notes n JOIN public.invoices i ON i.company_id = p_company AND i.id = p_invoice ORDER BY n.n DESC
+  LOOP
+    v_scale := CASE WHEN r.open > r.credit THEN v_scale * r.open / (r.open - r.credit) END;
+    v_rate := r.vat * p_bp / 10000.0 / nullif(r.ttc, 0);
+    v_after := (r.vat - r.credit_vat) * p_bp / 10000.0 / nullif(r.ttc - r.credit, 0);
+    IF p_withheld IN (round(round(p_gross * v_after, 8)), round(round(p_gross * v_rate, 8)), round(round(p_gross * v_rate * v_scale, 8))) THEN
+      RETURN true;
+    END IF;
+  END LOOP;
+  RETURN false;
+END $$;
+ALTER FUNCTION app._cgi_prior_withholding(uuid,uuid,uuid,bigint,bigint,integer) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app._cgi_prior_withholding(uuid,uuid,uuid,bigint,bigint,integer) FROM PUBLIC, app_user;
+
+-- A clearing followed by recorded / deposited was undone (no other step goes back): neither row says where the payment is.
+CREATE VIEW app._payment_status_live WITH (security_invoker = true) AS
+  SELECT h.* FROM public.payment_status_history h
+   WHERE NOT (h.status = 'cleared' AND coalesce((
+           SELECT n.status IN ('recorded', 'deposited') FROM public.payment_status_history n
+            WHERE n.company_id = h.company_id AND n.payment_id = h.payment_id AND n.seq > h.seq ORDER BY n.seq LIMIT 1), false))
+     AND NOT (h.status IN ('recorded', 'deposited') AND coalesce((
+           SELECT b.status = 'cleared' FROM public.payment_status_history b
+            WHERE b.company_id = h.company_id AND b.payment_id = h.payment_id AND b.seq < h.seq ORDER BY b.seq DESC LIMIT 1), false));
+ALTER VIEW app._payment_status_live OWNER TO app_owner;
+REVOKE ALL ON app._payment_status_live FROM PUBLIC, app_user;
 
 DO $patch$
 DECLARE r record; body text; n int; guarded boolean;
@@ -42,14 +83,8 @@ BEGIN
      $o$     AND gross-NEW.amount_centimes>(app._cgi_replay(p,doc,slot,NEW.id,terms,lines,credit,app._document_open('in',doc))->>'ras')::bigint THEN
 $o$,
      $n$     AND (gross-NEW.amount_centimes>(app._cgi_replay(p,doc,slot,NEW.id,terms,lines,credit,app._document_open('in',doc))->>'ras')::bigint
-       -- 1621: or exactly what he withheld before the credit note, on an instalment that is not the last.
-       OR (SELECT app._cgi_prior_withholding(gross-NEW.amount_centimes,gross,app._document_open('in',doc),total,
-                    total-(SELECT sum((l->>'gross')::bigint) FROM jsonb_array_elements(credit) l)::bigint,tax*x.bp/10000.0,x.done,
-                    tax::numeric*gross/total*x.bp/10000.0)
-             FROM (SELECT greatest((result->>'ras_bp')::integer,max((a.fiscal_evidence->>'ras_bp')::integer)) AS bp,
-                          coalesce(sum((a.fiscal_evidence->>'ras')::bigint),0)::bigint AS done
-                     FROM public.payment_allocations a WHERE a.company_id=p.company_id AND a.invoice_id=doc AND a.released_at IS NULL
-                      AND a.id<>NEW.id AND (a.fiscal_evidence->>'ras')::bigint>0) x)) THEN
+       -- 1621: or exactly what he withheld before a credit note, on an instalment that is not the last.
+       OR app._cgi_prior_withholding(p.company_id,doc,NEW.id,gross-NEW.amount_centimes,gross,(result->>'ras_bp')::integer)) THEN
 $n$),
     -- 2
     (true, 'app._ledger_vat_ded_state(uuid,date,timestamptz,uuid[])', 1,
@@ -71,6 +106,39 @@ $n$),
     (true, 'app._ledger_vat_ded_state(uuid,date,timestamptz,uuid[])', 1,
      $o$ AND abs(x.base)<=z.most AND abs(x.vat)<=z.most AND c.vat-c.lost+x.vat>=0 AND c.base+x.base>=0$o$,
      $n$ AND abs(x.base)<=z.most AND abs(x.vat)<=z.most$n$),
+    (true, 'app._ledger_vat_ded_state(uuid,date,timestamptz,uuid[])', 1,
+     $o$ ), paid AS (
+   -- The bills settled$o$,
+     $n$ ), small AS MATERIALIZED (
+   -- 1621: the books hold the base of a line too small to have VAT with no rate: a bill with such a line gives its own bases
+   -- per rate, less its credit notes, where the VAT is the one of the books.
+   SELECT b.id AS doc,l.vat_rate_bp AS rate,z.code LIKE '2%' AS assets,
+          sum(g.n*(l.line_total_centimes-coalesce(l.vat_centimes,0)))::bigint AS base,sum(g.n*coalesce(l.vat_centimes,0))::bigint AS vat
+     FROM (SELECT DISTINCT coalesce(s.corrects_id,s.id) AS id
+             FROM public.supplier_invoice_lines l JOIN public.supplier_invoices s ON (s.company_id,s.id)=(l.company_id,l.supplier_invoice_id)
+            WHERE l.company_id=p_company AND l.vat_rate_bp>0 AND coalesce(l.vat_centimes,0)=0 AND l.line_total_centimes<>0
+              AND s.status='confirmed' AND s.invoice_date<=p_as_of) b
+     JOIN public.supplier_invoices s ON s.company_id=p_company AND b.id=coalesce(s.corrects_id,s.id) AND s.status='confirmed' AND s.invoice_date<=p_as_of
+     CROSS JOIN LATERAL (SELECT CASE WHEN s.id=b.id THEN 1 ELSE -1 END AS n) g
+     JOIN public.supplier_invoice_lines l ON l.company_id=p_company AND l.supplier_invoice_id=s.id AND l.vat_rate_bp>0
+     JOIN public.ledger_source_line_postings v ON v.company_id=p_company AND v.source_type='supplier_invoice' AND v.source_id=b.id
+      AND v.source_line_id=CASE WHEN s.id=b.id THEN l.id ELSE app._ledger_vat_credit_original(b.id,l.id) END
+      AND (v.vat_account_id IS NOT NULL OR coalesce(l.vat_centimes,0)=0)
+     JOIN public.ledger_accounts z ON (z.company_id,z.id)=(p_company,v.account_id)
+    GROUP BY 1,2,3
+ ), own AS MATERIALIZED (
+   -- One value, read once: bill, rate, class and VAT give the base.
+   SELECT jsonb_object_agg(concat_ws(' ',doc,rate,assets,vat),base) AS bases FROM small
+ ), paid AS (
+   -- The bills settled$n$),
+    (true, 'app._ledger_vat_ded_state(uuid,date,timestamptz,uuid[])', 1,
+     $o$       SELECT (r.basis->3->>(k.n::int-1))::bigint AS base,$o$,
+     $n$       SELECT coalesce(((SELECT o.bases FROM own o)->>concat_ws(' ',r.r_doc,r.r_rate,r.r_assets,r.basis->4->>(k.n::int-1)))::bigint,
+                (r.basis->3->>(k.n::int-1))::bigint) AS base,$n$),
+    (true, 'app._ledger_vat_ded_state(uuid,date,timestamptz,uuid[])', 1,
+     $o$       SELECT (c.bill_basis->3->>(k.n::int-1))::bigint AS base,$o$,
+     $n$       SELECT coalesce(((SELECT o.bases FROM own o)->>concat_ws(' ',c.r_doc,c.r_rate,c.r_assets,c.bill_basis->4->>(k.n::int-1)))::bigint,
+                (c.bill_basis->3->>(k.n::int-1))::bigint) AS base,$n$),
     -- 3
     (false, 'app.bank_undo_once(uuid,uuid)', 1,
      $o$  bl public.issued_instrument_bank_links;
@@ -99,6 +167,7 @@ BEGIN$n$),
                 WHERE x.company_id=c AND x.line_id=m.line_id AND x.action='clear' AND x.undone_at IS NULL
                   AND (x.id=m.id OR x.deposit_id=m.deposit_id) ORDER BY x.payment_id LOOP
       p := app._payment_for(one.payment_id);
+      IF p.status='bounced' THEN RAISE EXCEPTION 'instrument_bounced'; END IF;
       IF p.status<>'cleared' THEN RAISE EXCEPTION 'invalid_transition'; END IF;
       IF app._refunded_live(c,NULL,p.id)>0 THEN RAISE EXCEPTION 'refund_linked'; END IF;
       SELECT hh.status INTO STRICT v_back FROM public.payment_status_history hh
@@ -111,8 +180,8 @@ BEGIN$n$),
        WHERE company_id=c AND bank_match_id=one.id AND unlinked_at IS NULL;
       -- The history and the books say it on the day of the clearing; the payment then has its own day again.
       UPDATE public.payments SET status=v_back, status_changed_on=p.status_changed_on WHERE company_id=c AND id=p.id;
-      UPDATE public.payments SET status_changed_on=(SELECT min(hh.on_day) FROM public.payment_status_history hh
-          WHERE hh.company_id=c AND hh.payment_id=p.id AND hh.status=v_back) WHERE company_id=c AND id=p.id;
+      UPDATE public.payments SET status_changed_on=(SELECT hh.on_day FROM app._payment_status_live hh
+          WHERE hh.company_id=c AND hh.payment_id=p.id ORDER BY hh.seq DESC LIMIT 1) WHERE company_id=c AND id=p.id;
     END LOOP;
     UPDATE public.bank_statements s SET status='balanced' FROM public.bank_statement_lines l
       WHERE l.company_id=c AND l.id=m.line_id AND s.company_id=c AND s.id=l.statement_id AND s.status='reconciled';
@@ -137,6 +206,51 @@ $o$,
                                               'Annulation rapprochement bancaire', false);
             RETURN NULL;
           END IF;
+$n$),
+    -- the same day given back when the paper is undone from its own page
+    (false, 'app.issued_unlink_bank_line_once(uuid,uuid,text)', 1,
+     $o$               status_changed_on = v_link.effective_debit_date
+         WHERE company_id = c AND id = p.id;
+$o$,
+     $n$               status_changed_on = v_link.effective_debit_date
+         WHERE company_id = c AND id = p.id;
+        UPDATE public.payments   -- 1621
+           SET status_changed_on = (SELECT h.on_day FROM app._payment_status_live h
+                                     WHERE h.company_id = c AND h.payment_id = p.id ORDER BY h.seq DESC LIMIT 1)
+         WHERE company_id = c AND id = p.id;
+$n$),
+    -- where a payment was on a day
+    (false, 'app._aging(text,date)', 1, 'public.payment_status_history x', 'app._payment_status_live x'),
+    (false, 'app._collection_on_account(uuid,uuid[],date)', 1, 'public.payment_status_history x', 'app._payment_status_live x'),
+    (false, 'app._document_open_rows_for(uuid,text,uuid,uuid[],date)', 1, 'public.payment_status_history x', 'app._payment_status_live x'),
+    (false, 'app._payment_loi_69_21_date(uuid,uuid,date)', 1, 'public.payment_status_history y', 'app._payment_status_live y'),
+    (false, 'app._ledger_carry_in(uuid,date)', 1, 'public.payment_status_history hh', 'app._payment_status_live hh'),
+    (false, 'app._ledger_checks_purchases(date)', 1, 'public.payment_status_history h', 'app._payment_status_live h'),
+    (false, 'app._ledger_checks_sales(date)', 1, 'public.payment_status_history h', 'app._payment_status_live h'),
+    (false, 'app._ledger_checks_treasury(date)', 1, 'public.payment_status_history hh', 'app._payment_status_live hh'),
+    (false, 'app.ledger_checks_by_partner(text,date)', 2, 'public.payment_status_history hh', 'app._payment_status_live hh'),
+    (false, 'app._ledger_post_advances_month(uuid,uuid,uuid)', 1, 'public.payment_status_history h', 'app._payment_status_live h'),
+    -- books paused or switched on later: a step undone has nothing to post; when only its clearing is in the books, the way
+    -- back is posted before the step that follows it, whatever their days
+    (false, 'app._ledger_pending_events(uuid)', 1,
+     $o$        SELECT 'payment', h.payment_id, 'status:' || h.seq::text, h.on_day, 0, h.changed_at, h.seq
+          FROM public.payment_status_history h WHERE h.company_id = p_company
+$o$,
+     $n$        SELECT 'payment', h.payment_id, 'status:' || h.seq::text, h.on_day, 0, h.changed_at, h.seq
+          FROM app._payment_status_live h WHERE h.company_id = p_company
+        UNION ALL
+        SELECT 'payment', h.payment_id, 'status:' || h.seq::text,   -- 1621
+               least(h.on_day, (SELECT min(n.on_day) FROM app._payment_status_live n
+                                 WHERE n.company_id = h.company_id AND n.payment_id = h.payment_id AND n.seq > h.seq)), 0, h.changed_at, h.seq
+          FROM public.payment_status_history h
+         WHERE h.company_id = p_company AND h.status IN ('recorded', 'deposited')
+           AND EXISTS (SELECT 1 FROM public.ledger_source_events ev
+                        WHERE ev.company_id = h.company_id AND ev.source_type = 'payment' AND ev.source_id = h.payment_id AND ev.entry_id IS NOT NULL
+                          AND ev.source_event = 'status:' || (SELECT b.seq FROM public.payment_status_history b
+                                WHERE b.company_id = h.company_id AND b.payment_id = h.payment_id AND b.seq < h.seq AND b.status = 'cleared'
+                                  AND NOT EXISTS (SELECT 1 FROM public.payment_status_history z WHERE z.company_id = b.company_id
+                                                   AND z.payment_id = b.payment_id AND z.seq > b.seq AND z.seq < h.seq)
+                                ORDER BY b.seq DESC LIMIT 1)::text)
 $n$),
     -- 4
     (false, 'app.bank_line_choices(uuid)', 1,

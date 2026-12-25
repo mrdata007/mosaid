@@ -718,6 +718,11 @@ describe('form: actions that need a saved record', () => {
     expect(closed).toBeDisabled();
     expect(closed).toHaveAccessibleDescription(why);
     expect(screen.getByText(why)).toBeVisible();
+    // the keyboard and a screen reader meet the reason first, then only what can be used
+    expect(screen.getByText(why)).toHaveFocus();
+    const open = screen.getAllByRole('menuitem').filter((x) => !x.matches(':disabled, [aria-disabled="true"]'));
+    await user.keyboard('{ArrowDown}');
+    expect(open.length ? open[0] : screen.getByText(why)).toHaveFocus();
   });
 });
 

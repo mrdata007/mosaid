@@ -61,6 +61,36 @@ describe('customer withholding after a credit note', () => {
     await expectLedgerClean(t, w.c.as('owner'));
   });
 
+  it('only the rates in force before and after a credit note, to the centime of the rounding', async () => {
+    const { w, id } = await credited();
+    const taken: number[] = [];
+    // 12,5 % of the instalment today, the same share of the 12 000 DH of before (15,625 %), and nothing beside them
+    for (const ras of [12_499, 12_500, 12_501, 15_624, 15_625, 15_626, 42_500, 42_501]) {
+      const payment = await w.pay(id, 100_001 - ras, day(9, 10), { direction: 'in', fiscal: { gross_centimes: 100_001, certificate_ref: `T-${ras}` } }).catch((e: Error) => {
+        expect(e.message).toContain('net_settlement_mismatch');
+      });
+      if (!payment) continue;
+      taken.push(ras);
+      await w.owner("SELECT app.set_payment_status_once($1,$2,'in','cancelled',$3::date)", [randomUUID(), payment, day(9, 10)]);
+    }
+    expect(taken).toEqual([12_500, 15_625]);
+  });
+
+  it('two credit notes: the rate of before the first, of between them and of today', async () => {
+    const w = await world(t);
+    await w.owner("SELECT app.set_cgi_party('customer',$1,'PUBLIC_ENTITY',true,NULL,NULL)", [w.c.p.customer]);
+    const id = await w.invoice([line(1_200_000, 2000), line(1_100_000, 1000)], day(8, 2), 'LISTED_SERVICE');
+    let n = 0;
+    const pay = (gross: number, ras: number) => w.pay(id, gross - ras, day(9, 10), { direction: 'in', fiscal: { gross_centimes: gross, certificate_ref: `D-${++n}` } });
+    await w.invoiceCredit(id, 2000, 0.5, day(8, 5)); // 17 000 left, 2 000 of VAT
+    await w.invoiceCredit(id, 2000, 0.25, day(8, 6)); // 14 000 left, 1 500 of VAT
+    const part = (vat: number, of: number) => Math.round((100_000 * vat * 0.75) / of);
+    const rates = [part(300_000, 2_300_000), part(200_000, 1_700_000), part(300_000, 1_400_000), part(200_000, 1_400_000), part(150_000, 1_400_000)];
+    for (const ras of rates) for (const off of [-1, 1]) await expect(pay(100_000, ras + off), String(ras + off)).rejects.toThrow('net_settlement_mismatch');
+    for (const ras of rates) await pay(100_000, ras);
+    await expectLedgerClean(t, w.c.as('owner'));
+  });
+
   it('without a credit note nothing changes: the exact amount only', async () => {
     const w = await world(t);
     await w.owner("SELECT app.set_cgi_party('customer',$1,'PUBLIC_ENTITY',true,NULL,NULL)", [w.c.p.customer]);
@@ -85,6 +115,37 @@ it('a settled bill leaves nothing on 34552 when its last payment is a few centim
   expect(back[1000]).toEqual([lines[0]!.vat + lines[2]!.vat, 0]);
   const below = await w.admin('SELECT 1 FROM app._ledger_vat_ded_state($1,$2::date) WHERE r_doc=$3 AND (r_vat<0 OR r_base<0)', [w.company, day(12, 31), id]);
   expect(below).toEqual([]);
+  await w.declare(8);
+  expect(await w.recoverable()).toBe(0);
+  await expectLedgerClean(t, w.c.as('owner'));
+});
+
+it('the base of a rate counts its lines too small to have VAT, whatever the number of payments', async () => {
+  const w = await world(t);
+  const bases = async (id: string) => Object.fromEntries((await w.admin<{ rate: number; base: number }>(
+    'SELECT r_rate AS rate,sum(r_base)::int AS base FROM app._ledger_vat_ded_state($1,$2::date) WHERE r_doc=$3 GROUP BY 1', [w.company, day(12, 31), id])).map((r) => [r.rate, r.base]));
+  const net = (lines: ReturnType<typeof line>[], rate: number) => lines.filter((l) => l.rate === rate).reduce((x, l) => x + l.gross - l.vat, 0);
+  const cases: [ReturnType<typeof line>[], number[]][] = [
+    [[line(40, 1000), line(2, 1000), line(74_013, 2000)], [56_609, 1_792, 3_110, 8_441]],
+    [[line(296_703, 2000), line(57_791, 1000), line(2, 1000)], [217, 8, 172]],
+    [[line(129_054, 1000), line(145_962, 2000), line(287_515, 1000), line(3, 1000)], [4, 3]],
+    [[line(58_455, 1000), line(36, 2000), line(5, 1000), line(23, 2000)], [27_394, 71, 12_262, 1_686]],
+    [[line(58_455, 1000), line(5, 1000)], []],
+  ];
+  for (const [lines, first] of cases) {
+    const id = await w.bill(lines, day(8, 1));
+    for (const [i, x] of first.entries()) await w.pay(id, x, day(8, 20 - 3 * i));
+    await w.pay(id, await w.openOf(id), day(8, 12));
+    const got = await bases(id);
+    for (const rate of new Set(lines.map((l) => l.rate))) expect(got[rate], JSON.stringify(lines)).toBe(net(lines, rate));
+  }
+  // a credit note with a line too small to have VAT
+  const lines = [line(58_455, 1000)];
+  const id = await w.bill(lines, day(8, 1));
+  await w.pay(id, 20_000, day(8, 4));
+  await w.bill([line(1_100, 1000), line(5, 1000)], day(8, 6), id);
+  await w.pay(id, await w.openOf(id), day(8, 12));
+  expect((await bases(id))[1000]).toBe(net(lines, 1000) - 1_005);
   await w.declare(8);
   expect(await w.recoverable()).toBe(0);
   await expectLedgerClean(t, w.c.as('owner'));
@@ -170,7 +231,7 @@ describe('bank matches', () => {
     await b.confirm(l1!, one, 10_000, 'clear');
     await b.confirm(l2!, two, 20_000, 'clear');
     await sql(b.w.c, "SELECT app.set_payment_status($1,'bounced',$2)", [two, day(9, 20)]);
-    await expect(b.undo(l2!)).rejects.toThrow('invalid_transition');
+    await expect(b.undo(l2!)).rejects.toThrow('instrument_bounced');
     await b.w.declare(8);
     await b.w.declare(9);
     await expect(b.undo(l1!)).rejects.toThrow('document_linked');

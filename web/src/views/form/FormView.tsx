@@ -546,8 +546,9 @@ function FormScreen({ def, rec, isNew, source, ctx, onHold }: { def: AnyForm; re
                   <Dropdown label={t('actions')} button={taskMenu || overflow.length > 0 ? <><MoreIcon />{t('actions')}</> : <GearIcon />} buttonClassName={taskMenu || overflow.length > 0 ? 'o-btn o-btn--secondary' : 'o-cp__gear'} menuClassName="o-menu">
                     {(close) => <>
                       {dirty && menuActions.some((x) => x.requiresClean) && (
-                        // Said in the menu itself: a phone shows no title on a disabled entry
-                        <p id={cleanFirstId} className="o-menu__note" role="none">{t('actionsMenu.saveBeforeAction')}</p>
+                        // Said in the menu itself: a phone shows no title on a disabled entry. First in line for the keyboard and
+                        // screen readers too, which never stop on the disabled entries it speaks of.
+                        <div id={cleanFirstId} className="o-menu__note" role="menuitem" aria-disabled="true" tabIndex={-1} data-menu-focus="">{t('actionsMenu.saveBeforeAction')}</div>
                       )}
                       {menuActions.map((x) => (
                         <button
