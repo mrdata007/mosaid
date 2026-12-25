@@ -353,7 +353,7 @@ New strings: add the key to **both** `web/src/i18n/fr/<ns>.json` and `web/src/i1
 |---|---|---|
 | Text contrast | 4.5:1 or better, all text pairs (lowest: placeholder 4.79, muted on paper 5.93, green text on white 5.39) | `tokens.css` comments; `design/DESIGN-SYSTEM.md` 6 |
 | Graphics contrast | 3:1 for status shapes and control borders | `--mo-line-strong` 3.53:1; `--mo-warn` 3.88:1 |
-| Not colour alone | status = colour + shape; current tab = underline + weight; selected = tick; error = icon + text | `Shape.tsx` |
+| Not colour alone | status = colour + shape; current tab = underline + weight; selected = tick; error = icon + text; a link among words or in a table cell is underlined (`styles/base.css`) | `Shape.tsx` |
 | Dark mode | the dark pairs keep 4.5:1; check any new colour in both themes | `customer.css:125-143` |
 | Focus | always visible. `:focus-visible` sets `box-shadow: var(--o-focus)` and removes the outline. 2 px gap + 2 px indigo (customer skin: 2 + 5 px, accent colour). Landing: 3 px indigo outline, 2 px offset | `base.css:40-43`, `customer.css:104`, `landing/styles.css:56` |
 | Never `outline: none` without a replacement ring | | |

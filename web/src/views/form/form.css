@@ -1413,3 +1413,46 @@ a.o-smart {
     flex: 1 1 calc(2 * var(--mo-s-10));
   }
 }
+
+/* UI audit rule 21: no control under 24 x 24 px. The save / discard icons grow their box; a radio keeps its drawn size
+   inside a 24 px box (the negative margin leaves the layout as it was). */
+.o-form-view .o-form-dirty__btn {
+  min-inline-size: var(--mo-s-7);
+  min-block-size: var(--mo-s-7);
+}
+
+[data-customer] .o-radio input {
+  display: inline-grid;
+  place-content: center;
+  inline-size: var(--mo-s-7);
+  block-size: var(--mo-s-7);
+  margin: calc((var(--o-radio) - var(--mo-s-7)) / 2);
+  border-radius: 50%;
+  background: none;
+  appearance: none;
+  cursor: pointer;
+
+  &::before {
+    content: "";
+    box-sizing: border-box;
+    inline-size: var(--o-radio);
+    block-size: var(--o-radio);
+    border: var(--o-hairline) solid var(--design-edge);
+    border-radius: 50%;
+    background: var(--o-color-surface);
+  }
+
+  &:checked::before { border: var(--mo-s-2) solid var(--o-color-action); }
+  &:disabled { cursor: default; opacity: 0.6; }
+}
+
+/* a text button ("Changer", "Ajouter une ligne") is 21 px high as words alone */
+:is(.o-form-view, .o-dialog) button.o-link {
+  min-block-size: var(--mo-s-7);
+  min-inline-size: var(--mo-s-7);
+}
+
+/* a project's customer: half of a half-column cut the company's name at 1280 px (UI audit rule 4) */
+[data-customer] .o-form-view[data-form="projet.project.form"] .o-field[data-field="customer"] {
+  grid-column: 1 / -1;
+}
