@@ -84,6 +84,17 @@ const withItem = (e: FixtureEntry): FixtureEntry => (e.op.name !== 'bills.get' ?
 
 describe('confirming', () => {
   const quote = DRAFTS[0]!;
+  it('Enregistrer, then « Annuler les modifications » before the screen is drawn again: the save is refused and the typed text stays', async () => {
+    const { user, inputs, colleagueSaves } = open(quote);
+    await type(quote, user);
+    colleagueSaves();
+    const [save, discard] = ['Enregistrer', 'Annuler les modifications'].map((name) => screen.getByRole('button', { name }));
+    await act(async () => { save!.click(); discard!.click(); });
+    expect(await screen.findByText(CHANGED)).toBeInTheDocument();
+    expect(inputs('quotes.update')).toHaveLength(1);
+    expect(await field(quote)).toHaveValue('7');
+  }, 60_000);
+
   it('what was typed, saved and confirmed in one click carries the revision its own save left', async () => {
     const { user, inputs } = open(quote, 'quotes.confirm');
     await type(quote, user);

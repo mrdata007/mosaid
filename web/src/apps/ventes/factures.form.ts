@@ -47,7 +47,7 @@ import { CreditNoteDialog, creditNotePath } from './factures.avoir';
 import { NotLiveDetail, PostConfirmDetail, NotLiveWhy } from './factures.post-confirm';
 import { ublAction } from './factures.ubl';
 import { HistoricInvoiceExemptionDialog, InvoiceExemptionDialog, LegacyVatReviewNotice } from './factures.exemption';
-import { datesInvalid, descriptionAfterItemChange, editableInvoice, linesInput, priceDotAmbiguous, textChanged, typedLinesOf, updateInput, type TypedLine } from './factures.draft';
+import { datesInvalid, descriptionAfterItemChange, editableInvoice, editedTotals, linesInput, priceDotAmbiguous, textChanged, typedLinesOf, updateInput, type TypedLine } from './factures.draft';
 import { InvoiceReleaseDialog, todayIso } from '../comptabilite/money';
 import { InvoiceNextStep, InvoicePaymentWithNext, markDone } from './next-step';
 import { CreditSendDialog, InvoiceSendDialog } from './sales-mail-dialog';
@@ -314,13 +314,19 @@ export const requestCheckAction: FormAction<Invoice> = a('requestCheck', {
 /** Official invoicing not active: Confirmer would only be refused (not_live), so it is disabled and says what to do. */
 const notLiveBlock: FormAction<Invoice>['blocked'] = { when: (_r, ctx) => ctx.company?.invoicingLive === false, Why: NotLiveWhy };
 
+/** The confirmation sheet with the totals of the lines on screen, saved or not. */
+function InvoicePostConfirm({ rec, dirty, draft }: { rec: Invoice; dirty: boolean; draft?: unknown }) {
+  const lines = dirty && draft ? (draft as InvoiceDraft).lines.map(typedOf) : null;
+  return createElement(PostConfirmDetail, { rec, dirty, totals: lines && editedTotals(rec, typedLinesOf(rec, TYPED), lines) });
+}
+
 /** Confirmer: numbers and posts the draft (PIN). FW1 (MOS-UX-004): one confirmation sheet first (number, totals, consequence). */
 export const postAction: FormAction<Invoice> = a('post', {
   primary: true,
   blocked: notLiveBlock,
   needs: ['sales.post'],
   doneKey: k('posted'),
-  confirm: { titleKey: 'ventes:postConfirm.title', bodyKey: 'ventes:postConfirm.body', confirmKey: 'ventes:postConfirm.confirm', backKey: k('back'), values: (r) => ({ customer: r.customerName }), detail: PostConfirmDetail },
+  confirm: { titleKey: 'ventes:postConfirm.title', bodyKey: 'ventes:postConfirm.body', confirmKey: 'ventes:postConfirm.confirm', backKey: k('back'), values: (r) => ({ customer: r.customerName }), detail: InvoicePostConfirm },
   // posted by someone else meanwhile: show it as it now is
   reloadOnDecided: true,
   errorDialogs: {

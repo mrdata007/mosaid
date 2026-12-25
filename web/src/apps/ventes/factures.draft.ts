@@ -376,6 +376,20 @@ export function typedLinesOf(rec: Invoice, fmt: { qty: (decimal: string) => stri
 }
 
 /**
+ * HT / TVA / TTC of the draft on screen before it is saved: the saved figures, moved by what the typed lines change
+ * (the database's rounding, previewNewInvoiceTotals), so deposits deducted stay deducted. null = a line cannot be read.
+ */
+export function editedTotals(rec: Invoice, before: readonly TypedLine[], now: readonly TypedLine[]): Pick<Invoice, 'htCentimes' | 'vatCentimes' | 'ttcCentimes'> | null {
+  const [was, is] = [before, now].map((lines) => previewNewInvoiceTotals(lines, rec.pricesIncludeVat));
+  if (was!.incomplete || is!.incomplete) return null;
+  return {
+    htCentimes: rec.htCentimes + is!.htCentimes - was!.htCentimes,
+    vatCentimes: rec.vatCentimes + is!.vatCentimes - was!.vatCentimes,
+    ttcCentimes: rec.ttcCentimes + is!.ttcCentimes - was!.ttcCentimes,
+  };
+}
+
+/**
  * The invoices.update request: a header key only when it changed, the lines only when one of them changed (then
  * every line, which replaces them all). `before` = the lines as invoices.get gave them (typedLinesOf).
  */

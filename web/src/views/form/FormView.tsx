@@ -248,6 +248,8 @@ function FormScreen({ def, rec, isNew, source, ctx, onHold }: { def: AnyForm; re
   }
 
   function discard() {
+    // pressed with a save on its way, before the buttons are drawn off: the save may fail, and what was typed is needed then
+    if (actionBusyRef.current) return;
     // the save given up got no answer: it may be written, so the record is read again
     if (dirtyRef.current && openedRef.current && saveUnanswered(openedRef.current)) void refreshAfterWrite(queryClient, 'document');
     dirtyRef.current = false;
@@ -857,7 +859,7 @@ function FormScreen({ def, rec, isNew, source, ctx, onHold }: { def: AnyForm; re
           <p>{ask(asking.confirm!.bodyKey)}</p>
           {(() => {
             const Detail = asking.confirm!.detail;
-            return Detail && rec !== null ? <Detail rec={rec} dirty={dirty} /> : null;
+            return Detail && rec !== null ? <Detail rec={rec} dirty={dirty} draft={draft} /> : null;
           })()}
         </Dialog>
       )}
@@ -881,6 +883,7 @@ function FormScreen({ def, rec, isNew, source, ctx, onHold }: { def: AnyForm; re
               destructive: true,
               disabled: busy,
               onClick: () => {
+                if (actionBusyRef.current) return;
                 dirtyRef.current = false;
                 setDraft(null);
                 answerLeave('proceed');
