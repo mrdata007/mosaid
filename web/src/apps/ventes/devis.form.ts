@@ -3,7 +3,7 @@
 // edited show no amount until saved.
 import { expectedOf, found, saveDraft } from '../../api/draft-revision';
 import { CustomerAddress, useCustomerBlock } from './customer-address';
-import { createElement, Fragment, useMemo, type ComponentType } from 'react';
+import { createElement, Fragment, useMemo, useState, type ComponentType } from 'react';
 import { QuoteCreditAlert, QuoteLatePayerNotice } from './wholesale/CreditAlert';
 import { QuoteInvoiceNeeds } from './customer-needs';
 import { ordersGet,
@@ -401,7 +401,10 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
   smartButtons: quoteSmartButtons,
   useRecord(id) {
     const q = useOp(quotesGet, { quoteId: id ?? '00000000-0000-4000-8000-000000000000', withRevision: true }, { enabled: id !== null });
-    const orderId = q.data?.status === 'accepted' ? q.data.orderId : null;
+    // Confirmed on this screen: its order is new, nothing is invoiced yet, so it is not read (one call saved).
+    const [seenOpen, setSeenOpen] = useState<string | null>(null);
+    if (q.data && q.data.status !== 'accepted' && seenOpen !== q.data.id) setSeenOpen(q.data.id);
+    const orderId = q.data?.status === 'accepted' && seenOpen !== q.data.id ? q.data.orderId : null;
     const order = useOp(ordersGet, { orderId: orderId ?? '00000000-0000-4000-8000-000000000000' }, { enabled: !!orderId });
     const invoiced = order.data?.invoiceStatus === 'fully_invoiced';
     const data = useMemo(() => (q.data && invoiced ? { ...q.data, orderInvoiced: true } : q.data), [q.data, invoiced]);

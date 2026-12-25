@@ -168,7 +168,7 @@ function Items<D,L>({ heading, def, draft, editable, change, ctx, error }: Lines
     })}
     {error && <p role="alert" className="o-field__error">{t(('form.' + error) as 'form.noLines')}</p>}
     {editable && !fixed && !def.noAdd && <button className="o-desk-add" type="button" onClick={add}><Icon name="plus" />{t('bureau.add')}</button>}
-    {editable && Extra && <Extra draft={draft} editable={editable} onChange={change} />}
+    {Extra && <Extra draft={draft} editable={editable} onChange={change} />}
   </section>;
 }
 
@@ -236,7 +236,7 @@ function Lines<R,D,L>({ p }: { p: Props<R,D,L> }) {
 
 function Totals<R,D,L>({ p }: { p: Props<R,D,L> }) {
   const { t } = useTranslation('views');
-  return p.totals.length > 0 ? <RecordTotals rows={p.totals.map(row => row.big ? { ...row, name: t('bureau.ttcCentimes') } : row)} card /> : null;
+  return p.totals.length > 0 ? <RecordTotals rows={p.totals.map(row => row.big && row.labelKey?.endsWith('.ttc') ? { ...row, name: t('bureau.ttcCentimes') } : row)} card /> : null;
 }
 
 /** The reading page inside the app. The form screen around it keeps the status bar, its buttons and the messages. */

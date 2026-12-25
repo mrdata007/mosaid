@@ -8,6 +8,8 @@ import '../../i18n/ns/views';
 import '../../i18n/ns/inventaire';
 // the built-in role names (roleNames) of Limites de remise / Portées des commerciaux are Paramètres'
 import '../../i18n/ns/parametres';
+import '../../i18n/ns/contacts';
+import '../../i18n/ns/achats';
 import type { AppScreens } from '../registry';
 import { DEVIS_ACTIVITY, DEVIS_CALENDAR, DEVIS_GRAPH, DEVIS_PIVOT } from './devis.analysis';
 import { DEVIS_FORM } from './devis.form';

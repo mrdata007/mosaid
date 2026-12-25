@@ -517,12 +517,12 @@ function FormScreen({ def, rec, isNew, source, ctx, onHold }: { def: AnyForm; re
     </div>
   );
   const titleLabel = def.titleLabelKey ? label(typeof def.titleLabelKey === 'function' ? def.titleLabelKey(rec) : def.titleLabelKey) : null;
-  const reading = readDocument && rec && def.document && pagerIds ? (
+  const reading = readDocument && rec && def.document ? (
     <RecordDesk
       framed={!phone}
       corner={corner} chip={chip} heading={titleLabel}
       def={def} rec={rec} draft={current} ctx={ctx} title={savedDraft ? breadcrumb : title}
-      ids={pagerIds} index={index} go={go} parent={def.document.listLabelKey ? label(def.document.listLabelKey) : parent?.label ?? ''} busy={busy}
+      ids={pagerIds ?? [def.recordId(rec)]} index={pagerIds ? index : 0} go={go} parent={def.document.listLabelKey ? label(def.document.listLabelKey) : parent?.label ?? ''} busy={busy}
       listPath={(location.state as { from?: string } | null)?.from ?? listPath}
       totals={totals.map(row => {
         const short = def.document?.totalLabels?.[row.labelKey];

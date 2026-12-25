@@ -12,7 +12,7 @@ import { i18n } from '../../i18n';
 import { formatMoney } from '../../i18n/format';
 import type { FormAction, FormDef, SmartButton } from '../../views/form/types';
 import { BILL_PATH, CUSTOMER_PATH, listWith, NEEDS, recordPath, SUPPLIER_PATH } from '../ventes/links';
-import { invoiceColumns } from '../ventes/invoice-columns';
+import { paymentBadge, invoiceColumns } from '../ventes/invoice-columns';
 import { FACTURES_LIST as SHARED_INVOICES } from '../ventes/factures.list';
 import { showStubs } from '../../views/replica';
 import { codeGroups } from '../../views/list/group-label';

@@ -169,6 +169,19 @@ describe('an invoice with a posted credit note', () => {
     expect(creditButton(1)).toHaveAttribute('href', `/a/comptabilite/avoirs/${AV1}`);
   }, 60_000);
 
+  it('the reading page, opened by its address: the same money lines as the full form, the deposits and the buttons', async () => {
+    open(INVOICE_PATH, [everything({ openCentimes: 0, creditCentimes: 35_000, payments: [payment(1, '2026-12-17', 700_000, { withheldCentimes: 25_000 })], refunds: [{ refundId: '00000000-0000-4000-8005-00000000f910', number: '2026/0001', refundedOn: '2026-12-20', amountCentimes: 10_000 }] })]);
+    await waitFor(() => expect(document.querySelector('.o-desk[data-framed] .o-bureau-totals')).not.toBeNull(), { timeout: 15_000 });
+    const reading = totalsOnScreen();
+    // "Net à payer" keeps its name (it is not the Total TTC)
+    expect(reading.map(([label]) => label)).toContain('Net à payer :');
+    expect(screen.getByTestId('deposit-deductions')).toBeInTheDocument();
+    expect(creditButton(1)).toHaveAttribute('href', `/a/comptabilite/avoirs/${AV1}`);
+    await fullForm();
+    await waitFor(() => expect(document.querySelector('.o-desk')).toBeNull());
+    expect(totalsOnScreen()).toEqual(reading);
+  }, 60_000);
+
   it('deposit, two credit notes, a payment and VAT withheld together: every line is there and they add up to Montant dû', async () => {
     const { user } = open(INVOICE_PATH, [everything()]);
     await fullForm(user);

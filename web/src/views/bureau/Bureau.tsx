@@ -64,7 +64,7 @@ export function ListSummary({ count, totals, allowed, only }: {
 /** `pending`: no amount yet, a line must be fixed first (« à corriger », muted): the totals area keeps its place. */
 /** `keep`: a document number inside `name` drawn whole (never cut at its hyphens); `deduction`: a deposit taken off. */
 /** `wide`: a line taken off after the total (a credit note, its payment): on a phone the row takes the whole width. */
-export type AmountRow = { name: string; centimes: number; big?: boolean; due?: boolean; pending?: boolean; keep?: string; deduction?: boolean; wide?: boolean };
+export type AmountRow = { labelKey?: string; name: string; centimes: number; big?: boolean; due?: boolean; pending?: boolean; keep?: string; deduction?: boolean; wide?: boolean };
 
 /** The label, its `keep` part in an unbreakable span (the words around it still wrap; the language's word order kept). */
 function RowName({ name, keep }: { name: string; keep?: string }) {

@@ -102,7 +102,8 @@ it('renders Arabic actions, isolated Western digits and a terminal expiry', asyn
   await setLanguage('ar', document, '');
   const { onResolved } = show({ [approve]: { status: 409, body: { code: 'deadline_passed' } } });
   const button = await screen.findByRole('button', { name: 'الموافقة' });
-  expect(screen.getByText('1 234,56 DH')).toHaveAttribute('dir', 'ltr');
+  // right-to-left: the amount is isolated, so it is not drawn "DH 1 234,56"
+  expect(screen.getByText('\u20661 234,56 DH\u2069')).toHaveAttribute('dir', 'ltr');
   fireEvent.click(button);
   expect(await screen.findByText('انتهت صلاحية هذا الاقتراح.')).toBeInTheDocument();
   expect(onResolved).toHaveBeenCalledExactlyOnceWith('expired');

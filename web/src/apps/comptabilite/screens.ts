@@ -4,6 +4,8 @@
 import '../../i18n/ns/compta';
 import '../../i18n/ns/inventaire';
 import '../../i18n/ns/ventes';
+import '../../i18n/ns/contacts';
+import '../../i18n/ns/achats';
 import '../../i18n/ns/views';
 import { lazy } from 'react';
 import { reports } from './ledger/model';
