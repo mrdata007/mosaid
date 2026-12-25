@@ -105,7 +105,8 @@ describe('Order form (V-03 order states)', () => {
   });
 
   it('fully invoiced: Livraison 1 and Factures 1 (V5: opens the invoice)', async () => {
-    renderAt(`/a/ventes/commandes/${FORM_ORDERS.invoiced}`);
+    renderAt(`/a/ventes/commandes/${FORM_ORDERS.invoiced}`);
+
     expect(await screen.findByRole('link', { name: /Factures\s*1/ })).toHaveAttribute('href', '/a/ventes/factures/00000000-0000-4000-8000-000000003960');
     expect(screen.getByRole('button', { name: /Livraison\s*1/ })).toBeInTheDocument();
     // the invoice status in words, the list's chip
@@ -180,7 +181,7 @@ describe('Order form (V-03 order states)', () => {
 
   it('an unknown order shows the empty state with the way back', async () => {
     renderAt('/a/ventes/commandes/00000000-0000-4000-8000-000000009999');
-    expect(await screen.findByRole('link', { name: 'Bons de commande' })).toBeInTheDocument();
+    expect(await screen.findByRole('link', { name: 'Retour à la liste' })).toHaveAttribute('href', '/a/ventes/commandes');
   });
 });
 

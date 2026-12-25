@@ -15,7 +15,7 @@ import { leaveTo } from '../../shell/trail-steps';
 import { Shape } from '../../mosaid/Shape';
 import { useSession } from '../../auth/session';
 import { Money } from '../../i18n/Money';
-import { Breadcrumbs, useAction } from '../../shell/ActionPage';
+import { useAction } from '../../shell/ActionPage';
 import { grants, linkAllowed } from '../../apps/permissions';
 import { i18n } from '../../i18n';
 import { badDateIn } from '../../lib/bad-date';
@@ -65,7 +65,7 @@ export function FormView({ def, recordId }: { def: AnyForm; recordId: string }) 
     return <div className="o-content"><Empty title={t('creation.restricted')} help={t('creation.ask')} /><Link to={`/a/${a.app.id}/${a.actionId}`}>{t('creation.back')}</Link></div>;
   }
   if (readId && q.isPending) return <Loading rows={6} />;
-  if (readId && q.error && !(held && q.data)) return <ErrorState error={q.error} onRetry={q.refetch} />;
+  if (readId && q.error && !(held && q.data)) return isMissing(q.error, readId) ? <NotFound /> : <ErrorState error={q.error} onRetry={q.refetch} />;
   if (readId && !q.data) return <NotFound />;
   if (sourceId && def.duplicateDialog) return <def.duplicateDialog rec={q.data} onClose={() => void navigate(-1)} />;
   if (isNew && def.createStub) return <NotFound />;
@@ -74,14 +74,23 @@ export function FormView({ def, recordId }: { def: AnyForm; recordId: string }) 
   return <FormScreen key={sourceId ? `copy-${sourceId}` : recordId} def={def} rec={isNew ? null : q.data} isNew={isNew} source={sourceId ? q.data : null} ctx={ctx} onHold={setHeld} />;
 }
 
-/** The record does not exist (or is another company's): the way back stays. */
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** The server has no such record, or the address holds no record's id (the read is then refused before it is sent): trying again cannot help. */
+const isMissing = (e: unknown, id: string) => e instanceof ApiFailure && (e.status === 404 || (e.code === 'invalid_input' && !UUID.test(id)));
+
+/** The record does not exist (or is another company's): said in words, with the one way back to the list. */
 function NotFound() {
   const a = useAction();
+  const location = useLocation();
+  const { t } = useTranslation('views');
+  const { t: tc } = useTranslation();
   return (
     <div className="o-form-view">
-      <ControlPanel start={<Breadcrumbs crumbs={a.crumbs} />} />
       <div className="o-content">
-        <Empty />
+        <div className="o-state o-state--empty">
+          <h1 className="o-state__title">{tc('errors.notFound')}</h1>
+          <Link className="o-btn o-btn--outline" to={(location.state as { from?: string } | null)?.from ?? `/a/${a.app.id}/${a.actionId}`}>{t('creation.back')}</Link>
+        </div>
       </div>
     </div>
   );

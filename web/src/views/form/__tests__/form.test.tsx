@@ -109,7 +109,15 @@ describe('form: read and states', () => {
 
   it('a quote that does not exist -> empty state', async () => {
     renderForm(path('00000000-0000-4000-8000-000000000999'));
-    expect(await screen.findByText('Aucun enregistrement trouvé')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Cet enregistrement n\'existe pas ou n\'est plus disponible.' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Retour à la liste' })).toHaveAttribute('href', '/a/ventes/devis');
+    expect(screen.queryByRole('button', { name: 'Réessayer' })).toBeNull();
+  });
+
+  it('an address that holds no record id -> the same words, not "try again"', async () => {
+    renderForm(path('abc'));
+    expect(await screen.findByRole('heading', { level: 1, name: /n'existe pas/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Réessayer' })).toBeNull();
   });
 });
 

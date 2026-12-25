@@ -10,6 +10,7 @@ import { CloseIcon, SlidersIcon } from '../icons';
 import { showStubs } from '../replica';
 import { LinesScan } from '../scan/LinesScan';
 import { Many2One } from './Many2One';
+import './lines-stack.css';
 import type { FormContext, LineColumn, LinesDef, Option } from './types';
 
 const noOptions = (): Option[] => [];
@@ -169,7 +170,7 @@ export function LinesEditor<D, L>({ def, draft, editable, onChange, error, ctx }
             <tr role="row">
               <th role="columnheader" />
               {columns.map((c) => (
-                <th key={c.id} role="columnheader" data-num={c.widget === 'amount' || c.widget === 'money' || c.widget === 'number' || undefined}>
+                <th key={c.id} role="columnheader" data-col={c.id} data-num={c.widget === 'amount' || c.widget === 'money' || c.widget === 'number' || undefined}>
                   <ColumnHeader col={c} draft={draft} />
                 </th>
               ))}

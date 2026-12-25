@@ -63,7 +63,7 @@
 .o-chatter__count {
   position: relative;
   inset-block-start: calc(-1 * var(--o-chatter-count-raise));
-  font-size: var(--o-counter-font);
+  font-size: var(--mo-text-xs);
   line-height: 1;
 }
 

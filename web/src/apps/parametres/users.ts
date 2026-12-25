@@ -49,12 +49,13 @@ export const USERS_LIST = defineLocalList({
   rowId: (p: Person) => p.userId,
   // P-11: Nom · Se connecter · Langue · Dernière authentification · Statut -> Mosaid: name, role, kind, phone, state
   columns: [
-    { id: 'name', labelKey: k('columns.name'), widget: 'text', value: (p: Person) => p.displayName, sort: 'name', width: 260 },
-    { id: 'role', labelKey: k('columns.role'), widget: 'text', value: (p: Person) => roleLabel(p.roleName), sort: 'role', grow: true },
-    { id: 'kind', labelKey: k('columns.kind'), widget: 'text', value: kindText, optional: 'show', width: 180 },
+    // the role has a width of its own: the one column left to share what the others did not take was 67 px, its words cut
+    { id: 'name', labelKey: k('columns.name'), widget: 'text', value: (p: Person) => p.displayName, sort: 'name', grow: true },
+    { id: 'role', labelKey: k('columns.role'), widget: 'text', value: (p: Person) => roleLabel(p.roleName), sort: 'role', width: 180 },
+    { id: 'kind', labelKey: k('columns.kind'), widget: 'text', value: kindText, optional: 'show', width: 130 },
     { id: 'phone', labelKey: k('columns.phone'), widget: 'text', value: (p: Person) => maskedPhone(p.phoneTail), optional: 'show', width: 150 },
     { id: 'state', labelKey: k('columns.state'), widget: 'badge', value: (p: Person) => personState(p), badge: (p: Person) => PERSON_STATE[personState(p)], width: 130 },
-    { id: 'access', labelKey: k('columns.access'), widget: 'badge', value: (p: Person) => accessState(p), badge: accessBadge, optional: 'show', width: 230 },
+    { id: 'access', labelKey: k('columns.access'), widget: 'badge', value: (p: Person) => accessState(p), badge: accessBadge, optional: 'show', width: 200 },
   ],
   page: (all, query) => peoplePage(all, query),
   search: {

@@ -66,6 +66,13 @@ a {
   text-decoration: none;
 }
 
+/* A link among words or in a table cell is not told by its colour alone (UI audit rule 21): underlined. A link with a
+   class of its own is a button or a tile and keeps that look. */
+:where(p, td) a:is(:not([class]), .o-link) {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
 /* Money and numbers: never mirrored, isolated from the text direction around them. */
 .mo-money {
   direction: ltr;

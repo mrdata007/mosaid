@@ -228,7 +228,7 @@ describe('Unités de mesure (V-28 on units.list)', () => {
 
   it('an unknown id is "not found"', async () => {
     renderAt('/a/ventes/categories-udm/00000000-0000-4000-8000-000000000999');
-    expect(await screen.findByText(i18n.t('states.empty'))).toBeInTheDocument();
+    expect(await screen.findByText(i18n.t('errors.notFound'))).toBeInTheDocument();
     expect(screen.queryByRole('textbox')).toBeNull();
   });
 });
