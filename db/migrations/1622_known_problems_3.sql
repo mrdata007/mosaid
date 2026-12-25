@@ -5,6 +5,7 @@
 -- 2. app._ledger_vat_ded_declared: a deduction already declared keeps the base it was declared with when only its rounding differs
 --    (same VAT, less than 1 DH, nothing else new on the bill): the next period does not take it up again.
 -- 3. app._document_open_rows_for, app._ledger_pending_events: app._payment_status_live written set-wise, same rows.
+--    The first keeps its speed whatever number of rows the planner expects (a function in SQL is planned without its values).
 -- 4. app._collection_on_account, app._aging, app._credit_rows: sums made once per document and payment, same amounts.
 -- 5. app.issued_unlink_bank_line_once: a paper that came back unpaid answers instrument_bounced, as app.bank_undo_once.
 -- 6. app.propose_material_usage: never the damaged store nor a site store, as app.add_material_usage (1617). Sent without a store,
@@ -105,17 +106,54 @@ BEGIN
     o_ded := app._ledger_vat_ded_period($n$),
     -- 3
     (false, 'app._document_open_rows_for(uuid,text,uuid,uuid[],date)', 1,
-     $o$        FROM app._payment_status_live x, co
+     $o$    st AS (
+      SELECT DISTINCT ON (x.payment_id) x.payment_id, x.status
+        FROM app._payment_status_live x, co
        WHERE x.company_id = co.id AND x.on_day <= p_as_of AND x.payment_id IN (SELECT al.payment_id FROM al)
+       ORDER BY x.payment_id, x.on_day DESC, x.seq DESC
+    ),
+    pays AS (
+      SELECT p.id, st.status
+        FROM public.payments p
+        CROSS JOIN co
+        JOIN st ON st.payment_id = p.id
+       WHERE p.company_id = co.id AND p.direction = p_direction AND p.paid_on <= p_as_of
+         AND st.status NOT IN ('bounced', 'cancelled')
+    ),
+    sums AS (
+      SELECT al.doc, sum(al.amount_centimes) AS paid,
+             coalesce(sum(al.net) FILTER (WHERE p.status IN ('recorded', 'deposited')), 0) AS pending
+        FROM al JOIN pays p ON p.id = al.payment_id
+       GROUP BY al.doc
+    ),
 $o$,
-     $n$        -- 1622: the rows of app._payment_status_live, each payment read once
+     $n$    -- 1622: the payments of these allocations taken as one list; their statuses that day (the rows of app._payment_status_live,
+    -- each history read once) and the payments themselves are looked up in lists built once, never joined row by row, so the
+    -- work follows the number of payments whatever number the planner expects.
+    ids AS MATERIALIZED (SELECT ARRAY(SELECT DISTINCT al.payment_id FROM al) AS list),
+    st AS MATERIALIZED (
+      SELECT DISTINCT ON (x.payment_id) x.payment_id, x.status
         FROM (SELECT y.payment_id, y.status, y.on_day, y.seq, lead(y.status) OVER k AS after, lag(y.status) OVER k AS before
                 FROM public.payment_status_history y, co
-               WHERE y.company_id = co.id AND y.payment_id IN (SELECT al.payment_id FROM al)
+               WHERE y.company_id = co.id AND y.payment_id = ANY ((SELECT ids.list FROM ids)::uuid[])
               WINDOW k AS (PARTITION BY y.payment_id ORDER BY y.seq)) x
        WHERE x.on_day <= p_as_of
          AND NOT (x.status = 'cleared' AND coalesce(x.after IN ('recorded', 'deposited'), false))
          AND NOT (x.status IN ('recorded', 'deposited') AND coalesce(x.before = 'cleared', false))
+       ORDER BY x.payment_id, x.on_day DESC, x.seq DESC
+    ),
+    sums AS (
+      SELECT z.doc, sum(z.amount_centimes) AS paid, coalesce(sum(z.net) FILTER (WHERE z.waiting), 0) AS pending
+        FROM (SELECT al.doc, al.amount_centimes, al.net,
+                     al.payment_id IN (SELECT st.payment_id FROM st WHERE st.status NOT IN ('bounced', 'cancelled'))
+                       AND al.payment_id IN (SELECT p.id FROM public.payments p, co
+                                              WHERE p.company_id = co.id AND p.direction = p_direction AND p.paid_on <= p_as_of
+                                                AND p.id = ANY ((SELECT ids.list FROM ids)::uuid[])) AS counts,
+                     al.payment_id IN (SELECT st.payment_id FROM st WHERE st.status IN ('recorded', 'deposited')) AS waiting
+                FROM al) z
+       WHERE z.counts
+       GROUP BY z.doc
+    ),
 $n$),
     (true, 'app._ledger_pending_events(uuid)', 1,
      $o$          FROM app._payment_status_live h WHERE h.company_id = p_company
