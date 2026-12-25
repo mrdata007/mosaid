@@ -215,7 +215,7 @@ html[data-customer] .o-lines__table th.o-list__opt {
 .o-list[data-phone-cards] > thead th .o-list__sort {
   border: var(--o-hairline) solid var(--design-rule, var(--o-color-border));
   border-radius: 999px;
-  font-size: 0.8125rem;
+  font-size: var(--mo-text-xs);
   font-weight: 400;
 }
 .o-list[data-phone-cards] > thead th[aria-sort]:not([aria-sort='none']) .o-list__sort {

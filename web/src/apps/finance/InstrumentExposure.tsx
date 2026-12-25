@@ -77,7 +77,6 @@ export function InstrumentExposure() {
     <section className="o-exposure" aria-label={t('exposure.title')}>
       <header>
         <div>
-          <h2>{t('exposure.title')}</h2>
           <span>{t('exposure.today', { date: formatDateValue(data.today) })}</span>
         </div>
         <button type="button" className="o-btn o-btn--secondary" onClick={() => void query.refetch()}>{t('exposure.refresh')}</button>

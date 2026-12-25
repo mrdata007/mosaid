@@ -158,7 +158,7 @@ export const RETOURS_FOURNISSEURS_LIST = defineList({
 export function CustomerReturnsHint() {
   const label = useLabel();
   return (
-    <p className="o-form-banner" data-tone="info" role="note">
+    <p className="o-form-banner o-returns-hint" data-tone="info" role="note">
       {label(k('customerHint'))} <Link to="/a/inventaire/livraisons?f=posted">{label('inventaire:postedDeliveries')}</Link>
     </p>
   );

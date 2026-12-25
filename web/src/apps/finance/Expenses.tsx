@@ -196,7 +196,6 @@ export function Expenses() {
   const id = useSearchParams()[0].get('id');
   return (
     <section className="o-expenses" aria-label={t('expenses.title')}>
-      <h2>{t('expenses.title')}</h2>
       {id ? <OneExpense key={id} id={id} /> : <ExpenseList />}
     </section>
   );
@@ -205,5 +204,5 @@ export function Expenses() {
 export async function expensesScreens(): Promise<AppScreens> {
   // The shell already has the Arabic menu labels when this lazy page first opens.
   if (currentLanguage() === 'ar') await Promise.all([loadArabicNamespace('accueil'), loadArabicNamespace('compta')]);
-  return { depenses: { page: financePage(Expenses) } };
+  return { depenses: { page: financePage(Expenses, 'expenses.title') } };
 }

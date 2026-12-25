@@ -142,7 +142,6 @@ export function WeeklyMoneyBrief({ owner }: { owner: boolean }) {
       <section className="o-weekly" aria-label={t('weekly.title')}>
         <header>
           <div>
-            <h2>{t('weekly.title')}</h2>
             <bdi dir="ltr">{weekRange(data.monday)}</bdi>
             <small role="status">{refreshed && <>{t('weekly.refreshed')}{DOT}</>}{t('weekly.updated', { date: formatDateValue(data.today) })}</small>
           </div>

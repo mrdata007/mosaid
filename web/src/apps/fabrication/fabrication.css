@@ -294,7 +294,7 @@
   block-size: 24px;
   border: var(--o-hairline) solid currentcolor;
   border-radius: 50%;
-  font-size: 11px;
+  font-size: var(--mo-text-xs);
 }
 
 .o-fab-run__initials[data-empty] {

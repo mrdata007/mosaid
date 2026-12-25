@@ -18,7 +18,7 @@
   align-items: center;
   gap: 0.5rem;
   margin-block: 0.125rem 0.25rem;
-  font-size: 0.75rem;
+  font-size: var(--mo-text-xs);
   color: var(--o-color-muted);
 }
 .o-kanban__progress > bdi {

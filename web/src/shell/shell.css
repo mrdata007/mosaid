@@ -442,7 +442,7 @@ html[data-customer] .o-home.o-home-skeleton { padding: var(--mo-s-3); }
 }
 .o-app[data-stub] .o-app__caption,
 .o-app__soon { color: var(--o-color-muted); }
-.o-app__soon { font-size: 0.75rem; }
+.o-app__soon { font-size: var(--mo-text-xs); }
 
 @media (hover: hover) and (pointer: fine) {
   .o-app:not([data-stub]):hover .o-app__icon {
@@ -873,7 +873,7 @@ html[data-customer] .o-home__group { inline-size: 100%; }
 .o-finance-name > .o-finance-beta {
   flex: none;
   padding: var(--mo-s-1) var(--mo-s-2);
-  font: var(--mo-weight-bold) 62.5%/var(--mo-leading-tight) var(--mo-font-ui);
+  font: var(--mo-weight-bold) var(--mo-text-xs)/var(--mo-leading-tight) var(--mo-font-ui);
 }
 .design-destinations a:has(.o-finance-beta) {
   flex-shrink: 0;

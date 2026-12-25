@@ -651,3 +651,6 @@ html[data-customer] .o-count .o-count__row > td:last-child > .o-btn {
     .o-stock-recent header > .o-btn { min-block-size: var(--opcard-hit); }
   }
 }
+
+/* a link inside the sentence is told apart by more than its colour */
+.o-returns-hint a { display: inline-block; align-content: center; min-block-size: var(--mo-s-7); text-decoration: underline; }

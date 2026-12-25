@@ -125,7 +125,8 @@ export function IndustryPicker() {
           </button>
         </div>
       )}
-      <ul className="mo-industry__tiles" role="group" aria-label={t('tiles')}>
+      <div role="group" aria-label={t('tiles')}>
+      <ul className="mo-industry__tiles">
         {COMPANY_INDUSTRIES.map((code) => (
           <li key={code}>
             <button
@@ -142,6 +143,7 @@ export function IndustryPicker() {
           </li>
         ))}
       </ul>
+      </div>
       {!pending && selected.length > 1 && (
         <div className="mo-industry__primary" role="group" aria-label={t('primary')}>
           <span>{t('primary')}</span>

@@ -96,7 +96,7 @@
   gap: 6px;
   padding: 4px 10px;
   border-radius: 999px;
-  font-size: 0.85rem;
+  font-size: var(--mo-text-xs);
   font-weight: 600;
   background: color-mix(in srgb, var(--o-color-badge-warning) 15%, var(--o-color-surface));
   color: var(--o-color-text-strong);
@@ -300,7 +300,7 @@
 }
 
 .mo-col-tile__unit {
-  font-size: 0.82rem;
+  font-size: var(--mo-text-xs);
   color: var(--o-color-muted);
 }
 

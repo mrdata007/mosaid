@@ -608,7 +608,7 @@ html[data-customer] .o-list-view:has(.mo-settings-list-banner) .o-list__sort {
 }
 
 .o-pending__title { margin: 0; font-size: var(--mo-text-md); }
-.o-pending .o-settings__desc { margin: 0; color: var(--mo-muted); font-size: var(--mo-text-sm); }
+.o-pending .o-settings__desc { margin: 0; color: var(--mo-muted); opacity: 1; font-size: var(--mo-text-sm); }
 
 .o-pending__list {
   grid-column: 1 / -1;

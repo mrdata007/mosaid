@@ -127,6 +127,8 @@ function ActionProvider({ app, actionId, action, sub, children }: { app: AppDef;
   return <ActionContext.Provider value={value}>{children}</ActionContext.Provider>;
 }
 
+// Capture switched off: its own chunk (the capture words come with it)
+const CaptureDisabled = lazy(() => import('../apps/capture/disabled').then((m) => ({ default: m.CaptureDisabled })));
 // Excel / CSV import screens (?import=..., views/import/route.ts): their own chunk, loaded on first use
 const ImportRoute = lazy(loadImportRoute);
 
@@ -217,7 +219,7 @@ export function ActionPage({ sub = null }: { sub?: 'preview' | null }) {
   // if the status read itself failed, report the read failure honestly instead of claiming it is disabled.
   if (found.app.id === 'capture' && (granted.has('inbox.submit') || granted.has('inbox.view'))) {
     if (captureStatus.status === 'off') {
-      return <CaptureDisabled canCreateBill={granted.has('purchases.draft')} />;
+      return <Suspense fallback={<Loading rows={3} />}><CaptureDisabled canCreateBill={granted.has('purchases.draft')} titleKey={found.action.titleKey} /></Suspense>;
     }
     if (captureStatus.status === 'error') {
       return (
@@ -236,25 +238,6 @@ export function ActionPage({ sub = null }: { sub?: 'preview' | null }) {
         <WithScreens app={found.app} actionId={params.action ?? ''} action={found.action} sub={sub} />
       </Suspense>
     </ErrorBoundary>
-  );
-}
-
-function CaptureDisabled({ canCreateBill }: { canCreateBill: boolean }) {
-  const { t } = useTranslation('shell');
-  return (
-    <div className="o-content" data-capture-disabled="">
-      <Empty title={t('captureDisabled.title')} help={t('captureDisabled.help')} />
-      <div className="o-state__actions">
-        {canCreateBill && (
-          <Link className="o-btn o-btn--primary" to="/a/comptabilite/factures-fournisseurs/new">
-            {t('captureDisabled.manualBill')}
-          </Link>
-        )}
-        <Link className="o-btn o-btn--secondary" to="/">
-          {t('backHome')}
-        </Link>
-      </div>
-    </div>
   );
 }
 

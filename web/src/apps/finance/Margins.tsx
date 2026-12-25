@@ -121,7 +121,6 @@ export function Margins() {
   if (query.error?.status === 403 || data?.state === 'off') return <p role="status">{t('finance.pageUnavailable')}</p>;
   return (
     <section className="o-margins" aria-label={t('margins.title')}>
-      <h2>{t('margins.title')}</h2>
       {id && <button className="o-btn o-btn--secondary" type="button" onClick={() => setId(null)}>{t('margins.back')}</button>}
       {query.isFetching ? <Loading rows={2} /> : query.isPaused || query.error ?
         <div role="alert" className="o-finance-retry">

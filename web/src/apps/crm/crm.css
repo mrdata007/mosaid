@@ -160,7 +160,7 @@
   padding-block: 2px;
   background: var(--o-color-badge-success);
   color: var(--o-color-badge-text);
-  font-size: 11px;
+  font-size: var(--mo-text-xs);
   font-weight: 600;
   text-align: center;
   transform: rotate(45deg);

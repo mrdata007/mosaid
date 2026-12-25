@@ -36,6 +36,7 @@ import type { AggregateViewDef, MeasureId } from '../analysis/types';
 import { Dropdown } from '../Dropdown';
 import { BarChartIcon, CheckIcon, LineChartIcon, PieChartIcon, SortAscIcon, SortDescIcon, StackIcon } from '../icons';
 import { MeasuresMenu } from '../pivot/PivotView';
+import { PageTitle } from '../../apps/page-title';
 import { showStubs } from '../replica';
 import { Empty, ErrorState, Loading } from '../states/states';
 import { ViewControlPanel } from '../ViewControlPanel';
@@ -74,9 +75,10 @@ function cssVar(el: Element, name: string): string {
 export function GraphView({ action }: ViewProps) {
   const def = action.graph;
   const { t } = useTranslation('shell');
+  const label = useLabel();
   if (!def) return null;
   // a figure no op gives yet: the pilot build says "not built" (the replica build draws the chrome, no data)
-  if (def.stub && !showStubs()) return <Empty help={t('notBuilt')} />;
+  if (def.stub && !showStubs()) return <div className="o-content" data-screen-stub=""><PageTitle>{label(action.titleKey)}</PageTitle><Empty help={t('notBuilt')} /></div>;
   return <GraphScreen def={def} />;
 }
 
