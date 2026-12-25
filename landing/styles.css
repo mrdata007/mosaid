@@ -132,6 +132,7 @@ body { padding-top: 0; }
 
 /* ---------- Home hero (Ali, 2026-12-25): a pill, a small line, two or three huge words, one sentence, one button. ---------- */
 .home .announce { display: none; }
+.home { --ground: #EEEEE8; }
 .hero { background: var(--ground); padding-top: calc(var(--nav-h) + clamp(40px, 5vw, 76px)); }
 .hero__inner { text-align: center; }
 .badge { display: inline-flex; align-items: center; gap: 10px; min-height: 44px; max-width: 100%; padding: 6px 18px 6px 10px; border: 1px solid var(--border); border-radius: 22px; font-size: 16px; font-weight: 500; line-height: 1.3; text-align: start; }
@@ -140,19 +141,19 @@ body { padding-top: 0; }
 .hero__h1 { margin: clamp(28px, 3.4vw, 56px) 0 0; font: inherit; }
 .hero__kicker, .hero__title { display: block; font-family: var(--head); }
 .hero__kicker { font-size: clamp(28px, 2.9vw, 54px); font-weight: 600; line-height: 1.1; letter-spacing: -0.5px; }
-.hero__title { margin-top: clamp(8px, 1.4vw, 26px); font-size: 8.4vw; font-weight: 800; font-stretch: var(--wide); line-height: .95; letter-spacing: -0.01em; text-transform: uppercase; }
-.hero__sub { max-width: 32em; margin: clamp(20px, 1.9vw, 34px) auto 0; font-size: clamp(18px, 1.75vw, 32px); font-weight: 500; line-height: 1.25; text-wrap: balance; }
+.hero__title { margin-top: clamp(8px, 1.4vw, 26px); font-size: 7.9vw; font-weight: 800; font-stretch: var(--wide); line-height: .95; letter-spacing: -0.01em; text-transform: uppercase; }
+.hero__sub { max-width: 27em; margin: clamp(20px, 1.9vw, 34px) auto 0; font-size: clamp(18px, 1.75vw, 32px); font-weight: 500; line-height: 1.25; text-wrap: balance; }
 .hero__cta { margin-top: clamp(28px, 2.9vw, 54px); }
 .hero__cta .btn { min-height: 60px; padding: 16px 32px; font-size: 19px; font-weight: 600; }
 .hero__stage { padding: clamp(48px, 6vw, 96px) var(--gutter) clamp(24px, 4vw, 60px); }
-html:lang(ar) .hero__title { margin-top: 0; font-size: 12vw; font-weight: 700; line-height: 1.25; letter-spacing: 0; }
+html:lang(ar) .hero__title { margin-top: 0; font-size: 10.5vw; font-weight: 700; line-height: 1.25; letter-spacing: 0; }
 html:lang(ar) .hero__kicker { font-weight: 700; line-height: 1.4; letter-spacing: 0; }
 html:lang(ar) .hero__sub { margin-top: clamp(28px, 3.4vw, 60px); line-height: 1.6; }
 @media (min-width: 761px) { .hero__title { white-space: nowrap; } }
 @media (max-width: 760px) {
   .badge { font-size: 14px; }
-  .hero__title { font-size: min(14.4vw, 92px); }
-  html:lang(ar) .hero__title { font-size: min(23vw, 140px); }
+  .hero__title { font-size: min(10.6vw, 80px); line-height: 1.08; }
+  html:lang(ar) .hero__title { font-size: min(15vw, 110px); }
 }
 
 /* what Mosaid covers: one picture and one or two words per tile */
