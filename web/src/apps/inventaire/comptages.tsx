@@ -62,6 +62,7 @@ import { PICKING_STATE, refusalText } from './receptions';
 import { refreshKept } from '../../offline/kept';
 import { sendOrKeep } from '../../offline/slot';
 import { InfoHint } from '../../views/info/InfoHint';
+import { unitLabel } from '../../i18n/seed-label';
 
 const k = (s: string) => `inventaire:counts.${s}` as LabelKey;
 const MINUS = String.fromCharCode(0x2212);
@@ -355,8 +356,8 @@ function useLineSaver(sheet: CountSheet) {
         const sent = await sendOrKeep(client, stockCountsSaveLines, { countId: sheet.id, lines: [change] }, {
           kind: 'line',
           title: line.batchNumber ? `${line.itemName} · ${line.batchNumber}` : line.itemName,
-          ...(change.countedQtyBase == null ? {} : { amount: `${qtyInput(String(change.countedQtyBase))} ${line.unitCode}` }),
-          place: sheet.locationName,
+          ...(change.countedQtyBase == null ? {} : { amount: `${qtyInput(String(change.countedQtyBase))} ${unitLabel(line.unitCode)}` }),
+          place: locationLabel(sheet.locationName),
           path: `/a/inventaire/ajustements/${sheet.id}`,
           seen: line.countedQtyBase,
           key: `line:${line.id}`,
@@ -400,7 +401,7 @@ export async function scanCountLine(client: ApiClient, sheet: Pick<CountSheet, '
   if (offset < total) return { tone: 'warn', text: i18n.t('scan.countTooMany', { ns: 'inventaire', item }) };
   const todo = countScan(lines, hit, qty);
   const line = todo.kind === 'add' ? lines.find((l) => l.id === todo.lineId) : undefined;
-  const unit = lines[0]?.unitCode ?? hit.baseUnitCode;
+  const unit = unitLabel(lines[0]?.unitCode ?? hit.baseUnitCode);
   const words = { ns: 'inventaire' as const, item };
   if (todo.kind === 'choose') return { tone: 'warn', text: i18n.t('scan.countChoose', words), choose: true };
   const counted = todo.kind === 'add' ? todo.total : milli(qty * hit.factor);
@@ -751,7 +752,7 @@ function CountLineEditor({ line, sheet, editable, layout, showValue, costs, cost
           {firstTag}
         </div>
         <div className="o-count__card-row">
-          <span className="o-count__muted">{label(k('sheet.expected'))} {qtyInput(line.expectedQtyBase)} {line.unitCode}</span>
+          <span className="o-count__muted">{label(k('sheet.expected'))} {qtyInput(line.expectedQtyBase)} {unitLabel(line.unitCode)}</span>
           {diffCell}
         </div>
         {qty}
@@ -776,7 +777,7 @@ function CountLineEditor({ line, sheet, editable, layout, showValue, costs, cost
         {stale && <div>{stale}</div>}
       </td>
       <td>{line.batchNumber ?? ''}</td>
-      <td data-num>{qtyInput(line.expectedQtyBase)} {line.unitCode}</td>
+      <td data-num>{qtyInput(line.expectedQtyBase)} {unitLabel(line.unitCode)}</td>
       <td data-num>
         {qty}
         {bad && <div className="o-inv-refusal" role="alert">{label(k('sheet.qtyInvalid'))}</div>}

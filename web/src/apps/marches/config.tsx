@@ -40,6 +40,7 @@ import { addWords, CRITERIA, draftOf, profileInput, regionTerm, WEIGHTS, type Pr
 import { mk, mt, Refusal, Row, useWrite } from './ui';
 
 import './config.css';
+import { tenderPaperLabel } from '../../i18n/seed-label';
 
 const QUALIFICATIONS_ID = 'mp-qualifications';
 
@@ -369,7 +370,7 @@ function Templates({ canWrite }: { canWrite: boolean }) {
             {q.data.map((r) => (
               <tr key={r.id} className="o-list__row" data-inactive={!r.active || undefined}>
                 <td className="o-list__cell">
-                  <strong><bdi>{normalizeDigits(r.label)}</bdi>{!r.active && mt('templates.inactive')}</strong>
+                  <strong><bdi>{normalizeDigits(tenderPaperLabel(r.label))}</bdi>{!r.active && mt('templates.inactive')}</strong>
                   <span className="o-mp-detail">{mt(`envelope.${r.envelope}`)}</span>
                   {r.toCheck && (
                     <span className="o-mp-chip" data-tone="orange" title={mt('templates.toCheckHelp')}>
@@ -388,7 +389,7 @@ function Templates({ canWrite }: { canWrite: boolean }) {
                 </td>
                 {canWrite && (
                   <td className="o-list__cell o-mp-rowbtns">
-                    <button type="button" className="o-btn o-btn--link" aria-label={mt('templates.editOne', { name: normalizeDigits(r.label) })} onClick={() => setEditing(r)}>
+                    <button type="button" className="o-btn o-btn--link" aria-label={mt('templates.editOne', { name: normalizeDigits(tenderPaperLabel(r.label)) })} onClick={() => setEditing(r)}>
                       <PencilIcon /> {label(mk('edit'))}
                     </button>
                   </td>

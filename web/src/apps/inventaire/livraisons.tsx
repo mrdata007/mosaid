@@ -37,6 +37,7 @@ import { noteReturnsButton, ReturnDialog } from './retours';
 import { deliveryStoreHintText, useDeliveryStores } from './stock-by-store';
 import { ShortStockDetail } from './short-stock';
 import { allocationAction, AllocationNotice, DeliveryDetails, pickingGear, releaseSelected } from './picking-actions';
+import { unitLabel } from '../../i18n/seed-label';
 
 const k = (s: string) => `inventaire:deliveries.${s}` as LabelKey;
 const p = (s: string) => `inventaire:picking.${s}` as LabelKey;
@@ -267,13 +268,13 @@ export function DeliveryPicking({ draft, editable }: { draft: DeliveryDraft; edi
     const r = pickScan(lines, now, hit, qty);
     if (!r) {
       const onNote = lines.some((l) => l.itemId === hit.itemId);
-      return { tone: 'warn', text: i18n.t(onNote ? 'scan.pickUnit' : 'scan.pickNotOnNote', { ns: 'inventaire', item: iso(hit.itemName), unit: iso(hit.unitCode) }) };
+      return { tone: 'warn', text: i18n.t(onNote ? 'scan.pickUnit' : 'scan.pickNotOnNote', { ns: 'inventaire', item: iso(hit.itemName), unit: iso(unitLabel(hit.unitCode)) }) };
     }
     const next = { ...now, [r.key]: r.picked };
     latest.current = { ...latest.current, picked: next };
     setPicked(next);
     const line = lines.find((l) => l.key === r.key)!;
-    const unit = line.unitId === hit.unitId ? hit.unitCode : hit.baseUnitCode;
+    const unit = unitLabel(line.unitId === hit.unitId ? hit.unitCode : hit.baseUnitCode);
     const words = { ns: 'inventaire' as const, item: iso(hit.itemName), amount: iso(`${qtyText(r.picked)} / ${qtyText(r.wanted)} ${unit}`) };
     if (r.picked > r.wanted) return { tone: 'warn', text: i18n.t('scan.pickOver', words) };
     return { tone: 'ok', text: i18n.t(r.picked === r.wanted ? 'scan.pickDone' : 'scan.pickProgress', words) };

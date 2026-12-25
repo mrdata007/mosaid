@@ -13,6 +13,7 @@ import { Dialog } from '../../views/dialog/Dialog';
 import { dateText, qtyInput } from '../../views/form/parse';
 import type { LabelKey } from '../registry';
 import { stockCode } from './events';
+import { unitLabel } from '../../i18n/seed-label';
 
 const k = (s: string) => `compta:bills.supplierReturnLinks.${s}` as LabelKey;
 
@@ -75,7 +76,7 @@ export function CreditReturnLinksDialog({ rec, onClose }: { rec: { id: string };
       {lines.map((l) => (
         <div key={l.lineId} className="o-field">
           <label className="o-field__label" htmlFor={`${fid}-${l.lineId}`}>
-            {i18n.t('bills.supplierReturnLinks.line', { ns: 'compta', item: l.itemName, qty: l.returnQtyBase ? qtyInput(l.returnQtyBase) : '', unit: l.unitCode })}
+            {i18n.t('bills.supplierReturnLinks.line', { ns: 'compta', item: l.itemName, qty: l.returnQtyBase ? qtyInput(l.returnQtyBase) : '', unit: unitLabel(l.unitCode) })}
           </label>
           <div className="o-field__value">
             <select
@@ -87,7 +88,7 @@ export function CreditReturnLinksDialog({ rec, onClose }: { rec: { id: string };
             >
               <option value="">{label(k(l.candidates.length ? 'noLink' : 'noReturn'))}</option>
               {l.candidates.map((c) => (
-                <option key={c.returnLineId} value={c.returnLineId}>{candidateLabel(c, l.unitCode)}</option>
+                <option key={c.returnLineId} value={c.returnLineId}>{candidateLabel(c, unitLabel(l.unitCode))}</option>
               ))}
             </select>
           </div>

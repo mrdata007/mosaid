@@ -237,9 +237,9 @@
     "marital": {
       "none": "Non renseignée",
       "celibataire": "Célibataire",
-      "marie": "Marié(e)",
-      "divorce": "Divorcé(e)",
-      "veuf": "Veuf(ve)"
+      "marie": "Marié ou mariée",
+      "divorce": "Divorcé ou divorcée",
+      "veuf": "Veuf ou veuve"
     },
     "method": {
       "virement": "Virement",

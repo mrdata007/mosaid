@@ -14,6 +14,7 @@ import { formatQty } from '../../views/list/widgets';
 import { ErrorState, Loading } from '../../views/states/states';
 import type { LabelKey } from '../registry';
 import type { Product } from '../ventes/produits.form';
+import { unitLabel } from '../../i18n/seed-label';
 
 export type LocationRow = OpOutput<typeof locationsList>[number];
 export type StockByLocationRow = OpOutput<typeof stockByLocation>[number];
@@ -134,7 +135,7 @@ export function StockByStoreTable({ itemId, unitCode }: { itemId: string; unitCo
                 <bdi dir="ltr">
                   {formatQty(r.qtyBase)}
                   {SP}
-                  {unitCode}
+                  {unitLabel(unitCode)}
                 </bdi>
               </td>
               {showUnitCost && <td data-num="true">{r.unitCostCentimes !== null ? <Money centimes={r.unitCostCentimes} /> : label(k('none'))}</td>}
@@ -171,5 +172,5 @@ export function deliveryStoreHintText(
 
 /** Formats a store option hint showing quantity held for a single-item check. */
 export function storeQtySummary(rows: readonly Pick<StockByLocationRow, 'locationName' | 'qtyBase'>[], unitCode: string): string {
-  return rows.map((r) => `${locationLabel(r.locationName)}: ${qtyInput(r.qtyBase)} ${unitCode}`).join(' · ');
+  return rows.map((r) => `${locationLabel(r.locationName)}: ${qtyInput(r.qtyBase)} ${unitLabel(unitCode)}`).join(' · ');
 }

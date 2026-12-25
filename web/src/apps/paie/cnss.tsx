@@ -239,7 +239,7 @@ function MonthView({ data, ym }: { data: Month; ym: YearMonth }) {
         </h2>
         {blocking.length > 0 ? (
           <>
-            <Note tone="danger">{t('cnss.blocked', { n: blocking.length })}</Note>
+            <Note tone="danger">{t('cnss.blocked', { count: blocking.length })}</Note>
             <ul className="o-pa-cnss-refusals" aria-label={t('cnss.blockedList')}>
               {blocking.map((r, i) => (
                 <RefusalItem key={`${r.code}-${r.number ?? ''}-${i}`} r={r} />

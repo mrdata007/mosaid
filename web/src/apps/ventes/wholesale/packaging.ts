@@ -4,6 +4,7 @@
 // the line's unit and quantity) and the product form's whole-list writes (items.save packagings / barcodes).
 import type { OpOutput, itemsPackaging } from '@erp/contract';
 import type { Option } from '../../../views/form/types';
+import { unitLabel } from '../../../i18n/seed-label';
 
 export type ItemPackaging = NonNullable<OpOutput<typeof itemsPackaging>>;
 export type PackagingRow = ItemPackaging['packagings'][number];
@@ -16,11 +17,11 @@ export function factorText(decimal: string): string {
 }
 
 /** A packaging's name: its label ("Carton de 12"), else its unit code. */
-export const packagingName = (p: Pick<PackagingRow, 'label' | 'unitCode'>): string => p.label ?? p.unitCode;
+export const packagingName = (p: Pick<PackagingRow, 'label' | 'unitCode'>): string => p.label ?? unitLabel(p.unitCode);
 
 /** "Carton de 12 (12 Unité)": the option text of a unit picker (I-95 / I-99 ratio after the name). */
 export function packagingOption(p: PackagingRow, baseUnitCode: string): Option {
-  return { value: p.unitId, label: `${packagingName(p)} (${factorText(p.factorToBase)} ${baseUnitCode})` };
+  return { value: p.unitId, label: `${packagingName(p)} (${factorText(p.factorToBase)} ${unitLabel(baseUnitCode)})` };
 }
 
 /**
@@ -29,7 +30,7 @@ export function packagingOption(p: PackagingRow, baseUnitCode: string): Option {
  * was removed since, so an old line still shows what it holds.
  */
 export function unitOptionsFor(pack: ItemPackaging, use: 'sale' | 'purchase', currentUnitId: string | null = null): Option[] {
-  const base: Option = { value: pack.baseUnitId, label: pack.baseUnitCode };
+  const base: Option = { value: pack.baseUnitId, label: unitLabel(pack.baseUnitCode) };
   const allowed = pack.packagings.filter((p) => (use === 'sale' ? p.forSale : p.forPurchase) || p.unitId === currentUnitId);
   return [base, ...allowed.map((p) => packagingOption(p, pack.baseUnitCode))];
 }

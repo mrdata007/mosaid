@@ -1705,7 +1705,7 @@
     "standing": "Indication calculée par Mosaid. La décision reste la vôtre.",
     "watch": {
       "title": "À surveiller",
-      "paper": "{{doc}} {{state}} — {{tenders}}",
+      "paper": "{{doc}} : pièce {{state}} — {{tenders}}",
       "paperState": {
         "expire": "expirée à la date limite",
         "manquant": "manquante"

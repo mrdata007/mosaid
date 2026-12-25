@@ -204,7 +204,7 @@ const UNITS_AR: Record<string, string> = {
   j: 'يوم', jour: 'يوم', jours: 'يوم', h: 'ساعة', heure: 'ساعة', heures: 'ساعة', sem: 'أسبوع', semaine: 'أسبوع', mois: 'شهر',
   u: 'وحدة', 'unité': 'وحدة', unite: 'وحدة', 'pièce': 'قطعة', piece: 'قطعة', 'pièces': 'قطعة', pieces: 'قطعة', pc: 'قطعة', pcs: 'قطعة',
   kg: 'كلغ', g: 'غ', t: 'طن', tonne: 'طن', m: 'م', ml: 'م.ط', 'm²': 'م²', m2: 'م²', 'm³': 'م³', m3: 'م³', l: 'لتر', litre: 'لتر',
-  km: 'كلم', sac: 'كيس', sacs: 'كيس', barre: 'قضيب', barres: 'قضيب', rouleau: 'لفة', palette: 'منصة', lot: 'مجموعة', ens: 'مجموعة',
+  km: 'كلم', sac: 'كيس', sacs: 'كيس', barre: 'قضيب', barres: 'قضيب', rouleau: 'لفة', palette: 'منصة', lot: 'دفعة', ens: 'مجموعة',
 };
 
 /** French unit words that take an « s » (or « x ») from 2 on; abbreviations (kg, m², h, j, pers.) never change. */

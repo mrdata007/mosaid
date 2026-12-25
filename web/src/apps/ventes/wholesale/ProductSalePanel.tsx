@@ -20,6 +20,7 @@ import { useItemPackaging } from './lines';
 import { barcodesInput, factorText, isBarcode, packagingName, packagingsInput, type ItemPackaging, type PackagingRow } from './packaging';
 import './wholesale.css';
 import { normalizeNumberText } from '../../../views/form/parse';
+import { unitLabel } from '../../../i18n/seed-label';
 
 const k = (s: string) => `ventes:wholesale.product.${s}` as LabelKey;
 
@@ -67,7 +68,7 @@ export function ProductSalePanel({ rec }: { rec: Product }) {
               <span key={p.unitId} className="o-wholesale-tag">
                 <button type="button" disabled={!canEdit} onClick={() => setEditing(p)}>
                   {packagingName(p)}
-                  <span className="o-wholesale-muted">{i18n.t('wholesale.product.ratio', { ns: 'ventes', factor: factorText(p.factorToBase), unit: pack.baseUnitCode })}</span>
+                  <span className="o-wholesale-muted">{i18n.t('wholesale.product.ratio', { ns: 'ventes', factor: factorText(p.factorToBase), unit: unitLabel(pack.baseUnitCode) })}</span>
                 </button>
                 {canEdit && (
                   <button type="button" className="o-wholesale-tag__remove" aria-label={`${label(k('remove'))} ${packagingName(p)}`} disabled={busy} onClick={() => removePackaging(p)}>
@@ -118,7 +119,7 @@ function Barcodes({ pack, canEdit, busy, onSave }: { pack: ItemPackaging; canEdi
   const label = useLabel();
   const [code, setCode] = useState('');
   const [unitId, setUnitId] = useState('');
-  const unitName = (id: string | null) => (id === null ? pack.baseUnitCode : (pack.packagings.find((p) => p.unitId === id) ? packagingName(pack.packagings.find((p) => p.unitId === id)!) : ''));
+  const unitName = (id: string | null) => (id === null ? unitLabel(pack.baseUnitCode) : (pack.packagings.find((p) => p.unitId === id) ? packagingName(pack.packagings.find((p) => p.unitId === id)!) : ''));
   const bad = code.trim() !== '' && !isBarcode(code);
   return (
     <>
@@ -158,7 +159,7 @@ function Barcodes({ pack, canEdit, busy, onSave }: { pack: ItemPackaging; canEdi
         <div className="o-wholesale-actions">
           <input className="o-field__input" aria-label={label(k('newBarcode'))} placeholder={label(k('newBarcode'))} value={code} aria-invalid={bad || undefined} onChange={(e) => setCode(e.target.value)} />
           <select className="o-field__input" aria-label={label(k('unit'))} value={unitId} onChange={(e) => setUnitId(e.target.value)}>
-            <option value="">{pack.baseUnitCode}</option>
+            <option value="">{unitLabel(pack.baseUnitCode)}</option>
             {pack.packagings.map((p) => (
               <option key={p.unitId} value={p.unitId}>
                 {packagingName(p)}
@@ -245,7 +246,7 @@ function PackagingDialog({ pack, row, busy, onClose, onSave }: { pack: ItemPacka
           <option value="" />
           {choices.map((u) => (
             <option key={u.id} value={u.id}>
-              {u.code}
+              {unitLabel(u.code)}
             </option>
           ))}
         </select>
@@ -254,7 +255,7 @@ function PackagingDialog({ pack, row, busy, onClose, onSave }: { pack: ItemPacka
         </label>
         <span className="o-wholesale-actions" style={{ marginTop: 0 }}>
           <input id="pk-factor" className="o-field__input o-wholesale-limit-input" inputMode="decimal" value={factor} aria-invalid={(factor !== '' && !factorOk) || undefined} onChange={(e) => setFactor(e.target.value)} />
-          <span>{pack.baseUnitCode}</span>
+          <span>{unitLabel(pack.baseUnitCode)}</span>
         </span>
         <label className="o-field__label" htmlFor="pk-label">
           {label(k('label'))}

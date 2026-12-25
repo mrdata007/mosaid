@@ -21,6 +21,7 @@ import { withSiteEvent } from './events';
 import { canCancelDirect, ck, directRows, modeKey } from './logic';
 import { useWrite } from './panels';
 import { BigButton, Refusal, Row } from './ui';
+import { unitLabel } from '../../i18n/seed-label';
 
 type Site = Pick<Chantier, 'name' | 'projectId' | 'siteLocationId' | 'siteMode' | 'archived' | 'projectStatus'>;
 export type StoreRow = OpOutput<typeof stockOnHand>['rows'][number];
@@ -54,7 +55,7 @@ export function StoreStock({ site, big = false }: { site: Site; big?: boolean })
             <li key={`${r.itemId}-${r.batchId ?? ''}`} className="o-cw-card">
               <span className="o-cw-card__name">{r.itemName}</span>
               <span className="o-cw-card__qty" dir="ltr">
-                {formatQty(r.qtyBase)} {r.unitCode}
+                {formatQty(r.qtyBase)} {unitLabel(r.unitCode)}
               </span>
               {r.batchNumber && <span className="o-cw-muted">{r.batchNumber}</span>}
               {canPost && (
@@ -83,7 +84,7 @@ export function StoreStock({ site, big = false }: { site: Site; big?: boolean })
                   <td>{r.itemName}</td>
                   <td>{r.batchNumber ?? ''}</td>
                   <td className="o-cw-num" dir="ltr">
-                    {formatQty(r.qtyBase)} {r.unitCode}
+                    {formatQty(r.qtyBase)} {unitLabel(r.unitCode)}
                   </td>
                   <td className="o-cw-actions">
                     {canPost && (
@@ -161,7 +162,7 @@ function DirectRows({ site }: { site: Site }) {
                   <td dir="ltr">{formatDateValue(r.occurredAt)}</td>
                   <td>{r.itemName}</td>
                   <td className="o-cw-num" dir="ltr">
-                    {formatQty(r.qtyBase.replace(/^-/, ''))} {r.unitCode}
+                    {formatQty(r.qtyBase.replace(/^-/, ''))} {unitLabel(r.unitCode)}
                   </td>
                   <td className="o-cw-actions">
                     {mayCancel && r.receiptId !== null && (
@@ -226,7 +227,7 @@ function CancelDirectDialog({ row, onClose }: { row: DirectRow; onClose: () => v
 const keepInfo = (kind: 'use' | 'count', site: Site, row: StoreRow, n: number): KeepInfo => ({
   kind,
   title: row.batchNumber ? `${row.itemName} · ${row.batchNumber}` : row.itemName,
-  amount: `${formatQty(String(n))} ${row.unitCode}`,
+  amount: `${formatQty(String(n))} ${unitLabel(row.unitCode)}`,
   place: site.name,
   path: `/a/chantiers/terrain?p=${site.projectId}&v=stock`,
   locationId: row.locationId,
@@ -257,7 +258,7 @@ export function UseDialog({ site, row, onClose }: { site: Site; row: StoreRow; o
       ]}
     >
       <p className="o-cw-muted" dir="auto">
-        {i18n.t('store.inStore', { ns: 'chantiers', qty: formatQty(row.qtyBase), unit: row.unitCode })}
+        {i18n.t('store.inStore', { ns: 'chantiers', qty: formatQty(row.qtyBase), unit: unitLabel(row.unitCode) })}
       </p>
       <Row labelKey={ck('store.qtyUsed')}>
         {(id) => <input id={id} className="o-field__input o-cw-qty" inputMode="decimal" value={qty} aria-invalid={bad || undefined} onChange={(e) => (setQty(e.target.value), setBad(false))} />}
@@ -300,7 +301,7 @@ export function CountDialog({ site, row, onClose }: { site: Site; row: StoreRow;
       ]}
     >
       <p className="o-cw-muted" dir="auto">
-        {i18n.t('store.inStore', { ns: 'chantiers', qty: formatQty(row.qtyBase), unit: row.unitCode })}
+        {i18n.t('store.inStore', { ns: 'chantiers', qty: formatQty(row.qtyBase), unit: unitLabel(row.unitCode) })}
       </p>
       <Row labelKey={ck('store.qtyCounted')}>
         {(id) => <input id={id} className="o-field__input o-cw-qty" inputMode="decimal" value={qty} aria-invalid={bad || undefined} onChange={(e) => (setQty(e.target.value), setBad(false))} />}

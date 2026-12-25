@@ -44,6 +44,7 @@ import { withCustomerCreate } from './customer-quick-create';
 import { LinePricing } from './wholesale/LinePricing';
 import { overLimit, overLimitText, packagingCellOf, scanInto, useUnderMark, lineUnitsFor } from './wholesale/lines';
 import { applyProposal, fetchQuotePrices, lineMoney, liveLineAmounts, liveQuoteTotals, parsePercentBp, percentInput, pricingKey, type PricedLine } from './wholesale/pricing';
+import { unitLabel } from '../../i18n/seed-label';
 
 export type Quote = NonNullable<OpOutput<typeof quotesGet>>;
 
@@ -175,25 +176,9 @@ const items: Many2OneSource = purchasePicker('item', {
   },
 });
 
-const AR_UNITS: Record<string, string> = {
-  'pièce': 'قطعة',
-  piece: 'قطعة',
-  'unité': 'وحدة',
-  unite: 'وحدة',
-  jour: 'يوم',
-  h: 'ساعة',
-  heure: 'ساعة',
-  lot: 'دفعة',
-  forfait: 'جزافي',
-};
-
 /** P5: show standard unit names in Arabic while keeping the stored DB code untouched. */
 export function formatUnitOptionLabel(code: string): string {
-  if (i18n.dir() === 'rtl') {
-    const mapped = AR_UNITS[code.trim().toLowerCase()];
-    if (mapped) return mapped;
-  }
-  return code;
+  return unitLabel(code);
 }
 
 /** S4: short basis token shown on unit-price headers in BOTH FR and AR ("TTC" / "HT").

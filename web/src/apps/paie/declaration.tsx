@@ -225,7 +225,7 @@ function YearState({ year }: { year: number }) {
         )) : (
           <>
             <p className="o-pa-note" data-tone="danger" role="status">
-              {t('dts.missingTitle', { n: y.missing.length })}
+              {t('dts.missingTitle', { count: y.missing.length })}
             </p>
             <IssueList year={year} kind="missing" issues={y.missing} />
           </>
@@ -238,7 +238,7 @@ function YearState({ year }: { year: number }) {
         )}
         <FileButtons year={year} ready={ready} />
       </Card>
-      <Card id="dts-totals" title={t('dts.totals')} help={t('dts.totalsHelp', { payslips: y.check.payslips })}>
+      <Card id="dts-totals" title={t('dts.totals')} help={t('dts.totalsHelp', { count: y.check.payslips })}>
         <dl className="o-pa-occ-facts">
           <dt>{t('dts.headcount.permanent')}</dt>
           <dd>{y.headcount.permanent}</dd>

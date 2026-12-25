@@ -33,7 +33,7 @@
     "account_not_postable": "Ce compte ne reçoit pas d'écritures (compte de regroupement ou désactivé). Choisissez un compte de détail actif.",
     "account_in_use": "Ce compte a déjà des écritures, des sous-comptes ou une règle comptable : il ne peut pas être modifié ainsi.",
     "ledger_mismatch": "Les contrôles de la comptabilité montrent un écart : corrigez-le avant de verrouiller, de clôturer ou d'activer (l'essai à blanc montre les écarts). Rien n'a été enregistré.",
-    "ledger_cli_required": "L'activation est trop longue pour cette fenêtre (plus de 15 secondes). Rien n'a été enregistré : demandez-nous de la lancer depuis le serveur (commande ledger-activate).",
+    "ledger_cli_required": "L'activation est trop longue pour cette fenêtre (plus de 15 secondes). Rien n'a été enregistré : demandez-nous de la lancer pour vous.",
     "ledger_not_live": "La comptabilité n'est pas activée pour cette société, ou elle est désactivée ou en pause.",
     "rule_missing": "Une règle comptable manque pour cette opération : demandez au comptable de la compléter dans Comptabilité, Règles.",
     "test_company_ledger_disabled": "C’est une société de test : la comptabilité générale ne peut pas y être activée, même en simulation. Utilisez une vraie société.",
@@ -588,10 +588,10 @@
     "filters": {
       "mine": "Mes factures",
       "draft": "Brouillon",
-      "posted": "Comptabilisé",
-      "cancelled": "Annulé",
-      "unpaid": "Impayé",
-      "paid": "Payé",
+      "posted": "Comptabilisées",
+      "cancelled": "Annulées",
+      "unpaid": "Impayées",
+      "paid": "Payées",
       "overdue": "En retard"
     },
     "groupBy": {
@@ -1341,7 +1341,8 @@
         "other": "Stock sans réception"
       },
       "estimatedNotice": "Part estimée au taux TVA de l'article : {{value}} TTC ({{vat}} de TVA retirée).",
-      "uncoveredNotice": "Part non couverte (sans taux de TVA) : {{count}} article(s) pour {{value}}, laissés inchangés.",
+      "uncoveredNotice_one": "Part non couverte (sans taux de TVA) : {{count}} article pour {{value}}, laissé inchangé.",
+      "uncoveredNotice_other": "Part non couverte (sans taux de TVA) : {{count}} articles pour {{value}}, laissés inchangés.",
       "noRate": "—",
       "accounts": {
         "stock_variation": "6114 / 6124 (variation de stock, exercice en cours)",
@@ -1349,7 +1350,8 @@
       },
       "ratePct": "{{rate}} %",
       "openingRef": "Stock initial",
-      "eticText": "Changement de méthode d'évaluation des stocks (passage du coût TTC au coût hors TVA récupérable) au {{date}} : {{count}} article(s) réévalué(s) pour un écart total de {{amount}}.",
+      "eticText_one": "Changement de méthode d'évaluation des stocks (passage du coût TTC au coût hors TVA récupérable) au {{date}} : {{count}} article réévalué pour un écart total de {{amount}}.",
+      "eticText_other": "Changement de méthode d'évaluation des stocks (passage du coût TTC au coût hors TVA récupérable) au {{date}} : {{count}} articles réévalués pour un écart total de {{amount}}.",
       "copyEtic": "Copier la phrase ETIC",
       "copied": "Copié",
       "exportExcel": "Exporter (Excel)",
@@ -1974,7 +1976,8 @@
       "empty": "Saisissez au moins une opération, ou choisissez un fichier."
     },
     "line": {
-      "columns": "Ligne {{line}} : 3 ou 4 colonnes attendues (date ; libellé ; montant ; solde), {{value}} trouvée(s).",
+      "columns_one": "Ligne {{line}} : 3 ou 4 colonnes attendues (date ; libellé ; montant ; solde), {{count}} trouvée.",
+      "columns_other": "Ligne {{line}} : 3 ou 4 colonnes attendues (date ; libellé ; montant ; solde), {{count}} trouvées.",
       "date": "Ligne {{line}} : date « {{value}} » illisible. Écrivez 26/11/2026.",
       "label": "Ligne {{line}} : le libellé est vide (ou dépasse 2 000 caractères).",
       "amount": "Ligne {{line}} : montant « {{value}} » illisible. Écrivez 200.00, +200.00, 200,00 ou -1 500,00 (sans ambiguïté : pas « 1,500 »).",
@@ -2117,7 +2120,8 @@
       "cost_basis_ttc_with_vat": "Base de coût en TTC avec TVA sur les ventes.",
       "prorata_without_ledger": "Prorata inférieur à 100 % sans comptabilité activée.",
       "retired_vat_rate": "Taux 7 % ou 14 % présent sur une pièce 2026.",
-      "pending_documents": "{{count}} pièce(s) encore à vérifier sur la période.",
+      "pending_documents_one": "{{count}} pièce encore à vérifier sur la période.",
+      "pending_documents_other": "{{count}} pièces encore à vérifier sur la période.",
       "pending_instruments": "Chèques ou effets en attente d’encaissement sur la période.",
       "cash_limit_without_ledger": "Paiements espèces au-delà de la limite sans comptabilité activée.",
       "vat_permission_required": "Droit TVA requis.",
@@ -2259,7 +2263,8 @@
     "updateBankBtn": "Mettre à jour la banque",
     "payrollExcludedBanner": "Salaires non inclus dans cette vue ni dans le solde affiché.",
     "vatExcludedBanner": "TVA à payer non incluse dans cette vue ni dans le solde affiché.",
-    "chequeWarning": "{{count}} chèque(s) émis ({{amount}}) : un chèque est payable à vue et compté dès aujourd'hui dans le scénario prudent.",
+    "chequeWarning_one": "{{count}} chèque émis ({{amount}}) : un chèque est payable à vue et compté dès aujourd'hui dans le scénario prudent.",
+    "chequeWarning_other": "{{count}} chèques émis ({{amount}}) : un chèque est payable à vue et compté dès aujourd'hui dans le scénario prudent.",
     "weeklyTitle": "Évolution par semaine (prudent)",
     "weekLabel": "Sem. {{n}}",
     "movementsTitle": "Mouvements prévus",

@@ -21,6 +21,7 @@ import { linkCode, lookupCode, type ScanHit } from './resolve';
 import { useBarcodeScan, useCameraOffered, type CameraStatus } from './useBarcodeScan';
 import { PhoneAlsoHint, PhoneHint } from '../../pwa/PhoneHint';
 import './scan.css';
+import { unitLabel } from '../../i18n/seed-label';
 
 /** What a screen answers to a scan: a good one (beep) or a plain refusal / warning (low tone). */
 export type ScanApplied = { tone: 'ok' | 'warn'; text: string };
@@ -301,7 +302,7 @@ function QtyPrompt({ hit, onDone, onCancel }: { hit: ScanHit; onDone: (qty: numb
     >
       <label htmlFor={id} className="o-scan__ask-label">
         <strong><bdi>{hit.itemName}</bdi></strong>
-        <span><BidiText text={t('scan.howMany', { unit: iso(hit.unitCode) })} /></span>
+        <span><BidiText text={t('scan.howMany', { unit: iso(unitLabel(hit.unitCode)) })} /></span>
       </label>
       <input
         id={id}

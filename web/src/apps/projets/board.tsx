@@ -23,6 +23,7 @@ import { withProjectEvent } from './events';
 import '../../views/bureau/bureau.css';
 import { formatMinutes, isFrozen } from './logic';
 import { Faces, pk, Refusal, Row, StateDot } from './ui';
+import { taskStageLabel } from '../../i18n/seed-label';
 
 type Stage = OpOutput<typeof taskStagesList>[number];
 type Card = OpOutput<typeof tasksList>['rows'][number];
@@ -263,16 +264,16 @@ export function ProjectBoard() {
       emptyState: columns[i]?.isPending ? <Loading rows={2} /> : columns[i]?.isError ? null : undefined,
       head: (
         <header className="o-pj-col__head">
-          <span className="o-pj-col__title">{s.name}</span>
+          <span className="o-pj-col__title">{taskStageLabel(s.name)}</span>
           <span className="o-pj-col__count" data-zero={s.taskCount === 0 || undefined}>
             {s.taskCount}
           </span>
           {canWrite && (
             <>
-              <button type="button" className="o-pj-col__btn" aria-label={i18n.t('board.stageSettings', { ns: 'projet', stage: s.name })} title={label(pk('stage.edit'))} onClick={() => setEditing(s)}>
+              <button type="button" className="o-pj-col__btn" aria-label={i18n.t('board.stageSettings', { ns: 'projet', stage: taskStageLabel(s.name) })} title={label(pk('stage.edit'))} onClick={() => setEditing(s)}>
                 <GearIcon />
               </button>
-              <button type="button" className="o-pj-col__btn" aria-label={i18n.t('board.quickIn', { ns: 'projet', stage: s.name })} title={label(pk('board.quickCreate'))} onClick={() => setQuick(s.id)}>
+              <button type="button" className="o-pj-col__btn" aria-label={i18n.t('board.quickIn', { ns: 'projet', stage: taskStageLabel(s.name) })} title={label(pk('board.quickCreate'))} onClick={() => setQuick(s.id)}>
                 <PlusIcon />
               </button>
             </>
@@ -297,7 +298,7 @@ export function ProjectBoard() {
             <select aria-label={label(pk('jumpStage'))} className="o-field__input o-stage-jump" value=""
               onChange={e => document.getElementById('stage-' + e.target.value)?.scrollIntoView({ inline: 'start', block: 'nearest' })}>
               <option disabled value="">{label(pk('jumpStage'))}</option>
-              {stages.data?.map(stage => <option key={stage.id} value={stage.id}>{i18n.t('numberedOption', { ns: 'views', label: stage.name, n: stage.taskCount })}</option>)}
+              {stages.data?.map(stage => <option key={stage.id} value={stage.id}>{i18n.t('numberedOption', { ns: 'views', label: taskStageLabel(stage.name), n: stage.taskCount })}</option>)}
             </select>
             <DragBoard columns={cols} idOf={(t) => t.id} card={(t) => <TaskCard t={t} />} columnLabel={(id) => stages.data?.find((s) => s.id === id)?.name ?? ''} canDrag={canWrite} onMove={move} after={canWrite ? <NewStage projectId={projectId} /> : undefined} />
           </>

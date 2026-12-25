@@ -7,6 +7,7 @@ import { useApiClient, useOp } from '../api/query';
 import { Dialog } from '../views/dialog/Dialog';
 import type { Many2OneSource, Option } from '../views/form/types';
 import { ErrorState } from '../views/states/states';
+import { unitLabel } from '../i18n/seed-label';
 
 type Kind = 'supplier' | 'item' | 'unit';
 
@@ -86,7 +87,7 @@ function useCreateRecord(kind: Kind, onCreated: (option: Option) => void) {
           {t('creation.selectUnit')}
           <select className="o-field__input" value={unitId} required disabled={busy || !units.data} onChange={(e) => setUnit(e.target.value)}>
             {units.data?.length !== 1 && <option value="">{t('creation.selectUnit')}</option>}
-            {units.data?.map((u) => <option key={u.id} value={u.id}>{u.code}</option>)}
+            {units.data?.map((u) => <option key={u.id} value={u.id}>{unitLabel(u.code)}</option>)}
           </select>
         </label>
       ))}

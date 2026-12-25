@@ -36,6 +36,7 @@ import { scanIntoUnitLines } from '../../views/scan/lines';
 import { qtyText, type ScanHit } from '../../views/scan/resolve';
 import { iso } from '../../views/scan/bidi';
 import { allocationAction, AllocationNotice, pickingGear, releaseSelected } from './picking-actions';
+import { unitLabel } from '../../i18n/seed-label';
 
 const k = (s: string) => `inventaire:receipts.${s}` as LabelKey;
 const p = (s: string) => `inventaire:picking.${s}` as LabelKey;
@@ -166,7 +167,7 @@ export function useItemName(id: string | null): string {
 }
 export function useUnitCode(id: string | null): string {
   const q = useOp(unitsList, {}, { enabled: id !== null });
-  return q.data?.find((u) => u.id === id)?.code ?? '';
+  return unitLabel(q.data?.find((u) => u.id === id)?.code ?? '');
 }
 /** A new document goes to the company's default depot (the database's choice): shown under this value. */
 export const DEFAULT_LOCATION = 'default';
@@ -545,7 +546,7 @@ export function useReceiptScan() {
   const tracked = useTrackedItems();
   return (lines: ReceiptLineDraft[], hit: ScanHit, qty: number) => {
     const r = scanIntoUnitLines(lines, hit, qty, newReceiptLine);
-    const unit = r.unitId !== null && r.unitId === hit.unitId ? hit.unitCode : hit.baseUnitCode;
+    const unit = unitLabel(r.unitId !== null && r.unitId === hit.unitId ? hit.unitCode : hit.baseUnitCode);
     const words = { ns: 'inventaire' as const, item: iso(hit.itemName), amount: iso(`${qtyText(r.total)} ${unit}`) };
     // review S2-3: the lot of the line that took the scan is named; a lot-tracked item without one is asked for it
     if (r.line.batchNumber) return { lines: r.lines, text: i18n.t('scan.linesAddedLotNamed', { ...words, lot: iso(r.line.batchNumber) }) };

@@ -1008,12 +1008,12 @@
       "draft": "Brouillon",
       "unpaid": "À payer",
       "overdue": "En retard",
-      "paid": "Payée"
+      "paid": "Payées"
     },
     "filters": {
       "mine": "Mes factures",
       "draft": "Brouillon",
-      "posted": "Comptabilisé",
+      "posted": "Comptabilisées",
       "unpaid": "Non payées",
       "overdue": "En retard",
       "paid": "Payées"
@@ -1036,10 +1036,10 @@
     },
     "paymentState": {
       "not_paid": "Non payée",
-      "partial": "Partiellement réglé",
+      "partial": "Partiellement réglée",
       "in_payment": "En paiement",
-      "paid": "Payé",
-      "credited": "Soldé par avoir"
+      "paid": "Payée",
+      "credited": "Soldée par avoir"
     }
   },
   "factureExemption": {
