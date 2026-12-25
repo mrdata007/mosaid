@@ -73,6 +73,7 @@ CREATE VIEW app._payment_status_live WITH (security_invoker = true) AS
 ALTER VIEW app._payment_status_live OWNER TO app_owner;
 REVOKE ALL ON app._payment_status_live FROM PUBLIC, app_user;
 
+SET LOCAL check_function_bodies = off;  -- as 1601: a database without 0328 yet installs them too
 DO $patch$
 DECLARE r record; body text; n int; guarded boolean;
 BEGIN
@@ -375,6 +376,7 @@ $n$),
     EXECUTE replace(body,r.old,r.new);
   END LOOP;
 END $patch$;
+SET LOCAL check_function_bodies = on;
 
 REVOKE EXECUTE ON FUNCTION app.post_stock_movement(uuid,uuid,uuid,app.movement_type,numeric,bigint,text,uuid,uuid,timestamptz,bigint) FROM PUBLIC, app_user;
 -- Its callers run as app_owner (checked, as in 1593).
