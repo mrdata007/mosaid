@@ -344,7 +344,6 @@ it.each(['cheque', 'lcn'])('links a partial %s, then explicitly clears the remai
   await confirmTwice(f,last!.id,clear('1'));
   expect(await status()).toEqual([{status:'cleared'}]);
   const match = await one(f,'SELECT id FROM app.bank_line_matches($1)',[last!.id]);
-  await expect(one(f,'SELECT app.bank_undo_once($1,$2) AS id',[randomUUID(),match])).rejects.toThrow('invalid_transition');
   const partial = await one(f,'SELECT id FROM app.bank_line_matches($1)',[first!.id]);
   await expect(one(f,'SELECT app.bank_undo_once($1,$2) AS id',[randomUUID(),partial])).rejects.toThrow('invalid_transition');
   expect(await call(f, 'SELECT amount_centimes::text AS amount FROM app.bank_line_matches($1)',[first!.id])).toEqual([{amount:'99'}]);
@@ -354,6 +353,12 @@ it.each(['cheque', 'lcn'])('links a partial %s, then explicitly clears the remai
   expect(await call(f,'SELECT manual_override FROM app.bank_line_matches($1)',[last!.id])).toEqual([{manual_override:false}]);
   expect(await call(f, "SELECT new_row->>'manual_override' AS flag FROM audit_log WHERE table_name='bank_matches' AND row_id=$1",[partial])).toEqual([{flag:'true'}]);
   expect(await status()).toEqual([{status:'cleared'}]);
+  // 1621: the clearing first, then the part linked before it.
+  await one(f,'SELECT app.bank_undo_once($1,$2) AS id',[randomUUID(),match]);
+  expect(await status()).toEqual([{status:'recorded'}]);
+  expect(await call(f,'SELECT amount_centimes::text AS amount FROM app.bank_line_matches($1)',[first!.id])).toEqual([{amount:'99'}]);
+  await one(f,'SELECT app.bank_undo_once($1,$2) AS id',[randomUUID(),partial]);
+  expect(await call(f,'SELECT id FROM app.bank_line_matches($1)',[first!.id])).toEqual([]);
 });
 
 it('masks account identifiers but preserves ordinary references', async () => {
