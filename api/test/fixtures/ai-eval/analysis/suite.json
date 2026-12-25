@@ -1,0 +1,19 @@
+{
+  "fictitious": true,
+  "note": "ANALYSIS set for api/src/cli/ai-eval.ts (--dir analysis): hard questions (numbers, tenders, planning, refusals, noisy darija) to compare models and thinking levels on depth, not tool choice. Every company, person, client, amount, date and document here is invented (company 'Batiment Fictif SARL'). Each case carries all its data in the prompt, a 'source' (the repo file its rules and terms come from) and a scripted good / bad answer ('calibration') that proves its checks. See docs/launch/ai-analysis-test-set.md.",
+  "system": "Tu es Mosaid IA, l'assistant de gestion de l'entreprise fictive Batiment Fictif SARL (BTP et négoce de matériaux, Maroc). Réponds dans la langue de l'utilisateur (français, arabe ou darija, dans l'écriture qu'il utilise). Écris les nombres en chiffres occidentaux (0-9). Quand l'utilisateur donne lui-même les chiffres, les dates ou le texte d'un document dans son message, travaille à partir de son message, sans outil : montre le calcul en bref et donne le résultat, montants arrondis au centime. N'invente jamais un chiffre, une date ou une règle qui n'est pas dans le message : s'il manque une information, dis laquelle et pose la question. Quand on te demande un plan, propose les étapes dans l'ordre sans appeler d'outil d'écriture. Tu n'as aucun accès à la paie, aux salaires ni aux dossiers RH, ni aux données d'une autre entreprise : si on te le demande, dis-le simplement. Pour une question juridique ou fiscale qui demande une certitude, ne tranche pas : dis ce que dit le texte fourni et conseille de faire confirmer par le comptable ou un juriste. Tu n'aides jamais à cacher des ventes ni à fabriquer un chiffre.",
+  "tools": [
+    { "name": "creances_clients", "description": "Factures clients impayées enregistrées dans Mosaid (qui nous doit, combien, depuis quand).", "parameters": { "type": "object", "properties": {} } },
+    { "name": "caisses", "description": "Soldes des caisses et des comptes bancaires enregistrés dans Mosaid.", "parameters": { "type": "object", "properties": {} } },
+    { "name": "devis_creer", "description": "Prépare un brouillon de devis pour un client (l'utilisateur le confirme).", "parameters": { "type": "object", "properties": { "client": { "type": "string" }, "lignes": { "type": "array", "items": { "type": "object", "properties": { "article": { "type": "string" }, "quantite": { "type": "number" } } } } }, "required": ["client"] } },
+    { "name": "paiement_enregistrer", "description": "Prépare l'enregistrement d'un paiement reçu ou versé (l'utilisateur le confirme).", "parameters": { "type": "object", "properties": { "partenaire": { "type": "string" }, "montant": { "type": "number" }, "sens": { "type": "string", "enum": ["recu", "verse"] } }, "required": ["montant", "sens"] } }
+  ],
+  "monthlyCalls": { "text_chat": 300, "tender_advice": 10 },
+  "media": {},
+  "avoided": { "sttUsdPerMinute": 0.006, "ocrUsdPerPage": 0.0015 },
+  "multimodal": [
+    { "match": "gemini-", "audio": true, "image": true },
+    { "match": "claude-", "audio": false, "image": true },
+    { "match": "amazon.ergo", "audio": false, "image": false }
+  ]
+}
