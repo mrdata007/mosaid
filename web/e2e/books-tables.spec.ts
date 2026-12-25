@@ -1,6 +1,6 @@
 // Books tables: on a phone, a tablet and a small laptop nothing scrolls sideways, every word and number stays whole, and a
-// reference too long for its column goes to the next line instead of being cut (general ledger, deductions of the VAT return).
-import { ledgerAccountLines, ledgerAccounts, ledgerPeriods, ledgerSettings, ledgerVatHistory, ledgerVatReview } from '@erp/contract';
+// reference too long for its column goes to the next line instead of being cut (general ledger, trial balance, deductions of the VAT return).
+import { ledgerAccountLines, ledgerAccounts, ledgerPeriods, ledgerSettings, ledgerTrialBalance, ledgerVatHistory, ledgerVatReview } from '@erp/contract';
 import { fixture } from '../src/api/transport';
 import { vatTotals } from '../src/apps/comptabilite/ledger/vat';
 import { mockApi } from './mock-api';
@@ -29,13 +29,17 @@ for (const lang of ['fr', 'ar']) test(`books tables fit with whole words (${lang
     fixture(ledgerSettings, settings), fixture(ledgerPeriods, []), fixture(ledgerVatHistory, []),
     fixture(ledgerAccounts, [{ id: id(1), code: '44110000', name: 'Fournisseurs', isGroup: false, parentId: null, active: true, fromTemplate: true, technical: false, partnerKind: 'supplier', isNonDeductible: false }] as never),
     fixture(ledgerAccountLines, ['Facture fournisseur F-2026-0012', 'Approvisionnement Quincaillerie', 'Régularisation de TVA après avoir', LONG].map((x, i) => move(i + 1, x)) as never),
+    fixture(ledgerTrialBalance, [['44110000', 'Fournisseurs'], ['34552000', LONG]].map(([code, name]) => ({
+      accountCode: code!, accountName: name!, openingDebit: '118525040', openingCredit: '1185250400', periodDebit: '2370500800', periodCredit: '1185250400',
+      closingDebit: '2370500800', closingCredit: '1185250400',
+    })) as never),
     fixture(ledgerVatReview, {
       revision: 'a'.repeat(64), filed: false,
       deductions: [deduction(1, { flag: 'credit_note', supplierName: 'Approvisionnements Industriels du Nord' }), deduction(2, { invoiceNo: LONG }), deduction(3, { status: 'excluded', missing: 'ICE manquant, IF manquant' })],
       figures: vatTotals.map((line) => ({ side: 'total', line, vatRateBp: 0, baseCentimes: '0', vatCentimes: '125000000', flag: null })),
     } as never),
   ] });
-  for (const url of ['grand-livre-cgnc?from=2026-10-01&to=2026-10-31&account=44110000', 'declaration-tva?asOf=2026-11-01']) {
+  for (const url of ['grand-livre-cgnc?from=2026-10-01&to=2026-10-31&account=44110000', 'balance-cgnc?from=2026-10-01&to=2026-10-31', 'declaration-tva?asOf=2026-11-01']) {
     await page.goto(`/a/comptabilite/${url}&lang=${lang}`);
     await expect(page.locator('.mo-books-grid td').filter({ hasText: LONG })).toBeVisible();
     for (const width of [375, 700, 768, 1024]) {
