@@ -127,7 +127,7 @@ function ActionProvider({ app, actionId, action, sub, children }: { app: AppDef;
   return <ActionContext.Provider value={value}>{children}</ActionContext.Provider>;
 }
 
-// Capture switched off: its own chunk (the capture words come with it)
+// Capture switched off: its own chunk
 const CaptureDisabled = lazy(() => import('../apps/capture/disabled').then((m) => ({ default: m.CaptureDisabled })));
 // Excel / CSV import screens (?import=..., views/import/route.ts): their own chunk, loaded on first use
 const ImportRoute = lazy(loadImportRoute);

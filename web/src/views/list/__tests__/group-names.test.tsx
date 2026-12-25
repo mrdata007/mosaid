@@ -48,7 +48,7 @@ function open(path: string, ops: FixtureEntry[], wrap: (t: Transport) => Transpo
 const groupRows = () => Array.from(document.querySelectorAll('.o-list__group-btn')).map((b) => b.textContent);
 
 /** The lists of the report: code sent by the server -> the words in French, in Arabic. */
-const PAYMENT = { recorded: ['Enregistré', 'مسجّل'], deposited: ['Déposé', 'مودع'], cleared: ['Encaissé', 'مصادق عليه'], bounced: ['Rejeté', 'مرفوض'], cancelled: ['Annulé', 'ملغى'], endorsed: ['Endossé', 'مُظَهَّر'] };
+const PAYMENT = { recorded: ['Enregistré', 'مسجّل'], deposited: ['Déposé', 'مودع'], cleared: ['Encaissé', 'محصّل'], bounced: ['Rejeté', 'مرفوض'], cancelled: ['Annulé', 'ملغى'], endorsed: ['Endossé', 'مُظَهَّر'] };
 /** Money paid out: "Payé", never "Encaissé" (received). */
 const PAID_OUT = { ...PAYMENT, cleared: ['Payé', 'مؤدى'] };
 const METHOD = { cash: ['Espèces', 'نقداً'], cheque: ['Chèque', 'شيك'], transfer: ['Virement', 'تحويل بنكي'], lcn: ['LCN', 'كمبيالة'] };

@@ -1,16 +1,17 @@
 // Capture switched off for the company (shell/ActionPage): the page keeps its name, says why and offers the manual way.
-import '../../i18n/ns/capture';
 import { Link } from 'react-router';
 import { useTranslation } from 'react-i18next';
+import { useLabel } from '../../shell/context';
 import { Empty } from '../../views/states/states';
+import type { ActionDef } from '../registry';
 import { PageTitle } from '../page-title';
 
-export function CaptureDisabled({ canCreateBill, titleKey }: { canCreateBill: boolean; titleKey: string }) {
+export function CaptureDisabled({ canCreateBill, titleKey }: { canCreateBill: boolean; titleKey: ActionDef['titleKey'] }) {
   const { t } = useTranslation('shell');
-  const { t: tc } = useTranslation('capture');
+  const label = useLabel();
   return (
     <div className="o-content" data-capture-disabled="">
-      <PageTitle>{tc(titleKey === 'capture:review.title' ? 'review.title' : 'upload.title')}</PageTitle>
+      <PageTitle>{label(titleKey)}</PageTitle>
       <Empty title={t('captureDisabled.title')} help={t('captureDisabled.help')} />
       <div className="o-state__actions">
         {canCreateBill && (
