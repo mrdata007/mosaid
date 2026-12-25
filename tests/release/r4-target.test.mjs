@@ -5,6 +5,8 @@ import test from 'node:test';
 import { checkR4Target, validateR4Target } from '../../tools/r4-target.ts';
 
 const origin = 'https://stage.example.test';
+/** A refusal comes back in about a second; an entry point that started a run instead would not come back by itself. */
+const REFUSAL_MS = 60_000;
 const allowed = { R4_ALLOW_TARGET: 'stage.example.test', R4_APP_ORIGIN: origin };
 test('live domains, nested subdomains and the live address are always refused on every target', () => {
   for (const host of ['mosaid.ma', 'app.mosaid.ma', 'api.mosaid.ma', 'portail.mosaid.ma', 'a.B.MOSAID.MA.', '2.31.160.130', '[::ffff:2.31.160.130]']) {
@@ -41,7 +43,8 @@ test('both actual entry points refuse production and missing approval before sta
       ['', '', /Set R4_ALLOW_TARGET/],
     ]) {
       const env = { ...base, R4_APP_ORIGIN: host, R4_ALLOW_TARGET: approval };
-      const result = spawnSync(process.execPath, args, { cwd, encoding: 'utf8', env });
+      const result = spawnSync(process.execPath, args, { cwd, encoding: 'utf8', env, timeout: REFUSAL_MS, killSignal: 'SIGKILL' });
+      assert.equal(result.error, undefined, `${args[0]} did not answer in ${REFUSAL_MS / 1000} s`);
       assert.equal(result.status, 1);
       assert.match(result.stderr, error);
       assert.doesNotMatch(result.stdout, /Private hunter|Running \d+ tests/);

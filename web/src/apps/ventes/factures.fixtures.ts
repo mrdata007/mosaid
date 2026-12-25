@@ -97,6 +97,8 @@ export interface InvoicingOptions {
   /** Today for the invoice date (Casablanca), default 2026-11-18. */
   today?: string;
   draftZeroVat?: boolean;
+  /** The draft of FORM_INVOICES comes from no order (typed lines, no item: nothing to deliver). */
+  freeDraft?: boolean;
   /** W2-A: legal mentions the database would report missing per customer (rule keys seller.* / buyer.* / document.*):
    *  posting that customer's invoice answers missing_mentions, invoices.missing_mentions lists them. */
   missingMentions?: Record<string, string[]>;
@@ -185,6 +187,10 @@ export function invoicingServer(orders: OrdersState, opts: InvoicingOptions = {}
       invoice.lines = [{ ...first!, vatRateBp: 0, vatCentimes: 0, ttcCentimes: first!.htCentimes }, ...rest];
       invoice.vatCentimes -= first!.vatCentimes;
       invoice.ttcCentimes -= first!.vatCentimes;
+    }
+    if (kind === 'draft' && opts.freeDraft) {
+      invoice.salesOrderId = null;
+      invoice.lines = invoice.lines.map((l) => ({ ...l, itemId: null, salesOrderLineId: null }));
     }
     invoices.set(invoice.id, invoice);
   }

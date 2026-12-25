@@ -740,4 +740,39 @@ describe('W4-7a: issued cheque/LCN bank-statement link, 51419 -> 5141x, and safe
     expect(bouncedView!.v.outcomeOn).toBe(bounceDay);
     expect(bouncedView!.v.bankDebitDate).toBe(m2DebitDay);
   });
+
+  /** A cheque handed over today with two bank lines of today at its amount. */
+  async function twoLines(name: string, number: number) {
+    const x = await setupCo(name, 1);
+    const book = await createBook(x.asOwnerPin, x.bank1, 'cheque', String(number).padStart(7, '0'), String(number + 4).padStart(7, '0'));
+    const bill = await createBill(x.co, `FAC-${number}`, today, 90_000, 15_000);
+    const chq = await createAndGivePaper(x.asOwnerPin, { bookId: book, supplierId: x.co.p.supplier, amount: 90_000, issueDate: today, allocations: [{ document_id: bill, amount_centimes: 90_000 }] });
+    const st = await stageStatement(x.asOwnerPin, x.bank1, today, today, 500_000, [[today, `CHQ ${chq.leafNumber}`, -90_000], [today, `CHQ ${chq.leafNumber} B`, -90_000]]);
+    const link = (l: number) => x.asOwnerPin('SELECT app.issued_link_bank_line_once($1,$2,$3)', [randomUUID(), chq.paperId, st.lines[l]!.id]);
+    const unlink = () => x.asOwnerPin("SELECT app.issued_unlink_bank_line_once($1,$2,'Mauvaise ligne')", [randomUUID(), chq.paperId]);
+    return { ...x, chq, st, link, unlink };
+  }
+
+  it('1622: a cheque whose payment kept a later day after an undone clearing is offered on its true line and linked to it', async () => {
+    const x = await twoLines('Ancienne date SARL', 4101);
+    await x.link(1);
+    await x.unlink();
+    await db.asAdmin((q) => q('UPDATE payments SET status_changed_on=$2 WHERE id=$1', [x.chq.paymentId, addDays(today, 1)]));
+    const offered = await x.asOwnerPin<{ id: string }>('SELECT line_id::text AS id FROM app.issued_bank_line_candidates($1)', [x.chq.paperId]);
+    expect(offered.map((r) => r.id).sort()).toEqual(x.st.lines.map((l) => l.id).sort());
+    await x.link(0);
+    const [p] = await db.asAdmin((q) => q<{ s: string; d: string }>('SELECT status::text AS s, status_changed_on::text AS d FROM payments WHERE id=$1', [x.chq.paymentId]));
+    expect(p).toEqual({ s: 'cleared', d: today });
+    await expectChecksClean(x.co);
+  });
+
+  it('1622: taking a cheque that came back unpaid off its line says so, as the bank page does, and changes nothing', async () => {
+    const x = await twoLines('Cheque revenu SARL', 4201);
+    await x.link(0);
+    await x.asOwnerPin("SELECT app.instrument_outcome($1,$2,'rejected',$3::date,'Provision insuffisante',NULL)", [randomUUID(), x.chq.paperId, today]);
+    await expect(x.unlink()).rejects.toThrow('instrument_bounced');
+    const [kept] = await db.asAdmin((q) => q<{ n: number }>('SELECT count(*)::int AS n FROM issued_instrument_bank_links WHERE issued_instrument_id=$1 AND unlinked_at IS NULL', [x.chq.paperId]));
+    expect(kept!.n).toBe(1);
+    await expectChecksClean(x.co);
+  });
 });

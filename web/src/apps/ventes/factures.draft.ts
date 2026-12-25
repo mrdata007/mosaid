@@ -375,6 +375,35 @@ export function typedLinesOf(rec: Invoice, fmt: { qty: (decimal: string) => stri
   }));
 }
 
+type Totals = Pick<Invoice, 'htCentimes' | 'vatCentimes' | 'ttcCentimes'>;
+const sameTotals = (a: Totals, b: Totals): boolean => a.htCentimes === b.htCentimes && a.vatCentimes === b.vatCentimes && a.ttcCentimes === b.ttcCentimes;
+
+/** The same lines with the VAT rounded line by line, as the drafts made before 0735 keep it (invoices.vat_rounding = 'line'). */
+function totalsByLine(lines: readonly TypedLine[], pricesIncludeVat: boolean): Totals {
+  const each = lines.map((l) => previewNewInvoiceTotals([l], pricesIncludeVat));
+  const sum = (key: keyof Totals) => each.reduce((s, x) => s + x[key], 0);
+  return { htCentimes: sum('htCentimes'), vatCentimes: sum('vatCentimes'), ttcCentimes: sum('ttcCentimes') };
+}
+
+/**
+ * HT / TVA / TTC of the draft on screen before it is saved, only when they are certain to be what app.save_invoice_draft
+ * then writes; null = not certain, the sheet shows the saved totals and says so. What the database works out itself:
+ * - an invoice of an order: the deposits deducted again (_invoice_apply_deposits), the order line's price before
+ *   discount and its Rem.% (_write_invoice_lines): never shown;
+ * - deduction lines, a deposit invoice's lines, lines of a delivery note: written or refused by the database: never shown;
+ * - each line qty x price rounded once, then the VAT, per rate or (older drafts) per line. Which one is not in
+ *   invoices.get: it is the one that gives the saved totals; when both do, both must give the same new totals.
+ */
+export function editedTotals(rec: Invoice, before: readonly TypedLine[], now: readonly TypedLine[]): Totals | null {
+  if (!editableInvoice(rec) || rec.isDeposit || rec.salesOrderId || (rec.deductions ?? []).length > 0) return null;
+  if (rec.lines.some((l) => l.salesOrderLineId || l.deliveryNoteLineId || l.deductsInvoiceId || l.discountBp || (l.listPriceCentimes ?? null) !== null)) return null;
+  if (now.some((l) => l.salesOrderLineId) || 'error' in linesInput(before) || 'error' in linesInput(now)) return null;
+  const incl = rec.pricesIncludeVat;
+  const [first, ...others] = [previewNewInvoiceTotals, totalsByLine].filter((f) => sameTotals(f(before, incl), rec)).map((f) => f(now, incl));
+  if (!first || others.some((o) => !sameTotals(o, first))) return null;
+  return { htCentimes: first.htCentimes, vatCentimes: first.vatCentimes, ttcCentimes: first.ttcCentimes };
+}
+
 /**
  * The invoices.update request: a header key only when it changed, the lines only when one of them changed (then
  * every line, which replaces them all). `before` = the lines as invoices.get gave them (typedLinesOf).

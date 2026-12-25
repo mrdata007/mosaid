@@ -46,7 +46,7 @@ export function Table({ title, labels, rows, numeric }: { title: string; labels:
   const label = useLabel();
   if (!rows.length) return <Empty help={label(key('empty'))} />;
   return (
-    <div className="o-pf-scroll mo-books-grid" role="region" aria-label={title} tabIndex={0} data-wide={labels.length > 7 || undefined}>
+    <div className="o-pf-scroll mo-books-grid" role="region" aria-label={title} tabIndex={0} data-wide={labels.length > 6 || undefined}>
       <table className="o-list" aria-label={title}>
         <thead><tr>{labels.map((s, i) => <th key={s} scope="col" data-money={i >= numeric || undefined}>{label(key(s))}</th>)}</tr></thead>
         <tbody>{rows.map((r) => (
@@ -210,7 +210,7 @@ function TrialBalance({ range }: { range: Range }) {
     id: r.accountCode,
     cells: [
       <Link key="link" className="o-link" to={reportUrl('grand-livre-cgnc', range, { account: r.accountCode })}>
-        <bdi>{r.accountCode}{separator}{r.accountName}</bdi>
+        <bdi>{r.accountCode}{separator}<Words>{r.accountName}</Words></bdi>
       </Link>,
       ...totals.map((k) => amount(r[k])),
     ],

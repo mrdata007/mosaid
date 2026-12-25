@@ -226,6 +226,45 @@ describe('FW1 posting and cancelling a draft', () => {
     expect(calls('invoices.post')).toEqual([{ invoiceId: FORM_INVOICES.draft, deliverLocationId: null }]);
   });
 
+  it('Confirmer with changes not saved yet: the sheet shows the new totals before anything is saved, the ones the invoice then gets', async () => {
+    const { user, calls } = renderAt([`/a/ventes/factures/${FORM_INVOICES.draft}`], { invoicing: { live: true, freeDraft: true } });
+    await user.click(await screen.findByRole('button', { name: 'Confirmer' }));
+    const facts = async () => [...within(await screen.findByRole('dialog', { name: 'Confirmer cette facture ?' })).getByTestId('post-confirm').querySelectorAll('.o-post-confirm__row')]
+      .slice(-3).map((r) => r.querySelector('dd')!.textContent!.replace(/\s/g, ' '));
+    const saved = await facts();
+    await user.click(screen.getByRole('button', { name: 'Retour' }));
+    const qty = screen.getByRole('textbox', { name: 'Quantité 1' });
+    await user.clear(qty);
+    await user.type(qty, '7');
+    await user.click(screen.getByRole('button', { name: 'Confirmer' }));
+    const shown = await facts();
+    expect(shown).not.toEqual(saved);
+    const sheet = screen.getByRole('dialog', { name: 'Confirmer cette facture ?' });
+    expect(sheet).toHaveTextContent('Les montants ci-dessus comprennent vos modifications.');
+    expect(calls('invoices.update')).toHaveLength(0);
+    await user.click(within(sheet).getByRole('button', { name: 'Confirmer la facture' }));
+    expect(await screen.findByRole('heading', { level: 1, name: 'FA-2026-0012' })).toBeInTheDocument();
+    expect(calls('invoices.update')).toHaveLength(1);
+    const totals = [...document.querySelectorAll('.o-totals__row dd')].map((x) => x.textContent!.replace(/\s/g, ' '));
+    for (const x of shown) expect(totals).toContain(x);
+  });
+
+  it('Confirmer with changes not saved yet on an invoice of an order: the saved totals and the note that says so (the database works out deposits and discounts)', async () => {
+    const { user } = renderAt([`/a/ventes/factures/${FORM_INVOICES.draft}`], { invoicing: { live: true } });
+    await user.click(await screen.findByRole('button', { name: 'Confirmer' }));
+    const facts = async () => (await screen.findByRole('dialog', { name: 'Confirmer cette facture ?' })).querySelector('[data-testid="post-confirm"] dl')!.textContent;
+    await within(await screen.findByRole('dialog', { name: 'Confirmer cette facture ?' })).findByText('FA-2026-0012');
+    const saved = await facts();
+    await user.click(screen.getByRole('button', { name: 'Retour' }));
+    const qty = screen.getByRole('textbox', { name: 'Quantité 1' });
+    await user.clear(qty);
+    await user.type(qty, '7');
+    await user.click(screen.getByRole('button', { name: 'Confirmer' }));
+    await within(await screen.findByRole('dialog', { name: 'Confirmer cette facture ?' })).findByText('FA-2026-0012');
+    expect(await facts()).toBe(saved);
+    expect(screen.getByRole('dialog', { name: 'Confirmer cette facture ?' })).toHaveTextContent('les montants ci-dessus sont ceux du dernier enregistrement.');
+  });
+
   it('MOS-UX-018: refused because invoicing is off, the owner gets a link to the switch', async () => {
     // the screen still thinks invoicing is on (B19 disables Confirmer when it knows it is not): the server refuses
     const { user, router } = renderAt([`/a/ventes/factures/${FORM_INVOICES.draft}`], { companyLive: true });

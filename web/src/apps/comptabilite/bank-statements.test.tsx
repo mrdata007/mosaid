@@ -499,5 +499,5 @@ it('W4-7a S3: shows clear FR message when bank link is refused with invalid_date
   await user.click(await screen.findByRole('button', { name: /Compte Attijari/ }, { timeout: 10_000 }));
   await user.click(await screen.findByRole('button', { name: /DEBIT CHQ 0008888/ }));
   await user.click(await screen.findByRole('button', { name: 'Confirmer le rapprochement · 500,00\u00a0DH' }));
-  expect(await screen.findByText(/antérieure à la date de remise ou à un rapprochement annulé précédent/)).toBeInTheDocument();
+  expect(await screen.findByText(/ni dans le futur, ni avant le jour où le papier a été remis/)).toBeInTheDocument();
 });

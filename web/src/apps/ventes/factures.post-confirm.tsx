@@ -1,7 +1,7 @@
 // FW1 (UX audit 2026-12-01).
 // MOS-UX-004: "Confirmer" on a draft invoice or credit note asks once first. The sheet says, in plain words, the
 // number the document will get (invoices.next_number, 0946: the counter's next number now, the database's, never
-// computed here), the customer, the totals as saved (HT / TVA / TTC: the database's), that it can no longer be
+// computed here), the customer, the totals (HT / TVA / TTC: the database's; with changes not saved yet, those of the lines on screen), that it can no longer be
 // changed, and how a mistake is put right afterwards (an invoice by an "Avoir", a credit note by a new invoice).
 // Enter confirms (the confirm button is the default one): one key more, no PIN added; the posting op, its PIN and its
 // refusals are unchanged.
@@ -25,7 +25,7 @@ import './factures.css';
 type Invoice = NonNullable<OpOutput<typeof invoicesGet>>;
 
 /** FormAction.confirm.detail of Confirmer on a draft invoice / credit note. */
-export function PostConfirmDetail({ rec, dirty }: { rec: Invoice; dirty: boolean }) {
+export function PostConfirmDetail({ rec, dirty, totals = null }: { rec: Invoice; dirty: boolean; totals?: Pick<Invoice, 'htCentimes' | 'vatCentimes' | 'ttcCentimes'> | null }) {
   const { t } = useTranslation('ventes');
   const credit = rec.kind === 'credit_note';
   const company = useOp(meCompany, {});
@@ -35,6 +35,7 @@ export function PostConfirmDetail({ rec, dirty }: { rec: Invoice; dirty: boolean
   const open = useOpenable();
   const switchTo = notLive && company.data?.isOwner ? open(INVOICING_SWITCH_PATH) : null;
   const p = (key: string) => `${credit ? 'creditPostConfirm' : 'postConfirm'}.${key}` as 'postConfirm.locked';
+  const shown = (dirty && totals) || rec;
   const number = n.isPending ? t('postConfirm.numberLoading') : (n.data?.displayNumber ?? null);
   return (
     <div className="o-post-confirm" data-testid="post-confirm">
@@ -64,19 +65,19 @@ export function PostConfirmDetail({ rec, dirty }: { rec: Invoice; dirty: boolean
         <div className="o-post-confirm__row">
           <dt>{t('postConfirm.ht')}</dt>
           <dd>
-            <Money centimes={rec.htCentimes} />
+            <Money centimes={shown.htCentimes} />
           </dd>
         </div>
         <div className="o-post-confirm__row">
           <dt>{t('postConfirm.vat')}</dt>
           <dd>
-            <Money centimes={rec.vatCentimes} />
+            <Money centimes={shown.vatCentimes} />
           </dd>
         </div>
         <div className="o-post-confirm__row" data-big>
           <dt>{t('postConfirm.ttc')}</dt>
           <dd>
-            <Money centimes={rec.ttcCentimes} />
+            <Money centimes={shown.ttcCentimes} />
           </dd>
         </div>
       </dl>
@@ -85,7 +86,7 @@ export function PostConfirmDetail({ rec, dirty }: { rec: Invoice; dirty: boolean
         <li>{t(p('locked'))}</li>
         <li>{t(p('correct'))}</li>
       </ul>
-      {dirty && <p className="o-dialog__text o-post-confirm__note">{t('postConfirm.dirty')}</p>}
+      {dirty && <p className="o-dialog__text o-post-confirm__note">{t(totals ? 'postConfirm.dirty' : 'postConfirm.dirtySaved')}</p>}
     </div>
   );
 }
