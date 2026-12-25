@@ -1084,6 +1084,17 @@ html[data-customer] .o-list:not([data-phone-cards]) :is(th, td)[data-tabular] {
   color: var(--o-color-text);
 }
 
+/* the chevron keeps its size; the click area around it is 30 px */
+html[data-customer] .o-list__expand {
+  position: relative;
+}
+
+html[data-customer] .o-list__expand::after {
+  content: '';
+  position: absolute;
+  inset: calc(-1 * var(--mo-s-3));
+}
+
 /* A phone held sideways can use the desktop list without a mouse. */
 @media (pointer: coarse), (width < 48em) {
   html[data-customer] .o-action-manager :is(.o-list__expand, .o-pager__buttons > .o-pager__btn) {

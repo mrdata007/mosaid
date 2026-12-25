@@ -23,6 +23,9 @@ import { grants } from '../permissions';
 import type { LabelKey } from '../registry';
 import { RefusalLine, useMoneyWrite } from './money';
 import { normalizeDigits } from '../../views/form/parse';
+// also shown in the contact's Comptabilité tab, without the accounting screens' CSS
+import './journals.css';
+import './portfolio.css';
 
 type BankAccount = OpOutput<typeof bankAccountsList>[number];
 

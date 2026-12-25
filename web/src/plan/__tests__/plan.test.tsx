@@ -72,8 +72,8 @@ describe('indigo trial bar (owner, trial, full access)', () => {
   it.each([
     [30, 'Essai gratuit : encore 30 jours.', true],
     [8, 'Essai gratuit : encore 8 jours.', true],
-    [7, 'Dans 7 jours, votre compte passera en lecture seule. Vous pourrez consulter vos documents, sans pouvoir les modifier.', false],
-    [1, 'Demain, votre compte passera en lecture seule. Vous pourrez consulter vos documents, sans pouvoir les modifier.', false],
+    [7, 'Lecture seule dans 7 jours : vous pourrez consulter vos documents, sans les modifier.', false],
+    [1, 'Lecture seule dès demain : vous pourrez consulter vos documents, sans les modifier.', false],
   ])('N = %i: "%s"; may be hidden for the day: %s', async (n, text, hideable) => {
     renderAt('/', [demoPlan({ daysLeft: n })]);
     expect(await screen.findByText(text)).toBeInTheDocument();
@@ -98,7 +98,7 @@ describe('indigo trial bar (owner, trial, full access)', () => {
   it('a hide stored for today does not hide the strip once 7 days or less are left', async () => {
     localStorage.setItem('mosaid.v1.trialStrip.hiddenOn', JSON.stringify(todayKey()));
     renderAt('/', [demoPlan({ daysLeft: 5 })]);
-    expect(await screen.findByText('Dans 5 jours, votre compte passera en lecture seule. Vous pourrez consulter vos documents, sans pouvoir les modifier.')).toBeInTheDocument();
+    expect(await screen.findByText('Lecture seule dans 5 jours : vous pourrez consulter vos documents, sans les modifier.')).toBeInTheDocument();
   });
 
   it('a 7-day trial (new companies, 1560 / 1574): from the first day every day has its own true sentence, never the "encore N jours" one', async () => {
@@ -107,7 +107,7 @@ describe('indigo trial bar (owner, trial, full access)', () => {
       expect(trialKey(demoPlan({ daysLeft: n }))).toEqual({ key: n === 1 ? 'warning.tomorrowEdit' : 'warning.beforeEdit', n });
     }
     renderAt('/', [demoPlan({ daysLeft: 7 })]);
-    expect(await screen.findByText('Dans 7 jours, votre compte passera en lecture seule. Vous pourrez consulter vos documents, sans pouvoir les modifier.')).toBeInTheDocument();
+    expect(await screen.findByText('Lecture seule dans 7 jours : vous pourrez consulter vos documents, sans les modifier.')).toBeInTheDocument();
     expect(screen.queryByText(/Essai gratuit : encore/)).toBeNull();
   });
 
@@ -126,7 +126,7 @@ describe('indigo trial bar (owner, trial, full access)', () => {
 describe('red read-only strip (everyone)', () => {
   it('owner: the owner sentence + Voir les offres; no day count', async () => {
     renderAt('/', [demoPlan({ access: 'read_only', daysLeft: -3 })]);
-    expect(await screen.findByText('Essai terminé. Vous pouvez consulter et imprimer vos documents, mais vous ne pouvez plus rien ajouter.')).toBeInTheDocument();
+    expect(await screen.findByText('Essai terminé : vos documents sont en lecture seule.')).toBeInTheDocument();
     expect(strip()).toHaveAttribute('data-tone', 'read-only');
     expect(within(strip() as HTMLElement).getByRole('link', { name: 'Voir les offres' })).toBeInTheDocument();
     expect(strip()!.querySelector('.o-plan-strip__arrow')).toBeNull(); // the arrow belongs to the trial bar only
@@ -145,7 +145,7 @@ describe('owner subscription transfer', () => {
     const rib = '011519000001205000534921';
     const subscriptionPayment = { rib, holder: 'RISMA Technologies SASU', bank: 'Banque test' };
     const { user } = renderAt('/', [{ ...demoPlan({ access: 'read_only', daysLeft: -29 }), subscriptionPayment }]);
-    expect(await screen.findByText('Demain, l’accès à vos documents sera bloqué.')).toBeVisible();
+    expect(await screen.findByText('Accès bloqué dès demain.')).toBeVisible();
     const area = strip() as HTMLElement;
     await user.click(within(area).getByText('Paiement par virement bancaire'));
     expect(within(area).getByText(rib)).toBeVisible();
@@ -208,7 +208,7 @@ describe('account_* refusals, handled in one place', () => {
     await user.click(screen.getByRole('button', { name: 'Actions' }));
     await user.click(screen.getByRole('menuitem', { name: 'Annuler' }));
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Annuler la commande' }));
-    const sentence = 'Essai terminé. Vous pouvez consulter et imprimer vos documents, mais vous ne pouvez plus rien ajouter.';
+    const sentence = 'Essai terminé : vos documents sont en lecture seule.';
     await waitFor(() => expect(document.querySelector('.o-toast[data-tone="danger"]')).toHaveTextContent(sentence));
     await waitFor(() => expect(calls('plan.status').length).toBe(2));
     await waitFor(() => expect(strip()).toHaveAttribute('data-tone', 'read-only'));

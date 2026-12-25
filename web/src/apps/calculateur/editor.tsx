@@ -1268,7 +1268,8 @@ function QuoteStep({ e, lang, phone }: { e: CalcEstimate; lang: Lang; phone: boo
         </div>
       ) : (
         <>
-          <button type="button" className="o-btn o-btn--primary o-calc-big" disabled={s.busy || (replace === 'ask' && !e.quoteId) || blocked} onClick={() => void make(false)}>
+          {/* once the quote is made, "open it" is the next step and the one solid button */}
+          <button type="button" className={`o-btn ${made ? 'o-btn--secondary' : 'o-btn--primary'} o-calc-big`} disabled={s.busy || (replace === 'ask' && !e.quoteId) || blocked} onClick={() => void make(false)}>
             {t(e.quoteId ? 'editor.updateQuote' : 'editor.makeQuote')}
           </button>
           {blocked && p.blockers.every((b) => b === 'to_price') && <p className="o-calc-note" data-tone="danger" role="status">{NO}{t(`blockers.${p.blockers[0]}`, { defaultValue: t('blockers.other') })}</p>}

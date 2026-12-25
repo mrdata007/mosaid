@@ -15,6 +15,7 @@ import { ErrorState, Loading } from '../../views/states/states';
 import { PartnerPicker } from '../partner-pick';
 import { bpOf, centimesOf, qtyShow, type CalcLine } from './logic';
 import { money, Refusal, useCalcWrite } from './ui';
+import './calc.css';
 
 const EMPTY_ID = '00000000-0000-4000-8000-000000000000';
 const bridgeQueries = ['projects.', 'project_lots.', 'purchase_orders.', 'runs.', 'tenders.', 'tender_lines.', 'products.cost_for_calc'] as const;

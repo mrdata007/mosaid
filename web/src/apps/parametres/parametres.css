@@ -135,6 +135,12 @@
   flex-basis: 100%;
 }
 
+/* the two choices of the owner transfer take the whole width: the name chosen is read in full */
+.mo-admin__recovery > .o-field {
+  flex-basis: 100%;
+  grid-template-columns: minmax(0, 1fr); /* the label above: beside it the select has too little room */
+}
+
 .mo-admin__recovery .o-field__input {
   flex: 1 1 16rem;
   min-inline-size: 0;
@@ -156,6 +162,15 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+}
+
+/* one box per line, each its whole line to click */
+.mo-mail__check,
+.o-settings__fieldset > label.o-settings__desc {
+  display: flex;
+  align-items: center;
+  gap: var(--mo-s-3);
+  min-block-size: var(--mo-s-7);
 }
 
 .mo-mail__confirm > .o-settings__desc {

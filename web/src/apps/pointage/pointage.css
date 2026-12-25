@@ -675,3 +675,9 @@
     min-inline-size: 0;
   }
 }
+
+/* the site's whole name, however long */
+.o-pt-pick select.o-pt-pick__site {
+  --mo-dd-w: auto;
+  min-inline-size: 14rem;
+}

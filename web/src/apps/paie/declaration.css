@@ -139,3 +139,13 @@
   text-decoration: underline;
   text-underline-offset: var(--mo-s-1);
 }
+
+/* the commune search is as wide as its placeholder needs */
+/* the value takes the row (the field is a column here), so the search has a width to fill */
+.o-pa-field > .o-field__value:has(> .o-pa-dts-commune) {
+  align-self: stretch;
+}
+
+.o-pa-dts-commune > input {
+  inline-size: min(100%, 22rem);
+}

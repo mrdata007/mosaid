@@ -354,7 +354,7 @@ export const REMISE_FORM: FormDef<Slip, SlipDraft, SlipLine> = {
         id: 'dueDate',
         labelKey: k('line.dueDate'),
         widget: 'char',
-        width: 190,
+        width: 240,
         get: (l) => l.dueDate,
         useDisplay: (l) => {
           const day = usePicked(l)?.agreedDueDate ?? l.dueDate;

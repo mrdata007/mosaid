@@ -1486,6 +1486,7 @@
       "limit": "Budget IA du mois",
       "spent": "Dépensé ce mois",
       "usd": "{{v}} USD",
+      "currency": "Tous les montants de cette page sont en dollars américains (USD), car le fournisseur d'IA facture en dollars.",
       "byMonth": "Par mois, tâche et modèle",
       "month": "Mois",
       "task": "Tâche",

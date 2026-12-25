@@ -129,6 +129,32 @@ html[data-customer] {
   --o-settings-help-font: var(--mo-text-xs);
 }
 
+/* A disclosure line is a control: 24 px high like the others. */
+html[data-customer] summary {
+  min-block-size: var(--mo-s-7);
+}
+
+/* A link to a record, among a record's fields or in a table cell, is underlined (not colour alone). */
+html[data-customer] :is(a.o-field__text--link, a.o-cell__link, a.o-summary-controls, .mo-fin-card a.o-link) {
+  text-decoration: underline;
+}
+
+/* A cell's link keeps a 24 px high box; a form's own box, a 24 px hit area around its drawing. */
+html[data-customer] a.o-cell__link {
+  display: inline-block;
+  min-block-size: var(--mo-s-7);
+}
+
+html[data-customer] .o-form-view .o-field__value > input.o-check {
+  position: relative;
+}
+
+html[data-customer] .o-form-view .o-field__value > input.o-check::after {
+  content: '';
+  position: absolute;
+  inset: calc(-1 * var(--mo-s-3));
+}
+
 /* A bare box or radio is at least 24 x 24 px (rule of every control); the lists' own .o-check keeps its drawing. */
 html[data-customer] .o-content input:where([type="checkbox"], [type="radio"]):not(.o-check) {
   min-inline-size: var(--mo-s-7);

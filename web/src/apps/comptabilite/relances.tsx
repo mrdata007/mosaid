@@ -115,6 +115,8 @@ export function RelancesPage() {
   /** Customer whose quick action was just used: shows « Fait — suivant » on that card. */
   const [preferred, setPreferred] = useState<Record<string, string>>({});
   const [doneId, setDoneId] = useState<string | null>(null);
+  /** Marquer comme relancé writes a reminder that cannot be taken back: it asks first. */
+  const [markRow, setMarkRow] = useState<QueueRow | null>(null);
 
   if (settings.isPending || (settings.data?.enabled && queue.isPending)) {
     return <Loading rows={4} />;
@@ -495,7 +497,7 @@ export function RelancesPage() {
                       type="button"
                       className="o-btn o-btn--secondary mo-rel-quick__btn"
                       disabled={busy}
-                      onClick={() => void onMark(row)}
+                      onClick={() => setMarkRow(row)}
                     >
                       {t('relances.quick.mark')}
                     </button>
@@ -552,6 +554,27 @@ export function RelancesPage() {
             );
           })}
         </div>
+      )}
+
+      {markRow && (
+        <Dialog
+          title={t('relances.markConfirm.title', { name: markRow.customerName })}
+          onClose={() => setMarkRow(null)}
+          buttons={[
+            {
+              label: t('relances.quick.mark'),
+              primary: true,
+              onClick: () => {
+                const row = markRow;
+                setMarkRow(null);
+                void onMark(row);
+              },
+            },
+            { label: t('relances.pause.cancel'), onClick: () => setMarkRow(null) },
+          ]}
+        >
+          <p>{t('relances.markConfirm.body')}</p>
+        </Dialog>
       )}
 
       {emailPreview && (

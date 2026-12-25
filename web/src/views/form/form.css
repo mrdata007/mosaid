@@ -373,6 +373,12 @@
   padding-block: var(--o-field-pad-block);
 }
 
+/* Arabic: a date or a Latin reference (dir="ltr" / "auto") stays beside its label, on the label's side */
+[dir='rtl'] .o-field__text {
+  text-align: -webkit-match-parent; /* Chrome and Safari know only the prefixed name */
+  text-align: match-parent;
+}
+
 .o-field__text--link {
   color: var(--o-color-link);
 }
@@ -1467,4 +1473,10 @@ a.o-smart {
 /* a project's customer: half of a half-column cut the company's name at 1280 px (UI audit rule 4) */
 [data-customer] .o-form-view[data-form="projet.project.form"] .o-field[data-field="customer"] {
   grid-column: 1 / -1;
+}
+
+/* the columns button at the end of a lines table is a 24 px control */
+.o-lines__table .o-list__opt-btn {
+  min-inline-size: var(--mo-s-7);
+  min-block-size: var(--mo-s-7);
 }
