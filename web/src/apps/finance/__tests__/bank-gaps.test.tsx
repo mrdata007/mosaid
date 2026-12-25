@@ -34,7 +34,7 @@ it.each(['fr', 'ar'] as const)('puts gaps and proofs before a stale statement ba
       centimes: '1201', statementEnd: null }] : [],
   })));
   const panel = await screen.findByRole('region');
-  const button = within(panel).getByRole('button', { name: lang === 'fr' ? /Règlements clients/ : /تسويات الزبائن/ });
+  const button = within(panel).getByRole('button', { name: lang === 'fr' ? /Règlements clients/ : /تسويات الزبناء/ });
   expect(button).toHaveTextContent('12,01');
   expect(panel).toHaveTextContent('30/11/2026');
   const details = panel.querySelector('details')!;

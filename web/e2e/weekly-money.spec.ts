@@ -59,7 +59,7 @@ for (const lang of ['fr', 'ar'] as const) {
     await expect(card).toContainText(lang === 'ar' ? 'يكفي استيفاء أحد الشرطين' : 'Un seul de ces deux seuils suffit');
     await expect(card.locator('dd')).toHaveText(lang === 'ar' ? ['4 من 5', '1 من 2'] : ['4 sur 5', '1 sur 2']);
     // how the count is made is explanation: it sits behind the "i" of the invoices line
-    const info = card.getByRole('button', { name: lang === 'ar' ? 'معلومات: فواتير الزبائن المعتمدة' : 'Information : Factures clients validées' });
+    const info = card.getByRole('button', { name: lang === 'ar' ? 'معلومات: فواتير الزبناء المصادق عليها' : 'Information : Factures clients validées' });
     if (isMobile) await info.tap();
     else await info.click();
     await expect(card.locator('.o-info__panel')).toBeVisible();
@@ -106,7 +106,7 @@ for (const lang of ['fr', 'ar'] as const) {
       ],
     });
     const activate = (el: Locator) => isMobile ? el.tap() : el.click();
-    const beta = lang === 'ar' ? 'تجريبي' : 'Beta';
+    const beta = lang === 'ar' ? 'تجريبي' : 'Bêta';
     const brand = `Mosaid Finance, ${beta}`;
     async function checkName(container: Locator) {
       await expect(container.locator('.o-finance-name > bdi')).toHaveText('Mosaid Finance');
@@ -151,7 +151,7 @@ for (const lang of ['fr', 'ar'] as const) {
       await activate(toggle);
       await checkName(menu.locator('.o-menu__header'));
       await expect(menu.getByRole('menuitem')).toHaveText(lang === 'ar'
-        ? ['ملخص أسبوعي', 'ذمم العملاء المدينة', 'الشيكات والكمبيالات', 'توقعات الخزينة (13 أسبوعًا)']
+        ? ['ملخص أسبوعي', 'ذمم الزبناء المدينة', 'الشيكات والكمبيالات', 'توقعات الخزينة (13 أسبوعًا)']
         : ['Synthèse hebdomadaire', 'Créances clients', 'Chèques et LCN', 'Prévision de trésorerie (13 semaines)']);
       await page.keyboard.press('Escape');
       await expect(toggle).toHaveAttribute('aria-expanded', 'false');
@@ -261,7 +261,7 @@ for (const lang of ['fr', 'ar'] as const) {
 
     expect(calls(moneyReceivables.name)).toEqual([]);
     await openFinancePage(page, isMobile, 'creances');
-    const balances = page.getByRole('region', { name: lang === 'ar' ? 'ذمم العملاء المدينة' : 'Créances clients' });
+    const balances = page.getByRole('region', { name: lang === 'ar' ? 'ذمم الزبناء المدينة' : 'Créances clients' });
     await expect(balances).toContainText(lang === 'ar' ? 'لا توجد مبالغ متبقية' : 'Aucun solde client ouvert');
     await expect(balances).not.toContainText('0,00 DH');
     expect(calls(moneyReceivables.name)).toEqual([{ after: null }]);

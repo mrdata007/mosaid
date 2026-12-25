@@ -238,7 +238,7 @@ describe('WeeklyMoneyBrief', () => {
     const list = await screen.findByRole('list');
     expect(list).toHaveTextContent('معتمدة');
     expect(card).not.toHaveTextContent(/[٠-٩۰-۹]/);
-    const amounts = within(card).getAllByText('90 071 992 547 409,93 DH');
+    const amounts = within(card).getAllByText('\u206690 071 992 547 409,93 DH\u2069');
     expect(amounts).toHaveLength(2);
     amounts.forEach(el => expect(el).toHaveAttribute('dir', 'ltr'));
   });

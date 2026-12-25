@@ -99,7 +99,7 @@
     "back": "Retour à la liste",
     "notFound": "Cette demande n'existe pas ou vous n'y avez plus accès.",
     "selfApproved": "Auto-approuvé : la personne qui a demandé la vérification l'a validée elle-même (<person>{{name}}</person>).",
-    "selfApprovedBill": "Auto-approuvé · sans pièce scannée (<person>{{name}}</person>).",
+    "selfApprovedBill": "Auto-approuvée · sans pièce scannée (<person>{{name}}</person>).",
     "unknownBody": "Cette version de l'application ne sait pas encore traiter cette demande. Rien ne peut être décidé ici pour l'instant.",
     "notReadable": "Ces informations ne sont pas encore lisibles dans cet écran : rien ne peut être décidé ici pour l'instant.",
     "currentOnly": "Vous voyez la fiche telle qu'elle est maintenant.",

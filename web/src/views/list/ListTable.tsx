@@ -3,6 +3,7 @@
 import { useLayoutEffect, useMemo, useRef, useState, type ComponentType, type KeyboardEvent, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { formatMoney } from '../../i18n/format';
+import { unitLabel } from '../../i18n/seed-label';
 import { useMediaQuery } from '../../styles/useMediaQuery';
 import { Money } from '../../i18n/Money';
 import { useLabel } from '../../shell/context';
@@ -302,7 +303,7 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
               {ci > 0 && <span className="o-list__term" data-quiet={(p.phoneCompact && speaksForItself(c, ci)) || undefined}>{label(c.labelKey)}</span>}
               <span className="o-list__value" dir={c.id === 'code' || (withUnit && !words) ? 'ltr' : undefined}>
                 {value == null || value === '' ? '—' : names.length > 1 ? <bdi title={String(value)}>{t('remainingNames', { name: names[0], n: names.length - 1 })}</bdi> : words ? <bdi>{words}</bdi> : <Cell col={c} row={r} />}
-                {withUnit && !words && <> <Cell col={unit} row={r} /></>}
+                {withUnit && !words && `\u00a0${unitLabel(String(unit.value(r) ?? ''), value as string)}`}
               </span>
               {!ci && openButton}
               {c.phoneDetail && <c.phoneDetail row={r} />}

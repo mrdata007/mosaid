@@ -21,7 +21,7 @@ export const packagingName = (p: Pick<PackagingRow, 'label' | 'unitCode'>): stri
 
 /** "Carton de 12 (12 Unité)": the option text of a unit picker (I-95 / I-99 ratio after the name). */
 export function packagingOption(p: PackagingRow, baseUnitCode: string): Option {
-  return { value: p.unitId, label: `${packagingName(p)} (${factorText(p.factorToBase)} ${unitLabel(baseUnitCode)})` };
+  return { value: p.unitId, label: `${packagingName(p)} (${factorText(p.factorToBase)} ${unitLabel(baseUnitCode, p.factorToBase)})` };
 }
 
 /**

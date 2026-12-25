@@ -2,7 +2,7 @@
   "app": "جهات الاتصال",
   "phoneAndCity": "{{number}} · {{city}}",
   "directory": {
-    "emptyClients": "لا يوجد عملاء بعد",
+    "emptyClients": "لا يوجد زبناء بعد",
     "emptySuppliers": "لا يوجد مورّدون بعد",
     "start": "ابدأ بالاسم. يمكنك إضافة بيانات الاتصال لاحقًا.",
     "all": "الكل",

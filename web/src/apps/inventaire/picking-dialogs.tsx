@@ -237,7 +237,7 @@ function ScrapItem({ item, locationId, choose, onClose }: Close & { item: Candid
           <select value={batch} onChange={e => { setBatch(e.target.value); setInvalid(false); }}>
             <option value="">{t('choose')}</option>
             {options.map(r => <option key={r.batchId} value={r.batchId!}>
-              {r.batchNumber}{separator}{qtyInput(r.qtyBase)} {unitLabel(r.unitCode)}{r.expiryDate ? ' · ' + dateText(r.expiryDate) : ''}
+              {r.batchNumber}{separator}{qtyInput(r.qtyBase)} {unitLabel(r.unitCode, r.qtyBase)}{r.expiryDate ? ' · ' + dateText(r.expiryDate) : ''}
             </option>)}
           </select>
         </label>}
@@ -245,7 +245,7 @@ function ScrapItem({ item, locationId, choose, onClose }: Close & { item: Candid
           {page > 0 && <button type="button" className="o-btn o-btn--secondary" onClick={() => { setPage(page - 1); setBatch(''); }}>{t('previous')}</button>}
           {more && <button type="button" className="o-btn o-btn--secondary" onClick={() => { setPage(page + 1); setBatch(''); }}>{t('next')}</button>}
         </div>}
-        {row && <p>{t('available')} <bdi>{qtyInput(row.qtyBase)} {unitLabel(row.unitCode)}</bdi>
+        {row && <p>{t('available')} <bdi>{qtyInput(row.qtyBase)} {unitLabel(row.unitCode, row.qtyBase)}</bdi>
           {row.batchNumber && <>{separator}<bdi>{row.batchNumber}</bdi></>}
           {row.expiryDate && <>{separator}<bdi>{dateText(row.expiryDate)}</bdi></>}</p>}
         <label>{t('quantity')}{first ? ' · ' + unitLabel(first.unitCode) : ''}

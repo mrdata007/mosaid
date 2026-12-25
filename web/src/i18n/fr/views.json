@@ -1,4 +1,30 @@
 {
+  "noAccess": {
+    "home": "Retour à l'accueil",
+    "pack": {
+      "title": "Les chantiers, le pointage et les marchés sont désactivés pour votre entreprise.",
+      "owner": "Activez-les dans les paramètres pour ouvrir cet écran. Rien n'a été supprimé.",
+      "other": "Demandez au propriétaire du compte de les activer.",
+      "link": "Ouvrir le réglage"
+    },
+    "payroll": {
+      "title": "La paie est désactivée pour votre entreprise.",
+      "owner": "Activez-la dans les paramètres pour ouvrir cet écran.",
+      "other": "Demandez au propriétaire du compte de l'activer.",
+      "link": "Ouvrir le réglage"
+    },
+    "plan": {
+      "title": "Cet écran n'est pas ouvert à votre entreprise.",
+      "owner": "Il n'est pas compris dans votre formule ou n'est pas encore activé.",
+      "other": "Demandez au propriétaire du compte.",
+      "link": "Voir la formule"
+    },
+    "right": {
+      "title": "Vous n'avez pas accès à cet écran.",
+      "owner": "Il n'est pas disponible pour le moment.",
+      "other": "Il demande un droit que votre compte n'a pas. Demandez-le à la personne qui gère les accès de l'entreprise."
+    }
+  },
   "noPhotoMissing": "Aucun employé sans photo",
   "showAllEmployees": "Voir tous les employés",
   "confirmedCount": "Pièces confirmées",
@@ -263,6 +289,13 @@
     "confirm": "Confirmer"
   },
   "chatter": {
+    "billStatuses": {
+      "proposed": "Brouillon",
+      "needs_check": "À compléter",
+      "confirmed": "Comptabilisé",
+      "rejected": "Refusé",
+      "cancelled": "Annulé"
+    },
     "label": "Discussion",
     "sendMessage": "Envoyer un message",
     "note": "Note",
@@ -275,7 +308,7 @@
     "followerCount": "{{count}}",
     "short": { "search": "Rechercher", "followers": "Abonnés" },
     "follow": "Suivre",
-    "following": "Abonné(e)",
+    "following": "Abonné",
     "unfollow": "Se désabonner",
     "addFollowers": "Ajouter des abonnés",
     "editFollower": "Modifier l'abonnement",
@@ -315,6 +348,12 @@
       "save": "Enregistrer"
     },
     "fields": {
+      "deadline": "Échéance",
+      "expected_close": "Clôture prévue",
+      "expected_revenue": "Montant estimé",
+      "reference": "Référence",
+      "salesperson": "Vendeur",
+      "title": "Titre",
       "status": "Statut",
       "customer": "Client",
       "supplier": "Fournisseur",

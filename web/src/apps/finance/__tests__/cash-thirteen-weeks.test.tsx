@@ -87,8 +87,8 @@ it('keeps Western digits and exact centimes in the Arabic proof', async () => {
   const card = await screen.findByRole('region', { name: 'توقعات الخزينة (13 أسبوعًا)' });
   expect(document.documentElement.dir).toBe('rtl');
   await user.click(screen.getByText(/مبالغ متأخرة/));
-  expect(screen.getByText('90 071 992 547 409,93 DH')).toBeVisible();
-  expect(screen.getByText('90 071 992 547 409,93 DH')).toHaveAttribute('dir', 'ltr');
+  expect(screen.getByText('\u206690 071 992 547 409,93 DH\u2069')).toBeVisible();
+  expect(screen.getByText('\u206690 071 992 547 409,93 DH\u2069')).toHaveAttribute('dir', 'ltr');
   expect(card).not.toHaveTextContent(/[٠-٩۰-۹]/);
 });
 

@@ -286,9 +286,9 @@
   "links": {
     "title": "Liens d'envoi",
     "help": "Partagez un lien ou un code QR pour recevoir des factures ou bons de livraison sans compte Mosaid.",
-    "serverOff": "Les liens d'envoi publics sont désactivés sur ce serveur. L'administrateur du serveur doit activer les dépôts publics. Le propriétaire peut ensuite autoriser les liens pour l'entreprise.",
+    "serverOff": "Les liens d'envoi publics ne sont pas encore disponibles. L'équipe Mosaid doit d'abord les activer ; le propriétaire pourra ensuite les autoriser pour l'entreprise.",
     "companyOff": "Le propriétaire doit autoriser la réception via liens publics pour cette entreprise.",
-    "waiting": "En attente de configuration du serveur",
+    "waiting": "Pas encore disponible",
     "paused": "Désactivé par l'entreprise",
     "switchLabel": "Autoriser la réception via liens publics",
     "switchOn": "Activé",

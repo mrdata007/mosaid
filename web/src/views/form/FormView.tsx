@@ -436,8 +436,9 @@ function FormScreen({ def, rec, isNew, source, ctx, onHold }: { def: AnyForm; re
   // a confirm dialog's texts may name the record (e.g. "Annuler la commande BC-… de … ?")
   const ask = (key: Parameters<typeof label>[0]) => (asking?.confirm?.values && rec ? (i18n.t as unknown as (k: string, v: Record<string, string>) => string)(key, asking.confirm.values(rec)) : label(key));
   const ids = (location.state as { ids?: unknown } | null)?.ids;
-  // the list the person came from; opened by URL = "1 / 1" (catalogue V-03-devis); a new record has no pager
-  const pagerIds = Array.isArray(ids) ? (ids as string[]) : rec ? [def.recordId(rec)] : null;
+  // the list the person came from. Opened without one (an address, a card, a link) there is nothing true to count, so
+  // no pager; a new record has none either. The replica keeps the reference's "1 / 1" (catalogue V-03-devis).
+  const pagerIds = Array.isArray(ids) ? (ids as string[]) : rec && showStubs() ? [def.recordId(rec)] : null;
   const index = rec && pagerIds ? pagerIds.indexOf(def.recordId(rec)) : -1;
   const go = (i: number) => pagerIds && a.openRecordFrom(pagerIds[(i + pagerIds.length) % pagerIds.length]!, pagerIds);
   const parent = a.crumbs[0];

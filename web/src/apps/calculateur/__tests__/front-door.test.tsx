@@ -291,8 +291,8 @@ describe('front door: when Mosaid IA cannot help', () => {
 describe('front door: the empty list says only what is on the page', () => {
   const AI_FR = 'Décrivez le travail ou créez un devis à la main.';
   const MANUAL_FR = 'Cliquez sur « Créer un devis ».';
-  const AI_AR = 'صف العمل أو أنشئ عرض سعر يدويا.';
-  const MANUAL_AR = 'اضغط على «إنشاء عرض سعر».';
+  const AI_AR = 'صف العمل أو أنشئ عرض أثمان يدويا.';
+  const MANUAL_AR = 'اضغط على «إنشاء عرض أثمان».';
 
   it('French: the box shown -> the Mosaid IA sentence; off, role, state error or still loading -> the manual one only', () => {
     show();
@@ -350,7 +350,7 @@ describe('front door: French and Arabic', () => {
     const text = screen.getByRole('textbox', { name: 'صف العمل' }) as HTMLTextAreaElement;
     expect(text.placeholder).toMatch(/40/);
     expect(screen.getByRole('button', { name: 'حضّر الحساب' })).toBeTruthy();
-    expect(screen.getByRole('button', { name: 'عرض سعر جديد يدويا' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'عرض أثمان جديد يدويا' })).toBeTruthy();
     const all = `${document.body.textContent ?? ''} ${text.placeholder}`;
     expect(all.replace(/Mosaid IA/g, '')).not.toMatch(/[A-Za-zÀ-ÿ]{4,}/);
     expect(all).not.toMatch(/[٠-٩۰-۹]/);
@@ -360,7 +360,7 @@ describe('front door: French and Arabic', () => {
     await setLanguage('ar');
     reads.set(calcAiState.name, { suggest: false, bordereau: false, prices: false });
     show();
-    expect(primary(screen.getByRole('button', { name: 'إنشاء عرض سعر' }))).toBe(true);
+    expect(primary(screen.getByRole('button', { name: 'إنشاء عرض أثمان' }))).toBe(true);
     expect(screen.getByText('Mosaid IA غير مفعّلة.')).toBeTruthy();
   });
 });

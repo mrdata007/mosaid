@@ -13,6 +13,7 @@ import { useApiClient, useOp, opKey } from '../../api/query';
 import { i18n } from '../../i18n';
 import { Breadcrumbs } from '../../shell/ActionPage';
 import { useLabel } from '../../shell/context';
+import { PageTitle } from '../page-title';
 import { ControlPanel } from '../../views/ControlPanel';
 import { Dialog } from '../../views/dialog/Dialog';
 import { GearIcon, PlusIcon } from '../../views/icons';
@@ -230,10 +231,20 @@ export function ProjectBoard() {
     />
   );
   let body;
-  if (!projectId) body = <Empty help={label(pk('board.noProject'))} />;
-  else if (project.isPending || stages.isPending) body = <Loading rows={4} />;
+  // no project in the address (or a link to one that is gone): the screen keeps its title and leads to the projects
+  const pickOne = (help: string) => (
+    <div className="o-content">
+      <PageTitle>{label(pk('board.title'))}</PageTitle>
+      <Empty help={help} />
+      <p className="o-state">
+        <Link to="/a/projet/projets">{label(pk('board.seeProjects'))}</Link>
+      </p>
+    </div>
+  );
+  if (!projectId) return pickOne(label(pk('board.pick')));
+  if (project.data === null) return pickOne(label(pk('board.noProject')));
+  if (project.isPending || stages.isPending) body = <Loading rows={4} />;
   else if (project.isError || stages.isError) body = <ErrorState hideForbiddenRetry error={project.error ?? stages.error} onRetry={() => (void project.refetch(), void stages.refetch())} />;
-  else if (project.data === null) body = <Empty help={label(pk('board.noProject'))} />;
   else {
     const p = project.data;
     const canWrite = p.canManageTasks && !isFrozen(p.status);

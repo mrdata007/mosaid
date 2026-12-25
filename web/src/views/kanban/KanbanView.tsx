@@ -113,7 +113,7 @@ function Card({ def, row, onOpen: openRecord }: { def: AnyKanban; row: never; on
         </div>
         <div className="o-kanban__details">
           <span className="o-kanban__title" title={def.title(row)}>{def.title(row)}</span>
-          {sub && <span className="o-kanban__subline">{sub}</span>}
+          {sub && <span className="o-kanban__subline"><bdi>{sub}</bdi></span>}
           {(def.activity || def.counters) && (
             <div className="o-kanban__line o-kanban__line--end">
               <span className="o-kanban__counters">

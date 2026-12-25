@@ -560,7 +560,7 @@
     "paidOn": "Date du paiement",
     "description": "Travail fait",
     "amount": "Montant brut (DH)",
-    "amountBad": "Montant en dirhams, par exemple 1 500 ou 1 500,50 (au plus 1 000 000).",
+    "amountBad": "Montant en DH, par exemple 1 500 ou 1 500,50 (au plus 1 000 000).",
     "previewNote": "Aperçu : Mosaid refait le calcul à l’enregistrement.",
     "save": "Préparer",
     "saved": "Paiement préparé.",
@@ -977,9 +977,9 @@
       "problem": {
         "month": "Choisissez le mois.",
         "date": "Une date après le début du mois concerné, et pas dans le futur.",
-        "principal": "Principal en dirhams, par exemple 1 500,50.",
-        "penalty": "Pénalité en dirhams, par exemple 150.",
-        "majoration": "Majorations en dirhams, par exemple 75.",
+        "principal": "Principal en DH, par exemple 1 500,50.",
+        "penalty": "Pénalité en DH, par exemple 150.",
+        "majoration": "Majorations en DH, par exemple 75.",
         "total": "Le versement ne peut pas être nul."
       }
     },
@@ -1047,7 +1047,7 @@
     "noneSaved": "Noté : « Aucune paie avant Mosaid ».",
     "saved": "Reprise enregistrée.",
     "formFor": "Cumuls de {{name}}",
-    "formHelp": "Lisez les cumuls sur le dernier bulletin de l'ancienne paie (montants en dirhams).",
+    "formHelp": "Lisez les cumuls sur le dernier bulletin de l'ancienne paie (montants en DH).",
     "familyHelp": "Montant cumulé figurant sur le dernier bulletin (1 personne, 6 mois : 300 DH).",
     "note": "Note (facultatif)",
     "save": "Enregistrer",

@@ -860,7 +860,7 @@
       "sansPieceDone": "Sans pièce : aucun scan joint à cette facture.",
       "waiting": "Sans pièce · en attente du Vérificateur (demandé par {{name}}).",
       "approved": "Sans pièce · approuvée par {{name}}.",
-      "selfApproved": "Auto-approuvé · sans pièce scannée ({{name}}).",
+      "selfApproved": "Auto-approuvée · sans pièce scannée ({{name}}).",
       "rejected": "Sans pièce · refusée par le Vérificateur : corrigez la facture puis redemandez la vérification.",
       "changed": "La facture a été modifiée depuis la demande de vérification : redemandez-la.",
       "needsCheck": "À compléter : {{reason}}"
@@ -1928,7 +1928,7 @@
       "bothSides": "Ligne {{line}} : un débit et un crédit sur la même ligne. Gardez un seul montant.",
       "sign": "Ligne {{line}}, colonne « {{column}} » : avec son signe moins, « {{value}} » peut être une entrée ou une sortie. Écrivez le montant sans moins, au débit si l’argent sort, au crédit s’il entre.",
       "direction": "Ligne {{line}}, colonne « {{column}} » : « {{value}} » ne convient pas. Écrivez D (débit) si l’argent sort, C (crédit) s’il entre.",
-      "currency": "Ligne {{line}}, colonne « {{column}} » : « {{value}} » n’est pas le dirham. Seules les opérations en DH sont acceptées.",
+      "currency": "Ligne {{line}}, colonne « {{column}} » : « {{value}} » n’est pas en DH. Seules les opérations en DH sont acceptées.",
       "tooLong": "Ligne {{line}}, colonne « {{column}} » : le texte dépasse 2 000 caractères. Raccourcissez-le.",
       "total": "Ligne {{line}} : « {{value}} » est-il une opération ou un total ? Supprimez la ligne si c’est un total, sinon complétez le libellé.",
       "balances": "Ligne {{line}}, colonne « {{column}} » : d’après les soldes du fichier, « {{value}} » va dans l’autre sens (entrée ou sortie). Vérifiez ces colonnes.",
@@ -2396,7 +2396,7 @@
     "errors": {
       "notReady": "Aucune facture en retard à relancer (payée, en cours de paiement ou en pause).",
       "quotaExceeded": "Plafond quotidien d’envois atteint.",
-      "mailUnavailable": "L’envoi d’e-mail n’est pas configuré sur ce serveur.",
+      "mailUnavailable": "L’envoi d’e-mails n’est pas encore disponible. Contactez Mosaid.",
       "mailSendFailed": "L’envoi de l’e-mail a échoué. Réessayez plus tard.",
       "invalidDate": "La date de fin de pause ne peut pas être dans le passé.",
       "generic": "Action impossible. Réessayez."

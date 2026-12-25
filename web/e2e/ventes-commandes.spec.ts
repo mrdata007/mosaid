@@ -16,7 +16,7 @@ test('Commandes: open the list from the menu, filter À facturer, open an order'
   test.skip(isMobile, 'menus on the desktop frame');
   await page.goto('/a/ventes/devis');
   await page.getByRole('button', { name: 'Commandes', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Commandes', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Commandes clients', exact: true }).click();
   await expect(page).toHaveURL(/\/a\/ventes\/commandes$/);
   await expectPager(page, '1-80', 95);
   await page.getByRole('button', { name: 'Afficher les options de recherche' }).click();
@@ -33,7 +33,7 @@ test('Commandes: open the list from the menu, filter À facturer, open an order'
   await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Bon de commande');
   await expect(page.getByRole('button', { name: /Livraison\s*1/ })).toBeVisible();
   // back to the filtered list
-  await page.getByRole('link', { name: 'Bons de commande' }).click();
+  await page.getByRole('link', { name: 'Commandes clients' }).click();
   await expect(page.getByText(`1-${n} / ${n}`)).toBeVisible();
 });
 

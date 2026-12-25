@@ -401,7 +401,7 @@ describe('UX-07(a): Balance âgée Arabic RTL filter chips', () => {
   it('labels an empty customer balance in Arabic', async () => {
     await setLanguage('ar');
     renderAt('/a/comptabilite/balance-clients', { first: [fixture(receivablesAging, [])] });
-    expect(await screen.findByText('لا توجد أي ذمم عملاء مدينة في هذا التاريخ.')).toBeInTheDocument();
+    expect(await screen.findByText('لا توجد أي ذمم زبناء مدينة في هذا التاريخ.')).toBeInTheDocument();
   });
 
   it('uses explicit Arabic labels أكثر من 60 يوماً and أكثر من 90 يوماً (no mirrored < / >) with Western digits', async () => {

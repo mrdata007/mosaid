@@ -208,7 +208,7 @@ describe('IA tab of the tender', () => {
     await openAiTab(user);
     expect(await screen.findByRole('table', { name: "Propositions de l'IA" })).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Lire le dossier (IA)' })).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Avis IA (go / no-go)' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Avis IA : répondre ou non ?' })).toBeNull();
     expect(screen.getAllByRole('link', { name: 'Ouvrir' })).toHaveLength(2);
     noRawKeys();
   });
@@ -218,7 +218,7 @@ describe('IA tab of the tender', () => {
     await openAiTab(user);
     expect(await screen.findByText('Budget IA du mois atteint')).toBeInTheDocument();
     await waitFor(() => expect(screen.getByRole('button', { name: 'Lire le dossier (IA)' })).toBeDisabled());
-    expect(screen.getByRole('button', { name: 'Avis IA (go / no-go)' })).toBeDisabled();
+    expect(screen.getByRole('button', { name: 'Avis IA : répondre ou non ?' })).toBeDisabled();
   });
 
   it('budget at 80 %: orange chip, buttons on; canAdvise false turns only the advice off', async () => {
@@ -226,7 +226,7 @@ describe('IA tab of the tender', () => {
     await openAiTab(user);
     const chip = await screen.findByText('Budget IA à 80 %');
     expect(chip).toHaveAttribute('data-tone', 'orange');
-    await waitFor(() => expect(screen.getByRole('button', { name: 'Avis IA (go / no-go)' })).toBeDisabled());
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Avis IA : répondre ou non ?' })).toBeDisabled());
     expect(screen.getByRole('button', { name: 'Lire le dossier (IA)' })).toBeEnabled();
   });
 
@@ -255,7 +255,7 @@ describe('IA tab of the tender', () => {
   it('advice: the card says "c\'est vous qui décidez" and never calls tenders.decide_go', async () => {
     const { user, calls } = renderAt(TENDER2, { routes: { 'POST /v1/ai/tender-go': { status: 200, body: { proposalId: proposalId(2), status: 'propose', replay: false } } } });
     await openAiTab(user);
-    await user.click(await screen.findByRole('button', { name: 'Avis IA (go / no-go)' }));
+    await user.click(await screen.findByRole('button', { name: 'Avis IA : répondre ou non ?' }));
     await waitFor(() => expect(calls('POST /v1/ai/tender-go')).toHaveLength(1));
     const card = await screen.findByRole('region', { name: "Avis de l'IA" });
     expect(card).toHaveTextContent('À voir');
@@ -279,7 +279,7 @@ describe('IA tab of the tender', () => {
       },
     });
     await openAiTab(user);
-    const go = await screen.findByRole('button', { name: 'Avis IA (go / no-go)' });
+    const go = await screen.findByRole('button', { name: 'Avis IA : répondre ou non ?' });
     await user.click(go);
     expect(await screen.findByText(/Pas de réponse du serveur/)).toBeInTheDocument();
     await waitFor(() => expect(go).toBeEnabled());

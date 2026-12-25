@@ -7,7 +7,7 @@
     "orderIntro": "Le fournisseur recevra le bon de commande en PDF avec les prix et les totaux.",
     "historyUnavailable": "E-mail envoyé. L’historique n’a pas pu être mis à jour. Vérifiez l’envoi avant de réessayer."
   },
-  "openOrders": "Bons de commande en cours",
+  "openOrders": "Commandes fournisseurs en cours",
   "orderCount": "Commandes ouvertes · {{n}}",
   "app": "Achats",
   "draftNumber": "Brouillon",
@@ -19,7 +19,7 @@
   "menu": {
     "commandes": "Commandes",
     "demandes": "Demandes de prix",
-    "bons": "Bons de commande",
+    "bons": "Commandes fournisseurs",
     "fournisseurs": "Fournisseurs",
     "produitsMenu": "Produits",
     "produits": "Produits",

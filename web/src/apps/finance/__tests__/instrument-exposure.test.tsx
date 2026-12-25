@@ -78,8 +78,8 @@ it('keeps Western digits and exact large amounts isolated in Arabic, with no inv
   await user.click(screen.getByText('CH-01'));
   expect(screen.getByText(/غير مرتبط بأي فاتورة/)).toBeVisible();
   expect(card).not.toHaveTextContent(/[٠-٩۰-۹]/);
-  expect(screen.getAllByText('90 071 992 547 409,93 DH')).toHaveLength(2);
-  screen.getAllByText('90 071 992 547 409,93 DH').forEach(el => expect(el).toHaveAttribute('dir', 'ltr'));
+  expect(screen.getAllByText('\u206690 071 992 547 409,93 DH\u2069')).toHaveLength(2);
+  screen.getAllByText('\u206690 071 992 547 409,93 DH\u2069').forEach(el => expect(el).toHaveAttribute('dir', 'ltr'));
 });
 
 it.each([fixture(op, { state: 'off' }), failure(op, 403, 'forbidden_role')])('shows no amounts or hints without access', async entry => {

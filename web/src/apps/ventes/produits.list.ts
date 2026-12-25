@@ -102,7 +102,7 @@ export const PRODUITS_KANBAN = defineKanban({
   amount: (r) => r.salePriceCentimes,
   amountNeeds: SALE_PRICE,
   // under the price: the quantity in stock
-  lines: (r) => [...(!r.photoPath && r.code ? [r.code] : []), ...(Number(r.usableQtyBase) === 0 ? [] : [i18n.t('produits.kanbanStock', { ns: 'ventes', qty: countedUnits(r) ?? `${formatQty(r.usableQtyBase)} ${unitLabel(r.unitCode)}` })])],
+  lines: (r) => [...(!r.photoPath && r.code ? [r.code] : []), ...(Number(r.usableQtyBase) === 0 ? [] : [i18n.t('produits.kanbanStock', { ns: 'ventes', qty: countedUnits(r) ?? `${formatQty(r.usableQtyBase)} ${unitLabel(r.unitCode, r.usableQtyBase)}` })])],
   // nothing usable left: red square + "Rupture", as the stock list's chip
   badge: (r) => (Number(r.usableQtyBase) <= 0 ? { tone: 'danger', s: 'danger', labelKey: 'ventes:stockZero' } : undefined),
 });

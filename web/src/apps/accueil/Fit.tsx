@@ -11,7 +11,8 @@ const SP = ' ';
 const GROUP = ' ';
 
 /** The fit hint: how many characters the box must hold on one line. */
-export const fitStyle = (text: string): CSSProperties => ({ ['--o-fit-chars' as string]: Math.max(1, text.length) }) as CSSProperties;
+// the invisible direction marks of an Arabic amount (i18n/format.ts) take no room
+export const fitStyle = (text: string): CSSProperties => ({ ['--o-fit-chars' as string]: Math.max(1, text.replace(/[\u2066\u2069]/g, '').length) }) as CSSProperties;
 
 /** A big amount: number, then DH (they may wrap apart only at the minimum size), isolated left-to-right. */
 export function FitMoney({ centimes }: { centimes: number }) {

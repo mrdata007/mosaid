@@ -195,7 +195,7 @@ describe('search', () => {
     expect(await screen.findByText('Aucun résultat pour cette recherche.')).toBeInTheDocument();
     expect(screen.getByText('Client : Personne')).toBeInTheDocument();
     const related = screen.getByRole('navigation', { name: 'Autres écrans · Ventes' });
-    expect(within(related).getByRole('link', { name: 'Ouvrir Commandes' })).toHaveAttribute('href', '/a/ventes/commandes');
+    expect(within(related).getByRole('link', { name: 'Ouvrir Commandes clients' })).toHaveAttribute('href', '/a/ventes/commandes');
     const reset = screen.getByRole('button', { name: 'Effacer la recherche et les filtres' });
     expect(reset).toHaveClass('o-btn--primary');
     expect(screen.getByRole('button', { name: 'Nouveau' })).toHaveClass('o-btn--secondary');

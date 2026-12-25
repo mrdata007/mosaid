@@ -331,7 +331,7 @@ function OrderLabel({ rec, onClose }: { rec: Run; onClose: () => void }) {
         <dt>{label(k('columns.status'))}</dt><dd>{label(RUN_STATE[rec.status].labelKey)}</dd>
         <dt>{label(k('fields.product'))}</dt><dd><bdi>{rec.productName}</bdi></dd>
         <dt>{label(k(made ? 'fields.produced' : 'planned'))}</dt>
-        <dd><bdi dir="ltr">{qtyInput(made ? rec.outputQty! : rec.quantity)} {unitLabel(rec.unitCode ?? '')}</bdi></dd>
+        <dd><bdi dir="ltr">{qtyInput(made ? rec.outputQty! : rec.quantity)} {unitLabel(rec.unitCode ?? '', made ? rec.outputQty : rec.quantity)}</bdi></dd>
       </dl>
     </PrintSheet>
   );

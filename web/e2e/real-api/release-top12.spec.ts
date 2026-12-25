@@ -236,7 +236,7 @@ test.describe.serial('Daily Top 12 on the real API', () => {
 
     await owner.getByRole('button', { name: words('Valider', 'مصادقة'), exact: true }).click();
     await pinIfAsked(owner);
-    await expect(owner.locator('.o-statusbar__step[aria-current="step"]')).toHaveText(words('Validé', 'مكتمل'), { timeout: 15_000 });
+    await expect(owner.locator('.o-statusbar__step[aria-current="step"]')).toHaveText(words('Validé', 'مصادق عليه'), { timeout: 15_000 });
     await expect(owner.locator('.o-form-crumbs__current')).toContainText(/BRF-/);
 
     // Verify stock on hand shows exactly 20 Planche bois at Dépôt
@@ -256,7 +256,7 @@ test.describe.serial('Daily Top 12 on the real API', () => {
 
     await owner.getByRole('button', { name: words('Valider', 'مصادقة'), exact: true }).click();
     await pinIfAsked(owner);
-    await expect(owner.locator('.o-statusbar__step[aria-current="step"]')).toHaveText(words('Validé', 'مكتمل'), { timeout: 15_000 });
+    await expect(owner.locator('.o-statusbar__step[aria-current="step"]')).toHaveText(words('Validé', 'مصادق عليه'), { timeout: 15_000 });
     await expect(owner.locator('.o-form-crumbs__current')).toContainText(/BRF-/);
 
     await owner.goto('/a/inventaire/emplacements');
@@ -301,7 +301,7 @@ test.describe.serial('Daily Top 12 on the real API', () => {
     await expect(owner).toHaveURL(/\/a\/inventaire\/livraisons\/[0-9a-f-]{36}$/, { timeout: 15_000 });
     await owner.getByRole('button', { name: words('Valider', 'مصادقة'), exact: true }).click();
     await pinIfAsked(owner);
-    await expect(owner.locator('.o-statusbar__step[aria-current="step"]')).toHaveText(words('Validé', 'مكتمل'), { timeout: 15_000 });
+    await expect(owner.locator('.o-statusbar__step[aria-current="step"]')).toHaveText(words('Validé', 'مصادق عليه'), { timeout: 15_000 });
     await expect(owner.locator('.o-form-crumbs__current')).toContainText(/BL-/);
 
     // 3d. Create invoice from posted delivery note -> post invoice
@@ -327,7 +327,7 @@ test.describe.serial('Daily Top 12 on the real API', () => {
     await expect(approve).toBeVisible({ timeout: 15_000 });
     await approve.click();
     await pinIfAsked(owner);
-    await expect(owner.locator('.o-statusbar__step[aria-current="step"]')).toHaveText(words('Comptabilisé', 'مقيّدة'), { timeout: 15_000 });
+    await expect(owner.locator('.o-statusbar__step[aria-current="step"]')).toHaveText(words('Comptabilisé', 'مقيّدة محاسبياً'), { timeout: 15_000 });
     createdInvoiceNumber = ((await owner.locator('.o-form-crumbs__current').textContent()) ?? '').trim();
     expect(createdInvoiceNumber).toMatch(/FA-/);
     await documentTotals(owner, '6000,00');
@@ -336,7 +336,7 @@ test.describe.serial('Daily Top 12 on the real API', () => {
     await owner.getByRole('button', { name: words('Enregistrer un paiement', 'تسجيل أداء'), exact: true }).and(owner.locator('button:not(.o-next__btn)')).click();
     const payDialog = owner.getByRole('dialog', { name: words('Enregistrer un paiement', 'تسجيل أداء') });
     await expect(payDialog).toBeVisible();
-    await payDialog.getByLabel(words('Montant (DH)', 'المبلغ (درهم)')).fill('2500,00');
+    await payDialog.getByLabel(words('Montant (DH)', 'المبلغ (DH)')).fill('2500,00');
     await payDialog.getByRole('button', { name: words('Enregistrer le paiement', 'تسجيل الأداء') }).click();
     await pinIfAsked(owner);
     await expect(payDialog).toHaveCount(0, { timeout: 15_000 });
@@ -385,7 +385,7 @@ test.describe.serial('Daily Top 12 on the real API', () => {
     await owner.getByRole('button', { name: words('Enregistrer un paiement', 'تسجيل أداء'), exact: true }).and(owner.locator('button:not(.o-next__btn)')).click();
     const payDialog = owner.getByRole('dialog', { name: words('Enregistrer un paiement', 'تسجيل أداء') });
     await expect(payDialog).toBeVisible();
-    await payDialog.getByLabel(words('Montant (DH)', 'المبلغ (درهم)')).fill('1600,00');
+    await payDialog.getByLabel(words('Montant (DH)', 'المبلغ (DH)')).fill('1600,00');
     await payDialog.getByRole('button', { name: words('Enregistrer le paiement', 'تسجيل الأداء') }).click();
     await pinIfAsked(owner);
     await expect(payDialog).toHaveCount(0, { timeout: 15_000 });
@@ -406,7 +406,7 @@ test.describe.serial('Daily Top 12 on the real API', () => {
     await owner.getByRole('button', { name: words('Transférer le stock', 'تحويل المخزون'), exact: true }).click();
     await pinIfAsked(owner);
     await expect(owner).toHaveURL(/\/a\/inventaire\/interne\/[0-9a-f-]{36}$/, { timeout: 15_000 });
-    await expect(owner.locator('.o-statusbar__step[aria-current="step"]')).toHaveText(words('Validé', 'مكتمل'));
+    await expect(owner.locator('.o-statusbar__step[aria-current="step"]')).toHaveText(words('Validé', 'مصادق عليه'));
 
     await owner.goto('/a/inventaire/emplacements');
     await expectWoodStock(owner, 'Dépôt', '11,00');
@@ -422,7 +422,7 @@ test.describe.serial('Daily Top 12 on the real API', () => {
     await owner.getByRole('button', { name: words('Transférer le stock', 'تحويل المخزون'), exact: true }).click();
     await pinIfAsked(owner);
     await expect(owner).toHaveURL(/\/a\/inventaire\/interne\/[0-9a-f-]{36}$/, { timeout: 15_000 });
-    await expect(owner.locator('.o-statusbar__step[aria-current="step"]')).toHaveText(words('Validé', 'مكتمل'));
+    await expect(owner.locator('.o-statusbar__step[aria-current="step"]')).toHaveText(words('Validé', 'مصادق عليه'));
 
     await owner.goto('/a/inventaire/emplacements');
     await expectWoodStock(owner, 'Dépôt', '12,00');

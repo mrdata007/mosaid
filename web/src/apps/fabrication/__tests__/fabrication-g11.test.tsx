@@ -79,7 +79,7 @@ describe('G11 pure rules', () => {
     i18n.addResourceBundle('ar', 'fabrication', (await import('../../../i18n/ar/fabrication.json')).default, true, true);
     expect(i18n.getFixedT('fr', 'fabrication')('runCost.banner.none')).toContain(NONE_FR);
     expect(i18n.getFixedT('ar', 'fabrication')('runCost.banner.none')).toContain('لم تُسجَّل أي تكلفة');
-    expect(i18n.getFixedT('ar', 'fabrication')('runCost.errors.run_no_cost')).toContain('تعذّر الإغلاق بقيمة 0 درهم');
+    expect(i18n.getFixedT('ar', 'fabrication')('runCost.errors.run_no_cost')).toContain('تعذّر الإغلاق بقيمة \u20660\u00a0DH\u2069');
     expect(runBanner({ ...r, isAbnormal: true })?.tone).toBe('danger');
     expect(runBanner(run('open'))).toBeNull();
   });

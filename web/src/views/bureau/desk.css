@@ -56,12 +56,14 @@
 }
 .o-desk-logo img { inline-size: var(--mo-s-8); }
 .o-desk-rail nav {
-  display: grid;
-  grid-template-columns: minmax(0,1fr) auto repeat(2,var(--bureau-hit));
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
   align-items: center;
   padding-inline-start: var(--mo-s-3);
 }
-.o-desk-rail nav > strong { padding-inline-end: var(--mo-s-3); min-inline-size: 0; font: 800 var(--mo-touch-text-md)/1.2 var(--mo-font-display); overflow-wrap: anywhere; }
+.o-desk-rail nav > strong { flex: 1 0 auto; max-inline-size: 100%; padding-inline-end: var(--mo-s-3); min-inline-size: 0; font: 800 var(--mo-touch-text-md)/1.2 var(--mo-font-display); overflow-wrap: anywhere; }
+.o-desk-step { display: flex; align-items: center; }
 .o-desk-position { position: relative; display: flex; align-items: center; gap: var(--mo-s-2); }
 .o-desk-position bdi { font-size: var(--mo-text-md); font-weight: 600; white-space: nowrap; }
 .o-desk-position :is(select,svg) { display: none; }
@@ -88,7 +90,7 @@
 .o-desk .o-desk-find:focus-within { outline: var(--mo-s-1) solid var(--bureau-link); }
 html[data-customer] [data-bureau] .o-desk-find input:focus-visible { outline: none; }
 .o-desk-queue > p { padding: var(--mo-s-4); color: var(--mo-muted); }
-.o-desk-rail nav button { justify-content: center; }
+.o-desk-rail nav button { justify-content: center; inline-size: var(--bureau-hit); }
 .o-desk-rail nav button:first-of-type { rotate: 180deg; }
 .o-desk-rail button:disabled { opacity: .54; cursor: default; }
 .o-desk:dir(rtl) :is(.o-desk-rail nav svg,.o-desk-bar > a svg) { transform: scaleX(-1); }
@@ -115,7 +117,7 @@ html[data-customer] [data-bureau] .o-desk-find input:focus-visible { outline: no
 .o-desk .o-desk-queue button[aria-current] { background: var(--bureau-selection); color: var(--bureau-link); }
 .o-desk .o-desk-queue button[aria-current] span { color: inherit; }
 .o-desk .o-desk-queue button[aria-current] i { background: currentColor; }
-.o-desk-queue strong { font-size: var(--mo-text-lg); min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.o-desk-queue strong { font-size: var(--mo-text-lg); min-inline-size: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; text-align: match-parent; }
 .o-desk-queue span { display: inline-flex; align-items: center; gap: var(--mo-s-3); font-size: var(--mo-text-md); color: var(--mo-text-2); }
 .o-desk-queue i { inline-size: var(--mo-s-3); aspect-ratio: 1; border-radius: 50%; background: var(--mo-line-strong); }
 .o-desk-queue [data-status="sent"] { background: var(--mo-indigo-300); }

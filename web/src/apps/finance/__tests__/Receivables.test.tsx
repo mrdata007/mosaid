@@ -172,7 +172,7 @@ describe('Receivables', () => {
   it('keeps RTL totals and drafts exact with Western digits', async () => {
     await setLanguage('ar');
     const { click } = show(page({ ...row, openCentimes: '9007199254740993', phone: '٠٦٦١١٢٣٤٥٦' }));
-    expect(await screen.findByText('90 071 992 547 409,93 DH')).toHaveAttribute('dir', 'ltr');
+    expect(await screen.findByText('\u206690 071 992 547 409,93 DH\u2069')).toHaveAttribute('dir', 'ltr');
     expect(document.documentElement.dir).toBe('rtl');
     await click('عرض التفاصيل');
     await click('تحضير تذكير');

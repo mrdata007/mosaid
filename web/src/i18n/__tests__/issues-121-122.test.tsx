@@ -115,7 +115,8 @@ describe('#121: Arabic localization gaps', () => {
     expect(whenEl).not.toBeNull();
     const latest = [...pj.journal].sort((a, b) => b.at.localeCompare(a.at))[0]!;
     const expectedAr = moroccoFormat('ar-MA', { dateStyle: 'short', timeStyle: 'short' })(new Date(latest.at));
-    expect(whenEl!.textContent).toBe(expectedAr);
+    // without the direction marks and comma ar-MA adds: inside the left-to-right box they scrambled the date
+    expect(whenEl!.textContent).toBe(expectedAr.replace(/\u200f/g, '').replace('،', ''));
   });
 
   it('Comptabilité Relevés bancaires uses shared money formatting with LTR isolation and no hardcoded fr-FR / DH', async () => {

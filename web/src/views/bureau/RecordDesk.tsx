@@ -58,17 +58,20 @@ function Queue({ ids, index, title, go }: { ids: string[]; index: number; title:
     <span className="o-desk-logo" dir="ltr"><img src="/favicon.svg" alt={''} aria-hidden="true" />{brand}</span>
     <nav aria-label={title}>
       <strong>{title}</strong>
-      <div className="o-desk-position">
-        <bdi dir="ltr">{t('form.record', { index: index + 1, count: ids.length })}</bdi>
-        {page.length > 1 && <>
-          <Icon name="down" />
-          <select aria-label={t('bureau.switch')} value={index} onChange={e => go(Number(e.target.value))}>
-            {page.map((row,i) => <option key={row.id} value={i}>{[row.name, row.number || t('bureau.draft')].join(' · ')}</option>)}
-          </select>
-        </>}
+      {/* one unit: a long list name takes its own line and these stay together under it */}
+      <div className="o-desk-step">
+        <div className="o-desk-position">
+          <bdi dir="ltr">{t('form.record', { index: index + 1, count: ids.length })}</bdi>
+          {page.length > 1 && <>
+            <Icon name="down" />
+            <select aria-label={t('bureau.switch')} value={index} onChange={e => go(Number(e.target.value))}>
+              {page.map((row,i) => <option key={row.id} value={i}>{[row.name, row.number || t('bureau.draft')].join(' · ')}</option>)}
+            </select>
+          </>}
+        </div>
+        <button type="button" aria-label={t('pager.previous')} disabled={index === 0} onClick={() => go(index - 1)}><Icon name="next" /></button>
+        <button type="button" aria-label={t('pager.next')} disabled={index + 1 >= ids.length} onClick={() => go(index + 1)}><Icon name="next" /></button>
       </div>
-      <button type="button" aria-label={t('pager.previous')} disabled={index === 0} onClick={() => go(index - 1)}><Icon name="next" /></button>
-      <button type="button" aria-label={t('pager.next')} disabled={index + 1 >= ids.length} onClick={() => go(index + 1)}><Icon name="next" /></button>
     </nav>
     {page.length > 1 && <label className="o-desk-find">
       <Icon name="search" />
@@ -79,7 +82,7 @@ function Queue({ ids, index, title, go }: { ids: string[]; index: number; title:
       {term && !visible.length && <p role="status">{t('bureau.noMatch')}</p>}
       {visible.map(({row,i}) => <button key={row.id} type="button" aria-current={i === index ? 'page' : undefined}
         title={row.name} ref={i === index ? current : undefined} onClick={() => go(i)}>
-        <strong><bdi>{row.name}</bdi></strong>
+        <strong dir="auto">{row.name}</strong>
         <span><i data-status={row.status} /><bdi>{row.number || t('bureau.draft')}</bdi></span>
       </button>)}
     </div>

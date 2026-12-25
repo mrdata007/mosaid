@@ -21,6 +21,9 @@ function useValueText(recordType: string) {
         if (recordType === 'quote' && i18n.exists(`ventes:devis.status.${v}`)) return i18n.t(`ventes:devis.status.${v}` as 'ventes:devis.status.draft');
         // STK-08.3: a purchase order's states read as on its badge (confirmed = "Bon de commande", not the quote's "Devis envoyé")
         if (recordType === 'purchase_order' && i18n.exists(`achats:status.${v}`)) return i18n.t(`achats:status.${v}` as 'achats:status.draft');
+        // invoices: "Comptabilisé" on the badge is "Comptabilisé" in the history, not "Validé" or "Confirmé"
+        if (recordType === 'invoice' && i18n.exists(`ventes:factures.status.${v}`)) return i18n.t(`ventes:factures.status.${v}` as 'ventes:factures.status.posted');
+        if (recordType === 'supplier_invoice' && i18n.exists(`views:chatter.billStatuses.${v}`)) return t(`chatter.billStatuses.${v}` as 'chatter.billStatuses.confirmed');
         return i18n.exists(`views:chatter.statuses.${v}`) ? t(`chatter.statuses.${v}` as 'chatter.statuses.draft') : v;
       case 'money':
         return /^-?\d+$/.test(v) ? formatMoney(Number(v)) : v;
@@ -64,9 +67,9 @@ function Message({ item, now, recordType, onDelete }: { item: ThreadItem; now: D
           <ul className="o-chatter__tracking">
             <li>
               <span className="o-chatter__tracking-row">
-                <span>{value(item.valueKind, item.oldValue)}</span>
+                <bdi>{value(item.valueKind, item.oldValue)}</bdi>
                 <span className="o-chatter__arrow" aria-hidden="true" />
-                <span className="o-chatter__new">{value(item.valueKind, item.newValue)}</span>
+                <bdi className="o-chatter__new">{value(item.valueKind, item.newValue)}</bdi>
                 <span className="o-chatter__field">{t('chatter.trackingField', { field })}</span>
               </span>
             </li>

@@ -983,3 +983,11 @@ describe('Bureau directory, cards and filter bars on Projets', () => {
     expect(link).toHaveAttribute('href', `/a/projet/projets/${projId(1)}`);
   });
 });
+
+describe('the task board without a project', () => {
+  it('keeps its heading and links to the projects', async () => {
+    renderAt('/a/projet/taches-projet');
+    expect(await screen.findByRole('link', { name: i18n.t('projet:board.seeProjects') })).toHaveAttribute('href', '/a/projet/projets');
+    expect(screen.getByRole('heading', { level: 1, name: i18n.t('projet:board.title') })).toBeInTheDocument();
+  });
+});

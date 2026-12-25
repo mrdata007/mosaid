@@ -144,7 +144,7 @@
       "brouillon": "مسودات",
       "all": "الكل"
     },
-    "sheetCount_one": "ورقة واحدة ({{count}})",
+    "sheetCount_one": "ورقة واحدة",
     "sheetCount_other": "{{count}} أوراق",
     "noneToValidate": "لا يوجد شيء للمصادقة",
     "noneToValidateHelp": "تصل هنا أوراق الحضور الموقّعة من طرف رؤساء الأوراش.",
@@ -159,7 +159,7 @@
     "waitingWorkers_other": "{{count}} عمّال مياومين جدد ينتظرون قراراً (عمّال مياومون جدد) قبل المصادقة.",
     "toDecide": "قيد القرار",
     "refusedWorker": "مرفوض: لا يُحتسب",
-    "headCount_one": "عامل واحد ({{count}}) مُحتسَب",
+    "headCount_one": "عامل واحد مُحتسَب",
     "headCount_other": "{{count}} عمّال مُحتسَبين",
     "validate": "مصادقة",
     "validated": "تمت المصادقة على الورقة",
