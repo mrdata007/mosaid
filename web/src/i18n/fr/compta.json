@@ -1888,6 +1888,7 @@
     "refused_period_locked": "Ce mois est verrouillé. Rien n’a été modifié.",
     "refused_document_linked": "La TVA de ce mois est déjà déclarée. Rien n’a été modifié.",
     "refused_instrument_bounced": "Un chèque de cette ligne est revenu impayé depuis : le rapprochement reste. Si la ligne est fausse, demandez au comptable de corriger par une écriture. Rien n’a été modifié.",
+    "refused_refund_linked": "L’argent de ce chèque a été rendu au client : annulez d’abord le remboursement. Rien n’a été modifié.",
     "pendingAccountant": "À traiter par le comptable",
     "manualOverride": "rapprochement manuel",
     "confirmSlip": "Confirmer l’encaissement du bordereau",

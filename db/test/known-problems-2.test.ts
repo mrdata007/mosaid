@@ -244,6 +244,21 @@ describe('bank matches', () => {
     expect(await c.status([cheque])).toEqual(['cleared 2026-09-04']);
   });
 
+  it('not while its money is given back to the customer; once the refund is cancelled, yes', async () => {
+    const b = await bank();
+    const cheque = await b.cheque('CH-40', 40_000);
+    const [credit] = await b.lines([[day(9, 4), 'CH-40', 40_000]]);
+    await b.confirm(credit!, cheque, 40_000, 'clear');
+    const [account] = await b.w.admin<{ id: string }>('SELECT id FROM bank_accounts WHERE company_id=$1', [b.w.company]);
+    const refund = await val(b.w.c, "SELECT app.record_customer_refund_once($1,$2,NULL,'transfer',40000,$3,NULL,$4,NULL)::text AS v", [randomUUID(), b.w.c.p.customer, day(9, 10), account!.id]);
+    await expect(b.undo(credit!)).rejects.toThrow('refund_linked');
+    expect(await b.status([cheque])).toEqual(['cleared 2026-09-04']);
+    await sql(b.w.c, "SELECT app.cancel_customer_refund_once($1,$2,$3,'Erreur')", [randomUUID(), refund, day(9, 12)]);
+    await b.undo(credit!);
+    expect(await b.status([cheque])).toEqual(['recorded 2026-08-20']);
+    await expectLedgerClean(t, b.w.c.as('owner'));
+  });
+
   it('a bounce recorded by hand is offered on the bank line of the return, linked once and undone, the payment untouched', async () => {
     const b = await bank();
     const cheque = await b.cheque('X4471', 25_000);
