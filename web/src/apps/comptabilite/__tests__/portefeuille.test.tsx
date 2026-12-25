@@ -260,6 +260,7 @@ it('W4-7a: links and unlinks a handed-over cheque to its bank debit line in Live
   const stmtId = '10000000-0000-4000-8000-000000000044';
   const linkId = '10000000-0000-4000-8000-000000000045';
   let linked = false;
+  let bounced = true; // the first answer to « Annuler le rapprochement »: the cheque came back unpaid meanwhile
   const basePaper = {
     id, kind: 'cheque' as const, bookId: chequeBook.id, leafId: leaf, leafNumber: '0000001',
     bankAccountId: chequeBook.bankAccountId, supplierId: null, expenseId: null, payeeName: 'Fournisseur Test',
@@ -300,7 +301,11 @@ it('W4-7a: links and unlinks a handed-over cheque to its bank debit line in Live
         lineId, statementId: stmtId, date: '2026-11-20', label: 'DEBIT CHQ 0000001', amount: '-120000', referenceHit: true, daysApart: 5,
       }])),
       fixture(issuedLinkBankLine, () => { linked = true; return { id: linkId }; }),
-      fixture(issuedUnlinkBankLine, () => { linked = false; return { id: linkId }; }),
+      { op: issuedUnlinkBankLine, answer: () => {
+        if (bounced) return { status: 409, body: { code: 'instrument_bounced' } };
+        linked = false;
+        return { status: 200, body: { data: { id: linkId } } };
+      } },
     ],
     routes: { 'POST /v1/instrument-print/history': { status: 200, body: [] } },
   });
@@ -308,6 +313,7 @@ it('W4-7a: links and unlinks a handed-over cheque to its bank debit line in Live
   const form = within(await screen.findByRole('dialog', { name: 'Préparer un chèque' }));
   await user.click(await form.findByText('Imprimer ou suivre un papier enregistré'));
   const sel = await form.findByLabelText('Ligne de débit bancaire correspondante');
+  expect(within(sel).getByRole('option', { name: /DEBIT CHQ 0000001/ })).toHaveTextContent('20/11/2026 ·');
   await user.selectOptions(sel, lineId);
   await user.click(form.getByRole('button', { name: 'Lier au relevé bancaire' }));
   await waitFor(() => expect(calls('issued.link_bank_line')).toHaveLength(1));
@@ -320,8 +326,14 @@ it('W4-7a: links and unlinks a handed-over cheque to its bank debit line in Live
     expect(await form.findByText(/تم الخصم في كشف الحساب بتاريخ/)).toBeVisible();
     await user.click(form.getByRole('button', { name: 'إلغاء المطابقة البنكية' }));
     fireEvent.change(form.getByLabelText('سبب إلغاء المطابقة البنكية'), { target: { value: 'خطأ في السطر' } });
-    await user.click(form.getByRole('button', { name: 'تأكيد الإلغاء وعكس القيد' }));
-    await waitFor(() => expect(calls('issued.unlink_bank_line')).toHaveLength(1));
+    await user.click(form.getByRole('button', { name: 'تأكيد الإلغاء' }));
+    expect(await form.findByText(/رجعت هذه الورقة دون أداء بعد ذلك/)).toHaveAttribute('role', 'alert');
+    await i18n.changeLanguage('fr');
+    expect(form.getByText(/Ce papier est revenu impayé depuis : le rapprochement reste\./)).toBeVisible();
+    bounced = false;
+    await user.click(form.getByRole('button', { name: 'Confirmer l’annulation' }));
+    await waitFor(() => expect(calls('issued.unlink_bank_line')).toHaveLength(2));
+    await waitFor(() => expect(form.queryByText(/Débité sur le relevé le/)).toBeNull());
   } finally {
     await i18n.changeLanguage('fr');
   }
