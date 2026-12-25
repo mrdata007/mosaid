@@ -1,7 +1,8 @@
 import { contactDirectoryList, contactDirectorySave, searchFold } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { Link } from 'react-router';
+import { useTranslation } from 'react-i18next';
+import { Link, useNavigate } from 'react-router';
 import { useOp, useOpMutation } from '../../api/query';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../shell/context';
@@ -103,6 +104,8 @@ function EntryDialog({ original, kind, entries, close }: {
 
 function DirectoryList({ kind }: { kind: Kind }) {
   const label = useLabel();
+  const { t } = useTranslation('views');
+  const navigate = useNavigate();
   const { crumbs } = useAction();
   const q = useOp(contactDirectoryList, {}, { retry: false });
   const [editing, edit] = useState<Entry | 'new' | null>(null);
@@ -140,8 +143,11 @@ function DirectoryList({ kind }: { kind: Kind }) {
                 {label(configKey('showArchived'))}
               </label>
             </div>
-            {needsCountry && <Link to={pathFor('country')} className="o-link">{label(configKey('countryFirst'))}</Link>}
-            {!rows.length && !needsCountry && <Empty help={label(configKey('empty'))} />}
+            {needsCountry ? <Empty title={label(configKey('countryFirst'))}
+              action={{ label: label(configKey('addCountry')), onClick: () => void navigate(pathFor('country')) }} />
+              : !rows.length && (term.trim()
+                ? <Empty title={label('views:list.noResult')} action={{ label: label('views:list.clearSearch'), onClick: () => search('') }} />
+                : <Empty title={t('list.emptyNamed', { name: label(directoryLabel(kind)) })} action={{ label: label('views:new'), onClick: () => edit('new') }} />)}
             <ul aria-label={label(directoryLabel(kind))}>
               {rows.map(({ e, info }) => (
                 <li key={e.id}>

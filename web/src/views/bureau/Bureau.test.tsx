@@ -1,25 +1,17 @@
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fireEvent, render, screen, within } from '@testing-library/react';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import '../../i18n';
 import '../../i18n/ns/views';
 import { bureauView, DocumentFrame, ListSummary, summaryFigures } from './Bureau';
 
 describe('Bureau', () => {
-  it('keeps gated modules, closing views and the shell out of the commercial document layout', () => {
-    for (const app of ['calculateur', 'inventaire', 'employes', 'paie', 'pointage', 'inbox', 'verification', 'parametres']) {
-      expect(bureauView(app, app + '.list')).toBe(false);
-    }
-    expect(bureauView('comptabilite', 'comptabilite.ledger.list')).toBe(false);
-    for (const key of ['compta.taxes.list', 'compta.cloture.form', 'compta.ledger.list', 'compta.vat.list']) {
-      expect(bureauView('comptabilite', key)).toBe(false);
-    }
-    for (const key of ['compta.invoices.list', 'compta.bills.invoice.form', 'compta.paiements.in.list']) {
-      expect(bureauView('comptabilite', key)).toBe(true);
-    }
-    expect(bureauView('ventes', 'ventes.devis.form')).toBe(true);
-    expect(bureauView('achats', 'achats.bons.list')).toBe(true);
+  it('gives every customer list and record the one look, the replica keeping its own', () => {
+    expect(bureauView()).toBe(true);
+    vi.stubEnv('VITE_REPLICA', '1');
+    expect(bureauView()).toBe(false);
+    vi.unstubAllEnvs();
   });
 
   it('only shows permitted server totals and preserves zero', () => {
@@ -67,15 +59,11 @@ describe('Bureau', () => {
     expect(screen.getByText('91,53 DH')).toBeVisible();
   });
 
-  it('A-30: folds HT behind a toggle inside the totals card', () => {
+  it('shows HT as a figure of its own beside the TTC, with nothing to unfold', () => {
     const allowed = [{ groupSum: 'htCentimes' as const }, { groupSum: 'ttcCentimes' as const }];
-    render(<ListSummary collapseNet count={2} totals={{ htCentimes: 1000, ttcCentimes: 1200 }} allowed={allowed} />);
-    const toggle = screen.getByRole('button', { name: 'Total HT' });
-    expect(toggle.closest('dl [data-sum="ttcCentimes"]')).not.toBeNull();
-    expect(screen.queryByText('10,00 DH')).toBeNull();
-    fireEvent.click(toggle);
-    expect(toggle).toHaveAttribute('aria-expanded', 'true');
-    expect(screen.getByText('10,00 DH')).toBeVisible();
+    render(<ListSummary count={2} totals={{ htCentimes: 1000, ttcCentimes: 1200 }} allowed={allowed} />);
+    expect(screen.getByText('10,00 DH').closest('[data-sum="htCentimes"]')).not.toBeNull();
+    expect(screen.queryByRole('button')).toBeNull();
   });
 
   it('does not manufacture a sum when the document has no amount rows', () => {

@@ -461,7 +461,7 @@ function FormScreen({ def, rec, isNew, source, ctx, onHold }: { def: AnyForm; re
     </div>
   );
 
-  const bureau = bureauView(a.app.id, def.key);
+  const bureau = bureauView();
   const totals = openTab && (openTab.panel && rec !== null || openTab.left || openTab.right) || tabs.length === 0
     ? [] : (def.totals?.(rec, current, ctx) ?? []).map(x => ({ ...x, name: x.text ?? label(x.labelKey) }));
   const totalsOnlyLabel = openTab?.totalsOnlyLabel?.(rec);

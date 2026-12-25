@@ -78,16 +78,12 @@ export function EspacesPage() {
   return (
     <div className="o-list-view" data-bureau={showStubs() ? undefined : 'list'} data-std="" data-list="documents.espaces">
       <ControlPanel
-        start={
-          <>
-            {granted.has('drive.manage') && (
+        start={<Breadcrumbs crumbs={a.crumbs} />}
+        create={granted.has('drive.manage') && (
               <Link className="o-btn o-btn--primary" to={`/a/${a.app.id}/${a.actionId}/new`}>
                 {label('views:new' as LabelKey)}
               </Link>
             )}
-            <Breadcrumbs crumbs={a.crumbs} />
-          </>
-        }
         middle={<SearchBar def={ESPACES_SEARCH} prefsKey="documents.espaces" state={a.state} onChange={(s) => a.setState({ ...a.state, ...s, page: 1 })} title={label(a.action.titleKey)} />}
         end={<Pager page={a.state.page} pageSize={PAGE} total={rows.length} onPage={(p) => a.setState({ ...a.state, page: p })} />}
       />

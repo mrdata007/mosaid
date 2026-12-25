@@ -192,7 +192,7 @@ describe('search', () => {
     const { user, lastQuery } = renderList();
     await screen.findByText('1-80 / 95');
     await user.type(screen.getByRole('combobox', { name: 'Rechercher…' }), 'Personne{Enter}');
-    expect(await screen.findByText('Aucun enregistrement trouvé')).toBeInTheDocument();
+    expect(await screen.findByText('Aucun résultat pour cette recherche.')).toBeInTheDocument();
     expect(screen.getByText('Client : Personne')).toBeInTheDocument();
     const related = screen.getByRole('navigation', { name: 'Autres écrans · Ventes' });
     expect(within(related).getByRole('link', { name: 'Ouvrir Commandes' })).toHaveAttribute('href', '/a/ventes/commandes');

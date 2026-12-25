@@ -1,0 +1,98 @@
+/* One page header on every customer screen (UI audit 2026-12-25): the same title font, size and place, and the
+   create button at the end of the title row. Phones keep their own headers (phone-header.css, the apps' files). */
+@media (width >= 48em) {
+  html[data-customer] .o-cp:has(h1.o-breadcrumbs__title) {
+    background: transparent;
+    border: 0;
+    box-shadow: none;
+    padding: var(--mo-s-4) var(--mo-s-7) var(--mo-s-3);
+    column-gap: var(--mo-s-4);
+    row-gap: var(--mo-s-3);
+    align-items: center;
+  }
+  html[data-customer] .o-cp .o-breadcrumbs .o-breadcrumbs__item h1.o-breadcrumbs__title {
+    font: var(--design-heading-weight) var(--mo-touch-num-md)/1.2 var(--mo-font-display);
+    letter-spacing: -.02em;
+    color: var(--mo-text);
+    white-space: normal;
+    overflow: visible;
+    overflow-wrap: break-word;
+  }
+  html[data-customer][dir="rtl"] .o-cp .o-breadcrumbs .o-breadcrumbs__item h1.o-breadcrumbs__title { letter-spacing: normal; }
+  html[data-customer] .o-cp:has(h1.o-breadcrumbs__title) .o-breadcrumbs { margin: 0; white-space: normal; overflow: visible; }
+  html[data-customer] .o-cp:has(h1.o-breadcrumbs__title) .o-breadcrumbs__item { white-space: normal; }
+
+  /* a page's own header: the title first, whatever the page put beside it at the end of the row */
+  html[data-customer] .o-cp:not([data-row]):has(h1.o-breadcrumbs__title) > .o-cp__start {
+    display: flex;
+    flex: 1 1 auto;
+    align-items: center;
+    gap: var(--mo-s-3);
+    min-inline-size: 0;
+    > .o-breadcrumbs { order: -1; margin-inline-end: auto; min-inline-size: 0; }
+  }
+  html[data-customer] .o-cp:not([data-row]) > :is(.o-cp__middle, .o-cp__end):empty { display: none; }
+
+  /* a list and the record views: title, search, pager and views, then the gear and Nouveau */
+  html[data-customer] .o-cp[data-row] {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "title actions" "search tools";
+  }
+  html[data-customer] .o-cp[data-row] > .o-cp__start { grid-area: title; display: flex; min-inline-size: 0; inline-size: auto; }
+  html[data-customer] .o-cp[data-row] > .o-cp__middle { grid-area: search; min-inline-size: 0; justify-content: end; margin: 0; }
+  html[data-customer] .o-cp[data-row] > .o-cp__end { grid-area: tools; display: flex; justify-content: end; align-items: center; gap: var(--mo-s-3); }
+  html[data-customer] .o-cp[data-row] > .o-cp__actions { grid-area: actions; display: flex; justify-content: end; align-items: center; gap: var(--mo-s-3); }
+  html[data-customer] .o-cp[data-row] .o-searchview { flex: 1 1 auto; min-inline-size: 0; max-inline-size: calc(10 * var(--mo-s-11)); }
+  html[data-customer] .o-cp[data-row] .o-searchview__box { flex: 1 1 auto; inline-size: auto; min-inline-size: 0; }
+  html[data-customer] .o-cp[data-row] > .o-cp__middle > .o-selection { flex-wrap: wrap; justify-content: end; }
+
+  /* the whole filter is read: the tags wrap under one another, never cut */
+  html[data-customer] .o-cp .o-searchview__box { flex-wrap: wrap; block-size: auto; }
+  html[data-customer] .o-cp .o-searchview__facets { flex-wrap: wrap; overflow: visible; max-inline-size: 100%; }
+  html[data-customer] .o-cp .o-facet { block-size: auto; max-inline-size: 100%; }
+  html[data-customer] .o-cp .o-facet__values { white-space: normal; overflow-wrap: anywhere; }
+
+  /* one solid button per page top: the empty box or the error that offers the next step keeps it */
+  html[data-customer] :is(.o-list-view, .o-kanban-view, .o-directory-settings):has(.o-content .o-state .o-btn--primary) > .o-cp .o-btn--primary {
+    background: var(--mo-surface);
+    color: var(--mo-text);
+    border-color: var(--design-edge);
+    box-shadow: none;
+  }
+}
+@media (width >= 64em) {
+  html[data-customer] .o-cp[data-row] {
+    grid-template-columns: fit-content(40%) minmax(0, 1fr) auto auto;
+    grid-template-areas: "title search tools actions";
+  }
+}
+
+/* the same controls in every page header, whatever view is under it */
+@media (width >= 48em) {
+  html[data-customer] .o-cp:has(h1.o-breadcrumbs__title) {
+    .o-btn--primary {
+      background: var(--mo-indigo);
+      color: var(--design-on-ink);
+      border-color: transparent;
+      border-radius: var(--mo-r-md);
+      box-shadow: none;
+    }
+    .o-btn--primary:enabled:hover, a.o-btn--primary:hover { background: var(--mo-indigo-hover); }
+    .o-cp__gear, .o-searchview__box, .o-searchview__toggle {
+      background: var(--mo-surface);
+      border-color: color-mix(in srgb, var(--mo-text) 11%, transparent);
+    }
+    .o-cp__gear { border: var(--o-hairline) solid color-mix(in srgb, var(--mo-text) 11%, transparent); border-radius: var(--mo-r-md); }
+  }
+}
+
+/* a header without a search of its own keeps to one line: title, then what the page puts at the end */
+@media (width >= 48em) {
+  html[data-customer] .o-cp:not([data-row]):not(:has(.o-searchview)):has(h1.o-breadcrumbs__title) {
+    display: flex;
+    flex-wrap: wrap;
+    > .o-cp__middle { flex: 0 1 auto; }
+    > .o-cp__end { margin-inline-start: auto; }
+  }
+}

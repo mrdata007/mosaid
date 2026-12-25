@@ -59,16 +59,12 @@ export function EtiquettesPage() {
   return (
     <div className="o-list-view" data-bureau={showStubs() ? undefined : 'list'} data-std="" data-list="documents.etiquettes">
       <ControlPanel
-        start={
-          <>
-            {manage && (
+        start={<Breadcrumbs crumbs={a.crumbs} />}
+        create={manage && (
               <button type="button" className="o-btn o-btn--primary" onClick={() => setEditing('new')}>
                 {label('views:new' as LabelKey)}
               </button>
             )}
-            <Breadcrumbs crumbs={a.crumbs} />
-          </>
-        }
         middle={<SearchBar def={ETIQUETTES_SEARCH} prefsKey="documents.etiquettes" state={a.state} onChange={(s) => a.setState({ ...a.state, ...s, page: 1 })} title={label(a.action.titleKey)} />}
         end={<Pager page={a.state.page} pageSize={PAGE} total={rows.length} onPage={(p) => a.setState({ ...a.state, page: p })} />}
       />

@@ -6,6 +6,8 @@ import type { ViewState } from '../url-state';
 /** What an app's own empty state is told: nothing exists at all, so no filter is to blame. */
 export interface EmptyProps {
   nothing?: boolean;
+  /** Opens the new record, as the list's Nouveau does; absent when the list has none. */
+  create?: (() => void) | undefined;
 }
 
 interface Listed {

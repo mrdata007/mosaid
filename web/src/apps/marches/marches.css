@@ -1653,9 +1653,11 @@ html[data-customer] .o-mp-board[data-bureau="pipeline"] {
   }
 
   @media (width >= 48em) {
+    /* the six stages share the board's width (no sideways scroll at 1920); narrower screens scroll the board only */
     .o-dragboard__column:not([data-folded]) {
-      flex: 1 0 calc(var(--mo-s-11) * 4 + var(--mo-s-5));
-      min-inline-size: calc(var(--mo-s-11) * 4 + var(--mo-s-5));
+      flex: 1 1 0;
+      inline-size: auto;
+      min-inline-size: calc(var(--mo-s-11) * 3);
       max-inline-size: calc(var(--mo-s-11) * 5 + var(--mo-s-7));
     }
   }

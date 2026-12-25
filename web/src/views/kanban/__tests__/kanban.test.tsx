@@ -127,7 +127,7 @@ describe('kanban view (W13)', () => {
 
   it('empty state', async () => {
     renderKanban('/a/ventes/devis?view=kanban&q=customer:introuvable');
-    expect(await screen.findByText('Aucun enregistrement trouvé')).toBeInTheDocument();
+    expect(await screen.findByText('Aucun résultat pour cette recherche.')).toBeInTheDocument();
   });
 
   it('empty and not filtered: says what to do next (the list\'s words), not a bare title (UI sweep round 2)', async () => {

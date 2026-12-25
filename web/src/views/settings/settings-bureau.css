@@ -1,4 +1,4 @@
-/* Ventes and Comptabilité only. The title and actions stay outside the single scrolling pane. */
+/* The customer settings pages. The title and actions stay outside the single scrolling pane. */
 html[data-customer] .o-settings[data-bureau="settings"] {
   --settings-width: calc(16 * var(--mo-s-11));
   --settings-gutter: max(var(--bureau-pad), (100% - var(--settings-width)) / 2);

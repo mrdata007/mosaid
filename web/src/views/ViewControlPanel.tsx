@@ -9,10 +9,11 @@ import { Breadcrumbs, useAction } from '../shell/ActionPage';
 import { grants } from '../apps/permissions';
 import { usePermissions } from '../shell/context';
 import { ControlPanel } from './ControlPanel';
-import { GearIcon } from './icons';
+import { GearIcon, PlusIcon } from './icons';
 import { canImport } from './import/access';
 import { ImportGear } from './import/ImportGear';
 import { showStubs } from './replica';
+import { useMediaQuery } from '../styles/useMediaQuery';
 import type { SearchDef, SearchState } from './search/model';
 import { SearchBar } from './search/SearchBar';
 import { ViewSwitcher } from './ViewSwitcher';
@@ -26,32 +27,34 @@ export function ViewControlPanel({ search, prefsKey, showNew, pager, newPath, ne
   const createNeeds = a.action.list?.createNeeds ?? formNeeds ?? [];
   const canCreate = showNew && a.action.form !== undefined && !a.action.list?.noCreate && grants(granted, createNeeds);
   const setSearch = (s: SearchState) => a.setState({ ...a.state, ...s, page: 1 });
+  const phone = useMediaQuery('(width < 48em)');
+  const trail = !showStubs() && !phone;
+  const create = (
+    <>
+      {canCreate && (
+        <Link className="o-btn o-btn--primary" to={newPath ?? `/a/${a.app.id}/${a.actionId}/new`}>
+          {!showStubs() && <PlusIcon className="o-list-create-icon" />}{t('new')}
+        </Link>
+      )}
+      {newStub && showStubs() && (
+        <button type="button" className="o-btn o-btn--primary" aria-disabled="true">
+          {t('new')}
+        </button>
+      )}
+    </>
+  );
+  const gear = canImport(granted, a.action.list?.importTarget) ? (
+    <ImportGear target={a.action.list?.importTarget} />
+  ) : (
+    showStubs() && (
+      <button type="button" className="o-cp__gear" aria-disabled="true" aria-label={t('actions')}>
+        <GearIcon />
+      </button>
+    )
+  );
   return (
     <ControlPanel
-      start={
-        <>
-          {canCreate && (
-            <Link className="o-btn o-btn--primary" to={newPath ?? `/a/${a.app.id}/${a.actionId}/new`}>
-              {t('new')}
-            </Link>
-          )}
-          {newStub && showStubs() && (
-            <button type="button" className="o-btn o-btn--primary" aria-disabled="true">
-              {t('new')}
-            </button>
-          )}
-          <Breadcrumbs crumbs={a.crumbs} />
-          {canImport(granted, a.action.list?.importTarget) ? (
-            <ImportGear target={a.action.list?.importTarget} />
-          ) : (
-            showStubs() && (
-              <button type="button" className="o-cp__gear" aria-disabled="true" aria-label={t('actions')}>
-                <GearIcon />
-              </button>
-            )
-          )}
-        </>
-      }
+      start={trail ? <Breadcrumbs crumbs={a.crumbs} /> : <>{create}<Breadcrumbs crumbs={a.crumbs} />{gear}</>}
       middle={<SearchBar def={search} prefsKey={prefsKey} state={a.state} onChange={setSearch} title={a.crumbs[0]?.label ?? ''} />}
       end={
         <>
@@ -59,6 +62,7 @@ export function ViewControlPanel({ search, prefsKey, showNew, pager, newPath, ne
           <ViewSwitcher views={a.action.views} order={a.action.refViews} active={a.view} onChange={(v) => a.setState({ ...a.state, view: v, page: 1 })} />
         </>
       }
+      actions={trail ? <>{gear}{create}</> : undefined}
     />
   );
 }
