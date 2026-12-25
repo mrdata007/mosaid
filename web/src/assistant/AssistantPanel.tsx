@@ -514,7 +514,7 @@ export default function AssistantPanel({
       if (document.querySelector('.o-dialog')) return;
       const active = document.activeElement;
       const inside =
-        !active || active === document.body || Boolean(panelRef.current?.contains(active)) || Boolean(active.closest('.mo-asst-root'));
+        !active || active === document.body || Boolean(panelRef.current?.contains(active)) || Boolean(active.closest('.mo-asst-root, .mo-asst-docked'));
       if (!inside) return;
       e.preventDefault();
       onClose();

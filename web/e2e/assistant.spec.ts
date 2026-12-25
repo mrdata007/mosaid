@@ -306,7 +306,7 @@ test('375 px phone: header launcher only; small floating window over the page, F
   await expect(page).toHaveScreenshot('assistant-panel-phone-ar.png');
 });
 
-test('desktop: ~380 px floating window above the button, page behind usable; hidden on login / shared device', async ({ page }, testInfo) => {
+test('desktop: ~380 px floating window at the corner, opened from the top bar, page behind usable; hidden on login / shared device', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'desktop check');
   test.slow();
   await fakeVoice(page);
@@ -314,8 +314,9 @@ test('desktop: ~380 px floating window above the button, page behind usable; hid
 
   await page.goto('/a/ventes/devis');
   await settle(page);
-  const fab = page.locator('.mo-asst-fab');
+  const fab = page.locator('.design-header .o-assistant-shortcut');
   await expect(fab).toBeVisible();
+  await expect(page.locator('.mo-asst-fab')).toBeHidden();
   await saveShot(page, 'desktop-fr-closed.png');
   await fab.click();
   const panel = page.getByRole('dialog', { name: 'Mosaid IA' });
@@ -324,11 +325,10 @@ test('desktop: ~380 px floating window above the button, page behind usable; hid
   const box = (await panel.boundingBox())!;
   expect(box.width).toBeGreaterThanOrEqual(370);
   expect(box.width).toBeLessThanOrEqual(390);
-  // ~560 px but never more than 70 % of the screen; anchored above the button at the bottom-end corner.
+  // ~560 px but never more than 70 % of the screen; anchored at the bottom-end corner.
   expect(box.height).toBeLessThanOrEqual(Math.ceil(631 * 0.7) + 1);
   expect(box.height).toBeGreaterThan(380);
-  const fabBox = (await fab.boundingBox())!;
-  expect(box.y + box.height).toBeLessThanOrEqual(fabBox.y);
+  expect(box.y + box.height).toBeGreaterThan(631 - 40);
   expect(box.x + box.width).toBeGreaterThan(1280 - 40);
   await expectPageBehindUsable(page, panel);
 

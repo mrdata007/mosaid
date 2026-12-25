@@ -945,6 +945,16 @@ html[data-theme="dark"] .mo-asst-panel {
   }
 }
 
+/* Opened from the top bar's button there is no floating button below: the window sits in the corner. */
+@media (width >= 48em) {
+  .o-webclient:has(.o-assistant-shortcut) .mo-asst-panel {
+    --asst-lift: var(--mo-s-6);
+  }
+  .o-webclient:has(.o-assistant-shortcut) .mo-asst-panel[data-side="end"] {
+    inset-inline-end: var(--mo-s-6);
+  }
+}
+
 @media (width >= 64em) {
   [data-customer] .o-webclient:has(.design-rail) .mo-asst-panel[data-side="start"] {
     inset-inline-start: calc(var(--design-gap) + var(--design-rail) + var(--mo-s-4));

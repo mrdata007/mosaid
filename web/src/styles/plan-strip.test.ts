@@ -57,7 +57,10 @@ describe('trial strip = the site announcement bar', () => {
     const before = plan.slice(plan.indexOf(".o-plan-strip[data-tone='trial']::before {"));
     expect(before.slice(0, before.indexOf('}'))).toMatch(/pointer-events: none;/);
     expect(before.slice(0, before.indexOf('}'))).toMatch(/animation: o-plan-strip-sweep 4\.5s ease-in-out 1s infinite;/);
-    for (const m of plan.matchAll(/\.o-plan-strip\[data-tone='trial'\][^{]*\{([^}]*)\}/g)) expect(m[1]).not.toMatch(/overflow/);
+    for (const m of plan.matchAll(/(\.o-plan-strip\[data-tone='trial'\][^{]*)\{([^}]*)\}/g)) {
+      // the sentence alone is cut on one line at desktop; the bar and its links never are
+      if (!m[1]!.includes('> .o-plan-strip__text')) expect(m[2]).not.toMatch(/overflow/);
+    }
     expect(plan).toMatch(/animation: o-plan-strip-nudge 1\.6s ease-in-out infinite;/);
     expect(plan).toMatch(/\[dir='rtl'\] \.o-plan-strip__arrow \{\s*animation-name: o-plan-strip-nudge-rtl;/);
   });

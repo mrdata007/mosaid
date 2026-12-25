@@ -237,6 +237,27 @@ describe('AssistantWidget visibility and positioning', () => {
   });
 });
 
+describe('desktop: one launcher', () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  it('the top bar button opens and closes by keyboard; the wrapper drops the floating button class', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === '(width >= 48em)', media: query, addEventListener: () => {}, removeEventListener: () => {},
+    }));
+    const user = userEvent.setup();
+    renderInShell();
+    const launcher = await screen.findByRole('button', { name: 'Mosaid IA' });
+    expect(document.querySelector('.mo-asst-root')).toBeNull();
+    expect(document.querySelector('.mo-asst-docked > .mo-asst-fab')).not.toBeNull();
+    launcher.focus();
+    await user.keyboard('{Enter}');
+    await screen.findByRole('dialog', { name: 'Mosaid IA' }, { timeout: 10_000 });
+    await user.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    await waitFor(() => expect(launcher).toHaveFocus());
+  });
+});
+
 describe('AssistantPanel text, file upload and off-switch flows', () => {
   it('says Mosaid IA is not available when the server has text chat off, while Fichier still works', async () => {
     const user = userEvent.setup();

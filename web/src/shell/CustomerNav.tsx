@@ -1,5 +1,6 @@
 import { meCompany } from '@erp/contract';
 import { useEffect, useRef, useState } from 'react';
+import { FLAT_MAX, groupByDomain, LEAD_APP } from './home-domains';
 import { Link, useLocation, useMatch, useNavigate } from 'react-router';
 import { useTranslation } from 'react-i18next';
 import { useOp } from '../api/query';
@@ -12,44 +13,11 @@ import { FinanceName, financeLabel } from './FinanceName';
 import { GridIcon, SearchIcon, SidebarIcon } from '../views/icons-nav';
 import { INSTALL_PATH } from '../pwa/install';
 import { useMediaQuery } from '../styles/useMediaQuery';
-import { currentTheme, selectTheme } from '../styles/appearance';
 import { CheckerBadge } from '../apps/verification/CheckerBadge';
-import sun from '../assets/theme/sun.svg';
-import moon from '../assets/theme/moon.svg';
 import signOut from '../assets/theme/log-out.svg';
 import { MosaidLogo } from './MosaidLogo';
 import { inAppBack } from './in-app-history';
 import type { ReactNode } from 'react';
-
-function Appearance() {
-  const { t } = useTranslation('shell');
-  const [active, setActive] = useState(currentTheme);
-  useEffect(() => {
-    const observer = new MutationObserver(() => setActive(currentTheme()));
-    observer.observe(document.documentElement, { attributes: true, attributeFilter: ['data-theme'] });
-    return () => observer.disconnect();
-  }, []);
-  return (
-    <div className="design-appearance" role="group" aria-label={t('appearance')}>
-      {(['light', 'dark'] as const).map((mode) => (
-        <button
-          key={mode}
-          type="button"
-          aria-label={t(mode)}
-          title={t(mode)}
-          aria-pressed={mode === active}
-          onClick={() => {
-            selectTheme(mode);
-            setActive(mode);
-          }}
-        >
-          <img src={mode === 'light' ? sun : moon} alt={''} />
-          <span className="design-hdr-label">{t(`${mode}Short`)}</span>
-        </button>
-      ))}
-    </div>
-  );
-}
 
 export function CustomerNav({ utilities, sections, search }: { utilities: ReactNode; sections: ReactNode; search: () => void }) {
   const { t } = useTranslation('shell');
@@ -60,7 +28,6 @@ export function CustomerNav({ utilities, sections, search }: { utilities: ReactN
   const loc = useLocation();
   const navigate = useNavigate();
   const wide = !useMediaQuery('(width < 64em)');
-  const phone = useMediaQuery('(width < 30em)');
   const companyName = useOp(meCompany, {}, { retry: false }).data?.name?.trim() || null;
   const match = useMatch('/a/:app/:action/*');
   const allowed = visibleApps(apps, granted);
@@ -85,7 +52,8 @@ export function CustomerNav({ utilities, sections, search }: { utilities: ReactN
     const nav = destinationsRef.current;
     if (!nav || grid || !app?.id) return;
     const active = nav.querySelector<HTMLElement>('[aria-current="page"]');
-    if (active && active === nav.lastElementChild) nav.scrollTop = nav.scrollHeight;
+    const links = nav.querySelectorAll('a');
+    if (active && active === links[links.length - 1]) nav.scrollTop = nav.scrollHeight;
     else active?.scrollIntoView?.({ block: 'center' });
   }, [grid, app?.id]);
 
@@ -160,6 +128,9 @@ export function CustomerNav({ utilities, sections, search }: { utilities: ReactN
       {a.id === 'finance' ? <FinanceName /> : <span>{label(a.nameKey)}</span>}
     </Link>
   );
+  // the list under the grid's own headings (home-domains.ts), so an app is found in the same place on both
+  const railApps = allowed.filter((a) => a.id !== 'parametres');
+  const flat = allowed.length <= FLAT_MAX;
   const heading = (
     <>
       {/* the launcher has its own page title: do not write « Applications » above it too */}
@@ -186,7 +157,6 @@ export function CustomerNav({ utilities, sections, search }: { utilities: ReactN
           <span>{t('searchShort')}</span>
         </button>
         <div className="o-navbar__systray">
-          {!phone && <Appearance />}
           {utilities}
         </div>
       </header>
@@ -256,7 +226,17 @@ export function CustomerNav({ utilities, sections, search }: { utilities: ReactN
         </div>
         <div className="design-destinations-wrap">
           <nav ref={destinationsRef} className="design-destinations" aria-label={t('sections')}>
-            {allowed.filter((a) => a.id !== 'parametres').map(renderApp)}
+            {flat ? railApps.map(renderApp) : (
+              <>
+                {railApps.filter((a) => a.id === LEAD_APP).map(renderApp)}
+                {groupByDomain(railApps).map((g) => (
+                  <div key={g.id} className="design-rail-group" role="group" aria-labelledby={`design-rail-${g.id}`}>
+                    <span id={`design-rail-${g.id}`}>{t(`domains.${g.id}`)}</span>
+                    {g.apps.map(renderApp)}
+                  </div>
+                ))}
+              </>
+            )}
           </nav>
         </div>
         {wide && (

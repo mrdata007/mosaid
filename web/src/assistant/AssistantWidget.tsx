@@ -1,6 +1,7 @@
 // Floating Mosaid assistant launcher (mounted once inside Shell <Frame />):
 //   - Visible on every signed-in app page, hidden on auth screens, shop/shared devices, printing,
 //     and whenever the user has none of the 3 rights (voice owner/admin, text owner/admin, inbox.submit).
+//   - At desktop width the top bar's « Mosaid IA » button is the only launcher. Without that bar:
 //   - Closed state is a tiny round Mosaid logo with gentle idle animation + unread dot on document change.
 //   - Draggable horizontally to snap to the other side (bottom-right in FR, bottom-left in AR by default).
 //   - Open panel (AssistantPanel.tsx) is lazy-loaded on first open so first-load bundle stays lean. It is a
@@ -15,6 +16,7 @@ import { useTranslation } from 'react-i18next';
 import { useMatch } from 'react-router';
 import { useApiClient, useOp } from '../api/query';
 import { useSession } from '../auth/session';
+import { useMediaQuery } from '../styles/useMediaQuery';
 import { readPref, writePref } from '../lib/prefs';
 import { Mascot, type MascotState } from '../mosaid/Mascot';
 import { usePermissions } from '../shell/context';
@@ -62,6 +64,8 @@ export function AssistantWidget({ headerRef }: { headerRef?: RefObject<HTMLEleme
   const canUseVoice = voice?.status?.isOwner === true;
   const canUseText = textStatus?.allowed === true;
   const hasAnyRight = canUploadFile || canUseVoice || canUseText;
+
+  const wide = useMediaQuery('(width >= 48em)');
 
   // Resolve the portal after the navbar mounts, without rerendering the routed page.
   const [header, setHeader] = useState<HTMLElement | null>(null);
@@ -260,8 +264,12 @@ export function AssistantWidget({ headerRef }: { headerRef?: RefObject<HTMLEleme
   const voicePhase: Phase = voice?.view.phase ?? 'idle';
   const mascotState: MascotState = VOICE_MASCOT[voicePhase];
 
+  // One launcher: at desktop width the top bar's button is the only one (the floating one is not shown, fab.css).
+  // The wrapper then drops `mo-asst-root`, the class the screens' styles keep room beside for the floating button.
+  const docked = wide && header !== null;
+
   return (
-    <div className="mo-asst-root" data-side={side}>
+    <div className={docked ? 'mo-asst-docked' : 'mo-asst-root'} data-side={side}>
       {header && createPortal(
         <button type="button" className="o-assistant-shortcut" aria-expanded={open && !closing}
           aria-controls={open ? panelId : undefined} onClick={event => togglePanel(event.currentTarget)}

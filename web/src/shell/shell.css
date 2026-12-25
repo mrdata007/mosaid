@@ -872,8 +872,8 @@ html[data-customer] .o-home__group { inline-size: 100%; }
 }
 .o-finance-name > .o-finance-beta {
   flex: none;
-  padding: var(--mo-s-1) var(--mo-s-2);
-  font: var(--mo-weight-bold) 62.5%/var(--mo-leading-tight) var(--mo-font-ui);
+  padding: 0 var(--mo-s-2);
+  font: var(--mo-weight-bold) var(--mo-text-xs)/var(--mo-leading-tight) var(--mo-font-ui);
 }
 .design-destinations a:has(.o-finance-beta) {
   flex-shrink: 0;
@@ -1054,16 +1054,16 @@ html[data-customer] .design-rail a[aria-current] .design-app-icon { color: inher
 .design-rail .design-review .o-navbar__item { background: var(--design-positive-bg); color: var(--design-positive-ink); border-radius: var(--mo-r-md); }
 .design-rail .design-destinations-wrap:is([data-scroll-top],[data-scroll-more]) { border-color: var(--rail-tint); }
 
-html[data-customer] .design-header :is(.design-search,.design-appearance,.design-appearance button,.o-navbar__item,.o-assistant-shortcut) {
+html[data-customer] .design-header :is(.design-search,.o-navbar__item,.o-assistant-shortcut) {
   border-radius: var(--mo-r-md);
   box-shadow: none;
   background: var(--mo-surface);
   color: var(--mo-text);
 }
-html[data-customer] .design-header :is(.design-appearance button[aria-pressed="true"],.o-assistant-shortcut) {
-  background: var(--mo-indigo);
-  color: var(--design-on-ink);
-  border-color: var(--mo-indigo);
+/* quiet: the one solid button at the top of a screen is the page's own */
+html[data-customer] .design-header .o-assistant-shortcut {
+  color: var(--design-selected-ink);
+  border-color: var(--design-rule);
 }
 html[data-customer] .design-header .design-search { border-color: var(--design-rule); }
 html[data-customer] .design-header .design-search svg { background: transparent; color: var(--design-selected-ink); }
@@ -1112,4 +1112,101 @@ html[data-customer] .design-header .o-menu__header {
 .design-header .o-notice .o-notice__unread { color: var(--design-positive-ink); font-weight: var(--mo-weight-bold); }
 @media (width < 48em) {
   html[data-customer] .design-header .design-heading .o-navbar__brand-text { font-size: var(--mo-text-lg); }
+}
+
+/* The first Tab stop: hidden until the keyboard reaches it. */
+.o-skip {
+  position: absolute;
+  inset-block-start: var(--mo-s-3);
+  inset-inline-start: var(--mo-s-3);
+  z-index: 400;
+  inline-size: var(--o-hairline);
+  block-size: var(--o-hairline);
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.o-skip:focus {
+  display: flex;
+  align-items: center;
+  inline-size: auto;
+  block-size: var(--mo-s-10);
+  padding-inline: var(--mo-s-5);
+  clip-path: none;
+  border: var(--o-hairline) solid currentColor;
+  border-radius: var(--mo-r-md);
+  background: var(--design-sheet, var(--o-color-surface));
+  color: var(--design-selected-ink, var(--o-color-primary));
+  font-weight: var(--mo-weight-bold);
+}
+
+/* The rail's headings: the same groups as the Applications grid. Folded, a thin line stands for each. */
+.design-rail-group {
+  display: flex;
+  flex: none;
+  flex-direction: column;
+  gap: inherit;
+}
+.design-rail-group > span {
+  padding: var(--mo-s-2) var(--mo-s-4) var(--mo-s-1);
+  color: color-mix(in srgb, var(--design-on-ink) 72%, var(--mo-ink));
+  font-size: var(--mo-text-xs);
+  font-weight: var(--mo-weight-semibold);
+  line-height: var(--mo-leading);
+}
+.design-rail[data-folded] .design-rail-group {
+  margin-block-start: var(--mo-s-2);
+  padding-block-start: var(--mo-s-2);
+  border-block-start: var(--o-hairline) solid var(--rail-tint);
+}
+
+/* Office desktop: a short top (56 px bar + the path line) so lists start high, and a tight rail. */
+@media (width >= 64em) {
+  html[data-customer] {
+    --o-plan-strip-trial-inset: var(--mo-s-4);
+  }
+  html[data-customer] .design-rail {
+    inset-block: var(--mo-s-4);
+  }
+  [data-customer] .design-header {
+    min-block-size: calc(var(--mo-s-10) + var(--mo-s-3));
+    padding-block: 0;
+  }
+  [data-customer] .design-header .design-search {
+    padding-block: var(--mo-s-2);
+  }
+  [data-customer] .design-header .design-heading .o-navbar__brand {
+    gap: 0;
+  }
+}
+
+/* From 1280 px the names get their room; the search box is what shrinks. */
+@media (width >= 80em) {
+  .design-header > .design-heading {
+    flex: 0 1 auto;
+    max-inline-size: 30rem;
+  }
+  .design-header > .design-search {
+    flex-shrink: 8;
+  }
+  .design-header .o-navbar__user {
+    max-inline-size: min(22rem, 28vw);
+  }
+}
+
+/* A mouse needs less than a finger: more apps in view. */
+@media (width >= 64em) and (pointer: fine) {
+  html[data-customer] .design-rail .design-brand {
+    margin-block-end: var(--mo-s-3);
+  }
+  html[data-customer] .design-rail :is(.design-destinations, .design-rail-foot, .design-review) :is(a, button) {
+    min-block-size: var(--mo-s-8);
+    padding-block: var(--mo-s-1);
+  }
+  html[data-customer] .design-rail .design-review .o-navbar__item {
+    block-size: auto;
+  }
+  html[data-customer] .design-rail :is(.design-destinations, .design-rail-foot) {
+    gap: var(--mo-s-1);
+  }
 }

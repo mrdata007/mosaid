@@ -54,7 +54,7 @@ test('direct subscription visit keeps the current plan badge and the invoice dat
   const plan = withOffers(demoPlan({ state: 'active' }), { tier: 'marches', invoices: INVOICES, offers: { ...OFFERS, setupDue: false } });
   const seen = await mockApi(page, { plan: [plan], first: [fixture(aiCreditsStatus, creditFixture('marches'))] });
   await page.goto('/abonnement?lang=' + (phone ? 'ar' : 'fr'));
-  const root = page.locator('main.o-offers');
+  const root = page.locator('.o-offers');
   await expect(page.locator('html')).toHaveAttribute('dir', phone ? 'rtl' : 'ltr');
   await expect(root.locator('.o-offer__current')).toHaveCount(1);
   await expect(root.locator('[data-card="marches"] .o-offer__current')).toBeVisible();
