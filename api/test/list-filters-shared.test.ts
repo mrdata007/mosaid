@@ -385,3 +385,40 @@ it('orders: the short way without a filter or a search answers exactly like the 
     expect(await data<Agg>('orders.aggregate', k, { ...shape, filters: ['to_invoice'], search: null })).toEqual(due);
   }
 });
+
+it('orders.list: every combination of filters answers like the shared condition, which is no longer called for each order without a search', async () => {
+  const e = REGISTRY.get('orders.list')!;
+  /** The list and how often Postgres ran the shared condition for it. */
+  const listed = (role: Role, input: object) =>
+    t.asAdmin(async (q) => {
+      await q(`SET LOCAL track_functions = 'all'`);
+      const count = async () =>
+        Number((await q<{ n: string | number }>(`SELECT coalesce(pg_stat_get_xact_function_calls(
+          'app._order_list_match(text, uuid, integer, integer, text, boolean, text[], text, text, boolean)'::regprocedure), 0) AS n`))[0]!.n);
+      const before = await count();
+      await q(`SELECT set_config('app.user_id', $1, true), set_config('app.company_id', $2, true), set_config('app.device_id', $3, true)`, [
+        L.co.userIds[role], L.co.companyId, L.co.deviceId,
+      ]);
+      await q('SET LOCAL ROLE app_user');
+      const rows = await q(e.sql, (e.params as (i: unknown) => unknown[])(ordersList.input.parse(input)));
+      await q('RESET ROLE');
+      return { rows, calls: (await count()) - before };
+    });
+  const names = ['mine', 'open', 'closed', 'cancelled', 'to_invoice'];
+  // Every customer here has an "e": with this search nothing is left out and the shared condition decides.
+  const search = { field: 'customer', text: 'e' };
+  const seen = new Set<string>();
+  for (let bits = 0; bits < 2 ** names.length; bits++) {
+    const filters = names.filter((_, i) => bits & (1 << i));
+    for (const role of ['owner', 'ventes'] as const) {
+      const short = await listed(role, { filters });
+      const shared = await listed(role, { filters, search });
+      expect(short.rows, `${role} ${filters.join('+')}`).toEqual(shared.rows);
+      expect(short.calls, `${role} ${filters.join('+')}`).toBe(0);
+      expect(shared.calls).toBeGreaterThan(0);
+      seen.add(String((short.rows[0] as { total: number }).total));
+    }
+  }
+  // the filters do tell orders apart here
+  expect([...seen].sort()).toEqual(['0', '1', '2', '3']);
+});
