@@ -4,6 +4,7 @@ import { parseMoney, parseQty } from './parse';
 import { useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Money } from '../../i18n/Money';
+import { formatNumber } from '../../i18n/format';
 import { useLabel } from '../../shell/context';
 import { Dropdown } from '../Dropdown';
 import { CloseIcon, SlidersIcon } from '../icons';
@@ -20,6 +21,19 @@ const noMark = () => null;
 const noReadOnly = () => false;
 const noAutoShow = (): readonly string[] => [];
 const noHidden = (): readonly string[] => [];
+
+/** A line's figure as read: money as everywhere ("1 657,50 DH"), a quantity grouped and without a needless ",00". Only
+ * what reads as a plain number is redrawn; a sentence ("30 (+2)") or the replica's cells stay as given. */
+function readFigure(widget: 'number' | 'money', value: string, display: ReactNode) {
+  const shown = display ?? value;
+  if (!showStubs() && typeof shown === 'string' && /^-?[\d\s.,]+$/.test(shown)) {
+    const money = widget === 'money' ? parseMoney(value) : null;
+    if (money !== null) return <Money centimes={money} />;
+    const qty = widget === 'number' ? parseQty(shown) : null;
+    if (qty !== null) return <bdi dir="ltr">{formatNumber(qty, { maximumFractionDigits: 3 })}</bdi>;
+  }
+  return <bdi dir="ltr">{shown}</bdi>;
+}
 
 export function Cell<L>({ col, line, editable, onChange, rowLabel, ctx }: { col: LinesDef<unknown, L>['columns'][number]; line: L; editable: boolean; onChange: (l: L) => void; rowLabel: string; ctx?: FormContext }) {
   const { t } = useTranslation('views');
@@ -83,7 +97,7 @@ export function Cell<L>({ col, line, editable, onChange, rowLabel, ctx }: { col:
     }
     default: {
       const s = typeof v === 'string' ? v : '';
-      if (ro) return col.widget === 'number' || col.widget === 'money' ? <bdi dir="ltr">{display ?? s}</bdi> : <span>{display ?? s}</span>;
+      if (ro) return col.widget === 'number' || col.widget === 'money' ? readFigure(col.widget, s, display) : <span>{display ?? s}</span>;
       const entered = s.trim() !== '';
       const invalidQty = col.positive && entered && (parseQty(s) ?? 0) <= 0;
       const invalidPrice = col.nonnegativePrice && entered && (parseMoney(s) ?? -1) < 0;

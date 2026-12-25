@@ -118,6 +118,9 @@ export interface SelectionAction {
   needs?: readonly PermissionCode[];
 }
 
+/** One document of the reading page's side list: who, its number (null = a draft) and, where the list has one, a status pill. */
+export type RecordPreview = { id: string; name: string; number: string | null; status: string; badge?: { tone: BadgeTone; s?: Status; labelKey: LabelKey } | null };
+
 export interface ListViewDef<T extends OpDef = OpDef> {
   op: T;
   /** Prefs key (optional columns, favourites) — one per screen. */
@@ -134,7 +137,7 @@ export interface ListViewDef<T extends OpDef = OpDef> {
   bureauList?: { partner: string; amount: string };
   rowId: (row: RowOf<T>) => string;
   /** Identity in the document switcher, from the already loaded result page. */
-  recordPreview?: (row: RowOf<T>) => { id: string; name: string; number: string | null; status: string };
+  recordPreview?: (row: RowOf<T>) => RecordPreview;
   columns: ColumnDef<RowOf<T>>[];
   search: SearchDef;
   sortFields: readonly string[];

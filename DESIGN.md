@@ -219,6 +219,16 @@ Between 640 and 768 px the density is "desktop" but the layout is "phone". Test 
 - Text under 12 px is not allowed, 11 px was flagged in QA.
 - Hover is a bonus only: hover lift is gated to `(hover: hover) and (pointer: fine)` (`customer-motion.css:6`).
 
+#### Reading page (a saved document that is no longer edited)
+
+Quotes, orders, invoices and other documents with a `document` definition (`views/bureau/RecordDesk.tsx`, `desk.css`).
+
+- **A click in a list and the record's address show the same page.** A document that can still be edited (a draft) opens in the full form both ways. « Détails et historique » opens the full form (tabs, chatter).
+- **Inside the app frame**, like any page: rail, top bar, path line, skip link, assistant button. No second Mosaid logo.
+- The record title has the font and size of the form's title (`.o-sheet__title`). State marks (ribbon, badge, status chip) are the form's own.
+- The list's neighbours are a panel beside the document from **80em (1280 px)**, with the list's own numbers and status marks. Below that it folds away; previous / next stay in the header. No list (opened by address): no panel.
+- The phone keeps its full-screen page, opened from a list only.
+
 ---
 
 ## 5. Components
@@ -282,6 +292,8 @@ Component rules:
 
 - **Western digits (0-9) only**, in French and in Arabic (decision 2026-12-05). No Arabic-Indic digits in output. `formatNumber2` and `formatMoney` produce the one format.
 - **Money format:** number, non-breaking space, `DH`: `1 234,50 DH` (`i18n/format.ts:10, 36-39`). Group separator is a space, minus is `-`. "MAD" only in data exports; typing DH or MAD both work.
+- **In document lines** (read mode), receipts, supplier invoices, orders and chart axes and tooltips, an amount keeps the full format with `DH`, also under a column headed « Hors taxes ». A quantity has no needless decimals (`2`, `1,5`), the same on every document. Typed fields stay as typed.
+- **Columns of document lines** are at least 12 px apart (`--mo-s-3` on each side of a cell), in French and Arabic.
 - **`DH` and `Mosaid` stay in Latin letters inside Arabic.** They sit in an isolated LTR run (`<Money>`, `<bdi>`, `.mo-money`, `unicode-bidi: isolate`) so the sentence order does not scramble.
 - Arrow or colon between two figures in Arabic scrambles unless each figure is its own isolated run. Put "old, then new" on **separate lines** (done in #413 for « Nouveaux prix dans vos achats »).
 - Customer and product names in Latin script are data. Leave them.

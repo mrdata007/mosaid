@@ -448,6 +448,8 @@ function FormScreen({ def, rec, isNew, source, ctx, onHold }: { def: AnyForm; re
     .filter(b => seen(b) && (!b.attachments || (canDiscuss && granted.has('drive.view'))))
     .map((b) => linkAllowed(b, granted)) : [];
   const openDocuments = () => {
+    // the reading page has no thread: its documents are in the full form
+    showDetails(true);
     setDocsOpen(true);
     root.current?.querySelector('.o-chatter')?.scrollIntoView?.({ block: 'nearest' });
   };
@@ -476,50 +478,84 @@ function FormScreen({ def, rec, isNew, source, ctx, onHold }: { def: AnyForm; re
   const totalsOnlyLabel = openTab?.totalsOnlyLabel?.(rec);
   const summary = bureau && !!def.totals && !totalsOnlyLabel;
   const [details, showDetails] = useState(false);
-  // A list opens its reading workspace. Direct links and the details command open
-  // the full form, with its history, optional columns and related records.
-  const readDocument = bureau && !!def.document && !details && Array.isArray(ids) && index >= 0 && !!rec
+  // A saved document that is no longer edited opens on its reading page, by a click in a list and by its address
+  // alike; "Détails et historique" opens the full form. A draft opens in the full form, ready to edit, both ways.
+  // Decided once, when the record opens: confirming there does not swap the screen.
+  // Phone: the full-screen page from a list only, drafts too.
+  const listed = Array.isArray(ids) && index >= 0;
+  const [asPage] = useState(() => !!rec && !def.canEdit(rec));
+  const readDocument = bureau && !!def.document && !details && !!rec && (phone ? listed : asPage)
     && (def.document.canReviewLines?.(rec) ?? true);
   const showActionLabels = !showStubs() && ['achats', 'ventes', 'comptabilite', 'contacts', 'crm'].includes(a.app.id);
+  // the state marks of a sheet: the same on the full form and on the reading page
+  const corner = (<>
+    {ribbon && (
+      <div className="o-ribbon" data-tone={ribbon.tone}>
+        <span>
+          {ribbon.tone === 'warning' && <Shape s="warn" />}
+          {label(ribbon.labelKey)}
+        </span>
+      </div>
+    )}
+    {sheetBadge && (
+      <span className={sheetBadge.tone ? 'o-sheet__badge o-badge' : 'o-sheet__badge'} data-tone={sheetBadge.tone}>
+        {sheetBadge.icon === 'lock' && <LockIcon className="o-sheet__badge-icon" />}
+        {sheetBadge.icon === 'danger' && <Shape s="danger" />}
+        {label(sheetBadge.labelKey)}
+      </span>
+    )}
+  </>);
+  const chip = titleChip && (
+    <div className="o-sheet__title-chip">
+      <span className="o-badge" data-tone={titleChip.tone} data-s={titleChip.s}>
+        {titleChip.s && <Shape s={titleChip.s} />}
+        {label(titleChip.labelKey)}
+      </span>
+    </div>
+  );
+  const titleLabel = def.titleLabelKey ? label(typeof def.titleLabelKey === 'function' ? def.titleLabelKey(rec) : def.titleLabelKey) : null;
+  const reading = readDocument && rec && def.document && pagerIds ? (
+    <RecordDesk
+      framed={!phone}
+      corner={corner} chip={chip} heading={titleLabel}
+      def={def} rec={rec} draft={current} ctx={ctx} title={savedDraft ? breadcrumb : title}
+      ids={pagerIds} index={index} go={go} parent={def.document.listLabelKey ? label(def.document.listLabelKey) : parent?.label ?? ''} busy={busy}
+      listPath={(location.state as { from?: string } | null)?.from ?? listPath}
+      totals={totals.map(row => {
+        const short = def.document?.totalLabels?.[row.labelKey];
+        return short && !row.text ? { ...row, name: label(short) } : row;
+      })}
+      change={change} error={errors.lines}
+      editable={editable && grants(granted, def.document.editNeeds)}
+      primary={dirty && grants(granted, def.document.editNeeds)
+        ? { id: 'save', name: t('form.save'), disabled: readOnly, run: () => void save() }
+        : primary ? { id: primary.id, name: label(primary.labelKey), disabled: locked(primary), run: () => press(primary) } : null}
+      blocked={dirty ? null : blocked}
+      choices={[
+        ...(dirty ? [{ id: 'discard', name: t('form.discard'), run: discard }] : []),
+        ...[...actions.filter(x => x !== primary), ...gear].filter(x => !x.stub).map(x => ({
+          id: x.id, name: x.labelAs ? <x.labelAs rec={rec} /> : label(x.labelKey), run: () => press(x), danger: x.destructive, disabled: locked(x),
+        })),
+      ]}
+      details={() => showDetails(true)}
+      related={smart.length > 0 && (
+        <div className="o-desk-related">
+          {smart.map((b) => <SmartButtonView key={b.id} b={b} />)}
+        </div>
+      )}
+      notices={<>
+        {readOnly && <ReadOnlyNote />}
+        {failureBox}
+        {banner && <p className="o-form-banner" role="status" data-tone={banner.tone}>{banner.text ?? label(banner.labelKey)}</p>}
+        {def.draftNotice && <def.draftNotice draft={current} rec={rec} />}
+        {def.notice && <def.notice rec={rec} />}
+      </>}
+    />
+  ) : null;
   return (
     <div className="o-form-view" ref={root} data-bureau={bureau ? 'form' : undefined} data-form={def.key} data-action-labels={showActionLabels || undefined} data-task-menu={taskMenu || undefined} data-sticky-action={!showStubs() || undefined} data-pin-save={pinSave || undefined} data-pin-total={def.markedPrimaryOnly || undefined}>
-      {readDocument && rec && def.document && pagerIds ? (
-        <Suspense fallback={<Loading rows={6} />}>
-          <RecordDesk
-            def={def} rec={rec} draft={current} ctx={ctx} title={savedDraft ? breadcrumb : title}
-            ids={pagerIds} index={index} go={go} parent={def.document.listLabelKey ? label(def.document.listLabelKey) : parent?.label ?? ''} busy={busy}
-            listPath={(location.state as { from?: string } | null)?.from ?? listPath}
-            totals={totals.map(row => {
-              const short = def.document?.totalLabels?.[row.labelKey];
-              return short && !row.text ? { ...row, name: label(short) } : row;
-            })}
-            change={change} error={errors.lines}
-            editable={editable && grants(granted, def.document.editNeeds)}
-            primary={dirty && grants(granted, def.document.editNeeds)
-              ? { id: 'save', name: t('form.save'), disabled: readOnly, run: () => void save() }
-              : primary ? { id: primary.id, name: label(primary.labelKey), disabled: locked(primary), run: () => press(primary) } : null}
-            blocked={dirty ? null : blocked}
-            choices={[
-              ...(dirty ? [{ id: 'discard', name: t('form.discard'), run: discard }] : []),
-              ...[...actions.filter(x => x !== primary), ...gear].filter(x => !x.stub).map(x => ({
-                id: x.id, name: x.labelAs ? <x.labelAs rec={rec} /> : label(x.labelKey), run: () => press(x), danger: x.destructive, disabled: locked(x),
-              })),
-            ]}
-            details={() => showDetails(true)}
-            related={smart.length > 0 && (
-              <div className="o-desk-related">
-                {smart.map((b) => <SmartButtonView key={b.id} b={b} />)}
-              </div>
-            )}
-            notices={<>
-              {readOnly && <ReadOnlyNote />}
-              {failureBox}
-              {banner && <p className="o-form-banner" role="status" data-tone={banner.tone}>{banner.text ?? label(banner.labelKey)}</p>}
-              {def.draftNotice && <def.draftNotice draft={current} rec={rec} />}
-              {def.notice && <def.notice rec={rec} />}
-            </>}
-          />
-        </Suspense>
+      {reading && phone ? (
+        <Suspense fallback={<Loading rows={6} />}>{reading}</Suspense>
       ) : (<>
       <ControlPanel
         start={
@@ -664,23 +700,10 @@ function FormScreen({ def, rec, isNew, source, ctx, onHold }: { def: AnyForm; re
         {isNew && def.newIntro && <def.newIntro state={location.state} />}
         {def.draftNotice && <def.draftNotice draft={current} rec={rec} />}
         {rec !== null && def.notice && <def.notice rec={rec} />}
+        {reading ? <Suspense fallback={<Loading rows={6} />}>{reading}</Suspense> : (<>
         <DocumentFrame rows={summary ? totals : null}>
         <div className="o-sheet">
-          {ribbon && (
-            <div className="o-ribbon" data-tone={ribbon.tone}>
-              <span>
-                {ribbon.tone === 'warning' && <Shape s="warn" />}
-                {label(ribbon.labelKey)}
-              </span>
-            </div>
-          )}
-          {sheetBadge && (
-            <span className={sheetBadge.tone ? 'o-sheet__badge o-badge' : 'o-sheet__badge'} data-tone={sheetBadge.tone}>
-              {sheetBadge.icon === 'lock' && <LockIcon className="o-sheet__badge-icon" />}
-              {sheetBadge.icon === 'danger' && <Shape s="danger" />}
-              {label(sheetBadge.labelKey)}
-            </span>
-          )}
+          {corner}
           {def.picture && (
             <div className="o-sheet__picture" aria-hidden="true">
               {def.picture(current) === 'company' ? <BuildingIcon /> : <PersonIcon />}
@@ -688,7 +711,7 @@ function FormScreen({ def, rec, isNew, source, ctx, onHold }: { def: AnyForm; re
           )}
           {def.photo && <SheetPhoto src={def.photo(rec)} alt={title} />}
           {def.topRadio && <TopRadio def={def.topRadio} draft={current} rec={rec} editable={editable} onChange={change} />}
-          {def.titleLabelKey && <div className="o-sheet__title-label">{label(typeof def.titleLabelKey === 'function' ? def.titleLabelKey(rec) : def.titleLabelKey)}</div>}
+          {titleLabel !== null && <div className="o-sheet__title-label">{titleLabel}</div>}
           {(() => {
             const titleValue = def.titleField ? String(def.titleField.get(current, rec) ?? '') : '';
             const titleNode = (
@@ -734,14 +757,7 @@ function FormScreen({ def, rec, isNew, source, ctx, onHold }: { def: AnyForm; re
               titleNode
             );
           })()}
-          {titleChip && (
-            <div className="o-sheet__title-chip">
-              <span className="o-badge" data-tone={titleChip.tone} data-s={titleChip.s}>
-                {titleChip.s && <Shape s={titleChip.s} />}
-                {label(titleChip.labelKey)}
-              </span>
-            </div>
-          )}
+          {chip}
           {def.titleField && errors[def.titleField.id] && (
             <div id={titleErrorId} className="o-field__error" role="alert">
               {t(`form.${errors[def.titleField.id]}` as 'form.required')}
@@ -792,6 +808,7 @@ function FormScreen({ def, rec, isNew, source, ctx, onHold }: { def: AnyForm; re
         </div>
         </DocumentFrame>
         {rec !== null && def.chatter && canDiscuss && <Chatter record={def.chatter(rec)} documents={{ open: docsOpen, setOpen: setDocsOpen }} />}
+        </>)}
         </div>
       </div>
       </>)}

@@ -35,6 +35,7 @@ import { invoiceDeliveries, invoiceOrders, InvoiceRun, refusalOf } from '../fact
 import { copiedInvoiceLines } from '../factures.new';
 import { salesServer } from '../fixtures';
 import { ApiFailure } from '../../../api/errors';
+import { fullForm } from './full-form';
 
 const VIEWS: ViewRenderers = {
   list: (p) => <ListView {...p} />,
@@ -91,6 +92,7 @@ describe('invoice sources', () => {
   };
   it('opens the exact journal day and delivery, shows the payment terms and returns to lines', async () => {
     const { user } = renderAt(path, { permissions: [...ALL, 'stock.view_movements', 'ledger.view'], first: [fixture(invoicesGet, linked)] });
+    await fullForm(user);
     await user.click(await screen.findByRole('tab', { name: 'Écritures comptables' }));
     expect(await screen.findByRole('link', { name: /VT #82/ })).toHaveAttribute('href',
       '/a/comptabilite/journal-cgnc?from=2026-11-16&to=2026-11-16&entry=' + entry);
@@ -101,15 +103,18 @@ describe('invoice sources', () => {
     expect(screen.queryByText('Fin du mois')).toBeNull();
   });
   it('1620: says what the customer withheld in excess after a credit note, nothing otherwise', async () => {
-    renderAt(path, { first: [fixture(invoicesGet, { ...linked, withheldExcessCentimes: 25_000 })] });
+    const { user } = renderAt(path, { first: [fixture(invoicesGet, { ...linked, withheldExcessCentimes: 25_000 })] });
+    await fullForm(user);
     expect(await screen.findByText(/^250,00\s+DH retenus en trop/)).toBeVisible();
     cleanup();
-    renderAt(path, { first: [fixture(invoicesGet, linked)] });
+    const second = renderAt(path, { first: [fixture(invoicesGet, linked)] });
+    await fullForm(second.user);
     await screen.findByRole('tab', { name: 'Autres informations' });
     expect(screen.queryByText(/retenus en trop/)).toBeNull();
   });
   it('does not offer finance and stock links to a salesperson without those rights', async () => {
     const { user } = renderAt(path, { first: [fixture(invoicesGet, linked)] });
+    await fullForm(user);
     await user.click(await screen.findByRole('tab', { name: 'Autres informations' }));
     expect(screen.queryByRole('tab', { name: 'Écritures comptables' })).toBeNull();
     expect(await screen.findByText('BL-2026-0005')).toBeVisible();
@@ -459,7 +464,7 @@ describe('V5 screens', () => {
     line.discountBp = 600;
     expect(await screen.findByRole('columnheader', { name: 'Prix avant remise' })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'Rem. %' })).toBeInTheDocument();
-    expect(screen.getByText('6,00')).toBeInTheDocument();
+    expect(screen.getByText('6')).toBeInTheDocument();
     const price = screen.getByRole('textbox', { name: 'Prix 1' });
     await user.clear(price);
     await user.type(price, '3,95');
@@ -487,8 +492,8 @@ describe('V5 screens', () => {
     expect(heads.indexOf('Rem. %')).toBeLessThan(heads.indexOf('Prix HT'));
     const row = screen.getByRole('textbox', { name: 'Prix 1' }).closest('tr')!;
     expect(screen.getByRole('textbox', { name: 'Prix 1' })).toHaveValue('30,00');
-    expect(within(row).getByText('33,33')).toBeInTheDocument();
-    expect(within(row).getByText('10,00')).toBeInTheDocument();
+    expect(within(row).getByText(/^33,33\s+DH$/)).toBeInTheDocument();
+    expect(within(row).getByText('10')).toBeInTheDocument();
     const ht = row.querySelector('td[data-col="ht"]')!;
     expect(ht.textContent).toMatch(/89,99/);
     expect(ht).toHaveAttribute('data-mark', 'warning');
@@ -545,7 +550,8 @@ describe('V5 screens', () => {
   }, 25_000);
 
   it('posted with payments.view: ribbon, payment line, Montant dû; without it (nulls): nothing drawn, never 0', async () => {
-    renderAt(`/a/ventes/factures/${FORM_INVOICES.posted}`);
+    const { user } = renderAt(`/a/ventes/factures/${FORM_INVOICES.posted}`);
+    await fullForm(user);
     // still owed: the warning ribbon with its triangle, never the "done" green
     const ribbon = (await screen.findByText('PARTIEL')).closest('.o-ribbon') as HTMLElement;
     expect(ribbon.dataset.tone).toBe('warning');

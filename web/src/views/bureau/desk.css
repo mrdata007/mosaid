@@ -1,6 +1,7 @@
 /* Bureau's document workspace. The existing form continues to own its dialogs,
-   confirmation prompts, validation, draft and activity history. */
-.o-desk {
+   confirmation prompts, validation, draft and activity history.
+   Two dresses: the phone's full screen over the app (below), and on a computer a page inside it ([data-framed]). */
+.o-desk:not([data-framed]) {
   --desk-side: calc(var(--mo-s-11) * 4 + var(--mo-s-3));
   --desk-amount: 39%;
   --desk-space: var(--mo-s-7);
@@ -17,8 +18,14 @@
   font-size: var(--mo-text-md);
   overscroll-behavior: contain;
 }
+.o-desk {
+  --desk-side: calc(var(--mo-s-11) * 4 + var(--mo-s-3));
+  --desk-amount: 39%;
+  --desk-space: var(--mo-s-7);
+  --desk-cols: minmax(0,1.25fr) minmax(0,1fr) minmax(max-content,.75fr);
+}
 .o-desk :is(h1, h2, p) { margin: 0; }
-.o-desk h1 { font-size: var(--bureau-title); }
+.o-desk:not([data-framed]) h1 { font-size: var(--bureau-title); }
 .o-desk h2 { font-size: var(--bureau-section); }
 .o-desk svg { inline-size: var(--mo-s-6); block-size: var(--mo-s-6); flex: none; }
 .o-desk :where(.o-desk-rail button,.o-desk-bar > a,.o-desk-read,.o-desk-add,.o-desk-edit footer button) {
@@ -155,7 +162,7 @@ html[data-customer] [data-bureau="form"] .o-desk-bar .o-statusbar { margin: 0; m
 .o-desk-content:not(:has(> .o-bureau-totals)) { grid-template-columns: minmax(0,1fr); }
 .o-desk-paper { min-inline-size: 0; display: grid; align-content: center; gap: var(--mo-s-9); }
 .o-desk-id { display: grid; gap: var(--mo-s-2); }
-.o-desk-id h1 { line-height: 1.15; font-size: var(--mo-s-9); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.o-desk:not([data-framed]) .o-desk-id h1 { line-height: 1.15; font-size: var(--mo-s-9); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
 .o-desk-id > span { font: 700 var(--mo-text-xl)/1.2 var(--mo-font-display); }
 .o-desk-party { display: grid; grid-template-columns: auto minmax(0,1fr); gap: var(--mo-s-8) var(--bureau-gap); align-items: center; }
 .o-desk-initials {
@@ -222,7 +229,7 @@ html[data-customer] [data-bureau="form"] .o-desk-bar .o-statusbar { margin: 0; m
 .o-desk-lines > .o-state--error { scroll-margin-block: calc(2 * var(--mo-s-11)) var(--bureau-gap); }
 .o-desk-items h2 { font-size: var(--mo-touch-text-lg); }
 .o-desk .o-desk-items .o-desk-line, .o-desk-columns {
-  inline-size: 100%; display: grid; grid-template-columns: var(--desk-cols); align-items: center; gap: var(--mo-s-3);
+  inline-size: 100%; display: grid; grid-template-columns: var(--desk-cols); align-items: center; gap: var(--mo-s-4);
 }
 .o-desk-columns {
   position: sticky;
@@ -265,7 +272,7 @@ html[data-customer] [data-bureau="form"] .o-desk-bar .o-statusbar { margin: 0; m
 @media (width < 75em), (height < 45em) {
   .o-desk { --desk-space: var(--mo-s-5); }
   .o-desk-content { padding: var(--bureau-gap) var(--desk-space) 0; gap: var(--desk-space); }
-  .o-desk-id h1 { font-size: var(--mo-s-8); }
+  .o-desk:not([data-framed]) .o-desk-id h1 { font-size: var(--mo-s-8); }
   .o-desk-party h2 { font-size: var(--mo-text-title-mobile); }
   .o-desk-party, .o-desk-paper { gap: var(--desk-space); }
   .o-desk-dates { gap: var(--mo-s-3); }
@@ -276,12 +283,12 @@ html[data-customer] [data-bureau="form"] .o-desk-bar .o-statusbar { margin: 0; m
   .o-desk-bar { padding-block: var(--mo-s-3); }
   .o-desk-rail .o-desk-logo { min-block-size: calc(var(--mo-s-5) + var(--bureau-hit) + var(--o-hairline)); }
   .o-desk-rail { gap: var(--mo-s-3); }
-  .o-desk-columns { margin: 0; padding-block: var(--mo-s-3); }
-  .o-desk-lines > * { margin-block-start: var(--mo-s-3); }
-  .o-desk .o-desk-items .o-desk-line { min-block-size: var(--mo-s-10); }
+  .o-desk:not([data-framed]) .o-desk-columns { margin: 0; padding-block: var(--mo-s-3); }
+  .o-desk:not([data-framed]) .o-desk-lines > * { margin-block-start: var(--mo-s-3); }
+  .o-desk:not([data-framed]) .o-desk-items .o-desk-line { min-block-size: var(--mo-s-10); }
 }
 @media (width < 66em) {
-  .o-desk { display: flex; flex-direction: column; }
+  .o-desk:not([data-framed]) { display: flex; flex-direction: column; }
   .o-desk-rail { flex-direction: row; align-items: center; justify-content: space-between; padding: var(--mo-s-3) var(--mo-s-5); flex: none; }
   .o-desk-rail .o-desk-logo { padding: 0; align-self: center; min-block-size: 0; border: none; }
   .o-desk-rail { border-inline-end: none; border-block-end: var(--bureau-border); }
@@ -322,7 +329,7 @@ html[data-customer] [data-bureau="form"] .o-desk-bar .o-statusbar { margin: 0; m
   .o-desk-edit footer button { padding-inline: var(--mo-s-3); }
   .o-desk-rail { gap: var(--mo-s-2); padding-inline: var(--mo-s-3); }
   .o-desk-rail nav { flex-wrap: nowrap; }
-  .o-desk-id h1 { font-size: var(--mo-text-title-mobile); }
+  .o-desk:not([data-framed]) .o-desk-id h1 { font-size: var(--mo-text-title-mobile); }
   .o-desk-party h2 { font-size: var(--mo-text-xl); }
   .o-desk-dates { justify-content: space-between; }
   .o-desk-dates span + span { padding: 0; border: none; }
@@ -336,6 +343,60 @@ html[data-customer] [data-bureau="form"] .o-desk-bar .o-statusbar { margin: 0; m
   .o-desk-edit { scroll-margin-block: calc(2 * var(--mo-s-11)); }
   .o-desk-edit > div { grid-column: span 3; }
   .o-desk-edit :is([data-col="product"],[data-col="description"],[data-col="vat"]) { grid-column: span 6; }
+}
+/* Computer: the reading page inside the app. The form screen draws the path line, the pager (previous / next), the
+   status bar and its buttons; this is the sheet, with the list's neighbours beside it where there is room. */
+.o-desk[data-framed] { display: grid; grid-template-columns: minmax(0,1fr); gap: var(--bureau-gap); align-items: start; }
+.o-desk[data-framed] > .o-desk-rail { display: none; }
+.o-desk-sheet {
+  position: relative;
+  container-type: inline-size;
+  min-inline-size: 0;
+  background: var(--bureau-card);
+  border-radius: var(--bureau-radius);
+  box-shadow: var(--bureau-shadow);
+}
+.o-desk[data-framed] .o-desk-content {
+  max-inline-size: none;
+  margin: 0;
+  padding: var(--bureau-pad);
+  grid-template-rows: auto auto;
+}
+.o-desk[data-framed] .o-desk-paper { align-content: start; gap: var(--desk-space); }
+.o-desk[data-framed] .o-desk-id { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; column-gap: var(--bureau-gap); }
+.o-desk[data-framed] .o-desk-id > span { flex: 0 0 100%; }
+.o-desk[data-framed] .o-desk-id > h1 { margin: 0; white-space: nowrap; }
+.o-desk[data-framed] .o-desk-party h2 { font-size: var(--mo-text-title-mobile); }
+.o-desk[data-framed] .o-desk-dates span + span { border: 0; padding: 0; }
+.o-desk-sheet > .o-sheet__badge { position: absolute; inset-block-start: var(--mo-s-4); inset-inline-end: var(--mo-s-4); }
+/* the form's ribbon as a flat tag in the same corner: the diagonal band would cover the command and the totals */
+.o-desk-sheet > .o-ribbon { inset-block-start: var(--mo-s-3); inset-inline-end: var(--mo-s-4); inline-size: auto; block-size: auto; overflow: visible; }
+.o-desk-sheet > .o-ribbon span, [dir="rtl"] .o-desk-sheet > .o-ribbon span { position: static; display: block; inline-size: auto; transform: none; border-radius: var(--mo-s-2); padding: var(--mo-s-1) var(--mo-s-4); font-size: var(--mo-text-sm); }
+.o-desk-more svg { inline-size: var(--mo-s-5); block-size: var(--mo-s-5); }
+.o-desk[data-framed] .o-desk-lines { overflow: visible; }
+.o-desk-heading { font: 800 var(--mo-text-lg)/1.3 var(--mo-font-display); padding-inline: var(--mo-s-4); }
+.o-desk-queue .o-badge { justify-self: start; }
+/* the panel is narrow: a name takes two lines rather than be cut */
+.o-desk[data-framed] .o-desk-queue strong { white-space: normal; overflow-wrap: anywhere; }
+@container (width < 46rem) {
+  .o-desk[data-framed] .o-desk-content { grid-template-columns: minmax(0,1fr); }
+  .o-desk[data-framed] .o-desk-content > .o-bureau-totals { grid-area: auto; }
+  .o-desk[data-framed] .o-desk-lines { order: 1; }
+}
+@media (width >= 80em) {
+  .o-desk[data-framed]:has(> .o-desk-rail) { grid-template-columns: var(--desk-side) minmax(0,1fr); }
+  .o-desk[data-framed] > .o-desk-rail {
+    display: flex;
+    position: sticky;
+    inset-block-start: 0;
+    max-block-size: calc(100dvh - 8rem);
+    padding: var(--mo-s-5) var(--mo-s-3);
+    gap: var(--mo-s-4);
+    border: 0;
+    border-radius: var(--bureau-radius);
+    background: var(--bureau-card);
+    box-shadow: var(--bureau-shadow);
+  }
 }
 @media (prefers-reduced-motion: no-preference) {
   .o-desk-edit { animation: desk-open var(--mo-slow) ease-out; }

@@ -16,7 +16,7 @@
 // - MOS-UX-008: every problem at once, each under its own line and field (aria-invalid + aria-describedby), a
 //   summary line, the focus on the first one. Untouched empty lines are left out, as on the quote form.
 import '../../i18n/ns/ventes';
-import { customersGet, meCompany } from '@erp/contract';
+import { customersGet, meCompany, pricesForLine } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { Fragment, useEffect, useId, useRef, useState, type KeyboardEvent as ReactKeyboardEvent } from 'react';
 import { useBlocker, useLocation, useNavigate } from 'react-router';
@@ -29,7 +29,7 @@ import { useLabel, usePermissions } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
 import { DateInput } from '../../views/form/DateInput';
 import { Many2One } from '../../views/form/Many2One';
-import { dateText, moneyInput, qtyInput } from '../../views/form/parse';
+import { dateText, moneyInput, parseQty, qtyInput } from '../../views/form/parse';
 import { ErrorState, Loading, useToast } from '../../views/states/states';
 import type { Invoice } from './factures.form';
 import { todayIso } from '../comptabilite/money';
@@ -59,6 +59,7 @@ import {
 import { INVOICE_PATH } from './factures.logic';
 import { LatePayerBanner } from './wholesale/LatePayerBanner';
 import { CustomerInvoiceNeeds } from './customer-needs';
+import { useCanSeePrices } from './wholesale/lines';
 import './factures.css';
 
 const SP = ' ';
@@ -73,6 +74,12 @@ interface Row extends TypedLine {
   descriptionKept?: boolean;
   /** The picked item's name (shown in the picker; the old name when another item is picked). */
   itemName?: string | null;
+  /** The price the price list proposed for this line: replaced by the next proposal, a typed one never. */
+  autoPrice?: string | undefined;
+  /** An item was picked here: its price and VAT rate are asked for. */
+  proposes?: boolean;
+  /** The person chose the VAT rate: a proposal keeps it. */
+  vatTyped?: boolean;
 }
 
 /** GA-04: the line's product picker asks the server as typed (items.pick), never the whole catalogue per line. */
@@ -471,6 +478,9 @@ export function NewInvoiceDialog({ onClose, invoicePath = INVOICE_PATH, source }
                 line={l}
                 n={i + 1}
                 invoiceDate={shownInvoiceDate}
+                customerId={customer?.id ?? null}
+                pricesIncludeVat={company.data?.pricesIncludeVat}
+                onPropose={(itemId, p) => setLines((ls) => ls.map((x) => (x.key === l.key && x.itemId === itemId ? proposed(x, p) : x)))}
                 disabled={locked}
                 problems={problems?.lines[l.key] ?? (problems?.list && l.key === firstKey ? { description: 'description' } : {})}
                 listError={problems?.list && l.key === firstKey ? err('list') : undefined}
@@ -574,10 +584,24 @@ export function NewInvoiceDialog({ onClose, invoicePath = INVOICE_PATH, source }
 /** The message of one field in error, with the line's number (catalogue ventes:newInvoice.fieldError.*). */
 const fieldText = (p: FieldProblem, line: number) => i18n.t(`newInvoice.fieldError.${p}` as 'newInvoice.fieldError.price', { ns: 'ventes', line });
 
+/** The price list's answer on a line, as on a quote: the price where none was typed, the item's VAT rate where none was chosen. */
+export function proposed(line: Row, p: { priceCentimes: number | null; vatRateBp: number | null }): Row {
+  const price = p.priceCentimes === null ? '' : moneyInput(p.priceCentimes);
+  const typed = line.price.trim() !== '' && line.price !== line.autoPrice;
+  return {
+    ...line,
+    ...(typed ? {} : { price, autoPrice: price }),
+    ...(line.vatTyped || p.vatRateBp === null ? {} : { vatRateBp: String(p.vatRateBp) }),
+  };
+}
+
 function LineRow({
   line,
   n,
   invoiceDate,
+  customerId,
+  pricesIncludeVat,
+  onPropose,
   disabled,
   problems,
   listError,
@@ -587,6 +611,9 @@ function LineRow({
   line: Row;
   n: number;
   invoiceDate: string | null;
+  customerId: string | null;
+  pricesIncludeVat: boolean | undefined;
+  onPropose: (itemId: string, p: Parameters<typeof proposed>[1]) => void;
   disabled: boolean;
   problems: Partial<Record<LineField, FieldProblem>>;
   /** The "add at least one line" message, tied to this (first) line's description. */
@@ -599,6 +626,32 @@ function LineRow({
   const ids = useId();
   // VAT 2026: 7 % / 14 % only for an invoice dated before 2026 (a line keeps the rate it already has)
   const rates = vatOptionsFor(useVatOptions(), invoiceDate, { keep: line.vatRateBp });
+  const client = useApiClient();
+  const canSee = useCanSeePrices();
+  const qty = parseQty(line.qty);
+  // asked again when the customer, the item, the unit or the quantity changes (a price rule can depend on each)
+  const asks = line.proposes && canSee && !disabled && line.itemId && qty !== null && qty > 0
+    ? { itemId: line.itemId, unitId: line.unitId, qty } : null;
+  const wanted = asks ? [customerId, asks.itemId, asks.unitId, asks.qty, pricesIncludeVat].join('|') : '';
+  const answer = useRef(onPropose);
+  useEffect(() => {
+    answer.current = onPropose;
+  });
+  useEffect(() => {
+    if (!asks) return;
+    let gone = false;
+    const timer = setTimeout(() => {
+      // no proposal (no price, no answer): the line stays for the person to type
+      client.callOp(pricesForLine, { customerId, date: null, pricesIncludeVat, lines: [asks] })
+        .then((r) => !gone && r.lines[0] && answer.current(asks.itemId, r.lines[0]))
+        .catch(() => undefined);
+    }, 250);
+    return () => {
+      gone = true;
+      clearTimeout(timer);
+    };
+    // oxlint-disable-next-line react-hooks/exhaustive-deps
+  }, [wanted]);
   const name = (key: string) => `${label(k(`line.${key}`))}${SP}${n}`;
   // shown above each field on a phone only (the header row is hidden there); the field keeps its own aria-label
   const cell = (key: 'item' | 'description' | 'qty' | 'unit' | 'price' | 'vat') => (
@@ -626,7 +679,10 @@ function LineRow({
     // the old item's name as description goes (the database writes the new item's name); a typed one stays, said
     const old = line.itemId ? (line.itemName ?? null) : null;
     const next = line.itemId ? descriptionAfterItemChange(line.description, old) : { description: line.description, kept: false };
-    onChange({ itemId, itemName: item?.label ?? null, unitId: null, description: next.description, descriptionKept: next.kept });
+    // the label is the item's name, as on a quote's document; the last item's proposed price goes with it
+    const description = next.description.trim() ? next.description : (item?.label ?? '');
+    onChange({ itemId, itemName: item?.label ?? null, unitId: null, description, descriptionKept: next.kept, proposes: item !== null,
+      ...(line.price === line.autoPrice ? { price: '', autoPrice: undefined } : {}) });
   }
   return (
     <div className="o-new-invoice__line">
@@ -666,7 +722,7 @@ function LineRow({
       {message('price')}
       <label className="o-new-invoice__cell">
         {cell('vat')}
-        <select className="o-field__input" aria-label={name('vat')} {...a11y('vat')} value={line.vatRateBp ?? ''} disabled={disabled} onChange={(e) => onChange({ vatRateBp: e.target.value || null })}>
+        <select className="o-field__input" aria-label={name('vat')} {...a11y('vat')} value={line.vatRateBp ?? ''} disabled={disabled} onChange={(e) => onChange({ vatRateBp: e.target.value || null, vatTyped: true })}>
           <option value="" />
           {rates.map((r) => (
             <option key={r.value} value={r.value}>

@@ -24,6 +24,7 @@ import { COMMANDES_LIST } from '../commandes.list';
 import { demoOrder, demoOrders, FORM_ORDERS, ordersServer } from '../commandes.fixtures';
 import { draftFromSale } from '../order-copy';
 import { salesServer } from '../fixtures';
+import { fullForm } from './full-form';
 
 const VIEWS: ViewRenderers = {
   list: (p) => <ListView {...p} />,
@@ -81,7 +82,8 @@ const buttons = () => [...document.querySelectorAll('.o-statusbar__buttons butto
 
 describe('Order form (V-03 order states)', () => {
   it('to invoice: number title, "Bon de commande" current, Livraison 1, read-only lines with Livré / Facturé, server totals', async () => {
-    renderAt(`/a/ventes/commandes/${FORM_ORDERS.toInvoice}`);
+    const { user } = renderAt(`/a/ventes/commandes/${FORM_ORDERS.toInvoice}`);
+    await fullForm(user);
     expect(await screen.findByRole('heading', { level: 1, name: 'BC-2026-0087' })).toBeInTheDocument();
     expect(screen.getByText('Bon de commande', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
     const smart = screen.getByRole('button', { name: /Livraison\s*1/ });
@@ -97,8 +99,8 @@ describe('Order form (V-03 order states)', () => {
     expect([...document.querySelectorAll('.o-statusbar__buttons button')].map((b) => b.textContent)).toEqual(['Créer une facture', 'Envoyer la facture pro forma', 'Envoyer par e-mail', 'Aperçu']);
     // Livré / Facturé in the line unit (line 1 sold in packs of 12: base 24 delivered = 2 packs), never the base figure
     const cells = within(rows[0]!).getAllByRole('cell').map((c) => c.textContent);
-    expect(cells.filter((c) => c === '2,00')).toHaveLength(2);
-    expect(cells).not.toContain('24,00');
+    expect(cells.filter((c) => c === '2')).toHaveLength(2);
+    expect(cells).not.toContain('24');
     // Nouveau on an order starts a quote (V-03)
     expect(screen.getByRole('link', { name: 'Nouveau' })).toHaveAttribute('href', '/a/ventes/devis/new');
     expect(screen.getByText('À facturer', { selector: '.o-sheet__title-chip .o-badge' })).toHaveAttribute('data-s', 'info');

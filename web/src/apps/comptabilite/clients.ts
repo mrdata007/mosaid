@@ -126,6 +126,11 @@ function invoicesListDef(kind: 'invoices' | 'credit_notes') {
     phoneCompact: true,
     totalsOnly: 'posted',
     rowId: (r) => r.id,
+    recordPreview: (r) => ({
+      id: r.id, name: r.customerName, status: r.kind === 'opening' ? 'opening' : r.status,
+      number: r.displayNumber ?? r.openingRef ?? (r.kind === 'opening' ? i18n.t('factures.opening', { ns: 'compta' }) : null),
+      badge: paymentBadge(r),
+    }),
     // Credit notes are applied to the original invoice. The API only supplies
     // a remaining balance for invoices and opening entries.
     columns: kind === 'credit_notes' ? columns.filter(c => c.id !== 'open') : columns,

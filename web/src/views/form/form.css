@@ -642,6 +642,13 @@
   min-block-size: var(--design-target, 0);
 }
 
+/* at least 12 px between two columns of a document's lines, read and edited (the lists' own padding gave 8 to 10) */
+@media (width >= 48em) {
+  html[data-customer] .o-lines__table :is(th, td)[data-col] {
+    padding-inline: var(--mo-s-3);
+  }
+}
+
 /* UI sweep A (2026-12-11): on a phone the lines table keeps a readable width per column and scrolls inside its box;
    a number is never cut ("1234567,89" showed as "4567,89") */
 @media (width < 48em) {
