@@ -33,7 +33,7 @@
   border: 1px solid var(--o-color-border);
   border-radius: 999px;
   background: var(--o-mp-grey-bg);
-  font-size: 11px;
+  font-size: var(--mo-text-xs);
   font-weight: 600;
   color: var(--o-mp-grey);
 }
@@ -84,7 +84,7 @@
 }
 
 .o-mp-price__metric-label {
-  font-size: 11px;
+  font-size: var(--mo-text-xs);
   color: var(--o-color-muted);
 }
 
@@ -96,7 +96,7 @@
 }
 
 .o-mp-price__metric-sub {
-  font-size: 11px;
+  font-size: var(--mo-text-xs);
   color: var(--o-color-muted);
 }
 
@@ -195,7 +195,7 @@
   inline-size: 14px;
   block-size: 14px;
   border-radius: 3px;
-  font-size: 10px;
+  font-size: var(--mo-text-xs);
   font-weight: 700;
 }
 
@@ -287,7 +287,7 @@
 
 .o-mp-price__source {
   margin: 0;
-  font-size: 11px;
+  font-size: var(--mo-text-xs);
   color: var(--o-color-muted);
 }
 

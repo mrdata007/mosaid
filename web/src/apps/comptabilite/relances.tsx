@@ -374,7 +374,8 @@ export function RelancesPage() {
 
             const contact = (action: typeof primary, main = false) => {
               if (!action) return null;
-              const cls = main ? 'o-btn o-btn--primary mo-rel-quick__btn' : 'o-btn o-btn--secondary';
+              // one card per customer: the way they prefer stands out, but a column of solid indigo would outshout the page
+              const cls = main ? 'o-btn o-btn--light-primary mo-rel-quick__btn' : 'o-btn o-btn--secondary';
               return 'href' in action ? (
                 <a key={action.id} className={cls} href={action.href} target={action.id === 'whatsapp' ? '_blank' : undefined} rel="noopener noreferrer" onClick={() => setDoneId(row.customerId)}>{action.name}</a>
               ) : (

@@ -82,7 +82,7 @@
   border-radius: 999px;
   background: var(--o-color-badge-neutral);
   color: var(--o-color-badge-neutral-text);
-  font-size: 0.8125rem;
+  font-size: var(--mo-text-xs);
   line-height: 1.4;
 }
 
@@ -456,7 +456,7 @@
 
 .o-pa-row__detail {
   color: var(--o-color-muted);
-  font-size: 0.8125rem;
+  font-size: var(--mo-text-xs);
   font-weight: normal;
 }
 
@@ -499,7 +499,7 @@
 
 .o-pa-facts dt {
   color: var(--o-color-muted);
-  font-size: 0.8125rem;
+  font-size: var(--mo-text-xs);
 }
 
 .o-pa-facts dd {

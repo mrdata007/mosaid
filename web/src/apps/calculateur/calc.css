@@ -20,10 +20,10 @@
 }
 
 .o-calc-h2 { margin: 0 0 8px; font-size: 1.125rem; }
-.o-calc-help { color: var(--o-color-muted); font-size: 0.8125rem; }
+.o-calc-help { color: var(--o-color-muted); font-size: var(--mo-text-xs); }
 .o-calc-muted { color: var(--o-color-muted); font-style: italic; }
 .o-calc-unit { color: var(--o-color-muted); padding-inline-start: 4px; }
-.o-calc-formula { font-family: monospace; font-size: 0.8125rem; }
+.o-calc-formula { font-family: monospace; font-size: var(--mo-text-xs); }
 
 .o-calc-note {
   margin: 0;
@@ -52,7 +52,7 @@
   border-radius: 999px;
   background: var(--o-color-badge-neutral);
   color: var(--o-color-badge-neutral-text);
-  font-size: 0.8125rem;
+  font-size: var(--mo-text-xs);
   white-space: nowrap;
 }
 .o-calc-chip[data-status='won'] { background: var(--o-color-badge-success); color: var(--o-color-badge-text); }
@@ -69,7 +69,7 @@
   border-radius: 999px;
   background: var(--o-color-badge-neutral);
   color: var(--o-color-badge-neutral-text);
-  font-size: 0.8125rem;
+  font-size: var(--mo-text-xs);
   font-weight: 600;
   white-space: nowrap;
 }
@@ -126,7 +126,7 @@
 .o-calc-card__title { font-weight: 600; }
 .o-calc-card__price { font-size: 1.25rem; font-weight: 700; white-space: nowrap; }
 .o-calc-tile__name { font-weight: 600; }
-.o-calc-tile__help { font-size: 0.8125rem; color: var(--o-color-muted); }
+.o-calc-tile__help { font-size: var(--mo-text-xs); color: var(--o-color-muted); }
 .o-calc-tile__pic {
   inline-size: 40px;
   block-size: 40px;
@@ -190,7 +190,7 @@
   background: var(--o-color-surface);
   font-weight: 700;
 }
-.o-calc-steps__label { max-inline-size: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.75rem; }
+.o-calc-steps__label { max-inline-size: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--mo-text-xs); }
 .o-calc-steps button[data-done] .o-calc-steps__n { border-color: var(--o-color-primary); color: var(--o-color-primary); }
 .o-calc-steps button[aria-current='step'] { color: var(--o-color-text, inherit); font-weight: 700; }
 .o-calc-steps button[aria-current='step'] .o-calc-steps__n { border-color: var(--o-color-primary); background: var(--o-color-primary); color: var(--o-color-on-primary, #fff); }
@@ -222,7 +222,7 @@
   padding-block: 6px;
   border-block-end: 1px solid var(--o-color-border);
 }
-.o-calc-line--head { font-size: 0.75rem; color: var(--o-color-muted); text-transform: uppercase; }
+.o-calc-line--head { font-size: var(--mo-text-xs); color: var(--o-color-muted); text-transform: uppercase; }
 .o-calc-line[data-state='inactive'] { opacity: 0.6; }
 /* a line that needs a value: a light tint and a red bar on the start side, text colours untouched (AA on both themes) */
 .o-calc-line[data-state='error'] {
@@ -243,8 +243,8 @@
 .o-calc-line__actions { display: flex; flex-direction: column; gap: 4px; min-inline-size: 0; }
 .o-calc-inputs { display: flex; flex-wrap: wrap; gap: 6px; }
 .o-calc-inline { display: inline-flex; align-items: center; gap: 4px; }
-.o-calc-kind { font-size: 0.75rem; color: var(--o-color-muted); }
-.o-calc-advanced summary { cursor: pointer; font-size: 0.8125rem; }
+.o-calc-kind { font-size: var(--mo-text-xs); color: var(--o-color-muted); }
+.o-calc-advanced summary { cursor: pointer; font-size: var(--mo-text-xs); }
 .o-calc-picker {
   grid-column: 1 / -1;
   display: flex;
@@ -281,7 +281,7 @@
 .o-calc-sections th,
 .o-calc-sections td { padding: 4px 6px; border-block-end: 1px solid var(--o-color-border); text-align: start; }
 .o-calc-rates { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
-.o-calc-hint { margin: 4px 0 0; font-size: 0.8125rem; }
+.o-calc-hint { margin: 4px 0 0; font-size: var(--mo-text-xs); }
 .o-calc-hint[data-stale] { opacity: 0.6; }
 .o-calc-quote-lines { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .o-calc-quote-lines li { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; font-size: 0.875rem; }
@@ -380,10 +380,10 @@
 .o-calc-line__actions { align-items: flex-end; }
 .o-calc-line__menu svg { inline-size: 20px; block-size: 20px; }
 .o-calc-line__menu { inline-size: var(--o-calc-touch); min-block-size: var(--o-calc-touch); padding: 0; display: grid; place-items: center; }
-.o-calc-line--head { font-size: 0.8125rem; text-transform: none; font-weight: 600; }
+.o-calc-line--head { font-size: var(--mo-text-xs); text-transform: none; font-weight: 600; }
 
 /* line kind: picture in a tinted circle + word */
-.o-calc-kind { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8125rem; color: var(--o-color-muted); }
+.o-calc-kind { display: inline-flex; align-items: center; gap: 6px; font-size: var(--mo-text-xs); color: var(--o-color-muted); }
 .o-calc-kind__pic {
   display: inline-grid;
   place-items: center;
@@ -425,7 +425,7 @@
 .o-calc-lc__boxes { display: flex; flex-direction: column; gap: 10px; padding-block-start: 8px; border-block-start: 1px solid var(--o-color-border); }
 .o-calc-lc__box { display: flex; flex-direction: column; gap: 4px; }
 .o-calc-fig { display: inline-flex; flex-direction: column; }
-.o-calc-fig__label { font-size: 0.8125rem; color: var(--o-color-muted); }
+.o-calc-fig__label { font-size: var(--mo-text-xs); color: var(--o-color-muted); }
 .o-calc-fig--big { font-size: 1.125rem; font-weight: 700; }
 .o-calc-section__money .o-calc-fig { flex-direction: row; gap: 4px; align-items: baseline; }
 .o-calc-qty { font-weight: 600; }
@@ -499,7 +499,7 @@
 .o-calc-others .mo-mirror { display: inline-block; }
 
 /* QA #413 round 2 */
-.o-calc-source { font-size: 0.8125rem; color: var(--o-color-muted); }
+.o-calc-source { font-size: var(--mo-text-xs); color: var(--o-color-muted); }
 .o-calc-secopts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
 .o-calc-secopts li { display: flex; flex-direction: column; gap: 6px; padding-block-end: 10px; border-block-end: 1px solid var(--o-color-border); }
 .o-calc-secopts__title { font-weight: 700; }
@@ -507,7 +507,7 @@
 .o-calc-suffix { display: flex; align-items: center; gap: 6px; }
 .o-calc-suffix .o-field__input { flex: 1; min-inline-size: 0; }
 .o-calc-change { min-block-size: var(--o-calc-touch); margin-inline-start: 8px; }
-.o-calc-base-head { margin: 0 0 8px; font-size: 0.8125rem; font-weight: 600; color: var(--o-color-muted); }
+.o-calc-base-head { margin: 0 0 8px; font-size: var(--mo-text-xs); font-weight: 600; color: var(--o-color-muted); }
 .o-calc-more__tools { display: flex; flex-direction: column; gap: var(--o-calc-gap); margin-block-start: 12px; }
 
 /* Fit the complete sale price in the result column, including long DH amounts. */

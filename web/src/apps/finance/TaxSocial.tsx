@@ -103,7 +103,6 @@ export function TaxSocial() {
   return (
     <div className="o-tax-social">
       <header>
-        <h2>{t('taxSocial.title')}</h2>
         <button type="button" className="o-btn o-btn--secondary" onClick={() => void refetch()}>{t('cashWeeks.refresh')}</button>
       </header>
       <p>{t('taxSocial.status')}{sep}<bdi dir="ltr">{formatDateValue(data.today)}</bdi></p>

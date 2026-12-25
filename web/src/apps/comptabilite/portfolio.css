@@ -66,6 +66,11 @@
   white-space: nowrap;
 }
 
+/* an amount keeps at least 12 px from the next column */
+.o-pf-table :is(th, td)[data-num] {
+  padding-inline: var(--mo-s-3);
+}
+
 .o-pf-table thead th {
   border-block-end-width: 2px;
 }
@@ -881,7 +886,7 @@ html[dir='rtl'] .o-pf-filters[open] > summary::before {
 
 /* Carnets: the stubs sheet (talons), one label per leaf; only the sheet is printed. */
 .o-carnets-sheet { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.5rem; }
-.o-carnets-stub { display: flex; flex-direction: column; gap: 0.125rem; padding: 0.5rem; border: 1px dashed currentColor; font-size: 0.8125rem; break-inside: avoid; }
+.o-carnets-stub { display: flex; flex-direction: column; gap: 0.125rem; padding: 0.5rem; border: 1px dashed currentColor; font-size: var(--mo-text-xs); break-inside: avoid; }
 @media print {
   body * { visibility: hidden; }
   .o-carnets-sheet, .o-carnets-sheet * { visibility: visible; }

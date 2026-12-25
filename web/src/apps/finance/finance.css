@@ -4,6 +4,7 @@
   color: var(--mo-text);
   .o-finance-page { max-inline-size: calc(14 * var(--mo-s-11)); margin-inline: auto; }
   h2, h3, p, dl, dd { margin: 0; }
+  header > button:only-child { margin-inline-start: auto; }
   h2 { font: 800 var(--mo-text-xl)/1.25 var(--mo-font-display); }
   h3 { font-size: var(--mo-text-md); font-weight: 700; }
   small { display: block; color: var(--mo-muted); font-size: var(--mo-text-sm); }
@@ -48,7 +49,6 @@
   header { justify-content: space-between; flex-wrap: wrap; padding-block-end: var(--mo-s-4); }
   header > div { flex: 1 1 11em; min-inline-size: 0; }
   header small { display: inline-block; margin-inline-start: var(--mo-s-3); }
-  header h2 { margin-block-end: var(--mo-s-1); }
   .o-weekly-empty { padding-block: var(--mo-s-5); }
   .o-weekly-empty a { display: flex; inline-size: fit-content; }
   .o-weekly-progress {

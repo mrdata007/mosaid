@@ -1,0 +1,13 @@
+/* The values of `.o-breadcrumbs__title` under [data-bureau] (views/bureau/bureau.css); two classes beat a page's own h1 rule. */
+html[data-customer] h1.mo-page-title {
+  margin: 0 0 var(--mo-s-5);
+  font: var(--design-heading-weight) var(--mo-touch-num-md)/1.2 var(--mo-font-display);
+  letter-spacing: -.02em;
+  color: var(--mo-text);
+  overflow-wrap: anywhere;
+}
+html[data-customer][dir="rtl"] h1.mo-page-title { letter-spacing: normal; }
+@media (width < 48em) {
+  html[data-customer] h1.mo-page-title { font-size: var(--mo-text-title-mobile); }
+}
+.o-content[data-capture-disabled], .o-content[data-screen-stub] { padding-block-start: var(--mo-s-5); }

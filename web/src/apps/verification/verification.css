@@ -396,7 +396,7 @@ html[data-customer] .o-verif .o-dialog .o-btn,
 
 .o-verif__hint {
   color: var(--o-color-muted);
-  font-size: .8em;
+  font-size: var(--mo-text-xs);
 }
 
 .o-verif__list tr:has(input:checked) { background: var(--o-color-row-selected-bg); }

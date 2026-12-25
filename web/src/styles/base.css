@@ -114,3 +114,16 @@ a {
   font-family: var(--mo-font-display);
   font-weight: var(--mo-weight-wordmark);
 }
+
+/* No customer text under 12 px: the reference's three small counter sizes (odoo-metrics.css) are raised here. */
+html[data-customer] {
+  --o-counter-font: var(--mo-text-xs);
+  --o-kanban-badge-font: var(--mo-text-xs);
+  --o-settings-help-font: var(--mo-text-xs);
+}
+
+/* A bare box or radio is at least 24 x 24 px (rule of every control); the lists' own .o-check keeps its drawing. */
+html[data-customer] .o-content input:where([type="checkbox"], [type="radio"]):not(.o-check) {
+  min-inline-size: var(--mo-s-7);
+  min-block-size: var(--mo-s-7);
+}

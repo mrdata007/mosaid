@@ -16,6 +16,7 @@ import { Empty, useToast } from '../views/states/states';
 import type { Engine, Kept } from './engine';
 import { lastReadAhead, onNews, readAhead } from './start';
 import { useEngine } from './use-engine';
+import { PageTitle } from '../apps/page-title';
 import './offline.css';
 
 /** The refusals said in their own words; the figure moved = the person may insist (engine.resend). */
@@ -141,10 +142,13 @@ export function OfflinePage() {
   if (!on) {
     return (
       <div className="mo-offline">
+        <PageTitle>{t('title')}</PageTitle>
         <Empty title={t('off.title')} help={t('off.help')} />
-        <Link className="o-btn o-btn--primary" to="/">
-          {t('off.home')}
-        </Link>
+        <div className="o-state__actions">
+          <Link className="o-btn o-btn--primary" to="/">
+            {t('off.home')}
+          </Link>
+        </div>
       </div>
     );
   }
@@ -157,7 +161,7 @@ export function OfflinePage() {
   for (const k of state.kept) if (k.who !== state.person?.key) others.set(k.who, { name: k.whoName, count: (others.get(k.who)?.count ?? 0) + 1 });
   return (
     <div className="mo-offline">
-      <h1>{t('title')}</h1>
+      <PageTitle>{t('title')}</PageTitle>
       <div className="mo-offline-state" data-down={down || undefined} role="status">
         <Shape s={down ? 'warn' : 'ok'} />
         <div>

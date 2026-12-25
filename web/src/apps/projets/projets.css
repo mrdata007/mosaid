@@ -159,7 +159,7 @@
   border-radius: 4px;
   background: var(--o-color-avatar-bg);
   color: var(--o-color-on-primary);
-  font-size: 11px;
+  font-size: var(--mo-text-xs);
   font-weight: 600;
 }
 

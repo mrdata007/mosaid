@@ -331,7 +331,7 @@
   align-items: center;
   justify-content: center;
   flex: none;
-  font-size: 11px;
+  font-size: var(--mo-text-xs);
   font-weight: var(--mo-weight-bold);
   color: var(--mo-muted);
 }

@@ -239,7 +239,7 @@ a.o-accueil__tile:focus-visible {
   padding: 0 6px;
   border-radius: 999px;
   border: 1px solid currentcolor;
-  font-size: 11px;
+  font-size: var(--mo-text-xs);
   font-weight: 700;
 }
 .o-accueil__read {

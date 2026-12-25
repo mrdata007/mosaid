@@ -17,11 +17,6 @@
   margin-block-end: 16px;
 }
 
-.mo-cf-header h1 {
-  margin: 0;
-  font-size: 1.35rem;
-}
-
 .mo-cf-sub {
   margin: 4px 0 0;
   font-size: 0.92rem;
@@ -196,7 +191,7 @@
 }
 
 .mo-cf-stat__label {
-  font-size: 0.85rem;
+  font-size: var(--mo-text-xs);
   color: var(--o-color-muted);
 }
 
@@ -216,7 +211,7 @@
 
 .mo-cf-indicative {
   margin: 10px 0 0;
-  font-size: 0.85rem;
+  font-size: var(--mo-text-xs);
   color: var(--o-color-muted);
 }
 
@@ -247,7 +242,7 @@
 }
 
 .mo-cf-week__label {
-  font-size: 0.85rem;
+  font-size: var(--mo-text-xs);
   color: var(--o-color-muted);
 }
 
@@ -359,7 +354,7 @@
 }
 
 .mo-cf-row__meta {
-  font-size: 0.82rem;
+  font-size: var(--mo-text-xs);
   color: var(--o-color-muted);
   display: flex;
   flex-wrap: wrap;
@@ -383,7 +378,7 @@
   display: inline-block;
   padding: 1px 7px;
   border-radius: 999px;
-  font-size: 0.75rem;
+  font-size: var(--mo-text-xs);
   background: var(--o-color-surface-2);
   color: var(--o-color-text);
 }

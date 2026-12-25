@@ -1054,7 +1054,7 @@
   border-radius: 4px;
 }
 .o-mp-dossier__card-label {
-  font-size: 0.85rem;
+  font-size: var(--mo-text-xs);
   color: var(--o-color-muted, #6b7280);
 }
 .o-mp-dossier__card-value {

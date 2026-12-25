@@ -18,6 +18,7 @@ import type { AggregateViewDef, MeasureDef, MeasureId } from '../analysis/types'
 import { useDimensionLabel } from '../analysis/labels';
 import { Dropdown } from '../Dropdown';
 import { CheckIcon, DownloadIcon, ExpandIcon, PlusBoxIcon, SwapIcon } from '../icons';
+import { PageTitle } from '../../apps/page-title';
 import { showStubs } from '../replica';
 import { Empty, ErrorState, Loading } from '../states/states';
 import { ViewControlPanel } from '../ViewControlPanel';
@@ -43,8 +44,9 @@ interface Answer {
 export function PivotView({ action }: ViewProps) {
   const def = action.pivot;
   const { t } = useTranslation('shell');
+  const label = useLabel();
   if (!def) return null;
-  if (def.stub && !showStubs()) return <Empty help={t('notBuilt')} />;
+  if (def.stub && !showStubs()) return <div className="o-content" data-screen-stub=""><PageTitle>{label(action.titleKey)}</PageTitle><Empty help={t('notBuilt')} /></div>;
   return <PivotScreen def={def} />;
 }
 

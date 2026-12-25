@@ -187,14 +187,14 @@
   justify-content: space-between;
   align-items: center;
   gap: 8px;
-  font-size: 0.85rem;
+  font-size: var(--mo-text-xs);
 }
 
 .mo-fin-badge {
   display: inline-block;
   padding: 2px 8px;
   border-radius: 999px;
-  font-size: 0.78rem;
+  font-size: var(--mo-text-xs);
   font-weight: 600;
   background: var(--o-color-surface-2);
   color: var(--o-color-text);
