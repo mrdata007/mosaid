@@ -461,7 +461,7 @@ describe('lines: list price, discount, rule (G-2) and the discount limit', () =>
     try {
       await inv(ventes, [{ ...line(10200), qty: 1, sales_order_line_id: ol2 }], order2);
       // invoice from a delivery note of the 9 000 order (price copied from the order line)
-      await t.asUser(owner(), (x) => x(`SELECT app.post_stock_movement($1, $2, NULL, 'opening', 120, 120000, 'test', NULL)`, [item, c.cat.warehouse]));
+      await t.asUser(owner(), (x) => x(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'opening', 120, 120000, 'test', NULL)`, [item, c.cat.warehouse]));
       const dn = await val<string>(ventes, 'SELECT app.create_delivery_note($1, $2::jsonb, $3, NULL, $4)::text AS v', [
         A,
         json([{ item_id: item, unit_id: box(), qty: 3, sales_order_line_id: ol }]),

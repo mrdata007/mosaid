@@ -112,7 +112,7 @@ describe('close, blocks, reopen (one scenario, in order)', () => {
   beforeAll(async () => {
     s = await fresh();
     await t.asUser(s.as('owner'), (q) =>
-      q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 10, 120000, 'test', NULL)`, [s.cat.wood, s.cat.warehouse]),
+      q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 10, 120000, 'test', NULL)`, [s.cat.wood, s.cat.warehouse]),
     );
     prj = await newProject(s, true);
     run = await newRun(s, prj);
@@ -140,7 +140,7 @@ describe('close, blocks, reopen (one scenario, in order)', () => {
     await expect(
       call(
         s.as('owner'),
-        `SELECT app.post_stock_movement($1, $2, NULL, 'issue_production', 1, NULL, 'test', NULL, p_project_id => $3)`,
+        `SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'issue_production', 1, NULL, 'test', NULL, p_project_id => $3)`,
         [s.cat.wood, s.cat.warehouse, prj],
       ),
     ).rejects.toThrow('project_closed');
@@ -188,7 +188,7 @@ describe('cancel', () => {
   it('accepted project with an open run -> project_not_closable; blank reason -> invalid_event; after the run closes -> cancelled, costs kept', async () => {
     const s = await fresh();
     await t.asUser(s.as('owner'), (q) =>
-      q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 10, 120000, 'test', NULL)`, [s.cat.wood, s.cat.warehouse]),
+      q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 10, 120000, 'test', NULL)`, [s.cat.wood, s.cat.warehouse]),
     );
     const prj = await newProject(s, true);
     const run = await newRun(s, prj);

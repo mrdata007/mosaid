@@ -125,7 +125,7 @@ async function level(item: string, batch: string | null = null): Promise<string>
 
 async function opening(c: Co, item: string, qty: string, value: number, batch: string | null = null): Promise<void> {
   await t.asUser(c.as('owner'), (q) =>
-    q(`SELECT app.post_stock_movement($1, $2, $3, 'opening', $4::numeric, $5::bigint, 'test', NULL)`, [item, c.cat.warehouse, batch, qty, value]),
+    q(`SELECT app.post_stock_movement_once(NULL, $1, $2, $3, 'opening', $4::numeric, $5::bigint, 'test', NULL)`, [item, c.cat.warehouse, batch, qty, value]),
   );
 }
 
@@ -426,7 +426,7 @@ describe('delivery notes: stock checks, FEFO, cancel, access', () => {
     await t.asUser(c.as('owner'), (q) => q('SELECT app.accept_project($1, 100000, 0)', [prj]));
     await opening(c, c.chair, '10', 380000);
     await t.asUser(c.as('owner'), (q) =>
-      q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 10, 120000, 'test', NULL)`, [c.cat.wood, c.cat.warehouse]),
+      q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 10, 120000, 'test', NULL)`, [c.cat.wood, c.cat.warehouse]),
     );
     varnish = await t.asAdmin(async (q) => {
       const item = (

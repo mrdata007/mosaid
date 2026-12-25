@@ -123,7 +123,7 @@ it('uses the billed décompte rather than the agreed contract price and deducts 
   const entry = await runDecompte(db,c,id,{ [lines.l1]: 400, [lines.l2]: 50 });
   await approveInvoiceText(db,c,entry.invoice!);
   await postInvoice(db,owner,entry.invoice!);
-  await value("SELECT app.post_stock_movement($1,$2,NULL,'receipt',100,100000,'test',NULL) AS v", [c.cat.wood,c.cat.warehouse]);
+  await value("SELECT app.post_stock_movement_once(NULL, $1,$2,NULL,'receipt',100,100000,'test',NULL) AS v", [c.cat.wood,c.cat.warehouse]);
   await value("SELECT app.create_chantier_once($1,$2,NULL,NULL,'{}'::jsonb,'suivi',NULL) AS v", [randomUUID(),project]);
   const request = await value("SELECT app.draft_site_request_once($1,$2,NULL,'urgent',$3::jsonb) AS v",
     [randomUUID(), project, JSON.stringify([{ item_id: c.cat.wood, qty: 10, unit_id: c.cat.piece }])]);
@@ -152,7 +152,7 @@ it('compares a box of 100 against 200 pieces at the posted base quantity', async
 }, 90_000);
 
 it('deducts only the actual delivery valuation for a billed stock product', async () => {
-  await value("SELECT app.post_stock_movement($1,$2,NULL,'opening',10,380000,'test',NULL) AS v", [c.chair,c.cat.warehouse]);
+  await value("SELECT app.post_stock_movement_once(NULL, $1,$2,NULL,'opening',10,380000,'test',NULL) AS v", [c.chair,c.cat.warehouse]);
   const doc = await createInvoice(db,owner,c.p.customer,[chairLine(c,2,60000)]);
   await postInvoice(db,owner,doc,c.cat.warehouse);
   expect(await read('product',c.prod.product)).toMatchObject({ sales:'100000', costs:'76000', margin:'24000' });

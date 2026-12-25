@@ -24,7 +24,7 @@ const newItem = (c: InvoicingCo, type: Type | null) => save(c, { code: `TYP-${++
 const typeOf = async (item: string) => (await t.asAdmin((q) => q<{ v: Type | null }>('SELECT item_type AS v FROM items WHERE id = $1', [item])))[0]!.v;
 const direct = (item: string, type: Type) => t.asAdmin((q) => q('UPDATE items SET item_type = $2 WHERE id = $1', [item, type]));
 const move = (c: InvoicingCo, item: string, type: string, qty: number) =>
-  val<string>(c, `SELECT app.post_stock_movement($1, $2, NULL, $3::app.movement_type, $4, $5, 'test', NULL)::text AS v`, [item, c.cat.warehouse, type, qty, type === 'opening' ? 1000 : null]);
+  val<string>(c, `SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, $3::app.movement_type, $4, $5, 'test', NULL)::text AS v`, [item, c.cat.warehouse, type, qty, type === 'opening' ? 1000 : null]);
 const sale = (item: string) => [{ item_id: item, qty: 1, unit_price_centimes: 10000, vat_rate_bp: 2000 }];
 const buy = (c: InvoicingCo, item: string) => [{ item_id: item, unit_id: c.cat.piece, qty: 1, line_total_centimes: 12000, vat_centimes: 2000 }];
 

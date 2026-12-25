@@ -69,7 +69,7 @@ beforeAll(async () => {
   L = await seedInvoicing(t, 'Epicerie Accueil', { live: true });
   await t.asAdmin((q) => q(`INSERT INTO vat_rates (company_id, rate_bp, label) VALUES ($1, 1000, '10 %') ON CONFLICT (company_id, rate_bp) DO NOTHING`, [L.co.companyId]));
   await t.asUser(L.as('owner'), async (q) => {
-    await q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 1000, 1000000, 'test', NULL)`, [L.cat.wood, L.cat.warehouse]);
+    await q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 1000, 1000000, 'test', NULL)`, [L.cat.wood, L.cat.warehouse]);
     await q('SELECT app.save_item($1::jsonb)', [JSON.stringify({ id: L.cat.wood, invoice_policy: 'delivery' })]);
   });
   month = (await t.asUser(L.as('owner'), (q) => q<{ m: string }>(`SELECT to_char(app.today(), 'YYYY-MM') AS m`)))[0]!.m;

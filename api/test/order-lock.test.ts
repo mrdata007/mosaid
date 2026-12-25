@@ -78,7 +78,7 @@ beforeAll(async () => {
   L = await seedInvoicing(t, 'Atelier Lock');
   B = await seedInvoicing(t, 'Atelier Lock B');
   for (const c of [L, B]) {
-    await t.asUser(c.as('owner'), (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 10000, 1000000, 'test', NULL)`, [c.cat.wood, c.cat.warehouse]));
+    await t.asUser(c.as('owner'), (q) => q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 10000, 1000000, 'test', NULL)`, [c.cat.wood, c.cat.warehouse]));
   }
   pool = poolFor(t, 4);
   app = buildServer({ db: pool, config: testConfig(), sessions: mirrorSessions(sessions) });
@@ -159,7 +159,7 @@ describe('a locked order', () => {
 
   it('orders.list / orders.calendar / orders.aggregate: ids and totals unchanged by a lock', async () => {
     const C = await seedInvoicing(t, 'Atelier Lock Lists');
-    await t.asUser(C.as('owner'), (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 10000, 1000000, 'test', NULL)`, [C.cat.wood, C.cat.warehouse]));
+    await t.asUser(C.as('owner'), (q) => q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 10000, 1000000, 'test', NULL)`, [C.cat.wood, C.cat.warehouse]));
     const a = await woodOrder(C, 3);
     await woodOrder(C, 4);
     const cancelled = await woodOrder(C, 2);

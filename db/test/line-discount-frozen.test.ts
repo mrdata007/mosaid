@@ -54,7 +54,7 @@ it('an invoice posted with the old figures is identical after 0716-0717; its cre
   const c: InvoicingCo = await seedInvoicing(t, 'Grossiste Avant GA-09');
   const owner = c.as('owner');
   await t.asUser(owner, (q) => q('SELECT app.set_company_prices_include_vat(false)'));
-  await t.asUser(owner, (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'opening', 100, 100000, 'test', NULL)`, [c.chair, c.cat.warehouse]));
+  await t.asUser(owner, (q) => q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'opening', 100, 100000, 'test', NULL)`, [c.chair, c.cat.warehouse]));
   const line = { item_id: c.chair, qty: 4, unit_price_centimes: 395, list_price_centimes: 420, discount_bp: 600, price_source: 'manual', vat_rate_bp: 2000 };
 
   // Before 0716: a quote, an order and its delivery invoice, all with 4 x 3,95.

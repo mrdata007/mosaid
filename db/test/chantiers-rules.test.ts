@@ -82,7 +82,7 @@ beforeAll(async () => {
   C = await seedInvoicing(t, 'BTP Atlas');
   Z = await seedInvoicing(t, 'BTP Rif');
   // 100 WOOD in the depot at 10.00 each.
-  await t.asUser(C.as('owner'), (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 100, 100000, 'test', NULL)`, [C.cat.wood, C.cat.warehouse]));
+  await t.asUser(C.as('owner'), (q) => q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 100, 100000, 'test', NULL)`, [C.cat.wood, C.cat.warehouse]));
   siteA = await createSite(C.as('admin'), 'Villa Benali', 'suivi', { city: 'Fès', address: '12 rue des Oliviers' }, ['Gros œuvre', 'Électricité']);
   siteB = await createSite(C.as('admin'), 'Immeuble Saïss', 'suivi', { city: 'Meknès' });
   chiefA = C.co.userIds.chef_chantier;
@@ -562,8 +562,8 @@ describe('lots, progress, cost tags, budget lines', () => {
     const o = C.as('owner');
     const site = await createSite(o, 'Tags', 'suivi', {}, ['L1', 'L2']);
     const [l1, l2] = (await admin<{ id: string }>('SELECT id::text FROM project_lots WHERE project_id = $1 ORDER BY no', [site])).map((x) => x.id);
-    const m = await val<string>(o, `SELECT app.post_stock_movement($1, $2, NULL, 'issue_production', 1, NULL, 'test', NULL, $3)::text AS v`, [C.cat.wood, C.cat.warehouse, site]);
-    const other = await val<string>(o, `SELECT app.post_stock_movement($1, $2, NULL, 'issue_production', 1, NULL, 'test', NULL, $3)::text AS v`, [C.cat.wood, C.cat.warehouse, siteA]);
+    const m = await val<string>(o, `SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'issue_production', 1, NULL, 'test', NULL, $3)::text AS v`, [C.cat.wood, C.cat.warehouse, site]);
+    const other = await val<string>(o, `SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'issue_production', 1, NULL, 'test', NULL, $3)::text AS v`, [C.cat.wood, C.cat.warehouse, siteA]);
     const tag = (who: UserCtx, src: string, lot: string | null, project = site) =>
       t.asUser(who, (q) => q(`SELECT app.assign_cost_lot($1, 'stock_movement', $2, $3)`, [project, src, lot]));
     await tag(o, m, l1!);
@@ -585,7 +585,7 @@ describe('lots, progress, cost tags, budget lines', () => {
     const owner = C.as('owner');
     const project = await createSite(owner, 'Répartition fictive', 'suivi', {}, ['A', 'B']);
     const [a, b] = await admin<{ id: string }>('SELECT id::text FROM project_lots WHERE project_id = $1 ORDER BY no', [project]);
-    const movement = await val<string>(owner, `SELECT app.post_stock_movement($1, $2, NULL,
+    const movement = await val<string>(owner, `SELECT app.post_stock_movement_once(NULL, $1, $2, NULL,
       'issue_production', 1, NULL, 'test', NULL, $3)::text AS v`, [C.cat.wood, C.cat.warehouse, project]);
     const cost = await actuals(project);
     expect(cost).toBeGreaterThan(0);
@@ -620,7 +620,7 @@ describe('lots, progress, cost tags, budget lines', () => {
     await reversalTag(null);
     expect(await tags()).toEqual([]);
     expect(await get()).toEqual(expected(0, 0, 0, 0));
-    const untagged = await val<string>(owner, `SELECT app.post_stock_movement($1, $2, NULL,
+    const untagged = await val<string>(owner, `SELECT app.post_stock_movement_once(NULL, $1, $2, NULL,
       'issue_production', 1, NULL, 'test', NULL, $3)::text AS v`, [C.cat.wood, C.cat.warehouse, project]);
     expect(await get()).toEqual(expected(0, 0, cost));
     await rows(owner, 'SELECT app.reverse_stock_movement($1, $2)', [untagged, 'Correction sans lot']);
@@ -639,7 +639,7 @@ describe('lots, progress, cost tags, budget lines', () => {
     const timeCost = { source: 'timesheet_line', sourceId: log, label: null, occurredOn: '2026-01-15',
       actualCentimes: null, lotId: null };
     expect(await val(owner, optionsSql, [project])).toMatchObject({ assignableCosts: [timeCost] });
-    const stockId = await val<string>(owner, `SELECT app.post_stock_movement($1, $2, NULL,
+    const stockId = await val<string>(owner, `SELECT app.post_stock_movement_once(NULL, $1, $2, NULL,
       'issue_production', 1, NULL, 'test', NULL, $3)::text AS v`, [C.cat.wood, C.cat.warehouse, project]);
 
     const role = await val<string>(owner, "SELECT app.create_role('Coûts sans accès chantier')::text AS v");
@@ -748,14 +748,14 @@ describe('the site wall on every stock write (Sonnet review)', () => {
     const role = await val<string>(C.as('owner'), `SELECT app.create_role('Reception seule')::text AS v`);
     await t.asUser(C.as('owner'), (q) => q(`SELECT app.set_role_permissions($1, '{purchases.post}')`, [role]));
     poster = await val<string>(C.as('owner'), `SELECT app.create_member('Recep', '+212600000904', $1, $2)::text AS v`, [role, `file:${uuid()}`]);
-    await t.asUser(C.as('owner'), (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 5, 5000, 'test', NULL)`, [C.cat.wood, store]));
+    await t.asUser(C.as('owner'), (q) => q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 5, 5000, 'test', NULL)`, [C.cat.wood, store]));
   });
   const moves = async () => (await admin<{ n: number }>('SELECT count(*)::int AS n FROM stock_movements WHERE location_id = $1', [store]))[0]!.n;
 
   it('stock.post (receipt / adjustment) into the store, transfer in and out of it: not_found for a non-member, nothing posted', async () => {
     const n = await moves();
-    await expect(t.asUser(prod(), (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 1, 100, 'test', NULL)`, [C.cat.wood, store]))).rejects.toThrow('not_found');
-    await expect(t.asUser(prod(), (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'adjustment', -1, NULL, 'test', NULL)`, [C.cat.wood, store]))).rejects.toThrow('not_found');
+    await expect(t.asUser(prod(), (q) => q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 1, 100, 'test', NULL)`, [C.cat.wood, store]))).rejects.toThrow('not_found');
+    await expect(t.asUser(prod(), (q) => q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'adjustment', -1, NULL, 'test', NULL)`, [C.cat.wood, store]))).rejects.toThrow('not_found');
     await expect(t.asUser(prod(), (q) => q(`SELECT app.transfer_stock($1, $2, $3, NULL, 1)`, [C.cat.wood, C.cat.warehouse, store]))).rejects.toThrow('not_found');
     await expect(t.asUser(prod(), (q) => q(`SELECT app.transfer_stock($1, $2, $3, NULL, 1)`, [C.cat.wood, store, C.cat.warehouse]))).rejects.toThrow('not_found');
     expect(await moves()).toBe(n);
@@ -785,7 +785,7 @@ describe('the site wall on every stock write (Sonnet review)', () => {
     await setMembers(C.as('admin'), site, [{ user_id: C.co.userIds.production, role: 'magasinier' }]);
     await t.asUser(prod(), (q) => q(`SELECT app.transfer_stock($1, $2, $3, NULL, 1)`, [C.cat.wood, store, C.cat.warehouse]));
     await t.asUser(C.as('admin'), (q) => q(`SELECT app.transfer_stock($1, $2, $3, NULL, 1)`, [C.cat.wood, C.cat.warehouse, store]));
-    await t.asUser(C.as('owner'), (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'adjustment', -1, NULL, 'test', NULL)`, [C.cat.wood, store]));
+    await t.asUser(C.as('owner'), (q) => q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'adjustment', -1, NULL, 'test', NULL)`, [C.cat.wood, store]));
     expect(await level(C.cat.wood, store)).toBe('5.000');
   });
 });

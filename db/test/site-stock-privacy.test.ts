@@ -57,7 +57,7 @@ beforeAll(async () => {
   t = await createTestDb();
   C = await seedInvoicing(t, 'BTP Azilal');
   await seedInvoicing(t, 'BTP Tinghir'); // a second company: the company wall stays
-  await t.asUser(C.as('owner'), (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 100, 100000, 'test', NULL)`, [C.cat.wood, C.cat.warehouse]));
+  await t.asUser(C.as('owner'), (q) => q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 100, 100000, 'test', NULL)`, [C.cat.wood, C.cat.warehouse]));
   siteA = await createSite('Villa Ait Bouguemez');
   siteB = await createSite('Barrage Bin El Ouidane');
   storeA = await storeOf(siteA);

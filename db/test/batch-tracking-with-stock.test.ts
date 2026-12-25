@@ -25,7 +25,7 @@ const newItem = (c: InvoicingCo, tracks: boolean): Promise<string> =>
 const newBatch = async (c: InvoicingCo, item: string): Promise<string> =>
   (await t.asAdmin((q) => q<{ id: string }>(`INSERT INTO batches (company_id, item_id, batch_number) VALUES ($1, $2, 'L1') RETURNING id::text AS id`, [c.co.companyId, item])))[0]!.id;
 const move = (c: InvoicingCo, item: string, batch: string | null, type: string, qty: number): Promise<string> =>
-  val(c, `SELECT app.post_stock_movement($1, $2, $3, $4::app.movement_type, $5, $6, 'test', NULL)::text AS v`, [item, c.cat.warehouse, batch, type, qty, type === 'receipt' ? qty * 100 : null]);
+  val(c, `SELECT app.post_stock_movement_once(NULL, $1, $2, $3, $4::app.movement_type, $5, $6, 'test', NULL)::text AS v`, [item, c.cat.warehouse, batch, type, qty, type === 'receipt' ? qty * 100 : null]);
 const save = (c: InvoicingCo, item: string, patch: Record<string, unknown>) => val(c, 'SELECT app.save_item($1::jsonb)::text AS v', [JSON.stringify({ id: item, ...patch })]);
 const tracks = async (item: string) => (await t.asAdmin((q) => q<{ v: boolean }>('SELECT tracks_batches AS v FROM items WHERE id = $1', [item])))[0]!.v;
 

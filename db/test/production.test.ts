@@ -326,10 +326,10 @@ describe('step events', () => {
 describe('material usage', () => {
   it('stock WOOD 40 / 460000; worker proposes used WOOD 4 -> proposed, no movement; office confirms -> -4 / -46000, level 36', async () => {
     await t.asUser(office(), (q) =>
-      q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 10, 100000, 'test', NULL)`, [cA.wood, cA.warehouse]),
+      q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 10, 100000, 'test', NULL)`, [cA.wood, cA.warehouse]),
     );
     await t.asUser(office(), (q) =>
-      q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 30, 360000, 'test', NULL)`, [cA.wood, cA.warehouse]),
+      q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 30, 360000, 'test', NULL)`, [cA.wood, cA.warehouse]),
     );
     const u = await propose(worker(), { run: R1, item: cA.wood, unit: cA.piece, qty: '4' });
     expect(await usage(u)).toMatchObject({ status: 'proposed', proposed_qty_base: '4.000', qty_base: null, stock_movement_id: null });

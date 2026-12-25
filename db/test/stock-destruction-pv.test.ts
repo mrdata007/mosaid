@@ -29,7 +29,7 @@ it('requires all evidence and books one valued withdrawal, rolling back unsucces
     'SELECT total_qty_base::text AS qty, total_value_centimes::text AS value FROM item_costs WHERE item_id = $1', [item],
   ))[0];
   await owner(`SELECT app.register_file($1, 'stock_destruction', 'image/png', 30, repeat('a', 64))`, [scan]);
-  await owner(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 2, 701, 'test', NULL)`, [item, site]);
+  await owner(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 2, 701, 'test', NULL)`, [item, site]);
 
   for (const index of [6, 7, 8]) {
     const incomplete = [...data];
@@ -43,7 +43,7 @@ it('requires all evidence and books one valued withdrawal, rolling back unsucces
   expect(await admin('SELECT * FROM public.stock_destruction_evidence WHERE company_id = $1', [company.co.companyId])).toHaveLength(0);
   expect(await admin('SELECT result_id FROM public.client_events WHERE client_event_id = $1', [event])).toHaveLength(0);
 
-  await owner(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 2, 1300, 'test', NULL)`, [item, site]);
+  await owner(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 2, 1300, 'test', NULL)`, [item, site]);
   const result = await owner<{ id: string }>(scrap, data);
   const movement = result[0]!.id;
   expect(await owner(scrap, data)).toEqual(result);
@@ -62,7 +62,7 @@ it('requires all evidence and books one valued withdrawal, rolling back unsucces
   )).toEqual([{ code: '3111', debit: '0', credit: '1501' }, { code: '6114', debit: '1501', credit: '0' }]);
   await expect(owner('SELECT app.reverse_stock_movement_once($1, $2, $3)', [randomUUID(), movement, 'Erroné'])).rejects.toThrow(/invalid_movement/);
   await expect(owner(
-    `SELECT app.post_stock_movement($1, $2, NULL, 'adjustment', -1, NULL, 'stock_destruction', $3)`,
+    `SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'adjustment', -1, NULL, 'stock_destruction', $3)`,
     [item, site, event],
   )).rejects.toThrow(/invalid_movement/);
   await expect(admin('UPDATE stock_destruction_evidence SET pv_number = $2 WHERE movement_id = $1', [movement, 'REPLACE'])).rejects.toThrow(/immutable_row/);
@@ -77,7 +77,7 @@ it('replays legacy quarantine events with no PV and preserves total on-hand', as
   const item = company.cat.screw;
   const site = company.cat.warehouse;
   const event = randomUUID();
-  await owner(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 3, 300, 'test', NULL)`, [item, site]);
+  await owner(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 3, 300, 'test', NULL)`, [item, site]);
   const input = [event, item, site, 1, 'Endommagé'];
   const saved = await owner(`SELECT app.scrap_stock_once($1, $2, $3, NULL, $4::numeric, $5)::text AS id`, input);
   expect(await owner(scrap, [...input, 'quarantine', null, null, null])).toEqual(saved);

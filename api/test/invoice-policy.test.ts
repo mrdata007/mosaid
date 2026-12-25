@@ -46,7 +46,7 @@ beforeAll(async () => {
   L = await seedInvoicing(t, 'Atelier Politique API', { live: true });
   B = await seedInvoicing(t, 'Atelier Voisin API', { live: true });
   for (const c of [L, B]) await t.asUser(c.as('owner'), (q) => q('SELECT app.set_company_prices_include_vat(false)'));
-  await t.asUser(L.as('owner'), (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'opening', 50, 1900000, 'test', NULL)`, [L.chair, L.cat.warehouse]));
+  await t.asUser(L.as('owner'), (q) => q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'opening', 50, 1900000, 'test', NULL)`, [L.chair, L.cat.warehouse]));
   pool = poolFor(t, 4);
   app = buildServer({ db: pool, config: testConfig(), sessions: mirrorSessions(sessions) });
   await app.ready();
@@ -113,7 +113,7 @@ describe('items: invoicePolicy on save and every read', () => {
     const { id } = await data<{ id: string }>('items.save', who, { name: 'Commode', baseUnitId: L.cat.piece });
     const flag = async () => (await data<{ batchMismatch?: boolean }>('items.get', who, { itemId: id })).batchMismatch;
     const dn = await t.asUser(L.as('owner'), async (q) => {
-      await q(`SELECT app.post_stock_movement($1, $2, NULL, 'opening', 5, 50000, 'test', NULL)`, [id, L.cat.warehouse]);
+      await q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'opening', 5, 50000, 'test', NULL)`, [id, L.cat.warehouse]);
       const v = (await q<{ v: string }>('SELECT app.create_delivery_note($1, $2::jsonb, NULL, NULL, $3)::text AS v', [L.p.customer, JSON.stringify([{ item_id: id, qty: 5 }]), L.cat.warehouse]))[0]!.v;
       await q('SELECT app.post_delivery_note($1)', [v]);
       return v;

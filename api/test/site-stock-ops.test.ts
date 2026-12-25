@@ -71,7 +71,7 @@ beforeAll(async () => {
   t = await createTestDb();
   C = await seedInvoicing(t, 'BTP Ouarzazate');
   Z = await seedInvoicing(t, 'BTP Errachidia');
-  await t.asUser(C.as('owner'), (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 100, 100000, 'test', NULL)`, [C.cat.wood, C.cat.warehouse]));
+  await t.asUser(C.as('owner'), (q) => q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 100, 100000, 'test', NULL)`, [C.cat.wood, C.cat.warehouse]));
   const phoneRole = (await t.asUser(C.as('owner'), (q) => q<{ id: string }>(`SELECT app.create_role('Tél chantier')::text AS id`)))[0]!.id;
   await t.asUser(C.as('owner'), (q) => q(`SELECT app.set_role_permissions($1, '{site_requests.draft}')`, [phoneRole]));
   await t.asAdmin(async (q) => {

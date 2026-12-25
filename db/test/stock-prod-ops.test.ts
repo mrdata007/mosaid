@@ -37,7 +37,7 @@ beforeAll(async () => {
   t = await createTestDb();
   L = await seedInvoicing(t, 'Atelier SP1');
   B = await seedInvoicing(t, 'Autre SP1');
-  await t.asUser(L.as('owner'), (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 20, 200000, 'test', NULL)`, [L.cat.wood, L.cat.warehouse]));
+  await t.asUser(L.as('owner'), (q) => q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 20, 200000, 'test', NULL)`, [L.cat.wood, L.cat.warehouse]));
   glue = (
     await admin<{ id: string }>(
       `INSERT INTO items (company_id, code, name, photo_path, base_unit_id, tracks_batches) VALUES ($1, 'GLUE', 'Colle', 'test/g.jpg', $2, true) RETURNING id::text AS id`,
@@ -48,7 +48,7 @@ beforeAll(async () => {
   lotA = (await admin<{ id: string }>(batch, [L.co.companyId, glue, 'LOT-A']))[0]!.id;
   lotB = (await admin<{ id: string }>(batch, [L.co.companyId, glue, 'LOT-B']))[0]!.id;
   otherBatch = (await admin<{ id: string }>(batch, [L.co.companyId, L.cat.screw, 'LOT-S']))[0]!.id;
-  await t.asUser(L.as('owner'), (q) => q(`SELECT app.post_stock_movement($1, $2, $3, 'opening', 6, 6000, 'test', NULL)`, [glue, L.cat.warehouse, lotA]));
+  await t.asUser(L.as('owner'), (q) => q(`SELECT app.post_stock_movement_once(NULL, $1, $2, $3, 'opening', 6, 6000, 'test', NULL)`, [glue, L.cat.warehouse, lotA]));
 });
 afterAll(async () => {
   await t.db.close();
@@ -247,7 +247,7 @@ describe('0236: inactive locations refused on post / transfer / scrap / count', 
     // Seed a historical movement before archiving so we can test outbound transfer, scrap, count, and reversal.
     const histMove = await val<string>(
       o,
-      `SELECT app.post_stock_movement($1, $2, NULL, 'opening', 4, 4000, 'test', NULL)::text AS v`,
+      `SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'opening', 4, 4000, 'test', NULL)::text AS v`,
       [L.cat.screw, archived],
     );
     await admin('UPDATE locations SET active = false WHERE id = $1', [archived]);
@@ -255,7 +255,7 @@ describe('0236: inactive locations refused on post / transfer / scrap / count', 
     const n = await moves(L);
     // post_stock_movement into inactive location -> invalid_movement
     await expect(
-      val(o, `SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 2, 2000, 'test', NULL)::text AS v`, [L.cat.screw, archived]),
+      val(o, `SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 2, 2000, 'test', NULL)::text AS v`, [L.cat.screw, archived]),
     ).rejects.toThrow('invalid_movement');
     // transfer into inactive location -> invalid_movement
     await expect(
@@ -314,7 +314,7 @@ describe('0407: document postings refuse inactive locations inside _post_stock_m
     // and post a delivery note before archiving so we can verify historical document cancellation too.
     const histMove = await val<string>(
       o,
-      `SELECT app.post_stock_movement($1, $2, NULL, 'opening', 5, 50000, 'test', NULL)::text AS v`,
+      `SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'opening', 5, 50000, 'test', NULL)::text AS v`,
       [L.chair, archived],
     );
     const preDn = await val<string>(

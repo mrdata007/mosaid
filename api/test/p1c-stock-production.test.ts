@@ -141,7 +141,7 @@ describe('Block C API', () => {
 
   it('C4: stock.first_count_progress splits usable valueCentimes and damagedValueCentimes', async () => {
     await t.asUser(L.as('owner'), (q) =>
-      q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 10, 50000, 'test', NULL)`, [L.cat.wood, L.cat.warehouse]),
+      q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 10, 50000, 'test', NULL)`, [L.cat.wood, L.cat.warehouse]),
     );
     await t.asUser(L.as('owner'), (q) =>
       q(`SELECT app.scrap_stock_once($1, $2, $3, NULL, 2::numeric, 'Casse')`, [randomUUID(), L.cat.wood, L.cat.warehouse]),

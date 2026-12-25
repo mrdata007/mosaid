@@ -73,7 +73,7 @@ beforeAll(async () => {
   t = await createTestDb();
   C = await seedInvoicing(t, 'BTP Souss');
   Z = await seedInvoicing(t, 'BTP Draa');
-  await t.asUser(C.as('owner'), (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 100, 100000, 'test', NULL)`, [C.cat.wood, C.cat.warehouse]));
+  await t.asUser(C.as('owner'), (q) => q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 100, 100000, 'test', NULL)`, [C.cat.wood, C.cat.warehouse]));
   chiefB = (
     await t.asUser(C.as('owner'), (q) =>
       q<{ id: string }>(`SELECT app.create_member('Chef B', '+212600000902', $1, $2)::text AS id`, [C.co.roleIds.chef_chantier, `file:${randomUUID()}`]),
@@ -148,7 +148,7 @@ describe('office day', () => {
     const costCompany = await seedInvoicing(t, 'BTP Coûts fictifs');
     const owner = tok(costCompany, 'owner');
     await t.asUser(costCompany.as('owner'), (q) => q(
-      `SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 100, 100000, 'test', NULL)`,
+      `SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 100, 100000, 'test', NULL)`,
       [costCompany.cat.wood, costCompany.cat.warehouse]));
     const projectId = (await data<{ id: string }>('chantiers.create', owner, {
       clientEventId: randomUUID(), name: 'Coûts fictifs', siteMode: 'suivi', lots: ['Gros œuvre', 'Électricité'],
@@ -159,7 +159,7 @@ describe('office day', () => {
     const [first, second] = await data<Lot[]>('project_lots.list', owner, { projectId });
     await data('project_lots.save', owner, { projectId, id: first!.id, plannedAmountCentimes: 20_000 });
     const [movement] = await t.asUser(costCompany.as('owner'), (q) => q<{ id: string }>(
-      `SELECT app.post_stock_movement($1, $2, NULL, 'issue_production', 2, NULL, 'test', NULL, $3)::text AS id`,
+      `SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'issue_production', 2, NULL, 'test', NULL, $3)::text AS id`,
       [costCompany.cat.wood, costCompany.cat.warehouse, projectId]));
     await data('chantiers.assign_lot', owner, { projectId, source: 'stock_movement', sourceId: movement!.id, lotId: first!.id });
     expect(await data('chantiers.costs_by_lot', owner, { projectId })).toEqual({

@@ -103,7 +103,7 @@ beforeAll(async () => {
   const owner = ctx('owner');
   const post = (type: string, qty: string, value: number | null) =>
     t.asUser(owner, (q) =>
-      q(`SELECT app.post_stock_movement($1, $2, NULL, $3::app.movement_type, $4::numeric, $5::bigint, 'test', NULL)`, [
+      q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, $3::app.movement_type, $4::numeric, $5::bigint, 'test', NULL)`, [
         cA.wood,
         cA.warehouse,
         type,

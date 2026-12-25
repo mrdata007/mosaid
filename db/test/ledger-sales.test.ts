@@ -123,7 +123,7 @@ async function prepare(c: InvoicingCo, opts: { inclVat: boolean; on: boolean }):
   if (opts.on) await ledgerOn(t, c.co.companyId);
 }
 const openingStock = (c: InvoicingCo, item: string, qty: number, value: number): Promise<unknown> =>
-  t.asUser(owner(c), (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'opening', $3, $4, 'test', NULL)`, [item, c.cat.warehouse, qty, value]));
+  t.asUser(owner(c), (q) => q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'opening', $3, $4, 'test', NULL)`, [item, c.cat.warehouse, qty, value]));
 
 beforeAll(async () => {
   t = await createTestDb();

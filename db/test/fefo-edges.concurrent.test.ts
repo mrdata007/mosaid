@@ -22,7 +22,7 @@ describe.skipIf(!url)('review #84 edges', () => {
       [L.co.companyId, item, number, daysOffset],
     ))[0]!.id;
     await t.asUser(L.as('owner'), (q) =>
-      q(`SELECT app.post_stock_movement($1, $2, $3, 'receipt', $4, 1000, 'test', NULL)`, [item, L.cat.warehouse, id, qty]),
+      q(`SELECT app.post_stock_movement_once(NULL, $1, $2, $3, 'receipt', $4, 1000, 'test', NULL)`, [item, L.cat.warehouse, id, qty]),
     );
     return id;
   }

@@ -138,7 +138,7 @@ createServer((req, res) => {
   if (move) {
     const [, what, companyId, userId, item, location, qty] = move;
     (what === 'receive'
-      ? t.asUser({ companyId: companyId!, userId: userId! }, (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', $3, $4, 'e2e', NULL)`, [item, location, Number(qty), Number(qty) * 1000])).then(() => 'ok')
+      ? t.asUser({ companyId: companyId!, userId: userId! }, (q) => q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', $3, $4, 'e2e', NULL)`, [item, location, Number(qty), Number(qty) * 1000])).then(() => 'ok')
       : t.asAdmin((q) => q<{ v: string }>('SELECT coalesce(sum(qty_base), 0)::text AS v FROM stock_levels WHERE item_id = $1 AND location_id = $2', [item, location])).then((r) => String(Number(r[0]!.v)))
     ).then(
       (out) => res.end(out),
@@ -204,12 +204,12 @@ async function offlineSetup() {
   const as = { companyId: co.companyId, userId: co.userIds.owner, deviceId };
   await t.asAdmin((q) => q('UPDATE companies SET install_app = true WHERE id = $1', [co.companyId]));
   const site = await t.asUser(as, async (q) => {
-    await q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 50, 50000, 'e2e', NULL)`, [catalog.wood, catalog.warehouse]);
+    await q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 50, 50000, 'e2e', NULL)`, [catalog.wood, catalog.warehouse]);
     const project = (await q<{ v: string }>(`SELECT app.create_chantier_once($1, NULL, 'Villa Hors Ligne', NULL, '{}'::jsonb, 'suivi', NULL)::text AS v`, [randomUUID()]))[0]!.v;
     return project;
   });
   const store = (await t.asAdmin((q) => q<{ v: string }>('SELECT site_location_id::text AS v FROM chantiers WHERE project_id = $1', [site])))[0]!.v;
-  await t.asUser(as, (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 10, 10000, 'e2e', NULL)`, [catalog.wood, store]));
+  await t.asUser(as, (q) => q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 10, 10000, 'e2e', NULL)`, [catalog.wood, store]));
   await t.asUser(as, (q) =>
     q(`SELECT app.save_employee($1::jsonb)`, [
       JSON.stringify({ display_name: 'Hassan Maçon', face_photo_path: `file:${randomUUID()}`, worker_kind: 'journalier', pay_basis: 'jour', day_rate_centimes: 15000 }),

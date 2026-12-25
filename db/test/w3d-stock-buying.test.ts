@@ -39,7 +39,7 @@ async function makeBatch(c: InvoicingCo, itemId: string, batchNumber: string, da
 
 const receive = (c: InvoicingCo, itemId: string, locationId: string, qty: number, batchId: string | null = null) =>
   t.asUser(c.as('owner'), (q) =>
-    q(`SELECT app.post_stock_movement($1, $2, $3, 'receipt', $4, $5, 'test', NULL)`, [itemId, locationId, batchId, qty, Math.round(qty * 1000)]),
+    q(`SELECT app.post_stock_movement_once(NULL, $1, $2, $3, 'receipt', $4, $5, 'test', NULL)`, [itemId, locationId, batchId, qty, Math.round(qty * 1000)]),
   );
 
 beforeAll(async () => {

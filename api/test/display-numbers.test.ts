@@ -82,7 +82,7 @@ describe('displayNumber', () => {
   });
 
   it('deliveries.get / deliveries.list: BL-YYYY-NNNN once posted, null as a draft', async () => {
-    await t.asUser(L.as('owner'), (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 100, 100000, 'test', NULL)`, [L.cat.wood, L.cat.warehouse]));
+    await t.asUser(L.as('owner'), (q) => q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 100, 100000, 'test', NULL)`, [L.cat.wood, L.cat.warehouse]));
     const { id } = await op<{ id: string }>('deliveries.create', { customerId: L.p.customer, lines: [{ itemId: L.cat.wood, qty: 1 }], locationId: L.cat.warehouse });
     expect((await op<{ displayNumber: string | null }>('deliveries.get', { deliveryNoteId: id })).displayNumber).toBeNull();
     await op('deliveries.post', { deliveryNoteId: id });

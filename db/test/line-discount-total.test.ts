@@ -23,7 +23,7 @@ beforeAll(async () => {
   await t.asUser(c.as('owner'), (q) => q('SELECT app.set_company_prices_include_vat(false)'));
   await t.asUser(ttc.as('owner'), (q) => q('SELECT app.set_company_prices_include_vat(true)'));
   await t.asUser(c.as('owner'), (q) =>
-    q(`SELECT app.post_stock_movement($1, $2, NULL, 'opening', 5000, 1000000, 'test', NULL)`, [c.chair, c.cat.warehouse]),
+    q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'opening', 5000, 1000000, 'test', NULL)`, [c.chair, c.cat.warehouse]),
   );
 });
 afterAll(async () => {

@@ -52,12 +52,12 @@ beforeAll(async () => {
   t = await createTestDb();
   L = await seedInvoicing(t, 'Atelier L3 API');
   B = await seedInvoicing(t, 'Autre L3 API');
-  await t.asUser(L.as('owner'), (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 20, 200000, 'test', NULL)`, [L.cat.wood, L.cat.warehouse]));
+  await t.asUser(L.as('owner'), (q) => q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 20, 200000, 'test', NULL)`, [L.cat.wood, L.cat.warehouse]));
   glue = (await sql<{ id: string }>(
     `INSERT INTO items (company_id, code, name, photo_path, base_unit_id, tracks_batches) VALUES ($1, 'GLUE', 'Colle', 'test/g.jpg', $2, true) RETURNING id::text AS id`,
     [L.co.companyId, L.cat.piece]))[0]!.id;
   lot = (await sql<{ id: string }>(`INSERT INTO batches (company_id, item_id, batch_number, expiry_date) VALUES ($1, $2, 'LOT-1', '2031-05-01') RETURNING id::text AS id`, [L.co.companyId, glue]))[0]!.id;
-  await t.asUser(L.as('owner'), (q) => q(`SELECT app.post_stock_movement($1, $2, $3, 'opening', 5, 5000, 'test', NULL)`, [glue, L.cat.warehouse, lot]));
+  await t.asUser(L.as('owner'), (q) => q(`SELECT app.post_stock_movement_once(NULL, $1, $2, $3, 'opening', 5, 5000, 'test', NULL)`, [glue, L.cat.warehouse, lot]));
   pool = poolFor(t, 4);
   app = buildServer({ db: pool, config: testConfig(), sessions: mirrorSessions(sessions) });
   await app.ready();
@@ -108,7 +108,7 @@ describe('stock_counts', () => {
     expect(code(await op('stock_counts.start', o, { clientEventId: randomUUID(), locationId: L.cat.warehouse }))).toEqual([409, 'invalid_transition']);
     const line = (await data<Sheet>('stock_counts.get', o, { countId })).lines[0]!;
     await data('stock_counts.save_lines', o, { countId, lines: [{ lineId: line.id, countedQtyBase: 10, reason: 'loss' }] });
-    await t.asUser(L.as('owner'), (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 1, 10000, 'test', NULL)`, [L.cat.wood, L.cat.warehouse]));
+    await t.asUser(L.as('owner'), (q) => q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 1, 10000, 'test', NULL)`, [L.cat.wood, L.cat.warehouse]));
     expect(await data('stock_counts.post', o, { clientEventId: randomUUID(), countId })).toEqual({ staleLines: [line.id] });
     expect((await data<Sheet>('stock_counts.get', o, { countId })).lines[0]!.stale).toBe(true);
     expect(await data('stock_counts.refresh_line', o, { countId, lineId: line.id })).toEqual({ expectedQtyBase: '20.500' });

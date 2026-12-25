@@ -70,7 +70,7 @@ async function seedVarnish(s: Co): Promise<Varnish> {
     [ids.b2, '10', 100000],
   ] as const) {
     await t.asUser(s.as('owner'), (q) =>
-      q(`SELECT app.post_stock_movement($1, $2, $3, 'receipt', $4::numeric, $5::bigint, 'test', NULL)`, [ids.item, s.cat.warehouse, batch, qty, value]),
+      q(`SELECT app.post_stock_movement_once(NULL, $1, $2, $3, 'receipt', $4::numeric, $5::bigint, 'test', NULL)`, [ids.item, s.cat.warehouse, batch, qty, value]),
     );
   }
   return ids;
@@ -78,7 +78,7 @@ async function seedVarnish(s: Co): Promise<Varnish> {
 
 async function receiveWood(s: Co, location: string, qty: string, value: number): Promise<void> {
   await t.asUser(s.as('owner'), (q) =>
-    q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', $3::numeric, $4::bigint, 'test', NULL)`, [s.cat.wood, location, qty, value]),
+    q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', $3::numeric, $4::bigint, 'test', NULL)`, [s.cat.wood, location, qty, value]),
   );
 }
 

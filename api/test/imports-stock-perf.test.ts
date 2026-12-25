@@ -95,7 +95,7 @@ describe('BUG-9: opening-stock dry run once stock exists', () => {
     const owner = h.tok(h.A, 'owner');
     await h.t.asUser({ userId: h.A.userIds.owner, companyId: h.A.companyId }, (q) =>
       q(
-        `SELECT app.post_stock_movement(i.id, CASE WHEN g < 3 THEN $2::uuid ELSE $3::uuid END, NULL, 'receipt', 1, 100, 'test', NULL)
+        `SELECT app.post_stock_movement_once(NULL, i.id, CASE WHEN g < 3 THEN $2::uuid ELSE $3::uuid END, NULL, 'receipt', 1, 100, 'test', NULL)
            FROM items i, generate_series(1, 3) g
           WHERE i.company_id = $1 AND i.code LIKE 'PERF-%'
           ORDER BY i.code, g`,

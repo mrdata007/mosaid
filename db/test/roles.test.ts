@@ -19,7 +19,7 @@ beforeAll(async () => {
   cat = await seedCatalog(t, A.companyId);
   prod = await seedProduction(t, A.companyId);
   await t.asUser(ctx(A, 'owner'), (q) =>
-    q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 10, 120000, 'test', NULL)`, [cat.wood, cat.warehouse]),
+    q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 10, 120000, 'test', NULL)`, [cat.wood, cat.warehouse]),
   );
 });
 

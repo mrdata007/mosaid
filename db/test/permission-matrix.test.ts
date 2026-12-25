@@ -60,7 +60,7 @@ export const MATRIX: readonly Probe[] = [
     code: 'stock.post',
     deny: 'forbidden_role',
     kind: 'call',
-    run: (q, f) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 1, 100, 'probe', NULL)`, [f.cat.wood, f.cat.warehouse]),
+    run: (q, f) => q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 1, 100, 'probe', NULL)`, [f.cat.wood, f.cat.warehouse]),
   },
   { code: 'stock_value.view', deny: 'zero_rows', kind: 'rows', run: (q) => q('SELECT item_id FROM item_costs') },
   {
@@ -446,7 +446,7 @@ beforeAll(async () => {
   const [book] = await t.asUser(owner, (q) => q<{ id: string }>('SELECT app.instrument_book_create($1::jsonb) AS id', [
     JSON.stringify({ client_event_id: crypto.randomUUID(), bank_account_id: account, kind: 'cheque', first_number: '0000001', last_number: '0000001' }),
   ]));
-  await t.asUser(owner, (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 10, 120000, 'test', NULL)`, [cat.wood, cat.warehouse]));
+  await t.asUser(owner, (q) => q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 10, 120000, 'test', NULL)`, [cat.wood, cat.warehouse]));
   const project = (await t.asUser(owner, (q) => q<{ id: string }>(`SELECT app.create_project('Cuisine', 'test/c.jpg')::text AS id`)))[0]!.id;
   const run = (await t.asUser(owner, (q) => q<{ id: string }>('SELECT app.create_production_run($1, 1)::text AS id', [prod.product])))[0]!.id;
   const usage = (

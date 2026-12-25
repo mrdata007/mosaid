@@ -157,7 +157,7 @@ describe('W3-A1 invoice PDF', () => {
 
   it('GA-09: the invoice made from a delivery keeps the 6 % discount and 15,79 DH before VAT', async () => {
     const owner = L.as('owner');
-    await t.asUser(owner, (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'opening', 50, 100000, 'test', NULL)`, [L.chair, L.cat.warehouse]));
+    await t.asUser(owner, (q) => q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'opening', 50, 100000, 'test', NULL)`, [L.chair, L.cat.warehouse]));
     const order = (await t.asUser(owner, (q) =>
       q<{ v: string }>('SELECT app.create_sales_order($1, $2::jsonb)::text AS v', [
         L.p.customer,

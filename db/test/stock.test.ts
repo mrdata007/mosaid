@@ -39,7 +39,7 @@ async function post(
 ): Promise<string> {
   const rows = await t.asUser(c, (q) =>
     q<{ id: string }>(
-      `SELECT app.post_stock_movement($1, $2, $3, $4::app.movement_type, $5::numeric, $6::bigint, 'test', NULL)::text AS id`,
+      `SELECT app.post_stock_movement_once(NULL, $1, $2, $3, $4::app.movement_type, $5::numeric, $6::bigint, 'test', NULL)::text AS id`,
       [item, location, batch, type, qty, value],
     ),
   );
@@ -329,7 +329,7 @@ describe('stock ledger and CMUP', () => {
     )[0]!.id;
     await expect(
       t.asUser(office(), (q) =>
-        q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 1, 100, 'test', NULL, $3)`, [cA.wood, cA.warehouse, bProject]),
+        q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 1, 100, 'test', NULL, $3)`, [cA.wood, cA.warehouse, bProject]),
       ),
     ).rejects.toThrow('invalid_movement');
   });

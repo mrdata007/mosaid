@@ -65,7 +65,7 @@ beforeAll(async () => {
   });
   varnish = ids.item;
   lot1 = ids.b;
-  await t.asUser(C.as('owner'), (q) => q(`SELECT app.post_stock_movement($1, $2, $3, 'receipt', 5, 5000, 'test', NULL)`, [varnish, C.cat.vehicle, lot1]));
+  await t.asUser(C.as('owner'), (q) => q(`SELECT app.post_stock_movement_once(NULL, $1, $2, $3, 'receipt', 5, 5000, 'test', NULL)`, [varnish, C.cat.vehicle, lot1]));
 });
 afterAll(async () => {
   await app.close();

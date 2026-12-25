@@ -31,7 +31,7 @@ describe('company-scoped intelligence projections', () => {
       ['2026-03-04', 54321],
     ] as const) {
       await t.asUser(a.as('owner'), (q) =>
-        q("SELECT app.post_stock_movement($1,$2,NULL,'receipt',10,$3,'test',NULL,NULL,$4::timestamptz,0)", [
+        q("SELECT app.post_stock_movement_once(NULL, $1,$2,NULL,'receipt',10,$3,'test',NULL,NULL,$4::timestamptz,0)", [
           item,
           a.cat.warehouse,
           cents,
