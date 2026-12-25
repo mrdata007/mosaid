@@ -207,7 +207,7 @@ function TransferRowOf({ id }: { id: string }) {
     <tr>
       <td>{t.lineCount && t.lineCount > 1 ? i18n.t('transfers.multiItems', { ns: 'inventaire', count: t.lineCount }) : t.itemName}</td>
       <td className="o-cw-num" dir="ltr">
-        {t.qtyBase !== null ? `${formatQty(t.qtyBase)} ${unitLabel(t.unitCode ?? '')}`.trim() : ''}
+        {t.qtyBase !== null ? `${formatQty(t.qtyBase)} ${unitLabel(t.unitCode ?? '', t.qtyBase)}`.trim() : ''}
       </td>
       <td>{i18n.t('request.transfer.routeValue', { ns: 'chantiers', from: locationLabel(t.fromLocationName), to: locationLabel(t.toLocationName) })}</td>
       <td>
@@ -277,7 +277,7 @@ function RequestLines({ rec }: { rec: SiteRequest }) {
                   {l.text}
                 </td>
                 <td className="o-cw-num" dir="ltr">
-                  {formatQty(l.qty)} {unitLabel(l.unitCode ?? '')}
+                  {formatQty(l.qty)} {unitLabel(l.unitCode ?? '', l.qty)}
                 </td>
                 <td>{photoUrl(l.photoPath) && <img className="o-cw-thumb" src={photoUrl(l.photoPath)!} alt={label(ck('request.line.photo'))} />}</td>
               </tr>
@@ -321,7 +321,7 @@ export function transferItemChange(l: TransferLineDraft, itemId: string | null, 
 }
 
 /** What the site asked, as it asked it ("20 sac"), shown beside each transfer line. */
-const askedText = (l: SiteRequest['lines'][number]) => `${formatQty(l.qty)} ${unitLabel(l.unitCode ?? '')}`.trim();
+const askedText = (l: SiteRequest['lines'][number]) => `${formatQty(l.qty)} ${unitLabel(l.unitCode ?? '', l.qty)}`.trim();
 
 function useItems() {
   const q = useOp(itemsList, {});

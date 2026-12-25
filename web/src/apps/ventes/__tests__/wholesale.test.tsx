@@ -294,7 +294,7 @@ describe('packaging (pure)', () => {
     ],
   };
   it('the unit picker offers the base unit and the packagings marked for the use (I-99 / I-101)', () => {
-    expect(unitOptionsFor(pack, 'sale').map((o) => o.label)).toEqual(['Unité', 'Carton de 10 (10 Unité)']);
+    expect(unitOptionsFor(pack, 'sale').map((o) => o.label)).toEqual(['Unité', 'Carton de 10 (10 Unités)']);
     expect(unitOptionsFor(pack, 'purchase').map((o) => o.value)).toEqual(['u1', 'u3']);
     // the line's own unit stays offered
     expect(unitOptionsFor(pack, 'sale', 'u3').map((o) => o.value)).toEqual(['u1', 'u2', 'u3']);
@@ -635,7 +635,7 @@ describe('screens', () => {
     const { user } = renderAt(`/a/ventes/produits/${TABLE.id}`, ADMIN);
     await user.click(await screen.findByRole('tab', { name: 'Vente' }));
     expect((await screen.findAllByText('Carton de 10')).length).toBeGreaterThan(0);
-    expect(screen.getByText(`10 ${DEMO_UNITS[0]!.code}`)).toBeInTheDocument();
+    expect(screen.getByText(`10 ${DEMO_UNITS[0]!.code}s`)).toBeInTheDocument();
     expect(screen.getByText(TABLE_CARTON_CODE)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: '→ Codes-barres' })).toBeInTheDocument();
   });

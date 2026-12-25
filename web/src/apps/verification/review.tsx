@@ -143,11 +143,14 @@ function ApproveDialog({ busy, kind, name, amount, onConfirm, onClose }: { busy:
   );
 }
 
+/** A phone, address or reference typed by a person keeps its own order inside an Arabic page. */
+const own = (v: ReactNode) => (typeof v === 'string' || typeof v === 'number' ? <bdi>{v}</bdi> : v);
+
 function Field({ label, children, changed }: { label: string; children: ReactNode; changed?: boolean }) {
   return (
     <div className="o-field" data-readonly="" data-changed={changed || undefined}>
       <span className="o-field__label">{label}</span>
-      <div className="o-field__value">{children}</div>
+      <div className="o-field__value">{own(children)}</div>
     </div>
   );
 }
@@ -160,12 +163,12 @@ function Compared({ label, now, asked, render }: { label: string; now: string | 
   const askedLabel = `${t('review.askedLabel')} `;
   return (
     <Field label={label} changed={changed}>
-      <span>{show(now)}</span>
+      <bdi>{show(now)}</bdi>
       {changed && (
         <div className="o-field__hint o-verif__asked">
           <Shape s="warn" />
           {askedLabel}
-          <span>{show(asked)}</span>
+          <bdi>{show(asked)}</bdi>
         </div>
       )}
     </Field>

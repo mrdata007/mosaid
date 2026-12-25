@@ -38,7 +38,7 @@
   },
   "kanban": {
     "progress": "التقدّم {{value}}",
-    "requests_one": "طلب واحد ({{count}})",
+    "requests_one": "طلب واحد",
     "requests_other": "{{count}} طلبات"
   },
   "directory": {
@@ -46,7 +46,7 @@
     "filters": "مرشّحات الأوراش",
     "byCity": "حسب المدينة",
     "requestsFilters": "مرشّحات الطلبات",
-    "members_one": "عضو واحد ({{count}})",
+    "members_one": "عضو واحد",
     "members_other": "{{count}} أعضاء"
   },
   "projectStatus": {
@@ -151,8 +151,8 @@
     "closed": "مشروع هذا الورش مغلق أو ملغى: قراءة فقط."
   },
   "bilan": {
-    "assignable": "التكاليف اللي يمكن توزيعها",
-    "noCosts": "ما كاين حتى تكلفة للتوزيع.",
+    "assignable": "التكاليف القابلة للتوزيع",
+    "noCosts": "لا توجد أي تكلفة للتوزيع.",
     "assign": "عيّن حصّة",
     "assignTo": "عيّن حصّة لـ",
     "sources": {
@@ -165,7 +165,7 @@
     "lot": "الحصّة",
     "actual": "التكلفة الفعلية",
     "unassigned": "بلا حصّة محدّدة",
-    "total": "التكلفة الإجمالية ديال الورش"
+    "total": "التكلفة الإجمالية للورش"
   },
   "defaultLots": {
     "terrassement": "الحفر والردم",
@@ -219,7 +219,7 @@
     "qtyInvalid": "يجب إدخال كمية أكبر من 0.",
     "inStore": "في الورش: {{qty}} {{unit}}",
     "pinHelp": "سيُطلب رمز PIN الخاص بك.",
-    "pinHelpCount": "يُطلب رمز PIN الخاص بك إذا تجاوز الفرق 5000 درهم.",
+    "pinHelpCount": "يُطلب رمز PIN الخاص بك إذا تجاوز الفرق ⁦5 000 DH⁩.",
     "countSame": "نفس الكمية: لا يوجد شيء للتصحيح.",
     "noStoreTitle": "لا يوجد مخزن للورش",
     "noStoreHelp": "ليس لهذا الورش مخزون بعد.",
@@ -291,7 +291,7 @@
       "remove": "إزالة"
     },
     "actions": {
-      "order": "طلب شراء",
+      "order": "طلب الشراء",
       "transfer": "تحويل",
       "refuse": "رفض"
     },
@@ -306,7 +306,7 @@
   },
   "order": {
     "title": "الطلب من المورّد",
-    "submit": "إنشاء طلب عرض الثمن",
+    "submit": "إنشاء طلب عرض الأثمان",
     "supplier": "المورّد",
     "expected": "التسليم المرتقب",
     "asked": "المطلوب",

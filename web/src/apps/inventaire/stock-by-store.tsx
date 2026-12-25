@@ -172,5 +172,5 @@ export function deliveryStoreHintText(
 
 /** Formats a store option hint showing quantity held for a single-item check. */
 export function storeQtySummary(rows: readonly Pick<StockByLocationRow, 'locationName' | 'qtyBase'>[], unitCode: string): string {
-  return rows.map((r) => `${locationLabel(r.locationName)}: ${qtyInput(r.qtyBase)} ${unitLabel(unitCode)}`).join(' · ');
+  return rows.map((r) => `${locationLabel(r.locationName)}: ${qtyInput(r.qtyBase)} ${unitLabel(unitCode, r.qtyBase)}`).join(' · ');
 }

@@ -2,6 +2,7 @@
 // the live preview of quantities with the contract's evaluator (the same code the API runs on save), chunked saves
 // under the 64 KB request limit. Never an amount: money is read from the server only.
 import { applyPatch, parseDec, quantitiesOf, roundDiv, SCALE, type CalcEstimate, type CalcLinePatch, type CalcPatch, type FormulaDoc } from '@erp/contract';
+import { pluralUnit } from '../../i18n/seed-label';
 import { dateText, normalizeNumberText } from '../../views/form/parse';
 
 export type CalcLine = CalcEstimate['lines'][number];
@@ -222,10 +223,7 @@ export function unitText(unit: string | null | undefined, lang: 'fr' | 'ar', qty
   const u = (unit ?? '').trim();
   if (u === '') return u;
   if (lang === 'ar') return UNITS_AR[u.toLowerCase().replace(/\.$/, '').replace(/\s+/g, '')] ?? u;
-  const n = qty === undefined || qty === null ? NaN : Number(qty);
-  if (!(Math.abs(n) >= 2)) return u;
-  const plural = UNITS_FR_PLURAL[u.toLowerCase()];
-  return plural === undefined ? u : u[0] === u[0]!.toUpperCase() && u[0] !== u[0]!.toLowerCase() ? plural[0]!.toUpperCase() + plural.slice(1) : plural;
+  return pluralUnit(u, qty, UNITS_FR_PLURAL);
 }
 
 /** An ISO day or timestamp from the server -> "16/12/2026" (never the raw ISO on screen); anything else unchanged. */

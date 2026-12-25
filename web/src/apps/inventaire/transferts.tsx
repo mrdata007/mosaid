@@ -526,7 +526,7 @@ export async function saveBatchTransfer(client: ApiClient, d: BatchTransferDraft
     const info: KeepInfo = {
       kind: 'transfer',
       title: filled[0]!.item!.label,
-      amount: filled.length > 1 ? `+ ${filled.length - 1}` : [qtyInput(String(resolved[0]!.qtyBase)), unitLabel(filled[0]!.unitCode)].filter(Boolean).join(' '),
+      amount: filled.length > 1 ? `+ ${filled.length - 1}` : [qtyInput(String(resolved[0]!.qtyBase)), unitLabel(filled[0]!.unitCode, resolved[0]!.qtyBase)].filter(Boolean).join(' '),
       path: '/a/inventaire/interne',
     };
     const sent =
@@ -587,7 +587,7 @@ export function transferScan(lines: TransferLineDraft[], hit: ScanHit, qty: numb
   const r = scanIntoBaseLines(lines, hit, qty, () => newTransferLine(null), (l) => ({ ...l, batch: null }));
   // review S2-3: a lot chosen on the line is dropped by the new quantity: the sentence says to choose it again
   const dropped = lines.some((l) => l.key === r.line.key && l.batch !== null);
-  const words = { ns: 'inventaire' as const, item: iso(hit.itemName), amount: iso(`${qtyText(r.total)} ${unitLabel(hit.baseUnitCode)}`) };
+  const words = { ns: 'inventaire' as const, item: iso(hit.itemName), amount: iso(`${qtyText(r.total)} ${unitLabel(hit.baseUnitCode, r.total)}`) };
   return { lines: r.lines, text: i18n.t(dropped ? 'scan.transferLotReset' : 'scan.linesAdded', words) };
 }
 

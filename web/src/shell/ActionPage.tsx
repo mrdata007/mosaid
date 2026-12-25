@@ -1,3 +1,4 @@
+import '../i18n/ns/views';
 // /a/:app/:action and /a/:app/:action/:recordId — the action container (plan W6): breadcrumbs from the
 // navigation, the view state from the query string, the view renderer of the action's current view.
 import { createContext, lazy, Suspense, use, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
@@ -131,6 +132,8 @@ function ActionProvider({ app, actionId, action, sub, children }: { app: AppDef;
 const CaptureDisabled = lazy(() => import('../apps/capture/disabled').then((m) => ({ default: m.CaptureDisabled })));
 // Excel / CSV import screens (?import=..., views/import/route.ts): their own chunk, loaded on first use
 const ImportRoute = lazy(loadImportRoute);
+/** A screen that needs a right this person does not hold, or a feature that is off. */
+const NoAccess = lazy(() => import('./NoAccess'));
 
 function ActionBody() {
   const { t } = useTranslation('shell');
@@ -230,7 +233,7 @@ export function ActionPage({ sub = null }: { sub?: 'preview' | null }) {
     }
   }
   // B6: an existing screen the person may not open says so (no silent trip home); home stays the way out
-  if (!grantsApp(granted, found.app) || !grantsAction(granted, found.action)) return <NoAccess />;
+  if (!grantsApp(granted, found.app) || !grantsAction(granted, found.action)) return <Suspense fallback={<Loading rows={3} />}><NoAccess app={found.app} action={found.action} /></Suspense>;
   return (
     <ErrorBoundary key={`${found.app.id}/${params.action}`} fallback={(reset, e) => <ErrorState error={e instanceof ApiFailure ? e : null} onRetry={reset} />}>
       {FIELD_SCREENS.has(`${found.app.id}/${params.action}`) && !params.recordId && <PhoneNote id={found.app.id === 'fabrication' ? 'fabrication' : `${found.app.id}.${params.action}`} className="mo-phone-hint--inline" />}
@@ -238,18 +241,5 @@ export function ActionPage({ sub = null }: { sub?: 'preview' | null }) {
         <WithScreens app={found.app} actionId={params.action ?? ''} action={found.action} sub={sub} />
       </Suspense>
     </ErrorBoundary>
-  );
-}
-
-/** A screen that needs a right this person does not hold: a plain sentence and the way home. */
-function NoAccess() {
-  const { t } = useTranslation('shell');
-  return (
-    <div className="o-content" data-no-access="">
-      <Empty title={t('noAccess.title')} help={t('noAccess.help')} />
-      <p className="o-state">
-        <Link to="/">{t('backHome')}</Link>
-      </p>
-    </div>
   );
 }

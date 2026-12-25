@@ -209,7 +209,7 @@ test.describe('Fournisseurs: factures sans pièce, fournisseurs (C-18, C-20, C-2
   test("the owner's own approval is flagged on the bill", async ({ page }) => {
     await mockApi(page, { permissions: ACCOUNTANT });
     await page.goto(`/a/comptabilite/factures-fournisseurs/${FORM_BILLS.selfApproved}`);
-    await expect(page.getByText('Auto-approuvé · sans pièce scannée (Samir Démo).')).toBeVisible();
+    await expect(page.getByText('Auto-approuvée · sans pièce scannée (Samir Démo).')).toBeVisible();
   });
 
   test('Fournisseurs kanban and a supplier form', async ({ page }) => {

@@ -52,12 +52,12 @@ const PAYMENT = { recorded: ['Enregistré', 'مسجّل'], deposited: ['Déposé
 /** Money paid out: "Payé", never "Encaissé" (received). */
 const PAID_OUT = { ...PAYMENT, cleared: ['Payé', 'مؤدى'] };
 const METHOD = { cash: ['Espèces', 'نقداً'], cheque: ['Chèque', 'شيك'], transfer: ['Virement', 'تحويل بنكي'], lcn: ['LCN', 'كمبيالة'] };
-const INVOICE = { draft: ['Brouillon', 'مسودة'], posted: ['Comptabilisé', 'مصادق عليه'], cancelled: ['Annulé', 'ملغى'] };
-const BILL = { proposed: ['Brouillon', 'مسودة'], needs_check: ['À compléter', 'يحتاج استكمالاً'], confirmed: ['Comptabilisé', 'مصادق عليه'], rejected: ['Refusé', 'مرفوض'], cancelled: ['Annulé', 'ملغى'] };
+const INVOICE = { draft: ['Brouillon', 'مسودة'], posted: ['Comptabilisé', 'مقيّدة محاسبياً'], cancelled: ['Annulé', 'ملغى'] };
+const BILL = { proposed: ['Brouillon', 'مسودة'], needs_check: ['À compléter', 'يحتاج استكمالاً'], confirmed: ['Comptabilisé', 'مقيّدة محاسبياً'], rejected: ['Refusé', 'مرفوض'], cancelled: ['Annulé', 'ملغى'] };
 const QUOTE = { draft: ['Devis', 'عرض أثمان'], sent: ['Devis envoyé', 'عرض أثمان مرسل'], accepted: ['Bon de commande', 'طلبية'], refused: ['Refusé', 'مرفوض'], expired: ['Expiré', 'منتهي الصلاحية'], cancelled: ['Annulé', 'ملغى'] };
 const ORDER = { open: ['Bon de commande', 'طلبية'], closed: ['Clôturée', 'مغلقة'], cancelled: ['Annulé', 'ملغى'] };
-const PURCHASE = { draft: ['Demande de prix', 'طلب أثمان'], sent: ['Bon de commande', 'أمر بالشراء'], closed: ['Verrouillé', 'مقفل'], cancelled: ['Annulé', 'ملغى'] };
-const RECEIPT = { draft: ['Brouillon', 'مسودة'], posted: ['Validé', 'مكتمل'], cancelled: ['Annulé', 'ملغى'] };
+const PURCHASE = { draft: ['Demande de prix', 'طلب أثمان'], sent: ['Bon de commande', 'سند الطلب'], closed: ['Verrouillé', 'مقفل'], cancelled: ['Annulé', 'ملغى'] };
+const RECEIPT = { draft: ['Brouillon', 'مسودة'], posted: ['Validé', 'مصادق عليه'], cancelled: ['Annulé', 'ملغى'] };
 const PROJECT = { draft: ['Brouillon', 'مسودة'], accepted: ['Accepté', 'مقبول'], closed: ['Clôturé', 'مغلق'], cancelled: ['Annulé', 'ملغى'] };
 
 const SCREENS: [name: string, path: string, op: OpDef, words: Record<string, string[]>][] = [
@@ -130,7 +130,7 @@ describe('F13: a group row says words, never the server code', () => {
 describe('F13: the columns of a grouped kanban say the same words', () => {
   const columns = (selector: string) => Array.from(document.querySelectorAll(selector)).map((b) => b.textContent);
 
-  it.each([['fr', ['Brouillon', 'Validé']], ['ar', ['مسودة', 'مكتمل']]] as const)('%s: deliveries by status', async (lng, words) => {
+  it.each([['fr', ['Brouillon', 'Validé']], ['ar', ['مسودة', 'مصادق عليه']]] as const)('%s: deliveries by status', async (lng, words) => {
     await setLanguage(lng, document, '');
     open('/a/inventaire/livraisons?view=kanban&g=status', [fixture(deliveriesList, codes(['draft', 'posted']) as never)]);
     await waitFor(() => expect(columns('.o-kanban__column-title')).toEqual(words));

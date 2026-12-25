@@ -59,7 +59,7 @@ export const ENTREPOTS_LIST = defineLocalList({
   actionMenu: [],
   createStub: false,
   createNeeds: EDIT,
-  newPath: '/a/inventaire/config-emplacements/new',
+  newPath: '/a/inventaire/entrepots/new',
   minRows: 4,
 });
 

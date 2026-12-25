@@ -53,7 +53,7 @@ function Summary({ d }: { d: Draft }) {
         <ul className="o-proposal__lines">
           {d.transfer.lines.map((l, i) => (
             <li key={`${l.itemId}-${i}`}>
-              {t('proposals.transfer.line', { item: l.itemName ?? '—', qty: proposalQuantity(l.qtyBase, i18n.dir() === 'rtl'), unit: unitLabel(l.unitCode ?? '') })}
+              {t('proposals.transfer.line', { item: l.itemName ?? '—', qty: proposalQuantity(l.qtyBase, i18n.dir() === 'rtl'), unit: unitLabel(l.unitCode ?? '', l.qtyBase) })}
               {l.batchNumber ? ` (${t('proposals.transfer.batch', { batch: l.batchNumber })})` : ''}
             </li>
           ))}

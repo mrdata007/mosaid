@@ -219,7 +219,7 @@ function RecentMovements() {
                 </small>
               </div>
               <span className="o-stock-recent__location"><bdi>{locationLabel(move.locationName)}</bdi></span>
-              <span className="o-stock-recent__qty"><bdi dir="ltr">{formatQty(move.qtyBase)} {unitLabel(move.unitCode)}</bdi></span>
+              <span className="o-stock-recent__qty"><bdi dir="ltr">{formatQty(move.qtyBase)} {unitLabel(move.unitCode, move.qtyBase)}</bdi></span>
             </li>
           ))}
         </ul>

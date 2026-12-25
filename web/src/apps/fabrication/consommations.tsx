@@ -57,7 +57,7 @@ export function confirmInput(u: Pick<Usage, 'id' | 'proposedQtyBase'>, typed: st
 function StoreQuantity({ usage }: { usage: Usage }) {
   const stock = useOp(stockByLocation, { itemIds: [usage.itemId] });
   const row = stock.data?.find(r => r.itemId === usage.itemId && r.locationId === usage.locationId);
-  return <p>{row ? tf('storeStock', { location: locationLabel(row.locationName), qty: qtyInput(row.qtyBase), unit: unitLabel(usage.unitCode) }) : tf('verifyAvailable')}</p>;
+  return <p>{row ? tf('storeStock', { location: locationLabel(row.locationName), qty: qtyInput(row.qtyBase), unit: unitLabel(usage.unitCode, row.qtyBase) }) : tf('verifyAvailable')}</p>;
 }
 
 function ConfirmDialog({ usage, item, unit, tracksLots, onClose }: { usage: Usage; item: string; unit: string; tracksLots: boolean; onClose: () => void }) {

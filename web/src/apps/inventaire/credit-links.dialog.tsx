@@ -76,7 +76,7 @@ export function CreditReturnLinksDialog({ rec, onClose }: { rec: { id: string };
       {lines.map((l) => (
         <div key={l.lineId} className="o-field">
           <label className="o-field__label" htmlFor={`${fid}-${l.lineId}`}>
-            {i18n.t('bills.supplierReturnLinks.line', { ns: 'compta', item: l.itemName, qty: l.returnQtyBase ? qtyInput(l.returnQtyBase) : '', unit: unitLabel(l.unitCode) })}
+            {i18n.t('bills.supplierReturnLinks.line', { ns: 'compta', item: l.itemName, qty: l.returnQtyBase ? qtyInput(l.returnQtyBase) : '', unit: unitLabel(l.unitCode, l.returnQtyBase) })}
           </label>
           <div className="o-field__value">
             <select

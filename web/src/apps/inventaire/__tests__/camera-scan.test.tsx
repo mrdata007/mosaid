@@ -121,7 +121,7 @@ describe('camera scan on a count sheet', () => {
     reader.codes.push(CARTON_CODE);
     await waitFor(() => expect(saves(r)).toHaveLength(2));
     expect(saves(r)[1]).toMatchObject({ countedQtyBase: 13 });
-    await said(r.sheet, 'Carreau 60x60 gris · compté : 13 Unité');
+    await said(r.sheet, 'Carreau 60x60 gris · compté : 13 Unités');
     await new Promise((ok) => setTimeout(ok, 400));
     expect(saves(r)).toHaveLength(2);
     // closed: the count shows on its line, and the camera is stopped
@@ -277,9 +277,9 @@ describe('camera scan on a transfer and on a delivery being picked', () => {
     const sheet = await screen.findByRole('dialog', { name: 'Scanner le transfert' });
     await within(sheet).findByText('Visez le code-barres avec la caméra.');
     reader.codes.push(CARTON_CODE);
-    await said(sheet, 'Carreau 60x60 gris · nouveau total : 12 Unité');
+    await said(sheet, 'Carreau 60x60 gris · nouveau total : 12 Unités');
     reader.codes.push(PIECE_CODE);
-    await said(sheet, 'Carreau 60x60 gris · nouveau total : 13 Unité');
+    await said(sheet, 'Carreau 60x60 gris · nouveau total : 13 Unités');
     await r.user.click(within(sheet).getByRole('button', { name: 'Terminé' }));
     expect(screen.getByRole('textbox', { name: 'Quantité 1' })).toHaveValue('13');
     expect(screen.queryByRole('textbox', { name: 'Quantité 2' })).toBeNull();
@@ -290,9 +290,9 @@ describe('camera scan on a transfer and on a delivery being picked', () => {
     const hit = { code: PIECE_CODE, itemId: invItemId(1), itemCode: 'IT-0101', itemName: 'Carreau 60x60 gris', unitId: 'u1', unitCode: 'Unité', factor: 1, baseUnitId: 'u1', baseUnitCode: 'Unité', factors: { u1: 1 } };
     const out = transferScan([line], hit, 1);
     expect(out.lines[0]).toMatchObject({ qty: '3', batch: null });
-    expect(bidiParts(out.text).map((p) => p.text).join('')).toBe('Carreau 60x60 gris · nouveau total : 3 Unité · rechoisissez le lot sur la ligne');
+    expect(bidiParts(out.text).map((p) => p.text).join('')).toBe('Carreau 60x60 gris · nouveau total : 3 Unités · rechoisissez le lot sur la ligne');
     const plain = transferScan([{ ...line, batch: null }], hit, 1);
-    expect(bidiParts(plain.text).map((p) => p.text).join('')).toBe('Carreau 60x60 gris · nouveau total : 3 Unité');
+    expect(bidiParts(plain.text).map((p) => p.text).join('')).toBe('Carreau 60x60 gris · nouveau total : 3 Unités');
   });
 
   it('a draft delivery: each scan ticks its line on this phone, "trop" over the line, an item not on the note is said', async () => {
@@ -326,7 +326,7 @@ describe('camera scan on a receipt and on the stock list', () => {
     reader.codes.push(PIECE_CODE);
     await said(sheet, 'Carreau 60x60 gris · nouveau total : 1 Unité');
     reader.codes.push(CARTON_CODE);
-    await said(sheet, 'Carreau 60x60 gris · nouveau total : 13 Unité');
+    await said(sheet, 'Carreau 60x60 gris · nouveau total : 13 Unités');
     await r.user.click(within(sheet).getByRole('button', { name: 'Terminé' }));
     expect(screen.getByRole('textbox', { name: 'Quantité 1' })).toHaveValue('13');
     expect(screen.queryByRole('textbox', { name: 'Quantité 2' })).toBeNull();

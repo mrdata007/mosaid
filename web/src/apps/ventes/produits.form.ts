@@ -311,7 +311,7 @@ const fields = {
   category: { id: 'category', labelKey: f('category'), widget: 'char', get: (d) => d.category, set: (d, v) => ({ ...d, category: String(v) }) } satisfies F,
   code: { id: 'code', labelKey: f('code'), widget: 'char', get: (d) => d.code, set: (d, v) => ({ ...d, code: String(v) }) } satisfies F,
   // BTP-006: "En stock" leaves out the scrap place (Rebut): scrapped goods are not sellable
-  onHand: { id: 'onHand', labelKey: f('onHand'), widget: 'char', get: (_d, r) => { const q = r ? (r.usableQtyBase ?? r.qtyBase) : null; return r && q != null ? `${formatQty(q)} ${unitLabel(r.unitCode)}` : ''; } } satisfies F,
+  onHand: { id: 'onHand', labelKey: f('onHand'), widget: 'char', get: (_d, r) => { const q = r ? (r.usableQtyBase ?? r.qtyBase) : null; return r && q != null ? `${formatQty(q)} ${unitLabel(r.unitCode, q)}` : ''; } } satisfies F,
   minQty: { id: 'minQty', labelKey: f('minQty'), widget: 'char', get: (d) => d.minQty, set: (d, v) => ({ ...d, minQty: String(v) }) } satisfies F,
   tracksBatches: { id: 'tracksBatches', labelKey: f('tracksBatches'), widget: 'boolean', readOnly: batchFixed, hintAlways: true, useHint: (_d, r) => useBatchHint(r), get: (d) => d.tracksBatches, set: (d, v) => ({ ...d, tracksBatches: v === true }) } satisfies F,
 };

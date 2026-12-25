@@ -67,7 +67,7 @@ describe('Mosaid Finance access', () => {
   it('offers a single link from Accueil without reading financial detail', async () => {
     const { inputs } = renderAt('/a/accueil/accueil', OWNER, [access(true)], {}, companyServer({ isOwner: true }));
     await tileIds();
-    await waitFor(() => expect(document.querySelector('.o-accueil a[href="/a/finance/resume"]')).toHaveAccessibleName('Mosaid Finance, Beta'));
+    await waitFor(() => expect(document.querySelector('.o-accueil a[href="/a/finance/resume"]')).toHaveAccessibleName('Mosaid Finance, Bêta'));
     expect(document.querySelector('[data-next-receipts]')).toBeInTheDocument();
     expect(inputs(moneyWeekly.name)).toEqual([]);
     expect(inputs(moneyFinanceWeekly.name)).toEqual([]);
@@ -671,7 +671,7 @@ describe('G5 home: amounts never cut, the late figure once, next receipts', () =
       expect(money(fit.textContent)).toBe('23 663 512,40 DH');
       expect(fit.textContent).toMatch(/^[0-9  ,DH]+$/);
       expect(fit.getAttribute('dir')).toBe('ltr');
-      expect(money(fit.getAttribute('title'))).toBe('23 663 512,40 DH');
+      expect(money(fit.getAttribute('title'))).toBe('\u206623 663 512,40 DH\u2069');
       expect(fit.style.getPropertyValue('--o-fit-chars')).toBe('16');
       expect(fit.querySelectorAll('wbr')).toHaveLength(2);
       const card = (await screen.findByText('مال منتظر', {}, { timeout: 10_000 })).closest('li') as HTMLElement;

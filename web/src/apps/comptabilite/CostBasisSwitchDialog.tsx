@@ -319,7 +319,7 @@ function ReportBody({
                       {t(BASIS_KIND_KEY[it.basisStatus])}
                     </span>
                   </td>
-                  <td className="o-cbs-num" dir="ltr">{qtyUnit(it.qtyOnHand, unitLabel(it.unitCode))}</td>
+                  <td className="o-cbs-num" dir="ltr">{qtyUnit(it.qtyOnHand, unitLabel(it.unitCode, it.qtyOnHand))}</td>
                   <td className="o-cbs-num">
                     <Money centimes={it.valueBeforeCentimes} />
                   </td>
@@ -352,7 +352,7 @@ function ReportBody({
                 {uncoveredItems.map((it) => (
                   <tr key={it.itemId}>
                     <td>{itemDisplay(it.itemCode, it.itemName)}</td>
-                    <td className="o-cbs-num" dir="ltr">{qtyUnit(it.uncoveredQty, unitLabel(it.unitCode))}</td>
+                    <td className="o-cbs-num" dir="ltr">{qtyUnit(it.uncoveredQty, unitLabel(it.unitCode, it.uncoveredQty))}</td>
                     <td className="o-cbs-num">
                       <Money centimes={it.uncoveredValueCentimes} />
                     </td>

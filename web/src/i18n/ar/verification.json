@@ -157,7 +157,7 @@
     "unitPrice": "الثمن الوحدوي",
     "vatRate": "TVA",
     "lineTotal": "المجموع",
-    "creditReason": "سبب إشعار الدائن",
+    "creditReason": "سبب الإشعار الدائن",
     "discountReason": "خصم خارج الفاتورة",
     "returnReason": "إرجاع",
     "unitPriceTtc": "سعر الوحدة شامل الضريبة",

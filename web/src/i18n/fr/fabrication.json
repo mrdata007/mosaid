@@ -13,7 +13,7 @@
     "operations": "Opérations",
     "ordres": "Ordres de fabrication",
     "deconstruction": "Ordres de démontage",
-    "rebut": "Rebut",
+    "rebut": "Mise au rebut",
     "consommations": "Consommations à valider",
     "atelier": "Atelier en direct",
     "produits-menu": "Produits",
@@ -33,7 +33,7 @@
     "underMinute": "< 1 min"
   },
   "scrap": {
-    "title": "Ordres de mise au rebut"
+    "title": "Mise au rebut"
   },
   "runs": {
     "printTitle": "Ordre de fabrication",

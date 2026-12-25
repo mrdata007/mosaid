@@ -28,6 +28,7 @@ import { ApiFailure, failureFromAnswer } from '../../api/errors';
 import { useApiClient, useOp } from '../../api/query';
 import { apiBase } from '../../api/transport';
 import { Money } from '../../i18n/Money';
+import { formatDateValue } from '../../views/list/widgets';
 import { DateInput } from '../../views/form/DateInput';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../shell/context';
@@ -611,7 +612,7 @@ function RemittanceDialog({ year, onClose }: { year: number; onClose: () => void
 }
 
 function PaymentsCard({ year }: { year: number }) {
-  const { t, i18n } = useTranslation('paie');
+  const { t } = useTranslation('paie');
   const granted = usePermissions();
   const client = useApiClient();
   const eventFor = useEventFor();
@@ -620,7 +621,6 @@ function PaymentsCard({ year }: { year: number }) {
   const q = useOp(payrollIrRemittances, { year });
   const [adding, setAdding] = useState(false);
   const canEdit = granted.has('payroll.declare');
-  const day = (iso: string) => new Intl.DateTimeFormat(i18n.language === 'ar' ? 'ar-MA' : 'fr-MA', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(`${iso}T00:00:00Z`));
   let body: ReactNode;
   if (q.isPending) body = <Loading rows={3} />;
   else if (q.isError) body = <ErrorState error={q.error} message={t(`dts.errors.${dtsRefusalOf(q.error)}`)} onRetry={() => void q.refetch()} />;
@@ -645,7 +645,7 @@ function PaymentsCard({ year }: { year: number }) {
                 {rows.map((r) => (
                   <div key={r.id} className="o-pa-dts-payment" data-status={r.status}>
                     <span className="o-pa-dts-inline">
-                      <span>{t('dts.payments.line', { date: day(r.paidOn), means: t(`dts.payments.meansOf.${r.means}`) })}</span>
+                      <span>{t('dts.payments.line', { date: formatDateValue(r.paidOn), means: t(`dts.payments.meansOf.${r.means}`) })}</span>
                       {r.reference && <span dir="ltr">{r.reference}</span>}
                     </span>
                     <Money centimes={r.totalCentimes} wrapCurrency />

@@ -68,9 +68,9 @@ describe('form: read and states', () => {
     // (each line of the block sits in its own <bdi>, so a Latin address reads in order in an Arabic page)
     const block = (await screen.findByText('12, rue des Artisans, Quartier Industriel')).closest('.o-field__hint')!;
     expect(block.textContent).toMatch(/^12, rue des Artisans, Quartier Industriel\s+Marrakech\s+ICE\s*:\s*001122334000055$/);
-    // V-03-devis: opened by URL -> record pager "1 / 1" with its arrows
-    expect(screen.getByText('1 / 1')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Suivant' })).toBeInTheDocument();
+    // L6: opened by URL, without a list, there is no count to show: no record pager
+    expect(screen.queryByText('1 / 1')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Suivant' })).toBeNull();
     expect(lineRows()).toHaveLength(2);
     const totals = screen.getByText('Total TTC :').closest('.o-totals__row')!;
     expect(totals.textContent?.replace(/\s/g, ' ')).toContain('17 040,00 DH');

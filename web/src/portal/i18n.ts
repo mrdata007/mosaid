@@ -331,7 +331,7 @@ export const PORTAL_DICT: Record<PortalLang, PortalDict> = {
     downloadDocument: 'تحميل',
     sharedOn: 'مُشارَكة بتاريخ',
     readOnlyFooter: 'فضاء الزبون مخصص للاطلاع والتحميل فقط.',
-    currencyUnit: 'درهم',
+    currencyUnit: 'DH',
   },
 };
 

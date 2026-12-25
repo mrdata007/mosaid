@@ -133,7 +133,7 @@ test.describe('M-CH-02 bill without a file', () => {
     await open(page, review(CK.billMine), { isOwner: true });
     await page.getByRole('button', { name: 'Approuver' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Approuver' }).click();
-    await expect(page.getByText('Auto-approuvé · sans pièce scannée (Samir Démo).')).toBeVisible();
+    await expect(page.getByText('Auto-approuvée · sans pièce scannée (Samir Démo).')).toBeVisible();
   });
 });
 

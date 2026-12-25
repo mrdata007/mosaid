@@ -56,9 +56,12 @@ export function formatLongDate(date: Date, language: string): string {
   return moroccoFormat(language === 'ar' ? 'ar-MA' : 'fr-MA', { dateStyle: 'long' })(date);
 }
 
+/** In a right-to-left page a bare "107,25 DH" among Arabic words is drawn "DH 107,25": it is isolated left-to-right. */
+const isolated = (amount: string): string => (typeof document !== 'undefined' && document.documentElement.dir === 'rtl' ? `\u2066${amount}\u2069` : amount);
+
 export function formatMoney(centimes: number, currency = CURRENCY_LABEL): string {
   if (!Number.isSafeInteger(centimes)) throw new RangeError('money must be integer centimes');
-  return `${formatNumber2(centimes / 100)}${BEFORE_CURRENCY}${currency}`;
+  return isolated(`${formatNumber2(centimes / 100)}${BEFORE_CURRENCY}${currency}`);
 }
 
 /** Formats a signed integer centimes bigint/string using the app's standard spacing and currency label. */
@@ -68,7 +71,7 @@ export function formatBigIntMoney(centimes: bigint | string, currency = CURRENCY
   const abs = n < 0n ? -n : n;
   const whole = (abs / 100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, GROUP);
   const frac = (abs % 100n).toString().padStart(2, '0');
-  return `${n < 0n ? '-' : ''}${whole},${frac}${BEFORE_CURRENCY}${currency}`;
+  return isolated(`${n < 0n ? '-' : ''}${whole},${frac}${BEFORE_CURRENCY}${currency}`);
 }
 
 /** Display recognized Moroccan numbers in dialling groups. Preserve other numbers verbatim. */

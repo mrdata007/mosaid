@@ -546,7 +546,7 @@ export function useReceiptScan() {
   const tracked = useTrackedItems();
   return (lines: ReceiptLineDraft[], hit: ScanHit, qty: number) => {
     const r = scanIntoUnitLines(lines, hit, qty, newReceiptLine);
-    const unit = unitLabel(r.unitId !== null && r.unitId === hit.unitId ? hit.unitCode : hit.baseUnitCode);
+    const unit = unitLabel(r.unitId !== null && r.unitId === hit.unitId ? hit.unitCode : hit.baseUnitCode, r.total);
     const words = { ns: 'inventaire' as const, item: iso(hit.itemName), amount: iso(`${qtyText(r.total)} ${unit}`) };
     // review S2-3: the lot of the line that took the scan is named; a lot-tracked item without one is asked for it
     if (r.line.batchNumber) return { lines: r.lines, text: i18n.t('scan.linesAddedLotNamed', { ...words, lot: iso(r.line.batchNumber) }) };

@@ -33,7 +33,7 @@ export function UnvaluedPage() {
             {q.data.map((i) => (
               <tr key={i.id}>
                 <td>{i.name} <bdi dir="ltr" className="o-calc-help">{i.code}</bdi></td>
-                <td className="o-calc-num"><bdi dir="ltr">{qtyShow(i.qtyOnHand)}</bdi> {unitLabel(i.unitCode)}</td>
+                <td className="o-calc-num"><bdi dir="ltr">{qtyShow(i.qtyOnHand)}</bdi> {unitLabel(i.unitCode, i.qtyOnHand)}</td>
                 <td className="o-calc-num">{i.lastPricePer100Centimes === null ? t('unvalued.never') : <bdi dir="ltr">{money(Math.round(i.lastPricePer100Centimes / 100))}</bdi>}</td>
               </tr>
             ))}

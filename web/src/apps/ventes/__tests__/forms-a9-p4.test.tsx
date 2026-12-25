@@ -83,7 +83,7 @@ describe('A1, A9 & P4: customer balance, clear validation errors, and labelled e
     expect(banner.textContent).not.toContain('20');
   });
 
-  it('A1: shows receivableCentimes for non-zero balance and consistent FR (DH) / AR (د.م.) formatting', async () => {
+  it('A1: shows receivableCentimes for non-zero balance and consistent FR (DH) / AR (DH) formatting', async () => {
     renderBalance({
       ...baseExposure,
       invoicesOpenCentimes: 120_000,
@@ -96,15 +96,15 @@ describe('A1, A9 & P4: customer balance, clear validation errors, and labelled e
     expect(banner.textContent).toBe('Reste à payer : 1\u202f200,00\u00a0DH');
 
     await act(() => setLanguage('ar'));
-    expect(banner.textContent).toBe('المبلغ المتبقي للأداء: \u20661\u202f200,00\u00a0د.م.\u2069');
+    expect(banner.textContent).toBe('المبلغ المتبقي للأداء: \u20661\u202f200,00\u00a0DH\u2069');
   });
 
-  it('A1: AR zero balance uses the same د.م. currency label and app formatter', async () => {
+  it('A1: AR zero balance uses the same DH currency label and app formatter', async () => {
     await act(() => setLanguage('ar'));
     renderBalance(baseExposure);
     const banner = await screen.findByTestId('customer-balance-banner');
     expect(banner).toHaveAttribute('data-tone', 'success');
-    expect(banner.textContent).toBe('المبلغ المتبقي للأداء: \u20660,00\u00a0د.م.\u2069');
+    expect(banner.textContent).toBe('المبلغ المتبقي للأداء: \u20660,00\u00a0DH\u2069');
   });
 
   it('A9: validate keeps real field names and FieldRow shows the clear hint once without duplicate invalidNumber', () => {

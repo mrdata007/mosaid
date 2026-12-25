@@ -98,7 +98,7 @@ describe('Propositions de Mosaid IA: page', () => {
     const transfer = TRANSFER.transfer!;
     const lines = [{ ...transfer.lines[0]!, qtyBase: '2.125', batchNumber: 'LOT-TEST' }];
     renderAt(['stock.view_movements'], [fixture(aiDraftsList, [{ ...TRANSFER, transfer: { ...transfer, lines } }])]);
-    expect(await screen.findByText('Planche : 2,125 pièce (lot LOT-TEST)')).toBeTruthy();
+    expect(await screen.findByText('Planche : 2,125 pièces (lot LOT-TEST)')).toBeTruthy();
   });
 
   it('empty: says so', async () => {

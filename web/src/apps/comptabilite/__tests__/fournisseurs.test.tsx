@@ -66,7 +66,7 @@ describe('bill rules', () => {
   it('banner: sans pièce, waiting, approved, the owner\'s own approval, content changed', () => {
     expect(billBanner(bill('sansPiece'))!.labelKey).toBe('compta:bills.banner.sansPiece');
     expect(billBanner(bill('waiting'))!.text).toBe('Sans pièce · en attente du Vérificateur (demandé par Samir Démo).');
-    expect(billBanner(bill('selfApproved'))!.text).toBe('Auto-approuvé · sans pièce scannée (Samir Démo).');
+    expect(billBanner(bill('selfApproved'))!.text).toBe('Auto-approuvée · sans pièce scannée (Samir Démo).');
     const changed = { ...bill('selfApproved'), fileCheck: { ...bill('selfApproved').fileCheck!, matchesCurrent: false } };
     expect(billBanner(changed)!.labelKey).toBe('compta:bills.banner.changed');
     expect(billBanner(bill('withFile'))).toBeNull();
@@ -289,7 +289,7 @@ describe('vendor bills screens', () => {
 
   it('the owner\'s own approval is shown; Confirmer then confirms (PIN op, one event id)', async () => {
     const { user, calls } = renderAt(`/a/comptabilite/factures-fournisseurs/${FORM_BILLS.selfApproved}`);
-    expect(await screen.findByText('Auto-approuvé · sans pièce scannée (Samir Démo).')).toBeInTheDocument();
+    expect(await screen.findByText('Auto-approuvée · sans pièce scannée (Samir Démo).')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Confirmer' }));
     await waitFor(() => expect(screen.getByRole('listitem', { current: 'step' })).toHaveTextContent('Comptabilisé'));
     expect(calls(billsConfirm.name).map((c) => c.input)).toEqual([expect.objectContaining({ billId: FORM_BILLS.selfApproved, receiveLocationId: null })]);
@@ -1000,7 +1000,7 @@ describe('UX-06: opening supplier bills title (list & detail, FR & AR)', () => {
     const openingArCell = await screen.findByText('رصيد افتتاحي');
     const openingArRow = openingArCell.closest('tr')!;
     expect(within(openingArRow).queryByText('مسودة')).toBeNull();
-    expect(within(openingArRow).getByText('مصادق عليه')).toBeInTheDocument();
+    expect(within(openingArRow).getByText('مقيّدة محاسبياً')).toBeInTheDocument();
     expect(openingArCell.closest('td')).not.toHaveAttribute('data-danger');
 
     const refArCell = screen.getAllByText('TM-2026-0094')[0]!;

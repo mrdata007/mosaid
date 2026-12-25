@@ -42,7 +42,7 @@ describe('chatter time helpers', () => {
 });
 
 describe('chatter: reading', () => {
-  it('top bar, followers count, Abonné(e), day separator and the tracking line of the reference', async () => {
+  it('top bar, followers count, Abonné, day separator and the tracking line of the reference', async () => {
     renderChatter(chatterServer().entries);
     expect(await screen.findByText('16 novembre 2026')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Note' })).toBeInTheDocument();
@@ -51,7 +51,7 @@ describe('chatter: reading', () => {
     expect(screen.queryByRole('button', { name: 'Envoyer un message' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'WhatsApp' })).toBeNull();
     expect(screen.getByRole('button', { name: 'Afficher les abonnés' })).toHaveTextContent('2');
-    expect(screen.getByRole('button', { name: /Abonné\(e\)/ })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.getByRole('button', { name: /Abonné/ })).toHaveAttribute('aria-pressed', 'true');
     const tracking = document.querySelector('.o-chatter__tracking')!;
     expect(tracking).toHaveTextContent(/^Devis/);
     expect(tracking.querySelector('.o-chatter__new')).toHaveTextContent('Bon de commande');
@@ -244,7 +244,7 @@ describe('chatter: writing', () => {
     const { user } = renderChatter(s.entries);
     const follow = await screen.findByRole('button', { name: 'Suivre' });
     await user.click(follow);
-    expect(await screen.findByRole('button', { name: /Abonné\(e\)/ })).toBeInTheDocument();
+    expect(await screen.findByRole('button', { name: /Abonné/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Afficher les abonnés' })).toHaveTextContent('1');
     await user.click(screen.getByRole('button', { name: 'Afficher les abonnés' }));
     expect(await screen.findByText('Samir Démo', { selector: '.o-chatter__follower-name' })).toBeInTheDocument();

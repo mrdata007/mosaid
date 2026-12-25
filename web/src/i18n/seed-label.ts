@@ -14,10 +14,26 @@ const UNITS: Record<string, string> = {
   'pièce': 'قطعة', piece: 'قطعة', 'unité': 'وحدة', unite: 'وحدة', kg: 'كلغ', m: 'م', 'm²': 'م²', 'm³': 'م³', ml: 'م.ط',
   h: 'ساعة', heure: 'ساعة', jour: 'يوم', lot: 'دفعة', forfait: 'جزافي',
 };
-/** A unit is matched whatever its capital, as quotes did before; anything not in the list is the company's own. */
-export function unitLabel(code: string): string {
+/** The French plurals of the units the database creates; a symbol (kg, m²) or a typed unit is never changed. */
+const SEEDED_PLURALS: Record<string, string> = {
+  'pièce': 'pièces', piece: 'pièces', 'unité': 'unités', unite: 'unités', jour: 'jours', heure: 'heures', lot: 'lots', forfait: 'forfaits',
+};
+/** A French unit after a quantity: plural from 2 on (« 60 pièces », « 1,5 pièce »), its capital kept. */
+export function pluralUnit(unit: string, qty: string | number | null | undefined, plurals: Record<string, string> = SEEDED_PLURALS): string {
+  if (!(Math.abs(Number(qty ?? 0)) >= 2)) return unit;
+  const plural = plurals[unit.toLowerCase()];
+  if (plural === undefined) return unit;
+  return unit[0] === unit[0]!.toLowerCase() ? plural : plural[0]!.toUpperCase() + plural.slice(1);
+}
+
+/**
+ * A unit is matched whatever its capital, as quotes did before; anything not in the list is the company's own.
+ * `qty`: the quantity it follows, as the server sends it ("60.000"), for the French plural. Arabic keeps the singular.
+ */
+export function unitLabel(code: string, qty?: string | number | null): string {
   const key = code.trim().toLowerCase();
-  return i18n.language === 'ar' && Object.hasOwn(UNITS, key) ? UNITS[key]! : code;
+  if (i18n.language !== 'ar') return pluralUnit(code, qty);
+  return Object.hasOwn(UNITS, key) ? UNITS[key]! : code;
 }
 
 /** db/migrations/0145 crm_lost_reasons. */
