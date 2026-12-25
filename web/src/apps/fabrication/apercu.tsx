@@ -25,6 +25,7 @@ import { grants } from '../permissions';
 import { initialsOf } from '../pointage/initials';
 import type { LabelKey } from '../registry';
 import { minutesText, RUN_STATE, runCode, runRef, runRefusalText, useRun, type Run } from './ordres';
+import { unitLabel } from '../../i18n/seed-label';
 
 const k = (s: string) => `fabrication:overview.${s}` as LabelKey;
 const tf = (key: string, o: Record<string, unknown> = {}) => i18n.t(key as 'app', { ns: 'fabrication', ...o });
@@ -170,7 +171,7 @@ function RunOverview({ run }: { run: Run }) {
                   <td>{[u.itemCode, u.itemName].join(' ')}</td>
                   <td>{tf(`usage.direction.${u.direction}`)}</td>
                   <td data-num>{usedQtyText(u)}</td>
-                  <td>{u.unitCode}</td>
+                  <td>{unitLabel(u.unitCode)}</td>
                   <td>{tf(`usage.status.${u.status}`)}</td>
                   <td>{nameOf(u.employeeId)}</td>
                   {usageValue && <td data-num>{u.valueCentimes !== null && <Money centimes={u.valueCentimes} />}</td>}

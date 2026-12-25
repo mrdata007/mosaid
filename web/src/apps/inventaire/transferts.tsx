@@ -26,6 +26,7 @@ import { todayMorocco } from '../ventes/vat2026';
 import { scanIntoBaseLines } from '../../views/scan/lines';
 import { qtyText, type ScanHit } from '../../views/scan/resolve';
 import { iso } from '../../views/scan/bidi';
+import { unitLabel } from '../../i18n/seed-label';
 
 const k = (s: string) => `inventaire:transfers.${s}` as LabelKey;
 const sk = (s: string) => `inventaire:scrap.${s}` as LabelKey;
@@ -51,10 +52,10 @@ function transferList(o: { key: string; implicit: 'internal' | 'to_damaged'; rea
         grow: true,
         strong: true,
       },
-      { id: 'from', labelKey: p('columns.from'), widget: 'text', value: (r) => r.fromLocationName, width: 170 },
-      ...(o.reason ? [] : [{ id: 'to', labelKey: p('columns.to'), widget: 'text' as const, value: (r: Transfer) => r.toLocationName, width: 170 }]),
+      { id: 'from', labelKey: p('columns.from'), widget: 'text', value: (r) => locationLabel(r.fromLocationName), width: 170 },
+      ...(o.reason ? [] : [{ id: 'to', labelKey: p('columns.to'), widget: 'text' as const, value: (r: Transfer) => locationLabel(r.toLocationName), width: 170 }]),
       { id: 'qty', labelKey: k('columns.qty'), widget: 'number', value: (r) => (r.lineCount && r.lineCount > 1 ? null : r.qtyBase), sort: 'qty', width: 110 },
-      { id: 'unit', labelKey: k('columns.unit'), widget: 'text', value: (r) => (r.lineCount && r.lineCount > 1 ? null : r.unitCode), width: 80 },
+      { id: 'unit', labelKey: k('columns.unit'), widget: 'text', value: (r) => (r.lineCount && r.lineCount > 1 ? null : unitLabel(r.unitCode ?? '')), width: 80 },
       { id: 'batch', labelKey: k('columns.batch'), widget: 'text', value: (r) => r.batchNumber, optional: 'hide', width: 110 },
       ...(o.reason ? [{ id: 'reason', labelKey: sk('columns.reason'), widget: 'text' as const, value: (r: Transfer) => r.reason, width: 220 }] : []),
       { id: 'status', labelKey: p('columns.status'), widget: 'badge', value: () => 'posted', badge: () => PICKING_STATE.posted!, width: 78 },
@@ -230,7 +231,7 @@ function useLocations(includeDamaged: boolean): Option[] {
 }
 function useDamagedName(): string {
   const q = useOp(locationsList, {});
-  return q.data?.find((l) => l.kind === 'damaged' && l.active)?.name ?? '';
+  return locationLabel(q.data?.find((l) => l.kind === 'damaged' && l.active)?.name ?? '');
 }
 function useDefaultWarehouseId(): string | null {
   const q = useOp(locationsList, {});
@@ -297,7 +298,7 @@ function moveForm(scrap: boolean): FormDef<Transfer, MoveDraft> {
     required: true,
     get: (d, r) => (r ? (r.qtyBase !== null ? qtyInput(r.qtyBase) : '') : d.qty),
     set: (d, v) => ({ ...d, qty: String(v ?? ''), batch: null }),
-    suffix: (_d, r) => r?.unitCode ?? null,
+    suffix: (_d, r) => (r?.unitCode ? unitLabel(r.unitCode) : null),
     readOnly: isSaved,
   };
   const fromField: MF = {
@@ -313,7 +314,7 @@ function moveForm(scrap: boolean): FormDef<Transfer, MoveDraft> {
   const toField: MF = scrap
     ? {
         id: 'to', labelKey: sk('fields.to'), widget: 'char',
-        get: (_d, r) => r?.toLocationName ?? null,
+        get: (_d, r) => locationLabel(r?.toLocationName) ?? null,
         hintAlways: true, useHint: (_d, r) => (r ? null : useDamagedName() || null),
         useHidden: (d, r) => (r ? r.pv != null : d.scrapKind === 'destruction'),
         readOnly: () => true,
@@ -525,7 +526,7 @@ export async function saveBatchTransfer(client: ApiClient, d: BatchTransferDraft
     const info: KeepInfo = {
       kind: 'transfer',
       title: filled[0]!.item!.label,
-      amount: filled.length > 1 ? `+ ${filled.length - 1}` : [qtyInput(String(resolved[0]!.qtyBase)), filled[0]!.unitCode].filter(Boolean).join(' '),
+      amount: filled.length > 1 ? `+ ${filled.length - 1}` : [qtyInput(String(resolved[0]!.qtyBase)), unitLabel(filled[0]!.unitCode)].filter(Boolean).join(' '),
       path: '/a/inventaire/interne',
     };
     const sent =
@@ -564,7 +565,7 @@ function useItemUnitCode(itemId: string | null): string {
   const units = useOp(unitsList, {}, { enabled: itemId !== null });
   if (!itemId) return '';
   const unitId = items.data?.find((i) => i.id === itemId)?.baseUnitId;
-  return unitId ? (units.data?.find((u) => u.id === unitId)?.code ?? '') : '';
+  return unitId ? unitLabel(units.data?.find((u) => u.id === unitId)?.code ?? '') : '';
 }
 
 function useTransferLineLots(line: TransferLineDraft) {
@@ -586,7 +587,7 @@ export function transferScan(lines: TransferLineDraft[], hit: ScanHit, qty: numb
   const r = scanIntoBaseLines(lines, hit, qty, () => newTransferLine(null), (l) => ({ ...l, batch: null }));
   // review S2-3: a lot chosen on the line is dropped by the new quantity: the sentence says to choose it again
   const dropped = lines.some((l) => l.key === r.line.key && l.batch !== null);
-  const words = { ns: 'inventaire' as const, item: iso(hit.itemName), amount: iso(`${qtyText(r.total)} ${hit.baseUnitCode}`) };
+  const words = { ns: 'inventaire' as const, item: iso(hit.itemName), amount: iso(`${qtyText(r.total)} ${unitLabel(hit.baseUnitCode)}`) };
   return { lines: r.lines, text: i18n.t(dropped ? 'scan.transferLotReset' : 'scan.linesAdded', words) };
 }
 
@@ -722,7 +723,7 @@ export const TRANSFER_FORM: FormDef<Transfer, BatchTransferDraft, TransferLineDr
         get: (l) => l.unitCode,
         useDisplay: (l) => {
           const looked = useItemUnitCode(l.unitCode ? null : (l.item?.value ?? null));
-          return l.unitCode || looked;
+          return unitLabel(l.unitCode || looked);
         },
       },
     ],

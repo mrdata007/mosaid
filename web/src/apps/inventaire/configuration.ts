@@ -15,6 +15,7 @@ import { defineLocalList, defineStubList, localPage, type ColumnDef } from '../.
 import type { ListQueryLike, SearchDef } from '../../views/search/model';
 import type { LabelKey } from '../registry';
 import { LOCATION_KIND_KEY } from './stock';
+import { locationLabel } from './location-label';
 
 const c = (s: string) => `inventaire:config.${s}` as LabelKey;
 export type Location = OpOutput<typeof locationsList>[number];
@@ -32,10 +33,10 @@ const LOCAL_SEARCH: SearchDef = {
 export function locationsPage(all: readonly Location[], query: ListQueryLike, kinds: Location['kind'][] | null) {
   const archived = query.filters.includes('archived');
   const rows = all.filter((l) => (kinds === null || kinds.includes(l.kind)) && l.active !== archived);
-  return localPage(rows, query, { search: { name: (l) => l.name }, sort: { name: (l) => l.name, kind: (l) => l.kind } });
+  return localPage(rows, query, { search: { name: (l) => `${l.name} ${locationLabel(l.name, l.isDefault)}` }, sort: { name: (l) => l.name, kind: (l) => l.kind } });
 }
 
-const nameCol = (width?: number): ColumnDef<Location> => ({ id: 'name', labelKey: c('columns.name'), widget: 'text', value: (l) => l.name, sort: 'name', ...(width ? { width } : { grow: true }) });
+const nameCol = (width?: number): ColumnDef<Location> => ({ id: 'name', labelKey: c('columns.name'), widget: 'text', value: (l) => locationLabel(l.name, l.isDefault), sort: 'name', ...(width ? { width } : { grow: true }) });
 
 /** I-51: ☐ · ⠿ · Entrepôt · Emplacement de stock · Adresse (the last two have no column: stubs). */
 export const ENTREPOTS_LIST = defineLocalList({
@@ -125,7 +126,7 @@ export const LOCATION_FORM: FormDef<Location, LocationDraft> = {
   recordId: (l) => l.id,
   titleLabelKey: c('nameLabel'),
   titleField: { id: 'name', labelKey: c('columns.name'), widget: 'char', required: true, get: (d) => d.name, set: (d, v) => ({ ...d, name: String(v) }) } satisfies LF,
-  title: (l) => l?.name ?? null,
+  title: (l) => (l ? locationLabel(l.name, l.isDefault) : null),
   toDraft: locationDraft,
   validate: (d) => {
     const errors: Record<string, 'required' | 'defaultWarehouse'> = {};

@@ -319,9 +319,10 @@ describe('W5-2 CashForecastPage', () => {
           ? flatKeys(v as Record<string, unknown>, prefix ? `${prefix}.${k}` : k)
           : [prefix ? `${prefix}.${k}` : k],
       );
-    expect(flatKeys(arCompta.cashForecast as Record<string, unknown>).sort()).toEqual(
-      flatKeys(frCompta.cashForecast as Record<string, unknown>).sort(),
-    );
+    // Arabic has more plural forms than French (_zero, _two, _few, _many): those count as their _other key.
+    const frKeys = flatKeys(frCompta.cashForecast as Record<string, unknown>);
+    const arKeys = flatKeys(arCompta.cashForecast as Record<string, unknown>).map((k) => k.replace(/_(zero|two|few|many)$/, '_other'));
+    expect([...new Set(arKeys)].sort()).toEqual(frKeys.sort());
     expect(flatKeys(arAccueil.cashForecast as Record<string, unknown>).sort()).toEqual(
       flatKeys(frAccueil.cashForecast as Record<string, unknown>).sort(),
     );

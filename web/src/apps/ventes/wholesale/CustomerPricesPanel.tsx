@@ -20,6 +20,7 @@ import { useItemPackaging } from './lines';
 import { packagingName } from './packaging';
 import { itemSource } from './PriceRulesPanel';
 import './wholesale.css';
+import { unitLabel } from '../../../i18n/seed-label';
 
 const k = (s: string) => `ventes:wholesale.customer.${s}` as LabelKey;
 
@@ -107,7 +108,7 @@ export function CustomerPricesPanel({ rec }: { rec: { id: string } }) {
           {data.prices.map((p) => (
             <tr key={p.id}>
               <td>{p.itemName}</td>
-              <td>{p.unitCode}</td>
+              <td>{unitLabel(p.unitCode)}</td>
               <td data-num className={p.priceCentimes === null ? 'o-wholesale-warning' : undefined}>
                 {p.priceCentimes === null ? label(k('vatMissing')) : formatMoney(p.priceCentimes)}
               </td>
@@ -148,7 +149,7 @@ function NewPrice({ busy, onSave }: { busy: boolean; onSave: (input: { itemId: s
         <Many2One id="cp-item" label={label(k('columns.item'))} value={item} placeholder={label(k('columns.item'))} onChange={(o) => (setItem(o), setUnitId(''))} source={itemSource} />
       </div>
       <select className="o-field__input" aria-label={label(k('columns.unit'))} value={unitId} disabled={!item} onChange={(e) => setUnitId(e.target.value)}>
-        <option value="">{pack?.baseUnitCode ?? ''}</option>
+        <option value="">{unitLabel(pack?.baseUnitCode ?? '')}</option>
         {(pack?.packagings ?? []).map((p) => (
           <option key={p.unitId} value={p.unitId}>
             {packagingName(p)}

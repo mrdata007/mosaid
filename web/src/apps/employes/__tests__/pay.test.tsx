@@ -114,7 +114,7 @@ describe('pay tab', { timeout: 60_000 }, () => {
     expect(await within(panel).findByText('Salaire de base par mois')).toBeInTheDocument();
     expect(within(panel).getByText(/6\s?500,00/)).toBeInTheDocument();
     expect(within(panel).getByText('•••• 4321')).toBeInTheDocument();
-    expect(within(panel).getByText('Marié(e)')).toBeInTheDocument();
+    expect(within(panel).getByText('Marié ou mariée')).toBeInTheDocument();
     expect(within(panel).queryByRole('button', { name: 'Changer le RIB' })).toBeNull();
     expect(within(panel).queryByRole('button', { name: 'Modifier les conditions' })).toBeNull();
   });

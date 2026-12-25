@@ -14,6 +14,8 @@ import { ControlPanel } from '../../views/ControlPanel';
 import { formatQty } from '../../views/list/widgets';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
 import { localText } from './logic';
+import { unitLabel } from '../../i18n/seed-label';
+import { locationLabel } from '../inventaire/location-label';
 
 type Draft = z.infer<typeof AiDraftRow>;
 
@@ -47,11 +49,11 @@ function Summary({ d }: { d: Draft }) {
   if (d.transfer) {
     return (
       <>
-        <p className="o-proposal__title">{t('proposals.transfer.title', { from: d.transfer.fromLocationName ?? '—', to: d.transfer.toLocationName ?? '—' })}</p>
+        <p className="o-proposal__title">{t('proposals.transfer.title', { from: locationLabel(d.transfer.fromLocationName ?? '—'), to: locationLabel(d.transfer.toLocationName ?? '—') })}</p>
         <ul className="o-proposal__lines">
           {d.transfer.lines.map((l, i) => (
             <li key={`${l.itemId}-${i}`}>
-              {t('proposals.transfer.line', { item: l.itemName ?? '—', qty: proposalQuantity(l.qtyBase, i18n.dir() === 'rtl'), unit: l.unitCode ?? '' })}
+              {t('proposals.transfer.line', { item: l.itemName ?? '—', qty: proposalQuantity(l.qtyBase, i18n.dir() === 'rtl'), unit: unitLabel(l.unitCode ?? '') })}
               {l.batchNumber ? ` (${t('proposals.transfer.batch', { batch: l.batchNumber })})` : ''}
             </li>
           ))}

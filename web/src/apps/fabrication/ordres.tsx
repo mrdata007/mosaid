@@ -59,6 +59,7 @@ import { useToast } from '../../views/states/states';
 import type { Status } from '../../mosaid/Shape';
 import { itemPickSource, type PickHit } from '../items-pick';
 import type { LabelKey } from '../registry';
+import { unitLabel } from '../../i18n/seed-label';
 
 const k = (s: string) => `fabrication:runs.${s}` as LabelKey;
 export type RunRow = OpOutput<typeof runsList>['rows'][number];
@@ -223,7 +224,7 @@ const usageLines = (r: Run | null): UsageLine[] =>
     direction: tf(`usage.direction.${u.direction}`),
     proposed: qtyInput(u.proposedQtyBase),
     qty: u.qtyBase === null ? '' : qtyInput(u.qtyBase),
-    unit: u.unitCode,
+    unit: unitLabel(u.unitCode),
     status: tf(`usage.status.${u.status}`),
   }));
 
@@ -330,7 +331,7 @@ function OrderLabel({ rec, onClose }: { rec: Run; onClose: () => void }) {
         <dt>{label(k('columns.status'))}</dt><dd>{label(RUN_STATE[rec.status].labelKey)}</dd>
         <dt>{label(k('fields.product'))}</dt><dd><bdi>{rec.productName}</bdi></dd>
         <dt>{label(k(made ? 'fields.produced' : 'planned'))}</dt>
-        <dd><bdi dir="ltr">{qtyInput(made ? rec.outputQty! : rec.quantity)} {rec.unitCode}</bdi></dd>
+        <dd><bdi dir="ltr">{qtyInput(made ? rec.outputQty! : rec.quantity)} {unitLabel(rec.unitCode ?? '')}</bdi></dd>
       </dl>
     </PrintSheet>
   );
@@ -978,7 +979,7 @@ export function AddUsageDialog({ rec, onClose }: { rec: Run; onClose: () => void
   const selfEmployee = (faces.data ?? []).find((f) => f.isSelf) ?? null;
   const noSelfEmployee = faces.isSuccess && !selfEmployee;
   const employee = employeeChoice ?? selfEmployee?.id ?? '';
-  const unit = chosen?.packaging.baseUnitCode ?? '';
+  const unit = unitLabel(chosen?.packaging.baseUnitCode ?? '');
 
   async function submit() {
     const q = parseQty(qty);

@@ -13,6 +13,7 @@ import { formatQty } from '../../views/list/widgets';
 import { defineList, type ColumnDef, type RowOf } from '../../views/list/types';
 import { listEmpty } from '../../views/states/FilterEmpty';
 import { photoUrl } from './produits.values';
+import { unitLabel } from '../../i18n/seed-label';
 
 export type ProductRow = RowOf<typeof stockItems>;
 
@@ -60,7 +61,7 @@ const countedUnits = (r: ProductRow): string | null =>
   r.unitCode === 'Unité' ? i18n.t('produits.units', { ns: 'ventes', count: Number(r.usableQtyBase), qty: formatQty(r.usableQtyBase).replace(/,00$/, '') }) : null;
 const onHand = (width: number): ColumnDef<ProductRow> => ({ unitText: countedUnits, id: 'onHand', labelKey: 'ventes:produits.columns.onHand', widget: 'number', value: (r) => r.usableQtyBase, sort: 'qty', width, optional: 'show' });
 const forecast: ColumnDef<ProductRow> = { id: 'forecast', labelKey: 'ventes:produits.columns.forecast', widget: 'number', value: () => null, width: 80, optional: 'show', stub: true };
-const unit = (width: number): ColumnDef<ProductRow> => ({ id: 'unit', labelKey: 'ventes:produits.columns.unit', widget: 'text', value: (r) => r.unitCode, width });
+const unit = (width: number): ColumnDef<ProductRow> => ({ id: 'unit', labelKey: 'ventes:produits.columns.unit', widget: 'text', value: (r) => unitLabel(r.unitCode), width });
 
 export const PRODUITS_LIST = defineList({
   op: stockItems,
@@ -101,7 +102,7 @@ export const PRODUITS_KANBAN = defineKanban({
   amount: (r) => r.salePriceCentimes,
   amountNeeds: SALE_PRICE,
   // under the price: the quantity in stock
-  lines: (r) => [...(!r.photoPath && r.code ? [r.code] : []), ...(Number(r.usableQtyBase) === 0 ? [] : [i18n.t('produits.kanbanStock', { ns: 'ventes', qty: countedUnits(r) ?? `${formatQty(r.usableQtyBase)} ${r.unitCode}` })])],
+  lines: (r) => [...(!r.photoPath && r.code ? [r.code] : []), ...(Number(r.usableQtyBase) === 0 ? [] : [i18n.t('produits.kanbanStock', { ns: 'ventes', qty: countedUnits(r) ?? `${formatQty(r.usableQtyBase)} ${unitLabel(r.unitCode)}` })])],
   // nothing usable left: red square + "Rupture", as the stock list's chip
   badge: (r) => (Number(r.usableQtyBase) <= 0 ? { tone: 'danger', s: 'danger', labelKey: 'ventes:stockZero' } : undefined),
 });

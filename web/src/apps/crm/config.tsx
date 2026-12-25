@@ -23,6 +23,7 @@ import { stageLabel, ck } from './logic';
 import { Refusal, Row } from './ui';
 import { InfoHint } from '../../views/info/InfoHint';
 import './config.css';
+import { lostReasonLabel } from '../../i18n/seed-label';
 
 /** Mes devis: the Ventes quotes, mine first (the Ventes filter "Mes devis"). */
 export function MesDevisRedirect() {
@@ -414,7 +415,7 @@ export function ReasonsPage() {
         <tbody>
           {q.data.map((r) => (
             <tr key={r.id} onClick={canWrite ? () => setEditing(r) : undefined}>
-              <td><ConfigName name={r.name} onEdit={canWrite ? () => setEditing(r) : undefined} /></td>
+              <td><ConfigName name={lostReasonLabel(r.name)} onEdit={canWrite ? () => setEditing(r) : undefined} /></td>
               <td>
                 <span className="o-crm-config-caption" aria-hidden="true">{label(ck('reasons.active'))}</span>
                 <span className="o-crm-config-status" data-positive={r.active || undefined}>
