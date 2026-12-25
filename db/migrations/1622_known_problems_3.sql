@@ -3,12 +3,12 @@
 -- 1. app._payment_day: the day from which the next step of a payment may be recorded. A paper back to recorded / deposited after an
 --    undone clearing goes back to the day of its history, whenever it was undone. No row is rewritten.
 -- 2. app._ledger_vat_ded_declared: a deduction already declared keeps the base it was declared with when only its rounding differs
---    (same VAT, less than 1 DH): the next period does not take it up again.
+--    (same VAT, less than 1 DH, nothing else new on the bill): the next period does not take it up again.
 -- 3. app._document_open_rows_for, app._ledger_pending_events: app._payment_status_live written set-wise, same rows.
 -- 4. app._collection_on_account, app._aging, app._credit_rows: sums made once per document and payment, same amounts.
 -- 5. app.issued_unlink_bank_line_once: a paper that came back unpaid answers instrument_bounced, as app.bank_undo_once.
--- 6. app.propose_material_usage: the store of the run when none is sent, never the damaged store nor a site store, as
---    app.add_material_usage (1617).
+-- 6. app.propose_material_usage: never the damaged store nor a site store, as app.add_material_usage (1617). Sent without a store,
+--    the line is on the default store, as before.
 -- 7. app.set_item_stock_settings: company, cost row, then item, the order of the stock movements.
 --
 -- Patched in place, from: set_payment_status 1320, bank_proposals 1601, bank_line_choices, issued_unlink_bank_line_once, _aging,
@@ -27,6 +27,8 @@ ALTER FUNCTION app._payment_day(public.payments) OWNER TO app_owner;
 REVOKE ALL ON FUNCTION app._payment_day(public.payments) FROM PUBLIC, app_user;
 
 -- p_cur: the rows of app._ledger_vat_ded_json up to the end of the period that starts on p_start.
+-- Only the payments of a bill where nothing else has moved since it was declared: no credit note, the same allocations, and no other
+-- difference on any of its rows. A new payment, a cancelled one or a credit note, however small, is always in the list.
 CREATE FUNCTION app._ledger_vat_ded_declared(p_company uuid, p_start date, p_cur jsonb)
 RETURNS jsonb LANGUAGE plpgsql STABLE SET search_path = pg_catalog, app, public AS $$
 BEGIN
@@ -36,27 +38,43 @@ BEGIN
   END IF;
   RETURN (
     WITH cur AS (
-      SELECT e.d, e.n, concat_ws(' ', e.d->>'r_kind', e.d->>'r_doc', coalesce(e.d->>'r_pay', '-'), e.d->>'r_rate', e.d->>'r_assets',
-                                 (e.d->>'r_excluded') IS NOT NULL) AS k
-        FROM jsonb_array_elements(p_cur) WITH ORDINALITY AS e (d, n)
+      SELECT e.d, e.n FROM jsonb_array_elements(p_cur) WITH ORDINALITY AS e (d, n)
+    ), both_sides AS (
+      -- One pass over both sides: what is declared (n null) and what is found today.
+      SELECT cur.n, cur.d->>'r_doc' AS doc, cur.d->>'r_pay' AS pay, (cur.d->>'r_rate')::integer AS rate, cur.d->>'r_assets' AS assets,
+             (cur.d->>'r_excluded') IS NOT NULL AS ex, (cur.d->>'r_base')::bigint AS base, (cur.d->>'r_vat')::bigint AS vat, (cur.d->>'r_lost')::bigint AS lost
+        FROM cur WHERE cur.d->>'r_kind' = 'bill'
+      UNION ALL
+      SELECT NULL, y.d->>'doc', y.d->>'pay', (y.d->>'rate')::integer, y.d->>'assets',
+             (y.d->>'excluded') IS NOT NULL, (y.d->>'base')::bigint, (y.d->>'vat')::bigint, (y.d->>'lost')::bigint
+        FROM public.vat_returns r CROSS JOIN LATERAL jsonb_array_elements(r.deductions) AS y (d)
+       WHERE r.company_id = p_company AND r.period_end < p_start AND y.d->>'kind' = 'bill'
     ), sums AS (
-      -- One pass over both sides: what is declared and what is found today, per bill, payment, rate and class.
-      SELECT z.k, min(z.n) AS n, (sum(z.base) FILTER (WHERE z.n IS NULL) - sum(z.base) FILTER (WHERE z.n IS NOT NULL))::bigint AS base
-        FROM (SELECT cur.k, cur.n, (cur.d->>'r_base')::bigint AS base, (cur.d->>'r_vat')::bigint AS vat, (cur.d->>'r_lost')::bigint AS lost
-                FROM cur WHERE (cur.d->>'r_rate')::integer > 0
-              UNION ALL
-              SELECT concat_ws(' ', y.d->>'kind', y.d->>'doc', coalesce(y.d->>'pay', '-'), y.d->>'rate', y.d->>'assets',
-                               (y.d->>'excluded') IS NOT NULL), NULL, (y.d->>'base')::bigint, (y.d->>'vat')::bigint, (y.d->>'lost')::bigint
-                FROM public.vat_returns r CROSS JOIN LATERAL jsonb_array_elements(r.deductions) AS y (d)
-               WHERE r.company_id = p_company AND r.period_end < p_start AND (y.d->>'rate')::integer > 0) z
-       GROUP BY z.k
-      HAVING sum(z.vat) FILTER (WHERE z.n IS NULL) = sum(z.vat) FILTER (WHERE z.n IS NOT NULL)
-         AND sum(z.lost) FILTER (WHERE z.n IS NULL) = sum(z.lost) FILTER (WHERE z.n IS NOT NULL)
-         AND abs(sum(z.base) FILTER (WHERE z.n IS NULL) - sum(z.base) FILTER (WHERE z.n IS NOT NULL)) BETWEEN 1 AND 99
+      SELECT z.doc, z.pay, z.rate, min(z.n) AS n, count(z.n) > 0 AND count(*) > count(z.n) AS paired,
+             sum(CASE WHEN z.n IS NULL THEN z.base ELSE -z.base END)::bigint AS base,
+             sum(CASE WHEN z.n IS NULL THEN z.vat ELSE -z.vat END) = 0 AND sum(CASE WHEN z.n IS NULL THEN z.lost ELSE -z.lost END) = 0 AS same_vat
+        FROM both_sides z GROUP BY z.doc, z.pay, z.rate, z.assets, z.ex
+    ), bills AS (
+      SELECT s.doc FROM sums s GROUP BY s.doc
+      HAVING bool_or(s.base <> 0) AND bool_and(s.base = 0 AND s.same_vat
+                                               OR s.paired AND s.same_vat AND s.rate > 0 AND s.pay IS NOT NULL AND abs(s.base) <= 99)
+    ), filed AS MATERIALIZED (
+      SELECT (x->>'aid')::uuid AS aid
+        FROM (SELECT h.allocations FROM app.vat_deduction_checkpoints h
+               WHERE h.company_id = p_company AND h.period_end < p_start ORDER BY h.period_end DESC LIMIT 1) h
+        CROSS JOIN LATERAL jsonb_array_elements(h.allocations) x
+    ), rounding AS (
+      SELECT s.n, s.base FROM sums s JOIN bills b ON b.doc = s.doc
+       WHERE s.base <> 0
+         AND NOT EXISTS (SELECT 1 FROM public.supplier_invoices c
+                          WHERE c.company_id = p_company AND c.corrects_id = b.doc::uuid AND c.status = 'confirmed')
+         AND NOT EXISTS (SELECT 1 FROM public.payment_allocations a
+                          WHERE a.company_id = p_company AND a.supplier_invoice_id = b.doc::uuid
+                            AND (a.released_at IS NULL) <> (a.id IN (SELECT f.aid FROM filed f WHERE f.aid IS NOT NULL)))
     )
     SELECT coalesce(jsonb_agg(CASE WHEN s.n IS NULL THEN cur.d
                                    ELSE jsonb_set(cur.d, '{r_base}', to_jsonb((cur.d->>'r_base')::bigint + s.base)) END ORDER BY cur.n), '[]'::jsonb)
-      FROM cur LEFT JOIN sums s ON s.n = cur.n);
+      FROM cur LEFT JOIN rounding s ON s.n = cur.n);
 END $$;
 ALTER FUNCTION app._ledger_vat_ded_declared(uuid,date,jsonb) OWNER TO app_owner;
 REVOKE ALL ON FUNCTION app._ledger_vat_ded_declared(uuid,date,jsonb) FROM PUBLIC, app_user;
@@ -198,22 +216,13 @@ $o$,
 $n$),
     -- 6
     (false, 'app.propose_material_usage(uuid,uuid,uuid,uuid,numeric,app.usage_direction,app.usage_source,uuid,text,uuid,uuid)', 1,
-     $o$    SELECT r.status INTO v_status FROM public.production_runs r
-$o$,
-     $n$    SELECT r.status, coalesce(p_location_id, r.location_id) INTO v_status, v_location FROM public.production_runs r
-$n$),
-    (false, 'app.propose_material_usage(uuid,uuid,uuid,uuid,numeric,app.usage_direction,app.usage_source,uuid,text,uuid,uuid)', 1,
-     $o$    IF p_location_id IS NULL THEN
-$o$, $n$    IF v_location IS NULL THEN
-$n$),
-    (false, 'app.propose_material_usage(uuid,uuid,uuid,uuid,numeric,app.usage_direction,app.usage_source,uuid,text,uuid,uuid)', 1,
      $o$l.company_id = v_company AND l.id = p_location_id;
     END IF;
     IF v_location IS NULL THEN
       RAISE EXCEPTION 'not_found';
     END IF;
 $o$,
-     $n$l.company_id = v_company AND l.id = v_location;
+     $n$l.company_id = v_company AND l.id = p_location_id;
     END IF;
     IF v_location IS NULL THEN
       RAISE EXCEPTION 'not_found';

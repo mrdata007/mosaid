@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createTestDb, expectLedgerClean, type TestDb } from '../src/testing.js';
 import { seedInvoicing, type InvoicingCo } from './fixtures/invoicing.js';
-import { day, line, world } from './fixtures/vat-world.js';
+import { day, line, world, type World } from './fixtures/vat-world.js';
 
 let t: TestDb;
 beforeAll(async () => { t = await createTestDb(); });
@@ -64,28 +64,49 @@ describe('a cheque undone while its later date stayed (before 1621)', () => {
 });
 
 describe('a deduction already declared', () => {
+  /** September when the rows of August of this bill are found today with another base, VAT or part lost. */
+  const found = async (w: World, bill: string, off: { base?: number; vat?: number; lost?: number }) => (await w.admin<{ base: number; vat: number }>(
+    `WITH cur AS (SELECT jsonb_agg(CASE WHEN (d->>'r_eff')::date<'2026-09-01' AND d->>'r_doc'=$5 THEN d||jsonb_build_object('r_base',(d->>'r_base')::int+$2::int,'r_vat',(d->>'r_vat')::int+$3::int,'r_lost',(d->>'r_lost')::int+$4::int) ELSE d END) AS j
+                    FROM jsonb_array_elements(app._ledger_vat_ded_json($1,'2026-09-30')) d)
+     SELECT (x->>'base')::int AS base,(x->>'vat')::int AS vat
+       FROM cur,jsonb_array_elements(app._ledger_vat_ded_period($1,'2026-09-01','2026-09-30',app._ledger_vat_ded_declared($1,'2026-09-01',cur.j))) x ORDER BY 2,1`,
+    [w.company, off.base ?? 0, off.vat ?? 0, off.lost ?? 0, bill])).map((r) => [r.base, r.vat]);
+
   it('does not come back for the rounding of its base; anything else still does', async () => {
     const w = await world(t);
     const id = await w.bill([line(58_460, 1000)], day(8, 1));
     await w.pay(id, 20_000, day(8, 5));
+    const other = await w.bill([line(120_000, 2000)], day(8, 1));
+    await w.pay(other, 50_000, day(8, 5));
     await w.declare(8);
-    await w.pay(id, await w.openOf(id), day(9, 9));
-    /** September when the rows of August are found today with another base, VAT or part lost. */
-    const september = async (off: { base?: number; vat?: number; lost?: number }) => (await w.admin<{ base: number; vat: number }>(
-      `WITH cur AS (SELECT jsonb_agg(CASE WHEN (d->>'r_eff')::date<'2026-09-01' THEN d||jsonb_build_object('r_base',(d->>'r_base')::int+$2::int,'r_vat',(d->>'r_vat')::int+$3::int,'r_lost',(d->>'r_lost')::int+$4::int) ELSE d END) AS j
-                      FROM jsonb_array_elements(app._ledger_vat_ded_json($1,'2026-09-30')) d)
-       SELECT (x->>'base')::int AS base,(x->>'vat')::int AS vat
-         FROM cur,jsonb_array_elements(app._ledger_vat_ded_period($1,'2026-09-01','2026-09-30',app._ledger_vat_ded_declared($1,'2026-09-01',cur.j))) x ORDER BY 2,1`,
-      [w.company, off.base ?? 0, off.vat ?? 0, off.lost ?? 0])).map((r) => [r.base, r.vat]);
-    const own = await september({});
+    await w.pay(other, await w.openOf(other), day(9, 9));
+    const own = await found(w, id, {});
     expect(own).toHaveLength(1);
-    for (const base of [5, -5, 99, -99]) expect(await september({ base }), String(base)).toEqual(own);
-    expect(await september({ base: 100 })).toEqual([[100, 0], ...own]);
-    expect(await september({ base: 5, vat: 1 })).toEqual([[5, 1], ...own]);
-    expect(await september({ base: 5, lost: 1 })).toEqual([[5, 0], ...own]);
+    for (const base of [5, -5, 99, -99]) expect(await found(w, id, { base }), String(base)).toEqual(own);
+    expect(await found(w, id, { base: 100 })).toEqual([[100, 0], ...own]);
+    expect(await found(w, id, { base: 5, vat: 1 })).toEqual([[5, 1], ...own]);
+    expect(await found(w, id, { base: 5, lost: 1 })).toEqual([[5, 0], ...own]);
+    // a bill with a payment since then keeps every difference, so its rows still add up to it
+    expect(await found(w, other, { base: 5 })).toEqual([[5, 0], ...own]);
     // The list and the figures of a return both go through it.
     const calls = await w.admin<{ f: string }>("SELECT proname AS f FROM pg_proc WHERE prosrc LIKE '%app._ledger_vat_ded_declared(%' ORDER BY 1");
     expect(calls.map((r) => r.f)).toEqual(['_ledger_vat_compute_filing', '_ledger_vat_ded_period']);
+    await w.declare(9);
+    await expectLedgerClean(t, w.c.as('owner'));
+  });
+
+  it('a few centimes really paid or credited since then are in the list, even with no VAT', async () => {
+    const w = await world(t);
+    const [paid, credited] = [await w.bill([line(120_000, 2000)], day(8, 1)), await w.bill([line(120_000, 2000)], day(8, 1))];
+    const [pay] = await w.owner<{ id: string }>("SELECT app.record_supplier_payment_once($1,$2,'transfer',50000,$3,'{}',NULL,$4::jsonb) AS id",
+      [randomUUID(), w.c.p.supplier, day(8, 5), JSON.stringify([{ document_id: paid, amount_centimes: 49_999 }])]);
+    await w.pay(credited, 120_000, day(8, 5));
+    await w.declare(8);
+    expect(await found(w, paid, {})).toEqual([]);
+    await w.owner("SELECT app.allocate_payment_once($1,'out',$2,$3,1)", [randomUUID(), pay!.id, paid]);
+    expect(await found(w, paid, {})).toEqual([[1, 0]]);
+    await w.bill([line(2, 2000)], day(9, 3), credited);
+    expect(await found(w, paid, {})).toEqual([[-2, 0], [1, 0]]);
     await w.declare(9);
     await expectLedgerClean(t, w.c.as('owner'));
   });
@@ -103,7 +124,7 @@ describe('a deduction already declared', () => {
   });
 });
 
-it('material taken at the station: the store of the run, never the damaged store nor a site store', async () => {
+it('material taken at the station: never the damaged store; without a store, the default one', async () => {
   const c = await seedInvoicing(t, 'Atelier fictif');
   const run = await val(c, 'SELECT app.create_production_run($1,1::numeric)::text AS v', [c.prod.product]);
   const second = randomUUID();
@@ -118,9 +139,6 @@ it('material taken at the station: the store of the run, never the damaged store
   const first = await use(second, event);
   expect(await storeOf(first)).toBe(second);
   expect(await use(damaged, event)).toBe(first); // an answer already given is replayed
-  await t.asAdmin((q) => q('UPDATE production_runs SET location_id=$2 WHERE id=$1', [run, second]));
-  expect(await storeOf(await use(null))).toBe(second);
-  await t.asAdmin((q) => q('UPDATE production_runs SET location_id=NULL WHERE id=$1', [run]));
   expect(await storeOf(await use(null))).toBe(c.cat.warehouse);
 });
 
