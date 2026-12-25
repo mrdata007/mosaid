@@ -34,7 +34,9 @@ const EnvSchema = z.object({
   PASSWORD_IP_MAX_PER_MIN: z.coerce.number().int().min(1).default(10),
   RESET_IP_MAX_PER_HOUR: z.coerce.number().int().min(1).default(6),
   // Other routes, per IP address and minute: operations, file uploads, health check.
-  OP_IP_MAX_PER_MIN: z.coerce.number().int().min(1).default(600),
+  // A whole office (or many customers of one mobile operator) shares one address, and opening the app costs up to 36
+  // calls, a screen 16: at 600 a minute some fifteen people working at once were refused. One user alone stays far below.
+  OP_IP_MAX_PER_MIN: z.coerce.number().int().min(1).default(3000),
   FILES_IP_MAX_PER_MIN: z.coerce.number().int().min(1).default(120),
   HEALTH_IP_MAX_PER_MIN: z.coerce.number().int().min(1).default(60),
   ISSUE_REGISTER_HEALTH_DIR: z.string().min(1).optional(),

@@ -26,6 +26,7 @@ let P: Co; // per_move, basis ht
 let X: Co; // per_move, basis ttc
 let Z: Co; // ledger off
 let S: Co; // monthly, books start 2025-03-01 (stock before it belongs to the carry-in)
+let F: Co; // monthly, books start 2025-03-01, goods sold in the month they were entered
 
 async function adm<T>(c: Co, fn: (q: TestDb['db']['query']) => Promise<T>): Promise<T> {
   return t.asAdmin(async (q) => {
@@ -144,6 +145,7 @@ beforeAll(async () => {
   X = await company('Stock TTC', { mode: 'per_move', basis: 'ttc' });
   Z = await company('Stock sans livre', { live: false });
   S = await company('Stock avant départ', { mode: 'monthly', start: '2025-03-01' });
+  F = await company('Premier mois', { mode: 'monthly', start: '2025-03-01' });
 }, 120_000);
 
 afterAll(async () => {
@@ -461,6 +463,30 @@ describe('stock before books_start (verdict F1)', () => {
     const r = (await stockChecks(S)).find((x) => x.code === 'stock:3111')!;
     expect(r.diff_centimes).toBe('0');
     expect(r.actual_centimes).toBe('35000');
+  });
+});
+
+describe('goods sold in the month they were entered (1623)', () => {
+  it('8900 takes the opening whole and the cost of what was sold goes to the variation; the same after an unlock', async () => {
+    const kept = await mv(F, 'opening', F.cat.wood, 10, 100000, '2025-03-02T10:00:00Z');
+    expect(kept).toEqual(expect.any(String));
+    await mv(F, 'delivery', F.cat.wood, 4, null, '2025-03-10T10:00:00Z');
+    const entry = ['Cr 8900 100000', 'Dr 3111 60000', 'Dr 6114 40000'];
+    const lock = () => own(F, (q) => q(`SELECT app.lock_period_once($1, 2025, 3)`, [randomUUID()]));
+    const live = async () => {
+      const [e] = await rows<{ id: string }>(
+        `SELECT e.id::text FROM ledger_entries e WHERE e.company_id = $1 AND e.source_type = 'stock_month' AND e.reverses_id IS NULL
+            AND NOT EXISTS (SELECT 1 FROM ledger_entries x WHERE x.reverses_id = e.id)`, [F.co.companyId]);
+      return shown(await entryLines(e!.id));
+    };
+    await lock();
+    expect(await live()).toEqual(entry);
+    await own(F, (q) => q(`SELECT app.unlock_period_once($1, 2025, 3, 'oubli')`, [randomUUID()]));
+    await mv(F, 'delivery', F.cat.wood, 6, null, '2025-03-20T10:00:00Z');
+    await lock();
+    // everything sold: no stock left, the whole cost in the month
+    expect(await live()).toEqual(['Cr 8900 100000', 'Dr 6114 100000']);
+    expect((await stockChecks(F)).filter((x) => x.diff_centimes !== '0')).toEqual([]);
   });
 });
 
