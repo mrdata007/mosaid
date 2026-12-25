@@ -96,20 +96,6 @@ async function checkPage(b, url, out, lang) {
   await p.evaluate(() => scrollTo(0, 1500)); await p.waitForTimeout(400);
   ok('nav stays on top when scrolled', (await p.evaluate(() => document.getElementById('nav').getBoundingClientRect().top)) <= 8);
 
-  const hasAssistant = (await p.locator('#assistant').count()) > 0;
-  if (hasAssistant) {
-    const buttons = p.locator('.tab__btn');
-    await buttons.nth(2).focus();
-    await p.keyboard.press('Enter');
-    ok('keyboard selection expands its panel', await buttons.nth(2).getAttribute('aria-expanded') === 'true');
-    ok('tab click shows its scene', await p.evaluate(() => document.querySelectorAll('.scene')[2].classList.contains('is-active')));
-    await shot(p, 'state-tabs.png');
-  }
-  if ((await p.locator('#slider-apps').count()) > 0) {
-    const x0 = await p.evaluate(() => document.getElementById('slider-apps').scrollLeft);
-    await p.click('[data-for="slider-apps"] [data-dir="1"]'); await p.waitForTimeout(900);
-    ok('apps slider moves on next', Math.abs(await p.evaluate(() => document.getElementById('slider-apps').scrollLeft)) > Math.abs(x0));
-  }
   if ((await p.locator('#bill-y').count()) > 0) {
     await p.evaluate(() => scrollTo(0, 0));
     await p.click('label:has(#bill-y)'); await p.waitForTimeout(200);
@@ -178,16 +164,11 @@ async function checkPage(b, url, out, lang) {
   ok('phone: menu opens', await p.isVisible('#mpanel summary >> nth=0'));
   await p.click('#mpanel summary >> nth=0'); await p.waitForTimeout(200);
   await shot(p, 'state-phone-menu.png');
-  if (hasAssistant) {
-    await p.click('#mpanel a[href="#assistant"]'); await p.waitForTimeout(800);
-    ok('phone: menu closes after a link', !(await p.isVisible('#mpanel summary >> nth=0')));
-  } else {
-    // French-only pages (tools, templates) show the Arabic entry as a plain "français uniquement" note instead of a link.
-    const other = lang === 'ar' ? 'fr' : 'ar';
-    ok('phone: language switch link present', (await p.locator(`#mpanel a[lang="${other}"]`).count()) === 1 || (lang === 'fr' && (await p.locator('#mpanel .lang-na').count()) === 1));
-    await p.click('.nav__burger'); await p.waitForTimeout(400);
-    ok('phone: menu closes on toggle', !(await p.isVisible('#mpanel summary >> nth=0')));
-  }
+  // French-only pages (tools, templates) show the Arabic entry as a plain "français uniquement" note instead of a link.
+  const other = lang === 'ar' ? 'fr' : 'ar';
+  ok('phone: language switch link present', (await p.locator(`#mpanel a[lang="${other}"]`).count()) === 1 || (lang === 'fr' && (await p.locator('#mpanel .lang-na').count()) === 1));
+  await p.click('.nav__burger'); await p.waitForTimeout(400);
+  ok('phone: menu closes on toggle', !(await p.isVisible('#mpanel summary >> nth=0')));
   const small = await p.evaluate(() => [...document.querySelectorAll('a, button')].filter((e) => { const r = e.getBoundingClientRect(); return r.width > 0 && r.height > 0 && r.height < 24 && !e.closest('.foot ul, .foot__legal, .mega'); }).map((e) => e.textContent.trim().slice(0, 30)));
   ok('phone: tap targets at least 24 px', small.length === 0, small.join(' | '));
   ok('no JS errors', errors.length === 0, errors.join(' | '));

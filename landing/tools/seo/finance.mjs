@@ -1,4 +1,4 @@
-// Shared by both homepages and both product pages. All amounts are illustrative whole dirhams.
+// Shared by both product pages (French and Arabic). All amounts are illustrative whole dirhams.
 import fr, { pitch as frPitch } from './pages/finance-fr.mjs';
 import ar, { pitch as arPitch } from './pages/finance-ar.mjs';
 
@@ -82,7 +82,7 @@ function citations(t) {
   </aside>`;
 }
 
-export function renderFinance(lang, dedicated) {
+export function renderFinance(lang) {
   const rtl = lang === 'ar';
   const t = (f, a) => rtl ? a : f;
   const page = t(fr, ar);
@@ -91,8 +91,7 @@ export function renderFinance(lang, dedicated) {
     const value = (amount < 0 ? '−' : sign) + group(Math.abs(amount));
     return rtl ? `<span class="mf-amount">${ltr(value)} درهم</span>` : ltr(value + ' DH');
   };
-  const tag = dedicated ? 'h1' : 'h2';
-  const heading = (dedicated ? page.h1 : pitch.title).replace(t('dans votre poche.', 'في جيبك.'), '<em>$&</em>');
+  const heading = page.h1.replace(t('dans votre poche.', 'في جيبك.'), '<em>$&</em>');
   const labels = t(['Synthèse', 'Créances', 'Chèques et LCN', '13 semaines'], ['الملخص', 'مستحقات الزبناء', 'الشيكات والكمبيالات', '13 أسبوعًا']);
   const titles = t(['Synthèse hebdomadaire', 'Créances clients', 'Chèques et LCN', 'Prévision de trésorerie (13 semaines)'],
                    ['ملخص أسبوعي', 'مستحقات الزبناء', 'الشيكات والكمبيالات', 'توقعات الخزينة (13 أسبوعًا)']);
@@ -133,20 +132,19 @@ export function renderFinance(lang, dedicated) {
   const scenes = [weekly, invoices, portfolio, forecast(t, money, rtl)];
   const tab = (key, i) => `<a href="#mf-${key}" id="mt-${key}" aria-label="${titles[i]}">${icon(key)}${labels[i]}</a>`;
   const scene = (key, i) => `<div class="mf-scene" id="mf-${key}">
-        <h${dedicated ? 2 : 3}>${titles[i]}</h${dedicated ? 2 : 3}>
+        <h2>${titles[i]}</h2>
         <p class="mf-note">${notes[i]}</p>
         ${scenes[i]}
       </div>`;
-  const more = dedicated ? '' : `<a class="mf-more" href="${page.file}">${pitch.more} ${icon('arrow')}</a>`;
   return `<section id="mosaid-finance" class="mf" aria-labelledby="mf-title">
   <div class="mf-inner">
     <div class="mf-copy">
       <div class="mf-brand"><svg width="28" height="28" viewBox="0 0 28 28" aria-hidden="true"><path fill="currentColor" d="M0 13 8 5v21H0zm10-5 8-8v26h-8zm10 9 8-8v17h-8z"/></svg><bdi dir="ltr">Mosaid Finance</bdi><small>Beta</small></div>
-      <${tag} id="mf-title">${heading}</${tag}>
-      <p class="mf-lead">${dedicated ? page.lead : pitch.lead}</p>
+      <h1 id="mf-title">${heading}</h1>
+      <p class="mf-lead">${page.lead}</p>
       <ul class="mf-proofs">${pitch.proofs.map((text, i) => `<li>${icon(['invoice','message','curve'][i])}${text}</li>`).join('')}</ul>
       <div class="mf-actions">
-        <a class="btn btn--primary btn--lg" href="${t('inscription/', 'inscription/ar.html')}">${pitch.cta}</a>${more}
+        <a class="btn btn--primary btn--lg" href="${t('inscription/', 'inscription/ar.html')}">${pitch.cta}</a>
       </div>
       <p class="mf-access">${t('Accès selon activation, formule et droits.', 'حسب تفعيل الخدمة والاشتراك والصلاحيات.')}</p>
     </div>

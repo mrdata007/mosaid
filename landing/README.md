@@ -14,6 +14,8 @@ Static site, served as it is: `index.html`, `ar.html`, `tarifs.html`, `ar-tarifs
 `POST /v1/public/site-posts`, migration 1459). Check at 360 px against a mock API: `node tools/actualites-360-check.mjs`.
 The web app lives at `app.mosaid.ma`; this folder is only the marketing page.
 
+- **Home page kept short** (Ali, 2026-12-25): one pill, one huge line, one sentence, one button, the product picture, eight
+  tiles, the video. Details belong on the topic pages: do not add text sections back to `index.html` / `ar.html`.
 - **Layout** modelled on rillet.com (section order, grid, type scale, nav / footer pattern, scroll and hover behaviour).
   **Content is ours**: French copy taken from `PROJECT.md` and `docs/superpowers/plans/*`, Mosaid logo (`brand/logo/`),
   icons and pictures drawn in SVG / CSS, demo figures labelled "Données fictives". No Rillet text, image, font or code.

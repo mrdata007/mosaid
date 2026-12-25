@@ -40,12 +40,11 @@
 .mf .mf-lead { max-width: 46ch; margin-block-start: 22px; font-size: clamp(17px, 1.34vw, 21px); line-height: 1.42; text-wrap: pretty; color: var(--indigo-100); }
 .mf ul, .mf ol { padding: 0; margin: 0; list-style: none; }
 .mf .mf-proofs { display: grid; gap: 10px; margin-block: 26px 32px; font-size: clamp(14px, 1.08vw, 17px); }
-.mf-proofs li, .mf-more, .mf-actions, .mf-toolbar strong, .mf-trough > span, .mf-draft strong { display: flex; align-items: center; gap: 10px; }
+.mf-proofs li, .mf-actions, .mf-toolbar strong, .mf-trough > span, .mf-draft strong { display: flex; align-items: center; gap: 10px; }
 .mf-proofs .mf-icon { color: var(--indigo-300); width: 20px; height: 20px; }
 .mf-actions { flex-wrap: wrap; gap: 12px 24px; }
 .mf-actions .btn { min-height: 52px; padding-inline: 24px; font-weight: 610; }
-.mf-more { gap: 6px; font-size: 15px; min-height: 44px; font-weight: 550; }
-.mf-more:hover, .mf-sources a:hover { text-decoration: underline; text-underline-offset: 4px; }
+.mf-sources a:hover { text-decoration: underline; text-underline-offset: 4px; }
 .mf-access, .mf-example { color: var(--mf-muted); font-size: 13px; margin-block-start: 12px; }
 .mf-stage { position: relative; min-inline-size: 0; padding: 24px 0; }
 .mf-stage::before, .mf-stage::after {
@@ -150,7 +149,7 @@
 .mf-sources p { max-width: 78ch; }
 .mf-sources a { color: var(--indigo-100); text-decoration: underline; text-underline-offset: 2px; }
 [dir="rtl"] .mf-stage::before, [dir="rtl"] .mf-stage::after { inset: -40px 11% 2% calc(-1 * var(--gutter)); transform: scaleX(-1); }
-[dir="rtl"] .mf-more svg, [dir="rtl"] .mf-balance svg { transform: scaleX(-1); }
+[dir="rtl"] .mf-balance svg { transform: scaleX(-1); }
 [dir="rtl"] .mf-progress { transform-origin: right; }
 [lang="ar"] .mf #mf-title { line-height: 1.36; letter-spacing: 0; font-size: clamp(48px, 5vw, 76px); }
 [lang="ar"] .mf :is(.mf-brand, .mf-scene h2, .mf-scene h3) { letter-spacing: 0; line-height: 1.4; }
@@ -191,7 +190,7 @@
   .mf .mf-proofs { font-size: 14px; margin-block: 16px 22px; }
   [lang="ar"] .mf .mf-proofs { font-size: 16px; }
   .mf-actions { gap: 2px 14px; }
-  .mf-actions .btn, .mf-actions .mf-more { font-size: 14px; }
+  .mf-actions .btn { font-size: 14px; }
   .mf-actions .btn { min-height: 46px; }
   .mf-access { margin-block-start: 8px; }
   .mf-stage { margin-block-start: 24px; }

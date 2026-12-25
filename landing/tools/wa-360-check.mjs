@@ -46,8 +46,8 @@ await new Promise((r) => site.listen(0, '127.0.0.1', r));
 const base = `http://127.0.0.1:${site.address().port}`;
 
 const PAGES = [
-  { path: '/index.html', dir: 'ltr', hasWa: true },
-  { path: '/ar.html', dir: 'rtl', hasWa: true },
+  { path: '/index.html', dir: 'ltr', hasWa: false },
+  { path: '/ar.html', dir: 'rtl', hasWa: false },
   { path: '/tarifs.html', dir: 'ltr', hasWa: false },
   { path: '/ar-tarifs.html', dir: 'rtl', hasWa: false },
   { path: '/merci.html', dir: 'ltr', hasWa: true },

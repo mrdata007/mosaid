@@ -3,7 +3,6 @@ export const pitch = {
   lead: 'Lundi matin, aurez-vous de quoi payer vendredi ? Repérez la facture qui change la donne et prenez 13 semaines d’avance.',
   proofs: ['Les pièces derrière chaque montant de la synthèse', 'Des relances à adapter et à envoyer vous-même', 'Deux scénarios, avec et sans encaissements'],
   cta: 'Créer mon compte',
-  more: 'Explorer les 4 vues',
 };
 
 export default {
