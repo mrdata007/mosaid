@@ -69,7 +69,7 @@
   "refusal": {
     "network": "Pas de réseau. Appuyez à nouveau.",
     "forbidden": "Ce téléphone n'a pas l'autorisation pour cette action.",
-    "not_found": "Ce travail n'existe plus.",
+    "not_found": "Ce travail ou cette personne n'est plus disponible.",
     "run_closed": "Ce travail a été clôturé par le bureau.",
     "invalid_input": "Quantité refusée. Vérifiez le nombre.",
     "invalid_event": "Déjà envoyé avec d'autres valeurs. Rechargez la page.",

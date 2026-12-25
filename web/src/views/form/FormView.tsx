@@ -88,6 +88,7 @@ function NotFound() {
 }
 
 function FormScreen({ def, rec, isNew, source, ctx, onHold }: { def: AnyForm; rec: unknown; isNew: boolean; source: unknown; ctx: FormContext; onHold: (held: boolean) => void }) {
+  const cleanFirstId = useId();
   const { t } = useTranslation('views');
   const label = useLabel();
   const granted = usePermissions();
@@ -543,8 +544,12 @@ function FormScreen({ def, rec, isNew, source, ctx, onHold }: { def: AnyForm; re
                 </span>
                 {menuActions.length > 0 && (
                   <Dropdown label={t('actions')} button={taskMenu || overflow.length > 0 ? <><MoreIcon />{t('actions')}</> : <GearIcon />} buttonClassName={taskMenu || overflow.length > 0 ? 'o-btn o-btn--secondary' : 'o-cp__gear'} menuClassName="o-menu">
-                    {(close) =>
-                      menuActions.map((x) => (
+                    {(close) => <>
+                      {dirty && menuActions.some((x) => x.requiresClean) && (
+                        // Said in the menu itself: a phone shows no title on a disabled entry
+                        <p id={cleanFirstId} className="o-menu__note" role="none">{t('actionsMenu.saveBeforeAction')}</p>
+                      )}
+                      {menuActions.map((x) => (
                         <button
                           key={x.id}
                           type="button"
@@ -553,7 +558,7 @@ function FormScreen({ def, rec, isNew, source, ctx, onHold }: { def: AnyForm; re
                           data-destructive={(taskMenu || overflow.includes(x)) && x.destructive || undefined}
                           aria-disabled={x.stub || undefined}
                           disabled={busy || locked(x) || (x.requiresClean && dirty)}
-                          title={x.requiresClean && dirty ? t('actionsMenu.saveBeforeAction') : undefined}
+                          aria-describedby={x.requiresClean && dirty ? cleanFirstId : undefined}
                           onClick={() => {
                             if (x.stub) return;
                             close();
@@ -562,8 +567,8 @@ function FormScreen({ def, rec, isNew, source, ctx, onHold }: { def: AnyForm; re
                         >
                           {x.labelAs && rec ? <x.labelAs rec={rec} /> : label(x.labelKey)}
                         </button>
-                      ))
-                    }
+                      ))}
+                    </>}
                   </Dropdown>
                 )}
                 <span className="o-form-dirty" data-visible={dirty || isNew || undefined}>

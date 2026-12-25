@@ -1,4 +1,4 @@
-import { bankDepositsGet, bankStatementRefusal, issuedLinkBankLine, issuedList, paymentsGet, paymentsList, bankConfirm, bankStatementLines, bankStatementProposals, bankStatementsList, bankMatches, bankStatementGrid, statementAccounts, mePermissions } from '@erp/contract';
+import { bankDepositsGet, bankStatementRefusal, issuedLinkBankLine, issuedList, paymentsGet, paymentsList, bankConfirm, bankStatementLines, bankStatementProposals, bankStatementsList, bankMatches, bankStatementGrid, bankUndo, statementAccounts, mePermissions } from '@erp/contract';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -33,6 +33,36 @@ it('opens a bank line and shows two proposals without submitting a confirmation'
   expect(await screen.findByText(/FICTIF-1/)).toBeInTheDocument();
   expect(screen.queryByRole('button', { name: /Confirmer/ })).toBeNull();
   expect(transport.calls.some(c => c.name === 'bank_statements.confirm')).toBe(false);
+});
+
+it.each([
+  ['fr', /remet le chèque ou l’effet à son statut d’avant/, 'La TVA de ce mois est déjà déclarée. Rien n’a été modifié.'],
+  ['ar', /يعيد الشيك أو الكمبيالة إلى حالته السابقة/, 'تم التصريح بالضريبة على القيمة المضافة لهذا الشهر. لم يتغير أي شيء.'],
+] as const)('a cleared cheque can be undone from its bank line, its effect said before, a refusal in words (%s)', async (lang, effect, refused) => {
+  await setLanguage(lang);
+  try {
+    const id = '11111111-1111-4111-8111-111111111111';
+    const match = '22222222-2222-4222-8222-222222222222';
+    const transport = fixtureTransport([
+      fixture(mePermissions, ['bank.view', 'bank.reconcile', 'cash.manage']), ...companyServer(), fixture(statementAccounts, [{ id, label: 'Compte fictif' }]),
+      fixture(bankStatementsList, [{ id, accountId: id, start: '2026-11-01', end: '2026-11-30', opening: '0', closing: '1000', status: 'reconciled', checks: [] }]),
+      fixture(bankStatementLines, [{ id, line: 1, date: '2026-11-02', label: 'Remise fictive', amount: '1000', balance: null, accountantReview: false, keywordFlag: false }]),
+      fixture(bankMatches, [{ matchId: match, kind: 'payment', id: match, amount: '1000', action: 'clear', manualOverride: false }]), fixture(bankStatementProposals, []),
+      failure(bankUndo, 409, 'document_linked'),
+    ], { 'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Essai' } } });
+    const router = createMemoryRouter(appRoutes(), { initialEntries: ['/a/comptabilite/rapprocher'] });
+    render(<SessionGate transport={transport} queryClient={createQueryClient()}><ShellConfigProvider><RouterProvider router={router} /></ShellConfigProvider></SessionGate>);
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: /Compte fictif/ }, { timeout: 10_000 }));
+    await user.click(await screen.findByRole('button', { name: /Remise fictive/ }));
+    const undo = await screen.findByRole('button', { name: i18n.t('sage-task-3.undo', { ns: 'compta' }) });
+    expect(undo).toHaveAccessibleDescription(effect);
+    await user.click(undo);
+    expect(await screen.findByText(refused)).toBeInTheDocument();
+    expect(transport.calls.filter((c) => c.name === bankUndo.name).map((c) => (c.input as { matchId: string }).matchId)).toEqual([match]);
+  } finally {
+    await setLanguage('fr');
+  }
 });
 
 it.each(['file', 'manual'])('opens the statement form from the %s shortcut without making an entry', async entry => {

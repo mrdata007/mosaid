@@ -10,7 +10,7 @@ import { useId, useState } from 'react';
 import { ApiFailure } from '../../api/errors';
 import { useApiClient } from '../../api/query';
 import { i18n } from '../../i18n';
-import { useLabel } from '../../shell/context';
+import { useLabel, usePermissions } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
 import { parseQty, qtyInput } from '../../views/form/parse';
 import type { FormAction } from '../../views/form/types';
@@ -19,6 +19,7 @@ import type { Status } from '../../mosaid/Shape';
 import { useToast } from '../../views/states/states';
 import type { LabelKey } from '../registry';
 import { refusalText } from './receptions';
+import { isStockSiteScoped } from './site-scope';
 
 const k = (s: string) => `inventaire:lots.${s}` as LabelKey;
 const s = (x: string) => `inventaire:stockSettings.${x}` as LabelKey;
@@ -103,6 +104,7 @@ export function StockSettingsDialog({ rec, onClose }: { rec: Settable; onClose: 
   const client = useApiClient();
   const queryClient = useQueryClient();
   const toast = useToast();
+  const scoped = isStockSiteScoped(usePermissions());
   const fid = useId();
   const [min, setMin] = useState(rec.minQtyBase === null ? '' : qtyInput(rec.minQtyBase));
   const [tracks, setTracks] = useState(rec.tracksBatches);
@@ -144,7 +146,7 @@ export function StockSettingsDialog({ rec, onClose }: { rec: Settable; onClose: 
         <label className="o-field__label" htmlFor={`${fid}-tracks`}>{label(s('tracks'))}</label>
         <div className="o-field__value">
           <input id={`${fid}-tracks`} type="checkbox" className="o-check" checked={tracks} onChange={(e) => setTracks(e.target.checked)} />
-          <div className="o-br-hint">{label(s(rec.batchMismatch ? 'mismatch' : 'tracksHelp'))}</div>
+          <div className="o-br-hint">{label(s(rec.batchMismatch ? 'mismatch' : 'tracksHelp'))}{scoped && ` ${label(s('otherSites'))}`}</div>
         </div>
       </div>
       {message && <p className="o-inv-refusal" role="alert">{message}</p>}

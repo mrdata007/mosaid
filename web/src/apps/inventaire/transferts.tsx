@@ -21,7 +21,7 @@ import { sendOrKeep, type KeepInfo } from '../../offline/slot';
 import type { LabelKey } from '../registry';
 import { StockEvent, stockRefusal } from './events';
 import { itemSource, PICKING_STATE } from './receptions';
-import { isStockSiteScoped } from './stock';
+import { isStockSiteScoped } from './site-scope';
 import { todayMorocco } from '../ventes/vat2026';
 import { scanIntoBaseLines } from '../../views/scan/lines';
 import { qtyText, type ScanHit } from '../../views/scan/resolve';

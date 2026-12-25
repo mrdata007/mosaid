@@ -412,6 +412,24 @@ describe('Product form (V-11)', () => {
   });
 
   it.each([
+    ['fr', frVentes, 'Vous ne voyez pas le stock des autres chantiers. S’il en reste, demandez au bureau de changer ce réglage.'],
+    ['ar', arVentes, 'لا ترى مخزون الأوراش الأخرى. إذا بقي منه شيء، فاطلب من المكتب تغيير هذا الإعداد.'],
+  ] as const)('a person limited to his sites (%s): the batch box says that stock elsewhere may hold it', async (lang, ventes, reason) => {
+    await setLanguage(lang);
+    try {
+      const { user } = renderAt(`/a/ventes/produits/${FIRST.id}`, [...FULL.filter((p) => p !== 'sites.view_all'), 'sites.view']);
+      await user.click(await screen.findByRole('tab', { name: ventes.produitForm.tabs.inventory }));
+      expect(screen.getByText(reason, { exact: false })).toBeInTheDocument();
+      cleanup();
+      const office = renderAt(`/a/ventes/produits/${FIRST.id}`, [...FULL, 'sites.view', 'sites.view_all']);
+      await office.user.click(await screen.findByRole('tab', { name: ventes.produitForm.tabs.inventory }));
+      expect(screen.queryByText(reason, { exact: false })).toBeNull();
+    } finally {
+      await setLanguage('fr');
+    }
+  });
+
+  it.each([
     ['fr', frVentes, frViews, 'Une partie du stock ne suit pas ce réglage : changez-le pour pouvoir sortir cette partie.'],
     ['ar', arVentes, arViews, 'جزء من المخزون لا يوافق هذا الإعداد: غيّره لتتمكن من إخراج هذا الجزء.'],
   ] as const)('stock that does not fit the batch setting (1606, %s): the box is open, says why, and is saved', async (lang, ventes, views, reason) => {
