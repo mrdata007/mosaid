@@ -36,9 +36,11 @@ it('opens a bank line and shows two proposals without submitting a confirmation'
 });
 
 it.each([
-  ['fr', /remet le chèque ou l’effet à son statut d’avant/, 'La TVA de ce mois est déjà déclarée. Rien n’a été modifié.'],
-  ['ar', /يعيد الشيك أو الكمبيالة إلى حالته السابقة/, 'تم التصريح بالضريبة على القيمة المضافة لهذا الشهر. لم يتغير أي شيء.'],
-] as const)('a cleared cheque can be undone from its bank line, its effect said before, a refusal in words (%s)', async (lang, effect, refused) => {
+  ['fr', /remet le chèque ou l’effet à son statut d’avant/, 'La TVA de ce mois est déjà déclarée. Rien n’a été modifié.', 'document_linked'],
+  ['ar', /يعيد الشيك أو الكمبيالة إلى حالته السابقة/, 'تم التصريح بالضريبة على القيمة المضافة لهذا الشهر. لم يتغير أي شيء.', 'document_linked'],
+  ['fr', /remet le chèque ou l’effet à son statut d’avant/, 'L’argent de ce chèque a été rendu au client : annulez d’abord le remboursement. Rien n’a été modifié.', 'refund_linked'],
+  ['ar', /يعيد الشيك أو الكمبيالة إلى حالته السابقة/, 'رُدّ مال هذا الشيك للزبون: ألغِ ردّ المال أولاً. لم يتغير أي شيء.', 'refund_linked'],
+] as const)('a cleared cheque can be undone from its bank line, its effect said before, a refusal in words (%s)', async (lang, effect, refused, code) => {
   await setLanguage(lang);
   try {
     const id = '11111111-1111-4111-8111-111111111111';
@@ -48,7 +50,7 @@ it.each([
       fixture(bankStatementsList, [{ id, accountId: id, start: '2026-11-01', end: '2026-11-30', opening: '0', closing: '1000', status: 'reconciled', checks: [] }]),
       fixture(bankStatementLines, [{ id, line: 1, date: '2026-11-02', label: 'Remise fictive', amount: '1000', balance: null, accountantReview: false, keywordFlag: false }]),
       fixture(bankMatches, [{ matchId: match, kind: 'payment', id: match, amount: '1000', action: 'clear', manualOverride: false }]), fixture(bankStatementProposals, []),
-      failure(bankUndo, 409, 'document_linked'),
+      failure(bankUndo, 409, code),
     ], { 'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Essai' } } });
     const router = createMemoryRouter(appRoutes(), { initialEntries: ['/a/comptabilite/rapprocher'] });
     render(<SessionGate transport={transport} queryClient={createQueryClient()}><ShellConfigProvider><RouterProvider router={router} /></ShellConfigProvider></SessionGate>);
