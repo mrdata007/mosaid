@@ -1,0 +1,264 @@
+-- 1622 Follow-up fixes: cheques, VAT deductions, workshop, lock order; four readers read less. (REVIEW STOP: money; stock).
+--
+-- 1. app._payment_day: the day from which the next step of a payment may be recorded. A paper back to recorded / deposited after an
+--    undone clearing goes back to the day of its history, whenever it was undone. No row is rewritten.
+-- 2. app._ledger_vat_ded_declared: a deduction already declared keeps the base it was declared with when only its rounding differs
+--    (same VAT, less than 1 DH): the next period does not take it up again.
+-- 3. app._document_open_rows_for, app._ledger_pending_events: app._payment_status_live written set-wise, same rows.
+-- 4. app._collection_on_account, app._aging, app._credit_rows: sums made once per document and payment, same amounts.
+-- 5. app.issued_unlink_bank_line_once: a paper that came back unpaid answers instrument_bounced, as app.bank_undo_once.
+-- 6. app.propose_material_usage: the store of the run when none is sent, never the damaged store nor a site store, as
+--    app.add_material_usage (1617).
+-- 7. app.set_item_stock_settings: company, cost row, then item, the order of the stock movements.
+--
+-- Patched in place, from: set_payment_status 1320, bank_proposals 1601, bank_line_choices, issued_unlink_bank_line_once, _aging,
+-- _collection_on_account, _document_open_rows_for, _ledger_pending_events, propose_material_usage 1621,
+-- issued_bank_line_candidates 0998, _ledger_vat_ded_period and _ledger_vat_compute_filing 1620, _credit_rows 1604,
+-- set_item_stock_settings 1606. The VAT part is guarded as 1620.
+
+CREATE FUNCTION app._payment_day(p public.payments)
+RETURNS date LANGUAGE sql STABLE SET search_path = pg_catalog, app, public AS $$
+  SELECT CASE WHEN p.status IN ('recorded', 'deposited') AND p.status_changed_on > p.paid_on
+              THEN least(p.status_changed_on, (SELECT h.on_day FROM app._payment_status_live h
+                                                WHERE h.company_id = p.company_id AND h.payment_id = p.id ORDER BY h.seq DESC LIMIT 1))
+              ELSE p.status_changed_on END
+$$;
+ALTER FUNCTION app._payment_day(public.payments) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app._payment_day(public.payments) FROM PUBLIC, app_user;
+
+-- p_cur: the rows of app._ledger_vat_ded_json up to the end of the period that starts on p_start.
+CREATE FUNCTION app._ledger_vat_ded_declared(p_company uuid, p_start date, p_cur jsonb)
+RETURNS jsonb LANGUAGE plpgsql STABLE SET search_path = pg_catalog, app, public AS $$
+BEGIN
+  -- Only against frozen returns that reach the period, as app._ledger_vat_ded_period.
+  IF NOT EXISTS (SELECT 1 FROM public.vat_returns r WHERE r.company_id = p_company AND r.period_end = p_start - 1) THEN
+    RETURN p_cur;
+  END IF;
+  RETURN (
+    WITH cur AS (
+      SELECT e.d, e.n, concat_ws(' ', e.d->>'r_kind', e.d->>'r_doc', coalesce(e.d->>'r_pay', '-'), e.d->>'r_rate', e.d->>'r_assets',
+                                 (e.d->>'r_excluded') IS NOT NULL) AS k
+        FROM jsonb_array_elements(p_cur) WITH ORDINALITY AS e (d, n)
+    ), sums AS (
+      -- One pass over both sides: what is declared and what is found today, per bill, payment, rate and class.
+      SELECT z.k, min(z.n) AS n, (sum(z.base) FILTER (WHERE z.n IS NULL) - sum(z.base) FILTER (WHERE z.n IS NOT NULL))::bigint AS base
+        FROM (SELECT cur.k, cur.n, (cur.d->>'r_base')::bigint AS base, (cur.d->>'r_vat')::bigint AS vat, (cur.d->>'r_lost')::bigint AS lost
+                FROM cur WHERE (cur.d->>'r_rate')::integer > 0
+              UNION ALL
+              SELECT concat_ws(' ', y.d->>'kind', y.d->>'doc', coalesce(y.d->>'pay', '-'), y.d->>'rate', y.d->>'assets',
+                               (y.d->>'excluded') IS NOT NULL), NULL, (y.d->>'base')::bigint, (y.d->>'vat')::bigint, (y.d->>'lost')::bigint
+                FROM public.vat_returns r CROSS JOIN LATERAL jsonb_array_elements(r.deductions) AS y (d)
+               WHERE r.company_id = p_company AND r.period_end < p_start AND (y.d->>'rate')::integer > 0) z
+       GROUP BY z.k
+      HAVING sum(z.vat) FILTER (WHERE z.n IS NULL) = sum(z.vat) FILTER (WHERE z.n IS NOT NULL)
+         AND sum(z.lost) FILTER (WHERE z.n IS NULL) = sum(z.lost) FILTER (WHERE z.n IS NOT NULL)
+         AND abs(sum(z.base) FILTER (WHERE z.n IS NULL) - sum(z.base) FILTER (WHERE z.n IS NOT NULL)) BETWEEN 1 AND 99
+    )
+    SELECT coalesce(jsonb_agg(CASE WHEN s.n IS NULL THEN cur.d
+                                   ELSE jsonb_set(cur.d, '{r_base}', to_jsonb((cur.d->>'r_base')::bigint + s.base)) END ORDER BY cur.n), '[]'::jsonb)
+      FROM cur LEFT JOIN sums s ON s.n = cur.n);
+END $$;
+ALTER FUNCTION app._ledger_vat_ded_declared(uuid,date,jsonb) OWNER TO app_owner;
+REVOKE ALL ON FUNCTION app._ledger_vat_ded_declared(uuid,date,jsonb) FROM PUBLIC, app_user;
+
+SET LOCAL check_function_bodies = off;  -- as 1601
+DO $patch$
+DECLARE r record; body text; n int; guarded boolean;
+BEGIN
+  guarded := (SELECT count(*) FROM public.schema_migrations WHERE version IN ('0324', '0331', '0332')) < 3;
+  FOR r IN SELECT * FROM (VALUES
+    -- 1
+    (false, 'app.set_payment_status(uuid,app.payment_status,date,text,text)', 1,
+     $o$p_on < p.status_changed_on$o$, $n$p_on < app._payment_day(p)$n$),
+    (false, 'app.bank_proposals(uuid)', 1,
+     $o$p.status_changed_on <= l.booked_on$o$, $n$app._payment_day(p) <= l.booked_on$n$),
+    (false, 'app.bank_line_choices(uuid)', 1,
+     $o$l.booked_on BETWEEN p.status_changed_on AND p.status_changed_on + co.bank_match_window_days$o$,
+     $n$l.booked_on BETWEEN app._payment_day(p) AND p.status_changed_on + co.bank_match_window_days$n$),
+    (false, 'app.issued_bank_line_candidates(uuid)', 1,
+     $o$THEN p.paid_on ELSE p.status_changed_on END$o$, $n$THEN p.paid_on ELSE app._payment_day(p) END$n$),
+    -- 2
+    (true, 'app._ledger_vat_ded_period(uuid,date,date,jsonb,jsonb)', 1,
+     $o$coalesce(p_cur, app._ledger_vat_ded_json(p_company, p_end))$o$,
+     $n$coalesce(p_cur, app._ledger_vat_ded_declared(p_company, p_start, app._ledger_vat_ded_json(p_company, p_end)))$n$),
+    (true, 'app._ledger_vat_compute_filing(uuid,integer,integer,text,boolean)', 1,
+     $o$    o_ded := app._ledger_vat_ded_period($o$,
+     $n$    v_dend := app._ledger_vat_ded_declared(p_company, v_start, v_dend);  -- 1622
+    o_ded := app._ledger_vat_ded_period($n$),
+    -- 3
+    (false, 'app._document_open_rows_for(uuid,text,uuid,uuid[],date)', 1,
+     $o$        FROM app._payment_status_live x, co
+       WHERE x.company_id = co.id AND x.on_day <= p_as_of AND x.payment_id IN (SELECT al.payment_id FROM al)
+$o$,
+     $n$        -- 1622: the rows of app._payment_status_live, each payment read once
+        FROM (SELECT y.payment_id, y.status, y.on_day, y.seq, lead(y.status) OVER k AS after, lag(y.status) OVER k AS before
+                FROM public.payment_status_history y, co
+               WHERE y.company_id = co.id AND y.payment_id IN (SELECT al.payment_id FROM al)
+              WINDOW k AS (PARTITION BY y.payment_id ORDER BY y.seq)) x
+       WHERE x.on_day <= p_as_of
+         AND NOT (x.status = 'cleared' AND coalesce(x.after IN ('recorded', 'deposited'), false))
+         AND NOT (x.status IN ('recorded', 'deposited') AND coalesce(x.before = 'cleared', false))
+$n$),
+    (true, 'app._ledger_pending_events(uuid)', 1,
+     $o$          FROM app._payment_status_live h WHERE h.company_id = p_company
+        UNION ALL
+$o$,
+     $n$          -- 1622: the rows of app._payment_status_live, the clearings undone found first
+          FROM public.payment_status_history h
+         WHERE h.company_id = p_company
+           AND NOT EXISTS (
+             SELECT 1 FROM public.payment_status_history b
+               JOIN public.payment_status_history n ON n.company_id = b.company_id AND n.payment_id = b.payment_id AND n.seq > b.seq
+                AND n.status IN ('recorded', 'deposited')
+              WHERE b.status = 'cleared' AND b.company_id = h.company_id AND b.payment_id = h.payment_id AND h.seq IN (b.seq, n.seq)
+                AND NOT EXISTS (SELECT 1 FROM public.payment_status_history z WHERE z.company_id = b.company_id
+                                 AND z.payment_id = b.payment_id AND z.seq > b.seq AND z.seq < n.seq))
+        UNION ALL
+$n$),
+    -- 4
+    (false, 'app._collection_on_account(uuid,uuid[],date)', 1,
+     $o$      SELECT d.partner AS cid,
+             greatest(
+               -(d.ttc - coalesce((SELECT c.amt FROM credits c WHERE c.doc = d.id), 0)
+                       - coalesce((SELECT sum(a.gross) FROM allocs a WHERE a.doc = d.id), 0)
+                       + coalesce((SELECT sum(f.amount_centimes) FROM refunds f WHERE f.invoice_id = d.id), 0)),
+               0
+             )::bigint AS amt
+        FROM docs d
+$o$,
+     $n$      -- 1622: one pass, each source read once
+      SELECT (array_agg(z.partner) FILTER (WHERE z.doc))[1] AS cid, greatest(-sum(z.amt), 0)::bigint AS amt
+        FROM (SELECT d.id, true AS doc, d.partner, d.ttc::numeric AS amt FROM docs d
+              UNION ALL SELECT c.doc, false, NULL, -c.amt FROM credits c
+              UNION ALL SELECT a.doc, false, NULL, -a.gross FROM allocs a
+              UNION ALL SELECT f.invoice_id, false, NULL, f.amount_centimes FROM refunds f) z
+       GROUP BY z.id HAVING bool_or(z.doc)
+$n$),
+    (false, 'app._collection_on_account(uuid,uuid[],date)', 1,
+     $o$      SELECT p.partner AS cid,
+             greatest(p.amount_centimes - coalesce((SELECT sum(a.amount_centimes) FROM allocs a WHERE a.payment_id = p.id), 0)
+                        - coalesce((SELECT sum(f.amount_centimes) FROM refunds f WHERE f.payment_id = p.id), 0), 0)::bigint AS amt
+        FROM pays p
+$o$,
+     $n$      SELECT (array_agg(z.partner) FILTER (WHERE z.pay))[1] AS cid, greatest(sum(z.amt), 0)::bigint AS amt
+        FROM (SELECT p.id, true AS pay, p.partner, p.amount_centimes::numeric AS amt FROM pays p
+              UNION ALL SELECT a.payment_id, false, NULL, -a.amount_centimes FROM allocs a
+              UNION ALL SELECT f.payment_id, false, NULL, -f.amount_centimes FROM refunds f) z
+       GROUP BY z.id HAVING bool_or(z.pay)
+$n$),
+    (false, 'app._aging(text,date)', 1,
+     $o$      SELECT d.partner, d.due,
+             d.ttc - coalesce((SELECT c.amt FROM credits c WHERE c.doc = d.id), 0)
+                   - coalesce((SELECT sum(a.gross) FROM allocs a WHERE a.doc = d.id), 0)
+                   + coalesce((SELECT sum(f.amount_centimes) FROM refunds f WHERE f.invoice_id = d.id), 0) AS open
+        FROM docs d
+$o$,
+     $n$      -- 1622: one pass, each source read once
+      SELECT (array_agg(z.partner) FILTER (WHERE z.doc))[1] AS partner, max(z.due) AS due, sum(z.amt) AS open
+        FROM (SELECT d.id, true AS doc, d.partner, d.due, d.ttc::numeric AS amt FROM docs d
+              UNION ALL SELECT c.doc, false, NULL, NULL, -c.amt FROM credits c
+              UNION ALL SELECT a.doc, false, NULL, NULL, -a.gross FROM allocs a
+              UNION ALL SELECT f.invoice_id, false, NULL, NULL, f.amount_centimes FROM refunds f) z
+       GROUP BY z.id HAVING bool_or(z.doc)
+$n$),
+    (false, 'app._aging(text,date)', 1,
+     $o$      SELECT p.partner, 0, 0, 0, 0, 0, 0, 0,
+             p.amount_centimes - coalesce((SELECT sum(a.amount_centimes) FROM allocs a WHERE a.payment_id = p.id), 0)
+                               - coalesce((SELECT sum(f.amount_centimes) FROM refunds f WHERE f.payment_id = p.id), 0), 0
+        FROM pays p
+$o$,
+     $n$      SELECT p.partner, 0, 0, 0, 0, 0, 0, 0, p.amount_centimes, 0 FROM pays p
+      UNION ALL
+      SELECT a.partner, 0, 0, 0, 0, 0, 0, 0, -a.amount_centimes, 0 FROM allocs a
+      UNION ALL
+      SELECT p.partner, 0, 0, 0, 0, 0, 0, 0, -f.amount_centimes, 0 FROM refunds f JOIN pays p ON p.id = f.payment_id
+$n$),
+    (false, 'app._credit_rows(uuid[],uuid)', 1,
+     $o$             EXISTS (SELECT 1 FROM public.payment_allocations a WHERE a.company_id = (SELECT co.id FROM co) AND a.payment_id = pay.id) AS was_allocated,
+             EXISTS (SELECT 1 FROM public.payment_allocations a JOIN docs ON docs.document_id = a.invoice_id
+                      WHERE a.company_id = (SELECT co.id FROM co) AND a.payment_id = pay.id AND docs.open_centimes > 0) AS invoice_open
+        FROM pay WHERE pay.status = 'bounced'
+$o$,
+     $n$             x.payment_id IS NOT NULL AS was_allocated, coalesce(x.invoice_open, false) AS invoice_open
+        -- 1622: the open invoices read once, not once per bounced paper
+        FROM pay LEFT JOIN (SELECT a.payment_id, bool_or(a.invoice_id IN (SELECT docs.document_id FROM docs WHERE docs.open_centimes > 0)) AS invoice_open
+                              FROM public.payment_allocations a
+                             WHERE a.company_id = (SELECT co.id FROM co) AND a.payment_id IN (SELECT q.id FROM pay q WHERE q.status = 'bounced')
+                             GROUP BY a.payment_id) x ON x.payment_id = pay.id
+       WHERE pay.status = 'bounced'
+$n$),
+    -- 5
+    (false, 'app.issued_unlink_bank_line_once(uuid,uuid,text)', 1,
+     $o$        IF p.status <> 'cleared' THEN
+$o$,
+     $n$        IF p.status = 'bounced' THEN  -- 1622
+          RAISE EXCEPTION 'instrument_bounced';
+        END IF;
+        IF p.status <> 'cleared' THEN
+$n$),
+    -- 6
+    (false, 'app.propose_material_usage(uuid,uuid,uuid,uuid,numeric,app.usage_direction,app.usage_source,uuid,text,uuid,uuid)', 1,
+     $o$    SELECT r.status INTO v_status FROM public.production_runs r
+$o$,
+     $n$    SELECT r.status, coalesce(p_location_id, r.location_id) INTO v_status, v_location FROM public.production_runs r
+$n$),
+    (false, 'app.propose_material_usage(uuid,uuid,uuid,uuid,numeric,app.usage_direction,app.usage_source,uuid,text,uuid,uuid)', 1,
+     $o$    IF p_location_id IS NULL THEN
+$o$, $n$    IF v_location IS NULL THEN
+$n$),
+    (false, 'app.propose_material_usage(uuid,uuid,uuid,uuid,numeric,app.usage_direction,app.usage_source,uuid,text,uuid,uuid)', 1,
+     $o$l.company_id = v_company AND l.id = p_location_id;
+    END IF;
+    IF v_location IS NULL THEN
+      RAISE EXCEPTION 'not_found';
+    END IF;
+$o$,
+     $n$l.company_id = v_company AND l.id = v_location;
+    END IF;
+    IF v_location IS NULL THEN
+      RAISE EXCEPTION 'not_found';
+    END IF;
+    -- 1622: the stores a run may have, as app.add_material_usage.
+    IF EXISTS (SELECT 1 FROM public.locations l
+                WHERE l.company_id = v_company AND l.id = v_location AND l.kind IN ('damaged', 'site')) THEN
+      RAISE EXCEPTION 'invalid_movement';
+    END IF;
+$n$),
+    -- 7
+    (false, 'app.set_item_stock_settings(uuid,numeric,boolean)', 1,
+     $o$    v_tracks boolean;
+  BEGIN
+$o$, $n$    v_tracks boolean;
+    v_stock boolean := false;
+  BEGIN
+$n$),
+    (false, 'app.set_item_stock_settings(uuid,numeric,boolean)', 1,
+     $o$    SELECT i.tracks_batches INTO v_tracks FROM public.items i WHERE i.company_id = c AND i.id = p_item_id FOR UPDATE;
+$o$,
+     $n$    -- 1622: the stock first, then the item, as the movements: nothing waits while the item is held.
+    IF EXISTS (SELECT 1 FROM public.items i WHERE i.company_id = c AND i.id = p_item_id AND i.tracks_batches <> p_tracks_batches) THEN
+      PERFORM 1 FROM public.companies x WHERE x.id = c FOR SHARE;
+      PERFORM app._lock_item_costs(c, p_item_id);
+      v_stock := true;
+    END IF;
+    SELECT i.tracks_batches INTO v_tracks FROM public.items i WHERE i.company_id = c AND i.id = p_item_id FOR UPDATE;
+$n$),
+    (false, 'app.set_item_stock_settings(uuid,numeric,boolean)', 1,
+     $o$      PERFORM 1 FROM public.companies x WHERE x.id = c FOR SHARE;
+      PERFORM app._lock_item_costs(c, p_item_id);
+      IF app._batch_setting_held$o$,
+     $n$      IF NOT v_stock THEN  -- the setting changed since it was read: to be asked again
+        RAISE EXCEPTION 'could not obtain lock on the stock of the item' USING ERRCODE = 'lock_not_available';
+      END IF;
+      IF app._batch_setting_held$n$)
+  ) x(money, fn, times, old, new) LOOP
+    CONTINUE WHEN r.money AND guarded;
+    body := pg_get_functiondef(r.fn::regprocedure);
+    n := (length(body) - length(replace(body, r.old, ''))) / length(r.old);
+    IF n <> r.times THEN
+      RAISE EXCEPTION '1622: % is not the version expected (% for %)', r.fn, n, r.times;
+    END IF;
+    EXECUTE replace(body, r.old, r.new);
+  END LOOP;
+END $patch$;
+SET LOCAL check_function_bodies = on;
