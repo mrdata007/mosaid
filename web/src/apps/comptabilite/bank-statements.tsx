@@ -575,7 +575,7 @@ function LinkError({ error }: { error: unknown }) {
   if (error instanceof ApiFailure && error.code === 'invalid_date') {
     return <ErrorState error={error} message={t('issuedLinkDateInvalid')} />;
   }
-  if (error instanceof ApiFailure && (error.code === 'period_locked' || error.code === 'document_linked' || error.code === 'instrument_bounced')) {
+  if (error instanceof ApiFailure && (error.code === 'period_locked' || error.code === 'document_linked' || error.code === 'instrument_bounced' || error.code === 'refund_linked')) {
     return <ErrorState error={error} message={t(`refused_${error.code}`)} />;
   }
   return <ErrorState error={error} />;
