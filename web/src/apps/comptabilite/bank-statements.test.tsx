@@ -37,7 +37,7 @@ it('opens a bank line and shows two proposals without submitting a confirmation'
 
 it.each([
   ['fr', /remet le chèque ou l’effet à son statut d’avant/, 'La TVA de ce mois est déjà déclarée. Rien n’a été modifié.', 'document_linked'],
-  ['ar', /يعيد الشيك أو الكمبيالة إلى حالته السابقة/, 'تم التصريح بالضريبة على القيمة المضافة لهذا الشهر. لم يتغير أي شيء.', 'document_linked'],
+  ['ar', /يعيد الشيك أو الكمبيالة إلى حالته السابقة/, 'تم التصريح بـ TVA لهذا الشهر. لم يتغير أي شيء.', 'document_linked'],
   ['fr', /remet le chèque ou l’effet à son statut d’avant/, 'L’argent de ce chèque a été rendu au client : annulez d’abord le remboursement. Rien n’a été modifié.', 'refund_linked'],
   ['ar', /يعيد الشيك أو الكمبيالة إلى حالته السابقة/, 'رُدّ مال هذا الشيك للزبون: ألغِ ردّ المال أولاً. لم يتغير أي شيء.', 'refund_linked'],
 ] as const)('a cleared cheque can be undone from its bank line, its effect said before, a refusal in words (%s)', async (lang, effect, refused, code) => {

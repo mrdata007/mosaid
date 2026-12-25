@@ -63,6 +63,12 @@ export function useMonthName() {
     );
 }
 
+/** The month on its own, as a heading or a row's name: « Novembre 2026 » (inside a sentence, useMonthName). */
+export function useMonthTitle() {
+  const name = useMonthName();
+  return (year: number, month: number) => name(year, month).replace(/^./, (c) => c.toLocaleUpperCase('fr'));
+}
+
 /** A day and time of the run's history in the screen's language. */
 export function useWhen() {
   const time = moroccoFormat('fr-MA', {

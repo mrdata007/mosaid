@@ -385,8 +385,8 @@ describe('Product form (V-11)', () => {
   });
 
   it.each([
-    ['fr', frVentes, frViews, 'L’article a encore du stock : videz-le partout avant de changer le suivi par lot.'],
-    ['ar', arVentes, arViews, 'ما زال للمادة مخزون: أفرغه في كل مكان قبل تغيير التتبع بالدفعة.'],
+    ['fr', frVentes, frViews, 'Le produit a encore du stock : videz-le partout avant de changer le suivi par lot.'],
+    ['ar', arVentes, arViews, 'ما زال للمنتج مخزون: أفرغه في كل مكان قبل تغيير التتبع بالدفعات.'],
   ] as const)('batch tracking of a product that has stock (1606, %s): locked with its reason; stock received meanwhile: the refusal says it', async (lang, ventes, views, reason) => {
     await setLanguage(lang);
     try {

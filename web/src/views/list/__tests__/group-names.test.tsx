@@ -52,11 +52,11 @@ const PAYMENT = { recorded: ['Enregistré', 'مسجّل'], deposited: ['Déposé
 /** Money paid out: "Payé", never "Encaissé" (received). */
 const PAID_OUT = { ...PAYMENT, cleared: ['Payé', 'مؤدى'] };
 const METHOD = { cash: ['Espèces', 'نقداً'], cheque: ['Chèque', 'شيك'], transfer: ['Virement', 'تحويل بنكي'], lcn: ['LCN', 'كمبيالة'] };
-const INVOICE = { draft: ['Brouillon', 'مسودة'], posted: ['Comptabilisé', 'مقيّدة محاسبياً'], cancelled: ['Annulé', 'ملغى'] };
-const BILL = { proposed: ['Brouillon', 'مسودة'], needs_check: ['À compléter', 'يحتاج استكمالاً'], confirmed: ['Comptabilisé', 'مقيّدة محاسبياً'], rejected: ['Refusé', 'مرفوض'], cancelled: ['Annulé', 'ملغى'] };
-const QUOTE = { draft: ['Devis', 'عرض أثمان'], sent: ['Devis envoyé', 'عرض أثمان مرسل'], accepted: ['Bon de commande', 'طلبية'], refused: ['Refusé', 'مرفوض'], expired: ['Expiré', 'منتهي الصلاحية'], cancelled: ['Annulé', 'ملغى'] };
-const ORDER = { open: ['Bon de commande', 'طلبية'], closed: ['Clôturée', 'مغلقة'], cancelled: ['Annulé', 'ملغى'] };
-const PURCHASE = { draft: ['Demande de prix', 'طلب أثمان'], sent: ['Bon de commande', 'سند الطلب'], closed: ['Verrouillé', 'مقفل'], cancelled: ['Annulé', 'ملغى'] };
+const INVOICE = { draft: ['Brouillon', 'مسودة'], posted: ['Comptabilisé', 'مقيّدة'], cancelled: ['Annulé', 'ملغى'] };
+const BILL = { proposed: ['Brouillon', 'مسودة'], needs_check: ['À compléter', 'يحتاج استكمالاً'], confirmed: ['Comptabilisé', 'مقيّدة'], rejected: ['Refusé', 'مرفوض'], cancelled: ['Annulé', 'ملغى'] };
+const QUOTE = { draft: ['Devis', 'عرض أثمان'], sent: ['Devis envoyé', 'عرض أثمان مرسل'], accepted: ['Commande client', 'طلبية زبون'], refused: ['Refusé', 'مرفوض'], expired: ['Expiré', 'منتهي الصلاحية'], cancelled: ['Annulé', 'ملغى'] };
+const ORDER = { open: ['Commande client', 'طلبية زبون'], closed: ['Clôturée', 'مغلقة'], cancelled: ['Annulé', 'ملغى'] };
+const PURCHASE = { draft: ['Demande de prix', 'طلب أثمان'], sent: ['Commande', 'طلبية'], closed: ['Verrouillé', 'مقفل'], cancelled: ['Annulé', 'ملغى'] };
 const RECEIPT = { draft: ['Brouillon', 'مسودة'], posted: ['Validé', 'مصادق عليه'], cancelled: ['Annulé', 'ملغى'] };
 const PROJECT = { draft: ['Brouillon', 'مسودة'], accepted: ['Accepté', 'مقبول'], closed: ['Clôturé', 'مغلق'], cancelled: ['Annulé', 'ملغى'] };
 
@@ -65,7 +65,7 @@ const SCREENS: [name: string, path: string, op: OpDef, words: Record<string, str
   ['customer payments by method', '/a/comptabilite/paiements?g=method', paymentsList, METHOD],
   ['supplier payments by status', '/a/comptabilite/paiements-fournisseurs?g=status', supplierPaymentsList, PAID_OUT],
   ['supplier payments by method', '/a/comptabilite/paiements-fournisseurs?g=method', supplierPaymentsList, METHOD],
-  ['invoices', '/a/comptabilite/factures?g=status', invoicesList, INVOICE],
+  ['invoices', '/a/comptabilite/factures?g=status', invoicesList, { ...INVOICE, opening: ["Solde d'ouverture", 'رصيد افتتاحي'] }],
   ['credit notes', '/a/comptabilite/avoirs?g=status', invoicesList, INVOICE],
   ['quotes', '/a/ventes/devis?view=list&g=status', quotesList, QUOTE],
   ['orders', '/a/ventes/commandes?view=list&g=status', ordersList, ORDER],
@@ -142,7 +142,7 @@ describe('F13: the columns of a grouped kanban say the same words', () => {
     await waitFor(() => expect(columns('.o-mp-notices__group-title > span:first-child')).toEqual(words));
   });
 
-  it.each([['fr', ['novembre 2026', 'Sans date de clôture']], ['ar', ['نونبر 2026', 'دون تاريخ إغلاق']]] as const)('%s: the CRM forecast by month, in its columns and its period list', async (lng, words) => {
+  it.each([['fr', ['Novembre 2026', 'Sans date de clôture']], ['ar', ['نونبر 2026', 'دون تاريخ إغلاق']]] as const)('%s: the CRM forecast by month, in its columns and its period list', async (lng, words) => {
     await setLanguage(lng, document, '');
     // a parameter in the address: without one the shell adds g=close_month just after opening, and the period list goes away
     open('/a/crm/prevision?view=kanban', [fixture(opportunitiesList, grouped([{ key: '2026-11', label: '2026-11' }, { key: null, label: null }]) as never)]);

@@ -75,11 +75,11 @@ afterEach(async () => {
 });
 
 describe('A1, A9 & P4: customer balance, clear validation errors, and labelled evidence inputs', () => {
-  it('A1: open orders do NOT inflate "Reste à payer" (uses receivableCentimes, not exposureCentimes)', async () => {
+  it('A1: open orders do NOT inflate "Montant dû" (uses receivableCentimes, not exposureCentimes)', async () => {
     renderBalance(baseExposure);
     const banner = await screen.findByTestId('customer-balance-banner');
     expect(banner).toHaveAttribute('data-tone', 'success');
-    expect(banner.textContent).toBe('Reste à payer : 0,00\u00a0DH');
+    expect(banner.textContent).toBe('Montant dû : 0,00\u00a0DH');
     expect(banner.textContent).not.toContain('20');
   });
 
@@ -93,10 +93,10 @@ describe('A1, A9 & P4: customer balance, clear validation errors, and labelled e
     });
     const banner = await screen.findByTestId('customer-balance-banner');
     expect(banner).toHaveAttribute('data-tone', 'warning');
-    expect(banner.textContent).toBe('Reste à payer : 1\u202f200,00\u00a0DH');
+    expect(banner.textContent).toBe('Montant dû : 1\u202f200,00\u00a0DH');
 
     await act(() => setLanguage('ar'));
-    expect(banner.textContent).toBe('المبلغ المتبقي للأداء: \u20661\u202f200,00\u00a0DH\u2069');
+    expect(banner.textContent).toBe('المبلغ المستحق: \u20661\u202f200,00\u00a0DH\u2069');
   });
 
   it('A1: AR zero balance uses the same DH currency label and app formatter', async () => {
@@ -104,7 +104,7 @@ describe('A1, A9 & P4: customer balance, clear validation errors, and labelled e
     renderBalance(baseExposure);
     const banner = await screen.findByTestId('customer-balance-banner');
     expect(banner).toHaveAttribute('data-tone', 'success');
-    expect(banner.textContent).toBe('المبلغ المتبقي للأداء: \u20660,00\u00a0DH\u2069');
+    expect(banner.textContent).toBe('المبلغ المستحق: \u20660,00\u00a0DH\u2069');
   });
 
   it('A9: validate keeps real field names and FieldRow shows the clear hint once without duplicate invalidNumber', () => {

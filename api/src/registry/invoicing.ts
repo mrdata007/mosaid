@@ -223,7 +223,9 @@ export const INVOICING_ENTRIES = [
                     OR ($3::text = 'customerId' AND i.customer_id::text = $4::text)
                     OR ($3::text = 'number' AND (i.display_number = $4::text OR i.opening_ref = $4::text OR i.number::text = $4::text)))
                AND (NOT $9::boolean OR ($2::text IS NOT NULL
-                    AND (CASE $2::text WHEN 'customer' THEN i.customer_id::text ELSE i.status::text END) IS NOT DISTINCT FROM $10::text))
+                    AND (CASE WHEN $2::text = 'customer' THEN i.customer_id::text
+                              -- an opening balance is its own status group, as its rows say (only for a web that asks for openings apart)
+                              WHEN $11::boolean AND i.kind = 'opening' THEN 'opening' ELSE i.status::text END) IS NOT DISTINCT FROM $10::text))
           ),
           -- Open amounts (0074 / 0076 one pass): ONE call over the candidate ids (never the whole
           -- company): it feeds the payment filters, the page's fields and the openCentimes sums.
@@ -292,8 +294,10 @@ export const INVOICING_ENTRIES = [
                  (SELECT json_agg(json_build_object('key', x.key, 'label', x.label, 'count', x.n, 'htCentimes', x.ht, 'ttcCentimes', x.ttc,
                                                     'openCentimes', CASE WHEN (SELECT ok FROM pv) THEN x.open END)
                                   ORDER BY x.label, x.key)
-                    FROM (SELECT CASE $2::text WHEN 'customer' THEN b.customer_id::text ELSE b.status::text END AS key,
-                                 CASE $2::text WHEN 'customer' THEN b.customer_name ELSE b.status::text END AS label,
+                    FROM (SELECT CASE WHEN $2::text = 'customer' THEN b.customer_id::text
+                                      WHEN $11::boolean AND b.kind = 'opening' THEN 'opening' ELSE b.status::text END AS key,
+                                 CASE WHEN $2::text = 'customer' THEN b.customer_name
+                                      WHEN $11::boolean AND b.kind = 'opening' THEN 'opening' ELSE b.status::text END AS label,
                                  count(*)::int AS n,
                                  CASE WHEN bool_and(b.kind = 'opening') FILTER (WHERE b.status = 'posted') THEN NULL
                                       ELSE coalesce(sum(b.ht_centimes) FILTER (WHERE b.status = 'posted' AND b.kind <> 'opening'), 0) END::bigint AS ht,

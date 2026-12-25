@@ -139,6 +139,8 @@ export interface ListViewDef<T extends OpDef = OpDef> {
   /** Identity in the document switcher, from the already loaded result page. */
   recordPreview?: (row: RowOf<T>) => RecordPreview;
   columns: ColumnDef<RowOf<T>>[];
+  /** Columns and search fields (by id) that leave the screen while the company's construction pack is off (0175). */
+  packColumns?: readonly string[];
   search: SearchDef;
   sortFields: readonly string[];
   defaultSort: { field: string; dir: 'asc' | 'desc' };

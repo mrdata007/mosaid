@@ -90,7 +90,7 @@ describe('pivot (W14)', () => {
     await screen.findByText('octobre 2026');
     await user.click(within(screen.getByRole('table')).getAllByRole('button', { name: /Déplier Total/ })[0]!);
     await user.click(screen.getByRole('menuitem', { name: 'Statut' }));
-    await screen.findByText('Bon de commande');
+    await screen.findByText('Commande client');
     const seen = calls('quotes.aggregate').map((c) => `${c.rows}/${c.cols}`);
     expect(seen).toEqual(expect.arrayContaining(['month/null', 'status/null', 'month/status']));
     // the accepted column of October = the server's cross cell
@@ -171,7 +171,7 @@ describe('graph (W14)', () => {
 
   it('a Regrouper par Statut facet sets the x axis (status labels as on the badges)', async () => {
     renderView('/a/ventes/devis?view=graph&g=status&f=');
-    await waitFor(() => expect(charts.at(-1)?.labels).toContain('Bon de commande'));
+    await waitFor(() => expect(charts.at(-1)?.labels).toContain('Commande client'));
   });
 
   it('F14: a pie has a colour per slice (they were all one colour, and so was the legend), drawn again in the other theme; bars and lines keep theirs', async () => {
@@ -233,13 +233,13 @@ describe('calendar (W14)', () => {
     try {
       const { user, router } = renderView('/a/ventes/devis?view=calendar&f=accepted');
       const key = await screen.findByRole('list', { name: 'Légende' });
-      expect(key).toHaveTextContent('Bon de commande');
+      expect(key).toHaveTextContent('Commande client');
       expect(document.querySelector('button.o-cal__event')).toBeNull();
       const days = screen.getAllByRole('button', { name: /2026 : \d+ \(/ });
       await user.click(days[0]!);
       expect(days[0]).toHaveAttribute('aria-pressed', 'true');
       const rows = screen.getAllByRole('button', { name: /\(DV-2026-/ });
-      expect(rows[0]).toHaveTextContent('Bon de commande');
+      expect(rows[0]).toHaveTextContent('Commande client');
       await user.click(rows[0]!);
       expect(router.state.location.pathname).toMatch(/^\/a\/ventes\/devis\/0{8}-/);
     } finally {

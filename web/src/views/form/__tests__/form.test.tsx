@@ -84,7 +84,7 @@ describe('form: read and states', () => {
     // cancelled: read-only, no "Mettre en devis" (Fable task D)
     ['cancelled', 'Annulé', ['Aperçu']],
     // accepted: « Créer la facture » (the quote's order, flow gap #3)
-    ['accepted', 'Bon de commande', ['Créer la facture', 'Envoyer la facture pro forma', 'Aperçu']],
+    ['accepted', 'Commande client', ['Créer la facture', 'Envoyer la facture pro forma', 'Aperçu']],
     ['refused', 'Refusé', ['Aperçu']],
   ] as const)('%s quote: current step "%s", buttons %j, nothing editable', async (status, step, buttons) => {
     renderForm(path(), [demoQuote(status)]);
@@ -138,7 +138,7 @@ describe('form: editing', () => {
     expect(calls('quotes.update')[0]!.input).toMatchObject({ quoteId: QUOTE.id, lines: [{ qty: 3, unitPriceCentimes: 450000, vatRateBp: 2000 }, { qty: 8 }] });
     expect(await screen.findByText('Enregistré')).toBeInTheDocument();
     // after the save the totals are the server's again (3 x 4 500 + 8 x 650 = 18 700 HT)
-    await waitFor(() => expect(screen.getByText('Montant hors taxes :').closest('.o-totals__row')!.textContent?.replace(/\s/g, ' ')).toContain('18 700,00 DH'));
+    await waitFor(() => expect(screen.getByText('Total HT :').closest('.o-totals__row')!.textContent?.replace(/\s/g, ' ')).toContain('18 700,00 DH'));
     expect(save).toBeDisabled();
   });
 
@@ -303,7 +303,7 @@ describe('form: editing', () => {
     const { user, calls, router } = renderForm('/a/ventes/devis/new', []);
     expect(await screen.findByRole('heading', { level: 1, name: 'Nouveau devis' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
-    expect(await screen.findByText('Ce champ est obligatoire')).toBeInTheDocument();
+    expect(await screen.findByText('Ce champ est obligatoire.')).toBeInTheDocument();
     const client = screen.getByRole('combobox', { name: 'Client' });
     expect(client).toHaveAttribute('aria-invalid', 'true');
     await user.type(client, 'Ourika');
@@ -469,7 +469,7 @@ describe('form: actions', () => {
       expect(within(bar).getAllByRole('button').map((b) => b.textContent)).toEqual(['Envoyer par e-mail', 'Envoyer la facture pro forma', 'Confirmer', 'Aperçu']);
       await user.click(within(bar).getByRole('button', { name: 'Confirmer' }));
       await waitFor(() => expect(calls('quotes.confirm')).toHaveLength(1));
-      expect(await screen.findByText('Bon de commande', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
+      expect(await screen.findByText('Commande client', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
       expect(await screen.findByRole('heading', { level: 1, name: 'DV-2026-1001' })).toBeInTheDocument();
       expect([...calls('quotes.send'), ...calls('quotes.accept')]).toHaveLength(0);
     });
@@ -479,7 +479,7 @@ describe('form: actions', () => {
       await screen.findByRole('heading', { level: 1, name: 'Devis' });
       server.quotes.set(QUOTE.id, demoQuote('accepted')); // confirmed elsewhere meanwhile
       await user.click(screen.getByRole('button', { name: 'Confirmer' }));
-      expect(await screen.findByText('Bon de commande', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
+      expect(await screen.findByText('Commande client', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
       expect(screen.queryByRole('alert')).toBeNull();
     });
 
@@ -502,7 +502,7 @@ describe('form: actions', () => {
     const { user } = renderForm(path(), [demoQuote('sent')]);
     await screen.findByRole('heading', { level: 1, name: 'DV-2026-1042' });
     await user.click(screen.getByRole('button', { name: 'Confirmer' }));
-    expect(await screen.findByText('Bon de commande', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
+    expect(await screen.findByText('Commande client', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
   });
 
   // V9: the PDF moved from Aperçu (now the preview page) to the gear's Imprimer, as in the reference
@@ -686,8 +686,8 @@ describe('form: "Marquer comme refusé" (W10c-6) and permissions', () => {
     await screen.findByRole('heading', { level: 1, name: 'DV-2026-1042' });
     server.quotes.set(QUOTE.id, demoQuote('accepted')); // confirmed elsewhere meanwhile
     await user.click(screen.getByRole('button', { name: 'Confirmer' }));
-    expect(await screen.findByText('Bon de commande', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
-    expect(await screen.findByText('Ce devis a déjà été confirmé : bon de commande BC-2026-0087.')).toBeInTheDocument();
+    expect(await screen.findByText('Commande client', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
+    expect(await screen.findByText('Ce devis a déjà été confirmé : commande client BC-2026-0087.')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).toBeNull();
     expect(calls('quotes.get').length).toBeGreaterThanOrEqual(2);
   });

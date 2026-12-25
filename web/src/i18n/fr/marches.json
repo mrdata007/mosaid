@@ -824,7 +824,7 @@
   },
   "retenueBasis": {
     "ttc": "Montant TTC",
-    "ht": "Montant HT"
+    "ht": "Total HT"
   },
   "contract": {
     "title": "Marché",
@@ -1517,7 +1517,7 @@
       "billed": "Facturé (TTC)",
       "billedSub": "{{pct}} du marché",
       "paid": "Encaissé",
-      "outstanding": "Reste à encaisser :",
+      "outstanding": "Montant dû :",
       "blocked": "Argent bloqué"
     },
     "amount": {
@@ -1539,7 +1539,7 @@
       "workNotBilled": "Travaux réalisés non facturés (HT)",
       "billedAhead": "Facturé en avance (HT)",
       "paid": "Encaissé",
-      "outstanding": "Reste à encaisser (net des retenues)"
+      "outstanding": "Montant dû (net des retenues)"
     },
     "blocked": {
       "title": "Argent bloqué",

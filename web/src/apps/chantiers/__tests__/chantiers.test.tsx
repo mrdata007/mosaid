@@ -594,7 +594,7 @@ describe('material requests', () => {
     const { user, router, calls } = renderAt(`/a/chantiers/demande?p=${siteId(1)}`, { role: 'chef' });
     await user.type(await screen.findByPlaceholderText('par ex. ciment 50 kg'), 'Treillis soudé');
     await user.click(screen.getAllByRole('button', { name: 'Plus' })[0]!);
-    await user.click(screen.getByRole('button', { name: 'Autre article' }));
+    await user.click(screen.getByRole('button', { name: 'Autre produit' }));
     await user.click(screen.getByRole('button', { name: 'Envoyer' }));
     await waitFor(() => expect(calls(siteRequestsDraft.name)).toHaveLength(1));
     const sent = calls(siteRequestsDraft.name)[0]!.input as OpInput<typeof siteRequestsDraft>;
@@ -627,7 +627,7 @@ describe('material requests', () => {
 
   it('a chosen item sets its unit', async () => {
     const { user, calls } = renderAt(`/a/chantiers/demande?p=${siteId(1)}`, { role: 'chef' });
-    const select = await screen.findByRole('combobox', { name: 'Article' });
+    const select = await screen.findByRole('combobox', { name: 'Produit' });
     await within(select).findByRole('option', { name: 'Ciment CPJ45 50 kg' });
     await user.selectOptions(select, 'Ciment CPJ45 50 kg');
     await user.click(screen.getByRole('button', { name: 'Envoyer' }));
@@ -672,13 +672,13 @@ describe('material requests', () => {
     await user.click(within(dialog).getByRole('button', { name: 'Transférer' }));
     expect(within(dialog).getByRole('alert')).toBeInTheDocument();
     expect(calls(siteRequestsToTransfer.name)).toHaveLength(0);
-    expect(within(dialog).getByRole('alert')).toHaveTextContent('Associez cette demande à un article du catalogue');
+    expect(within(dialog).getByRole('alert')).toHaveTextContent('Associez cette demande à un produit du catalogue');
     expect(within(dialog).getByRole('alert')).not.toHaveTextContent(/prix|fournisseur/i);
-    const item = within(dialog).getByRole('combobox', { name: 'Article Treillis soudé' });
+    const item = within(dialog).getByRole('combobox', { name: 'Produit Treillis soudé' });
     expect(item).toHaveFocus();
     await user.click(within(dialog).getByRole('button', { name: 'Aller au champ à compléter' }));
     expect(item).toHaveFocus();
-    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Article Treillis soudé' }), 'Fer à béton HA12');
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Produit Treillis soudé' }), 'Fer à béton HA12');
     expect(within(dialog).getByRole('alert')).toHaveTextContent('Saisissez une quantité supérieure à 0');
     await user.type(within(dialog).getByRole('textbox', { name: 'Quantité (unité de base) Treillis soudé' }), '5');
     expect(within(dialog).queryByRole('alert')).toBeNull();
@@ -705,10 +705,10 @@ describe('material requests', () => {
     expect(within(dialog).getByTestId('base-unit-1')).toHaveTextContent('sac');
     expect(within(dialog).getByRole('textbox', { name: 'Quantité (unité de base) Ciment CPJ45 50 kg' })).toHaveValue('20');
     // the office picks sand (kept in m³) for the line asked as 20 sacs: the box empties, m³ is shown
-    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Article Ciment CPJ45 50 kg' }), 'Sable de rivière');
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Produit Ciment CPJ45 50 kg' }), 'Sable de rivière');
     expect(within(dialog).getByTestId('base-unit-1')).toHaveTextContent('m³');
     expect(within(dialog).getByRole('textbox', { name: 'Quantité (unité de base) Ciment CPJ45 50 kg' })).toHaveValue('');
-    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Article Treillis soudé' }), 'Fer à béton HA12');
+    await user.selectOptions(within(dialog).getByRole('combobox', { name: 'Produit Treillis soudé' }), 'Fer à béton HA12');
     await user.type(within(dialog).getByRole('textbox', { name: 'Quantité (unité de base) Treillis soudé' }), '5');
     await user.click(within(dialog).getByRole('button', { name: 'Transférer' }));
     expect(within(dialog).getByRole('alert')).toBeInTheDocument();
@@ -729,7 +729,7 @@ describe('material requests', () => {
     await screen.findByRole('heading', { name: 'DM-2026-0001' });
     await user.click(screen.getByRole('button', { name: 'Transférer' }));
     const dialog = await screen.findByRole('dialog', { name: "Transférer de l'entrepôt au chantier" });
-    await user.selectOptions(await within(dialog).findByRole('combobox', { name: 'Article Treillis soudé' }), 'Fer à béton HA12');
+    await user.selectOptions(await within(dialog).findByRole('combobox', { name: 'Produit Treillis soudé' }), 'Fer à béton HA12');
     await user.type(within(dialog).getByRole('textbox', { name: 'Quantité (unité de base) Treillis soudé' }), '5');
     await user.click(within(dialog).getByRole('button', { name: 'Transférer' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());

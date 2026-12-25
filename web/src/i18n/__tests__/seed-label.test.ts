@@ -11,7 +11,7 @@ describe('seeded names (display only)', () => {
     await i18n.changeLanguage('ar');
     expect(['pièce', 'forfait', 'jour', 'lot', 'm²', 'kg'].map((u) => unitLabel(u))).toEqual(['قطعة', 'جزافي', 'يوم', 'دفعة', 'م²', 'كلغ']);
     expect(locationLabel('Rebut', false)).toBe('التالف');
-    expect(locationLabel('Chantier 2026-0001 Résidence des Oliviers')).toBe('ورش 2026-0001 Résidence des Oliviers');
+    expect(locationLabel('Chantier 2026-0001 Résidence des Oliviers')).toBe('ورش \u20662026-0001\u2069 Résidence des Oliviers');
     expect(lostReasonLabel('Trop cher')).toBe('الثمن مرتفع');
     expect(tenderPaperLabel("Acte d'engagement")).toBe('عقد الالتزام');
     expect(subFolderLabel('2 Soumission')).toBe('2 العرض المقدَّم');

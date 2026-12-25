@@ -15,5 +15,6 @@ export function locationLabel(name: string | null | undefined, isDefault?: boole
   if (name === SEEDED_DEFAULT_WAREHOUSE_NAME && isDefault !== false) return i18n.t('defaultWarehouse', { ns: 'common' });
   if (i18n.language !== 'ar') return name;
   if (name === 'Rebut') return 'التالف';
-  return name.replace(/^Chantier (?=\d{4}-\d)/, 'ورش ');
+  // The site number is isolated: after an Arabic word, « 2026-0001 » would otherwise read « 0001-2026 ».
+  return name.replace(/^Chantier (\d{4}-\d+)/, 'ورش \u2066$1\u2069');
 }

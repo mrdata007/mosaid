@@ -235,7 +235,7 @@ test.describe('M-CW-20 / M-CW-21 the office answers a request', () => {
     await expect(page).toHaveScreenshot('M-CW-21-request-form.png');
     await page.getByRole('button', { name: 'Transférer' }).click();
     const dialog = page.getByRole('dialog', { name: "Transférer de l'entrepôt au chantier" });
-    await dialog.getByRole('combobox', { name: 'Article Treillis soudé' }).selectOption({ label: 'Fer à béton HA12' });
+    await dialog.getByRole('combobox', { name: 'Produit Treillis soudé' }).selectOption({ label: 'Fer à béton HA12' });
     // B2: a free-text line (no item, no unit) has no unit to trust: the office types the quantity
     await dialog.getByRole('textbox', { name: 'Quantité (unité de base) Treillis soudé' }).fill('5');
     await dialog.getByRole('button', { name: 'Transférer' }).click();

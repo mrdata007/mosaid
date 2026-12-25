@@ -53,7 +53,7 @@ describe('#121: Arabic localization gaps', () => {
     const expectedAr = new Intl.DateTimeFormat('ar-MA', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
       new Date(Date.UTC(2026, 10, 15)),
     );
-    expect(crmMonthLabel('2026-11')).toBe(expectedFr);
+    expect(crmMonthLabel('2026-11')).toBe(expectedFr.replace(/^n/, 'N'));
     await setLanguage('ar', document, '');
     expect(crmMonthLabel('2026-11')).toBe(expectedAr);
     expect(crmMonthLabel(null)).toBeNull();

@@ -210,7 +210,7 @@ describe('Factures clients (C-10)', () => {
     expect(figure("Soldes d'ouverture")).toMatch(/^311\s025,00\sDH$/);
     // 178,80 + 311 025,00 = 311 203,80: the Total column's footer still sums every posted row
     // Ventes' list has no Reste à payer column
-    if (path.startsWith('/a/comptabilite')) expect(figure('Reste à payer')).toMatch(/^311\s203,80\sDH$/);
+    if (path.startsWith('/a/comptabilite')) expect(figure('Montant dû')).toMatch(/^311\s203,80\sDH$/);
     expect(bar.querySelector('[data-sum="ttcCentimes"] dd')).not.toHaveTextContent('311');
   });
 

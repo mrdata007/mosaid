@@ -249,7 +249,7 @@ describe('quote form Arabic VAT option labels (BUG-025) & new quote title/tab (B
     try {
       expect(formatVatOptionLabel({ rateBp: 0, label: 'Exonéré' })).toBe('معفى');
       expect(formatVatOptionLabel({ rateBp: 0, label: 'Exonéré (0 %)' })).toBe('معفى (\u20660 %\u2069)');
-      expect(formatVatOptionLabel({ rateBp: 2000, label: 'TVA 20 %' })).toBe('ض.ق.م \u206620 %\u2069');
+      expect(formatVatOptionLabel({ rateBp: 2000, label: 'TVA 20 %' })).toBe('\u2066TVA 20 %\u2069');
       expect(formatVatOptionLabel({ rateBp: 1000, label: 'ضريبة 10 %' })).toBe('ضريبة \u206610 %\u2069');
       expect(DEVIS_FORM.title(null)).toBe('عرض أثمان جديد');
       expect(i18n.t('devisForm.tabLines', { ns: 'ventes' })).toBe('سطور عرض الأثمان');

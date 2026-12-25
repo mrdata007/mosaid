@@ -5,7 +5,8 @@
 // A RAS line (0900, #95) credits the tax the customer withheld, named by its certificate reference.
 import { customersStatement, type OpOutput } from '@erp/contract';
 import { useId, useState } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
+import { ApiFailure } from '../../api/errors';
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import { Money } from '../../i18n/Money';
@@ -148,6 +149,7 @@ export function ReleveClient() {
   const a = useAction();
   const label = useLabel();
   const ids = useId();
+  const navigate = useNavigate();
   const [params, setParams] = useSearchParams();
   const [picked, setPicked] = useState<Option | null>(null);
   const schema = customersStatement.input.shape;
@@ -173,6 +175,9 @@ export function ReleveClient() {
   else if (badRange) body = <p className="o-money__refusal" role="alert">{label(k('badRange'))}</p>;
   else if (!ready) body = null;
   else if (q.isPending) body = <Loading rows={5} />;
+  // An unknown customer: asking again cannot help, the list of customers can.
+  else if (q.isError && q.error instanceof ApiFailure && q.error.code === 'not_found')
+    body = <Empty title={label(k('unknown'))} help={label(k('unknownHelp'))} action={{ label: label(k('toClients')), onClick: () => void navigate('/a/comptabilite/clients') }} />;
   else if (q.isError) body = <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
   else body = <StatementTable s={q.data} />;
 

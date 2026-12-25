@@ -14,7 +14,7 @@ const REASONS: [FailureCode, RegExp, RegExp][] = [
   ['duplicate_partner', /a déjà cet ICE ou ce nom/, /بنفس التعريف الموحد للمقاولة \(ICE\)/],
   ['invalid_ice', /ICE.*15 chiffres/, /التعريف الموحد للمقاولة \(ICE\).*15 رقماً/],
   ['empty_document', /aucune ligne/, /أي سطر/],
-  ['invalid_rate', /taux de TVA/, /الضريبة على القيمة المضافة/],
+  ['invalid_rate', /taux de TVA/, /نسب TVA/],
   ['invalid_quantity', /quantité/, /الكميات/],
   ['invalid_amount', /montant/, /المبالغ/],
   ['totals_mismatch', /total ne correspond pas/, /المجموع لا يطابق/],

@@ -173,7 +173,7 @@ function GraphScreen({ def }: { def: AggregateViewDef }) {
   );
   else if (single) body = (
     <div className="o-graph-summary" aria-live="polite">
-      <span>{measureLabel} {labels[0]}</span>
+      <span>{t('analysis.chart.singleMonth', { measure: measureLabel, month: labels[0] })}</span>
       <strong>{amount(values[0]!)}</strong>
     </div>
   );

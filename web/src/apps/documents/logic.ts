@@ -63,7 +63,10 @@ export function folderTree(folders: readonly Folder[], open: ReadonlySet<string>
   return out;
 }
 
-/** "Projets / Chantier A" (catalogue DO-10: the full path in the Espace de travail column). */
+/**
+ * "Projets / Chantier A" (catalogue DO-10: the full path in the Espace de travail column). Right to left, each name is
+ * isolated (U+2068 … U+2069), so a number or a French name keeps its own order.
+ */
 export function folderPath(folders: readonly Folder[], id: string, label: (f: Folder) => string = (f) => f.name): string {
   const byId = new Map(folders.map((f) => [f.id, f]));
   const names: string[] = [];
@@ -74,7 +77,7 @@ export function folderPath(folders: readonly Folder[], id: string, label: (f: Fo
     names.unshift(label(cur));
     cur = cur.parentId ? byId.get(cur.parentId) : undefined;
   }
-  return names.join(' / ');
+  return (i18n.dir() === 'rtl' && names.length > 1 ? names.map((n) => `\u2068${n}\u2069`) : names).join(' / ');
 }
 
 /** Ids of a folder and everything under it (a folder cannot move under itself). */

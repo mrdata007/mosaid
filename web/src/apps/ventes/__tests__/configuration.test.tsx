@@ -327,7 +327,7 @@ describe('Paramètres › Facturation (V8)', () => {
     await setLanguage('ar');
     try {
       const { user, calls } = renderAt('/a/ventes/parametres', { permissions: [...MANAGER, 'company.edit'], company: { pricesIncludeVat: true }, hasDocuments: true });
-      const ttc = await screen.findByRole('checkbox', { name: 'أثمان شاملة للضريبة (TTC)' });
+      const ttc = await screen.findByRole('checkbox', { name: 'أثمان مع الضريبة' });
       await user.click(ttc);
       await user.click(screen.getByRole('button', { name: 'حفظ' }));
       const dialog = await screen.findByRole('dialog');

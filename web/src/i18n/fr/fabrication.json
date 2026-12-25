@@ -1,7 +1,7 @@
 {
   "storeStock": "Stock à {{location}} (tous lots) · {{qty}} {{unit}}",
   "allRuns": "Voir les consommations de tous les ordres",
-  "itemLinked": "Article lié",
+  "itemLinked": "Produit lié",
   "itemUnlinked": "À associer",
   "lastRefresh": "Dernière mise à jour",
   "staleRefresh": "Échec de l’actualisation",
@@ -141,15 +141,15 @@
     "close": {
       "title": "Clôturer l'ordre de fabrication",
       "body": "La quantité produite entre en stock, au coût des matières validées et du temps passé. Les temps sont figés.",
-      "bodyNoStock": "Ce produit n'a pas d'article en stock : la clôture fige les temps, rien n'entre en stock.",
+      "bodyNoStock": "Ce produit n'est lié à aucun stock : la clôture fige les temps, rien n'entre en stock.",
       "qty": "Quantité produite",
       "location": "Emplacement des produits finis",
-      "item": "Article en stock : {{item}}",
+      "item": "Produit en stock : {{item}}",
       "qtyInvalid": "Indiquez une quantité supérieure à zéro.",
       "confirm": "Clôturer",
       "done": "Ordre de fabrication clôturé",
       "lot": "Numéro de lot",
-      "lotHint": "Article suivi par lot : les produits finis entrent dans ce lot (créé s'il n'existe pas encore).",
+      "lotHint": "Produit suivi par lot : les produits finis entrent dans ce lot (créé s'il n'existe pas encore).",
       "expiry": "Date de péremption (facultatif)",
       "lotRequired": "Indiquez le numéro de lot des produits finis.",
       "expiryPast": "Cette date de péremption est déjà passée : vérifiez-la (la clôture reste possible)."
@@ -207,12 +207,12 @@
     "not_found": "Cet élément n'existe plus. Rechargez la page.",
     "run_not_closable": "Impossible de clôturer : une étape est encore en cours, un temps est à vérifier, une consommation attend sa validation ou l'ordre est déjà clôturé.",
     "invalid_quantity": "La quantité n'est pas valide.",
-    "batch_required": "Cet article est suivi par lot : indiquez le numéro de lot.",
+    "batch_required": "Ce produit est suivi par lot : indiquez le numéro de lot.",
     "invalid_movement": "Le stock ne peut pas recevoir cette production à cet emplacement (pas d'entrepôt par défaut ou valeur négative : corrigez d'abord une consommation).",
     "project_closed": "Le projet est clôturé ou annulé.",
     "already_decided": "Cette ligne a déjà été traitée. La liste est mise à jour.",
     "invalid_event": "La demande n'est pas valide. Rechargez la page et vérifiez.",
-    "expired_only": "Il ne reste que des lots périmés de cet article.",
+    "expired_only": "Il ne reste que des lots périmés de ce produit.",
     "insufficient_stock": "Stock insuffisant pour cette consommation.",
     "other": "L'action n'a pas abouti. Réessayez ou rechargez la page.",
     "run_closed": "Cet ordre n'est plus en cours. Rechargez la page.",
@@ -308,18 +308,18 @@
       "insufficient_stock": "Stock insuffisant à cet emplacement.",
       "expired_only": "Il ne reste que des lots périmés.",
       "low_confidence": "La lecture de la photo est incertaine.",
-      "unknown_item": "Article non reconnu sur la photo.",
+      "unknown_item": "Produit non reconnu sur la photo.",
       "batch_required": "Choisissez le lot dans lequel la matière revient."
     },
     "errors": {
-      "invalid_movement": "Aucun mouvement de stock possible à cet emplacement : l'emplacement est archivé, réservé au rebut ou à un chantier, ou le lot ne correspond pas à l'article."
+      "invalid_movement": "Aucun mouvement de stock possible à cet emplacement : l'emplacement est archivé, réservé au rebut ou à un chantier, ou le lot ne correspond pas au produit."
     },
     "lot": "Lot",
     "lotAuto": "Automatique (le lot qui expire en premier)",
     "lotAutoReturn": "Le lot sorti pour cet ordre",
     "lotPick": "Choisissez le lot",
     "lotRequired": "Choisissez le lot.",
-    "lotEmpty": "Cet article n'a encore aucun lot.",
+    "lotEmpty": "Ce produit n'a encore aucun lot.",
     "lotOutShort": "sorti pour cet ordre : {{qty}}",
     "lotStock": "en stock : {{qty}}",
     "lotExpiryShort": "péremption {{date}}",
@@ -330,7 +330,7 @@
     "columns": {
       "name": "Nom",
       "steps": "Étapes",
-      "stock": "Article en stock"
+      "stock": "Produit en stock"
     },
     "filters": {
       "archived": "Archivé"
@@ -343,8 +343,8 @@
       "addStep": "Ajouter une étape"
     },
     "fields": {
-      "stockItem": "Article en stock",
-      "stockItemHint": "La production d'un ordre clôturé entre en stock sur cet article.",
+      "stockItem": "Produit en stock",
+      "stockItemHint": "La production d'un ordre clôturé entre en stock sur ce produit.",
       "active": "Actif"
     },
     "tabs": {
@@ -379,7 +379,7 @@
     },
     "new": {
       "title": "Nouveau produit fabriqué",
-      "body": "Ensuite, sur la fiche : l'article en stock et les étapes.",
+      "body": "Ensuite, sur la fiche : le produit en stock et les étapes.",
       "info": "Le nom et la photo sont ceux que les ouvriers voient sur le téléphone de l'atelier.",
       "confirm": "Créer",
       "done": "Produit fabriqué créé",

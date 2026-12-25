@@ -10,7 +10,7 @@ import {
   type OpOutput,
 } from '@erp/contract';
 import { useQueries, useQueryClient } from '@tanstack/react-query';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ApiFailure } from '../../api/errors';
 import { opKey, useApiClient, useOp } from '../../api/query';
@@ -283,6 +283,13 @@ export function Carnets() {
   const accounts = accountsQ.data ?? [];
   const [filters, setFilters] = useState<BookFilters>(NO_FILTERS);
   const [modal, setModal] = useState<{ kind: 'new' } | { kind: 'stubs'; book: Book } | null>(null);
+  // « Ajouter un chéquier » from the cheque window arrives with ?new=1.
+  const [params, setParams] = useSearchParams();
+  const asked = canIssue && params.get('new') === '1';
+  const closeNew = () => {
+    setModal(null);
+    if (asked) setParams((p) => (p.delete('new'), p), { replace: true });
+  };
 
   // the list carries no count: each book's own leaves say how many are free
   const details = useQueries({
@@ -420,7 +427,7 @@ export function Carnets() {
           </div>
         )}
       </div>
-      {modal?.kind === 'new' && <NewBookDialog accounts={accounts} onClose={() => setModal(null)} />}
+      {(modal?.kind === 'new' || asked) && <NewBookDialog accounts={accounts} onClose={closeNew} />}
       {modal?.kind === 'stubs' && <StubsDialog book={modal.book} accountName={accountName(modal.book.bankAccountId)} onClose={() => setModal(null)} />}
     </div>
   );

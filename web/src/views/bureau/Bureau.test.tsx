@@ -23,7 +23,7 @@ describe('Bureau', () => {
     expect(block.getByText('14')).toBeVisible();
     expect(block.getByText('0,00 DH')).toHaveAttribute('dir', 'ltr');
     expect(block.queryByText('Total HT')).toBeNull();
-    expect(block.queryByText('Reste à payer')).toBeNull();
+    expect(block.queryByText('Montant dû')).toBeNull();
   });
 
   it('opening balances: HT and TTC cover the same invoices, the openings come apart (invoices.list / bills.list)', () => {
@@ -47,7 +47,7 @@ describe('Bureau', () => {
     expect(dd('Total HT')).toMatch(/^149,00\sDH$/);
     expect(dd('Total TTC')).toMatch(/^178,80\sDH$/);
     expect(dd("Soldes d'ouverture")).toMatch(/^311\s025,00\sDH$/);
-    expect(dd('Reste à payer')).toMatch(/^311\s203,80\sDH$/);
+    expect(dd('Montant dû')).toMatch(/^311\s203,80\sDH$/);
     // the openings follow the Total column: not shown without it
     rerender(<ListSummary count={3} totals={totals} allowed={[{ groupSum: 'htCentimes' }]} />);
     expect(screen.queryByText("Soldes d'ouverture")).toBeNull();

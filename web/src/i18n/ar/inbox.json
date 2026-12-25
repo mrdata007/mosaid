@@ -29,7 +29,7 @@
     "class": "النوع",
     "partner": "الشريك",
     "reference": "المرجع",
-    "total": "المبلغ شامل الضريبة (TTC)",
+    "total": "المبلغ مع الضريبة",
     "status": "الحالة"
   },
   "none": "—",
@@ -39,8 +39,12 @@
     "prev": "الصفحة السابقة",
     "next": "الصفحة التالية"
   },
+  "pages_zero": "لا توجد صفحات",
   "pages_one": "صفحة واحدة",
-  "pages_other": "{{count}} صفحات",
+  "pages_two": "صفحتان",
+  "pages_few": "{{count}} صفحات",
+  "pages_many": "{{count}} صفحة",
+  "pages_other": "{{count}} صفحة",
   "class": {
     "supplier_invoice": "فاتورة مورّد",
     "delivery_slip": "وصل تسليم",
@@ -186,8 +190,8 @@
       "reference": "المرجع",
       "documentDate": "التاريخ",
       "dueDate": "تاريخ الاستحقاق",
-      "total": "المجموع شامل الضريبة (TTC)",
-      "vat": "الضريبة على القيمة المضافة",
+      "total": "المجموع مع الضريبة",
+      "vat": "TVA",
       "lines": "الأسطر"
     },
     "newPartner": "مورّد جديد؟",

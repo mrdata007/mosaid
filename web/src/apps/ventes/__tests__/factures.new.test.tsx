@@ -156,7 +156,7 @@ describe('item changed, text changed (pure)', () => {
     const l = (n: number, kept: boolean): InvoiceLine => ({ key: `k${n}`, item: null, description: 'x', qty: '1', unitId: null, price: '1', vatRateBp: '2000', ht: null, salesOrderLineId: null, deliveryNoteLineId: null, descriptionKept: kept });
     const draft = { customer: null, invoiceDate: null, dueDate: null, lines: [l(1, false), l(2, true), l(3, true)] };
     const { unmount } = render(<LineDetails {...view} draft={draft} />);
-    expect(screen.getByRole('note')).toHaveTextContent("Lignes 2, 3 : l'article a changé mais le libellé tapé est resté.");
+    expect(screen.getByRole('note')).toHaveTextContent("Lignes 2, 3 : le produit a changé mais la désignation tapée est restée.");
     unmount();
     const { container } = render(<LineDetails {...view} draft={{ ...draft, lines: [l(1, false)] }} />);
     expect(container).toBeEmptyDOMElement();
@@ -478,7 +478,7 @@ describe('Nouveau on Factures clients (dialog)', () => {
     await user.type(within(dialog).getByRole('searchbox', { name: 'Client' }), 'Atelier');
     await user.click(await within(dialog).findByRole('button', { name: CUSTOMER.name }));
     const pick = async (name: string) => {
-      await user.tripleClick(within(dialog).getByRole('combobox', { name: 'Article, ligne 1' }));
+      await user.tripleClick(within(dialog).getByRole('combobox', { name: 'Produit, ligne 1' }));
       await user.keyboard(name.slice(0, 5));
       await user.click(await within(dialog).findByRole('option', { name }));
     };
@@ -498,7 +498,7 @@ describe('Nouveau on Factures clients (dialog)', () => {
     const { user } = renderAt('/a/ventes/factures');
     await user.click(await screen.findByRole('button', { name: 'Nouveau' }));
     const dialog = await screen.findByRole('dialog', { name: 'Nouvelle facture' });
-    const item = within(dialog).getByRole('combobox', { name: 'Article, ligne 1' });
+    const item = within(dialog).getByRole('combobox', { name: 'Produit, ligne 1' });
     const description = within(dialog).getByRole('textbox', { name: 'Libellé, ligne 1' });
     // GA-04: the item is found by typing (items.pick), not chosen in a list of the whole catalogue
     const pick = async (name: string) => {
@@ -518,7 +518,7 @@ describe('Nouveau on Factures clients (dialog)', () => {
     await user.type(description, 'Chaise sur mesure');
     await pick(DEMO_ITEMS[2]!.name);
     expect(description).toHaveValue('Chaise sur mesure');
-    expect(within(dialog).getByRole('note')).toHaveTextContent("L'article a changé mais le libellé tapé est resté");
+    expect(within(dialog).getByRole('note')).toHaveTextContent('Le produit a changé mais la désignation tapée est restée');
   });
 
   it('a price typed with a dot then 3 digits ("12.500") asks for a comma; nothing is sent', async () => {
@@ -889,7 +889,7 @@ describe('editing a draft invoice (invoices.update)', () => {
 
   it('a description changed: saved, and a line says the Checker may be needed again', async () => {
     const { user, calls } = renderAt(`/a/ventes/factures/${FORM_INVOICES.draft}`);
-    const description = await screen.findByRole('textbox', { name: 'Libellé 1' });
+    const description = await screen.findByRole('textbox', { name: 'Désignation 1' });
     await user.type(description, ' (noyer massif)');
     await user.click(save());
     await waitFor(() => expect(calls(invoicesUpdate.name)).toHaveLength(1));
@@ -899,7 +899,7 @@ describe('editing a draft invoice (invoices.update)', () => {
   it("an item line's description emptied (the item's name comes back): saved without the Checker line", async () => {
     const { user, calls } = renderAt(`/a/ventes/factures/${FORM_INVOICES.draft}`);
     await screen.findByText('Table en noyer', { selector: 'td[data-col="product"] span' });
-    const description = screen.getByRole('textbox', { name: 'Libellé 1' });
+    const description = screen.getByRole('textbox', { name: 'Désignation 1' });
     expect(description).toHaveValue('Table en noyer');
     await user.clear(description);
     await user.click(save());

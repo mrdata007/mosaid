@@ -54,7 +54,7 @@ describe('chatter: reading', () => {
     expect(screen.getByRole('button', { name: /Abonné/ })).toHaveAttribute('aria-pressed', 'true');
     const tracking = document.querySelector('.o-chatter__tracking')!;
     expect(tracking).toHaveTextContent(/^Devis/);
-    expect(tracking.querySelector('.o-chatter__new')).toHaveTextContent('Bon de commande');
+    expect(tracking.querySelector('.o-chatter__new')).toHaveTextContent('Commande client');
     expect(tracking.querySelector('.o-chatter__field')).toHaveTextContent('(Statut)');
     expect(screen.getAllByText('- il y a 1 jour')).toHaveLength(2);
     expect(screen.getByText('Document créé')).toBeInTheDocument();

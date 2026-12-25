@@ -121,12 +121,12 @@ describe('FW2 MOS-UX-006: a stocked item not delivered yet', () => {
     draft.salesOrderId = null;
     await user.click(await screen.findByRole('button', { name: 'Confirmer' }));
     await confirmSheet(user);
-    const dlg = await screen.findByRole('dialog', { name: 'Articles pas encore livrés' });
+    const dlg = await screen.findByRole('dialog', { name: 'Produits pas encore livrés' });
     const lines = within(dlg).getByTestId('undelivered-lines');
     const named = draft.lines.filter((l) => l.itemId !== null);
     expect(within(lines).getAllByRole('listitem')).toHaveLength(named.length);
     expect(lines).toHaveTextContent(named[0]!.description);
-    expect(screen.queryByText('Des articles de cette facture ne sont pas encore livrés.')).toBeNull();
+    expect(screen.queryByText('Des produits de cette facture ne sont pas encore livrés.')).toBeNull();
     await user.click(within(dlg).getByRole('button', { name: 'Créer la livraison et confirmer' }));
     const deliver = await screen.findByRole('dialog', { name: 'Créer la livraison et confirmer' });
     await user.selectOptions(await within(deliver).findByRole('combobox', { name: 'Livrer depuis' }), 'Dépôt Ain Sebaâ');

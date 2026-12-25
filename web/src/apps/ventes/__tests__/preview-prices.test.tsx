@@ -253,7 +253,7 @@ describe('S4, S5, P5: HT/TTC clarity, Aperçu legal details, AR labels', () => {
       expect(formatUnitOptionLabel('jour')).toBe('يوم');
       expect(formatUnitOptionLabel('h')).toBe('ساعة');
       expect(formatUnitOptionLabel('lot')).toBe('دفعة');
-      expect(formatVatOptionLabel({ rateBp: 2000, label: 'TVA 20 %' })).not.toContain('TVA');
+      expect(formatVatOptionLabel({ rateBp: 2000, label: 'TVA 20 %' })).toBe('\u2066TVA 20 %\u2069');
     } finally {
       await setLanguage('fr');
     }

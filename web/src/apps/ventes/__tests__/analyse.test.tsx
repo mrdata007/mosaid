@@ -119,7 +119,7 @@ describe('Analyse des ventes (V-13)', () => {
     expect(within(table).getByText('octobre 2026')).toBeInTheDocument();
     expect(calls()[0]).toMatchObject({ rows: 'month', filters: ['open', 'closed'], dateFrom: '2025-11-18', dateTo: '2026-11-18', search: null });
     // the facets are the reference's
-    expect(screen.getByText('Bons de commande')).toBeInTheDocument();
+    expect(screen.getByText('Commandes clients')).toBeInTheDocument();
     expect(screen.getByText('Date de la commande : 365 derniers jours')).toBeInTheDocument();
   });
 
@@ -128,7 +128,7 @@ describe('Analyse des ventes (V-13)', () => {
     await screen.findByRole('table');
     await user.click(screen.getByRole('button', { name: 'Mesures' }));
     await user.click(screen.getByRole('menuitemcheckbox', { name: 'Total' }));
-    await user.click(screen.getByRole('menuitemcheckbox', { name: 'Montant hors taxes à facturer' }));
+    await user.click(screen.getByRole('menuitemcheckbox', { name: 'Total HT à facturer' }));
     const all = sqlSum({ from: '2025-11-18', to: '2026-11-18' });
     const table = screen.getByRole('table');
     expect(within(table).getAllByText(moneyCell(all.ttc)).length).toBeGreaterThan(0);

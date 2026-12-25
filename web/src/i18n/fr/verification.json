@@ -162,7 +162,7 @@
     "returnReason": "Retour",
     "unitPriceTtc": "Prix unitaire TTC",
     "unitPriceHt": "Prix unitaire HT",
-    "lineHt": "Montant HT",
+    "lineHt": "Total HT",
     "lineTtc": "Montant TTC",
     "document": "Pièce de la facture",
     "openFile": "Ouvrir la pièce",
@@ -261,7 +261,7 @@
     "perDay": "{{value}} par jour",
     "basis": {
       "ttc": "Montant TTC",
-      "ht": "Montant HT"
+      "ht": "Total HT"
     },
     "decompte": "Décompte",
     "decompteNo": "Décompte n° {{no}}",

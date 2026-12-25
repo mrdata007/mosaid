@@ -87,7 +87,7 @@ test.describe('I-10 / I-11 Réceptions', () => {
     await inventaire(page);
     await page.goto(`/a/inventaire/receptions/${INV_RECEIPTS.posted}`);
     await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Validé');
-    await expect(page.getByRole('link', { name: /Bon de commande/ })).toBeVisible();
+    await expect(page.getByRole('link', { name: /Commande fournisseur/ })).toBeVisible();
     await settle(page);
     if (isDesktop()) await expect(page).toHaveScreenshot('reception-faite.png');
     await page.getByRole('button', { name: 'Actions', exact: true }).click();

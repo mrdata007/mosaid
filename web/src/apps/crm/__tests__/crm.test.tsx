@@ -260,7 +260,7 @@ describe('pure helpers', () => {
     expect(parseBp('abc')).toBeNaN();
     expect(activityBar({ count: 4, overdue: 1, today: 1, planned: 2 })).toEqual({ overdue: 25, today: 25, planned: 50 });
     expect(activityBar({ count: 0, overdue: 0, today: 0, planned: 0 })).toEqual({ overdue: 0, today: 0, planned: 0 });
-    expect(monthLabel('2026-12')).toMatch(/décembre 2026/);
+    expect(monthLabel('2026-12')).toMatch(/Décembre 2026/);
     expect(monthLabel(null)).toBeNull();
     const q = columnInput({ filters: ['mine'], groupBy: null, search: null, sort: { field: 'name', dir: 'desc' }, offset: 80, limit: 80 }, 's1');
     expect(q).toMatchObject({ filters: ['mine'], groupBy: 'stage', groupKey: { value: 's1' }, sort: { field: 'position', dir: 'asc' }, offset: 0 });
@@ -484,10 +484,10 @@ describe('CR-01 pipeline board', () => {
     const submit = form.getByRole('button', { name: 'Ajouter' });
     await user.click(submit);
     expect(name).toHaveFocus();
-    expect(name).toHaveAccessibleDescription('Ce champ est obligatoire');
+    expect(name).toHaveAccessibleDescription('Ce champ est obligatoire.');
     await user.type(name, '   ');
     await user.click(submit);
-    expect(form.getByRole('alert')).toHaveTextContent('Ce champ est obligatoire');
+    expect(form.getByRole('alert')).toHaveTextContent('Ce champ est obligatoire.');
     expect(calls(opportunitiesCreate.name)).toHaveLength(0);
     await user.type(name, 'Atelier');
     expect(form.queryByRole('alert')).toBeNull();
