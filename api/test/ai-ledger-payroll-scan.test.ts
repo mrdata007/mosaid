@@ -17,8 +17,8 @@ import { INTERNAL_REGISTRY, REGISTRY } from '../src/registry/index.js';
  * body (prosrc, CRLF as LF): any rewrite of the function fails here until it is reviewed again.
  */
 const REVIEWED: Record<string, [reason: string, sha256: string]> = {
-  'app._ledger_vat_compute_filing': ['VAT return (finance agent letter): the vat_credit account and the VAT documents',
-    '7030bcc93eaf497cb700602597a4ecce05f0c8e94b60e3ffea9d4c435b278b09'],
+  'app._ledger_vat_compute_filing': ['VAT return (finance agent letter): the vat_credit account and the VAT documents (re-reviewed 1622: the rounding of deductions already declared comes from the frozen returns through app._ledger_vat_ded_declared, no ledger_lines / ledger_entries read there, no new ledger read here)',
+    'fd3a5101158b0dc8de6efa686cddfa69fa2018522b497df14edefabcf574558c'],
   'app._ledger_vat_historical_state': ['VAT deductions: lines with a VAT rate and a VAT base only (re-reviewed 1050 #188 & 1182 W4-7a: ignores reverted clears in payment_status_history, no new ledger reads; 1485: endorsed history rows date like cleared ones, via app._ledger_vat_hday, no new ledger read; 1616: cash totals and VAT accounts of supplier bills read once for the company, supplier_invoice postings only as before, no new ledger_lines / ledger_entries read)',
     '26d56f00e07346af0fd3653731695ecc9c8bc340d6418a2424040d77190c8716'],
   'app._ledger_posted_purchase_vat_assets': ['deductible VAT of bills and expenses (lines with a VAT rate and base)',

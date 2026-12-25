@@ -94,6 +94,22 @@ describe.skipIf(!url)('batch tracking and stock on two connections (real Postgre
     expect(await second).toContain('item_type_in_use');
   });
 
+  it('1622: the settings of an item wait for the stock without holding the item: a document that has not come to its line goes through', async () => {
+    const item = await newItem();
+    await t.db.query('INSERT INTO item_costs (company_id, item_id) VALUES ($1, $2) ON CONFLICT DO NOTHING', [c.co.companyId, item]);
+    await begin(c1);
+    await c1.exec('RESET ROLE');
+    await c1.query('SELECT app._lock_stock_items($1, ARRAY[$2]::uuid[])', [c.co.companyId, item]);
+    await c1.exec('SET LOCAL ROLE app_user');
+    await begin(c2);
+    const second = settle(c2, SWITCHES[1]![1](c2, item));
+    await waitUntilBlocked(pid2);
+    expect(await settle(c1, receive(c1, item))).toBe('ok'); // before 1622: a deadlock
+    expect(await second).toContain('invalid_transition');
+    expect(await state(item)).toEqual({ tracks: false, qty: 5 });
+    await expectStockInvariants(t, c.co.companyId);
+  });
+
   it('a document that already holds the stock of the item and has not come to its line: the switch gives up at once, the document goes through', async () => {
     const item = await newItem();
     // what app._post_delivery_note, app._post_receipt and the counts do first (0756, 0901)

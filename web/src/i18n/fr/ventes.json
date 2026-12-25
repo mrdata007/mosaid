@@ -1258,7 +1258,8 @@
     "ttc": "Total TTC",
     "locked": "Une fois confirmée, elle ne peut plus être modifiée ni supprimée.",
     "correct": "Pour la corriger ensuite, créez un avoir (bouton « Avoir » sur la facture).",
-    "dirty": "Vos modifications seront d'abord enregistrées ; les montants ci-dessus sont ceux du dernier enregistrement.",
+    "dirty": "Les montants ci-dessus comprennent vos modifications. Elles seront enregistrées avec la confirmation.",
+    "dirtySaved": "Vos modifications seront d'abord enregistrées ; les montants ci-dessus sont ceux du dernier enregistrement.",
     "confirm": "Confirmer la facture"
   },
   "creditPostConfirm": {

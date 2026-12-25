@@ -140,7 +140,7 @@
     font-size: var(--mo-text-sm);
   }
 }
-/* Nine columns with whole words do not fit a tablet: the same cards up to there. */
+/* Seven columns and more (trial balance, deductions) do not fit a tablet with whole words and figures: the same cards up to there. */
 @container (max-width: 60rem) {
   .mo-books-grid[data-wide] .o-list :is(tr, tbody, td) { display: block; }
   .mo-books-grid[data-wide] .o-list thead {

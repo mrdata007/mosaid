@@ -68,6 +68,23 @@ for (const lang of ['fr', 'ar'] as const) {
     await inSight(page.getByRole('alert'), w.noLine);
   });
 
+  test(`Confirmer refused from the end of a long quote on its own page: the reason and the status steps · ${lang}`, async ({ page }) => {
+    await mockApi(page, { sales: salesServer([long]), first: [failure(quotesConfirm, 409, 'project_closed')] });
+    await page.goto(`/a/ventes/devis/${quote.id}?lang=${lang}`);
+    const steps = page.locator('.o-statusbar__steps');
+    await expect(steps).toBeVisible();
+    // the end of the document, then the button wherever the screen keeps it (the page scrolls back to the answer by itself)
+    await page.locator('.o-totals').last().evaluate((el) => el.scrollIntoView({ block: 'end' }));
+    await expect(steps).not.toBeInViewport({ ratio: 1 });
+    await page.getByRole('button', { name: w.confirm, exact: true }).evaluate((el: HTMLElement) => el.click());
+    await inSight(page.getByRole('alert'), w.closed);
+    // no word of the steps is left cut in two behind the bar that stays on top
+    await expect.poll(() => steps.evaluate((el) => {
+      const r = el.getBoundingClientRect();
+      return [r.top + 2, r.bottom - 2].every((y) => el.contains(document.elementFromPoint(r.left + r.width / 2, y)));
+    })).toBe(true);
+  });
+
   test(`Confirmer refused from the end of a long quote opened from its list · ${lang}`, async ({ page }) => {
     // the list holds this one quote (the default list has its own, which this server could not open)
     const row = { ...demoQuotes(1)[0]!, id: long.id, status: long.status };

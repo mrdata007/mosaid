@@ -121,6 +121,11 @@
   background: var(--o-color-page);
 }
 
+/* The answer to a click is brought into view with the status steps above it, not with their words cut behind the bar that stays on top. */
+.o-form-bg > .o-statusbar + .o-state--error {
+  scroll-margin-block-start: calc(2 * var(--mo-s-11));
+}
+
 .o-statusbar {
   display: flex;
   flex-wrap: wrap;

@@ -227,14 +227,14 @@ export const SALES_ENTRIES = [
           picked AS (
             SELECT l.id, l.ht_centimes
               FROM public.sales_order_lines l
-             WHERE l.company_id = app.current_company_id()
+             WHERE l.company_id = (SELECT app.current_company_id())
                AND l.sales_order_id IN (
                      SELECT o.id FROM public.sales_orders o
-                      WHERE o.company_id = app.current_company_id()
-                        -- pre-filter (superset): to_invoice and search are applied in base. Without a filter on the order
-                        -- itself every order passes: the shared condition is then not called for each one.
-                        AND CASE WHEN NOT ($1::text[] && ARRAY['mine', 'open', 'closed', 'cancelled']) THEN true
-                                 ELSE app._order_list_match(o.status::text, o.created_by, o.year, o.number, NULL, NULL, $1::text[], NULL, NULL, false) END)
+                      WHERE o.company_id = (SELECT app.current_company_id())
+                        -- pre-filter (superset): to_invoice and search are applied in base. 'mine' and the status as in
+                        -- app._order_list_match, written here: called for each order, it took most of the time of the list.
+                        AND (NOT ('mine' = ANY ($1::text[])) OR o.created_by = (SELECT app.current_user_id()))
+                        AND (NOT ($1::text[] && ARRAY['open', 'closed', 'cancelled']) OR o.status::text = ANY ($1::text[])))
           ),
           -- 0780: goods returned by posted bons de retour or posted credit notes with return to stock
           returned AS (
@@ -279,10 +279,13 @@ export const SALES_ENTRIES = [
               FROM public.sales_orders o
               JOIN public.customers c ON c.company_id = o.company_id AND c.id = o.customer_id
               LEFT JOIN progress p ON p.sales_order_id = o.id
-             WHERE o.company_id = app.current_company_id()
+             WHERE o.company_id = (SELECT app.current_company_id())
                -- filters + search: the one condition shared with orders.aggregate (0057).
-               -- No filter and no search: every order passes, it is not called for each one.
-               AND CASE WHEN $3::text IS NULL AND cardinality($1::text[]) = 0 THEN true
+               -- Without a search it is written here with the same answers, not called for each order.
+               AND CASE WHEN $3::text IS NULL
+                        THEN (NOT ('mine' = ANY ($1::text[])) OR o.created_by = (SELECT app.current_user_id()))
+                             AND (NOT ($1::text[] && ARRAY['open', 'closed', 'cancelled']) OR o.status::text = ANY ($1::text[]))
+                             AND (NOT ('to_invoice' = ANY ($1::text[])) OR (o.status <> 'cancelled' AND coalesce(p.any_left, false)))
                         ELSE app._order_list_match(o.status::text, o.created_by, o.year, o.number, c.name, coalesce(p.any_left, false),
                                                    $1::text[], $3::text, $4::text, false) END
                AND (NOT $9::boolean OR ($2::text IS NOT NULL
