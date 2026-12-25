@@ -318,6 +318,10 @@ describe('W5-3c Relances screen (Comptabilité & Ventes)', () => {
     fireEvent.click(wa);
     expect(within(card1).getByRole('button', { name: 'Fait — suivant' })).toBeEnabled();
     fireEvent.click(within(card1).getByRole('button', { name: 'Marquer comme relancé' }));
+    // it asks first: nothing is written until the window is confirmed
+    const ask = await screen.findByRole('dialog', { name: /Relance faite/ });
+    expect(calls('collection.log_share')).toHaveLength(0);
+    fireEvent.click(within(ask).getByRole('button', { name: 'Marquer comme relancé' }));
     expect(within(card1).queryByRole('button', { name: 'Fait — suivant' })).toBeNull();
     await waitFor(() => expect(calls('collection.log_share')).toHaveLength(1));
     expect(calls('collection.log_share')[0]!.input).toMatchObject({ customerId: CUST_1, invoiceIds: [INV_1] });

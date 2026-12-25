@@ -161,7 +161,15 @@
   }
 }
 
+/* the notice's links and its payment line are 24 px controls */
+.o-plan-strip__link,
+.o-plan-transfer summary {
+  min-block-size: var(--mo-s-7);
+}
+
 .o-plan-strip__link {
+  display: inline-flex;
+  align-items: center;
   color: inherit;
   font-weight: var(--o-font-weight-strong);
   text-decoration: underline;

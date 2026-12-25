@@ -345,6 +345,9 @@ html[data-customer] .o-accueil:has(.o-homepage) {
   color: var(--mo-text);
 }
 
+/* dark: the page colour of every other app, not the light inset (which reads as a raised panel there) */
+html[data-customer][data-theme='dark'] .o-accueil:has(.o-homepage) { background: var(--design-page); }
+
 .o-homepage {
   display: flex;
   flex-direction: column;

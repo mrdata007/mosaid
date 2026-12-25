@@ -36,6 +36,7 @@ export function AiCostsPage() {
     const d = q.data;
     body = (
       <div className="o-mp-ai__costs">
+        <p>{label(mk('ai.costs.currency'))}</p>
         <dl className="o-mp-ai__totals">
           <div>
             <dt>{label(mk('ai.costs.limit'))}</dt>

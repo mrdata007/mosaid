@@ -2401,6 +2401,7 @@
       "invalidDate": "La date de fin de pause ne peut pas être dans le passé.",
       "generic": "Action impossible. Réessayez."
     },
+    "markConfirm": {"title": "Relance faite : {{name}} ?", "body": "La relance sera notée à la date d'aujourd'hui. Aucun message n'est envoyé."},
     "quick": {
       "call": "Appeler",
       "whatsapp": "WhatsApp",

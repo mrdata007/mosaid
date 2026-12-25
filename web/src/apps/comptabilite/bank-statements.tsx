@@ -235,7 +235,8 @@ function EntryGrid({ first, accounts, onSaved, canManageAccounts }: { first: boo
     });
   }
   return <>
-    <button type="button" className={first ? 'o-btn o-btn--primary o-bank-entry__toggle' : 'o-btn o-btn--secondary o-bank-entry__toggle'} aria-expanded={open} aria-controls={`${ids}-entry`} onClick={() => setOpen((o) => !o)}>
+    {/* one solid button in the panel: opened, the toggle steps back for the form's own next step */}
+    <button type="button" className={first && !open ? 'o-btn o-btn--primary o-bank-entry__toggle' : 'o-btn o-btn--secondary o-bank-entry__toggle'} aria-expanded={open} aria-controls={`${ids}-entry`} onClick={() => setOpen((o) => !o)}>
       {t('enter')}
     </button>
     {open && <div id={`${ids}-entry`}>
@@ -316,7 +317,7 @@ function EntryGrid({ first, accounts, onSaved, canManageAccounts }: { first: boo
         )}
         {write.error != null && <SaveError error={write.error} />}
         <div className="o-bank-entry__actions">
-          <button className="o-btn o-btn--primary" disabled={write.busy || loading || accounts.length === 0}>{t('check')}</button>
+          <button className={accounts.length === 0 ? 'o-btn o-btn--secondary' : 'o-btn o-btn--primary'} disabled={write.busy || loading || accounts.length === 0}>{t('check')}</button>
         </div>
       </form>
     </div>}

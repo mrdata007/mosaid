@@ -15,6 +15,7 @@ import { ErrorState, Loading } from '../../views/states/states';
 import type { LabelKey } from '../registry';
 import type { Product } from '../ventes/produits.form';
 import { unitLabel } from '../../i18n/seed-label';
+import './stock-by-store.css';
 
 export type LocationRow = OpOutput<typeof locationsList>[number];
 export type StockByLocationRow = OpOutput<typeof stockByLocation>[number];

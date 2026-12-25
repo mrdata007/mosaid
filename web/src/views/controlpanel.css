@@ -63,7 +63,8 @@
 }
 @media (width >= 64em) {
   html[data-customer] .o-cp[data-row] {
-    grid-template-columns: fit-content(40%) minmax(0, 1fr) auto auto;
+    /* the search box keeps room for its placeholder: with many tools the title wraps instead */
+    grid-template-columns: fit-content(40%) minmax(14rem, 1fr) auto auto;
     grid-template-areas: "title search tools actions";
   }
 }

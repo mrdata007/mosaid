@@ -9,7 +9,7 @@ import { FORM_ORDERS } from '../src/apps/ventes/commandes.fixtures';
 import { INVOICES, OFFERS, creditFixture, withOffers } from '../src/plan/__tests__/offers.fixtures';
 import { mockApi, signedIn } from './mock-api';
 
-const READ_ONLY = 'Essai terminé. Vous pouvez consulter et imprimer vos documents, mais vous ne pouvez plus rien ajouter.';
+const READ_ONLY = 'Essai terminé : vos documents sont en lecture seule.';
 
 test('trial home: the indigo bar above the navbar with the days left and the offers link', async ({ page }) => {
   await mockApi(page, { plan: [withOffers(demoPlan({ daysLeft: 12 }))], first: [fixture(aiCreditsStatus, creditFixture())] });

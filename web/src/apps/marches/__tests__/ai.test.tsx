@@ -306,6 +306,7 @@ describe('Configuration › Coûts IA', () => {
   it('owner: limit and spend in USD, per month / task / model, the last calls', async () => {
     renderAt('/a/marches/couts-ia', { extraCodes: ['ai_log.view'] });
     expect(await screen.findByText('20,00 USD')).toBeInTheDocument();
+    expect(screen.getByText(/sont en dollars américains \(USD\), car le fournisseur d'IA facture en dollars/)).toBeInTheDocument();
     const flat = (s: string | null) => (s ?? '').replace(/\s/g, ' ');
     expect(flat(document.body.textContent)).toContain('3,46 USD');
     const months = screen.getByRole('table', { name: 'Par mois, tâche et modèle' });

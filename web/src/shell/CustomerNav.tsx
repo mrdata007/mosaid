@@ -19,6 +19,15 @@ import { MosaidLogo } from './MosaidLogo';
 import { inAppBack } from './in-app-history';
 import type { ReactNode } from 'react';
 
+/** Brings the open app fully into the rail: the last one needs the end of the list, the others its middle. */
+function reveal(nav: HTMLElement | null) {
+  const active = nav?.querySelector<HTMLElement>('[aria-current="page"]');
+  if (!nav || !active) return;
+  const links = nav.querySelectorAll('a');
+  if (active === links[links.length - 1]) nav.scrollTop = nav.scrollHeight;
+  else active.scrollIntoView?.({ block: 'center' });
+}
+
 export function CustomerNav({ utilities, sections, search }: { utilities: ReactNode; sections: ReactNode; search: () => void }) {
   const { t } = useTranslation('shell');
   const { apps } = useShellConfig();
@@ -49,12 +58,7 @@ export function CustomerNav({ utilities, sections, search }: { utilities: ReactN
   const [folded, setFolded] = useState(false);
   const destinationsRef = useRef<HTMLElement>(null);
   useEffect(() => {
-    const nav = destinationsRef.current;
-    if (!nav || grid || !app?.id) return;
-    const active = nav.querySelector<HTMLElement>('[aria-current="page"]');
-    const links = nav.querySelectorAll('a');
-    if (active && active === links[links.length - 1]) nav.scrollTop = nav.scrollHeight;
-    else active?.scrollIntoView?.({ block: 'center' });
+    if (!grid && app?.id) reveal(destinationsRef.current);
   }, [grid, app?.id]);
 
   // Keep the edge fades in sync after navigation and after the rail finishes resizing.
@@ -70,10 +74,16 @@ export function CustomerNav({ utilities, sections, search }: { utilities: ReactN
       wrap.toggleAttribute('data-scroll-top', nav.scrollTop > 2);
       wrap.toggleAttribute('data-scroll-more', remaining > 2);
     };
+    // the rail can still be growing when the first reveal runs (counts, the review card): look again, never on scroll
+    const settle = () => {
+      const active = !grid && nav.querySelector('[aria-current="page"]');
+      if (active && active.getBoundingClientRect().bottom > nav.getBoundingClientRect().bottom + 1) reveal(nav);
+      update();
+    };
     update();
     const frame = requestAnimationFrame(update);
-    const timer = setTimeout(update, 350);
-    const observer = typeof ResizeObserver !== 'undefined' && new ResizeObserver(update);
+    const timer = setTimeout(settle, 350);
+    const observer = typeof ResizeObserver !== 'undefined' && new ResizeObserver(settle);
     if (observer) observer.observe(nav);
     nav.addEventListener('scroll', update);
     return () => {

@@ -30,7 +30,7 @@ html[data-customer] [data-bureau] {
   background: var(--bureau-page);
 }
 html[data-customer][data-theme="dark"] [data-bureau] {
-  --bureau-page: var(--mo-ink);
+  --bureau-page: var(--design-page); /* one dark page colour in every app, the shell's */
   --bureau-card: var(--mo-surface);
   --bureau-link: var(--mo-indigo-300);
   --bureau-selection: color-mix(in srgb, var(--mo-indigo) 24%, var(--bureau-card));
