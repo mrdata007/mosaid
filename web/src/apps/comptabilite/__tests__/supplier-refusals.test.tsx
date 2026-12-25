@@ -74,7 +74,7 @@ describe('the other refusals of a new supplier', () => {
   it.each([
     [409, 'invalid_ice', /15 chiffres/],
     [400, 'invalid_event', /attestation fiscale \(jamais dans le futur\)/],
-    [500, 'internal', /^Une erreur est survenue\. Réessayez\.$/],
+    [500, 'internal', /^Le serveur a rencontré un problème\. Réessayez dans un instant\.$/],
   ] as const)('%s %s', async (status, code, text) => {
     const alert = await refused('fr', '/a/comptabilite/fournisseurs/new', suppliersCreate, status, code);
     expect(alert.querySelector('.o-state__title')).toHaveTextContent(text);

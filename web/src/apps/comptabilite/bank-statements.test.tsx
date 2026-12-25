@@ -194,7 +194,7 @@ describe('a statement file the server refuses, or reads without some of its line
   it('a server that fails keeps the usual words, and says nothing of the file', async () => {
     const { choose } = await open({ status: 500, body: { code: 'internal', requestId: 'abc' } });
     await choose();
-    expect(await screen.findByRole('alert')).toHaveTextContent('Une erreur est survenue');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Le serveur a rencontré un problème');
     expect(screen.queryByText(/coller\) les lignes/)).toBeNull();
   });
 

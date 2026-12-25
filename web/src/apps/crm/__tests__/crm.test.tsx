@@ -552,7 +552,7 @@ describe('CR-02 list and filters, CR-04 Mes activités', () => {
 
   it('a rep opening another rep\'s card by its address gets nothing', async () => {
     renderAt(`/a/crm/pipeline/${oppId(2)}`, { codes: CRM_ROLE_CODES.rep });
-    expect(await screen.findByText('Aucun enregistrement trouvé')).toBeInTheDocument();
+    expect(await screen.findByText("Cet enregistrement n'existe pas ou n'est plus disponible.")).toBeInTheDocument();
   });
 
   it('Mes activités: the cards with my planned activity and the next one', async () => {
