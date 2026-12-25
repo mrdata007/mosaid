@@ -24,5 +24,9 @@ it('read-only cards keep their links enabled without exposing a drag control', (
   expect(screen.queryByRole('button')).toBeNull();
 
   view.rerender(board(true));
-  expect(screen.getByRole('link', { name: 'Cuisine' }).closest('[role="button"]')).toHaveAttribute('tabindex', '0');
+  // focusable and draggable, but never a button around the card's own links
+  const item = screen.getByRole('link', { name: 'Cuisine' }).closest('[aria-roledescription]');
+  expect(item).toHaveAttribute('tabindex', '0');
+  expect(item).toHaveAttribute('role', 'group');
+  expect(screen.queryByRole('button')).toBeNull();
 });

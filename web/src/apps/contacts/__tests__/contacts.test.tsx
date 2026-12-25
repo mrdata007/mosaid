@@ -196,7 +196,8 @@ describe('Contacts classification', () => {
         return { id: id(20) };
       }),
     ]);
-    await user.click(await screen.findByRole('button', { name: 'Nouveau' }, { timeout: 8000 }));
+    // the header's Nouveau comes first; a kind with no entry yet also offers it in the empty box
+    await user.click((await screen.findAllByRole('button', { name: 'Nouveau' }, { timeout: 8000 }))[0]!);
     const d = within(screen.getByRole('dialog'));
     await user.type(d.getByLabelText(field), 'TEST');
     if (details.kind === 'country') await user.type(d.getByLabelText(/Code du pays/), 'fr');

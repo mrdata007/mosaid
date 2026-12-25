@@ -73,3 +73,14 @@ commande : 365 derniers jours" was cut to "Date de la ..."), as the analysis sea
     overflow-wrap: anywhere;
   }
 }
+
+/* a chevron that is seen, not the tiny solid triangle (UI audit 2026-12-25) */
+html[data-customer] .o-searchview__toggle svg.o-searchview__chevron {
+  inline-size: var(--mo-s-7);
+  block-size: var(--mo-s-7);
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

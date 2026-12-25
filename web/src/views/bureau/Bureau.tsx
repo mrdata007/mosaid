@@ -7,18 +7,9 @@ import type { ColumnDef } from '../list/types';
 import { showStubs } from '../replica';
 import './bureau.css';
 
-// Only the standard customer record and list engines opt in. Accounting is scoped to
-// commercial documents, so ledger, closing and tax views keep their own presentation.
-const modules = new Set(['ventes', 'achats', 'contacts', 'crm', 'documents', 'chantiers', 'projet', 'projets', 'marches', 'fabrication']);
-
-export function bureauView(app: string, key: string) {
-  if (showStubs()) return false;
-  if (app === 'comptabilite') {
-    // Opt in the commercial journals by key. Never include reports, configuration or taxes.
-    return /^(ventes|achats|contacts)\./.test(key)
-      || /^compta\.(invoices|credit_notes|bills|paiements|remises|portefeuille|fournisseurs)\./.test(key);
-  }
-  return modules.has(app);
+/** Every list and record of the customer build has the one look (UI audit 2026-12-25); the replica keeps its own. */
+export function bureauView() {
+  return !showStubs();
 }
 
 type Sums = { htCentimes: number | null; ttcCentimes: number | null; openCentimes?: number | null; openingCentimes?: number };
@@ -43,8 +34,7 @@ export function summaryFigures(totals: Sums): { key: SumKey; amount: number | nu
   ];
 }
 
-export function ListSummary({ count, totals, allowed, only, collapseNet }: {
-  collapseNet?: boolean;
+export function ListSummary({ count, totals, allowed, only }: {
   count: ReactNode;
   totals: Sums;
   allowed: readonly Pick<ColumnDef<unknown>, 'groupSum' | 'groupSumLabelKey'>[];
@@ -52,7 +42,6 @@ export function ListSummary({ count, totals, allowed, only, collapseNet }: {
 }) {
   const { t } = useTranslation('views');
   const label = useLabel();
-  const [expanded, setExpanded] = useState(false);
   const sums = summaryFigures(totals).flatMap(({ key, amount }) => {
     // the openings are part of the Total column: shown when that column is
     const column = allowed.find(c => c.groupSum === (key === 'openingCentimes' ? 'ttcCentimes' : key));
@@ -61,15 +50,12 @@ export function ListSummary({ count, totals, allowed, only, collapseNet }: {
     return [{ key, amount, name }];
   });
   if (sums.length === 0) return null;
-  // A-30: HT folds behind a small toggle inside the TTC cell; with no TTC to hold it, HT just shows.
-  const foldNet = !!collapseNet && sums.some(r => r.key === 'htCentimes') && sums.some(r => r.key === 'ttcCentimes');
   return <section className="o-bureau-summary" aria-label={t('bureau.summary')}>
     {only && <span>{t(only === 'confirmed' ? 'list.totalConfirmed' : 'list.totalPosted')}</span>}
     <dl>
       <div><dt>{only === 'confirmed' ? t('confirmedCount') : t('bureau.count')}</dt><dd>{count}</dd></div>
-      {sums.filter(r => !foldNet || expanded || r.key !== 'htCentimes').map(({ key, amount, name }) => <div key={key} data-sum={key} data-toggle={(foldNet && key === 'ttcCentimes') || undefined}><dt>{name}</dt>
+      {sums.map(({ key, amount, name }) => <div key={key} data-sum={key}><dt>{name}</dt>
         <dd><Money centimes={amount} /></dd>
-        {foldNet && key === 'ttcCentimes' && <dd className="o-bureau-summary__net"><button type="button" className="o-btn o-btn--secondary" aria-expanded={expanded} onClick={() => setExpanded(!expanded)}>{t('bureau.htCentimes')}</button></dd>}
       </div>)}
     </dl>
   </section>;

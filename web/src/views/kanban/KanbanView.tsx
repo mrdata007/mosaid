@@ -207,25 +207,15 @@ function KanbanEmpty({ def, canCreate, nothing }: { def: AnyKanban; canCreate: b
   const filtered = !nothing && (a.state.search.length > 0 || activeFilters(list.search, a.state).length > 0);
   const guidance = filtered || (def.directory && !canCreate) ? undefined : (def.emptyHelp ?? list.emptyHelp);
   const withButtons = list.emptyActions === true && !filtered;
-  const startNew = !withButtons || !canCreate || list.createDialog ? undefined : () => navigate(list.newPath ?? `/a/${a.app.id}/${a.actionId}/new`);
+  const startNew = filtered || !canCreate || list.createDialog ? undefined : () => void navigate(list.newPath ?? `/a/${a.app.id}/${a.actionId}/new`);
   const startImport = withButtons && canImport(granted, list.importTarget) ? () => void loadImportRoute().then(() => navigate(importHref(location.search, 'new'))) : undefined;
-  const help = guidance
-    ? guidance.bodyKeys.map(label).join(' ')
-    : filtered
-      ? t('list.emptyFiltered')
-      : startNew && startImport
-        ? t('list.emptyStartOrImport')
-        : startNew
-          ? t('list.emptyStart')
-          : canCreate
-            ? t('list.emptyCreate')
-            : undefined;
+  const help = guidance ? guidance.bodyKeys.map(label).join(' ') : filtered ? t('list.emptyFiltered') : startImport ? t('list.emptyStartOrImport') : undefined;
   return (
     <div className="o-list-empty">
       <Empty
-        title={guidance ? label(guidance.titleKey) : t('states.empty', { ns: 'common' })}
+        title={guidance ? label(guidance.titleKey) : filtered ? t('list.noResult') : t('list.emptyNamed', { name: a.crumbs[0]?.label ?? '' })}
         {...(help ? { help } : {})}
-        action={def.directory && filtered
+        action={filtered
           ? { label: t('list.clearSearch'), onClick: () => a.setState({ ...a.state, filters: [], search: [], groupBy: [], page: 1 }) }
           : startNew && { label: t('new'), onClick: startNew }}
         secondary={startImport && { label: t('list.emptyImport'), onClick: startImport }}
@@ -237,7 +227,7 @@ function KanbanEmpty({ def, canCreate, nothing }: { def: AnyKanban; canCreate: b
 function KanbanScreen({ def }: { def: AnyKanban }) {
   const a = useAction();
   const list = def.list;
-  const directory = bureauView(a.app.id, list.key) ? def.directory : undefined;
+  const directory = bureauView() ? def.directory : undefined;
   const granted = usePermissions();
   const formNeeds = typeof a.action.form?.editNeeds === 'function' ? a.action.form.editNeeds(null) : a.action.form?.editNeeds;
   const createNeeds = list.createNeeds ?? formNeeds ?? [];
@@ -265,11 +255,12 @@ function KanbanScreen({ def }: { def: AnyKanban }) {
   const open =(rows: unknown[]) => (id: string) => a.openRecord(id, rows.map((r) => list.rowId(r as never)));
 
   const nothing = useNothingYet(list, a.state, !showStubs() && !q.isPending && !q.isError && page?.total === 0);
+  const navigate = useNavigate();
 
   let body;
   if (q.isPending) body = <Loading rows={4} />;
   else if (q.isError) body = <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
-  else if (!page || page.total === 0) body = nothing === 'checking' ? <Loading rows={4} /> : list.empty && !showStubs() ? <list.empty nothing={nothing === 'yes'} /> : <KanbanEmpty def={def} canCreate={canCreate} nothing={nothing === 'yes'} />;
+  else if (!page || page.total === 0) body = nothing === 'checking' ? <Loading rows={4} /> : list.empty && !showStubs() ? <list.empty nothing={nothing === 'yes'} create={canCreate && !list.createDialog ? () => void navigate(list.newPath ?? `/a/${a.app.id}/${a.actionId}/new`) : undefined} /> : <KanbanEmpty def={def} canCreate={canCreate} nothing={nothing === 'yes'} />;
   else if (query.groupBy)
     body = (
       <div className="o-kanban o-kanban--grouped" aria-busy={q.isPlaceholderData || undefined}>

@@ -127,39 +127,6 @@ html[data-customer] [data-bureau] :is(.o-form-banner,.o-alert,.o-banner) {
   font-size: var(--mo-text-sm);
 }
 
-/* A two-level list header gives the title and create action their own row. */
-html[data-customer] [data-bureau="list"] > .o-cp {
-  background: var(--bureau-page);
-  border: 0;
-  padding-block: var(--bureau-gap) var(--mo-s-3);
-}
-@media (width >= 48em) {
-  html[data-customer] [data-bureau="list"] > .o-cp {
-    display: grid;
-    grid-template-columns: minmax(0,1fr) auto;
-    row-gap: var(--mo-s-4);
-  }
-  html[data-customer] [data-bureau="list"] > .o-cp > .o-cp__start {
-    grid-column: 1 / -1;
-    display: flex;
-    flex-wrap: nowrap;
-    gap: var(--mo-s-3);
-    align-items: center;
-    inline-size: 100%;
-  }
-  html[data-customer] [data-bureau="list"] .o-breadcrumbs {
-    order: -1;
-    min-inline-size: 0;
-    margin-inline-end: auto;
-    white-space: normal;
-    overflow: visible;
-  }
-  html[data-customer] [data-bureau="list"] .o-breadcrumbs__item { overflow: visible; white-space: normal; }
-  html[data-customer] [data-bureau="list"] > .o-cp > .o-cp__middle { grid-area: 2 / 1; justify-content: start; min-inline-size: 0; }
-  html[data-customer] [data-bureau="list"] > .o-cp > .o-cp__end { grid-area: 2 / 2; justify-content: end; }
-  html[data-customer] [data-bureau="list"] .o-searchview { flex: auto; }
-  html[data-customer] [data-bureau="list"] .o-searchview__box { inline-size: 100%; min-inline-size: 0; }
-}
 html[data-customer] [data-bureau="list"] .o-cp__gear {
   border-radius: var(--mo-r-md);
   border: var(--bureau-border);
@@ -232,12 +199,6 @@ html[data-customer] [data-bureau="list"] .o-list__scroll {
 .o-bureau-summary dl > div:last-child { border-radius: var(--mo-s-4); background: var(--bureau-wash); color: var(--mo-text); }
 .o-bureau-summary dl > div:last-child dt { color: inherit; }
 .o-bureau-summary dl > div:last-child dd { font-size: min(var(--mo-touch-num-md),10.6cqi); }
-/* A-30: the HT toggle shares the TTC label's line, inside the card. */
-html .o-bureau-summary dl > div[data-toggle][data-sum] { display: grid; grid-template-columns: auto minmax(0,1fr); align-items: center; column-gap: var(--mo-s-3); }
-.o-bureau-summary dl > div[data-toggle] > dt { grid-area: 1 / 2; }
-.o-bureau-summary dl > div[data-toggle] > dd { grid-column: 1 / -1; }
-html .o-bureau-summary dl > div[data-toggle] > dd.o-bureau-summary__net { grid-area: 1 / 1; margin: calc(-1 * var(--mo-s-3)) 0 0; font-size: inherit; text-align: start; }
-
 /* Preserve actual table semantics, column measuring, sort, selection and the footer. */
 html[data-customer] [data-bureau="list"] .o-list {
   background: transparent;
@@ -452,8 +413,6 @@ html[data-customer] [data-bureau] .o-bureau-totals [data-big] .mo-money { font: 
   .o-bureau-summary dl > div dd,
   .o-bureau-summary dl > div:is(:first-child, :last-child) dd { margin: 0; font-size: var(--mo-text-base); line-height: 1.4; }
   .o-bureau-summary dl > div:last-child { border-radius: var(--mo-r-md); }
-  html .o-bureau-summary dl > div[data-toggle] > dd.o-bureau-summary__net { margin-block-start: 0; font-size: inherit; }
-  .o-bureau-summary dl > div[data-toggle] { padding-block: var(--mo-s-1) var(--mo-s-2); }
   html[data-customer] [data-bureau="form"] .o-statusbar__steps { flex: 1 1 100%; }
   html[data-customer] [data-bureau="form"] .o-statusbar__step { flex: 1 0 auto; padding-inline: var(--mo-s-3); font-size: var(--bureau-small); }
   html[data-customer] [data-bureau="form"] .o-sheet__groups { display: block; }
@@ -606,10 +565,7 @@ html[data-customer] .o-list-view[data-bureau][data-panel] {
   grid-template-columns: minmax(0,1fr) calc(var(--mo-s-11) * 3 + var(--mo-s-8));
   grid-template-rows: auto minmax(0,1fr);
   padding-inline-end: var(--bureau-pad);
-  > .o-cp { grid-column: 1 / -1; padding-inline-end: 0; grid-template-columns: minmax(0,1fr) auto; }
-  > .o-cp > .o-cp__start { grid-area: 1 / 1; }
-  > .o-cp > .o-cp__middle { grid-column: 1 / -1; }
-  > .o-cp > .o-cp__end { grid-area: 1 / 2; }
+  > .o-cp { grid-column: 1 / -1; padding-inline-end: 0; }
   > .o-content { grid-area: 2 / 1; min-block-size: 0; }
   .o-bureau-filters {
     grid-area: 2 / 2;
@@ -687,9 +643,6 @@ html[data-customer] .o-list-view[data-bureau][data-panel] {
     color: var(--bureau-link);
     box-shadow: var(--bureau-shadow);
   }
-  .o-cp__end { gap: var(--mo-s-3); }
-  > .o-cp { row-gap: 0; }
-  > .o-cp > .o-cp__middle:not(:empty) { margin-block-start: var(--mo-s-3); }
   .o-list__head[data-num] .o-list__sort { justify-content: end; }
   .o-searchview { flex: none; min-inline-size: 0; inline-size: 100%; color: var(--mo-text); }
   .o-searchview__box { min-inline-size: 0; }
@@ -1084,4 +1037,27 @@ html[data-customer] [data-bureau="form"]:has(.o-sheet__group-title) {
 .o-totals__row[data-pending] dd {
   color: var(--o-color-muted);
   font-style: italic;
+}
+
+/* On a computer the totals are one line and the status tabs are low, so the rows start high (UI audit 2026-12-25). */
+@media (width >= 48em) {
+  .o-bureau-summary { display: flex; align-items: center; gap: var(--mo-s-3); padding-block: var(--mo-s-1) var(--mo-s-3); }
+  .o-bureau-summary > span { flex: none; margin: 0; white-space: nowrap; }
+  .o-bureau-summary dl { display: flex; flex: 1 1 auto; flex-wrap: wrap; padding: var(--mo-s-2); }
+  .o-bureau-summary dl > div {
+    display: flex;
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: flex-end;
+    gap: var(--mo-s-1) var(--mo-s-3);
+    padding: var(--mo-s-1) var(--mo-s-4);
+    white-space: nowrap;
+    container-type: normal;
+  }
+  .o-bureau-summary dl > div:first-child { justify-content: flex-start; }
+  .o-bureau-summary dl > div dd,
+  .o-bureau-summary dl > div:is(:first-child, :last-child) dd { margin: 0; font-size: var(--mo-text-lg); font-family: var(--mo-font-ui); font-weight: 700; line-height: var(--mo-leading-tight); }
+  html[data-customer] [data-bureau="list"] .o-status-tabs { margin-block: var(--mo-s-1) var(--mo-s-2); padding: var(--mo-s-1); }
+  html[data-customer] [data-bureau="list"] .o-status-tabs .o-status-tabs__chip { min-block-size: var(--mo-control-h); }
 }

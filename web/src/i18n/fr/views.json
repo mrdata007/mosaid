@@ -119,6 +119,8 @@
   },
   "list": {
     "related": "Autres écrans · {{app}}",
+    "emptyNamed": "Les éléments de la liste « {{name}} » apparaîtront ici.",
+    "noResult": "Aucun résultat pour cette recherche.",
     "emptyFiltered": "Essayez une recherche plus large ou retirez les filtres.",
     "emptyCreate": "Cliquez sur « Nouveau » pour ajouter le premier enregistrement.",
     "clearSearch": "Effacer la recherche et les filtres",

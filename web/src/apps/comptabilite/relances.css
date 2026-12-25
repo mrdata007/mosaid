@@ -22,6 +22,13 @@
   font-size: 1.35rem;
 }
 
+/* on a computer, the one page title of every screen (views/controlpanel.css) */
+@media (width >= 48em) {
+  html[data-customer] .mo-rel-header h1 {
+    font: var(--design-heading-weight) var(--mo-touch-num-md)/1.2 var(--mo-font-display);
+  }
+}
+
 .mo-rel-sub {
   margin: 4px 0 0;
   font-size: 0.95rem;

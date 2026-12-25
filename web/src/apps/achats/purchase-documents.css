@@ -246,7 +246,7 @@ html[data-customer] .o-po-kpis:not(.o-po-kpis--error) {
 
 /* Leave one prominent action when the results area offers a next step. */
 html[data-customer] :is(.o-list-view, .o-kanban-view):has(.o-po-kpis) {
-  &:has(.o-state--empty .o-btn--primary, .o-state--error .o-btn) .o-cp__start > .o-btn--primary {
+  &:has(.o-state--empty .o-btn--primary, .o-state--error .o-btn) :is(.o-cp__start, .o-cp__actions) > .o-btn--primary {
     background: var(--design-sheet);
     color: var(--design-accent);
     border-color: var(--design-rule);
@@ -259,7 +259,7 @@ html[data-customer] :is(.o-list-view, .o-kanban-view):has(.o-po-kpis) {
     min-block-size: var(--mo-s-10);
   }
 
-  .o-state .o-btn:focus-visible, .o-cp__start > .o-btn:focus-visible { box-shadow: var(--mo-focus); }
+  .o-state .o-btn:focus-visible, :is(.o-cp__start, .o-cp__actions) > .o-btn:focus-visible { box-shadow: var(--mo-focus); }
 
   .o-state__title { font-weight: var(--mo-weight-display); }
   .o-state__help { max-inline-size: 48ch; line-height: var(--mo-leading); }

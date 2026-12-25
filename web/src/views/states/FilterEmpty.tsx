@@ -37,11 +37,13 @@ export function FilterEmpty({ names, help, onShowAll }: { names: string[]; help?
  * The `empty` of a list that has a default filter: the filter named + "Tout afficher" when one is on, else the
  * ListView sentence (a "Nouveau" next step when the person may create, a plain line when not).
  */
-export function ListEmpty({ nothing, createNeeds, filteredHelp, emptyTitle, emptyHelp }: EmptyProps & { createNeeds: PermissionNeeds; filteredHelp?: string; emptyTitle?: string; emptyHelp?: string }) {
+export function ListEmpty({ nothing, create, createNeeds, filteredHelp, emptyTitle, emptyHelp }: EmptyProps & { createNeeds: PermissionNeeds; filteredHelp?: string; emptyTitle?: string; emptyHelp?: string }) {
   const { t } = useTranslation('views');
   const a = useAction();
   const label = useLabel();
   const granted = usePermissions();
+  const mayCreate = grants(granted, createNeeds);
+  const name = a.crumbs[0]?.label ?? '';
   const search = a.action.list?.search as SearchDef | undefined;
   const names = search ? activeFilterNames(search, a.state, label, (text) => t('list.searchText', { text })) : [];
   if (names.length > 0 && !nothing) {
@@ -49,13 +51,14 @@ export function ListEmpty({ nothing, createNeeds, filteredHelp, emptyTitle, empt
   }
   return (
     <div className="o-list-empty">
-      <Empty title={emptyTitle} help={emptyHelp ?? (grants(granted, createNeeds) ? t('list.emptyCreate') : t('list.emptyAsk'))} />
+      <Empty title={emptyTitle ?? t('list.emptyNamed', { name })} help={emptyHelp}
+        action={mayCreate && create ? { label: t('new'), onClick: create } : undefined} />
     </div>
   );
 }
 
 /** `empty: listEmpty(['x.manage'])` in a list definition. */
 export function listEmpty(createNeeds: PermissionNeeds): (props: EmptyProps) => ReactElement {
-  const ListEmptyFor = ({ nothing }: EmptyProps) => <ListEmpty nothing={nothing} createNeeds={createNeeds} />;
+  const ListEmptyFor = (props: EmptyProps) => <ListEmpty {...props} createNeeds={createNeeds} />;
   return ListEmptyFor;
 }

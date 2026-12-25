@@ -156,6 +156,7 @@ function ActionBody() {
   if (!a.recordId && a.action.settings && views.settings) return <>{views.settings({ app: a.app, actionId: a.actionId, action: a.action })}</>;
   const render = a.view ? views[a.view] : undefined;
   if (!render || a.recordId) {
+    void import('../views/controlpanel.css'); // the one page title, also on a direct link
     return (
       <>
         <div className="o-cp">
