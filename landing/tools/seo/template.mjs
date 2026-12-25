@@ -172,15 +172,10 @@ const langItem = (page, l, href, label) => (l === 'ar' && frOnly(page)
 const link = ([href, label, note]) => `<li><a href="${href}"${href === 'demo.html' || href === 'ar-demo.html' ? ' data-demo' : ''}${note ? ' lang="fr" hreflang="fr"' : ''}>${esc(label)}${note ? ` <small>(${esc(note)})</small>` : ''}</a></li>`;
 
 // One top bar everywhere (Ali, 2026-11-28): French and Arabic pages reuse the header and the phone menu of
-// their homepage (index.html / ar.html), so clicking a top-bar link never changes the menu. In-page anchors of
-// the homepage become pages (or the homepage section); language links of the page are added to the phone menu.
+// their homepage (index.html / ar.html), so clicking a top-bar link never changes the menu. Language links of the page are added to the phone menu.
 import { readFileSync as readHome } from 'node:fs';
 import { fileURLToPath as homePath } from 'node:url';
 const HOME_FILE = { fr: 'index.html', ar: 'ar.html' };
-const HOME_ANCHOR = {
-  fr: { '#connecteurs': 'connecteurs.html', '#securite': 'securite-donnees.html' },
-  ar: { '#connecteurs': 'ar-rabt.html', '#securite': 'ar-amn-al-bayanat.html' },
-};
 function homeChrome(lang) {
   const file = HOME_FILE[lang];
   if (!file) return null;
@@ -188,7 +183,6 @@ function homeChrome(lang) {
   const head = html.match(/<header class="nav" id="nav">[\s\S]*?<\/header>/)?.[0];
   const panel = html.match(/<div class="mpanel" id="mpanel">[\s\S]*?\r?\n<\/div>/)?.[0];
   if (!head || !panel) throw new Error(`top bar not found in ${file}`);
-  const fix = (h) => h.replace(/href="(#[a-z][a-z-]*)"/g, (m, a) => (a.startsWith('#i-') || a === '#navigation' ? m : `href="${HOME_ANCHOR[lang][a] ?? `${lang === 'ar' ? 'ar.html' : './'}${a}`}"`));
   // Icons the homepage menu uses that this template's sprite lacks: copied from the homepage's sprite.
   const used = new Set([...`${head}${panel}`.matchAll(/href="#i-([a-z-]+)"/g)].map((m) => m[1]).filter((k) => !(k in ICONS)));
   const symbols = [...used].map((k) => {
@@ -199,7 +193,7 @@ function homeChrome(lang) {
   const extra = symbols.length ? `<svg class="u-abs" width="0" height="0" aria-hidden="true">${symbols.join('')}</svg>` : '';
   // The homepage's own language link is replaced by the page's language links (header()).
   const ownLang = /\r?\n {2}<a href="(?:\.\/|ar\.html|erp-software-morocco\.html)"[^>]*>[^<]*<\/a>/g;
-  return { head: fix(head), panel: fix(panel.replace(ownLang, '')), extra };
+  return { head, panel: panel.replace(ownLang, ''), extra };
 }
 
 function header(c, page) {

@@ -1,4 +1,4 @@
-// Writes the topic pages, home Finance sections, sitemap and feed. The HTML it writes is committed:
+// Writes the topic pages, sitemap and feed. The HTML it writes is committed:
 // the server still copies landing/ as it is (no build step in deploy/web.Dockerfile).
 //   node landing/tools/seo/build.mjs          (rewrite changed files)
 //   node landing/tools/seo/build.mjs --check  (exit 1 if any generated output is stale)
@@ -31,25 +31,12 @@ const stamp = (f) => createHash('sha256').update(read(f)).digest('hex').slice(0,
 
 const finance = [financeFr, financeAr].map((page) => ({
   ...page,
-  hero: renderFinance(page.lang, true),
+  hero: renderFinance(page.lang),
   extraCss: ['finance.css'],
   extraJs: ['finance.js'],
 }));
 // Every article and guide also links to its matching "logiciel" page (tools/seo/product-links.mjs).
 export const PAGES = withProductLinks([...fr, ...ar, ...en, ...finance, ...articles, ...outils, ...modeles, ...guides, ...secteurs, ...comparatifs, ...maroc, ...actualites]);
-
-// Only this section of the two hand-written home pages belongs to the generator.
-function homeWithFinance(file, lang) {
-  const html = read(file);
-  const start = '<!-- finance:start -->';
-  const end = '<!-- finance:end -->';
-  const first = html.indexOf(start);
-  const last = html.indexOf(end);
-  if (first < 0 || last < first || first !== html.lastIndexOf(start) || last !== html.lastIndexOf(end)) {
-    throw new Error(`${file}: expected one ordered pair of finance:start / finance:end markers`);
-  }
-  return [file, `${html.slice(0, first + start.length)}\n${renderFinance(lang, false)}\n${html.slice(last)}`];
-}
 
 function sitemap() {
   // noSitemap: a page whose address has no content of its own (actualites/article.html needs ?slug=).
@@ -121,8 +108,6 @@ const dialogOf = (file) => {
 };
 const dialogs = { fr: dialogOf('index.html'), ar: dialogOf('ar.html') };
 const outputs = [
-  homeWithFinance('index.html', 'fr'),
-  homeWithFinance('ar.html', 'ar'),
   ...PAGES.map((p) => [p.file, renderPage(p, PAGES, stamp, dialogs)]),
   ['sitemap.xml', sitemap()],
   ['feed.json', feedJson()],
@@ -145,4 +130,4 @@ for (const [file, content] of outputs) {
   console.log(`${check ? 'STALE' : 'wrote'} ${file}`);
 }
 if (check && stale) process.exit(1);
-console.log(check ? 'generated pages, home sections, sitemap and feed are up to date' : `done (${stale} file(s) changed)`);
+console.log(check ? 'generated pages, sitemap and feed are up to date' : `done (${stale} file(s) changed)`);

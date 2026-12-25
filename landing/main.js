@@ -2,7 +2,6 @@
 // No tracking, no cookies, no request to another site.
 (() => {
   'use strict';
-  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
   // Words this script writes itself, per page language (index.html = fr, ar.html = ar).
   const T = {
     fr: { open: 'Ouvrir le menu', close: 'Fermer le menu' },
@@ -34,19 +33,10 @@
 
   // --- Sticky nav shadow
   const nav = $('#nav');
-  // Hero scroll effects (values 0..1 read by styles.css): our texture
-  // fades in behind the picture, the bottom strip fades out as the end of the hero comes into view.
-  const hero = $('.hero'), root = document.documentElement.style;
-  const clamp01 = (v) => Math.max(0, Math.min(1, v));
   let ticking = false;
   const paint = () => {
     ticking = false;
-    const y = scrollY;
-    nav.classList.toggle('is-stuck', y > 8);
-    if (!hero || reduce) return;
-    root.setProperty('--hero-tex', clamp01((y - 150) / 300).toFixed(3));
-    const end = hero.offsetTop + hero.offsetHeight - y - innerHeight;
-    root.setProperty('--strip', clamp01(end / 220).toFixed(3));
+    nav.classList.toggle('is-stuck', scrollY > 8);
   };
   const onScroll = () => { if (!ticking) { ticking = true; requestAnimationFrame(paint); } };
   addEventListener('scroll', onScroll, { passive: true }); addEventListener('resize', onScroll); paint();
@@ -82,49 +72,6 @@
   addEventListener('resize', () => { if (!burger.offsetWidth) closePanel(); });
   burger.addEventListener('click', () => setPanel(!panel.classList.contains('is-open')));
   panel.addEventListener('click', (e) => { if (e.target.closest('a')) closePanel(); });
-
-  // --- Reveal on scroll
-  const io = 'IntersectionObserver' in window && new IntersectionObserver((es) => es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('is-in'); io.unobserve(e.target); } }), { rootMargin: '0px 0px -8% 0px' });
-  $$('.reveal').forEach((el) => (io ? io.observe(el) : el.classList.add('is-in')));
-
-  // --- Drawn mosaics behind the trade cards
-  $$('.mosaic').forEach((m, k) => { let h = ''; for (let i = 0; i < 48; i++) h += (i + k) % 9 === 0 ? '<i class="r"></i>' : '<i></i>'; m.innerHTML = h; });
-
-  // Keep each example visible until the reader chooses another.
-  const tabs = $$('.tab', $('[data-tabs]') || document);
-  const scenes = $$('.scene');
-  tabs.forEach((tab, index) => {
-    $('.tab__btn', tab).addEventListener('click', () => {
-      tabs.forEach((item, i) => {
-        item.classList.toggle('is-active', i === index);
-        $('.tab__btn', item).setAttribute('aria-expanded', String(i === index));
-        scenes[i].classList.toggle('is-active', i === index);
-      });
-    });
-  });
-
-  // --- Ask Said: the questions drift only while on screen and while the tab is visible
-  const ask = $('[data-asksaid]');
-  if (ask) {
-    let onScreen = true;
-    const upd = () => ask.classList.toggle('is-paused', !onScreen || document.hidden);
-    document.addEventListener('visibilitychange', upd);
-    if ('IntersectionObserver' in window) new IntersectionObserver(([e]) => { onScreen = e.isIntersecting; upd(); }).observe(ask);
-    upd();
-  }
-
-  // --- Sliders with previous / next buttons
-  $$('.arrows').forEach((a) => {
-    const s = document.getElementById(a.dataset.for); if (!s) return;
-    const [prev, next] = $$('button', a);
-    const step = () => { const sl = $('.slide', s); return sl ? sl.getBoundingClientRect().width + 20 : s.clientWidth; };
-    const rtl = () => getComputedStyle(s).direction === 'rtl' ? -1 : 1;
-    const upd = () => { const x = Math.abs(s.scrollLeft); prev.disabled = x < 4; next.disabled = x + s.clientWidth >= s.scrollWidth - 4; };
-    $$('button', a).forEach((b) => b.addEventListener('click', () => s.scrollBy({ left: +b.dataset.dir * step() * rtl(), behavior: reduce ? 'auto' : 'smooth' })));
-    s.addEventListener('scroll', upd, { passive: true }); addEventListener('resize', upd);
-    addEventListener('load', () => requestAnimationFrame(upd)); // measure after first paint, not during it
-  });
-  $$('[data-slide]').forEach((l) => l.addEventListener('click', () => { const s = $('#slider-metiers'); const sl = $$('.slide', s)[+l.dataset.slide]; if (sl) s.scrollTo({ left: s.scrollLeft + (document.documentElement.dir === 'rtl' ? sl.getBoundingClientRect().right - s.getBoundingClientRect().right : sl.getBoundingClientRect().left - s.getBoundingClientRect().left), behavior: 'auto' }); }));
 
   // --- Demo dialog (the form inside is handled by form.js)
   const dlg = $('#demo');
