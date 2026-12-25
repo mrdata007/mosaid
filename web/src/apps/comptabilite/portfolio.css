@@ -1013,3 +1013,8 @@ html[dir='rtl'] .o-pf-filters[open] > summary::before {
 @media (width >= 48em) {
   html[data-customer] .o-pf-view .o-pf-table.o-pf-table :is(th, td) { padding-inline: calc(var(--mo-s-2) + var(--mo-s-1)); }
 }
+
+/* nine columns with two long references: on a 1280 screen the table takes the smaller size and « Jours » stays whole */
+@media (64em <= width < 90em) {
+  html[data-customer] .o-pf-table.o-pf-table--late :is(th, td) { font-size: var(--mo-text-xs); }
+}

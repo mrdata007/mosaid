@@ -1899,3 +1899,6 @@ html[data-customer] .o-mp-page[data-bureau="page"] {
     font-variant-numeric: tabular-nums;
   }
 }
+
+/* Rule 21: a tick box and its words are one control, at least 24 px high. */
+html[data-customer] label.o-mp-inline:has(> input[type="checkbox"]) { display: inline-flex; align-items: center; gap: var(--mo-s-2); min-block-size: var(--mo-s-7); }

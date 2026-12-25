@@ -361,7 +361,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
   const selectionHint = def.selectionHint && hinted.length > 0 && (
     <div className="o-selection-hint">
       {hinted.map((s) => (
-        <button key={s.id} type="button" className="o-btn o-btn--primary" disabled aria-describedby={`${def.key}-hint`}>{label(s.labelKey)}</button>
+        <button key={s.id} type="button" className="o-btn o-btn--secondary" disabled aria-describedby={`${def.key}-hint`}>{label(s.labelKey)}</button>
       ))}
       <p id={`${def.key}-hint`}>{label(def.selectionHint)}</p>
     </div>
@@ -370,6 +370,13 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
   let body;
   if (pending) body = <Loading rows={5} />;
   else if (q.isError) body = <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
+  else if (source?.kind === 'empty' && def.emptyHelp && !showStubs())
+    body = (
+      <div className="o-list-empty">
+        <Empty title={label(def.emptyHelp.titleKey)} help={def.emptyHelp.bodyKeys.filter((k) => k !== def.emptyHelp!.exampleKey).map(label).join(' ')} />
+        {def.emptyHelp.exampleKey && <details><summary>{label('views:exampleDetail')}</summary><p>{label(def.emptyHelp.exampleKey)}</p></details>}
+      </div>
+    );
   else if (source?.kind === 'empty' && def.emptyHelp)
     body = (
       <div className="o-list__scroll o-list--help">

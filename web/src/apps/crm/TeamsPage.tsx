@@ -108,8 +108,8 @@ export function TeamsPage() {
   return (
     <div className="o-view o-crm-page" data-bureau="crm-settings" data-config="teams">
       <ControlPanel start={<Breadcrumbs crumbs={crumbs} />} create={
-        q.data && q.data.teams.length > 0 && (
-          <button type="button" className="o-btn o-btn--primary" onClick={add.onClick}><NewLabel>{add.label}</NewLabel></button>
+        q.data && (
+          <button type="button" className="o-btn o-btn--primary" onClick={add.onClick}><NewLabel>{label('views:new')}</NewLabel></button>
         )
       } />
       <div className="o-content">

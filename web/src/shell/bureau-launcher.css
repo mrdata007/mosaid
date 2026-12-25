@@ -58,7 +58,7 @@ html[data-customer] .o-home:has(.mo-launch__title) {
 
 .mo-launch__title {
   margin: var(--mo-s-6) 0 var(--mo-s-4);
-  font: var(--mo-weight-wordmark) var(--mo-touch-num-md)/1.2 var(--mo-font-display);
+  font: var(--design-heading-weight, var(--mo-weight-wordmark)) var(--mo-touch-num-md)/1.2 var(--mo-font-display);
   text-align: start;
 }
 
@@ -102,6 +102,8 @@ html[data-customer] .o-home .o-app .o-app__caption {
   max-inline-size: none;
 }
 html[data-customer][dir="rtl"] .o-home .o-app .o-app__caption { line-height: 1.65; }
+/* « Mosaid Finance » is read whole in its tile: the name takes two lines and the mark goes under it, never « … » */
+html[data-customer] .o-home .o-app .o-finance-name { flex-wrap: wrap; row-gap: var(--mo-s-1); white-space: normal; }
 .mo-launch__arrow { inline-size: var(--mo-s-5); block-size: var(--mo-s-5); color: var(--mo-muted); }
 
 /* 1200 to 1599 px (Ali's 1280 screen with the side menu): six tiles at their longest word plus the title do not fit one
@@ -133,7 +135,9 @@ html[data-customer][dir="rtl"] .o-home .o-app .o-app__caption { line-height: 1.6
   .o-home[data-density='touch'] .o-app__icon { inline-size: calc(var(--mo-tap-min) * 1.5); block-size: calc(var(--mo-tap-min) * 1.5); }
   html[data-customer] .o-home[data-density='touch'] .o-apps .o-app { grid-template-columns: minmax(0, 1fr); justify-items: center; align-content: start; }
   html[data-customer] .o-home[data-density='touch'] .o-app .o-app__caption { grid-area: auto; justify-self: stretch; text-align: center; font-size: var(--mo-touch-text-md); }
-  html[data-customer] .o-home[data-density='touch'] .o-app .mo-launch__arrow { display: none; }
+  html[data-customer] .o-home[data-density='touch'] .o-app /* « Mosaid Finance » is read whole in its tile: the name takes two lines and the mark goes under it, never « … » */
+html[data-customer] .o-home .o-app .o-finance-name { flex-wrap: wrap; row-gap: var(--mo-s-1); white-space: normal; }
+.mo-launch__arrow { display: none; }
   .o-home[data-density='touch'] :is(.o-home__talk, .o-home__scan) .o-btn { inline-size: 100%; justify-content: center; min-block-size: var(--mo-tap-min); font-size: var(--mo-touch-text-md); }
   .o-home[data-density='touch'] :is(.o-home__talk, .o-home__scan) svg { inline-size: var(--mo-s-8); block-size: var(--mo-s-8); }
 }

@@ -11,7 +11,7 @@ import { Dropdown } from '../Dropdown';
 import { CaretDownIcon, ChevronIcon, SlidersIcon, SortAscIcon, SortDescIcon } from '../icons';
 import { showStubs } from '../replica';
 import type { LabelKey } from '../../apps/registry';
-import { columnNeeds, columnPriority, fitColumns, keepsWhole, type FitColumn, type Measure } from './fit';
+import { columnNeeds, columnPriority, fitColumns, isFigure, keepsWhole, type FitColumn, type Measure } from './fit';
 import type { ColumnDef, GroupSum } from './types';
 import { Cell, cellText, isReferenceColumn } from './widgets';
 import { isLead, keepsPhoneLabel, phoneLine, speaksForItself } from './phone-label';
@@ -154,7 +154,8 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
   const basis = `${room}|${candidates.map((c) => c.id).join()}|${p.rows.map(p.rowId).join()}|${p.groups?.length ?? 0}`;
   const [seen, setSeen] = useState<{ basis: string; measured: Record<string, number>; pinned: string[]; extra: number; steps: number }>({ basis: '', measured: {}, pinned: [], extra: 0, steps: 0 });
   const fixes = seen.basis === basis ? seen : { basis, measured: {}, pinned: [], extra: 0, steps: 0 };
-  const pad = PAD_PX;
+  // the cell padding as this look draws it (read below), so a column really holds its widest value
+  const pad = font?.pad ?? PAD_PX;
   const fit = fitting
     ? fitColumns(
         candidates.map((c, i): FitColumn => {
@@ -225,10 +226,9 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
     const pinned = new Set(fixes.pinned);
     let changed = false;
     for (const c of columns) {
-      if (!keepsWhole(c.widget)) continue;
       let widest = 0;
       let drawn = Infinity;
-      for (const td of table.querySelectorAll<HTMLElement>(`:scope > :is(tbody, tfoot) > tr > td[data-col="${CSS.escape(c.id)}"]`)) {
+      for (const td of table.querySelectorAll<HTMLElement>(`:scope > :is(tbody, tfoot) > tr > td[data-col="${CSS.escape(c.id)}"][data-whole]`)) {
         const value = td.firstElementChild as HTMLElement | null;
         if (!value) continue;
         // the widest piece that never breaks: the whole amount, or each part of a date with its time (the same
@@ -256,6 +256,7 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
   }, [drawn, seen]);
   const ids = p.rows.map(p.rowId);
   const all = ids.length > 0 && ids.every((id) => p.selected.has(id));
+  const OptHead = p.optional.length > 0 || showStubs() ? 'th' : 'td';
   const isNum = (c: ColumnDef<Row>) => c.widget === 'money' || c.widget === 'number';
   const tabular = (c: ColumnDef<Row>) => c.tabular || c.widget === 'date' || isReferenceColumn(c) || (c.widget === 'text' && c.id === 'rate') || undefined;
   // group rows: the label spans up to the first column that carries a server sum
@@ -268,6 +269,9 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
 
   // G1: names, words and status labels wrap (two lines at most) instead of an ellipsis; the whole text is the title
   const wraps = (c: ColumnDef<Row>) => c.widget === 'text' || c.widget === 'badge' || c.widget === 'avatar' || c.links !== undefined;
+
+  // a date, a number or an amount is never broken, whatever widget says it
+  const whole = (c: ColumnDef<Row>, r: Row) => keepsWhole(c.widget) || (c.widget === 'text' && isFigure(cellText(c, r, label)));
 
   const rowKey = (e: KeyboardEvent, id: string, r: Row) => {
     if (e.key === 'Enter' && e.target === e.currentTarget) p.onOpen(id, r);
@@ -314,7 +318,7 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
             </td>
           );
         }) : columns.map((c, ci) => (
-          <td key={c.id} className="o-list__cell" data-col={c.id} data-tabular={tabular(c)} data-phone-label={cards && keepsPhoneLabel(c, ci, columns) ? label(c.phoneLabelKey ?? c.labelKey) : undefined} data-phone-line={cards ? phoneLine(c, ci, columns) : undefined} data-num={isNum(c) || undefined} data-whole={keepsWhole(c.widget) || undefined} data-wrap={wraps(c) || undefined} title={wraps(c) ? cellText(c, r, label) || undefined : undefined} data-strong={c.strong || undefined} data-emphasis={c.emphasis || undefined} data-info={c.info?.(r) || undefined} data-danger={c.danger?.(r) || undefined}>
+          <td key={c.id} className="o-list__cell" data-col={c.id} data-tabular={tabular(c)} data-phone-label={cards && keepsPhoneLabel(c, ci, columns) ? label(c.phoneLabelKey ?? c.labelKey) : undefined} data-phone-line={cards ? phoneLine(c, ci, columns) : undefined} data-num={isNum(c) || undefined} data-whole={whole(c, r) || undefined} data-wrap={(wraps(c) && !whole(c, r)) || undefined} title={wraps(c) ? cellText(c, r, label) || undefined : undefined} data-strong={c.strong || undefined} data-emphasis={c.emphasis || undefined} data-info={c.info?.(r) || undefined} data-danger={c.danger?.(r) || undefined}>
             {expand && c === columns[0] ? (
               <span className="o-list__expand-wrap">
                 <button
@@ -342,7 +346,7 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
               <span className="o-list__under">
                 {under.map((h) =>
                   (h.widget === 'activity' ? p.documentPanel && h.value(r) === 'none' : cellText(h, r, label) === '') ? null : (
-                    <span key={h.id} className="o-list__under-item" data-col={h.id} data-tabular={tabular(h)} data-whole={keepsWhole(h.widget) || undefined} data-info={h.info?.(r) || undefined} data-danger={h.danger?.(r) || undefined}>
+                    <span key={h.id} className="o-list__under-item" data-col={h.id} data-tabular={tabular(h)} data-whole={whole(h, r) || undefined} data-info={h.info?.(r) || undefined} data-danger={h.danger?.(r) || undefined}>
                       {h.widget !== 'badge' && h.widget !== 'activity' && <span className="o-list__under-label">{label(h.labelKey)}</span>}
                       <Cell col={h} row={r} />
                     </span>
@@ -437,7 +441,8 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
               </th>
             );
           })}
-          <th className="o-list__opt">
+          {/* a column with nothing to choose has no header: a cell, not a header with nothing to read */}
+          <OptHead className="o-list__opt">
             {(p.optional.length > 0 || showStubs()) && (
               <Dropdown label={t('list.optionalColumns')} button={<SlidersIcon />} buttonClassName="o-list__opt-btn" menuClassName="o-menu o-list__opt-menu" align="end">
                 {() => (
@@ -465,7 +470,7 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
                 )}
               </Dropdown>
             )}
-          </th>
+          </OptHead>
         </tr>
       </thead>
       <tbody>

@@ -414,28 +414,30 @@ html[data-customer] .o-action-manager:has([data-bureau="pipeline"], [data-list^=
   [data-bureau="pipeline"] {
     --o-kanban-pad-inline: var(--mo-s-4);
 
-    /* A single next step for the whole pipeline. Keep the stage tools
-       within reach even when there are no cards to drag. */
+    /* A single next step for the whole pipeline. Keep the stage tools within reach even when there are no cards
+       to drag. On a computer it is the empty box of every screen; a phone says it as a compact line. */
     .o-crm-board-content[data-empty] {
-      > .o-state--empty {
-        flex: none;
-        inline-size: auto;
-        max-inline-size: none;
-        margin: var(--mo-s-5) var(--o-kanban-pad-inline) 0;
-        padding: var(--mo-s-6);
-        grid-template-columns: minmax(0, 1fr) auto;
-        gap: var(--mo-s-2) var(--mo-s-5);
-        align-items: center;
-        justify-items: start;
-        text-align: start;
-        background: var(--bureau-card);
-        border: 0;
-        border-radius: var(--bureau-radius);
-        box-shadow: var(--bureau-shadow);
+      @media (width < 48em) {
+        > .o-state--empty {
+          flex: none;
+          inline-size: auto;
+          max-inline-size: none;
+          margin: var(--mo-s-5) var(--o-kanban-pad-inline) 0;
+          padding: var(--mo-s-6);
+          grid-template-columns: minmax(0, 1fr) auto;
+          gap: var(--mo-s-2) var(--mo-s-5);
+          align-items: center;
+          justify-items: start;
+          text-align: start;
+          background: var(--bureau-card);
+          border: 0;
+          border-radius: var(--bureau-radius);
+          box-shadow: var(--bureau-shadow);
+        }
+        .o-state__title, .o-state__help { grid-column: 1; overflow-wrap: anywhere; }
+        .o-state__help { color: var(--mo-muted); }
+        .o-state__actions { grid-area: 1 / 2 / 3 / 3; margin: 0; }
       }
-      .o-state__title, .o-state__help { grid-column: 1; overflow-wrap: anywhere; }
-      .o-state__help { color: var(--mo-muted); }
-      .o-state__actions { grid-area: 1 / 2 / 3 / 3; margin: 0; }
       .o-dragboard__column, .o-dragboard__cards { min-block-size: 0; }
       .o-dragboard__cards:empty { display: none; }
 

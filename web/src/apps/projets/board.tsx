@@ -233,7 +233,7 @@ export function ProjectBoard() {
   let body;
   // no project in the address (or a link to one that is gone): the screen keeps its title and leads to the projects
   const pickOne = (help: string) => (
-    <div className="o-content">
+    <div className="o-content" data-title-only="">
       <PageTitle>{label(pk('board.title'))}</PageTitle>
       <Empty help={help} />
       <p className="o-state">

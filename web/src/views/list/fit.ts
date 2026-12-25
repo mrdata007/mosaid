@@ -65,6 +65,11 @@ export function keepsWhole(widget: ColumnDef<unknown>['widget']): boolean {
   return widget === 'money' || widget === 'number' || widget === 'date' || widget === 'phone';
 }
 
+/** A text that is only a date, a number or an amount ("23/01/2027", "0001-2026", "6 000,00 DH"): it never breaks. */
+export function isFigure(text: string): boolean {
+  return /^[-+−]?\d[\d\s/.,:-]*(?:DH|%)?$/.test(text);
+}
+
 /** Estimated drawn width of a text in px. */
 export function textWidth(text: string, fontPx: number, strong = false): number {
   return Math.ceil(text.length * CHAR_EM * fontPx * (strong ? STRONG : 1));
@@ -163,6 +168,8 @@ export function columnNeeds<Row>(
   const pieces = badge && c.singleLineBadge ? sample.texts : words(sample.texts);
   const word = widest(pieces, fp, bold) + extra + pad;
   min = Math.max(min, headMin, badge ? word : Math.min(word, MAX_TEXT_FLOOR * scale));
+  // a date or an amount said as text (a due date) is one piece; what the browser drew wins over the estimate
+  if (!badge) min = Math.max(min, opts.measured ?? widest(sample.texts.filter(isFigure), fp, bold) + pad);
   const whole = longest + extra + pad;
   const pref = Math.max(min, c.width ?? Math.min(whole, 2 * MAX_TEXT_FLOOR * scale));
   // A person moved under the record shares a line with the field label and avatar.

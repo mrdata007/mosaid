@@ -124,7 +124,7 @@ export function TagsPage() {
   let body;
   if (q.isPending) body = <Loading rows={3} />;
   else if (q.isError) body = <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
-  else if (q.data.length === 0) body = <Empty title={label(pk('tags.emptyTitle'))} help={label(pk('tags.emptyHelp'))} />;
+  else if (q.data.length === 0) body = <Empty title={label(pk('tags.emptyTitle'))} help={label(pk('tags.emptyHelp'))} action={canWrite ? { label: label('views:new'), onClick: () => setEditing('new') } : undefined} />;
   else
     body = (
       <table className="o-list o-pj-tags">

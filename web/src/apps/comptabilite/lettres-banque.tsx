@@ -361,7 +361,7 @@ export function LettresBanque() {
           <div className="o-pf-scroll">
             <table data-mobile-rows="bank" className="o-list o-pf-table o-pf-table--fit">
               <thead><tr>
-                <th />
+                <td />
                 <th>{label(k('col.payment'))}</th><th>{label(k('col.date'))}</th><th>{label(k('col.supplier'))}</th><th>{label(k('col.account'))}</th>
                 <th data-num>{label(k('col.amount'))}</th><th>{label(k('col.rib'))}</th><th>{label(k('col.order'))}</th>
               </tr></thead>

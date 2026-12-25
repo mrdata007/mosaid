@@ -258,7 +258,7 @@ export function BankAccounts({ summary }: { summary?: ReactNode } = {}) {
         ) : q.error ? (
           <ErrorState error={q.error} onRetry={() => void q.refetch()} />
         ) : !q.data.length ? (
-          <Empty help={label(bk('empty'))} />
+          <Empty help={label(bk('empty'))} action={canManage ? { label: label(bk('new')), onClick: () => setModal({ kind: 'add' }) } : undefined} />
         ) : (
           <div className="o-table-wrap">
             <table className="o-list o-pf-table o-bank-table">

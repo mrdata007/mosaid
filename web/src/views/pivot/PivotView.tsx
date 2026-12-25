@@ -135,7 +135,7 @@ export function MeasuresMenu({ def, measures, onChange, multi }: { def: Aggregat
     );
   return (
     <Dropdown
-      buttonClassName="o-btn o-btn--primary o-analysis__measures o-caret"
+      buttonClassName={`o-btn o-btn--${showStubs() ? 'primary' : 'secondary'} o-analysis__measures o-caret`}
       menuClassName="o-menu"
       button={t('analysis.measures')}
     >

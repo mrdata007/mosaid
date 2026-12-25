@@ -591,7 +591,7 @@ function YearList() {
   let body: ReactNode;
   if (q.isPending) body = <Loading rows={3} />;
   else if (q.isError) body = <ErrorState error={q.error} message={t(`occ.errors.${occRefusalOf(q.error)}`)} onRetry={() => void q.refetch()} />;
-  else if (visible.length === 0) body = <Empty title={t('occ.empty')} help={t(canPrepare ? 'occ.emptyHelp' : 'occ.emptyHelpView')} />;
+  else if (visible.length === 0) body = <Empty title={t('occ.empty')} help={t(canPrepare ? 'occ.emptyHelp' : 'occ.emptyHelpView')} action={canPrepare ? { label: t('occ.new'), onClick: () => setCreating(true) } : undefined} />;
   else
     body = (
       <ul className="o-pa-runs" aria-label={t('occ.listLabel')}>

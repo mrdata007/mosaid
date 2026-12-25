@@ -75,3 +75,11 @@
 
 .o-status-tabs .o-tab-picker { inline-size: 100%; min-block-size: var(--mo-tap-min); }
 .o-status-tabs .o-tab-more { inline-size: auto; max-inline-size: 100%; }
+
+/* A filter chip is a view tool: chosen is soft, the solid indigo stays with "Nouveau" */
+html[data-customer] .o-status-tabs__chip[aria-pressed="true"] {
+  background: var(--design-selected);
+  border-color: var(--design-accent);
+  color: var(--design-selected-ink);
+  font-weight: 600;
+}

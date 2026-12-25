@@ -60,12 +60,12 @@
   color: var(--mo-muted);
   font-weight: 400;
   text-align: start;
-  padding: 8px 4.8px;
+  padding: var(--mo-s-3) var(--mo-s-3);
   border-bottom: var(--o-hairline) solid var(--o-color-border);
 }
 
 .o-wholesale-table td {
-  padding: 8px 4.8px;
+  padding: var(--mo-s-3) var(--mo-s-3);
   border-bottom: var(--o-hairline) solid var(--o-color-border);
   vertical-align: middle;
 }

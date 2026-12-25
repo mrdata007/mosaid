@@ -610,11 +610,9 @@ html[data-customer] .o-list-view:has(.mo-settings-list-banner) .o-list__sort {
 .o-pending {
   flex: none;
   display: grid;
-  grid-template-columns: auto 1fr;
-  align-items: baseline;
-  gap: var(--mo-s-2) var(--mo-s-4);
-  margin: var(--mo-s-3) var(--mo-s-4);
-  padding: var(--mo-s-3) var(--mo-s-4);
+  grid-template-columns: minmax(0, 1fr);
+  margin: var(--mo-s-2) var(--mo-s-4);
+  padding: var(--mo-s-1) var(--mo-s-4);
   max-block-size: 35dvh;
   overflow: auto;
   background: var(--mo-surface);
@@ -622,11 +620,15 @@ html[data-customer] .o-list-view:has(.mo-settings-list-banner) .o-list__sort {
   border-radius: var(--mo-r-md);
 }
 
+.o-pending > details { min-inline-size: 0; }
+.o-pending > details[open] { padding-block-end: var(--mo-s-3); }
+.o-pending__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--mo-s-2) var(--mo-s-4); min-block-size: var(--mo-tap-min); align-content: center; cursor: pointer; }
+.o-pending__head::after { content: ""; align-self: center; margin-inline-start: auto; inline-size: var(--mo-s-3); block-size: var(--mo-s-3); border-block-end: var(--mo-s-1) solid var(--mo-muted); border-inline-end: var(--mo-s-1) solid var(--mo-muted); transform: rotate(45deg); }
+.o-pending > details[open] > .o-pending__head::after { transform: rotate(225deg); }
 .o-pending__title { margin: 0; font-size: var(--mo-text-md); }
 .o-pending .o-settings__desc { margin: 0; color: var(--mo-muted); opacity: 1; font-size: var(--mo-text-sm); }
 
 .o-pending__list {
-  grid-column: 1 / -1;
   min-inline-size: 0;
   margin: 0;
   padding: 0;

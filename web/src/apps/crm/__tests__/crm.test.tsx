@@ -348,7 +348,8 @@ describe('CR-01 pipeline board', () => {
     const { user, router, calls } = renderAt('/a/crm/pipeline', { server: { empty: true } });
     const create = await screen.findByRole('button', { name: 'Créer une opportunité' });
     expect(create.closest('.o-state')).toHaveTextContent('Créez votre première opportunité');
-    expect(screen.queryByRole('link', { name: 'Nouveau' })).toBeNull();
+    // the header keeps its button on every list; the box's is the solid one (controlpanel.css draws the header's outlined)
+    expect(screen.getByRole('link', { name: 'Nouveau' }).closest('.o-cp')).not.toBeNull();
     expect(screen.queryByText('Aucune fiche à cette étape.')).toBeNull();
     expect(screen.getByRole('button', { name: 'Créer une opportunité dans Nouveau' })).toBeVisible();
     await user.click(create);
@@ -715,7 +716,8 @@ describe('configuration', () => {
     const { user, calls } = renderAt('/a/crm/etapes', { first: [fixture(crmStagesList, [])] });
     const empty = (await screen.findByText('Aucune étape')).closest<HTMLElement>('.o-state')!;
     const create = within(empty).getByRole('button', { name: 'Nouveau' });
-    expect(screen.getAllByRole('button', { name: 'Nouveau' })).toEqual([create]);
+    // one in the header, as on every list, and the solid one in the box
+    expect(screen.getAllByRole('button', { name: 'Nouveau' }).map((b) => !!b.closest('.o-cp')).sort()).toEqual([false, true]);
     await user.click(create);
     const dialog = screen.getByRole('dialog', { name: 'Nouvelle étape' });
     expect(within(dialog).getByLabelText("Nom de l'étape")).toBeRequired();

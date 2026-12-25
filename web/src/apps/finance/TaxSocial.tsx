@@ -59,10 +59,10 @@ function Contributions({ cnss }: { cnss: NonNullable<TaxSocialReport['cnss']> })
   const { t } = useTranslation('accueil');
   return (
     <section>
-      <h3>
+      <h2>
         {t('taxSocial.cnss')}
         <InfoHint label={t('taxSocial.cnss')}>{t('taxSocial.noDateInfo')}</InfoHint>
-      </h3>
+      </h2>
       <small>{t('taxSocial.noDate')}</small>
       {!cnss.length && <p>{t('taxSocial.empty')}</p>}
       {cnss.map(run => (
@@ -107,7 +107,7 @@ export function TaxSocial() {
       </header>
       <p>{t('taxSocial.status')}{sep}<bdi dir="ltr">{formatDateValue(data.today)}</bdi></p>
       <section>
-        <h3>{t('taxSocial.vat')}</h3>
+        <h2>{t('taxSocial.vat')}</h2>
         <Vat vat={data.vat} />
       </section>
       {data.cnss && <Contributions cnss={data.cnss} />}

@@ -139,7 +139,7 @@
   display: grid;
   grid-template-columns: 1fr auto 7rem;
   align-items: center;
-  gap: var(--mo-s-2);
+  gap: var(--mo-s-2) var(--mo-s-4);
 }
 
 .o-delivery-lines__left {

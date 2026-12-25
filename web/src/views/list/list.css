@@ -874,6 +874,15 @@ html[data-customer] .o-list:not([data-phone-cards]) :is(th, td)[data-tabular] {
   gap: var(--mo-s-3);
 }
 
+/* the initial keeps its round: the name beside it takes what is left, never the other way */
+.o-cell__avatar > .o-avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  inline-size: var(--mo-s-7);
+  block-size: var(--mo-s-7);
+}
+
 /* Audit L5: a record the cell names (e.g. a delivery note's order and invoice), a link when it may be opened */
 .o-cell__link {
   color: var(--o-color-link);

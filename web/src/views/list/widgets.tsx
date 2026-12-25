@@ -153,7 +153,7 @@ export function Cell<Row>({ col, row }: { col: ColumnDef<Row>; row: Row }) {
       return <span className="o-cell__handle" aria-hidden="true" />;
     case 'text': {
       if (v === null) return null;
-      if (col.id === 'phone') return <bdi dir="ltr">{String(v)}</bdi>;
+      if (col.id === 'phone') return <bdi dir="ltr">{formatPhone(String(v))}</bdi>;
       // Keep numeric references in reading order. A translated draft label still sets its own direction.
       const reference = isReferenceColumn(col) && /[0-9]/.test(String(v));
       return <span><bdi dir={reference ? 'ltr' : undefined}>{String(v)}</bdi></span>;

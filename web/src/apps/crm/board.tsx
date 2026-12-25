@@ -205,7 +205,7 @@ export function PipelineBoard() {
   const showEmpty = empty && agg.isSuccess && quick === null;
   const filtered = base.search || base.filters.some((id) => id !== 'mine');
   const offerCreate = showEmpty && canWrite && !filtered;
-  const showNew = canWrite && !!stages.data?.length && !pending && quick === null && !offerCreate && !(empty && agg.isPending);
+  const showNew = canWrite && !!stages.data?.length && !pending && quick === null && !(empty && agg.isPending);
 
   let body;
   if (stages.isPending) body = <Loading rows={4} />;

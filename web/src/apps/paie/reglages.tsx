@@ -35,9 +35,9 @@ const PRODUCTS: readonly CimrProductCode[] = ['al_kamil', 'al_mounassib'];
 function Card({ id, title, children }: { id: string; title: string; children: ReactNode }) {
   return (
     <section className="o-pa-card" aria-labelledby={id}>
-      <h3 id={id} className="o-pa-card__title">
+      <h2 id={id} className="o-pa-card__title">
         {title}
-      </h3>
+      </h2>
       {children}
     </section>
   );

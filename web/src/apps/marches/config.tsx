@@ -187,7 +187,7 @@ function Qualifications({ canWrite }: { canWrite: boolean }) {
               <th scope="col">{label(mk('qualifications.certificateNo'))}</th>
               <th scope="col">{label(mk('qualifications.expiresOn'))}</th>
               <th scope="col">{label(mk('qualifications.check'))}</th>
-              {canWrite && <th scope="col" aria-label={label(mk('qualifications.actions'))} />}
+              {canWrite && <th scope="col"><span className="o-sr-only">{label(mk('qualifications.actions'))}</span></th>}
             </tr>
           </thead>
           <tbody>
@@ -363,7 +363,7 @@ function Templates({ canWrite }: { canWrite: boolean }) {
               <th scope="col">{label(mk('fields.nature'))}</th>
               <th scope="col">{label(mk('papers.askedFrom'))}</th>
               <th scope="col">{label(mk('templates.docType'))}</th>
-              {canWrite && <th scope="col" aria-label={label(mk('qualifications.actions'))} />}
+              {canWrite && <th scope="col"><span className="o-sr-only">{label(mk('qualifications.actions'))}</span></th>}
             </tr>
           </thead>
           <tbody>

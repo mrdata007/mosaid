@@ -8,6 +8,7 @@ import '../../i18n/ns/achats';
 import '../../i18n/ns/views';
 import { lazy } from 'react';
 import { i18n } from '../../i18n';
+import { formatPhone } from '../../i18n/format';
 import { defineKanban } from '../../views/kanban/types';
 import { showStubs } from '../../views/replica';
 import { FOURNISSEURS_KANBAN, supplierFormDef } from '../comptabilite/fournisseurs';
@@ -45,7 +46,7 @@ export const SUPPLIER_FORM = showStubs() ? supplier : withPartnerFieldMessages({
 // Keep the dialling prefix and spaced groups together, including in an Arabic card.
 export function contactSubtitle(phone: string | null, city: string): string {
   if (!phone) return city;
-  const number = `\u2066${phone}\u2069`;
+  const number = `\u2066${formatPhone(phone)}\u2069`;
   return city ? i18n.t('phoneAndCity', { ns: 'contacts', number, city }) : number;
 }
 

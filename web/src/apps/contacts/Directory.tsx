@@ -12,6 +12,7 @@ import { SupplierOrders } from '../achats/SupplierOrders';
 import { CustomerBalance } from '../comptabilite/CustomerBalance';
 import { grants } from '../permissions';
 import { INVOICE_PATH, listWith, NEEDS, ORDER_PATH } from '../ventes/links';
+import { formatPhone } from '../../i18n/format';
 
 type Customer = RowOf<typeof customersList>;
 type Supplier = RowOf<typeof suppliersList>;
@@ -72,7 +73,7 @@ export function PartnerCard({ row, initials, onOpen }: {
   const kind = customer ? row.isCompany ? t('directory.company') : t('directory.person') : t('directory.supplier');
   // A dial action is offered only for a complete phone number, never for arbitrary legacy text.
   const dial = row.phone?.replace(/[\s().-]/g, '');
-  const number = row.phone && <><PhoneIcon /><bdi dir="ltr">{row.phone}</bdi></>;
+  const number = row.phone && <><PhoneIcon /><bdi dir="ltr">{formatPhone(row.phone)}</bdi></>;
   return (
     <article className="o-kanban__card o-directory-card" aria-label={row.name}>
       <button type="button" className="o-directory-open" onClick={onOpen}>
@@ -84,7 +85,7 @@ export function PartnerCard({ row, initials, onOpen }: {
         {customer && <span><ActivityClock written state={row.activityState} /></span>}
       </button>
       {dial && /^\+?\d{6,15}$/.test(dial) ? (
-        <a className="o-kanban__subline" href={'tel:' + dial} aria-label={t('directory.call', { name: row.name, phone: row.phone })}>
+        <a className="o-kanban__subline" href={'tel:' + dial} aria-label={t('directory.call', { name: row.name, phone: formatPhone(row.phone ?? '') })}>
           {number}
         </a>
       ) : (

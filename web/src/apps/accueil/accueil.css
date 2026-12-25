@@ -373,7 +373,7 @@ html[data-customer][data-theme='dark'] .o-accueil:has(.o-homepage) { background:
 
 html[data-customer] .o-homepage .o-home-title {
   margin: 0;
-  font: 800 var(--mo-touch-num-md)/1.2 var(--mo-font-display);
+  font: var(--design-heading-weight) var(--mo-touch-num-md)/1.2 var(--mo-font-display);
 }
 
 .o-homepage section { display: flex; flex-direction: column; gap: var(--mo-s-4); }

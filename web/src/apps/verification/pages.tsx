@@ -47,8 +47,9 @@ function ReviewScreen({ checkId, asked, pageLoaded }: { checkId: string; asked?:
   const needsSnapshot = pageLoaded && !asked && q.data?.status === 'waiting' && q.data.subjectType === 'supplier_invoice';
   const legacy = useOp(checksWaitingAny, { includePartnerName: true }, { enabled: needsSnapshot });
   const crumbs = useCrumbs(asked?.partnerName ?? (q.data ? t(`subject.${subjectOf(q.data.subjectType)}`) : t('review.back')));
-  // the sheet of CheckReview draws the review's own H1 (FW4: one H1 per view)
-  return <div className="o-form-view o-verif" data-bureau="form"><ControlPanel start={<Breadcrumbs crumbs={crumbs} heading={false} />} />
+  // the sheet of CheckReview draws the review's own H1 (FW4: one H1 per view); a check that is not found has no sheet,
+  // so the header keeps the title
+  return <div className="o-form-view o-verif" data-bureau="form"><ControlPanel start={<Breadcrumbs crumbs={crumbs} heading={q.isError} />} />
     <div className="o-content"><Suspense fallback={<Loading rows={6} />}><CheckReview key={checkId} checkId={checkId} asked={asked ?? legacy.data?.find(r => r.id === checkId)} /></Suspense></div></div>;
 }
 

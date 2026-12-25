@@ -6,6 +6,7 @@ import { useTranslation } from 'react-i18next';
 import { Link } from 'react-router';
 import { useOp } from '../api/query';
 import '../i18n/ns/views';
+import '../views/controlpanel.css';
 import { PageTitle } from '../apps/page-title';
 import type { ActionDef, AppDef } from '../apps/registry';
 import { sectionHref } from '../apps/parametres/sections';

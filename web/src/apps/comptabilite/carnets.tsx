@@ -368,7 +368,7 @@ export function Carnets() {
         ) : books.error ? (
           <ErrorState error={books.error} onRetry={() => void books.refetch()} />
         ) : !books.data.length ? (
-          <Empty help={label(ck('empty'))} />
+          <Empty help={label(ck('empty'))} action={canIssue ? { label: label(ck('new')), onClick: () => setModal({ kind: 'new' }) } : undefined} />
         ) : !rows.length ? (
           <Empty help={label(ck('noMatch'))} />
         ) : (

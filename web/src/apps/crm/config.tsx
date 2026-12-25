@@ -127,7 +127,7 @@ function ConfigPage({ kind, count, onNew, children }: {
             {count !== undefined && count > 0 && <InfoHint label={label(ck(`menu.${CONFIG_ROUTE[kind]}`))}>{label(ck(`${kind}.description`))}</InfoHint>}
           </>
         }
-        create={create && count !== undefined && count > 0 && (
+        create={create && count !== undefined && (
           <button type="button" className="o-btn o-btn--primary" onClick={create.onClick}>
             <NewLabel>{create.label}</NewLabel>
           </button>

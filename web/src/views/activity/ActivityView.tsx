@@ -67,7 +67,8 @@ function ActivityScreen({ def }: { def: ActivityViewDef }) {
           icon={<ClockIcon />}
           title={t('activityView.emptyTitle')}
           help={t('activityView.emptyHelp')}
-          action={{ label: t('activityView.openList'), onClick: () => a.setState({ ...a.state, view: 'list' }) }}
+          // a way back, not the next step: quiet beside "Nouveau"
+          secondary={{ label: t('activityView.openList'), onClick: () => a.setState({ ...a.state, view: 'list' }) }}
         />
       );
     else table = (
