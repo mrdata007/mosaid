@@ -179,7 +179,7 @@ describe('Factures clients (C-10)', () => {
     expect(screen.queryByText('AV-2026-0001')).toBeNull();
   });
 
-  it('summary bar: HT and TTC over the same invoices, the opening balances as their own figure (tester 2026-12-14)', async () => {
+  it.each(['/a/comptabilite/factures', '/a/ventes/factures'])('%s: summary bar: HT and TTC over the same invoices, the opening balances as their own figure (tester 2026-12-14)', async (path) => {
     const row = (over: Record<string, unknown>) => ({
       kind: 'invoice', status: 'posted', number: null, year: null, displayNumber: null, openingRef: null, invoiceDate: '2026-11-16', dueDate: null,
       customerId: '00000000-0000-4000-8000-0000000000c1', customerName: 'Client Barre', salesOrderId: null,
@@ -194,7 +194,7 @@ describe('Factures clients (C-10)', () => {
       groups: [],
       totals: { count: 2, htCentimes: 14_900, ttcCentimes: 31_120_380, openingCentimes: 31_102_500, openCentimes: 31_120_380 },
     };
-    const { calls } = renderAt('/a/comptabilite/factures', { first: [fixture(invoicesList, () => page as never)] });
+    const { calls } = renderAt(path, { first: [fixture(invoicesList, () => page as never)] });
     await screen.findByText('FA-2026-0001');
     // the list asks for the openings apart (opt-in: an older tab keeps the old totals shape)
     expect(calls('invoices.list').every((c) => (c.input as { withOpening?: boolean }).withOpening === true)).toBe(true);
@@ -209,7 +209,8 @@ describe('Factures clients (C-10)', () => {
     expect(figure('Total TTC')).toMatch(/^178,80\sDH$/);
     expect(figure("Soldes d'ouverture")).toMatch(/^311\s025,00\sDH$/);
     // 178,80 + 311 025,00 = 311 203,80: the Total column's footer still sums every posted row
-    expect(figure('Reste à payer')).toMatch(/^311\s203,80\sDH$/);
+    // Ventes' list has no Reste à payer column
+    if (path.startsWith('/a/comptabilite')) expect(figure('Reste à payer')).toMatch(/^311\s203,80\sDH$/);
     expect(bar.querySelector('[data-sum="ttcCentimes"] dd')).not.toHaveTextContent('311');
   });
 
@@ -293,7 +294,10 @@ describe('payments (C-15)', () => {
       permissions: [...ACCOUNTANT, 'supplier_payments.view'],
       paymentTotals: op,
     });
-    const cleared = await screen.findByRole('option', { name: 'Encaissé' });
+    // money paid out reads "Payé"; "Encaissé" is money received
+    const word = path === 'paiements' ? 'Encaissé' : 'Payé';
+    const cleared = await screen.findByRole('option', { name: word });
+    expect(screen.queryByRole('option', { name: path === 'paiements' ? 'Payé' : 'Encaissé' })).toBeNull();
     await waitFor(() => expect(calls(op.name).at(-1)?.input).toMatchObject({ filters: initial }));
     if (path === 'paiements' && from === 'cancelled') {
       expect(await screen.findByText('2026/0009')).toBeVisible();
@@ -307,7 +311,7 @@ describe('payments (C-15)', () => {
       expect([...input.filters].sort()).toEqual(expected);
     });
     expect(new URLSearchParams(router.state.location.search).get('f')?.split(',').sort()).toEqual(expected);
-    expect(await screen.findByRole('button', { name: 'Encaissé' })).toHaveAttribute('aria-pressed', 'true');
+    expect(await screen.findByRole('button', { name: word })).toHaveAttribute('aria-pressed', 'true');
     const exactAmount = new RegExp(`^${amount}$`);
     await waitFor(() => expect(document.querySelector('tfoot [data-col="amount"]')).toHaveTextContent(exactAmount));
     expect(document.querySelector('.o-bureau-summary .mo-money')).toHaveTextContent(exactAmount);
@@ -347,6 +351,10 @@ describe('payments (C-15)', () => {
     expect(main(PAIEMENT_FOURNISSEUR_FORM, 'recorded')).toEqual(['status-cleared']);
     expect(main(PAIEMENT_FOURNISSEUR_FORM, 'deposited')).toEqual(['status-cleared']);
     expect(main(PAIEMENT_FOURNISSEUR_FORM, 'cleared')).toEqual([]);
+    const label = (form: typeof PAIEMENT_FORM) => form.actions!({ method: 'cheque', status: 'deposited', amountCentimes: 100, allocatedCentimes: 100 } as never, undefined as never).find((a) => a.id === 'status-cleared')?.labelKey;
+    expect(label(PAIEMENT_FORM)).toBe('compta:paiements.actions.cleared');
+    expect(label(PAIEMENT_FOURNISSEUR_FORM)).toBe('compta:paiements.actions.paidOut');
+    expect(PAIEMENT_FOURNISSEUR_FORM.steps!.map((s) => s.labelKey)).toContain('compta:paiements.status.paidOut');
   });
 
   it('a 2xx with a broken body (bad_answer): the retry sends the SAME event id', async () => {

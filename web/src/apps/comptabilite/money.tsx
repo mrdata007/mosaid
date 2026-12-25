@@ -640,6 +640,8 @@ export function StatusDialog({
   const op = direction === 'in' ? paymentsSetStatus : supplierPaymentsSetStatus;
   // rejecting or cancelling makes the invoices due again: never the blue answer
   const undoes = status === 'cancelled' || status === 'bounced';
+  // our own payment leaves the account: "Payé", not "Encaissé" (money received)
+  const words = status === 'cleared' && direction === 'out' ? 'paidOut' : status;
   const submit = () =>
     statusOn &&
     !needsDetail &&
@@ -657,15 +659,15 @@ export function StatusDialog({
     );
   return (
     <Dialog
-      title={label(k(`status.${status}.title`))}
+      title={label(k(`status.${words}.title`))}
       onClose={onClose}
       buttons={[
-        { label: label(w.retryable ? k('retry') : k(`status.${status}.confirm`)), primary: !undoes, destructive: undoes, disabled: w.busy || w.blocked || !statusOn || needsDetail, onClick: submit },
+        { label: label(w.retryable ? k('retry') : k(`status.${words}.confirm`)), primary: !undoes, destructive: undoes, disabled: w.busy || w.blocked || !statusOn || needsDetail, onClick: submit },
         { label: label(k('cancel')), onClick: onClose },
       ]}
     >
       <div className="o-money">
-        <p className="o-dialog__text">{label(k(`status.${status}.body`))}</p>
+        <p className="o-dialog__text">{label(k(`status.${words}.body`))}</p>
         <Row labelKey={k('status.date')} id={`${ids}-d`}>
           <DateInput id={`${ids}-d`} value={statusOn} onChange={setStatusOn} invalid={!statusOn} required />
         </Row>
