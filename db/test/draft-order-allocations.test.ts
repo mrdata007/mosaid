@@ -12,7 +12,7 @@ beforeAll(async () => {
   co = await seedInvoicing(t, 'TEST draft allocation');
   foreign = await seedInvoicing(t, 'TEST separate tenant');
   await t.asUser(co.as('owner'), q => q(
-    "SELECT app.post_stock_movement($1,$2,NULL,'receipt',80,160000,'test',NULL)",
+    "SELECT app.post_stock_movement_once(NULL, $1,$2,NULL,'receipt',80,160000,'test',NULL)",
     [co.cat.wood, co.cat.warehouse],
   ));
 }, 600_000);

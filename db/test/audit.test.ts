@@ -378,7 +378,7 @@ describe('audit trail', () => {
     const office = ctx(A, 'office', true);
     const worker = ctx(A, 'worker', true);
     await t.asUser(office, (q) =>
-      q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 10, 100000, 'test', NULL)`, [cat.wood, cat.warehouse]),
+      q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 10, 100000, 'test', NULL)`, [cat.wood, cat.warehouse]),
     );
     const run = (await t.asUser(office, (q) => q<{ id: string }>('SELECT app.create_production_run($1, 1)::text AS id', [prod.product])))[0]!
       .id;

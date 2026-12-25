@@ -88,7 +88,7 @@ beforeAll(async () => {
   await ledgerOn(t, A.companyId);
   await ledgerOn(t, C.companyId);
   const post = (item: string, qty: number, value: number) =>
-    t.asUser(owner(), (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'opening', $3, $4, 'test', NULL)`, [item, cat.warehouse, qty, value]));
+    t.asUser(owner(), (q) => q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'opening', $3, $4, 'test', NULL)`, [item, cat.warehouse, qty, value]));
   await post(cat.wood, 10, 60000);
   await post(cat.screw, 400, 40000);
 });
@@ -393,7 +393,7 @@ describe('settings', () => {
   it('stock_posting (QA T8): free while the ledger is off; live and a stock movement dated on / after the oldest open month -> invalid_transition; live without stock -> allowed', async () => {
     // B: ledger off, even with a stock movement
     const bCat = await seedCatalog(t, B.companyId);
-    await t.asUser(as(B, 'owner'), (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'opening', 1, 100, 'test', NULL)`, [bCat.wood, bCat.warehouse]));
+    await t.asUser(as(B, 'owner'), (q) => q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'opening', 1, 100, 'test', NULL)`, [bCat.wood, bCat.warehouse]));
     await saveSettings(as(B, 'owner'), { stock_posting: 'per_move' });
     await saveSettings(as(B, 'owner'), { stock_posting: 'monthly' });
     // A: live, stock dated today, oldest open month <= today -> refused (a later month with a movement included)

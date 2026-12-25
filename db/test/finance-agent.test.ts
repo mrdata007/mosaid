@@ -305,7 +305,7 @@ describe('0709 Nightly alert rules A1-A6, exclusions, dedupe, cap 10, mutes, per
     await t.asUser(oCtx, (q) => q(`SELECT app.post_cash_movement($1, 'opening', 5000000, $2::date, 'init')`, [regId, yday]));
     await t.asUser(oCtx, (q) =>
       q(
-        `SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 100, 10000000, 'test', NULL, NULL, ($3::date + time '09:00') AT TIME ZONE 'Africa/Casablanca')`,
+        `SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 100, 10000000, 'test', NULL, NULL, ($3::date + time '09:00') AT TIME ZONE 'Africa/Casablanca')`,
         [cCat.wood, cCat.warehouse, yday],
       ),
     );
@@ -381,7 +381,7 @@ describe('0709 Nightly alert rules A1-A6, exclusions, dedupe, cap 10, mutes, per
     // 6. A4_stock: negative adjustment of -5 units (5% <= 10%, value = 5000 DH >= 1000 DH -> VALUE-ONLY trigger!)
     await t.asUser(oCtx, (q) =>
       q(
-        `SELECT app.post_stock_movement($1, $2, NULL, 'adjustment', -5, NULL, 'manual', NULL, NULL, ($3::date + time '12:00') AT TIME ZONE 'Africa/Casablanca')`,
+        `SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'adjustment', -5, NULL, 'manual', NULL, NULL, ($3::date + time '12:00') AT TIME ZONE 'Africa/Casablanca')`,
         [cCat.wood, cCat.warehouse, yday],
       ),
     );
@@ -584,13 +584,13 @@ describe('0709 Nightly alert rules A1-A6, exclusions, dedupe, cap 10, mutes, per
     // Also on cost_basis = 'ttc': -5% loss of 5000 DH MUST NOT fire A4_stock (qty-only rule)
     await t.asUser(offCtx, (q) =>
       q(
-        `SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 100, 10000000, 'test', NULL, NULL, ($3::date + time '09:00') AT TIME ZONE 'Africa/Casablanca')`,
+        `SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 100, 10000000, 'test', NULL, NULL, ($3::date + time '09:00') AT TIME ZONE 'Africa/Casablanca')`,
         [offCat.wood, offCat.warehouse, yday],
       ),
     );
     await t.asUser(offCtx, (q) =>
       q(
-        `SELECT app.post_stock_movement($1, $2, NULL, 'adjustment', -5, NULL, 'manual', NULL, NULL, ($3::date + time '12:00') AT TIME ZONE 'Africa/Casablanca')`,
+        `SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'adjustment', -5, NULL, 'manual', NULL, NULL, ($3::date + time '12:00') AT TIME ZONE 'Africa/Casablanca')`,
         [offCat.wood, offCat.warehouse, yday],
       ),
     );
@@ -657,7 +657,7 @@ describe('0709 Nightly alert rules A1-A6, exclusions, dedupe, cap 10, mutes, per
     // Seed stock on that site store and insert an A4 alert (qty_triggered = true) on it
     const moveId = (
       await t.asUser(oCtx, (q) =>
-        q<{ id: string }>(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 50, 50000, 'test', NULL)::text AS id`, [cCat.wood, siteLoc]),
+        q<{ id: string }>(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 50, 50000, 'test', NULL)::text AS id`, [cCat.wood, siteLoc]),
       )
     )[0]!.id;
     await t.asAdmin((q) =>
@@ -684,7 +684,7 @@ describe('0709 Nightly alert rules A1-A6, exclusions, dedupe, cap 10, mutes, per
     // S-8: A4 severity & overflow must not leak val_triggered to non-value readers
     const whMove = (
       await t.asUser(oCtx, (q) =>
-        q<{ id: string }>(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 50, 50000, 'test', NULL)::text AS id`, [cCat.wood, cCat.warehouse]),
+        q<{ id: string }>(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 50, 50000, 'test', NULL)::text AS id`, [cCat.wood, cCat.warehouse]),
       )
     )[0]!.id;
     await t.asAdmin((q) =>
@@ -793,6 +793,61 @@ describe('0709 Nightly alert rules A1-A6, exclusions, dedupe, cap 10, mutes, per
     expect(monthRow).toBeTruthy();
     expect(monthRow!.amountCentimes).toBe(5_600_000);
     expect(monthRow!.metrics).toMatchObject({ excessCentimes: 600_000, periodKind: 'month' });
+  });
+
+  it('1620: cash paid under a documented exception does not count towards the limit, in the alerts and in the letter; the rest still does', async () => {
+    const co = await seedCompany(t, 'Documented Cash Co');
+    const ptn = await seedPartners(t, co);
+    const oCtx: UserCtx = { userId: co.userIds.owner, companyId: co.companyId, deviceId: co.deviceId };
+    const owner = <T>(sql: string, p: unknown[] = []) => t.asUser(oCtx, (q) => q<T>(sql, p));
+    await t.asAdmin(async (q) => {
+      await q(`UPDATE public.companies SET cost_basis = 'ht' WHERE id = $1`, [co.companyId]);
+      await q(`INSERT INTO app.test_companies (company_id, origin) VALUES ($1, 'seed')`, [co.companyId]);
+      await q(`SELECT app.admin_set_finance_rollout($1, true, false, '1620 test')`, [co.companyId]);
+    });
+    await owner(`SELECT app.set_company_finance_agent(true, '2026-11-27', 'test', false)`);
+    await owner(`SELECT app.finance_agent_settings_save(1::smallint, 'encaissement', 'monthly', true, 20::smallint, 'test')`);
+    await t.asAdmin((q) => q(`UPDATE public.finance_agent_settings SET enabled_at = timestamptz '2026-09-01 00:00:00+00' WHERE company_id = $1`, [co.companyId]));
+    const reg = (await owner<{ id: string }>(`SELECT app.create_cash_register('Caisse', NULL)::text AS id`))[0]!.id;
+    await owner(`SELECT app.post_cash_movement($1, 'opening', 20000000, DATE '2026-09-01', 'init')`, [reg]);
+    const bill = (await owner<{ id: string }>(`SELECT app.propose_supplier_invoice($1, 'scan/f.jpg', NULL, $2::jsonb, '[{"description":"Olives","line_total_centimes":3000000,"vat_centimes":0,"vat_rate_bp":0}]', 'invoice')::text AS id`,
+      [randomUUID(), JSON.stringify({ supplier_id: ptn.supplier, supplier_ref: 'O1', invoice_date: '2026-10-01', total_centimes: 3_000_000, vat_centimes: 0 })]))[0]!.id;
+    await owner('SELECT app.confirm_supplier_invoice($1)', [bill]);
+    const pay = async (amount: number, on: string, documented: boolean) => {
+      await owner(`SELECT app.record_supplier_payment_once($1, $2, 'cash', $3::bigint, $4::date, '{}', $5, $6::jsonb)`, [randomUUID(), ptn.supplier, amount, on, reg,
+        JSON.stringify([{ document_id: bill, amount_centimes: amount, ...(documented ? { fiscal: { cash_exception: 'RAW_AGRI', exception_reference: 'PV-7' } } : {}) }])]);
+      await t.asAdmin(async (q) => {
+        await q(`ALTER TABLE public.payments DISABLE TRIGGER USER`);
+        await q(`UPDATE public.payments SET created_at = ($2::date + time '12:00') AT TIME ZONE 'Africa/Casablanca' WHERE company_id = $1 AND paid_on = $2::date`, [co.companyId, on]);
+        await q(`ALTER TABLE public.payments ENABLE TRIGGER USER`);
+      });
+      await asAuth((q) => q(`SELECT finance.run_alerts($1, $2::date)`, [co.companyId, on]));
+      return (await owner<{ v: { rows: { amountCentimes: number; metrics: Record<string, unknown> }[] } }>(`SELECT app.finance_alerts_list('test', 'A3_cash_limit', NULL, 20, 0) AS v`))[0]!.v.rows;
+    };
+    const letter = async () => (await t.asAdmin(async (q) => {
+      await q(`SELECT set_config('app.company_id', $1, true), set_config('app.user_id', $2, true), set_config('app.device_id', '', true)`, [co.companyId, co.userIds.owner]);
+      return q<{ v: Record<string, unknown> }>(`SELECT finance._compute_vat_section($1, '2026-11-15', s) AS v FROM public.finance_agent_settings s WHERE s.company_id = $1`, [co.companyId]);
+    }))[0]!.v;
+    expect(await pay(900_000, '2026-10-10', true)).toEqual([]);
+    expect(await pay(400_000, '2026-10-10', false)).toEqual([]); // 9 000 DH documented + 4 000: within the limit
+    expect(await letter()).toMatchObject({ computed: true });
+    const rows = await pay(600_000, '2026-10-12', false);
+    expect(rows).toHaveLength(1);
+    expect(rows[0]!.metrics).toMatchObject({ excessCentimes: 100_000, periodKind: 'day', occurredOn: '2026-10-12' });
+    expect(await letter()).toMatchObject({ computed: false, reason: 'cash_limit_without_ledger' });
+
+    // The documented settlement is undone ten days later and made again without the exception: that night sees the 13 000 DH.
+    const [a] = await t.asAdmin((q) => q<{ id: string; payment: string }>(`SELECT a.id::text, a.payment_id::text AS payment FROM public.payment_allocations a WHERE a.company_id = $1 AND a.fiscal_evidence ->> 'cash_counted' = 'false'`, [co.companyId]));
+    await owner(`SELECT app.release_allocation_once($1, 'out', $2)`, [randomUUID(), a!.id]);
+    await owner(`SELECT app.allocate_payment_once($1, 'out', $2, $3, 400000)`, [randomUUID(), a!.payment, bill]);
+    await t.asAdmin(async (q) => {
+      await q(`ALTER TABLE public.payment_allocations DISABLE TRIGGER USER`);
+      await q(`UPDATE public.payment_allocations SET released_at = '2026-10-20 12:00+00' WHERE id = $1`, [a!.id]);
+      await q(`ALTER TABLE public.payment_allocations ENABLE TRIGGER USER`);
+    });
+    await asAuth((q) => q(`SELECT finance.run_alerts($1, '2026-10-20')`, [co.companyId]));
+    const after = (await owner<{ v: { rows: { metrics: Record<string, unknown> }[] } }>(`SELECT app.finance_alerts_list('test', 'A3_cash_limit', NULL, 20, 0) AS v`))[0]!.v.rows;
+    expect(after.map((r) => r.metrics)).toContainEqual(expect.objectContaining({ excessCentimes: 800_000, periodKind: 'day', occurredOn: '2026-10-10' }));
   });
 
   it('S-3, S-5, S-6, S-9, S-10: A1 cheap items, A2_bill, cross-day A2_expense, hidden project, A5_supplier vs open bills, A6 exception, missed nights catch-up', async () => {

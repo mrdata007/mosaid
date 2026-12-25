@@ -34,7 +34,7 @@ it.each(cases)('warehouse transfer $lang — $expected', async ({ lang, message,
   });
   const [target] = await db.asUser(c.as('owner'), q => q<{ id: string }>(
     'SELECT app.save_location($1::jsonb) AS id', [JSON.stringify({ name: 'Nord', kind: 'warehouse' })]));
-  await db.asUser(c.as('owner'), q => q("SELECT app.post_stock_movement($1,$2,NULL,'receipt',8::numeric,8000::bigint,'fixture',NULL)", [wood, warehouse]));
+  await db.asUser(c.as('owner'), q => q("SELECT app.post_stock_movement_once(NULL, $1,$2,NULL,'receipt',8::numeric,8000::bigint,'fixture',NULL)", [wood, warehouse]));
   const levels = () => db.asAdmin(q => q("SELECT location_id, qty_base::int AS qty FROM stock_levels WHERE company_id=$1 AND item_id=$2 ORDER BY qty_base", [companyId, wood]));
   const movements = () => db.asAdmin(q => q('SELECT id FROM stock_movements WHERE company_id=$1 ORDER BY seq', [companyId]));
   const drafts = () => db.asAdmin(q => q("SELECT id,status,payload FROM ai_drafts WHERE company_id=$1 AND kind='transfer'", [companyId]));

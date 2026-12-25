@@ -102,7 +102,7 @@ beforeAll(async () => {
   L = await seedInvoicing(t, 'Atlas Négoce SARL', { live: true });
   await t.asUser(L.as('owner'), async (q) => {
     await q('SELECT app.set_company_prices_include_vat(false)');
-    await q(`SELECT app.post_stock_movement($1, $2, NULL, 'opening', 500, 19000000, 'test', NULL)`, [L.chair, L.cat.warehouse]);
+    await q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'opening', 500, 19000000, 'test', NULL)`, [L.chair, L.cat.warehouse]);
     await q('SELECT app.save_item($1::jsonb)', [JSON.stringify({ id: L.chair, invoice_policy: 'delivery' })]);
   });
   await t.asAdmin((q) =>

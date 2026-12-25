@@ -302,13 +302,13 @@ describe('import-compare CLI: DB integration, cut-off accuracy, isolation, and r
     //       transfer 2 to damaged today (excluded at 2025-06-30, separated as usableQtyBase vs qtyBase at today).
     await t.asUser(ownerA, (q) =>
       q(
-        `SELECT app.post_stock_movement($1, $2, NULL, 'opening', 10, 50000, 'opening_import', NULL, NULL, '2025-06-01T10:00:00+01:00'::timestamptz, 0)`,
+        `SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'opening', 10, 50000, 'opening_import', NULL, NULL, '2025-06-01T10:00:00+01:00'::timestamptz, 0)`,
         [invA.cat.wood, invA.cat.warehouse],
       ),
     );
     await t.asUser(ownerA, (q) =>
       q(
-        `SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 5, 25000, 'receipt', NULL, NULL, '2025-07-02T09:00:00+01:00'::timestamptz, 0)`,
+        `SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 5, 25000, 'receipt', NULL, NULL, '2025-07-02T09:00:00+01:00'::timestamptz, 0)`,
         [invA.cat.wood, invA.cat.warehouse],
       ),
     );
@@ -318,7 +318,7 @@ describe('import-compare CLI: DB integration, cut-off accuracy, isolation, and r
     // CHAIR: +3.5 opening on 2025-06-30 (on cut-off day in Casablanca) -> INCLUDED!
     await t.asUser(ownerA, (q) =>
       q(
-        `SELECT app.post_stock_movement($1, $2, NULL, 'opening', 3.5, 35000, 'opening_import', NULL, NULL, '2025-06-30T22:30:00+01:00'::timestamptz, 0)`,
+        `SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'opening', 3.5, 35000, 'opening_import', NULL, NULL, '2025-06-30T22:30:00+01:00'::timestamptz, 0)`,
         [invA.chair, invA.cat.warehouse],
       ),
     );

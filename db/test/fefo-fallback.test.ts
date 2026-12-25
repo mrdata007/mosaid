@@ -24,7 +24,7 @@ async function lot(item: string, number: string, daysOffset: number | null, qty:
     [L.co.companyId, item, number, daysOffset],
   ))[0]!.id;
   await t.asUser(L.as('owner'), (q) =>
-    q(`SELECT app.post_stock_movement($1, $2, $3, 'receipt', $4, $5, 'test', NULL)`, [item, L.cat.warehouse, id, qty, qty * 1000]),
+    q(`SELECT app.post_stock_movement_once(NULL, $1, $2, $3, 'receipt', $4, $5, 'test', NULL)`, [item, L.cat.warehouse, id, qty, qty * 1000]),
   );
   return id;
 }
@@ -117,7 +117,7 @@ describe('0755 FEFO fallback', () => {
 
   it('untracked item and an explicit lot behave as before', async () => {
     await t.asUser(L.as('owner'), (q) =>
-      q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 5, 5000, 'test', NULL)`, [L.cat.screw, L.cat.warehouse]),
+      q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 5, 5000, 'test', NULL)`, [L.cat.screw, L.cat.warehouse]),
     );
     await transfer(L.cat.screw, 2);
     expect(await levelOf(t, L.cat.screw, dest)).toBe('2.000');
@@ -139,7 +139,7 @@ describe('0755 FEFO fallback', () => {
       [L.co.companyId, L.cat.piece],
     ))[0]!.id;
     await t.asUser(L.as('owner'), (q) =>
-      q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 5, 5000, 'test', NULL)`, [plain, L.cat.warehouse]),
+      q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 5, 5000, 'test', NULL)`, [plain, L.cat.warehouse]),
     );
     const lines = [{ item_id: item, qty_base: 5 }, { item_id: plain, qty_base: 1 }, { item_id: item, qty_base: 2 }];
     const ev = uuid();

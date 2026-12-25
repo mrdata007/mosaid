@@ -30,7 +30,7 @@ beforeAll(async () => {
       q(`INSERT INTO vat_rates (company_id, rate_bp, label) VALUES ($1, 1000, '10 %') ON CONFLICT (company_id, rate_bp) DO NOTHING`, [co.co.companyId]),
     );
     await t.asUser(co.as('owner'), (q) =>
-      q(`SELECT app.post_stock_movement($1, $2, NULL, 'opening', 5000, 1000000, 'test', NULL)`, [co.chair, co.cat.warehouse]),
+      q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'opening', 5000, 1000000, 'test', NULL)`, [co.chair, co.cat.warehouse]),
     );
   }
 });

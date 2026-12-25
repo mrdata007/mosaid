@@ -19,7 +19,7 @@ beforeAll(async () => {
   L = await seedInvoicing(t, 'Atelier 59');
   B = await seedInvoicing(t, 'Atelier 59 B');
   for (const c of [L, B]) {
-    await t.asUser(c.as('owner'), (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 1000, 100000, 'test', NULL)`, [c.cat.wood, c.cat.warehouse]));
+    await t.asUser(c.as('owner'), (q) => q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 1000, 100000, 'test', NULL)`, [c.cat.wood, c.cat.warehouse]));
   }
 });
 afterAll(async () => {

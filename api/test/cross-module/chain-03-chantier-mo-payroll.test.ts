@@ -201,7 +201,7 @@ describe('chain 3: site + manufacturing order + pointage -> site costing -> payr
     expect((await op('payroll.rubrics_list', tok('rh'))).status).toBe(200);
     // Opening stock first (an 'opening' movement is refused once the ledger is live: invalid_movement), then the ledger.
     await t.asUser(C.as('owner'), (q) =>
-      q(`SELECT app.post_stock_movement($1, $2, NULL, 'opening', 20, 200000, 'test', NULL)`, [C.cat.wood, C.cat.warehouse]));
+      q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'opening', 20, 200000, 'test', NULL)`, [C.cat.wood, C.cat.warehouse]));
     expect(await stockQty(C.cat.wood, C.cat.warehouse)).toBe('20.000');
     await data('ledger.activate', owner, { clientEventId: randomUUID(), booksStart: '2026-01-01', recoversVat: true });
     ledgerMark = 0;

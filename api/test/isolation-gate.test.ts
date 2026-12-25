@@ -763,7 +763,7 @@ describe('Gate 11 DB, op-family, MCP & clone-company isolation (PGlite / PG 16)'
     const asRealOwner = <T>(sql: string, params: unknown[] = []) =>
       t.asUser(realCo.as('owner'), (q) => q<T>(sql, params));
 
-    await asRealOwner(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 50, 500000, 'test', NULL)`, [
+    await asRealOwner(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 50, 500000, 'test', NULL)`, [
       realCo.cat.wood,
       realCo.cat.warehouse,
     ]);

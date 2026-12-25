@@ -64,7 +64,7 @@ describe.skipIf(!url)('cost basis vs first stock receipt on two connections (rea
 
   function postReceipt(c: Db, cat: SeededCatalog): Promise<unknown> {
     return c.query(
-      `SELECT app.post_stock_movement($1, $2, NULL, 'receipt'::app.movement_type, 10::numeric, $3::bigint, 'test', NULL,
+      `SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt'::app.movement_type, 10::numeric, $3::bigint, 'test', NULL,
          NULL, now(), $4::bigint)`,
       [cat.wood, cat.warehouse, TOTAL, VAT],
     );

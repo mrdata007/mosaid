@@ -93,6 +93,7 @@ const CONFLICT: readonly DbCode[] = [
   'insufficient_cash',
   'insufficient_stock',
   'instrument_unavailable',
+  'instrument_bounced',
   'number_taken',
   'invalid_transition',
   'price_basis_changed',

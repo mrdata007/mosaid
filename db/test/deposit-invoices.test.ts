@@ -384,7 +384,7 @@ describe('deduction on the final invoice', () => {
 
   it('an invoice made from delivery notes deducts the deposit too', async () => {
     const cu = await newCustomer(C, 'Client Livraison');
-    await t.asUser(owner(), (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'opening', 10, 1900000, 'test', NULL)`, [C.chair, C.cat.warehouse]));
+    await t.asUser(owner(), (q) => q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'opening', 10, 1900000, 'test', NULL)`, [C.chair, C.cat.warehouse]));
     const id = await val<string>(owner(), 'SELECT app.create_sales_order($1, $2::jsonb)::text AS v', [
       cu,
       JSON.stringify([{ item_id: C.chair, qty: 2, unit_price_centimes: 240_000, vat_rate_bp: 2000 }]),

@@ -61,7 +61,7 @@ beforeAll(async () => {
   items.varnish = await importedItem(L, 'VER-001', 'Vernis', 'Finition', 2000, true);
   items.ttc = await importedItem(T, 'BOIS-001', 'Planche chêne', 'Bois / Massif', 1250);
   // An item of L that already moved (a receipt): its count stays a normal adjustment.
-  await t.asUser(owner(), (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 10, 10000, 'test', NULL)`, [L.cat.screw, L.cat.warehouse]));
+  await t.asUser(owner(), (q) => q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 10, 10000, 'test', NULL)`, [L.cat.screw, L.cat.warehouse]));
 }, 120_000);
 afterAll(async () => {
   await t.db.close();

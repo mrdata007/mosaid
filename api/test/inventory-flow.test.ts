@@ -55,7 +55,7 @@ beforeAll(async () => {
   const owner = as(L, 'owner');
   const c = L.cat;
   await t.asUser(owner, async (q) => {
-    await q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 10, 100000, 'test', NULL)`, [c.wood, c.warehouse]);
+    await q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 10, 100000, 'test', NULL)`, [c.wood, c.warehouse]);
     await q('SELECT app.transfer_stock($1, $2, $3, NULL, 3)', [c.wood, c.warehouse, c.vehicle]);
     await q('SELECT app.transfer_stock($1, $2, $3, NULL, 1)', [c.wood, c.warehouse, c.damaged]);
   });
@@ -71,8 +71,8 @@ beforeAll(async () => {
   late = (await sql<{ id: string }>(batch, [L.co.companyId, glue, 'LOT-B', '2030-01-01']))[0]!.id;
   early = (await sql<{ id: string }>(batch, [L.co.companyId, glue, 'LOT-A', '2020-01-01']))[0]!.id;
   await t.asUser(owner, async (q) => {
-    await q(`SELECT app.post_stock_movement($1, $2, $3, 'opening', 5, 5000, 'test', NULL)`, [glue, c.warehouse, late]);
-    await q(`SELECT app.post_stock_movement($1, $2, $3, 'opening', 4, 4000, 'test', NULL)`, [glue, c.warehouse, early]);
+    await q(`SELECT app.post_stock_movement_once(NULL, $1, $2, $3, 'opening', 5, 5000, 'test', NULL)`, [glue, c.warehouse, late]);
+    await q(`SELECT app.post_stock_movement_once(NULL, $1, $2, $3, 'opening', 4, 4000, 'test', NULL)`, [glue, c.warehouse, early]);
   });
   // A run of P: 2 wood used, E1 works one hour on S1, closed (2 chairs into the default warehouse).
   run = (await t.asUser(owner, (q) => q<{ id: string }>('SELECT app.create_production_run($1, 2)::text AS id', [L.prod.product])))[0]!.id;

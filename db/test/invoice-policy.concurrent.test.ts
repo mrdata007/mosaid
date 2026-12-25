@@ -138,7 +138,7 @@ describe.skipIf(!url)('two concurrent drafts on one order line (real Postgres)',
   it('cancel of a posted note vs post of the invoice that bills it, 20 rounds: one wins, never invoiced above delivered', async () => {
     const C = await seedInvoicing(t, 'Atelier course');
     await t.asUser(C.as('owner'), async (q) => {
-      await q(`SELECT app.post_stock_movement($1, $2, NULL, 'opening', 100, 3800000, 'test', NULL)`, [C.chair, C.cat.warehouse]);
+      await q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'opening', 100, 3800000, 'test', NULL)`, [C.chair, C.cat.warehouse]);
       await q('SELECT app.save_item($1::jsonb)', [JSON.stringify({ id: C.chair, invoice_policy: 'delivery' })]);
     });
     // the customer's first invoice needs the Checker once

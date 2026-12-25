@@ -14,7 +14,7 @@ beforeAll(async () => {
   t = await createTestDb();
   c = await seedInvoicing(t, 'Atelier Lien Facture');
   other = await seedInvoicing(t, 'Atelier Voisin Lien');
-  await t.asUser(c.as('owner'), (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'opening', 50, 1900000, 'test', NULL)`, [c.chair, c.cat.warehouse]));
+  await t.asUser(c.as('owner'), (q) => q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'opening', 50, 1900000, 'test', NULL)`, [c.chair, c.cat.warehouse]));
 });
 afterAll(async () => {
   await t.db.close();
@@ -144,7 +144,7 @@ async function cartonDeliveries(name: string, price: number, discount = false) {
   const c2 = await seedInvoicing(t, name);
   const { co, cat, chair, as, p } = c2;
   await t.asAdmin(q => q('INSERT INTO item_unit_conversions (company_id,item_id,unit_id,factor_to_base) VALUES ($1,$2,$3,3)', [co.companyId, chair, cat.box]));
-  await t.asUser(as('owner'), q => q("SELECT app.post_stock_movement($1,$2,NULL,'opening',3,15000,'test',NULL)", [chair, cat.warehouse]));
+  await t.asUser(as('owner'), q => q("SELECT app.post_stock_movement_once(NULL, $1,$2,NULL,'opening',3,15000,'test',NULL)", [chair, cat.warehouse]));
   const order = await val<string>(as(discount ? 'owner' : 'ventes'), 'SELECT app.create_sales_order($1,$2::jsonb)::text AS v',
     [p.customer, JSON.stringify([{ item_id: chair, unit_id: cat.box, qty: 1, unit_price_centimes: price, vat_rate_bp: 2000,
       ...(discount && { list_price_centimes: 12500, discount_bp: 2000, price_source: 'manual' }) }])]);

@@ -67,7 +67,7 @@ beforeAll(async () => {
     await q(`INSERT INTO units (company_id, code) VALUES ($1, 'kg'), ($1, 'm²') ON CONFLICT (company_id, code) DO NOTHING`, [A.companyId]);
   });
   // WOOD has a stock value (CMUP 0.10 DH per piece); SCREW has none (« sans valeur »)
-  await asOwner(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 100000, 1000000, 'test', NULL)::text AS id`, [cat.wood, cat.warehouse]);
+  await asOwner(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 100000, 1000000, 'test', NULL)::text AS id`, [cat.wood, cat.warehouse]);
   c = makeCalcClient(app, errorLogs);
 });
 
@@ -537,7 +537,7 @@ describe('items, purchase prices, items without value', () => {
     expect(ids).not.toContain(catB.wood);
     expect((await c.data<{ id: string }[]>('calc.items', owner(), { search: 'WOOD' })).map((i) => i.id)).toEqual([cat.wood]);
     // screw has stock but no value: in the list
-    await asOwner(`SELECT app.post_stock_movement($1, $2, NULL, 'opening', 10, 0, 'test', NULL)::text AS id`, [cat.screw, cat.warehouse]).catch(() => null);
+    await asOwner(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'opening', 10, 0, 'test', NULL)::text AS id`, [cat.screw, cat.warehouse]).catch(() => null);
     const unv = await c.data<{ id: string }[]>('calc.unvalued_items', owner(), {});
     expect(unv.map((u) => u.id)).not.toContain(cat.wood);
   });

@@ -166,10 +166,10 @@ describe('C3: credit note return to original delivery store', () => {
   it('delivered from store B -> credit note return_to=stock restores store B, leaves main store unchanged; damaged keeps damaged store', async () => {
     // Stock wood in both main warehouse and store B.
     await t.asUser(owner(), (q) =>
-      q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 10, 100000, 'test', NULL)`, [L.cat.wood, L.cat.warehouse]),
+      q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 10, 100000, 'test', NULL)`, [L.cat.wood, L.cat.warehouse]),
     );
     await t.asUser(owner(), (q) =>
-      q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 10, 100000, 'test', NULL)`, [L.cat.wood, storeB]),
+      q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 10, 100000, 'test', NULL)`, [L.cat.wood, storeB]),
     );
 
     // Order -> deliver 4 from store B -> invoice linked to order -> post invoice.
@@ -234,7 +234,7 @@ describe('C3: credit note return to original delivery store', () => {
       )
     )[0]!.id;
     await t.asUser(owner(), (q) =>
-      q(`SELECT app.post_stock_movement($1, $2, $3, 'receipt', 5, 25000, 'test', NULL)`, [glue, storeB, lot]),
+      q(`SELECT app.post_stock_movement_once(NULL, $1, $2, $3, 'receipt', 5, 25000, 'test', NULL)`, [glue, storeB, lot]),
     );
     const o2 = await val<string>(
       L.as('ventes'),

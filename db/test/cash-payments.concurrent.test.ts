@@ -135,7 +135,7 @@ describe.skipIf(!url)('cash and allocation races on two connections (real Postgr
   it('two allocations of 20000 on one invoice of 30000 from two payments: the second waits, then over_allocated', async () => {
     const c = await seedInvoicing(t, 'Course allocation');
     await t.asUser(c.as('owner'), (q) =>
-      q(`SELECT app.post_stock_movement($1, $2, NULL, 'opening', 10, 380000, 'test', NULL)`, [c.chair, c.cat.warehouse]),
+      q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'opening', 10, 380000, 'test', NULL)`, [c.chair, c.cat.warehouse]),
     );
     const inv = (
       await t.asUser(c.as('office'), (q) =>

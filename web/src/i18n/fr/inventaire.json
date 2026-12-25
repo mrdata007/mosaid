@@ -428,6 +428,7 @@
     "forbidden": "Vous n'avez pas le droit de faire ce mouvement de stock.",
     "insufficient_stock": "Stock insuffisant à cet emplacement pour cette quantité.",
     "invalid_movement": "Mouvement impossible : vérifiez les emplacements (pas deux fois le même) et le lot.",
+    "no_stock_item": "Un service n’a pas de stock : retirez-le.",
     "batch_required": "Ce produit est suivi par lots : indiquez ou choisissez son lot.",
     "expired_only": "Il ne reste que des lots périmés pour ce produit.",
     "not_found": "Introuvable : l'enregistrement ou l'emplacement n'existe plus, ou vous n'y avez pas accès.",
@@ -922,6 +923,7 @@
     "back": "Annuler",
     "saved": "Réglages de stock enregistrés",
     "hasStock": "L’article a encore du stock : videz-le partout avant de changer le suivi par lot.",
+    "otherSites": "Vous ne voyez pas le stock des autres chantiers. S’il en reste, demandez au bureau de changer ce réglage.",
     "invalidMin": "Quantité non valide (0 ou plus, 3 décimales maximum)."
   },
   "scan": {

@@ -152,8 +152,8 @@ beforeAll(async () => {
   );
   await query("INSERT INTO auth.credentials(user_id,phone_e164) VALUES ($1,'+999111111111')", [owner]);
   await t.asUser(source.as('owner'), async (q) => {
-    await q("SELECT app.post_stock_movement($1,$2,NULL,'receipt',10,50000,'test',NULL)", [source.cat.wood, source.cat.warehouse]);
-    await q("SELECT app.post_stock_movement($1,$2,NULL,'receipt',5,25000,'test',NULL)", [source.cat.screw, source.cat.warehouse]);
+    await q("SELECT app.post_stock_movement_once(NULL, $1,$2,NULL,'receipt',10,50000,'test',NULL)", [source.cat.wood, source.cat.warehouse]);
+    await q("SELECT app.post_stock_movement_once(NULL, $1,$2,NULL,'receipt',5,25000,'test',NULL)", [source.cat.screw, source.cat.warehouse]);
     const [dest] = await q<{ id: string }>("SELECT app.save_location($1::jsonb) AS id", [
       JSON.stringify({ kind: 'warehouse', name: 'Depot B' }),
     ]);
@@ -879,7 +879,7 @@ it('copies a TTC -> HT switched company with its report, remapped last_movement_
   )[0]!.id;
   await t.asUser(switched.as('office'), (q) => q('SELECT app.accept_project($1, 20000, 3000)', [proj]));
   await t.asUser(switched.as('office'), (q) =>
-    q(`SELECT app.post_stock_movement($1, $2, NULL, 'issue_production', 2, NULL, 'test', NULL, $3::uuid)`, [
+    q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'issue_production', 2, NULL, 'test', NULL, $3::uuid)`, [
       switched.cat.wood,
       switched.cat.warehouse,
       proj,

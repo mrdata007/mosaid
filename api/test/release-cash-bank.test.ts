@@ -161,11 +161,13 @@ describe('release-cash-bank: end-to-end bank reconciliation through HTTP', () =>
     });
     expect(matchesIn).toEqual([expect.objectContaining({ id: custCheque, action: 'clear', amount: '45000' })]);
 
-    // 6. Undo refuses status-changing 'clear' match (409 invalid_transition), but cleanly undoes 'link' match on supplier transfer
-    expect(await op('bank_statements.undo', finance, { clientEventId: randomUUID(), matchId: matchesIn[0]!.matchId })).toMatchObject({
-      status: 409,
-      body: { code: 'invalid_transition' },
-    });
+    // 6. Undo of the 'clear' match (1621): the cheque is back in the portfolio and its line free, a second undo writes
+    //    nothing; then the 'link' match on the supplier transfer
+    await data('bank_statements.undo', finance, { clientEventId: randomUUID(), matchId: matchesIn[0]!.matchId });
+    expect(await data('payments.get', finance, { paymentId: custCheque })).toMatchObject({ status: 'recorded' });
+    expect(await data<unknown[]>('bank_statements.matches', finance, { lineId: inLine.id })).toEqual([]);
+    expect((await op('bank_statements.undo', finance, { clientEventId: randomUUID(), matchId: matchesIn[0]!.matchId })).status).not.toBe(200);
+    expect(await data('payments.get', finance, { paymentId: custCheque })).toMatchObject({ status: 'recorded' });
     const matchesOut = await data<{ matchId: string; id: string; action: string }[]>('bank_statements.matches', finance, { lineId: outLine.id });
     expect(matchesOut).toEqual([expect.objectContaining({ id: supTransfer, action: 'link' })]);
     await data('bank_statements.undo', finance, { clientEventId: randomUUID(), matchId: matchesOut[0]!.matchId });

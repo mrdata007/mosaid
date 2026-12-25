@@ -309,7 +309,7 @@ describe('AMOUNT: stock.scrap (2 000 DH) and stock.count (5 000 DH) at the cost 
   beforeAll(async () => {
     // 1 000 planks at 10 DH: 1 000 centimes each
     await t.asUser(L.as('owner'), (q) =>
-      q(`SELECT app.post_stock_movement($1, $2, NULL, 'opening', 1000, 1000000, 'test_opening', NULL, NULL)`, [L.cat.wood, L.cat.warehouse]));
+      q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'opening', 1000, 1000000, 'test_opening', NULL, NULL)`, [L.cat.wood, L.cat.warehouse]));
   });
   const level = () => n(`SELECT coalesce(sum(qty_base), 0)::text AS n FROM stock_levels WHERE item_id = $1 AND location_id = $2`, [L.cat.wood, L.cat.warehouse]);
   const scrap = (pin: Pin, qtyBase: number) =>

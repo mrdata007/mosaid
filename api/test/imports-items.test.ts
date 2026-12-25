@@ -444,7 +444,7 @@ describe('Wave 2 synthetic Odoo products', () => {
   it('a product already in Mosaid with stock, listed as a service tracked by lot: left as it is and said so, the other lines are created (1606)', async () => {
     const owner = h.tok(h.B, 'owner');
     const item = (await h.op('items.save', owner, { code: 'USED-1', name: 'Déjà utilisé', baseUnitId: catB.piece, itemType: 'stockable' })).body.data as { id: string };
-    await h.t.asUser({ userId: h.B.userIds.owner, companyId: h.B.companyId }, (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'opening', 3, 300, 'test', NULL)`, [item.id, catB.warehouse]));
+    await h.t.asUser({ userId: h.B.userIds.owner, companyId: h.B.companyId }, (q) => q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'opening', 3, 300, 'test', NULL)`, [item.id, catB.warehouse]));
     const id = randomUUID();
     const file = csvFile(['Référence interne', 'Nom', 'Unités', 'Type', 'Suivi'], [
       ['USED-1', 'Déjà utilisé', 'piece', 'Service', 'Par lots'],

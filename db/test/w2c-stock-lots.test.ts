@@ -21,7 +21,7 @@ const batch = async (c: InvoicingCo, item: string, number: string, days: number 
     [c.co.companyId, item, number, days],
   ))[0]!.id;
 const receive = (c: InvoicingCo, item: string, location: string, qty: number, b: string) =>
-  t.asUser(c.as('owner'), (q) => q(`SELECT app.post_stock_movement($1, $2, $3, 'receipt', $4, $5, 'test', NULL)`, [item, location, b, qty, qty * 1000]));
+  t.asUser(c.as('owner'), (q) => q(`SELECT app.post_stock_movement_once(NULL, $1, $2, $3, 'receipt', $4, $5, 'test', NULL)`, [item, location, b, qty, qty * 1000]));
 
 beforeAll(async () => {
   t = await createTestDb();
@@ -154,7 +154,7 @@ describe('0666 credit note return of a lot-tracked item', () => {
     const jam = (await admin<{ id: string }>(
       `INSERT INTO items (company_id, code, name, photo_path, base_unit_id) VALUES ($1, 'CONFITURE', 'Confiture', 'test/x.jpg', $2) RETURNING id::text AS id`,
       [L.co.companyId, L.cat.piece]))[0]!.id;
-    await t.asUser(L.as('owner'), (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 5, 5000, 'test', NULL)`, [jam, L.cat.warehouse]));
+    await t.asUser(L.as('owner'), (q) => q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 5, 5000, 'test', NULL)`, [jam, L.cat.warehouse]));
     const inv3 = await counterSale(jam, 2);
     const line3 = (await lines(inv3))[0]!;
     // legacy data: tracking switched on while stock exists, before 1606 refused it on every path

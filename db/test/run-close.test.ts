@@ -219,7 +219,7 @@ describe('freeze at close', () => {
       ['30', 360000],
     ] as const) {
       await t.asUser(office, (q) =>
-        q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', $3::numeric, $4::bigint, 'test', NULL)`, [s.cat.wood, s.cat.warehouse, qty, value]),
+        q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', $3::numeric, $4::bigint, 'test', NULL)`, [s.cat.wood, s.cat.warehouse, qty, value]),
       );
     }
     const run = await newRun(office, s.prod.product, '1', prj);
@@ -254,7 +254,7 @@ describe('finished goods into stock', () => {
     const office = s.as('office');
     const chair = await seedChair(t, s.co.companyId, s.cat, s.prod.product);
     await t.asUser(office, (q) =>
-      q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 10, 120000, 'test', NULL)`, [s.cat.wood, s.cat.warehouse]),
+      q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 10, 120000, 'test', NULL)`, [s.cat.wood, s.cat.warehouse]),
     );
     const prj = (await t.asUser(office, (q) => q<{ id: string }>(`SELECT app.create_project('Salle', 'test/s.jpg')::text AS id`)))[0]!.id;
     const run = await newRun(office, s.prod.product, '2', prj);

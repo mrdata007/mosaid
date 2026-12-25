@@ -58,7 +58,7 @@ beforeAll(async () => {
   A = await seedInvoicing(t, 'Société Droits A (test wholesaler)', { live: true });
   B = await seedInvoicing(t, 'Société Droits B (test wholesaler)', { live: true });
   await t.asUser(A.as('owner'), async (q) => {
-    await q(`SELECT app.post_stock_movement($1, $2, NULL, 'opening', 50, 500000, 'test', NULL)`, [A.cat.wood, A.cat.warehouse]);
+    await q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'opening', 50, 500000, 'test', NULL)`, [A.cat.wood, A.cat.warehouse]);
     await q('SELECT app.set_customer_salesperson($1, $2)', [A.p.customer, A.co.userIds.rep]);
   });
   dir = mkdtempSync(join(tmpdir(), 'erp-rel-rights-'));

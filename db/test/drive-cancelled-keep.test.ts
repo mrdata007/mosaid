@@ -127,8 +127,8 @@ const run = (sql: string, params: unknown[], role: 'owner' | 'admin' | 'ventes' 
 
 describe('0107 deliberate permanent delete: only a record cancelled from its draft', () => {
   it('per type: cancelled from draft -> deletable; posted / confirmed then cancelled -> kept', async () => {
-    await admin(`SELECT app.post_stock_movement($1, $2, NULL, 'opening', 20, 760000, 'test', NULL)`, [c.chair, c.cat.warehouse]).catch(async () =>
-      t.asUser(c.as('admin'), (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'opening', 20, 760000, 'test', NULL)`, [c.chair, c.cat.warehouse])),
+    await admin(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'opening', 20, 760000, 'test', NULL)`, [c.chair, c.cat.warehouse]).catch(async () =>
+      t.asUser(c.as('admin'), (q) => q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'opening', 20, 760000, 'test', NULL)`, [c.chair, c.cat.warehouse])),
     );
     const got: Record<string, [boolean, boolean]> = {};
     // invoice: a draft cancelled; a posted one cannot be cancelled at all (credit note) -> kept.

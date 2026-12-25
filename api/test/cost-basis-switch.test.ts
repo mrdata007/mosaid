@@ -70,7 +70,7 @@ beforeAll(async () => {
   const postMove = (item: string, type: string, qty: number, value: number | null, vat: number, projectId: string | null, at: string) =>
     t.asUser(ctx(A, 'office'), (q) =>
       q(
-        `SELECT app.post_stock_movement($1, $2, NULL, $3::app.movement_type, $4::numeric, $5::bigint, 'test', NULL, $6::uuid, $7::timestamptz, $8::bigint)`,
+        `SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, $3::app.movement_type, $4::numeric, $5::bigint, 'test', NULL, $6::uuid, $7::timestamptz, $8::bigint)`,
         [item, catA.warehouse, type, qty, value, projectId, at, vat],
       ),
     );
@@ -385,7 +385,7 @@ describe('0728-0730 API: TTC -> HT switch, report, export, and project markers',
     )[0]!.id;
     await t.asUser(switched.as('office'), (q) => q('SELECT app.accept_project($1, 20000, 3000)', [proj]));
     await t.asUser(switched.as('office'), (q) =>
-      q(`SELECT app.post_stock_movement($1, $2, NULL, 'issue_production', 2, NULL, 'test', NULL, $3::uuid)`, [
+      q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'issue_production', 2, NULL, 'test', NULL, $3::uuid)`, [
         switched.cat.wood,
         switched.cat.warehouse,
         proj,

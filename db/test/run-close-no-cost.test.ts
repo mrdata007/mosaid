@@ -83,7 +83,7 @@ const closeLot = (c: UserCtx, run: string, lot: string, declared: number | null 
 
 async function receive(s: Co, item: string, qty: string, value: number): Promise<void> {
   await t.asUser(s.as('office'), (q) =>
-    q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', $3::numeric, $4::bigint, 'test', NULL)`, [item, s.cat.warehouse, qty, value]),
+    q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', $3::numeric, $4::bigint, 'test', NULL)`, [item, s.cat.warehouse, qty, value]),
   );
 }
 

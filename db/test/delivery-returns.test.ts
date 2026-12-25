@@ -21,10 +21,10 @@ beforeAll(async () => {
   c = await seedInvoicing(t, 'Négoce Retour');
   other = await seedInvoicing(t, 'Négoce Voisin');
   await t.asUser(c.as('owner'), async (q) => {
-    await q(`SELECT app.post_stock_movement($1, $2, NULL, 'opening', 200, 7600000, 'test', NULL)`, [c.chair, c.cat.warehouse]);
+    await q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'opening', 200, 7600000, 'test', NULL)`, [c.chair, c.cat.warehouse]);
   });
   await t.asUser(other.as('owner'), async (q) => {
-    await q(`SELECT app.post_stock_movement($1, $2, NULL, 'opening', 20, 760000, 'test', NULL)`, [other.chair, other.cat.warehouse]);
+    await q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'opening', 20, 760000, 'test', NULL)`, [other.chair, other.cat.warehouse]);
   });
 });
 afterAll(async () => {
@@ -333,7 +333,7 @@ describe('refusals', () => {
     const br = await createBr(d.dn, line, { location: old });
     await t.asUser(c.as('ventes'), (q) => q('SELECT app.cancel_delivery_return($1)', [br]));
     // the note's own location archived since the delivery: refused unless an active one is given
-    await t.asUser(c.as('owner'), (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'opening', 1, 38000, 'test', NULL)`, [c.chair, old]));
+    await t.asUser(c.as('owner'), (q) => q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'opening', 1, 38000, 'test', NULL)`, [c.chair, old]));
     const dn = await val<string>(c.as('ventes'), 'SELECT app.create_delivery_note($1, $2::jsonb, NULL, NULL, $3)::text AS v', [
       c.p.customer,
       JSON.stringify([{ item_id: c.chair, qty: 1 }]),
@@ -392,8 +392,8 @@ describe('stock', () => {
       return { item, b1: await batch('B1', 75), b2: await batch('B2', 225), b3: await batch('B3', 300) };
     });
     await t.asUser(c.as('owner'), async (q) => {
-      await q(`SELECT app.post_stock_movement($1, $2, $3, 'opening', 5, 50000, 'test', NULL)`, [v.item, c.cat.warehouse, v.b1]);
-      await q(`SELECT app.post_stock_movement($1, $2, $3, 'opening', 10, 100000, 'test', NULL)`, [v.item, c.cat.warehouse, v.b2]);
+      await q(`SELECT app.post_stock_movement_once(NULL, $1, $2, $3, 'opening', 5, 50000, 'test', NULL)`, [v.item, c.cat.warehouse, v.b1]);
+      await q(`SELECT app.post_stock_movement_once(NULL, $1, $2, $3, 'opening', 10, 100000, 'test', NULL)`, [v.item, c.cat.warehouse, v.b2]);
     });
     const d = await deliver(null, 8, c, v.item); // B1 5, B2 3
     const br = await returnNow(d, 6);

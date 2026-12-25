@@ -72,6 +72,8 @@ const count = (calls: { method: string; path: string }[], key: string) => calls.
 
 beforeEach(() => {
   n = 0;
+  // a fixed morning: the messages of the last hour are today's, whatever the hour the test runs at
+  vi.setSystemTime(new Date('2026-12-24T10:00:00Z'));
   URL.createObjectURL = vi.fn(() => 'blob:test');
   URL.revokeObjectURL = vi.fn();
 });

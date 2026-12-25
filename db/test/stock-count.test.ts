@@ -40,7 +40,7 @@ const lines = (count: string) =>
 const lineOf = async (count: string, item: string, batch: string | null = null) =>
   (await lines(count)).find((l) => l.item_id === item && l.batch_id === batch)!;
 const receiveAt = (c: InvoicingCo, item: string, location: string, qty: number, value: number, batch: string | null = null) =>
-  t.asUser(c.as('owner'), (q) => q(`SELECT app.post_stock_movement($1, $2, $3, 'receipt', $4, $5, 'test', NULL)`, [item, location, batch, qty, value]));
+  t.asUser(c.as('owner'), (q) => q(`SELECT app.post_stock_movement_once(NULL, $1, $2, $3, 'receipt', $4, $5, 'test', NULL)`, [item, location, batch, qty, value]));
 const moveCount = async (c: InvoicingCo) => (await admin<{ n: number }>('SELECT count(*)::int AS n FROM stock_movements WHERE company_id = $1', [c.co.companyId]))[0]!.n;
 
 beforeAll(async () => {
@@ -219,7 +219,7 @@ describe('post', () => {
   it('a count adjustment is reversed only by a new count, never by stock.reverse', async () => {
     const m = (await admin<{ id: string }>(`SELECT id::text FROM stock_movements WHERE company_id = $1 AND source_type = 'stock_count_line' LIMIT 1`, [L.co.companyId]))[0]!.id;
     await expect(val(owner(), `SELECT app.reverse_stock_movement_once($1, $2, 'erreur')::text AS v`, [uuid(), m])).rejects.toThrow('invalid_movement');
-    await expect(t.asUser(owner(), (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'adjustment', 1, NULL, 'stock_count_line', NULL)`, [L.cat.wood, L.cat.warehouse]))).rejects.toThrow('invalid_movement');
+    await expect(t.asUser(owner(), (q) => q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'adjustment', 1, NULL, 'stock_count_line', NULL)`, [L.cat.wood, L.cat.warehouse]))).rejects.toThrow('invalid_movement');
   });
 
   it('the last unit out leaves the item value at exactly 0 (14)', async () => {

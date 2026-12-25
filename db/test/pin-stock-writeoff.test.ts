@@ -88,7 +88,7 @@ beforeAll(async () => {
   });
   // 10 000 planks at 10 DH (1 000 centimes each): 500 planks = 5 000 DH at cost. Operator mode (the test harness).
   await t.asUser(A.as('owner'), (q) =>
-    q(`SELECT app.post_stock_movement($1, $2, NULL, 'opening', 10000, 10000000, 'test_opening', NULL)`, [A.cat.wood, A.cat.warehouse]));
+    q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'opening', 10000, 10000000, 'test_opening', NULL)`, [A.cat.wood, A.cat.warehouse]));
 });
 afterAll(async () => {
   await t?.db.close();

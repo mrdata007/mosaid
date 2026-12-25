@@ -330,7 +330,7 @@ describe('matched to a receipt: only the price difference', () => {
     const c = await fresh();
     const { line } = await postedReceipt(c, 100000);
     await t.asUser(c.as('owner'), (q) =>
-      q(`SELECT app.post_stock_movement($1, $2, NULL, 'issue_production', 10, NULL, 'test', NULL)`, [c.cat.wood, c.cat.warehouse]),
+      q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'issue_production', 10, NULL, 'test', NULL)`, [c.cat.wood, c.cat.warehouse]),
     );
     const s = await propose(c.as('magasin'), woodHeader(c), [woodLine(c, { receipt_line_id: line })]);
     await confirm(c.as('admin'), s);
@@ -449,7 +449,7 @@ describe('receipt allocation', () => {
     const c = await fresh();
     const { line } = await postedReceipt(c, 100000);
     await t.asUser(c.as('owner'), q => q(
-      "SELECT app.post_stock_movement($1, $2, NULL, 'issue_production', 6, NULL, 'test', NULL)",
+      "SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'issue_production', 6, NULL, 'test', NULL)",
       [c.cat.wood, c.cat.warehouse]));
     const id = await propose(c.as('magasin'), woodHeader(c), Array.from({ length: count }, () =>
       woodLine(c, { receipt_line_id: line, qty: 10 / count, line_total_centimes: 120000 / count, vat_centimes: 20000 / count })));
@@ -466,7 +466,7 @@ describe('receipt allocation', () => {
     const c = await fresh();
     const { line } = await postedReceipt(c, 100000);
     await t.asUser(c.as('owner'), q => q(
-      "SELECT app.post_stock_movement($1, $2, NULL, 'issue_production', 6, NULL, 'test', NULL)",
+      "SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'issue_production', 6, NULL, 'test', NULL)",
       [c.cat.wood, c.cat.warehouse]));
     for (const qty of [3, 7]) {
       const id = await propose(c.as('magasin'), woodHeader(c, {

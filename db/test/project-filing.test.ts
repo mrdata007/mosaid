@@ -77,7 +77,7 @@ it('blocks removal even when the only work evidence is a draft timesheet', async
 it('retains a draft with a posted stock movement and leaves that movement intact when archived', async () => {
   const id = await create();
   await t.asUser(as(company), q => q(
-    `SELECT app.post_stock_movement($1,$2,NULL,'receipt',10,120000,'test',NULL, p_project_id => $3)`,
+    `SELECT app.post_stock_movement_once(NULL, $1,$2,NULL,'receipt',10,120000,'test',NULL, p_project_id => $3)`,
     [catalog.wood, catalog.warehouse, id],
   ));
   await expect(file(id, 'remove')).rejects.toThrow(/document_linked/);

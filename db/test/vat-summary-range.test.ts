@@ -71,7 +71,7 @@ beforeAll(async () => {
   const office = c.as('office'),
     admin = c.as('admin');
   await t.asUser(c.as('owner'), (q) =>
-    q(`SELECT app.post_stock_movement($1, $2, NULL, 'opening', 10, 380000, 'test', NULL)`, [c.chair, c.cat.warehouse]),
+    q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'opening', 10, 380000, 'test', NULL)`, [c.chair, c.cat.warehouse]),
   );
   const inv = await val<string>(office, 'SELECT app.create_invoice($1, $2::jsonb, $3::date)::text AS v', [
     c.p.customer,

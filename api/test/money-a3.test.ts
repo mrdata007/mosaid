@@ -113,7 +113,7 @@ describe('invoices.create / create_from_deliveries: replay-safe', () => {
 
   it('from delivery notes: replay -> same draft; other date -> invalid_event; the notes on a new event -> document_linked', async () => {
     const k = tok(L, 'ventes');
-    await t.asUser(L.as('owner'), (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'opening', 5, 190000, 'test', NULL)`, [L.chair, L.cat.warehouse]));
+    await t.asUser(L.as('owner'), (q) => q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'opening', 5, 190000, 'test', NULL)`, [L.chair, L.cat.warehouse]));
     const order = await t.asUser(L.as('owner'), (q) =>
       q<{ id: string }>('SELECT app.create_sales_order($1, $2::jsonb)::text AS id', [L.p.customer, JSON.stringify([{ item_id: L.chair, qty: 1, unit_price_centimes: 40000, vat_rate_bp: 2000 }])]),
     );
@@ -550,7 +550,7 @@ describe('0727: me.company cost basis and company.set_cost_basis', () => {
     expect(await data('me.company', tok(n, 'worker'))).toMatchObject({ costBasis: 'ht', costBasisStatus: { locked: false } });
     await t.asUser(n.as('office'), (q) =>
       q(
-        `SELECT app.post_stock_movement($1, $2, NULL, 'receipt'::app.movement_type, 10::numeric, 120000::bigint, 'test', NULL, NULL, now(), 20000::bigint)`,
+        `SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt'::app.movement_type, 10::numeric, 120000::bigint, 'test', NULL, NULL, now(), 20000::bigint)`,
         [n.cat.wood, n.cat.warehouse],
       ),
     );

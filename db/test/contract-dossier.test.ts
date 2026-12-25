@@ -91,7 +91,7 @@ beforeAll(async () => {
   await A.call(owner, 'SELECT app.timesheet_validate($1::uuid[])', [lines]);
 
   // materials: 100 wood in the depot at 10,00 DH; the project as a chantier ('suivi' store), 10 moved in, 3 used
-  await A.call(owner, `SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 100, 100000, 'test', NULL)`, [A.cat.wood, A.cat.warehouse]);
+  await A.call(owner, `SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 100, 100000, 'test', NULL)`, [A.cat.wood, A.cat.warehouse]);
   await A.call(owner, `SELECT app.create_chantier_once($1, $2, NULL, NULL, '{}'::jsonb, 'suivi', NULL)`, [uuid(), PRJ]);
   const req = await A.val<string>(owner, `SELECT app.draft_site_request_once($1, $2, NULL, 'urgent', $3::jsonb)::text AS v`, [
     uuid(),

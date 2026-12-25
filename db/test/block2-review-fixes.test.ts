@@ -198,7 +198,7 @@ describe('2. stock partly consumed: only the on-hand share is revalued', () => {
     const c = await fresh();
     const rline = await postedReceipt(c);
     await t.asUser(c.as('owner'), (q) =>
-      q(`SELECT app.post_stock_movement($1, $2, NULL, 'issue_production', 4, NULL, 'test', NULL)`, [c.cat.wood, c.cat.warehouse]),
+      q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'issue_production', 4, NULL, 'test', NULL)`, [c.cat.wood, c.cat.warehouse]),
     );
     const s = await matchedInvoice(c, 'C-1', rline, 10, 12000);
     await confirm(c.as('admin'), s);
@@ -215,7 +215,7 @@ describe('2. stock partly consumed: only the on-hand share is revalued', () => {
     const c = await fresh();
     const rline = await postedReceipt(c);
     await t.asUser(c.as('owner'), (q) =>
-      q(`SELECT app.post_stock_movement($1, $2, NULL, 'issue_production', 10, NULL, 'test', NULL)`, [c.cat.wood, c.cat.warehouse]),
+      q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'issue_production', 10, NULL, 'test', NULL)`, [c.cat.wood, c.cat.warehouse]),
     );
     const s = await matchedInvoice(c, 'C-2', rline, 10, 12000);
     await confirm(c.as('admin'), s);

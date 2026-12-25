@@ -64,7 +64,7 @@ it('posted invoices (incl. ledger entry) and pre-0735 drafts/conversions keep 6,
   await t.asUser(owner, (q) => q(`SELECT app.set_company_cost_basis('ht')`));
   await t.asUser(owner, (q) => q(`SELECT app.ledger_activate('2026-01-01', true, false)`));
   await t.asUser(owner, (q) =>
-    q(`SELECT app.post_stock_movement($1, $2, NULL, 'opening', 100, 100000, 'test', NULL)`, [c.chair, c.cat.warehouse]),
+    q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'opening', 100, 100000, 'test', NULL)`, [c.chair, c.cat.warehouse]),
   );
 
   const three = [

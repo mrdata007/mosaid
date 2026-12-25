@@ -82,7 +82,7 @@ describe('1. BL source store via API', () => {
       `INSERT INTO items (company_id, code, name, photo_path, base_unit_id) VALUES ($1, 'BL2-1', 'Écrou M8', 'test/e.jpg', $2) RETURNING id::text AS id`,
       [L.co.companyId, L.cat.piece],
     ))[0]!.id;
-    await t.asUser(as(L, 'owner'), (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 15, 15000, 'test', NULL)`, [item, store2]));
+    await t.asUser(as(L, 'owner'), (q) => q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 15, 15000, 'test', NULL)`, [item, store2]));
 
     // Create draft BL on default store (no stock there).
     const dn = (await data<{ id: string }>('deliveries.create', tok(L, 'ventes'), {
@@ -131,7 +131,7 @@ describe('2. Multi-line internal transfers via API', () => {
         `INSERT INTO items (company_id, code, name, photo_path, base_unit_id) VALUES ($1, $2, $3, 'test/x.jpg', $4) RETURNING id::text AS id`,
         [L.co.companyId, `API20-${String(i).padStart(2, '0')}`, `Produit Batch ${i}`, L.cat.piece],
       ))[0]!.id;
-      await t.asUser(as(L, 'owner'), (q) => q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 10, 10000, 'test', NULL)`, [id, L.cat.warehouse]));
+      await t.asUser(as(L, 'owner'), (q) => q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 10, 10000, 'test', NULL)`, [id, L.cat.warehouse]));
       itemIds.push(id);
     }
 
@@ -205,7 +205,7 @@ describe('3. stock.by_location permissions & per-store values', () => {
     ))[0]!.id;
     // 10 pcs @ 100 DH total = 10000 centimes -> CMUP = 1000 centimes / pc; 6 in main, 4 in store2.
     await t.asUser(as(L, 'owner'), async (q) => {
-      await q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 10, 10000, 'test', NULL)`, [item, L.cat.warehouse]);
+      await q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 10, 10000, 'test', NULL)`, [item, L.cat.warehouse]);
       await q(`SELECT app.transfer_stock($1, $2, $3, NULL, 4)`, [item, L.cat.warehouse, store2]);
     });
 
@@ -255,8 +255,8 @@ describe('4. stock.reorder counts open confirmed POs (GA-08)', () => {
       [L.co.companyId, L.cat.piece],
     ))[0]!.id;
     await t.asUser(as(L, 'owner'), async (q) => {
-      await q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 51, 5100, 'test', NULL)`, [covered, L.cat.warehouse]);
-      await q(`SELECT app.post_stock_movement($1, $2, NULL, 'receipt', 51, 5100, 'test', NULL)`, [partial, L.cat.warehouse]);
+      await q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 51, 5100, 'test', NULL)`, [covered, L.cat.warehouse]);
+      await q(`SELECT app.post_stock_movement_once(NULL, $1, $2, NULL, 'receipt', 51, 5100, 'test', NULL)`, [partial, L.cat.warehouse]);
     });
 
     // Confirmed PO: 60 for covered (51+60=111 >= 100 -> 0 to order), 30 for partial (51+30=81 -> 19 to order).
