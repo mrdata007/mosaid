@@ -63,7 +63,12 @@ export const FACTURES_LIST = defineList({
   phoneCards: true,
   banner: FacturesTabs,
   rowId: (r) => r.id,
-  recordPreview: (r) => ({ id: r.id, name: r.customerName, number: r.displayNumber, status: r.status }),
+  // as the list's own columns: an opening balance keeps its reference and is never a "Brouillon"; the payment state beside it
+  recordPreview: (r) => ({
+    id: r.id, name: r.customerName, status: r.kind === 'opening' ? 'opening' : r.status,
+    number: r.displayNumber ?? r.openingRef ?? (r.kind === 'opening' ? i18n.t('factures.opening', { ns: 'ventes' }) : null),
+    badge: r.paymentState === null ? null : (PAYMENT_STATE[r.paymentState] ?? null),
+  }),
   columns: [
     { id: 'number', labelKey: f('columns.number'), widget: 'text', value: (r) => r.displayNumber ?? r.openingRef ?? (r.kind === 'opening' ? i18n.t('factures.opening', { ns: 'ventes' }) : i18n.t('factureForm.draftTitle', { ns: 'ventes' })), sort: 'number', strong: true, width: 110 },
     // 1568: Facture d'acompte tag (empty for an ordinary invoice)

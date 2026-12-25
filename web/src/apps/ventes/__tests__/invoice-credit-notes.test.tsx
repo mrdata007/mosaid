@@ -24,6 +24,7 @@ import { demoOrder, ordersServer, ordersState } from '../commandes.fixtures';
 import { demoInvoice, invoicingServer } from '../factures.fixtures';
 import { invoiceSmartButtons, invoiceTotals } from '../factures.form';
 import { salesServer } from '../fixtures';
+import { fullForm } from './full-form';
 
 type Invoice = NonNullable<OpOutput<typeof invoicesGet>>;
 
@@ -139,6 +140,7 @@ afterEach(async () => {
 describe('an invoice with a posted credit note', () => {
   it('the reported invoice: Total TTC, the credit note with its number and date, Montant dû; its button opens it', async () => {
     const { user, router } = open(INVOICE_PATH, [reported(), creditNote()]);
+    await fullForm();
     expect(await screen.findByRole('heading', { level: 1, name: 'FA-2026-0033' })).toBeInTheDocument();
     expect(totalsOnScreen()).toEqual([
       ['Montant hors taxes :', 5_848_000],
@@ -168,7 +170,8 @@ describe('an invoice with a posted credit note', () => {
   }, 60_000);
 
   it('deposit, two credit notes, a payment and VAT withheld together: every line is there and they add up to Montant dû', async () => {
-    open(INVOICE_PATH, [everything()]);
+    const { user } = open(INVOICE_PATH, [everything()]);
+    await fullForm(user);
     expect(await screen.findByRole('heading', { level: 1, name: 'FA-2026-0033' })).toBeInTheDocument();
     const rows = totalsOnScreen();
     expect(rows).toEqual([
@@ -193,7 +196,8 @@ describe('an invoice with a posted credit note', () => {
   }, 60_000);
 
   it('paid in full, then credited: Montant dû 0,00 and what the client is owed, so the lines still add up', async () => {
-    open(INVOICE_PATH, [reported({ openCentimes: 0, creditCentimes: 153_600, paymentState: 'paid', payments: [payment(1, '2026-11-20', 7_017_600)] })]);
+    const { user } = open(INVOICE_PATH, [reported({ openCentimes: 0, creditCentimes: 153_600, paymentState: 'paid', payments: [payment(1, '2026-11-20', 7_017_600)] })]);
+    await fullForm(user);
     expect(await screen.findByRole('heading', { level: 1, name: 'FA-2026-0033' })).toBeInTheDocument();
     const rows = totalsOnScreen();
     expect(rows.slice(2)).toEqual([
@@ -212,7 +216,8 @@ describe('an invoice with a posted credit note', () => {
     htCentimes: 125_000, vatCentimes: 25_000, ttcCentimes: 150_000, openCentimes: 0, paymentState: 'paid', creditNotes: [credit(AV1, 1, '2026-11-28', 30_000)], payments: [payment(1, '2026-11-20', 150_000)], ...patch,
   });
   it('1 500 paid, 300 credited, 300 given back to the customer: the refund has its line and the total comes down to 0', async () => {
-    open(INVOICE_PATH, [small({ creditCentimes: 0, refunds: [given(1, '2026-12-02', 30_000)] })]);
+    const { user } = open(INVOICE_PATH, [small({ creditCentimes: 0, refunds: [given(1, '2026-12-02', 30_000)] })]);
+    await fullForm(user);
     expect(await screen.findByRole('heading', { level: 1, name: 'FA-2026-0033' })).toBeInTheDocument();
     const rows = totalsOnScreen();
     expect(rows.slice(2)).toEqual([
@@ -226,7 +231,8 @@ describe('an invoice with a posted credit note', () => {
   }, 60_000);
 
   it('given back in part, twice: one line each, and the rest is still the credit of the customer', async () => {
-    open(INVOICE_PATH, [small({ creditCentimes: 5_000, refunds: [given(1, '2026-12-02', 10_000), given(2, '2026-12-05', 15_000)] })]);
+    const { user } = open(INVOICE_PATH, [small({ creditCentimes: 5_000, refunds: [given(1, '2026-12-02', 10_000), given(2, '2026-12-05', 15_000)] })]);
+    await fullForm(user);
     expect(await screen.findByRole('heading', { level: 1, name: 'FA-2026-0033' })).toBeInTheDocument();
     const rows = totalsOnScreen();
     expect(rows.slice(5)).toEqual([
@@ -241,7 +247,8 @@ describe('an invoice with a posted credit note', () => {
   it('in Arabic: the same lines in Arabic words, Western digits, the number and the date kept left to right', async () => {
     for (const ns of ['ventes', 'views', 'shell', 'compta', 'common']) i18n.addResourceBundle('ar', ns, (await import(`../../../i18n/ar/${ns}.json`)).default, true, true);
     await i18n.changeLanguage('ar');
-    open(INVOICE_PATH, [everything({ openCentimes: 0, creditCentimes: 35_000, payments: [payment(1, '2026-12-17', 700_000, { withheldCentimes: 25_000 })] })]);
+    const { user } = open(INVOICE_PATH, [everything({ openCentimes: 0, creditCentimes: 35_000, payments: [payment(1, '2026-12-17', 700_000, { withheldCentimes: 25_000 })] })]);
+    await fullForm(user);
     expect(await screen.findByRole('heading', { level: 1, name: 'FA-2026-0033' })).toBeInTheDocument();
     const rows = totalsOnScreen();
     expect(rows.slice(4)).toEqual([
@@ -261,7 +268,8 @@ describe('an invoice with a posted credit note', () => {
   it('money given back, in Arabic: its line in Arabic words, and the total still comes down to what is left', async () => {
     for (const ns of ['ventes', 'views', 'shell', 'compta', 'common']) i18n.addResourceBundle('ar', ns, (await import(`../../../i18n/ar/${ns}.json`)).default, true, true);
     await i18n.changeLanguage('ar');
-    open(INVOICE_PATH, [small({ creditCentimes: 5_000, refunds: [given(1, '2026-12-02', 25_000)] })]);
+    const { user } = open(INVOICE_PATH, [small({ creditCentimes: 5_000, refunds: [given(1, '2026-12-02', 25_000)] })]);
+    await fullForm(user);
     expect(await screen.findByRole('heading', { level: 1, name: 'FA-2026-0033' })).toBeInTheDocument();
     const rows = totalsOnScreen();
     expect(rows.slice(-3)).toEqual([['رُدّ للزبون في 02/12/2026', 25_000], ['المبلغ المستحق:', 0], ['الرصيد لصالح الزبون:', 5_000]]);
@@ -269,7 +277,8 @@ describe('an invoice with a posted credit note', () => {
   }, 60_000);
 
   it('with sales.view alone: the credit note and its button, no payment, amount due or credit figure', async () => {
-    open(INVOICE_PATH, [reported({ openCentimes: null, creditCentimes: null, paymentState: null, payments: [] })], { permissions: ['sales.view'] });
+    const { user } = open(INVOICE_PATH, [reported({ openCentimes: null, creditCentimes: null, paymentState: null, payments: [] })], { permissions: ['sales.view'] });
+    await fullForm(user);
     expect(await screen.findByRole('heading', { level: 1, name: 'FA-2026-0033' })).toBeInTheDocument();
     expect(totalsOnScreen().slice(2)).toEqual([['Total TTC :', 7_017_600], ['Avoir AV-2026-0001 du 28/11/2026', -153_600]]);
     expect(creditButton(1)).toHaveAttribute('href', `/a/comptabilite/avoirs/${AV1}`);

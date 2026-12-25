@@ -196,7 +196,7 @@
         display: flex;
         flex-wrap: wrap;
         align-items: flex-end;
-        gap: var(--mo-s-3);
+        gap: var(--mo-s-3) var(--mo-s-4);
         margin-block-end: var(--mo-s-3);
         padding: var(--mo-s-3);
         border: var(--o-hairline) solid var(--o-color-border);

@@ -2,7 +2,7 @@
 // DRAFT invoice from its form (invoices.update). The pure parts (what is sent, the refusals, the event id) are tested
 // alone; the dialog and the form against the invented server: one event id survives a lost answer (same body), a
 // refusal that wrote nothing renews it, nothing is sent while a field is invalid, a posted invoice stays read-only.
-import { invoicesCreate, invoicesUpdate, mePermissions, vatRates } from '@erp/contract';
+import { invoicesCreate, invoicesUpdate, mePermissions, pricesForLine, vatRates } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -465,6 +465,35 @@ describe('Nouveau on Factures clients (dialog)', () => {
     expect(b).toEqual(a);
   });
 
+  it('a picked article proposes its name, price and VAT as on a quote; a typed price stays', async () => {
+    const { user } = renderAt('/a/ventes/factures', {
+      permissions: [...ALL, 'sale_prices.view'],
+      first: [fixture(pricesForLine, (i) => ({
+        maxDiscountBp: 10000,
+        lines: i.lines.map((l) => ({ itemId: l.itemId, unitId: l.unitId ?? DEMO_UNITS[0]!.id, qty: l.qty.toFixed(3), priceCentimes: 1500, listPriceCentimes: 1500, discountBp: null, source: 'item' as const, priceRuleId: null, priceListId: null, vatRateBp: 1400, vatModeSkipped: false })),
+      }))],
+    });
+    await user.click(await screen.findByRole('button', { name: 'Nouveau' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Nouvelle facture' });
+    await user.type(within(dialog).getByRole('searchbox', { name: 'Client' }), 'Atelier');
+    await user.click(await within(dialog).findByRole('button', { name: CUSTOMER.name }));
+    const pick = async (name: string) => {
+      await user.tripleClick(within(dialog).getByRole('combobox', { name: 'Article, ligne 1' }));
+      await user.keyboard(name.slice(0, 5));
+      await user.click(await within(dialog).findByRole('option', { name }));
+    };
+    await pick(DEMO_ITEMS[0]!.name);
+    expect(within(dialog).getByRole('textbox', { name: 'Libellé, ligne 1' })).toHaveValue(DEMO_ITEMS[0]!.name);
+    const price = within(dialog).getByRole('textbox', { name: 'Prix unitaire, ligne 1' });
+    await waitFor(() => expect(price).toHaveValue('15,00'));
+    expect(within(dialog).getByRole('combobox', { name: 'TVA, ligne 1' })).toHaveValue('1400');
+    await user.clear(price);
+    await user.type(price, '22,00');
+    await pick(DEMO_ITEMS[1]!.name);
+    await new Promise((r) => setTimeout(r, 400));
+    expect(price).toHaveValue('22,00');
+  });
+
   it("another item on a line: the old item's name is cleared, a typed description stays and is said", async () => {
     const { user } = renderAt('/a/ventes/factures');
     await user.click(await screen.findByRole('button', { name: 'Nouveau' }));
@@ -480,10 +509,12 @@ describe('Nouveau on Factures clients (dialog)', () => {
     };
     await pick(DEMO_ITEMS[0]!.name);
     expect(item).toHaveValue(DEMO_ITEMS[0]!.name);
-    await user.type(description, DEMO_ITEMS[0]!.name);
+    expect(description).toHaveValue(DEMO_ITEMS[0]!.name);
     await pick(DEMO_ITEMS[1]!.name);
-    expect(description).toHaveValue('');
+    // the old item's name is replaced by the new item's own, as on a quote line
+    expect(description).toHaveValue(DEMO_ITEMS[1]!.name);
     expect(within(dialog).queryByRole('note')).toBeNull();
+    await user.clear(description);
     await user.type(description, 'Chaise sur mesure');
     await pick(DEMO_ITEMS[2]!.name);
     expect(description).toHaveValue('Chaise sur mesure');

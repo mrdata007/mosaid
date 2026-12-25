@@ -25,7 +25,7 @@ import { useTranslation } from 'react-i18next';
 import { useOp } from '../../api/query';
 import { Money } from '../../i18n/Money';
 import { activeFilters } from '../search/model';
-import { formatNumber2 } from '../../i18n/format';
+import { formatMoney, formatNumber2 } from '../../i18n/format';
 import { useAction } from '../../shell/ActionPage';
 import { useMediaQuery } from '../../styles/useMediaQuery';
 import { useLabel, type ViewProps } from '../../shell/context';
@@ -57,9 +57,10 @@ interface Cell {
   toInvoiceHtCentimes?: number;
 }
 
-/** Axis ticks as the reference: "14,00M", "500,00k", "0,00" (DH, from centimes). */
+/** Axis ticks and tooltips: the money as everywhere, "12 000,00 DH". The replica keeps the reference's "14,00M" / "500,00k". */
 export function tickLabel(measure: MeasureId, v: number): string {
   if (measure === 'count') return String(v);
+  if (!showStubs()) return formatMoney(Math.round(v));
   const dh = v / 100;
   const abs = Math.abs(dh);
   if (abs >= 1e6) return `${formatNumber2(dh / 1e6)}M`;
