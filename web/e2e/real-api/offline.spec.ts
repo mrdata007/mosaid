@@ -133,6 +133,25 @@ test('the site works with the network cut, the app closed and opened again, and 
   await mine.close();
 });
 
+test('the phone died before the browser wrote its small marks: the app still opens without network', async ({ browser }) => {
+  const mine = await phone(browser);
+  const s = await setup(mine);
+  const p = await signIn(mine, s.codes.owner);
+  await readyOffline(p);
+  await p.goto(stockUrl(s));
+  await mine.setOffline(true);
+  await use(p, '3');
+  await expect(card(p)).toContainText('7');
+  await p.evaluate(() => localStorage.clear());
+  await p.close();
+  const q = await mine.newPage();
+  await q.goto(stockUrl(s));
+  await expect(card(q)).toContainText('7');
+  await mine.setOffline(false);
+  await expect.poll(() => level(q, s), { timeout: 40_000 }).toBe(7);
+  await mine.close();
+});
+
 test('two people on the same stock: uses add up; a count overtaken by a delivery waits for a decision', async ({ browser }) => {
   const ctx = await phone(browser);
   const s = await setup(ctx);

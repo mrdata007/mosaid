@@ -14,6 +14,15 @@ on:
         description: 'Commit or branch to deploy (normally main)'
         required: true
         default: main
+      offline:
+        description: 'Work without internet on the server (PWA_MODE, docs/offline.md). Each company still has its own switch. kill = emergency stop'
+        type: choice
+        default: leave as it is
+        options:
+          - leave as it is
+          - 'on'
+          - 'off'
+          - kill
 
 concurrency:
   group: deploy-production
@@ -62,6 +71,7 @@ jobs:
       - name: Backup, switch, install, live checks, backup
         env:
           HOST: ${{ secrets.DEPLOY_HOST }}
+          OFFLINE: ${{ inputs.offline }}
         # The script goes up as a file and runs with stdin closed: fed through `bash -s`, the first
         # docker command read the rest of the script as its own input, so switch/install/checks never
         # ran and the step still passed (2026-11-22). The final marker line proves the script finished.
@@ -69,19 +79,27 @@ jobs:
           cat > "deploy-$H.sh" <<'REMOTE'
           set -euo pipefail
           H="$1"
+          OFFLINE="${2:-}"
           cd /opt/mosaid-src && bash deploy/mosaid.sh backup | tail -1
           mkdir -p /opt/_old
           mv /opt/mosaid-src "/opt/_old/mosaid-src-before-$H-$(date +%s)"
           mkdir /opt/mosaid-src && tar -xzf "/opt/mosaid-$H.tgz" -C /opt/mosaid-src
           cd /opt/mosaid-src
+          case "$OFFLINE" in
+            on|off|kill)
+              E=/etc/mosaid/mosaid.env
+              if grep -q '^PWA_MODE=' "$E"; then sed -i "s/^PWA_MODE=.*/PWA_MODE=$OFFLINE/" "$E"
+              else [ -z "$(tail -c 1 "$E")" ] || echo >> "$E"; echo "PWA_MODE=$OFFLINE" >> "$E"; fi ;;
+          esac
           bash deploy/install.sh > "/root/install-$H.log" 2>&1 || { echo "install failed, see /root/install-$H.log"; tail -30 "/root/install-$H.log"; exit 1; }
           docker compose -p mosaid ps --format '{{.Service}} {{.Status}}'
+          echo "Work without internet on the server: $(docker compose -p mosaid exec -T api printenv PWA_MODE < /dev/null)"
           MOSAID_ENV_FILE=/etc/mosaid/mosaid.env bash deploy/mosaid.sh smoke | tail -25
           bash deploy/mosaid.sh backup | tail -1
           echo "DEPLOY-FINISHED $H"
           REMOTE
           scp -i ~/.ssh/deploy -o BatchMode=yes "deploy-$H.sh" "root@$HOST:/opt/deploy-$H.sh"
-          ssh -i ~/.ssh/deploy -o BatchMode=yes "root@$HOST" bash "/opt/deploy-$H.sh" "$H" < /dev/null | tee remote.log
+          ssh -i ~/.ssh/deploy -o BatchMode=yes "root@$HOST" bash "/opt/deploy-$H.sh" "$H" "${OFFLINE%% *}" < /dev/null | tee remote.log
           grep -qx "DEPLOY-FINISHED $H" remote.log || { echo "The remote script did not finish."; exit 1; }
       - name: Clean up the key
         if: always()

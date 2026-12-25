@@ -150,9 +150,10 @@ export async function readAhead(e: Engine, force = false): Promise<boolean> {
 export const lastReadAhead = async (): Promise<number | null> => (await store?.get<{ at: number }>('meta', 'warm').catch(() => undefined))?.at ?? null;
 
 export async function openPass(t: SessionTies): Promise<Person | null> {
-  const e = await ready(t);
-  const pass = await store!.get<Pass>('meta', 'pass').catch(() => undefined);
+  store ??= await openStore().catch(() => memoryStore());
+  const pass = await store.get<Pass>('meta', 'pass').catch(() => undefined);
   if (!pass || pass.at < Date.now() - KEEP_MS) return null;
+  const e = await ready(t);
   await e.start({ key: pass.key, name: pass.name }, { copies: true, unconfirmed: true });
   return pass;
 }

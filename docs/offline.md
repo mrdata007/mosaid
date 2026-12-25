@@ -51,6 +51,7 @@ A movement is dated when it reaches the server, not when it was typed.
 | Another person on the same phone | Copies and entries carry a person key (`x-mosaid-person-key`, a keyed hash made by the server). Another person sees only that somebody's work is waiting, and cannot send it. |
 | Shared phone (faces) | Unsent work is kept, copies are not, and the app does not open without the network. |
 | Signing out offline | Copies are erased at once; the server is told at the next contact, before anything else. Unsent work stays for the same person. |
+| The phone dies just after signing in or out | Browsers write their small marks (`offline.start`) up to a minute late; the copies and the unsent work are written at once. Opening looks at the copies, not only at the mark. A sign-out made offline and lost this way is asked again at the next opening with a connection (the copies are already gone). |
 | Tampering with the phone's data | Same as calling the API by hand: every entry is checked by the server. |
 | Stale app after a release | Pages are asked from the server first; files are named by content; the previous version's files stay for pages still open. |
 
@@ -58,6 +59,10 @@ A movement is dated when it reaches the server, not when it was typed.
 
 `PWA_MODE` on the server (`off` by default, `on`, `kill`) and « Paramètres › Général » for each company (owner only). Both must be on. With either off, the next opening erases the copies and removes the worker; unsent work can still leave.
 
+To change `PWA_MODE` on the live server: Actions › Deploy › Run workflow, « Work without internet ». The usual deploys leave it as it is. `kill` is the emergency stop.
+
 ## Tests
+
+Whole phones: Actions › Phone trial (`web/e2e/phone/`): Android with Chrome (airplane mode, app killed, phone restarted) and the iPhone simulator with Safari (app killed), against the real server and build.
 
 `npm run e2e:offline` (in `web/`): real server, real build, connection cut. Unit: `src/offline/__tests__`, `tools/offline-worker.test.mjs`, `db/test/offline-counts.test.ts`, and the "1618" cases of `api/test`.
