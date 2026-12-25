@@ -406,3 +406,10 @@ html[data-theme='dark'] .mo-industry__tick {
 .mo-price-basis__saved {
   font-size: 0.9rem;
 }
+
+/* Audit M7/M8: on a computer the page title starts on the one line of every screen, in the one title font, whatever the width under it */
+@media (width >= 48em) {
+  html[data-customer] .mo-onboarding.mo-onboarding { margin-inline: 0 auto; padding-inline-start: var(--mo-s-7); }
+  html[data-customer] .mo-onboarding .mo-onboarding__intro { padding-inline: 0; border: 0; background: none; }
+  html[data-customer] .mo-onboarding .mo-onboarding__intro h1 { font: var(--design-heading-weight) var(--mo-touch-num-md)/1.2 var(--mo-font-display); }
+}

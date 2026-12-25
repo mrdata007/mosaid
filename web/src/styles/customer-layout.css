@@ -427,6 +427,3 @@ html[data-customer] .o-list[data-phone-cards] thead .o-list__mobile-sort {
 .o-partner-extra summary { align-content: center; min-block-size: max(var(--mo-s-9), var(--mo-tap-min)); cursor: pointer; color: var(--o-color-primary); }
 .o-partner-extra summary, .o-partner-extra a { padding-block: var(--mo-s-2); }
 .o-partner-extra a { display: block; }
-.o-kanban__entry:has(.o-partner-extra) { display: flex; flex-direction: column; min-inline-size: 0; }
-.o-kanban__entry:has(.o-partner-extra) > .o-kanban__card { inline-size: 100%; }
-.o-kanban__entry:has(.o-partner-extra) .o-kanban__picture { display: none; }

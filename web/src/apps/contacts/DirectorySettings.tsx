@@ -6,7 +6,7 @@ import { Link, useNavigate } from 'react-router';
 import { useOp, useOpMutation } from '../../api/query';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../shell/context';
-import { ControlPanel } from '../../views/ControlPanel';
+import { ControlPanel, NewLabel } from '../../views/ControlPanel';
 import { Dialog } from '../../views/dialog/Dialog';
 import { normalizeDigits } from '../../views/form/parse';
 import { ListView } from '../../views/list/ListView';
@@ -120,9 +120,9 @@ function DirectoryList({ kind }: { kind: Kind }) {
     .filter(({ e, info }) => searchFold(e.name + ' ' + info).includes(searchFold(term.trim())));
   return (
     <div className="o-view o-directory-settings" data-bureau="contact-directory">
-      <ControlPanel start={<Breadcrumbs crumbs={crumbs} />} end={
+      <ControlPanel start={<Breadcrumbs crumbs={crumbs} />} create={
         !needsCountry && !q.isPending && !q.error && (
-          <button type="button" className="o-btn o-btn--primary" onClick={() => edit('new')}>{label('views:new')}</button>
+          <button type="button" className="o-btn o-btn--primary" onClick={() => edit('new')}><NewLabel>{label('views:new')}</NewLabel></button>
         )
       } />
       <div className="o-content">

@@ -731,3 +731,8 @@ a.o-home-stat__link:hover .o-home-stat__label { color: var(--mo-text); text-deco
 
   .o-home-dates .o-accueil__ref { min-block-size: var(--mo-s-10); }
 }
+
+/* Audit M7/M8: on a computer the page title starts on the one line of every screen, whatever the width under it */
+@media (width >= 48em) {
+  html[data-customer] .o-accueil .o-homepage { margin-inline: 0 auto; }
+}

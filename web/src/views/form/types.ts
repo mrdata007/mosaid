@@ -375,6 +375,8 @@ export interface FormDef<R, D, L = unknown> {
    */
   topRadio?: FieldDef<D, R>;
   titleField?: FieldDef<D, R>;
+  /** The record's secondary actions under "Actions" in every app that opens it (one partner record, H7). */
+  actionMenuLabel?: boolean;
   /** Let the sheet show the full name over several lines while the input is at rest. */
   wrapTitle?: boolean;
   picture?: (draft: D) => 'company' | 'person';

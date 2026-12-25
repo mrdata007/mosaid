@@ -31,7 +31,7 @@ import { Money } from '../../i18n/Money';
 import { DateInput } from '../../views/form/DateInput';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../shell/context';
-import { ControlPanel } from '../../views/ControlPanel';
+import { ControlPanel, NewLabel } from '../../views/ControlPanel';
 import { Dialog } from '../../views/dialog/Dialog';
 import { dateText, parseMoney } from '../../views/form/parse';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
@@ -605,10 +605,10 @@ function YearList() {
     <div className="o-list-view o-pa o-pa-occ" data-bureau="payroll">
       <ControlPanel
         start={<Breadcrumbs crumbs={[{ label: label(a.action.titleKey) }]} />}
-        end={
+        create={
           canPrepare && (
             <button type="button" className="o-btn o-btn--primary" onClick={() => setCreating(true)}>
-              {t('occ.new')}
+              <NewLabel>{t('occ.new')}</NewLabel>
             </button>
           )
         }

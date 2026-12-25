@@ -17,8 +17,8 @@ import { COMMANDES_ACTIVITY, COMMANDES_CALENDAR, COMMANDES_GRAPH, COMMANDES_PIVO
 import { COMMANDE_FORM } from './commandes.form';
 import { COMMANDES_KANBAN } from './commandes.kanban';
 import { COMMANDES_LIST } from './commandes.list';
-import { CLIENT_FORM } from './clients.form';
-import { CLIENTS_KANBAN, CLIENTS_LIST } from './clients.list';
+import { CLIENTS_LIST } from './clients.list';
+import { CUSTOMER_FORM, CUSTOMER_KANBAN } from '../contacts/partners';
 import { PARAMETRES } from './parametres';
 import { ATTRIBUTS_LIST, CATEGORIES_PRODUITS_LIST, EQUIPES_CONFIG_LIST, ETIQUETTES_LIST, MODES_EXPEDITION_LIST, UNITE_FORM, UNITES_LIST } from './configuration';
 import {
@@ -51,7 +51,7 @@ import './sales-documents.css';
 export const SCREENS: AppScreens = {
   devis: { list: DEVIS_LIST, form: DEVIS_FORM, kanban: DEVIS_KANBAN, calendar: DEVIS_CALENDAR, pivot: DEVIS_PIVOT, graph: DEVIS_GRAPH, activity: DEVIS_ACTIVITY },
   commandes: { list: COMMANDES_LIST, form: COMMANDE_FORM, kanban: COMMANDES_KANBAN, calendar: COMMANDES_CALENDAR, pivot: COMMANDES_PIVOT, graph: COMMANDES_GRAPH, activity: COMMANDES_ACTIVITY },
-  clients: { list: CLIENTS_LIST, kanban: CLIENTS_KANBAN, form: CLIENT_FORM },
+  clients: { list: CLIENTS_LIST, kanban: CUSTOMER_KANBAN, form: CUSTOMER_FORM },
   relances: { page: RelancesPage },
   'a-facturer': { list: A_FACTURER_LIST, form: COMMANDE_FORM, kanban: A_FACTURER_KANBAN, calendar: A_FACTURER_CALENDAR, pivot: A_FACTURER_PIVOT, graph: A_FACTURER_GRAPH },
   'ventes-incitatives': { list: VENTES_INCITATIVES_LIST },

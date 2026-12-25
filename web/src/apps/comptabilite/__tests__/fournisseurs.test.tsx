@@ -143,7 +143,8 @@ describe('vendor bills screens', () => {
     const calls = await screen.findAllByRole('link', { name: /^Appeler / });
     expect(calls.length).toBeGreaterThan(0);
     expect(calls[0]!.getAttribute('href')).toMatch(/^tel:\+?\d+$/);
-    expect(document.querySelectorAll('.o-kanban__initials').length).toBeGreaterThan(calls.length);
+    // H7: the one supplier card of every app (Contacts' card)
+    expect(document.querySelectorAll('.o-directory-avatar').length).toBeGreaterThan(calls.length);
   });
 
   it('Factures fournisseurs: the Sans pièce pill and the Paiement pill from the server', async () => {

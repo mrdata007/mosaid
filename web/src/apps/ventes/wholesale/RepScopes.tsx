@@ -72,10 +72,6 @@ export function RepScopesPage() {
     const roleName = (id: string) => roleLabel(roles.find((r) => r.roleId === id)?.roleName ?? '');
     return (
       <>
-        <p className="mo-ws-note">
-          {label(k('help'))}
-          <InfoHint label={label(k('infoLabel'))}>{label(k('info'))}</InfoHint>
-        </p>
         {error && <p className="mo-ws-alert" role="alert">{error}</p>}
         <section className="mo-ws-panel">
           <SectionTitle icon={<LayersIcon />} title={label(k('roles'))} count={roles.length} />
@@ -142,6 +138,11 @@ export function RepScopesPage() {
             </tbody>
           </table>
         </section>
+        {/* audit M11: the sentence that explains the page under it, the roles start higher */}
+        <p className="mo-ws-note">
+          {label(k('help'))}
+          <InfoHint label={label(k('infoLabel'))}>{label(k('info'))}</InfoHint>
+        </p>
       </>
     );
   };

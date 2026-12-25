@@ -140,7 +140,7 @@ function ActivityScreen({ def }: { def: ActivityViewDef }) {
 
   return (
     <div className="o-view o-activity-view">
-      <ViewControlPanel search={def.search} prefsKey={def.prefsKey} showNew={false} />
+      <ViewControlPanel search={def.search} prefsKey={def.prefsKey} showNew={!showStubs()} />
       <div className="o-content o-activity-content">
         {table}
         {cutAt !== null && <p className="o-not-applied o-activity__note">{t('activityView.truncated', { count: cutAt })}</p>}

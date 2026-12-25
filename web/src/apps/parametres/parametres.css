@@ -852,6 +852,7 @@ html[data-customer] :is(.o-list-view:has(.mo-settings-list-banner), [data-form^=
   font: var(--mo-weight-wordmark) var(--o-title-font)/1.2 var(--mo-font-display);
   overflow-wrap: anywhere;
 }
+html[data-customer] [data-form^="parametres."] .o-sheet__title.o-sheet__title { font-size: var(--mo-text-2xl); } /* audit M8: a record's title, as in every app */
 html[data-customer] :is(.o-list-view:has(.mo-settings-list-banner), [data-form^="parametres."]) > .o-cp { padding: var(--mo-s-4) var(--mo-s-5); border: 0; background: transparent; }
 html[data-customer] [data-form^="parametres."] .o-sheet { border: none; box-shadow: var(--settings-card); border-radius: var(--o-sheet-radius); }
 html[data-customer] .o-list-view:has(.mo-settings-list-banner) .o-list__scroll { padding-inline: var(--mo-s-5); }

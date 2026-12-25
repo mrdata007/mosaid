@@ -300,6 +300,7 @@
   --o-cal-head-pad-block: 8px; /* day_header p 8px 0 0, 29 high */
   --o-cal-row-min: 57px; /* six weeks fill the height (frame 575: 57.5 each; 631: 75) */
   --o-cal-chip-h: 18px; /* provisional (verdict F1, read from the JPEG): one event chip line */
+  --o-cal-chip-h-two: 34px; /* a customer's event chip: two 16 px lines (UI audit M17); read by script, so a plain length */
   --o-cal-chip-gap: 1px; /* provisional (verdict F1): space between chips */
   --o-cal-week-w: 26px;
   --o-cal-week-h: 23px;

@@ -162,3 +162,9 @@
     min-block-size: var(--design-hit, calc(var(--mo-s-9) + var(--mo-s-2)));
   }
 }
+
+/* Audit M7/M8: on a computer the page title starts on the one line of every screen, in the one title font, whatever the width under it */
+@media (width >= 48em) {
+  html[data-customer] .mo-profile.mo-profile { padding-inline-start: var(--mo-s-7); }
+  html[data-customer] .mo-profile .mo-profile__title { font: var(--design-heading-weight) var(--mo-touch-num-md)/1.2 var(--mo-font-display); }
+}

@@ -39,8 +39,10 @@ html[data-customer] .o-employees {
     overflow-wrap: anywhere;
   }
   .o-kanban__muted { color: var(--mo-muted); white-space: normal; overflow-wrap: anywhere; }
-  :is(.o-kanban__title, .o-kanban__muted) {
+  .o-kanban__muted {
     overflow: visible;
+  }
+  :is(.o-kanban__title, .o-kanban__muted) {
     unicode-bidi: plaintext;
     text-align: match-parent;
   }

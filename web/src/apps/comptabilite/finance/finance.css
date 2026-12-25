@@ -315,3 +315,8 @@
   align-items: center;
   min-block-size: 40px;
 }
+
+/* Audit M7/M8: on a computer the page title starts on the one line of every screen, whatever the width under it */
+@media (width >= 48em) {
+  html[data-customer] .mo-fin-page.mo-fin-page { margin-inline: 0 auto; }
+}

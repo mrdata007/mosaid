@@ -495,3 +495,30 @@
 .o-cal__row-status {
   flex: none;
 }
+
+/* Audit M17: an event shows its name and number on two lines (one line told two events of a customer apart by nothing) */
+html[data-customer] .o-cal__grid {
+  --o-cal-chip-h: var(--o-cal-chip-h-two);
+}
+
+/* a week keeps room for two such events and "+n": the month scrolls rather than showing none */
+html[data-customer] .o-cal__grid[data-scale="month"] {
+  grid-template-rows: auto;
+  grid-auto-rows: minmax(calc(var(--o-cal-today) + var(--o-cal-day-gap) + 3 * (var(--o-cal-chip-h) + var(--o-cal-chip-gap)) + var(--mo-s-3)), 1fr);
+  overflow-y: auto;
+}
+
+html[data-customer] .o-cal__event {
+  padding-block: var(--o-hairline);
+  line-height: var(--mo-s-5);
+}
+
+.o-cal__label {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  white-space: normal;
+  overflow-wrap: break-word;
+  unicode-bidi: plaintext;
+}

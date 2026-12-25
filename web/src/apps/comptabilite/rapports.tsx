@@ -28,6 +28,8 @@ import { useOpenable } from '../links';
 import type { LabelKey } from '../registry';
 import { formatDateValue } from '../../views/list/widgets';
 import { todayIso } from './money';
+import { useMediaQuery } from '../../styles/useMediaQuery';
+import { showStubs } from '../../views/replica';
 import '../../views/form/form.css';
 import '../../views/form/formbar.css';
 import '../../views/list/list.css';
@@ -407,22 +409,28 @@ function Aging({ side }: { side: AgingSide }) {
   else if (q.data.length === 0) body = <Empty help={label(k(side === 'customers' ? 'aging.emptyCustomers' : 'aging.emptySuppliers'))} />;
   else if (visible.length === 0) body = <Empty help={label(k('aging.noMatch'))} />;
   else body = <AgingTable side={side} rows={visible} sort={sort} onToggleSort={toggleSort} />;
+  // audit M11: on a computer the date and the files stand on the title's line, so the table starts near the top
+  const wide = useMediaQuery('(width >= 64em)') && !showStubs();
+  const dateBar = <AsOfBar side={side} asOf={asOf} onChange={setAsOf} />;
   return (
     <div className="o-pf-view" data-bureau="journal">
-      <ControlPanel start={<Breadcrumbs crumbs={a.crumbs} />} />
+      <ControlPanel start={<Breadcrumbs crumbs={a.crumbs} />} end={wide ? <div className="o-rp-head">{dateBar}</div> : undefined} />
       <div className="o-content o-pf-content">
-        <p className="o-pf-legal" role="note">
-          {label(k('aging.note'))}
-        </p>
-        <AsOfBar side={side} asOf={asOf} onChange={setAsOf} />
-        {!q.isPlaceholderData && q.data && <p className="o-pf-note">{label(k('asOf'))} <bdi dir="ltr">{formatDateValue(asOf ?? todayIso())}</bdi></p>}
-        {q.data && q.data.length > 0 && (
-          <AgingControls side={side} query={query} onQuery={setQuery} filter={filter} onFilter={setFilter} sort={sort} onSort={setSort} />
-        )}
+        {/* the search and the sort on one line, the note under the table */}
+        <div className="o-rp-toolbar">
+          {!wide && dateBar}
+          {!q.isPlaceholderData && q.data && <p className="o-pf-note o-rp-asof">{label(k('asOf'))} <bdi dir="ltr">{formatDateValue(asOf ?? todayIso())}</bdi></p>}
+          {q.data && q.data.length > 0 && (
+            <AgingControls side={side} query={query} onQuery={setQuery} filter={filter} onFilter={setFilter} sort={sort} onSort={setSort} />
+          )}
+        </div>
         <Refreshing on={q.isFetching && !q.isPending} />
         <div className="o-rp-body" aria-busy={q.isFetching || undefined}>
           {body}
         </div>
+        <p className="o-pf-legal" role="note">
+          {label(k('aging.note'))}
+        </p>
       </div>
     </div>
   );
@@ -616,13 +624,6 @@ export function RapportTaxes() {
     <div className="o-pf-view">
       <ControlPanel start={<Breadcrumbs crumbs={a.crumbs} />} />
       <div className="o-content o-pf-content">
-        <p className="o-pf-legal" role="note">
-          {label(k('vat.note'))}
-          <InfoHint label={label(k('vat.linesTitle'))}>{label(k('vat.noteInfo'))}</InfoHint>
-        </p>
-        {declaration && <Link className="o-btn o-btn--secondary" to={declaration + '?asOf=' + period.year + '-' + String(period.month).padStart(2, '0') + '-01'}>
-          {label('compta:menu.declaration-tva')}
-        </Link>}
         {ttc && (
           <p className="o-pf-legal o-rp-ttc-note" role="note">
             {label(k('vat.ttcNote'))}
@@ -662,12 +663,19 @@ export function RapportTaxes() {
           </div>
           <div className="o-formbar__actions">
             <ReportButtons report="tax_report" params={period} />
+            {declaration && <Link className="o-btn o-btn--secondary" to={declaration + '?asOf=' + period.year + '-' + String(period.month).padStart(2, '0') + '-01'}>
+              {label('compta:menu.declaration-tva')}
+            </Link>}
           </div>
         </div>
-        <Refreshing on={q.isFetching && !q.isPending} /><h2>{label(k(`vat.months.${period.month}`))} {period.year}</h2>
+        <Refreshing on={q.isFetching && !q.isPending} /><h2 className="o-rp-asof">{label(k(`vat.months.${period.month}`))} {period.year}</h2>
         <div className="o-rp-body" aria-busy={q.isFetching || undefined}>
           {body}
         </div>
+        <p className="o-pf-legal" role="note">
+          {label(k('vat.note'))}
+          <InfoHint label={label(k('vat.linesTitle'))}>{label(k('vat.noteInfo'))}</InfoHint>
+        </p>
         <AccountantCard key={`${period.year}-${period.month}`} {...period} />
       </div>
     </div>

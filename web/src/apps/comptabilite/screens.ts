@@ -5,17 +5,16 @@ import '../../i18n/ns/compta';
 import '../../i18n/ns/inventaire';
 import '../../i18n/ns/ventes';
 import '../../i18n/ns/views';
-import { CustomerBalance } from './CustomerBalance';
 import { lazy } from 'react';
 import { reports } from './ledger/model';
 import type { AppScreens } from '../registry';
-import { CLIENT_FORM } from '../ventes/clients.form';
-import { CLIENTS_KANBAN, CLIENTS_LIST } from '../ventes/clients.list';
+import { CLIENTS_LIST } from '../ventes/clients.list';
+import { CUSTOMER_FORM, CUSTOMER_KANBAN, SUPPLIER_FORM, SUPPLIER_KANBAN } from '../contacts/partners';
 import { FACTURE_FORM } from '../ventes/factures.form';
 import { AVOIRS_LIST, FACTURES_LIST, PAIEMENT_FORM, PAIEMENT_FOURNISSEUR_FORM, PAIEMENTS_FOURNISSEURS_LIST, PAIEMENTS_LIST } from './clients';
 import { PARAMETRES, TAXES_LIST } from './configuration';
 import { ComptaDashboard } from './dashboard';
-import { BILL_FORM, FACTURES_FOURNISSEURS_LIST, FOURNISSEURS_KANBAN, FOURNISSEURS_LIST, REFUND_FORM, REMBOURSEMENTS_LIST, supplierFormDef } from './fournisseurs';
+import { BILL_FORM, FACTURES_FOURNISSEURS_LIST, FOURNISSEURS_LIST, REFUND_FORM, REMBOURSEMENTS_LIST } from './fournisseurs';
 import './money.css';
 import { FacturesHorsDelai } from './hors-delai';
 import { PaiementsProposes } from './paiements-proposes';
@@ -42,8 +41,6 @@ import { ClosePeriod } from './ledger/ClosePeriod';
 const LedgerReports = lazy(() => import('./ledger/reports').then((m) => ({ default: m.LedgerReports })));
 const VatReturn = lazy(() => import('./ledger/VatReturn').then((m) => ({ default: m.VatReturn })));
 
-const CLIENTS_WITH_DETAILS: typeof CLIENTS_KANBAN = { ...CLIENTS_KANBAN, cardAction: CustomerBalance };
-
 export const SCREENS: AppScreens = {
   'cloture-periode': { page: ClosePeriod },
   'declaration-tva': { page: VatReturn },
@@ -61,7 +58,7 @@ export const SCREENS: AppScreens = {
   paiements: { list: PAIEMENTS_LIST, form: PAIEMENT_FORM },
   'paiements-proposes': { page: PaiementsProposes },
   'lettres-banque': { page: LettresBanque },
-  clients: { list: CLIENTS_LIST, kanban: CLIENTS_WITH_DETAILS, form: CLIENT_FORM },
+  clients: { list: CLIENTS_LIST, kanban: CUSTOMER_KANBAN, form: CUSTOMER_FORM },
   'paiements-fournisseurs': { list: PAIEMENTS_FOURNISSEURS_LIST, form: PAIEMENT_FOURNISSEUR_FORM },
   'factures-fournisseurs': { list: FACTURES_FOURNISSEURS_LIST, form: BILL_FORM },
   remboursements: { list: REMBOURSEMENTS_LIST, form: REFUND_FORM },
@@ -76,5 +73,5 @@ export const SCREENS: AppScreens = {
   'balance-clients': { page: BalanceClients },
   'balance-fournisseurs': { page: BalanceFournisseurs },
   'rapport-taxes': { page: RapportTaxes },
-  fournisseurs: { list: FOURNISSEURS_LIST, kanban: FOURNISSEURS_KANBAN, form: supplierFormDef(CLIENT_FORM as never) },
+  fournisseurs: { list: FOURNISSEURS_LIST, kanban: SUPPLIER_KANBAN, form: SUPPLIER_FORM },
 };

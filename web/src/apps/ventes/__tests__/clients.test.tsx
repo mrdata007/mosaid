@@ -58,14 +58,15 @@ describe('Clients kanban / list (V-07)', () => {
     expect(calls('customers.list')[0]!.input).toMatchObject({ filters: ['active'], sort: { field: 'name', dir: 'asc' } });
     expect(document.querySelectorAll('.o-facet')).toHaveLength(0);
     const card = screen.getByText(FIRST.name).closest('article')!;
-    expect(within(card).getByText('Marrakech')).toBeInTheDocument();
+    expect(card).toHaveTextContent('Marrakech');
     // G6: the initials of the name, no grey placeholder drawing
-    expect(card.querySelector('.o-kanban__picture svg')).toBeNull();
-    expect(card.querySelector('.o-kanban__initials')?.textContent).toBe(initialsOf(FIRST.name));
+    // H7: the one customer card of every app (Contacts' card)
+    expect(card.querySelector('.o-directory-avatar svg')).toBeNull();
+    expect(card.querySelector('.o-directory-avatar')?.textContent).toBe(initialsOf(FIRST.name));
     expect(document.querySelector('.o-kanban img')).toBeNull();
     // clock from activityState, counters from salesCount / invoiceCount (verdict V4 Brief B)
-    expect(card.querySelector('.o-kanban__activity')).not.toBeNull();
-    expect(within(card).getByLabelText(`Ventes ${FIRST.salesCount}`)).toBeInTheDocument();
+    expect(card.querySelector('.o-activity-clock')).not.toBeNull();
+    expect(within(card).getByRole('link', { name: `Ventes ${FIRST.salesCount}` })).toBeInTheDocument();
     // Nouveau is live: customers.create without a picture
     expect(screen.getByRole('link', { name: 'Nouveau' })).toHaveAttribute('href', '/a/ventes/clients/new');
     await user.click(screen.getByRole('button', { name: 'Afficher les options de recherche' }));

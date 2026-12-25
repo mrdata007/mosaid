@@ -8,6 +8,8 @@ import { ActivityClock } from '../../views/list/ActivityClock';
 import type { RowOf } from '../../views/list/types';
 import { toggleGroupBy } from '../../views/search/model';
 import { StatusTabs } from '../../views/StatusTabs';
+import { SupplierOrders } from '../achats/SupplierOrders';
+import { CustomerBalance } from '../comptabilite/CustomerBalance';
 import { grants } from '../permissions';
 import { INVOICE_PATH, listWith, NEEDS, ORDER_PATH } from '../ventes/links';
 
@@ -91,6 +93,8 @@ export function PartnerCard({ row, initials, onOpen }: {
       {customer ? <SalesLinks row={row} /> : (
         <div className="o-directory-ice">{label('ventes:clientForm.ice')} <bdi>{row.ice || t('directory.noIce')}</bdi></div>
       )}
+      {/* each app's own extra, in the same slot of the card in every app (H7); each asks for its own right */}
+      {customer ? <CustomerBalance rec={row} /> : <SupplierOrders rec={row} />}
     </article>
   );
 }

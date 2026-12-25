@@ -24,6 +24,7 @@ import { ViewControlPanel } from '../../views/ViewControlPanel';
 import type { Status } from '../../mosaid/Shape';
 import { defineKanban } from '../../views/kanban/types';
 import type { LabelKey } from '../registry';
+import { showStubs } from '../../views/replica';
 
 const k = (s: string) => `compta:portefeuille.${s}` as LabelKey;
 export type Instrument = OpOutput<typeof instrumentsList>[number];
@@ -204,7 +205,7 @@ export function PortfolioBoard() {
     );
   return (
     <div className="o-view o-kanban-view">
-      <ViewControlPanel search={PORTFOLIO_SEARCH} prefsKey={PORTEFEUILLE_LIST.key} showNew={false} />
+      <ViewControlPanel search={PORTFOLIO_SEARCH} prefsKey={PORTEFEUILLE_LIST.key} showNew={!showStubs()} />
       <PortfolioBanner />
       <div className="o-content o-kanban-content">{body}</div>
     </div>

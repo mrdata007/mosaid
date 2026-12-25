@@ -11,3 +11,8 @@ html[data-customer][dir="rtl"] h1.mo-page-title { letter-spacing: normal; }
   html[data-customer] h1.mo-page-title { font-size: var(--mo-text-title-mobile); }
 }
 .o-content[data-capture-disabled], .o-content[data-screen-stub] { padding-block-start: var(--mo-s-5); }
+
+/* Audit M7: a screen that is only its title and a sentence keeps the title on the one line of every screen */
+@media (width >= 48em) {
+  html[data-customer] .o-content:is([data-screen-stub], [data-capture-disabled]) { padding-inline: var(--mo-s-7); }
+}

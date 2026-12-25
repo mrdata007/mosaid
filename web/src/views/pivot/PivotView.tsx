@@ -289,7 +289,7 @@ function PivotScreen({ def }: { def: AggregateViewDef }) {
 
   return (
     <div className="o-view o-pivot-view">
-      <ViewControlPanel search={def.search} prefsKey={def.prefsKey} showNew={false} />
+      <ViewControlPanel search={def.search} prefsKey={def.prefsKey} showNew={!showStubs()} />
       <div className="o-content o-analysis-content">
         <div className="o-analysis__toolbar">
           <MeasuresMenu def={def} measures={cur.measures} multi onChange={(measures) => set({ measures })} />

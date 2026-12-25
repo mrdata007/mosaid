@@ -6,11 +6,9 @@ import '../../i18n/ns/compta';
 import '../../i18n/ns/inventaire';
 import '../../i18n/ns/ventes';
 import '../../i18n/ns/views';
-import { SupplierOrders } from './SupplierOrders';
 import type { AppScreens } from '../registry';
-import { supplierFormDef } from '../comptabilite/fournisseurs';
-import { FOURNISSEURS_KANBAN, FOURNISSEURS_LIST } from '../comptabilite/fournisseurs';
-import { CLIENT_FORM } from '../ventes/clients.form';
+import { FOURNISSEURS_LIST } from '../comptabilite/fournisseurs';
+import { SUPPLIER_FORM, SUPPLIER_KANBAN } from '../contacts/partners';
 import { ATTRIBUTS_LIST, CATEGORIES_PRODUITS_LIST, UNITE_FORM, UNITES_LIST } from '../ventes/configuration';
 import { PRODUITS_KANBAN, PRODUITS_LIST, VARIANTES_KANBAN, VARIANTES_LIST } from '../ventes/produits.list';
 import { ANALYSE_GRAPH, ANALYSE_PIVOT } from './analyse';
@@ -36,13 +34,11 @@ import './achats.css';
 
 import './purchase-documents.css';
 
-const FOURNISSEURS_WITH_DETAILS: typeof FOURNISSEURS_KANBAN = { ...FOURNISSEURS_KANBAN, cardAction: SupplierOrders };
-
 export const SCREENS: AppScreens = {
   demandes: { list: DEMANDES_LIST, kanban: DEMANDES_KANBAN, pivot: DEMANDES_PIVOT, graph: DEMANDES_GRAPH, calendar: DEMANDES_CALENDAR, activity: DEMANDES_ACTIVITY, form: PO_FORM },
   bons: { list: BONS_LIST, kanban: BONS_KANBAN, pivot: BONS_PIVOT, graph: BONS_GRAPH, calendar: BONS_CALENDAR, activity: BONS_ACTIVITY, form: PO_FORM },
   receptions: { list: RECEPTIONS_LIST, form: RECEPTION_FORM },
-  fournisseurs: { list: FOURNISSEURS_LIST, kanban: FOURNISSEURS_WITH_DETAILS, form: supplierFormDef(CLIENT_FORM as never) },
+  fournisseurs: { list: FOURNISSEURS_LIST, kanban: SUPPLIER_KANBAN, form: SUPPLIER_FORM },
   produits: { list: PRODUITS_LIST, kanban: PRODUITS_KANBAN, form: ACHATS_PRODUIT_FORM },
   variantes: { list: VARIANTES_LIST, kanban: VARIANTES_KANBAN, form: ACHATS_PRODUIT_FORM },
   analyse: { graph: ANALYSE_GRAPH, pivot: ANALYSE_PIVOT },

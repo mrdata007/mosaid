@@ -368,7 +368,7 @@ function FormScreen({ def, rec, isNew, source, ctx, onHold }: { def: AnyForm; re
     }
   }
   const allowed = (x: FormAction<unknown>) => (!x.stub || showStubs()) && grants(granted, x.needs ?? []);
-  const taskMenu = a.app.recordActionMenu && !showStubs();
+  const taskMenu = (a.app.recordActionMenu || def.actionMenuLabel) && !showStubs();
   const permitted = def.actions(rec, ctx).filter(allowed);
   const actions = taskMenu ? permitted.filter((x) => !x.destructive) : permitted;
   const gear = (def.gear?.(rec) ?? []).filter(allowed);

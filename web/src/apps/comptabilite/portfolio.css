@@ -927,3 +927,89 @@ html[dir='rtl'] .o-pf-filters[open] > summary::before {
   white-space: nowrap;
   overflow-wrap: normal;
 }
+
+/* Audit M11: a report's filters on one compact line on a computer, so the figures start near the top */
+@media (width >= 64em) {
+  .o-pf-content > .o-rp-toolbar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-end;
+    gap: var(--mo-s-3) var(--mo-s-5);
+    margin-block-end: var(--mo-s-4);
+  }
+
+  .o-pf-content .o-rp-toolbar > :is(.o-pf-bar, .o-formbar, .o-rp-controls, .o-pf-note) { margin: 0; }
+  .o-pf-content .o-rp-toolbar > .o-rp-controls { flex: 1 1 calc(8 * var(--mo-s-11)); }
+  .o-pf-content .o-rp-toolbar > .o-pf-bar .o-field { flex: 0 0 auto; }
+}
+
+@media screen and (width >= 64em) {
+  /* the date / month is read in the fields beside it; the line stays for paper and screen readers */
+  .o-pf-content .o-rp-asof {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    margin: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+}
+
+/* Audit M11: the report's filters on the title's line, each label beside its box */
+@media (width >= 64em) {
+  html[data-customer] .o-pf-view .o-rp-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-end;
+    gap: var(--mo-s-2) var(--mo-s-4);
+
+    :is(.o-pf-bar, .o-formbar) {
+      display: flex;
+      align-items: center;
+      gap: var(--mo-s-3);
+      margin: 0;
+      padding: 0;
+      background: none;
+      box-shadow: none;
+    }
+
+    .o-field { flex: none; flex-direction: row; align-items: center; gap: var(--mo-s-3); min-inline-size: 0; }
+    .o-field__label { white-space: nowrap; }
+    [data-size="short"] .o-field__input { inline-size: var(--mo-s-11); }
+    .o-pf-note { margin: 0; }
+  }
+
+  /* the search says itself in its box; the sort's label stands beside it */
+  html[data-customer] .o-pf-content .o-rp-toolbar .o-rp-search .o-field__label {
+    position: absolute;
+    inline-size: 1px;
+    block-size: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
+  html[data-customer] .o-pf-content .o-rp-toolbar .o-rp-sort .o-field { flex-direction: row; align-items: center; gap: var(--mo-s-3); }
+  html[data-customer] .o-pf-content .o-rp-toolbar .o-rp-sort .o-field__label { white-space: nowrap; }
+}
+
+/* Audit M11: no empty band above the filters, a shorter table head */
+@media (width >= 64em) {
+  html[data-customer] .o-pf-view .o-pf-content:has(> .o-rp-toolbar, > .o-pf-legal:last-child) { padding-block-start: 0; }
+  html[data-customer] .o-pf-content .o-rp-toolbar { margin-block-end: var(--mo-s-2); }
+  html[data-customer] .o-pf-view .o-rp-aging thead th { padding-block: var(--mo-s-1); }
+  html[data-customer] .o-pf-view .o-rp-head [data-size="date"] .o-field__value { inline-size: calc(2 * var(--mo-s-11) + var(--mo-s-10)); }
+}
+
+@media (width >= 64em) {
+  html[data-customer] .o-pf-view > .o-cp.o-cp:has(.o-rp-head) { padding-block: var(--mo-s-2) var(--mo-s-1); }
+  html[data-customer] .o-pf-content .o-rp-toolbar { margin-block-end: var(--mo-s-1); }
+  html[data-customer] .o-pf-view .o-rp-aging thead th { padding-block: 0; }
+}
+
+/* Audit M12: at least 12 px between two columns, dates and names too */
+@media (width >= 48em) {
+  html[data-customer] .o-pf-view .o-pf-table.o-pf-table :is(th, td) { padding-inline: calc(var(--mo-s-2) + var(--mo-s-1)); }
+}
