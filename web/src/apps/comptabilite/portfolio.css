@@ -464,7 +464,7 @@
 
   .o-rp-remind {
     inline-size: 100%;
-    min-block-size: 44px;
+    min-block-size: var(--design-hit, 44px);
   }
 }
 
@@ -867,7 +867,7 @@ html[dir='rtl'] .o-pf-filters[open] > summary::before {
   .o-carnets-bar .o-field__input {
     inline-size: 100%;
     max-inline-size: 100%;
-    min-block-size: 44px;
+    min-block-size: var(--design-hit, 44px);
   }
 
   .o-carnets-table tbody .o-carnets-actions {
@@ -880,7 +880,7 @@ html[dir='rtl'] .o-pf-filters[open] > summary::before {
 
   .o-carnets-stubs-btn {
     inline-size: 100%;
-    min-block-size: 44px;
+    min-block-size: var(--design-hit, 44px);
   }
 }
 

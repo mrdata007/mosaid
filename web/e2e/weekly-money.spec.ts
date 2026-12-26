@@ -28,7 +28,7 @@ async function fits(card: Locator) {
     const { width, height } = el.getBoundingClientRect();
     return Math.min(width, height);
   }));
-  expect(Math.min(...dimensions)).toBeGreaterThanOrEqual(44);
+  expect(Math.min(...dimensions)).toBeGreaterThanOrEqual(card.page().viewportSize()!.width < 768 ? 44 : 36);
   const overflow = await card.evaluate(el => Math.max(
     document.documentElement.scrollWidth - innerWidth, el.scrollWidth - el.clientWidth,
     ...Array.from(document.querySelectorAll('.o-finance, .o-finance-page, .o-finance-support'), node => node.scrollWidth - node.clientWidth),

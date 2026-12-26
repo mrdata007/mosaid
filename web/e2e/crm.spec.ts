@@ -198,7 +198,7 @@ for (const lang of ['fr', 'ar']) {
     for (const move of [up, down]) {
       await expect(move).toBeInViewport({ ratio: 1 });
       const size = await move.boundingBox();
-      expect(Math.min(size!.width, size!.height)).toBeGreaterThanOrEqual(isMobile ? 48 : 44);
+      expect(Math.min(size!.width, size!.height)).toBeGreaterThanOrEqual(isMobile ? 48 : 36);
     }
     await up.click();
     await expect(up).toBeDisabled();

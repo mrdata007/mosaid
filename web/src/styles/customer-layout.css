@@ -160,23 +160,23 @@
 
 /* A whole control is reachable with one tap, including compact list and record toolbars. */
 html[data-customer] [data-record-controls] {
-  --o-btn-h: 44px;
+  --o-btn-h: var(--design-hit);
 }
 html[data-customer] [data-record-controls] :is(.o-btn, .o-pager__btn, .o-switcher__btn, .o-searchview__toggle,
   .o-menu__item, .o-list__opt-btn, .o-statusbar__step-btn, .o-notebook__tab, .o-form-dirty__btn) {
-  min-block-size: 44px;
-  min-inline-size: 44px;
+  min-block-size: var(--design-hit);
+  min-inline-size: var(--design-hit);
 }
 html[data-customer] [data-record-controls] .o-list__select {
   display: inline-grid;
   place-items: center;
-  min-inline-size: 44px;
-  min-block-size: 44px;
+  min-inline-size: var(--design-hit);
+  min-block-size: var(--design-hit);
 }
 /* G1: the optional-columns column is as wide as its 44 px button (with the cell's padding), so the button never
    pushes the list 17 px past the page edge (the page scrolled sideways at 894 px) */
 html[data-customer] [data-record-controls] .o-list__col-opt {
-  inline-size: calc(44px + 2 * var(--o-list-cell-pad-inline));
+  inline-size: calc(var(--design-hit) + 2 * var(--o-list-cell-pad-inline));
 }
 /* UI sweep round 2: the lines editor's last column (trash, and the optional-columns button in its header) is as wide as
    that 44 px button, else the 33 px column let the table scroll sideways by 14 px at 1280 px */

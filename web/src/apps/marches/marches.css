@@ -177,7 +177,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-inline-size: 44px;
+  min-inline-size: var(--design-hit, 44px);
   padding: 1px 6px;
   border: 2px solid var(--o-mp-grey-line);
   border-radius: 999px;
@@ -1203,7 +1203,7 @@ html[data-customer] .tender-workboard .o-dragboard {
   margin-inline-start: auto;
 }
 
-.o-mp-row-menu { min-inline-size: 44px; min-block-size: 44px; }
+.o-mp-row-menu { min-inline-size: var(--design-hit, 44px); min-block-size: var(--design-hit, 44px); }
 
 /* UI sweep C: the Paiements table cut « Base des intérêts », « Jours de retard », the invoice number and the status text with « … »;
    its cells now wrap (the table keeps equal columns, nothing is lost). */
@@ -1255,12 +1255,6 @@ html[data-customer] .tender-workboard .o-dragboard {
 
 [data-form^="marches."] .o-field__text {
   overflow-wrap: anywhere;
-}
-
-/* UI sweep C (F013): on a new record the form bar shows Enregistrer as a button; the crumb row (fixed one-line height) let it overlap the parent link above. Same fix as the shared form.css rule for the apps with action labels. */
-.o-form-view:not([data-action-labels]) .o-form-crumbs__row:has(.o-form-dirty > .o-btn) {
-  block-size: auto;
-  flex-wrap: wrap;
 }
 
 /* Bureau design system for Marchés publics (direction C, shared tokens from #612). */

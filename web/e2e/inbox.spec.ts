@@ -45,7 +45,7 @@ test('Inbox categories are touch sized with a visible current choice', async ({ 
   const choices = page.locator(isMobile ? '.o-inbox__choose' : '.o-inbox__filter');
   await expect(choices.first()).toBeVisible();
   for (const choice of await choices.all()) {
-    expect((await choice.boundingBox())!.height).toBeGreaterThanOrEqual(isMobile ? 48 : 44);
+    expect((await choice.boundingBox())!.height).toBeGreaterThanOrEqual(isMobile ? 48 : 36);
   }
   if (!isMobile) {
     const current = page.locator('.o-inbox__filter[aria-current]');

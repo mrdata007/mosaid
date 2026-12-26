@@ -218,6 +218,10 @@ html[data-customer]:lang(ar) {
   --o-title-line: var(--mo-leading);
   line-height: 1.6;
 }
+/* With a mouse on a computer, controls are 36 px; a finger keeps 44 (the top bar's buttons have their own height). */
+@media (pointer: fine) and (width >= 64em) {
+  html[data-customer] { --design-hit: 36px; --mo-dd-h: 36px; }
+}
 @media (pointer: coarse), (width < 48em) {
   html[data-customer] {
     --design-target: max(var(--mo-s-10), var(--mo-tap-min));
@@ -296,6 +300,9 @@ html[data-customer]:lang(ar) {
   block-size: 18px;
   flex: none;
 }
+/* the user menu opens below: its arrow points down, as the section menus' do */
+.design-user-name + svg { rotate: 90deg; }
+[dir='rtl'] .design-user-name + svg { rotate: -90deg; }
 .design-destinations,
 .design-rail-foot {
   flex-direction: column;
@@ -1447,152 +1454,79 @@ html[data-customer][dir='rtl'] {
   }
 }
 
-/* ---- Raised buttons: one place, shared by every .o-btn and the round header controls. ---- */
+/* ---- Buttons are flat: one place, shared by every .o-btn and the round header controls. ---- */
 html[data-customer] {
-  --btn-lift: 0 1px 0 rgb(255 255 255 / 0.3) inset;
-  --btn-top: #5b4bff;
-  --btn-bottom: #3b2bf5;
-  --btn-top-hover: #6a5cff;
-  --btn-bottom-hover: #4636ff;
-  --btn-glow: rgb(59 43 245 / 0.55);
-  --btn2-top: #fff;
-  --btn2-bottom: #f0eff6;
-  --btn2-shadow: rgb(24 20 70 / 0.16);
-  --btn-danger-top: #d92d45;
-  --btn-danger-bottom: #b3152d;
-  --btn-danger-glow: rgb(179 21 45 / 0.5);
+  --btn-danger: #c81e3a;
+  --btn-danger-hover: #a8152f;
   --btn-ease: 90ms ease-out;
 }
 html[data-customer][data-theme='dark'] {
-  --btn-lift: 0 1px 0 rgb(255 255 255 / 0.16) inset;
-  --btn-top: #4a3bec;
-  --btn-bottom: #2c1fb8;
-  --btn-top-hover: #5848ff;
-  --btn-bottom-hover: #3526d2;
-  --btn-glow: rgb(0 0 0 / 0.55);
-  --btn2-top: #34334b;
-  --btn2-bottom: #272639;
-  --btn2-shadow: rgb(0 0 0 / 0.5);
-  --btn-danger-top: #c4283f;
-  --btn-danger-bottom: #8f1024;
-  --btn-danger-glow: rgb(0 0 0 / 0.5);
+  --btn-danger: #c4283f;
+  --btn-danger-hover: #9f1a2f;
 }
 
 html[data-customer] .o-btn--primary,
 html[data-customer] .o-btn--danger {
-  --depth: var(--btn-lift), 0 6px 14px -5px var(--btn-glow), 0 1px 2px rgb(20 10 80 / 0.25);
   color: #fff;
   border-color: transparent;
-  background: linear-gradient(180deg, var(--btn-top), var(--btn-bottom));
-  box-shadow: var(--depth);
+  background: var(--mo-indigo);
 }
 html[data-customer] .o-btn--danger {
-  --btn-top: var(--btn-danger-top);
-  --btn-bottom: var(--btn-danger-bottom);
-  --btn-top-hover: #e23b53;
-  --btn-bottom-hover: #c01a34;
-  --btn-glow: var(--btn-danger-glow);
+  background: var(--btn-danger);
 }
 html[data-customer] .o-btn--secondary,
 html[data-customer] .o-btn--outline,
 html[data-customer] .o-btn--light-primary,
 html[data-customer] .design-search,
 html[data-customer] .design-header .o-navbar__item {
-  --depth: 0 1px 0 rgb(255 255 255 / 0.7) inset, 0 2px 4px -1px var(--btn2-shadow);
   border: 1px solid var(--design-rule);
-  background: linear-gradient(180deg, var(--btn2-top), var(--btn2-bottom));
+  background: var(--design-sheet);
   color: var(--design-ink);
-  box-shadow: var(--depth);
-}
-html[data-customer][data-theme='dark'] :is(.o-btn--secondary, .o-btn--outline, .o-btn--light-primary, .design-search, .design-header .o-navbar__item) {
-  --depth: 0 1px 0 rgb(255 255 255 / 0.08) inset, 0 2px 4px -1px var(--btn2-shadow);
 }
 html[data-customer] .o-btn--outline {
   border-color: var(--design-accent);
   color: var(--design-selected-ink);
 }
-html[data-customer] .o-btn:is(.o-btn--primary, .o-btn--secondary, .o-btn--danger, .o-btn--outline, .o-btn--light-primary),
-html[data-customer] .design-search,
-html[data-customer] .design-header .o-navbar__item {
-  transition:
-    transform var(--btn-ease),
-    box-shadow var(--btn-ease),
-    background-color var(--btn-ease);
+html[data-customer] :is(.o-btn, .design-search, .design-header .o-navbar__item, .design-ranges button) {
+  transition: box-shadow var(--btn-ease), background-color var(--btn-ease);
 }
-/* hover: a little brighter, a little more lift. A mouse only: a phone keeps :hover on the tapped button, which
-   would stay lifted after the tap (the pressed state below is for every pointer). */
 @media (hover: hover) and (pointer: fine) {
   html[data-customer] :is(.o-btn--primary, .o-btn--danger):hover:not(:disabled, [aria-disabled='true']) {
-    background: linear-gradient(180deg, var(--btn-top-hover), var(--btn-bottom-hover));
-    border-color: transparent;
-    --depth: var(--btn-lift), 0 9px 18px -5px var(--btn-glow), 0 1px 2px rgb(20 10 80 / 0.25);
-    box-shadow: var(--depth);
-    transform: translateY(-1px);
+    background: var(--mo-indigo-hover);
+  }
+  html[data-customer] .o-btn--danger:hover:not(:disabled, [aria-disabled='true']) {
+    background: var(--btn-danger-hover);
   }
   html[data-customer] :is(.o-btn--secondary, .o-btn--outline, .o-btn--light-primary, .design-search, .design-header .o-navbar__item):hover:not(:disabled, [aria-disabled='true']) {
-    background: linear-gradient(180deg, var(--btn2-top), var(--design-selected));
+    background: var(--design-inset);
     border-color: var(--design-edge);
-    --depth: 0 1px 0 rgb(255 255 255 / 0.7) inset, 0 4px 8px -2px var(--btn2-shadow);
-    box-shadow: var(--depth);
-    transform: translateY(-1px);
   }
-}
-/* pressed: the shadow shrinks, the button sits 1px lower */
-html[data-customer] :is(.o-btn, .design-search, .design-header .o-navbar__item, .design-ranges button):active:not(:disabled, [aria-disabled='true']) {
-  transform: translateY(1px);
-  --depth: 0 1px 2px rgb(20 10 80 / 0.3), 0 2px 3px rgb(0 0 0 / 0.18) inset;
-  box-shadow: var(--depth);
-}
-/* disabled: flat, no shadow */
-html[data-customer] .o-btn:disabled,
-html[data-customer] .o-btn[aria-disabled='true']:not(.o-btn--link) {
-  box-shadow: none;
-  transform: none;
-}
-html[data-customer] :is(.o-btn--primary, .o-btn--danger):disabled {
-  background: var(--btn-bottom);
-}
-html[data-customer] :is(.o-btn--secondary, .o-btn--outline):disabled {
-  background: var(--btn2-bottom);
 }
 /* text links stay flat */
 html[data-customer] .o-btn--link {
   background: none;
-  box-shadow: none;
   border-color: transparent;
 }
-/* keep the visible keyboard ring on top of the depth */
+/* keep the visible keyboard ring */
 html[data-customer] :is(.o-btn, .design-search, .design-header .o-navbar__item, .design-ranges button):focus-visible {
-  box-shadow: var(--o-focus), var(--depth, none);
+  box-shadow: var(--o-focus);
 }
 
-/* Segmented controls: the active one is raised indigo, the others stay soft. */
-html[data-customer] .design-ranges button[aria-pressed='true'] {
-  background: linear-gradient(180deg, var(--btn-top), var(--btn-bottom));
-  color: #fff;
-  --depth: var(--btn-lift), 0 4px 9px -3px var(--btn-glow);
-  box-shadow: var(--depth);
-}
+/* Segmented controls: the active one is indigo, the others stay soft. */
 html[data-customer] .design-ranges {
-  background: linear-gradient(180deg, var(--design-inset), var(--design-rule));
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.12) inset;
-}
-html[data-customer] .design-ranges button:not([aria-pressed='true']) {
-  color: var(--design-ink);
+  background: var(--design-inset);
 }
 html[data-customer] .design-ranges button {
-  transition:
-    transform var(--btn-ease),
-    box-shadow var(--btn-ease),
-    background-color var(--btn-ease);
+  color: var(--design-ink);
+}
+html[data-customer] .design-ranges button[aria-pressed='true'] {
+  background: var(--mo-indigo);
+  color: #fff;
 }
 
 @media (prefers-reduced-motion: reduce) {
   html[data-customer] :is(.o-btn, .design-search, .design-header .o-navbar__item, .design-ranges button) {
-    transition: background-color var(--btn-ease), box-shadow var(--btn-ease);
-  }
-  html[data-customer] :is(.o-btn, .design-search, .design-header .o-navbar__item, .design-ranges button):is(:hover, :active) {
-    transform: none;
+    transition: none;
   }
 }
 

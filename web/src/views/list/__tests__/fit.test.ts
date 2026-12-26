@@ -1,7 +1,7 @@
 // G1 (UI review 2026-11-30): the column priority and the fit of a list to the room it has (views/list/fit.ts).
 import { describe, expect, it } from 'vitest';
 import type { LabelKey } from '../../../apps/registry';
-import { columnNeeds, columnPriority, fitColumns, isFigure, keepsWhole, textWidth, type FitColumn } from '../fit';
+import { columnNeeds, columnPriority, fitColumns, isFigure, isReference, keepsWhole, textWidth, type FitColumn } from '../fit';
 import type { ColumnDef, Widget } from '../types';
 
 type Row = Record<string, never>;
@@ -269,5 +269,8 @@ describe('a date, a number or an amount never breaks inside', () => {
   it('tells a figure from words, whatever the column is called', () => {
     for (const figure of ['23/01/2027', '1 740,00 DH', '-12,5 %', '12:30', '32']) expect(isFigure(figure)).toBe(true);
     for (const words of ['FA-2026-0001', 'il y a 4 jours', '3 pièces', '']) expect(isFigure(words)).toBe(false);
+    // a reference is one piece too: a bold one must not break at its hyphens
+    for (const ref of ['FA-2026-0001', 'BCF-2026-0002', 'TEST-FACT-2']) expect(isReference(ref)).toBe(true);
+    for (const words of ['Sous-traitance', 'DV 2026', 'il y a 4 jours', '']) expect(isReference(words)).toBe(false);
   });
 });

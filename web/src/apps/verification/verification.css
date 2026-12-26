@@ -3,7 +3,7 @@
    worker's photos. Sizes are local properties (no reference to measure: our own baselines, gate 3). */
 .o-verif {
   --o-verif-gap: var(--mo-s-3);
-  --verif-hit: max(var(--mo-tap-min), calc(var(--mo-s-9) + var(--mo-s-2)));
+  --verif-hit: max(var(--mo-tap-min), var(--design-hit));
   --o-verif-photo: calc(3 * var(--mo-s-11));
 
   display: flex;

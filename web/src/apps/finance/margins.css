@@ -19,7 +19,7 @@
   }
   form input { flex: 1 1 15em; min-inline-size: 0; }
   button, input, summary {
-    min-block-size: 44px;
+    min-block-size: var(--design-hit, 44px);
     max-inline-size: 100%;
     white-space: normal;
   }

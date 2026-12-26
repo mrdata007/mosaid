@@ -310,15 +310,15 @@
   color: var(--o-color-muted);
 }
 
-[data-form="crm.opportunity.form"] .o-cp {
-  grid-template-columns: minmax(0, 1fr) auto auto;
-}
 [data-form="crm.opportunity.form"] .o-form-crumbs__row {
   block-size: auto;
-  flex-wrap: wrap;
   max-inline-size: 100%;
 }
-[data-form="crm.opportunity.form"] .o-form-crumbs__current { white-space: normal; overflow-wrap: anywhere; }
+@media (width < 64em) {
+  [data-form="crm.opportunity.form"] .o-cp { grid-template-columns: minmax(0, 1fr) auto auto; }
+  [data-form="crm.opportunity.form"] .o-form-crumbs__row { flex-wrap: wrap; }
+  [data-form="crm.opportunity.form"] .o-form-crumbs__current { white-space: normal; overflow-wrap: anywhere; }
+}
 [data-form="crm.opportunity.form"] .o-form-dirty:not([data-visible]) { display: none; }
 [data-form="crm.opportunity.form"] .o-form-dirty { flex-wrap: wrap; gap: 4px; }
 [data-form="crm.opportunity.form"] .o-form-dirty__btn {
@@ -327,7 +327,7 @@
   justify-content: center;
   gap: 4px;
   inline-size: auto;
-  min-block-size: 44px;
+  min-block-size: var(--design-hit, 44px);
   padding-inline: 6px;
 }
 [data-form="crm.opportunity.form"] .o-form-dirty__btn:first-child {

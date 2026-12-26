@@ -677,9 +677,12 @@ html[data-customer] .o-list [data-tabular] {
   font-variant-numeric: tabular-nums;
 }
 html[data-customer] .o-list:not([data-phone-cards]) :is(th, td)[data-tabular] {
-  text-align: end;
-  .o-list__sort { justify-content: end; text-align: end; }
+  text-align: start;
+  .o-list__sort { justify-content: start; text-align: start; }
 }
+/* the sort button is a whole target (at least 36 / 44 px): a short label still sits on its values' edge */
+html[data-customer] .o-list:not([data-phone-cards]) thead th .o-list__sort { justify-content: start; }
+html[data-customer] .o-list:not([data-phone-cards]) thead th[data-num] .o-list__sort { justify-content: end; }
 
 .o-list [data-strong],
 .o-list [data-emphasis] > * {
@@ -881,6 +884,10 @@ html[data-customer] .o-list:not([data-phone-cards]) :is(th, td)[data-tabular] {
   flex: none;
   inline-size: var(--mo-s-7);
   block-size: var(--mo-s-7);
+  border-radius: 50%;
+  background: var(--bureau-tint, var(--o-color-badge-neutral));
+  color: var(--bureau-link, var(--o-color-badge-neutral-text));
+  font-size: var(--mo-text-xs);
 }
 
 /* Audit L5: a record the cell names (e.g. a delivery note's order and invoice), a link when it may be opened */

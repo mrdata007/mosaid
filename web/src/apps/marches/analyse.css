@@ -93,7 +93,7 @@
 }
 
 .o-mp-analyse__few > summary {
-  min-block-size: 44px;
+  min-block-size: var(--design-hit, 44px);
   align-content: center;
   color: var(--o-color-muted);
   cursor: pointer;

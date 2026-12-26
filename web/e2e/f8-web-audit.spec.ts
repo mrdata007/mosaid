@@ -229,10 +229,10 @@ test.describe('F8 Web Front-End Audit', () => {
           expect(b.height).toBeGreaterThanOrEqual(44);
         }
       } else {
-        // Bureau uses a full desktop touch target on both axes, in both languages.
+        // With a mouse Bureau controls are 36 px on both axes, in both languages.
         for (const b of pagerBoxes) {
-          expect(b.width).toBe(44);
-          expect(b.height).toBe(44);
+          expect(b.width).toBe(36);
+          expect(b.height).toBe(36);
         }
       }
 

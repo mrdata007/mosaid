@@ -16,7 +16,7 @@
   .o-po-kpis .o-po-kpis__more {
     display: inline-flex;
     align-items: center;
-    min-block-size: 44px;
+    min-block-size: var(--design-hit, 44px);
     padding-inline: 4px;
     border: 0;
     background: none;

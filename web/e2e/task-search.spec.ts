@@ -26,7 +26,7 @@ for (const lang of ['fr', 'ar'] as const) {
     // The first and last choices fit together without scrolling the filter panel.
     await expect(choices.first()).toBeInViewport({ ratio: 1 });
     await expect(closed).toBeInViewport({ ratio: 1 });
-    expect(await choices.evaluateAll(items => items.every(item => item.getBoundingClientRect().height >= 44))).toBe(true);
+    expect(await choices.evaluateAll(items => items.every(item => item.getBoundingClientRect().height >= 36))).toBe(true);
     await closed.click();
     await expect(closed).toHaveAttribute('aria-pressed', 'true');
 
@@ -39,7 +39,7 @@ for (const lang of ['fr', 'ar'] as const) {
     const table = page.locator('.o-list__scroll .o-list').first();
     await expect(table.locator('tr.o-list__row').first()).toBeVisible();
     await expect(strip.locator('[data-tab="closed"]')).toBeInViewport({ ratio: 1 });
-    expect(await strip.evaluate(el => el.clientHeight)).toBeGreaterThanOrEqual(44);
+    expect(await strip.evaluate(el => el.clientHeight)).toBeGreaterThanOrEqual(page.viewportSize()!.width < 768 ? 44 : 36);
     await expect(launcher).toBeInViewport({ ratio: 1 });
 
     await page.goto(`/a/contacts/contacts?lang=${lang}`);

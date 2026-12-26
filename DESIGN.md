@@ -7,7 +7,7 @@ Deeper references (do not duplicate them here): `design/DESIGN-SYSTEM.md` (v0.3,
 ## 0. The five rules (if you read nothing else)
 
 1. **Picture first, text second.** An icon or big number, then a short label. One question per screen on a phone.
-2. **Phone first.** Design at 390 px, then check 1440 px. Tap targets 44 px or more.
+2. **Phone first.** Design at 390 px, then check 1440 px. Tap targets 44 px or more with a finger; a mouse gets 36 px controls.
 3. **Colour never works alone.** Every status has a colour AND a shape. Green / orange / red mean status only.
 4. **Money follows rights.** No right = no figure (hide it, do not grey it). TTC is the amount to pay.
 5. **Both languages, always.** Every string in `fr` AND `ar`. Logical CSS only (no `left` / `right`). Western digits only.
@@ -130,7 +130,7 @@ All customer screens (`html[data-customer]`) use these `--design-*` tokens; dark
 | status ink / bg (ok, warn, danger, draft) | as 3.2 | ok #9de7ba / #17382d; warn #ffb08a / #3a1a0d (fill #ff8a5b); danger #ffb4c0 / #482432; draft #a49dfb / #1b1846 (fill #2e2873) |
 
 - Theme switch: `web/src/styles/appearance.ts` (saved choice `ui.theme`, else the system `prefers-color-scheme`); sets `html[data-theme]`. The light / dark choice is one item of the user menu at every width (`shell/Navbar.tsx` `ThemeMenuItem`), never a control of the top bar.
-- Primary buttons are a vertical gradient: light `--btn-top` to `--btn-bottom` (`customer.css:1286-1296`), dark `#4a3bec` to `#2c1fb8` (`:1300-1311`). Danger uses `--btn-danger-*`. Secondary, outline and light-primary use `--btn2-*`.
+- Every button is flat: no gradient, no shadow. Primary is solid `--mo-indigo` (`--mo-indigo-hover` on hover); secondary and light-primary are the sheet surface with a `--design-rule` border; danger is solid `--btn-danger`; link buttons are text only. The focus ring is `--o-focus` (`customer.css`, "Buttons are flat").
 - `brand-map.css` still holds legacy measured colours (teal link `#017e84`, `#dc3545` danger). They only show on screens outside the customer skin. Do not copy them into new work.
 
 ### 3.4 Type scale (`tokens.css:79-94`)
@@ -162,7 +162,7 @@ All customer screens (`html[data-customer]`) use these `--design-*` tokens; dark
 | Focus ring | `--mo-focus` (2 px gap + 2 px indigo), `--mo-focus-on-dark` (indigo-300), `--mo-focus-touch` (3 + 4 px) | 117-119 |
 | Motion | `--mo-ease` cubic-bezier(.2,.7,.2,1), `--mo-fast` 120 ms, `--mo-slow` 240 ms | 122-124 |
 
-- Offices sit on 1 px borders, not shadows. Shadows are only for things that float. The customer skin sets dropdown, dialog and tile shadows to `none` (`customer.css:105-107`) and uses borders and the gradient depth on buttons instead.
+- Offices sit on 1 px borders, not shadows. Shadows are only for things that float. The customer skin sets dropdown, dialog and tile shadows to `none` (`customer.css:105-107`) and uses borders instead. Buttons have no depth.
 - Motion answers an action (press, open, enter). Screen enter is a 240 ms fade, panels a 120 ms 4 px slide (`customer-motion.css:68-86`).
 
 ### 3.6 Density (`tokens.css:126-160`)
@@ -177,6 +177,8 @@ All customer screens (`html[data-customer]`) use these `--design-*` tokens; dark
 | `--mo-gutter` | 16 | 16 | 20 |
 
 Phone density applies automatically on `(pointer: coarse), (max-width: 640px)`.
+
+In the customer skin, control heights follow `--design-hit`: **44 px with a finger, 36 px with a mouse** on a computer (`(pointer: fine) and (width >= 64em)`, `customer.css`). Size a control with `var(--design-hit, 44px)`, never a fixed 44 px.
 
 ---
 
@@ -209,6 +211,7 @@ Between 640 and 768 px the density is "desktop" but the layout is "phone". Test 
 
 ### 4.3 Desktop rules
 
+- **Controls are 36 px with a mouse**, 44 px with a finger (see 3.6). A record's bar is one line at 1280.
 - Sheet max width 1140 px (`--mo-sheet-max`), chatter 400 px (`--mo-chatter-w`).
 - Customer shell: floating rail on the start side (`--design-rail` 192 to 240 px, 72 px folded), `--design-gap` clamp(16px, 1.7vw, 24px) around everything, cards radius 18 (`customer.css:21-26`, `customer-layout.css`).
 - **Top of a desktop screen** (>= 64em): 12 px inset, the trial bar on one line, a 56 px top bar (app and company names, search, Mosaid IA, activities, notices, user) and the path line under it (45 px). Keep it that short: a list's first row has to start high. Controls in the top bar are quiet (bordered, surface fill); the solid indigo button belongs to the page.
@@ -237,12 +240,12 @@ Class prefixes: `o-*` shared components (views, shell), `mo-*` Mosaid-only (auth
 
 | Component | Use it when | Source | States and rules |
 |---|---|---|---|
-| **Button** `.o-btn` | any action | `views/states/states.css:107`; skin `customer.css:1280-1390` | `--primary` (one per screen area, indigo gradient), `--secondary`, `--outline`, `--light-primary`, `--danger`. Height 44 on phone (`--o-btn-h`). Disabled = pale, and the reason is written next to it, not only implied (QA #413: « Faire le devis » blocked says why). Busy = stays same width |
+| **Button** `.o-btn` | any action | `views/states/states.css:107`; skin `customer.css:1280-1390` | `--primary` (one per screen area, solid indigo, flat), `--secondary`, `--outline`, `--light-primary`, `--danger`. Height 44 with a finger, 36 with a mouse (`--o-btn-h`). Disabled = pale, and the reason is written next to it, not only implied (QA #413: « Faire le devis » blocked says why). Busy = stays same width |
 | **Field** `.o-field__input` | typed value | `views/form/form.css:240-270` | rest = bottom hairline, hover darker, focus = full indigo border + ring, `aria-invalid="true"` = red border + message that says how to fix, read-only = no line. Always a visible label. Never rewrite what is typed (see 6.3) |
 | **Many2One / date / file** | pick a record, a date, a file | `views/form/Many2One.tsx`, `DateInput.tsx`, `FilePicker.tsx` | open on tap, 44 px rows, show "no result" text |
 | **Card** (`.design-*`, `.o-calc-card`, kanban card) | one thing = one card | `views/kanban/kanban.css:14`; `apps/accueil/accueil.css` | radius 10 to 18, 1 px border, picture first. Whole card is the link |
 | **Page header** `ControlPanel` | the top of every list, record, settings page and board | `views/ControlPanel.tsx`, `controlpanel.css`, `views/bureau/bureau.css` | **One look in the customer build** (every app; the replica keeps the old one). One h1, Outfit 30 px (`--mo-touch-num-md`), at the start. On a computer: title, search, tools, then Nouveau at the far end, on one row (two rows under 64em). Nouveau is passed as `create` or `actions`, never put in `start` by a page, so reading and tab order match. When the empty state has its own primary button, the header one turns outline: one solid indigo per page top. On a phone Nouveau stays first in the DOM |
-| **List** `.o-list` | many records, compare columns | `views/list/ListView.tsx`, `list.css`, `phone-cards.css` | 40 px rows (52 on phone). Amounts end-aligned, status chip last. A group row says words (« Rejeté (1) »), never the server's code: `groupLabel` in `views/list/group-label.ts`, for the kanban columns too. Empty, loading, filtered-empty, error all handled. On phone becomes cards |
+| **List** `.o-list` | many records, compare columns | `views/list/ListView.tsx`, `list.css`, `phone-cards.css` | In the customer build one card with hairlines, 48 px rows with a mouse (52 on phone), no inner cards or shadow. The name or number and one amount column are at 600, the rest 400; a heading and its values share one edge, only amounts and quantities at the end. Status chip last. A group row says words (« Rejeté (1) »), never the server's code: `groupLabel` in `views/list/group-label.ts`, for the kanban columns too. Empty, loading, filtered-empty, error all handled. On phone becomes cards |
 | **Kanban** `.o-kanban`, `DragBoard` | work moves through stages | `views/kanban/KanbanView.tsx`, `dragboard.css` | column head = stage + count. A draggable card is a `role="group"`, never a button around links. A six-stage board fits 1920 px without sideways scroll and scrolls only inside itself below that. Dragging = lifted. Progress bar on the card (#401). Keyboard alternative to drag. Read-only cards keep their links focusable and omit the drag control. On boards with `touchHold`, swipe to scroll and hold to move a card. |
 | **List summary** `ListSummary` | read totals for the current filters | `views/bureau/Bureau.tsx` | Use the server total for a permitted column. One line on a computer; HT and TTC are two figures of their own (nothing to unfold). Set `groupSumLabelKey` when the field has a different meaning in this view, such as estimated revenue in CRM. |
 | **Form sheet + Statusbar** | one record | `views/form/FormView.tsx`, `Statusbar.tsx`, `form.css:100`, `formbar.css` | actions left (primary first), steps right. `aria-current="step"` on current step. All buttons disabled while an action runs. Phone: current step only, sticky primary |
@@ -496,14 +499,36 @@ Examples come from the screenshot reviews of the Calculateur (`erp-data/reviews/
 
 ---
 
-## 12. Before you open a UI PR
+## 12. Design standard
+
+Design reviews are judged against these lines. Each is true or false on a screen.
+
+1. In a list, one amount column and the record's name or number are at 600; every other cell is 400.
+2. A heading and its values share one edge. Only amounts and quantities are at the end.
+3. A one-line list row is 48 px with a mouse. A table is one card, without inner cards or shadow.
+4. With a mouse, controls in one row have one height, 36 px. With a finger, 44.
+5. One solid indigo button per area; every button is flat.
+6. Indigo means action, link or selection. It is never a decoration, an edge or a block background.
+7. Red, orange, green mean a state, as chip, text or pale notice; never a solid block.
+8. A card never holds another card with border or shadow. Inside a card, use space or a hairline.
+9. Shadows only on what floats: menu, dialog, sticky bar.
+10. On a record or a document, the two largest texts are its name or number and its main amount. Section titles are at most 20 px.
+11. A record's bar is one line at 1280 for a 30-letter name.
+12. Space between blocks of a page is constant (24 px); between label and value 4 px; between fields 16 to 20 px.
+13. Page content starts and ends on the same vertical lines as the list pages, or stops at 1400 px.
+14. The same object (filter, smart button, avatar, empty state, notice) has one look in every app.
+15. Arabic: same hierarchy, titles at 600, every start edge on the right, also for Latin names. Dark: neutral surfaces, the only strong purple is action and selection.
+
+---
+
+## 13. Before you open a UI PR
 
 - [ ] Used tokens only (no hex, no font name, no `left` / `right`).
 - [ ] Phone 390 px and desktop 1440 px both checked; 768 px edge checked for lists and forms.
 - [ ] FR and AR strings added under the same key; plural keys, no "(s)".
 - [ ] Arabic screen looked at: mirrored, digits Western, `DH` and `Mosaid` Latin, no scrambled arrows.
 - [ ] Loading, empty, error, disabled (and missing price) states exist.
-- [ ] Tap targets 44 px or more; focus ring visible; icon-only buttons labelled.
+- [ ] Tap targets 44 px or more with a finger, controls 36 px with a mouse; focus ring visible; icon-only buttons labelled.
 - [ ] Money hidden (not greyed) from people without the right; TTC is the amount to pay.
 - [ ] No input value rewritten while typing.
 - [ ] Dark theme looked at if you added a colour.

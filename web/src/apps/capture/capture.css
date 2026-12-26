@@ -59,7 +59,7 @@
   align-items: center;
   justify-content: center;
   gap: var(--mo-s-2);
-  min-block-size: 44px;
+  min-block-size: var(--design-hit, 44px);
   padding-block: var(--mo-s-2);
   padding-inline: var(--mo-s-5);
   border-radius: var(--mo-r-md);

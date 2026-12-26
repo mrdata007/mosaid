@@ -6,8 +6,8 @@
 }
 
 html[data-customer] .o-form-view .bill-sources .o-btn {
-  min-block-size: var(--mo-s-10);
-  min-inline-size: var(--mo-s-10);
+  min-block-size: var(--design-hit, var(--mo-s-10));
+  min-inline-size: var(--design-hit, var(--mo-s-10));
   max-inline-size: 100%;
   flex-wrap: wrap;
   gap: var(--mo-s-2);

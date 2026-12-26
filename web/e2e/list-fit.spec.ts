@@ -105,11 +105,12 @@ for (const lang of ['fr', 'ar'] as const) {
     await expect(table.getByRole('row', { name: /BCF-2026-0041/ })).toBeVisible();
     for (const col of ['number', 'orderDate']) {
       const head = table.locator(`thead [data-col="${col}"]`);
-      await expect(head).toHaveCSS('text-align', 'end');
-      await expect(head.getByRole('button')).toHaveCSS('justify-content', 'end');
+      // only amounts and quantities are at the end: a reference or a date shares the start edge with its heading
+      await expect(head).toHaveCSS('text-align', 'start');
+      await expect(head.getByRole('button')).toHaveCSS('justify-content', 'start');
       const cell = table.locator(`tbody td[data-col="${col}"]`).filter({ hasText: /[0-9]/ }).first();
       await expect(cell).toHaveCSS('font-variant-numeric', 'tabular-nums');
-      await expect(cell).toHaveCSS('text-align', 'end');
+      await expect(cell).toHaveCSS('text-align', 'start');
       const value = cell.locator(col === 'number' ? 'bdi' : '.o-cell__date');
       await expect(value).toHaveCSS('direction', 'ltr');
       await expect(value).toHaveCSS('unicode-bidi', 'isolate');

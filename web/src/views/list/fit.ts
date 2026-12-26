@@ -70,6 +70,11 @@ export function isFigure(text: string): boolean {
   return /^[-+−]?\d[\d\s/.,:-]*(?:DH|%)?$/.test(text);
 }
 
+/** A document reference ("BCF-2026-0002", "TEST-FACT-2"): the browser would break it at its hyphens. */
+export function isReference(text: string): boolean {
+  return /^(?:[A-Z]{1,8}[-/])+\d[\d/.-]*$/.test(text);
+}
+
 /** Estimated drawn width of a text in px. */
 export function textWidth(text: string, fontPx: number, strong = false): number {
   return Math.ceil(text.length * CHAR_EM * fontPx * (strong ? STRONG : 1));
@@ -169,7 +174,7 @@ export function columnNeeds<Row>(
   const word = widest(pieces, fp, bold) + extra + pad;
   min = Math.max(min, headMin, badge ? word : Math.min(word, MAX_TEXT_FLOOR * scale));
   // a date or an amount said as text (a due date) is one piece; what the browser drew wins over the estimate
-  if (!badge) min = Math.max(min, opts.measured ?? widest(sample.texts.filter(isFigure), fp, bold) + (opts.headPad ?? pad));
+  if (!badge) min = Math.max(min, opts.measured ?? widest(sample.texts.filter((t) => isFigure(t) || isReference(t)), fp, bold) + (opts.headPad ?? pad));
   const whole = longest + extra + pad;
   const pref = Math.max(min, c.width ?? Math.min(whole, 2 * MAX_TEXT_FLOOR * scale));
   // A person moved under the record shares a line with the field label and avatar.

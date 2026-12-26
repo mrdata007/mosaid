@@ -529,12 +529,6 @@
   }
 }
 
-/* UI sweep C (F013): on a new record the form bar shows Enregistrer as a button; the crumb row (fixed one-line height) let it overlap the parent link above. Same fix as the shared form.css rule for the apps with action labels. */
-.o-form-view:not([data-action-labels]) .o-form-crumbs__row:has(.o-form-dirty > .o-btn) {
-  block-size: auto;
-  flex-wrap: wrap;
-}
-
 /* Long client and project names share space with the project status. */
 [data-customer] .o-pj-projects {
   .o-cp__start { gap: var(--mo-s-3); }

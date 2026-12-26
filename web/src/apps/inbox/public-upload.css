@@ -152,7 +152,7 @@
 
 .o-pub-upload__field input {
   inline-size: 100%;
-  min-block-size: 44px;
+  min-block-size: var(--design-hit, 44px);
   padding-block: 8px;
   padding-inline: 12px;
   border: 1px solid var(--o-color-border);

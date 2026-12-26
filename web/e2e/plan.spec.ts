@@ -74,7 +74,7 @@ test('direct subscription visit keeps the current plan badge and the invoice dat
     await action.scrollIntoViewIfNeeded();
     await expect(action).toBeInViewport();
     const size = await action.boundingBox();
-    expect(Math.min(size!.width, size!.height)).toBeGreaterThanOrEqual(phone ? 48 : 44);
+    expect(Math.min(size!.width, size!.height)).toBeGreaterThanOrEqual(phone ? 48 : 36);
   }
   expect(await root.evaluate((el) => el.scrollWidth - el.clientWidth)).toBe(0);
 });

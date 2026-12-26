@@ -2,7 +2,7 @@
    A small non-modal floating window above the round button: calm warm background, plain answers with a
    mascot mark, soft user bubbles, one raised rounded composer. Mosaid indigo / Outfit / mascot. */
 .mo-asst-panel {
-  --asst-target: calc(var(--mo-s-9) + var(--mo-s-2));
+  --asst-target: var(--design-hit, calc(var(--mo-s-9) + var(--mo-s-2)));
   --asst-bg: #faf9f7;
   --asst-surface: #fff;
   --asst-ink: var(--design-ink, #14172b);

@@ -40,7 +40,7 @@ test.describe('PR-01 Projets', () => {
       const remove = page.getByRole('button', { name: lang === 'fr' ? 'Retirer Cuisine' : 'إزالة Cuisine' });
       await expect(remove).toBeVisible();
       await settle(page);
-      const minimum = isMobile ? 48 : 44;
+      const minimum = isMobile ? 48 : 36;
       for (const selector of ['.o-form-crumbs__parent', '.o-tag__remove', '.o-m2o__open', '.o-smart', '.o-chatter__tools .o-chatter__tool']) {
         const controls = page.locator(selector + ':visible');
         await expect(controls.first()).toBeVisible();

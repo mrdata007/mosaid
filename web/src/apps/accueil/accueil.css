@@ -164,7 +164,7 @@ a.o-accueil__tile:focus-visible {
 
 .o-accueil__chip {
   display: inline-block;
-  min-inline-size: 44px;
+  min-inline-size: var(--design-hit, 44px);
   padding: 2px 8px;
   border-radius: 999px;
   background: var(--o-color-badge-neutral);
@@ -306,7 +306,7 @@ a.o-accueil__tile:focus-visible {
 .o-accueil__next-link {
   display: inline-flex;
   align-items: center;
-  min-block-size: 44px;
+  min-block-size: var(--design-hit, 44px);
   color: var(--o-color-link);
   font-weight: var(--o-font-weight-strong);
 }

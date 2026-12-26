@@ -12,7 +12,7 @@ for (const lang of ['fr', 'ar'] as const) {
     const settings = page.locator('[data-bureau="settings"]');
     const lock = settings.getByRole('checkbox', { name: ar ? 'قفل المبيعات المؤكدة' : 'Verrouiller les ventes confirmées' });
     await expect(lock).toBeEnabled();
-    const hit = isMobile ? 48 : 44;
+    const hit = isMobile ? 48 : 36;
     const rect = await lock.boundingBox();
     expect(rect!.width).toBeGreaterThanOrEqual(hit);
     expect(rect!.height).toBeGreaterThanOrEqual(hit);

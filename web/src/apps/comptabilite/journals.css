@@ -30,8 +30,11 @@ html[data-customer] [data-bureau="list"][data-list^="compta."] {
   .o-bureau-summary dl > div:last-child { color: var(--bureau-link); }
   .o-list__cell:is([data-col="invoiceDate"], [data-col="date"]) { white-space: nowrap; }
   .o-list__cell:is([data-col="customer"], [data-col="supplier"], [data-col="partner"]) {
-    font-weight: 600;
     overflow-wrap: anywhere;
+  }
+  /* on a computer the reference leads the line (and the total); on a phone card the party is its title */
+  @media (width < 48em) {
+    .o-list__cell:is([data-col="customer"], [data-col="supplier"], [data-col="partner"]) { font-weight: 600; }
   }
   .o-list__cell[data-col="ht"] .mo-money {
     color: var(--mo-muted);

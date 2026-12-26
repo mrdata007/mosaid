@@ -29,22 +29,10 @@
   .o-list__sort { justify-content: start; }
   [data-num] .o-list__sort { justify-content: end; }
 
-  .o-list__scroll > .o-list {
-    background: var(--design-sheet);
-
-    thead {
-      position: sticky;
-      inset-block-start: 0;
-      z-index: 1;
-      background: var(--design-inset);
-    }
-
-    tfoot { background: var(--design-inset); }
-
-    :is([data-emphasis], tfoot [data-num]) {
-      font-weight: var(--mo-weight-display);
-      font-variant-numeric: tabular-nums;
-    }
+  .o-list__scroll > .o-list thead {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 1;
   }
 
   .o-status-tabs {
@@ -54,8 +42,8 @@
   }
 
   .o-status-tabs .o-status-tabs__chip {
-    min-block-size: max(var(--sales-target), var(--mo-s-10));
-    min-inline-size: max(var(--sales-target), var(--mo-s-10));
+    min-block-size: var(--design-target);
+    min-inline-size: var(--design-target);
   }
 
   .o-status-tabs__chip {
@@ -350,24 +338,13 @@ html[data-customer] :is(.o-list-view, .o-kanban-view):has(.o-status-tabs) {
   font-size: var(--mo-text-xs);
   line-height: 1.2;
 }
-[data-bureau][data-list^="ventes."] .o-cell__avatar { display: inline-flex; align-items: center; gap: var(--mo-s-3); }
-[data-bureau][data-list^="ventes."] .o-cell__avatar .o-avatar {
-  display: inline-grid;
-  place-items: center;
-  flex-shrink: 0;
-  inline-size: var(--mo-s-8);
-  block-size: var(--mo-s-8);
-  border-radius: var(--mo-r-md);
-  background: var(--bureau-tint);
-  color: var(--bureau-link);
-}
 /* The desk reuses the active search, saved filters, selection and tab controls. */
 html[data-customer] .o-list-view[data-bureau][data-list="ventes.devis.list"] {
   .o-list__row [data-col="customer"] { font-weight: var(--mo-weight-bold); }
   .o-list__row [data-col="number"] { color: var(--mo-muted); font-size: var(--mo-text-sm); }
-  .o-list__row [data-col="activity"] { text-align: center; }
-  .o-list__row [data-col="total"] .mo-money { font-weight: var(--mo-weight-display); }
-  .o-cell__avatar { max-inline-size: 100%; }
+  /* the customer leads here; the number stays ordinary */
+  .o-list:not([data-phone-cards]) .o-list__row td[data-col="number"] { font-weight: var(--mo-weight-regular); }
+    .o-cell__avatar { max-inline-size: 100%; }
   .o-avatar { font-size: var(--mo-text-xs); border-radius: 50%; }
 
   /* In the split list the creation date and status share a row with the client and total. */
@@ -391,7 +368,7 @@ html[data-customer] .o-list-view[data-bureau][data-list="ventes.devis.list"] {
     padding: var(--mo-s-5) 0 0;
     border-radius: 0;
     border-block-start: var(--bureau-border);
-    gap: var(--mo-s-3);
+    gap: var(--mo-s-1);
     overflow: auto;
     .o-status-tabs__chip {
       display: flex;

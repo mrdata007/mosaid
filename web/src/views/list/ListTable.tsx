@@ -11,7 +11,7 @@ import { Dropdown } from '../Dropdown';
 import { CaretDownIcon, ChevronIcon, SlidersIcon, SortAscIcon, SortDescIcon } from '../icons';
 import { showStubs } from '../replica';
 import type { LabelKey } from '../../apps/registry';
-import { columnNeeds, columnPriority, fitColumns, isFigure, keepsWhole, type FitColumn, type Measure } from './fit';
+import { columnNeeds, columnPriority, fitColumns, isFigure, isReference, keepsWhole, type FitColumn, type Measure } from './fit';
 import type { ColumnDef, GroupSum } from './types';
 import { Cell, cellText, isReferenceColumn } from './widgets';
 import { isLead, keepsPhoneLabel, phoneLine, speaksForItself } from './phone-label';
@@ -270,7 +270,7 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
   const wraps = (c: ColumnDef<Row>) => c.widget === 'text' || c.widget === 'badge' || c.widget === 'avatar' || c.links !== undefined;
 
   // a date, a number or an amount is never broken, whatever widget says it
-  const whole = (c: ColumnDef<Row>, r: Row) => keepsWhole(c.widget) || (c.widget === 'text' && isFigure(cellText(c, r, label)));
+  const whole = (c: ColumnDef<Row>, r: Row) => keepsWhole(c.widget) || (c.widget === 'text' && [isFigure, isReference].some((one) => one(cellText(c, r, label))));
 
   const rowKey = (e: KeyboardEvent, id: string, r: Row) => {
     if (e.key === 'Enter' && e.target === e.currentTarget) p.onOpen(id, r);

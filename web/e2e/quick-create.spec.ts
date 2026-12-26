@@ -25,7 +25,7 @@ async function checkFields(dialog: Locator) {
   expect(layout.separated).toBeGreaterThanOrEqual(28);
   expect(layout.sizes[0]).toBe(layout.sizes[1]);
   expect(layout.sizes[0]).toBeLessThanOrEqual(18);
-  expect(layout.hit).toBeGreaterThanOrEqual(44);
+  expect(layout.hit).toBeGreaterThanOrEqual(dialog.page().viewportSize()!.width < 768 ? 44 : 36);
   expect(layout.fits).toBe(true);
 }
 

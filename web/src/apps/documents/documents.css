@@ -616,7 +616,7 @@
 .o-docs-workflow select,
 .o-docs-workflow > a,
 .o-docs__actions .o-docs-workflow-btn {
-  min-block-size: max(var(--mo-s-10), var(--mo-tap-min));
+  min-block-size: var(--design-target, max(var(--mo-s-10), var(--mo-tap-min)));
   min-inline-size: 0;
   max-inline-size: 100%;
   white-space: normal;
@@ -658,7 +658,7 @@
 }
 
 .o-docs__sharing :is(input, select, .o-btn) {
-  min-block-size: var(--mo-s-10);
+  min-block-size: var(--design-target, var(--mo-s-10));
   min-inline-size: 0;
   max-inline-size: 100%;
 }

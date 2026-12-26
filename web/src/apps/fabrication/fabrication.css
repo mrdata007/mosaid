@@ -371,12 +371,6 @@
   color: var(--o-color-muted);
 }
 
-/* UI sweep C (F013): on a new record the form bar shows Enregistrer as a button; the crumb row (fixed one-line height) let it overlap the parent link above. Same fix as the shared form.css rule for the apps with action labels. */
-.o-form-view:not([data-action-labels]) .o-form-crumbs__row:has(.o-form-dirty > .o-btn) {
-  block-size: auto;
-  flex-wrap: wrap;
-}
-
 [data-customer] [data-form="fabrication.run.form"] .o-form-dirty:has(> .o-btn--primary) > button {
   min-block-size: var(--mo-s-10);
   min-inline-size: var(--mo-s-10);

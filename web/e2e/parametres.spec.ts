@@ -102,7 +102,7 @@ test.describe('Owner recovery', () => {
     await expect(root.getByRole('button', { name: phone ? 'تحقق' : 'Vérifier' })).toBeDisabled();
     if (phone) await page.setViewportSize({ width: 844, height: 390 });
     for (const control of await root.locator('input, button').all()) {
-      await expect.poll(() => control.evaluate((el) => Math.min(el.getBoundingClientRect().width, el.getBoundingClientRect().height))).toBeGreaterThanOrEqual(phone ? 48 : 44);
+      await expect.poll(() => control.evaluate((el) => Math.min(el.getBoundingClientRect().width, el.getBoundingClientRect().height))).toBeGreaterThanOrEqual(phone ? 48 : 36);
     }
     expect(bodies(seen, '/v1/web/recovery/email/start')).toHaveLength(1);
     expect(bodies(seen, '/v1/web/recovery/email/finish')).toHaveLength(0);

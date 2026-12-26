@@ -37,7 +37,7 @@ test('delivery zones: add with Enter, edit and toggle without leaving the list',
   await body.getByRole('button', { name: 'Enregistrer' }).click();
   const active = body.getByRole('checkbox', { name: 'Active Agdal nord' });
   await expect(active).toBeChecked();
-  expect(await active.locator('..').evaluate((label) => label.clientHeight)).toBeGreaterThanOrEqual(isMobile ? 48 : 44);
+  expect(await active.locator('..').evaluate((label) => label.clientHeight)).toBeGreaterThanOrEqual(isMobile ? 48 : 36);
   await active.click();
   await expect(active).not.toBeChecked();
   expect(credit.zones.at(-1)).toMatchObject({ name: 'Agdal nord', active: false, position: 3 });
@@ -96,7 +96,7 @@ for (const lang of ['fr', 'ar']) {
     const own = row.getByRole('textbox');
     const save = roles.getByRole('button', { name: lang === 'fr' ? 'Enregistrer' : 'حفظ' });
     await expect(applied).toHaveText('0,00 %');
-    expect(await role.evaluate(el => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(isMobile ? 48 : 44);
+    expect(await role.evaluate(el => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(isMobile ? 48 : 36);
     await role.fill('101');
     await expect(role).toHaveAttribute('aria-invalid', 'true');
     await expect(role).toHaveAccessibleDescription(/0.*100/);

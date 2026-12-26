@@ -91,13 +91,13 @@ html[data-customer] .o-cp :is(.o-cp__start, .o-cp__actions) > .o-btn--primary {
 @media (width >= 80em) {
   html[data-customer] .o-cp[data-row]:not(:has(.o-switcher__btn:nth-child(4))) {
     /* the search box keeps room for its placeholder: with a long title, the title wraps instead */
-    grid-template-columns: fit-content(40%) minmax(14rem, 1fr) max-content max-content;
+    grid-template-columns: fit-content(60%) minmax(14rem, 1fr) max-content max-content;
     grid-template-areas: "title search tools actions";
   }
 }
 @media (width >= 96em) {
   html[data-customer] .o-cp[data-row] {
-    grid-template-columns: fit-content(40%) minmax(14rem, 1fr) max-content max-content;
+    grid-template-columns: fit-content(60%) minmax(14rem, 1fr) max-content max-content;
     grid-template-areas: "title search tools actions";
   }
 }
