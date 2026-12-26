@@ -169,7 +169,7 @@ test.describe('M-MP-22 Dossier du marché', () => {
     const cs = contractsServer(mp);
     const seen = await contracts(page, { mp, cs, first: [fixture(contractsDossier, dossierAnswer())] });
     await page.goto(`/a/marches/contrats/${contractId(1)}`);
-    await page.getByRole('link', { name: /^Dossier/ }).click({ timeout: 15_000 });
+    await page.getByRole('link', { name: /^Dossier(?!s)/ }).click({ timeout: 15_000 });
     await expect(page.getByRole('heading', { name: 'Marché M-001' })).toBeVisible({ timeout: 15_000 });
     expect(ops(seen, 'contracts.dossier').length).toBeGreaterThan(0);
     await expect(page.getByTestId('dossier-amount')).toContainText(/360\s?000,00/);

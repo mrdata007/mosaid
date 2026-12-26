@@ -157,13 +157,14 @@ afterAll(async () => {
 });
 
 describe('marches_reco: the op list', () => {
-  it('the twenty-one R1 + R3 ops are registered; reads listed as reads', () => {
+  it('the R1 + R3 ops and the 1626 reads are registered; reads listed as reads', () => {
     expect(RECO_OPS).toEqual([
       'marches_reco.alert_delete',
       'marches_reco.alert_open',
       'marches_reco.alert_save',
       'marches_reco.alerts_list',
       'marches_reco.capacity',
+      'marches_reco.contracts',
       'marches_reco.digest',
       'marches_reco.get',
       'marches_reco.history_delete',
@@ -172,6 +173,8 @@ describe('marches_reco: the op list', () => {
       'marches_reco.history_save',
       'marches_reco.list',
       'marches_reco.mark',
+      'marches_reco.market',
+      'marches_reco.overview',
       'marches_reco.paper_alerts',
       'marches_reco.patterns',
       'marches_reco.price_position',

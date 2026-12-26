@@ -230,7 +230,7 @@ for (const w of WIDTHS) {
       test('C01 tender analysis: an amount band never breaks inside the number', async ({ page }) => {
         const codes = ROLE_CODES.owner;
         await mockApi(page, { routes: signedIn, ops: [fixture(mePermissions, [...codes]), ...companyServer(), ...planFixtures(), ...analyseServer({ codes }).entries] });
-        await page.goto(url('/a/marches/analyse', lang));
+        await page.goto(url('/a/marches/analyse?tab=resultats', lang));
         await expect(page.locator('table').first()).toBeVisible();
         await settle(page);
         await shot(page, 'marches-analyse', w, lang);

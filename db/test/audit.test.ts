@@ -249,6 +249,10 @@ export const AUDITED_TABLES = [
   // 1300: proposed customer payments (Mosaid IA draft; confirm / reject)
   'customer_payment_proposals',
   // 1601: money given back to a customer (record, cancel) and the payments it was taken from
+  // 1627
+  'marche_folders',
+  'marche_products',
+  'marche_invoice_links',
   'customer_refunds',
   'customer_refund_lines',
   // 1251, 1254 (W5-7 customer portal): invited contacts and shared Drive documents

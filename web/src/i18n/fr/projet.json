@@ -358,6 +358,7 @@
     "default": "Par défaut",
     "defaultWith": "Par défaut ({{kind}})",
     "materials": "Matières",
+    "labour": "Main-d'œuvre",
     "subcontracting": "Sous-traitance",
     "equipment": "Matériel",
     "transport": "Transport",

@@ -24,7 +24,9 @@ import { pk, Refusal } from './ui';
 type Sheet = OpOutput<typeof projectsSheet>;
 type Kind = z.infer<typeof CostKind>;
 type JournalItem = OpOutput<typeof projectsJournal>[number];
-const KINDS: readonly Kind[] = ['subcontracting', 'equipment', 'transport', 'bank_fees', 'penalties', 'other'];
+const KINDS = ['subcontracting', 'equipment', 'transport', 'bank_fees', 'penalties', 'other'] as const satisfies readonly Kind[];
+/** What a line can be filed under: the sheet's kinds, and bought materials / labour (1627: both in the sheet's "other"). */
+const CHOICES: readonly Kind[] = ['materials', 'labour', ...KINDS];
 const PAGE = 20;
 
 /** The Bilan's rows: label key + planned + actual centimes (null = no figure), straight from the sheet (pure). */
@@ -218,7 +220,7 @@ function CostLines({ rec, lines }: { rec: Project; lines: OpOutput<typeof projec
                     {canSet && !isSwitch ? (
                       <select className="o-field__input" aria-label={label(pk('columns.kind'))} value={l.kindSet ? l.kind : ''} disabled={busy === l.id} onChange={(e) => void set(l, (e.target.value || null) as Kind | null)}>
                         <option value="">{i18n.t('kinds.defaultWith', { ns: 'projet', kind: label(pk(`kinds.${l.kind}`)) })}</option>
-                        {KINDS.map((k) => (
+                        {CHOICES.map((k) => (
                           <option key={k} value={k}>
                             {label(pk(`kinds.${k}`))}
                           </option>

@@ -1,11 +1,13 @@
-// Marchés › Analyse (plan 2026-11-19 marches-recommendations §3.5 M-MP-60, slice R4; replaces the replica-only stub).
-// Three tabs: Gagné / perdu (marches_reco.patterns: sentences built here from key + counts, a table per cut, "trop peu
+// Marchés › Analyse. Vue d'ensemble, Marché public, Acheteurs et concurrents, Contrats: analyse-full.tsx (1626).
+// The other three (plan 2026-11-19 marches-recommendations §3.5 M-MP-60, slice R4; replaces the replica-only stub).
+// Gagné / perdu (marches_reco.patterns: sentences built here from key + counts, a table per cut, "trop peu
 // pour un taux" when the server sends no rate, the reasons notices are hidden), Prix (marches_reco.price_position:
 // "votre prix est en médiane 8 % au-dessus du moins-disant (6 dossiers)", the compared rows, the "non comparables"
 // count, our % and the winner's % of the estimate), Anciens résultats (history_list / save / import / delete; the
 // paste import follows the bordereau one: read here, previewed, sent whole). Readers: tenders.view (Q3). Writes:
 // tenders.manage only (buttons hidden otherwise). Amounts TTC unless the row says HT (Q4). No date maths.
 import {
+  ANALYSE_MONTHS,
   marchesRecoHistoryDelete,
   marchesRecoHistoryImport,
   marchesRecoHistoryList,
@@ -37,6 +39,8 @@ import {
   historyDraft,
   historyFields,
   parseHistoryPaste,
+  PERIOD_TABS,
+  periodOf,
   pctText,
   PRICE_CUTS,
   priceSentence,
@@ -51,6 +55,7 @@ import {
   type PatternCut,
   type PriceCut,
 } from './analyse-logic';
+import { BuyersTab, ContractsTab, MarketTab, OverviewTab } from './analyse-full';
 import { CONTENT_EVENT_MS, contentKey, withTenderEvent } from './events';
 import { AddPublicResultDialog } from './bid-price';
 import { PvUpload } from './pv-upload';
@@ -513,22 +518,66 @@ function HistoryTab({ canManage }: { canManage: boolean }) {
 export function AnalysePage() {
   const label = useLabel();
   const a = useAction();
-  const canManage = grants(usePermissions(), ['tenders.manage']);
+  const codes = usePermissions();
+  const canManage = grants(codes, ['tenders.manage']);
+  const seesContracts = grants(codes, ['contracts.view']);
   const [params, setParams] = useSearchParams();
-  const tab = tabOf(params.get('tab'));
+  const asked = tabOf(params.get('tab'));
+  const tab = asked === 'contrats' && !seesContracts ? 'ensemble' : asked;
+  const period = periodOf(params);
+  // the period and the nature stay chosen from one tab to the next
+  const set = (key: string, value: string | null) =>
+    setParams(
+      (old) => {
+        const next = new URLSearchParams(old);
+        if (value === null) next.delete(key);
+        else next.set(key, value);
+        return next;
+      },
+      { replace: true },
+    );
   return (
     <div className="o-list-view o-mp-page o-mp-analyse" data-bureau={showStubs() ? undefined : 'page'}>
       <ControlPanel start={<Breadcrumbs crumbs={[{ label: label(a.action.titleKey) }]} />} />
       <div className="o-mp-reco__toolbar">
         <div className="o-mp-reco__tabs" role="tablist" aria-label={label(ak('tabs.label'))}>
-          {TABS.map((t) => (
-            <button key={t} type="button" role="tab" className="o-mp-reco__tab-btn" aria-selected={t === tab} onClick={() => setParams(t === 'resultats' ? {} : { tab: t }, { replace: true })}>
+          {TABS.filter((t) => t !== 'contrats' || seesContracts).map((t) => (
+            <button key={t} type="button" role="tab" className="o-mp-reco__tab-btn" aria-selected={t === tab} onClick={() => set('tab', t === 'ensemble' ? null : t)}>
               {label(ak(`tabs.${t}`))}
             </button>
           ))}
         </div>
       </div>
       <div className="o-content o-mp-analyse__content" role="tabpanel" aria-label={label(ak(`tabs.${tab}`))}>
+        {PERIOD_TABS.includes(tab) && (
+          <div className="o-mp-full__filters">
+            <label>
+              {label(ak('full.period'))}
+              <select className="o-field__input" value={period.months} onChange={(e) => set('mois', e.target.value === '12' ? null : e.target.value)}>
+                {ANALYSE_MONTHS.map((m) => (
+                  <option key={m} value={m}>
+                    {mt(`analyse.full.months.m${m}`)}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label>
+              {label(ak('history.col.nature'))}
+              <select className="o-field__input" value={period.nature ?? ''} onChange={(e) => set('nature', e.target.value || null)}>
+                <option value="">{label(ak('full.allNatures'))}</option>
+                {NATURES.map((n) => (
+                  <option key={n} value={n}>
+                    {mt(`nature.${n}`)}
+                  </option>
+                ))}
+              </select>
+            </label>
+          </div>
+        )}
+        {tab === 'ensemble' && <OverviewTab period={period} />}
+        {tab === 'marche' && <MarketTab period={period} />}
+        {tab === 'acheteurs' && <BuyersTab period={period} />}
+        {tab === 'contrats' && <ContractsTab />}
         {tab === 'resultats' && <ResultsTab />}
         {tab === 'prix' && <PriceTab />}
         {tab === 'anciens' && <HistoryTab canManage={canManage} />}

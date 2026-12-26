@@ -12,6 +12,7 @@ import {
   marchesRecoAlertSave,
   marchesRecoAlertsList,
   marchesRecoCapacity,
+  marchesRecoContracts,
   marchesRecoDigest,
   marchesRecoGet,
   marchesRecoHistoryDelete,
@@ -20,6 +21,8 @@ import {
   marchesRecoHistorySave,
   marchesRecoList,
   marchesRecoMark,
+  marchesRecoMarket,
+  marchesRecoOverview,
   marchesRecoPaperAlerts,
   marchesRecoPatterns,
   marchesRecoPricePosition,
@@ -28,6 +31,7 @@ import {
   marchesRecoSeen,
   marchesRecoSimilar,
   marchesRecoUnmark,
+  RECO_REGION_WORDS,
   RECO_REGIONS,
 } from '@erp/contract';
 import { ApiError } from '../errors.js';
@@ -321,6 +325,31 @@ export const RECO_ENTRIES = [
           SELECT app.marches_price_position() AS v FROM g`,
     params: () => [],
     guard: VIEW,
+    map: (rows) => rows[0]!.v as never,
+  }),
+
+  // ---- Analyse, the full picture (1626) ---------------------------------------------------------
+  registerOp(marchesRecoOverview, {
+    sql: `WITH g AS MATERIALIZED (SELECT app.require_permission('tenders.view') AS ok)
+          SELECT app.marches_overview($1::int, $2::text) AS v FROM g`,
+    params: (i) => [i.months, i.nature],
+    guard: VIEW,
+    map: (rows) => rows[0]!.v as never,
+  }),
+
+  registerOp(marchesRecoMarket, {
+    sql: `WITH g AS MATERIALIZED (SELECT app.require_permission('tenders.view') AS ok)
+          SELECT app.marches_market($1::int, $2::text, $3::jsonb) AS v FROM g`,
+    params: (i) => [i.months, i.nature, JSON.stringify(RECO_REGION_WORDS)],
+    guard: VIEW,
+    map: (rows) => rows[0]!.v as never,
+  }),
+
+  registerOp(marchesRecoContracts, {
+    sql: `WITH g AS MATERIALIZED (SELECT app.require_permission('contracts.view') AS ok)
+          SELECT app.marches_contracts_overview() AS v FROM g`,
+    params: () => [],
+    guard: { permission: 'contracts.view' },
     map: (rows) => rows[0]!.v as never,
   }),
 ];

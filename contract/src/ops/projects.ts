@@ -23,9 +23,10 @@ import { ProjectStatus } from './sites.js';
 export const ProjectHealth = z.enum(['on_track', 'at_risk', 'off_track', 'on_hold', 'done']);
 export const TaskState = z.enum(['in_progress', 'changes_requested', 'approved', 'done', 'cancelled']);
 /** Kinds of the "other" cost of a job (sous-traitance, matériel, transport, frais bancaires, pénalités, autre). */
-export const CostKind = z.enum(['subcontracting', 'equipment', 'transport', 'bank_fees', 'penalties', 'other']);
+/** materials and labour (1627): bought or paid without stock or a timesheet; the sheet's otherByKind counts them in `other`. */
+export const CostKind = z.enum(['subcontracting', 'equipment', 'transport', 'bank_fees', 'penalties', 'other', 'materials', 'labour']);
 /** Kinds returned by projects.cost_lines (0730 adds 'materials' for the materials part of a TTC -> HT switch adjustment). */
-export const ProjectCostLineKind = z.enum(['subcontracting', 'equipment', 'transport', 'bank_fees', 'penalties', 'other', 'materials']);
+export const ProjectCostLineKind = CostKind;
 /** Sources of the "other" cost (sites.ts CostSource also lists stock movements and timesheet lines, for lots). */
 export const ProjectCostSource = z.enum(['supplier_invoice_line', 'expense']);
 /** Sources returned by projects.cost_lines (0730 adds the read-only 'cost_basis_switch' restatement line). */

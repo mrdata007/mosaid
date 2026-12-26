@@ -117,7 +117,7 @@ const SCREENS: Screen[] = [
     async open(page, lang) {
       const codes = ROLE_CODES.owner;
       await mockApi(page, { routes: signedIn, ops: [fixture(mePermissions, [...codes]), ...companyServer(), ...planFixtures(), ...analyseServer({ codes }).entries] });
-      await page.goto(withLang('/a/marches/analyse', lang));
+      await page.goto(withLang('/a/marches/analyse?tab=resultats', lang));
       await slow(page.locator('main table').first()).toBeVisible();
       return page.locator('main');
     },
@@ -128,8 +128,8 @@ const SCREENS: Screen[] = [
     async open(page, lang) {
       const codes = ROLE_CODES.owner;
       await mockApi(page, { routes: signedIn, ops: [fixture(mePermissions, [...codes]), ...companyServer(), ...planFixtures(), ...analyseServer({ codes }).entries] });
-      await page.goto(withLang('/a/marches/analyse', lang));
-      await page.getByRole('tab').nth(2).click();
+      await page.goto(withLang('/a/marches/analyse?tab=resultats', lang));
+      await page.getByRole('tab').last().click();
       await slow(page.getByText('Réfection de la voirie du quartier Bettana')).toBeVisible();
       return page.locator('main');
     },

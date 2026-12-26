@@ -370,6 +370,7 @@
     "default": "افتراضي",
     "defaultWith": "افتراضي ({{kind}})",
     "materials": "المواد",
+    "labour": "اليد العاملة",
     "subcontracting": "المناولة",
     "equipment": "المعدّات",
     "transport": "النقل",

@@ -25,8 +25,8 @@ import { ROLE_CODES } from '../fixtures';
 type Role = keyof typeof ROLE_CODES;
 const flat = (s: string | null | undefined) => (s ?? '').replace(/\s/g, ' ');
 
-function renderAt(path: string, opts: { role?: Role; first?: FixtureEntry[]; analyse?: Omit<AnalyseOptions, 'codes'> } = {}) {
-  const codes = ROLE_CODES[opts.role ?? 'owner'];
+function renderAt(path: string, opts: { role?: Role; contracts?: boolean; first?: FixtureEntry[]; analyse?: Omit<AnalyseOptions, 'codes'> } = {}) {
+  const codes = [...ROLE_CODES[opts.role ?? 'owner'], ...(opts.contracts ? (['contracts.view'] as const) : [])];
   const as = analyseServer({ codes, ...opts.analyse });
   const transport = fixtureTransport([...(opts.first ?? []), fixture(mePermissions, [...codes]), ...companyServer(), ...as.entries], {
     'GET /v1/web/session': { status: 200, body: { state: 'signed_in', displayName: 'Samir' } },
@@ -55,7 +55,7 @@ describe('Analyse (pure)', () => {
     expect(cutName('procedure', 'aoo')).toBe("Appel d'offres ouvert");
     expect(cutName('procedure', 'inconnue')).toBe('Procédure inconnue');
     expect(tabOf('prix')).toBe('prix');
-    expect(tabOf('nope')).toBe('resultats');
+    expect(tabOf('nope')).toBe('ensemble');
   });
 
   it('rate sentences from key + counts; no rate from the server = "trop peu pour un taux"', () => {
@@ -140,7 +140,7 @@ describe('Analyse (pure)', () => {
   });
 
   it('no date maths in the new files', () => {
-    for (const f of ['analyse.tsx', 'analyse-logic.ts', 'analyse-fixtures.ts', 'analyse.css']) {
+    for (const f of ['analyse.tsx', 'analyse-full.tsx', 'analyse-logic.ts', 'analyse-fixtures.ts', 'analyse.css']) {
       expect(readFileSync(join(process.cwd(), 'src/apps/marches', f), 'utf8'), f).not.toMatch(/new Date\(|Date\.now\(/);
     }
   });
@@ -148,7 +148,7 @@ describe('Analyse (pure)', () => {
 
 describe('M-MP-60 Analyse', () => {
   it('Gagné / perdu: the total, the sentences, a table per cut with "trop peu pour un taux", why notices are hidden', async () => {
-    renderAt('/a/marches/analyse');
+    renderAt('/a/marches/analyse?tab=resultats');
     expect(await screen.findByText('En tout : 4 gagnés sur 12 décidés.')).toBeInTheDocument();
     expect(tab('Gagné / perdu')).toHaveAttribute('aria-selected', 'true');
     expect(screen.getAllByText((_, e) => e?.tagName === 'LI' && flat(e.textContent) === 'Travaux, 500 000 à 2 M DH : 2 gagnés sur 8 (25 %)').length).toBeGreaterThan(0);
@@ -161,7 +161,7 @@ describe('M-MP-60 Analyse', () => {
   });
 
   it('Prix: the median sentence, a cut too small, the non comparables, the % of the estimate, the rows with HT said', async () => {
-    const { user } = renderAt('/a/marches/analyse');
+    const { user } = renderAt('/a/marches/analyse?tab=resultats');
     await user.click(await screen.findByRole('tab', { name: 'Prix' }));
     expect(await screen.findByText('Voirie : votre prix est en médiane 9,7 % au-dessus du moins-disant (6 dossiers)')).toBeInTheDocument();
     expect(screen.getByText('Autre : 1 dossier — trop peu pour une médiane, voir la liste')).toBeInTheDocument();
@@ -233,7 +233,7 @@ describe('M-MP-60 Analyse', () => {
   });
 
   it('without tenders.manage: the analysis is read, no Nouveau / Coller / Modifier / Supprimer', async () => {
-    const { user } = renderAt('/a/marches/analyse', { role: 'checker' });
+    const { user } = renderAt('/a/marches/analyse?tab=resultats', { role: 'checker' });
     expect(await screen.findByText('En tout : 4 gagnés sur 12 décidés.')).toBeInTheDocument();
     await user.click(tab('Anciens résultats'));
     expect(await screen.findByText('Seul un responsable des marchés peut ajouter ou modifier des résultats.')).toBeInTheDocument();
@@ -243,9 +243,77 @@ describe('M-MP-60 Analyse', () => {
   });
 
   it('nothing decided yet: the empty states say what to do', async () => {
-    const { user } = renderAt('/a/marches/analyse', { analyse: { empty: true } });
+    const { user } = renderAt('/a/marches/analyse?tab=resultats', { analyse: { empty: true } });
     expect(await screen.findByText('Aucun résultat décidé pour le moment. Ajoutez vos anciens résultats pour commencer.')).toBeInTheDocument();
     await user.click(tab('Prix'));
     expect(await screen.findByText(/Aucun marché perdu avec votre montant/)).toBeInTheDocument();
+  });
+});
+
+describe('Analyse, the full picture (1626)', () => {
+  const tile = (list: string, label: string) => flat(within(screen.getByRole('list', { name: list })).getByText(label).closest('li')!.textContent);
+
+  it('opens on the overview: figures against the period before, today, funnel, months, cautions, last results', async () => {
+    const { user } = renderAt('/a/marches/analyse');
+    expect(await screen.findByRole('list', { name: 'Résultats de la période' })).toBeInTheDocument();
+    expect(tab('Vue d’ensemble')).toHaveAttribute('aria-selected', 'true');
+    expect(tile('Résultats de la période', 'Taux de réussite')).toBe('Taux de réussite33 %4 gagnés sur 12 décidés▼ Période d’avant : 50 %');
+    expect(tile('Résultats de la période', 'Déposés')).toBe('Déposés14= Période d’avant : 14');
+    expect(tile('Aujourd’hui', 'Cautions à récupérer, en retard')).toContain('25 000 DH');
+    // a column says its exact figure above the chart; another figure can be chosen
+    const chart = screen.getByRole('region', { name: 'Mois par mois' });
+    expect(within(chart).getByRole('button', { name: 'décembre 2026 : 2' })).toHaveAttribute('aria-pressed', 'true');
+    await user.click(within(chart).getByRole('button', { name: 'Montant gagné' }));
+    await user.click(within(chart).getByRole('button', { name: /^mars 2026/ }));
+    expect(flat(chart.querySelector('[aria-live]')!.textContent)).toBe('mars 2026 760 000,00 DH');
+    expect(flat(screen.getByRole('list', { name: 'Du repérage à la victoire' }).textContent)).toBe('Repérés24Décision d’y aller17Déposés14Gagnés4');
+    const nature = screen.getByRole('table', { name: 'Par nature' });
+    expect(within(nature).getByText('30 %')).toBeInTheDocument();
+    expect(within(nature).getByText('trop peu pour un taux')).toBeInTheDocument();
+    expect(within(screen.getByRole('table', { name: 'Par responsable' })).getByText('Sans responsable')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Réfection de la voirie du quartier Bettana' })).toHaveAttribute('href', expect.stringContaining('/a/marches/appels-offres/'));
+    noRawKeys();
+  });
+
+  it('the period and the nature go to the server and stay from one tab to the next', async () => {
+    const { user, calls } = renderAt('/a/marches/analyse');
+    await user.selectOptions(await screen.findByLabelText('Période'), '24');
+    await user.selectOptions(screen.getByLabelText('Nature'), 'travaux');
+    await waitFor(() => expect(calls('marches_reco.overview').at(-1)!.input).toEqual({ months: 24, nature: 'travaux' }));
+    await user.click(tab('Marché public'));
+    await waitFor(() => expect(calls('marches_reco.market').at(-1)!.input).toEqual({ months: 24, nature: 'travaux' }));
+    expect(flat((await screen.findByRole('list', { name: 'Par région' })).textContent)).toContain('Rabat-Salé-Kénitra60Ouverts : 16 · Suivis : 10');
+    expect(screen.getByText('Les 2 premiers sur 48.')).toBeInTheDocument();
+    noRawKeys();
+  });
+
+  it('buyers and rivals, then the contracts', async () => {
+    const { user } = renderAt('/a/marches/analyse?tab=acheteurs', { contracts: true });
+    expect(flat((await screen.findByRole('list', { name: 'Qui vous bat le plus souvent' })).textContent)).toBe('Travaux Démo SARL3Routes Exemple SA1');
+    expect(screen.getByText('Arrivé deuxième : 3 fois')).toBeInTheDocument();
+    expect(within(screen.getByRole('table', { name: 'Concurrents' })).getByText('+9,7 %')).toBeInTheDocument();
+    await user.click(tab('Contrats'));
+    expect(await screen.findByRole('list', { name: 'Vos marchés' })).toBeInTheDocument();
+    expect(tile('Vos marchés', 'Marchés en retard')).toBe('Marchés en retard1Le plus en retard : 26 j');
+    expect(tile('Vos marchés', 'Déjà facturé')).toContain('40 %');
+    expect(tile('Paiements attendus', 'Temps pour être payé')).toContain('74 j');
+    expect(screen.queryByLabelText('Période')).toBeNull();
+    noRawKeys();
+  });
+
+  it('nothing yet: each tab says so', async () => {
+    const { user } = renderAt('/a/marches/analyse', { contracts: true, analyse: { empty: true } });
+    expect(await screen.findByText(/Aucun appel d’offres pour le moment/)).toBeInTheDocument();
+    await user.click(tab('Marché public'));
+    expect(await screen.findByText('Aucun avis publié sur cette période.')).toBeInTheDocument();
+    await user.click(tab('Contrats'));
+    expect(await screen.findByText('Aucun marché pour le moment.')).toBeInTheDocument();
+  });
+
+  it('without contracts.view: no Contrats tab, its address opens the overview, the contracts are never asked', async () => {
+    const { calls } = renderAt('/a/marches/analyse?tab=contrats');
+    expect(await screen.findByRole('list', { name: 'Résultats de la période' })).toBeInTheDocument();
+    expect(screen.queryByRole('tab', { name: 'Contrats' })).toBeNull();
+    expect(calls('marches_reco.contracts')).toHaveLength(0);
   });
 });
