@@ -530,6 +530,8 @@ export const WARNING_CODES = [
   'opening_ytd_missing', 'opening_ytd_months_over',
   // engine (0955)
   'absence_exceeds_month', 'below_smig', 'cimr_rate_missing', 'negative_taxable_base', 'negative_net_to_pay', 'declared_days_over',
+  // 1625: the employer's share of the group pension is above what the law exempts (2027)
+  'employer_pension_over_limit',
 ] as const;
 export type WarningCode = (typeof WARNING_CODES)[number];
 
