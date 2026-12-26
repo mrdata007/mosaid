@@ -29,10 +29,10 @@ type Contracts = OpOutput<typeof marchesRecoContracts>;
 
 const num = formatNumber0;
 /** An amount inside an Arabic sentence keeps its own left-to-right order. */
-const ltr = (s: string) => (i18n.language === 'ar' ? `\u2066${s}\u2069` : s);
-const money = (centimes: number) => ltr(formatMoney(centimes));
+export const ltr = (s: string) => (i18n.language === 'ar' ? `\u2066${s}\u2069` : s);
+export const money = (centimes: number) => ltr(formatMoney(centimes));
 /** The big figures: whole dirhams, the unit may go to the next line on a phone (the number never breaks). */
-const dirhams = (centimes: number) => ltr(`${num(Math.round(centimes / 100))} ${CURRENCY_LABEL}`);
+export const dirhams = (centimes: number) => ltr(`${num(Math.round(centimes / 100))} ${CURRENCY_LABEL}`);
 const NONE = '—';
 const rateText = (n: number | null) => (n === null ? mt('analyse.rate.few') : mt('analyse.rate.pct', { pct: n }));
 const daysText = (n: number | null) => (n === null ? NONE : ft('days', { n: num(n) }));
@@ -51,14 +51,14 @@ export function Card({ title, info, children, wide }: { title: string; info?: st
 
 interface TileProps {
   label: string;
-  value: string;
+  value: ReactNode;
   /** Second line: what the number is about. */
-  note?: string | null;
+  note?: ReactNode;
   /** The same figure in the period just before: an arrow and the old value. */
   before?: { text: string; dir: -1 | 0 | 1 } | null;
   tone?: 'red' | 'orange';
 }
-function Tile({ label, value, note, before, tone }: TileProps) {
+export function Tile({ label, value, note, before, tone }: TileProps) {
   return (
     <li className="o-mp-full__tile" data-tone={tone}>
       <span className="o-mp-full__tile-label">{label}</span>
@@ -73,7 +73,7 @@ function Tile({ label, value, note, before, tone }: TileProps) {
     </li>
   );
 }
-const Tiles = ({ children, label }: { children: ReactNode; label: string }) => (
+export const Tiles = ({ children, label }: { children: ReactNode; label: string }) => (
   <ul className="o-mp-full__tiles" aria-label={label}>
     {children}
   </ul>
@@ -170,7 +170,7 @@ function MonthChart<K extends string>({ title, info, measures, months }: { title
   );
 }
 
-interface Col<R> {
+export interface Col<R> {
   key: string;
   head: string;
   num?: boolean;
@@ -179,10 +179,10 @@ interface Col<R> {
 /** Lines shown before "Voir les autres". */
 const FIRST_ROWS = 8;
 /** A table; on a phone each line is a card (first column on top, the others labelled under it). */
-export function Table<R>({ title, cols, rows, id }: { title: string; cols: Col<R>[]; rows: readonly R[]; id: (r: R) => string }) {
+export function Table<R>({ title, cols, rows, id, first = FIRST_ROWS }: { title: string; cols: Col<R>[]; rows: readonly R[]; id: (r: R) => string; first?: number }) {
   const [all, setAll] = useState(false);
   if (rows.length === 0) return <p className="o-mp-muted">{ft('nothing')}</p>;
-  const shown = all ? rows : rows.slice(0, FIRST_ROWS);
+  const shown = all ? rows : rows.slice(0, first);
   return (
     <>
     <div className="o-list__scroll o-mp-full__scroll" tabIndex={0} role="region" aria-label={title}>

@@ -112,8 +112,17 @@ export function DuplicateInvoice({ rec, onClose }: { rec: Invoice; onClose: () =
   return <NewInvoiceDialog onClose={onClose} source={rec} />;
 }
 
-export function NewInvoiceDialog({ onClose, invoicePath = INVOICE_PATH, source }: {
-  onClose: () => void; invoicePath?: string; source?: Invoice;
+/** Opened from a folder (Marchés > Dossiers, 1627): its client, the lines proposed, and the draft filed in it. */
+export interface InvoiceFolder {
+  id: string;
+  customer: Partner;
+  /** Prices as the company types them (`pricesIncludeVat`), an empty price is to type. */
+  lines: (Partial<TypedLine> & { itemName?: string | null })[];
+  pricesIncludeVat: boolean;
+}
+
+export function NewInvoiceDialog({ onClose, invoicePath = INVOICE_PATH, source, folder }: {
+  onClose: () => void; invoicePath?: string; source?: Invoice; folder?: InvoiceFolder;
 }) {
   const label = useLabel();
   const client = useApiClient();
@@ -132,16 +141,16 @@ export function NewInvoiceDialog({ onClose, invoicePath = INVOICE_PATH, source }
   const [problem, setProblem] = useState<NewInvoiceProblem | null>(null);
   const [refusal, setRefusal] = useState<CreateRefusal | null>(null);
   const [text, setText] = useState('');
-  const [customer, setCustomer] = useState<Partner | null>(() => source ? { id: source.customerId, name: source.customerName } : null);
+  const [customer, setCustomer] = useState<Partner | null>(() => source ? { id: source.customerId, name: source.customerName } : (folder?.customer ?? null));
   const [invoiceDateField, setInvoiceDateField] = useState<DateField>({ auto: true });
   const [dueDateField, setDueDateField] = useState<DateField>({ auto: true });
   const [invoiceDateTyping, setInvoiceDateTyping] = useState(false);
   const [dueDateTyping, setDueDateTyping] = useState(false);
   const company = useOp(meCompany, {});
   const pricesIncludeVat = company.data?.pricesIncludeVat ?? false;
-  const [lines, setLines] = useState<Row[]>(() => source ? copiedInvoiceLines(source, pricesIncludeVat) : [blank()]);
-  const [reviewedBasis, setReviewedBasis] = useState(pricesIncludeVat);
-  const staleCopy = !!source && reviewedBasis !== pricesIncludeVat;
+  const [lines, setLines] = useState<Row[]>(() => source ? copiedInvoiceLines(source, pricesIncludeVat) : folder?.lines.length ? folder.lines.map((l) => ({ ...blank(), ...l })) : [blank()]);
+  const [reviewedBasis, setReviewedBasis] = useState(folder?.pricesIncludeVat ?? pricesIncludeVat);
+  const staleCopy = (!!source || !!folder) && company.data !== undefined && reviewedBasis !== pricesIncludeVat;
   // Reset before painting the new basis. An uncertain write retains its exact body for replay.
   if (staleCopy && !fixed && !busy) {
     setLines(rows => rows.map(row => ({ ...row, price: '' })));
@@ -167,7 +176,7 @@ export function NewInvoiceDialog({ onClose, invoicePath = INVOICE_PATH, source }
 
   // typed work worth a question before it goes (customer picked/typed, dates edited, extra line added, or any line field changed)
   const dirty =
-    customer !== null ||
+    (customer !== null && !folder) ||
     text.trim() !== '' ||
     !invoiceDateField.auto ||
     !dueDateField.auto ||
@@ -224,8 +233,8 @@ export function NewInvoiceDialog({ onClose, invoicePath = INVOICE_PATH, source }
     try {
       const r = await write.send(client, () => {
         const plan = planNewInvoice(customer?.id ?? null, sentDates, linesToSend(lines));
-        return source && 'input' in plan
-          ? { input: { ...plan.input, expectedPricesIncludeVat: reviewedBasis } }
+        return (source || folder) && 'input' in plan
+          ? { input: { ...plan.input, expectedPricesIncludeVat: reviewedBasis, ...(folder ? { projectId: folder.id } : {}) } }
           : plan;
       });
       setFixed(write.fixed);
@@ -377,7 +386,7 @@ export function NewInvoiceDialog({ onClose, invoicePath = INVOICE_PATH, source }
               {SP}
               {customer.name}
               {SP}
-              {!locked && (
+              {!locked && !folder && (
                 <button type="button" className="o-link" onClick={() => setCustomer(null)}>
                   {label(k('change'))}
                 </button>

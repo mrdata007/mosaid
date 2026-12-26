@@ -1,0 +1,184 @@
+/* Marchés › Dossiers (1627): the list of folders and a folder. Tiles, bars and tables come from analyse.css. */
+.o-mp-folder {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 16px;
+}
+
+.o-mp-folder [role="tabpanel"] {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.o-mp-folder [role="tabpanel"] > .o-mp-full {
+  padding: 0;
+}
+
+/* one or two figures alone keep the size of a tile */
+.o-mp-folder .o-mp-full__tile {
+  max-inline-size: 340px;
+}
+
+.o-mp-folder__number {
+  white-space: nowrap;
+}
+
+.o-mp-folder__see {
+  min-block-size: 44px;
+}
+
+.o-mp-folder__unfold {
+  display: none;
+}
+
+.o-mp-folder__wide {
+  grid-column: 1 / -1;
+}
+
+.o-mp-folder__filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px;
+}
+
+.o-mp-folder__filters > label:not(.o-mp-folder__check) {
+  display: flex;
+  flex: 1 1 150px;
+  flex-direction: column;
+  gap: 4px;
+  max-inline-size: 260px;
+  color: var(--o-color-muted);
+  font-size: var(--mo-text-sm);
+}
+
+.o-mp-folder__filters > .o-mp-folder__search:not(.o-mp-folder__check) {
+  flex-basis: 240px;
+  max-inline-size: 400px;
+}
+
+.o-mp-folder__filters .o-field__input {
+  inline-size: 100%;
+  min-block-size: 44px;
+}
+
+.o-mp-folder__check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-block-size: 44px;
+}
+
+.o-mp-folder__check[data-off] {
+  color: var(--o-color-muted);
+}
+
+.o-mp-folder__check .o-mp-hint,
+.o-mp-folder__name > .o-mp-hint,
+.o-mp-folder__result > .o-mp-hint {
+  display: block;
+}
+
+.o-mp-folder__options {
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.o-mp-folder__chips,
+.o-mp-folder__head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+
+.o-mp-folder__head {
+  gap: 8px 16px;
+}
+
+.o-mp-folder__result[data-loss] {
+  color: var(--o-mp-red);
+}
+
+.o-mp-folder__notes {
+  margin: 0;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.o-mp-folder__sub {
+  margin: 8px 0 0;
+  font-size: var(--mo-text-lg);
+}
+
+.o-mp-folder__pair {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr));
+  gap: 0 16px;
+}
+
+.o-mp-folder__choices {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.o-mp-folder__choices li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-block: 8px;
+  border-block-end: 1px solid var(--o-color-border);
+}
+
+.o-mp-folder__choices .o-mp-hint {
+  display: block;
+}
+
+@media (width < 48em) {
+  .o-mp-folder {
+    padding: 12px;
+  }
+
+  .o-mp-folder__filters > label:not(.o-mp-folder__check) {
+    flex-basis: 40%;
+    max-inline-size: none;
+  }
+
+  .o-mp-folder__filters > .o-mp-folder__search:not(.o-mp-folder__check) {
+    flex-basis: 100%;
+    max-inline-size: none;
+  }
+
+  .o-mp-folder__filters > .o-mp-folder__unfold {
+    display: inline-flex;
+  }
+
+  .o-mp-folder__filters[data-folded] > :not(.o-mp-folder__search, .o-mp-folder__unfold) {
+    display: none;
+  }
+
+  /* the table of folders has a frame: its cards keep off it */
+  .o-mp-folder > .o-mp-full__scroll .o-list__row {
+    padding: 12px;
+  }
+
+  html[data-customer] .o-mp-page .o-mp-folder > .o-mp-full__scroll .o-mp-full__table .o-list__row > .o-list__cell,
+  .o-mp-folder > .o-mp-full__scroll .o-list__row > .o-list__cell {
+    padding-inline: 0;
+  }
+
+  .o-mp-folder .o-mp-buttons .o-link {
+    display: inline-flex;
+    align-items: center;
+    min-block-size: 44px;
+  }
+
+  .o-mp-folder__actions > .o-btn {
+    flex: 1 1 auto;
+  }
+}

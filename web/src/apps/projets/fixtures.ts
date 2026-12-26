@@ -454,7 +454,8 @@ export function projetsServer(opts: ProjetsOptions = {}) {
     const byKind = { subcontracting: 0, equipment: 0, transport: 0, bank_fees: 0, penalties: 0, other: 0 };
     if (pid === projId(1)) {
       for (const c of costLines) {
-        if (c.kind === 'materials') materials += c.amountCentimes;
+        if (c.source === 'cost_basis_switch') materials += c.amountCentimes;
+        else if (c.kind === 'materials' || c.kind === 'labour') byKind.other += c.amountCentimes;
         else byKind[c.kind] += c.amountCentimes;
       }
     }
