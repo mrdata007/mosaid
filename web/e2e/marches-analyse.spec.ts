@@ -28,7 +28,7 @@ test.describe('M-MP-60 Analyse', () => {
   test('three tabs (baselines); an old result added; two pasted', async ({ page }) => {
     test.setTimeout(120_000);
     const seen = await analyse(page);
-    await page.goto('/a/marches/analyse');
+    await page.goto('/a/marches/analyse?tab=resultats');
     await expect(page.getByText('En tout : 4 gagnés sur 12 décidés.')).toBeVisible();
     await expect(page.getByRole('table', { name: 'Nature et taille' }).getByText('trop peu pour un taux').first()).toBeVisible();
     await settle(page);

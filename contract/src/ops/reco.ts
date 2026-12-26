@@ -776,6 +776,164 @@ export const marchesRecoPricePosition = defineOp({
   }),
 });
 
+// ---- Analyse, the full picture (1626) ------------------------------------------------------------------
+
+const Count = z.number().int();
+const Centimes = z.number().int();
+/** The period in months, the current one included ("12" = this month and the 11 before). */
+export const ANALYSE_MONTHS = [3, 6, 12, 24, 36] as const;
+const AnalysePeriod = z.strictObject({
+  months: z.union([z.literal(3), z.literal(6), z.literal(12), z.literal(24), z.literal(36)]).default(12),
+  nature: TenderNature.nullable().default(null),
+});
+const MonthText = z.string().regex(/^\d{4}-\d{2}$/);
+/**
+ * unknownAmounts = results of the period without an amount or on an HT basis: never added to wonCentimes / lostCentimes
+ * (TTC only). A won tender counts the lots won only. ratePct null under 5 decided.
+ */
+const OverviewFigures = z.strictObject({
+  followed: Count,
+  submitted: Count,
+  won: Count,
+  lost: Count,
+  ratePct: Count.nullable(),
+  wonCentimes: Centimes,
+  lostCentimes: Centimes,
+  unknownAmounts: Count,
+});
+const ActivityCut = PatternCut.extend({ followed: Count, submitted: Count, wonCentimes: Centimes });
+const MoneyCut = z.strictObject({ key: z.string(), count: Count, centimes: Centimes });
+
+/**
+ * tenders.view. Our tenders and results over a period (from the 1st of the month), against the same length just before.
+ * `open`, `weeks` (deadlines of the 8 weeks from this Monday) and `cautions` are today's state, whatever the period;
+ * `cautions` ignores the nature. funnel = the tenders added in the period and what became of them. gaps = our lost
+ * prices against the winner's ('under' = we were not dearer). rivals = who won what we lost, when the name was typed.
+ */
+export const marchesRecoOverview = defineOp({
+  name: 'marches_reco.overview',
+  input: AnalysePeriod,
+  output: z.strictObject({
+    from: DayText,
+    to: DayText,
+    current: OverviewFigures,
+    previous: OverviewFigures,
+    open: z.strictObject({ preparing: Count, preparingEstimateCentimes: Centimes, waiting: Count, waitingBidCentimes: Centimes }),
+    funnel: z.strictObject({ followed: Count, go: Count, submitted: Count, won: Count, lost: Count, noGo: Count, cancelled: Count }),
+    months: z.array(z.strictObject({ month: MonthText, followed: Count, submitted: Count, won: Count, lost: Count, wonCentimes: Centimes })),
+    natures: z.array(ActivityCut),
+    buyersTotal: Count,
+    buyers: z.array(ActivityCut.extend({ lastOn: DayText })).max(15),
+    team: z.array(ActivityCut.extend({ openNow: Count })),
+    rivals: z.array(z.strictObject({ name: z.string(), count: Count, totalCentimes: Centimes, lastOn: DayText, medianGapPct: z.number().nullable() })).max(15),
+    gaps: z.strictObject({ under: Count, to2: Count, to5: Count, to10: Count, to20: Count, over20: Count }),
+    second: Count,
+    speed: z.strictObject({ toFileDays: Count.nullable(), beforeDeadlineDays: Count.nullable(), toResultDays: Count.nullable() }),
+    weeks: z.array(z.strictObject({ from: DayText, count: Count })),
+    cautions: z.strictObject({
+      blockedCentimes: Centimes,
+      blockedCount: Count,
+      toSetUpCentimes: Centimes,
+      overdueCentimes: Centimes,
+      overdueCount: Count,
+      kinds: z.array(MoneyCut),
+      banks: z.array(MoneyCut).max(10),
+    }),
+    results: z
+      .array(
+        z.strictObject({
+          source: z.enum(['tender', 'history', 'contract']),
+          id: Id,
+          decidedOn: DayText,
+          reference: z.string().nullable(),
+          object: z.string(),
+          buyerName: z.string(),
+          result: HistoryResult,
+          ourRank: Count.nullable(),
+          ourCentimes: Centimes.nullable(),
+          winnerCentimes: Centimes.nullable(),
+          basis: AmountsBasis,
+          gapPct: z.number().nullable(),
+          winnerName: z.string().nullable(),
+          lostReason: z.string().nullable(),
+        }),
+      )
+      .max(20),
+  }),
+});
+
+const MarketCut = z.strictObject({ key: z.string(), count: Count, open: Count, followed: Count, estimateCentimes: Centimes });
+
+/**
+ * tenders.view. The public notices Mosaid first read in the period. followed = this company made a tender from it.
+ * regions: a code of RECO_REGIONS or 'inconnue'; a place naming two regions counts in both. Estimates are TTC;
+ * withoutEstimate = notices that print none.
+ */
+export const marchesRecoMarket = defineOp({
+  name: 'marches_reco.market',
+  input: AnalysePeriod,
+  output: z.strictObject({
+    from: DayText,
+    to: DayText,
+    total: Count,
+    open: Count,
+    closingWeek: Count,
+    followed: Count,
+    estimateCentimes: Centimes,
+    withoutEstimate: Count,
+    medianEstimateCentimes: Centimes.nullable(),
+    medianDaysToBid: Count.nullable(),
+    months: z.array(z.strictObject({ month: MonthText, count: Count, followed: Count, estimateCentimes: Centimes })),
+    natures: z.array(MarketCut),
+    bands: z.array(MarketCut),
+    procedures: z.array(MarketCut),
+    regions: z.array(MarketCut),
+    buyersTotal: Count,
+    buyers: z.array(MarketCut).max(15),
+  }),
+});
+
+/** contracts.view. Today's state of the contracts (public and private, as contracts.list). billed = décomptes invoiced, not cancelled, TTC. */
+export const marchesRecoContracts = defineOp({
+  name: 'marches_reco.contracts',
+  input: z.strictObject({}),
+  output: z.strictObject({
+    total: Count,
+    running: Count,
+    runningCentimes: Centimes,
+    runningBilledCentimes: Centimes,
+    amendmentsCentimes: Centimes,
+    lateCount: Count,
+    worstLateDays: Count,
+    payments: z.strictObject({
+      waitingCount: Count,
+      waitingCentimes: Centimes,
+      lateCount: Count,
+      lateCentimes: Centimes,
+      worstLateDays: Count,
+      interestCentimes: Centimes,
+      medianDaysToPay: Count.nullable(),
+    }),
+    statuses: z.array(MoneyCut),
+    rows: z
+      .array(
+        z.strictObject({
+          id: Id,
+          number: z.string(),
+          object: z.string(),
+          customerName: z.string(),
+          status: z.string(),
+          initialCentimes: Centimes,
+          currentCentimes: Centimes,
+          billedCentimes: Centimes,
+          plannedEnd: DayText.nullable(),
+          daysLate: Count,
+        }),
+      )
+      .max(20),
+  }),
+});
+
 /** Slices R1 + R3 (database 0180 – 0182): registered in the API, part of ALL_OPS. */
 export const RECO_OPS = [
   marchesRecoProfileGet,
@@ -799,4 +957,7 @@ export const RECO_OPS = [
   marchesRecoHistoryDelete,
   marchesRecoPatterns,
   marchesRecoPricePosition,
+  marchesRecoOverview,
+  marchesRecoMarket,
+  marchesRecoContracts,
 ] as const;

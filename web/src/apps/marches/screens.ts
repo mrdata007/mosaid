@@ -2,6 +2,8 @@
 // Catalogues first (i18n/index.ts): the text these screens read loads with them.
 import '../../i18n/ns/marches';
 import '../../i18n/ns/compta';
+import '../../i18n/ns/accueil';
+import '../../i18n/ns/ventes';
 import '../../i18n/ns/views';
 import '../../i18n/ns/documents';
 import type { AppScreens } from '../registry';
@@ -12,6 +14,7 @@ import { ConfigurationPage } from './config';
 import { CONTRACT_FORM, CONTRACTS_KANBAN, CONTRACTS_LIST } from './contracts';
 import { ATTACHEMENT_FORM, DECOMPTE_FORM, DECOMPTES_LIST } from './decomptes';
 import { DossierPage } from './dossier';
+import { FoldersPage } from './folders';
 import { GUARANTEE_FORM, GUARANTEES_KANBAN, GUARANTEES_LIST } from './guarantees';
 import { NOTICE_FORM, NOTICES_KANBAN, NOTICES_LIST } from './notices';
 import { EcheancesPage, PiecesPage } from './pages';
@@ -23,6 +26,7 @@ import './marches.css';
 import './notices.css';
 import './reco.css';
 import './analyse.css';
+import './folders.css';
 
 export const SCREENS: AppScreens = {
   'appels-offres': { kanban: TENDERS_KANBAN, list: TENDERS_LIST, form: TENDER_FORM },
@@ -33,6 +37,7 @@ export const SCREENS: AppScreens = {
   echeances: { page: EcheancesPage },
   pieces: { page: PiecesPage },
   configuration: { page: ConfigurationPage },
+  dossiers: { page: FoldersPage },
   contrats: { list: CONTRACTS_LIST, kanban: CONTRACTS_KANBAN, form: CONTRACT_FORM },
   decomptes: { list: DECOMPTES_LIST, form: DECOMPTE_FORM },
   paiements: { page: PaiementsPage },

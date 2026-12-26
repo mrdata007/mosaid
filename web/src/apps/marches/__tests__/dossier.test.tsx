@@ -187,7 +187,7 @@ describe('the page', () => {
 
   it('the contract form has a "Dossier" smart button to the page', { timeout: 60_000 }, async () => {
     renderAt(`/a/marches/contrats/${K}`);
-    expect(await screen.findByRole('link', { name: /^Dossier/ }, { timeout: 15_000 })).toHaveAttribute('href', `/a/marches/dossier?contract=${K}`);
+    expect(await screen.findByRole('link', { name: /^Dossier(?!s)/ }, { timeout: 15_000 })).toHaveAttribute('href', `/a/marches/dossier?contract=${K}`);
   });
 
   it('Paiements ?contract=<id> asks the server for that contract only', { timeout: 60_000 }, async () => {

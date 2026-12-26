@@ -535,6 +535,43 @@ describe('a private contract: no payment clock, no interest', () => {
   });
 });
 
+describe('marches_reco.contracts (1626) says the same as the contract and payment lists', () => {
+  it('running contracts, amendments, billed, late, statuses and payments add up to contracts.list / public_payments.list', async () => {
+    const v = await data<Row & { payments: Row; statuses: Row[]; rows: Row[] }>('marches_reco.contracts', ventes());
+    const all = (await data<{ rows: Row[] }>('contracts.list', ventes(), {})).rows;
+    const sum = (rows: Row[], k: string) => rows.reduce((n, r) => n + Number(r[k] ?? 0), 0);
+    const running = all.filter((r) => ['notifie', 'en_cours', 'ajourne'].includes(String(r.status)));
+    const late = running.filter((r) => Number(r.daysLate) > 0);
+    expect(all.length).toBeGreaterThan(2);
+    expect(sum(all, 'invoicedTtcCentimes')).toBeGreaterThan(0);
+    expect(v).toMatchObject({
+      total: all.length,
+      running: running.length,
+      runningCentimes: sum(running, 'currentTtcCentimes'),
+      runningBilledCentimes: sum(running, 'invoicedTtcCentimes'),
+      amendmentsCentimes: sum(running, 'currentTtcCentimes') - sum(running, 'initialTtcCentimes'),
+      lateCount: late.length,
+      worstLateDays: Math.max(0, ...late.map((r) => Number(r.daysLate))),
+    });
+    expect(sum(v.statuses, 'centimes')).toBe(sum(all, 'currentTtcCentimes'));
+    for (const r of v.rows) {
+      const x = all.find((y) => y.id === r.id)!;
+      expect(r).toMatchObject({ number: x.number, customerName: x.customerName, initialCentimes: x.initialTtcCentimes, currentCentimes: x.currentTtcCentimes, billedCentimes: x.invoicedTtcCentimes, plannedEnd: x.plannedEndOn, daysLate: x.daysLate });
+    }
+    const pays = async (state: string) => (await data<{ rows: Row[] }>('public_payments.list', ventes(), { state })).rows;
+    const [waiting, overdue] = [await pays('waiting'), await pays('late')];
+    expect(overdue.length).toBeGreaterThan(0);
+    expect(v.payments).toMatchObject({
+      waitingCount: waiting.length,
+      waitingCentimes: sum(waiting, 'baseCentimes'),
+      lateCount: overdue.length,
+      lateCentimes: sum(overdue, 'baseCentimes'),
+      worstLateDays: Math.max(0, ...overdue.map((r) => Number(r.daysLate))),
+      interestCentimes: sum([...waiting, ...overdue], 'interestCentimes'),
+    });
+  });
+});
+
 describe('roles and the company wall', () => {
   it('checker reads, never writes; a role without contracts.view is refused; company B sees nothing of A', async () => {
     const K = (await data<{ rows: Row[] }>('contracts.list', ventes(), { search: { field: 'number', text: 'M-001' } })).rows[0]!.id as string;

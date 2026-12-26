@@ -31,6 +31,7 @@ export const MARCHES: AppDef = {
     leaf('appels-offres'),
     { ...leaf('recommandes'), badge: AlertsBadge },
     leaf('avis'),
+    leaf('dossiers'),
     leaf('contrats'),
     leaf('cautions'),
     leaf('decomptes'),
@@ -54,6 +55,8 @@ export const MARCHES: AppDef = {
     avis: act('avis', [], ['kanban', 'list']),
     // M-MP-07 Recommandés (marches_reco.list; the board above stays the opening screen); M-MP-08 its side panel (reco.tsx)
     recommandes: act('recommandes', []),
+    // Dossiers (1627): one folder per client contract or project (folders.tsx; ?id= opens one)
+    dossiers: act('dossiers', ['contracts.view']),
     // M-MP-20 list (default) · board by status
     contrats: act('contrats', ['contracts.view'], ['list', 'kanban'], ['list', 'kanban']),
     decomptes: act('decomptes', ['contracts.view'], ['list'], ['list']),

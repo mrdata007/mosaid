@@ -29,6 +29,7 @@ import { inventaireServer } from '../src/apps/inventaire/fixtures';
 import { aiServer } from '../src/apps/marches/ai-fixtures';
 import { analyseServer } from '../src/apps/marches/analyse-fixtures';
 import { contractsServer } from '../src/apps/marches/contract-fixtures';
+import { foldersServer } from '../src/apps/marches/folders-fixtures';
 import { marchesServer } from '../src/apps/marches/fixtures';
 import { noticesServer } from '../src/apps/marches/notice-fixtures';
 import { recoServer } from '../src/apps/marches/reco-fixtures';
@@ -174,7 +175,7 @@ export async function scrollFixtures(page: Page) {
     }),
     ...guideServer(), ...base, ...accueilServer(permissions), ...chantiersServer().entries, ...taxesServer().entries,
     ...crmServer().entries, ...workersServer().entries, ...fabricationServer().entries, ...inboxServer().entries,
-    ...inventaireServer().entries, ...mp.entries, ...contractsServer(mp).entries, ...aiServer().entries, ...analyseServer().entries,
+    ...inventaireServer().entries, ...mp.entries, ...contractsServer(mp).entries, ...foldersServer(), ...aiServer().entries, ...analyseServer().entries,
     ...noticesServer().entries, ...recoServer().entries, ...admin.entries, ...pointageServer().entries, ...posteServer().entries,
     ...projetsServer().entries, ...creditRepsServer().entries, ...sales.entries, ...verificationServer().entries,
   ];

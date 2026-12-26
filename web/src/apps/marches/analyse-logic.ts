@@ -3,7 +3,8 @@
 // (marches:analyse.*). A rate is shown only when the server sent one (null under 5 decided: "trop peu pour un taux");
 // a median only when it sent one (null under 3 rows: the rows are listed). No date maths: dates are 'YYYY-MM-DD'
 // text, typed as jj/mm/aaaa and turned into that text (views/form/parse). Amounts TTC unless the row says HT.
-import type { marchesRecoHistoryList, marchesRecoHistorySave, marchesRecoPatterns, marchesRecoPricePosition, OpInput, OpOutput } from '@erp/contract';
+import { ANALYSE_MONTHS } from '@erp/contract';
+import type { marchesRecoHistoryList, marchesRecoHistorySave, marchesRecoOverview, marchesRecoPatterns, marchesRecoPricePosition, OpInput, OpOutput } from '@erp/contract';
 import { formatNumber2 } from '../../i18n/format';
 import { dateText, parseDateText, parseMoney, normalizeNumberText } from '../../views/form/parse';
 import { mt } from './ui';
@@ -17,14 +18,24 @@ export type HistoryFields = OpInput<typeof marchesRecoHistorySave>['fields'];
 export type CutKind = 'natureBand' | 'buyerType' | 'family' | 'zone' | 'procedure';
 export const CUTS: readonly CutKind[] = ['natureBand', 'buyerType', 'family', 'zone', 'procedure'];
 export const PRICE_CUTS: readonly ('family' | 'natureBand' | 'buyerType')[] = ['family', 'natureBand', 'buyerType'];
-export type AnalyseTab = 'resultats' | 'prix' | 'anciens';
-export const TABS: readonly AnalyseTab[] = ['resultats', 'prix', 'anciens'];
+export type AnalyseTab = 'ensemble' | 'marche' | 'acheteurs' | 'contrats' | 'resultats' | 'prix' | 'anciens';
+export const TABS: readonly AnalyseTab[] = ['ensemble', 'marche', 'acheteurs', 'contrats', 'resultats', 'prix', 'anciens'];
+/** The tabs read over a period and a nature (1626); the others say everything they have. */
+export const PERIOD_TABS: readonly AnalyseTab[] = ['ensemble', 'marche', 'acheteurs'];
+export type AnalysePeriod = Required<OpInput<typeof marchesRecoOverview>>;
 const NATURES = ['travaux', 'fournitures', 'services'] as const;
 const PROCEDURES = ['aoo', 'aor', 'concours', 'consultation', 'bon_de_commande', 'autre'] as const;
 const BANDS = ['b0', 'b1', 'b2', 'b3', 'b4'] as const;
 
 export function tabOf(param: string | null): AnalyseTab {
-  return (TABS as readonly string[]).includes(param ?? '') ? (param as AnalyseTab) : 'resultats';
+  return (TABS as readonly string[]).includes(param ?? '') ? (param as AnalyseTab) : 'ensemble';
+}
+
+/** The period (?mois=) and the nature (?nature=) of the address; 12 months and every nature when absent or unknown. */
+export function periodOf(params: URLSearchParams): AnalysePeriod {
+  const months = ANALYSE_MONTHS.find((m) => String(m) === params.get('mois')) ?? 12;
+  const nature = NATURES.find((n) => n === params.get('nature')) ?? null;
+  return { months, nature };
 }
 
 /** "1,5" from 1.5; "8" from 8 (one decimal at most, French comma). */

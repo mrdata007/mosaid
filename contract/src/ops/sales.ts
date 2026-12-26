@@ -329,7 +329,9 @@ export const invoicesCreate = defineOp({
     dueDate: IsoDate.nullable().default(null),
     /** Invoice from a sales order (S2): the database checks customer and quantities (0077: each order line up to its basis by the item invoicePolicy, other live drafts counted -> 400 over_invoiced, no draft made). */
     salesOrderId: Id.nullable().default(null),
-  }),
+    /** 1627: the project (Marchés > Dossiers) it bills, same client; a project's invoice from an order takes the order's. */
+    projectId: Id.optional(),
+  }).refine((i) => i.projectId === undefined || i.salesOrderId === null),
   output: IdAnswer,
 });
 

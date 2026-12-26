@@ -32,6 +32,8 @@ export const SENSITIVE_COLUMNS: readonly (readonly [table: string, column: strin
   // Marchés publics (0068): the owner's cost of a bid line; read through app.tender_line_costs and
   // app.tender_totals (costs.view).
   ['tender_price_lines', 'estimated_cost_centimes'],
+  // 1627: read through app.marche_folder_products (costs.view).
+  ['marche_products', 'unit_cost_centimes'],
   // sage-task-1
   ['worker_proposal_ids', 'id_number'],
   ['bank_accounts', 'rib_enc'],
