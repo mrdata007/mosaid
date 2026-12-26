@@ -313,10 +313,10 @@ function FolderPage({ id }: { id: string }) {
   const start = () => void w.run(() => client.callOp(marcheFoldersSetStatus, { folderId: id, status: 'in_progress', reason: null }), () => {}, fk('status.done.in_progress'));
   const archive = (archived: boolean) => void w.run(() => client.callOp(marcheFoldersArchive, { folderId: id, archived }), () => {}, fk(archived ? 'archived' : 'unarchived'));
   const more: { key: string; text: string; on: () => void }[] = [
-    ...(f.can.close ? [{ key: 'completed', text: ft('status.do.completed'), on: () => setOpen({ is: 'status', status: 'completed' }) }] : []),
+    ...(f.can.complete ? [{ key: 'completed', text: ft('status.do.completed'), on: () => setOpen({ is: 'status', status: 'completed' }) }] : []),
     ...(f.can.reopen ? [{ key: 'reopen', text: ft('status.do.in_progress'), on: () => setOpen({ is: 'status', status: 'in_progress' }) }] : []),
     ...(f.can.archive ? [{ key: 'archive', text: ft(f.archived ? 'unarchive' : 'archive'), on: () => archive(!f.archived) }] : []),
-    ...(f.can.close ? [{ key: 'cancelled', text: ft('status.do.cancelled'), on: () => setOpen({ is: 'status', status: 'cancelled' }) }] : []),
+    ...(f.can.cancel ? [{ key: 'cancelled', text: ft('status.do.cancelled'), on: () => setOpen({ is: 'status', status: 'cancelled' }) }] : []),
   ];
   const left = f.status === 'in_progress' ? daysFromToday(f.endOn) : null;
   return (

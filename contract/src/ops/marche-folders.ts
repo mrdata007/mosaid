@@ -134,7 +134,8 @@ export const marcheFoldersGet = defineOp({
     can: z.strictObject({
       edit: z.boolean(),
       start: z.boolean(),
-      close: z.boolean(),
+      complete: z.boolean(),
+      cancel: z.boolean(),
       reopen: z.boolean(),
       archive: z.boolean(),
       addExpense: z.boolean(),

@@ -212,6 +212,13 @@ describe('Dossiers (a folder)', () => {
     await waitFor(() => expect(last(calls('marche_folders.set_status'))).toEqual({ folderId: folderId(1), status: 'cancelled', reason: 'Projet abandonné' }));
   });
 
+  it('a draft can be started or cancelled, not completed', async () => {
+    const { user } = renderAt(FOLDER, { server: { draft: true } });
+    await user.click(await screen.findByRole('button', { name: 'Autres actions' }));
+    expect(screen.getByRole('menuitem', { name: 'Annuler le dossier' })).toBeInTheDocument();
+    expect(screen.queryByRole('menuitem', { name: 'Terminer le dossier' })).not.toBeInTheDocument();
+  });
+
   it('without the money rights: two tabs, no money, no button, and nothing hidden is asked', async () => {
     const { calls } = renderAt(`${FOLDER}&tab=factures`, { codes: ['contracts.view', 'tenders.view'], server: { readOnly: true } });
     expect(await screen.findByRole('list', { name: "Vue d'ensemble" })).toBeInTheDocument();

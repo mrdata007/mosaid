@@ -37,15 +37,17 @@ CREATE TABLE public.marche_folders (
   code       text CHECK (code = btrim(code) AND length(code) BETWEEN 1 AND 60),   -- NULL only on a contract's folder (its number is used)
   start_on   date,
   end_on     date,
+  removed    boolean NOT NULL DEFAULT false,   -- its project is in the recycle bin: the reference is free for another folder
   created_by uuid NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (company_id, project_id),
-  UNIQUE (company_id, code),
   CHECK (end_on >= start_on),
   FOREIGN KEY (company_id, project_id) REFERENCES public.projects (company_id, id),
   FOREIGN KEY (company_id, created_by) REFERENCES app.company_record_actors (company_id, user_id)
 );
+
+CREATE UNIQUE INDEX marche_folders_code_key ON public.marche_folders (company_id, code) WHERE NOT removed;
 
 CREATE TABLE public.marche_products (
   id                 uuid PRIMARY KEY DEFAULT gen_random_uuid(),
@@ -103,6 +105,88 @@ END $tables$;
 CREATE TRIGGER project_link_guard BEFORE INSERT OR UPDATE OF project_id ON public.marche_folders FOR EACH ROW EXECUTE FUNCTION app._project_link_guard();
 CREATE TRIGGER project_link_guard BEFORE INSERT OR UPDATE OF project_id ON public.marche_products FOR EACH ROW EXECUTE FUNCTION app._project_link_guard();
 CREATE TRIGGER project_link_guard BEFORE INSERT OR UPDATE OF project_id ON public.marche_invoice_links FOR EACH ROW EXECUTE FUNCTION app._project_link_guard();
+
+-- 1562 body with the products and the filed invoices of a folder: a draft that holds one is not removed.
+CREATE OR REPLACE FUNCTION app._project_removal_blocked(p_company uuid, p_project uuid)
+RETURNS boolean
+LANGUAGE sql STABLE SET search_path = app, public, pg_temp
+AS $$
+  SELECT EXISTS (
+    SELECT 1 FROM public.project_budgets b
+     WHERE b.company_id = p_company AND b.project_id = p_project
+       AND (b.frozen_at IS NOT NULL OR b.planned_sale_price_centimes IS NOT NULL
+         OR b.planned_start IS NOT NULL OR b.planned_end IS NOT NULL)
+  )
+  OR EXISTS (SELECT 1 FROM public.project_budget_lines WHERE company_id = p_company AND project_id = p_project)
+  OR EXISTS (SELECT 1 FROM public.production_runs WHERE company_id = p_company AND project_id = p_project)
+  OR EXISTS (SELECT 1 FROM public.stock_movements WHERE company_id = p_company AND project_id = p_project)
+  OR EXISTS (SELECT 1 FROM public.supplier_invoice_lines WHERE company_id = p_company AND project_id = p_project)
+  OR EXISTS (SELECT 1 FROM public.quotes WHERE company_id = p_company AND project_id = p_project)
+  OR EXISTS (SELECT 1 FROM public.sales_orders WHERE company_id = p_company AND project_id = p_project)
+  OR EXISTS (SELECT 1 FROM public.delivery_notes WHERE company_id = p_company AND project_id = p_project)
+  OR EXISTS (SELECT 1 FROM public.invoices WHERE company_id = p_company AND project_id = p_project)
+  OR EXISTS (SELECT 1 FROM public.expenses WHERE company_id = p_company AND project_id = p_project)
+  OR EXISTS (SELECT 1 FROM public.project_collaborators WHERE company_id = p_company AND project_id = p_project AND assigned)
+  OR EXISTS (SELECT 1 FROM public.project_tasks WHERE company_id = p_company AND project_id = p_project)
+  OR EXISTS (SELECT 1 FROM public.timesheet_lines WHERE company_id = p_company AND project_id = p_project)
+  OR EXISTS (SELECT 1 FROM public.tenders WHERE company_id = p_company AND project_id = p_project)
+  OR EXISTS (SELECT 1 FROM public.locations WHERE company_id = p_company AND project_id = p_project)
+  OR EXISTS (SELECT 1 FROM public.chantiers WHERE company_id = p_company AND project_id = p_project)
+  OR EXISTS (SELECT 1 FROM public.project_lots WHERE company_id = p_company AND project_id = p_project)
+  OR EXISTS (SELECT 1 FROM public.project_cost_lots WHERE company_id = p_company AND project_id = p_project)
+  OR EXISTS (SELECT 1 FROM public.chantier_members WHERE company_id = p_company AND project_id = p_project)
+  OR EXISTS (SELECT 1 FROM public.site_requests WHERE company_id = p_company AND project_id = p_project)
+  OR EXISTS (SELECT 1 FROM public.worker_proposals WHERE company_id = p_company AND project_id = p_project)
+  OR EXISTS (SELECT 1 FROM public.attendance_sheets WHERE company_id = p_company AND project_id = p_project)
+  OR EXISTS (SELECT 1 FROM public.attendance_days WHERE company_id = p_company AND project_id = p_project)
+  OR EXISTS (SELECT 1 FROM public.contracts WHERE company_id = p_company AND project_id = p_project)
+  OR EXISTS (SELECT 1 FROM public.marche_products WHERE company_id = p_company AND project_id = p_project)
+  OR EXISTS (SELECT 1 FROM public.marche_invoice_links WHERE company_id = p_company AND project_id = p_project)
+  OR EXISTS (SELECT 1 FROM public.ledger_lines WHERE company_id = p_company AND project_id = p_project)
+  OR EXISTS (SELECT 1 FROM public.ledger_source_line_postings WHERE company_id = p_company AND project_id = p_project)
+  OR EXISTS (SELECT 1 FROM public.finance_alerts WHERE company_id = p_company AND project_id = p_project)
+  OR EXISTS (SELECT 1 FROM public.cost_basis_switch_project_adjustments WHERE company_id = p_company AND project_id = p_project)
+  OR EXISTS (SELECT 1 FROM public.calc_project_links WHERE company_id = p_company AND project_id = p_project)
+  OR EXISTS (SELECT 1 FROM public.purchase_orders WHERE company_id = p_company AND project_id = p_project)
+  OR EXISTS (SELECT 1 FROM public.drive_documents
+              WHERE company_id = p_company AND linked_type = 'project' AND linked_id = p_project)
+$$;
+
+-- A draft folder removed in Projets frees its reference; restored, it takes it back, or "reference (2)" when another folder or contract has it by now.
+CREATE FUNCTION app._marche_folder_filing() RETURNS trigger
+  LANGUAGE plpgsql
+  SET search_path = app, public, pg_temp
+  AS $$
+  DECLARE
+    v_code text;
+    v_try text;
+    n integer := 1;
+  BEGIN
+    IF NEW.filing_state = 'removed' THEN
+      UPDATE public.marche_folders SET removed = true WHERE company_id = NEW.company_id AND project_id = NEW.id;
+      RETURN NULL;
+    END IF;
+    SELECT f.code INTO v_code FROM public.marche_folders f WHERE f.company_id = NEW.company_id AND f.project_id = NEW.id;
+    IF NOT FOUND THEN
+      RETURN NULL;
+    END IF;
+    v_try := v_code;
+    LOOP
+      IF v_try IS NULL OR NOT EXISTS (SELECT 1 FROM public.contracts k WHERE k.company_id = NEW.company_id AND k.number = v_try AND k.project_id <> NEW.id) THEN
+        BEGIN
+          UPDATE public.marche_folders SET removed = false, code = v_try WHERE company_id = NEW.company_id AND project_id = NEW.id;
+          RETURN NULL;
+        EXCEPTION WHEN unique_violation THEN
+          NULL;
+        END;
+      END IF;
+      n := n + 1;
+      v_try := btrim(left(v_code, 54)) || ' (' || n || ')';
+    END LOOP;
+  END
+  $$;
+CREATE TRIGGER marche_folder_filing AFTER UPDATE OF filing_state ON public.projects
+  FOR EACH ROW WHEN ((OLD.filing_state = 'removed') <> (NEW.filing_state = 'removed')) EXECUTE FUNCTION app._marche_folder_filing();
 
 -- ---------------------------------------------------------------------------------------------
 -- 2. Expenses: what it was for, and two more kinds (raw materials and labour paid as an expense)
@@ -185,7 +269,8 @@ CREATE OR REPLACE FUNCTION app.project_other_by_kind(p_project_id uuid) RETURNS 
 -- ---------------------------------------------------------------------------------------------
 
 -- The folders this person may see (every one, or one). A contract decides the reference, value, dates and state.
-CREATE FUNCTION app._marche_folder_rows(p_project uuid) RETURNS TABLE (
+-- p_plain: without the contracts' amounts and deadlines, which are worked out one contract at a time (null there).
+CREATE FUNCTION app._marche_folder_rows(p_project uuid, p_plain boolean DEFAULT false) RETURNS TABLE (
     project_id uuid, code text, title text, notes text, customer_id uuid, customer_name text, status text, archived boolean,
     start_on date, end_on date, value_centimes bigint, value_vat_centimes bigint, contract_id uuid, contract_count integer, created_at timestamptz)
   LANGUAGE sql STABLE
@@ -201,8 +286,8 @@ CREATE FUNCTION app._marche_folder_rows(p_project uuid) RETURNS TABLE (
              min(coalesce(dl.start_on, x.approval_notified_on)) AS start_on, max(dl.planned_end) AS end_on,
              bool_and(x.status = 'resilie') AS cancelled, bool_and(x.status IN ('solde', 'resilie')) AS done
         FROM public.contracts x
-        CROSS JOIN LATERAL app._contract_amount_now(x.id) am
-        CROSS JOIN LATERAL app._contract_deadline(x.id, NULL) dl
+        LEFT JOIN LATERAL app._contract_amount_now(x.id) am ON NOT p_plain
+        LEFT JOIN LATERAL app._contract_deadline(x.id, NULL) dl ON NOT p_plain
        WHERE x.company_id = app.current_company_id() AND (p_project IS NULL OR x.project_id = p_project)
        GROUP BY x.project_id
     )
@@ -223,7 +308,8 @@ CREATE FUNCTION app._marche_folder_rows(p_project uuid) RETURNS TABLE (
       LEFT JOIN public.customers cu ON cu.company_id = p.company_id AND cu.id = coalesce(k.customer, p.customer_id)
      WHERE p.company_id = app.current_company_id() AND (p_project IS NULL OR p.id = p_project)
        AND p.filing_state <> 'removed' AND (f.project_id IS NOT NULL OR k.pid IS NOT NULL)
-       AND app.can_see_project(p.id)
+       -- the same rule twice: app.visible_projects reads it once for all the projects
+       AND CASE WHEN p_project IS NULL THEN p.id IN (SELECT app.visible_projects(false)) ELSE app.can_see_project(p.id) END
   $$;
 
 -- The invoices of folders: made for the project, billed by a décompte of its contract, or filed afterwards. Each once.
@@ -437,9 +523,8 @@ CREATE FUNCTION app.marche_folders_list(p jsonb) RETURNS jsonb
     v_q text := nullif(btrim(p ->> 'search'), '');
     v_sort text := coalesce(p ->> 'sort', 'created');
     v_desc boolean := coalesce(p ->> 'dir', 'desc') = 'desc';
-    v_ids uuid[];
-    v_page uuid[];
     v_rows jsonb;
+    v_total integer;
     v_totals jsonb;
     v_paid boolean;
   BEGIN
@@ -449,44 +534,49 @@ CREATE FUNCTION app.marche_folders_list(p jsonb) RETURNS jsonb
     IF v_pay IS NOT NULL AND NOT v_paid THEN
       RAISE EXCEPTION 'forbidden_role';
     END IF;
-    SELECT coalesce(array_agg(f.project_id), '{}') INTO v_ids
-      FROM app._marche_folder_rows(NULL) f
-     WHERE f.archived = coalesce((p ->> 'archived')::boolean, false)
-       AND (cardinality(v_status) = 0 OR f.status = ANY (v_status))
-       AND (p ->> 'customer_id' IS NULL OR f.customer_id = (p ->> 'customer_id')::uuid)
-       AND (v_to IS NULL OR coalesce(f.start_on, app._casablanca_day(f.created_at)) <= v_to)
-       AND (v_from IS NULL OR coalesce(f.end_on, 'infinity'::date) >= v_from)
-       AND (v_q IS NULL OR strpos(lower(concat_ws(' ', f.code, f.title, f.customer_name)), lower(v_q)) > 0);
-    IF v_pay IS NOT NULL THEN
-      SELECT coalesce(array_agg(m.project_id), '{}') INTO v_ids FROM app._marche_money(v_ids) m
+    -- the folders and their money are each read once, in one statement
+    WITH f AS MATERIALIZED (
+      SELECT x.* FROM app._marche_folder_rows(NULL) x
+       WHERE x.archived = coalesce((p ->> 'archived')::boolean, false)
+         AND (cardinality(v_status) = 0 OR x.status = ANY (v_status))
+         AND (p ->> 'customer_id' IS NULL OR x.customer_id = (p ->> 'customer_id')::uuid)
+         AND (v_to IS NULL OR coalesce(x.start_on, app._casablanca_day(x.created_at)) <= v_to)
+         AND (v_from IS NULL OR coalesce(x.end_on, 'infinity'::date) >= v_from)
+         AND (v_q IS NULL OR strpos(lower(concat_ws(' ', x.code, x.title, x.customer_name)), lower(v_q)) > 0)
+    ),
+    m AS MATERIALIZED (SELECT * FROM app._marche_money(ARRAY(SELECT f.project_id FROM f))),
+    k AS MATERIALIZED (
+      SELECT f.*, m.billed_centimes, m.received_centimes, m.owed_centimes, m.overdue_centimes
+        FROM f JOIN m ON m.project_id = f.project_id
        WHERE CASE v_pay WHEN 'none' THEN m.state = 'none' WHEN 'overdue' THEN m.overdue_count > 0 WHEN 'paid' THEN m.state = 'paid'
-                        ELSE m.owed_centimes > 0 END;
-    END IF;
-    SELECT coalesce(array_agg(x.project_id ORDER BY x.n), '{}') INTO v_page FROM (
-      SELECT f.project_id, row_number() OVER (ORDER BY
-               CASE WHEN NOT v_desc THEN CASE v_sort WHEN 'code' THEN lower(f.code) WHEN 'title' THEN lower(f.title) END END,
-               CASE WHEN v_desc THEN CASE v_sort WHEN 'code' THEN lower(f.code) WHEN 'title' THEN lower(f.title) END END DESC NULLS LAST,
-               CASE WHEN NOT v_desc AND v_sort = 'value' THEN f.value_centimes END,
-               CASE WHEN v_desc AND v_sort = 'value' THEN f.value_centimes END DESC NULLS LAST,
-               CASE WHEN NOT v_desc THEN CASE v_sort WHEN 'start' THEN f.start_on WHEN 'end' THEN f.end_on END END,
-               CASE WHEN v_desc THEN CASE v_sort WHEN 'start' THEN f.start_on WHEN 'end' THEN f.end_on END END DESC NULLS LAST,
-               CASE WHEN NOT v_desc THEN f.created_at END, f.created_at DESC, f.project_id) AS n
-        FROM app._marche_folder_rows(NULL) f WHERE f.project_id = ANY (v_ids)
-       ORDER BY n OFFSET coalesce((p ->> 'offset')::integer, 0) LIMIT coalesce((p ->> 'limit')::integer, 40)) x;
-    SELECT coalesce(jsonb_agg(jsonb_build_object('id', f.project_id, 'code', f.code, 'title', f.title, 'customerId', f.customer_id, 'customerName', f.customer_name,
-             'status', f.status, 'archived', f.archived, 'startOn', f.start_on, 'endOn', f.end_on, 'valueCentimes', f.value_centimes,
-             'late', coalesce(f.status = 'in_progress' AND f.end_on < app.today(), false), 'contractId', f.contract_id, 'figures', g.figures)
-             ORDER BY array_position(v_page, f.project_id)), '[]')
-      INTO v_rows
-      FROM app._marche_folder_rows(NULL) f JOIN app._marche_figures(v_page) g ON g.project_id = f.project_id;
-    SELECT jsonb_build_object('valueCentimes', coalesce(sum(f.value_centimes), 0)::bigint, 'withoutValue', (count(*) FILTER (WHERE f.value_centimes IS NULL))::integer,
-             'billedCentimes', CASE WHEN app.has_permission('sales.view') THEN coalesce(sum(m.billed_centimes), 0)::bigint END,
-             'receivedCentimes', CASE WHEN v_paid THEN coalesce(sum(m.received_centimes), 0)::bigint END,
-             'owedCentimes', CASE WHEN v_paid THEN coalesce(sum(m.owed_centimes), 0)::bigint END,
-             'overdueCentimes', CASE WHEN v_paid THEN coalesce(sum(m.overdue_centimes), 0)::bigint END)
-      INTO v_totals
-      FROM app._marche_folder_rows(NULL) f JOIN app._marche_money(v_ids) m ON m.project_id = f.project_id;
-    RETURN jsonb_build_object('rows', v_rows, 'total', cardinality(v_ids), 'totals', v_totals,
+                        WHEN 'unpaid' THEN m.owed_centimes > 0 ELSE true END
+    ),
+    page AS MATERIALIZED (
+      SELECT * FROM (
+        SELECT k.*, row_number() OVER (ORDER BY
+                 CASE WHEN NOT v_desc THEN CASE v_sort WHEN 'code' THEN lower(k.code) WHEN 'title' THEN lower(k.title) END END,
+                 CASE WHEN v_desc THEN CASE v_sort WHEN 'code' THEN lower(k.code) WHEN 'title' THEN lower(k.title) END END DESC NULLS LAST,
+                 CASE WHEN NOT v_desc AND v_sort = 'value' THEN k.value_centimes END,
+                 CASE WHEN v_desc AND v_sort = 'value' THEN k.value_centimes END DESC NULLS LAST,
+                 CASE WHEN NOT v_desc THEN CASE v_sort WHEN 'start' THEN k.start_on WHEN 'end' THEN k.end_on END END,
+                 CASE WHEN v_desc THEN CASE v_sort WHEN 'start' THEN k.start_on WHEN 'end' THEN k.end_on END END DESC NULLS LAST,
+                 CASE WHEN NOT v_desc THEN k.created_at END, k.created_at DESC, k.project_id) AS n
+          FROM k) o
+       ORDER BY o.n OFFSET coalesce((p ->> 'offset')::integer, 0) LIMIT coalesce((p ->> 'limit')::integer, 40)
+    )
+    SELECT (SELECT coalesce(jsonb_agg(jsonb_build_object('id', page.project_id, 'code', page.code, 'title', page.title, 'customerId', page.customer_id, 'customerName', page.customer_name,
+                     'status', page.status, 'archived', page.archived, 'startOn', page.start_on, 'endOn', page.end_on, 'valueCentimes', page.value_centimes,
+                     'late', coalesce(page.status = 'in_progress' AND page.end_on < app.today(), false), 'contractId', page.contract_id, 'figures', g.figures)
+                     ORDER BY page.n), '[]')
+              FROM page JOIN app._marche_figures(ARRAY(SELECT page.project_id FROM page)) g ON g.project_id = page.project_id),
+           (SELECT count(*)::integer FROM k),
+           (SELECT jsonb_build_object('valueCentimes', coalesce(sum(k.value_centimes), 0)::bigint, 'withoutValue', (count(*) FILTER (WHERE k.value_centimes IS NULL))::integer,
+                     'billedCentimes', CASE WHEN app.has_permission('sales.view') THEN coalesce(sum(k.billed_centimes), 0)::bigint END,
+                     'receivedCentimes', CASE WHEN v_paid THEN coalesce(sum(k.received_centimes), 0)::bigint END,
+                     'owedCentimes', CASE WHEN v_paid THEN coalesce(sum(k.owed_centimes), 0)::bigint END,
+                     'overdueCentimes', CASE WHEN v_paid THEN coalesce(sum(k.overdue_centimes), 0)::bigint END) FROM k)
+      INTO v_rows, v_total, v_totals;
+    RETURN jsonb_build_object('rows', v_rows, 'total', v_total, 'totals', v_totals,
       'canCreate', app.has_permission('contracts.manage'));
   END
   $$;
@@ -499,7 +589,7 @@ CREATE FUNCTION app.marche_folder_clients() RETURNS jsonb
   BEGIN
     PERFORM app.require_permission('contracts.view');
     RETURN (SELECT coalesce(jsonb_agg(jsonb_build_object('id', x.customer_id, 'name', x.customer_name) ORDER BY x.customer_name), '[]')
-              FROM (SELECT DISTINCT f.customer_id, f.customer_name FROM app._marche_folder_rows(NULL) f WHERE f.customer_id IS NOT NULL) x);
+              FROM (SELECT DISTINCT f.customer_id, f.customer_name FROM app._marche_folder_rows(NULL, true) f WHERE f.customer_id IS NOT NULL) x);
   END
   $$;
 
@@ -538,7 +628,8 @@ CREATE FUNCTION app.marche_folder_get(p_project uuid) RETURNS jsonb
       'can', jsonb_build_object(
         'edit', v_manage AND v_open,
         'start', v_manage AND v_open AND f.status = 'draft',
-        'close', v_open AND f.contract_id IS NULL AND app.has_permission('projects.close'),
+        'complete', v_open AND f.contract_id IS NULL AND f.status = 'in_progress' AND app.has_permission('projects.close'),   -- never a draft
+        'cancel', v_open AND f.contract_id IS NULL AND app.has_permission('projects.close'),
         'reopen', NOT f.archived AND f.contract_id IS NULL AND f.status = 'completed' AND app.has_permission('projects.close'),
         'archive', v_manage,
         'addExpense', v_open AND app.has_permission('expenses.draft'),

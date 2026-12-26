@@ -44,9 +44,11 @@ export interface FoldersOptions {
   empty?: boolean;
   /** A person who sees neither money nor buttons. */
   readOnly?: boolean;
+  /** The folder opened is not started yet. */
+  draft?: boolean;
 }
 
-export function foldersServer({ empty = false, readOnly = false }: FoldersOptions = {}): FixtureEntry[] {
+export function foldersServer({ empty = false, readOnly = false, draft = false }: FoldersOptions = {}): FixtureEntry[] {
   const seen = (r: FolderRow): FolderRow => (readOnly ? { ...r, figures: NO_FIGURES } : r);
   const may = !readOnly;
   const get = (id: string): Folder => {
@@ -54,11 +56,12 @@ export function foldersServer({ empty = false, readOnly = false }: FoldersOption
     const own = r.contractId === null;
     return {
       ...r,
+      ...(draft ? { status: 'draft' as const } : {}),
       notes: 'Pose en deux étapes.',
       valueVatCentimes: 8_000_000,
       contractCount: own ? 0 : 1,
       costKinds: may ? [{ kind: 'materials', centimes: 6_000_000 }, { kind: 'labour', centimes: 950_000 }, { kind: 'transport', centimes: 300_000 }] : null,
-      can: { edit: may, start: false, close: may && own, reopen: false, archive: may, addExpense: may, confirmExpense: may, addProduct: may, invoice: may, pay: may, linkInvoice: may, linkCost: may, linkRun: may },
+      can: { edit: may, start: may && draft, complete: may && own && !draft, cancel: may && own, reopen: false, archive: may, addExpense: may, confirmExpense: may, addProduct: may, invoice: may, pay: may, linkInvoice: may, linkCost: may, linkRun: may },
     };
   };
   const ok = { ok: true as const };

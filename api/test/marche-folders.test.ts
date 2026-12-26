@@ -118,7 +118,7 @@ describe('a folder without a contract', () => {
       startOn: await day(-10), endOn: await day(20), valueCentimes: 12_000_000, valueVatCentimes: 2_000_000, contractId: null, contractCount: 0,
     });
     expect(f.can).toEqual({
-      edit: true, start: true, close: true, reopen: false, archive: true, addExpense: true, confirmExpense: true, addProduct: true, invoice: true, pay: true,
+      edit: true, start: true, complete: false, cancel: true, reopen: false, archive: true, addExpense: true, confirmExpense: true, addProduct: true, invoice: true, pay: true,
       linkInvoice: true, linkCost: true, linkRun: true,
     });
     expect(f.figures).toMatchObject({ billedCentimes: 0, receivedCentimes: 0, owedCentimes: 0, costCentimes: 0, resultCentimes: 0, resultBp: null, payment: 'none', itemsMade: '0' });
@@ -135,7 +135,7 @@ describe('a folder without a contract', () => {
     expect((await get()).notes).toBe('');
 
     await data('marche_folders.set_status', tok('ventes'), { folderId: folder, status: 'in_progress' });
-    expect((await get()).status).toBe('in_progress');
+    expect(await get()).toMatchObject({ status: 'in_progress', can: { start: false, complete: true, cancel: true } });
     // the value can still be corrected, never removed; the project's Bilan says the same one
     await data('marche_folders.save', tok('ventes'), edit(folder, { valueCentimes: 24_000_000 }));
     expect(await code('marche_folders.save', tok('ventes'), edit(folder, { valueCentimes: null }))).toBe('invalid_amount');
@@ -288,7 +288,7 @@ describe('a folder without a contract', () => {
     const owner = tok('owner');
     expect(await code('marche_folders.set_status', tok('ventes'), { folderId: folder, status: 'completed' })).toBe('forbidden_role');
     await data('marche_folders.set_status', owner, { folderId: folder, status: 'completed' });
-    expect((await get()).can).toMatchObject({ edit: false, addExpense: false, addProduct: false, invoice: false, reopen: true, close: false });
+    expect((await get()).can).toMatchObject({ edit: false, addExpense: false, addProduct: false, invoice: false, reopen: true, complete: false, cancel: false });
     expect(await code('marche_folders.add_expense', owner, expense({}))).toBe('project_closed');
     expect(await code('marche_folders.save', owner, edit(folder, { title: 'X' }))).toBe('project_closed');
     await data('marche_folders.set_status', owner, { folderId: folder, status: 'in_progress' });
@@ -304,6 +304,41 @@ describe('a folder without a contract', () => {
     await data('marche_folders.set_status', owner, { folderId: gone, status: 'cancelled', reason: 'Client parti' });
     expect((await get(gone)).status).toBe('cancelled');
   });
+
+  // Projets > Supprimer: the recycle bin takes an empty draft only
+  const file = async (id: string, action: 'remove' | 'restore') => {
+    const { filingVersion } = await data<{ filingVersion: number }>('projects.get', tok('owner'), { projectId: id });
+    return code('projects.set_filing', tok('owner'), { clientEventId: randomUUID(), projectId: id, version: filingVersion, action });
+  };
+
+  it('a draft that holds a product or a filed invoice is not removed', async () => {
+    const owner = tok('owner');
+    const { id } = await create({ code: 'R-001', title: 'Brouillon', customerId: A.p.customer });
+    const product = await data('marche_folders.product_save', owner, { clientEventId: randomUUID(), folderId: id, fields: { label: 'Banc', qty: 1, madeOn: today, status: 'finished' } });
+    expect(await file(id, 'remove')).toBe('document_linked');
+    await data('marche_folders.product_remove', owner, { folderId: id, productId: product.id });
+    const inv = await invoice(10_000);
+    await data('marche_folders.file', owner, { folderId: id, kind: 'invoice', id: inv, on: true });
+    expect(await file(id, 'remove')).toBe('document_linked');
+    await data('marche_folders.file', owner, { folderId: id, kind: 'invoice', id: inv, on: false });
+    expect(await file(id, 'remove')).toBeUndefined();
+    expect(await code('marche_folders.get', owner, { folderId: id })).toBe('not_found');
+  });
+
+  it('a removed draft frees its reference; restored, it takes it back, or the next free one', async () => {
+    const draft = (title: string) => create({ code: 'R-002', title, customerId: otherCustomer });
+    const { id } = await draft('Premier');
+    expect(await file(id, 'remove')).toBeUndefined();
+    expect(await file(id, 'restore')).toBeUndefined();
+    expect((await get(id)).code).toBe('R-002');
+    expect(await file(id, 'remove')).toBeUndefined();
+    const second = await draft('Deuxième');
+    expect(await file(id, 'restore')).toBeUndefined();
+    expect(await get(id)).toMatchObject({ code: 'R-002 (2)', title: 'Premier', status: 'draft' });
+    expect((await get(second.id)).code).toBe('R-002');
+    // still one folder for each reference
+    expect(await code('marche_folders.save', tok('ventes'), edit(id, { code: 'R-002' }))).toBe('duplicate_document');
+  });
 });
 
 describe('the folder of a contract', () => {
@@ -316,7 +351,7 @@ describe('the folder of a contract', () => {
     ).id;
     const row = (await list({ search: 'M-77' })).rows[0]!;
     expect(row).toMatchObject({ code: 'M-77', title: 'Mur de soutènement', customerId: A.p.customer, status: 'in_progress', valueCentimes: 1_200_000, contractId: contract, startOn: '2026-01-05' });
-    expect((await get(row.id)).can).toMatchObject({ edit: true, start: false, close: false, reopen: false });
+    expect((await get(row.id)).can).toMatchObject({ edit: true, start: false, complete: false, cancel: false, reopen: false });
     expect(await code('marche_folders.save', tok('ventes'), edit(row.id, { valueCentimes: 1 }))).toBe('document_linked');
     expect(await code('marche_folders.set_status', tok('owner'), { folderId: row.id, status: 'cancelled', reason: 'x' })).toBe('invalid_transition');
     await data('marche_folders.save', tok('ventes'), edit(row.id, { title: 'Mur nord', notes: 'Accès par la piste' }));
