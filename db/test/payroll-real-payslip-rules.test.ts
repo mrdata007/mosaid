@@ -226,6 +226,24 @@ describe('1175 / 1176 around the real rules (invented amounts)', () => {
       .rejects.toThrow(/parameter_invalid/);
   });
 
+  it('1624 without days on the line, paid leave and paid holidays do not raise the per-day ceiling', async () => {
+    const p = { ...params2026, 'payroll.exempt_allowances': { panier: { ir_daily_smig_hours: 2, cnss_daily_smig_hours: 2 } } };
+    const variables = [exempt('prime_panier', 'panier', 100000)];
+    // Monthly: 26 - 6 days of leave = 20 worked: 20 x 35,84 = 716,80 (931,84 before 1624); the rest is taxable.
+    const month = await compute({ ...LOW, paid_leave_days: 6, variables }, p);
+    expect(month.totals).toMatchObject({ ir_exempt_centimes: 71680, cnss_exempt_centimes: 71680,
+      cnss_gross_centimes: 441000 + 28320, gross_taxable_centimes: 441000 + 28320 });
+    // Day worker: 20 days worked, 4,5 of leave, 1 holiday: the ceiling is the 20 days; the CNSS still gets them all.
+    const day = await compute({ period, pay_basis: 'jour', day_rate_centimes: 15000, full_days: 20, half_days: 0,
+      paid_leave_days: 4.5, paid_holiday_days: 1, dependents: 0, variables }, p);
+    expect(day.totals).toMatchObject({ ir_exempt_centimes: 71680, cnss_exempt_centimes: 71680, days_declared: 26 });
+    // More leave than days: a 0 ceiling, never a negative one. Days typed on the line are kept as typed.
+    const none = await compute({ ...LOW, paid_leave_days: 30, variables }, p);
+    expect(none.totals).toMatchObject({ ir_exempt_centimes: 0, cnss_exempt_centimes: 0 });
+    const typed = await compute({ ...LOW, paid_leave_days: 6, variables: [perDay('prime_panier', 'panier', 26, 3100)] }, p);
+    expect(typed.totals).toMatchObject({ ir_exempt_centimes: 80600, cnss_exempt_centimes: 80600 });
+  });
+
   it('R5 two per-day lines of one exempt code share ONE ceiling built from their days added up (Fable review)', async () => {
     // 2026 forms: 2 × 17,92 = 35,84 a day, IR and CNSS. Panier 10 days + 16 days at 31,00 = 310,00 + 496,00 = 806,00;
     // ceiling 26 × 35,84 = 931,84: all of it exempt. (Each line's own days would give 10 × 35,84 = 358,40 then 16 × 35,84
