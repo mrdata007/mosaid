@@ -150,7 +150,7 @@ export function OrderNotice({ rec }: { rec: Order }) {
 export const COMMANDE_FORM: FormDef<Order, OrderDraft, OrderLine> = {
   key: 'ventes.commandes.form',
   document: {
-    labelKey: 'ventes:commandeForm.preview.doc',
+    labelKey: 'ventes:commandeForm.heading',
     dates: (r) => [{ labelKey: 'ventes:commandeForm.orderDate', value: r.orderDate }],
     canReviewLines: (r) => !r.locked,
     party: (r) => r.customerName,

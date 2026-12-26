@@ -65,7 +65,7 @@
       "quoteDate": "Date du devis",
       "customer": "Client",
       "activity": "Activités",
-      "ht": "Montant hors taxes",
+      "ht": "Total HT",
       "vat": "Taxes",
       "total": "Total",
       "status": "Statut",
@@ -83,7 +83,7 @@
       "mine": "Mes devis",
       "draft": "Devis",
       "sent": "Devis envoyé",
-      "accepted": "Bons de commande",
+      "accepted": "Commandes clients",
       "refused": "Refusés",
       "expired": "Expirés"
     },
@@ -98,7 +98,7 @@
     "status": {
       "draft": "Devis",
       "sent": "Devis envoyé",
-      "accepted": "Bon de commande",
+      "accepted": "Commande client",
       "refused": "Refusé",
       "expired": "Expiré",
       "cancelled": "Annulé"
@@ -121,7 +121,7 @@
       },
       "measures": {
         "count": "Nombre",
-        "ht": "Montant hors taxes",
+        "ht": "Total HT",
         "vat": "Taxes",
         "ttc": "Total TTC"
       }
@@ -135,7 +135,7 @@
     "savedTotal": "Total TTC",
     "newTitle": "Nouveau devis",
     "draftTitle": "Devis",
-    "decidedToOrder": "Ce devis a déjà été confirmé : bon de commande {{order}}.",
+    "decidedToOrder": "Ce devis a déjà été confirmé : commande client {{order}}.",
     "customer": "Client",
     "customerPlaceholder": "Tapez pour trouver un client…",
     "iceLine": "ICE : {{ice}}",
@@ -155,17 +155,17 @@
       "unit": "Unité",
       "price": "Prix unitaire",
       "vat": "TVA",
-      "ht": "Hors taxes"
+      "ht": "Total HT"
     },
     "totals": {
-      "ht": "Montant hors taxes :",
+      "ht": "Total HT :",
       "vat": "TVA :",
       "ttc": "Total TTC :"
     },
     "steps": {
       "draft": "Devis",
       "sent": "Envoyé",
-      "accepted": "Bon de commande",
+      "accepted": "Commande client",
       "refused": "Refusé",
       "expired": "Expiré",
       "cancelled": "Annulé"
@@ -195,7 +195,7 @@
       "doc": "Devis"
     },
     "smart": {
-      "order": "Bon de commande"
+      "order": "Commande client"
     },
     "project": "Projet",
     "errors": {
@@ -224,7 +224,7 @@
       "orderDate": "Date de la commande",
       "customer": "Client",
       "activity": "Activités",
-      "ht": "Montant hors taxes",
+      "ht": "Total HT",
       "toInvoice": "Montant à facturer",
       "total": "Total",
       "invoiceStatus": "Statut de la facture",
@@ -248,7 +248,7 @@
       "nothing_to_invoice": "Rien à facturer"
     },
     "status": {
-      "open": "Bon de commande",
+      "open": "Commande client",
       "closed": "Clôturée",
       "cancelled": "Annulé"
     },
@@ -268,6 +268,7 @@
     }
   },
   "commandeForm": {
+    "heading": "Commande client",
     "customer": "Client",
     "billingAddress": "Adresse de facturation",
     "deliveryAddress": "Adresse de livraison",
@@ -284,17 +285,17 @@
       "unit": "Unité",
       "price": "Prix unitaire",
       "vat": "TVA",
-      "ht": "Hors taxes"
+      "ht": "Total HT"
     },
     "totals": {
-      "ht": "Montant hors taxes :",
+      "ht": "Total HT :",
       "vat": "TVA :",
       "ttc": "Total TTC :"
     },
     "steps": {
       "draft": "Devis",
       "sent": "Envoyé",
-      "sale": "Bon de commande",
+      "sale": "Commande client",
       "cancelled": "Annulé",
       "closed": "Clôturée"
     },
@@ -485,8 +486,8 @@
       "duplicate_partner": "Un autre client a déjà cet ICE : vérifiez le numéro, ou cherchez ce client dans la liste (archivés compris).",
       "invalid_event": "Une information de la fiche n'est pas acceptée : vérifiez le nom, les numéros (IF, RC, patente) et le délai de paiement."
     },
-    "balanceDue": "Reste à payer : {{amount}}",
-    "balanceZero": "Reste à payer : {{amount}}",
+    "balanceDue": "Montant dû : {{amount}}",
+    "balanceZero": "Montant dû : {{amount}}",
     "negativeDays": "Le délai ne peut pas être négatif.",
     "check": {
       "waiting": "En attente du Vérificateur : les informations légales sont en cours de vérification.",
@@ -613,7 +614,7 @@
     },
     "filters": {
       "quotes": "Devis",
-      "orders": "Bons de commande",
+      "orders": "Commandes clients",
       "date": "Date de la commande",
       "last365": "365 derniers jours",
       "toInvoice": "À facturer",
@@ -634,8 +635,8 @@
     "measures": {
       "lines": "Nombre de lignes",
       "discount": "Montant de la remise",
-      "toInvoiceHt": "Montant hors taxes à facturer",
-      "invoicedHt": "Montant hors taxes facturé",
+      "toInvoiceHt": "Total HT à facturer",
+      "invoicedHt": "Total HT facturé",
       "weight": "Poids brut",
       "qtyToInvoice": "Qté à facturer",
       "qtyToDeliver": "Qté à livrer",
@@ -644,7 +645,7 @@
       "qtyDelivered": "Qté livrée",
       "discountPct": "Remise %",
       "total": "Total",
-      "ht": "Total hors taxes",
+      "ht": "Total HT",
       "volume": "Volume",
       "count": "Nombre"
     }
@@ -787,15 +788,15 @@
     "termsHint": "Échéance proposée selon le délai de paiement du client : {{days}} jours.",
     "lines": "Lignes",
     "head": {
-      "item": "Article",
-      "description": "Libellé",
+      "item": "Produit",
+      "description": "Désignation",
       "qty": "Quantité",
       "unit": "Unité",
       "price": "Prix unitaire",
       "vat": "TVA"
     },
     "line": {
-      "item": "Article, ligne",
+      "item": "Produit, ligne",
       "description": "Libellé, ligne",
       "qty": "Quantité, ligne",
       "unit": "Unité, ligne",
@@ -803,7 +804,7 @@
       "vat": "TVA, ligne",
       "remove": "Retirer la ligne"
     },
-    "noItem": "Sans article",
+    "noItem": "Sans produit",
     "defaultUnit": "Unité de base",
     "addLine": "Ajouter une ligne",
     "remove": "Retirer",
@@ -816,7 +817,7 @@
       "customer": "Choisissez le client.",
       "noLines": "Ajoutez au moins une ligne.",
       "tooMany": "Trop de lignes (200 au plus).",
-      "description": "Chaque ligne sans article a besoin d'un libellé (300 caractères au plus).",
+      "description": "Chaque ligne sans produit a besoin d'une désignation (300 caractères au plus).",
       "qty": "Une quantité n'est pas un nombre plus grand que 0 avec 3 décimales au plus (99 999 999 999 au maximum).",
       "price": "Un prix unitaire manque ou n'est pas un montant valide (ex. 1 250,50).",
       "vat": "Choisissez le taux de TVA de chaque ligne.",
@@ -824,7 +825,7 @@
       "priceDot": "Un prix comme « 12.500 » est ambigu : tapez une virgule pour les centimes (12,50), ou le montant sans point (12500)."
     },
     "fieldError": {
-      "description": "Ligne {{line}} : écrivez un libellé, ou choisissez un article.",
+      "description": "Ligne {{line}} : écrivez une désignation, ou choisissez un produit.",
       "descriptionLong": "Ligne {{line}} : le libellé dépasse 300 caractères.",
       "qty": "Ligne {{line}} : la quantité doit être un nombre plus grand que 0 (3 décimales au plus).",
       "price": "Ligne {{line}} : prix manquant ou non valide (ex. 1 250,50).",
@@ -838,7 +839,7 @@
     "refusal": {
       "network": "Pas de réponse du serveur : réessayez (aucune facture ne sera faite en double).",
       "forbidden": "Vous n'avez pas le droit de créer des factures. Rien n'a été créé.",
-      "not_found": "Le client, un article ou une unité n'existe plus pour vous. Rien n'a été créé : corrigez et recommencez.",
+      "not_found": "Le client, un produit ou une unité n'existe plus pour vous. Rien n'a été créé : corrigez et recommencez.",
       "partner_mismatch": "Le client ne correspond pas. Rien n'a été créé.",
       "invalid_date": "L'échéance est avant la date de facturation. Rien n'a été créé.",
       "invalid_quantity": "Une quantité n'est pas valide. Rien n'a été créé.",
@@ -853,7 +854,7 @@
       "vat_rate_retired": "Depuis le 1er janvier 2026, seuls les taux de 20 % et 10 % (et 0 % exonéré) s'appliquent."
     },
     "closeToList": "Fermer et revoir la liste",
-    "descriptionKept": "L'article a changé mais le libellé tapé est resté : vérifiez-le.",
+    "descriptionKept": "Le produit a changé mais la désignation tapée est restée : vérifiez-le.",
     "totals": {
       "label": "Récapitulatif des montants",
       "ht": "Total HT",
@@ -906,11 +907,11 @@
     "helpMark": "Lignes facturées",
     "deposit": {
       "why": {
-        "loading": "Lecture du bon de commande…",
-        "several": "Facture d'acompte disponible pour un seul bon de commande.",
-        "deliveries": "Facture d'acompte disponible depuis un bon de commande uniquement.",
-        "notOpen": "Facture d'acompte indisponible : bon de commande clôturé ou annulé.",
-        "unreadable": "Lecture du bon de commande impossible : fermer la fenêtre et réessayer.",
+        "loading": "Lecture de la commande…",
+        "several": "Facture d'acompte disponible pour une seule commande.",
+        "deliveries": "Facture d'acompte disponible depuis une commande uniquement.",
+        "notOpen": "Facture d'acompte indisponible : commande clôturée ou annulée.",
+        "unreadable": "Lecture de la commande impossible : fermer la fenêtre et réessayer.",
         "full": "Facture d'acompte indisponible : montant restant à facturer insuffisant."
       },
       "percentLabel": "Pourcentage",
@@ -919,7 +920,7 @@
       "amountPlaceholder": "0,00",
       "percentUnit": "%",
       "amountUnit": "DH",
-      "orderTtc": "Montant TTC du bon de commande :",
+      "orderTtc": "Montant TTC de la commande :",
       "room": "Acompte maximum :",
       "ttc": "Montant TTC de l'acompte :",
       "problem": {
@@ -933,10 +934,10 @@
       },
       "refusal": {
         "over": "Le montant TTC de l'acompte dépasse l'acompte maximum : saisir un montant inférieur.",
-        "changed": "Acomptes du bon de commande modifiés entre-temps : fermer la fenêtre et recommencer.",
-        "state": "Bon de commande clôturé ou annulé : facture d'acompte impossible.",
-        "event": "Demande déjà envoyée avec d'autres valeurs : vérifier les factures du bon de commande.",
-        "notFound": "Bon de commande introuvable.",
+        "changed": "Acomptes de la commande modifiés entre-temps : fermer la fenêtre et recommencer.",
+        "state": "Commande clôturée ou annulée : facture d'acompte impossible.",
+        "event": "Demande déjà envoyée avec d'autres valeurs : vérifier les factures de la commande.",
+        "notFound": "Commande introuvable.",
         "network": "Le serveur n'a pas répondu : réessayer (aucune facture d'acompte ne sera créée en double).",
         "forbidden": "Droit de création des factures non accordé.",
         "invalid": "Valeur refusée par le serveur : vérifier la saisie.",
@@ -948,7 +949,7 @@
   },
   "creditNoteDialog": {
     "title": "Avoir",
-    "body": "Un avoir en brouillon reprend les lignes de la facture {{number}}, daté d'aujourd'hui. Baissez une quantité pour un avoir partiel ; pour un article, dites s'il revient en stock. Vous le confirmez ensuite.",
+    "body": "Un avoir en brouillon reprend les lignes de la facture {{number}}, daté d'aujourd'hui. Baissez une quantité pour un avoir partiel ; pour un produit, dites s'il revient en stock. Vous le confirmez ensuite.",
     "reverse": "Extourner",
     "reverseAndInvoice": "Extourner et créer une facture",
     "ignore": "Annuler",
@@ -996,7 +997,7 @@
       "customer": "Client",
       "invoiceDate": "Date de facturation",
       "dueDate": "Date d'échéance",
-      "ht": "Montant hors taxes",
+      "ht": "Total HT",
       "total": "Total",
       "payment": "Statut du paiement",
       "status": "Statut",
@@ -1091,19 +1092,19 @@
     "tabOther": "Autres informations",
     "line": {
       "product": "Produit",
-      "description": "Libellé",
+      "description": "Désignation",
       "qty": "Quantité",
       "unit": "Unité",
       "price": "Prix",
       "listPrice": "Prix avant remise",
       "discountSum": "Calcul de la ligne : {{qty}} × {{list}} − {{rate}} % = {{ht}}. Le prix {{net}} est arrondi au centime.",
       "vat": "TVA",
-      "ht": "Hors taxes"
+      "ht": "Total HT"
     },
     "totals": {
       "rateBase": "Base HT à {{rate}} %",
       "rateTax": "TVA à {{rate}} %",
-      "ht": "Montant hors taxes :",
+      "ht": "Total HT :",
       "vat": "TVA :",
       "ttc": "Total TTC :",
       "due": "Montant dû :",
@@ -1142,7 +1143,7 @@
       "share": "Partager"
     },
     "smart": {
-      "orders": "Bons de commande",
+      "orders": "Commandes clients",
       "payments": "Paiements",
       "payment": "Paiement",
       "corrects": "Facture corrigée",
@@ -1196,14 +1197,14 @@
     },
     "errors": {
       "missing_mentions": "Il manque des mentions légales obligatoires (de votre société ou du client) : complétez-les avant de confirmer.",
-      "delivery_required": "Des articles de cette facture ne sont pas encore livrés.",
+      "delivery_required": "Des produits de cette facture ne sont pas encore livrés.",
       "insufficient_stock": "Stock insuffisant pour cette facture.",
       "backdated": "La date de facturation est avant celle de la dernière facture confirmée.",
       "invalid_date": "La date de facturation n'est pas valide.",
       "check_required": "Le client doit d'abord être vérifié par le Vérificateur.",
       "over_credit": "Cet avoir dépasse ce qui reste sur la facture.",
-      "credit_batch_required": "Un article repris en stock est suivi par lots et ses lots livrés ne couvrent pas cette quantité. Annulez ce brouillon et refaites l'avoir en choisissant le lot de l'article.",
-      "credit_invalid_event": "Le retour en stock n'a pas pu être enregistré (pas d'emplacement pour les articles abîmés ?). Annulez ce brouillon et refaites l'avoir sans retour en stock, ou demandez de l'aide.",
+      "credit_batch_required": "Un produit repris en stock est suivi par lots et ses lots livrés ne couvrent pas cette quantité. Annulez ce brouillon et refaites l'avoir en choisissant le lot du produit.",
+      "credit_invalid_event": "Le retour en stock n'a pas pu être enregistré (pas d'emplacement pour les produits abîmés ?). Annulez ce brouillon et refaites l'avoir sans retour en stock, ou demandez de l'aide.",
       "over_invoiced": "Quantité déjà facturée au-delà du livré : annulez ce brouillon et recommencez.",
       "vat_rate_retired": "Depuis le 1er janvier 2026, seuls les taux de 20 % et 10 % (et 0 % exonéré) s'appliquent."
     },
@@ -1218,20 +1219,20 @@
       "invalid_rate": "Un taux de TVA n'est plus actif pour votre société : choisissez-en un autre. Rien n'a été modifié.",
       "no_conversion": "Une ligne utilise une unité que son produit n'a pas : choisissez une autre unité, ou ajoutez-la sur la fiche du produit (onglet Vente, « Conditionnements »). Rien n'a été modifié.",
       "price_required": "Il manque un prix sur une ligne. Rien n'a été modifié.",
-      "invalid_event": "Une ligne ne va pas avec sa commande (article changé) ou n'a pas de libellé. Rien n'a été modifié.",
-      "not_found": "La facture, un article ou une unité n'existe plus pour vous : rechargez la page. Rien n'a été modifié.",
+      "invalid_event": "Une ligne ne va pas avec sa commande (produit changé) ou n'a pas de désignation. Rien n'a été modifié.",
+      "not_found": "La facture, un produit ou une unité n'existe plus pour vous : rechargez la page. Rien n'a été modifié.",
       "invalid_input": "Une valeur n'est pas acceptée (libellé trop long, trop de lignes…). Rien n'a été envoyé.",
       "vat_rate_retired": "Depuis le 1er janvier 2026, seuls les taux de 20 % et 10 % (et 0 % exonéré) s'appliquent."
     },
     "priceDot": "Prix ambigu (« 12.500 ») : tapez une virgule pour les centimes (12,50), ou le montant sans point (12500).",
-    "descriptionKept": "L'article a changé mais le libellé tapé est resté : vérifiez-le.",
+    "descriptionKept": "Le produit a changé mais la désignation tapée est restée : vérifiez-le.",
     "savedRecheck": "Enregistré. Un libellé ou un taux de TVA a changé : le Vérificateur devra peut-être approuver la facture à nouveau (Confirmer proposera « Demander la vérification »).",
-    "descriptionKeptLines_one": "Ligne {{lines}} : l'article a changé mais le libellé tapé est resté. Vérifiez-le avant d'enregistrer.",
-    "descriptionKeptLines_other": "Lignes {{lines}} : l'article a changé mais le libellé tapé est resté. Vérifiez-les avant d'enregistrer.",
+    "descriptionKeptLines_one": "Ligne {{lines}} : le produit a changé mais la désignation tapée est restée. Vérifiez-le avant d'enregistrer.",
+    "descriptionKeptLines_other": "Lignes {{lines}} : le produit a changé mais la désignation tapée est restée. Vérifiez-les avant d'enregistrer.",
     "corrects": "Facture corrigée",
     "correctsOf": "{{number}} du {{date}}",
     "depositSubtitle": "Facture d'acompte",
-    "depositOf": "Bon de commande",
+    "depositOf": "Commande client",
     "depositOfPercent": "{{number}} du {{date}} (acompte de {{rate}} %)",
     "depositOfOrder": "{{number}} du {{date}}",
     "deduction": "Acompte {{number}} du {{date}}",
@@ -1253,7 +1254,7 @@
     "numberUnknown": "Donné à la confirmation",
     "numberNote": "C'est le numéro suivant de la série, sauf si une autre facture est confirmée avant.",
     "customer": "Client",
-    "ht": "Montant hors taxes",
+    "ht": "Total HT",
     "vat": "TVA",
     "ttc": "Total TTC",
     "locked": "Une fois confirmée, elle ne peut plus être modifiée ni supprimée.",
@@ -1366,7 +1367,7 @@
       },
       "default": "Par défaut",
       "mode": {
-        "ht": "Hors taxes",
+        "ht": "HT",
         "ttc": "TTC"
       },
       "fields": {
@@ -1788,8 +1789,8 @@
     }
   },
   "deliverPost": {
-    "refusedTitle": "Articles pas encore livrés",
-    "refusedBody": "Rien n'a été confirmé : ces articles en stock ne viennent ni d'une commande ni d'un bon de livraison. Créez leur livraison avec cette confirmation : le stock sort de l'entrepôt choisi.",
+    "refusedTitle": "Produits pas encore livrés",
+    "refusedBody": "Rien n'a été confirmé : ces produits en stock ne viennent ni d'une commande ni d'un bon de livraison. Créez leur livraison avec cette confirmation : le stock sort de l'entrepôt choisi.",
     "line": "{{item}} : {{qty}} {{unit}}",
     "follow": "Créer la livraison et confirmer",
     "title": "Créer la livraison et confirmer",
@@ -1951,7 +1952,7 @@
   "next": {
     "title": "Fait — et ensuite ?",
     "said": {
-      "quote-confirmed": "Le devis est accepté : il est devenu un bon de commande.",
+      "quote-confirmed": "Le devis est accepté : il est devenu une commande client.",
       "invoice-posted": "La facture est confirmée : elle a son numéro officiel.",
       "payment-recorded": "Le paiement est enregistré."
     },

@@ -80,10 +80,10 @@ describe('the cheque issue date', () => {
       fixture(instrumentBooksList, [chequeBook]), { op: issuedSave, answer: () => ({ status: 400, body: { code: 'cheque_future_date' } }) },
     ] });
     await user.click(await screen.findByRole('button', { name: 'Nouveau' }));
-    const form = within(await screen.findByRole('dialog', {name: 'Préparer un chèque'}));
+    const form = within(await screen.findByRole('dialog', {name: 'Nouveau chèque'}));
     await form.findByRole('option', {name: /0000001/});
     expect(form.queryByRole('option', { name: 'Arabe' })).toBeNull();
-    expect(form.getByText('arabe bientôt')).toBeVisible();
+    expect(form.getByText('Arabe : bientôt')).toBeVisible();
     fireEvent.change(form.getByLabelText('Bénéficiaire'), {target:{value:'Essai'}});
     fireEvent.change(form.getByLabelText('Montant (DH)'), {target:{value:'1,25'}});
     fireEvent.change(form.getByLabelText('Lieu d’émission'), {target:{value:'Rabat'}});
@@ -112,11 +112,11 @@ it('offers Arabic amount words after the server reports global sign-off', async 
     permissions: [...ACCOUNTANT, 'cheques.prepare'], first: [fixture(instrumentBooksList, [])], arabicConfirmed: true,
   });
   await user.click(await screen.findByRole('button', { name: 'Nouveau' }));
-  const form = within(await screen.findByRole('dialog', { name: 'Préparer un chèque' }));
+  const form = within(await screen.findByRole('dialog', { name: 'Nouveau chèque' }));
   const arabic = await form.findByRole('option', { name: 'Arabe' });
   await user.selectOptions(form.getByLabelText('Langue du chèque'), arabic);
   expect(arabic).toHaveProperty('selected', true);
-  expect(form.queryByText('arabe bientôt')).toBeNull();
+  expect(form.queryByText('Arabe : bientôt')).toBeNull();
 });
 
 it('keeps the generic-cheque warning after scale confirmation and clears it after the real-leaf check', async () => {
@@ -129,7 +129,7 @@ it('keeps the generic-cheque warning after scale confirmation and clears it afte
     routes: { 'POST /v1/instrument-print/profile': [false, true].map(calibrated => ({ status: 200, body: { ...profile, calibrated } })) },
   });
   await user.click(await screen.findByRole('button', { name: 'Nouveau' }));
-  const form = within(await screen.findByRole('dialog', { name: 'Préparer un chèque' }));
+  const form = within(await screen.findByRole('dialog', { name: 'Nouveau chèque' }));
   await user.click(await form.findByText('Régler une imprimante'));
   await user.type(form.getByLabelText('Nom de l’imprimante'), 'Bureau');
   const load = form.getByRole('button', { name: 'Ouvrir le réglage' });
@@ -154,7 +154,7 @@ it('offers only a reasoned retirement after a missing live PDF, in French and Ar
     routes:{'POST /v1/instrument-print/history':{status:200,body:[
       {jobId:job,number:'0000001',state:'printing',answer:null,reason:null,photoFileId:null,reprintReason:null,current:true}]}}});
   await user.click(await screen.findByRole('button',{name:'Nouveau'}));
-  const form=within(await screen.findByRole('dialog',{name:'Préparer un chèque'}));
+  const form=within(await screen.findByRole('dialog',{name:'Nouveau chèque'}));
   await user.click(await form.findByText('Imprimer ou suivre un papier enregistré'));
   expect(await form.findByText(/Le PDF n’a pas été reçu/)).toBeVisible();
   expect(form.queryByRole('button',{name:'Bien imprimé'})).toBeNull();
@@ -190,7 +190,7 @@ it('shows the recovery block on an old live print and offers no print or handove
       answer: null, reason: null, photoFileId: null, reprintReason: null, current: true }] } },
   });
   await user.click(await screen.findByRole('button', { name: 'Nouveau' }));
-  const form = within(await screen.findByRole('dialog', { name: 'Préparer un chèque' }));
+  const form = within(await screen.findByRole('dialog', { name: 'Nouveau chèque' }));
   await user.click(await form.findByText('Imprimer ou suivre un papier enregistré'));
   expect(await form.findByText('Ce numéro est bloqué après la restauration.')).toBeVisible();
   expect(form.queryByRole('checkbox', { name: /J’ai vérifié le numéro/ })).toBeNull();
@@ -228,7 +228,7 @@ it('recovers a print receipt when the register reopens and keeps it within the o
     }});
   async function openRegister(user: ReturnType<typeof userEvent.setup>) {
     await user.click(await screen.findByRole('button',{name:'Nouveau'}));
-    const form = within(await screen.findByRole('dialog',{name:'Préparer un chèque'}));
+    const form = within(await screen.findByRole('dialog',{name:'Nouveau chèque'}));
     await user.click(await form.findByText('Imprimer ou suivre un papier enregistré'));
     return form;
   }
@@ -310,7 +310,7 @@ it('W4-7a: links and unlinks a handed-over cheque to its bank debit line in Live
     routes: { 'POST /v1/instrument-print/history': { status: 200, body: [] } },
   });
   await user.click(await screen.findByRole('button', { name: 'Nouveau' }));
-  const form = within(await screen.findByRole('dialog', { name: 'Préparer un chèque' }));
+  const form = within(await screen.findByRole('dialog', { name: 'Nouveau chèque' }));
   await user.click(await form.findByText('Imprimer ou suivre un papier enregistré'));
   const sel = await form.findByLabelText('Ligne de débit bancaire correspondante');
   expect(within(sel).getByRole('option', { name: /DEBIT CHQ 0000001/ })).toHaveTextContent('20/11/2026 ·');

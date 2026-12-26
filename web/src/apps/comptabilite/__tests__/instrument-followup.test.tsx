@@ -258,7 +258,9 @@ describe('Chèques et effets émis', () => {
     const ar = (await import('../../../i18n/ar/compta.json')).default as unknown as Record<string, Record<string, unknown>>;
     const fr = (await import('../../../i18n/fr/compta.json')).default as unknown as Record<string, Record<string, unknown>>;
     const keys = (o: unknown, p = ''): string[] => (o && typeof o === 'object' ? Object.entries(o).flatMap(([k, v]) => keys(v, `${p}${k}.`)) : [p.slice(0, -1)]);
-    expect(keys(ar.emis).sort()).toEqual(keys(fr.emis).sort());
+    // Arabic has more plural forms than French: compare the names without the form.
+    const stems = (o: unknown) => [...new Set(keys(o).map((n) => n.replace(/_(zero|one|two|few|many|other)$/, '')))].sort();
+    expect(stems(ar.emis)).toEqual(stems(fr.emis));
     expect(keys((ar.portefeuille as Record<string, unknown>).filter).sort()).toEqual(keys((fr.portefeuille as Record<string, unknown>).filter).sort());
     i18n.addResourceBundle('ar', 'compta', ar, true, true);
     try {

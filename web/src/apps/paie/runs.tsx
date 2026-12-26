@@ -52,7 +52,7 @@ import {
 import { PayslipsCard } from './payslip';
 import { ChangeText, PersonCard } from './person';
 import { PostedRunSettlements } from './payments';
-import { AmountRow, BigMoney, Chip, RefusalLine, StatusBadge, useMonthName, useRateName, useWarningText, useWhen, WarningList } from './ui';
+import { AmountRow, BigMoney, Chip, RefusalLine, StatusBadge, useMonthName, useMonthTitle, useRateName, useWarningText, useWhen, WarningList } from './ui';
 import '../../views/bureau/bureau.css';
 import './paie.css';
 
@@ -68,12 +68,12 @@ const runPath = (base: string, runId: string, extra: Record<string, string> = {}
 
 function RunCard({ row, to }: { row: RunRow; to: string }) {
   const { t } = useTranslation('paie');
-  const monthName = useMonthName();
+  const monthTitle = useMonthTitle();
   return (
     <li>
       <Link className="o-pa-run" to={to} data-status={row.status}>
         <span className="o-pa-run__head">
-          <span className="o-pa-run__month"><CalendarViewIcon />{monthName(row.year, row.month)}</span>
+          <span className="o-pa-run__month"><CalendarViewIcon />{monthTitle(row.year, row.month)}</span>
           <StatusBadge status={row.status} />
           {row.kind === 'complementaire' && <Chip tone="neutral">{t('list.complementary')}</Chip>}
           {row.status === 'brouillon' && row.stale && row.computedAt && <Chip tone="warning">{t('list.toRecompute')}</Chip>}
@@ -635,6 +635,7 @@ function RunPage({ runId }: { runId: string }) {
   const granted = usePermissions();
   const navigate = useNavigate();
   const monthName = useMonthName();
+  const monthTitle = useMonthTitle();
   const [params, setParams] = useSearchParams();
   const q = useOp(payrollRunGet, { runId });
   const rows = useOp(payrollRunsList, {});
@@ -678,7 +679,7 @@ function RunPage({ runId }: { runId: string }) {
   const prevName = prevRow ? monthName(prevRow.year, prevRow.month) : '';
   const personToId = (employeeId: string) => runPath(base, r.id, { step, p: employeeId });
   const personTo = (p: Person) => personToId(p.employeeId);
-  const runCrumb: Crumb = { label: monthName(r.year, r.month), to: runPath(base, r.id, { step }) };
+  const runCrumb: Crumb = { label: monthTitle(r.year, r.month), to: runPath(base, r.id, { step }) };
   const crumbs: Crumb[] = person ? [{ label: title, to: base }, runCrumb, { label: person.displayName }] : [{ label: title, to: base }, { label: runCrumb.label }];
   const reviewNext = step === 'calcul' && editable && !!r.computedAt && r.fresh;
   const setStep = (s: Step) => {

@@ -329,7 +329,7 @@ describe('the board of one project', () => {
     const title = screen.getByPlaceholderText('par ex. Découper les panneaux');
     expect(title).toBeRequired();
     await user.click(screen.getByRole('button', { name: 'Ajouter' }));
-    expect(title).toHaveAccessibleDescription('Ce champ est obligatoire');
+    expect(title).toHaveAccessibleDescription('Ce champ est obligatoire.');
     expect(calls(tasksCreate.name)).toHaveLength(0);
     await user.type(screen.getByPlaceholderText('par ex. Découper les panneaux'), 'Vernir les portes');
     await user.click(screen.getByRole('button', { name: 'Ajouter' }));

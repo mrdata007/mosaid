@@ -306,7 +306,7 @@ describe('the VAT to withhold on a payment', () => {
     const { user } = renderAt(billPath(SERVICE_BILL));
     await user.click(await screen.findByRole('button', { name: 'تسجيل أداء' }));
     const apply = await screen.findByRole('button', { name: 'تطبيق' });
-    expect(plain(apply.parentElement!)).toContain('الضريبة على القيمة المضافة الواجب اقتطاعها');
+    expect(plain(apply.parentElement!)).toContain('TVA الواجب اقتطاعها');
     expect(apply.parentElement!.textContent).not.toMatch(/[٠-٩]/);
   });
 });

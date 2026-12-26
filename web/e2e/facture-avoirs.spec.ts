@@ -51,8 +51,8 @@ const everything: Invoice = {
 };
 
 const W = {
-  fr: { credit: (n: number, d: string) => `Avoir AV-2026-000${n} du ${d}`, button: /^Avoir\s*AV-2026-0001$/, ht: 'Montant hors taxes :', vat: 'TVA :', gross: 'Montant TTC :', ttc: 'Total TTC :', read: 'Total TTC', deposit: 'Acompte FA-2026-0013 du 01/12/2026', net: 'Net à payer :', paid: 'Payé le 17/12/2026', withheld: 'Retenue à la source', due: 'Montant dû :' },
-  ar: { credit: (n: number, d: string) => `إشعار دائن AV-2026-000${n} بتاريخ ${d}`, button: /^إشعار دائن\s*AV-2026-0001$/, ht: null, vat: null, gross: 'المبلغ شامل الضريبة (TTC):', ttc: null, read: null, deposit: null, net: 'الصافي للأداء:', paid: 'تم الأداء في 17/12/2026', withheld: 'الحجز في المنبع', due: 'المبلغ المستحق:' },
+  fr: { credit: (n: number, d: string) => `Avoir AV-2026-000${n} du ${d}`, button: /^Avoir\s*AV-2026-0001$/, ht: 'Total HT :', vat: 'TVA :', gross: 'Montant TTC :', ttc: 'Total TTC :', read: 'Total TTC', deposit: 'Acompte FA-2026-0013 du 01/12/2026', net: 'Net à payer :', paid: 'Payé le 17/12/2026', withheld: 'Retenue à la source', due: 'Montant dû :' },
+  ar: { credit: (n: number, d: string) => `إشعار دائن AV-2026-000${n} بتاريخ ${d}`, button: /^إشعار دائن\s*AV-2026-0001$/, ht: null, vat: null, gross: 'المبلغ مع الضريبة:', ttc: null, read: null, deposit: null, net: 'الصافي للأداء:', paid: 'تم الأداء في 17/12/2026', withheld: 'الحجز في المنبع', due: 'المبلغ المستحق:' },
 } as const;
 
 /** The invented API with these invoices served (and the first one alone in the list). */

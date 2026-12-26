@@ -191,7 +191,7 @@ describe('Customer form (contacts.md K-10 / K-11)', () => {
     expect(screen.queryByText(/Vérificateur/)).toBeNull();
     await user.clear(screen.getByRole('textbox', { name: 'Nom' }));
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
-    expect(await screen.findByText('Ce champ est obligatoire')).toBeInTheDocument();
+    expect(await screen.findByText('Ce champ est obligatoire.')).toBeInTheDocument();
     expect(server.customers.updates).toHaveLength(1);
   });
 

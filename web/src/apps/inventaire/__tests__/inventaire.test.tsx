@@ -358,7 +358,7 @@ describe('receipts', () => {
 
   it('a receipt from an order links to it; the destination is the depot of the receipt', async () => {
     renderAt(`/a/inventaire/receptions/${INV_RECEIPTS.posted}`);
-    expect(await screen.findByRole('link', { name: /Bon de commande/ })).toHaveAttribute('href', expect.stringMatching(/^\/a\/achats\/bons\//));
+    expect(await screen.findByRole('link', { name: /Commande fournisseur/ })).toHaveAttribute('href', expect.stringMatching(/^\/a\/achats\/bons\//));
     expect(screen.getByText('Dépôt principal')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Valider' })).toBeNull();
   });
@@ -1272,7 +1272,7 @@ describe('W3-D: multi-store BL, multi-line transfers, per-store stock, reorder o
     expect(await screen.findByText('Stock disponible dans cet emplacement.')).toBeInTheDocument();
     cleanup();
     renderAt(`/a/inventaire/livraisons/${INV_DELIVERIES.draft}`, { overrides: [fixture(deliveriesGet, note), stock('1.000')] });
-    expect(await screen.findByText('Stock insuffisant dans cet emplacement pour 1 article.')).toBeInTheDocument();
+    expect(await screen.findByText('Stock insuffisant dans cet emplacement pour 1 produit.')).toBeInTheDocument();
   });
 
   it('F19: a draft BL never offers to add or remove a line (its save only sends the store); saving the store works', async () => {
@@ -1340,7 +1340,7 @@ describe('W3-D: multi-store BL, multi-line transfers, per-store stock, reorder o
     expect(secondCall!.note).toBe('Chargement 20 lignes');
   });
 
-  it('2b. transfers list shows "N articles" (AR: "N أصناف") with no total qty/unit for multi-line, and keeps single-line as today', async () => {
+  it('2b. transfers list shows "N produits" (AR: "N منتجات") with no total qty/unit for multi-line, and keeps single-line as today', async () => {
     const { user } = renderAt('/a/inventaire/interne/new');
     const from = await screen.findByRole('combobox', { name: "Emplacement d'origine" });
     await within(from).findByRole('option', { name: 'Dépôt principal' });
@@ -1361,16 +1361,16 @@ describe('W3-D: multi-store BL, multi-line transfers, per-store stock, reorder o
     await user.click(screen.getByRole('button', { name: 'Transférer le stock' }));
     await screen.findByRole('heading', { level: 1, name: /3 lignes/ });
 
-    // Navigate back to Interne list: multi-line row shows "3 articles" and blank qty/unit; legacy single-line row keeps item + qty + unit.
+    // Navigate back to Interne list: multi-line row shows "3 produits" and blank qty/unit; legacy single-line row keeps item + qty + unit.
     await user.click(screen.getByRole('link', { name: 'Transferts internes' }));
-    const multiRow = await screen.findByRole('row', { name: /3 articles/ });
-    expect(within(multiRow).getByText('3 articles')).toBeInTheDocument();
+    const multiRow = await screen.findByRole('row', { name: /3 produits/ });
+    expect(within(multiRow).getByText('3 produits')).toBeInTheDocument();
     expect(multiRow.querySelector('td[data-col="qty"]')?.textContent?.trim()).toBe('');
     expect(multiRow.querySelector('td[data-col="unit"]')?.textContent?.trim()).toBe('');
     const singleRow = screen.getByRole('row', { name: /Carreau 60x60 gris/ });
     expect(singleRow.querySelector('td[data-col="qty"]')?.textContent?.trim()).not.toBe('');
     expect(singleRow.querySelector('td[data-col="unit"]')?.textContent?.trim()).toBe('Unité');
-    expect(arInventaire.transfers.multiItems).toBe('{{count}} أصناف');
+    expect(arInventaire.transfers.multiItems).toBe('{{count}} منتجات');
   });
 
   it('3. per-store stock breakdown: product sheet tab & Stock list expandable row respect costs.view and stock_value.view', async () => {

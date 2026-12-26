@@ -398,7 +398,7 @@
     "errors": {
       "already_decided": "Cette proposition a déjà été traitée.",
       "insufficient_stock": "Stock insuffisant dans le magasin de départ : rien n'a bougé.",
-      "batch_required": "Choisissez un lot pour cet article : rien n'a bougé.",
+      "batch_required": "Choisissez un lot pour ce produit : rien n'a bougé.",
       "duplicate_partner": "Une fiche avec cet ICE existe déjà : rien n'a été créé.",
       "not_found": "Cette proposition n'est plus disponible.",
       "forbidden": "Votre rôle ne permet pas de traiter cette proposition.",

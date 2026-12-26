@@ -36,9 +36,9 @@ test.describe('first count of one area on a phone (375)', () => {
     await page.goto('/a/inventaire/ajustements/new');
     await settle(page);
     await page.getByRole('combobox', { name: 'Emplacement' }).selectOption({ label: 'Dépôt principal' });
-    await page.getByRole('combobox', { name: 'Articles' }).selectOption({ label: 'Une zone' });
+    await page.getByRole('combobox', { name: 'Produits' }).selectOption({ label: 'Une zone' });
     await page.getByRole('combobox', { name: 'Catégorie' }).selectOption({ label: 'Quincaillerie (20)' });
-    await expect(page.getByText('20 articles à compter dans cette zone.')).toBeVisible();
+    await expect(page.getByText('20 produits à compter dans cette zone.')).toBeVisible();
     await page.screenshot({ path: info.outputPath(`first-count-new-${info.project.name}.png`), fullPage: false });
     await page.getByRole('button', { name: 'Commencer le comptage' }).click();
     await expect(page.getByText('Zone : Quincaillerie')).toBeVisible();
@@ -74,9 +74,9 @@ test.describe('first count of one area on a phone (375)', () => {
     await page.goto('/a/inventaire/ajustements/new?lang=ar');
     await settle(page);
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
-    await page.getByRole('combobox', { name: 'المواد' }).selectOption({ label: 'منطقة واحدة' });
+    await page.getByRole('combobox', { name: 'المنتجات' }).selectOption({ label: 'منطقة واحدة' });
     await page.getByRole('combobox', { name: 'الفئة' }).selectOption({ label: 'Quincaillerie (20)' });
-    await expect(page.getByText('20 مادة للعدّ في هذه المنطقة.')).toBeVisible();
+    await expect(page.getByText('20 منتجًا للعدّ في هذه المنطقة.')).toBeVisible();
     await page.screenshot({ path: info.outputPath(`first-count-new-ar-${info.project.name}.png`), fullPage: false });
   });
 });

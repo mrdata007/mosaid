@@ -164,7 +164,7 @@ test('real API: enrol, PIN, op, step-up, logout, replace prompt, login', async (
   await expect(page.getByRole('region', { name: 'Tableau de bord des achats' }).locator('[data-kpi="toSend"]')).toContainText('1');
   await page.goto(`/a/achats/demandes/${poId}`);
   await page.getByRole('button', { name: 'Confirmer la commande' }).click();
-  await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Bon de commande');
+  await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Commande client');
   await page.getByRole('button', { name: 'Recevoir les produits' }).click();
   const receive = page.getByRole('dialog', { name: 'Recevoir les produits' });
   await expect(receive.getByRole('textbox', { name: /Quantité reçue/ })).toHaveValue('3');

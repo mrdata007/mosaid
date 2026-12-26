@@ -56,7 +56,7 @@ test('each W14 view switches from the list and keeps the search facets', async (
     await page.getByRole('button', { name, exact: true }).click();
     await settle(page);
     await expect(page.locator('.o-searchview__box')).toContainText('Mes devis');
-    await expect(page.locator('.o-searchview__box')).toContainText('Bons de commande');
+    await expect(page.locator('.o-searchview__box')).toContainText('Commandes clients');
   }
   await expect(page).toHaveURL(/view=activity/);
   await expect(page).toHaveURL(/f=mine%2Caccepted|f=mine,accepted/);
@@ -73,7 +73,7 @@ test('search + filter kept across six views: list -> kanban -> calendar -> pivot
   let view = 'list';
   const facetsKept = async () => {
     await expect(box).toContainText('Mes devis');
-    await expect(box).toContainText('Bons de commande');
+    await expect(box).toContainText('Commandes clients');
     await expect(box).toContainText('Zitoune');
     await expect(page.locator('.o-not-applied[role="note"]')).toHaveCount(view === 'activity' ? 1 : 0);
   };
@@ -131,9 +131,9 @@ test('pivot: open the columns by Statut, then flip the axes', async ({ page }) =
   await settle(page);
   await page.locator('thead').getByRole('button', { name: /Déplier Total/ }).click();
   await page.getByRole('menuitem', { name: 'Statut' }).click();
-  await expect(page.locator('thead')).toContainText('Bon de commande');
+  await expect(page.locator('thead')).toContainText('Commande client');
   await page.getByRole('button', { name: 'Inverser les axes' }).click();
-  await expect(page.locator('tbody')).toContainText('Bon de commande');
+  await expect(page.locator('tbody')).toContainText('Commande client');
 });
 
 for (const view of ['calendar', 'pivot', 'graph', 'activity'] as const) {

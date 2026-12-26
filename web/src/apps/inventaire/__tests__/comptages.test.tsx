@@ -211,9 +211,9 @@ describe('count sheet screen', () => {
       first: Array.from({ length: 8 }, () => fixture(stockItems, { rows: [glue], total: 1, groups: [], totals: null })),
     });
     const counted = await screen.findByRole('textbox', { name: /^Compté Carreau 60x60 gris · L-001$/ });
-    await r.user.click(screen.getByText('Ajouter un article ou un lot trouvé'));
+    await r.user.click(screen.getByText('Ajouter un produit ou un lot trouvé'));
     await r.user.type(screen.getByLabelText('Chercher (nom ou référence)'), 'Colle');
-    await r.user.selectOptions(await screen.findByRole('combobox', { name: 'Article' }), await screen.findByRole('option', { name: /Colle carrelage/ }));
+    await r.user.selectOptions(await screen.findByRole('combobox', { name: 'Produit' }), await screen.findByRole('option', { name: /Colle carrelage/ }));
     await r.user.type(screen.getByLabelText('Lot (existant ou nouveau)'), 'L-900');
     const expiry = screen.getByLabelText('Expiration');
     await r.user.type(expiry, '31/11/2027');

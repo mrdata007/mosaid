@@ -1,4 +1,4 @@
-import { moneyMargins, type MarginDetail, type MarginScope } from '@erp/contract';
+import { meCompany, moneyMargins, type MarginDetail, type MarginScope } from '@erp/contract';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useOp } from '../../api/query';
@@ -112,7 +112,10 @@ function Detail({ data, scope }: { data: MarginDetail; scope: MarginScope }) {
 
 export function Margins() {
   const { t } = useTranslation('accueil');
-  const [scope, setScope] = useState<MarginScope>('site');
+  const [picked, setScope] = useState<MarginScope | null>(null);
+  // Construction pack off (0175): no chantier tab, the margins open on products.
+  const sites = useOp(meCompany, {}).data?.constructionPack !== false;
+  const scope = picked ?? (sites ? 'site' : 'product');
   const [id, setId] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [text, setText] = useState('');
@@ -129,7 +132,7 @@ export function Margins() {
         </div>
         : data?.state === 'detail' ? <Detail data={data} scope={scope} /> : data?.state === 'list' && <>
           <nav aria-label={t('margins.title')}>
-            {data.scopes.map(k => <button key={k} type="button" aria-pressed={scope === k}
+            {data.scopes.filter(k => sites || k !== 'site').map(k => <button key={k} type="button" aria-pressed={scope === k}
               className={scope === k ? 'o-btn o-btn--primary' : 'o-btn o-btn--secondary'}
               onClick={() => { setScope(k); setSearch(''); setText(''); }}>{t(`margins.scope.${k}`)}</button>)}
           </nav>

@@ -441,20 +441,20 @@ describe('vendor bills screens', () => {
     await user.type(supplier, 'Bois');
     await user.click(await screen.findByRole('option', { name: 'Bois du Moyen Atlas' }));
     await user.click(screen.getByRole('button', { name: 'Ajouter un produit' }));
-    await user.type(screen.getByLabelText('Libellé 1'), 'Contreplaqué');
-    await user.type(screen.getByLabelText('Hors taxes 1'), '1000');
+    await user.type(screen.getByLabelText('Désignation 1'), 'Contreplaqué');
+    await user.type(screen.getByLabelText('Total HT 1'), '1000');
     await user.selectOptions(screen.getByLabelText('Taux de TVA 1'), '2000');
     expect(screen.getByLabelText('TVA 1')).toHaveValue('200,00');
 
     await user.click(screen.getByRole('button', { name: 'Ajouter un produit' }));
-    await user.type(screen.getByLabelText('Libellé 2'), 'Transport');
-    await user.type(screen.getByLabelText('Hors taxes 2'), '500');
+    await user.type(screen.getByLabelText('Désignation 2'), 'Transport');
+    await user.type(screen.getByLabelText('Total HT 2'), '500');
     await user.selectOptions(screen.getByLabelText('Taux de TVA 2'), '1400');
     expect(screen.getByLabelText('TVA 2')).toHaveValue('70,00');
 
     // Live footer summary shows HT 1 500,00 DH, TVA 270,00 DH, Total 1 770,00 DH
     const totals = document.querySelector('.o-totals')!;
-    expect(totals).toHaveTextContent('Montant hors taxes');
+    expect(totals).toHaveTextContent('Total HT');
     expect(totals).toHaveTextContent(/1\s*500,00/);
     expect(totals).toHaveTextContent(/270,00/);
     expect(totals).toHaveTextContent(/1\s*770,00/);
@@ -1001,7 +1001,7 @@ describe('UX-06: opening supplier bills title (list & detail, FR & AR)', () => {
     const openingArCell = await screen.findByText('رصيد افتتاحي');
     const openingArRow = openingArCell.closest('tr')!;
     expect(within(openingArRow).queryByText('مسودة')).toBeNull();
-    expect(within(openingArRow).getByText('مقيّدة محاسبياً')).toBeInTheDocument();
+    expect(within(openingArRow).getByText('مقيّدة')).toBeInTheDocument();
     expect(openingArCell.closest('td')).not.toHaveAttribute('data-danger');
 
     const refArCell = screen.getAllByText('TM-2026-0094')[0]!;

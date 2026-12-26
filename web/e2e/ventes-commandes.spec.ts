@@ -31,7 +31,7 @@ test('Commandes: open the list from the menu, filter À facturer, open an order'
   await first.click();
   await expect(page).toHaveURL(/\/a\/ventes\/commandes\/0{8}-/);
   await expect(page.getByRole('heading', { level: 1, name: number })).toBeVisible();
-  await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Bon de commande');
+  await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Commande client');
   await expect(page.getByRole('button', { name: /Livraison\s*1/ })).toBeVisible();
   // back to the filtered list
   await page.getByRole('link', { name: 'Commandes clients' }).click();
@@ -110,7 +110,7 @@ test('lock as Odoo: tick the setting in Paramètres, Verrouiller (no dialog) -> 
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.locator('.o-sheet__badge')).toHaveText('Verrouillé');
   await expectButtons(page, isMobile, 'Déverrouiller');
-  await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Bon de commande');
+  await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Commande client');
   // unlock, then cancel works
   await formAction(page, isMobile, 'Déverrouiller');
   await expect(page.locator('.o-sheet__badge')).toHaveCount(0);

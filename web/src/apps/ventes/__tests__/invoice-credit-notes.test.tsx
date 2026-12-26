@@ -143,7 +143,7 @@ describe('an invoice with a posted credit note', () => {
     await fullForm();
     expect(await screen.findByRole('heading', { level: 1, name: 'FA-2026-0033' })).toBeInTheDocument();
     expect(totalsOnScreen()).toEqual([
-      ['Montant hors taxes :', 5_848_000],
+      ['Total HT :', 5_848_000],
       ['TVA :', 1_169_600],
       ['Total TTC :', 7_017_600],
       ['Avoir AV-2026-0001 du 28/11/2026', -153_600],
@@ -188,7 +188,7 @@ describe('an invoice with a posted credit note', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'FA-2026-0033' })).toBeInTheDocument();
     const rows = totalsOnScreen();
     expect(rows).toEqual([
-      ['Montant hors taxes :', 1_000_000],
+      ['Total HT :', 1_000_000],
       ['TVA :', 200_000],
       ['Montant TTC :', 1_200_000],
       ['Acompte FA-2026-0013 du 01/12/2026', -360_000],

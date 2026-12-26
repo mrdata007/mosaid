@@ -81,15 +81,15 @@ const INVOICE = 'Créer une facture';
 const buttons = () => [...document.querySelectorAll('.o-statusbar__buttons button')].map((b) => b.textContent);
 
 describe('Order form (V-03 order states)', () => {
-  it('to invoice: number title, "Bon de commande" current, Livraison 1, read-only lines with Livré / Facturé, server totals', async () => {
+  it('to invoice: number title, "Commande client" current, Livraison 1, read-only lines with Livré / Facturé, server totals', async () => {
     const { user } = renderAt(`/a/ventes/commandes/${FORM_ORDERS.toInvoice}`);
     await fullForm(user);
     expect(await screen.findByRole('heading', { level: 1, name: 'BC-2026-0087' })).toBeInTheDocument();
-    expect(screen.getByText('Bon de commande', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
+    expect(screen.getByText('Commande client', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
     const smart = screen.getByRole('button', { name: /Livraison\s*1/ });
     expect(smart).toHaveAttribute('aria-disabled', 'true');
     expect(screen.queryByRole('button', { name: /Factures/ })).toBeNull();
-    for (const h of ['Quantité', 'Livré', 'Facturé', 'Hors taxes']) expect(screen.getByRole('columnheader', { name: h })).toBeInTheDocument();
+    for (const h of ['Quantité', 'Livré', 'Facturé', 'Total HT']) expect(screen.getByRole('columnheader', { name: h })).toBeInTheDocument();
     const rows = screen.getAllByRole('row').filter((r) => r.classList.contains('o-lines__row'));
     expect(rows).toHaveLength(2);
     expect(within(rows[0]!).queryByRole('textbox')).toBeNull();
@@ -218,7 +218,7 @@ describe('Order writes (verdict V4 Brief B + addendum)', () => {
     await user.click(screen.getByRole('menuitem', { name: 'Annuler' }));
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Annuler la commande' }));
     expect(await screen.findByText('Un bon de livraison ou une facture existe déjà pour cette commande.')).toBeInTheDocument();
-    expect(screen.getByText('Bon de commande', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
+    expect(screen.getByText('Commande client', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
   });
 
   it('without sales.manage: no Annuler, no Verrouiller (Aperçu stays), even with the setting on', async () => {
@@ -285,7 +285,7 @@ describe('Order lock as Odoo 17 (plan 4b Brief W, 0059)', () => {
     expect(screen.queryByText('Verrouillé')).toBeNull();
   });
 
-  it('setting on: Verrouiller after Annuler; one click locks, no dialog: badge, Déverrouiller, Annuler gone, still "Bon de commande"', async () => {
+  it('setting on: Verrouiller after Annuler; one click locks, no dialog: badge, Déverrouiller, Annuler gone, still "Commande client"', async () => {
     const { user, calls } = renderAt(`/a/ventes/commandes/${FORM_ORDERS.open}`, { lockSetting: true });
     await screen.findByRole('heading', { level: 1, name: 'BC-2026-0087' });
     await waitFor(() => expect(buttons()).toEqual([DELIVER, INVOICE, 'Envoyer la facture pro forma', 'Envoyer par e-mail', 'Aperçu', 'Verrouiller']));
@@ -296,7 +296,7 @@ describe('Order lock as Odoo 17 (plan 4b Brief W, 0059)', () => {
     expect(calls('orders.lock').map((c) => c.input)).toEqual([{ orderId: FORM_ORDERS.open }]);
     expect(screen.getByText('Verrouillé').closest('.o-sheet__badge')).not.toBeNull();
     expect(screen.queryByRole('button', { name: 'Annuler' })).toBeNull();
-    expect(screen.getByText('Bon de commande', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
+    expect(screen.getByText('Commande client', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
   });
 
   it('locked (setting off): badge + Déverrouiller where Annuler was; one click unlocks, no dialog, Annuler is back', async () => {

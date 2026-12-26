@@ -2,7 +2,7 @@
 // Every state: loading skeleton, error + retry, empty, rows; selection bar; optional columns per browser.
 // The views catalogue first (i18n/index.ts): this engine's chunk loads it.
 import '../../i18n/ns/views';
-import type { OpInput } from '@erp/contract';
+import { meCompany, type OpInput } from '@erp/contract';
 import { useMemo, useState, useTransition, type ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate } from 'react-router';
@@ -177,7 +177,9 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
   const navigate = useNavigate();
   const location = useLocation();
   // a column the person may not see (e.g. Coût without costs.view) is not drawn, not even as an optional one
-  const allowed = useMemo(() => def.columns.filter((c) => (!c.stub || showStubs()) && !(c.liveOnly && showStubs()) && grants(granted, c.needs ?? [])), [def.columns, granted]);
+  const packOff = useOp(meCompany, {}, { enabled: Boolean(def.packColumns) }).data?.constructionPack === false;
+  const dropped = packOff ? def.packColumns : undefined;
+  const allowed = useMemo(() => def.columns.filter((c) => (!c.stub || showStubs()) && !(c.liveOnly && showStubs()) && grants(granted, c.needs ?? []) && !dropped?.includes(c.id)), [def.columns, granted, dropped]);
   const optional = allowed.filter((c) => c.optional);
   const inventoryPrices = def.key === 'ventes.variantes.list' && ['inventaire', 'fabrication'].includes(a.app.id);
   const columnPref = (inventoryPrices ? a.app.id + '.' : '') + def.key;
@@ -529,7 +531,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
       </button>
     )
   );
-  const search = <SearchBar searchCaption={location.state?.searchCaption} def={def.search} prefsKey={def.key} state={a.state} onChange={setSearch} title={a.crumbs[0]?.label ?? ''} />;
+  const search = <SearchBar searchCaption={location.state?.searchCaption} def={dropped ? { ...def.search, searchFields: def.search.searchFields.filter((f) => !dropped.includes(f.id)) } : def.search} prefsKey={def.key} state={a.state} onChange={setSearch} title={a.crumbs[0]?.label ?? ''} />;
   return (
     <div className="o-list-view" data-std="" data-bureau={bureau ? 'list' : undefined} data-list={def.key}
       inert={openingRecord} aria-hidden={openingRecord || undefined}

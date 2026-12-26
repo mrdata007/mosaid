@@ -39,7 +39,7 @@ import { InfoHint } from '../../views/info/InfoHint';
 import { dtsFileNameOf, dtsRefusalOf, filterCommunes, identityGaps, issueKey, remittanceBody, type DtsRefusal, type RemittanceDraft, type RemittanceProblem } from './dts-logic';
 import { useEventFor, useWrite } from './fill';
 import { casablancaToday, yearOf } from './occasional-logic';
-import { AmountRow, Chip, useMonthName } from './ui';
+import { AmountRow, Chip, useMonthName, useMonthTitle } from './ui';
 import { normalizeDigits } from '../../views/form/parse';
 import './paie.css';
 import './occasionnels.css';
@@ -540,7 +540,7 @@ function RemittanceDialog({ year, onClose }: { year: number; onClose: () => void
   const client = useApiClient();
   const eventFor = useEventFor();
   const write = useDtsWrite();
-  const monthName = useMonthName();
+  const monthTitle = useMonthTitle();
   const [d, setD] = useState<RemittanceDraft>({ month: '', paidOn: casablancaToday(), principal: '', penalty: '', majoration: '', means: 'SIR',
     reference: '', receipt: '' });
   const [problem, setProblem] = useState<RemittanceProblem | null>(null);
@@ -568,7 +568,7 @@ function RemittanceDialog({ year, onClose }: { year: number; onClose: () => void
             <option value="">{t('dts.payments.monthChoose')}</option>
             {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
               <option key={m} value={String(m)}>
-                {monthName(year, m)}
+                {monthTitle(year, m)}
               </option>
             ))}
           </select>
@@ -617,7 +617,7 @@ function PaymentsCard({ year }: { year: number }) {
   const client = useApiClient();
   const eventFor = useEventFor();
   const write = useDtsWrite();
-  const monthName = useMonthName();
+  const monthTitle = useMonthTitle();
   const q = useOp(payrollIrRemittances, { year });
   const [adding, setAdding] = useState(false);
   const canEdit = granted.has('payroll.declare');
@@ -637,7 +637,7 @@ function PaymentsCard({ year }: { year: number }) {
             return (
               <li key={m.month} className="o-pa-dts-month">
                 <span className="o-pa-run__head">
-                  <span className="o-pa-run__month">{monthName(year, m.month)}</span>
+                  <span className="o-pa-run__month">{monthTitle(year, m.month)}</span>
                   <Chip tone={tone}>{t(`dts.payments.state.${tone}`)}</Chip>
                 </span>
                 <AmountRow label={t('dts.payments.withheld')} centimes={m.withheldCentimes} />

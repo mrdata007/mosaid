@@ -286,7 +286,7 @@ test.describe.serial('Daily Top 12 on the real API', () => {
 
     // 3b. Confirm quote -> sales order
     await owner.getByRole('button', { name: words('Confirmer', 'تأكيد'), exact: true }).click();
-    await expect(owner.locator('.o-statusbar__step[aria-current="step"]')).toHaveText(words('Bon de commande', 'طلبية'), { timeout: 15_000 });
+    await expect(owner.locator('.o-statusbar__step[aria-current="step"]')).toHaveText(words('Commande client', 'طلبية زبون'), { timeout: 15_000 });
     await owner.locator('.o-smart', { hasText: words('Commande', 'الطلبية') }).click();
     await expect(owner).toHaveURL(/\/a\/ventes\/commandes\/[0-9a-f-]{36}$/, { timeout: 15_000 });
     createdOrderId = owner.url().split('/').pop()!;
@@ -327,7 +327,7 @@ test.describe.serial('Daily Top 12 on the real API', () => {
     await expect(approve).toBeVisible({ timeout: 15_000 });
     await approve.click();
     await pinIfAsked(owner);
-    await expect(owner.locator('.o-statusbar__step[aria-current="step"]')).toHaveText(words('Comptabilisé', 'مقيّدة محاسبياً'), { timeout: 15_000 });
+    await expect(owner.locator('.o-statusbar__step[aria-current="step"]')).toHaveText(words('Comptabilisé', 'مقيّدة'), { timeout: 15_000 });
     createdInvoiceNumber = ((await owner.locator('.o-form-crumbs__current').textContent()) ?? '').trim();
     expect(createdInvoiceNumber).toMatch(/FA-/);
     await documentTotals(owner, '6000,00');
@@ -436,7 +436,7 @@ test.describe.serial('Daily Top 12 on the real API', () => {
     await owner.goto('/a/inventaire/ajustements');
     await owner.getByRole('link', { name: words('Nouveau', 'جديد') }).click();
     await owner.getByLabel(words('Emplacement', 'الموقع')).selectOption(s.storeMainId);
-    await owner.getByLabel(words('Articles', 'المواد')).selectOption('area');
+    await owner.getByLabel(words('Produits', 'المنتجات')).selectOption('area');
     await owner.getByLabel(words('Référence commence par', 'المرجع يبدأ بـ')).fill('WOOD');
     await expect(owner.locator('.o-sheet')).toContainText(words(/1 article/, /1 مادة/), { timeout: 10_000 });
     await owner.getByRole('button', { name: words('Commencer le comptage', 'بدء الجرد'), exact: true }).click();
@@ -482,7 +482,7 @@ test.describe.serial('Daily Top 12 on the real API', () => {
     await owner.goto('/a/inventaire/ajustements');
     await owner.getByRole('link', { name: words('Nouveau', 'جديد') }).click();
     await owner.getByLabel(words('Emplacement', 'الموقع')).selectOption(s.storeSecondId);
-    await owner.getByLabel(words('Articles', 'المواد')).selectOption('area');
+    await owner.getByLabel(words('Produits', 'المنتجات')).selectOption('area');
     await owner.getByLabel(words('Référence commence par', 'المرجع يبدأ بـ')).fill('WOOD');
     await owner.getByRole('button', { name: words('Commencer le comptage', 'بدء الجرد'), exact: true }).click();
     await expect(owner).toHaveURL(/\/a\/inventaire\/ajustements\/[0-9a-f-]{36}$/, { timeout: 15_000 });
@@ -553,7 +553,7 @@ test.describe.serial('Daily Top 12 on the real API', () => {
     test.setTimeout(60_000);
 
     await owner.goto('/a/comptabilite/rapport-taxes');
-    const vatBand = owner.getByRole('region', { name: words('TVA du mois', 'الضريبة على القيمة المضافة للشهر') });
+    const vatBand = owner.getByRole('region', { name: words('TVA du mois', 'TVA للشهر') });
     await expect(vatBand).toBeVisible({ timeout: 15_000 });
     const collectedRow = vatBand.getByRole('row', { name: words(/TVA collectée.*Factures clients/, /ضريبة محصّلة.*فواتير الزبناء/) });
     await expect(collectedRow).toBeVisible();
@@ -565,7 +565,7 @@ test.describe.serial('Daily Top 12 on the real API', () => {
     await amount(deductibleRow, '600,00');
 
     // Verify settled VAT band also shows collected & deductible settled figures (pro-rata payments)
-    const settledBand = owner.getByRole('region', { name: words('TVA réglée dans le mois', 'الضريبة على القيمة المضافة المؤداة في الشهر') });
+    const settledBand = owner.getByRole('region', { name: words('TVA réglée dans le mois', 'TVA المؤداة في الشهر') });
     await expect(settledBand.getByRole('row', { name: words(/TVA collectée/, /ضريبة محصّلة/) })).toBeVisible();
     await expect(settledBand.getByRole('row', { name: words(/TVA déductible/, /ضريبة قابلة للخصم/) })).toBeVisible();
 

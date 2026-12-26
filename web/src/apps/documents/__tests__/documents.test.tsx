@@ -24,7 +24,8 @@ import { DOCUMENTS, firstAction, visibleApps, visibleMenu } from '../../registry
 import type { ViewState } from '../../../views/url-state';
 import { activeFilters, toggleFilter } from '../../../views/search/model';
 import { DOCS_SEARCH, listInput } from '../DrivePage';
-import { espaceDraft, espaceWrites, type Espace } from '../espaces';
+import { i18n } from '../../../i18n';
+import { espaceDraft, espaceWrites, savedName, type Espace } from '../espaces';
 import { resetPending } from '../events';
 import { CANCELLED_DOCS, driveServer, DOCS, FOLDERS, IDENTITY_FOLDER_ID, ROLES, TAGS, type DriveOptions } from '../fixtures';
 import { accessRules, canDeleteForever, canPreview, descendants, driveRefusalOf, folderPath, folderTree, formatBytes, parseWorkspace, recordPath, tooLarge, uploadBlock, usagePercent, type Folder } from '../logic';
@@ -613,6 +614,15 @@ describe('M-DO-31 Pièces de la société', () => {
 describe('DO-10 / DO-11 Espaces de travail', () => {
   const rec = (o: Partial<Espace> = {}): Espace => ({ id: FOLDERS.direction, parentId: null, name: 'Direction', position: 60, systemKey: null, description: '', archived: false, level: 'write', documentCount: 1, access: [{ roleId: ROLES.admin, level: 'write', roleName: 'Administrateur' }], rulesFromFolderId: FOLDERS.direction, categories: [{ id: 'c1', name: 'Statut', folderId: FOLDERS.direction, position: 1, tags: [] }], ...o });
 
+  it('a seeded folder reads in Arabic in its field, and saving it as read renames nothing', async () => {
+    await i18n.changeLanguage('ar');
+    const seeded = rec({ systemKey: 'rh' });
+    const d = espaceDraft(seeded);
+    expect(d.name).not.toBe(seeded.name);
+    expect(espaceWrites(d, seeded).save).toBe(false);
+    expect(savedName(d, seeded)).toBe(seeded.name);
+    await i18n.changeLanguage('fr');
+  });
   it('writes of one save: rules only when changed, a moved system folder never, a removed category refused', () => {
     const d = espaceDraft(rec());
     expect(espaceWrites(d, rec())).toEqual({ removed: false, save: false, move: false, rules: null, cats: [] });

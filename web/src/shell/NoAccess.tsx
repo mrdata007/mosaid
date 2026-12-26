@@ -13,15 +13,19 @@ import { sectionHref } from '../apps/parametres/sections';
 import { Empty, Loading } from '../views/states/states';
 import { useLabel } from './context';
 
-export type NoAccessReason = 'pack' | 'payroll' | 'plan' | 'right';
+export type NoAccessReason = 'pack' | 'packScope' | 'payroll' | 'plan' | 'right';
 
 export function noAccessReason(
   app: Pick<AppDef, 'needs' | 'capability'>,
-  action: Pick<ActionDef, 'needs' | 'capability' | 'plan' | 'forecast'>,
+  action: Pick<ActionDef, 'needs' | 'capability' | 'plan' | 'forecast' | 'notSiteScoped'>,
   company: { constructionPack?: boolean; payrollEnabled?: boolean; isOwner?: boolean } | undefined,
 ): NoAccessReason {
   const needs = [...app.needs, ...action.needs];
-  if (company?.constructionPack === false && needs.some((c) => CONSTRUCTION_PACK_CODES.includes(c))) return 'pack';
+  if (company?.constructionPack === false) {
+    const closed = needs.filter((c) => CONSTRUCTION_PACK_CODES.includes(c));
+    // A company-wide screen (the taxes) is not a chantier screen: it only needs the « every chantier » right.
+    if (closed.length) return action.notSiteScoped && closed.every((c) => c === 'sites.view_all') ? 'packScope' : 'pack';
+  }
   if (company?.payrollEnabled === false && needs.some((c) => c.startsWith('payroll.'))) return 'payroll';
   const planned = Boolean(app.capability ?? action.capability ?? action.plan ?? action.forecast);
   // the owner holds every right: what is closed to him is closed by the plan or by a feature not switched on
@@ -34,13 +38,13 @@ export default function NoAccess({ app, action }: { app: AppDef; action: ActionD
   const company = useOp(meCompany, {});
   const reason = noAccessReason(app, action, company.data);
   const owner = company.data?.isOwner === true;
-  const where = !owner ? null : reason === 'pack' || reason === 'payroll' ? sectionHref('metiers') : reason === 'plan' ? sectionHref('formule') : null;
+  const where = !owner ? null : reason === 'pack' || reason === 'packScope' || reason === 'payroll' ? sectionHref('metiers') : reason === 'plan' ? sectionHref('formule') : null;
   return (
     <div className="o-content" data-no-access="">
       <PageTitle>{label(action.titleKey)}</PageTitle>
       {company.isPending ? <Loading rows={1} /> : <Empty title={t(`noAccess.${reason}.title`)} help={t(`noAccess.${reason}.${owner ? 'owner' : 'other'}`)} />}
       <p className="o-state">
-        {where && <><Link to={where}>{t(`noAccess.${reason as 'pack' | 'payroll' | 'plan'}.link`)}</Link></>}
+        {where && <><Link to={where}>{t(`noAccess.${reason as 'pack' | 'packScope' | 'payroll' | 'plan'}.link`)}</Link></>}
         <Link to="/">{t('noAccess.home')}</Link>
       </p>
     </div>

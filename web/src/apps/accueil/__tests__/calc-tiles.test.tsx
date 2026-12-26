@@ -69,7 +69,7 @@ describe('Accueil: Calculateur tiles', () => {
     await waitTiles();
     expect(tile('calcWaiting')!.textContent).toContain(formatMoney(412_500));
     expect(tile('calcWinRate')!.textContent).toContain(formatMoney(5_500_000));
-    expect(tile('calcWinRate')!.textContent).toContain(`Montant HT gagné (${percent(4583)})`);
+    expect(tile('calcWinRate')!.textContent).toContain(`Total HT gagné (${percent(4583)})`);
     expect(percent(4583)).toMatch(/^46\s%$/);
   });
 

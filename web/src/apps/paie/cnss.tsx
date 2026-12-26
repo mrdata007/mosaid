@@ -24,7 +24,7 @@ import {
   type YearMonth,
 } from './cnss-logic';
 import { useEventFor, useWrite } from './fill';
-import { AmountRow, Chip, useMonthName, useWhen } from './ui';
+import { AmountRow, Chip, useMonthName, useMonthTitle, useWhen } from './ui';
 import './paie.css';
 import './occasionnels.css';
 
@@ -298,6 +298,7 @@ export function CnssPage() {
   const a = useAction();
   const label = useLabel();
   const monthName = useMonthName();
+  const monthTitle = useMonthTitle();
   const [params, setParams] = useSearchParams();
   const ym = cnssMonthOf(params.get('m'));
   const q = useOp(payrollCnssMonth, ym);
@@ -326,7 +327,7 @@ export function CnssPage() {
             <MonthChevron dir="prev" />
           </button>
           <span className="o-pa-occ-years__now" aria-current="date">
-            {monthName(ym.year, ym.month)}
+            {monthTitle(ym.year, ym.month)}
           </span>
           <button type="button" className="o-btn o-btn--secondary" aria-label={t('cnss.monthNext')} disabled={ym.year >= 2100 && ym.month === 12} onClick={() => setMonth(shiftMonth(ym, 1))}>
             <MonthChevron dir="next" />

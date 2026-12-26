@@ -361,7 +361,7 @@
       "help": "Le nouveau nom apparaît partout dans Mosaid.",
       "save": "Enregistrer",
       "cancel": "Annuler",
-      "required": "Obligatoire.",
+      "required": "Ce champ est obligatoire.",
       "done": "Nom corrigé"
     },
     "face": {
@@ -388,7 +388,7 @@
     "faceOptional": "Photo du visage (facultatif)",
     "save": "Enregistrer",
     "cancel": "Annuler",
-    "required": "Obligatoire.",
+    "required": "Ce champ est obligatoire.",
     "badPhone": "Numéro de mobile non reconnu (ex. 06 12 34 56 78).",
     "phonePlaceholder": "06 12 34 56 78",
     "faceRequired": "Choisissez la photo du visage.",
@@ -1008,7 +1008,7 @@
     "tooLarge": "Choisissez une image de 5 Mo maximum.",
     "vat": "Régime de TVA",
     "vatHint": "Indiquez le libellé figurant dans vos documents. Ce champ est descriptif.",
-    "invalidVat": "Saisissez un libellé sur une ligne de {{max}} caractères maximum.",
+    "invalidVat": "Saisissez une désignation sur une ligne de {{max}} caractères maximum.",
     "save": "Enregistrer le logo et le régime de TVA",
     "saveError": "Impossible d’enregistrer ces informations. Réessayez.",
     "saved": "Informations enregistrées."

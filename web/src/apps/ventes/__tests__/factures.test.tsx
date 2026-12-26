@@ -515,7 +515,7 @@ describe('V5 screens', () => {
 
   it('GA-09: no discounted line -> no Prix avant remise / Rem.% column', async () => {
     renderAt(`/a/ventes/factures/${FORM_INVOICES.draft}`, { invoicing: { live: true } });
-    expect(await screen.findByRole('columnheader', { name: 'Hors taxes' })).toBeInTheDocument();
+    expect(await screen.findByRole('columnheader', { name: 'Total HT' })).toBeInTheDocument();
     expect(screen.queryByRole('columnheader', { name: 'Prix avant remise' })).toBeNull();
     expect(screen.queryByRole('columnheader', { name: 'Prix catalogue' })).toBeNull();
     expect(screen.queryByRole('columnheader', { name: 'Rem. %' })).toBeNull();
@@ -601,7 +601,7 @@ describe('V5 screens', () => {
     ['paid', 0, 0, 'La facture est soldée'],
     ['in_payment', 0, 0, 'Un paiement en cours'],
     ['paid', 0, 10000, 'Crédit en faveur du client'],
-    ['partial', 8500, 0, 'Reste à encaisser'],
+    ['partial', 8500, 0, 'Montant dû'],
   ] as const)('checks the invoice for a credit with state %s due %i and credit %i', async (paymentState, openCentimes, creditCentimes, text) => {
     const original = { ...demoInvoice('posted', demoOrder('invoiced')), paymentState, openCentimes, creditCentimes };
     const note = { ...original, id: ids(1)[0]!, kind: 'credit_note' as const, displayNumber: 'AV-2026-0009',

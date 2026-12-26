@@ -6,7 +6,7 @@
 // Catalogues first (i18n/index.ts): the text these screens read loads with them.
 import '../../i18n/ns/employes';
 import '../../i18n/ns/views';
-import { workersList, workersSave } from '@erp/contract';
+import { meCompany, workersList, workersSave } from '@erp/contract';
 import { useMemo } from 'react';
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
@@ -30,6 +30,8 @@ import { DEPARTEMENTS_LIST, EMPLOYES_STUBS } from './stubs';
 import './employees.css';
 
 const k = (s: string) => `employes:${s}` as LabelKey;
+/** Construction pack off (0175): the worker's chantier is hidden, never deleted. */
+const useNoSites = () => useOp(meCompany, {}).data?.constructionPack === false;
 const kindLabel = (kind: Worker['workerKind']) => i18n.t(`kind.${kind}`, { ns: 'employes' });
 
 const PHOTO_BADGE: { tone: BadgeTone; s: Status; labelKey: LabelKey } = { tone: 'warning', s: 'draft', labelKey: k('photo.badge') };
@@ -55,6 +57,7 @@ export const EMPLOYES_LIST = defineLocalList({
     // 0198: still on the company's silhouette (made by an import): "Photo à prendre"
     { id: 'photo', labelKey: k('columns.photo'), widget: 'badge', value: (w: Worker) => (isPhotoMissing(w) ? 'missing' : null), badge: (w: Worker) => (isPhotoMissing(w) ? PHOTO_BADGE : null), optional: 'show', width: 140 },
   ],
+  packColumns: ['site'],
   page: (all, query) => workersPage(all, query),
   search: {
     // E-01 filters that our data backs: the kind (Mosaid), Sans n° CNSS, Archivé
@@ -204,7 +207,7 @@ export const EMPLOYE_FORM: FormDef<Employee, EmployeeDraft> = {
     { ...char('trade'), widget: 'selection', useOptions: tradeOptions, set: (d, v) => ({ ...d, trade: typeof v === 'string' ? v : '' }) },
     { id: 'workerKind', labelKey: k('fields.workerKind'), widget: 'selection', required: true, useOptions: kindOptions, get: (d) => d.workerKind, set: (d, v) => ({ ...d, workerKind: typeof v === 'string' ? v : '' }) },
     // 0106: read only, from the roll calls (the site is set on the sheets, not on the worker)
-    { id: 'site', labelKey: k('fields.site'), widget: 'char', get: (_d, w) => w?.siteName ?? null, readOnly: () => true, hintAlways: true, useHint: (_d, w) => siteHint(w) },
+    { id: 'site', labelKey: k('fields.site'), widget: 'char', get: (_d, w) => w?.siteName ?? null, readOnly: () => true, hintAlways: true, useHint: (_d, w) => siteHint(w), useHidden: useNoSites },
   ],
   right: [date('hiredOn'), date('leftOn'), { id: 'cnssState', labelKey: k('fields.cnssState'), widget: 'char', get: (_d, w) => (w ? i18n.t(`cnss.${w.cnssState}`, { ns: 'employes' }) : null), readOnly: () => true }],
   tabs: [

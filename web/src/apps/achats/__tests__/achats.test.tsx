@@ -383,7 +383,7 @@ describe('screens', () => {
     expect(screen.queryByRole('region', { name: 'Tableau de bord des achats' })).toBeNull();
   });
 
-  it('Confirmer la commande: one send with an event id; the order shows "Bon de commande"', async () => {
+  it('Confirmer la commande: one send with an event id; the order shows "Commande fournisseur"', async () => {
     const { user, calls } = renderAt(`/a/achats/demandes/${FORM_POS.draft}`);
     await user.click(await screen.findByRole('button', { name: 'Confirmer la commande' }));
     await waitFor(() => expect(calls(purchaseOrdersSend.name)).toHaveLength(1));
@@ -640,7 +640,7 @@ describe('screens', () => {
     const { user, calls } = renderAt('/a/achats/receptions/00000000-0000-4000-8032-000000000005');
     await user.click(await screen.findByRole('button', { name: 'Valider' }));
     await waitFor(() => expect(calls(receiptsPost.name)).toHaveLength(1));
-    expect(screen.getByRole('link', { name: /Bon de commande/ })).toHaveAttribute('href', `/a/achats/bons/${FORM_POS.partial}`);
+    expect(screen.getByRole('link', { name: /Commande fournisseur/ })).toHaveAttribute('href', `/a/achats/bons/${FORM_POS.partial}`);
   });
 
   it('a validated receipt has no big button: Annuler waits in the Actions menu', async () => {
@@ -654,7 +654,7 @@ describe('screens', () => {
   it('the request form: Odoo columns, the older typed line read only with its note, totals from the server', async () => {
     renderAt(`/a/achats/demandes/${FORM_POS.draft}`);
     await screen.findByRole('textbox', { name: 'Prix unitaire 1' });
-    for (const h of ['Produit', 'Description', 'Quantité', 'Unité', 'Prix unitaire HT', 'TVA', 'Sous-total']) expect(screen.getByRole('columnheader', { name: h })).toBeInTheDocument();
+    for (const h of ['Produit', 'Description', 'Quantité', 'Unité', 'Prix unitaire HT', 'TVA', 'Total HT']) expect(screen.getByRole('columnheader', { name: h })).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'Prix unitaire 1' })).toHaveValue('2000,00');
     expect(screen.queryByRole('textbox', { name: 'Prix unitaire 2' })).toBeNull();
     expect(screen.queryByRole('textbox', { name: 'Quantité 2' })).toBeNull();

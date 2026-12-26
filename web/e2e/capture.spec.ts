@@ -28,9 +28,9 @@ async function assertCleanCopy(page: Page) {
   const text = await page.locator('main').innerText();
   expect(text).not.toMatch(/\bSaid\b/i);
   expect(text).not.toMatch(ARABIC_INDIC);
-  // Check bare "commande" (must always be "bon de commande")
-  const bareCommande = text.match(/(?<!bon de )(?<!bons de )\bcommande\b/gi);
-  expect(bareCommande).toBeNull();
+  // The order is « Commande client / fournisseur », never « bon de commande » (docs/glossary/ui-terms.md)
+  const bonDeCommande = text.match(/\bbons? de commande\b/gi);
+  expect(bonDeCommande).toBeNull();
 }
 
 const VIEWPORTS = [
@@ -72,7 +72,7 @@ for (const vp of VIEWPORTS) {
       // 2. Review screen — Receipt with read-only detected details + editable expense fields
       await page.goto(`/a/capture/a-valider?tab=to_validate&item=${CAP_IDS.receiptFuel}&lang=${lng}`);
       await expect(page.getByTestId('receipt-detected-summary')).toBeVisible();
-      await expect(page.getByLabel(lng === 'ar' ? 'المجموع شامل الضريبة (DH)' : 'Total TTC (DH)')).toBeVisible();
+      await expect(page.getByLabel(lng === 'ar' ? 'المجموع مع الضريبة (DH)' : 'Total TTC (DH)')).toBeVisible();
       await expect(page.getByTestId('low-confidence-badge').first()).toBeVisible();
       await assertCleanCopy(page);
 
