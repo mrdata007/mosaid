@@ -61,7 +61,7 @@ for (const lang of ['fr', 'ar'] as const) {
     await expect(card).toContainText(lang === 'ar' ? 'يكفي استيفاء أحد الشرطين' : 'Un seul de ces deux seuils suffit');
     await expect(card.locator('dd')).toHaveText(lang === 'ar' ? ['4 من 5', '1 من 2'] : ['4 sur 5', '1 sur 2']);
     // how the count is made is explanation: it sits behind the "i" of the invoices line
-    const info = card.getByRole('button', { name: lang === 'ar' ? 'معلومات: فواتير الزبناء المصادق عليها' : 'Information : Factures clients validées' });
+    const info = card.getByRole('button', { name: lang === 'ar' ? 'معلومات: فواتير الزبناء المصادق عليها' : 'Information : Factures clients comptabilisées' });
     if (isMobile) await info.tap();
     else await info.click();
     await expect(card.locator('.o-info__panel')).toBeVisible();

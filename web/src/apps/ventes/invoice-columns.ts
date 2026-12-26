@@ -18,6 +18,13 @@ export const INVOICE_STATUS: Record<string, Badge> = {
   cancelled: { tone: 'neutral', s: 'danger', labelKey: f('status.cancelled') },
 };
 
+/** The Statut pill of a row: on an avoir (masculine) the words agree with it. */
+function statusBadge(r: { kind?: string; status: string }, list: 'invoices' | 'credit_notes'): Badge | null {
+  const badge = INVOICE_STATUS[r.kind === 'opening' ? 'opening' : r.status] ?? null;
+  // a group header (group-label.ts) asks with the status alone: the list says what it holds
+  return badge && (r.kind ?? (list === 'credit_notes' ? 'credit_note' : 'invoice')) === 'credit_note' && (r.status === 'posted' || r.status === 'cancelled') ? { ...badge, labelKey: f(`creditStatus.${r.status}`) } : badge;
+}
+
 /** C-10 Paiement pill: Non payées danger; Partiellement réglé / En paiement warning; Payé success. */
 export const PAYMENT_PILL: Record<string, Badge> = {
   not_paid: { tone: 'danger', s: 'danger', labelKey: f('paymentState.not_paid') },
@@ -91,7 +98,7 @@ export function invoiceColumns(kind: 'invoices' | 'credit_notes'): ColumnDef<Inv
     { id: 'payment', singleLineBadge: true, labelKey: f('columns.payment'), widget: 'badge', value: paymentValue, badge: paymentBadge, optional: 'show', width: 158, needs: ['payments.view'] },
     // BTP-007: Paiement / Statut wide enough for "Partiellement réglée" / "Solde d'ouverture" with their shape (no clipped
     // pill); the dates and amounts give the room back, so the row is as wide as before
-    { id: 'status', labelKey: f('columns.status'), widget: 'badge', value: (r) => (r.kind === 'opening' ? 'opening' : r.status), badge: (r) => (r.kind === 'opening' ? INVOICE_STATUS.opening : INVOICE_STATUS[r.status]) ?? null, sort: 'status', optional: 'show', phoneWidth: 104, width: 150 },
+    { id: 'status', labelKey: f('columns.status'), widget: 'badge', value: (r) => (r.kind === 'opening' ? 'opening' : r.status), badge: (r) => statusBadge(r, kind), sort: 'status', optional: 'show', phoneWidth: 104, width: 150 },
   ];
   // Credit notes are applied to the original invoice. The API only supplies
   // a remaining balance for invoices and opening entries.

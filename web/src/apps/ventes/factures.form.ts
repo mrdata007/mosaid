@@ -431,6 +431,15 @@ export const cancelDraftAction: FormAction<Invoice> = a('cancel', {
 
 const preview = a('preview', { opens: 'preview' });
 
+const CREDIT_WORD = { posted: 'compta:factures.creditStatus.posted', cancelled: 'compta:factures.creditStatus.cancelled' } as const;
+
+const INVOICE_STEPS = [
+  { id: 'draft', labelKey: k('steps.draft') },
+  { id: 'posted', labelKey: k('steps.posted') },
+];
+const CREDIT_STEPS = [INVOICE_STEPS[0]!, { id: 'posted', labelKey: CREDIT_WORD.posted }];
+const CREDIT_CANCELLED_STEPS = [...CREDIT_STEPS, { id: 'cancelled', labelKey: CREDIT_WORD.cancelled }];
+
 /** Payment mark of a posted invoice from the server's payment state (none when not paid or not visible). */
 function ribbonOf(r: Invoice): ReturnType<NonNullable<FormDef<Invoice, InvoiceDraft, InvoiceLine>['ribbon']>> {
   if (r.status !== 'posted' || r.paymentState === null || r.paymentState === 'not_paid') return null;
@@ -554,6 +563,7 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
   },
   recordId: (r) => r.id,
   chatter: (r) => ({ recordType: 'invoice', recordId: r.id }),
+  chatterWords: (r) => (r.kind === 'credit_note' ? { posted: CREDIT_WORD.posted, cancelled: CREDIT_WORD.cancelled } : undefined),
   titleLabelKey: (r) => (r?.kind === 'credit_note' ? k('creditSubtitle') : r?.kind === 'opening' ? k('openingSubtitle') : r?.isDeposit ? k('depositSubtitle') : k('subtitle')),
   // a draft has no number: "Brouillon" (C-11); an opening invoice shows its original opening_ref (or Solde d'ouverture)
   title: (r) =>
@@ -570,10 +580,9 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
   canEdit: editableInvoice,
   editNeeds: MANAGE,
   status: (r) => r?.status ?? 'draft',
-  steps: [
-    { id: 'draft', labelKey: k('steps.draft') },
-    { id: 'posted', labelKey: k('steps.posted') },
-  ],
+  // an avoir is masculine: its own words for the two states that agree
+  useSteps: (r) => (r?.kind !== 'credit_note' ? INVOICE_STEPS : r.status === 'cancelled' ? CREDIT_CANCELLED_STEPS : CREDIT_STEPS),
+  steps: INVOICE_STEPS,
   extraSteps: [{ id: 'cancelled', labelKey: k('steps.cancelled') }],
   // the invoicing_live lock, shown on a draft before anyone presses Confirmer
   banner: (r, ctx) => (r.status === 'draft' && ctx.company && !ctx.company.invoicingLive ? { tone: 'warning', labelKey: k('notLiveBanner') } : null),

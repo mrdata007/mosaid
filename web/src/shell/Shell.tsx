@@ -1,6 +1,7 @@
 // The signed-in frame: the plan strip and the navbar on top, the routed page below, toasts, and a crash
 // guard per page. A blocked company (plan.status access = blocked) gets the lock page instead of the frame;
 // /abonnement stays reachable (without the navbar, whose reads the API refuses then).
+import { withArabic } from '../i18n';
 import { mePermissions } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
@@ -29,7 +30,7 @@ const HistoryTrail = lazy(() => import('./HistoryTrail').then((m) => ({ default:
 
 // the owner's notices: lazy, out of the first load (they ask the server first anyway)
 const OwnerNotices = lazy(() => import('./OwnerNotices').then((m) => ({ default: m.OwnerNotices })));
-const OfflineBar = lazy(() => import('../offline/OfflineBar').then((m) => ({ default: m.OfflineBar })));
+const OfflineBar = lazy(() => withArabic(import('../offline/OfflineBar')).then((m) => ({ default: m.OfflineBar })));
 
 function RoutedContent() {
   const { pathname, search } = useLocation();
@@ -146,7 +147,7 @@ function Frame() {
   );
 }
 
-const LockedGuideLink = lazy(() => import('../onboarding/GuideEntry').then((m) => ({ default: m.LockedGuideLink })));
+const LockedGuideLink = lazy(() => withArabic(import('../onboarding/GuideEntry')).then((m) => ({ default: m.LockedGuideLink })));
 
 /** F9: on the two home addresses, the loading state has the shape of the app grid. */
 function useHomeFallback() {

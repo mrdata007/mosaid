@@ -305,6 +305,10 @@
   white-space: nowrap;
 }
 
+/* as in chantiers.css: cells written left to right keep, in Arabic, the side of their column's heading */
+[dir="rtl"] .o-pj-lines td.o-pj-num[dir="ltr"] { text-align: start; }
+[dir="rtl"] .o-pj-lines td[dir="ltr"]:not(.o-pj-num) { text-align: end; }
+
 .o-pj-sheet tr[data-row="total"] th,
 .o-pj-sheet tr[data-row="total"] td {
   font-weight: 700;

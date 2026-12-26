@@ -1,4 +1,5 @@
 // Top bar: home toggle, app name, the app's section menus (only granted entries), user menu.
+import { withArabic } from '../i18n';
 import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, type Ref } from 'react';
 import { Link, useMatch } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -24,11 +25,11 @@ import { activeSection } from './active-section';
 import { LanguageMenuItem } from '../i18n/LanguageSwitch';
 
 // the search dialog (list ops, links) loads on the first click of the magnifier
-const GlobalSearch = lazy(() => import('./GlobalSearch'));
+const GlobalSearch = lazy(() => withArabic(import('./GlobalSearch')));
 // Notices already render only after their own read. Keep the menu out of the initial launcher bundle.
 const NoticeMenu = lazy(() => import('./NoticeMenu').then(m => ({ default: m.NoticeMenu })));
 // phone (< 480 px) Activités dialog loads only when opened from the Profile menu
-const ActivityDialog = lazy(() => import('./ActivityDialog'));
+const ActivityDialog = lazy(() => withArabic(import('./ActivityDialog')));
 
 const actionIcons: Partial<Record<string, typeof InvoiceIcon>> = {
   devis: InvoiceIcon, commandes: InvoiceIcon, factures: InvoiceIcon, paiements: InvoiceIcon,

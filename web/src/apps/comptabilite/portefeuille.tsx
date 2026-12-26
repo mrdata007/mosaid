@@ -12,7 +12,7 @@ import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
 import { Money } from '../../i18n/Money';
 import { NewChequeDialog } from './cheque.new';
-import { PortfolioHeader, usePortfolioExtra } from './portefeuille-filters';
+import { PortfolioHeader, statusKey, usePortfolioExtra } from './portefeuille-filters';
 import { Shape } from '../../mosaid/Shape';
 import { useAction } from '../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../shell/context';
@@ -40,6 +40,7 @@ export const INSTRUMENT_STATUS: Record<InstrumentStatus, { tone: BadgeTone; s: S
   // 1485: handed on to a supplier (no longer in the portfolio)
   endorsed: { tone: 'neutral', s: 'info', labelKey: k('status.endorsed') },
 };
+const badgeOf = (r: Instrument) => ({ ...INSTRUMENT_STATUS[r.status], labelKey: statusKey(r.status, r.direction) });
 /** The kanban's columns, in the life of a cheque. */
 export const BOARD_STATES: readonly InstrumentStatus[] = ['recorded', 'deposited', 'cleared', 'bounced', 'cancelled', 'endorsed'];
 
@@ -103,7 +104,7 @@ export const PORTEFEUILLE_LIST = defineLocalList<typeof instrumentsList, Instrum
     { id: 'late', labelKey: k('columns.late'), widget: 'text', value: lateText, optional: 'show', width: 140, danger: isLate },
     { id: 'slip', labelKey: k('columns.slip'), widget: 'text', value: (r) => r.bankDepositNumber, optional: 'show', width: 130 },
     { id: 'amount', labelKey: k('columns.amount'), widget: 'money', value: (r) => r.amountCentimes, sort: 'amount', width: 121, emphasis: true },
-    { id: 'status', labelKey: k('columns.status'), widget: 'badge', value: (r) => r.status, badge: (r) => INSTRUMENT_STATUS[r.status], width: 130 },
+    { id: 'status', labelKey: k('columns.status'), widget: 'badge', value: (r) => r.status, badge: badgeOf, width: 130 },
   ],
   search: PORTFOLIO_SEARCH,
   sortFields: ['due', 'amount', 'partner'],
@@ -140,7 +141,7 @@ function Card({ r }: { r: Instrument }) {
       open();
     }
   };
-  const badge = INSTRUMENT_STATUS[r.status];
+  const badge = badgeOf(r);
   const late = lateText(r);
   return (
     <article className="o-kanban__card" role="button" tabIndex={0} onClick={open} onKeyDown={keys} aria-label={`${r.partnerName} ${r.instrumentNumber ?? ''}`}>
@@ -191,9 +192,9 @@ export function PortfolioBoard() {
     body = (
       <div className="o-kanban o-kanban--grouped" aria-busy={q.isPlaceholderData || undefined}>
         {boardColumns(rows).map((c) => (
-          <section key={c.state} className="o-kanban__column" aria-label={label(INSTRUMENT_STATUS[c.state].labelKey)}>
+          <section key={c.state} className="o-kanban__column" aria-label={label(statusKey(c.state, input.direction))}>
             <header className="o-kanban__column-head">
-              <span className="o-kanban__column-title">{label(INSTRUMENT_STATUS[c.state].labelKey)}</span>
+              <span className="o-kanban__column-title">{label(statusKey(c.state, input.direction))}</span>
               <span className="o-kanban__column-count">{c.rows.length}</span>
             </header>
             {c.rows.map((r) => (

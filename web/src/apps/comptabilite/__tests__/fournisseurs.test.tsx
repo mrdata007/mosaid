@@ -979,14 +979,14 @@ describe('UX-06: opening supplier bills title (list & detail, FR & AR)', () => {
     const openingRefCell = (await screen.findAllByText('TM-2026-0094'))[0]!;
     const openingRefRow = openingRefCell.closest('tr')!;
     expect(within(openingRefRow).queryByText('Brouillon')).toBeNull();
-    expect(within(openingRefRow).getByText('Comptabilisé')).toBeInTheDocument();
+    expect(within(openingRefRow).getByText('Comptabilisée')).toBeInTheDocument();
     // Title cell (first data column) must NOT be styled red (data-danger) on opening bills
     expect(openingRefCell.closest('td')).not.toHaveAttribute('data-danger');
 
     const openingLabelCell = screen.getByText("Solde d'ouverture");
     const openingLabelRow = openingLabelCell.closest('tr')!;
     expect(within(openingLabelRow).queryByText('Brouillon')).toBeNull();
-    expect(within(openingLabelRow).getByText('Comptabilisé')).toBeInTheDocument();
+    expect(within(openingLabelRow).getByText('Comptabilisée')).toBeInTheDocument();
     expect(openingLabelCell.closest('td')).not.toHaveAttribute('data-danger');
 
     // Genuine draft row still displays Brouillon

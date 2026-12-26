@@ -252,16 +252,16 @@ html[data-customer] :is(.o-list-view, .o-kanban-view):has(.o-po-kpis) {
   }
 
   .o-state--error .o-btn {
-    background: var(--design-accent);
-    color: var(--design-on-accent);
-    min-block-size: var(--mo-s-10);
+    background: var(--mo-indigo);
+    color: white; /* as every main button, light and dark */
+    min-block-size: var(--design-hit);
   }
 
   .o-state .o-btn:focus-visible, :is(.o-cp__start, .o-cp__actions) > .o-btn:focus-visible { box-shadow: var(--mo-focus); }
 
   @media (width < 48em) { .o-state__title { font-weight: var(--mo-weight-display); } }
   .o-state__help { max-inline-size: 48ch; line-height: var(--mo-leading); }
-  .o-state__actions .o-btn { min-block-size: var(--mo-s-10); }
+  .o-state__actions .o-btn { min-block-size: var(--design-hit); }
 }
 
 /* Six action queues above a separate group of read-only indicators. */

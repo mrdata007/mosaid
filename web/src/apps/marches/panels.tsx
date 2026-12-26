@@ -5,6 +5,7 @@
 // spreadsheet, preview then all or nothing), Résultat (MP1b: the filing time as the server's Casablanca text
 // submittedAtLocal, the portal receipt linked to the tender). Every write re-reads the record and its lists. A filed or
 // closed tender is read-only (rule 9).
+import { withArabic } from '../../i18n';
 import {
   driveDocumentsList,
   guaranteesGet,
@@ -48,7 +49,7 @@ import { useCalcTenderPricing } from '../calculateur/bridge-rights';
 import { DeadlineChip, mk, mt, Refusal, Row, useWrite } from './ui';
 import { tenderPaperLabel } from '../../i18n/seed-label';
 
-const TenderCalc = lazy(() => import('../calculateur/connections').then(m => ({ default: m.TenderCalc })));
+const TenderCalc = lazy(() => withArabic(import('../calculateur/connections')).then(m => ({ default: m.TenderCalc })));
 
 const ENVELOPES = ['administratif', 'technique', 'additif', 'offre_technique', 'offre_financiere'] as const;
 const editable = (rec: Tender) => rec.canManage && !isReadOnly(rec.stage);

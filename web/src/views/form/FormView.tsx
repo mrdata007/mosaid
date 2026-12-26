@@ -17,7 +17,7 @@ import { useSession } from '../../auth/session';
 import { Money } from '../../i18n/Money';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { grants, linkAllowed } from '../../apps/permissions';
-import { i18n } from '../../i18n';
+import { i18n, withArabic } from '../../i18n';
 import { badDateIn } from '../../lib/bad-date';
 import { isKept, keptText, refreshKept } from '../../offline/kept';
 import { useLabel, usePermissions } from '../../shell/context';
@@ -41,7 +41,7 @@ import { useMediaQuery } from '../../styles/useMediaQuery';
 import type { ErrorDialog, FieldDef, FormAction, FormContext, FormDef, SmartButton } from './types';
 import { FieldRow } from './widgets';
 
-const RecordDesk = lazy(() => import('../bureau/RecordDesk'));
+const RecordDesk = lazy(() => withArabic(import('../bureau/RecordDesk')));
 
 // oxlint-disable-next-line typescript/no-explicit-any -- each form has its own record / draft types (checked in its definition)
 type AnyForm = FormDef<any, any, any>;
@@ -343,7 +343,7 @@ function FormScreen({ def, rec, isNew, source, ctx, onHold }: { def: AnyForm; re
   const status = def.status(rec);
   // a form with server steps (useSteps) calls its hook on every render (the def never changes for a screen)
   const serverSteps = def.useSteps?.(rec);
-  const steps = [...(serverSteps ?? def.steps), ...def.extraSteps.filter((s) => s.id === status)];
+  const steps = [...(serverSteps ?? def.steps), ...def.extraSteps.filter((s) => s.id === status && !serverSteps?.some((x) => x.id === s.id))];
   const stepRun = rec && def.stepTo && editable && !readOnly ? def.stepTo(rec) : null;
   async function moveTo(stepId: string) {
     if (!stepRun || actionBusyRef.current) return;
@@ -794,7 +794,7 @@ function FormScreen({ def, rec, isNew, source, ctx, onHold }: { def: AnyForm; re
           )}
         </div>
         </DocumentFrame>
-        {rec !== null && def.chatter && canDiscuss && <Chatter record={def.chatter(rec)} documents={{ open: docsOpen, setOpen: setDocsOpen }} />}
+        {rec !== null && def.chatter && canDiscuss && <Chatter words={def.chatterWords?.(rec)} record={def.chatter(rec)} documents={{ open: docsOpen, setOpen: setDocsOpen }} />}
         </>)}
         </div>
       </div>

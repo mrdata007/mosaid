@@ -1,5 +1,6 @@
 // Signed-in root: the router with the shell (navbar, home grid, actions). The list view of W7 is
 // registered here as the renderer of the "list" view type.
+import { withArabic } from './i18n';
 import { RouterProvider } from 'react-router';
 import { lazy, useState } from 'react';
 import { createAppRouter } from './router';
@@ -13,15 +14,15 @@ import './views/list/list.css';
 
 // Each view engine is its own chunk, loaded on first use (W10b-8); the action page shows the loading
 // state meanwhile. Heavy views to come (calendar, graph, pivot — W14) are added the same way.
-const ListView = lazy(() => import('./views/list/ListView').then((m) => ({ default: m.ListView })));
-const KanbanView = lazy(() => import('./views/kanban/KanbanView').then((m) => ({ default: m.KanbanView })));
-const CalendarView = lazy(() => import('./views/calendar/CalendarView').then((m) => ({ default: m.CalendarView })));
-const PivotView = lazy(() => import('./views/pivot/PivotView').then((m) => ({ default: m.PivotView })));
-const GraphView = lazy(() => import('./views/graph/GraphView').then((m) => ({ default: m.GraphView })));
-const ActivityView = lazy(() => import('./views/activity/ActivityView').then((m) => ({ default: m.ActivityView })));
-const SettingsPage = lazy(() => import('./views/settings/SettingsPage').then((m) => ({ default: m.SettingsPage })));
-const FormView = lazy(() => import('./views/form/FormView').then((m) => ({ default: m.FormView })));
-const DocumentPreview = lazy(() => import('./views/preview/DocumentPreview').then((m) => ({ default: m.DocumentPreview })));
+const ListView = lazy(() => withArabic(import('./views/list/ListView')).then((m) => ({ default: m.ListView })));
+const KanbanView = lazy(() => withArabic(import('./views/kanban/KanbanView')).then((m) => ({ default: m.KanbanView })));
+const CalendarView = lazy(() => withArabic(import('./views/calendar/CalendarView')).then((m) => ({ default: m.CalendarView })));
+const PivotView = lazy(() => withArabic(import('./views/pivot/PivotView')).then((m) => ({ default: m.PivotView })));
+const GraphView = lazy(() => withArabic(import('./views/graph/GraphView')).then((m) => ({ default: m.GraphView })));
+const ActivityView = lazy(() => withArabic(import('./views/activity/ActivityView')).then((m) => ({ default: m.ActivityView })));
+const SettingsPage = lazy(() => withArabic(import('./views/settings/SettingsPage')).then((m) => ({ default: m.SettingsPage })));
+const FormView = lazy(() => withArabic(import('./views/form/FormView')).then((m) => ({ default: m.FormView })));
+const DocumentPreview = lazy(() => withArabic(import('./views/preview/DocumentPreview')).then((m) => ({ default: m.DocumentPreview })));
 
 const VIEWS: ViewRenderers = {
   list: (p) => <ListView {...p} />,

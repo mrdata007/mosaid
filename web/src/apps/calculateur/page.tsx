@@ -141,7 +141,7 @@ export function Home({ openSignal }: { openSignal?: number }) {
           ) : (
             // one empty state on every screen: the same « Nouveau », solid here and outlined in the header
             <div className="o-list-empty">
-              <Empty title={t('home.emptyTitle')} action={{ label: t('views:new'), onClick: () => setPicking(true) }} />
+              <Empty title={t('home.emptyTitle')} help={t('home.emptyHelpList')} action={{ label: t('views:new'), onClick: () => setPicking(true) }} />
             </div>
           )
         ) : (

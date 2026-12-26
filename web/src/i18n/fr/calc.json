@@ -48,6 +48,7 @@
     "emptyHelp": "Décrivez le travail ou créez un devis à la main.",
     "emptyHelpManual": "Cliquez sur « Créer un devis ».",
     "emptyHelpNew": "Cliquez sur « Nouveau ».",
+    "emptyHelpList": "Vos derniers calculs de devis s’affichent ici.",
     "noCustomer": "Sans client",
     "version": "Version {{n}}",
     "manual": "Nouveau devis à la main"

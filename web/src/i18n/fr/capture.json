@@ -118,7 +118,7 @@
       "body": "Votre compte permet de suivre le statut de cet envoi, mais pas d'en consulter le détail."
     },
     "reading": {
-      "title": "Lecture par Mosaid IA en cours...",
+      "title": "Lecture par Mosaid IA en cours…",
       "body": "Patientez quelques instants. Les champs à vérifier apparaîtront ici dès que l'extraction sera terminée."
     },
     "notRead": {

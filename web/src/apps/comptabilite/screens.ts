@@ -7,6 +7,7 @@ import '../../i18n/ns/ventes';
 import '../../i18n/ns/contacts';
 import '../../i18n/ns/achats';
 import '../../i18n/ns/views';
+import { withArabic } from '../../i18n';
 import { lazy } from 'react';
 import { reports } from './ledger/model';
 import type { AppScreens } from '../registry';
@@ -40,8 +41,8 @@ import { FinanceSettingsPage } from './finance/FinanceSettingsPage';
 import { CashForecastPage } from './cash-forecast/CashForecastPage';
 import { ClosePeriod } from './ledger/ClosePeriod';
 
-const LedgerReports = lazy(() => import('./ledger/reports').then((m) => ({ default: m.LedgerReports })));
-const VatReturn = lazy(() => import('./ledger/VatReturn').then((m) => ({ default: m.VatReturn })));
+const LedgerReports = lazy(() => withArabic(import('./ledger/reports')).then((m) => ({ default: m.LedgerReports })));
+const VatReturn = lazy(() => withArabic(import('./ledger/VatReturn')).then((m) => ({ default: m.VatReturn })));
 
 export const SCREENS: AppScreens = {
   'cloture-periode': { page: ClosePeriod },

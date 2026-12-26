@@ -1,4 +1,5 @@
 // Address of the import screens (read by shell/ActionPage, in the first load: nothing heavy here, no contract).
+import { withArabic } from '../../i18n';
 //   ?import=new | <job id> | recent       (&target=<key> on a record page)
 
 export const IMPORT_PARAM = 'import';
@@ -48,7 +49,7 @@ export function importHref(search: string, value: string, target?: string): stri
 /** The import screens' chunk: loaded by the gear before it moves the address, and by ActionPage's lazy(). */
 let chunk: Promise<typeof import('./ImportRoute')> | null = null;
 export function loadImportRoute(): Promise<typeof import('./ImportRoute')> {
-  chunk ??= import('./ImportRoute').catch((e: unknown) => {
+  chunk ??= withArabic(import('./ImportRoute')).catch((e: unknown) => {
     chunk = null;
     throw e;
   });

@@ -74,7 +74,7 @@ export function EtiquettesPage() {
         ) : error ? (
           <ErrorState error={error} onRetry={() => (void cats.refetch(), void folders.refetch())} />
         ) : rows.length === 0 ? (
-          <Empty title={label(k('etiquettes.empty'))} action={manage ? { label: label('views:new' as LabelKey), onClick: () => setEditing('new') } : undefined} />
+          <Empty title={label(k('etiquettes.empty'))} help={label(k('etiquettes.emptyHelp'))} action={manage ? { label: label('views:new' as LabelKey), onClick: () => setEditing('new') } : undefined} />
         ) : (
           <ListTable
             columns={columns}

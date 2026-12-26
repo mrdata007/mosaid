@@ -1,6 +1,7 @@
 import '../i18n/ns/views';
 // /a/:app/:action and /a/:app/:action/:recordId — the action container (plan W6): breadcrumbs from the
 // navigation, the view state from the query string, the view renderer of the action's current view.
+import { withArabic } from '../i18n';
 import { createContext, lazy, Suspense, use, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -133,7 +134,7 @@ const CaptureDisabled = lazy(() => import('../apps/capture/disabled').then((m) =
 // Excel / CSV import screens (?import=..., views/import/route.ts): their own chunk, loaded on first use
 const ImportRoute = lazy(loadImportRoute);
 /** A screen that needs a right this person does not hold, or a feature that is off. */
-const NoAccess = lazy(() => import('./NoAccess'));
+const NoAccess = lazy(() => withArabic(import('./NoAccess')));
 const MissingRecord = lazy(() => import('./MissingRecord'));
 
 function ActionBody() {

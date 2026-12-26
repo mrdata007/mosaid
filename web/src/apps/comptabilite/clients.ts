@@ -38,6 +38,8 @@ const PAYMENT_PATH = '/a/comptabilite/paiements';
 const SUPPLIER_PAYMENT_PATH = '/a/comptabilite/paiements-fournisseurs';
 
 function invoicesListDef(kind: 'invoices' | 'credit_notes') {
+  // an avoir is masculine, a facture feminine
+  const words = kind === 'credit_notes' ? 'creditFilters' : 'filters';
   return defineList({
     banner: JournalFilters,
     op: invoicesList,
@@ -58,13 +60,13 @@ function invoicesListDef(kind: 'invoices' | 'credit_notes') {
     search: {
       // C-10: Mes factures — Brouillon · Comptabilisé · Annulé — À vérifier — Impayé · Payé · Retard
       filters: [
-        { id: 'mine', labelKey: f('filters.mine'), group: 1 },
-        { id: 'draft', labelKey: f('filters.draft'), group: 2 },
-        { id: 'posted', labelKey: f('filters.posted'), group: 2 },
-        { id: 'cancelled', labelKey: f('filters.cancelled'), group: 2 },
-        { id: 'unpaid', labelKey: f('filters.unpaid'), group: 4 },
-        { id: 'paid', labelKey: f('filters.paid'), group: 4 },
-        { id: 'overdue', labelKey: f('filters.overdue'), group: 4 },
+        { id: 'mine', labelKey: f(`${words}.mine`), group: 1 },
+        { id: 'draft', labelKey: f(`${words}.draft`), group: 2 },
+        { id: 'posted', labelKey: f(`${words}.posted`), group: 2 },
+        { id: 'cancelled', labelKey: f(`${words}.cancelled`), group: 2 },
+        { id: 'unpaid', labelKey: f(`${words}.unpaid`), group: 4 },
+        { id: 'paid', labelKey: f(`${words}.paid`), group: 4 },
+        { id: 'overdue', labelKey: f(`${words}.overdue`), group: 4 },
       ],
       groupBys: [
         { id: 'customer', labelKey: f('groupBy.customer') },
@@ -362,6 +364,7 @@ function paymentForm(direction: Direction): FormDef<Payment, PaymentDraft, Alloc
       ],
     },
     chatter: (r) => ({ recordType: 'payment', recordId: r.id }),
+    chatterWords: () => (direction === 'out' ? { cleared: 'views:chatter.statuses.paidOut' } : undefined),
   };
 }
 

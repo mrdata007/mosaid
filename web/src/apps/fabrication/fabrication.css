@@ -920,11 +920,13 @@ html[data-customer] .o-fab-page[data-bureau="page"] {
 }
 
 [data-customer] .o-dialog:has(.o-fab-dialog__text) {
-  --o-field-h: var(--mo-s-10);
+  --o-field-h: var(--design-hit);
 
   .o-dialog__title { font-family: var(--mo-font-display); font-weight: var(--mo-weight-wordmark); }
   .o-fab-dialog__fields { grid-template-columns: minmax(0, 1fr); gap: var(--mo-s-3); }
   .o-fab-dialog__label { font-weight: var(--mo-weight-bold); }
+  .o-fab-dialog__choice { margin: 0; padding: 0; border: 0; min-inline-size: 0; display: flex; flex-wrap: wrap; gap: var(--mo-s-3) var(--mo-s-6); }
+  .o-fab-dialog__choice legend { padding: 0; margin-block-end: var(--mo-s-3); }
   .o-fab-dialog__fields .o-field__input { font-variant-numeric: tabular-nums; }
   .o-dialog__footer { gap: var(--mo-s-3); }
 

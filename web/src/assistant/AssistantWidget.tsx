@@ -7,6 +7,7 @@
 //   - Open panel (AssistantPanel.tsx) is lazy-loaded on first open so first-load bundle stays lean. It is a
 //     small non-modal floating window above the button (the page behind stays usable); the button stays
 //     visible and toggles it (aria-expanded), and the window plays a short close animation before unmounting.
+import { withArabic } from '../i18n';
 import { textChatStatus } from '@erp/contract';
 import { TEXT_STATUS_INPUT } from './usage';
 import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState, type PointerEvent } from 'react';
@@ -25,7 +26,7 @@ import type { Phase } from '../voice-chat/session';
 import type { FloatingSide, ThreadItem } from './types';
 import './fab.css';
 
-const AssistantPanel = lazy(() => import('./AssistantPanel'));
+const AssistantPanel = lazy(() => withArabic(import('./AssistantPanel')));
 
 const isBool = (v: unknown): v is boolean => typeof v === 'boolean';
 const POLL_MS = 3000;

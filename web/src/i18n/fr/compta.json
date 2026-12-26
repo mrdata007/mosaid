@@ -4,7 +4,7 @@
   "accountSummary": "Solde et relevé",
   "outstandingNow": "Montant dû",
   "remainingTotals": "Autres totaux",
-  "noIssued": "Aucun effet en circulation, à échéance proche ou encaissé ce mois.",
+  "noIssued": "Aucun effet en circulation, à échéance proche ou payé ce mois.",
   "setupBooks": "Activer la comptabilité",
   "setupStart": "Choisissez le mois de démarrage.",
   "setupBalances": "Vérifiez les soldes d’ouverture et les opérations reprises.",
@@ -20,6 +20,7 @@
   "journal": {
     "allInvoices": "Toutes",
     "allPayments": "Tous",
+    "allCredits": "Tous",
     "date": "Date",
     "dueDate": "Échéance",
     "filters": "Filtrer par statut"
@@ -541,7 +542,7 @@
     "balanceDetails": "Dates et soldes",
     "dueChart": "Montant dû par échéance",
     "buckets": {
-      "earlier": "Avant la semaine dernière",
+      "earlier": "Avant la semaine passée",
       "later": "Dans 3 semaines ou plus",
       "undated": "Sans échéance",
       "due": "Échu",
@@ -573,10 +574,11 @@
     },
     "status": {
       "draft": "Brouillon",
-      "posted": "Comptabilisé",
-      "cancelled": "Annulé",
+      "posted": "Comptabilisée",
+      "cancelled": "Annulée",
       "opening": "Solde d'ouverture"
     },
+    "creditStatus": {"posted": "Comptabilisé", "cancelled": "Annulé"},
     "paymentState": {
       "not_paid": "Non payée",
       "partial": "Partiellement réglée",
@@ -594,6 +596,7 @@
       "paid": "Payées",
       "overdue": "En retard"
     },
+    "creditFilters": {"mine": "Mes avoirs", "draft": "Brouillon", "posted": "Comptabilisés", "cancelled": "Annulés", "unpaid": "Impayés", "paid": "Payés", "overdue": "En retard"},
     "groupBy": {
       "customer": "Client",
       "status": "Statut"
@@ -731,22 +734,24 @@
     "status": {
       "proposed": "Brouillon",
       "needs_check": "À compléter",
-      "confirmed": "Comptabilisé",
-      "rejected": "Refusé",
-      "cancelled": "Annulé"
+      "confirmed": "Comptabilisée",
+      "rejected": "Refusée",
+      "cancelled": "Annulée"
     },
+    "creditStatus": {"confirmed": "Comptabilisé", "rejected": "Refusé", "cancelled": "Annulé"},
     "filters": {
       "proposed": "Brouillon",
       "needs_check": "À compléter",
-      "confirmed": "Comptabilisé",
-      "rejected": "Refusé",
+      "confirmed": "Comptabilisées",
+      "rejected": "Refusées",
       "without_file": "Sans pièce"
     },
+    "creditFilters": {"confirmed": "Comptabilisés", "rejected": "Refusés"},
     "steps": {
       "draft": "Brouillon",
-      "confirmed": "Comptabilisé",
-      "rejected": "Refusé",
-      "cancelled": "Annulé"
+      "confirmed": "Comptabilisée",
+      "rejected": "Refusée",
+      "cancelled": "Annulée"
     },
     "fields": {
       "printedVat": "Recopiez la TVA indiquée sur la facture du fournisseur. Le taux de chaque ligne sert au rapport de TVA.",
@@ -1101,7 +1106,7 @@
       "supplier_discount_account_unavailable": "Vérifiez le compte de la ligne d’origine et le compte de remise avec votre comptable. Le compte de remise doit être actif et accepter les écritures.",
       "supplier_discount_stock_return": "Retirez les quantités retournées pour enregistrer une remise. S’il y a un retour physique, choisissez le motif « Retour ».",
       "duplicate_document": "Ce numéro existe déjà. Rien n'a été enregistré.",
-      "issued_paper_managed": "Ce chèque ou cette LCN a déjà été remis au fournisseur : rien n'a été modifié. Enregistrez son sort (encaissé, rejeté ou annulé) dans le module Chèques.",
+      "issued_paper_managed": "Ce chèque ou cette LCN a déjà été remis au fournisseur : rien n'a été modifié. Enregistrez son sort (payé, rejeté ou annulé) dans le module Chèques.",
       "category_not_on_lcn": "Une catégorie (salaires, TVA, loyer…) se paie par chèque, pas par LCN : rien n'a été enregistré. Choisissez un carnet de chèques.",
       "instrument_unavailable": "Ce chèque ou cette LCN figure sur une remise à la banque en cours : retirez-le de la remise d'abord. Rien n'a été enregistré.",
       "expense_category_account_required": "Cette catégorie n'a pas de compte comptable actif : choisissez son compte, ou une autre catégorie. La dépense n'est pas confirmée.",
@@ -1405,7 +1410,7 @@
     "printing": "À confirmer",
     "printed": "Imprimé",
     "used": "Remis",
-    "cashed": "Encaissé",
+    "cashed": "Payé",
     "rejected": "Impayé",
     "cancelled": "Annulé",
     "outcome": "Sort du papier remis",
@@ -1522,6 +1527,7 @@
       "recorded": "En portefeuille",
       "deposited": "Déposé",
       "cleared": "Encaissé",
+      "paidOut": "Payé",
       "bounced": "Impayé",
       "cancelled": "Annulé",
       "endorsed": "Endossé"
@@ -1537,8 +1543,8 @@
       "lcnDueInDays_one": "Dans {{count}} jour",
       "lcnDueInDays_other": "Dans {{count}} jours",
       "circulationTitle": "Chèques en circulation",
-      "circulationCount_one": "{{count}} chèque émis non encaissé",
-      "circulationCount_other": "{{count}} chèques émis non encaissés",
+      "circulationCount_one": "{{count}} chèque émis non payé",
+      "circulationCount_other": "{{count}} chèques émis non payés",
       "bankBalance": "Solde bancaire disponible",
       "bankBalanceAsOf": "au {{date}}",
       "projectedBalance": "Solde prévisionnel",
@@ -1890,7 +1896,7 @@
     "issue_sequence": "Période déjà couverte, ou une période plus récente est déjà enregistrée",
     "file": "Fichier CSV ou Excel, ou PDF d’Attijariwafa bank (5 Mo maximum)",
     "partialInstrument": "Rapprocher tout ou partie d’un paiement",
-    "finalCentime": "Confirmer le dernier centime et passer le chèque ou l’effet au statut encaissé",
+    "finalCentime": "Confirmer le dernier centime et solder le chèque ou l’effet (encaissé s’il est reçu, payé s’il est émis)",
     "undoWarning": "L’annulation retire seulement ce lien. Le statut du paiement reste inchangé et les affectations libérées le restent.",
     "undoClearWarning": "L’annulation remet le chèque ou l’effet à son statut d’avant et annule l’écriture. Un bordereau revient en entier.",
     "refused_period_locked": "Ce mois est verrouillé. Rien n’a été modifié.",
@@ -1902,7 +1908,7 @@
     "confirmSlip": "Confirmer l’encaissement du bordereau",
     "confirmBounce": "Confirmer le rejet du chèque ou de l’effet",
     "cancelEffect": "Annuler",
-    "instrumentsCleared": "Ces chèques ou effets passeront au statut encaissé.",
+    "instrumentsCleared": "Ces chèques ou effets passeront au statut encaissé (reçus) ou payé (émis).",
     "instrumentBounced": "Ce chèque ou effet sera rejeté :",
     "reopened": "Les montants suivants seront de nouveau dus sur ces factures :",
     "noReopen": "Aucune facture ne sera rouverte.",
@@ -2041,7 +2047,7 @@
   "bankAccounts": {
     "title": "Comptes bancaires",
     "new": "Nouveau compte bancaire",
-    "empty": "Aucun compte bancaire configuré.",
+    "empty": "Aucun compte bancaire configuré. Les comptes de l’entreprise (banque et RIB) s’affichent ici.",
     "label": "Libellé",
     "bankName": "Banque",
     "rib": "RIB",
@@ -2376,7 +2382,7 @@
     },
     "actions": {
       "share": "Partager",
-      "email": "Email",
+      "email": "E-mail",
       "pause": "Pause",
       "resume": "Reprendre"
     },
@@ -2423,7 +2429,7 @@
     "totals": {
       "circulation": "Chèques et LCN en circulation",
       "dueSoon": "À débiter sous 3 jours",
-      "cashedMonth": "Encaissés ce mois",
+      "cashedMonth": "Payés ce mois",
       "noFigures": "—"
     },
     "columns": {
@@ -2440,7 +2446,7 @@
     "status": {
       "in_circulation": "Remis (en circulation)",
       "not_handed": "Non remis",
-      "cashed": "Encaissé",
+      "cashed": "Payé",
       "rejected": "Rejeté",
       "cancelled": "Annulé"
     },

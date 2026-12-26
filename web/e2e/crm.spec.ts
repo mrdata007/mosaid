@@ -38,6 +38,9 @@ test.describe('CR-01 pipeline', () => {
     await item.focus();
     await page.keyboard.press('Space');
     await expect(page.locator('.o-dragboard__overlay')).toBeVisible();
+    // dnd-kit's keyboard sensor listens for keys one timer turn after the lift, while the overlay can already be on
+    // screen: a key sent in between is lost. A timer asked for now runs after that one (no person is that fast).
+    await page.evaluate(() => new Promise((done) => setTimeout(done)));
     await page.keyboard.press('Escape');
     await expect(page.locator('.o-dragboard__overlay')).toHaveCount(0);
     expect(ops(seen, 'opportunities.set_stage')).toHaveLength(0);

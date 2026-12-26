@@ -154,7 +154,7 @@ export function TasksFilters() {
   const tabs = [
     { id: 'open', label: label(pk('filters.openTasks')), filters: ['open'] },
     { id: 'closed', label: label(pk('filters.closedTasks')), filters: ['closed'] },
-    { id: 'all', label: t('directory.all'), filters: [] },
+    { id: 'all', label: t('directory.allTasks'), filters: [] },
   ];
   return (
     <div className="o-bureau-filterbar" data-bureau="filters">

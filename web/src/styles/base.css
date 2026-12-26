@@ -113,6 +113,9 @@ a {
 }
 
 /* Icons that point (chevrons, arrows) turn round in right-to-left. */
+/* Arabic has no italic face: the browser only tilts the letters, and they read badly (DESIGN 3.4) */
+[dir="rtl"] { font-synthesis-style: none; }
+
 [dir="rtl"] .mo-mirror {
   transform: scaleX(-1);
 }

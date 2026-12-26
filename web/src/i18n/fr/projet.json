@@ -125,6 +125,7 @@
   },
   "directory": {
     "all": "Tous",
+    "allTasks": "Toutes",
     "filters": "Filtres des projets",
     "byStatus": "Par statut",
     "sheet": "Fiche projet",

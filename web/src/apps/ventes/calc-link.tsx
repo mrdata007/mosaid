@@ -5,6 +5,7 @@
 //                      « Détacher du calcul » (sales.manage) makes it an ordinary quote.
 //   manual draft       « Calculer cette offre »: a calculation with the quote's customer and lines as free lines (labels,
 //                      quantities; never a price copied as a cost). The quote stays as it is.
+import { withArabic } from '../../i18n';
 import { calcCreate, calcDetachQuote, calcForQuote } from '@erp/contract';
 import { lazy, Suspense, useState } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -15,7 +16,7 @@ import { usePermissions } from '../../shell/context';
 import { CalcPdfButton } from '../calculateur/pdf-button';
 import type { QuoteDraft, Quote } from './devis.form';
 
-const WonJob = lazy(() => import('../calculateur/connections').then(m => ({ default: m.WonJob })));
+const WonJob = lazy(() => withArabic(import('../calculateur/connections')).then(m => ({ default: m.WonJob })));
 const CALC_PATH = '/a/calculateur/calculs';
 
 export function QuoteCalcLink({ draft, rec }: { draft: QuoteDraft; rec: Quote | null }) {

@@ -327,8 +327,8 @@ a.o-accueil__tile:focus-visible {
 
 /* Make the next action reachable even for a profile with no dashboard tiles. */
 [data-customer] .o-accueil-view :is(.o-state__actions .o-btn, .o-state--error .o-btn, .o-accueil__retry) {
-  min-block-size: var(--mo-s-10);
-  min-inline-size: var(--mo-s-10);
+  min-block-size: var(--design-hit);
+  min-inline-size: var(--design-hit);
 }
 
 /* Accueil, owner decision 2026-12-17 (option A "Aujourd'hui d'abord"): money row, Aujourd'hui (late invoices + the
@@ -658,6 +658,9 @@ a.o-home-stat__link:hover .o-home-stat__label { color: var(--mo-text); text-deco
 .o-home__money-extra > * { margin: 0; }
 
 .o-homepage .o-accueil__start { align-self: start; }
+
+/* the greeting where every list has its title (12 px under the bar) */
+html[data-customer] .o-accueil:has(.o-homepage) { padding-block-start: var(--mo-s-4); }
 
 @media (width < 64em) {
   .o-home__money,

@@ -47,6 +47,7 @@
   },
   "directory": {
     "all": "الكل",
+    "allRequests": "الكل",
     "filters": "مرشّحات الأوراش",
     "byCity": "حسب المدينة",
     "requestsFilters": "مرشّحات الطلبات",

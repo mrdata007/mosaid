@@ -43,6 +43,10 @@
   white-space: nowrap;
 }
 
+/* a date or a quantity written left to right keeps, in Arabic, the side of its column's heading */
+[dir="rtl"] .o-cw-table td.o-cw-num[dir="ltr"] { text-align: start; }
+[dir="rtl"] .o-cw-table td[dir="ltr"]:not(.o-cw-num) { text-align: end; }
+
 /* D05: on a phone each lot is one card, so progress and « Avancement » never sit off screen (DESIGN 4.2). The extra
    repeated class weight keeps the desktop cell padding and rules of the Bureau block below out of the card. */
 @media (width < 48em) {

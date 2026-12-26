@@ -5,6 +5,7 @@
 // view engine and each app's screens.ts imports ns/<ns>.ts first (src/i18n/lazy-ns.test.ts checks it).
 import i18next from 'i18next';
 import { initReactI18next } from 'react-i18next';
+import { arLoading, withArabic } from './ar-wait';
 import labels from 'virtual:i18n-labels';
 import auth from './fr/auth.json';
 import common from './fr/common.json';
@@ -78,36 +79,11 @@ export const resources = { fr: { common, auth, shell, plan, ...labels } } as unk
 export const LOCALE = 'fr-MA';
 export type Namespace = keyof Catalogues;
 
-const AR_LOADERS: Record<LazyNamespace, () => Promise<{ default: Record<string, unknown> }>> = {
-  views: () => import('./ar/views.json'),
-  ventes: () => import('./ar/ventes.json'),
-  compta: () => import('./ar/compta.json'),
-  achats: () => import('./ar/achats.json'),
-  inventaire: () => import('./ar/inventaire.json'),
-  fabrication: () => import('./ar/fabrication.json'),
-  documents: () => import('./ar/documents.json'),
-  projet: () => import('./ar/projet.json'),
-  marches: () => import('./ar/marches.json'),
-  verification: () => import('./ar/verification.json'),
-  chantiers: () => import('./ar/chantiers.json'),
-  contacts: () => import('./ar/contacts.json'),
-  employes: () => import('./ar/employes.json'),
-  parametres: () => import('./ar/parametres.json'),
-  accueil: () => import('./ar/accueil.json'),
-  pointage: () => import('./ar/pointage.json'),
-  crm: () => import('./ar/crm.json'),
-  inbox: () => import('./ar/inbox.json'),
-  poste: () => import('./ar/poste.json'),
-  onboarding: () => import('./ar/onboarding.json'),
-  assistant: () => import('./ar/assistant.json'),
-  paie: () => import('./ar/paie.json'),
-  calc: () => import('./ar/calc.json'),
-  capture: () => import('./ar/capture.json'),
-  offline: () => import('./ar/offline.json'),
-};
-
 const loadedNamespaces = new Set<LazyNamespace>();
 const loadedArNamespaces = new Set<LazyNamespace>();
+/** The language asked for, known before its first files are in: a chunk that arrives meanwhile loads its Arabic too. */
+let wanted: AppLanguage = 'fr';
+let arFiles: typeof import('./ar-files') | null = null;
 let arCorePromise: Promise<void> | null = null;
 
 export const i18n = i18next.createInstance();
@@ -131,7 +107,9 @@ async function loadArabicCore(): Promise<void> {
       import('./ar/shell.json'),
       import('./ar/plan.json'),
       import('virtual:i18n-labels-ar'),
-    ]).then(([arCommon, arAuth, arShell, arPlan, arLabels]) => {
+      import('./ar-files'),
+    ]).then(([arCommon, arAuth, arShell, arPlan, arLabels, files]) => {
+      arFiles = files;
       i18n.addResourceBundle('ar', 'common', arCommon.default, true, true);
       i18n.addResourceBundle('ar', 'auth', arAuth.default, true, true);
       i18n.addResourceBundle('ar', 'shell', arShell.default, true, true);
@@ -144,20 +122,36 @@ async function loadArabicCore(): Promise<void> {
   await arCorePromise;
 }
 
-export async function loadArabicNamespace(ns: LazyNamespace): Promise<void> {
-  if (loadedArNamespaces.has(ns)) return;
-  const mod = await AR_LOADERS[ns]();
-  loadedArNamespaces.add(ns);
-  i18n.addResourceBundle('ar', ns, mod.default, true, true);
+/** Loads one Arabic catalogue. Never rejects: a file that does not arrive leaves its texts in French, and is asked again next time. */
+export function loadArabicNamespace(ns: LazyNamespace): Promise<void> {
+  if (loadedArNamespaces.has(ns)) return Promise.resolve();
+  let load = arLoading.get(ns);
+  if (!load) {
+    load = loadArabicCore()
+      .then(() => arFiles!.AR_LOADERS[ns]())
+      .then((mod) => {
+        loadedArNamespaces.add(ns);
+        i18n.addResourceBundle('ar', ns, mod.default, true, true);
+      })
+      .catch(() => undefined)
+      .finally(() => arLoading.delete(ns));
+    arLoading.set(ns, load);
+  }
+  return load;
+}
+
+export { withArabic };
+
+/** Asks for an app's Arabic catalogues beside its chunk, not after it (ar-files.ts; "app" or "app/action"). */
+export function preloadArabic(screens: string): void {
+  if (wanted === 'ar') arFiles?.SCREEN_NAMESPACES[screens]?.forEach((ns) => void loadArabicNamespace(ns));
 }
 
 /** Adds an app's full catalogue over its first-load labels (ns/<ns>.ts). */
 export function addNamespace<N extends LazyNamespace>(ns: N, data: LazyCatalogues[N]): void {
   loadedNamespaces.add(ns);
   i18n.addResourceBundle('fr', ns, data, true, true);
-  if (i18n.language === 'ar') {
-    void loadArabicNamespace(ns);
-  }
+  if (wanted === 'ar') void loadArabicNamespace(ns);
 }
 
 export function currentLanguage(): AppLanguage {
@@ -172,6 +166,7 @@ export async function setLanguage(
   options?: { persist?: boolean },
 ): Promise<void> {
   const targetDoc = doc ?? (typeof document !== 'undefined' ? document : undefined);
+  wanted = lng;
   if (lng === 'ar') {
     if (targetDoc) preloadArabicFonts(targetDoc);
     await loadArabicCore();

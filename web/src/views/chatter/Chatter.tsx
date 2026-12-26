@@ -5,6 +5,7 @@
 // database decides who may read and write (app.chatter_require). Buttons that need chatter.post are not
 // drawn when the summary says canPost = false. A note can be deleted (notes.delete, after a confirmation) by
 // its author within 24 hours or by an owner; a planned activity's due date can be moved (activities.reschedule).
+import { withArabic } from '../../i18n';
 import { useQueryClient } from '@tanstack/react-query';
 import {
   activitiesCancel,
@@ -40,7 +41,7 @@ import { showStubs } from '../replica';
 import { Empty, ErrorState, Loading } from '../states/states';
 import { activityTypeLabel } from './activity-type-label';
 import { ActivityDialog } from './ActivityDialog';
-import { Thread, type ThreadItem } from './Thread';
+import { Thread, type ThreadItem, type ChatterWords } from './Thread';
 import { DateInput } from '../form/DateInput';
 import { formatDateValue } from '../list/widgets';
 import { mayDeleteNote } from './notes';
@@ -53,9 +54,10 @@ export type ChatterRecord = { recordType: z.infer<typeof RecordType>; recordId: 
 const CHATTER_READS: readonly OpDef[] = [chatterSummary, chatterThread, activitiesForRecord, followersList, activitiesMySummary, activitiesMine];
 const PAGE = 30;
 // the documents panel (Drive ops, upload code) loads only when the paperclip is opened
-const RecordDocuments = lazy(() => import('../../apps/documents/RecordDocuments').then((m) => ({ default: m.RecordDocuments })));
+const RecordDocuments = lazy(() => withArabic(import('../../apps/documents/RecordDocuments')).then((m) => ({ default: m.RecordDocuments })));
 
-export function Chatter({ record, now: fixedNow, documents }: {
+export function Chatter({ record, now: fixedNow, documents, words }: {
+  words?: ChatterWords;
   record: ChatterRecord; now?: Date; documents?: { open: boolean; setOpen: (open: boolean) => void };
 }) {
   const { t } = useTranslation('views');
@@ -154,7 +156,7 @@ export function Chatter({ record, now: fixedNow, documents }: {
       )}
       {noteOpen && canPost && <NoteComposer record={record} author={session.displayName} onPosted={refresh} />}
       <PlannedActivities record={record} canPost={canPost} onChanged={refresh} />
-      <ThreadLoader record={record} q={q} now={now} canPost={canPost} onChanged={refresh} />
+      <ThreadLoader words={words} record={record} q={q} now={now} canPost={canPost} onChanged={refresh} />
       {planning && <ActivityDialog record={record} me={session.displayName} now={now} onClose={() => setPlanning(false)} onSaved={() => void refresh()} />}
     </section>
   );
@@ -509,7 +511,7 @@ function RescheduleDialog({ activity, onClose, onSaved }: { activity: { id: stri
 }
 
 /** First page from the cache (refreshed after each write); older pages on demand (keyset on at, id). */
-function ThreadLoader({ record, q, now, canPost, onChanged }: { record: ChatterRecord; q: string | null; now: Date; canPost: boolean; onChanged: () => Promise<unknown> }) {
+function ThreadLoader({ record, q, now, canPost, onChanged, words }: { words?: ChatterWords; record: ChatterRecord; q: string | null; now: Date; canPost: boolean; onChanged: () => Promise<unknown> }) {
   const { t } = useTranslation('views');
   const client = useApiClient();
   const session = useSession();
@@ -550,6 +552,7 @@ function ThreadLoader({ record, q, now, canPost, onChanged }: { record: ChatterR
         items={items}
         now={now}
         recordType={record.recordType}
+        words={words}
         canDelete={canPost ? (item) => mayDeleteNote(item, session.displayName, isOwner, now) : undefined}
         onDelete={canPost ? setDeleting : undefined}
       />

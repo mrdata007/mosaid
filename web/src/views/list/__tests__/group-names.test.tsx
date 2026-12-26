@@ -52,8 +52,10 @@ const PAYMENT = { recorded: ['Enregistré', 'مسجّل'], deposited: ['Déposé
 /** Money paid out: "Payé", never "Encaissé" (received). */
 const PAID_OUT = { ...PAYMENT, cleared: ['Payé', 'مؤدى'] };
 const METHOD = { cash: ['Espèces', 'نقداً'], cheque: ['Chèque', 'شيك'], transfer: ['Virement', 'تحويل بنكي'], lcn: ['LCN', 'كمبيالة'] };
-const INVOICE = { draft: ['Brouillon', 'مسودة'], posted: ['Comptabilisé', 'مقيّدة'], cancelled: ['Annulé', 'ملغى'] };
-const BILL = { proposed: ['Brouillon', 'مسودة'], needs_check: ['À compléter', 'يحتاج استكمالاً'], confirmed: ['Comptabilisé', 'مقيّدة'], rejected: ['Refusé', 'مرفوض'], cancelled: ['Annulé', 'ملغى'] };
+const INVOICE = { draft: ['Brouillon', 'مسودة'], posted: ['Comptabilisée', 'مقيّدة'], cancelled: ['Annulée', 'ملغاة'] };
+/** An avoir is masculine. */
+const CREDIT_NOTE = { draft: ['Brouillon', 'مسودة'], posted: ['Comptabilisé', 'مقيّد'], cancelled: ['Annulé', 'ملغى'] };
+const BILL = { proposed: ['Brouillon', 'مسودة'], needs_check: ['À compléter', 'يحتاج استكمالاً'], confirmed: ['Comptabilisée', 'مقيّدة'], rejected: ['Refusée', 'مرفوضة'], cancelled: ['Annulée', 'ملغاة'] };
 const QUOTE = { draft: ['Devis', 'عرض أثمان'], sent: ['Devis envoyé', 'عرض أثمان مرسل'], accepted: ['Commande client', 'طلبية زبون'], refused: ['Refusé', 'مرفوض'], expired: ['Expiré', 'منتهي الصلاحية'], cancelled: ['Annulé', 'ملغى'] };
 const ORDER = { open: ['Commande client', 'طلبية زبون'], closed: ['Clôturée', 'مغلقة'], cancelled: ['Annulé', 'ملغى'] };
 const PURCHASE = { draft: ['Demande de prix', 'طلب أثمان'], sent: ['Commande', 'طلبية'], closed: ['Verrouillé', 'مقفل'], cancelled: ['Annulé', 'ملغى'] };
@@ -66,7 +68,7 @@ const SCREENS: [name: string, path: string, op: OpDef, words: Record<string, str
   ['supplier payments by status', '/a/comptabilite/paiements-fournisseurs?g=status', supplierPaymentsList, PAID_OUT],
   ['supplier payments by method', '/a/comptabilite/paiements-fournisseurs?g=method', supplierPaymentsList, METHOD],
   ['invoices', '/a/comptabilite/factures?g=status', invoicesList, { ...INVOICE, opening: ["Solde d'ouverture", 'رصيد افتتاحي'] }],
-  ['credit notes', '/a/comptabilite/avoirs?g=status', invoicesList, INVOICE],
+  ['credit notes', '/a/comptabilite/avoirs?g=status', invoicesList, CREDIT_NOTE],
   ['quotes', '/a/ventes/devis?view=list&g=status', quotesList, QUOTE],
   ['orders', '/a/ventes/commandes?view=list&g=status', ordersList, ORDER],
   ['supplier invoices', '/a/comptabilite/factures-fournisseurs?g=status', billsList, BILL],

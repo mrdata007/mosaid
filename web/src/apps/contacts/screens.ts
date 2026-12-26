@@ -7,6 +7,7 @@ import '../../i18n/ns/compta';
 import '../../i18n/ns/ventes';
 import '../../i18n/ns/achats';
 import '../../i18n/ns/views';
+import { withArabic } from '../../i18n';
 import { lazy } from 'react';
 import type { AppScreens } from '../registry';
 import { FOURNISSEURS_LIST } from '../comptabilite/fournisseurs';
@@ -16,9 +17,9 @@ import { CUSTOMER_FORM, CUSTOMER_KANBAN, SUPPLIER_FORM, SUPPLIER_KANBAN } from '
 
 export { contactSubtitle } from './partners';
 
-const ContactAccounts = lazy(() => import('./ContactAccounts').then((mod) => ({ default: mod.ContactAccounts })));
+const ContactAccounts = lazy(() => withArabic(import('./ContactAccounts')).then((mod) => ({ default: mod.ContactAccounts })));
 
-const DirectorySettings = lazy(() => import('./DirectorySettings').then((mod) => ({ default: mod.DirectorySettings })));
+const DirectorySettings = lazy(() => withArabic(import('./DirectorySettings')).then((mod) => ({ default: mod.DirectorySettings })));
 
 export const SCREENS: AppScreens = {
   contacts: { list: CLIENTS_LIST, kanban: CUSTOMER_KANBAN, form: CUSTOMER_FORM },

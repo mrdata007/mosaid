@@ -382,6 +382,7 @@
     },
     "everywhere": "Tous les espaces",
     "empty": "Aucune catégorie d'étiquettes",
+    "emptyHelp": "Une catégorie regroupe des étiquettes pour classer les documents, par exemple « Urgence ».",
     "editTitle": "Catégorie d'étiquettes",
     "newTitle": "Nouvelle catégorie d'étiquettes",
     "save": "Enregistrer",

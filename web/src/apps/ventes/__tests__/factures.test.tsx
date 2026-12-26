@@ -436,13 +436,13 @@ describe('V5 screens', () => {
     expect(calls('invoices.post')).toHaveLength(1);
   });
 
-  it('Confirmer on a live company: posted, number in the title, Comptabilisé, Montant dû from the server', async () => {
+  it('Confirmer on a live company: posted, number in the title, Comptabilisée, Montant dû from the server', async () => {
     const { user, calls } = renderAt(`/a/ventes/factures/${FORM_INVOICES.draft}`, { invoicing: { live: true } });
     await user.click(await screen.findByRole('button', { name: 'Confirmer' }));
     await confirmSheet(user);
     expect(await screen.findByRole('heading', { level: 1, name: 'FA-2026-0012' })).toBeInTheDocument();
     expect(calls('invoices.post').map((c) => c.input)).toEqual([{ invoiceId: FORM_INVOICES.draft, deliverLocationId: null }]);
-    expect(screen.getByText('Comptabilisé', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
+    expect(screen.getByText('Comptabilisée', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
     expect(document.querySelector('.mo-due-strip')).not.toBeNull();
     expect(screen.getAllByText('Montant dû').length).toBeGreaterThan(0);
   });
@@ -852,7 +852,7 @@ describe('V5 screens', () => {
     const ask = screen.getByRole('dialog');
     expect(ask).toHaveTextContent('Annuler la facture en brouillon de Atelier Atlas ?');
     await user.click(within(ask).getByRole('button', { name: 'Annuler le brouillon' }));
-    expect(await screen.findByText('Annulé', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
+    expect(await screen.findByText('Annulée', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
     expect(calls('invoices.cancel_draft')).toHaveLength(1);
   });
 

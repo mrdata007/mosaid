@@ -12,6 +12,7 @@ import '../../i18n/ns/capture';
 import '../../i18n/ns/onboarding';
 import '../../i18n/ns/accueil';
 import '../../i18n/ns/views';
+import { withArabic } from '../../i18n';
 import '../../views/bureau/bureau.css';
 import './parametres.css';
 import { companySetCashForecast, companySetConstructionPack, companySetCustomerPortal, companySetInstallApp, companySetPayrollEnabled, devicesList, installAppStatus, meCompany, mePermissions, peopleList, planSummary, textChatStatus, type OpOutput } from '@erp/contract';
@@ -60,7 +61,7 @@ import { LanguageButtons } from '../../i18n/LanguageSwitch';
 import { UsageMeter } from '../../assistant/UsageMeter';
 import { formatResetDay, nextMonthStart, TEXT_STATUS_INPUT, usageLevelOf, usagePercent } from '../../assistant/usage';
 
-const CaptureSettingsCard = lazy(() => import('../capture/SettingsCard').then((m) => ({ default: m.CaptureSettingsCard })));
+const CaptureSettingsCard = lazy(() => withArabic(import('../capture/SettingsCard')).then((m) => ({ default: m.CaptureSettingsCard })));
 
 /** The other apps' settings pages this page links to, with the code that opens them (their action's needs). */
 export const SETTINGS_LINKS = [

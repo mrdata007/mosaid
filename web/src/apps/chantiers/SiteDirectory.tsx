@@ -155,7 +155,7 @@ export function RequestsFilters() {
   const search = a.action.list!.search;
   const active = activeFilters(search, a.state);
   const tabs = [
-    { id: 'all', label: t('directory.all'), filters: [] },
+    { id: 'all', label: t('directory.allRequests'), filters: [] },
     ...(['demande', 'commande', 'transfere', 'refuse'] as const).map((s) => ({
       id: s,
       label: label(statusKey(s)),

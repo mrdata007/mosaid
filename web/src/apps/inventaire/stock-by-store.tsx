@@ -136,7 +136,7 @@ export function StockByStoreTable({ itemId, unitCode }: { itemId: string; unitCo
                 <bdi dir="ltr">
                   {formatQty(r.qtyBase)}
                   {SP}
-                  {unitLabel(unitCode)}
+                  {unitLabel(unitCode, r.qtyBase)}
                 </bdi>
               </td>
               {showUnitCost && <td data-num="true">{r.unitCostCentimes !== null ? <Money centimes={r.unitCostCentimes} /> : label(k('none'))}</td>}

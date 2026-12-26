@@ -1,5 +1,5 @@
 import { lazy, Suspense, useState } from 'react';
-import { i18n } from '../../i18n';
+import { i18n, withArabic } from '../../i18n';
 import { Dialog } from '../../views/dialog/Dialog';
 import { InvoiceIcon } from '../../views/icons';
 import type { FormAction } from '../../views/form/types';
@@ -16,7 +16,7 @@ export type PickingDialogProps = { onClose: () => void } & (
   | { action: 'duplicate' | 'scrap'; rec: Picking }
   | { action: 'details'; rec: Delivery }
 );
-const Tools = lazy(() => import('./picking-dialogs'));
+const Tools = lazy(() => withArabic(import('./picking-dialogs')));
 const key = (name: string) => `inventaire:picking.actions.${name}` as LabelKey;
 
 function OpenTool(props: PickingDialogProps) {

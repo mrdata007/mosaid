@@ -212,7 +212,8 @@ html[data-customer] [data-bureau="journal"] {
 /* Follow-up queue, forecast and finance reports. Keep each screen's warning
    tones and all of the existing actions, including phone shortcuts. */
 html[data-customer] [data-bureau="journal"]:is(.mo-rel-page, .mo-cf-page, .mo-fin-page) {
-  padding: var(--bureau-pad);
+  /* the title where every list has its own (12 px under the bar, as .o-cp) */
+  padding: var(--mo-s-4) var(--bureau-pad) var(--bureau-pad);
   :is(.mo-rel-header, .mo-cf-header, .mo-fin-header) {
     gap: var(--mo-s-4);
     margin-block-end: var(--bureau-gap);

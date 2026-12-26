@@ -127,7 +127,7 @@ describe('overview cards', () => {
   it('filters visible cards locally by operation or depot and recovers from a miss', async () => {
     const { user, calls } = renderAt('/a/inventaire/apercu');
     await screen.findByRole('article', { name: 'Réceptions' });
-    const search = screen.getByRole('searchbox', { name: 'Rechercher une opération ou un dépôt' });
+    const search = screen.getByRole('searchbox', { name: 'Rechercher une opération ou un entrepôt' });
     await user.type(search, 'reception');
     expect(screen.getAllByRole('article')).toHaveLength(1);
     expect(screen.getByRole('article', { name: 'Réceptions' })).toBeInTheDocument();

@@ -34,12 +34,12 @@ test('order -> Créer une facture -> double click makes ONE draft -> Confirmer -
   const creates = seen.filter((r) => r.path === '/v1/op/invoices.create').map((r) => r.body as { clientEventId: string });
   expect(creates.length).toBeGreaterThanOrEqual(1);
   expect(new Set(creates.map((c) => c.clientEventId)).size).toBe(1);
-  // Confirmer: numbered, Comptabilisé, Montant dû from the server
+  // Confirmer: numbered, Comptabilisée, Montant dû from the server
   await page.getByRole('button', { name: 'Confirmer', exact: true }).click();
   // FW1 (MOS-UX-004): Confirmer asks once first (number, totals, consequence)
   await page.getByRole('dialog', { name: 'Confirmer cette facture ?' }).getByRole('button', { name: 'Confirmer la facture' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'FA-2026-0012' })).toBeVisible();
-  await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Comptabilisé');
+  await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Comptabilisée');
   await expect(page.locator('.o-totals__row[data-due]')).toContainText('17 040,00');
   // back to the order: Factures 1 (one draft only), Facturé = the delivered quantities
   await page.getByRole('link', { name: /Commandes clients\s*1/ }).click();

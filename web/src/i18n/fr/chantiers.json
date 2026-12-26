@@ -43,6 +43,7 @@
   },
   "directory": {
     "all": "Tous",
+    "allRequests": "Toutes",
     "filters": "Filtres des chantiers",
     "byCity": "Par ville",
     "requestsFilters": "Filtres des demandes",
@@ -319,7 +320,7 @@
     "invalid": "Chaque ligne requiert un produit, une unité, une quantité, un prix et un fournisseur."
   },
   "transfer": {
-    "needDepot": "Sélectionnez un dépôt de départ.",
+    "needDepot": "Sélectionnez un entrepôt de départ.",
     "needItem": "Associez cette demande à un produit du catalogue pour transférer le stock.",
     "needQuantity": "Saisissez une quantité supérieure à 0 dans l’unité de stock du produit.",
     "correct": "Aller au champ à compléter",

@@ -11,6 +11,7 @@ import type { PermissionCode, PermissionNeeds } from '../../apps/permissions';
 import type { RecordKind } from '../../apps/record-links';
 import type { LabelKey } from '../../apps/registry';
 import type { ChatterRecord } from '../chatter/Chatter';
+import type { ChatterWords } from '../chatter/Thread';
 import type { ScanHit } from '../scan/resolve';
 
 export type FieldWidget = 'phone' | 'char' | 'text' | 'many2one' | 'date' | 'money' | 'selection' | 'boolean' | 'tags' | 'file';
@@ -490,6 +491,8 @@ export interface FormDef<R, D, L = unknown> {
   totals?: (rec: R | null, draft?: D, ctx?: FormContext) => { labelKey: LabelKey; centimes: number; big?: boolean; text?: string; due?: boolean; pending?: boolean; keep?: string; deduction?: boolean; wide?: boolean }[];
   /** The chatter under a saved record (W12): its record type and id for the chatter ops. */
   chatter?: (rec: R) => ChatterRecord;
+  /** The history's words for states that read otherwise on this record (money paid out: "Payé"; an avoir is masculine). */
+  chatterWords?: (rec: R) => ChatterWords | undefined;
   /** Permissions the chatter needs beyond the form's own (the record type's See code in app.chatter_require); without them it is not drawn. */
   chatterNeeds?: readonly PermissionCode[];
   /** The customer's view of the document (Aperçu) and the e-mail preview (V9). */

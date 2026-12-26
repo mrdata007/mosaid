@@ -173,6 +173,8 @@
   font-size: var(--mo-text-sm);
 }
 
+/* a page that opens on a section title: the table keeps its place under the page's title (lettres à la banque) */
+.o-pf-content > h2:first-child { margin-block-start: 0; }
 .o-pf-legal {
   margin: 0 0 var(--mo-s-5);
   padding: var(--mo-s-3) var(--mo-s-4);

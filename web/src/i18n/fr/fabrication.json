@@ -169,7 +169,7 @@
     "split": {
       "source": "Ouvrir l’ordre d’origine",
       "child": "Ordre issu du fractionnement {{ref}} · {{qty}} · {{status}}",
-      "intro": "L’ordre {{ref}} prévoit {{qty}}. Le nouvel ordre gardera le même produit, le même projet et le même dépôt.",
+      "intro": "L’ordre {{ref}} prévoit {{qty}}. Le nouvel ordre gardera le même produit, le même projet et le même entrepôt.",
       "qty": "Quantité du nouvel ordre",
       "remaining": "Quantité restante sur l’ordre d’origine : {{qty}}.",
       "range": "Laissez une quantité positive sur chaque ordre. Saisissez au maximum 3 décimales.",

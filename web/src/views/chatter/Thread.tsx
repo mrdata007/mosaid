@@ -10,13 +10,17 @@ import { dayKey, dayLabel, initial, relativeTime } from './time';
 
 export type ThreadItem = OpOutput<typeof chatterThread>['items'][number];
 
+/** Status code -> label key, where a record's words differ from its type's (FormDef.chatterWords). */
+export type ChatterWords = Partial<Record<string, string>>;
+
 /** Old / new value of a tracking line as text: status codes and field names go through the catalogue. */
-function useValueText(recordType: string) {
+function useValueText(recordType: string, words?: ChatterWords) {
   const { t, i18n } = useTranslation('views');
   return (kind: ThreadItem['valueKind'], v: string | null): string => {
     if (v === null || v === '') return '—';
     switch (kind) {
       case 'status':
+        if (words?.[v] && i18n.exists(words[v])) return i18n.t(words[v] as 'views:chatter.statuses.paidOut');
         // a quote's states read as on its badge (a draft quote is "Devis", as the reference's tracking line)
         if (recordType === 'quote' && i18n.exists(`ventes:devis.status.${v}`)) return i18n.t(`ventes:devis.status.${v}` as 'ventes:devis.status.draft');
         // STK-08.3: a purchase order's states read as on its badge (confirmed = "Bon de commande", not the quote's "Devis envoyé")
@@ -44,9 +48,9 @@ function Avatar({ name }: { name: string | null }) {
 }
 
 /** onDelete: drawn on the notes the caller may delete (author within 24 hours, or an owner: the database decides). */
-function Message({ item, now, recordType, onDelete }: { item: ThreadItem; now: Date; recordType: string; onDelete?: (item: ThreadItem) => void }) {
+function Message({ item, now, recordType, words, onDelete }: { item: ThreadItem; now: Date; recordType: string; words?: ChatterWords; onDelete?: (item: ThreadItem) => void }) {
   const { t, i18n } = useTranslation('views');
-  const value = useValueText(recordType);
+  const value = useValueText(recordType, words);
   const field = item.labelKey && i18n.exists(`views:chatter.fields.${item.labelKey}`) ? t(`chatter.fields.${item.labelKey}` as 'chatter.fields.status') : (item.labelKey ?? '');
   return (
     <article className="o-chatter__msg" data-kind={item.kind}>
@@ -88,7 +92,7 @@ function Message({ item, now, recordType, onDelete }: { item: ThreadItem; now: D
 }
 
 /** Items newest first (as the op gives them), cut into days. */
-export function Thread({ items, now, recordType, canDelete, onDelete }: { items: ThreadItem[]; now: Date; recordType: string; canDelete?: (item: ThreadItem) => boolean; onDelete?: (item: ThreadItem) => void }) {
+export function Thread({ items, now, recordType, words, canDelete, onDelete }: { items: ThreadItem[]; now: Date; recordType: string; words?: ChatterWords; canDelete?: (item: ThreadItem) => boolean; onDelete?: (item: ThreadItem) => void }) {
   return (
     <div className="o-chatter__thread">
       {items.map((item, i) => {
@@ -101,7 +105,7 @@ export function Thread({ items, now, recordType, canDelete, onDelete }: { items:
                 <span>{dayLabel(item.at)}</span>
               </div>
             )}
-            <Message item={item} now={now} recordType={recordType} onDelete={onDelete && item.kind === 'note' && (canDelete?.(item) ?? false) ? onDelete : undefined} />
+            <Message item={item} now={now} recordType={recordType} words={words} onDelete={onDelete && item.kind === 'note' && (canDelete?.(item) ?? false) ? onDelete : undefined} />
           </Fragment>
         );
       })}

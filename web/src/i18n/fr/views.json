@@ -300,9 +300,9 @@
     "billStatuses": {
       "proposed": "Brouillon",
       "needs_check": "À compléter",
-      "confirmed": "Comptabilisé",
-      "rejected": "Refusé",
-      "cancelled": "Annulé"
+      "confirmed": "Comptabilisée",
+      "rejected": "Refusée",
+      "cancelled": "Annulée"
     },
     "label": "Discussion",
     "sendMessage": "Envoyer un message",
@@ -397,6 +397,7 @@
       "confirmed": "Confirmé",
       "rejected": "Rejeté",
       "cleared": "Encaissé",
+      "paidOut": "Payé",
       "bounced": "Rejeté",
       "in_progress": "En cours",
       "proposed": "Brouillon",

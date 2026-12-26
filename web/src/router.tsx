@@ -2,6 +2,7 @@
 // offers page, also open to a blocked company), /connecteurs/autoriser (MCP: AI connector consent); a wrong address under /a/…
 // -> "Page introuvable" (G12, shell/NotFound.tsx); anything else -> home.
 // React Router 8, data mode, client only. View state is in the query string (views/url-state.ts).
+import { withArabic } from './i18n';
 import { lazy, Suspense } from 'react';
 import { createBrowserRouter, Navigate, type RouteObject } from 'react-router';
 import { SessionLoading } from './auth/pages';
@@ -16,22 +17,22 @@ import { CONSENT_PATH } from './connect/ConsentNoDevice';
 // MCP plan §3.1: the AI connector's consent page, its own chunk, outside the shell (no navbar, no plan gate)
 const ConsentPage = lazy(() => import('./connect/ConsentPage').then((m) => ({ default: m.ConsentPage })));
 // 0194: "Mon profil" (own e-mail, password), its own chunk
-const ProfilePage = lazy(() => import('./shell/ProfilePage').then((m) => ({ default: m.ProfilePage })));
+const ProfilePage = lazy(() => withArabic(import('./shell/ProfilePage')).then((m) => ({ default: m.ProfilePage })));
 
 // Action screens have their own lazy modules. The shared action frame also belongs only to those routes.
-const ActionPage = lazy(() => import('./shell/ActionPage').then((m) => ({ default: m.ActionPage })));
+const ActionPage = lazy(() => withArabic(import('./shell/ActionPage')).then((m) => ({ default: m.ActionPage })));
 
 function ActionRoute({ sub }: { sub?: 'preview' }) {
   return <Suspense fallback={<Loading rows={6} />}><ActionPage sub={sub} /></Suspense>;
 }
 
 // "Installer Mosaid sur le téléphone" (pwa/InstallGuidePage), its own chunk
-const InstallGuidePage = lazy(() => import('./pwa/InstallGuidePage').then((m) => ({ default: m.InstallGuidePage })));
+const InstallGuidePage = lazy(() => withArabic(import('./pwa/InstallGuidePage')).then((m) => ({ default: m.InstallGuidePage })));
 
 // Work without internet: what waits on this phone, what needs a decision (offline/OfflinePage), its own chunk
-const OfflinePage = lazy(() => import('./offline/OfflinePage').then((m) => ({ default: m.OfflinePage })));
+const OfflinePage = lazy(() => withArabic(import('./offline/OfflinePage')).then((m) => ({ default: m.OfflinePage })));
 
-const GuidePage = lazy(() => import('./onboarding/GuidePage').then((m) => ({ default: m.GuidePage })));
+const GuidePage = lazy(() => withArabic(import('./onboarding/GuidePage')).then((m) => ({ default: m.GuidePage })));
 
 export function appRoutes(): RouteObject[] {
   return [

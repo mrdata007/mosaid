@@ -309,8 +309,8 @@
       "proposed": "مسودة",
       "needs_check": "يحتاج استكمالاً",
       "confirmed": "مقيّدة",
-      "rejected": "مرفوض",
-      "cancelled": "ملغى"
+      "rejected": "مرفوضة",
+      "cancelled": "ملغاة"
     },
     "label": "المناقشة",
     "sendMessage": "إرسال رسالة",
@@ -405,6 +405,7 @@
       "confirmed": "مؤكد",
       "rejected": "مرفوض",
       "cleared": "محصّل",
+      "paidOut": "مؤدى",
       "bounced": "غير مؤدى",
       "in_progress": "قيد التنفيذ",
       "proposed": "مسودة",

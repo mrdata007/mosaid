@@ -1032,8 +1032,8 @@
     "opening": "Solde d'ouverture",
     "status": {
       "draft": "Brouillon",
-      "posted": "Comptabilisé",
-      "cancelled": "Annulé",
+      "posted": "Comptabilisée",
+      "cancelled": "Annulée",
       "opening": "Solde d'ouverture"
     },
     "paymentState": {
@@ -1121,8 +1121,8 @@
     },
     "steps": {
       "draft": "Brouillon",
-      "posted": "Comptabilisé",
-      "cancelled": "Annulé"
+      "posted": "Comptabilisée",
+      "cancelled": "Annulée"
     },
     "actions": {
       "post": "Confirmer",
@@ -1193,8 +1193,8 @@
     "ribbon": {
       "partial": "PARTIEL",
       "in_payment": "EN PAIEMENT",
-      "paid": "PAYÉ",
-      "credited": "SOLDÉ PAR AVOIR"
+      "paid": "PAYÉE",
+      "credited": "SOLDÉE PAR AVOIR"
     },
     "errors": {
       "missing_mentions": "Il manque des mentions légales obligatoires (de votre société ou du client) : complétez-les avant de confirmer.",
@@ -1680,7 +1680,7 @@
         "name": "Zone",
         "active": "Active"
       },
-      "empty": "Aucune zone pour l’instant.",
+      "empty": "Aucune zone pour l’instant. Une zone regroupe les clients d’une même tournée de livraison.",
       "newName": "Nouvelle zone",
       "add": "Ajouter",
       "save": "Enregistrer",
