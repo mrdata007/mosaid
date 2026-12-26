@@ -955,6 +955,8 @@ function SmartButtons({ smart, more, changed, onDocuments }: { smart: SmartButto
   }, []);
   const key = `${width} ${changed} ${smart.map((b) => `${b.id} ${b.number ?? b.count}`).join()}`;
   const n = fold.for === key ? fold.n : 0;
+  // After every render on purpose (the record's name is read from the page); it stops at n = smart.length.
+  // oxlint-disable-next-line react-hooks/exhaustive-deps
   useLayoutEffect(() => {
     const el = box.current;
     if (!el || n >= smart.length || showStubs() || !window.matchMedia?.('(width >= 64em)').matches) return;

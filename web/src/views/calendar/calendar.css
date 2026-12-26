@@ -528,3 +528,5 @@ html[data-customer] .o-cal__event {
   overflow-wrap: break-word;
   unicode-bidi: plaintext;
 }
+/* Today is not an alarm: the action colour, as on the Echeances calendar. */
+html[data-customer] .o-cal__day-no[data-today] { background: var(--design-accent); color: var(--o-color-on-primary); }
