@@ -403,7 +403,8 @@
     "papersSoon": "Expirent bientôt",
     "noDeadline": "Aucune date proche.",
     "today": "Aujourd'hui",
-    "daysLeft": "J-{{count}}",
+    "daysLeft_one": "J-{{count}}",
+    "daysLeft_other": "J-{{count}}",
     "papersToRenew_one": "{{count}} pièce à renouveler",
     "papersToRenew_other": "{{count}} pièces à renouveler",
     "busyWeeks_one": "{{count}} semaine chargée",
@@ -473,7 +474,9 @@
       "missing": "Aucun micro trouvé sur cet appareil.",
       "unavailable": "Mosaid IA ne peut pas parler pour le moment. Réessayez."
     },
-    "settingOn": "Activé. Le bouton micro est sur l'Accueil. Il reste {{month}} min ce mois-ci et {{day}} min aujourd'hui.",
+    "settingOn": "Activé. Le bouton micro est sur l'Accueil. Il reste {{month}} ce mois-ci et {{day}} aujourd'hui.",
+    "minutes_one": "{{count}} min",
+    "minutes_other": "{{count}} min",
     "settingOff": "Désactivé. Réservé au propriétaire et aux administrateurs. Une fois activé, Mosaid IA répond à voix haute avec les chiffres que chacun a le droit de voir.",
     "enable": "Activer Parler à Mosaid IA",
     "enableConfirm": "Activer",
@@ -739,7 +742,11 @@
     "waitingAmount": "Total HT en attente",
     "winRate": "Devis gagnés",
     "winWindow": "Sur les {{months}} derniers mois",
-    "winCount": "{{won}} gagnés sur {{decided}} décidés",
+    "winCount": "{{won}} sur {{decided}}",
+    "decided_one": "{{count}} décidé",
+    "decided_other": "{{count}} décidés",
+    "won_one": "{{count}} gagné",
+    "won_other": "{{count}} gagnés",
     "winAmount": "Total HT gagné ({{rate}})"
   },
   "home": {

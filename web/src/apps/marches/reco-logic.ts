@@ -207,7 +207,7 @@ export function reasonSentence(r: Reason): string {
       return mt(r.state === 'pour' ? 'reco.reason.caution_pour' : 'reco.reason.caution_contre', v);
     }
     case 'papiers': {
-      const head = mt('reco.reason.papiers', { valid: r.data.valid, total: r.data.total });
+      const head = mt('reco.reason.papiers', { count: r.data.valid, total: r.data.total });
       return r.data.missing.length === 0 ? head : `${head} ${mt('reco.reason.papiers_missing', { missing: words(r.data.missing.map(docTypeText)) })}`;
     }
     case 'historique': {
@@ -320,7 +320,7 @@ export function matchWord(tier: RecoRow['reco']['tier']): string | null {
 
 /** "6 critères sur 8 correspondent" (null when no criterion counts, e.g. an automatic set-aside). */
 export function matchLine(r: Pick<RecoRow['reco'], 'matchCount' | 'criteriaCount'>): string | null {
-  return r.criteriaCount > 0 ? mt('reco.matchLine', { match: r.matchCount, count: r.criteriaCount }) : null;
+  return r.criteriaCount > 0 ? mt('reco.matchLine', { count: r.matchCount, total: r.criteriaCount }) : null;
 }
 
 /** "Profil complété à 60 %" and the next field to fill (null when everything is filled). */

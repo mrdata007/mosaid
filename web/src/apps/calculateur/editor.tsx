@@ -942,7 +942,7 @@ export function BaseHint({ row, onUse, useLabel, named = true }: { row: CalcPric
   return (
     <p className="o-calc-hint o-calc-base" data-level={row.level}>
       {named && <>{t('base.name')}{SP}</>}
-      <span className="o-calc-badge" data-badge={row.level}>{t(`base.levels.${row.level}`, { n: row.nOwners ?? 0 })}</span>{SP}
+      <span className="o-calc-badge" data-badge={row.level}>{t(`base.levels.${row.level}`, { count: row.nOwners ?? 0 })}</span>{SP}
       {lang === 'ar' && row.labelAr ? row.labelAr : row.label}{SP}
       <bdi dir="ltr">{range}</bdi>{SP}
       {t('base.per', { unit: unitText(row.unit, lang), date: dayText(row.date) })}

@@ -1,7 +1,8 @@
 {
   "title": "Premiers pas",
   "description": "Préparez votre entreprise pour travailler dans Mosaid.",
-  "progress": "{{done}} étapes terminées sur {{total}}",
+  "progress_one": "{{count}} étape terminée sur {{total}}",
+  "progress_other": "{{count}} étapes terminées sur {{total}}",
   "reopen": "Ouvrir le guide",
   "back": "Retour",
   "hide": "Masquer",

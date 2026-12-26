@@ -1370,7 +1370,8 @@ describe('W3-D: multi-store BL, multi-line transfers, per-store stock, reorder o
     const singleRow = screen.getByRole('row', { name: /Carreau 60x60 gris/ });
     expect(singleRow.querySelector('td[data-col="qty"]')?.textContent?.trim()).not.toBe('');
     expect(singleRow.querySelector('td[data-col="unit"]')?.textContent?.trim()).toBe('Unité');
-    expect(arInventaire.transfers.multiItems).toBe('{{count}} منتجات');
+    expect(arInventaire.transfers.multiItems_two).toBe('منتجان');
+    expect(arInventaire.transfers.multiItems_few).toBe('{{count}} منتجات');
   });
 
   it('3. per-store stock breakdown: product sheet tab & Stock list expandable row respect costs.view and stock_value.view', async () => {

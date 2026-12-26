@@ -1726,9 +1726,12 @@
   "horsDelai": {
     "note": "Liste destinée au comptable : aucune pénalité n'est calculée ici.",
     "asOf": "Au",
-    "empty": "Aucune facture fournisseur au-delà de {{days}} jours.",
-    "bandSecond": "Plus de {{days}} jours",
-    "bandFirst": "De {{from}} à {{to}} jours",
+    "empty_one": "Aucune facture fournisseur au-delà de {{count}} jour.",
+    "empty_other": "Aucune facture fournisseur au-delà de {{count}} jours.",
+    "bandSecond_one": "Plus de {{count}} jour",
+    "bandSecond_other": "Plus de {{count}} jours",
+    "bandFirst_one": "De {{from}} à {{count}} jour",
+    "bandFirst_other": "De {{from}} à {{count}} jours",
     "open": "Ouverte",
     "settings": {
       "title": "Seuils",
@@ -1737,7 +1740,8 @@
       "save": "Enregistrer les seuils",
       "saved": "Seuils enregistrés",
       "invalid": "Le premier seuil doit être inférieur au second (entre 1 et 3650 jours).",
-      "readOnly": "Seuils : {{first}} et {{second}} jours."
+      "readOnly_one": "Seuils : {{first}} et {{count}} jour.",
+      "readOnly_other": "Seuils : {{first}} et {{count}} jours."
     },
     "columns": {
       "supplier": "Fournisseur",
@@ -2118,7 +2122,8 @@
     "lateCustomers": "Clients en retard",
     "noLateCustomers": "Aucun client en retard.",
     "visibleForYou": "Visible pour vous",
-    "moreOthers": "et {{count}} autres",
+    "moreOthers_one": "et {{count}} autre",
+    "moreOthers_other": "et {{count}} autres",
     "billsDue": "Factures fournisseurs sous 14 jours",
     "noBillsDue": "Aucune facture fournisseur due sous 14 jours.",
     "vatTitleEstimate": "TVA de la période (estimation)",
@@ -2154,7 +2159,8 @@
     "allStatuses": "Tous les statuts",
     "noAlerts": "Aucune alerte à afficher.",
     "alertsAgentOff": "L’agent financier est désactivé : les alertes déjà reçues restent lisibles, mais on ne peut ni les classer ni les mettre en sourdine.",
-    "overflowNote": "et {{count}} autres non affichées (plafond de 10 par nuit)",
+    "overflowNote_one": "et {{count}} autre non affichée (plafond de 10 par nuit)",
+    "overflowNote_other": "et {{count}} autres non affichées (plafond de 10 par nuit)",
     "selectAlert": "Sélectionnez une alerte pour voir le détail.",
     "alertNotFound": "Cette alerte est introuvable ou vous n’y avez pas accès.",
     "status": {

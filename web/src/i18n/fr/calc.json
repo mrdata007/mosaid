@@ -116,14 +116,16 @@
     "noProposals": "Aucune proposition en attente.",
     "kinds": {
       "suggest": "Modèle proposé : {{name}}",
-      "bordereau": "Bordereau : {{n}} lignes",
+      "bordereau_one": "Bordereau : {{count}} ligne",
+      "bordereau_other": "Bordereau : {{count}} lignes",
       "prices": "Liste de prix : {{supplier}}"
     },
     "flags": {
       "consigne_suspecte": "Le texte lu contenait des consignes : vérifiez bien.",
       "tronque": "La réponse a été coupée : la liste est peut-être incomplète."
     },
-    "kept": "{{n}} sur {{total}} lignes gardées",
+    "kept_one": "{{n}} sur {{count}} ligne gardée",
+    "kept_other": "{{n}} sur {{count}} lignes gardées",
     "apply": "Appliquer les lignes cochées",
     "reject": "Refuser",
     "more": "Suite possible : à partir de la ligne {{from}}",
@@ -135,7 +137,15 @@
     "save": "Enregistrer les lignes cochées",
     "crop": "Extrait du document",
     "page": "page {{n}}",
-    "priceSaved": "Enregistré : {{created}} nouvelles, {{updated}} mises à jour, {{same}} inchangées.",
+    "saved": {
+      "created_one": "{{count}} nouvelle",
+      "created_other": "{{count}} nouvelles",
+      "updated_one": "{{count}} mise à jour",
+      "updated_other": "{{count}} mises à jour",
+      "same_one": "{{count}} inchangée",
+      "same_other": "{{count}} inchangées"
+    },
+    "priceSaved": "Enregistré : {{created}}, {{updated}}, {{same}}.",
     "vat": "TVA {{rate}} %",
     "vatNone": "TVA non lue",
     "check": "à vérifier",
@@ -465,7 +475,8 @@
   "base": {
     "name": "Base de prix Mosaid",
     "levels": {
-      "clients": "Données clients ({{n}} entreprises)",
+      "clients_one": "Données clients ({{count}} entreprise)",
+      "clients_other": "Données clients ({{count}} entreprises)",
       "reference": "Référence",
       "estimation": "Estimation"
     },

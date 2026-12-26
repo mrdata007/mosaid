@@ -132,10 +132,14 @@
   overflow-wrap: anywhere;
 }
 
-.o-cw-actions {
-  display: flex;
-  justify-content: flex-end;
-  gap: 8px;
+/* the cell stays a table cell, so a row without a button keeps its bottom rule with the others */
+.o-cw-table .o-cw-actions {
+  text-align: end;
+  white-space: nowrap;
+}
+
+.o-cw-actions .o-btn + .o-btn {
+  margin-inline-start: 8px;
 }
 
 .o-cw-office .o-field__input {

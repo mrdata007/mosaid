@@ -86,8 +86,10 @@
     "iceDigits": "L'ICE doit avoir {{n}} chiffres.",
     "iceRepeated": "L'ICE ne peut pas être composé d'un seul chiffre répété.",
     "notDigits": "{{label}} : uniquement des chiffres ({{range}}).",
-    "wrongLength": "{{label}} : {{n}} chiffres, il en faut {{range}}.",
-    "unusual": "{{label}} inhabituel : {{n}} chiffres (d'habitude {{range}}). Vérifiez le numéro.",
+    "wrongLength_one": "{{label}} : {{count}} chiffre, il en faut {{range}}.",
+    "wrongLength_other": "{{label}} : {{count}} chiffres, il en faut {{range}}.",
+    "unusual_one": "{{label}} inhabituel : {{count}} chiffre (d'habitude {{range}}). Vérifiez le numéro.",
+    "unusual_other": "{{label}} inhabituel : {{count}} chiffres (d'habitude {{range}}). Vérifiez le numéro.",
     "rcCity": "RC sans ville du tribunal : ajoutez-la (ex. Casablanca).",
     "legacy": "Numéro enregistré avant le contrôle des chiffres : corrigez-le si possible."
   },

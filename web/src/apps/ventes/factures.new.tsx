@@ -463,7 +463,7 @@ export function NewInvoiceDialog({ onClose, invoicePath = INVOICE_PATH, source }
             </div>
           </div>
           <p className="o-dialog__text">{label(k('datesHint'))}</p>
-          {dueDateField.auto && terms !== null && <p className="o-dialog__text">{i18n.t('newInvoice.termsHint', { ns: 'ventes', days: terms })}</p>}
+          {dueDateField.auto && terms !== null && <p className="o-dialog__text">{i18n.t('newInvoice.termsHint', { ns: 'ventes', count: terms })}</p>}
           <fieldset className="o-new-invoice__lines">
             <legend className="o-field__label">{label(k('lines'))}</legend>
             <div className="o-new-invoice__line o-new-invoice__head" aria-hidden="true">

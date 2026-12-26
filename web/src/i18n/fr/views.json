@@ -682,7 +682,8 @@
       "sendAgain": "Renvoyer « {{name}} »",
       "template": "Télécharger le modèle",
       "formats": "Formats acceptés : .xlsx et .csv (pas de .xls ni de .xlsm).",
-      "limits": "5 Mo et {{rows}} lignes maximum. Au-delà, divisez le fichier.",
+      "limits_one": "5 Mo et {{rows}} ligne maximum. Au-delà, divisez le fichier.",
+      "limits_other": "5 Mo et {{rows}} lignes maximum. Au-delà, divisez le fichier.",
       "allOrNothing": "Import en bloc : si une seule ligne est refusée, rien n'est importé.",
       "required": "Colonnes obligatoires : {{fields}}."
     },

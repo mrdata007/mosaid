@@ -557,7 +557,7 @@ function LinesReview({ draft, payload }: { draft: CalcAiDraft; payload: Extract<
           </li>
         ))}
       </ul>
-      {emptySuggest ? <p className="o-calc-ai__count">{t('ai.emptySuggest')}</p> : <p className="o-calc-ai__count">{t('ai.kept', { n: count, total: payload.lines.length })}</p>}
+      {emptySuggest ? <p className="o-calc-ai__count">{t('ai.emptySuggest')}</p> : <p className="o-calc-ai__count">{t('ai.kept', { n: count, count: payload.lines.length })}</p>}
       {error !== null && (
         <p role="alert" className="o-calc-note" data-tone="error">
           {typeof error === 'string' ? t(errorKey(error)) : errorText(error)}
@@ -608,7 +608,7 @@ function BordereauReview({ draft, payload }: { draft: CalcAiDraft; payload: Extr
 
   return (
     <article className="o-calc-ai__card">
-      <h4>{t('ai.kinds.bordereau', { n: payload.lines.length })}</h4>
+      <h4>{t('ai.kinds.bordereau', { count: payload.lines.length })}</h4>
       <Flags flags={payload.flags} />
       <ul className="o-calc-ai__lines">
         {payload.lines.map((l, i) => (
@@ -631,7 +631,7 @@ function BordereauReview({ draft, payload }: { draft: CalcAiDraft; payload: Extr
         ))}
       </ul>
       {payload.lines.length >= 200 && <p className="o-calc-ai__none">{t('ai.more', { from: payload.from + 200 + 1 })}</p>}
-      <p className="o-calc-ai__count">{t('ai.kept', { n: count, total: payload.lines.length })}</p>
+      <p className="o-calc-ai__count">{t('ai.kept', { n: count, count: payload.lines.length })}</p>
       {error !== null && (
         <p role="alert" className="o-calc-note" data-tone="error">
           {typeof error === 'string' ? t(errorKey(error)) : errorText(error)}
@@ -772,10 +772,10 @@ function PricesReview({ draft, payload }: { draft: CalcAiDraft; payload: Extract
           );
         })}
       </ul>
-      <p className="o-calc-ai__count">{t('ai.kept', { n: count, total: payload.rows.length })}</p>
+      <p className="o-calc-ai__count">{t('ai.kept', { n: count, count: payload.rows.length })}</p>
       {done && (
         <p role="status" className="o-calc-note" data-tone="info">
-          {t('ai.priceSaved', done)}
+          {t('ai.priceSaved', { created: t('ai.saved.created', { count: done.created }), updated: t('ai.saved.updated', { count: done.updated }), same: t('ai.saved.same', { count: done.same }) })}
         </p>
       )}
       {error !== null && (

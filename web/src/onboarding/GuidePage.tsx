@@ -142,8 +142,8 @@ export function GuidePage() {
           {!forbidden && <p>{t('description')}</p>}
           {status && status.total > 0 && (
             <div className="mo-onboarding__overview">
-              <span>{t('progress', { done: status.done, total: status.total })}</span>
-              <progress className="mo-onboarding__progress" value={status.done} max={status.total} aria-label={t('progress', { done: status.done, total: status.total })} />
+              <span>{t('progress', { count: status.done, total: status.total })}</span>
+              <progress className="mo-onboarding__progress" value={status.done} max={status.total} aria-label={t('progress', { count: status.done, total: status.total })} />
             </div>
           )}
         </div>

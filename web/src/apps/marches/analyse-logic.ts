@@ -75,8 +75,8 @@ export function priceSentence(kind: 'family' | 'natureBand' | 'buyerType', c: Pr
   const cut = cutName(kind, c.key);
   if (c.medianGapPct === null) return mt('analyse.price.few', { cut, count: c.n });
   const m = round1(c.medianGapPct);
-  if (m === 0) return mt('analyse.price.level', { cut, n: c.n });
-  return mt(m > 0 ? 'analyse.price.above' : 'analyse.price.below', { cut, n: c.n, pct: pctText(c.medianGapPct) });
+  if (m === 0) return mt('analyse.price.level', { cut, count: c.n });
+  return mt(m > 0 ? 'analyse.price.above' : 'analyse.price.below', { cut, count: c.n, pct: pctText(c.medianGapPct) });
 }
 
 /** "+8 %" / "−5,5 %" for a gap. */

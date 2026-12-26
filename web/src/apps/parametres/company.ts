@@ -65,7 +65,7 @@ function useCompany(id: string | null) {
 /** The French sentence of a field's problem (the server's rule). */
 export function problemText(p: LegalProblem): string {
   const t = (key: Exclude<LegalProblem['key'], 'digits'> | 'digits' | 'digitsExact', o: Record<string, number> = {}) => i18n.t(`company.problems.${key}`, { ns: 'parametres', ...o });
-  if (p.key === 'digits') return p.min === p.max ? t('digitsExact', { max: p.max }) : t('digits', { min: p.min, max: p.max });
+  if (p.key === 'digits') return p.min === p.max ? t('digitsExact', { max: p.max }) : t('digits', { min: p.min, count: p.max });
   if (p.key === 'tooLong') return t('tooLong', { max: p.max });
   return t(p.key);
 }

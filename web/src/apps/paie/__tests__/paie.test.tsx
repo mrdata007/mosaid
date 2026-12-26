@@ -397,7 +397,7 @@ describe('Paie screens', { timeout: 60_000 }, () => {
 
   it('someone left out who worked: RH confirms it, the acknowledgement alone is sent', async () => {
     const { user, calls } = renderAt(at('saisie'));
-    expect(await screen.findByText('A travaillé ce mois (4,5 jours pointés, 0 lignes de feuilles de temps).', {}, T)).toBeInTheDocument();
+    expect(await screen.findByText('A travaillé ce mois (4,5 jours pointés, 0 ligne de feuilles de temps).', {}, T)).toBeInTheDocument();
     expect(screen.getByText('Pas de conditions de paie')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Je sais, continuer' }));
     await user.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Confirmer' }));
@@ -1263,7 +1263,7 @@ describe('Paie W4-3: daily presence and partial months', { timeout: 60_000 }, ()
     renderAt(at('saisie'), { get: () => run({ people: [djamal(), fatima(), amina()] }) });
     const people = await screen.findByRole('list', { name: 'Personnes payées ce mois' }, T);
     const dj = within(people).getByText('Djamal Démo').closest('li') as HTMLElement;
-    expect(within(dj).getByText("Présence journalière (feuilles de temps validées) : 21 jours et 1 demi-journées. Au-delà d'une journée : 2 h en heures sup."))
+    expect(within(dj).getByText("Présence journalière (feuilles de temps validées) : 21 jours et 1 demi-journée. Au-delà d'une journée : 2 h en heures sup."))
       .toBeInTheDocument();
     expect(within(dj).getByText('Présence journalière')).toBeInTheDocument();
     const fa = within(people).getByText('Fatima Démo').closest('li') as HTMLElement;
@@ -1340,9 +1340,9 @@ describe('Paie W4-3: daily presence and partial months', { timeout: 60_000 }, ()
   it('Arabic: what daily presence counted, the proration and the switch, right to left', async () => {
     await setLanguage('ar');
     const { user } = renderAt(at('saisie'), { get: () => run({ people: [djamal(), fatima(), amina()] }) });
-    expect(await screen.findByText(/^الحضور اليومي \(أوراق وقت مصادق عليها\): 21 يوم و1 نصف يوم\./, {}, T)).toBeInTheDocument();
+    expect(await screen.findByText(/^الحضور اليومي \(أوراق وقت مصادق عليها\): 21 يوماً و1 نصف يوم\./, {}, T)).toBeInTheDocument();
     expect(document.documentElement.dir).toBe('rtl');
-    expect(screen.getByText(/^شهر غير كامل، من .+: 18 يوم عمل، يؤدى 18\/26 من الشهر \(8 يوم مخصومة\)\.$/)).toBeInTheDocument();
+    expect(screen.getByText(/^شهر غير كامل، من .+: 18 يوم عمل، يؤدى 18\/26 من الشهر \(8 أيام مخصومة\)\.$/)).toBeInTheDocument();
     const fillDjamal = screen.getAllByRole('button').find((b) => b.getAttribute('aria-label')?.includes('Djamal Démo'))!;
     await user.click(fillDjamal);
     const dialog = await screen.findByRole('dialog', {}, T);

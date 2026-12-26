@@ -1,7 +1,12 @@
 {
   "title": "الخطوات الأولى",
   "description": "جهّز شركتك لبدء العمل في Mosaid.",
-  "progress": "اكتملت {{done}} من أصل {{total}} خطوات",
+  "progress_zero": "اكتملت {{count}} من أصل {{total}} خطوات",
+  "progress_one": "اكتملت {{count}} من أصل {{total}} خطوات",
+  "progress_two": "اكتملت {{count}} من أصل {{total}} خطوات",
+  "progress_few": "اكتملت {{count}} من أصل {{total}} خطوات",
+  "progress_many": "اكتملت {{count}} من أصل {{total}} خطوات",
+  "progress_other": "اكتملت {{count}} من أصل {{total}} خطوات",
   "reopen": "فتح الدليل",
   "back": "رجوع",
   "hide": "إخفاء",

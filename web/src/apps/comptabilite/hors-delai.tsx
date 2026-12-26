@@ -34,8 +34,8 @@ type LateRow = LateList['rows'][number];
 /** The two bands, the longer first (pure): rows keep the server's order inside a band. */
 export function lateBands(l: LateList): { band: LateRow['band']; title: string; rows: LateRow[] }[] {
   return [
-    { band: 'over_second' as const, title: i18n.t('horsDelai.bandSecond', { ns: 'compta', days: l.secondDays }), rows: l.rows.filter((r) => r.band === 'over_second') },
-    { band: 'over_first' as const, title: i18n.t('horsDelai.bandFirst', { ns: 'compta', from: l.firstDays + 1, to: l.secondDays }), rows: l.rows.filter((r) => r.band === 'over_first') },
+    { band: 'over_second' as const, title: i18n.t('horsDelai.bandSecond', { ns: 'compta', count: l.secondDays }), rows: l.rows.filter((r) => r.band === 'over_second') },
+    { band: 'over_first' as const, title: i18n.t('horsDelai.bandFirst', { ns: 'compta', from: l.firstDays + 1, count: l.secondDays }), rows: l.rows.filter((r) => r.band === 'over_first') },
   ].filter((b) => b.rows.length > 0);
 }
 
@@ -191,7 +191,7 @@ export function FacturesHorsDelai() {
     const bands = lateBands(q.data);
     body = (
       <>
-        {bands.length === 0 ? <Empty help={i18n.t('horsDelai.empty', { ns: 'compta', days: q.data.firstDays })} /> : bands.map((b) => <Band key={b.band} title={b.title} rows={b.rows} />)}
+        {bands.length === 0 ? <Empty help={i18n.t('horsDelai.empty', { ns: 'compta', count: q.data.firstDays })} /> : bands.map((b) => <Band key={b.band} title={b.title} rows={b.rows} />)}
       </>
     );
   }
@@ -212,7 +212,7 @@ export function FacturesHorsDelai() {
         {q.data && (canEdit ? (
           <Thresholds key={`${q.data.firstDays}-${q.data.secondDays}`} firstDays={q.data.firstDays} secondDays={q.data.secondDays} />
         ) : (
-          <p className="o-pf-note">{i18n.t('horsDelai.settings.readOnly', { ns: 'compta', first: q.data.firstDays, second: q.data.secondDays })}</p>
+          <p className="o-pf-note">{i18n.t('horsDelai.settings.readOnly', { ns: 'compta', first: q.data.firstDays, count: q.data.secondDays })}</p>
         ))}
         </div>
   );

@@ -48,7 +48,7 @@ describe('first-day guide', () => {
     const steps = guideSteps();
     steps[0]!.state = 'done';
     renderGuide('/a/accueil/accueil', { entries: guideServer({ steps }) });
-    const workspace = await screen.findByText('1 étapes terminées sur 6');
+    const workspace = await screen.findByText('1 étape terminée sur 6');
     // the card sits at the top of Accueil: inside the page, right under its title row, before the figures
     const home = workspace.closest('.o-homepage');
     expect(home).toBeTruthy();
@@ -183,10 +183,10 @@ describe('industry step (1370)', () => {
     const { user, calls } = renderGuide('/premiers-pas');
     const headings = await screen.findAllByRole('heading', { level: 2 });
     expect(headings[0]).toHaveTextContent('Votre métier');
-    expect(await screen.findByText('0 étapes terminées sur 6')).toBeInTheDocument();
+    expect(await screen.findByText('0 étape terminée sur 6')).toBeInTheDocument();
     const step = await stepOf('Votre métier');
     await user.click(await step.findByRole('button', { name: 'Menuiserie' }));
-    expect(await screen.findByText('1 étapes terminées sur 6')).toBeInTheDocument();
+    expect(await screen.findByText('1 étape terminée sur 6')).toBeInTheDocument();
     expect(calls.filter(({ name }) => name === companySetIndustry.name).map(({ input }) => input)).toEqual([
       { industries: ['menuiserie'], primary: 'menuiserie' },
     ]);
@@ -201,7 +201,7 @@ describe('industry step (1370)', () => {
     const step = await stepOf('Votre métier');
     await user.click(await step.findByRole('button', { name: 'Faire plus tard' }));
     expect(await step.findByText('Plus tard')).toBeInTheDocument();
-    expect(screen.getByText('0 étapes terminées sur 6')).toBeInTheDocument();
+    expect(screen.getByText('0 étape terminée sur 6')).toBeInTheDocument();
     await user.click(step.getByRole('button', { name: 'Reprendre' }));
     expect(await step.findByText('À faire')).toBeInTheDocument();
     expect(calls.filter(({ name }) => name === onboardingSetLater.name).map(({ input }) => input)).toEqual([
@@ -216,9 +216,9 @@ describe('industry step (1370)', () => {
     expect(step.getByRole('button', { name: 'BTP, gros œuvre' })).toHaveAttribute('aria-pressed', 'true');
     expect(step.getByRole('button', { name: 'Menuiserie' })).toHaveAttribute('aria-pressed', 'false');
     expect(calls.some(({ name }) => name === companySetIndustry.name)).toBe(false);
-    expect(screen.getByText('0 étapes terminées sur 6')).toBeInTheDocument();
+    expect(screen.getByText('0 étape terminée sur 6')).toBeInTheDocument();
     await user.click(step.getByRole('button', { name: 'Oui, confirmer' }));
-    expect(await screen.findByText('1 étapes terminées sur 6')).toBeInTheDocument();
+    expect(await screen.findByText('1 étape terminée sur 6')).toBeInTheDocument();
     expect(calls.filter(({ name }) => name === companySetIndustry.name).map(({ input }) => input)).toEqual([
       { industries: ['btp_gros_oeuvre'], primary: 'btp_gros_oeuvre' },
     ]);

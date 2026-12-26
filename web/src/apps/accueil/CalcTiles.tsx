@@ -64,7 +64,7 @@ export function CalcTiles() {
         {s.winRateBp !== null &&
           cell('calcWinRate', t('calcTiles.winRate'), percent(s.winRateBp), [
             lineOf('winWindow', t('calcTiles.winWindow', { months: s.windowMonths })),
-            lineOf('winCount', t('calcTiles.winCount', { won: s.wonCount, decided: s.decidedCount })),
+            lineOf('winCount', t('calcTiles.winCount', { won: t('calcTiles.won', { count: s.wonCount }), decided: t('calcTiles.decided', { count: s.decidedCount }) })),
             ...(s.winRateAmountBp !== null ? [lineOf('winAmount', t('calcTiles.winAmount', { rate: percent(s.winRateAmountBp) }), s.wonCentimes)] : []),
           ])}
       </ul>

@@ -1,7 +1,8 @@
 {
   "chooseReceipt": "Choisir une réception",
   "postedDeliveries": "Bons de livraison validés",
-  "countProgress": "{{n}} sur {{total}} comptées",
+  "countProgress_one": "{{n}} sur {{count}} comptée",
+  "countProgress_other": "{{n}} sur {{count}} comptées",
   "pendingCount": "En attente du comptage",
   "resumeCount": "Reprendre",
   "needSupplier": "Fournisseur à préciser",
@@ -401,8 +402,10 @@
       "batch": "Lot",
       "note": "Note"
     },
-    "multiItems": "{{count}} produits",
-    "multiTitle": "Transfert ({{count}} lignes)",
+    "multiItems_one": "{{count}} produit",
+    "multiItems_other": "{{count}} produits",
+    "multiTitle_one": "Transfert ({{count}} ligne)",
+    "multiTitle_other": "Transfert ({{count}} lignes)",
     "siteNotAllowed": "Vous ne pouvez pas déplacer du stock vers ce chantier : il faut en être membre ou avoir le droit « voir tous les chantiers »."
   },
   "scrap": {
@@ -724,7 +727,6 @@
       "note": "Note",
       "value": "Valeur",
       "notCounted": "Non compté",
-      "summary": "{{counted}} comptés sur {{total}} · {{differences}} écarts · {{left}} non comptés",
       "summaryCounted_one": "{{count}} compté sur {{total}}",
       "summaryCounted_other": "{{count}} comptés sur {{total}}",
       "summaryDifferences_one": "{{count}} écart",

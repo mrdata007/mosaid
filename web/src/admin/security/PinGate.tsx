@@ -101,7 +101,7 @@ export function pinFailureText(t: FlagsT, e: unknown, kind: 'pin' | 'password' =
   if (e.code === 'pin_locked') {
     if (!e.lockedUntil) return t('pin.lockedNoTime');
     const minutes = Math.max(1, Math.ceil((new Date(e.lockedUntil).getTime() - Date.now()) / 60_000));
-    return t('pin.locked', { time: clock(e.lockedUntil), minutes });
+    return t('pin.locked', { time: clock(e.lockedUntil), count: minutes });
   }
   if (e.code === 'bad_pin') return t('pin.wrong', { count: e.attemptsLeft ?? 0 });
   if (e.code === 'bad_credentials') return t(kind === 'password' ? 'setup.badPassword' : 'pin.wrong', { count: e.attemptsLeft ?? 0 });

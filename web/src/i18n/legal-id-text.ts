@@ -17,7 +17,7 @@ export function legalIdErrorText(kind: LegalIdKind, raw: string): string | null 
   const r = LEGAL_ID_RULES[kind];
   if (kind === 'ice') return p === 'repeated_digit' ? t('iceRepeated') : t('iceDigits', { n: ICE_DIGITS });
   if (p === 'not_digits') return t('notDigits', { label: label(kind), range: range(r.min, r.max) });
-  return t('wrongLength', { label: label(kind), n: normalizeLegalId(raw).length, range: range(r.min, r.max) });
+  return t('wrongLength', { label: label(kind), count: normalizeLegalId(raw).length, range: range(r.min, r.max) });
 }
 
 /** The soft warning of an unusual length (never a refusal); null when usual, empty or already refused. */
@@ -27,7 +27,7 @@ export function legalIdWarningText(kind: LegalIdKind, raw: string): string | nul
   if (v === '') return null;
   const r = LEGAL_ID_RULES[kind];
   if (v.length >= r.usualMin && v.length <= r.usualMax) return null;
-  return t('unusual', { label: label(kind), n: v.length, range: range(r.usualMin, r.usualMax) });
+  return t('unusual', { label: label(kind), count: v.length, range: range(r.usualMin, r.usualMax) });
 }
 
 /** The error or, failing that, the warning: one line under the field. */
