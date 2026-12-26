@@ -205,7 +205,7 @@ test.describe('T3 one line for the form trail and its buttons (E9 / A10)', () =>
         const phone = width < 768;
         if (phone) {
           await expect(page.locator('.o-form-crumbs__current')).toHaveCSS('clip-path', 'inset(50%)');
-          await expect(page.locator('.o-sheet__title-input')).toHaveValue('Magasin');
+          await expect(page.locator('.o-sheet__title-input')).toHaveValue(lang === 'ar' ? 'المخزن' : 'Magasin'); // a standard role's name is translated
         }
         const current = phone ? parent : await textCentre(page, '.o-form-crumbs__current');
         expect(Math.abs(parent - current), `${lang} ${width}: "Rôles" vs "Magasin" centre (px)`).toBeLessThanOrEqual(2);
