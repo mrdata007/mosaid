@@ -25,6 +25,28 @@
   white-space: nowrap;
 }
 
+/* the name keeps a readable width; on two lines it stays one target */
+.o-mp-folder__name {
+  display: block;
+  min-inline-size: 160px;
+}
+
+.o-mp-folder__name > .o-link {
+  display: inline-block;
+}
+
+/* many columns: long headings take two lines, and a table still too wide scrolls inside its frame */
+.o-mp-folder > .o-mp-full__scroll .o-mp-full__table th {
+  white-space: normal;
+}
+
+@media (width >= 48em) {
+  .o-mp-folder > .o-mp-full__scroll {
+    flex: none;
+    overflow-x: auto;
+  }
+}
+
 .o-mp-folder__see {
   min-block-size: 44px;
 }

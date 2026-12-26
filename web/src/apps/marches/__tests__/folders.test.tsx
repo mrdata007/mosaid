@@ -87,7 +87,7 @@ describe('Dossiers (list)', () => {
   it('each folder with its state and figures; filters go to the address and to the server', async () => {
     const { user, router, calls } = renderAt('/a/marches/dossiers');
     const r = flat((await row(/^Portes et fenêtres$/)).textContent);
-    for (const t of ['MAR-2026-014', 'Résidence Exemple SARL', 'En cours', '480 000,00', '100 000,00', '72 500,00', '10 833,33', '13 %', '12']) expect(r).toContain(t);
+    for (const t of ['MAR-2026-014', 'Résidence Exemple SARL', 'En cours', '480 000 DH', '100 000 DH', '72 500 DH', '10 833 DH', '13 %', '12']) expect(r).toContain(t);
     const late = flat((await row(/^Voirie Démo$/)).textContent);
     expect(late).toContain('En retard');
     expect(late).toContain('En retard de paiement');

@@ -52,6 +52,8 @@ type PaymentRow = NonNullable<OpOutput<typeof marcheFoldersInvoices>['payments']
 const NONE = '—';
 const day = (d: string | null) => (d ? <bdi dir="ltr">{dateText(d)}</bdi> : NONE);
 const amount = (c: number | null) => (c === null ? NONE : money(c));
+/** In the list only: whole dirhams, so that all the columns fit. The folder has the exact figures. */
+const whole = (c: number | null) => (c === null ? NONE : dirhams(c));
 const qtyText = (n: string | number) => formatNumber(Number(n), { maximumFractionDigits: 3 });
 const pctText = (bp: number) => ltr(`${formatNumber(bp / 100, { maximumFractionDigits: 1 })} %`);
 const Chip = ({ tone, children }: { tone?: Tone; children: ReactNode }) => (
@@ -66,7 +68,7 @@ const Result = ({ centimes, bp }: { centimes: number | null; bp: number | null }
     <>{NONE}</>
   ) : (
     <span className="o-mp-folder__result" data-loss={centimes < 0 || undefined}>
-      {money(centimes)}
+      {dirhams(centimes)}
       {bp !== null && <span className="o-mp-hint">{pctText(bp)}</span>}
     </span>
   );
@@ -171,9 +173,9 @@ function FolderListPage() {
       ),
     },
     { key: 'end', head: ft('list.end'), cell: (r) => day(r.endOn) },
-    { key: 'value', head: ft('kpi.value'), num: true, cell: (r) => amount(r.valueCentimes) },
-    ...(figures('receivedCentimes') ? [{ key: 'received', head: ft('kpi.received'), num: true, cell: (r: FolderRow) => amount(r.figures.receivedCentimes) }] : []),
-    ...(figures('costCentimes') ? [{ key: 'cost', head: ft('kpi.cost'), num: true, cell: (r: FolderRow) => amount(r.figures.costCentimes) }] : []),
+    { key: 'value', head: ft('kpi.value'), num: true, cell: (r) => whole(r.valueCentimes) },
+    ...(figures('receivedCentimes') ? [{ key: 'received', head: ft('kpi.received'), num: true, cell: (r: FolderRow) => whole(r.figures.receivedCentimes) }] : []),
+    ...(figures('costCentimes') ? [{ key: 'cost', head: ft('kpi.cost'), num: true, cell: (r: FolderRow) => whole(r.figures.costCentimes) }] : []),
     ...(figures('resultCentimes') ? [{ key: 'result', head: ft('kpi.result'), num: true, cell: (r: FolderRow) => <Result centimes={r.figures.resultCentimes} bp={r.figures.resultBp} /> }] : []),
     { key: 'made', head: ft('kpi.made'), num: true, cell: (r) => qtyText(r.figures.itemsMade) },
   ];
