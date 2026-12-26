@@ -55,7 +55,7 @@ def test_from_google_maps_to_drafts(batch, conn, run):
     assert one(conn, "select outreach_mode m from companies where name = 'Mobile Seul'")["m"] == "whatsapp_only"
     assert one(conn, "select pipeline_status s from companies where name = 'Rien Du Tout'")["s"] == "unreachable"
     draft = one(conn, "select * from ai_classifications where company_id = %s", bati["id"])
-    assert draft["personalized_email_body"].endswith("Répondez STOP pour ne plus recevoir mes messages.")
+    assert draft["personalized_email_body"].endswith("Répondez STOP pour ne plus recevoir nos messages.")
     assert copy_rules.word_count(draft["personalized_email_body"]) < 80 and draft["rule_violations"] == []
     assert len(batch.sent_to("api.anthropic.com")) == 6      # each lead: one refused draft, one good draft
     out = run(check_batch.main, "--city", "Casablanca", "--segment", "btp")
@@ -156,7 +156,7 @@ def test_email_replies(web, conn, fake):
     smartlead_event(web, event_type="EMAIL_SENT", message_id="m1")
     assert one(conn, "select status s, sent_at is not null t from outreach_logs") == {"s": "sent", "t": True}
     reply = {"event_type": "EMAIL_REPLY", "time_replied": "2027-01-05", "reply_body":
-             "<div>Oui, envoyez</div><blockquote>Bonjour. Répondez STOP pour ne plus recevoir mes messages.</blockquote>"}
+             "<div>Oui, envoyez</div><blockquote>Bonjour. Répondez STOP pour ne plus recevoir nos messages.</blockquote>"}
     for _ in range(2):  # Smartlead may deliver the same event twice
         assert smartlead_event(web, **reply).status_code == 200
     assert one(conn, "select count(*) n, max(body) b, max(category) c from replies") == {

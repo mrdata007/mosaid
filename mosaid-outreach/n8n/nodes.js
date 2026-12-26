@@ -11,9 +11,12 @@ const plain = (t) => t.replace(/[\u2018\u2019]/g, "'").normalize('NFD').replace(
   .normalize('NFC').toLowerCase();
 const wordCount = (t) => t.split(/\s+/).filter((w) => /[a-z0-9\u0621-\u064a]/.test(plain(w))).length;
 const numbers = (t) => t.replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).match(/\d+(?:[.,]\d+)*/g) || [];
-const finishEmail = (body, lang, name, company) => `${body.trim()}\n\n${name}\n${company}\n\n${RULES.optOut[lang]}`;
+const signed = (texts, lang, name, company) => (new RegExp(RULES.team).test(plain(name))
+  ? texts.team[lang].replace('%s', () => company)
+  : texts.person[lang].replace('%s', () => name).replace('%s', () => company));
+const finishEmail = (body, lang, name, company) => `${body.trim()}\n\n${signed(RULES.signature, lang, name, company)}\n\n${RULES.optOut[lang]}`;
 const renderWhatsapp = (msg, lang, companyName, name, company) => RULES.whatsapp[lang]
-  .replace('%s', () => name).replace('%s', () => company)
+  .replace('%s', () => signed(RULES.intro, lang, name, company))
   .replace('{{1}}', () => companyName.trim().split(/\s+/).slice(0, 5).join(' '))
   .replace('{{2}}', () => msg.trim());
 

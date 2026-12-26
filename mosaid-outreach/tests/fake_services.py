@@ -7,7 +7,7 @@ GOOD = {
     "email_subject": "Suivi de vos chantiers",
     "email_body": "Bonjour,\n\nVous faites du gros oeuvre à Casablanca. Entre le pointage, les matériaux et les "
                   "décomptes, le retard se voit souvent trop tard.\n\nMosaid réunit tout cela par chantier.\n\n"
-                  "Je vous envoie une vidéo de 2 minutes ?",
+                  "On vous envoie une vidéo de 2 minutes ?",
     "whatsapp_msg": "Vous suivez le pointage et les décomptes de vos chantiers sur Excel ?",
 }
 BAD = {**GOOD, "email_body": "J'espère que vous allez bien 🚀 — découvrez notre solution innovante sur www.mosaid.ma"}
@@ -31,7 +31,7 @@ class Fake:
                         "social_profiles": {"professional_network": {"url": "https://linkedin.com/in/samira"}},
                         "employment": {"current": {"title": "Gérante"}}}]
         self.places = []
-        self.triage = {"category": "interested", "suggested_reply": "Avec plaisir, je vous envoie la vidéo."}
+        self.triage = {"category": "interested", "suggested_reply": "Avec plaisir, nous vous envoyons la vidéo."}
         self.whatsapp_error = None
         self.llm_always_bad = False
 

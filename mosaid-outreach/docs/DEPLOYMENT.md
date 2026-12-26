@@ -166,7 +166,7 @@ The workflow does the same job as `pipeline.enrich_and_draft`, on the same table
 | FullEnrich | Header Auth | name `Authorization`, value `Bearer YOUR_KEY` |
 | MillionVerifier | Query Auth | name `api`, value your key |
 
-3. Open the "Settings" node and fill in `sender_name`. City, sector and number of leads are there too.
+3. Open the "Settings" node and check `sender_name` (who signs), the city, the sector and the number of leads.
    No MillionVerifier or FullEnrich account: set `check_emails` or `use_fullenrich` to `false`.
 4. Press "Execute workflow" and look at the result with `scripts.check_batch`.
 5. When you are happy, enable the "Every hour" node and activate the workflow.

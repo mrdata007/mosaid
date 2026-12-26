@@ -19,7 +19,8 @@ FULLENRICH = "https://app.fullenrich.com/api/v2"
 
 def shared_rules() -> str:
     data = {"systemPrompt": rules.SYSTEM_PROMPT, "schema": rules.DRAFT_SCHEMA, "banned": rules.BANNED,
-            "allowedNumbers": rules.ALLOWED_NUMBERS, "optOut": rules.OPT_OUT, "whatsapp": rules.WHATSAPP_TEMPLATE,
+            "allowedNumbers": rules.ALLOWED_NUMBERS, "optOut": rules.OPT_OUT, "team": rules.TEAM,
+            "signature": rules.SIGNATURE, "intro": rules.INTRO, "whatsapp": rules.WHATSAPP_TEMPLATE,
             "emailMax": rules.EMAIL_MAX_WORDS, "whatsappMax": rules.WHATSAPP_MAX_WORDS,
             "subjectMax": rules.SUBJECT_MAX_CHARS, "freeMail": sorted(FREE_MAIL),
             "companyLocalParts": sorted(COMPANY_LOCAL_PARTS)}
@@ -83,8 +84,8 @@ def build() -> dict:
          {"rule": {"interval": [{"field": "hours", "hoursInterval": 1}]}}, disabled=True)
     node("Settings", "set", 3.4, 1, 0, {"mode": "raw", "includeOtherFields": False, "options": {}, "jsonOutput": json.dumps({
         "how_many": 3, "city_key": "casablanca", "segment": "btp", "source": "",
-        "sender_name": "", "sender_company": "Mosaid", "claude_model": "claude-opus-5-6",
-        "check_emails": True, "use_fullenrich": True, "fullenrich_checks": 3}, indent=2)})
+        "sender_name": "Équipe Mosaid", "sender_company": "Mosaid", "claude_model": "claude-opus-5-6",
+        "check_emails": True, "use_fullenrich": True, "fullenrich_checks": 3}, indent=2, ensure_ascii=False)})
     code("Check settings", 2, 0)
     node("Take next leads", "postgres", 2.5, 3, 0, {"operation": "executeQuery", "query": CLAIM, "options": {
         "queryReplacement": "={{ [$json.how_many, $json.city_key, $json.segment, $json.source] }}"}}, **database)

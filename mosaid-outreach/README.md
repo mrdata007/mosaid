@@ -63,7 +63,7 @@ pip install -r requirements.txt
 cp .env.example .env
 ```
 
-Open `.env`. For the test batch, fill in: `DATABASE_URL`, `SENDER_NAME`, `APIFY_TOKEN`, `FULLENRICH_API_KEY`,
+Open `.env`. For the test batch, fill in: `DATABASE_URL`, `APIFY_TOKEN`, `FULLENRICH_API_KEY`,
 `MILLIONVERIFIER_API_KEY` and `ANTHROPIC_API_KEY`. Nothing is sent without the Smartlead and WhatsApp keys.
 
 To use Gemini instead of Claude: `LLM_PROVIDER=gemini` and `GEMINI_API_KEY`.

@@ -120,7 +120,7 @@ QUOTE = "Le lun. 5 janv. 2027 à 10:12, Yassine <y@mosaid-app.ma> a écrit :\n> 
 ])
 def test_stop_is_read_only_in_the_persons_own_words(text, stop):
     assert is_stop(clean_reply(text)) is stop
-    assert not re.search("ne plus recevoir mes messages", clean_reply(text))
+    assert not re.search("ne plus recevoir nos messages", clean_reply(text))
 
 
 @pytest.mark.skipif(not shutil.which("node"), reason="needs Node.js")
@@ -137,3 +137,23 @@ console.log(JSON.stringify([
     out = subprocess.run(["node", "-"], input=script, capture_output=True, text=True, check=True).stdout
     assert json.loads(out) == [None] * 6 + ["https://www.a.ma/about?x=1", "https://www.a.ma/fr/contact.php",
                                             "https://www.a.ma/fr/contact", "https://a.ma/z", None, "https://b.ma/"]
+
+
+def test_signed_by_the_team_or_by_a_person():
+    assert rules.finish_email("Bonjour", "fr", "équipe Mosaid", "Mosaid").split("\n")[2:4] == ["Équipe Mosaid", ""]
+    assert rules.finish_email("Bonjour", "fr", "Yassine", "Mosaid").split("\n")[2:4] == ["Yassine", "Mosaid"]
+    assert "ici l'équipe Mosaid, logiciel" in rules.render_whatsapp("Ça va ?", "fr", "Bati", "Équipe Mosaid", "Mosaid")
+    assert "معكم فريق Mosaid، برنامج" in rules.render_whatsapp("نعم؟", "ar", "Bati", "Équipe Mosaid", "Mosaid")
+    assert "ici Yassine de Mosaid, logiciel" in rules.render_whatsapp("Ça va ?", "fr", "Bati", "Yassine", "Mosaid")
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="needs Node.js")
+def test_n8n_signs_the_same_way():
+    from n8n.build_workflow import code_parts, shared_rules
+    cases = [(lang, name) for lang in ("fr", "ar") for name in ("Équipe Mosaid", "l’équipe Mosaid", "Yassine")]
+    script = shared_rules() + code_parts()["shared"] + f"""
+console.log(JSON.stringify({json.dumps(cases)}.map(([l, n]) =>
+  [finishEmail('x', l, n, 'Mosaid'), renderWhatsapp('y', l, 'Bati', n, 'Mosaid')])));"""
+    out = subprocess.run(["node", "-"], input=script, capture_output=True, text=True, check=True).stdout
+    assert json.loads(out) == [[rules.finish_email("x", lang, name, "Mosaid"),
+                                rules.render_whatsapp("y", lang, "Bati", name, "Mosaid")] for lang, name in cases]
