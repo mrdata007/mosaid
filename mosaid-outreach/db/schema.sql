@@ -45,7 +45,7 @@ create table if not exists contacts (
   email               text check (email = lower(email)),
   email_status        text not null default 'unverified'
                       check (email_status in ('verified','catchall','invalid','unverified')),
-  email_source        text,                    -- website, fullenrich, csv
+  email_source        text,                    -- website, hunter, csv
   is_company_address  boolean not null default false, -- contact@, info@ ... not a named person
   phone               text,
   linkedin_url        text,

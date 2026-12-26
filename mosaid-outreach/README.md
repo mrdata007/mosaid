@@ -20,7 +20,7 @@ mosaid-outreach/
 ├── pipeline/
 │   ├── enrich_and_draft.py      the main step: website, emails, AI message
 │   ├── website.py               reads the homepage and the About page
-│   └── emails.py                FullEnrich and the email check
+│   └── emails.py                finds and checks emails with Hunter
 ├── outreach/
 │   ├── smartlead_sync.py        sends approved leads to Smartlead
 │   ├── whatsapp_sender.py       sends approved WhatsApp templates
@@ -63,8 +63,8 @@ pip install -r requirements.txt
 cp .env.example .env
 ```
 
-Open `.env`. For the test batch, fill in: `DATABASE_URL`, `APIFY_TOKEN`, `FULLENRICH_API_KEY`,
-`MILLIONVERIFIER_API_KEY` and `ANTHROPIC_API_KEY`. Nothing is sent without the Smartlead and WhatsApp keys.
+Open `.env`. For the test batch, fill in: `DATABASE_URL`, `APIFY_TOKEN`, `HUNTER_API_KEY`
+and `ANTHROPIC_API_KEY`. Nothing is sent without the Smartlead and WhatsApp keys.
 
 To use Gemini instead of Claude: `LLM_PROVIDER=gemini` and `GEMINI_API_KEY`.
 

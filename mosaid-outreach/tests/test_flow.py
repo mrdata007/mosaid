@@ -7,7 +7,7 @@ from fastapi.testclient import TestClient
 
 from common import copy_rules, db
 from outreach import reply_webhook, smartlead_sync, whatsapp_sender
-from pipeline import enrich_and_draft
+from pipeline import emails, enrich_and_draft
 from scrapers import apify_gmaps, csv_importer
 from scripts import check_batch, consent
 
@@ -48,9 +48,9 @@ def test_from_google_maps_to_drafts(batch, conn, run):
     bati = one(conn, "select * from companies where domain = 'batiatlas.ma'")
     assert "45 ouvriers" in bati["scraped_text"] and "Menu" not in bati["scraped_text"]
     assert len(bati["scraped_text"]) <= 2000 and bati["outreach_mode"] == "email"
-    emails = conn.execute("select email, email_status, role, is_company_address from contacts where email is not null "
+    saved = conn.execute("select email, email_status, role, is_company_address from contacts where email is not null "
                           "order by email").fetchall()
-    assert [tuple(e.values()) for e in emails] == [
+    assert [tuple(e.values()) for e in saved] == [
         ("contact@batiatlas.ma", "verified", "unknown", True), ("samira@nomail.ma", "verified", "gerant", False)]
     assert one(conn, "select outreach_mode m from companies where name = 'Mobile Seul'")["m"] == "whatsapp_only"
     assert one(conn, "select pipeline_status s from companies where name = 'Rien Du Tout'")["s"] == "unreachable"
@@ -283,3 +283,33 @@ def test_public_keys_cannot_read_the_tables(conn):
     open_tables = conn.execute("""select relname from pg_class where relnamespace = 'public'::regnamespace
                                   and relkind = 'r' and not relrowsecurity""").fetchall()
     assert open_tables == []
+
+
+def test_hunter_answers(fake):
+    fake.hunter_status = {
+        "a@a.ma": (200, {"data": {"status": "accept_all"}}), "b@a.ma": (200, {"data": {"status": "invalid"}}),
+        "c@gmail.com": (200, {"data": {"status": "webmail", "smtp_check": True}}),
+        "d@gmail.com": (200, {"data": {"status": "webmail", "smtp_check": False}}),
+        "slow@a.ma": (202, {}), "asked-to-stop@a.ma": (451, {"errors": []})}
+    assert {e: emails.verify(e) for e in [*fake.hunter_status, "ok@a.ma"]} == {
+        "a@a.ma": "catchall", "b@a.ma": "invalid", "c@gmail.com": "verified", "d@gmail.com": "unverified",
+        "slow@a.ma": "unverified", "asked-to-stop@a.ma": "invalid", "ok@a.ma": "verified"}
+
+
+def test_hunter_prefers_shared_addresses_and_completes_known_people(fake):
+    company = {"id": 1, "domain": "nomail.ma"}
+    fake.known_emails.append({"value": "Contact@nomail.ma", "type": "generic", "position": None})
+    found = emails.find_contacts(company, [])
+    assert [(c["email"], c["role"], c["is_company_address"]) for c in found] == [
+        ("contact@nomail.ma", "unknown", True), ("samira@nomail.ma", "gerant", False)]
+    assert [c["email"] for c in emails.find_contacts(company, [{"email": "contact@nomail.ma"}])] == ["samira@nomail.ma"]
+    person = {"email": None, "full_name": "Omar Tazi", "role": "daf", "linkedin_url": None}
+    assert [(c["email"], c["role"]) for c in emails.find_contacts(company, [person])] == [("omar@nomail.ma", "daf")]
+
+
+def test_hunter_without_credits_stops_asking(fake):
+    fake.hunter_error = 402
+    leads = [{"company": {"id": i, "domain": "nomail.ma"}, "known": []} for i in range(20)]
+    assert emails.enrich(leads) == {}
+    assert len(fake.calls) <= 4
+    assert emails.verify("x@a.ma") == "unverified" and len(fake.calls) <= 4

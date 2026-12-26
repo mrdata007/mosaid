@@ -26,10 +26,12 @@ SITES = {
 class Fake:
     def __init__(self):
         self.calls: list[tuple[str, str, dict]] = []   # (method, host + path, body)
-        self.polls = 0
-        self.people = [{"first_name": "Samira", "last_name": "Alaoui",
-                        "social_profiles": {"professional_network": {"url": "https://linkedin.com/in/samira"}},
-                        "employment": {"current": {"title": "Gérante"}}}]
+        self.known_emails = [
+            {"value": "stagiaire@nomail.ma", "type": "personal", "first_name": "Ali", "last_name": "B", "position": None},
+            {"value": "samira@nomail.ma", "type": "personal", "first_name": "Samira", "last_name": "Alaoui",
+             "position": "Gérante", "linkedin": "https://linkedin.com/in/samira"}]
+        self.hunter_status: dict[str, tuple[int, dict]] = {}   # address -> (http status, answer)
+        self.hunter_error = None
         self.places = []
         self.triage = {"category": "interested", "suggested_reply": "Avec plaisir, nous vous envoyons la vidéo."}
         self.whatsapp_error = None
@@ -50,22 +52,16 @@ class Fake:
         if host in SITES:
             page = SITES[host].get(path)
             return (200, "text/html; charset=utf-8", page) if page else (404, "text/html", "not found")
-        if host == "api.millionverifier.com":
-            email = query["email"][0]
-            return answer({"email": email, "result": "invalid" if email.startswith("bad") else "ok", "error": ""})
-        if host == "app.fullenrich.com":
-            if path.endswith("/people/search"):
-                return answer({"people": self.people, "metadata": {"total": len(self.people)}})
-            if method == "POST":
-                self.job, self.polls = body["data"], 0
-                return answer({"enrichment_id": "job-1"})
-            self.polls += 1
-            if self.polls < 2:
-                return answer({"code": "error.enrichment.in_progress", "message": "not ready"}, 400)
-            return answer({"id": "job-1", "status": "FINISHED", "data": [
-                {"custom": d["custom"], "contact_info": {"most_probable_work_email": {
-                    "email": f"{d['first_name'].lower()}@{d.get('domain', 'x.ma')}", "status": "DELIVERABLE"}}}
-                for d in self.job]})
+        if host == "api.hunter.io":
+            if self.hunter_error:
+                return answer({"errors": [{"id": "no", "code": self.hunter_error}]}, self.hunter_error)
+            if path.endswith("/domain-search"):
+                return answer({"data": {"domain": query["domain"][0], "emails": self.known_emails}})
+            if path.endswith("/email-finder"):
+                first = query.get("full_name", query.get("first_name", ["x"]))[0].split()[0].lower()
+                return answer({"data": {"email": f"{first}@{query['domain'][0]}", "score": 90}})
+            status, data = self.hunter_status.get(query["email"][0], (200, {"data": {"status": "valid"}}))
+            return answer(data, status)
         if host == "api.anthropic.com":
             text = json.dumps(body, ensure_ascii=False)
             if "their_reply" in text:
