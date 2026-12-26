@@ -57,6 +57,20 @@ describe('activity systray (L13)', () => {
     expect(recordsOf(ROWS, 'tender')).toEqual([{ id: TENDER, label: 'AO 31/2026', overdue: false }]);
   });
 
+  it('an empty panel keeps the focus on its button, and Escape or Tab still closes it', async () => {
+    const { user } = renderShell(['sales.view'], [], []);
+    const clock = await screen.findByRole('button', { name: 'Activités' });
+    await user.click(clock);
+    await screen.findByRole('menu');
+    expect(clock).toHaveFocus();
+    await user.keyboard('{Escape}');
+    expect(screen.queryByRole('menu')).toBeNull();
+    await user.click(clock);
+    await screen.findByRole('menu');
+    await user.tab();
+    expect(screen.queryByRole('menu')).toBeNull();
+  });
+
   it('a record opens its screen; a record whose app is not granted is plain text', async () => {
     const { router, user } = renderShell(['sales.view']);
     await user.click(await screen.findByRole('button', { name: 'Activités' }));

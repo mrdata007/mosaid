@@ -591,7 +591,7 @@ html[data-customer] .o-verif[data-bureau] .o-verif__content { padding: 0 var(--b
 
 .o-verif[data-bureau] .o-verif__tools {
   padding: var(--mo-s-4) var(--bureau-gap);
-  margin-block-end: var(--mo-s-4);
+  margin-block-end: var(--mo-s-7);
   background: var(--bureau-card);
   box-shadow: var(--bureau-shadow);
   border-radius: var(--bureau-radius);
@@ -615,6 +615,7 @@ html[data-customer] .o-verif__query input.o-field__input { padding-inline-start:
 }
 
 .o-verif__strip {
+  margin-block-end: var(--mo-s-7);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
@@ -628,7 +629,7 @@ html[data-customer] .o-verif[data-bureau] .o-status-tabs {
 }
 
 .o-verif .o-verif__actions { margin: 0; }
-html[data-customer] .o-verif[data-bureau] .o-verif__waiting { padding-inline: 0; }
+html[data-customer] .o-verif[data-bureau] .o-verif__waiting.o-list__scroll { margin-inline: 0; padding-inline: 0; }
 .o-verif[data-bureau] .o-verif__bill { text-align: start; }
 .o-verif[data-bureau] .o-verif__bill .mo-money {
   color: var(--design-positive-ink);
@@ -720,12 +721,9 @@ html[data-customer] .o-verif[data-bureau] .o-verif__waiting { padding-inline: 0;
 
 @media (width >= 64em) {
   html[data-customer] .o-verif .o-verif__content { padding-block-start: var(--mo-s-2); }
-  html[data-customer] .o-verif .o-verif__tools[data-history] { gap: var(--mo-s-2) var(--mo-s-3); margin-block-end: var(--mo-s-2); }
+  html[data-customer] .o-verif .o-verif__tools[data-history] { gap: var(--mo-s-2) var(--mo-s-3); margin-block-end: var(--mo-s-7); }
 }
 @media (width >= 64em) {
   html[data-customer] .o-verif .o-verif__tools[data-history] { padding-block: var(--mo-s-3); }
-  html[data-customer] .o-verif .o-verif__strip { margin-block: 0; padding-block: 0; }
-}
-@media (width >= 64em) {
-  html[data-customer] .o-verif .o-verif__tools.o-verif__tools[data-history] { margin-block-end: 0; }
+  html[data-customer] .o-verif .o-verif__strip { margin-block: 0 var(--mo-s-7); padding-block: 0; }
 }

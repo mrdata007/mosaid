@@ -57,6 +57,8 @@ export interface ColumnDef<Row> {
   grow?: boolean;
   /** Width in CSS px as measured on the reference (table-layout: fixed); none = shares the rest. */
   width?: number;
+  /** When the column does not fit, its value is said under the record (a date the person must still see). */
+  sayUnder?: boolean;
   /** Width of a leading column on the phone layout. */
   phoneWidth?: number;
   /** Left out of the table on a narrow screen (64em and under, not the phone cards): a less important column, so the list does not scroll sideways. */

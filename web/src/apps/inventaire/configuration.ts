@@ -36,7 +36,7 @@ export function locationsPage(all: readonly Location[], query: ListQueryLike, ki
   return localPage(rows, query, { search: { name: (l) => `${l.name} ${locationLabel(l.name, l.isDefault)}` }, sort: { name: (l) => l.name, kind: (l) => l.kind } });
 }
 
-const nameCol = (width?: number): ColumnDef<Location> => ({ id: 'name', labelKey: c('columns.name'), widget: 'text', value: (l) => locationLabel(l.name, l.isDefault), sort: 'name', ...(width ? { width } : { grow: true }) });
+const nameCol = (width?: number): ColumnDef<Location> => ({ id: 'name', labelKey: c('columns.name'), widget: 'text', value: (l) => locationLabel(l.name, l.isDefault), sort: 'name', strong: true, ...(width ? { width } : { grow: true }) });
 
 /** I-51: ☐ · ⠿ · Entrepôt · Emplacement de stock · Adresse (the last two have no column: stubs). */
 export const ENTREPOTS_LIST = defineLocalList({

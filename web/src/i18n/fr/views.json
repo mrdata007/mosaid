@@ -171,6 +171,7 @@
     "clearSelection": "Désélectionner",
     "printFailed": "Le document n'a pas pu être préparé.",
     "selectAllTotal": "Tout sélectionner ({{total}})",
+    "columnTooNarrow": "Masquée : écran trop étroit",
     "optionalColumns": "Colonnes optionnelles",
     "addCustomField": "Ajouter un champ personnalisé",
     "groupRow": "{{label}} ({{count}})",

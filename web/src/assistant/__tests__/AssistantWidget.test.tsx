@@ -12,6 +12,7 @@ import { fileURLToPath } from 'node:url';
 import { aiCreditsStatus, inboxGet, inboxUpload, meCompany, mePermissions, planStatus, textChatStatus, voiceChatStatus } from '@erp/contract';
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { useState } from 'react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { createQueryClient } from '../../api/query';
@@ -239,6 +240,28 @@ describe('AssistantWidget visibility and positioning', () => {
 
 describe('desktop: one launcher', () => {
   afterEach(() => vi.unstubAllGlobals());
+
+  it('the launcher moves into a top bar drawn after the rights are known', async () => {
+    vi.stubGlobal('matchMedia', (query: string) => ({
+      matches: query === '(width >= 48em)', media: query, addEventListener: () => {}, removeEventListener: () => {},
+    }));
+    function LateBar() {
+      const [drawn, setDrawn] = useState(false);
+      const [slot, setSlot] = useState<HTMLSpanElement | null>(null);
+      return (
+        <>
+          <AssistantWidget slot={slot} />
+          <button type="button" onClick={() => setDrawn(true)}>draw the bar</button>
+          {drawn && <span data-testid="late-bar" ref={setSlot} />}
+        </>
+      );
+    }
+    const user = userEvent.setup();
+    renderInShell({ pageElement: <LateBar /> });
+    await screen.findByRole('button', { name: 'Mosaid IA' });
+    await user.click(screen.getByRole('button', { name: 'draw the bar' }));
+    expect(await within(screen.getByTestId('late-bar')).findByRole('button', { name: 'Mosaid IA' })).toHaveClass('o-assistant-shortcut');
+  });
 
   it('the top bar button opens and closes by keyboard; the wrapper drops the floating button class', async () => {
     vi.stubGlobal('matchMedia', (query: string) => ({

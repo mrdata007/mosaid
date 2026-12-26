@@ -179,6 +179,7 @@
     "clearSelection": "إلغاء التحديد",
     "printFailed": "تعذّر إعداد الوثيقة.",
     "selectAllTotal": "تحديد الكل {{total}}",
+    "columnTooNarrow": "مخفي: الشاشة ضيقة",
     "optionalColumns": "أعمدة اختيارية",
     "addCustomField": "إضافة حقل مخصص",
     "groupRow": "{{label}} ({{count}})",

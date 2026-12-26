@@ -231,6 +231,8 @@ html[data-customer] [data-bureau="journal"]:is(.mo-rel-page, .mo-cf-page, .mo-fi
     gap: var(--bureau-gap);
     padding: var(--bureau-pad);
     &:not([data-tone='red']) { border-color: transparent; }
+    /* A border or a hairline shadow, never both. */
+    &[data-tone='red'] { box-shadow: none; }
   }
   .mo-rel-invoices {
     background: var(--bureau-page);

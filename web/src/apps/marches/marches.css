@@ -1910,18 +1910,3 @@ html[data-customer] .o-mp-page[data-bureau="page"] {
 /* Rule 21: a tick box and its words are one control, at least 24 px high. */
 html[data-customer] label.o-mp-inline:has(> input[type="checkbox"]) { display: inline-flex; align-items: center; gap: var(--mo-s-2); min-block-size: var(--mo-s-7); }
 
-@media (width >= 48em) {
-  /* The same flat filter as above a list. */
-  html[data-customer] .o-mp-page[data-bureau] :is(.o-mp-reco__tab-btn, .o-mp-reco__chip-btn) {
-    border-color: transparent;
-    border-radius: var(--mo-r-md);
-    background: transparent;
-    color: var(--design-muted);
-    font-weight: 600;
-  }
-  html[data-customer] .o-mp-page[data-bureau] :is(.o-mp-reco__tab-btn, .o-mp-reco__chip-btn):hover { background: var(--design-inset); color: var(--design-ink); }
-  html[data-customer] .o-mp-page[data-bureau] :is(.o-mp-reco__tab-btn[aria-pressed="true"], .o-mp-reco__tab-btn[aria-selected="true"], .o-mp-reco__chip-btn[aria-pressed="true"]) { background: var(--design-selected); color: var(--design-selected-ink); }
-}
-@media (width >= 48em) {
-  html[data-customer] .o-mp-page[data-bureau] :is(.o-mp-reco__tab-btn, .o-mp-reco__tab-btn[aria-pressed="true"], .o-mp-reco__tab-btn[aria-selected="true"]) { border-block-end-color: transparent; }
-}

@@ -1023,3 +1023,18 @@ html[dir='rtl'] .o-pf-filters[open] > summary::before {
   html[data-customer] .o-pf-totals .o-pf-totals__tile { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: var(--mo-s-1) var(--mo-s-3); min-block-size: var(--design-target); padding: var(--mo-s-2) var(--mo-s-4); }
   html[data-customer] .o-pf-totals .o-pf-totals__amount { font-size: var(--mo-text-md); font-weight: 600; }
 }
+
+/* The VAT report tables sit on a card like the other tables. */
+.o-rp-body .o-pf-band > .o-pf-scroll { background: var(--o-color-surface); border: var(--o-hairline) solid var(--o-color-border); border-radius: var(--mo-r-lg); }
+
+@media (width >= 48em) {
+  html[data-customer] .o-pf-view .o-pf-content > h2,
+  html[data-customer] .o-pf-view .o-pf-content > section > h2 { font-size: var(--mo-touch-text-md); }
+}
+
+/* Balance âgée des clients stays a table at 1280, as the suppliers' one does: closer columns below 1440. */
+@media (64em <= width < 90em) {
+  html[data-customer] .o-rp-aging { font-size: var(--mo-text-xs); }
+  html[data-customer] .o-rp-aging :is(th, td) { padding-inline: var(--mo-s-2); font-size: var(--mo-text-xs); }
+  html[data-customer] .o-rp-aging .o-rp-remind { white-space: normal; }
+}

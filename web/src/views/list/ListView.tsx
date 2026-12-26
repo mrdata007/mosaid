@@ -185,6 +185,8 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
   const columnPref = (inventoryPrices ? a.app.id + '.' : '') + def.key;
   const defaultShown = optional.filter((c) => c.optional === 'show' && !(inventoryPrices && c.widget === 'money')).map((c) => c.id);
   const [shownOptional, setShownOptional] = useState<Set<string>>(() => new Set(readPref(`${columnPref}.columns`, defaultShown, isStringArray)));
+  // the ones the person chose themselves (not the list's defaults): they are fitted first (ListTable)
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(() => new Set([...shownOptional].filter((id) => !defaultShown.includes(id))));
   const bureau = bureauView();
   const wide = useMediaQuery('(width >= 75em)');
   const panel = bureau && wide && def.bureauList && def.banner;
@@ -221,6 +223,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
     if (next.has(id)) next.delete(id);
     else next.add(id);
     setShownOptional(next);
+    setTicked(new Set(next.has(id) ? [...ticked, id] : [...ticked].filter((other) => other !== id)));
     writePref(`${columnPref}.columns`, [...next]);
   };
 
@@ -394,6 +397,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
             columns={listColumns}
             optional={optional}
             shownOptional={shownOptional}
+          ticked={ticked}
             onToggleOptional={toggleOptional}
             rows={[]}
             rowId={def.rowId}
@@ -462,6 +466,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
           columns={listColumns}
           optional={optional}
           shownOptional={shownOptional}
+          ticked={ticked}
           onToggleOptional={toggleOptional}
           rows={rows}
           rowId={def.rowId}

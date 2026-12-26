@@ -9,7 +9,7 @@
 //     visible and toggles it (aria-expanded), and the window plays a short close animation before unmounting.
 import { textChatStatus } from '@erp/contract';
 import { TEXT_STATUS_INPUT } from './usage';
-import { lazy, Suspense, useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent, type RefObject } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState, type PointerEvent } from 'react';
 import { createPortal } from 'react-dom';
 import { ChatIcon } from '../views/icons-shell';
 import { useTranslation } from 'react-i18next';
@@ -48,7 +48,8 @@ const VOICE_MASCOT: Record<Phase, MascotState> = {
   ending: 'idle',
 };
 
-export function AssistantWidget({ headerRef }: { headerRef?: RefObject<HTMLElement | null> }) {
+/** `slot` = the top bar's place for the launcher, once the bar is drawn. */
+export function AssistantWidget({ slot = null }: { slot?: HTMLElement | null }) {
   const { t } = useTranslation('shell');
   const session = useSession();
   const client = useApiClient();
@@ -67,11 +68,7 @@ export function AssistantWidget({ headerRef }: { headerRef?: RefObject<HTMLEleme
 
   const wide = useMediaQuery('(width >= 48em)');
 
-  // Resolve the portal after the navbar mounts, without rerendering the routed page.
-  const [header, setHeader] = useState<HTMLElement | null>(null);
-  useLayoutEffect(() => {
-    setHeader(hasAnyRight && !hiddenByMode ? headerRef?.current ?? null : null);
-  }, [headerRef, hasAnyRight, hiddenByMode]);
+  const header = hasAnyRight && !hiddenByMode ? slot : null;
 
   const [open, setOpen] = useState(false);
   const [closing, setClosing] = useState(false);

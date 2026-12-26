@@ -91,8 +91,9 @@
 .o-mp-reco__setup {
   max-inline-size: 640px;
   padding: 16px;
-  border: 1px solid var(--o-color-border);
-  border-radius: 8px;
+  border: 0;
+  border-radius: var(--mo-s-5);
+  box-shadow: var(--bureau-shadow, 0 0 0 var(--o-hairline) var(--o-color-border));
   background: var(--o-color-surface);
 }
 
