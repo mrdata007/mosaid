@@ -84,7 +84,7 @@ export function renderAdvanceReceiptPdf(a: AdvanceReceiptData, letterhead: Lette
     doc.text("REÇU D'AVANCE SUR SALAIRE", left, y, { width: contentW, align: 'right' });
     y += 18;
     doc.font('Helvetica').fontSize(10);
-    arText(doc, 'وصل تسبيق على الأجر', left, y, { width: contentW, align: 'right' });
+    arText(doc, 'إيصال تسبيق على الأجر', left, y, { width: contentW, align: 'right' });
     y += 16;
 
     doc.fontSize(9).fillColor('#4b5563');

@@ -187,7 +187,7 @@ describe('deposit invoices: PDF (pure)', () => {
 
   it('a deposit invoice in Arabic: the title (owner review pending), the order, Western digits only', async () => {
     const text = pdfTextLayer(await render(DEPOSIT, 'ar'));
-    expect(hasWords(text, 'فاتورة تسبيق')).toBe(true);
+    expect(hasWords(text, 'فاتورة دفعة مسبقة')).toBe(true);
     expect(hasWords(text, 'الطلبية بتاريخ')).toBe(true);
     expect(text).toContain('BC-2026-0004');
     expect(text).toContain('28/11/2026');
@@ -271,7 +271,7 @@ describe('deposit invoices: PDF (pure)', () => {
     expect(text).toContain('1 105,00 DH');
   });
 
-  it('a credit note giving a deduction back: the block is headed Acomptes rétablis (AR: التسبيقات المسترجعة)', async () => {
+  it('a credit note giving a deduction back: the block is headed Acomptes rétablis (AR: الدفعات المسبقة المسترجعة)', async () => {
     const credit: Header = { ...FINAL, kind: 'credit_note', displayNumber: 'AV-2026-0004', corrects: { displayNumber: 'FA-2026-0009', invoiceDate: '2026-12-15' } };
     const { doc } = salesPdfDoc('invoice', credit, OLD_LEGAL, NOW);
     expect(doc.title).toBe('Avoir');
@@ -281,7 +281,7 @@ describe('deposit invoices: PDF (pure)', () => {
     expect(text).not.toContain('Acomptes déduits');
     expect(text).toContain('Acompte FA-2026-0003 du 01/12/2026');
     expect(salesPdfDoc('invoice', FINAL, OLD_LEGAL, NOW).doc.deductionsRestored).toBeUndefined();
-    expect(hasWords(pdfTextLayer(await render(credit, 'ar')), 'التسبيقات المسترجعة')).toBe(true);
+    expect(hasWords(pdfTextLayer(await render(credit, 'ar')), 'الدفعات المسبقة المسترجعة')).toBe(true);
   });
 
   it('credit notes with deposit content say Net à rembourser (AR الصافي للاسترداد); an ordinary one does not', async () => {
@@ -360,9 +360,9 @@ describe('deposit invoices: PDF (pure)', () => {
 
   it('a final invoice in Arabic: the deposit block and the net to pay in Arabic words, Western digits', async () => {
     const text = pdfTextLayer(await render(FINAL, 'ar'));
-    expect(hasWords(text, 'تسبيق FA-2026-0003 بتاريخ 01/12/2026')).toBe(true);
+    expect(hasWords(text, 'دفعة مسبقة FA-2026-0003 بتاريخ 01/12/2026')).toBe(true);
     expect(hasWords(text, 'الصافي للأداء')).toBe(true);
-    expect(hasWords(text, 'التسبيقات المخصومة')).toBe(true);
+    expect(hasWords(text, 'الدفعات المسبقة المخصومة')).toBe(true);
     expect(hasWords(text, 'المبلغ شامل الضريبة (TTC)')).toBe(true);
     expect(hasWords(text, 'فاتورة FA-2026-0009')).toBe(true);
     expect(hasWords(text, 'شروط الأداء')).toBe(true);

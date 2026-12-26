@@ -169,7 +169,7 @@ export function purchasePdfDoc(kind: 'purchase_order' | 'rfq', po: PoHeader, leg
   const draft = !rfq && po.status === 'draft';
   return {
     lang,
-    title: rfq ? (ar ? 'طلب أثمان' : 'Demande de prix') : (ar ? 'سند الطلب' : 'Bon de commande'),
+    title: rfq ? (ar ? 'طلب عرض سعر' : 'Demande de prix') : (ar ? 'أمر شراء' : 'Bon de commande'),
     number: draft ? null : po.displayNumber,
     dates,
     draft,
@@ -233,14 +233,14 @@ const DEPOSIT_WORDS = {
     blockOrder: (block: string, order: string) => `${block} · Bon de commande ${order}`,
   },
   ar: {
-    title: 'فاتورة تسبيق',
+    title: 'فاتورة دفعة مسبقة',
     invoice: 'فاتورة',
     paymentTerms: 'شروط الأداء',
     order: 'الطلبية',
     orderTtc: 'مبلغ الطلبية (TTC)',
-    rate: 'نسبة التسبيق',
+    rate: 'نسبة الدفعة المسبقة',
     of: 'بتاريخ',
-    block: (number: string, date: string | null) => (date ? `تسبيق ${number} بتاريخ ${date}` : `تسبيق ${number}`),
+    block: (number: string, date: string | null) => (date ? `دفعة مسبقة ${number} بتاريخ ${date}` : `دفعة مسبقة ${number}`),
     blockOrder: (block: string, order: string) => `${block} · الطلبية ${order}`,
   },
 } as const;

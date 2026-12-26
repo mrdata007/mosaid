@@ -94,7 +94,8 @@ function openItemFields(side: 'customer' | 'supplier'): ImportFieldDef[] {
       key: 'docType',
       labelFr: 'Type de pièce',
       labelAr: 'نوع الوثيقة',
-      aliases: ['move_type', 'Type', 'Type de facture', 'Type de document', 'Type de mouvement', 'Invoice type'],
+      // 'نوع المستند' was the Arabic heading before: a file downloaded then keeps it
+      aliases: ['move_type', 'Type', 'Type de facture', 'Type de document', 'Type de mouvement', 'Invoice type', 'نوع المستند'],
       kind: 'text',
       example: customer ? 'Facture client' : 'Facture fournisseur',
       help: customer ? 'Facture client. Un avoir (out_refund) est refusé.' : 'Facture fournisseur. Un avoir (in_refund) est refusé.',

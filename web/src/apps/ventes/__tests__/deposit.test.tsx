@@ -26,7 +26,7 @@ import { CreateInvoicesDialog } from '../factures.dialog';
 import { DeductionLines, depositLeftOver, grossOf, OrderDeposits } from '../factures.deposit';
 import { typedLinesOf } from '../factures.draft';
 import { demoInvoice, invoicingServer } from '../factures.fixtures';
-import { invoiceTotals } from '../factures.form';
+import { FACTURE_FORM, invoiceTotals } from '../factures.form';
 import {
   depositAvailability,
   depositBasisOf,
@@ -356,6 +356,10 @@ describe('Créer une facture: the Acompte choices', () => {
     }
     expect(Object.keys(d.refusal).sort()).toEqual(Object.keys(fr.invoiceDialog.deposit.refusal).sort());
     expect(ar.factureForm.depositSubtitle).toBe('فاتورة تسبيق');
+    // the on-screen preview is titled with the words the PDF prints
+    const docKey = FACTURE_FORM.preview!.docKey as (r: Invoice) => string;
+    expect(docKey({ kind: 'invoice', isDeposit: true } as Invoice)).toBe('ventes:factureForm.depositPrintTitle');
+    expect(ar.factureForm.depositPrintTitle).toBe('فاتورة دفعة مسبقة');
     expect(ar.factureForm.totals.net).toBe('الصافي للأداء');
   });
 

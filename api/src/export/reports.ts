@@ -27,7 +27,7 @@ export interface Report {
   /** Plain-language notes shown in the PDF and appended as lines in xlsx (e.g. D4 opening-balance payments). */
   notes?: string[];
 }
-export const disclaimer = { fr: 'Document de travail, pas une déclaration', ar: 'وثيقة عمل، وليست تصريحاً ضريبياً' };
+export const disclaimer = { fr: 'Document de travail, pas une déclaration', ar: 'وثيقة عمل، وليست إقراراً ضريبياً' };
 export const pick = (lang: Lang, pair: readonly [string, string]) => pair[lang === 'fr' ? 0 : 1];
 
 const aging = [
@@ -124,7 +124,7 @@ const rasWords = {
   ras_reversed: ['Retenue à la source annulée', 'إلغاء الحجز في المنبع'],
 } as const;
 const certificate = ['certificat', 'الشهادة'] as const;
-const depositWords = ["Facture d'acompte", 'فاتورة تسبيق'] as const;
+const depositWords = ["Facture d'acompte", 'فاتورة دفعة مسبقة'] as const;
 const certificatePending = ['certificat à recevoir', 'الشهادة في انتظار التوصل بها'] as const;
 /**
  * One Relevé client line as an export row. A RAS line (0900, #95) is labelled with its certificate reference,

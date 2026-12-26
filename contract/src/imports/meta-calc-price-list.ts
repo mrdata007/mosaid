@@ -76,7 +76,7 @@ const CALC_PRICE_LIST_FIELDS: readonly ImportFieldDef[] = Object.freeze([
     key: 'priceDate',
     labelFr: 'Date du prix',
     labelAr: 'تاريخ الثمن',
-    aliases: ['Date', 'Date prix', 'Date tarif', 'Date de mise à jour', 'Mise à jour', 'Valable du', 'Price date'],
+    aliases: ['Date', 'Date prix', 'Date tarif', 'Date de mise à jour', 'Mise à jour', 'Valable du', 'Price date', 'تاريخ السعر'],
     kind: 'date',
     example: '2026-12-05',
     help: 'Facultatif. JJ/MM/AAAA ou AAAA-MM-JJ.',

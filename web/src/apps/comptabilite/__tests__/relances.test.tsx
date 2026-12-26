@@ -394,10 +394,10 @@ describe('W5-3c Relances screen (Comptabilité & Ventes)', () => {
       expect(el.textContent).not.toMatch(/[٠-٩]/);
     }
 
-    // WhatsApp link also localizes opening fallback to رصيد افتتاحي in Arabic
+    // the WhatsApp text is sent: it keeps the words customers already receive
     const waHref = within(card).getByRole('link', { name: 'واتساب' }).getAttribute('href')!;
     const waDecoded = decodeURIComponent(waHref.split('?text=')[1]!);
-    expect(waDecoded).toContain('رصيد افتتاحي');
+    expect(waDecoded).toContain('رصيد سابق');
     expect(waDecoded).not.toContain('Solde antérieur');
   });
 

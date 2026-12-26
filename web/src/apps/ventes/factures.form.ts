@@ -771,7 +771,8 @@ export const FACTURE_FORM: FormDef<Invoice, InvoiceDraft, InvoiceLine> = {
   preview: {
     pdf: 'invoice',
     unavailable: (r) => r.kind === 'opening' ? k('openingNoPdf') : null,
-    docKey: (r) => k(r.kind === 'credit_note' ? 'creditSubtitle' : r.isDeposit ? 'depositSubtitle' : 'subtitle'),
+    // the preview titles the document with the words its PDF prints (i18n/GLOSSARY.md), not the screen's
+    docKey: (r) => k(r.kind === 'credit_note' ? 'creditSubtitle' : r.isDeposit ? 'depositPrintTitle' : 'subtitle'),
     number: (r) => r.status === 'draft' ? null : r.displayNumber,
     mark: (r) => r.status === 'draft' ? 'draft' : r.status === 'cancelled' ? 'cancelled' : null,
     customer: (r) => r.customerName,

@@ -38,7 +38,7 @@ const ITEM_FIELDS: readonly ImportFieldDef[] = [
     key: 'salePrice',
     labelFr: 'Prix de vente',
     labelAr: 'ثمن البيع',
-    aliases: ['Prix', 'Prix unitaire', 'PV', 'Prix de vente unitaire', 'Sale price', 'Sales Price', 'list_price', 'السعر', 'سعر البيع'],
+    aliases: ['Prix', 'Prix unitaire', 'PV', 'Prix de vente unitaire', 'Sale price', 'Sales Price', 'list_price', 'السعر', 'سعر البيع', 'الثمن'],
     kind: 'money',
     example: '78,50',
     help: "En dirhams, HT ou TTC selon le réglage de la société (indiqué à l'écran). Un prix sans TVA utilise le taux choisi pour le fichier.",

@@ -1234,6 +1234,7 @@
     "corrects": "Facture corrigée",
     "correctsOf": "{{number}} du {{date}}",
     "depositSubtitle": "Facture d'acompte",
+    "depositPrintTitle": "Facture d'acompte",
     "depositOf": "Commande client",
     "depositOfPercent": "{{number}} du {{date}} (acompte de {{rate}} %)",
     "depositOfOrder": "{{number}} du {{date}}",

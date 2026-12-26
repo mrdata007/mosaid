@@ -31,6 +31,9 @@ const EXCEPT: [RegExp, string[]][] = [
     'paie:reprise.field.amoEmployeeCentimes', 'paie:reprise.field.cimrEmployeeCentimes',
     'paie:reprise.field.insuranceEmployeeCentimes',
   ]],
+  // Sent to the customer, not a screen text (GLOSSARY.md, printed and sent words).
+  [/solde antérieur|رصيد سابق/i, ['accueil:moneyReceivables.sentOpening']],
+  [/دفعة مسبقة/, ['ventes:factureForm.depositPrintTitle']],
   // Accounts of the CGNC, and a bidder's « agréments ».
   [/اعتماد/, [
     'compta:books.lines.bilan_actif.32', 'marches:fields.agrements', 'marches:lots.agrements',

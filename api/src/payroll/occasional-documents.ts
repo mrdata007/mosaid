@@ -38,7 +38,7 @@ const T = {
     // Article numbers only: Latin letters inside an Arabic line reorder badly ("58-II-C"); the French voucher has them.
     'اقتطاع من المنبع برسم الضريبة على الدخل من المبلغ الإجمالي دون أي خصم (المدونة العامة للضرائب، المادتان 58 و73)، يدفعه المؤدي إلى الخزينة. ولا يعفي المستفيد من الإقرار السنوي (المادة 82).',
   ],
-  payer: ['Pour l’entreprise', 'عن الشركة'],
+  payer: ['Pour l’entreprise', 'عن المقاولة'],
   received: ['Le bénéficiaire (lu et reçu)', 'المستفيد (قرأ وتسلم)'],
   reason: ['Motif de l’annulation', 'سبب الإلغاء'],
   yearTitle: ['Paiements occasionnels — état annuel par bénéficiaire', 'الأداءات العرضية — بيان سنوي حسب المستفيد'],
@@ -47,7 +47,7 @@ const T = {
   total: ['Total', 'المجموع'],
   yearNote: [
     'Paiements confirmés de l’année, par date de paiement. Document de travail pour la déclaration annuelle, pas une déclaration.',
-    'الأداءات المؤكدة خلال السنة حسب تاريخ الأداء. وثيقة عمل للإقرار السنوي، وليست تصريحاً.',
+    'الأداءات المؤكدة خلال السنة حسب تاريخ الأداء. وثيقة عمل للإقرار السنوي، وليست إقراراً.',
   ],
   page: ['Page', 'صفحة'],
 } as const;

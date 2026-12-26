@@ -1270,6 +1270,7 @@
     "corrects": "الفاتورة المصححة",
     "correctsOf": "‏⁦{{number}}⁩ بتاريخ ⁦{{date}}⁩",
     "depositSubtitle": "فاتورة تسبيق",
+    "depositPrintTitle": "فاتورة دفعة مسبقة",
     "depositOf": "طلبية الزبون",
     "depositOfPercent": "‏⁦{{number}}⁩ بتاريخ ⁦{{date}}⁩ (تسبيق بنسبة ⁦{{rate}} %⁩)",
     "depositOfOrder": "‏⁦{{number}}⁩ بتاريخ ⁦{{date}}⁩",

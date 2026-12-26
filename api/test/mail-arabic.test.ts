@@ -91,7 +91,7 @@ describe('automatic e-mail templates FR <-> AR parity', () => {
       for (const token of ['BTP Atlas SARL', 'Entreprise Benali', 'FAC-2026-0011', '1 234,50', '01/10/2026', '46', '1 734,50', unsubUrl]) {
         expect(ar.text).toContain(token);
       }
-      expect(ar.text).toContain('رصيد افتتاحي');
+      expect(ar.text).toContain('رصيد سابق');
       expect(ar.text).toContain('درهم');
     }
     expect(new Set(arSubjects).size).toBe(3);

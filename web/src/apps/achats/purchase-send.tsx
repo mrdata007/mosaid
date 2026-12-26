@@ -27,12 +27,12 @@ function purchaseMessage(kind: 'rfq' | 'purchase_order', lang: Lang, p: {
   const number = p.displayNumber ?? '';
   if (lang === 'ar') {
     const body = rfq
-      ? 'يرجى تزويدنا بالأثمان وآجال التسليم للمواد الواردة في الملف المرفق.'
-      : `نرفق لكم سند الطلب ${number}. يرجى تأكيد الاستلام.`;
+      ? 'يرجى تزويدنا بالأسعار وآجال التسليم للمواد الواردة في الملف المرفق.'
+      : `نرفق لكم أمر الشراء ${number}. يرجى تأكيد الاستلام.`;
     return [`مرحباً ${p.supplierName}،`, '', body, '', p.companyName].join('\n');
   }
   const body = rfq
-    ? 'Merci de nous communiquer vos prix et vos délais de livraison pour les produits du document joint.'
+    ? 'Merci de nous communiquer vos prix et vos délais de livraison pour les articles du document joint.'
     : `Vous trouverez en pièce jointe notre bon de commande ${number}. Merci de nous confirmer sa réception.`;
   return [`Bonjour ${p.supplierName},`, '', body, '', p.companyName].join('\n');
 }

@@ -46,6 +46,7 @@
     "hide": "Masquer le détail",
     "invoice": "Facture",
     "opening": "Solde d'ouverture",
+    "sentOpening": "Solde antérieur",
     "undated": "Échéance non renseignée",
     "late": "Jours de retard",
     "last": "Dernier suivi",

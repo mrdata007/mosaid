@@ -38,7 +38,8 @@ const PRICE_RULE_FIELDS: readonly ImportFieldDef[] = Object.freeze([
     key: 'fixedPrice',
     labelFr: 'Prix fixe',
     labelAr: 'الثمن الثابت',
-    aliases: ['Prix', 'Prix unitaire', 'Prix de vente', 'Fixed price', 'Price', 'Tarif'],
+    // 'السعر الثابت' was the Arabic heading before: a file downloaded then keeps it
+    aliases: ['Prix', 'Prix unitaire', 'Prix de vente', 'Fixed price', 'Price', 'Tarif', 'السعر الثابت'],
     kind: 'money',
     example: '45,50',
     help: 'En dirhams, dans le mode de prix de la liste (HT ou TTC). Prix fixe OU remise, pas les deux.',

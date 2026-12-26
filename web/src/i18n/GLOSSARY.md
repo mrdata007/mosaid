@@ -6,6 +6,8 @@ Every screen text in `web/src/i18n` (and every label the API or contract sends t
 Legal wording keeps its legal form: printed legal documents, payroll law, the tax code and the accounting plan (CGNC).
 Those cases are listed at the end and, key by key, in the test.
 
+Printed and sent texts (PDF, payroll documents, e-mail, WhatsApp, reminders) reach customers, suppliers and the tax office: a screen wording pass does not change them, and a preview of a message shows the text that is really sent. The words that differ are listed at the end.
+
 ## Documents
 
 | Concept | French | Arabic | Not used |
@@ -109,10 +111,30 @@ A tab or filter that names a set is plural (« Brouillons », « Archivés »); 
 
 ## Kept in their legal form
 
-- "Bon de commande" / "سند الطلب" on the printed purchase or sales order (print button, PDF preview, the e-mail that sends the PDF), and `marches:procedure.bon_de_commande`, the public procurement procedure.
+- "Bon de commande" on the printed purchase or sales order (print button, PDF preview, the e-mail that sends the PDF; "سند الطلب" in the Arabic preview), and `marches:procedure.bon_de_commande`, the public procurement procedure.
 - أجير in payroll law: الأجير and المشغل shares, the payslip fields of the labour code.
 - الإقرار السنوي, the occasional-workers declaration named by the tax code (API payroll export).
 - مقاولة in legal categories (المقاولة الفردية، مقاولة خاصة) and in the ICE label « التعريف الموحد للمقاولة ».
 - Account titles of the CGNC (مستخدمين، الاعتمادات، الدفعات المقدمة، الدولة الدائنة، الشركاء).
 - "article 193", "art. 92": articles of the tax code, not products.
 - الاعتمادات for a bidder's agréments.
+
+## Printed and sent words that differ from the screen words (to decide later)
+
+| Where it is printed or sent | Printed / sent | Screen |
+|---|---|---|
+| Price request: PDF and e-mail subject | طلب عرض سعر | طلب أثمان |
+| Purchase order in Arabic: PDF, e-mail subject and message | أمر شراء، أمر الشراء | سند الطلب، طلبية |
+| Price request message to the supplier | الأسعار; « les articles du document joint » | الأثمان; produits |
+| Quote e-mail subject (the PDF already says عرض أثمان) | عرض سعر | عرض أثمان |
+| Deposit invoice in Arabic: title, rate, deduction blocks | فاتورة دفعة مسبقة، نسبة الدفعة المسبقة، دفعة مسبقة، الدفعات المسبقة المخصومة / المسترجعة | فاتورة تسبيق، تسبيق (the Aperçu title of a deposit invoice shows the printed words) |
+| Customer statement export | فاتورة دفعة مسبقة | فاتورة تسبيق |
+| Salary advance receipt | إيصال تسبيق على الأجر | وصل |
+| Calculation sheet banner | لا تُسلَّم للعميل | زبون |
+| Opening balance line in reminders (e-mail, share, WhatsApp) | رصيد سابق; in French « Solde antérieur » | رصيد افتتاحي; « Solde d'ouverture » |
+| Notices e-mail | مقاولتكم | شركة |
+| Portal invitation e-mail | المستندات | الوثائق |
+| WhatsApp answers about a received file | المستند | الوثيقة |
+| Occasional-worker voucher and yearly statement | عن المقاولة؛ وليست إقراراً | الشركة؛ تصريح |
+| Report PDF footer | وليست إقراراً ضريبياً | تصريح |
+| Accountant's Excel pack | الشريك، المقاولة | الطرف، الشركة |
