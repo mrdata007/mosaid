@@ -1,4 +1,4 @@
--- Mosaid outreach database (PostgreSQL 14+ or Supabase). Safe to run more than once.
+-- Mosaid outreach database (any PostgreSQL 14+, for example Neon). Safe to run more than once.
 -- Use a separate database from the Mosaid product: this one holds prospects, not customers.
 
 begin;
@@ -250,7 +250,7 @@ begin
   return v_status;
 end $$;
 
--- Supabase opens the public schema to its web API. These tables hold personal data, so close them:
+-- Some hosts (Supabase) open the public schema to a web API. These tables hold personal data, so close them:
 -- no policy = no access with the public keys. The database owner used by the scripts still has access.
 alter table companies          enable row level security;
 alter table contacts           enable row level security;

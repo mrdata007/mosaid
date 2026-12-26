@@ -66,6 +66,20 @@ def test_from_google_maps_to_drafts(batch, conn, run):
     assert len(batch.calls) == before
 
 
+def test_survives_a_database_that_drops_idle_connections(conn, fake, run, monkeypatch):
+    def slow(step):
+        def wrapped(*args):
+            conn.execute("select pg_terminate_backend(pid) from pg_stat_activity "
+                         "where datname = current_database() and pid <> pg_backend_pid()")
+            return step(*args)
+        return wrapped
+    monkeypatch.setattr(apify_gmaps, "wait_for_run", slow(apify_gmaps.wait_for_run))
+    monkeypatch.setattr(enrich_and_draft, "read_site", slow(enrich_and_draft.read_site))
+    fake.places = PLACES[:1]
+    assert "1 new" in run(apify_gmaps.main, "--segment", "btp", "--city", "Casablanca")
+    assert "1 drafted" in run(enrich_and_draft.main)
+
+
 def test_draft_that_stays_bad_is_held_back(conn, fake, run):
     fake.places, fake.llm_always_bad = PLACES[:1], True
     run(apify_gmaps.main, "--segment", "btp", "--city", "Casablanca")

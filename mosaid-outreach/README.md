@@ -50,7 +50,7 @@ mosaid-outreach/
 
 ## 1. Install
 
-You need Python 3.11 or newer and a Postgres 15+ database. On Supabase, create a **new project** for outreach only.
+You need Python 3.11 or newer and a Postgres 15+ database made for outreach only. [Neon](https://neon.com) has a free plan that is enough to start.
 Do not use the Mosaid product database.
 
 Everything below runs from this folder:

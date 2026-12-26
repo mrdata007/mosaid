@@ -43,12 +43,13 @@ def draft_one(lead: dict) -> dict:
             "pipeline_status": "needs_review" if broken else "drafted"}
 
 
-def process_batch(conn, companies: list[dict], workers: int) -> dict[str, int]:
+def process_batch(companies: list[dict], workers: int) -> dict[str, int]:
     ids = [c["id"] for c in companies]
     known: dict[int, list[dict]] = {}
-    for row in conn.execute("select * from contacts where company_id = any(%s) and not opted_out", (ids,)):
-        known.setdefault(row["company_id"], []).append(row)
-    conn.commit()  # do not keep the database busy during the slow web calls
+    # Nothing stays connected during the slow web calls: a free cloud database drops idle connections.
+    with db.connect() as conn:
+        for row in conn.execute("select * from contacts where company_id = any(%s) and not opted_out", (ids,)):
+            known.setdefault(row["company_id"], []).append(row)
 
     leads = [{"company": c, "known": known.get(c["id"], []), "found": []} for c in companies]
     with ThreadPoolExecutor(workers * 2) as pool:
@@ -73,9 +74,9 @@ def process_batch(conn, companies: list[dict], workers: int) -> dict[str, int]:
     counts: dict[str, int] = {}
     with ThreadPoolExecutor(workers) as pool:
         for result in pool.map(draft_one, leads):
-            status = conn.execute("select save_lead_result(%s::jsonb) as s",
-                                  (json.dumps(result, default=str),)).fetchone()["s"]
-            conn.commit()
+            with db.connect() as conn:
+                status = conn.execute("select save_lead_result(%s::jsonb) as s",
+                                      (json.dumps(result, default=str),)).fetchone()["s"]
             counts[status] = counts.get(status, 0) + 1
             if status == "failed":
                 log.warning("Company %s failed: %s", result["company_id"], result["error"])
@@ -95,30 +96,28 @@ def main() -> None:
 
     totals: dict[str, int] = {}
     left = args.limit
-    with db.connect() as conn:
-        while left > 0:
+    while left > 0:
+        with db.connect() as conn:
             companies = conn.execute("select * from claim_companies(%s, %s, %s, %s)", (
                 min(left, 25), clean_city(args.city)[1], args.segment, args.source)).fetchall()
-            conn.commit()
-            if not companies:
-                break
-            left -= len(companies)
-            try:
-                counts = process_batch(conn, companies, args.workers)
-            except BaseException:
-                # Give back the leads that were not finished, so the next run takes them.
-                conn.rollback()
+        if not companies:
+            break
+        left -= len(companies)
+        try:
+            counts = process_batch(companies, args.workers)
+        except BaseException:
+            # Give back the leads that were not finished, so the next run takes them.
+            with db.connect() as conn:
                 conn.execute("""update companies set pipeline_status = 'new', claimed_at = null,
                                 attempts = greatest(attempts - 1, 0)
                                 where id = any(%s) and pipeline_status = 'processing'""",
                              ([c["id"] for c in companies],))
-                conn.commit()
-                raise
-            for status, count in counts.items():
-                totals[status] = totals.get(status, 0) + count
-            log.info("Progress: %s", totals)
-            if counts.get("failed", 0) == len(companies) and len(companies) > 3:
-                raise ConfigError("Every lead of this batch failed. Read the errors above before going on.")
+            raise
+        for status, count in counts.items():
+            totals[status] = totals.get(status, 0) + count
+        log.info("Progress: %s", totals)
+        if counts.get("failed", 0) == len(companies) and len(companies) > 3:
+            raise ConfigError("Every lead of this batch failed. Read the errors above before going on.")
     print("Done:", ", ".join(f"{v} {k}" for k, v in sorted(totals.items())) or "no new company to process")
 
 

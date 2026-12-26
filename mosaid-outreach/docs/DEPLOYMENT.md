@@ -161,7 +161,7 @@ The workflow does the same job as `pipeline.enrich_and_draft`, on the same table
 
 | Credential | Type | Content |
 |---|---|---|
-| Outreach database | Postgres | the outreach database, with SSL on for Supabase |
+| Outreach database | Postgres | the outreach database, with SSL on for a cloud database such as Neon |
 | Claude (Anthropic) | Anthropic | your API key |
 | FullEnrich | Header Auth | name `Authorization`, value `Bearer YOUR_KEY` |
 | MillionVerifier | Query Auth | name `api`, value your key |
