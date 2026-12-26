@@ -20,6 +20,9 @@ export function pgPool(connectionString: string, max: number): DbPool {
   const pool = new pg.Pool({ connectionString, max });
   // An idle client that errors (server restart) must not crash the process.
   pool.on('error', () => {});
+  // Nor a client in use: the pool stops listening to a client it hands out, so a connection lost between two queries of
+  // a request would end the process for every company. The request's next query fails instead, and the client is closed.
+  pool.on('connect', (client) => client.on('error', () => {}));
   return {
     async connect() {
       const client = await pool.connect();

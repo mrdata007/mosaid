@@ -95,6 +95,9 @@ async function sequence(page, lang) {
     assert.doesNotMatch(await demo.textContent(), /DH|[٠-٩۰-۹]/);
     assert.equal((await demo.locator('.mf-totals').textContent()).match(/درهم/g)?.length, 4);
   }
+  // The demo pauses while it is off screen.
+  const leave = () => page.evaluate(() => scrollTo({ top: document.body.scrollHeight, behavior: 'instant' }));
+  await leave();
   await page.waitForFunction(() => document.querySelector('.mf-progress').getAnimations()[0]?.playState === 'paused');
   await demo.scrollIntoViewIfNeeded();
   await page.waitForFunction(() => document.querySelector('.mf-progress').getAnimations()[0]?.playState === 'running');
@@ -102,7 +105,7 @@ async function sequence(page, lang) {
   assert.equal(await state(), 'paused');
   await control.click();
   assert.equal(await state(), 'running');
-  await page.evaluate(() => scrollTo({ top: 0, behavior: 'instant' }));
+  await leave();
   await page.waitForFunction(() => document.querySelector('.mf-progress').getAnimations()[0]?.playState === 'paused');
   await demo.scrollIntoViewIfNeeded();
   const height = () => demo.evaluate(el => el.offsetHeight);
@@ -142,23 +145,19 @@ async function sequence(page, lang) {
 
 try {
   for (const lang of ['fr', 'ar']) {
-    const home = lang === 'fr' ? 'index.html' : 'ar.html';
     const detail = lang === 'fr' ? 'mosaid-finance.html' : 'ar-mosaid-finance.html';
-    for (const file of [home, detail]) {
-      const page = await open(file, 390);
-      await checkLayout(page, lang);
-      if (file === home) assert.equal(await page.locator('.mf-more').getAttribute('href'), detail);
-      await page.close();
-      const plain = await open(file, 390, false);
-      await waitFor(plain, 'curve');
-      for (const id of ids) {
-        await plain.locator('#mt-' + id).click();
-        await waitFor(plain, id);
-      }
-      await plain.close();
+    const page = await open(detail, 390);
+    await checkLayout(page, lang);
+    await page.close();
+    const plain = await open(detail, 390, false);
+    await waitFor(plain, 'curve');
+    for (const id of ids) {
+      await plain.locator('#mt-' + id).click();
+      await waitFor(plain, id);
     }
-    await sequence(await open(home, 1440, true, 'no-preference'), lang);
-    console.log(lang, 'home and detail, widths, no JS, motion, pause, keyboard and links passed');
+    await plain.close();
+    await sequence(await open(detail, 1440, true, 'no-preference'), lang);
+    console.log(lang, 'detail page, widths, no JS, motion, pause, keyboard and links passed');
   }
   assert.deepEqual(errors, []);
 } finally {
