@@ -73,7 +73,7 @@ export const LIVRAISONS_LIST = defineList({
     { id: 'date', labelKey: p('columns.scheduled'), widget: 'date', value: (r) => r.deliveryDate, sort: 'date', width: 137 },
     { id: 'origin', labelKey: p('columns.origin'), widget: 'text', value: (r) => (r.salesOrderId ? orderText(r) : null), links: noteOriginLinks, width: 187 },
     { id: 'invoice', labelKey: k('columns.invoice'), widget: 'text', value: (r) => r.invoices.map(noteInvoiceText).join(', ') || null, links: noteInvoiceLinks, width: 140, optional: 'show' },
-    { id: 'status', labelKey: p('columns.status'), widget: 'badge', value: (r) => r.status, badge: (r) => PICKING_STATE[r.status] ?? null, sort: 'status', width: 85 },
+    { id: 'status', labelKey: p('columns.status'), widget: 'badge', value: (r) => r.status, badge: (r) => PICKING_STATE[r.status] ?? null, sort: 'status', width: 100 },
   ],
   search: {
     filters: [

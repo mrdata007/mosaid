@@ -63,7 +63,7 @@ for (const lang of ['fr', 'ar'] as const) {
   it.each([
     ['document_unavailable', 'montants de ce document', 'مبالغ هذه الوثيقة', '/a/inbox/boite'],
     ['manual_only', 'Vérifiez le document', 'راجع الوثيقة', '/a/inbox/boite'],
-    ['supplier_not_found', 'fournisseur actif', 'مورد نشط', '/a/achats/fournisseurs'],
+    ['supplier_not_found', 'fournisseur actif', 'مورّد نشط', '/a/achats/fournisseurs'],
   ] as const)('guides a blocked %s request to its own screen in ' + lang, async (code, fr, ar, path) => {
     await setLanguage(lang, document, '');
     const item = crypto.randomUUID();

@@ -103,7 +103,8 @@ export function locationSaveInput(d: LocationDraft, rec: Location | null) {
   const name = d.name.trim();
   if (!rec) return { kind: d.kind, name, isDefault: d.isDefault, active: d.active };
   const out: { id: string; name?: string; kind?: LocationDraft['kind']; isDefault?: boolean; active?: boolean } = { id: rec.id };
-  if (name !== rec.name) out.name = name;
+  // the form shows a standard name translated (titleField): handed back as shown, it is not a rename
+  if (name !== rec.name && name !== locationLabel(rec.name, rec.isDefault)) out.name = name;
   if (d.kind !== rec.kind) out.kind = d.kind;
   if (d.isDefault !== rec.isDefault) out.isDefault = d.isDefault;
   if (d.active !== rec.active) out.active = d.active;
@@ -125,7 +126,7 @@ export const LOCATION_FORM: FormDef<Location, LocationDraft> = {
   useRecord: useLocation,
   recordId: (l) => l.id,
   titleLabelKey: c('nameLabel'),
-  titleField: { id: 'name', labelKey: c('columns.name'), widget: 'char', required: true, get: (d, l) => (l?.kind === 'site' ? locationLabel(d.name) : d.name), set: (d, v) => ({ ...d, name: String(v) }) } satisfies LF,
+  titleField: { id: 'name', labelKey: c('columns.name'), widget: 'char', required: true, get: (d, l) => (d.name === l?.name ? locationLabel(l.name, l.isDefault) : d.name), set: (d, v) => ({ ...d, name: String(v) }) } satisfies LF,
   title: (l) => (l ? locationLabel(l.name, l.isDefault) : null),
   toDraft: locationDraft,
   validate: (d) => {

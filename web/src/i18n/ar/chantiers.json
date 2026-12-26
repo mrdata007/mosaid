@@ -165,7 +165,7 @@
     "assign": "عيّن حصّة",
     "assignTo": "عيّن حصّة لـ",
     "sources": {
-      "timesheet_line": "ورقة الوقت المصادق عليها",
+      "timesheet_line": "سجل ساعات العمل المصادق عليه",
       "stock_movement": "حركة المخزون",
       "supplier_invoice_line": "وثيقة المورّد",
       "expense": "مصروف"

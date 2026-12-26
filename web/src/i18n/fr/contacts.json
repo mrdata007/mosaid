@@ -51,7 +51,11 @@
     "bicHint": "8 ou 11 caractères. Laissez vide si le code est inconnu.",
     "saveDone": "Classement enregistré",
     "addCountry": "Ajouter un pays",
-    "countryFirst": "Ajoutez un pays pour continuer.",
+    "countryFirst": {
+      "bank": "Les banques de vos contacts apparaîtront ici. Ajoutez d’abord un pays.",
+      "region": "Les États et régions de vos contacts apparaîtront ici. Ajoutez d’abord un pays.",
+      "country_group": "Vos groupes de pays apparaîtront ici. Ajoutez d’abord un pays."
+    },
     "derived": "Groupes du pays",
     "active": "Actif",
     "fields": "Complétez les champs et vérifiez les codes.",

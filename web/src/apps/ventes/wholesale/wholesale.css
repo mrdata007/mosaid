@@ -11,6 +11,17 @@
   color: var(--o-color-warning-text);
 }
 
+/* on a total the orange only says how it was rounded: a dotted line, the figure in its own colour (orange means a state) */
+.o-lines td[data-col='ht'][data-mark='warning'] {
+  box-shadow: none;
+}
+
+.o-lines td[data-col='ht'][data-mark='warning'] > span {
+  color: inherit;
+  text-decoration: underline dotted;
+  text-underline-offset: 3px;
+}
+
 .o-lines__said {
   display: block;
   color: var(--o-color-text-danger);

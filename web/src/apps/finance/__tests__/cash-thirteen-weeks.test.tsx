@@ -175,6 +175,6 @@ it('accepts Arabic digits while rendering the simulation with Western digits in 
   await user.tab();
   expect(amount).toHaveValue('12,34');
   expect(panel.getAllByText(/^بعد المحاكاة/)[0]).toHaveTextContent('-12,35 DH');
-  expect(panel.getByText(/^مجموع الدفعات/)).toHaveTextContent('12,34 DH');
+  expect(panel.getByText(/^مجموع الأداءات/)).toHaveTextContent('12,34 DH');
   expect(document.documentElement.dir).toBe('rtl');
 });

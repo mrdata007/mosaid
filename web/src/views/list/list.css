@@ -654,7 +654,6 @@
 .o-list__cell[data-wrap] .o-badge {
   white-space: normal;
   text-align: start;
-  overflow-wrap: normal;
 }
 
 .o-list__row {
@@ -856,6 +855,9 @@ html[data-customer] .o-list:not([data-phone-cards]) thead th[data-num] .o-list__
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  /* a status word is never cut inside, whatever the cell or card around it allows */
+  overflow-wrap: normal;
+  word-break: normal;
   vertical-align: middle;
   background: var(--o-color-badge-neutral);
   color: var(--o-color-badge-neutral-text);

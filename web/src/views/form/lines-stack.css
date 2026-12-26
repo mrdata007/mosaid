@@ -45,6 +45,8 @@
       }
 
       tr > [data-col="description"] { grid-row: 2; }
+      /* a line without a product (a service typed by hand) stands on one row: its text is level with its amounts */
+      tbody tr:has(> [data-col="product"] > span:only-child:empty) > [data-col="description"] { grid-row: 1; }
       /* a long column name ("Prix avant remise") wraps, never cut */
       tr > th { white-space: normal; }
       tr > :first-child { display: none; }
@@ -103,6 +105,8 @@
       }
 
       tr > [data-col="description"] { grid-row: 2; }
+      /* a line without a product (a service typed by hand) stands on one row: its text is level with its amounts */
+      tbody tr:has(> [data-col="product"] > span:only-child:empty) > [data-col="description"] { grid-row: 1; }
       tr > th { white-space: normal; }
       tr > :first-child { display: none; }
       tr > :last-child { inline-size: var(--o-lines-trash-w); }

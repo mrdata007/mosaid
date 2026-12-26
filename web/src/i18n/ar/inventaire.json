@@ -9,7 +9,7 @@
   "countProgress_other": "تم عدّ {{n}} من {{count}}",
   "pendingCount": "بانتظار العدّ",
   "resumeCount": "متابعة الجرد",
-  "needSupplier": "حدّد المورد",
+  "needSupplier": "حدّد المورّد",
   "app": "المخزون",
   "menu": {
     "apercu": "نظرة عامة",
@@ -50,7 +50,7 @@
     "categories-udm": "وحدات القياس",
     "h-livraison": "التسليم",
     "modes-expedition": "طرق الشحن",
-    "retours-fournisseurs": "مرتجعات الموردين",
+    "retours-fournisseurs": "مرتجعات المورّدين",
     "lots": "الدفعات"
   },
   "overview": {
@@ -113,10 +113,10 @@
     "openStock": "عرض مستويات المخزون",
     "commander": "طلب الشراء",
     "commanderCount_zero": "{{count}} منتج تحت الحد الأدنى",
-    "commanderCount_one": "{{count}} منتج تحت الحد الأدنى",
-    "commanderCount_two": "{{count}} منتجان تحت الحد الأدنى",
+    "commanderCount_one": "منتج واحد تحت الحد الأدنى",
+    "commanderCount_two": "منتجان تحت الحد الأدنى",
     "commanderCount_few": "{{count}} منتجات تحت الحد الأدنى",
-    "commanderCount_many": "{{count}} منتجًا تحت الحد الأدنى",
+    "commanderCount_many": "{{count}} منتجاً تحت الحد الأدنى",
     "commanderCount_other": "{{count}} منتج تحت الحد الأدنى",
     "title": "طلب مرة واحدة",
     "intro": "اختر المورّد والكميات: يُفتح طلب عرض أثمان مملوء مسبقاً. أدخل الأثمان ثم احفظه.",
@@ -163,7 +163,7 @@
     "copyDelivery": "يُنشئ وصل تسليم مستقلاً، غير مرتبط بأي طلبية، بالزبون والمستودع والمنتجات والكميات نفسها.",
     "draft": "إنشاء المسودة",
     "copied": "أُنشئت المسودة دون تغيير المخزون.",
-    "duplicateFailed": "تحقّق من المنتجات والكميات قبل نسخ هذا المستند.",
+    "duplicateFailed": "تحقّق من المنتجات والكميات قبل نسخ هذه الوثيقة.",
     "unknown": "انقطع الاتصال. تحقّق من النتيجة أو أعد المحاولة دون تغيير الطلب.",
     "product": "المنتج",
     "store": "المستودع المصدر",
@@ -174,7 +174,7 @@
     "reason": "سبب الاستبعاد",
     "review": "مراجعة الحركة",
     "confirmScrap": "تأكيد الاستبعاد",
-    "scrapExplanation": "ستُسحب الكمية المحددة من المخزون الصالح للاستعمال وتُنقل إلى المستبعدات. سيبقى المستند الأصلي دون تغيير.",
+    "scrapExplanation": "ستُسحب الكمية المحددة من المخزون الصالح للاستعمال وتُنقل إلى المستبعدات. ستبقى الوثيقة الأصلية دون تغيير.",
     "scrapped": "نُقلت الكمية إلى المستبعدات.",
     "noStock": "لا توجد كمية متاحة من هذا المنتج في هذا المستودع.",
     "invalid": "اختر الدفعة عند الحاجة، وأدخل كمية متاحة وحدّد السبب.",
@@ -267,7 +267,7 @@
     },
     "fields": {
       "supplier": "استلام من",
-      "location": "مستودع الوجهة"
+      "location": "موقع الوجهة"
     },
     "cancel": {
       "bodyDraft": "لم يُدخِل هذا الاستلام أي منتج إلى المخزون بعد: سيتم إلغاؤه ببساطة.",
@@ -418,11 +418,11 @@
       "batch": "الدفعة"
     },
     "search": {
-      "location": "المستودع"
+      "location": "الموقع"
     },
     "fields": {
       "from": "مستودع المصدر",
-      "to": "مستودع الوجهة",
+      "to": "موقع الوجهة",
       "batch": "الدفعة",
       "note": "ملاحظة"
     },
@@ -481,8 +481,8 @@
     "price_required": "أدخل المبلغ مع الضريبة في كل سطر غير مرتبط بطلبية مورّد، احفظ، ثم صادق.",
     "other": "رفض الخادم هذه الحركة. أعد تحميل الصفحة وتحقّق.",
     "stale": "تغيّر المخزون أثناء المصادقة: صادِق مرة أخرى.",
-    "supplier_return_link_invalid": "هذا المرتجع لا يطابق هذا الإشعار الدائن (المورد أو المنتج أو الكمية).",
-    "supplier_return_link_required": "قد تطابق عدة مرتجعات للمورد: اختر المرتجع المرتبط (المرتجعات المرتبطة) قبل التأكيد.",
+    "supplier_return_link_invalid": "هذا المرتجع لا يطابق هذا الإشعار الدائن (المورّد أو المنتج أو الكمية).",
+    "supplier_return_link_required": "قد تطابق عدة مرتجعات للمورّد: اختر المرتجع المرتبط (المرتجعات المرتبطة) قبل التأكيد.",
     "first_count_costs_unchecked": "يجب أن يتحقق مسؤول من التكاليف قبل المصادقة.",
     "first_count_costs_basis_changed": "تغيّر نظام TVA للشركة أثناء الجرد: أعد إدخال تكاليف الأسطر « تكلفة للتحقق ».",
     "first_count_value_too_large": "الكمية × التكلفة كبيرة جداً: تحقق من كمية السطر أو تكلفته.",
@@ -535,8 +535,8 @@
       "toOrder": "للطلب"
     },
     "perStore": {
-      "tab": "المخزون حسب المستودع",
-      "expand": "عرض المخزون حسب المستودع",
+      "tab": "المخزون حسب الموقع",
+      "expand": "عرض المخزون حسب الموقع",
       "tableLabel": "المخزون حسب الموقع",
       "store": "الموقع",
       "kind": "النوع",
@@ -760,9 +760,9 @@
       "value": "القيمة",
       "notCounted": "غير معدود",
       "summaryCounted_zero": "{{count}} معدود من {{total}}",
-      "summaryCounted_one": "{{count}} معدود من {{total}}",
-      "summaryCounted_two": "{{count}} معدودان من {{total}}",
-      "summaryCounted_few": "{{count}} معدود من {{total}}",
+      "summaryCounted_one": "واحد معدود من {{total}}",
+      "summaryCounted_two": "معدودان من {{total}}",
+      "summaryCounted_few": "{{count}} معدودة من {{total}}",
       "summaryCounted_many": "{{count}} معدوداً من {{total}}",
       "summaryCounted_other": "{{count}} معدود من {{total}}",
       "summaryDifferences_zero": "لا فرق",
@@ -772,9 +772,9 @@
       "summaryDifferences_many": "{{count}} فرقاً",
       "summaryDifferences_other": "{{count}} فرق",
       "summaryLeft_zero": "{{count}} غير معدود",
-      "summaryLeft_one": "{{count}} غير معدود",
-      "summaryLeft_two": "{{count}} غير معدودين",
-      "summaryLeft_few": "{{count}} غير معدود",
+      "summaryLeft_one": "واحد غير معدود",
+      "summaryLeft_two": "اثنان غير معدودين",
+      "summaryLeft_few": "{{count}} غير معدودة",
       "summaryLeft_many": "{{count}} غير معدود",
       "summaryLeft_other": "{{count}} غير معدود",
       "noneCounted": "لم يُعدّ أي سطر بعد: اكتب كمية واحدة على الأقل في «المعدود» قبل تصديق الجرد.",
@@ -899,10 +899,10 @@
     }
   },
   "supplierReturns": {
-    "title": "مرتجعات الموردين",
+    "title": "مرتجعات المورّدين",
     "columns": {
       "number": "المرجع",
-      "supplier": "المورد",
+      "supplier": "المورّد",
       "receipt": "الاستلام",
       "location": "يخرج من",
       "date": "التاريخ",
@@ -910,13 +910,13 @@
       "lines": "الأسطر"
     },
     "search": {
-      "supplier": "المورد",
+      "supplier": "المورّد",
       "number": "المرجع",
       "receipt": "الاستلام"
     },
     "fields": {
       "receipt": "الاستلام",
-      "supplier": "المورد",
+      "supplier": "المورّد",
       "location": "يخرج من",
       "note": "ملاحظة",
       "date": "التاريخ"
@@ -934,7 +934,7 @@
     "actions": {
       "validate": "مصادقة",
       "cancel": "إلغاء المرتجع",
-      "fromReceipt": "إرجاع إلى المورد"
+      "fromReceipt": "إرجاع إلى المورّد"
     },
     "cancel": {
       "title": "إلغاء هذا المرتجع؟",
@@ -1005,11 +1005,11 @@
     "countTitle": "الجرد بالمسح",
     "countAdded": "{{item}} · المعدود: {{amount}}",
     "countAddedLot": "{{item}} · الدفعة {{lot}} · المعدود: {{amount}}",
-    "countAddedNew": "المنتج {{item}} أُضيف إلى هذا المستند · المعدود: {{amount}}",
-    "countChoose": "المنتج {{item}} له عدة دفعات في هذا المستند: اضغط على السطر الصحيح في القائمة.",
+    "countAddedNew": "المنتج {{item}} أُضيف إلى هذه الوثيقة · المعدود: {{amount}}",
+    "countChoose": "المنتج {{item}} له عدة دفعات في هذه الوثيقة: اضغط على السطر الصحيح في القائمة.",
     "countLotNeeded": "المنتج {{item}} يُتبَع بالدفعات: أضفه مع دفعته («إضافة منتج أو دفعة موجودة»).",
     "countRefused": "{{item}}: {{error}}",
-    "countTooMany": "أسطر كثيرة جداً لـ {{item}} في هذا المستند: لم يُعَدّ شيء. أعد المحاولة، أو ابحث عنها في القائمة.",
+    "countTooMany": "أسطر كثيرة جداً لـ {{item}} في هذه الوثيقة: لم يُعَدّ شيء. أعد المحاولة، أو ابحث عنها في القائمة.",
     "receiptTitle": "الاستلام بالمسح",
     "transferTitle": "التحويل بالمسح",
     "linesAdded": "{{item}} · المجموع الجديد: {{amount}}",
@@ -1033,8 +1033,8 @@
     "returnsHelp": "يُنشأ المرتجع من وصل التسليم، عبر «إرجاع».",
     "countsTitle": "لا يوجد أي جرد مسجل",
     "countsHelp": "اضغط على «جديد» لبدء عملية جرد في أحد المستودعات.",
-    "supplierReturnsTitle": "لا توجد مرتجعات للموردين",
-    "supplierReturnsHelp": "يُنشأ مرتجع المورد من داخل وصل الاستلام المعني.",
+    "supplierReturnsTitle": "لا توجد مرتجعات للمورّدين",
+    "supplierReturnsHelp": "يُنشأ مرتجع المورّد من داخل وصل الاستلام المعني.",
     "lotsTitle": "لا توجد دفعات في المخزون",
     "lotsHelp": "ستظهر هنا الدفعات وتواريخ الصلاحية فور أول استلام متتبَّع بالدفعة."
   }

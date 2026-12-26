@@ -18,7 +18,7 @@ import { localPage } from '../../../views/list/types';
 import { SettingsPage } from '../../../views/settings/SettingsPage';
 import { companyServer } from '../../fixtures';
 import { VENTES, visibleMenu } from '../../registry';
-import { unitSaveInput, type Unit } from '../configuration';
+import { UNITE_FORM, unitSaveInput, type Unit } from '../configuration';
 import { unitsServer } from '../configuration.fixtures';
 import { salesServer } from '../fixtures';
 import { vatRatesText } from '../parametres';
@@ -95,6 +95,20 @@ describe('values', () => {
     expect(unitSaveInput({ code: ' kg ' }, null)).toEqual({ code: 'kg' });
     expect(unitSaveInput({ code: 'kg' }, UNITS[2]!)).toEqual({ id: UNITS[2]!.id });
     expect(unitSaveInput({ code: 'Kilogramme ' }, UNITS[2]!)).toEqual({ id: UNITS[2]!.id, code: 'Kilogramme' });
+  });
+
+  it('a standard unit shown in Arabic is never saved over the stored code', async () => {
+    const unit = UNITS[1]!;
+    const initial = currentLanguage();
+    try {
+      await setLanguage('ar');
+      const shown = String(UNITE_FORM.titleField!.get({ code: unit.code }, unit));
+      expect(shown).not.toBe(unit.code);
+      expect(unitSaveInput({ code: shown }, unit)).toEqual({ id: unit.id });
+      expect(unitSaveInput({ code: 'Pièce' }, unit)).toEqual({ id: unit.id, code: 'Pièce' });
+    } finally {
+      await setLanguage(initial);
+    }
   });
 
   it('isolates percentages within the Arabic rate list and preserves company labels', async () => {

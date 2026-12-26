@@ -61,7 +61,7 @@ afterEach(() => vi.useRealTimers());
 describe('FW2 MOS-UX-012: HT and TTC said on every money column', () => {
   it.each([
     { language: 'fr', unit: 'Prix unitaire TTC', ht: 'Total HT', ttc: 'Montant TTC' },
-    { language: 'ar', unit: 'سعر الوحدة مع الضريبة', ht: 'المجموع دون ضريبة', ttc: 'المبلغ مع الضريبة' },
+    { language: 'ar', unit: 'ثمن الوحدة مع الضريبة', ht: 'المجموع دون ضريبة', ttc: 'المبلغ مع الضريبة' },
   ] as const)('the bill lines ($language)', async ({ language, unit, ht, ttc }) => {
     try {
       if (language === 'ar') await setLanguage('ar');

@@ -9,10 +9,8 @@ import { AuthCard, AuthError } from './AuthCard';
 import { authErrorKey } from './messages';
 import { PIN_LENGTH, PinField } from './PinField';
 import { MAX_TRIES, useSession } from './session';
+import { shortName } from './short-name';
 import { sharedFaceUrl, type FaceTile } from './web-api';
-
-/** First word of the name: big and short on a tile. */
-const shortName = (name: string) => name.trim().split(/\s+/)[0] ?? name;
 
 function Face({ tile, size }: { tile: FaceTile; size: 'tile' | 'big' }) {
   const [broken, setBroken] = useState(false);

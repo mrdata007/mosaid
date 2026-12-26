@@ -38,6 +38,13 @@ function placeholders(s: string): string[] {
 const PLURAL_SUFFIX = /_(zero|one|two|few|many|other)$/;
 const pluralStem = (key: string) => (PLURAL_SUFFIX.test(key) ? key.replace(PLURAL_SUFFIX, '') : null);
 
+/** The placeholders that carry the counted number: a plural's zero, one and two forms may say it in words. */
+const NUMBER = ['{{count}}', '{{n}}', '{{qty}}'];
+function samePlaceholders(key: string, fr: string[], ar: string[]): boolean {
+  const without = (names: string[]) => (/_(zero|one|two)$/.test(key) ? fr.filter((p) => !names.includes(p)) : fr);
+  return [fr, without(['{{count}}']), without(NUMBER)].some((expected) => JSON.stringify(expected) === JSON.stringify(ar));
+}
+
 describe('Arabic catalogue parity', () => {
   const frFiles = readdirSync(FR_DIR)
     .filter((f) => f.endsWith('.json'))
@@ -86,21 +93,19 @@ describe('Arabic catalogue parity', () => {
         if (fv !== undefined) {
           const fp = placeholders(fv);
           const ap = placeholders(av);
-          const withoutCount = /_(zero|one|two)$/.test(k) ? fp.filter((p) => p !== '{{count}}') : fp;
-          if (JSON.stringify(fp) !== JSON.stringify(ap) && JSON.stringify(withoutCount) !== JSON.stringify(ap)) {
+          if (!samePlaceholders(k, fp, ap)) {
             badPlaceholders.push(`${k}: fr=${JSON.stringify(fp)} ar=${JSON.stringify(ap)}`);
           }
           continue;
         }
         // Language-specific Arabic plural variant (_zero/_two/_few/_many): placeholders must match the stem's _other
-        // (the singular _one, the dual _two and _zero may omit {{count}} because Arabic expresses 0, 1 and 2 in the
+        // (the singular _one, the dual _two and _zero may omit the number because Arabic expresses 0, 1 and 2 in the
         // words themselves: "يوم واحد", "يومين").
         const stem = pluralStem(k);
         const ref = stem ? (fr.get(`${stem}_other`) ?? fr.get(`${stem}_one`) ?? '') : '';
         const fp = placeholders(ref);
         const ap = placeholders(av);
-        const allowed = /_(zero|one|two)$/.test(k) ? fp.filter((p) => p !== '{{count}}') : fp;
-        if (JSON.stringify(ap) !== JSON.stringify(fp) && JSON.stringify(ap) !== JSON.stringify(allowed)) {
+        if (!samePlaceholders(k, fp, ap)) {
           badPlaceholders.push(`${k}: fr=${JSON.stringify(fp)} ar=${JSON.stringify(ap)}`);
         }
       }

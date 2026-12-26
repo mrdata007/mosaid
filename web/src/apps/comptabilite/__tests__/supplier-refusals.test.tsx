@@ -58,7 +58,7 @@ describe('an ICE already used', () => {
   });
 
   it('supplier: in Arabic', async () => {
-    expect(await refused('ar', '/a/achats/fournisseurs/new', suppliersCreate, 409, 'duplicate_partner')).toHaveTextContent(/^يوجد مورد آخر بنفس التعريف الموحد للمقاولة \(ICE\)/);
+    expect(await refused('ar', '/a/achats/fournisseurs/new', suppliersCreate, 409, 'duplicate_partner')).toHaveTextContent(/^يوجد مورّد آخر بنفس التعريف الموحد للمقاولة \(ICE\)/);
   });
 
   it('customer: Contacts says the same as Ventes', async () => {

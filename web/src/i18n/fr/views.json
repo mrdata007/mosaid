@@ -427,9 +427,12 @@
       "add": "Ajouter"
     },
     "systray": {
-      "late": "{{count}} en retard",
-      "today": "{{count}} aujourd'hui",
-      "future": "{{count}} à venir",
+      "late_one": "{{count}} en retard",
+      "late_other": "{{count}} en retard",
+      "today_one": "{{count}} aujourd'hui",
+      "today_other": "{{count}} aujourd'hui",
+      "future_one": "{{count}} à venir",
+      "future_other": "{{count}} à venir",
       "none": "Aucune activité à venir.",
       "requestDocument": "Demander un document"
     },

@@ -37,7 +37,7 @@ import { batchLabel, batchTransferDraft, moveDraft, newTransferLine, saveBatchTr
 import { deliveryStoreAvailability, deliveryStoreOptions } from '../stock-by-store';
 import { lotBadge } from '../lots';
 import { notOrderedRefusal, receiptProblem, receiptRefusalText } from '../receipt-lots';
-import { i18n, setLanguage } from '../../../i18n';
+import { currentLanguage, i18n, setLanguage } from '../../../i18n';
 import arInventaire from '../../../i18n/ar/inventaire.json';
 import arViews from '../../../i18n/ar/views.json';
 import frInventaire from '../../../i18n/fr/inventaire.json';
@@ -700,6 +700,21 @@ describe('configuration', () => {
     expect(locationSaveInput({ name: ' Dépôt Nord ', kind: 'warehouse', isDefault: false, active: true }, null)).toEqual({ kind: 'warehouse', name: 'Dépôt Nord', isDefault: false, active: true });
     expect(locationSaveInput(locationDraft(depot), depot)).toEqual({ id: depot.id });
     expect(locationSaveInput({ ...locationDraft(depot), isDefault: true }, depot)).toEqual({ id: depot.id, isDefault: true });
+  });
+
+  it('a standard name shown in Arabic is never saved over the stored one', async () => {
+    const scrap = { ...INV_LOCATIONS[1]!, name: 'Rebut', isDefault: false };
+    const initial = currentLanguage();
+    try {
+      await setLanguage('ar');
+      const shown = String(LOCATION_FORM.titleField!.get(locationDraft(scrap), scrap));
+      expect(shown).toBe('التالف');
+      expect(locationSaveInput(locationDraft(scrap), scrap)).toEqual({ id: scrap.id });
+      expect(locationSaveInput({ ...locationDraft(scrap), name: shown }, scrap)).toEqual({ id: scrap.id });
+      expect(locationSaveInput({ ...locationDraft(scrap), name: 'Casse' }, scrap)).toEqual({ id: scrap.id, name: 'Casse' });
+    } finally {
+      await setLanguage(initial);
+    }
   });
 
   it('only warehouses can be selected as a default location', () => {

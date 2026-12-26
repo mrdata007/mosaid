@@ -229,7 +229,7 @@ const AR: Words = {
   amount: '24 500,00 DH',
   link: 'فتح الفواتير',
   mic: 'تحدّث',
-  listening: 'مساعدك الذكي يستمع إليك',
+  listening: 'Mosaid IA يستمع إليك',
   stop: 'إنهاء المحادثة',
 };
 

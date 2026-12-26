@@ -81,7 +81,7 @@ export const RETOURS_LIST = defineList({
     { id: 'note', labelKey: k('columns.note'), widget: 'text', value: (r) => r.deliveryNoteNumber, width: 140 },
     { id: 'reason', labelKey: k('columns.reason'), widget: 'text', value: (r) => reasonLabel(r.reason), width: 110 },
     { id: 'date', labelKey: k('columns.date'), widget: 'date', value: (r) => r.returnDate, sort: 'date', width: 130 },
-    { id: 'status', labelKey: p('columns.status'), widget: 'badge', value: (r) => r.status, badge: (r) => PICKING_STATE[r.status] ?? null, sort: 'status', width: 85 },
+    { id: 'status', labelKey: p('columns.status'), widget: 'badge', value: (r) => r.status, badge: (r) => PICKING_STATE[r.status] ?? null, sort: 'status', width: 100 },
   ],
   search: {
     filters: [

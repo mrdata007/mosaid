@@ -1014,15 +1014,21 @@ html[dir='rtl'] .o-pf-filters[open] > summary::before {
   html[data-customer] .o-pf-view .o-pf-table.o-pf-table :is(th, td) { padding-inline: calc(var(--mo-s-2) + var(--mo-s-1)); }
 }
 
-/* nine columns with two long references: on a 1280 screen the table takes the smaller size and « Jours » stays whole */
+/* nine columns with two long references or a long status: on a 1280 screen the table takes the smaller size and
+   « Jours » and « Statut » stay whole */
 @media (64em <= width < 90em) {
-  html[data-customer] .o-pf-table.o-pf-table--late :is(th, td) { font-size: var(--mo-text-xs); }
+  html[data-customer] .o-pf-table:is(.o-pf-table--late, .o-pf-table--issued) :is(th, td) { font-size: var(--mo-text-xs); }
 }
 
 /* With a mouse a total is one quiet line, as high as the controls: label, amount, count. */
 @media (pointer: fine) and (width >= 64em) {
   html[data-customer] .o-pf-totals .o-pf-totals__tile { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: var(--mo-s-1) var(--mo-s-3); min-block-size: var(--design-target); padding: var(--mo-s-2) var(--mo-s-4); }
   html[data-customer] .o-pf-totals .o-pf-totals__amount { font-size: var(--mo-text-md); font-weight: 600; }
+  /* the three totals of the issued cheques are the same quiet line */
+  html[data-customer] .o-pf-cards .o-pf-card { flex: 1 1 auto; display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: var(--mo-s-1) var(--mo-s-3); min-block-size: var(--design-target); padding: var(--mo-s-2) var(--mo-s-4); }
+  html[data-customer] .o-pf-cards { display: flex; flex-wrap: wrap; margin-block-end: var(--mo-s-3); }
+  html[data-customer] .o-pf-cards .o-pf-card__name { font: inherit; font-size: var(--mo-text-sm); }
+  html[data-customer] .o-pf-cards .o-pf-card__amount { font-size: var(--mo-text-md); font-weight: 600; }
 }
 
 /* The VAT report tables sit on a card like the other tables. */

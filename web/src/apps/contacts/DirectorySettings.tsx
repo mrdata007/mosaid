@@ -143,7 +143,7 @@ function DirectoryList({ kind }: { kind: Kind }) {
                 {label(configKey('showArchived'))}
               </label>
             </div>
-            {needsCountry ? <Empty title={label(configKey('countryFirst'))}
+            {needsCountry ? <Empty title={label(configKey(`countryFirst.${kind}`))}
               action={{ label: label(configKey('addCountry')), onClick: () => void navigate(pathFor('country')) }} />
               : !rows.length && (term.trim()
                 ? <Empty title={label('views:list.noResult')} action={{ label: label('views:list.clearSearch'), onClick: () => search('') }} />

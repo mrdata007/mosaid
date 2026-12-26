@@ -193,13 +193,13 @@ test('the Mosaid IA shortcut has a single mic and asks before starting', async (
     permissions: OWNER,
   });
   await page.goto('/a/accueil/accueil?lang=ar');
-  const mic = page.locator('.o-home__shortcuts').getByRole('button', { name: 'تحدّث مع مساعدك الذكي' });
+  const mic = page.locator('.o-home__shortcuts').getByRole('button', { name: 'تحدّث مع Mosaid IA' });
   await expect(mic).toHaveCount(1);
   await expect(mic).toBeVisible();
   await expect(page.locator('.design-profile')).toHaveCount(0);
   await mic.click();
   const dialog = page.getByRole('dialog');
-  await expect(dialog).toContainText('مساعدك الذكي');
+  await expect(dialog).toContainText('Mosaid IA');
   await expect(dialog).toContainText('Google');
   await dialog.getByRole('button', { name: 'إلغاء' }).click();
   await expect(dialog).toHaveCount(0);

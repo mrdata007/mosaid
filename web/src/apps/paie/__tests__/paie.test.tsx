@@ -1222,8 +1222,8 @@ describe('Paie C7: Bulletin de paie (PDF)', { timeout: 60_000 }, () => {
   it('Arabic: the payslip list and its buttons in Arabic', async () => {
     await setLanguage('ar');
     renderAt(at('controle'), { get: () => posted(), first: [fixture(payrollPayslipsList, SLIPS)] });
-    expect(await screen.findByRole('list', { name: 'أوراق الأداء' }, T)).toBeInTheDocument();
-    expect(screen.getAllByRole('button', { name: 'ورقة الأداء (PDF)' })).toHaveLength(2);
+    expect(await screen.findByRole('list', { name: 'قسائم الأجور' }, T)).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'قسيمة الأجر (PDF)' })).toHaveLength(2);
   });
 });
 
@@ -1340,13 +1340,13 @@ describe('Paie W4-3: daily presence and partial months', { timeout: 60_000 }, ()
   it('Arabic: what daily presence counted, the proration and the switch, right to left', async () => {
     await setLanguage('ar');
     const { user } = renderAt(at('saisie'), { get: () => run({ people: [djamal(), fatima(), amina()] }) });
-    expect(await screen.findByText(/^الحضور اليومي \(أوراق وقت مصادق عليها\): 21 يوماً و1 نصف يوم\./, {}, T)).toBeInTheDocument();
+    expect(await screen.findByText(/^الحضور اليومي \(سجلات ساعات عمل مصادق عليها\): 21 يوماً ونصف يوم واحد\./, {}, T)).toBeInTheDocument();
     expect(document.documentElement.dir).toBe('rtl');
     expect(screen.getByText(/^شهر غير كامل، من .+: 18 يوم عمل، يؤدى 18\/26 من الشهر \(8 أيام مخصومة\)\.$/)).toBeInTheDocument();
     const fillDjamal = screen.getAllByRole('button').find((b) => b.getAttribute('aria-label')?.includes('Djamal Démo'))!;
     await user.click(fillDjamal);
     const dialog = await screen.findByRole('dialog', {}, T);
-    expect(await within(dialog).findByLabelText('الحضور اليومي: احتساب أوراق الوقت بالأيام', {}, T)).toBeChecked();
+    expect(await within(dialog).findByLabelText('الحضور اليومي: احتساب سجلات ساعات العمل بالأيام', {}, T)).toBeChecked();
     expect(document.body.textContent).not.toMatch(/\b(warn|errors|fill|read|source)\.[a-zA-Z]/);
   });
 });

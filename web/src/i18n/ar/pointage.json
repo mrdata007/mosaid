@@ -175,7 +175,7 @@
     "noSheets": "لا توجد أي ورقة",
     "newWorkers_zero": "لا جديد",
     "newWorkers_one": "{{count}} جديد",
-    "newWorkers_two": "{{count}} جديدان",
+    "newWorkers_two": "جديدان",
     "newWorkers_few": "{{count}} جدد",
     "newWorkers_many": "{{count}} جديداً",
     "newWorkers_other": "{{count}} جديد",

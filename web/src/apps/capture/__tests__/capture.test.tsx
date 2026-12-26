@@ -270,7 +270,7 @@ describe('Capture gating & Settings toggle', () => {
     });
     expect(await screen.findByText('متابعة دقة Mosaid IA')).toBeInTheDocument();
     expect((await screen.findByTestId('capture-acc-invoices-pct')).textContent).toBe('60\u00a0%');
-    expect(screen.getByText('فواتير الموردين')).toBeInTheDocument();
+    expect(screen.getByText('فواتير المورّدين')).toBeInTheDocument();
     expect(screen.getByText('إجمالي الالتقاط')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /30\sيومًا/ })).toHaveAttribute('aria-pressed', 'true');
     expect(screen.getByRole('button', { name: 'الكل' })).toHaveAttribute('aria-pressed', 'false');

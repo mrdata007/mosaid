@@ -89,7 +89,8 @@ export interface UnitDraft {
 export function unitSaveInput(d: UnitDraft, rec: Unit | null): { id?: string; code?: string } {
   const code = d.code.trim();
   if (!rec) return { code };
-  return code !== rec.code ? { id: rec.id, code } : { id: rec.id };
+  // the form shows a standard unit translated (codeField): handed back as shown, it is not a rename
+  return code !== rec.code && code !== unitLabel(rec.code) ? { id: rec.id, code } : { id: rec.id };
 }
 
 /** No units.get: the record is found in units.list (one cached read for the list and the form). */
@@ -108,7 +109,7 @@ const codeField: F = {
   widget: 'char',
   required: true,
   placeholderKey: k('units.fields.codePlaceholder'),
-  get: (d) => d.code,
+  get: (d, u) => (d.code === u?.code ? unitLabel(u.code) : d.code),
   set: (d, v) => ({ ...d, code: String(v) }),
 };
 
