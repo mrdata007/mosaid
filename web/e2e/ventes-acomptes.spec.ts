@@ -299,7 +299,7 @@ async function totalsOverlap(page: Page, block: Locator): Promise<number> {
 
 /**
  * The audit's patterns inside one block: no element drawn beyond the block's box (screen-reader-only 1 px boxes apart),
- * nothing that scrolls sideways, and no word (a run of non-space characters, an amount with its narrow spaces, an
+ * nothing that scrolls sideways, and no word (a run of non-space characters, an amount with its no-break spaces, an
  * invoice number) split over two lines. Returns what is wrong, in words, so a failure says where.
  */
 async function geometryProblems(block: Locator, words = true): Promise<string[]> {

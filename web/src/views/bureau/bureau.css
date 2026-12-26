@@ -106,8 +106,7 @@ html[data-customer] [data-bureau] .o-state__title { font-size: var(--mo-text-xl)
 html[data-customer] [data-bureau] .o-state__help { color: var(--mo-muted); font-size: var(--mo-text-md); line-height: 1.55; }
 html[data-customer] [data-bureau] .o-skeleton { block-size: var(--mo-s-11); border-radius: var(--mo-r-md); background: var(--bureau-card); animation: none; }
 html[data-customer] [data-bureau] :is(.o-form-banner,.o-alert,.o-banner) {
-  border: 0;
-  border-inline-start: var(--mo-s-2) solid currentColor;
+  border: var(--o-hairline) solid var(--bureau-rule);
   border-radius: var(--mo-r-md);
   padding: var(--mo-s-3) var(--bureau-gap);
   margin-block: var(--mo-s-3);

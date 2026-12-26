@@ -247,7 +247,7 @@ describe('values said under the record', () => {
 
 describe('no-break spaces', () => {
   it('an amount written in a text column (no-break spaces) is one word: the floor holds it whole', () => {
-    const amount = '6\u202f000,00\u00a0DH';
+    const amount = '6\u00a0000,00\u00a0DH';
     const n = columnNeeds(col('caution', 'text', { width: 60 }), { header: 'Caution', sorted: false, texts: [amount] }, { fontPx: 14, pad: 10, grow: false });
     expect(n.min).toBeGreaterThanOrEqual(textWidth(amount, 14) + 10);
     // said under the record, it asks the first column for the same

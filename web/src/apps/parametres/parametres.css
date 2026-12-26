@@ -838,8 +838,8 @@ html[data-customer] .mo-general[data-bureau] .mo-setnav__item:focus-visible { ou
   white-space: normal;
 }
 .mo-general[data-bureau] .o-settings__link:hover { text-decoration: underline; }
-.mo-general[data-bureau] [data-section="onboarding"] { background: var(--design-positive-bg); }
-.mo-general[data-bureau] [data-section="onboarding"] .o-settings__h2 { color: var(--design-positive-ink); border: 0; margin: 0; padding: 0; }
+.mo-general[data-bureau] [data-section="onboarding"] { background: var(--bureau-card); }
+.mo-general[data-bureau] [data-section="onboarding"] .o-settings__h2 { color: var(--mo-text); border: 0; margin: 0; padding: 0; }
 .mo-general[data-bureau] [data-section="onboarding"] .o-settings__right {
   display: flex;
   flex-wrap: wrap;

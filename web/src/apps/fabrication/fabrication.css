@@ -708,8 +708,8 @@ html[data-customer] .o-fab-page[data-bureau="page"] {
       z-index: 1;
     }
 
-    .o-fab-table--dense tr[data-check] td:first-child {
-      border-inline-start: var(--mo-s-1) solid var(--fab-warn);
+    .o-fab-table--dense tr[data-check] td {
+      background: var(--o-color-tone-warn-bg);
     }
 
     td[data-num] {
@@ -796,7 +796,7 @@ html[data-customer] .o-fab-page[data-bureau="page"] {
     }
 
     .o-fab-table--dense tr[data-check] {
-      border-inline-start: var(--mo-s-1) solid var(--fab-warn);
+      border-color: var(--fab-warn);
     }
 
     .o-fab-table--dense tr[data-check] td {

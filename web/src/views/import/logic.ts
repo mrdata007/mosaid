@@ -3,6 +3,7 @@
 // the chunk loop of the test and of the import (PIN asked mid-way, network retried on the same fromRow: a
 // chunk sent twice is a replay on the server), and the job's step from its status (resume after a reload).
 // Nothing here computes an amount or converts a date: the server sends display strings.
+import { GROUP } from '../../i18n/format';
 import {
   IMPORT_FILE_ERRORS,
   ImportChunkAnswer,
@@ -254,8 +255,8 @@ export function isOpen(status: ImportJobStatus): boolean {
   return status !== 'done' && status !== 'cancelled' && status !== 'expired';
 }
 
-/** "4 812": a count of lines (never an amount), thousands apart by a plain space (fr-MA in ICU would put a dot). */
-export const formatCount = (n: number): string => String(Math.trunc(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+/** "4 812": a count of lines (never an amount), thousands apart as in amounts. */
+export const formatCount = (n: number): string => String(Math.trunc(n)).replace(/\B(?=(\d{3})+(?!\d))/g, GROUP);
 
 /** "1 300 / 4 812". */
 export function progressText(done: number, total: number): string {

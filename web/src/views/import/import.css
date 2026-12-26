@@ -359,8 +359,8 @@
 .o-import__status[data-status="ok"],
 .o-import__status[data-status="created"],
 .o-import__status[data-status="updated"] {
-  background: var(--o-color-badge-success);
-  color: var(--o-color-badge-text);
+  background: var(--o-color-tone-ok-bg);
+  color: var(--o-color-tone-ok-ink);
 }
 
 .o-import__status[data-status="warning"],
@@ -371,8 +371,8 @@
 }
 
 .o-import__status[data-status="error"] {
-  background: var(--o-color-badge-danger);
-  color: var(--o-color-badge-text);
+  background: var(--o-color-tone-danger-bg);
+  color: var(--o-color-tone-danger-ink);
 }
 
 .o-import__more {

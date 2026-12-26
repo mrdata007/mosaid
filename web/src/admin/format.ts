@@ -1,6 +1,7 @@
 // Numbers and dates on the admin screens (French, Morocco). Days arrive as 'YYYY-MM-DD' (Casablanca day,
 // already computed by the database): shown as written, never moved through a time zone.
 import { ADMIN_LOCALE } from './i18n';
+import { GROUP } from '../i18n/format';
 
 /** '2026-11-20' -> '20/11/2026'; null or a wrong shape -> ''. */
 export function formatDay(day: string | null | undefined): string {
@@ -20,7 +21,7 @@ export function formatBytes(n: number): string {
   }
   const num = new Intl.NumberFormat(ADMIN_LOCALE, { maximumFractionDigits: 1 })
     .formatToParts(v)
-    .map((p) => (p.type === 'group' ? '\u202f' : p.type === 'decimal' ? ',' : p.type === 'minusSign' ? '-' : p.value))
+    .map((p) => (p.type === 'group' ? GROUP : p.type === 'decimal' ? ',' : p.type === 'minusSign' ? '-' : p.value))
     .join('');
   return `${num} ${UNITS[u]}`;
 }
@@ -35,19 +36,19 @@ export function formatUsd(micro: number): string {
   return new Intl.NumberFormat(ADMIN_LOCALE, { style: 'currency', currency: 'USD', minimumFractionDigits: 2 }).format(micro / 1_000_000);
 }
 
-/** Integer centimes -> '1 078,80 DH' (comma before the centimes, narrow no-break space between thousands, as the app shows money). */
+/** Integer centimes -> '1 078,80 DH' (comma before the centimes, no-break space between thousands, as the app shows money). */
 export function formatDh(centimes: number): string {
   if (!Number.isSafeInteger(centimes)) throw new RangeError('money must be integer centimes');
   const parts = new Intl.NumberFormat(ADMIN_LOCALE, { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: true }).formatToParts(centimes / 100);
-  const n = parts.map((p) => (p.type === 'group' ? '\u202f' : p.type === 'decimal' ? ',' : p.type === 'minusSign' ? '-' : p.value)).join('');
+  const n = parts.map((p) => (p.type === 'group' ? GROUP : p.type === 'decimal' ? ',' : p.type === 'minusSign' ? '-' : p.value)).join('');
   return `${n}\u00a0DH`;
 }
 
-/** 3600 -> '3 600' (narrow no-break space between thousands, like the money; fr-MA would show a dot). */
+/** 3600 -> '3 600' (no-break space between thousands, like the money; fr-MA would show a dot). */
 export function formatCount(n: number): string {
   return new Intl.NumberFormat(ADMIN_LOCALE)
     .formatToParts(n)
-    .map((p) => (p.type === 'group' ? ' ' : p.type === 'decimal' ? ',' : p.type === 'minusSign' ? '-' : p.value))
+    .map((p) => (p.type === 'group' ? GROUP : p.type === 'decimal' ? ',' : p.type === 'minusSign' ? '-' : p.value))
     .join('');
 }
 

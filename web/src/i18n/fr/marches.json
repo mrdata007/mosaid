@@ -1766,8 +1766,8 @@
       "none": "non définie"
     },
     "band": {
-      "b0": "moins de 500 000 DH",
-      "b1": "500 000 à 2 M DH",
+      "b0": "moins de 500 000 DH",
+      "b1": "500 000 à 2 M DH",
       "b2": "2 M à 5 M DH",
       "b3": "5 M à 20 M DH",
       "b4": "plus de 20 M DH"

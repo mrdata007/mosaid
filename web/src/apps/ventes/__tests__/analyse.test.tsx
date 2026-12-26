@@ -67,7 +67,7 @@ function sqlSum(o: { from: string; to: string; toInvoiceOnly?: boolean }) {
     byCustomer: [...new Set(rows.map((r) => r.customerName))].map((name) => ({ name, ht: rows.filter((r) => r.customerName === name).reduce((n, r) => n + r.htCentimes, 0) })),
   };
 }
-// as the views tests: the matcher's spaces are plain (the DOM's narrow no-break spaces are normalised)
+// as the views tests: the matcher's spaces are plain (the DOM's no-break spaces are normalised)
 const cell = (centimes: number) => formatNumber2(centimes / 100).replace(/\s/g, ' ');
 const moneyCell = (centimes: number) => `${cell(centimes)} DH`;
 

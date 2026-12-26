@@ -854,10 +854,10 @@ html[data-customer] .o-list:not([data-phone-cards]) thead th[data-num] .o-list__
   color: var(--o-color-badge-neutral-text);
 }
 
-.o-badge[data-tone="success"] { background: var(--o-color-badge-success); color: var(--o-color-badge-text); }
-.o-badge[data-tone="info"] { background: var(--o-color-badge-info); color: var(--o-color-badge-text); }
-.o-badge[data-tone="primary"] { background: var(--o-color-badge-primary); color: var(--o-color-badge-text); }
-.o-badge[data-tone="danger"] { background: var(--o-color-badge-danger); color: var(--o-color-badge-text); }
+.o-badge[data-tone="success"] { background: var(--o-color-tone-ok-bg); color: var(--o-color-tone-ok-ink); }
+.o-badge[data-tone="info"] { background: var(--o-color-tone-info-bg); color: var(--o-color-tone-info-ink); }
+.o-badge[data-tone="primary"] { background: var(--o-color-tone-info-bg); color: var(--o-color-tone-info-ink); }
+.o-badge[data-tone="danger"] { background: var(--o-color-tone-danger-bg); color: var(--o-color-tone-danger-ink); }
 .o-badge[data-tone="warning"] { background: var(--o-color-badge-warning); color: var(--o-color-badge-warning-text); }
 
 /* Mosaid layer (status shape inside the reference pill): off on copied screens until Block 4 */

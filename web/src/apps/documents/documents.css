@@ -501,8 +501,8 @@
 
 .o-docs__badge--cancelled {
   margin: 0;
-  background: var(--o-color-badge-danger);
-  color: var(--o-color-badge-text);
+  background: var(--o-color-tone-danger-bg);
+  color: var(--o-color-tone-danger-ink);
   font-weight: 600;
 }
 

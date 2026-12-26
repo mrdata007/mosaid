@@ -51,10 +51,6 @@
   gap: 12px;
 }
 
-.mo-rel-card[data-tone='red'] {
-  border-color: var(--o-color-badge-danger);
-}
-
 .mo-rel-card[data-paused='true'] {
   border-color: var(--o-color-border);
   opacity: 0.92;

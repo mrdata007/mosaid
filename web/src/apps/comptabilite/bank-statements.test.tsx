@@ -446,7 +446,7 @@ it('W4-7a: links a handed-over issued cheque to a debit statement line via Rappr
   const sel = await screen.findByLabelText('Chèque ou effet remis');
   await user.selectOptions(sel, paperId);
   expect(within(sel).queryByRole('option', { name: /0900001|Paiement seul/ })).toBeNull();
-  await user.click(screen.getByRole('button', { name: /^Lier et débiter · 1\u202f200,00\u00a0DH$/ }));
+  await user.click(screen.getByRole('button', { name: /^Lier et débiter · 1\u00a0200,00\u00a0DH$/ }));
   expect(transport.calls.find((c) => c.name === 'issued.link_bank_line')?.input).toMatchObject({
     paperId, lineId,
   });

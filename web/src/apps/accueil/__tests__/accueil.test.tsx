@@ -669,7 +669,7 @@ describe('G5 home: amounts never cut, the late figure once, next receipts', () =
       const fit = tile('owed').querySelector('.o-accueil__big .o-fit') as HTMLElement;
       // the app writes money with Latin digits in both languages (format.ts LOCALE fr-MA): the hint counts those
       expect(money(fit.textContent)).toBe('23 663 512,40 DH');
-      expect(fit.textContent).toMatch(/^[0-9  ,DH]+$/);
+      expect(fit.textContent).toMatch(/^[0-9  ,DH]+$/);
       expect(fit.getAttribute('dir')).toBe('ltr');
       expect(money(fit.getAttribute('title'))).toBe('\u206623 663 512,40 DH\u2069');
       expect(fit.style.getPropertyValue('--o-fit-chars')).toBe('16');

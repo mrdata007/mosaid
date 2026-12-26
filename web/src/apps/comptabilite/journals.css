@@ -192,7 +192,6 @@ html[data-customer] [data-bureau="journal"] {
   :is(.o-pf-band__title, .o-pf-card__name) {
     font: var(--design-heading-weight) var(--bureau-section)/1.25 var(--mo-font-display);
   }
-  .o-pf-legal { border-inline-start: var(--mo-s-2) solid var(--bureau-link); }
   .o-pf-note { color: var(--mo-muted); }
   :focus-visible { outline: var(--mo-s-1) solid var(--bureau-link); outline-offset: var(--mo-s-1); }
 }

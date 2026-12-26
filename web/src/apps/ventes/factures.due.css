@@ -41,8 +41,8 @@
 .mo-due-strip__chip {
   padding: var(--mo-s-2) var(--mo-s-3);
   border-radius: 999px;
-  background: var(--o-color-badge-danger);
-  color: var(--o-color-badge-text);
+  background: var(--o-color-tone-danger-bg);
+  color: var(--o-color-tone-danger-ink);
   font-weight: 600;
   font-size: 13px;
 }

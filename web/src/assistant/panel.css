@@ -1101,13 +1101,12 @@ html[data-customer] .mo-asst-panel {
 }
 
 .mo-asst-panel .mo-asst-head {
-  background: var(--mo-ink);
-  color: var(--design-on-ink);
+  color: var(--mo-text);
   padding-block: var(--mo-s-2);
 }
 .mo-asst-panel .mo-asst-head__title { font-size: var(--mo-text-xl); font-weight: var(--mo-weight-wordmark); color: inherit; }
 .mo-asst-panel .mo-asst-head .mo-asst-icon-btn { color: inherit; border-radius: var(--mo-r-md); }
-.mo-asst-panel .mo-asst-head .mo-asst-icon-btn:is(:hover,:focus-visible):not(:disabled) { background: var(--mo-indigo); }
+.mo-asst-panel .mo-asst-head .mo-asst-icon-btn:is(:hover,:focus-visible):not(:disabled) { background: var(--design-selected); color: var(--design-selected-ink); }
 .mo-asst-panel .mo-asst-empty__greeting { font-weight: var(--mo-weight-wordmark); text-wrap: balance; }
 .mo-asst-panel .mo-asst-suggestion {
   display: flex;

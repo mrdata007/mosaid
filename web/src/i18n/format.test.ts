@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { formatBigIntMoney, formatMoney, formatNumber0, formatNumber2 } from './format';
 
-const NN = ' ';
+const NN = ' ';
 
 describe('formatBigIntMoney', () => {
   it('keeps the minus sign below one dirham for both input types', () => {
@@ -28,7 +28,7 @@ describe('money format: thousands are always grouped, whatever the size', () => 
   ])('%i centimes', (centimes, text) => {
     expect(formatNumber2(centimes / 100)).toBe(text);
     expect(formatMoney(centimes)).toBe(`${text} DH`);
-    expect(formatMoney(centimes)).toMatch(/^-?\d{1,3}( \d{3})*,\d{2} DH$/);
+    expect(formatMoney(centimes)).toMatch(/^-?\d{1,3}( \d{3})*,\d{2} DH$/);
   });
 
   it('whole numbers use the same separator', () => {

@@ -240,7 +240,7 @@ function DueChart({ values }: { values: NonNullable<Card['due']> }) {
       <figcaption>{label(k('dueChart'))}</figcaption>
       <dl>
         {amounts.map(({ period, amount }) => (
-          <div key={period}>
+          <div key={period} data-past={period === 'earlier' || period === 'lastWeek' || undefined}>
             <dt>{label(k(`buckets.${period}`))}</dt>
             <dd><bdi dir="ltr">{formatBigIntMoney(amount)}</bdi></dd>
             <svg aria-hidden="true" viewBox="0 0 1000 1" preserveAspectRatio="none">

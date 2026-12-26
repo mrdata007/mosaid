@@ -56,7 +56,7 @@ test('manual bill: Demander la vérification -> Confirmer -> pay (two payments) 
     await pinIfAsked(o, 2500);
     await expect(d).toHaveCount(0, { timeout: 15_000 });
     const g1 = (await op(o, 'bills.get', { billId: id })).data;
-    const txt = (await o.locator('.o-sheet').innerText()).replace(/[  ]/g, ' ');
+    const txt = (await o.locator('.o-sheet').innerText()).replace(/[ ]/g, ' ');
     console.log('BILL after cheque', g1.paymentState, txt.includes(fmt(350000)));
     await o.getByRole('button', { name: 'Enregistrer un paiement' }).first().click();
     const d2 = o.getByRole('dialog');
