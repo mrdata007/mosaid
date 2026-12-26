@@ -3,7 +3,7 @@
    States never by colour alone: every state has its word or icon. */
 .o-calc {
   --o-calc-gap: 12px;
-  --o-calc-radius: 8px;
+  --o-calc-radius: var(--mo-s-5);
   --o-calc-touch: 44px;
 
   display: flex;
@@ -576,4 +576,15 @@ html[data-customer] .o-calc-make .o-btn--primary:disabled {
   color: var(--o-color-muted);
   border: 1px solid var(--o-color-border);
   box-shadow: none;
+}
+
+/* The margin choice is a label with its radios, not a browser frame. */
+.o-calc .o-calc-pricing fieldset { display: flex; flex-wrap: wrap; gap: var(--mo-s-3) var(--mo-s-5); min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+.o-calc .o-calc-pricing legend { padding: 0; margin-block-end: var(--mo-s-2); font-weight: var(--mo-weight-bold); }
+.o-calc .o-calc-pricing > .o-btn { align-self: flex-start; }
+@media (width >= 48em) {
+  .o-calc .o-content { padding: var(--bureau-pad, var(--mo-s-7)); padding-block-start: var(--mo-s-5); }
+  /* Tariffs: two fields on a row. */
+  .o-calc form.o-calc-form:not(.o-calc-panel) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--mo-s-3) var(--mo-s-5); }
+  .o-calc form.o-calc-form:not(.o-calc-panel) > :is(h3, p, .o-btn) { grid-column: 1 / -1; justify-self: start; }
 }

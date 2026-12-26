@@ -40,6 +40,8 @@ export interface ListTableProps<Row> {
   optional: ColumnDef<Row>[];
   shownOptional: ReadonlySet<string>;
   onToggleOptional: (id: string) => void;
+  /** Optional columns the person ticked: they take their room before the others. */
+  ticked?: ReadonlySet<string> | undefined;
   rows: Row[];
   rowId: (r: Row) => string;
   groups: ListGroupData[] | null;
@@ -121,8 +123,9 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
   // name (priority 2 or less; dates, other words, people and icons simply go, so a row stays a few lines high: UI
   // audit MOS-UI-001); on a phone, where the row is the card, every column that went (dates, words, people, the
   // activity clock), only a star or a drag handle is not said
+  const priorityOf = (c: ColumnDef<Row>, i: number) => (i > 0 && p.ticked?.has(c.id) ? 1 : columnPriority(c, i));
   const said = (c: ColumnDef<Row>, i: number) =>
-    i > 0 && c.widget !== 'star' && c.widget !== 'handle' && (phone || (p.documentPanel && ['activity', 'date', 'avatar'].includes(c.widget)) || (columnPriority(c, i) <= 2 && c.widget !== 'activity'));
+    i > 0 && c.widget !== 'star' && c.widget !== 'handle' && (phone || (c.sayUnder && !compact) || (p.documentPanel && ['activity', 'date', 'avatar'].includes(c.widget)) || (priorityOf(c, i) <= 2 && c.widget !== 'activity'));
   const drawable = ordered.filter((c) => !c.hideEmpty || showStubs() || p.rows.length === 0 || p.rows.some((r) => c.value(r) !== null));
   const candidates = narrow ? drawable.filter((c) => c !== partner && !(c.narrowHide && c !== ordered[0])) : drawable;
   // G1: the columns that fit the room the table really has (views/list/fit.ts); money, the status and the name
@@ -159,7 +162,7 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
     ? fitColumns(
         candidates.map((c, i): FitColumn => {
           const needs = columnNeeds(c, samples[i]!, { fontPx: FONT_PX, pad, headPad: font?.pad, grow: c.grow === true, measured: fixes.measured[c.id], measure, identity: i === 0 });
-          return { id: c.id, priority: columnPriority(c, i), min: needs.min, pref: needs.pref, defined: c.grow ? undefined : c.width, whole: keepsWhole(c.widget), order: p.columns.indexOf(c), piece: said(c, i) ? needs.piece : 0 };
+          return { id: c.id, priority: priorityOf(c, i), min: needs.min, pref: needs.pref, defined: c.grow ? undefined : c.width, whole: keepsWhole(c.widget), order: p.columns.indexOf(c), piece: said(c, i) ? needs.piece : 0 };
         }),
         room,
         { restId: candidates.find((c) => c.grow)?.id ?? (partner ? candidates[0]?.id : undefined), extraHidden: fixes.extra, pinned: new Set(fixes.pinned) },
@@ -247,7 +250,7 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
         changed = true;
       }
     }
-    const tooWide = table.offsetWidth > box.clientWidth + 1 && columns.some((c, i) => columnPriority(c, i) > 0);
+    const tooWide = table.offsetWidth > box.clientWidth + 1 && columns.some((c, i) => priorityOf(c, i) > 0);
     if (changed || tooWide || seen.basis !== basis) {
       setSeen({ basis, measured, pinned: [...pinned], extra: fixes.extra + (tooWide && !changed ? 1 : 0), steps: fixes.steps + 1 });
     }
@@ -457,7 +460,10 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
                       >
                         {/* V-01-optcols: a checkbox per column, as the reference (not a tick mark) */}
                         <input type="checkbox" className="o-check o-list__opt-check" checked={p.shownOptional.has(c.id)} readOnly tabIndex={-1} aria-hidden="true" />
-                        {label(c.labelKey)}
+                        {/* ticked, but neither a column nor under the record: say so */}
+                        {p.shownOptional.has(c.id) && drawable.includes(c) && c !== partner && !columns.includes(c) && !under.includes(c)
+                          ? <span>{label(c.labelKey)}<small className="o-list__opt-note">{t('list.columnTooNarrow')}</small></span>
+                          : label(c.labelKey)}
                       </button>
                     ))}
                     {showStubs() && (

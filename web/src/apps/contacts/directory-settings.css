@@ -1,6 +1,9 @@
 .o-directory-settings {
-  --directory-pad: max(var(--mo-s-5), (100% - 16 * var(--mo-s-11)) / 2);
-  > .o-cp { padding-inline: var(--directory-pad); }
+  --directory-pad: var(--bureau-pad);
+  --directory-width: calc(16 * var(--mo-s-11));
+  /* narrow, from the title's line: the title row ends where the content ends */
+  > .o-cp { padding-inline: var(--directory-pad); max-inline-size: calc(var(--directory-width) + 2 * var(--directory-pad)); }
+  > .o-content > * { max-inline-size: var(--directory-width); }
   > .o-content { padding: var(--mo-s-5) var(--directory-pad) var(--mo-s-11); }
   nav, .o-directory-filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mo-s-2); }
   nav a, .o-link {

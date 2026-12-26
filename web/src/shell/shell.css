@@ -697,7 +697,7 @@ html[data-customer] .o-home__group { inline-size: 100%; }
 }
 
 .o-activity-menu__counts [data-due="overdue"] {
-  color: var(--o-color-link);
+  color: var(--o-color-text-danger);
   font-weight: var(--o-font-weight-strong);
 }
 
@@ -1098,8 +1098,6 @@ html[data-customer] .design-header .o-menu__header {
   overflow-wrap: anywhere;
 }
 
-.design-header .o-activity-menu .o-activity-menu__group { border: var(--o-hairline) solid var(--design-rule); border-radius: var(--mo-r-md); }
-.design-header .o-activity-menu .o-activity-menu__group + .o-activity-menu__group { margin-block-start: var(--mo-s-3); }
 .design-header .o-activity-menu .o-activity-menu__icon {
   color: var(--design-selected-ink);
   background: var(--design-selected);

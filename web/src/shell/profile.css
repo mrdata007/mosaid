@@ -36,8 +36,9 @@
   max-inline-size: 100%;
   padding: var(--mo-s-4);
   background: var(--o-color-surface);
-  border: var(--o-hairline) solid var(--o-color-border);
-  border-radius: var(--o-dropdown-radius);
+  border: 0;
+  border-radius: var(--mo-s-5);
+  box-shadow: var(--bureau-shadow, 0 0 0 var(--o-hairline) var(--o-color-border));
 }
 
 .mo-profile__box .o-settings__title {

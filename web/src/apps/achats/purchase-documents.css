@@ -289,7 +289,7 @@ html[data-customer] .o-list-view[data-bureau][data-list="achats.rfq.list"] {
     }
     .o-po-kpis__n { font-size: var(--mo-touch-text-md); color: inherit; }
     .o-po-kpis__cap { font-size: var(--mo-text-xs); color: inherit; }
-    [data-kpi$="late"]:not([aria-pressed="true"]) { color: var(--o-color-badge-warning-text); background: color-mix(in srgb,var(--o-color-badge-warning) 68%,var(--bureau-card)); }
+    [data-kpi$="late"][data-some]:not([aria-pressed="true"]) { color: var(--o-color-badge-warning-text); background: color-mix(in srgb,var(--o-color-badge-warning) 68%,var(--bureau-card)); }
     .o-po-kpis__tile:is(:hover,[aria-pressed="true"]) { background: var(--bureau-selection); color: var(--bureau-link); }
     .o-po-kpis__more { min-block-size: var(--bureau-hit); color: var(--bureau-link); }
     .o-po-kpis__value, .o-po-kpis__value .mo-money { font-weight: var(--mo-weight-display); font-variant-numeric: tabular-nums; }
@@ -318,7 +318,7 @@ html[data-customer] .o-list-view[data-bureau][data-list="achats.rfq.list"] {
       inline-size: 100%;
     }
     .o-po-kpis__cap { font-size: var(--mo-text-sm); }
-    [data-kpi$="late"]:not([aria-pressed="true"]) .o-po-kpis__n { color: var(--o-color-badge-warning-text); }
+    [data-kpi$="late"][data-some]:not([aria-pressed="true"]) .o-po-kpis__n { color: var(--o-color-badge-warning-text); }
     .o-po-kpis__tile:is(:hover,[aria-pressed="true"]) { background: var(--bureau-selection); color: var(--bureau-link); }
     .o-po-kpis__tile:focus-visible { outline-color: var(--bureau-link); }
     .o-po-kpis__right { border: none; padding: var(--mo-s-5) 0 0; border-block-start: var(--o-hairline) solid var(--po-rule); gap: var(--mo-s-4); }
@@ -336,7 +336,8 @@ html[data-customer] .o-list-view[data-bureau][data-list="achats.rfq.list"] {
 html[data-customer] [data-bureau][data-list^="achats."] .o-list__scroll { background: var(--bureau-page); }
 
 html[data-customer] .o-list-view[data-bureau][data-list="achats.rfq.list"][data-panel] {
-  .o-bureau-filters .o-po-kpis:not(.o-po-kpis--error) { flex: 1 1 auto; padding-block-end: var(--mo-s-11); }
+  /* The panel ends just after its last figure. */
+  .o-bureau-filters .o-po-kpis:not(.o-po-kpis--error) { flex: none; padding-block-end: var(--mo-s-3); }
   .o-po-kpis__left, .o-po-kpis__right { flex: none; }
   .o-list__row > [data-col="supplier"] .o-list__under { align-items: center; }
   .o-list__under .o-cell__avatar { color: inherit; }
@@ -367,6 +368,6 @@ html[data-customer] .o-list-view[data-bureau][data-list="achats.rfq.list"][data-
   }
   .o-po-kpis__n { line-height: var(--mo-leading-tight); }
   .o-po-kpis__cap { text-wrap: balance; white-space: normal; font-size: var(--mo-text-xs); line-height: var(--mo-leading-tight); }
-  .o-po-kpis__right { gap: var(--mo-s-3); padding-inline-end: var(--mo-s-7); }
-  .o-po-kpis__stat { min-block-size: 0; }
+  .o-po-kpis__right { gap: var(--mo-s-3); }
+  .o-po-kpis__stat { min-block-size: 0; text-align: start; justify-items: start; }
 }

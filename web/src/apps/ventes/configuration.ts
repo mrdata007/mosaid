@@ -66,7 +66,7 @@ export const UNITES_LIST = defineLocalList({
   key: 'ventes.configuration.units',
   rowId: (u: Unit) => u.id,
   columns: [
-    { id: 'code', labelKey: k('units.columns.code'), widget: 'text', value: (u: Unit) => unitLabel(u.code), sort: 'code', width: 441 },
+    { id: 'code', labelKey: k('units.columns.code'), widget: 'text', value: (u: Unit) => unitLabel(u.code), sort: 'code', width: 441, strong: true },
     { id: 'category', labelKey: k('units.columns.category'), widget: 'text', value: () => null, grow: true, stub: true },
   ],
   page: (all, query) => localPage(all, query, { search: { code: (u) => `${u.code} ${unitLabel(u.code)}` }, sort: { code: (u) => u.code } }),

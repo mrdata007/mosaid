@@ -360,3 +360,6 @@ html[data-customer] :is(.o-kanban__title, .o-kanban__column-title) {
   unicode-bidi: plaintext;
   text-align: match-parent;
 }
+/* "start" of a French name is the left in a mirrored page, away from its picture (and match-parent does not take):
+   one physical side, on purpose */
+html[data-customer][dir="rtl"] :is(.o-kanban__title, .o-kanban__column-title) { text-align: right; } /* stylelint-disable-line declaration-property-value-disallowed-list */

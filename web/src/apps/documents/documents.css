@@ -815,3 +815,7 @@ html[data-customer]:not([data-theme="dark"]) .o-docs__inspector .o-docs__refusal
     .o-lines__row .o-field__input { inline-size: 100%; }
   }
 }
+
+@media (width >= 48em) {
+  html[data-customer] .o-docs-workflow h2 { font-size: var(--mo-touch-text-md); }
+}

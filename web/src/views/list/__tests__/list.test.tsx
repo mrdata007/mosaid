@@ -341,7 +341,22 @@ describe('optional columns', () => {
     expect(screen.getByRole('link', { name: 'Nouveau' })).toHaveAttribute('href', '/a/ventes/devis/new');
   });
 
-
+  it('a ticked column with no room as a column is said under the record', async () => {
+    const origDesc = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'clientWidth');
+    Object.defineProperty(HTMLElement.prototype, 'clientWidth', { configurable: true, get: () => 200 });
+    try {
+      const { user } = renderList();
+      await screen.findByText('1-80 / 95');
+      const before = dataRows()[0]!.textContent!.length;
+      await user.click(screen.getByRole('button', { name: 'Colonnes optionnelles' }));
+      await user.click(screen.getByRole('menuitemcheckbox', { name: 'Total HT' }));
+      expect(screen.queryByRole('columnheader', { name: 'Total HT' })).toBeNull();
+      expect(dataRows()[0]!.textContent!.length).toBeGreaterThan(before);
+    } finally {
+      if (origDesc) Object.defineProperty(HTMLElement.prototype, 'clientWidth', origDesc);
+      else delete (HTMLElement.prototype as { clientWidth?: number }).clientWidth;
+    }
+  });
 });
 
 describe('error', () => {

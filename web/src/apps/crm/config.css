@@ -1,6 +1,7 @@
 /* One scroll container under the fixed action bar, including on short screens. */
 html[data-customer] .o-crm-page[data-bureau="crm-settings"] {
-  --config-pad: max(var(--bureau-pad), (100% - 16 * var(--mo-s-11)) / 2);
+  --config-pad: var(--bureau-pad);
+  --config-width: calc(16 * var(--mo-s-11));
   --config-cell: var(--mo-s-6);
 
   > .o-cp {
@@ -21,6 +22,9 @@ html[data-customer] .o-crm-page[data-bureau="crm-settings"] {
     min-inline-size: 0;
     inline-size: auto;
   }
+  /* narrow, from the title's line: the title row ends where the cards end */
+  > .o-cp { max-inline-size: calc(var(--config-width) + 2 * var(--config-pad)); }
+  > .o-content > * { max-inline-size: var(--config-width); }
   .o-cp__start { min-block-size: var(--crm-hit); }
   .o-cp__middle, .o-cp__end:empty { display: none; }
   .o-cp .o-breadcrumbs { margin: 0; }
@@ -412,7 +416,6 @@ html[data-customer] .o-crm-page[data-bureau="crm-settings"] {
 }
 
 html[data-customer][data-theme="dark"] .o-crm-page[data-bureau="crm-settings"] {
-  .o-dialog-backdrop { background: color-mix(in srgb, var(--mo-ink) 72%, transparent); }
   .o-check:not(:checked)::after { background: var(--mo-ink); }
 }
 

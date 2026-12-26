@@ -1,6 +1,6 @@
 /* Bureau. Scoped tokens keep custom modules and replica screens independent. */
 html[data-customer] [data-bureau] {
-  --bureau-page: var(--mo-surface-2);
+  --bureau-page: var(--design-page); /* one page colour in every app, the shell's */
   --bureau-card: var(--mo-surface);
   --bureau-wash: color-mix(in srgb, var(--bureau-tint) 78%, var(--bureau-card));
   --bureau-selection: var(--mo-indigo-100);
@@ -30,7 +30,6 @@ html[data-customer] [data-bureau] {
   background: var(--bureau-page);
 }
 html[data-customer][data-theme="dark"] [data-bureau] {
-  --bureau-page: var(--design-page); /* one dark page colour in every app, the shell's */
   --bureau-card: var(--mo-surface);
   --bureau-link: var(--mo-indigo-300);
   --bureau-selection: color-mix(in srgb, var(--mo-indigo) 24%, var(--bureau-card));
@@ -130,7 +129,6 @@ html[data-customer] [data-bureau="list"] .o-searchview__box {
   border-radius: var(--mo-r-md);
   background: var(--bureau-card);
 }
-html[data-customer] [data-bureau="list"] .o-searchview__box:focus-within { box-shadow: var(--mo-focus); }
 html[data-customer] [data-bureau="list"] .o-status-tabs {
   margin: var(--mo-s-3) var(--bureau-pad);
   padding: var(--mo-s-2);
@@ -633,7 +631,6 @@ html[data-customer] .o-list-view[data-bureau][data-panel] {
       border-start-start-radius: var(--mo-r-md);
       border-end-start-radius: var(--mo-r-md);
     }
-    .o-searchview__input:focus-visible { outline-color: var(--mo-indigo-300); outline-offset: calc(-1 * var(--mo-s-2)); }
     .o-searchview__facets {
       grid-area: 2 / 1 / auto / -1;
       display: grid;
@@ -981,6 +978,36 @@ html[data-customer] [data-bureau="form"] .o-smart-buttons {
   .o-smart__value { color: var(--bureau-link); font-variant-numeric: tabular-nums; font-weight: var(--mo-weight-bold); }
 }
 
+/* One filter look on every computer screen (design 2). The ids in :not() match nothing: they only put this above the
+   screens' own rules, so a new strip is one name in these lists. */
+@media (width >= 48em) {
+  html[data-customer] :is(.o-status-tabs, nav.o-pf-bar, .mo-book-filter, .o-pt-tabs, .o-mp-reco__toolbar):not(.o-bureau-filterbar, #_) {
+    background: none;
+    border: 0;
+    box-shadow: none;
+    padding-inline: 0;
+  }
+  html[data-customer] .o-mp-reco__toolbar.o-mp-reco__toolbar:not(#_) { padding-inline: var(--mo-s-7); }
+  html[data-customer] main :is(.o-status-tabs__chip, .o-bureau-filterbar__toggle:not([data-end]), .o-mp-reco__tab-btn, .o-mp-reco__chip-btn,
+    .tender-overview__chip, .o-docs__shortcuts button, .o-crm-tools button[aria-pressed], .o-expenses__filters button, .o-rp-pill,
+    .o-pt-tabs button, .o-finance nav button[aria-pressed], .o-pf-bar .o-link, .mo-book-filter button, .o-directory-settings nav a):not(#_) {
+    flex: none;
+    min-block-size: var(--design-hit);
+    padding-inline: var(--mo-s-5);
+    border: var(--o-hairline) solid transparent;
+    border-radius: var(--mo-r-md);
+    background: transparent;
+    box-shadow: none;
+    color: var(--mo-text-2);
+    font: var(--mo-weight-bold) var(--mo-text-md)/var(--mo-leading) var(--mo-font-ui);
+    &:hover { background: var(--mo-surface); }
+    &:is([aria-pressed="true"], [aria-current], [aria-selected="true"]) {
+      background: var(--bureau-selection, var(--mo-indigo-100));
+      color: var(--bureau-link, var(--mo-indigo));
+    }
+  }
+}
+
 /* Named-section Bureau sheets: clean 2-column primary section + tinted right summary section. */
 html[data-customer] [data-bureau="form"]:has(.o-sheet__group-title) {
   .o-sheet > .o-sheet__groups {
@@ -998,9 +1025,9 @@ html[data-customer] [data-bureau="form"]:has(.o-sheet__group-title) {
       .o-field { margin: 0; }
     }
     > .o-sheet__group:last-child {
-      background: var(--bureau-wash);
+      background: var(--bureau-card);
+      border-inline-start: var(--bureau-border);
       padding: var(--mo-s-5);
-      border-radius: var(--bureau-radius);
     }
     .o-sheet__group-title {
       grid-column: 1 / -1;

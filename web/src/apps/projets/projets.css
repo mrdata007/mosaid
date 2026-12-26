@@ -818,7 +818,6 @@ html[data-customer] .o-list-view[data-bureau="list"]:is([data-list="projet.proje
   .o-list__row [data-col="allocated"],
   .o-list__row [data-col="planned"] {
     font-variant-numeric: tabular-nums;
-    font-weight: var(--mo-weight-bold);
   }
 }
 

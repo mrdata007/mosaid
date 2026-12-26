@@ -37,7 +37,7 @@ export function ActivityMenuContent({ onClose }: { onClose: () => void }) {
             <div>
               <div className="o-activity-menu__title">{tv(`chatter.recordTypes.${r.recordType}`)}</div>
               <div className="o-activity-menu__counts">
-                <span data-due="overdue">{tv('chatter.systray.late', { count: r.overdue })}</span>
+                <span data-due={r.overdue > 0 ? 'overdue' : undefined}>{tv('chatter.systray.late', { count: r.overdue })}</span>
                 <span>{tv('chatter.systray.today', { count: r.today })}</span>
                 <span>{tv('chatter.systray.future', { count: r.planned })}</span>
               </div>

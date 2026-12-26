@@ -68,7 +68,7 @@ export function invoiceColumns(kind: 'invoices' | 'credit_notes'): ColumnDef<Inv
     { id: 'customer', labelKey: f('columns.customer'), widget: 'text', value: (r) => r.customerName, sort: 'customer', grow: true, info: draftRow },
     // 1568: the Facture d'acompte tag (invoices.list isDeposit), from the optional columns menu
     { id: 'type', labelKey: f('columns.type'), widget: 'badge', value: (r) => (r.isDeposit ? 'deposit' : null), badge: (r) => (r.isDeposit ? DEPOSIT_TAG : null), optional: 'hide', width: 150 },
-    { id: 'invoiceDate', labelKey: 'compta:journal.date', widget: 'date', value: (r) => r.invoiceDate, sort: 'date', optional: 'show', width: 128, info: draftRow },
+    { id: 'invoiceDate', labelKey: 'compta:journal.date', widget: 'date', value: (r) => r.invoiceDate, sort: 'date', optional: 'show', sayUnder: true, width: 128, info: draftRow },
     { id: 'dueDate', labelKey: 'compta:journal.dueDate', widget: 'text', value: dueCell, sort: 'due', priority: 2, optional: 'show', width: 116, danger: late, info: draftRow },
     { id: 'activity', labelKey: f('columns.activity'), widget: 'text', value: () => null, optional: 'show', width: 63, stub: true },
     // BTP-007: an opening (imported balance) has one amount, VAT not split: no HT cell, out of the HT sum, in the Total sum

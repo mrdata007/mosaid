@@ -136,6 +136,13 @@
   box-shadow: var(--mo-dd-shadow, var(--o-shadow-dropdown));
 }
 
+/* a ticked column the table has no room for: said under its name in the columns menu */
+.o-list__opt-note {
+  display: block;
+  color: var(--o-color-muted);
+  font-size: var(--mo-text-xs);
+}
+
 .o-searchview__suggestion {
   display: flex;
   align-items: center;
@@ -853,6 +860,9 @@ html[data-customer] .o-list:not([data-phone-cards]) thead th[data-num] .o-list__
   background: var(--o-color-badge-neutral);
   color: var(--o-color-badge-neutral-text);
 }
+
+/* Arabic letters go lower than Latin ones: two-line badges need more room. */
+[dir="rtl"] .o-badge { line-height: 1.4; }
 
 .o-badge[data-tone="success"] { background: var(--o-color-tone-ok-bg); color: var(--o-color-tone-ok-ink); }
 .o-badge[data-tone="info"] { background: var(--o-color-tone-info-bg); color: var(--o-color-tone-info-ink); }

@@ -919,8 +919,9 @@ html[data-customer] .o-list-view[data-bureau="list"]:is([data-list="chantiers.li
   .o-list__row [data-col="requests"],
   .o-list__row [data-col="lines"] {
     font-variant-numeric: tabular-nums;
-    font-weight: var(--mo-weight-bold);
   }
+  .o-list__row [data-col="progress"],
+  .o-list__row [data-col="requests"] { font-weight: var(--mo-weight-bold); }
 }
 
 /* Bureau polish for Chantiers & Demande forms (tables, progress bars, tabs, mode card) */

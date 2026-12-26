@@ -872,7 +872,6 @@ html[data-customer] :is(.o-list-view:has(.mo-settings-list-banner), [data-form^=
 html[data-customer] [data-form^="parametres."] .o-sheet__title.o-sheet__title { font-size: var(--mo-text-2xl); } /* audit M8: a record's title, as in every app */
 html[data-customer] :is(.o-list-view:has(.mo-settings-list-banner), [data-form^="parametres."]) > .o-cp { padding: var(--mo-s-4) var(--mo-s-5); border: 0; background: transparent; }
 html[data-customer] [data-form^="parametres."] .o-sheet { border: none; box-shadow: var(--settings-card); border-radius: var(--o-sheet-radius); }
-html[data-customer] .o-list-view:has(.mo-settings-list-banner) .o-list__scroll { padding-inline: var(--mo-s-5); }
 html[data-customer] .o-list-view:has(.mo-settings-list-banner) .o-list__row [data-col="name"] { font-weight: var(--mo-weight-bold); }
 html[data-customer] .o-list-view:has(.mo-settings-list-banner) .o-cp__start { gap: var(--mo-s-4); }
 html[data-customer] .o-list-view:has(.mo-settings-list-banner) .o-btn--primary { background: var(--mo-indigo); color: var(--design-on-ink); box-shadow: none; }
@@ -976,4 +975,9 @@ html[data-customer] .o-list-view:has(.mo-settings-list-banner) .o-pending { box-
 }
 @media (width >= 48em) {
   html[data-customer] :is(.o-list-view:has(.mo-settings-list-banner), [data-form^="parametres."]) { --settings-card: 0 0 0 var(--o-hairline) var(--settings-edge); }
+}
+
+/* The text above a settings list keeps the page margin. */
+@media (width >= 48em) {
+  html[data-customer] .mo-settings-list-banner > * { margin-inline: var(--mo-s-7); }
 }

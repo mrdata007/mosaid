@@ -3,7 +3,7 @@
 // /abonnement stays reachable (without the navbar, whose reads the API refuses then).
 import { mePermissions } from '@erp/contract';
 import { useQueryClient } from '@tanstack/react-query';
-import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useSyncExternalStore, type RefObject } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore, type RefObject } from 'react';
 import { Link, Outlet, useLocation, useMatch, useRouteError } from 'react-router';
 import { useTrailRecorder } from './in-app-history';
 import { useTranslation } from 'react-i18next';
@@ -108,7 +108,8 @@ function SkipLink({ main }: { main: RefObject<HTMLElement | null> }) {
 
 function Frame() {
   const main = useRef<HTMLElement>(null);
-  const assistantSlot = useRef<HTMLSpanElement>(null);
+  // a state, not a ref: the bar may be drawn after the assistant already knows the person's rights
+  const [assistantSlot, setAssistantSlot] = useState<HTMLSpanElement | null>(null);
   const granted = usePermissions();
   const isPoste = Boolean(useMatch('/a/poste/*'));
   return (
@@ -118,7 +119,7 @@ function Frame() {
         <PlanStrip />
         <OfflineStrip />
         <LegacyPermissions>
-          <Navbar assistantSlot={assistantSlot} />
+          <Navbar assistantSlot={setAssistantSlot} />
           <main ref={main} id="contenu" className="o-action-manager">
             {/* 0194: owner / admins only (who holds an admin role; the owner who has not activated his seat) */}
             <ErrorBoundary fallback={() => null}>
@@ -138,7 +139,7 @@ function Frame() {
           </main>
         </LegacyPermissions>
         <ErrorBoundary fallback={() => null}>
-          <AssistantWidget headerRef={assistantSlot} />
+          <AssistantWidget slot={assistantSlot} />
         </ErrorBoundary>
       </div>
     </VoiceChatProvider>

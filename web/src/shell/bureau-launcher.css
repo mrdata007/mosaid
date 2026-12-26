@@ -21,8 +21,9 @@ html[data-customer] .o-home:has(.mo-launch__title) {
   flex-wrap: wrap;
   align-items: center;
   gap: var(--mo-s-3);
-  background: var(--design-selected, var(--mo-indigo-100));
+  background: var(--mo-surface);
   color: var(--design-ink, var(--mo-ink));
+  border: var(--o-hairline) solid var(--o-color-border);
   border-radius: var(--mo-s-5);
   padding: var(--mo-s-3);
 }

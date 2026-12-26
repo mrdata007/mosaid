@@ -22,13 +22,13 @@
   html[data-customer] .o-cp:has(h1.o-breadcrumbs__title) .o-breadcrumbs { margin: 0; white-space: normal; overflow: visible; }
   html[data-customer] .o-cp:has(h1.o-breadcrumbs__title) .o-breadcrumbs__item { white-space: normal; }
 
-  /* Audit M7: every page title starts on one line; a parent's crumb stands above it, never before it */
+  /* Audit M7: every page title starts on one line, at one height; a parent's link stands beside it, after it */
   /* round 3, item 7: and every "Nouveau" ends on one line, the same distance from the other side */
   html[data-customer] .o-cp.o-cp:has(h1.o-breadcrumbs__title):has(.o-breadcrumbs) { padding-inline: var(--mo-s-7); }
   /* a list with a filter panel pads its whole view: the header adds only the rest */
   html[data-customer] .o-list-view[data-bureau][data-panel] > .o-cp.o-cp:has(h1.o-breadcrumbs__title):has(.o-breadcrumbs) { padding-inline-end: calc(var(--mo-s-7) - var(--bureau-pad)); }
-  html[data-customer] .o-cp:has(h1.o-breadcrumbs__title) .o-breadcrumbs:has(> li + li) { flex-wrap: wrap; }
-  html[data-customer] .o-cp:has(h1.o-breadcrumbs__title) .o-breadcrumbs__item:not(:last-child) { flex-basis: 100%; }
+  html[data-customer] .o-cp:has(h1.o-breadcrumbs__title) .o-breadcrumbs:has(> li + li) { flex-wrap: wrap; align-items: baseline; column-gap: var(--mo-s-3); }
+  html[data-customer] .o-cp:has(h1.o-breadcrumbs__title) .o-breadcrumbs__item:last-child { order: -1; margin-inline-end: var(--mo-s-3); }
   html[data-customer] .o-cp:has(h1.o-breadcrumbs__title) .o-breadcrumbs__item:last-child > .o-breadcrumbs__sep { display: none; }
 
   /* a page's own header: the title first, whatever the page put beside it at the end of the row */
@@ -60,9 +60,20 @@
 
   /* the whole filter is read: the tags wrap under one another, never cut */
   html[data-customer] .o-cp .o-searchview__box { flex-wrap: wrap; block-size: auto; }
-  html[data-customer] .o-cp .o-searchview__facets { flex-wrap: wrap; overflow: visible; max-inline-size: 100%; }
-  html[data-customer] .o-cp .o-facet { block-size: auto; max-inline-size: 100%; }
+  /* the tags flow in the box itself: the magnifier stays with the first one */
+  html[data-customer] .o-cp .o-searchview__facets { display: contents; }
+  html[data-customer] .o-cp .o-facet { flex: 0 1 auto; align-self: center; block-size: auto; max-inline-size: 100%; }
   html[data-customer] .o-cp .o-facet__values { white-space: normal; overflow-wrap: anywhere; }
+  /* a long tag shares its first line with the magnifier: it never leaves it alone above (audit 4) */
+  html[data-customer] .o-cp .o-facet { max-inline-size: calc(100% - var(--mo-s-9)); }
+  /* the arrow is as high as the box, however many lines the tags take */
+  html[data-customer] .o-cp .o-searchview > .o-dropdown { display: flex; align-self: stretch; }
+  html[data-customer] .o-cp .o-searchview .o-searchview__toggle { block-size: auto; }
+
+  /* one ring around the whole search, arrow included; none on the field inside (audit 12) */
+  html[data-customer] .o-searchview:has(.o-searchview__input:focus) { border-radius: var(--mo-r-md); box-shadow: var(--mo-focus); }
+  html[data-customer] .o-searchview .o-searchview__box .o-searchview__input:focus-visible,
+  html[data-customer] [data-bureau] .o-bureau-filters .o-searchview .o-searchview__input:focus-visible { outline: none; box-shadow: none; }
 
   /* one solid button per page top: the empty box or the error that offers the next step keeps it */
   html[data-customer] :is(.o-view, .o-list-view, .o-kanban-view, .o-directory-settings, .o-pf-view):has(.o-content .o-state .o-btn--primary) > .o-cp .o-btn--primary {
@@ -101,6 +112,15 @@ html[data-customer] .o-cp :is(.o-cp__start, .o-cp__actions) > .o-btn--primary {
     grid-template-areas: "title search tools actions";
   }
 }
+/* A search with tags to read takes its own row where the title would leave it too little (audit 4, analysis pages) */
+@media (80em <= width < 96em) {
+  html[data-customer] .o-cp.o-cp[data-row]:has(.o-searchview[data-wrap-facets] .o-facet, .o-searchview .o-facet ~ .o-facet) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas: "title actions" "search tools";
+    &:has(> .o-cp__end:empty) { grid-template-areas: "title actions" "search search"; }
+    .o-searchview { max-inline-size: none; }
+  }
+}
 
 /* the same controls in every page header, whatever view is under it */
 @media (width >= 48em) {
@@ -134,11 +154,6 @@ html[data-customer] .o-cp :is(.o-cp__start, .o-cp__actions) > .o-btn--primary {
 /* a page with no search keeps Nouveau at the end of the title's line */
 @media (width >= 48em) {
   html[data-customer] .o-cp:not([data-row]) > .o-cp__actions { margin-inline-start: auto; }
-}
-
-/* Audit M11: Arabic lines are taller; the header gives the room back so the first row stays as high as in French */
-@media (width >= 64em) {
-  html[data-customer][dir="rtl"] .o-list-view > .o-cp:has(h1.o-breadcrumbs__title) { padding-block: var(--mo-s-2) var(--mo-s-1); }
 }
 
 /* One empty state, everywhere: two quiet lines on the page. An empty list never looks more important than a full one;
@@ -190,4 +205,16 @@ html[data-customer] .o-list__expand {
   html[data-customer] .o-cp .o-searchview .o-searchview__box { box-sizing: border-box; min-block-size: var(--design-target); }
   html[data-customer] .o-cp .o-searchview__box :is(.o-searchview__input, .o-facet) { margin-block: calc(-1 * var(--o-hairline)); }
   html[data-customer] .o-cp .o-searchview .o-searchview__toggle { block-size: auto; min-block-size: var(--design-target); }
+}
+
+/* The first block under the title starts where the title starts (design 3). One list for the screens that set their own,
+   narrower side padding (computers only: on a tablet or a phone on its side the wider
+   sides add lines); the id matches nothing and only puts this above those rules. */
+@media (width >= 64em) {
+  html[data-customer] :is(.o-kanban, .o-summary-controls, .o-dragboard, .o-analysis__toolbar, .o-crm-tools, .o-stock-scan, .o-mp-notices__banner,
+    .o-ps.o-list-view > .o-content, .o-pt.o-list-view > .o-content):not(#_) { padding-inline: var(--mo-s-7); }
+  html[data-customer] .o-graph-bars:not(#_) { margin-inline: var(--mo-s-7); }
+  html[data-customer] .o-inbox__panel:not(#_) { padding-inline-start: var(--mo-s-7); }
+  html[data-customer] .o-list-view[data-bureau][data-panel] > .o-content:not(#_) { padding-inline-start: var(--mo-s-3); }
+  html[data-customer] .o-list-view > .o-content:has(> .o-list):not(#_) { padding-inline: var(--mo-s-7); }
 }

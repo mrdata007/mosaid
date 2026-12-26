@@ -1,6 +1,6 @@
 .o-finance {
   padding: var(--mo-s-5);
-  background: var(--mo-surface-2);
+  background: var(--design-page);
   color: var(--mo-text);
   .o-finance-page { max-inline-size: calc(14 * var(--mo-s-11)); margin-inline: auto; }
   h2, h3, p, dl, dd { margin: 0; }

@@ -116,7 +116,7 @@ export const VARIANTES_LIST = defineList({
   columns: [
     star,
     { id: 'code', labelKey: 'ventes:produits.columns.code', widget: 'text', value: (r) => r.code, sort: 'code', width: 132 },
-    { id: 'name', labelKey: 'ventes:produits.columns.variantName', widget: 'text', value: (r) => r.name, sort: 'name', grow: true },
+    { id: 'name', labelKey: 'ventes:produits.columns.variantName', widget: 'text', value: (r) => r.name, sort: 'name', grow: true, strong: true },
     { id: 'values', labelKey: 'ventes:produits.columns.variantValues', widget: 'text', value: () => null, width: 150, optional: 'show', stub: true },
     salePrice,
     cost,

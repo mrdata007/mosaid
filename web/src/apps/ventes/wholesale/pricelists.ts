@@ -41,7 +41,7 @@ export const LISTES_PRIX_LIST = defineLocalList({
   key: 'ventes.wholesale.pricelists',
   rowId: (r: PriceListRow) => r.id,
   columns: [
-    { id: 'name', labelKey: k('columns.name'), widget: 'text', value: (r: PriceListRow) => r.name, sort: 'name', grow: true },
+    { id: 'name', labelKey: k('columns.name'), widget: 'text', value: (r: PriceListRow) => r.name, sort: 'name', grow: true, strong: true },
     {
       id: 'default',
       labelKey: k('columns.default'),

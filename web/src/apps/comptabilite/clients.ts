@@ -138,7 +138,7 @@ function paymentsListDef(direction: Direction) {
     rowId: (r: PaymentRow) => r.id,
     columns: [
       { id: 'date', labelKey: p('columns.date'), widget: 'date', value: (r: PaymentRow) => r.paidOn, sort: 'date', width: 92 },
-      { id: 'number', labelKey: p('columns.number'), widget: 'text', value: (r: PaymentRow) => paymentNumber(r), phoneWidth: 98, width: 130 },
+      { id: 'number', labelKey: p('columns.number'), widget: 'text', value: (r: PaymentRow) => paymentNumber(r), phoneWidth: 98, width: 130, strong: true },
       { id: 'journal', labelKey: p('columns.journal'), widget: 'text', value: () => null, width: 67, stub: true },
       { id: 'method', labelKey: p('columns.method'), widget: 'text', value: (r: PaymentRow) => i18n.t(`money.method.${r.method}`, { ns: 'compta' }), width: 141 },
       { id: 'partner', labelKey: partnerKey, widget: 'text', value: (r: PaymentRow) => r.partnerName, sort: 'partner', grow: true },

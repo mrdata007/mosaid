@@ -8,8 +8,11 @@
   align-items: flex-start;
   overflow: auto;
   padding: var(--o-dialog-top) var(--o-cp-pad-inline);
-  background: color-mix(in srgb, var(--o-color-text-strong) 45%, transparent);
+  background: color-mix(in srgb, var(--mo-ink) 45%, transparent);
 }
+
+/* a dark veil in both modes: the dialog is the brightest thing on the screen */
+[data-theme="dark"] .o-dialog-backdrop { background: color-mix(in srgb, var(--mo-ink) 60%, transparent); }
 
 .o-dialog-backdrop[data-centered] {
   align-items: safe center;

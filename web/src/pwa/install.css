@@ -55,16 +55,10 @@
   display: grid;
   gap: 0.6rem;
   padding: 1rem;
-  border: 1px solid #e2dafa;
+  border: var(--o-hairline) solid var(--o-color-border);
   border-radius: 1rem;
-  background: linear-gradient(125deg, #f0ebff, #fbfaff);
-  color: #251d4d;
-}
-
-[data-theme='dark'] .mo-install__why {
-  border-color: #3d3770;
-  background: #25214a;
-  color: #efecff;
+  background: var(--o-color-surface);
+  color: var(--o-color-text-strong);
 }
 
 .mo-install__why ul {
@@ -273,19 +267,13 @@
   align-items: center;
   gap: 0.6rem 0.9rem;
   padding: 0.75rem 1rem;
-  border: 1px solid #e2dafa;
+  border: var(--o-hairline) solid var(--o-color-border);
   border-radius: 0.9rem;
-  background: #f6f3ff;
-  color: #251d4d;
+  background: var(--o-color-surface);
+  color: var(--o-color-text-strong);
   font-size: 1rem;
   line-height: 1.4;
   animation: mo-phone-hint-in 250ms ease-out both;
-}
-
-[data-theme='dark'] .mo-phone-hint {
-  border-color: #3d3770;
-  background: #25214a;
-  color: #efecff;
 }
 
 .mo-phone-hint__icon {
@@ -388,4 +376,14 @@
 }
 @media (pointer: fine) and (width >= 64em) {
   .mo-install__tab { min-block-size: var(--design-target, 2.25rem); }
+}
+
+/* The title starts at the height of every page's title. */
+@media (width >= 48em) {
+  html[data-customer] .mo-install { padding-block-start: var(--mo-s-4); }
+}
+
+/* Section titles stay under the page title (DESIGN 12, line 10). */
+@media (width >= 48em) {
+  html[data-customer] .mo-install :is(h2, .mo-install__step h2) { font-size: var(--mo-touch-text-md); }
 }
