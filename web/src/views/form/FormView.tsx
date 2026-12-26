@@ -5,7 +5,7 @@
 import '../../i18n/ns/views';
 import { useQueryClient } from '@tanstack/react-query';
 import { meCompany } from '@erp/contract';
-import { lazy, Suspense, useEffect, useId, useMemo, useRef, useState, type ReactElement } from 'react';
+import { lazy, Suspense, useEffect, useId, useLayoutEffect, useMemo, useRef, useState, type ReactElement } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Link, useBlocker, useLocation, useNavigate } from 'react-router';
 import { draftChanged, expectedOf, forgetSave, saveUnanswered } from '../../api/draft-revision';
@@ -636,26 +636,7 @@ function FormScreen({ def, rec, isNew, source, ctx, onHold }: { def: AnyForm; re
         }
         middle={
           rec && (smart.length > 0 || more.length > 0) ? (
-            <div className="o-smart-buttons">
-              {smart.map((b) => (
-                <SmartButtonView key={b.id} b={b} onDocuments={openDocuments} />
-              ))}
-              {more.length > 0 && (
-                <Dropdown
-                  label={t('form.more')}
-                  button={
-                    <>
-                      {t('form.more')}
-                      <CaretDownIcon className="o-smart__caret" />
-                    </>
-                  }
-                  buttonClassName="o-smart o-smart--more"
-                  menuClassName="o-menu o-smart__menu"
-                >
-                  {() => more.map((b) => <SmartButtonView key={b.id} b={b} menu />)}
-                </Dropdown>
-              )}
-            </div>
+            <SmartButtons smart={smart} more={more} changed={dirty} onDocuments={openDocuments} />
           ) : undefined
         }
         end={
@@ -956,16 +937,69 @@ const SMART_ICONS: Record<SmartButton['icon'], (p: { className?: string }) => Re
   swap: SwapIcon,
 };
 
+/**
+ * The record bar stays on one line: on a computer, the smart buttons that would wrap, or squeeze the record's name,
+ * fold from the last one into "More" (a changed record gives their room to Save and Discard).
+ */
+function SmartButtons({ smart, more, changed, onDocuments }: { smart: SmartButton[]; more: SmartButton[]; changed: boolean; onDocuments: () => void }) {
+  const { t } = useTranslation('views');
+  const box = useRef<HTMLDivElement>(null);
+  const [width, setWidth] = useState(0);
+  const [fold, setFold] = useState({ for: '', n: 0 });
+  useEffect(() => {
+    const bar = box.current?.closest('.o-cp');
+    if (!bar || typeof ResizeObserver === 'undefined') return undefined;
+    const observer = new ResizeObserver(([e]) => setWidth(Math.round(e?.contentRect.width ?? 0)));
+    observer.observe(bar);
+    return () => observer.disconnect();
+  }, []);
+  const key = `${width} ${changed} ${smart.map((b) => `${b.id} ${b.number ?? b.count}`).join()}`;
+  const n = fold.for === key ? fold.n : 0;
+  useLayoutEffect(() => {
+    const el = box.current;
+    if (!el || n >= smart.length || showStubs() || !window.matchMedia?.('(width >= 64em)').matches) return;
+    const first = el.firstElementChild as HTMLElement | null;
+    const wraps = [...el.children].some((k) => (k as HTMLElement).offsetTop !== first?.offsetTop);
+    const name = el.closest('.o-cp')?.querySelector<HTMLElement>('.o-form-crumbs__current');
+    // 240 px holds about thirty letters: a longer name may end with "…", a shorter room may not
+    const cut = !!name && name.clientWidth < 240 && name.scrollWidth > name.clientWidth + 1;
+    if (wraps || cut) setFold({ for: key, n: n + 1 });
+  });
+  const folded = [...smart.slice(smart.length - n), ...more];
+  return (
+    <div className="o-smart-buttons" ref={box}>
+      {smart.slice(0, smart.length - n).map((b) => (
+        <SmartButtonView key={b.id} b={b} onDocuments={onDocuments} />
+      ))}
+      {folded.length > 0 && (
+        <Dropdown
+          label={t('form.more')}
+          button={
+            <>
+              {t('form.more')}
+              <CaretDownIcon className="o-smart__caret" />
+            </>
+          }
+          buttonClassName="o-smart o-smart--more"
+          menuClassName="o-menu o-smart__menu"
+        >
+          {() => folded.map((b) => <SmartButtonView key={b.id} b={b} menu onDocuments={onDocuments} />)}
+        </Dropdown>
+      )}
+    </div>
+  );
+}
+
 /** A smart button (catalogue V-03 / V-11): icon, label, then the count (or the document's number) or a second label; stubs and inert ones do nothing. */
 function SmartButtonView({ b, menu = false, onDocuments }: { b: SmartButton; menu?: boolean; onDocuments?: () => void }) {
   const label = useLabel();
   const Icon = SMART_ICONS[b.icon];
   const location = useLocation();
   const value = b.number ?? b.count;
-  if (b.to && !menu)
+  if (b.to)
     return (
       // the opened record's breadcrumb leads back here
-      <Link className={b.count === null || b.fit ? 'o-smart o-smart--fit' : 'o-smart'} to={b.to} state={{ searchCaption: b.searchCaption, from: `${location.pathname}${location.search}` }}>
+      <Link className={menu ? 'o-menu__item o-smart o-smart--menu' : b.count === null || b.fit ? 'o-smart o-smart--fit' : 'o-smart'} role={menu ? 'menuitem' : undefined} to={b.to} state={{ searchCaption: b.searchCaption, from: `${location.pathname}${location.search}` }}>
         <Icon className="o-smart__icon" />
         <span className="o-smart__text">
           <span className="o-smart__label">{label(b.labelKey)}</span>

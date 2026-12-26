@@ -6,7 +6,7 @@ import { mePermissions } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { createQueryClient } from '../../../api/query';
 import { fixture, fixtureTransport } from '../../../api/transport';
 import { SessionGate } from '../../../auth/SessionGate';
@@ -285,6 +285,28 @@ describe('Customer form (contacts.md K-10 / K-11)', () => {
     expect(legalName).toHaveValue(FIRST.name);
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
     await waitFor(() => expect(server.customers.updates).toEqual([{ customerId: FIRST.id, fields: { name: 'Nouveau Nom Commercial' } }]));
+  });
+});
+
+describe('record bar (computer)', () => {
+  it('smart buttons that would wrap fold from the last one into "Plus", and stay links', async () => {
+    // jsdom lays nothing out: say "computer", and draw every button after the first one on a second line
+    vi.stubGlobal('matchMedia', (query: string) => ({ matches: query === '(width >= 64em)', media: query, addEventListener: () => {}, removeEventListener: () => {} }));
+    const top = vi.spyOn(HTMLElement.prototype, 'offsetTop', 'get').mockImplementation(function (this: HTMLElement) {
+      return this.parentElement?.classList.contains('o-smart-buttons') && this.previousElementSibling ? 40 : 0;
+    });
+    try {
+      const { user } = renderAt(`/a/ventes/clients/${FIRST.id}`, [...ALL, 'sales.manage']);
+      const more = await screen.findByRole('button', { name: 'Plus' }, { timeout: 15_000 });
+      await waitFor(() => expect(document.querySelectorAll('.o-smart-buttons > a, .o-smart-buttons > button')).toHaveLength(0));
+      await user.click(more);
+      const items = screen.getAllByRole('menuitem');
+      expect(items.length).toBeGreaterThan(1);
+      expect(items.some((x) => x.tagName === 'A' && x.getAttribute('href')?.startsWith('/a/'))).toBe(true);
+    } finally {
+      top.mockRestore();
+      vi.unstubAllGlobals();
+    }
   });
 });
 
