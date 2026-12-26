@@ -1172,3 +1172,9 @@ html[data-customer] .o-list {
 @media (width >= 48em) {
   html[data-customer] .o-list-view .o-list :is(th, td)[data-num] { padding-inline: var(--mo-s-4); }
 }
+
+/* a state named under its record takes two lines when the column is a word short, never a cut word */
+.o-list__under-item > .o-badge {
+  max-inline-size: 100%;
+  white-space: normal;
+}

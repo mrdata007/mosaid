@@ -121,12 +121,15 @@ for (const lang of ['fr', 'ar'] as const) {
         const a = name.getBoundingClientRect();
         const b = tag.getBoundingClientRect();
         const row = tag.parentElement!.getBoundingClientRect();
+        // a launcher tile too narrow for both puts the mark under the name, never cuts the name
+        const below = b.top >= a.bottom - 1;
         return {
-          offset: Math.abs(a.y + a.height / 2 - b.y - b.height / 2),
+          offset: below ? 0 : Math.abs(a.y + a.height / 2 - b.y - b.height / 2),
+          whole: name.scrollWidth <= name.clientWidth + 1,
           size: parseFloat(getComputedStyle(tag).fontSize),
           ratio: parseFloat(getComputedStyle(tag).fontSize) / parseFloat(getComputedStyle(name).fontSize),
           inside: b.left >= row.left - 1 && b.right <= row.right + 1 && tag.scrollWidth <= tag.clientWidth + 1,
-          follows: document.dir === 'rtl' ? b.right <= a.left : b.left >= a.right,
+          follows: below || (document.dir === 'rtl' ? b.right <= a.left : b.left >= a.right),
         };
       });
       expect(fit.offset).toBeLessThanOrEqual(1);
@@ -134,7 +137,7 @@ for (const lang of ['fr', 'ar'] as const) {
       // the smallest text the project allows (12 px), and never as big as the name
       expect(fit.size).toBe(12);
       expect(fit.ratio).toBeLessThan(1);
-      expect(fit.inside && fit.follows).toBe(true);
+      expect(fit.inside && fit.follows && fit.whole).toBe(true);
     }
     await page.goto(`/apps?lang=${lang}`);
     await expect(page.locator('html')).toHaveAttribute('dir', lang === 'ar' ? 'rtl' : 'ltr');

@@ -34,6 +34,7 @@ import { withCrmEvent } from './events';
 import { stageLabel, activityBar, BASE, ck, columnInput } from './logic';
 import { OPP_SEARCH, PIPELINE_LIST, type OppRow } from './opportunities';
 import { Avatar, Refusal, Stars, TagChips } from './ui';
+import { useMediaQuery } from '../../styles/useMediaQuery';
 
 function OppCard({ o }: { o: OppRow }) {
   const label = useLabel();
@@ -205,7 +206,9 @@ export function PipelineBoard() {
   const showEmpty = empty && agg.isSuccess && quick === null;
   const filtered = base.search || base.filters.some((id) => id !== 'mine');
   const offerCreate = showEmpty && canWrite && !filtered;
-  const showNew = canWrite && !!stages.data?.length && !pending && quick === null && !(empty && agg.isPending);
+  const phone = useMediaQuery('(width < 48em)');
+  // a computer keeps « Nouveau » at the top even on an empty board (drawn outlined); a phone has the box's button only
+  const showNew = canWrite && !!stages.data?.length && !pending && quick === null && !(empty && agg.isPending) && !(phone && offerCreate);
 
   let body;
   if (stages.isPending) body = <Loading rows={4} />;

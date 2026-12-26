@@ -172,7 +172,11 @@ for (const lang of ['fr', 'ar']) {
     await page.goto(`/a/crm/pipeline?lang=${lang}`);
     const create = page.getByRole('button', { name: lang === 'ar' ? 'إنشاء فرصة تجارية' : 'Créer une opportunité', exact: true });
     await expect(create).toBeInViewport({ ratio: 1 });
-    await expect(page.locator('[data-bureau="pipeline"] .o-btn--primary')).toHaveCount(1);
+    // one SOLID button: the box's; on a computer the header keeps its « Nouveau », outlined (a phone has none)
+    await expect(page.locator('[data-bureau="pipeline"] .o-content .o-btn--primary')).toHaveCount(1);
+    const header = page.locator('[data-bureau="pipeline"] .o-cp .o-btn--primary');
+    if (isMobile) await expect(header).toHaveCount(0);
+    else expect(await header.evaluate((e) => getComputedStyle(e).backgroundColor)).not.toBe(await create.evaluate((e) => getComputedStyle(e).backgroundColor));
     await expect(page.locator('.o-dragboard__column')).toHaveCount(4);
     await expect(page.locator('.o-dragboard__empty')).toHaveCount(0);
     if (isMobile) {

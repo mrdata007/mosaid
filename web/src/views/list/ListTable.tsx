@@ -154,8 +154,7 @@ export function ListTable<Row>(p: ListTableProps<Row>) {
   const basis = `${room}|${candidates.map((c) => c.id).join()}|${p.rows.map(p.rowId).join()}|${p.groups?.length ?? 0}`;
   const [seen, setSeen] = useState<{ basis: string; measured: Record<string, number>; pinned: string[]; extra: number; steps: number }>({ basis: '', measured: {}, pinned: [], extra: 0, steps: 0 });
   const fixes = seen.basis === basis ? seen : { basis, measured: {}, pinned: [], extra: 0, steps: 0 };
-  // the cell padding as this look draws it (read below), so a column really holds its widest value
-  const pad = font?.pad ?? PAD_PX;
+  const pad = PAD_PX;
   const fit = fitting
     ? fitColumns(
         candidates.map((c, i): FitColumn => {

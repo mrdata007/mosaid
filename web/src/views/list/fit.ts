@@ -169,7 +169,7 @@ export function columnNeeds<Row>(
   const word = widest(pieces, fp, bold) + extra + pad;
   min = Math.max(min, headMin, badge ? word : Math.min(word, MAX_TEXT_FLOOR * scale));
   // a date or an amount said as text (a due date) is one piece; what the browser drew wins over the estimate
-  if (!badge) min = Math.max(min, opts.measured ?? widest(sample.texts.filter(isFigure), fp, bold) + pad);
+  if (!badge) min = Math.max(min, opts.measured ?? widest(sample.texts.filter(isFigure), fp, bold) + (opts.headPad ?? pad));
   const whole = longest + extra + pad;
   const pref = Math.max(min, c.width ?? Math.min(whole, 2 * MAX_TEXT_FLOOR * scale));
   // A person moved under the record shares a line with the field label and avatar.
