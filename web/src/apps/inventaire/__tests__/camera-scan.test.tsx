@@ -3,7 +3,7 @@
 // un article" (catalog.edit only), camera refused, the camera stopped on close, a receipt line, the stock search.
 // Fictitious data only.
 import { mePermissions } from '@erp/contract';
-import { cleanup, render, screen, waitFor, within } from '@testing-library/react';
+import { act, cleanup, render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -267,6 +267,21 @@ describe('the button only where a camera is', () => {
     enumerateDevices.mockResolvedValue([{ kind: 'audioinput' }, { kind: 'videoinput' }]);
     renderAt('/a/inventaire/stock');
     expect(await screen.findByRole('button', { name: SCAN_BUTTON }, SLOW)).toBeInTheDocument();
+  });
+});
+
+describe('while the device list is read', () => {
+  it('keeps the button\'s place, marked busy, then draws the button there', async () => {
+    let answer: (list: { kind: string }[]) => void = () => {};
+    const enumerateDevices = vi.fn(() => new Promise<{ kind: string }[]>((resolve) => { answer = resolve; }));
+    Object.defineProperty(navigator, 'mediaDevices', { configurable: true, value: { getUserMedia, enumerateDevices } });
+    renderAt('/a/inventaire/interne/new');
+    await waitFor(() => expect(document.querySelector('.o-scan__open--wait[aria-busy="true"]')).not.toBeNull(), SLOW);
+    expect(screen.queryByRole('button', { name: SCAN_BUTTON })).toBeNull();
+    await waitFor(() => expect(enumerateDevices).toHaveBeenCalled());
+    act(() => answer([{ kind: 'videoinput' }]));
+    expect(await screen.findByRole('button', { name: SCAN_BUTTON }, SLOW)).toBeInTheDocument();
+    expect(document.querySelector('.o-scan__open--wait')).toBeNull();
   });
 });
 

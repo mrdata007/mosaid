@@ -61,7 +61,8 @@ export function BarcodeScanButton(props: ScannerOptions & { className?: string; 
   const { t } = useTranslation('views');
   const [open, setOpen] = useState(false);
   const offered = useCameraOffered();
-  if (offered === undefined) return null;
+  // the button's place while the devices are read, so nothing under it moves on a phone when it appears
+  if (offered === undefined) return <span className={`o-btn o-scan__open o-scan__open--wait${props.className ? ` ${props.className}` : ''}`} aria-busy="true" />;
   if (!offered) return props.quietWithoutCamera ? <PhoneAlsoHint /> : <PhoneHint />;
   return (
     <>

@@ -14,6 +14,11 @@ html.o-scan-open {
   font-weight: var(--o-font-weight-strong);
 }
 
+/* the devices are still being read: the button's place, nothing drawn */
+.o-scan__open.o-scan__open--wait {
+  visibility: hidden;
+}
+
 .o-scan {
   position: fixed;
   inset: 0;
