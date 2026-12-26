@@ -64,7 +64,10 @@
     background: var(--design-selected);
     color: var(--design-selected-ink);
     font-weight: var(--mo-weight-bold);
-    box-shadow: inset 0 calc(-1 * var(--mo-s-1)) var(--design-accent);
+  }
+
+  @media (width < 48em) {
+    .o-status-tabs__chip[aria-pressed="true"] { box-shadow: inset 0 calc(-1 * var(--mo-s-1)) var(--design-accent); }
   }
 
   .o-status-tabs__chip:focus-visible { box-shadow: var(--mo-focus); }
@@ -315,7 +318,7 @@ html[data-customer] :is(.o-list-view, .o-kanban-view):has(.o-status-tabs) {
 
   .o-state .o-btn:focus-visible, :is(.o-cp__start, .o-cp__actions) > .o-btn:focus-visible { box-shadow: var(--mo-focus); }
 
-  .o-state__title { font-weight: var(--mo-weight-display); }
+  @media (width < 48em) { .o-state__title { font-weight: var(--mo-weight-display); } }
   .o-state__help { max-inline-size: 48ch; line-height: var(--mo-leading); }
   .o-state__actions .o-btn { min-block-size: var(--mo-s-10); }
 }

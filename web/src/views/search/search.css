@@ -35,6 +35,12 @@
   overflow-wrap: anywhere;
 }
 
+/* a search with chips takes the room the header has, and its text input shares the chips' line where it can */
+@media (width >= 64em) {
+  html[data-customer] .o-cp[data-row] .o-searchview:has(.o-facet) { max-inline-size: none; }
+  html[data-customer] .o-searchview:has(.o-facet) .o-searchview__input { flex: 1 1 3em; min-inline-size: 3em; inline-size: 3em; }
+}
+
 /* UI sweep round 2 (2026-12-11): on a phone a search WITH chips wraps them onto further lines and shows them whole ("Date de la
 commande : 365 derniers jours" was cut to "Date de la ..."), as the analysis searches of G6 do on a desktop. */
 @media (width < 48em) {

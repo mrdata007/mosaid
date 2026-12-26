@@ -258,7 +258,7 @@ html[data-customer] :is(.o-list-view, .o-kanban-view):has(.o-po-kpis) {
 
   .o-state .o-btn:focus-visible, :is(.o-cp__start, .o-cp__actions) > .o-btn:focus-visible { box-shadow: var(--mo-focus); }
 
-  .o-state__title { font-weight: var(--mo-weight-display); }
+  @media (width < 48em) { .o-state__title { font-weight: var(--mo-weight-display); } }
   .o-state__help { max-inline-size: 48ch; line-height: var(--mo-leading); }
   .o-state__actions .o-btn { min-block-size: var(--mo-s-10); }
 }

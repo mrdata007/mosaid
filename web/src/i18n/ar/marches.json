@@ -1601,7 +1601,7 @@
       "billed": "المفوتَر (TTC)",
       "billedSub": "{{pct}} من الصفقة",
       "paid": "المحصَّل",
-      "outstanding": "المبلغ المستحق:",
+      "outstanding": "المبلغ المستحق",
       "blocked": "الأموال المحجوزة"
     },
     "amount": {

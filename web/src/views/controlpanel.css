@@ -141,18 +141,21 @@ html[data-customer] .o-cp :is(.o-cp__start, .o-cp__actions) > .o-btn--primary {
   html[data-customer][dir="rtl"] .o-list-view > .o-cp:has(h1.o-breadcrumbs__title) { padding-block: var(--mo-s-2) var(--mo-s-1); }
 }
 
-/* One empty state (round 3, item 18): a page that is not a Bureau one draws the same box */
+/* One empty state, everywhere: two quiet lines on the page. An empty list never looks more important than a full one;
+   an error keeps its card (bureau.css). */
 @media (width >= 48em) {
-  html[data-customer] .o-content :is(.o-list-empty, .o-state--empty:not(.o-list-empty > *, .o-calc-panel *, .mo-ws-panel *)):not([data-bureau] *) {
+  html[data-customer] :is(.o-content, .o-docs) :is(.o-list-empty, .o-state--empty:not(.o-list-empty > *, .o-calc-panel *, .mo-ws-panel *)) {
     box-sizing: border-box;
     inline-size: min(100%, calc(10 * var(--mo-s-11)));
     margin: var(--mo-s-5) auto;
     padding: var(--mo-s-8) var(--mo-s-5);
-    background: var(--mo-surface);
-    border: var(--o-hairline) solid var(--design-rule);
-    border-radius: var(--mo-s-5);
+    background: transparent;
+    border: 0;
+    border-radius: 0;
+    box-shadow: none;
   }
-  html[data-customer] .o-content .o-list-empty > .o-state--empty:not([data-bureau] *) { padding: 0; }
+  html[data-customer] :is(.o-content, .o-docs) .o-list-empty > .o-state--empty { padding: 0; }
+  html[data-customer] :is(.o-content, .o-docs) .o-state--empty .o-state__title.o-state__title { font: 600 var(--mo-text-lg)/1.3 var(--mo-font-ui); letter-spacing: normal; }
 }
 
 /* Rule 21: a link is never told by its colour alone, and it is at least 24 px to click. Here, not in base.css: the
@@ -180,4 +183,11 @@ html[data-customer] [data-no-access] p.o-state {
 html[data-customer] .o-list__expand {
   min-inline-size: var(--mo-s-7);
   min-block-size: var(--mo-s-7);
+}
+
+/* With a mouse the search box is as high as the buttons beside it: its own edge is inside the 36 px. */
+@media (pointer: fine) and (width >= 64em) {
+  html[data-customer] .o-cp .o-searchview .o-searchview__box { box-sizing: border-box; min-block-size: var(--design-target); }
+  html[data-customer] .o-cp .o-searchview__box :is(.o-searchview__input, .o-facet) { margin-block: calc(-1 * var(--o-hairline)); }
+  html[data-customer] .o-cp .o-searchview .o-searchview__toggle { block-size: auto; min-block-size: var(--design-target); }
 }

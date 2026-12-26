@@ -230,7 +230,7 @@ html[data-customer]:has(.o-navbar__brand[href^="/a/contacts/"]) :is(.o-list-view
 
   .o-state .o-btn:focus-visible, :is(.o-cp__start, .o-cp__actions) > .o-btn:focus-visible { box-shadow: var(--mo-focus); }
 
-  .o-state__title { font-weight: var(--mo-weight-display); }
+  @media (width < 48em) { .o-state__title { font-weight: var(--mo-weight-display); } }
   .o-state__help { max-inline-size: 48ch; line-height: var(--mo-leading); }
   .o-state__actions .o-btn { min-block-size: var(--mo-s-10); }
 }
@@ -267,7 +267,8 @@ html[data-customer] [data-bureau] .o-directory-filters {
     line-height: var(--mo-leading);
     background: transparent;
     border: var(--o-hairline) solid transparent;
-    border-radius: var(--mo-r-full);
+    border-radius: var(--mo-r-md);
+    @media (width < 48em) { border-radius: var(--mo-r-full); }
     color: var(--mo-text-2);
     font-size: var(--mo-text-md);
     font-weight: var(--mo-weight-bold);

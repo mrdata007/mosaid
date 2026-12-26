@@ -158,9 +158,9 @@
       "ht": "Total HT"
     },
     "totals": {
-      "ht": "Total HT :",
-      "vat": "TVA :",
-      "ttc": "Total TTC :"
+      "ht": "Total HT",
+      "vat": "TVA",
+      "ttc": "Total TTC"
     },
     "steps": {
       "draft": "Devis",
@@ -288,9 +288,9 @@
       "ht": "Total HT"
     },
     "totals": {
-      "ht": "Total HT :",
-      "vat": "TVA :",
-      "ttc": "Total TTC :"
+      "ht": "Total HT",
+      "vat": "TVA",
+      "ttc": "Total TTC"
     },
     "steps": {
       "draft": "Devis",
@@ -1104,17 +1104,17 @@
     "totals": {
       "rateBase": "Base HT à {{rate}} %",
       "rateTax": "TVA à {{rate}} %",
-      "ht": "Total HT :",
-      "vat": "TVA :",
-      "ttc": "Total TTC :",
-      "due": "Montant dû :",
+      "ht": "Total HT",
+      "vat": "TVA",
+      "ttc": "Total TTC",
+      "due": "Montant dû",
       "paidOn": "Payé le {{date}}",
       "deduction": "Acompte",
-      "net": "Net à payer :",
-      "gross": "Montant TTC :",
-      "netRefund": "Net à rembourser :",
+      "net": "Net à payer",
+      "gross": "Montant TTC",
+      "netRefund": "Net à rembourser",
       "creditNote": "Avoir {{number}} du {{date}}",
-      "inFavour": "Crédit en faveur du client :",
+      "inFavour": "Crédit en faveur du client",
       "withheld": "Retenue à la source",
       "refundedOn": "Remboursé au client le {{date}}"
     },

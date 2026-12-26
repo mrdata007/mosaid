@@ -296,6 +296,6 @@ html[data-customer] .o-pt[data-bureau="attendance"] {
 
 /* The attendance install hint is outside the view, before the page title. */
 html[data-customer] main:has(.o-pt[data-bureau="attendance"]) :is(.mo-phone-hint__close, .mo-phone-hint .o-btn) {
-  min-block-size: var(--mo-s-10);
-  min-inline-size: var(--mo-s-10);
+  min-block-size: var(--design-target);
+  min-inline-size: var(--design-target);
 }

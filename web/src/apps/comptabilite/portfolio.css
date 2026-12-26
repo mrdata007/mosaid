@@ -1017,3 +1017,9 @@ html[dir='rtl'] .o-pf-filters[open] > summary::before {
 @media (64em <= width < 90em) {
   html[data-customer] .o-pf-table.o-pf-table--late :is(th, td) { font-size: var(--mo-text-xs); }
 }
+
+/* With a mouse a total is one quiet line, as high as the controls: label, amount, count. */
+@media (pointer: fine) and (width >= 64em) {
+  html[data-customer] .o-pf-totals .o-pf-totals__tile { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: var(--mo-s-1) var(--mo-s-3); min-block-size: var(--design-target); padding: var(--mo-s-2) var(--mo-s-4); }
+  html[data-customer] .o-pf-totals .o-pf-totals__amount { font-size: var(--mo-text-md); font-weight: 600; }
+}

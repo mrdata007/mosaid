@@ -168,3 +168,8 @@
   html[data-customer] .mo-profile.mo-profile { padding-inline-start: var(--mo-s-7); }
   html[data-customer] .mo-profile .mo-profile__title { font: var(--design-heading-weight) var(--mo-touch-num-md)/1.2 var(--mo-font-display); }
 }
+
+/* With a mouse these controls are 36 px like the rest; the bar above keeps its own height. */
+@media (pointer: fine) and (width >= 64em) {
+  html[data-customer] .mo-profile.mo-profile { --shell-target: var(--design-target); }
+}

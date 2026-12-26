@@ -413,3 +413,8 @@ html[data-theme='dark'] .mo-industry__tick {
   html[data-customer] .mo-onboarding .mo-onboarding__intro { padding-inline: 0; border: 0; background: none; }
   html[data-customer] .mo-onboarding .mo-onboarding__intro h1 { font: var(--design-heading-weight) var(--mo-touch-num-md)/1.2 var(--mo-font-display); }
 }
+
+/* With a mouse these controls are 36 px like the rest; the bar above keeps its own height. */
+@media (pointer: fine) and (width >= 64em) {
+  html[data-customer] .mo-onboarding.mo-onboarding { --shell-target: var(--design-target); }
+}

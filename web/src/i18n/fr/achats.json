@@ -164,9 +164,9 @@
       "over": "Reçu en trop +{{qty}}"
     },
     "totals": {
-      "ht": "Total HT :",
-      "vat": "TVA :",
-      "ttc": "Total TTC :"
+      "ht": "Total HT",
+      "vat": "TVA",
+      "ttc": "Total TTC"
     },
     "steps": {
       "draft": "Demande de prix",

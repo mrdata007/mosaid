@@ -381,3 +381,11 @@
   html[data-customer] .mo-install.mo-install { margin-inline: 0 auto; padding-inline-start: var(--mo-s-7); }
   html[data-customer] .mo-install.mo-install h1 { font: var(--design-heading-weight) var(--mo-touch-num-md)/1.2 var(--mo-font-display); }
 }
+
+/* With a mouse these controls are 36 px like the rest; the bar above keeps its own height. */
+@media (pointer: fine) and (width >= 64em) {
+  html[data-customer] .mo-install.mo-install { --shell-target: var(--design-target); }
+}
+@media (pointer: fine) and (width >= 64em) {
+  .mo-install__tab { min-block-size: var(--design-target, 2.25rem); }
+}

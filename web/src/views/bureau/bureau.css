@@ -34,7 +34,7 @@ html[data-customer][data-theme="dark"] [data-bureau] {
   --bureau-card: var(--mo-surface);
   --bureau-link: var(--mo-indigo-300);
   --bureau-selection: color-mix(in srgb, var(--mo-indigo) 24%, var(--bureau-card));
-  --bureau-tint: color-mix(in srgb, var(--mo-indigo) 20%, var(--bureau-card));
+  --bureau-tint: color-mix(in srgb, var(--mo-indigo) 10%, var(--bureau-card));
 }
 html[data-customer] [data-bureau] :is(h1, h2, .o-breadcrumbs__title, .o-sheet__title, .o-state__title) {
   font-family: var(--mo-font-display);
@@ -102,7 +102,14 @@ html[data-customer] [data-bureau] .o-list-empty > .o-state--empty {
   box-shadow: none;
 }
 html[data-customer] [data-bureau] .o-list-empty > .o-btn { margin-block-start: var(--mo-s-4); }
+/* on a computer "nothing here" is two quiet lines, on the pages with no list header too; only an error keeps the card */
+@media (width >= 48em) {
+  html[data-customer] [data-bureau] :is(.o-list-empty, .o-state--empty) { background: transparent; border: 0; box-shadow: none; }
+}
 html[data-customer] [data-bureau] .o-state__title { font-size: var(--mo-text-xl); }
+@media (width >= 48em) {
+  html[data-customer] [data-bureau] .o-state--empty .o-state__title { font: 600 var(--mo-text-lg)/1.3 var(--mo-font-ui); letter-spacing: normal; }
+}
 html[data-customer] [data-bureau] .o-state__help { color: var(--mo-muted); font-size: var(--mo-text-md); line-height: 1.55; }
 html[data-customer] [data-bureau] .o-skeleton { block-size: var(--mo-s-11); border-radius: var(--mo-r-md); background: var(--bureau-card); animation: none; }
 html[data-customer] [data-bureau] :is(.o-form-banner,.o-alert,.o-banner) {
@@ -900,7 +907,8 @@ html[data-customer] :is([data-bureau] .o-bureau-filterbar, .o-bureau-filterbar[d
     line-height: var(--mo-leading);
     background: transparent;
     border: var(--o-hairline) solid transparent;
-    border-radius: var(--mo-r-full);
+    border-radius: var(--mo-r-md);
+    @media (width < 48em) { border-radius: var(--mo-r-full); }
     color: var(--mo-text-2);
     font-size: var(--mo-text-md);
     font-weight: var(--mo-weight-bold);
@@ -919,10 +927,12 @@ html[data-customer] :is([data-bureau] .o-bureau-filterbar, .o-bureau-filterbar[d
   .o-bureau-filterbar__toggle[data-clear] svg { inline-size: var(--mo-s-5); block-size: var(--mo-s-5); }
   &[data-bureau="filters"] {
     flex-wrap: wrap;
-    .o-status-tabs {
-      background: var(--bureau-card);
-      border-radius: var(--mo-r-full);
-      box-shadow: var(--bureau-shadow);
+    @media (width < 48em) {
+      .o-status-tabs {
+        background: var(--bureau-card);
+        border-radius: var(--mo-r-full);
+        box-shadow: var(--bureau-shadow);
+      }
     }
   }
 }
@@ -1047,9 +1057,10 @@ html[data-customer] [data-bureau="form"]:has(.o-sheet__group-title) {
 
 /* On a computer the totals are one line and the status tabs are low, so the rows start high (UI audit 2026-12-25). */
 @media (width >= 48em) {
+  html[data-customer] [data-bureau] .o-bureau-totals .o-totals__row:not([data-big]) dt { color: var(--mo-muted); }
   .o-bureau-summary { display: flex; align-items: center; gap: var(--mo-s-3); padding-block: var(--mo-s-1) var(--mo-s-3); }
   .o-bureau-summary > span { flex: none; margin: 0; white-space: nowrap; }
-  .o-bureau-summary dl { display: flex; flex: 1 1 auto; flex-wrap: wrap; padding: var(--mo-s-2); }
+  .o-bureau-summary dl { display: flex; flex: 1 1 auto; flex-wrap: wrap; padding: 0; border-radius: 0; background: none; box-shadow: none; }
   .o-bureau-summary dl > div {
     display: flex;
     flex: 1 1 auto;
@@ -1062,8 +1073,10 @@ html[data-customer] [data-bureau="form"]:has(.o-sheet__group-title) {
     container-type: normal;
   }
   .o-bureau-summary dl > div:first-child { justify-content: flex-start; }
+  .o-bureau-summary dt { font-weight: 400; }
+  .o-bureau-summary dl > div:last-child { border-radius: 0; background: none; }
   .o-bureau-summary dl > div dd,
-  .o-bureau-summary dl > div:is(:first-child, :last-child) dd { margin: 0; font-size: var(--mo-text-lg); font-family: var(--mo-font-ui); font-weight: 700; line-height: var(--mo-leading-tight); }
-  html[data-customer] [data-bureau="list"] .o-status-tabs { margin-block: var(--mo-s-1) var(--mo-s-2); padding: var(--mo-s-1); }
-  html[data-customer] [data-bureau="list"] .o-status-tabs .o-status-tabs__chip { min-block-size: var(--mo-control-h); }
+  .o-bureau-summary dl > div:is(:first-child, :last-child) dd { margin: 0; font-size: var(--mo-text-md); font-family: var(--mo-font-ui); font-weight: 600; line-height: var(--mo-leading-tight); }
+  html[data-customer] [data-bureau="list"] .o-status-tabs { margin-block: var(--mo-s-1) var(--mo-s-2); padding: 0; background: transparent; }
+  html[data-customer] [data-bureau="list"] .o-status-tabs .o-status-tabs__chip { min-block-size: var(--bureau-hit); padding-inline: var(--mo-s-4); }
 }

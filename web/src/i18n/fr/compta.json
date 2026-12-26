@@ -771,11 +771,11 @@
       "ttc": "Total TTC"
     },
     "totals": {
-      "ht": "Total HT :",
-      "vat": "TVA :",
-      "total": "Total TTC :",
+      "ht": "Total HT",
+      "vat": "TVA",
+      "total": "Total TTC",
       "paidOn": "Payé le {{date}}",
-      "due": "Montant dû :"
+      "due": "Montant dû"
     },
     "actions": {
       "confirm": "Confirmer",
@@ -936,7 +936,7 @@
       "chooseBankAccount": "Choisir un compte bancaire",
       "cashAutoHint": "Le paiement sera enregistré dans la caisse par défaut ou la seule caisse active.",
       "amount": "Montant (DH)",
-      "remaining": "Montant dû :",
+      "remaining": "Montant dû",
       "date": "Date de paiement",
       "number": "Numéro du chèque / LCN",
       "bank": "Banque",

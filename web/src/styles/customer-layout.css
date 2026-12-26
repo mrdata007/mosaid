@@ -100,6 +100,13 @@
   font-weight: 600;
 }
 .o-list-related a:hover { text-decoration: underline; }
+/* On a computer the other screens are one quiet line of links, not a second card under the list. */
+@media (width >= 48em) {
+  .o-list-related { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--mo-s-2) var(--mo-s-6); padding: 0; margin-inline: var(--bureau-pad, var(--design-gap)); background: none; border: 0; border-radius: 0; }
+  html[data-customer] .o-content .o-list-related h2 { margin: 0; font: 600 var(--mo-text-sm)/1.45 var(--mo-font-ui); color: var(--mo-muted); }
+  .o-list-related > div { display: flex; flex-wrap: wrap; gap: var(--mo-s-2) var(--mo-s-6); }
+  .o-list-related a { min-block-size: var(--mo-s-7); padding: 0; border-radius: 0; background: none; }
+}
 
 /* Four cards should occupy two even rows when the workspace fits three columns. */
 [data-customer] :is(.o-jdash-content, .o-opcards-content, .o-kanban-content) {

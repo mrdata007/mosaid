@@ -1517,7 +1517,7 @@
       "billed": "Facturé (TTC)",
       "billedSub": "{{pct}} du marché",
       "paid": "Encaissé",
-      "outstanding": "Montant dû :",
+      "outstanding": "Montant dû",
       "blocked": "Argent bloqué"
     },
     "amount": {

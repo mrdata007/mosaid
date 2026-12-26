@@ -83,3 +83,21 @@ html[data-customer] .o-status-tabs__chip[aria-pressed="true"] {
   color: var(--design-selected-ink);
   font-weight: 600;
 }
+
+/* On a computer one filter looks the same in a list, a board, a calendar and a graph: words on the page, the chosen one
+   filled. No frame, pill outline or underline around them. */
+@media (width >= 48em) {
+  html[data-customer] .o-status-tabs { background: transparent; border-block-end: 0; padding-inline: var(--mo-s-7); }
+  html[data-customer] .o-status-tabs .o-status-tabs__chip {
+    min-block-size: var(--design-target);
+    padding-inline: var(--mo-s-4);
+    background: transparent;
+    border-color: transparent;
+    border-radius: var(--mo-r-md);
+    box-shadow: none;
+    color: var(--design-muted);
+    font-weight: 600;
+  }
+  html[data-customer] .o-status-tabs .o-status-tabs__chip:hover { background: var(--design-inset); color: var(--design-ink); }
+  html[data-customer] .o-status-tabs .o-status-tabs__chip[aria-pressed="true"] { background: var(--design-selected); color: var(--design-selected-ink); }
+}

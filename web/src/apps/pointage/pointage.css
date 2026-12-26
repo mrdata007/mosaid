@@ -39,6 +39,11 @@
   inline-size: var(--mo-dd-w, auto);
 }
 
+/* with a mouse the month arrows are as high as the fields beside them */
+@media (pointer: fine) and (width >= 64em) {
+  .o-pt-pick > .o-btn { block-size: var(--design-target); padding-block: 0; }
+}
+
 /* "Aujourd'hui (mer. 18/11)": the date is never cut */
 @media (pointer: fine) {
   .o-pt-pick select.o-pt-pick__day {
