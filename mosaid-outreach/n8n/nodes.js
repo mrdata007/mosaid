@@ -15,9 +15,16 @@ const signed = (texts, lang, name, company) => (new RegExp(RULES.team).test(plai
   ? texts.team[lang].replace('%s', () => company)
   : texts.person[lang].replace('%s', () => name).replace('%s', () => company));
 const finishEmail = (body, lang, name, company) => `${body.trim()}\n\n${signed(RULES.signature, lang, name, company)}\n\n${RULES.optOut[lang]}`;
+const linkWords = ['de', 'des', 'du', "d'", 'la', 'le', 'les', 'et', '&', 'en', 'pour', '-'];
+function shortCompany(text) {
+  const name = text.trim().replace(/\s+/g, ' ');
+  const words = (name.split(/ [-|–—:] | ?[(|]/)[0].trim() || name).split(' ').slice(0, 5);
+  while (words.length > 1 && linkWords.includes(plain(words[words.length - 1]))) words.pop();
+  return words.join(' ');
+}
 const renderWhatsapp = (msg, lang, companyName, name, company) => RULES.whatsapp[lang]
   .replace('%s', () => signed(RULES.intro, lang, name, company))
-  .replace('{{1}}', () => companyName.trim().split(/\s+/).slice(0, 5).join(' '))
+  .replace('{{1}}', () => shortCompany(companyName))
   .replace('{{2}}', () => msg.trim());
 
 function checkDraft(draft, facts, companyName, name, company) {
@@ -72,6 +79,7 @@ function pageEmails(html, domain) {
   return [...new Set(all)].filter((e) => {
     const host = e.split('@')[1].replace(/^www\./, '');
     return !/\.(png|jpe?g|gif|webp|svg|css|js)$|@(example|domain|sentry|wixpress|email|votre)/.test(e)
+      && !/^(john?e?[._-]?doe|jane[._-]?doe|your[._-]?(e?mail|name)|votre[._-]?(e?mail|nom)|exemple|example)@/.test(e)
       && (host === domain || RULES.freeMail.includes(host));
   });
 }

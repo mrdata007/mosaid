@@ -144,8 +144,16 @@ def finish_email(body: str, language: str, name: str, company: str) -> str:
     return f"{body.strip()}\n\n{signed(SIGNATURE, language, name, company)}\n\n{OPT_OUT[language]}"
 
 
+LINK_WORDS = {"de", "des", "du", "d'", "la", "le", "les", "et", "&", "en", "pour", "-"}
+
+
 def short_company(name: str) -> str:
-    return " ".join(name.split()[:5])
+    """The name as said in a greeting: without the slogan after a dash or a bracket, at most five words."""
+    name = " ".join(name.split())
+    words = (re.split(r" [-|–—:] | ?[(|]", name)[0].strip() or name).split()[:5]
+    while len(words) > 1 and plain(words[-1]) in LINK_WORDS:
+        words.pop()
+    return " ".join(words)
 
 
 def render_whatsapp(message: str, language: str, company_name: str, name: str, company: str) -> str:

@@ -157,3 +157,27 @@ console.log(JSON.stringify({json.dumps(cases)}.map(([l, n]) =>
     out = subprocess.run(["node", "-"], input=script, capture_output=True, text=True, check=True).stdout
     assert json.loads(out) == [[rules.finish_email("x", lang, name, "Mosaid"),
                                 rules.render_whatsapp("y", lang, "Bati", name, "Mosaid")] for lang, name in cases]
+
+
+NAMES = {"Edimab | Entreprise Générale de Bâtiment": "Edimab", "BARAE BATI SARL (TRAVAUX DE BÂTIMENT)": "BARAE BATI SARL",
+         "SKALLITEK CONSTRUCTION - Entreprise Constructeur de Villas": "SKALLITEK CONSTRUCTION",
+         "Société Internationale de Travaux et de Bâtiment": "Société Internationale de Travaux",
+         "Al-Omrane": "Al-Omrane", "(BTP) Atlas": "(BTP) Atlas", "شركة البناء": "شركة البناء"}
+EMAILS = {"johnedoe@gmail.com": False, "john.doe@gmail.com": False, "votre-email@gmail.com": False,
+          "contact@a.ma": True, "doe.travaux@gmail.com": True, "johnny@a.ma": True}
+
+
+def test_long_names_and_sample_emails():
+    from pipeline.website import NOT_EMAIL
+    assert {name: rules.short_company(name) for name in NAMES} == NAMES
+    assert {e: not NOT_EMAIL.search(e) for e in EMAILS} == EMAILS
+
+
+@pytest.mark.skipif(not shutil.which("node"), reason="needs Node.js")
+def test_n8n_long_names_and_sample_emails():
+    from n8n.build_workflow import code_parts, shared_rules
+    script = shared_rules() + code_parts()["shared"] + f"""
+console.log(JSON.stringify([{json.dumps(list(NAMES))}.map(shortCompany),
+  {json.dumps(list(EMAILS))}.map((e) => pageEmails(e, 'a.ma').length === 1)]));"""
+    out = subprocess.run(["node", "-"], input=script, capture_output=True, text=True, check=True).stdout
+    assert json.loads(out) == [list(NAMES.values()), list(EMAILS.values())]
