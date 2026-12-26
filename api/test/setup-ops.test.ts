@@ -1163,6 +1163,9 @@ const BODIES: Record<string, () => Promise<object>> = {
   'marches_reco.history_delete': async () => ({ entryId: await historyEntry() }),
   'marches_reco.patterns': async () => ({}),
   'marches_reco.price_position': async () => ({}),
+  'marches_reco.overview': async () => ({}),
+  'marches_reco.market': async () => ({}),
+  'marches_reco.contracts': async () => ({}),
   // Wholesale (0088 / 0089)
   'items.packaging': async () => ({ itemId: cat.screw }),
   // W3-C (0721)

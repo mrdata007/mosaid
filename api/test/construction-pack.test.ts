@@ -183,6 +183,8 @@ describe('switching the pack', () => {
     // tender agent V1 (0697)
     expect(await call('notice_ai.get', owner, { noticeId: randomUUID() })).toEqual(PACK_OFF);
     expect(await call('notice_ai.report', owner, { noticeId: randomUUID(), itemKey: 'trade:voirie:-', reason: 'autre' })).toEqual(PACK_OFF);
+    // Marchés > Analyse, the full picture (1626)
+    for (const op of ['marches_reco.overview', 'marches_reco.market', 'marches_reco.contracts']) expect(await call(op, owner, {})).toEqual(PACK_OFF);
     // the Checker: a tender check leaves the waiting list and is refused by id; a customer check is untouched
     const check = async (subjectType: string) =>
       (

@@ -353,6 +353,10 @@ export const READ_OPS = new Set([
   'marches_reco.history_list',
   'marches_reco.patterns',
   'marches_reco.price_position',
+  // 1626
+  'marches_reco.overview',
+  'marches_reco.market',
+  'marches_reco.contracts',
   // Wholesale (0088 / 0089)
   'items.packaging',
   // 0721 W3-C (GA-04): the document lines' product picker and item names

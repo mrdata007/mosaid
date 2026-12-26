@@ -35,3 +35,25 @@ export const RECO_REGIONS: readonly RecoRegion[] = Object.freeze([
   { code: 'laayoune_sakia_el_hamra', name: 'Laâyoune-Sakia El Hamra', places: [pro('Laâyoune'), pro('Tarfaya'), pro('Es-Semara'), pro('Boujdour')] },
   { code: 'dakhla_oued_ed_dahab', name: 'Dakhla-Oued Ed-Dahab', places: [pro('Oued Ed-Dahab'), pro('Aousserd')] },
 ]);
+
+/**
+ * The short names a notice's place prints for a double-barrelled préfecture ("Tanger", not "Tanger-Assilah"), or in its
+ * other spelling. Only used to sort the public notices per region (marches_reco.market), never dropped in a profile.
+ */
+const PLACE_ALIASES: Readonly<Record<string, readonly string[]>> = {
+  tanger_tetouan_al_hoceima: ['Tanger', 'Fnideq', 'Al Hoceima', 'Ouazzane'],
+  oriental: ['Oujda', 'Oriental'],
+  rabat_sale_kenitra: ['Skhirate', 'Témara'],
+  casablanca_settat: ['Casa'],
+  marrakech_safi: ['Kelaa des Sraghna', 'Benguerir'],
+  draa_tafilalet: ['Tinerhir', 'Drâa'],
+  souss_massa: ['Agadir', 'Inezgane', 'Ait Melloul', 'Chtouka', 'Taroudant', 'Souss'],
+  guelmim_oued_noun: ['Guelmim', 'Oued Noun'],
+  laayoune_sakia_el_hamra: ['Laayoune', 'Smara', 'Es Smara'],
+  dakhla_oued_ed_dahab: ['Dakhla'],
+};
+
+/** Region code + every word that names it: what app.marches_market matches a notice's place against. */
+export const RECO_REGION_WORDS: readonly { readonly code: string; readonly words: readonly string[] }[] = Object.freeze(
+  RECO_REGIONS.map((r) => ({ code: r.code, words: [r.name, ...r.places.map((p) => p.name), ...(PLACE_ALIASES[r.code] ?? [])] })),
+);
