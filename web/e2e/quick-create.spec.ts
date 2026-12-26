@@ -64,7 +64,7 @@ for (const lang of ['fr', 'ar'] as const) {
     await client.click();
     await expect(select).toHaveValue('Client Démo Agdal');
     await expect(dialog.getByRole('alert')).toHaveCount(0);
-    await dialog.getByRole('button', { name: ar ? 'تجاهل' : 'Annuler' }).click();
+    await dialog.getByRole('button', { name: ar ? 'إلغاء' : 'Annuler' }).click();
     await expect(dialog).toHaveCount(0);
     await page.getByRole('link', { name: ar ? 'جديد' : 'Nouveau', exact: true }).click();
     await expect(input).toHaveValue('');

@@ -19,7 +19,7 @@ for (const lang of ['fr', 'ar'] as const) {
     const initial = await lock.isChecked();
     await lock.press('Space');
     await expect(lock).toBeChecked({ checked: !initial });
-    const discard = settings.getByRole('button', { name: ar ? 'تجاهل' : 'Annuler', exact: true });
+    const discard = settings.getByRole('button', { name: ar ? 'إلغاء' : 'Annuler', exact: true });
     await discard.click();
     await expect(lock).toBeChecked({ checked: initial });
     await expect(settings.getByText(ar ? 'للقراءة فقط' : 'Lecture seule', { exact: true })).toHaveCount(1);

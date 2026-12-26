@@ -201,6 +201,8 @@ html[data-customer] [data-bureau="journal"] {
   html[data-customer] [data-bureau="journal"] {
     .o-pf-bar { gap: var(--mo-s-3); }
     .o-pf-bar .o-field { min-inline-size: 0; flex-basis: 100%; max-inline-size: none; }
+    /* The date and its calendar button stay inside the field (Arabic put them 23 px off screen). */
+    .o-pf-bar .o-field > .o-field__value { align-self: stretch; }
     .o-pf-bar > .o-btn { flex-grow: 1; }
     .o-pf-totals__amount { font-size: var(--mo-text-lg); }
   }
