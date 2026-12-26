@@ -22,9 +22,10 @@ const paramsOn = async (day: string): Promise<Json> => (await admin<{ p: Json }>
   `SELECT jsonb_object_agg(code, value) AS p FROM legal_parameters
     WHERE code LIKE 'payroll.%' AND daterange(valid_from, valid_to, '[]') @> $1::date`, [day]))[0]!.p;
 
-const slip = async (year: number, month: number, gross: number, dependents = 0): Promise<Json> => {
-  const inputs = { period: { year, month }, pay_basis: 'mois', base_monthly_centimes: gross, dependents };
+const slip = async (year: number, month: number, gross: number, dependents = 0, cimr?: { employee: number; employer: number }): Promise<Json> => {
+  const inputs = { period: { year, month }, pay_basis: 'mois', base_monthly_centimes: gross, dependents, ...(cimr ? { cimr_member: true } : {}) };
   const params = await paramsOn(`${year}-${String(month).padStart(2, '0')}-01`);
+  if (cimr) params.settings = { cimr_employee_bp: cimr.employee, cimr_employer_bp: cimr.employer };
   return (await admin<{ r: Json }>('SELECT app._payroll_compute($1::jsonb, $2::jsonb) AS r',
     [JSON.stringify(inputs), JSON.stringify(params)]))[0]!.r;
 };
@@ -37,10 +38,10 @@ beforeAll(async () => {
 afterAll(async () => { await t?.db.close(); });
 
 describe('loi de finances 2027: the rows', () => {
-  it('2027 carries the same codes as 2026, unsigned; nothing is loaded for 2028', async () => {
+  it('2027 carries the same codes as 2026 plus the group pension limits (1625), unsigned; nothing is loaded for 2028', async () => {
     const before = await paramsOn('2026-12-31');
     const after = await paramsOn('2027-01-01');
-    expect(Object.keys(after).sort()).toEqual(Object.keys(before).sort());
+    expect(Object.keys(after).sort()).toEqual([...Object.keys(before), 'payroll.group_pension'].sort());
     expect(await paramsOn('2027-12-31')).toEqual(after);
     expect(await paramsOn('2028-01-01')).toBeNull();
     expect((await admin('SELECT code FROM legal_parameters WHERE valid_from = \'2027-01-01\' AND verified_at IS NOT NULL'))).toEqual([]);
@@ -50,7 +51,7 @@ describe('loi de finances 2027: the rows', () => {
     const before = await paramsOn('2026-12-31');
     const after = await paramsOn('2027-01-01');
     const changed = ['payroll.family_reduction', 'payroll.ir_brackets', 'payroll.occasional_withholding', 'payroll.professional_expenses'];
-    for (const code of Object.keys(after)) {
+    for (const code of Object.keys(before)) {
       if (changed.includes(code)) {
         expect(after[code].source_status, code).toBe('confirmed');
       } else {
@@ -102,6 +103,30 @@ describe('December 2026 unchanged, January 2027 on the new law', () => {
     expect(r.totals.ir_centimes).toBe(0);       // 158,85 − 175,00
     expect((await slip(2027, 1, 1_200_000, 3)).totals.ir_centimes).toBe(39_641);  // 571,41 − 175,00
     expect((await slip(2027, 1, 1_200_000, 7)).totals.ir_centimes).toBe(22_141);  // 6 people, 4 200 a year: 571,41 − 350,00
+  });
+
+  // 1625. 11 000: net taxable before the pension 7 565,94 (above); 18 % = 1 361,87.
+  it('group pension: at most 18 % is deducted from January 2027, 50 % until December 2026', async () => {
+    // 15 % of 11 000 = 1 650,00 withheld; 1 361,87 deducted: SNI 6 204,07, x 10 % - 500 = 120,41.
+    // Net = 11 000 - 268,80 - 248,60 - 1 650,00 - 120,41 = 8 712,19.
+    const jan = await slip(2027, 1, 1_100_000, 0, { employee: 1500, employer: 1200 });
+    expect(jan.totals).toMatchObject({ cimr_employee_centimes: 165_000, cimr_deductible_centimes: 136_187,
+      net_taxable_centimes: 620_407, ir_centimes: 12_041, net_centimes: 871_219 });
+    expect(jan.params_used).toContain('payroll.group_pension');
+    expect(jan.params_used).not.toContain('payroll.cimr_deduction');
+    const dec = await slip(2026, 12, 1_100_000, 0, { employee: 1500, employer: 1200 });
+    expect(dec.totals.cimr_deductible_centimes).toBe(165_000);
+    expect(dec.params_used).toContain('payroll.cimr_deduction');
+    // A usual contract (6 %) stays under the limit: all of it is deducted.
+    expect((await slip(2027, 1, 1_100_000, 0, { employee: 600, employer: 780 })).totals.cimr_deductible_centimes).toBe(66_000);
+  });
+
+  it('group pension: the payslip says when the employer pays more than 18 %, from January 2027', async () => {
+    const codes = async (year: number, month: number, employer: number) =>
+      (await slip(year, month, 1_100_000, 0, { employee: 0, employer })).warnings.map((w: Json) => w.code);
+    expect(await codes(2027, 1, 1200)).toEqual([]);                               // 1 320,00
+    expect(await codes(2027, 1, 1500)).toEqual(['employer_pension_over_limit']);  // 1 650,00
+    expect(await codes(2026, 12, 1500)).toEqual([]);
   });
 
   it('real pay runs: the month of the run picks the law', async () => {
