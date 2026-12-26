@@ -252,7 +252,7 @@ const T = {
     percentField: 'النسبة المئوية', amountField: 'المبلغ مع الضريبة', room: 'الحد الأقصى للدفعة المسبقة:', orderTtc: null, depositTtc: 'المبلغ مع الضريبة للدفعة المسبقة:',
     over: 'لا يمكن أن يتجاوز المبلغ مع الضريبة للدفعة المسبقة الحد الأقصى.', createDeposit: 'إنشاء فاتورة الدفعة المسبقة',
     deposit: 'فاتورة دفعة مسبقة', depositsTitle: 'فواتير الدفعات المسبقة', available: 'الدفعات المسبقة المتبقية للخصم:',
-    ht: null, vat: null, ttc: null, gross: 'المبلغ مع الضريبة:', net: 'الصافي للأداء:', netRefund: 'الصافي للاسترداد:',
+    ht: null, vat: null, ttc: null, gross: 'المبلغ مع الضريبة', net: 'الصافي للأداء', netRefund: 'الصافي للاسترداد',
     base10: null, tax10: null, base20: null, tax20: null,
     deducted: 'الدفعات المسبقة المخصومة', restored: 'الدفعات المسبقة المسترجعة', deductionOf: 'FA-2026-0013',
     avoir: 'إشعار دائن', avoirTotal: '3 600,00', ubl: 'تنزيل XML (UBL 2.1)',
