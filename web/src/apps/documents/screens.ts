@@ -2,6 +2,7 @@
 // lists are pages of their own (the workspace panel and the inspector are not generic views); M-DO-31 is a
 // generic list over drive_documents.list; DO-90 a settings page; DO-21 workspace workflows; DO-22 / 23 stub lists (replica only).
 // Catalogues first (i18n/index.ts): the text these screens read loads with them.
+import '../../i18n/ns/parametres';
 import '../../i18n/ns/documents';
 import '../../i18n/ns/compta';
 import '../../i18n/ns/ventes';

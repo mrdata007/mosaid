@@ -22,7 +22,7 @@ import { prefetchApp } from './shell/app-screens';
 import { App } from './App';
 import { SessionGate } from './auth/SessionGate';
 import { applyDirection, initialLanguage, languageFromSearch } from './i18n/direction';
-import { i18n, setLanguage } from './i18n';
+import { i18n, setLanguage, withArabic } from './i18n';
 import { applyMoLayer } from './mosaid/layer';
 import { guardOpenSelectKeys } from './lib/open-select-keys';
 import { captureInstallPrompt } from './pwa/install';
@@ -53,7 +53,7 @@ if (!rootEl) throw new Error('missing #root');
 const root = createRoot(rootEl);
 
 // W5-5c: Public upload page (/d/<token>), rendered outside SessionGate with no auth required.
-const PublicUploadPage = lazy(() => import('./apps/inbox/PublicUploadPage').then((m) => ({ default: m.PublicUploadPage })));
+const PublicUploadPage = lazy(() => withArabic(import('./apps/inbox/PublicUploadPage')).then((m) => ({ default: m.PublicUploadPage })));
 const publicUploadMatch = /^\/d\/([^/]+)\/?$/.exec(window.location.pathname);
 
 function renderApp() {

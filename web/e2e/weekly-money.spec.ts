@@ -28,7 +28,7 @@ async function fits(card: Locator) {
     const { width, height } = el.getBoundingClientRect();
     return Math.min(width, height);
   }));
-  expect(Math.min(...dimensions)).toBeGreaterThanOrEqual(44);
+  expect(Math.min(...dimensions)).toBeGreaterThanOrEqual(card.page().viewportSize()!.width < 768 ? 44 : 36);
   const overflow = await card.evaluate(el => Math.max(
     document.documentElement.scrollWidth - innerWidth, el.scrollWidth - el.clientWidth,
     ...Array.from(document.querySelectorAll('.o-finance, .o-finance-page, .o-finance-support'), node => node.scrollWidth - node.clientWidth),
@@ -39,7 +39,9 @@ async function fits(card: Locator) {
 }
 
 // Parse rendered amounts independently of the application's formatter.
-function cents(text: string) {
+function cents(rendered: string) {
+  // the Arabic text isolates an amount left to right (U+2066 ... U+2069)
+  const text = rendered.replace(/[\u2066-\u2069]/g, '');
   expect(text).toMatch(/^[0-9]{1,3}(?:\s[0-9]{3})*,[0-9]{2}\sDH$/);
   return BigInt(text.replace(/\D/g, ''));
 }
@@ -59,7 +61,7 @@ for (const lang of ['fr', 'ar'] as const) {
     await expect(card).toContainText(lang === 'ar' ? 'يكفي استيفاء أحد الشرطين' : 'Un seul de ces deux seuils suffit');
     await expect(card.locator('dd')).toHaveText(lang === 'ar' ? ['4 من 5', '1 من 2'] : ['4 sur 5', '1 sur 2']);
     // how the count is made is explanation: it sits behind the "i" of the invoices line
-    const info = card.getByRole('button', { name: lang === 'ar' ? 'معلومات: فواتير الزبائن المعتمدة' : 'Information : Factures clients validées' });
+    const info = card.getByRole('button', { name: lang === 'ar' ? 'معلومات: فواتير الزبناء المصادق عليها' : 'Information : Factures clients comptabilisées' });
     if (isMobile) await info.tap();
     else await info.click();
     await expect(card.locator('.o-info__panel')).toBeVisible();
@@ -106,7 +108,7 @@ for (const lang of ['fr', 'ar'] as const) {
       ],
     });
     const activate = (el: Locator) => isMobile ? el.tap() : el.click();
-    const beta = lang === 'ar' ? 'تجريبي' : 'Beta';
+    const beta = lang === 'ar' ? 'تجريبي' : 'Bêta';
     const brand = `Mosaid Finance, ${beta}`;
     async function checkName(container: Locator) {
       await expect(container.locator('.o-finance-name > bdi')).toHaveText('Mosaid Finance');
@@ -119,17 +121,23 @@ for (const lang of ['fr', 'ar'] as const) {
         const a = name.getBoundingClientRect();
         const b = tag.getBoundingClientRect();
         const row = tag.parentElement!.getBoundingClientRect();
+        // a launcher tile too narrow for both puts the mark under the name, never cuts the name
+        const below = b.top >= a.bottom - 1;
         return {
-          offset: Math.abs(a.y + a.height / 2 - b.y - b.height / 2),
+          offset: below ? 0 : Math.abs(a.y + a.height / 2 - b.y - b.height / 2),
+          whole: name.scrollWidth <= name.clientWidth + 1,
+          size: parseFloat(getComputedStyle(tag).fontSize),
           ratio: parseFloat(getComputedStyle(tag).fontSize) / parseFloat(getComputedStyle(name).fontSize),
           inside: b.left >= row.left - 1 && b.right <= row.right + 1 && tag.scrollWidth <= tag.clientWidth + 1,
-          follows: document.dir === 'rtl' ? b.right <= a.left : b.left >= a.right,
+          follows: below || (document.dir === 'rtl' ? b.right <= a.left : b.left >= a.right),
         };
       });
       expect(fit.offset).toBeLessThanOrEqual(1);
       expect(fit.ratio).toBeGreaterThanOrEqual(0.6);
-      expect(fit.ratio).toBeLessThanOrEqual(0.65);
-      expect(fit.inside && fit.follows).toBe(true);
+      // the smallest text the project allows (12 px), and never as big as the name
+      expect(fit.size).toBe(12);
+      expect(fit.ratio).toBeLessThan(1);
+      expect(fit.inside && fit.follows && fit.whole).toBe(true);
     }
     await page.goto(`/apps?lang=${lang}`);
     await expect(page.locator('html')).toHaveAttribute('dir', lang === 'ar' ? 'rtl' : 'ltr');
@@ -151,7 +159,7 @@ for (const lang of ['fr', 'ar'] as const) {
       await activate(toggle);
       await checkName(menu.locator('.o-menu__header'));
       await expect(menu.getByRole('menuitem')).toHaveText(lang === 'ar'
-        ? ['ملخص أسبوعي', 'ذمم العملاء المدينة', 'الشيكات والكمبيالات', 'توقعات الخزينة (13 أسبوعًا)']
+        ? ['ملخص أسبوعي', 'ذمم الزبناء المدينة', 'الشيكات والكمبيالات', 'توقعات الخزينة (13 أسبوعًا)']
         : ['Synthèse hebdomadaire', 'Créances clients', 'Chèques et LCN', 'Prévision de trésorerie (13 semaines)']);
       await page.keyboard.press('Escape');
       await expect(toggle).toHaveAttribute('aria-expanded', 'false');
@@ -261,7 +269,7 @@ for (const lang of ['fr', 'ar'] as const) {
 
     expect(calls(moneyReceivables.name)).toEqual([]);
     await openFinancePage(page, isMobile, 'creances');
-    const balances = page.getByRole('region', { name: lang === 'ar' ? 'ذمم العملاء المدينة' : 'Créances clients' });
+    const balances = page.getByRole('region', { name: lang === 'ar' ? 'ذمم الزبناء المدينة' : 'Créances clients' });
     await expect(balances).toContainText(lang === 'ar' ? 'لا توجد مبالغ متبقية' : 'Aucun solde client ouvert');
     await expect(balances).not.toContainText('0,00 DH');
     expect(calls(moneyReceivables.name)).toEqual([{ after: null }]);

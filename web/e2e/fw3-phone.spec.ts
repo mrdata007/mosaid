@@ -225,10 +225,9 @@ test.describe(`FW3 ${W.name} tap targets and the assistant button`, () => {
       await expect(page.locator('.mo-asst-fab')).toBeHidden();
       await expect(page.locator('.design-header .o-assistant-shortcut')).toBeVisible();
     } else {
-      await expect(page.locator('.mo-asst-fab')).toBeVisible();
-      const fab = (await box(page, '.mo-asst-fab'))!;
-      const lastRow = (await page.locator('tbody tr').last().boundingBox())!;
-      expect(lastRow.y + lastRow.height).toBeLessThanOrEqual(fab.y + 1);
+      // one launcher at desktop width too: the top bar's button
+      await expect(page.locator('.mo-asst-fab')).toBeHidden();
+      await expect(page.locator('.design-header .o-assistant-shortcut')).toBeVisible();
     }
   });
 });

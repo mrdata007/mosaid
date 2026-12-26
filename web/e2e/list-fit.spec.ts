@@ -1,7 +1,7 @@
 // G1 (UI review 2026-11-30, lead decision "money is never truncated; columns hide before money does"): four lists
 // at Ali's ~894 px window and on a 375 px phone, in French and Arabic (RTL), with invented data: the page never
 // scrolls sideways, every amount is drawn whole inside its cell (no ellipsis), names and status labels wrap instead
-// of being cut, and the named cases of the review: Lots "Article", Balance âgée "Effets en cours".
+// of being cut, and the named cases of the review: Lots "Produit", Balance âgée "Effets en cours".
 // Fit checks as Accueil's (commit 20d91f72): measured boxes, and the amount's width within 0.56 em per character.
 import { payablesAging, receivablesAging } from '@erp/contract';
 import { fixture, type FixtureEntry } from '../src/api/transport';
@@ -65,7 +65,8 @@ async function moneyWhole(page: Page, what: string, scope = '.o-list') {
       const a = el.getBoundingClientRect();
       const b = cell.getBoundingClientRect();
       return {
-        text: (el.textContent ?? '').trim(),
+        // an Arabic amount is isolated left to right (U+2066 ... U+2069): not part of what is read
+        text: (el.textContent ?? '').replace(/[\u2066-\u2069]/g, '').trim(),
         inCell: a.left >= b.left - 1 && a.right <= b.right + 1,
         onScreen: a.left >= -1 && a.right <= innerWidth + 1,
         ellipsis: getComputedStyle(cell).textOverflow === 'ellipsis' && getComputedStyle(cell).overflow !== 'visible' && cell.scrollWidth > cell.clientWidth + 1,
@@ -104,11 +105,12 @@ for (const lang of ['fr', 'ar'] as const) {
     await expect(table.getByRole('row', { name: /BCF-2026-0041/ })).toBeVisible();
     for (const col of ['number', 'orderDate']) {
       const head = table.locator(`thead [data-col="${col}"]`);
-      await expect(head).toHaveCSS('text-align', 'end');
-      await expect(head.getByRole('button')).toHaveCSS('justify-content', 'end');
+      // only amounts and quantities are at the end: a reference or a date shares the start edge with its heading
+      await expect(head).toHaveCSS('text-align', 'start');
+      await expect(head.getByRole('button')).toHaveCSS('justify-content', 'start');
       const cell = table.locator(`tbody td[data-col="${col}"]`).filter({ hasText: /[0-9]/ }).first();
       await expect(cell).toHaveCSS('font-variant-numeric', 'tabular-nums');
-      await expect(cell).toHaveCSS('text-align', 'end');
+      await expect(cell).toHaveCSS('text-align', 'start');
       const value = cell.locator(col === 'number' ? 'bdi' : '.o-cell__date');
       await expect(value).toHaveCSS('direction', 'ltr');
       await expect(value).toHaveCSS('unicode-bidi', 'isolate');
@@ -130,7 +132,7 @@ for (const lang of ['fr', 'ar'] as const) {
 const CASES = [
   { name: 'Lots', path: '/a/inventaire/lots', mine: () => [...l3Server().entries, ...inventaireServer().entries], money: false },
   { name: 'Factures clients', path: '/a/comptabilite/factures', mine: () => [], money: true },
-  { name: 'Bons de commande', path: '/a/achats/bons?view=list', mine: () => [], money: true },
+  { name: 'Commandes fournisseurs', path: '/a/achats/bons?view=list', mine: () => [], money: true },
   { name: 'Pipeline CRM', path: '/a/crm/pipeline?view=list', mine: () => crmServer().entries, money: true },
 ] as const;
 
@@ -152,7 +154,7 @@ for (const width of [894, 375] as const) {
         });
       }
 
-      test(`Lots "Article": the whole code and name, wrapped not cut (${lang})`, async ({ page }) => {
+      test(`Lots "Produit": the whole code and name, wrapped not cut (${lang})`, async ({ page }) => {
         await open(page, '/a/inventaire/lots', lang, [...l3Server().entries, ...inventaireServer().entries]);
         const items = page.locator('td[data-col="item"]');
         await expect(items.first()).toBeVisible();
@@ -200,7 +202,7 @@ const AUDIT = [
   { name: 'Factures clients (Comptabilité)', path: '/a/comptabilite/factures', mine: () => [] as FixtureEntry[] },
   { name: 'Factures fournisseurs', path: '/a/comptabilite/factures-fournisseurs', mine: () => [] as FixtureEntry[] },
   { name: 'Factures clients (Ventes)', path: '/a/ventes/factures', mine: () => [] as FixtureEntry[] },
-  { name: 'Bons de commande', path: '/a/achats/bons?view=list', mine: () => [] as FixtureEntry[] },
+  { name: 'Commandes fournisseurs', path: '/a/achats/bons?view=list', mine: () => [] as FixtureEntry[] },
   { name: 'Demandes de prix', path: '/a/achats/demandes?view=list', mine: () => [] as FixtureEntry[] },
   { name: 'Historique', path: '/a/inventaire/historique', mine: () => [...l3Server().entries, ...inventaireServer().entries] },
   { name: 'Cautions', path: '/a/marches/cautions?view=list', mine: () => marchesServer().entries },

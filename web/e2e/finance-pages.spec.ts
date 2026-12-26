@@ -117,7 +117,8 @@ async function fits(panel: Locator) {
       const { width, height } = el.getBoundingClientRect();
       return Math.min(width, height);
     }));
-  expect(Math.min(...sizes)).toBeGreaterThanOrEqual(44);
+  // 44 px for a finger, 36 px with a mouse; 0.01: a control at a fractional position measures a hair under
+  expect(Math.min(...sizes)).toBeGreaterThanOrEqual(panel.page().viewportSize()!.width < 768 ? 43.99 : 35.99);
   const overflow = await panel.evaluate(el => Math.max(
     document.documentElement.scrollWidth - innerWidth, el.scrollWidth - el.clientWidth,
     // the "i" again: its ::before tap area overflows the small circle on purpose (12 px each side)

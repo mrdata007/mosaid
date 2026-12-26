@@ -8,11 +8,12 @@
 //   - no 'ai_data' text published yet: "L'assistant IA n'est pas encore disponible."
 // The database refuses anyway (ai_data_not_accepted): this only says it before the click fails.
 // Outside the provider (screens rendered alone in tests) or when the gate could not ask the server, the feature runs.
+import { withArabic } from '../i18n';
 import type { TermsPendingAnswerValue } from '@erp/contract';
 import { createContext, lazy, Suspense, useCallback, useContext, useMemo, useState, type ReactNode } from 'react';
 
 // The window itself is a lazy chunk (it reads the views catalogue): nothing of it in the first load.
-const AiGateDialog = lazy(() => import('./AiGateDialog').then((m) => ({ default: m.AiGateDialog })));
+const AiGateDialog = lazy(() => withArabic(import('./AiGateDialog')).then((m) => ({ default: m.AiGateDialog })));
 
 export interface AiGateOptions {
   /** "Plus tard" (or closing the window): what still happens without AI (e.g. the paper is sent, typed in by hand). */

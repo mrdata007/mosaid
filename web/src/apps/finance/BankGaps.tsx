@@ -91,7 +91,6 @@ export function BankGaps() {
   return (
     <section className="o-bank-gaps" aria-label={t('bankGaps.title')}>
       <header>
-        <h2>{t('bankGaps.title')}</h2>
         <button type="button" className="o-btn o-btn--secondary" onClick={() => void refetch()}>{t('weekly.refresh')}</button>
       </header>
       <p>{t('bankGaps.scope')}{space}<bdi dir="ltr">{formatDateValue(data.today)}</bdi></p>

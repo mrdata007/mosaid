@@ -250,8 +250,8 @@ describe('review and decide', () => {
   it.each([
     { page: 'attente', language: 'fr', label: 'Motif de l’avoir', current: 'Remise hors facture', asked: 'Retour', caption: 'Demandé :' },
     { page: 'historique', language: 'fr', label: 'Motif de l’avoir', current: 'Remise hors facture', asked: 'Retour', caption: 'Demandé :' },
-    { page: 'attente', language: 'ar', label: 'سبب إشعار الدائن', current: 'خصم خارج الفاتورة', asked: 'إرجاع', caption: 'المطلوب:' },
-    { page: 'historique', language: 'ar', label: 'سبب إشعار الدائن', current: 'خصم خارج الفاتورة', asked: 'إرجاع', caption: 'المطلوب:' },
+    { page: 'attente', language: 'ar', label: 'سبب الإشعار الدائن', current: 'خصم خارج الفاتورة', asked: 'إرجاع', caption: 'المطلوب:' },
+    { page: 'historique', language: 'ar', label: 'سبب الإشعار الدائن', current: 'خصم خارج الفاتورة', asked: 'إرجاع', caption: 'المطلوب:' },
   ] as const)('shows the requested and current supplier credit treatment in $page ($language)', async ({ page, language, label, current, asked, caption }) => {
     const { detail } = verificationServer().checks.get(CK.bill)!;
     try {
@@ -352,7 +352,7 @@ describe('review and decide', () => {
     const { user } = renderAt(at(CK.billMine), { server: { isOwner: true } });
     await user.click(await screen.findByRole('button', { name: 'Approuver' }));
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Approuver' }));
-    expect(await screen.findByText(/Auto-approuvé · sans pièce scannée/)).toHaveTextContent('Auto-approuvé · sans pièce scannée (Samir Démo).');
+    expect(await screen.findByText(/Auto-approuvée · sans pièce scannée/)).toHaveTextContent('Auto-approuvée · sans pièce scannée (Samir Démo).');
     expect(screen.getByText('Approuvée')).toBeInTheDocument();
   });
 

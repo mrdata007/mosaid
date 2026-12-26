@@ -294,7 +294,7 @@
   block-size: 24px;
   border: var(--o-hairline) solid currentcolor;
   border-radius: 50%;
-  font-size: 11px;
+  font-size: var(--mo-text-xs);
 }
 
 .o-fab-run__initials[data-empty] {
@@ -371,15 +371,9 @@
   color: var(--o-color-muted);
 }
 
-/* UI sweep C (F013): on a new record the form bar shows Enregistrer as a button; the crumb row (fixed one-line height) let it overlap the parent link above. Same fix as the shared form.css rule for the apps with action labels. */
-.o-form-view:not([data-action-labels]) .o-form-crumbs__row:has(.o-form-dirty > .o-btn) {
-  block-size: auto;
-  flex-wrap: wrap;
-}
-
 [data-customer] [data-form="fabrication.run.form"] .o-form-dirty:has(> .o-btn--primary) > button {
-  min-block-size: var(--mo-s-10);
-  min-inline-size: var(--mo-s-10);
+  min-block-size: var(--design-hit, 44px);
+  min-inline-size: var(--design-hit, 44px);
 }
 
 /* Bureau design system for Fabrication (direction C, shared tokens from #612). */
@@ -714,8 +708,8 @@ html[data-customer] .o-fab-page[data-bureau="page"] {
       z-index: 1;
     }
 
-    .o-fab-table--dense tr[data-check] td:first-child {
-      border-inline-start: var(--mo-s-1) solid var(--fab-warn);
+    .o-fab-table--dense tr[data-check] td {
+      background: var(--o-color-tone-warn-bg);
     }
 
     td[data-num] {
@@ -802,7 +796,7 @@ html[data-customer] .o-fab-page[data-bureau="page"] {
     }
 
     .o-fab-table--dense tr[data-check] {
-      border-inline-start: var(--mo-s-1) solid var(--fab-warn);
+      border-color: var(--fab-warn);
     }
 
     .o-fab-table--dense tr[data-check] td {
@@ -926,11 +920,13 @@ html[data-customer] .o-fab-page[data-bureau="page"] {
 }
 
 [data-customer] .o-dialog:has(.o-fab-dialog__text) {
-  --o-field-h: var(--mo-s-10);
+  --o-field-h: var(--design-hit);
 
   .o-dialog__title { font-family: var(--mo-font-display); font-weight: var(--mo-weight-wordmark); }
   .o-fab-dialog__fields { grid-template-columns: minmax(0, 1fr); gap: var(--mo-s-3); }
   .o-fab-dialog__label { font-weight: var(--mo-weight-bold); }
+  .o-fab-dialog__choice { margin: 0; padding: 0; border: 0; min-inline-size: 0; display: flex; flex-wrap: wrap; gap: var(--mo-s-3) var(--mo-s-6); }
+  .o-fab-dialog__choice legend { padding: 0; margin-block-end: var(--mo-s-3); }
   .o-fab-dialog__fields .o-field__input { font-variant-numeric: tabular-nums; }
   .o-dialog__footer { gap: var(--mo-s-3); }
 

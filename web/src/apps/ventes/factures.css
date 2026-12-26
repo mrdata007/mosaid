@@ -139,7 +139,7 @@
   display: grid;
   grid-template-columns: 1fr auto 7rem;
   align-items: center;
-  gap: var(--mo-s-2);
+  gap: var(--mo-s-2) var(--mo-s-4);
 }
 
 .o-delivery-lines__left {
@@ -164,16 +164,30 @@
   min-inline-size: min(52rem, 100%);
 }
 
+/* an article's name is read in full beside its label (30 letters): the window takes the sheet's width */
+@media (width >= 75em) {
+  .o-dialog:has(.o-new-invoice),
+  html[data-customer] .o-dialog[data-bureau="dialog"]:has(.o-new-invoice) {
+    --o-dialog-w: var(--mo-sheet-max);
+  }
+}
+
 .o-new-invoice__dates {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(14rem, 1fr));
-  gap: var(--mo-s-2);
+  gap: var(--mo-s-2) var(--mo-s-6);
+}
+
+/* the dialog's explanations are notes, quieter than the labels (the customer's name line stays) */
+.o-new-invoice p.o-dialog__text:not(:has(strong)) {
+  color: var(--o-color-muted);
+  font-size: var(--mo-text-sm);
 }
 
 .o-new-invoice__lines {
   display: grid;
   gap: var(--mo-s-2);
-  margin: 0;
+  margin: var(--mo-s-5) 0 0;
   padding: 0;
   border: 0;
 }
@@ -181,9 +195,9 @@
 /* visual audit T2 (B11): the unit ("Unité de base") and the price keep room for their whole text; the label gives way */
 .o-new-invoice__line {
   display: grid;
-  grid-template-columns: minmax(8rem, 1.2fr) minmax(8rem, 1.6fr) 5rem minmax(9rem, 1fr) minmax(7rem, 1fr) minmax(7rem, 0.9fr) auto;
+  grid-template-columns: minmax(8rem, 1.7fr) minmax(8rem, 1.7fr) 4rem minmax(8rem, 1fr) minmax(6rem, 0.9fr) minmax(7rem, 0.9fr) auto;
   align-items: center;
-  gap: var(--mo-s-2);
+  gap: var(--mo-s-4);
 }
 
 .o-new-invoice__head {
@@ -292,10 +306,9 @@
   margin-block-end: var(--mo-s-3);
   padding: var(--mo-s-4);
   border: 1px solid var(--o-color-border);
-  border-inline-start: 4px solid var(--o-color-badge-warning);
   border-radius: var(--mo-r-md);
-  background: var(--o-color-surface);
-  color: var(--o-color-text);
+  background: var(--o-color-badge-warning);
+  color: var(--o-color-badge-warning-text);
   font-size: var(--mo-text-lg);
 }
 

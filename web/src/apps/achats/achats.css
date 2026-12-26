@@ -253,7 +253,7 @@ html[data-customer] .o-po-kpis__left { gap: 8px; }
 html[data-customer] .o-po-kpis__row { gap: 8px; }
 html[data-customer] .o-po-kpis__tile {
   justify-content: center;
-  min-block-size: 44px;
+  min-block-size: var(--design-hit, 44px);
   padding: 8px;
   border: 1px solid var(--design-edge);
   background: var(--o-color-surface);
@@ -277,7 +277,7 @@ html[data-customer] .o-po-kpis__tile[aria-pressed="true"] {
   .o-field[data-field="supplier"] .o-m2o__list button {
     display: flex;
     align-items: center;
-    min-block-size: 44px;
+    min-block-size: var(--design-hit, 44px);
     white-space: normal;
     overflow-wrap: anywhere;
   }

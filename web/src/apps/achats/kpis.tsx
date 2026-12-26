@@ -41,6 +41,7 @@ export function PoKpis() {
           type="button"
           className={mine ? 'o-po-kpis__tile o-po-kpis__tile--light' : 'o-po-kpis__tile'}
           data-kpi={`${mine ? 'mine.' : ''}${id}`}
+          data-some={(c && c[id] > 0) || undefined}
           aria-pressed={selected}
           aria-label={`${mine ? t('kpis.mine') : t('kpis.all')} · ${t(`kpis.${id}`)} : ${c ? c[id] : '…'}`}
           onClick={() => pick(selected ? [] : filters)}

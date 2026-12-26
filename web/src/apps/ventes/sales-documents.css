@@ -29,22 +29,10 @@
   .o-list__sort { justify-content: start; }
   [data-num] .o-list__sort { justify-content: end; }
 
-  .o-list__scroll > .o-list {
-    background: var(--design-sheet);
-
-    thead {
-      position: sticky;
-      inset-block-start: 0;
-      z-index: 1;
-      background: var(--design-inset);
-    }
-
-    tfoot { background: var(--design-inset); }
-
-    :is([data-emphasis], tfoot [data-num]) {
-      font-weight: var(--mo-weight-display);
-      font-variant-numeric: tabular-nums;
-    }
+  .o-list__scroll > .o-list thead {
+    position: sticky;
+    inset-block-start: 0;
+    z-index: 1;
   }
 
   .o-status-tabs {
@@ -54,8 +42,8 @@
   }
 
   .o-status-tabs .o-status-tabs__chip {
-    min-block-size: max(var(--sales-target), var(--mo-s-10));
-    min-inline-size: max(var(--sales-target), var(--mo-s-10));
+    min-block-size: var(--design-target);
+    min-inline-size: var(--design-target);
   }
 
   .o-status-tabs__chip {
@@ -76,7 +64,10 @@
     background: var(--design-selected);
     color: var(--design-selected-ink);
     font-weight: var(--mo-weight-bold);
-    box-shadow: inset 0 calc(-1 * var(--mo-s-1)) var(--design-accent);
+  }
+
+  @media (width < 48em) {
+    .o-status-tabs__chip[aria-pressed="true"] { box-shadow: inset 0 calc(-1 * var(--mo-s-1)) var(--design-accent); }
   }
 
   .o-status-tabs__chip:focus-visible { box-shadow: var(--mo-focus); }
@@ -87,6 +78,7 @@
     align-items: center;
     min-block-size: var(--sales-target);
   }
+  a.o-field__text { align-items: flex-start; } /* a linked value starts level with the values beside it */
 
   .o-sheet__saved strong {
     align-items: baseline;
@@ -165,14 +157,14 @@
     .o-lines__row [data-col="description"] { min-inline-size: calc(var(--mo-s-11) * 1.75); }
   }
 
-  /* visual audit T2 (B05, B06, E5): the lines table needs about 850 px for its nine columns. In a narrower box (a
+  /* visual audit T2 (B05, B06, E5): the lines table needs about 900 px. In a narrower box (a
      tablet, or 1024 px with the menu open) each line becomes a two-row card instead of hiding Hors taxes behind a
      sideways scroll: Produit and Description on the first row, the numbers on the second, each under its own label.
      Phones keep their own cards (form.css, under 48em). */
-  .o-lines { container: mo-lines / inline-size; }
+  .o-lines { container: mo-lines / inline-size; position: relative; }
 
   @media (width >= 48em) {
-    @container mo-lines (width < 850px) {
+    @container mo-lines (width < 900px) {
       .o-lines__table {
         display: block;
         min-inline-size: 0;
@@ -181,6 +173,11 @@
 
       .o-lines__table :is(thead, tbody) { display: block; }
       .o-lines__table thead tr { display: flex; justify-content: flex-end; }
+
+      /* the header holds only the column menu: it sits beside the tabs, so the first card keeps its place in the
+         first screen (1280 x 631) */
+      .o-lines__table thead { position: absolute; inset-block-start: calc(-1 * var(--mo-s-9)); inset-inline-end: 0; }
+      .o-lines__table thead :is(tr, th) { border: 0; background: transparent; }
 
       /* the column menu stays in the header; each visible column's label is repeated in the card */
       .o-lines__table thead th:not(.o-list__opt) {
@@ -196,9 +193,9 @@
         display: flex;
         flex-wrap: wrap;
         align-items: flex-end;
-        gap: var(--mo-s-3);
+        gap: var(--mo-s-2) var(--mo-s-4);
         margin-block-end: var(--mo-s-3);
-        padding: var(--mo-s-3);
+        padding: var(--mo-s-2) var(--mo-s-3);
         border: var(--o-hairline) solid var(--o-color-border);
         border-radius: var(--o-btn-radius);
       }
@@ -307,7 +304,7 @@
 
 /* Leave one prominent action when the results area offers a next step. */
 html[data-customer] :is(.o-list-view, .o-kanban-view):has(.o-status-tabs) {
-  &:has(.o-state--empty .o-btn--primary, .o-state--error .o-btn) .o-cp__start > .o-btn--primary {
+  &:has(.o-state--empty .o-btn--primary, .o-state--error .o-btn) :is(.o-cp__start, .o-cp__actions) > .o-btn--primary {
     background: var(--design-sheet);
     color: var(--design-accent);
     border-color: var(--design-rule);
@@ -315,16 +312,16 @@ html[data-customer] :is(.o-list-view, .o-kanban-view):has(.o-status-tabs) {
   }
 
   .o-state--error .o-btn {
-    background: var(--design-accent);
-    color: var(--design-on-accent);
-    min-block-size: var(--mo-s-10);
+    background: var(--mo-indigo);
+    color: white; /* as every main button, light and dark */
+    min-block-size: var(--design-hit);
   }
 
-  .o-state .o-btn:focus-visible, .o-cp__start > .o-btn:focus-visible { box-shadow: var(--mo-focus); }
+  .o-state .o-btn:focus-visible, :is(.o-cp__start, .o-cp__actions) > .o-btn:focus-visible { box-shadow: var(--mo-focus); }
 
-  .o-state__title { font-weight: var(--mo-weight-display); }
+  @media (width < 48em) { .o-state__title { font-weight: var(--mo-weight-display); } }
   .o-state__help { max-inline-size: 48ch; line-height: var(--mo-leading); }
-  .o-state__actions .o-btn { min-block-size: var(--mo-s-10); }
+  .o-state__actions .o-btn { min-block-size: var(--design-hit); }
 }
 
 /* The clock's translated accessible name also explains what is overdue on screen. */
@@ -345,24 +342,13 @@ html[data-customer] :is(.o-list-view, .o-kanban-view):has(.o-status-tabs) {
   font-size: var(--mo-text-xs);
   line-height: 1.2;
 }
-[data-bureau][data-list^="ventes."] .o-cell__avatar { display: inline-flex; align-items: center; gap: var(--mo-s-3); }
-[data-bureau][data-list^="ventes."] .o-cell__avatar .o-avatar {
-  display: inline-grid;
-  place-items: center;
-  flex-shrink: 0;
-  inline-size: var(--mo-s-8);
-  block-size: var(--mo-s-8);
-  border-radius: var(--mo-r-md);
-  background: var(--bureau-tint);
-  color: var(--bureau-link);
-}
 /* The desk reuses the active search, saved filters, selection and tab controls. */
 html[data-customer] .o-list-view[data-bureau][data-list="ventes.devis.list"] {
   .o-list__row [data-col="customer"] { font-weight: var(--mo-weight-bold); }
   .o-list__row [data-col="number"] { color: var(--mo-muted); font-size: var(--mo-text-sm); }
-  .o-list__row [data-col="activity"] { text-align: center; }
-  .o-list__row [data-col="total"] .mo-money { font-weight: var(--mo-weight-display); }
-  .o-cell__avatar { max-inline-size: 100%; }
+  /* the customer leads here; the number stays ordinary */
+  .o-list:not([data-phone-cards]) .o-list__row td[data-col="number"] { font-weight: var(--mo-weight-regular); }
+    .o-cell__avatar { max-inline-size: 100%; }
   .o-avatar { font-size: var(--mo-text-xs); border-radius: 50%; }
 
   /* In the split list the creation date and status share a row with the client and total. */
@@ -386,7 +372,7 @@ html[data-customer] .o-list-view[data-bureau][data-list="ventes.devis.list"] {
     padding: var(--mo-s-5) 0 0;
     border-radius: 0;
     border-block-start: var(--bureau-border);
-    gap: var(--mo-s-3);
+    gap: var(--mo-s-1);
     overflow: auto;
     .o-status-tabs__chip {
       display: flex;
@@ -445,3 +431,6 @@ html[data-customer] [data-bureau] .o-desk-lines .o-credit-alert:not(:has([open])
   border-radius: 0;
   summary svg { inline-size: var(--mo-s-6); block-size: var(--mo-s-6); }
 }
+
+/* The quote's way into the calculator (calc-link.tsx): it stands off the sheet under it. */
+.o-calc-link--start { margin-block-end: var(--mo-s-4); }

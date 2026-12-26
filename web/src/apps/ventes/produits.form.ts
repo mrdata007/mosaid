@@ -28,6 +28,7 @@ import { ProductSalePanel } from './wholesale/ProductSalePanel';
 import { ProductStockByStorePanel } from '../inventaire/stock-by-store';
 import { isStockSiteScoped } from '../inventaire/site-scope';
 import { usePermissions } from '../../shell/context';
+import { unitLabel } from '../../i18n/seed-label';
 
 type Got = NonNullable<OpOutput<typeof itemsGet>>;
 
@@ -90,7 +91,7 @@ export function toDraft(rec: Product | null): ProductDraft {
   return {
     name: rec?.name ?? '',
     code: rec?.code ?? '',
-    unit: rec ? { value: rec.baseUnitId, label: rec.unitCode } : null,
+    unit: rec ? { value: rec.baseUnitId, label: unitLabel(rec.unitCode) } : null,
     minQty: rec?.minQtyBase === null || rec?.minQtyBase === undefined ? '' : String(Number(rec.minQtyBase)),
     tracksBatches: rec?.tracksBatches ?? false,
     // a new item starts on "Quantités commandées" (the database's default, as Odoo)
@@ -268,7 +269,7 @@ const fields = {
     needs: ['sale_prices.view'],
     get: (d) => d.salePrice,
     set: (d, v) => ({ ...d, salePrice: String(v) }),
-    suffix: (_d, r) => (r?.unitCode ? i18n.t('produitForm.costPer', { ns: 'ventes', unit: r.unitCode }) : null),
+    suffix: (_d, r) => (r?.unitCode ? i18n.t('produitForm.costPer', { ns: 'ventes', unit: unitLabel(r.unitCode) }) : null),
     hintAlways: true,
     useHint: () => usePriceModeHint(),
     hintStyle: 'note',
@@ -295,7 +296,7 @@ const fields = {
     editNeeds: ['costs.edit'],
     get: (d) => d.cost,
     set: (d, v) => ({ ...d, cost: String(v) }),
-    suffix: (_d, r) => (r?.unitCode ? i18n.t('produitForm.costPer', { ns: 'ventes', unit: r.unitCode }) : null),
+    suffix: (_d, r) => (r?.unitCode ? i18n.t('produitForm.costPer', { ns: 'ventes', unit: unitLabel(r.unitCode) }) : null),
     hintAlways: true, // a warning or the record's data: stays written under the field (not behind the "i")
     useHint: (_d, r) => (r?.unitCostCentimes != null ? i18n.t('produitForm.averageCost', { ns: 'ventes', amount: formatMoney(r.unitCostCentimes) }) : null),
   } satisfies F,
@@ -310,7 +311,7 @@ const fields = {
   category: { id: 'category', labelKey: f('category'), widget: 'char', get: (d) => d.category, set: (d, v) => ({ ...d, category: String(v) }) } satisfies F,
   code: { id: 'code', labelKey: f('code'), widget: 'char', get: (d) => d.code, set: (d, v) => ({ ...d, code: String(v) }) } satisfies F,
   // BTP-006: "En stock" leaves out the scrap place (Rebut): scrapped goods are not sellable
-  onHand: { id: 'onHand', labelKey: f('onHand'), widget: 'char', get: (_d, r) => { const q = r ? (r.usableQtyBase ?? r.qtyBase) : null; return r && q != null ? `${formatQty(q)} ${r.unitCode}` : ''; } } satisfies F,
+  onHand: { id: 'onHand', labelKey: f('onHand'), widget: 'char', get: (_d, r) => { const q = r ? (r.usableQtyBase ?? r.qtyBase) : null; return r && q != null ? `${formatQty(q)} ${unitLabel(r.unitCode, q)}` : ''; } } satisfies F,
   minQty: { id: 'minQty', labelKey: f('minQty'), widget: 'char', get: (d) => d.minQty, set: (d, v) => ({ ...d, minQty: String(v) }) } satisfies F,
   tracksBatches: { id: 'tracksBatches', labelKey: f('tracksBatches'), widget: 'boolean', readOnly: batchFixed, hintAlways: true, useHint: (_d, r) => useBatchHint(r), get: (d) => d.tracksBatches, set: (d, v) => ({ ...d, tracksBatches: v === true }) } satisfies F,
 };

@@ -260,7 +260,7 @@ describe('pure helpers', () => {
     expect(parseBp('abc')).toBeNaN();
     expect(activityBar({ count: 4, overdue: 1, today: 1, planned: 2 })).toEqual({ overdue: 25, today: 25, planned: 50 });
     expect(activityBar({ count: 0, overdue: 0, today: 0, planned: 0 })).toEqual({ overdue: 0, today: 0, planned: 0 });
-    expect(monthLabel('2026-12')).toMatch(/décembre 2026/);
+    expect(monthLabel('2026-12')).toMatch(/Décembre 2026/);
     expect(monthLabel(null)).toBeNull();
     const q = columnInput({ filters: ['mine'], groupBy: null, search: null, sort: { field: 'name', dir: 'desc' }, offset: 80, limit: 80 }, 's1');
     expect(q).toMatchObject({ filters: ['mine'], groupBy: 'stage', groupKey: { value: 's1' }, sort: { field: 'position', dir: 'asc' }, offset: 0 });
@@ -348,7 +348,8 @@ describe('CR-01 pipeline board', () => {
     const { user, router, calls } = renderAt('/a/crm/pipeline', { server: { empty: true } });
     const create = await screen.findByRole('button', { name: 'Créer une opportunité' });
     expect(create.closest('.o-state')).toHaveTextContent('Créez votre première opportunité');
-    expect(screen.queryByRole('link', { name: 'Nouveau' })).toBeNull();
+    // the header keeps its button on every list; the box's is the solid one (controlpanel.css draws the header's outlined)
+    expect(screen.getByRole('link', { name: 'Nouveau' }).closest('.o-cp')).not.toBeNull();
     expect(screen.queryByText('Aucune fiche à cette étape.')).toBeNull();
     expect(screen.getByRole('button', { name: 'Créer une opportunité dans Nouveau' })).toBeVisible();
     await user.click(create);
@@ -484,10 +485,10 @@ describe('CR-01 pipeline board', () => {
     const submit = form.getByRole('button', { name: 'Ajouter' });
     await user.click(submit);
     expect(name).toHaveFocus();
-    expect(name).toHaveAccessibleDescription('Ce champ est obligatoire');
+    expect(name).toHaveAccessibleDescription('Ce champ est obligatoire.');
     await user.type(name, '   ');
     await user.click(submit);
-    expect(form.getByRole('alert')).toHaveTextContent('Ce champ est obligatoire');
+    expect(form.getByRole('alert')).toHaveTextContent('Ce champ est obligatoire.');
     expect(calls(opportunitiesCreate.name)).toHaveLength(0);
     await user.type(name, 'Atelier');
     expect(form.queryByRole('alert')).toBeNull();
@@ -552,7 +553,7 @@ describe('CR-02 list and filters, CR-04 Mes activités', () => {
 
   it('a rep opening another rep\'s card by its address gets nothing', async () => {
     renderAt(`/a/crm/pipeline/${oppId(2)}`, { codes: CRM_ROLE_CODES.rep });
-    expect(await screen.findByText('Aucun enregistrement trouvé')).toBeInTheDocument();
+    expect(await screen.findByText("Cet enregistrement n'existe pas ou n'est plus disponible.")).toBeInTheDocument();
   });
 
   it('Mes activités: the cards with my planned activity and the next one', async () => {
@@ -715,7 +716,8 @@ describe('configuration', () => {
     const { user, calls } = renderAt('/a/crm/etapes', { first: [fixture(crmStagesList, [])] });
     const empty = (await screen.findByText('Aucune étape')).closest<HTMLElement>('.o-state')!;
     const create = within(empty).getByRole('button', { name: 'Nouveau' });
-    expect(screen.getAllByRole('button', { name: 'Nouveau' })).toEqual([create]);
+    // one in the header, as on every list, and the solid one in the box
+    expect(screen.getAllByRole('button', { name: 'Nouveau' }).map((b) => !!b.closest('.o-cp')).sort()).toEqual([false, true]);
     await user.click(create);
     const dialog = screen.getByRole('dialog', { name: 'Nouvelle étape' });
     expect(within(dialog).getByLabelText("Nom de l'étape")).toBeRequired();

@@ -31,6 +31,8 @@ import { isStockSiteScoped } from './site-scope';
 import { missingQty, ReorderOrderDialog } from './reassort.dialog';
 import { PICKING_STATE } from './receptions';
 import { StockRowExpand } from './stock-by-store';
+import { unitLabel } from '../../i18n/seed-label';
+import { locationLabel } from './location-label';
 
 const k = (s: string) => `inventaire:stock.${s}` as LabelKey;
 const o = (s: string) => `inventaire:onHand.${s}` as LabelKey;
@@ -148,7 +150,7 @@ export const STOCK_LIST = defineList({
   phoneCompact: true,
   rowId: (r: ItemRow) => r.id,
   columns: [
-    { id: 'product', labelKey: k('columns.product'), widget: 'text', value: (r) => `[${r.code}] ${r.name}`, sort: 'name', grow: true },
+    { id: 'product', labelKey: k('columns.product'), widget: 'text', value: (r) => `[${r.code}] ${r.name}`, sort: 'name', grow: true, strong: true },
     { id: 'unitCost', labelKey: k('columns.unitCost'), widget: 'money', value: (r) => r.unitCostCentimes, width: 120, needs: ['stock_value.view', 'costs.view'] },
     // BUG-003 (retest 2026-11-26): Disponible and its value leave out the scrap place (Rebut, kind damaged)
     { id: 'value', labelKey: k('columns.value'), widget: 'money', value: (r) => availableValue(r), sort: 'value', width: 120, needs: ['stock_value.view'] },
@@ -159,7 +161,7 @@ export const STOCK_LIST = defineList({
     { id: 'virtual', labelKey: k('columns.virtual'), widget: 'number', value: () => null, width: 150, stub: true },
     { id: 'incoming', labelKey: k('columns.incoming'), widget: 'number', value: () => null, width: 90, stub: true },
     { id: 'outgoing', labelKey: k('columns.outgoing'), widget: 'number', value: () => null, width: 90, stub: true },
-    { id: 'unit', labelKey: k('columns.unit'), widget: 'text', value: (r) => r.unitCode, width: 80 },
+    { id: 'unit', labelKey: k('columns.unit'), widget: 'text', value: (r) => unitLabel(r.unitCode), width: 80 },
     { id: 'min', labelKey: k('columns.min'), widget: 'number', value: (r) => r.minQtyBase, optional: 'hide', width: 110 },
   ],
   search: {
@@ -247,14 +249,14 @@ export const EMPLACEMENTS_LIST = defineList({
   phoneCompact: true,
   rowId: (r: LevelRow) => `${r.itemId}|${r.locationId}|${r.batchId ?? ''}`,
   columns: [
-    { id: 'location', labelKey: o('columns.location'), widget: 'text', value: (r) => r.locationName, sort: 'location', width: 180 },
-    { id: 'product', labelKey: o('columns.product'), widget: 'text', value: (r) => `[${r.itemCode}] ${r.itemName}`, sort: 'item', grow: true },
+    { id: 'location', labelKey: o('columns.location'), widget: 'text', value: (r) => locationLabel(r.locationName), sort: 'location', width: 180 },
+    { id: 'product', labelKey: o('columns.product'), widget: 'text', value: (r) => `[${r.itemCode}] ${r.itemName}`, sort: 'item', grow: true, strong: true },
     { id: 'batch', labelKey: o('columns.batch'), widget: 'text', value: (r) => r.batchNumber, optional: 'hide', width: 120 },
     { id: 'expiry', labelKey: o('columns.expiry'), widget: 'date', value: (r) => r.expiryDate, sort: 'expiry', optional: 'hide', width: 120 },
     { id: 'qty', labelKey: o('columns.qty'), widget: 'number', value: (r) => r.qtyBase, sort: 'qty', width: 161 },
     { id: 'adjust', labelKey: k('columns.adjust'), widget: 'text', value: () => null, width: 40, stub: true },
     { id: 'reserved', labelKey: o('columns.reserved'), widget: 'number', value: () => null, width: 160, stub: true },
-    { id: 'unit', labelKey: o('columns.unit'), widget: 'text', value: (r) => r.unitCode, width: 70 },
+    { id: 'unit', labelKey: o('columns.unit'), widget: 'text', value: (r) => unitLabel(r.unitCode), width: 70 },
   ],
   search: {
     filters: [
@@ -346,11 +348,11 @@ export const MOVES_LIST = defineList({
   columns: [
     { id: 'date', labelKey: h('columns.date'), widget: 'date', value: (r) => r.occurredAt, sort: 'date', width: 146 },
     { id: 'type', labelKey: h('columns.type'), widget: 'text', value: (r) => r.destructionId ? i18n.t('stockDestruction.destruction', { ns: 'inventaire' }) : i18n.t(`moveType.${r.type}` as 'moveType.receipt', { ns: 'inventaire' }), sort: 'type', width: 150 },
-    { id: 'product', labelKey: h('columns.product'), widget: 'text', value: (r) => `[${r.itemCode}] ${r.itemName}`, sort: 'item', grow: true },
-    { id: 'location', labelKey: h('columns.location'), widget: 'text', value: (r) => r.locationName, width: 160 },
+    { id: 'product', labelKey: h('columns.product'), widget: 'text', value: (r) => `[${r.itemCode}] ${r.itemName}`, sort: 'item', grow: true, strong: true },
+    { id: 'location', labelKey: h('columns.location'), widget: 'text', value: (r) => locationLabel(r.locationName), width: 160 },
     { id: 'batch', labelKey: o('columns.batch'), widget: 'text', value: (r) => r.batchNumber, width: 125, optional: 'show' },
     { id: 'qty', labelKey: h('columns.qty'), widget: 'number', value: (r) => r.qtyBase, sort: 'qty', width: 92, danger: (r) => Number(r.qtyBase) < 0 },
-    { id: 'unit', labelKey: h('columns.unit'), widget: 'text', value: (r) => r.unitCode, width: 70 },
+    { id: 'unit', labelKey: h('columns.unit'), widget: 'text', value: (r) => unitLabel(r.unitCode), width: 70 },
     { id: 'value', labelKey: h('columns.value'), widget: 'money', value: (r) => r.valueCentimes, optional: 'hide', width: 120, needs: ['stock_value.view'] },
     { id: 'reason', labelKey: h('columns.reason'), widget: 'text', value: (r) => r.reason, optional: 'hide', width: 180 },
     { id: 'status', labelKey: 'inventaire:picking.columns.status', widget: 'badge', value: () => 'posted', badge: () => PICKING_STATE.posted!, width: 70 },
@@ -403,7 +405,7 @@ export const REASSORT_LIST = defineLocalList<typeof stockReorder, ReorderRow>({
   },
   rowId: (r: ReorderRow) => r.itemId,
   columns: [
-    { id: 'product', labelKey: k('columns.product'), widget: 'text', value: (r: ReorderRow) => `[${r.code}] ${r.name}`, sort: 'name', grow: true },
+    { id: 'product', labelKey: k('columns.product'), widget: 'text', value: (r: ReorderRow) => `[${r.code}] ${r.name}`, sort: 'name', grow: true, strong: true },
     { id: 'location', labelKey: o('columns.location'), widget: 'text', value: () => null, width: 150, stub: true },
     { id: 'onHand', labelKey: k('columns.usable'), widget: 'number', value: (r: ReorderRow) => r.qtyBase, sort: 'qty', width: 120 },
     { id: 'onOrder', labelKey: k('columns.onOrder'), widget: 'number', value: (r: ReorderRow) => r.onOrderQtyBase ?? '0.000', sort: 'onOrder', width: 120 },
@@ -411,7 +413,7 @@ export const REASSORT_LIST = defineLocalList<typeof stockReorder, ReorderRow>({
     { id: 'min', labelKey: k('columns.min'), widget: 'number', value: (r: ReorderRow) => r.minQtyBase, width: 120 },
     { id: 'toOrder', labelKey: k('columns.toOrder'), widget: 'number', value: (r: ReorderRow) => r.suggestedQtyBase ?? missingQty(r).toFixed(3), sort: 'toOrder', width: 120 },
     { id: 'max', labelKey: k('columns.max'), widget: 'number', value: () => null, width: 120, stub: true },
-    { id: 'unit', labelKey: k('columns.unit'), widget: 'text', value: (r: ReorderRow) => r.unitCode, width: 80 },
+    { id: 'unit', labelKey: k('columns.unit'), widget: 'text', value: (r: ReorderRow) => unitLabel(r.unitCode), width: 80 },
   ],
   page: (all, query) =>
     localPage(all, query, {

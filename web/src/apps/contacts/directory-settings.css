@@ -1,5 +1,5 @@
 .o-directory-settings {
-  --directory-pad: max(var(--mo-s-5), (100% - 16 * var(--mo-s-11)) / 2);
+  --directory-pad: var(--bureau-pad);
   > .o-cp { padding-inline: var(--directory-pad); }
   > .o-content { padding: var(--mo-s-5) var(--directory-pad) var(--mo-s-11); }
   nav, .o-directory-filters { display: flex; flex-wrap: wrap; align-items: center; gap: var(--mo-s-2); }

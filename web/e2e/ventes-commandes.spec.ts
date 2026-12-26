@@ -2,6 +2,7 @@
 // the Commandes list, filter "À facturer", open an order; cancel an order; turn on "Verrouiller les ventes
 // confirmées", lock, unlock, cancel; the calendar keeps the list's filter and search.
 import { expect, test, type Page } from './settled';
+import { fullForm } from './full-form';
 import { demoOrders, FORM_ORDERS } from '../src/apps/ventes/commandes.fixtures';
 import { DEMO_PERMISSIONS } from '../src/apps/fixtures';
 import { mockApi, formAction } from './mock-api';
@@ -16,7 +17,7 @@ test('Commandes: open the list from the menu, filter À facturer, open an order'
   test.skip(isMobile, 'menus on the desktop frame');
   await page.goto('/a/ventes/devis');
   await page.getByRole('button', { name: 'Commandes', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'Commandes', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Commandes clients', exact: true }).click();
   await expect(page).toHaveURL(/\/a\/ventes\/commandes$/);
   await expectPager(page, '1-80', 95);
   await page.getByRole('button', { name: 'Afficher les options de recherche' }).click();
@@ -30,10 +31,10 @@ test('Commandes: open the list from the menu, filter À facturer, open an order'
   await first.click();
   await expect(page).toHaveURL(/\/a\/ventes\/commandes\/0{8}-/);
   await expect(page.getByRole('heading', { level: 1, name: number })).toBeVisible();
-  await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Bon de commande');
+  await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Commande client');
   await expect(page.getByRole('button', { name: /Livraison\s*1/ })).toBeVisible();
   // back to the filtered list
-  await page.getByRole('link', { name: 'Bons de commande' }).click();
+  await page.getByRole('link', { name: 'Commandes clients' }).click();
   await expect(page.getByText(`1-${n} / ${n}`)).toBeVisible();
 });
 
@@ -109,7 +110,7 @@ test('lock as Odoo: tick the setting in Paramètres, Verrouiller (no dialog) -> 
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(page.locator('.o-sheet__badge')).toHaveText('Verrouillé');
   await expectButtons(page, isMobile, 'Déverrouiller');
-  await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Bon de commande');
+  await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Commande client');
   // unlock, then cancel works
   await formAction(page, isMobile, 'Déverrouiller');
   await expect(page.locator('.o-sheet__badge')).toHaveCount(0);
@@ -153,9 +154,12 @@ test('baseline: commandes list', async ({ page }) => {
 });
 
 for (const [kind, id] of Object.entries(FORM_ORDERS)) {
-  test(`baseline: order ${kind}`, async ({ page }) => {
+  test(`baseline: order ${kind}`, async ({ page, isMobile }) => {
     await page.goto(`/a/ventes/commandes/${id}`);
     await expect(page.getByRole('heading', { level: 1, name: 'BC-2026-0087' })).toBeVisible();
+    // a confirmed order opens on its reading page on a computer: the fields and the lines table are behind it
+    // (a locked one is still in the full form)
+    if (kind !== 'locked') await fullForm(page, isMobile);
     await expect(page.locator('.o-field__hint, .o-lines__row').first()).toBeVisible();
     await page.waitForLoadState('networkidle');
     await page.evaluate(() => document.fonts.ready);

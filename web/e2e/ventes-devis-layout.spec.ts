@@ -24,21 +24,21 @@ for (const lang of ['fr', 'ar'] as const) {
     await expect(chips.first()).toBeVisible();
     for (const chip of await chips.all()) {
       const rect = await chip.boundingBox();
-      expect(rect?.height).toBeGreaterThanOrEqual(48);
-      expect(rect?.width).toBeGreaterThanOrEqual(48);
+      const min = info.project.name === 'desktop' ? 36 : 48;
+      expect(rect?.height).toBeGreaterThanOrEqual(min);
+      expect(rect?.width).toBeGreaterThanOrEqual(min);
     }
     for (const selector of ['.o-cp__gear', '.o-searchview__input']) {
       const rect = await box(page, selector);
-      expect(Math.min(rect.width, rect.height)).toBeGreaterThanOrEqual(44);
+      expect(Math.min(rect.width, rect.height)).toBeGreaterThanOrEqual(info.project.name === 'desktop' ? 36 : 44);
     }
     if (info.project.name === 'desktop') {
-      const buttons = page.locator('.design-appearance button');
-      await expect(buttons).toHaveCount(2);
-      for (const button of await buttons.all()) {
-        const rect = await button.boundingBox();
-        expect(rect?.height).toBeGreaterThanOrEqual(44);
-        expect(rect?.width).toBeGreaterThanOrEqual(44);
-      }
+      // the light / dark choice lives in the user menu
+      await page.locator('.design-header .o-navbar__user').click();
+      const item = page.locator('.design-header .o-menu__item:has(.o-menu__theme-icon)');
+      const rect = await item.boundingBox();
+      expect(Math.round(rect!.height)).toBeGreaterThanOrEqual(36);
+      await page.keyboard.press('Escape');
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width);
   });

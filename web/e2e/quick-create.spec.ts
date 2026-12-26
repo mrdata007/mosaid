@@ -25,7 +25,7 @@ async function checkFields(dialog: Locator) {
   expect(layout.separated).toBeGreaterThanOrEqual(28);
   expect(layout.sizes[0]).toBe(layout.sizes[1]);
   expect(layout.sizes[0]).toBeLessThanOrEqual(18);
-  expect(layout.hit).toBeGreaterThanOrEqual(44);
+  expect(layout.hit).toBeGreaterThanOrEqual(dialog.page().viewportSize()!.width < 768 ? 44 : 36);
   expect(layout.fits).toBe(true);
 }
 
@@ -64,7 +64,7 @@ for (const lang of ['fr', 'ar'] as const) {
     await client.click();
     await expect(select).toHaveValue('Client Démo Agdal');
     await expect(dialog.getByRole('alert')).toHaveCount(0);
-    await dialog.getByRole('button', { name: ar ? 'تجاهل' : 'Annuler' }).click();
+    await dialog.getByRole('button', { name: ar ? 'إلغاء' : 'Annuler' }).click();
     await expect(dialog).toHaveCount(0);
     await page.getByRole('link', { name: ar ? 'جديد' : 'Nouveau', exact: true }).click();
     await expect(input).toHaveValue('');

@@ -22,6 +22,7 @@ import {
 } from '@erp/contract';
 import { lazy, Suspense, useCallback, useEffect, useId, useRef, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
+import { errorKey } from '../views/states/states';
 import { ApiFailure } from '../api/errors';
 import { useSession } from '../auth/session';
 import { SessionLoading } from '../auth/pages';
@@ -64,7 +65,7 @@ export function termsBlocks(docs: readonly TermsPendingDocValue[], owner: boolea
 
 type Phase =
   | { kind: 'loading' }
-  | { kind: 'error' }
+  | { kind: 'error'; reason: unknown }
   | { kind: 'open' }
   | { kind: 'ask'; blocks: TermsBlock[] };
 
@@ -91,7 +92,7 @@ export function TermsGate({ children }: { children: ReactNode }) {
           return;
         }
         // 401 no_session: the client already switched the session to "expired"
-        setPhase({ kind: 'error' });
+        setPhase({ kind: 'error', reason: e });
       },
     );
   }, [client]);
@@ -109,7 +110,7 @@ export function TermsGate({ children }: { children: ReactNode }) {
     );
   }
   if (phase.kind === 'loading') return <SessionLoading />;
-  if (phase.kind === 'error') return <TermsLoadError onRetry={load} onSignOut={() => void s.logout()} />;
+  if (phase.kind === 'error') return <TermsLoadError reason={phase.reason} onRetry={load} onSignOut={() => void s.logout()} />;
   return (
     <TermsScreen
       blocks={phase.blocks}
@@ -132,13 +133,17 @@ function Frame({ children, label }: { children: ReactNode; label: string }) {
   );
 }
 
-function TermsLoadError({ onRetry, onSignOut }: { onRetry: () => void; onSignOut: () => void }) {
+function TermsLoadError({ reason, onRetry, onSignOut }: { reason: unknown; onRetry: () => void; onSignOut: () => void }) {
   const { t } = useTranslation('auth');
+  const { t: tc } = useTranslation();
+  // "check the connection" only when nothing answered: a busy server, a refusal or a server error say their own reason
+  const key = errorKey(reason);
+  const help = key === 'errors.network' || key === 'errors.timeout' ? t('terms.errorHelp') : tc(key as 'errors.generic');
   return (
     <Frame label={t('terms.errorTitle')}>
       <section className="mo-terms__card" role="alert">
         <h1 className="mo-terms__title">{t('terms.errorTitle')}</h1>
-        <p className="mo-terms__help">{t('terms.errorHelp')}</p>
+        <p className="mo-terms__help">{help}</p>
         <div className="mo-terms__actions">
           <button type="button" className="o-btn o-btn--primary mo-terms__accept" onClick={onRetry}>
             {t('terms.retry')}

@@ -27,6 +27,7 @@ import { Empty, ErrorState, Loading } from '../../views/states/states';
 import { PRODUCTION_OFFICE } from '../fabrication/app';
 import { grants, RECEIPT_DRAFT_NEEDS } from '../permissions';
 import type { LabelKey } from '../registry';
+import { unitLabel } from '../../i18n/seed-label';
 
 const k = (s: string) => `inventaire:overview.${s}` as LabelKey;
 const BASE = '/a/inventaire';
@@ -218,7 +219,7 @@ function RecentMovements() {
                 </small>
               </div>
               <span className="o-stock-recent__location"><bdi>{locationLabel(move.locationName)}</bdi></span>
-              <span className="o-stock-recent__qty"><bdi dir="ltr">{formatQty(move.qtyBase)} {move.unitCode}</bdi></span>
+              <span className="o-stock-recent__qty"><bdi dir="ltr">{formatQty(move.qtyBase)} {unitLabel(move.unitCode, move.qtyBase)}</bdi></span>
             </li>
           ))}
         </ul>
@@ -262,7 +263,7 @@ export function InventaireOverview() {
       manufacturing: !showStubs() && PRODUCTION_OFFICE.some(code => granted.has(code)),
     });
     if (cards.length === 0) return <Empty help={label(k('empty'))} />;
-    const depot = locations.data?.find((l) => l.isDefault && l.active)?.name ?? '';
+    const depot = locationLabel(locations.data?.find((l) => l.isDefault && l.active)?.name ?? '');
     const term = fold(search.trim());
     const visible = term ? cards.filter(card =>
       [label(card.titleKey), card.id === 'manufacturing' ? label(k('allStores')) : depot, ...card.links.map(l => l.text)]

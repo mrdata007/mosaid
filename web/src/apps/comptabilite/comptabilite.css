@@ -150,10 +150,10 @@
 [data-customer] .o-jcard :is(a, button) {
   display: inline-flex;
   align-items: center;
-  min-block-size: 44px;
-  min-inline-size: 44px;
+  min-block-size: var(--design-hit, 44px);
+  min-inline-size: var(--design-hit, 44px);
 }
 
-.o-setup-panel { max-inline-size: 48rem; background: var(--o-color-surface); border: var(--o-hairline) solid var(--o-color-border); padding: var(--mo-s-5); margin-block: var(--mo-s-4); line-height: 1.6; }
+.o-setup-panel { max-inline-size: 48rem; background: var(--o-color-surface); border: 0; border-radius: var(--mo-s-5); box-shadow: var(--bureau-shadow, 0 0 0 var(--o-hairline) var(--o-color-border)); padding: var(--mo-s-5); margin-block: var(--mo-s-4); line-height: 1.6; }
 .o-setup-panel h2 { margin-block: 0 var(--mo-s-2); font-size: var(--mo-text-lg); }
 .o-setup-panel .o-btn { white-space: normal; block-size: auto; max-inline-size: 100%; }

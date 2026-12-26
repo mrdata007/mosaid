@@ -10,13 +10,13 @@ import {
   type OpOutput,
 } from '@erp/contract';
 import { useQueries, useQueryClient } from '@tanstack/react-query';
-import { Link } from 'react-router';
+import { Link, useSearchParams } from 'react-router';
 import { useId, useMemo, useRef, useState, type ReactNode } from 'react';
 import { ApiFailure } from '../../api/errors';
 import { opKey, useApiClient, useOp } from '../../api/query';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../shell/context';
-import { ControlPanel } from '../../views/ControlPanel';
+import { ControlPanel, NewLabel } from '../../views/ControlPanel';
 import { Dialog } from '../../views/dialog/Dialog';
 import { DateInput } from '../../views/form/DateInput';
 import { normalizeDigits } from '../../views/form/parse';
@@ -283,6 +283,13 @@ export function Carnets() {
   const accounts = accountsQ.data ?? [];
   const [filters, setFilters] = useState<BookFilters>(NO_FILTERS);
   const [modal, setModal] = useState<{ kind: 'new' } | { kind: 'stubs'; book: Book } | null>(null);
+  // « Ajouter un chéquier » from the cheque window arrives with ?new=1.
+  const [params, setParams] = useSearchParams();
+  const asked = canIssue && params.get('new') === '1';
+  const closeNew = () => {
+    setModal(null);
+    if (asked) setParams((p) => (p.delete('new'), p), { replace: true });
+  };
 
   // the list carries no count: each book's own leaves say how many are free
   const details = useQueries({
@@ -313,16 +320,12 @@ export function Carnets() {
   return (
     <div className="o-pf-view" data-bureau="journal">
       <ControlPanel
-        start={
-          <>
-            {canIssue && (
+        start={<Breadcrumbs crumbs={action.crumbs} />}
+        create={canIssue && (
               <button type="button" className="o-btn o-btn--primary" onClick={() => setModal({ kind: 'new' })}>
-                {label(ck('new'))}
+                <NewLabel>{label(ck('new'))}</NewLabel>
               </button>
-            )}
-            <Breadcrumbs crumbs={action.crumbs} />
-          </>
-        }
+        )}
       />
       <div className="o-content o-pf-content">
         {books.data && books.data.length > 0 && <div className="o-pf-bar o-carnets-bar">
@@ -372,7 +375,7 @@ export function Carnets() {
         ) : books.error ? (
           <ErrorState error={books.error} onRetry={() => void books.refetch()} />
         ) : !books.data.length ? (
-          <Empty help={label(ck('empty'))} />
+          <Empty help={label(ck('empty'))} action={canIssue ? { label: label(ck('new')), onClick: () => setModal({ kind: 'new' }) } : undefined} />
         ) : !rows.length ? (
           <Empty help={label(ck('noMatch'))} />
         ) : (
@@ -424,7 +427,7 @@ export function Carnets() {
           </div>
         )}
       </div>
-      {modal?.kind === 'new' && <NewBookDialog accounts={accounts} onClose={() => setModal(null)} />}
+      {(modal?.kind === 'new' || asked) && <NewBookDialog accounts={accounts} onClose={closeNew} />}
       {modal?.kind === 'stubs' && <StubsDialog book={modal.book} accountName={accountName(modal.book.bankAccountId)} onClose={() => setModal(null)} />}
     </div>
   );

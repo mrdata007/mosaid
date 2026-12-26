@@ -56,12 +56,20 @@
   gap: var(--mo-s-1);
   block-size: var(--o-breadcrumb-current-line); /* the gear and the save / discard icons never make the line taller */
 }
+/* the name has the title's own weight (800, Arabic 600), not the body's */
+.o-form-view[data-bureau] .o-sheet__title-input { font-weight: inherit; }
+/* one gap between the record's name and what follows it (Actions, Enregistrer), on every form */
+.o-form-view[data-bureau] .o-form-crumbs__row { gap: var(--mo-s-3); }
+/* a line table's long heading takes a second line, never cut (Arabic "Total HT") */
+.o-form-view[data-bureau] .o-lines__table th { white-space: normal; }
 
 /* UI sweep A (2026-12-11): a form with a labelled button in its crumbs row (Enregistrer on a new record) without the
    data-action-labels switch (fabrication, chantiers, projets, marchés) must not squeeze it onto the breadcrumb */
 .o-form-crumbs__row:has(.o-form-dirty > .o-btn) {
   block-size: auto;
-  flex-wrap: wrap;
+}
+@media (width < 64em) {
+  .o-form-crumbs__row:has(.o-form-dirty > .o-btn) { flex-wrap: wrap; }
 }
 
 /* The labelled save button keeps an icon-sized cloud in every app: without a size the svg fills the button
@@ -325,6 +333,10 @@
   padding-inline-end: var(--o-field-pad-end);
 }
 
+/* one inset in pages and dialogs: a value starts 12 px inside its box, 8 px in the narrow cells of a line table */
+:where(html[data-customer]) .o-field__input { padding-inline-start: var(--mo-s-4); }
+:where(html[data-customer]) .o-lines__table .o-field__input { padding-inline-start: var(--mo-s-3); }
+
 .o-m2o .o-field__input {
   padding-inline-end: calc(var(--o-m2o-caret-end) + var(--o-m2o-caret-half-w) * 2 + var(--mo-s-3));
 }
@@ -371,6 +383,12 @@
   display: block;
   min-block-size: var(--o-field-h);
   padding-block: var(--o-field-pad-block);
+}
+
+/* Arabic: a date or a Latin reference (dir="ltr" / "auto") stays beside its label, on the label's side */
+[dir='rtl'] .o-field__text {
+  text-align: -webkit-match-parent; /* Chrome and Safari know only the prefixed name */
+  text-align: match-parent;
 }
 
 .o-field__text--link {
@@ -647,6 +665,13 @@
   min-block-size: var(--design-target, 0);
 }
 
+/* at least 12 px between two columns of a document's lines, read and edited (the lists' own padding gave 8 to 10) */
+@media (width >= 48em) {
+  html[data-customer] .o-lines__table :is(th, td)[data-col] {
+    padding-inline: var(--mo-s-3);
+  }
+}
+
 /* UI sweep A (2026-12-11): on a phone the lines table keeps a readable width per column and scrolls inside its box;
    a number is never cut ("1234567,89" showed as "4567,89") */
 @media (width < 48em) {
@@ -899,6 +924,22 @@
   outline: none;
 }
 
+/* the text stands as far from the edge as in every other field */
+@media (width >= 48em) { html[data-customer] .o-sheet__title-input { padding-inline: var(--mo-s-4); } }
+
+/* the box is as wide as the name, so on an Arabic screen a Latin name still starts under its label, on the right
+   (without field-sizing it keeps the fixed width) */
+@supports (field-sizing: content) {
+  @media (width >= 48em) {
+    html[data-customer][dir="rtl"] .o-sheet__title-input {
+      inline-size: auto;
+      min-inline-size: 12ch;
+      max-inline-size: 100%;
+      field-sizing: content;
+    }
+  }
+}
+
 /* A5 (2026-12-21): on phones, stop floating the picture/photo beside the editable name box so long
    customer/product names get the full sheet width instead of clipping after ~18 characters. */
 @media (width < 48em) {
@@ -940,6 +981,14 @@
   border-inline-start-color: var(--o-color-badge-danger);
 }
 
+/* On a computer a notice is one hairline all round, no bent bar at its start; a tone shows as its pale pair. */
+@media (width >= 48em) {
+  html[data-customer] .o-form-banner { border: var(--o-hairline) solid var(--design-rule); border-radius: var(--mo-r-md); }
+  html[data-customer] .o-form-banner[data-tone="success"] { background: var(--o-color-tone-ok-bg); color: var(--o-color-tone-ok-ink); }
+  html[data-customer] .o-form-banner[data-tone="warning"] { background: var(--o-color-badge-warning); color: var(--o-color-badge-warning-text); }
+  html[data-customer] .o-form-banner[data-tone="danger"] { background: var(--o-color-tone-danger-bg); color: var(--o-color-tone-danger-ink); }
+}
+
 .o-form-banner--row,
 .o-stock-ttc-notice {
   display: flex;
@@ -958,6 +1007,12 @@
    below the photo, about 80 px under its label) */
 .o-sheet__title-label ~ .o-sheet__title {
   display: flow-root;
+}
+
+/* ...and the same for every name box with a photo (a user's name fell under it at 1280), a gap between the two */
+@media (width >= 48em) {
+  html[data-customer] :is(.o-sheet__picture, .o-sheet__photo) { margin-inline-start: var(--mo-s-5); }
+  html[data-customer] .o-sheet > .o-sheet__title:has(.o-sheet__title-input) { display: flow-root; }
 }
 
 .o-sheet__title-row {
@@ -1104,8 +1159,8 @@
 }
 
 .o-sheet__badge[data-tone="info"] {
-  background: var(--o-color-badge-info);
-  color: var(--o-color-badge-text);
+  background: var(--o-color-tone-info-bg);
+  color: var(--o-color-tone-info-ink);
 }
 
 .o-sheet__badge-icon {
@@ -1113,8 +1168,9 @@
   block-size: var(--o-icon-sm);
 }
 
-/* C-11 ribbon across the sheet's end corner (PARTIEL / EN PAIEMENT / PAYÉ): white on the success green */
-.o-ribbon {
+/* C-11 ribbon across the sheet's end corner (PARTIEL / EN PAIEMENT / PAYÉ), replica only: the customer build shows
+   the same state as a status tag beside the title */
+div.o-ribbon {
   position: absolute;
   inset-block-start: 0;
   inset-inline-end: 0;
@@ -1124,14 +1180,14 @@
   pointer-events: none;
 }
 
-.o-ribbon span {
+div.o-ribbon span {
   position: absolute;
   inset-block-start: var(--o-ribbon-shift);
   inset-inline-end: calc(-1 * var(--o-ribbon-shift));
   inline-size: calc(var(--o-ribbon-box) * 1.2);
   padding-block: var(--o-ribbon-pad-block);
-  background: var(--o-color-badge-success);
-  color: var(--o-color-badge-text);
+  background: var(--o-color-tone-ok-bg);
+  color: var(--o-color-tone-ok-ink);
   font-size: var(--o-ribbon-font);
   font-weight: var(--o-font-weight-strong);
   text-align: center;
@@ -1139,19 +1195,19 @@
 }
 
 /* still owed: the warning pair and the watch triangle, green is for done only */
-.o-ribbon[data-tone="warning"] span {
+div.o-ribbon[data-tone="warning"] span {
   background: var(--o-color-badge-warning);
   color: var(--o-color-badge-warning-text);
 }
 
-.o-ribbon .mo-shape {
+div.o-ribbon .mo-shape {
   inline-size: 1em;
   block-size: 1em;
   margin-inline-end: var(--mo-s-2);
   vertical-align: -0.125em;
 }
 
-[dir="rtl"] .o-ribbon span {
+[dir="rtl"] div.o-ribbon span {
   transform: rotate(-45deg);
 }
 
@@ -1165,6 +1221,9 @@
   margin: 0;
 }
 
+/* a read record: its amounts weigh what its other values do */
+html[data-customer] .o-form-view .o-field__value > .mo-money { font-weight: 550; }
+
 /* a smart button that opens a record (V5 "Factures 1", "Bons de commande 1") looks like the others */
 a.o-smart {
   text-decoration: none;
@@ -1172,8 +1231,10 @@ a.o-smart {
 
 .o-form-view[data-task-menu] .o-form-crumbs__row {
   block-size: auto;
-  flex-wrap: wrap;
   gap: var(--mo-s-3);
+}
+@media (width < 64em) {
+  .o-form-view[data-task-menu] .o-form-crumbs__row { flex-wrap: wrap; }
 }
 .o-form-view[data-task-menu] .o-form-dirty:not([data-visible]) { display: none; }
 .o-form-view[data-task-menu] :is(.o-form-dirty__btn, .o-btn, .o-menu__item) {
@@ -1188,12 +1249,14 @@ a.o-smart {
   white-space: normal;
   color: var(--o-color-text);
 }
-.o-form-view[data-task-menu] .o-form-crumbs__row .o-btn svg { inline-size: var(--o-icon); }
+html[data-customer] .o-form-view .o-form-crumbs__row .o-btn svg { flex: none; inline-size: var(--o-icon); }
 .o-form-view[data-task-menu] [data-destructive] { color: var(--o-color-danger); }
 .o-form-view[data-action-labels] .o-form-crumbs__row {
   block-size: auto;
-  flex-wrap: wrap;
   min-inline-size: 0;
+}
+@media (width < 64em) {
+  .o-form-view[data-action-labels] .o-form-crumbs__row { flex-wrap: wrap; }
 }
 .o-form-view[data-action-labels] .o-form-dirty:not([data-visible]) { display: none; }
 .o-form-view[data-action-labels] .o-form-dirty[data-visible] { flex: 1 1 auto; min-inline-size: 0; flex-wrap: wrap; gap: var(--mo-s-1); }
@@ -1227,6 +1290,25 @@ a.o-smart {
 .o-form-view .o-form-crumbs { flex: 0 1 auto; }
 .o-form-view .o-smart-buttons { flex-wrap: wrap; justify-content: center; }
 .o-form-view[data-action-labels] .o-form-dirty__btn { flex: none; white-space: nowrap; }
+/* The record's bar stays on one line: the name gives way last (it ends with "…", the whole name is its tooltip);
+   when there are too many smart buttons they wrap, the name keeps its room. */
+@media (width >= 64em) {
+  .o-form-view .o-cp { grid-template-columns: minmax(min(34ch, 45%), 1fr) minmax(0, auto) auto; }
+  .o-form-view .o-cp__end { grid-column: 3; }
+  .o-form-view .o-smart-buttons { justify-content: end; }
+  .o-form-view .o-form-crumbs { flex: 1 1 0; flex-wrap: nowrap; }
+  .o-form-view .o-form-crumbs__parent { flex: none; white-space: nowrap; }
+  .o-form-view .o-form-crumbs__row { flex-wrap: nowrap; min-inline-size: 0; }
+  .o-form-view .o-form-crumbs__row > .o-dropdown { flex: none; }
+  /* a changed record: save and discard stay beside the name; the smart buttons wrap to give them room */
+  .o-form-view .o-cp:has(.o-form-dirty[data-visible]) { grid-template-columns: minmax(max-content, 1fr) minmax(0, auto) auto; }
+  .o-form-view .o-cp:has(.o-form-dirty[data-visible]) .o-form-crumbs__current { max-inline-size: 30ch; }
+  .o-form-view[data-action-labels] .o-form-dirty[data-visible] { flex: none; flex-wrap: nowrap; }
+}
+/* under 96em the discard button is its icon (its name stays its accessible name and tooltip) */
+@media (width >= 64em) and (width < 96em) {
+  .o-form-view[data-action-labels] button.o-form-dirty__btn:not(.o-btn) > span { display: none; }
+}
 @media (width < 64em) {
   .o-form-view .o-cp { grid-template-columns: minmax(min-content, 1fr) auto; }
   .o-form-view .o-cp__middle { grid-column: 1 / -1; grid-row: 2; justify-content: flex-start; }
@@ -1417,4 +1499,53 @@ a.o-smart {
   .o-form-view .o-form-crumbs__row:has(.o-form-dirty[data-visible]) .o-form-crumbs__current {
     flex: 1 1 calc(2 * var(--mo-s-10));
   }
+}
+
+/* UI audit rule 21: no control under 24 x 24 px. The save / discard icons grow their box; a radio keeps its drawn size
+   inside a 24 px box (the negative margin leaves the layout as it was). */
+.o-form-view .o-form-dirty__btn {
+  min-inline-size: var(--mo-s-7);
+  min-block-size: var(--mo-s-7);
+}
+
+[data-customer] .o-radio input {
+  display: inline-grid;
+  place-content: center;
+  inline-size: var(--mo-s-7);
+  block-size: var(--mo-s-7);
+  margin: calc((var(--o-radio) - var(--mo-s-7)) / 2);
+  border-radius: 50%;
+  background: none;
+  appearance: none;
+  cursor: pointer;
+
+  &::before {
+    content: "";
+    box-sizing: border-box;
+    inline-size: var(--o-radio);
+    block-size: var(--o-radio);
+    border: var(--o-hairline) solid var(--design-edge);
+    border-radius: 50%;
+    background: var(--o-color-surface);
+  }
+
+  &:checked::before { border: var(--mo-s-2) solid var(--o-color-action); }
+  &:disabled { cursor: default; opacity: 0.6; }
+}
+
+/* a text button ("Changer", "Ajouter une ligne") is 21 px high as words alone */
+:is(.o-form-view, .o-dialog) button.o-link {
+  min-block-size: var(--mo-s-7);
+  min-inline-size: var(--mo-s-7);
+}
+
+/* a project's customer: half of a half-column cut the company's name at 1280 px (UI audit rule 4) */
+[data-customer] .o-form-view[data-form="projet.project.form"] .o-field[data-field="customer"] {
+  grid-column: 1 / -1;
+}
+
+/* the columns button at the end of a lines table is a 24 px control */
+.o-lines__table .o-list__opt-btn {
+  min-inline-size: var(--mo-s-7);
+  min-block-size: var(--mo-s-7);
 }

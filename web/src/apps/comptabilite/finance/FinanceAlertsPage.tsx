@@ -25,6 +25,7 @@ import { Empty, ErrorState, Loading } from '../../../views/states/states';
 import '../../../views/form/form.css';
 import '../../../views/form/formbar.css';
 import './finance.css';
+import { PageTitle } from '../../page-title';
 
 function linkUrl(type: string, id: string, parentId: string | null): string | null {
   switch (type) {
@@ -172,7 +173,7 @@ export function FinanceAlertsPage() {
   return (
     <div className="mo-fin-page" data-bureau="journal" data-finance-alerts="">
       <header className="mo-fin-header">
-        <h1>{t('financeAgent.alertsTitle')}</h1>
+        <PageTitle>{t('financeAgent.alertsTitle')}</PageTitle>
       </header>
 
       <div className="mo-fin-filters o-formbar">

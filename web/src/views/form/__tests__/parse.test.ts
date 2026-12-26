@@ -6,6 +6,7 @@ describe('parseMoney', () => {
     ['1234,50', 123450],
     ['1 234,5', 123450],
     ['1 234,50', 123450],
+    ['1\u00a0234,50', 123450], // as amounts are shown since the space was widened; the narrow one still pastes
     ['1.234,50', 123450],
     ['1234.5', 123450],
     ['0,05', 5],

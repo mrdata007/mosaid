@@ -366,7 +366,7 @@ export const monthParam = (ym: YearMonth) => `${ym.year}-${String(ym.month).padS
 
 /** "novembre 2026". */
 export function monthLabel(ym: YearMonth, language = 'fr'): string {
-  return new Intl.DateTimeFormat(language === 'ar' ? 'ar-MA' : 'fr-MA', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(ym.year, ym.month - 1, 1)));
+  return new Intl.DateTimeFormat(language === 'ar' ? 'ar-MA' : 'fr-MA', { month: 'long', year: 'numeric', timeZone: 'UTC' }).format(new Date(Date.UTC(ym.year, ym.month - 1, 1))).replace(/^./, (c) => c.toLocaleUpperCase('fr'));
 }
 
 /** "mer. 18/11": the short day of a roll call date. */

@@ -99,6 +99,8 @@ function useErrorText() {
 export interface CalcManual {
   open: boolean;
   onToggle: () => void;
+  /** The page header holds « Nouveau » (a computer): no big button here, and beside the box it stays a quiet entry. */
+  inHeader?: boolean;
 }
 
 /**
@@ -165,10 +167,10 @@ export function CalcAiHelp({ manual, children }: { manual?: CalcManual; children
   const more = (['bordereau', 'prices'] as const).filter((h) => state.data?.[h] === true && online);
   const waiting = drafts.data?.length ?? 0;
 
-  const manualButton = manual && (
+  const manualButton = manual && !(manual.inHeader && box === 'none') && (
     <button
       type="button"
-      className={`o-btn ${aiFirst || box === 'pending' ? 'o-btn--secondary o-calc-door__entry' : 'o-btn--primary o-calc-big'} o-calc-door__manual`}
+      className={`o-btn ${aiFirst || box === 'pending' || manual.inHeader ? 'o-btn--secondary o-calc-door__entry' : 'o-btn--primary o-calc-big'} o-calc-door__manual`}
       aria-expanded={manual.open}
       onClick={manual.onToggle}
     >

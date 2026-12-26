@@ -118,7 +118,7 @@
       "body": "Votre compte permet de suivre le statut de cet envoi, mais pas d'en consulter le détail."
     },
     "reading": {
-      "title": "Lecture par Mosaid IA en cours...",
+      "title": "Lecture par Mosaid IA en cours…",
       "body": "Patientez quelques instants. Les champs à vérifier apparaîtront ici dès que l'extraction sera terminée."
     },
     "notRead": {
@@ -132,7 +132,7 @@
       "editableTitle": "Champs de la proposition de dépense",
       "merchant": "Commerçant",
       "date": "Date",
-      "ht": "Montant HT (DH)",
+      "ht": "Total HT (DH)",
       "vat": "TVA (DH)",
       "vatRate": "Taux TVA (%)",
       "ttc": "Total TTC (DH)",
@@ -153,13 +153,13 @@
         "seaux": "seaux"
       },
       "rangeDisplay": "environ {{estimate}} {{unit}} (entre {{min}} et {{max}})",
-      "labelField": "Article",
+      "labelField": "Produit",
       "unitField": "Unité",
       "estimateField": "Estimation",
       "minField": "Minimum",
       "maxField": "Maximum",
       "rangeError": "Vérifiez l'ordre des valeurs : minimum ≤ estimation ≤ maximum.",
-      "addItem": "Ajouter un article",
+      "addItem": "Ajouter un produit",
       "removeItem": "Retirer",
       "notice": "L'approbation enregistre uniquement une suggestion de comptage. Aucun mouvement de stock ni aucune modification de quantité n'est effectué.",
       "approveLabel": "Approuver (enregistrer suggestion)"
@@ -193,7 +193,7 @@
       "vat": "TVA",
       "ttc": "Total TTC",
       "ice": "ICE",
-      "notice": "Ce bouton crée uniquement un brouillon de facture fournisseur (lié au bon de commande le cas échéant). Rien n'est comptabilisé automatiquement.",
+      "notice": "Ce bouton crée uniquement un brouillon de facture fournisseur (lié à la commande fournisseur le cas échéant). Rien n'est comptabilisé automatiquement.",
       "createDraftBtn": "Créer brouillon facture fournisseur",
       "creatingDraft": "Création du brouillon…",
       "draftCreated": "Brouillon de facture fournisseur créé.",
@@ -281,7 +281,7 @@
     "tooManyFiles": "Vous pouvez envoyer jusqu'à 10 fichiers par capture.",
     "invalidAmount": "Vérifiez les montants saisis (chiffres uniquement, TTC obligatoire).",
     "invalidQty": "Vérifiez les quantités saisies (chiffres positifs uniquement).",
-    "emptyStockItems": "Ajoutez au moins un article avant d'approuver.",
+    "emptyStockItems": "Ajoutez au moins un produit avant d'approuver.",
     "invalidRange": "Vérifiez les fourchettes : minimum ≤ estimation ≤ maximum.",
     "generic": "Une erreur s'est produite. Vos modifications sont conservées — veuillez réessayer."
   },

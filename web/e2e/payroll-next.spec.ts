@@ -37,7 +37,7 @@ for (const lang of ['fr', 'ar'] as const) {
       await page.evaluate(() => document.fonts.ready);
       const open = page.locator('.o-pa-months .o-cp .o-btn--primary');
       await expect(open).toBeInViewport({ ratio: 1 });
-      expect(await open.evaluate(el => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(44);
+      expect(await open.evaluate(el => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(page.viewportSize()!.width < 768 ? 44 : 36);
       await expect(card.locator('.o-pa-run__fig-main')).toContainText(/126\s*003\s*124,50/);
       const amounts = card.locator('.mo-money');
       await expect(amounts).toHaveCount(3);

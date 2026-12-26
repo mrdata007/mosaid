@@ -38,6 +38,9 @@ test.describe('CR-01 pipeline', () => {
     await item.focus();
     await page.keyboard.press('Space');
     await expect(page.locator('.o-dragboard__overlay')).toBeVisible();
+    // dnd-kit's keyboard sensor listens for keys one timer turn after the lift, while the overlay can already be on
+    // screen: a key sent in between is lost. A timer asked for now runs after that one (no person is that fast).
+    await page.evaluate(() => new Promise((done) => setTimeout(done)));
     await page.keyboard.press('Escape');
     await expect(page.locator('.o-dragboard__overlay')).toHaveCount(0);
     expect(ops(seen, 'opportunities.set_stage')).toHaveLength(0);
@@ -172,7 +175,11 @@ for (const lang of ['fr', 'ar']) {
     await page.goto(`/a/crm/pipeline?lang=${lang}`);
     const create = page.getByRole('button', { name: lang === 'ar' ? 'إنشاء فرصة تجارية' : 'Créer une opportunité', exact: true });
     await expect(create).toBeInViewport({ ratio: 1 });
-    await expect(page.locator('[data-bureau="pipeline"] .o-btn--primary')).toHaveCount(1);
+    // one SOLID button: the box's; on a computer the header keeps its « Nouveau », outlined (a phone has none)
+    await expect(page.locator('[data-bureau="pipeline"] .o-content .o-btn--primary')).toHaveCount(1);
+    const header = page.locator('[data-bureau="pipeline"] .o-cp .o-btn--primary');
+    if (isMobile) await expect(header).toHaveCount(0);
+    else expect(await header.evaluate((e) => getComputedStyle(e).backgroundColor)).not.toBe(await create.evaluate((e) => getComputedStyle(e).backgroundColor));
     await expect(page.locator('.o-dragboard__column')).toHaveCount(4);
     await expect(page.locator('.o-dragboard__empty')).toHaveCount(0);
     if (isMobile) {
@@ -194,7 +201,7 @@ for (const lang of ['fr', 'ar']) {
     for (const move of [up, down]) {
       await expect(move).toBeInViewport({ ratio: 1 });
       const size = await move.boundingBox();
-      expect(Math.min(size!.width, size!.height)).toBeGreaterThanOrEqual(isMobile ? 48 : 44);
+      expect(Math.min(size!.width, size!.height)).toBeGreaterThanOrEqual(isMobile ? 48 : 36);
     }
     await up.click();
     await expect(up).toBeDisabled();

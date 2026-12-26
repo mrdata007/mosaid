@@ -28,6 +28,8 @@ import { Empty, ErrorState, Loading, useToast } from '../../views/states/states'
 import type { LabelKey } from '../registry';
 import { useEmployeeNames } from './apercu';
 import { LotSelect, runCode, runRef, usageRefusalText } from './ordres';
+import { unitLabel } from '../../i18n/seed-label';
+import { locationLabel } from '../inventaire/location-label';
 
 const k = (s: string) => `fabrication:usages.${s}` as LabelKey;
 const tf = (key: string, o: Record<string, unknown> = {}) => i18n.t(key as 'app', { ns: 'fabrication', ...o });
@@ -55,7 +57,7 @@ export function confirmInput(u: Pick<Usage, 'id' | 'proposedQtyBase'>, typed: st
 function StoreQuantity({ usage }: { usage: Usage }) {
   const stock = useOp(stockByLocation, { itemIds: [usage.itemId] });
   const row = stock.data?.find(r => r.itemId === usage.itemId && r.locationId === usage.locationId);
-  return <p>{row ? tf('storeStock', { location: row.locationName, qty: qtyInput(row.qtyBase), unit: usage.unitCode }) : tf('verifyAvailable')}</p>;
+  return <p>{row ? tf('storeStock', { location: locationLabel(row.locationName), qty: qtyInput(row.qtyBase), unit: unitLabel(usage.unitCode, row.qtyBase) }) : tf('verifyAvailable')}</p>;
 }
 
 function ConfirmDialog({ usage, item, unit, tracksLots, onClose }: { usage: Usage; item: string; unit: string; tracksLots: boolean; onClose: () => void }) {
@@ -272,8 +274,8 @@ export function ConsommationsPage() {
                       <td data-col="qty" data-num data-label={label(k('columns.qty'))}>
                         <bdi dir="ltr">{qtyInput(u.proposedQtyBase)}</bdi>
                       </td>
-                      <td data-col="unit" data-label={label(k('columns.unit'))}>{u.unitCode}</td>
-                      <td data-col="location" data-label={label(k('columns.location'))}><bdi>{u.locationName}</bdi></td>
+                      <td data-col="unit" data-label={label(k('columns.unit'))}>{unitLabel(u.unitCode)}</td>
+                      <td data-col="location" data-label={label(k('columns.location'))}><bdi>{locationLabel(u.locationName)}</bdi></td>
                       <td data-col="employee" data-empty={!emp || undefined} data-label={label(k('columns.employee'))}>{emp}</td>
                       <td data-col="source" data-label={label(k('columns.source'))}>{tf(`usages.source.${u.source}`)}</td>
                       <td data-col="status" data-label={label(k('columns.status'))}>
@@ -310,7 +312,7 @@ export function ConsommationsPage() {
         {body()}
       </div>
       {deciding?.kind === 'confirm' && (
-        <ConfirmDialog usage={deciding.usage} item={itemText(deciding.usage)} unit={deciding.usage.unitCode} tracksLots={lots.has(deciding.usage.itemId)} onClose={() => setDeciding(null)} />
+        <ConfirmDialog usage={deciding.usage} item={itemText(deciding.usage)} unit={unitLabel(deciding.usage.unitCode)} tracksLots={lots.has(deciding.usage.itemId)} onClose={() => setDeciding(null)} />
       )}
       {deciding?.kind === 'reject' && <RejectDialog usage={deciding.usage} item={itemText(deciding.usage)} onClose={() => setDeciding(null)} />}
     </div>

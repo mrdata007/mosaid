@@ -7,7 +7,7 @@
     "orderIntro": "Le fournisseur recevra le bon de commande en PDF avec les prix et les totaux.",
     "historyUnavailable": "E-mail envoyé. L’historique n’a pas pu être mis à jour. Vérifiez l’envoi avant de réessayer."
   },
-  "openOrders": "Bons de commande en cours",
+  "openOrders": "Commandes fournisseurs en cours",
   "orderCount": "Commandes ouvertes · {{n}}",
   "app": "Achats",
   "draftNumber": "Brouillon",
@@ -19,7 +19,7 @@
   "menu": {
     "commandes": "Commandes",
     "demandes": "Demandes de prix",
-    "bons": "Bons de commande",
+    "bons": "Commandes fournisseurs",
     "fournisseurs": "Fournisseurs",
     "produitsMenu": "Produits",
     "produits": "Produits",
@@ -37,7 +37,7 @@
   },
   "status": {
     "draft": "Demande de prix",
-    "sent": "Bon de commande",
+    "sent": "Commande",
     "closed": "Verrouillé",
     "cancelled": "Annulé"
   },
@@ -56,7 +56,7 @@
     "mine": "Mes achats",
     "mineOrders": "Mes commandes",
     "draft": "Demandes de prix",
-    "sent": "Bons de commande",
+    "sent": "Commandes fournisseurs",
     "closed": "Verrouillé",
     "cancelled": "Annulé",
     "toReceive": "À recevoir",
@@ -80,7 +80,7 @@
     "supplier": "Fournisseur",
     "buyer": "Acheteur",
     "orderDate": "Échéance de commande",
-    "ht": "Hors taxes",
+    "ht": "Total HT",
     "total": "Total",
     "receiptStatus": "Statut de la réception",
     "status": "Statut",
@@ -94,7 +94,7 @@
     "createBillsMenu": "Créer des factures fournisseurs"
   },
   "measures": {
-    "ht": "Montant hors taxes",
+    "ht": "Total HT",
     "billCount": "Nombre de factures",
     "rate": "Taux de change",
     "vat": "TVA",
@@ -128,7 +128,7 @@
     "none": "—",
     "subtitle": {
       "rfq": "Demande de prix",
-      "po": "Bon de commande"
+      "po": "Commande fournisseur"
     },
     "fields": {
       "supplier": "Fournisseur",
@@ -159,19 +159,19 @@
       "unit": "Unité",
       "price": "Prix unitaire",
       "taxes": "TVA",
-      "subtotal": "Sous-total",
+      "subtotal": "Total HT",
       "typedNote": "Ancienne ligne, montant saisi tel qu'imprimé (non modifiable)",
       "over": "Reçu en trop +{{qty}}"
     },
     "totals": {
-      "ht": "Montant hors taxes :",
-      "vat": "TVA :",
-      "ttc": "Total TTC :"
+      "ht": "Total HT",
+      "vat": "TVA",
+      "ttc": "Total TTC"
     },
     "steps": {
       "draft": "Demande de prix",
       "sentRfq": "Envoyée",
-      "purchase": "Bon de commande",
+      "purchase": "Commande fournisseur",
       "done": "Verrouillé",
       "cancel": "Annulé"
     },
@@ -221,7 +221,7 @@
       "bills": "Factures fournisseurs"
     },
     "pricesTtc": "TTC (taxes comprises)",
-    "pricesHt": "Hors taxes",
+    "pricesHt": "HT",
     "preview": {
       "doc": "Bon de commande"
     },
@@ -271,10 +271,10 @@
       "status": "Statut"
     },
     "tabs": {
-      "lines": "Lignes"
+      "lines": "Opérations"
     },
     "smart": {
-      "po": "Bon de commande"
+      "po": "Commande fournisseur"
     },
     "banner": {
       "over": "Une quantité dépasse ce qui reste à recevoir sur la commande.",
@@ -291,7 +291,7 @@
       "invalid_event": "Cette action a peut-être déjà été enregistrée — rechargez la page et vérifiez avant de recommencer.",
       "empty_document": "La réception n'a aucune ligne.",
       "no_default_location": "Aucun entrepôt par défaut actif : choisissez un emplacement ou activez un entrepôt par défaut dans Inventaire.",
-      "price_required": "Indiquez le montant de chaque ligne sans bon de commande avant de valider.",
+      "price_required": "Indiquez le montant de chaque ligne sans commande fournisseur avant de valider.",
       "over_receipt_unconfirmed": "Quantité supérieure au reste à recevoir sur la commande : confirmez-la avant de valider."
     },
     "receive": {
@@ -329,7 +329,7 @@
     "title": "Analyse des achats",
     "filters": {
       "rfq": "Demandes de prix",
-      "orders": "Bons de commande",
+      "orders": "Commandes fournisseurs",
       "date": "Date de la commande"
     },
     "groupBy": {
@@ -352,7 +352,7 @@
       "qtyBilled": "Qté facturée",
       "qtyReceived": "Qté reçue",
       "total": "Total",
-      "ht": "Total hors taxes",
+      "ht": "Total HT",
       "volume": "Volume",
       "count": "Nombre"
     }

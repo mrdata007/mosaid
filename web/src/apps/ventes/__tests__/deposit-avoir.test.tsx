@@ -89,7 +89,7 @@ describe('Avoir on a deposit: the amounts come from the server', () => {
     expect(rows[1]).toHaveTextContent('Remboursé par cet avoir : 1 800,00 DH TTC');
     expect(dlg).toHaveTextContent("Montant de l'avoir : 2 400,00 DH TTC");
     expect(dlg).toHaveTextContent("ce qui reste de l'acompte FA-2026-0001");
-    await user.click(within(dlg).getByRole('button', { name: 'Extourner' }));
+    await user.click(within(dlg).getByRole('button', { name: "Créer l'avoir" }));
     await waitFor(() => expect(calls()).toHaveLength(1));
     expect((calls()[0]!.input as { lines: unknown[] }).lines).toEqual([
       { invoiceLineId: L20, qty: 1 },
@@ -103,7 +103,7 @@ describe('Avoir on a deposit: the amounts come from the server', () => {
     const rows = within(dlg).getAllByRole('listitem');
     expect(rows[0]).toHaveTextContent('Rien à rembourser sur cette ligne : déjà déduite ou remboursée.');
     expect(dlg).toHaveTextContent("Montant de l'avoir : 1 800,00 DH TTC");
-    await user.click(within(dlg).getByRole('button', { name: 'Extourner' }));
+    await user.click(within(dlg).getByRole('button', { name: "Créer l'avoir" }));
     await waitFor(() => expect(calls()).toHaveLength(1));
     expect((calls()[0]!.input as { lines: unknown[] }).lines).toEqual([{ invoiceLineId: L10, qty: 1 }]);
   });
@@ -112,14 +112,14 @@ describe('Avoir on a deposit: the amounts come from the server', () => {
     renderDialog(deposit([0, 0]));
     const dlg = await screen.findByRole('dialog', { name: 'Avoir' });
     expect(dlg).toHaveTextContent('Rien à rembourser : cet acompte est entièrement déduit par des factures ou déjà remboursé par des avoirs.');
-    expect(within(dlg).queryByRole('button', { name: 'Extourner' })).toBeNull();
+    expect(within(dlg).queryByRole('button', { name: "Créer l'avoir" })).toBeNull();
     expect(within(dlg).getAllByRole('button', { name: 'Fermer' }).length).toBeGreaterThan(0);
   });
 
   it('refused (over_credit: the deposit changed meanwhile): deposit words, never a quantity', async () => {
     const { user } = renderDialog(deposit([60000, 180000]), [failure(creditNotesCreate, 400, 'over_credit')]);
     const dlg = await screen.findByRole('dialog', { name: 'Avoir' });
-    await user.click(within(dlg).getByRole('button', { name: 'Extourner' }));
+    await user.click(within(dlg).getByRole('button', { name: "Créer l'avoir" }));
     const alert = await within(dlg).findByRole('alert');
     expect(alert).toHaveTextContent("Le solde de l'acompte a changé entre-temps (une facture ou un avoir vient de l'utiliser) : rien n'a été créé. Fermez puis rouvrez l'avoir pour voir le nouveau montant.");
     expect(alert).not.toHaveTextContent(/quantité/i);

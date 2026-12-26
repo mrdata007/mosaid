@@ -41,7 +41,7 @@ for (const lang of ['fr', 'ar']) {
     const targets = gate.locator('label, button');
     for (const target of await targets.all()) {
       const box = await target.boundingBox();
-      expect(Math.min(box!.height, box!.width)).toBeGreaterThanOrEqual(isMobile ? 48 : 44);
+      expect(Math.min(box!.height, box!.width)).toBeGreaterThanOrEqual(isMobile ? 48 : 36);
     }
     expect(await gate.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
     await gate.locator('label').first().click();

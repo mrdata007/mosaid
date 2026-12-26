@@ -3,10 +3,10 @@
 // edited show no amount until saved.
 import { expectedOf, found, saveDraft } from '../../api/draft-revision';
 import { CustomerAddress, useCustomerBlock } from './customer-address';
-import { createElement, Fragment, type ComponentType } from 'react';
+import { createElement, Fragment, useMemo, useState, type ComponentType } from 'react';
 import { QuoteCreditAlert, QuoteLatePayerNotice } from './wholesale/CreditAlert';
 import { QuoteInvoiceNeeds } from './customer-needs';
-import {
+import { ordersGet,
   customersList,
   meCompany,
   quotesCancel,
@@ -44,8 +44,10 @@ import { withCustomerCreate } from './customer-quick-create';
 import { LinePricing } from './wholesale/LinePricing';
 import { overLimit, overLimitText, packagingCellOf, scanInto, useUnderMark, lineUnitsFor } from './wholesale/lines';
 import { applyProposal, fetchQuotePrices, lineMoney, liveLineAmounts, liveQuoteTotals, parsePercentBp, percentInput, pricingKey, type PricedLine } from './wholesale/pricing';
+import { unitLabel } from '../../i18n/seed-label';
 
-export type Quote = NonNullable<OpOutput<typeof quotesGet>>;
+/** quotes.get, plus (an accepted quote) whether its order has nothing left to invoice (orders.get invoiceStatus). */
+export type Quote = NonNullable<OpOutput<typeof quotesGet>> & { orderInvoiced?: boolean };
 
 /**
  * GW2 (PricedLine): `price` is Prix unitaire as typed — the list price when the line has a Rem.% (the net
@@ -175,25 +177,9 @@ const items: Many2OneSource = purchasePicker('item', {
   },
 });
 
-const AR_UNITS: Record<string, string> = {
-  'pièce': 'قطعة',
-  piece: 'قطعة',
-  'unité': 'وحدة',
-  unite: 'وحدة',
-  jour: 'يوم',
-  h: 'ساعة',
-  heure: 'ساعة',
-  lot: 'دفعة',
-  forfait: 'جزافي',
-};
-
 /** P5: show standard unit names in Arabic while keeping the stored DB code untouched. */
 export function formatUnitOptionLabel(code: string): string {
-  if (i18n.dir() === 'rtl') {
-    const mapped = AR_UNITS[code.trim().toLowerCase()];
-    if (mapped) return mapped;
-  }
-  return code;
+  return unitLabel(code);
 }
 
 /** S4: short basis token shown on unit-price headers in BOTH FR and AR ("TTC" / "HT").
@@ -415,7 +401,14 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
   smartButtons: quoteSmartButtons,
   useRecord(id) {
     const q = useOp(quotesGet, { quoteId: id ?? '00000000-0000-4000-8000-000000000000', withRevision: true }, { enabled: id !== null });
-    return { data: q.data, isPending: q.isPending, error: q.error, refetch: () => void q.refetch() };
+    // Confirmed on this screen: its order is new, nothing is invoiced yet, so it is not read (one call saved).
+    const [seenOpen, setSeenOpen] = useState<string | null>(null);
+    if (q.data && q.data.status !== 'accepted' && seenOpen !== q.data.id) setSeenOpen(q.data.id);
+    const orderId = q.data?.status === 'accepted' && seenOpen !== q.data.id ? q.data.orderId : null;
+    const order = useOp(ordersGet, { orderId: orderId ?? '00000000-0000-4000-8000-000000000000' }, { enabled: !!orderId });
+    const invoiced = order.data?.invoiceStatus === 'fully_invoiced';
+    const data = useMemo(() => (q.data && invoiced ? { ...q.data, orderInvoiced: true } : q.data), [q.data, invoiced]);
+    return { data, isPending: q.isPending || (!!orderId && order.isPending), error: q.error, refetch: () => void q.refetch() };
   },
   recordId: (r) => r.id,
   chatter: (r) => ({ recordType: 'quote', recordId: r.id }),
@@ -511,7 +504,10 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
       case 'accepted':
         // « Créer la facture »: the accepted quote's order, through the existing order -> invoice dialog (no accounting here).
         // cancelling an order is not quotes.cancel: stub
-        return [...(r.orderId ? [a('invoice', { primary: true, needs: MANAGE, dialog: QuoteInvoiceDialog })] : []), proforma(false), preview, a('cancel', { stub: true })];
+        // an order invoiced in full has no invoice left to make: no button for it
+        return r.orderInvoiced
+          ? [preview, proforma(false), a('cancel', { stub: true })]
+          : [...(r.orderId ? [a('invoice', { primary: true, needs: MANAGE, dialog: QuoteInvoiceDialog })] : []), proforma(false), preview, a('cancel', { stub: true })];
       case 'cancelled':
         // read-only; no "Mettre en devis" (Fable ruling, task D)
         return [preview];

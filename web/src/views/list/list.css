@@ -136,6 +136,13 @@
   box-shadow: var(--mo-dd-shadow, var(--o-shadow-dropdown));
 }
 
+/* a ticked column the table has no room for: said under its name in the columns menu */
+.o-list__opt-note {
+  display: block;
+  color: var(--o-color-muted);
+  font-size: var(--mo-text-xs);
+}
+
 .o-searchview__suggestion {
   display: flex;
   align-items: center;
@@ -677,9 +684,12 @@ html[data-customer] .o-list [data-tabular] {
   font-variant-numeric: tabular-nums;
 }
 html[data-customer] .o-list:not([data-phone-cards]) :is(th, td)[data-tabular] {
-  text-align: end;
-  .o-list__sort { justify-content: end; text-align: end; }
+  text-align: start;
+  .o-list__sort { justify-content: start; text-align: start; }
 }
+/* the sort button is a whole target (at least 36 / 44 px): a short label still sits on its values' edge */
+html[data-customer] .o-list:not([data-phone-cards]) thead th .o-list__sort { justify-content: start; }
+html[data-customer] .o-list:not([data-phone-cards]) thead th[data-num] .o-list__sort { justify-content: end; }
 
 .o-list [data-strong],
 .o-list [data-emphasis] > * {
@@ -851,10 +861,13 @@ html[data-customer] .o-list:not([data-phone-cards]) :is(th, td)[data-tabular] {
   color: var(--o-color-badge-neutral-text);
 }
 
-.o-badge[data-tone="success"] { background: var(--o-color-badge-success); color: var(--o-color-badge-text); }
-.o-badge[data-tone="info"] { background: var(--o-color-badge-info); color: var(--o-color-badge-text); }
-.o-badge[data-tone="primary"] { background: var(--o-color-badge-primary); color: var(--o-color-badge-text); }
-.o-badge[data-tone="danger"] { background: var(--o-color-badge-danger); color: var(--o-color-badge-text); }
+/* Arabic letters go lower than Latin ones: two-line badges need more room. */
+[dir="rtl"] .o-badge { line-height: 1.4; }
+
+.o-badge[data-tone="success"] { background: var(--o-color-tone-ok-bg); color: var(--o-color-tone-ok-ink); }
+.o-badge[data-tone="info"] { background: var(--o-color-tone-info-bg); color: var(--o-color-tone-info-ink); }
+.o-badge[data-tone="primary"] { background: var(--o-color-tone-info-bg); color: var(--o-color-tone-info-ink); }
+.o-badge[data-tone="danger"] { background: var(--o-color-tone-danger-bg); color: var(--o-color-tone-danger-ink); }
 .o-badge[data-tone="warning"] { background: var(--o-color-badge-warning); color: var(--o-color-badge-warning-text); }
 
 /* Mosaid layer (status shape inside the reference pill): off on copied screens until Block 4 */
@@ -872,6 +885,19 @@ html[data-customer] .o-list:not([data-phone-cards]) :is(th, td)[data-tabular] {
   display: inline-flex;
   align-items: center;
   gap: var(--mo-s-3);
+}
+
+/* the initial keeps its round: the name beside it takes what is left, never the other way */
+.o-cell__avatar > .o-avatar {
+  display: inline-grid;
+  place-items: center;
+  flex: none;
+  inline-size: var(--mo-s-7);
+  block-size: var(--mo-s-7);
+  border-radius: 50%;
+  background: var(--bureau-tint, var(--o-color-badge-neutral));
+  color: var(--bureau-link, var(--o-color-badge-neutral-text));
+  font-size: var(--mo-text-xs);
 }
 
 /* Audit L5: a record the cell names (e.g. a delivery note's order and invoice), a link when it may be opened */
@@ -1084,6 +1110,17 @@ html[data-customer] .o-list:not([data-phone-cards]) :is(th, td)[data-tabular] {
   color: var(--o-color-text);
 }
 
+/* the chevron keeps its size; the click area around it is 30 px */
+html[data-customer] .o-list__expand {
+  position: relative;
+}
+
+html[data-customer] .o-list__expand::after {
+  content: '';
+  position: absolute;
+  inset: calc(-1 * var(--mo-s-3));
+}
+
 /* A phone held sideways can use the desktop list without a mouse. */
 @media (pointer: coarse), (width < 48em) {
   html[data-customer] .o-action-manager :is(.o-list__expand, .o-pager__buttons > .o-pager__btn) {
@@ -1103,14 +1140,7 @@ html[data-customer] .o-list:not([data-phone-cards]) :is(th, td)[data-tabular] {
   background: var(--o-color-page);
 }
 
-/* Keep the create label next to a recognisable sign, even with a long breadcrumb. */
-.o-list-create-icon {
-  flex: none;
-  inline-size: var(--mo-s-5);
-  block-size: var(--mo-s-5);
-}
-
-[data-customer] .o-list-view[data-std] > .o-cp .o-cp__start > .o-btn {
+[data-customer] .o-list-view[data-std] > .o-cp :is(.o-cp__start, .o-cp__actions) > .o-btn {
   flex: none;
   gap: var(--mo-s-2);
   min-block-size: var(--design-hit);
@@ -1122,7 +1152,7 @@ html[data-customer] .o-list:not([data-phone-cards]) :is(th, td)[data-tabular] {
 }
 
 @media (width < 48em) {
-  [data-customer] .o-list-view[data-std] > .o-cp .o-cp__start > .o-btn,
+  [data-customer] .o-list-view[data-std] > .o-cp :is(.o-cp__start, .o-cp__actions) > .o-btn,
   [data-customer] .o-list-empty .o-btn {
     min-block-size: var(--mo-s-10);
     padding-inline: var(--mo-s-3);
@@ -1148,4 +1178,20 @@ html[data-customer] .o-list-view .o-searchview__toggle {
   block-size: auto;
   min-block-size: calc(var(--design-target) + 2 * var(--o-hairline));
   align-self: stretch;
+}
+
+/* Audit M12: at least 12 px between the contents of two columns, words and dates too, in every table of this look */
+html[data-customer] .o-list {
+  --o-list-cell-pad-inline: calc(var(--mo-s-2) + var(--mo-s-1));
+}
+
+/* a figure never touches the next column (UI audit 2026-12-25), in both directions */
+@media (width >= 48em) {
+  html[data-customer] .o-list-view .o-list :is(th, td)[data-num] { padding-inline: var(--mo-s-4); }
+}
+
+/* a state named under its record takes two lines when the column is a word short, never a cut word */
+.o-list__under-item > .o-badge {
+  max-inline-size: 100%;
+  white-space: normal;
 }

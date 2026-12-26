@@ -19,6 +19,8 @@ import { formatDateValue } from '../../views/list/widgets';
 import { Empty, ErrorState, Loading, useToast } from '../../views/states/states';
 import type { LabelKey } from '../registry';
 import { billNumber } from './money';
+import { useMediaQuery } from '../../styles/useMediaQuery';
+import { showStubs } from '../../views/replica';
 import '../../views/form/form.css';
 import '../../views/form/formbar.css';
 import '../../views/list/list.css';
@@ -157,9 +159,9 @@ function Band({ title, rows }: { title: string; rows: LateRow[] }) {
                 <td data-num data-label={col('total')}>
                   <Money centimes={r.totalCentimes} />
                 </td>
-                <td data-num data-label={col('open')}>{r.openCentimes > 0 ? <Money centimes={r.openCentimes} /> : ''}</td>
+                <td data-num data-strong data-label={col('open')}>{r.openCentimes > 0 ? <Money centimes={r.openCentimes} /> : ''}</td>
                 <td data-label={col('settledOn')}>{r.settledOn ? formatDateValue(r.settledOn) : label(k('open'))}</td>
-                <td data-num data-strong data-label={col('days')}>
+                <td data-num data-label={col('days')}>
                   {r.daysToPay}
                 </td>
               </tr>
@@ -180,6 +182,7 @@ export function FacturesHorsDelai() {
   const [asOf, setAsOf] = useState<string | null>(null);
   const q = useOp(billsLateList, { asOf, from: null }, { keepPrevious: true });
   const canEdit = granted.has('company.edit');
+  const wide = useMediaQuery('(width >= 64em)') && !showStubs();
 
   let body;
   if (q.isPending) body = <Loading rows={5} />;
@@ -188,23 +191,14 @@ export function FacturesHorsDelai() {
     const bands = lateBands(q.data);
     body = (
       <>
-        {canEdit ? (
-          <Thresholds key={`${q.data.firstDays}-${q.data.secondDays}`} firstDays={q.data.firstDays} secondDays={q.data.secondDays} />
-        ) : (
-          <p className="o-pf-note">{i18n.t('horsDelai.settings.readOnly', { ns: 'compta', first: q.data.firstDays, second: q.data.secondDays })}</p>
-        )}
         {bands.length === 0 ? <Empty help={i18n.t('horsDelai.empty', { ns: 'compta', days: q.data.firstDays })} /> : bands.map((b) => <Band key={b.band} title={b.title} rows={b.rows} />)}
       </>
     );
   }
 
-  return (
-    <div className="o-pf-view" data-bureau="journal">
-      <ControlPanel start={<Breadcrumbs crumbs={a.crumbs} />} />
-      <div className="o-content o-pf-content">
-        <p className="o-pf-legal" role="note">
-          {label(k('note'))}
-        </p>
+  // audit M11: on a computer the date and the thresholds stand on the title's line, the note under the lists
+  const filters = (
+        <div className={wide ? 'o-rp-head' : 'o-rp-toolbar'}>
         <div className="o-formbar">
           <div className="o-field" data-size="date">
             <label className="o-field__label" htmlFor={`${ids}-d`}>
@@ -215,7 +209,22 @@ export function FacturesHorsDelai() {
             </div>
           </div>
         </div>
+        {q.data && (canEdit ? (
+          <Thresholds key={`${q.data.firstDays}-${q.data.secondDays}`} firstDays={q.data.firstDays} secondDays={q.data.secondDays} />
+        ) : (
+          <p className="o-pf-note">{i18n.t('horsDelai.settings.readOnly', { ns: 'compta', first: q.data.firstDays, second: q.data.secondDays })}</p>
+        ))}
+        </div>
+  );
+  return (
+    <div className="o-pf-view" data-bureau="journal">
+      <ControlPanel start={<Breadcrumbs crumbs={a.crumbs} />} end={wide ? filters : undefined} />
+      <div className="o-content o-pf-content">
+        {!wide && filters}
         {body}
+        <p className="o-pf-legal" role="note">
+          {label(k('note'))}
+        </p>
       </div>
     </div>
   );

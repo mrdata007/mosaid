@@ -136,14 +136,14 @@ test.describe('A-01 / A-02 Commandes', () => {
 });
 
 test.describe('A-03 order form', () => {
-  test('a request is confirmed: numbered, "Bon de commande", Recevoir les produits appears', async ({ page }) => {
+  test('a request is confirmed: numbered, "Commande fournisseur", Recevoir les produits appears', async ({ page }) => {
     const seen = await mockApi(page, { permissions: BUYER });
     await page.goto(`/a/achats/demandes/${FORM_POS.draft}`);
     await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Demande de prix');
     await settle(page);
     await expect(page).toHaveScreenshot('demande-de-prix-form.png');
     await page.getByRole('button', { name: 'Confirmer la commande', exact: true }).click();
-    await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Bon de commande');
+    await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Commande fournisseur');
     await expect(page.getByRole('button', { name: 'Recevoir les produits' })).toBeVisible();
     expect(seen.filter((r) => r.path === '/v1/op/purchase_orders.send')).toHaveLength(1);
   });
@@ -277,13 +277,13 @@ test.describe('Fournisseurs, Produits, Analyse', () => {
     await expect(dialog.getByRole('row', { name: /BCF-2026-0044/ })).toContainText('200,00');
   });
 
-  test('Analyse des achats: graph by default, the "Bons de commande" facet', async ({ page }) => {
+  test('Analyse des achats: graph by default, the "Commandes fournisseurs" facet', async ({ page }) => {
     // the screen opens on the current month: pin the day so the invented November orders are in it
     await page.clock.setFixedTime(new Date('2026-11-29T12:00:00Z'));
     await mockApi(page, { permissions: BUYER });
     await page.goto('/a/achats/analyse');
     await expect(page.locator('.o-graph-summary strong')).toBeVisible();
-    await expect(page.locator('.o-facet').getByText('Bons de commande').first()).toBeVisible();
+    await expect(page.locator('.o-facet').getByText('Commandes fournisseurs').first()).toBeVisible();
   });
 });
 
@@ -296,7 +296,7 @@ test('#121: Achats Analyse renders the selected month in Arabic', async ({ page 
   await expect(html).toHaveAttribute('lang', 'ar');
   await expect(html).toHaveAttribute('dir', 'rtl');
   await expect(page.locator('.o-graph-summary strong')).toBeVisible();
-  await expect(page.locator('.o-facet').getByText('أوامر الشراء', { exact: true })).toBeVisible();
+  await expect(page.locator('.o-facet').getByText('طلبيات الموردين', { exact: true })).toBeVisible();
   await page.locator('.o-searchview__toggle').click();
   await page.getByRole('menuitem', { name: 'تاريخ الطلبية', exact: true }).click();
   const selectedMonth = page.locator('.o-search-panel__item--option[aria-checked="true"]');

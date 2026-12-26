@@ -329,7 +329,7 @@ describe('the board of one project', () => {
     const title = screen.getByPlaceholderText('par ex. Découper les panneaux');
     expect(title).toBeRequired();
     await user.click(screen.getByRole('button', { name: 'Ajouter' }));
-    expect(title).toHaveAccessibleDescription('Ce champ est obligatoire');
+    expect(title).toHaveAccessibleDescription('Ce champ est obligatoire.');
     expect(calls(tasksCreate.name)).toHaveLength(0);
     await user.type(screen.getByPlaceholderText('par ex. Découper les panneaux'), 'Vernir les portes');
     await user.click(screen.getByRole('button', { name: 'Ajouter' }));
@@ -981,5 +981,13 @@ describe('Bureau directory, cards and filter bars on Projets', () => {
     renderAt(`/a/projet/taches-projet?p=${projId(1)}`);
     const link = await screen.findByRole('link', { name: 'Fiche projet' });
     expect(link).toHaveAttribute('href', `/a/projet/projets/${projId(1)}`);
+  });
+});
+
+describe('the task board without a project', () => {
+  it('keeps its heading and links to the projects', async () => {
+    renderAt('/a/projet/taches-projet');
+    expect(await screen.findByRole('link', { name: i18n.t('projet:board.seeProjects') })).toHaveAttribute('href', '/a/projet/projets');
+    expect(screen.getByRole('heading', { level: 1, name: i18n.t('projet:board.title') })).toBeInTheDocument();
   });
 });

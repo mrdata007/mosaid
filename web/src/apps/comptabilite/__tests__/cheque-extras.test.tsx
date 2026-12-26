@@ -186,7 +186,7 @@ describe('W4-7b cheque extras web UI', () => {
     });
 
     await user.click(await screen.findByRole('button', { name: 'Nouveau' }));
-    const dialog = within(await screen.findByRole('dialog', { name: 'Préparer un chèque' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Nouveau chèque' }));
     await within(dialog.getByLabelText('Chéquier')).findByRole('option', { name: /0000001/ });
 
     // Circulation warning is surfaced right inside the cheque preparation dialog
@@ -278,7 +278,7 @@ describe('W4-7b cheque extras web UI', () => {
     });
 
     await user.click(await screen.findByRole('button', { name: 'Nouveau' }));
-    const dialog = within(await screen.findByRole('dialog', { name: 'Préparer un chèque' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Nouveau chèque' }));
     await user.click(await dialog.findByText('Imprimer ou suivre un papier enregistré'));
 
     const outcomeSelect = await dialog.findByLabelText('Sort du papier remis');
@@ -434,7 +434,7 @@ describe('W4-7b cheque extras web UI', () => {
     });
 
     await user.click(await screen.findByRole('button', { name: 'Nouveau' }));
-    const dialog = within(await screen.findByRole('dialog', { name: 'Préparer un chèque' }));
+    const dialog = within(await screen.findByRole('dialog', { name: 'Nouveau chèque' }));
     await user.click(await dialog.findByText('Imprimer ou suivre un papier enregistré'));
 
     const noticeInput = await dialog.findByLabelText('Date de réception de l’injonction bancaire');

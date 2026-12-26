@@ -121,7 +121,7 @@ describe('camera scan on a count sheet', () => {
     reader.codes.push(CARTON_CODE);
     await waitFor(() => expect(saves(r)).toHaveLength(2));
     expect(saves(r)[1]).toMatchObject({ countedQtyBase: 13 });
-    await said(r.sheet, 'Carreau 60x60 gris · compté : 13 Unité');
+    await said(r.sheet, 'Carreau 60x60 gris · compté : 13 Unités');
     await new Promise((ok) => setTimeout(ok, 400));
     expect(saves(r)).toHaveLength(2);
     // closed: the count shows on its line, and the camera is stopped
@@ -147,14 +147,14 @@ describe('camera scan on a count sheet', () => {
     reader.codes.push(UNKNOWN);
     await said(r.sheet, `Code inconnu : ${UNKNOWN}`);
     expect(vibrate).toHaveBeenCalledWith([90, 60, 90]);
-    expect(within(r.sheet).queryByRole('button', { name: 'Associer à un article' })).toBeNull();
+    expect(within(r.sheet).queryByRole('button', { name: 'Associer à un produit' })).toBeNull();
     expect(saves(r)).toHaveLength(0);
   });
 
-  it('unknown code with catalog.edit: "Associer à un article" saves the code on the item, then the scan counts', async () => {
+  it('unknown code with catalog.edit: "Associer à un produit" saves the code on the item, then the scan counts', async () => {
     const r = await countSheet([...KEEPER, 'catalog.edit']);
     reader.codes.push(UNKNOWN);
-    await r.user.click(await within(r.sheet).findByRole('button', { name: 'Associer à un article' }));
+    await r.user.click(await within(r.sheet).findByRole('button', { name: 'Associer à un produit' }));
     await r.user.type(within(r.sheet).getByRole('searchbox', { name: /Associer le code/ }), 'Robinet');
     await r.user.click(await within(r.sheet).findByRole('button', { name: /Robinet mitigeur/ }));
     await waitFor(() => expect(r.calls('items.save')).toHaveLength(1));
@@ -206,12 +206,12 @@ describe('camera scan on a count sheet', () => {
   it('a code another item has: code_taken said plainly, nothing counted', async () => {
     const r = await countSheet([...KEEPER, 'catalog.edit']);
     reader.codes.push(UNKNOWN);
-    await r.user.click(await within(r.sheet).findByRole('button', { name: 'Associer à un article' }));
+    await r.user.click(await within(r.sheet).findByRole('button', { name: 'Associer à un produit' }));
     // meanwhile someone put the code on another item: the server refuses (code_taken)
     r.codes.codes.set(UNKNOWN, { itemId: invItemId(1), unitId: null });
     await r.user.type(within(r.sheet).getByRole('searchbox', { name: /Associer le code/ }), 'Robinet');
     await r.user.click(await within(r.sheet).findByRole('button', { name: /Robinet mitigeur/ }));
-    expect(await within(r.sheet).findByText('Ce code est déjà sur un autre article.')).toBeInTheDocument();
+    expect(await within(r.sheet).findByText('Ce code est déjà sur un autre produit.')).toBeInTheDocument();
     expect(saves(r)).toHaveLength(0);
   });
 
@@ -227,7 +227,7 @@ describe('camera scan on a count sheet', () => {
     expect(await within(sheet).findByRole('alert')).toHaveTextContent('La caméra est refusée');
     await r.user.click(within(sheet).getByRole('button', { name: 'Fermer le scanner' }));
     expect(screen.queryByRole('dialog')).toBeNull();
-    expect(screen.getByRole('searchbox', { name: 'Chercher un article ou un code-barres' })).toBeInTheDocument();
+    expect(screen.getByRole('searchbox', { name: 'Chercher un produit ou un code-barres' })).toBeInTheDocument();
   });
 
   it('the camera stops when the sheet closes and while the tab is hidden', async () => {
@@ -251,7 +251,7 @@ describe('camera scan on a count sheet', () => {
     await r.user.click(screen.getByRole('button', { name: 'Commencer le comptage' }));
     await screen.findByRole('textbox', { name: /^Compté Carreau 60x60 gris$/ });
     expect(screen.queryByRole('button', { name: SCAN_BUTTON })).toBeNull();
-    expect(screen.getByRole('searchbox', { name: 'Chercher un article ou un code-barres' })).toBeInTheDocument();
+    expect(screen.getByRole('searchbox', { name: 'Chercher un produit ou un code-barres' })).toBeInTheDocument();
   });
 });
 
@@ -277,9 +277,9 @@ describe('camera scan on a transfer and on a delivery being picked', () => {
     const sheet = await screen.findByRole('dialog', { name: 'Scanner le transfert' });
     await within(sheet).findByText('Visez le code-barres avec la caméra.');
     reader.codes.push(CARTON_CODE);
-    await said(sheet, 'Carreau 60x60 gris · nouveau total : 12 Unité');
+    await said(sheet, 'Carreau 60x60 gris · nouveau total : 12 Unités');
     reader.codes.push(PIECE_CODE);
-    await said(sheet, 'Carreau 60x60 gris · nouveau total : 13 Unité');
+    await said(sheet, 'Carreau 60x60 gris · nouveau total : 13 Unités');
     await r.user.click(within(sheet).getByRole('button', { name: 'Terminé' }));
     expect(screen.getByRole('textbox', { name: 'Quantité 1' })).toHaveValue('13');
     expect(screen.queryByRole('textbox', { name: 'Quantité 2' })).toBeNull();
@@ -290,9 +290,9 @@ describe('camera scan on a transfer and on a delivery being picked', () => {
     const hit = { code: PIECE_CODE, itemId: invItemId(1), itemCode: 'IT-0101', itemName: 'Carreau 60x60 gris', unitId: 'u1', unitCode: 'Unité', factor: 1, baseUnitId: 'u1', baseUnitCode: 'Unité', factors: { u1: 1 } };
     const out = transferScan([line], hit, 1);
     expect(out.lines[0]).toMatchObject({ qty: '3', batch: null });
-    expect(bidiParts(out.text).map((p) => p.text).join('')).toBe('Carreau 60x60 gris · nouveau total : 3 Unité · rechoisissez le lot sur la ligne');
+    expect(bidiParts(out.text).map((p) => p.text).join('')).toBe('Carreau 60x60 gris · nouveau total : 3 Unités · rechoisissez le lot sur la ligne');
     const plain = transferScan([{ ...line, batch: null }], hit, 1);
-    expect(bidiParts(plain.text).map((p) => p.text).join('')).toBe('Carreau 60x60 gris · nouveau total : 3 Unité');
+    expect(bidiParts(plain.text).map((p) => p.text).join('')).toBe('Carreau 60x60 gris · nouveau total : 3 Unités');
   });
 
   it('a draft delivery: each scan ticks its line on this phone, "trop" over the line, an item not on the note is said', async () => {
@@ -326,7 +326,7 @@ describe('camera scan on a receipt and on the stock list', () => {
     reader.codes.push(PIECE_CODE);
     await said(sheet, 'Carreau 60x60 gris · nouveau total : 1 Unité');
     reader.codes.push(CARTON_CODE);
-    await said(sheet, 'Carreau 60x60 gris · nouveau total : 13 Unité');
+    await said(sheet, 'Carreau 60x60 gris · nouveau total : 13 Unités');
     await r.user.click(within(sheet).getByRole('button', { name: 'Terminé' }));
     expect(screen.getByRole('textbox', { name: 'Quantité 1' })).toHaveValue('13');
     expect(screen.queryByRole('textbox', { name: 'Quantité 2' })).toBeNull();
@@ -335,12 +335,12 @@ describe('camera scan on a receipt and on the stock list', () => {
   it('the stock list: a scan fills the search and opens the item', async () => {
     const r = renderAt('/a/inventaire/stock');
     await r.user.click(await screen.findByRole('button', { name: SCAN_BUTTON }, SLOW));
-    const sheet = await screen.findByRole('dialog', { name: 'Scanner un article' });
+    const sheet = await screen.findByRole('dialog', { name: 'Scanner un produit' });
     await within(sheet).findByText('Visez le code-barres avec la caméra.');
     reader.codes.push(PIECE_CODE);
     await waitFor(() => expect(r.router.state.location.pathname).toBe(`/a/inventaire/stock/${invItemId(1)}`));
     expect(r.router.state.location.state).toMatchObject({ from: `/a/inventaire/stock?f=&q=all%3A${PIECE_CODE}` });
-    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Scanner un article' })).toBeNull());
+    await waitFor(() => expect(screen.queryByRole('dialog', { name: 'Scanner un produit' })).toBeNull());
     expect(track.stop).toHaveBeenCalled();
   });
 });

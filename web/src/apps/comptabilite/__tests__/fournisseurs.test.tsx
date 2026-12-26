@@ -66,7 +66,7 @@ describe('bill rules', () => {
   it('banner: sans pièce, waiting, approved, the owner\'s own approval, content changed', () => {
     expect(billBanner(bill('sansPiece'))!.labelKey).toBe('compta:bills.banner.sansPiece');
     expect(billBanner(bill('waiting'))!.text).toBe('Sans pièce · en attente du Vérificateur (demandé par Samir Démo).');
-    expect(billBanner(bill('selfApproved'))!.text).toBe('Auto-approuvé · sans pièce scannée (Samir Démo).');
+    expect(billBanner(bill('selfApproved'))!.text).toBe('Auto-approuvée · sans pièce scannée (Samir Démo).');
     const changed = { ...bill('selfApproved'), fileCheck: { ...bill('selfApproved').fileCheck!, matchesCurrent: false } };
     expect(billBanner(changed)!.labelKey).toBe('compta:bills.banner.changed');
     expect(billBanner(bill('withFile'))).toBeNull();
@@ -143,7 +143,8 @@ describe('vendor bills screens', () => {
     const calls = await screen.findAllByRole('link', { name: /^Appeler / });
     expect(calls.length).toBeGreaterThan(0);
     expect(calls[0]!.getAttribute('href')).toMatch(/^tel:\+?\d+$/);
-    expect(document.querySelectorAll('.o-kanban__initials').length).toBeGreaterThan(calls.length);
+    // H7: the one supplier card of every app (Contacts' card)
+    expect(document.querySelectorAll('.o-directory-avatar').length).toBeGreaterThan(calls.length);
   });
 
   it('Factures fournisseurs: the Sans pièce pill and the Paiement pill from the server', async () => {
@@ -289,7 +290,7 @@ describe('vendor bills screens', () => {
 
   it('the owner\'s own approval is shown; Confirmer then confirms (PIN op, one event id)', async () => {
     const { user, calls } = renderAt(`/a/comptabilite/factures-fournisseurs/${FORM_BILLS.selfApproved}`);
-    expect(await screen.findByText('Auto-approuvé · sans pièce scannée (Samir Démo).')).toBeInTheDocument();
+    expect(await screen.findByText('Auto-approuvée · sans pièce scannée (Samir Démo).')).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Confirmer' }));
     await waitFor(() => expect(screen.getByRole('listitem', { current: 'step' })).toHaveTextContent('Comptabilisé'));
     expect(calls(billsConfirm.name).map((c) => c.input)).toEqual([expect.objectContaining({ billId: FORM_BILLS.selfApproved, receiveLocationId: null })]);
@@ -440,20 +441,20 @@ describe('vendor bills screens', () => {
     await user.type(supplier, 'Bois');
     await user.click(await screen.findByRole('option', { name: 'Bois du Moyen Atlas' }));
     await user.click(screen.getByRole('button', { name: 'Ajouter un produit' }));
-    await user.type(screen.getByLabelText('Libellé 1'), 'Contreplaqué');
-    await user.type(screen.getByLabelText('Hors taxes 1'), '1000');
+    await user.type(screen.getByLabelText('Désignation 1'), 'Contreplaqué');
+    await user.type(screen.getByLabelText('Total HT 1'), '1000');
     await user.selectOptions(screen.getByLabelText('Taux de TVA 1'), '2000');
     expect(screen.getByLabelText('TVA 1')).toHaveValue('200,00');
 
     await user.click(screen.getByRole('button', { name: 'Ajouter un produit' }));
-    await user.type(screen.getByLabelText('Libellé 2'), 'Transport');
-    await user.type(screen.getByLabelText('Hors taxes 2'), '500');
+    await user.type(screen.getByLabelText('Désignation 2'), 'Transport');
+    await user.type(screen.getByLabelText('Total HT 2'), '500');
     await user.selectOptions(screen.getByLabelText('Taux de TVA 2'), '1400');
     expect(screen.getByLabelText('TVA 2')).toHaveValue('70,00');
 
     // Live footer summary shows HT 1 500,00 DH, TVA 270,00 DH, Total 1 770,00 DH
     const totals = document.querySelector('.o-totals')!;
-    expect(totals).toHaveTextContent('Montant hors taxes');
+    expect(totals).toHaveTextContent('Total HT');
     expect(totals).toHaveTextContent(/1\s*500,00/);
     expect(totals).toHaveTextContent(/270,00/);
     expect(totals).toHaveTextContent(/1\s*770,00/);
@@ -978,14 +979,14 @@ describe('UX-06: opening supplier bills title (list & detail, FR & AR)', () => {
     const openingRefCell = (await screen.findAllByText('TM-2026-0094'))[0]!;
     const openingRefRow = openingRefCell.closest('tr')!;
     expect(within(openingRefRow).queryByText('Brouillon')).toBeNull();
-    expect(within(openingRefRow).getByText('Comptabilisé')).toBeInTheDocument();
+    expect(within(openingRefRow).getByText('Comptabilisée')).toBeInTheDocument();
     // Title cell (first data column) must NOT be styled red (data-danger) on opening bills
     expect(openingRefCell.closest('td')).not.toHaveAttribute('data-danger');
 
     const openingLabelCell = screen.getByText("Solde d'ouverture");
     const openingLabelRow = openingLabelCell.closest('tr')!;
     expect(within(openingLabelRow).queryByText('Brouillon')).toBeNull();
-    expect(within(openingLabelRow).getByText('Comptabilisé')).toBeInTheDocument();
+    expect(within(openingLabelRow).getByText('Comptabilisée')).toBeInTheDocument();
     expect(openingLabelCell.closest('td')).not.toHaveAttribute('data-danger');
 
     // Genuine draft row still displays Brouillon
@@ -1000,7 +1001,7 @@ describe('UX-06: opening supplier bills title (list & detail, FR & AR)', () => {
     const openingArCell = await screen.findByText('رصيد افتتاحي');
     const openingArRow = openingArCell.closest('tr')!;
     expect(within(openingArRow).queryByText('مسودة')).toBeNull();
-    expect(within(openingArRow).getByText('مصادق عليه')).toBeInTheDocument();
+    expect(within(openingArRow).getByText('مقيّدة')).toBeInTheDocument();
     expect(openingArCell.closest('td')).not.toHaveAttribute('data-danger');
 
     const refArCell = screen.getAllByText('TM-2026-0094')[0]!;

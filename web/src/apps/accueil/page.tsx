@@ -348,7 +348,7 @@ export function InvoicingAutoNotice({ show }: { show: boolean }) {
         {t('invoicingAuto.body')}
       </span>
       {to && <Link className="o-btn o-btn--secondary" to={to}>{t('invoicingAuto.open')}</Link>}
-      <button type="button" className="o-btn o-btn--primary" disabled={busy} onClick={() => void close()}>{t('invoicingAuto.ok')}</button>
+      <button type="button" className="o-btn o-btn--secondary" disabled={busy} onClick={() => void close()}>{t('invoicingAuto.ok')}</button>
     </div>
   );
 }

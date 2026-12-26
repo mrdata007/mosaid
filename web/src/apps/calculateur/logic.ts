@@ -2,6 +2,7 @@
 // the live preview of quantities with the contract's evaluator (the same code the API runs on save), chunked saves
 // under the 64 KB request limit. Never an amount: money is read from the server only.
 import { applyPatch, parseDec, quantitiesOf, roundDiv, SCALE, type CalcEstimate, type CalcLinePatch, type CalcPatch, type FormulaDoc } from '@erp/contract';
+import { pluralUnit } from '../../i18n/seed-label';
 import { dateText, normalizeNumberText } from '../../views/form/parse';
 
 export type CalcLine = CalcEstimate['lines'][number];
@@ -204,7 +205,7 @@ const UNITS_AR: Record<string, string> = {
   j: 'يوم', jour: 'يوم', jours: 'يوم', h: 'ساعة', heure: 'ساعة', heures: 'ساعة', sem: 'أسبوع', semaine: 'أسبوع', mois: 'شهر',
   u: 'وحدة', 'unité': 'وحدة', unite: 'وحدة', 'pièce': 'قطعة', piece: 'قطعة', 'pièces': 'قطعة', pieces: 'قطعة', pc: 'قطعة', pcs: 'قطعة',
   kg: 'كلغ', g: 'غ', t: 'طن', tonne: 'طن', m: 'م', ml: 'م.ط', 'm²': 'م²', m2: 'م²', 'm³': 'م³', m3: 'م³', l: 'لتر', litre: 'لتر',
-  km: 'كلم', sac: 'كيس', sacs: 'كيس', barre: 'قضيب', barres: 'قضيب', rouleau: 'لفة', palette: 'منصة', lot: 'مجموعة', ens: 'مجموعة',
+  km: 'كلم', sac: 'كيس', sacs: 'كيس', barre: 'قضيب', barres: 'قضيب', rouleau: 'لفة', palette: 'منصة', lot: 'دفعة', ens: 'مجموعة',
 };
 
 /** French unit words that take an « s » (or « x ») from 2 on; abbreviations (kg, m², h, j, pers.) never change. */
@@ -222,10 +223,7 @@ export function unitText(unit: string | null | undefined, lang: 'fr' | 'ar', qty
   const u = (unit ?? '').trim();
   if (u === '') return u;
   if (lang === 'ar') return UNITS_AR[u.toLowerCase().replace(/\.$/, '').replace(/\s+/g, '')] ?? u;
-  const n = qty === undefined || qty === null ? NaN : Number(qty);
-  if (!(Math.abs(n) >= 2)) return u;
-  const plural = UNITS_FR_PLURAL[u.toLowerCase()];
-  return plural === undefined ? u : u[0] === u[0]!.toUpperCase() && u[0] !== u[0]!.toLowerCase() ? plural[0]!.toUpperCase() + plural.slice(1) : plural;
+  return pluralUnit(u, qty, UNITS_FR_PLURAL);
 }
 
 /** An ISO day or timestamp from the server -> "16/12/2026" (never the raw ISO on screen); anything else unchanged. */

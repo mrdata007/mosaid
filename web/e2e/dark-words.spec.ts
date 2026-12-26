@@ -4,6 +4,7 @@
 // activity-view-fit.spec.ts. With THEME_SHOTS=<folder> each screen is also saved there, to look at.
 import { activitiesForRecord, bankAccountsList, cashForecastGet, planStatus, type CashForecast } from '@erp/contract';
 import { expect, test, type Page } from './settled';
+import { fullForm } from './full-form';
 import { fixture, type FixtureEntry } from '../src/api/transport';
 import { CAP_IDS } from '../src/apps/capture/fixtures';
 import { DEMO_ACTIVITY_TYPES } from '../src/apps/chatter-fixtures';
@@ -45,6 +46,8 @@ interface Screen {
   capture?: MockOptions['capture'];
   /** Before the page is opened (a scan that has no picture). */
   prepare?: (page: Page) => Promise<void>;
+  /** A saved document: its full form, behind the reading page. */
+  full?: boolean;
   /** Once it is open (the card under the pointer). */
   act?: (page: Page) => Promise<void>;
 }
@@ -73,6 +76,8 @@ const SCREENS: Screen[] = [
   { name: 'pivot-column-titles', path: '/a/ventes/devis?view=pivot', words: '.o-pivot__measure' },
   {
     name: 'record-activities', path: `/a/ventes/devis/${FORM_QUOTES.accepted}`, words: '.o-chatter__activity-main',
+    // an accepted quote opens on its reading page; the activities are in the full form (desktop only, as this file)
+    full: true,
     own: [fixture(activitiesForRecord, [planned(0, '2026-12-12', 'overdue'), planned(1, '2026-12-15', 'today'), planned(2, '2026-12-20', 'planned')])],
   },
 ];
@@ -95,6 +100,10 @@ for (const theme of ['light', 'dark'] as const) {
         await s.prepare?.(page);
         await page.goto(s.path);
         await expect(page.locator('html')).toHaveAttribute('data-theme', theme);
+        if (s.full) {
+          await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+          await fullForm(page, false);
+        }
         await expect(page.locator(s.words).first()).toBeVisible();
         await page.waitForLoadState('networkidle');
         await expect(page.locator('.o-state--loading')).toHaveCount(0);

@@ -1,4 +1,0 @@
-.o-kanban__entry:has(> .o-supplier-call) { display: flex; flex-direction: column; gap: var(--mo-s-2); min-inline-size: 0; }
-.o-kanban__entry > .o-supplier-call { justify-content: center; gap: var(--mo-s-2); min-block-size: var(--mo-tap-min); text-decoration: none; }
-.o-supplier-call svg { inline-size: var(--mo-s-5); block-size: var(--mo-s-5); flex: none; }
-.o-kanban__entry:has(> .o-supplier-call) > .o-kanban__card { inline-size: 100%; flex: 1; }

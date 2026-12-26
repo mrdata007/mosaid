@@ -30,6 +30,7 @@ import { withCrmEvent } from './events';
 import { fieldErrorText, FieldRefusal, fieldRefusalText, fieldsOfRefusal, RefusedValues } from './field-errors';
 import { stageLabel, BASE, bpText, ck, monthLabel, moneyInput, NO_ID, oppButtons, orderedHint, parseBp, parseMoney, quotePath, SOURCES, type OppState } from './logic';
 import { customerSource, memberSource, Refusal, Row, useTagOptions } from './ui';
+import { lostReasonLabel } from '../../i18n/seed-label';
 
 export type Opportunity = NonNullable<OpOutput<typeof opportunitiesGet>>;
 export type OppRow = RowOf<typeof opportunitiesList>;
@@ -97,7 +98,7 @@ const COL = {
 const codeGroup = codeGroups({ state: ck('state'), source: ck('source') });
 /** A group as the cards say it: the month in words (the server sends "2026-11"), the standard stages in the person's language. */
 const groupLabel = (by: string, key: string | null, label: string | null): string | null =>
-  by === 'close_month' ? monthLabel(key) : by === 'stage' && label !== null ? stageLabel(label) : codeGroup(by, key, label);
+  by === 'close_month' ? monthLabel(key) : by === 'stage' && label !== null ? stageLabel(label) : by === 'lost_reason' && label !== null ? lostReasonLabel(label) : codeGroup(by, key, label);
 
 const listBase = {
   op: opportunitiesList,
@@ -380,7 +381,7 @@ export const OPP_FORM: FormDef<Opportunity, OppDraft> = {
   ribbon: (r) => (r.state === 'won' ? { labelKey: ck('ribbon.won'), tone: 'success' } : null),
   banner: (r) =>
     r.state === 'lost'
-      ? { tone: 'danger', labelKey: ck('banner.lost'), text: r.lostReasonName ? i18n.t('banner.lostReason', { ns: 'crm', reason: r.lostReasonName }) : undefined }
+      ? { tone: 'danger', labelKey: ck('banner.lost'), text: r.lostReasonName ? i18n.t('banner.lostReason', { ns: 'crm', reason: lostReasonLabel(r.lostReasonName) }) : undefined }
       : orderedHint(r)
         ? { tone: 'warning', labelKey: ck('banner.ordered') }
         : r.archived
@@ -427,7 +428,7 @@ export const OPP_FORM: FormDef<Opportunity, OppDraft> = {
         { id: 'source', labelKey: ck('fields.source'), widget: 'selection', useOptions: useSourceOptions, get: (d) => d.source, set: (d, v) => ({ ...d, source: String(v ?? '') }) } satisfies OF,
         readOnlyText('createdBy', ck('fields.createdBy'), (r) => r?.createdByName ?? null),
       ],
-      right: [readOnlyText('lostReason', ck('fields.lostReason'), (r) => r?.lostReasonName ?? null), readOnlyText('lostNote', ck('fields.lostNote'), (r) => r?.lostNote ?? null)],
+      right: [readOnlyText('lostReason', ck('fields.lostReason'), (r) => (r?.lostReasonName ? lostReasonLabel(r.lostReasonName) : null)), readOnlyText('lostNote', ck('fields.lostNote'), (r) => r?.lostNote ?? null)],
     },
     { id: 'devis', labelKey: ck('smart.quotes'), panel: QuotesPanel, needs: ['sales.view'], when: (r) => r !== null && r.quotes !== null },
     { id: 'calculs', labelKey: ck('tabs.calcs'), panel: CalcPanel, needs: ['calc.use'], when: (r) => r !== null },
@@ -497,7 +498,7 @@ export function LostDialog({ rec, onClose }: { rec: Opportunity; onClose: () => 
             <option value="" />
             {active.map((r) => (
               <option key={r.id} value={r.id}>
-                {r.name}
+                {lostReasonLabel(r.name)}
               </option>
             ))}
           </select>

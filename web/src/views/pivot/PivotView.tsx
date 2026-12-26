@@ -18,6 +18,7 @@ import type { AggregateViewDef, MeasureDef, MeasureId } from '../analysis/types'
 import { useDimensionLabel } from '../analysis/labels';
 import { Dropdown } from '../Dropdown';
 import { CheckIcon, DownloadIcon, ExpandIcon, PlusBoxIcon, SwapIcon } from '../icons';
+import { PageTitle } from '../../apps/page-title';
 import { showStubs } from '../replica';
 import { Empty, ErrorState, Loading } from '../states/states';
 import { ViewControlPanel } from '../ViewControlPanel';
@@ -43,8 +44,9 @@ interface Answer {
 export function PivotView({ action }: ViewProps) {
   const def = action.pivot;
   const { t } = useTranslation('shell');
+  const label = useLabel();
   if (!def) return null;
-  if (def.stub && !showStubs()) return <Empty help={t('notBuilt')} />;
+  if (def.stub && !showStubs()) return <div className="o-content" data-screen-stub=""><PageTitle>{label(action.titleKey)}</PageTitle><Empty help={t('notBuilt')} /></div>;
   return <PivotScreen def={def} />;
 }
 
@@ -133,7 +135,7 @@ export function MeasuresMenu({ def, measures, onChange, multi }: { def: Aggregat
     );
   return (
     <Dropdown
-      buttonClassName="o-btn o-btn--primary o-analysis__measures o-caret"
+      buttonClassName={`o-btn o-btn--${showStubs() ? 'primary' : 'secondary'} o-analysis__measures o-caret`}
       menuClassName="o-menu"
       button={t('analysis.measures')}
     >
@@ -287,7 +289,7 @@ function PivotScreen({ def }: { def: AggregateViewDef }) {
 
   return (
     <div className="o-view o-pivot-view">
-      <ViewControlPanel search={def.search} prefsKey={def.prefsKey} showNew={false} />
+      <ViewControlPanel search={def.search} prefsKey={def.prefsKey} showNew={!showStubs()} />
       <div className="o-content o-analysis-content">
         <div className="o-analysis__toolbar">
           <MeasuresMenu def={def} measures={cur.measures} multi onChange={(measures) => set({ measures })} />

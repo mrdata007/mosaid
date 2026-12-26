@@ -10,11 +10,11 @@ import { cashForecastSold, findAction, grantsAction, grantsApp } from '../apps/r
 import { grantedRecordPath } from '../apps/record-links';
 import { usePermissions, useShellConfig } from '../shell/context';
 import { formatBigIntMoney } from '../i18n/format';
-import { currentLanguage } from '../i18n';
+import { currentLanguage, withArabic } from '../i18n';
 import { pageContext } from './page-context';
 import { streamAgent, type AgentEvent } from './AgentStream';
 
-const AgentProposal = lazy(() => import('./AgentProposal'));
+const AgentProposal = lazy(() => withArabic(import('./AgentProposal')));
 type Message = Parameters<typeof streamAgent>[0];
 type Proposal = Extract<AgentEvent, { kind: 'proposal' }>;
 type Citation = Extract<AgentEvent, { kind: 'citation' }>['recordRefs'][number];

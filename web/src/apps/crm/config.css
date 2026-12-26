@@ -1,6 +1,7 @@
 /* One scroll container under the fixed action bar, including on short screens. */
 html[data-customer] .o-crm-page[data-bureau="crm-settings"] {
-  --config-pad: max(var(--bureau-pad), (100% - 16 * var(--mo-s-11)) / 2);
+  --config-pad: var(--bureau-pad);
+  --config-width: calc(16 * var(--mo-s-11));
   --config-cell: var(--mo-s-6);
 
   > .o-cp {
@@ -21,6 +22,8 @@ html[data-customer] .o-crm-page[data-bureau="crm-settings"] {
     min-inline-size: 0;
     inline-size: auto;
   }
+  /* the settings cards stay narrow; the lists take the page's width, with "Nouveau" where every list has it */
+  &[data-config="settings"] > .o-content > * { max-inline-size: var(--config-width); }
   .o-cp__start { min-block-size: var(--crm-hit); }
   .o-cp__middle, .o-cp__end:empty { display: none; }
   .o-cp .o-breadcrumbs { margin: 0; }
@@ -115,7 +118,7 @@ html[data-customer] .o-crm-page[data-bureau="crm-settings"] {
     font-size: var(--bureau-small);
     color: var(--mo-muted);
     font-weight: var(--mo-weight-bold);
-    background: var(--bureau-wash);
+    background: var(--bureau-card);
   }
   .o-crm-table th:first-child { border-start-start-radius: var(--bureau-radius); }
   .o-crm-table th:last-child { border-start-end-radius: var(--bureau-radius); }
@@ -412,7 +415,6 @@ html[data-customer] .o-crm-page[data-bureau="crm-settings"] {
 }
 
 html[data-customer][data-theme="dark"] .o-crm-page[data-bureau="crm-settings"] {
-  .o-dialog-backdrop { background: color-mix(in srgb, var(--mo-ink) 72%, transparent); }
   .o-check:not(:checked)::after { background: var(--mo-ink); }
 }
 

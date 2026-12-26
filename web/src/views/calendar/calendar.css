@@ -238,6 +238,12 @@
 }
 
 /* status shapes on a coloured ground: drawn in the text colour, the form carries the status */
+/* an event block is a surface: the state is a tint and its ink (the legend's small swatch stays solid) */
+.o-cal__event { background: var(--o-color-tone-info-bg); color: var(--o-color-tone-info-ink); }
+.o-cal__event[data-tone="success"] { background: var(--o-color-tone-ok-bg); color: var(--o-color-tone-ok-ink); }
+.o-cal__event[data-tone="primary"] { background: var(--o-color-tone-info-bg); color: var(--o-color-tone-info-ink); }
+.o-cal__event[data-tone="danger"] { background: var(--o-color-tone-danger-bg); color: var(--o-color-tone-danger-ink); }
+
 :is(.o-cal__event, .o-cal__swatch) .mo-shape[data-s] {
   fill: currentcolor;
 }
@@ -495,3 +501,32 @@
 .o-cal__row-status {
   flex: none;
 }
+
+/* Audit M17: an event shows its name and number on two lines (one line told two events of a customer apart by nothing) */
+html[data-customer] .o-cal__grid {
+  --o-cal-chip-h: var(--o-cal-chip-h-two);
+}
+
+/* a week keeps room for two such events and "+n": the month scrolls rather than showing none */
+html[data-customer] .o-cal__grid[data-scale="month"] {
+  grid-template-rows: auto;
+  grid-auto-rows: minmax(calc(var(--o-cal-today) + var(--o-cal-day-gap) + 3 * (var(--o-cal-chip-h) + var(--o-cal-chip-gap)) + var(--mo-s-3)), 1fr);
+  overflow-y: auto;
+}
+
+html[data-customer] .o-cal__event {
+  padding-block: var(--o-hairline);
+  line-height: var(--mo-s-5);
+}
+
+.o-cal__label {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  overflow: hidden;
+  white-space: normal;
+  overflow-wrap: break-word;
+  unicode-bidi: plaintext;
+}
+/* Today is not an alarm: the action colour, as on the Echeances calendar. */
+html[data-customer] .o-cal__day-no[data-today] { background: var(--design-accent); color: var(--o-color-on-primary); }

@@ -47,12 +47,6 @@
   color: var(--o-color-danger);
 }
 
-.o-money__partners {
-  margin: 0;
-  padding: 0;
-  list-style: none;
-}
-
 /* FIN-01: paying more than the open amount: the excess is said before the payment is created */
 .o-money__warning {
   margin: 8px 0 0;
@@ -80,4 +74,17 @@
 /* G10: an open supplier bill without its invoice date (verification and confirmation need it), said in red. */
 .o-form-view[data-form^="compta.bills."] .o-field[data-field="invoiceDate"] .o-field__hint {
   color: var(--o-color-danger);
+}
+
+/* the print boxes and the link inside a refusal are 24 px controls */
+.o-money__row label:has(> input[type='checkbox']) {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--mo-s-2);
+  min-block-size: var(--mo-s-7);
+}
+
+.o-money__refusal a {
+  display: inline-block;
+  min-block-size: var(--mo-s-7);
 }

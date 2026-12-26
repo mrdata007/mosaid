@@ -228,6 +228,8 @@ describe('order rules', () => {
     expect(poLinesInput([line])).toEqual([{ itemId: 'i', unitId: 'u', qty: 2.5, unitPriceCentimes: 120_000, vatRateBp: 2000 }]);
     expect(validatePo({ ...ok, lines: [{ ...line, price: 'cent' }] })).toEqual({ lines: 'invalidAmount' });
     expect(validatePo({ ...ok, lines: [{ ...line, price: '' }] })).toEqual({ lines: 'required' });
+    // an empty line says what is missing
+    expect(validatePo({ ...ok, lines: [{ ...line, item: null }] })).toEqual({ lines: 'chooseProduct' });
     expect(validatePo({ ...ok, lines: [{ ...line, vatRateBp: null }] })).toEqual({ lines: 'required' });
     expect(validatePo({ ...ok, lines: [{ ...line, qty: '0' }] })).toEqual({ lines: 'invalidNumber' });
   });
@@ -383,12 +385,20 @@ describe('screens', () => {
     expect(screen.queryByRole('region', { name: 'Tableau de bord des achats' })).toBeNull();
   });
 
-  it('Confirmer la commande: one send with an event id; the order shows "Bon de commande"', async () => {
+  it('Confirmer la commande: one send with an event id; the order shows "Commande fournisseur"', async () => {
     const { user, calls } = renderAt(`/a/achats/demandes/${FORM_POS.draft}`);
     await user.click(await screen.findByRole('button', { name: 'Confirmer la commande' }));
     await waitFor(() => expect(calls(purchaseOrdersSend.name)).toHaveLength(1));
     expect((calls(purchaseOrdersSend.name)[0]!.input as { clientEventId: string }).clientEventId).toMatch(/^[0-9a-f-]{36}$/);
     expect(await screen.findByRole('button', { name: 'Recevoir les produits' })).toBeInTheDocument();
+  });
+
+  it('a line without a product: its product box is marked and the sentence says to choose one; nothing is sent', async () => {
+    const { user } = renderAt('/a/achats/demandes/new');
+    await user.click(await screen.findByRole('button', { name: 'Ajouter un produit' }, { timeout: 10_000 }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(await screen.findByText('Choisissez un produit')).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Produit 1' })).toHaveAttribute('aria-invalid', 'true');
   });
 
   it('phone: "Confirmer la commande" stays in the bar, not under "Actions"', async () => {
@@ -640,7 +650,7 @@ describe('screens', () => {
     const { user, calls } = renderAt('/a/achats/receptions/00000000-0000-4000-8032-000000000005');
     await user.click(await screen.findByRole('button', { name: 'Valider' }));
     await waitFor(() => expect(calls(receiptsPost.name)).toHaveLength(1));
-    expect(screen.getByRole('link', { name: /Bon de commande/ })).toHaveAttribute('href', `/a/achats/bons/${FORM_POS.partial}`);
+    expect(screen.getByRole('link', { name: /Commande fournisseur/ })).toHaveAttribute('href', `/a/achats/bons/${FORM_POS.partial}`);
   });
 
   it('a validated receipt has no big button: Annuler waits in the Actions menu', async () => {
@@ -654,7 +664,7 @@ describe('screens', () => {
   it('the request form: Odoo columns, the older typed line read only with its note, totals from the server', async () => {
     renderAt(`/a/achats/demandes/${FORM_POS.draft}`);
     await screen.findByRole('textbox', { name: 'Prix unitaire 1' });
-    for (const h of ['Produit', 'Description', 'Quantité', 'Unité', 'Prix unitaire HT', 'TVA', 'Sous-total']) expect(screen.getByRole('columnheader', { name: h })).toBeInTheDocument();
+    for (const h of ['Produit', 'Description', 'Quantité', 'Unité', 'Prix unitaire HT', 'TVA', 'Total HT']) expect(screen.getByRole('columnheader', { name: h })).toBeInTheDocument();
     expect(screen.getByRole('textbox', { name: 'Prix unitaire 1' })).toHaveValue('2000,00');
     expect(screen.queryByRole('textbox', { name: 'Prix unitaire 2' })).toBeNull();
     expect(screen.queryByRole('textbox', { name: 'Quantité 2' })).toBeNull();

@@ -83,7 +83,7 @@ html[data-customer] {
   --o-color-secondary-bg: var(--design-inset);
   --o-color-secondary-border: var(--design-edge);
   --o-color-secondary-text: var(--design-ink);
-  --o-color-info-amount: var(--design-selected-ink);
+  --o-color-info-amount: var(--design-ink); /* not a link: the status chip says it */
   --o-color-navbar-bg: var(--design-page);
   --o-color-navbar-text: var(--design-ink);
   --o-color-navbar-hover: var(--design-selected);
@@ -113,6 +113,14 @@ html[data-customer] {
   --o-color-warning: var(--mo-warn);
   --o-color-warning-text: var(--mo-warn-ink);
   --o-color-jcard-warning: var(--mo-warn-ink); /* the copied screens' "Écarts" warning text follows the status ink (2026-12-14) */
+  --o-color-tone-ok-bg: var(--mo-ok-bg);
+  --o-color-tone-ok-ink: var(--mo-ok-ink);
+  --o-color-tone-danger-bg: var(--mo-danger-bg);
+  --o-color-tone-danger-ink: var(--mo-danger-ink);
+  --o-color-tone-info-bg: var(--design-selected);
+  --o-color-tone-info-ink: var(--design-selected-ink);
+  --o-color-tone-warn-bg: var(--mo-warn-bg);
+  --o-color-tone-warn-ink: var(--mo-warn-ink);
   --o-color-badge-success: #075e39;
   --o-color-badge-danger: #9e1029;
   --o-color-badge-info: #373188;
@@ -218,6 +226,10 @@ html[data-customer]:lang(ar) {
   --o-title-line: var(--mo-leading);
   line-height: 1.6;
 }
+/* With a mouse on a computer, controls are 36 px; a finger keeps 44 (the top bar's buttons have their own height). */
+@media (pointer: fine) and (width >= 64em) {
+  html[data-customer] { --design-hit: 36px; --mo-dd-h: 36px; }
+}
 @media (pointer: coarse), (width < 48em) {
   html[data-customer] {
     --design-target: max(var(--mo-s-10), var(--mo-tap-min));
@@ -273,7 +285,6 @@ html[data-customer]:lang(ar) {
   inline-size: 112px;
 }
 .design-brand button,
-.design-appearance button,
 .design-path button,
 .design-ranges button,
 .design-rail-foot button {
@@ -292,12 +303,14 @@ html[data-customer]:lang(ar) {
 .design-rail-foot img,
 .design-path svg,
 .design-search svg,
-.design-appearance img,
 .design-user-name + svg {
   inline-size: 18px;
   block-size: 18px;
   flex: none;
 }
+/* the user menu opens below: its arrow points down, as the section menus' do */
+.design-user-name + svg { rotate: 90deg; }
+[dir='rtl'] .design-user-name + svg { rotate: -90deg; }
 .design-destinations,
 .design-rail-foot {
   flex-direction: column;
@@ -452,12 +465,11 @@ html[data-customer]:lang(ar) {
   gap: 6px;
 }
 .design-search,
-.design-appearance,
 .design-header .o-navbar__item {
   display: inline-flex;
   gap: 10px;
   align-items: center;
-  min-block-size: 46px;
+  min-block-size: var(--design-hit);
   padding: 6px 12px;
   border: 1px solid var(--design-rule);
   border-radius: 999px;
@@ -492,7 +504,7 @@ html[data-customer]:lang(ar) {
   unicode-bidi: plaintext;
 }
 /* Desktop overflow sweep (2026-12-10): a long user name never pushes the top bar past the window. The name is cut with an
-   ellipsis, the systray may shrink, the search box gives way first, and at 1280 px or less the Clair / Sombre words go. */
+   ellipsis, the systray may shrink and the search box gives way first. */
 .design-user-name {
   min-inline-size: 0;
   flex: 0 1 auto;
@@ -515,25 +527,10 @@ html[data-customer]:lang(ar) {
   flex: 0 1 auto;
   min-inline-size: 44px;
 }
-.design-appearance {
-  gap: var(--mo-s-1);
-  padding: 0;
-}
-.design-appearance button {
-  display: grid;
-  place-items: center;
-  border-radius: 50%;
-  inline-size: var(--design-hit);
-  block-size: var(--design-hit);
-}
-.design-header .o-navbar__icon,
-.design-appearance button {
+.design-header .o-navbar__icon {
   min-inline-size: var(--design-hit);
 }
-.design-appearance button[aria-pressed='true'] {
-  background: var(--design-selected);
-}
-[data-theme='dark'] :is(.design-appearance img, .design-rail-foot img) {
+[data-theme='dark'] .design-rail-foot img {
   filter: invert(1);
 }
 .design-path {
@@ -1024,8 +1021,7 @@ html[data-customer]:lang(ar) {
     font-size: 13px;
   }
   .design-search,
-  .design-header .o-navbar__item,
-  .design-appearance button {
+  .design-header .o-navbar__item {
     min-inline-size: 44px;
     min-block-size: 44px;
     inline-size: 44px;
@@ -1042,13 +1038,6 @@ html[data-customer]:lang(ar) {
   }
   .design-header .o-navbar__user {
     padding: 0;
-  }
-  .design-appearance {
-    gap: 0;
-    padding: 0;
-  }
-  .design-appearance button[aria-pressed='true'] {
-    display: none;
   }
   .design-path {
     min-block-size: 46px;
@@ -1468,167 +1457,84 @@ html[data-customer][dir='rtl'] {
     font-size: 13px;
     white-space: nowrap;
   }
-  .design-appearance button {
-    inline-size: auto;
-    gap: 6px;
-    padding-inline: 10px;
-    grid-auto-flow: column;
-  }
   .design-header .o-navbar__icon {
     gap: 6px;
   }
 }
 
-/* ---- Raised buttons: one place, shared by every .o-btn and the round header controls. ---- */
+/* ---- Buttons are flat: one place, shared by every .o-btn and the round header controls. ---- */
 html[data-customer] {
-  --btn-lift: 0 1px 0 rgb(255 255 255 / 0.3) inset;
-  --btn-top: #5b4bff;
-  --btn-bottom: #3b2bf5;
-  --btn-top-hover: #6a5cff;
-  --btn-bottom-hover: #4636ff;
-  --btn-glow: rgb(59 43 245 / 0.55);
-  --btn2-top: #fff;
-  --btn2-bottom: #f0eff6;
-  --btn2-shadow: rgb(24 20 70 / 0.16);
-  --btn-danger-top: #d92d45;
-  --btn-danger-bottom: #b3152d;
-  --btn-danger-glow: rgb(179 21 45 / 0.5);
+  --btn-danger: #c81e3a;
+  --btn-danger-hover: #a8152f;
   --btn-ease: 90ms ease-out;
 }
 html[data-customer][data-theme='dark'] {
-  --btn-lift: 0 1px 0 rgb(255 255 255 / 0.16) inset;
-  --btn-top: #4a3bec;
-  --btn-bottom: #2c1fb8;
-  --btn-top-hover: #5848ff;
-  --btn-bottom-hover: #3526d2;
-  --btn-glow: rgb(0 0 0 / 0.55);
-  --btn2-top: #34334b;
-  --btn2-bottom: #272639;
-  --btn2-shadow: rgb(0 0 0 / 0.5);
-  --btn-danger-top: #c4283f;
-  --btn-danger-bottom: #8f1024;
-  --btn-danger-glow: rgb(0 0 0 / 0.5);
+  --btn-danger: #c4283f;
+  --btn-danger-hover: #9f1a2f;
 }
 
 html[data-customer] .o-btn--primary,
 html[data-customer] .o-btn--danger {
-  --depth: var(--btn-lift), 0 6px 14px -5px var(--btn-glow), 0 1px 2px rgb(20 10 80 / 0.25);
   color: #fff;
   border-color: transparent;
-  background: linear-gradient(180deg, var(--btn-top), var(--btn-bottom));
-  box-shadow: var(--depth);
+  background: var(--mo-indigo);
 }
 html[data-customer] .o-btn--danger {
-  --btn-top: var(--btn-danger-top);
-  --btn-bottom: var(--btn-danger-bottom);
-  --btn-top-hover: #e23b53;
-  --btn-bottom-hover: #c01a34;
-  --btn-glow: var(--btn-danger-glow);
+  background: var(--btn-danger);
 }
 html[data-customer] .o-btn--secondary,
 html[data-customer] .o-btn--outline,
 html[data-customer] .o-btn--light-primary,
 html[data-customer] .design-search,
-html[data-customer] .design-appearance,
 html[data-customer] .design-header .o-navbar__item {
-  --depth: 0 1px 0 rgb(255 255 255 / 0.7) inset, 0 2px 4px -1px var(--btn2-shadow);
   border: 1px solid var(--design-rule);
-  background: linear-gradient(180deg, var(--btn2-top), var(--btn2-bottom));
+  background: var(--design-sheet);
   color: var(--design-ink);
-  box-shadow: var(--depth);
-}
-html[data-customer][data-theme='dark'] :is(.o-btn--secondary, .o-btn--outline, .o-btn--light-primary, .design-search, .design-appearance, .design-header .o-navbar__item) {
-  --depth: 0 1px 0 rgb(255 255 255 / 0.08) inset, 0 2px 4px -1px var(--btn2-shadow);
 }
 html[data-customer] .o-btn--outline {
   border-color: var(--design-accent);
   color: var(--design-selected-ink);
 }
-html[data-customer] .o-btn:is(.o-btn--primary, .o-btn--secondary, .o-btn--danger, .o-btn--outline, .o-btn--light-primary),
-html[data-customer] .design-search,
-html[data-customer] .design-header .o-navbar__item {
-  transition:
-    transform var(--btn-ease),
-    box-shadow var(--btn-ease),
-    background-color var(--btn-ease);
+html[data-customer] :is(.o-btn, .design-search, .design-header .o-navbar__item, .design-ranges button) {
+  transition: box-shadow var(--btn-ease), background-color var(--btn-ease);
 }
-/* hover: a little brighter, a little more lift. A mouse only: a phone keeps :hover on the tapped button, which
-   would stay lifted after the tap (the pressed state below is for every pointer). */
 @media (hover: hover) and (pointer: fine) {
   html[data-customer] :is(.o-btn--primary, .o-btn--danger):hover:not(:disabled, [aria-disabled='true']) {
-    background: linear-gradient(180deg, var(--btn-top-hover), var(--btn-bottom-hover));
-    border-color: transparent;
-    --depth: var(--btn-lift), 0 9px 18px -5px var(--btn-glow), 0 1px 2px rgb(20 10 80 / 0.25);
-    box-shadow: var(--depth);
-    transform: translateY(-1px);
+    background: var(--mo-indigo-hover);
+  }
+  html[data-customer] .o-btn--danger:hover:not(:disabled, [aria-disabled='true']) {
+    background: var(--btn-danger-hover);
   }
   html[data-customer] :is(.o-btn--secondary, .o-btn--outline, .o-btn--light-primary, .design-search, .design-header .o-navbar__item):hover:not(:disabled, [aria-disabled='true']) {
-    background: linear-gradient(180deg, var(--btn2-top), var(--design-selected));
+    background: var(--design-inset);
     border-color: var(--design-edge);
-    --depth: 0 1px 0 rgb(255 255 255 / 0.7) inset, 0 4px 8px -2px var(--btn2-shadow);
-    box-shadow: var(--depth);
-    transform: translateY(-1px);
   }
-}
-/* pressed: the shadow shrinks, the button sits 1px lower */
-html[data-customer] :is(.o-btn, .design-search, .design-header .o-navbar__item, .design-appearance button, .design-ranges button):active:not(:disabled, [aria-disabled='true']) {
-  transform: translateY(1px);
-  --depth: 0 1px 2px rgb(20 10 80 / 0.3), 0 2px 3px rgb(0 0 0 / 0.18) inset;
-  box-shadow: var(--depth);
-}
-/* disabled: flat, no shadow */
-html[data-customer] .o-btn:disabled,
-html[data-customer] .o-btn[aria-disabled='true']:not(.o-btn--link) {
-  box-shadow: none;
-  transform: none;
-}
-html[data-customer] :is(.o-btn--primary, .o-btn--danger):disabled {
-  background: var(--btn-bottom);
-}
-html[data-customer] :is(.o-btn--secondary, .o-btn--outline):disabled {
-  background: var(--btn2-bottom);
 }
 /* text links stay flat */
 html[data-customer] .o-btn--link {
   background: none;
-  box-shadow: none;
   border-color: transparent;
 }
-/* keep the visible keyboard ring on top of the depth */
-html[data-customer] :is(.o-btn, .design-search, .design-header .o-navbar__item, .design-appearance button, .design-ranges button):focus-visible {
-  box-shadow: var(--o-focus), var(--depth, none);
+/* keep the visible keyboard ring */
+html[data-customer] :is(.o-btn, .design-search, .design-header .o-navbar__item, .design-ranges button):focus-visible {
+  box-shadow: var(--o-focus);
 }
 
-/* Round header buttons and segmented controls: the active one is raised indigo, the others stay soft. */
-html[data-customer] :is(.design-appearance button[aria-pressed='true'], .design-ranges button[aria-pressed='true']) {
-  background: linear-gradient(180deg, var(--btn-top), var(--btn-bottom));
-  color: #fff;
-  --depth: var(--btn-lift), 0 4px 9px -3px var(--btn-glow);
-  box-shadow: var(--depth);
-}
-html[data-customer] .design-appearance button[aria-pressed='true'] img {
-  filter: brightness(0) invert(1);
-}
+/* Segmented controls: the active one is indigo, the others stay soft. */
 html[data-customer] .design-ranges {
-  background: linear-gradient(180deg, var(--design-inset), var(--design-rule));
-  box-shadow: 0 1px 2px rgb(0 0 0 / 0.12) inset;
+  background: var(--design-inset);
 }
-html[data-customer] .design-ranges button:not([aria-pressed='true']) {
+html[data-customer] .design-ranges button {
   color: var(--design-ink);
 }
-html[data-customer] :is(.design-appearance button, .design-ranges button) {
-  transition:
-    transform var(--btn-ease),
-    box-shadow var(--btn-ease),
-    background-color var(--btn-ease);
+html[data-customer] .design-ranges button[aria-pressed='true'] {
+  background: var(--mo-indigo);
+  color: #fff;
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html[data-customer] :is(.o-btn, .design-search, .design-header .o-navbar__item, .design-appearance button, .design-ranges button) {
-    transition: background-color var(--btn-ease), box-shadow var(--btn-ease);
-  }
-  html[data-customer] :is(.o-btn, .design-search, .design-header .o-navbar__item, .design-appearance button, .design-ranges button):is(:hover, :active) {
-    transform: none;
+  html[data-customer] :is(.o-btn, .design-search, .design-header .o-navbar__item, .design-ranges button) {
+    transition: none;
   }
 }
 
@@ -1738,7 +1644,6 @@ html[data-customer] :is(.design-appearance button, .design-ranges button) {
   display: grid;
   gap: 2px;
   padding: 9px 12px;
-  border-inline-start: 3px solid var(--design-bar);
   border-radius: 7px;
   background: var(--design-inset);
   color: var(--design-ink);

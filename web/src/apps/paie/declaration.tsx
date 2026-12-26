@@ -28,6 +28,7 @@ import { ApiFailure, failureFromAnswer } from '../../api/errors';
 import { useApiClient, useOp } from '../../api/query';
 import { apiBase } from '../../api/transport';
 import { Money } from '../../i18n/Money';
+import { formatDateValue } from '../../views/list/widgets';
 import { DateInput } from '../../views/form/DateInput';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../shell/context';
@@ -38,7 +39,7 @@ import { InfoHint } from '../../views/info/InfoHint';
 import { dtsFileNameOf, dtsRefusalOf, filterCommunes, identityGaps, issueKey, remittanceBody, type DtsRefusal, type RemittanceDraft, type RemittanceProblem } from './dts-logic';
 import { useEventFor, useWrite } from './fill';
 import { casablancaToday, yearOf } from './occasional-logic';
-import { AmountRow, Chip, useMonthName } from './ui';
+import { AmountRow, Chip, useMonthName, useMonthTitle } from './ui';
 import { normalizeDigits } from '../../views/form/parse';
 import './paie.css';
 import './occasionnels.css';
@@ -225,7 +226,7 @@ function YearState({ year }: { year: number }) {
         )) : (
           <>
             <p className="o-pa-note" data-tone="danger" role="status">
-              {t('dts.missingTitle', { n: y.missing.length })}
+              {t('dts.missingTitle', { count: y.missing.length })}
             </p>
             <IssueList year={year} kind="missing" issues={y.missing} />
           </>
@@ -238,7 +239,7 @@ function YearState({ year }: { year: number }) {
         )}
         <FileButtons year={year} ready={ready} />
       </Card>
-      <Card id="dts-totals" title={t('dts.totals')} help={t('dts.totalsHelp', { payslips: y.check.payslips })}>
+      <Card id="dts-totals" title={t('dts.totals')} help={t('dts.totalsHelp', { count: y.check.payslips })}>
         <dl className="o-pa-occ-facts">
           <dt>{t('dts.headcount.permanent')}</dt>
           <dd>{y.headcount.permanent}</dd>
@@ -539,7 +540,7 @@ function RemittanceDialog({ year, onClose }: { year: number; onClose: () => void
   const client = useApiClient();
   const eventFor = useEventFor();
   const write = useDtsWrite();
-  const monthName = useMonthName();
+  const monthTitle = useMonthTitle();
   const [d, setD] = useState<RemittanceDraft>({ month: '', paidOn: casablancaToday(), principal: '', penalty: '', majoration: '', means: 'SIR',
     reference: '', receipt: '' });
   const [problem, setProblem] = useState<RemittanceProblem | null>(null);
@@ -567,7 +568,7 @@ function RemittanceDialog({ year, onClose }: { year: number; onClose: () => void
             <option value="">{t('dts.payments.monthChoose')}</option>
             {Array.from({ length: 12 }, (_, i) => i + 1).map((m) => (
               <option key={m} value={String(m)}>
-                {monthName(year, m)}
+                {monthTitle(year, m)}
               </option>
             ))}
           </select>
@@ -611,16 +612,15 @@ function RemittanceDialog({ year, onClose }: { year: number; onClose: () => void
 }
 
 function PaymentsCard({ year }: { year: number }) {
-  const { t, i18n } = useTranslation('paie');
+  const { t } = useTranslation('paie');
   const granted = usePermissions();
   const client = useApiClient();
   const eventFor = useEventFor();
   const write = useDtsWrite();
-  const monthName = useMonthName();
+  const monthTitle = useMonthTitle();
   const q = useOp(payrollIrRemittances, { year });
   const [adding, setAdding] = useState(false);
   const canEdit = granted.has('payroll.declare');
-  const day = (iso: string) => new Intl.DateTimeFormat(i18n.language === 'ar' ? 'ar-MA' : 'fr-MA', { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(`${iso}T00:00:00Z`));
   let body: ReactNode;
   if (q.isPending) body = <Loading rows={3} />;
   else if (q.isError) body = <ErrorState error={q.error} message={t(`dts.errors.${dtsRefusalOf(q.error)}`)} onRetry={() => void q.refetch()} />;
@@ -637,7 +637,7 @@ function PaymentsCard({ year }: { year: number }) {
             return (
               <li key={m.month} className="o-pa-dts-month">
                 <span className="o-pa-run__head">
-                  <span className="o-pa-run__month">{monthName(year, m.month)}</span>
+                  <span className="o-pa-run__month">{monthTitle(year, m.month)}</span>
                   <Chip tone={tone}>{t(`dts.payments.state.${tone}`)}</Chip>
                 </span>
                 <AmountRow label={t('dts.payments.withheld')} centimes={m.withheldCentimes} />
@@ -645,7 +645,7 @@ function PaymentsCard({ year }: { year: number }) {
                 {rows.map((r) => (
                   <div key={r.id} className="o-pa-dts-payment" data-status={r.status}>
                     <span className="o-pa-dts-inline">
-                      <span>{t('dts.payments.line', { date: day(r.paidOn), means: t(`dts.payments.meansOf.${r.means}`) })}</span>
+                      <span>{t('dts.payments.line', { date: formatDateValue(r.paidOn), means: t(`dts.payments.meansOf.${r.means}`) })}</span>
                       {r.reference && <span dir="ltr">{r.reference}</span>}
                     </span>
                     <Money centimes={r.totalCentimes} wrapCurrency />

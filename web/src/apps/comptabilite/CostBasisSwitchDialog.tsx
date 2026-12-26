@@ -25,6 +25,7 @@ import { useExport } from '../../views/export/download';
 import { formatDateValue } from '../../views/list/widgets';
 import { ErrorState, Loading, useToast } from '../../views/states/states';
 import './cost-basis-switch.css';
+import { unitLabel } from '../../i18n/seed-label';
 
 type Company = OpOutput<typeof meCompany>;
 type Report = z.output<typeof CostBasisSwitchReport>;
@@ -318,7 +319,7 @@ function ReportBody({
                       {t(BASIS_KIND_KEY[it.basisStatus])}
                     </span>
                   </td>
-                  <td className="o-cbs-num" dir="ltr">{qtyUnit(it.qtyOnHand, it.unitCode)}</td>
+                  <td className="o-cbs-num" dir="ltr">{qtyUnit(it.qtyOnHand, unitLabel(it.unitCode, it.qtyOnHand))}</td>
                   <td className="o-cbs-num">
                     <Money centimes={it.valueBeforeCentimes} />
                   </td>
@@ -351,7 +352,7 @@ function ReportBody({
                 {uncoveredItems.map((it) => (
                   <tr key={it.itemId}>
                     <td>{itemDisplay(it.itemCode, it.itemName)}</td>
-                    <td className="o-cbs-num" dir="ltr">{qtyUnit(it.uncoveredQty, it.unitCode)}</td>
+                    <td className="o-cbs-num" dir="ltr">{qtyUnit(it.uncoveredQty, unitLabel(it.unitCode, it.uncoveredQty))}</td>
                     <td className="o-cbs-num">
                       <Money centimes={it.uncoveredValueCentimes} />
                     </td>

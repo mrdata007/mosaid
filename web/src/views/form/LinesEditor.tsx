@@ -4,12 +4,14 @@ import { parseMoney, parseQty } from './parse';
 import { useId, useState, type ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Money } from '../../i18n/Money';
+import { formatNumber } from '../../i18n/format';
 import { useLabel } from '../../shell/context';
 import { Dropdown } from '../Dropdown';
 import { CloseIcon, SlidersIcon } from '../icons';
 import { showStubs } from '../replica';
 import { LinesScan } from '../scan/LinesScan';
 import { Many2One } from './Many2One';
+import './lines-stack.css';
 import type { FormContext, LineColumn, LinesDef, Option } from './types';
 
 const noOptions = (): Option[] => [];
@@ -20,7 +22,20 @@ const noReadOnly = () => false;
 const noAutoShow = (): readonly string[] => [];
 const noHidden = (): readonly string[] => [];
 
-export function Cell<L>({ col, line, editable, onChange, rowLabel, ctx }: { col: LinesDef<unknown, L>['columns'][number]; line: L; editable: boolean; onChange: (l: L) => void; rowLabel: string; ctx?: FormContext }) {
+/** A line's figure as read: money as everywhere ("1 657,50 DH"), a quantity grouped and without a needless ",00". Only
+ * what reads as a plain number is redrawn; a sentence ("30 (+2)") or the replica's cells stay as given. */
+function readFigure(widget: 'number' | 'money', value: string, display: ReactNode) {
+  const shown = display ?? value;
+  if (!showStubs() && typeof shown === 'string' && /^-?[\d\s.,]+$/.test(shown)) {
+    const money = widget === 'money' ? parseMoney(value) : null;
+    if (money !== null) return <Money centimes={money} />;
+    const qty = widget === 'number' ? parseQty(shown) : null;
+    if (qty !== null) return <bdi dir="ltr">{formatNumber(qty, { maximumFractionDigits: 3 })}</bdi>;
+  }
+  return <bdi dir="ltr">{shown}</bdi>;
+}
+
+export function Cell<L>({ col, line, editable, onChange, rowLabel, ctx, sameAs, missing }: { col: LinesDef<unknown, L>['columns'][number]; line: L; editable: boolean; onChange: (l: L) => void; rowLabel: string; ctx?: FormContext; sameAs?: LineColumn<L> | undefined; missing?: boolean }) {
   const { t } = useTranslation('views');
   const label = useLabel();
   const cellId = useId();
@@ -29,6 +44,7 @@ export function Cell<L>({ col, line, editable, onChange, rowLabel, ctx }: { col:
   const own = (col.useLineOptions ?? noLineOptions)(line);
   const options = own ?? shared;
   const display = col.useDisplay?.(line);
+  const named = sameAs?.useDisplay?.(line);
   const enterText = (col.useEnterText ?? noEnter)();
   const [said, setSaid] = useState<string | null>(null);
   const v = col.get(line, ctx);
@@ -56,7 +72,7 @@ export function Cell<L>({ col, line, editable, onChange, rowLabel, ctx }: { col:
       };
       return (
         <>
-          <Many2One id={`${col.id}-${rowLabel}`} label={name} value={opt} onChange={pick} source={col.source} {...(onEnterText ? { onEnterText } : {})} />
+          <Many2One id={`${col.id}-${rowLabel}`} label={name} value={opt} onChange={pick} source={col.source} invalid={missing && !opt} {...(onEnterText ? { onEnterText } : {})} />
           {said && (
             <span className="o-lines__said" role="alert">
               {said}
@@ -82,7 +98,9 @@ export function Cell<L>({ col, line, editable, onChange, rowLabel, ctx }: { col:
     }
     default: {
       const s = typeof v === 'string' ? v : '';
-      if (ro) return col.widget === 'number' || col.widget === 'money' ? <bdi dir="ltr">{display ?? s}</bdi> : <span>{display ?? s}</span>;
+      // a read line whose description only repeats the product's name says it once
+      if (ro && sameAs && s.trim() === String((typeof named === 'string' && named) || (sameAs.get(line) as Option | null)?.label || '').trim()) return null;
+      if (ro) return col.widget === 'number' || col.widget === 'money' ? readFigure(col.widget, s, display) : <span>{display ?? s}</span>;
       const entered = s.trim() !== '';
       const invalidQty = col.positive && entered && (parseQty(s) ?? 0) <= 0;
       const invalidPrice = col.nonnegativePrice && entered && (parseMoney(s) ?? -1) < 0;
@@ -148,6 +166,7 @@ export function LinesEditor<D, L>({ def, draft, editable, onChange, error, ctx }
   const columns = def.columns.filter((c) => (!c.optional || shown.has(c.id)) && !gone.includes(c.id));
   const toggle = (id: string) => setChosen((m) => new Map([...m, [id, !shown.has(id)]]));
   const Extra = def.extra;
+  const product = showStubs() ? undefined : def.columns.find((c) => c.id === 'product');
   // given rows (no add link, no trash): always, or for this record only (e.g. an invoice made from delivery notes)
   const fixed = typeof def.fixed === 'function' ? def.fixed(draft) : (def.fixed ?? false);
 
@@ -169,7 +188,7 @@ export function LinesEditor<D, L>({ def, draft, editable, onChange, error, ctx }
             <tr role="row">
               <th role="columnheader" />
               {columns.map((c) => (
-                <th key={c.id} role="columnheader" data-num={c.widget === 'amount' || c.widget === 'money' || c.widget === 'number' || undefined}>
+                <th key={c.id} role="columnheader" data-col={c.id} data-num={c.widget === 'amount' || c.widget === 'money' || c.widget === 'number' || undefined}>
                   <ColumnHeader col={c} draft={draft} />
                 </th>
               ))}
@@ -197,7 +216,7 @@ export function LinesEditor<D, L>({ def, draft, editable, onChange, error, ctx }
                 <td className="o-lines__handle" role="cell" />
                 {columns.map((c) => (
                   <Td key={c.id} col={c} line={l}>
-                    <Cell col={c as never} line={l} editable={editable && !(def.lineReadOnly?.(l) ?? false)} onChange={(x) => replace(i, x as L)} rowLabel={String(i + 1)} ctx={ctx} />
+                    <Cell col={c as never} line={l} editable={editable && !(def.lineReadOnly?.(l) ?? false)} onChange={(x) => replace(i, x as L)} rowLabel={String(i + 1)} ctx={ctx} sameAs={c.id === 'description' ? (product as never) : undefined} missing={error === 'chooseProduct' && c.id === 'product'} />
                   </Td>
                 ))}
                 <td className="o-lines__trash" role="cell">

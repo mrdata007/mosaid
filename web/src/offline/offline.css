@@ -58,10 +58,6 @@
   margin: 0;
 }
 
-.mo-offline h1 {
-  font-size: 1.5rem;
-}
-
 .mo-offline h2 {
   font-size: 1.15rem;
 }
@@ -138,4 +134,9 @@
 .mo-offline-item__more,
 .mo-offline-muted {
   color: var(--o-color-muted);
+}
+
+/* Audit M7: on a computer the page title starts on the one line of every screen */
+@media (width >= 48em) {
+  html[data-customer] .mo-offline.mo-offline { margin-inline: 0 auto; padding-inline-start: var(--mo-s-7); }
 }

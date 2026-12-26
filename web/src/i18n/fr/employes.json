@@ -122,7 +122,7 @@
     "helpInfo": "La photo du visage est facultative : c'est le visage que l'équipe touche sur le téléphone du chantier. La CIN, le n° CNSS et le taux s'ajoutent ensuite sur la fiche.",
     "save": "Enregistrer",
     "cancel": "Annuler",
-    "required": "Obligatoire.",
+    "required": "Ce champ est obligatoire.",
     "faceRequired": "Choisissez la photo du visage.",
     "faceHint": "Sans photo, cette personne n'apparaît pas sur l'écran de connexion et ne peut pas se connecter par son visage. Photo à ajouter plus tard avec « Ajouter la photo ».",
     "removeFace": "Retirer la photo",
@@ -237,9 +237,9 @@
     "marital": {
       "none": "Non renseignée",
       "celibataire": "Célibataire",
-      "marie": "Marié(e)",
-      "divorce": "Divorcé(e)",
-      "veuf": "Veuf(ve)"
+      "marie": "Marié ou mariée",
+      "divorce": "Divorcé ou divorcée",
+      "veuf": "Veuf ou veuve"
     },
     "method": {
       "virement": "Virement",
@@ -247,7 +247,7 @@
       "cheque": "Chèque"
     },
     "errors": {
-      "required": "Obligatoire.",
+      "required": "Ce champ est obligatoire.",
       "amountInvalid": "Montant non valide : utilisez la virgule pour les centimes (par exemple 3 500,00).",
       "dependentsInvalid": "Saisissez un nombre entre 0 et 20.",
       "ribInvalid": "RIB non valide : il faut 24 chiffres avec la bonne clé.",

@@ -12,7 +12,7 @@ test('Rapport de TVA: figures = SQL, PDF and Excel download and open', async () 
   await owner.waitForTimeout(1500);
   console.log('TVA BTN', JSON.stringify(await buttonsOf(owner, 'main')));
   await shot(owner, '_explore', 'tva');
-  const txt = (await owner.locator('main').innerText()).replace(/[  ]/g, ' ');
+  const txt = (await owner.locator('main').innerText()).replace(/[ ]/g, ' ');
   console.log('TVA TXT', txt.replace(/\s+/g, ' ').slice(0, 900));
   for (const label of ['PDF', 'Excel']) {
     const dl = owner.waitForEvent('download', { timeout: 30_000 });

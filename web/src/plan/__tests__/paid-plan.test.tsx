@@ -140,15 +140,15 @@ describe('read-only and blocked after the grace', () => {
     // grace ended 2027-04-10; read-only until 2027-05-10; blocked from 2027-05-11. days = paid_until - today.
     // today = 2027-05-09 -> daysToPaidUntil = -39 -> blocked in 2 days
     renderAt('/', paying({ access: 'read_only', days: -39 }));
-    expect(await screen.findByText(/Abonnement échu\. Vous pouvez consulter et imprimer vos documents/)).toBeInTheDocument();
+    expect(await screen.findByText(/Abonnement échu : lecture seule\./)).toBeInTheDocument();
     expect(strip()).toHaveAttribute('data-tone', 'read-only');
     expect(screen.queryByText(/Essai terminé/)).toBeNull();
-    expect(await screen.findByText('Dans 2 jours, l’accès à vos documents sera bloqué.')).toBeVisible();
+    expect(await screen.findByText('Accès bloqué dans 2 jours.')).toBeVisible();
   });
 
   it('the last read-only day warns "tomorrow"; no warning earlier than 7 days before', async () => {
     renderAt('/', paying({ access: 'read_only', days: -40 }));
-    expect(await screen.findByText('Demain, l’accès à vos documents sera bloqué.')).toBeVisible();
+    expect(await screen.findByText('Accès bloqué dès demain.')).toBeVisible();
   });
 
   it('others: the generic read-only sentence', async () => {

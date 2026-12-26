@@ -13,7 +13,7 @@ const sql = (toInvoiceOnly = false) => {
   const rows = ORDERS.filter((r) => r.status !== 'cancelled' && r.orderDate >= '2025-11-18' && r.orderDate <= '2026-11-18' && (!toInvoiceOnly || r.invoiceStatus === 'to_invoice'));
   return { ht: rows.reduce((n, r) => n + r.htCentimes, 0), ttc: rows.reduce((n, r) => n + r.ttcCentimes, 0) };
 };
-/** "377 786,93 DH" with plain spaces (the screen's narrow no-break spaces compared as spaces). */
+/** "377 786,93 DH" with plain spaces (the screen's no-break spaces compared as spaces). */
 const fr = (centimes: number) =>
   new Intl.NumberFormat('fr-MA', { minimumFractionDigits: 2, maximumFractionDigits: 2 })
     .formatToParts(centimes / 100)
@@ -39,7 +39,7 @@ test('Analyse › Ventes: graph with the reference facets; pivot total = the SQL
   await page.getByRole('menuitem', { name: 'Ventes', exact: true }).click();
   await expect(page).toHaveURL(/\/a\/ventes\/analyse-ventes$/);
   await expect(page.locator('.o-breadcrumbs')).toHaveText('Analyse des ventes');
-  await expect(page.locator('.o-facet')).toHaveText(['Bons de commande', 'Date de la commande : 365 derniers jours']);
+  await expect(page.locator('.o-facet')).toHaveText(['Commandes clients', 'Date de la commande : 365 derniers jours']);
   await expect(page.locator('.o-graph-summary')).toContainText('octobre 2026');
   expect(aggregates(seen)[0]).toMatchObject({ rows: 'month', filters: ['open', 'closed'], dateFrom: '2025-11-18', dateTo: '2026-11-18' });
   // the pivot: grand total and the one month = the SQL sum (Total hors taxes)

@@ -134,7 +134,7 @@ export function ScoreBadge({ reco }: { reco: Pick<RecoDetail, 'score' | 'tier' |
 }
 
 function tenderList(ts: readonly AlertTender[]): string {
-  return ts.map((t) => mt('reco.watch.tender', { ref: t.reference, chip: daysText(t.daysLeft) })).join(', ');
+  return ts.map((t) => (t.daysLeft === null ? t.reference : mt('reco.watch.tender', { ref: t.reference, chip: daysText(t.daysLeft) }))).join(', ');
 }
 
 const amountTtc = (c: number | null) => (c === null ? mt('reco.missing') : mt('reco.amountTtc', { amount: formatMoney(c) }));

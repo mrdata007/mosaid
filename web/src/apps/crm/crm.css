@@ -158,16 +158,17 @@
   inset-inline-end: -26px;
   inline-size: 96px;
   padding-block: 2px;
-  background: var(--o-color-badge-success);
-  color: var(--o-color-badge-text);
-  font-size: 11px;
+  background: var(--o-color-tone-ok-bg);
+  color: var(--o-color-tone-ok-ink);
+  font-size: var(--mo-text-xs);
   font-weight: 600;
   text-align: center;
   transform: rotate(45deg);
 }
 
 .o-crm-card__ribbon[data-tone="danger"] {
-  background: var(--o-color-badge-danger);
+  background: var(--o-color-tone-danger-bg);
+  color: var(--o-color-tone-danger-ink);
 }
 
 [dir="rtl"] .o-crm-card__ribbon {
@@ -225,8 +226,8 @@
 .o-crm-chip {
   padding: 0 6px;
   border-radius: 8px;
-  background: var(--o-color-badge-success);
-  color: var(--o-color-badge-text);
+  background: var(--o-color-tone-ok-bg);
+  color: var(--o-color-tone-ok-ink);
   font-size: 12px;
 }
 
@@ -310,15 +311,15 @@
   color: var(--o-color-muted);
 }
 
-[data-form="crm.opportunity.form"] .o-cp {
-  grid-template-columns: minmax(0, 1fr) auto auto;
-}
 [data-form="crm.opportunity.form"] .o-form-crumbs__row {
   block-size: auto;
-  flex-wrap: wrap;
   max-inline-size: 100%;
 }
-[data-form="crm.opportunity.form"] .o-form-crumbs__current { white-space: normal; overflow-wrap: anywhere; }
+@media (width < 64em) {
+  [data-form="crm.opportunity.form"] .o-cp { grid-template-columns: minmax(0, 1fr) auto auto; }
+  [data-form="crm.opportunity.form"] .o-form-crumbs__row { flex-wrap: wrap; }
+  [data-form="crm.opportunity.form"] .o-form-crumbs__current { white-space: normal; overflow-wrap: anywhere; }
+}
 [data-form="crm.opportunity.form"] .o-form-dirty:not([data-visible]) { display: none; }
 [data-form="crm.opportunity.form"] .o-form-dirty { flex-wrap: wrap; gap: 4px; }
 [data-form="crm.opportunity.form"] .o-form-dirty__btn {
@@ -327,7 +328,7 @@
   justify-content: center;
   gap: 4px;
   inline-size: auto;
-  min-block-size: 44px;
+  min-block-size: var(--design-hit, 44px);
   padding-inline: 6px;
 }
 [data-form="crm.opportunity.form"] .o-form-dirty__btn:first-child {
@@ -414,28 +415,30 @@ html[data-customer] .o-action-manager:has([data-bureau="pipeline"], [data-list^=
   [data-bureau="pipeline"] {
     --o-kanban-pad-inline: var(--mo-s-4);
 
-    /* A single next step for the whole pipeline. Keep the stage tools
-       within reach even when there are no cards to drag. */
+    /* A single next step for the whole pipeline. Keep the stage tools within reach even when there are no cards
+       to drag. On a computer it is the empty box of every screen; a phone says it as a compact line. */
     .o-crm-board-content[data-empty] {
-      > .o-state--empty {
-        flex: none;
-        inline-size: auto;
-        max-inline-size: none;
-        margin: var(--mo-s-5) var(--o-kanban-pad-inline) 0;
-        padding: var(--mo-s-6);
-        grid-template-columns: minmax(0, 1fr) auto;
-        gap: var(--mo-s-2) var(--mo-s-5);
-        align-items: center;
-        justify-items: start;
-        text-align: start;
-        background: var(--bureau-card);
-        border: 0;
-        border-radius: var(--bureau-radius);
-        box-shadow: var(--bureau-shadow);
+      @media (width < 48em) {
+        > .o-state--empty {
+          flex: none;
+          inline-size: auto;
+          max-inline-size: none;
+          margin: var(--mo-s-5) var(--o-kanban-pad-inline) 0;
+          padding: var(--mo-s-6);
+          grid-template-columns: minmax(0, 1fr) auto;
+          gap: var(--mo-s-2) var(--mo-s-5);
+          align-items: center;
+          justify-items: start;
+          text-align: start;
+          background: var(--bureau-card);
+          border: 0;
+          border-radius: var(--bureau-radius);
+          box-shadow: var(--bureau-shadow);
+        }
+        .o-state__title, .o-state__help { grid-column: 1; overflow-wrap: anywhere; }
+        .o-state__help { color: var(--mo-muted); }
+        .o-state__actions { grid-area: 1 / 2 / 3 / 3; margin: 0; }
       }
-      .o-state__title, .o-state__help { grid-column: 1; overflow-wrap: anywhere; }
-      .o-state__help { color: var(--mo-muted); }
-      .o-state__actions { grid-area: 1 / 2 / 3 / 3; margin: 0; }
       .o-dragboard__column, .o-dragboard__cards { min-block-size: 0; }
       .o-dragboard__cards:empty { display: none; }
 
@@ -622,4 +625,14 @@ html[data-customer] .o-action-manager:has([data-bureau="pipeline"], [data-list^=
     .o-statusbar__steps { flex-wrap: wrap; }
     .o-crm-table__move { inline-size: calc(var(--crm-hit) + var(--mo-s-5)); }
   }
+}
+
+/* Audit M17: the name takes two lines, then an ellipsis */
+html[data-customer] .o-crm-card__title > bdi {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  min-inline-size: 0;
+  overflow: hidden;
+  overflow-wrap: break-word;
 }

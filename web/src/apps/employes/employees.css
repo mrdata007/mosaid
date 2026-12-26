@@ -18,7 +18,7 @@ html[data-customer] .o-employees {
 
   .o-kanban__card {
     min-inline-size: 0;
-    gap: var(--mo-s-4);
+    gap: var(--mo-s-3); /* a two-line name keeps its room beside the face at 1280 */
     padding: var(--mo-s-5);
     align-items: center;
     border-radius: var(--mo-s-5);
@@ -39,8 +39,10 @@ html[data-customer] .o-employees {
     overflow-wrap: anywhere;
   }
   .o-kanban__muted { color: var(--mo-muted); white-space: normal; overflow-wrap: anywhere; }
-  :is(.o-kanban__title, .o-kanban__muted) {
+  .o-kanban__muted {
     overflow: visible;
+  }
+  :is(.o-kanban__title, .o-kanban__muted) {
     unicode-bidi: plaintext;
     text-align: match-parent;
   }

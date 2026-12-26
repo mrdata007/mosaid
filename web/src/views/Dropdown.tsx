@@ -1,6 +1,7 @@
 // One dropdown for the navbar menus, the user menu, the search panel and the optional-columns menu.
 // Keyboard: Enter / Space / ArrowDown opens and focuses the first item; arrows move; Home / End;
-// Esc closes and gives focus back to the button; a click outside or Tab closes.
+// Esc closes and gives focus back to the button (also while the button has the focus: a panel with nothing to focus
+// leaves it there); a click outside or Tab closes.
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react';
 
 // A disabled button takes no focus: the arrows go past it.
@@ -89,6 +90,12 @@ export function Dropdown({
     if (e.key === 'ArrowDown' && !open) {
       e.preventDefault();
       setOpen(true);
+    } else if (open && e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      close();
+    } else if (open && e.key === 'Tab' && !menu.current?.querySelector('a[href], button, input, select, textarea, [tabindex]')) {
+      setOpen(false); // nothing inside to go to: the focus leaves, the panel goes
     }
   }
 
@@ -105,11 +112,11 @@ export function Dropdown({
       e.preventDefault();
       e.stopPropagation();
       close();
-    } else if (e.key === 'ArrowDown') move(i + 1);
+    } else if (e.key === 'Tab') setOpen(false);
+    else if (e.key === 'ArrowDown') move(i + 1);
     else if (e.key === 'ArrowUp') move(i - 1);
     else if (e.key === 'Home') move(0);
     else if (e.key === 'End') move(list.length - 1);
-    else if (e.key === 'Tab') setOpen(false);
   }
 
   return (

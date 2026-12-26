@@ -249,7 +249,7 @@ export const TAXES_LIST = defineLocalList<typeof vatRates, Rate>({
   phoneOrder: ['name', 'rate', 'active', 'available'],
   rowId: (r) => String(r.rateBp),
   columns: [
-    { id: 'name', labelKey: s('taxes.name'), widget: 'text', value: taxDisplayName, sort: 'name', grow: true },
+    { id: 'name', labelKey: s('taxes.name'), widget: 'text', value: taxDisplayName, sort: 'name', grow: true, strong: true },
     // Atelier Bois FIN-05.4: 7 % / 14 % (any rate outside 0 / 10 / 20 %) marked as gone since 2026
     { id: 'rate', labelKey: s('taxes.rate'), widget: 'text', value: (r) => (isRetiredRate(r.rateBp, null) ? i18n.t('parametres.taxes.retiredRate', { ns: 'compta', rate: pct(r.rateBp) }) : pct(r.rateBp)), sort: 'rate', width: 220 },
     { id: 'active', labelKey: 'compta:enabledSetting', widget: 'text', value: (r) => i18n.t(r.active ? 'parametres.taxes.yes' : 'parametres.taxes.no', { ns: 'compta' }), width: 160 },

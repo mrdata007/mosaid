@@ -2,7 +2,7 @@
 // Every state: loading skeleton, error + retry, empty, rows; selection bar; optional columns per browser.
 // The views catalogue first (i18n/index.ts): this engine's chunk loads it.
 import '../../i18n/ns/views';
-import type { OpInput } from '@erp/contract';
+import { meCompany, type OpInput } from '@erp/contract';
 import { useMemo, useState, useTransition, type ReactNode } from 'react';
 import { Trans, useTranslation } from 'react-i18next';
 import { Link, useLocation, useNavigate } from 'react-router';
@@ -177,13 +177,17 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
   const navigate = useNavigate();
   const location = useLocation();
   // a column the person may not see (e.g. Coût without costs.view) is not drawn, not even as an optional one
-  const allowed = useMemo(() => def.columns.filter((c) => (!c.stub || showStubs()) && !(c.liveOnly && showStubs()) && grants(granted, c.needs ?? [])), [def.columns, granted]);
+  const packOff = useOp(meCompany, {}, { enabled: Boolean(def.packColumns) }).data?.constructionPack === false;
+  const dropped = packOff ? def.packColumns : undefined;
+  const allowed = useMemo(() => def.columns.filter((c) => (!c.stub || showStubs()) && !(c.liveOnly && showStubs()) && grants(granted, c.needs ?? []) && !dropped?.includes(c.id)), [def.columns, granted, dropped]);
   const optional = allowed.filter((c) => c.optional);
   const inventoryPrices = def.key === 'ventes.variantes.list' && ['inventaire', 'fabrication'].includes(a.app.id);
   const columnPref = (inventoryPrices ? a.app.id + '.' : '') + def.key;
   const defaultShown = optional.filter((c) => c.optional === 'show' && !(inventoryPrices && c.widget === 'money')).map((c) => c.id);
   const [shownOptional, setShownOptional] = useState<Set<string>>(() => new Set(readPref(`${columnPref}.columns`, defaultShown, isStringArray)));
-  const bureau = bureauView(a.app.id, def.key);
+  // the ones the person chose themselves (not the list's defaults): they are fitted first (ListTable)
+  const [ticked, setTicked] = useState<ReadonlySet<string>>(() => new Set([...shownOptional].filter((id) => !defaultShown.includes(id))));
+  const bureau = bureauView();
   const wide = useMediaQuery('(width >= 75em)');
   const panel = bureau && wide && def.bureauList && def.banner;
   const directory = bureau ? a.action.kanban?.directory : undefined;
@@ -219,6 +223,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
     if (next.has(id)) next.delete(id);
     else next.add(id);
     setShownOptional(next);
+    setTicked(new Set(next.has(id) ? [...ticked, id] : [...ticked].filter((other) => other !== id)));
     writePref(`${columnPref}.columns`, [...next]);
   };
 
@@ -361,7 +366,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
   const selectionHint = def.selectionHint && hinted.length > 0 && (
     <div className="o-selection-hint">
       {hinted.map((s) => (
-        <button key={s.id} type="button" className="o-btn o-btn--primary" disabled aria-describedby={`${def.key}-hint`}>{label(s.labelKey)}</button>
+        <button key={s.id} type="button" className="o-btn o-btn--secondary" disabled aria-describedby={`${def.key}-hint`}>{label(s.labelKey)}</button>
       ))}
       <p id={`${def.key}-hint`}>{label(def.selectionHint)}</p>
     </div>
@@ -370,6 +375,13 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
   let body;
   if (pending) body = <Loading rows={5} />;
   else if (q.isError) body = <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
+  else if (source?.kind === 'empty' && def.emptyHelp && !showStubs())
+    body = (
+      <div className="o-list-empty">
+        <Empty title={label(def.emptyHelp.titleKey)} help={def.emptyHelp.bodyKeys.filter((k) => k !== def.emptyHelp!.exampleKey).map(label).join(' ')} />
+        {def.emptyHelp.exampleKey && <details><summary>{label('views:exampleDetail')}</summary><p>{label(def.emptyHelp.exampleKey)}</p></details>}
+      </div>
+    );
   else if (source?.kind === 'empty' && def.emptyHelp)
     body = (
       <div className="o-list__scroll o-list--help">
@@ -385,6 +397,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
             columns={listColumns}
             optional={optional}
             shownOptional={shownOptional}
+          ticked={ticked}
             onToggleOptional={toggleOptional}
             rows={[]}
             rowId={def.rowId}
@@ -410,18 +423,17 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
     const guidance = filtered ? undefined : (directory && canCreate ? a.action.kanban?.emptyHelp : undefined) ?? def.emptyHelp;
     const related = guidance?.link;
     const withButtons = def.emptyActions === true && !filtered;
-    const offerCreate = filtered ? hasCreate && !readOnly : withButtons && canCreate;
-    const newAction = offerCreate ? {
-      label: createText,
-      onClick: def.createDialog ? () => setCreating(true) : () => navigate(def.newPath ?? `/a/${a.app.id}/${a.actionId}/new`),
-    } : undefined;
+    const offerCreate = filtered ? hasCreate && !readOnly : canCreate;
+    const create = def.createDialog ? () => setCreating(true) : () => void navigate(def.newPath ?? `/a/${a.app.id}/${a.actionId}/new`);
+    const newAction = offerCreate ? { label: createText, onClick: create } : undefined;
     const startImport = withButtons && hasImport && !readOnly ? () => void loadImportRoute().then(() => navigate(importHref(location.search, 'new'))) : undefined;
     const noPhoto = def.key === 'employes.photo' && !a.state.search.length && activeFilterIds.size === 1 && activeFilterIds.has('photo_missing');
-    body = noPhoto ? <Empty title={t('noPhotoMissing')} action={{ label: t('showAllEmployees'), onClick: () => navigate('/a/employes/employes') }} /> : showStubs() ? <Empty /> : nothing === 'checking' ? <Loading rows={4} /> : def.empty ? <def.empty nothing={nothing === 'yes'} /> : (
+    body = noPhoto ? <Empty title={t('noPhotoMissing')} action={{ label: t('showAllEmployees'), onClick: () => navigate('/a/employes/employes') }} /> : showStubs() ? <Empty /> : nothing === 'checking' ? <Loading rows={4} /> : def.empty ? <def.empty nothing={nothing === 'yes'} create={canCreate ? create : undefined} /> : (
       <div className="o-list-empty">
         <Empty
-          title={guidance ? label(guidance.titleKey) : t('states.empty', { ns: 'common' })}
-          help={guidance ? guidance.bodyKeys.map(label).join(' ') : filtered ? t('list.emptyFiltered') : newAction && startImport ? t('list.emptyStartOrImport') : newAction ? t('list.emptyStart') : canCreate ? t('list.emptyCreate') : undefined}
+          // the list's own words, else one sentence made from its name (UI audit 2026-12-25)
+          title={guidance ? label(guidance.titleKey) : filtered ? t('list.noResult') : t('list.emptyNamed', { name: a.crumbs[0]?.label ?? '' })}
+          help={guidance ? guidance.bodyKeys.map(label).join(' ') : filtered ? t('list.emptyFiltered') : startImport ? t('list.emptyStartOrImport') : undefined}
           action={filtered
             ? { label: t('list.clearSearch'), onClick: () => setSearch({ filters: [], search: [], groupBy: [] }) }
             : newAction}
@@ -443,7 +455,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
         {def.key === 'compta.invoices.list' && !groupBy && page.totals && def.search.filters.some(f => activeFilterIds.has(f.id)) && (
           <p className="o-summary-controls">{def.search.filters.filter(f => activeFilterIds.has(f.id)).map(f => label(f.labelKey)).join(' · ')}</p>
         )}
-        {bureau && !groupBy && page.totals && <ListSummary collapseNet={def.key === 'ventes.devis.list'} count={def.totalsOnly === 'confirmed' ? <ConfirmedCount def={def} query={query} page={page} /> : page.total} totals={page.totals} allowed={allowed} only={def.totalsOnly} />}
+        {bureau && !groupBy && page.totals && <ListSummary count={def.totalsOnly === 'confirmed' ? <ConfirmedCount def={def} query={query} page={page} /> : page.total} totals={page.totals} allowed={allowed} only={def.totalsOnly} />}
         <ListTable
           phoneCards={def.phoneCards === true || !!def.phoneOrder}
           phoneSortMenu={{ ...query.sort, columns: allowed }}
@@ -454,6 +466,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
           columns={listColumns}
           optional={optional}
           shownOptional={shownOptional}
+          ticked={ticked}
           onToggleOptional={toggleOptional}
           rows={rows}
           rowId={def.rowId}
@@ -498,41 +511,44 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
       </div>
     );
 
-  const search = <SearchBar searchCaption={location.state?.searchCaption} def={def.search} prefsKey={def.key} state={a.state} onChange={setSearch} title={a.crumbs[0]?.label ?? ''} />;
+  // on a computer the gear and Nouveau end the title row (controlpanel.css); phones keep them beside the title
+  const trail = !showStubs() && !phone;
+  const createButton = readOnly && hasCreate ? (
+    <button type="button" className="o-btn o-btn--primary" disabled>
+      {newLabel}
+    </button>
+  ) : def.noCreate ? null : def.createDialog ? (
+    grants(granted, def.createNeeds ?? []) && (
+      <button type="button" className="o-btn o-btn--primary" onClick={() => setCreating(true)}>
+        {newLabel}
+      </button>
+    )
+  ) : !def.createStub ? (
+    grants(granted, def.createNeeds ?? []) && (
+      <Link className="o-btn o-btn--primary" to={def.newPath ?? `/a/${a.app.id}/${a.actionId}/new`}>
+        {newLabel}
+      </Link>
+    )
+  ) : (
+    showStubs() && (
+      <button type="button" className="o-btn o-btn--primary" aria-disabled="true">
+        {newLabel}
+      </button>
+    )
+  );
+  const search = <SearchBar searchCaption={location.state?.searchCaption} def={dropped ? { ...def.search, searchFields: def.search.searchFields.filter((f) => !dropped.includes(f.id)) } : def.search} prefsKey={def.key} state={a.state} onChange={setSearch} title={a.crumbs[0]?.label ?? ''} />;
   return (
     <div className="o-list-view" data-std="" data-bureau={bureau ? 'list' : undefined} data-list={def.key}
       inert={openingRecord} aria-hidden={openingRecord || undefined}
       data-panel={panel ? true : undefined} data-documents={bureau && def.bureauList ? true : undefined}>
       <ControlPanel
-        start={
+        start={trail ? <Breadcrumbs crumbs={a.crumbs} /> : (
           <>
-            {readOnly && hasCreate ? (
-              <button type="button" className="o-btn o-btn--primary" disabled>
-                {newLabel}
-              </button>
-            ) : def.noCreate ? null : def.createDialog ? (
-              grants(granted, def.createNeeds ?? []) && (
-                <button type="button" className="o-btn o-btn--primary" onClick={() => setCreating(true)}>
-                  {newLabel}
-                </button>
-              )
-            ) : !def.createStub ? (
-              grants(granted, def.createNeeds ?? []) && (
-              <Link className="o-btn o-btn--primary" to={def.newPath ?? `/a/${a.app.id}/${a.actionId}/new`}>
-                {newLabel}
-              </Link>
-              )
-            ) : (
-              showStubs() && (
-                <button type="button" className="o-btn o-btn--primary" aria-disabled="true">
-                  {newLabel}
-                </button>
-              )
-            )}
+            {createButton}
             <Breadcrumbs crumbs={a.crumbs} />
             {!menuWithPager && actionsMenu}
           </>
-        }
+        )}
         middle={selectionBar || (!panel && search)}
         end={
           <>
@@ -541,6 +557,7 @@ function ListScreen({ def }: { def: ListViewDef<any> }) {
             <ViewSwitcher views={a.action.views} order={a.action.refViews} active={a.view} onChange={(v) => a.setState({ ...a.state, view: v })} />
           </>
         }
+        actions={trail ? <>{actionsMenu}{createButton}</> : undefined}
       />
       {directory && <directory.filters />}
       {def.banner && (panel ? (

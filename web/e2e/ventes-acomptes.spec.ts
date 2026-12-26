@@ -14,6 +14,7 @@ import { demoOrder, FORM_ORDERS } from '../src/apps/ventes/commandes.fixtures';
 import { DEMO_PERMISSIONS } from '../src/apps/fixtures';
 import type { FixtureEntry } from '../src/api/transport';
 import { defaultOps, mockApi, signedIn } from './mock-api';
+import { fullForm } from './full-form';
 
 type Invoice = NonNullable<OpOutput<typeof invoicesGet>>;
 type Line = Invoice['lines'][number];
@@ -236,10 +237,10 @@ async function expectTotal(page: Page, label: string, amount: string) {
 const T = {
   fr: {
     invoiceBtn: 'Créer une facture', dialog: 'Créer les factures', percent: /Acompte \(pourcentage\)/, fixed: /Acompte \(montant fixe\)/,
-    percentField: 'Pourcentage', amountField: 'Montant TTC', room: 'Acompte maximum :', orderTtc: 'Montant TTC du bon de commande :', depositTtc: "Montant TTC de l'acompte :",
+    percentField: 'Pourcentage', amountField: 'Montant TTC', room: 'Acompte maximum :', orderTtc: 'Montant TTC de la commande :', depositTtc: "Montant TTC de l'acompte :",
     over: "Le montant TTC de l'acompte ne peut pas dépasser l'acompte maximum.", createDeposit: "Créer la facture d'acompte",
     deposit: "Facture d'acompte", depositsTitle: "Factures d'acompte", available: 'Acomptes à déduire :',
-    ht: 'Montant hors taxes :', vat: 'TVA :', ttc: 'Total TTC :', gross: 'Montant TTC :', net: 'Net à payer :', netRefund: 'Net à rembourser :',
+    ht: 'Total HT', vat: 'TVA', ttc: 'Total TTC', gross: 'Montant TTC', net: 'Net à payer', netRefund: 'Net à rembourser',
     base10: 'Base HT à 10 %', tax10: 'TVA à 10 %', base20: 'Base HT à 20 %', tax20: 'TVA à 20 %',
     deducted: 'Acomptes déduits', restored: 'Acomptes rétablis', deductionOf: 'Acompte FA-2026-0013 du 01/12/2026',
     avoir: 'Avoir', avoirTotal: "Montant de l'avoir : 3 600,00", ubl: 'Télécharger XML (UBL 2.1)',
@@ -248,10 +249,10 @@ const T = {
   },
   ar: {
     invoiceBtn: 'إنشاء فاتورة', dialog: 'إنشاء الفواتير', percent: /دفعة مسبقة \(نسبة مئوية\)/, fixed: /دفعة مسبقة \(مبلغ ثابت\)/,
-    percentField: 'النسبة المئوية', amountField: 'المبلغ شامل الضريبة (TTC)', room: 'الحد الأقصى للدفعة المسبقة:', orderTtc: null, depositTtc: 'المبلغ شامل الضريبة للدفعة المسبقة:',
-    over: 'لا يمكن أن يتجاوز المبلغ شامل الضريبة للدفعة المسبقة الحد الأقصى.', createDeposit: 'إنشاء فاتورة الدفعة المسبقة',
+    percentField: 'النسبة المئوية', amountField: 'المبلغ مع الضريبة', room: 'الحد الأقصى للدفعة المسبقة:', orderTtc: null, depositTtc: 'المبلغ مع الضريبة للدفعة المسبقة:',
+    over: 'لا يمكن أن يتجاوز المبلغ مع الضريبة للدفعة المسبقة الحد الأقصى.', createDeposit: 'إنشاء فاتورة الدفعة المسبقة',
     deposit: 'فاتورة دفعة مسبقة', depositsTitle: 'فواتير الدفعات المسبقة', available: 'الدفعات المسبقة المتبقية للخصم:',
-    ht: null, vat: null, ttc: null, gross: 'المبلغ شامل الضريبة (TTC):', net: 'الصافي للأداء:', netRefund: 'الصافي للاسترداد:',
+    ht: null, vat: null, ttc: null, gross: 'المبلغ مع الضريبة', net: 'الصافي للأداء', netRefund: 'الصافي للاسترداد',
     base10: null, tax10: null, base20: null, tax20: null,
     deducted: 'الدفعات المسبقة المخصومة', restored: 'الدفعات المسبقة المسترجعة', deductionOf: 'FA-2026-0013',
     avoir: 'إشعار دائن', avoirTotal: '3 600,00', ubl: 'تنزيل XML (UBL 2.1)',
@@ -298,7 +299,7 @@ async function totalsOverlap(page: Page, block: Locator): Promise<number> {
 
 /**
  * The audit's patterns inside one block: no element drawn beyond the block's box (screen-reader-only 1 px boxes apart),
- * nothing that scrolls sideways, and no word (a run of non-space characters, an amount with its narrow spaces, an
+ * nothing that scrolls sideways, and no word (a run of non-space characters, an amount with its no-break spaces, an
  * invoice number) split over two lines. Returns what is wrong, in words, so a failure says where.
  */
 async function geometryProblems(block: Locator, words = true): Promise<string[]> {
@@ -342,11 +343,12 @@ for (const lang of LANGS) {
   const t = T[lang];
 
   // (1) the bon de commande, its deposit action and the "Créer les factures" dialog in both deposit modes
-  test(`(1) order 12 000,00 TTC: Créer une facture -> deposit dialog, percent, amount, over the maximum (${lang})`, async ({ page }) => {
+  test(`(1) order 12 000,00 TTC: Créer une facture -> deposit dialog, percent, amount, over the maximum (${lang})`, async ({ page, isMobile }) => {
     await mockWith(page);
     await open(page, `/a/ventes/commandes/${ORDER_ID}`, lang);
     await expect(page.getByRole('heading', { level: 1, name: 'BC-2026-0087' })).toBeVisible();
-    await expectTotal(page, lang === 'fr' ? 'Total TTC :' : 'TTC', '12 000,00');
+    await fullForm(page, isMobile, lang);
+    await expectTotal(page, lang === 'fr' ? 'Total TTC' : 'مع الضريبة', '12 000,00');
     const action = page.getByRole('button', { name: t.invoiceBtn, exact: true });
     await expect(action).toBeVisible();
     await settle(page);
@@ -363,7 +365,7 @@ for (const lang of LANGS) {
     await expect(hint).toContainText(t.room);
     await expect(hint).toContainText('11 999,99');
     if (t.orderTtc) await expect(hint).toContainText(t.orderTtc);
-    if (lang === 'fr') await expect(dialog.locator('.o-invoice-deposit')).not.toContainText(BARE_COMMANDE);
+    if (lang === 'fr') await expect(dialog.locator('.o-invoice-deposit')).not.toContainText(/bon de commande/i);
     await expect(dialog.getByRole('status')).toContainText(t.depositTtc);
     await expect(dialog.getByRole('status')).toContainText('3 600,00');
     await expect(dialog.getByRole('alert')).toHaveCount(0);
@@ -408,10 +410,11 @@ for (const lang of LANGS) {
   });
 
   // (2) the posted deposit invoice and its row in the list (Type column)
-  test(`(2) posted facture d'acompte FA-2026-0013: tag, HT / TVA / TTC by rate (${lang})`, async ({ page }) => {
+  test(`(2) posted facture d'acompte FA-2026-0013: tag, HT / TVA / TTC by rate (${lang})`, async ({ page, isMobile }) => {
     await mockWith(page, { withDeposit: true, invoices: [depositInvoice(true)] });
     await open(page, `/a/ventes/factures/${DEP}`, lang);
     await expect(page.getByRole('heading', { level: 1, name: 'FA-2026-0013' })).toBeVisible();
+    await fullForm(page, isMobile, lang);
     await expect(page.getByText(t.deposit, { exact: true }).first()).toBeVisible();
     await expect(page.getByText('BC-2026-0087').first()).toBeVisible();
     if (lang === 'ar') {
@@ -422,7 +425,7 @@ for (const lang of LANGS) {
     await expect(page.locator('.o-lines').first()).toContainText('sur le bon de commande BC-2026-0087');
     await expect(page.locator('.o-lines').first()).not.toContainText(BARE_COMMANDE);
     if (lang === 'fr') await expect(page.locator('main, body').first()).not.toContainText(/sur commande/i);
-    expect(await vatChips(page)).toEqual(lang === 'ar' ? ['ض.ق.م 10 %', 'ض.ق.م 20 %'] : ['TVA 10 %', 'TVA 20 %']);
+    expect(await vatChips(page)).toEqual(['TVA 10 %', 'TVA 20 %']);
     if (lang === 'fr') {
       await expectTotal(page, t.ht!, '3 150,00');
       await expectTotal(page, t.base10!, '1 800,00');
@@ -474,6 +477,7 @@ for (const lang of LANGS) {
       await mockWith(page, { withDeposit: true, invoices: [finalInvoice(), depositInvoice(false)] });
       await open(page, `/a/ventes/factures/${FIN}`, lang);
       await expect(page.getByRole('heading', { level: 1, name: 'FA-2026-0014' })).toBeVisible();
+      await fullForm(page, isMobile, lang);
       const block = page.getByTestId('deposit-deductions');
       await block.scrollIntoViewIfNeeded();
       await expect(block.getByRole('heading', { name: t.deducted })).toBeVisible();
@@ -483,7 +487,7 @@ for (const lang of LANGS) {
       // the deposit's own lines are not shown again as invoice lines
       await expect(page.locator('.o-lines__row')).toHaveCount(2);
       // T5 (4): the 20 % line and the 10 % line both carry their TVA chip
-      expect(await vatChips(page)).toEqual(lang === 'ar' ? ['ض.ق.م 20 %', 'ض.ق.م 10 %'] : ['TVA 20 %', 'TVA 10 %']);
+      expect(await vatChips(page)).toEqual(['TVA 20 %', 'TVA 10 %']);
       if (lang === 'fr') await expect(block).not.toContainText(BARE_COMMANDE);
       if (lang === 'ar') await expect(block).not.toContainText(/[\u0660-\u0669]/);
       await expectNoSideways(page);

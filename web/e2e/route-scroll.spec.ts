@@ -162,6 +162,8 @@ for (let i = 0; i < paths.length; i += 10) {
 }
 
 test('Nouvel employé · wheel reaches the final field without moving Save', async ({ page }) => {
+  // short enough that the form scrolls with 36 px controls too
+  await page.setViewportSize({ width: page.viewportSize()!.width, height: 480 });
   await open(page, '/a/employes/nouveau');
   const view = page.locator('.o-employee-new');
   const content = view.locator('.o-content');

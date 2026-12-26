@@ -27,7 +27,9 @@ test('Devis list: 80 rows, sort by Total, next page, open a row', async ({ page,
   await expectPager(page, '81-95', 95);
   await page.locator('tr.o-list__row').first().click();
   await expect(page).toHaveURL(/\/a\/ventes\/devis\/0{8}-/);
-  await page.getByRole('link', { name: 'Devis et commandes' }).click();
+  // the mock has no quotes.get: the record says it does not exist, and its one way back keeps the list's page
+  await expect(page.getByRole('heading', { level: 1 })).toHaveText("Cet enregistrement n'existe pas ou n'est plus disponible.");
+  await page.getByRole('link', { name: 'Retour à la liste' }).click();
   await expectPager(page, '81-95', 95);
 });
 
@@ -50,7 +52,7 @@ test('phone sales records show the customer, amount and full status without scro
   await ready(page, '/a/ventes/devis');
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);
-  const row = page.locator('.o-list__row').filter({ hasText: 'Bon de commande' }).first();
+  const row = page.locator('.o-list__row').filter({ hasText: 'Commande client' }).first();
   for (const selector of ['[data-col="customer"]', '[data-col="total"]', '[data-col="status"] .o-badge']) {
     const bounds = await row.locator(selector).boundingBox();
     expect(bounds).not.toBeNull();

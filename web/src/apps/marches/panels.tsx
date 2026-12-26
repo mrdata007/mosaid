@@ -5,6 +5,7 @@
 // spreadsheet, preview then all or nothing), Résultat (MP1b: the filing time as the server's Casablanca text
 // submittedAtLocal, the portal receipt linked to the tender). Every write re-reads the record and its lists. A filed or
 // closed tender is read-only (rule 9).
+import { withArabic } from '../../i18n';
 import {
   driveDocumentsList,
   guaranteesGet,
@@ -46,8 +47,9 @@ import { PvUpload } from './pv-upload';
 import { RowActions } from './row-actions';
 import { useCalcTenderPricing } from '../calculateur/bridge-rights';
 import { DeadlineChip, mk, mt, Refusal, Row, useWrite } from './ui';
+import { tenderPaperLabel } from '../../i18n/seed-label';
 
-const TenderCalc = lazy(() => import('../calculateur/connections').then(m => ({ default: m.TenderCalc })));
+const TenderCalc = lazy(() => withArabic(import('../calculateur/connections')).then(m => ({ default: m.TenderCalc })));
 
 const ENVELOPES = ['administratif', 'technique', 'additif', 'offre_technique', 'offre_financiere'] as const;
 const editable = (rec: Tender) => rec.canManage && !isReadOnly(rec.stage);
@@ -322,7 +324,7 @@ export function PapersPanel({ rec }: { rec: Tender }) {
                     .filter((r) => r.envelope === env)
                     .map((r) => (
                       <tr key={r.id} data-state={r.state}>
-                        <td>{r.label}</td>
+                        <td>{tenderPaperLabel(r.label)}</td>
                         <td dir="ltr">{r.lotNo ?? ''}</td>
                         <td>{label(mk(`askedFrom.${r.askedFrom}`))}</td>
                         <td>
@@ -349,13 +351,13 @@ export function PapersPanel({ rec }: { rec: Tender }) {
                             <button type="button" className="o-btn o-btn--link" onClick={() => setAttach(r)}>
                               {label(mk(r.documentId ? 'papers.change' : 'papers.attach'))}
                             </button>
-                            <RowActions name={r.label} actions={[
+                            <RowActions name={tenderPaperLabel(r.label)} actions={[
                               ...(r.documentId ? [{
-                                label: label(mk('papers.detach')), description: mt('detachPaperBody', { name: r.label }),
+                                label: label(mk('papers.detach')), description: mt('detachPaperBody', { name: tenderPaperLabel(r.label) }),
                                 onSelect: () => void w.run(() => client.callOp(tenderRequirementsAttach, { requirementId: r.id, documentId: null }), () => undefined),
                               }] : []),
                               {
-                                label: label(mk('delete')), description: mt('deletePaperBody', { name: r.label }),
+                                label: label(mk('delete')), description: mt('deletePaperBody', { name: tenderPaperLabel(r.label) }),
                                 onSelect: () => void w.run(() => client.callOp(tenderRequirementsDelete, { requirementId: r.id }), () => undefined, mk('deleted')),
                               },
                             ]} />
@@ -423,7 +425,7 @@ function AttachDialog({ paper, onClose }: { paper: Paper; onClose: () => void })
         { label: label('views:dialog.cancel'), onClick: onClose },
       ]}
     >
-      <p className="o-mp-dialog__text">{paper.label}</p>
+      <p className="o-mp-dialog__text">{tenderPaperLabel(paper.label)}</p>
       <Row labelKey={mk('papers.search')}>{(id) => <input id={id} className="o-field__input" value={text} onChange={(e) => setText(e.target.value)} />}</Row>
       {q.isPending ? (
         <Loading rows={2} />

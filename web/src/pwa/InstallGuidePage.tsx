@@ -73,7 +73,8 @@ export function InstallGuidePage() {
         ))}
       </div>
 
-      <ol className="mo-install__steps" id="install-panel" role="tabpanel" aria-labelledby={`install-tab-${tab}`}>
+      <div id="install-panel" role="tabpanel" aria-labelledby={`install-tab-${tab}`}>
+      <ol className="mo-install__steps">
         {tab === 'desktop' && (
           <li className="mo-install__step mo-install__step--text">
             <h2>{t('install.desktop.title')}</h2>
@@ -96,6 +97,7 @@ export function InstallGuidePage() {
           <p>{t('install.done.body')}</p>
         </li>}
       </ol>
+      </div>
 
       <p className="mo-install__note">{t('install.note')}</p>
       <Link className="o-btn o-btn--secondary" to="/">{t('back')}</Link>

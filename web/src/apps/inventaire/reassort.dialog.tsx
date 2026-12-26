@@ -14,6 +14,7 @@ import { useOpenable } from '../links';
 import { PartnerPicker, type Partner } from '../partner-pick';
 import type { LabelKey } from '../registry';
 import './inventaire.css';
+import { unitLabel } from '../../i18n/seed-label';
 
 type ReorderRow = OpOutput<typeof stockReorder>[number];
 const k = (s: string) => `inventaire:reorder.${s}` as LabelKey;
@@ -108,7 +109,7 @@ export function ReorderOrderDialog({ ids, onClose }: SelectionDialogProps) {
           <li key={r.itemId} className="o-reorder-lines__row">
             <span className="o-reorder-lines__name">{r.name}</span>
             <input className="o-field__input o-reorder-lines__qty" inputMode="decimal" aria-label={`${label(k('qty'))} ${r.name}`} value={value(r)} onChange={(e) => setTyped((t) => ({ ...t, [r.itemId]: e.target.value }))} />
-            <span className="o-reorder-lines__unit">{r.unitCode}</span>
+            <span className="o-reorder-lines__unit">{unitLabel(r.unitCode)}</span>
           </li>
         ))}
       </ul>

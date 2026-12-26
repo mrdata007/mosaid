@@ -1,5 +1,5 @@
 // Money is integer centimes (PROJECT.md). Shown French-style whatever the browser: 90 720,00 DH —
-// narrow no-break space between thousands, comma before centimes, no-break space before the currency.
+// no-break space between thousands, comma before centimes, no-break space before the currency.
 // fr-MA in ICU groups with a dot, so the group separator is set here, not left to the locale.
 // Pure module (no import from ./index): Node/Playwright e2e fixtures import helpers that use this file.
 import { moroccoFormat } from '@erp/contract';
@@ -7,7 +7,8 @@ import { normalizeDigits } from '../views/form/parse';
 
 const LOCALE = 'fr-MA';
 
-const GROUP = ' ';
+/** Between thousands: a no-break space wide enough to be seen (U+202F is 0.10 em in Archivo), and never a break. */
+export const GROUP = '\u00a0';
 const BEFORE_CURRENCY = ' ';
 /** The one currency label on screen (plan W10c): "DH", as in the reference and as people say it. The ISO code stays in exports and code. */
 export const CURRENCY_LABEL = 'DH';
@@ -17,7 +18,7 @@ export const CURRENCY_LABEL = 'DH';
 const number2 = new Intl.NumberFormat(LOCALE, { minimumFractionDigits: 2, maximumFractionDigits: 2, useGrouping: false, numberingSystem: 'latn' });
 const number0 = new Intl.NumberFormat(LOCALE, { maximumFractionDigits: 0, useGrouping: false, numberingSystem: 'latn' });
 
-/** Puts the narrow no-break space between thousands of an integer digit string. */
+/** Puts the no-break space between thousands of an integer digit string. */
 const group = (digits: string): string => digits.replace(/\B(?=(\d{3})+(?!\d))/g, GROUP);
 
 function spaced(fmt: Intl.NumberFormat, value: number, keepDecimal: boolean): string {
@@ -31,14 +32,14 @@ export function formatNumber2(value: number): string {
   return spaced(number2, value, true);
 }
 
-/** A whole number the same way as money: narrow no-break space between thousands (chart axes, counts). */
+/** A whole number the same way as money: no-break space between thousands (chart axes, counts). */
 export function formatNumber0(value: number): string {
   return spaced(number0, value, false);
 }
 
 const customFormats = new Map<string, Intl.NumberFormat>();
 
-/** Any number formatted French-style: narrow no-break space for thousands, comma for decimals (never fr-MA's dot). */
+/** Any number formatted French-style: no-break space for thousands, comma for decimals (never fr-MA's dot). */
 export function formatNumber(value: number, opts?: { minimumFractionDigits?: number; maximumFractionDigits?: number }): string {
   const min = opts?.minimumFractionDigits ?? 0;
   const max = opts?.maximumFractionDigits ?? Math.max(min, 3);
@@ -56,9 +57,12 @@ export function formatLongDate(date: Date, language: string): string {
   return moroccoFormat(language === 'ar' ? 'ar-MA' : 'fr-MA', { dateStyle: 'long' })(date);
 }
 
+/** In a right-to-left page a bare "107,25 DH" among Arabic words is drawn "DH 107,25": it is isolated left-to-right. */
+const isolated = (amount: string): string => (typeof document !== 'undefined' && document.documentElement.dir === 'rtl' ? `\u2066${amount}\u2069` : amount);
+
 export function formatMoney(centimes: number, currency = CURRENCY_LABEL): string {
   if (!Number.isSafeInteger(centimes)) throw new RangeError('money must be integer centimes');
-  return `${formatNumber2(centimes / 100)}${BEFORE_CURRENCY}${currency}`;
+  return isolated(`${formatNumber2(centimes / 100)}${BEFORE_CURRENCY}${currency}`);
 }
 
 /** Formats a signed integer centimes bigint/string using the app's standard spacing and currency label. */
@@ -68,7 +72,7 @@ export function formatBigIntMoney(centimes: bigint | string, currency = CURRENCY
   const abs = n < 0n ? -n : n;
   const whole = (abs / 100n).toString().replace(/\B(?=(\d{3})+(?!\d))/g, GROUP);
   const frac = (abs % 100n).toString().padStart(2, '0');
-  return `${n < 0n ? '-' : ''}${whole},${frac}${BEFORE_CURRENCY}${currency}`;
+  return isolated(`${n < 0n ? '-' : ''}${whole},${frac}${BEFORE_CURRENCY}${currency}`);
 }
 
 /** Display recognized Moroccan numbers in dialling groups. Preserve other numbers verbatim. */

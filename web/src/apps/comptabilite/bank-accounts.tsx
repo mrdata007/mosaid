@@ -16,13 +16,16 @@ import { useId, useState, type ReactNode } from 'react';
 import { useApiClient, useOp } from '../../api/query';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../shell/context';
-import { ControlPanel } from '../../views/ControlPanel';
+import { ControlPanel, NewLabel } from '../../views/ControlPanel';
 import { Dialog } from '../../views/dialog/Dialog';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
 import { grants } from '../permissions';
 import type { LabelKey } from '../registry';
 import { RefusalLine, useMoneyWrite } from './money';
 import { normalizeDigits } from '../../views/form/parse';
+// also shown in the contact's Comptabilité tab, without the accounting screens' CSS
+import './journals.css';
+import './portfolio.css';
 
 type BankAccount = OpOutput<typeof bankAccountsList>[number];
 
@@ -241,16 +244,12 @@ export function BankAccounts({ summary }: { summary?: ReactNode } = {}) {
   return (
     <div className="o-pf-view" data-bureau="journal">
       <ControlPanel
-        start={
-          <>
-            {canManage && (
+        start={<Breadcrumbs crumbs={action.crumbs} />}
+        create={canManage && (
               <button type="button" className="o-btn o-btn--primary" onClick={() => setModal({ kind: 'add' })}>
-                {label(bk('new'))}
+                <NewLabel>{label(bk('new'))}</NewLabel>
               </button>
-            )}
-            <Breadcrumbs crumbs={action.crumbs} />
-          </>
-        }
+        )}
       />
       <div className="o-content o-pf-content">
         {summary}
@@ -259,7 +258,7 @@ export function BankAccounts({ summary }: { summary?: ReactNode } = {}) {
         ) : q.error ? (
           <ErrorState error={q.error} onRetry={() => void q.refetch()} />
         ) : !q.data.length ? (
-          <Empty help={label(bk('empty'))} />
+          <Empty help={label(bk('empty'))} action={canManage ? { label: label(bk('new')), onClick: () => setModal({ kind: 'add' }) } : undefined} />
         ) : (
           <div className="o-table-wrap">
             <table className="o-list o-pf-table o-bank-table">

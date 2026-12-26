@@ -1,4 +1,36 @@
 {
+  "noAccess": {
+    "home": "Retour à l'accueil",
+    "pack": {
+      "title": "Les chantiers, le pointage et les marchés sont désactivés pour votre entreprise.",
+      "owner": "Activez-les dans les paramètres pour ouvrir cet écran. Rien n'a été supprimé.",
+      "other": "Demandez au propriétaire du compte de les activer.",
+      "link": "Ouvrir le réglage"
+    },
+    "packScope": {
+      "title": "Cet écran ne s’ouvre que lorsque les chantiers sont activés.",
+      "owner": "Il concerne toute l’entreprise : activez les chantiers dans les paramètres pour l’ouvrir. Rien n’a été supprimé.",
+      "other": "Demandez au propriétaire du compte de les activer.",
+      "link": "Ouvrir le réglage"
+    },
+    "payroll": {
+      "title": "La paie est désactivée pour votre entreprise.",
+      "owner": "Activez-la dans les paramètres pour ouvrir cet écran.",
+      "other": "Demandez au propriétaire du compte de l'activer.",
+      "link": "Ouvrir le réglage"
+    },
+    "plan": {
+      "title": "Cet écran n'est pas ouvert à votre entreprise.",
+      "owner": "Il n'est pas compris dans votre formule ou n'est pas encore activé.",
+      "other": "Demandez au propriétaire du compte.",
+      "link": "Voir la formule"
+    },
+    "right": {
+      "title": "Vous n'avez pas accès à cet écran.",
+      "owner": "Il n'est pas disponible pour le moment.",
+      "other": "Il demande un droit que votre compte n'a pas. Demandez-le à la personne qui gère les accès de l'entreprise."
+    }
+  },
   "noPhotoMissing": "Aucun employé sans photo",
   "showAllEmployees": "Voir tous les employés",
   "confirmedCount": "Pièces confirmées",
@@ -43,7 +75,7 @@
     "items": "Détail des lignes",
     "item": "Désignation",
     "price": "Qté × prix unitaire",
-    "amount": "Montant HT",
+    "amount": "Total HT",
     "draft": "Brouillon",
     "edit": "Modifier la ligne",
     "done": "Terminé",
@@ -55,7 +87,7 @@
     "htCentimes": "Total HT",
     "ttcCentimes": "Total TTC",
     "openingCentimes": "Soldes d'ouverture",
-    "openCentimes": "Reste à payer",
+    "openCentimes": "Montant dû",
     "toFix": "à corriger"
   },
   "exportFile": {
@@ -119,6 +151,8 @@
   },
   "list": {
     "related": "Autres écrans · {{app}}",
+    "emptyNamed": "Les éléments de la liste « {{name}} » apparaîtront ici.",
+    "noResult": "Aucun résultat pour cette recherche.",
     "emptyFiltered": "Essayez une recherche plus large ou retirez les filtres.",
     "emptyCreate": "Cliquez sur « Nouveau » pour ajouter le premier enregistrement.",
     "clearSearch": "Effacer la recherche et les filtres",
@@ -137,6 +171,7 @@
     "clearSelection": "Désélectionner",
     "printFailed": "Le document n'a pas pu être préparé.",
     "selectAllTotal": "Tout sélectionner ({{total}})",
+    "columnTooNarrow": "Masquée : écran trop étroit",
     "optionalColumns": "Colonnes optionnelles",
     "addCustomField": "Ajouter un champ personnalisé",
     "groupRow": "{{label}} ({{count}})",
@@ -155,7 +190,7 @@
   "actionsMenu": {
     "inPayment": "Un paiement en cours couvre déjà le solde. Vérifiez son encaissement sur la facture d’origine.",
     "corrected": "Facture d’origine",
-    "remaining": "Reste à encaisser après déduction de l’avoir",
+    "remaining": "Montant dû après déduction de l’avoir",
     "creditDue": "Crédit en faveur du client. Aucun encaissement à enregistrer.",
     "creditUse": "Pour l’utiliser sur une autre facture de ce client :",
     "creditUseRelease": "Ouvrez la facture d’origine ci-dessus, menu « Actions », puis « Annuler le lettrage ».",
@@ -196,13 +231,14 @@
     "discard": "Annuler les modifications",
     "saved": "Enregistré",
     "newTitle": "Nouveau",
-    "required": "Ce champ est obligatoire",
+    "required": "Ce champ est obligatoire.",
     "invalidNumber": "Nombre invalide",
     "defaultWarehouse": "Seul un entrepôt peut être choisi comme emplacement par défaut.",
     "invalidDate": "Date invalide (jj/mm/aaaa)",
     "invalidAmount": "Montant invalide (ex. 1 234,50)",
     "linePriceRequired": "Saisissez un prix sur chaque ligne sans prix proposé.",
     "noLines": "Ajoutez au moins une ligne",
+    "chooseProduct": "Choisissez un produit",
     "searchMore": "Rechercher plus…",
     "noResult": "Aucun résultat",
     "typeMore": "Tapez au moins 2 caractères (référence ou nom)",
@@ -261,6 +297,13 @@
     "confirm": "Confirmer"
   },
   "chatter": {
+    "billStatuses": {
+      "proposed": "Brouillon",
+      "needs_check": "À compléter",
+      "confirmed": "Comptabilisée",
+      "rejected": "Refusée",
+      "cancelled": "Annulée"
+    },
     "label": "Discussion",
     "sendMessage": "Envoyer un message",
     "note": "Note",
@@ -273,7 +316,7 @@
     "followerCount": "{{count}}",
     "short": { "search": "Rechercher", "followers": "Abonnés" },
     "follow": "Suivre",
-    "following": "Abonné(e)",
+    "following": "Abonné",
     "unfollow": "Se désabonner",
     "addFollowers": "Ajouter des abonnés",
     "editFollower": "Modifier l'abonnement",
@@ -313,6 +356,12 @@
       "save": "Enregistrer"
     },
     "fields": {
+      "deadline": "Échéance",
+      "expected_close": "Clôture prévue",
+      "expected_revenue": "Montant estimé",
+      "reference": "Référence",
+      "salesperson": "Vendeur",
+      "title": "Titre",
       "status": "Statut",
       "customer": "Client",
       "supplier": "Fournisseur",
@@ -334,7 +383,7 @@
     "statuses": {
       "draft": "Brouillon",
       "sent": "Devis envoyé",
-      "accepted": "Bon de commande",
+      "accepted": "Commande client",
       "refused": "Refusé",
       "expired": "Expiré",
       "cancelled": "Annulé",
@@ -348,6 +397,7 @@
       "confirmed": "Confirmé",
       "rejected": "Rejeté",
       "cleared": "Encaissé",
+      "paidOut": "Payé",
       "bounced": "Rejeté",
       "in_progress": "En cours",
       "proposed": "Brouillon",
@@ -385,18 +435,18 @@
     },
     "recordTypes": {
       "quote": "Devis",
-      "sales_order": "Bon de commande",
+      "sales_order": "Commande client",
       "delivery_note": "Bon de livraison",
       "invoice": "Facture",
       "customer": "Client",
       "supplier": "Fournisseur",
-      "purchase_order": "Bon de commande fournisseur",
+      "purchase_order": "Commande fournisseur",
       "receipt": "Réception",
       "supplier_invoice": "Facture fournisseur",
       "payment": "Paiement",
       "expense": "Dépense",
       "product": "Produit",
-      "item": "Article",
+      "item": "Produit",
       "production_run": "Ordre de fabrication",
       "project": "Projet",
       "employee": "Employé",
@@ -440,6 +490,7 @@
       "options": "Affichage",
       "empty": "Aucune donnée à afficher",
       "tooltip": "{{measure}} : {{value}}",
+      "singleMonth": "{{measure}} : un seul mois avec des données, {{month}}",
       "short": { "bar": "Barres", "line": "Linéaire", "pie": "Circulaire", "stacked": "Empilé", "desc": "Décroissant", "asc": "Croissant" }
     }
   },
@@ -562,7 +613,7 @@
       "price": "Prix unitaire",
       "discount": "Rem. %",
       "vat": "TVA",
-      "ht": "Montant HT"
+      "ht": "Total HT"
     }
   },
   "email": {
@@ -817,19 +868,19 @@
     "looking": "Recherche…",
     "done": "Terminé",
     "unknown": "Code inconnu : {{code}}",
-    "notACode": "Ce code n'est pas un code d'article : {{code}}",
+    "notACode": "Ce code n'est pas un code de produit : {{code}}",
     "failed": "Lecture impossible. Vérifiez la connexion et réessayez.",
     "typeQty": "Saisir la quantité après chaque scan",
     "howMany": "Combien ? (en {{unit}})",
     "qtyInvalid": "Tapez un nombre plus grand que 0.",
     "add": "Ajouter",
     "cancel": "Annuler",
-    "link": "Associer à un article",
+    "link": "Associer à un produit",
     "linkTitle": "Associer le code {{code}}",
-    "linkFind": "Cherchez l'article (nom ou référence), puis cliquez dessus.",
-    "linkNone": "Aucun article trouvé.",
-    "linkTaken": "Ce code est déjà sur un autre article.",
-    "linkForbidden": "Vous n'avez pas le droit de modifier les articles.",
+    "linkFind": "Cherchez le produit (nom ou référence), puis cliquez dessus.",
+    "linkNone": "Aucun produit trouvé.",
+    "linkTaken": "Ce code est déjà sur un autre produit.",
+    "linkForbidden": "Vous n'avez pas le droit de modifier les produits.",
     "linkFailed": "Le code n'a pas été enregistré. Réessayez.",
     "linked": "Code {{code}} associé à {{item}}.",
     "camera": {

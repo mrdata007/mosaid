@@ -9,6 +9,7 @@ import { invoicesCreate, invoicesGet } from '@erp/contract';
 import { demoInvoice, FORM_INVOICES } from '../src/apps/ventes/factures.fixtures';
 import { DEMO_PERMISSIONS } from '../src/apps/fixtures';
 import { defaultOps, mockApi, formAction } from './mock-api';
+import { fullForm } from './full-form';
 
 const WITH_PAYMENTS = [...DEMO_PERMISSIONS, 'payments.view'];
 
@@ -18,7 +19,7 @@ async function settle(page: Page) {
   await page.evaluate(() => document.fonts.ready);
 }
 
-test('order -> Créer une facture -> double click makes ONE draft -> Confirmer -> the order shows Facturé', async ({ page }) => {
+test('order -> Créer une facture -> double click makes ONE draft -> Confirmer -> the order shows Facturé', async ({ page, isMobile }) => {
   const seen = await mockApi(page, { invoicingLive: true, permissions: WITH_PAYMENTS });
   await page.goto(`/a/ventes/commandes/${FORM_ORDERS.toInvoice}`);
   await expect(page.getByRole('heading', { level: 1, name: 'BC-2026-0087' })).toBeVisible();
@@ -33,19 +34,21 @@ test('order -> Créer une facture -> double click makes ONE draft -> Confirmer -
   const creates = seen.filter((r) => r.path === '/v1/op/invoices.create').map((r) => r.body as { clientEventId: string });
   expect(creates.length).toBeGreaterThanOrEqual(1);
   expect(new Set(creates.map((c) => c.clientEventId)).size).toBe(1);
-  // Confirmer: numbered, Comptabilisé, Montant dû from the server
+  // Confirmer: numbered, Comptabilisée, Montant dû from the server
   await page.getByRole('button', { name: 'Confirmer', exact: true }).click();
   // FW1 (MOS-UX-004): Confirmer asks once first (number, totals, consequence)
   await page.getByRole('dialog', { name: 'Confirmer cette facture ?' }).getByRole('button', { name: 'Confirmer la facture' }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'FA-2026-0012' })).toBeVisible();
-  await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Comptabilisé');
+  await expect(page.locator('.o-statusbar__step[aria-current="step"]')).toHaveText('Comptabilisée');
   await expect(page.locator('.o-totals__row[data-due]')).toContainText('17 040,00');
   // back to the order: Factures 1 (one draft only), Facturé = the delivered quantities
-  await page.getByRole('link', { name: /Bons de commande\s*1/ }).click();
+  await page.getByRole('link', { name: /Commandes clients\s*1/ }).click();
   await expect(page.getByRole('heading', { level: 1, name: 'BC-2026-0087' })).toBeVisible();
   await expect(page.getByRole('link', { name: /Factures\s*1/ })).toBeVisible();
-  // line 1: Quantité 2,00 · Livré 2,00 · Facturé 2,00 (was 0,00 before the draft)
-  await expect(page.locator('.o-lines__row').first().locator('td', { hasText: /^2,00$/ })).toHaveCount(3);
+  // the confirmed order is on its reading page on a computer: the lines table is in the full form
+  await fullForm(page, isMobile);
+  // line 1: Quantité 2 · Livré 2 · Facturé 2 (was 0 before the draft); a quantity has no needless decimals
+  await expect(page.locator('.o-lines__row').first().locator('td', { hasText: /^2$/ })).toHaveCount(3);
   await expect(page.getByRole('button', { name: 'Créer une facture', exact: true })).toHaveCount(0);
 });
 
@@ -78,12 +81,12 @@ test('already invoiced or a draft exists (over_invoiced): plain reason and Voir 
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
-test('Avoir on a posted invoice: Extourner makes one draft credit note (Avoir client), Confirmer posts it', async ({ page, isMobile }) => {
+test('Avoir on a posted invoice: the button makes one draft credit note (Avoir client), Confirmer posts it', async ({ page, isMobile }) => {
   const seen = await mockApi(page, { invoicingLive: true, permissions: WITH_PAYMENTS });
   await page.goto(`/a/ventes/factures/${FORM_INVOICES.posted}`);
   await formAction(page, isMobile, 'Avoir');
   const dlg = page.getByRole('dialog', { name: 'Avoir' });
-  await dlg.getByRole('button', { name: 'Extourner', exact: true }).dblclick();
+  await dlg.getByRole('button', { name: "Créer l'avoir", exact: true }).dblclick();
   await expect(page.getByRole('heading', { level: 1, name: 'Brouillon' })).toBeVisible();
   await expect(page.getByText('Avoir client')).toBeVisible();
   const creates = seen.filter((r) => r.path === '/v1/op/credit_notes.create').map((r) => r.body as { clientEventId: string; lines: unknown[] });
@@ -187,8 +190,8 @@ for (const width of [375, 894]) {
     await page.getByRole('button', { name: 'إنشاء فاتورة', exact: true }).click();
     const ar = page.getByRole('dialog', { name: 'إنشاء الفواتير' });
     await ar.getByRole('radio', { name: /دفعة مسبقة \(مبلغ ثابت\)/ }).check();
-    await ar.getByRole('textbox', { name: 'المبلغ شامل الضريبة (TTC)' }).fill('17040');
-    await expect(ar.getByRole('alert')).toHaveText('لا يمكن أن يتجاوز المبلغ شامل الضريبة للدفعة المسبقة الحد الأقصى.');
+    await ar.getByRole('textbox', { name: 'المبلغ مع الضريبة' }).fill('17040');
+    await expect(ar.getByRole('alert')).toHaveText('لا يمكن أن يتجاوز المبلغ مع الضريبة للدفعة المسبقة الحد الأقصى.');
     await expect(ar).not.toContainText(/[\u0660-\u0669]/);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });
@@ -255,7 +258,7 @@ test.describe('gate 3: V5 screens', () => {
     await settle(page);
     await page.getByRole('button', { name: 'Nouveau' }).click();
     const dialog = page.getByRole('dialog', { name: 'Nouvelle facture' });
-    await expect(dialog.getByRole('combobox', { name: 'Article, ligne 1' })).toBeVisible();
+    await expect(dialog.getByRole('combobox', { name: 'Produit, ligne 1' })).toBeVisible();
     await settle(page);
     const sideways = await dialog.evaluate((d) => [...d.querySelectorAll('*')].some((el) => el.scrollWidth > el.clientWidth + 1 && getComputedStyle(el).overflowX !== 'visible'));
     expect(sideways).toBe(false);
@@ -308,7 +311,7 @@ test('final invoice deductions at 375 px: every amount visible, no sideways scro
     { op: invoicesGet, answer: (i: unknown) => ((i as { invoiceId: string }).invoiceId === FORM_INVOICES.posted ? { status: 200, body: { data: final } } : get.answer(i)) },
   ];
   await mockApi(page, { ops: withFinal });
-  for (const [lang, ttc] of [['fr', 'TTC'], ['ar', 'المبلغ شامل الضريبة (TTC)']] as const) {
+  for (const [lang, ttc] of [['fr', 'TTC'], ['ar', 'المبلغ مع الضريبة']] as const) {
     await page.goto(`/a/ventes/factures/${FORM_INVOICES.posted}${lang === 'ar' ? '?lang=ar' : ''}`);
     const block = page.getByTestId('deposit-deductions');
     await block.scrollIntoViewIfNeeded();

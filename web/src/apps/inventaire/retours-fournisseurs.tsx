@@ -37,6 +37,7 @@ import { useToast } from '../../views/states/states';
 import type { LabelKey } from '../registry';
 import { StockEvent, stockRefusal, withStockEvent } from './events';
 import { PICKING_STATE, refusalText, type Receipt } from './receptions';
+import { unitLabel } from '../../i18n/seed-label';
 
 const k = (s: string) => `inventaire:supplierReturns.${s}` as LabelKey;
 const p = (s: string) => `inventaire:picking.${s}` as LabelKey;
@@ -157,7 +158,7 @@ export const RETOURS_FOURNISSEURS_LIST = defineList({
 export function CustomerReturnsHint() {
   const label = useLabel();
   return (
-    <p className="o-form-banner" data-tone="info" role="note">
+    <p className="o-form-banner o-returns-hint" data-tone="info" role="note">
       {label(k('customerHint'))} <Link to="/a/inventaire/livraisons?f=posted">{label('inventaire:postedDeliveries')}</Link>
     </p>
   );
@@ -354,7 +355,7 @@ function SrLineRow({ line, row, locationId, withLot, editable, onChange }: { lin
           line.qty
         )}
       </td>
-      <td role="cell" data-label={label(k('lines.unit'))}>{line.unitCode}</td>
+      <td role="cell" data-label={label(k('lines.unit'))}>{unitLabel(line.unitCode)}</td>
     </tr>
   );
 }
@@ -535,7 +536,7 @@ export const RETOUR_FOURNISSEUR_FORM: FormDef<SupplierReturn, SrDraft, SrLineDra
       { id: 'max', labelKey: k('lines.max'), widget: 'number', width: 90, get: (l) => (l.max ? qtyInput(l.max) : ''), readOnlyFor: () => true },
       { id: 'qty', labelKey: k('lines.qty'), widget: 'number', width: 110, get: (l) => l.qty, set: (l, v) => ({ ...l, qty: String(v) }) },
       { id: 'qtyDone', labelKey: k('lines.qtyDone'), widget: 'number', width: 110, get: (l) => l.qty, readOnlyFor: () => true },
-      { id: 'unit', labelKey: k('lines.unit'), widget: 'char', width: 80, get: (l) => l.unitCode, readOnlyFor: () => true },
+      { id: 'unit', labelKey: k('lines.unit'), widget: 'char', width: 80, get: (l) => unitLabel(l.unitCode), readOnlyFor: () => true },
     ],
   },
 };

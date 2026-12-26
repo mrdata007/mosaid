@@ -1,7 +1,4 @@
 {
-  "appearance": "Apparence",
-  "lightShort": "Clair",
-  "darkShort": "Sombre",
   "light": "Mode clair",
   "dark": "Mode sombre",
   "rail": "Afficher ou réduire le menu",
@@ -14,6 +11,7 @@
   "home": "Menu d'accueil",
   "homeNamed": "Menu d'accueil : Applications",
   "apps": "Applications",
+  "skipToContent": "Aller au contenu",
   "domains": {
     "sales": "Ventes et clients",
     "money": "Argent",
@@ -40,10 +38,6 @@
   "logout": "Se déconnecter",
   "notBuilt": "Cet écran arrive bientôt.",
   "backHome": "Retour à l'accueil",
-  "noAccess": {
-    "title": "Vous n'avez pas accès à cet écran.",
-    "help": "Il demande un droit que votre compte n'a pas. Demandez-le à la personne qui gère les accès de l'entreprise."
-  },
   "captureDisabled": {
     "title": "La lecture automatique des factures est désactivée pour cette société.",
     "help": "Vous pouvez tout de même saisir la facture fournisseur à la main dans Comptabilité.",

@@ -14,7 +14,8 @@ html[data-customer] [data-bureau="list"][data-list^="compta."] {
   .o-status-tabs .o-status-tabs__chip {
     min-block-size: var(--bureau-hit);
     min-inline-size: var(--bureau-hit);
-    border-radius: var(--mo-r-full);
+    border-radius: var(--mo-r-md);
+    @media (width < 48em) { border-radius: var(--mo-r-full); }
   }
   .o-bureau-summary > span {
     display: flex;
@@ -27,18 +28,22 @@ html[data-customer] [data-bureau="list"][data-list^="compta."] {
     flex: 1;
     border-block-start: var(--bureau-border);
   }
-  .o-bureau-summary dl > div:last-child { color: var(--bureau-link); }
+  /* indigo means an action or a link: on a computer the amounts due stay in ink, as in Ventes */
+  @media (width < 48em) { .o-bureau-summary dl > div:last-child { color: var(--bureau-link); } }
   .o-list__cell:is([data-col="invoiceDate"], [data-col="date"]) { white-space: nowrap; }
   .o-list__cell:is([data-col="customer"], [data-col="supplier"], [data-col="partner"]) {
-    font-weight: 600;
     overflow-wrap: anywhere;
+  }
+  /* on a computer the reference leads the line (and the total); on a phone card the party is its title */
+  @media (width < 48em) {
+    .o-list__cell:is([data-col="customer"], [data-col="supplier"], [data-col="partner"]) { font-weight: 600; }
   }
   .o-list__cell[data-col="ht"] .mo-money {
     color: var(--mo-muted);
     font-size: var(--mo-text-md);
     font-weight: 500;
   }
-  .o-list__cell[data-col="open"] .mo-money { color: var(--bureau-link); }
+  @media (width < 48em) { .o-list__cell[data-col="open"] .mo-money { color: var(--bureau-link); } }
   .o-list__cell[data-col="number"] { font-variant-numeric: tabular-nums; }
 }
 
@@ -189,7 +194,6 @@ html[data-customer] [data-bureau="journal"] {
   :is(.o-pf-band__title, .o-pf-card__name) {
     font: var(--design-heading-weight) var(--bureau-section)/1.25 var(--mo-font-display);
   }
-  .o-pf-legal { border-inline-start: var(--mo-s-2) solid var(--bureau-link); }
   .o-pf-note { color: var(--mo-muted); }
   :focus-visible { outline: var(--mo-s-1) solid var(--bureau-link); outline-offset: var(--mo-s-1); }
 }
@@ -198,6 +202,8 @@ html[data-customer] [data-bureau="journal"] {
   html[data-customer] [data-bureau="journal"] {
     .o-pf-bar { gap: var(--mo-s-3); }
     .o-pf-bar .o-field { min-inline-size: 0; flex-basis: 100%; max-inline-size: none; }
+    /* The date and its calendar button stay inside the field (Arabic put them 23 px off screen). */
+    .o-pf-bar .o-field > .o-field__value { align-self: stretch; }
     .o-pf-bar > .o-btn { flex-grow: 1; }
     .o-pf-totals__amount { font-size: var(--mo-text-lg); }
   }
@@ -206,7 +212,8 @@ html[data-customer] [data-bureau="journal"] {
 /* Follow-up queue, forecast and finance reports. Keep each screen's warning
    tones and all of the existing actions, including phone shortcuts. */
 html[data-customer] [data-bureau="journal"]:is(.mo-rel-page, .mo-cf-page, .mo-fin-page) {
-  padding: var(--bureau-pad);
+  /* the title where every list has its own (12 px under the bar, as .o-cp) */
+  padding: var(--mo-s-4) var(--bureau-pad) var(--bureau-pad);
   :is(.mo-rel-header, .mo-cf-header, .mo-fin-header) {
     gap: var(--mo-s-4);
     margin-block-end: var(--bureau-gap);
@@ -225,6 +232,8 @@ html[data-customer] [data-bureau="journal"]:is(.mo-rel-page, .mo-cf-page, .mo-fi
     gap: var(--bureau-gap);
     padding: var(--bureau-pad);
     &:not([data-tone='red']) { border-color: transparent; }
+    /* A border or a hairline shadow, never both. */
+    &[data-tone='red'] { box-shadow: none; }
   }
   .mo-rel-invoices {
     background: var(--bureau-page);
@@ -339,4 +348,24 @@ html[data-customer] [data-bureau="journal"] .o-formbar {
     tbody tr td:nth-child(7) { grid-area: 2 / 2; justify-self: end; }
     tbody tr td:empty { display: none; }
   }
+}
+
+@media (width >= 48em) {
+  /* A filter looks the same here as above a list: flat, tinted when pressed. */
+  html[data-customer] [data-bureau="journal"] .o-rp-pill {
+    border-color: transparent;
+    border-radius: var(--mo-r-md);
+    background: transparent;
+    color: var(--design-muted);
+    font-weight: 600;
+  }
+  html[data-customer] [data-bureau="journal"] .o-rp-pill:hover { background: var(--design-inset); color: var(--design-ink); }
+  html[data-customer] [data-bureau="journal"] .o-rp-pill[aria-pressed="true"] { background: var(--design-selected); color: var(--design-selected-ink); }
+  /* A caveat under a figure is not a state: quiet text, no warning colour. */
+  html[data-customer] .o-pf-content .o-pf-legal { padding-inline: 0; background: transparent; color: var(--mo-muted); }
+  /* One amount column is strong: the one the table marks. */
+  html[data-customer] [data-bureau="journal"] .o-pf-table:has(tbody td[data-strong]) tbody td[data-num]:not([data-strong]) { font-weight: 400; }
+  html[data-customer] [data-bureau="journal"] :is(.o-rp-aging, .o-pf-table--late) tbody td:first-child { font-weight: 600; }
+  html[data-customer] [data-bureau="journal"] .o-rp-aging thead th.o-rp-aging__action { vertical-align: middle; text-align: start; }
+  html[data-customer] [data-bureau="journal"] .o-rp-aging td.o-rp-aging__action { text-align: start; }
 }

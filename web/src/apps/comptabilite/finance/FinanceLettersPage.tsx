@@ -18,6 +18,7 @@ import { Money } from '../../../i18n/Money';
 import { formatDateValue } from '../../../views/list/widgets';
 import { Empty, ErrorState, Loading } from '../../../views/states/states';
 import './finance.css';
+import { PageTitle } from '../../page-title';
 
 const SP = ' ';
 
@@ -172,7 +173,7 @@ export function FinanceLettersPage() {
     <div className="mo-fin-page" data-bureau="journal" data-finance-letters="">
       <header className="mo-fin-header">
         <div>
-          <h1>{t('financeAgent.lettersTitle')}</h1>
+          <PageTitle>{t('financeAgent.lettersTitle')}</PageTitle>
           {rendered && <p className="mo-fin-asof" data-letter-asof="">{rendered.asOfLine}</p>}
         </div>
         <button type="button" className="o-btn o-btn--secondary" disabled={busy} onClick={() => void onGenerate()}>

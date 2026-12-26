@@ -28,7 +28,7 @@ for (const lang of ['fr', 'ar'] as const) {
     await page.evaluate(() => document.fonts.ready);
     const controls = dialog.locator('input:enabled:not([readonly]), select:enabled, .o-date__btn:enabled');
     await expect(controls).toHaveCount(8);
-    const minimum = page.viewportSize()!.width < 768 ? 48 : 44;
+    const minimum = page.viewportSize()!.width < 768 ? 48 : 36;
     // At desktop scale 1.5, transformed viewport coordinates can report 43.99999 for
     // a 44 CSS pixel box. Check the actual layout box and the CSS minimum separately.
     const sizes = await controls.evaluateAll(nodes => nodes.map(node => {
@@ -59,7 +59,7 @@ for (const lang of ['fr', 'ar'] as const) {
       const remove = page.locator('.o-lines__delete').first();
       await expect(remove).toBeVisible();
       const box = (await remove.boundingBox())!;
-      expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(phone ? 48 : 44);
+      expect(Math.min(box.width, box.height)).toBeGreaterThanOrEqual(phone ? 48 : 36);
       const total = page.locator('.o-totals__row[data-big] dd').last();
       await expect(total).toContainText(/126\s*000\s*000,00/);
       await total.scrollIntoViewIfNeeded();
@@ -81,7 +81,7 @@ for (const lang of ['fr', 'ar'] as const) {
       const edge = await page.locator('.o-date__input').first().evaluate(el => getComputedStyle(el).borderTopColor);
       for (const select of await selects.all()) {
         await expect(select).toHaveCSS('border-top-color', edge);
-        expect((await select.boundingBox())!.height).toBeGreaterThanOrEqual(phone ? 48 : 44);
+        expect((await select.boundingBox())!.height).toBeGreaterThanOrEqual(phone ? 48 : 36);
       }
       await page.keyboard.press('Tab');
       await selects.first().focus();

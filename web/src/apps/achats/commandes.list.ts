@@ -94,7 +94,7 @@ const statusCol: ColumnDef<PoRow> = {
   badge: (r) => poBadge(r) ?? null,
   sort: 'status',
   optional: 'show',
-  width: 131,
+  width: 152,
 };
 const billingCol = (optional: 'show' | 'hide'): ColumnDef<PoRow> => ({
   id: 'billingStatus',

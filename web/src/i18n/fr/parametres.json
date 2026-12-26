@@ -361,7 +361,7 @@
       "help": "Le nouveau nom apparaît partout dans Mosaid.",
       "save": "Enregistrer",
       "cancel": "Annuler",
-      "required": "Obligatoire.",
+      "required": "Ce champ est obligatoire.",
       "done": "Nom corrigé"
     },
     "face": {
@@ -388,7 +388,7 @@
     "faceOptional": "Photo du visage (facultatif)",
     "save": "Enregistrer",
     "cancel": "Annuler",
-    "required": "Obligatoire.",
+    "required": "Ce champ est obligatoire.",
     "badPhone": "Numéro de mobile non reconnu (ex. 06 12 34 56 78).",
     "phonePlaceholder": "06 12 34 56 78",
     "faceRequired": "Choisissez la photo du visage.",
@@ -561,7 +561,7 @@
       "saved": "Droits enregistrés",
       "shopHint": "Brouillons seulement : les autres droits sont grisés.",
       "shopBad": "Un téléphone d'atelier ne peut pas avoir : {{codes}}.",
-      "sitePrices": "Attention : droits de chantier et de prix ensemble. Le stock reste limité à ses chantiers, mais « {{codes}} » montre aussi les prix hors de ses chantiers (ex. réceptions du dépôt).",
+      "sitePrices": "Attention : droits de chantier et de prix ensemble. Le stock reste limité à ses chantiers, mais « {{codes}} » montre aussi les prix hors de ses chantiers (ex. réceptions de l’entrepôt).",
       "later": "arrive avec les assistants IA",
       "calcPriceNote": "Prix de vente et devis. Les coûts et les marges demandent aussi « Voir les coûts ».",
       "refused": {
@@ -1008,7 +1008,7 @@
     "tooLarge": "Choisissez une image de 5 Mo maximum.",
     "vat": "Régime de TVA",
     "vatHint": "Indiquez le libellé figurant dans vos documents. Ce champ est descriptif.",
-    "invalidVat": "Saisissez un libellé sur une ligne de {{max}} caractères maximum.",
+    "invalidVat": "Saisissez une désignation sur une ligne de {{max}} caractères maximum.",
     "save": "Enregistrer le logo et le régime de TVA",
     "saveError": "Impossible d’enregistrer ces informations. Réessayez.",
     "saved": "Informations enregistrées."
@@ -1070,7 +1070,7 @@
   },
   "offline": {
     "title": "Travailler sans internet",
-    "desc": "Le dépôt et les chantiers continuent quand le réseau coupe. Leur travail part tout seul au retour du réseau. Chaque téléphone personnel garde les noms et les quantités pendant 7 jours, jamais les prix. En cas de perte d'un téléphone, retirez-le dans Appareils.",
+    "desc": "L’entrepôt et les chantiers continuent quand le réseau coupe. Leur travail part tout seul au retour du réseau. Chaque téléphone personnel garde les noms et les quantités pendant 7 jours, jamais les prix. En cas de perte d'un téléphone, retirez-le dans Appareils.",
     "error": "Le changement n'a pas été enregistré. Réessayez.",
     "ownerOnly": "Seul le propriétaire peut changer ce choix.",
     "open": "Voir le travail en attente",

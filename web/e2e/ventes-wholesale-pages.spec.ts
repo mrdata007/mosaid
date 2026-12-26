@@ -37,7 +37,7 @@ test('delivery zones: add with Enter, edit and toggle without leaving the list',
   await body.getByRole('button', { name: 'Enregistrer' }).click();
   const active = body.getByRole('checkbox', { name: 'Active Agdal nord' });
   await expect(active).toBeChecked();
-  expect(await active.locator('..').evaluate((label) => label.clientHeight)).toBeGreaterThanOrEqual(isMobile ? 48 : 44);
+  expect(await active.locator('..').evaluate((label) => label.clientHeight)).toBeGreaterThanOrEqual(isMobile ? 48 : 36);
   await active.click();
   await expect(active).not.toBeChecked();
   expect(credit.zones.at(-1)).toMatchObject({ name: 'Agdal nord', active: false, position: 3 });
@@ -96,7 +96,7 @@ for (const lang of ['fr', 'ar']) {
     const own = row.getByRole('textbox');
     const save = roles.getByRole('button', { name: lang === 'fr' ? 'Enregistrer' : 'حفظ' });
     await expect(applied).toHaveText('0,00 %');
-    expect(await role.evaluate(el => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(isMobile ? 48 : 44);
+    expect(await role.evaluate(el => el.getBoundingClientRect().height)).toBeGreaterThanOrEqual(isMobile ? 48 : 36);
     await role.fill('101');
     await expect(role).toHaveAttribute('aria-invalid', 'true');
     await expect(role).toHaveAccessibleDescription(/0.*100/);
@@ -174,9 +174,9 @@ for (const lang of ['fr', 'ar']) {
     const name = REP_CUSTOMERS[0]!.name;
     const customer = body.getByRole('button', { name, exact: true });
     await expect(customer).toBeVisible();
-    await expect(customer).toHaveAccessibleDescription(lang === 'ar' ? /^قريب من السقف الرصيد المفتوح 800,00\u00a0DH$/ : /^Proche de la limite Solde ouvert 800,00\u00a0DH$/);
+    await expect(customer).toHaveAccessibleDescription(lang === 'ar' ? /^قريب من السقف الرصيد المفتوح \u2066?800,00\u00a0DH\u2069?$/ : /^Proche de la limite Solde ouvert 800,00\u00a0DH$/);
     await expect(customer.locator('.mo-money')).toHaveAttribute('dir', 'ltr');
-    await expect(customer.locator('.mo-money')).toHaveText('800,00 DH');
+    await expect(customer.locator('.mo-money')).toHaveText(lang === 'ar' ? /^\u2066?800,00\sDH\u2069?$/ : /^800,00\sDH$/);
     await fits(page);
     const search = body.getByRole('searchbox');
     await search.fill('Maârif');
@@ -189,7 +189,7 @@ for (const lang of ['fr', 'ar']) {
     await body.getByRole('button', { name: lang === 'ar' ? 'طلبية جديدة' : 'Nouvelle commande' }).click();
     await body.getByRole('searchbox').fill(TABLE.code);
     await body.getByRole('button', { name: `${TABLE.name} · ${TABLE.code}` }).click();
-    await expect(body.getByTestId('rep-price')).toHaveText('100,00 DH');
+    await expect(body.getByTestId('rep-price')).toHaveText(lang === 'ar' ? /^\u2066?100,00\sDH\u2069?$/ : '100,00 DH');
     await fits(page);
     await body.getByRole('button', { name: lang === 'ar' ? 'إرسال إلى المكتب' : 'Envoyer au bureau' }).click();
     // The confirmation and loading live regions coexist until the submitted draft reopens.

@@ -104,7 +104,7 @@ html.o-scan-open {
   aspect-ratio: 16 / 9;
   border: 0.2rem solid var(--o-color-on-primary);
   border-radius: 0.75rem;
-  box-shadow: 0 0 0 100vmax color-mix(in srgb, var(--o-color-text-strong) 45%, transparent);
+  box-shadow: 0 0 0 100vmax color-mix(in srgb, var(--mo-ink) 45%, transparent);
 }
 
 .o-scan__state {

@@ -7,7 +7,7 @@ Deeper references (do not duplicate them here): `design/DESIGN-SYSTEM.md` (v0.3,
 ## 0. The five rules (if you read nothing else)
 
 1. **Picture first, text second.** An icon or big number, then a short label. One question per screen on a phone.
-2. **Phone first.** Design at 390 px, then check 1440 px. Tap targets 44 px or more.
+2. **Phone first.** Design at 390 px, then check 1440 px. Tap targets 44 px or more with a finger; a mouse gets 36 px controls.
 3. **Colour never works alone.** Every status has a colour AND a shape. Green / orange / red mean status only.
 4. **Money follows rights.** No right = no figure (hide it, do not grey it). TTC is the amount to pay.
 5. **Both languages, always.** Every string in `fr` AND `ar`. Logical CSS only (no `left` / `right`). Western digits only.
@@ -107,9 +107,13 @@ Copies: `design/tokens.css` and `preview/tokens.css` are copies for design and t
 - 2026-12-14: owner replaced amber/yellow with orange braise + indigo draft. A draft shares the info tint: its dashed border and document shape tell it apart.
 - Worst status wins when several apply: red, orange, indigo loop, draft, green.
 - Orange text is always `--mo-warn-ink` (the fill is for shapes).
+- **A state is never a solid block** on a customer screen. A row, card, banner, ribbon or calendar event that says OK, wrong or in progress takes a pale pair: `--o-color-tone-{ok,warn,danger,info}-{bg,ink}` (solid only outside the customer skin, `brand-map.css`). Small dots and legend swatches stay solid.
+- **No one-sided coloured edge** (a thick bar on one side of a card or row). Tint the whole box or draw one hairline all round.
+- Black fills are for the rail only. Window and panel headers (search, assistant, user menu) sit on the surface colour.
 - A grey ring (`.mo-dot`) is **not** a status: it means "empty slot" (step to come, PIN try left).
 - App tile hues (`tokens.css:62-68`): indigo, violet #7C3AED, blue #1D4ED8, teal #0E7490, pink #BE185D, slate #475569. None is a status colour.
 - Pie slices (`views/graph/slices.ts`): the six app tile hues in five tints, 30 colours, 3:1 on the page in both themes. Bars and lines keep the one chart colour (`--o-color-chart`).
+- A bar chart that compares things (customers, sellers, products) starts largest first; one over months, years or dates keeps time order. In the flat list, bars are thin, on a track, 60rem wide at most.
 
 ### 3.3 Colour, customer skin and dark (`customer.css`)
 
@@ -129,8 +133,8 @@ All customer screens (`html[data-customer]`) use these `--design-*` tokens; dark
 | `--design-selected` / `-ink` | #e7e5fe / #2217a3 | #30295e / #d7d3ff |
 | status ink / bg (ok, warn, danger, draft) | as 3.2 | ok #9de7ba / #17382d; warn #ffb08a / #3a1a0d (fill #ff8a5b); danger #ffb4c0 / #482432; draft #a49dfb / #1b1846 (fill #2e2873) |
 
-- Theme switch: `web/src/styles/appearance.ts` (saved choice `ui.theme`, else the system `prefers-color-scheme`); sets `html[data-theme]`.
-- Primary buttons are a vertical gradient: light `--btn-top` to `--btn-bottom` (`customer.css:1286-1296`), dark `#4a3bec` to `#2c1fb8` (`:1300-1311`). Danger uses `--btn-danger-*`. Secondary, outline and light-primary use `--btn2-*`.
+- Theme switch: `web/src/styles/appearance.ts` (saved choice `ui.theme`, else the system `prefers-color-scheme`); sets `html[data-theme]`. The light / dark choice is one item of the user menu at every width (`shell/Navbar.tsx` `ThemeMenuItem`), never a control of the top bar.
+- Every button is flat: no gradient, no shadow. Primary is solid `--mo-indigo` (`--mo-indigo-hover` on hover); secondary and light-primary are the sheet surface with a `--design-rule` border; danger is solid `--btn-danger`; link buttons are text only. The focus ring is `--o-focus` (`customer.css`, "Buttons are flat").
 - `brand-map.css` still holds legacy measured colours (teal link `#017e84`, `#dc3545` danger). They only show on screens outside the customer skin. Do not copy them into new work.
 
 ### 3.4 Type scale (`tokens.css:79-94`)
@@ -162,7 +166,7 @@ All customer screens (`html[data-customer]`) use these `--design-*` tokens; dark
 | Focus ring | `--mo-focus` (2 px gap + 2 px indigo), `--mo-focus-on-dark` (indigo-300), `--mo-focus-touch` (3 + 4 px) | 117-119 |
 | Motion | `--mo-ease` cubic-bezier(.2,.7,.2,1), `--mo-fast` 120 ms, `--mo-slow` 240 ms | 122-124 |
 
-- Offices sit on 1 px borders, not shadows. Shadows are only for things that float. The customer skin sets dropdown, dialog and tile shadows to `none` (`customer.css:105-107`) and uses borders and the gradient depth on buttons instead.
+- Offices sit on 1 px borders, not shadows. Shadows are only for things that float. The customer skin sets dropdown, dialog and tile shadows to `none` (`customer.css:105-107`) and uses borders instead. Buttons have no depth.
 - Motion answers an action (press, open, enter). Screen enter is a 240 ms fade, panels a 120 ms 4 px slide (`customer-motion.css:68-86`).
 
 ### 3.6 Density (`tokens.css:126-160`)
@@ -177,6 +181,8 @@ All customer screens (`html[data-customer]`) use these `--design-*` tokens; dark
 | `--mo-gutter` | 16 | 16 | 20 |
 
 Phone density applies automatically on `(pointer: coarse), (max-width: 640px)`.
+
+In the customer skin, control heights follow `--design-hit`: **44 px with a finger, 36 px with a mouse** on a computer (`(pointer: fine) and (width >= 64em)`, `customer.css`). Size a control with `var(--design-hit, 44px)`, never a fixed 44 px.
 
 ---
 
@@ -209,11 +215,26 @@ Between 640 and 768 px the density is "desktop" but the layout is "phone". Test 
 
 ### 4.3 Desktop rules
 
+- **Controls are 36 px with a mouse**, 44 px with a finger (see 3.6). A record's bar is one line at 1280.
 - Sheet max width 1140 px (`--mo-sheet-max`), chatter 400 px (`--mo-chatter-w`).
 - Customer shell: floating rail on the start side (`--design-rail` 192 to 240 px, 72 px folded), `--design-gap` clamp(16px, 1.7vw, 24px) around everything, cards radius 18 (`customer.css:21-26`, `customer-layout.css`).
+- **Top of a desktop screen** (>= 64em): 12 px inset, the trial bar on one line, a 56 px top bar (app and company names, search, Mosaid IA, activities, notices, user) and the path line under it (45 px). Keep it that short: a list's first row has to start high. Controls in the top bar are quiet (bordered, surface fill); the solid indigo button belongs to the page.
+- **Rail**: Accueil first, then the groups of the Applications page (`shell/home-domains.ts`) under 12 px headings (`role="group"`), flat when there are 6 apps or fewer; folded, a thin line stands for each heading. Rows are 32 px with a mouse, 44 px with a finger. The open app is scrolled into view.
+- **One launcher for Mosaid IA**: the top bar's button. The floating button is drawn only where there is no top bar; nothing on desktop keeps room beside it.
+- **Skip link**: « Aller au contenu » is the first Tab stop and focuses the page's one `<main>`. A screen inside the shell never renders a second `<main>`.
 - Dense tables need a real label column. A label that wraps to 3 lines at 1440 px is too narrow (QA #413). Nothing may overprint another column.
 - Text under 12 px is not allowed, 11 px was flagged in QA.
 - Hover is a bonus only: hover lift is gated to `(hover: hover) and (pointer: fine)` (`customer-motion.css:6`).
+
+#### Reading page (a saved document that is no longer edited)
+
+Quotes, orders, invoices and other documents with a `document` definition (`views/bureau/RecordDesk.tsx`, `desk.css`).
+
+- **A click in a list and the record's address show the same page.** A document that can still be edited (a draft) opens in the full form both ways. « Détails et historique » opens the full form (tabs, chatter).
+- **Inside the app frame**, like any page: rail, top bar, path line, skip link, assistant button. No second Mosaid logo.
+- The record title has the font and size of the form's title (`.o-sheet__title`). State marks (ribbon, badge, status chip) are the form's own.
+- The list's neighbours are a panel beside the document from **80em (1280 px)**, with the list's own numbers and status marks. Below that it folds away; previous / next stay in the header. No list (opened by address): no panel.
+- The phone keeps its full-screen page, opened from a list only.
 
 ---
 
@@ -223,23 +244,24 @@ Class prefixes: `o-*` shared components (views, shell), `mo-*` Mosaid-only (auth
 
 | Component | Use it when | Source | States and rules |
 |---|---|---|---|
-| **Button** `.o-btn` | any action | `views/states/states.css:107`; skin `customer.css:1280-1390` | `--primary` (one per screen area, indigo gradient), `--secondary`, `--outline`, `--light-primary`, `--danger`. Height 44 on phone (`--o-btn-h`). Disabled = pale, and the reason is written next to it, not only implied (QA #413: « Faire le devis » blocked says why). Busy = stays same width |
+| **Button** `.o-btn` | any action | `views/states/states.css:107`; skin `customer.css:1280-1390` | `--primary` (one per screen area, solid indigo, flat), `--secondary`, `--outline`, `--light-primary`, `--danger`. Height 44 with a finger, 36 with a mouse (`--o-btn-h`). Disabled = pale, and the reason is written next to it, not only implied (QA #413: « Faire le devis » blocked says why). Busy = stays same width |
 | **Field** `.o-field__input` | typed value | `views/form/form.css:240-270` | rest = bottom hairline, hover darker, focus = full indigo border + ring, `aria-invalid="true"` = red border + message that says how to fix, read-only = no line. Always a visible label. Never rewrite what is typed (see 6.3) |
 | **Many2One / date / file** | pick a record, a date, a file | `views/form/Many2One.tsx`, `DateInput.tsx`, `FilePicker.tsx` | open on tap, 44 px rows, show "no result" text |
 | **Card** (`.design-*`, `.o-calc-card`, kanban card) | one thing = one card | `views/kanban/kanban.css:14`; `apps/accueil/accueil.css` | radius 10 to 18, 1 px border, picture first. Whole card is the link |
-| **List** `.o-list` | many records, compare columns | `views/list/ListView.tsx`, `list.css`, `phone-cards.css` | 40 px rows (52 on phone). Amounts end-aligned, status chip last. A group row says words (« Rejeté (1) »), never the server's code: `groupLabel` in `views/list/group-label.ts`, for the kanban columns too. Empty, loading, filtered-empty, error all handled. On phone becomes cards |
-| **Kanban** `.o-kanban`, `DragBoard` | work moves through stages | `views/kanban/KanbanView.tsx`, `dragboard.css` | column head = stage + count. Dragging = lifted. Progress bar on the card (#401). Keyboard alternative to drag. Read-only cards keep their links focusable and omit the drag control. On boards with `touchHold`, swipe to scroll and hold to move a card. |
-| **List summary** `ListSummary` | read totals for the current filters | `views/bureau/Bureau.tsx` | Use the server total for a permitted column. Set `groupSumLabelKey` when the field has a different meaning in this view, such as estimated revenue in CRM. |
+| **Page header** `ControlPanel` | the top of every list, record, settings page and board | `views/ControlPanel.tsx`, `controlpanel.css`, `views/bureau/bureau.css` | **One look in the customer build** (every app; the replica keeps the old one). One h1, Outfit 30 px (`--mo-touch-num-md`), at the start. On a computer: title, search, tools, then Nouveau at the far end, on one row (two rows under 64em). Nouveau is passed as `create` or `actions`, never put in `start` by a page, so reading and tab order match. When the empty state has its own primary button, the header one turns outline: one solid indigo per page top. On a phone Nouveau stays first in the DOM |
+| **List** `.o-list` | many records, compare columns | `views/list/ListView.tsx`, `list.css`, `phone-cards.css` | In the customer build one card with hairlines, 48 px rows with a mouse (52 on phone), no inner cards or shadow. The name or number and one amount column are at 600, the rest 400; a heading and its values share one edge, only amounts and quantities at the end. Status chip last. A group row says words (« Rejeté (1) »), never the server's code: `groupLabel` in `views/list/group-label.ts`, for the kanban columns too. Empty, loading, filtered-empty, error all handled. On phone becomes cards |
+| **Kanban** `.o-kanban`, `DragBoard` | work moves through stages | `views/kanban/KanbanView.tsx`, `dragboard.css` | column head = stage + count. A draggable card is a `role="group"`, never a button around links. A six-stage board fits 1920 px without sideways scroll and scrolls only inside itself below that. Dragging = lifted. Progress bar on the card (#401). Keyboard alternative to drag. Read-only cards keep their links focusable and omit the drag control. On boards with `touchHold`, swipe to scroll and hold to move a card. |
+| **List summary** `ListSummary` | read totals for the current filters | `views/bureau/Bureau.tsx` | Use the server total for a permitted column. One line on a computer; HT and TTC are two figures of their own (nothing to unfold). Set `groupSumLabelKey` when the field has a different meaning in this view, such as estimated revenue in CRM. |
 | **Form sheet + Statusbar** | one record | `views/form/FormView.tsx`, `Statusbar.tsx`, `form.css:100`, `formbar.css` | actions left (primary first), steps right. `aria-current="step"` on current step. All buttons disabled while an action runs. Phone: current step only, sticky primary |
 | **Step bar (wizard)** `.o-calc-steps` | guided multi-step flow | `apps/calculateur/calc.css:139-171` | numbered discs, done = indigo outline + tick, label truncated with ellipsis; max 5 steps on 390 px |
 | **Search + facets** | find and filter | `views/search/SearchBar.tsx`, `SearchPanel.tsx`, `search.css` | RTL fix in #399. Filter-empty state names the active filters and offers "show all" (`views/states/FilterEmpty.tsx`) |
 | **View switcher / pager** | change view / page | `views/ViewSwitcher.tsx`, `Pager.tsx` | max two views on phone, as a menu |
 | **Menu / dropdown** `.o-dropdown__menu` | secondary actions | `views/Dropdown.tsx` | the Calculateur line "⋯" menu replaced 3 text buttons per line (#413). Items 44 px on phone, closes on Esc and outside tap |
-| **Dialog** `<Dialog>` | confirm, short form | `views/dialog/Dialog.tsx`, `dialog.css:17` | title + close, body, footer buttons (primary first). Focus goes in, Tab stays inside, Esc closes, focus returns. Money dialogs: plain fact, amount in DH, PIN inside |
+| **Dialog** `<Dialog>` | confirm, short form | `views/dialog/Dialog.tsx`, `dialog.css:17` | title + close, body, footer buttons (primary first). Focus goes in, Tab stays inside, Esc closes, focus returns. Money dialogs: plain fact, amount in DH, PIN inside. In a form, labels, fields, group titles and « add a line » links share one start edge; a value sits 12px or more inside its box |
 | **Toast** `useToast()` | "it worked" or a plain refusal | `views/states/states.tsx:119-165`, `states.css:65-80` | `success(text)` green circle, `warning(text)` red square; 4 s (`TOAST_MS`); `role="status"` `aria-live="polite"`; close button with `aria-label`. Same verb as the button ("Envoyer" then "envoyé") |
 | **Chip / badge** `.o-badge`, `StatusChip` | a status in a row or card | `apps/calculateur/ui.tsx:106-117`, `chips.css`; `.o-badge` `list.css:713` | shape + word, never colour alone. Use plain words: « Formule / Tarif / Modèle / Saisi » were flagged as jargon (QA #413). Devis and Factures chips: #404. Stock « Rupture » / « Bas »: #403 |
 | **Loading** `<Loading rows>` | data not here yet | `views/states/states.tsx:10`, skeleton `states.css:47` | grey bars shaped like the content, `role="status" aria-busy`. Shimmer stops under reduced motion |
-| **Empty state** `<Empty>` | no records yet | `views/states/states.tsx:30` | small drawing, one sentence saying what will appear, **one primary button that creates the first record**, optional secondary (« Importer depuis Excel »). Added everywhere in #396. A filtered-empty is different: `ListEmpty` / `FilterEmpty` |
+| **Empty state** `<Empty>` | no records yet | `views/states/states.tsx:30` | small drawing, one sentence saying what will appear, **one primary button that creates the first record**, optional secondary (« Importer depuis Excel »). Added everywhere in #396. A list with no text of its own says « Les éléments de la liste « X » apparaîtront ici. » (`list.emptyNamed`, from its own name), with Nouveau only for someone who may create. A search with no result says so (`list.noResult`) and offers to clear it. A filtered-empty is different: `ListEmpty` / `FilterEmpty` |
 | **Error state** `<ErrorState>` | a read failed | `views/states/states.tsx:72`, keys `errors.*` in `i18n/*/common.json:38+` | `role="alert"`, red square, one plain sentence from `errorKey()` (network, forbidden, notFound, busy, plan locked...), the request reference, a « Réessayer » button. `ErrorBoundary` catches crashes, navbar stays usable |
 | **PartError** | one small part of a screen failed (a picker, a hint list) | `apps/calculateur/ui.tsx:119-128` | one sentence in place (`calc:errors.loadPart`), `role="alert"`. **Never** a big red block saying the whole thing failed (QA #413 must-fix 1) |
 | **AuthError** | sign-in and PIN screens | `auth/AuthCardFrame.tsx:44-50`, `auth.css:69-77` | `role="alert"`, danger ink, collapses when empty. Split sign-in screens start the box with a warning sign (#417). Wording comes from `auth.json`, never from the server code |
@@ -276,7 +298,9 @@ Component rules:
 ### 6.2 Digits, money, Latin words
 
 - **Western digits (0-9) only**, in French and in Arabic (decision 2026-12-05). No Arabic-Indic digits in output. `formatNumber2` and `formatMoney` produce the one format.
-- **Money format:** number, non-breaking space, `DH`: `1 234,50 DH` (`i18n/format.ts:10, 36-39`). Group separator is a space, minus is `-`. "MAD" only in data exports; typing DH or MAD both work.
+- **Money format:** number, non-breaking space, `DH`: `1 234,50 DH` (`i18n/format.ts:10, 36-39`). Group separator is a no-break space, U+00A0 (`GROUP` in `i18n/format.ts`, for amounts and counts; never the narrow U+202F, which is too thin to read on screen; typed or pasted input accepts both), minus is `-`. "MAD" only in data exports; typing DH or MAD both work.
+- **In document lines** (read mode), receipts, supplier invoices, orders and chart axes and tooltips, an amount keeps the full format with `DH`, also under a column headed « Hors taxes ». A quantity has no needless decimals (`2`, `1,5`), the same on every document. Typed fields stay as typed.
+- **Columns of document lines** are at least 12 px apart (`--mo-s-3` on each side of a cell), in French and Arabic.
 - **`DH` and `Mosaid` stay in Latin letters inside Arabic.** They sit in an isolated LTR run (`<Money>`, `<bdi>`, `.mo-money`, `unicode-bidi: isolate`) so the sentence order does not scramble.
 - Arrow or colon between two figures in Arabic scrambles unless each figure is its own isolated run. Put "old, then new" on **separate lines** (done in #413 for « Nouveaux prix dans vos achats »).
 - Customer and product names in Latin script are data. Leave them.
@@ -353,7 +377,7 @@ New strings: add the key to **both** `web/src/i18n/fr/<ns>.json` and `web/src/i1
 |---|---|---|
 | Text contrast | 4.5:1 or better, all text pairs (lowest: placeholder 4.79, muted on paper 5.93, green text on white 5.39) | `tokens.css` comments; `design/DESIGN-SYSTEM.md` 6 |
 | Graphics contrast | 3:1 for status shapes and control borders | `--mo-line-strong` 3.53:1; `--mo-warn` 3.88:1 |
-| Not colour alone | status = colour + shape; current tab = underline + weight; selected = tick; error = icon + text | `Shape.tsx` |
+| Not colour alone | status = colour + shape; current tab = underline + weight; selected = tick; error = icon + text; a link among words or in a table cell is underlined (`styles/base.css`) | `Shape.tsx` |
 | Dark mode | the dark pairs keep 4.5:1; check any new colour in both themes | `customer.css:125-143` |
 | Focus | always visible. `:focus-visible` sets `box-shadow: var(--o-focus)` and removes the outline. 2 px gap + 2 px indigo (customer skin: 2 + 5 px, accent colour). Landing: 3 px indigo outline, 2 px offset | `base.css:40-43`, `customer.css:104`, `landing/styles.css:56` |
 | Never `outline: none` without a replacement ring | | |
@@ -479,14 +503,36 @@ Examples come from the screenshot reviews of the Calculateur (`erp-data/reviews/
 
 ---
 
-## 12. Before you open a UI PR
+## 12. Design standard
+
+Design reviews are judged against these lines. Each is true or false on a screen.
+
+1. In a list, one amount column and the record's name or number are at 600; every other cell is 400.
+2. A heading and its values share one edge. Only amounts and quantities are at the end.
+3. A one-line list row is 48 px with a mouse. A table is one card, without inner cards or shadow.
+4. With a mouse, controls in one row have one height, 36 px. With a finger, 44.
+5. One solid indigo button per area; every button is flat.
+6. Indigo means action, link or selection. It is never a decoration, an edge or a block background.
+7. Red, orange, green mean a state, as chip, text or pale notice; never a solid block.
+8. A card never holds another card with border or shadow. Inside a card, use space or a hairline.
+9. Shadows only on what floats: menu, dialog, sticky bar.
+10. On a record or a document, the two largest texts are its name or number and its main amount. Section titles are at most 20 px.
+11. A record's bar is one line at 1280 for a 30-letter name.
+12. Space between blocks of a page is constant (24 px); between label and value 4 px; between fields 16 to 20 px.
+13. Page content starts and ends on the same vertical lines as the list pages, or stops at 1400 px.
+14. The same object (filter, smart button, avatar, empty state, notice) has one look in every app.
+15. Arabic: same hierarchy, titles at 600, every start edge on the right, also for Latin names. Dark: neutral surfaces, the only strong purple is action and selection.
+
+---
+
+## 13. Before you open a UI PR
 
 - [ ] Used tokens only (no hex, no font name, no `left` / `right`).
 - [ ] Phone 390 px and desktop 1440 px both checked; 768 px edge checked for lists and forms.
 - [ ] FR and AR strings added under the same key; plural keys, no "(s)".
 - [ ] Arabic screen looked at: mirrored, digits Western, `DH` and `Mosaid` Latin, no scrambled arrows.
 - [ ] Loading, empty, error, disabled (and missing price) states exist.
-- [ ] Tap targets 44 px or more; focus ring visible; icon-only buttons labelled.
+- [ ] Tap targets 44 px or more with a finger, controls 36 px with a mouse; focus ring visible; icon-only buttons labelled.
 - [ ] Money hidden (not greyed) from people without the right; TTC is the amount to pay.
 - [ ] No input value rewritten while typing.
 - [ ] Dark theme looked at if you added a colour.

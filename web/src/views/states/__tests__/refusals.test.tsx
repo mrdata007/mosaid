@@ -14,7 +14,7 @@ const REASONS: [FailureCode, RegExp, RegExp][] = [
   ['duplicate_partner', /a déjà cet ICE ou ce nom/, /بنفس التعريف الموحد للمقاولة \(ICE\)/],
   ['invalid_ice', /ICE.*15 chiffres/, /التعريف الموحد للمقاولة \(ICE\).*15 رقماً/],
   ['empty_document', /aucune ligne/, /أي سطر/],
-  ['invalid_rate', /taux de TVA/, /الضريبة على القيمة المضافة/],
+  ['invalid_rate', /taux de TVA/, /نسب TVA/],
   ['invalid_quantity', /quantité/, /الكميات/],
   ['invalid_amount', /montant/, /المبالغ/],
   ['totals_mismatch', /total ne correspond pas/, /المجموع لا يطابق/],
@@ -68,7 +68,7 @@ describe('a refusal is said with its reason', () => {
   it('no right, no connection, a server error and an unknown refusal keep their sentence and the red square', () => {
     expect(errorKey(refusal('forbidden_role', 403))).toBe('errors.forbidden');
     expect(errorKey(refusal('network', 0))).toBe('errors.network');
-    expect(errorKey(refusal('internal', 500))).toBe('errors.generic');
+    expect(errorKey(refusal('internal', 500))).toBe('errors.server');
     expect(errorKey(refusal('unknown_code', 409))).toBe('errors.generic');
     expect(errorKey(new Error('empty_document'))).toBe('errors.generic');
     render(<ErrorState error={refusal('internal', 500)} />);
@@ -97,5 +97,19 @@ describe('ErrorState reveal', () => {
     // the same refusal after a second click is a new answer
     rerender(<ErrorState error={refusal('empty_document', 400)} reveal />);
     expect(shown).toHaveLength(2);
+  });
+});
+
+describe('the failures nobody can correct are told apart', () => {
+  it.each([
+    [new ApiFailure(0, 'network'), 'errors.network'],
+    [new ApiFailure(429, 'rate_limited'), 'errors.busy'],
+    [new ApiFailure(429, 'unknown_code'), 'errors.busy'],
+    [new ApiFailure(403, 'forbidden_role'), 'errors.forbidden'],
+    [new ApiFailure(404, 'not_found'), 'errors.notFound'],
+    [new ApiFailure(500, 'unknown_code'), 'errors.server'],
+    [new ApiFailure(502, 'unknown_code'), 'errors.server'],
+  ] as const)('%o -> %s', (failure, key) => {
+    expect(errorKey(failure)).toBe(key);
   });
 });

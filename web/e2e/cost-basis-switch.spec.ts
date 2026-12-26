@@ -190,9 +190,9 @@ test.describe('W3-A5: TTC -> HT stock switch (dry run + confirm)', () => {
     await page.goto('/a/comptabilite/parametres');
     await page.getByRole('button', { name: 'Passer en hors taxes' }).click();
     const dialog = page.getByRole('dialog', { name: 'Passer le stock en hors taxes' });
-    await expect(dialog.getByText(/Part estimée au taux TVA de l'article/)).toBeVisible();
+    await expect(dialog.getByText(/Part estimée au taux TVA du produit/)).toBeVisible();
     await expect(dialog.getByText(/Part non couverte \(sans taux de TVA\)/)).toBeVisible();
-    await expect(dialog.getByText('Articles non couverts (aucun taux de TVA)')).toBeVisible();
+    await expect(dialog.getByText('Produits non couverts (aucun taux de TVA)')).toBeVisible();
     await expect(dialog.getByText('Estimé').first()).toBeVisible();
     await expect(dialog.getByText('Non couvert').first()).toBeVisible();
   });

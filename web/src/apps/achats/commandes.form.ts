@@ -171,12 +171,13 @@ export function poFromPrefill(base: PoDraft, p: PoPrefill): PoDraft {
   };
 }
 
-export function validatePo(d: PoDraft): Record<string, 'required' | 'invalidNumber' | 'invalidAmount' | 'noLines'> {
-  const e: Record<string, 'required' | 'invalidNumber' | 'invalidAmount' | 'noLines'> = {};
+export function validatePo(d: PoDraft): Record<string, 'required' | 'invalidNumber' | 'invalidAmount' | 'noLines' | 'chooseProduct'> {
+  const e: Record<string, 'required' | 'invalidNumber' | 'invalidAmount' | 'noLines' | 'chooseProduct'> = {};
   if (!d.supplier) e.supplier = 'required';
   const priced = d.lines.filter((l) => !l.typed);
   if (d.lines.length === 0) e.lines = 'noLines';
-  else if (d.lines.some((l) => !l.service && (!l.item || !l.unitId)) || priced.some((l) => l.vatRateBp === null || l.price.trim() === '')) e.lines = 'required';
+  else if (d.lines.some((l) => !l.service && !l.item)) e.lines = 'chooseProduct';
+  else if (d.lines.some((l) => !l.service && !l.unitId) || priced.some((l) => l.vatRateBp === null || l.price.trim() === '')) e.lines = 'required';
   else if (d.lines.some((l) => { const q = parseStockQty(l.qty); return q === null || q <= 0; })) e.lines = 'invalidNumber';
   else if (priced.some((l) => { const p = parseMoney(l.price); return p === null || p < 0; })) e.lines = 'invalidAmount';
   return e;

@@ -135,6 +135,12 @@
   flex-basis: 100%;
 }
 
+/* the two choices of the owner transfer take the whole width: the name chosen is read in full */
+.mo-admin__recovery > .o-field {
+  flex-basis: 100%;
+  grid-template-columns: minmax(0, 1fr); /* the label above: beside it the select has too little room */
+}
+
 .mo-admin__recovery .o-field__input {
   flex: 1 1 16rem;
   min-inline-size: 0;
@@ -156,6 +162,15 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 8px;
+}
+
+/* one box per line, each its whole line to click */
+.mo-mail__check,
+.o-settings__fieldset > label.o-settings__desc {
+  display: flex;
+  align-items: center;
+  gap: var(--mo-s-3);
+  min-block-size: var(--mo-s-7);
 }
 
 .mo-mail__confirm > .o-settings__desc {
@@ -279,7 +294,7 @@
 
 .o-company-metadata button {
   justify-self: start;
-  min-block-size: 44px;
+  min-block-size: var(--design-hit, 44px);
   white-space: normal;
 }
 
@@ -295,13 +310,13 @@
 }
 
 html[data-customer] .mo-general :is(.o-settings__link, .o-settings__app, .o-btn, .o-field__input) {
-  min-block-size: 44px;
+  min-block-size: var(--design-hit, 44px);
 }
 html[data-customer] .mo-general .mo-admin__go { display: inline-flex; align-items: center; gap: 8px; }
 html[data-customer] .mo-general .o-settings__app-icon { inline-size: 20px; block-size: 20px; color: var(--o-color-primary); }
 @media (width < 48em), (pointer: coarse) {
   .o-settings :is(.mo-activity-types__edit, .o-field__input, .o-settings__link, .mo-lang__btn) {
-    min-block-size: 44px;
+    min-block-size: var(--design-hit, 44px);
   }
   .o-settings__link { display: inline-flex; align-items: center; }
 }
@@ -312,7 +327,7 @@ html[data-customer] .mo-general .o-settings__app-icon { inline-size: 20px; block
 .mo-setnav__body {
   --mo-setnav-w: 16rem;
   --mo-setnav-min-w: 13rem;
-  --mo-setnav-row: 44px;
+  --mo-setnav-row: var(--design-hit, 44px);
   --mo-setnav-row-phone: 52px;
   --mo-setnav-bar: 3px;
   --mo-setnav-icon: 20px;
@@ -411,7 +426,7 @@ html[data-customer] .mo-general .o-settings__app-icon { inline-size: 20px; block
   display: inline-flex;
   align-items: center;
   gap: 6px;
-  min-block-size: 44px;
+  min-block-size: var(--design-hit, 44px);
   padding-inline: 16px;
   color: var(--o-color-link);
   font-weight: var(--o-font-weight-strong);
@@ -547,7 +562,7 @@ html[data-customer] .mo-docs[data-bureau] .mo-docs__ai[data-tone="success"] {
 .mo-settings-list-banner { display: contents; }
 
 :is(.mo-general, .mo-new-person, .mo-docs, .mo-admin__grid, .mo-settings-people, .o-list-view:has(.mo-settings-list-banner), [data-form^="parametres."]) {
-  --settings-hit: max(var(--mo-tap-min), calc(var(--mo-s-9) + var(--mo-s-2)));
+  --settings-hit: max(var(--mo-tap-min), var(--design-hit));
 }
 
 html[data-customer] :is(.mo-general, .mo-new-person, .mo-docs, .mo-settings-people, .o-list-view:has(.mo-settings-list-banner), [data-form^="parametres."])
@@ -595,11 +610,9 @@ html[data-customer] .o-list-view:has(.mo-settings-list-banner) .o-list__sort {
 .o-pending {
   flex: none;
   display: grid;
-  grid-template-columns: auto 1fr;
-  align-items: baseline;
-  gap: var(--mo-s-2) var(--mo-s-4);
-  margin: var(--mo-s-3) var(--mo-s-4);
-  padding: var(--mo-s-3) var(--mo-s-4);
+  grid-template-columns: minmax(0, 1fr);
+  margin: var(--mo-s-2) var(--mo-s-4) var(--mo-s-4);
+  padding: var(--mo-s-1) var(--mo-s-4);
   max-block-size: 35dvh;
   overflow: auto;
   background: var(--mo-surface);
@@ -607,11 +620,15 @@ html[data-customer] .o-list-view:has(.mo-settings-list-banner) .o-list__sort {
   border-radius: var(--mo-r-md);
 }
 
+.o-pending > details { min-inline-size: 0; }
+.o-pending > details[open] { padding-block-end: var(--mo-s-3); }
+.o-pending__head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--mo-s-2) var(--mo-s-4); min-block-size: var(--mo-tap-min); align-content: center; cursor: pointer; }
+.o-pending__head::after { content: ""; align-self: center; margin-inline-start: auto; inline-size: var(--mo-s-3); block-size: var(--mo-s-3); border-block-end: var(--mo-s-1) solid var(--mo-muted); border-inline-end: var(--mo-s-1) solid var(--mo-muted); transform: rotate(45deg); }
+.o-pending > details[open] > .o-pending__head::after { transform: rotate(225deg); }
 .o-pending__title { margin: 0; font-size: var(--mo-text-md); }
-.o-pending .o-settings__desc { margin: 0; color: var(--mo-muted); font-size: var(--mo-text-sm); }
+.o-pending .o-settings__desc { margin: 0; color: var(--mo-muted); opacity: 1; font-size: var(--mo-text-sm); }
 
 .o-pending__list {
-  grid-column: 1 / -1;
   min-inline-size: 0;
   margin: 0;
   padding: 0;
@@ -821,8 +838,8 @@ html[data-customer] .mo-general[data-bureau] .mo-setnav__item:focus-visible { ou
   white-space: normal;
 }
 .mo-general[data-bureau] .o-settings__link:hover { text-decoration: underline; }
-.mo-general[data-bureau] [data-section="onboarding"] { background: var(--design-positive-bg); }
-.mo-general[data-bureau] [data-section="onboarding"] .o-settings__h2 { color: var(--design-positive-ink); border: 0; margin: 0; padding: 0; }
+.mo-general[data-bureau] [data-section="onboarding"] { background: var(--bureau-card); }
+.mo-general[data-bureau] [data-section="onboarding"] .o-settings__h2 { color: var(--mo-text); border: 0; margin: 0; padding: 0; }
 .mo-general[data-bureau] [data-section="onboarding"] .o-settings__right {
   display: flex;
   flex-wrap: wrap;
@@ -852,32 +869,20 @@ html[data-customer] :is(.o-list-view:has(.mo-settings-list-banner), [data-form^=
   font: var(--mo-weight-wordmark) var(--o-title-font)/1.2 var(--mo-font-display);
   overflow-wrap: anywhere;
 }
-html[data-customer] :is(.o-list-view:has(.mo-settings-list-banner), [data-form^="parametres."]) > .o-cp { padding: var(--mo-s-4) var(--mo-s-5); border: 0; background: transparent; }
+html[data-customer] [data-form^="parametres."] .o-sheet__title.o-sheet__title { font-size: var(--mo-text-2xl); } /* audit M8: a record's title, as in every app */
+/* The list only: a record keeps the white bar of every record (bureau.css). Phones keep the flat bar for both. */
+html[data-customer] .o-list-view:has(.mo-settings-list-banner) > .o-cp { padding: var(--mo-s-4) var(--mo-s-5); border: 0; background: transparent; }
+@media (width < 48em) {
+  html[data-customer] [data-form^="parametres."] > .o-cp { padding: var(--mo-s-4) var(--mo-s-5); border: 0; background: transparent; }
+}
 html[data-customer] [data-form^="parametres."] .o-sheet { border: none; box-shadow: var(--settings-card); border-radius: var(--o-sheet-radius); }
-html[data-customer] .o-list-view:has(.mo-settings-list-banner) .o-list__scroll { padding-inline: var(--mo-s-5); }
-html[data-customer] .o-list-view:has(.mo-settings-list-banner) .o-list__scroll > .o-list {
-  border-collapse: separate;
-  border-spacing: 0 var(--mo-s-3);
-  background: transparent;
-}
-html[data-customer] .o-list-view:has(.mo-settings-list-banner) .o-list tbody { background: transparent; }
-html[data-customer] .o-list-view:has(.mo-settings-list-banner) .o-list__row {
-  border-radius: var(--mo-r-md);
-  box-shadow: var(--settings-card);
-  background: var(--mo-surface);
-}
-html[data-customer] .o-list-view:has(.mo-settings-list-banner) .o-list__row > td { background: transparent; border-block: 0; padding-block: var(--mo-s-3); }
-html[data-customer] .o-list-view:has(.mo-settings-list-banner) .o-list__row:is(:hover,[aria-selected="true"]) { background: var(--o-color-row-selected-bg); }
 html[data-customer] .o-list-view:has(.mo-settings-list-banner) .o-list__row [data-col="name"] { font-weight: var(--mo-weight-bold); }
-html[data-customer] .o-list-view:has(.mo-settings-list-banner) .o-list__row > td:first-child { border-start-start-radius: var(--mo-r-md); border-end-start-radius: var(--mo-r-md); }
-html[data-customer] .o-list-view:has(.mo-settings-list-banner) .o-list__row > td:last-child { border-start-end-radius: var(--mo-r-md); border-end-end-radius: var(--mo-r-md); }
 html[data-customer] .o-list-view:has(.mo-settings-list-banner) .o-cp__start { gap: var(--mo-s-4); }
 html[data-customer] .o-list-view:has(.mo-settings-list-banner) .o-btn--primary { background: var(--mo-indigo); color: var(--design-on-ink); box-shadow: none; }
 html[data-customer] .o-list-view:has(.mo-settings-list-banner) .o-btn--primary:hover { background: var(--mo-indigo-hover); }
 html[data-customer] .o-list-view:has(.mo-settings-list-banner) .o-searchview__box { border-start-start-radius: var(--mo-r-md); border-end-start-radius: var(--mo-r-md); }
 html[data-customer] .o-list-view:has(.mo-settings-list-banner) .o-searchview__toggle { border-start-end-radius: var(--mo-r-md); border-end-end-radius: var(--mo-r-md); }
 html[data-customer] .o-list-view:has(.mo-settings-list-banner) .o-pending { box-shadow: var(--settings-card); border: none; border-radius: var(--mo-s-5); }
-html[data-customer] .o-list-view:has(.mo-settings-list-banner) .o-list__row[aria-selected="true"] { box-shadow: inset 0 0 0 var(--mo-s-1) var(--mo-indigo); }
 
 @media (width < 48em) {
   html[data-customer] .mo-general[data-bureau] > .o-cp { padding: var(--mo-s-3) var(--mo-s-4); }
@@ -947,7 +952,7 @@ html[data-customer] .o-list-view:has(.mo-settings-list-banner) .o-list__row[aria
   display: flex;
   align-items: center;
   gap: 8px;
-  min-block-size: 44px;
+  min-block-size: var(--design-hit, 44px);
 }
 
 /* Assistants IA, once on: how to connect each assistant (ConnectGuide): numbered steps, the address + "Copier" */
@@ -971,4 +976,12 @@ html[data-customer] .o-list-view:has(.mo-settings-list-banner) .o-list__row[aria
   font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
   overflow-wrap: anywhere;
   user-select: all;
+}
+@media (width >= 48em) {
+  html[data-customer] :is(.o-list-view:has(.mo-settings-list-banner), [data-form^="parametres."]) { --settings-card: 0 0 0 var(--o-hairline) var(--settings-edge); }
+}
+
+/* The text above a settings list keeps the page margin. */
+@media (width >= 48em) {
+  html[data-customer] .mo-settings-list-banner > * { margin-inline: var(--mo-s-7); }
 }

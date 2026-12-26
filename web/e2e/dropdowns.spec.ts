@@ -1,20 +1,23 @@
 // The styled <select> list (styles/dropdowns.css): its keys stay in the list, a filter keeps its width whatever
 // is chosen, the keyboard focus is visible, and a phone keeps its own list.
 import { expect, test, type Page } from './settled';
+import { fullForm } from './full-form';
 import { financeAlertsList } from '@erp/contract';
 import { fixture } from '../src/api/transport';
 import { FORM_QUOTES, mockApi } from './mock-api';
 
-async function activityDialog(page: Page) {
+async function activityDialog(page: Page, isMobile: boolean) {
   await mockApi(page);
   await page.goto(`/a/ventes/devis/${FORM_QUOTES.accepted}`);
+  await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+  await fullForm(page, isMobile);
   await page.locator('.o-chatter__topbar').getByRole('button', { name: 'Activités', exact: true }).click();
   return page.getByRole('dialog', { name: 'Planifier une activité' });
 }
 
 test('Escape closes the open list, not the dialog; Tab leaves the list; a second Escape closes the dialog', async ({ page, isMobile }) => {
   test.skip(isMobile, 'a phone has its own list');
-  const dialog = await activityDialog(page);
+  const dialog = await activityDialog(page, isMobile);
   const summary = dialog.getByRole('textbox', { name: 'Résumé' });
   await summary.fill('Relancer le client');
   const select = dialog.locator('select').first();
@@ -39,7 +42,7 @@ test('Escape closes the open list, not the dialog; Tab leaves the list; a second
 
 test('a phone keeps its own list', async ({ page, isMobile }) => {
   test.skip(!isMobile, 'mouse: the styled list');
-  const dialog = await activityDialog(page);
+  const dialog = await activityDialog(page, isMobile);
   await expect(dialog.locator('select').first()).toHaveCSS('appearance', 'none');
 });
 

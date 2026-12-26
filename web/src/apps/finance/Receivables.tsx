@@ -163,7 +163,6 @@ export function Receivables() {
   return (
     <section className="o-receivables" aria-label={t('moneyReceivables.title')}>
       <header className="o-receivables__bar">
-        <h2>{t('moneyReceivables.title')}</h2>
         <button className="o-btn o-btn--secondary" type="button" onClick={() => reload(null)}>{t('weekly.refresh')}</button>
       </header>
       {notice && <p role={notice === 'saved' || notice === 'sent' ? 'status' : 'alert'}>{t(`moneyReceivables.${notice}`)}</p>}

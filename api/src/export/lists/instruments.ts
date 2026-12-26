@@ -22,7 +22,7 @@ export const instruments: Record<string, Column[]> = {
     column('slip', 'Remise', 'الإيداع البنكي', 'code', 'bankDepositNumber'),
     column('daysLate', 'Jours de retard', 'أيام التأخير', 'int', 'daysLate'),
     column('amount', 'Montant', 'المبلغ', 'money', 'amountCentimes'),
-    choice('status', 'Statut', 'الحالة', 'portfolioStatus'),
+    choice('status', 'Statut', 'الحالة', 'portfolioStatus', (r) => (r.status === 'cleared' && r.direction === 'out' ? 'paidOut' : r.status)),
     column('id', 'Identifiant', 'المعرف', 'code', 'paymentId'),
   ],
   'bank_deposits.list': [

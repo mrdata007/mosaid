@@ -53,6 +53,7 @@ import { ck, newRequestLine, officeLineErrors, REQUEST_SHAPE, REQUEST_TONE, requ
 import { useWrite } from './panels';
 import { RequestsFilters } from './SiteDirectory';
 import { BigButton, Refusal, Row } from './ui';
+import { unitLabel } from '../../i18n/seed-label';
 
 /** The request as the form shows it; transferPath = where its transfers open (null: none, or no right to open them). */
 export type SiteRequest = NonNullable<OpOutput<typeof siteRequestsGet>> & { transferPath?: string | null };
@@ -206,9 +207,9 @@ function TransferRowOf({ id }: { id: string }) {
     <tr>
       <td>{t.lineCount && t.lineCount > 1 ? i18n.t('transfers.multiItems', { ns: 'inventaire', count: t.lineCount }) : t.itemName}</td>
       <td className="o-cw-num" dir="ltr">
-        {t.qtyBase !== null ? `${formatQty(t.qtyBase)} ${t.unitCode ?? ''}`.trim() : ''}
+        {t.qtyBase !== null ? `${formatQty(t.qtyBase)} ${unitLabel(t.unitCode ?? '', t.qtyBase)}`.trim() : ''}
       </td>
-      <td>{i18n.t('request.transfer.routeValue', { ns: 'chantiers', from: t.fromLocationName, to: t.toLocationName })}</td>
+      <td>{i18n.t('request.transfer.routeValue', { ns: 'chantiers', from: locationLabel(t.fromLocationName), to: locationLabel(t.toLocationName) })}</td>
       <td>
         {to && (
           <Link className="o-link" to={to}>
@@ -276,7 +277,7 @@ function RequestLines({ rec }: { rec: SiteRequest }) {
                   {l.text}
                 </td>
                 <td className="o-cw-num" dir="ltr">
-                  {formatQty(l.qty)} {l.unitCode ?? ''}
+                  {formatQty(l.qty)} {unitLabel(l.unitCode ?? '', l.qty)}
                 </td>
                 <td>{photoUrl(l.photoPath) && <img className="o-cw-thumb" src={photoUrl(l.photoPath)!} alt={label(ck('request.line.photo'))} />}</td>
               </tr>
@@ -320,7 +321,7 @@ export function transferItemChange(l: TransferLineDraft, itemId: string | null, 
 }
 
 /** What the site asked, as it asked it ("20 sac"), shown beside each transfer line. */
-const askedText = (l: SiteRequest['lines'][number]) => `${formatQty(l.qty)} ${l.unitCode ?? ''}`.trim();
+const askedText = (l: SiteRequest['lines'][number]) => `${formatQty(l.qty)} ${unitLabel(l.unitCode ?? '', l.qty)}`.trim();
 
 function useItems() {
   const q = useOp(itemsList, {});
@@ -426,7 +427,7 @@ function OrderDialog({ rec, onClose }: { rec: SiteRequest; onClose: () => void }
                     <option value="" />
                     {(units.data ?? []).map((u) => (
                       <option key={u.id} value={u.id}>
-                        {u.code}
+                        {unitLabel(u.code)}
                       </option>
                     ))}
                   </select>
@@ -483,7 +484,7 @@ function TransferForm({ rec, items: all, units, onClose }: { rec: SiteRequest; i
   const w = useWrite();
   const items = all.filter((i) => i.active);
   const baseUnitOf = (itemId: string) => all.find((i) => i.id === itemId)?.baseUnitId ?? null;
-  const unitCode = (unitId: string | null) => (unitId ? (units.find((u) => u.id === unitId)?.code ?? '') : '');
+  const unitCode = (unitId: string | null) => (unitId ? unitLabel(units.find((u) => u.id === unitId)?.code ?? '') : '');
   const locations = useOp(locationsList, {});
   const depots = (locations.data ?? []).filter((l) => l.active && (l.kind === 'warehouse' || l.kind === 'vehicle'));
   const [from, setFrom] = useState('');
@@ -802,7 +803,7 @@ function RequestForm({ projectId }: { projectId: string }) {
                 <option value="">{label(ck('request.line.unit'))}</option>
                 {(units.data ?? []).map((u) => (
                   <option key={u.id} value={u.id}>
-                    {u.code}
+                    {unitLabel(u.code)}
                   </option>
                 ))}
               </select>

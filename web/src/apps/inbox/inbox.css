@@ -445,3 +445,7 @@
     text-overflow: clip;
   }
 }
+
+@media (width >= 48em) {
+  html[data-customer] .o-proposals > p.o-inbox__muted { margin-inline: var(--mo-s-7); }
+}

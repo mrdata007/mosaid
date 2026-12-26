@@ -126,7 +126,7 @@ describe('money rules', () => {
   });
 
   it('dueCell: "il y a N jours" while overdue, else the date', () => {
-    expect(dueCell({ dueDate: '2026-10-20', overdueDays: 29 })).toBe('il y a 29 jours');
+    expect(dueCell({ dueDate: '2026-10-20', overdueDays: 29 })).toBe('il y a 29\u00a0jours');
     expect(dueCell({ dueDate: '2026-12-30', overdueDays: null })).toMatch(/30\/12\/2026/);
     expect(todayIso(new Date('2026-11-18T12:00:00Z'))).toBe('2026-11-18');
   });
@@ -210,7 +210,7 @@ describe('Factures clients (C-10)', () => {
     expect(figure("Soldes d'ouverture")).toMatch(/^311\s025,00\sDH$/);
     // 178,80 + 311 025,00 = 311 203,80: the Total column's footer still sums every posted row
     // Ventes' list has no Reste à payer column
-    if (path.startsWith('/a/comptabilite')) expect(figure('Reste à payer')).toMatch(/^311\s203,80\sDH$/);
+    if (path.startsWith('/a/comptabilite')) expect(figure('Montant dû')).toMatch(/^311\s203,80\sDH$/);
     expect(bar.querySelector('[data-sum="ttcCentimes"] dd')).not.toHaveTextContent('311');
   });
 

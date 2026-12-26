@@ -831,7 +831,7 @@ function ItemPicker({ e, l, lang, onDone }: { e: CalcEstimate; l: CalcLine; lang
               <button type="button" className="o-calc-option" disabled={s.busy} onClick={async () => { if (await s.line(l, { itemId: it.id, label: it.name, unit: it.unitCode })) onDone(); }}>
                 <span>{it.name}</span>
                 <bdi dir="ltr" className="o-calc-help">{it.code}</bdi>
-                {it.qtyOnHand !== null && <span className="o-calc-help">{t('editor.onHand', { qty: qtyShow(it.qtyOnHand), unit: unitText(it.unitCode, lang) })}</span>}
+                {it.qtyOnHand !== null && <span className="o-calc-help">{t('editor.onHand', { qty: qtyShow(it.qtyOnHand), unit: unitText(it.unitCode, lang, it.qtyOnHand) })}</span>}
                 {it.noValue && <span className="o-calc-missing">{t('editor.noValue')}</span>}
                 {it.costPer100Centimes !== null && <bdi dir="ltr" className="o-calc-help">{t('editor.itemCost', { cost: money(Math.round(it.costPer100Centimes / 100)), unit: unitText(it.unitCode, lang) })}</bdi>}
               </button>
@@ -890,7 +890,7 @@ function PurchasePicker({ e, l, lang, onDone }: { e: CalcEstimate; l: CalcLine; 
                     <span>{p.supplierName ?? '—'}</span>
                     <bdi dir="ltr" className="o-calc-help">{p.docNumber ?? ''} {dayText(p.docDate)}</bdi>
                     <span className="o-calc-help">{p.description}</span>
-                    <bdi dir="ltr">{t(pp.data.valuationBasis === 'ttc' ? 'editor.purchaseLineTtc' : 'editor.purchaseLine', { qty: qtyShow(p.qty), unit: unitText(p.unitCode, lang), price: money(Math.round(p.unitPriceHtPer100Centimes / 100)) })}</bdi>
+                    <bdi dir="ltr">{t(pp.data.valuationBasis === 'ttc' ? 'editor.purchaseLineTtc' : 'editor.purchaseLine', { qty: qtyShow(p.qty), unit: unitText(p.unitCode, lang, p.qty), price: money(Math.round(p.unitPriceHtPer100Centimes / 100)) })}</bdi>
                   </button>
                 </li>
               ))}
@@ -1268,7 +1268,8 @@ function QuoteStep({ e, lang, phone }: { e: CalcEstimate; lang: Lang; phone: boo
         </div>
       ) : (
         <>
-          <button type="button" className="o-btn o-btn--primary o-calc-big" disabled={s.busy || (replace === 'ask' && !e.quoteId) || blocked} onClick={() => void make(false)}>
+          {/* once the quote is made, "open it" is the next step and the one solid button */}
+          <button type="button" className={`o-btn ${made ? 'o-btn--secondary' : 'o-btn--primary'} o-calc-big`} disabled={s.busy || (replace === 'ask' && !e.quoteId) || blocked} onClick={() => void make(false)}>
             {t(e.quoteId ? 'editor.updateQuote' : 'editor.makeQuote')}
           </button>
           {blocked && p.blockers.every((b) => b === 'to_price') && <p className="o-calc-note" data-tone="danger" role="status">{NO}{t(`blockers.${p.blockers[0]}`, { defaultValue: t('blockers.other') })}</p>}

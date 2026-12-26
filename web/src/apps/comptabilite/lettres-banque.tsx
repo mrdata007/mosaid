@@ -19,6 +19,7 @@ import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../shell/context';
 import { ControlPanel } from '../../views/ControlPanel';
 import { Dialog } from '../../views/dialog/Dialog';
+import { InfoHint } from '../../views/info/InfoHint';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
 import { formatDateValue } from '../../views/list/widgets';
 import type { LabelKey } from '../registry';
@@ -31,6 +32,8 @@ type Letter = z.infer<typeof BankLetterRow>;
 /** Dynamic keys (a failure code picks its sentence): the typed key list cannot see them. */
 const tr = i18n.t.bind(i18n) as (key: string, options: Record<string, unknown>) => string;
 const LOW_LEAVES = 5;
+/** The server sends a payment's number as "2026-0003": shown as the payments list and the payment do ("2026/0003"). */
+const shownNumber = (n: string) => n.replace(/^(\d{4})-/, '$1/');
 const dash = (...parts: string[]) => parts.join(' — ');
 const colon = (a: string, b: string) => [a, b].join(' : ');
 
@@ -354,14 +357,12 @@ export function LettresBanque() {
     <div className="o-pf-view" data-bureau="journal">
       <ControlPanel start={<Breadcrumbs crumbs={a.crumbs} />} />
       <div className="o-content o-pf-content">
-        <p className="o-pf-legal" role="note">{label(k('note'))}</p>
-
-        <h2>{label(k('orders.title'))}</h2>
+        <h2>{label(k('orders.title'))} <InfoHint label={label(k('orders.title'))}>{label(k('note'))}</InfoHint></h2>
         {candidates.isPending ? <Loading rows={3} /> : candidates.isError ? <p role="alert">{failure(candidates.error)}</p> : candidates.data.length === 0 ? <Empty help={label(k('orders.empty'))} /> : (
           <div className="o-pf-scroll">
             <table data-mobile-rows="bank" className="o-list o-pf-table o-pf-table--fit">
               <thead><tr>
-                <th />
+                <td />
                 <th>{label(k('col.payment'))}</th><th>{label(k('col.date'))}</th><th>{label(k('col.supplier'))}</th><th>{label(k('col.account'))}</th>
                 <th data-num>{label(k('col.amount'))}</th><th>{label(k('col.rib'))}</th><th>{label(k('col.order'))}</th>
               </tr></thead>
@@ -370,11 +371,11 @@ export function LettresBanque() {
                   <tr key={c.paymentId} data-testid={`candidate-${c.paymentId}`}>
                     <td data-rank="0">
                       {canOrder && (
-                        <input type="checkbox" aria-label={`${label(k('select'))} ${c.number}`} disabled={c.letterNumber !== null}
+                        <input type="checkbox" aria-label={`${label(k('select'))} ${shownNumber(c.number)}`} disabled={c.letterNumber !== null}
                           checked={selected.includes(c.paymentId)} onChange={() => toggle(c.paymentId)} />
                       )}
                     </td>
-                    <td data-rank="3" data-caption={label(k('col.payment'))} dir="ltr">{c.number}</td>
+                    <td data-rank="3" data-caption={label(k('col.payment'))} dir="ltr">{shownNumber(c.number)}</td>
                     <td data-rank="4" data-caption={label(k('col.date'))} dir="ltr">{formatDateValue(c.paidOn)}</td>
                     <td data-rank="1" data-caption={label(k('col.supplier'))}>{c.supplierName}</td>
                     <td data-rank="5" data-caption={label(k('col.account'))}>{c.bankAccountLabel ?? '—'}</td>

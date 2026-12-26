@@ -1,0 +1,177 @@
+/* A product name of 30 letters must read in full (UI audit 2026-12, rule 13: at 1440 px the product box showed 104 px of
+   text). On a desktop the lines of the sales and purchase documents stack Produit over Description in the first column,
+   which takes all the free width; the numbers keep one fixed width each, so the header and every row line up.
+   CSS only: the DOM order, and so the Tab order (product, description, quantity...), is the table's own. Narrower
+   boxes keep their cards (sales-documents.css, purchase-documents.css). */
+.o-lines {
+  container: mo-lines / inline-size;
+}
+
+@media (width >= 48em) {
+  @container mo-lines (width >= 900px) {
+    [data-customer] .o-form-view[data-form] .o-lines .o-lines__table:has(> tbody [data-col="product"] ~ [data-col="description"]) {
+      display: block;
+      inline-size: 100%;
+      min-inline-size: 0;
+
+      > colgroup { display: none; }
+      > :is(thead, tbody) { display: block; }
+
+      tr {
+        display: grid;
+        grid-template-columns: minmax(12rem, 1fr);
+        grid-auto-columns: auto;
+        grid-auto-flow: column;
+        column-gap: var(--mo-s-4);
+        row-gap: var(--mo-s-2);
+        align-items: center;
+        padding: var(--mo-s-3) var(--mo-s-2);
+        border-block-end: var(--o-hairline) solid var(--o-color-border);
+      }
+
+      /* every cell sits beside Produit; Description has the second row to itself */
+      tr > * {
+        grid-row: 1;
+        min-inline-size: 0;
+        block-size: auto;
+        padding: 0;
+        border: 0;
+      }
+
+      tr > :is([data-col="product"], [data-col="description"]) {
+        grid-column: 1;
+        white-space: normal;
+        overflow-wrap: anywhere;
+      }
+
+      tr > [data-col="description"] { grid-row: 2; }
+      /* a long column name ("Prix avant remise") wraps, never cut */
+      tr > th { white-space: normal; }
+      tr > :first-child { display: none; }
+      tr > :last-child { inline-size: var(--o-lines-trash-w); }
+      /* header and rows take the same width (the minimum widths of sales-documents.css give way here); VAT is wide
+         enough for its Arabic name and rate */
+      tr > :is([data-col="qty"], [data-col="discount"]) { inline-size: 4.5rem; }
+      tr > :is([data-col="delivered"], [data-col="invoiced"], [data-col="billed"], [data-col="received"]) { inline-size: 4.25rem; }
+      tr > [data-col="unit"] { inline-size: calc(var(--mo-s-11) + var(--mo-s-4)); }
+      tr > :is([data-col="price"], [data-col="listPrice"]) { inline-size: 7.5rem; }
+      tr > [data-col="vat"] { inline-size: 8.5rem; }
+      tr > [data-col="vat"] select.o-field__input { padding-inline: var(--mo-s-2) var(--mo-s-3); }
+      tr > :is([data-col="ht"], [data-col="packagingQty"]) { inline-size: 8rem; }
+      tr > [data-col="packaging"] { inline-size: 9rem; }
+
+      .o-field__input,
+      .o-m2o { inline-size: 100%; }
+    }
+  }
+  /* a document that is only read needs no boxes: its figures stay beside the product from a narrower width (a purchase
+     order at 1280 px, the whole line in one glance) */
+  @container mo-lines (width >= 840px) {
+    [data-customer] .o-form-view[data-form] .o-lines .o-lines__table:has(> tbody [data-col="product"] ~ [data-col="description"]):not(:has(tbody .o-field__input)) {
+      display: block;
+      inline-size: 100%;
+      min-inline-size: 0;
+
+      > colgroup { display: none; }
+      > :is(thead, tbody) { display: block; }
+
+      tr {
+        display: grid;
+        grid-template-columns: minmax(12rem, 1fr);
+        grid-auto-columns: auto;
+        grid-auto-flow: column;
+        column-gap: var(--mo-s-4);
+        row-gap: var(--mo-s-2);
+        align-items: center;
+        padding: var(--mo-s-3) var(--mo-s-2);
+        border-block-end: var(--o-hairline) solid var(--o-color-border);
+      }
+
+      tr > * {
+        grid-row: 1;
+        min-inline-size: 0;
+        block-size: auto;
+        padding: 0;
+        border: 0;
+      }
+
+      tr > :is([data-col="product"], [data-col="description"]) {
+        grid-column: 1;
+        min-inline-size: 0;
+        white-space: normal;
+        overflow-wrap: anywhere;
+      }
+
+      tr > [data-col="description"] { grid-row: 2; }
+      tr > th { white-space: normal; }
+      tr > :first-child { display: none; }
+      tr > :last-child { inline-size: var(--o-lines-trash-w); }
+      /* from 840 to 900 px the sales documents' cards (sales-documents.css) apply too, to what can be edited: none
+         of their frame, floating column menu or repeated labels on a document that is only read */
+      > thead { position: static; }
+      thead tr > * { position: static; clip-path: none; }
+      thead tr > :is([data-col="product"], [data-col="description"]) { inline-size: auto; }
+      tbody tr { margin: 0; border-width: 0 0 var(--o-hairline); border-radius: 0; }
+      tbody tr > [data-field-label]::before { content: none; }
+      tr > [data-num] { text-align: end; }
+      tr > :is([data-col="qty"], [data-col="discount"]) { inline-size: 4.5rem; min-inline-size: 0; }
+      tr > :is([data-col="delivered"], [data-col="invoiced"], [data-col="billed"], [data-col="received"]) { inline-size: 4.25rem; min-inline-size: 0; }
+      tr > [data-col="unit"] { inline-size: 4.75rem; min-inline-size: 0; }
+      tr > :is([data-col="price"], [data-col="listPrice"]) { inline-size: 6.5rem; min-inline-size: 0; }
+      tr > [data-col="vat"] { inline-size: 6rem; min-inline-size: 0; }
+      tr > :is([data-col="ht"], [data-col="packagingQty"]) { inline-size: 7rem; min-inline-size: 0; }
+      tr > [data-col="packaging"] { inline-size: 9rem; min-inline-size: 0; }
+    }
+  }
+  /* a purchase order at 1280 px: the product box was 20 px wide. Produit and Description take a row each, the numbers
+     share the next one (the sales documents have their cards there) */
+  @container mo-lines (width < 900px) {
+    [data-customer] .o-form-view[data-form="achats.po.form"] .o-lines .o-lines__table {
+      display: block;
+      inline-size: 100%;
+      min-inline-size: 0;
+
+      > colgroup { display: none; }
+      > :is(thead, tbody) { display: block; }
+
+      tr {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: var(--mo-s-2) var(--mo-s-4);
+        padding-block: var(--mo-s-3);
+        border-block-end: var(--o-hairline) solid var(--o-color-border);
+      }
+
+      tr > * {
+        flex: 1 1 0;
+        min-inline-size: 5.5rem;
+        block-size: auto;
+        padding: 0;
+        border: 0;
+      }
+
+      tr > [data-col] {
+        min-inline-size: 5.5rem;
+
+        &:is([data-col="product"], [data-col="description"]) {
+          flex-basis: 100%;
+          white-space: normal;
+          overflow-wrap: anywhere;
+        }
+      }
+
+      tr > :first-child { display: none; }
+      tr > :last-child { flex: 0 0 var(--o-lines-trash-w); min-inline-size: 0; }
+      .o-field__input,
+      .o-m2o { inline-size: 100%; }
+    }
+  }
+}
+
+/* a description left out (it repeats the product) takes no room, and no heading when no line has another. The sales
+   and purchase documents only: their lines are grids or cards at every width, so a hidden cell moves no column */
+[data-customer] .o-form-view:is([data-form^="ventes."], [data-form="achats.po.form"]) .o-lines__table {
+  &:not(:has(td[data-col="description"]:not(:empty))) thead [data-col="description"] { display: none; }
+  tbody td[data-col="description"]:empty { display: none; }
+}

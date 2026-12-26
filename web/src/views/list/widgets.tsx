@@ -6,7 +6,7 @@ import { Link } from 'react-router';
 import { useOpenable } from '../../apps/links';
 import { grantedRecordPath } from '../../apps/record-links';
 import { formatPhone } from '../../i18n/format';
-import { formatMoney } from '../../i18n/format';
+import { formatMoney, GROUP } from '../../i18n/format';
 import { Money } from '../../i18n/Money';
 import { LOCALE } from '../../i18n';
 import { Shape } from '../../mosaid/Shape';
@@ -21,7 +21,7 @@ const qtyFmt = new Intl.NumberFormat(LOCALE, { minimumFractionDigits: 2, maximum
 /** A quantity the server sends as a decimal string ("12.500") -> "12,50" (2 to 3 decimals, as the reference's 0,00). */
 export function formatQty(v: string | number): string {
   const n = typeof v === 'number' ? v : Number(v);
-  return Number.isFinite(n) ? qtyFmt.formatToParts(n).map((part) => part.type === 'group' ? ' ' : part.value).join('') : String(v);
+  return Number.isFinite(n) ? qtyFmt.formatToParts(n).map((part) => part.type === 'group' ? GROUP : part.value).join('') : String(v);
 }
 const dateFmt = moroccoFormat(LOCALE, { day: '2-digit', month: '2-digit', year: 'numeric' });
 const dateTimeFmt = moroccoFormat(LOCALE, { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' });
@@ -153,7 +153,7 @@ export function Cell<Row>({ col, row }: { col: ColumnDef<Row>; row: Row }) {
       return <span className="o-cell__handle" aria-hidden="true" />;
     case 'text': {
       if (v === null) return null;
-      if (col.id === 'phone') return <bdi dir="ltr">{String(v)}</bdi>;
+      if (col.id === 'phone') return <bdi dir="ltr">{formatPhone(String(v))}</bdi>;
       // Keep numeric references in reading order. A translated draft label still sets its own direction.
       const reference = isReferenceColumn(col) && /[0-9]/.test(String(v));
       return <span><bdi dir={reference ? 'ltr' : undefined}>{String(v)}</bdi></span>;

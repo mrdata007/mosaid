@@ -1,5 +1,7 @@
+import '../i18n/ns/views';
 // /a/:app/:action and /a/:app/:action/:recordId — the action container (plan W6): breadcrumbs from the
 // navigation, the view state from the query string, the view renderer of the action's current view.
+import { withArabic } from '../i18n';
 import { createContext, lazy, Suspense, use, useCallback, useContext, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 import { Link, Navigate, useLocation, useNavigate, useParams, useSearchParams } from 'react-router';
 import { useTranslation } from 'react-i18next';
@@ -127,8 +129,13 @@ function ActionProvider({ app, actionId, action, sub, children }: { app: AppDef;
   return <ActionContext.Provider value={value}>{children}</ActionContext.Provider>;
 }
 
+// Capture switched off: its own chunk
+const CaptureDisabled = lazy(() => import('../apps/capture/disabled').then((m) => ({ default: m.CaptureDisabled })));
 // Excel / CSV import screens (?import=..., views/import/route.ts): their own chunk, loaded on first use
 const ImportRoute = lazy(loadImportRoute);
+/** A screen that needs a right this person does not hold, or a feature that is off. */
+const NoAccess = lazy(() => withArabic(import('./NoAccess')));
+const MissingRecord = lazy(() => import('./MissingRecord'));
 
 function ActionBody() {
   const { t } = useTranslation('shell');
@@ -155,7 +162,10 @@ function ActionBody() {
   }
   if (!a.recordId && a.action.settings && views.settings) return <>{views.settings({ app: a.app, actionId: a.actionId, action: a.action })}</>;
   const render = a.view ? views[a.view] : undefined;
+  // a list with no record pages: an address with an id names nothing
+  if (a.recordId && !a.action.form) return <MissingRecord to={`/a/${a.app.id}/${a.actionId}`} />;
   if (!render || a.recordId) {
+    void import('../views/controlpanel.css'); // the one page title, also on a direct link
     return (
       <>
         <div className="o-cp">
@@ -216,7 +226,7 @@ export function ActionPage({ sub = null }: { sub?: 'preview' | null }) {
   // if the status read itself failed, report the read failure honestly instead of claiming it is disabled.
   if (found.app.id === 'capture' && (granted.has('inbox.submit') || granted.has('inbox.view'))) {
     if (captureStatus.status === 'off') {
-      return <CaptureDisabled canCreateBill={granted.has('purchases.draft')} />;
+      return <Suspense fallback={<Loading rows={3} />}><CaptureDisabled canCreateBill={granted.has('purchases.draft')} titleKey={found.action.titleKey} /></Suspense>;
     }
     if (captureStatus.status === 'error') {
       return (
@@ -227,7 +237,7 @@ export function ActionPage({ sub = null }: { sub?: 'preview' | null }) {
     }
   }
   // B6: an existing screen the person may not open says so (no silent trip home); home stays the way out
-  if (!grantsApp(granted, found.app) || !grantsAction(granted, found.action)) return <NoAccess />;
+  if (!grantsApp(granted, found.app) || !grantsAction(granted, found.action)) return <Suspense fallback={<Loading rows={3} />}><NoAccess app={found.app} action={found.action} /></Suspense>;
   return (
     <ErrorBoundary key={`${found.app.id}/${params.action}`} fallback={(reset, e) => <ErrorState error={e instanceof ApiFailure ? e : null} onRetry={reset} />}>
       {FIELD_SCREENS.has(`${found.app.id}/${params.action}`) && !params.recordId && <PhoneNote id={found.app.id === 'fabrication' ? 'fabrication' : `${found.app.id}.${params.action}`} className="mo-phone-hint--inline" />}
@@ -235,37 +245,5 @@ export function ActionPage({ sub = null }: { sub?: 'preview' | null }) {
         <WithScreens app={found.app} actionId={params.action ?? ''} action={found.action} sub={sub} />
       </Suspense>
     </ErrorBoundary>
-  );
-}
-
-function CaptureDisabled({ canCreateBill }: { canCreateBill: boolean }) {
-  const { t } = useTranslation('shell');
-  return (
-    <div className="o-content" data-capture-disabled="">
-      <Empty title={t('captureDisabled.title')} help={t('captureDisabled.help')} />
-      <div className="o-state__actions">
-        {canCreateBill && (
-          <Link className="o-btn o-btn--primary" to="/a/comptabilite/factures-fournisseurs/new">
-            {t('captureDisabled.manualBill')}
-          </Link>
-        )}
-        <Link className="o-btn o-btn--secondary" to="/">
-          {t('backHome')}
-        </Link>
-      </div>
-    </div>
-  );
-}
-
-/** A screen that needs a right this person does not hold: a plain sentence and the way home. */
-function NoAccess() {
-  const { t } = useTranslation('shell');
-  return (
-    <div className="o-content" data-no-access="">
-      <Empty title={t('noAccess.title')} help={t('noAccess.help')} />
-      <p className="o-state">
-        <Link to="/">{t('backHome')}</Link>
-      </p>
-    </div>
   );
 }

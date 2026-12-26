@@ -50,6 +50,7 @@
     "regionHint": "1 à 12 lettres latines, chiffres ou tirets",
     "bicHint": "8 ou 11 caractères. Laissez vide si le code est inconnu.",
     "saveDone": "Classement enregistré",
+    "addCountry": "Ajouter un pays",
     "countryFirst": "Ajoutez un pays pour continuer.",
     "derived": "Groupes du pays",
     "active": "Actif",

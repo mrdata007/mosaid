@@ -501,8 +501,8 @@
 
 .o-docs__badge--cancelled {
   margin: 0;
-  background: var(--o-color-badge-danger);
-  color: var(--o-color-badge-text);
+  background: var(--o-color-tone-danger-bg);
+  color: var(--o-color-tone-danger-ink);
   font-weight: 600;
 }
 
@@ -616,7 +616,7 @@
 .o-docs-workflow select,
 .o-docs-workflow > a,
 .o-docs__actions .o-docs-workflow-btn {
-  min-block-size: max(var(--mo-s-10), var(--mo-tap-min));
+  min-block-size: var(--design-target, max(var(--mo-s-10), var(--mo-tap-min)));
   min-inline-size: 0;
   max-inline-size: 100%;
   white-space: normal;
@@ -658,7 +658,7 @@
 }
 
 .o-docs__sharing :is(input, select, .o-btn) {
-  min-block-size: var(--mo-s-10);
+  min-block-size: var(--design-target, var(--mo-s-10));
   min-inline-size: 0;
   max-inline-size: 100%;
 }
@@ -814,4 +814,8 @@ html[data-customer]:not([data-theme="dark"]) .o-docs__inspector .o-docs__refusal
     }
     .o-lines__row .o-field__input { inline-size: 100%; }
   }
+}
+
+@media (width >= 48em) {
+  html[data-customer] .o-docs-workflow h2 { font-size: var(--mo-touch-text-md); }
 }

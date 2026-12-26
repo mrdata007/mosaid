@@ -12,10 +12,10 @@ beforeAll(async () => {
 
 const tracking = (oldValue: string, newValue: string) => [{ ...demoThread()[0]!, oldValue, newValue }];
 
-it('purchase order: draft -> sent reads "Demande de prix → Bon de commande", never "Devis envoyé"', () => {
+it('purchase order: draft -> sent reads "Demande de prix → Commande", never "Devis envoyé"', () => {
   render(<Thread items={tracking('draft', 'sent')} now={new Date('2026-11-26T12:00:00Z')} recordType="purchase_order" />);
   expect(screen.getByText(/Demande de prix/)).toBeInTheDocument();
-  expect(screen.getByText(/Bon de commande/)).toBeInTheDocument();
+  expect(screen.getByText(/Commande/)).toBeInTheDocument();
   expect(screen.queryByText(/Devis envoyé/)).toBeNull();
 });
 

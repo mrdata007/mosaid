@@ -17,7 +17,7 @@
     "fabrications": "Fabrications",
     "h-ajustements": "Ajustements",
     "ajustements": "Ajustements de stock",
-    "rebut": "Rebut",
+    "rebut": "Mise au rebut",
     "h-approvisionnement": "Approvisionnement",
     "reassort": "Réassort",
     "produits-menu": "Produits",
@@ -49,7 +49,7 @@
     "lots": "Lots"
   },
   "overview": {
-    "search": "Rechercher une opération ou un dépôt",
+    "search": "Rechercher une opération ou un entrepôt",
     "noMatches": "Aucune opération trouvée. Essayez un autre nom ou effacez la recherche.",
     "actions": "Actions · {{operation}}",
     "all": "Tout afficher",
@@ -58,7 +58,7 @@
     "newReceipt": "Nouvelle réception",
     "newTransfer": "Nouveau transfert",
     "manufacturing": "Fabrication",
-    "allStores": "Tous les dépôts",
+    "allStores": "Tous les entrepôts",
     "openRuns": "Ordres en cours",
     "closedRuns": "Ordres clôturés",
     "newRun": "Nouvel ordre de fabrication",
@@ -71,7 +71,7 @@
     "receiptsAccess": "Les entrées de marchandises sont dans Réceptions : demandez au propriétaire l’accès aux achats.",
     "recent": "Derniers mouvements de stock",
     "noMovements": "Les réceptions et les transferts validés apparaîtront ici.",
-    "title": "Aperçu du stock",
+    "title": "Vue d'ensemble",
     "receipts": "Réceptions",
     "internal": "Transferts internes",
     "deliveries": "Livraisons",
@@ -119,7 +119,7 @@
     "receipt": "Bon de réception",
     "expiry": "Péremption",
     "loading": "Préparation de l’impression…",
-    "unavailable": "Certaines lignes sont incomplètes. Vérifiez les articles, les quantités et les unités avant d’imprimer."
+    "unavailable": "Certaines lignes sont incomplètes. Vérifiez les produits, les quantités et les unités avant d’imprimer."
   },
   "allocation": {
     "previous": "Lots précédents",
@@ -138,14 +138,14 @@
     "done": "Réservation annulée. Le brouillon reste enregistré.",
     "reserved": "Quantités réservées sur la commande.",
     "changed": "La commande ou ses réservations ont changé. Vérifiez les quantités disponibles avant de réessayer.",
-    "copyReceipt": "Crée une réception indépendante au dépôt par défaut, avec ce fournisseur, ces produits et ces quantités. Saisissez ses lots, dates et prix avant validation.",
-    "copyDelivery": "Crée un bon de livraison indépendant, lié à aucune commande, avec ce client, ce dépôt, ces produits et ces quantités.",
+    "copyReceipt": "Crée une réception indépendante à l’entrepôt par défaut, avec ce fournisseur, ces produits et ces quantités. Saisissez ses lots, dates et prix avant validation.",
+    "copyDelivery": "Crée un bon de livraison indépendant, lié à aucune commande, avec ce client, cet entrepôt, ces produits et ces quantités.",
     "draft": "Créer le brouillon",
     "copied": "Brouillon créé. Aucun mouvement de stock.",
     "duplicateFailed": "Vérifiez les produits et les quantités avant de dupliquer ce document.",
     "unknown": "La réponse a été interrompue. Vérifiez le résultat ou réessayez sans modifier la demande.",
     "product": "Produit",
-    "store": "Dépôt de départ",
+    "store": "Entrepôt de départ",
     "quantity": "Quantité",
     "available": "Disponible",
     "batch": "Lot",
@@ -155,7 +155,7 @@
     "confirmScrap": "Confirmer la mise au rebut",
     "scrapExplanation": "La quantité choisie sera retirée du stock utilisable et placée au rebut. Le document source restera inchangé.",
     "scrapped": "Quantité mise au rebut.",
-    "noStock": "Aucune quantité disponible pour ce produit dans ce dépôt.",
+    "noStock": "Aucune quantité disponible pour ce produit dans cet entrepôt.",
     "invalid": "Choisissez le lot si nécessaire, indiquez une quantité disponible et précisez le motif.",
     "pending": "Ces quantités sont prévues. Seule la validation du bon sort les produits du stock.",
     "cancelled": "Ce bon est annulé. Aucun mouvement n’a été enregistré.",
@@ -258,7 +258,7 @@
       "needsCheck": "À vérifier : cette réception a été saisie depuis un téléphone ou une photo."
     },
     "smart": {
-      "po": "Bon de commande"
+      "po": "Commande fournisseur"
     }
   },
   "deliveries": {
@@ -287,8 +287,8 @@
       "returned": "Retourné"
     },
     "storeAvailable": "Stock disponible dans cet emplacement.",
-    "storeShort_one": "Stock insuffisant dans cet emplacement pour 1 article.",
-    "storeShort_other": "Stock insuffisant dans cet emplacement pour {{count}} articles."
+    "storeShort_one": "Stock insuffisant dans cet emplacement pour 1 produit.",
+    "storeShort_other": "Stock insuffisant dans cet emplacement pour {{count}} produits."
   },
   "returns": {
     "columns": {
@@ -401,7 +401,7 @@
       "batch": "Lot",
       "note": "Note"
     },
-    "multiItems": "{{count}} articles",
+    "multiItems": "{{count}} produits",
     "multiTitle": "Transfert ({{count}} lignes)",
     "siteNotAllowed": "Vous ne pouvez pas déplacer du stock vers ce chantier : il faut en être membre ou avoir le droit « voir tous les chantiers »."
   },
@@ -443,26 +443,26 @@
     "return_invoiced": "Cette livraison est reprise sur une facture. Si la facture est encore un brouillon, annulez ce brouillon puis validez le retour ; si elle est validée, faites un avoir.",
     "invalid_date": "Date impossible : elle ne peut être ni dans le futur, ni avant la date du bon de livraison.",
     "no_default_location": "Aucun entrepôt par défaut actif : choisissez un emplacement ou activez un entrepôt par défaut dans Inventaire › Configuration › Entrepôts.",
-    "price_required": "Indiquez le montant TTC sur chaque ligne sans bon de commande, enregistrez, puis validez.",
+    "price_required": "Indiquez le montant TTC sur chaque ligne sans commande fournisseur, enregistrez, puis validez.",
     "other": "Ce mouvement n'a pas pu être enregistré. Rechargez la page et vérifiez.",
     "stale": "Le stock a changé pendant la validation : validez à nouveau.",
-    "supplier_return_link_invalid": "Ce retour ne correspond pas à cet avoir (fournisseur, article ou quantité).",
+    "supplier_return_link_invalid": "Ce retour ne correspond pas à cet avoir (fournisseur, produit ou quantité).",
     "supplier_return_link_required": "Plusieurs retours fournisseur peuvent correspondre : choisissez le retour lié (Retours liés) avant de confirmer.",
     "first_count_costs_unchecked": "Un responsable doit vérifier les coûts avant de valider.",
     "first_count_costs_basis_changed": "La TVA de l'entreprise a changé pendant le comptage : ressaisissez les coûts des lignes « Coût à vérifier ».",
     "first_count_value_too_large": "Quantité × coût trop élevé : vérifiez la quantité ou le coût de la ligne.",
-    "stock_count_overlap": "Un ou plusieurs articles sont déjà dans un autre comptage en cours sur cet emplacement.",
+    "stock_count_overlap": "Un ou plusieurs produits sont déjà dans un autre comptage en cours sur cet emplacement.",
     "over_receipt_unconfirmed": "Quantité supérieure au reste à recevoir sur la commande : confirmez-la avant de valider.",
     "batch_expiry_conflict": "Ce lot existe déjà avec une autre date de péremption : utilisez la même date ou un autre numéro de lot."
   },
   "shortStock": {
     "title": "Stock insuffisant pour livrer",
-    "body": "Rien n'a été livré : l'entrepôt choisi ne contient pas assez de stock pour ces articles. Choisissez un autre entrepôt sur ce bon, ou corrigez le stock par un ajustement d'inventaire s'il est faux.",
+    "body": "Rien n'a été livré : l'entrepôt choisi ne contient pas assez de stock pour ces produits. Choisissez un autre entrepôt sur ce bon, ou corrigez le stock par un ajustement d'inventaire s'il est faux.",
     "line": "{{item}} : {{asked}} {{unit}} demandés, {{available}} en stock à {{store}}.",
     "none": "Une des lignes n'est pas couverte par le stock de {{store}} au moment de valider. Vérifiez les quantités ou rechargez la page.",
     "thisStore": "cet entrepôt",
     "loading": "Recherche des lignes sans stock…",
-    "failed": "Le détail du stock n'a pas pu être chargé : vérifiez le stock de chaque article dans Inventaire.",
+    "failed": "Le détail du stock n'a pas pu être chargé : vérifiez le stock de chaque produit dans Inventaire.",
     "change": "Choisir un autre entrepôt"
   },
   "locationKind": {
@@ -642,7 +642,7 @@
       "max": "Quantité max.",
       "unit": "Unité",
       "guideTitle": "Réapprovisionnement par stock minimum",
-      "guideHelp": "Définissez le stock minimum sur chaque fiche produit, puis consultez Réassort pour voir les articles à commander."
+      "guideHelp": "Définissez le stock minimum sur chaque fiche produit, puis consultez Réassort pour voir les produits à commander."
     },
     "modesExpedition": {
       "name": "Mode de livraison",
@@ -674,8 +674,8 @@
     "alreadyOpen": "Un inventaire est déjà en cours sur cet emplacement : ouvrez-le dans la liste des ajustements, ou annulez-le avant d’en commencer un autre.",
     "openExistsBanner": "Un inventaire est déjà en cours sur cet emplacement.",
     "openExistingLink": "Ouvrir l'inventaire en cours",
-    "overlap": "Un ou plusieurs articles sont déjà dans un autre comptage en cours sur cet emplacement.",
-    "overlapNamed": "Un ou plusieurs articles sont déjà dans le comptage en cours ({{other}}).",
+    "overlap": "Un ou plusieurs produits sont déjà dans un autre comptage en cours sur cet emplacement.",
+    "overlapNamed": "Un ou plusieurs produits sont déjà dans le comptage en cours ({{other}}).",
     "title": "Ajustements de stock",
     "columns": {
       "number": "Référence",
@@ -697,10 +697,10 @@
     },
     "fields": {
       "location": "Emplacement",
-      "scope": "Articles",
+      "scope": "Produits",
       "scopeAll": "Tout le stock de l’emplacement",
-      "scopeChosen": "Articles choisis",
-      "items": "Articles à compter",
+      "scopeChosen": "Produits choisis",
+      "items": "Produits à compter",
       "note": "Note",
       "startedBy": "Commencé par",
       "startedAt": "Commencé le",
@@ -714,8 +714,8 @@
     "draftTitle": "Inventaire en cours",
     "tab": "Comptage",
     "sheet": {
-      "search": "Chercher un article ou un code-barres",
-      "item": "Article",
+      "search": "Chercher un produit ou un code-barres",
+      "item": "Produit",
       "lot": "Lot",
       "expected": "Attendu",
       "counted": "Compté",
@@ -736,8 +736,8 @@
       "refresh": "Rafraîchir",
       "plus": "Ajouter 1",
       "minus": "Retirer 1",
-      "add": "Ajouter un article ou un lot trouvé",
-      "addItem": "Article",
+      "add": "Ajouter un produit ou un lot trouvé",
+      "addItem": "Produit",
       "lotNumber": "Lot (existant ou nouveau)",
       "expiry": "Expiration",
       "addButton": "Ajouter",
@@ -747,11 +747,12 @@
       "uncounted_other": "Non comptés : {{count}}. Leur stock ne change pas.",
       "validate": "Valider l’inventaire",
       "posted": "Inventaire validé : {{number}}",
-      "staleFound": "Le stock a changé sur {{count}} ligne(s) depuis le début : recomptez ou rafraîchissez-les, puis validez.",
+      "staleFound_one": "Le stock a changé sur {{count}} ligne depuis le début : recomptez-la ou rafraîchissez-la, puis validez.",
+      "staleFound_other": "Le stock a changé sur {{count}} lignes depuis le début : recomptez-les ou rafraîchissez-les, puis validez.",
       "reasonMissing": "Choisissez un motif pour chaque écart (une note pour « Autre »).",
       "unsaved": "Pas encore enregistré : nouvel essai dans un instant.",
       "saveFailed": "Ligne non enregistrée : {{error}}",
-      "empty": "Aucune ligne : ajoutez un article trouvé.",
+      "empty": "Aucune ligne : ajoutez un produit trouvé.",
       "noMatch": "Aucune ligne ne correspond.",
       "readOnly": "Inventaire validé : il ne peut plus être modifié. Une erreur se corrige par un nouvel inventaire.",
       "cancelledNote": "Inventaire annulé : le stock n’a pas changé.",
@@ -790,12 +791,12 @@
     "area": {
       "choose": "Choisissez une catégorie, un début de référence ou un mot.",
       "chooseNoCategory": "Indiquez un début de référence ou un mot.",
-      "matching_one": "{{count}} article à compter dans cette zone.",
-      "matching_other": "{{count}} articles à compter dans cette zone.",
-      "tooMany_one": "{{count}} article : trop pour une seule fois (5 000 maximum). Choisissez une zone plus petite.",
-      "tooMany_other": "{{count}} articles : trop pour une seule fois (5 000 maximum). Choisissez une zone plus petite.",
-      "empty": "Aucun article dans cette zone : changez la catégorie, la référence ou le mot.",
-      "tooManyRefused": "Trop d’articles dans cette zone (5 000 maximum) : choisissez une zone plus petite.",
+      "matching_one": "{{count}} produit à compter dans cette zone.",
+      "matching_other": "{{count}} produits à compter dans cette zone.",
+      "tooMany_one": "{{count}} produit : trop pour une seule fois (5 000 maximum). Choisissez une zone plus petite.",
+      "tooMany_other": "{{count}} produits : trop pour une seule fois (5 000 maximum). Choisissez une zone plus petite.",
+      "empty": "Aucun produit dans cette zone : changez la catégorie, la référence ou le mot.",
+      "tooManyRefused": "Trop de produits dans cette zone (5 000 maximum) : choisissez une zone plus petite.",
       "title": "Zone : {{area}}",
       "prefixShort": "réf. {{prefix}}…",
       "searchShort": "« {{search}} »"
@@ -810,7 +811,7 @@
     "first": {
       "tag": "Premier comptage",
       "help": "Premier comptage : comptez ce qui est là et saisissez le nombre. Ce qui n’est pas compté reste à 0.",
-      "helpCosts": "Premier comptage : le stock de ces articles démarre ici, au coût unitaire indiqué. Vérifiez les coûts marqués « Coût à vérifier » avant de valider.",
+      "helpCosts": "Premier comptage : le stock de ces produits démarre ici, au coût unitaire indiqué. Vérifiez les coûts marqués « Coût à vérifier » avant de valider.",
       "costInfoLabel": "Coût de départ",
       "costInfo": "Ce coût est celui importé de votre ancien logiciel.",
       "flagged": "Coût à vérifier",
@@ -820,9 +821,9 @@
       "flaggedCount_other": "{{count}} lignes : coût à vérifier (comptées sans voir le coût, ou coût inconnu).",
       "showFlagged": "Voir ces lignes",
       "needsCostsCheck": "Un responsable doit vérifier les coûts avant de valider.",
-      "zeroTitle": "Articles sans coût",
-      "zeroBody_one": "{{count}} article sera entré à 0 DH (aucun coût connu). Valider quand même ?",
-      "zeroBody_other": "{{count}} articles seront entrés à 0 DH (aucun coût connu). Valider quand même ?",
+      "zeroTitle": "Produits sans coût",
+      "zeroBody_one": "{{count}} produit sera entré à 0 DH (aucun coût connu). Valider quand même ?",
+      "zeroBody_other": "{{count}} produits seront entrés à 0 DH (aucun coût connu). Valider quand même ?",
       "zeroConfirm": "Valider à 0 DH",
       "zeroBack": "Revenir aux coûts"
     }
@@ -851,7 +852,7 @@
       "date": "Date"
     },
     "lines": {
-      "product": "Article",
+      "product": "Produit",
       "lot": "Lot",
       "received": "Reçu",
       "returned": "Déjà retourné",
@@ -887,7 +888,7 @@
   "lots": {
     "title": "Lots",
     "columns": {
-      "item": "Article",
+      "item": "Produit",
       "lot": "Lot",
       "expiry": "Expiration",
       "qty": "Quantité",
@@ -900,7 +901,7 @@
       "expiring": "Expirent sous 30 jours"
     },
     "search": {
-      "item": "Article",
+      "item": "Produit",
       "batch": "Lot",
       "location": "Emplacement"
     },
@@ -917,12 +918,12 @@
     "min": "Stock minimum",
     "minHelp": "Si vide : pas de minimum (Réassort).",
     "tracks": "Suivi par lot",
-    "tracksHelp": "Modifiable seulement quand l’article n’a plus de stock nulle part.",
+    "tracksHelp": "Modifiable seulement quand le produit n’a plus de stock nulle part.",
     "mismatch": "Une partie du stock ne suit pas ce réglage : changez-le pour pouvoir sortir cette partie.",
     "save": "Enregistrer",
     "back": "Annuler",
     "saved": "Réglages de stock enregistrés",
-    "hasStock": "L’article a encore du stock : videz-le partout avant de changer le suivi par lot.",
+    "hasStock": "Le produit a encore du stock : videz-le partout avant de changer le suivi par lot.",
     "otherSites": "Vous ne voyez pas le stock des autres chantiers. S’il en reste, demandez au bureau de changer ce réglage.",
     "invalidMin": "Quantité non valide (0 ou plus, 3 décimales maximum)."
   },
@@ -932,7 +933,7 @@
     "countAddedLot": "{{item}} · lot {{lot}} · compté : {{amount}}",
     "countAddedNew": "{{item}} ajouté à la feuille · compté : {{amount}}",
     "countChoose": "{{item}} a plusieurs lots sur la feuille : cliquez sur la bonne ligne dans la liste.",
-    "countLotNeeded": "{{item}} est suivi par lot : ajoutez-le avec son lot (« Ajouter un article ou un lot trouvé »).",
+    "countLotNeeded": "{{item}} est suivi par lot : ajoutez-le avec son lot (« Ajouter un produit ou un lot trouvé »).",
     "countRefused": "{{item}} : {{error}}",
     "countTooMany": "Trop de lignes pour {{item}} sur la feuille : rien n'est compté. Réessayez, ou cherchez-le dans la liste.",
     "receiptTitle": "Scanner la réception",
@@ -950,14 +951,14 @@
     "pickTitle": "Préparation scannée (sur ce téléphone, rien n'est enregistré)",
     "pickSummary": "Lignes complètes : {{done}} / {{total}}",
     "pickReset": "Recommencer la préparation",
-    "stockTitle": "Scanner un article",
+    "stockTitle": "Scanner un produit",
     "stockFound": "{{item}} : ouverture de la fiche"
   },
   "listEmpty": {
     "returnsTitle": "Aucun retour client",
     "returnsHelp": "Un retour se crée depuis le bon de livraison, avec « Retourner ».",
     "countsTitle": "Aucun inventaire enregistré",
-    "countsHelp": "Cliquez sur « Nouveau » pour lancer un comptage sur un dépôt.",
+    "countsHelp": "Cliquez sur « Nouveau » pour lancer un comptage sur un entrepôt.",
     "supplierReturnsTitle": "Aucun retour fournisseur",
     "supplierReturnsHelp": "Un retour fournisseur se crée depuis la réception concernée.",
     "lotsTitle": "Aucun lot en stock",

@@ -103,6 +103,8 @@ const labels: Record<string, Record<string, readonly [string, string]>> = {
     recorded: ['En portefeuille', 'في المحفظة'],
     deposited: ['Déposé', 'مودع'],
     cleared: ['Encaissé', 'محصّل'],
+    // a cheque we issued, cashed by the supplier: money out
+    paidOut: ['Payé', 'مؤدى'],
     bounced: ['Impayé', 'غير مؤدى'],
     cancelled: ['Annulé', 'ملغى'],
     endorsed: ['Endossé', 'مُظَهَّر'],
@@ -123,7 +125,7 @@ const labels: Record<string, Record<string, readonly [string, string]>> = {
   issuedStatus: {
     in_circulation: ['Remis (en circulation)', 'مسلَّم (متداول)'],
     not_handed: ['Non remis', 'غير مسلَّم'],
-    cashed: ['Encaissé', 'مصروف'],
+    cashed: ['Payé', 'مؤدى'],
     rejected: ['Rejeté', 'مرفوض'],
     cancelled: ['Annulé', 'ملغى'],
   },

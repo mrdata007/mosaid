@@ -87,8 +87,8 @@ describe('column suggestions (the API header matching)', () => {
 });
 
 describe('progress and steps', () => {
-  it('"1 300 / 4 812" with plain spaces, and a whole percent', () => {
-    expect(progressText(1300, 4812)).toBe('1 300 / 4 812');
+  it('"1 300 / 4 812" with no-break spaces, and a whole percent', () => {
+    expect(progressText(1300, 4812)).toBe('1\u00a0300 / 4\u00a0812');
     expect(progressPercent(1300, 4812)).toBe(27);
     expect(progressPercent(0, 0)).toBe(0);
   });

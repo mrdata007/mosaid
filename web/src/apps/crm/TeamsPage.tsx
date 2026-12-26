@@ -4,7 +4,7 @@ import { Fragment, useState } from 'react';
 import { useOp, useOpMutation } from '../../api/query';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel } from '../../shell/context';
-import { ControlPanel } from '../../views/ControlPanel';
+import { ControlPanel, NewLabel } from '../../views/ControlPanel';
 import { Dialog } from '../../views/dialog/Dialog';
 import { normalizeDigits } from '../../views/form/parse';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
@@ -107,9 +107,9 @@ export function TeamsPage() {
   const add = { label: label(tk('new')), onClick: () => edit('new') };
   return (
     <div className="o-view o-crm-page" data-bureau="crm-settings" data-config="teams">
-      <ControlPanel start={<Breadcrumbs crumbs={crumbs} />} end={
-        q.data && q.data.teams.length > 0 && (
-          <button type="button" className="o-btn o-btn--primary" onClick={add.onClick}>{add.label}</button>
+      <ControlPanel start={<Breadcrumbs crumbs={crumbs} />} create={
+        q.data && (
+          <button type="button" className="o-btn o-btn--primary" onClick={add.onClick}><NewLabel>{label('views:new')}</NewLabel></button>
         )
       } />
       <div className="o-content">

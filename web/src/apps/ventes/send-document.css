@@ -9,10 +9,9 @@
   margin: 0;
   padding: var(--mo-s-4);
   border: 1px solid var(--o-color-border);
-  border-inline-start: 4px solid var(--o-color-badge-danger);
   border-radius: var(--mo-r-md);
-  background: var(--o-color-surface);
-  color: var(--o-color-text);
+  background: var(--o-color-tone-danger-bg);
+  color: var(--o-color-tone-danger-ink);
   font-size: var(--mo-text-lg);
   line-height: 1.45;
 }
@@ -21,7 +20,6 @@
   margin: 0;
   padding: var(--mo-s-3) var(--mo-s-4);
   border: 1px solid var(--o-color-border);
-  border-inline-start: 4px solid var(--o-color-badge-info);
   border-radius: var(--mo-r-md);
   background: var(--o-color-surface);
   color: var(--o-color-text);
@@ -29,7 +27,8 @@
 }
 
 .o-send__note[data-tone='warn'] {
-  border-inline-start-color: var(--o-color-badge-warning);
+  background: var(--o-color-badge-warning);
+  color: var(--o-color-badge-warning-text);
 }
 
 .o-send__field {

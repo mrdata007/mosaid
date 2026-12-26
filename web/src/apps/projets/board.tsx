@@ -13,6 +13,7 @@ import { useApiClient, useOp, opKey } from '../../api/query';
 import { i18n } from '../../i18n';
 import { Breadcrumbs } from '../../shell/ActionPage';
 import { useLabel } from '../../shell/context';
+import { PageTitle } from '../page-title';
 import { ControlPanel } from '../../views/ControlPanel';
 import { Dialog } from '../../views/dialog/Dialog';
 import { GearIcon, PlusIcon } from '../../views/icons';
@@ -23,6 +24,7 @@ import { withProjectEvent } from './events';
 import '../../views/bureau/bureau.css';
 import { formatMinutes, isFrozen } from './logic';
 import { Faces, pk, Refusal, Row, StateDot } from './ui';
+import { taskStageLabel } from '../../i18n/seed-label';
 
 type Stage = OpOutput<typeof taskStagesList>[number];
 type Card = OpOutput<typeof tasksList>['rows'][number];
@@ -38,7 +40,7 @@ function TaskCard({ t }: { t: Card }) {
     <article className="o-pj-card" aria-label={t.title}>
       <div className="o-pj-card__top">
         <Link className="o-pj-card__title" to={`/a/projet/taches/${t.id}`}>
-          {t.title}
+          <bdi>{t.title}</bdi>
         </Link>
         {t.priority === 1 && <span className="o-pj-card__high">{label(pk('priority.1'))}</span>}
       </div>
@@ -229,10 +231,20 @@ export function ProjectBoard() {
     />
   );
   let body;
-  if (!projectId) body = <Empty help={label(pk('board.noProject'))} />;
-  else if (project.isPending || stages.isPending) body = <Loading rows={4} />;
+  // no project in the address (or a link to one that is gone): the screen keeps its title and leads to the projects
+  const pickOne = (help: string) => (
+    <div className="o-content" data-title-only="">
+      <PageTitle>{label(pk('board.title'))}</PageTitle>
+      <Empty help={help} />
+      <p className="o-state">
+        <Link to="/a/projet/projets">{label(pk('board.seeProjects'))}</Link>
+      </p>
+    </div>
+  );
+  if (!projectId) return pickOne(label(pk('board.pick')));
+  if (project.data === null) return pickOne(label(pk('board.noProject')));
+  if (project.isPending || stages.isPending) body = <Loading rows={4} />;
   else if (project.isError || stages.isError) body = <ErrorState hideForbiddenRetry error={project.error ?? stages.error} onRetry={() => (void project.refetch(), void stages.refetch())} />;
-  else if (project.data === null) body = <Empty help={label(pk('board.noProject'))} />;
   else {
     const p = project.data;
     const canWrite = p.canManageTasks && !isFrozen(p.status);
@@ -263,16 +275,16 @@ export function ProjectBoard() {
       emptyState: columns[i]?.isPending ? <Loading rows={2} /> : columns[i]?.isError ? null : undefined,
       head: (
         <header className="o-pj-col__head">
-          <span className="o-pj-col__title">{s.name}</span>
+          <span className="o-pj-col__title">{taskStageLabel(s.name)}</span>
           <span className="o-pj-col__count" data-zero={s.taskCount === 0 || undefined}>
             {s.taskCount}
           </span>
           {canWrite && (
             <>
-              <button type="button" className="o-pj-col__btn" aria-label={i18n.t('board.stageSettings', { ns: 'projet', stage: s.name })} title={label(pk('stage.edit'))} onClick={() => setEditing(s)}>
+              <button type="button" className="o-pj-col__btn" aria-label={i18n.t('board.stageSettings', { ns: 'projet', stage: taskStageLabel(s.name) })} title={label(pk('stage.edit'))} onClick={() => setEditing(s)}>
                 <GearIcon />
               </button>
-              <button type="button" className="o-pj-col__btn" aria-label={i18n.t('board.quickIn', { ns: 'projet', stage: s.name })} title={label(pk('board.quickCreate'))} onClick={() => setQuick(s.id)}>
+              <button type="button" className="o-pj-col__btn" aria-label={i18n.t('board.quickIn', { ns: 'projet', stage: taskStageLabel(s.name) })} title={label(pk('board.quickCreate'))} onClick={() => setQuick(s.id)}>
                 <PlusIcon />
               </button>
             </>
@@ -297,7 +309,7 @@ export function ProjectBoard() {
             <select aria-label={label(pk('jumpStage'))} className="o-field__input o-stage-jump" value=""
               onChange={e => document.getElementById('stage-' + e.target.value)?.scrollIntoView({ inline: 'start', block: 'nearest' })}>
               <option disabled value="">{label(pk('jumpStage'))}</option>
-              {stages.data?.map(stage => <option key={stage.id} value={stage.id}>{i18n.t('numberedOption', { ns: 'views', label: stage.name, n: stage.taskCount })}</option>)}
+              {stages.data?.map(stage => <option key={stage.id} value={stage.id}>{i18n.t('numberedOption', { ns: 'views', label: taskStageLabel(stage.name), n: stage.taskCount })}</option>)}
             </select>
             <DragBoard columns={cols} idOf={(t) => t.id} card={(t) => <TaskCard t={t} />} columnLabel={(id) => stages.data?.find((s) => s.id === id)?.name ?? ''} canDrag={canWrite} onMove={move} after={canWrite ? <NewStage projectId={projectId} /> : undefined} />
           </>

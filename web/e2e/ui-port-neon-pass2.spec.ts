@@ -89,22 +89,11 @@ test.describe('UI pass 2 PR 1: FAB lane, sidebar fade, dark Mes clients & TermsG
     await page.setViewportSize({ width: 1280, height: 631 });
     await mockApi(page, { ops: pass2Ops(), routes: signedIn });
 
-    // UI-05: FAB desktop inline-end lane keeps Comptabilité dashboard cards clear in FR and AR
+    // UI-05: one launcher at desktop width, in the top bar, so no card can sit under a floating button
     for (const lang of ['fr', 'ar'] as const) {
       await page.goto(`/a/comptabilite/tableau-de-bord?lang=${lang}`);
-      await expect(page.locator('.mo-asst-fab')).toBeVisible();
-      const overlap = await page.evaluate(() => {
-        const fab = document.querySelector('.mo-asst-fab')!.getBoundingClientRect();
-        const children = Array.from(document.querySelectorAll('.o-content > *'));
-        let maxIx = 0;
-        for (const el of children) {
-          const r = el.getBoundingClientRect();
-          const ix = Math.max(0, Math.min(fab.right, r.right) - Math.max(fab.left, r.left));
-          if (ix > maxIx) maxIx = ix;
-        }
-        return Math.round(maxIx);
-      });
-      expect(overlap).toBe(0);
+      await expect(page.locator('.design-header .o-assistant-shortcut')).toBeVisible();
+      await expect(page.locator('.mo-asst-fab')).toBeHidden();
     }
   });
 
@@ -112,9 +101,11 @@ test.describe('UI pass 2 PR 1: FAB lane, sidebar fade, dark Mes clients & TermsG
     await page.setViewportSize({ width: 1280, height: 631 });
     await mockApi(page, { ops: pass2Ops(), routes: signedIn });
 
-    // UI-08: Navigating to Calculateur (last sidebar app) scrolls it clear without data-scroll-more fading it
+    // UI-08: Navigating to the last sidebar app scrolls it clear without data-scroll-more fading it
     await page.goto('/a/calculateur/calculs?lang=fr');
     await expect(page.locator('.design-destinations a[aria-current="page"]')).toBeVisible();
+    await page.locator('.design-destinations a').last().click();
+    await expect(page.locator('.design-destinations a').last()).toHaveAttribute('aria-current', 'page');
     await expect(page.locator('.design-destinations-wrap')).not.toHaveAttribute('data-scroll-more');
     const sidebarState = await page.evaluate(() => {
       const nav = document.querySelector('.design-destinations')!;
@@ -146,7 +137,8 @@ test.describe('UI pass 2 PR 1: FAB lane, sidebar fade, dark Mes clients & TermsG
     await mockApi(page, { ops: pass2Ops(), routes: signedIn });
 
     await page.goto('/a/ventes/mes-clients?lang=fr');
-    await page.locator('button[aria-label="Mode sombre"]').click();
+    await page.locator('.design-header .o-navbar__user').click();
+    await page.getByRole('menuitem', { name: 'Mode sombre' }).click();
     const customer = page.locator('button.mo-ws-customer').first();
     await expect(customer).toBeVisible();
     await expect(customer.locator('.mo-ws-identity strong')).toBeVisible();

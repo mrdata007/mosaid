@@ -176,13 +176,13 @@ describe('Chèques et effets émis', () => {
     const table = within(await screen.findByTestId('issued-table'));
     expect(table.getAllByRole('row')).toHaveLength(7);
     expect(table.getAllByText('Remis (en circulation)')).toHaveLength(2);
-    for (const name of ['Remis (en circulation)', 'Non remis', 'Encaissé', 'Rejeté', 'Annulé']) expect(table.getAllByText(name).length).toBeGreaterThan(0);
+    for (const name of ['Remis (en circulation)', 'Non remis', 'Payé', 'Rejeté', 'Annulé']) expect(table.getAllByText(name).length).toBeGreaterThan(0);
     const circulation = within(screen.getByTestId('issued-total-circulation'));
     expect(circulation.getByText('2 pièces')).toBeVisible();
     expect(within(screen.getByTestId('issued-total-dueSoon')).getByText('1 pièce')).toBeVisible();
     expect(within(screen.getByTestId('issued-total-cashedMonth')).getByText('1 pièce')).toBeVisible();
 
-    await user.click(screen.getByRole('button', { name: 'Encaissé (1)' }));
+    await user.click(screen.getByRole('button', { name: 'Payé (1)' }));
     expect(within(await screen.findByTestId('issued-table')).getAllByRole('row')).toHaveLength(2);
     // read only: nothing but reads left the screen
     expect(all().filter((c) => WRITE_OPS.has(c.name) || /\.(save|set_|record|cancel|done|give|void|link|unlink)/.test(c.name))).toEqual([]);
@@ -209,7 +209,7 @@ describe('Chèques et effets émis', () => {
     const total = /9\s?199,95/;
     // the box shows once the figures are there (the header card is already on screen, with a dash, before them)
     const box = await screen.findByTestId('cheque-circulation-alert');
-    expect(box).toHaveTextContent('4 chèques émis non encaissés');
+    expect(box).toHaveTextContent('4 chèques émis non payés');
     expect(box).toHaveTextContent(total);
     const header = screen.getByTestId('issued-total-circulation');
     expect(header).toHaveTextContent(/^Chèques et LCN en circulation.*4 pièces$/);
@@ -258,7 +258,9 @@ describe('Chèques et effets émis', () => {
     const ar = (await import('../../../i18n/ar/compta.json')).default as unknown as Record<string, Record<string, unknown>>;
     const fr = (await import('../../../i18n/fr/compta.json')).default as unknown as Record<string, Record<string, unknown>>;
     const keys = (o: unknown, p = ''): string[] => (o && typeof o === 'object' ? Object.entries(o).flatMap(([k, v]) => keys(v, `${p}${k}.`)) : [p.slice(0, -1)]);
-    expect(keys(ar.emis).sort()).toEqual(keys(fr.emis).sort());
+    // Arabic has more plural forms than French: compare the names without the form.
+    const stems = (o: unknown) => [...new Set(keys(o).map((n) => n.replace(/_(zero|one|two|few|many|other)$/, '')))].sort();
+    expect(stems(ar.emis)).toEqual(stems(fr.emis));
     expect(keys((ar.portefeuille as Record<string, unknown>).filter).sort()).toEqual(keys((fr.portefeuille as Record<string, unknown>).filter).sort());
     i18n.addResourceBundle('ar', 'compta', ar, true, true);
     try {

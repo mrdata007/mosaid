@@ -235,7 +235,8 @@ function EntryGrid({ first, accounts, onSaved, canManageAccounts }: { first: boo
     });
   }
   return <>
-    <button type="button" className={first ? 'o-btn o-btn--primary o-bank-entry__toggle' : 'o-btn o-btn--secondary o-bank-entry__toggle'} aria-expanded={open} aria-controls={`${ids}-entry`} onClick={() => setOpen((o) => !o)}>
+    {/* one solid button in the panel: opened, the toggle steps back for the form's own next step */}
+    <button type="button" className={first && !open ? 'o-btn o-btn--primary o-bank-entry__toggle' : 'o-btn o-btn--secondary o-bank-entry__toggle'} aria-expanded={open} aria-controls={`${ids}-entry`} onClick={() => setOpen((o) => !o)}>
       {t('enter')}
     </button>
     {open && <div id={`${ids}-entry`}>
@@ -309,14 +310,14 @@ function EntryGrid({ first, accounts, onSaved, canManageAccounts }: { first: boo
             <p>{t('invalidGrid')}</p>
             <ul>
               {headerIssues.map(h => <li key={h}>{t(`header.${h}`)}</li>)}
-              {lineIssues.slice(0, 20).map((l, k) => <li key={k}>{t(`line.${l.kind}`, { line: l.line, value: l.value })}</li>)}
+              {lineIssues.slice(0, 20).map((l, k) => <li key={k}>{t(`line.${l.kind}`, { line: l.line, value: l.value, ...(l.kind === 'columns' ? { count: Number(l.value) } : {}) })}</li>)}
               {lineIssues.length > 20 && <li>{t('moreIssues', { count: lineIssues.length - 20 })}</li>}
             </ul>
           </div>
         )}
         {write.error != null && <SaveError error={write.error} />}
         <div className="o-bank-entry__actions">
-          <button className="o-btn o-btn--primary" disabled={write.busy || loading || accounts.length === 0}>{t('check')}</button>
+          <button className={accounts.length === 0 ? 'o-btn o-btn--secondary' : 'o-btn o-btn--primary'} disabled={write.busy || loading || accounts.length === 0}>{t('check')}</button>
         </div>
       </form>
     </div>}

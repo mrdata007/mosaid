@@ -2,7 +2,7 @@
 // DRAFT invoice from its form (invoices.update). The pure parts (what is sent, the refusals, the event id) are tested
 // alone; the dialog and the form against the invented server: one event id survives a lost answer (same body), a
 // refusal that wrote nothing renews it, nothing is sent while a field is invalid, a posted invoice stays read-only.
-import { invoicesCreate, invoicesUpdate, mePermissions, vatRates } from '@erp/contract';
+import { invoicesCreate, invoicesUpdate, mePermissions, pricesForLine, vatRates } from '@erp/contract';
 import { render, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { createMemoryRouter, RouterProvider } from 'react-router';
@@ -156,7 +156,7 @@ describe('item changed, text changed (pure)', () => {
     const l = (n: number, kept: boolean): InvoiceLine => ({ key: `k${n}`, item: null, description: 'x', qty: '1', unitId: null, price: '1', vatRateBp: '2000', ht: null, salesOrderLineId: null, deliveryNoteLineId: null, descriptionKept: kept });
     const draft = { customer: null, invoiceDate: null, dueDate: null, lines: [l(1, false), l(2, true), l(3, true)] };
     const { unmount } = render(<LineDetails {...view} draft={draft} />);
-    expect(screen.getByRole('note')).toHaveTextContent("Lignes 2, 3 : l'article a changé mais le libellé tapé est resté.");
+    expect(screen.getByRole('note')).toHaveTextContent("Lignes 2, 3 : le produit a changé mais la désignation tapée est restée.");
     unmount();
     const { container } = render(<LineDetails {...view} draft={{ ...draft, lines: [l(1, false)] }} />);
     expect(container).toBeEmptyDOMElement();
@@ -465,11 +465,40 @@ describe('Nouveau on Factures clients (dialog)', () => {
     expect(b).toEqual(a);
   });
 
+  it('a picked article proposes its name, price and VAT as on a quote; a typed price stays', async () => {
+    const { user } = renderAt('/a/ventes/factures', {
+      permissions: [...ALL, 'sale_prices.view'],
+      first: [fixture(pricesForLine, (i) => ({
+        maxDiscountBp: 10000,
+        lines: i.lines.map((l) => ({ itemId: l.itemId, unitId: l.unitId ?? DEMO_UNITS[0]!.id, qty: l.qty.toFixed(3), priceCentimes: 1500, listPriceCentimes: 1500, discountBp: null, source: 'item' as const, priceRuleId: null, priceListId: null, vatRateBp: 1400, vatModeSkipped: false })),
+      }))],
+    });
+    await user.click(await screen.findByRole('button', { name: 'Nouveau' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Nouvelle facture' });
+    await user.type(within(dialog).getByRole('searchbox', { name: 'Client' }), 'Atelier');
+    await user.click(await within(dialog).findByRole('button', { name: CUSTOMER.name }));
+    const pick = async (name: string) => {
+      await user.tripleClick(within(dialog).getByRole('combobox', { name: 'Produit, ligne 1' }));
+      await user.keyboard(name.slice(0, 5));
+      await user.click(await within(dialog).findByRole('option', { name }));
+    };
+    await pick(DEMO_ITEMS[0]!.name);
+    expect(within(dialog).getByRole('textbox', { name: 'Libellé, ligne 1' })).toHaveValue(DEMO_ITEMS[0]!.name);
+    const price = within(dialog).getByRole('textbox', { name: 'Prix unitaire, ligne 1' });
+    await waitFor(() => expect(price).toHaveValue('15,00'));
+    expect(within(dialog).getByRole('combobox', { name: 'TVA, ligne 1' })).toHaveValue('1400');
+    await user.clear(price);
+    await user.type(price, '22,00');
+    await pick(DEMO_ITEMS[1]!.name);
+    await new Promise((r) => setTimeout(r, 400));
+    expect(price).toHaveValue('22,00');
+  });
+
   it("another item on a line: the old item's name is cleared, a typed description stays and is said", async () => {
     const { user } = renderAt('/a/ventes/factures');
     await user.click(await screen.findByRole('button', { name: 'Nouveau' }));
     const dialog = await screen.findByRole('dialog', { name: 'Nouvelle facture' });
-    const item = within(dialog).getByRole('combobox', { name: 'Article, ligne 1' });
+    const item = within(dialog).getByRole('combobox', { name: 'Produit, ligne 1' });
     const description = within(dialog).getByRole('textbox', { name: 'Libellé, ligne 1' });
     // GA-04: the item is found by typing (items.pick), not chosen in a list of the whole catalogue
     const pick = async (name: string) => {
@@ -480,14 +509,16 @@ describe('Nouveau on Factures clients (dialog)', () => {
     };
     await pick(DEMO_ITEMS[0]!.name);
     expect(item).toHaveValue(DEMO_ITEMS[0]!.name);
-    await user.type(description, DEMO_ITEMS[0]!.name);
+    expect(description).toHaveValue(DEMO_ITEMS[0]!.name);
     await pick(DEMO_ITEMS[1]!.name);
-    expect(description).toHaveValue('');
+    // the old item's name is replaced by the new item's own, as on a quote line
+    expect(description).toHaveValue(DEMO_ITEMS[1]!.name);
     expect(within(dialog).queryByRole('note')).toBeNull();
+    await user.clear(description);
     await user.type(description, 'Chaise sur mesure');
     await pick(DEMO_ITEMS[2]!.name);
     expect(description).toHaveValue('Chaise sur mesure');
-    expect(within(dialog).getByRole('note')).toHaveTextContent("L'article a changé mais le libellé tapé est resté");
+    expect(within(dialog).getByRole('note')).toHaveTextContent('Le produit a changé mais la désignation tapée est restée');
   });
 
   it('a price typed with a dot then 3 digits ("12.500") asks for a comma; nothing is sent', async () => {
@@ -858,7 +889,7 @@ describe('editing a draft invoice (invoices.update)', () => {
 
   it('a description changed: saved, and a line says the Checker may be needed again', async () => {
     const { user, calls } = renderAt(`/a/ventes/factures/${FORM_INVOICES.draft}`);
-    const description = await screen.findByRole('textbox', { name: 'Libellé 1' });
+    const description = await screen.findByRole('textbox', { name: 'Désignation 1' });
     await user.type(description, ' (noyer massif)');
     await user.click(save());
     await waitFor(() => expect(calls(invoicesUpdate.name)).toHaveLength(1));
@@ -868,7 +899,7 @@ describe('editing a draft invoice (invoices.update)', () => {
   it("an item line's description emptied (the item's name comes back): saved without the Checker line", async () => {
     const { user, calls } = renderAt(`/a/ventes/factures/${FORM_INVOICES.draft}`);
     await screen.findByText('Table en noyer', { selector: 'td[data-col="product"] span' });
-    const description = screen.getByRole('textbox', { name: 'Libellé 1' });
+    const description = screen.getByRole('textbox', { name: 'Désignation 1' });
     expect(description).toHaveValue('Table en noyer');
     await user.clear(description);
     await user.click(save());

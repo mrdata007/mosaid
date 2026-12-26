@@ -312,7 +312,7 @@ export function NoticeCard({ n }: { n: NoticeRow }) {
         {n.place && (
           <div>
             <dt>{label(nk('columns.place'))}</dt>
-            <dd>{n.place}</dd>
+            <dd><bdi>{n.place}</bdi></dd>
           </div>
         )}
       </dl>

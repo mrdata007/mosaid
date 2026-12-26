@@ -177,7 +177,7 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  min-inline-size: 44px;
+  min-inline-size: var(--design-hit, 44px);
   padding: 1px 6px;
   border: 2px solid var(--o-mp-grey-line);
   border-radius: 999px;
@@ -529,9 +529,8 @@
   margin: 8px 16px;
   padding: 12px 16px;
   border: 1px solid var(--o-color-border);
-  border-inline-start: 4px solid var(--o-mp-orange-line);
   border-radius: 4px;
-  background: var(--o-color-surface);
+  background: var(--o-mp-orange-bg);
 }
 
 .o-mp-blocked__main,
@@ -831,16 +830,15 @@
   gap: 6px;
   padding: 12px;
   border: 1px solid var(--o-color-border);
-  border-inline-start: 4px solid var(--o-mp-orange-line);
   border-radius: 4px;
 }
 
 .o-mp-ai__advice[data-rec="go"] {
-  border-inline-start-color: var(--o-mp-green-line);
+  border-color: var(--o-mp-green-line);
 }
 
 .o-mp-ai__advice[data-rec="no_go"] {
-  border-inline-start-color: var(--o-mp-red-line);
+  border-color: var(--o-mp-red-line);
 }
 
 .o-mp-ai__advice-head,
@@ -1054,7 +1052,7 @@
   border-radius: 4px;
 }
 .o-mp-dossier__card-label {
-  font-size: 0.85rem;
+  font-size: var(--mo-text-xs);
   color: var(--o-color-muted, #6b7280);
 }
 .o-mp-dossier__card-value {
@@ -1203,7 +1201,7 @@ html[data-customer] .tender-workboard .o-dragboard {
   margin-inline-start: auto;
 }
 
-.o-mp-row-menu { min-inline-size: 44px; min-block-size: 44px; }
+.o-mp-row-menu { min-inline-size: var(--design-hit, 44px); min-block-size: var(--design-hit, 44px); }
 
 /* UI sweep C: the Paiements table cut « Base des intérêts », « Jours de retard », the invoice number and the status text with « … »;
    its cells now wrap (the table keeps equal columns, nothing is lost). */
@@ -1255,12 +1253,6 @@ html[data-customer] .tender-workboard .o-dragboard {
 
 [data-form^="marches."] .o-field__text {
   overflow-wrap: anywhere;
-}
-
-/* UI sweep C (F013): on a new record the form bar shows Enregistrer as a button; the crumb row (fixed one-line height) let it overlap the parent link above. Same fix as the shared form.css rule for the apps with action labels. */
-.o-form-view:not([data-action-labels]) .o-form-crumbs__row:has(.o-form-dirty > .o-btn) {
-  block-size: auto;
-  flex-wrap: wrap;
 }
 
 /* Bureau design system for Marchés publics (direction C, shared tokens from #612). */
@@ -1383,7 +1375,6 @@ html[data-customer] [data-bureau] {
     margin: var(--mo-s-4) var(--bureau-pad) 0;
     padding: var(--mo-s-4) var(--mo-s-5);
     border: var(--bureau-border);
-    border-inline-start: var(--mo-s-1) solid var(--o-mp-orange);
     border-radius: var(--bureau-radius);
     background: var(--bureau-card);
     box-shadow: var(--bureau-shadow);
@@ -1557,6 +1548,17 @@ html[data-customer] .o-mp-board[data-bureau="pipeline"] {
     overflow-wrap: anywhere;
   }
 
+  /* a tender's card: its object leads (tenders.tsx), the reference under it is a quiet link, 24 px to the touch */
+  @media (width >= 48em) {
+    .tender-card .o-mp-card__title {
+      min-block-size: 0;
+      padding-block: var(--mo-s-2);
+      font-weight: var(--mo-weight-medium);
+      color: var(--mo-muted);
+      text-decoration: underline;
+    }
+  }
+
   .o-mp-card__buyer {
     display: flex;
     align-items: center;
@@ -1595,6 +1597,12 @@ html[data-customer] .o-mp-board[data-bureau="pipeline"] {
     font-variant-numeric: tabular-nums;
     line-height: 1.2;
     color: var(--mo-text);
+  }
+
+  /* one divider only, above the card's last line */
+  .tender-card .o-mp-card__amount {
+    padding-block: 0;
+    border-block: 0;
   }
 
   .o-mp-card__amount small {
@@ -1653,9 +1661,11 @@ html[data-customer] .o-mp-board[data-bureau="pipeline"] {
   }
 
   @media (width >= 48em) {
+    /* the six stages share the board's width (no sideways scroll at 1920); narrower screens scroll the board only */
     .o-dragboard__column:not([data-folded]) {
-      flex: 1 0 calc(var(--mo-s-11) * 4 + var(--mo-s-5));
-      min-inline-size: calc(var(--mo-s-11) * 4 + var(--mo-s-5));
+      flex: 1 1 0;
+      inline-size: auto;
+      min-inline-size: calc(var(--mo-s-11) * 3);
       max-inline-size: calc(var(--mo-s-11) * 5 + var(--mo-s-7));
     }
   }
@@ -1808,13 +1818,12 @@ html[data-customer] .o-form-view[data-bureau][data-form^="marches."] {
   .o-mp-ai__advice {
     padding: var(--mo-s-4);
     border: var(--bureau-border);
-    border-inline-start: var(--mo-s-1) solid var(--o-mp-orange);
     border-radius: var(--bureau-radius);
     background: var(--bureau-card);
   }
 
-  .o-mp-ai__advice[data-rec="go"] { border-inline-start-color: var(--o-mp-green); }
-  .o-mp-ai__advice[data-rec="no_go"] { border-inline-start-color: var(--o-mp-red); }
+  .o-mp-ai__advice[data-rec="go"] { border-color: var(--o-mp-green); }
+  .o-mp-ai__advice[data-rec="no_go"] { border-color: var(--o-mp-red); }
 }
 
 /* Bureau harmony for custom Marchés pages (Échéances, Pièces, Paiements, Recommandés, Analyse, Dossier, Configuration). */
@@ -1897,3 +1906,7 @@ html[data-customer] .o-mp-page[data-bureau="page"] {
     font-variant-numeric: tabular-nums;
   }
 }
+
+/* Rule 21: a tick box and its words are one control, at least 24 px high. */
+html[data-customer] label.o-mp-inline:has(> input[type="checkbox"]) { display: inline-flex; align-items: center; gap: var(--mo-s-2); min-block-size: var(--mo-s-7); }
+

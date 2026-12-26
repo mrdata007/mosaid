@@ -66,6 +66,13 @@ a {
   text-decoration: none;
 }
 
+/* A link among words or in a table cell is not told by its colour alone (UI audit rule 21): underlined. A link with a
+   class of its own is a button or a tile and keeps that look. */
+:where(p, td) a:is(:not([class]), .o-link) {
+  text-decoration: underline;
+  text-underline-offset: 0.2em;
+}
+
 /* Money and numbers: never mirrored, isolated from the text direction around them. */
 .mo-money {
   direction: ltr;
@@ -106,6 +113,9 @@ a {
 }
 
 /* Icons that point (chevrons, arrows) turn round in right-to-left. */
+/* Arabic has no italic face: the browser only tilts the letters, and they read badly (DESIGN 3.4) */
+[dir="rtl"] { font-synthesis-style: none; }
+
 [dir="rtl"] .mo-mirror {
   transform: scaleX(-1);
 }
@@ -113,4 +123,44 @@ a {
 .mo-wordmark {
   font-family: var(--mo-font-display);
   font-weight: var(--mo-weight-wordmark);
+}
+
+/* No customer text under 12 px: the reference's three small counter sizes (odoo-metrics.css) are raised here. */
+html[data-customer] {
+  --o-counter-font: var(--mo-text-xs);
+  --o-app-soon-font: var(--mo-text-xs);
+  --o-kanban-badge-font: var(--mo-text-xs);
+  --o-settings-help-font: var(--mo-text-xs);
+}
+
+/* A disclosure line is a control: 24 px high like the others. */
+html[data-customer] summary {
+  min-block-size: var(--mo-s-7);
+}
+
+/* A link to a record, among a record's fields or in a table cell, is underlined (not colour alone). */
+html[data-customer] :is(a.o-field__text--link, a.o-cell__link, a.o-summary-controls, .mo-fin-card a.o-link) {
+  text-decoration: underline;
+}
+
+/* A cell's link keeps a 24 px high box; a form's own box, a 24 px hit area around its drawing. */
+html[data-customer] :is(a.o-cell__link, td > a.o-link) {
+  display: inline-block;
+  min-block-size: var(--mo-s-7);
+}
+
+html[data-customer] .o-form-view .o-field__value > input.o-check {
+  position: relative;
+}
+
+html[data-customer] .o-form-view .o-field__value > input.o-check::after {
+  content: '';
+  position: absolute;
+  inset: calc(-1 * var(--mo-s-3));
+}
+
+/* A bare box or radio is at least 24 x 24 px (rule of every control); the lists' own .o-check keeps its drawing. */
+html[data-customer] .o-content input:where([type="checkbox"], [type="radio"]):not(.o-check) {
+  min-inline-size: var(--mo-s-7);
+  min-block-size: var(--mo-s-7);
 }

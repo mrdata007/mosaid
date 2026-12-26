@@ -5,7 +5,6 @@
   margin-block: var(--mo-s-3);
   padding: var(--mo-s-4) var(--mo-s-5);
   border: 1px solid var(--o-color-border);
-  border-inline-start: 4px solid var(--o-color-badge-success);
   border-radius: var(--mo-r-md);
   background: var(--o-color-surface);
   color: var(--o-color-text);

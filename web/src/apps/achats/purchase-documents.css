@@ -85,7 +85,6 @@ html[data-customer] .o-po-kpis:not(.o-po-kpis--error) {
 
   .o-list__check { padding-inline: 0; }
   .o-list__select, .o-cp__gear { justify-content: center; }
-  .o-list__scroll > .o-list { background: var(--design-sheet); }
   .o-list__scroll thead {
     position: sticky;
     inset-block-start: 0;
@@ -93,14 +92,12 @@ html[data-customer] .o-po-kpis:not(.o-po-kpis--error) {
     background: var(--design-inset);
   }
 
-  .o-list__scroll tfoot { background: var(--design-inset); }
   :is(.o-list__sort, .o-cp__gear, .o-searchview__input, .o-list__select) {
     display: inline-flex;
     align-items: center;
     min-block-size: var(--design-hit);
     min-inline-size: var(--design-hit);
   }
-  .o-list__row [data-emphasis] { font-weight: var(--mo-weight-display); font-variant-numeric: tabular-nums; }
 
   @media (width < 48em) {
     --mo-tap-min: var(--mo-s-10);
@@ -160,6 +157,7 @@ html[data-customer] .o-po-kpis:not(.o-po-kpis--error) {
 
   :is(.o-field__input, .o-m2o__option) { min-block-size: var(--po-target); }
   a.o-field__text, .o-form-crumbs__parent { display: inline-flex; align-items: center; min-block-size: var(--po-target); }
+  a.o-field__text { align-items: flex-start; } /* a linked value starts level with the values beside it */
   .o-lines__row .o-field__input { min-inline-size: var(--po-target); }
   .o-field { grid-template-columns: minmax(0, 1fr); gap: var(--mo-s-2); }
   .o-field__label { font-weight: var(--mo-weight-bold); color: var(--design-muted); }
@@ -246,7 +244,7 @@ html[data-customer] .o-po-kpis:not(.o-po-kpis--error) {
 
 /* Leave one prominent action when the results area offers a next step. */
 html[data-customer] :is(.o-list-view, .o-kanban-view):has(.o-po-kpis) {
-  &:has(.o-state--empty .o-btn--primary, .o-state--error .o-btn) .o-cp__start > .o-btn--primary {
+  &:has(.o-state--empty .o-btn--primary, .o-state--error .o-btn) :is(.o-cp__start, .o-cp__actions) > .o-btn--primary {
     background: var(--design-sheet);
     color: var(--design-accent);
     border-color: var(--design-rule);
@@ -254,16 +252,16 @@ html[data-customer] :is(.o-list-view, .o-kanban-view):has(.o-po-kpis) {
   }
 
   .o-state--error .o-btn {
-    background: var(--design-accent);
-    color: var(--design-on-accent);
-    min-block-size: var(--mo-s-10);
+    background: var(--mo-indigo);
+    color: white; /* as every main button, light and dark */
+    min-block-size: var(--design-hit);
   }
 
-  .o-state .o-btn:focus-visible, .o-cp__start > .o-btn:focus-visible { box-shadow: var(--mo-focus); }
+  .o-state .o-btn:focus-visible, :is(.o-cp__start, .o-cp__actions) > .o-btn:focus-visible { box-shadow: var(--mo-focus); }
 
-  .o-state__title { font-weight: var(--mo-weight-display); }
+  @media (width < 48em) { .o-state__title { font-weight: var(--mo-weight-display); } }
   .o-state__help { max-inline-size: 48ch; line-height: var(--mo-leading); }
-  .o-state__actions .o-btn { min-block-size: var(--mo-s-10); }
+  .o-state__actions .o-btn { min-block-size: var(--design-hit); }
 }
 
 /* Six action queues above a separate group of read-only indicators. */
@@ -292,7 +290,7 @@ html[data-customer] .o-list-view[data-bureau][data-list="achats.rfq.list"] {
     }
     .o-po-kpis__n { font-size: var(--mo-touch-text-md); color: inherit; }
     .o-po-kpis__cap { font-size: var(--mo-text-xs); color: inherit; }
-    [data-kpi$="late"]:not([aria-pressed="true"]) { color: var(--o-color-badge-warning-text); background: color-mix(in srgb,var(--o-color-badge-warning) 68%,var(--bureau-card)); }
+    [data-kpi$="late"][data-some]:not([aria-pressed="true"]) { color: var(--o-color-badge-warning-text); background: color-mix(in srgb,var(--o-color-badge-warning) 68%,var(--bureau-card)); }
     .o-po-kpis__tile:is(:hover,[aria-pressed="true"]) { background: var(--bureau-selection); color: var(--bureau-link); }
     .o-po-kpis__more { min-block-size: var(--bureau-hit); color: var(--bureau-link); }
     .o-po-kpis__value, .o-po-kpis__value .mo-money { font-weight: var(--mo-weight-display); font-variant-numeric: tabular-nums; }
@@ -321,7 +319,7 @@ html[data-customer] .o-list-view[data-bureau][data-list="achats.rfq.list"] {
       inline-size: 100%;
     }
     .o-po-kpis__cap { font-size: var(--mo-text-sm); }
-    [data-kpi$="late"]:not([aria-pressed="true"]) .o-po-kpis__n { color: var(--o-color-badge-warning-text); }
+    [data-kpi$="late"][data-some]:not([aria-pressed="true"]) .o-po-kpis__n { color: var(--o-color-badge-warning-text); }
     .o-po-kpis__tile:is(:hover,[aria-pressed="true"]) { background: var(--bureau-selection); color: var(--bureau-link); }
     .o-po-kpis__tile:focus-visible { outline-color: var(--bureau-link); }
     .o-po-kpis__right { border: none; padding: var(--mo-s-5) 0 0; border-block-start: var(--o-hairline) solid var(--po-rule); gap: var(--mo-s-4); }
@@ -336,25 +334,11 @@ html[data-customer] .o-list-view[data-bureau][data-list="achats.rfq.list"] {
   }
 }
 
-html[data-customer] [data-bureau][data-list^="achats."] .o-cell__avatar {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--mo-s-3);
-}
-html[data-customer] [data-bureau][data-list^="achats."] .o-avatar {
-  display: grid;
-  place-items: center;
-  flex-shrink: 0;
-  inline-size: var(--mo-s-7);
-  block-size: var(--mo-s-7);
-  border-radius: var(--mo-r-full);
-  color: var(--bureau-link);
-  background: var(--bureau-tint);
-}
 html[data-customer] [data-bureau][data-list^="achats."] .o-list__scroll { background: var(--bureau-page); }
 
 html[data-customer] .o-list-view[data-bureau][data-list="achats.rfq.list"][data-panel] {
-  .o-bureau-filters .o-po-kpis:not(.o-po-kpis--error) { flex: 1 1 auto; padding-block-end: var(--mo-s-11); }
+  /* The panel ends just after its last figure. */
+  .o-bureau-filters .o-po-kpis:not(.o-po-kpis--error) { flex: none; padding-block-end: var(--mo-s-3); }
   .o-po-kpis__left, .o-po-kpis__right { flex: none; }
   .o-list__row > [data-col="supplier"] .o-list__under { align-items: center; }
   .o-list__under .o-cell__avatar { color: inherit; }
@@ -385,6 +369,6 @@ html[data-customer] .o-list-view[data-bureau][data-list="achats.rfq.list"][data-
   }
   .o-po-kpis__n { line-height: var(--mo-leading-tight); }
   .o-po-kpis__cap { text-wrap: balance; white-space: normal; font-size: var(--mo-text-xs); line-height: var(--mo-leading-tight); }
-  .o-po-kpis__right { gap: var(--mo-s-3); padding-inline-end: var(--mo-s-7); }
-  .o-po-kpis__stat { min-block-size: 0; }
+  .o-po-kpis__right { gap: var(--mo-s-3); }
+  .o-po-kpis__stat { min-block-size: 0; text-align: start; justify-items: start; }
 }

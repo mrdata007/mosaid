@@ -62,7 +62,7 @@ function refusalKey(e: unknown): RefusalKey | undefined {
   return getI18n().exists(key) ? (key as RefusalKey) : undefined;
 }
 
-type ErrorKey = 'errors.timeout' | 'errors.cancelled' | 'errors.network' | 'errors.packOff' | 'errors.planLocked' | 'errors.planUpgrade' | 'errors.creditHold' | 'errors.forbidden' | 'errors.notFound' | 'errors.busy' | 'errors.recoveryNumberingHold' | 'errors.generic' | RefusalKey;
+type ErrorKey = 'errors.timeout' | 'errors.cancelled' | 'errors.network' | 'errors.packOff' | 'errors.planLocked' | 'errors.planUpgrade' | 'errors.creditHold' | 'errors.forbidden' | 'errors.notFound' | 'errors.busy' | 'errors.server' | 'errors.recoveryNumberingHold' | 'errors.generic' | RefusalKey;
 
 export function errorKey(e: unknown): ErrorKey {
   if (!(e instanceof ApiFailure)) return 'errors.generic';
@@ -81,8 +81,9 @@ export function errorKey(e: unknown): ErrorKey {
   if (e.status === 403) return 'errors.forbidden';
   if (e.status === 404) return 'errors.notFound';
   // busy: two writes met on the same rows, nothing was written
-  if (e.code === 'rate_limited' || e.code === 'busy') return 'errors.busy';
-  return refusalKey(e) ?? 'errors.generic';
+  // 429 without a code: a proxy in front of the server answers it too
+  if (e.code === 'rate_limited' || e.code === 'busy' || e.status === 429) return 'errors.busy';
+  return refusalKey(e) ?? (e.status >= 500 ? 'errors.server' : 'errors.generic');
 }
 
 /**

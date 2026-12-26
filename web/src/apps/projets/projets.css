@@ -9,8 +9,8 @@
 }
 
 [data-customer] [data-form="projet.task.form"] :is(.o-cp__gear, .o-menu__item, .o-form-dirty > .o-btn) {
-  min-block-size: var(--mo-s-10);
-  min-inline-size: var(--mo-s-10);
+  min-block-size: var(--design-hit, 44px);
+  min-inline-size: var(--design-hit, 44px);
 }
 
 .o-pj-col__head {
@@ -159,7 +159,7 @@
   border-radius: 4px;
   background: var(--o-color-avatar-bg);
   color: var(--o-color-on-primary);
-  font-size: 11px;
+  font-size: var(--mo-text-xs);
   font-weight: 600;
 }
 
@@ -304,6 +304,10 @@
   text-align: end;
   white-space: nowrap;
 }
+
+/* as in chantiers.css: cells written left to right keep, in Arabic, the side of their column's heading */
+[dir="rtl"] .o-pj-lines td.o-pj-num[dir="ltr"] { text-align: start; }
+[dir="rtl"] .o-pj-lines td[dir="ltr"]:not(.o-pj-num) { text-align: end; }
 
 .o-pj-sheet tr[data-row="total"] th,
 .o-pj-sheet tr[data-row="total"] td {
@@ -529,12 +533,6 @@
   }
 }
 
-/* UI sweep C (F013): on a new record the form bar shows Enregistrer as a button; the crumb row (fixed one-line height) let it overlap the parent link above. Same fix as the shared form.css rule for the apps with action labels. */
-.o-form-view:not([data-action-labels]) .o-form-crumbs__row:has(.o-form-dirty > .o-btn) {
-  block-size: auto;
-  flex-wrap: wrap;
-}
-
 /* Long client and project names share space with the project status. */
 [data-customer] .o-pj-projects {
   .o-cp__start { gap: var(--mo-s-3); }
@@ -685,7 +683,6 @@ html[data-customer] .o-pj-projects[data-bureau="list"] {
     color: var(--mo-text);
     font: var(--mo-weight-display) var(--mo-touch-text-md)/var(--mo-leading-tight) var(--mo-font-display);
     white-space: normal;
-    overflow: visible;
     overflow-wrap: anywhere;
   }
 
@@ -825,7 +822,6 @@ html[data-customer] .o-list-view[data-bureau="list"]:is([data-list="projet.proje
   .o-list__row [data-col="allocated"],
   .o-list__row [data-col="planned"] {
     font-variant-numeric: tabular-nums;
-    font-weight: var(--mo-weight-bold);
   }
 }
 
@@ -1042,4 +1038,14 @@ html[data-customer] .o-pj-page[data-bureau="list"] {
   html[data-customer] .o-pj-board-view[data-bureau="list"] .o-pj-board-content {
     padding-inline: var(--mo-s-3);
   }
+}
+
+/* Audit M17: the name takes two lines, then an ellipsis */
+html[data-customer] .o-pj-card__title > bdi {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+  min-inline-size: 0;
+  overflow: hidden;
+  overflow-wrap: break-word;
 }

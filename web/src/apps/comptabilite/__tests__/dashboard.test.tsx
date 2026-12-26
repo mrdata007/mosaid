@@ -232,7 +232,7 @@ describe('Tableau de bord screen', () => {
       ['sales.view', 'payments.view', 'purchases.view', 'supplier_payments.view']);
     const sales = within(await screen.findByRole('article', { name: 'Factures clients' }));
     expect(calls('accounting.dashboard')).toHaveLength(1);
-    expect(sales.getByText('Restant dû par échéance')).toBeVisible();
+    expect(sales.getByText('Montant dû par échéance')).toBeVisible();
     expect(plain(sales.getByText('Cette semaine').nextElementSibling!.textContent)).toBe('23 662 312,45 DH');
     expect(plain(sales.getByText('Sans échéance').nextElementSibling!.textContent)).toBe('0,50 DH');
     expect(sales.queryByText('Semaine prochaine')).toBeNull();
@@ -249,7 +249,7 @@ describe('Tableau de bord screen', () => {
     };
     renderAt('/a/comptabilite/tableau-de-bord', [dashboardFixture(d)], ['sales.view', 'payments.view', 'purchases.view']);
     expect(await screen.findByRole('article', { name: 'Factures clients' })).toBeVisible();
-    expect(screen.queryByText('Restant dû par échéance')).toBeNull();
+    expect(screen.queryByText('Montant dû par échéance')).toBeNull();
   });
 
   it('8-digit totals keep their thousands separators (23 663 512,45 DH, never 23663512,45)', async () => {

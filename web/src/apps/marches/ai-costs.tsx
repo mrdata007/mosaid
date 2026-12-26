@@ -15,7 +15,8 @@ import { aiModelLabel, usdText } from './ai-logic';
 import { localText } from './logic';
 import { mk, mt } from './ui';
 
-const usd = (micro: number) => mt('ai.costs.usd', { v: usdText(micro) });
+// No dirham rate is stored for AI spend: the currency is said, the figure set like every other amount.
+const usd = (micro: number) => <bdi className="mo-money" dir="ltr">{mt('ai.costs.usd', { v: usdText(micro) })}</bdi>;
 // 120 000, never 120.000 (the browser's fr-MA groups with a dot)
 const int = (n: number) => formatNumber0(n);
 
@@ -35,15 +36,16 @@ export function AiCostsPage() {
     const d = q.data;
     body = (
       <div className="o-mp-ai__costs">
+        <p>{label(mk('ai.costs.currency'))}</p>
         <dl className="o-mp-ai__totals">
           <div>
             <dt>{label(mk('ai.costs.limit'))}</dt>
-            <dd dir="ltr">{usd(d.limitMicroUsd)}</dd>
+            <dd>{usd(d.limitMicroUsd)}</dd>
             {d.limitMicroUsd === 0 && <dd>{label(mk('zeroLimit'))}</dd>}
           </div>
           <div>
             <dt>{label(mk('ai.costs.spent'))}</dt>
-            <dd dir="ltr">{usd(d.spentMicroUsd)}</dd>
+            <dd>{usd(d.spentMicroUsd)}</dd>
           </div>
         </dl>
         <section aria-label={label(mk('ai.costs.byMonth'))}>

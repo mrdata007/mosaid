@@ -68,11 +68,11 @@ describe('form: read and states', () => {
     // (each line of the block sits in its own <bdi>, so a Latin address reads in order in an Arabic page)
     const block = (await screen.findByText('12, rue des Artisans, Quartier Industriel')).closest('.o-field__hint')!;
     expect(block.textContent).toMatch(/^12, rue des Artisans, Quartier Industriel\s+Marrakech\s+ICE\s*:\s*001122334000055$/);
-    // V-03-devis: opened by URL -> record pager "1 / 1" with its arrows
-    expect(screen.getByText('1 / 1')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Suivant' })).toBeInTheDocument();
+    // L6: opened by URL, without a list, there is no count to show: no record pager
+    expect(screen.queryByText('1 / 1')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Suivant' })).toBeNull();
     expect(lineRows()).toHaveLength(2);
-    const totals = screen.getByText('Total TTC :').closest('.o-totals__row')!;
+    const totals = screen.getByText('Total TTC', { selector: 'dt' }).closest('.o-totals__row')!;
     expect(totals.textContent?.replace(/\s/g, ' ')).toContain('17 040,00 DH');
     // the item name of a saved line comes from items.list
     await waitFor(() => expect(within(lineRows()[0]!).getByRole('combobox', { name: 'Produit 1' })).toHaveValue('Table en noyer'));
@@ -84,7 +84,7 @@ describe('form: read and states', () => {
     // cancelled: read-only, no "Mettre en devis" (Fable task D)
     ['cancelled', 'Annulé', ['Aperçu']],
     // accepted: « Créer la facture » (the quote's order, flow gap #3)
-    ['accepted', 'Bon de commande', ['Créer la facture', 'Envoyer la facture pro forma', 'Aperçu']],
+    ['accepted', 'Commande client', ['Créer la facture', 'Envoyer la facture pro forma', 'Aperçu']],
     ['refused', 'Refusé', ['Aperçu']],
   ] as const)('%s quote: current step "%s", buttons %j, nothing editable', async (status, step, buttons) => {
     renderForm(path(), [demoQuote(status)]);
@@ -107,9 +107,31 @@ describe('form: read and states', () => {
     }
   });
 
+  it('a locked line does not print the product name a second time as its description', async () => {
+    const quote = demoQuote('sent');
+    const lines = quote.lines.map((l, i) => (i === 0 ? { ...l, description: 'Table en noyer' } : l));
+    const { user } = renderForm(path(), [{ ...quote, lines }]);
+    await user.click(await screen.findByRole('button', { name: 'Détails et historique' }));
+    await waitFor(() => expect(lineRows()[0]).toHaveTextContent('Table en noyer'));
+    expect(lineRows()[0]!.textContent!.split('Table en noyer')).toHaveLength(2);
+  });
+
+  it('a record address on a screen without a form says it does not exist, with a way back', async () => {
+    renderForm('/a/inventaire/lots/00000000-0000-4000-8000-000000000000', [], {}, ['stock.view_movements']);
+    expect(await screen.findByRole('link', { name: 'Retour à la liste' })).toHaveAttribute('href', '/a/inventaire/lots');
+  });
+
   it('a quote that does not exist -> empty state', async () => {
     renderForm(path('00000000-0000-4000-8000-000000000999'));
-    expect(await screen.findByText('Aucun enregistrement trouvé')).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { level: 1, name: 'Cet enregistrement n\'existe pas ou n\'est plus disponible.' })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Retour à la liste' })).toHaveAttribute('href', '/a/ventes/devis');
+    expect(screen.queryByRole('button', { name: 'Réessayer' })).toBeNull();
+  });
+
+  it('an address that holds no record id -> the same words, not "try again"', async () => {
+    renderForm(path('abc'));
+    expect(await screen.findByRole('heading', { level: 1, name: /n'existe pas/ })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Réessayer' })).toBeNull();
   });
 });
 
@@ -130,7 +152,7 @@ describe('form: editing', () => {
     expect(calls('quotes.update')[0]!.input).toMatchObject({ quoteId: QUOTE.id, lines: [{ qty: 3, unitPriceCentimes: 450000, vatRateBp: 2000 }, { qty: 8 }] });
     expect(await screen.findByText('Enregistré')).toBeInTheDocument();
     // after the save the totals are the server's again (3 x 4 500 + 8 x 650 = 18 700 HT)
-    await waitFor(() => expect(screen.getByText('Montant hors taxes :').closest('.o-totals__row')!.textContent?.replace(/\s/g, ' ')).toContain('18 700,00 DH'));
+    await waitFor(() => expect(screen.getByText('Total HT', { selector: 'dt' }).closest('.o-totals__row')!.textContent?.replace(/\s/g, ' ')).toContain('18 700,00 DH'));
     expect(save).toBeDisabled();
   });
 
@@ -295,7 +317,7 @@ describe('form: editing', () => {
     const { user, calls, router } = renderForm('/a/ventes/devis/new', []);
     expect(await screen.findByRole('heading', { level: 1, name: 'Nouveau devis' })).toBeInTheDocument();
     await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
-    expect(await screen.findByText('Ce champ est obligatoire')).toBeInTheDocument();
+    expect(await screen.findByText('Ce champ est obligatoire.')).toBeInTheDocument();
     const client = screen.getByRole('combobox', { name: 'Client' });
     expect(client).toHaveAttribute('aria-invalid', 'true');
     await user.type(client, 'Ourika');
@@ -461,7 +483,7 @@ describe('form: actions', () => {
       expect(within(bar).getAllByRole('button').map((b) => b.textContent)).toEqual(['Envoyer par e-mail', 'Envoyer la facture pro forma', 'Confirmer', 'Aperçu']);
       await user.click(within(bar).getByRole('button', { name: 'Confirmer' }));
       await waitFor(() => expect(calls('quotes.confirm')).toHaveLength(1));
-      expect(await screen.findByText('Bon de commande', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
+      expect(await screen.findByText('Commande client', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
       expect(await screen.findByRole('heading', { level: 1, name: 'DV-2026-1001' })).toBeInTheDocument();
       expect([...calls('quotes.send'), ...calls('quotes.accept')]).toHaveLength(0);
     });
@@ -471,7 +493,7 @@ describe('form: actions', () => {
       await screen.findByRole('heading', { level: 1, name: 'Devis' });
       server.quotes.set(QUOTE.id, demoQuote('accepted')); // confirmed elsewhere meanwhile
       await user.click(screen.getByRole('button', { name: 'Confirmer' }));
-      expect(await screen.findByText('Bon de commande', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
+      expect(await screen.findByText('Commande client', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
       expect(screen.queryByRole('alert')).toBeNull();
     });
 
@@ -494,7 +516,7 @@ describe('form: actions', () => {
     const { user } = renderForm(path(), [demoQuote('sent')]);
     await screen.findByRole('heading', { level: 1, name: 'DV-2026-1042' });
     await user.click(screen.getByRole('button', { name: 'Confirmer' }));
-    expect(await screen.findByText('Bon de commande', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
+    expect(await screen.findByText('Commande client', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
   });
 
   // V9: the PDF moved from Aperçu (now the preview page) to the gear's Imprimer, as in the reference
@@ -678,8 +700,8 @@ describe('form: "Marquer comme refusé" (W10c-6) and permissions', () => {
     await screen.findByRole('heading', { level: 1, name: 'DV-2026-1042' });
     server.quotes.set(QUOTE.id, demoQuote('accepted')); // confirmed elsewhere meanwhile
     await user.click(screen.getByRole('button', { name: 'Confirmer' }));
-    expect(await screen.findByText('Bon de commande', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
-    expect(await screen.findByText('Ce devis a déjà été confirmé : bon de commande BC-2026-0087.')).toBeInTheDocument();
+    expect(await screen.findByText('Commande client', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
+    expect(await screen.findByText('Ce devis a déjà été confirmé : commande client BC-2026-0087.')).toBeInTheDocument();
     expect(screen.queryByRole('alert')).toBeNull();
     expect(calls('quotes.get').length).toBeGreaterThanOrEqual(2);
   });

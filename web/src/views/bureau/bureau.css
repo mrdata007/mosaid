@@ -1,6 +1,6 @@
 /* Bureau. Scoped tokens keep custom modules and replica screens independent. */
 html[data-customer] [data-bureau] {
-  --bureau-page: var(--mo-surface-2);
+  --bureau-page: var(--design-page); /* one page colour in every app, the shell's */
   --bureau-card: var(--mo-surface);
   --bureau-wash: color-mix(in srgb, var(--bureau-tint) 78%, var(--bureau-card));
   --bureau-selection: var(--mo-indigo-100);
@@ -30,11 +30,10 @@ html[data-customer] [data-bureau] {
   background: var(--bureau-page);
 }
 html[data-customer][data-theme="dark"] [data-bureau] {
-  --bureau-page: var(--mo-ink);
   --bureau-card: var(--mo-surface);
   --bureau-link: var(--mo-indigo-300);
   --bureau-selection: color-mix(in srgb, var(--mo-indigo) 24%, var(--bureau-card));
-  --bureau-tint: color-mix(in srgb, var(--mo-indigo) 20%, var(--bureau-card));
+  --bureau-tint: color-mix(in srgb, var(--mo-indigo) 10%, var(--bureau-card));
 }
 html[data-customer] [data-bureau] :is(h1, h2, .o-breadcrumbs__title, .o-sheet__title, .o-state__title) {
   font-family: var(--mo-font-display);
@@ -68,22 +67,9 @@ html[data-customer] [data-bureau] .o-dialog__close {
 }
 html[data-customer] [data-bureau] .o-dialog__close:hover { background: var(--bureau-tint); }
 html[data-customer] [data-bureau] .o-btn--primary {
-  background: var(--mo-indigo);
-  color: var(--design-on-ink);
-  border-color: transparent;
-  box-shadow: none;
   border-radius: var(--mo-r-md);
   padding-inline: var(--mo-s-5);
 }
-html[data-customer] [data-bureau] .o-btn--primary:enabled:hover,
-html[data-customer] [data-bureau] a.o-btn--primary:hover { background: var(--mo-indigo-hover); }
-html[data-customer] [data-bureau] :is(.o-btn--outline,.o-btn--secondary) {
-  background: var(--bureau-card);
-  box-shadow: none;
-  border-color: var(--bureau-rule);
-  color: var(--mo-text);
-}
-html[data-customer] [data-bureau] :is(.o-btn--outline,.o-btn--secondary):hover { background: var(--bureau-tint); }
 html[data-customer] [data-bureau] > .o-content { background: var(--bureau-page); min-inline-size: 0; }
 html[data-customer] [data-bureau] > .o-cp {
   background: var(--bureau-card);
@@ -115,51 +101,24 @@ html[data-customer] [data-bureau] .o-list-empty > .o-state--empty {
   box-shadow: none;
 }
 html[data-customer] [data-bureau] .o-list-empty > .o-btn { margin-block-start: var(--mo-s-4); }
+/* on a computer "nothing here" is two quiet lines, on the pages with no list header too; only an error keeps the card */
+@media (width >= 48em) {
+  html[data-customer] [data-bureau] :is(.o-list-empty, .o-state--empty) { background: transparent; border: 0; box-shadow: none; }
+}
 html[data-customer] [data-bureau] .o-state__title { font-size: var(--mo-text-xl); }
+@media (width >= 48em) {
+  html[data-customer] [data-bureau] .o-state--empty .o-state__title { font: 600 var(--mo-text-lg)/1.3 var(--mo-font-ui); letter-spacing: normal; }
+}
 html[data-customer] [data-bureau] .o-state__help { color: var(--mo-muted); font-size: var(--mo-text-md); line-height: 1.55; }
 html[data-customer] [data-bureau] .o-skeleton { block-size: var(--mo-s-11); border-radius: var(--mo-r-md); background: var(--bureau-card); animation: none; }
 html[data-customer] [data-bureau] :is(.o-form-banner,.o-alert,.o-banner) {
-  border: 0;
-  border-inline-start: var(--mo-s-2) solid currentColor;
+  border: var(--o-hairline) solid var(--bureau-rule);
   border-radius: var(--mo-r-md);
   padding: var(--mo-s-3) var(--bureau-gap);
   margin-block: var(--mo-s-3);
   font-size: var(--mo-text-sm);
 }
 
-/* A two-level list header gives the title and create action their own row. */
-html[data-customer] [data-bureau="list"] > .o-cp {
-  background: var(--bureau-page);
-  border: 0;
-  padding-block: var(--bureau-gap) var(--mo-s-3);
-}
-@media (width >= 48em) {
-  html[data-customer] [data-bureau="list"] > .o-cp {
-    display: grid;
-    grid-template-columns: minmax(0,1fr) auto;
-    row-gap: var(--mo-s-4);
-  }
-  html[data-customer] [data-bureau="list"] > .o-cp > .o-cp__start {
-    grid-column: 1 / -1;
-    display: flex;
-    flex-wrap: nowrap;
-    gap: var(--mo-s-3);
-    align-items: center;
-    inline-size: 100%;
-  }
-  html[data-customer] [data-bureau="list"] .o-breadcrumbs {
-    order: -1;
-    min-inline-size: 0;
-    margin-inline-end: auto;
-    white-space: normal;
-    overflow: visible;
-  }
-  html[data-customer] [data-bureau="list"] .o-breadcrumbs__item { overflow: visible; white-space: normal; }
-  html[data-customer] [data-bureau="list"] > .o-cp > .o-cp__middle { grid-area: 2 / 1; justify-content: start; min-inline-size: 0; }
-  html[data-customer] [data-bureau="list"] > .o-cp > .o-cp__end { grid-area: 2 / 2; justify-content: end; }
-  html[data-customer] [data-bureau="list"] .o-searchview { flex: auto; }
-  html[data-customer] [data-bureau="list"] .o-searchview__box { inline-size: 100%; min-inline-size: 0; }
-}
 html[data-customer] [data-bureau="list"] .o-cp__gear {
   border-radius: var(--mo-r-md);
   border: var(--bureau-border);
@@ -170,7 +129,6 @@ html[data-customer] [data-bureau="list"] .o-searchview__box {
   border-radius: var(--mo-r-md);
   background: var(--bureau-card);
 }
-html[data-customer] [data-bureau="list"] .o-searchview__box:focus-within { box-shadow: var(--mo-focus); }
 html[data-customer] [data-bureau="list"] .o-status-tabs {
   margin: var(--mo-s-3) var(--bureau-pad);
   padding: var(--mo-s-2);
@@ -232,12 +190,6 @@ html[data-customer] [data-bureau="list"] .o-list__scroll {
 .o-bureau-summary dl > div:last-child { border-radius: var(--mo-s-4); background: var(--bureau-wash); color: var(--mo-text); }
 .o-bureau-summary dl > div:last-child dt { color: inherit; }
 .o-bureau-summary dl > div:last-child dd { font-size: min(var(--mo-touch-num-md),10.6cqi); }
-/* A-30: the HT toggle shares the TTC label's line, inside the card. */
-html .o-bureau-summary dl > div[data-toggle][data-sum] { display: grid; grid-template-columns: auto minmax(0,1fr); align-items: center; column-gap: var(--mo-s-3); }
-.o-bureau-summary dl > div[data-toggle] > dt { grid-area: 1 / 2; }
-.o-bureau-summary dl > div[data-toggle] > dd { grid-column: 1 / -1; }
-html .o-bureau-summary dl > div[data-toggle] > dd.o-bureau-summary__net { grid-area: 1 / 1; margin: calc(-1 * var(--mo-s-3)) 0 0; font-size: inherit; text-align: start; }
-
 /* Preserve actual table semantics, column measuring, sort, selection and the footer. */
 html[data-customer] [data-bureau="list"] .o-list {
   background: transparent;
@@ -247,6 +199,8 @@ html[data-customer] [data-bureau="list"] .o-list {
   box-shadow: none;
   border: none;
 }
+/* One white table: a hairline frame, ordinary figures, one figure that leads. */
+html[data-customer] [data-bureau="list"] .o-list:not([data-phone-cards]) { background: var(--bureau-card); border: var(--bureau-border); border-radius: var(--mo-r-lg); }
 html[data-customer] [data-bureau="list"] .o-list thead th {
   background: var(--bureau-page);
   font-size: var(--bureau-small);
@@ -254,23 +208,31 @@ html[data-customer] [data-bureau="list"] .o-list thead th {
   font-weight: 600;
   border: 0;
 }
+html[data-customer] [data-bureau="list"] .o-list:not([data-phone-cards]) thead th { background: var(--bureau-card); font-weight: 500; border-block-end: var(--bureau-border); }
+html[data-customer] [data-bureau="list"] .o-list:not([data-phone-cards]) thead th:first-child { border-start-start-radius: var(--mo-r-lg); }
+html[data-customer] [data-bureau="list"] .o-list:not([data-phone-cards]) thead th:last-child { border-start-end-radius: var(--mo-r-lg); }
 html[data-customer] [data-bureau="list"] .o-list thead { position: sticky; inset-block-start: 0; z-index: 2; }
 html[data-customer] [data-bureau="list"] .o-list__row {
   background: var(--bureau-card);
-  box-shadow: 0 var(--o-hairline) 0 var(--bureau-rule);
   color: var(--mo-text);
 }
 html[data-customer] [data-bureau="list"] .o-list__row > td { border: 0; background: transparent; }
-html[data-customer] [data-bureau="list"] .o-list__row:first-child > td:first-child { border-start-start-radius: var(--bureau-radius); }
-html[data-customer] [data-bureau="list"] .o-list__row:first-child > td:last-child { border-start-end-radius: var(--bureau-radius); }
 html[data-customer] [data-bureau="list"] .o-list__row:is(:hover, [aria-selected="true"]) { background: var(--bureau-tint); }
 html[data-customer] [data-bureau="list"] .o-list__row[aria-selected="true"] { box-shadow: inset 0 0 0 var(--o-hairline) var(--bureau-link); }
-html[data-customer] [data-bureau="list"] .o-list__cell[data-num] { font-weight: 650; font-variant-numeric: tabular-nums; }
-html[data-customer] [data-bureau="list"] .o-list__cell .mo-money { font-size: var(--mo-text-lg); font-weight: 700; }
+html[data-customer] [data-bureau="list"] .o-list__cell[data-num] { font-variant-numeric: tabular-nums; }
+html[data-customer] [data-bureau="list"] .o-list:not([data-phone-cards]) .o-list__cell .mo-money { font-size: var(--mo-text-md); }
+html[data-customer] [data-bureau="list"] .o-list:not([data-phone-cards]) :is(.o-list__cell[data-emphasis] :is(.mo-money, span), [data-strong], [data-strong] .mo-money) { font-weight: var(--mo-weight-bold); }
 html[data-customer] [data-bureau="list"] .o-list .o-badge { border-radius: var(--mo-r-full); border-color: transparent; padding-block: var(--mo-s-2); font-size: var(--bureau-small); }
 /* 2026-12-14: a draft shares the info tint since the yellow went; its dashed edge stays visible in lists */
 html[data-customer] [data-bureau="list"] .o-list .o-badge[data-s="draft"] { border-color: var(--design-draft-edge); }
 html[data-customer] [data-bureau="list"] .o-list tfoot td { background: var(--bureau-wash); color: var(--mo-text); border: none; }
+/* one record name or number leads, not two: the second marked column is read as an ordinary one */
+html[data-customer] [data-bureau="list"] .o-list:not([data-phone-cards]) .o-list__row > td[data-strong] ~ td[data-strong]:not([data-emphasis]),
+html[data-customer] [data-bureau="list"] .o-list:not([data-phone-cards]) .o-list__row > td[data-strong] ~ td[data-strong]:not([data-emphasis]) :is(.mo-money, span) { font-weight: var(--mo-weight-regular); }
+/* the tick box fills its cell's height, so a one-line row is 48 px */
+html[data-customer] [data-bureau="list"] .o-list:not([data-phone-cards]) .o-list__row > :is(.o-list__check, .o-list__opt) { padding-block: 0; }
+html[data-customer] [data-bureau="list"] .o-list:not([data-phone-cards]) tfoot td { background: var(--bureau-card); border-block-start: var(--bureau-border); }
+html[data-customer] [data-bureau="list"] .o-list:not([data-phone-cards]) tfoot .mo-money { font-size: var(--mo-text-md); font-weight: var(--mo-weight-bold); }
 html[data-customer] [data-bureau="list"] .o-list__blank { visibility: hidden; }
 
 /* Documents and shared forms. The amount card follows the same scroll owner as the sheet. */
@@ -294,6 +256,7 @@ html[data-customer] [data-bureau="form"] .o-sheet__groups { gap: 0 var(--bureau-
 html[data-customer] [data-bureau="form"] .o-sheet__groups > * { min-inline-size: 0; }
 html[data-customer] [data-bureau="form"] .o-field {
   display: grid;
+  align-content: start; /* a taller neighbour must not pull the value away from its label */
   grid-template-columns: minmax(0,1fr);
   gap: var(--mo-s-2);
   margin-block-end: var(--bureau-gap);
@@ -374,6 +337,8 @@ html[data-customer] [data-bureau="form"] .o-statusbar__step {
   &[aria-current] { color: var(--bureau-link); font-weight: 700; }
   &[aria-current]::after { background: currentColor; border-color: currentColor; }
 }
+/* a clickable stage name sits on the same line as a plain one, above the stage line (a button centres its text) */
+html[data-customer] [data-bureau="form"] .o-statusbar__step-btn { display: flex; justify-content: center; align-items: flex-start; }
 html[data-customer] [data-bureau="form"] .o-notebook__tabs { gap: var(--mo-s-3); border-block-end: var(--bureau-border); }
 html[data-customer] [data-bureau="form"] .o-notebook__tab { color: var(--mo-muted); background: transparent; border-color: transparent; }
 html[data-customer] [data-bureau="form"] .o-notebook__tab[aria-selected="true"] { color: var(--bureau-link); box-shadow: inset 0 calc(-1 * var(--mo-s-1)) currentColor; }
@@ -452,8 +417,6 @@ html[data-customer] [data-bureau] .o-bureau-totals [data-big] .mo-money { font: 
   .o-bureau-summary dl > div dd,
   .o-bureau-summary dl > div:is(:first-child, :last-child) dd { margin: 0; font-size: var(--mo-text-base); line-height: 1.4; }
   .o-bureau-summary dl > div:last-child { border-radius: var(--mo-r-md); }
-  html .o-bureau-summary dl > div[data-toggle] > dd.o-bureau-summary__net { margin-block-start: 0; font-size: inherit; }
-  .o-bureau-summary dl > div[data-toggle] { padding-block: var(--mo-s-1) var(--mo-s-2); }
   html[data-customer] [data-bureau="form"] .o-statusbar__steps { flex: 1 1 100%; }
   html[data-customer] [data-bureau="form"] .o-statusbar__step { flex: 1 0 auto; padding-inline: var(--mo-s-3); font-size: var(--bureau-small); }
   html[data-customer] [data-bureau="form"] .o-sheet__groups { display: block; }
@@ -496,7 +459,20 @@ html[data-customer] .o-webclient [data-bureau][data-form] > .o-content { padding
   }
 }
 
-html[data-customer] .o-list-view[data-bureau][data-std] .o-list__scroll > .o-list { background: transparent; }
+/* The launcher in the top bar (.mo-asst-docked) leaves the panel the full height: keep all five statuses in view. */
+@media (width >= 48em) and (height < 45em) {
+  html[data-customer] .o-webclient:has(.mo-asst-docked) [data-bureau="list"][data-std][data-panel] .o-bureau-filters:has(.o-status-tabs) {
+    padding-block: var(--mo-s-3);
+    gap: var(--mo-s-3);
+    .o-status-tabs {
+      padding-block: 0;
+      gap: 0;
+      .o-status-tabs__chip { min-block-size: var(--bureau-hit); }
+    }
+  }
+}
+
+html[data-customer] .o-list-view[data-bureau][data-std] .o-list__scroll > .o-list[data-phone-cards] { background: transparent; }
 html[data-customer] .o-list-view[data-bureau][data-std] .o-list[data-phone-cards] thead tr { background: var(--bureau-page); }
 html[data-customer] .o-list-view[data-bureau][data-std] .o-list__scroll > .o-list .o-list__row > td { border-block: none; background: transparent; }
 html[data-customer] .o-list-view[data-bureau] :is(.o-list__select,.o-list__sort,.o-list__opt-btn,.o-searchview__toggle,.o-searchview__input,.o-switcher__btn) {
@@ -576,12 +552,15 @@ html[data-customer] [data-bureau="list"] .o-list :is(.o-list__label,td[data-wrap
   max-inline-size: 100%;
 }
 html[data-customer] [data-bureau="list"] .o-list__sort { max-inline-size: 100%; }
-html[data-customer] [data-bureau="list"] .o-list:not([data-phone-cards]) .o-list__row { block-size: var(--mo-s-11); }
+html[data-customer] [data-bureau="list"] .o-list:not([data-phone-cards]) .o-list__row { block-size: var(--mo-s-10); }
 html[data-customer] [data-bureau="list"] .o-list__row + .o-list__row { border-block-start: var(--bureau-border); }
 html[data-customer] [data-bureau="list"] .o-list__row + .o-list__row > td { box-shadow: inset 0 var(--o-hairline) var(--bureau-rule); }
 html[data-customer] [data-bureau="list"] .o-list[data-phone-cards] .o-list__row > td { box-shadow: none; }
-html[data-customer] [data-bureau="list"] .o-list__row:last-child > td:first-child { border-end-start-radius: var(--bureau-radius); }
-html[data-customer] [data-bureau="list"] .o-list__row:last-child > td:last-child { border-end-end-radius: var(--bureau-radius); }
+/* the frame's bottom corners: the totals row's when there is one, else the last record's */
+html[data-customer] [data-bureau="list"] .o-list:not([data-phone-cards]):not(:has(tfoot)) .o-list__row:last-child > td:first-child,
+html[data-customer] [data-bureau="list"] .o-list:not([data-phone-cards]) tfoot tr:last-child > td:first-child { border-end-start-radius: var(--mo-r-lg); }
+html[data-customer] [data-bureau="list"] .o-list:not([data-phone-cards]):not(:has(tfoot)) .o-list__row:last-child > td:last-child,
+html[data-customer] [data-bureau="list"] .o-list:not([data-phone-cards]) tfoot tr:last-child > td:last-child { border-end-end-radius: var(--mo-r-lg); }
 html[data-customer] [data-bureau="form"] .o-sheet__title { font-size: var(--mo-text-2xl); }
 html[data-customer] [data-bureau="form"] .o-sheet:has(.o-sheet__saved) {
   padding-block: var(--mo-s-4);
@@ -590,7 +569,6 @@ html[data-customer] [data-bureau="form"] .o-sheet:has(.o-sheet__saved) {
 html[data-customer] [data-bureau="form"] .o-sheet__saved .o-sheet__title { margin: 0; }
 html[data-customer] [data-bureau="form"] .o-sheet__saved strong { color: var(--mo-text); }
 html[data-customer] [data-bureau="form"] .o-form-bg:has(.o-sheet__saved) { padding-block-start: var(--mo-s-3); }
-html[data-customer] [data-bureau="form"] .o-sheet { border-block-start: var(--mo-s-2) solid var(--mo-indigo); }
 .o-bureau-totals { isolation: isolate; overflow: clip; }
 @media (width < 48em) {
   html[data-customer] [data-bureau="form"] .o-sheet__title { font-size: var(--mo-text-title-mobile); }
@@ -606,23 +584,21 @@ html[data-customer] .o-list-view[data-bureau][data-panel] {
   grid-template-columns: minmax(0,1fr) calc(var(--mo-s-11) * 3 + var(--mo-s-8));
   grid-template-rows: auto minmax(0,1fr);
   padding-inline-end: var(--bureau-pad);
-  > .o-cp { grid-column: 1 / -1; padding-inline-end: 0; grid-template-columns: minmax(0,1fr) auto; }
-  > .o-cp > .o-cp__start { grid-area: 1 / 1; }
-  > .o-cp > .o-cp__middle { grid-column: 1 / -1; }
-  > .o-cp > .o-cp__end { grid-area: 1 / 2; }
+  > .o-cp { grid-column: 1 / -1; padding-inline-end: 0; }
   > .o-content { grid-area: 2 / 1; min-block-size: 0; }
   .o-bureau-filters {
     grid-area: 2 / 2;
     display: flex;
     flex-direction: column;
-    align-self: stretch;
+    align-self: start; /* as tall as what it holds */
+    max-block-size: 100%;
     margin-block: var(--mo-s-3) var(--mo-s-5);
     padding: var(--mo-s-5);
     gap: var(--mo-s-5);
     min-block-size: 0;
     overflow: visible;
     border-radius: var(--bureau-radius);
-    box-shadow: var(--bureau-shadow);
+    border: var(--bureau-border);
     background: var(--bureau-card);
     color: var(--mo-text);
   }
@@ -633,7 +609,7 @@ html[data-customer] .o-list-view[data-bureau][data-panel] {
     overflow: auto;
     scrollbar-width: thin;
     scrollbar-color: var(--mo-line-strong) transparent;
-    padding-block-end: var(--mo-s-10);
+    padding-block-end: var(--mo-s-2);
   }
   .o-bureau-filters .o-searchview {
     display: grid;
@@ -657,7 +633,6 @@ html[data-customer] .o-list-view[data-bureau][data-panel] {
       border-start-start-radius: var(--mo-r-md);
       border-end-start-radius: var(--mo-r-md);
     }
-    .o-searchview__input:focus-visible { outline-color: var(--mo-indigo-300); outline-offset: calc(-1 * var(--mo-s-2)); }
     .o-searchview__facets {
       grid-area: 2 / 1 / auto / -1;
       display: grid;
@@ -685,11 +660,7 @@ html[data-customer] .o-list-view[data-bureau][data-panel] {
   .o-switcher .o-switcher__btn:is(:hover,[aria-pressed="true"]) {
     background: var(--bureau-card);
     color: var(--bureau-link);
-    box-shadow: var(--bureau-shadow);
   }
-  .o-cp__end { gap: var(--mo-s-3); }
-  > .o-cp { row-gap: 0; }
-  > .o-cp > .o-cp__middle:not(:empty) { margin-block-start: var(--mo-s-3); }
   .o-list__head[data-num] .o-list__sort { justify-content: end; }
   .o-searchview { flex: none; min-inline-size: 0; inline-size: 100%; color: var(--mo-text); }
   .o-searchview__box { min-inline-size: 0; }
@@ -935,7 +906,8 @@ html[data-customer] :is([data-bureau] .o-bureau-filterbar, .o-bureau-filterbar[d
     line-height: var(--mo-leading);
     background: transparent;
     border: var(--o-hairline) solid transparent;
-    border-radius: var(--mo-r-full);
+    border-radius: var(--mo-r-md);
+    @media (width < 48em) { border-radius: var(--mo-r-full); }
     color: var(--mo-text-2);
     font-size: var(--mo-text-md);
     font-weight: var(--mo-weight-bold);
@@ -954,10 +926,12 @@ html[data-customer] :is([data-bureau] .o-bureau-filterbar, .o-bureau-filterbar[d
   .o-bureau-filterbar__toggle[data-clear] svg { inline-size: var(--mo-s-5); block-size: var(--mo-s-5); }
   &[data-bureau="filters"] {
     flex-wrap: wrap;
-    .o-status-tabs {
-      background: var(--bureau-card);
-      border-radius: var(--mo-r-full);
-      box-shadow: var(--bureau-shadow);
+    @media (width < 48em) {
+      .o-status-tabs {
+        background: var(--bureau-card);
+        border-radius: var(--mo-r-full);
+        box-shadow: var(--bureau-shadow);
+      }
     }
   }
 }
@@ -986,6 +960,65 @@ html[data-customer] .o-kanban-view[data-bureau="list"] {
   .o-kanban__quick { display: inline-grid; place-items: center; min-inline-size: var(--bureau-hit); min-block-size: var(--bureau-hit); color: var(--bureau-link); }
 }
 
+/* One smart button on every record: the label, then the figure, on one line, the height of the other controls. */
+html[data-customer] [data-bureau="form"] .o-smart-buttons {
+  gap: var(--mo-s-3);
+  .o-smart {
+    inline-size: auto;
+    block-size: auto;
+    min-block-size: var(--bureau-hit);
+    padding-inline: var(--mo-s-4);
+    border: var(--bureau-border);
+    background: var(--bureau-card);
+    border-radius: var(--mo-r-md);
+    color: var(--mo-text);
+    white-space: nowrap;
+  }
+  a.o-smart:hover, button.o-smart:enabled:hover { background: var(--bureau-tint); }
+  .o-smart__text { flex-direction: row; align-items: baseline; gap: var(--mo-s-3); font-size: var(--mo-text-sm); }
+  .o-smart__label { font-weight: var(--mo-weight-medium); }
+  .o-smart__value { color: var(--bureau-link); font-variant-numeric: tabular-nums; font-weight: var(--mo-weight-bold); }
+}
+
+/* One filter look on every computer screen (design 2). The ids in :not() match nothing: they only put this above the
+   screens' own rules, so a new strip is one name in these lists. */
+@media (width >= 48em) {
+  html[data-customer] :is(.o-status-tabs, nav.o-pf-bar, .mo-book-filter, .o-pt-tabs, .o-mp-reco__toolbar):not(.o-bureau-filterbar, #_) {
+    background: none;
+    border: 0;
+    box-shadow: none;
+    padding-inline: 0;
+  }
+  html[data-customer] .o-mp-reco__toolbar.o-mp-reco__toolbar:not(#_) { padding-inline: var(--mo-s-7); }
+  html[data-customer] main :is(.o-status-tabs__chip, .o-bureau-filterbar__toggle:not([data-end]), .o-mp-reco__tab-btn, .o-mp-reco__chip-btn,
+    .tender-overview__chip, .o-docs__shortcuts button, .o-crm-tools button[aria-pressed], .o-expenses__filters button, .o-rp-pill,
+    .o-pt-tabs button, .o-finance nav button[aria-pressed], .o-pf-bar .o-link, .mo-book-filter button, .o-directory-settings nav a):not(#_) {
+    flex: none;
+    min-block-size: var(--design-hit);
+    padding-inline: var(--mo-s-5);
+    border: var(--o-hairline) solid transparent;
+    border-radius: var(--mo-r-md);
+    background: transparent;
+    box-shadow: none;
+    color: var(--mo-text-2);
+    font: var(--mo-weight-bold) var(--mo-text-md)/var(--mo-leading) var(--mo-font-ui);
+    &:hover { background: var(--mo-surface); }
+    &:is([aria-pressed="true"], [aria-current], [aria-selected="true"]) {
+      background: var(--bureau-selection, var(--mo-indigo-100));
+      color: var(--bureau-link, var(--mo-indigo));
+    }
+  }
+}
+
+/* Pages that make or check a record (Nouvelle personne, Nouvel employé, a check): their path reads as a record's does
+   ("Utilisateurs / Nouvelle personne", the same size) */
+html[data-customer] :is(.mo-new-person, .o-employee-new, .o-verif[data-bureau="form"]) .o-cp .o-breadcrumbs:not(:has(h1)) {
+  font-size: var(--mo-text-md);
+  font-weight: var(--o-font-weight-strong);
+  .o-breadcrumbs__sep { display: none; }
+  .o-breadcrumbs__item + .o-breadcrumbs__item::before { content: "/"; color: var(--o-color-muted); }
+}
+
 /* Named-section Bureau sheets: clean 2-column primary section + tinted right summary section. */
 html[data-customer] [data-bureau="form"]:has(.o-sheet__group-title) {
   .o-sheet > .o-sheet__groups {
@@ -1003,9 +1036,9 @@ html[data-customer] [data-bureau="form"]:has(.o-sheet__group-title) {
       .o-field { margin: 0; }
     }
     > .o-sheet__group:last-child {
-      background: var(--bureau-wash);
+      background: var(--bureau-card);
+      border-inline-start: var(--bureau-border);
       padding: var(--mo-s-5);
-      border-radius: var(--bureau-radius);
     }
     .o-sheet__group-title {
       grid-column: 1 / -1;
@@ -1015,31 +1048,9 @@ html[data-customer] [data-bureau="form"]:has(.o-sheet__group-title) {
       margin: 0;
     }
   }
-  .o-smart-buttons {
-    gap: var(--mo-s-2);
-    .o-smart {
-      inline-size: auto;
-      block-size: auto;
-      padding-inline: var(--mo-s-4);
-      border: none;
-      background: var(--bureau-tint);
-      border-radius: var(--mo-r-md);
-      color: var(--bureau-link);
-      min-block-size: var(--bureau-hit);
-      &:hover { background: var(--bureau-selection); }
-    }
-    .o-smart__text {
-      flex-direction: row;
-      align-items: baseline;
-      gap: var(--mo-s-3);
-      font-size: var(--mo-text-sm);
-    }
-    .o-smart__value {
-      color: var(--bureau-link);
-      font-variant-numeric: tabular-nums;
-      font-weight: var(--mo-weight-display);
-    }
-    .o-smart__label { font-weight: var(--mo-weight-bold); }
+  /* the two headings stand level: the right column is a padded panel */
+  @media (width >= 48em) {
+    .o-sheet > .o-sheet__groups > .o-sheet__group:first-child { padding-block-start: var(--mo-s-5); }
   }
   @media (width >= 64em) {
     .o-sheet > .o-sheet__groups {
@@ -1084,4 +1095,35 @@ html[data-customer] [data-bureau="form"]:has(.o-sheet__group-title) {
 .o-totals__row[data-pending] dd {
   color: var(--o-color-muted);
   font-style: italic;
+}
+
+/* On a computer the totals are one line and the status tabs are low, so the rows start high (UI audit 2026-12-25). */
+@media (width >= 48em) {
+  html[data-customer] [data-bureau] .o-bureau-totals .o-totals__row:not([data-big]) dt { color: var(--mo-muted); }
+  .o-bureau-summary { display: flex; align-items: center; gap: var(--mo-s-3); padding-block: var(--mo-s-1) var(--mo-s-3); }
+  .o-bureau-summary > span { flex: none; margin: 0; white-space: nowrap; }
+  .o-bureau-summary dl { display: flex; flex: 1 1 auto; flex-wrap: wrap; padding: 0; border-radius: 0; background: none; box-shadow: none; }
+  .o-bureau-summary dl > div {
+    display: flex;
+    flex: 1 1 auto;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: flex-end;
+    gap: var(--mo-s-1) var(--mo-s-2);
+    padding: var(--mo-s-1) var(--mo-s-3);
+    white-space: nowrap;
+    container-type: normal;
+  }
+  .o-bureau-summary dl > div:first-child { justify-content: flex-start; }
+  .o-bureau-summary dt { font-weight: 400; }
+  .o-bureau-summary dl > div:last-child { border-radius: 0; background: none; }
+  .o-bureau-summary dl > div dd,
+  .o-bureau-summary dl > div:is(:first-child, :last-child) dd { margin: 0; font-size: var(--mo-text-md); font-family: var(--mo-font-ui); font-weight: 600; line-height: var(--mo-leading-tight); }
+  html[data-customer] [data-bureau="list"] .o-status-tabs { margin-block: var(--mo-s-1) var(--mo-s-2); padding: 0; background: transparent; }
+  html[data-customer] [data-bureau="list"] .o-status-tabs .o-status-tabs__chip { min-block-size: var(--bureau-hit); padding-inline: var(--mo-s-4); }
+}
+
+/* A card sits on its hairline: shadows are for what floats. */
+@media (width >= 48em) {
+  html[data-customer] [data-bureau] { --bureau-shadow: 0 0 0 var(--o-hairline) var(--bureau-rule); }
 }

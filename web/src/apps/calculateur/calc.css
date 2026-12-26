@@ -3,7 +3,7 @@
    States never by colour alone: every state has its word or icon. */
 .o-calc {
   --o-calc-gap: 12px;
-  --o-calc-radius: 8px;
+  --o-calc-radius: var(--mo-s-5);
   --o-calc-touch: 44px;
 
   display: flex;
@@ -20,10 +20,10 @@
 }
 
 .o-calc-h2 { margin: 0 0 8px; font-size: 1.125rem; }
-.o-calc-help { color: var(--o-color-muted); font-size: 0.8125rem; }
+.o-calc-help { color: var(--o-color-muted); font-size: var(--mo-text-xs); }
 .o-calc-muted { color: var(--o-color-muted); font-style: italic; }
 .o-calc-unit { color: var(--o-color-muted); padding-inline-start: 4px; }
-.o-calc-formula { font-family: monospace; font-size: 0.8125rem; }
+.o-calc-formula { font-family: monospace; font-size: var(--mo-text-xs); }
 
 .o-calc-note {
   margin: 0;
@@ -31,13 +31,12 @@
   border-radius: var(--o-calc-radius);
   background: var(--o-color-surface-2);
 }
-.o-calc-note[data-tone='info'] { background: var(--o-color-badge-info); color: var(--o-color-badge-text); }
-.o-calc-note[data-tone='success'] { background: var(--o-color-badge-success); color: var(--o-color-badge-text); }
+.o-calc-note[data-tone='info'] { background: var(--o-color-tone-info-bg); color: var(--o-color-tone-info-ink); }
+.o-calc-note[data-tone='success'] { background: var(--o-color-tone-ok-bg); color: var(--o-color-tone-ok-ink); }
 .o-calc-note[data-tone='warning'] { background: var(--o-color-badge-warning); color: var(--o-color-badge-warning-text); }
 .o-calc-note[data-tone='danger'] {
   background: color-mix(in srgb, var(--o-color-danger, #b42318) 10%, var(--o-color-surface));
   color: var(--o-color-text);
-  border-inline-start: 4px solid var(--o-color-danger, #b42318);
   font-weight: 600;
 }
 
@@ -52,14 +51,14 @@
   border-radius: 999px;
   background: var(--o-color-badge-neutral);
   color: var(--o-color-badge-neutral-text);
-  font-size: 0.8125rem;
+  font-size: var(--mo-text-xs);
   white-space: nowrap;
 }
-.o-calc-chip[data-status='won'] { background: var(--o-color-badge-success); color: var(--o-color-badge-text); }
+.o-calc-chip[data-status='won'] { background: var(--o-color-tone-ok-bg); color: var(--o-color-tone-ok-ink); }
 .o-calc-chip[data-status='lost'],
-.o-calc-chip[data-status='cancelled'] { background: var(--o-color-badge-danger); color: var(--o-color-badge-text); }
+.o-calc-chip[data-status='cancelled'] { background: var(--o-color-tone-danger-bg); color: var(--o-color-tone-danger-ink); }
 .o-calc-chip[data-status='sent'],
-.o-calc-chip[data-status='quoted'] { background: var(--o-color-badge-info); color: var(--o-color-badge-text); }
+.o-calc-chip[data-status='quoted'] { background: var(--o-color-tone-info-bg); color: var(--o-color-tone-info-ink); }
 .o-calc-chip[data-tone='warning'] { background: var(--o-color-badge-warning); color: var(--o-color-badge-warning-text); }
 
 .o-calc-badge {
@@ -69,21 +68,21 @@
   border-radius: 999px;
   background: var(--o-color-badge-neutral);
   color: var(--o-color-badge-neutral-text);
-  font-size: 0.8125rem;
+  font-size: var(--mo-text-xs);
   font-weight: 600;
   white-space: nowrap;
 }
 .o-calc-badge[data-badge='formula'],
-.o-calc-badge[data-badge='ai'] { background: var(--o-color-badge-info); color: var(--o-color-badge-text); }
+.o-calc-badge[data-badge='ai'] { background: var(--o-color-tone-info-bg); color: var(--o-color-tone-info-ink); }
 .o-calc-badge[data-badge='rate'],
 .o-calc-badge[data-badge='market'],
-.o-calc-badge[data-badge='library'] { background: var(--o-color-badge-info); color: var(--o-color-badge-text); }
+.o-calc-badge[data-badge='library'] { background: var(--o-color-tone-info-bg); color: var(--o-color-tone-info-ink); }
 .o-calc-badge[data-badge='manufactured'],
 .o-calc-badge[data-badge='factory'],
 .o-calc-badge[data-badge='cmup'],
 .o-calc-badge[data-badge='last_purchase'],
 .o-calc-badge[data-badge='purchase_line'],
-.o-calc-badge[data-badge='best_price'] { background: var(--o-color-badge-success); color: var(--o-color-badge-text); }
+.o-calc-badge[data-badge='best_price'] { background: var(--o-color-tone-ok-bg); color: var(--o-color-tone-ok-ink); }
 .o-calc-tags { display: flex; flex-wrap: wrap; gap: 4px; }
 /* missing price: a real red dot (thumb-sized) with its word */
 .o-calc-missing { display: inline-flex; align-items: center; gap: 6px; color: var(--o-color-danger, #b42318); font-weight: 700; }
@@ -126,7 +125,7 @@
 .o-calc-card__title { font-weight: 600; }
 .o-calc-card__price { font-size: 1.25rem; font-weight: 700; white-space: nowrap; }
 .o-calc-tile__name { font-weight: 600; }
-.o-calc-tile__help { font-size: 0.8125rem; color: var(--o-color-muted); }
+.o-calc-tile__help { font-size: var(--mo-text-xs); color: var(--o-color-muted); }
 .o-calc-tile__pic {
   inline-size: 40px;
   block-size: 40px;
@@ -190,7 +189,7 @@
   background: var(--o-color-surface);
   font-weight: 700;
 }
-.o-calc-steps__label { max-inline-size: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 0.75rem; }
+.o-calc-steps__label { max-inline-size: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: var(--mo-text-xs); }
 .o-calc-steps button[data-done] .o-calc-steps__n { border-color: var(--o-color-primary); color: var(--o-color-primary); }
 .o-calc-steps button[aria-current='step'] { color: var(--o-color-text, inherit); font-weight: 700; }
 .o-calc-steps button[aria-current='step'] .o-calc-steps__n { border-color: var(--o-color-primary); background: var(--o-color-primary); color: var(--o-color-on-primary, #fff); }
@@ -206,7 +205,6 @@
 .o-calc-version-action.o-btn { min-block-size: var(--mo-s-10); }
 .o-calc-group { margin: 12px 0 4px; font-size: 1rem; }
 .o-calc-section { margin-block: 8px; padding-block: 8px; border-block-start: 1px solid var(--o-color-border); }
-.o-calc-section[data-mode='per_unit'] { padding-inline-start: 8px; border-inline-start: 3px solid var(--o-color-primary); }
 .o-calc-section__head { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
 .o-calc-section__money { display: flex; flex-wrap: wrap; gap: 12px; font-size: 0.875rem; }
 .o-calc-priceno { font-weight: 700; }
@@ -222,12 +220,11 @@
   padding-block: 6px;
   border-block-end: 1px solid var(--o-color-border);
 }
-.o-calc-line--head { font-size: 0.75rem; color: var(--o-color-muted); text-transform: uppercase; }
+.o-calc-line--head { font-size: var(--mo-text-xs); color: var(--o-color-muted); text-transform: uppercase; }
 .o-calc-line[data-state='inactive'] { opacity: 0.6; }
 /* a line that needs a value: a light tint and a red bar on the start side, text colours untouched (AA on both themes) */
 .o-calc-line[data-state='error'] {
   background: color-mix(in srgb, var(--o-color-danger, #b42318) 9%, var(--o-color-surface));
-  box-shadow: inset 4px 0 0 var(--o-color-danger, #b42318);
   padding-inline-start: 8px;
 }
 .o-calc-line[data-state='error'] .o-calc-kind,
@@ -243,8 +240,8 @@
 .o-calc-line__actions { display: flex; flex-direction: column; gap: 4px; min-inline-size: 0; }
 .o-calc-inputs { display: flex; flex-wrap: wrap; gap: 6px; }
 .o-calc-inline { display: inline-flex; align-items: center; gap: 4px; }
-.o-calc-kind { font-size: 0.75rem; color: var(--o-color-muted); }
-.o-calc-advanced summary { cursor: pointer; font-size: 0.8125rem; }
+.o-calc-kind { font-size: var(--mo-text-xs); color: var(--o-color-muted); }
+.o-calc-advanced summary { cursor: pointer; font-size: var(--mo-text-xs); }
 .o-calc-picker {
   grid-column: 1 / -1;
   display: flex;
@@ -281,7 +278,7 @@
 .o-calc-sections th,
 .o-calc-sections td { padding: 4px 6px; border-block-end: 1px solid var(--o-color-border); text-align: start; }
 .o-calc-rates { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
-.o-calc-hint { margin: 4px 0 0; font-size: 0.8125rem; }
+.o-calc-hint { margin: 4px 0 0; font-size: var(--mo-text-xs); }
 .o-calc-hint[data-stale] { opacity: 0.6; }
 .o-calc-quote-lines { list-style: none; margin: 0 0 8px; padding: 0; display: flex; flex-direction: column; gap: 4px; }
 .o-calc-quote-lines li { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; font-size: 0.875rem; }
@@ -380,10 +377,10 @@
 .o-calc-line__actions { align-items: flex-end; }
 .o-calc-line__menu svg { inline-size: 20px; block-size: 20px; }
 .o-calc-line__menu { inline-size: var(--o-calc-touch); min-block-size: var(--o-calc-touch); padding: 0; display: grid; place-items: center; }
-.o-calc-line--head { font-size: 0.8125rem; text-transform: none; font-weight: 600; }
+.o-calc-line--head { font-size: var(--mo-text-xs); text-transform: none; font-weight: 600; }
 
 /* line kind: picture in a tinted circle + word */
-.o-calc-kind { display: inline-flex; align-items: center; gap: 6px; font-size: 0.8125rem; color: var(--o-color-muted); }
+.o-calc-kind { display: inline-flex; align-items: center; gap: 6px; font-size: var(--mo-text-xs); color: var(--o-color-muted); }
 .o-calc-kind__pic {
   display: inline-grid;
   place-items: center;
@@ -397,8 +394,8 @@
 .o-calc-kind__icon { inline-size: 20px; block-size: 20px; }
 .o-calc-kind__pic[data-kind='labour'] { background: var(--o-color-badge-warning); color: var(--o-color-badge-warning-text); }
 .o-calc-kind__pic[data-kind='machine'],
-.o-calc-kind__pic[data-kind='transport'] { background: var(--o-color-badge-info); color: var(--o-color-badge-text); }
-.o-calc-kind__pic[data-kind='subcontract'] { background: var(--o-color-badge-success); color: var(--o-color-badge-text); }
+.o-calc-kind__pic[data-kind='transport'] { background: var(--o-color-tone-info-bg); color: var(--o-color-tone-info-ink); }
+.o-calc-kind__pic[data-kind='subcontract'] { background: var(--o-color-tone-ok-bg); color: var(--o-color-tone-ok-ink); }
 .o-calc-add__item { display: flex; align-items: center; gap: 10px; min-block-size: var(--o-calc-touch); }
 .o-calc-add__btn { min-block-size: var(--o-calc-touch); }
 
@@ -413,7 +410,7 @@
   border-radius: var(--o-calc-radius);
   background: var(--o-color-surface);
 }
-.o-calc-lc[data-missing] { border-color: var(--o-color-danger, #b42318); border-inline-start-width: 4px; }
+.o-calc-lc[data-missing] { border-color: var(--o-color-danger, #b42318); }
 .o-calc-lc[data-state='inactive'] { opacity: 0.6; }
 .o-calc-lc[data-state='error'] { border-color: var(--o-color-danger, #b42318); }
 .o-calc-lc__top { display: flex; align-items: center; gap: 10px; }
@@ -425,7 +422,7 @@
 .o-calc-lc__boxes { display: flex; flex-direction: column; gap: 10px; padding-block-start: 8px; border-block-start: 1px solid var(--o-color-border); }
 .o-calc-lc__box { display: flex; flex-direction: column; gap: 4px; }
 .o-calc-fig { display: inline-flex; flex-direction: column; }
-.o-calc-fig__label { font-size: 0.8125rem; color: var(--o-color-muted); }
+.o-calc-fig__label { font-size: var(--mo-text-xs); color: var(--o-color-muted); }
 .o-calc-fig--big { font-size: 1.125rem; font-weight: 700; }
 .o-calc-section__money .o-calc-fig { flex-direction: row; gap: 4px; align-items: baseline; }
 .o-calc-qty { font-weight: 600; }
@@ -448,10 +445,10 @@
 .o-calc-figures > div[data-tone='warning'] dd { color: var(--o-color-badge-warning-text); }
 .o-calc-figures > div[data-tone='success'] dd { color: var(--o-color-success, #067647); }
 .o-calc-light { margin: 8px 0; padding: 8px 12px; border-radius: var(--o-calc-radius); font-weight: 700; }
-.o-calc-light[data-tone='success'] { background: var(--o-color-badge-success); color: var(--o-color-badge-text); }
+.o-calc-light[data-tone='success'] { background: var(--o-color-tone-ok-bg); color: var(--o-color-tone-ok-ink); }
 .o-calc-light[data-tone='warning'] { background: var(--o-color-badge-warning); color: var(--o-color-badge-warning-text); }
-.o-calc-light[data-tone='neutral'] { background: var(--o-color-badge-info); color: var(--o-color-badge-text); font-weight: 500; }
-.o-calc-light[data-tone='danger'] { background: var(--o-color-badge-danger); color: var(--o-color-badge-text); }
+.o-calc-light[data-tone='neutral'] { background: var(--o-color-tone-info-bg); color: var(--o-color-tone-info-ink); font-weight: 500; }
+.o-calc-light[data-tone='danger'] { background: var(--o-color-tone-danger-bg); color: var(--o-color-tone-danger-ink); }
 .o-calc-slider { display: flex; flex-direction: column; gap: 8px; margin-block: 8px; }
 .o-calc-slider__label { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; font-weight: 600; }
 .o-calc-slider__value { font-size: 1.5rem; font-weight: 800; }
@@ -499,7 +496,7 @@
 .o-calc-others .mo-mirror { display: inline-block; }
 
 /* QA #413 round 2 */
-.o-calc-source { font-size: 0.8125rem; color: var(--o-color-muted); }
+.o-calc-source { font-size: var(--mo-text-xs); color: var(--o-color-muted); }
 .o-calc-secopts { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
 .o-calc-secopts li { display: flex; flex-direction: column; gap: 6px; padding-block-end: 10px; border-block-end: 1px solid var(--o-color-border); }
 .o-calc-secopts__title { font-weight: 700; }
@@ -507,7 +504,7 @@
 .o-calc-suffix { display: flex; align-items: center; gap: 6px; }
 .o-calc-suffix .o-field__input { flex: 1; min-inline-size: 0; }
 .o-calc-change { min-block-size: var(--o-calc-touch); margin-inline-start: 8px; }
-.o-calc-base-head { margin: 0 0 8px; font-size: 0.8125rem; font-weight: 600; color: var(--o-color-muted); }
+.o-calc-base-head { margin: 0 0 8px; font-size: var(--mo-text-xs); font-weight: 600; color: var(--o-color-muted); }
 .o-calc-more__tools { display: flex; flex-direction: column; gap: var(--o-calc-gap); margin-block-start: 12px; }
 
 /* Fit the complete sale price in the result column, including long DH amounts. */
@@ -579,4 +576,15 @@ html[data-customer] .o-calc-make .o-btn--primary:disabled {
   color: var(--o-color-muted);
   border: 1px solid var(--o-color-border);
   box-shadow: none;
+}
+
+/* The margin choice is a label with its radios, not a browser frame. */
+.o-calc .o-calc-pricing fieldset { display: flex; flex-wrap: wrap; gap: var(--mo-s-3) var(--mo-s-5); min-inline-size: 0; margin: 0; padding: 0; border: 0; }
+.o-calc .o-calc-pricing legend { padding: 0; margin-block-end: var(--mo-s-2); font-weight: var(--mo-weight-bold); }
+.o-calc .o-calc-pricing > .o-btn { align-self: flex-start; }
+@media (width >= 48em) {
+  .o-calc .o-content { padding: var(--bureau-pad, var(--mo-s-7)); padding-block-start: var(--mo-s-5); }
+  /* Tariffs: two fields on a row. */
+  .o-calc form.o-calc-form:not(.o-calc-panel) { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--mo-s-3) var(--mo-s-5); }
+  .o-calc form.o-calc-form:not(.o-calc-panel) > :is(h3, p, .o-btn) { grid-column: 1 / -1; justify-self: start; }
 }

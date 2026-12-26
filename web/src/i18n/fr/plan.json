@@ -6,12 +6,12 @@
     "hide": "Masquer pour aujourd'hui"
   },
   "warning": {
-    "beforeEdit_one": "Dans {{count}} jour, votre compte passera en lecture seule. Vous pourrez consulter vos documents, sans pouvoir les modifier.",
-    "beforeEdit_other": "Dans {{count}} jours, votre compte passera en lecture seule. Vous pourrez consulter vos documents, sans pouvoir les modifier.",
-    "tomorrowEdit": "Demain, votre compte passera en lecture seule. Vous pourrez consulter vos documents, sans pouvoir les modifier.",
-    "beforeBlock_one": "Dans {{count}} jour, l’accès à vos documents sera bloqué.",
-    "beforeBlock_other": "Dans {{count}} jours, l’accès à vos documents sera bloqué.",
-    "tomorrowBlock": "Demain, l’accès à vos documents sera bloqué."
+    "beforeEdit_one": "Lecture seule dans {{count}} jour : vous pourrez consulter vos documents, sans les modifier.",
+    "beforeEdit_other": "Lecture seule dans {{count}} jours : vous pourrez consulter vos documents, sans les modifier.",
+    "tomorrowEdit": "Lecture seule dès demain : vous pourrez consulter vos documents, sans les modifier.",
+    "beforeBlock_one": "Accès bloqué dans {{count}} jour.",
+    "beforeBlock_other": "Accès bloqué dans {{count}} jours.",
+    "tomorrowBlock": "Accès bloqué dès demain."
   },
   "transfer": {
     "holder": "Bénéficiaire",
@@ -38,7 +38,7 @@
     "closed": "Ancien tarif · non payable."
   },
   "readOnly": {
-    "owner": "Essai terminé. Vous pouvez consulter et imprimer vos documents, mais vous ne pouvez plus rien ajouter.",
+    "owner": "Essai terminé : vos documents sont en lecture seule.",
     "other": "Compte en lecture seule. Parlez-en au propriétaire."
   },
   "blocked": {
@@ -46,15 +46,15 @@
     "other": "Adressez-vous au propriétaire."
   },
   "renewal": {
-    "today": "Votre abonnement Mosaid se termine aujourd'hui ({{date}}). Réglez la période suivante par virement pour garder l'accès complet.",
-    "days_one": "Votre abonnement Mosaid se termine dans {{count}} jour ({{date}}). Réglez la période suivante par virement.",
-    "days_other": "Votre abonnement Mosaid se termine dans {{count}} jours ({{date}}). Réglez la période suivante par virement."
+    "today": "Votre abonnement se termine aujourd'hui ({{date}}). Réglez la période suivante par virement.",
+    "days_one": "Votre abonnement se termine dans {{count}} jour ({{date}}). Réglez la suite par virement.",
+    "days_other": "Votre abonnement se termine dans {{count}} jours ({{date}}). Réglez la suite par virement."
   },
   "overdue": {
-    "text": "Votre abonnement Mosaid est échu depuis le {{paidUntil}}. Réglez par virement avant le {{graceUntil}} pour garder l'accès complet : ensuite, votre compte passe en lecture seule."
+    "text": "Abonnement échu depuis le {{paidUntil}}. Réglez par virement avant le {{graceUntil}}, sinon lecture seule."
   },
   "readOnlyPaid": {
-    "owner": "Abonnement échu. Vous pouvez consulter et imprimer vos documents, mais vous ne pouvez plus rien ajouter. Réglez votre abonnement par virement pour tout retrouver.",
+    "owner": "Abonnement échu : lecture seule. Réglez par virement pour tout retrouver.",
     "other": "Compte en lecture seule. Parlez-en au propriétaire."
   },
   "blockedPaid": {
@@ -79,7 +79,8 @@
     "period": "Période de facturation",
     "monthly": "Mensuel",
     "annual": "Annuel",
-    "free": "{{months}} mois offerts",
+    "free_one": "{{count}} mois offert",
+    "free_other": "{{count}} mois offerts",
     "featured": "Le plus choisi",
     "basic": "Basic",
     "monthUnit": "HT/mois",
@@ -121,6 +122,9 @@
     "continue": "Continuer dans Mosaid",
     "dismiss": "Masquer cet avertissement",
     "exhausted": "Vos Crédits IA sont épuisés",
+    "none": "Aucun Crédit IA n'est disponible pour le moment.",
+    "off": "L'IA n'est pas activée pour votre entreprise pour le moment. Contactez Mosaid.",
+    "limit": "La limite d'utilisation de l'IA est atteinte pour cette période.",
     "manual": "Vous pouvez toujours créer vos factures, exporter en UBL 2.1 et gérer la paie, le stock et les chèques manuellement.",
     "upgrades": "Changer de formule",
     "upgradeTip": "Disponible avec Pro et Marchés.",

@@ -41,8 +41,15 @@
 .mo-due-strip__chip {
   padding: var(--mo-s-2) var(--mo-s-3);
   border-radius: 999px;
-  background: var(--o-color-badge-danger);
-  color: var(--o-color-badge-text);
+  background: var(--o-color-tone-danger-bg);
+  color: var(--o-color-tone-danger-ink);
   font-weight: 600;
   font-size: 13px;
+}
+
+/* On a computer the strip is one quiet line: label, amount, then what concerns the due date. */
+@media (width >= 48em) {
+  .mo-due-strip { align-items: center; min-block-size: var(--mo-s-10); padding-block: var(--mo-s-3); }
+  .mo-due-strip__main { flex-direction: row; align-items: baseline; gap: var(--mo-s-3); }
+  .mo-due-strip__amount { font-size: var(--mo-text-xl); }
 }

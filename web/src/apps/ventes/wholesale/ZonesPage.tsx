@@ -7,7 +7,7 @@ import { useState } from 'react';
 import { useApiClient, useOp } from '../../../api/query';
 import { useLabel } from '../../../shell/context';
 import { PlusIcon, TruckIcon } from '../../../views/icons';
-import { ErrorState, Loading } from '../../../views/states/states';
+import { Empty, ErrorState, Loading } from '../../../views/states/states';
 import type { LabelKey } from '../../registry';
 import { InfoHint } from '../../../views/info/InfoHint';
 import { wholesaleError } from './errors';
@@ -79,7 +79,7 @@ export function ZonesPage() {
           </button>
         </form>
         {error && <p className="mo-ws-alert" role="alert">{error}</p>}
-        <table className="mo-ws-table mo-ws-zones" aria-label={label(k('title'))}>
+        {zones.length === 0 ? <div className="o-list-empty"><Empty title={label(k('empty'))} /></div> : <table className="mo-ws-table mo-ws-zones" aria-label={label(k('title'))}>
           <thead>
             <tr>
               <th>{label(k('columns.position'))}</th>
@@ -88,13 +88,6 @@ export function ZonesPage() {
             </tr>
           </thead>
           <tbody>
-            {zones.length === 0 && (
-              <tr>
-                <td colSpan={3} className="mo-ws-note">
-                  {label(k('empty'))}
-                </td>
-              </tr>
-            )}
             {zones.map((z) => (
               <tr key={z.id}>
                 <td><span className="mo-ws-order">{z.position}</span></td>
@@ -110,7 +103,7 @@ export function ZonesPage() {
               </tr>
             ))}
           </tbody>
-        </table>
+        </table>}
       </section>
     );
   };

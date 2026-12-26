@@ -230,8 +230,8 @@ html[data-customer] .o-opcards-view[data-bureau] {
     flex: 1 1 auto;
     padding: var(--mo-s-3) var(--mo-s-4);
     border-radius: var(--mo-r-md);
-    background: var(--design-positive-bg);
-    color: var(--design-positive-ink);
+    background: var(--bureau-page);
+    color: var(--mo-text);
   }
   .o-stock-first__value, .o-stock-first__damaged {
     flex-wrap: wrap;
@@ -264,16 +264,8 @@ html[data-customer] .o-opcards-view[data-bureau] {
     block-size: var(--mo-s-9);
     padding: var(--mo-s-3);
     border-radius: var(--mo-r-md);
-    background: var(--bureau-wash);
+    background: var(--bureau-tint);
     color: var(--bureau-link);
-  }
-  .o-opcard[data-operation="receipts"] .o-opcard__title svg {
-    background: var(--design-positive-bg);
-    color: var(--design-positive-ink);
-  }
-  .o-opcard[data-operation="deliveries"] .o-opcard__title svg {
-    background: var(--o-color-badge-warning);
-    color: var(--o-color-badge-warning-text);
   }
   .o-opcard__sub { margin-block-start: var(--mo-s-2); color: var(--mo-muted); overflow-wrap: anywhere; }
   .o-opcard__body {
@@ -546,45 +538,6 @@ html[data-customer] .o-count .o-count__row > td:last-child > .o-btn {
   flex: 1;
 }
 
-/* W3-D (GA-07): per-store stock breakdown table (product sheet tab + Stock list expanded row) */
-.o-store-stock {
-  overflow-x: auto;
-  max-inline-size: 100%;
-}
-
-.o-store-stock__table {
-  inline-size: 100%;
-  border-collapse: collapse;
-  font-size: var(--mo-text-md);
-}
-
-.o-store-stock__table th,
-.o-store-stock__table td {
-  padding: var(--mo-s-3) var(--mo-s-4);
-  border-block-end: var(--o-hairline) solid var(--o-color-border);
-  text-align: start;
-  white-space: nowrap;
-}
-
-.o-store-stock__table th[data-num],
-.o-store-stock__table td[data-num] {
-  text-align: end;
-}
-
-.o-store-stock__table tr[data-damaged] td {
-  color: var(--o-color-muted);
-}
-
-.o-store-stock__name {
-  font-weight: 500;
-  white-space: normal;
-}
-
-.o-store-stock__empty {
-  margin-block: var(--mo-s-2);
-  color: var(--o-color-muted);
-}
-
 .o-inv-guide__actions {
   display: flex;
   flex-wrap: wrap;
@@ -598,7 +551,7 @@ html[data-customer] .o-count .o-count__row > td:last-child > .o-btn {
     --o-btn-radius: var(--mo-r-md);
     --o-cp-gap: var(--mo-s-3);
     --o-sheet-radius: var(--mo-s-5);
-    > .o-cp { background: var(--mo-surface-2); border: 0; }
+    > .o-cp { background: var(--design-page); border: 0; }
     .o-breadcrumbs__title {
       font: var(--design-heading-weight) var(--mo-text-title-mobile)/var(--mo-leading-tight) var(--mo-font-display);
     }
@@ -650,4 +603,12 @@ html[data-customer] .o-count .o-count__row > td:last-child > .o-btn {
     .o-opcards-content { padding: var(--mo-s-3) var(--mo-s-4); }
     .o-stock-recent header > .o-btn { min-block-size: var(--opcard-hit); }
   }
+}
+
+/* a link inside the sentence is told apart by more than its colour */
+.o-returns-hint a { display: inline-block; align-content: center; min-block-size: var(--mo-s-7); text-decoration: underline; }
+
+/* Audit M11: the scanner's one line takes no more room than its words and their tap height */
+@media (width >= 64em) {
+  html[data-customer] .o-stock-scan { margin-block: calc(-1 * var(--mo-s-3)); }
 }

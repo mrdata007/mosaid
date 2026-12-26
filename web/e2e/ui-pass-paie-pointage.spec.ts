@@ -113,7 +113,8 @@ test.describe('UI pass PR 3: Paie & Pointage (UI-16..UI-18)', () => {
       return { bg: cs.backgroundColor, borderStart: cs.borderInlineStartWidth };
     });
     expect(infoStyle.bg).not.toBe('rgb(55, 49, 136)');
-    expect(parseFloat(infoStyle.borderStart)).toBeGreaterThanOrEqual(2);
+    // a pale tint says it: no coloured edge bar (design standard, line 6)
+    expect(parseFloat(infoStyle.borderStart)).toBe(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
 
     // UI-17: CNSS uses localized FilePicker (no raw native file button) + capitalized French month

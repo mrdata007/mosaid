@@ -1,0 +1,22 @@
+/* The matches under a partner field, in every window that has one: a drop-down list of rows, no bullets. */
+.o-money__partners {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.o-money__partners:not(:empty) {
+  margin-block-start: var(--mo-s-2);
+  padding-block: var(--mo-s-2);
+  border: var(--o-hairline) solid var(--o-color-border);
+  border-radius: var(--mo-r-md);
+}
+.o-money__partners .o-link {
+  display: flex;
+  align-items: center;
+  inline-size: 100%;
+  min-block-size: var(--design-hit, 44px);
+  padding-inline: var(--mo-s-4);
+  color: var(--o-color-text);
+  text-align: start;
+}
+.o-money__partners .o-link:hover { background: var(--o-color-hover); }

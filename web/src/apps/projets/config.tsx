@@ -9,7 +9,7 @@ import { useState } from 'react';
 import { useApiClient, useOp } from '../../api/query';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel, usePermissions } from '../../shell/context';
-import { ControlPanel } from '../../views/ControlPanel';
+import { ControlPanel, NewLabel } from '../../views/ControlPanel';
 import { Dialog } from '../../views/dialog/Dialog';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
 import { grants } from '../permissions';
@@ -124,7 +124,7 @@ export function TagsPage() {
   let body;
   if (q.isPending) body = <Loading rows={3} />;
   else if (q.isError) body = <ErrorState error={q.error} onRetry={() => void q.refetch()} />;
-  else if (q.data.length === 0) body = <Empty title={label(pk('tags.emptyTitle'))} help={label(pk('tags.emptyHelp'))} />;
+  else if (q.data.length === 0) body = <Empty title={label(pk('tags.emptyTitle'))} help={label(pk('tags.emptyHelp'))} action={canWrite ? { label: label('views:new'), onClick: () => setEditing('new') } : undefined} />;
   else
     body = (
       <table className="o-list o-pj-tags">
@@ -157,16 +157,12 @@ export function TagsPage() {
   return (
     <div className="o-view o-pj-page" data-bureau="list" data-std="">
       <ControlPanel
-        start={
-          <>
-            {canWrite && (
+        start={<Breadcrumbs crumbs={a.crumbs} />}
+        create={canWrite && (
               <button type="button" className="o-btn o-btn--primary" onClick={() => setEditing('new')}>
-                {label('views:new')}
+                <NewLabel>{label('views:new')}</NewLabel>
               </button>
-            )}
-            <Breadcrumbs crumbs={a.crumbs} />
-          </>
-        }
+        )}
       />
       <div className="o-content">{body}</div>
       {editing && <TagDialog tag={editing === 'new' ? null : editing} onClose={() => setEditing(null)} />}

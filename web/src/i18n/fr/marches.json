@@ -273,7 +273,7 @@
   },
   "go": {
     "title": "Répondre à cet appel d'offres ?",
-    "body": "« Go » passe l'appel d'offres en préparation. Rien n'est envoyé au maître d'ouvrage."
+    "body": "Répondre fait passer l’appel d’offres en préparation. Rien n’est envoyé au maître d’ouvrage."
   },
   "nogo": {
     "title": "Ne pas répondre ?",
@@ -324,8 +324,8 @@
     "passed": "Date limite passée. Offre déposée à temps sur le portail ? Notez-le avec « Marquer comme déposé ».",
     "allOk": "Tout est prêt pour marquer l'offre déposée.",
     "go": {
-      "ok": "Décision « Go » prise",
-      "ko": "Décision « Go » pas encore prise"
+      "ok": "Décision de répondre prise",
+      "ko": "Décision de répondre pas encore prise"
     },
     "papers": {
       "ok": "Toutes les pièces sont prêtes pour le jour du dépôt",
@@ -824,7 +824,7 @@
   },
   "retenueBasis": {
     "ttc": "Montant TTC",
-    "ht": "Montant HT"
+    "ht": "Total HT"
   },
   "contract": {
     "title": "Marché",
@@ -1318,7 +1318,7 @@
   },
   "ai": {
     "read": "Lire le dossier (IA)",
-    "go": "Avis IA (go / no-go)",
+    "go": "Avis IA : répondre ou non ?",
     "help": "L'IA lit les fichiers et propose. Rien n'est enregistré tant que vous n'avez pas relu et appliqué.",
     "budgetBlocked": "Budget IA du mois atteint",
     "budgetWarn": "Budget IA à 80 %",
@@ -1354,8 +1354,8 @@
     "advice": {
       "title": "Avis de l'IA",
       "rec": {
-        "go": "Go conseillé",
-        "no_go": "No-go conseillé",
+        "go": "Répondre : conseillé",
+        "no_go": "Ne pas répondre : conseillé",
         "a_voir": "À voir"
       },
       "side": {
@@ -1364,7 +1364,7 @@
         "a_verifier": "À vérifier"
       },
       "youDecide": "L'IA conseille, c'est vous qui décidez.",
-      "useButtons": "Pour décider, utilisez les boutons Go / No-go en haut de la fiche.",
+      "useButtons": "Pour décider, utilisez les boutons « Répondre à l’appel d’offres » ou « Ne pas répondre » en haut de la fiche.",
       "open": "Voir l'avis"
     },
     "list": {
@@ -1380,7 +1380,7 @@
     },
     "task": {
       "tender_read": "Lecture du dossier",
-      "tender_go": "Avis go / no-go"
+      "tender_go": "Avis : répondre ou non"
     },
     "status": {
       "en_cours": "En cours",
@@ -1486,6 +1486,7 @@
       "limit": "Budget IA du mois",
       "spent": "Dépensé ce mois",
       "usd": "{{v}} USD",
+      "currency": "Tous les montants de cette page sont en dollars américains (USD), car le fournisseur d'IA facture en dollars.",
       "byMonth": "Par mois, tâche et modèle",
       "month": "Mois",
       "task": "Tâche",
@@ -1516,7 +1517,7 @@
       "billed": "Facturé (TTC)",
       "billedSub": "{{pct}} du marché",
       "paid": "Encaissé",
-      "outstanding": "Reste à encaisser :",
+      "outstanding": "Montant dû",
       "blocked": "Argent bloqué"
     },
     "amount": {
@@ -1538,7 +1539,7 @@
       "workNotBilled": "Travaux réalisés non facturés (HT)",
       "billedAhead": "Facturé en avance (HT)",
       "paid": "Encaissé",
-      "outstanding": "Reste à encaisser (net des retenues)"
+      "outstanding": "Montant dû (net des retenues)"
     },
     "blocked": {
       "title": "Argent bloqué",
@@ -1705,7 +1706,7 @@
     "standing": "Indication calculée par Mosaid. La décision reste la vôtre.",
     "watch": {
       "title": "À surveiller",
-      "paper": "{{doc}} {{state}} — {{tenders}}",
+      "paper": "{{doc}} : pièce {{state}} — {{tenders}}",
       "paperState": {
         "expire": "expirée à la date limite",
         "manquant": "manquante"
@@ -1765,8 +1766,8 @@
       "none": "non définie"
     },
     "band": {
-      "b0": "moins de 500 000 DH",
-      "b1": "500 000 à 2 M DH",
+      "b0": "moins de 500 000 DH",
+      "b1": "500 000 à 2 M DH",
       "b2": "2 M à 5 M DH",
       "b3": "5 M à 20 M DH",
       "b4": "plus de 20 M DH"

@@ -43,6 +43,10 @@
   white-space: nowrap;
 }
 
+/* a date or a quantity written left to right keeps, in Arabic, the side of its column's heading */
+[dir="rtl"] .o-cw-table td.o-cw-num[dir="ltr"] { text-align: start; }
+[dir="rtl"] .o-cw-table td[dir="ltr"]:not(.o-cw-num) { text-align: end; }
+
 /* D05: on a phone each lot is one card, so progress and « Avancement » never sit off screen (DESIGN 4.2). The extra
    repeated class weight keeps the desktop cell padding and rules of the Bureau block below out of the card. */
 @media (width < 48em) {
@@ -101,7 +105,7 @@
   .o-cw-lots .o-cw-actions .o-btn {
     inline-size: 100%;
     justify-content: center;
-    min-block-size: 44px;
+    min-block-size: var(--design-hit, 44px);
   }
 }
 
@@ -456,7 +460,7 @@
 }
 
 .o-cw-input {
-  min-block-size: 44px;
+  min-block-size: var(--design-hit, 44px);
   font-size: 16px;
 }
 
@@ -505,7 +509,7 @@
 
 .o-cw-stepper__input {
   inline-size: 80px;
-  min-block-size: 44px;
+  min-block-size: var(--design-hit, 44px);
   font-size: 18px;
   text-align: center;
 }
@@ -521,7 +525,7 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  min-block-size: 44px;
+  min-block-size: var(--design-hit, 44px);
   padding: 0 14px;
   border: 1px dashed var(--o-color-border);
   border-radius: 8px;
@@ -569,12 +573,6 @@
     display: block;
     overflow-x: auto;
   }
-}
-
-/* UI sweep C (F013): on a new record the form bar shows Enregistrer as a button; the crumb row (fixed one-line height) let it overlap the parent link above. Same fix as the shared form.css rule for the apps with action labels. */
-.o-form-view:not([data-action-labels]) .o-form-crumbs__row:has(.o-form-dirty > .o-btn) {
-  block-size: auto;
-  flex-wrap: wrap;
 }
 
 .o-btn.o-cw-add {
@@ -711,7 +709,7 @@
 [data-customer] .o-cw-request { gap: var(--mo-s-3); padding-block-end: var(--mo-s-10); }
 
 [data-customer] .o-form-view[data-form="chantiers.form"] .o-cw-add {
-  min-block-size: var(--mo-s-10);
+  min-block-size: var(--design-hit, var(--mo-s-10));
 }
 
 /* ---- Bureau redesign for Chantiers (cards, lists, site/request forms, field phone pages) ---- */
@@ -790,7 +788,6 @@ html[data-customer] .o-cw-sites[data-bureau="list"] {
     color: var(--mo-text);
     font: var(--mo-weight-display) var(--mo-touch-text-md)/var(--mo-leading-tight) var(--mo-font-display);
     white-space: normal;
-    overflow: visible;
     overflow-wrap: anywhere;
   }
 
@@ -926,8 +923,9 @@ html[data-customer] .o-list-view[data-bureau="list"]:is([data-list="chantiers.li
   .o-list__row [data-col="requests"],
   .o-list__row [data-col="lines"] {
     font-variant-numeric: tabular-nums;
-    font-weight: var(--mo-weight-bold);
   }
+  .o-list__row [data-col="progress"],
+  .o-list__row [data-col="requests"] { font-weight: var(--mo-weight-bold); }
 }
 
 /* Bureau polish for Chantiers & Demande forms (tables, progress bars, tabs, mode card) */

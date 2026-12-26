@@ -3,6 +3,7 @@
 // record type with "N En retard · N Aujourd'hui · N Futur(e)(s)". The counts come from the database.
 // Under each type, the records behind the activities open their screen (audit L13, ActivityRecords.tsx, lazy).
 // The op's definition loads with the first query (activity-op.ts): the chatter ops stay out of the first load.
+import { withArabic } from '../i18n';
 import type { activitiesMySummary } from '@erp/contract';
 import { lazy, Suspense } from 'react';
 import { useTranslation } from 'react-i18next';
@@ -13,7 +14,7 @@ import { showStubs } from '../views/replica';
 import { ErrorState, Loading } from '../views/states/states';
 
 const loadSummary = () => import('./activity-op').then((m) => m.activitiesMySummary);
-const ActivityRecords = lazy(() => import('./ActivityRecords'));
+const ActivityRecords = lazy(() => withArabic(import('./ActivityRecords')));
 
 export function useActivitySummary() {
   const q = useLazyOp<typeof activitiesMySummary>('activities.my_summary', loadSummary, {});
@@ -37,7 +38,7 @@ export function ActivityMenuContent({ onClose }: { onClose: () => void }) {
             <div>
               <div className="o-activity-menu__title">{tv(`chatter.recordTypes.${r.recordType}`)}</div>
               <div className="o-activity-menu__counts">
-                <span data-due="overdue">{tv('chatter.systray.late', { count: r.overdue })}</span>
+                <span data-due={r.overdue > 0 ? 'overdue' : undefined}>{tv('chatter.systray.late', { count: r.overdue })}</span>
                 <span>{tv('chatter.systray.today', { count: r.today })}</span>
                 <span>{tv('chatter.systray.future', { count: r.planned })}</span>
               </div>

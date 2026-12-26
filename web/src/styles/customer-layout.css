@@ -100,6 +100,13 @@
   font-weight: 600;
 }
 .o-list-related a:hover { text-decoration: underline; }
+/* On a computer the other screens are one quiet line of links, not a second card under the list. */
+@media (width >= 48em) {
+  .o-list-related { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--mo-s-2) var(--mo-s-6); padding: 0; margin-inline: var(--bureau-pad, var(--design-gap)); background: none; border: 0; border-radius: 0; }
+  html[data-customer] .o-content .o-list-related h2 { margin: 0; font: 600 var(--mo-text-sm)/1.45 var(--mo-font-ui); color: var(--mo-muted); }
+  .o-list-related > div { display: flex; flex-wrap: wrap; gap: var(--mo-s-2) var(--mo-s-6); }
+  .o-list-related a { min-block-size: var(--mo-s-7); padding: 0; border-radius: 0; background: none; }
+}
 
 /* Four cards should occupy two even rows when the workspace fits three columns. */
 [data-customer] :is(.o-jdash-content, .o-opcards-content, .o-kanban-content) {
@@ -160,23 +167,25 @@
 
 /* A whole control is reachable with one tap, including compact list and record toolbars. */
 html[data-customer] [data-record-controls] {
-  --o-btn-h: 44px;
+  --o-btn-h: var(--design-hit);
 }
 html[data-customer] [data-record-controls] :is(.o-btn, .o-pager__btn, .o-switcher__btn, .o-searchview__toggle,
   .o-menu__item, .o-list__opt-btn, .o-statusbar__step-btn, .o-notebook__tab, .o-form-dirty__btn) {
-  min-block-size: 44px;
-  min-inline-size: 44px;
+  min-block-size: var(--design-hit);
+  min-inline-size: var(--design-hit);
 }
 html[data-customer] [data-record-controls] .o-list__select {
   display: inline-grid;
   place-items: center;
-  min-inline-size: 44px;
-  min-block-size: 44px;
+  min-inline-size: var(--design-hit);
+  min-block-size: var(--design-hit);
 }
 /* G1: the optional-columns column is as wide as its 44 px button (with the cell's padding), so the button never
    pushes the list 17 px past the page edge (the page scrolled sideways at 894 px) */
-html[data-customer] [data-record-controls] .o-list__col-opt {
-  inline-size: calc(44px + 2 * var(--o-list-cell-pad-inline));
+@media not all and (pointer: fine) and (width >= 64em) {
+  html[data-customer] [data-record-controls] .o-list__col-opt {
+    inline-size: calc(var(--design-hit) + 2 * var(--o-list-cell-pad-inline));
+  }
 }
 /* UI sweep round 2: the lines editor's last column (trash, and the optional-columns button in its header) is as wide as
    that 44 px button, else the 33 px column let the table scroll sideways by 14 px at 1280 px */
@@ -215,7 +224,7 @@ html[data-customer] .o-lines__table th.o-list__opt {
 .o-list[data-phone-cards] > thead th .o-list__sort {
   border: var(--o-hairline) solid var(--design-rule, var(--o-color-border));
   border-radius: 999px;
-  font-size: 0.8125rem;
+  font-size: var(--mo-text-xs);
   font-weight: 400;
 }
 .o-list[data-phone-cards] > thead th[aria-sort]:not([aria-sort='none']) .o-list__sort {
@@ -427,6 +436,8 @@ html[data-customer] .o-list[data-phone-cards] thead .o-list__mobile-sort {
 .o-partner-extra summary { align-content: center; min-block-size: max(var(--mo-s-9), var(--mo-tap-min)); cursor: pointer; color: var(--o-color-primary); }
 .o-partner-extra summary, .o-partner-extra a { padding-block: var(--mo-s-2); }
 .o-partner-extra a { display: block; }
-.o-kanban__entry:has(.o-partner-extra) { display: flex; flex-direction: column; min-inline-size: 0; }
-.o-kanban__entry:has(.o-partner-extra) > .o-kanban__card { inline-size: 100%; }
-.o-kanban__entry:has(.o-partner-extra) .o-kanban__picture { display: none; }
+
+/* Ticked means selected: the action colour, not the browser's blue. */
+html[data-customer] :is(input[type="checkbox"], input[type="radio"]) { accent-color: var(--design-accent); }
+/* A button with no variant is a secondary one, not the browser's grey. Weakest specificity: any component rule wins. */
+:where(html[data-customer]) button:where(.o-btn) { background-color: var(--mo-surface); }

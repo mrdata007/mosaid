@@ -21,7 +21,7 @@ for (const lang of ['fr', 'ar'] as const) {
       await expect(create.getByRole('img')).toHaveCount(0);
       await expect(create.locator('svg[aria-hidden="true"]')).toBeVisible();
       const phone = page.viewportSize()!.width < 768;
-      expect((await create.boundingBox())!.height).toBeGreaterThanOrEqual(phone ? 48 : 44);
+      expect((await create.boundingBox())!.height).toBeGreaterThanOrEqual(phone ? 48 : 36);
       await expect(row).toBeInViewport({ ratio: 0.98 });
       await expect(row).toContainText(customerName);
       await expect(row).toContainText(/126\s*000\s*000,00/);

@@ -10,6 +10,7 @@ import { dirname, join, relative, resolve } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { buildLabels, EXTRA_KEYS, lazyNamespaces } from '../../tools/i18n-labels.mjs';
 import { allLabelKeys, APPS } from '../apps/registry';
+import { SCREEN_NAMESPACES } from './ar-files';
 
 const SRC = resolve(import.meta.dirname, '..');
 const LAZY = lazyNamespaces(SRC);
@@ -169,6 +170,41 @@ describe('lazy app catalogues', () => {
     expect(labelAt('ventes:devisForm')).toBeUndefined();
     expect(labelAt('views:list')).toBeUndefined();
     expect(typeof labelAt('ventes:app')).toBe('string');
+  });
+});
+
+// Arabic first (index.ts withArabic): a chunk's catalogue asks for its Arabic words as it is evaluated, and only an
+// import() wrapped in withArabic waits for them. A screen's entry is wrapped by screensOf (shell/app-screens.ts).
+const addedBy = (entry: string) =>
+  [...closure([entry], false, EAGER)]
+    .filter((f) => dirname(f) === join(SRC, 'i18n', 'ns'))
+    .map((f) => rel(f).replace(/^i18n\/ns\/|\.ts$/g, ''))
+    .sort();
+
+describe('Arabic words before the screen', () => {
+  it('every import() of a chunk with a catalogue waits for its Arabic', () => {
+    const bad: string[] = [];
+    for (const f of closure([MAIN], true)) {
+      if (isLabelSource(f)) continue;
+      for (const m of read(f).matchAll(/(withArabic\()?(?<!typeof\s)\bimport\(\s*['"]([^'"]+)['"]\s*\)/g)) {
+        const target = resolveImport(f, m[2]!);
+        if (!m[1] && target && !EAGER.has(target) && addedBy(target).length) bad.push(`${rel(f)}: ${m[2]}`);
+      }
+    }
+    expect(bad, 'write withArabic(import(...))').toEqual([]);
+  });
+
+  it('ar-files.ts lists what each app loads, to ask for it beside the chunk', () => {
+    const expected: Record<string, string[]> = {};
+    const add = (key: string, loader: () => unknown) => {
+      const path = /["']\/src\/([^"']+)["']/.exec(String(loader))![1]!;
+      expected[key] = addedBy(join(SRC, path));
+    };
+    for (const app of APPS) {
+      if (app.loadScreens) add(app.id, app.loadScreens);
+      for (const [action, loader] of Object.entries(app.screenLoaders ?? {})) add(`${app.id}/${action}`, loader!);
+    }
+    expect(SCREEN_NAMESPACES).toEqual(expected);
   });
 });
 

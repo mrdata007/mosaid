@@ -44,8 +44,8 @@ function renderAt(path: string, opts: { permissions?: string[]; overrides?: Fixt
 }
 const secondServiceBill = (): DemoBill => ({ ...serviceBill(), id: `${SERVICE_BILL.slice(0, -1)}${SERVICE_BILL.endsWith('9') ? '8' : '9'}`, supplierRef: 'F-2231' });
 const billPath = (id: string) => `/a/comptabilite/factures-fournisseurs/${id}`;
-/** The text with plain spaces (amounts carry narrow no-break ones). */
-const plain = (e: HTMLElement) => (e.textContent ?? '').replace(/[\u00a0\u202f]/g, ' ').replace(/[\u2066-\u2069\u200e\u200f]/g, '');
+/** The text with plain spaces (amounts carry no-break ones). */
+const plain = (e: HTMLElement) => (e.textContent ?? '').replace(/[\u00a0]/g, ' ').replace(/[\u2066-\u2069\u200e\u200f]/g, '');
 const openPayment = async (user: ReturnType<typeof userEvent.setup>) => {
   await user.click(await screen.findByRole('button', { name: 'Enregistrer un paiement' }));
   return screen.getByRole('dialog', { name: 'Enregistrer un paiement' });
@@ -306,7 +306,7 @@ describe('the VAT to withhold on a payment', () => {
     const { user } = renderAt(billPath(SERVICE_BILL));
     await user.click(await screen.findByRole('button', { name: 'تسجيل أداء' }));
     const apply = await screen.findByRole('button', { name: 'تطبيق' });
-    expect(plain(apply.parentElement!)).toContain('الضريبة على القيمة المضافة الواجب اقتطاعها');
+    expect(plain(apply.parentElement!)).toContain('TVA الواجب اقتطاعها');
     expect(apply.parentElement!.textContent).not.toMatch(/[٠-٩]/);
   });
 });
@@ -403,7 +403,7 @@ describe('a bill whose VAT was withheld in excess', () => {
   it('says "at least" when the payments were withheld at different rates', async () => {
     const paid = { ...serviceBill(), withheldExcessCentimes: 0, withheldExcessMinCentimes: 125_000 };
     renderAt(billPath(SERVICE_BILL), { extraBills: [paid] });
-    expect(await screen.findByText(/^Au moins 1[\s\u202f]250,00\s+DH retenus en trop/)).toBeVisible();
+    expect(await screen.findByText(/^Au moins 1[\s]250,00\s+DH retenus en trop/)).toBeVisible();
     cleanup();
     await setLanguage('ar');
     renderAt(billPath(SERVICE_BILL), { extraBills: [paid] });

@@ -60,14 +60,14 @@ describe('PriceBasisPicker in first-day guide', () => {
   it('renders in Arabic and hides the question without company.edit', async () => {
     await setLanguage('ar');
     renderGuideWithPermissions(['company.edit', 'users.manage'], false);
-    expect(await screen.findByText('هل أسعاركم دون ضريبة (HT) أم شاملة لها (TTC)؟')).toBeInTheDocument();
+    expect(await screen.findByText('هل أسعاركم دون ضريبة (HT) أم مع الضريبة؟')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'HT (دون ضريبة)' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'TTC (شاملة للضريبة)' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'TTC (مع الضريبة)' })).toBeInTheDocument();
 
     document.body.innerHTML = '';
     renderGuideWithPermissions(['users.manage'], false);
     await screen.findByRole('heading', { name: 'هاتفك' });
-    expect(screen.queryByText('هل أسعاركم دون ضريبة (HT) أم شاملة لها (TTC)؟')).toBeNull();
+    expect(screen.queryByText('هل أسعاركم دون ضريبة (HT) أم مع الضريبة؟')).toBeNull();
   });
 
   it('keeps both HT and TTC unselected and disabled while me.company is loading', async () => {

@@ -10,6 +10,7 @@ import { demoOrder } from '../src/apps/ventes/commandes.fixtures';
 import { demoInvoice } from '../src/apps/ventes/factures.fixtures';
 import { defaultOps, mockApi } from './mock-api';
 import { expect, test, type Page } from './settled';
+import { fullForm } from './full-form';
 
 type Invoice = NonNullable<OpOutput<typeof invoicesGet>>;
 type Lang = 'fr' | 'ar';
@@ -50,8 +51,8 @@ const everything: Invoice = {
 };
 
 const W = {
-  fr: { credit: (n: number, d: string) => `Avoir AV-2026-000${n} du ${d}`, button: /^Avoir\s*AV-2026-0001$/, ht: 'Montant hors taxes :', vat: 'TVA :', gross: 'Montant TTC :', ttc: 'Total TTC :', read: 'Total TTC', deposit: 'Acompte FA-2026-0013 du 01/12/2026', net: 'Net à payer :', paid: 'Payé le 17/12/2026', withheld: 'Retenue à la source', due: 'Montant dû :' },
-  ar: { credit: (n: number, d: string) => `إشعار دائن AV-2026-000${n} بتاريخ ${d}`, button: /^إشعار دائن\s*AV-2026-0001$/, ht: null, vat: null, gross: 'المبلغ شامل الضريبة (TTC):', ttc: null, read: null, deposit: null, net: 'الصافي للأداء:', paid: 'تم الأداء في 17/12/2026', withheld: 'الحجز في المنبع', due: 'المبلغ المستحق:' },
+  fr: { credit: (n: number, d: string) => `Avoir AV-2026-000${n} du ${d}`, button: /^Avoir\s*AV-2026-0001$/, ht: 'Total HT', vat: 'TVA', gross: 'Montant TTC', ttc: 'Total TTC', read: 'Total TTC', deposit: 'Acompte FA-2026-0013 du 01/12/2026', net: 'Net à payer', paid: 'Payé le 17/12/2026', withheld: 'Retenue à la source', due: 'Montant dû' },
+  ar: { credit: (n: number, d: string) => `إشعار دائن AV-2026-000${n} بتاريخ ${d}`, button: /^إشعار دائن\s*AV-2026-0001$/, ht: null, vat: null, gross: 'المبلغ مع الضريبة', ttc: null, read: null, deposit: null, net: 'الصافي للأداء', paid: 'تم الأداء في 17/12/2026', withheld: 'الحجز في المنبع', due: 'المبلغ المستحق' },
 } as const;
 
 /** The invented API with these invoices served (and the first one alone in the list). */
@@ -129,6 +130,13 @@ for (const lang of ['fr', 'ar'] as const) {
     await serve(page, [reported, creditNote]);
     await open(page, `/a/ventes/factures/${INV}`, lang);
     await expect(page.getByRole('heading', { level: 1, name: 'FA-2026-0033' })).toBeVisible();
+    if (!isMobile) {
+      // the reading page the address opens on a computer: the credit note sits just above Montant dû there too
+      const read = await rowsAsRead(page);
+      const at = read.findIndex((x) => x.label === w.credit(1, '28/11/2026'));
+      expect(read.slice(at, at + 2)).toEqual([{ label: w.credit(1, '28/11/2026'), amount: '-1 536,00 DH' }, { label: w.due, amount: '68 640,00 DH' }]);
+    }
+    await fullForm(page, isMobile, lang);
     // a phone folds the totals: closed, the bar keeps what is still to pay, alone
     if (isMobile) {
       expect(await rowsAsRead(page)).toEqual([{ label: w.due, amount: '68 640,00 DH' }]);
@@ -170,6 +178,7 @@ for (const lang of ['fr', 'ar'] as const) {
       await page.setViewportSize({ width, height: isMobile ? 844 : 631 });
       await open(page, `/a/ventes/factures/${INV}`, lang);
       await expect(page.getByRole('heading', { level: 1, name: 'FA-2026-0033' })).toBeVisible();
+      await fullForm(page, isMobile, lang);
       if (isMobile) await page.locator('.o-bureau-expand').click();
       const all = await rowsAsRead(page);
       // Net à payer is the big figure: on a phone it is where it is reached, on a wider screen it has its own place

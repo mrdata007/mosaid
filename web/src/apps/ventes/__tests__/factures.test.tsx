@@ -35,6 +35,7 @@ import { invoiceDeliveries, invoiceOrders, InvoiceRun, refusalOf } from '../fact
 import { copiedInvoiceLines } from '../factures.new';
 import { salesServer } from '../fixtures';
 import { ApiFailure } from '../../../api/errors';
+import { fullForm } from './full-form';
 
 const VIEWS: ViewRenderers = {
   list: (p) => <ListView {...p} />,
@@ -91,6 +92,7 @@ describe('invoice sources', () => {
   };
   it('opens the exact journal day and delivery, shows the payment terms and returns to lines', async () => {
     const { user } = renderAt(path, { permissions: [...ALL, 'stock.view_movements', 'ledger.view'], first: [fixture(invoicesGet, linked)] });
+    await fullForm(user);
     await user.click(await screen.findByRole('tab', { name: 'Écritures comptables' }));
     expect(await screen.findByRole('link', { name: /VT #82/ })).toHaveAttribute('href',
       '/a/comptabilite/journal-cgnc?from=2026-11-16&to=2026-11-16&entry=' + entry);
@@ -101,15 +103,18 @@ describe('invoice sources', () => {
     expect(screen.queryByText('Fin du mois')).toBeNull();
   });
   it('1620: says what the customer withheld in excess after a credit note, nothing otherwise', async () => {
-    renderAt(path, { first: [fixture(invoicesGet, { ...linked, withheldExcessCentimes: 25_000 })] });
+    const { user } = renderAt(path, { first: [fixture(invoicesGet, { ...linked, withheldExcessCentimes: 25_000 })] });
+    await fullForm(user);
     expect(await screen.findByText(/^250,00\s+DH retenus en trop/)).toBeVisible();
     cleanup();
-    renderAt(path, { first: [fixture(invoicesGet, linked)] });
+    const second = renderAt(path, { first: [fixture(invoicesGet, linked)] });
+    await fullForm(second.user);
     await screen.findByRole('tab', { name: 'Autres informations' });
     expect(screen.queryByText(/retenus en trop/)).toBeNull();
   });
   it('does not offer finance and stock links to a salesperson without those rights', async () => {
     const { user } = renderAt(path, { first: [fixture(invoicesGet, linked)] });
+    await fullForm(user);
     await user.click(await screen.findByRole('tab', { name: 'Autres informations' }));
     expect(screen.queryByRole('tab', { name: 'Écritures comptables' })).toBeNull();
     expect(await screen.findByText('BL-2026-0005')).toBeVisible();
@@ -431,13 +436,13 @@ describe('V5 screens', () => {
     expect(calls('invoices.post')).toHaveLength(1);
   });
 
-  it('Confirmer on a live company: posted, number in the title, Comptabilisé, Montant dû from the server', async () => {
+  it('Confirmer on a live company: posted, number in the title, Comptabilisée, Montant dû from the server', async () => {
     const { user, calls } = renderAt(`/a/ventes/factures/${FORM_INVOICES.draft}`, { invoicing: { live: true } });
     await user.click(await screen.findByRole('button', { name: 'Confirmer' }));
     await confirmSheet(user);
     expect(await screen.findByRole('heading', { level: 1, name: 'FA-2026-0012' })).toBeInTheDocument();
     expect(calls('invoices.post').map((c) => c.input)).toEqual([{ invoiceId: FORM_INVOICES.draft, deliverLocationId: null }]);
-    expect(screen.getByText('Comptabilisé', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
+    expect(screen.getByText('Comptabilisée', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
     expect(document.querySelector('.mo-due-strip')).not.toBeNull();
     expect(screen.getAllByText('Montant dû').length).toBeGreaterThan(0);
   });
@@ -459,7 +464,7 @@ describe('V5 screens', () => {
     line.discountBp = 600;
     expect(await screen.findByRole('columnheader', { name: 'Prix avant remise' })).toBeInTheDocument();
     expect(screen.getByRole('columnheader', { name: 'Rem. %' })).toBeInTheDocument();
-    expect(screen.getByText('6,00')).toBeInTheDocument();
+    expect(screen.getByText('6')).toBeInTheDocument();
     const price = screen.getByRole('textbox', { name: 'Prix 1' });
     await user.clear(price);
     await user.type(price, '3,95');
@@ -487,8 +492,8 @@ describe('V5 screens', () => {
     expect(heads.indexOf('Rem. %')).toBeLessThan(heads.indexOf('Prix HT'));
     const row = screen.getByRole('textbox', { name: 'Prix 1' }).closest('tr')!;
     expect(screen.getByRole('textbox', { name: 'Prix 1' })).toHaveValue('30,00');
-    expect(within(row).getByText('33,33')).toBeInTheDocument();
-    expect(within(row).getByText('10,00')).toBeInTheDocument();
+    expect(within(row).getByText(/^33,33\s+DH$/)).toBeInTheDocument();
+    expect(within(row).getByText('10')).toBeInTheDocument();
     const ht = row.querySelector('td[data-col="ht"]')!;
     expect(ht.textContent).toMatch(/89,99/);
     expect(ht).toHaveAttribute('data-mark', 'warning');
@@ -510,7 +515,7 @@ describe('V5 screens', () => {
 
   it('GA-09: no discounted line -> no Prix avant remise / Rem.% column', async () => {
     renderAt(`/a/ventes/factures/${FORM_INVOICES.draft}`, { invoicing: { live: true } });
-    expect(await screen.findByRole('columnheader', { name: 'Hors taxes' })).toBeInTheDocument();
+    expect(await screen.findByRole('columnheader', { name: 'Total HT' })).toBeInTheDocument();
     expect(screen.queryByRole('columnheader', { name: 'Prix avant remise' })).toBeNull();
     expect(screen.queryByRole('columnheader', { name: 'Prix catalogue' })).toBeNull();
     expect(screen.queryByRole('columnheader', { name: 'Rem. %' })).toBeNull();
@@ -545,13 +550,14 @@ describe('V5 screens', () => {
   }, 25_000);
 
   it('posted with payments.view: ribbon, payment line, Montant dû; without it (nulls): nothing drawn, never 0', async () => {
-    renderAt(`/a/ventes/factures/${FORM_INVOICES.posted}`);
-    // still owed: the warning ribbon with its triangle, never the "done" green
-    const ribbon = (await screen.findByText('PARTIEL')).closest('.o-ribbon') as HTMLElement;
+    const { user } = renderAt(`/a/ventes/factures/${FORM_INVOICES.posted}`);
+    await fullForm(user);
+    // still owed: the list's own chip (its words, colour and shape), never the "done" green
+    const ribbon = (await screen.findByText('Partiellement réglée')).closest('.o-ribbon') as HTMLElement;
     expect(ribbon.dataset.tone).toBe('warning');
-    expect(ribbon.querySelector('.mo-shape[data-s="warn"]')).not.toBeNull();
+    expect(ribbon.querySelector('.mo-shape[data-s="info"]')).not.toBeNull();
     expect(screen.getByText('Payé le 17/11/2026')).toBeInTheDocument();
-    expect(screen.getByText('Montant dû :').closest('.o-totals__row')!.textContent?.replace(/\s/g, ' ')).toContain('7 040,00 DH');
+    expect(screen.getByText('Montant dû', { selector: 'dt' }).closest('.o-totals__row')!.textContent?.replace(/\s/g, ' ')).toContain('7 040,00 DH');
     // the top strip: amount due from the same figures, amount in a bdi
     const strip = document.querySelector('.mo-due-strip') as HTMLElement;
     expect(strip.textContent?.replace(/\s/g, ' ')).toContain('7 040,00 DH');
@@ -559,22 +565,21 @@ describe('V5 screens', () => {
     document.body.innerHTML = '';
     renderAt(`/a/ventes/factures/${FORM_INVOICES.posted}`, { permissions: ['sales.view'], invoicing: { paymentsView: false } });
     expect(await screen.findByRole('heading', { level: 1, name: 'FA-2026-0012' })).toBeInTheDocument();
-    expect(screen.queryByText('PARTIEL')).toBeNull();
+    expect(screen.queryByText('Partiellement réglée')).toBeNull();
     expect(document.querySelector('.mo-due-strip')).toBeNull();
     expect(screen.queryByText('Montant dû')).toBeNull();
-    expect(screen.queryByText('Montant dû :')).toBeNull();
     expect(screen.queryByText(/Payé le/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Confirmer' })).toBeNull();
   });
 
-  it('Avoir on a posted invoice: the dialog, Extourner -> one draft credit note of every line (line ids), Note de crédit client, Confirmer = credit_notes.post', async () => {
+  it('Avoir on a posted invoice: the dialog, the button -> one draft credit note of every line (line ids), Note de crédit client, Confirmer = credit_notes.post', async () => {
     const { user, router, calls } = renderAt(`/a/ventes/factures/${FORM_INVOICES.posted}`, { invoicing: { live: true } });
     await user.click(await screen.findByRole('button', { name: 'Avoir' }));
     const dlg = screen.getByRole('dialog', { name: 'Avoir' });
     expect(dlg).toHaveTextContent('les lignes de la facture FA-2026-0012');
     // no op behind it: not drawn in the pilot build
     expect(within(dlg).queryByRole('button', { name: 'Extourner et créer une facture' })).toBeNull();
-    await user.dblClick(within(dlg).getByRole('button', { name: 'Extourner' }));
+    await user.dblClick(within(dlg).getByRole('button', { name: "Créer l'avoir" }));
     // L14: the credit note opens under Comptabilité › Notes de crédit (not the invoices-only list)
     await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/a\/comptabilite\/avoirs\/0{8}-0000-4000-8002-/));
     const sent = calls('credit_notes.create').map((c) => c.input as { clientEventId: string });
@@ -595,7 +600,7 @@ describe('V5 screens', () => {
     ['paid', 0, 0, 'La facture est soldée'],
     ['in_payment', 0, 0, 'Un paiement en cours'],
     ['paid', 0, 10000, 'Crédit en faveur du client'],
-    ['partial', 8500, 0, 'Reste à encaisser'],
+    ['partial', 8500, 0, 'Montant dû'],
   ] as const)('checks the invoice for a credit with state %s due %i and credit %i', async (paymentState, openCentimes, creditCentimes, text) => {
     const original = { ...demoInvoice('posted', demoOrder('invoiced')), paymentState, openCentimes, creditCentimes };
     const note = { ...original, id: ids(1)[0]!, kind: 'credit_note' as const, displayNumber: 'AV-2026-0009',
@@ -679,7 +684,7 @@ describe('V5 screens', () => {
     const places = within(dlg).getAllByRole('combobox', { name: /Retour en stock/ });
     expect(places.map((x) => x.getAttribute('aria-label'))).toEqual([expect.stringContaining(goods!.description)]);
     await user.selectOptions(places[0]!, 'stock');
-    await user.click(within(dlg).getByRole('button', { name: 'Extourner' }));
+    await user.click(within(dlg).getByRole('button', { name: "Créer l'avoir" }));
     await waitFor(() => expect(calls('credit_notes.create')).toHaveLength(1));
     const sent = calls('credit_notes.create')[0]!.input as { lines: { invoiceLineId: string; returnTo?: string }[] };
     expect(sent.lines.map((l) => [l.invoiceLineId, l.returnTo])).toEqual([[goods!.lineId, 'stock'], [service!.lineId, undefined]]);
@@ -692,13 +697,13 @@ describe('V5 screens', () => {
     const first = within(dlg).getByRole('textbox', { name: /Quantité à créditer : Table en noyer/ });
     await user.clear(first);
     await user.type(first, '5');
-    await user.click(within(dlg).getByRole('button', { name: 'Extourner' }));
+    await user.click(within(dlg).getByRole('button', { name: "Créer l'avoir" }));
     await within(dlg).findByText('Une quantité dépasse celle de la facture.');
     expect(calls('credit_notes.create')).toHaveLength(0);
     await user.clear(first);
     await user.type(first, '1');
     await user.selectOptions(within(dlg).getByRole('combobox', { name: /Retour en stock : Table en noyer/ }), 'stock');
-    await user.click(within(dlg).getByRole('button', { name: 'Extourner' }));
+    await user.click(within(dlg).getByRole('button', { name: "Créer l'avoir" }));
     await waitFor(() => expect(calls('credit_notes.create')).toHaveLength(1));
     const sent = calls('credit_notes.create')[0]!.input as { lines: { qty: number; returnTo?: string }[] };
     expect(sent.lines[0]).toMatchObject({ qty: 1, returnTo: 'stock' });
@@ -727,7 +732,7 @@ describe('V5 screens', () => {
     const lot = await within(dlg).findByRole('combobox', { name: new RegExp(`Lot : ${line.description}`) });
     expect(lot).toHaveValue(LOT_A);
     expect(within(lot).getAllByRole('option').map((o) => o.textContent)).toEqual(['Les lots livrés', 'LOT-HUILE-A · livré 1 · exp. 30/06/2027', 'LOT-HUILE-B']);
-    await user.click(within(dlg).getByRole('button', { name: 'Extourner' }));
+    await user.click(within(dlg).getByRole('button', { name: "Créer l'avoir" }));
     await waitFor(() => expect(calls('credit_notes.create')).toHaveLength(1));
     const sent = calls('credit_notes.create')[0]!.input as { lines: { qty: number; returnTo?: string; batchId?: string }[] };
     expect(sent.lines[0]).toEqual({ invoiceLineId: line.lineId, qty: 1, returnTo: 'stock', batchId: LOT_A });
@@ -748,10 +753,10 @@ describe('V5 screens', () => {
     const { user } = renderAt(`/a/ventes/factures/${FORM_INVOICES.posted}`, { first: [over] });
     await user.click(await screen.findByRole('button', { name: 'Avoir' }));
     const dlg = screen.getByRole('dialog', { name: 'Avoir' });
-    await user.click(within(dlg).getByRole('button', { name: 'Extourner' }));
+    await user.click(within(dlg).getByRole('button', { name: "Créer l'avoir" }));
     expect(await within(dlg).findByRole('alert')).toHaveTextContent('Cette facture est déjà couverte par des avoirs');
     // nothing was written: the quantities may be lowered and sent again with a new event id
-    expect(within(dlg).getByRole('button', { name: 'Extourner' })).toBeInTheDocument();
+    expect(within(dlg).getByRole('button', { name: "Créer l'avoir" })).toBeInTheDocument();
     document.body.innerHTML = '';
     renderAt(`/a/ventes/factures/${FORM_INVOICES.posted}`, { permissions: ['sales.view', 'sales.post'] });
     expect(await screen.findByRole('heading', { level: 1, name: 'FA-2026-0012' })).toBeInTheDocument();
@@ -847,7 +852,7 @@ describe('V5 screens', () => {
     const ask = screen.getByRole('dialog');
     expect(ask).toHaveTextContent('Annuler la facture en brouillon de Atelier Atlas ?');
     await user.click(within(ask).getByRole('button', { name: 'Annuler le brouillon' }));
-    expect(await screen.findByText('Annulé', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
+    expect(await screen.findByText('Annulée', { selector: '.o-statusbar__step' })).toHaveAttribute('aria-current', 'step');
     expect(calls('invoices.cancel_draft')).toHaveLength(1);
   });
 

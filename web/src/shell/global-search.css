@@ -123,8 +123,7 @@ html[data-customer] .o-dialog:has(.o-gsearch) {
   background: var(--mo-surface);
 }
 html[data-customer] .o-dialog:has(.o-gsearch) .o-dialog__header {
-  background: var(--mo-ink);
-  color: var(--design-on-ink);
+  color: var(--mo-text);
   padding-inline: var(--mo-s-5) var(--mo-s-3);
 }
 html[data-customer] .o-dialog:has(.o-gsearch) .o-dialog__title {
@@ -132,7 +131,7 @@ html[data-customer] .o-dialog:has(.o-gsearch) .o-dialog__title {
   color: inherit;
 }
 html[data-customer] .o-dialog:has(.o-gsearch) .o-dialog__close { color: inherit; border-radius: var(--mo-r-md); }
-html[data-customer] .o-dialog:has(.o-gsearch) .o-dialog__close:is(:hover,:focus-visible) { background: var(--mo-indigo); }
+html[data-customer] .o-dialog:has(.o-gsearch) .o-dialog__close:is(:hover,:focus-visible) { background: var(--design-selected); color: var(--design-selected-ink); }
 .o-gsearch__field { position: relative; display: flex; align-items: center; }
 .o-gsearch__field > svg { position: absolute; inset-inline-start: var(--mo-s-4); color: var(--design-selected-ink); inline-size: var(--mo-s-6); block-size: var(--mo-s-6); pointer-events: none; }
 .o-gsearch__field .o-gsearch__input { padding-inline-start: var(--mo-s-10); font-size: var(--mo-text-lg); }

@@ -11,13 +11,13 @@ import { TaxSocial } from './TaxSocial';
 import { Receivables } from './Receivables';
 
 export const SCREENS: AppScreens = {
-  resume: { page: financePage(FinanceHome) },
-  fiscalite: { page: financePage(TaxSocial) },
-  creances: { page: financePage(Receivables) },
-  instruments: { page: financePage(InstrumentExposure) },
-  rapprochement: { page: financePage(BankGaps) },
-  tresorerie: { page: financePage(CashThirteenWeeks) },
-  marges: { page: financePage(Margins) },
+  resume: { page: financePage(FinanceHome, 'weekly.title') },
+  fiscalite: { page: financePage(TaxSocial, 'taxSocial.title') },
+  creances: { page: financePage(Receivables, 'moneyReceivables.title') },
+  instruments: { page: financePage(InstrumentExposure, 'exposure.title') },
+  rapprochement: { page: financePage(BankGaps, 'bankGaps.title') },
+  tresorerie: { page: financePage(CashThirteenWeeks, 'cashWeeks.title') },
+  marges: { page: financePage(Margins, 'margins.title') },
 };
 
 export async function financeScreens(): Promise<AppScreens> {

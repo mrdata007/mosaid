@@ -1,0 +1,62 @@
+// What only an Arabic screen needs, out of the first load (bundle budget): the loader of each Arabic catalogue, and
+// the catalogues each app's screens add ("app", or "app/action" for a screen with a chunk of its own), so that they
+// are asked for beside the chunk and not after it (index.ts preloadArabic). lazy-ns.test.ts keeps that list equal to
+// what the chunks import.
+import type { LazyNamespace } from './index';
+
+export const AR_LOADERS: Record<LazyNamespace, () => Promise<{ default: Record<string, unknown> }>> = {
+  views: () => import('./ar/views.json'),
+  ventes: () => import('./ar/ventes.json'),
+  compta: () => import('./ar/compta.json'),
+  achats: () => import('./ar/achats.json'),
+  inventaire: () => import('./ar/inventaire.json'),
+  fabrication: () => import('./ar/fabrication.json'),
+  documents: () => import('./ar/documents.json'),
+  projet: () => import('./ar/projet.json'),
+  marches: () => import('./ar/marches.json'),
+  verification: () => import('./ar/verification.json'),
+  chantiers: () => import('./ar/chantiers.json'),
+  contacts: () => import('./ar/contacts.json'),
+  employes: () => import('./ar/employes.json'),
+  parametres: () => import('./ar/parametres.json'),
+  accueil: () => import('./ar/accueil.json'),
+  pointage: () => import('./ar/pointage.json'),
+  crm: () => import('./ar/crm.json'),
+  inbox: () => import('./ar/inbox.json'),
+  poste: () => import('./ar/poste.json'),
+  onboarding: () => import('./ar/onboarding.json'),
+  assistant: () => import('./ar/assistant.json'),
+  paie: () => import('./ar/paie.json'),
+  calc: () => import('./ar/calc.json'),
+  capture: () => import('./ar/capture.json'),
+  offline: () => import('./ar/offline.json'),
+};
+
+export const SCREEN_NAMESPACES: Record<string, LazyNamespace[]> = {
+  accueil: ['accueil', 'onboarding', 'views'],
+  finance: ['accueil', 'views'],
+  'finance/depenses': ['accueil', 'compta', 'views'],
+  ventes: ['achats', 'compta', 'contacts', 'crm', 'inventaire', 'parametres', 'ventes', 'views'],
+  crm: ['crm', 'views'],
+  comptabilite: ['achats', 'compta', 'contacts', 'crm', 'inventaire', 'ventes', 'views'],
+  'comptabilite/tableau-de-bord': ['compta', 'ventes', 'views'],
+  achats: ['achats', 'compta', 'contacts', 'crm', 'inventaire', 'ventes', 'views'],
+  inventaire: ['compta', 'inventaire', 'ventes', 'views'],
+  fabrication: ['compta', 'fabrication', 'inventaire', 'ventes', 'views'],
+  documents: ['compta', 'documents', 'parametres', 'ventes', 'views'],
+  projet: ['projet', 'views'],
+  marches: ['compta', 'documents', 'marches', 'views'],
+  'verification/attente': ['compta', 'marches', 'verification', 'views'],
+  'verification/historique': ['compta', 'marches', 'verification', 'views'],
+  chantiers: ['chantiers', 'inventaire', 'projet', 'views'],
+  contacts: ['achats', 'compta', 'contacts', 'crm', 'ventes', 'views'],
+  employes: ['employes', 'views'],
+  parametres: ['accueil', 'capture', 'onboarding', 'parametres', 'views'],
+  'parametres/general': ['accueil', 'capture', 'onboarding', 'parametres', 'views'],
+  pointage: ['pointage', 'views'],
+  inbox: ['inbox', 'views'],
+  capture: ['capture', 'views'],
+  poste: ['poste', 'views'],
+  paie: ['paie', 'views'],
+  calculateur: ['calc', 'views'],
+};

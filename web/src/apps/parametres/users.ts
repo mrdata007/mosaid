@@ -6,6 +6,7 @@
 // one of the person's phones), corrects the name and changes the face (0106 people.rename / people.set_face, gear),
 // 0193: generates an access sheet (identifier + one-time password, AccessSheetDialog) and shows its badge.
 // Every change asks the PIN again. No e-mail invitation (P-01 "Inviter": not built).
+import { showStubs } from '../../views/replica';
 import { peopleList, peopleSetActive, peopleSetRole, peopleUnlockNow, peopleUnlockPassword, rolesAssignable } from '@erp/contract';
 import { useOp } from '../../api/query';
 import { i18n } from '../../i18n';
@@ -49,12 +50,14 @@ export const USERS_LIST = defineLocalList({
   rowId: (p: Person) => p.userId,
   // P-11: Nom · Se connecter · Langue · Dernière authentification · Statut -> Mosaid: name, role, kind, phone, state
   columns: [
-    { id: 'name', labelKey: k('columns.name'), widget: 'text', value: (p: Person) => p.displayName, sort: 'name', width: 260 },
-    { id: 'role', labelKey: k('columns.role'), widget: 'text', value: (p: Person) => roleLabel(p.roleName), sort: 'role', grow: true },
-    { id: 'kind', labelKey: k('columns.kind'), widget: 'text', value: kindText, optional: 'show', width: 180 },
+    // the role has a width of its own: the one column left to share what the others did not take was 67 px, its words cut
+    // (the replica keeps the reference's widths)
+    { id: 'name', labelKey: k('columns.name'), widget: 'text', value: (p: Person) => p.displayName, sort: 'name', ...(showStubs() ? { width: 260 } : { grow: true }) },
+    { id: 'role', labelKey: k('columns.role'), widget: 'text', value: (p: Person) => roleLabel(p.roleName), sort: 'role', ...(showStubs() ? { grow: true } : { width: 180 }) },
+    { id: 'kind', labelKey: k('columns.kind'), widget: 'text', value: kindText, optional: 'show', width: showStubs() ? 180 : 130 },
     { id: 'phone', labelKey: k('columns.phone'), widget: 'text', value: (p: Person) => maskedPhone(p.phoneTail), optional: 'show', width: 150 },
     { id: 'state', labelKey: k('columns.state'), widget: 'badge', value: (p: Person) => personState(p), badge: (p: Person) => PERSON_STATE[personState(p)], width: 130 },
-    { id: 'access', labelKey: k('columns.access'), widget: 'badge', value: (p: Person) => accessState(p), badge: accessBadge, optional: 'show', width: 230 },
+    { id: 'access', labelKey: k('columns.access'), widget: 'badge', value: (p: Person) => accessState(p), badge: accessBadge, optional: 'show', width: showStubs() ? 230 : 200 },
   ],
   page: (all, query) => peoplePage(all, query),
   search: {

@@ -28,7 +28,7 @@ test('Préparer un chèque saves; Chèques et effets émis shows it', async () =
   console.log('ISSUED', JSON.stringify(issued));
   await o.goto('/a/comptabilite/cheques-emis');
   await o.waitForTimeout(1000);
-  const txt = (await o.locator('main').innerText()).replace(/[  ]/g, ' ').replace(/\s+/g, ' ');
+  const txt = (await o.locator('main').innerText()).replace(/[ ]/g, ' ').replace(/\s+/g, ' ');
   console.log('CHEQUES EMIS', txt.slice(0, 600));
   const shown = txt.includes('1 500,00');
   rec('comptabilite', 'Nouveau', shown ? '✅' : '❌', shown ? 'issued cheque 1 500,00 saved (Préparer un chèque) and listed in Chèques et effets émis' : 'issued cheque not listed');
@@ -61,7 +61,7 @@ test('Remises en banque: Nouveau, add cheques, Valider -> REM-, PDF; Annuler', a
   await o.getByRole('option').first().dispatchEvent('mousedown');
   await o.getByRole('button', { name: 'Enregistrer', exact: true }).click();
   await expect(o).toHaveURL(/remises\/[0-9a-f-]{36}$/, { timeout: 20_000 });
-  const total = (await o.locator('.o-sheet').innerText()).replace(/[  ]/g, ' ');
+  const total = (await o.locator('.o-sheet').innerText()).replace(/[ ]/g, ' ');
   console.log('REMISE SHEET', total.replace(/\s+/g, ' ').slice(0, 400));
   rec('comptabilite', 'Enregistrer', '✅', 'remise draft saved, no money moves');
   await o.getByRole('button', { name: 'Valider', exact: true }).click();
@@ -90,7 +90,7 @@ test('Avoir from a posted invoice: draft credit note, Confirmer, invoice credite
   await o.getByRole('button', { name: 'Avoir', exact: true }).click();
   const d = o.getByRole('dialog');
   console.log('AVOIR DLG', await dialogText(o));
-  await d.getByRole('button', { name: 'Extourner', exact: true }).click();
+  await d.getByRole('button', { name: "Créer l'avoir", exact: true }).click();
   await pinIfAsked(o, 1500);
   await expect(o).toHaveURL(/avoirs?\/[0-9a-f-]{36}|factures\/[0-9a-f-]{36}/, { timeout: 20_000 });
   await o.waitForTimeout(800);

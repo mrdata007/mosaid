@@ -10,7 +10,9 @@ import { useLocation, useNavigate, useSearchParams } from 'react-router';
 import { useApiClient, useOp } from '../../api/query';
 import { Breadcrumbs, useAction } from '../../shell/ActionPage';
 import { useLabel } from '../../shell/context';
-import { ControlPanel } from '../../views/ControlPanel';
+import { useMediaQuery } from '../../styles/useMediaQuery';
+import { ControlPanel, NewLabel } from '../../views/ControlPanel';
+import { showStubs } from '../../views/replica';
 import { Empty, ErrorState, Loading } from '../../views/states/states';
 import { CalcAiHelp } from './ai-help';
 import { CalcEditor } from './editor';
@@ -33,8 +35,9 @@ export const calcPath = (id: string) => `${CALC_PATH}?id=${id}`;
 const PICTURES = new Set(['libre', 'btp', 'negoce', 'atelier', 'services', 'charpente', 'second_oeuvre', 'peinture', 'menuiserie', 'transport']);
 export const picKey = (k: string | null | undefined): string | undefined => (k && PICTURES.has(k) ? k : undefined);
 
-export function Home({ openSignal = 0 }: { openSignal?: number }) {
-  const { t, i18n } = useTranslation('calc');
+/** `openSignal`: given when the page header has its « Nouveau » (a computer): the home then has no wide button of its own. */
+export function Home({ openSignal }: { openSignal?: number }) {
+  const { t, i18n } = useTranslation(['calc', 'views']);
   const client = useApiClient();
   const navigate = useNavigate();
   const location = useLocation();
@@ -50,7 +53,7 @@ export function Home({ openSignal = 0 }: { openSignal?: number }) {
   const [lastSignal, setLastSignal] = useState(openSignal);
   if (openSignal !== lastSignal) {
     setLastSignal(openSignal);
-    setPicking(true);
+    if (openSignal) setPicking(true);
   }
   const lang = i18n.language === 'ar' ? 'ar' : 'fr';
 
@@ -87,7 +90,7 @@ export function Home({ openSignal = 0 }: { openSignal?: number }) {
           {from.origin === 'crm' ? t('home.fromCrm', { name: from.title ?? from.customerName ?? '' }) : t('home.fromVentes', { customer: from.customerName ?? '' })}
         </p>
       )}
-      <CalcAiHelp manual={{ open: picking, onToggle: () => setPicking((p) => !p) }}>
+      <CalcAiHelp manual={{ open: picking, onToggle: () => setPicking((p) => !p), inHeader: openSignal !== undefined }}>
         {picking && (
           <section aria-labelledby="calc-models" className="o-calc-models">
             <h2 id="calc-models" className="o-calc-h2">
@@ -133,7 +136,14 @@ export function Home({ openSignal = 0 }: { openSignal?: number }) {
           {t('home.recent')}
         </h2>
         {home.data.recent.length === 0 ? (
-          <Empty title={t('home.emptyTitle')} help={t(aiBox ? 'home.emptyHelp' : 'home.emptyHelpManual')} />
+          openSignal === undefined || aiBox || picking ? (
+            <Empty title={t('home.emptyTitle')} help={t(aiBox ? 'home.emptyHelp' : openSignal === undefined ? 'home.emptyHelpManual' : 'home.emptyHelpNew')} />
+          ) : (
+            // one empty state on every screen: the same « Nouveau », solid here and outlined in the header
+            <div className="o-list-empty">
+              <Empty title={t('home.emptyTitle')} help={t('home.emptyHelpList')} action={{ label: t('views:new'), onClick: () => setPicking(true) }} />
+            </div>
+          )
         ) : (
           <ul className="o-calc-cards">
             {home.data.recent.map((r) => (
@@ -167,12 +177,22 @@ export function CalcPage() {
   const label = useLabel();
   const [params] = useSearchParams();
   const id = params.get('id');
-  const { t } = useTranslation('calc');
+  const { t } = useTranslation(['calc', 'views']);
+  const phone = useMediaQuery('(width < 48em)');
+  // the header's « Nouveau », as on every list; it stays quiet where Mosaid IA's box is the page's main action
+  const ai = useOp(calcAiState, {});
+  const [signal, setSignal] = useState(0);
+  const inHeader = !id && !phone && !showStubs();
+  const create = inHeader && (
+    <button type="button" className={`o-btn o-btn--${ai.data?.suggest === true && !ai.isError ? 'secondary' : 'primary'}`} onClick={() => setSignal((n) => n + 1)}>
+      <NewLabel>{t('views:new')}</NewLabel>
+    </button>
+  );
   const crumbs = <Breadcrumbs crumbs={id ? [{ label: label(a.action.titleKey), to: CALC_PATH }, { label: t('editor.crumb') }] : [{ label: label(a.action.titleKey) }]} />;
   return (
     <div className="o-list-view o-calc">
-      <ControlPanel start={crumbs} />
-      <div className="o-content">{id ? <CalcEditor id={id} /> : <Home />}</div>
+      <ControlPanel start={crumbs} create={create} />
+      <div className="o-content">{id ? <CalcEditor id={id} /> : <Home {...(inHeader ? { openSignal: signal } : {})} />}</div>
     </div>
   );
 }

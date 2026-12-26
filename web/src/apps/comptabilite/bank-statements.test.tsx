@@ -37,7 +37,7 @@ it('opens a bank line and shows two proposals without submitting a confirmation'
 
 it.each([
   ['fr', /remet le chèque ou l’effet à son statut d’avant/, 'La TVA de ce mois est déjà déclarée. Rien n’a été modifié.', 'document_linked'],
-  ['ar', /يعيد الشيك أو الكمبيالة إلى حالته السابقة/, 'تم التصريح بالضريبة على القيمة المضافة لهذا الشهر. لم يتغير أي شيء.', 'document_linked'],
+  ['ar', /يعيد الشيك أو الكمبيالة إلى حالته السابقة/, 'تم التصريح بـ TVA لهذا الشهر. لم يتغير أي شيء.', 'document_linked'],
   ['fr', /remet le chèque ou l’effet à son statut d’avant/, 'L’argent de ce chèque a été rendu au client : annulez d’abord le remboursement. Rien n’a été modifié.', 'refund_linked'],
   ['ar', /يعيد الشيك أو الكمبيالة إلى حالته السابقة/, 'رُدّ مال هذا الشيك للزبون: ألغِ ردّ المال أولاً. لم يتغير أي شيء.', 'refund_linked'],
 ] as const)('a cleared cheque can be undone from its bank line, its effect said before, a refusal in words (%s)', async (lang, effect, refused, code) => {
@@ -196,7 +196,7 @@ describe('a statement file the server refuses, or reads without some of its line
   it('a server that fails keeps the usual words, and says nothing of the file', async () => {
     const { choose } = await open({ status: 500, body: { code: 'internal', requestId: 'abc' } });
     await choose();
-    expect(await screen.findByRole('alert')).toHaveTextContent('Une erreur est survenue');
+    expect(await screen.findByRole('alert')).toHaveTextContent('Le serveur a rencontré un problème');
     expect(screen.queryByText(/coller\) les lignes/)).toBeNull();
   });
 
@@ -446,7 +446,7 @@ it('W4-7a: links a handed-over issued cheque to a debit statement line via Rappr
   const sel = await screen.findByLabelText('Chèque ou effet remis');
   await user.selectOptions(sel, paperId);
   expect(within(sel).queryByRole('option', { name: /0900001|Paiement seul/ })).toBeNull();
-  await user.click(screen.getByRole('button', { name: /^Lier et débiter · 1\u202f200,00\u00a0DH$/ }));
+  await user.click(screen.getByRole('button', { name: /^Lier et débiter · 1\u00a0200,00\u00a0DH$/ }));
   expect(transport.calls.find((c) => c.name === 'issued.link_bank_line')?.input).toMatchObject({
     paperId, lineId,
   });

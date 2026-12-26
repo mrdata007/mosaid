@@ -338,9 +338,9 @@ export function InboxPage() {
           onBin={binAllowed(granted) ? () => set({ f: 'bin', p: null }, true) : undefined}
           onLinks={linksAllowed(granted) ? () => set({ f: 'links', p: null }, true) : undefined}
         />
-        <main className="o-inbox__main" aria-label={title}>
+        <section className="o-inbox__main" aria-label={title}>
           {body}
-        </main>
+        </section>
       </div>
       {(uploading || billUpload) && granted.has('inbox.submit') && (
         <UploadDialog

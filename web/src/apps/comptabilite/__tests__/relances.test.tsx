@@ -272,7 +272,7 @@ describe('W5-3c Relances screen (Comptabilité & Ventes)', () => {
     expect(calls('collection.log_share')[1]!.input).toMatchObject({ channel: 'copy' });
 
     // Email preview dialog -> confirms -> sends email
-    const emailButtons = screen.getAllByRole('button', { name: 'Email' });
+    const emailButtons = screen.getAllByRole('button', { name: 'E-mail' });
     fireEvent.click(emailButtons[0]!);
     await waitFor(() => expect(screen.getByText(/Aperçu de l’e-mail de relance/i)).toBeTruthy());
     fireEvent.click(screen.getByRole('button', { name: /Envoyer l’e-mail/i }));
@@ -318,6 +318,10 @@ describe('W5-3c Relances screen (Comptabilité & Ventes)', () => {
     fireEvent.click(wa);
     expect(within(card1).getByRole('button', { name: 'Fait — suivant' })).toBeEnabled();
     fireEvent.click(within(card1).getByRole('button', { name: 'Marquer comme relancé' }));
+    // it asks first: nothing is written until the window is confirmed
+    const ask = await screen.findByRole('dialog', { name: /Relance faite/ });
+    expect(calls('collection.log_share')).toHaveLength(0);
+    fireEvent.click(within(ask).getByRole('button', { name: 'Marquer comme relancé' }));
     expect(within(card1).queryByRole('button', { name: 'Fait — suivant' })).toBeNull();
     await waitFor(() => expect(calls('collection.log_share')).toHaveLength(1));
     expect(calls('collection.log_share')[0]!.input).toMatchObject({ customerId: CUST_1, invoiceIds: [INV_1] });
@@ -409,7 +413,7 @@ describe('W5-3c Relances screen (Comptabilité & Ventes)', () => {
     expect(screen.getByTestId(`relance-on-account-${CUST_1}`).textContent).toContain('500,00');
 
     // Email preview also warns before sending
-    fireEvent.click(screen.getByRole('button', { name: 'Email' }));
+    fireEvent.click(screen.getByRole('button', { name: 'E-mail' }));
     await waitFor(() => expect(screen.getByTestId('relance-preview-on-account')).toBeTruthy());
     fireEvent.click(screen.getByRole('button', { name: 'Annuler' }));
 

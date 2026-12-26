@@ -180,7 +180,7 @@ describe('WeeklyMoneyBrief', () => {
     const list = await screen.findByRole('list');
     expect(within(list).getAllByRole('listitem')).toHaveLength(2);
     expect(list).toHaveTextContent('FA-1 Client A');
-    expect(list).toHaveTextContent('29/10/2026 · Validée');
+    expect(list).toHaveTextContent('29/10/2026 · Comptabilisée');
     expect(list).toHaveTextContent('599,96 DH');
     expect(list).toHaveTextContent('49 jours de retard');
     expect(within(list).queryByRole('link')).toBeNull();
@@ -238,7 +238,7 @@ describe('WeeklyMoneyBrief', () => {
     const list = await screen.findByRole('list');
     expect(list).toHaveTextContent('معتمدة');
     expect(card).not.toHaveTextContent(/[٠-٩۰-۹]/);
-    const amounts = within(card).getAllByText('90 071 992 547 409,93 DH');
+    const amounts = within(card).getAllByText('\u206690 071 992 547 409,93 DH\u2069');
     expect(amounts).toHaveLength(2);
     amounts.forEach(el => expect(el).toHaveAttribute('dir', 'ltr'));
   });
