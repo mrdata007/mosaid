@@ -185,6 +185,12 @@ describe('switching the pack', () => {
     expect(await call('notice_ai.report', owner, { noticeId: randomUUID(), itemKey: 'trade:voirie:-', reason: 'autre' })).toEqual(PACK_OFF);
     // Marchés > Analyse, the full picture (1626)
     for (const op of ['marches_reco.overview', 'marches_reco.market', 'marches_reco.contracts']) expect(await call(op, owner, {})).toEqual(PACK_OFF);
+    // Marchés > Dossiers (1627)
+    const folderId = randomUUID();
+    expect(await call('marche_folders.list', owner, {})).toEqual(PACK_OFF);
+    expect(await call('marche_folders.get', owner, { folderId })).toEqual(PACK_OFF);
+    expect(await call('marche_folders.save', owner, { clientEventId: randomUUID(), fields: { code: 'D-1', title: 'Refusé', customerId: randomUUID() } })).toEqual(PACK_OFF);
+    expect(await call('marche_folders.archive', owner, { folderId, archived: true })).toEqual(PACK_OFF);
     // the Checker: a tender check leaves the waiting list and is refused by id; a customer check is untouched
     const check = async (subjectType: string) =>
       (

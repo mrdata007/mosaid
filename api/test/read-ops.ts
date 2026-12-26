@@ -353,6 +353,14 @@ export const READ_OPS = new Set([
   'marches_reco.history_list',
   'marches_reco.patterns',
   'marches_reco.price_position',
+  // 1627
+  'marche_folders.candidates',
+  'marche_folders.clients',
+  'marche_folders.expenses',
+  'marche_folders.get',
+  'marche_folders.invoices',
+  'marche_folders.list',
+  'marche_folders.products',
   // 1626
   'marches_reco.overview',
   'marches_reco.market',

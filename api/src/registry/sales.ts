@@ -505,8 +505,9 @@ export const SALES_ENTRIES = [
 
   registerOp(invoicesCreate, {
     // 0074: replay-safe (same event + same content -> the same draft).
-    sql: `SELECT app.create_invoice_checked_once($1, $2, $3::jsonb, $4::date, $5::date, $6, $7::boolean)::text AS id`,
-    params: (i) => [i.clientEventId, i.customerId, linesJson(i.lines), i.invoiceDate, i.dueDate, i.salesOrderId, i.expectedPricesIncludeVat ?? null],
+    // 1627: with a project, filed in it from the start.
+    sql: `SELECT app.create_project_invoice_once($1, $2, $3::jsonb, $4::date, $5::date, $6, $7::boolean, $8)::text AS id`,
+    params: (i) => [i.clientEventId, i.customerId, linesJson(i.lines), i.invoiceDate, i.dueDate, i.salesOrderId, i.expectedPricesIncludeVat ?? null, i.projectId ?? null],
     guard: { permission: 'sales.manage' },
     map: idOf,
   }),
