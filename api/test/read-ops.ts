@@ -340,6 +340,13 @@ export const READ_OPS = new Set([
   'tender_notices.match_link',
   'tender_notices.status',
   // 0180 (Marchés recommendations R1)
+  'marche_folders.candidates',
+  'marche_folders.clients',
+  'marche_folders.expenses',
+  'marche_folders.get',
+  'marche_folders.invoices',
+  'marche_folders.list',
+  'marche_folders.products',
   'marches_reco.profile_get',
   'marches_reco.list',
   'marches_reco.get',
