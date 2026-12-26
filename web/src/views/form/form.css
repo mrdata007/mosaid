@@ -924,6 +924,9 @@
   outline: none;
 }
 
+/* the text stands as far from the edge as in every other field */
+@media (width >= 48em) { html[data-customer] .o-sheet__title-input { padding-inline: var(--mo-s-4); } }
+
 /* the box is as wide as the name, so on an Arabic screen a Latin name still starts under its label, on the right
    (without field-sizing it keeps the fixed width) */
 @supports (field-sizing: content) {
@@ -1004,6 +1007,12 @@
    below the photo, about 80 px under its label) */
 .o-sheet__title-label ~ .o-sheet__title {
   display: flow-root;
+}
+
+/* ...and the same for every name box with a photo (a user's name fell under it at 1280), a gap between the two */
+@media (width >= 48em) {
+  html[data-customer] :is(.o-sheet__picture, .o-sheet__photo) { margin-inline-start: var(--mo-s-5); }
+  html[data-customer] .o-sheet > .o-sheet__title:has(.o-sheet__title-input) { display: flow-root; }
 }
 
 .o-sheet__title-row {
@@ -1212,6 +1221,9 @@ div.o-ribbon .mo-shape {
   margin: 0;
 }
 
+/* a read record: its amounts weigh what its other values do */
+html[data-customer] .o-form-view .o-field__value > .mo-money { font-weight: 550; }
+
 /* a smart button that opens a record (V5 "Factures 1", "Bons de commande 1") looks like the others */
 a.o-smart {
   text-decoration: none;
@@ -1237,7 +1249,7 @@ a.o-smart {
   white-space: normal;
   color: var(--o-color-text);
 }
-.o-form-view[data-task-menu] .o-form-crumbs__row .o-btn svg { inline-size: var(--o-icon); }
+html[data-customer] .o-form-view .o-form-crumbs__row .o-btn svg { flex: none; inline-size: var(--o-icon); }
 .o-form-view[data-task-menu] [data-destructive] { color: var(--o-color-danger); }
 .o-form-view[data-action-labels] .o-form-crumbs__row {
   block-size: auto;

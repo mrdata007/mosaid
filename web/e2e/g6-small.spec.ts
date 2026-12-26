@@ -119,7 +119,7 @@ test.describe('G6 Comptabilité', () => {
 });
 
 test.describe('G6 Achats Analyse', () => {
-  test('both filter chips are fully visible (they wrap in the box, they do not scroll inside it)', async ({ page }) => {
+  test('both filter chips are fully visible (they wrap in the box, they do not scroll inside it)', async ({ page }, testInfo) => {
     await mockApi(page, { permissions: ALL });
     await page.goto('/a/achats/analyse');
     const chips = page.locator('.o-searchview .o-facet');
@@ -135,7 +135,7 @@ test.describe('G6 Achats Analyse', () => {
     }
     // never on top of each other: side by side or one under the other
     expect(a.x + a.width <= b.x + 1 || a.y + a.height <= b.y + 1).toBe(true);
-    await page.screenshot({ path: `C:/dev/moussaid-wt/g6-small-scratch/shots/analyse-after-${test.info().project.name}.png` });
+    await page.screenshot({ path: testInfo.outputPath('analyse-after.png') });
     await noSideScroll(page);
   });
 });

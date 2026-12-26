@@ -80,7 +80,7 @@
         grid-template-columns: minmax(12rem, 1fr);
         grid-auto-columns: auto;
         grid-auto-flow: column;
-        column-gap: var(--mo-s-3);
+        column-gap: var(--mo-s-4);
         row-gap: var(--mo-s-2);
         align-items: center;
         padding: var(--mo-s-3) var(--mo-s-2);
@@ -106,11 +106,19 @@
       tr > th { white-space: normal; }
       tr > :first-child { display: none; }
       tr > :last-child { inline-size: var(--o-lines-trash-w); }
+      /* from 840 to 900 px the sales documents' cards (sales-documents.css) apply too, to what can be edited: none
+         of their frame, floating column menu or repeated labels on a document that is only read */
+      > thead { position: static; }
+      thead tr > * { position: static; clip-path: none; }
+      thead tr > :is([data-col="product"], [data-col="description"]) { inline-size: auto; }
+      tbody tr { margin: 0; border-width: 0 0 var(--o-hairline); border-radius: 0; }
+      tbody tr > [data-field-label]::before { content: none; }
+      tr > [data-num] { text-align: end; }
       tr > :is([data-col="qty"], [data-col="discount"]) { inline-size: 4.5rem; min-inline-size: 0; }
       tr > :is([data-col="delivered"], [data-col="invoiced"], [data-col="billed"], [data-col="received"]) { inline-size: 4.25rem; min-inline-size: 0; }
       tr > [data-col="unit"] { inline-size: 4.75rem; min-inline-size: 0; }
       tr > :is([data-col="price"], [data-col="listPrice"]) { inline-size: 6.5rem; min-inline-size: 0; }
-      tr > [data-col="vat"] { inline-size: 5.5rem; min-inline-size: 0; }
+      tr > [data-col="vat"] { inline-size: 6rem; min-inline-size: 0; }
       tr > :is([data-col="ht"], [data-col="packagingQty"]) { inline-size: 7rem; min-inline-size: 0; }
       tr > [data-col="packaging"] { inline-size: 9rem; min-inline-size: 0; }
     }

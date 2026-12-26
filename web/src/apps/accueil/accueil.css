@@ -340,14 +340,11 @@ html[data-customer] .o-accueil:has(.o-homepage) {
   --home-shadow: 0 var(--mo-s-1) var(--mo-s-3) color-mix(in srgb, var(--mo-ink) 5%, transparent), 0 0 0 var(--o-hairline) var(--home-rule);
   --home-danger-wash: color-mix(in srgb, var(--design-danger) 9%, var(--mo-surface));
   --home-radius: var(--mo-s-5);
-  background: var(--mo-surface-2);
+  background: var(--design-page); /* the page colour of every other app */
   padding: var(--mo-s-7);
   color: var(--mo-text);
   @media (width >= 48em) { --home-shadow: 0 0 0 var(--o-hairline) var(--home-rule); }
 }
-
-/* dark: the page colour of every other app, not the light inset (which reads as a raised panel there) */
-html[data-customer][data-theme='dark'] .o-accueil:has(.o-homepage) { background: var(--design-page); }
 
 .o-homepage {
   display: flex;

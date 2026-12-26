@@ -2,7 +2,7 @@
   display: flex;
   flex-wrap: wrap;
   gap: var(--mo-s-2);
-  margin-block: var(--mo-s-2);
+  margin-block: var(--mo-s-3) var(--mo-s-5);
 }
 
 html[data-customer] .o-form-view .bill-sources .o-btn {

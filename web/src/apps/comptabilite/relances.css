@@ -144,7 +144,7 @@
   overflow-wrap: anywhere;
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
+  align-items: baseline;
   gap: 8px;
 }
 

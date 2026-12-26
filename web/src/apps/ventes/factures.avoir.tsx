@@ -1,5 +1,5 @@
 // C-11 "Avoir" on a posted customer invoice (catalogue comptabilite.md C-11-dialog-avoir.jpg): the dialog
-// titled "Avoir", then "Extourner" makes ONE draft credit note (credit_notes.create, sales.manage, PIN asked by
+// titled "Avoir", then "Créer l'avoir" makes ONE draft credit note (credit_notes.create, sales.manage, PIN asked by
 // the API client), dated by the server (date null = its today). It starts as the whole-invoice reversal it always
 // was: every invoice line (invoices.get lineId) for its own quantity, no stock return (as Odoo: goods come back by a
 // return, not by the credit note). N3 (REVIEW STOP: money + stock): the person may lower a quantity, skip a line and,
@@ -28,6 +28,7 @@ import { useLabel } from '../../shell/context';
 import { Dialog } from '../../views/dialog/Dialog';
 import { parseQty, qtyInput } from '../../views/form/parse';
 import { i18n } from '../../i18n';
+import { showStubs } from '../../views/replica';
 import { formatMoney } from '../../i18n/format';
 import type { LabelKey } from '../registry';
 import { useUnitOptions } from './devis.form';
@@ -193,7 +194,7 @@ export function CreditNoteDialog({ rec, onClose }: { rec: Invoice; onClose: () =
     nothingLeft || (refusal && refusal !== 'network' && !editable)
       ? [{ label: label(k('close')), primary: true, onClick: onClose }]
       : [
-          { label: label(refusal === 'network' ? k('retry') : k('reverse')), destructive: true, disabled: busy, onClick: () => void reverse() },
+          { label: label(refusal === 'network' ? k('retry') : k(showStubs() ? 'reverse' : 'create')), destructive: true, disabled: busy, onClick: () => void reverse() },
           { label: label(k('reverseAndInvoice')), stub: true, onClick: () => undefined },
           { label: label(k('ignore')), onClick: onClose },
         ];

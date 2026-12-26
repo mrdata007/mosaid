@@ -432,7 +432,7 @@ export interface FormDef<R, D, L = unknown> {
   /** Optional help above a new form, based on what the previous screen passed in. */
   newIntro?: ComponentType<{ state: unknown }>;
   /** Field errors before saving: field id -> message key (views:form.*). */
-  validate: (draft: D, rec: R | null) => Record<string, 'required' | 'invalidNumber' | 'positiveQuantity' | 'defaultWarehouse' | 'invalidAmount' | 'invalidDate' | 'noLines'>;
+  validate: (draft: D, rec: R | null) => Record<string, 'required' | 'invalidNumber' | 'positiveQuantity' | 'defaultWarehouse' | 'invalidAmount' | 'invalidDate' | 'noLines' | 'chooseProduct'>;
   /** The record's id, or { kept: true }: no answer, kept on the phone and sent later (offline/slot.ts). */
   save: (client: ApiClient, draft: D, rec: R | null, transport?: Transport) => Promise<string | { kept: true }>;
   /** A plain sentence for a known refusal of save (e.g. invalid_event: it may already be saved). */

@@ -22,9 +22,8 @@ html[data-customer] .o-crm-page[data-bureau="crm-settings"] {
     min-inline-size: 0;
     inline-size: auto;
   }
-  /* narrow, from the title's line: the title row ends where the cards end */
-  > .o-cp { max-inline-size: calc(var(--config-width) + 2 * var(--config-pad)); }
-  > .o-content > * { max-inline-size: var(--config-width); }
+  /* the settings cards stay narrow; the lists take the page's width, with "Nouveau" where every list has it */
+  &[data-config="settings"] > .o-content > * { max-inline-size: var(--config-width); }
   .o-cp__start { min-block-size: var(--crm-hit); }
   .o-cp__middle, .o-cp__end:empty { display: none; }
   .o-cp .o-breadcrumbs { margin: 0; }
@@ -119,7 +118,7 @@ html[data-customer] .o-crm-page[data-bureau="crm-settings"] {
     font-size: var(--bureau-small);
     color: var(--mo-muted);
     font-weight: var(--mo-weight-bold);
-    background: var(--bureau-wash);
+    background: var(--bureau-card);
   }
   .o-crm-table th:first-child { border-start-start-radius: var(--bureau-radius); }
   .o-crm-table th:last-child { border-start-end-radius: var(--bureau-radius); }

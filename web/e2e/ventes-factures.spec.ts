@@ -81,12 +81,12 @@ test('already invoiced or a draft exists (over_invoiced): plain reason and Voir 
   await expect(page.getByRole('dialog')).toHaveCount(0);
 });
 
-test('Avoir on a posted invoice: Extourner makes one draft credit note (Avoir client), Confirmer posts it', async ({ page, isMobile }) => {
+test('Avoir on a posted invoice: the button makes one draft credit note (Avoir client), Confirmer posts it', async ({ page, isMobile }) => {
   const seen = await mockApi(page, { invoicingLive: true, permissions: WITH_PAYMENTS });
   await page.goto(`/a/ventes/factures/${FORM_INVOICES.posted}`);
   await formAction(page, isMobile, 'Avoir');
   const dlg = page.getByRole('dialog', { name: 'Avoir' });
-  await dlg.getByRole('button', { name: 'Extourner', exact: true }).dblclick();
+  await dlg.getByRole('button', { name: "Créer l'avoir", exact: true }).dblclick();
   await expect(page.getByRole('heading', { level: 1, name: 'Brouillon' })).toBeVisible();
   await expect(page.getByText('Avoir client')).toBeVisible();
   const creates = seen.filter((r) => r.path === '/v1/op/credit_notes.create').map((r) => r.body as { clientEventId: string; lines: unknown[] });

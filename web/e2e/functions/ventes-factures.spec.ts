@@ -130,7 +130,7 @@ test('ventes: factures record', async ({ browser }) => {
     const nb = await boxes.count();
     await boxes.first().fill('1');
     for (let i = 1; i < nb; i++) await boxes.nth(i).fill('');
-    await dlg.getByRole('button', { name: /^Extourner$/ }).click();
+    await dlg.getByRole('button', { name: /^Créer l'avoir$/ }).click();
     await ready(page!);
     const i = await inv(c.invoiceIds[0]);
     const cn = (await api.op<any>('orders.get', { orderId: c.orderId })).invoices.find((x: any) => x.kind === 'credit_note');

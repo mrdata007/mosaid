@@ -951,6 +951,7 @@
     "title": "Avoir",
     "body": "Un avoir en brouillon reprend les lignes de la facture {{number}}, daté d'aujourd'hui. Baissez une quantité pour un avoir partiel ; pour un produit, dites s'il revient en stock. Vous le confirmez ensuite.",
     "reverse": "Extourner",
+    "create": "Créer l'avoir",
     "reverseAndInvoice": "Extourner et créer une facture",
     "ignore": "Annuler",
     "retry": "Réessayer",

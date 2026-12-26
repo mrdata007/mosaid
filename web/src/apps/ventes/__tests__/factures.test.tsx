@@ -572,14 +572,14 @@ describe('V5 screens', () => {
     expect(screen.queryByRole('button', { name: 'Confirmer' })).toBeNull();
   });
 
-  it('Avoir on a posted invoice: the dialog, Extourner -> one draft credit note of every line (line ids), Note de crédit client, Confirmer = credit_notes.post', async () => {
+  it('Avoir on a posted invoice: the dialog, the button -> one draft credit note of every line (line ids), Note de crédit client, Confirmer = credit_notes.post', async () => {
     const { user, router, calls } = renderAt(`/a/ventes/factures/${FORM_INVOICES.posted}`, { invoicing: { live: true } });
     await user.click(await screen.findByRole('button', { name: 'Avoir' }));
     const dlg = screen.getByRole('dialog', { name: 'Avoir' });
     expect(dlg).toHaveTextContent('les lignes de la facture FA-2026-0012');
     // no op behind it: not drawn in the pilot build
     expect(within(dlg).queryByRole('button', { name: 'Extourner et créer une facture' })).toBeNull();
-    await user.dblClick(within(dlg).getByRole('button', { name: 'Extourner' }));
+    await user.dblClick(within(dlg).getByRole('button', { name: "Créer l'avoir" }));
     // L14: the credit note opens under Comptabilité › Notes de crédit (not the invoices-only list)
     await waitFor(() => expect(router.state.location.pathname).toMatch(/^\/a\/comptabilite\/avoirs\/0{8}-0000-4000-8002-/));
     const sent = calls('credit_notes.create').map((c) => c.input as { clientEventId: string });
@@ -684,7 +684,7 @@ describe('V5 screens', () => {
     const places = within(dlg).getAllByRole('combobox', { name: /Retour en stock/ });
     expect(places.map((x) => x.getAttribute('aria-label'))).toEqual([expect.stringContaining(goods!.description)]);
     await user.selectOptions(places[0]!, 'stock');
-    await user.click(within(dlg).getByRole('button', { name: 'Extourner' }));
+    await user.click(within(dlg).getByRole('button', { name: "Créer l'avoir" }));
     await waitFor(() => expect(calls('credit_notes.create')).toHaveLength(1));
     const sent = calls('credit_notes.create')[0]!.input as { lines: { invoiceLineId: string; returnTo?: string }[] };
     expect(sent.lines.map((l) => [l.invoiceLineId, l.returnTo])).toEqual([[goods!.lineId, 'stock'], [service!.lineId, undefined]]);
@@ -697,13 +697,13 @@ describe('V5 screens', () => {
     const first = within(dlg).getByRole('textbox', { name: /Quantité à créditer : Table en noyer/ });
     await user.clear(first);
     await user.type(first, '5');
-    await user.click(within(dlg).getByRole('button', { name: 'Extourner' }));
+    await user.click(within(dlg).getByRole('button', { name: "Créer l'avoir" }));
     await within(dlg).findByText('Une quantité dépasse celle de la facture.');
     expect(calls('credit_notes.create')).toHaveLength(0);
     await user.clear(first);
     await user.type(first, '1');
     await user.selectOptions(within(dlg).getByRole('combobox', { name: /Retour en stock : Table en noyer/ }), 'stock');
-    await user.click(within(dlg).getByRole('button', { name: 'Extourner' }));
+    await user.click(within(dlg).getByRole('button', { name: "Créer l'avoir" }));
     await waitFor(() => expect(calls('credit_notes.create')).toHaveLength(1));
     const sent = calls('credit_notes.create')[0]!.input as { lines: { qty: number; returnTo?: string }[] };
     expect(sent.lines[0]).toMatchObject({ qty: 1, returnTo: 'stock' });
@@ -732,7 +732,7 @@ describe('V5 screens', () => {
     const lot = await within(dlg).findByRole('combobox', { name: new RegExp(`Lot : ${line.description}`) });
     expect(lot).toHaveValue(LOT_A);
     expect(within(lot).getAllByRole('option').map((o) => o.textContent)).toEqual(['Les lots livrés', 'LOT-HUILE-A · livré 1 · exp. 30/06/2027', 'LOT-HUILE-B']);
-    await user.click(within(dlg).getByRole('button', { name: 'Extourner' }));
+    await user.click(within(dlg).getByRole('button', { name: "Créer l'avoir" }));
     await waitFor(() => expect(calls('credit_notes.create')).toHaveLength(1));
     const sent = calls('credit_notes.create')[0]!.input as { lines: { qty: number; returnTo?: string; batchId?: string }[] };
     expect(sent.lines[0]).toEqual({ invoiceLineId: line.lineId, qty: 1, returnTo: 'stock', batchId: LOT_A });
@@ -753,10 +753,10 @@ describe('V5 screens', () => {
     const { user } = renderAt(`/a/ventes/factures/${FORM_INVOICES.posted}`, { first: [over] });
     await user.click(await screen.findByRole('button', { name: 'Avoir' }));
     const dlg = screen.getByRole('dialog', { name: 'Avoir' });
-    await user.click(within(dlg).getByRole('button', { name: 'Extourner' }));
+    await user.click(within(dlg).getByRole('button', { name: "Créer l'avoir" }));
     expect(await within(dlg).findByRole('alert')).toHaveTextContent('Cette facture est déjà couverte par des avoirs');
     // nothing was written: the quantities may be lowered and sent again with a new event id
-    expect(within(dlg).getByRole('button', { name: 'Extourner' })).toBeInTheDocument();
+    expect(within(dlg).getByRole('button', { name: "Créer l'avoir" })).toBeInTheDocument();
     document.body.innerHTML = '';
     renderAt(`/a/ventes/factures/${FORM_INVOICES.posted}`, { permissions: ['sales.view', 'sales.post'] });
     expect(await screen.findByRole('heading', { level: 1, name: 'FA-2026-0012' })).toBeInTheDocument();

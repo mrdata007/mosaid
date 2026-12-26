@@ -238,6 +238,7 @@
     "invalidAmount": "Montant invalide (ex. 1 234,50)",
     "linePriceRequired": "Saisissez un prix sur chaque ligne sans prix proposé.",
     "noLines": "Ajoutez au moins une ligne",
+    "chooseProduct": "Choisissez un produit",
     "searchMore": "Rechercher plus…",
     "noResult": "Aucun résultat",
     "typeMore": "Tapez au moins 2 caractères (référence ou nom)",

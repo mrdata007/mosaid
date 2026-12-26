@@ -83,7 +83,7 @@ html[data-customer] {
   --o-color-secondary-bg: var(--design-inset);
   --o-color-secondary-border: var(--design-edge);
   --o-color-secondary-text: var(--design-ink);
-  --o-color-info-amount: var(--design-selected-ink);
+  --o-color-info-amount: var(--design-ink); /* not a link: the status chip says it */
   --o-color-navbar-bg: var(--design-page);
   --o-color-navbar-text: var(--design-ink);
   --o-color-navbar-hover: var(--design-selected);

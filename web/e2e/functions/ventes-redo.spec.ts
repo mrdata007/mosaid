@@ -157,7 +157,7 @@ test('ventes: redo', async ({ browser }) => {
     const nb = await boxes.count();
     await boxes.first().fill('1');
     for (let i = 1; i < nb; i++) await boxes.nth(i).fill('');
-    await dlg.getByRole('button', { name: /^Extourner$/ }).click();
+    await dlg.getByRole('button', { name: /^Créer l'avoir$/ }).click();
     await expect.poll(async () => (await order(creditSource!.orderId)).invoices.filter((x: any) => x.kind === 'credit_note').length, { timeout: 10000 }).toBe(1);
     const cn = (await order(creditSource.orderId)).invoices.find((x: any) => x.kind === 'credit_note');
     expect(cn.status).toBe('draft');

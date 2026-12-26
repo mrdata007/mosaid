@@ -258,10 +258,10 @@ function linePricesInvalid(l: ReceiptLineDraft): boolean {
   return total === null || total < 0 || vat === null || vat < 0 || vat > total;
 }
 
-export function validateReceipt(d: ReceiptDraft): Record<string, 'required' | 'invalidNumber' | 'invalidAmount' | 'invalidDate' | 'noLines'> {
-  const e: Record<string, 'required' | 'invalidNumber' | 'invalidAmount' | 'invalidDate' | 'noLines'> = {};
+export function validateReceipt(d: ReceiptDraft): Record<string, 'invalidNumber' | 'invalidAmount' | 'invalidDate' | 'noLines' | 'chooseProduct'> {
+  const e: ReturnType<typeof validateReceipt> = {};
   if (d.lines.length === 0) e.lines = 'noLines';
-  else if (d.lines.some((l) => !l.item)) e.lines = 'required';
+  else if (d.lines.some((l) => !l.item)) e.lines = 'chooseProduct';
   else if (d.lines.some((l) => { const q = parseStockQty(l.qty); return q === null || q <= 0; })) e.lines = 'invalidNumber';
   else if (d.lines.some((l) => parseDateText(l.expiryText) === 'invalid')) e.lines = 'invalidDate';
   else if (d.lines.some(linePricesInvalid)) e.lines = 'invalidAmount';

@@ -228,6 +228,8 @@ describe('order rules', () => {
     expect(poLinesInput([line])).toEqual([{ itemId: 'i', unitId: 'u', qty: 2.5, unitPriceCentimes: 120_000, vatRateBp: 2000 }]);
     expect(validatePo({ ...ok, lines: [{ ...line, price: 'cent' }] })).toEqual({ lines: 'invalidAmount' });
     expect(validatePo({ ...ok, lines: [{ ...line, price: '' }] })).toEqual({ lines: 'required' });
+    // an empty line says what is missing
+    expect(validatePo({ ...ok, lines: [{ ...line, item: null }] })).toEqual({ lines: 'chooseProduct' });
     expect(validatePo({ ...ok, lines: [{ ...line, vatRateBp: null }] })).toEqual({ lines: 'required' });
     expect(validatePo({ ...ok, lines: [{ ...line, qty: '0' }] })).toEqual({ lines: 'invalidNumber' });
   });
@@ -389,6 +391,14 @@ describe('screens', () => {
     await waitFor(() => expect(calls(purchaseOrdersSend.name)).toHaveLength(1));
     expect((calls(purchaseOrdersSend.name)[0]!.input as { clientEventId: string }).clientEventId).toMatch(/^[0-9a-f-]{36}$/);
     expect(await screen.findByRole('button', { name: 'Recevoir les produits' })).toBeInTheDocument();
+  });
+
+  it('a line without a product: its product box is marked and the sentence says to choose one; nothing is sent', async () => {
+    const { user } = renderAt('/a/achats/demandes/new');
+    await user.click(await screen.findByRole('button', { name: 'Ajouter un produit' }, { timeout: 10_000 }));
+    await user.click(screen.getByRole('button', { name: 'Enregistrer' }));
+    expect(await screen.findByText('Choisissez un produit')).toBeInTheDocument();
+    expect(screen.getByRole('combobox', { name: 'Produit 1' })).toHaveAttribute('aria-invalid', 'true');
   });
 
   it('phone: "Confirmer la commande" stays in the bar, not under "Actions"', async () => {

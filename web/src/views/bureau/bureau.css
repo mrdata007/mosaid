@@ -1010,6 +1010,15 @@ html[data-customer] [data-bureau="form"] .o-smart-buttons {
   }
 }
 
+/* Pages that make or check a record (Nouvelle personne, Nouvel employé, a check): their path reads as a record's does
+   ("Utilisateurs / Nouvelle personne", the same size) */
+html[data-customer] :is(.mo-new-person, .o-employee-new, .o-verif[data-bureau="form"]) .o-cp .o-breadcrumbs:not(:has(h1)) {
+  font-size: var(--mo-text-md);
+  font-weight: var(--o-font-weight-strong);
+  .o-breadcrumbs__sep { display: none; }
+  .o-breadcrumbs__item + .o-breadcrumbs__item::before { content: "/"; color: var(--o-color-muted); }
+}
+
 /* Named-section Bureau sheets: clean 2-column primary section + tinted right summary section. */
 html[data-customer] [data-bureau="form"]:has(.o-sheet__group-title) {
   .o-sheet > .o-sheet__groups {
@@ -1038,6 +1047,10 @@ html[data-customer] [data-bureau="form"]:has(.o-sheet__group-title) {
       line-height: var(--mo-leading-tight);
       margin: 0;
     }
+  }
+  /* the two headings stand level: the right column is a padded panel */
+  @media (width >= 48em) {
+    .o-sheet > .o-sheet__groups > .o-sheet__group:first-child { padding-block-start: var(--mo-s-5); }
   }
   @media (width >= 64em) {
     .o-sheet > .o-sheet__groups {

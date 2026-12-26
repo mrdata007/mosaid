@@ -47,7 +47,7 @@ export const EMPLOYES_LIST = defineLocalList({
   key: 'employes.list',
   rowId: (w: Worker) => w.id,
   columns: [
-    { id: 'name', labelKey: k('columns.name'), widget: 'text', value: (w: Worker) => w.displayName, sort: 'name', grow: true },
+    { id: 'name', labelKey: k('columns.name'), widget: 'text', value: (w: Worker) => w.displayName, sort: 'name', grow: true, strong: true },
     { id: 'trade', labelKey: k('columns.trade'), widget: 'text', value: (w: Worker) => tradeLabel(w.trade), sort: 'trade', optional: 'show', width: 150 },
     { id: 'kind', labelKey: k('columns.kind'), widget: 'badge', value: (w: Worker) => w.workerKind, badge: (w: Worker) => KIND_BADGE[w.workerKind] ?? null, optional: 'show', width: 120 },
     // 0106: the chantier of the worker's latest roll call (null when none or a site the caller may not see)

@@ -716,14 +716,17 @@ html[data-customer] .o-verif[data-bureau] .o-verif__waiting.o-list__scroll { mar
 
 /* Audit M11: on a computer the history's filters on one line */
 @media (width >= 64em) {
-  html[data-customer] .o-verif .o-verif__tools[data-history] { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  /* the last column is as wide as its long label, which would else take two lines */
+  html[data-customer] .o-verif .o-verif__tools[data-history] { grid-template-columns: repeat(5, minmax(0, 1fr)) max-content; }
 }
 
 @media (width >= 64em) {
   html[data-customer] .o-verif .o-verif__content { padding-block-start: var(--mo-s-2); }
-  html[data-customer] .o-verif .o-verif__tools[data-history] { gap: var(--mo-s-2) var(--mo-s-3); margin-block-end: var(--mo-s-7); }
+  html[data-customer] .o-verif .o-verif__tools[data-history] { gap: var(--mo-s-2) var(--mo-s-3); margin-block-end: var(--mo-s-4); }
+  /* the title stands where every list's does, and the first check starts high */
+  html[data-customer] .o-verif[data-bureau="list"] > .o-cp { padding-block: var(--mo-s-4) var(--mo-s-1); }
 }
 @media (width >= 64em) {
   html[data-customer] .o-verif .o-verif__tools[data-history] { padding-block: var(--mo-s-3); }
-  html[data-customer] .o-verif .o-verif__strip { margin-block: 0 var(--mo-s-7); padding-block: 0; }
+  html[data-customer] .o-verif .o-verif__strip { margin-block: 0 var(--mo-s-4); padding-block: 0; }
 }

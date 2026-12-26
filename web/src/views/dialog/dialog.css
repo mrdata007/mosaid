@@ -104,6 +104,8 @@ html[data-customer] .o-dialog .o-dialog__footer .o-btn--secondary[data-destructi
 /* one start edge in a form dialog: a group's title sits on its labels' line, "add a line" under the first column */
 html[data-customer] .o-dialog__body legend { padding-inline: 0; font-weight: 600; }
 html[data-customer] .o-dialog__body fieldset > .o-link { justify-self: start; }
+/* the first label stands clear of the text above it */
+html[data-customer] .o-dialog__body .o-dialog__text:not(:last-child) { margin-block-end: var(--mo-s-4); }
 
 /* Keep the editable controls above the compact page and inventory row minima,
    including dialogs opened inside a record instead of a portal. */

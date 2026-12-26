@@ -611,7 +611,7 @@ html[data-customer] .o-list-view:has(.mo-settings-list-banner) .o-list__sort {
   flex: none;
   display: grid;
   grid-template-columns: minmax(0, 1fr);
-  margin: var(--mo-s-2) var(--mo-s-4);
+  margin: var(--mo-s-2) var(--mo-s-4) var(--mo-s-4);
   padding: var(--mo-s-1) var(--mo-s-4);
   max-block-size: 35dvh;
   overflow: auto;
@@ -870,7 +870,11 @@ html[data-customer] :is(.o-list-view:has(.mo-settings-list-banner), [data-form^=
   overflow-wrap: anywhere;
 }
 html[data-customer] [data-form^="parametres."] .o-sheet__title.o-sheet__title { font-size: var(--mo-text-2xl); } /* audit M8: a record's title, as in every app */
-html[data-customer] :is(.o-list-view:has(.mo-settings-list-banner), [data-form^="parametres."]) > .o-cp { padding: var(--mo-s-4) var(--mo-s-5); border: 0; background: transparent; }
+/* The list only: a record keeps the white bar of every record (bureau.css). Phones keep the flat bar for both. */
+html[data-customer] .o-list-view:has(.mo-settings-list-banner) > .o-cp { padding: var(--mo-s-4) var(--mo-s-5); border: 0; background: transparent; }
+@media (width < 48em) {
+  html[data-customer] [data-form^="parametres."] > .o-cp { padding: var(--mo-s-4) var(--mo-s-5); border: 0; background: transparent; }
+}
 html[data-customer] [data-form^="parametres."] .o-sheet { border: none; box-shadow: var(--settings-card); border-radius: var(--o-sheet-radius); }
 html[data-customer] .o-list-view:has(.mo-settings-list-banner) .o-list__row [data-col="name"] { font-weight: var(--mo-weight-bold); }
 html[data-customer] .o-list-view:has(.mo-settings-list-banner) .o-cp__start { gap: var(--mo-s-4); }
@@ -975,14 +979,6 @@ html[data-customer] .o-list-view:has(.mo-settings-list-banner) .o-pending { box-
 }
 @media (width >= 48em) {
   html[data-customer] :is(.o-list-view:has(.mo-settings-list-banner), [data-form^="parametres."]) { --settings-card: 0 0 0 var(--o-hairline) var(--settings-edge); }
-}
-
-/* Nouvelle personne: its path reads as a record's does ("Utilisateurs / Nouvelle personne", the same size) */
-html[data-customer] .mo-new-person .o-cp .o-breadcrumbs {
-  font-size: var(--mo-text-md);
-  font-weight: var(--o-font-weight-strong);
-  .o-breadcrumbs__sep { display: none; }
-  .o-breadcrumbs__item + .o-breadcrumbs__item::before { content: "/"; color: var(--o-color-muted); }
 }
 
 /* The text above a settings list keeps the page margin. */

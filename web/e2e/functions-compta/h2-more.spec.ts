@@ -90,7 +90,7 @@ test('Avoir from a posted invoice: draft credit note, Confirmer, invoice credite
   await o.getByRole('button', { name: 'Avoir', exact: true }).click();
   const d = o.getByRole('dialog');
   console.log('AVOIR DLG', await dialogText(o));
-  await d.getByRole('button', { name: 'Extourner', exact: true }).click();
+  await d.getByRole('button', { name: "Créer l'avoir", exact: true }).click();
   await pinIfAsked(o, 1500);
   await expect(o).toHaveURL(/avoirs?\/[0-9a-f-]{36}|factures\/[0-9a-f-]{36}/, { timeout: 20_000 });
   await o.waitForTimeout(800);

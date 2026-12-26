@@ -302,6 +302,8 @@
   flex-direction: column;
   gap: var(--o-pa-gap);
 }
+/* a button as wide as its words, not a bar across the page */
+@media (width >= 48em) { .o-pa-compute > .o-btn { align-self: flex-start; } }
 
 .o-pa-big-btn {
   min-block-size: var(--mo-s-10);

@@ -225,6 +225,7 @@
   align-content: center;
   gap: 0.4rem;
   inline-size: 100%;
+  block-size: 100%;
   min-block-size: 6rem;
   padding: 0.7rem 0.5rem;
   border: 1px solid #e2dafa;

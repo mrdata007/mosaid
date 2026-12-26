@@ -990,22 +990,21 @@ html[dir='rtl'] .o-pf-filters[open] > summary::before {
     white-space: nowrap;
   }
 
-  html[data-customer] .o-pf-content .o-rp-toolbar .o-rp-sort .o-field { flex-direction: row; align-items: center; gap: var(--mo-s-3); }
+  /* one level row: no field margins, the sort and its arrow at the far end */
+  html[data-customer] .o-pf-view :is(.o-rp-head, .o-rp-toolbar) .o-field { margin-block: 0; }
+  html[data-customer] .o-pf-content .o-rp-toolbar :is(.o-rp-controls, .o-rp-sort) { align-items: center; }
+  html[data-customer] .o-pf-content .o-rp-toolbar .o-rp-sort { margin-inline-start: auto; }
+  html[data-customer] .o-pf-content .o-rp-toolbar .o-rp-sort .o-field { display: flex; flex-direction: row; align-items: center; gap: var(--mo-s-3); }
   html[data-customer] .o-pf-content .o-rp-toolbar .o-rp-sort .o-field__label { white-space: nowrap; }
 }
 
-/* Audit M11: no empty band above the filters, a shorter table head */
+/* Audit M11: no empty band above the filters, a shorter table head. The title stands where every list's does */
 @media (width >= 64em) {
+  html[data-customer] .o-pf-view > .o-cp.o-cp:has(.o-rp-head) { padding-block: var(--mo-s-4) var(--mo-s-1); }
   html[data-customer] .o-pf-view .o-pf-content:has(> .o-rp-toolbar, > .o-pf-legal:last-child) { padding-block-start: 0; }
-  html[data-customer] .o-pf-content .o-rp-toolbar { margin-block-end: var(--mo-s-2); }
-  html[data-customer] .o-pf-view .o-rp-aging thead th { padding-block: var(--mo-s-1); }
-  html[data-customer] .o-pf-view .o-rp-head [data-size="date"] .o-field__value { inline-size: calc(2 * var(--mo-s-11) + var(--mo-s-10)); }
-}
-
-@media (width >= 64em) {
-  html[data-customer] .o-pf-view > .o-cp.o-cp:has(.o-rp-head) { padding-block: var(--mo-s-2) var(--mo-s-1); }
-  html[data-customer] .o-pf-content .o-rp-toolbar { margin-block-end: var(--mo-s-1); }
+  html[data-customer] .o-pf-content .o-rp-toolbar { margin-block-end: var(--mo-s-3); }
   html[data-customer] .o-pf-view .o-rp-aging thead th { padding-block: 0; }
+  html[data-customer] .o-pf-view .o-rp-head [data-size="date"] .o-field__value { inline-size: calc(2 * var(--mo-s-11) + var(--mo-s-10)); }
 }
 
 /* Audit M12: at least 12 px between two columns, dates and names too */
@@ -1036,5 +1035,5 @@ html[dir='rtl'] .o-pf-filters[open] > summary::before {
 @media (64em <= width < 90em) {
   html[data-customer] .o-rp-aging { font-size: var(--mo-text-xs); }
   html[data-customer] .o-rp-aging :is(th, td) { padding-inline: var(--mo-s-2); font-size: var(--mo-text-xs); }
-  html[data-customer] .o-rp-aging .o-rp-remind { white-space: normal; }
+  html[data-customer] .o-rp-aging :is(th, td):first-child { min-inline-size: 0; inline-size: 8.5rem; }
 }

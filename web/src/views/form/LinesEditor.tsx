@@ -35,7 +35,7 @@ function readFigure(widget: 'number' | 'money', value: string, display: ReactNod
   return <bdi dir="ltr">{shown}</bdi>;
 }
 
-export function Cell<L>({ col, line, editable, onChange, rowLabel, ctx, sameAs }: { col: LinesDef<unknown, L>['columns'][number]; line: L; editable: boolean; onChange: (l: L) => void; rowLabel: string; ctx?: FormContext; sameAs?: LineColumn<L> | undefined }) {
+export function Cell<L>({ col, line, editable, onChange, rowLabel, ctx, sameAs, missing }: { col: LinesDef<unknown, L>['columns'][number]; line: L; editable: boolean; onChange: (l: L) => void; rowLabel: string; ctx?: FormContext; sameAs?: LineColumn<L> | undefined; missing?: boolean }) {
   const { t } = useTranslation('views');
   const label = useLabel();
   const cellId = useId();
@@ -72,7 +72,7 @@ export function Cell<L>({ col, line, editable, onChange, rowLabel, ctx, sameAs }
       };
       return (
         <>
-          <Many2One id={`${col.id}-${rowLabel}`} label={name} value={opt} onChange={pick} source={col.source} {...(onEnterText ? { onEnterText } : {})} />
+          <Many2One id={`${col.id}-${rowLabel}`} label={name} value={opt} onChange={pick} source={col.source} invalid={missing && !opt} {...(onEnterText ? { onEnterText } : {})} />
           {said && (
             <span className="o-lines__said" role="alert">
               {said}
@@ -216,7 +216,7 @@ export function LinesEditor<D, L>({ def, draft, editable, onChange, error, ctx }
                 <td className="o-lines__handle" role="cell" />
                 {columns.map((c) => (
                   <Td key={c.id} col={c} line={l}>
-                    <Cell col={c as never} line={l} editable={editable && !(def.lineReadOnly?.(l) ?? false)} onChange={(x) => replace(i, x as L)} rowLabel={String(i + 1)} ctx={ctx} sameAs={c.id === 'description' ? (product as never) : undefined} />
+                    <Cell col={c as never} line={l} editable={editable && !(def.lineReadOnly?.(l) ?? false)} onChange={(x) => replace(i, x as L)} rowLabel={String(i + 1)} ctx={ctx} sameAs={c.id === 'description' ? (product as never) : undefined} missing={error === 'chooseProduct' && c.id === 'product'} />
                   </Td>
                 ))}
                 <td className="o-lines__trash" role="cell">

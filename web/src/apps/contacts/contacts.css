@@ -285,6 +285,9 @@ html[data-customer] [data-bureau] .o-directory-filters {
   }
 }
 
+/* the configuration lists pad their whole content already: the search starts on the title's line */
+html[data-customer] .o-directory-settings[data-bureau] .o-directory-filters { padding-inline: 0; }
+
 html[data-customer] .o-contacts-page[data-bureau] {
   .o-kanban {
     display: grid;
@@ -461,7 +464,6 @@ html[data-customer] [data-bureau="form"]:has(.o-sheet__group-title) {
   .o-form-crumbs__parent { display: inline-flex; align-items: center; }
   .o-form-crumbs__current { overflow-wrap: anywhere; }
   @media (width >= 48em) {
-    .o-sheet > .o-sheet__groups > .o-sheet__group:first-child { padding-block-start: var(--mo-s-5); }
     .o-smart-buttons .o-smart { inline-size: auto; padding-inline: var(--mo-s-4); }
   }
   .o-sheet__picture {

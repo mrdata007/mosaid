@@ -520,7 +520,7 @@ describe('1568 alignment: list tag, Acomptes rétablis, Avoir by money, Arabic t
     expect(avoir).toHaveTextContent('Remboursé par cet avoir : 3 000,00 DH TTC');
     expect(avoir).toHaveTextContent("Montant de l'avoir : 3 000,00 DH TTC");
     expect(avoir).not.toHaveTextContent(/Baissez|quantité/);
-    await user.click(within(avoir).getByRole('button', { name: 'Extourner' }));
+    await user.click(within(avoir).getByRole('button', { name: "Créer l'avoir" }));
     await waitFor(() => expect(calls('credit_notes.create')).toHaveLength(1));
     const sent = calls('credit_notes.create')[0]!.input as { lines: { qty: number }[] };
     expect(sent.lines).toEqual([expect.objectContaining({ qty: 1 })]);

@@ -431,3 +431,6 @@ html[data-customer] [data-bureau] .o-desk-lines .o-credit-alert:not(:has([open])
   border-radius: 0;
   summary svg { inline-size: var(--mo-s-6); block-size: var(--mo-s-6); }
 }
+
+/* The quote's way into the calculator (calc-link.tsx): it stands off the sheet under it. */
+.o-calc-link--start { margin-block-end: var(--mo-s-4); }
