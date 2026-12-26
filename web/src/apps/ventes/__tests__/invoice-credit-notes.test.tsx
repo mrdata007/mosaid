@@ -143,11 +143,11 @@ describe('an invoice with a posted credit note', () => {
     await fullForm();
     expect(await screen.findByRole('heading', { level: 1, name: 'FA-2026-0033' })).toBeInTheDocument();
     expect(totalsOnScreen()).toEqual([
-      ['Total HT :', 5_848_000],
-      ['TVA :', 1_169_600],
-      ['Total TTC :', 7_017_600],
+      ['Total HT', 5_848_000],
+      ['TVA', 1_169_600],
+      ['Total TTC', 7_017_600],
       ['Avoir AV-2026-0001 du 28/11/2026', -153_600],
-      ['Montant dû :', 6_864_000],
+      ['Montant dû', 6_864_000],
     ]);
     // the number is never cut at its hyphens on a narrow screen
     expect(document.querySelector('.o-bureau-totals .o-totals__keep')).toHaveTextContent('AV-2026-0001');
@@ -164,7 +164,7 @@ describe('an invoice with a posted credit note', () => {
     open(INVOICE_PATH, [reported()], { ids: [INV] });
     await waitFor(() => expect(document.querySelector('.o-desk .o-bureau-totals')).not.toBeNull());
     const rows = totalsOnScreen();
-    expect(rows.slice(-3)).toEqual([['Total TTC', 7_017_600], ['Avoir AV-2026-0001 du 28/11/2026', -153_600], ['Montant dû :', 6_864_000]]);
+    expect(rows.slice(-3)).toEqual([['Total TTC', 7_017_600], ['Avoir AV-2026-0001 du 28/11/2026', -153_600], ['Montant dû', 6_864_000]]);
     expect(addUp(rows, 'Total TTC', [/^Avoir/])).toBe(6_864_000);
     expect(creditButton(1)).toHaveAttribute('href', `/a/comptabilite/avoirs/${AV1}`);
   }, 60_000);
@@ -174,7 +174,7 @@ describe('an invoice with a posted credit note', () => {
     await waitFor(() => expect(document.querySelector('.o-desk[data-framed] .o-bureau-totals')).not.toBeNull(), { timeout: 15_000 });
     const reading = totalsOnScreen();
     // "Net à payer" keeps its name (it is not the Total TTC)
-    expect(reading.map(([label]) => label)).toContain('Net à payer :');
+    expect(reading.map(([label]) => label)).toContain('Net à payer');
     expect(screen.getByTestId('deposit-deductions')).toBeInTheDocument();
     expect(creditButton(1)).toHaveAttribute('href', `/a/comptabilite/avoirs/${AV1}`);
     await fullForm();
@@ -188,21 +188,21 @@ describe('an invoice with a posted credit note', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'FA-2026-0033' })).toBeInTheDocument();
     const rows = totalsOnScreen();
     expect(rows).toEqual([
-      ['Total HT :', 1_000_000],
-      ['TVA :', 200_000],
-      ['Montant TTC :', 1_200_000],
+      ['Total HT', 1_000_000],
+      ['TVA', 200_000],
+      ['Montant TTC', 1_200_000],
       ['Acompte FA-2026-0013 du 01/12/2026', -360_000],
-      ['Net à payer :', 840_000],
+      ['Net à payer', 840_000],
       ['Avoir AV-2026-0001 du 16/12/2026', -120_000],
       ['Avoir AV-2026-0002 du 18/12/2026', -30_000],
       ['Payé le 17/12/2026', 200_000],
       ['Retenue à la source', 25_000],
-      ['Montant dû :', 465_000],
+      ['Montant dû', 465_000],
     ]);
     // the bounced cheque (released) pays nothing and is not listed; from either total the lines come down to 4 650,00
     const less = [/^Avoir/, /^Payé/, /^Retenue/];
-    expect(addUp(rows, 'Net à payer :', less)).toBe(465_000);
-    expect(addUp(rows, 'Montant TTC :', [/^Acompte/, ...less])).toBe(465_000);
+    expect(addUp(rows, 'Net à payer', less)).toBe(465_000);
+    expect(addUp(rows, 'Montant TTC', [/^Acompte/, ...less])).toBe(465_000);
     // a button for each credit note
     expect(creditButton(1)).toHaveAttribute('href', `/a/comptabilite/avoirs/${AV1}`);
     expect(creditButton(2)).toHaveAttribute('href', `/a/comptabilite/avoirs/${AV2}`);
@@ -214,13 +214,13 @@ describe('an invoice with a posted credit note', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'FA-2026-0033' })).toBeInTheDocument();
     const rows = totalsOnScreen();
     expect(rows.slice(2)).toEqual([
-      ['Total TTC :', 7_017_600],
+      ['Total TTC', 7_017_600],
       ['Avoir AV-2026-0001 du 28/11/2026', -153_600],
       ['Payé le 20/11/2026', 7_017_600],
-      ['Montant dû :', 0],
-      ['Crédit en faveur du client :', 153_600],
+      ['Montant dû', 0],
+      ['Crédit en faveur du client', 153_600],
     ]);
-    expect(addUp(rows, 'Total TTC :', [/^Avoir/, /^Payé/])).toBe(-153_600);
+    expect(addUp(rows, 'Total TTC', [/^Avoir/, /^Payé/])).toBe(-153_600);
   }, 60_000);
 
   // 1601: customer refunds. Without this line the screen would again say one thing and owe another.
@@ -234,13 +234,13 @@ describe('an invoice with a posted credit note', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'FA-2026-0033' })).toBeInTheDocument();
     const rows = totalsOnScreen();
     expect(rows.slice(2)).toEqual([
-      ['Total TTC :', 150_000],
+      ['Total TTC', 150_000],
       ['Avoir AV-2026-0001 du 28/11/2026', -30_000],
       ['Payé le 20/11/2026', 150_000],
       ['Remboursé au client le 02/12/2026', 30_000],
-      ['Montant dû :', 0],
+      ['Montant dû', 0],
     ]);
-    expect(addUp(rows, 'Total TTC :', [/^Avoir/, /^Payé/], [/^Remboursé/])).toBe(0);
+    expect(addUp(rows, 'Total TTC', [/^Avoir/, /^Payé/], [/^Remboursé/])).toBe(0);
   }, 60_000);
 
   it('given back in part, twice: one line each, and the rest is still the credit of the customer', async () => {
@@ -251,10 +251,10 @@ describe('an invoice with a posted credit note', () => {
     expect(rows.slice(5)).toEqual([
       ['Remboursé au client le 02/12/2026', 10_000],
       ['Remboursé au client le 05/12/2026', 15_000],
-      ['Montant dû :', 0],
-      ['Crédit en faveur du client :', 5_000],
+      ['Montant dû', 0],
+      ['Crédit en faveur du client', 5_000],
     ]);
-    expect(addUp(rows, 'Total TTC :', [/^Avoir/, /^Payé/], [/^Remboursé/])).toBe(-5_000);
+    expect(addUp(rows, 'Total TTC', [/^Avoir/, /^Payé/], [/^Remboursé/])).toBe(-5_000);
   }, 60_000);
 
   it('in Arabic: the same lines in Arabic words, Western digits, the number and the date kept left to right', async () => {
@@ -265,15 +265,15 @@ describe('an invoice with a posted credit note', () => {
     expect(await screen.findByRole('heading', { level: 1, name: 'FA-2026-0033' })).toBeInTheDocument();
     const rows = totalsOnScreen();
     expect(rows.slice(4)).toEqual([
-      ['الصافي للأداء:', 840_000],
+      ['الصافي للأداء', 840_000],
       ['إشعار دائن \u2066AV-2026-0001\u2069 بتاريخ \u206616/12/2026\u2069', -120_000],
       ['إشعار دائن \u2066AV-2026-0002\u2069 بتاريخ \u206618/12/2026\u2069', -30_000],
       ['تم الأداء في 17/12/2026', 700_000],
       ['الحجز في المنبع', 25_000],
-      ['المبلغ المستحق:', 0],
-      ['الرصيد لصالح الزبون:', 35_000],
+      ['المبلغ المستحق', 0],
+      ['الرصيد لصالح الزبون', 35_000],
     ]);
-    expect(addUp(rows, 'الصافي للأداء:', [/^إشعار دائن/, /^تم الأداء/, /^الحجز/])).toBe(-35_000);
+    expect(addUp(rows, 'الصافي للأداء', [/^إشعار دائن/, /^تم الأداء/, /^الحجز/])).toBe(-35_000);
     expect(creditButton(2, 'إشعار دائن')).toHaveAttribute('href', `/a/comptabilite/avoirs/${AV2}`);
     expect(document.querySelector('.o-bureau-totals')!.textContent).not.toMatch(/[\u0660-\u0669\u06f0-\u06f9]/);
   }, 60_000);
@@ -285,7 +285,7 @@ describe('an invoice with a posted credit note', () => {
     await fullForm(user);
     expect(await screen.findByRole('heading', { level: 1, name: 'FA-2026-0033' })).toBeInTheDocument();
     const rows = totalsOnScreen();
-    expect(rows.slice(-3)).toEqual([['رُدّ للزبون في 02/12/2026', 25_000], ['المبلغ المستحق:', 0], ['الرصيد لصالح الزبون:', 5_000]]);
+    expect(rows.slice(-3)).toEqual([['رُدّ للزبون في 02/12/2026', 25_000], ['المبلغ المستحق', 0], ['الرصيد لصالح الزبون', 5_000]]);
     expect(addUp(rows, rows[2]![0], [/^إشعار دائن/, /^تم الأداء/], [/^رُدّ/])).toBe(-5_000);
   }, 60_000);
 
@@ -293,7 +293,7 @@ describe('an invoice with a posted credit note', () => {
     const { user } = open(INVOICE_PATH, [reported({ openCentimes: null, creditCentimes: null, paymentState: null, payments: [] })], { permissions: ['sales.view'] });
     await fullForm(user);
     expect(await screen.findByRole('heading', { level: 1, name: 'FA-2026-0033' })).toBeInTheDocument();
-    expect(totalsOnScreen().slice(2)).toEqual([['Total TTC :', 7_017_600], ['Avoir AV-2026-0001 du 28/11/2026', -153_600]]);
+    expect(totalsOnScreen().slice(2)).toEqual([['Total TTC', 7_017_600], ['Avoir AV-2026-0001 du 28/11/2026', -153_600]]);
     expect(creditButton(1)).toHaveAttribute('href', `/a/comptabilite/avoirs/${AV1}`);
   }, 60_000);
 });

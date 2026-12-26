@@ -557,7 +557,7 @@ describe('V5 screens', () => {
     expect(ribbon.dataset.tone).toBe('warning');
     expect(ribbon.querySelector('.mo-shape[data-s="warn"]')).not.toBeNull();
     expect(screen.getByText('Payé le 17/11/2026')).toBeInTheDocument();
-    expect(screen.getByText('Montant dû :').closest('.o-totals__row')!.textContent?.replace(/\s/g, ' ')).toContain('7 040,00 DH');
+    expect(screen.getByText('Montant dû', { selector: 'dt' }).closest('.o-totals__row')!.textContent?.replace(/\s/g, ' ')).toContain('7 040,00 DH');
     // the top strip: amount due from the same figures, amount in a bdi
     const strip = document.querySelector('.mo-due-strip') as HTMLElement;
     expect(strip.textContent?.replace(/\s/g, ' ')).toContain('7 040,00 DH');
@@ -568,7 +568,6 @@ describe('V5 screens', () => {
     expect(screen.queryByText('PARTIEL')).toBeNull();
     expect(document.querySelector('.mo-due-strip')).toBeNull();
     expect(screen.queryByText('Montant dû')).toBeNull();
-    expect(screen.queryByText('Montant dû :')).toBeNull();
     expect(screen.queryByText(/Payé le/)).toBeNull();
     expect(screen.queryByRole('button', { name: 'Confirmer' })).toBeNull();
   });

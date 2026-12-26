@@ -975,9 +975,9 @@
 /* On a computer a notice is one hairline all round, no bent bar at its start; a tone shows as its pale pair. */
 @media (width >= 48em) {
   html[data-customer] .o-form-banner { border: var(--o-hairline) solid var(--design-rule); border-radius: var(--mo-r-md); }
-  html[data-customer] .o-form-banner[data-tone="success"] { background: var(--mo-ok-bg); color: var(--mo-ok-ink); }
-  html[data-customer] .o-form-banner[data-tone="warning"] { background: var(--mo-warn-bg); color: var(--mo-warn-ink); }
-  html[data-customer] .o-form-banner[data-tone="danger"] { background: var(--mo-danger-bg); color: var(--mo-danger-ink); }
+  html[data-customer] .o-form-banner[data-tone="success"] { background: var(--o-color-tone-ok-bg); color: var(--o-color-tone-ok-ink); }
+  html[data-customer] .o-form-banner[data-tone="warning"] { background: var(--o-color-badge-warning); color: var(--o-color-badge-warning-text); }
+  html[data-customer] .o-form-banner[data-tone="danger"] { background: var(--o-color-tone-danger-bg); color: var(--o-color-tone-danger-ink); }
 }
 
 .o-form-banner--row,

@@ -72,7 +72,7 @@ describe('form: read and states', () => {
     expect(screen.queryByText('1 / 1')).toBeNull();
     expect(screen.queryByRole('button', { name: 'Suivant' })).toBeNull();
     expect(lineRows()).toHaveLength(2);
-    const totals = screen.getByText('Total TTC :').closest('.o-totals__row')!;
+    const totals = screen.getByText('Total TTC', { selector: 'dt' }).closest('.o-totals__row')!;
     expect(totals.textContent?.replace(/\s/g, ' ')).toContain('17 040,00 DH');
     // the item name of a saved line comes from items.list
     await waitFor(() => expect(within(lineRows()[0]!).getByRole('combobox', { name: 'Produit 1' })).toHaveValue('Table en noyer'));
@@ -138,7 +138,7 @@ describe('form: editing', () => {
     expect(calls('quotes.update')[0]!.input).toMatchObject({ quoteId: QUOTE.id, lines: [{ qty: 3, unitPriceCentimes: 450000, vatRateBp: 2000 }, { qty: 8 }] });
     expect(await screen.findByText('Enregistré')).toBeInTheDocument();
     // after the save the totals are the server's again (3 x 4 500 + 8 x 650 = 18 700 HT)
-    await waitFor(() => expect(screen.getByText('Total HT :').closest('.o-totals__row')!.textContent?.replace(/\s/g, ' ')).toContain('18 700,00 DH'));
+    await waitFor(() => expect(screen.getByText('Total HT', { selector: 'dt' }).closest('.o-totals__row')!.textContent?.replace(/\s/g, ' ')).toContain('18 700,00 DH'));
     expect(save).toBeDisabled();
   });
 

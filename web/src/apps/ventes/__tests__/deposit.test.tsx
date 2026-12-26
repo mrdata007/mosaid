@@ -356,7 +356,7 @@ describe('Créer une facture: the Acompte choices', () => {
     }
     expect(Object.keys(d.refusal).sort()).toEqual(Object.keys(fr.invoiceDialog.deposit.refusal).sort());
     expect(ar.factureForm.depositSubtitle).toBe('فاتورة دفعة مسبقة');
-    expect(ar.factureForm.totals.net).toBe('الصافي للأداء:');
+    expect(ar.factureForm.totals.net).toBe('الصافي للأداء');
   });
 
   it('correctsOf, depositOfOrder, and depositOfPercent lead with RLM and isolate LTR tokens with LRI/PDI (Western digits)', () => {
@@ -528,8 +528,8 @@ describe('1568 alignment: list tag, Acomptes rétablis, Avoir by money, Arabic t
   }, 60_000);
 
   it('Arabic terms as the PDF: Net à payer = الصافي للأداء, Montant TTC = المبلغ شامل الضريبة (TTC)', () => {
-    expect(ar.factureForm.totals.net).toBe('الصافي للأداء:');
-    expect(ar.factureForm.totals.gross).toBe('المبلغ مع الضريبة:');
+    expect(ar.factureForm.totals.net).toBe('الصافي للأداء');
+    expect(ar.factureForm.totals.gross).toBe('المبلغ مع الضريبة');
     expect(ar.invoiceDialog.deposit.amountLabel).toBe('المبلغ مع الضريبة');
     expect(ar.factureForm.restoredTitle).toBe('الدفعات المسبقة المسترجعة');
     expect(JSON.stringify(ar)).not.toContain('الصافي المستحق');
@@ -588,7 +588,7 @@ describe('polish: gross rows, Net à rembourser', () => {
     const ordinary = { ...onDeposit, corrects: { ...onDeposit.corrects, isDeposit: false } };
     expect(invoiceTotals(ordinary).map((x) => x.labelKey)).not.toContain('ventes:factureForm.totals.netRefund');
     expect(invoiceTotals(r).map((x) => x.labelKey)).toContain('ventes:factureForm.totals.net');
-    expect(ar.factureForm.totals.netRefund).toBe('الصافي للاسترداد:');
+    expect(ar.factureForm.totals.netRefund).toBe('الصافي للاسترداد');
   });
 
   it('Arabic deduction headers are words, not bare HT / TVA / TTC', () => {
