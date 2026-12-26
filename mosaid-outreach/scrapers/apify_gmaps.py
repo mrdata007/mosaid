@@ -107,17 +107,19 @@ def main() -> None:
     token = require("APIFY_TOKEN")
 
     failed = []
-    with db.connect() as conn:
-        for city in args.city or CITIES:
-            try:
-                run_id = args.run_id or start_run(token, args.search or SEARCHES[args.segment], city, args.limit,
-                                                  args.max_cost_usd)
-                log.info("%s: Apify run %s (reuse it with --run-id if this stops)", city, run_id)
-                counts = ingest(conn, read_places(token, wait_for_run(token, run_id)), city, args.segment, args.limit)
-                print(f"{city}: {counts['new']} new, {counts['updated']} already known, {counts['skipped']} skipped")
-            except ApiError as e:
-                failed.append(city)
-                log.error("%s failed: %s", city, e)
+    for city in args.city or CITIES:
+        try:
+            run_id = args.run_id or start_run(token, args.search or SEARCHES[args.segment], city, args.limit,
+                                              args.max_cost_usd)
+            log.info("%s: Apify run %s (reuse it with --run-id if this stops)", city, run_id)
+            places = read_places(token, wait_for_run(token, run_id))
+            # Connect only now: the search takes minutes, and a free cloud database drops idle connections.
+            with db.connect() as conn:
+                counts = ingest(conn, places, city, args.segment, args.limit)
+            print(f"{city}: {counts['new']} new, {counts['updated']} already known, {counts['skipped']} skipped")
+        except ApiError as e:
+            failed.append(city)
+            log.error("%s failed: %s", city, e)
     if failed:
         raise SystemExit(f"Not finished for: {', '.join(failed)}")
 

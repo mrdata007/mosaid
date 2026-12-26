@@ -19,7 +19,8 @@ HEADERS = {"User-Agent": "Mozilla/5.0 (compatible; CompanyPageReader/1.0)", "Acc
 ABOUT = re.compile(r"a-?propos|about|qui-?sommes|presentation|notre-?(societe|entreprise|histoire)|من-نحن")
 CONTACT = re.compile(r"contact|اتصل")
 EMAIL_IN_TEXT = re.compile(r"[A-Za-z0-9._%+\-]+@[A-Za-z0-9.\-]+\.[A-Za-z]{2,}")
-NOT_EMAIL = re.compile(r"\.(png|jpe?g|gif|webp|svg|css|js)$|@(example|domain|sentry|wixpress|email|votre)", re.I)
+NOT_EMAIL = re.compile(r"\.(png|jpe?g|gif|webp|svg|css|js)$|@(example|domain|sentry|wixpress|email|votre)"
+                       r"|^(john?e?[._-]?doe|jane[._-]?doe|your[._-]?(e?mail|name)|votre[._-]?(e?mail|nom)|exemple|example)@", re.I)
 
 
 @dataclass

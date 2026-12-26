@@ -20,7 +20,7 @@ This is not legal advice. Have a Moroccan lawyer confirm it.
 |---|---|
 | `consented` | only people whose agreement you recorded. The safest |
 | `company_addresses` | those, plus shared addresses such as `contact@`. The default |
-| `all` | everyone, including named people from Apollo or FullEnrich. The riskiest |
+| `all` | everyone, including named people from Apollo or Hunter. The riskiest |
 
 Before launch: declare the file to the CNDP, choose the setting with your lawyer, and be ready to tell anyone who asks where
 you found their details (it is in the `source` and `source_notes` columns).
@@ -161,20 +161,18 @@ The workflow does the same job as `pipeline.enrich_and_draft`, on the same table
 
 | Credential | Type | Content |
 |---|---|---|
-| Outreach database | Postgres | the outreach database, with SSL on for Supabase |
+| Outreach database | Postgres | the outreach database, with SSL on for a cloud database such as Neon |
 | Claude (Anthropic) | Anthropic | your API key |
-| FullEnrich | Header Auth | name `Authorization`, value `Bearer YOUR_KEY` |
-| MillionVerifier | Query Auth | name `api`, value your key |
+| Hunter | Hunter | your API key, from hunter.io/api-keys |
 
-3. Open the "Settings" node and fill in `sender_name`. City, sector and number of leads are there too.
-   No MillionVerifier or FullEnrich account: set `check_emails` or `use_fullenrich` to `false`.
+3. Open the "Settings" node and check `sender_name` (who signs), the city, the sector and the number of leads.
+   No Hunter account: set `check_emails` and `use_hunter` to `false`.
 4. Press "Execute workflow" and look at the result with `scripts.check_batch`.
 5. When you are happy, enable the "Every hour" node and activate the workflow.
 
 Good to know:
 
-- The Mosaid n8n stops a run after 10 minutes at most. That is why it takes 3 leads at a time and asks FullEnrich only 3 times
-  per lead. For 50 leads, use the Python command.
+- The Mosaid n8n stops a run after 10 minutes at most. That is why it takes 3 leads at a time. For 50 leads, use the Python command.
 - The Mosaid n8n cannot reach the Mosaid product database, by design. Give it the separate outreach database.
 - The workflow opens public websites. Keep the n8n firewall script of the Mosaid server switched on.
 - The n8n version writes with Claude only. Gemini works in the Python version.

@@ -47,7 +47,7 @@ def show_templates() -> None:
     print("Create these two templates in Meta > WhatsApp Manager > Message templates, category Marketing:\n")
     for language, text in copy_rules.WHATSAPP_TEMPLATE.items():
         print(f"Name: {get(f'WHATSAPP_TEMPLATE_{language.upper()}', f'mosaid_intro_{language}')}   Language: {language}")
-        print(f"{text % (name, company)}\n")
+        print(f"{text % copy_rules.signed(copy_rules.INTRO, language, name, company)}\n")
 
 
 def main() -> None:

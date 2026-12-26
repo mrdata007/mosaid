@@ -11,10 +11,20 @@ const plain = (t) => t.replace(/[\u2018\u2019]/g, "'").normalize('NFD').replace(
   .normalize('NFC').toLowerCase();
 const wordCount = (t) => t.split(/\s+/).filter((w) => /[a-z0-9\u0621-\u064a]/.test(plain(w))).length;
 const numbers = (t) => t.replace(/[٠-٩]/g, (d) => '٠١٢٣٤٥٦٧٨٩'.indexOf(d)).match(/\d+(?:[.,]\d+)*/g) || [];
-const finishEmail = (body, lang, name, company) => `${body.trim()}\n\n${name}\n${company}\n\n${RULES.optOut[lang]}`;
+const signed = (texts, lang, name, company) => (new RegExp(RULES.team).test(plain(name))
+  ? texts.team[lang].replace('%s', () => company)
+  : texts.person[lang].replace('%s', () => name).replace('%s', () => company));
+const finishEmail = (body, lang, name, company) => `${body.trim()}\n\n${signed(RULES.signature, lang, name, company)}\n\n${RULES.optOut[lang]}`;
+const linkWords = ['de', 'des', 'du', "d'", 'la', 'le', 'les', 'et', '&', 'en', 'pour', '-'];
+function shortCompany(text) {
+  const name = text.trim().replace(/\s+/g, ' ');
+  const words = (name.split(/ [-|–—:] | ?[(|]/)[0].trim() || name).split(' ').slice(0, 5);
+  while (words.length > 1 && linkWords.includes(plain(words[words.length - 1]))) words.pop();
+  return words.join(' ');
+}
 const renderWhatsapp = (msg, lang, companyName, name, company) => RULES.whatsapp[lang]
-  .replace('%s', () => name).replace('%s', () => company)
-  .replace('{{1}}', () => companyName.trim().split(/\s+/).slice(0, 5).join(' '))
+  .replace('%s', () => signed(RULES.intro, lang, name, company))
+  .replace('{{1}}', () => shortCompany(companyName))
   .replace('{{2}}', () => msg.trim());
 
 function checkDraft(draft, facts, companyName, name, company) {
@@ -69,10 +79,14 @@ function pageEmails(html, domain) {
   return [...new Set(all)].filter((e) => {
     const host = e.split('@')[1].replace(/^www\./, '');
     return !/\.(png|jpe?g|gif|webp|svg|css|js)$|@(example|domain|sentry|wixpress|email|votre)/.test(e)
+      && !/^(john?e?[._-]?doe|jane[._-]?doe|your[._-]?(e?mail|name)|votre[._-]?(e?mail|nom)|exemple|example)@/.test(e)
       && (host === domain || RULES.freeMail.includes(host));
   });
 }
 const isCompanyAddress = (e) => !RULES.freeMail.includes(e.split('@')[1]) && RULES.companyLocalParts.includes(e.split('@')[0]);
+// Hunter's answer about one address. Gmail, Yahoo...: good only if the mailbox answered.
+const emailStatus = (a) => (a?.status === 'webmail' && a.smtp_check ? 'verified'
+  : { valid: 'verified', accept_all: 'catchall', invalid: 'invalid', disposable: 'invalid' }[a?.status] || 'unverified');
 const roleFromTitle = (title) => {
   const t = plain(title || '');
   if (/\b(daf|cfo|raf)\b|financ/.test(t)) return 'daf';
@@ -153,55 +167,41 @@ return emails.length ? emails.map((email) => ({ json: { ...shared, email } })) :
 // NODE: Sort emails
 const rows = $('Collect text and emails').all().map((i) => i.json);
 const answers = $input.all().map((i) => i.json);
-const map = { ok: 'verified', catch_all: 'catchall', invalid: 'invalid', disposable: 'invalid' };
 const contacts = rows.filter((r) => r.email).map((r, i) => ({
-  email: r.email, email_status: map[answers[i]?.result] || 'unverified', email_source: 'website',
+  email: r.email, email_status: emailStatus(answers[i]), email_source: 'website',
   is_company_address: isCompanyAddress(r.email), role: 'unknown' }));
 const good = [...contacts, ...rows[0].checked].filter((c) => c.email_status === 'verified');
-const people = (lead().known_contacts || []).filter((k) => !k.email && (k.linkedin_url || /\S\s+\S/.test(k.full_name || '')))
-  .slice(0, 2).map((k) => ({ first_name: (k.full_name || '').split(' ')[0], last_name: (k.full_name || '').split(' ').slice(1).join(' '),
-    linkedin_url: k.linkedin_url || '', role: k.role }));
-const enrich = settings().use_fullenrich && !good.length && (people.length > 0 || !!lead().domain);
-return [{ json: { scraped_text: rows[0].text, contacts, checked: rows[0].checked, people, enrich, search: enrich && !people.length } }];
+const enrich = settings().use_hunter && !good.length && !!lead().domain;
+const person = (lead().known_contacts || []).filter((k) => !k.email && /\S\s+\S/.test((k.full_name || '').trim()))
+  .map((k) => { const [first_name, ...rest] = k.full_name.trim().split(/\s+/);
+    return { first_name, last_name: rest.join(' '), role: k.role, linkedin_url: k.linkedin_url || '' }; })[0] || null;
+return [{ json: { scraped_text: rows[0].text, contacts, checked: rows[0].checked, person, enrich } }];
 
-// NODE: Pick people
+// NODE: Pick emails
 const state = last('Sort emails');
-let people = state.people;
-if (!people.length) {
-  people = ($input.first().json.people || []).filter((p) => p.first_name && p.last_name).slice(0, 2).map((p) => ({
-    first_name: p.first_name, last_name: p.last_name, linkedin_url: p.social_profiles?.professional_network?.url || '',
-    role: roleFromTitle(p.employment?.current?.title) }));
+const have = new Set([...state.contacts, ...(lead().known_contacts || [])].map((c) => c.email));
+const rows = $input.all().map((i) => i.json);
+let found;
+if (state.person) {
+  found = rows.filter((r) => r.email).map((r) => ({ email: r.email, role: state.person.role,
+    full_name: `${state.person.first_name} ${state.person.last_name}`, linkedin_url: state.person.linkedin_url }));
+} else {
+  const all = rows.filter((r) => r.value).map((r) => ({ email: r.value, role: roleFromTitle(r.position),
+    full_name: [r.first_name, r.last_name].filter(Boolean).join(' '), linkedin_url: r.linkedin || '' }));
+  const shared = all.filter((c) => isCompanyAddress(c.email.toLowerCase())).slice(0, 2)
+    .map((c) => ({ email: c.email, role: 'unknown' }));
+  found = [...shared, ...all.filter((c) => !isCompanyAddress(c.email.toLowerCase()) && c.role !== 'unknown')];
 }
-const clean = (o) => Object.fromEntries(Object.entries(o).filter(([, v]) => v));
-const data = people.map((p, i) => ({ ...clean({ first_name: p.first_name, last_name: p.last_name,
-  linkedin_url: p.linkedin_url, company_name: lead().name, domain: lead().domain }),
-  enrich_fields: ['contact.work_emails'], custom: { ref: String(i) } }));
-return [{ json: { people, request: { name: 'Mosaid outreach', data } } }];
-
-// NODE: Read job number
-return [{ json: { enrichment_id: $input.first().json.enrichment_id || '', polls: 0 } }];
-
-// NODE: Read answer
-const before = last('Wait for FullEnrich');
-const answer = $input.first().json;
-const polls = before.polls + 1;
-const finished = ['FINISHED', 'CANCELED', 'CREDITS_INSUFFICIENT'].includes(answer.status);
-return [{ json: { enrichment_id: before.enrichment_id, polls, done: finished || polls >= (settings().fullenrich_checks || 3), data: answer.data || [] } }];
+found = found.map((c) => ({ ...c, email: c.email.toLowerCase() })).filter((c) => !have.has(c.email)).slice(0, 3);
+return found.length ? found.map((json) => ({ json })) : [{ json: { email: '' } }];
 
 // NODE: Choose channel
 const state = last('Sort emails');
 let found = [];
-if (state.enrich && $input.first().json.done) {
-  const people = last('Pick people').people;
-  const map = { DELIVERABLE: 'verified', HIGH_PROBABILITY: 'catchall', CATCH_ALL: 'catchall', INVALID: 'invalid',
-    INVALID_DOMAIN: 'invalid' };
-  found = $input.first().json.data.flatMap((d) => {
-    const best = d.contact_info?.most_probable_work_email;
-    const p = people[Number(d.custom?.ref)];
-    return best?.email && p ? [{ email: best.email.toLowerCase(), email_status: map[best.status] || 'unverified',
-      email_source: 'fullenrich', is_company_address: isCompanyAddress(best.email.toLowerCase()), role: p.role,
-      full_name: `${p.first_name} ${p.last_name}`.trim(), linkedin_url: p.linkedin_url }] : [];
-  });
+if (state.enrich) {
+  const answers = $input.all().map((i) => i.json);
+  found = $('Pick emails').all().map((i) => i.json).filter((c) => c.email).map((c, i) => ({
+    ...c, email_status: emailStatus(answers[i]), email_source: 'hunter', is_company_address: isCompanyAddress(c.email) }));
 }
 const l = lead();
 const contacts = [...state.contacts, ...found];

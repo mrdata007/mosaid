@@ -20,7 +20,7 @@ mosaid-outreach/
 ├── pipeline/
 │   ├── enrich_and_draft.py      the main step: website, emails, AI message
 │   ├── website.py               reads the homepage and the About page
-│   └── emails.py                FullEnrich and the email check
+│   └── emails.py                finds and checks emails with Hunter
 ├── outreach/
 │   ├── smartlead_sync.py        sends approved leads to Smartlead
 │   ├── whatsapp_sender.py       sends approved WhatsApp templates
@@ -50,7 +50,7 @@ mosaid-outreach/
 
 ## 1. Install
 
-You need Python 3.11 or newer and a Postgres 15+ database. On Supabase, create a **new project** for outreach only.
+You need Python 3.11 or newer and a Postgres 15+ database made for outreach only. [Neon](https://neon.com) has a free plan that is enough to start.
 Do not use the Mosaid product database.
 
 Everything below runs from this folder:
@@ -63,8 +63,8 @@ pip install -r requirements.txt
 cp .env.example .env
 ```
 
-Open `.env`. For the test batch, fill in: `DATABASE_URL`, `SENDER_NAME`, `APIFY_TOKEN`, `FULLENRICH_API_KEY`,
-`MILLIONVERIFIER_API_KEY` and `ANTHROPIC_API_KEY`. Nothing is sent without the Smartlead and WhatsApp keys.
+Open `.env`. For the test batch, fill in: `DATABASE_URL`, `APIFY_TOKEN`, `HUNTER_API_KEY`
+and `ANTHROPIC_API_KEY`. Nothing is sent without the Smartlead and WhatsApp keys.
 
 To use Gemini instead of Claude: `LLM_PROVIDER=gemini` and `GEMINI_API_KEY`.
 

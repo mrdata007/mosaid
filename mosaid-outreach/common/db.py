@@ -25,7 +25,7 @@ class Lead:
 
 
 def connect() -> psycopg.Connection:
-    # prepare_threshold=None: works through Supabase's connection pooler too.
+    # prepare_threshold=None: works through a connection pooler too.
     return psycopg.connect(require("DATABASE_URL"), row_factory=dict_row, prepare_threshold=None)
 
 

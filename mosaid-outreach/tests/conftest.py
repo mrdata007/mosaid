@@ -11,7 +11,7 @@ if "test" not in DATABASE.rsplit("/", 1)[-1]:
     raise SystemExit("TEST_DATABASE_URL must point to a database with 'test' in its name: the tests empty it.")
 SETTINGS = {
     "DATABASE_URL": DATABASE, "SENDER_NAME": "Yassine", "SENDER_COMPANY": "Mosaid", "APIFY_TOKEN": "k",
-    "FULLENRICH_API_KEY": "k", "MILLIONVERIFIER_API_KEY": "k", "ANTHROPIC_API_KEY": "k", "LLM_PROVIDER": "claude",
+    "HUNTER_API_KEY": "k", "ANTHROPIC_API_KEY": "k", "LLM_PROVIDER": "claude",
     "CLAUDE_MODEL": "claude-opus-5-6", "SMARTLEAD_API_KEY": "k", "SMARTLEAD_CAMPAIGN_BTP": "101",
     "SMARTLEAD_BODY_FORMAT": "html", "EMAIL_AUDIENCE": "company_addresses", "ENRICH_EVEN_IF_COMPANY_EMAIL": "false",
     "WHATSAPP_TOKEN": "k", "WHATSAPP_PHONE_NUMBER_ID": "555", "WHATSAPP_APP_SECRET": "app-secret",
@@ -43,6 +43,7 @@ def conn():
 @pytest.fixture
 def fake(monkeypatch):
     services = Fake()
+    emails._stopped.clear()
 
     def respond(module):
         def handler(request):

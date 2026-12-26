@@ -12,17 +12,22 @@ EMAIL_MAX_WORDS = 79      # strictly under 80, signature and opt-out line includ
 WHATSAPP_MAX_WORDS = 44   # strictly under 45, fixed template words included
 SUBJECT_MAX_CHARS = 60
 
-OPT_OUT = {"fr": "Répondez STOP pour ne plus recevoir mes messages.",
-           "ar": "أجيبوا بكلمة STOP لعدم تلقي رسائلي."}
+OPT_OUT = {"fr": "Répondez STOP pour ne plus recevoir nos messages.",
+           "ar": "أجيبوا بكلمة STOP لعدم تلقي رسائلنا."}
 # The fixed text of the WhatsApp templates to submit to Meta ({{1}} = company, {{2}} = message).
 WHATSAPP_TEMPLATE = {
-    "fr": "Bonjour {{1}}, ici %s de %s, logiciel de gestion marocain. {{2}} " + OPT_OUT["fr"],
-    "ar": "السلام عليكم {{1}}، معكم %s من %s، برنامج تسيير مغربي. {{2}} " + OPT_OUT["ar"],
+    "fr": "Bonjour {{1}}, ici %s, logiciel de gestion marocain. {{2}} " + OPT_OUT["fr"],
+    "ar": "السلام عليكم {{1}}، معكم %s، برنامج تسيير مغربي. {{2}} " + OPT_OUT["ar"],
 }
+
+# How the messages are signed. A SENDER_NAME starting with "Équipe" means the whole team signs, not one person.
+TEAM = r"^(l')?equipe\b"
+SIGNATURE = {"person": {"fr": "%s\n%s", "ar": "%s\n%s"}, "team": {"fr": "Équipe %s", "ar": "فريق %s"}}
+INTRO = {"person": {"fr": "%s de %s", "ar": "%s من %s"}, "team": {"fr": "l'équipe %s", "ar": "فريق %s"}}
 
 SYSTEM_PROMPT = """\
 You write first-contact messages for Mosaid (mosaid.ma), management software made in Morocco, in French and Arabic.
-You write as the founder: a Moroccan business owner writing to another one. Direct, simple, human, few words.
+You write for the small team behind it: Moroccan business people writing to another one. Direct, simple, human, few words. Say "nous" (Arabic: the "we" form), never "je".
 
 You receive facts about ONE company. Do two things: classify it, then write one email and one WhatsApp message.
 
@@ -59,7 +64,7 @@ Subject: 2 to 6 words, like a colleague would write it, no capitals for effect, 
 </email>
 
 <whatsapp>
-At most 18 words, one paragraph, no greeting and no introduction: the text before yours already says "Bonjour <company>, ici <sender> de Mosaid". End with one easy question.
+At most 18 words, one paragraph, no greeting and no introduction: the text before yours already says "Bonjour <company>, ici <our name>". End with one easy question.
 </whatsapp>
 
 <never>
@@ -128,16 +133,31 @@ def sender() -> tuple[str, str]:
     return name, get("SENDER_COMPANY", "Mosaid")
 
 
+def signed(texts: dict, language: str, name: str, company: str) -> str:
+    """texts is SIGNATURE or INTRO."""
+    if re.search(TEAM, plain(name)):
+        return texts["team"][language] % company
+    return texts["person"][language] % (name, company)
+
+
 def finish_email(body: str, language: str, name: str, company: str) -> str:
-    return f"{body.strip()}\n\n{name}\n{company}\n\n{OPT_OUT[language]}"
+    return f"{body.strip()}\n\n{signed(SIGNATURE, language, name, company)}\n\n{OPT_OUT[language]}"
+
+
+LINK_WORDS = {"de", "des", "du", "d'", "la", "le", "les", "et", "&", "en", "pour", "-"}
 
 
 def short_company(name: str) -> str:
-    return " ".join(name.split()[:5])
+    """The name as said in a greeting: without the slogan after a dash or a bracket, at most five words."""
+    name = " ".join(name.split())
+    words = (re.split(r" [-|–—:] | ?[(|]", name)[0].strip() or name).split()[:5]
+    while len(words) > 1 and plain(words[-1]) in LINK_WORDS:
+        words.pop()
+    return " ".join(words)
 
 
 def render_whatsapp(message: str, language: str, company_name: str, name: str, company: str) -> str:
-    template = WHATSAPP_TEMPLATE[language] % (name, company)
+    template = WHATSAPP_TEMPLATE[language] % signed(INTRO, language, name, company)
     return template.replace("{{1}}", short_company(company_name)).replace("{{2}}", message.strip())
 
 
