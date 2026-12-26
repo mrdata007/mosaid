@@ -328,6 +328,7 @@
     "done": "Brouillon annulé."
   },
   "rateName": {
+    "group_pension": "Retraite complémentaire de groupe (CIMR) : plafonds 2027",
     "cimr_deduction": "Déduction des cotisations CIMR",
     "cnss": "Cotisations CNSS",
     "cnss_hourly_days": "Conversion des heures en jours déclarés à la CNSS",
@@ -383,6 +384,7 @@
     "cimr_rate_missing": "Affilié à la CIMR, mais les taux CIMR de la société ne sont pas saisis (réglages de paie).",
     "negative_taxable_base": "Le net imposable est négatif : vérifiez la saisie.",
     "negative_net_to_pay": "Le net à payer est négatif (avances trop fortes ?). Corrigez la saisie.",
+    "employer_pension_over_limit": "La part patronale CIMR dépasse 18 % du salaire net imposable : l'excédent n'est plus exonéré d'IR. MOSAID ne l'ajoute pas au salaire imposable : voyez avec votre comptable.",
     "declared_days_over": "Plus de jours déclarés à la CNSS que le maximum d'un mois : vérifiez les jours saisis.",
     "declared_days_capped": "{{detail}} jours comptés : la CNSS en reçoit 26 au plus ce mois.",
     "declared_days_override": "Jours déclarés à la CNSS saisis ({{typed}}) au lieu des {{computed}} du prorata.",
