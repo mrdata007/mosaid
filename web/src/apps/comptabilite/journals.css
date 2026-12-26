@@ -28,7 +28,8 @@ html[data-customer] [data-bureau="list"][data-list^="compta."] {
     flex: 1;
     border-block-start: var(--bureau-border);
   }
-  .o-bureau-summary dl > div:last-child { color: var(--bureau-link); }
+  /* indigo means an action or a link: on a computer the amounts due stay in ink, as in Ventes */
+  @media (width < 48em) { .o-bureau-summary dl > div:last-child { color: var(--bureau-link); } }
   .o-list__cell:is([data-col="invoiceDate"], [data-col="date"]) { white-space: nowrap; }
   .o-list__cell:is([data-col="customer"], [data-col="supplier"], [data-col="partner"]) {
     overflow-wrap: anywhere;
@@ -42,7 +43,7 @@ html[data-customer] [data-bureau="list"][data-list^="compta."] {
     font-size: var(--mo-text-md);
     font-weight: 500;
   }
-  .o-list__cell[data-col="open"] .mo-money { color: var(--bureau-link); }
+  @media (width < 48em) { .o-list__cell[data-col="open"] .mo-money { color: var(--bureau-link); } }
   .o-list__cell[data-col="number"] { font-variant-numeric: tabular-nums; }
 }
 
