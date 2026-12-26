@@ -83,7 +83,8 @@ test('Recommandés: profile -> ranked feed -> Masquer -> Masqués -> Suivre -> S
   await page.goto('/a/marches/analyse?tab=resultats');
   const { data: totals } = (await (await before).json()) as { data: { won: number; total: number } };
   await page.goto('/a/marches/analyse?tab=anciens');
-  await page.getByRole('button', { name: 'Nouveau' }).click();
+  await page.getByRole('button', { name: 'Ajouter', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Saisir un de mes anciens résultats' }).click();
   const d = page.getByRole('dialog', { name: 'Nouvel ancien résultat' });
   await d.getByLabel('Date du résultat').fill('15/10/2026');
   await d.getByLabel('Résultat', { exact: true }).selectOption('perdu');
@@ -97,5 +98,17 @@ test('Recommandés: profile -> ranked feed -> Masquer -> Masqués -> Suivre -> S
   const wonLabel = totals.won > 1 ? 'gagnés' : 'gagné';
   await expect(page.getByText(`En tout : ${totals.won} ${wonLabel} sur ${totals.total + 1} décidés.`, { exact: true })).toBeVisible();
   await page.getByRole('tab', { name: 'Prix' }).click();
+  await page.getByText(/^Trop peu de dossiers/).first().click();
   await expect(page.getByText(/trop peu pour une médiane/).first()).toBeVisible();
+
+  // the full picture (1626): the real answers fill the four tabs
+  await page.getByRole('tab', { name: 'Vue d’ensemble' }).click();
+  await expect(page.getByRole('list', { name: 'Résultats de la période' })).toBeVisible();
+  await expect(page.getByRole('table', { name: 'Derniers résultats' }).getByText('Réfection de trottoirs E2E')).toBeVisible();
+  await page.getByRole('tab', { name: 'Marché public' }).click();
+  await expect(page.getByRole('list', { name: 'Par région' }).getByText('Rabat-Salé-Kénitra')).toBeVisible();
+  await page.getByRole('tab', { name: 'Acheteurs et concurrents' }).click();
+  await expect(page.getByRole('table', { name: 'Vos résultats par maître d\'ouvrage' }).getByText('Commune de Salé')).toBeVisible();
+  await page.getByRole('tab', { name: 'Contrats' }).click();
+  await expect(page.getByText('Aucun marché pour le moment.').or(page.getByRole('list', { name: 'Vos marchés' }))).toBeVisible();
 });
