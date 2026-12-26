@@ -355,7 +355,7 @@ describe('Créer une facture: the Acompte choices', () => {
       expect(text).not.toMatch(/[\u0660-\u0669\u06f0-\u06f9]/);
     }
     expect(Object.keys(d.refusal).sort()).toEqual(Object.keys(fr.invoiceDialog.deposit.refusal).sort());
-    expect(ar.factureForm.depositSubtitle).toBe('فاتورة دفعة مسبقة');
+    expect(ar.factureForm.depositSubtitle).toBe('فاتورة تسبيق');
     expect(ar.factureForm.totals.net).toBe('الصافي للأداء');
   });
 
@@ -398,7 +398,7 @@ describe('1571: a deposit invoice on the Arabic screen', () => {
           </ShellConfigProvider>
         </SessionGate>,
       );
-      expect(await screen.findByText('فاتورة دفعة مسبقة')).toBeInTheDocument();
+      expect(await screen.findByText('فاتورة تسبيق')).toBeInTheDocument();
       const all = document.body.textContent ?? '';
       // the document's own line text, as issued
       expect(all).toContain(text);
@@ -531,11 +531,11 @@ describe('1568 alignment: list tag, Acomptes rétablis, Avoir by money, Arabic t
     expect(ar.factureForm.totals.net).toBe('الصافي للأداء');
     expect(ar.factureForm.totals.gross).toBe('المبلغ مع الضريبة');
     expect(ar.invoiceDialog.deposit.amountLabel).toBe('المبلغ مع الضريبة');
-    expect(ar.factureForm.restoredTitle).toBe('الدفعات المسبقة المسترجعة');
+    expect(ar.factureForm.restoredTitle).toBe('التسبيقات المسترجعة');
     expect(JSON.stringify(ar)).not.toContain('الصافي المستحق');
     // 1571: a short label for the largest deposit
     expect(fr.invoiceDialog.deposit.room).toBe('Acompte maximum :');
-    expect(ar.invoiceDialog.deposit.room).toBe('الحد الأقصى للدفعة المسبقة:');
+    expect(ar.invoiceDialog.deposit.room).toBe('الحد الأقصى للتسبيق:');
     expect('locked' in fr.invoiceDialog.deposit.why).toBe(false);
   });
 });

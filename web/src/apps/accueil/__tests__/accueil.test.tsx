@@ -665,7 +665,7 @@ describe('G5 home: amounts never cut, the late figure once, next receipts', () =
       renderAt('/a/accueil/accueil', OWNER, [fixture(accountingDashboard, { ...dashboardFor(OWNER), sales: { draft: { count: 0, centimes: 0 }, unpaid: { count: 812, centimes: 2_366_351_240 }, overdue: { count: 3, centimes: 960_000 } } })]);
       await waitFor(() => expect(tile('owed')).toBeInTheDocument());
       expect(within(tile('owed')).getByText('الزبناء مدينون لي')).toBeInTheDocument();
-      expect(within(tile('owe')).getByText('عليّ أن أدفع')).toBeInTheDocument();
+      expect(within(tile('owe')).getByText('عليّ أداؤه')).toBeInTheDocument();
       const fit = tile('owed').querySelector('.o-accueil__big .o-fit') as HTMLElement;
       // the app writes money with Latin digits in both languages (format.ts LOCALE fr-MA): the hint counts those
       expect(money(fit.textContent)).toBe('23 663 512,40 DH');

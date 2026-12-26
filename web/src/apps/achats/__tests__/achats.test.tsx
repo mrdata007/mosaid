@@ -156,10 +156,10 @@ describe('supplier mail actions', () => {
       await user.type(to, 'edited@example.test');
       if (rfq) await user.click(screen.getByLabelText('Enregistrer cette adresse sur la fiche fournisseur'));
       await user.click(screen.getByRole('button', { name: 'العربية' }));
-      expect(preview).toHaveTextContent(rfq ? 'طلب عرض سعر' : 'أمر شراء');
+      expect(preview).toHaveTextContent(rfq ? 'طلب أثمان' : 'سند الطلب');
       const message = screen.getByLabelText('Message');
       expect(message).toHaveAttribute('dir', 'rtl');
-      expect(screen.getByTestId('send-preview-body')).toHaveTextContent(rfq ? 'آجال التسليم' : 'نرفق لكم أمر الشراء');
+      expect(screen.getByTestId('send-preview-body')).toHaveTextContent(rfq ? 'آجال التسليم' : 'نرفق لكم سند الطلب');
       await user.clear(message);
       await user.type(message, 'اختبار');
       expect(preview).toHaveTextContent('اختبار');

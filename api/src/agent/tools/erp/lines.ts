@@ -45,7 +45,7 @@ export async function prepareLines(
   function prepare(payload: Record<string, unknown>, summary: string[], inclusive: boolean, lines: Line[], labels: string[]): Prepared {
     if (lines.length > 40) throw new ToolStop('preview_too_large');
     const { ht, vat, ttc } = totals(lines, inclusive);
-    const title = quote ? t('Créer un devis en brouillon', 'إنشاء مسودة عرض سعر')
+    const title = quote ? t('Créer un devis en brouillon', 'إنشاء مسودة عرض أثمان')
       : t('Créer une facture en brouillon', 'إنشاء مسودة فاتورة');
     const unit = inclusive ? t('TTC', 'شامل الضريبة') : t('HT', 'دون الضريبة');
     const diff = lines.map((l, i) => ({
@@ -64,7 +64,7 @@ export async function prepareLines(
         ],
         records: [{
           type: quote ? 'quote' : 'invoice', id: null, change: 'create',
-          label: quote ? t('Devis en brouillon', 'مسودة عرض السعر') : t('Facture en brouillon', 'مسودة الفاتورة'),
+          label: quote ? t('Devis en brouillon', 'مسودة عرض الأثمان') : t('Facture en brouillon', 'مسودة الفاتورة'),
           route: quote ? '/a/ventes/devis' : '/a/comptabilite/factures',
         }],
         needsPin: false, reversible: true,
@@ -104,7 +104,7 @@ export async function prepareLines(
       };
     });
     return prepare({ customerId, lines, expectedPricesIncludeVat: pricesIncludeVat },
-      command.input.catalogueOnly ? [customer.name, t('Prix du catalogue', 'سعر الكتالوج')] : [customer.name],
+      command.input.catalogueOnly ? [customer.name, t('Prix du catalogue', 'ثمن الدليل')] : [customer.name],
       pricesIncludeVat, lines, labels);
   }
 

@@ -306,7 +306,7 @@ describe('Paramètres › Facturation (V8)', () => {
     expect(live).toHaveAccessibleDescription(/Lecture seule/);
     expect(screen.getByText('Taux de TVA')).toBeInTheDocument();
     expect(screen.getByText('20 %, 14 % (plus en vigueur en 2026), Exonéré (0 %)')).toBeInTheDocument();
-    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Devis & Commandes', 'Facturation']);
+    expect(screen.getAllByRole('heading', { level: 2 }).map((h) => h.textContent)).toEqual(['Devis et commandes', 'Facturation']);
     await user.click(ttc);
     expect(ttc).not.toBeChecked();
     await waitFor(() => expect(calls('quotes.list')).toHaveLength(1));
@@ -341,11 +341,11 @@ describe('Paramètres › Facturation (V8)', () => {
     await setLanguage('ar');
     try {
       const { user, calls } = renderAt('/a/ventes/parametres', { permissions: [...MANAGER, 'company.edit'], company: { pricesIncludeVat: true }, hasDocuments: true });
-      const ttc = await screen.findByRole('checkbox', { name: 'أثمان مع الضريبة' });
+      const ttc = await screen.findByRole('checkbox', { name: 'الأثمان مع الضريبة' });
       await user.click(ttc);
       await user.click(screen.getByRole('button', { name: 'حفظ' }));
       const dialog = await screen.findByRole('dialog');
-      expect(within(dialog).getByText('تغيير طريقة إدخال الأسعار (HT / TTC)')).toBeInTheDocument();
+      expect(within(dialog).getByText('تغيير طريقة إدخال الأثمان (HT / TTC)')).toBeInTheDocument();
       expect(calls('company.set_prices_include_vat')).toHaveLength(0);
       await user.click(within(dialog).getByRole('button', { name: 'نعم، غيّر الطريقة' }));
       await waitFor(() => expect(calls('company.set_prices_include_vat').map((c) => c.input)).toEqual([{ on: false }]));

@@ -28,7 +28,7 @@ async function assertCleanCopy(page: Page) {
   const text = await page.locator('main').innerText();
   expect(text).not.toMatch(/\bSaid\b/i);
   expect(text).not.toMatch(ARABIC_INDIC);
-  // The order is « Commande client / fournisseur », never « bon de commande » (docs/glossary/ui-terms.md)
+  // The order is « Commande client / fournisseur », never « bon de commande » (web/src/i18n/GLOSSARY.md)
   const bonDeCommande = text.match(/\bbons? de commande\b/gi);
   expect(bonDeCommande).toBeNull();
 }

@@ -20,6 +20,10 @@
     "status": "Statut"
   },
   "filters": {
+    "demande": "Demandées",
+    "commande": "Commandées",
+    "transfere": "Transférées",
+    "refuse": "Refusées",
     "mine": "Mes chantiers",
     "active": "En cours",
     "archived": "Archivés",

@@ -190,7 +190,7 @@ test('real API Marchés: create -> lot -> lines (14,17) -> papers -> check (vent
   await owner.getByRole('button', { name: "Répondre à l'appel d'offres", exact: true }).click();
   await owner.getByRole('dialog', { name: "Répondre à cet appel d'offres ?" }).getByRole('button', { name: 'Confirmer' }).click();
   const gate = owner.getByRole('list', { name: 'Prêt à déposer ?' });
-  await expect(gate.getByText('Décision « Go » prise')).toBeVisible();
+  await expect(gate.getByText('Décision de répondre prise')).toBeVisible();
   await expect(gate.getByText('1 caution provisoire pas encore active')).toBeVisible();
 
   // 7. W10b: ventes sets the caution up in its form and asks the check; the Checker approves it in Vérification

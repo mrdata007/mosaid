@@ -18,7 +18,7 @@ const CALC_PRICE_LIST_FIELDS: readonly ImportFieldDef[] = Object.freeze([
     kind: 'code',
     example: 'IPE200',
     help: "60 caractères au plus. Vide : la désignation sert de référence. C'est la référence qui permet de mettre la liste à jour.",
-    helpAr: 'ما لا يزيد عن 60 حرفاً. إذا تُرك فارغاً: يُستعمل البيان كمرجع. المرجع هو ما يسمح بتحديث القائمة.',
+    helpAr: 'ما لا يزيد عن 60 حرفاً. إذا تُرك فارغاً: يُستعمل البيان كمرجع. المرجع هو ما يسمح بتحديث اللائحة.',
   },
   {
     key: 'designation',
@@ -39,7 +39,7 @@ const CALC_PRICE_LIST_FIELDS: readonly ImportFieldDef[] = Object.freeze([
     kind: 'code',
     example: 'kg',
     help: "Le prix est pour UNE unité. Vide : le prix sert pour toute unité. 20 caractères au plus.",
-    helpAr: 'السعر لوحدة واحدة. إذا تُرك فارغاً: يصلح السعر لأي وحدة. ما لا يزيد عن 20 حرفاً.',
+    helpAr: 'الثمن لوحدة واحدة. إذا تُرك فارغاً: يصلح الثمن لأي وحدة. ما لا يزيد عن 20 حرفاً.',
   },
   {
     key: 'unitPrice',
@@ -75,7 +75,7 @@ const CALC_PRICE_LIST_FIELDS: readonly ImportFieldDef[] = Object.freeze([
   {
     key: 'priceDate',
     labelFr: 'Date du prix',
-    labelAr: 'تاريخ السعر',
+    labelAr: 'تاريخ الثمن',
     aliases: ['Date', 'Date prix', 'Date tarif', 'Date de mise à jour', 'Mise à jour', 'Valable du', 'Price date'],
     kind: 'date',
     example: '2026-12-05',
@@ -87,7 +87,7 @@ const CALC_PRICE_LIST_FIELDS: readonly ImportFieldDef[] = Object.freeze([
 export const CALC_PRICE_LIST_IMPORT_META: ImportTargetMeta = Object.freeze(withArabic({
   key: 'calc_price_list',
   labelFr: 'Liste de prix fournisseur (Calculateur de devis)',
-  labelAr: 'قائمة أسعار المورد (حاسبة التكلفة)',
+  labelAr: 'لائحة أثمان المورّد (حاسبة التكلفة)',
   pack: false,
   maxRows: CALC_PRICE_LIST_MAX_ROWS,
   partial: true,

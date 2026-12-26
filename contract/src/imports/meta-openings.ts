@@ -93,7 +93,7 @@ function openItemFields(side: 'customer' | 'supplier'): ImportFieldDef[] {
     {
       key: 'docType',
       labelFr: 'Type de pièce',
-      labelAr: 'نوع المستند',
+      labelAr: 'نوع الوثيقة',
       aliases: ['move_type', 'Type', 'Type de facture', 'Type de document', 'Type de mouvement', 'Invoice type'],
       kind: 'text',
       example: customer ? 'Facture client' : 'Facture fournisseur',

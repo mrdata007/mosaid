@@ -64,10 +64,10 @@ export const requestPath = (id: string) => `/a/chantiers/demandes/${id}`;
 const REQUEST_SEARCH = {
   filters: [
     { id: 'mine', labelKey: ck('filters.mineRequests'), group: 1 },
-    { id: 'demande', labelKey: statusKey('demande'), group: 2 },
-    { id: 'commande', labelKey: statusKey('commande'), group: 2 },
-    { id: 'transfere', labelKey: statusKey('transfere'), group: 2 },
-    { id: 'refuse', labelKey: statusKey('refuse'), group: 2 },
+    { id: 'demande', labelKey: ck('filters.demande'), group: 2 },
+    { id: 'commande', labelKey: ck('filters.commande'), group: 2 },
+    { id: 'transfere', labelKey: ck('filters.transfere'), group: 2 },
+    { id: 'refuse', labelKey: ck('filters.refuse'), group: 2 },
   ],
   groupBys: [
     { id: 'status', labelKey: ck('groupBy.status') },

@@ -154,7 +154,7 @@ describe('a statement file the server refuses, or reads without some of its line
   it.each([
     ['fr', ['Ce fichier n’a pas pu être lu', 'Ligne 8, colonne « Sens » : « X » ne convient pas', 'Ligne 9 : le montant manque', '… et 18 autres erreurs.',
       'Corrigez le fichier, puis choisissez-le à nouveau. Vous pouvez aussi saisir (ou coller) les lignes à la main ci-dessous.'], 'Saisir à la main', 'Une erreur est survenue'],
-    ['ar', ['تعذّرت قراءة هذا الملف', 'السطر 8، العمود «\u2068Sens\u2069»: «\u2068X\u2069» غير مناسب', 'السطر 9: المبلغ ناقص', '… و18 خطأً آخر.', 'يمكنك أيضاً إدخال الأسطر (أو لصقها) يدوياً أدناه.'],
+    ['ar', ['تعذّرت قراءة هذا الملف', 'السطر 8، العمود «\u2068Sens\u2069»: «\u2068X\u2069» غير مناسب', 'السطر 9: المبلغ ناقص', '… و18 خطأً آخر.', 'يمكنك أيضاً إدخال السطور (أو لصقها) يدوياً أدناه.'],
       'الإدخال يدوياً', 'حدث خطأ'],
   ] as const)('%s: names each line and column, and offers to type the lines', async (language, texts, byHand, generic) => {
     const issues = [{ kind: 'direction', line: 8, column: 'Sens', value: 'X' }, { kind: 'noAmount', line: 9, column: null, value: '' }];
@@ -170,7 +170,7 @@ describe('a statement file the server refuses, or reads without some of its line
 
   it.each([
     ['fr', ['Page 2 : « 0123AB 05 12 FRAIS | 45,00 » n’a pas pu être lu.', 'Vous pouvez aussi saisir (ou coller) les lignes à la main ci-dessous.'], 'Corrigez le fichier'],
-    ['ar', ['الصفحة 2: تعذّرت قراءة «\u20680123AB 05 12 FRAIS | 45,00\u2069».', 'يمكنك أيضاً إدخال الأسطر (أو لصقها) يدوياً أدناه.'], 'صحّح الملف'],
+    ['ar', ['الصفحة 2: تعذّرت قراءة «\u20680123AB 05 12 FRAIS | 45,00\u2069».', 'يمكنك أيضاً إدخال السطور (أو لصقها) يدوياً أدناه.'], 'صحّح الملف'],
   ] as const)('%s: takes a PDF; a refused one names the page, and nobody is asked to correct the bank\'s PDF', async (language, texts, correctIt) => {
     const issues = [{ kind: 'pdfLine', line: 2, column: null, value: '0123AB 05 12 FRAIS | 45,00' }];
     const { choose } = await open([{ status: 200, body: good }, { status: 400, body: { code: 'invalid_input', issues, count: 1 } }], language);

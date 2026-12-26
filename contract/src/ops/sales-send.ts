@@ -58,7 +58,7 @@ export const SalesSendOutput = z.strictObject({
 // The words of the e-mail that both sides need (the server sends them, the preview shows them): one source.
 const WORDS = {
   fr: { quote: 'Devis', invoice: 'Facture', credit_note: 'Avoir', order: 'Bon de commande', quote_proforma: 'Facture pro forma', order_proforma: 'Facture pro forma' },
-  ar: { quote: 'عرض سعر', invoice: 'فاتورة', credit_note: 'إشعار دائن', order: 'طلبية', quote_proforma: 'فاتورة أولية', order_proforma: 'فاتورة أولية' },
+  ar: { quote: 'عرض أثمان', invoice: 'فاتورة', credit_note: 'إشعار دائن', order: 'طلبية', quote_proforma: 'فاتورة أولية', order_proforma: 'فاتورة أولية' },
 } as const;
 
 // \s covers CR, LF and the Unicode line / paragraph separators: no line break survives into a subject or a file name

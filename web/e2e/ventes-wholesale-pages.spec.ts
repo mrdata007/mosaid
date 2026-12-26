@@ -174,7 +174,7 @@ for (const lang of ['fr', 'ar']) {
     const name = REP_CUSTOMERS[0]!.name;
     const customer = body.getByRole('button', { name, exact: true });
     await expect(customer).toBeVisible();
-    await expect(customer).toHaveAccessibleDescription(lang === 'ar' ? /^قريب من السقف الرصيد المفتوح \u2066?800,00\u00a0DH\u2069?$/ : /^Proche de la limite Solde ouvert 800,00\u00a0DH$/);
+    await expect(customer).toHaveAccessibleDescription(lang === 'ar' ? /^قريب من السقف المبلغ المستحق \u2066?800,00\u00a0DH\u2069?$/ : /^Proche de la limite Montant dû 800,00\u00a0DH$/);
     await expect(customer.locator('.mo-money')).toHaveAttribute('dir', 'ltr');
     await expect(customer.locator('.mo-money')).toHaveText(lang === 'ar' ? /^\u2066?800,00\sDH\u2069?$/ : /^800,00\sDH$/);
     await fits(page);

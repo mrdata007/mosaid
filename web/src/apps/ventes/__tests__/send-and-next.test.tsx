@@ -242,7 +242,7 @@ describe('Envoyer par e-mail — a quote', () => {
     const message = within(dialog).getByLabelText('Message') as HTMLTextAreaElement;
     expect(message.value).toMatch(/^السلام عليكم Menuiserie Atlas/);
     expect(message).toHaveAttribute('dir', 'rtl');
-    expect(within(dialog).getByTestId('send-preview')).toHaveTextContent('عرض سعر — Atelier Démo');
+    expect(within(dialog).getByTestId('send-preview')).toHaveTextContent('عرض أثمان — Atelier Démo');
     await user.click(sendButton(dialog));
     await waitFor(() => expect(sends()).toHaveLength(1));
     expect(sends()[0]!.input).toMatchObject({ language: 'ar' });

@@ -581,7 +581,7 @@
     "creditStatus": {"posted": "Comptabilisé", "cancelled": "Annulé"},
     "paymentState": {
       "not_paid": "Non payée",
-      "partial": "Partiellement réglée",
+      "partial": "Partiellement payée",
       "in_payment": "En paiement",
       "paid": "Payée",
       "credited": "Soldée par avoir",
@@ -589,14 +589,14 @@
     },
     "filters": {
       "mine": "Mes factures",
-      "draft": "Brouillon",
+      "draft": "Brouillons",
       "posted": "Comptabilisées",
       "cancelled": "Annulées",
-      "unpaid": "Impayées",
+      "unpaid": "Non payées",
       "paid": "Payées",
       "overdue": "En retard"
     },
-    "creditFilters": {"mine": "Mes avoirs", "draft": "Brouillon", "posted": "Comptabilisés", "cancelled": "Annulés", "unpaid": "Impayés", "paid": "Payés", "overdue": "En retard"},
+    "creditFilters": {"mine": "Mes avoirs", "draft": "Brouillons", "posted": "Comptabilisés", "cancelled": "Annulés", "unpaid": "Impayés", "paid": "Payés", "overdue": "En retard"},
     "groupBy": {
       "customer": "Client",
       "status": "Statut"
@@ -632,13 +632,13 @@
       "endorsed": "Endossé"
     },
     "filters": {
-      "recorded": "Enregistré",
-      "deposited": "Déposé",
-      "cleared": "Encaissé",
-      "paidOut": "Payé",
-      "bounced": "Rejeté",
-      "cancelled": "Annulé",
-      "endorsed": "Endossé"
+      "recorded": "Enregistrés",
+      "deposited": "Déposés",
+      "cleared": "Encaissés",
+      "paidOut": "Payés",
+      "bounced": "Rejetés",
+      "cancelled": "Annulés",
+      "endorsed": "Endossés"
     },
     "actions": {
       "linkReturn": "Associer les lignes à la facture d’origine",
@@ -740,7 +740,7 @@
     },
     "creditStatus": {"confirmed": "Comptabilisé", "rejected": "Refusé", "cancelled": "Annulé"},
     "filters": {
-      "proposed": "Brouillon",
+      "proposed": "Brouillons",
       "needs_check": "À compléter",
       "confirmed": "Comptabilisées",
       "rejected": "Refusées",
@@ -2049,6 +2049,9 @@
     }
   },
   "bankAccounts": {
+    "holder": "Titulaire du compte",
+    "prepare": "Préparer un ordre de virement",
+    "explain": "Choisissez les paiements fournisseurs à inclure dans le PDF à remettre à la banque. Aucun virement n’est effectué ici.",
     "title": "Comptes bancaires",
     "new": "Nouveau compte bancaire",
     "empty": "Aucun compte bancaire configuré. Les comptes de l’entreprise (banque et RIB) s’affichent ici.",
@@ -2343,7 +2346,7 @@
         "rent": "Loyer",
         "loan": "Crédit",
         "leasing": "Leasing",
-        "utilities": "Eau & électricité",
+        "utilities": "Eau et électricité",
         "insurance": "Assurance",
         "accountant": "Comptable",
         "tax": "Impôts / IS",
@@ -2461,7 +2464,7 @@
       "lcn": "LCN"
     },
     "all": "Tous",
-    "empty": "Aucun chèque ni effet émis pour ce filtre.",
+    "empty": "Aucun chèque ni effet émis à afficher.",
     "pieces_one": "{{count}} pièce",
     "pieces_other": "{{count}} pièces",
     "note": "Lecture seule : cet écran ne change l'état d'aucun chèque ni effet."

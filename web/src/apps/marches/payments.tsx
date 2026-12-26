@@ -31,7 +31,7 @@ function InterestCell({ r }: { r: PaymentRow }) {
   if (c.kind === 'amount') return <Money centimes={c.centimes} />;
   if (c.kind === 'missing')
     return (
-      <span className="o-mp-chip" data-tone="orange" title={c.quarters.join(', ')}>
+      <span className="o-mp-chip" data-tone="orange" title={mt('pay.missingRateHint', { quarters: c.quarters.join(', ') })}>
         {label(mk('pay.missingRate'))}
       </span>
     );
@@ -79,15 +79,15 @@ export function PaymentsTable({ contractId, state }: { contractId: string | null
       <table className="o-list o-mp-pay" aria-label={label(mk('pay.title'))}>
         <thead>
           <tr>
-            <th className="o-list__head">{label(mk('pay.contract'))}</th>
+            <th className="o-list__head" data-col="contract">{label(mk('pay.contract'))}</th>
             <th className="o-list__head">{label(mk('pay.decompte'))}</th>
             <th className="o-list__head">{label(mk('pay.invoice'))}</th>
-            <th className="o-list__head o-mp-num">{label(mk('pay.base'))}</th>
-            <th className="o-list__head">{label(mk('pay.filedOn'))}</th>
-            <th className="o-list__head">{label(mk('pay.serviceFaitOn'))}</th>
-            <th className="o-list__head">{label(mk('pay.dueOn'))}</th>
-            <th className="o-list__head">{label(mk('pay.paidOn'))}</th>
-            <th className="o-list__head o-mp-num">{label(mk('pay.daysLate'))}</th>
+            <th className="o-list__head o-mp-num" data-col="base">{label(mk('pay.base'))}</th>
+            <th className="o-list__head" data-col="date">{label(mk('pay.filedOn'))}</th>
+            <th className="o-list__head" data-col="date">{label(mk('pay.serviceFaitOn'))}</th>
+            <th className="o-list__head" data-col="date">{label(mk('pay.dueOn'))}</th>
+            <th className="o-list__head" data-col="date">{label(mk('pay.paidOn'))}</th>
+            <th className="o-list__head o-mp-num" data-col="daysLate">{label(mk('pay.daysLate'))}</th>
             <th className="o-list__head o-mp-num">{label(mk('pay.interest'))}</th>
             <th className="o-list__head">{label(mk('pay.state'))}</th>
           </tr>
@@ -106,16 +106,16 @@ export function PaymentsTable({ contractId, state }: { contractId: string | null
                 </td>
                 <td className="o-list__cell">{r.invoiceId ? r.invoiceNumber ?? label(mk('pay.draftInvoice')) : ''}</td>
                 <td className="o-list__cell o-mp-num">{clock && <Money centimes={r.baseCentimes} />}</td>
-                <td className="o-list__cell" dir="ltr">
+                <td className="o-list__cell o-mp-date" dir="ltr">
                   {clock ? dateText(r.filedOn) : ''}
                 </td>
-                <td className="o-list__cell" dir="ltr">
+                <td className="o-list__cell o-mp-date" dir="ltr">
                   {clock ? dateText(r.serviceFaitOn) : ''}
                 </td>
-                <td className="o-list__cell" dir="ltr">
+                <td className="o-list__cell o-mp-date" dir="ltr">
                   {dateText(r.dueOn)}
                 </td>
-                <td className="o-list__cell" dir="ltr">
+                <td className="o-list__cell o-mp-date" dir="ltr">
                   {dateText(r.paidOn)}
                 </td>
                 <td className="o-list__cell o-mp-num" data-tone={r.daysLate > 0 ? 'red' : undefined}>

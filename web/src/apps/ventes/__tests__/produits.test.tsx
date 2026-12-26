@@ -166,7 +166,7 @@ describe('Produits kanban / list (V-10)', () => {
     const { user, calls } = renderAt('/a/ventes/produits?view=list');
     await screen.findByRole('cell', { name: FIRST.name });
     await user.click(screen.getByRole('button', { name: 'Afficher les options de recherche' }));
-    await user.click(screen.getByRole('menuitemcheckbox', { name: 'Archivé' }));
+    await user.click(screen.getByRole('menuitemcheckbox', { name: 'Archivés' }));
     await waitFor(() => expect(calls('stock.items').at(-1)!.input).toMatchObject({ filters: ['archived'] }));
     const archived = all.filter((p) => !p.active);
     expect(await screen.findByText(`1-${archived.length} / ${archived.length}`)).toBeInTheDocument();

@@ -156,14 +156,16 @@ export function LinesEditor<D, L>({ def, draft, editable, onChange, error, ctx }
   const lines = def.get(draft);
   const replace = (i: number, l: L) => onChange(def.set(draft, lines.map((x, j) => (j === i ? l : x))));
   // optional columns (V-48 / I-103): chosen per visit in the menu at the header's end, as the reference's one2many
-  const optional = def.columns.filter((c) => c.optional);
+  // (a column a total depends on is not a choice while a line has it)
+  const set = (c: (typeof def.columns)[number]) => !!c.whenSet && lines.some((l) => !!c.get(l, ctx));
+  const optional = def.columns.filter((c) => c.optional && !set(c));
   // the person's own choices in the menu win; otherwise 'show', or what the lines ask for (useAutoShow, e.g. Lot)
   const auto = (def.useAutoShow ?? noAutoShow)(lines);
   const [chosen, setChosen] = useState<ReadonlyMap<string, boolean>>(() => new Map());
   const isShown = (c: (typeof optional)[number]) => chosen.get(c.id) ?? (c.optional === 'show' || auto.includes(c.id));
   const shown = new Set(optional.filter(isShown).map((c) => c.id));
   const gone = (def.useHiddenColumns ?? noHidden)(lines);
-  const columns = def.columns.filter((c) => (!c.optional || shown.has(c.id)) && !gone.includes(c.id));
+  const columns = def.columns.filter((c) => (!c.optional || shown.has(c.id) || set(c)) && !gone.includes(c.id));
   const toggle = (id: string) => setChosen((m) => new Map([...m, [id, !shown.has(id)]]));
   const Extra = def.extra;
   const product = showStubs() ? undefined : def.columns.find((c) => c.id === 'product');

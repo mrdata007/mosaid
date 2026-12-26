@@ -41,7 +41,7 @@ async function checkPurchaseEmail(kind: 'rfq' | 'purchase_order') {
   await expect(dialog).toHaveCount(0);
   const sent = await deliveries();
   expect(sent).toHaveLength(1);
-  expect(sent[0]!.subject).toContain(rfq ? 'Demande de prix' : 'أمر شراء');
+  expect(sent[0]!.subject).toContain(rfq ? 'Demande de prix' : 'سند الطلب');
   expect(sent[0]!.attachments).toEqual([file]);
   expect(sent[0]!.bytes[0]).toBeGreaterThan(500);
   const result = await op(owner, 'purchase_orders.get', { purchaseOrderId: poId });

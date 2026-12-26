@@ -140,7 +140,7 @@ function Items<D,L>({ heading, def, draft, editable, change, ctx, error }: Lines
         return c && <Cell col={c} line={line} ctx={ctx} rowLabel={String(i + 1)} editable={false} onChange={replace} />;
       };
       if (canEdit && active === key) return <div className="o-desk-edit" ref={editor} tabIndex={-1} role="group" aria-label={t('bureau.edit')} key={key}>
-        {cols.filter(c => c.id !== 'ht' && c.optional !== 'hide').map(c =>
+        {cols.filter(c => c.id !== 'ht' && (c.optional !== 'hide' || (c.whenSet && c.get(line,ctx)))).map(c =>
           <div key={c.id} data-col={c.id}>
             <span>{label(c.labelKey)}{c.positive && ' *'}</span>
             <Cell col={c} line={line} ctx={ctx} rowLabel={String(i + 1)} editable onChange={replace} />
@@ -150,7 +150,8 @@ function Items<D,L>({ heading, def, draft, editable, change, ctx, error }: Lines
           <button type="button" onClick={() => close(i)}>{t('bureau.done')}</button>
         </footer>
       </div>;
-      const price = parseMoney(String(value('price') ?? ''));
+      // a discounted line reads quantity × price before discount, then the rate: an invoice's own price is already net
+      const price = parseMoney(String(value('listPrice') || (value('price') ?? '')));
       const quantity = col('qty');
       const discount = value('discount');
       const content = <>
@@ -158,7 +159,7 @@ function Items<D,L>({ heading, def, draft, editable, change, ctx, error }: Lines
         <span className="o-desk-equation">
           {price === null && quantity ? <>{label(quantity.labelKey)} <bdi>{field('qty')}</bdi></>
             : <bdi dir="ltr">{field('qty')}{times}{price !== null && <Money centimes={price} />}</bdi>}
-          {discount != null && discount !== '' && <small>{t('bureau.discount') + ' ' + String(discount) + '%'}</small>}
+          {discount != null && discount !== '' && <small>{t('bureau.discount') + ' '}<bdi>{t('preview.discountRate', { rate: String(discount).replace(/,00$/, '') })}</bdi></small>}
         </span>
         <strong>{field('ht')}</strong>
       </>;

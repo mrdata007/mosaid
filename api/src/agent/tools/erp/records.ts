@@ -84,7 +84,7 @@ export async function prepareRecord(read: ReadOp, lang: Lang, command: RecordCom
   if (accept && quote.lines.length > 39) throw new ToolStop('preview_too_large');
   if (quote.status !== 'draft' && !(accept && quote.status === 'sent')) throw new ToolStop('invalid_transition');
   const records: Prepared['preview']['records'] = [{
-    type: 'quote', id: quote.id, label: quote.displayNumber ?? t('Devis en brouillon', 'مسودة عرض السعر'),
+    type: 'quote', id: quote.id, label: quote.displayNumber ?? t('Devis en brouillon', 'مسودة عرض الأثمان'),
     route: `/a/ventes/devis/${quote.id}`, change: 'update',
   }];
   if (accept) {
@@ -98,12 +98,12 @@ export async function prepareRecord(read: ReadOp, lang: Lang, command: RecordCom
     // Enforce draft-only cancellation under the write lock if another tab numbered it after preparation.
     payload: accept ? { quoteId: quote.id, expectedRevision: quote.confirmRevision } : { quoteId: quote.id, draftOnly: true },
     preview: {
-      title: accept ? t('Confirmer le devis et créer la commande', 'تأكيد عرض السعر وإنشاء الطلب')
-        : t('Annuler le brouillon de devis', 'إلغاء مسودة عرض السعر'),
+      title: accept ? t('Confirmer le devis et créer la commande', 'تأكيد عرض الأثمان وإنشاء الطلبية')
+        : t('Annuler le brouillon de devis', 'إلغاء مسودة عرض الأثمان'),
       summary: [quote.customerName,
-        ...(accept && quote.status === 'draft' ? [t('Le devis sera numéroté.', 'سيُمنح عرض السعر رقماً.')] : []),
+        ...(accept && quote.status === 'draft' ? [t('Le devis sera numéroté.', 'سيُمنح عرض الأثمان رقماً.')] : []),
         accept
-        ? t('Le devis restera accepté même si la commande est annulée.', 'سيبقى عرض السعر مقبولاً حتى في حال إلغاء الطلب.')
+        ? t('Le devis restera accepté même si la commande est annulée.', 'سيبقى عرض الأثمان مقبولاً حتى في حال إلغاء الطلبية.')
         : t('Cette annulation est définitive.', 'هذا الإلغاء نهائي.')],
       diff: [{
         field: 'status', label: status, before: quote.status === 'draft' ? draft : t('Envoyé', 'مُرسل'),

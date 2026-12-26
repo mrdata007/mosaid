@@ -240,6 +240,8 @@
     },
     "draftRefused": "Enregistrement refusé. La modification de l'emplacement ou du prix nécessite le droit de gérer les achats. Votre saisie est conservée.",
     "columns": {
+      "supplier": "Fournisseur",
+      "date": "Date",
       "supplierRef": "Référence fournisseur"
     },
     "filters": {
@@ -260,7 +262,11 @@
     },
     "smart": {
       "po": "Commande fournisseur"
-    }
+    },
+    "ofOrder": "Réceptions de la commande {{number}}.",
+    "openOrder": "Ouvrir la commande",
+    "allReceipts": "Toutes les réceptions",
+    "draftOrder": "Brouillon"
   },
   "deliveries": {
     "filters": {
@@ -518,7 +524,7 @@
       "inStock": "Produits disponibles",
       "belowMin": "Sous le minimum",
       "batches": "Suivi par lots",
-      "archived": "Archivé",
+      "archived": "Archivés",
       "negativeForecast": "Quantité prévue négative",
       "manual": "Déclencheur manuel"
     },
@@ -596,7 +602,7 @@
   "config": {
     "nameLabel": "Nom de l'emplacement",
     "filters": {
-      "archived": "Archivé"
+      "archived": "Archivés"
     },
     "columns": {
       "handle": "Ordre",

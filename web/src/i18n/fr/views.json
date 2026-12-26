@@ -42,7 +42,7 @@
   "closePeriod": "Clôture prévue",
   "undated": "Sans date de clôture",
   "allPeriods": "Toutes les périodes",
-  "revenueTotal": "Revenu attendu",
+  "revenueTotal": "Total estimé",
   "emptyMonth": "Aucune commande sur cette période · {{period}}",
   "resetMonth": "Toutes les dates",
   "readOnlyNote": "Lecture seule : impossible d'ajouter ou de modifier.",

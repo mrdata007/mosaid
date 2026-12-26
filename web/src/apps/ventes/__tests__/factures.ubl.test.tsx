@@ -178,7 +178,7 @@ describe('Télécharger XML (UBL 2.1)', () => {
       const { user } = renderAt(FORM_INVOICES.posted, { status: 422, body: { code: 'einvoice_deposit_unsupported' } });
       await user.click(await screen.findByRole('button', { name: 'تنزيل XML (UBL 2.1)' }));
       expect(
-        await screen.findByText('الصيغة الإلكترونية (XML UBL 2.1) غير متاحة لفواتير الدفعة المسبقة وللفواتير التي تخصم دفعة مسبقة ولإشعاراتها الدائنة. استعمل PDF.'),
+        await screen.findByText('الصيغة الإلكترونية (XML UBL 2.1) غير متاحة لفواتير التسبيق وللفواتير التي تخصم تسبيق ولإشعاراتها الدائنة. استعمل PDF.'),
       ).toBeInTheDocument();
     } finally {
       await i18n.changeLanguage('fr');

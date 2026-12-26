@@ -333,7 +333,7 @@
       "stock": "Produit en stock"
     },
     "filters": {
-      "archived": "Archivé"
+      "archived": "Archivés"
     },
     "smart": {
       "open": "En cours",
@@ -398,7 +398,7 @@
       "filters": {
         "manufacture": "Fabrication",
         "kit": "Kit",
-        "archived": "Archivé"
+        "archived": "Archivées"
       }
     },
     "unbuild": {
@@ -411,7 +411,7 @@
       "location": "Emplacement d'origine",
       "status": "Statut",
       "filters": {
-        "draft": "Brouillon",
+        "draft": "Brouillons",
         "done": "Terminé"
       }
     }

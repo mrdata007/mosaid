@@ -37,7 +37,7 @@ const PRICE_RULE_FIELDS: readonly ImportFieldDef[] = Object.freeze([
   {
     key: 'fixedPrice',
     labelFr: 'Prix fixe',
-    labelAr: 'السعر الثابت',
+    labelAr: 'الثمن الثابت',
     aliases: ['Prix', 'Prix unitaire', 'Prix de vente', 'Fixed price', 'Price', 'Tarif'],
     kind: 'money',
     example: '45,50',

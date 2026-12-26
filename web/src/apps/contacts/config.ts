@@ -18,7 +18,7 @@ const col = (screen: string, id: string, extra: Partial<ColumnDef<never>> = {}):
 });
 
 const SEARCH: SearchDef = {
-  filters: [{ id: 'archived', labelKey: k('archived'), group: 1, stub: true }],
+  filters: [{ id: 'archived', labelKey: k('archivedFilter'), group: 1, stub: true }],
   groupBys: [],
   searchFields: [],
   defaultFilters: [],

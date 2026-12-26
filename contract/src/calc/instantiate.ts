@@ -149,7 +149,7 @@ export function instantiateQuoteCopy(
   const meta = {
     templateKey: 'libre',
     templateVersion: 1,
-    title: opts.title ?? (opts.lang === 'ar' ? 'عرض سعر' : 'Devis'),
+    title: opts.title ?? (opts.lang === 'ar' ? 'عرض أثمان' : 'Devis'),
     customerId: src.customerId,
     origin: 'quote_copy',
     picture: 'libre',

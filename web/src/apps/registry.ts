@@ -501,7 +501,7 @@ export const ACHATS: AppDef = {
     demandes: achats('achats:menu.demandes', PO_VIEWS, PO_VIEWS),
     bons: achats('achats:menu.bons', PO_VIEWS, PO_VIEWS),
     // the receipts of an order (smart button "Reçu N"); no menu entry: Inventaire is a later step
-    receptions: achats('achats:receipts.title', ['list'], ['list']),
+    receptions: achats('achats:receipts.title', ['list', 'kanban'], ['list', 'kanban']),
     // A-05 = the Comptabilité Fournisseurs (kanban by default, list)
     fournisseurs: achats('achats:menu.fournisseurs', ['kanban', 'list'], ['kanban', 'list'], ['partners.view', 'purchases.view']),
     produits: achats('achats:menu.produits', ['kanban', 'list'], ['kanban', 'list', 'activity']),

@@ -33,6 +33,9 @@ export function RatesPage() {
   const [draft, setDraft] = useState({ labelFr: '', labelAr: '', unit: 'h', kind: 'labour' as (typeof KINDS)[number], amount: '' });
   const [bad, setBad] = useState(false);
   const ar = i18n.language === 'ar';
+  // the proposed « h » is stored as typed but reads « ساعة » in Arabic, until the person types a unit of their own
+  const [unitTyped, setUnitTyped] = useState(false);
+  const shownUnit = unitTyped ? draft.unit : unitText(draft.unit, ar ? 'ar' : 'fr');
 
   async function add() {
     const c = centimesOf(draft.amount);
@@ -41,7 +44,10 @@ export function RatesPage() {
     setBad(false);
     const key = fr.toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/[^a-z0-9]+/g, '_').replace(/^_+|_+$/g, '').slice(0, 30) || 'tarif';
     const r = await write.run(() => client.callOp(calcRatesSave, { key: /^[a-z]/.test(key) ? key : `t_${key}`, kind: draft.kind, labelFr: fr, labelAr: draft.labelAr.trim() || fr, unit: draft.unit.trim() || 'u', amountCentimes: c }));
-    if (r) setDraft({ labelFr: '', labelAr: '', unit: 'h', kind: 'labour', amount: '' });
+    if (r) {
+      setDraft({ labelFr: '', labelAr: '', unit: 'h', kind: 'labour', amount: '' });
+      setUnitTyped(false);
+    }
   }
 
   let body;
@@ -80,8 +86,8 @@ export function RatesPage() {
                 {KINDS.map((k) => <option key={k} value={k}>{t(`rates.kinds.${k}`)}</option>)}
               </select>
             </label>
-            <label className="o-field__label">{t('rates.unit')}<input className="o-field__input" dir="ltr" value={draft.unit} onChange={(e) => setDraft({ ...draft, unit: e.target.value })} /></label>
-            <label className="o-field__label">{t('rateUnit', { unit: draft.unit.trim() || 'u' })}<input required className="o-field__input" dir="ltr" inputMode="decimal" value={draft.amount} onChange={(e) => setDraft({ ...draft, amount: e.target.value })} /></label>
+            <label className="o-field__label">{t('rates.unit')}<input className="o-field__input" dir="auto" value={shownUnit} onChange={(e) => { setUnitTyped(true); setDraft({ ...draft, unit: e.target.value }); }} /></label>
+            <label className="o-field__label">{t('rateUnit', { unit: shownUnit.trim() || unitText('u', ar ? 'ar' : 'fr') })}<input required className="o-field__input" dir="ltr" inputMode="decimal" value={draft.amount} onChange={(e) => setDraft({ ...draft, amount: e.target.value })} /></label>
             {bad && <p className="o-calc-note" data-tone="danger">{t('rates.bad')}</p>}
             <button type="submit" className="o-btn o-btn--primary" disabled={write.busy}>{t('rates.save')}</button>
           </form>

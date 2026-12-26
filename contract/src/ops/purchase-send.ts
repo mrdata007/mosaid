@@ -29,8 +29,8 @@ export const PurchaseSendOutput = z.strictObject({ outboxId: Id, recorded: z.boo
 type Kind = z.infer<typeof PurchaseSendKind>;
 export function purchaseMailSubject(kind: Kind, language: 'fr' | 'ar', number: string | null, company: string): string {
   const title = kind === 'rfq'
-    ? language === 'ar' ? 'طلب عرض سعر' : 'Demande de prix'
-    : language === 'ar' ? 'أمر شراء' : 'Bon de commande';
+    ? language === 'ar' ? 'طلب أثمان' : 'Demande de prix'
+    : language === 'ar' ? 'سند الطلب' : 'Bon de commande';
   return [title, number].filter(Boolean).join(' ') + ' — ' + company.replace(/[\r\n]+/g, ' ');
 }
 

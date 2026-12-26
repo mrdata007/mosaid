@@ -423,7 +423,7 @@ describe('portfolio rules', () => {
     try {
       expect(lineWords({ ...base, kind: 'ras', number: 'RAS-2026-01' }, kindLabel)).toBe('الحجز في المنبع (الشهادة RAS-2026-01)');
       expect(lineWords({ ...base, kind: 'ras', number: null }, kindLabel)).toBe('الحجز في المنبع (الشهادة في انتظار التوصل بها)');
-      expect(lineWords({ ...base, kind: 'invoice', number: 'FA-2026-0003', isDeposit: true }, kindLabel)).toBe('فاتورة دفعة مسبقة FA-2026-0003');
+      expect(lineWords({ ...base, kind: 'invoice', number: 'FA-2026-0003', isDeposit: true }, kindLabel)).toBe('فاتورة تسبيق FA-2026-0003');
     } finally {
       await i18n.changeLanguage('fr');
     }

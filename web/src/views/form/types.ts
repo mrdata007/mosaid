@@ -112,6 +112,8 @@ export interface LineColumn<L> {
   useLineOptions?: (line: L) => Option[] | undefined;
   /** Absent = always shown; 'show' / 'hide' = in the lines' optional-columns menu, shown / hidden by default (V-48 / I-103). */
   optional?: 'show' | 'hide';
+  /** An optional column a line total depends on (Rem.%): shown whenever a line has a value, whatever the menu says. */
+  whenSet?: boolean;
   /** S4: optional hook returning a short suffix appended to the column header (e.g. 'TTC' or 'HT' in FR and AR). */
   useHeaderSuffix?: (draft?: unknown) => string | null;
   /** Hook: this cell is read-only for this line (e.g. the lot of an item without lot tracking). */

@@ -371,7 +371,7 @@ describe('Ventes › Configuration › Paramètres (V-20)', () => {
     const tick = await screen.findByRole('checkbox', { name: 'Verrouiller les ventes confirmées' });
     expect(tick).not.toBeChecked();
     expect(screen.getByText('Ne plus modifier les commandes une fois confirmées')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { level: 2, name: 'Devis & Commandes' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { level: 2, name: 'Devis et commandes' })).toBeInTheDocument();
     // pilot build: the stub settings are not drawn
     expect(screen.queryByText('Variantes')).toBeNull();
     await user.click(tick);
@@ -401,7 +401,7 @@ describe('Ventes › Configuration › Paramètres (V-20)', () => {
     renderAt('/a/ventes/parametres', { permissions: ['sales.view', 'sales.manage'] });
     expect(await screen.findByRole('checkbox', { name: 'Prix TTC' })).toBeDisabled();
     expect(screen.queryByRole('checkbox', { name: 'Verrouiller les ventes confirmées' })).toBeNull();
-    expect(screen.queryByRole('heading', { level: 2, name: 'Devis & Commandes' })).toBeNull();
+    expect(screen.queryByRole('heading', { level: 2, name: 'Devis et commandes' })).toBeNull();
   });
 
   it('after Enregistrer the order form shows Verrouiller (same me.company)', async () => {

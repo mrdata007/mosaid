@@ -553,7 +553,7 @@ describe('V5 screens', () => {
     const { user } = renderAt(`/a/ventes/factures/${FORM_INVOICES.posted}`);
     await fullForm(user);
     // still owed: the list's own chip (its words, colour and shape), never the "done" green
-    const ribbon = (await screen.findByText('Partiellement réglée')).closest('.o-ribbon') as HTMLElement;
+    const ribbon = (await screen.findByText('Partiellement payée')).closest('.o-ribbon') as HTMLElement;
     expect(ribbon.dataset.tone).toBe('warning');
     expect(ribbon.querySelector('.mo-shape[data-s="info"]')).not.toBeNull();
     expect(screen.getByText('Payé le 17/11/2026')).toBeInTheDocument();
@@ -565,7 +565,7 @@ describe('V5 screens', () => {
     document.body.innerHTML = '';
     renderAt(`/a/ventes/factures/${FORM_INVOICES.posted}`, { permissions: ['sales.view'], invoicing: { paymentsView: false } });
     expect(await screen.findByRole('heading', { level: 1, name: 'FA-2026-0012' })).toBeInTheDocument();
-    expect(screen.queryByText('Partiellement réglée')).toBeNull();
+    expect(screen.queryByText('Partiellement payée')).toBeNull();
     expect(document.querySelector('.mo-due-strip')).toBeNull();
     expect(screen.queryByText('Montant dû')).toBeNull();
     expect(screen.queryByText(/Payé le/)).toBeNull();
@@ -610,7 +610,7 @@ describe('V5 screens', () => {
       permissions: [...ALL, 'payments.record'],
       first: [fixture(invoicesGet, note), fixture(invoicesGet, original)],
     });
-    expect(await screen.findByRole('button', { name: 'Envoyer & Imprimer' })).toBeVisible();
+    expect(await screen.findByRole('button', { name: 'Envoyer et imprimer' })).toBeVisible();
     await user.click(screen.getByRole('button', { name: 'Enregistrer un paiement' }));
     const dlg = within(screen.getByRole('dialog'));
     expect(await dlg.findByText(new RegExp(text))).toBeVisible();

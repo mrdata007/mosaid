@@ -1164,7 +1164,8 @@
     "paidOn": "Payé le",
     "daysLate": "Jours de retard",
     "interest": "Intérêts moratoires (estimation)",
-    "missingRate": "Taux du trimestre manquant",
+    "missingRate": "Taux manquant",
+    "missingRateHint": "Taux du trimestre manquant : {{quarters}}",
     "private": "Marché privé",
     "state": "État",
     "states": {

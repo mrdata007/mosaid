@@ -60,7 +60,7 @@ describe('Receivables', () => {
     expect(await screen.findByText('799,95 DH')).toBeVisible();
     await click('Voir le détail');
     const list = screen.getByRole('list');
-    for (const text of ['599,96 DH', '199,99 DH', 'FA-1', 'Solde antérieur AN-2', 'Jours de retard 14', 'Appel 13/12/2026',
+    for (const text of ['599,96 DH', '199,99 DH', 'FA-1', "Solde d'ouverture AN-2", 'Jours de retard 14', 'Appel 13/12/2026',
       'Paiement promis le 20/12/2026', 'ce client jusqu’au 31/12/2026 · Litige', 'Consultation uniquement']) expect(list).toHaveTextContent(text);
     expect(screen.queryByRole('button', { name: /Préparer/ })).toBeNull();
   });

@@ -125,6 +125,9 @@
       tr > [data-col="vat"] { inline-size: 6rem; min-inline-size: 0; }
       tr > :is([data-col="ht"], [data-col="packagingQty"]) { inline-size: 7rem; min-inline-size: 0; }
       tr > [data-col="packaging"] { inline-size: 9rem; min-inline-size: 0; }
+      /* an order with a discount column must still fit an 873 px box (1280 px screen): closer columns, a narrower rate */
+      tr:has(> [data-col="discount"]) { column-gap: var(--mo-s-3); }
+      tr > [data-col="discount"] { inline-size: 3.5rem; }
     }
   }
   /* a purchase order at 1280 px: the product box was 20 px wide. Produit and Description take a row each, the numbers

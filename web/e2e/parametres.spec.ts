@@ -97,7 +97,7 @@ test.describe('Owner recovery', () => {
     await expect(code).toBeFocused();
     await expect(code).toBeInViewport();
     await expect(code).toHaveAttribute('dir', 'ltr');
-    await expect(code).toHaveAccessibleDescription(phone ? 'أدخل الرمز المكوّن من 6 أرقام المرسل إلى بريدك الإلكتروني.' : 'Saisissez les 6 chiffres reçus dans votre boîte mail.');
+    await expect(code).toHaveAccessibleDescription(phone ? 'أدخل الرمز المكوّن من 6 أرقام المرسل إلى بريدك الإلكتروني.' : 'Saisissez les 6 chiffres reçus dans votre boîte e-mail.');
     await code.fill('12');
     await expect(root.getByRole('button', { name: phone ? 'تحقق' : 'Vérifier' })).toBeDisabled();
     if (phone) await page.setViewportSize({ width: 844, height: 390 });

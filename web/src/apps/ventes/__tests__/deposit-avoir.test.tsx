@@ -135,7 +135,7 @@ describe('Avoir on a deposit: the amounts come from the server', () => {
       const text = (dlg.textContent ?? '').replace(/[\u2066-\u2069]/g, '').replace(/\s+/g, ' ');
       expect(text).toContain('المبلغ المسترجع بهذا الإشعار: 600,00 DH (TTC)');
       expect(text).toContain('مبلغ الإشعار الدائن: 2 400,00 DH (TTC)');
-      expect(text).toContain('الدفعة المسبقة FA-2026-0001');
+      expect(text).toContain('التسبيق FA-2026-0001');
       expect(text).not.toMatch(/[\u0660-\u0669]/);
       expect(text).not.toMatch(/Remboursé|Montant de l'avoir/);
     } finally {

@@ -45,7 +45,7 @@
   "menu": {
     "general": "Paramètres généraux",
     "documents-acceptes": "Documents acceptés",
-    "utilisateurs-societes": "Utilisateurs & Sociétés",
+    "utilisateurs-societes": "Utilisateurs et sociétés",
     "utilisateurs": "Utilisateurs",
     "roles": "Rôles",
     "appareils": "Appareils",
@@ -83,7 +83,7 @@
     "emailNeeded": "Ajoutez et vérifiez un e-mail pour pouvoir récupérer votre compte.",
     "emailPending": "Tant que cette adresse n’est pas vérifiée, aucun code de récupération ne peut être envoyé.",
     "pending": "À vérifier",
-    "checkHint": "Saisissez les 6 chiffres reçus dans votre boîte mail.",
+    "checkHint": "Saisissez les 6 chiffres reçus dans votre boîte e-mail.",
     "example": "contact@exemple.ma",
     "missing": "Adresse à ajouter",
     "verifyNeeded": "Confirmez votre adresse pour recevoir un code de récupération."
@@ -143,7 +143,7 @@
     "companies": "Sociétés",
     "companyHelp": "Les informations légales (ICE, IF, RC…) figurent sur les factures.",
     "updateInfo": "Mise à jour de l'information",
-    "oneCompany": "1 Société",
+    "oneCompany": "1 société",
     "manageCompanies": "Gérer des sociétés",
     "connectors": "Assistants IA",
     "connector": {

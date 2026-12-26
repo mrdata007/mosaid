@@ -2187,7 +2187,7 @@ describe('WhatsApp webhook HTTP + PGlite integration (FakeWhatsAppProvider only)
     expect(alerts[1]!.msg).toContain('unsupported_media_type');
     expect(notifyProvider.sentTexts).toHaveLength(2);
     expect(notifyProvider.sentTexts[1]!.body).toContain('https://app.mosaid.ma');
-    expect(notifyProvider.sentTexts[1]!.body).toContain('تعذر معالجة المستند');
+    expect(notifyProvider.sentTexts[1]!.body).toContain('تعذر معالجة الوثيقة');
 
     await app.close();
 

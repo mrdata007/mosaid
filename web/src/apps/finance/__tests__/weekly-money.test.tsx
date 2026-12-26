@@ -236,7 +236,7 @@ describe('WeeklyMoneyBrief', () => {
     expect(document.documentElement.dir).toBe('rtl');
     await user.click(screen.getByRole('button', { name: /تأخر/ }));
     const list = await screen.findByRole('list');
-    expect(list).toHaveTextContent('معتمدة');
+    expect(list).toHaveTextContent('مقيّدة');
     expect(card).not.toHaveTextContent(/[٠-٩۰-۹]/);
     const amounts = within(card).getAllByText('\u206690 071 992 547 409,93 DH\u2069');
     expect(amounts).toHaveLength(2);

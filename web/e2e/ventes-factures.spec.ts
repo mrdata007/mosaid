@@ -189,9 +189,9 @@ for (const width of [375, 894]) {
     await expect(page.locator('html')).toHaveAttribute('dir', 'rtl');
     await page.getByRole('button', { name: 'إنشاء فاتورة', exact: true }).click();
     const ar = page.getByRole('dialog', { name: 'إنشاء الفواتير' });
-    await ar.getByRole('radio', { name: /دفعة مسبقة \(مبلغ ثابت\)/ }).check();
+    await ar.getByRole('radio', { name: /تسبيق \(مبلغ ثابت\)/ }).check();
     await ar.getByRole('textbox', { name: 'المبلغ مع الضريبة' }).fill('17040');
-    await expect(ar.getByRole('alert')).toHaveText('لا يمكن أن يتجاوز المبلغ مع الضريبة للدفعة المسبقة الحد الأقصى.');
+    await expect(ar.getByRole('alert')).toHaveText('لا يمكن أن يتجاوز المبلغ مع الضريبة للتسبيق الحد الأقصى.');
     await expect(ar).not.toContainText(/[\u0660-\u0669]/);
     expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
   });

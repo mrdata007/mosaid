@@ -57,8 +57,8 @@
     "mineOrders": "Mes commandes",
     "draft": "Demandes de prix",
     "sent": "Commandes fournisseurs",
-    "closed": "Verrouillé",
-    "cancelled": "Annulé",
+    "closed": "Verrouillées",
+    "cancelled": "Annulées",
     "toReceive": "À recevoir",
     "toBill": "À facturer",
     "waiting": "En attente",
@@ -320,10 +320,7 @@
       "reasonRequired": "Le motif est obligatoire.",
       "confirm": "Annuler la réception",
       "done": "Réception annulée"
-    },
-    "ofOrder": "Réceptions de la commande {{number}}.",
-    "openOrder": "Ouvrir la commande",
-    "allReceipts": "Toutes les réceptions"
+    }
   },
   "analyse": {
     "title": "Analyse des achats",

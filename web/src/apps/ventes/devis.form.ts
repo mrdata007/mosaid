@@ -631,7 +631,7 @@ export const DEVIS_FORM: FormDef<Quote, QuoteDraft, LineDraft> = {
       { id: 'packaging', labelKey: 'ventes:wholesale.line.packaging', widget: 'char', width: 140, optional: 'hide', get: () => '', useDisplay: packagingCellOf('name') },
       { id: 'price', labelKey: 'ventes:devisForm.line.price', widget: 'money', width: 100, useHeaderSuffix: usePriceBasisLabel, get: (l) => l.price, set: (l, v) => edited(l, { price: String(v), priceSource: 'manual', needsListPrice: false, priceRuleId: null }), useMark: useUnderMark },
       // V-47 / V-48: Rem.% (optional, shown), filled by the proposal
-      { id: 'discount', labelKey: 'ventes:wholesale.line.discount', widget: 'number', width: 76, optional: 'show', get: (l) => l.discount,
+      { id: 'discount', labelKey: 'ventes:wholesale.line.discount', widget: 'number', width: 76, optional: 'show', whenSet: true, get: (l) => l.discount,
         set: (l, v) => edited(l, { discount: String(v), priceSource: 'manual', priceRuleId: null,
           needsListPrice: l.priceSource === 'manual' ? l.needsListPrice : l.price === '' }), useMark: useUnderMark },
       { id: 'vat', labelKey: 'ventes:devisForm.line.vat', widget: 'selection', width: 112, get: (l) => l.vatRateBp, set: (l, v) => edited(l, { vatRateBp: (v as string | null) ?? null }), useOptions: useSalesVatOptions, useLineOptions: useSalesVatLineOptions },

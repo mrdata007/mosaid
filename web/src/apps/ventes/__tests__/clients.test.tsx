@@ -70,7 +70,7 @@ describe('Clients kanban / list (V-07)', () => {
     // Nouveau is live: customers.create without a picture
     expect(screen.getByRole('link', { name: 'Nouveau' })).toHaveAttribute('href', '/a/ventes/clients/new');
     await user.click(screen.getByRole('button', { name: 'Afficher les options de recherche' }));
-    await user.click(screen.getByRole('menuitemcheckbox', { name: 'Archivé' }));
+    await user.click(screen.getByRole('menuitemcheckbox', { name: 'Archivés' }));
     const archived = demoCustomers().length - active.length;
     await waitFor(() => expect(calls('customers.list').at(-1)!.input).toMatchObject({ filters: ['archived'] }));
     expect(await screen.findByText(`1-${archived} / ${archived}`)).toBeInTheDocument();

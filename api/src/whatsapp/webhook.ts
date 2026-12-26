@@ -45,10 +45,10 @@ const ALERT_COOLDOWN_MS = 5 * 60 * 1000; // 5 minutes per error code
 const ALERT_CODE_RE = /^[a-z0-9_:-]{1,48}$/i;
 const FAILED_NOTICE_INFECTED =
   "Votre document n'a pas pu être accepté pour des raisons de sécurité. Vérifiez le fichier avant de le renvoyer.\n" +
-  'لم يتم قبول المستند لأسباب أمنية. يرجى التحقق من الملف قبل إعادة إرساله.';
+  'لم يتم قبول الوثيقة لأسباب أمنية. يرجى التحقق من الملف قبل إعادة إرسالها.';
 const FAILED_NOTICE_GENERIC =
   "Votre document n'a pas pu être traité pour le moment. Merci de le renvoyer ou de le déposer sur https://app.mosaid.ma\n" +
-  'تعذر معالجة المستند حالياً. يرجى إعادة إرساله أو رفعه عبر https://app.mosaid.ma';
+  'تعذر معالجة الوثيقة حالياً. يرجى إعادة إرسالها أو رفعها عبر https://app.mosaid.ma';
 const PERMANENT_DOWNLOAD_ERROR_CODES = new Set([
   'invalid_media_id',
   'media_too_large',

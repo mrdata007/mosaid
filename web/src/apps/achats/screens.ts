@@ -29,7 +29,8 @@ import {
   DEMANDES_PIVOT,
 } from './commandes.list';
 import { ACHATS_PRODUIT_FORM } from './produits';
-import { RECEPTION_FORM, RECEPTIONS_LIST } from './receptions';
+import { RECEPTION_FORM } from './receptions';
+import { RECEPTIONS_KANBAN, RECEPTIONS_LIST } from '../inventaire/receptions';
 import '../../views/form/goods-lines.css';
 import './achats.css';
 
@@ -38,7 +39,7 @@ import './purchase-documents.css';
 export const SCREENS: AppScreens = {
   demandes: { list: DEMANDES_LIST, kanban: DEMANDES_KANBAN, pivot: DEMANDES_PIVOT, graph: DEMANDES_GRAPH, calendar: DEMANDES_CALENDAR, activity: DEMANDES_ACTIVITY, form: PO_FORM },
   bons: { list: BONS_LIST, kanban: BONS_KANBAN, pivot: BONS_PIVOT, graph: BONS_GRAPH, calendar: BONS_CALENDAR, activity: BONS_ACTIVITY, form: PO_FORM },
-  receptions: { list: RECEPTIONS_LIST, form: RECEPTION_FORM },
+  receptions: { list: RECEPTIONS_LIST, kanban: RECEPTIONS_KANBAN, form: RECEPTION_FORM },
   fournisseurs: { list: FOURNISSEURS_LIST, kanban: SUPPLIER_KANBAN, form: SUPPLIER_FORM },
   produits: { list: PRODUITS_LIST, kanban: PRODUITS_KANBAN, form: ACHATS_PRODUIT_FORM },
   variantes: { list: VARIANTES_LIST, kanban: VARIANTES_KANBAN, form: ACHATS_PRODUIT_FORM },

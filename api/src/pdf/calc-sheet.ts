@@ -76,7 +76,7 @@ export const SHEET_WORDS = {
     page: 'page',
   },
   ar: {
-    banner: 'وثيقة داخلية — لا تُسلَّم للعميل',
+    banner: 'وثيقة داخلية — لا تُسلَّم للزبون',
     title: 'ورقة الحساب',
     version: 'النسخة',
     customer: 'الزبون',

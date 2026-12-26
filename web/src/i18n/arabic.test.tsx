@@ -230,19 +230,19 @@ describe('Arabic language switch & RTL direction', () => {
     const tCmp = i18n.getFixedT('ar', 'compta');
     // Invoices: 0, 1, 2, 7, 12, 188, 189 (never "0 فواتير" or "188 فواتير")
     expect(tAcc('line.invoices', { count: 0 })).toBe('0 فاتورة غير مؤداة');
-    expect(tAcc('line.bills', { count: 0 })).toBe('0 فاتورة للدفع');
+    expect(tAcc('line.bills', { count: 0 })).toBe('0 فاتورة للأداء');
     expect(tAcc('line.invoices', { count: 1 })).toBe('1 فاتورة غير مؤداة');
-    expect(tAcc('line.bills', { count: 1 })).toBe('1 فاتورة للدفع');
+    expect(tAcc('line.bills', { count: 1 })).toBe('1 فاتورة للأداء');
     expect(tAcc('line.invoices', { count: 2 })).toBe('فاتورتان غير مؤداتين');
-    expect(tAcc('line.bills', { count: 2 })).toBe('فاتورتان للدفع');
+    expect(tAcc('line.bills', { count: 2 })).toBe('فاتورتان للأداء');
     expect(tAcc('line.invoices', { count: 7 })).toBe('7 فواتير غير مؤداة');
-    expect(tAcc('line.bills', { count: 7 })).toBe('7 فواتير للدفع');
+    expect(tAcc('line.bills', { count: 7 })).toBe('7 فواتير للأداء');
     expect(tAcc('line.invoices', { count: 12 })).toBe('12 فاتورة غير مؤداة');
-    expect(tAcc('line.bills', { count: 12 })).toBe('12 فاتورة للدفع');
+    expect(tAcc('line.bills', { count: 12 })).toBe('12 فاتورة للأداء');
     expect(tAcc('line.invoices', { count: 188 })).toBe('188 فاتورة غير مؤداة');
-    expect(tAcc('line.bills', { count: 188 })).toBe('188 فاتورة للدفع');
+    expect(tAcc('line.bills', { count: 188 })).toBe('188 فاتورة للأداء');
     expect(tAcc('line.invoices', { count: 189 })).toBe('189 فاتورة غير مؤداة');
-    expect(tAcc('line.bills', { count: 189 })).toBe('189 فاتورة للدفع');
+    expect(tAcc('line.bills', { count: 189 })).toBe('189 فاتورة للأداء');
     // Months: 12 -> "12 شهراً" (never "12 أشهر")
     expect(tAcc('months', { count: 12 })).toBe('12 شهراً');
     expect(tAcc('months', { count: 3 })).toBe('3 أشهر');

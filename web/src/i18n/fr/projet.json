@@ -52,11 +52,14 @@
     "validated": "Validé"
   },
   "filters": {
+    "accepted": "Acceptés",
+    "closed": "Clôturés",
+    "cancelled": "Annulés",
     "mine": "Mes projets",
     "open": "En cours",
     "favourites": "Mes favoris",
     "unassigned": "Non assigné",
-    "archived": "Archivé",
+    "archived": "Archivés",
     "myTasks": "Mes tâches",
     "high": "Prioritaires",
     "late": "En retard",

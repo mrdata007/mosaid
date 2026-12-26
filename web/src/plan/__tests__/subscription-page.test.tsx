@@ -230,9 +230,9 @@ describe('a legacy monthly company: quarterly amounts are historical, only suppo
     renderAt(monthly('active', [QUARTER, YEAR]));
     await screen.findByRole('heading', { level: 1, name: i18n.t('plan:offers.title') });
     const box = plain(document.querySelector('.o-plan-transfer'));
-    expect(box).toContain('انتهى الدفع الشهري');
+    expect(box).toContain('انتهى الأداء الشهري');
     expect(box).not.toMatch(/1 076,40|2 264,40|mise en service/);
-    expect(plain(document.querySelector('.o-plan-history'))).toContain('التعرفة السابقة · غير متاحة للدفع. فصلي (3 أشهر): 1 076,40 DH');
+    expect(plain(document.querySelector('.o-plan-history'))).toContain('التعرفة السابقة · غير متاحة للأداء. فصلي (3 أشهر): 1 076,40 DH');
     expect(plain(document.querySelector('.o-plan-transfer__options'))).not.toContain('1 076,40 DH');
     expect(box).toContain('3 588,00 DH');
     expect(box).not.toMatch(/[٠-٩۰-۹]/);

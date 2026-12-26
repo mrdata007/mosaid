@@ -1,5 +1,5 @@
 /** The reading page inside the app frame, and what goes with it: the side list's marks, chart figures, "Créer la facture". */
-import { invoicesGet, mePermissions, quotesGet } from '@erp/contract';
+import { invoicesGet, mePermissions, ordersGet, quotesGet } from '@erp/contract';
 import { render, screen, waitFor } from '@testing-library/react';
 import { createMemoryRouter, RouterProvider } from 'react-router';
 import { describe, expect, it } from 'vitest';
@@ -65,6 +65,17 @@ describe('a quote whose order is fully invoiced', () => {
     ]);
     expect(await screen.findByRole('button', { name: 'Aperçu' }, { timeout: 15_000 })).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByRole('button', { name: 'Créer la facture' })).toBeNull());
+  }, 30_000);
+});
+
+describe('a discounted line on the reading page', () => {
+  it('says the rate beside the price before discount, so quantity x price can be checked', async () => {
+    const order = demoOrder('invoiced');
+    const lines = order.lines.map((l, i) => (i === 0 ? { ...l, unitPriceCentimes: 405_000, listPriceCentimes: 450_000, discountBp: 1000, htCentimes: 810_000 } : l));
+    renderAt(`/a/ventes/commandes/${order.id}`, [fixture(ordersGet, { ...order, lines })]);
+    const note = await screen.findByText(/Rem\.|Remise/, { selector: '.o-desk small' }, { timeout: 15_000 });
+    expect(note.textContent!.replace(/\s/g, ' ')).toMatch(/10 %/);
+    expect(note.closest('.o-desk')!.textContent!.replace(/\s/g, ' ')).toContain('4 500,00');
   }, 30_000);
 });
 

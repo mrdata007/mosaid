@@ -267,8 +267,8 @@ export const COMMANDE_FORM: FormDef<Order, OrderDraft, OrderLine> = {
       { id: 'packagingQty', labelKey: 'ventes:wholesale.line.packagingQty', widget: 'number', width: 103, optional: 'hide', get: () => '', useDisplay: packagingCellOf('qty') },
       { id: 'packaging', labelKey: 'ventes:wholesale.line.packaging', widget: 'char', width: 140, optional: 'hide', get: () => '', useDisplay: packagingCellOf('name') },
       { id: 'price', labelKey: 'ventes:commandeForm.line.price', widget: 'money', width: 94, useHeaderSuffix: usePriceBasisLabel, get: (l) => l.price },
-      // V-48: Rem.% (optional, hidden on the order: shown from the menu)
-      { id: 'discount', labelKey: 'ventes:wholesale.line.discount', widget: 'number', width: 68, optional: 'hide', get: (l) => l.discount },
+      // V-48: Rem.% (optional, hidden on the order: shown from the menu, and always once a line has a discount)
+      { id: 'discount', labelKey: 'ventes:wholesale.line.discount', widget: 'number', width: 68, optional: 'hide', whenSet: true, get: (l) => l.discount },
       { id: 'vat', labelKey: 'ventes:commandeForm.line.vat', widget: 'selection', width: 96, get: (l) => l.vatRateBp, useOptions: useVatOptions },
       { id: 'ht', labelKey: 'ventes:commandeForm.line.ht', widget: 'amount', width: 128, get: (l) => l.ht },
     ],

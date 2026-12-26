@@ -17,7 +17,7 @@ import { CUSTOMER_FORM, CUSTOMER_KANBAN, SUPPLIER_FORM, SUPPLIER_KANBAN } from '
 
 export { contactSubtitle } from './partners';
 
-const ContactAccounts = lazy(() => withArabic(import('./ContactAccounts')).then((mod) => ({ default: mod.ContactAccounts })));
+const BankAccounts = lazy(() => withArabic(import('../comptabilite/bank-accounts')).then((mod) => ({ default: mod.BankAccounts })));
 
 const DirectorySettings = lazy(() => withArabic(import('./DirectorySettings')).then((mod) => ({ default: mod.DirectorySettings })));
 
@@ -26,5 +26,5 @@ export const SCREENS: AppScreens = {
   fournisseurs: { list: FOURNISSEURS_LIST, kanban: SUPPLIER_KANBAN, form: SUPPLIER_FORM },
   ...Object.fromEntries(Object.entries(CONFIG_LISTS).map(([id, list]) => [id, { list, page: DirectorySettings }])),
   classement: { page: DirectorySettings },
-  'comptes-bancaires': { page: ContactAccounts },
+  'comptes-bancaires': { page: BankAccounts },
 };

@@ -203,7 +203,7 @@ export async function accountantSheets(
     pick(lang, ["Soldes d'ouverture", 'الأرصدة الافتتاحية']),
     [
       choice('side', 'Type', 'النوع', 'partnerSide'),
-      c('partner', 'Partenaire', 'الشريك'),
+      c('partner', 'Partenaire', 'الطرف'),
       c('reference', 'Référence', 'المرجع', 'code'),
       c('date', 'Date', 'التاريخ', 'date'),
       c('due', 'Échéance', 'تاريخ الاستحقاق', 'date'),
@@ -274,7 +274,7 @@ export async function accountantSheets(
     );
   }
   function* readme() {
-    yield { key: pick(lang, ['Entreprise', 'المقاولة']), value: stamp.company };
+    yield { key: pick(lang, ['Entreprise', 'الشركة']), value: stamp.company };
     yield { key: pick(lang, ['Période', 'الفترة']), value: from + ' – ' + to };
     yield { key: pick(lang, ['Généré par', 'أنشأه']), value: stamp.who };
     // Africa/Casablanca, as every date the app shows (dd/mm/yyyy hh:mm:ss)

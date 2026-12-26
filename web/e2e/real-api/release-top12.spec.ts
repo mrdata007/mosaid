@@ -373,7 +373,7 @@ test.describe.serial('Daily Top 12 on the real API', () => {
     createdBillId = owner.url().split('/').pop()!;
 
     // Manual bill without file requires Checker approval before confirmation
-    await owner.getByRole('button', { name: words('Demander la vérification', 'طلب التدقيق والمصادقة') }).click();
+    await owner.getByRole('button', { name: words('Demander la vérification', 'طلب التدقيق') }).click();
     await approveCheckOnScreen(checkerPage, createdBillId);
     await owner.reload();
 
@@ -400,7 +400,7 @@ test.describe.serial('Daily Top 12 on the real API', () => {
     await owner.goto('/a/inventaire/interne');
     await owner.getByRole('link', { name: words('Nouveau', 'جديد') }).click();
     await owner.getByLabel(words("Emplacement d'origine", "مستودع المصدر")).selectOption(s.storeMainId);
-    await owner.getByLabel(words('Emplacement de destination', 'مستودع الوجهة')).selectOption(s.storeSecondId);
+    await owner.getByLabel(words('Emplacement de destination', 'موقع الوجهة')).selectOption(s.storeSecondId);
     await pickMany2One(owner, words('Produit 1', 'المنتج 1'), 'Planche', 'Planche bois');
     await owner.getByLabel(words('Quantité 1', 'الكمية 1')).fill('4');
     await owner.getByRole('button', { name: words('Transférer le stock', 'تحويل المخزون'), exact: true }).click();
@@ -416,7 +416,7 @@ test.describe.serial('Daily Top 12 on the real API', () => {
     await owner.goto('/a/inventaire/interne');
     await owner.getByRole('link', { name: words('Nouveau', 'جديد') }).click();
     await owner.getByLabel(words("Emplacement d'origine", "مستودع المصدر")).selectOption(s.storeSecondId);
-    await owner.getByLabel(words('Emplacement de destination', 'مستودع الوجهة')).selectOption(s.storeMainId);
+    await owner.getByLabel(words('Emplacement de destination', 'موقع الوجهة')).selectOption(s.storeMainId);
     await pickMany2One(owner, words('Produit 1', 'المنتج 1'), 'Planche', 'Planche bois');
     await owner.getByLabel(words('Quantité 1', 'الكمية 1')).fill('1');
     await owner.getByRole('button', { name: words('Transférer le stock', 'تحويل المخزون'), exact: true }).click();
@@ -524,7 +524,7 @@ test.describe.serial('Daily Top 12 on the real API', () => {
     const owed = owner.locator('[data-tile="owed"]');
     const owe = owner.locator('[data-tile="owe"]');
     await expect(owed).toContainText(words('Les clients me doivent', 'الزبناء مدينون لي'));
-    await expect(owe).toContainText(words('Je dois payer', 'عليّ أن أدفع'));
+    await expect(owe).toContainText(words('Je dois payer', 'عليّ أداؤه'));
     await expect(owed).toContainText(words('1 facture', '1 فاتورة'));
     await expect(owe).toContainText(words('1 facture', '1 فاتورة'));
     await amount(owed, '3500,00');
@@ -600,7 +600,7 @@ test.describe.serial('Daily Top 12 on the real API', () => {
     const workbook = entries.get('xl/workbook.xml') ?? '';
     expect(workbook).toContain(words('Factures clients', 'فواتير الزبناء'));
     expect(workbook).toContain(words('Paiements clients', 'أداءات الزبناء'));
-    expect(workbook).toContain(words('Factures fournisseurs', 'فواتير الموردين'));
+    expect(workbook).toContain(words('Factures fournisseurs', 'فواتير المورّدين'));
     expect(workbook).toContain(words('Paiements fournisseurs', 'أداءات الموردين'));
     expect(workbook).toContain(words('Lisez-moi', 'اقرأني'));
     const allXml = [...entries.values()].join('\n');
@@ -643,7 +643,7 @@ test.describe.serial('Daily Top 12 on the real API', () => {
     await reader.goto('/a/ventes/clients');
     await expect(reader.getByText(createdCustomerName).first()).toBeVisible({ timeout: 15_000 });
     await reader.goto('/a/ventes/clients/new');
-    await expect(reader.getByText(words('Votre rôle vous permet seulement de consulter cette liste.', 'يمكنك الاطّلاع على هذه القائمة حسب صلاحياتك.'))).toBeVisible({ timeout: 15_000 });
+    await expect(reader.getByText(words('Votre rôle vous permet seulement de consulter cette liste.', 'يمكنك الاطّلاع على هذه اللائحة حسب صلاحياتك.'))).toBeVisible({ timeout: 15_000 });
     await expect(reader.getByRole('button', { name: words('Enregistrer', 'حفظ') })).toHaveCount(0);
     const deniedWrite = await op(reader, 'customers.create', { name: 'Should Fail RO', legal: { isCompany: true } });
     expect(deniedWrite.status).toBe(403);

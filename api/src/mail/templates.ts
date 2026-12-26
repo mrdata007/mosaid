@@ -411,7 +411,7 @@ export function renderM1(i: M1Input): Rendered {
     return done(`الصفقات العمومية: ${i.notices.length} إعلان (إعلانات) موصى به - ${oneLine(i.company)}`, [
       `مرحباً ${oneLine(i.person)}،`,
       '',
-      'إعلانات جديدة موصى بها لمقاولتكم:',
+      'إعلانات جديدة موصى بها لشركتكم:',
       ...(i.notices.length === 0
         ? ['- لا يوجد']
         : capped(
@@ -638,7 +638,7 @@ export function renderPortalInvite(i: PortalInviteInput): Rendered {
     return done(`دعوة إلى فضاء الزبون - ${co}`, [
       `مرحباً ${name}،`,
       '',
-      `دعتكم شركة ${co} للاطلاع على فواتيركم وكشف حسابكم والمستندات المشتركة معكم عبر فضاء الزبون:`,
+      `دعتكم شركة ${co} للاطلاع على فواتيركم وكشف حسابكم والوثائق المشتركة معكم عبر فضاء الزبون:`,
       '',
       i.portalUrl,
       '',

@@ -26,9 +26,11 @@ import { defineKanban } from '../../views/kanban/types';
 import { defineList, type BadgeTone } from '../../views/list/types';
 import type { Status } from '../../mosaid/Shape';
 import { useToast } from '../../views/states/states';
+import { showStubs } from '../../views/replica';
 import { suppliers } from '../comptabilite/fournisseurs';
 import type { LabelKey } from '../registry';
 import { ReceiptReturnDialog } from './retours-fournisseurs';
+import { OrderReceiptsBanner, useOrderFilter } from './order-receipts';
 import { StockEvent, stockCode, stockRefusal, withStockEvent } from './events';
 import { checkedReceiptPost, expiredLotConfirm, notOrderedRefusal, receiptRefusalText, useTrackedItems } from './receipt-lots';
 import { overReceiptDialog } from './over-receipt';
@@ -98,8 +100,8 @@ export const RECEPTIONS_LIST = defineList({
     { id: 'reference', labelKey: p('columns.reference'), widget: 'text', value: (r) => r.number === null ? `${receiptNumber(r)} · ${r.id.slice(-6)}` : receiptNumber(r), sort: 'number', strong: true, width: 124 },
     { id: 'from', labelKey: p('columns.from'), widget: 'text', value: () => null, width: 151, stub: true },
     { id: 'to', labelKey: p('columns.to'), widget: 'text', value: () => null, width: 151, stub: true },
-    { id: 'contact', labelKey: p('columns.contact'), widget: 'text', value: (r) => r.supplierName || i18n.t('needSupplier', { ns: 'inventaire' }), sort: 'supplier', grow: true },
-    { id: 'date', labelKey: p('columns.scheduled'), widget: 'date', value: (r) => r.receiptDate, sort: 'date', width: 126 },
+    { id: 'contact', labelKey: showStubs() ? p('columns.contact') : k('columns.supplier'), widget: 'text', value: (r) => r.supplierName || i18n.t('needSupplier', { ns: 'inventaire' }), sort: 'supplier', grow: true },
+    { id: 'date', labelKey: showStubs() ? p('columns.scheduled') : k('columns.date'), widget: 'date', value: (r) => r.receiptDate, sort: 'date', width: 126 },
     { id: 'reference2', labelKey: k('columns.supplierRef'), widget: 'text', value: (r) => r.supplierRef, optional: 'hide', width: 140 },
     { id: 'origin', labelKey: p('columns.origin'), widget: 'text', value: () => null, width: 194, stub: true },
     { id: 'status', labelKey: p('columns.status'), widget: 'badge', value: (r) => r.status, badge: (r) => r.valuation ? valuationBadge : PICKING_STATE[r.status] ?? null, sort: 'status', width: 210 },
@@ -137,6 +139,10 @@ export const RECEPTIONS_LIST = defineList({
   ],
   actionMenu: [],
   createStub: false,
+  // one definition for Achats and Inventaire: a new receipt is made on this screen, and an order's « Reçu N » filters it
+  newPath: '/a/inventaire/receptions/new',
+  useInput: useOrderFilter,
+  banner: OrderReceiptsBanner,
   emptyActions: true,
   createNeeds: RECEIPT_DRAFT_NEEDS,
 });

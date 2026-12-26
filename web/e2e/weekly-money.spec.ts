@@ -72,7 +72,7 @@ for (const lang of ['fr', 'ar'] as const) {
     await fits(card);
     const action = card.getByRole('link');
     await expect(action).toHaveCount(1);
-    await expect(action).toHaveAccessibleName(lang === 'ar' ? 'عرض الفواتير بانتظار الاعتماد' : 'Voir les factures à valider');
+    await expect(action).toHaveAccessibleName(lang === 'ar' ? 'عرض الفواتير بانتظار المصادقة' : 'Voir les factures à valider');
     if (isMobile) await action.tap();
     else await action.click();
     await expect(page).toHaveURL(/\/a\/comptabilite\/factures\?f=draft/);

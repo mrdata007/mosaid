@@ -101,7 +101,7 @@ describe('supplier mail', () => {
     const po = await get(id) as unknown as PoHeader;
     const legal = { companyName: 'TEST', company: null, supplier: null };
     const rfq = purchasePdfDoc('rfq', po, legal, 'ar');
-    expect(rfq.title).toBe('طلب عرض سعر');
+    expect(rfq.title).toBe('طلب أثمان');
     expect(rfq.lines).toEqual(po.lines.map(l => ({ description: l.itemName, qty: l.qty })));
     expect(rfq.totals).toBeNull();
     const toSend = async () => {
@@ -133,13 +133,13 @@ describe('supplier mail', () => {
     expect(order.displayNumber).toBe(confirmed.displayNumber);
     expect(order.lastSentAt).toBeNull();
     const orderDoc = purchasePdfDoc('purchase_order', confirmed as unknown as PoHeader, legal, 'ar');
-    expect(orderDoc.title).toBe('أمر شراء');
+    expect(orderDoc.title).toBe('سند الطلب');
     expect(orderDoc.totals).toEqual({ ht: 10000, vat: 2000, ttc: 12000 });
     const sent = await send(id, { language: 'ar', kind: 'purchase_order', message: 'يرجى تأكيد الاستلام', to: 'edited@example.test' });
     expect(sent.statusCode).toBe(200);
     expect(sent.json()).toMatchObject({ recorded: true });
     const last = mailer.sent.at(-1)!;
-    expect(last.subject).toBe('أمر شراء ' + confirmed.displayNumber + ' — ' + data.companyName);
+    expect(last.subject).toBe('سند الطلب ' + confirmed.displayNumber + ' — ' + data.companyName);
     expect(last.to).toBe('edited@example.test');
     expect(last.attachments![0]!.name).toBe(order.displayNumber + '.pdf');
     expect(Buffer.from(last.attachments![0]!.content, 'base64').subarray(0, 5).toString()).toBe('%PDF-');

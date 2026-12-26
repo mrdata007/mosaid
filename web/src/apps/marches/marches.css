@@ -1216,6 +1216,15 @@ html[data-customer] .tender-workboard .o-dragboard {
     overflow-wrap: anywhere;
   }
 
+  /* whole words and dates here, and the amount keeps a column that holds it, clear of the date */
+  .o-mp-pay th,
+  .o-mp-pay td { padding-inline: var(--mo-s-2); overflow-wrap: break-word; word-break: normal; }
+  .o-mp-pay td.o-mp-date { white-space: nowrap; }
+  .o-mp-pay th[data-col="base"] { inline-size: 7.5rem; }
+  .o-mp-pay th[data-col="contract"] { inline-size: 5.25rem; }
+  .o-mp-pay th[data-col="daysLate"] { inline-size: 3.5rem; }
+  .o-mp-pay th[data-col="date"] { inline-size: 6rem; }
+
   .o-mp-pay .o-mp-chip {
     display: inline-block;
     max-inline-size: 100%;

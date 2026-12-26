@@ -164,7 +164,7 @@ describe('Factures clients (C-10)', () => {
     renderAt('/a/comptabilite/factures', { permissions: ['sales.view'], paymentsView: false });
     await screen.findByText('FA-2026-0005');
     expect(screen.queryByRole('button', { name: 'En retard' })).toBeNull();
-    expect(screen.getByRole('button', { name: 'Brouillon' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Brouillons' })).toBeVisible();
   });
 
   it('shows the Paiement pill and "il y a N jours" from the server', async () => {
@@ -294,10 +294,10 @@ describe('payments (C-15)', () => {
       permissions: [...ACCOUNTANT, 'supplier_payments.view'],
       paymentTotals: op,
     });
-    // money paid out reads "Payé"; "Encaissé" is money received
-    const word = path === 'paiements' ? 'Encaissé' : 'Payé';
+    // money paid out reads "Payés"; "Encaissés" is money received
+    const word = path === 'paiements' ? 'Encaissés' : 'Payés';
     const cleared = await screen.findByRole('option', { name: word });
-    expect(screen.queryByRole('option', { name: path === 'paiements' ? 'Payé' : 'Encaissé' })).toBeNull();
+    expect(screen.queryByRole('option', { name: path === 'paiements' ? 'Payés' : 'Encaissés' })).toBeNull();
     await waitFor(() => expect(calls(op.name).at(-1)?.input).toMatchObject({ filters: initial }));
     if (path === 'paiements' && from === 'cancelled') {
       expect(await screen.findByText('2026/0009')).toBeVisible();

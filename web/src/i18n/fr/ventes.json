@@ -74,9 +74,9 @@
     "tabs": {
       "label": "Filtrer par état",
       "all": "Tous",
-      "draft": "Brouillon",
-      "sent": "Envoyé",
-      "accepted": "Accepté",
+      "draft": "Brouillons",
+      "sent": "Envoyés",
+      "accepted": "Acceptés",
       "closed": "Refusé / Expiré"
     },
     "filters": {
@@ -345,7 +345,7 @@
     "sections": {
       "catalogue": "Catalogue de produits",
       "pricing": "Tarif",
-      "orders": "Devis & Commandes",
+      "orders": "Devis et commandes",
       "shipping": "Expédition",
       "invoicing": "Facturation",
       "connectors": "Connecteurs"
@@ -357,7 +357,7 @@
       "emailContent": "Envoyer le contenu par e-mail.",
       "packaging": "Conditionnements de produits",
       "discounts": "Remises",
-      "loyalty": "Remises, fidélité & cartes cadeaux",
+      "loyalty": "Remises, fidélité et cartes cadeaux",
       "pricelists": "Listes de prix",
       "customerAccount": "Compte client",
       "margins": "Marges",
@@ -423,7 +423,7 @@
     "filters": {
       "individuals": "Particuliers",
       "companies": "Sociétés",
-      "archived": "Archivé"
+      "archived": "Archivés"
     },
     "groupBy": {
       "city": "Ville"
@@ -515,7 +515,7 @@
       "variantValues": "Valeurs de la variante"
     },
     "filters": {
-      "archived": "Archivé"
+      "archived": "Archivés"
     },
     "groupBy": {
       "unit": "Unité de mesure"
@@ -655,7 +655,7 @@
       "handle": ""
     },
     "filters": {
-      "archived": "Archivé"
+      "archived": "Archivés"
     },
     "groupBy": {
       "leader": "Chef d'équipe",
@@ -1008,14 +1008,14 @@
     "tabs": {
       "label": "Filtrer par état",
       "all": "Toutes",
-      "draft": "Brouillon",
+      "draft": "Brouillons",
       "unpaid": "À payer",
       "overdue": "En retard",
       "paid": "Payées"
     },
     "filters": {
       "mine": "Mes factures",
-      "draft": "Brouillon",
+      "draft": "Brouillons",
       "posted": "Comptabilisées",
       "unpaid": "Non payées",
       "overdue": "En retard",
@@ -1039,7 +1039,7 @@
     },
     "paymentState": {
       "not_paid": "Non payée",
-      "partial": "Partiellement réglée",
+      "partial": "Partiellement payée",
       "in_payment": "En paiement",
       "paid": "Payée",
       "credited": "Soldée par avoir"
@@ -1130,7 +1130,7 @@
       "preview": "Aperçu",
       "cancel": "Annuler",
       "scan": "Numériser le document",
-      "sendPrint": "Envoyer & Imprimer",
+      "sendPrint": "Envoyer et imprimer",
       "send": "Envoyer par e-mail",
       "payment": "Enregistrer un paiement",
       "ubl": "Télécharger XML (UBL 2.1)",
@@ -1365,7 +1365,7 @@
         "rules": "Règles"
       },
       "filters": {
-        "archived": "Archivé"
+        "archived": "Archivées"
       },
       "default": "Par défaut",
       "mode": {
@@ -1421,8 +1421,8 @@
         "minQty": "Quantité minimum",
         "validFrom": "Valable du",
         "validTo": "Valable jusqu’au",
-        "saveClose": "Enregistrer & fermer",
-        "saveNew": "Enregistrer & créer",
+        "saveClose": "Enregistrer et fermer",
+        "saveNew": "Enregistrer et créer",
         "ignore": "Annuler"
       },
       "problems": {
@@ -1434,7 +1434,7 @@
       }
     },
     "customer": {
-      "tab": "Ventes & achats",
+      "tab": "Ventes et achats",
       "section": "Ventes",
       "priceList": "Liste de prix",
       "companyDefault": "Liste par défaut de la société",
@@ -1701,7 +1701,7 @@
       "emptyHelp": "Le bureau vous attribue vos clients.",
       "noMatch": "Aucun client ne correspond.",
       "notMine": "Ce client ou ce devis n’est pas dans votre liste.",
-      "balance": "Solde ouvert : {{amount}}",
+      "balance": "Montant dû : {{amount}}",
       "newOrder": "Nouvelle commande",
       "quotes": "Devis",
       "orders": "Commandes",
@@ -1744,7 +1744,7 @@
       "minusSign": "−",
       "plusSign": "+",
       "removeSign": "×",
-      "balanceLabel": "Solde ouvert",
+      "balanceLabel": "Montant dû",
       "directory": "Répertoire",
       "clear": "Effacer la recherche",
       "searchHint": "Nom, ville ou zone",

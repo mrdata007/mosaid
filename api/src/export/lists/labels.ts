@@ -55,7 +55,7 @@ const labels: Record<string, Record<string, readonly [string, string]>> = {
     saisie: ['Saisie', 'محجوزة'],
   },
   invoiceType: {
-    deposit: ["Facture d'acompte", 'فاتورة دفعة مسبقة'],
+    deposit: ["Facture d'acompte", 'فاتورة تسبيق'],
   },
   orderBilling: {
     to_invoice: ['À facturer', 'للفوترة'],

@@ -58,6 +58,8 @@ Reality check for builders: `tokens.css:71-72` still names IBM Plex Sans (UI) an
 
 ### 2.3 Voice
 
+One name per thing: every screen text takes its words from [web/src/i18n/GLOSSARY.md](web/src/i18n/GLOSSARY.md), and a test fails when a banned word comes back.
+
 | | French | Arabic |
 |---|---|---|
 | Register | "vous", plain, short, kind | Moroccan standard Arabic, plain, same short sentences |
