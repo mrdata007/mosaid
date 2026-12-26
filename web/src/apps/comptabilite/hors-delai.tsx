@@ -159,9 +159,9 @@ function Band({ title, rows }: { title: string; rows: LateRow[] }) {
                 <td data-num data-label={col('total')}>
                   <Money centimes={r.totalCentimes} />
                 </td>
-                <td data-num data-label={col('open')}>{r.openCentimes > 0 ? <Money centimes={r.openCentimes} /> : ''}</td>
+                <td data-num data-strong data-label={col('open')}>{r.openCentimes > 0 ? <Money centimes={r.openCentimes} /> : ''}</td>
                 <td data-label={col('settledOn')}>{r.settledOn ? formatDateValue(r.settledOn) : label(k('open'))}</td>
-                <td data-num data-strong data-label={col('days')}>
+                <td data-num data-label={col('days')}>
                   {r.daysToPay}
                 </td>
               </tr>

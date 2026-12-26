@@ -974,3 +974,6 @@ html[data-customer] .o-list-view:has(.mo-settings-list-banner) .o-pending { box-
   overflow-wrap: anywhere;
   user-select: all;
 }
+@media (width >= 48em) {
+  html[data-customer] :is(.o-list-view:has(.mo-settings-list-banner), [data-form^="parametres."]) { --settings-card: 0 0 0 var(--o-hairline) var(--settings-edge); }
+}

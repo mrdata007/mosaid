@@ -69,3 +69,7 @@ html[data-theme="dark"] .mo-lang__btn[aria-pressed="true"] {
 html[lang="fr"] :is(.mo-lang__link, .mo-lang__btn, .o-menu__item)[lang="ar"] {
   font-family: system-ui, sans-serif;
 }
+
+@media (width >= 48em) {
+  html[data-customer] .mo-lang .mo-lang__btn { border-radius: var(--mo-r-md); }
+}

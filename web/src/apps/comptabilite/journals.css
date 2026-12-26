@@ -343,3 +343,23 @@ html[data-customer] [data-bureau="journal"] .o-formbar {
     tbody tr td:empty { display: none; }
   }
 }
+
+@media (width >= 48em) {
+  /* A filter looks the same here as above a list: flat, tinted when pressed. */
+  html[data-customer] [data-bureau="journal"] .o-rp-pill {
+    border-color: transparent;
+    border-radius: var(--mo-r-md);
+    background: transparent;
+    color: var(--design-muted);
+    font-weight: 600;
+  }
+  html[data-customer] [data-bureau="journal"] .o-rp-pill:hover { background: var(--design-inset); color: var(--design-ink); }
+  html[data-customer] [data-bureau="journal"] .o-rp-pill[aria-pressed="true"] { background: var(--design-selected); color: var(--design-selected-ink); }
+  /* A caveat under a figure is not a state: quiet text, no warning colour. */
+  html[data-customer] .o-pf-content .o-pf-legal { padding-inline: 0; background: transparent; color: var(--mo-muted); }
+  /* One amount column is strong: the one the table marks. */
+  html[data-customer] [data-bureau="journal"] .o-pf-table:has(tbody td[data-strong]) tbody td[data-num]:not([data-strong]) { font-weight: 400; }
+  html[data-customer] [data-bureau="journal"] :is(.o-rp-aging, .o-pf-table--late) tbody td:first-child { font-weight: 600; }
+  html[data-customer] [data-bureau="journal"] .o-rp-aging thead th.o-rp-aging__action { vertical-align: middle; text-align: start; }
+  html[data-customer] [data-bureau="journal"] .o-rp-aging td.o-rp-aging__action { text-align: start; }
+}

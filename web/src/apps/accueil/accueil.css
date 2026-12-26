@@ -343,6 +343,7 @@ html[data-customer] .o-accueil:has(.o-homepage) {
   background: var(--mo-surface-2);
   padding: var(--mo-s-7);
   color: var(--mo-text);
+  @media (width >= 48em) { --home-shadow: 0 0 0 var(--o-hairline) var(--home-rule); }
 }
 
 /* dark: the page colour of every other app, not the light inset (which reads as a raised panel there) */

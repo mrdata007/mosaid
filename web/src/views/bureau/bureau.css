@@ -1080,3 +1080,8 @@ html[data-customer] [data-bureau="form"]:has(.o-sheet__group-title) {
   html[data-customer] [data-bureau="list"] .o-status-tabs { margin-block: var(--mo-s-1) var(--mo-s-2); padding: 0; background: transparent; }
   html[data-customer] [data-bureau="list"] .o-status-tabs .o-status-tabs__chip { min-block-size: var(--bureau-hit); padding-inline: var(--mo-s-4); }
 }
+
+/* A card sits on its hairline: shadows are for what floats. */
+@media (width >= 48em) {
+  html[data-customer] [data-bureau] { --bureau-shadow: 0 0 0 var(--o-hairline) var(--bureau-rule); }
+}

@@ -434,3 +434,8 @@ html[data-customer] .o-list[data-phone-cards] thead .o-list__mobile-sort {
 .o-partner-extra summary { align-content: center; min-block-size: max(var(--mo-s-9), var(--mo-tap-min)); cursor: pointer; color: var(--o-color-primary); }
 .o-partner-extra summary, .o-partner-extra a { padding-block: var(--mo-s-2); }
 .o-partner-extra a { display: block; }
+
+/* Ticked means selected: the action colour, not the browser's blue. */
+html[data-customer] :is(input[type="checkbox"], input[type="radio"]) { accent-color: var(--design-accent); }
+/* A button with no variant is a secondary one, not the browser's grey. Weakest specificity: any component rule wins. */
+:where(html[data-customer]) button:where(.o-btn) { background-color: var(--mo-surface); }
